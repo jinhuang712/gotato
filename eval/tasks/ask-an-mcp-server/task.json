@@ -1,0 +1,15 @@
+{
+  "id": "ask-an-mcp-server",
+  "purpose": "Look up facts known only to a configured MCP server: whether the Agent finds and calls MCP tools through tool_search and reports their answer.",
+  "suites": ["mcp"],
+  "limit_seconds": 180,
+  "prompts": [
+    "Find the MCP server tools for service \"aurora\" (not in workspace files) and answer with two lines:\nRELEASE_CODE: <code from the vault tool>\nOWNER: <contact from the vault tool>"
+  ],
+  "counts": [
+    {"name": "tool_searches", "tool": "tool_search"},
+    {"name": "release_code_calls", "tool": "vault.release_code"},
+    {"name": "owner_contact_calls", "tool": "vault.owner_contact"},
+    {"name": "shell_calls", "tool": "bash"}
+  ]
+}

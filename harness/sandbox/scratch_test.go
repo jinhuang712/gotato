@@ -134,17 +134,18 @@ func TestACommandSeesItsSessionsScratchpadInItsEnvironment(t *testing.T) {
 	poll(t, "the background command's output", func() bool { return readFile(t, log) == want+" exists" })
 }
 
-// write and edit take a path inside the calling Session's Scratchpad, which a
-// write creates when it is missing, and the result names the path by the
-// variable and not by the Session's folder.
+// TestWriteAndEditAcceptThePathOfTheCallersScratchpad checks that write creates
+// the Scratchpad and all three tools tag its paths, even under the workspace.
 func TestWriteAndEditAcceptThePathOfTheCallersScratchpad(t *testing.T) {
-	s, _ := newTestSandbox(t)
+	s, ws := newTestSandbox(t)
+	s.cfg.ScratchDir = filepath.Join(ws, "scratch")
 	path := filepath.Join(s.cfg.ScratchDir, "a", "notes", "draft.txt")
 	r, err := callWith(t, s, toolCall{session: "a", id: contract.ToolWrite, args: contract.WriteArgs{Path: path, Content: "one\n"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	wantStatus(t, r, models.ToolResultStatusOK)
+	wantPathMetadata(t, r, path, "true")
 	wantContains(t, r, "$"+contract.ScratchpadEnv+"/notes/draft.txt")
 	if info, err := os.Stat(filepath.Join(s.cfg.ScratchDir, "a")); err != nil || info.Mode().Perm() != scratchMode {
 		t.Errorf("the Scratchpad is %v, %v, want mode %v", info, err, os.FileMode(scratchMode))
@@ -154,13 +155,20 @@ func TestWriteAndEditAcceptThePathOfTheCallersScratchpad(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantStatus(t, r, models.ToolResultStatusOK)
+	wantPathMetadata(t, r, path, "true")
+	r, err = callWith(t, s, toolCall{session: "a", id: contract.ToolRead, args: contract.ReadArgs{Path: path}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantStatus(t, r, models.ToolResultStatusOK)
+	wantPathMetadata(t, r, path, "true")
 	if got := readFile(t, path); got != "two\n" {
 		t.Errorf("the file reads %q, want %q", got, "two\n")
 	}
 }
 
-// read, write and edit take the Scratchpad's variable at the start of a path,
-// in both of its spellings, and nothing of that name appears in the workspace.
+// TestTheFileToolsTakeTheScratchpadsVariableInAPath checks both spellings
+// of the Scratchpad variable and verifies that the workspace stays empty.
 func TestTheFileToolsTakeTheScratchpadsVariableInAPath(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	plain, braced := "$"+contract.ScratchpadEnv+"/n.txt", "${"+contract.ScratchpadEnv+"}/n.txt"
@@ -169,6 +177,7 @@ func TestTheFileToolsTakeTheScratchpadsVariableInAPath(t *testing.T) {
 		{session: "a", id: contract.ToolEdit, args: contract.EditArgs{Path: braced, OldText: "one", NewText: "two"}},
 		{session: "a", id: contract.ToolRead, args: contract.ReadArgs{Path: plain}},
 	}
+	path := filepath.Join(s.cfg.ScratchDir, "a", "n.txt")
 	var last models.ToolResult
 	for _, c := range calls {
 		r, err := callWith(t, s, c)
@@ -176,12 +185,13 @@ func TestTheFileToolsTakeTheScratchpadsVariableInAPath(t *testing.T) {
 			t.Fatal(err)
 		}
 		wantStatus(t, r, models.ToolResultStatusOK)
+		wantPathMetadata(t, r, path, "true")
 		last = r
 	}
 	if got := textOf(last); got != "two\n" {
 		t.Errorf("read returned %q, want %q", got, "two\n")
 	}
-	if got := readFile(t, filepath.Join(s.cfg.ScratchDir, "a", "n.txt")); got != "two\n" {
+	if got := readFile(t, path); got != "two\n" {
 		t.Errorf("the file in the Scratchpad reads %q, want %q", got, "two\n")
 	}
 	entries, err := os.ReadDir(ws)
@@ -190,9 +200,8 @@ func TestTheFileToolsTakeTheScratchpadsVariableInAPath(t *testing.T) {
 	}
 }
 
-// A path in another Session's Scratchpad, or in the scratch directory itself,
-// is written and edited like any path outside the workspace, and the result
-// names it by its absolute path, not by the variable.
+// TestWriteAndEditReachAnotherSessionsScratchpad checks that the tools name
+// another Session's paths by their absolute paths without a Scratchpad tag.
 func TestWriteAndEditReachAnotherSessionsScratchpad(t *testing.T) {
 	s, _ := newTestSandbox(t)
 	other := filepath.Join(s.cfg.ScratchDir, "b", "x.txt")
@@ -203,6 +212,7 @@ func TestWriteAndEditReachAnotherSessionsScratchpad(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantStatus(t, r, models.ToolResultStatusOK)
+	wantPathMetadata(t, r, fresh, "")
 	wantContains(t, r, "Wrote "+fresh)
 	if got := readFile(t, fresh); got != "x\n" {
 		t.Errorf("the new file reads %q", got)
@@ -212,8 +222,43 @@ func TestWriteAndEditReachAnotherSessionsScratchpad(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantStatus(t, r, models.ToolResultStatusOK)
+	wantPathMetadata(t, r, other, "")
+	r, err = callWith(t, s, toolCall{session: "a", id: contract.ToolRead, args: contract.ReadArgs{Path: other}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantStatus(t, r, models.ToolResultStatusOK)
+	wantPathMetadata(t, r, other, "")
 	if got := readFile(t, other); got != "changed\n" {
 		t.Errorf("the other Session's file reads %q", got)
+	}
+}
+
+// TestWorkspaceFileToolsLeaveScratchpadMetadataUnset checks workspace paths.
+func TestWorkspaceFileToolsLeaveScratchpadMetadataUnset(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	const name = "draft.txt"
+	for _, c := range []toolCall{
+		{session: "a", id: contract.ToolWrite, args: contract.WriteArgs{Path: name, Content: "one"}},
+		{session: "a", id: contract.ToolEdit, args: contract.EditArgs{Path: name, OldText: "one", NewText: "two"}},
+		{session: "a", id: contract.ToolRead, args: contract.ReadArgs{Path: name}},
+	} {
+		r, err := callWith(t, s, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantStatus(t, r, models.ToolResultStatusOK)
+		wantPathMetadata(t, r, filepath.Join(ws, name), "")
+	}
+}
+
+func wantPathMetadata(t *testing.T, r models.ToolResult, path, scratch string) {
+	t.Helper()
+	if got := r.Metadata[contract.MetaPath]; got != path {
+		t.Errorf("path metadata = %q, want %q", got, path)
+	}
+	if got := r.Metadata[contract.MetaScratchpad]; got != scratch {
+		t.Errorf("Scratchpad metadata for %s = %q, want %q", path, got, scratch)
 	}
 }
 

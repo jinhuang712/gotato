@@ -12,9 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/eval/task"
 )
 
-// A file chooses by what it changes in what the model sees: a tool, the
-// instruction, the loading of rules, the Context or a task; a test, test data,
-// a document and the rest of the code choose nothing.
+// TestChooseByTheFilesTouched checks which task or suite each path selects.
 func TestChooseByTheFilesTouched(t *testing.T) {
 	cases := []struct {
 		name          string
@@ -26,6 +24,9 @@ func TestChooseByTheFilesTouched(t *testing.T) {
 		{name: "a tool", files: []string{"harness/sandbox/edit.go"}, suites: []string{"smoke", "edit"}},
 		{name: "a tool of the web", files: []string{"harness/web/search.go"}, suites: []string{"web"}},
 		{name: "how view sends an image", files: []string{"harness/sandbox/detail.go", "harness/sandbox/view_test.go"}, suites: []string{"smoke", "edit", "image"}},
+		{name: "the MCP adapter", files: []string{"adapters/mcp/transport.go"}, suites: []string{"mcp"}},
+		{name: "the MCP pool", files: []string{"harness/mcppool/pool.go"}, suites: []string{"mcp"}},
+		{name: "the MCP routes", files: []string{"harness/mcp.go"}, suites: []string{"mcp"}},
 		{name: "the instruction", files: []string{"harness/registry/instruction.go"}, suites: []string{"smoke", "configuration"}},
 		{name: "a protocol tool", files: []string{"harness/protocol/updatesession.go"}, suites: []string{"smoke"}},
 		{name: "the Context", files: []string{"core/context.go", "runtime/compaction/compact_cut.go"}, suites: []string{"context"}},

@@ -42,6 +42,8 @@ const ScratchpadEnv = "GOTATO_SCRATCHPAD"
 const (
 	// MetaPath is the absolute path a call read or changed.
 	MetaPath = "path"
+	// MetaScratchpad is "true" when the path lies inside the calling Session's Scratchpad.
+	MetaScratchpad = "scratchpad"
 	// MetaAdded and MetaRemoved are the lines a change added and removed, in
 	// decimal.
 	MetaAdded   = "added"

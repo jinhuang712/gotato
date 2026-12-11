@@ -203,7 +203,7 @@ func (s *State) note(c *ToolCall) {
 	meta := c.Metadata
 	path := meta[contract.MetaPath]
 	switch {
-	case path == "":
+	case path == "", meta[contract.MetaScratchpad] == "true":
 	case c.ToolID == contract.ToolRead || c.ToolID == contract.ToolView:
 		s.once(&s.ledger.Read, "read:", path)
 	case c.ToolID == contract.ToolWrite || c.ToolID == contract.ToolEdit:

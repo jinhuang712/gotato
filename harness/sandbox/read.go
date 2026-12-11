@@ -46,6 +46,9 @@ func (t readTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 	}
 	path := t.s.resolvePath(use.SessionID, ws, args.Path)
 	meta := map[string]string{contract.MetaPath: path}
+	if scratch, _ := t.s.scratchPath(use.SessionID, path); scratch != "" {
+		meta[contract.MetaScratchpad] = "true"
+	}
 	if failure := checkReadable(path); failure != "" {
 		return failedResult(failure, meta), nil
 	}

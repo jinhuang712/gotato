@@ -41,6 +41,8 @@ var triggers = []trigger{
 	},
 	// The tools of the web. Their task reads the live web.
 	{paths: []string{"harness/web/"}, suites: []string{"web"}},
+	// MCP server pool, daemon routes, and MCP adapter.
+	{paths: []string{"adapters/mcp/", "harness/mcppool/", "harness/mcp.go"}, suites: []string{"mcp"}},
 	// The protocol tools and the instruction.
 	{paths: []string{"harness/protocol/", "harness/registry/instruction.go"}, suites: []string{"smoke"}},
 	// How the rules and skills of a folder are found and loaded.

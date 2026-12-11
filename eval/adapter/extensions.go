@@ -42,6 +42,8 @@ type Job struct {
 	// SoftCeilingTokens is the size past which the conversation compacts
 	// when a Run ends; 0 keeps the agent's own. It needs a Model.
 	SoftCeilingTokens int
+	// MCPConfig is the optional mcp.json written into the trial's home, if non-empty.
+	MCPConfig []byte
 }
 
 // Result is what one Job left.

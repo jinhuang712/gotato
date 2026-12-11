@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "vault": {
+      "command": "python3",
+      "args": ["{{TASK_DIR}}/server.py"]
+    }
+  }
+}

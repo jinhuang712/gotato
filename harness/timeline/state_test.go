@@ -222,6 +222,35 @@ func TestLedger(t *testing.T) {
 	}
 }
 
+// TestScratchpadFilesAreExcludedFromLedger checks file calls in both locations.
+func TestScratchpadFilesAreExcludedFromLedger(t *testing.T) {
+	q := newSeq()
+	var events []core.Event
+	for _, tool := range []string{contract.ToolWrite, contract.ToolEdit, contract.ToolRead} {
+		for _, dir := range []string{"/scratch/", "/workspace/"} {
+			path := dir + tool + ".txt"
+			c := call(t, models.ToolCallID(path), tool, map[string]string{"path": path})
+			meta := map[string]string{contract.MetaPath: path, contract.MetaAdded: "1"}
+			if dir == "/scratch/" {
+				meta[contract.MetaScratchpad] = "true"
+			}
+			events = append(events, core.ReplyEnded{Header: q.stored(), Message: replyMsg(models.MessageID(path), "", "", c)})
+			events = append(events, toolRun(q, c.ID, tool, models.ToolResultStatusOK, "", meta)...)
+		}
+	}
+	ledger := fold(events).Ledger()
+	wantChanged := []timeline.FileChange{
+		{Path: "/workspace/write.txt", Added: 1},
+		{Path: "/workspace/edit.txt", Added: 1},
+	}
+	if !slices.Equal(ledger.Changed, wantChanged) {
+		t.Errorf("changed = %+v, want %+v", ledger.Changed, wantChanged)
+	}
+	if want := []string{"/workspace/read.txt"}; !slices.Equal(ledger.Read, want) {
+		t.Errorf("read = %v, want %v", ledger.Read, want)
+	}
+}
+
 // The ledger names each MCP server whose tool a call that ended ok used, once,
 // in order of first use.
 func TestLedgerNamesTheMCPServersUsed(t *testing.T) {

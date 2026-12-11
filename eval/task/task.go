@@ -7,6 +7,7 @@
 package task
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -24,6 +25,7 @@ const (
 	specFile  = "task.json"
 	filesDir  = "files"
 	checkFile = "check.sh"
+	mcpFile   = "mcp.json"
 )
 
 // Task is one task: what task.json states, and the folder it was read from.
@@ -44,7 +46,8 @@ type Task struct {
 	// keeps. 0 keeps the agent's own.
 	SoftCeilingTokens int `json:"soft_ceiling_tokens,omitempty"`
 
-	dir string
+	dir       string
+	mcpConfig []byte
 }
 
 // Count names a number taken from a trial: the tool calls that match it.
@@ -67,9 +70,8 @@ type Count struct {
 func (c Count) ArgsPattern() *regexp.Regexp { return c.args }
 
 // Load reads the task in dir and checks it: its ID is the folder's name, it
-// holds at least one prompt and no empty one, a positive limit, no negative
-// soft ceiling, files/ and check.sh, and counts with distinct names and valid
-// patterns.
+// holds a prompt, a positive limit, files/ and check.sh. It also checks the
+// soft ceiling, counts and optional MCP configuration.
 func Load(dir string) (Task, error) {
 	raw, err := os.ReadFile(filepath.Join(dir, specFile))
 	if err != nil {
@@ -105,13 +107,51 @@ func (t *Task) validate() error {
 	if t.SoftCeilingTokens < 0 {
 		return errors.New("soft_ceiling_tokens must not be negative")
 	}
+	if err := t.compileCounts(); err != nil {
+		return err
+	}
+	return t.validateFiles()
+}
+
+// validateFiles checks the workspace, check script and optional MCP configuration.
+func (t *Task) validateFiles() error {
 	if info, err := os.Stat(t.Files()); err != nil || !info.IsDir() {
 		return fmt.Errorf("no %s folder", filesDir)
 	}
 	if _, err := os.Stat(t.Check()); err != nil {
 		return fmt.Errorf("no %s", checkFile)
 	}
-	return t.compileCounts()
+	config, err := loadMCPConfig(t.dir)
+	t.mcpConfig = config
+	return err
+}
+
+// loadMCPConfig reads and expands a task's optional MCP configuration.
+func loadMCPConfig(dir string) ([]byte, error) {
+	raw, err := os.ReadFile(filepath.Join(dir, mcpFile))
+	// [CONTRACT] tasks may omit their MCP configuration.
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	absDir, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	quoted, _ := json.Marshal(absDir)
+	raw = bytes.ReplaceAll(raw, []byte("{{TASK_DIR}}"), quoted[1:len(quoted)-1])
+	var config map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &config); err != nil {
+		return nil, fmt.Errorf("%s: %w", mcpFile, err)
+	}
+	var servers map[string]json.RawMessage
+	// [CONTRACT] the harness expects an object of server definitions.
+	if err := json.Unmarshal(config["mcpServers"], &servers); err != nil || servers == nil {
+		return nil, fmt.Errorf("%s: mcpServers must be an object", mcpFile)
+	}
+	return raw, nil
 }
 
 // compileCounts compiles each count's pattern and refuses a repeated name.
@@ -133,6 +173,9 @@ func (t *Task) compileCounts() error {
 	}
 	return nil
 }
+
+// MCPConfig returns the expanded mcp.json bytes for a task that supplies one, or nil.
+func (t Task) MCPConfig() []byte { return bytes.Clone(t.mcpConfig) }
 
 // Dir is the task's folder.
 func (t Task) Dir() string { return t.dir }

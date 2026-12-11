@@ -85,7 +85,11 @@ type target struct {
 
 // meta is the metadata every result about t carries.
 func (t target) meta() map[string]string {
-	return map[string]string{contract.MetaPath: t.path}
+	meta := map[string]string{contract.MetaPath: t.path}
+	if t.scratch != "" {
+		meta[contract.MetaScratchpad] = "true"
+	}
+	return meta
 }
 
 // changed is meta with the counts of a change.
@@ -111,13 +115,11 @@ func inside(dir, path string) (string, bool) {
 func (s *Sandbox) locate(session models.SessionID, ws, path string) (target, string) {
 	t := target{path: s.resolvePath(session, ws, path)}
 	t.rel = t.path
-	if rel, ok := inside(ws, t.path); ok {
+	if scratch, rel := s.scratchPath(session, t.path); scratch != "" {
+		t.scratch = scratch
+		t.rel = "$" + contract.ScratchpadEnv + "/" + filepath.ToSlash(rel)
+	} else if rel, ok := inside(ws, t.path); ok {
 		t.rel = rel
-	} else if scratch, err := s.scratchpad(session); err == nil {
-		if rel, ok := inside(scratch, t.path); ok {
-			t.scratch = scratch
-			t.rel = "$" + contract.ScratchpadEnv + "/" + filepath.ToSlash(rel)
-		}
 	}
 	// A file that is a symbolic link is written through, so the link stays.
 	t.real = t.path

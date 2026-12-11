@@ -725,7 +725,7 @@ State machine for zero-restart RCU snapshot swaps applied cleanly on next Run.
 
 **Draws** (1):
 
-- 🟨 RCU hot reload at the next Run (`rcu-hot-reload-at-the-next-run`)
+- ✅ RCU hot reload at the next Run (`rcu-hot-reload-at-the-next-run`)
 
 **Covered by** (1):
 

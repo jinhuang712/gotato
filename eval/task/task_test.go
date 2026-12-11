@@ -1,6 +1,7 @@
 package task
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -115,5 +116,78 @@ func TestSeveralPromptsLoadInOrder(t *testing.T) {
 	}
 	if strings.Join(tk.Prompts, ",") != "a,b,c" {
 		t.Errorf("prompts = %v", tk.Prompts)
+	}
+}
+
+// TestLoadExpandsMCPConfig checks the shipped fixture and path escaping.
+func TestLoadExpandsMCPConfig(t *testing.T) {
+	shippedDir := filepath.Join(shipped, "ask-an-mcp-server")
+	for name, dir := range map[string]string{"shipped": shippedDir, "escaped": mcpTaskWithEscapedPath(t, shippedDir)} {
+		t.Run(name, func(t *testing.T) {
+			tk, err := Load(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, err := filepath.Abs(filepath.Join(dir, "server.py"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw := tk.MCPConfig()
+			var config struct {
+				MCPServers map[string]struct {
+					Command string
+					Args    []string
+				}
+			}
+			if err := json.Unmarshal(raw, &config); err != nil {
+				t.Fatal(err)
+			}
+			vault := config.MCPServers["vault"]
+			if vault.Command != "python3" || len(vault.Args) != 1 || vault.Args[0] != want {
+				t.Errorf("vault = %+v, want python3 with %q", vault, want)
+			}
+			raw[0] = '!'
+			if tk.MCPConfig()[0] == '!' {
+				t.Error("modifying the returned MCP configuration changed the task")
+			}
+		})
+	}
+}
+
+// mcpTaskWithEscapedPath copies the configuration to a path needing JSON escapes.
+func mcpTaskWithEscapedPath(t *testing.T, from string) string {
+	t.Helper()
+	dir := writeTask(t, "escaped", `{"id":"escaped","limit_seconds":1,"prompts":["a"]}`)
+	escaped := filepath.Join(filepath.Dir(dir), `a"b`, filepath.Base(dir))
+	if err := os.MkdirAll(filepath.Dir(escaped), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(dir, escaped); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(from, mcpFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(escaped, mcpFile), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return escaped
+}
+
+// TestLoadRefusesInvalidMCPConfig checks JSON syntax and the required object.
+func TestLoadRefusesInvalidMCPConfig(t *testing.T) {
+	dir := writeTask(t, "t", `{"id":"t","limit_seconds":1,"prompts":["a"]}`)
+	tk, err := Load(dir)
+	if err != nil || tk.MCPConfig() != nil {
+		t.Fatalf("task without MCP configuration: %s, %v", tk.MCPConfig(), err)
+	}
+	for _, raw := range []string{`{`, `[]`, `null`, `{}`, `{"mcpServers":null}`, `{"mcpServers":[]}`} {
+		if err := os.WriteFile(filepath.Join(dir, mcpFile), []byte(raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), mcpFile) {
+			t.Errorf("loading %s gave %v, want an MCP configuration error", raw, err)
+		}
 	}
 }

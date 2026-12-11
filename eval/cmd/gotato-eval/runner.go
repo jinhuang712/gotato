@@ -160,7 +160,11 @@ func (r *runner) play(ctx context.Context, t task.Task, workspace, outDir string
 	date := time.Now().Format(time.RFC3339)
 	ctx, cancel := context.WithTimeout(ctx, t.Limit()+r.grace)
 	defer cancel()
-	job := adapter.Job{Prompts: t.Prompts, Dir: workspace, OutDir: outDir, Model: r.model, Effort: r.effort, Limit: t.Limit(), SoftCeilingTokens: t.SoftCeilingTokens}
+	job := adapter.Job{
+		Prompts: t.Prompts, Dir: workspace, OutDir: outDir,
+		Model: r.model, Effort: r.effort, Limit: t.Limit(),
+		SoftCeilingTokens: t.SoftCeilingTokens, MCPConfig: t.MCPConfig(),
+	}
 	res, err := r.adapter.Run(ctx, job)
 	if err != nil {
 		return trace.Trace{}, fmt.Errorf("%s: %w", t.ID, err)

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -75,9 +76,8 @@ func (e *mcpEcho) sessions() int {
 	return e.inits
 }
 
-// mcpRig is a rig whose GlobalDir names the MCP servers of servers, with the
-// Pool over it.
-func mcpRig(t *testing.T, servers map[string]any, edit func(*testConfig)) (*rig, string) {
+// newMCPPool writes the server definitions and opens their pool.
+func newMCPPool(t *testing.T, servers map[string]any) (*mcppool.Pool, string) {
 	t.Helper()
 	global := t.TempDir()
 	raw, err := json.Marshal(map[string]any{"mcpServers": servers})
@@ -89,6 +89,13 @@ func mcpRig(t *testing.T, servers map[string]any, edit func(*testConfig)) (*rig,
 	}
 	pool := mcppool.New(mcppool.Config{Dir: global})
 	t.Cleanup(func() { _ = pool.Close() })
+	return pool, global
+}
+
+// mcpRig gives a Daemon the pool and its configuration directory.
+func mcpRig(t *testing.T, servers map[string]any, edit func(*testConfig)) (*rig, string) {
+	t.Helper()
+	pool, global := newMCPPool(t, servers)
 	return newRig(t, nil, func(c *testConfig) {
 		c.GlobalDir, c.MCP = global, pool
 		edit(c)
@@ -142,6 +149,120 @@ func TestAnMCPToolReachesEverySession(t *testing.T) {
 	}
 	if got := echo.sessions(); got != 1 {
 		t.Errorf("the server was opened %d times, want once for both Sessions", got)
+	}
+}
+
+// TestConcurrentSessionsShareOneMCPProcess overlaps two Runs through tool
+// discovery and execution. The HTTP fixture counts shared MCP connections.
+func TestConcurrentSessionsShareOneMCPProcess(t *testing.T) {
+	echo := newMCPEcho(t)
+	use := func(call models.ToolCall) func() (testkit.Script, error) {
+		return func() (testkit.Script, error) { return testkit.ToolCalls(call), nil }
+	}
+	load := use(mcpCall(t, "load", models.SearchToolName, map[string]any{"names": []string{"fix.echo"}}))
+	echoOne := use(mcpCall(t, "one", "fix.echo", map[string]string{"text": "one"}))
+	echoTwo := use(mcpCall(t, "two", "fix.echo", map[string]string{"text": "two"}))
+	g := newGates(load, load, echoOne, echoTwo, answer("done"), answer("done"))
+	model := g.model()
+	r, _ := mcpRig(t, map[string]any{"fix": map[string]any{"url": echo.url}}, withModel(model))
+
+	first, second := r.create(t.TempDir()), r.create(t.TempDir())
+	for _, id := range []string{first.ID, second.ID} {
+		if status, code := r.prompt(id, contract.Prompt{Text: "use fix.echo"}); status != http.StatusAccepted {
+			t.Fatalf("prompt %s = %d %s", id, status, code)
+		}
+	}
+	eventually(t, "both Runs to reach tool discovery", func() bool { return g.count() == 2 })
+	g.open(0)
+	g.open(1)
+	eventually(t, "both Runs to discover fix.echo", func() bool { return g.count() == 4 })
+	g.open(2)
+	g.open(3)
+	eventually(t, "both Runs to read their tool results", func() bool { return g.count() == 6 })
+	results := model.Requests()[4:6]
+	for _, id := range []models.ToolCallID{"one", "two"} {
+		want := "echo: " + string(id)
+		if !slices.ContainsFunc(results, func(req models.ModelRequest) bool { return toolResultText(req, id) == want }) {
+			t.Errorf("neither Run received %q for call %s", want, id)
+		}
+	}
+	g.open(4)
+	g.open(5)
+	for _, id := range []string{first.ID, second.ID} {
+		eventually(t, "Run to complete in "+id, func() bool { return r.runsEnded(id, core.RunStatusCompleted) == 1 })
+		if !slices.ContainsFunc(r.storedOf(id), func(event core.Event) bool {
+			reply, ok := event.(core.ReplyEnded)
+			return ok && models.TextOf(reply.Message) == "done"
+		}) {
+			t.Errorf("Run in %s did not write the final reply", id)
+		}
+	}
+	if got := echo.sessions(); got != 1 {
+		t.Errorf("MCP connections opened = %d, want 1 across both Runs", got)
+	}
+}
+
+// TestEvalMCPServerAnswersViaPool exercises the Python fixture over stdio.
+func TestEvalMCPServerAnswersViaPool(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Fatal(err)
+	}
+	script, err := filepath.Abs("../eval/tasks/ask-an-mcp-server/server.py")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(script); err != nil {
+		t.Fatal(err)
+	}
+	pool, _ := newMCPPool(t, map[string]any{"vault": map[string]any{"command": "python3", "args": []string{script}}})
+	ctx, cancel := context.WithTimeout(t.Context(), waitFor)
+	defer cancel()
+	info, err := pool.Check(ctx, "vault")
+	if err != nil || info.State != contract.MCPStateConnected {
+		t.Fatalf("checking the vault = %+v, %v", info, err)
+	}
+	want := map[string]string{
+		"release_code":  "AURORA-RELEASE-9472",
+		"owner_contact": "team-amber@internal.example",
+	}
+	if len(info.Tools) != len(want) {
+		t.Fatalf("vault lists %+v, want %d tools", info.Tools, len(want))
+	}
+	for _, tool := range info.Tools {
+		if want[tool.Name] == "" || tool.Description == "" {
+			t.Errorf("unexpected vault tool: %+v", tool)
+		}
+	}
+	sets, _, release := pool.Pin()
+	defer release()
+	if len(sets) != 1 || sets[0].Spec().Name != "vault" {
+		t.Fatalf("pool pinned %v, want the vault", sets)
+	}
+	verifyVaultTools(t, ctx, sets[0], want)
+}
+
+// verifyVaultTools calls every expected read-only tool and checks its answer.
+func verifyVaultTools(t *testing.T, ctx context.Context, set models.ToolSet, want map[string]string) {
+	t.Helper()
+	tools, err := set.Tools(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tools) != len(want) {
+		t.Fatalf("vault offers %d tools, want %d", len(tools), len(want))
+	}
+	for _, tool := range tools {
+		spec := tool.Spec()
+		if want[spec.ID] == "" || spec.Effect != models.ToolEffectRead {
+			t.Errorf("unexpected vault tool: %+v", spec)
+			continue
+		}
+		use := models.ToolUse{CallID: models.ToolCallID(spec.ID), ToolID: spec.ID, Arguments: json.RawMessage(`{"service":"aurora"}`)}
+		result, err := tool.Execute(ctx, use, nil)
+		got := models.TextOf(models.Message{Parts: result.Content})
+		if err != nil || result.Status != models.ToolResultStatusOK || got != want[spec.ID] {
+			t.Errorf("%s = %q (%s), %v, want %q", spec.ID, got, result.Status, err, want[spec.ID])
+		}
 	}
 }
 

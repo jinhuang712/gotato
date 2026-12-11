@@ -19,6 +19,7 @@ const (
 	configFolder   = ".config/gotato"
 	keysFile       = "env"
 	modelsFile     = "models.json"
+	mcpFile        = "mcp.json"
 	softCeilings   = "soft_ceiling_tokens"
 	homePattern    = "gotato-eval-home-"
 	homeDirMode    = 0o700
@@ -28,14 +29,12 @@ const (
 // errNoModel refuses a soft ceiling with no model to state it for.
 var errNoModel = errors.New("adapter: a soft ceiling needs a model")
 
-// trialHome builds the home of one trial whose conversations on model compact
-// past tokens, and returns it with what removes it. The home holds the
-// person's models file with that soft ceiling stated, and a link to their
-// keys. A sign-in is left out, since the harness renews its tokens by writing
-// the file again, which would leave the person's own copy stale: a task with a
-// soft ceiling runs on a provider with a key.
-func trialHome(from, model string, tokens int) (home string, remove func() error, err error) {
-	if model == "" {
+// trialHome builds a home for the Job's configuration and returns its cleanup.
+// It links the person's keys. Sign-in tokens stay in the person's home because
+// a refresh in the trial's home would leave the person's copy stale.
+func trialHome(from string, job Job) (home string, remove func() error, err error) {
+	// [CONTRACT] the soft ceiling is configured per model.
+	if job.SoftCeilingTokens > 0 && job.Model == "" {
 		return "", nil, errNoModel
 	}
 	home, err = os.MkdirTemp("", homePattern)
@@ -44,23 +43,24 @@ func trialHome(from, model string, tokens int) (home string, remove func() error
 	}
 	// [SECURITY] the home is removed with its link to the keys, never the keys: RemoveAll does not follow a link.
 	remove = func() error { return os.RemoveAll(home) }
-	if err := fillHome(filepath.Join(from, configFolder), filepath.Join(home, configFolder), model, tokens); err != nil {
+	if err := fillHome(filepath.Join(from, configFolder), filepath.Join(home, configFolder), job); err != nil {
 		return "", nil, errors.Join(fmt.Errorf("adapter: %w", err), remove())
 	}
 	return home, remove, nil
 }
 
 // fillHome writes the configuration folder to, from the person's in from.
-func fillHome(from, to, model string, tokens int) error {
+func fillHome(from, to string, job Job) error {
 	if err := os.MkdirAll(to, homeDirMode); err != nil {
 		return err
 	}
-	settings, err := withSoftCeiling(filepath.Join(from, modelsFile), model, tokens)
-	if err != nil {
+	if err := writeTrialModels(from, to, job); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(to, modelsFile), settings, modelsFileMode); err != nil {
-		return err
+	if len(job.MCPConfig) > 0 {
+		if err := os.WriteFile(filepath.Join(to, mcpFile), job.MCPConfig, modelsFileMode); err != nil {
+			return err
+		}
 	}
 	keys := filepath.Join(from, keysFile)
 	if _, err := os.Stat(keys); errors.Is(err, fs.ErrNotExist) {
@@ -69,6 +69,26 @@ func fillHome(from, to, model string, tokens int) error {
 	}
 	// [SECURITY] the keys are linked and never copied, so no second copy of a secret is left on the disk.
 	return os.Symlink(keys, filepath.Join(to, keysFile))
+}
+
+// writeTrialModels carries the person's model settings into the trial home.
+func writeTrialModels(from, to string, job Job) error {
+	path := filepath.Join(from, modelsFile)
+	var settings []byte
+	var err error
+	if job.SoftCeilingTokens > 0 {
+		settings, err = withSoftCeiling(path, job.Model, job.SoftCeilingTokens)
+	} else {
+		settings, err = os.ReadFile(path)
+		// [CONTRACT] the model may be configured in the environment alone.
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+	}
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(to, modelsFile), settings, modelsFileMode)
 }
 
 // withSoftCeiling is the models file at path, or an empty one when there is
@@ -109,17 +129,17 @@ func withHome(env []string, home string) []string {
 	return append(out, homeVariable+"="+home)
 }
 
-// inTrialHome gives cmd a home that states the soft ceiling of job, when it
-// has one, and returns what removes that home once cmd has run.
+// inTrialHome gives cmd a home for job's soft ceiling or MCP configuration
+// and returns what removes the home once cmd has run.
 func inTrialHome(cmd *exec.Cmd, job Job) (leave func() error, err error) {
-	if job.SoftCeilingTokens <= 0 {
+	if job.SoftCeilingTokens <= 0 && len(job.MCPConfig) == 0 {
 		return func() error { return nil }, nil
 	}
 	from, err := os.UserHomeDir()
 	if err != nil {
 		return nil, fmt.Errorf("adapter: %w", err)
 	}
-	home, remove, err := trialHome(from, job.Model, job.SoftCeilingTokens)
+	home, remove, err := trialHome(from, job)
 	if err != nil {
 		return nil, err
 	}

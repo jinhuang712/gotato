@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -43,8 +44,8 @@ func statedIn(t *testing.T, home string) (sizes map[string]int, rest map[string]
 	return sizes, rest
 }
 
-// A trial's home states the soft ceiling beside what the person states, links
-// their keys, leaves their sign-in out, and is removed without their keys.
+// TestATrialHomeStatesTheSoftCeilingAndLinksTheKeys checks model settings,
+// key linking, sign-in isolation and cleanup.
 func TestATrialHomeStatesTheSoftCeilingAndLinksTheKeys(t *testing.T) {
 	from := personHome(t, map[string]string{
 		keysFile:       "PROVIDER_KEY=k\n",
@@ -52,7 +53,7 @@ func TestATrialHomeStatesTheSoftCeilingAndLinksTheKeys(t *testing.T) {
 		"chatgpt.json": `{"tokens":"t"}`,
 	})
 
-	home, remove, err := trialHome(from, "p/m", 30000)
+	home, remove, err := trialHome(from, Job{Model: "p/m", SoftCeilingTokens: 30000})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,10 +79,9 @@ func TestATrialHomeStatesTheSoftCeilingAndLinksTheKeys(t *testing.T) {
 	}
 }
 
-// With no models file and no keys file, the home states the soft ceiling
-// alone; and a soft ceiling with no model is refused.
+// TestATrialHomeOfAPersonWithNoFiles checks that a model alone suffices.
 func TestATrialHomeOfAPersonWithNoFiles(t *testing.T) {
-	home, remove, err := trialHome(t.TempDir(), "p/m", 12000)
+	home, remove, err := trialHome(t.TempDir(), Job{Model: "p/m", SoftCeilingTokens: 12000})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,15 +93,15 @@ func TestATrialHomeOfAPersonWithNoFiles(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(home, configFolder, keysFile)); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("a link to keys that are not there: %v", err)
 	}
-	if _, _, err := trialHome(t.TempDir(), "", 12000); !errors.Is(err, errNoModel) {
+	if _, _, err := trialHome(t.TempDir(), Job{SoftCeilingTokens: 12000}); !errors.Is(err, errNoModel) {
 		t.Errorf("no model: %v", err)
 	}
 }
 
-// A models file that cannot be read as one fails the trial and leaves no home.
+// TestATrialHomeRefusesABrokenModelsFile checks invalid JSON and soft ceilings.
 func TestATrialHomeRefusesABrokenModelsFile(t *testing.T) {
 	for name, text := range map[string]string{"not JSON": `{`, "sizes of another form": `{"soft_ceiling_tokens":[1]}`} {
-		if home, _, err := trialHome(personHome(t, map[string]string{modelsFile: text}), "p/m", 1); err == nil {
+		if home, _, err := trialHome(personHome(t, map[string]string{modelsFile: text}), Job{Model: "p/m", SoftCeilingTokens: 1}); err == nil {
 			t.Errorf("%s: built %s", name, home)
 		}
 	}
@@ -140,5 +140,87 @@ func TestGotatoRunsASoftCeilingInAHomeOfItsOwn(t *testing.T) {
 	}
 	if _, err := (&Gotato{Binary: bin}).Run(context.Background(), Job{Dir: t.TempDir(), OutDir: t.TempDir(), Limit: time.Minute, SoftCeilingTokens: 1}); !errors.Is(err, errNoModel) {
 		t.Errorf("a soft ceiling with no model: %v", err)
+	}
+}
+
+// TestMCPConfigAloneUsesATrialHome checks a Job without a model or soft ceiling.
+func TestMCPConfigAloneUsesATrialHome(t *testing.T) {
+	const config = `{"mcpServers":{}}`
+	const settings = `{"default":"p/m"}`
+	from := personHome(t, map[string]string{modelsFile: settings, keysFile: "PROVIDER_KEY=k\n", mcpFile: "personal MCP config"})
+	t.Setenv(homeVariable, from)
+	cmd := exec.Command("/bin/sh")
+	cmd.Env = os.Environ()
+	remove, err := inTrialHome(cmd, Job{MCPConfig: []byte(config)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = remove() }()
+	home := homeIn(cmd.Env)
+	if home == "" || home == from {
+		t.Fatalf("trial HOME = %q, want a separate home", home)
+	}
+	wantConfigFile(t, home, mcpFile, config)
+	wantConfigFile(t, home, modelsFile, settings)
+	wantKeys := filepath.Join(from, configFolder, keysFile)
+	if got, err := os.Readlink(filepath.Join(home, configFolder, keysFile)); err != nil || got != wantKeys {
+		t.Errorf("trial keys link = %q, %v, want %q", got, err, wantKeys)
+	}
+	wantConfigFile(t, from, mcpFile, "personal MCP config")
+}
+
+// TestMCPConfigCoexistsWithASoftCeiling checks both overrides in one home.
+func TestMCPConfigCoexistsWithASoftCeiling(t *testing.T) {
+	const config = `{"mcpServers":{}}`
+	job := Job{Model: "p/m", SoftCeilingTokens: 30000, MCPConfig: []byte(config)}
+	from := t.TempDir()
+	home, remove, err := trialHome(from, job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = remove() }()
+	wantConfigFile(t, home, mcpFile, config)
+	if sizes, _ := statedIn(t, home); sizes[job.Model] != job.SoftCeilingTokens {
+		t.Errorf("soft ceilings = %v, want %s at %d", sizes, job.Model, job.SoftCeilingTokens)
+	}
+	job.Model = ""
+	if _, _, err := trialHome(from, job); !errors.Is(err, errNoModel) {
+		t.Errorf("soft ceiling and MCP configuration without model = %v, want %v", err, errNoModel)
+	}
+}
+
+// TestMCPConfigNeedsNoPersonalFiles checks a home backed by environment keys.
+func TestMCPConfigNeedsNoPersonalFiles(t *testing.T) {
+	const config = `{"mcpServers":{}}`
+	home, remove, err := trialHome(t.TempDir(), Job{MCPConfig: []byte(config)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = remove() }()
+	wantConfigFile(t, home, mcpFile, config)
+	for _, name := range []string{modelsFile, keysFile} {
+		if _, err := os.Lstat(filepath.Join(home, configFolder, name)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s: got %v, want missing file", name, err)
+		}
+	}
+}
+
+func homeIn(env []string) string {
+	for _, entry := range env {
+		if home, ok := strings.CutPrefix(entry, homeVariable+"="); ok {
+			return home
+		}
+	}
+	return ""
+}
+
+func wantConfigFile(t *testing.T, home, name, want string) {
+	t.Helper()
+	path := filepath.Join(home, configFolder, name)
+	if raw, err := os.ReadFile(path); err != nil || string(raw) != want {
+		t.Errorf("%s = %q, %v, want %q", path, raw, err, want)
+	}
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("%s: info = %v, %v, want mode 0600", path, info, err)
 	}
 }

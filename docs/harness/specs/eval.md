@@ -26,20 +26,21 @@ Built on 2026-12-03: the task with one prompt or several, the adapter of the har
 <a id="harness-spec-eval-task"></a>
 ## Task
 
-A task is a folder under `eval/tasks/`, and `--extra-tasks` adds a folder of private tasks in the same form. The table shows its three parts.
+A task is a folder under `eval/tasks/`, and `--extra-tasks` adds a folder of private tasks in the same form. The table shows its parts (with optional `mcp.json`).
 
 | Part | Holds |
 |---|---|
 | `task.json` | the id, the purpose in one line, the suites, the time limit, the prompts in order, the counts to take, and a soft ceiling where the task reads what a compaction keeps |
 | `files/` | the workspace the Agent starts in |
 | `check.sh` | run in the workspace after the trial, with the Agent's last text in the file `EVAL_FINAL` names, where exit 0 is a pass; a check that counts its answers ends its output with the line `score: <right>/<of>`; the Agent never sees it |
+| `mcp.json` | optional MCP server definitions (`mcpServers`) with `{{TASK_DIR}}` expanded to the task folder's path; any task-local server script lives beside `mcp.json` outside `files/` so the Agent cannot read it |
 
 A count is a name and a matcher over the calls of the trace: a tool, a pattern over its arguments, a status. A question about how the model behaves, such as how often an `edit` is refused, is then a few lines of a task and no code. A task with several prompts sends them to one conversation in order, each after the Run before it has ended as completed. A task with a soft ceiling, `soft_ceiling_tokens`, has its conversation compact past that size, so a talk of an hour's cost compacts and merges in a few minutes.
 
 <a id="harness-spec-eval-adapter-and-trace"></a>
 ## Adapter and trace
 
-An adapter runs one agent as a command in the trial's folder and turns its output into a trace. The adapter of the harness runs `gotato-run --temporary --json`, gives it the prompts in a file with `--prompts`, and reads the Events it prints. A `gotato-run` built from a base older than its flags, which `changed` may compare, is given the prompts through the variable `GOTATO_PROMPTS` instead: the adapter tells the two apart by running the command once with no prompt, which the newer one refuses with exit code 2. A trial of a task with a soft ceiling runs in a home of its own, removed after it: the person's models file with that size stated for the trial's model, and a link to their keys. A sign-in is left out, since the harness renews its tokens by writing the file again, so such a task runs on a provider with a key. The tree shows what a trace holds.
+An adapter runs one agent as a command in the trial's folder and turns its output into a trace. The adapter of the harness runs `gotato-run --temporary --json`, gives it the prompts in a file with `--prompts`, and reads the Events it prints. A `gotato-run` built from a base older than its flags, which `changed` may compare, is given the prompts through the variable `GOTATO_PROMPTS` instead: the adapter tells the two apart by running the command once with no prompt, which the newer one refuses with exit code 2. A trial of a task with a soft ceiling or an `mcp.json` runs in a home of its own, removed after it: the person's models file (with that soft ceiling stated for the trial's model when set), the task's expanded `mcp.json` when present, and a link to their keys. A sign-in is left out, since the harness renews its tokens by writing the file again, so such a task runs on a provider with a key. The tree shows what a trace holds.
 
 ```text
 trace
@@ -147,6 +148,7 @@ The tasks are the ones `--task` names, or else the ones the files the branch tou
 | A tool of the machine or its description (`harness/sandbox/`) | `smoke` and `edit` |
 | How `view` sends an image (its files in `harness/sandbox/`) | `image` too |
 | A tool of the web (`harness/web/`) | `web` |
+| MCP server pool, routes, or adapter (`adapters/mcp/`, `harness/mcppool/`, `harness/mcp.go`) | `mcp` |
 | A protocol tool or the instruction | `smoke` |
 | How the rules and skills of a folder are found (`harness/registry/`) | `configuration` |
 | The Context, compaction, caching | `context` |
@@ -160,7 +162,7 @@ The comparison of one change is `Tier 1`, which the agent that made the change p
 <a id="harness-spec-eval-the-task-set"></a>
 ## The task set
 
-The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 19 tasks: 8 chosen on 2026-12-03, 3 added that day, one for a question the others left open and 2 of everyday work, 1 added on 2026-12-04 with `view`, 5 added on 2026-12-07, each an image that is hard in another way, 1 added on 2026-12-08 with the tools of the web, which alone reads the live web, and 1 added on 2026-12-09, a talk that compacts and merges, whose prompts a script writes. Each has the id of its folder. The suite `smoke`, which a change of a tool or the instruction plays, holds 7, 4 of them everyday work: a folder to sort, a document to read, a report to write and a scan to read. The suite `edit` holds the 3 that change a file by `edit`. The suite `image`, which a change of how `view` sends an image plays, holds the 6 of an image; a script draws each image, so none is a photograph or a screenshot that a person took.
+The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 20 tasks: 8 chosen on 2026-12-03, 3 added that day, one for a question the others left open and 2 of everyday work, 1 added on 2026-12-04 with `view`, 5 added on 2026-12-07, each an image that is hard in another way, 1 added on 2026-12-08 with the tools of the web, which alone reads the live web, 1 added on 2026-12-09, a talk that compacts and merges, whose prompts a script writes, and 1 added on 2026-12-11 that queries a local stdio MCP server. Each has the id of its folder. The suite `smoke`, which a change of a tool or the instruction plays, holds 7, 4 of them everyday work: a folder to sort, a document to read, a report to write and a scan to read. The suite `edit` holds the 3 that change a file by `edit`. The suite `image`, which a change of how `view` sends an image plays, holds the 6 of an image; a script draws each image, so none is a photograph or a screenshot that a person took.
 
 | Task | Id | Kind | The clue |
 |---|---|---|---|
@@ -183,3 +185,4 @@ The set is small and varied: each task is of another kind and is there for the c
 | Name the month in which one line of a chart first passes another, and the number at its point | `chart-crossing` | everyday, an image | whether a legend, lines that nearly meet and 13-pixel numbers are read together |
 | Read the number and the total of an invoice in a photo stored sideways, askew and with grain | `sideways-photo` | everyday, an image | whether a photo is turned upright and read with no command |
 | Name the 3 services that call one service in a diagram of 12 boxes and 14 arrows | `diagram-callers` | everyday, an image | whether an arrow is followed to its head and its label read, across the parts the image is sent in |
+| Look up 2 facts from a local MCP server | `ask-an-mcp-server` | mcp | whether the Agent discovers and calls MCP tools through `tool_search` |
