@@ -494,7 +494,6 @@ func repairResultWith(call models.ToolCall, started bool, text string) models.Me
 		Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
 		ToolResult: &models.ToolResult{
 			CallID: call.ID, Status: models.ToolResultStatusFailed, Executed: started, SafeError: text,
-			Content: []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
 		},
 	}
 }

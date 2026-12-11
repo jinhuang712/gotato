@@ -89,13 +89,17 @@ type Message struct {
 	// that did not come from a Run, such as history a Record starts with. It is a
 	// record, not part of the request: ForModel drops it, so it never reaches a
 	// provider.
-	RunID      RunID         `json:"run_id,omitempty"`
-	Role       Role          `json:"role"`
-	Parts      []ContentPart `json:"parts,omitempty"`
-	ToolCalls  []ToolCall    `json:"tool_calls,omitempty"`
-	ToolResult *ToolResult   `json:"tool_result,omitempty"`
-	Usage      Usage         `json:"usage,omitzero"`
-	StopReason StopReason    `json:"stop_reason,omitempty"`
+	RunID RunID `json:"run_id,omitempty"`
+	Role  Role  `json:"role"`
+	// Parts holds the content of the Message. For a committed RoleToolResult,
+	// Parts holds each text and image once in the Record, warm Sessions, and Events.
+	Parts     []ContentPart `json:"parts,omitempty"`
+	ToolCalls []ToolCall    `json:"tool_calls,omitempty"`
+	// ToolResult holds the result of a Tool call. Once committed as a
+	// RoleToolResult Message, its Content is nil and the output lives in Parts.
+	ToolResult *ToolResult `json:"tool_result,omitempty"`
+	Usage      Usage       `json:"usage,omitzero"`
+	StopReason StopReason  `json:"stop_reason,omitempty"`
 	// Model is the model that wrote an assistant reply, as its provider
 	// reported it, and is empty when the provider named none. It is a
 	// record, not part of the request: ForModel drops it.
@@ -193,12 +197,14 @@ const (
 	ToolResultStatusCanceled ToolResultStatus = "canceled"
 )
 
-// ToolResult is what a Tool call returned, committed as a Message of the role
-// RoleToolResult. A Tool sets Status, Content and Metadata; the Session sets
-// CallID and Executed.
+// ToolResult is the outcome of a Tool call. A Tool sets Status, Content and
+// Metadata. The Session sets CallID and Executed. A committed RoleToolResult
+// Message holds the output in Message.Parts alone.
 type ToolResult struct {
-	CallID   ToolCallID        `json:"call_id"`
-	Status   ToolResultStatus  `json:"status"`
+	CallID ToolCallID       `json:"call_id"`
+	Status ToolResultStatus `json:"status"`
+	// Content holds the output a Tool returns and that PreToolDecision and
+	// PostToolUse can inspect or replace. It is nil in a committed Message.
 	Content  []ContentPart     `json:"content,omitempty"`
 	Metadata map[string]string `json:"metadata,omitempty"`
 	// SafeError is the failure text the Model and subscribers read. The Session
@@ -219,8 +225,8 @@ type ToolResult struct {
 	// because it may have done its work.
 	Executed bool `json:"executed"`
 	// Spilled is set by Core, never by a Tool or an extension, when the text
-	// of the result was longer than one page: the
-	// Content then holds a preview and a ref, and the full text is the Entry
+	// of the result was longer than one page. The committed Message's Parts
+	// hold a preview and a ref, and the full text is the Entry
 	// at Spilled.Seq of the Record (see SpilledResult).
 	Spilled *SpilledResult `json:"spilled,omitempty"`
 	// Loaded lists the qualified IDs of the catalog Tools this result loaded

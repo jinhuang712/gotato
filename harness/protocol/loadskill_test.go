@@ -99,7 +99,7 @@ func TestLoadSkillThroughASession(t *testing.T) {
 		t.Errorf("the model did not receive the pinned instruction")
 	}
 	last := request.Messages[len(request.Messages)-1]
-	if last.ToolResult == nil || models.TextOf(models.Message{Parts: last.ToolResult.Content}) != "body of deploy\n" {
+	if last.ToolResult == nil || models.TextOf(last) != "body of deploy\n" {
 		t.Errorf("last message = %+v, want the skill body", last)
 	}
 }

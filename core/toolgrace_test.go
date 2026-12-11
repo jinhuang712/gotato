@@ -144,10 +144,15 @@ func TestTheOutputOfACanceledCallIsSpilled(t *testing.T) {
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
 	cancelOnceStarted(t, agent, tool.started, 1)
-	got := committedResults(agent)[0]
-	if got.Spilled == nil || !strings.HasPrefix(textOfResult(got), canceledCallText+"\n") {
-		t.Fatalf("committed = %.200q, spilled %v; want a spilled result that starts with the notice", textOfResult(got), got.Spilled)
+	for _, m := range agent.Transcript().Messages() {
+		if got := m.ToolResult; got != nil && got.CallID == "c1" {
+			if got.Spilled == nil || !strings.HasPrefix(models.TextOf(m), canceledCallText+"\n") {
+				t.Fatalf("committed = %.200q, spilled %v; want a spilled result that starts with the notice", models.TextOf(m), got.Spilled)
+			}
+			return
+		}
 	}
+	t.Fatal("no committed Tool Result for c1")
 }
 
 // Parallel Tools that ignore their ctx hold a canceled Run for one grace, not
@@ -180,8 +185,12 @@ func TestToolsThatIgnoreACancelCostOneGrace(t *testing.T) {
 	if len(ended) != calls || !slices.IsSorted(ended) {
 		t.Errorf("the calls ended as %v, want all %d in source order", ended, calls)
 	}
-	for _, result := range committedResults(agent) {
-		if result.Status != models.ToolResultStatusCanceled || result.SafeError != canceledCallText || !result.Executed || len(result.Content) != 0 {
+	for _, m := range agent.Transcript().Messages() {
+		result := m.ToolResult
+		if result == nil {
+			continue
+		}
+		if result.Status != models.ToolResultStatusCanceled || result.SafeError != canceledCallText || !result.Executed || len(m.Parts) != 0 {
 			t.Errorf("committed = %+v, want canceled, executed, no content", result)
 		}
 	}

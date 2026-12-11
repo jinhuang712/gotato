@@ -233,7 +233,7 @@ func (toolSearchModel) Stream(_ context.Context, request models.ModelRequest) (m
 func (toolSearchModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 func playToolSearch(request models.ModelRequest) testkit.Script {
-	prompt, _ := lastPrompt(request.Messages)
+	prompt, results := lastPrompt(request.Messages)
 	plan, ok := toolSearchPlans[prompt]
 	if !ok {
 		return testkit.Text("Noted.")
@@ -247,7 +247,7 @@ func playToolSearch(request models.ModelRequest) testkit.Script {
 		visible: map[string]bool{},
 		n:       len(request.Messages) + 1,
 	}
-	run.read(messages, request.Tools)
+	run.read(results, request.Tools)
 	var facts []string
 	for _, need := range plan.needs {
 		if text, done := run.succeeded(need.tool); done {
@@ -282,13 +282,10 @@ func sinceLastPrompt(messages []models.Message) []models.Message {
 	return nil
 }
 
-// read fills r's results from the Run's messages and its visible Tools from
-// tools.
-func (r toolSearchRun) read(messages []models.Message, tools []models.ToolSpec) {
-	for _, message := range messages {
-		if message.ToolResult != nil {
-			r.results[message.ToolResult.CallID] = *message.ToolResult
-		}
+// read indexes the Run's results and the Tools visible in the request.
+func (r toolSearchRun) read(results []models.ToolResult, tools []models.ToolSpec) {
+	for _, result := range results {
+		r.results[result.CallID] = result
 	}
 	for _, spec := range tools {
 		r.visible[spec.ID] = true

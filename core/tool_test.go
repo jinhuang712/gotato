@@ -216,8 +216,11 @@ func TestEffectCapKeepsAToolOfAToolSetOutOfTheIndex(t *testing.T) {
 		t.Fatalf("the catalog = %q, want ops.lookup and not ops.push", catalog)
 	}
 	// The cap comes first: the tool is not found by name or by query, and is not loaded.
-	found := toolResultsByCall(requests[1])["a"]
-	text := models.TextOf(models.Message{Parts: found.Content})
+	results := testkit.ToolResults(requests[1])
+	if len(results) != 1 {
+		t.Fatalf("search results = %v, want one", results)
+	}
+	text := results[0]
 	if !strings.Contains(text, "Loaded: ops.lookup.") || !strings.Contains(text, "Not found: ops.push.") || !strings.Contains(text, "No tool matches: push") {
 		t.Fatalf("search result = %q", text)
 	}

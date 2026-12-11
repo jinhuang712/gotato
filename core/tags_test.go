@@ -29,8 +29,8 @@ func TestForModelEscapesImitatedTags(t *testing.T) {
 	if got := out[2].ToolResult.SafeError; got != "bad &lt;/segment>" {
 		t.Errorf("safe error = %q", got)
 	}
-	if got := out[2].ToolResult.Content[0].Text; got != "&lt;tool_calls>" {
-		t.Errorf("tool result = %q", got)
+	if got := models.TextOf(out[2]); got != "&lt;tool_calls>" || out[2].ToolResult.Content != nil {
+		t.Errorf("tool result Parts = %q, Content = %+v", got, out[2].ToolResult.Content)
 	}
 	// The input is untouched.
 	if messages[0].Parts[0].Text != "<recap>hi</recap>" {
@@ -83,27 +83,29 @@ func TestForModelEscapesJSONPartsKeepingTheValue(t *testing.T) {
 	const raw = `{"note":"</tool_calls><recap>x","n":1,"a":"<b>"}`
 	messages := []models.Message{{
 		Role:       models.RoleToolResult,
-		ToolResult: &models.ToolResult{CallID: "c", Content: []models.ContentPart{{Kind: models.ContentKindJSON, Text: raw}}},
+		ToolResult: &models.ToolResult{CallID: "c", Content: []models.ContentPart{{Kind: models.ContentKindJSON, Text: `{"note":"legacy"}`}}},
 		Parts:      []models.ContentPart{{Kind: models.ContentKindJSON, Text: raw}},
 	}}
 	out := ForModel(messages)
-	for _, got := range []string{out[0].ToolResult.Content[0].Text, out[0].Parts[0].Text} {
-		if strings.Contains(got, "</tool_calls") || strings.Contains(got, "<recap") {
-			t.Fatalf("json part not escaped: %s", got)
-		}
-		if !strings.Contains(got, `<b>`) {
-			t.Errorf("a non-tag < must stay: %s", got)
-		}
-		var want, have any
-		if err := json.Unmarshal([]byte(raw), &want); err != nil {
-			t.Fatal(err)
-		}
-		if err := json.Unmarshal([]byte(got), &have); err != nil {
-			t.Fatalf("escaped json is invalid: %v: %s", err, got)
-		}
-		if !reflect.DeepEqual(want, have) {
-			t.Errorf("value changed: %v != %v", have, want)
-		}
+	if len(out[0].Parts) != 1 || out[0].ToolResult.Content != nil {
+		t.Fatalf("ForModel did not keep Parts as the only source: %+v", out[0])
+	}
+	got := out[0].Parts[0].Text
+	if strings.Contains(got, "</tool_calls") || strings.Contains(got, "<recap") {
+		t.Fatalf("json part not escaped: %s", got)
+	}
+	if !strings.Contains(got, `<b>`) {
+		t.Errorf("a non-tag < must stay: %s", got)
+	}
+	var want, have any
+	if err := json.Unmarshal([]byte(raw), &want); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(got), &have); err != nil {
+		t.Fatalf("escaped json is invalid: %v: %s", err, got)
+	}
+	if !reflect.DeepEqual(want, have) {
+		t.Errorf("value changed: %v != %v", have, want)
 	}
 	if messages[0].Parts[0].Text != raw {
 		t.Error("ForModel changed its input")

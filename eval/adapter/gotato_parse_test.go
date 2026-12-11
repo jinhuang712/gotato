@@ -149,6 +149,25 @@ func TestTheContextsPartsReachTheNextRequest(t *testing.T) {
 	}
 }
 
+func TestCommittedToolResultPartsCountTowardTheNextRequest(t *testing.T) {
+	const body = "file contents"
+	events := []core.Event{
+		core.ToolResultCommitted{CallID: "c1", Status: models.ToolResultStatusOK, Message: models.Message{
+			Role:       models.RoleToolResult,
+			Parts:      []models.ContentPart{{Kind: models.ContentKindText, Text: body}},
+			ToolResult: &models.ToolResult{CallID: "c1"},
+		}},
+		core.ReplyEnded{Message: models.AssistantMessage("done")},
+	}
+	tr := parseGotato(events)
+	if got := tr.Calls[0].ResultBytes; got == nil || *got != len(body) {
+		t.Fatalf("call = %+v, want %d result bytes", tr.Calls[0], len(body))
+	}
+	if got := tr.Requests[0].ToolResultBytes; got == nil || *got != len(body) {
+		t.Fatalf("request = %+v, want %d result bytes", tr.Requests[0], len(body))
+	}
+}
+
 // A compaction that closed a Segment and one that merged give a mark each
 // before the next request, the merge with the count of Segments it replaced,
 // each with the request that wrote its Recap; one with no Recap has none.

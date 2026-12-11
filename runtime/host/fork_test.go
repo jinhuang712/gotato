@@ -97,7 +97,7 @@ func TestACloneOutlivesTheSessionItWasMadeFrom(t *testing.T) {
 			t.Errorf("read %s: %v", call, err)
 			continue
 		}
-		if got := models.TextOf(models.Message{Parts: message.ToolResult.Content}); !strings.HasPrefix(got, "a look more") {
+		if got := models.TextOf(message); !strings.HasPrefix(got, "a look more") {
 			t.Errorf("%s reads back %.20q", call, got)
 		}
 	}

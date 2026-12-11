@@ -58,7 +58,7 @@ func TestHistoryReplacesAnOversizedToolResult(t *testing.T) {
 	h := &sessionHistory{transcript: &memoryTranscript{}}
 	limits := Limits{MaxMessageBytes: 1500}.withDefaults()
 	big := models.ToolResult{CallID: "call-1", Status: models.ToolResultStatusOK, Executed: true, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: strings.Repeat("x", 6000)}}}
-	message := models.Message{ID: "m1", Role: models.RoleToolResult, Parts: cloneParts(big.Content), ToolResult: cloneToolResultPtr(big)}
+	message := toolResultMessage("run-1", big)
 
 	committed, result, err := h.commitToolResult(limits, message, big)
 	if err != nil {
@@ -70,14 +70,17 @@ func TestHistoryReplacesAnOversizedToolResult(t *testing.T) {
 	if len(committed.Parts) != 1 || !strings.Contains(committed.Parts[0].Text, "too large") || committed.ToolResult.Status != models.ToolResultStatusFailed {
 		t.Fatalf("committed Message = %+v", committed)
 	}
+	if committed.ToolResult.Content != nil {
+		t.Fatalf("oversized replacement duplicated Parts in ToolResult.Content: %+v", committed.ToolResult.Content)
+	}
 	stored, _ := h.messages()
-	if len(stored) != 1 || strings.Contains(stored[0].Parts[0].Text, "xxxx") {
-		t.Fatal("the history kept the oversized body")
+	if len(stored) != 1 || models.TextOf(stored[0]) != committed.Parts[0].Text || stored[0].ToolResult.Content != nil {
+		t.Fatalf("history did not keep just the replacement in Parts: %+v", stored)
 	}
 
 	// A result that fits is committed as it is.
 	small := models.ToolResult{CallID: "call-2", Status: models.ToolResultStatusOK, Executed: true, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "ok"}}}
-	if _, got, err := h.commitToolResult(limits, models.Message{ID: "m2", Role: models.RoleToolResult, Parts: cloneParts(small.Content), ToolResult: cloneToolResultPtr(small)}, small); err != nil || got.Status != models.ToolResultStatusOK {
+	if _, got, err := h.commitToolResult(limits, toolResultMessage("run-1", small), small); err != nil || got.Status != models.ToolResultStatusOK {
 		t.Fatalf("a result that fits = %+v, %v", got, err)
 	}
 }

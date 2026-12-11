@@ -291,7 +291,7 @@ func TestALargeResultReadsBackFromTheHistoryAsItStands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := models.TextOf(models.Message{Parts: message.ToolResult.Content}); !strings.HasPrefix(got, "look 2 ") {
+	if got := models.TextOf(message); !strings.HasPrefix(got, "look 2 ") {
 		t.Errorf("the result of call-two starts with %.10q, want the second look", got)
 	}
 }

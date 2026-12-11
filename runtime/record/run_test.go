@@ -91,6 +91,11 @@ func TestOpeningAnswersToolCallsLeftWithoutResult(t *testing.T) {
 		if notRun == nil || notRun.CallID != "call-2" || notRun.Executed || notRun.SafeError != record.NotRunToolResult {
 			t.Fatalf("call-2 answered with %+v", notRun)
 		}
+		for _, m := range messages[2:] {
+			if m.ToolResult.Content != nil || models.TextOf(m) != m.ToolResult.SafeError {
+				t.Fatalf("repaired result did not keep output in Parts: %+v", m)
+			}
+		}
 	}
 	// Nothing was written for the answers: the store still holds the facts.
 	loaded, err := st.Load(ctx, writer.ID())

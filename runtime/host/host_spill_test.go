@@ -330,7 +330,7 @@ func TestReadSegmentIsOfferedAndEveryInstanceOffersTheSameTools(t *testing.T) {
 	var read string
 	for _, message := range rec.Messages() {
 		if message.ToolResult != nil && message.ToolResult.CallID == "read-1" {
-			read = models.TextOf(models.Message{Parts: message.ToolResult.Content})
+			read = models.TextOf(message)
 		}
 	}
 	for _, want := range []string{"[user] open the files", "[call " + models.SearchToolName + "]", "[assistant] opened", "End of segment 1."} {

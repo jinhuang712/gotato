@@ -18,7 +18,11 @@ func lastPrompt(messages []models.Message) (string, []models.ToolResult) {
 		switch message.Role {
 		case models.RoleToolResult:
 			if message.ToolResult != nil {
-				results = append([]models.ToolResult{*message.ToolResult}, results...)
+				res := *message.ToolResult
+				if len(res.Content) == 0 {
+					res.Content = message.Parts
+				}
+				results = append([]models.ToolResult{res}, results...)
 			}
 		case models.RoleUser:
 			return promptText(message), results

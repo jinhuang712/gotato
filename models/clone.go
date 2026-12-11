@@ -6,9 +6,8 @@ import (
 )
 
 func cloneParts(content []ContentPart) []ContentPart {
-	out := make([]ContentPart, len(content))
+	out := slices.Clone(content)
 	for i, part := range content {
-		out[i] = part
 		out[i].Data = slices.Clone(part.Data)
 		out[i].Signature = slices.Clone(part.Signature)
 		out[i].Metadata = maps.Clone(part.Metadata)

@@ -546,9 +546,6 @@ func textOfRequest(request models.ModelRequest) string {
 		}
 		if message.ToolResult != nil {
 			b.WriteString(message.ToolResult.SafeError + "\n")
-			for _, part := range message.ToolResult.Content {
-				b.WriteString(part.Text + "\n")
-			}
 		}
 	}
 	return b.String()

@@ -52,7 +52,11 @@ func (s *script) request(step uint64, name string, result int) {
 		core.TurnStarted{Header: head},
 		core.ContextBuilt{Header: head, Parts: []core.ContextPart{{Kind: core.ContextPartKindTools, Tokens: 6000}}},
 		core.ReplyEnded{Header: head, Message: models.Message{ToolCalls: []models.ToolCall{{ID: id, ToolID: contract.ToolRead, Arguments: args}}}},
-		core.ToolResultCommitted{Header: head, Message: models.Message{ToolResult: &models.ToolResult{CallID: id, Content: []models.ContentPart{{Text: strings.Repeat("x", result*bytesPerToken)}}}}},
+		core.ToolResultCommitted{Header: head, Message: models.Message{
+			Role:       models.RoleToolResult,
+			Parts:      []models.ContentPart{{Kind: models.ContentKindText, Text: strings.Repeat("x", result*bytesPerToken)}},
+			ToolResult: &models.ToolResult{CallID: id},
+		}},
 		core.TurnEnded{Header: head, Usage: models.Usage{InputTokens: s.prompt, OutputTokens: 800}})
 }
 

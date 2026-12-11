@@ -89,8 +89,11 @@ func TestForModelKeepsSignatureAndToolResults(t *testing.T) {
 	if len(out[0].Parts[0].Signature) != 1 || len(out[0].ToolCalls) != 1 {
 		t.Fatalf("provider artifacts dropped: %+v", out[0])
 	}
-	if out[1].ToolResult == nil || out[1].ToolResult.CallID != "c" || out[1].ToolResult.Metadata != nil || out[1].ToolResult.Content[0].Metadata != nil {
-		t.Fatalf("tool result = %+v", out[1].ToolResult)
+	if r := out[1].ToolResult; r == nil || r.CallID != "c" || r.Metadata != nil || r.Content != nil {
+		t.Fatalf("tool result metadata = %+v", r)
+	}
+	if parts := out[1].Parts; len(parts) != 1 || parts[0].Text != "ok" || parts[0].Metadata != nil {
+		t.Fatalf("tool result parts = %+v", parts)
 	}
 	// Mutating the output never touches the input.
 	out[0].ToolCalls[0].Arguments[0] = 'x'
@@ -101,18 +104,23 @@ func TestForModelKeepsSignatureAndToolResults(t *testing.T) {
 
 func TestForModelDeepCopiesToolResultSignature(t *testing.T) {
 	signature := []byte("sig")
+	data := []byte("png")
 	message := models.Message{
 		Role: models.RoleToolResult,
 		ToolResult: &models.ToolResult{
 			CallID:  "c1",
 			Status:  models.ToolResultStatusOK,
-			Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "x", Signature: signature}},
+			Content: []models.ContentPart{{Kind: models.ContentKindImage, Data: data, Signature: signature}},
 		},
 	}
 	out := ForModel([]models.Message{message})
-	out[0].ToolResult.Content[0].Signature[0] = 'X'
-	if message.ToolResult.Content[0].Signature[0] != 's' {
-		t.Fatal("ForModel shares ToolResult ContentPart.Signature with the input")
+	if len(out[0].Parts) != 1 || out[0].ToolResult.Content != nil {
+		t.Fatalf("ForModel did not put legacy content in Parts alone: %+v", out[0])
+	}
+	out[0].Parts[0].Signature[0] = 'X'
+	out[0].Parts[0].Data[0] = 'X'
+	if signature[0] != 's' || data[0] != 'p' {
+		t.Fatal("ForModel shares legacy Tool Result part bytes with the input")
 	}
 }
 

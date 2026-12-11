@@ -94,7 +94,7 @@ func logsHistory() []models.Message {
 		}}
 		content := []models.ContentPart{{Kind: models.ContentKindText, Text: logPart(run, 1, 1)}}
 		result := models.Message{Role: models.RoleToolResult, Parts: content, ToolResult: &models.ToolResult{
-			CallID: callID, Status: models.ToolResultStatusOK, Content: content, Executed: true,
+			CallID: callID, Status: models.ToolResultStatusOK, Executed: true,
 		}}
 		answer := models.AssistantMessage(closingWord(run))
 		answer.StopReason = models.StopReasonEndTurn

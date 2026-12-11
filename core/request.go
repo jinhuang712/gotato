@@ -96,8 +96,16 @@ func ForModel(messages []models.Message) []models.Message {
 // text escaped as ForModel says.
 func messageForModel(message models.Message) models.Message {
 	m := models.Message{Role: message.Role, ToolCalls: cloneToolCalls(message.ToolCalls)}
-	m.Parts = make([]models.ContentPart, 0, len(message.Parts))
-	for _, part := range message.Parts {
+	parts := message.Parts
+	if result := message.ToolResult; result != nil {
+		// [CONTRACT] older Messages may store their output in ToolResult.Content alone.
+		if len(parts) == 0 {
+			parts = result.Content
+		}
+		m.ToolResult = toolResultForModel(result)
+	}
+	m.Parts = make([]models.ContentPart, 0, len(parts))
+	for _, part := range parts {
 		if _, tagged := part.Metadata[MetaTag]; !tagged {
 			part.Text = escapePartText(part)
 		}
@@ -106,24 +114,18 @@ func messageForModel(message models.Message) models.Message {
 		part.Signature = slices.Clone(part.Signature)
 		m.Parts = append(m.Parts, part)
 	}
-	if message.ToolResult != nil {
-		m.ToolResult = toolResultForModel(message.ToolResult)
-	}
 	return m
 }
 
 // toolResultForModel is a copy of source reduced to the fields a provider
 // needs, with its text escaped as ForModel says.
 func toolResultForModel(source *models.ToolResult) *models.ToolResult {
-	result := models.ToolResult{CallID: source.CallID, Status: source.Status, SafeError: text.EscapeTags(source.SafeError), LoadedTools: slices.Clone(source.LoadedTools)}
-	result.Content = cloneParts(source.Content)
-	for j := range result.Content {
-		if _, tagged := result.Content[j].Metadata[MetaTag]; !tagged {
-			result.Content[j].Text = escapePartText(result.Content[j])
-		}
-		result.Content[j].Metadata = nil
+	return &models.ToolResult{
+		CallID:      source.CallID,
+		Status:      source.Status,
+		SafeError:   text.EscapeTags(source.SafeError),
+		LoadedTools: slices.Clone(source.LoadedTools),
 	}
-	return &result
 }
 
 // escapePartText escapes the text of a text or json Part. A json Part is sent

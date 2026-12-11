@@ -36,16 +36,21 @@ func extensionsFor(facts models.ModelFacts) []any {
 func (imagesAsLines) Convert(_ context.Context, messages []models.Message) ([]models.Message, error) {
 	out, copied := messages, false
 	for i, m := range messages {
-		if !hasImage(m.Parts) && (m.ToolResult == nil || !hasImage(m.ToolResult.Content)) {
+		legacyImage := m.ToolResult != nil && hasImage(m.ToolResult.Content)
+		if !hasImage(m.Parts) && !legacyImage {
 			continue
 		}
 		if !copied {
 			out, copied = slices.Clone(messages), true
 		}
-		m.Parts = imageLines(m.Parts, "")
+		var path string
 		if m.ToolResult != nil {
+			path = m.ToolResult.Metadata[contract.MetaPath]
+		}
+		m.Parts = imageLines(m.Parts, path)
+		if legacyImage {
 			result := *m.ToolResult
-			result.Content = imageLines(result.Content, result.Metadata[contract.MetaPath])
+			result.Content = imageLines(result.Content, path)
 			m.ToolResult = &result
 		}
 		out[i] = m

@@ -2,6 +2,8 @@ package core
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"strings"
 	"sync"
@@ -10,6 +12,59 @@ import (
 
 	"github.com/jinhuang712/gotato/models"
 )
+
+func TestToolResultCommitsPayloadOnce(t *testing.T) {
+	const output = "unique tool output"
+	image := []byte("unique image bytes")
+	ctx := context.Background()
+	tool, err := models.NewFuncTool("view", "returns an image", func(context.Context, struct{}) (models.ToolResult, error) {
+		return models.ToolResult{Status: models.ToolResultStatusOK, Content: []models.ContentPart{
+			{Kind: models.ContentKindText, Text: output},
+			{Kind: models.ContentKindImage, MIMEType: "image/png", Data: image},
+		}}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	model := &testModel{scripts: [][]models.ModelEvent{callsScript("view"), finalScript("done")}}
+	agent, err := NewSession(ctx, WithModel(model), WithTools(tool))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = agent.Close(ctx) }()
+	log := recordAll(t, agent)
+	if _, err := agent.Prompt(ctx, models.UserMessage("go")); err != nil {
+		t.Fatal(err)
+	}
+	var stored, published models.Message
+	for _, m := range agent.Transcript().Messages() {
+		if m.Role == models.RoleToolResult {
+			stored = m
+		}
+	}
+	for _, event := range log.events() {
+		if e, ok := event.(ToolResultCommitted); ok {
+			published = e.Message
+		}
+	}
+	for source, m := range map[string]models.Message{"transcript": stored, "event": published} {
+		if m.Role != models.RoleToolResult || m.ToolResult == nil || m.ToolResult.Content != nil {
+			t.Fatalf("%s: want Tool Result metadata without content, got %+v", source, m)
+		}
+		if len(m.Parts) != 2 || models.TextOf(m) != output || m.Parts[1].Kind != models.ContentKindImage || string(m.Parts[1].Data) != string(image) {
+			t.Fatalf("%s: want text and image in Parts, got %+v", source, m.Parts)
+		}
+		encoded, err := json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, payload := range []string{output, base64.StdEncoding.EncodeToString(image)} {
+			if n := strings.Count(string(encoded), payload); n != 1 {
+				t.Errorf("%s: JSON holds %q %d times, want once", source, payload, n)
+			}
+		}
+	}
+}
 
 type stalledTool struct {
 	blocked <-chan struct{}
@@ -329,11 +384,18 @@ func TestFailedBatchClosesOpenToolCalls(t *testing.T) {
 		if _, err := agent.Prompt(context.Background(), models.UserMessage("go")); !models.IsCode(err, models.CodeExtensionFailure) {
 			t.Fatalf("first Run error = %v", err)
 		}
-		results := resultsByCall(agent.Transcript().Messages())
-		for _, id := range []models.ToolCallID{"c1", "c2"} {
-			result, ok := results[id]
-			if !ok || result.Status != models.ToolResultStatusFailed || result.Executed || !strings.Contains(result.SafeError, string(models.CodeExtensionFailure)) {
-				t.Fatalf("closing result of %s = %+v (found %v)", id, result, ok)
+		messages := agent.Transcript().Messages()
+		if len(messages) != 4 {
+			t.Fatalf("Transcript has %d messages, want 4 including both closing results", len(messages))
+		}
+		for i, id := range []models.ToolCallID{"c1", "c2"} {
+			m := messages[i+2]
+			result := m.ToolResult
+			if result == nil || result.CallID != id || result.Status != models.ToolResultStatusFailed || result.Executed || !strings.Contains(result.SafeError, string(models.CodeExtensionFailure)) {
+				t.Fatalf("closing result of %s = %+v", id, result)
+			}
+			if result.Content != nil || models.TextOf(m) != result.SafeError {
+				t.Fatalf("closing result of %s did not keep output in Parts: %+v", id, m)
 			}
 		}
 		if _, err := agent.Prompt(context.Background(), models.UserMessage("again")); err != nil {

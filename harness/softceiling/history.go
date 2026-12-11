@@ -108,7 +108,7 @@ func (r *reader) see(event core.Event) {
 	case core.ReplyEnded:
 		r.called(e.Message.ToolCalls)
 	case core.ToolResultCommitted:
-		r.answered(e.Message.ToolResult)
+		r.answered(e.Message)
 	case core.TurnEnded:
 		r.turn(e)
 	}
@@ -199,13 +199,18 @@ func namesOf(call models.ToolCall) []string {
 }
 
 // answered counts what a Tool Result read again.
-func (r *reader) answered(result *models.ToolResult) {
+func (r *reader) answered(m models.Message) {
+	result := m.ToolResult
 	if result == nil {
 		return
 	}
 	share := r.calls[result.CallID]
 	delete(r.calls, result.CallID)
-	for _, part := range result.Content {
+	parts := m.Parts
+	if len(parts) == 0 {
+		parts = result.Content
+	}
+	for _, part := range parts {
 		r.next.again += share * float64(len(part.Text)) / bytesPerToken
 	}
 }

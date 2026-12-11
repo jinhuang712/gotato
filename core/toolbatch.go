@@ -65,7 +65,7 @@ func (a *Session) closeOpenCalls(runID models.RunID, batch *openBatch, cause *mo
 			SafeError: text,
 			Executed:  known && outcome.Executed,
 		}
-		message := models.Message{ID: models.MessageID(nextID("message")), RunID: runID, Role: models.RoleToolResult, Parts: cloneParts(result.Content), ToolResult: cloneToolResultPtr(result)}
+		message := toolResultMessage(runID, result)
 		if err := a.history.commitUnbounded(message); err != nil {
 			break
 		}
@@ -442,12 +442,23 @@ func (st *runState) spillResult(turn models.TurnNumber, call models.ToolCall, re
 	return st.a.spill(spillCtx, st.runID, turn, call.ToolID, result)
 }
 
+// toolResultMessage puts a Tool Result's output in the Parts of a new Message.
+func toolResultMessage(runID models.RunID, result models.ToolResult) models.Message {
+	return models.Message{
+		ID:         models.MessageID(nextID("message")),
+		RunID:      runID,
+		Role:       models.RoleToolResult,
+		Parts:      cloneParts(result.Content),
+		ToolResult: cloneToolResultMetadata(result),
+	}
+}
+
 // commitResultMessage commits the Tool Result Message to the history. A result
 // too large for one Message is replaced by one that says why its output is
 // missing, and the Run goes on.
 func (st *runState) commitResultMessage(result models.ToolResult) (models.Message, models.ToolResult, *models.RuntimeError) {
 	a := st.a
-	message := models.Message{ID: models.MessageID(nextID("message")), RunID: st.runID, Role: models.RoleToolResult, Parts: cloneParts(result.Content), ToolResult: cloneToolResultPtr(result)}
+	message := toolResultMessage(st.runID, result)
 	message, result, err := a.history.commitToolResult(a.def.limits, message, result)
 	if err != nil {
 		return models.Message{}, models.ToolResult{}, asRuntimeError(err)

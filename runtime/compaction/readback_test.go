@@ -71,12 +71,12 @@ func TestOnePageSizeOwnsTheSpillThePreviewAndBothReadTools(t *testing.T) {
 	// The spill threshold: a result under one page of this size stays whole,
 	// and one over it, far under the default page, is spilled.
 	f.callPaged("c0", bigBody(page-10), page)
-	if r := resultOf(t, rec, "c0"); r.Spilled != nil {
-		t.Fatalf("a result of %d bytes, under the page of %d, was spilled", len(textOf(r)), page)
+	if m := resultOf(t, rec, "c0"); m.ToolResult.Spilled != nil {
+		t.Fatalf("a result of %d bytes, under the page of %d, was spilled", len(models.TextOf(m)), page)
 	}
 	body := bigBody(5*page + 100)
 	requests := f.callPaged("c1", body, page)
-	if r := resultOf(t, rec, "c1"); r.Spilled == nil || r.Spilled.Bytes != len(body) {
+	if r := resultOf(t, rec, "c1").ToolResult; r.Spilled == nil || r.Spilled.Bytes != len(body) {
 		t.Fatalf("a result of %d bytes, over the page of %d, was not spilled: %+v", len(body), page, r.Spilled)
 	}
 
@@ -132,7 +132,7 @@ func TestAPageAboveTheDefaultSpillsLater(t *testing.T) {
 	f := newSpillFixture(t, "wide")
 	size := compaction.DefaultPageBytes + 4096
 	f.callPaged("c1", bigBody(size), 4*compaction.DefaultPageBytes)
-	if r := resultOf(t, f.writer.Record(), "c1"); r.Spilled != nil {
+	if r := resultOf(t, f.writer.Record(), "c1").ToolResult; r.Spilled != nil {
 		t.Fatalf("a result of %d bytes was spilled under a page of %d", size, 4*compaction.DefaultPageBytes)
 	}
 }

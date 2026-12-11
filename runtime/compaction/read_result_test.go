@@ -75,15 +75,15 @@ func (f *spillFixture) call(id, body string) []models.ModelRequest {
 	return model.Requests()
 }
 
-func resultOf(t *testing.T, rec *record.Record, call string) models.ToolResult {
+func resultOf(t *testing.T, rec *record.Record, call string) models.Message {
 	t.Helper()
 	for _, message := range rec.Messages() {
 		if message.ToolResult != nil && string(message.ToolResult.CallID) == call {
-			return *message.ToolResult
+			return message
 		}
 	}
 	t.Fatalf("no Tool Result of call %s", call)
-	return models.ToolResult{}
+	return models.Message{}
 }
 
 func textOf(result models.ToolResult) string {
@@ -111,6 +111,43 @@ func readResult(t *testing.T, tool models.Tool, arguments string) (string, error
 	return textOf(result), nil
 }
 
+func TestReadResultReadsCurrentAndLegacyContent(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		parts  string
+		legacy string
+		want   string
+	}{
+		{name: "current", parts: "current output", want: "current output"},
+		{name: "legacy", legacy: "legacy output", want: "legacy output"},
+		{name: "both", parts: "current output", legacy: "stale output", want: "current output"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.user("r1", "read a result", 1)
+			f.commit(models.Message{Role: models.RoleAssistant, RunID: "r1", StopReason: models.StopReasonToolCalls,
+				ToolCalls: []models.ToolCall{{ID: "c1", ToolID: "files.read", Arguments: []byte(`{}`)}},
+			}, 2)
+			m := models.Message{Role: models.RoleToolResult, RunID: "r1", ToolResult: &models.ToolResult{
+				CallID: "c1", Status: models.ToolResultStatusFailed, SafeError: "public error",
+			}}
+			if tc.parts != "" {
+				m.Parts = []models.ContentPart{{Kind: models.ContentKindText, Text: tc.parts}}
+			}
+			if tc.legacy != "" {
+				m.ToolResult.Content = []models.ContentPart{{Kind: models.ContentKindText, Text: tc.legacy}}
+			}
+			f.commit(m, 3)
+			f.reply("r1", "done", 4)
+			mustCompact(t, f.rec, compaction.Compactor{Cut: compaction.TailBudget{TailTokens: 1}}, compaction.CompactConfig{})
+			got, err := readResult(t, resultToolOf(f.rec, f.store, 0), `{"ref":"result:c1"}`)
+			if err != nil || !strings.Contains(got, tc.want+"\npublic error") || strings.Count(got, tc.want) != 1 || strings.Contains(got, "stale output") {
+				t.Fatalf("read_result = %q, %v, want one %q followed by the public error", got, err, tc.want)
+			}
+		})
+	}
+}
+
 // A Tool Result of 1 MB is spilled: the Context holds a preview and a ref, a
 // load reads no body, read_result pages through all of it, and two instances
 // build the same request from the same Record.
@@ -132,7 +169,7 @@ func TestALargeToolResultIsSpilledAndReadInPages(t *testing.T) {
 	pages, _ := strconv.Atoi(regexp.MustCompile(`(\d+) pages`).FindStringSubmatch(preview)[1])
 
 	rec := f.writer.Record()
-	spilled := resultOf(t, rec, "c1")
+	spilled := resultOf(t, rec, "c1").ToolResult
 	if spilled.Spilled == nil || spilled.Spilled.Bytes != len(body) || spilled.Spilled.Seq == 0 {
 		t.Fatalf("Spilled = %+v", spilled.Spilled)
 	}
@@ -215,10 +252,10 @@ func TestAResultJustUnderThePageIsNotSpilled(t *testing.T) {
 	f.call("c1", strings.Repeat("a", compaction.DefaultPageBytes))
 	f.call("c2", strings.Repeat("b", compaction.DefaultPageBytes+1))
 	rec := f.writer.Record()
-	if r := resultOf(t, rec, "c1"); r.Spilled != nil || len(textOf(r)) != compaction.DefaultPageBytes {
-		t.Errorf("a result of one page was spilled: %+v", r.Spilled)
+	if m := resultOf(t, rec, "c1"); m.ToolResult.Spilled != nil || len(models.TextOf(m)) != compaction.DefaultPageBytes {
+		t.Errorf("a result of one page was spilled or shortened: %+v", m.ToolResult.Spilled)
 	}
-	if r := resultOf(t, rec, "c2"); r.Spilled == nil {
+	if r := resultOf(t, rec, "c2").ToolResult; r.Spilled == nil {
 		t.Error("a result of one page and a byte was not spilled")
 	}
 }
@@ -227,7 +264,7 @@ func TestAResultJustUnderThePageIsNotSpilled(t *testing.T) {
 func TestAPreviewIsCutOnARune(t *testing.T) {
 	f := newSpillFixture(t, "runes")
 	f.call("c1", strings.Repeat("é", compaction.DefaultPageBytes))
-	preview := textOf(resultOf(t, f.writer.Record(), "c1"))
+	preview := models.TextOf(resultOf(t, f.writer.Record(), "c1"))
 	head, _, _ := strings.Cut(preview, "\n[Result cut")
 	if !strings.HasPrefix(preview, head) || len(head) > spillPreviewBytes || len(head)%2 != 0 {
 		t.Errorf("the preview is %d bytes: cut in the middle of a rune?", len(head))
@@ -239,7 +276,7 @@ func TestAPreviewIsCutOnARune(t *testing.T) {
 func TestAMultiMegabyteResultNoLongerFailsTheRun(t *testing.T) {
 	f := newSpillFixture(t, "huge")
 	f.call("c1", bigBody(6<<20))
-	if r := resultOf(t, f.writer.Record(), "c1"); r.Spilled == nil || r.Spilled.Bytes != 6<<20 {
+	if r := resultOf(t, f.writer.Record(), "c1").ToolResult; r.Spilled == nil || r.Spilled.Bytes != 6<<20 {
 		t.Fatalf("Spilled = %+v", r.Spilled)
 	}
 }
@@ -271,9 +308,9 @@ func TestSpillKeepsThePartsThatAreNotText(t *testing.T) {
 	if result, err := agent.Prompt(context.Background(), models.UserMessage("go")); err != nil || result.Status != core.RunStatusCompleted {
 		t.Fatalf("Run = %+v, %v", result, err)
 	}
-	r := resultOf(t, f.writer.Record(), "c1")
-	if r.Spilled == nil || len(r.Content) != 2 || r.Content[1].Kind != models.ContentKindImage || string(r.Content[1].Data) != "png" {
-		t.Fatalf("result = %+v", r)
+	m := resultOf(t, f.writer.Record(), "c1")
+	if m.ToolResult.Spilled == nil || len(m.Parts) != 2 || m.Parts[1].Kind != models.ContentKindImage || string(m.Parts[1].Data) != "png" {
+		t.Fatalf("result = %+v", m)
 	}
 }
 
@@ -303,7 +340,7 @@ func TestARefOfNoResultOfThisSessionFailsAsAToolResult(t *testing.T) {
 		if err != nil || result.Status != core.RunStatusCompleted {
 			t.Fatalf("%s: Run = %+v, err = %v", ref, result, err)
 		}
-		failed := resultOf(t, f.writer.Record(), id)
+		failed := resultOf(t, f.writer.Record(), id).ToolResult
 		if failed.Status != models.ToolResultStatusFailed || !strings.Contains(failed.SafeError, "result:c1") {
 			t.Errorf("%s: status %s, error %q: want a failure that lists result:c1", ref, failed.Status, failed.SafeError)
 		}

@@ -20,7 +20,9 @@ func cloneParts(content []models.ContentPart) []models.ContentPart {
 	return models.ToolResult{Content: content}.Clone().Content
 }
 
-func cloneToolResultPtr(result models.ToolResult) *models.ToolResult {
+// cloneToolResultMetadata copies a Tool Result for a Message that holds its output in Parts.
+func cloneToolResultMetadata(result models.ToolResult) *models.ToolResult {
+	result.Content = nil
 	clone := result.Clone()
 	return &clone
 }

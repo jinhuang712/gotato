@@ -92,7 +92,7 @@ func TestTheClientManagesTheMCPServersOfEveryRun(t *testing.T) {
 func resultOf(r models.ModelRequest, id models.ToolCallID) string {
 	for _, m := range r.Messages {
 		if m.ToolResult != nil && m.ToolResult.CallID == id {
-			return models.TextOf(models.Message{Parts: m.ToolResult.Content})
+			return models.TextOf(m)
 		}
 	}
 	return ""

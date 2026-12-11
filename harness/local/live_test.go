@@ -148,7 +148,7 @@ func countImages(r models.ModelRequest) int {
 		if m.ToolResult == nil {
 			continue
 		}
-		for _, part := range m.ToolResult.Content {
+		for _, part := range m.Parts {
 			if part.Kind == models.ContentKindImage {
 				n++
 			}

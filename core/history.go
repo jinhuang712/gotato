@@ -138,7 +138,7 @@ func (h *sessionHistory) commitToolResult(limits Limits, message models.Message,
 		size, _ := json.Marshal(message)
 		result = oversizedResult(result, len(size), limits.MaxMessageBytes)
 		message.Parts = cloneParts(result.Content)
-		message.ToolResult = cloneToolResultPtr(result)
+		message.ToolResult = cloneToolResultMetadata(result)
 		err = h.commit(limits, message)
 	}
 	return message, result, err

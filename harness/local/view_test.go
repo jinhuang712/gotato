@@ -92,9 +92,8 @@ func TestAModelWithImagesViewsWithinItsLimits(t *testing.T) {
 	}
 }
 
-// An image whose file is too large for one Message of the runtime, as a
-// photograph saved as a PNG is, reaches the model all the same: view sends it
-// as a JPEG, and the runtime keeps the result.
+// TestAViewedImageOfManyBytesReachesTheModel checks that view encodes a PNG
+// over its byte limit as a JPEG and the runtime keeps the result.
 func TestAViewedImageOfManyBytesReachesTheModel(t *testing.T) {
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(call(t, "call-1", contract.ToolView, contract.ViewArgs{Path: "photo.png"})),
@@ -102,8 +101,9 @@ func TestAViewedImageOfManyBytesReachesTheModel(t *testing.T) {
 	)
 	facts := models.ModelFacts{Images: true, ImageEdgePixels: 2576, ImagePixels: 3_750_000}
 	cfg, workspace := desk(t, factModel{FakeModel: model, facts: facts})
-	// Random pixels, as a photograph's, take a PNG about 3 bytes each: 1.9 MB here.
-	noise := image.NewNRGBA(image.Rect(0, 0, 900, 700))
+	// Opaque random pixels take about 3 bytes each in a PNG: 3.6 MB here.
+	const width, height = 1200, 1000
+	noise := image.NewNRGBA(image.Rect(0, 0, width, height))
 	rng := rand.New(rand.NewPCG(1, 2))
 	for i := range noise.Pix {
 		noise.Pix[i] = uint8(rng.Uint32())
@@ -127,9 +127,9 @@ func TestAViewedImageOfManyBytesReachesTheModel(t *testing.T) {
 	s.run(session.ID, "look at photo.png", model, 2)
 	part := lastImage(t, model.Requests()[1])
 	config, err := jpeg.DecodeConfig(bytes.NewReader(part.Data))
-	if err != nil || config.Width != 900 || config.Height != 700 || len(part.Data) >= stored.Len() {
-		t.Fatalf("a PNG of %d bytes reached the model as %d bytes, %d×%d (%v); want a smaller JPEG of 900×700",
-			stored.Len(), len(part.Data), config.Width, config.Height, err)
+	if err != nil || config.Width != width || config.Height != height || len(part.Data) >= stored.Len() {
+		t.Fatalf("a PNG of %d bytes reached the model as %d bytes, %d×%d (%v); want a smaller JPEG of %d×%d",
+			stored.Len(), len(part.Data), config.Width, config.Height, err, width, height)
 	}
 }
 
@@ -259,7 +259,7 @@ func viewResult(t *testing.T, r models.ModelRequest) []models.ContentPart {
 	t.Helper()
 	for _, m := range r.Messages {
 		if m.ToolResult != nil {
-			return m.ToolResult.Content
+			return m.Parts
 		}
 	}
 	t.Fatal("the request carries no Tool Result")
@@ -273,7 +273,7 @@ func lastImage(t *testing.T, r models.ModelRequest) models.ContentPart {
 		if m.ToolResult == nil {
 			continue
 		}
-		for _, part := range m.ToolResult.Content {
+		for _, part := range m.Parts {
 			if part.Kind == models.ContentKindImage {
 				return part
 			}

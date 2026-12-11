@@ -335,12 +335,13 @@ func TestViewRefusesTooManyBytes(t *testing.T) {
 }
 
 // The bytes a result holds of images fit one Message of the runtime, which
-// holds each image twice, in base64.
+// holds each image once, in base64.
 func TestViewResultFitsOneMessage(t *testing.T) {
 	image := models.ContentPart{Kind: models.ContentKindImage, MIMEType: mimeJPEG, Data: make([]byte, maxResultImageBytes)}
 	text := models.ContentPart{Kind: models.ContentKindText, Text: strings.Repeat("x", 4096)}
 	result := models.ToolResult{Status: models.ToolResultStatusOK, Content: []models.ContentPart{text, image}}
 	message := models.Message{Role: models.RoleToolResult, Parts: result.Content, ToolResult: &result}
+	result.Content = nil
 	encoded, err := json.Marshal(message)
 	if err != nil {
 		t.Fatal(err)

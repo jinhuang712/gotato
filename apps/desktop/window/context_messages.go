@@ -209,23 +209,29 @@ func messageRole(role models.Role, text string) string {
 }
 
 func messageBody(m models.Message) string {
-	var parts []string
-	for _, p := range m.Parts {
-		parts = append(parts, messagePart(p))
+	var lines []string
+	var safeError string
+	parts := m.Parts
+	if r := m.ToolResult; r != nil {
+		lines = append(lines, fmt.Sprintf("Result %s · %s", r.CallID, r.Status))
+		if len(parts) == 0 {
+			parts = r.Content
+		}
+		safeError = r.SafeError
+	}
+	for _, p := range parts {
+		lines = append(lines, messagePart(p))
+		if p.Kind == models.ContentKindText && p.Text == safeError {
+			safeError = ""
+		}
+	}
+	if safeError != "" {
+		lines = append(lines, safeError)
 	}
 	for _, call := range m.ToolCalls {
-		parts = append(parts, fmt.Sprintf("Call %s(%s)", call.ToolID, call.Arguments))
+		lines = append(lines, fmt.Sprintf("Call %s(%s)", call.ToolID, call.Arguments))
 	}
-	if r := m.ToolResult; r != nil {
-		parts = append(parts, fmt.Sprintf("Result %s · %s", r.CallID, r.Status))
-		for _, p := range r.Content {
-			parts = append(parts, messagePart(p))
-		}
-		if r.SafeError != "" {
-			parts = append(parts, r.SafeError)
-		}
-	}
-	return strings.Join(parts, "\n")
+	return strings.Join(lines, "\n")
 }
 
 func messagePart(p models.ContentPart) string {

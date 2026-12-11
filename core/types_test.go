@@ -33,17 +33,17 @@ func TestOversizedToolResultIsAFailedResultNotAFailedRun(t *testing.T) {
 	if err != nil || result.Status != RunStatusCompleted {
 		t.Fatalf("status %q, err %v", result.Status, err)
 	}
-	var found *models.ToolResult
+	var found models.Message
 	for _, m := range session.Transcript().Messages() {
 		if m.ToolResult != nil {
-			found = m.ToolResult
+			found = m
 		}
 	}
-	if found == nil || found.Status != models.ToolResultStatusFailed || !found.Executed {
-		t.Fatalf("tool result = %+v, want failed and executed", found)
+	if r := found.ToolResult; r == nil || r.Status != models.ToolResultStatusFailed || !r.Executed || r.Content != nil {
+		t.Fatalf("tool result = %+v, want failed and executed with output in Parts alone", r)
 	}
-	if !strings.Contains(found.Content[0].Text, "too large") {
-		t.Fatalf("notice = %q", found.Content[0].Text)
+	if text := models.TextOf(found); !strings.Contains(text, "too large") {
+		t.Fatalf("notice = %q", text)
 	}
 }
 

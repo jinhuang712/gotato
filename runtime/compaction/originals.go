@@ -99,7 +99,8 @@ func (o recordOriginals) result(ctx context.Context, call models.ToolCallID) (mo
 	}
 	return models.Message{
 		Role:       models.RoleToolResult,
-		ToolResult: &models.ToolResult{CallID: call, Status: models.ToolResultStatusOK, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: body}}},
+		Parts:      []models.ContentPart{{Kind: models.ContentKindText, Text: body}},
+		ToolResult: &models.ToolResult{CallID: call, Status: models.ToolResultStatusOK},
 	}, nil
 }
 

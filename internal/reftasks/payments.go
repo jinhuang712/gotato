@@ -225,13 +225,13 @@ func (m paymentsModel) recap(messages []models.Message) string {
 func requestText(messages []models.Message) string {
 	var b strings.Builder
 	for _, message := range messages {
-		b.WriteString(models.TextOf(message))
-		b.WriteString("\n")
-		if message.ToolResult != nil {
-			for _, part := range message.ToolResult.Content {
-				b.WriteString(part.Text)
-				b.WriteString("\n")
-			}
+		parts := message.Parts
+		if len(parts) == 0 && message.ToolResult != nil {
+			parts = message.ToolResult.Content
+		}
+		for _, part := range parts {
+			b.WriteString(part.Text)
+			b.WriteByte('\n')
 		}
 	}
 	return b.String()

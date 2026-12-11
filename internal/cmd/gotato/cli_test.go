@@ -716,15 +716,16 @@ func TestALargeToolResultIsSpilledAndShownAsAnEventWithoutItsBody(t *testing.T) 
 		Messages []models.Message `json:"messages"`
 	}
 	h.mustJSON(h.ok("session", "show", id, "--json"), &doc)
-	var result *models.ToolResult
-	for _, message := range doc.Messages {
-		if message.ToolResult != nil {
-			result = message.ToolResult
+	var message models.Message
+	for _, m := range doc.Messages {
+		if m.ToolResult != nil {
+			message = m
 		}
 	}
-	if result == nil || result.Spilled == nil || result.Spilled.Seq == 0 || result.Spilled.Bytes < 32<<10 ||
-		!strings.Contains(result.Content[0].Text, `read_result(ref="result:call-big", page=1)`) || len(result.Content[0].Text) > 9000 {
-		t.Fatalf("tool result = %+v", result)
+	result, preview := message.ToolResult, models.TextOf(message)
+	if result == nil || result.Content != nil || result.Spilled == nil || result.Spilled.Seq == 0 || result.Spilled.Bytes < 32<<10 ||
+		!strings.Contains(preview, `read_result(ref="result:call-big", page=1)`) || len(preview) > 9000 {
+		t.Fatalf("tool result = %+v, preview = %.200q", result, preview)
 	}
 }
 

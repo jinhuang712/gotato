@@ -46,9 +46,6 @@ func newReaderModel(t *testing.T) readerModel {
 				read, task = 0, text
 			case models.RoleToolResult:
 				read++
-				for _, part := range m.ToolResult.Content {
-					text += part.Text
-				}
 			}
 			bytes += len(text)
 		}
@@ -139,7 +136,7 @@ func TestTheWindowSuggestsASizeFromRealWork(t *testing.T) {
 	v.until("Opus 5.5")
 	v.tt.Type("Hello")
 	v.tt.Key(0, ui.KeyEnter)
-	v.until("Done.", "Compact Claude Opus 5.5 at 150k instead of 400k?")
+	v.until("Done.", "Compact Claude Opus 5.5 at 200k instead of 400k?")
 
 	stated := func() string {
 		t.Helper()
@@ -155,15 +152,15 @@ func TestTheWindowSuggestsASizeFromRealWork(t *testing.T) {
 		}
 		return fmt.Sprint(file.Sizes)
 	}
-	if err := v.tt.Click("Use 150k"); err != nil {
+	if err := v.tt.Click("Use 200k"); err != nil {
 		t.Fatal(err)
 	}
 	v.app.ToggleSettings()
 	v.tt.Frame()
 	// Once taken, the size is stated in Opus's row and no longer suggested.
-	v.until("Claude Opus 5.5", "150k")
-	v.untilGone("Use 150k: cost")
-	if got := stated(); got != "map["+sizeModel+":150000]" {
+	v.until("Claude Opus 5.5", "200k")
+	v.untilGone("Use 200k: cost")
+	if got := stated(); got != "map["+sizeModel+":200000]" {
 		t.Errorf("the models file states %s", got)
 	}
 	// An empty box gives the model its default back.
@@ -176,7 +173,7 @@ func TestTheWindowSuggestsASizeFromRealWork(t *testing.T) {
 	v.tt.Key(0, ui.KeyBackspace)
 	v.tt.Key(0, ui.KeyEnter)
 	v.tt.Frame()
-	v.until("Use 150k: cost")
+	v.until("Use 200k: cost")
 	if got := stated(); got != "map[]" {
 		t.Errorf("the models file still states %s", got)
 	}

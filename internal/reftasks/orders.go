@@ -160,7 +160,7 @@ func OrderHistory(size int) []models.Message {
 		}}
 		content := []models.ContentPart{{Kind: models.ContentKindJSON, Text: `{"id":"` + id + `","status":"delivered"}`}}
 		result := models.Message{Role: models.RoleToolResult, Parts: content, ToolResult: &models.ToolResult{
-			CallID: callID, Status: models.ToolResultStatusOK, Content: content, Executed: true,
+			CallID: callID, Status: models.ToolResultStatusOK, Executed: true,
 		}}
 		answer := models.AssistantMessage("Order " + id + " was delivered. Let me know if anything is missing from the package.")
 		answer.StopReason = models.StopReasonEndTurn

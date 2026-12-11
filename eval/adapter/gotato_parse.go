@@ -225,16 +225,17 @@ func (p *parser) toolResult(e core.ToolResultCommitted) {
 // resultBytes is the size of a Tool Result's text, or of its failure text
 // when it has none.
 func resultBytes(m models.Message) int {
-	if m.ToolResult == nil {
-		return len(models.TextOf(m))
+	parts := m.Parts
+	if len(parts) == 0 && m.ToolResult != nil {
+		parts = m.ToolResult.Content
 	}
 	n := 0
-	for _, part := range m.ToolResult.Content {
+	for _, part := range parts {
 		if part.Kind == models.ContentKindText {
 			n += len(part.Text)
 		}
 	}
-	if n == 0 {
+	if n == 0 && m.ToolResult != nil {
 		return len(m.ToolResult.SafeError)
 	}
 	return n

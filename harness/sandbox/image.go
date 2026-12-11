@@ -21,8 +21,8 @@ import (
 const (
 	// maxResultImageBytes is the most bytes the images of one result take. The
 	// runtime keeps a result in one Message of at most 4 MiB, which holds
-	// each image twice, in base64: 8 bytes of the Message for every 3.
-	maxResultImageBytes = 1_500_000
+	// each image once, in base64: 4 bytes of the Message for every 3.
+	maxResultImageBytes = 3_000_000
 	// maxDecodePixels is the most pixels of an image view decodes: 4 bytes
 	// each in memory, and a copy to turn it upright.
 	maxDecodePixels = 100_000_000

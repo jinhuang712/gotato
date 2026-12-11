@@ -104,7 +104,7 @@ func (s *State) toolResultCommitted(e core.ToolResultCommitted) bool {
 	if result == nil {
 		result = &models.ToolResult{Status: e.Status}
 	}
-	item.Text = resultText(result)
+	item.Text = resultText(e.Message)
 	item.Tool.Metadata = maps.Clone(result.Metadata)
 	if item.Tool.State == ToolPending || item.Tool.State == ToolRunning || item.Tool.endedByRun {
 		item.Tool.State = stateOf(e.Status)
@@ -139,17 +139,15 @@ func stateOf(status models.ToolResultStatus) ToolState {
 
 // resultText returns the text parts of a result, or its public failure text
 // when it has none.
-func resultText(r *models.ToolResult) string {
-	var b strings.Builder
-	for _, p := range r.Content {
-		if p.Kind == models.ContentKindText {
-			b.WriteString(p.Text)
-		}
+func resultText(m models.Message) string {
+	if len(m.Parts) == 0 && m.ToolResult != nil {
+		m.Parts = m.ToolResult.Content
 	}
-	if b.Len() == 0 {
-		return r.SafeError
+	text := models.TextOf(m)
+	if text == "" && m.ToolResult != nil {
+		return m.ToolResult.SafeError
 	}
-	return b.String()
+	return text
 }
 
 // tail returns the last max bytes of text, cut at a character boundary.

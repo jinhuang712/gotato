@@ -120,11 +120,15 @@ func TestContextMessageBodiesDescribeStructuredParts(t *testing.T) {
 			{Kind: models.ContentKindImage, MIMEType: "image/png", Data: []byte("binary")},
 			{Kind: "file", Metadata: map[string]string{"name": "report.pdf"}},
 		}}},
+		{Role: models.RoleToolResult,
+			Parts:      []models.ContentPart{{Kind: models.ContentKindText, Text: "file unavailable"}},
+			ToolResult: &models.ToolResult{CallID: "read-2", Status: models.ToolResultStatusFailed, SafeError: "file unavailable"}},
 	}})
 	wantBodies := []string{
 		"<segment n=\"2\">Earlier work</segment>",
 		"Reasoning\nThink\nCall read({\"path\":\"work.go\"})",
 		"Result read-1 · ok\n{\"lines\":4}\n[Image: image/png]\n[File: report.pdf]",
+		"Result read-2 · failed\nfile unavailable",
 	}
 	if len(rows) != len(wantBodies) || rows[0].role != "Summary" || rows[0].index != "#1" {
 		t.Fatalf("the request's messages are %+v", rows)
