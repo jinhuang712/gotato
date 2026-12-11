@@ -2,7 +2,10 @@
 
 <div align="center">
 
-<img src="assets/gotato-logo.webp" alt="Gotato" width="560">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/gotato-logo-dark.svg">
+  <img src="assets/gotato-logo.svg" alt="Gotato" width="240">
+</picture>
 
 🎯 **Agent-as-a-Service.** Ultimately, any service can easily become an agent. The agent becomes the cloud service itself.
 

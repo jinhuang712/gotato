@@ -51,6 +51,8 @@ When the Daemon dies without warning, the window finds or starts another within 
 
 `gotato-desktop` with an argument it does not know prints its usage and opens no window.
 
+The app's macOS bundle now ships with its own `5×5 Grid G` icon in Light and Dark appearances (`scripts/desktop-app.sh` and `scripts/desktop-icon.py`), with a merged-bar `16px` optical mark, matching Light and Dark horizontal lockups in `README.md`.
+
 A named Workspace stands in the sidebar over the plain folders. A click on it opens its view, where the person changes its name, its folders and its rules, sees its skills, and deletes it, which leaves the folders and the conversations. The rules save by themselves, and a text the Agent changed meanwhile is not written over. Once Context, Settings or a Workspace closes, what is typed goes into the composer; after Context it went nowhere before.
 
 A conversation works in the Workspace or the folder picked for it before its first message, from a panel under the composer that lists the Workspaces and the last folders, and makes a new Workspace. From then on it stands under the title, and a click opens the view of a Workspace or shows a folder in the Finder; before, it took a line under the composer and a click did nothing. A conversation left scrolled up is where it was left when the person comes back to it. A long conversation shows at once, when all of it was read, and one that neither shows nor runs leaves the window's memory.

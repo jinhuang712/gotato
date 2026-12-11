@@ -1,0 +1,1047 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gotato · App Icon 探索（Calm 同门的 G）</title>
+    <style>
+      :root {
+        --page: #ececee;
+        --ground: #ffffff;
+        --raised: #ffffff;
+        --text: #1a1a1b;
+        --text2: rgba(26, 26, 27, 0.64);
+        --muted: rgba(26, 26, 27, 0.42);
+        --fill: rgba(26, 26, 27, 0.045);
+        --fill2: rgba(26, 26, 27, 0.08);
+        --line: rgba(26, 26, 27, 0.07);
+        --line2: rgba(26, 26, 27, 0.12);
+        --run: #4b6889;
+        --ok: #4b7041;
+        --warn: #7e6639;
+        --bad: #a34a4f;
+        --wall: linear-gradient(160deg, #dfe6ee, #c9d3de 55%, #e8e2d8);
+      }
+      html.dark {
+        --page: #0e0e0f;
+        --ground: #1e1e1f;
+        --raised: #2a2a2c;
+        --text: #ededed;
+        --text2: rgba(237, 237, 237, 0.64);
+        --muted: rgba(237, 237, 237, 0.42);
+        --fill: rgba(255, 255, 255, 0.045);
+        --fill2: rgba(255, 255, 255, 0.08);
+        --line: rgba(255, 255, 255, 0.07);
+        --line2: rgba(255, 255, 255, 0.12);
+        --run: #96b4d9;
+        --ok: #9cbf93;
+        --warn: #c9ac7e;
+        --bad: #dc8d92;
+        --wall: linear-gradient(160deg, #1d2430, #11151b 55%, #221d19);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--text);
+        font:
+          13px/19px -apple-system,
+          BlinkMacSystemFont,
+          "SF Pro Text",
+          "PingFang SC",
+          sans-serif;
+      }
+      main {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 28px 28px 80px;
+      }
+      h1 {
+        font-size: 22px;
+        line-height: 28px;
+        margin: 0 0 4px;
+        font-weight: 650;
+      }
+      h2 {
+        font-size: 16px;
+        margin: 40px 0 6px;
+        font-weight: 650;
+      }
+      h3 {
+        font-size: 14px;
+        margin: 0 0 2px;
+        font-weight: 650;
+      }
+      p {
+        margin: 0;
+      }
+      .sub {
+        color: var(--text2);
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .mono {
+        font-family: ui-monospace, "SF Mono", Menlo, monospace;
+        font-size: 12px;
+      }
+      .bar {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 10px 28px;
+        background: var(--page);
+        border-bottom: 1px solid var(--line2);
+      }
+      .bar .grow {
+        flex: 1;
+      }
+      .seg {
+        display: inline-flex;
+        background: var(--fill2);
+        border-radius: 8px;
+        padding: 2px;
+      }
+      .seg button {
+        border: 0;
+        background: transparent;
+        color: var(--text2);
+        font: inherit;
+        padding: 4px 12px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .seg button.on {
+        background: var(--raised);
+        color: var(--text);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+      }
+      .block {
+        background: var(--ground);
+        border-radius: 14px;
+        padding: 20px;
+        margin-top: 12px;
+      }
+      .row {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .col {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        align-items: center;
+      }
+      .cap {
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .grid3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+        margin-top: 12px;
+      }
+      .card {
+        background: var(--ground);
+        border-radius: 14px;
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .card.pick {
+        box-shadow: 0 0 0 2px var(--run);
+      }
+      .tag {
+        display: inline-block;
+        font-size: 11px;
+        padding: 0 7px;
+        border-radius: 6px;
+        background: var(--fill2);
+        color: var(--text2);
+      }
+      .duo {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .pane {
+        border-radius: 10px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        align-items: center;
+      }
+      .pane.l {
+        background: #f4f4f5;
+        color: #1a1a1b;
+      }
+      .pane.d {
+        background: #1e1e1f;
+        color: #ededed;
+      }
+      .ladder {
+        display: flex;
+        gap: 10px;
+        align-items: flex-end;
+        justify-content: center;
+      }
+      .states {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+        text-align: center;
+      }
+      .lockup {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 26px;
+        font-weight: 640;
+        letter-spacing: -0.02em;
+      }
+      ul.notes {
+        margin: 0;
+        padding-left: 18px;
+        color: var(--text2);
+      }
+      ul.notes li {
+        margin: 2px 0;
+      }
+      .dock-wall {
+        border-radius: 14px;
+        padding: 60px 20px 16px;
+        display: flex;
+        justify-content: center;
+      }
+      .dock-wall.l {
+        background: linear-gradient(160deg, #dfe6ee, #c9d3de 55%, #e8e2d8);
+      }
+      .dock-wall.d {
+        background: linear-gradient(160deg, #1d2430, #11151b 55%, #221d19);
+      }
+      .dock {
+        display: flex;
+        gap: 8px;
+        align-items: flex-end;
+        padding: 6px 10px;
+        border-radius: 22px;
+        background: rgba(255, 255, 255, 0.42);
+        box-shadow:
+          inset 0 0 0 1px rgba(255, 255, 255, 0.5),
+          0 8px 30px rgba(0, 0, 0, 0.12);
+      }
+      .dock-wall.d .dock {
+        background: rgba(40, 40, 44, 0.55);
+        box-shadow:
+          inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+          0 8px 30px rgba(0, 0, 0, 0.4);
+      }
+      .dock .app {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .dock .app .lbl {
+        position: absolute;
+        top: -26px;
+        font-size: 11px;
+        padding: 1px 7px;
+        border-radius: 5px;
+        background: rgba(30, 30, 30, 0.75);
+        color: #fff;
+        white-space: nowrap;
+      }
+      .dock .dot {
+        width: 4px;
+        height: 4px;
+        border-radius: 2px;
+        background: rgba(0, 0, 0, 0.45);
+        margin-top: 3px;
+      }
+      .dock-wall.d .dot {
+        background: rgba(255, 255, 255, 0.55);
+      }
+      .dock .sep {
+        width: 1px;
+        align-self: stretch;
+        margin: 6px 2px;
+        background: rgba(0, 0, 0, 0.15);
+      }
+      .dock-wall.d .sep {
+        background: rgba(255, 255, 255, 0.18);
+      }
+      .ctx {
+        display: grid;
+        grid-template-columns: 1.35fr 1fr;
+        gap: 14px;
+        margin-top: 12px;
+      }
+      .win {
+        background: var(--ground);
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 0 0 1px var(--line2);
+      }
+      .win .side {
+        width: 190px;
+        padding: 12px 8px;
+        border-right: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .win .side div {
+        padding: 5px 10px;
+        border-radius: 6px;
+        color: var(--text2);
+      }
+      .win .side div.on {
+        background: var(--fill2);
+        color: var(--text);
+      }
+      .win .page {
+        flex: 1;
+        padding: 22px 28px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .about-head {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+      }
+      .rows {
+        background: var(--fill);
+        border-radius: 14px;
+        padding: 4px 14px;
+      }
+      .rows .r {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        min-height: 36px;
+      }
+      .rows .r .n {
+        width: 120px;
+        flex: none;
+      }
+      .rows .r .v {
+        flex: 1;
+        color: var(--text2);
+        min-width: 0;
+      }
+      .rows .r .a {
+        color: var(--muted);
+      }
+      .switcher {
+        display: inline-flex;
+        gap: 14px;
+        padding: 16px 18px 10px;
+        border-radius: 22px;
+        background: rgba(40, 40, 44, 0.72);
+        align-items: flex-start;
+      }
+      html:not(.dark) .switcher {
+        background: rgba(236, 236, 238, 0.85);
+        box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+      }
+      .switcher .it {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        padding: 8px;
+        border-radius: 14px;
+      }
+      .switcher .it.on {
+        background: rgba(127, 127, 127, 0.28);
+      }
+      .switcher .it span {
+        font-size: 12px;
+        min-height: 16px;
+      }
+      .tabs {
+        display: flex;
+        gap: 2px;
+        background: var(--fill2);
+        padding: 6px 6px 0;
+        border-radius: 10px 10px 0 0;
+      }
+      .tabs .t {
+        display: flex;
+        gap: 7px;
+        align-items: center;
+        padding: 6px 12px;
+        border-radius: 8px 8px 0 0;
+        font-size: 12px;
+        color: var(--text2);
+        width: 190px;
+      }
+      .tabs .t.on {
+        background: var(--ground);
+        color: var(--text);
+      }
+      .readme {
+        border: 1px solid var(--line2);
+        border-top: 0;
+        border-radius: 0 0 10px 10px;
+        padding: 28px 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 12px;
+        background: var(--ground);
+        border-radius: 14px;
+        overflow: hidden;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 9px 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      th {
+        color: var(--text2);
+        font-weight: 600;
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      td.best {
+        color: var(--ok);
+        font-weight: 600;
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.35;
+        }
+      }
+      .pulse {
+        animation: pulse 1.6s ease-in-out infinite;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pulse {
+          animation: none;
+        }
+      }
+      .grid3 { display: flex; flex-direction: column; }
+      .card { display: grid; grid-template-columns: 250px 1fr; gap: 10px 18px; align-items: start; }
+      .card .side { display: flex; flex-direction: column; gap: 10px; }
+      .pane.l .cap { color: rgba(26, 26, 27, 0.5); }
+      .pane.d .cap { color: rgba(237, 237, 237, 0.5); }
+      .docks { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <b>Gotato App Icon</b>
+      <span class="muted">Calm 同门 · G 字形 · 三案</span>
+      <span class="grow"></span>
+      <span class="cap">预览方案</span>
+      <div class="seg" id="optSeg"></div>
+      <span class="cap">外观</span>
+      <div class="seg" id="themeSeg">
+        <button data-t="light" class="on">Light</button><button data-t="dark">Dark</button>
+      </div>
+    </div>
+    <main>
+      <h1>App Icon：Calm 的同门，一眼是 G</h1>
+      <p class="sub">
+        反馈：「G 的形状是对的，参考 Calm 的 Logo。」三案只变一件事——G
+        的构造方式；色板、平面材质、三层色调、状态逻辑全部相同。
+      </p>
+
+      <h2>🧭 Calm 原图（参照）</h2>
+      <p class="sub">
+        按 <span class="mono">calm/scripts/app-icon.py</span> 的 5×5 坐标与颜色逐格重画：824 点
+        tile，ORIGIN 100，PITCH 128，CELL 112，RADIUS 26。
+      </p>
+      <div class="block">
+        <div class="row" style="align-items: flex-start; gap: 28px">
+          <div class="col">
+            <div id="calmL"></div>
+            <span class="cap">Calm · Light</span>
+          </div>
+          <div class="col">
+            <div id="calmD"></div>
+            <span class="cap">Calm · Dark</span>
+          </div>
+          <div
+            style="
+              flex: 1;
+              min-width: 300px;
+              display: grid;
+              grid-template-columns: 1fr 1fr;
+              gap: 16px;
+            "
+          >
+            <div>
+              <h3>继承</h3>
+              <ul class="notes">
+                <li>平面，无 Liquid Glass、无高光阴影</li>
+                <li>Light + Dark 两块 tile，上浅下深渐变</li>
+                <li>三层色调：安静的结构 → 深色锚点 → 一个光标</li>
+                <li>光标的柔光只在 Light 出现</li>
+                <li>同一套 Dock 状态：idle / running / done / failed</li>
+              </ul>
+            </div>
+            <div>
+              <h3>区分</h3>
+              <ul class="notes">
+                <li>轮廓：G（右上开口 + 向内横臂），Calm 是开口的 O 环</li>
+                <li>色温：冷的石板蓝 tile，Calm 是暖奶油 / 咖啡</li>
+                <li>光标：Go 青（<span class="mono">#2e8fc0</span>），Calm 是陶橙</li>
+                <li>位置：G 的光标在横臂尖端，Calm 的在环外右上</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="row" style="margin-top: 16px; gap: 10px" id="palette"></div>
+      </div>
+
+      <h2>🔤 三案</h2>
+      <p class="sub">
+        每案：Light / Dark 128px 主图 · 尺寸梯（64 / 32 / 24 / 16）· 单色模板（20 / 16）· Dock
+        四状态 · README 横排。≤24px 用光学小号几何。
+      </p>
+      <div class="grid3" id="cards"></div>
+
+      <h2>🖥️ Dock：Calm 就在旁边</h2>
+      <p class="sub">
+        检查两件事：像不像同门？0.2 秒内分不分得开？三案都放进去，当前预览方案带标签。
+      </p>
+      <div class="docks">
+        <div class="dock-wall l" id="dockL"></div>
+        <div class="dock-wall d" id="dockD"></div>
+      </div>
+
+      <h2>🔍 场景预览 · 方案 <span id="ctxName">A</span></h2>
+      <p class="sub">随顶栏的方案与外观切换。</p>
+      <div class="ctx">
+        <div class="win">
+          <div style="display: flex; min-height: 300px">
+            <div class="side">
+              <div class="muted">‹ Settings</div>
+              <div>Models</div>
+              <div>MCP servers</div>
+              <div>Appearance</div>
+              <div>Keymap</div>
+              <div class="on">About</div>
+            </div>
+            <div class="page">
+              <div class="about-head">
+                <span id="aboutMark"></span>
+                <div>
+                  <h3 style="font-size: 17px">About</h3>
+                  <span class="cap">⚠️ 页头图标是提案：现有 About 页只有下面 4 行</span>
+                </div>
+              </div>
+              <div class="rows">
+                <div class="r"><span class="n">Version</span><span class="v mono">0.4.0</span></div>
+                <div class="r">
+                  <span class="n">Conversations</span><span class="v mono">~/.gotato/sessions</span
+                  ><span class="a">Open</span>
+                </div>
+                <div class="r">
+                  <span class="n">Logs</span><span class="v mono">~/.gotato/logs</span
+                  ><span class="a">Open</span>
+                </div>
+                <div class="r">
+                  <span class="n">Configuration</span><span class="v mono">~/.config/gotato</span
+                  ><span class="a">Open</span>
+                </div>
+              </div>
+              <span class="cap"
+                >行名与路径取自 window/settings_pages.go 与
+                harness/local/dirs.go；版本号为示例。</span
+              >
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 14px">
+          <div class="block" style="margin: 0; display: flex; justify-content: center">
+            <div class="switcher" id="switcher"></div>
+          </div>
+          <div>
+            <div class="tabs" id="tabs"></div>
+            <div class="readme" id="readme"></div>
+          </div>
+        </div>
+      </div>
+
+      <h2>📊 取舍</h2>
+      <p class="sub">我的判断，未经他人评审；16px 一行基于本页截图目测。</p>
+      <table>
+        <thead>
+          <tr>
+            <th>维度</th>
+            <th>A 格栅 G</th>
+            <th>B 积木段 G</th>
+            <th>C 整环 G + 光标</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>16px 可读</td>
+            <td>中：需合并格缝</td>
+            <td>好：粗段 + 缝</td>
+            <td class="best">最好：一条弧</td>
+          </tr>
+          <tr>
+            <td>与 Calm 同门感</td>
+            <td class="best">最强：同一网格</td>
+            <td>强：同节奏、同三层</td>
+            <td>中：只共享光标与色层</td>
+          </tr>
+          <tr>
+            <td>Dock 中与 Calm 区分</td>
+            <td>中：同是方格点阵</td>
+            <td class="best">好：长条 vs 方格</td>
+            <td class="best">好：弧 vs 方格</td>
+          </tr>
+          <tr>
+            <td>四状态清晰</td>
+            <td class="best">好：闭环 = 补一格</td>
+            <td class="best">好：闭环 = 补一段</td>
+            <td>中：闭环成 O，弱 G</td>
+          </tr>
+          <tr>
+            <td>README 横排</td>
+            <td>中：点阵偏碎</td>
+            <td>好</td>
+            <td class="best">最好：与字母同族</td>
+          </tr>
+          <tr>
+            <td>推荐</td>
+            <td></td>
+            <td class="best">✅ 首选</td>
+            <td>次选</td>
+          </tr>
+        </tbody>
+      </table>
+    </main>
+
+    <script>
+      "use strict";
+      // nid gives every <defs> id a page-unique name, so two SVGs never share a gradient.
+      let nidCount = 0;
+      const nid = (p) => `${p}${++nidCount}`;
+
+      const T = 824; // the design tile, as in Calm's script
+      const TILE_RX = 185;
+      const cell = (r, c, s = 112, rx = 26) => ({
+        x: 100 + c * 128,
+        y: 100 + r * 128,
+        w: s,
+        h: s,
+        rx,
+      });
+      const box = (x, y, w, h, rx) => ({ x, y, w, h, rx });
+
+      const CALM = {
+        light: {
+          top: "#fcfaf7",
+          bottom: "#ebe4db",
+          ring: "#c6ac97",
+          anchor: "#8f5f3c",
+          cursor: "#d98a4e",
+          glow: "#f0a868",
+        },
+        dark: {
+          top: "#2c2723",
+          bottom: "#1b1815",
+          ring: "#705a49",
+          anchor: "#cea081",
+          cursor: "#f3d9bd",
+        },
+      };
+      const GOTATO = {
+        light: {
+          top: "#f8fafc",
+          bottom: "#e2e7ee",
+          ring: "#b4c0ce",
+          anchor: "#4b6889",
+          cursor: "#2e8fc0",
+          glow: "#6cc0e6",
+        },
+        dark: {
+          top: "#262a30",
+          bottom: "#16191d",
+          ring: "#4b5a6b",
+          anchor: "#96b4d9",
+          cursor: "#d4eef9",
+        },
+      };
+      const STATE = {
+        light: { run: "#4b6889", ok: "#4b7041", bad: "#a34a4f", grey: "#c9cbce" },
+        dark: { run: "#96b4d9", ok: "#9cbf93", bad: "#dc8d92", grey: "#46484c" },
+      };
+
+      // Each option returns its parts: ring, anchor and cursor as shapes; close is
+      // what done adds; trail is what running tints. small is the ≤24px geometry.
+      const OPTIONS = {
+        A: {
+          name: "格栅 G",
+          en: "5×5 Grid G",
+          note: [
+            "Calm 的 5×5 网格原样沿用，11 格拼出 G 的外框，右上开口。",
+            "横臂 (2,3) 是深色锚点，光标落在中心 (2,2)——Calm 放锚点的位置，这里点亮。",
+            "≤24px 合并格缝成粗条，只留锚点与光标的缝，避免糊成一团。",
+          ],
+          parts(small) {
+            if (small) {
+              return {
+                ring: [
+                  box(228, 100, 368, 112, 44),
+                  box(100, 228, 112, 368, 44),
+                  box(228, 612, 368, 112, 44),
+                  box(612, 356, 112, 240, 44),
+                ],
+                anchor: [box(476, 356, 148, 112, 30)],
+                cursor: box(340, 356, 112, 112, 30),
+                close: [box(612, 228, 112, 140, 44)],
+                trail: [1, 3],
+              };
+            }
+            const ring = [
+              [0, 1],
+              [0, 2],
+              [0, 3],
+              [1, 0],
+              [2, 0],
+              [3, 0],
+              [4, 1],
+              [4, 2],
+              [4, 3],
+              [3, 4],
+              [2, 4],
+            ];
+            return {
+              ring: ring.map(([r, c]) => cell(r, c)),
+              anchor: [cell(2, 3)],
+              cursor: cell(2, 2),
+              close: [cell(1, 4)],
+              trail: [8, 9],
+            };
+          },
+        },
+        B: {
+          name: "积木段 G",
+          en: "Segmented Capsule G",
+          note: [
+            "把网格的节奏收成 3 条胶囊 + 1 段竖钩，四角留斜缝，仍是 Calm 的「格」感。",
+            "竖钩是深色锚点；横臂是独立的光标块（输入的闸口），Light 下带柔光。",
+            "段比格粗 3 倍，16px 下仍是清楚的 G。",
+          ],
+          parts(small) {
+            const k = small ? 8 : 0; // small: thicker bars, wider gaps
+            return {
+              ring: [
+                box(228 - k, 100, 396, 112 + k, 56),
+                box(100, 228 - k, 112 + k, 368 + 2 * k, 56),
+                box(228 - k, 612 - k, 368 + k, 112 + k, 56),
+              ],
+              anchor: [box(612 - k, 392, 112 + k, 204, 56)],
+              cursor: box(392 - k, 392, 196 - (small ? 12 : 0), 112 + k, 56),
+              close: [box(612 - k, 228 - k, 112 + k, 148, 56)],
+              trail: [2, 0],
+            };
+          },
+        },
+        C: {
+          name: "整环 G + 光标块",
+          en: "Monolithic G + Cursor",
+          note: [
+            "一条连续圆弧（笔画 112，与 Calm 的格同宽）弯成 G，右上开口 40°。",
+            "横臂是深色锚点；它的尖端是一个圆角方块光标——Calm 的那一格。",
+            "没有网格噪点，1024 到 16px 同一形状；横排时与字母同族。",
+          ],
+          parts(small) {
+            const sw = small ? 132 : 112;
+            return {
+              arc: { cx: 412, cy: 412, r: small ? 240 : 250, sw, from: -40 },
+              ring: [],
+              anchor: [box(520, 412 - sw / 2, 412 + (small ? 240 : 250) + sw / 2 - 520, sw, 26)],
+              cursor: box(small ? 372 : 392, 412 - sw / 2, small ? 132 : 112, sw, 30),
+              close: "full",
+              trail: "arc",
+            };
+          },
+        },
+      };
+
+      const rect = (b, fill, extra = "") =>
+        `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${b.rx}" fill="${fill}" ${extra}/>`;
+
+      function arcPath(a, fromDeg, toDeg) {
+        const p = (d) => [
+          a.cx + a.r * Math.cos((d * Math.PI) / 180),
+          a.cy + a.r * Math.sin((d * Math.PI) / 180),
+        ];
+        const [x1, y1] = p(fromDeg);
+        const [x2, y2] = p(toDeg);
+        const large = Math.abs(fromDeg - toDeg) > 180 ? 1 : 0;
+        return `M${x1.toFixed(1)} ${y1.toFixed(1)} A${a.r} ${a.r} 0 ${large} 0 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      }
+
+      // mark draws the parts of one option in one appearance and state.
+      function mark(key, mode, state, small, mono) {
+        const pal = key === "calm" ? CALM[mode] : GOTATO[mode];
+        const st = STATE[mode];
+        const parts = key === "calm" ? calmParts(state) : OPTIONS[key].parts(small);
+        const col = (c) => (mono ? "currentColor" : c);
+        let ringC = col(pal.ring),
+          anchorC = col(pal.anchor),
+          cursorC = col(pal.cursor);
+        if (!mono && state === "failed") {
+          ringC = st.grey;
+          cursorC = st.bad;
+        }
+        if (!mono && state === "done") cursorC = st.ok;
+        let out = "";
+        // glow: Light only, behind the cursor, as Calm hides it in Dark.
+        if (!mono && mode === "light" && state === "idle") {
+          const g = nid("glow");
+          const c = parts.cursor;
+          out += `<defs><radialGradient id="${g}"><stop offset="0" stop-color="${pal.glow}" stop-opacity=".45"/><stop offset=".55" stop-color="${pal.glow}" stop-opacity=".18"/><stop offset="1" stop-color="${pal.glow}" stop-opacity="0"/></radialGradient></defs>`;
+          out += `<circle cx="${c.x + c.w / 2}" cy="${c.y + c.h / 2}" r="120" fill="url(#${g})"/>`;
+        }
+        if (parts.arc) {
+          const a = parts.arc;
+          if (state === "done")
+            out += `<circle cx="${a.cx}" cy="${a.cy}" r="${a.r}" fill="none" stroke="${ringC}" stroke-width="${a.sw}"/>`;
+          else
+            out += `<path d="${arcPath(a, a.from, -360)}" fill="none" stroke="${ringC}" stroke-width="${a.sw}" stroke-linecap="round"/>`;
+          if (state === "running")
+            out += `<path d="${arcPath(a, 150, 60)}" fill="none" stroke="${st.run}" stroke-width="${a.sw}" stroke-linecap="round"/>`;
+        }
+        parts.ring.forEach((b, i) => {
+          const tint = state === "running" && parts.trail.includes(i);
+          out += rect(
+            b,
+            tint ? st.run : ringC,
+            tint ? `opacity="${i === parts.trail[0] ? 0.55 : 1}"` : "",
+          );
+        });
+        if (state === "done" && Array.isArray(parts.close))
+          parts.close.forEach((b) => (out += rect(b, ringC)));
+        parts.anchor.forEach((b) => (out += rect(b, anchorC)));
+        out += rect(parts.cursor, cursorC, state === "running" && !mono ? 'class="pulse"' : "");
+        return out;
+      }
+
+      function calmParts(state) {
+        const ring = [
+          [0, 1],
+          [0, 2],
+          [1, 0],
+          [2, 0],
+          [3, 0],
+          [4, 1],
+          [4, 2],
+          [4, 3],
+          [3, 4],
+          [2, 4],
+        ];
+        return {
+          ring: ring.map(([r, c]) => cell(r, c)),
+          anchor: [cell(2, 2)],
+          cursor: cell(1, 4),
+          close: [cell(0, 3)],
+          trail: [8, 9],
+        };
+      }
+
+      // icon draws a full macOS tile: the gradient ground and the mark.
+      function icon(key, mode, size, state = "idle") {
+        const pal = key === "calm" ? CALM[mode] : GOTATO[mode];
+        const g = nid("tile");
+        const small = size <= 24;
+        const edge = mode === "light" ? "rgba(0,0,0,.08)" : "rgba(255,255,255,.08)";
+        return `<svg width="${size}" height="${size}" viewBox="0 0 ${T} ${T}" role="img" aria-label="${key} ${mode} ${state}">
+          <defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${pal.top}"/><stop offset="1" stop-color="${pal.bottom}"/></linearGradient></defs>
+          <rect width="${T}" height="${T}" rx="${TILE_RX}" fill="url(#${g})"/>
+          <rect x="2" y="2" width="${T - 4}" height="${T - 4}" rx="${TILE_RX - 2}" fill="none" stroke="${edge}" stroke-width="${small ? 20 : 4}"/>
+          ${mark(key, mode, state, small, false)}</svg>`;
+      }
+
+      // template draws the bare mark in currentColor, cropped to the mark, for a menu bar or a favicon.
+      function template(key, size) {
+        return `<svg width="${size}" height="${size}" viewBox="88 88 648 648" role="img" aria-label="${key} template">${mark(key, "light", "mono", size <= 24, true)}</svg>`;
+      }
+
+      // favicon is the bare colored mark, cropped, for a browser tab.
+      function favicon(key, mode, size) {
+        return `<svg width="${size}" height="${size}" viewBox="88 88 648 648">${mark(key, mode, "plain", true, false)}</svg>`;
+      }
+
+      // The other Dock apps: plain generic stand-ins, only to set the scene.
+      function genericApp(kind, size) {
+        const s = size;
+        const tile = (fill, inner) =>
+          `<svg width="${s}" height="${s}" viewBox="0 0 100 100"><rect width="100" height="100" rx="22.5" fill="${fill}"/>${inner}</svg>`;
+        switch (kind) {
+          case "Finder":
+            return tile(
+              "#3d8bf2",
+              `<path d="M50 0h27.5A22.5 22.5 0 0 1 100 22.5v55A22.5 22.5 0 0 1 77.5 100H55c-4-18-4-40 0-58H44C47 25 49 12 50 0z" fill="#e9f2fe"/><circle cx="32" cy="38" r="4" fill="#123"/><circle cx="72" cy="38" r="4" fill="#123"/><path d="M28 68q22 14 46 0" stroke="#123" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+            );
+          case "Safari":
+            return tile(
+              "#f4f6f8",
+              `<circle cx="50" cy="50" r="38" fill="#2d8ef0"/><path d="M50 50 70 30 56 56z" fill="#ff3b30"/><path d="M50 50 30 70 44 44z" fill="#fff"/>`,
+            );
+          case "Notes":
+            return tile(
+              "#fbfaf6",
+              `<rect width="100" height="26" rx="0" fill="#f7c843"/><path d="M0 22.5A22.5 22.5 0 0 1 22.5 0h55A22.5 22.5 0 0 1 100 22.5V26H0z" fill="#f7c843"/><g stroke="#d9d4c7" stroke-width="2"><path d="M14 44h72M14 58h72M14 72h72"/></g>`,
+            );
+          case "Terminal":
+            return tile(
+              "#2b2b2d",
+              `<rect x="6" y="6" width="88" height="88" rx="17" fill="#121213"/><path d="M22 34l14 12-14 12" stroke="#e8e8e8" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M42 62h20" stroke="#e8e8e8" stroke-width="6" stroke-linecap="round"/>`,
+            );
+          default:
+            return tile(
+              "#2f80d0",
+              `<path d="M40 30 22 50l18 20M60 30l18 20-18 20" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+            );
+        }
+      }
+
+      const $ = (id) => document.getElementById(id);
+      let current = "A";
+
+      function renderStatic() {
+        $("calmL").innerHTML = icon("calm", "light", 128);
+        $("calmD").innerHTML = icon("calm", "dark", 128);
+        const sw = [
+          ["Gotato Light", GOTATO.light],
+          ["Gotato Dark", GOTATO.dark],
+          ["Calm Light", CALM.light],
+          ["Calm Dark", CALM.dark],
+        ];
+        $("palette").innerHTML = sw
+          .map(
+            ([n, p]) =>
+              `<div style="display:flex;gap:4px;align-items:center;padding:6px 10px;background:var(--fill);border-radius:8px"><span class="cap" style="width:78px">${n}</span>` +
+              ["top", "bottom", "ring", "anchor", "cursor"]
+                .map(
+                  (k) =>
+                    `<span title="${k} ${p[k]}" style="width:16px;height:16px;border-radius:4px;background:${p[k]};box-shadow:0 0 0 1px rgba(127,127,127,.25)"></span>`,
+                )
+                .join("") +
+              "</div>",
+          )
+          .join("");
+
+        $("cards").innerHTML = Object.entries(OPTIONS)
+          .map(([k, o]) => {
+            const pane = (mode) => `<div class="pane ${mode[0]}">
+              <div>${icon(k, mode, 128)}</div>
+              <div class="ladder">${[64, 32, 24, 16].map((s) => `<div class="col">${icon(k, mode, s)}<span class="cap">${s}</span></div>`).join("")}</div>
+              <div class="ladder" style="color:${mode === "light" ? "#1a1a1b" : "#ededed"}">${[20, 16].map((s) => `<div class="col">${template(k, s)}<span class="cap">mono ${s}</span></div>`).join("")}</div>
+              <div class="states">${["idle", "running", "done", "failed"].map((st) => `<div class="col">${icon(k, mode, 52, st)}<span class="cap">${st}</span></div>`).join("")}</div>
+              <div class="lockup">${favicon(k, mode, 30)}<span>gotato</span></div>
+            </div>`;
+            return `<div class="card" data-opt="${k}">
+            <div class="side"><div><span class="tag">方案 ${k}</span> <h3 style="display:inline">${o.name}</h3><br /><span class="muted">${o.en}</span></div>
+            <ul class="notes">${o.note.map((n) => `<li>${n}</li>`).join("")}</ul>
+            <p class="cap">running：光标呼吸 + 两段轨迹染蓝<br />done：开口闭合、光标转 sage<br />failed：结构转灰、光标转红</p></div>
+            <div class="duo">${pane("light")}${pane("dark")}</div>
+          </div>`;
+          })
+          .join("");
+      }
+
+      function renderLive() {
+        const mode = document.documentElement.classList.contains("dark") ? "dark" : "light";
+        document
+          .querySelectorAll(".card")
+          .forEach((c) => c.classList.toggle("pick", c.dataset.opt === current));
+        const dock = (m) => {
+          const app = (svg, lbl, dot) =>
+            `<div class="app">${lbl ? `<span class="lbl">${lbl}</span>` : ""}${svg}${dot ? '<span class="dot"></span>' : '<span style="height:7px"></span>'}</div>`;
+          return `<div class="dock">
+            ${app(genericApp("Finder", 52), "", true)}${app(genericApp("Safari", 52))}${app(genericApp("Notes", 52))}
+            ${app(genericApp("Terminal", 52), "", true)}${app(genericApp("Code", 52), "", true)}
+            <span class="sep"></span>
+            ${app(icon("calm", m, 52), "Calm", true)}
+            ${["A", "B", "C"].map((k) => app(icon(k, m, 52), k === current ? `Gotato ${k}` : "", true)).join("")}
+          </div>`;
+        };
+        $("dockL").innerHTML = dock("light");
+        $("dockD").innerHTML = dock("dark");
+        $("ctxName").textContent = `${current} · ${OPTIONS[current].name}`;
+        $("aboutMark").innerHTML = icon(current, mode, 56);
+        const sItem = (svg, name, on) =>
+          `<div class="it${on ? " on" : ""}">${svg}<span>${on ? name : ""}</span></div>`;
+        $("switcher").innerHTML =
+          sItem(genericApp("Finder", 64), "Finder") +
+          sItem(icon("calm", mode, 64), "Calm") +
+          sItem(icon(current, mode, 64), "Gotato", true) +
+          sItem(genericApp("Terminal", 64), "Terminal");
+        $("tabs").innerHTML =
+          `<div class="t on">${favicon(current, mode, 16)}<span>gotato · README.md</span></div>` +
+          `<div class="t">${favicon("calm", mode, 16)}<span>calm</span></div>`;
+        $("readme").innerHTML =
+          `<div class="lockup" style="font-size:40px;gap:14px">${favicon(current, mode, 46)}<span>gotato</span></div>` +
+          `<span class="sub">A minimal, synchronous, Go-native agent runtime.</span>`;
+      }
+
+      function init() {
+        $("optSeg").innerHTML = ["A", "B", "C"]
+          .map((k) => `<button data-o="${k}" class="${k === current ? "on" : ""}">${k}</button>`)
+          .join("");
+        $("optSeg").addEventListener("click", (e) => {
+          const b = e.target.closest("button");
+          if (!b) return;
+          current = b.dataset.o;
+          $("optSeg")
+            .querySelectorAll("button")
+            .forEach((x) => x.classList.toggle("on", x === b));
+          renderLive();
+        });
+        $("themeSeg").addEventListener("click", (e) => {
+          const b = e.target.closest("button");
+          if (!b) return;
+          document.documentElement.classList.toggle("dark", b.dataset.t === "dark");
+          $("themeSeg")
+            .querySelectorAll("button")
+            .forEach((x) => x.classList.toggle("on", x === b));
+          renderLive();
+        });
+        const q = new URLSearchParams(location.search);
+        if (q.get("theme") === "dark") $("themeSeg").querySelector('[data-t="dark"]').click();
+        if (OPTIONS[q.get("opt")])
+          $("optSeg")
+            .querySelector(`[data-o="${q.get("opt")}"]`)
+            .click();
+        renderStatic();
+        renderLive();
+      }
+      init();
+    </script>
+  </body>
+</html>

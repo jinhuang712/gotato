@@ -586,6 +586,22 @@ Lightweight Command-K launcher for an isolated side Session (post-v0.1.0).
 
 Two-column Settings replacing sidebar and center pane across Models, MCP servers, Appearance, Keymap, and About.
 
+App icon and brand mark compared alongside **Calm**'s 5×5 flat geometric grammar, locking **Option A (`5×5 Grid G`)** for v0.1.0:
+
+| Option | Tried | Verdict (2026-12-12) |
+|---|---|---|
+| A — 5×5 Grid G (`格栅 G`) | 11-cell open G with slate anchor `(2,3)` and bright cyan cursor `(2,2)`; merged-bar optical variant at `≤ 32px` | **Picked & shipped**: strongest sibling kinship with Calm while clearly distinct in the Dock |
+| B — Segmented Capsule G (`积木段 G`) | Three capsule strokes + detached horizontal cursor gate | Rejected: less faithful to Calm's signature 5×5 square rhythm |
+| C — Monolithic G + Cursor (`整环 G + 光标块`) | Single circular arc with rounded cursor dot | Rejected: resembles common loop-G logos and loses G readability when closed in `done` state |
+
+- **Exploration prototype:** [app-logo.html](prototype/explorations/app-logo.html)
+- **Icon generator & built assets:** `scripts/desktop-icon.py`, `apps/desktop/assets/AppIcon.icon`, `apps/desktop/assets/AppIcon.icns`, `assets/gotato-icon.svg`
+
+**Files** (2):
+
+- [app-logo.html](<prototype/explorations/app-logo.html>) (exploration)
+- [gotato-icon.svg](<../../assets/gotato-icon.svg>) (built)
+
 **Delivered by** (1):
 
 - 🟨 Settings and window polish (`settings`)
