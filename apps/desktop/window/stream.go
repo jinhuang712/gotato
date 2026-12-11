@@ -197,7 +197,7 @@ func (a *App) item(cv *conversation, it *timeline.Item) {
 	case timeline.ItemTool:
 		a.toolLine(cv, it)
 	case timeline.ItemNotice:
-		a.notice(it.Text)
+		a.notice(it)
 	case timeline.ItemCompaction:
 		a.compaction(cv, it)
 	case timeline.ItemRunEnd:
@@ -307,20 +307,45 @@ func (a *App) reply(cv *conversation, it *timeline.Item) {
 	})
 }
 
+// noticeIcon returns the quiet icon for a centered notice pill.
+func noticeIcon(kind string) *ui.SVG {
+	if kind == core.NoticeTimeAway {
+		return clockIcon
+	}
+	return iconAbout
+}
+
 // notice builds a centered pill: something the conversation was told that
-// nobody typed.
-func (a *App) notice(text string) {
+// nobody typed, with a quiet icon saying whether time passed or another notice
+// arrived.
+func (a *App) notice(it *timeline.Item) {
 	ui.Row().Style(s.Justify(s.Center)).Children(func() {
-		ui.Text(text).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.SingleLine(true), s.Padding(gapTight-2, bubblePadX), s.Radius(radiusBlock), s.Background(a.look.fill))
+		ui.Row().Style(s.Gap(gapTight), s.Padding(gapTight-2, bubblePadX), s.Radius(radiusBlock), s.Background(a.look.fill), s.TextColor(a.look.text2)).Children(func() {
+			a.mark(noticeIcon(it.NoticeKind), a.look.muted, noticePillIcon)
+			ui.Text(it.Text).Style(s.FontSize(sizeCaption), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+		})
 	})
 }
 
 // rule builds a line across the column with a caption in its middle, which
 // it returns.
-func (a *App) rule(text string) (caption ui.Element) {
+func (a *App) rule(text string) ui.Element {
+	return a.ruleWith(nil, text)
+}
+
+// ruleWith builds a line across the column with an optional icon before its
+// caption, returning the caption element so callers can restyle it.
+func (a *App) ruleWith(glyph *ui.SVG, text string) (caption ui.Element) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose+gapTight)).Children(func() {
 		ui.Box().Style(s.Height(1), s.Grow(1), s.Background(a.look.line))
-		caption = a.label(text)
+		if glyph == nil {
+			caption = a.label(text)
+		} else {
+			caption = ui.Row().Style(s.Gap(gapTight-1), s.TextColor(a.look.muted), s.NoShrink(true)).Children(func() {
+				ui.Icon(glyph).Style(s.Width(noticePillIcon), s.Height(noticePillIcon), s.NoShrink(true))
+				ui.Text(text).Style(s.FontSize(sizeCaption), s.SingleLine(true))
+			})
+		}
 		ui.Box().Style(s.Height(1), s.Grow(1), s.Background(a.look.line))
 	})
 	return caption
@@ -338,7 +363,10 @@ func (a *App) runEnd(it *timeline.Item) {
 	if it.Error != "" {
 		text += "\n" + it.Error
 	}
-	ui.Text(text).Selectable().Style(s.FontSize(sizeUI), s.TextColor(a.look.bad), s.Padding(gapLoose, bubblePadX), s.Radius(radiusControl), s.Background(a.look.badSoft))
+	ui.Row().Style(s.Gap(gapLoose), s.Align(s.Start), s.Padding(gapLoose, bubblePadX), s.Radius(radiusControl), s.TextColor(a.look.bad), s.Background(a.look.badSoft)).Children(func() {
+		ui.Icon(iconAlert).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Start), s.Margin(noticeIconTop, 0, 0, 0))
+		ui.Text(text).Selectable().Style(s.FontSize(sizeUI), s.Grow(1), s.MinWidth(0))
+	})
 }
 
 // compaction builds the rule of a compaction. A click unfolds what the model
@@ -346,13 +374,13 @@ func (a *App) runEnd(it *timeline.Item) {
 func (a *App) compaction(cv *conversation, it *timeline.Item) {
 	text := compactionText(it.Compaction)
 	if it.Text == "" {
-		a.rule(text)
+		a.ruleWith(iconCompaction, text)
 		return
 	}
 	open := func() bool { return cv.open.Has(it.ID) }
 	a.fold(folding{key: it.ID, open: open, cv: cv}, func(*ui.Animated) {
 		ui.ButtonBase().Key("fold-" + it.ID).Label(text).Group().Children(func() {
-			a.rule(text).Style(s.When(open, s.TextColor(a.look.text2)), s.GroupHover(s.TextColor(a.look.text2)))
+			a.ruleWith(iconCompaction, text).Style(s.When(open, s.TextColor(a.look.text2)), s.GroupHover(s.TextColor(a.look.text2)))
 		}).OnClick(func() { cv.toggle(it.ID) })
 	}, func() { a.outputBlock(func() string { return it.Text }) })
 }

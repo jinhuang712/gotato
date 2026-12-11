@@ -175,9 +175,24 @@ IME-safe multi-line composer with attachment strip, model/effort selectors, and 
 
 Inline thinking lines, cut-off reply notices, asynchronous pills, compaction dividers, and terminal run notices.
 
-**Files** (1):
+Explored icon treatments for tips, banners, stream notices, compaction dividers, failed run notices, and the queue header in `apps/desktop/prototype/explorations/tip-and-notice-icons.html` across 4 component-by-component steps.
 
+| Option | Treatment | Verdict |
+|---|---|---|
+| A (bare 16pt stroke + semantic ink) | Bare `16×16 / 1.5pt` strokes matching tool lines | **Chosen without extra colors** (monochrome neutral ink on non-errors; red only on error banners and failed Runs) |
+| B (soft tinted rounded wells) | 18–28pt tinted square/rounded wells behind each icon | Not chosen — heavier card anchors than needed beside tool lines |
+| C (solid badges / minimal text-only) | Filled circles on dock/banners; text-only stream pills & dividers | Not chosen — solid badges too loud; monochrome bare strokes stay lighter |
+
+Implemented in `apps/desktop/window/{icons,compact_size,dock,signin,stream,queue}.go` and verified in `apps/desktop/window/notice_icons_test.go`.
+
+**Files** (2):
+
+- [tip-and-notice-icons.html](<prototype/explorations/tip-and-notice-icons.html>) (exploration)
 - [stream-notices.html](<prototype/parts/stream-notices.html>) (prototype)
+
+**Shaped by** (1):
+
+- Tips and notices use monochrome 16pt stroke icons (`tips-and-notices-use-monochrome-16pt`)
 
 **Draws** (2):
 

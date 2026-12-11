@@ -87,9 +87,12 @@ func (a *App) openModels() {
 func (a *App) connectLine() {
 	ui.Show(func() bool { return a.unconnected() && a.link.Get() == linkUp }, func() {
 		ui.ButtonBase().Key("connect").OnClick(a.openModels).
-			Style(s.Padding(gapLoose, blockPad), s.Radius(radiusControl), s.Background(a.look.fill), s.Hover(s.Background(a.look.fill2))).
+			Style(s.Padding(gapLoose, blockPad), s.Radius(radiusControl), s.TextColor(a.look.text2), s.Background(a.look.fill), s.Hover(s.Background(a.look.fill2))).
 			Children(func() {
-				ui.Text(lineNoModel).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.Width(s.Fill))
+				ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose), s.Align(s.Start)).Children(func() {
+					ui.Icon(iconKey).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Start), s.Margin(noticeIconTop, 0, 0, 0))
+					ui.Text(lineNoModel).Style(s.FontSize(sizeCaption), s.Grow(1), s.MinWidth(0))
+				})
 			})
 	})
 }

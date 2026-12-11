@@ -26,7 +26,8 @@ func (a *App) queued() []timeline.Queued {
 func (a *App) queueBlock() {
 	ui.Show(func() bool { return len(a.queued()) > 0 }, func() {
 		a.block().Style(s.Padding(0, blockPad, blockFoot-4, blockPad)).Children(func() {
-			ui.Row().Style(s.Height(blockHead - 4)).Children(func() {
+			ui.Row().Style(s.Height(blockHead-4), s.Gap(gapTight)).Children(func() {
+				a.mark(iconQueue, a.look.text2, toolIconSize)
 				ui.Text("Queued").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2))
 			})
 			ui.For(a.queued, func(m timeline.Queued) string { return string(m.ID) }, a.queueLine)

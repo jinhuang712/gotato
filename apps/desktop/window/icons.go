@@ -36,6 +36,9 @@ var (
 	iconYou       = icon(`<circle cx="8" cy="5.6" r="2.4"/><path d="M3.6 13.2c.6-2.4 2.3-3.7 4.4-3.7s3.8 1.3 4.4 3.7"/>`)
 	iconAgent     = icon(`<path d="M8 2.6l1.25 3.5 3.5 1.3-3.5 1.3L8 12.2 6.75 8.7l-3.5-1.3 3.5-1.3z"/><path d="M12.6 11.2v2.4M11.4 12.4h2.4"/>`)
 	iconSort      = icon(`<path d="M5 3v10M2.8 10.8 5 13l2.2-2.2M11 13V3M8.8 5.2 11 3l2.2 2.2"/>`)
+	iconReconnect = icon(`<path d="M3.2 7.2A5 5 0 0 1 12 4.8M12.8 3.2v2.2h-2.2"/><path d="M12.8 8.8A5 5 0 0 1 4 11.2M3.2 12.8v-2.2h2.2"/>`)
+	iconDropped   = icon(`<path d="M5.6 3.5 2.8 6.3l2.8 2.8"/><path d="M3 6.3h6.6a3.3 3.3 0 1 1 0 6.6H6.2"/>`)
+	iconQueue     = icon(`<path d="M2.6 4.8 4.9 7.1 2.6 9.4M7.4 4.6h6M7.4 8h6M3.2 11.4h10.2"/>`)
 )
 
 // The icons of Settings: of the sections of its pages, and of its pages, in

@@ -1,0 +1,1856 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Gotato Desktop · 提示与通知条图标逐项对比</title>
+    <style>
+      :root {
+        --page: #ececee;
+        --ground: #ffffff;
+        --raised: #ffffff;
+        --text: #1a1a1b;
+        --text2: rgba(26, 26, 27, 0.64);
+        --muted: rgba(26, 26, 27, 0.42);
+        --fill: rgba(26, 26, 27, 0.045);
+        --fill2: rgba(26, 26, 27, 0.08);
+        --line: rgba(26, 26, 27, 0.07);
+        --line2: rgba(26, 26, 27, 0.12);
+        --solid: #1a1a1b;
+        --on-solid: #ffffff;
+        --on-badge: #ffffff;
+        --run: #4b6889;
+        --run-soft: rgba(81, 112, 148, 0.1);
+        --ok: #4b7041;
+        --ok-soft: rgba(85, 128, 74, 0.1);
+        --warn: #7e6639;
+        --warn-soft: rgba(126, 102, 57, 0.12);
+        --bad: #a34a4f;
+        --bad-soft: rgba(178, 86, 91, 0.1);
+        --bad-well: rgba(178, 86, 91, 0.16);
+        --shadow: rgba(0, 0, 0, 0.1);
+        --shadow-composer:
+          0 0 0 0.5px rgba(26, 26, 27, 0.12), 0 12px 30px -12px rgba(0, 0, 0, 0.12);
+        --radius-control: 10px;
+        --radius-block: 14px;
+        --radius-composer: 16px;
+      }
+      html.dark {
+        --page: #0c0c0d;
+        --ground: #1e1e1f;
+        --raised: #2a2a2c;
+        --text: #ededed;
+        --text2: rgba(237, 237, 237, 0.64);
+        --muted: rgba(237, 237, 237, 0.42);
+        --fill: rgba(255, 255, 255, 0.045);
+        --fill2: rgba(255, 255, 255, 0.08);
+        --line: rgba(255, 255, 255, 0.07);
+        --line2: rgba(255, 255, 255, 0.12);
+        --solid: #f2f2f2;
+        --on-solid: #111111;
+        --on-badge: #141415;
+        --run: #96b4d9;
+        --run-soft: rgba(150, 180, 217, 0.13);
+        --ok: #9cbf93;
+        --ok-soft: rgba(156, 191, 147, 0.13);
+        --warn: #c9ac7e;
+        --warn-soft: rgba(201, 172, 126, 0.15);
+        --bad: #dc8d92;
+        --bad-soft: rgba(220, 141, 146, 0.13);
+        --bad-well: rgba(220, 141, 146, 0.22);
+        --shadow: rgba(0, 0, 0, 0.48);
+        --shadow-composer:
+          0 0 0 0.5px rgba(255, 255, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.05),
+          0 12px 30px -12px rgba(0, 0, 0, 0.5);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--text);
+        font:
+          13px/18px -apple-system,
+          BlinkMacSystemFont,
+          "SF Pro Text",
+          "PingFang SC",
+          sans-serif;
+        padding: 0 20px 56px;
+        -webkit-font-smoothing: antialiased;
+      }
+      .tnum {
+        font-variant-numeric: tabular-nums;
+      }
+      .mono {
+        font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+      }
+
+      /* Sticky top bar */
+      .strip {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: var(--page);
+        border-bottom: 1px solid var(--line2);
+        margin: 0 -20px 22px;
+        padding: 12px 20px;
+      }
+      .strip-inner {
+        max-width: 720px;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .tabs {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+      .tab-btn {
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--text2);
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 500;
+        height: 30px;
+        padding: 0 10px;
+        border-radius: 8px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .tab-btn:hover {
+        background: var(--fill2);
+        color: var(--text);
+      }
+      .tab-btn.on {
+        background: var(--ground);
+        color: var(--text);
+        border-color: var(--line2);
+        box-shadow: 0 1px 2px var(--shadow);
+      }
+      .tab-pick {
+        display: none;
+        font-size: 10.5px;
+        font-weight: 600;
+        line-height: 14px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: var(--run-soft);
+        color: var(--run);
+      }
+      .tab-pick.set {
+        display: inline-block;
+      }
+
+      .controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .seg {
+        display: inline-flex;
+        padding: 2px;
+        border-radius: 8px;
+        background: var(--fill2);
+        gap: 2px;
+      }
+      .seg button {
+        border: 0;
+        background: transparent;
+        color: var(--text2);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        height: 24px;
+        padding: 0 9px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .seg button:hover {
+        color: var(--text);
+      }
+      .seg button.on {
+        background: var(--ground);
+        color: var(--text);
+        box-shadow: 0 1px 2px var(--shadow);
+      }
+
+      /* Centered single-column stage (640px reading column inside 720px wrapper) */
+      .stage {
+        max-width: 720px;
+        margin: 0 auto;
+      }
+
+      .step-panel {
+        display: none;
+      }
+      .step-panel.active {
+        display: block;
+      }
+
+      .step-head {
+        margin-bottom: 14px;
+      }
+      .step-head h1 {
+        font-size: 18px;
+        line-height: 24px;
+        margin: 0 0 4px;
+        font-weight: 600;
+      }
+      .step-sub {
+        color: var(--text2);
+        font-size: 13px;
+        line-height: 19px;
+        margin: 0;
+      }
+
+      /* Baseline (current no-icon state) */
+      .baseline-card {
+        background: var(--ground);
+        border: 1px dashed var(--line2);
+        border-radius: 12px;
+        padding: 12px 16px 14px;
+        margin-bottom: 18px;
+      }
+      .baseline-tag {
+        font-size: 11.5px;
+        font-weight: 500;
+        color: var(--muted);
+        margin: 0 0 8px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      /* Option cards stacked vertically */
+      .options-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .opt-card {
+        background: var(--ground);
+        border: 1.5px solid var(--line);
+        border-radius: 12px;
+        padding: 14px 16px 16px;
+        box-shadow: 0 1px 3px var(--shadow);
+        cursor: pointer;
+        transition:
+          border-color 0.14s ease,
+          box-shadow 0.14s ease;
+      }
+      .opt-card:hover {
+        border-color: var(--line2);
+      }
+      .opt-card.picked {
+        border-color: var(--run);
+        box-shadow:
+          0 0 0 2px var(--run-soft),
+          0 2px 8px var(--shadow);
+      }
+
+      .opt-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      .opt-title {
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 600;
+        color: var(--text);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .opt-desc {
+        font-size: 12.5px;
+        line-height: 17px;
+        color: var(--text2);
+        margin-top: 2px;
+      }
+      .rec-badge {
+        font-size: 11px;
+        font-weight: 600;
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: var(--run-soft);
+        color: var(--run);
+      }
+      .pick-btn {
+        border: 1px solid var(--line2);
+        background: var(--fill);
+        color: var(--text2);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        height: 26px;
+        padding: 0 11px;
+        border-radius: 999px;
+        cursor: pointer;
+        white-space: nowrap;
+        flex: none;
+      }
+      .pick-btn:hover {
+        background: var(--fill2);
+        color: var(--text);
+      }
+      .opt-card.picked .pick-btn {
+        background: var(--run);
+        color: var(--on-badge);
+        border-color: transparent;
+      }
+
+      .mock-col {
+        width: 100%;
+        max-width: 640px;
+      }
+
+      /* Shared icon helper */
+      .ic {
+        display: block;
+        flex: none;
+        color: currentColor;
+      }
+      .ic11 {
+        width: 11px;
+        height: 11px;
+      }
+      .ic12 {
+        width: 12px;
+        height: 12px;
+      }
+      .ic13 {
+        width: 13px;
+        height: 13px;
+      }
+      .ic14 {
+        width: 14px;
+        height: 14px;
+      }
+      .ic15 {
+        width: 15px;
+        height: 15px;
+      }
+      .ic20 {
+        width: 20px;
+        height: 20px;
+      }
+
+      /* Option B rounded wells */
+      .well {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+      }
+      .well-28 {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+      }
+      .well-24 {
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
+      }
+      .well-22 {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+      }
+      .well-20 {
+        width: 20px;
+        height: 20px;
+        border-radius: 6px;
+      }
+
+      /* Option C solid circular badges */
+      .badge-dot {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        border-radius: 999px;
+      }
+      .badge-20 {
+        width: 20px;
+        height: 20px;
+      }
+      .badge-18 {
+        width: 18px;
+        height: 18px;
+      }
+
+      /* Semantic colors & mono-ink override */
+      .c-text {
+        color: var(--text);
+      }
+      .c-text2 {
+        color: var(--text2);
+      }
+      .c-muted {
+        color: var(--muted);
+      }
+      .c-ok {
+        color: var(--ok);
+      }
+      .c-bad {
+        color: var(--bad);
+      }
+
+      .sem-ok {
+        color: var(--ok);
+      }
+      .sem-warn {
+        color: var(--warn);
+      }
+      .sem-run {
+        color: var(--run);
+      }
+      .sem-ok-soft {
+        background: var(--ok-soft);
+      }
+      .sem-warn-soft {
+        background: var(--warn-soft);
+      }
+      .sem-run-soft {
+        background: var(--run-soft);
+      }
+      .sem-ok-solid {
+        background: var(--ok);
+        color: var(--on-badge);
+      }
+      .sem-warn-solid {
+        background: var(--warn);
+        color: var(--on-badge);
+      }
+
+      .bg-fill {
+        background: var(--fill);
+      }
+      .bg-fill2 {
+        background: var(--fill2);
+      }
+      .bg-bad-soft {
+        background: var(--bad-soft);
+      }
+      .bg-bad-well {
+        background: var(--bad-well);
+        color: var(--bad);
+      }
+      .bg-bad-solid {
+        background: var(--bad);
+        color: var(--on-badge);
+      }
+      .bg-neutral-solid {
+        background: var(--text2);
+        color: var(--on-badge);
+      }
+
+      html.ink-mono .sem-ok,
+      html.ink-mono .sem-warn,
+      html.ink-mono .sem-run {
+        color: var(--text2);
+      }
+
+      html.ink-mono .sem-ok-soft,
+      html.ink-mono .sem-warn-soft,
+      html.ink-mono .sem-run-soft {
+        background: var(--fill2);
+      }
+
+      html.ink-mono .sem-ok-solid,
+      html.ink-mono .sem-warn-solid {
+        background: var(--text2);
+        color: var(--on-badge);
+      }
+
+      /* 1. SizeHint block */
+      .block-hint {
+        background: var(--fill);
+        border-radius: var(--radius-block);
+        padding: 9px 8px 9px 12px;
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+      }
+      .hint-body {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .hint-q {
+        font-size: 13px;
+        line-height: 18px;
+        color: var(--text);
+      }
+      .hint-figs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        font-size: 12px;
+        line-height: 16px;
+      }
+      .hint-fig {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
+      }
+      .hint-fig span:first-child {
+        color: var(--text2);
+      }
+      .hint-fig span:last-child {
+        font-weight: 500;
+      }
+      .hint-actions {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex: none;
+        align-self: center;
+      }
+      .btn-use {
+        height: 28px;
+        padding: 0 10px;
+        border-radius: var(--radius-control);
+        background: var(--fill2);
+        color: var(--text);
+        font-size: 13px;
+        line-height: 28px;
+        white-space: nowrap;
+      }
+      .btn-ic {
+        width: 28px;
+        height: 28px;
+        border-radius: var(--radius-control);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--text2);
+        flex: none;
+      }
+
+      /* 2. Inline banners */
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .banner {
+        border-radius: var(--radius-control);
+        padding: 8px 12px;
+        font-size: 12px;
+        line-height: 17px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .banner-dropped {
+        padding: 5px 6px 5px 12px;
+      }
+      .banner-txt {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .btn-restore {
+        height: 28px;
+        padding: 0 9px;
+        border-radius: var(--radius-control);
+        font-size: 13px;
+        line-height: 28px;
+        color: var(--text2);
+        white-space: nowrap;
+        flex: none;
+      }
+
+      /* 3. Stream notices & dividers */
+      .run-fail {
+        background: var(--bad-soft);
+        color: var(--bad);
+        border-radius: var(--radius-control);
+        padding: 9px 14px;
+        font-size: 13px;
+        line-height: 18px;
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+      }
+      .run-fail-msg {
+        flex: 1 1 auto;
+        min-width: 0;
+        white-space: pre-line;
+      }
+
+      .pills {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+      }
+      .notice-pill {
+        background: var(--fill);
+        color: var(--text2);
+        border-radius: var(--radius-block);
+        padding: 4px 13px;
+        font-size: 12px;
+        line-height: 16px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .rule-row {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        width: 100%;
+      }
+      .rule-line {
+        height: 1px;
+        flex: 1 1 auto;
+        background: var(--line);
+      }
+      .rule-cap {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+
+      /* 4. QueueBar + Composer mock */
+      .queue-block {
+        background: var(--fill);
+        border-radius: var(--radius-block);
+        padding: 0 12px 6px 12px;
+      }
+      .queue-head {
+        height: 32px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        color: var(--text2);
+      }
+      .queue-count {
+        margin-left: auto;
+        font-size: 11.5px;
+        color: var(--muted);
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: var(--fill2);
+      }
+      .queue-count.plain {
+        background: transparent;
+        padding: 0;
+      }
+      .queue-row {
+        height: 26px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .queue-text {
+        font-size: 13px;
+        color: var(--text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+      }
+      .queue-note {
+        font-size: 12px;
+        color: var(--muted);
+        white-space: nowrap;
+        flex: none;
+      }
+
+      .composer-mock {
+        background: var(--raised);
+        border-radius: var(--radius-composer);
+        box-shadow: var(--shadow-composer);
+        padding: 10px 12px 8px;
+        margin-top: 8px;
+      }
+      .comp-ph {
+        font-size: 14px;
+        line-height: 20px;
+        color: var(--muted);
+        margin-bottom: 8px;
+      }
+      .comp-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .comp-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 12px;
+      }
+      .comp-model {
+        color: var(--muted);
+      }
+      .comp-model strong {
+        color: var(--text);
+        font-weight: 500;
+      }
+      .comp-effort {
+        color: var(--muted);
+        font-style: italic;
+      }
+      .comp-send {
+        width: 26px;
+        height: 26px;
+        border-radius: 999px;
+        background: var(--solid);
+        color: var(--on-solid);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+      }
+
+      .mt-1 {
+        margin-top: 1.5px;
+      }
+
+      /* Bottom wizard navigation */
+      .pager {
+        margin-top: 20px;
+        padding-top: 14px;
+        border-top: 1px solid var(--line2);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .nav-btn {
+        border: 1px solid var(--line2);
+        background: var(--ground);
+        color: var(--text);
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 500;
+        height: 32px;
+        padding: 0 14px;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      .nav-btn:hover:not(:disabled) {
+        background: var(--fill2);
+      }
+      .nav-btn:disabled {
+        opacity: 0.38;
+        cursor: default;
+      }
+      .summary-bar {
+        font-size: 12.5px;
+        color: var(--text2);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .sum-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--fill2);
+        font-size: 12px;
+        color: var(--text2);
+      }
+      .sum-chip.done {
+        background: var(--run-soft);
+        color: var(--run);
+        font-weight: 600;
+      }
+
+      /* Optional collapsible tool-icon reference drawer on Step 4 */
+      details.ref-drawer {
+        margin-top: 20px;
+        background: var(--ground);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 10px 14px;
+      }
+      details.ref-drawer summary {
+        cursor: pointer;
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--text2);
+        list-style: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      details.ref-drawer summary::-webkit-details-marker {
+        display: none;
+      }
+      details.ref-drawer[open] summary {
+        margin-bottom: 12px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--line);
+        color: var(--text);
+      }
+      .ref-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
+        gap: 8px;
+      }
+      .ref-cell {
+        background: var(--fill);
+        border-radius: 8px;
+        padding: 8px 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--text2);
+      }
+      .ref-sub {
+        font-size: 11.5px;
+        color: var(--muted);
+        margin: 10px 0 6px;
+      }
+      .ref-sub:first-child {
+        margin-top: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" style="display: none">
+      <symbol
+        id="ic-compaction"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="m5 2.8 3 3 3-3M5 13.2l3-3 3 3M3 8h10" />
+      </symbol>
+      <symbol
+        id="ic-alert"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <circle cx="8" cy="8" r="5.6" />
+        <path d="M8 5.2v3.3M8 10.9v.1" />
+      </symbol>
+      <symbol
+        id="ic-key"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <circle cx="5.4" cy="10.6" r="2.6" />
+        <path d="m7.3 8.7 5.5-5.5M10.9 5.1l1.7 1.7M9.3 6.7l1.3 1.3" />
+      </symbol>
+      <symbol
+        id="ic-about"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <circle cx="8" cy="8" r="5.6" />
+        <path d="M8 7.3v3.5M8 5.2h.01" />
+      </symbol>
+      <symbol
+        id="ic-close"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="m4.5 4.5 7 7M11.5 4.5l-7 7" />
+      </symbol>
+      <symbol
+        id="ic-up"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7" />
+      </symbol>
+      <symbol
+        id="ic-reconnect"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M3.2 7.2A5 5 0 0 1 12 4.8M12.8 3.2v2.2h-2.2" />
+        <path d="M12.8 8.8A5 5 0 0 1 4 11.2M3.2 12.8v-2.2h2.2" />
+      </symbol>
+      <symbol
+        id="ic-dropped"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M5.6 3.5 2.8 6.3l2.8 2.8" />
+        <path d="M3 6.3h6.6a3.3 3.3 0 1 1 0 6.6H6.2" />
+      </symbol>
+      <symbol
+        id="ic-clock"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <circle cx="8" cy="8" r="5.6" />
+        <path d="M8 4.8v3.4l2.3 1.4" />
+      </symbol>
+      <symbol
+        id="ic-queue"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M2.6 4.8 4.9 7.1 2.6 9.4M7.4 4.6h6M7.4 8h6M3.2 11.4h10.2" />
+      </symbol>
+
+      <!-- Existing 9 tool-call icons from icons_tools.go -->
+      <symbol
+        id="ic-tool-bash"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="m2.8 4.2 3.8 3.8-3.8 3.8M8.2 12h5" />
+      </symbol>
+      <symbol
+        id="ic-tool-read"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M4.5 2.5h5l3 3v7a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z" />
+        <path d="M9.5 2.5v3h3M6 8.5h4M6 11h4" />
+      </symbol>
+      <symbol
+        id="ic-tool-write"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M4.5 2.5h5l3 3v7a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z" />
+        <path d="M9.5 2.5v3h3M8 7.6v4M6 9.6h4" />
+      </symbol>
+      <symbol
+        id="ic-tool-edit"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="m10.4 2.9 2.7 2.7-7.3 7.3H3.1v-2.7z" />
+        <path d="m8.9 4.4 2.7 2.7" />
+      </symbol>
+      <symbol
+        id="ic-tool-view"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <rect x="2.5" y="3" width="11" height="10" rx="2" />
+        <circle cx="6" cy="6.6" r="1" />
+        <path d="m3 11.6 3.2-3 2.3 2.2 1.8-1.7 2.9 2.7" />
+      </symbol>
+      <symbol
+        id="ic-tool-web"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <circle cx="7" cy="7" r="4.2" />
+        <path d="m10.2 10.2 3.3 3.3" />
+      </symbol>
+      <symbol
+        id="ic-tool-page"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <circle cx="8" cy="8" r="5.6" />
+        <path
+          d="M2.4 8h11.2M8 2.4c1.7 1.5 2.6 3.4 2.6 5.6s-.9 4.1-2.6 5.6C6.3 12.1 5.4 10.2 5.4 8S6.3 3.9 8 2.4z"
+        />
+      </symbol>
+      <symbol
+        id="ic-tool-skill"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path
+          d="M8 4.2C6.7 3.3 5 3 2.8 3v8.6c2.2 0 3.9.3 5.2 1.2 1.3-.9 3-1.2 5.2-1.2V3C11 3 9.3 3.3 8 4.2zM8 4.2v8.6"
+        />
+      </symbol>
+      <symbol
+        id="ic-tool-other"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M6 2.5v3M10 2.5v3M4.5 5.5h7v2.2a3.5 3.5 0 0 1-7 0zM8 11.2v2.3" />
+      </symbol>
+    </svg>
+
+    <header class="strip">
+      <div class="strip-inner">
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab-btn on" data-go-step="1">
+            1. 压缩建议 <span class="tab-pick" data-step-badge="1"></span>
+          </button>
+          <button type="button" class="tab-btn" data-go-step="2">
+            2. 上方横幅 <span class="tab-pick" data-step-badge="2"></span>
+          </button>
+          <button type="button" class="tab-btn" data-go-step="3">
+            3. 对话内通知 <span class="tab-pick" data-step-badge="3"></span>
+          </button>
+          <button type="button" class="tab-btn" data-go-step="4">
+            4. 队列标题 <span class="tab-pick" data-step-badge="4"></span>
+          </button>
+        </div>
+        <div class="controls">
+          <div class="seg" data-ctrl="theme">
+            <button type="button" data-val="light" class="on">浅色</button>
+            <button type="button" data-val="dark">深色</button>
+          </div>
+          <div class="seg" data-ctrl="ink">
+            <button type="button" data-val="semantic" class="on">柔语义色</button>
+            <button type="button" data-val="mono">纯中性灰</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="stage">
+      <!-- STEP 1: 压缩建议 (SizeHint) -->
+      <section class="step-panel active" data-step="1">
+        <div class="step-head">
+          <h1>1 / 4 · 压缩建议条</h1>
+          <p class="step-sub">
+            先定第一块：出现在输入框上方、提示更省钱的压缩阈值。全宽上下叠放，一眼看清三种图标形态的差异。
+          </p>
+        </div>
+
+        <div class="baseline-card">
+          <div class="baseline-tag"><span>现状（无图标）</span><span>纯文字区块</span></div>
+          <div class="mock-col">
+            <div class="block-hint">
+              <div class="hint-body">
+                <div class="hint-q">Compact Opus 5.5 at 300k instead of 400k?</div>
+                <div class="hint-figs tnum">
+                  <span class="hint-fig"><span>Cost</span><span class="c-ok">&minus;6%</span></span>
+                  <span class="hint-fig"><span>Time</span><span>+3%</span></span>
+                  <span class="hint-fig"><span>Compactions</span><span>+32%</span></span>
+                </div>
+              </div>
+              <div class="hint-actions">
+                <span class="btn-use tnum">Use 300k</span>
+                <span class="btn-ic"
+                  ><svg class="ic ic15"><use href="#ic-close" /></svg
+                ></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="options-stack">
+          <article class="opt-card" data-step="1" data-opt="A">
+            <div class="opt-head">
+              <div>
+                <div class="opt-title">方案 A · 裸细线图标 <span class="rec-badge">推荐</span></div>
+                <div class="opt-desc">直接放 15pt 压缩符号，与工具行同族无外框，最轻巧安静。</div>
+              </div>
+              <button type="button" class="pick-btn">选方案 A</button>
+            </div>
+            <div class="mock-col">
+              <div class="block-hint">
+                <svg class="ic ic15 sem-ok mt-1"><use href="#ic-compaction" /></svg>
+                <div class="hint-body">
+                  <div class="hint-q">Compact Opus 5.5 at 300k instead of 400k?</div>
+                  <div class="hint-figs tnum">
+                    <span class="hint-fig"
+                      ><span>Cost</span><span class="c-ok">&minus;6%</span></span
+                    >
+                    <span class="hint-fig"><span>Time</span><span>+3%</span></span>
+                    <span class="hint-fig"><span>Compactions</span><span>+32%</span></span>
+                  </div>
+                </div>
+                <div class="hint-actions">
+                  <span class="btn-use tnum">Use 300k</span>
+                  <span class="btn-ic"
+                    ><svg class="ic ic15"><use href="#ic-close" /></svg
+                  ></span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="opt-card" data-step="1" data-opt="B">
+            <div class="opt-head">
+              <div>
+                <div class="opt-title">方案 B · 浅色圆角微底块</div>
+                <div class="opt-desc">
+                  图标装进 28×28 浅色圆角底块，左侧锚点更明显，两行文字的重心更稳。
+                </div>
+              </div>
+              <button type="button" class="pick-btn">选方案 B</button>
+            </div>
+            <div class="mock-col">
+              <div class="block-hint">
+                <span class="well well-28 sem-ok-soft sem-ok"
+                  ><svg class="ic ic15"><use href="#ic-compaction" /></svg
+                ></span>
+                <div class="hint-body">
+                  <div class="hint-q">Compact Opus 5.5 at 300k instead of 400k?</div>
+                  <div class="hint-figs tnum">
+                    <span class="hint-fig"
+                      ><span>Cost</span><span class="c-ok">&minus;6%</span></span
+                    >
+                    <span class="hint-fig"><span>Time</span><span>+3%</span></span>
+                    <span class="hint-fig"><span>Compactions</span><span>+32%</span></span>
+                  </div>
+                </div>
+                <div class="hint-actions">
+                  <span class="btn-use tnum">Use 300k</span>
+                  <span class="btn-ic"
+                    ><svg class="ic ic15"><use href="#ic-close" /></svg
+                  ></span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="opt-card" data-step="1" data-opt="C">
+            <div class="opt-head">
+              <div>
+                <div class="opt-title">方案 C · 实心小圆标</div>
+                <div class="opt-desc">
+                  20×20 实心圆标配反白细线图标，提示性质最醒目，第一眼就会注意到。
+                </div>
+              </div>
+              <button type="button" class="pick-btn">选方案 C</button>
+            </div>
+            <div class="mock-col">
+              <div class="block-hint">
+                <span class="badge-dot badge-20 sem-ok-solid mt-1"
+                  ><svg class="ic ic12"><use href="#ic-compaction" /></svg
+                ></span>
+                <div class="hint-body">
+                  <div class="hint-q">Compact Opus 5.5 at 300k instead of 400k?</div>
+                  <div class="hint-figs tnum">
+                    <span class="hint-fig"
+                      ><span>Cost</span><span class="c-ok">&minus;6%</span></span
+                    >
+                    <span class="hint-fig"><span>Time</span><span>+3%</span></span>
+                    <span class="hint-fig"><span>Compactions</span><span>+32%</span></span>
+                  </div>
+                </div>
+                <div class="hint-actions">
+                  <span class="btn-use tnum">Use 300k</span>
+                  <span class="btn-ic"
+                    ><svg class="ic ic15"><use href="#ic-close" /></svg
+                  ></span>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- STEP 2: 上方横幅 (Banners) -->
+      <section class="step-panel" data-step="2">
+        <div class="step-head">
+          <h1>2 / 4 · 输入框上方横幅</h1>
+          <p class="step-sub">
+            4 种状态横幅的图标形态（点右上角「纯中性灰」可顺带看克制配色；报错始终保留柔红）。
+          </p>
+        </div>
+
+        <div class="baseline-card">
+          <div class="baseline-tag"><span>现状（无图标）</span><span>仅靠文字与底色区分</span></div>
+          <div class="mock-col stack">
+            <div class="banner bg-bad-soft c-bad">
+              <span class="banner-txt">The API key for Anthropic was rejected (HTTP 401).</span>
+            </div>
+            <div class="banner bg-fill c-text2">
+              <span class="banner-txt">Reconnecting. Your draft is kept.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="options-stack">
+          <article class="opt-card" data-step="2" data-opt="A">
+            <div class="opt-head">
+              <div>
+                <div class="opt-title">方案 A · 裸细线图标 <span class="rec-badge">推荐</span></div>
+                <div class="opt-desc">
+                  四条横幅统一前置 14pt 细线图标，视觉干净不厚重，横幅高度几乎不变。
+                </div>
+              </div>
+              <button type="button" class="pick-btn">选方案 A</button>
+            </div>
+            <div class="mock-col stack">
+              <div class="banner bg-bad-soft c-bad">
+                <svg class="ic ic14 c-bad"><use href="#ic-alert" /></svg>
+                <span class="banner-txt">The API key for Anthropic was rejected (HTTP 401).</span>
+              </div>
+              <div class="banner bg-fill c-text2">
+                <svg class="ic ic14 sem-warn"><use href="#ic-reconnect" /></svg>
+                <span class="banner-txt">Reconnecting. Your draft is kept.</span>
+              </div>
+              <div class="banner bg-fill c-text2">
+                <svg class="ic ic14 c-text2"><use href="#ic-key" /></svg>
+                <span class="banner-txt"
+                  >No API key or ChatGPT plan yet. Connect one under Settings → Models.</span
+                >
+              </div>
+              <div class="banner banner-dropped bg-fill c-text2">
+                <svg class="ic ic14 sem-warn"><use href="#ic-dropped" /></svg>
+                <span class="banner-txt">A queued message was not sent: run ended</span>
+                <span class="btn-restore">Restore draft</span>
+                <span class="btn-ic"
+                  ><svg class="ic ic15"><use href="#ic-close" /></svg
+                ></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="opt-card" data-step="2" data-opt="B">
+            <div class="opt-head">
+              <div>
+                <div class="opt-title">方案 B · 浅色圆角微底块</div>
+                <div class="opt-desc">
+                  每条横幅配 22×22 柔色底块，信息状态层级分明，整体稍微厚实一点。
+                </div>
+              </div>
+              <button type="button" class="pick-btn">选方案 B</button>
+            </div>
+            <div class="mock-col stack">
+              <div class="banner bg-bad-soft c-bad">
+                <span class="well well-22 bg-bad-well"
+                  ><svg class="ic ic13"><use href="#ic-alert" /></svg
+                ></span>
+                <span class="banner-txt">The API key for Anthropic was rejected (HTTP 401).</span>
+              </div>
+              <div class="banner bg-fill c-text2">
+                <span class="well well-22 sem-warn-soft sem-warn"
+                  ><svg class="ic ic13"><use href="#ic-reconnect" /></svg
+                ></span>
+                <span class="banner-txt">Reconnecting. Your draft is kept.</span>
+              </div>
+              <div class="banner bg-fill c-text2">
+                <span class="well well-22 sem-run-soft sem-run"
+                  ><svg class="ic ic13"><use href="#ic-key" /></svg
+                ></span>
+                <span class="banner-txt"
+                  >No API key or ChatGPT plan yet. Connect one under Settings → Models.</span
+                >
+              </div>
+              <div class="banner banner-dropped bg-fill c-text2">
+                <span class="well well-22 sem-warn-soft sem-warn"
+                  ><svg class="ic ic13"><use href="#ic-dropped" /></svg
+                ></span>
+                <span class="banner-txt">A queued message was not sent: run ended</span>
+                <span class="btn-restore">Restore draft</span>
+                <span class="btn-ic"
+                  ><svg class="ic ic15"><use href="#ic-close" /></svg
+                ></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="opt-card" data-step="2" data-opt="C">
+            <div class="opt-head">
+              <div>
+                <div class="opt-title">方案 C · 实心小圆标</div>
+                <div class="opt-desc">18×18 实心圆标配反白细线图标，告警和断线识别速度最快。</div>
+              </div>
+              <button type="button" class="pick-btn">选方案 C</button>
+            </div>
+            <div class="mock-col stack">
+              <div class="banner bg-bad-soft c-bad">
+                <span class="badge-dot badge-18 bg-bad-solid"
+                  ><svg class="ic ic11"><use href="#ic-alert" /></svg
+                ></span>
+                <span class="banner-txt">The API key for Anthropic was rejected (HTTP 401).</span>
+              </div>
+              <div class="banner bg-fill c-text2">
+                <span class="badge-dot badge-18 sem-warn-solid"
+                  ><svg class="ic ic11"><use href="#ic-reconnect" /></svg
+                ></span>
+                <span class="banner-txt">Reconnecting. Your draft is kept.</span>
+              </div>
+              <div class="banner bg-fill c-text2">
+                <span class="badge-dot badge-18 bg-neutral-solid"
+                  ><svg class="ic ic11"><use href="#ic-key" /></svg
+                ></span>
+                <span class="banner-txt"
+                  >No API key or ChatGPT plan yet. Connect one under Settings → Models.</span
+                >
+              </div>
+              <div class="banner banner-dropped bg-fill c-text2">
+                <span class="badge-dot badge-18 sem-warn-solid"
+                  ><svg class="ic ic11"><use href="#ic-dropped" /></svg
+                ></span>
+                <span class="banner-txt">A queued message was not sent: run ended</span>
+                <span class="btn-restore">Restore draft</span>
+                <span class="btn-ic"
+                  ><svg class="ic ic15"><use href="#ic-close" /></svg
+                ></span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- STEP 3: 对话流内通知 -->
+      <section class="step-panel" data-step="3">
+        <div class="step-head">
+          <h1>3 / 4 · 对话流内通知</h1>
+          <p class="step-sub">重点决定：除了红色失败块，中间的通知胶囊和压缩分割线要不要加图标？</p>
+        </div>
+
+        <div class="baseline-card">
+          <div class="baseline-tag">
+            <span>现状（无图标）</span><span>失败块、胶囊、压缩分割线全纯文字</span>
+          </div>
+          <div class="mock-col stack">
+            <div class="run-fail">
+              <div class="run-fail-msg">
+                Something went wrong. rate_limit_exceeded: try again in 12s
+              </div>
+            </div>
+            <div class="pills">
+              <div class="notice-pill"><span>You were away for 2 hours.</span></div>
+              <div class="notice-pill"><span>Sub-agent finished: check-links</span></div>
+            </div>
+            <div class="rule-row">
+              <span class="rule-line"></span>
+              <span class="rule-cap tnum">Context compacted, 312k to 48k tokens</span>
+              <span class="rule-line"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="options-stack">
+          <article class="opt-card" data-step="3" data-opt="A">
+            <div class="opt-head">
+              <div>
+                <div class="opt-title">
+                  方案 A · 全部加裸细线图标 <span class="rec-badge">推荐</span>
+                </div>
+                <div class="opt-desc">
+                  失败块、胶囊、压缩线都配统一细线图标（已停止线保留纯文字），上下文含义一目了然。
+                </div>
+              </div>
+              <button type="button" class="pick-btn">选方案 A</button>
+            </div>
+            <div class="mock-col stack">
+              <div class="run-fail">
+                <svg class="ic ic14 c-bad mt-1"><use href="#ic-alert" /></svg>
+                <div class="run-fail-msg">
+                  Something went wrong. rate_limit_exceeded: try again in 12s
+                </div>
+              </div>
+              <div class="pills">
+                <div class="notice-pill">
+                  <svg class="ic ic12 c-muted"><use href="#ic-clock" /></svg
+                  ><span>You were away for 2 hours.</span>
+                </div>
+                <div class="notice-pill">
+                  <svg class="ic ic12 c-muted"><use href="#ic-about" /></svg
+                  ><span>Sub-agent finished: check-links</span>
+                </div>
+              </div>
+              <div class="rule-row">
+                <span class="rule-line"></span>
+                <span class="rule-cap tnum"
+                  ><svg class="ic ic12 c-muted"><use href="#ic-compaction" /></svg> Context
+                  compacted, 312k to 48k tokens</span
+                >
+                <span class="rule-line"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="opt-card" data-step="3" data-opt="B">
+            <div class="opt-head">
+              <div>
+                <div class="opt-title">方案 B · 失败块用微底块，胶囊与分割线用裸细线</div>
+                <div class="opt-desc">
+                  只把最醒目的红色失败块做成微底块锚点，胶囊与分割线维持轻细线。
+                </div>
+              </div>
+              <button type="button" class="pick-btn">选方案 B</button>
+            </div>
+            <div class="mock-col stack">
+              <div class="run-fail">
+                <span class="well well-24 bg-bad-well"
+                  ><svg class="ic ic14"><use href="#ic-alert" /></svg
+                ></span>
+                <div class="run-fail-msg">
+                  Something went wrong. rate_limit_exceeded: try again in 12s
+                </div>
+              </div>
+              <div class="pills">
+                <div class="notice-pill">
+                  <svg class="ic ic12 c-text2"><use href="#ic-clock" /></svg
+                  ><span>You were away for 2 hours.</span>
+                </div>
+                <div class="notice-pill">
+                  <svg class="ic ic12 c-text2"><use href="#ic-about" /></svg
+                  ><span>Sub-agent finished: check-links</span>
+                </div>
+              </div>
+              <div class="rule-row">
+                <span class="rule-line"></span>
+                <span class="rule-cap tnum"
+                  ><svg class="ic ic12 c-muted"><use href="#ic-compaction" /></svg> Context
+                  compacted, 312k to 48k tokens</span
+                >
+                <span class="rule-line"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="opt-card" data-step="3" data-opt="C">
+            <div class="opt-head">
+              <div>
+                <div class="opt-title">方案 C · 仅失败块加图标，胶囊与分割线保持纯文字</div>
+                <div class="opt-desc">
+                  胶囊本身已经是圆角气泡、压缩线已经是横线，不再叠加小图标，对话流最干净。
+                </div>
+              </div>
+              <button type="button" class="pick-btn">选方案 C</button>
+            </div>
+            <div class="mock-col stack">
+              <div class="run-fail">
+                <svg class="ic ic14 c-bad mt-1"><use href="#ic-alert" /></svg>
+                <div class="run-fail-msg">
+                  Something went wrong. rate_limit_exceeded: try again in 12s
+                </div>
+              </div>
+              <div class="pills">
+                <div class="notice-pill"><span>You were away for 2 hours.</span></div>
+                <div class="notice-pill"><span>Sub-agent finished: check-links</span></div>
+              </div>
+              <div class="rule-row">
+                <span class="rule-line"></span>
+                <span class="rule-cap tnum">Context compacted, 312k to 48k tokens</span>
+                <span class="rule-line"></span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- STEP 4: 队列标题 (QueueBar) -->
+      <section class="step-panel" data-step="4">
+        <div class="step-head">
+          <h1>4 / 4 · 队列标题</h1>
+          <p class="step-sub">出现在输入框正上方的等待发送队列，下方保留输入框顶边作为参照。</p>
+        </div>
+
+        <div class="baseline-card">
+          <div class="baseline-tag"><span>现状（无图标）</span><span>纯文字标题 Queued</span></div>
+          <div class="mock-col">
+            <div class="queue-block">
+              <div class="queue-head"><span>Queued</span></div>
+              <div class="queue-row">
+                <span class="queue-text">Check dark mode contrast too</span
+                ><span class="queue-note"></span>
+              </div>
+              <div class="queue-row">
+                <span class="queue-text mono" style="font-size: 12.5px"
+                  >Run go test ./window/...</span
+                ><span class="queue-note">when the task ends</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="options-stack">
+          <article class="opt-card" data-step="4" data-opt="A">
+            <div class="opt-head">
+              <div>
+                <div class="opt-title">
+                  方案 A · 裸细线队列图标 <span class="rec-badge">推荐</span>
+                </div>
+                <div class="opt-desc">
+                  标题左侧加 14pt 队列细线图标，与下方文字左缘拉开区分，但不抢眼。
+                </div>
+              </div>
+              <button type="button" class="pick-btn">选方案 A</button>
+            </div>
+            <div class="mock-col">
+              <div class="queue-block">
+                <div class="queue-head">
+                  <svg class="ic ic14 c-text2"><use href="#ic-queue" /></svg>
+                  <span>Queued</span>
+                </div>
+                <div class="queue-row">
+                  <span class="queue-text">Check dark mode contrast too</span
+                  ><span class="queue-note"></span>
+                </div>
+                <div class="queue-row">
+                  <span class="queue-text mono" style="font-size: 12.5px"
+                    >Run go test ./window/...</span
+                  ><span class="queue-note">when the task ends</span>
+                </div>
+              </div>
+              <div class="composer-mock">
+                <div class="comp-ph">What needs doing?</div>
+                <div class="comp-foot">
+                  <div class="comp-left">
+                    <span class="comp-model">Anthropic / <strong>Opus 5.5</strong></span
+                    ><span class="comp-effort">High</span>
+                  </div>
+                  <span class="comp-send"
+                    ><svg class="ic ic14"><use href="#ic-up" /></svg
+                  ></span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="opt-card" data-step="4" data-opt="B">
+            <div class="opt-head">
+              <div>
+                <div class="opt-title">方案 B · 微底块图标 + 右侧计数</div>
+                <div class="opt-desc">20×20 浅灰微底块衬出队列图标，右侧附带排队条数。</div>
+              </div>
+              <button type="button" class="pick-btn">选方案 B</button>
+            </div>
+            <div class="mock-col">
+              <div class="queue-block">
+                <div class="queue-head">
+                  <span class="well well-20 bg-fill2 c-text2"
+                    ><svg class="ic ic12"><use href="#ic-queue" /></svg
+                  ></span>
+                  <span>Queued</span>
+                  <span class="queue-count plain tnum">2</span>
+                </div>
+                <div class="queue-row">
+                  <span class="queue-text">Check dark mode contrast too</span
+                  ><span class="queue-note"></span>
+                </div>
+                <div class="queue-row">
+                  <span class="queue-text mono" style="font-size: 12.5px"
+                    >Run go test ./window/...</span
+                  ><span class="queue-note">when the task ends</span>
+                </div>
+              </div>
+              <div class="composer-mock">
+                <div class="comp-ph">What needs doing?</div>
+                <div class="comp-foot">
+                  <div class="comp-left">
+                    <span class="comp-model">Anthropic / <strong>Opus 5.5</strong></span
+                    ><span class="comp-effort">High</span>
+                  </div>
+                  <span class="comp-send"
+                    ><svg class="ic ic14"><use href="#ic-up" /></svg
+                  ></span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="opt-card" data-step="4" data-opt="C">
+            <div class="opt-head">
+              <div>
+                <div class="opt-title">方案 C · 纯文字标题 + 右侧计数胶囊</div>
+                <div class="opt-desc">
+                  遵循「无必要不画图标」，队列本身已有列表形状，只补一个数字胶囊告诉人几条待发。
+                </div>
+              </div>
+              <button type="button" class="pick-btn">选方案 C</button>
+            </div>
+            <div class="mock-col">
+              <div class="queue-block">
+                <div class="queue-head">
+                  <span>Queued</span>
+                  <span class="queue-count tnum">2</span>
+                </div>
+                <div class="queue-row">
+                  <span class="queue-text">Check dark mode contrast too</span
+                  ><span class="queue-note"></span>
+                </div>
+                <div class="queue-row">
+                  <span class="queue-text mono" style="font-size: 12.5px"
+                    >Run go test ./window/...</span
+                  ><span class="queue-note">when the task ends</span>
+                </div>
+              </div>
+              <div class="composer-mock">
+                <div class="comp-ph">What needs doing?</div>
+                <div class="comp-foot">
+                  <div class="comp-left">
+                    <span class="comp-model">Anthropic / <strong>Opus 5.5</strong></span
+                    ><span class="comp-effort">High</span>
+                  </div>
+                  <span class="comp-send"
+                    ><svg class="ic ic14"><use href="#ic-up" /></svg
+                  ></span>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <details class="ref-drawer">
+          <summary>
+            附：与现有 9 个工具图标同框对比（点击展开）<span>16×16 / 1.5pt 同家族</span>
+          </summary>
+          <div class="ref-sub">现有 9 个工具图标（icons_tools.go）</div>
+          <div class="ref-grid">
+            <div class="ref-cell">
+              <svg class="ic ic14"><use href="#ic-tool-bash" /></svg><span>Ran</span>
+            </div>
+            <div class="ref-cell">
+              <svg class="ic ic14"><use href="#ic-tool-read" /></svg><span>Read</span>
+            </div>
+            <div class="ref-cell">
+              <svg class="ic ic14"><use href="#ic-tool-write" /></svg><span>Wrote</span>
+            </div>
+            <div class="ref-cell">
+              <svg class="ic ic14"><use href="#ic-tool-edit" /></svg><span>Edited</span>
+            </div>
+            <div class="ref-cell">
+              <svg class="ic ic14"><use href="#ic-tool-view" /></svg><span>Viewed</span>
+            </div>
+            <div class="ref-cell">
+              <svg class="ic ic14"><use href="#ic-tool-web" /></svg><span>Web</span>
+            </div>
+            <div class="ref-cell">
+              <svg class="ic ic14"><use href="#ic-tool-page" /></svg><span>Page</span>
+            </div>
+            <div class="ref-cell">
+              <svg class="ic ic14"><use href="#ic-tool-skill" /></svg><span>Skill</span>
+            </div>
+            <div class="ref-cell">
+              <svg class="ic ic14"><use href="#ic-tool-other" /></svg><span>MCP</span>
+            </div>
+          </div>
+          <div class="ref-sub">提示与通知图标（复用 4 个 + 新增 4 个）</div>
+          <div class="ref-grid">
+            <div class="ref-cell">
+              <svg class="ic ic14 sem-ok"><use href="#ic-compaction" /></svg><span>Compaction</span>
+            </div>
+            <div class="ref-cell">
+              <svg class="ic ic14 c-bad"><use href="#ic-alert" /></svg><span>Alert</span>
+            </div>
+            <div class="ref-cell">
+              <svg class="ic ic14 c-text2"><use href="#ic-key" /></svg><span>Key</span>
+            </div>
+            <div class="ref-cell">
+              <svg class="ic ic14 c-muted"><use href="#ic-about" /></svg><span>Notice</span>
+            </div>
+            <div class="ref-cell">
+              <svg class="ic ic14 sem-warn"><use href="#ic-reconnect" /></svg><span>Reconnect</span>
+            </div>
+            <div class="ref-cell">
+              <svg class="ic ic14 sem-warn"><use href="#ic-dropped" /></svg><span>Dropped</span>
+            </div>
+            <div class="ref-cell">
+              <svg class="ic ic14 c-muted"><use href="#ic-clock" /></svg><span>Time away</span>
+            </div>
+            <div class="ref-cell">
+              <svg class="ic ic14 c-text2"><use href="#ic-queue" /></svg><span>Queue</span>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- Step navigation & live pick summary -->
+      <footer class="pager">
+        <button type="button" class="nav-btn" id="prev-btn">&larr; 上一项</button>
+        <div class="summary-bar" id="summary-bar">
+          <span>当前选择：</span>
+          <span class="sum-chip" data-sum="1">1. 未选</span>
+          <span class="sum-chip" data-sum="2">2. 未选</span>
+          <span class="sum-chip" data-sum="3">3. 未选</span>
+          <span class="sum-chip" data-sum="4">4. 未选</span>
+        </div>
+        <button type="button" class="nav-btn" id="next-btn">下一项 &rarr;</button>
+      </footer>
+    </main>
+
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var curStep = 1;
+        var picks = { 1: "", 2: "", 3: "", 4: "" };
+        var state = { theme: "light", ink: "semantic" };
+
+        function renderControls() {
+          root.classList.toggle("dark", state.theme === "dark");
+          root.classList.toggle("ink-mono", state.ink === "mono");
+        }
+
+        function renderStep() {
+          document.querySelectorAll(".step-panel").forEach(function (el) {
+            el.classList.toggle("active", Number(el.getAttribute("data-step")) === curStep);
+          });
+          document.querySelectorAll(".tab-btn").forEach(function (btn) {
+            btn.classList.toggle("on", Number(btn.getAttribute("data-go-step")) === curStep);
+          });
+          var prev = document.getElementById("prev-btn");
+          var next = document.getElementById("next-btn");
+          prev.disabled = curStep === 1;
+          next.disabled = curStep === 4;
+          next.textContent = curStep === 4 ? "已到最后一项" : "下一项 \u2192";
+        }
+
+        function renderPicks() {
+          for (var s = 1; s <= 4; s++) {
+            var val = picks[s];
+            var tabBadge = document.querySelector('[data-step-badge="' + s + '"]');
+            tabBadge.textContent = val;
+            tabBadge.classList.toggle("set", val !== "");
+
+            var sumChip = document.querySelector('[data-sum="' + s + '"]');
+            sumChip.textContent = val ? s + "·" + val : s + ". 未选";
+            sumChip.classList.toggle("done", val !== "");
+          }
+          document.querySelectorAll(".opt-card").forEach(function (card) {
+            var s = Number(card.getAttribute("data-step"));
+            var o = card.getAttribute("data-opt");
+            var picked = picks[s] === o;
+            card.classList.toggle("picked", picked);
+            var btn = card.querySelector(".pick-btn");
+            btn.textContent = picked ? "已选 " + o : "选方案 " + o;
+          });
+        }
+
+        document.querySelectorAll(".seg").forEach(function (group) {
+          var ctrl = group.getAttribute("data-ctrl");
+          group.addEventListener("click", function (ev) {
+            var btn = ev.target.closest("button[data-val]");
+            if (!btn) return;
+            state[ctrl] = btn.getAttribute("data-val");
+            group.querySelectorAll("button").forEach(function (b) {
+              b.classList.toggle("on", b === btn);
+            });
+            renderControls();
+          });
+        });
+
+        document.querySelectorAll(".tab-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            curStep = Number(btn.getAttribute("data-go-step"));
+            renderStep();
+          });
+        });
+
+        document.getElementById("prev-btn").addEventListener("click", function () {
+          if (curStep > 1) {
+            curStep--;
+            renderStep();
+            window.scrollTo(0, 0);
+          }
+        });
+        document.getElementById("next-btn").addEventListener("click", function () {
+          if (curStep < 4) {
+            curStep++;
+            renderStep();
+            window.scrollTo(0, 0);
+          }
+        });
+
+        document.querySelectorAll(".opt-card").forEach(function (card) {
+          card.addEventListener("click", function () {
+            var s = Number(card.getAttribute("data-step"));
+            var o = card.getAttribute("data-opt");
+            picks[s] = picks[s] === o ? "" : o;
+            renderPicks();
+          });
+        });
+
+        renderControls();
+        renderStep();
+        renderPicks();
+      })();
+    </script>
+  </body>
+</html>
