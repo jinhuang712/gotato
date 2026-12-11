@@ -344,24 +344,30 @@ func (a *App) plainBlock(key string, rows func()) ui.Element {
 	return a.block().Key(key).Style(s.NoShrink(true), s.Padding(blockInset, 0, blockInset, 0)).Children(rows)
 }
 
-// providerMark builds the mark of a provider: the first letter of its name
-// on a tile of the canvas, with a hairline around it.
-func (a *App) providerMark(name string, size float32) {
-	letter := "?"
-	if name != "" {
-		letter = strings.ToUpper(string([]rune(name)[0]))
-	}
+// providerMark builds the mark of a provider on a tile of the canvas, with a
+// hairline around it: the logo of its ID in the color of the text, or the
+// first letter of its name when it has no logo.
+func (a *App) providerMark(id, name string, size float32) {
 	ui.Box().Style(s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(size*markRound), s.Background(a.look.canvas),
 		s.Shadow(s.BoxShadow{Spread: hairline, Color: a.look.line2}), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+		if svg := providerLogo(id); svg != nil {
+			ui.Icon(svg).Style(s.Width(size*markLogo), s.Height(size*markLogo), s.TextColor(a.look.text2), s.NoShrink(true))
+			return
+		}
+		letter := "?"
+		if name != "" {
+			letter = strings.ToUpper(string([]rune(name)[0]))
+		}
 		ui.Text(letter).Style(s.FontSize(size*markLetter), s.FontWeight(s.Weight(weightMedium)), s.TextColor(a.look.text2), s.SingleLine(true))
 	})
 }
 
 // The shape of a provider's mark, as shares of its size: how round its
-// corners are, and how tall its letter.
+// corners are, how tall its letter, and how wide its logo.
 const (
 	markRound  = 0.28
 	markLetter = 0.46
+	markLogo   = 0.58
 )
 
 // tag builds a short word on a ground of its own, as Default.

@@ -114,7 +114,7 @@ func (a *App) providerRow(p contract.ProviderInfo) {
 	m := &a.models
 	ui.Column().Key("provider-" + p.ID).Children(func() {
 		ui.Row().Style(s.MinHeight(providerRowHeight), s.Padding(providerPad, rowEnd, providerPad, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
-			a.providerMark(p.Name, providerMarkSize)
+			a.providerMark(p.ID, p.Name, providerMarkSize)
 			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
 				ui.Text(p.Name).Style(s.FontSize(sizeUI), s.SingleLine(true), s.NoShrink(true))
 				a.providerNote(p)

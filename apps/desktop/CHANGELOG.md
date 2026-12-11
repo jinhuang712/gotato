@@ -76,6 +76,8 @@ Command+= and Command+− zoom the whole window a step, from 80% to 200%, and Co
 
 Settings shows past which size the conversations of each model are compacted, in the model's row, where another size is typed and an empty box gives the default back. Once your conversations have been compacted often enough, the window suggests the size that best balances what they would have cost and how often they would have been compacted, in a small hint over the composer, with what it changes in cost, time and compactions, each in percent, and in green in the model's row. One click takes it, and `Suggest sizes` in the page's menu turns the suggestions off. Asking the Agent for another provider or model now pre-fills the path to `models.json` while reminding that API keys belong in Settings or the key file.
 
+Settings → Models now shows each provider's logo in place of the first-letter tile whenever one is bundled, falling back to the first letter of its name when none exists.
+
 ---
 
 <a id="desktop-changelog-inspection"></a>
