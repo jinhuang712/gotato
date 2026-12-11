@@ -153,9 +153,10 @@ func selectedText(parts []ui.SelectedText) string {
 }
 
 // toolMenu gives a tool call's line its menu: copy its command or its
-// path, and its output when it has one as the menu opens. A line with
-// neither then shows no menu, as a menu with no entry does not show.
-func (a *App) toolMenu(line ui.Element, it *timeline.Item) {
+// path, its output when it has one as the menu opens, and open the file it
+// names as a click on the path does. A line with none of them then shows no
+// menu, as a menu with no entry does not show.
+func (a *App) toolMenu(line ui.Element, cv *conversation, it *timeline.Item) {
 	c := ui.Current()
 	a.contextMenu(line, func(m *letterMenu) {
 		what, text := toolCopy(it.Tool)
@@ -165,7 +166,27 @@ func (a *App) toolMenu(line ui.Element, it *timeline.Item) {
 		if output := toolOutput(it); output != "" {
 			m.Item("Copy the output", ui.KeyO).OnClick(func() { c.WriteClipboard(output) })
 		}
+		if open := a.toolFileAction(cv, it.Tool); open != "" {
+			m.Item(open, ui.KeyF).OnClick(func() { a.openToolFile(cv, it.Tool) })
+		}
 	})
+}
+
+// toolFileAction is what a click on the file a tool call names does, as
+// openFile does it: Open for a picture, Reveal in Finder for any other file,
+// and "" when there is no file or no way to open it.
+func (a *App) toolFileAction(cv *conversation, t *timeline.ToolCall) string {
+	path := a.toolFile(cv, t)
+	pictured := a.pictured(handed{Path: path})
+	switch {
+	case path == "":
+		return ""
+	case pictured && a.cfg.OpenPath != nil:
+		return "Open"
+	case !pictured && a.cfg.Reveal != nil:
+		return "Reveal in Finder"
+	}
+	return ""
 }
 
 // orDefault is value, or fallback when value is empty.

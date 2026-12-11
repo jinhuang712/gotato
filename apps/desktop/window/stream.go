@@ -41,10 +41,14 @@ func (a *App) stream(cv *conversation) {
 		if !a.find.open.Get() {
 			return nil
 		}
-		return findHits(index.Get().rows, a.find.query.Get())
+		return findHits(index.Get().rows, a.find.needles()...)
 	}, nil)
 	mark := ui.NewMemo(func() string { return markedRow(index.Get(), hits.Get(), a.find.at.Get()) })
-	cv.spot = ui.NewMemo(func() findSpot { return findSpotOf(hits.Get(), a.find.at.Get(), a.find.query.Get()) })
+	cv.spot = ui.NewMemo(func() findSpot {
+		spot := findSpotOf(hits.Get(), a.find.at.Get(), a.find.query.Get())
+		spot.words = a.find.words.Get()
+		return spot
+	})
 	left := ui.NewMemo(func() int {
 		if at, ok := index.Get().at[a.back.Get().key]; ok {
 			return at

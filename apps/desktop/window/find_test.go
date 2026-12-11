@@ -83,7 +83,7 @@ func TestFindSpot(t *testing.T) {
 		t.Errorf("a match of another item is current: %+v", runs)
 	}
 	hits := []findHit{{item: "a"}, {item: "b"}, {item: "b"}, {item: "c"}}
-	for at, want := range []findSpot{{"x", "a", 0}, {"x", "b", 0}, {"x", "b", 1}, {"x", "c", 0}, {"x", "a", 0}} {
+	for at, want := range []findSpot{{query: "x", item: "a"}, {query: "x", item: "b"}, {query: "x", item: "b", nth: 1}, {query: "x", item: "c"}, {query: "x", item: "a"}} {
 		if got := findSpotOf(hits, at, "x"); got != want {
 			t.Errorf("at %d the spot is %+v, want %+v", at, got, want)
 		}

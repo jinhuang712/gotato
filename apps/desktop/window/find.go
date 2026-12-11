@@ -8,6 +8,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -25,6 +26,9 @@ const (
 type finder struct {
 	open  *ui.Signal[bool]
 	query *ui.Signal[string]
+	// words says the field looks for each word of its text apart, as the
+	// search that opened the conversation did, until the person types.
+	words *ui.Signal[bool]
 	at    *ui.Signal[int]
 	// moves counts the times the current match changed, each of which
 	// brings it into view, and shown is the count of them a view brought
@@ -46,7 +50,7 @@ type findTarget struct {
 
 // newFinder returns a find field that is closed.
 func newFinder() finder {
-	return finder{open: ui.NewSignal(false), query: ui.NewSignal(""), at: ui.NewSignal(0), moves: ui.NewSignal(0), target: ui.NewSignal(findTarget{})}
+	return finder{open: ui.NewSignal(false), query: ui.NewSignal(""), words: ui.NewSignal(false), at: ui.NewSignal(0), moves: ui.NewSignal(0), target: ui.NewSignal(findTarget{})}
 }
 
 // findHit is one match of the find field: the row of the stream that holds
@@ -60,11 +64,28 @@ type findHit struct {
 }
 
 // findSpot is what the texts of a conversation mark: the text the find
-// field looks for, and the item of its current match, as the nth of the
-// matches in that item; the zero one marks nothing.
+// field looks for, whether it looks for each of its words apart, and the
+// item of its current match, as the nth of the matches in that item; the
+// zero one marks nothing.
 type findSpot struct {
 	query, item string
+	words       bool
 	nth         int
+}
+
+// needles is what spot matches: each of its words when words, and the whole
+// of it otherwise.
+func (s findSpot) needles() []string {
+	if s.words {
+		return contract.SearchWords(s.query)
+	}
+	return []string{s.query}
+}
+
+// needles is what the find field matches now. A binding that calls it
+// follows the field.
+func (f *finder) needles() []string {
+	return findSpot{query: f.query.Get(), words: f.words.Get()}.needles()
 }
 
 // findSpotOf is the spot of the current match at among hits, for query.
@@ -96,9 +117,10 @@ func foundRuns(spot findSpot, id, before, text string) []foundRun {
 	if spot.query == "" {
 		return []foundRun{{text: text}}
 	}
-	runs := markedRuns(text, spot.query)
+	needles := spot.needles()
+	runs := markedRuns(text, needles...)
 	out := make([]foundRun, len(runs))
-	nth := strings.Count(strings.ToLower(before), strings.ToLower(spot.query))
+	nth := len(matchPlaces([]rune(strings.ToLower(before)), needles))
 	for i, r := range runs {
 		out[i] = foundRun{text: r.text, marked: r.marked}
 		if r.marked {
@@ -145,6 +167,7 @@ func (a *App) openFind() {
 func (a *App) closeFind() {
 	a.find.open.Set(false)
 	a.find.query.Set("")
+	a.find.words.Set(false)
 	a.find.at.Set(0)
 	a.find.target.Set(findTarget{})
 	a.focusComposer()
@@ -156,14 +179,10 @@ func (a *App) moveFind(step int) {
 	a.find.moves.Set(a.find.moves.Peek() + 1)
 }
 
-// findHits lists every match of the query in the rows, in order: each time
-// the text of a message, a reply or a tool call's line holds it, matched
-// as plain text with no regard to case.
-func findHits(rows []streamRow, query string) []findHit {
-	query = strings.ToLower(query)
-	if query == "" {
-		return nil
-	}
+// findHits lists every match of needles in the rows, in order: each time
+// the text of a message, a reply or a tool call's line holds one, matched
+// as plain text with no regard to case, as markedRuns marks them.
+func findHits(rows []streamRow, needles ...string) []findHit {
 	var hits []findHit
 	for i, r := range rows {
 		items, fold := r.work, ""
@@ -174,7 +193,7 @@ func findHits(rows []streamRow, query string) []findHit {
 		}
 		for _, it := range items {
 			marks := it.Kind == timeline.ItemUser || it.Kind == timeline.ItemTool
-			for range strings.Count(strings.ToLower(findText(it)), query) {
+			for range matchPlaces([]rune(strings.ToLower(findText(it))), needles) {
 				hits = append(hits, findHit{row: i, fold: fold, item: it.ID, marks: marks})
 			}
 		}
@@ -299,6 +318,7 @@ func (a *App) findBar(hits *ui.Memo[[]findHit]) {
 		bar.Children(func() {
 			ui.TextInputBase(a.find.query).Placeholder("Find in the conversation").OnTextKey(a.findKey).OnChange(func() {
 				a.find.target.Set(findTarget{})
+				a.find.words.Set(false)
 				a.find.at.Set(0)
 				a.moveFind(0)
 			}).Key("find-field").Ref(&a.find.field).AutoFocus().Style(s.Width(findWidth), s.FontSize(sizeUI))

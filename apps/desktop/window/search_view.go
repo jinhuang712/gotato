@@ -201,10 +201,10 @@ func saidIcon(by string) *ui.SVG {
 	return iconAgent
 }
 
-// marked builds text with each place that holds find marked: in the text's
+// marked builds text with each place that holds a word of find marked: in the text's
 // own color, a little heavier, on the ground of a selected row.
 func (a *App) marked(text, find string) ui.Element {
-	runs := markedRuns(text, find)
+	runs := markedRuns(text, contract.SearchWords(find)...)
 	spans := make([]ui.Span, len(runs))
 	for i, r := range runs {
 		spans[i] = ui.Span{Text: r.text}

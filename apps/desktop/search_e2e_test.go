@@ -13,6 +13,9 @@ var matchCount = regexp.MustCompile(`^(\d+) of (\d+)$`)
 // A person searches a new window for what the Agent said in an earlier
 // conversation, and the sentence found opens the conversation at that
 // reply: the Daemon and the window number the conversation's items alike.
+// Each word is found apart: the person's message holds "the" and "world",
+// and the reply "The", "the" and "world", so the find stands at the reply's
+// first match, the third of five.
 func TestASearchOpensTheReplyItFound(t *testing.T) {
 	d := newDesk(t)
 	c, stop := startDaemon(t, d, scriptedModel(t))
@@ -29,7 +32,7 @@ func TestASearchOpensTheReplyItFound(t *testing.T) {
 	w.tt.Key(ui.Cmd|ui.Shift, ui.KeyF)
 	w.tt.Frame()
 	w.tt.Type("the world")
-	w.until("1 conversation, 2 matches", "The note greets the world.")
+	w.until("1 conversation, 5 matches", "The note greets the world.")
 	info, ok := w.tt.AccessNamed("The note greets the world.")
 	if !ok {
 		t.Fatalf("the reply found is not a button; the window shows %q", w.tt.Texts())
@@ -39,8 +42,8 @@ func TestASearchOpensTheReplyItFound(t *testing.T) {
 	w.until("Done. The note greets the world.", " of ")
 	for _, text := range w.tt.Texts() {
 		if m := matchCount.FindStringSubmatch(text); m != nil {
-			if m[1] != m[2] || m[1] == "1" {
-				t.Errorf("the find stands at %q, want the reply, its last match of several", text)
+			if m[1] != "3" || m[2] != "5" {
+				t.Errorf("the find stands at %q, want 3 of 5, the reply's first match", text)
 			}
 			w.app.Close()
 			return

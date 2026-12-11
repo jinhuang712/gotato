@@ -1,9 +1,11 @@
 package harness
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -74,9 +76,9 @@ func (h *Harness) search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, info := range infos {
-		found := texts[info.ID].find(q)
-		found.Session = h.infoOf(info, h.remember(info.ID, factsOf(info.Metadata, info.Runs)))
-		if found.Count > 0 || q.By == "" && titleHolds(found.Session.Title, q.Text) {
+		session := h.infoOf(info, h.remember(info.ID, factsOf(info.Metadata, info.Runs)))
+		if found, ok := texts[info.ID].find(q, session.Title); ok {
+			found.Session = session
 			result.Sessions = append(result.Sessions, found)
 		}
 	}
@@ -140,43 +142,99 @@ func (h *Harness) textOf(ctx context.Context, info record.Info) (sessionText, er
 	return held, nil
 }
 
-// find counts the times the Session's text holds the text of q, in what
-// the one q names said, and lists the first items that do with the sentence
-// of their first match.
-func (s sessionText) find(q contract.SearchQuery) contract.SessionFound {
+// find counts the times the Session's text holds a word of q, in what the
+// one q names said, and lists the first items that do, each with its
+// sentence that holds the most of the words. It says whether the text holds
+// every word, with the title too when q names no one.
+func (s sessionText) find(q contract.SearchQuery, title string) (contract.SessionFound, bool) {
 	var found contract.SessionFound
-	needle := strings.ToLower(q.Text)
+	words := contract.SearchWords(q.Text)
+	held := map[string]bool{}
+	if q.By == "" {
+		countWords(held, strings.ToLower(title), words)
+	}
 	for _, it := range s.items {
 		if q.By != "" && it.by != q.By {
 			continue
 		}
 		lower := strings.ToLower(it.text)
-		n := strings.Count(lower, needle)
+		n := countWords(held, lower, words)
 		if n == 0 {
 			continue
 		}
 		found.Count += n
 		if len(found.Matches) < matchesListed {
-			at, length := matchAt(it.text, lower, needle)
-			found.Matches = append(found.Matches, contract.Match{Item: it.id, By: it.by, Text: sentenceAround(it.text, at, length)})
+			found.Matches = append(found.Matches, contract.Match{Item: it.id, By: it.by, Text: bestSentence(it.text, lower, words)})
 		}
 	}
-	return found
+	return found, len(words) > 0 && len(held) == len(words)
 }
 
-// titleHolds says title holds text, with no regard to case.
-func titleHolds(title, text string) bool {
-	return strings.Contains(strings.ToLower(title), strings.ToLower(text))
+// countWords counts the times lower holds each of words, and adds those it holds
+// to held.
+func countWords(held map[string]bool, lower string, words []string) int {
+	n := 0
+	for _, w := range words {
+		if c := strings.Count(lower, w); c > 0 {
+			held[w] = true
+			n += c
+		}
+	}
+	return n
 }
 
-// matchAt is where the first match of needle in lower, the text in lower
-// case, stands in text, and how many bytes long it is there. Lower case
-// changes the bytes of some letters but never their number, so the match is
-// found again by counting letters.
-func matchAt(text, lower, needle string) (at, length int) {
-	i := strings.Index(lower, needle)
+// wordHit is where a word of a search stands in a text, in bytes of the
+// text, and the start of its sentence.
+type wordHit struct {
+	word               string
+	at, length, starts int
+}
+
+// bestSentence is the sentence of text, whose lower case is lower, that
+// holds the most of words, the first of those that hold as many, cut around
+// its first match. The words that hit one sentence give it once.
+func bestSentence(text, lower string, words []string) string {
+	hits := wordHits(text, lower, words)
+	best, bestWords := 0, 0
+	for i := 0; i < len(hits); {
+		j, seen := i, map[string]bool{}
+		for ; j < len(hits) && hits[j].starts == hits[i].starts; j++ {
+			seen[hits[j].word] = true
+		}
+		if len(seen) > bestWords {
+			best, bestWords = i, len(seen)
+		}
+		i = j
+	}
+	return sentenceAround(text, hits[best].at, hits[best].length)
+}
+
+// wordHits lists every place lower holds a word of words, in the order they
+// stand in text, each with the start of its sentence.
+func wordHits(text, lower string, words []string) []wordHit {
+	var hits []wordHit
+	for _, w := range words {
+		for from := 0; ; {
+			i := strings.Index(lower[from:], w)
+			if i < 0 {
+				break
+			}
+			at, length := matchAt(text, lower, from+i, len(w))
+			hits = append(hits, wordHit{word: w, at: at, length: length, starts: sentenceStart(text, at)})
+			from += i + len(w)
+		}
+	}
+	slices.SortFunc(hits, func(a, b wordHit) int { return cmp.Compare(a.at, b.at) })
+	return hits
+}
+
+// matchAt is where the n bytes at i of lower, the text in lower case, stand
+// in text, and how many bytes long they are there. Lower case changes the
+// bytes of some letters but never their number, so the match is found again
+// by counting letters.
+func matchAt(text, lower string, i, n int) (at, length int) {
 	start := byteOfRune(text, utf8.RuneCountInString(lower[:i]))
-	end := byteOfRune(text, utf8.RuneCountInString(lower[:i+len(needle)]))
+	end := byteOfRune(text, utf8.RuneCountInString(lower[:i+n]))
 	return start, end - start
 }
 

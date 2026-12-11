@@ -187,15 +187,79 @@ func TestTheSentenceOfAMatch(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			s := sessionText{items: []itemText{{id: "i", text: c.text}}}
-			found := s.find(contract.SearchQuery{Text: c.find})
+			found, _ := s.find(contract.SearchQuery{Text: c.find}, "")
 			if len(found.Matches) != 1 || found.Matches[0].Text != c.want {
 				t.Errorf("matches = %+v, want %q", found.Matches, c.want)
 			}
 		})
 	}
 	long := sessionText{items: []itemText{{id: "i", text: "Start " + strings.Repeat("word ", 60) + "the refund is here " + strings.Repeat("more ", 60) + "end."}}}
-	cut := long.find(contract.SearchQuery{Text: "refund"}).Matches[0].Text
+	found, _ := long.find(contract.SearchQuery{Text: "refund"}, "")
+	cut := found.Matches[0].Text
 	if !strings.HasPrefix(cut, "…") || !strings.HasSuffix(cut, "…") || !strings.Contains(cut, " the refund is here ") || utf8.RuneCountInString(cut) > sentenceRunes+2 {
 		t.Errorf("a long sentence was cut to %q", cut)
+	}
+}
+
+// A search of several words finds a Session whose title and what the one
+// asked for said hold every word between them, wherever each stands, and
+// leaves out one that misses a word.
+func TestASearchOfSeveralWords(t *testing.T) {
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("The refund of May is late. I checked the bank file.")), nil)
+	s := r.create(t.TempDir())
+	if status := r.rename(s.ID, "Flight booking"); status != http.StatusNoContent {
+		t.Fatalf("rename = %d", status)
+	}
+	r.ask(s.ID, "Where is my Refund?", 1)
+	cases := []struct {
+		name, text, by string
+		count          int
+		matches        []string
+	}{
+		{"one sentence", "refund MAY refund", "", 3, []string{"Where is my Refund?", "The refund of May is late."}},
+		{"two messages", "where bank", "", 2, []string{"Where is my Refund?", "I checked the bank file."}},
+		{"title and message", "flight bank", "", 1, []string{"I checked the bank file."}},
+		{"by the person", "where refund", contract.SaidByPerson, 2, []string{"Where is my Refund?"}},
+		{"by the Agent", "bank refund", contract.SaidByAgent, 2, []string{"The refund of May is late."}},
+		{"a word missed", "refund invoice", "", -1, nil},
+		{"said by the other", "where bank", contract.SaidByPerson, -1, nil},
+		{"a title for no one asked", "flight bank", contract.SaidByAgent, -1, nil},
+		{"spaces alone", " \t ", "", -1, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := r.searchBy(c.text, c.by, http.StatusOK).Sessions
+			if c.count < 0 {
+				if len(got) != 0 {
+					t.Errorf("found %+v, want nothing", got)
+				}
+				return
+			}
+			if len(got) != 1 || got[0].Count != c.count || len(got[0].Matches) != len(c.matches) {
+				t.Fatalf("found %+v, want %d matches in %q", got, c.count, c.matches)
+			}
+			for i, m := range got[0].Matches {
+				if m.Text != c.matches[i] {
+					t.Errorf("match %d = %q, want %q", i, m.Text, c.matches[i])
+				}
+			}
+		})
+	}
+}
+
+// The sentence of a match of several words is the one that holds the most
+// of them, the first of those that hold as many, given once.
+func TestTheSentenceOfSeveralWords(t *testing.T) {
+	cases := []struct{ text, find, want string }{
+		{"May is here. The refund of May is late. Refund soon.", "refund may", "The refund of May is late."},
+		{"Refund in May. The May refund is late.", "may refund", "Refund in May."},
+		{"Nothing yet. The refund is late.", "may refund", "The refund is late."},
+	}
+	for _, c := range cases {
+		s := sessionText{items: []itemText{{id: "i", text: c.text}}}
+		found, _ := s.find(contract.SearchQuery{Text: c.find}, "")
+		if len(found.Matches) != 1 || found.Matches[0].Text != c.want {
+			t.Errorf("%q in %q matched %+v, want %q", c.find, c.text, found.Matches, c.want)
+		}
 	}
 }

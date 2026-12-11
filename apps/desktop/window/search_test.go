@@ -9,6 +9,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
 // clickNamed clicks the middle of the element a screen reader reads as name.
@@ -183,10 +184,69 @@ func TestMarkedRuns(t *testing.T) {
 		{"有一笔退款还没到账", "退款", []textRun{{"有一笔", false}, {"退款", true}, {"还没到账", false}}},
 		{"nothing here", "refund", []textRun{{"nothing here", false}}},
 		{"refund", "", []textRun{{"refund", false}}},
+		{"The refund of May", "MAY refund", []textRun{{"The ", false}, {"refund", true}, {" of ", false}, {"May", true}}},
+		{"refunded", "fund refund ed", []textRun{{"refund", true}, {"ed", true}}},
+		{"退款在五月", "五月 退款", []textRun{{"退款", true}, {"在", false}, {"五月", true}}},
 	}
 	for _, c := range cases {
-		if got := markedRuns(c.text, c.find); !slices.Equal(got, c.want) {
+		if got := markedRuns(c.text, contract.SearchWords(c.find)...); !slices.Equal(got, c.want) {
 			t.Errorf("markedRuns(%q, %q) = %+v, want %+v", c.text, c.find, got, c.want)
 		}
 	}
+}
+
+// A search of several words opens a conversation with its find field
+// looking for each word apart, at the match found, and the field matches
+// its whole text again once the person types.
+func TestASearchOfSeveralWordsFindsEachWord(t *testing.T) {
+	events := sampleEvents(t)
+	state := timeline.New()
+	for _, e := range events {
+		state.Apply(e)
+	}
+	rows := streamRows(state.Items(), state.Run())
+	hits := findHits(rows, "split", "draws")
+	if len(hits) < 2 || len(findHits(rows, "split draws")) != 0 {
+		t.Fatalf("the sample's matches of split and draws are %+v", hits)
+	}
+	target := hits[len(hits)-1].item
+	first := slices.IndexFunc(hits, func(h findHit) bool { return h.item == target })
+	r := newRigListing(t, sampleList)
+	r.daemon.records = map[string][]core.Event{"s1": events}
+	r.daemon.found = []contract.SessionFound{{Session: sampleList[0], Count: len(hits), Matches: []contract.Match{
+		{Item: target, By: contract.SaidByPerson, Text: "Split chat.go so the window only draws."},
+	}}}
+	r.app.OpenSearch()
+	r.tt.Frame()
+	r.tt.Type("split draws")
+	r.tt.Advance(searchPause)
+	r.until("the search answers", func() bool { return r.shows("Split chat.go so the window only draws.") })
+
+	r.clickNamed("Split chat.go so the window only draws.")
+	want := findCount(first, len(hits))
+	r.until("the match shows", func() bool { return r.shows(want) })
+	if r.app.find.query.Peek() != "split draws" || !r.app.find.words.Peek() {
+		t.Errorf("the find field looks for %q, word by word: %v", r.app.find.query.Peek(), r.app.find.words.Peek())
+	}
+	runs := foundRuns(findSpot{query: "split draws", words: true, item: target}, target, "", "Split it so it draws.")
+	if marked := markedTexts(runs); !slices.Equal(marked, []string{"Split", "draws"}) {
+		t.Errorf("the words marked are %q", marked)
+	}
+
+	r.tt.Type("!")
+	r.until("the field matches its whole text", func() bool { return r.shows("No matches") })
+	if r.app.find.words.Peek() {
+		t.Error("typing left the field looking for each word apart")
+	}
+}
+
+// markedTexts is the texts of the runs that are marked.
+func markedTexts(runs []foundRun) []string {
+	var marked []string
+	for _, r := range runs {
+		if r.marked {
+			marked = append(marked, r.text)
+		}
+	}
+	return marked
 }
