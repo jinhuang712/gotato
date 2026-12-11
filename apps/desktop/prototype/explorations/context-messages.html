@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gotato Prototype — Context 检查页（⇧⌘I）：原始请求消息怎么看？</title>
+<style>
+:root{
+  --page:#e9e9eb;
+  --ground:#ffffff;
+  --raised:#ffffff;
+  --text:#1a1a1b;
+  --text2:rgba(26,26,27,.64);
+  --muted:rgba(26,26,27,.42);
+  --fill:rgba(26,26,27,.045);
+  --fill2:rgba(26,26,27,.08);
+  --line:rgba(26,26,27,.07);
+  --line2:rgba(26,26,27,.12);
+  --solid:#1a1a1b;
+  --on-solid:#ffffff;
+  --run:#4b6889;
+  --run-soft:rgba(75,104,137,.10);
+  --ok:#4b7041;
+  --warn:#7e6639;
+  --warn-soft:rgba(126,102,57,.10);
+  --bad:#a34a4f;
+  --shadow:rgba(0,0,0,.12);
+  --p0:#516191;--p1:#c6a972;--p2:#58a391;--p3:#89b0df;--p4:#9f657b;
+}
+html.dark{
+  --page:#0c0c0d;
+  --ground:#1e1e1f;
+  --raised:#2a2a2c;
+  --text:#ededed;
+  --text2:rgba(237,237,237,.64);
+  --muted:rgba(237,237,237,.42);
+  --fill:rgba(255,255,255,.045);
+  --fill2:rgba(255,255,255,.08);
+  --line:rgba(255,255,255,.07);
+  --line2:rgba(255,255,255,.12);
+  --solid:#f2f2f2;
+  --on-solid:#111111;
+  --run:#96b4d9;
+  --run-soft:rgba(150,180,217,.13);
+  --ok:#9cbf93;
+  --warn:#c9ac7e;
+  --warn-soft:rgba(201,172,126,.13);
+  --bad:#dc8d92;
+  --shadow:rgba(0,0,0,.5);
+  --p0:#596697;--p1:#b49660;--p2:#297460;--p3:#6c93c0;--p4:#b0748a;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--page);
+  color:var(--text);
+  font:13px/18px -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif;
+  padding:20px 28px 36px;
+}
+.tnum{font-variant-numeric:tabular-nums}
+.mono{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace}
+
+/* Top strip */
+.strip{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:16px;flex-wrap:wrap;
+  padding-bottom:16px;margin-bottom:18px;border-bottom:1px solid var(--line2);
+}
+.nav{display:flex;align-items:center;gap:6px}
+.tab{
+  display:inline-flex;align-items:center;gap:6px;
+  height:30px;padding:0 12px;border-radius:8px;
+  text-decoration:none;color:var(--text2);
+  background:transparent;border:1px solid transparent;font-weight:500;
+}
+.tab:hover{background:var(--fill2);color:var(--text)}
+.tab.active{background:var(--ground);color:var(--text);border-color:var(--line2)}
+.seg{display:inline-flex;padding:2px;border-radius:8px;background:var(--fill2);gap:2px}
+.seg button{
+  border:0;background:transparent;color:var(--text2);
+  font:inherit;font-size:12px;font-weight:500;
+  height:24px;padding:0 10px;border-radius:6px;cursor:pointer;
+}
+.seg button.on{background:var(--ground);color:var(--text);box-shadow:0 1px 2px var(--shadow)}
+
+h1{font-size:17px;line-height:24px;margin:0 0 4px;font-weight:600}
+.lead{color:var(--text2);margin:0 0 22px;max-width:1040px}
+
+.sheet{
+  display:grid;
+  grid-template-columns:repeat(3,480px);
+  gap:24px;
+  align-items:start;
+}
+@media (max-width:1540px){
+  .sheet{grid-template-columns:repeat(auto-fit,minmax(440px,480px))}
+}
+
+.col-head{margin-bottom:10px}
+.name{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;margin-bottom:3px}
+.badge{
+  font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;
+  background:var(--run-soft);color:var(--run);
+}
+.desc{color:var(--text2);font-size:12.5px;line-height:17px;min-height:34px}
+
+/* Mock Context Window Frame */
+.win{
+  width:480px;
+  background:var(--ground);
+  border-radius:10px;
+  box-shadow:0 2px 6px var(--shadow);
+  padding:20px 22px;
+  display:flex;
+  flex-direction:column;
+  gap:20px;
+}
+
+/* Context Header (context.go) */
+.ctx-top{display:flex;flex-direction:column;gap:4px}
+.ctx-hrow{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.ctx-fig{font-size:19px;line-height:24px;font-weight:600;letter-spacing:-0.3px}
+.close-btn{
+  width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;
+  color:var(--text2);
+}
+.ctx-fact{font-size:12.5px;color:var(--text2)}
+.ctx-actions{display:flex;align-items:center;gap:6px;margin-top:6px;margin-left:-6px;flex-wrap:wrap}
+.btn-quiet{
+  height:26px;padding:0 9px;border-radius:7px;border:0;background:transparent;
+  color:var(--text2);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;
+}
+.btn-quiet:hover{background:var(--fill2);color:var(--text)}
+
+/* Section title */
+.sec-title{
+  font-size:13px;font-weight:600;margin:0 0 8px;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+
+/* Parts bar + rows */
+.bar{height:8px;display:flex;gap:2px;margin:4px 0 8px}
+.bar i{display:block;height:100%;border-radius:2px}
+.part-row{
+  height:22px;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);
+}
+.sw{width:8px;height:8px;border-radius:2px;flex:none}
+.part-row .nm{flex:1}
+.part-row .tk{width:64px;text-align:right}
+.part-row .sh{width:40px;text-align:right;color:var(--muted)}
+
+/* Usage mini-table showing Speed + Compaction (canceled) */
+.utbl{width:100%;border-collapse:collapse;font-size:11.5px}
+.utbl th{
+  font-weight:500;color:var(--muted);text-align:right;padding:5px 0;
+  border-bottom:1px solid var(--line);
+}
+.utbl th:first-child,.utbl td:first-child{text-align:left}
+.utbl td{
+  padding:5px 0;text-align:right;color:var(--text);
+  border-bottom:1px solid var(--line);
+}
+.utbl tr:last-child td{border-bottom:0;font-weight:600}
+.utbl tr.canceled td:first-child{color:var(--warn)}
+.tag-mini{
+  display:inline-block;font-size:10.5px;padding:0 5px;border-radius:4px;
+  background:var(--warn-soft);color:var(--warn);margin-left:4px;font-weight:500;
+}
+
+/* Collapsible & Message inspector (Options A, B, C) */
+.collapse-head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:8px 10px;border-radius:9px;background:var(--fill);
+  cursor:pointer;user-select:none;
+}
+.collapse-head:hover{background:var(--fill2)}
+.collapse-left{display:flex;align-items:center;gap:7px;font-weight:600;font-size:12.5px}
+.collapse-meta{font-size:11.5px;color:var(--muted)}
+.chev{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.6;transition:transform .15s}
+.collapsed .chev{transform:rotate(-90deg)}
+.collapsed + .collapse-body{display:none}
+
+.msg-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.msg-item{
+  border:1px solid var(--line2);border-radius:9px;
+  padding:8px 10px;cursor:pointer;transition:background .1s;
+}
+.msg-item:hover{background:var(--fill)}
+.msg-head{
+  display:flex;align-items:center;gap:7px;font-size:12px;
+}
+.role{
+  font-size:11px;font-weight:600;padding:1px 6px;border-radius:5px;
+  background:var(--fill2);color:var(--text2);
+}
+.role.sys{color:var(--p0);background:rgba(81,97,145,.12)}
+.role.sum{color:var(--p2);background:rgba(88,163,145,.13)}
+.role.usr{color:var(--text);background:var(--fill2)}
+.role.ast{color:var(--run);background:var(--run-soft)}
+.role.tol{color:var(--p4);background:rgba(159,101,123,.13)}
+
+.msg-idx{color:var(--muted);font-size:11.5px}
+.msg-size{margin-left:auto;color:var(--muted);font-size:11.5px}
+.copy-mini{
+  border:0;background:transparent;color:var(--text2);font:inherit;font-size:11px;
+  padding:2px 6px;border-radius:5px;cursor:pointer;
+}
+.copy-mini:hover{background:var(--fill2);color:var(--text)}
+
+.msg-preview{
+  margin-top:5px;font-size:12px;line-height:17px;color:var(--text2);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  white-space:pre-wrap;word-break:break-word;
+}
+.msg-item.open .msg-preview{
+  -webkit-line-clamp:unset;color:var(--text);
+  padding-top:4px;border-top:1px solid var(--line);margin-top:7px;
+}
+
+/* Option B tabs & filter pills */
+.mode-tabs{
+  display:inline-flex;padding:2px;border-radius:8px;background:var(--fill);gap:2px;
+  align-self:flex-start;
+}
+.mode-tabs button{
+  border:0;background:transparent;color:var(--text2);
+  font:inherit;font-size:12px;font-weight:500;
+  height:26px;padding:0 11px;border-radius:6px;cursor:pointer;
+}
+.mode-tabs button.on{background:var(--raised);color:var(--text);box-shadow:0 1px 2px var(--shadow)}
+
+.filters{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.pill{
+  border:1px solid var(--line2);background:transparent;color:var(--text2);
+  font:inherit;font-size:11.5px;height:23px;padding:0 9px;border-radius:999px;cursor:pointer;
+}
+.pill.on{background:var(--solid);color:var(--on-solid);border-color:var(--solid)}
+
+/* Option C raw JSON inspector */
+.json-box{
+  border:1px solid var(--line2);border-radius:9px;background:var(--fill);
+  padding:10px 12px;font-size:11.5px;line-height:17px;
+  max-height:310px;overflow:auto;white-space:pre;
+}
+.jk{color:var(--p0)}
+.js{color:var(--ok)}
+.jn{color:var(--run)}
+.jm{color:var(--muted)}
+.jfold{
+  display:inline-block;padding:0 4px;border-radius:4px;background:var(--fill2);
+  color:var(--text2);cursor:pointer;font-size:11px;
+}
+.jfold:hover{color:var(--text)}
+
+.notes{
+  margin-top:12px;padding:10px 12px;border-radius:8px;
+  background:var(--fill);font-size:12px;line-height:17px;color:var(--text2);
+}
+.notes b{color:var(--text)}
+.notes ul{margin:4px 0 0;padding-left:16px}
+.notes li{margin:2px 0}
+</style>
+</head>
+<body>
+
+<div class="strip">
+  <div class="nav">
+    <a class="tab" href="card-speed.html">1. Speed（tokens/s）</a>
+    <a class="tab active" href="context-messages.html">2. Context 原始请求消息预览</a>
+  </div>
+  <div class="seg" aria-label="外观切换">
+    <button id="btn-light" class="on" type="button">Light</button>
+    <button id="btn-dark" type="button">Dark</button>
+  </div>
+</div>
+
+<h1>Context 检查页（⇧⌘I）：原始发给模型的请求消息怎么看？</h1>
+<p class="lead">三列保持相同的上下文检查页主体（也顺带示意了 Usage 表里的 <b>Speed</b> 列与 <b>Compaction (canceled)</b> 用量计入）；只比较「真正发给模型的系统指令与消息数组」在检查页里如何阅读。点击条目可交互展开/折叠、切换标签和筛选。</p>
+
+<div class="sheet">
+
+  <!-- OPTION A -->
+  <div>
+    <div class="col-head">
+      <div class="name">A. 同页底部折叠区块「Messages sent to the model」 <span class="badge">推荐</span></div>
+      <div class="desc">检查页一页到底的结构不变；底部新增按需折叠区块，点开后再拉取报告并逐条预览与复制。</div>
+    </div>
+
+    <div class="win">
+      <div class="ctx-top">
+        <div class="ctx-hrow">
+          <div class="ctx-fig tnum">28,420 of 200,000 tokens, 14%</div>
+          <div class="close-btn">✕</div>
+        </div>
+        <div class="ctx-fact">Compacted once</div>
+        <div class="ctx-actions">
+          <button class="btn-quiet" type="button">Copy as JSON</button>
+          <button class="btn-quiet" type="button">Compact now</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-title">What the request holds</div>
+        <div class="bar"><i style="width:18%;background:var(--p0)"></i><i style="width:22%;background:var(--p1)"></i><i style="width:16%;background:var(--p2)"></i><i style="width:32%;background:var(--p3)"></i><i style="width:12%;background:var(--p4)"></i></div>
+        <div class="part-row tnum"><span class="sw" style="background:var(--p0)"></span><span class="nm">Instruction</span><span class="tk">5,100</span><span class="sh">18%</span></div>
+        <div class="part-row tnum"><span class="sw" style="background:var(--p1)"></span><span class="nm">Tools</span><span class="tk">6,240</span><span class="sh">22%</span></div>
+        <div class="part-row tnum"><span class="sw" style="background:var(--p2)"></span><span class="nm">Summaries</span><span class="tk">4,550</span><span class="sh">16%</span></div>
+        <div class="part-row tnum"><span class="sw" style="background:var(--p3)"></span><span class="nm">Conversation</span><span class="tk">9,120</span><span class="sh">32%</span></div>
+        <div class="part-row tnum"><span class="sw" style="background:var(--p4)"></span><span class="nm">Tool results</span><span class="tk">3,410</span><span class="sh">12%</span></div>
+      </div>
+
+      <div>
+        <div class="sec-title">Usage</div>
+        <table class="utbl tnum">
+          <thead><tr><th>Request</th><th>Input</th><th>Output</th><th>TTFT</th><th>Speed</th><th>Cost</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>12,400</td><td>640</td><td>1.1s</td><td>64 t/s</td><td>$0.04</td></tr>
+            <tr class="canceled"><td>Compaction <span class="tag-mini">canceled</span></td><td>9,800</td><td>310</td><td>—</td><td>—</td><td>$0.02</td></tr>
+            <tr><td>2</td><td>14,200</td><td>820</td><td>1.2s</td><td>68 t/s</td><td>$0.05</td></tr>
+            <tr><td>Total</td><td>36,400</td><td>1,770</td><td></td><td>66 t/s</td><td>$0.11</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div>
+        <div id="a-head" class="collapse-head" onclick="this.classList.toggle('collapsed')">
+          <span class="collapse-left">
+            <svg class="chev" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>
+            Messages sent to the model
+          </span>
+          <span class="collapse-meta tnum">System + 6 messages · 28.4k</span>
+        </div>
+        <div class="collapse-body">
+          <div id="a-list" class="msg-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <b>取舍</b>
+      <ul>
+        <li>零学习成本，不改检查页现有布局，平时默认折叠只占一行。</li>
+        <li>和顶部的「占比条」同页上下对照，很容易核对哪个消息块占了最多 token。</li>
+        <li>若只想抓包调试，消息很长时需要在页面内再滚一屏。</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- OPTION B -->
+  <div>
+    <div class="col-head">
+      <div class="name">B. 顶部双标签切换（Overview | Messages）</div>
+      <div class="desc">检查页头部加一组轻量分段标签；<code>Messages</code> 标签独占整块区域，并带角色过滤（可点击切回 <code>Overview</code>）。</div>
+    </div>
+
+    <div class="win">
+      <div class="ctx-top">
+        <div class="ctx-hrow">
+          <div class="ctx-fig tnum">28,420 of 200,000 tokens, 14%</div>
+          <div class="close-btn">✕</div>
+        </div>
+        <div class="ctx-fact">Compacted once · Prefix <span class="mono">a8f31c</span></div>
+        <div class="ctx-actions" style="justify-content:space-between;width:100%;margin-left:0">
+          <div class="mode-tabs" role="tablist">
+            <button id="b-tab-ov" type="button">Overview</button>
+            <button id="b-tab-msg" class="on" type="button">Messages (7)</button>
+          </div>
+          <div>
+            <button class="btn-quiet" type="button">Copy JSON</button>
+            <button class="btn-quiet" type="button">Compact</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="b-panel-ov" style="display:none;flex-direction:column;gap:18px">
+        <div>
+          <div class="sec-title">What the request holds</div>
+          <div class="bar"><i style="width:18%;background:var(--p0)"></i><i style="width:22%;background:var(--p1)"></i><i style="width:16%;background:var(--p2)"></i><i style="width:32%;background:var(--p3)"></i><i style="width:12%;background:var(--p4)"></i></div>
+          <div class="part-row tnum"><span class="sw" style="background:var(--p0)"></span><span class="nm">Instruction</span><span class="tk">5,100</span><span class="sh">18%</span></div>
+          <div class="part-row tnum"><span class="sw" style="background:var(--p1)"></span><span class="nm">Tools</span><span class="tk">6,240</span><span class="sh">22%</span></div>
+          <div class="part-row tnum"><span class="sw" style="background:var(--p2)"></span><span class="nm">Summaries</span><span class="tk">4,550</span><span class="sh">16%</span></div>
+          <div class="part-row tnum"><span class="sw" style="background:var(--p3)"></span><span class="nm">Conversation</span><span class="tk">9,120</span><span class="sh">32%</span></div>
+          <div class="part-row tnum"><span class="sw" style="background:var(--p4)"></span><span class="nm">Tool results</span><span class="tk">3,410</span><span class="sh">12%</span></div>
+        </div>
+        <div>
+          <div class="sec-title">Usage</div>
+          <table class="utbl tnum">
+            <thead><tr><th>Request</th><th>Input</th><th>Output</th><th>TTFT</th><th>Speed</th><th>Cost</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>12,400</td><td>640</td><td>1.1s</td><td>64 t/s</td><td>$0.04</td></tr>
+              <tr class="canceled"><td>Compaction <span class="tag-mini">canceled</span></td><td>9,800</td><td>310</td><td>—</td><td>—</td><td>$0.02</td></tr>
+              <tr><td>2</td><td>14,200</td><td>820</td><td>1.2s</td><td>68 t/s</td><td>$0.05</td></tr>
+              <tr><td>Total</td><td>36,400</td><td>1,770</td><td></td><td>66 t/s</td><td>$0.11</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="b-panel-msg" style="display:flex;flex-direction:column;gap:10px">
+        <div class="filters" id="b-filters">
+          <button class="pill on" data-role="all" type="button">All (7)</button>
+          <button class="pill" data-role="sys" type="button">System</button>
+          <button class="pill" data-role="sum" type="button">Summaries</button>
+          <button class="pill" data-role="tol" type="button">Tools</button>
+        </div>
+        <div id="b-list" class="msg-list" style="margin-top:0"></div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <b>取舍</b>
+      <ul>
+        <li>消息多、单条长时视野最充裕，还可以按角色过滤排查 tool result 或压缩摘要。</li>
+        <li>增加了检查页内二级切换（需在 Overview 和 Messages 间来回点）。</li>
+        <li>实现工作量略大于方案 A（多了标签态与筛选条）。</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- OPTION C -->
+  <div>
+    <div class="col-head">
+      <div class="name">C. 原始 JSON 请求查看器（开发者抓包风）</div>
+      <div class="desc">底部放一段可折叠/可复制的原始 <code>ModelRequest</code> 结构预览，所见即发给 wire 的结构。</div>
+    </div>
+
+    <div class="win">
+      <div class="ctx-top">
+        <div class="ctx-hrow">
+          <div class="ctx-fig tnum">28,420 of 200,000 tokens, 14%</div>
+          <div class="close-btn">✕</div>
+        </div>
+        <div class="ctx-fact">Compacted once</div>
+        <div class="ctx-actions">
+          <button class="btn-quiet" type="button">Copy as JSON</button>
+          <button class="btn-quiet" type="button">Compact now</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-title">What the request holds</div>
+        <div class="bar"><i style="width:18%;background:var(--p0)"></i><i style="width:22%;background:var(--p1)"></i><i style="width:16%;background:var(--p2)"></i><i style="width:32%;background:var(--p3)"></i><i style="width:12%;background:var(--p4)"></i></div>
+        <div class="part-row tnum"><span class="sw" style="background:var(--p0)"></span><span class="nm">Instruction</span><span class="tk">5,100</span><span class="sh">18%</span></div>
+        <div class="part-row tnum"><span class="sw" style="background:var(--p1)"></span><span class="nm">Tools</span><span class="tk">6,240</span><span class="sh">22%</span></div>
+        <div class="part-row tnum"><span class="sw" style="background:var(--p2)"></span><span class="nm">Summaries</span><span class="tk">4,550</span><span class="sh">16%</span></div>
+        <div class="part-row tnum"><span class="sw" style="background:var(--p3)"></span><span class="nm">Conversation</span><span class="tk">9,120</span><span class="sh">32%</span></div>
+        <div class="part-row tnum"><span class="sw" style="background:var(--p4)"></span><span class="nm">Tool results</span><span class="tk">3,410</span><span class="sh">12%</span></div>
+      </div>
+
+      <div>
+        <div class="sec-title">
+          <span>Model request (raw payload)</span>
+          <button id="c-copy" class="copy-mini" type="button">Copy request JSON</button>
+        </div>
+        <div class="json-box mono" id="c-json"></div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <b>取舍</b>
+      <ul>
+        <li>100% 保真，一眼看清实际字段名、tool_calls ID 与图片部分（适合重度调试）。</li>
+        <li>在 Go 原生 UI 里长段等宽 JSON 可读性不如带角色标签的卡片，且与上方 <code>Copy as JSON</code> 有一定重叠。</li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const sampleMessages = [
+  {
+    id:'sys', role:'sys', tag:'System', idx:'system_instructions', size:'5.1k tok',
+    body:`You are Gotato, an engineering assistant working inside /Users/huangjin/dev/projects/gotato.\n- Read AGENTS.md and pmo design rules before changing runtime or desktop behavior.\n- Available tools: read, write, edit, bash, view, web_search, web_fetch, search_tools.`
+  },
+  {
+    id:'m1', role:'sum', tag:'Summary', idx:'#1 · Segment #1', size:'4.6k tok',
+    body:`[Segment #1 Recap — Turns 1..8]\nAligned v0.4.0 & Desktop v0.1.0 release train boundaries. Removed 64 KiB rule cap in harness/registry, defaulted SideFit=false, deferred ToolSet resolution off NewSession, and passed pin leases across follow-on Runs.`
+  },
+  {
+    id:'m2', role:'usr', tag:'User', idx:'#2', size:'68 tok',
+    body:`帮我看看 UIUX.md 里的 OverviewSidebar 结构，然后给 Speed 卡画一版设计。`
+  },
+  {
+    id:'m3', role:'ast', tag:'Assistant', idx:'#3 · tool_call', size:'142 tok',
+    body:`call: read({"path": "apps/desktop/specs/UIUX.md", "start_line": 88, "end_line": 120})\ncall: read({"path": "apps/desktop/window/cards.go", "start_line": 1, "end_line": 80})`
+  },
+  {
+    id:'m4', role:'tol', tag:'Tool', idx:'#4 · read', size:'3.4k tok',
+    body:`88: | EffortSelector | Composer | ... |\n89: | RunControls & SendModeMenu | Composer | ... |\n90: | OverviewSidebar | Right | Collapsible ~300pt panel ... |\n91: | Card | Right, Composer | One subject with a hairline around it ... |`
+  },
+  {
+    id:'m5', role:'usr', tag:'User', idx:'#5 · image', size:'810 tok',
+    body:`[Image: notes/desktop-pane/card-cache-light.png · 1440×900 sent at 100%]\n风格就对齐这张图里的 Cache 卡。`
+  },
+  {
+    id:'m6', role:'ast', tag:'Assistant', idx:'#6', size:'820 tok',
+    body:`好的，我把 Speed 卡做成与 Cache 同档的 Small 默认卡片，纯生成速度为主数字，TTFT 作为副标；Large 尺寸展示近 24 次请求的平滑曲线……`
+  }
+];
+
+function renderList(containerId, filterRole, defaultOpenIdx){
+  const host = document.getElementById(containerId);
+  const items = sampleMessages.filter(m => filterRole === 'all' || m.role === filterRole);
+  host.innerHTML = items.map((m, i) => `
+    <div class="msg-item${i === defaultOpenIdx ? ' open' : ''}">
+      <div class="msg-head">
+        <span class="role ${m.role}">${m.tag}</span>
+        <span class="msg-idx">${m.idx}</span>
+        <span class="msg-size tnum">${m.size}</span>
+        <button class="copy-mini" type="button" onclick="event.stopPropagation();copyMsg(this,'${m.id}')">Copy</button>
+      </div>
+      <div class="msg-preview">${esc(m.body)}</div>
+    </div>
+  `).join('');
+  host.querySelectorAll('.msg-item').forEach(el => {
+    el.addEventListener('click', () => el.classList.toggle('open'));
+  });
+}
+
+function copyMsg(btn, id){
+  const m = sampleMessages.find(x => x.id === id);
+  if (m && navigator.clipboard) navigator.clipboard.writeText(m.body).catch(()=>{});
+  btn.textContent = 'Copied';
+  setTimeout(() => { btn.textContent = 'Copy'; }, 900);
+}
+
+function esc(s){
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// Option B tab & filter wiring
+let activeFilter = 'all';
+document.getElementById('b-tab-ov').onclick = () => {
+  document.getElementById('b-tab-ov').classList.add('on');
+  document.getElementById('b-tab-msg').classList.remove('on');
+  document.getElementById('b-panel-ov').style.display = 'flex';
+  document.getElementById('b-panel-msg').style.display = 'none';
+};
+document.getElementById('b-tab-msg').onclick = () => {
+  document.getElementById('b-tab-msg').classList.add('on');
+  document.getElementById('b-tab-ov').classList.remove('on');
+  document.getElementById('b-panel-msg').style.display = 'flex';
+  document.getElementById('b-panel-ov').style.display = 'none';
+};
+document.querySelectorAll('#b-filters .pill').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('#b-filters .pill').forEach(p => p.classList.remove('on'));
+    btn.classList.add('on');
+    activeFilter = btn.dataset.role;
+    renderList('b-list', activeFilter, 0);
+  };
+});
+
+// Option C raw JSON rendering
+let jsonExpanded = false;
+function renderJSON(){
+  const box = document.getElementById('c-json');
+  const sysSnippet = jsonExpanded
+    ? `"You are Gotato, an engineering assistant working inside /Users/huangjin/dev/projects/gotato.\\n- Read AGENTS.md and pmo design rules..."`
+    : `"You are Gotato, an engineering assistant... <span class='jfold' onclick='toggleSys()'>+5,100 tok</span>"`;
+  box.innerHTML = `{
+  <span class="jk">"system_instructions"</span>: <span class="js">${sysSnippet}</span>,
+  <span class="jk">"tools"</span>: <span class="jm">[/* 18 specs · 6,240 tok */]</span>,
+  <span class="jk">"messages"</span>: [
+    {
+      <span class="jk">"role"</span>: <span class="js">"system"</span>,
+      <span class="jk">"segment"</span>: <span class="jn">1</span>,
+      <span class="jk">"parts"</span>: [{ <span class="jk">"kind"</span>: <span class="js">"text"</span>, <span class="jk">"text"</span>: <span class="js">"[Segment #1 Recap] Aligned v0.4.0..."</span> }]
+    },
+    {
+      <span class="jk">"role"</span>: <span class="js">"user"</span>,
+      <span class="jk">"parts"</span>: [{ <span class="jk">"kind"</span>: <span class="js">"text"</span>, <span class="jk">"text"</span>: <span class="js">"帮我看看 UIUX.md 里的 OverviewSidebar..."</span> }]
+    },
+    {
+      <span class="jk">"role"</span>: <span class="js">"assistant"</span>,
+      <span class="jk">"tool_calls"</span>: [{ <span class="jk">"id"</span>: <span class="js">"call_9f1"</span>, <span class="jk">"tool"</span>: <span class="js">"read"</span>, <span class="jk">"args"</span>: <span class="js">"{\\"path\\":\\"UIUX.md\\"}"</span> }]
+    },
+    {
+      <span class="jk">"role"</span>: <span class="js">"tool"</span>,
+      <span class="jk">"tool_call_id"</span>: <span class="js">"call_9f1"</span>,
+      <span class="jk">"parts"</span>: [{ <span class="jk">"kind"</span>: <span class="js">"text"</span>, <span class="jk">"text"</span>: <span class="js">"88: | EffortSelector | ..."</span> }]
+    },
+    {
+      <span class="jk">"role"</span>: <span class="js">"user"</span>,
+      <span class="jk">"parts"</span>: [{ <span class="jk">"kind"</span>: <span class="js">"image"</span>, <span class="jk">"mime"</span>: <span class="js">"image/png"</span>, <span class="jk">"bytes"</span>: <span class="jn">226599</span> }]
+    }
+  ]
+}`;
+}
+window.toggleSys = () => { jsonExpanded = !jsonExpanded; renderJSON(); };
+document.getElementById('c-copy').onclick = function(){
+  if (navigator.clipboard) navigator.clipboard.writeText(JSON.stringify({messages: sampleMessages}, null, 2)).catch(()=>{});
+  this.textContent = 'Copied';
+  setTimeout(() => { this.textContent = 'Copy request JSON'; }, 900);
+};
+
+function setTheme(dark){
+  document.documentElement.classList.toggle('dark', dark);
+  document.getElementById('btn-dark').classList.toggle('on', dark);
+  document.getElementById('btn-light').classList.toggle('on', !dark);
+  try{ localStorage.setItem('gotato_proto_dark', dark ? '1' : '0'); }catch{}
+  if(dark && location.hash !== '#dark') history.replaceState(null,'','#dark');
+  if(!dark && location.hash === '#dark') history.replaceState(null,'','#light');
+}
+document.getElementById('btn-light').onclick = () => setTheme(false);
+document.getElementById('btn-dark').onclick = () => setTheme(true);
+
+const initDark = location.hash === '#dark' || (location.hash !== '#light' && localStorage.getItem('gotato_proto_dark') === '1');
+setTheme(initDark);
+renderList('a-list', 'all', 2);
+renderList('b-list', 'all', 0);
+renderJSON();
+</script>
+</body>
+</html>

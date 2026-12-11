@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gotato Prototype — Speed（tokens/s）：放在哪里、怎么展示？</title>
+<style>
+:root{
+  --page:#e9e9eb;
+  --ground:#ffffff;
+  --raised:#ffffff;
+  --text:#1a1a1b;
+  --text2:rgba(26,26,27,.64);
+  --muted:rgba(26,26,27,.42);
+  --fill:rgba(26,26,27,.045);
+  --fill2:rgba(26,26,27,.08);
+  --line:rgba(26,26,27,.07);
+  --line2:rgba(26,26,27,.12);
+  --solid:#1a1a1b;
+  --on-solid:#ffffff;
+  --run:#4b6889;
+  --run-soft:rgba(75,104,137,.10);
+  --ok:#4b7041;
+  --warn:#7e6639;
+  --bad:#a34a4f;
+  --shadow:rgba(0,0,0,.12);
+  --p0:#516191;--p1:#c6a972;--p2:#58a391;--p3:#89b0df;--p4:#9f657b;
+}
+html.dark{
+  --page:#0c0c0d;
+  --ground:#1e1e1f;
+  --raised:#2a2a2c;
+  --text:#ededed;
+  --text2:rgba(237,237,237,.64);
+  --muted:rgba(237,237,237,.42);
+  --fill:rgba(255,255,255,.045);
+  --fill2:rgba(255,255,255,.08);
+  --line:rgba(255,255,255,.07);
+  --line2:rgba(255,255,255,.12);
+  --solid:#f2f2f2;
+  --on-solid:#111111;
+  --run:#96b4d9;
+  --run-soft:rgba(150,180,217,.13);
+  --ok:#9cbf93;
+  --warn:#c9ac7e;
+  --bad:#dc8d92;
+  --shadow:rgba(0,0,0,.5);
+  --p0:#596697;--p1:#b49660;--p2:#297460;--p3:#6c93c0;--p4:#b0748a;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--page);
+  color:var(--text);
+  font:13px/18px -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif;
+  padding:20px 28px 36px;
+}
+.tnum{font-variant-numeric:tabular-nums}
+.mono{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace}
+
+/* Top strip (strictly prototype chrome, outside windows) */
+.strip{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  flex-wrap:wrap;
+  padding-bottom:16px;
+  margin-bottom:18px;
+  border-bottom:1px solid var(--line2);
+}
+.nav{display:flex;align-items:center;gap:6px}
+.tab{
+  display:inline-flex;align-items:center;gap:6px;
+  height:30px;padding:0 12px;border-radius:8px;
+  text-decoration:none;color:var(--text2);
+  background:transparent;border:1px solid transparent;
+  font-weight:500;
+}
+.tab:hover{background:var(--fill2);color:var(--text)}
+.tab.active{background:var(--ground);color:var(--text);border-color:var(--line2)}
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.seg{
+  display:inline-flex;padding:2px;border-radius:8px;
+  background:var(--fill2);gap:2px;
+}
+.seg button{
+  border:0;background:transparent;color:var(--text2);
+  font:inherit;font-size:12px;font-weight:500;
+  height:24px;padding:0 10px;border-radius:6px;cursor:pointer;
+}
+.seg button.on{background:var(--ground);color:var(--text);box-shadow:0 1px 2px var(--shadow)}
+
+h1{font-size:17px;line-height:24px;margin:0 0 4px;font-weight:600}
+.lead{color:var(--text2);margin:0 0 22px;max-width:980px}
+
+.sheet{
+  display:grid;
+  grid-template-columns:repeat(3,364px);
+  gap:24px;
+  align-items:start;
+}
+@media (max-width:1180px){
+  .sheet{grid-template-columns:repeat(auto-fit,minmax(340px,364px))}
+}
+
+.col-head{margin-bottom:12px}
+.name{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;margin-bottom:3px}
+.badge{
+  font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;
+  background:var(--run-soft);color:var(--run);
+}
+.desc{color:var(--text2);font-size:12.5px;line-height:17px;min-height:34px}
+
+.section-tag{
+  font-size:11.5px;color:var(--muted);font-weight:500;
+  margin:14px 0 6px;display:flex;align-items:center;justify-content:space-between;
+}
+.section-tag:first-of-type{margin-top:0}
+
+/* Mock desktop window surface */
+.pane{
+  width:300px;
+  background:var(--ground);
+  border-radius:10px;
+  padding:14px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  box-shadow:0 1px 3px var(--shadow);
+}
+.surface{
+  width:340px;
+  background:var(--ground);
+  border-radius:10px;
+  padding:12px 14px;
+  box-shadow:0 1px 3px var(--shadow);
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+
+/* Gotato Card primitives (cards.go geometry) */
+.card{
+  border:1px solid var(--line2);
+  border-radius:10px;
+  padding:10px 12px;
+  background:transparent;
+  position:relative;
+}
+.card.small{
+  width:132px;
+  height:88px;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+}
+.card.highlight{border-color:var(--run)}
+.grid2{display:grid;grid-template-columns:132px 132px;gap:8px}
+
+.head{
+  height:16px;display:flex;align-items:center;justify-content:space-between;gap:6px;
+}
+.title{font-size:12px;color:var(--text2);font-weight:500;white-space:nowrap}
+.right-fig{font-size:12px;color:var(--text2);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.right-fig strong{font-weight:600;color:var(--text)}
+
+.fig-big{
+  font-size:26px;line-height:28px;font-weight:600;letter-spacing:-0.4px;
+  color:var(--text);display:flex;align-items:baseline;gap:4px;
+}
+.fig-unit{font-size:12px;font-weight:500;color:var(--text2);letter-spacing:0}
+.sub-row{
+  height:16px;display:flex;align-items:center;gap:4px;
+  font-size:12px;color:var(--text2);white-space:nowrap;
+}
+.sub-row svg{width:12px;height:12px;flex:none;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+
+/* Live dot when Streaming */
+.dot{
+  width:6px;height:6px;border-radius:50%;background:var(--run);display:none;flex:none;
+}
+html.streaming .dot{display:inline-block;animation:pulse 1.2s infinite ease-in-out}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* Parts bar */
+.bar{height:8px;display:flex;gap:2px;margin:10px 0 8px}
+.bar i{display:block;height:100%;border-radius:2px}
+.parts-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;font-size:11.5px;color:var(--text2)}
+.parts-grid div{display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden}
+.sw{width:7px;height:7px;border-radius:2px;flex:none}
+.parts-grid span.val{margin-left:auto;color:var(--muted)}
+
+/* Table rows inside Medium / Large card */
+.rows{margin-top:8px;display:flex;flex-direction:column;gap:4px}
+.trow{
+  height:18px;display:flex;align-items:center;justify-content:space-between;
+  font-size:12px;color:var(--text2);
+}
+.trow .k{display:flex;align-items:center;gap:5px;min-width:0}
+.trow .v{color:var(--text);font-weight:500}
+.trow.muted{color:var(--muted)}
+.card-foot{
+  margin-top:8px;padding-top:6px;border-top:1px solid var(--line);
+  display:flex;align-items:center;justify-content:flex-end;
+  font-size:11.5px;color:var(--text2);
+}
+
+/* Embedded footer inside Context card (Option C) */
+.ctx-speed{
+  margin-top:8px;padding-top:7px;border-top:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:11.5px;color:var(--text2);
+}
+.ctx-speed b{color:var(--text);font-weight:600}
+
+/* Composer small chips & input preview */
+.chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.chip{
+  height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--line2);
+  display:inline-flex;align-items:center;gap:8px;font-size:12px;
+}
+.chip.highlight{border-color:var(--run)}
+.chip .label{color:var(--text2)}
+.chip .val{color:var(--text);font-weight:600}
+.chip .sub{color:var(--muted);display:inline-flex;align-items:center;gap:3px}
+.chip svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.4}
+
+.composer-box{
+  border:1px solid var(--line2);border-radius:14px;padding:9px 12px;
+  box-shadow:0 4px 12px var(--shadow);
+}
+.composer-ph{color:var(--muted);font-size:13px;margin-bottom:8px}
+.composer-foot{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--text2)}
+.live-pill{
+  display:inline-flex;align-items:center;gap:5px;font-size:11.5px;
+  padding:2px 8px;border-radius:999px;background:var(--run-soft);color:var(--run);
+}
+html:not(.streaming) .only-stream{display:none}
+html.streaming .only-idle{display:none}
+
+/* Charts (interactive curves & bars) */
+.chart-wrap{position:relative;margin-top:10px}
+.chart-svg{width:100%;height:56px;display:block;overflow:visible}
+.chart-tip{
+  margin-top:4px;min-height:16px;
+  font-size:11px;color:var(--muted);display:flex;justify-content:space-between;
+}
+.bars{
+  height:52px;display:flex;align-items:flex-end;gap:4px;padding-top:6px;
+}
+.bar-col{
+  flex:1;background:var(--fill2);border-radius:3px 3px 2px 2px;
+  min-height:6px;transition:background .12s;cursor:default;
+}
+.bar-col.cur,.bar-col:hover{background:var(--run)}
+
+/* Tradeoff notes outside windows */
+.notes{
+  margin-top:12px;padding:10px 12px;border-radius:8px;
+  background:var(--fill);font-size:12px;line-height:17px;color:var(--text2);
+}
+.notes b{color:var(--text)}
+.notes ul{margin:4px 0 0;padding-left:16px}
+.notes li{margin:2px 0}
+</style>
+</head>
+<body>
+
+<div class="strip">
+  <div class="nav">
+    <a class="tab active" href="card-speed.html">1. Speed（tokens/s）</a>
+    <a class="tab" href="context-messages.html">2. Context 原始请求消息预览</a>
+  </div>
+  <div class="controls">
+    <div class="seg" aria-label="生成状态切换">
+      <button id="btn-idle" class="on" type="button">Idle（已结束）</button>
+      <button id="btn-stream" type="button">Streaming（流式生成中）</button>
+    </div>
+    <div class="seg" aria-label="外观切换">
+      <button id="btn-light" class="on" type="button">Light</button>
+      <button id="btn-dark" type="button">Dark</button>
+    </div>
+  </div>
+</div>
+
+<h1>Speed（tokens/s）：放在哪里、怎么展示？</h1>
+<p class="lead">三列使用完全同一组样本数据（24 轮对话，最近一轮 <b>68 tok/s</b>，加权均值 <b>61 tok/s</b>，峰值 <b>84 tok/s</b>，最近首字 <b>1.2s</b>，均值首字 <b>1.4s</b>，总输出 <b>12,480</b>）。可点右上角切换 <b>流式生成中</b> 与 <b>Light / Dark</b>，并在大图上悬停查看单轮数据。</p>
+
+<div class="sheet">
+
+  <!-- OPTION A -->
+  <div>
+    <div class="col-head">
+      <div class="name">A. 独立 Speed 卡（主速 + TTFT + 曲线） <span class="badge">推荐</span></div>
+      <div class="desc">对齐 <code>Cache</code> 卡风格：主数字为纯生成速度，TTFT 作副标；6 张小卡在右侧栏正好 3 行对齐。</div>
+    </div>
+
+    <div class="section-tag"><span>右侧栏 Overview（300pt）</span><span>Small 占半行</span></div>
+    <div class="pane">
+      <!-- Context large -->
+      <div class="card">
+        <div class="head"><span class="title">Context</span><span class="right-fig tnum"><strong>14%</strong> / 200k</span></div>
+        <div class="bar"><i style="width:18%;background:var(--p0)"></i><i style="width:22%;background:var(--p1)"></i><i style="width:16%;background:var(--p2)"></i><i style="width:32%;background:var(--p3)"></i><i style="width:12%;background:var(--p4)"></i></div>
+        <div class="parts-grid tnum">
+          <div><span class="sw" style="background:var(--p0)"></span>Instruction<span class="val">5.1k</span></div>
+          <div><span class="sw" style="background:var(--p1)"></span>Tools<span class="val">6.2k</span></div>
+          <div><span class="sw" style="background:var(--p2)"></span>Summaries<span class="val">4.6k</span></div>
+          <div><span class="sw" style="background:var(--p3)"></span>Conversation<span class="val">9.1k</span></div>
+          <div><span class="sw" style="background:var(--p4)"></span>Tool results<span class="val">3.4k</span></div>
+        </div>
+      </div>
+      <!-- Changed slim bar -->
+      <div class="card" style="padding:8px 12px">
+        <div class="head"><span class="title">Changed files</span><span class="right-fig tnum"><strong>3</strong> <span style="color:var(--ok)">+42</span> <span style="color:var(--bad)">−8</span></span></div>
+      </div>
+      <!-- 6 small cards = 3 complete rows -->
+      <div class="grid2 tnum">
+        <div class="card small">
+          <div class="head"><span class="title">Cost</span></div>
+          <div class="fig-big">$0.14</div>
+          <div class="sub-row"></div>
+        </div>
+        <div class="card small">
+          <div class="head"><span class="title">Cache</span></div>
+          <div class="fig-big">78%</div>
+          <div class="sub-row"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><path d="M8 5v3.2l2.1 1.3"/></svg>4m</div>
+        </div>
+        <div class="card small highlight">
+          <div class="head"><span class="title">Speed</span><span class="dot"></span></div>
+          <div class="fig-big"><span class="js-speed">68</span><span class="fig-unit">tok/s</span></div>
+          <div class="sub-row"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><path d="M8 5v3.2l2.1 1.3"/></svg>TTFT 1.2s</div>
+        </div>
+        <div class="card small">
+          <div class="head"><span class="title">Files</span></div>
+          <div class="fig-big">12</div>
+          <div class="sub-row" style="color:var(--muted)">code 9 · doc 3</div>
+        </div>
+        <div class="card small">
+          <div class="head"><span class="title">Extensions</span></div>
+          <div class="fig-big">2</div>
+          <div class="sub-row" style="color:var(--muted)">2 skills</div>
+        </div>
+        <div class="card small">
+          <div class="head"><span class="title">Sources</span></div>
+          <div class="fig-big">4</div>
+          <div class="sub-row" style="color:var(--muted)">3 pages · 1 search</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-tag"><span>拖到 Composer 上方（单行）</span><span>常驻紧盯</span></div>
+    <div class="surface tnum">
+      <div class="chips">
+        <div class="chip"><span class="label">Cost</span><span class="val">$0.14</span></div>
+        <div class="chip highlight">
+          <span class="dot"></span>
+          <span class="label">Speed</span>
+          <span class="val js-speed">68</span><span class="label" style="margin-left:-4px">tok/s</span>
+          <span class="sub"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><path d="M8 5v3.2l2.1 1.3"/></svg>1.2s</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-tag"><span>Medium / Large 尺寸</span><span>悬停曲线看单轮</span></div>
+    <div class="surface tnum">
+      <div class="card">
+        <div class="head">
+          <span class="title" style="display:flex;align-items:center;gap:5px"><span class="dot"></span>Speed</span>
+          <span class="right-fig">TTFT 1.2s · <strong><span class="js-speed">68</span> tok/s</strong></span>
+        </div>
+        <div class="rows">
+          <div class="trow"><span class="k">Latest</span><span class="v"><span class="js-speed">68</span> tok/s</span></div>
+          <div class="trow"><span class="k">Average</span><span class="v">61 tok/s</span></div>
+          <div class="trow"><span class="k">First token</span><span class="v">1.2s</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="head">
+          <span class="title" style="display:flex;align-items:center;gap:5px"><span class="dot"></span>Speed</span>
+          <span class="right-fig">TTFT 1.2s · <strong><span class="js-speed">68</span> tok/s</strong></span>
+        </div>
+        <div class="chart-wrap">
+          <svg id="curve-a" class="chart-svg" viewBox="0 0 308 56"></svg>
+          <div id="tip-a" class="chart-tip tnum"><span>近 24 次请求（含流式/已完成）</span><span>峰值 84 tok/s</span></div>
+        </div>
+        <div class="rows">
+          <div class="trow"><span class="k">Latest</span><span class="v"><span class="js-speed">68</span> tok/s</span></div>
+          <div class="trow"><span class="k">Average</span><span class="v">61 tok/s</span></div>
+          <div class="trow"><span class="k">Peak</span><span class="v">84 tok/s</span></div>
+          <div class="trow"><span class="k">First token (avg)</span><span class="v">1.4s</span></div>
+          <div class="trow"><span class="k">Output</span><span class="v">12,480</span></div>
+        </div>
+        <div class="card-foot">Open Context →</div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <b>取舍</b>
+      <ul>
+        <li>无价格、无缓存时照常显示（本地/定制端点刚需）。</li>
+        <li>右侧栏 6 张小卡 3 行满格，视觉节奏与 <code>Cache</code> 一致。</li>
+        <li>纯生成速率与 TTFT 分离，不被超长上下文预填充拖糊。</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- OPTION B -->
+  <div>
+    <div class="col-head">
+      <div class="name">B. 独立 Speed 极简卡（只放速度）</div>
+      <div class="desc">对齐 <code>Cost</code> 卡风格：Small 只露一个大数字，不带 TTFT 副标；Large 用简洁柱形图展示各轮起伏。</div>
+    </div>
+
+    <div class="section-tag"><span>右侧栏 Overview（300pt）</span><span>Small 占半行</span></div>
+    <div class="pane">
+      <div class="card">
+        <div class="head"><span class="title">Context</span><span class="right-fig tnum"><strong>14%</strong> / 200k</span></div>
+        <div class="bar"><i style="width:18%;background:var(--p0)"></i><i style="width:22%;background:var(--p1)"></i><i style="width:16%;background:var(--p2)"></i><i style="width:32%;background:var(--p3)"></i><i style="width:12%;background:var(--p4)"></i></div>
+        <div class="parts-grid tnum">
+          <div><span class="sw" style="background:var(--p0)"></span>Instruction<span class="val">5.1k</span></div>
+          <div><span class="sw" style="background:var(--p1)"></span>Tools<span class="val">6.2k</span></div>
+          <div><span class="sw" style="background:var(--p2)"></span>Summaries<span class="val">4.6k</span></div>
+          <div><span class="sw" style="background:var(--p3)"></span>Conversation<span class="val">9.1k</span></div>
+          <div><span class="sw" style="background:var(--p4)"></span>Tool results<span class="val">3.4k</span></div>
+        </div>
+      </div>
+      <div class="card" style="padding:8px 12px">
+        <div class="head"><span class="title">Changed files</span><span class="right-fig tnum"><strong>3</strong> <span style="color:var(--ok)">+42</span> <span style="color:var(--bad)">−8</span></span></div>
+      </div>
+      <div class="grid2 tnum">
+        <div class="card small">
+          <div class="head"><span class="title">Cost</span></div>
+          <div class="fig-big">$0.14</div>
+          <div class="sub-row"></div>
+        </div>
+        <div class="card small">
+          <div class="head"><span class="title">Cache</span></div>
+          <div class="fig-big">78%</div>
+          <div class="sub-row"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><path d="M8 5v3.2l2.1 1.3"/></svg>4m</div>
+        </div>
+        <div class="card small highlight">
+          <div class="head"><span class="title">Speed</span><span class="dot"></span></div>
+          <div class="fig-big"><span class="js-speed">68</span><span class="fig-unit">tok/s</span></div>
+          <div class="sub-row"></div>
+        </div>
+        <div class="card small">
+          <div class="head"><span class="title">Files</span></div>
+          <div class="fig-big">12</div>
+          <div class="sub-row" style="color:var(--muted)">code 9 · doc 3</div>
+        </div>
+        <div class="card small">
+          <div class="head"><span class="title">Extensions</span></div>
+          <div class="fig-big">2</div>
+          <div class="sub-row" style="color:var(--muted)">2 skills</div>
+        </div>
+        <div class="card small">
+          <div class="head"><span class="title">Sources</span></div>
+          <div class="fig-big">4</div>
+          <div class="sub-row" style="color:var(--muted)">3 pages · 1 search</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-tag"><span>拖到 Composer 上方（单行）</span><span>更短一截</span></div>
+    <div class="surface tnum">
+      <div class="chips">
+        <div class="chip"><span class="label">Cost</span><span class="val">$0.14</span></div>
+        <div class="chip highlight">
+          <span class="dot"></span>
+          <span class="label">Speed</span>
+          <span class="val js-speed">68</span><span class="label" style="margin-left:-4px">tok/s</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-tag"><span>Medium / Large 尺寸</span><span>柱形直观比快慢</span></div>
+    <div class="surface tnum">
+      <div class="card">
+        <div class="head">
+          <span class="title" style="display:flex;align-items:center;gap:5px"><span class="dot"></span>Speed</span>
+          <span class="right-fig"><strong><span class="js-speed">68</span> tok/s</strong></span>
+        </div>
+        <div class="rows">
+          <div class="trow"><span class="k">Latest</span><span class="v"><span class="js-speed">68</span> tok/s</span></div>
+          <div class="trow"><span class="k">Average</span><span class="v">61 tok/s</span></div>
+          <div class="trow"><span class="k">Peak</span><span class="v">84 tok/s</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="head">
+          <span class="title" style="display:flex;align-items:center;gap:5px"><span class="dot"></span>Speed</span>
+          <span class="right-fig"><strong><span class="js-speed">68</span> tok/s</strong></span>
+        </div>
+        <div id="bars-b" class="bars"></div>
+        <div id="tip-b" class="chart-tip tnum"><span>近 16 轮吞吐柱状（悬停看每轮）</span><span>avg 61</span></div>
+        <div class="rows">
+          <div class="trow"><span class="k">Average</span><span class="v">61 tok/s</span></div>
+          <div class="trow"><span class="k">Peak</span><span class="v">84 tok/s</span></div>
+          <div class="trow"><span class="k">Output</span><span class="v">12,480</span></div>
+        </div>
+        <div class="card-foot">Open Context →</div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <b>取舍</b>
+      <ul>
+        <li>小卡极干净，跟 <code>Cost</code> 一模一样，一行不长。</li>
+        <li>TTFT 不在小卡出现，想看首字延迟得进 Context 用量表。</li>
+        <li>柱状条直观区分每一轮波动，但不像曲线那样跟 <code>Cache</code> 大卡同风格。</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- OPTION C -->
+  <div>
+    <div class="col-head">
+      <div class="name">C. 不新增卡片（嵌入 Context + 流式状态）</div>
+      <div class="desc">右侧栏保持现有 9 张卡；把速度塞进 <code>Context</code> 大卡底部一行，生成时在输入框上附一条轻量状态。</div>
+    </div>
+
+    <div class="section-tag"><span>右侧栏 Overview（300pt）</span><span>卡片数量不变</span></div>
+    <div class="pane">
+      <div class="card highlight">
+        <div class="head"><span class="title">Context</span><span class="right-fig tnum"><strong>14%</strong> / 200k</span></div>
+        <div class="bar"><i style="width:18%;background:var(--p0)"></i><i style="width:22%;background:var(--p1)"></i><i style="width:16%;background:var(--p2)"></i><i style="width:32%;background:var(--p3)"></i><i style="width:12%;background:var(--p4)"></i></div>
+        <div class="parts-grid tnum">
+          <div><span class="sw" style="background:var(--p0)"></span>Instruction<span class="val">5.1k</span></div>
+          <div><span class="sw" style="background:var(--p1)"></span>Tools<span class="val">6.2k</span></div>
+          <div><span class="sw" style="background:var(--p2)"></span>Summaries<span class="val">4.6k</span></div>
+          <div><span class="sw" style="background:var(--p3)"></span>Conversation<span class="val">9.1k</span></div>
+          <div><span class="sw" style="background:var(--p4)"></span>Tool results<span class="val">3.4k</span></div>
+        </div>
+        <div class="ctx-speed tnum">
+          <span style="display:flex;align-items:center;gap:5px"><span class="dot"></span>Speed</span>
+          <span><b class="js-speed">68</b> tok/s · avg 61 · TTFT 1.2s</span>
+        </div>
+      </div>
+      <div class="card" style="padding:8px 12px">
+        <div class="head"><span class="title">Changed files</span><span class="right-fig tnum"><strong>3</strong> <span style="color:var(--ok)">+42</span> <span style="color:var(--bad)">−8</span></span></div>
+      </div>
+      <!-- Existing 5 small cards leave an orphan slot on row 3 -->
+      <div class="grid2 tnum">
+        <div class="card small">
+          <div class="head"><span class="title">Cost</span></div>
+          <div class="fig-big">$0.14</div>
+          <div class="sub-row"></div>
+        </div>
+        <div class="card small">
+          <div class="head"><span class="title">Cache</span></div>
+          <div class="fig-big">78%</div>
+          <div class="sub-row"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><path d="M8 5v3.2l2.1 1.3"/></svg>4m</div>
+        </div>
+        <div class="card small">
+          <div class="head"><span class="title">Files</span></div>
+          <div class="fig-big">12</div>
+          <div class="sub-row" style="color:var(--muted)">code 9 · doc 3</div>
+        </div>
+        <div class="card small">
+          <div class="head"><span class="title">Extensions</span></div>
+          <div class="fig-big">2</div>
+          <div class="sub-row" style="color:var(--muted)">2 skills</div>
+        </div>
+        <div class="card small">
+          <div class="head"><span class="title">Sources</span></div>
+          <div class="fig-big">4</div>
+          <div class="sub-row" style="color:var(--muted)">3 pages · 1 search</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-tag"><span>Composer 上方（仅生成中出现）</span><span>结束后隐藏</span></div>
+    <div class="surface tnum">
+      <div class="chips">
+        <div class="chip"><span class="label">Context</span><span class="val">14%</span></div>
+        <div class="chip"><span class="label">Cost</span><span class="val">$0.14</span></div>
+        <span class="live-pill only-stream"><span class="dot"></span><span class="js-speed">~72</span> tok/s</span>
+      </div>
+      <div class="composer-box">
+        <div class="composer-ph">Reply</div>
+        <div class="composer-foot">
+          <span>Sonnet 5.5 <i style="font-style:normal;color:var(--muted)">High</i></span>
+          <span class="only-idle" style="color:var(--muted)">Idle（此时不占输入框空间）</span>
+          <span class="only-stream" style="color:var(--run)">Stop</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-tag"><span>当 Context 缩为 Small 时</span><span>速度会隐藏</span></div>
+    <div class="surface tnum">
+      <div class="grid2">
+        <div class="card small">
+          <div class="head"><span class="title">Context</span></div>
+          <div class="fig-big">14%<span class="fig-unit">/ 200k</span></div>
+          <div class="sub-row" style="color:var(--muted)">速度此时不可见</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <b>取舍</b>
+      <ul>
+        <li>不加新卡，对当前侧栏卡片体系零扩容成本。</li>
+        <li><code>Context</code> 与速度主题跨界；一旦把 Context 缩成 Small，侧栏就看不到速度。</li>
+        <li>不能单独把速度卡拖到输入框上方常驻，且缺少单卡历史趋势。</li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const turns = [
+  {n:1,tps:44,ttft:1.8,out:280},{n:2,tps:52,ttft:1.6,out:410},{n:3,tps:49,ttft:1.7,out:320},{n:4,tps:58,ttft:1.4,out:520},
+  {n:5,tps:63,ttft:1.3,out:490},{n:6,tps:61,ttft:1.5,out:610},{n:7,tps:54,ttft:1.6,out:390},{n:8,tps:67,ttft:1.2,out:740},
+  {n:9,tps:72,ttft:1.1,out:580},{n:10,tps:84,ttft:1.0,out:690},{n:11,tps:76,ttft:1.1,out:530},{n:12,tps:64,ttft:1.3,out:460},
+  {n:13,tps:55,ttft:1.5,out:620},{n:14,tps:59,ttft:1.4,out:510},{n:15,tps:66,ttft:1.2,out:640},{n:16,tps:71,ttft:1.1,out:590},
+  {n:17,tps:62,ttft:1.4,out:480},{n:18,tps:74,ttft:1.1,out:410},{n:19,tps:69,ttft:1.2,out:550},{n:20,tps:53,ttft:1.7,out:700},
+  {n:21,tps:57,ttft:1.5,out:430},{n:22,tps:64,ttft:1.3,out:520},{n:23,tps:61,ttft:1.4,out:490},{n:24,tps:68,ttft:1.2,out:520}
+];
+
+// Monotone cubic spline matching cache_curves.go style
+function drawCurveA(){
+  const svg = document.getElementById('curve-a');
+  const tip = document.getElementById('tip-a');
+  const w = 308, h = 56, pad = 4;
+  const maxV = 92, minV = 36;
+  const xs = turns.map((_, i) => 2 + (i / (turns.length - 1)) * (w - 4));
+  const ys = turns.map(t => pad + (1 - (t.tps - minV) / (maxV - minV)) * (h - 2 * pad));
+
+  const n = ys.length;
+  const slope = i => (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]);
+  const tang = new Array(n).fill(0);
+  for (let i = 0; i < n; i++) {
+    if (i === 0) tang[i] = slope(0);
+    else if (i === n - 1) tang[i] = slope(n - 2);
+    else if (slope(i - 1) * slope(i) <= 0) tang[i] = 0;
+    else tang[i] = 2 * slope(i - 1) * slope(i) / (slope(i - 1) + slope(i));
+  }
+  let d = `M ${xs[0].toFixed(2)} ${ys[0].toFixed(2)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const dx = (xs[i + 1] - xs[i]) / 3;
+    const c1x = xs[i] + dx, c1y = ys[i] + tang[i] * dx;
+    const c2x = xs[i + 1] - dx, c2y = ys[i + 1] - tang[i + 1] * dx;
+    d += ` C ${c1x.toFixed(2)} ${c1y.toFixed(2)}, ${c2x.toFixed(2)} ${c2y.toFixed(2)}, ${xs[i + 1].toFixed(2)} ${ys[i + 1].toFixed(2)}`;
+  }
+
+  svg.innerHTML = `
+    <path d="${d}" fill="none" stroke="var(--run)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+    <line id="ca-guide" x1="0" y1="2" x2="0" y2="54" stroke="var(--line2)" stroke-width="1" style="opacity:0"/>
+    <circle id="ca-dot" cx="0" cy="0" r="3" fill="var(--run)" style="opacity:0"/>
+  `;
+  const guide = document.getElementById('ca-guide');
+  const dot = document.getElementById('ca-dot');
+
+  svg.addEventListener('mousemove', e => {
+    const r = svg.getBoundingClientRect();
+    const x = Math.max(0, Math.min(w, ((e.clientX - r.left) / r.width) * w));
+    const idx = Math.max(0, Math.min(n - 1, Math.round((x / w) * (n - 1))));
+    const t = turns[idx];
+    guide.setAttribute('x1', xs[idx]); guide.setAttribute('x2', xs[idx]); guide.style.opacity = '1';
+    dot.setAttribute('cx', xs[idx]); dot.setAttribute('cy', ys[idx]); dot.style.opacity = '1';
+    tip.innerHTML = `<span>Turn ${t.n} · <b>${t.tps} tok/s</b></span><span>TTFT ${t.ttft.toFixed(1)}s · ${t.out} out</span>`;
+  });
+  svg.addEventListener('mouseleave', () => {
+    guide.style.opacity = '0'; dot.style.opacity = '0';
+    tip.innerHTML = `<span>近 24 次请求（含流式/已完成）</span><span>峰值 84 tok/s</span>`;
+  });
+}
+
+function drawBarsB(){
+  const host = document.getElementById('bars-b');
+  const tip = document.getElementById('tip-b');
+  const recent = turns.slice(-16);
+  host.innerHTML = recent.map((t, i) => {
+    const pct = Math.round((t.tps / 88) * 100);
+    return `<div class="bar-col${i === recent.length - 1 ? ' cur' : ''}" data-i="${i}" style="height:${pct}%"></div>`;
+  }).join('');
+  host.querySelectorAll('.bar-col').forEach(el => {
+    el.addEventListener('mouseenter', () => {
+      const t = recent[Number(el.dataset.i)];
+      tip.innerHTML = `<span>Turn ${t.n} · <b>${t.tps} tok/s</b></span><span>${t.out} out</span>`;
+    });
+  });
+  host.addEventListener('mouseleave', () => {
+    tip.innerHTML = `<span>近 16 轮吞吐柱状（悬停看每轮）</span><span>avg 61</span>`;
+  });
+}
+
+function setTheme(dark){
+  document.documentElement.classList.toggle('dark', dark);
+  document.getElementById('btn-dark').classList.toggle('on', dark);
+  document.getElementById('btn-light').classList.toggle('on', !dark);
+  try{ localStorage.setItem('gotato_proto_dark', dark ? '1' : '0'); }catch{}
+  if(dark && location.hash !== '#dark') history.replaceState(null,'','#dark');
+  if(!dark && location.hash === '#dark') history.replaceState(null,'','#light');
+}
+function setStream(on){
+  document.documentElement.classList.toggle('streaming', on);
+  document.getElementById('btn-stream').classList.toggle('on', on);
+  document.getElementById('btn-idle').classList.toggle('on', !on);
+  document.querySelectorAll('.js-speed').forEach(el => {
+    el.textContent = on ? '~72' : '68';
+  });
+}
+
+document.getElementById('btn-light').onclick = () => setTheme(false);
+document.getElementById('btn-dark').onclick = () => setTheme(true);
+document.getElementById('btn-idle').onclick = () => setStream(false);
+document.getElementById('btn-stream').onclick = () => setStream(true);
+
+const initDark = location.hash === '#dark' || (location.hash !== '#light' && localStorage.getItem('gotato_proto_dark') === '1');
+setTheme(initDark);
+drawCurveA();
+drawBarsB();
+</script>
+</body>
+</html>

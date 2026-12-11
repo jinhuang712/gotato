@@ -10,6 +10,7 @@ apps/desktop/DESIGNS.md merge=pmo-doc
 apps/desktop/GLOSSARY.md merge=pmo-doc
 apps/desktop/PHILOSOPHY.md merge=pmo-doc
 apps/desktop/README.md merge=pmo-doc
+apps/desktop/UIUX.md merge=pmo-doc
 apps/desktop/prototype/README.md merge=pmo-doc
 apps/desktop/specs/ARCHITECTURE.md merge=pmo-doc
 apps/desktop/specs/UIUX.md merge=pmo-doc

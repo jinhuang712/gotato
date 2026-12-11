@@ -6,7 +6,8 @@
 
 ```
 Designs
-└── 1 One zero-cgo binary and a native window  [one-zero-cgo-binary-and-a-native-window]
+├── 1 One zero-cgo binary and a native window  [one-zero-cgo-binary-and-a-native-window]
+└── 2 Three-option HTML prototype before UI code — Compare 3 visual options (A/B/C) in HTML prototypes, archive them onto the screen item, and record the verdict before editing production window code.  [three-option-prototype-before-ui-code]
 ```
 
 ---
@@ -41,3 +42,20 @@ Legacy guideline: `8`.
 - Idle CPU against desktop agent apps (`idle-cpu-against-desktop-agent-apps`)
 - Frame time while a reply streams (`frame-time-while-a-reply-streams`)
 - Frame time while a long conversation scrolls (`frame-time-while-a-long-conversation`)
+
+---
+
+<a id="three-option-prototype-before-ui-code"></a>
+## 2 Three-option HTML prototype before UI code
+
+`three-option-prototype-before-ui-code`
+
+Compare 3 visual options (A/B/C) in HTML prototypes, archive them onto the screen item, and record the verdict before editing production window code.
+
+Every new visual design or layout change in Gotato Desktop is explored first through 3 distinct HTML options (A, B, and C) rendered with realistic domain data, Light/Dark themes, and empty/edge states before touching production code under `apps/desktop/window/`.
+
+Once the owner picks or remixes an option in the browser, archive the options (`--role exploration`) and chosen prototype (`--role prototype`) onto the owning screen item, record the verdict table in the screen's body, advance its status (`specced`), and capture lasting trade-offs as decisions or specs.
+
+**Ask:** Were 3 visual options compared in HTML and archived on the owning screen item before changing window UI?
+
+- **Workflow:** [prototype/](prototype/README.md) and [specs/UIUX.md](specs/UIUX.md).
