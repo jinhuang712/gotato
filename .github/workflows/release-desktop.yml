@@ -1,0 +1,212 @@
+name: Release Gotato Desktop (macOS)
+
+on:
+  push:
+    tags:
+      - "apps/desktop/v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to package (without v prefix, e.g. 0.1.0)
+        required: true
+        default: "0.1.0"
+        type: string
+      draft:
+        description: Reserved for release metadata when creating a release
+        required: false
+        default: true
+        type: boolean
+      prerelease:
+        description: Mark release as prerelease
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  package-macos:
+    name: Package macOS (arm64 + amd64)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6.1.0
+
+      - uses: actions/setup-go@v6.5.0
+        with:
+          go-version-file: apps/desktop/go.mod
+          cache-dependency-path: apps/desktop/go.sum
+
+      - name: Vet and test apps/desktop
+        run: |
+          go -C apps/desktop vet ./...
+          go -C apps/desktop test -race ./...
+
+      - name: Resolve version and build number
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/apps/desktop/v* ]]; then
+            raw="${GITHUB_REF_NAME#apps/desktop/v}"
+          else
+            raw="${INPUT_VERSION#apps/desktop/}"
+            raw="${raw#v}"
+          fi
+          if [ -z "$raw" ]; then
+            echo "resolved version is empty" >&2
+            exit 1
+          fi
+          {
+            echo "VERSION=${raw}"
+            echo "BUILD_NUMBER=${GITHUB_RUN_NUMBER}"
+          } >> "$GITHUB_ENV"
+
+      - name: Configure macOS code signing
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_SIGN_IDENTITY_SECRET: ${{ secrets.APPLE_SIGN_IDENTITY }}
+        run: |
+          if [ -n "${MACOS_CERT_P12_BASE64}" ] && [ -n "${MACOS_CERT_PASSWORD}" ] && [ -n "${APPLE_SIGN_IDENTITY_SECRET}" ]; then
+            keychain="${RUNNER_TEMP}/gotato-release.keychain-db"
+            keychain_pass=$(openssl rand -hex 24)
+            p12_path="${RUNNER_TEMP}/developer-id.p12"
+
+            printf '%s' "${MACOS_CERT_P12_BASE64}" | base64 -d > "$p12_path"
+            security create-keychain -p "$keychain_pass" "$keychain"
+            security set-keychain-settings -lut 21600 "$keychain"
+            security unlock-keychain -p "$keychain_pass" "$keychain"
+            security import "$p12_path" \
+              -P "$MACOS_CERT_PASSWORD" \
+              -A \
+              -t cert \
+              -f pkcs12 \
+              -k "$keychain"
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_pass" "$keychain"
+            security list-keychains -d user -s "$keychain" login.keychain-db
+            rm -f "$p12_path"
+
+            {
+              echo "APPLE_SIGN_IDENTITY=${APPLE_SIGN_IDENTITY_SECRET}"
+              echo "SIGNED_MODE=developer-id"
+            } >> "$GITHUB_ENV"
+          else
+            {
+              echo "APPLE_SIGN_IDENTITY=-"
+              echo "SIGNED_MODE=ad-hoc"
+            } >> "$GITHUB_ENV"
+          fi
+
+      - name: Build arm64 and amd64 DMGs
+        env:
+          APPLE_ID: ${{ env.SIGNED_MODE == 'developer-id' && secrets.APPLE_ID || '' }}
+          APPLE_TEAM_ID: ${{ env.SIGNED_MODE == 'developer-id' && secrets.APPLE_TEAM_ID || '' }}
+          APPLE_APP_PASSWORD: ${{ env.SIGNED_MODE == 'developer-id' && secrets.APPLE_APP_PASSWORD || '' }}
+        run: |
+          scripts/desktop-dmg.sh \
+            --arch all \
+            --version "${VERSION}" \
+            --build "${BUILD_NUMBER}" \
+            --out-dir dist
+
+      - name: Verify checksums and mount DMGs
+        run: |
+          (cd dist && shasum -a 256 -c SHA256SUMS.txt)
+
+          verify_dmg() {
+            local arch="$1" expected_file="$2"
+            local dmg="dist/Gotato-${VERSION}-darwin-${arch}.dmg"
+            local mnt="${RUNNER_TEMP}/mnt-${arch}"
+            mkdir -p "$mnt"
+            (
+              trap 'hdiutil detach "$mnt" -quiet 2>/dev/null || hdiutil detach "$mnt" -force -quiet 2>/dev/null || true' EXIT
+              hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg"
+
+              test -d "$mnt/Gotato.app"
+              test -L "$mnt/Applications"
+              test "$(readlink "$mnt/Applications")" = "/Applications"
+              codesign --verify --deep --strict --verbose=2 "$mnt/Gotato.app"
+
+              local file_out
+              file_out=$(file "$mnt/Gotato.app/Contents/MacOS/gotato-desktop")
+              echo "$file_out"
+              grep -q "$expected_file" <<<"$file_out"
+            )
+          }
+
+          verify_dmg arm64 "Mach-O 64-bit executable arm64"
+          verify_dmg amd64 "Mach-O 64-bit executable x86_64"
+
+      - name: Clean up temporary keychain
+        if: always()
+        run: |
+          rm -f "${RUNNER_TEMP}/developer-id.p12"
+          if [ -f "${RUNNER_TEMP}/gotato-release.keychain-db" ]; then
+            security delete-keychain "${RUNNER_TEMP}/gotato-release.keychain-db" || true
+          fi
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: gotato-desktop-macos-${{ env.VERSION }}
+          path: |
+            dist/Gotato-${{ env.VERSION }}-darwin-arm64.dmg
+            dist/Gotato-${{ env.VERSION }}-darwin-amd64.dmg
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/apps/desktop/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          notes="${RUNNER_TEMP}/release-notes.md"
+          cat > "$notes" <<EOF
+          ## Gotato Desktop ${VERSION} (macOS)
+
+          Choose the disk image matching your Mac:
+          - **Apple Silicon (M1–M4)**: \`Gotato-${VERSION}-darwin-arm64.dmg\`
+          - **Intel**: \`Gotato-${VERSION}-darwin-amd64.dmg\`
+
+          ### Install
+          1. Verify the checksum:
+             \`\`\`sh
+             shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+             \`\`\`
+          2. Open the \`.dmg\` and drag **Gotato.app** into **Applications**.
+          EOF
+
+          if [ "${SIGNED_MODE}" != "developer-id" ]; then
+            cat >> "$notes" <<'EOF'
+
+          ### First open (ad-hoc signed build)
+          This build is ad-hoc signed rather than notarized with an Apple Developer ID certificate, so macOS Gatekeeper may block the first launch from Finder:
+          1. Double-click **Gotato.app** once and click **Done** (or **OK**) on the warning.
+          2. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
+
+          Or clear the download quarantine attribute after copying `Gotato.app` to `/Applications`:
+          ```sh
+          xattr -dr com.apple.quarantine /Applications/Gotato.app
+          ```
+          EOF
+          fi
+
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" \
+              "dist/Gotato-${VERSION}-darwin-arm64.dmg" \
+              "dist/Gotato-${VERSION}-darwin-amd64.dmg" \
+              "dist/SHA256SUMS.txt" \
+              --clobber
+          else
+            prerelease_flag=()
+            if [[ "${VERSION}" == *-* ]]; then
+              prerelease_flag=(--prerelease)
+            fi
+            gh release create "${GITHUB_REF_NAME}" \
+              "dist/Gotato-${VERSION}-darwin-arm64.dmg" \
+              "dist/Gotato-${VERSION}-darwin-amd64.dmg" \
+              "dist/SHA256SUMS.txt" \
+              --title "Gotato Desktop v${VERSION}" \
+              --notes-file "$notes" \
+              "${prerelease_flag[@]}"
+          fi

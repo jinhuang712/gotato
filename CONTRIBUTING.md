@@ -56,3 +56,11 @@ No release script exists yet, so the steps for the train are manual.
 4. **Push the tags of the 2 adapters, then the harness's,** on the same commit, since the harness requires `adapters/http`, and warm the proxy with a `.info` request for each tag, such as `curl https://proxy.golang.org/github.com/<owner>/gotato/adapters/mcp/@v/v0.4.0.info`.
 5. **Check from a clean module cache.** In a new module, with `GOMODCACHE` set to a temporary directory, run `go get` for each of the 5 libraries at the new tag. Announce the release only when this passes.
 6. **Expect lag.** A new nested tag can take minutes, sometimes about an hour, to appear on proxy.golang.org; a consumer can set `GOPROXY=direct` until it does.
+
+### Cut a Gotato Desktop macOS release
+
+Once the workspace Go dependencies and checks pass:
+
+1. **Tag the app release:** Pushing a tag named `apps/desktop/v<ver>` (for example `apps/desktop/v0.1.0`) triggers [the macOS release workflow](.github/workflows/release-desktop.yml), which vets/tests `apps/desktop`, builds both `Gotato-<ver>-darwin-arm64.dmg` and `Gotato-<ver>-darwin-amd64.dmg` alongside `SHA256SUMS.txt`, mount-verifies each DMG, and attaches them to the GitHub Release.
+2. **Package locally:** Run `scripts/desktop-dmg.sh --arch all --version <ver>` on macOS to generate both `.dmg` files and `SHA256SUMS.txt` under `apps/desktop/build/dist/`.
+3. **Optional Developer ID signing & Apple notarization:** By default builds are ad-hoc signed (`-`). Set `APPLE_SIGN_IDENTITY` (plus `APPLE_NOTARY_PROFILE`, `APPLE_API_KEY_*`, or `APPLE_ID` / `APPLE_TEAM_ID` / `APPLE_APP_PASSWORD` locally, or configure repository secrets `MACOS_CERT_P12_BASE64`, `MACOS_CERT_PASSWORD`, `APPLE_SIGN_IDENTITY`, `APPLE_ID`, `APPLE_TEAM_ID`, and `APPLE_APP_PASSWORD` in GitHub Actions) for hardened-runtime signing and Apple notarization.

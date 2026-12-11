@@ -18,11 +18,29 @@ Gotato Desktop (`apps/desktop`) is the native desktop Client of the harness insi
 <a id="desktop-readme-run"></a>
 ## Run
 
-The app is built from source for now, and an install for macOS, Windows and Linux is planned.
+An install for macOS ships as `.dmg` disk images; Windows and Linux packages follow later.
+
+### Install on macOS
+
+Download the disk image matching your Mac from GitHub Releases (or build locally with `scripts/desktop-dmg.sh`):
+
+- **Apple Silicon (M1–M4):** `Gotato-<version>-darwin-arm64.dmg`
+- **Intel:** `Gotato-<version>-darwin-amd64.dmg`
+
+Verify the download if desired (`shasum -a 256 -c SHA256SUMS.txt --ignore-missing`), open the `.dmg`, and drag **Gotato.app** into **Applications**.
+
+> [!NOTE]
+> **First open (ad-hoc signed builds):** Releases built without an Apple Developer ID signature are ad-hoc signed rather than Apple-notarized, so macOS Gatekeeper may block the first launch from Finder. Double-click **Gotato.app** once, click **Done** (or **OK**), then open **System Settings → Privacy & Security** and click **Open Anyway** — or run:
+> ```sh
+> xattr -dr com.apple.quarantine /Applications/Gotato.app
+> ```
+
+### Build from source
 
 ```sh
-scripts/desktop-app.sh                # from the repository root: builds apps/desktop/build/Gotato.app on macOS
-(cd apps/desktop && go run ./cmd/gotato-desktop)        # the window, which finds the Daemon or starts it
+scripts/desktop-app.sh                # builds apps/desktop/build/Gotato.app for this Mac
+scripts/desktop-dmg.sh --arch all     # packages arm64 + amd64 .dmg installers and SHA256SUMS.txt under apps/desktop/build/dist/
+(cd apps/desktop && go run ./cmd/gotato-desktop)        # runs the window, which finds the Daemon or starts it
 ```
 
 At its first start the app opens on Settings → Models: continue with ChatGPT, or add a provider's key. The key is kept as a line in `~/.config/gotato/env`, under the provider's own variable, such as `ANTHROPIC_API_KEY=...`, and a developer may write that line by hand (an app opened from the Finder does not see a shell's variables). The file is read again for each prompt, so nothing restarts after an edit. `~/.config/gotato/models.json` is optional and names the default model, the models to offer and any provider of your own; [Configuration](../../docs/harness/specs/configuration.md) describes it.
