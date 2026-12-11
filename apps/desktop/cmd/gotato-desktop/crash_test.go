@@ -29,8 +29,9 @@ import (
 )
 
 // crashWait is how long the crash test waits for a step: a Daemon to start
-// or die, a tool call to start, a Run to end.
-const crashWait = 20 * time.Second
+// or die, a tool call to start, or the second Daemon to settle a crashed
+// Session after the 10-second heartbeat TTL lapses under parallel test load.
+const crashWait = 30 * time.Second
 
 // crashPoll is how often the crash test looks again.
 const crashPoll = 20 * time.Millisecond

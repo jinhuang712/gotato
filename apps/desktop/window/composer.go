@@ -134,6 +134,13 @@ func (a *App) composerCard() {
 			a.composer = ui.TextAreaBase(a.draft).Lines(1, composerLines).Placeholder(a.composerHint).OnTextKey(a.composerKey).
 				OnPaste(a.pasteInto(ui.Current().Clipboard())).TextRanges(a.draftChips)
 			a.composer.Key("composer").Style(chipFont, s.FontSize(sizeBody), s.LineHeight(composerLine), s.Padding(0, padControl, 0, padControl)).AutoFocus()
+			a.composer.OnKey(func(k ui.KeyEvent) bool {
+				if k.Key == ui.KeyPeriod && k.Mods == ui.Alt && !a.composer.Composing() && a.stoppable() {
+					a.send(contract.MessageInterrupt)
+					return true
+				}
+				return false
+			})
 		})
 		ui.Row().Style(s.Gap(gapTight / 2)).Children(func() {
 			if a.cfg.PickFiles != nil {

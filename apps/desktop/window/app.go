@@ -394,9 +394,10 @@ const (
 // shortcuts takes the keys that act on the conversation: Command+Down
 // jumps to its end, Command+F finds in it, and, once no panel is open to
 // close first, Escape takes back the pick of an earlier message, or stops the
-// Run in flight, and Option+period interrupts it with the composer's text. A key is taken only while it has something to do,
-// so that it reaches what else would take it. Option+period is no key of the
-// composer, since it types a character there.
+// Run in flight, and Option+period interrupts it with the composer's text (the
+// composer itself handles Option+period while it holds the focus). A key is
+// taken only while it has something to do, so that it reaches what else would
+// take it.
 func (a *App) shortcuts() {
 	ui.Show(func() bool { return a.pane() == paneBody && a.conv() != nil }, func() {
 		ui.Shortcut(ui.Cmd, ui.KeyDown, func() { a.conv().scrollToEnd() })

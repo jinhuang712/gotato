@@ -41,8 +41,11 @@ var providerNotes = map[string]string{
 	"openrouter":             "Every model with one key",
 }
 
-// askDraft is what Ask the agent writes in a new conversation's composer.
-const askDraft = "Help me connect a provider of models that Settings does not offer: "
+// modelsDraft is what Ask the agent writes in a new conversation's composer,
+// naming the models file and keeping API keys in Settings or the key file.
+func modelsDraft(file string) string {
+	return "Help me connect a provider or model in " + file + " (I will enter any API key in Settings or the key file, not here): "
+}
 
 // providerID is the key of a provider's row.
 func providerID(p contract.ProviderInfo) string { return p.ID }
@@ -294,10 +297,10 @@ func (a *App) askIcon(svg *ui.SVG) {
 }
 
 // askTheAgent opens a new conversation whose composer asks the Agent to
-// connect a provider the page does not offer.
+// connect a provider or model in the models file.
 func (a *App) askTheAgent() {
 	a.startNew()
-	a.draft.Set(askDraft)
+	a.draft.Set(modelsDraft(a.modelsFile()))
 }
 
 // withProvider is providers with info in place of the provider of its ID,

@@ -2,6 +2,7 @@ package harness
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -72,24 +73,29 @@ func (h *Harness) unsettle(id string) {
 }
 
 // settleLater settles the Session once its last holder lapses, or stops
-// with the Harness.
+// with the Harness. Transient read or write errors retry on subsequent ticks
+// rather than abandoning settlement.
 func (h *Harness) settleLater(id string) {
 	ticker := time.NewTicker(recoverRetry)
 	defer ticker.Stop()
 	for {
 		select {
 		case <-h.ctx.Done():
+			h.settleMu.Lock()
+			delete(h.waiting, id)
+			h.settleMu.Unlock()
 			return
 		case <-ticker.C:
 		}
 		h.settleMu.Lock()
 		done, err := h.settleNow(h.ctx, id)
-		if done || err != nil {
+		exit := done || errors.Is(err, record.ErrNotFound)
+		if exit {
 			h.settled[id] = done
 			delete(h.waiting, id)
 		}
 		h.settleMu.Unlock()
-		if done || err != nil {
+		if exit {
 			return
 		}
 	}

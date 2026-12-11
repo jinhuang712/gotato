@@ -40,7 +40,7 @@ A notice reaches a model that takes a system message in the middle of a conversa
 
 A Client is told that the background tasks changed also when one starts as another ends. Before, only a change in how many ran was told, so such a task did not show until the next change.
 
-A title the Agent reported is kept when the Daemon stops during the Run that reported it, where the Daemon started next listed the conversation under the first line of its prompt. After a Daemon was killed during such a Run, the title is stored when the conversation is first read.
+A title the Agent reported is kept when the Daemon stops during the Run that reported it, where the Daemon started next listed the conversation under the first line of its prompt. After a Daemon was killed during such a Run, the title is stored when the conversation is first read. Background settlement of a killed Daemon's Session now retries transient errors instead of dropping out.
 
 ---
 
@@ -67,6 +67,8 @@ Rules are read from `AGENTS.md` in `~/.config/gotato` and in the conversation's 
 A named Workspace binds several folders, and each of its conversations works in all of them and carries its rules and skills beside those of the folders. It is a folder under `~/.config/gotato/workspaces` with `workspace.json` (a name and a list of folders), `AGENTS.md` and `.gotato/skills`, which the Agent changes when asked. A Client lists and makes them with `GET` and `POST` on `/daemon/v1/workspaces`, changes or removes one with `POST` or `DELETE` on `/daemon/v1/workspaces/{id}`, and starts a conversation in one by the `dir` it is listed with. Removing one deletes no file.
 
 A person with a ChatGPT Plus or Pro plan signs in with ChatGPT instead of saving a key: the plan is the provider `chatgpt`, whose tokens are kept in `~/.config/gotato/chatgpt.json` and renewed when a Run needs them, and whose cost reads at the API's rates of the OpenAI model of the same name. A Client starts a sign-in with `POST /daemon/v1/providers/chatgpt/sign-in`, which answers the address to open, and reads how it went with `GET` on the same route.
+
+The fixed instruction now tells the Agent where `~/.config/gotato/models.json` and `~/.config/gotato/mcp.json` live and how they are structured, and reminds it to keep API keys in `~/.config/gotato/env` or Settings rather than in the conversation.
 
 ---
 

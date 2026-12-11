@@ -22,6 +22,27 @@ func TestEmptyLayersGiveTheFixedInstruction(t *testing.T) {
 	}
 }
 
+func TestInstructionDocumentsUserConfigurationFiles(t *testing.T) {
+	l := newLayout(t)
+	snap := current(t, l.registry(), l.workspace)
+	for _, want := range []string{
+		"~/.config/gotato/",
+		"models.json",
+		"anthropic-messages",
+		"openai-responses",
+		"openai-chat-completions",
+		"google-gemini",
+		"mcp.json",
+		"mcpServers",
+		"~/.config/gotato/env",
+		"Settings",
+	} {
+		if !strings.Contains(snap.Instruction, want) {
+			t.Errorf("instruction omits %q:\n%s", want, snap.Instruction)
+		}
+	}
+}
+
 func TestTheInstructionIsTheSameOnASecondBuild(t *testing.T) {
 	l := newLayout(t)
 	writeFile(t, filepath.Join(l.global, "AGENTS.md"), "g")
