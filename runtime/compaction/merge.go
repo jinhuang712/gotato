@@ -34,9 +34,6 @@ const (
 	MergeReasonPickFailed MergeReason = "pick_failed"
 )
 
-// minMergeSegments is the fewest Segments a merge replaces.
-const minMergeSegments = 2
-
 // mergeDigestName is the Recap name recorded for a merge whose Recap is the
 // digest built by code.
 const mergeDigestName = "digest"
@@ -58,7 +55,8 @@ type MergeResult struct {
 	Segment  int   `json:"segment,omitempty"`
 	Replaced []int `json:"replaced,omitempty"`
 	// Recap names what wrote the merged Recap: the writer, or "digest".
-	Recap      string        `json:"recap,omitempty"`
+	Recap string `json:"recap,omitempty"`
+	// RecapUsage is what the model call that wrote the merged Recap used.
 	RecapUsage *models.Usage `json:"recap_usage,omitempty"`
 	// TokensBefore and TokensAfter estimate the whole Context around the
 	// merge.
@@ -192,13 +190,9 @@ func (m merging) recap(ctx context.Context, replaced []core.Segment, result *Mer
 	}
 	message, writeErr := guardedCall2(ctx, writer.WriteMergeRecap, MergeRequest{Segments: replaced, Location: c.Location})
 	if ctxErr := ctx.Err(); ctxErr != nil {
-		store.Emit(core.CompactionFailed{Header: sessionHeader(store), Why: why, Cause: causeOf(ctxErr)})
-		return "", "", nil, ctxErr
+		return "", "", nil, failCompaction(store, why, ctxErr, usagePtr(message.Usage))
 	}
-	if message.Usage != (models.Usage{}) {
-		usage := message.Usage
-		result.RecapUsage = &usage
-	}
+	result.RecapUsage = usagePtr(message.Usage)
 	if writeErr == nil {
 		recap, writeErr = validateRecap(models.TextOf(message))
 	}
@@ -261,7 +255,7 @@ func (m merging) commit(result MergeResult, segments []core.Segment, count int, 
 // fail emits the compaction_failed Event of a merge and returns result
 // with the reason and the error text.
 func (m merging) fail(result MergeResult, reason MergeReason, cause models.ErrorCode, err error) MergeResult {
-	m.store.Emit(core.CompactionFailed{Header: sessionHeader(m.store), Why: m.why, Cause: cause})
+	m.store.Emit(core.CompactionFailed{Header: sessionHeader(m.store), Why: m.why, Cause: cause, RecapUsage: result.RecapUsage})
 	result.Reason, result.Error = reason, publicMergeError(reason, err)
 	return result
 }

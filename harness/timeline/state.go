@@ -251,6 +251,10 @@ func (s *State) runEnded(e core.RunEnded) bool {
 }
 
 func (s *State) contextBuilt(e core.ContextBuilt) bool {
+	// A request rebuilt after compaction or an overflow replaces the old one.
+	if t := s.openTurn(); t != nil {
+		t.Request = requestOf(e.Parts)
+	}
 	c := &s.context
 	c.PrefixStable = c.PrefixHash != "" && c.PrefixHash == e.PrefixHash
 	c.PrefixHash = e.PrefixHash
@@ -278,10 +282,12 @@ func (s *State) compactionEnded(e core.CompactionEnded) bool {
 	// History lists every compaction so far; a Checkpoint without it adds one.
 	s.context.Compactions = max(s.context.Compactions+1, len(e.History))
 	s.compactionSeen()
-	s.recapAsked(e)
 	item := &Item{Kind: ItemCompaction, At: e.Time, Compaction: e.Compaction}
-	if e.Compaction != nil && e.Compaction.Segment == s.closed.Number {
-		item.Text = segmentText(s.closed)
+	if e.Compaction != nil {
+		s.recapUsed(e.Running, e.Time, e.Compaction.RecapUsage, false, "")
+		if e.Compaction.Segment == s.closed.Number {
+			item.Text = segmentText(s.closed)
+		}
 	}
 	s.closed = core.Segment{}
 	s.add(item, "compaction:"+keyOf("", e.Number))

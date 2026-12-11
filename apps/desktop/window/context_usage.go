@@ -15,14 +15,17 @@ import (
 
 // The sizes of the usage table, in points.
 const (
-	// usageRowHeight is the height of one row of the table, and usageCell
-	// the width of one of its numbers.
-	usageRowHeight = 30
-	usageCell      = 78
+	// usageRowHeight is the height of one row. usageRequestWidth leaves room
+	// for the compaction labels in its first column.
+	usageRowHeight    = 30
+	usageRequestWidth = 146
 )
 
 // usageHeads are the heads of the usage table's columns, cost last.
-var usageHeads = []string{"Request", "Input", "Cache read", "Cache write", "Output", "First token", "Cost"}
+var usageHeads = []string{"Request", "Input", "Cache read", "Cache write", "Output", "First token", "Speed", "Cost"}
+
+// usageWidths leaves more room for the headings of the cache and timing columns.
+var usageWidths = [...]float32{46, 72, 74, 46, 70, 50, 54}
 
 // weightRegular is the weight of a row that does not stand out.
 const weightRegular = 400
@@ -45,14 +48,31 @@ func (a *App) usageSection(requests ui.Reader[[]timeline.TurnUsage]) {
 	cache := ui.NewMemo(func() string { return cacheLine(timeline.Sum(requests.Get())) })
 	ui.Show(func() bool { return len(requests.Get()) > 0 }, func() {
 		a.section("Usage", func() {
-			ui.Column().Style(s.Margin(gapTight, 0, 0, 0)).Dividers(s.Rule{Width: 1, Color: a.look.line}).Children(func() {
-				ui.For(func() []usageRow { return a.usageRows(requests.Get()) }, func(r usageRow) string { return r.key }, a.usageLine)
-			})
+			a.usageTable(requests)
 			ui.Show(func() bool { return cache.Get() != "" }, func() {
 				a.labelOf(cache.Get).Style(s.Margin(gapLoose, 0, 0, 0), s.FontFeatures("tnum"))
 			})
 		})
 	})
+}
+
+// usageTable scrolls sideways if the pane is narrower than its columns.
+func (a *App) usageTable(requests ui.Reader[[]timeline.TurnUsage]) {
+	rows := ui.NewMemoFunc(func() []usageRow { return a.usageRows(requests.Get()) }, nil)
+	ui.ScrollView().Style(s.Overflow(s.ScrollX), s.Margin(gapTight, 0, 0, 0)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.MinWidth(func() float32 { return usageWidth(len(rows.Get()[0].cells)) })).
+			Dividers(s.Rule{Width: 1, Color: a.look.line}).Children(func() {
+			ui.For(rows, func(r usageRow) string { return r.key }, a.usageLine)
+		})
+	})
+}
+
+func usageWidth(columns int) float32 {
+	wide := float32(usageRequestWidth)
+	for _, cell := range usageWidths[:columns-1] {
+		wide += cell + gapTight
+	}
+	return wide
 }
 
 // usageRow is one row of the usage table: its key, its cells, and the color
@@ -74,15 +94,39 @@ func (a *App) usageRows(requests []timeline.TurnUsage) []usageRow {
 	}
 	rows := []usageRow{{key: "usage-head", cells: heads, color: a.look.muted, weight: weightRegular}}
 	for i, t := range requests {
-		key, name := "turn-"+strconv.Itoa(t.Number), strconv.Itoa(t.Number)
-		if t.Number == 0 {
-			key, name = "recap-"+strconv.Itoa(i), compactionRow
-		}
-		cells := append(rowCells(name, t.Usage, firstToken(t.FirstToken)), costs[i]...)
-		rows = append(rows, usageRow{key: key, cells: cells, color: a.look.text, weight: weightRegular})
+		rows = append(rows, a.requestRow(i, t, costs[i]))
 	}
-	total := append(rowCells("Total", timeline.Sum(requests), ""), totalCost...)
+	average, _ := timeline.AverageSpeed(requests)
+	total := append(rowCells("Total", timeline.Sum(requests), "", usageSpeed(average)), totalCost...)
 	return append(rows, usageRow{key: "usage-total", cells: total, color: a.look.text, weight: weightMedium})
+}
+
+func (a *App) requestRow(i int, t timeline.TurnUsage, cost []string) usageRow {
+	name := strconv.Itoa(t.Number)
+	key, ink := "turn-"+name, a.look.text
+	if t.Number == 0 {
+		key, name = "recap-"+strconv.Itoa(i), compactionRow
+		if t.Failed {
+			name, ink = failedCompactionName(t.Cause), a.look.warn
+		}
+	}
+	rate, _ := timeline.Speed(t)
+	cells := append(rowCells(name, t.Usage, firstToken(t.FirstToken), usageSpeed(rate)), cost...)
+	return usageRow{key: key, cells: cells, color: ink, weight: weightRegular}
+}
+
+func failedCompactionName(cause models.ErrorCode) string {
+	if cause == models.CodeCanceled {
+		return compactionRow + " (canceled)"
+	}
+	return compactionRow + " (failed)"
+}
+
+func usageSpeed(rate float64) string {
+	if rate <= 0 {
+		return ""
+	}
+	return smallSpeedNumber(speedReading{Latest: rate}) + " t/s"
 }
 
 // costCells are the cost cell of each request and of the totals, and
@@ -111,9 +155,9 @@ func (a *App) costCells(turns []timeline.TurnUsage) (rows [][]string, total []st
 }
 
 // rowCells are the cells of a row before its cost: its name, the 4 counts
-// of tokens and the first token.
-func rowCells(name string, u models.Usage, firstToken string) []string {
-	return append(append([]string{name}, usageNumbers(u)...), firstToken)
+// of tokens, the first token and throughput.
+func rowCells(name string, u models.Usage, firstToken, speed string) []string {
+	return append(append([]string{name}, usageNumbers(u)...), firstToken, speed)
 }
 
 // firstToken writes the time to the first piece of a reply. Unlike
@@ -144,8 +188,8 @@ func usageNumbers(u models.Usage) []string {
 func (a *App) usageLine(r usageRow) {
 	ui.Row().Key(r.key).Style(s.Height(usageRowHeight), s.Gap(gapTight), s.FontWeight(s.Weight(r.weight))).Children(func() {
 		ui.Text(r.cells[0]).Style(s.FontSize(sizeUI), s.FontFeatures("tnum"), s.TextColor(r.color), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-		for _, text := range r.cells[1:] {
-			a.cell(text, usageCell, r.color)
+		for i, text := range r.cells[1:] {
+			a.cell(text, usageWidths[i], r.color)
 		}
 	})
 }

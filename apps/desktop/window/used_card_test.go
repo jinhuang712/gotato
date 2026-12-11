@@ -66,30 +66,29 @@ func TestUsedCardDetails(t *testing.T) {
 	}
 }
 
-// A click on the cost or the cache opens the large card and, under a hairline,
-// Open Context, which leaves for the Context view.
-func TestCostAndCacheDetails(t *testing.T) {
-	for _, c := range []struct{ label, says string }{{"Cost card", "Web"}, {"Cache card", "Last miss"}} {
+// The measurement cards open their details and a link to the Context view.
+func TestMeasurementCardDetails(t *testing.T) {
+	for _, c := range []struct{ name, says string }{{cardCost, "Web"}, {cardCache, "Last miss"}, {cardSpeed, "Peak"}} {
 		for _, place := range cardPlaces {
 			r := usageRig(t)
-			r.putCard(cardCost, place, cardSmall)
-			r.putCard(cardCache, place, cardSmall)
+			r.putCard(c.name, place, cardSmall)
+			label := usageLabels[c.name]
 			if r.shows(c.says) {
-				t.Fatalf("%s shows %q small: %q", c.label, c.says, r.tt.Texts())
+				t.Fatalf("%s shows %q small: %q", label, c.says, r.tt.Texts())
 			}
-			if err := r.tt.Click(c.label); err != nil {
+			if err := r.tt.Click(label); err != nil {
 				t.Fatalf("%v: %q", err, r.tt.Texts())
 			}
 			settle(r.tt)
 			if !r.shows(c.says) || !r.shows("Open Context") || r.shows("Compact now") {
-				t.Errorf("%s, %s: the details show %q", c.label, place, r.tt.Texts())
+				t.Errorf("%s, %s: the details show %q", label, place, r.tt.Texts())
 			}
 			if err := r.tt.Click("Open Context"); err != nil {
 				t.Fatal(err)
 			}
 			settle(r.tt)
 			if !r.app.showsContext() {
-				t.Errorf("%s, %s: Open Context did not open the Context view", c.label, place)
+				t.Errorf("%s, %s: Open Context did not open the Context view", label, place)
 			}
 		}
 	}

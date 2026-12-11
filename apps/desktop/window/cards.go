@@ -40,7 +40,7 @@ var (
 
 // The cards: the model's Context, the Agent's progress, the files the
 // conversation changed, its background tasks, what it cost, how the prompt
-// cache did, and the files, extensions and sources it used.
+// cache did, how fast the model replied, and the files, extensions and sources it used.
 const (
 	cardContext    = "context"
 	cardProgress   = "progress"
@@ -48,17 +48,18 @@ const (
 	cardTasks      = "tasks"
 	cardCost       = "cost"
 	cardCache      = "cache"
+	cardSpeed      = "speed"
 	cardFiles      = "files"
 	cardExtensions = "extensions"
 	cardSources    = "sources"
 )
 
 // cardNames are the cards, in the order they stand in.
-var cardNames = []string{cardContext, cardProgress, cardChanged, cardTasks, cardCost, cardCache, cardFiles, cardExtensions, cardSources}
+var cardNames = []string{cardContext, cardProgress, cardChanged, cardTasks, cardCost, cardCache, cardSpeed, cardFiles, cardExtensions, cardSources}
 
 // usageCards are the cards of what the conversation cost and used. They start
 // small, so that they stand two to a row.
-var usageCards = []string{cardCost, cardCache, cardFiles, cardExtensions, cardSources}
+var usageCards = []string{cardCost, cardCache, cardSpeed, cardFiles, cardExtensions, cardSources}
 
 // The measures of a card, in points.
 const (
@@ -176,6 +177,8 @@ func (a *App) face(cv *conversation, card CardPref) cardFace {
 		return a.costCard(card)
 	case cardCache:
 		return a.cacheCard(card)
+	case cardSpeed:
+		return a.speedCard(card)
 	case cardFiles, cardExtensions, cardSources:
 		return a.listedCard(card)
 	default:
@@ -389,7 +392,7 @@ func (a *App) cardFigure(title, figure, of string, ink s.Color) {
 	a.cardTitle(title, func() string { return "" }, a.look.muted)
 	ui.Spacer()
 	ui.Row().Style(s.Gap(gapTight), s.NoShrink(true), s.Align(s.Baseline)).Children(func() {
-		ui.Text(figure).Style(s.FontSize(sizeCardFigure), s.FontWeight(s.Weight(weightMedium)), s.LetterSpacing(trackFigure), s.TextColor(ink), s.SingleLine(true))
+		ui.Text(figure).Style(s.FontSize(sizeCardFigure), s.FontWeight(s.Weight(weightMedium)), s.LetterSpacing(trackFigure), s.TextColor(ink), s.SingleLine(true), s.FontFeatures("tnum"))
 		ui.Text(of).Style(s.FontSize(sizeUI), s.TextColor(a.look.muted), s.SingleLine(true), s.MinWidth(0))
 	})
 }

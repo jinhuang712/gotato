@@ -15,6 +15,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // The size of the offscreen window of a test, and how long a test waits for
@@ -42,11 +43,14 @@ type fakeDaemon struct {
 	forks     []contract.Fork
 	listed    []contract.SessionInfo
 	// found answers every search, and searched holds what each looked for.
-	found    []contract.SessionFound
-	searched []contract.SearchQuery
-	compacts int
-	stopped  []string
-	tasks    []contract.TaskInfo
+	found         []contract.SessionFound
+	searched      []contract.SearchQuery
+	compacts      int
+	inspected     []string
+	contextReport record.Report
+	contextErr    error
+	stopped       []string
+	tasks         []contract.TaskInfo
 	// sizes answers SoftCeilings, sizeAsks holds whether each call asked for a
 	// suggestion, and stated what SetSoftCeiling was given.
 	sizes    contract.SoftCeilings
@@ -162,6 +166,13 @@ func (d *fakeDaemon) Compact(context.Context, string) error {
 	defer d.mu.Unlock()
 	d.compacts++
 	return nil
+}
+
+func (d *fakeDaemon) Context(_ context.Context, session string) (record.Report, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.inspected = append(d.inspected, session)
+	return d.contextReport, d.contextErr
 }
 
 func (d *fakeDaemon) Tasks(context.Context) ([]contract.TaskInfo, error) {

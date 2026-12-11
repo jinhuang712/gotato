@@ -10,7 +10,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// usage is what the cards of the cost, the cache and what the conversation used
+// usage is what the cards of the cost, cache, speed and what the conversation used
 // read of the open conversation. Each is a memo, so that a card reads its
 // numbers again only as they change, and a nil one says the card has nothing to
 // show.
@@ -18,6 +18,7 @@ type usage struct {
 	requests *ui.Memo[[]timeline.TurnUsage]
 	cost     *ui.Memo[*costSummary]
 	cache    *ui.Memo[*cacheSummary]
+	speed    *ui.Memo[*speedSummary]
 	// ends, kinds, facts and curve are the parts of the cache that the card
 	// shows apart, so that the countdown, which changes each minute, remakes
 	// only itself.
@@ -26,6 +27,8 @@ type usage struct {
 	facts *ui.Memo[cacheFact]
 	curve *ui.Memo[[]cacheShares]
 	rate  *ui.Memo[float64]
+	// speedCurve follows completed replies independently of the live estimate.
+	speedCurve *ui.Memo[[]speedPoint]
 	// files, extensions and sources are what the conversation used.
 	files, extensions, sources *ui.Memo[*usedCard]
 	// tick moves on as the countdown of the cache changes its text.
@@ -70,6 +73,7 @@ func (a *App) followUsage() {
 	}, samePtr[costSummary])
 	u.cache = ui.NewMemoFunc(a.cacheNow, samePtr[cacheSummary])
 	a.followCache()
+	a.followSpeed()
 	ledger := ui.NewMemoFunc(func() timeline.Ledger {
 		if cv := a.conv(); cv != nil {
 			return cv.state().Ledger()
@@ -141,6 +145,8 @@ func (u *usage) holds(name string) bool {
 		return u.cost.Get() != nil
 	case cardCache:
 		return u.cache.Get() != nil
+	case cardSpeed:
+		return u.speed.Get() != nil
 	default:
 		return u.listed(name).Get() != nil
 	}

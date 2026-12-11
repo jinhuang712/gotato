@@ -6,6 +6,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // Backend is the Daemon as the window sees it. Every call goes over the
@@ -72,6 +73,8 @@ type Backend interface {
 	MCPServers(ctx context.Context) (contract.MCPServerList, error)
 	ChangeMCPServer(ctx context.Context, name string, c contract.ChangeMCPServer) (contract.MCPServerInfo, error)
 	CheckMCPServer(ctx context.Context, name string) (contract.MCPServerInfo, error)
+	// Context reports the request the conversation would send next.
+	Context(ctx context.Context, session string) (record.Report, error)
 	// Compact compacts a conversation's history now.
 	Compact(ctx context.Context, session string) error
 	// Tasks lists the background tasks, newest first.

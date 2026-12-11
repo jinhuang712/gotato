@@ -27,8 +27,8 @@ const (
 	tableColumns = 3
 )
 
-// tableRow is one line of a table in a card: a mark, a name, and at its end a
-// share and a value, either of which may be empty.
+// tableRow is one line of a table in a card: an optional mark, a name, and at
+// its end a share and a value, either of which may be empty.
 type tableRow struct {
 	mark         func()
 	name         string
@@ -118,7 +118,9 @@ func (a *App) table(t tableLook, over float32, rows []tableRow) {
 // tableCell builds one row of a table.
 func (a *App) tableCell(t tableLook, r tableRow) {
 	ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(tableGap)).Children(func() {
-		r.mark()
+		if r.mark != nil {
+			r.mark()
+		}
 		ui.Text(r.name).Style(s.FontSize(t.size), s.TextColor(a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(textWidth(r.name, t.size)))
 		a.tableFigure(r.share, t.share, t.size, a.look.muted)
 		a.tableFigure(r.value, t.value, t.size, a.look.text)

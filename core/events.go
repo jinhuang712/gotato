@@ -670,6 +670,9 @@ type CompactionFailed struct {
 	Header
 	Why   CompactionWhy    `json:"why"`
 	Cause models.ErrorCode `json:"cause,omitempty"`
+	// RecapUsage is what the model call that wrote the Recap used before the
+	// compaction failed or was canceled, if the provider reported any.
+	RecapUsage *models.Usage `json:"recap_usage,omitempty"`
 }
 
 // SessionUnloaded is published when the Session leaves this Instance's memory,

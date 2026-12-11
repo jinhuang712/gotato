@@ -18,8 +18,8 @@ const (
 	layerLog        = 3 // what reads a Record's log back: its epoch, its committed Messages, its spilled results
 	layerFoundation = 4 // the Context: tokens, and how a Segment's text is written
 	layerSegments   = 5 // what builds or reads back one Segment or Recap
-	layerDecisions  = 6 // what compaction decides: the policy, the Compactor and its default parts, the merge
-	layerCompact    = 7 // Compact, which runs the decisions
+	layerDecisions  = 6 // what compaction decides: the policy, the Compactor and its default parts
+	layerCompact    = 7 // Compact and merge, which run the decisions
 	layerAuto       = 8 // AutoCompact, the TurnPreparer on top of Compact
 )
 
@@ -57,9 +57,9 @@ var fileLayer = map[string]int{
 	"compact_parts.go":  layerDecisions,
 	"compact_policy.go": layerDecisions,
 	"compactor.go":      layerDecisions,
-	"merge.go":          layerDecisions,
 	// orchestration
 	"compact.go":      layerCompact,
+	"merge.go":        layerCompact,
 	"auto_compact.go": layerAuto,
 }
 

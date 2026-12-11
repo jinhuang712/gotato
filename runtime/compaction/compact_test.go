@@ -84,6 +84,73 @@ func TestACompactionWhoseWriteFailsIsDropped(t *testing.T) {
 	}
 }
 
+type reportingRecap struct {
+	numberedRecap
+	usage  models.Usage
+	cancel context.CancelFunc
+}
+
+// WriteRecap reports usage even if the caller has canceled.
+func (r reportingRecap) WriteRecap(ctx context.Context, _ compaction.RecapRequest) (models.Message, error) {
+	reply := models.AssistantMessage(goodRecap)
+	reply.Usage = r.usage
+	if r.cancel != nil {
+		r.cancel()
+	}
+	return reply, ctx.Err()
+}
+
+func assertFailedRecapUsage(t *testing.T, events []core.Event, why core.CompactionWhy, cause models.ErrorCode, usage models.Usage) {
+	t.Helper()
+	if len(events) != 2 || events[0].Kind() != core.EventKindCompactionStarted {
+		t.Fatalf("events = %+v, want compaction_started then compaction_failed", events)
+	}
+	failed, ok := events[1].(core.CompactionFailed)
+	if !ok || failed.Why != why || failed.Cause != cause {
+		t.Fatalf("failure event = %+v, want why %q and cause %q", events[1], why, cause)
+	}
+	if failed.RecapUsage == nil || *failed.RecapUsage != usage {
+		t.Errorf("failure usage = %+v, want %+v", failed.RecapUsage, usage)
+	}
+}
+
+// TestCompactionFailureKeepsRecapUsage covers failures after the writer reports usage.
+func TestCompactionFailureKeepsRecapUsage(t *testing.T) {
+	usage := models.Usage{InputTokens: 50, OutputTokens: 10, TotalTokens: 60, CacheReadTokens: 25}
+	brokenBuilder := buildFunc(func([]models.Message, compaction.SegmentInfo) (core.Segment, error) {
+		return core.Segment{}, fmt.Errorf("cannot build segment")
+	})
+	for _, tc := range []struct {
+		name       string
+		cancel     bool
+		builder    compaction.Builder
+		closeFails bool
+		cause      models.ErrorCode
+	}{
+		{name: "writer cancels", cancel: true, cause: models.CodeCanceled},
+		{name: "builder fails", builder: brokenBuilder, cause: models.CodeExtensionFailure},
+		{name: "store fails", closeFails: true, cause: models.CodeStoreFailure},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := conversation(t)
+			before := len(rec.Events())
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			writer := reportingRecap{usage: usage}
+			if tc.cancel {
+				writer.cancel = cancel
+			}
+			store := faultyStore{SegmentStore: rec, closeFails: tc.closeFails}
+			c := compaction.Compactor{Recap: writer, Builder: tc.builder}
+			result, err := compaction.Compact(ctx, store, c, compaction.CompactConfig{KeepMessages: 2})
+			if err == nil || result.Replaced || len(rec.Segments()) != 0 || rec.Len() != 4 {
+				t.Fatalf("Compact = %+v, %v, with %d segments and %d messages", result, err, len(rec.Segments()), rec.Len())
+			}
+			assertFailedRecapUsage(t, rec.Events()[before:], core.CompactionWhyOnDemand, tc.cause, usage)
+		})
+	}
+}
+
 // runOnce runs one prompt on record with auto installed and a model that
 // answers "still here".
 func runOnce(t *testing.T, rec *record.Record, auto *compaction.AutoCompactor) (core.RunResult, *testkit.FakeModel, error) {

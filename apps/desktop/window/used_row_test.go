@@ -95,6 +95,8 @@ func TestASkillTakesNoClick(t *testing.T) {
 // address in its menu, and a search Copy.
 func TestAClickOnASource(t *testing.T) {
 	r := usedRig(t, cardSources)
+	r.tt.Scroll(ui.Point{X: snapWidth + overviewWidth/2, Y: snapHeight / 2}, 0, 120)
+	settle(r.tt)
 	for _, label := range []string{"Invoice rules, web pages", "Old files, web pages", "tax codes, searches"} {
 		if err := r.tt.Click(label); err != nil {
 			t.Fatalf("%v: %q", err, r.tt.Texts())

@@ -63,6 +63,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Added: `read_segment` with `find` searches the Segments and names the ref of each line it finds, and `ref.Calls` and `Ref.Group` are the third kind of ref.
 - Changed: The ask for a Recap says that a reply which calls a tool is thrown away, and its output limit is the model's own when that is above 8,192 tokens; a real model called a tool in place of the Recap, or used the limit up with its reasoning.
 - Changed: With no `WarmPolicy.TTL` set, an idle Session stays in memory as long as the model's `CacheRetention`, when that is at least twice the idle lead, and is compacted the lead before its end; it stayed 60 minutes, which a retention of 24 hours now makes 24 hours, so a service that wants 60 sets it.
+- Added: `CompactionFailed.RecapUsage` preserves provider-reported Recap model usage when a compaction or segment merge is canceled or fails to commit, so clients still count tokens paid for.
 
 <a id="runtime-changelog-go"></a>
 ### Go

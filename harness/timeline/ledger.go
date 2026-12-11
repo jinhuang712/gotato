@@ -25,11 +25,14 @@ type TurnUsage struct {
 	// end of a reply that is only tool calls, which streams no delta. Zero
 	// is not known.
 	FirstToken time.Duration `json:"first_token_ns,omitempty"`
+	// ReplyElapsed is the time from ReplyStarted to ReplyEnded, excluding tools.
+	// Zero is not known.
+	ReplyElapsed time.Duration `json:"reply_elapsed_ns,omitempty"`
 	// Elapsed is how long the whole Turn took, tools included.
 	Elapsed time.Duration `json:"elapsed_ns,omitempty"`
 	// StartedAt is when the model call last started (reply_started), so a
 	// retried call counts from its last start; for the request of a
-	// compaction it is when the compaction ended. Zero is not known.
+	// compaction it is when the compaction ended or failed. Zero is not known.
 	StartedAt time.Time `json:"started_at,omitzero"`
 	// Compacted says a compaction ended since the Turn before, whether or not
 	// a model wrote its Recap. It is false on the request of a compaction.
@@ -38,6 +41,24 @@ type TurnUsage struct {
 	// written before the parts of a request were kept has none. The value is
 	// never changed once set, so rows compare by it.
 	Request *RequestTokens `json:"request,omitempty"`
+	// Failed reports whether this row is for a failed or canceled compaction request.
+	Failed bool `json:"failed,omitempty"`
+	// Cause is the failure code when Failed is true.
+	Cause models.ErrorCode `json:"cause,omitempty"`
+}
+
+// LiveSpeed captures streaming timing for the reply currently in flight.
+type LiveSpeed struct {
+	// Active reports whether a reply is in flight.
+	Active bool
+	// FirstToken is the time from ReplyStarted to the first output, if known.
+	FirstToken time.Duration
+	// FirstAt is the time of the first nonempty text or reasoning delta.
+	FirstAt time.Time
+	// LastAt is the time of the latest nonempty text or reasoning delta.
+	LastAt time.Time
+	// Bytes counts the text and reasoning bytes received in live deltas.
+	Bytes int
 }
 
 // RequestTokens is a request's estimated tokens, as its context_built Event
@@ -85,7 +106,11 @@ type turnClock struct {
 	// says its first output came.
 	replyAt time.Time
 	heard   bool
+	live    LiveSpeed
 }
+
+// LiveSpeed returns the streaming timing of the reply in flight.
+func (s *State) LiveSpeed() LiveSpeed { return s.clock.live }
 
 // Turns returns one row per Turn, oldest first.
 func (s *State) Turns() []TurnUsage {
@@ -104,36 +129,45 @@ func (s *State) applyTurns(e core.Event) bool {
 		s.turns++
 		s.requests = append(s.requests, TurnUsage{Number: s.turns, Run: e.RunID, Turn: e.Turn, Compacted: s.compacted})
 		s.compacted = false
-	case core.ContextBuilt:
-		// A request built again in the Turn, after a compaction or a refusal as
-		// too long, replaces the one before it.
-		if t := s.openTurn(); t != nil {
-			t.Request = requestOf(e.Parts)
-		}
 	case core.ReplyStarted:
-		// A retried call starts again: the first token is timed from it.
-		s.clock.replyAt, s.clock.heard = e.Time, false
-		if t := s.openTurn(); t != nil {
-			t.StartedAt = e.Time
-		}
+		s.clock.startReply(s.openTurn(), e.Time)
 	case core.TextDelta, core.ReasoningDelta, core.ReplyPartKept:
-		s.heard(e.Head().Time)
+		s.clock.piece(s.openTurn(), e)
 	case core.ReplyEnded:
 		s.answered(e.Model)
-		if onlyCalls(e.Message) {
-			s.heard(e.Time)
-		}
+		s.clock.finishReply(s.openTurn(), e)
+	case core.ReplyCutOff:
+		s.clock.live = LiveSpeed{}
+	case core.CompactionFailed:
+		s.recapUsed(compactionRun(e.RunID, s.run), e.Time, e.RecapUsage, true, e.Cause)
 	case core.TurnEnded:
 		if t := s.openTurn(); t != nil {
 			t.Usage, t.Elapsed = e.Usage, elapsedMS(e.ElapsedMS)
 		}
-		s.clock.open = -1
+		s.clock = turnClock{open: -1}
 	case core.RunEnded:
-		s.clock.open = -1
+		s.clock = turnClock{open: -1}
 	default:
 		return false
 	}
 	return true
+}
+
+func compactionRun(runID models.RunID, run Run) models.RunID {
+	// [CONTRACT] the compactor can emit a Session-scoped event during a Run.
+	if runID == "" && run.Running {
+		return run.ID
+	}
+	return runID
+}
+
+func (c *turnClock) startReply(t *TurnUsage, at time.Time) {
+	// A retried call starts its timing again.
+	c.replyAt, c.heard = at, false
+	c.live = LiveSpeed{Active: true}
+	if t != nil {
+		t.StartedAt, t.FirstToken, t.ReplyElapsed = at, 0, 0
+	}
 }
 
 // answered names the model that answered the Turn in flight. The requests of
@@ -144,8 +178,14 @@ func (s *State) answered(model string) {
 		return
 	}
 	t.Model = model
-	for i := s.clock.open - 1; i >= 0 && s.requests[i].Number == 0 && s.requests[i].Run == t.Run; i-- {
-		s.requests[i].Model = model
+	for i := s.clock.open - 1; i >= 0; i-- {
+		row := &s.requests[i]
+		if row.Run != t.Run || (row.Number != 0 && row.Model != "") {
+			break
+		}
+		if row.Number == 0 {
+			row.Model = model
+		}
 	}
 }
 
@@ -165,37 +205,73 @@ func (s *State) compactionSeen() {
 	s.compacted = true
 }
 
-// recapAsked adds the request that wrote the Recap of a compaction, if a
-// model wrote it. A compaction in a Turn comes before the Turn's own request.
-// Its model is that of the last Turn answered, until the Turn it was made for
-// names its own.
-func (s *State) recapAsked(e core.CompactionEnded) {
-	if e.Compaction == nil || e.Compaction.RecapUsage == nil {
+// recapUsed adds a compaction's reported usage before the open Turn, if any.
+// The last known model is used until a reply in the Run names its model.
+func (s *State) recapUsed(run models.RunID, at time.Time, usage *models.Usage, failed bool, cause models.ErrorCode) {
+	if usage == nil {
 		return
 	}
-	row := TurnUsage{Run: e.Running, Usage: *e.Compaction.RecapUsage, StartedAt: e.Time}
+	row := TurnUsage{Run: run, Usage: *usage, StartedAt: at, Failed: failed, Cause: cause}
 	for _, t := range slices.Backward(s.requests) {
 		if t.Model != "" {
 			row.Model = t.Model
 			break
 		}
 	}
-	at := len(s.requests)
-	if s.openTurn() != nil {
-		at = s.clock.open
-		s.clock.open++
-	}
-	s.requests = slices.Insert(s.requests, at, row)
-}
-
-// heard times the first output of the model call in flight.
-func (s *State) heard(at time.Time) {
-	t := s.openTurn()
-	if t == nil || s.clock.heard || s.clock.replyAt.IsZero() {
+	if s.openTurn() == nil {
+		s.requests = append(s.requests, row)
 		return
 	}
-	s.clock.heard = true
-	t.FirstToken = at.Sub(s.clock.replyAt)
+	s.requests = slices.Insert(s.requests, s.clock.open, row)
+	s.clock.open++
+}
+
+func (c *turnClock) piece(t *TurnUsage, e core.Event) {
+	switch e := e.(type) {
+	case core.TextDelta:
+		c.streamed(t, e.Time, len(e.Text))
+	case core.ReasoningDelta:
+		c.streamed(t, e.Time, len(e.Text))
+	case core.ReplyPartKept:
+		c.hear(t, e.Time)
+	}
+}
+
+func (c *turnClock) streamed(t *TurnUsage, at time.Time, bytes int) {
+	if bytes == 0 {
+		return
+	}
+	c.hear(t, at)
+	if !c.live.Active {
+		return
+	}
+	c.live.Bytes += bytes
+	if c.live.FirstAt.IsZero() {
+		c.live.FirstAt = at
+	}
+	c.live.LastAt = at
+	if t != nil {
+		c.live.FirstToken = t.FirstToken
+	}
+}
+
+func (c *turnClock) finishReply(t *TurnUsage, e core.ReplyEnded) {
+	c.live = LiveSpeed{}
+	if onlyCalls(e.Message) {
+		c.hear(t, e.Time)
+	}
+	if t != nil && !c.replyAt.IsZero() && e.Time.After(c.replyAt) {
+		t.ReplyElapsed = e.Time.Sub(c.replyAt)
+	}
+}
+
+// hear times the first output of the model call in flight.
+func (c *turnClock) hear(t *TurnUsage, at time.Time) {
+	if t == nil || c.heard || c.replyAt.IsZero() {
+		return
+	}
+	c.heard = true
+	t.FirstToken = at.Sub(c.replyAt)
 }
 
 // onlyCalls reports whether a reply is tool calls with no text or
@@ -219,6 +295,39 @@ func Sum(turns []TurnUsage) models.Usage {
 		total = addUsage(total, t.Usage)
 	}
 	return total
+}
+
+// DecodeDuration returns the reply time after the first token when known,
+// or the full reply time when only that can be used.
+func DecodeDuration(t TurnUsage) time.Duration {
+	if t.FirstToken > 0 && t.ReplyElapsed > t.FirstToken {
+		return t.ReplyElapsed - t.FirstToken
+	}
+	return max(t.ReplyElapsed, 0)
+}
+
+// Speed returns output tokens per second when both output and timing are known.
+func Speed(t TurnUsage) (float64, bool) {
+	if d := DecodeDuration(t); t.Usage.OutputTokens > 0 && d > 0 {
+		return float64(t.Usage.OutputTokens) / d.Seconds(), true
+	}
+	return 0, false
+}
+
+// AverageSpeed returns output tokens per second over requests with known speeds.
+func AverageSpeed(turns []TurnUsage) (float64, bool) {
+	var totalOut uint64
+	var totalDur time.Duration
+	for _, t := range turns {
+		if d := DecodeDuration(t); t.Usage.OutputTokens > 0 && d > 0 {
+			totalOut += t.Usage.OutputTokens
+			totalDur += d
+		}
+	}
+	if totalDur > 0 {
+		return float64(totalOut) / totalDur.Seconds(), true
+	}
+	return 0, false
 }
 
 // CacheRate is the share of the prompt tokens of u read from the prompt

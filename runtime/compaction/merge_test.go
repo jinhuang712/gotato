@@ -403,6 +403,7 @@ func TestAMergeWhoseRecapFailsMergesNothing(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := segmentsFixture(t, 4, numberedRecap{})
+			beforeEvents := len(f.rec.Events())
 			beforeMessages, beforeSegments := bytesOf(t, f.rec.Messages()), len(f.rec.Segments())
 			result, err := mergeOldest(f.ctx, f.rec, mergeConfig{BudgetTokens: 1, Recap: compaction.ModelRecap{Model: testkit.NewFakeModel(script)}})
 			if err != nil || result.Merged || result.Reason != compaction.MergeReasonRecapFailed || result.Error == "" {
@@ -414,16 +415,47 @@ func TestAMergeWhoseRecapFailsMergesNothing(t *testing.T) {
 			if bytesOf(t, f.rec.Messages()) != beforeMessages || len(f.rec.Segments()) != beforeSegments {
 				t.Error("a failed merge changed the Context")
 			}
-			events := f.rec.Events()
-			var failed *core.CompactionFailed
-			for _, event := range events {
-				if e, ok := event.(core.CompactionFailed); ok {
-					failed = &e
-				}
+			assertFailedRecapUsage(t, f.rec.Events()[beforeEvents:], core.CompactionWhyPastBudget, models.CodeModelProtocolFailure, usage)
+		})
+	}
+}
+
+// WriteMergeRecap reports usage even if the caller has canceled.
+func (r reportingRecap) WriteMergeRecap(ctx context.Context, _ compaction.MergeRequest) (models.Message, error) {
+	return r.WriteRecap(ctx, compaction.RecapRequest{})
+}
+
+// TestMergeFailureKeepsRecapUsage covers cancellation and a refused store write.
+func TestMergeFailureKeepsRecapUsage(t *testing.T) {
+	usage := models.Usage{InputTokens: 50, OutputTokens: 10, TotalTokens: 60}
+	for _, tc := range []struct {
+		name   string
+		cancel bool
+		cause  models.ErrorCode
+		reason compaction.MergeReason
+		err    error
+	}{
+		{name: "writer cancels", cancel: true, cause: models.CodeCanceled, err: context.Canceled},
+		{name: "store fails", cause: models.CodeStoreFailure, reason: compaction.MergeReasonWriteFailed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := threeSegments(t)
+			before, events := bytesOf(t, rec.Messages()), len(rec.Events())
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			writer := reportingRecap{usage: usage}
+			if tc.cancel {
+				writer.cancel = cancel
 			}
-			if failed == nil || failed.Why != core.CompactionWhyPastBudget || failed.Cause != models.CodeModelProtocolFailure {
-				t.Errorf("failure Event = %+v", failed)
+			store := faultyStore{SegmentStore: rec, mergeFails: !tc.cancel}
+			result, err := compaction.MergeOldest(ctx, store, compaction.Compactor{Recap: writer}, 1, "")
+			if !errors.Is(err, tc.err) || result.Merged || result.Reason != tc.reason {
+				t.Fatalf("MergeOldest = %+v, %v, want reason %q and error %v", result, err, tc.reason, tc.err)
 			}
+			if len(rec.Segments()) != 3 || bytesOf(t, rec.Messages()) != before {
+				t.Fatal("the failed merge changed the Context")
+			}
+			assertFailedRecapUsage(t, rec.Events()[events:], core.CompactionWhyPastBudget, tc.cause, usage)
 		})
 	}
 }

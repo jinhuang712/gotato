@@ -69,6 +69,9 @@ func (t TailBudget) Cut(stretch []models.Message, info CutInfo) int {
 // shortens the Context.
 type OldestToHalf struct{}
 
+// minMergeSegments is the fewest Segments a merge replaces.
+const minMergeSegments = 2
+
 // Pick implements Picker.
 func (OldestToHalf) Pick(segments []core.Segment, budgetTokens int) int {
 	if len(segments) < minMergeSegments {
@@ -84,7 +87,7 @@ func (OldestToHalf) Pick(segments []core.Segment, budgetTokens int) int {
 		return 0
 	}
 	count, left := len(segments), 0
-	for count > 2 && left+sizes[count-1] <= budgetTokens/2 {
+	for count > minMergeSegments && left+sizes[count-1] <= budgetTokens/2 {
 		count--
 		left += sizes[count]
 	}

@@ -50,7 +50,7 @@ func TestFitLine(t *testing.T) {
 func TestLayoutHoldsEveryCard(t *testing.T) {
 	moved := CardPref{Name: cardProgress, Place: placeSidebar, Size: cardSmall}
 	want := []CardPref{{Name: cardContext, Place: placeSidebar, Size: cardLarge}, moved, {Name: cardChanged, Place: placeSidebar, Size: cardLarge}, {Name: cardTasks, Place: placeSidebar, Size: cardLarge},
-		{Name: cardCost, Place: placeSidebar, Size: cardSmall}, {Name: cardCache, Place: placeSidebar, Size: cardSmall}, {Name: cardFiles, Place: placeSidebar, Size: cardSmall},
+		{Name: cardCost, Place: placeSidebar, Size: cardSmall}, {Name: cardCache, Place: placeSidebar, Size: cardSmall}, {Name: cardSpeed, Place: placeSidebar, Size: cardSmall}, {Name: cardFiles, Place: placeSidebar, Size: cardSmall},
 		{Name: cardExtensions, Place: placeSidebar, Size: cardSmall}, {Name: cardSources, Place: placeSidebar, Size: cardSmall}}
 	if got := (Prefs{Cards: []CardPref{moved}}).layout(); !reflect.DeepEqual(got, want) {
 		t.Errorf("the layout is %v, want %v", got, want)

@@ -55,8 +55,8 @@ func TestLedgerRowsAndTotals(t *testing.T) {
 	}
 	// The second Turn's call was retried; its row keeps the start of the last call.
 	want := []timeline.TurnUsage{
-		{Number: 1, Run: "run-1", Turn: 1, Model: "model-a", Usage: firstUsage, FirstToken: tick, Elapsed: 4 * time.Second, StartedAt: at(4)},
-		{Number: 2, Run: "run-1", Turn: 2, Model: "model-a", Usage: secondUsage, FirstToken: 2 * tick, Elapsed: 6500 * time.Millisecond, StartedAt: at(11)},
+		{Number: 1, Run: "run-1", Turn: 1, Model: "model-a", Usage: firstUsage, FirstToken: tick, ReplyElapsed: 3 * tick, Elapsed: 4 * time.Second, StartedAt: at(4)},
+		{Number: 2, Run: "run-1", Turn: 2, Model: "model-a", Usage: secondUsage, FirstToken: 2 * tick, ReplyElapsed: 3 * tick, Elapsed: 6500 * time.Millisecond, StartedAt: at(11)},
 	}
 	for i := range want {
 		if turns[i] != want[i] {
@@ -92,6 +92,9 @@ func TestLedgerReplay(t *testing.T) {
 	}
 	if turns[0].FirstToken != 0 || turns[0].Usage != firstUsage || turns[1].FirstToken != 2*tick || turns[0].StartedAt.IsZero() {
 		t.Errorf("replay turns = %+v", turns)
+	}
+	if got := timeline.DecodeDuration(turns[0]); got != 3*tick {
+		t.Errorf("decode duration without deltas = %v, want %v", got, 3*tick)
 	}
 }
 
@@ -192,7 +195,7 @@ func TestRequestsHoldTheCompactions(t *testing.T) {
 		core.RunEnded{Header: q.stored(), Status: core.RunStatusCompleted, Turns: 1},
 	)
 	s := fold(events)
-	third := timeline.TurnUsage{Number: 3, Run: "run-2", Turn: 1, Model: "model-b", Usage: firstUsage, FirstToken: tick, Elapsed: 4 * time.Second, StartedAt: at(22), Compacted: true}
+	third := timeline.TurnUsage{Number: 3, Run: "run-2", Turn: 1, Model: "model-b", Usage: firstUsage, FirstToken: tick, ReplyElapsed: 2 * tick, Elapsed: 4 * time.Second, StartedAt: at(22), Compacted: true}
 	want := []timeline.TurnUsage{
 		{Model: "model-a", Usage: recapUsage, StartedAt: at(17)},
 		{Run: "run-2", Model: "model-b", Usage: recapUsage, StartedAt: at(20)},
@@ -206,6 +209,186 @@ func TestRequestsHoldTheCompactions(t *testing.T) {
 	}
 	if got := s.Context().Usage; got != firstUsage {
 		t.Errorf("the last Turn used %+v, want %+v", got, firstUsage)
+	}
+}
+
+// TestRequestsHoldFailedCompactions covers accounting and model backfill.
+func TestRequestsHoldFailedCompactions(t *testing.T) {
+	q := newSeq()
+	s := fold(usageRun(q))
+	q.run = ""
+	idle := core.CompactionFailed{Header: q.stored(), RecapUsage: &recapUsage, Cause: models.CodeCanceled}
+	q.run = "run-2"
+	start := core.RunStarted{Header: q.stored()}
+	turn := core.TurnStarted{Header: q.stored()}
+	compacting := core.CompactionStarted{Header: q.stored()}
+	failed := core.CompactionFailed{Header: q.stored(), RecapUsage: &recapUsage, Cause: models.CodeStoreFailure}
+	failed.RunID = "" // Session-scoped event emitted by the compactor in a Run.
+	applyAll(s, []core.Event{idle, start, turn, compacting, failed})
+	if s.Run().Activity != timeline.ActivityWaitingModel {
+		t.Fatalf("activity after failure = %v, want waiting for the model", s.Run().Activity)
+	}
+	if got := s.Requests()[3].Model; got != "model-a" {
+		t.Errorf("model before the Run answers = %q, want model-a", got)
+	}
+	if !s.Apply(core.CompactionFailed{Header: q.stored(), Cause: models.CodeCanceled}) {
+		t.Error("a failure with no usage should still report a state change")
+	}
+	ended := core.CompactionEnded{Header: q.stored(), Running: q.run, Compaction: &core.Compaction{RecapUsage: &recapUsage}}
+	applyAll(s, []core.Event{
+		ended,
+		core.ReplyEnded{Header: q.stored(), Model: "model-b", Message: replyMsg("b1", "Done", "")},
+		core.TurnEnded{Header: q.stored(), Usage: firstUsage},
+	})
+	if s.Apply(failed) {
+		t.Error("replaying a stored failure should not add its usage again")
+	}
+	requests, turns := s.Requests(), s.Turns()
+	want := []timeline.TurnUsage{
+		{Model: "model-a", Usage: recapUsage, StartedAt: idle.Time, Failed: true, Cause: models.CodeCanceled},
+		{Run: "run-2", Model: "model-b", Usage: recapUsage, StartedAt: failed.Time, Failed: true, Cause: models.CodeStoreFailure},
+		{Run: "run-2", Model: "model-b", Usage: recapUsage, StartedAt: ended.Time},
+	}
+	if len(requests) != 6 || !slices.Equal(requests[2:5], want) {
+		t.Fatalf("requests = %+v, want the recap rows %+v", requests, want)
+	}
+	wantTurn := timeline.TurnUsage{Number: 3, Run: "run-2", Model: "model-b", Usage: firstUsage, Compacted: true}
+	if !slices.Equal(turns, []timeline.TurnUsage{requests[0], requests[1], wantTurn}) {
+		t.Fatalf("turns = %+v, want three non-recap rows", turns)
+	}
+	if got := timeline.Sum(requests); got != (models.Usage{InputTokens: 30200, OutputTokens: 2280, TotalTokens: 32480, CacheReadTokens: 24800, CacheWriteTokens: 1900}) {
+		t.Errorf("request usage = %+v, want both failed recaps, the successful recap, and three turns", got)
+	}
+}
+
+// TestReplyElapsedExcludesTools covers timing a model reply inside a longer Turn.
+func TestReplyElapsedExcludesTools(t *testing.T) {
+	q := newSeq()
+	call := models.ToolCall{ID: "c1", ToolID: "read"}
+	events := []core.Event{
+		core.TurnStarted{Header: q.stored()},
+		core.ReplyStarted{Header: q.stored(), MessageID: "a1"},
+		core.TextDelta{Header: q.delta(), MessageID: "a1", Text: "Checking"},
+		core.ReplyEnded{Header: q.stored(), Model: "model-a", Message: replyMsg("a1", "Checking", "", call)},
+		core.ToolStarted{Header: q.stored(), CallID: call.ID, ToolID: call.ToolID},
+	}
+	q.at = q.at.Add(30 * time.Second)
+	events = append(events,
+		core.ToolEnded{Header: q.stored(), CallID: call.ID, ToolID: call.ToolID},
+		core.TurnEnded{Header: q.stored(), Usage: models.Usage{OutputTokens: 20}, ElapsedMS: 36_000},
+	)
+	turn := fold(events).Turns()[0]
+	if turn.ReplyElapsed != 2*time.Second || turn.Elapsed != 36*time.Second {
+		t.Errorf("reply elapsed = %v and turn elapsed = %v, want 2s and 36s", turn.ReplyElapsed, turn.Elapsed)
+	}
+	if speed, ok := timeline.Speed(turn); !ok || speed != 20 {
+		t.Errorf("speed = %v, %t, want 20 output tokens per second", speed, ok)
+	}
+}
+
+// TestReplyElapsedRequiresLaterEnd covers missing and non-increasing timestamps.
+func TestReplyElapsedRequiresLaterEnd(t *testing.T) {
+	ended := core.Header{Time: at(2)}
+	for _, started := range []time.Time{{}, at(2), at(3)} {
+		start := core.Header{Time: started}
+		events := []core.Event{
+			core.TurnStarted{},
+			core.ReplyStarted{Header: start},
+			core.ReplyEnded{Header: ended},
+		}
+		if got := fold(events).Turns()[0].ReplyElapsed; got != 0 {
+			t.Errorf("elapsed with start %v, end %v = %v, want zero", started, at(2), got)
+		}
+	}
+}
+
+// TestSpeed covers decode timing, fallback to reply timing and missing data.
+func TestSpeed(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		first, reply time.Duration
+		output       uint64
+		duration     time.Duration
+		speed        float64
+	}{
+		{"decode", tick, 3 * tick, 20, 2 * tick, 10},
+		{"no first token", 0, 2 * tick, 20, 2 * tick, 10},
+		{"first token at the end", 2 * tick, 2 * tick, 20, 2 * tick, 10},
+		{"first token after the end", 3 * tick, 2 * tick, 20, 2 * tick, 10},
+		{"negative first token", -tick, 2 * tick, 20, 2 * tick, 10},
+		{"no reply time", tick, 0, 20, 0, 0},
+		{"negative reply time", 0, -tick, 20, 0, 0},
+		{"no output tokens", tick, 3 * tick, 0, 2 * tick, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			turn := timeline.TurnUsage{FirstToken: tc.first, ReplyElapsed: tc.reply, Usage: models.Usage{OutputTokens: tc.output}}
+			if got := timeline.DecodeDuration(turn); got != tc.duration {
+				t.Errorf("decode duration = %v, want %v", got, tc.duration)
+			}
+			if got, ok := timeline.Speed(turn); got != tc.speed || ok != (tc.speed > 0) {
+				t.Errorf("speed = %v, %t, want %v, %t", got, ok, tc.speed, tc.speed > 0)
+			}
+		})
+	}
+}
+
+// TestAverageSpeed checks duration weighting and excludes unmeasurable requests.
+func TestAverageSpeed(t *testing.T) {
+	invalid := []timeline.TurnUsage{
+		{ReplyElapsed: 2 * tick},
+		{Usage: models.Usage{OutputTokens: 90}},
+	}
+	turns := append(slices.Clone(invalid),
+		timeline.TurnUsage{FirstToken: tick, ReplyElapsed: 2 * tick, Usage: models.Usage{OutputTokens: 20}},
+		timeline.TurnUsage{ReplyElapsed: 3 * tick, Usage: models.Usage{OutputTokens: 100}},
+	)
+	if got, ok := timeline.AverageSpeed(turns); got != 30 || !ok {
+		t.Errorf("average speed = %v, %t, want 120 tokens over 4 seconds", got, ok)
+	}
+	for _, rows := range [][]timeline.TurnUsage{nil, invalid} {
+		if got, ok := timeline.AverageSpeed(rows); got != 0 || ok {
+			t.Errorf("average speed = %v, %t, want zero, false for %+v", got, ok, rows)
+		}
+	}
+}
+
+// TestLiveSpeedTracksDeltasAndResets covers live bytes, timestamps and reply boundaries.
+func TestLiveSpeedTracksDeltasAndResets(t *testing.T) {
+	end := core.Header{Time: at(7)}
+	for _, tc := range []struct {
+		event core.Event
+		want  timeline.LiveSpeed
+	}{
+		{core.ReplyEnded{Header: end, Message: replyMsg("a1", "ok", "思")}, timeline.LiveSpeed{}},
+		{core.ReplyCutOff{Header: end, Message: replyMsg("a1", "ok", "思")}, timeline.LiveSpeed{}},
+		{core.TurnStarted{Header: end}, timeline.LiveSpeed{}},
+		{core.TurnEnded{Header: end}, timeline.LiveSpeed{}},
+		{core.RunEnded{Header: end}, timeline.LiveSpeed{}},
+		{core.ReplyStarted{Header: end, MessageID: "a2"}, timeline.LiveSpeed{Active: true}},
+	} {
+		t.Run(string(tc.event.Kind()), func(t *testing.T) {
+			q := newSeq()
+			s := timeline.New()
+			step := func(e core.Event, want timeline.LiveSpeed) {
+				t.Helper()
+				s.Apply(e)
+				if got := s.LiveSpeed(); got != want {
+					t.Errorf("after %s, live speed = %+v, want %+v", e.Kind(), got, want)
+				}
+			}
+			step(core.TurnStarted{Header: q.stored()}, timeline.LiveSpeed{})
+			step(core.ReplyStarted{Header: q.stored(), MessageID: "a1"}, timeline.LiveSpeed{Active: true})
+			step(core.TextDelta{Header: q.delta(), MessageID: "a1", Phase: models.TextPhaseAnswer}, timeline.LiveSpeed{Active: true})
+			thinking := core.ReasoningDelta{Header: q.delta(), MessageID: "a1", Text: "思"}
+			want := timeline.LiveSpeed{Active: true, FirstToken: 2 * tick, FirstAt: thinking.Time, LastAt: thinking.Time, Bytes: len(thinking.Text)}
+			step(thinking, want)
+			part := core.ReplyPartKept{Header: q.stored(), MessageID: "a1", Reasoning: thinking.Text}
+			step(part, want)
+			text := core.TextDelta{Header: q.delta(), MessageID: "a1", Text: "ok"}
+			want.LastAt, want.Bytes = text.Time, len(thinking.Text)+len(text.Text)
+			step(text, want)
+			step(tc.event, tc.want)
+		})
 	}
 }
 

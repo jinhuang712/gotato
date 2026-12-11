@@ -61,7 +61,7 @@ func contextOf(cv *conversation) *ui.Memo[timeline.Context] {
 
 // contextView builds the Context view in the conversation's place: how full
 // the window is, what the request holds, what each request used, and the
-// compactions so far.
+// compactions so far, with the messages the model sees on demand.
 func (a *App) contextView(cv *conversation) {
 	if cv == nil {
 		return
@@ -73,6 +73,7 @@ func (a *App) contextView(cv *conversation) {
 			a.contextParts(ctx)
 			a.usageSection(requestsOf(cv))
 			a.compactionsSection(cv)
+			a.messagesSection(cv)
 		})
 	})
 }

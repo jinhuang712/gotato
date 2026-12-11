@@ -47,6 +47,34 @@ func TestEventJSONIsFlatAndRoundTrips(t *testing.T) {
 	}
 }
 
+func TestCompactionFailedRecapUsageJSON(t *testing.T) {
+	const legacy = `{"kind":"compaction_failed","time":"2026-10-18T00:00:00Z","why":"on_demand","cause":"canceled"}`
+	back, err := UnmarshalEvent([]byte(legacy))
+	if err != nil {
+		t.Fatal(err)
+	}
+	header := Header{Time: time.Date(2026, 10, 18, 0, 0, 0, 0, time.UTC)}
+	wantLegacy := CompactionFailed{Header: header, Why: CompactionWhyOnDemand, Cause: models.CodeCanceled}
+	if !reflect.DeepEqual(back, wantLegacy) {
+		t.Fatalf("legacy event = %+v, want %+v", back, wantLegacy)
+	}
+	failed := wantLegacy
+	for _, usage := range []*models.Usage{nil, {InputTokens: 9, OutputTokens: 3, TotalTokens: 12, CacheReadTokens: 4}} {
+		failed.RecapUsage = usage
+		data, err := MarshalEvent(failed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if hasUsage := strings.Contains(string(data), `"recap_usage":`); hasUsage != (usage != nil) {
+			t.Errorf("wrong recap_usage presence in %s", data)
+		}
+		back, err := UnmarshalEvent(data)
+		if err != nil || !reflect.DeepEqual(back, failed) {
+			t.Errorf("round trip of %s = %+v, %v, want %+v", data, back, err, failed)
+		}
+	}
+}
+
 // Every kind round-trips through JSON as its own type, and names itself.
 func TestEveryKindDecodesToItsType(t *testing.T) {
 	for kind, decode := range eventDecoders {

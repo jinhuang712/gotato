@@ -217,11 +217,12 @@ type contextReport struct {
 		timeline.Context
 		WindowTokens int `json:"window_tokens,omitempty"`
 	} `json:"context"`
-	Turns       []timeline.TurnUsage `json:"turns"`
-	Totals      models.Usage         `json:"totals"`
-	CacheRate   float64              `json:"cache_rate"`
-	CostUSD     *float64             `json:"cost_usd,omitempty"`
-	Compactions []core.Compaction    `json:"compactions,omitempty"`
+	Turns           []timeline.TurnUsage `json:"turns"`
+	Totals          models.Usage         `json:"totals"`
+	CacheRate       float64              `json:"cache_rate"`
+	CostUSD         *float64             `json:"cost_usd,omitempty"`
+	AverageSpeedTPS *float64             `json:"average_speed_tps,omitempty"`
+	Compactions     []core.Compaction    `json:"compactions,omitempty"`
 }
 
 // contextJSON writes the ledger and the context of a conversation as JSON,
@@ -237,6 +238,9 @@ func (a *App) contextJSON(cv *conversation) string {
 	r.CacheRate = timeline.CacheRate(r.Totals)
 	if cost, ok := a.spent(requests); ok {
 		r.CostUSD = &cost
+	}
+	if speed, ok := timeline.AverageSpeed(requests); ok {
+		r.AverageSpeedTPS = &speed
 	}
 	r.Compactions = compactionsOf(state)
 	raw, err := json.MarshalIndent(r, "", "  ")

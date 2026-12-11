@@ -28,6 +28,10 @@ type conversation struct {
 	// live holds the state the Events fold into. The state changes in place,
 	// so what changes it tells the signal, and a view reads it with state.
 	live *ui.Signal[*timeline.State]
+	// replyOutput arrives before the ledger's TurnEnded usage.
+	replyOutput replyOutput
+	// contextMessages is the last inspection that the Context view loaded.
+	contextMessages *requestMessages
 	// read says the history was read, and the conversation can show.
 	read *ui.Signal[bool]
 
@@ -226,11 +230,13 @@ func (cv *conversation) drain(f *feed) {
 		return
 	}
 	if anew {
+		cv.replyOutput = replyOutput{}
+		cv.contextMessages = nil
 		cv.live.Set(timeline.New())
 	}
 	state, ran := cv.live.Peek(), false
 	for _, e := range events {
-		state.Apply(e)
+		cv.applyEvent(state, e)
 		ran = ran || !anew && e.Kind() == core.EventKindRunStarted
 	}
 	if ran || state.Run().Running {
@@ -241,6 +247,14 @@ func (cv *conversation) drain(f *feed) {
 		cv.live.Notify()
 	}
 	cv.read.Set(true)
+}
+
+func (cv *conversation) applyEvent(state *timeline.State, e core.Event) {
+	if state.Apply(e) {
+		if reply, ok := e.(core.ReplyEnded); ok {
+			cv.replyOutput = replyOutput{reply.RunID, reply.Turn, reply.Message.Usage.OutputTokens}
+		}
+	}
 }
 
 // send takes the composer's text as the next message.

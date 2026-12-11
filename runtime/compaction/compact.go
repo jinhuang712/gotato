@@ -166,8 +166,8 @@ func contextOf(store SegmentStore, segments []core.Segment) []models.Message {
 
 // failCompaction publishes the compaction_failed Event of a compaction that was
 // dropped, and returns err.
-func failCompaction(store SegmentStore, why core.CompactionWhy, err error) error {
-	store.Emit(core.CompactionFailed{Header: sessionHeader(store), Why: why, Cause: causeOf(err)})
+func failCompaction(store SegmentStore, why core.CompactionWhy, err error, usage *models.Usage) error {
+	store.Emit(core.CompactionFailed{Header: sessionHeader(store), Why: why, Cause: causeOf(err), RecapUsage: usage})
 	return err
 }
 
@@ -245,7 +245,7 @@ func runCompact(ctx context.Context, store SegmentStore, call compactCall) (Resu
 	cut, err := call.cutOf(stretch)
 	if err != nil {
 		store.Emit(core.CompactionStarted{Header: sessionHeader(store), Why: call.why})
-		return Result{}, failCompaction(store, call.why, err)
+		return Result{}, failCompaction(store, call.why, err, nil)
 	}
 	if cut <= 0 {
 		return skippedResult(store, all, CompactReasonNothingToClose), nil
@@ -271,7 +271,7 @@ func (call compactCall) closeStretch(ctx context.Context, store SegmentStore, al
 	info.From, info.To, _ = stamps(closed, store.Position)
 	segment, err := call.segmentOf(closed, info, loaded)
 	if err != nil {
-		return Result{}, failCompaction(store, why, err)
+		return Result{}, failCompaction(store, why, err, recap.usage)
 	}
 	kept := keptTools(loaded, segment.LoadedTools, tail)
 
@@ -298,7 +298,7 @@ func (call compactCall) closeStretch(ctx context.Context, store SegmentStore, al
 	if _, err := callStore("SegmentStore.CloseSegment", func() (core.Segment, error) {
 		return store.CloseSegment(why, segment, tail, &rec)
 	}); err != nil {
-		return Result{}, failCompaction(store, why, err)
+		return Result{}, failCompaction(store, why, err, recap.usage)
 	}
 	emitUnloaded(store, loaded, kept)
 	result := Result{
@@ -386,25 +386,16 @@ func writeRecap(ctx context.Context, store SegmentStore, call compactCall, close
 		return out, nil
 	}
 	request := RecapRequest{Segment: store.NextSegment(), Closed: cloneAll(closed), From: stretchStart(closed, store.Position), Location: call.Location}
-	var contextErr error
-	if call.context != nil {
-		var built models.ModelRequest
-		if built, contextErr = guardedCall(ctx, call.context); contextErr == nil {
-			request.Context = &built
-		}
-	}
+	built, contextErr := recapContext(ctx, call.context)
+	request.Context = built
 	var message models.Message
 	var writeErr error
 	if contextErr == nil {
 		message, writeErr = guardedCall2(ctx, call.Recap.WriteRecap, request)
 	}
+	out.usage = usagePtr(message.Usage)
 	if ctxErr := ctx.Err(); ctxErr != nil {
-		store.Emit(core.CompactionFailed{Header: sessionHeader(store), Why: why, Cause: causeOf(ctxErr)})
-		return recapOutcome{}, ctxErr
-	}
-	if message.Usage != (models.Usage{}) {
-		u := message.Usage
-		out.usage = &u
+		return recapOutcome{}, failCompaction(store, why, ctxErr, out.usage)
 	}
 	text := strings.TrimSpace(models.TextOf(message))
 	switch {
@@ -420,6 +411,21 @@ func writeRecap(ctx context.Context, store SegmentStore, call compactCall, close
 		out.name, out.text = call.Recap.Name(), text
 	}
 	return out, nil
+}
+
+func recapContext(ctx context.Context, build func(context.Context) (models.ModelRequest, error)) (*models.ModelRequest, error) {
+	if build == nil {
+		return nil, nil
+	}
+	request, err := guardedCall(ctx, build)
+	return &request, err
+}
+
+func usagePtr(u models.Usage) *models.Usage {
+	if u == (models.Usage{}) {
+		return nil
+	}
+	return &u
 }
 
 // keptTail copies the Messages the Context keeps whole after a compaction.
