@@ -257,15 +257,15 @@ func isNotFound(err error) bool {
 	return errors.Is(err, record.ErrNotFound) || models.IsCode(err, models.CodeNotFound)
 }
 
-// storeTitle writes the title the Agent reported or the person gave into
-// the Session's metadata once its Run has ended, so the title outlives the
-// Daemon. It changes nothing when no title waits or the write is refused:
-// the next Run then stores the title with its first write.
+// storeTitle writes a pending title into the Session's metadata, including
+// during a Run. A refused write leaves the title pending for another attempt.
 func (h *Harness) storeTitle(id string) {
+	h.titleMu.Lock()
+	defer h.titleMu.Unlock()
 	h.mu.Lock()
 	f, ok := h.sessions[id]
 	var update map[string]string
-	if ok && f.reported != "" && f.reported != f.title {
+	if ok && f.reported != "" {
 		update = f.titleMetadata(f.reported)
 	}
 	h.mu.Unlock()
@@ -281,17 +281,19 @@ func (h *Harness) storeTitle(id string) {
 // storeTitlesLeft writes the titles that wait into the store, once the Runner
 // is closed and holds no Session.
 func (h *Harness) storeTitlesLeft(ctx context.Context) error {
+	h.titleMu.Lock()
+	defer h.titleMu.Unlock()
 	h.mu.Lock()
 	left := map[string]map[string]string{}
 	for id, f := range h.sessions {
-		if f.reported != "" && f.reported != f.title {
+		if f.reported != "" {
 			left[id] = f.titleMetadata(f.reported)
 		}
 	}
 	h.mu.Unlock()
 	var errs []error
 	for id, update := range left {
-		// [WORKAROUND] a draining Runner refuses a write of metadata, so the title of a Run the stop ended goes straight into the store; the detour goes when the Runner stores metadata for a Run in flight.
+		// [WORKAROUND] a draining Runner refuses metadata writes; remove this once it can save pending titles during shutdown.
 		err := h.takeOver(ctx, id, func(rec *record.Record) {
 			for _, key := range slices.Sorted(maps.Keys(update)) {
 				rec.Set(key, update[key])
@@ -305,7 +307,7 @@ func (h *Harness) storeTitlesLeft(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// writeMetadata writes metadata into a Session that no Run holds.
+// writeMetadata writes a title through the Runner, even if the watch was canceled.
 func (h *Harness) writeMetadata(id string, update map[string]string) error {
 	if err := h.runner.SetMetadata(context.WithoutCancel(h.ctx), id, update); err != nil {
 		return fmt.Errorf("harness: write the title of session %s: %w", id, err)
@@ -322,9 +324,8 @@ func (h *Harness) stored(id, title string) {
 	}
 }
 
-// rename answers POST RouteTitle: it keeps the title the person gave. With
-// no Run in flight it stores it at once; a Run in flight stores it as it
-// ends. Either way the list shows it at once.
+// rename answers POST RouteTitle: it shows and stores the person's title,
+// including during a Run.
 func (h *Harness) rename(w http.ResponseWriter, r *http.Request) {
 	var request contract.Rename
 	if !decode(w, r, &request) {
@@ -345,11 +346,7 @@ func (h *Harness) rename(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
 	h.sessions[id] = &f
 	h.mu.Unlock()
-	if _, err := h.reserve(id); err == nil {
-		// [CONCURRENCY] the reservation keeps a Run from claiming the Session while the title is written.
-		h.storeTitle(id)
-		h.unreserve(id)
-	}
+	h.storeTitle(id)
 	h.hub.send(contract.NoticeSessions)
 	w.WriteHeader(http.StatusNoContent)
 }

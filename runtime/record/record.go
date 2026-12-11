@@ -314,16 +314,27 @@ func (s *Record) Get(key string) (string, bool) {
 func (s *Record) Set(key, value string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if current, ok := s.metadata[key]; current == value && (ok || value == "") {
+	if s.metadataUnchangedLocked(key, value) {
 		return
 	}
+	s.applyMetadataLocked(key, value)
+	s.touch()
+	s.emit(core.MetadataChanged{Header: s.header(), Key: key, Value: value})
+}
+
+// metadataUnchangedLocked reports whether setting or deleting key changes nothing.
+func (s *Record) metadataUnchangedLocked(key, value string) bool {
+	current, ok := s.metadata[key]
+	return current == value && (ok || value == "")
+}
+
+// applyMetadataLocked sets key, or deletes it when value is empty.
+func (s *Record) applyMetadataLocked(key, value string) {
 	if value == "" {
 		delete(s.metadata, key)
 	} else {
 		s.metadata[key] = value
 	}
-	s.touch()
-	s.emit(core.MetadataChanged{Header: s.header(), Key: key, Value: value})
 }
 
 func (s *Record) touch() { s.updatedAt = s.now().UTC() }

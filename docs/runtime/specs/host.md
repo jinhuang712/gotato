@@ -155,7 +155,9 @@ A message for a Run goes to the Writer; an Instance that is not the Writer says 
    │ ◀──────────────────────────── A's answer, relayed ────────────────────│
 ```
 
-`not_writer` is the answer for a Steer, a FollowUp, an Interrupt, a Notice, an Abort or a delete, because each takes effect in the Writer's own process. It says Not run, so the caller can send it again. Forwarding goes only to an address the team allows, never follows a redirect, and never forwards a request that was forwarded already. A new Run on a Session another Instance is running waits for the Writer up to a bound, then gets `busy` with `retry_after_ms`.
+`not_writer` is the answer for a Steer, a FollowUp, an Interrupt, a Notice, an Abort, a delete or a `Runner.SetMetadata` call, because each takes effect in the Writer's own process. It says Not run, so the caller can send it again. Forwarding goes only to an address the team allows, never follows a redirect, and never forwards a request that was forwarded already. A new Run on a Session another Instance is running waits for the Writer up to a bound, then gets `busy` with `retry_after_ms`.
+
+On the Writer's Instance, `Runner.SetMetadata` stores and publishes each changed key as `metadata_changed`. During a saved Run the Event carries the open Run and Turn. An empty value deletes the key. Between Runs the Runner claims and releases the Session for the write. If a local Run is unsaved or releasing the Session, the call waits for the Session lock.
 
 <a id="runtime-spec-host-bounded-writes"></a>
 ## Bounded writes

@@ -113,6 +113,18 @@ func TestTheOldestSegmentsMergeDownToHalfTheBudget(t *testing.T) {
 	}
 }
 
+func TestMergeCheckpointCarriesTheSavedTokenRate(t *testing.T) {
+	f := segmentsFixture(t, 1, nil)
+	compactCountedStretch(t, f)
+	merge := mustMerge(t, f.rec, mergeConfig{BudgetTokens: 100})
+	if !merge.Merged {
+		t.Fatalf("merge = %+v, want the two Segments merged", merge)
+	}
+	if history := f.reload().Compactions(); len(history) != 3 || history[2].Segment != merge.Segment || history[2].TokenRate != countedTokenRate {
+		t.Fatalf("checkpoint history = %+v, want merged Segment %d with rate %v", history, merge.Segment, countedTokenRate)
+	}
+}
+
 // The Context holds at most one merged Segment, always first. The next merge
 // takes it with the oldest Segments after it, and writes one Recap for them
 // all, so only the far end is a summary of a summary.

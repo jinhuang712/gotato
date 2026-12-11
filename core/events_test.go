@@ -47,6 +47,23 @@ func TestEventJSONIsFlatAndRoundTrips(t *testing.T) {
 	}
 }
 
+func TestCompactionTokenRateJSON(t *testing.T) {
+	for _, rate := range []float64{0, 2.5} {
+		ended := CompactionEnded{Compaction: &Compaction{Recap: "none", TokenRate: rate}}
+		data, err := MarshalEvent(ended)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if hasRate := strings.Contains(string(data), `"token_rate":`); hasRate != (rate != 0) {
+			t.Errorf("wrong token_rate presence in %s", data)
+		}
+		back, err := UnmarshalEvent(data)
+		if err != nil || !reflect.DeepEqual(back, ended) {
+			t.Errorf("round trip of %s = %+v, %v, want %+v", data, back, err, ended)
+		}
+	}
+}
+
 func TestCompactionFailedRecapUsageJSON(t *testing.T) {
 	const legacy = `{"kind":"compaction_failed","time":"2026-10-18T00:00:00Z","why":"on_demand","cause":"canceled"}`
 	back, err := UnmarshalEvent([]byte(legacy))

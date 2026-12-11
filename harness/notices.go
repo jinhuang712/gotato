@@ -317,8 +317,8 @@ func titleBehind(rec *record.Record) (string, bool) {
 	return last, last != "" && last != stored
 }
 
-// report remembers a title the Agent reported, for the list and the next
-// Run, unless the person gave the title.
+// report shows and schedules a write of the Agent's title, unless the person
+// gave the title.
 func (h *Harness) report(id, title string) {
 	h.mu.Lock()
 	f, ok := h.sessions[id]
@@ -329,5 +329,7 @@ func (h *Harness) report(id, title string) {
 	h.mu.Unlock()
 	if ok {
 		h.hub.send(contract.NoticeSessions)
+		// [LIVENESS] the watch keeps reading while the title waits for the Writer.
+		h.letters.Go(func() { h.storeTitle(id) })
 	}
 }

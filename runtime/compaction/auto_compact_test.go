@@ -207,6 +207,46 @@ func TestACompactionClearsTheUsageOfTheMessagesItKeeps(t *testing.T) {
 	}
 }
 
+func TestReloadedTokenRateSizesTheContextBeforeAndAfterCompaction(t *testing.T) {
+	f := newFixture(t)
+	compactCountedStretch(t, f)
+	f.user("next-run", "next", 503)
+	reloaded := f.reload()
+	request := models.ModelRequest{SystemInstructions: strings.Repeat("x", 8000)}
+	const ceiling = 3500
+	estimated := func() int {
+		_, segments := sizes(reloaded.Segments())
+		return segments + compaction.EstimateTokens(reloaded.Tail()) + 2000
+	}
+	wantTokens := countedTokenRate * estimated()
+	var state compaction.TurnState
+	auto := compaction.AutoCompact(reloaded, compaction.Compactor{
+		CeilingTokens: ceiling, SegmentBudgetTokens: 10000, Cut: compaction.TailBudget{KeepMessages: 1},
+		Trigger: triggerFunc(func(next compaction.TurnState) (core.CompactionWhy, bool) {
+			state = next
+			return (compaction.CeilingTrigger{}).Due(f.ctx, next)
+		}),
+	})
+	if why, due := auto.PendingFor(request); !due || why != core.CompactionWhyPastCeiling {
+		t.Fatalf("PendingFor = %q, %v, want past_ceiling, true", why, due)
+	}
+	if state.Tokens != wantTokens || state.BudgetTokens != 5000 {
+		t.Fatalf("PendingFor state = %+v, want %d tokens and a 5000-token budget", state, wantTokens)
+	}
+	prepared, err := auto.PrepareTurn(f.ctx, core.PendingTurn{RunID: "next-run", Turn: 1, Request: request})
+	if state.Tokens != wantTokens {
+		t.Errorf("PrepareTurn tokens = %d, want %d", state.Tokens, wantTokens)
+	}
+	fresh := estimated()
+	if fresh >= ceiling {
+		t.Fatalf("unscaled estimate after compaction = %d, want less than ceiling %d", fresh, ceiling)
+	}
+	wantSize := fmt.Sprintf("about %d tokens, ceiling %d", countedTokenRate*fresh, ceiling)
+	if !prepared.Changed || !models.IsCode(err, models.CodeLimitExceeded) || !strings.Contains(err.Error(), wantSize) {
+		t.Fatalf("PrepareTurn = %+v, %v, want a compaction and limit_exceeded with %q", prepared, err, wantSize)
+	}
+}
+
 // Without a Run in flight the Record is below the ceiling by its size, and
 // PendingFor says so by the same count the Loop uses.
 func TestPendingFollowsTheReportedUsage(t *testing.T) {
@@ -303,6 +343,49 @@ func (limitedRefusal) Error() string         { return "refused: the prompt is to
 func (limitedRefusal) ContextOverflow() bool { return true }
 func (r limitedRefusal) ContextLimit() int   { return r.limit }
 
+func TestTurnOneMergesSegmentsAtTheReloadedTokenRate(t *testing.T) {
+	f := segmentsFixture(t, 1, nil)
+	compactCountedStretch(t, f)
+	f.user("next-run", "next", 503)
+	if err := f.writer.Release(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	writer, err := store.OpenWriter(f.ctx, f.store, f.rec.ID(), "instance-b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reloaded := writer.Record()
+	_, total := sizes(reloaded.Segments())
+	var state compaction.TurnState
+	auto := compaction.AutoCompact(reloaded, compaction.Compactor{
+		SegmentBudgetTokens: total,
+		Trigger: triggerFunc(func(next compaction.TurnState) (core.CompactionWhy, bool) {
+			state = next
+			return (compaction.CeilingTrigger{}).Due(f.ctx, next)
+		}),
+	})
+	prepared, err := auto.PrepareTurn(f.ctx, core.PendingTurn{RunID: "next-run", Turn: 1})
+	if state.SegmentTokens != total || state.BudgetTokens != total/countedTokenRate {
+		t.Fatalf("Turn 1 state = %+v, want %d Segment tokens and a %d-token budget", state, total, total/countedTokenRate)
+	}
+	if !prepared.Changed || err != nil {
+		t.Fatalf("PrepareTurn = %+v, %v, want the Segments merged", prepared, err)
+	}
+	if err := writer.Flush(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	viewed, err := store.View(f.ctx, f.store, f.rec.ID())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if segments := viewed.Segments(); len(segments) != 1 || !slices.Equal(segments[0].Numbers(), []int{1, 2}) {
+		t.Fatalf("Segments after Turn 1 = %+v, want one merged Segment", segments)
+	}
+	if reasons := whyOf(viewed); len(reasons) != 3 || reasons[2] != core.CompactionWhyPastBudget {
+		t.Fatalf("compaction reasons = %v, want two closings and past_budget", reasons)
+	}
+}
+
 // segmented is a stored Session with n Segments of about 450 tokens each,
 // closed on demand and never merged, whose later Runs compact by policy.
 func segmented(t *testing.T, n int, policy func(segments int) compaction.Compactor) *live {
@@ -383,7 +466,8 @@ func TestAFailedMergeAtTheStartOfARunLetsTheRunGoOn(t *testing.T) {
 // budget, merges the oldest, in the same Turn, and goes on.
 func TestARunPastTheCeilingMergesTheOldestSegmentsToo(t *testing.T) {
 	l := segmented(t, 3, func(tokens int) compaction.Compactor {
-		return compaction.Compactor{CeilingTokens: 5000, SegmentBudgetTokens: tokens + 30}
+		// Synthetic 400 -> 9000 usage jump implies the 4x max token rate (~5220 tokens post-compaction).
+		return compaction.Compactor{CeilingTokens: 6000, SegmentBudgetTokens: tokens + 30}
 	})
 	model := &stepModel{steps: []any{calling("1", 400, 10), calling("2", 9000, 1000), answering("all done")}}
 	result, err := l.run(model, "investigate", strings.Repeat("log line ", 350))

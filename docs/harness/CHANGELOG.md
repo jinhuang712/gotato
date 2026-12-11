@@ -40,7 +40,7 @@ A notice reaches a model that takes a system message in the middle of a conversa
 
 A Client is told that the background tasks changed also when one starts as another ends. Before, only a change in how many ran was told, so such a task did not show until the next change.
 
-A title the Agent reported is kept when the Daemon stops during the Run that reported it, where the Daemon started next listed the conversation under the first line of its prompt. After a Daemon was killed during such a Run, the title is stored when the conversation is first read. Background settlement of a killed Daemon's Session now retries transient errors instead of dropping out.
+A rename or a title the Agent reports through `update_session` is stored while the Run is still going. The Daemon saves any title still pending as it closes. On recovery, a report left pending by a killed Daemon is read from the Record's Messages. Background settlement of a killed Daemon's Session now retries transient errors instead of dropping out.
 
 ---
 

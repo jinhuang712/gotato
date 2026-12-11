@@ -18,7 +18,8 @@ import (
 // promptQueued), the Feeds (newFeed, newInstanceFeed, mirrorTo, setLabel, publish,
 // publishLabeled) and the count of what a Session published (published), and
 // of what a Feed was given (lastNumber), the host's own notices and streams
-// (queueNotice, subscribeVerify, subscribeLabelFilter), the edits of a
+// (queueNotice, subscribeVerify, subscribeLabelFilter), the Session's Journal
+// (writeEvents), the edits of a
 // stored Event's Header and body that the Record and its writer make
 // (withNumber, withSession, withoutBody), and the calls of a request's layout and
 // of a notice that the inspection of a Record and the host's own notices make
@@ -37,6 +38,13 @@ func init() {
 	hostlink.Withdraw = func(s *Session, id models.MessageID) (models.Message, error) { return s.withdraw(id) }
 	hostlink.PromptQueued = func(ctx context.Context, s *Session, queued Queued) (RunResult, error) {
 		return s.promptQueued(ctx, queued)
+	}
+	hostlink.WriteEvents = func(ctx context.Context, s *Session, events []Event) ([]Event, error) {
+		written, err := s.writeEvents(ctx, events)
+		if err != nil {
+			return nil, err
+		}
+		return written, nil
 	}
 	hostlink.Published = func(s *Session) uint64 { return s.published() }
 

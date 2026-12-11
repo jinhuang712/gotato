@@ -305,11 +305,7 @@ func (s *Record) foldSession(event core.Event) {
 	case core.SegmentClosed:
 		s.closeLocked(e.Segment)
 	case core.MetadataChanged:
-		if e.Value == "" {
-			delete(s.metadata, e.Key)
-		} else {
-			s.metadata[e.Key] = e.Value
-		}
+		s.applyMetadataLocked(e.Key, e.Value)
 	case core.SessionClaimed:
 		s.claim = Claim{Instance: e.Instance, Epoch: e.Epoch}
 		s.busy = true

@@ -1,12 +1,14 @@
 package compaction_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/record"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // pendingAfter is whether a Session whose last reply answered a request of
@@ -91,5 +93,58 @@ func TestTheKeptTailIsCountedAtTheProvidersRate(t *testing.T) {
 		if kept := len(turns) - cut; kept != want {
 			t.Errorf("at a rate of %v the tail keeps %d Turns, want %d", rate, kept, want)
 		}
+	}
+}
+
+const countedTokenRate = 2
+
+// compactCountedStretch closes a Segment after measuring two provider counts.
+func compactCountedStretch(t *testing.T, f *fixture) compaction.Result {
+	t.Helper()
+	for i, reply := range countedTurns(2, countedTokenRate*400) {
+		reply.StopReason = models.StopReasonEndTurn
+		f.commit(reply, 501+i)
+	}
+	result := mustCompact(t, f.rec, compaction.Compactor{SegmentBudgetTokens: 1 << 30}, compaction.CompactConfig{KeepMessages: 1})
+	if !result.Replaced || result.Compaction == nil {
+		t.Fatalf("compaction did not close a Segment: %+v", result)
+	}
+	return result
+}
+
+func TestCheckpointKeepsTheMeasuredTokenRate(t *testing.T) {
+	f := newFixture(t)
+	result := compactCountedStretch(t, f)
+	if got := result.Compaction.TokenRate; got != countedTokenRate {
+		t.Fatalf("compaction rate = %v, want %v", got, countedTokenRate)
+	}
+	if err := f.writer.Flush(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	for name, load := range map[string]func(context.Context, store.Records, string) (*record.Record, error){
+		"Open": store.Open,
+		"View": store.View,
+	} {
+		t.Run(name, func(t *testing.T) {
+			reloaded, err := load(f.ctx, f.store, f.rec.ID())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if history := reloaded.Compactions(); len(history) != 1 || history[0].TokenRate != countedTokenRate {
+				t.Fatalf("checkpoint history = %+v, want one compaction with rate %v", history, countedTokenRate)
+			}
+			if tail := reloaded.Tail(); len(tail) != 1 || tail[0].Usage != (models.Usage{}) {
+				t.Fatalf("checkpoint tail = %+v, want one reply with cleared usage", tail)
+			}
+		})
+	}
+	var cutRate float64
+	cut := cutFunc(func(_ []models.Message, info compaction.CutInfo) int {
+		cutRate = info.TokenRate
+		return 1
+	})
+	carried := mustCompact(t, f.rec, compaction.Compactor{Cut: cut}, compaction.CompactConfig{})
+	if !carried.Replaced || carried.Compaction.TokenRate != countedTokenRate || cutRate != countedTokenRate {
+		t.Fatalf("next compaction = %+v, cutter rate = %v, want rate %v in both", carried.Compaction, cutRate, countedTokenRate)
 	}
 }

@@ -60,9 +60,8 @@ func TestATitleThePersonGaveIsKept(t *testing.T) {
 	}
 }
 
-// A title given while a Run goes shows in the list at once and is stored
-// once the Run ends.
-func TestATitleGivenDuringARunIsStoredAfterIt(t *testing.T) {
+// A title given while a Run goes reaches the list and the store before it ends.
+func TestATitleGivenDuringARunIsStoredImmediately(t *testing.T) {
 	model, release := blocked(testkit.Text("done"))
 	r := newRig(t, model, nil)
 	defer release()
@@ -70,17 +69,58 @@ func TestATitleGivenDuringARunIsStoredAfterIt(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "first words"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
+	eventually(t, "the blocked model call", func() bool { return model.Calls() == 1 })
 	if status := r.rename(s.ID, "Named while running"); status != http.StatusNoContent {
 		t.Fatalf("rename = %d, want 204", status)
 	}
 	if got := r.session(s.ID).Title; got != "Named while running" {
 		t.Errorf("listed title during the run = %q", got)
 	}
-	release()
-	eventually(t, "the stored title", func() bool {
-		meta := r.metadata(s.ID)
-		return meta[contract.SessionTitle] == "Named while running" && meta[contract.SessionTitleBy] == contract.TitleByPerson
+	meta := r.metadata(s.ID)
+	if meta[contract.SessionTitle] != "Named while running" || meta[contract.SessionTitleBy] != contract.TitleByPerson {
+		t.Fatalf("stored metadata during the Run = %v", meta)
+	}
+}
+
+func TestATitleReportedDuringARunIsStoredImmediately(t *testing.T) {
+	release := make(chan struct{})
+	waiting := make(chan struct{})
+	model := testkit.NewFuncModel(func(ctx context.Context, request models.ModelRequest) (testkit.Script, error) {
+		if len(testkit.ToolResults(request)) == 0 {
+			call := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Fix login"}`)}
+			return testkit.ToolCalls(call), nil
+		}
+		close(waiting)
+		select {
+		case <-release:
+			return testkit.Text("done"), nil
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	})
+	r := newRig(t, nil, func(cfg *testConfig) {
+		cfg.NewModel = func(string, string) (models.Model, error) { return model, nil }
+		cfg.Tools = []models.Tool{protocol.UpdateSession(func(models.SessionID) bool { return false })}
+	})
+	defer close(release)
+	s := r.create(t.TempDir())
+	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "first words"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d", status)
+	}
+	select {
+	case <-waiting:
+	case <-time.After(waitFor):
+		t.Fatal("the Run did not reach the second model call")
+	}
+	eventually(t, "the reported title in the stored Record", func() bool {
+		return r.metadata(s.ID)[contract.SessionTitle] == "Fix login"
+	})
+	if status := r.rename(s.ID, "Fix login"); status != http.StatusNoContent {
+		t.Fatalf("rename = %d, want 204", status)
+	}
+	if got := r.metadata(s.ID)[contract.SessionTitleBy]; got != contract.TitleByPerson {
+		t.Fatalf("same-title rename: stored title source = %q, want %q", got, contract.TitleByPerson)
+	}
 }
 
 // A title the Agent reported in a Run that the Daemon's stop ends is stored,

@@ -151,6 +151,9 @@ type Compaction struct {
 	TokensBefore  int `json:"tokens_before,omitempty"`
 	TokensAfter   int `json:"tokens_after,omitempty"`
 	CeilingTokens int `json:"ceiling_tokens,omitempty"`
+	// TokenRate is how many tokens the provider counted for one estimated
+	// token (bytes over 4) when this compaction ran, 0 when unknown.
+	TokenRate float64 `json:"token_rate,omitempty"`
 	// RecapUsage is what the model call that wrote the Recap used.
 	RecapUsage *models.Usage `json:"recap_usage,omitempty"`
 	// LoadedTools are the loaded Tools the compaction kept loaded.

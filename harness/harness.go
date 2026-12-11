@@ -136,9 +136,12 @@ type Harness struct {
 	// titles holds, by Session and call, the titles of the update_session
 	// calls that have no result yet. Only the watch reads and writes it.
 	titles map[string]titleCalls
+	// titleMu serializes reading and persisting pending titles so an older
+	// report cannot overwrite a newer title, including one the person gave.
+	titleMu sync.Mutex
 	// letters are the goroutines that hand the post office a letter the
-	// watch found, or stop the tasks a deleted Session left elsewhere. Only
-	// the watch adds one, and Close waits once it is over.
+	// watch found, store a title, or clean up after a deleted Session. Only the
+	// watch adds one, and Close waits once it is over.
 	letters sync.WaitGroup
 
 	// work is what the stored Sessions say of the person's work.

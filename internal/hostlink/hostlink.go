@@ -67,6 +67,8 @@ var (
 	// (core.RunResult, error): Prompt with a message a settled Run left
 	// queued, committed with the source it was queued under.
 	PromptQueued any
+	// WriteEvents is func(context.Context, *core.Session, []core.Event) ([]core.Event, error): writes stored Events through the Session's Journal, stamped with the open Run and Turn, under events.mu.
+	WriteEvents any
 	// Published is func(*core.Session) uint64: how many Events the Session
 	// has published.
 	Published any

@@ -174,8 +174,8 @@ func failCompaction(store SegmentStore, why core.CompactionWhy, err error, usage
 // cutOf asks the Cutter where the tail starts and brings the answer within the
 // frame's rules: inside the stretch, at a Turn boundary and, in the middle of a
 // Run, no later than the Run's last Turn. It is 0 when nothing is closed.
-func (c compactCall) cutOf(stretch []models.Message) (int, error) {
-	info := CutInfo{WindowTokens: c.WindowTokens, CeilingTokens: c.EffectiveCeilingTokens(), TokenRate: tokenRate(stretch), CurrentRun: c.currentRun}
+func (c compactCall) cutOf(store SegmentStore, stretch []models.Message) (int, error) {
+	info := CutInfo{WindowTokens: c.WindowTokens, CeilingTokens: c.EffectiveCeilingTokens(), TokenRate: tokenRateFor(store, stretch), CurrentRun: c.currentRun}
 	cutter := c.cutter()
 	raw, err := callPart("Cutter", func() (int, error) { return cutter.Cut(cloneAll(stretch), info), nil })
 	if err != nil {
@@ -242,7 +242,7 @@ func runCompact(ctx context.Context, store SegmentStore, call compactCall) (Resu
 	if call.why == "" {
 		call.why = core.CompactionWhyOnDemand
 	}
-	cut, err := call.cutOf(stretch)
+	cut, err := call.cutOf(store, stretch)
 	if err != nil {
 		store.Emit(core.CompactionStarted{Header: sessionHeader(store), Why: call.why})
 		return Result{}, failCompaction(store, call.why, err, nil)
@@ -266,7 +266,8 @@ func (call compactCall) closeStretch(ctx context.Context, store SegmentStore, al
 
 	tail := call.keptTail(stretch[cut:])
 	loaded := store.LoadedTools()
-	budget := atRate(call.effectiveBudget(), tokenRate(stretch))
+	rate := savedTokenRate(store, stretch)
+	budget := atRate(call.effectiveBudget(), rate)
 	info := SegmentInfo{Number: store.NextSegment(), Location: call.location(), Recap: recap.text, BudgetTokens: max(budget/segmentBudgetDivisor, 1), Position: store.Position}
 	info.From, info.To, _ = stamps(closed, store.Position)
 	segment, err := call.segmentOf(closed, info, loaded)
@@ -275,26 +276,9 @@ func (call compactCall) closeStretch(ctx context.Context, store SegmentStore, al
 	}
 	kept := keptTools(loaded, segment.LoadedTools, tail)
 
-	before, _ := json.Marshal(all)
-	// What the Record holds after: the Segments before, the new one, the tail.
 	after := slices.Concat(all[:len(all)-len(stretch)], segment.Messages, tail)
-	encoded, _ := json.Marshal(after)
-	rec := core.Compaction{
-		At:               time.Now().UTC(),
-		ReplacedMessages: cut,
-		FromMessageID:    closed[0].ID,
-		ToMessageID:      closed[cut-1].ID,
-		Recap:            recap.name,
-		RecapError:       recap.failure,
-		RecapUsage:       recap.usage,
-		Segment:          segment.Number,
-		TokensBefore:     estimateTokens(all),
-		TokensAfter:      estimateTokens(after),
-		BytesBefore:      len(before),
-		BytesAfter:       len(encoded),
-		CeilingTokens:    call.EffectiveCeilingTokens(),
-		LoadedTools:      kept,
-	}
+	rec := call.closedCompaction(closed, all, after, recap, segment.Number)
+	rec.TokenRate, rec.LoadedTools = rate, kept
 	if _, err := callStore("SegmentStore.CloseSegment", func() (core.Segment, error) {
 		return store.CloseSegment(why, segment, tail, &rec)
 	}); err != nil {
@@ -307,6 +291,27 @@ func (call compactCall) closeStretch(ctx context.Context, store SegmentStore, al
 		TokensBefore: rec.TokensBefore, TokensAfter: rec.TokensAfter,
 	}
 	return call.mergeAfterClose(ctx, store, budget, result)
+}
+
+// closedCompaction builds the Compaction record for one closed Segment.
+func (call compactCall) closedCompaction(closed, all, after []models.Message, recap recapOutcome, segment int) core.Compaction {
+	before, _ := json.Marshal(all)
+	encoded, _ := json.Marshal(after)
+	return core.Compaction{
+		At:               time.Now().UTC(),
+		ReplacedMessages: len(closed),
+		FromMessageID:    closed[0].ID,
+		ToMessageID:      closed[len(closed)-1].ID,
+		Recap:            recap.name,
+		RecapError:       recap.failure,
+		RecapUsage:       recap.usage,
+		Segment:          segment,
+		TokensBefore:     estimateTokens(all),
+		TokensAfter:      estimateTokens(after),
+		BytesBefore:      len(before),
+		BytesAfter:       len(encoded),
+		CeilingTokens:    call.EffectiveCeilingTokens(),
+	}
 }
 
 // segmentBudgetDivisor gives one Segment half the Segments' budget, so that a

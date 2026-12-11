@@ -234,6 +234,7 @@ func (m merging) commit(result MergeResult, segments []core.Segment, count int, 
 		BytesBefore:      len(beforeBytes),
 		BytesAfter:       len(afterBytes),
 		CeilingTokens:    c.EffectiveCeilingTokens(),
+		TokenRate:        savedTokenRate(store, tail),
 		LoadedTools:      store.LoadedTools(),
 	}
 	numbers := make([]int, count)

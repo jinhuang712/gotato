@@ -1,6 +1,7 @@
 package record_test
 
 import (
+	"maps"
 	"reflect"
 	"slices"
 	"testing"
@@ -9,6 +10,56 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 )
+
+func TestMetadataEventsRebuildAcrossCloseSegment(t *testing.T) {
+	rec := record.New(record.WithID("metadata"))
+	record.StartLog(rec)
+	rec.Set("title", "Draft")
+	entries := record.TakePending(rec)
+	write := func(key, value string) []core.Event {
+		t.Helper()
+		written, err := rec.Write(t.Context(), []core.Event{core.MetadataChanged{Key: key, Value: value}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return written
+	}
+	check := func(want map[string]string) {
+		t.Helper()
+		entries = append(entries, record.TakePending(rec)...)
+		rebuilt, err := record.FromEntries(entries)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := rec.Metadata(); !maps.Equal(got, want) {
+			t.Fatalf("metadata = %v, want %v", got, want)
+		}
+		sameState(t, rebuilt, rec)
+	}
+
+	if got := write("title", "Draft"); len(got) != 0 || len(record.TakePending(rec)) != 0 {
+		t.Fatalf("unchanged title wrote %v", got)
+	}
+	if got := write("title", "Ready"); len(got) != 1 || got[0].Head().Number != entries[len(entries)-1].Seq+1 {
+		t.Fatalf("changed title did not write the next Event: %v", got)
+	}
+	check(map[string]string{"title": "Ready"})
+	if _, err := rec.CloseSegment(core.CompactionWhyOnDemand, rendered(0, "one", "r1"), nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := checkpointOf(t, rec).Metadata; !maps.Equal(got, map[string]string{"title": "Ready"}) {
+		t.Fatalf("Checkpoint metadata = %v, want Ready", got)
+	}
+	check(map[string]string{"title": "Ready"})
+
+	written, err := rec.Write(t.Context(), []core.Event{
+		core.MetadataChanged{Key: "title"}, core.MetadataChanged{Key: "title"},
+	})
+	if err != nil || len(written) != 1 {
+		t.Fatalf("repeated deletion wrote %v, %v; want one Event", written, err)
+	}
+	check(nil)
+}
 
 func checkpointOf(t *testing.T, rec *record.Record) core.CompactionEnded {
 	t.Helper()

@@ -2,6 +2,8 @@ package host
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"sync"
 
 	"github.com/jinhuang712/gotato/core"
@@ -229,6 +231,27 @@ func (h *runHandle) hasLive() bool {
 	h.liveMu.Lock()
 	defer h.liveMu.Unlock()
 	return h.live != nil
+}
+
+// setMetadata writes through the live Session's Journal while it owns the Record.
+func (h *runHandle) setMetadata(ctx context.Context, metadata map[string]string) error {
+	h.liveMu.Lock()
+	defer h.liveMu.Unlock()
+	// [OWNERSHIP] a detached or unsaved Run leaves the write to the persistent path.
+	switch {
+	case h.live == nil:
+		return models.ErrorOf(models.CodeInvalidState, "host: the run is over")
+	case !h.live.Transcript().Capabilities().Durable:
+		return models.ErrorOf(models.CodeInvalidState, "host: the run is not saved")
+	}
+	events := make([]core.Event, 0, len(metadata))
+	for _, key := range slices.Sorted(maps.Keys(metadata)) {
+		events = append(events, core.MetadataChanged{
+			Header: core.NewHeader(models.SessionID(h.sessionID), "", 0), Key: key, Value: metadata[key],
+		})
+	}
+	_, err := writeEvents(ctx, h.live, events)
+	return err
 }
 
 // send puts the message in the live Session's queue, or fails with

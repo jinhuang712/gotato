@@ -83,8 +83,8 @@ func (s *Record) Emit(event core.Event) {
 	s.emit(withSession(event, models.SessionID(s.id)))
 }
 
-// foldLive applies what a Run's Event says about Runs and usage. Messages and
-// metadata are already in the Record: the Transcript and Set put them there.
+// foldLive applies a live Event to Runs, usage, loaded Tools, notices or
+// metadata. The Transcript has already put Messages in the Record.
 // The caller holds the lock.
 func (s *Record) foldLive(event core.Event) {
 	switch e := event.(type) {
@@ -99,6 +99,8 @@ func (s *Record) foldLive(event core.Event) {
 		s.unload(e.ToolID)
 	case core.NoticeQueued, core.NoticeCommitted, core.MessageDropped:
 		s.foldNotice(e)
+	case core.MetadataChanged:
+		s.applyMetadataLocked(e.Key, e.Value)
 	}
 }
 
@@ -122,20 +124,23 @@ func (s *Record) EventsAfter(_ context.Context, after uint64, _ int) ([]core.Eve
 	return out, nil
 }
 
-// Write implements core.Journal: it numbers events as the next Events of the
-// Record, folds what they say into its Runs and usage, and keeps them. The
+// Write implements core.Journal: it skips unchanged metadata, numbers the
+// remaining Events, folds them into the Record's state, and keeps them. The
 // Events of a stored Record also wait for the next write of its Writer, which
 // numbers them the same way.
 func (s *Record) Write(_ context.Context, events []core.Event) ([]core.Event, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := make([]core.Event, len(events))
-	for i, event := range events {
-		event = withSession(event, models.SessionID(s.id))
-		out[i] = s.number(event)
-		s.keepSpilled(out[i])
-		s.foldLive(out[i])
-		s.indexMessage(out[i], out[i].Head().Time)
+	out := make([]core.Event, 0, len(events))
+	for _, event := range events {
+		if mc, ok := event.(core.MetadataChanged); ok && s.metadataUnchangedLocked(mc.Key, mc.Value) {
+			continue
+		}
+		written := s.number(withSession(event, models.SessionID(s.id)))
+		out = append(out, written)
+		s.keepSpilled(written)
+		s.foldLive(written)
+		s.indexMessage(written, written.Head().Time)
 	}
 	return out, nil
 }

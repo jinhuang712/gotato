@@ -30,7 +30,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Breaking: `Runner.Fork` takes a `host.ForkRequest`: `Fork(ctx, host.ForkRequest{SessionID: id, NewID: newID})` was `Fork(ctx, id, newID)`.
 - Added: A fork starts from before an earlier user Message with `ForkRequest.Before`, takes metadata of its own with `Metadata`, and with `Clone` copies the history, so it outlives the Session it was made from and goes back to a Message of that history. `message_dropped` has the new whys `rewound` and `forked`.
 - Added: A listed Session says how its last Run ended, in `record.Info.LastRun`, and the start of what the Model wrote last in it, in `LastReply`. Both are empty while a Run goes, and the HTTP API lists them as `last_run` and `last_reply`.
-- Added: `Runner.SetMetadata` writes a Session's metadata outside a Run, under the Claim and the refusals of a Run with no prompt; before, metadata was set only at creation and with a Run.
+- Added: `Runner.SetMetadata` writes a Session's metadata between Runs and during a saved Run on the Writer's Instance. It stores and publishes each changed key as `metadata_changed` with the open Run and Turn. Another Instance receives `not_writer` with the Writer's address.
 
 <a id="runtime-changelog-context"></a>
 ### Context
@@ -64,6 +64,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Changed: The ask for a Recap says that a reply which calls a tool is thrown away, and its output limit is the model's own when that is above 8,192 tokens; a real model called a tool in place of the Recap, or used the limit up with its reasoning.
 - Changed: With no `WarmPolicy.TTL` set, an idle Session stays in memory as long as the model's `CacheRetention`, when that is at least twice the idle lead, and is compacted the lead before its end; it stayed 60 minutes, which a retention of 24 hours now makes 24 hours, so a service that wants 60 sets it.
 - Added: `CompactionFailed.RecapUsage` preserves provider-reported Recap model usage when a compaction or segment merge is canceled or fails to commit, so clients still count tokens paid for.
+- Added: `Compaction.TokenRate` persists the provider's token rate in compaction Checkpoints so post-compaction size estimates, ceiling checks, and Turn-1 segment merge budgets keep the provider's rate instead of falling back to 4 bytes a token before the next counted reply.
 
 <a id="runtime-changelog-go"></a>
 ### Go
