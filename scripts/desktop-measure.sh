@@ -29,9 +29,9 @@ put() { # id name value unit how
 
 echo "measure: the binary" >&2
 bin="$work/gotato-desktop"
-CGO_ENABLED=0 go build -o "$bin" ./cmd/gotato-desktop
+CGO_ENABLED=0 go build -tags mygo_nowebview -o "$bin" ./cmd/gotato-desktop
 put binary_bytes "Binary size" "$(wc -c <"$bin" | tr -d ' ')" bytes \
-	"go build with CGO_ENABLED=0 of ./cmd/gotato-desktop ($(go env GOOS)/$(go env GOARCH), $(go env GOVERSION)); it builds so"
+	"go build with CGO_ENABLED=0 -tags mygo_nowebview of ./cmd/gotato-desktop ($(go env GOOS)/$(go env GOARCH), $(go env GOVERSION)); it builds so"
 
 echo "measure: the Daemon and the window" >&2
 GOTATO_MEASURE=1 GOTATO_MEASURE_BIN="$bin" GOTATO_MEASURE_OUT="$parts" \

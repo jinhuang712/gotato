@@ -11,7 +11,7 @@ app="$root/apps/desktop/build/Gotato.app"
 
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
-(cd "$root/apps/desktop" && CGO_ENABLED=0 go build -o "$app/Contents/MacOS/gotato-desktop" ./cmd/gotato-desktop)
+(cd "$root/apps/desktop" && CGO_ENABLED=0 go build -tags mygo_nowebview -o "$app/Contents/MacOS/gotato-desktop" ./cmd/gotato-desktop)
 
 cat >"$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

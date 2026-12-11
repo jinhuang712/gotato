@@ -3,6 +3,7 @@ package window
 import (
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -155,5 +156,44 @@ func TestOneEffortIsWordsWithNoMenu(t *testing.T) {
 	r.tt.Advance(ended)
 	if r.app.effortOpen.Peek() {
 		t.Error("a click on the one effort opened a menu")
+	}
+}
+
+// A provider name wider than providerWidth fits its box to its cut line so
+// the slash after it sits one gapTight away, matching an uncut provider name.
+func TestCutProviderNameKeepsGapBeforeSlash(t *testing.T) {
+	r := newRig(t)
+	longProvider := "Tencent Token Plan (International)"
+	setProvider := func(provider string) (box ui.Rect, drawn float32, gap float32) {
+		t.Helper()
+		c := r.app.catalog.Peek()
+		c.Models = []contract.ModelInfo{{ID: "p/one", Name: "One", Provider: provider}}
+		c.DefaultModel = "p/one"
+		r.app.catalog.Set(c)
+		r.tt.Frame()
+		var ok bool
+		box, ok = r.tt.Find(provider)
+		if !ok {
+			t.Fatalf("the footer shows no provider %q: %q", provider, r.tt.Texts())
+		}
+		slash, ok := r.tt.Find("/")
+		if !ok {
+			t.Fatalf("the footer shows no slash: %q", r.tt.Texts())
+		}
+		// Measure drawn width via ShapeText under the same cap; box.W must match.
+		l := ui.ShapeText(provider, style.Of(style.FontSize(sizeUI), style.SingleLine(true)), providerWidth)
+		return box, l.Width, slash.X - (box.X + l.Width)
+	}
+
+	_, _, shortGap := setProvider("Alpha")
+	cutBox, drawn, cutGap := setProvider(longProvider)
+	if cutBox.W >= providerWidth-0.5 {
+		t.Errorf("cut provider box width = %.2f, want less than cap %v", cutBox.W, providerWidth)
+	}
+	if cutBox.W-drawn > 0.5 || cutBox.W < drawn {
+		t.Errorf("cut provider box width = %.2f, drawn line = %.2f (slack = %.2f)", cutBox.W, drawn, cutBox.W-drawn)
+	}
+	if diff := cutGap - shortGap; diff < -0.5 || diff > 0.5 {
+		t.Errorf("gap before slash: cut %.2f, uncut %.2f (diff %.2f, want within 0.5pt)", cutGap, shortGap, diff)
 	}
 }

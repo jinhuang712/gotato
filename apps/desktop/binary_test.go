@@ -59,7 +59,8 @@ func pageOptionsWithNoContent(lit *ast.CompositeLit) string {
 
 // TestTheAppOpensNoWebPage holds the half of R1: One binary with no cgo and no
 // webview that the source shows: no file the app ships asks the UI toolkit for
-// a web page. The toolkit's own code for one is still linked into the binary.
+// a web page. Building with -tags mygo_nowebview leaves the toolkit's own
+// webview code out of the binary as well (since MyGo v1.0.0-beta.11).
 func TestTheAppOpensNoWebPage(t *testing.T) {
 	root := moduleRoot(t)
 	fset := token.NewFileSet()
@@ -109,7 +110,7 @@ func TestWebPageProblemsFindsEachWayToAPage(t *testing.T) {
 // and no webview: the command that is the window and its Daemon builds as one
 // binary with cgo turned off.
 func TestTheAppBuildsWithNoCgo(t *testing.T) {
-	build := exec.Command("go", "build", "-o", filepath.Join(t.TempDir(), "gotato-desktop"), "./cmd/gotato-desktop")
+	build := exec.Command("go", "build", "-tags", "mygo_nowebview", "-o", filepath.Join(t.TempDir(), "gotato-desktop"), "./cmd/gotato-desktop")
 	build.Dir = moduleRoot(t)
 	build.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := build.CombinedOutput(); err != nil {

@@ -26,16 +26,35 @@ const (
 // button, in points; a longer name is cut.
 const providerWidth = 120
 
+// providerCutSlack adds a fraction of a DIP to ShapeText's truncated width
+// so floating-point rounding never drops one more glyph when laying out again.
+const providerCutSlack = 0.05
+
+// providerLabelAttrs are the text attributes ShapeText uses to measure the
+// provider name inside modelButton at providerWidth.
+var providerLabelAttrs = style.Of(style.FontSize(sizeUI), style.SingleLine(true))
+
 // modelButton builds the control that names the model of the next Run after
 // its provider, and the panel that changes it. The button is its words, with
 // no chevron: the ground under the pointer says it opens.
 func (a *App) modelButton() {
 	b := footerButton("model", a.modelOpen).Tooltip("Model")
 	b.Children(func() {
+		ctx := ui.Current()
 		ui.Row().Style(style.Gap(gapTight)).Children(func() {
 			ui.Show(func() bool { p, _ := a.modelLabel(); return p != "" }, func() {
 				ui.Text(func() string { p, _ := a.modelLabel(); return p }).
-					Style(style.TextColor(a.look.muted), style.SingleLine(true), style.MaxWidth(providerWidth), style.Shrink(1), style.MinWidth(0))
+					Style(style.TextColor(a.look.muted), style.SingleLine(true), style.MaxWidth(providerWidth), style.Shrink(1), style.MinWidth(0),
+						style.Width(func() style.Length {
+							p, _ := a.modelLabel()
+							if p == "" {
+								return style.Auto
+							}
+							if l := ctx.ShapeText(p, providerLabelAttrs, providerWidth); l.Truncated {
+								return style.Px(min(l.Width+providerCutSlack, providerWidth))
+							}
+							return style.Auto
+						}))
 				ui.Text("/").Style(style.TextColor(a.look.muted), style.NoShrink(true))
 			})
 			ui.Text(func() string { _, name := a.modelLabel(); return name }).

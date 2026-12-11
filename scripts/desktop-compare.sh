@@ -125,7 +125,7 @@ peak_while() { # pid stop-file
 dozen_gotato() {
 	local home=/tmp/gotato-dozen-$$ bin sock pid i id start peak
 	bin="$work/gotato-desktop"
-	(cd "$root/apps/desktop" && CGO_ENABLED=0 go build -o "$bin" ./cmd/gotato-desktop)
+	(cd "$root/apps/desktop" && CGO_ENABLED=0 go build -tags mygo_nowebview -o "$bin" ./cmd/gotato-desktop)
 	mkdir -p "$home/.config/gotato"
 	chmod 700 "$home" "$home/.config/gotato"
 	cp -p "$HOME/.config/gotato/env" "$home/.config/gotato/env"
