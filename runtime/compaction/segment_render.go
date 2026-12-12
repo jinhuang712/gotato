@@ -65,6 +65,28 @@ type callLine struct {
 // calls. The next merge reads it, and it is not sent.
 const metaRef = "gotato.ref"
 
+// metaToolCallRecaps is the ContentPart.Metadata key that marks a Part of a
+// Segment that writes a group of tool calls showing the tool call recap of one
+// at least. A Segment out of room and a merge keep such a group before the
+// user's words, so what the calls were for outlasts them. It is not sent.
+const metaToolCallRecaps = "gotato.tool_call_recaps"
+
+// withToolCallRecaps returns part marked as a group of tool calls that shows
+// a tool call recap.
+func withToolCallRecaps(part models.ContentPart) models.ContentPart {
+	meta := maps.Clone(part.Metadata)
+	if meta == nil {
+		meta = map[string]string{}
+	}
+	meta[metaToolCallRecaps] = "true"
+	part.Metadata = meta
+	return part
+}
+
+// showsToolCallRecap reports whether part is a group of tool calls that shows
+// a tool call recap.
+func showsToolCallRecap(part models.ContentPart) bool { return part.Metadata[metaToolCallRecaps] != "" }
+
 // withRef returns part with the ref of what it stands for.
 func withRef(part models.ContentPart, r ref.Ref) models.ContentPart {
 	meta := maps.Clone(part.Metadata)

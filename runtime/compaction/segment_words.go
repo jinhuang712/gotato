@@ -15,13 +15,10 @@ import (
 // This file says what stays of the older Messages where not all of them fit:
 // in a long Segment, and in a merge.
 
-// piece is an item of a Segment as it is written. keep is a group of tool
-// calls that shows the tool call recap of one at least: what the calls were
-// for stays in a Segment that runs out of room, before the user's older words.
+// piece is an item of a Segment as it is written.
 type piece struct {
 	role  models.Role
 	parts []models.ContentPart
-	keep  bool
 }
 
 // piecesOf writes the items of Segment number.
@@ -36,7 +33,10 @@ func piecesOf(items []item, number int, loc *time.Location, style lineStyle) []p
 		group++
 		name := ref.Calls(number, group)
 		part := withRef(taggedPart(core.TagToolCalls, nil, callsText(name, it, loc, style)), name)
-		out = append(out, piece{role: models.RoleAssistant, parts: []models.ContentPart{part}, keep: showsRecap(it.lines)})
+		if showsRecap(it.lines) {
+			part = withToolCallRecaps(part)
+		}
+		out = append(out, piece{role: models.RoleAssistant, parts: []models.ContentPart{part}})
 	}
 	return out
 }
@@ -85,59 +85,62 @@ func showsRecap(lines []callLine) bool {
 }
 
 // olderWords is what stays of the pieces of Segment number that do not fit
-// word for word: each group of tool calls that shows a tool call recap,
-// whole, and of the user's words and the "left out" lines between them, the
-// newest that fit in most tokens. The groups stay whatever their size: the
-// room showNewest gave the lines bounds them.
+// word for word, in their order: each group of tool calls that shows a tool
+// call recap, whatever its size, since the room showNewest gave the lines
+// bounds them, and of the user's words and the "left out" lines between them
+// the newest that fit in most tokens.
 func olderWords(pieces []piece, number, most int) []models.ContentPart {
-	units := olderUnits(pieces, number)
-	left := most * text.BytesPerToken
-	var out [][]models.ContentPart
-	for _, unit := range slices.Backward(units) {
-		if !unit.keep {
-			size := partsBytes(unit.parts)
-			if size > left {
-				left = -1
-				continue
-			}
-			left -= size
-		}
-		out = append(out, unit.parts)
-	}
-	slices.Reverse(out)
-	return slices.Concat(out...)
-}
-
-// olderUnit is what olderWords keeps or leaves out as one: a group of tool
-// calls that shows a tool call recap, or one Part of the words.
-type olderUnit struct {
-	parts []models.ContentPart
-	keep  bool
-}
-
-// olderUnits writes the pieces as olderWords weighs them: a run of pieces
-// between two groups to keep becomes the words of a merge, so its replies and
-// groups share one "left out" line as before.
-func olderUnits(pieces []piece, number int) []olderUnit {
-	var out []olderUnit
-	var run messageList
-	flush := func() {
-		for _, part := range mergedWords([]core.Segment{{Number: number, Messages: run.messages}}) {
-			out = append(out, olderUnit{parts: []models.ContentPart{part}})
-		}
-		run = messageList{}
-	}
+	var older messageList
 	for _, p := range pieces {
-		if p.keep {
-			flush()
-			out = append(out, olderUnit{parts: p.parts, keep: true})
+		older.add(p.role, p.parts...)
+	}
+	parts := mergedWords([]core.Segment{{Number: number, Messages: older.messages}})
+	kept := make([]bool, len(parts))
+	newestOf(parts, kept, math.MaxInt, showsToolCallRecap)
+	newestOf(parts, kept, most*text.BytesPerToken, isWords)
+	return keptOf(parts, kept)
+}
+
+// recapsFirst is what a merge keeps of parts in most tokens, in their order:
+// the newest groups of tool calls that show a tool call recap, then in the
+// room they leave the newest of the user's words and the "left out" lines.
+func recapsFirst(parts []models.ContentPart, most int) []models.ContentPart {
+	kept := make([]bool, len(parts))
+	left := newestOf(parts, kept, most*text.BytesPerToken, showsToolCallRecap)
+	newestOf(parts, kept, left, isWords)
+	return keptOf(parts, kept)
+}
+
+// newestOf marks as kept the newest of the parts that match, up to the first
+// that does not fit in left bytes, and returns the bytes left.
+func newestOf(parts []models.ContentPart, kept []bool, left int, match func(models.ContentPart) bool) int {
+	for i, part := range slices.Backward(parts) {
+		if !match(part) {
 			continue
 		}
-		run.add(p.role, p.parts...)
+		if len(part.Text) > left {
+			break
+		}
+		kept[i] = true
+		left -= len(part.Text)
 	}
-	flush()
+	return left
+}
+
+// keptOf returns the parts marked kept, in their order.
+func keptOf(parts []models.ContentPart, kept []bool) []models.ContentPart {
+	var out []models.ContentPart
+	for i, part := range parts {
+		if kept[i] {
+			out = append(out, part)
+		}
+	}
 	return out
 }
+
+// isWords reports whether part is one of the user's words or a "left out"
+// line, and not a group of tool calls kept for its tool call recaps.
+func isWords(part models.ContentPart) bool { return !showsToolCallRecap(part) }
 
 // partsBytes is the size of the text of parts.
 func partsBytes(parts []models.ContentPart) int {
@@ -153,8 +156,8 @@ func (p piece) bytes() int { return partsBytes(p.parts) }
 
 // mergedWords lists what a merge keeps of the Messages that render segments: the
 // user's Messages and a service's notices as they are, with the line of one that
-// was folded, and one line with the refs of the replies and the groups of tool
-// calls between two of them.
+// was folded, each group of tool calls that shows a tool call recap, and one
+// line with the refs of the replies and the other groups between two of them.
 func mergedWords(segments []core.Segment) []models.ContentPart {
 	var out []models.ContentPart
 	for _, segment := range segments {
@@ -176,37 +179,36 @@ func saidIn(message models.Message) []models.ContentPart {
 	var out []models.ContentPart
 	for _, part := range message.Parts {
 		tag, about := part.Metadata[core.MetaTag], part.Metadata[metaRef]
-		if tag == "" || tag == core.TagSegment && about != "" {
+		if tag == "" || tag == core.TagSegment && about != "" || showsToolCallRecap(part) {
 			out = append(out, part)
 		}
 	}
 	return out
 }
 
-// leftOut is the line that stands for an assistant Message of the Segment
-// numbered number: the refs of its replies and its groups of tool calls.
+// leftOut is what stands for an assistant Message of the Segment numbered
+// number: each group of tool calls that shows a tool call recap, and between
+// two of them a line with the refs of the replies and the other groups.
 func leftOut(number int, message models.Message) []models.ContentPart {
+	var out []models.ContentPart
 	var refs []string
+	line := func() {
+		if len(refs) > 0 {
+			last, _ := ref.Parse(refs[len(refs)-1])
+			out = append(out, withRef(taggedPart(core.TagSegment, numberAttr(number), "left out: "+strings.Join(refs, " ")), last))
+			refs = nil
+		}
+	}
 	for _, part := range message.Parts {
 		about := part.Metadata[metaRef]
-		if about != "" && part.Metadata[core.MetaTag] != core.TagSegment {
+		switch {
+		case showsToolCallRecap(part):
+			line()
+			out = append(out, part)
+		case about != "" && part.Metadata[core.MetaTag] != core.TagSegment:
 			refs = append(refs, about)
 		}
 	}
-	if len(refs) == 0 {
-		return nil
-	}
-	last, _ := ref.Parse(refs[len(refs)-1])
-	return []models.ContentPart{withRef(taggedPart(core.TagSegment, numberAttr(number), "left out: "+strings.Join(refs, " ")), last)}
-}
-
-// newestWords returns the last of parts that fit in most tokens.
-func newestWords(parts []models.ContentPart, most int) []models.ContentPart {
-	left := most * text.BytesPerToken
-	from := len(parts)
-	for from > 0 && len(parts[from-1].Text) <= left {
-		from--
-		left -= len(parts[from].Text)
-	}
-	return parts[from:]
+	line()
+	return out
 }

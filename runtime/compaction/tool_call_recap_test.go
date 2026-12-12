@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/compaction"
 )
@@ -115,5 +116,55 @@ func TestASegmentOutOfRoomNamesWhatItLeftOutOnOneLine(t *testing.T) {
 	text := dump(segment.Messages)
 	if strings.Count(text, "left out:") != 1 || !strings.Contains(text, "left out: calls:1.1 msg:") {
 		t.Errorf("the Segment does not name its reply and its calls on one left-out line:\n%s", text)
+	}
+}
+
+// A merge keeps the groups of calls that show a tool call recap first, within
+// its quarter of the budget, and the user's words in the room they leave.
+func TestAMergeKeepsTheToolCallRecapsFirst(t *testing.T) {
+	f := newFixture(t)
+	recapRun(f)
+	mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	f.user("r3", strings.Repeat("a long question ", 20), 60)
+	f.reply("r3", strings.Repeat("an answer ", 300), 61)
+	mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	if result := mustMerge(t, f.rec, mergeConfig{BudgetTokens: 240}); !result.Merged {
+		t.Fatalf("no merge: %+v", result)
+	}
+	merged, _, _ := strings.Cut(dump(f.rec.Segments()[0].Messages), "<recap")
+	for _, want := range []string{"bash find where the gateway retries", "edit raise the retry limit to 5"} {
+		if !strings.Contains(merged, want) {
+			t.Errorf("the merge lost the call line %q:\n%s", want, merged)
+		}
+	}
+	if strings.Contains(merged, "a long question") {
+		t.Errorf("the merge kept words past its quarter of the budget:\n%s", merged)
+	}
+}
+
+// A group of calls that a full Segment kept for its tool call recap, among
+// the user's older words, outlasts the merge of that Segment.
+func TestAMergeKeepsTheToolCallRecapsOfAFullSegment(t *testing.T) {
+	f := newFixture(t)
+	f.user("r1", "Why does the gateway give up so soon?", 1)
+	f.calls("r1", "", 2, nil, `c1 bash {"command":"grep -n retry gateway.yaml","tool_call_recap":"find where the gateway retries"}`)
+	f.reply("r1", strings.Repeat("It retried twice. ", 30), 3)
+	f.user("r2", "thanks", 4)
+	f.reply("r2", "welcome", 5)
+	full := compaction.Compactor{SegmentBudgetTokens: 800, Cut: compaction.TailBudget{TailTokens: 1},
+		Recap: compaction.ModelRecap{Model: testkit.NewFakeModel(testkit.Text(longRecap))}}
+	mustCompact(t, f.rec, full, compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	first := dump(f.rec.Segments()[0].Messages)
+	if !strings.Contains(first, "The newest messages are word for word") || !strings.Contains(first, "find where the gateway retries") {
+		t.Fatalf("Segment 1 is not out of room with its call line kept:\n%s", first)
+	}
+	f.user("r3", "one more question", 60)
+	f.reply("r3", strings.Repeat("an answer ", 300), 61)
+	mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	if result := mustMerge(t, f.rec, mergeConfig{BudgetTokens: 700}); !result.Merged {
+		t.Fatalf("no merge: %+v", result)
+	}
+	if merged, _, _ := strings.Cut(dump(f.rec.Segments()[0].Messages), "<recap"); !strings.Contains(merged, "bash find where the gateway retries") {
+		t.Errorf("the merge lost the call line Segment 1 kept:\n%s", merged)
 	}
 }

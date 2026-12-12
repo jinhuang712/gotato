@@ -295,8 +295,9 @@ func flatten(segments []core.Segment) []models.Message {
 	return out
 }
 
-// mergedWordsDivisor makes the user's Messages a merged Segment keeps at most a
-// quarter of the Segments' budget, so a merge always brings them under it.
+// mergedWordsDivisor makes what a merged Segment keeps of the words, the tool
+// call recaps and the user's Messages, at most a quarter of the Segments'
+// budget, so a merge always brings them under it.
 const mergedWordsDivisor = 4
 
 // buildMerged renders the merged Segment number for segments: its header, the
@@ -328,8 +329,8 @@ func buildMerged(number int, segments []core.Segment, recap string, loc *time.Lo
 	}
 	var out messageList
 	out.add(models.RoleUser, taggedPart(core.TagSegment, attrs,
-		fmt.Sprintf("Segments %s, merged. The user's messages are kept, the newest when they are many; the recap stands for\neverything else. read_segment(n) returns each of them in full, for n in %s; read_result(ref) returns\nwhat a ref stands for: a reply of yours, or a list of tool calls. read_segment(find=\"text\") searches them.", label, label)))
-	out.add(models.RoleUser, newestWords(mergedWords(segments), most)...)
+		fmt.Sprintf("Segments %s, merged. The user's messages and your tool call recaps are kept, the newest when they are\nmany; the recap stands for everything else. read_segment(n) returns each of them in full, for n in %s; read_result(ref) returns\nwhat a ref stands for: a reply of yours, or a list of tool calls. read_segment(find=\"text\") searches them.", label, label)))
+	out.add(models.RoleUser, recapsFirst(mergedWords(segments), most)...)
 	out.add(models.RoleUser, taggedPart(core.TagRecap, [][2]string{{"n", label}}, text.EscapeTags(recap)))
 	for i := range out.messages {
 		out.messages[i].ID = models.MessageID(text.SegmentMessageID(number, i+1))
