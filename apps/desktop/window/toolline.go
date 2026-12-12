@@ -77,7 +77,9 @@ func (a *App) toolWords(cv *conversation, id string, t *timeline.ToolCall, open 
 				ui.Spans(func() []ui.Span { return a.foundSpans(cv, id, "", verb()) }).Style(s.FontSize(sizeUI), strong, s.SingleLine(true), s.NoShrink(true))
 			})
 		}
-		a.toolTarget(cv, id, t, soft)
+		// A tool with no target draws none: an empty one would still count
+		// as an item of the row and double the gap before the fact.
+		ui.Show(func() bool { cv.state(); return t.Summary != "" }, func() { a.toolTarget(cv, id, t, soft) })
 		meta := s.Of(s.FontSize(sizeCaption), soft, s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
 		ui.Show(func() bool { return state() == timeline.ToolRunning && !t.Started.IsZero() }, func() {
 			ui.Text(a.ticking(func() time.Time { return t.Started })).Style(meta)
