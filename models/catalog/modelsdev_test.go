@@ -163,3 +163,15 @@ func TestFromModelsDevKnowsOpenAIsImageLimits(t *testing.T) {
 		t.Errorf("gpt-x = %+v, want no image limits", m)
 	}
 }
+
+// OpenCode's providers take a conversation's cache key in the header they
+// name, which the source does not state, and no other provider names one.
+func TestOpenCodesProvidersNameTheirSessionHeader(t *testing.T) {
+	c := withOwnFacts(Catalog{Providers: map[string]Provider{"opencode-go": {Name: "OpenCode Go"}, "deepseek": {Name: "DeepSeek"}}})
+	if got := c.Providers["opencode-go"].CacheKeyHeader; got != "x-opencode-session" {
+		t.Errorf("opencode-go header = %q, want x-opencode-session", got)
+	}
+	if got := c.Providers["deepseek"].CacheKeyHeader; got != "" {
+		t.Errorf("deepseek header = %q, want none", got)
+	}
+}

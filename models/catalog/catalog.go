@@ -53,8 +53,12 @@ type Provider struct {
 	Env  []string `json:"env,omitempty"`
 	Wire Wire     `json:"wire,omitempty"`
 	// Endpoint is the complete URL requests are posted to.
-	Endpoint string           `json:"endpoint,omitempty"`
-	Models   map[string]Model `json:"models,omitempty"`
+	Endpoint string `json:"endpoint,omitempty"`
+	// CacheKeyHeader names the HTTP header that carries a Session's cache key
+	// (models.ModelRequest.CacheKey), one for each conversation, for a
+	// provider that routes a conversation and its prompt cache by one.
+	CacheKeyHeader string           `json:"cache_key_header,omitempty"`
+	Models         map[string]Model `json:"models,omitempty"`
 }
 
 // Model is one model of a provider.
@@ -139,6 +143,7 @@ func (p Provider) Over(o Provider) Provider {
 	out.Name = orValue(o.Name, p.Name)
 	out.Wire = Wire(orValue(string(o.Wire), string(p.Wire)))
 	out.Endpoint = orValue(o.Endpoint, p.Endpoint)
+	out.CacheKeyHeader = orValue(o.CacheKeyHeader, p.CacheKeyHeader)
 	if len(o.Env) > 0 {
 		out.Env = append(append([]string(nil), o.Env...), p.Env...)
 	}

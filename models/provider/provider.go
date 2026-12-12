@@ -121,17 +121,19 @@ func New(accounts []Account, id, effort string) (models.Model, error) {
 // Conn is what reaching a model takes: its wire, endpoint and key. Two
 // equal Conns reach the model the same way.
 type Conn struct {
-	Wire     catalog.Wire
-	Endpoint string
-	key      string
+	Wire           catalog.Wire
+	Endpoint       string
+	CacheKeyHeader string
+	key            string
 }
 
 // Conn is how the model is reached.
 func (f Found) Conn() Conn {
 	return Conn{
-		Wire:     catalog.Wire(cmp.Or(string(f.Wire), string(f.Account.Wire))),
-		Endpoint: cmp.Or(f.Endpoint, f.Account.Endpoint),
-		key:      f.Account.key,
+		Wire:           catalog.Wire(cmp.Or(string(f.Wire), string(f.Account.Wire))),
+		Endpoint:       cmp.Or(f.Endpoint, f.Account.Endpoint),
+		CacheKeyHeader: f.Account.CacheKeyHeader,
+		key:            f.Account.key,
 	}
 }
 
@@ -152,7 +154,7 @@ func (f Found) build(effort string) (models.Model, error) {
 	default:
 		return nil, fmt.Errorf("provider: the model %s names no known wire", f.ID)
 	}
-	return wire.New(wireAPI, wire.Connection{Endpoint: conn.Endpoint, APIKey: conn.key}, f.Describe(effort))
+	return wire.New(wireAPI, wire.Connection{Endpoint: conn.Endpoint, APIKey: conn.key, CacheKeyHeader: conn.CacheKeyHeader}, f.Describe(effort))
 }
 
 func geminiEndpoint(endpoint, model string) string {

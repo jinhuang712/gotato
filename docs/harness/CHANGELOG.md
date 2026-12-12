@@ -68,7 +68,7 @@ A named Workspace binds several folders, and each of its conversations works in 
 
 A person with a ChatGPT Plus or Pro plan signs in with ChatGPT instead of saving a key: the plan is the provider `chatgpt`, whose tokens are kept in `~/.config/gotato/chatgpt.json` and renewed when a Run needs them, and whose cost reads at the API's rates of the OpenAI model of the same name. A Client starts a sign-in with `POST /daemon/v1/providers/chatgpt/sign-in`, which answers the address to open, and reads how it went with `GET` on the same route.
 
-The fixed instruction now tells the Agent where `~/.config/gotato/models.json` and `~/.config/gotato/mcp.json` live and how they are structured, and reminds it to keep API keys in `~/.config/gotato/env` or Settings rather than in the conversation. Rule files (`AGENTS.md` / `CLAUDE.md`) are now read in full with no 64 KiB cap.
+The fixed instruction now tells the Agent where `~/.config/gotato/models.json` and `~/.config/gotato/mcp.json` live and how they are structured, and reminds it to keep API keys in `~/.config/gotato/env` or Settings rather than in the conversation. Rule files (`AGENTS.md` / `CLAUDE.md`) are now read in full with no 64 KiB cap. A provider in `models.json` names with `cache_key_header` the header its requests carry the conversation's cache key in, which OpenCode and OpenCode Go have from the catalog, so their requests are no longer refused.
 
 ---
 

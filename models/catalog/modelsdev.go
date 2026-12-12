@@ -112,10 +112,17 @@ func FromModelsDev(raw []byte) (Catalog, error) {
 
 // withOwnFacts is c with the facts Gotato states itself, which the source
 // does not, put over it: the image limits of Anthropic's and OpenAI's models
-// and how long their prompt cache is kept, and which of Anthropic's models bind
+// and how long their prompt cache is kept, which of Anthropic's models bind
 // reasoning, take a system message in mid-conversation and write notes between
-// their Tool calls. It changes the models of those two providers in place.
+// their Tool calls, and the header OpenCode's providers take a conversation's
+// cache key in. It changes the models of Anthropic and OpenAI in place.
 func withOwnFacts(c Catalog) Catalog {
+	for _, id := range openCodeIDs {
+		if p, ok := c.Providers[id]; ok {
+			p.CacheKeyHeader = openCodeSession
+			c.Providers[id] = p
+		}
+	}
 	if anthropic, ok := c.Providers[anthropicID]; ok {
 		anthropic = withImageLimits(withLongCache(anthropic), anthropicImages)
 		anthropic = withFact(anthropic, anthropicBinding, func(m *Model) { m.ThinkingBinding = true })
@@ -127,6 +134,15 @@ func withOwnFacts(c Catalog) Catalog {
 	}
 	return c
 }
+
+// openCodeIDs are the source's IDs of OpenCode's providers, which ask a
+// coding agent to send a stable ID for each conversation in openCodeSession,
+// to route it and keep its prompt cache.
+var openCodeIDs = []string{"opencode", "opencode-go"}
+
+// openCodeSession is the header OpenCode's providers take a conversation's ID
+// in.
+const openCodeSession = "x-opencode-session"
 
 // openAIID is the source's ID of OpenAI, whose image limits it does not
 // state.

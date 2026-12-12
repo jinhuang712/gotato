@@ -135,3 +135,25 @@ func TestTheEmbeddedCatalogStatesWhichModelsWriteNotes(t *testing.T) {
 		t.Errorf("a fact the person states is not put over: %+v", m)
 	}
 }
+
+// A person's provider names a cache key header over the catalog's, and one that
+// names none keeps the catalog's.
+func TestOverPutsTheCacheKeyHeaderOver(t *testing.T) {
+	base := Provider{CacheKeyHeader: "x-opencode-session"}
+	if got := base.Over(Provider{}).CacheKeyHeader; got != "x-opencode-session" {
+		t.Errorf("kept = %q, want the catalog's", got)
+	}
+	if got := base.Over(Provider{CacheKeyHeader: "x-mine"}).CacheKeyHeader; got != "x-mine" {
+		t.Errorf("stated = %q, want the person's", got)
+	}
+}
+
+// The embedded snapshot names OpenCode's session header for both of its
+// providers, which refuse a request without it.
+func TestTheEmbeddedCatalogNamesOpenCodesSessionHeader(t *testing.T) {
+	for _, id := range []string{"opencode", "opencode-go"} {
+		if got := Embedded().Providers[id].CacheKeyHeader; got != "x-opencode-session" {
+			t.Errorf("%s header = %q, want x-opencode-session", id, got)
+		}
+	}
+}

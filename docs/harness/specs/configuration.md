@@ -32,6 +32,7 @@ A person with a ChatGPT Plus or Pro plan and no API key signs in with ChatGPT in
 | a provider | `name` | its name |
 | | `wire` | `anthropic-messages`, `openai-responses`, `openai-chat-completions` or `google-gemini` |
 | | `endpoint` | the complete URL its requests are posted to |
+| | `cache_key_header` | the HTTP header its requests carry the conversation's cache key in, for a provider that routes a conversation and its prompt cache by one; the catalog names `x-opencode-session` for OpenCode and OpenCode Go |
 | | `key`, `env` | the variable that holds its key, and further ones to try |
 | | `models` | its models, by ID |
 | a model | `name`, `released` | its name, and the day it came out, which orders the newest first |
