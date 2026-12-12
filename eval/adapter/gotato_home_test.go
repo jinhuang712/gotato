@@ -135,8 +135,11 @@ func TestGotatoRunsASoftCeilingInAHomeOfItsOwn(t *testing.T) {
 	if _, err := os.Stat(home); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the trial's home is still there: %v", err)
 	}
-	if home, _ := saw(Job{Model: "p/m"}); home != from {
-		t.Errorf("with no soft ceiling the command ran in %q", home)
+	if home, rest := saw(Job{Model: "p/m"}); home == from || !strings.Contains(rest, "PROVIDER_KEY=k") {
+		t.Errorf("with no soft ceiling the command ran in %q and read %q", home, rest)
+	}
+	if home, _ := saw(Job{Model: "chatgpt/m"}); home != from {
+		t.Errorf("on a sign-in the command ran in %q, away from its tokens", home)
 	}
 	if _, err := (&Gotato{Binary: bin}).Run(context.Background(), Job{Dir: t.TempDir(), OutDir: t.TempDir(), Limit: time.Minute, SoftCeilingTokens: 1}); !errors.Is(err, errNoModel) {
 		t.Errorf("a soft ceiling with no model: %v", err)

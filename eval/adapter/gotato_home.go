@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/jinhuang712/gotato/models/provider"
 )
 
 // The harness's configuration folder under a home, and the files of it a
@@ -118,6 +120,13 @@ func withSoftCeiling(path, model string, tokens int) ([]byte, error) {
 	return json.MarshalIndent(settings, "", "  ")
 }
 
+// SignsIn reports whether model, a "<provider>/<model>", is reached through
+// a sign-in, whose tokens the harness keeps in the person's home and renews.
+func SignsIn(model string) bool {
+	name, _, _ := strings.Cut(model, "/")
+	return name == provider.ChatGPT
+}
+
 // withHome is env with its home replaced by home.
 func withHome(env []string, home string) []string {
 	out := make([]string, 0, len(env)+1)
@@ -129,10 +138,14 @@ func withHome(env []string, home string) []string {
 	return append(out, homeVariable+"="+home)
 }
 
-// inTrialHome gives cmd a home for job's soft ceiling or MCP configuration
-// and returns what removes the home once cmd has run.
+// inTrialHome gives cmd a home of its own, so that no trial reads or writes
+// what another does or what the person keeps for their own use, and returns
+// what removes the home once cmd has run. A trial on a provider of a
+// sign-in, with no soft ceiling and no MCP configuration, keeps the person's
+// home, where its tokens are.
 func inTrialHome(cmd *exec.Cmd, job Job) (leave func() error, err error) {
-	if job.SoftCeilingTokens <= 0 && len(job.MCPConfig) == 0 {
+	// [SECURITY] a sign-in's tokens are renewed by writing their file again, so a trial renews them in the person's home, or the person's copy goes stale.
+	if SignsIn(job.Model) && job.SoftCeilingTokens <= 0 && len(job.MCPConfig) == 0 {
 		return func() error { return nil }, nil
 	}
 	from, err := os.UserHomeDir()
