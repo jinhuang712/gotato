@@ -20,6 +20,9 @@ type Prefs struct {
 	// Zoom is how much larger than its size the whole window is drawn, one
 	// of zooms: 1 is its size.
 	Zoom float32 `json:"zoom"`
+	// Detail is "brief", "default" or "verbose": how much of each tool call
+	// a conversation shows.
+	Detail string `json:"detail"`
 	// WrapCode wraps the long lines of a code block rather than scrolling
 	// them sideways. It is on until the person turns it off.
 	WrapCode bool `json:"wrap_code"`
@@ -60,11 +63,12 @@ type Prefs struct {
 	Seen      map[string]time.Time `json:"seen,omitempty"`
 }
 
-// The values of Prefs.Theme and Prefs.TextSize, in the order the Appearance
-// page offers them.
+// The values of Prefs.Theme, Prefs.TextSize and Prefs.Detail, in the order
+// the Appearance page offers them. A value of details is a detailLevel.
 var (
 	themes    = []string{"system", "light", "dark"}
 	textSizes = []string{"small", "default", "large"}
+	details   = []string{"brief", "default", "verbose"}
 )
 
 // The sizes of the conversation's text for each of textSizes, in points.
@@ -75,7 +79,7 @@ const (
 
 // defaultPrefs are the Prefs of a person who chose nothing.
 func defaultPrefs() Prefs {
-	return Prefs{Theme: themes[0], TextSize: textSizes[1], Zoom: 1, WrapCode: true, SuggestSize: true}
+	return Prefs{Theme: themes[0], TextSize: textSizes[1], Detail: details[detailDefault], Zoom: 1, WrapCode: true, SuggestSize: true}
 }
 
 // loadPrefs reads the Prefs kept at path. A path that is empty, missing,
@@ -118,6 +122,9 @@ func (k keptPrefs) known(usual Prefs) Prefs {
 	}
 	if !slices.Contains(textSizes, p.TextSize) {
 		p.TextSize = usual.TextSize
+	}
+	if !slices.Contains(details, p.Detail) {
+		p.Detail = usual.Detail
 	}
 	if !slices.Contains(zooms, p.Zoom) {
 		p.Zoom = usual.Zoom

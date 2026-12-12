@@ -61,8 +61,6 @@ type Config struct {
 type App struct {
 	cfg  Config
 	look *look
-	// detail is how much of each tool call a conversation shows.
-	detail detailLevel
 	// ctx ends when the window closes, and with it every call to the Daemon.
 	ctx  context.Context
 	stop context.CancelFunc

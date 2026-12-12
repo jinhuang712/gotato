@@ -23,13 +23,13 @@ func TestAppearanceChangeIsKept(t *testing.T) {
 	a.settingsShown.Set(true)
 	a.settingsPage.Set(pageAppearance)
 	tt := ui.NewTester(a.View, rigWidth, rigHeight)
-	for _, label := range []string{"Dark", "Large", "Wrap"} {
+	for _, label := range []string{"Dark", "Large", "Wrap", "Brief"} {
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
 	}
-	want := Prefs{Theme: "dark", TextSize: "large", Zoom: 1, WrapCode: true}
+	want := Prefs{Theme: "dark", TextSize: "large", Detail: "brief", Zoom: 1, WrapCode: true}
 	if got := a.prefs.Peek(); !reflect.DeepEqual(got, want) {
 		t.Errorf("the window applies %+v, want %+v", got, want)
 	}

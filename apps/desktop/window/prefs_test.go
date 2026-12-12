@@ -13,7 +13,7 @@ import (
 // its folder.
 func TestPrefsRoundTripThroughAFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nested", "window.json")
-	want := Prefs{Theme: "dark", TextSize: "large", Zoom: 1.25, WrapCode: true, SizesPutAway: []string{"anthropic/claude-opus-5-5"}}
+	want := Prefs{Theme: "dark", TextSize: "large", Detail: "verbose", Zoom: 1.25, WrapCode: true, SizesPutAway: []string{"anthropic/claude-opus-5-5"}}
 	if err := savePrefs(path, want); err != nil {
 		t.Fatal(err)
 	}

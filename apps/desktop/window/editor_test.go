@@ -33,7 +33,7 @@ func TestAnUnfoldedCallColorsTheCodeOfAFile(t *testing.T) {
 		opts ui.TesterOptions
 	}{{"light", ui.TesterOptions{}}, {"dark", ui.TesterOptions{Dark: true}}} {
 		a, _ := conversationOf(sampleEventsOf(t, recapScripts(t), longReadTools()), nil)
-		a.detail = detailVerbose
+		setDetail(a, detailVerbose)
 		tt := detailTester(t, a, look.opts)
 		if _, ok := tt.Find("12 more lines"); !ok {
 			t.Errorf("%s: the read does not count the lines it leaves out", look.name)

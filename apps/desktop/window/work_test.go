@@ -32,7 +32,7 @@ func TestAToolCallBeingWrittenShowsAsWork(t *testing.T) {
 func TestTheWorkSitsUnderWorkingAndFoldsToWorked(t *testing.T) {
 	for _, detail := range []detailLevel{detailBrief, detailDefault, detailVerbose} {
 		a, _ := conversationOf(sampleEventsOf(t, recapScripts(t), longReadTools()), lastToolResult)
-		a.detail = detail
+		setDetail(a, detail)
 		tt := ui.NewTester(a.View, snapWidth, sheetHeight)
 		settle(tt)
 		working, live := tt.Find("Working")
@@ -44,7 +44,7 @@ func TestTheWorkSitsUnderWorkingAndFoldsToWorked(t *testing.T) {
 			snap(t, "work-live-verbose", snapWidth, sheetHeight, a.View)
 		}
 		a, _ = conversationOf(sampleEventsOf(t, recapScripts(t), longReadTools()), nil)
-		a.detail = detail
+		setDetail(a, detail)
 		tt = ui.NewTester(a.View, snapWidth, sheetHeight)
 		settle(tt)
 		if _, shown := tt.Find(sampleRecaps["c2"]); shown || !slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.HasPrefix(s, "Worked") }) {

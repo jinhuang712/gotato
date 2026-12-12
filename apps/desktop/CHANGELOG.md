@@ -72,7 +72,7 @@ A window that starts with no model connected opens on Settings → Models, where
 
 The Settings view opens the key file, the models file, and the folders of the conversations, the logs and the configuration.
 
-Settings shows how the window looks: the theme (the system's, light or dark), the text size of the conversation, and whether long code lines wrap, which they do at first. The choices are kept across launches. Keymap lists every key.
+Settings shows how the window looks: the theme (the system's, light or dark), the text size of the conversation, whether long code lines wrap, which they do at first, and how much of each tool call a conversation shows: its tool call recap alone (`Brief`), the recap and its path or command (`Default`, at first), or the recap over the call unfolded as a code editor shows a file, its first 8 lines numbered (`Verbose`). The choices are kept across launches. Keymap lists every key.
 
 Settings take the sidebar's place: their pages stand there, each beside its icon, under `‹ Settings`, which goes back to the conversations, and the page is centered as the conversation is. On Appearance each choice is a row of marks with their names: a half-filled circle, a sun and a moon for the theme, an `A` at three sizes for the text, and two marks of lines for long code lines, which scroll or wrap. Before, Settings stood as a third column beside the sidebar, and every choice was a word.
 

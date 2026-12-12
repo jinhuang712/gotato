@@ -95,7 +95,7 @@ func TestADetailLevelSaysHowMuchOfACallShows(t *testing.T) {
 		target, editor bool
 	}{{"brief", detailBrief, false, false}, {"default", detailDefault, true, false}, {"verbose", detailVerbose, false, true}} {
 		a, _ := conversationOf(sampleEventsOf(t, recapScripts(t), longReadTools()), nil)
-		a.detail = level.detail
+		setDetail(a, level.detail)
 		tt := detailTester(t, a, ui.TesterOptions{})
 		if _, ok := tt.Find(sampleRecaps["c6"]); !ok {
 			t.Errorf("%s: the recap %q does not show: %q", level.name, sampleRecaps["c6"], tt.Texts())
@@ -111,6 +111,13 @@ func TestADetailLevelSaysHowMuchOfACallShows(t *testing.T) {
 		}
 		sheetShot(t, tt, "detail-"+level.name)
 	}
+}
+
+// setDetail chooses the detail level, as the Appearance page does.
+func setDetail(a *App, level detailLevel) {
+	p := a.prefs.Peek()
+	p.Detail = details[level]
+	a.prefs.Set(p)
 }
 
 // sheetHeight is the height in DIPs of the windows the detail levels are

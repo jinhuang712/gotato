@@ -34,7 +34,7 @@ const (
 // that approves anything.
 func (a *App) toolLine(cv *conversation, it *timeline.Item) {
 	// At the verbose level a call shows unfolded, and a click folds it.
-	open := func() bool { return cv.open.Has(it.ID) != (a.detail == detailVerbose) }
+	open := func() bool { return cv.open.Has(it.ID) != (a.detail() == detailVerbose) }
 	a.fold(folding{key: it.ID, open: open, cv: cv}, func(*ui.Animated) {
 		line := ui.ButtonBase().Key("tool-" + it.ID).Group().Style(s.Height(toolRow))
 		line.Children(func() { a.toolWords(cv, it.ID, it.Tool, open) })
@@ -82,7 +82,7 @@ func (a *App) toolWords(cv *conversation, id string, t *timeline.ToolCall, open 
 		// brief level the tool call recap stands for the target.
 		ui.Show(func() bool {
 			cv.state()
-			return t.Summary != "" && (recap() == "" || a.detail == detailDefault)
+			return t.Summary != "" && (recap() == "" || a.detail() == detailDefault)
 		}, func() { a.toolTarget(cv, id, t, soft) })
 		meta := s.Of(s.FontSize(sizeCaption), soft, s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
 		ui.Show(func() bool { return state() == timeline.ToolRunning && !t.Started.IsZero() }, func() {
@@ -126,15 +126,23 @@ func (a *App) toolTarget(cv *conversation, id string, t *timeline.ToolCall, soft
 // detailLevel is how much of each tool call a conversation shows: at the
 // brief level its tool call recap alone, at the default one the recap and
 // the target, at the verbose one the recap with the call unfolded as a code
-// editor shows a file.
+// editor shows a file. It is the index of its value in details.
 type detailLevel int
 
 // The detail levels.
 const (
-	detailDefault detailLevel = iota
-	detailBrief
+	detailBrief detailLevel = iota
+	detailDefault
 	detailVerbose
 )
+
+// detail is the detail level the person chose on the Appearance page.
+func (a *App) detail() detailLevel {
+	if i := slices.Index(details, a.prefs.Get().Detail); i >= 0 {
+		return detailLevel(i)
+	}
+	return detailDefault
+}
 
 // toolRecap is the tool call recap the model wrote in the call, or "".
 func toolRecap(t *timeline.ToolCall) string {
@@ -342,7 +350,7 @@ func spillCut(text string) (kept, size string) {
 // long to keep whole ends with a quiet line that says how much it was. It
 // follows the call as it runs and ends.
 func (a *App) toolBody(cv *conversation, it *timeline.Item) {
-	if a.detail == detailVerbose {
+	if a.detail() == detailVerbose {
 		a.editorBlock(cv, it)
 		return
 	}
