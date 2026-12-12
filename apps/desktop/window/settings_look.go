@@ -93,7 +93,7 @@ func (a *App) lookChoice(key, name string, ways lookWays) {
 		seg := ui.SegmentedBase(chosen)
 		seg.Group.Key(key+"-ways").Style(style.Padding(2), style.Radius(radiusPick+2), style.Background(a.look.fill)).Children(func() {
 			for i, label := range ways.labels {
-				a.markSegment(seg.Segment(), label, func() bool { return chosen.Get() == i }, func() { ways.mark(i) })
+				a.markSegment(seg.Segment(), key, label, func() bool { return chosen.Get() == i }, func() { ways.mark(i) })
 			}
 		})
 	})
@@ -124,11 +124,11 @@ func followWay(ways lookWays) *ui.Signal[int] {
 
 // markSegment builds one way of a segmented control of marks: its mark
 // and its name, over the thumb while on says so.
-func (a *App) markSegment(way ui.Element, label string, on func() bool, mark func()) {
+func (a *App) markSegment(way ui.Element, control, label string, on func() bool, mark func()) {
 	way.Label(label).Style(style.Padding(0, markSegmentPad), style.Height(markSegmentHeight), style.Radius(radiusPick), style.Align(style.Center), style.Justify(style.Center),
-		style.FontSize(sizeUI), style.TextColor(a.look.text2), style.Checked(style.TextColor(a.look.text))).
+		style.FontSize(sizeUI), style.TextColor(a.look.text2), style.Checked(style.TextColor(a.look.text), underWays)).
 		Children(func() {
-			ui.Show(on, a.segmentThumb)
+			ui.Show(on, a.segmentThumb(control))
 			ui.Row().Style(style.Gap(gapTight), style.Align(style.Center)).Children(func() {
 				mark()
 				ui.Text(label).Style(style.SingleLine(true))
