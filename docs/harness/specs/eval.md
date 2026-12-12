@@ -62,7 +62,7 @@ Automated `$0` checks run continuously; live LLM spending stays strictly bounded
 | Tier | Scope & cost | Typical runtime | Who triggers & when |
 |---|---|---|---|
 | **Tier 0** | Deterministic checks (`$0`): `scripts/check.sh`, fake-model SSE Detach/Reattach, RCU snapshot/draining, an upgrade in the middle of a Run, `SIGKILL` recovery, IME & frame probes | Seconds | **Mandatory in CI / every change** |
-| **Tier 1** | A change against its base (`gotato-eval changed`): the tasks it moves × 3 trials on each side × 1 model, a few cents with `claude-haiku-5-5`, bounded by `--max-cost`, every run recorded in `eval/runs/` | 1–10 min | **Agent-autonomous** after prompt, tool, context, or compaction edits, and reported |
+| **Tier 1** | A change against its base (`gotato-eval changed`): the tasks it moves × 3 trials on each side × 1 model, a few cents with the newest baseline's model, bounded by `--max-cost`, every run recorded in `eval/runs/` | 1–10 min | **Agent-autonomous** after prompt, tool, context, or compaction edits, and reported |
 | **Tier 2** | Runs beyond one change: a new baseline, a suite against a baseline, `--variant` ablations tried for their own sake (UI/Resources, Context/Compaction, Multi-Agent/Protocol) | 5–15 min | **Agent proposes with cost/time estimate; maintainer approves** (or checkpoint gate) |
 | **Tier 3** | Full milestone suite: full task set × `pass^3` × multiple models × baseline CLIs × real-model `SIGKILL` crash recovery | Longer | **Maintainer-initiated only** / release & milestone gate |
 
@@ -133,7 +133,7 @@ A variant is a name a run is given with `--variant`. What differs is read from t
 
 Every run in the repository records its trials, stripped as `keep` strips them below, in `eval/runs/`, a file per run, which is committed with the change it measured; the raw output stays in `eval/results/`, which Git ignores. A trial of a task of `--extra-tasks` is not recorded, since such a task stays outside Git.
 
-A baseline is a run the maintainer chose to keep. `keep` writes its lines to `eval/baselines/`, without the arguments of the calls and the last text, which are half of a line and which no reading needs; `report` and `diff` read such a file as they read a run. The first, `2026-12-03-haiku-5-5`, holds the suites `smoke` and `context`, 3 trials each, with `claude-haiku-5-5`, from before `smoke` took its 3 tasks of everyday work, which no baseline holds yet.
+A baseline is a run the maintainer chose to keep. `keep` writes its lines to `eval/baselines/`, without the arguments of the calls and the last text, which are half of a line and which no reading needs; `report` and `diff` read such a file as they read a run. The first, `2026-12-03-haiku-5-5`, holds the suites `smoke` and `context`, 3 trials each, with `claude-haiku-5-5`, from before `smoke` took its 3 tasks of everyday work, which no baseline holds yet. The second, `2026-12-12-deepseek-v4-1-flash`, holds the same 4 tasks, 3 trials each, with `opencode-go/deepseek-v4.1-flash`: all 12 passed, for $0.078 at the catalog's rates. It was kept when the key of `claude-haiku-5-5` stopped working, and as the newest it gives `changed` its model.
 
 <a id="harness-spec-eval-what-a-change-runs"></a>
 ## What a change runs
