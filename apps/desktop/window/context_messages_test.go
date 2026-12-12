@@ -33,7 +33,7 @@ func TestContextMessagesAreLoadedOnlyOnDisclosure(t *testing.T) {
 		t.Fatalf("collapsed disclosure made %d requests and shows %q", n, r.tt.Texts())
 	}
 	r.clickMessageControl(messagesTitle)
-	if !r.shows("Loading...") {
+	if !r.shows("Loading") {
 		t.Fatalf("the pending disclosure shows %q", r.tt.Texts())
 	}
 	r.until("the messages to load", func() bool { return r.shows("system_instructions") })
@@ -65,7 +65,7 @@ func TestContextMessagesCacheByHeadAndRetry(t *testing.T) {
 	r.until("the retried inspection", func() bool { return r.shows("First inspection") })
 	r.clickMessageControl(messagesTitle)
 	r.clickMessageControl(messagesTitle)
-	if n := r.inspections(); n != 2 || !r.shows("First inspection") || r.shows("Loading...") {
+	if n := r.inspections(); n != 2 || !r.shows("First inspection") || r.shows("Loading") {
 		t.Fatalf("reopening at the same head made %d calls and shows %q", n, r.tt.Texts())
 	}
 	head := func() core.Header { return core.Header{SessionID: "s1", Number: cv.live.Peek().Head() + 1} }

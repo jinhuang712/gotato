@@ -37,15 +37,17 @@ type requestMessages struct {
 	err  error
 }
 
-// messagesSection adds a disclosure at the foot of the Context view.
+// messagesSection adds a disclosure at the foot of the Context view. Its title
+// stands at the column's edge, as the titles of the sections above it, and its
+// chevron follows it.
 func (a *App) messagesSection(cv *conversation) {
 	open := ui.NewSignal(false)
 	result, retry := a.followMessages(cv, open)
 	ui.Column().Style(s.Gap(gapTight)).Children(func() {
 		a.messageToggle("context-messages", messagesTitle, open).
-			Style(s.Height(controlHeight), s.Padding(0, padControl)).Children(func() {
-			a.messageChevron(open)
+			Style(s.Height(controlHeight), s.Padding(0, padControl), s.Margin(0, 0, 0, -padControl)).Children(func() {
 			ui.Text(messagesTitle).Style(s.FontSize(sizeUI), s.SingleLine(true))
+			a.messageChevron(open)
 		})
 		ui.Show(open.Get, func() { ui.DynamicOn(result.Get, func(r *requestMessages) { a.messageList(r, retry) }) })
 	})
@@ -109,7 +111,7 @@ func (a *App) loadMessages(ctx context.Context, cv *conversation, at messagesHea
 func (a *App) messageList(result *requestMessages, retry func()) {
 	switch {
 	case result == nil:
-		a.label("Loading...")
+		a.label("Loading")
 	case result.err != nil:
 		ui.Row().Style(s.Gap(gapTight)).Children(func() {
 			ui.Text(result.err.Error()).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.Grow(1), s.MinWidth(0))
