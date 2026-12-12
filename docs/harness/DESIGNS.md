@@ -137,9 +137,9 @@ Legacy guideline: `4`.
 
 `code-tracks-facts-the-agent-reports`
 
-Every deterministically observable state — Session lifecycle, live execution activity, modified file diffs, read files, loaded skills, MCP server status, sub-agent trees, background tasks, and exact token and cost accounting — belongs to code at zero token cost. The Agent reports only sparse semantic state (conversation title, intent status, and structured step progress) via a single optional tool, skipping trivial turns; a report counts once the tool accepted it, and code changes none of it when a Run finishes or stops. Built-in environment tools stay minimal: read, write, edit, and shell execution (which also handles the search of files), with one to view an image and two for the web, paired with crisp protocol tools and zero blocking approval modals.
+Every deterministically observable state — Session lifecycle, live execution activity, modified file diffs, read files, loaded skills, MCP server status, sub-agent trees, background tasks, and exact token and cost accounting — belongs to code at zero token cost. The Agent reports only sparse semantic state (conversation title, intent status, and structured step progress) via a single optional tool, skipping trivial turns; a report counts once the tool accepted it, and code changes none of it when a Run finishes or stops. The one intent it writes on every call is a tool call recap, a few words in the call of a built-in tool that say what the call is for, which code cannot see and a compaction keeps. Built-in environment tools stay minimal: read, write, edit, and shell execution (which also handles the search of files), with one to view an image and two for the web, paired with crisp protocol tools and zero blocking approval modals.
 
-It costs semantic steps sparser than fixed code templates when an Agent emits no progress on a trivial exchange, and a step that stays in progress after its Run when the Agent did not close it.
+It costs semantic steps sparser than fixed code templates when an Agent emits no progress on a trivial exchange, and a step that stays in progress after its Run when the Agent did not close it, and a few output tokens on each call that carries a tool call recap.
 
 **Ask:** Are we asking the model to track a fact or call a wrapper that code or a shell command can already observe directly?
 
