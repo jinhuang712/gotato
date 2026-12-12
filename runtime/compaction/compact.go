@@ -171,7 +171,7 @@ func contextOf(store SegmentStore, segments []core.Segment) []models.Message {
 // failCompaction publishes the compaction_failed Event of a compaction that was
 // dropped, and returns err.
 func failCompaction(store SegmentStore, why core.CompactionWhy, err error, usage *models.Usage) error {
-	store.Emit(core.CompactionFailed{Header: sessionHeader(store), Why: why, Cause: causeOf(err), RecapUsage: usage})
+	store.Emit(core.CompactionFailed{Header: sessionHeader(store), Why: why, Cause: causeOf(err), Error: errorText(err), RecapUsage: usage})
 	return err
 }
 

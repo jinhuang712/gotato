@@ -259,7 +259,7 @@ func (m merging) commit(result MergeResult, segments []core.Segment, count int, 
 // fail emits the compaction_failed Event of a merge and returns result
 // with the reason and the error text.
 func (m merging) fail(result MergeResult, reason MergeReason, cause models.ErrorCode, err error) MergeResult {
-	m.store.Emit(core.CompactionFailed{Header: sessionHeader(m.store), Why: m.why, Cause: cause, RecapUsage: result.RecapUsage})
+	m.store.Emit(core.CompactionFailed{Header: sessionHeader(m.store), Why: m.why, Cause: cause, Error: errorText(err), RecapUsage: result.RecapUsage})
 	result.Reason, result.Error = reason, publicMergeError(reason, err)
 	return result
 }

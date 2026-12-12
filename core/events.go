@@ -673,6 +673,11 @@ type CompactionFailed struct {
 	Header
 	Why   CompactionWhy    `json:"why"`
 	Cause models.ErrorCode `json:"cause,omitempty"`
+	// Error is the failure's Message, the text a client may read: what a
+	// provider answered when it refused the request that wrote the Recap,
+	// for one. It is empty for a failure that has no Message, such as a
+	// canceled compaction, whose Cause says it.
+	Error string `json:"error,omitempty"`
 	// RecapUsage is what the model call that wrote the Recap used before the
 	// compaction failed or was canceled, if the provider reported any.
 	RecapUsage *models.Usage `json:"recap_usage,omitempty"`

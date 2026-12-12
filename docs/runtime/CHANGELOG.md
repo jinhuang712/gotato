@@ -51,6 +51,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 <a id="runtime-changelog-compaction"></a>
 ### Compaction
 
+- Added: `core.CompactionFailed.Error` is the failure's text, as `RunEnded.Error` is a Run's, such as what a provider answered when it refused the request that wrote the Recap; the Event carried only its code, so the reason was lost.
 - Fixed: The request that writes the Recap of a merge carries the Session's cache key, in the new `MergeRequest.CacheKey`, where it carried none, so a provider that routes a conversation by it, such as OpenCode Go, refused every merge and the Segments never merged.
 - Added: A Session past the soft ceiling compacts as soon as its Run ends, or before the next Run's first call when a message came first or the host keeps no warm copy. The soft ceiling is `CompactPolicy.SoftCeilingTokens`, which a Runner takes from the model's price tier, `models.ModelFacts.PriceTierTokens`, or sets to 400K tokens for a model priced alike whose ceiling is higher, unless the Agent sets its own; such a compaction's why is `past_soft_ceiling`, and a stored profile sets it as `compact.soft_ceiling_tokens`.
 - Changed: A Run whose message canceled the compaction after the Run before goes on with the Recap that was being written; it asked for a new one, and the person waited for all of it.

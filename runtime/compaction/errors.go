@@ -47,3 +47,13 @@ func causeOf(err error) models.ErrorCode {
 	}
 	return models.CodeStoreFailure
 }
+
+// errorText is the Message of err, the text a client may read, or empty when
+// err carries none: a canceled ctx, or an error of the store, whose text is
+// not the client's.
+func errorText(err error) string {
+	if runtime, ok := errors.AsType[*models.RuntimeError](err); ok && runtime != nil {
+		return runtime.Message
+	}
+	return ""
+}

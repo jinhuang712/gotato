@@ -232,7 +232,7 @@ A crash leaves no half-compaction: the Context is what the last Checkpoint lists
 └─────────────────┴──────────────────────────────────────────────────────────┘
 ```
 
-A compaction helps a Run but is not a step the Run needs, so a failure of a part, of the Recap or of the build is dropped and the Run goes on. A refused write is different, because the default `SegmentStore` only queues the batch: the Record is as it was, but the Writer fails on its first failed write like any other, and the Run ends `store_failure`.
+A compaction helps a Run but is not a step the Run needs, so a failure of a part, of the Recap or of the build is dropped and the Run goes on. A dropped compaction publishes `compaction_failed` with its cause and, as `error`, the failure's own text, such as what a provider answered when it refused the request, so a log says why without a second run. A refused write is different, because the default `SegmentStore` only queues the batch: the Record is as it was, but the Writer fails on its first failed write like any other, and the Run ends `store_failure`.
 
 The ceiling is a hard line and not a cost knob; the soft ceiling is the line for cost, and a team that wants a cap on what a Run spends writes its own `TurnStopper`. A ceiling below the window must stay above what a compaction cannot remove: the instruction and tool definitions, the kept tail, a Recap if any, and the largest Tool Result one Turn can hold. This is a rule of thumb and is not measured.
 
