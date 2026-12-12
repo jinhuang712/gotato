@@ -225,17 +225,17 @@ func findText(it *timeline.Item) string {
 }
 
 // toolDrawn is the text a tool call's line draws, which is all the find
-// field looks in: the target, led by the tool's ID for a tool with no icon,
+// field looks in: the target, led by the tool's name for a tool with no icon,
 // since the icon of the others is no text.
 func toolDrawn(t *timeline.ToolCall) string { return toolLead(t) + t.Summary }
 
-// toolLead is the text a tool call's line draws before its target: the ID
+// toolLead is the text a tool call's line draws before its target: the name
 // of a tool with no icon and a space, and nothing for any other.
 func toolLead(t *timeline.ToolCall) string {
 	if _, known := toolIcons[t.ToolID]; known {
 		return ""
 	}
-	return t.ToolID + " "
+	return toolVerb(t) + " "
 }
 
 // wrapAt is the index among count matches of the match at, which counts

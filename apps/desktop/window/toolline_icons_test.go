@@ -116,21 +116,25 @@ func TestEveryToolHasItsOwnIcon(t *testing.T) {
 }
 
 // A line of a tool with an icon draws the icon in place of the verb and
-// keeps the verb as its label; one with no icon draws a plug and the ID.
-func TestAToolLineDrawsItsIconAndAnUnknownToolItsID(t *testing.T) {
+// keeps the verb as its label; one with no icon draws a plug and its name in
+// words, and never its ID.
+func TestAToolLineDrawsItsIconAndAnUnknownToolItsName(t *testing.T) {
 	a, _ := toolsConversation(t, everyToolCase())
 	tt := ui.NewTester(a.View, snapWidth, snapHeight)
 	settle(tt)
-	for _, want := range []string{"Ran", "Read", "Wrote", "Edited", "Viewed", "Searched the web for", "Loaded skill", "Running", "weather_lookup",
+	for _, want := range []string{"Ran", "Read", "Wrote", "Edited", "Viewed", "Searched the web for", "Loaded skill", "Running", "Weather lookup",
 		"go test ./window/...", "https://go.dev/doc/", "review", "failed"} {
 		if !strings.Contains(strings.Join(tt.Texts(), "\n"), want) {
 			t.Errorf("the window does not show %q: %q", want, tt.Texts())
 		}
 	}
+	if strings.Contains(strings.Join(tt.Texts(), "\n"), "weather_lookup") {
+		t.Errorf("the window shows a tool's ID: %q", tt.Texts())
+	}
 }
 
 // The find field counts what a line draws: the target of a tool with an icon,
-// not its verb, and the ID of a tool with none, which is drawn.
+// not its verb, and the name of a tool with none, which is drawn.
 func TestFindSeesWhatAToolLineDraws(t *testing.T) {
 	_, cv := toolsConversation(t, []toolCase{
 		{contract.ToolRead, map[string]string{"path": "docs/readme.md"}, "done"},
@@ -144,7 +148,7 @@ func TestFindSeesWhatAToolLineDraws(t *testing.T) {
 	}{
 		{"read", 1},    // the target readme.md, and not the hidden verb "Read"
 		{"ran", 1},     // the target echo ran, and not the hidden verb "Ran"
-		{"weather", 1}, // the ID of a tool with no icon, which is drawn
+		{"weather", 1}, // the name of a tool with no icon, which is drawn
 	} {
 		if got := len(findHits(rows, c.query)); got != c.want {
 			t.Errorf("%q found %d matches, want %d", c.query, got, c.want)

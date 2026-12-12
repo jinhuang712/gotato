@@ -218,11 +218,12 @@ var toolVerbs = map[string][2]string{
 	contract.ToolLoadSkill: {"Loaded skill", "Loading skill"},
 }
 
-// toolVerb is the word a tool call's line starts with.
+// toolVerb is the word a tool call's line starts with: for a tool with no
+// verb of its own, its name in words.
 func toolVerb(t *timeline.ToolCall) string {
 	verbs, ok := toolVerbs[t.ToolID]
 	if !ok {
-		return t.ToolID
+		return toolName(t.ToolID)
 	}
 	if t.State == timeline.ToolPending || t.State == timeline.ToolRunning {
 		return verbs[1]
