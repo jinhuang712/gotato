@@ -345,3 +345,27 @@ func TestSnapshotUsageCards(t *testing.T) {
 	r := usageRig(t)
 	snap(t, "usage-defaults", at.X, at.Y, r.app.View)
 }
+
+// The figures of the small cards stand the same way under their titles, so
+// that a card with a line under its figure and one with none put them at one
+// height in a row.
+func TestSmallCardFiguresStandUnderTheirTitles(t *testing.T) {
+	r := usageRig(t)
+	figures := map[string]string{"Cost": money(r.app.usage.cost.Peek().Total), "Cache": shareText(r.app.usage.rate.Peek()), "Files": "14", "Sources": "8"}
+	var under float32 = -1
+	for title, figure := range figures {
+		head, ok := r.tt.Find(title)
+		if !ok {
+			t.Fatalf("no %s: %q", title, r.tt.Texts())
+		}
+		big, ok := r.tt.Find(figure)
+		if !ok {
+			t.Fatalf("no figure %s: %q", figure, r.tt.Texts())
+		}
+		if got := big.Y - head.Y; under < 0 {
+			under = got
+		} else if got != under {
+			t.Errorf("the figure of %s stands %v under its title, the others %v", title, got, under)
+		}
+	}
+}

@@ -74,6 +74,11 @@ const (
 	cardHalf = (overviewWidth - 2*overviewPad - overviewGap) / 2
 	// smallPad is the room left and right in a small card over the composer.
 	smallPad = 10
+	// cardBand is the height a small card leaves its figure: what is left of
+	// cardLow under the padding, the title and one line under the figure. The
+	// figure stands at the foot of the band, so that it is at one height in
+	// every card whether a line follows it or not.
+	cardBand = cardLow - 2*cardPadY - 2*cardHead
 	// sizeCardFigure is the figure of a small card.
 	sizeCardFigure = 26
 	// trackFigure sets the figure of a small card tight.
@@ -387,22 +392,24 @@ func (a *App) cardTitle(title string, fact func() string, ink s.Color) {
 }
 
 // cardFigure builds what a small card of the sidebar shows: its name, and
-// under it one figure in the color ink, and what it is of. The figure is never
+// under it one figure in the color ink, and what it is of, at the foot of a
+// band of cardBand, with any line the caller builds under the band. The figure is never
 // cut: when the room is short the unit gives way, and is left out. A figure
 // that is still too wide was to be written in a scaled form (12k, 1.2M) by its
 // caller, as thousands does.
 func (a *App) cardFigure(title, figure, of string, ink s.Color) {
 	a.cardTitle(title, func() string { return "" }, a.look.muted)
-	ui.Spacer()
 	figureStyle := s.Of(s.FontSize(sizeCardFigure), s.FontWeight(s.Weight(weightMedium)), s.LetterSpacing(trackFigure), s.FontFeatures("tnum"))
 	if !figureFits(figure, of, figureStyle) {
 		of = ""
 	}
-	ui.Row().Style(s.Gap(gapTight), s.NoShrink(true), s.Align(s.Baseline)).Children(func() {
-		ui.Text(figure).Style(figureStyle, s.TextColor(ink), s.SingleLine(true), s.NoShrink(true))
-		if of != "" {
-			ui.Text(of).Style(s.FontSize(sizeUI), s.TextColor(a.look.muted), s.SingleLine(true), s.NoShrink(true))
-		}
+	ui.Column().Style(s.Height(cardBand), s.NoShrink(true), s.Justify(s.End)).Children(func() {
+		ui.Row().Style(s.Gap(gapTight), s.NoShrink(true), s.Align(s.Baseline)).Children(func() {
+			ui.Text(figure).Style(figureStyle, s.TextColor(ink), s.SingleLine(true), s.NoShrink(true))
+			if of != "" {
+				ui.Text(of).Style(s.FontSize(sizeUI), s.TextColor(a.look.muted), s.SingleLine(true), s.NoShrink(true))
+			}
+		})
 	})
 }
 
