@@ -3,6 +3,7 @@ package window
 import (
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -196,8 +197,18 @@ func (a *App) openSignIn(window *ui.Context, url string) {
 
 // signInFailed shows a sign-in that failed, with why.
 func (a *App) signInFailed(why string) {
-	a.models.signIn.failed.Set(why)
+	a.models.signIn.failed.Set(saidOnce(why))
 	a.models.signIn.state.Set(contract.SignInFailed)
+}
+
+// saidOnce is a failed sign-in's text with "sign-in" in it once: a reason that
+// names the sign-in already stands alone, with a capital.
+func saidOnce(text string) string {
+	reason, ok := strings.CutPrefix(text, signInFailed+": ")
+	if !ok || !strings.Contains(reason, "sign-in") {
+		return text
+	}
+	return capitalized(reason)
 }
 
 // followSignIn asks the Daemon how a sign-in stands, signInPoll after it

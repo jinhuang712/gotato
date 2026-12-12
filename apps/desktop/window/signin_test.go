@@ -214,7 +214,7 @@ func TestASignInFromTheClickToTheConversation(t *testing.T) {
 		t.Fatalf("the browser opened %q", got)
 	}
 	d.end(contract.SignInFailed, declined)
-	r.untilShows("The sign-in failed: the ChatGPT sign-in was declined")
+	r.untilShows("The ChatGPT sign-in was declined")
 	r.waitForBrowser("Try again")
 	if got := r.tt.OpenedURLs(); len(got) != 2 {
 		t.Fatalf("trying again opened %q", got)
@@ -376,4 +376,19 @@ func TestSnapshotFirstStart(t *testing.T) {
 		v(a).state.Set(contract.SignInConnected)
 	})
 	shot("plan", true, func(a *App) { a.settingsShown.Set(false) })
+}
+
+// A failed sign-in says "sign-in" once: a reason that names it stands alone,
+// and any other follows "The sign-in failed".
+func TestAFailedSignInSaysSignInOnce(t *testing.T) {
+	for in, want := range map[string]string{
+		withReason(signInFailed, declined):        "The ChatGPT sign-in was declined",
+		withReason(signInFailed, "access_denied"): "The sign-in failed: access_denied",
+		"Your browser could not be opened.":       "Your browser could not be opened.",
+		signInFailed:                              signInFailed,
+	} {
+		if got := saidOnce(in); got != want {
+			t.Errorf("saidOnce(%q) = %q, want %q", in, got, want)
+		}
+	}
 }
