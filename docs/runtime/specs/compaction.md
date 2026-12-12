@@ -134,11 +134,13 @@ The table shows what the default Builder, `CodeSegments`, writes for each thing 
 | What was closed | What the Segment holds |
 |---|---|
 | a user Message, a Run's final reply | word for word; one past a limit is folded: its start, a line with its ref `msg:<message_id>`, and its end |
-| the tool calls between two of them | with a Recap, their number and one ref |
-| the same with no Recap | the newest of them, in half the Segment at most, one line each: time, tool, its arguments cut short, `ok` or the error code, and `[result:<call_id>]`, a repeated call counted; a ref for the older ones; and the line `ref msg:<id>` after each message |
+| the tool calls between two of them | with a Recap, one ref with the number of the calls not shown, and a line for each of the newest calls that carry a tool call recap: time, tool, its tool call recap, `ok` or the error code, and `[result:<call_id>]` |
+| the same with no Recap | the newest of them, in half the Segment at most, one line each: time, tool, its tool call recap if any, its other arguments cut short, `ok` or the error code, and `[result:<call_id>]`, a repeated call counted; a ref for the older ones; and the line `ref msg:<id>` after each message |
 | an image or a file | a placeholder that names its kind and size |
 | a notice from the service | word for word; Gotato's own notices are left out |
 | a Run's other text, its reasoning, the tool results | nothing; the refs lead back to them |
+
+A tool call recap is a few words with no punctuation that a model writes in a call's `tool_call_recap` argument (`core.ToolCallRecapArgument`) on what the call is for, and a Tool that takes one declares it in its schema. It is what the line of a compacted call keeps of the model's intent, so the model still sees what its older calls were for.
 
 `read_result(ref)` returns the original of a ref, page by page, from the Record, so every instance resolves it alike, after a merge and in a Fork too. `read_segment(n)` returns a whole Segment, and `read_segment(find="text")` the lines that hold a text, each with its ref, so a model that knows a number or a name need not open the originals to find it. Reasoning gets no ref and is not read back. The ref form is a contract, since a Segment carries it forever, so it lives in the small public package `core/ref`.
 

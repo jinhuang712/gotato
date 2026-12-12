@@ -55,6 +55,8 @@ An Agent has 5 tools for the folder it works in: `read`, `write`, `edit`, `bash`
 
 The Agent looks a thing up on the web with two more tools, and no setup. `web_search` returns up to 8 pages with an excerpt of each, from Parallel, or from Exa when Parallel does not answer; both answer with no key up to a free limit. `web_fetch` reads a page as Markdown, keeps the whole of a long one in the Scratchpad, and saves a file that is no text there; its result gives a Client the page's title, under `title`. `PARALLEL_API_KEY` or `EXA_API_KEY` in `~/.config/gotato/env` raises a limit, and `~/.config/gotato/web.json` lists the services to ask, a command of one's own among them, or turns the search off with an empty list.
 
+Every built-in tool takes an optional `tool_call_recap`: a few words with no punctuation on what the call is for, which calls made together for one purpose share, written in the first. The tool does nothing with it, and a compaction keeps it on the call's line, so the Agent still knows what its older calls were for after the calls themselves are compacted.
+
 Before, a region was 4 numbers in the image's pixels (`{"x": 3000, "y": 2400, "width": 1000, "height": 600}`), and `tiles` and `zoom` were arguments; now a region is 4 edges in percent (`{"left": 75, "top": 80, "right": 100, "bottom": 100}`), `tiles` and `zoom` are gone, and `view` cuts and enlarges by itself.
 
 ---

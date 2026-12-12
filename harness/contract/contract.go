@@ -107,9 +107,9 @@ const (
 // ToolCallRecapArgs is the argument every built-in tool takes for a tool call
 // recap (core.ToolCallRecapArgument): a few words on what the call is for,
 // which the tool does nothing with and a compaction keeps once the call itself
-// is compacted.
+// is compacted. Calls made together for one purpose share one, in the first.
 type ToolCallRecapArgs struct {
-	ToolCallRecap string `json:"tool_call_recap,omitempty" description:"What this call is for, in a few words with no punctuation, such as: find where the gateway retries. It stays in the conversation after the call is compacted"`
+	ToolCallRecap string `json:"tool_call_recap,omitempty" description:"What this call is for, in a few words with no punctuation, such as: find where the gateway retries. Calls made together for one purpose share one, written in the first. It stays in the conversation after the call is compacted"`
 }
 
 // ReadArgs are the arguments of ToolRead.
