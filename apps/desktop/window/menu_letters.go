@@ -30,7 +30,7 @@ const (
 var (
 	letterPanel = s.Of(s.Padding(menuPanelPad), s.MinWidth(menuWidth), s.Overflow(s.Scroll), s.Radius(radiusPanel),
 		s.Background(colors.raised), s.BorderWidth(menuPanelEdge), s.BorderColor(s.Palette.Border),
-		s.Shadow(s.BoxShadow{Y: menuShadowDrop, Blur: menuShadowBlur, Color: s.RGBA(0, 0, 0, menuShadowInk)}))
+		s.Shadow(s.BoxShadow{Y: menuShadowDrop, Blur: menuShadowBlur, Color: menuShadow}))
 	letterRow = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(menuRowGap), s.Padding(menuRowPadY, menuRowPadX), s.MinHeight(menuRowMinH), s.Radius(radiusPick),
 		s.Focused(s.Background(colors.fill2)))
 	letterLine = s.Of(s.Height(1), s.NoShrink(true), s.Background(s.Palette.Border), s.Margin(menuLineGap, menuRowPadX))

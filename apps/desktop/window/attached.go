@@ -53,20 +53,6 @@ var (
 	iconAttach = icon(`<path d="M8 3v10M3 8h10"/>`)
 )
 
-// alphaOnPicture is the opacity of the ground of what lies on a picture.
-const alphaOnPicture = 0.78
-
-// onPicture is the ground of what lies on a picture, which may be of any
-// color, and onPictureText the text on it. paper and paperText are the line
-// at the foot of a page. They are the same in both appearances, as the
-// picture is.
-var (
-	onPicture     = s.Hex("#141415").Alpha(alphaOnPicture)
-	onPictureText = s.Hex("#ffffff")
-	paper         = s.Hex("#ffffff")
-	paperText     = s.Hex("#1a1a1b")
-)
-
 // tileMotion is how a file comes into the composer, as if laid down on it,
 // and how it leaves. The files beside one that left close the gap.
 var tileMotion = s.Of(

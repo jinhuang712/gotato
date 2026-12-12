@@ -21,7 +21,7 @@ var moreShown = s.Of(s.Background(colors.fill), s.Hover(s.Background(colors.fill
 // The sizes of a menu, in points: the least width of its panel, the room in
 // a row over and under its label, and beside it, the room over and under the
 // line between two groups, and how far under the panel its shadow falls and
-// how far it spreads. menuShadowInk is how dark the shadow is, of 1.
+// how far it spreads.
 const (
 	menuWidth      = 180
 	menuRowPadY    = 6
@@ -29,7 +29,6 @@ const (
 	menuLineGap    = 4
 	menuShadowDrop = 6
 	menuShadowBlur = 20
-	menuShadowInk  = 0.18
 )
 
 // headerMenu builds the header's menu button and its menu: what the person
