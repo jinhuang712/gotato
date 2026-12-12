@@ -153,13 +153,15 @@ func (a *App) settingsColumn(col ui.Element) ui.Element {
 }
 
 // pageTitle builds the title of page, an index of settingsPages, with the
-// Models page's menu at its end.
+// Models page's menu at its end. The row is as tall as a control on every
+// page, so the title stands at one height whether the page has an action at
+// its end or not, and the menu's icon stands over the icons that end the rows.
 func (a *App) pageTitle(page int) {
-	ui.Row().Style(s.Align(s.Center), s.Padding(0, 0, settingsTitleGap-settingsRowInset, 0)).Children(func() {
+	ui.Row().Style(s.Align(s.Center), s.Height(controlHeight), s.Margin(0, 0, settingsTitleGap-settingsRowInset, 0)).Children(func() {
 		ui.Text(settingsPages[page]).Style(s.FontSize(pageTitle), s.FontWeight(s.Weight(weightMedium)), s.Grow(1))
 		switch page {
 		case pageModels:
-			a.modelsMenu()
+			ui.Row().Style(s.Margin(0, rowEnd, 0, 0)).Children(a.modelsMenu)
 		case pageMCP:
 			a.mcpFileButton()
 		}
