@@ -203,15 +203,9 @@ func (a *App) settingsBlock(key string, rows func()) {
 }
 
 // settingRow builds one row of a group: its name on the left, what body
-// builds on the right, and its actions at the end, muted until the pointer
-// is on the row. The name and the first line of the value share a baseline.
-func (a *App) settingRow(key, name string, body func(), actions ...rowAction) ui.Element {
-	return a.settingRowOf(key, name, body, func() { a.rowActions(key, a.look.muted, actions) })
-}
-
-// settingRowOf builds a settingRow whose end is what end builds, which a row
-// that shows its actions on the pointer alone gives.
-func (a *App) settingRowOf(key, name string, body, end func()) ui.Element {
+// builds on the right, and at its end what end builds. The name and the first
+// line of the value share a baseline.
+func (a *App) settingRow(key, name string, body, end func()) ui.Element {
 	return ui.Row().Key(key).Group().
 		Style(s.MinHeight(settingRowHeight), s.Padding(settingRowPad, 0, settingRowPad, 0), s.Gap(gapLoose*2), s.Align(s.Baseline)).
 		Children(func() {

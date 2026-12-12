@@ -33,16 +33,11 @@ func (a *App) fileActions(path string) []rowAction {
 	return append(a.openAction("Open", path), a.revealAction(path)...)
 }
 
-// skillRow builds one skill: its name, its description, from, which names
-// where it comes from, and path, where the row shows one.
-func (a *App) skillRow(sk contract.SkillInfo, from, path string) {
-	a.settingRow(sk.Path, sk.Name, a.skillBody(sk, from, path), a.fileActions(sk.Path)...)
-}
-
-// spaceSkillRow builds a skillRow of a Workspace's view, which, like a
-// folder's row, shows its actions under the pointer alone.
+// spaceSkillRow builds one skill of a Workspace's view: its name, its
+// description, from, which names where it comes from, and its actions, which,
+// like a folder's, show under the pointer alone.
 func (a *App) spaceSkillRow(sk contract.SkillInfo, from string) {
-	a.settingRowOf(sk.Path, sk.Name, a.skillBody(sk, from, ""), func() { a.hoverActions(sk.Path, a.fileActions(sk.Path)) })
+	a.settingRow(sk.Path, sk.Name, a.skillBody(sk, from, ""), func() { a.hoverActions(sk.Path, a.fileActions(sk.Path)) })
 }
 
 // skillBody builds what a skill's row says besides its name: its description
