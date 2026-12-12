@@ -266,16 +266,14 @@ func (a *App) mcpChevronOf(svg *ui.SVG) {
 	ui.Icon(svg).Style(s.Width(mcpChevron), s.Height(mcpChevron), s.NoShrink(true), s.TextColor(a.look.muted))
 }
 
-// mcpInk is the color of a state of a server: green once it answered, red
-// when it failed, and quiet while it is off or was not started.
+// mcpInk is the color of the dot of a state of a server: red when it failed,
+// and none otherwise, since a server that answers says nothing and the switch
+// says one that is off.
 func (a *App) mcpInk(state contract.MCPState) s.Color {
-	switch state {
-	case contract.MCPStateConnected:
-		return a.look.ok
-	case contract.MCPStateFailed:
+	if state == contract.MCPStateFailed {
 		return a.look.bad
 	}
-	return a.look.line2
+	return s.Transparent
 }
 
 // mcpFailure is why a server failed, without its own name before it, and with
@@ -302,8 +300,8 @@ func toggledName(open, name string) string {
 }
 
 // mcpNoteOf is how a server stands, in words: that a call about it goes, why
-// it failed, that it is off or was never started, else how many of its tools
-// are on.
+// it failed, nothing while it is off, which its switch says, that it was never
+// started, else how many of its tools are on.
 func mcpNoteOf(server contract.MCPServerInfo, busy string) string {
 	switch {
 	case busy == server.Name:
@@ -311,7 +309,7 @@ func mcpNoteOf(server contract.MCPServerInfo, busy string) string {
 	case server.State == contract.MCPStateFailed:
 		return mcpFailure(server)
 	case server.State == contract.MCPStateOff:
-		return "Off"
+		return ""
 	case server.State == contract.MCPStateIdle && len(server.Tools) == 0:
 		return "Not started"
 	}

@@ -139,17 +139,21 @@ func mcpRig(t *testing.T, list contract.MCPServerList) *rig {
 }
 
 // The page says of each server what the Daemon says: how many of its tools
-// are on and what it takes of the context, that it is off, or why it failed,
-// and first what the servers take in all. A click unfolds a server's tools,
+// are on and what it takes of the context, or why it failed, and nothing of
+// one that is off, which its switch says; and first what the servers take in
+// all. A click unfolds a server's tools,
 // each with what it does and what it adds, then what the server runs and the
 // names its entry sets, and a second click folds them.
 func TestTheMCPPageSaysHowEachServerStands(t *testing.T) {
 	r := mcpRig(t, mcpSample())
-	for _, want := range []string{"github", "2 of 3 tools", "20 + 680", "notes", "Off", "tracker", "The server answered 401", "Open mcp.json", mcpAsk,
+	for _, want := range []string{"github", "2 of 3 tools", "20 + 680", "notes", "tracker", "The server answered 401", "Open mcp.json", mcpAsk,
 		"20 tokens in every conversation, and up to 680 more as the agent loads tools."} {
 		if !r.tt.HasExactText(want) {
 			t.Errorf("the page does not say %q: %q", want, r.tt.Texts())
 		}
+	}
+	if r.tt.HasExactText("Off") {
+		t.Errorf("a server that is off says so beside its switch: %q", r.tt.Texts())
 	}
 	if r.shows("create_issue") {
 		t.Fatalf("a server shows its tools before it is unfolded: %q", r.tt.Texts())

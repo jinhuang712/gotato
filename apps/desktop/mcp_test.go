@@ -78,7 +78,10 @@ func TestThePersonTurnsAnMCPServerOnAndTheAgentCallsItsTool(t *testing.T) {
 
 	v.app.ToggleSettings()
 	v.press("MCP servers")
-	v.until("vault on", "Off")
+	v.until("vault on")
+	if v.tt.Checked("vault on") {
+		t.Fatalf("a server written off shows turned on: %q", v.tt.Texts())
+	}
 	v.press("vault on")
 	v.until("1 tool")
 	if file := mcpFile(t, d); strings.Contains(file, `"disabled": true`) {
@@ -99,8 +102,13 @@ func TestThePersonTurnsAnMCPServerOnAndTheAgentCallsItsTool(t *testing.T) {
 
 	v.app.ToggleSettings()
 	v.press("vault on")
-	v.until("Off")
-	if file := mcpFile(t, d); !strings.Contains(file, `"disabled": true`) {
-		t.Errorf("the file holds %q after the server was turned off", file)
+	v.wait(func() string {
+		if v.shows("1 tool") || v.shows("Checking") || !strings.Contains(mcpFile(t, d), `"disabled": true`) {
+			return "showed the server off and wrote it off in the file " + mcpFile(t, d)
+		}
+		return ""
+	})
+	if v.tt.Checked("vault on") {
+		t.Errorf("the switch of a server turned off still shows it on")
 	}
 }
