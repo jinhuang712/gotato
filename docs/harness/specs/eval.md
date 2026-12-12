@@ -40,7 +40,7 @@ A count is a name and a matcher over the calls of the trace: a tool, a pattern o
 <a id="harness-spec-eval-adapter-and-trace"></a>
 ## Adapter and trace
 
-An adapter runs one agent as a command in the trial's folder and turns its output into a trace. The adapter of the harness runs `gotato-run --temporary --json`, gives it the prompts in a file with `--prompts`, and reads the Events it prints. A `gotato-run` built from a base older than its flags, which `changed` may compare, is given the prompts through the variable `GOTATO_PROMPTS` instead: the adapter tells the two apart by running the command once with no prompt, which the newer one refuses with exit code 2. A trial of a task with a soft ceiling or an `mcp.json` runs in a home of its own, removed after it: the person's models file (with that soft ceiling stated for the trial's model when set), the task's expanded `mcp.json` when present, and a link to their keys. A sign-in is left out, since the harness renews its tokens by writing the file again, so such a task runs on a provider with a key. The tree shows what a trace holds.
+An adapter runs one agent as a command in the trial's folder and turns its output into a trace. The adapter of the harness runs `gotato-run --temporary --json`, gives it the prompts in a file with `--prompts`, and reads the Events it prints. A `gotato-run` built from a base older than its flags, which `changed` may compare, is given the prompts through the variable `GOTATO_PROMPTS` instead: the adapter tells the two apart by running the command once with no prompt, which the newer one refuses with exit code 2. Every trial runs in a home of its own, removed after it, so that no trial reads what another writes, or what the person keeps for their own use, such as their rules, skills and MCP servers: the home holds the person's models file (with the task's soft ceiling stated for the trial's model when set), the task's expanded `mcp.json` when present, and a link to their keys. A sign-in is left out, since the harness renews its tokens by writing the file again: a trial on a provider of a sign-in runs in the person's home, and a task with a soft ceiling or an `mcp.json` runs on a provider with a key. The tree shows what a trace holds.
 
 ```text
 trace
@@ -49,7 +49,7 @@ trace
 ├── marks      a compaction, with the Segments it merged and the request that wrote its Recap, or a Tool Result over one page, and the request it came before
 ├── final      the last text, and how the Run ended
 ├── process    wall seconds, peak resident memory
-└── env        date, machine, the commit the agent was built from, variant, agent, model, effort, the rates used
+└── env        date, machine, the commit the agent was built from, variant, agent, model, effort, the rates used, the most trials that ran at once beside it
 ```
 
 A request's parts are what the agent estimates of each part before it sends it, each with its group: fixed, mergeable by a merge of Segments, or closable by a compaction (The Context by part (`the-context-by-part`)). A value an agent does not report is absent, and a metric that needs it is not reported for that agent; it is never 0.
@@ -114,9 +114,11 @@ A trace holds one entry per request, and a curve is one field of it against the 
 `report --html` draws the curves of a run into one page, a line per trial, with a tick where a new prompt starts and the curves by part for an agent that tells its parts, and `diff --html` draws two runs on the same axes, a color per run. A curve needs length, so it is read on tasks of several prompts, which are in the suite `context`.
 
 <a id="harness-spec-eval-cost-and-the-cap"></a>
-## Cost and the cap
+## Trials at once, and the cost cap
 
-The rates are those of the model catalog, and a result line records the rates it used, so it stays readable after a price changes. A trial's cost holds the requests that wrote the Recaps of its compactions. `run` requires `--max-cost`: it adds the cost of each trial and starts no trial once the sum reaches the cap. A model with no rates in the catalog does not run. A model of a ChatGPT plan takes the rates of the OpenAI model of its name, so its cost reads as the API would charge it, though the plan pays.
+A run plays its trials at once, as many as the machine and the cap allow. It starts them in order, each once the machine has a core for it and a load under its cores, so a trial waits while other work keeps the machine busy. A model of a sign-in plays one trial at a time, since two processes that renew one sign-in at once can lose it. Playing at once moves the time a trial takes and no other reading, and no isolation on the machine removes all of it, since the provider answers the requests of one key together; each trial therefore records the most trials that ran beside it, and `diff` names that number for each run (Trials run at once, and their time is marked (`trials-run-at-once-and-their-time-is`)).
+
+The rates are those of the model catalog, and a result line records the rates it used, so it stays readable after a price changes. A trial's cost holds the requests that wrote the Recaps of its compactions. `run` requires `--max-cost`: it adds the cost of each trial, and starts no trial once the sum, with the estimated cost of the trials running, reaches the cap. A running trial is estimated at the mean cost of its task's trials that ended, else at a baseline's cost of the task, else at any trial's, and a trial of a cost unknown runs alone until it ends. A model with no rates in the catalog does not run. A model of a ChatGPT plan takes the rates of the OpenAI model of its name, so its cost reads as the API would charge it, though the plan pays.
 
 <a id="harness-spec-eval-variants-baselines-and"></a>
 ## Variants, baselines and noise
@@ -129,7 +131,7 @@ A variant is a name a run is given with `--variant`. What differs is read from t
 
 - It marks a reading only where the two spreads share no value and each side has 2 trials or more.
 - It fails only when a task that passed a trial on the first side passes none on the second.
-- It says which of the variant, the commit, the model and the effort differ between the two.
+- It says which of the variant, the commit, the model, the effort and the most trials played at once differ between the two.
 
 Every run in the repository records its trials, stripped as `keep` strips them below, in `eval/runs/`, a file per run, which is committed with the change it measured; the raw output stays in `eval/results/`, which Git ignores. A trial of a task of `--extra-tasks` is not recorded, since such a task stays outside Git.
 
@@ -138,7 +140,7 @@ A baseline is a run the maintainer chose to keep. `keep` writes its lines to `ev
 <a id="harness-spec-eval-what-a-change-runs"></a>
 ## What a change runs
 
-A trial costs money and a metric does not, so a change plays only the tasks it means to move, and plays them against its base (A change is measured against its base, and every run is kept (`a-change-is-measured-against-its-base`)). `changed` builds `gotato-run` from the commit the branch was forked from and from the working tree, plays each task 3 times on each side, a trial of the base and then one of the change in turn, with the model of the newest baseline, and prints the two side by side. It fails only when a task that passed on the base passes no trial of the change. With 3 trials a side, noise alone marks some readings: on 2026-12-03 a change that moved the shell tool's code between files, with no effect on macOS, marked 5 of 122 readings over 7 tasks. A marked reading is therefore a clue where the change was meant to move it, and noise until another comparison marks it again elsewhere. A task is chosen, or written, so that the reading the change moves is large beside its spread: `many-edits` took 9 calls of `edit` in each of 6 trials, where the requests of `ledger-in-steps` spread from 31 to 57.
+A trial costs money and a metric does not, so a change plays only the tasks it means to move, and plays them against its base (A change is measured against its base, and every run is kept (`a-change-is-measured-against-its-base`)). `changed` builds `gotato-run` from the commit the branch was forked from and from the working tree, plays each task 3 times on each side, starting a trial of the base and one of the change together, with the model of the newest baseline, and prints the two side by side. It fails only when a task that passed on the base passes no trial of the change. With 3 trials a side, noise alone marks some readings: on 2026-12-03 a change that moved the shell tool's code between files, with no effect on macOS, marked 5 of 122 readings over 7 tasks. A marked reading is therefore a clue where the change was meant to move it, and noise until another comparison marks it again elsewhere. A task is chosen, or written, so that the reading the change moves is large beside its spread: `many-edits` took 9 calls of `edit` in each of 6 trials, where the requests of `ledger-in-steps` spread from 31 to 57.
 
 The tasks are the ones `--task` names, or else the ones the files the branch touched choose, as `scripts/check-changed.sh` chooses modules. A suite is a tag on tasks. The table shows what each kind of file chooses.
 
