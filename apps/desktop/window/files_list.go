@@ -15,7 +15,15 @@ func (a *App) filesList(columns func() int, shown int) {
 	rowList(a, func() ([]timeline.FileChange, int) {
 		now := a.changes.Get()
 		return now.files, now.sum.more
-	}, columns, shown, a.fileCell)
+	}, fitted(columns, func() int { return len(a.changes.Get().files) }), shown, a.fileCell)
+}
+
+// fitted limits columns to the number of rows there are, so that a list with
+// fewer rows than columns leaves no column empty: a lone row then takes the
+// whole width, and the figures at its end stand in line with those of the
+// card's title.
+func fitted(columns, rows func() int) func() int {
+	return func() int { return max(1, min(columns(), rows())) }
 }
 
 // fileCell builds one changed file: the icon of what happened to it, its name

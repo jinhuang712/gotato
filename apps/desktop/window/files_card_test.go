@@ -288,3 +288,15 @@ func TestSnapshotFilesCard(t *testing.T) {
 		}
 	}
 }
+
+// A list with fewer files than columns leaves no column empty: one file over the
+// composer takes the whole width of the card, so that its lines end where the
+// lines in the card's title do.
+func TestALoneFileTakesTheWholeWidth(t *testing.T) {
+	r, _ := filesRig(t, workFiles[1])
+	r.putFiles(placeComposer, cardLarge)
+	card, cell := r.cardBox("Changed files card"), r.mustFind("summary.md, changed")
+	if inner := card.W - 2 - 2*cardPadX; cell.W < inner {
+		t.Errorf("the row is %v wide in a card with %v inside, want all of it", cell.W, inner)
+	}
+}
