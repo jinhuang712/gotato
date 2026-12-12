@@ -47,7 +47,7 @@ func pricedEvents(t *testing.T) []core.Event {
 	if err := session.Close(ctx); err != nil {
 		t.Fatal(err)
 	}
-	return recorder.Events()
+	return usageClocked(recorder.Events())
 }
 
 // openPriced opens the priced sample in the rig, once its Run ended.

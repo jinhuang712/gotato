@@ -93,7 +93,7 @@ func compactedEvents(t *testing.T) []core.Event {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return events
+	return usageClocked(events)
 }
 
 // compactedApp is the sample App, whose model has rates, with the sample of
