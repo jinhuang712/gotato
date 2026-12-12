@@ -87,7 +87,9 @@ func spotOf(spots []cardSpot, name string) (cardSpot, bool) {
 
 // fitLine makes the small cards over the composer fit into one line: the
 // progress gives way, since the Agent's step is as long as it wrote it. Where
-// that leaves it less than stepLeast, the cards take another line.
+// that would leave it less than stepLeast, the cards take another line, and
+// the progress keeps its width, up to the room's, since giving way no longer
+// saves a line.
 func fitLine(cards []CardPref, sizes []ui.Size, room float32) {
 	all := float32(-overviewGap)
 	for i, size := range sizes {
@@ -95,9 +97,15 @@ func fitLine(cards []CardPref, sizes []ui.Size, room float32) {
 			all += size.Width + overviewGap
 		}
 	}
-	if i := slices.IndexFunc(cards, named(cardProgress)); i >= 0 && cards[i].Size == cardSmall && all > room {
-		sizes[i].Width = min(sizes[i].Width, max(stepLeast, sizes[i].Width-(all-room)))
+	i := slices.IndexFunc(cards, named(cardProgress))
+	if i < 0 || cards[i].Size != cardSmall || all <= room {
+		return
 	}
+	if given := sizes[i].Width - (all - room); given >= stepLeast {
+		sizes[i].Width = given
+		return
+	}
+	sizes[i].Width = min(sizes[i].Width, room)
 }
 
 // stepLeast is the least width of the progress in the line of small cards.

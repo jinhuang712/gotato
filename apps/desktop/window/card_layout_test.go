@@ -28,14 +28,17 @@ func TestSpotsOf(t *testing.T) {
 }
 
 // The progress gives way in the line of small cards as far as it can be read,
-// and takes another line where there is no room for it.
+// and where that does not make the line fit, it keeps its width, up to the
+// room's, as the cards take another line.
 func TestFitLine(t *testing.T) {
 	const other = 100
 	cards := []CardPref{{cardContext, placeComposer, cardSmall}, {cardProgress, placeComposer, cardSmall}}
 	for _, c := range []struct{ step, room, want float32 }{
 		{200, 400, 200},
 		{300, 400, 400 - other - overviewGap},
-		{300, 200, stepLeast},
+		{300, 250, 300 - (other + overviewGap + 300 - 250)},
+		{300, 200, 200},
+		{180, 200, 180},
 		{50, 120, 50},
 	} {
 		sizes := []ui.Size{{Width: other}, {Width: c.step}}
