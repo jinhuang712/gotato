@@ -15,7 +15,7 @@ const (
 	speedAverage    = "Average"
 	speedFirst      = "First token"
 	speedPeak       = "Peak"
-	speedAvgFirst   = "Avg TTFT"
+	speedAvgFirst   = "Average first token"
 	speedOutput     = "Output"
 	speedMediumRows = 3
 	speedDetailRows = 5
@@ -43,7 +43,7 @@ func (a *App) speedFace(card CardPref) {
 	case card.Place == placeComposer:
 		a.oneLine(speedTitle, func() {
 			a.figuresOf(a.speedRate, a.look.text)
-			a.speedClock("", endsIcon)
+			a.speedClock(endsIcon)
 		})
 	default:
 		ui.DynamicOn(a.speedReadout, func(r speedReading) {
@@ -51,7 +51,7 @@ func (a *App) speedFace(card CardPref) {
 				a.cardFigure(speedTitle, speedNumber(r), "tok/s", a.look.text)
 			}
 		})
-		ui.Row().Style(s.Height(cardHead), s.NoShrink(true)).Children(func() { a.speedClock("TTFT ", endsSmall) })
+		ui.Row().Style(s.Height(cardHead), s.NoShrink(true)).Children(func() { a.speedClock(endsSmall) })
 	}
 }
 
@@ -66,19 +66,19 @@ func (a *App) speedRate() string {
 	return speedText(a.speedReadout())
 }
 
-func (a *App) speedClock(prefix string, size float32) {
+func (a *App) speedClock(size float32) {
 	text := ui.NewMemo(func() string { return firstToken(a.speedReadout().FirstToken) })
 	ui.Show(func() bool { return text.Get() != "" }, func() {
 		ui.Row().Style(s.Gap(endsGap), s.NoShrink(true)).Children(func() {
 			a.mark(clockIcon, a.look.text2, size)
-			a.figuresOf(func() string { return prefix + text.Get() }, a.look.text2)
+			a.figuresOf(text.Get, a.look.text2)
 		})
 	})
 }
 
 func (a *App) speedHead() {
 	a.headLine(speedTitle, func() {
-		a.speedClock("TTFT ", endsIcon)
+		a.speedClock(endsIcon)
 		a.figuresOf(a.speedRate, a.look.text).Style(stressed)
 	})
 }
@@ -217,9 +217,9 @@ func speedTip(curve []speedPoint, at int) string {
 		at = len(curve) - 1
 	}
 	point := curve[min(at, len(curve)-1)]
-	ttft := firstToken(point.FirstToken)
-	if ttft == "" {
-		ttft = "—"
+	first := ""
+	if t := firstToken(point.FirstToken); t != "" {
+		first = ", first token " + t
 	}
-	return fmt.Sprintf("Turn %d · %s · TTFT %s · %d out", point.Turn, knownSpeed(point.TokensPerSec), ttft, point.Output)
+	return fmt.Sprintf("Request %d: %s%s, output %d", point.Turn, knownSpeed(point.TokensPerSec), first, point.Output)
 }

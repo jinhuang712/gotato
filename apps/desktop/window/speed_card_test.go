@@ -56,10 +56,10 @@ func TestSpeedCardShowsItsCurveInBothPlaces(t *testing.T) {
 
 func TestSpeedTipNamesTheMeasuredTurn(t *testing.T) {
 	curve := []speedPoint{{3, 68, 1200 * time.Millisecond, 136}, {4, 70, 0, 140}}
-	if got := speedTip(curve, 0); got != "Turn 3 · 68 tok/s · TTFT 1.2s · 136 out" {
+	if got := speedTip(curve, 0); got != "Request 3: 68 tok/s, first token 1.2s, output 136" {
 		t.Errorf("tooltip = %q", got)
 	}
-	if got := speedTip(curve, -1); got != "Turn 4 · 70 tok/s · TTFT — · 140 out" {
+	if got := speedTip(curve, -1); got != "Request 4: 70 tok/s, output 140" {
 		t.Errorf("tooltip for last turn = %q", got)
 	}
 }

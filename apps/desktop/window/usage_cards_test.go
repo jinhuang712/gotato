@@ -150,7 +150,7 @@ func TestUsageCardsSizes(t *testing.T) {
 	cases := map[string]says{
 		cardCost:       {[]string{"Cost", total}, []string{"Output", "Input", "Cached"}, nil, []string{"Conversation", "Images", "Files", "Web"}},
 		cardCache:      {[]string{"Cache", rate, "42m"}, []string{"Cache read", "Cache write", "Not cached"}, nil, []string{"Misses", "Last miss", "Saved"}},
-		cardSpeed:      {[]string{"Speed"}, []string{"Latest", "Average"}, []string{"First token"}, []string{"Peak", "Avg TTFT", "Output"}},
+		cardSpeed:      {[]string{"Speed"}, []string{"Latest", "Average"}, []string{"First token"}, []string{"Peak", "Average first token", "Output"}},
 		cardFiles:      {[]string{"Files"}, nil, []string{"Documents", "Spreadsheets", "Images", "Code", "Other"}, []string{"shot.png", "cards.go", "costs.csv", "gotato/cmd"}},
 		cardExtensions: {[]string{"Extensions"}, nil, []string{"Skills"}, []string{"notes", "docs", "invoice-check", "spreadsheet", "Skill"}},
 		cardSources:    {[]string{"Sources"}, nil, []string{"Web pages", "Searches"}, []string{"Old files", "help.example.com/faq", "Invoice rules", "tax codes", "Search"}},
