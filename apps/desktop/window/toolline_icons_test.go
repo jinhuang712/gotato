@@ -180,7 +180,10 @@ func TestARunningToolLineKeepsStill(t *testing.T) {
 		if !ok {
 			t.Fatalf("the window does not show %q: %q", text, tt.Texts())
 		}
-		look := func() *image.RGBA { return cropOf(tt, 0, at.Y, at.X+at.W, at.Y+at.H) }
+		// The cut starts at the line's icon: the sidebar beside it pulses on
+		// its own, for the conversation that runs.
+		left := at.X - toolIconSize - 2*gapLoose
+		look := func() *image.RGBA { return cropOf(tt, left, at.Y, at.X+at.W, at.Y+at.H) }
 		first := look()
 		for range pulseSteps {
 			tt.Advance(time.Second / pulseSteps)

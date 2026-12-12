@@ -88,9 +88,16 @@ func sampleScripts(t *testing.T) []testkit.Script {
 // runtime really sends.
 func sampleEvents(t *testing.T) []core.Event {
 	t.Helper()
+	return sampleEventsOf(t, sampleScripts(t), sampleTools())
+}
+
+// sampleEventsOf runs the sample conversation as sampleEvents does, with the
+// model's turns scripts and its tools.
+func sampleEventsOf(t *testing.T, scripts []testkit.Script, tools []models.Tool) []core.Event {
+	t.Helper()
 	ctx := context.Background()
-	model := testkit.NewFakeModel(sampleScripts(t)...)
-	session, err := core.NewSession(ctx, core.WithModel(model), core.WithTools(sampleTools()...))
+	model := testkit.NewFakeModel(scripts...)
+	session, err := core.NewSession(ctx, core.WithModel(model), core.WithTools(tools...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,10 +115,16 @@ func sampleEvents(t *testing.T) []core.Event {
 // Events folded up to the one that stop reports true for.
 func sampleConversation(t *testing.T, stop func(e core.Event) bool) (*App, *conversation) {
 	t.Helper()
+	return conversationOf(sampleEvents(t), stop)
+}
+
+// conversationOf opens a conversation of events in the sample App, as
+// sampleConversation does.
+func conversationOf(events []core.Event, stop func(e core.Event) bool) (*App, *conversation) {
 	a := sampleApp()
 	cv := newConversation("s1", func() {})
 	state := cv.live.Peek()
-	for _, e := range sampleEvents(t) {
+	for _, e := range events {
 		state.Apply(e)
 		if stop != nil && stop(e) {
 			break

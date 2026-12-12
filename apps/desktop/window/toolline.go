@@ -33,7 +33,8 @@ const (
 // unfolds what came back. The line has no ground, no mark and no button
 // that approves anything.
 func (a *App) toolLine(cv *conversation, it *timeline.Item) {
-	open := func() bool { return cv.open.Has(it.ID) }
+	// At the verbose level a call shows unfolded, and a click folds it.
+	open := func() bool { return cv.open.Has(it.ID) != (a.detail == detailVerbose) }
 	a.fold(folding{key: it.ID, open: open, cv: cv}, func(*ui.Animated) {
 		line := ui.ButtonBase().Key("tool-" + it.ID).Group().Style(s.Height(toolRow))
 		line.Children(func() { a.toolWords(cv, it.ID, it.Tool, open) })
@@ -68,9 +69,21 @@ func (a *App) toolWords(cv *conversation, id string, t *timeline.ToolCall, open 
 		if !known {
 			ui.Spans(func() []ui.Span { return a.foundSpans(cv, id, "", verb()) }).Style(s.FontSize(sizeUI), strong, s.SingleLine(true), s.NoShrink(true))
 		}
+		recap := func() string {
+			cv.state()
+			return toolRecap(t)
+		}
+		ui.Show(func() bool { return recap() != "" }, func() {
+			// The target gives way first: the recap says what the call is for.
+			ui.Text(recap).Style(s.FontSize(sizeUI), strong, s.SingleLine(true), s.NoShrink(true))
+		})
 		// A tool with no target draws none: an empty one would still count
-		// as an item of the row and double the gap before the fact.
-		ui.Show(func() bool { cv.state(); return t.Summary != "" }, func() { a.toolTarget(cv, id, t, soft) })
+		// as an item of the row and double the gap before the fact. At the
+		// brief level the tool call recap stands for the target.
+		ui.Show(func() bool {
+			cv.state()
+			return t.Summary != "" && (recap() == "" || a.detail == detailDefault)
+		}, func() { a.toolTarget(cv, id, t, soft) })
 		meta := s.Of(s.FontSize(sizeCaption), soft, s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
 		ui.Show(func() bool { return state() == timeline.ToolRunning && !t.Started.IsZero() }, func() {
 			ui.Text(a.ticking(func() time.Time { return t.Started })).Style(meta)
@@ -108,6 +121,47 @@ func (a *App) toolTarget(cv *conversation, id string, t *timeline.ToolCall, soft
 		Style(s.Shrink(1), s.MinWidth(0), s.Justify(s.Start), s.Cursor(s.CursorPointer)).
 		OnClick(func() { a.openToolFile(cv, t) }).
 		Children(func() { target().Style(s.Hover(s.Underline(true))) })
+}
+
+// detailLevel is how much of each tool call a conversation shows: at the
+// brief level its tool call recap alone, at the default one the recap and
+// the target, at the verbose one the recap with the call unfolded as a code
+// editor shows a file.
+type detailLevel int
+
+// The detail levels.
+const (
+	detailDefault detailLevel = iota
+	detailBrief
+	detailVerbose
+)
+
+// toolRecap is the tool call recap the model wrote in the call, or "".
+func toolRecap(t *timeline.ToolCall) string {
+	var args contract.ToolCallRecapArgs
+	if json.Unmarshal(t.Args, &args) != nil {
+		return ""
+	}
+	return args.ToolCallRecap
+}
+
+// fullCommand is the whole command of a bash call, which its line cuts to
+// its first line, or "" for any other call.
+func fullCommand(t *timeline.ToolCall) string {
+	var args contract.BashArgs
+	if t.ToolID != contract.ToolBash || json.Unmarshal(t.Args, &args) != nil {
+		return ""
+	}
+	return args.Command
+}
+
+// fullTarget is the whole target of a call: a bash call's command after a
+// prompt sign, and the summary of any other.
+func fullTarget(t *timeline.ToolCall) string {
+	if command := fullCommand(t); command != "" {
+		return "$ " + command
+	}
+	return t.Summary
 }
 
 // fileTools are the tools whose target is one file.
@@ -288,6 +342,10 @@ func spillCut(text string) (kept, size string) {
 // long to keep whole ends with a quiet line that says how much it was. It
 // follows the call as it runs and ends.
 func (a *App) toolBody(cv *conversation, it *timeline.Item) {
+	if a.detail == detailVerbose {
+		a.editorBlock(cv, it)
+		return
+	}
 	a.outputBlock(func() string {
 		cv.state()
 		return orDefault(toolOutput(it), "No output")

@@ -1,7 +1,11 @@
 package window
 
 import (
+	"slices"
+	"strings"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -20,4 +24,31 @@ func TestAToolCallBeingWrittenShowsAsWork(t *testing.T) {
 	r.until("the text shows alone", func() bool { return r.past("I write the page.") && !r.past("Working") })
 	r.feed(core.ToolCallOpened{Header: started, MessageID: "m1", CallID: "c1", ToolID: contract.ToolWrite})
 	r.until("the Run shows as going on", func() bool { return r.past("Working") })
+}
+
+// While a Run goes, the line that says so stands at the top of its work, over
+// every call; once the Run ends the same line says how long it worked, and
+// the work folds under it at every detail level, verbose too.
+func TestTheWorkSitsUnderWorkingAndFoldsToWorked(t *testing.T) {
+	for _, detail := range []detailLevel{detailBrief, detailDefault, detailVerbose} {
+		a, _ := conversationOf(sampleEventsOf(t, recapScripts(t), longReadTools()), lastToolResult)
+		a.detail = detail
+		tt := ui.NewTester(a.View, snapWidth, sheetHeight)
+		settle(tt)
+		working, live := tt.Find("Working")
+		call, shown := tt.Find(sampleRecaps["c2"])
+		if !live || !shown || working.Y >= call.Y {
+			t.Errorf("level %d: Working at %v (%v) is not over the first call at %v (%v)", detail, working, live, call, shown)
+		}
+		if detail == detailVerbose {
+			snap(t, "work-live-verbose", snapWidth, sheetHeight, a.View)
+		}
+		a, _ = conversationOf(sampleEventsOf(t, recapScripts(t), longReadTools()), nil)
+		a.detail = detail
+		tt = ui.NewTester(a.View, snapWidth, sheetHeight)
+		settle(tt)
+		if _, shown := tt.Find(sampleRecaps["c2"]); shown || !slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.HasPrefix(s, "Worked") }) {
+			t.Errorf("level %d: the ended work did not fold to Worked: %q", detail, tt.Texts())
+		}
+	}
 }

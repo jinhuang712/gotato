@@ -24,11 +24,12 @@ const (
 )
 
 // work builds the run of work of the row key, which row reads as it is now.
-// While it goes, every line shows and a line under them says the Run goes
-// on. Once it is over it folds to one line that says how long it took, and a
-// click unfolds its lines; a thought alone shows as its own line. The lines
-// fold away as the work ends, rather than vanish. A hairline parts the work
-// from the reply under it.
+// While it goes, a line at the top says the Run goes on and every line
+// shows under it. Once it is over that line says how long it took and the
+// work folds under it, at every detail level, and a click unfolds its
+// lines; a thought alone shows as its own line. The lines fold away as the
+// work ends, rather than vanish. A hairline parts the work from the reply
+// under it.
 func (a *App) work(cv *conversation, key string, row func() streamRow) {
 	ui.Show(func() bool { return row().folds() }, func() {
 		a.workFold(cv, key, row)
@@ -48,7 +49,7 @@ func (a *App) workFold(cv *conversation, key string, row func() streamRow) {
 	live := func() bool { return row().live }
 	open := func() bool { return live() || cv.open.Has(key) }
 	a.fold(folding{key: key, open: open, cv: cv}, func(shown *ui.Animated) {
-		ui.Show(func() bool { return !live() }, func() { a.workedLine(cv, key, row, shown) })
+		ui.Show(live, func() { a.working(cv) }, func() { a.workedLine(cv, key, row, shown) })
 	}, func() {
 		ui.Column().Style(style.Gap(workGap)).Children(func() {
 			ui.For(func() []*timeline.Item { return row().work }, func(it *timeline.Item) string { return it.ID }, func(it *timeline.Item) {
@@ -56,7 +57,6 @@ func (a *App) workFold(cv *conversation, key string, row func() streamRow) {
 			})
 		})
 	})
-	ui.Show(func() bool { return showsWorking(row()) }, func() { a.working(cv) })
 }
 
 // workItem builds one line of work. What the model said on the way stands
@@ -67,17 +67,6 @@ func (a *App) workItem(cv *conversation, it *timeline.Item) {
 		return
 	}
 	ui.Column().Style(style.Padding(gapTight, 0)).Children(func() { a.reply(cv, it) })
-}
-
-// showsWorking reports whether the line that says the Run goes on shows
-// under a run of work: it goes, and no tool call of it is running, which
-// says so itself.
-func showsWorking(r streamRow) bool {
-	if !r.live {
-		return false
-	}
-	n := len(r.work)
-	return n == 0 || r.work[n-1].Kind != timeline.ItemTool || r.work[n-1].Tool.State != timeline.ToolRunning
 }
 
 // workedLine builds the one line that work which is over folds to, with a
@@ -108,7 +97,7 @@ func workedLabel(r streamRow) string {
 	return "Worked"
 }
 
-// working builds the line under live work: the Run goes on, and the line
+// working builds the line over live work: the Run goes on, and the line
 // says for how long.
 func (a *App) working(cv *conversation) {
 	run := func() timeline.Run { return cv.state().Run() }

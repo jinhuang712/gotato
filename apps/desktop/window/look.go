@@ -40,6 +40,9 @@ const (
 	controlHeight = 28
 	// weightMedium is the weight of a label that stands out.
 	weightMedium = 500
+	// weightBold is the weight of a keyword in the code of an unfolded call,
+	// as the code blocks of a reply draw it.
+	weightBold = 600
 )
 
 // The shares of the text color that make every gray.

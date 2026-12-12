@@ -39,8 +39,13 @@ func TestAConversationKeepsItsPlace(t *testing.T) {
 	if cv.list.AtEnd() {
 		t.Fatal("the view did not scroll up")
 	}
-	// The upper rows of the stream, over the live line that counts its time.
-	top := func() []byte { return rows(r.tt, headerHeight, headerHeight+scrollUp*2).Pix }
+	// The upper rows of the stream, over the line at the top of the work that
+	// says the Run goes on, which counts its time.
+	bottom := float32(headerHeight + scrollUp*2)
+	if live, ok := r.tt.Find("Working"); ok && live.Y < bottom {
+		bottom = live.Y - gapTight
+	}
+	top := func() []byte { return rows(r.tt, headerHeight, bottom).Pix }
 	first, _ := cv.list.Visible()
 	before := top()
 	cv = r.leaveAndReturn()
