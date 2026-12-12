@@ -275,7 +275,7 @@ func (h *Harness) storeTitle(id string) {
 	if h.writeMetadata(id, update) != nil {
 		return
 	}
-	h.stored(id, update[contract.SessionTitle])
+	h.stored(id, update)
 }
 
 // storeTitlesLeft writes the titles that wait into the store, once the Runner
@@ -300,7 +300,7 @@ func (h *Harness) storeTitlesLeft(ctx context.Context) error {
 			}
 		})
 		if err == nil {
-			h.stored(id, update[contract.SessionTitle])
+			h.stored(id, update)
 		}
 		errs = append(errs, err)
 	}
@@ -315,13 +315,17 @@ func (h *Harness) writeMetadata(id string, update map[string]string) error {
 	return nil
 }
 
-// stored notes that title is the stored title of the Session.
-func (h *Harness) stored(id, title string) {
+// stored notes that the title of wrote is the stored title of the Session.
+func (h *Harness) stored(id string, wrote map[string]string) {
+	title := wrote[contract.SessionTitle]
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if f, ok := h.sessions[id]; ok && f.reported == title {
-		f.title, f.reported = title, ""
+	f, ok := h.sessions[id]
+	// [DATA-LOSS] a write of the Agent's title that ends after the person renamed to the same title leaves the person's to store, with who gave it.
+	if !ok || f.reported != title || f.byPerson && wrote[contract.SessionTitleBy] != contract.TitleByPerson {
+		return
 	}
+	f.title, f.reported = title, ""
 }
 
 // rename answers POST RouteTitle: it shows and stores the person's title,

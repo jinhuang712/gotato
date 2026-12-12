@@ -123,6 +123,21 @@ func TestATitleReportedDuringARunIsStoredImmediately(t *testing.T) {
 	}
 }
 
+// The person's title stays to be stored when the Agent's write of the same
+// title ends after the person renamed: that write did not say the person
+// gave it.
+func TestTheAgentsWriteOfATitleLeavesThePersonsToStore(t *testing.T) {
+	h := &Harness{sessions: map[string]*facts{"s": {reported: "Fix login", byPerson: true}}}
+	h.stored("s", map[string]string{contract.SessionTitle: "Fix login"})
+	if f, _ := h.cached("s"); f.reported != "Fix login" {
+		t.Errorf("the person's title waits as %q after the Agent's write of it, want %q", f.reported, "Fix login")
+	}
+	h.stored("s", map[string]string{contract.SessionTitle: "Fix login", contract.SessionTitleBy: contract.TitleByPerson})
+	if f, _ := h.cached("s"); f.reported != "" || f.title != "Fix login" {
+		t.Errorf("after the person's write the facts are %+v, want the title stored", f)
+	}
+}
+
 // A title the Agent reported in a Run that the Daemon's stop ends is stored,
 // so the Daemon started next on the same files lists the Session under it.
 func TestATitleReportedInARunTheStopEndsIsKept(t *testing.T) {

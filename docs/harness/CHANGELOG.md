@@ -40,7 +40,7 @@ A notice reaches a model that takes a system message in the middle of a conversa
 
 A Client is told that the background tasks changed also when one starts as another ends. Before, only a change in how many ran was told, so such a task did not show until the next change.
 
-A rename or a title the Agent reports through `update_session` is stored while the Run is still going. The Daemon saves any title still pending as it closes. On recovery, a report left pending by a killed Daemon is read from the Record's Messages. Background settlement of a killed Daemon's Session now retries transient errors instead of dropping out.
+A rename or a title the Agent reports through `update_session` is stored while the Run is still going. A rename to the title the Agent is storing at that moment keeps the person as its author; before, the Agent's write could end after the rename and drop it, so a later report of the Agent could replace the person's title. The Daemon saves any title still pending as it closes. On recovery, a report left pending by a killed Daemon is read from the Record's Messages. Background settlement of a killed Daemon's Session now retries transient errors instead of dropping out.
 
 ---
 
@@ -101,3 +101,5 @@ Once a person's conversations have been compacted often enough, the Daemon works
 A fact stated in `models.json` for a model while the Daemon runs counts at the next Run: that it takes images, the size of an image it reads, its longest reply, or that its provider binds reasoning. Before, a model already in use kept what it was first built on until the Daemon started again, apart from its window and how it is reached.
 
 A key of `models.json` that names nothing the file states, such as a fact misspelled, is named among the problems of the person's files, and the rest of the file still counts; before, it was left out with nothing to say so. A model given a wire of its own that is none of the three is a problem too. `gotato-run` prints the problems of the person's files on standard error, which only the window showed.
+
+<!-- pmo-doc: 0.1.11 -->
