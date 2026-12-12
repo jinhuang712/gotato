@@ -9,7 +9,7 @@ Status: 💭 idea · ⬜ agreed · 📐 specced · 🟨 building · ❔ claimed 
 ```
 UI and UX
 ├── 🟨 1 S1 Empty session — Empty conversation starter with rotating prompt line, centered floating Composer, and PlacePicker.  [screen-empty-session]
-├── 🟨 2 S2 Conversation shell — Centered reading column with streaming Markdown, ThinkingBlock, selection/copy, Outline, and floating Composer.  [screen-conversation]
+├── ✅ 2 S2 Conversation shell — Centered reading column with streaming Markdown, the model's thoughts and tool calls as lines of work, selection/copy, Outline, and floating Composer.  [screen-conversation]
 │   ├── 🟨 2.1 ComposerInput — IME-safe multi-line composer with attachment strip, model/effort selectors, and live run controls.  [part-composer]
 │   ├── 🟨 2.2 Stream notices — Inline thinking lines, cut-off reply notices, asynchronous pills, compaction dividers, and terminal run notices.  [part-stream-notices]
 │   ├── 🟨 2.3 Right-click menus — Context menus with single-key shortcuts across rows, messages, queues, tool calls, cards, and settings.  [menu-context-menus]
@@ -67,14 +67,14 @@ Empty conversation starter with rotating prompt line, centered floating Composer
 
 **Leads to** (4):
 
-- 🟨 [S2 Conversation shell](#screen-conversation) (send)
+- ✅ [S2 Conversation shell](#screen-conversation) (send)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (open-sidebar)
 - 💭 [S5 Quick Session launcher](#screen-quick-session) (quick-launch)
 - 🟨 [S6 Settings and config pages](#screen-settings) (settings)
 
 **Reached from** (3):
 
-- 🟨 [S2 Conversation shell](#screen-conversation) (new-chat)
+- ✅ [S2 Conversation shell](#screen-conversation) (new-chat)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (new-chat)
 - 🟨 [S6 Settings and config pages](#screen-settings) (close)
 
@@ -89,9 +89,11 @@ Empty conversation starter with rotating prompt line, centered floating Composer
 <a id="screen-conversation"></a>
 ## 2 S2 Conversation shell
 
-`screen-conversation` · 🟨 building · P1 · screen · #entry
+`screen-conversation` · ✅ verified · P1 · screen · #entry
 
-Centered reading column with streaming Markdown, ThinkingBlock, selection/copy, Outline, and floating Composer.
+Centered reading column with streaming Markdown, the model's thoughts and tool calls as lines of work, selection/copy, Outline, and floating Composer.
+
+**Proof**: 2026-12-13, offscreen in apps/desktop/window: its features verified offscreen (see their proofs); what a lit screen shows is the macOS v0.1.0 release's first run
 
 **Files** (1):
 
@@ -99,16 +101,16 @@ Centered reading column with streaming Markdown, ThinkingBlock, selection/copy, 
 
 **Delivered by** (1):
 
-- ⬜ Conversation and tool calls
+- ✅ Conversation and tool calls
 
 **Draws** (6):
 
 - 🟨 Conversation
-- 🟨 Streaming replies
-- 🟨 Selection and copy
-- 🟨 Long conversations
-- 🟨 Go back and edit
-- 🟨 Fork a conversation
+- ✅ Streaming replies
+- ✅ Selection and copy
+- ✅ Long conversations
+- ✅ Go back and edit
+- ✅ Fork a conversation
 
 **Covered by** (4):
 
@@ -196,7 +198,7 @@ Implemented in `apps/desktop/window/{icons,compact_size,dock,signin,stream,queue
 
 **Draws** (2):
 
-- 🟨 Streaming replies
+- ✅ Streaming replies
 - 🟨 Compactions
 
 **Covered by** (1):
@@ -221,7 +223,7 @@ Context menus with single-key shortcuts across rows, messages, queues, tool call
 
 **Draws** (2):
 
-- 🟨 Selection and copy
+- ✅ Selection and copy
 - ✅ Session list
 
 **Covered by** (1):
@@ -291,13 +293,13 @@ In-flight Run view with pulsing tool call lines, ProgressCard, QueueBar, and liv
 
 **Draws** (7):
 
-- 🟨 Tool calls
+- ✅ Tool calls
 - 🟨 Control a Run in flight
 - 🟨 Steer
 - 🟨 Interrupt
 - 🟨 Stop
 - 🟨 FollowUp (Queue)
-- 🟨 Live progress
+- ✅ Live progress
 
 **Covered by** (3):
 
@@ -307,13 +309,13 @@ In-flight Run view with pulsing tool call lines, ProgressCard, QueueBar, and liv
 
 **Leads to** (3):
 
-- 🟨 [S2 Conversation shell](#screen-conversation) (settle)
+- ✅ [S2 Conversation shell](#screen-conversation) (settle)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (overview)
 - 🟨 [S7 Context Profile](#screen-context-profile) (inspect)
 
 **Reached from** (2):
 
-- 🟨 [S2 Conversation shell](#screen-conversation) (send)
+- ✅ [S2 Conversation shell](#screen-conversation) (send)
 - 💭 [S5 Quick Session launcher](#screen-quick-session) (send)
 
 **Uses** (3):
@@ -335,7 +337,7 @@ Compact icon-led tool call row unfolding into full output or spilled result page
 
 **Draws** (1):
 
-- 🟨 Tool calls
+- ✅ Tool calls
 
 **Covered by** (1):
 
@@ -343,7 +345,7 @@ Compact icon-led tool call row unfolding into full output or spilled result page
 
 **Used in** (2):
 
-- 🟨 [S2 Conversation shell](#screen-conversation)
+- ✅ [S2 Conversation shell](#screen-conversation)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench)
 
 <a id="part-progress-view"></a>
@@ -359,7 +361,7 @@ Agent-reported checklist floating above Composer or docked inside the Overview s
 
 **Draws** (1):
 
-- 🟨 Live progress
+- ✅ Live progress
 
 **Covered by** (1):
 
@@ -391,7 +393,7 @@ Queued Steer/FollowUp bar with hover Edit/Remove and in-flight SendModeMenu.
 
 **Used in** (1):
 
-- 🟨 [S2 Conversation shell](#screen-conversation)
+- ✅ [S2 Conversation shell](#screen-conversation)
 
 <a id="state-live-activity"></a>
 ### 3.4 State: Live activity
@@ -473,7 +475,7 @@ Three-pane workbench: grouped/pinned Session sidebar, centered conversation stre
 **Leads to** (5):
 
 - 🟨 [S1 Empty session](#screen-empty-session) (new-chat)
-- 🟨 [S2 Conversation shell](#screen-conversation) (collapse)
+- ✅ [S2 Conversation shell](#screen-conversation) (collapse)
 - 💭 [S5 Quick Session launcher](#screen-quick-session) (quick-launch)
 - 🟨 [S6 Settings and config pages](#screen-settings) (settings)
 - 🟨 [S7 Context Profile](#screen-context-profile) (open-context)
@@ -481,7 +483,7 @@ Three-pane workbench: grouped/pinned Session sidebar, centered conversation stre
 **Reached from** (5):
 
 - 🟨 [S1 Empty session](#screen-empty-session) (open-sidebar)
-- 🟨 [S2 Conversation shell](#screen-conversation) (overview)
+- ✅ [S2 Conversation shell](#screen-conversation) (overview)
 - 🟨 [S3 Active Run and queues](#screen-active-run) (overview)
 - 🟨 [S6 Settings and config pages](#screen-settings) (close)
 - 🟨 [S7 Context Profile](#screen-context-profile) (close)
@@ -583,13 +585,13 @@ Lightweight Command-K launcher for an isolated side Session (post-v0.1.0).
 
 **Leads to** (2):
 
-- 🟨 [S2 Conversation shell](#screen-conversation) (open-full)
+- ✅ [S2 Conversation shell](#screen-conversation) (open-full)
 - 🟨 [S3 Active Run and queues](#screen-active-run) (send)
 
 **Reached from** (3):
 
 - 🟨 [S1 Empty session](#screen-empty-session) (quick-launch)
-- 🟨 [S2 Conversation shell](#screen-conversation) (quick-launch)
+- ✅ [S2 Conversation shell](#screen-conversation) (quick-launch)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (quick-launch)
 
 ---
@@ -634,13 +636,13 @@ App icon and brand mark compared alongside **Calm**'s 5×5 flat geometric gramma
 **Leads to** (3):
 
 - 🟨 [S1 Empty session](#screen-empty-session) (close)
-- 🟨 [S2 Conversation shell](#screen-conversation) (close)
+- ✅ [S2 Conversation shell](#screen-conversation) (close)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (close)
 
 **Reached from** (3):
 
 - 🟨 [S1 Empty session](#screen-empty-session) (settings)
-- 🟨 [S2 Conversation shell](#screen-conversation) (settings)
+- ✅ [S2 Conversation shell](#screen-conversation) (settings)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (settings)
 
 **Uses** (2):
@@ -802,13 +804,13 @@ Detailed Context Profile view (`S7`, `⇧⌘I`) showing the 5-part window stack 
 
 **Leads to** (2):
 
-- 🟨 [S2 Conversation shell](#screen-conversation) (close)
+- ✅ [S2 Conversation shell](#screen-conversation) (close)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (close)
 
 **Reached from** (3):
 
-- 🟨 [S2 Conversation shell](#screen-conversation) (inspect)
+- ✅ [S2 Conversation shell](#screen-conversation) (inspect)
 - 🟨 [S3 Active Run and queues](#screen-active-run) (inspect)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (open-context)
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.1.12 -->
