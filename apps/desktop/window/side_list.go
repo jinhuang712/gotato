@@ -28,6 +28,7 @@ func (a *App) conversations() {
 	a.fit.drawn = list.ContentHeight
 	a.followFit(list.Element, items, tick)
 	list.Style(style.Grow(1), style.MinHeight(0), style.Padding(0, sidePad), style.Gap(sideRowGap)).
+		ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: sidePad, ThumbWidth: sideThumbWidth}).
 		OnPointerMove(func(_, _ float32) { a.holdOrder(c, items.Peek()) }).
 		OnHover(func(in bool) {
 			if !in {
@@ -35,6 +36,11 @@ func (a *App) conversations() {
 			}
 		})
 }
+
+// sideThumbWidth is the width of the list's scroll bar thumb, in points. Its
+// track is the room right of the cards, sidePad wide, so the thumb stands in
+// that room and not over the cards' edge.
+const sideThumbWidth = 4
 
 // sideRowGap is the room between two lines of the list, in points.
 const sideRowGap = 1
