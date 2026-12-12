@@ -24,7 +24,7 @@ It costs owning every rich-text layout, code block, selection range, and Chinese
 **Ask:** Does this compile in one zero-cgo Go binary and draw every screen element natively without embedded web views?
 
 - **Stance:** [5. How native must the desktop client be?](PHILOSOPHY.md#5-how-native-must-the-desktop-client-be)
-- **Decisions:** The window is native UI with no webview to fall back on native UI with no webview fallback; One Go module until someone outside imports the harness one Go module; Client–Daemon separation with single-binary self-spawn single-binary self-spawn.
+- **Decisions:** *The window is native UI with no webview to fall back on* native UI with no webview fallback; *One Go module until someone outside imports the harness* one Go module; *Client–Daemon separation with single-binary self-spawn* single-binary self-spawn.
 - **How it works:** [UIUX.md](specs/UIUX.md).
 
 Legacy guideline: `8`.
@@ -59,3 +59,5 @@ Once the owner picks or remixes an option in the browser, archive the options (`
 **Ask:** Were 3 visual options compared in HTML and archived on the owning screen item before changing window UI?
 
 - **Workflow:** [prototype/](prototype/README.md) and [specs/UIUX.md](specs/UIUX.md).
+
+<!-- pmo-doc: 0.1.11 -->

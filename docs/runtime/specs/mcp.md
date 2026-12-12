@@ -74,4 +74,6 @@ Authentication is the HTTP client the team passes: a fixed header, a refreshing 
 <a id="runtime-spec-mcp-see-also"></a>
 ## See also
 
-[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [Stay inside the boundary](../DESIGNS.md#stay-inside-the-boundary) and [What an Agent may do is read from its definition](../DESIGNS.md#what-an-agent-may-do-is-read-from-its), MCP adapter, and decisions An Agent's bounds are its named tools and its Effect cap, and tool output is data, A caller's identity, credential and quota belong to the service around Gotato, Gotato ships no machine, no command-running tool, no tool catalog and no client and A Tool is the unit of loading, found through a catalog.
+[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [Stay inside the boundary](../DESIGNS.md#stay-inside-the-boundary) and [What an Agent may do is read from its definition](../DESIGNS.md#what-an-agent-may-do-is-read-from-its), *MCP adapter*, and decisions *An Agent's bounds are its named tools and its Effect cap, and tool output is data*, *A caller's identity, credential and quota belong to the service around Gotato*, *Gotato ships no machine, no command-running tool, no tool catalog and no client* and *A Tool is the unit of loading, found through a catalog*.
+
+<!-- pmo-doc: 0.1.11 -->

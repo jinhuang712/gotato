@@ -96,7 +96,7 @@ The epoch is compared first, so the old Writer is refused even when the new log 
                    Header    the Header of the last write
 ```
 
-A Checkpoint holds the state of the Facts at one point, so a load starts at the last one, and a Session that has lived for weeks opens as fast as a new one. Every Entry a rebuild reads is a fact, so a Run that never ended is rebuilt from the facts alone (Every Entry a rebuild reads is a fact). `Log` is the other read: every Entry, facts and log, after a position.
+A Checkpoint holds the state of the Facts at one point, so a load starts at the last one, and a Session that has lived for weeks opens as fast as a new one. Every Entry a rebuild reads is a fact, so a Run that never ended is rebuilt from the facts alone (*Every Entry a rebuild reads is a fact*). `Log` is the other read: every Entry, facts and log, after a position.
 
 <a id="runtime-spec-store-the-header"></a>
 ## The Header
@@ -166,4 +166,6 @@ A write goes to a temporary file, is synced, and is then linked to its name. Lin
 <a id="runtime-spec-store-see-also"></a>
 ## See also
 
-[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [The store is the only truth](../DESIGNS.md#the-store-is-the-only-truth), [No instance is special](../DESIGNS.md#no-instance-is-special), [A Session has one writer at a time](../DESIGNS.md#a-session-has-one-writer-at-a-time) and [The contract is versioned, and a break is written down](../DESIGNS.md#the-contract-is-versioned-and-a-break-is), Store, and decisions The store is the truth, and memory is a cache, A conformance suite ships with the store contract, The Record is an append-only log, One writer per Session, by a claim with an epoch, Instances coordinate through the store's conditional writes, with one liveness row each, The store contract holds only what every store must do, Each package is one layer, named for its job, Every Entry a rebuild reads is a fact and A delete keeps nothing, and the Record epoch tells two lives of an ID apart.
+[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [The store is the only truth](../DESIGNS.md#the-store-is-the-only-truth), [No instance is special](../DESIGNS.md#no-instance-is-special), [A Session has one writer at a time](../DESIGNS.md#a-session-has-one-writer-at-a-time) and [The contract is versioned, and a break is written down](../DESIGNS.md#the-contract-is-versioned-and-a-break-is), *Store*, and decisions *The store is the truth, and memory is a cache*, *A conformance suite ships with the store contract*, *The Record is an append-only log*, *One writer per Session, by a claim with an epoch*, *Instances coordinate through the store's conditional writes, with one liveness row each*, *The store contract holds only what every store must do*, *Each package is one layer, named for its job*, *Every Entry a rebuild reads is a fact* and *A delete keeps nothing, and the Record epoch tells two lives of an ID apart*.
+
+<!-- pmo-doc: 0.1.11 -->

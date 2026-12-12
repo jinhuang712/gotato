@@ -98,4 +98,6 @@ The Record's copy, and not the registered spec, builds the Session afterwards, s
 <a id="runtime-spec-profile-see-also"></a>
 ## See also
 
-[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [What an Agent may do is read from its definition](../DESIGNS.md#what-an-agent-may-do-is-read-from-its) and [Each layer does one job, and each default can be replaced](../DESIGNS.md#each-layer-does-one-job-and-each-default), Agent profiles and tasks, and decisions An Agent profile and a task spec are registered inline or from a store, A Session is opened for a TaskSpec when it is created, A value a layer owns is set only through that layer, and any other way is refused, Only the Agent sets the Effect cap and Each package is one layer, named for its job.
+[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [What an Agent may do is read from its definition](../DESIGNS.md#what-an-agent-may-do-is-read-from-its) and [Each layer does one job, and each default can be replaced](../DESIGNS.md#each-layer-does-one-job-and-each-default), *Agent profiles and tasks*, and decisions *An Agent profile and a task spec are registered inline or from a store*, *A Session is opened for a TaskSpec when it is created*, *A value a layer owns is set only through that layer, and any other way is refused*, *Only the Agent sets the Effect cap* and *Each package is one layer, named for its job*.
+
+<!-- pmo-doc: 0.1.11 -->

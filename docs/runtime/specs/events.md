@@ -30,7 +30,7 @@ Sealing means a caller switches on the type and reads checked fields, and no out
 <a id="runtime-spec-events-an-event-states-its"></a>
 ## An Event states its own class
 
-An Event type says where it lives with its own `Class()`, beside `Kind()`, and no table of the core holds the answer (The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API). So an Event of the service, or of a host's own, is the same kind of thing as an Event of the core.
+An Event type says where it lives with its own `Class()`, beside `Kind()`, and no table of the core holds the answer (*The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API*). So an Event of the service, or of a host's own, is the same kind of thing as an Event of the core.
 
 ```text
  core.MarshalEvent(e)      any Event ─▶ {"kind": e.Kind(), ...its fields}      one flat object, kind first
@@ -39,7 +39,7 @@ An Event type says where it lives with its own `Class()`, beside `Kind()`, and n
  UnknownEvent                keeps the JSON; MarshalEvent writes the same bytes back; its class is empty
 ```
 
-The core defines the Events a Session makes. The Events only a Runner publishes are types of `host` with the same kinds and fields, so a client of the HTTP API sees no difference. `core.UnmarshalEvent` reads them as an `UnknownEvent`, because Gotato ships no Go client that needs more (Gotato ships no machine, no command-running tool, no tool catalog and no client).
+The core defines the Events a Session makes. The Events only a Runner publishes are types of `host` with the same kinds and fields, so a client of the HTTP API sees no difference. `core.UnmarshalEvent` reads them as an `UnknownEvent`, because Gotato ships no Go client that needs more (*Gotato ships no machine, no command-running tool, no tool catalog and no client*).
 
 <a id="runtime-spec-events-an-event-s-run-is"></a>
 ## An Event's Run is stamped when it is numbered
@@ -73,7 +73,7 @@ A stored Event reaches a subscriber only after the Journal has written it.
    │            if Write fails: the Run fails, nothing of the Step is sent
 ```
 
-A client never holds an Event the Record lacks, so a resumed stream never shows one number with two meanings. A crash between the write and the send loses nothing: the Event is in the Record, and a reader finds it by its number. A stored Event reaches the Feed from one place, the Writer that wrote it, so a Session's stored Events have one sender, in the order of their numbers (A stored Event is sent by the Writer that wrote it). A Session with no Journal, in library use, numbers its Events in memory and sends them itself.
+A client never holds an Event the Record lacks, so a resumed stream never shows one number with two meanings. A crash between the write and the send loses nothing: the Event is in the Record, and a reader finds it by its number. A stored Event reaches the Feed from one place, the Writer that wrote it, so a Session's stored Events have one sender, in the order of their numbers (*A stored Event is sent by the Writer that wrote it*). A Session with no Journal, in library use, numbers its Events in memory and sends them itself.
 
 <a id="runtime-spec-events-order-and-numbering"></a>
 ## Order and numbering
@@ -132,4 +132,6 @@ A client that lost its connection resumes on any instance with the last number a
 <a id="runtime-spec-events-see-also"></a>
 ## See also
 
-[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [The store is the only truth](../DESIGNS.md#the-store-is-the-only-truth) and [A Session can be stopped and seen](../DESIGNS.md#a-session-can-be-stopped-and-seen), Events, and decisions Events are typed values, written before they are sent, and no subscriber slows a Session, Every step is written as it happens, as facts and a log, Every Entry is an Event, and the Record is the Session's Event log, Gotato ships no machine, no command-running tool, no tool catalog and no client and The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API.
+[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [The store is the only truth](../DESIGNS.md#the-store-is-the-only-truth) and [A Session can be stopped and seen](../DESIGNS.md#a-session-can-be-stopped-and-seen), *Events*, and decisions *Events are typed values, written before they are sent, and no subscriber slows a Session*, *Every step is written as it happens, as facts and a log*, *Every Entry is an Event, and the Record is the Session's Event log*, *Gotato ships no machine, no command-running tool, no tool catalog and no client* and *The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API*.
+
+<!-- pmo-doc: 0.1.11 -->

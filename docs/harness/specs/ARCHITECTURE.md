@@ -2,7 +2,7 @@
 
 # Harness — Architecture
 
-The harness is a decoupled Daemon (the module `harness`, at the repository root), apart from every Client such as the native window (the module `apps/desktop`), and built on top of [Gotato Runtime](../../runtime/specs/ARCHITECTURE.md). Everything an Agent needs executes inside the Daemon; the native window, headless command, and remote clients speak HTTP + JSON + SSE to that same logical cluster (Client–Daemon separation with single-binary self-spawn, Microservice-cluster harness with RCU registry and shared layers).
+The harness is a decoupled Daemon (the module `harness`, at the repository root), apart from every Client such as the native window (the module `apps/desktop`), and built on top of [Gotato Runtime](../../runtime/specs/ARCHITECTURE.md). Everything an Agent needs executes inside the Daemon; the native window, headless command, and remote clients speak HTTP + JSON + SSE to that same logical cluster (*Client–Daemon separation with single-binary self-spawn*, *Microservice-cluster harness with RCU registry and shared layers*).
 
 <a id="harness-spec-architecture-where-the"></a>
 ## Where the harness runs
@@ -13,7 +13,7 @@ The table shows the harness as a service and the two places it is meant to run, 
 |---|---|---|---|
 | The service | Sessions and their Runs, the registry, the sandbox, the tools and the routes, with no window | `harness`, `harness/contract`, `harness/protocol`, `harness/postoffice`, `harness/registry`, `harness/workspaces`, `harness/sandbox`, `harness/web`, `harness/softceiling` | a first cut is built |
 | On a desk | One Daemon for one person: a per-PID Unix socket, a Client that finds or starts it, leases and the end with the last one, and the person's keys and choices in files | `harness/local`, `harness/daemon`, `harness/accounts` | a first cut is built |
-| On a server | The same service behind HTTPS | none yet | planned, The harness on a server |
+| On a server | The same service behind HTTPS | none yet | planned, *The harness on a server* |
 
 <a id="harness-spec-architecture-component-map"></a>
 ## Component map
@@ -37,7 +37,7 @@ The table shows the harness as a service and the two places it is meant to run, 
                           Gotato Runtime (models, core, runtime/{record,store,profile,host}, adapters/http, adapters/mcp)
 ```
 
-`cmd/gotato-desktop` opens the window as a Client that finds the Daemon or starts it, and `cmd/gotato-desktop daemon` runs the Daemon (A Client derives a Session's state from its stream). `cmd/gotato-run` is a Client the same way, with `gotato-run daemon` as its Daemon, and with `--temporary` it runs the service in its own process instead. The table lists the packages of the module `harness`, which carries no window, and what each holds; the packages of the window are in [the app's architecture](../../../apps/desktop/specs/ARCHITECTURE.md). `cmd/gotato-run` is built from `harness`, and `cmd/gotato-desktop` from `apps/desktop`.
+`cmd/gotato-desktop` opens the window as a Client that finds the Daemon or starts it, and `cmd/gotato-desktop daemon` runs the Daemon (*A Client derives a Session's state from its stream*). `cmd/gotato-run` is a Client the same way, with `gotato-run daemon` as its Daemon, and with `--temporary` it runs the service in its own process instead. The table lists the packages of the module `harness`, which carries no window, and what each holds; the packages of the window are in [the app's architecture](../../../apps/desktop/specs/ARCHITECTURE.md). `cmd/gotato-run` is built from `harness`, and `cmd/gotato-desktop` from `apps/desktop`.
 
 | Package | Holds |
 |---|---|
@@ -55,17 +55,17 @@ The table shows the harness as a service and the two places it is meant to run, 
 | `harness/protocol` | The protocol tools `update_session` and `load_skill` |
 | `harness/postoffice` | The notices a model is sent: the table of every kind with what triggers it, the text of each kind the harness writes, and the Office that hands one to the runtime as written |
 | `harness/accounts` | One person's keys and choices: the key file and the choices file, read and written, which models are shown and which is the default. It gives the harness its models, on the providers of the module `models` |
-| `harness/softceiling` | The size to compact at that best balances cost and compactions for the person's own work, worked out from the Events of their Sessions: what a compaction makes the model read again, and a replay of the requests at each size (A suggested size to compact at) |
+| `harness/softceiling` | The size to compact at that best balances cost and compactions for the person's own work, worked out from the Events of their Sessions: what a compaction makes the model read again, and a replay of the requests at each size (*A suggested size to compact at*) |
 
 The multi-agent tools of the Orchestration Service are not built yet; the sections below describe them as designed. The MCP Pool is `harness/mcppool`, apart from the Service Registry and with no file watching.
 
 <a id="harness-spec-architecture-import"></a>
 ## Import boundaries
 
-Two constraints from [DESIGNS.md](../DESIGNS.md) and the layers of the repository (One door into the Daemon, and one into the runtime, The providers are a module of their own, and a person's choices are the harness's) are enforced mechanically on every check run by two tests, each in the module it guards (The harness is a module of its own): `harness/boundary_test.go` and [apps/desktop/boundary_test.go](../../../apps/desktop/boundary_test.go).
+Two constraints from [DESIGNS.md](../DESIGNS.md) and the layers of the repository (*One door into the Daemon, and one into the runtime*, *The providers are a module of their own, and a person's choices are the harness's*) are enforced mechanically on every check run by two tests, each in the module it guards (*The harness is a module of its own*): `harness/boundary_test.go` and [apps/desktop/boundary_test.go](../../../apps/desktop/boundary_test.go).
 
-- **Public Runtime API only (Public API of the runtime only):** No Go file of `harness` or of `apps/desktop` may import `github.com/jinhuang712/gotato/internal/`, with one exception: a test file may import the test kit, `internal/testkit`. Missing capabilities (such as mid-Run custom application events in `record.Record`, tracked in `docs/runtime/plan/ISSUES.md` `I3`) are added to Gotato Runtime's public API first (The desktop app and harness live in the Gotato monorepo).
-- **UI-free harness (The harness imports no window):** No Go file of the module `harness` may import anything of `apps/desktop` or `github.com/egoist/mygo`, and neither is among what the module depends on. Both binaries build cleanly and run all harness logic with zero UI dependencies (A headless command and no terminal UI, One Go module until someone outside imports the harness).
+- **Public Runtime API only (*Public API of the runtime only*):** No Go file of `harness` or of `apps/desktop` may import `github.com/jinhuang712/gotato/internal/`, with one exception: a test file may import the test kit, `internal/testkit`. Missing capabilities (such as mid-Run custom application events in `record.Record`, tracked in `docs/runtime/plan/ISSUES.md` `I3`) are added to Gotato Runtime's public API first (*The desktop app and harness live in the Gotato monorepo*).
+- **UI-free harness (*The harness imports no window*):** No Go file of the module `harness` may import anything of `apps/desktop` or `github.com/egoist/mygo`, and neither is among what the module depends on. Both binaries build cleanly and run all harness logic with zero UI dependencies (*A headless command and no terminal UI*, *One Go module until someone outside imports the harness*).
 
 - **One door into the Daemon:** The handler serves the Daemon's own routes and 6 routes of the runtime's HTTP API, the ones a Client calls (the health check, and the stream, the context, compact, abort and delete of one Session), which `harness/contract` names; every other path answers 404.
 - **One door into the runtime:** The harness reaches the runtime through `host.Runner`. A list in the test names the 3 files that may import the runtime's `store`, each with its reason: the one that builds the stores, one that names a type of the Runner's API, and `recover.go`, which ends the Run a stopped Daemon left running.
@@ -98,7 +98,7 @@ The steps describe the Daemon on a desk, the one deployment built so far.
    - A Session's stream is read where the Session runs. When that changes, the stream ends with a `reconnect` frame whose `why` is `moved`, and the Client opens it again at once after its last stored Event.
    - A Run reads its Session's model, rules and title from the store as it starts, since another Daemon may have changed them.
    - A Session that another Daemon stopped running is settled again when it is next read, so a Run that a killed Daemon left is ended as interrupted.
-4. **Thermodynamic eviction (`Set Aside`) and lease exit:** An idle Session leaves memory (`Set Aside` — 0 goroutines, 0 retained RAM, full Record intact on disk) once it has been idle as long as its provider keeps the prompt cache, 60 or 30 minutes (Idle Sessions leave memory). The Daemon itself tracks active leases (connected Client, active Run/sub-agent, running background task, or active listener/scheduler) and exits cleanly to `0 MB` after a short grace window once every lease expires.
+4. **Thermodynamic eviction (`Set Aside`) and lease exit:** An idle Session leaves memory (`Set Aside` — 0 goroutines, 0 retained RAM, full Record intact on disk) once it has been idle as long as its provider keeps the prompt cache, 60 or 30 minutes (*Idle Sessions leave memory*). The Daemon itself tracks active leases (connected Client, active Run/sub-agent, running background task, or active listener/scheduler) and exits cleanly to `0 MB` after a short grace window once every lease expires.
 
 <a id="harness-spec-architecture-rcu-hot-reload"></a>
 ## RCU hot reload, state model, and crash recovery
@@ -108,10 +108,12 @@ The steps describe the Daemon on a desk, the one deployment built so far.
    - **Code State Machine (0 token cost, always authoritative):** `Lifecycle` (`created`, `idle`, `running`, `draining`, `set_aside`, `deleted` + `last_run_outcome`), live `Activity` (`idle`, `compacting`, `waiting_model`, `streaming_reply`, `running_tool`, `waiting_subagents`), `Changed files` / `Files` / `Skills` / `MCP servers` / `Sub-agents` / `Background tasks`, and exact `tokens`/`cost`/`latency` telemetry.
    - **Agent Semantic State (`update_session`):** Optional unified tool reporting `Title`, `Status`, and `Progress` (`steps: [{label, state: pending|in_progress|done|blocked}]` with percentages computed by code). Trivial turns skip it; a report counts once the tool accepted it, and code changes none of it when Runs stop or fail. The harness writes the Title to Session metadata during the Run. The Record and Session stream carry that write as `metadata_changed`.
 3. **Multi-agent orchestration (`006`):** `spawn_agent`, `send_message`, and `read_agent` create and drive ordinary `core.Session` instances with parent/child lineage stored in `Session.Metadata`. Sub-agents start with fresh isolated context plus an explicit brief/references and notify their parent asynchronously via Gotato `Notice`.
-4. **Crash recovery boundary (`006`):** A planned stop drains to Safe Points, and an upgrade leaves a Run to finish. Unexpected `SIGKILL` or power loss leaves an uncommitted mid-tool boundary: on recovery, code ends the Run as interrupted and stores no result for a dangling `ToolCallStarted`; the runtime answers it at the next load, noting unknown external side effects, and recovery judgment goes back to the model rather than to a blind automatic tool replay (An interrupted call is left to the model, and the harness writes no result for it).
+4. **Crash recovery boundary (`006`):** A planned stop drains to Safe Points, and an upgrade leaves a Run to finish. Unexpected `SIGKILL` or power loss leaves an uncommitted mid-tool boundary: on recovery, code ends the Run as interrupted and stores no result for a dangling `ToolCallStarted`; the runtime answers it at the next load, noting unknown external side effects, and recovery judgment goes back to the model rather than to a blind automatic tool replay (*An interrupted call is left to the model, and the harness writes no result for it*).
 
 <a id="harness-spec-architecture-testing"></a>
 ## Testing architecture
 
 - **Boundary tests (`harness/boundary_test.go`, `boundary_test.go`):** AST-level import checks run under `go test` on every CI run.
 - **Daemon, RCU, and harness tests (the module `harness`: `cmd/gotato-run/*_test.go` and its packages):** Tested against temporary workspace directories, fake/fault models, SSE `after_seq` reconnects, two Daemons side by side, and `SIGKILL` record recovery (`Tier 0` checks).
+
+<!-- pmo-doc: 0.1.11 -->

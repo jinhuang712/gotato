@@ -88,4 +88,6 @@ The reference service, `bench/refservice`, plays the same losses on separate pro
 <a id="runtime-spec-testing-see-also"></a>
 ## See also
 
-[ARCHITECTURE.md](ARCHITECTURE.md), the guideline [A Session can be stopped and seen](../DESIGNS.md#a-session-can-be-stopped-and-seen), Test kit, and decisions Gotato is a light library, tested with fake models, with a versioned contract and A conformance suite ships with the store contract.
+[ARCHITECTURE.md](ARCHITECTURE.md), the guideline [A Session can be stopped and seen](../DESIGNS.md#a-session-can-be-stopped-and-seen), *Test kit*, and decisions *Gotato is a light library, tested with fake models, with a versioned contract* and *A conformance suite ships with the store contract*.
+
+<!-- pmo-doc: 0.1.11 -->

@@ -122,4 +122,6 @@ The `ReadBack` is a `ToolSource` that also says its page size. That one number i
 <a id="runtime-spec-tools-see-also"></a>
 ## See also
 
-[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [A request only grows at its end](../DESIGNS.md#a-request-only-grows-at-its-end), [Stay inside the boundary](../DESIGNS.md#stay-inside-the-boundary) and [What an Agent may do is read from its definition](../DESIGNS.md#what-an-agent-may-do-is-read-from-its), Tools, and decisions The Effect cap and tools that check their own arguments replace an approval system, A tool above the Effect cap is hidden from the model, Only the Agent sets the Effect cap, A Tool is the unit of loading, found through a catalog, A large Tool Result is spilled into the Record, and read in pages and A bash for large results lives in its own project.
+[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [A request only grows at its end](../DESIGNS.md#a-request-only-grows-at-its-end), [Stay inside the boundary](../DESIGNS.md#stay-inside-the-boundary) and [What an Agent may do is read from its definition](../DESIGNS.md#what-an-agent-may-do-is-read-from-its), *Tools*, and decisions *The Effect cap and tools that check their own arguments replace an approval system*, *A tool above the Effect cap is hidden from the model*, *Only the Agent sets the Effect cap*, *A Tool is the unit of loading, found through a catalog*, *A large Tool Result is spilled into the Record, and read in pages* and *A bash for large results lives in its own project*.
+
+<!-- pmo-doc: 0.1.11 -->

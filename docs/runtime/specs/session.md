@@ -35,7 +35,7 @@ The Agent is shared by many Sessions, so it can hold no conversation. The live S
 <a id="runtime-spec-session-a-session-is-built"></a>
 ## A Session is built from parts
 
-The live Session is one package and one goroutine, built from parts that each do one job (The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API).
+The live Session is one package and one goroutine, built from parts that each do one job (*The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API*).
 
 ```text
  Session
@@ -139,7 +139,7 @@ The core counts no Turns and no Tool calls; a team that wants a cap writes a `Tu
 <a id="runtime-spec-session-limits"></a>
 ## Limits
 
-Each limit guards one failure that a real Session can hit, and a team sets them on the Agent (A limit guards a real failure, and sizes follow the model's window). A zero field means its default.
+Each limit guards one failure that a real Session can hit, and a team sets them on the Agent (*A limit guards a real failure, and sizes follow the model's window*). A zero field means its default.
 
 ```text
  what could go wrong                      the limit that stops it
@@ -199,7 +199,7 @@ Each message is written as queued before it can be committed, so the Record neve
 <a id="runtime-spec-session-extensions-at-fixed"></a>
 ## Extensions at fixed stages
 
-The Loop is one loop, and an extension adds behavior at one of six fixed stages instead of forking it (One Loop, extended at fixed stages, with a concrete type until a second one exists).
+The Loop is one loop, and an extension adds behavior at one of six fixed stages instead of forking it (*One Loop, extended at fixed stages, with a concrete type until a second one exists*).
 
 ```text
  Turn ─▶ TurnPreparer ─▶ build the request ─▶ ContextTransformer ─▶ MessageConverter ─▶ model call
@@ -234,4 +234,6 @@ The Session takes one Run at a time: a second Prompt gets `busy` at once. `Close
 <a id="runtime-spec-session-see-also"></a>
 ## See also
 
-[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [The store is the only truth](../DESIGNS.md#the-store-is-the-only-truth), [A failure stays local](../DESIGNS.md#a-failure-stays-local), [A Session can be stopped and seen](../DESIGNS.md#a-session-can-be-stopped-and-seen) and [Each layer does one job, and each default can be replaced](../DESIGNS.md#each-layer-does-one-job-and-each-default), Runs, Sessions and Extensions, and decisions An Agent is a definition, and a Session is the live unit, `gotato.Session` is the live unit, and `session.Record` is what the store keeps, Steer lands at a Turn boundary, Interrupt and Stop at once, and a late message starts a new Run, A Session is a goroutine over its Record, cheap to drop and rebuild, Every step is written as it happens, as facts and a log, A limit guards a real failure, and sizes follow the model's window, A value a layer owns is set only through that layer, and any other way is refused and The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API.
+[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [The store is the only truth](../DESIGNS.md#the-store-is-the-only-truth), [A failure stays local](../DESIGNS.md#a-failure-stays-local), [A Session can be stopped and seen](../DESIGNS.md#a-session-can-be-stopped-and-seen) and [Each layer does one job, and each default can be replaced](../DESIGNS.md#each-layer-does-one-job-and-each-default), *Runs*, *Sessions* and *Extensions*, and decisions *An Agent is a definition, and a Session is the live unit*, *`gotato.Session` is the live unit, and `session.Record` is what the store keeps*, *Steer lands at a Turn boundary, Interrupt and Stop at once, and a late message starts a new Run*, *A Session is a goroutine over its Record, cheap to drop and rebuild*, *Every step is written as it happens, as facts and a log*, *A limit guards a real failure, and sizes follow the model's window*, *A value a layer owns is set only through that layer, and any other way is refused* and *The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API*.
+
+<!-- pmo-doc: 0.1.11 -->

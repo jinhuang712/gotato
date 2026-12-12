@@ -110,7 +110,7 @@ The copy holds no Claim, so another Instance can take the Session over at any ti
 <a id="runtime-spec-host-a-runner-is-built-from"></a>
 ## A Runner is built from parts
 
-A Runner does seven jobs, and each is a part with its own lock and file, called in order (The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API).
+A Runner does seven jobs, and each is a part with its own lock and file, called in order (*The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API*).
 
 ```text
  Runner
@@ -167,4 +167,6 @@ A write of the Writer has a bound of its own, so a Run's last write outlives a c
 <a id="runtime-spec-host-see-also"></a>
 ## See also
 
-[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [The store is the only truth](../DESIGNS.md#the-store-is-the-only-truth), [Stay inside the boundary](../DESIGNS.md#stay-inside-the-boundary), [No instance is special](../DESIGNS.md#no-instance-is-special) and [A Session has one writer at a time](../DESIGNS.md#a-session-has-one-writer-at-a-time), Many instances, and decisions The store is the truth, and memory is a cache, One writer per Session, by a claim with an epoch, No Session is bound to an instance, and many instances behave like one, Correctness is Gotato's, routing is the infrastructure's, Instances coordinate through the store's conditional writes, with one liveness row each, A warm copy is a cache with a head check, not a lock, When the hash missed, the answer names the writer and The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API.
+[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [The store is the only truth](../DESIGNS.md#the-store-is-the-only-truth), [Stay inside the boundary](../DESIGNS.md#stay-inside-the-boundary), [No instance is special](../DESIGNS.md#no-instance-is-special) and [A Session has one writer at a time](../DESIGNS.md#a-session-has-one-writer-at-a-time), *Many instances*, and decisions *The store is the truth, and memory is a cache*, *One writer per Session, by a claim with an epoch*, *No Session is bound to an instance, and many instances behave like one*, *Correctness is Gotato's, routing is the infrastructure's*, *Instances coordinate through the store's conditional writes, with one liveness row each*, *A warm copy is a cache with a head check, not a lock*, *When the hash missed, the answer names the writer* and *The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API*.
+
+<!-- pmo-doc: 0.1.11 -->
