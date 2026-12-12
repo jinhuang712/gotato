@@ -164,12 +164,21 @@ func (a *App) toolMenu(line ui.Element, cv *conversation, it *timeline.Item) {
 			m.Item(what, ui.KeyC).OnClick(func() { c.WriteClipboard(text) })
 		}
 		if output := toolOutput(it); output != "" {
-			m.Item("Copy the output", ui.KeyO).OnClick(func() { c.WriteClipboard(output) })
+			m.Item("Copy the output", ui.KeyU).OnClick(func() { c.WriteClipboard(output) })
 		}
 		if open := a.toolFileAction(cv, it.Tool); open != "" {
-			m.Item(open, ui.KeyF).OnClick(func() { a.openToolFile(cv, it.Tool) })
+			m.Item(open, toolFileKey(open)).OnClick(func() { a.openToolFile(cv, it.Tool) })
 		}
 	})
+}
+
+// toolFileKey is the letter of the entry that does what toolFileAction says:
+// the one the word starts with, as everywhere else in the menus.
+func toolFileKey(action string) ui.Key {
+	if action == "Open" {
+		return ui.KeyO
+	}
+	return ui.KeyF
 }
 
 // toolFileAction is what a click on the file a tool call names does, as

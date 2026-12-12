@@ -172,6 +172,14 @@ func TestTheMenuOfAToolLineOpensItsFile(t *testing.T) {
 		t.Errorf("Open opened %q", r.opened)
 	}
 
+	// Open has the letter O, the word's own.
+	r.opened = nil
+	rightClicked(t, r.tt, "/work/app/shot.png")
+	r.tt.Key(0, ui.KeyO)
+	if !slices.Equal(r.opened, []string{"/work/app/shot.png"}) {
+		t.Errorf("O opened %q, want the picture", r.opened)
+	}
+
 	r.tt.Key(0, ui.KeyEscape)
 	rightClicked(t, r.tt, "ls")
 	if r.shows("Reveal in Finder") || slices.Contains(r.tt.Texts(), "Open") {

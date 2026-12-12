@@ -98,7 +98,7 @@ func menuScenes() []menuScene {
 			}
 			r.tt.Advance(snapSettle)
 			return rightClicked(t, r.tt, sampleCommand)
-		}, []string{"Copy the command C", "Copy the output O"}},
+		}, []string{"Copy the command C", "Copy the output U"}},
 		{"card", func(t *testing.T) *ui.Tester {
 			return rightClicked(t, newCardRig(t).tt, "Context card")
 		}, []string{"Small S", "Medium M", "Large L", "Move over the composer V"}},
