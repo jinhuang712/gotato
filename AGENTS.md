@@ -22,6 +22,11 @@ When a window is new or was compacted, follow this fast path before touching any
 `project.pmo` at the repository root is the single source of truth for the project across five modules: **the model layer** (`models`, `docs/models`), **Gotato Runtime** (`runtime`, `docs/runtime`), **the harness** (`harness`, `docs/harness`), **Gotato Desktop** (`desktop`, `apps/desktop`), and **Eval** (`eval`, `eval`).
 
 - **Plan items stay in `pmo`:** goals (`objective`, `eval`, `taskset`), `feature` trees (including *Not planned* and *Later, if needed*), `checkpoint` and `milestone` roadmaps, `release` records, `issue` / `bug` / `task` items (including open `discussion` questions and `idea`s), and architectural `decision` records live in `project.pmo` with no generated Markdown plan files on disk. Read and edit them with `pmo`, or browse them visually with `pmo dashboard`.
+- **The roadmap has four layers**, joined by relations:
+  - a module orders the checkpoints of the work that is its own alone;
+  - work that spans modules is one joint checkpoint at the root, which delivers the items of each module it touches;
+  - `delivers` puts an item in a checkpoint, and `waits-for` makes a milestone or a release wait for a checkpoint;
+  - a milestone or a release is a point the work aims at, and it waits for checkpoints of any module.
 - **Design rules (`design`)** render to `DESIGNS.md` in each module that owns rules (`docs/runtime/DESIGNS.md`, `docs/harness/DESIGNS.md`, `apps/desktop/DESIGNS.md`); `screen` items render to `UIUX.md` when present.
 - **Reference documents (`doc` / `page`)** (`README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `PROPOSAL.md`, `PHILOSOPHY.md`, `GLOSSARY.md`, `RUNBOOK.md`, `CHANGELOG.md`, `specs/`, `apps/desktop/prototype/README.md`) live on disk as files managed by `pmo`.
 
@@ -353,3 +358,5 @@ A breaking change to the public Go API, the HTTP contract or the event kinds mus
 1. Run `git status --short` and check that only your intended files are staged.
 2. Run `scripts/check.sh` on the modules you touched, and see it pass.
 3. Run `pmo check` and `pmo render --check`, and verify that `project.pmo` and all updated docs (`CHANGELOG.md`, `DESIGNS.md`, `README.md`, `specs/`) are committed together.
+
+<!-- pmo-doc: 0.1.11 -->
