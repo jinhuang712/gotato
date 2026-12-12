@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"image"
 	"reflect"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -388,4 +390,23 @@ func TestSnapshotTasksCard(t *testing.T) {
 		row, _ := tt.Find("npm run dev, running")
 		tt.MoveTo(row.Center())
 	})
+}
+
+// A task's name is cut with an ellipsis when the row is short of room, and never
+// to nothing, at every size and in both places.
+func TestATaskNameNeverShrinksToNothing(t *testing.T) {
+	long := strings.Repeat("rsync --archive --verbose ", 6)
+	r := tasksRig(t, contract.TaskInfo{ID: "l1", Session: "s1", Command: long, Running: true, StartedAt: ago(724 * time.Hour)})
+	for _, place := range cardPlaces {
+		for _, size := range []string{cardMedium, cardLarge} {
+			if !slices.Contains(cardSizes[place], size) {
+				continue
+			}
+			r.putTasks(place, size)
+			box, ok := r.tt.Find(long)
+			if !ok || box.W < textWidth("rsync", sizeUI) {
+				t.Errorf("%s, %s: the name is %v wide (shown: %v), want room for its start", place, size, box.W, ok)
+			}
+		}
+	}
 }
