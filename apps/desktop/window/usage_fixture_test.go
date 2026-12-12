@@ -140,8 +140,58 @@ func usageScripts(t *testing.T, reads []string) []testkit.Script {
 	return scripts
 }
 
+// The clock of the usage conversation: its last request starts usageAge before
+// fixedNow, each request starts usageGap after the one before, the first piece
+// of a reply comes usageFirstToken after the request, and the reply ends
+// usageReply after it. The 200 tokens of a reply then come at 125 a second.
+const (
+	usageAge        = 18 * time.Minute
+	usageGap        = 10 * time.Second
+	usageFirstToken = 600 * time.Millisecond
+	usageReply      = 2200 * time.Millisecond
+)
+
+// usageClocked sets the times of the Events that make the speed of a request
+// to the clock above, so that every run of the fixture is the same: a fake
+// model answers in microseconds, and a speed from those is absurd.
+func usageClocked(events []core.Event) []core.Event {
+	starts := 0
+	for _, e := range events {
+		if _, ok := e.(core.ReplyStarted); ok {
+			starts++
+		}
+	}
+	var start time.Time
+	out := make([]core.Event, len(events))
+	for i, e := range events {
+		switch e := e.(type) {
+		case core.ReplyStarted:
+			starts--
+			start = fixedNow.Add(-usageAge - time.Duration(starts)*usageGap)
+			e.Time = start
+			out[i] = e
+		case core.TextDelta:
+			e.Time = start.Add(usageFirstToken)
+			out[i] = e
+		case core.ReasoningDelta:
+			e.Time = start.Add(usageFirstToken)
+			out[i] = e
+		case core.ReplyPartKept:
+			e.Time = start.Add(usageFirstToken)
+			out[i] = e
+		case core.ReplyEnded:
+			e.Time = start.Add(usageReply)
+			out[i] = e
+		default:
+			out[i] = e
+		}
+	}
+	return out
+}
+
 // usageEvents runs the usage conversation on a real Session with a fake model:
-// one request to each prompt but the first, which takes two.
+// one request to each prompt but the first, which takes two. Its requests are
+// timed by usageClocked.
 func usageEvents(t *testing.T, reads []string) []core.Event {
 	t.Helper()
 	ctx := context.Background()
@@ -158,12 +208,12 @@ func usageEvents(t *testing.T, reads []string) []core.Event {
 	if err := session.Close(ctx); err != nil {
 		t.Fatal(err)
 	}
-	return recorder.Events()
+	return usageClocked(recorder.Events())
 }
 
 // usageApp is the sample App with the usage conversation open: its model has
-// rates and keeps its cache an hour. The clock stands 18 minutes after the last
-// request, which leaves 42 minutes.
+// rates and keeps its cache an hour. The clock stands at fixedNow, usageAge
+// after the last request, which leaves 42 minutes.
 func usageApp(t *testing.T) (*App, *conversation) { return usageAppOf(t, usageReads) }
 
 // usageAppOf is usageApp where the conversation reads the given files.
@@ -193,9 +243,7 @@ func usageAppWith(t *testing.T, events []core.Event) (*App, *conversation) {
 	a.convs["s1"] = cv
 	a.selected.Set("s1")
 	a.tasks.Set([]contract.TaskInfo{{ID: "t1", Session: "s1", Command: "npm run dev", Log: "/tmp/t1.log", Running: true, StartedAt: fixedNow.Add(-125 * time.Second)}})
-	requests := state.Requests()
-	last := requests[len(requests)-1].StartedAt
-	a.cfg.Now = func() time.Time { return last.Add(18 * time.Minute) }
+	a.cfg.Now = func() time.Time { return fixedNow }
 	return a, cv
 }
 
