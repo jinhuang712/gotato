@@ -126,7 +126,7 @@ func usageSpeed(rate float64) string {
 	if rate <= 0 {
 		return ""
 	}
-	return smallSpeedNumber(speedReading{Latest: rate}) + " t/s"
+	return speedNumber(speedReading{Latest: rate}) + " t/s"
 }
 
 // costCells are the cost cell of each request and of the totals, and

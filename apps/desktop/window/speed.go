@@ -1,7 +1,7 @@
 package window
 
 import (
-	"fmt"
+	"math"
 	"slices"
 	"time"
 
@@ -149,12 +149,16 @@ func (a *App) followSpeed() {
 	u.speedCurve = ui.NewMemoFunc(func() []speedPoint { return settled.Get().Curve }, slices.Equal[[]speedPoint])
 }
 
-// speedText writes a rounded rate, marked with a tilde while estimated.
+// speedText writes a rate with its unit, marked with a tilde while estimated.
 func speedText(r speedReading) string { return speedNumber(r) + " tok/s" }
 
+// speedNumber writes a rate the same way at every size: a count of tokens, as
+// thousands writes them (82, 4.1k, 38k, 1.2M), marked with a tilde while
+// estimated.
 func speedNumber(r speedReading) string {
+	n := thousands(int(math.Round(r.Latest)))
 	if r.Live {
-		return fmt.Sprintf("~%.0f", r.Latest)
+		return "~" + n
 	}
-	return fmt.Sprintf("%.0f", r.Latest)
+	return n
 }

@@ -48,22 +48,11 @@ func (a *App) speedFace(card CardPref) {
 	default:
 		ui.DynamicOn(a.speedReadout, func(r speedReading) {
 			if r.Latest > 0 {
-				a.cardFigure(speedTitle, smallSpeedNumber(r), "tok/s", a.look.text)
+				a.cardFigure(speedTitle, speedNumber(r), "tok/s", a.look.text)
 			}
 		})
 		ui.Row().Style(s.Height(cardHead), s.NoShrink(true)).Children(func() { a.speedClock("TTFT ", endsSmall) })
 	}
-}
-
-func smallSpeedNumber(r speedReading) string {
-	if r.Latest >= 10*thousand {
-		prefix := ""
-		if r.Live {
-			prefix = "~"
-		}
-		return prefix + thousands(int(r.Latest))
-	}
-	return speedNumber(r)
 }
 
 func (a *App) speedReadout() speedReading {

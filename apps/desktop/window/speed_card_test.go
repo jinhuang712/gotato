@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -73,5 +74,60 @@ func TestSpeedCardDrawsNoFramesAtRest(t *testing.T) {
 	}
 	if n := c.frames(3 * time.Hour); n != 0 {
 		t.Errorf("the idle window drew %d frames, want zero", n)
+	}
+}
+
+// A rate is written the same way in the small card, the larger ones, the chip
+// over the composer and the usage table.
+func TestARateIsWrittenTheSameWayAtEverySize(t *testing.T) {
+	for _, c := range []struct {
+		rate         float64
+		live         bool
+		number, unit string
+	}{
+		{82.4, false, "82", "82 tok/s"},
+		{82.4, true, "~82", "~82 tok/s"},
+		{4120, false, "4.1k", "4.1k tok/s"},
+		{38000, false, "38k", "38k tok/s"},
+		{141242938, false, "141.2M", "141.2M tok/s"},
+	} {
+		r := speedReading{Latest: c.rate, Live: c.live}
+		if got := speedNumber(r); got != c.number {
+			t.Errorf("speedNumber(%v) = %q, want %q", c.rate, got, c.number)
+		}
+		if got := speedText(r); got != c.unit {
+			t.Errorf("speedText(%v) = %q, want %q", c.rate, got, c.unit)
+		}
+		if got := knownSpeed(c.rate); !c.live && got != c.unit {
+			t.Errorf("knownSpeed(%v) = %q, want %q", c.rate, got, c.unit)
+		}
+		if got := usageSpeed(c.rate); !c.live && got != c.number+" t/s" {
+			t.Errorf("usageSpeed(%v) = %q, want %q", c.rate, got, c.number+" t/s")
+		}
+	}
+}
+
+// The figure of a small card is never cut: the unit gives way before it.
+func TestASmallCardFigureKeepsItsRoom(t *testing.T) {
+	style := s.Of(s.FontSize(sizeCardFigure), s.FontWeight(s.Weight(weightMedium)), s.LetterSpacing(trackFigure), s.FontFeatures("tnum"))
+	if !figureFits("141", "tok/s", style) {
+		t.Error("a rate of three digits and its unit do not fit a small card")
+	}
+	if figureFits("141.2M", "tok/s", style) {
+		t.Error("141.2M and its unit fit a small card, which the unit's rule leaves out")
+	}
+	if !figureFits("141.2M", "", style) {
+		t.Error("141.2M alone does not fit a small card")
+	}
+}
+
+// The Speed column of the usage table holds the widest rate a model gives, so
+// that no rate in it is cut.
+func TestTheUsageSpeedColumnHoldsARate(t *testing.T) {
+	const speedColumn = 6
+	for _, rate := range []float64{999, 4120, 38000, 999999, 1.2e6} {
+		if wide := textWidth(usageSpeed(rate), sizeUI); wide > usageWidths[speedColumn] {
+			t.Errorf("%q is %v points wide, the column %v", usageSpeed(rate), wide, usageWidths[speedColumn])
+		}
 	}
 }
