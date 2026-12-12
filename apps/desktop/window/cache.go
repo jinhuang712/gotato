@@ -19,14 +19,13 @@ const curveTurns = 24
 // minutes before its cache ends, and a warning at 5 minutes would never show.
 const nearEnd = 10 * time.Minute
 
-// The reasons a Turn read less from the cache than it could.
+// The reasons a Turn read less from the cache than it could. A reason that is
+// not known is "", and the card does not say it.
 const (
-	whyNone    = "None"
 	whyModel   = "Model changed"
 	whyCompact = "Compacted"
 	whyIdle    = "Idle too long"
 	whySetup   = "Setup changed"
-	whyUnknown = "Unknown"
 )
 
 // cacheKind is one kind of input token over the conversation.
@@ -65,7 +64,8 @@ type cacheSummary struct {
 	// Curve is the split of the input of the last Turns, oldest first.
 	Curve []cacheShares
 	// Misses counts the Turns that read less from the cache than they could,
-	// and Why says why the last one did.
+	// and Why says why the last one did, or "" when there was none or the reason
+	// is not known.
 	Misses int
 	Why    string
 	// Saved is what the cache saved, or "" while the cost is not known.
@@ -97,7 +97,6 @@ func (a *App) cacheOf(f cacheFacts) (cacheSummary, bool) {
 		Curve: cacheCurve(requests, turns),
 		Saved: a.savedText(requests),
 		Ends:  a.cacheEnds(f),
-		Why:   whyNone,
 	}
 	missed := misses(requests, turns)
 	out.Misses = len(missed)
@@ -173,7 +172,7 @@ func misses(requests []timeline.TurnUsage, turns []int) []int {
 // whyMissed says why the Turn at index i read less from the cache than it
 // could, from the first of these that holds: the model changed, a compaction
 // came between, the Turn came after the provider let the cache go, or the
-// instruction and the definitions of the Tools differ.
+// instruction and the definitions of the Tools differ; "" when none holds.
 func (a *App) whyMissed(requests []timeline.TurnUsage, i int) string {
 	turn := requests[i]
 	// The requests of compactions between the two Turns come before the Turn.
@@ -182,7 +181,7 @@ func (a *App) whyMissed(requests []timeline.TurnUsage, i int) string {
 		compacted = true
 	}
 	if at < 0 {
-		return whyUnknown
+		return ""
 	}
 	before := requests[at]
 	minutes := a.cacheMinutes(turn.Model)
@@ -197,7 +196,7 @@ func (a *App) whyMissed(requests []timeline.TurnUsage, i int) string {
 	case before.Request != nil && turn.Request != nil && before.Request.Setup != turn.Request.Setup:
 		return whySetup
 	}
-	return whyUnknown
+	return ""
 }
 
 // anyModel takes the first model that names a reply's.

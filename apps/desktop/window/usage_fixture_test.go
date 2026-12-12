@@ -40,15 +40,18 @@ var (
 var usagePages = [][2]string{{"https://tax.example.com/invoice-rules", "Invoice rules"}, {"https://help.example.com/faq", ""}, {"ftp://files.example.com/old", "Old files"}}
 
 // usageTurn is what one request of the usage conversation used of the cache.
+// switched says a dated version of the model answered it, which misses the
+// cache for a reason the card can name.
 type usageTurn struct {
 	read, write, fresh uint64
+	switched           bool
 }
 
 // usageTurns are the requests of the usage conversation: the cache fills, one
 // request misses it, and it fills again.
 var usageTurns = []usageTurn{
-	{0, 9000, 300}, {9000, 3000, 200}, {12000, 3000, 250}, {15000, 400, 300}, {800, 15000, 350},
-	{15800, 1100, 200}, {16900, 1400, 400}, {18300, 900, 300},
+	{0, 9000, 300, false}, {9000, 3000, 200, false}, {12000, 3000, 250, false}, {15000, 400, 300, false}, {800, 15000, 350, true},
+	{15800, 1100, 200, false}, {16900, 1400, 400, false}, {18300, 900, 300, false},
 }
 
 // usageTool is a tool whose result carries the facts that meta reads from the
@@ -125,7 +128,11 @@ func usageScripts(t *testing.T, reads []string) []testkit.Script {
 		if i == 0 {
 			script = testkit.ToolCalls(calls...)
 		}
-		usage := models.ModelEvent{Kind: models.ModelEventKindUsage, Model: pricedModel, Usage: models.Usage{
+		model := pricedModel
+		if turn.switched {
+			model += "-20261101"
+		}
+		usage := models.ModelEvent{Kind: models.ModelEventKindUsage, Model: model, Usage: models.Usage{
 			InputTokens: turn.read + turn.write + turn.fresh, CacheReadTokens: turn.read, CacheWriteTokens: turn.write, OutputTokens: 200}}
 		last := len(script) - 1
 		scripts = append(scripts, append(append(testkit.Script{}, script[:last]...), usage, script[last]))

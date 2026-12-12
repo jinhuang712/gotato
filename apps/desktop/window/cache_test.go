@@ -106,13 +106,13 @@ func TestCacheMisses(t *testing.T) {
 			t.Errorf("%s: no cache", c.name)
 			continue
 		}
-		if got.Misses != c.want || (c.want == 0) != (got.Why == "None") {
-			t.Errorf("%s: %d misses because %q, want %d", c.name, got.Misses, got.Why, c.want)
+		if got.Misses != c.want || got.Why != "" {
+			t.Errorf("%s: %d misses because %q, want %d and no reason", c.name, got.Misses, got.Why, c.want)
 		}
 	}
 }
 
-// The last miss is put down to the first reason that holds, and Unknown when
+// The last miss is put down to the first reason that holds, and to none when
 // none does.
 func TestCacheWhyTheLastMissHappened(t *testing.T) {
 	a := costApp()
@@ -133,10 +133,10 @@ func TestCacheWhyTheLastMissHappened(t *testing.T) {
 		{"a compaction with a model between", []timeline.TurnUsage{before, {Model: "p/alpha", Usage: models.Usage{InputTokens: 9000}}, missed("p/alpha", 1, 100)}, "Compacted"},
 		{"idle too long", []timeline.TurnUsage{before, missed("p/alpha", 61, 100)}, "Idle too long"},
 		{"idle just in time", []timeline.TurnUsage{before, missed("p/alpha", 60, 200)}, "Setup changed"},
-		{"the provider's time not known", []timeline.TurnUsage{beforeBeta, missed("p/beta", 600, 100)}, "Unknown"},
+		{"the provider's time not known", []timeline.TurnUsage{beforeBeta, missed("p/beta", 600, 100)}, ""},
 		{"setup changed", []timeline.TurnUsage{before, missed("p/alpha", 1, 120)}, "Setup changed"},
-		{"setup not known", []timeline.TurnUsage{before, cachedTurn(2, "p/alpha", 1, 10000, 0, 10000)}, "Unknown"},
-		{"nothing explains it", []timeline.TurnUsage{before, missed("p/alpha", 1, 100)}, "Unknown"},
+		{"setup not known", []timeline.TurnUsage{before, cachedTurn(2, "p/alpha", 1, 10000, 0, 10000)}, ""},
+		{"nothing explains it", []timeline.TurnUsage{before, missed("p/alpha", 1, 100)}, ""},
 	} {
 		got, ok := a.cacheOf(cacheFacts{Requests: c.requests, Now: start})
 		if !ok || got.Misses != 1 || got.Why != c.want {
@@ -146,8 +146,8 @@ func TestCacheWhyTheLastMissHappened(t *testing.T) {
 	// The reason of the last miss is told, not that of an earlier one.
 	healthy := cachedTurn(3, "p/alpha", 2, 12000, 10000, 2000)
 	again := cachedTurn(4, "p/alpha", 3, 12000, 0, 12000)
-	if got, _ := a.cacheOf(cacheFacts{Requests: []timeline.TurnUsage{before, missed("p/beta", 1, 100), healthy, again}, Now: start}); got.Misses != 2 || got.Why != "Unknown" {
-		t.Errorf("two misses: %d because %q, want 2 and Unknown", got.Misses, got.Why)
+	if got, _ := a.cacheOf(cacheFacts{Requests: []timeline.TurnUsage{before, missed("p/beta", 1, 100), healthy, again}, Now: start}); got.Misses != 2 || got.Why != "" {
+		t.Errorf("two misses: %d because %q, want 2 and no reason", got.Misses, got.Why)
 	}
 }
 

@@ -10,7 +10,7 @@ import (
 // What the large card says of the last miss is never cut, in the sidebar and in
 // the columns over the composer, whatever the reason is.
 func TestTheLastMissIsNeverCut(t *testing.T) {
-	for _, why := range []string{whyNone, whyModel, whyCompact, whyIdle, whySetup, whyUnknown} {
+	for _, why := range []string{whyModel, whyCompact, whyIdle, whySetup} {
 		for _, g := range []grid{gridOf(0), gridOf(tableThree)} {
 			a := sampleApp()
 			rows := []tableRow{{mark: a.glyph(cacheFactMarks[1]), name: "Last miss", value: why}}

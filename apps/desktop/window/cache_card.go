@@ -124,13 +124,15 @@ func (a *App) cacheKinds(g grid, over float32) {
 }
 
 // cacheFacts builds what the cache did besides the kinds, one to a line: the
-// Turns that missed, why the last one did, and what the cache saved, which a
-// conversation of unknown cost leaves out.
+// Turns that missed, why the last one did, and what the cache saved. A reason
+// that is not known and a cost that is not known are left out.
 func (a *App) cacheFacts(g grid, over float32) {
 	ui.DynamicOn(a.usage.facts.Get, func(f cacheFact) {
 		rows := []tableRow{
 			{mark: a.glyph(cacheFactMarks[0]), name: "Misses", value: fmt.Sprint(f.Misses)},
-			{mark: a.glyph(cacheFactMarks[1]), name: "Last miss", value: f.Why},
+		}
+		if f.Why != "" {
+			rows = append(rows, tableRow{mark: a.glyph(cacheFactMarks[1]), name: "Last miss", value: f.Why})
 		}
 		if f.Saved != "" {
 			rows = append(rows, tableRow{mark: a.glyph(cacheFactMarks[2]), name: "Saved", value: f.Saved})
@@ -173,7 +175,10 @@ func (a *App) cacheBody(c CardPref, wide float32) float32 {
 	if g.columns > 1 {
 		return curveSide + factRows*g.tall
 	}
-	facts := 2
+	facts := 1
+	if sum.Why != "" {
+		facts++
+	}
 	if sum.Saved != "" {
 		facts++
 	}
