@@ -2,6 +2,7 @@ package window
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"testing"
 
@@ -65,6 +66,19 @@ func TestModelsShowUnderTheirProvider(t *testing.T) {
 	}
 	if _, ok := r.tt.AccessNamed("$2 in, $10 out, per million tokens"); !ok {
 		t.Errorf("the cost of Sonnet 5.5 does not name its rates")
+	}
+}
+
+// A provider whose models are not listed has no group: its head would stand
+// over no row, saying "0 of 0".
+func TestAProviderWithNoModelsHasNoGroup(t *testing.T) {
+	r, _ := newModelsRig(t)
+	held := maps.Clone(r.app.models.held.Peek())
+	delete(held, "deepseek")
+	r.app.models.held.Set(held)
+	r.tt.Frame()
+	if r.shows("1 of 2") || r.shows("0 of 0") || !r.shows("2 of 8") {
+		t.Errorf("the models show %q", r.tt.Texts())
 	}
 }
 

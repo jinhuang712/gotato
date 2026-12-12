@@ -71,13 +71,15 @@ const (
 var costBounds = [costSteps - 1]float64{1, 5, 10}
 
 // modelsPart builds the models of the connected providers, each provider's
-// under its name, while one is connected.
+// under its name, while one is connected and has models.
 func (a *App) modelsPart() {
 	m := &a.models
 	connected := func() []contract.ProviderInfo {
 		var out []contract.ProviderInfo
 		for _, p := range a.listedProviders() {
-			if p.Connected {
+			// A provider whose models are not listed has no group: its head would
+			// stand over no row, with a count of 0 of 0.
+			if p.Connected && len(a.heldModels(p.ID)) > 0 {
 				out = append(out, p)
 			}
 		}
