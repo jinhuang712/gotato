@@ -283,9 +283,7 @@ func (v *viewing) measure() string {
 	if err != nil {
 		return fmt.Sprintf("Cannot decode the %s image %s: %v.", p.format.name, v.args.Path, err)
 	}
-	if p.format.mime == mimeJPEG {
-		p.turn = jpegOrientation(p.data)
-	}
+	p.turn = orientationOf(p.data, p.format.mime)
 	p.width, p.height = p.turn.upright(config.Width, config.Height)
 	return ""
 }

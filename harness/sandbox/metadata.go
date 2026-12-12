@@ -75,6 +75,18 @@ func jpegSegments(data []byte) (segments []jpegSegment, scan int, ok bool) {
 	return nil, 0, false
 }
 
+// orientationOf returns the EXIF orientation an image of mime states, upright
+// for a format whose orientation view does not read.
+func orientationOf(data []byte, mime string) orientation {
+	switch mime {
+	case mimeJPEG:
+		return jpegOrientation(data)
+	case mimePNG:
+		return pngOrientation(data)
+	}
+	return orientationUpright
+}
+
 // jpegOrientation returns the EXIF orientation of a JPEG, upright when it
 // states none.
 func jpegOrientation(data []byte) orientation {
@@ -179,26 +191,53 @@ const (
 // pngMetadataChunks are the PNG chunks that carry metadata.
 var pngMetadataChunks = []string{"tEXt", "iTXt", "zTXt", "eXIf"}
 
-// stripPNG returns a PNG without its text and Exif chunks.
-func stripPNG(data []byte) ([]byte, bool) {
+// walkPNG calls visit with the type, the whole bytes and the data of each
+// chunk of a PNG in turn, and reports whether the file could be walked.
+func walkPNG(data []byte, visit func(kind string, whole, body []byte)) bool {
 	if len(data) < pngSignatureLen {
-		return nil, false
+		return false
 	}
-	out := slices.Clone(data[:pngSignatureLen])
 	for i := pngSignatureLen; i < len(data); {
 		if i+pngChunkHead > len(data) {
-			return nil, false
+			return false
 		}
 		end := i + pngChunkHead + int(binary.BigEndian.Uint32(data[i:])) + pngChunkCRC
 		if end < i || end > len(data) {
-			return nil, false
+			return false
 		}
-		if !slices.Contains(pngMetadataChunks, string(data[i+4:i+pngChunkHead])) {
-			out = append(out, data[i:end]...)
-		}
+		visit(string(data[i+4:i+pngChunkHead]), data[i:end], data[i+pngChunkHead:end-pngChunkCRC])
 		i = end
 	}
+	return true
+}
+
+// stripPNG returns a PNG without its text and Exif chunks.
+func stripPNG(data []byte) ([]byte, bool) {
+	out := slices.Clone(data[:min(len(data), pngSignatureLen)])
+	ok := walkPNG(data, func(kind string, whole, _ []byte) {
+		if !slices.Contains(pngMetadataChunks, kind) {
+			out = append(out, whole...)
+		}
+	})
+	if !ok {
+		return nil, false
+	}
 	return out, true
+}
+
+// pngOrientation returns the EXIF orientation of a PNG's eXIf chunk, upright
+// when it states none.
+func pngOrientation(data []byte) orientation {
+	turn := orientationUpright
+	walkPNG(data, func(kind string, _, body []byte) {
+		if kind != "eXIf" {
+			return
+		}
+		if o := exifOrientation(body); o != 0 {
+			turn = o
+		}
+	})
+	return turn
 }
 
 // The layout of a WebP file.

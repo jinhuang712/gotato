@@ -66,6 +66,12 @@ func jpegSegmentOf(marker byte, body []byte) []byte {
 // exifOf is an Exif APP1 segment whose IFD0 holds entries, each a tag and
 // a SHORT value, big-endian.
 func exifOf(entries map[uint16]uint16) []byte {
+	return jpegSegmentOf(jpegAPP1, append([]byte("Exif\x00\x00"), exifTIFF(entries)...))
+}
+
+// exifTIFF is the TIFF structure of EXIF data whose IFD0 holds entries, as a
+// PNG's eXIf chunk holds it.
+func exifTIFF(entries map[uint16]uint16) []byte {
 	tiff := []byte("MM\x00\x2a\x00\x00\x00\x08")
 	tiff = binary.BigEndian.AppendUint16(tiff, uint16(len(entries)))
 	for tag, value := range entries {
@@ -75,8 +81,7 @@ func exifOf(entries map[uint16]uint16) []byte {
 		tiff = binary.BigEndian.AppendUint16(tiff, value)
 		tiff = append(tiff, 0, 0)
 	}
-	tiff = append(tiff, 0, 0, 0, 0) // no next IFD
-	return jpegSegmentOf(jpegAPP1, append([]byte("Exif\x00\x00"), tiff...))
+	return append(tiff, 0, 0, 0, 0) // no next IFD
 }
 
 // pngChunk is a PNG chunk of kind with data.
@@ -160,17 +165,22 @@ func TestViewSmallPNGWithoutMetadata(t *testing.T) {
 	}
 }
 
-// A JPEG of EXIF orientation 6 is sent turned upright: its left half on top.
-func TestViewTurnsJPEGUpright(t *testing.T) {
-	s, ws := newTestSandbox(t)
+// sidewaysHalves is a 40×20 image stored sideways: red on its left half and
+// blue on its right, which orientation 6 puts red on top.
+func sidewaysHalves() *image.RGBA {
 	stored := image.NewRGBA(image.Rect(0, 0, 40, 20))
 	for y := range 20 {
 		for x := range 40 {
 			stored.SetRGBA(x, y, color.RGBA{R: uint8(255 * (1 - x/20)), B: uint8(255 * (x / 20)), A: 255})
 		}
 	}
-	writeImage(t, ws, "turned.jpg", encodeJPEG(t, stored, exifOf(map[uint16]uint16{tiffTagOrientation: 6})))
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "turned.jpg"})
+	return stored
+}
+
+// wantUprightHalves fails unless r sends sidewaysHalves turned upright: 20×40
+// with its red half on top.
+func wantUprightHalves(t *testing.T, r models.ToolResult) {
+	t.Helper()
 	img := images(t, r)[0]
 	if b := img.Bounds(); b.Dx() != 20 || b.Dy() != 40 {
 		t.Fatalf("sent %v, want 20×40", b)
@@ -180,10 +190,29 @@ func TestViewTurnsJPEGUpright(t *testing.T) {
 	if top < 0xc000 || bottom > 0x4000 {
 		t.Fatalf("red on top = %#x, at the bottom = %#x; want the stored left half on top", top, bottom)
 	}
+}
+
+// A JPEG of EXIF orientation 6 is sent turned upright: its left half on top.
+func TestViewTurnsJPEGUpright(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	writeImage(t, ws, "turned.jpg", encodeJPEG(t, sidewaysHalves(), exifOf(map[uint16]uint16{tiffTagOrientation: 6})))
+	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "turned.jpg"})
+	wantUprightHalves(t, r)
 	wantContains(t, r, "turned.jpg: JPEG, 20×40 pixels, turned upright by its EXIF orientation 6.")
 	if _, ok := sendsSegment(t, r.Content[1].Data, jpegAPP1); ok {
 		t.Fatal("the sent JPEG still has an APP1 segment")
 	}
+}
+
+// A PNG whose eXIf chunk states orientation 6, as macOS's sips writes one
+// converted from a phone's HEIC, is sent turned upright too.
+func TestViewTurnsPNGUpright(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	stored := encodePNG(t, sidewaysHalves())
+	writeImage(t, ws, "turned.png", withPNGChunk(stored, pngChunk("eXIf", exifTIFF(map[uint16]uint16{tiffTagOrientation: 6}))))
+	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "turned.png"})
+	wantUprightHalves(t, r)
+	wantContains(t, r, "turned.png: PNG, 20×40 pixels, turned upright by its EXIF orientation 6.")
 }
 
 // sendsSegment reports whether a JPEG has a segment of marker.

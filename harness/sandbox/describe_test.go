@@ -17,6 +17,7 @@ func TestDescribeFile(t *testing.T) {
 		"a.png":     {encodePNG(t, gradient(30, 20)), "PNG image, 30×20 pixels"},
 		"noending":  {encodePNG(t, gradient(3, 2)), "PNG image, 3×2 pixels"},
 		"photo.jpg": {turned, "JPEG image, 20×30 pixels"},
+		"photo.png": {withPNGChunk(encodePNG(t, gradient(30, 20)), pngChunk("eXIf", exifTIFF(map[uint16]uint16{tiffTagOrientation: 6}))), "PNG image, 20×30 pixels"},
 		"cut.png":   {encodePNG(t, gradient(30, 20))[:12], "PNG image, 12 bytes"},
 		"lease.pdf": {make([]byte, 214_000), "PDF file, 214 KB"},
 		"film.mov":  {make([]byte, 2_100_000), "MOV file, 2.1 MB"},

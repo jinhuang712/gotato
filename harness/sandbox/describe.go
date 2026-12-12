@@ -70,10 +70,7 @@ func uprightSize(head []byte, format imageFormat) (width, height int) {
 	if err != nil {
 		return 0, 0
 	}
-	if format.mime == mimeJPEG {
-		return jpegOrientation(head).upright(config.Width, config.Height)
-	}
-	return config.Width, config.Height
+	return orientationOf(head, format.mime).upright(config.Width, config.Height)
 }
 
 // describeBytes is a file's size in the unit a person reads it in.
