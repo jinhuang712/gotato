@@ -41,7 +41,7 @@ func viewDescription(l imageLimits, system string) string {
 	formats := "PNG, JPEG, GIF or WebP"
 	// The formats view converts are named only where it converts them.
 	if system == "darwin" {
-		formats += ", and HEIC, TIFF or BMP, converted first"
+		formats += ", and HEIC, TIFF or BMP, which it converts itself"
 	}
 	example := func(args, what string, area image.Rectangle, factor int) string {
 		width, height := l.fit(area.Dx(), area.Dy())
