@@ -329,7 +329,7 @@ func TestAPickerThatBreaksTheRulesDropsTheMerge(t *testing.T) {
 	for name, count := range map[string]int{"one Segment": 1, "more than there are": 4, "negative": -2} {
 		t.Run(name, func(t *testing.T) {
 			store := threeStore()
-			result, err := compaction.MergeOldest(context.Background(), store, compaction.Compactor{Merge: pickFunc(func([]core.Segment, int) int { return count })}, 1, "")
+			result, err := compaction.MergeOldest(context.Background(), store, compaction.Compactor{Merge: pickFunc(func([]core.Segment, int) int { return count })}, 1, compaction.MergeAsk{})
 			if err != nil || result.Merged || result.Reason != compaction.MergeReasonPickFailed || result.Error == "" {
 				t.Fatalf("result = %+v, %v", result, err)
 			}
@@ -342,13 +342,13 @@ func TestAPickerThatBreaksTheRulesDropsTheMerge(t *testing.T) {
 		})
 	}
 	store := threeStore()
-	result, err := compaction.MergeOldest(context.Background(), store, compaction.Compactor{Merge: pickFunc(func([]core.Segment, int) int { return 0 })}, 1, "")
+	result, err := compaction.MergeOldest(context.Background(), store, compaction.Compactor{Merge: pickFunc(func([]core.Segment, int) int { return 0 })}, 1, compaction.MergeAsk{})
 	if err != nil || result.Merged || result.Reason != compaction.MergeReasonNothingToMerge || len(store.events) != 0 {
 		t.Fatalf("a Picker that merges nothing: %+v, %v, %d Events", result, err, len(store.events))
 	}
 	// Two of three is a merge: the Picker chose how many, the frame wrote one batch.
 	store = threeStore()
-	result, err = compaction.MergeOldest(context.Background(), store, compaction.Compactor{Merge: pickFunc(func([]core.Segment, int) int { return 2 })}, 1, "")
+	result, err = compaction.MergeOldest(context.Background(), store, compaction.Compactor{Merge: pickFunc(func([]core.Segment, int) int { return 2 })}, 1, compaction.MergeAsk{})
 	if err != nil || !result.Merged || store.merges != 1 || len(store.segments) != 2 || !slices.Equal(result.Replaced, []int{1, 2}) {
 		t.Fatalf("a merge of two: %+v, %v, %d batches, %d Segments", result, err, store.merges, len(store.segments))
 	}
@@ -527,7 +527,7 @@ func TestAFailingOrPanickingPartDropsTheCompaction(t *testing.T) {
 	store := newFakeStore()
 	store.segments = []core.Segment{{Number: 1, Messages: []models.Message{models.UserMessage(strings.Repeat("a ", 100))}}, {Number: 2, Messages: []models.Message{models.UserMessage(strings.Repeat("b ", 100))}}}
 	store.maxSegment = 2
-	result, err := compaction.MergeOldest(context.Background(), store, compaction.Compactor{Merge: pickFunc(func([]core.Segment, int) int { panic("pick exploded") })}, 1, "")
+	result, err := compaction.MergeOldest(context.Background(), store, compaction.Compactor{Merge: pickFunc(func([]core.Segment, int) int { panic("pick exploded") })}, 1, compaction.MergeAsk{})
 	if err != nil || result.Merged || result.Reason != compaction.MergeReasonPickFailed || strings.Contains(result.Error, "pick exploded") || store.merges != 0 {
 		t.Fatalf("a panicking Picker: %+v, %v", result, err)
 	}

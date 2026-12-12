@@ -174,7 +174,7 @@ func (a *AutoCompactor) compact(ctx context.Context, pending core.PendingTurn, w
 	merge := result.Merge
 	if !result.Replaced {
 		// Nothing to close, but the Segments may still pass their budget.
-		merged, err := mergeOldest(ctx, a.store, call.Compactor, call.SegmentBudgetTokens, why)
+		merged, err := merging{store: a.store, c: call.Compactor, why: why, cacheKey: call.cacheKey}.oldest(ctx, call.SegmentBudgetTokens)
 		a.started = a.started || merged.Merged || merged.Error != ""
 		if err != nil {
 			return prepared, false, err
@@ -187,7 +187,7 @@ func (a *AutoCompactor) compact(ctx context.Context, pending core.PendingTurn, w
 
 // compactCall is the compactCall of the compaction before pending's model call.
 func (a *AutoCompactor) compactCall(pending core.PendingTurn, why core.CompactionWhy) compactCall {
-	call := compactCall{Compactor: a.compactor, why: why, keepLastTurn: true, run: pending.RunID}
+	call := compactCall{Compactor: a.compactor, why: why, keepLastTurn: true, run: pending.RunID, cacheKey: pending.Request.CacheKey}
 	// A Recap read from the request the Run is about to send is read from
 	// the provider's cache. On an overflow that request is the one just
 	// refused, and the ask would only make it longer: the writer gets no
@@ -236,7 +236,7 @@ func (a *AutoCompactor) mergeOnly(ctx context.Context, pending core.PendingTurn,
 	if err := flushPending(ctx, pending); err != nil {
 		return core.TurnPrepared{}, err
 	}
-	merge, err := mergeOldest(ctx, a.store, a.compactor, a.segmentBudget(a.store.Tail()), why)
+	merge, err := merging{store: a.store, c: a.compactor, why: why, cacheKey: pending.Request.CacheKey}.oldest(ctx, a.segmentBudget(a.store.Tail()))
 	// A merge that found nothing to merge did not start one.
 	a.started = merge.Merged || merge.Error != ""
 	return core.TurnPrepared{Changed: merge.Merged}, err

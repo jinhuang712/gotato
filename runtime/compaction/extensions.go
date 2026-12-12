@@ -262,4 +262,8 @@ type MergeRequest struct {
 	Segments []core.Segment
 	// Location is the time zone of the times the ask shows; nil means UTC.
 	Location *time.Location
+	// CacheKey is the key the Session's requests carry
+	// (models.ModelRequest.CacheKey), for a writer that calls the Session's
+	// provider, which may refuse a request without it.
+	CacheKey string
 }

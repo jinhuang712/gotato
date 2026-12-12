@@ -3,6 +3,7 @@ package compaction
 import (
 	"context"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/hostlink"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -15,7 +16,6 @@ var (
 	ValidateRecap = validateRecap
 
 	MergeDigest            = mergeDigest
-	MergeOldest            = mergeOldest
 	SegmentsBudget         = segmentsBudget
 	TokenRate              = tokenRate
 	MergeRecapAsk          = mergeRecapAsk
@@ -45,3 +45,15 @@ func SegmentTool(r ReadBack) models.Tool { return r.segmentTool() }
 
 // EffectiveBudget is CompactPolicy.effectiveBudget.
 func (p CompactPolicy) EffectiveBudget() int { return p.effectiveBudget() }
+
+// MergeAsk is what a test gives a merge beside its store, Compactor and
+// budget: why it runs, and the Session's cache key.
+type MergeAsk struct {
+	Why      core.CompactionWhy
+	CacheKey string
+}
+
+// MergeOldest merges the oldest Segments of store as a merge for ask runs.
+func MergeOldest(ctx context.Context, store SegmentStore, c Compactor, budget int, ask MergeAsk) (MergeResult, error) {
+	return merging{store: store, c: c, why: ask.Why, cacheKey: ask.CacheKey}.oldest(ctx, budget)
+}

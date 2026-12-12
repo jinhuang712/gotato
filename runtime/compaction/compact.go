@@ -1,6 +1,7 @@
 package compaction
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -53,6 +54,9 @@ type compactCall struct {
 	keepLastTurn bool
 	// run is the Run in flight, whose latest Turn keepLastTurn keeps.
 	run models.RunID
+	// cacheKey is the key the Session's requests carry, which the request
+	// of a merge's Recap carries too; empty, the Recap Context's is taken.
+	cacheKey string
 	// currentRun is the Run that is starting. Its Messages are not "the latest
 	// Run" when the default tail is chosen, so the Run before it stays as it
 	// was, and the new Run's Messages follow in the tail.
@@ -290,6 +294,7 @@ func (call compactCall) closeStretch(ctx context.Context, store SegmentStore, al
 		MessagesBefore: len(all), MessagesAfter: len(after),
 		TokensBefore: rec.TokensBefore, TokensAfter: rec.TokensAfter,
 	}
+	call.cacheKey = cmp.Or(call.cacheKey, recap.cacheKey)
 	return call.mergeAfterClose(ctx, store, budget, result)
 }
 
@@ -331,7 +336,7 @@ func emitUnloaded(store SegmentStore, loaded, kept []string) {
 // if the Segment just closed took them past budget. A merge that fails
 // leaves the Segment just closed in place, and the Segments unmerged.
 func (call compactCall) mergeAfterClose(ctx context.Context, store SegmentStore, budget int, result Result) (Result, error) {
-	merge, err := mergeOldest(ctx, store, call.Compactor, budget, call.why)
+	merge, err := merging{store: store, c: call.Compactor, why: call.why, cacheKey: call.cacheKey}.oldest(ctx, budget)
 	if err != nil {
 		return result, err
 	}
@@ -364,6 +369,8 @@ const recapEmpty = "empty_recap"
 type recapOutcome struct {
 	name, text, failure string
 	usage               *models.Usage
+	// cacheKey is the key of the Context the Recap was asked after.
+	cacheKey string
 }
 
 // recapCause names a Recap writer's failure for Compaction.RecapError: its
@@ -393,6 +400,9 @@ func writeRecap(ctx context.Context, store SegmentStore, call compactCall, close
 	request := RecapRequest{Segment: store.NextSegment(), Closed: cloneAll(closed), From: stretchStart(closed, store.Position), Location: call.Location}
 	built, contextErr := recapContext(ctx, call.context)
 	request.Context = built
+	if built != nil {
+		out.cacheKey = built.CacheKey
+	}
 	var message models.Message
 	var writeErr error
 	if contextErr == nil {

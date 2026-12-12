@@ -339,8 +339,9 @@ func (m ModelRecap) WriteRecap(ctx context.Context, recap RecapRequest) (models.
 
 // mergeRecapModelRequest returns the request that asks for the Recap of a
 // merge: one user message, the ask with the Recaps of the Segments merged
-// below it. It holds no instruction, tools or earlier Messages, so it stays
-// small and cannot be refused as too long when the Context was.
+// below it, and the Session's cache key. It holds no instruction, tools or
+// earlier Messages, so it stays small and cannot be refused as too long when
+// the Context was.
 func mergeRecapModelRequest(request MergeRequest, maxTokens uint32) models.ModelRequest {
 	if maxTokens == 0 {
 		maxTokens = DefaultRecapMaxTokens
@@ -348,6 +349,7 @@ func mergeRecapModelRequest(request MergeRequest, maxTokens uint32) models.Model
 	return models.ModelRequest{
 		Messages: []models.Message{models.UserMessage(mergeRecapAsk(request))},
 		Sampling: models.Sampling{MaxTokens: maxTokens},
+		CacheKey: request.CacheKey,
 	}
 }
 

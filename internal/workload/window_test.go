@@ -83,8 +83,9 @@ func TestALongSessionWithTheModelsRecapCountsItsCost(t *testing.T) {
 	if r == nil || r.Calls == 0 || r.Calls < r.Closings || r.Closings == 0 || r.InputTokens == 0 || r.OutputTokens == 0 || r.TakenOutTokens == 0 {
 		t.Fatalf("recap cost = %+v", r)
 	}
-	if w.RecapAsks != r.Closings {
-		t.Errorf("%d Recap requests for %d closings", w.RecapAsks, r.Closings)
+	// Each closing asks for one Recap and each merge for one, all under the Session's cache key.
+	if want := r.Closings + w.Merges; w.RecapAsks != want {
+		t.Errorf("%d Recap requests for %d closings and %d merges", w.RecapAsks, r.Closings, w.Merges)
 	}
 	if w.Merges == 0 {
 		t.Error("no merge: the merged Recaps were not asked for")

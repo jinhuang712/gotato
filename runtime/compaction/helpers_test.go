@@ -306,11 +306,12 @@ type mergeConfig struct {
 	Recap         compaction.RecapWriter
 	Why           core.CompactionWhy
 	Location      *time.Location
+	CacheKey      string
 }
 
 func mergeOldest(ctx context.Context, store compaction.SegmentStore, cfg mergeConfig) (compaction.MergeResult, error) {
 	compactor := compaction.Compactor{CeilingTokens: cfg.CeilingTokens, Location: cfg.Location, Recap: cfg.Recap}
-	return compaction.MergeOldest(ctx, store, compactor, cfg.BudgetTokens, cfg.Why)
+	return compaction.MergeOldest(ctx, store, compactor, cfg.BudgetTokens, compaction.MergeAsk{Why: cfg.Why, CacheKey: cfg.CacheKey})
 }
 
 func mustMerge(t *testing.T, rec *record.Record, cfg mergeConfig) compaction.MergeResult {

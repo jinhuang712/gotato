@@ -286,7 +286,7 @@ func threeSegments(t *testing.T) *record.Record {
 func TestAMergeWhoseWriteFailsLeavesTheSegmentsUnmerged(t *testing.T) {
 	rec := threeSegments(t)
 	before := len(rec.Events())
-	result, err := compaction.MergeOldest(context.Background(), faultyStore{SegmentStore: rec, mergeFails: true}, compaction.Compactor{}, 1, "")
+	result, err := compaction.MergeOldest(context.Background(), faultyStore{SegmentStore: rec, mergeFails: true}, compaction.Compactor{}, 1, compaction.MergeAsk{})
 	if err != nil || result.Merged || result.Reason != compaction.MergeReasonWriteFailed || !strings.Contains(result.Error, "disk gone") {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}

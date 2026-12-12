@@ -460,7 +460,7 @@ func TestMergeFailureKeepsRecapUsage(t *testing.T) {
 				writer.cancel = cancel
 			}
 			store := faultyStore{SegmentStore: rec, mergeFails: !tc.cancel}
-			result, err := compaction.MergeOldest(ctx, store, compaction.Compactor{Recap: writer}, 1, "")
+			result, err := compaction.MergeOldest(ctx, store, compaction.Compactor{Recap: writer}, 1, compaction.MergeAsk{})
 			if !errors.Is(err, tc.err) || result.Merged || result.Reason != tc.reason {
 				t.Fatalf("MergeOldest = %+v, %v, want reason %q and error %v", result, err, tc.reason, tc.err)
 			}

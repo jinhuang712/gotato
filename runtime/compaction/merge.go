@@ -64,7 +64,7 @@ type MergeResult struct {
 	TokensAfter  int `json:"tokens_after,omitempty"`
 }
 
-// mergeOldest merges the oldest Segments of the Context into one merged
+// oldest merges the oldest Segments of the Context into one merged
 // Segment when the Segments together pass budget, in estimated tokens (0 means
 // segmentsBudget of the ceiling in force). The Compactor's Picker says how
 // many of the oldest to take, two or more; the merged Segment, which keeps their
@@ -83,22 +83,23 @@ type MergeResult struct {
 // compaction_ended Event, or a compaction_failed.
 //
 // It must not run while a Run is using the Session.
-func mergeOldest(ctx context.Context, store SegmentStore, c Compactor, budget int, why core.CompactionWhy) (MergeResult, error) {
+func (m merging) oldest(ctx context.Context, budget int) (MergeResult, error) {
+	store, c := m.store, m.c
 	if isNilStore(store) {
 		return MergeResult{}, errors.New("compaction: store is nil")
 	}
 	if budget <= 0 {
 		budget = c.effectiveBudget()
 	}
-	if why == "" {
-		why = core.CompactionWhyPastBudget
+	if m.why == "" {
+		m.why = core.CompactionWhyPastBudget
 	}
 	segments := store.Segments()
 	result := mergeSizes(segments, budget)
 	if result.Reason != "" {
 		return result, nil
 	}
-	return merging{store: store, c: c, why: why}.run(ctx, segments, result)
+	return m.run(ctx, segments, result)
 }
 
 // mergeSizes is the MergeResult of segments before a merge: their size against
@@ -170,11 +171,13 @@ func cloneSegments(segments []core.Segment) []core.Segment {
 }
 
 // merging is one merge of the oldest Segments: the store it writes, the
-// Compactor it runs and why it runs.
+// Compactor it runs, why it runs, and the key the Session's requests carry,
+// which the request of its Recap carries too.
 type merging struct {
-	store SegmentStore
-	c     Compactor
-	why   core.CompactionWhy
+	store    SegmentStore
+	c        Compactor
+	why      core.CompactionWhy
+	cacheKey string
 }
 
 // recap writes the Recap of the merge: the model's when the Compactor's
@@ -188,7 +191,7 @@ func (m merging) recap(ctx context.Context, replaced []core.Segment, result *Mer
 	if !ok {
 		return mergeDigestName, mergeDigest(replaced, c.Location), nil, nil
 	}
-	message, writeErr := guardedCall2(ctx, writer.WriteMergeRecap, MergeRequest{Segments: replaced, Location: c.Location})
+	message, writeErr := guardedCall2(ctx, writer.WriteMergeRecap, MergeRequest{Segments: replaced, Location: c.Location, CacheKey: m.cacheKey})
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return "", "", nil, failCompaction(store, why, ctxErr, usagePtr(message.Usage))
 	}
