@@ -27,21 +27,28 @@ func TestAToolCallBeingWrittenShowsAsWork(t *testing.T) {
 }
 
 // While a Run goes, the line that says so stands at the top of its work, over
-// every call; once the Run ends the same line says how long it worked, and
-// the work folds under it at every detail level, verbose too.
+// every call, or at the brief level over the newest call alone; once the Run
+// ends the same line says how long it worked, and the work folds under it at
+// every detail level, verbose too.
 func TestTheWorkSitsUnderWorkingAndFoldsToWorked(t *testing.T) {
 	for _, detail := range []detailLevel{detailBrief, detailDefault, detailVerbose} {
 		a, _ := conversationOf(sampleEventsOf(t, recapScripts(t), longReadTools()), lastToolResult)
 		setDetail(a, detail)
+		// The sidebar says Working too, of the conversation that runs.
+		a.sidebarHidden.Set(true)
 		tt := ui.NewTester(a.View, snapWidth, sheetHeight)
 		settle(tt)
 		working, live := tt.Find("Working")
 		call, shown := tt.Find(sampleRecaps["c2"])
-		if !live || !shown || working.Y >= call.Y {
-			t.Errorf("level %d: Working at %v (%v) is not over the first call at %v (%v)", detail, working, live, call, shown)
+		if detail == detailBrief {
+			_, older := tt.Find(sampleRecaps["c2"])
+			call, shown = tt.Find(sampleRecaps["c6"])
+			if older {
+				t.Errorf("brief level: live work shows an older call than the newest: %q", tt.Texts())
+			}
 		}
-		if detail == detailVerbose {
-			snap(t, "work-live-verbose", snapWidth, sheetHeight, a.View)
+		if !live || !shown || working.Y >= call.Y {
+			t.Errorf("level %d: Working at %v (%v) is not over the call at %v (%v)", detail, working, live, call, shown)
 		}
 		a, _ = conversationOf(sampleEventsOf(t, recapScripts(t), longReadTools()), nil)
 		setDetail(a, detail)

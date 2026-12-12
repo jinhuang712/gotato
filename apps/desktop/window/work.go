@@ -47,9 +47,13 @@ func (a *App) work(cv *conversation, key string, row func() streamRow) {
 // person left it once it is over.
 func (a *App) workFold(cv *conversation, key string, row func() streamRow) {
 	live := func() bool { return row().live }
-	open := func() bool { return live() || cv.open.Has(key) }
+	// At the brief level live work stands as one line that rolls to the
+	// newest call, until the person unfolds it.
+	rolls := func() bool { return live() && a.detail() == detailBrief && !cv.open.Has(key) }
+	open := func() bool { return (live() && !rolls()) || cv.open.Has(key) }
 	a.fold(folding{key: key, open: open, cv: cv}, func(shown *ui.Animated) {
-		ui.Show(live, func() { a.working(cv) }, func() { a.workedLine(cv, key, row, shown) })
+		ui.Show(live, func() { a.workingLine(cv, key, shown) }, func() { a.workedLine(cv, key, row, shown) })
+		a.briefLine(cv, key, row)
 	}, func() {
 		ui.Column().Style(style.Gap(workGap)).Children(func() {
 			ui.For(func() []*timeline.Item { return row().work }, func(it *timeline.Item) string { return it.ID }, func(it *timeline.Item) {
@@ -78,9 +82,7 @@ func (a *App) workedLine(cv *conversation, key string, row func() streamRow, sho
 		style.TextColor(a.look.muted), style.When(open, style.TextColor(a.look.text2)), style.Hover(style.TextColor(a.look.text2)))
 	line.Children(func() {
 		ui.Text(func() string { return workedLabel(row()) }).Style(style.SingleLine(true))
-		ui.Icon(iconRight).Style(style.Width(iconSize-4), style.Height(iconSize-4), ui.LivePose(func() style.Transform {
-			return style.Transform{Rotate: quarterTurn * shown.Get()}
-		}))
+		foldChevron(shown)
 	})
 	line.OnClick(func() {
 		cv.toggle(key)
@@ -95,6 +97,31 @@ func workedLabel(r streamRow) string {
 		}
 	}
 	return "Worked"
+}
+
+// foldChevron builds the chevron of a line that work folds to, which turns
+// as far as shown says the lines are open.
+func foldChevron(shown *ui.Animated) {
+	ui.Icon(iconRight).Style(style.Width(iconSize-4), style.Height(iconSize-4), ui.LivePose(func() style.Transform {
+		return style.Transform{Rotate: quarterTurn * shown.Get()}
+	}))
+}
+
+// workingLine builds the line over live work. At the brief level it carries
+// the chevron of the line the work folds to once it is over, and a click
+// unfolds every line of the work or folds them back to one.
+func (a *App) workingLine(cv *conversation, key string, shown *ui.Animated) {
+	ui.Show(func() bool { return a.detail() == detailBrief }, func() {
+		line := ui.ButtonBase().Key("working").Style(style.AlignSelf(style.Start), style.Gap(gapTight), style.TextColor(a.look.muted),
+			style.Hover(style.TextColor(a.look.text2)))
+		line.Children(func() {
+			a.working(cv)
+			foldChevron(shown)
+		})
+		line.OnClick(func() {
+			cv.toggle(key)
+		})
+	}, func() { a.working(cv) })
 }
 
 // working builds the line over live work: the Run goes on, and the line

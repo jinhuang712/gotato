@@ -152,10 +152,17 @@ func sheetShot(t *testing.T, tt *ui.Tester, name string) {
 	if !ok || !ok2 {
 		t.Fatalf("no tool line or reply to ring: %q", tt.Texts())
 	}
+	ring := image.Rect(int(reply.X-14)*snapScale, int(first.Y-10)*snapScale, int(reply.X+reply.W+14)*snapScale, int(reply.Y-6)*snapScale)
+	ringShot(t, tt, filepath.Join(dir, name), ring)
+}
+
+// ringShot writes the window with ring, in pixels, drawn red as path.png, and
+// the ringed part alone as path-crop.png.
+func ringShot(t *testing.T, tt *ui.Tester, path string, ring image.Rectangle) {
+	t.Helper()
 	img := image.NewRGBA(tt.Image().Bounds())
 	draw.Draw(img, img.Bounds(), tt.Image(), image.Point{}, draw.Src)
-	ring := image.Rect(int(reply.X-14)*snapScale, int(first.Y-10)*snapScale, int(reply.X+reply.W+14)*snapScale, int(reply.Y-6)*snapScale)
-	writePNG(t, filepath.Join(dir, name+"-crop.png"), img.SubImage(ring.Inset(-8*snapScale)))
+	writePNG(t, path+"-crop.png", img.SubImage(ring.Inset(-8*snapScale)))
 	red := image.NewUniform(color.RGBA{0xE5, 0x48, 0x4D, 0xFF})
 	for _, edge := range []image.Rectangle{
 		{ring.Min, image.Pt(ring.Max.X, ring.Min.Y+6)}, {image.Pt(ring.Min.X, ring.Max.Y-6), ring.Max},
@@ -163,7 +170,7 @@ func sheetShot(t *testing.T, tt *ui.Tester, name string) {
 	} {
 		draw.Draw(img, edge, red, image.Point{}, draw.Src)
 	}
-	writePNG(t, filepath.Join(dir, name+".png"), img)
+	writePNG(t, path+".png", img)
 }
 
 // writePNG writes img to path.
