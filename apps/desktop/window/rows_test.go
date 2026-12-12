@@ -87,6 +87,7 @@ func TestWorkIsOneRowAndTheFinalReplyStands(t *testing.T) {
 		{"a compaction in the work", "user tool compact tool answer", "user [tool compact tool] | answer", false},
 		{"a compaction after it", "user tool answer compact user", "user [tool] | answer compact user", false},
 		{"a notice before the answer alone", "user notice answer", "user notice answer", false},
+		{"a thought alone before the answer", "user think answer", "user [think] | answer", false},
 		{"stopped in a call", "user tool way tool stop", "user [tool tool] | way stop", false},
 		{"stopped in a reply", "user tool cut notice stop", "user [tool] | cut notice stop", false},
 		{"stopped before any word", "user tool stop", "user [tool] stop", false},
@@ -100,6 +101,29 @@ func TestWorkIsOneRowAndTheFinalReplyStands(t *testing.T) {
 	} {
 		if got := rowsAs(streamRows(itemsOf(c.items), timeline.Run{Running: c.running})); got != c.want {
 			t.Errorf("%s: %s\n gives %s\n  want %s", c.name, c.items, got, c.want)
+		}
+	}
+}
+
+// A thought alone before the answer stands as its own line, "Thought for 4s",
+// and does not fold under "Worked for"; while it streams, or with other work,
+// it folds as all work does.
+func TestAThoughtAloneStandsAsItsOwnLine(t *testing.T) {
+	for _, c := range []struct {
+		items   string
+		running bool
+		folds   bool
+	}{
+		{"user think answer", false, false},
+		{"user think", true, true},
+		{"user think tool answer", false, true},
+	} {
+		rows := streamRows(itemsOf(c.items), timeline.Run{Running: c.running})
+		if len(rows) < 2 {
+			t.Fatalf("%s: %d rows, want the work in a row of its own", c.items, len(rows))
+		}
+		if got := rows[1].folds(); got != c.folds {
+			t.Errorf("%s (running %v): the work folds %v, want %v", c.items, c.running, got, c.folds)
 		}
 	}
 }
