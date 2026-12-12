@@ -38,6 +38,8 @@ The window names things as the person does: a model by its name and an effort as
 
 Tips, banners, stream notices, and the `Queued` header now carry bare monochrome `16pt` stroke icons matching the tool-call icon family: a compaction mark on compact-size hints and compaction dividers, a key or reconnect mark on composer banners, a return arrow when a queued message drops, a clock or info mark inside centered notice pills, and a queue mark beside `Queued`, keeping red reserved strictly for error banners and failed Runs.
 
+A sweep of every view of the window took out what its design stance rules out. A rate is written the same way at every size, and a card's figure is never cut: its unit gives way first. A time past a day reads in days (`11d 21h`), a first-token time under a millisecond is not written, and the cache card leaves out a reason it does not know. A skill is marked with a book in the cards, as on its tool line, where a sparkle stood. A dropped queued message says why in words (`the task ended first`), where a code of the runtime stood, and a card's text has no space after Chinese punctuation. The figures of the small cards stand at one height, a short list leaves no column empty, and the Settings page title, a found conversation's icon, a Workspace's folders, skills and header, and the Context page's list of messages line up with what stands beside them. Filled blocks take the block's corner, and the sidebar's scroll bar stands clear of the cards.
+
 ---
 
 <a id="desktop-changelog-sessions-and-the"></a>
