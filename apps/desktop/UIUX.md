@@ -246,7 +246,7 @@ Inline popovers for models, efforts, send mode, folder/workspace place picker, a
 
 **Draws** (2):
 
-- 🟨 Model and provider
+- ✅ Model and provider
 - 🟨 Composer
 
 **Used in** (3):
