@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -380,7 +379,8 @@ func (a *Session) planCall(runID models.RunID, turn models.TurnNumber, sourceInd
 		return a.rejectedPlan(sourceIndex, call, models.CodeToolArgumentFailure, fmt.Sprintf("%s: arguments for %s are not valid JSON", models.CodeToolArgumentFailure, call.ToolID)), false
 	}
 	spec := entry.spec
-	if err := validateToolSchema(spec.InputSchema, call.Arguments); err != nil {
+	arguments := toolArguments(call.Arguments)
+	if err := validateToolSchema(spec.InputSchema, arguments); err != nil {
 		return a.rejectedPlan(sourceIndex, call, models.CodeToolArgumentFailure, fmt.Sprintf("%s: %s: %v", models.CodeToolArgumentFailure, call.ToolID, err)), false
 	}
 	return toolPlan{
@@ -394,7 +394,7 @@ func (a *Session) planCall(runID models.RunID, turn models.TurnNumber, sourceInd
 			Turn:        turn,
 			CallID:      call.ID,
 			ToolID:      call.ToolID,
-			Arguments:   slices.Clone(call.Arguments),
+			Arguments:   arguments,
 			SourceIndex: uint32(sourceIndex),
 			Effect:      spec.Effect,
 		},

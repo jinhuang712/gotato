@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
+	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -27,6 +29,17 @@ func validateToolSpec(spec models.ToolSpec) error {
 		}
 	}
 	return nil
+}
+
+// toolArguments are a call's arguments as its Tool takes them, a copy without
+// the tool call recap (ToolCallRecapArgument). The call in the history keeps
+// it, so a Segment keeps it on the call's line.
+func toolArguments(arguments []byte) []byte {
+	// [CONTRACT] every Tool takes a tool call recap, declared or not: a model that writes one on each call must not fail a Tool that does not declare it.
+	if _, rest, found := text.SplitMember(arguments, ToolCallRecapArgument); found {
+		return rest
+	}
+	return slices.Clone(arguments)
 }
 
 // validateToolSchema checks Tool arguments against the supported JSON Schema

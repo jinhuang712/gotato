@@ -79,9 +79,11 @@ type SegmentSource struct {
 
 // ToolCallRecapArgument is the argument of a Tool call in which the model may
 // write a tool call recap: a short phrase with no punctuation that says what
-// the call is for. A Tool that takes one declares it in its schema, and a
-// Segment keeps it on the call's line (ToolCallLine.ToolCallRecap) once the
-// call itself is compacted.
+// the call is for. Every Tool takes it, declared in its schema or not: the
+// Loop takes it out of the arguments before it checks them and runs the Tool,
+// and the call in the history keeps it, so a Segment keeps it on the call's
+// line (ToolCallLine.ToolCallRecap) once the call itself is compacted. A Tool
+// declares it to ask the model for one.
 const ToolCallRecapArgument = "tool_call_recap"
 
 // ToolCallLine is one Tool call of a Segment, as the one line that stands for

@@ -140,7 +140,7 @@ The table shows what the default Builder, `CodeSegments`, writes for each thing 
 | a notice from the service | word for word; Gotato's own notices are left out |
 | a Run's other text, its reasoning, the tool results | nothing; the refs lead back to them |
 
-A tool call recap is a few words with no punctuation that a model writes in a call's `tool_call_recap` argument (`core.ToolCallRecapArgument`) on what the call is for, and a Tool that takes one declares it in its schema. It is what the line of a compacted call keeps of the model's intent, so the model still sees what its older calls were for.
+A tool call recap is a few words with no punctuation that a model writes in a call's `tool_call_recap` argument (`core.ToolCallRecapArgument`) on what the call is for. Every Tool takes one, whether its schema declares it or not, since the core takes it out before the Tool runs, and a Tool declares it to ask the model for one. It is what the line of a compacted call keeps of the model's intent, so the model still sees what its older calls were for.
 
 `read_result(ref)` returns the original of a ref, page by page, from the Record, so every instance resolves it alike, after a merge and in a Fork too. `read_segment(n)` returns a whole Segment, and `read_segment(find="text")` the lines that hold a text, each with its ref, so a model that knows a number or a name need not open the originals to find it. Reasoning gets no ref and is not read back. The ref form is a contract, since a Segment carries it forever, so it lives in the small public package `core/ref`.
 

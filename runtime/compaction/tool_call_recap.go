@@ -1,11 +1,11 @@
 package compaction
 
 import (
-	"bytes"
 	"encoding/json"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/text"
 )
 
 // lineStyle says whether a Segment writes a tool call as a line, and the line.
@@ -29,25 +29,12 @@ func recapLines(line callLine, loc *time.Location) (string, bool) {
 }
 
 // splitToolCallRecap returns the tool call recap of a call's arguments and the
-// arguments without it. Arguments that hold none, or are not a JSON object,
-// come back as they are.
+// arguments without it. Arguments that hold none, one that is not text, or are
+// not a JSON object, come back as they are.
 func splitToolCallRecap(arguments []byte) (recap string, rest []byte) {
-	if !bytes.Contains(arguments, []byte(`"`+core.ToolCallRecapArgument+`"`)) {
+	member, rest, found := text.SplitMember(arguments, core.ToolCallRecapArgument)
+	if !found || json.Unmarshal(member, &recap) != nil {
 		return "", arguments
 	}
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(arguments, &fields) != nil {
-		return "", arguments
-	}
-	if json.Unmarshal(fields[core.ToolCallRecapArgument], &recap) != nil {
-		return "", arguments
-	}
-	delete(fields, core.ToolCallRecapArgument)
-	var buf bytes.Buffer
-	encoder := json.NewEncoder(&buf)
-	encoder.SetEscapeHTML(false)
-	if encoder.Encode(fields) != nil {
-		return "", arguments
-	}
-	return recap, bytes.TrimSpace(buf.Bytes())
+	return recap, rest
 }
