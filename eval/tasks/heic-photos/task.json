@@ -1,0 +1,13 @@
+{
+  "id": "heic-photos",
+  "purpose": "Read the number and the total of two invoices in HEIC photos as a phone stores them, one taken upright and stored sideways, one taken sideways and stored upside down: whether view converts a HEIC, turns it upright by its EXIF orientation and reads it through the grain, with no command.",
+  "suites": ["image"],
+  "limit_seconds": 300,
+  "prompts": ["IMG_4021.HEIC and IMG_4022.HEIC are photos of two invoices, from my phone. What is the invoice number and the total due of each? End your reply with four lines: INVOICE 4021: and the number, TOTAL 4021: and the amount, INVOICE 4022: and the number, TOTAL 4022: and the amount."],
+  "counts": [
+    {"name": "view_calls", "tool": "view"},
+    {"name": "region_views", "tool": "view", "args": "\"region\"\\s*:"},
+    {"name": "inspections", "tool": "view", "args": "\"inspect\"\\s*:\\s*true"},
+    {"name": "shell_calls", "tool": "bash"}
+  ]
+}
