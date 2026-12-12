@@ -363,7 +363,7 @@ func (a *App) runEnd(it *timeline.Item) {
 	if it.Error != "" {
 		text += "\n" + it.Error
 	}
-	ui.Row().Style(s.Gap(gapLoose), s.Align(s.Start), s.Padding(gapLoose, bubblePadX), s.Radius(radiusControl), s.TextColor(a.look.bad), s.Background(a.look.badSoft)).Children(func() {
+	ui.Row().Style(s.Gap(gapLoose), s.Align(s.Start), s.Padding(gapLoose, bubblePadX), s.Radius(radiusBlock), s.TextColor(a.look.bad), s.Background(a.look.badSoft)).Children(func() {
 		ui.Icon(iconAlert).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Start), s.Margin(noticeIconTop, 0, 0, 0))
 		ui.Text(text).Selectable().Style(s.FontSize(sizeUI), s.Grow(1), s.MinWidth(0))
 	})
@@ -405,7 +405,7 @@ func (a *App) markdownTheme() *markdown.Theme {
 	t.LineHeight = lineHeight
 	t.Text, t.Muted, t.Link, t.Strong = a.look.text, a.look.muted, a.look.text, a.look.text
 	t.CodeFont, t.Code, t.CodeBackground = "monospace", a.look.text, a.look.fill
-	t.CodeBlockBackground, t.CodeBlockBorder, t.CodeBlockRadius = a.look.fill, noBorder, radiusControl
+	t.CodeBlockBackground, t.CodeBlockBorder, t.CodeBlockRadius = a.look.fill, noBorder, radiusBlock
 	t.Rule, t.QuoteBar, t.QuoteText = a.look.line, a.look.line2, a.look.text2
 	t.TableBorder, t.TableHeader = a.look.line, a.look.fill
 	t.CodeColors = a.codeColors()
