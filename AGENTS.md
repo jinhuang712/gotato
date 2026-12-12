@@ -27,6 +27,12 @@ When a window is new or was compacted, follow this fast path before touching any
   - work that spans modules is one joint checkpoint at the root, which delivers the items of each module it touches;
   - `delivers` puts an item in a checkpoint, and `waits-for` makes a milestone or a release wait for a checkpoint;
   - a milestone or a release is a point the work aims at, and it waits for checkpoints of any module.
+- **The roadmap is cut by five rules**, and ordered by `waits-for` between checkpoints across modules and by each module's own order within it:
+  - a checkpoint holds one feature group and is named for it;
+  - the whole project works on one checkpoint at a time, which may be a joint one;
+  - a checkpoint is done when its offline checks pass, and what only a lit screen, a real provider or a paid run can prove moves to the release checkpoint of its module;
+  - a finished checkpoint stays as it is;
+  - a checkpoint's deliveries are its links alone, which its body does not repeat.
 - **Design rules (`design`)** render to `DESIGNS.md` in each module that owns rules (`docs/runtime/DESIGNS.md`, `docs/harness/DESIGNS.md`, `apps/desktop/DESIGNS.md`); `screen` items render to `UIUX.md` when present.
 - **Reference documents (`doc` / `page`)** (`README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `PROPOSAL.md`, `PHILOSOPHY.md`, `GLOSSARY.md`, `RUNBOOK.md`, `CHANGELOG.md`, `specs/`, `apps/desktop/prototype/README.md`) live on disk as files managed by `pmo`.
 
