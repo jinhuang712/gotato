@@ -2,6 +2,7 @@ package compaction
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,10 +15,13 @@ import (
 // This file says what stays of the older Messages where not all of them fit:
 // in a long Segment, and in a merge.
 
-// piece is an item of a Segment as it is written.
+// piece is an item of a Segment as it is written. keep is a group of tool
+// calls that shows the tool call recap of one at least: what the calls were
+// for stays in a Segment that runs out of room, before the user's older words.
 type piece struct {
 	role  models.Role
 	parts []models.ContentPart
+	keep  bool
 }
 
 // piecesOf writes the items of Segment number.
@@ -26,12 +30,13 @@ func piecesOf(items []item, number int, loc *time.Location, style lineStyle) []p
 	group := 0
 	for _, it := range items {
 		if !it.isCalls {
-			out = append(out, piece{it.role, it.parts})
+			out = append(out, piece{role: it.role, parts: it.parts})
 			continue
 		}
 		group++
 		name := ref.Calls(number, group)
-		out = append(out, piece{models.RoleAssistant, []models.ContentPart{withRef(taggedPart(core.TagToolCalls, nil, callsText(name, it, loc, style)), name)}})
+		part := withRef(taggedPart(core.TagToolCalls, nil, callsText(name, it, loc, style)), name)
+		out = append(out, piece{role: models.RoleAssistant, parts: []models.ContentPart{part}, keep: showsRecap(it.lines)})
 	}
 	return out
 }
@@ -70,22 +75,81 @@ func withinSegment(pieces []piece, info SegmentInfo) (words []models.ContentPart
 		from--
 		left -= pieces[from].bytes()
 	}
-	var older messageList
-	for _, p := range pieces[:from] {
-		older.add(p.role, p.parts...)
-	}
-	kept := mergedWords([]core.Segment{{Number: info.Number, Messages: older.messages}})
-	return newestWords(kept, room/olderWordsDivisor/text.BytesPerToken), pieces[from:]
+	return olderWords(pieces[:from], info.Number, room/olderWordsDivisor/text.BytesPerToken), pieces[from:]
 }
 
-// bytes is the size of the piece's text.
-func (p piece) bytes() int {
+// showsRecap reports whether a group of tool calls shows the tool call recap
+// of one of its lines.
+func showsRecap(lines []callLine) bool {
+	return slices.ContainsFunc(lines, func(line callLine) bool { return line.shown && line.ToolCallRecap != "" })
+}
+
+// olderWords is what stays of the pieces of Segment number that do not fit
+// word for word: each group of tool calls that shows a tool call recap,
+// whole, and of the user's words and the "left out" lines between them, the
+// newest that fit in most tokens. The groups stay whatever their size: the
+// room showNewest gave the lines bounds them.
+func olderWords(pieces []piece, number, most int) []models.ContentPart {
+	units := olderUnits(pieces, number)
+	left := most * text.BytesPerToken
+	var out [][]models.ContentPart
+	for _, unit := range slices.Backward(units) {
+		if !unit.keep {
+			size := partsBytes(unit.parts)
+			if size > left {
+				left = -1
+				continue
+			}
+			left -= size
+		}
+		out = append(out, unit.parts)
+	}
+	slices.Reverse(out)
+	return slices.Concat(out...)
+}
+
+// olderUnit is what olderWords keeps or leaves out as one: a group of tool
+// calls that shows a tool call recap, or one Part of the words.
+type olderUnit struct {
+	parts []models.ContentPart
+	keep  bool
+}
+
+// olderUnits writes the pieces as olderWords weighs them: a run of pieces
+// between two groups to keep becomes the words of a merge, so its replies and
+// groups share one "left out" line as before.
+func olderUnits(pieces []piece, number int) []olderUnit {
+	var out []olderUnit
+	var run messageList
+	flush := func() {
+		for _, part := range mergedWords([]core.Segment{{Number: number, Messages: run.messages}}) {
+			out = append(out, olderUnit{parts: []models.ContentPart{part}})
+		}
+		run = messageList{}
+	}
+	for _, p := range pieces {
+		if p.keep {
+			flush()
+			out = append(out, olderUnit{parts: p.parts, keep: true})
+			continue
+		}
+		run.add(p.role, p.parts...)
+	}
+	flush()
+	return out
+}
+
+// partsBytes is the size of the text of parts.
+func partsBytes(parts []models.ContentPart) int {
 	n := 0
-	for _, part := range p.parts {
+	for _, part := range parts {
 		n += len(part.Text)
 	}
 	return n
 }
+
+// bytes is the size of the piece's text.
+func (p piece) bytes() int { return partsBytes(p.parts) }
 
 // mergedWords lists what a merge keeps of the Messages that render segments: the
 // user's Messages and a service's notices as they are, with the line of one that

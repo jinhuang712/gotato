@@ -73,3 +73,47 @@ func TestASegmentWithNoRecapWritesTheToolCallRecapBeforeTheArguments(t *testing.
 		}
 	}
 }
+
+// longRecap is a Recap that leaves a Segment of a few hundred tokens out of
+// room.
+var longRecap = "## What happened\n- " + strings.Repeat("the gateway gave up early; ", 40)
+
+// A Segment that runs out of room keeps the groups of calls that show a tool
+// call recap, whole, before the user's older words: what each call was for
+// stays when the Recap fills the Segment.
+func TestASegmentOutOfRoomKeepsTheToolCallRecaps(t *testing.T) {
+	f := newFixture(t)
+	recapRun(f)
+	segment, err := compaction.CodeSegments{}.Build(f.rec.Messages(), compaction.SegmentInfo{Number: 1, Recap: longRecap, BudgetTokens: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := dump(segment.Messages)
+	for _, want := range []string{"bash find where the gateway retries", "edit raise the retry limit to 5"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the Segment out of room lost the call line %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "Why does the gateway give up so soon?") {
+		t.Errorf("the Segment kept the user's older words before the call lines:\n%s", text)
+	}
+}
+
+// A Segment out of room with no tool call recap to keep names its older
+// replies and groups of calls on one "left out" line.
+func TestASegmentOutOfRoomNamesWhatItLeftOutOnOneLine(t *testing.T) {
+	f := newFixture(t)
+	f.user("r1", "Why does the gateway give up so soon?", 1)
+	f.calls("r1", "", 2, nil, `c1 read {"path":"gateway/retry.go"}`)
+	f.reply("r1", strings.Repeat("It retried twice. ", 20), 3)
+	f.user("r2", "thanks", 4)
+	f.reply("r2", "welcome", 5)
+	segment, err := compaction.CodeSegments{}.Build(f.rec.Messages(), compaction.SegmentInfo{Number: 1, Recap: longRecap, BudgetTokens: 400})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := dump(segment.Messages)
+	if strings.Count(text, "left out:") != 1 || !strings.Contains(text, "left out: calls:1.1 msg:") {
+		t.Errorf("the Segment does not name its reply and its calls on one left-out line:\n%s", text)
+	}
+}

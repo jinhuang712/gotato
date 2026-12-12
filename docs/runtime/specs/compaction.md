@@ -129,7 +129,7 @@ Some charges in last night's batch failed. Why?
 3 of 412 failed.
 ```
 
-The table shows what the default Builder, `CodeSegments`, writes for each thing it closes. A Segment holds half the Segments' budget, `SegmentInfo.BudgetTokens`: past it, the newest of these stay as the table says, and before them only the user's messages, the newest, with one line between two of them that names what was left out, as a merge writes it. Its header says so.
+The table shows what the default Builder, `CodeSegments`, writes for each thing it closes. A Segment holds half the Segments' budget, `SegmentInfo.BudgetTokens`: past it, the newest of these stay as the table says, and before them each group of calls that shows a tool call recap, whole, and the user's messages, the newest, with one line between two of them that names what was left out, as a merge writes it. What the calls were for thus outlasts the words around them. Its header says so.
 
 | What was closed | What the Segment holds |
 |---|---|
