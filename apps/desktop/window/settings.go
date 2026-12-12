@@ -195,11 +195,6 @@ func (a *App) revealAction(path string) []rowAction {
 	return []rowAction{{"Reveal in Finder", func() { a.cfg.Reveal(path) }}}
 }
 
-// group builds rows that belong together, parted by hairlines.
-func (a *App) group(key string, rows func()) {
-	ui.Column().Key(key).Dividers(s.Rule{Width: 1, Color: a.look.line}).Children(rows)
-}
-
 // settingsBlock builds rows of a page of Settings that belong together in a
 // filled block, as Models holds its own: no line parts two rows, and room
 // parts the blocks.
@@ -211,13 +206,27 @@ func (a *App) settingsBlock(key string, rows func()) {
 // builds on the right, and its actions at the end, muted until the pointer
 // is on the row. The name and the first line of the value share a baseline.
 func (a *App) settingRow(key, name string, body func(), actions ...rowAction) ui.Element {
+	return a.settingRowOf(key, name, body, func() { a.rowActions(key, a.look.muted, actions) })
+}
+
+// settingRowOf builds a settingRow whose end is what end builds, which a row
+// that shows its actions on the pointer alone gives.
+func (a *App) settingRowOf(key, name string, body, end func()) ui.Element {
 	return ui.Row().Key(key).Group().
 		Style(s.MinHeight(settingRowHeight), s.Padding(settingRowPad, 0, settingRowPad, 0), s.Gap(gapLoose*2), s.Align(s.Baseline)).
 		Children(func() {
 			ui.Text(name).Style(s.FontSize(sizeUI), s.Width(settingRowName), s.NoShrink(true), s.MaxLines(2))
 			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(gapLoose)).Children(body)
-			a.rowActions(key, a.look.muted, actions)
+			end()
 		})
+}
+
+// hoverActions builds the actions at the end of a row of a group, drawn only
+// while the pointer or the keyboard is on the row.
+func (a *App) hoverActions(key string, actions []rowAction) {
+	ui.Row().Style(s.NoShrink(true), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).Children(func() {
+		a.rowActions(key, a.look.text2, actions)
+	})
 }
 
 // rowActions builds the actions at the end of a row as quiet text buttons,

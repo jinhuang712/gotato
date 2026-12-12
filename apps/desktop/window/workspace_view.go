@@ -193,9 +193,10 @@ func (a *App) skillsSection(info *ui.Memo[contract.WorkspaceInfo]) {
 				a.hint("No skills yet. Ask for one in a conversation here.")
 				return
 			}
-			a.group("skills", func() {
+			// Room parts the rows, with no line between them.
+			ui.Column().Key("skills").Children(func() {
 				for _, sk := range skills {
-					a.skillRow(sk, a.skillHome(sk, info.Get()), "")
+					a.spaceSkillRow(sk, a.skillHome(sk, info.Get()))
 				}
 			})
 		})

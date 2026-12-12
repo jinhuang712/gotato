@@ -71,12 +71,23 @@ func (a *App) foldersSection(src folderSource) {
 			})
 			a.failLine(partFolders)
 			if a.cfg.PickFolder != nil {
-				ui.Row().Style(s.Margin(0, 0, 0, -padControl)).Children(func() {
-					a.textButton("add-folder", "Add folder…", nil, nil).OnClick(func() { a.addFolder(src) })
-				})
+				a.addFolderButton(src)
 			}
 		})
 	})
+}
+
+// addFolderButton builds the button that adds a folder under the folders: a
+// plus in the icon column of their rows, so its label stands under their
+// names. Its ground reaches padControl left of the column, as a text button's.
+func (a *App) addFolderButton(src folderSource) {
+	ui.ButtonBase().Key("add-folder").Label("Add folder").
+		Style(s.Height(controlHeight), s.Padding(0, padControl, 0, padControl), s.Margin(0, 0, 0, -padControl), s.Radius(radiusControl), s.TextColor(a.look.text2), s.FontSize(sizeUI), s.Align(s.Center), s.Justify(s.Start), s.AlignSelf(s.Start), s.Gap(gapLoose), ground).
+		OnClick(func() { a.addFolder(src) }).
+		Children(func() {
+			ui.Icon(iconPlus).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true))
+			ui.Text("Add folder…").Style(s.SingleLine(true))
+		})
 }
 
 // folderRow builds one folder: its icon, its name and its path, and, under
@@ -116,9 +127,7 @@ func (a *App) folderActions(f contract.WorkspaceFolder, full string, src folderS
 		rest := slices.DeleteFunc(paths(src.list()), func(p string) bool { return p == f.Path })
 		src.set(rest)
 	}})
-	ui.Row().Style(s.NoShrink(true), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).Children(func() {
-		a.rowActions("folder-"+f.Path, a.look.text2, actions)
-	})
+	a.hoverActions("folder-"+f.Path, actions)
 }
 
 // addFolder asks the person for a folder with the system's dialog and adds it

@@ -36,7 +36,19 @@ func (a *App) fileActions(path string) []rowAction {
 // skillRow builds one skill: its name, its description, from, which names
 // where it comes from, and path, where the row shows one.
 func (a *App) skillRow(sk contract.SkillInfo, from, path string) {
-	a.settingRow(sk.Path, sk.Name, func() {
+	a.settingRow(sk.Path, sk.Name, a.skillBody(sk, from, path), a.fileActions(sk.Path)...)
+}
+
+// spaceSkillRow builds a skillRow of a Workspace's view, which, like a
+// folder's row, shows its actions under the pointer alone.
+func (a *App) spaceSkillRow(sk contract.SkillInfo, from string) {
+	a.settingRowOf(sk.Path, sk.Name, a.skillBody(sk, from, ""), func() { a.hoverActions(sk.Path, a.fileActions(sk.Path)) })
+}
+
+// skillBody builds what a skill's row says besides its name: its description
+// and, under it, from and path.
+func (a *App) skillBody(sk contract.SkillInfo, from, path string) func() {
+	return func() {
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 			a.value(sk.Description)
 			ui.Row().Style(style.Gap(gapLoose)).Children(func() {
@@ -46,7 +58,7 @@ func (a *App) skillRow(sk contract.SkillInfo, from, path string) {
 				}
 			})
 		})
-	}, a.fileActions(sk.Path)...)
+	}
 }
 
 // aboutPage says which version runs and where the app keeps its files: the
