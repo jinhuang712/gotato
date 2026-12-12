@@ -155,8 +155,7 @@ func (a *App) pills(cv *conversation) {
 			atEnd := cv.list.AtEnd()
 			first, last := cv.list.Visible()
 			// The bar under the last reply shows nothing until the pointer is there.
-			below := cv.place.MaxY() - cv.place.Y()
-			return last >= first && !atEnd && below > barGap+barHeight && !cv.stands.on.Get()
+			return last >= first && !atEnd && cv.stands.below(cv.place) > barGap+barHeight && !cv.stands.on.Get()
 		}, func() {
 			a.pill("jump", "Jump to latest", iconDown).OnClick(cv.scrollToEnd)
 		})

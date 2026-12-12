@@ -231,6 +231,23 @@ func (p *standing) holdTop() {
 	}
 }
 
+// below is how far the stream's rows reach under the foot of the view, as
+// place scrolls: the room under the newest message, which lets it stand at
+// the top, is none of them.
+func (p *standing) below(place *ui.ScrollState) float32 {
+	below := place.MaxY() - place.Y()
+	n := len(p.index.messages)
+	if n == 0 || p.list == nil || !p.list.Valid() {
+		return below
+	}
+	rows := p.holds[p.index.messages[n-1]]
+	if !rows.Valid() {
+		return below
+	}
+	r, view := rows.LayoutBounds(), p.list.LayoutBounds()
+	return min(below, r.Y+r.H-(view.Y+view.H-streamPad))
+}
+
 // toTop puts a message at the top of the view at once.
 func (p *standing) toTop(key string) {
 	if at, ok := p.index.of(key); ok && p.list.Valid() {

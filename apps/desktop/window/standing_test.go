@@ -208,6 +208,22 @@ func TestTheStreamGlidesAndFolds(t *testing.T) {
 	}
 }
 
+// Nothing offers to jump to the end of a conversation that is whole in view:
+// the room under the newest message, which lets it stand at the top, is no
+// part of it.
+func TestTheJumpHidesWhileOnlyRoomIsBelow(t *testing.T) {
+	c := newChat(t)
+	c.say("Sort my downloads folder by type", "Done. Pictures, documents and installers each have a folder of their own.")
+	c.say("Now split each folder by month", "Each folder is split by month now.")
+	settle(c.r.tt)
+	if !c.r.shows("Sort my downloads folder by type") || !c.r.shows("Each folder is split by month now.") {
+		t.Fatalf("the conversation is not whole in view: %q", c.r.tt.Texts())
+	}
+	if c.r.shows("Jump to latest") {
+		t.Error("the jump shows while all of the conversation is in view")
+	}
+}
+
 // Nothing offers to jump to the end while only the room of the bar under the
 // last reply is out of view, which shows nothing until the pointer is there.
 func TestTheJumpShowsOnceSomethingIsOutOfView(t *testing.T) {
