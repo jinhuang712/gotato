@@ -64,8 +64,8 @@ func TestAFirstStartFromNoKeyToAReply(t *testing.T) {
 	v.click("Add key")
 	v.tt.Type("made-up-key")
 	v.click("Add")
-	v.until("A model is connected.", "Start a conversation")
-	v.click("Start a conversation")
+	v.until("small-model")
+	v.click("Settings")
 	v.until("Send", "small-model")
 	v.tt.Type("say hello")
 	v.tt.Key(0, ui.KeyEnter)
@@ -76,11 +76,10 @@ func TestAFirstStartFromNoKeyToAReply(t *testing.T) {
 }
 
 // A person with no key signs in with ChatGPT from the window: the browser
-// opens the Daemon's address, the window welcomes them once the browser is
-// done, and a conversation on the plan gets its reply. A second sign-in
-// shows no welcome.
+// opens the Daemon's address, the plan's row says Signed in once the browser
+// is done, as it does after a second sign-in, and a conversation on the plan
+// gets its reply.
 func TestAFirstStartFromTheSignInToAReply(t *testing.T) {
-	const welcome = "You are signed in. Models of your ChatGPT plan are ready to use."
 	fake := chatgpttest.New(t)
 	v := firstWindow(t, accounts.ChatGPTConfig{Issuer: fake.Issuer(), API: fake.API(), Timeout: e2eWait})
 	// approve waits for the browser to open the sign-in started after seen
@@ -101,16 +100,14 @@ func TestAFirstStartFromTheSignInToAReply(t *testing.T) {
 	}
 	v.click("Sign in")
 	approve(0)
-	v.until(welcome, "Signed in", "Start a conversation")
+	v.until("Signed in")
 	v.click("ChatGPT plan menu")
 	v.tt.Key(0, ui.KeyS)
 	v.tt.Frame()
 	approve(1)
-	v.until("You are signed in with ChatGPT.")
-	if v.shows(welcome) {
-		t.Errorf("a second sign-in shows the welcome: %q", v.tt.Texts())
-	}
-	v.click("Start a conversation")
+	v.untilGone("Waiting for your browser.")
+	v.until("Signed in")
+	v.click("Settings")
 	v.until("Using ChatGPT plan")
 	v.tt.Type("ping")
 	v.tt.Key(0, ui.KeyEnter)

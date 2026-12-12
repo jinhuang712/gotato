@@ -72,8 +72,9 @@ func (a *App) searchField() {
 	})
 }
 
-// searchSummary builds the quiet line under the field: what a search looks
-// in before one is made, how much it found, or why it could not look.
+// searchSummary builds the quiet line under the field: how much a search
+// found, or why it could not look, and nothing before one is made, since the
+// field's placeholder says what it looks in.
 func (a *App) searchSummary() {
 	ui.Text(func() string { return summaryOf(a.search.found.Get(), a.foundShown(), len(a.foundListed())) }).
 		Style(s.FontSize(sizeCaption), s.Padding(0, padControl), s.TextColor(func() s.Color {
@@ -91,7 +92,7 @@ func summaryOf(found searchFound, shown []contract.SessionFound, listed int) str
 	case found.failed != "":
 		return found.failed
 	case found.text == "":
-		return "Finds a conversation by its title, or by what you or the Agent said in it."
+		return ""
 	case listed == 0:
 		return fmt.Sprintf(noneSaid[found.by], found.text)
 	case len(shown) == 0:

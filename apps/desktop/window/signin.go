@@ -15,12 +15,9 @@ import (
 
 // The words of a first start and of the sign-in with ChatGPT.
 const (
-	lineNoModel   = "No API key or ChatGPT plan yet. Connect one under Settings → Models."
-	lineWaiting   = "Waiting for your browser. Finish the sign-in there."
-	lineWelcome   = "You are signed in. Models of your ChatGPT plan are ready to use."
-	lineSignedIn  = "You are signed in with ChatGPT."
-	lineConnected = "A model is connected."
-	lineOnPlan    = "Using ChatGPT plan"
+	lineNoModel = "No API key or ChatGPT plan yet. Connect one under Settings → Models."
+	lineWaiting = "Waiting for your browser. Finish the sign-in there."
+	lineOnPlan  = "Using ChatGPT plan"
 
 	signInFailed = "The sign-in failed"
 )
@@ -42,19 +39,14 @@ type signInView struct {
 	// sets the next question.
 	asked *ui.Signal[int]
 	// attempt numbers the sign-ins, so that the answer of an older one is
-	// dropped, and first says the person never signed in before.
+	// dropped.
 	attempt int
-	first   *ui.Signal[bool]
-	// connecting says the page was open while nothing was connected: once
-	// something is, the page offers the way to a conversation.
-	connecting *ui.Signal[bool]
 }
 
 // newSignInView returns a signInView with no sign-in.
 func newSignInView() signInView {
 	return signInView{
 		state: ui.NewSignal(""), failed: ui.NewSignal(""), asked: ui.NewSignal(0),
-		first: ui.NewSignal(false), connecting: ui.NewSignal(false),
 	}
 }
 
@@ -67,7 +59,6 @@ func (v *signInView) waiting() bool {
 // leave forgets how a sign-in ended as the page closes. One that waits for
 // the browser is kept, and asked about again when the page opens.
 func (v *signInView) leave() {
-	v.connecting.Set(false)
 	if !v.waiting() {
 		v.state.Set("")
 	}
@@ -121,44 +112,7 @@ func (a *App) planLabel() {
 	ui.Show(a.onPlan, func() { a.label(lineOnPlan).Style(s.MinWidth(0), s.Padding(0, gapTight, 0, 0), footerSlide) })
 }
 
-// connectRow builds the line over the providers once a sign-in connected the
-// ChatGPT plan, or a provider connected while the page was open with none:
-// what connected, and then the way to a conversation. How a sign-in stands
-// before that is said in the ChatGPT plan's row.
-func (a *App) connectRow() {
-	v := &a.models.signIn
-	a.followSignIn()
-	ui.Watch(a.unconnected, func(none, _ bool) {
-		if none {
-			v.connecting.Set(true)
-		}
-	})
-	ui.OnCleanup(v.leave)
-	begins := func() bool { return v.connecting.Get() && a.catalog.Get().KeySet }
-	ui.Show(func() bool { return v.state.Get() == contract.SignInConnected || begins() }, func() {
-		ui.Row().Key("connect-row").Style(s.MinHeight(settingRowHeight), s.NoShrink(true), s.Gap(gapLoose), s.Padding(0, rowEnd, 0, rowStart), s.Margin(0, 0, gapLoose, 0)).Children(func() {
-			ui.Text(a.connectWords).Style(s.FontSize(sizeUI), s.Grow(1), s.MinWidth(0), s.MaxLines(2), s.TextColor(a.look.text2))
-			ui.Show(begins, func() {
-				a.solid(a.textButton("begin", "Start a conversation", nil, nil)).Style(s.NoShrink(true)).OnClick(a.startNew)
-			})
-		})
-	})
-}
-
-// connectWords is the line of the connectRow.
-func (a *App) connectWords() string {
-	v := &a.models.signIn
-	switch {
-	case v.state.Get() != contract.SignInConnected:
-		return lineConnected
-	case v.first.Get():
-		return lineWelcome
-	}
-	return lineSignedIn
-}
-
-// signIn starts a sign-in with ChatGPT. The plan holds no models before the
-// first sign-in and keeps them after it, which tells the first one.
+// signIn starts a sign-in with ChatGPT.
 func (a *App) signIn() {
 	if a.cfg.Backend == nil {
 		return
@@ -169,7 +123,6 @@ func (a *App) signIn() {
 	v.state.Set(signInStarting)
 	window := ui.Current()
 	go func() {
-		before, readErr := a.cfg.Backend.Provider(a.ctx, contract.ProviderChatGPT)
 		started, err := a.cfg.Backend.SignIn(a.ctx, contract.ProviderChatGPT)
 		a.cfg.Post(func() {
 			switch {
@@ -177,7 +130,6 @@ func (a *App) signIn() {
 			case err != nil:
 				a.signInFailed(problemOf(signInFailed, err))
 			default:
-				v.first.Set(readErr == nil && len(before.Models) == 0)
 				v.state.Set(contract.SignInPending)
 				a.openSignIn(window, started.URL)
 			}
@@ -213,9 +165,11 @@ func saidOnce(text string) string {
 
 // followSignIn asks the Daemon how a sign-in stands, signInPoll after it
 // started and after each answer, while it waits for the browser and the
-// page shows.
+// page shows, and forgets how one ended as the page closes. The plan's row
+// says how it stands; nothing over the providers says it again.
 func (a *App) followSignIn() {
 	v := &a.models.signIn
+	ui.OnCleanup(v.leave)
 	ui.Effect(func() {
 		v.asked.Get()
 		if v.state.Get() == contract.SignInPending {

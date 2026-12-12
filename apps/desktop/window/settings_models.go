@@ -139,7 +139,7 @@ func (a *App) modelsPage() {
 	// The sizes are asked for as the page opens, and again as suggestions are turned on or off.
 	ui.Watch(func() bool { return a.prefs.Get().SuggestSize }, func(_, _ bool) { a.loadSizes() })
 	ui.Column().Key("models").Children(func() {
-		a.connectRow()
+		a.followSignIn()
 		a.pageProblem()
 		a.providersPart()
 		a.modelsPart()

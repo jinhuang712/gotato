@@ -17,7 +17,7 @@ func TestTheSummaryOfASearch(t *testing.T) {
 		listed int
 		want   string
 	}{
-		{searchFound{}, nil, 0, "Finds a conversation by its title, or by what you or the Agent said in it."},
+		{searchFound{}, nil, 0, ""},
 		{searchFound{text: "refund"}, two, 2, "2 conversations, 3 matches"},
 		{searchFound{text: "refund"}, []contract.SessionFound{{Count: 1}}, 1, "1 conversation, 1 match"},
 		{searchFound{text: "refund"}, two, 5, "2 conversations, 3 matches; the filters hide 3 more"},

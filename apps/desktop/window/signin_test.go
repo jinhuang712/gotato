@@ -182,8 +182,8 @@ func TestAStartWithAKeyStaysOnTheConversation(t *testing.T) {
 	}
 	r.app.openModels()
 	r.until("the models load", func() bool { return len(r.app.models.held.Peek()) > 0 })
-	if r.shows(lineConnected) || r.shows("Start a conversation") {
-		t.Errorf("the Models page offers a first start: %q", r.tt.Texts())
+	if r.shows("You are signed in") || r.shows("Start a conversation") {
+		t.Errorf("the Models page says more than its rows: %q", r.tt.Texts())
 	}
 }
 
@@ -202,10 +202,10 @@ func TestAMessageWithNothingConnectedComesBack(t *testing.T) {
 	}
 }
 
-// Sign in opens the Daemon's address in the browser and waits;
-// a failure says why and can be tried again; a connected one welcomes the
-// person, shows the plan's models and leads to a composer that takes the
-// keyboard and names the plan.
+// Sign in opens the Daemon's address in the browser and waits; a failure
+// says why and can be tried again; a connected one says so in the plan's row
+// alone, with no line or button over the providers, and shows the plan's
+// models, and the way back leads to a composer that names the plan.
 func TestASignInFromTheClickToTheConversation(t *testing.T) {
 	d := unconnectedDaemon()
 	r := newSignInRig(t, d)
@@ -220,11 +220,14 @@ func TestASignInFromTheClickToTheConversation(t *testing.T) {
 		t.Fatalf("trying again opened %q", got)
 	}
 	d.end(contract.SignInConnected, "")
-	r.untilShows(lineWelcome)
+	r.untilShows("Signed in")
 	r.until("the plan's models load", func() bool { return r.app.catalog.Peek().KeySet && r.shows("plan-model") })
-	r.click("Start a conversation", func() bool { return !r.app.settingsShown.Peek() })
-	if !r.typing() || !r.shows(lineOnPlan) {
-		t.Errorf("the composer has the focus: %v; the window shows %q", r.typing(), r.tt.Texts())
+	if r.shows("You are signed in") || r.shows("Start a conversation") {
+		t.Errorf("a sign-in that connected says more than the plan's row: %q", r.tt.Texts())
+	}
+	r.click("Settings", func() bool { return !r.app.settingsShown.Peek() })
+	if !r.shows(lineOnPlan) {
+		t.Errorf("the way back shows %q", r.tt.Texts())
 	}
 }
 
@@ -235,34 +238,6 @@ func TestASignInWhoseBrowserDoesNotOpen(t *testing.T) {
 	r.click("Sign in", func() bool { return r.app.models.signIn.state.Peek() == contract.SignInFailed })
 	if !r.shows("Your browser could not be opened.") || !r.shows("Try again") {
 		t.Errorf("the window shows %q", r.tt.Texts())
-	}
-}
-
-// The welcome leaves with the page, and neither a second sign-in nor one of
-// a later window shows it.
-func TestTheWelcomeShowsOnce(t *testing.T) {
-	d := unconnectedDaemon()
-	r := newSignInRig(t, d)
-	r.waitForBrowser("Sign in")
-	d.end(contract.SignInConnected, "")
-	r.untilShows(lineWelcome)
-	r.app.ToggleSettings()
-	r.tt.Frame()
-	r.app.ToggleSettings()
-	r.until("the page is back", func() bool { return r.shows("Signed in") })
-	if r.shows(lineWelcome) {
-		t.Fatalf("the welcome came back with the page: %q", r.tt.Texts())
-	}
-	later := newSignInRig(t, d)
-	later.app.openModels()
-	later.until("the later window's page", func() bool { return later.shows("Signed in") })
-	for _, window := range []*rig{r, later} {
-		window.waitForBrowser(signInAgain)
-		d.end(contract.SignInConnected, "")
-		window.untilShows(lineSignedIn)
-		if window.shows(lineWelcome) {
-			t.Errorf("a second sign-in shows the welcome: %q", window.tt.Texts())
-		}
 	}
 }
 
@@ -319,7 +294,7 @@ func TestTheSignInIsAskedAboutWhileThePageWaits(t *testing.T) {
 	r.tt.Frame()
 	more()
 	d.end(contract.SignInConnected, "")
-	r.untilShows(lineWelcome)
+	r.untilShows("Signed in")
 	still("after the sign-in")
 	r.until("the plan's models load", func() bool { return r.shows("plan-model") })
 	r.waitForBrowser(signInAgain)
@@ -327,26 +302,27 @@ func TestTheSignInIsAskedAboutWhileThePageWaits(t *testing.T) {
 	still("after the window closed")
 }
 
-// A key saved at a first start leads on to a conversation whose composer
-// takes the keyboard.
+// A key saved at a first start shows the provider's models, with no line
+// over the providers, and the way back leads to a composer with no line
+// about connecting a model.
 func TestAKeySavedAtAFirstStartLeadsOn(t *testing.T) {
 	r := newSignInRig(t, unconnectedDaemon())
 	r.click("Add key", func() bool { return r.app.models.keyOpen.Peek() == "anthropic" })
 	r.tt.Type("sk-made-up-42")
 	r.click("Add", func() bool { return r.app.catalog.Peek().KeySet })
 	r.until("the models load", func() bool { return r.shows("model-k") })
-	if !r.shows(lineConnected) {
+	if r.shows("A model is connected") || r.shows("Start a conversation") {
 		t.Errorf("with the key saved the page shows %q", r.tt.Texts())
 	}
-	r.click("Start a conversation", func() bool { return !r.app.settingsShown.Peek() })
-	if !r.typing() || r.shows(lineNoModel) {
-		t.Errorf("the composer has the focus: %v; the window shows %q", r.typing(), r.tt.Texts())
+	r.click("Settings", func() bool { return !r.app.settingsShown.Peek() })
+	if r.shows(lineNoModel) {
+		t.Errorf("the way back shows %q", r.tt.Texts())
 	}
 }
 
 // The pictures of a first start: the page it opens on, the composer behind
-// it, a sign-in that waits, one that failed, the welcome, and the composer
-// on the plan.
+// it, a sign-in that waits, one that failed, one that connected, and the
+// composer on the plan.
 func TestSnapshotFirstStart(t *testing.T) {
 	shot := func(name string, connected bool, set func(a *App)) {
 		d := unconnectedDaemon()
@@ -361,7 +337,6 @@ func TestSnapshotFirstStart(t *testing.T) {
 		a.openModels()
 		if connected {
 			a.models.hold(contract.ProviderChatGPT, contract.ProviderModels{Provider: a.chatGPT(), Models: d.models[contract.ProviderChatGPT], DefaultModel: d.catalog.DefaultModel})
-			a.models.signIn.connecting.Set(true)
 		}
 		set(a)
 		snap(t, "first-"+name, snapWidth, snapHeight, a.View)
@@ -371,10 +346,7 @@ func TestSnapshotFirstStart(t *testing.T) {
 	shot("composer", false, func(a *App) { a.settingsShown.Set(false) })
 	shot("waiting", false, func(a *App) { v(a).state.Set(contract.SignInPending) })
 	shot("failed", false, func(a *App) { a.signInFailed(withReason(signInFailed, declined)) })
-	shot("welcome", true, func(a *App) {
-		v(a).first.Set(true)
-		v(a).state.Set(contract.SignInConnected)
-	})
+	shot("signed-in", true, func(a *App) { v(a).state.Set(contract.SignInConnected) })
 	shot("plan", true, func(a *App) { a.settingsShown.Set(false) })
 }
 

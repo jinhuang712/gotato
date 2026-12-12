@@ -114,7 +114,7 @@ func TestASearchOpensAConversationAtItsMatch(t *testing.T) {
 	r.daemon.records = map[string][]core.Event{"s1": sampleEvents(t)}
 	r.daemon.found = []contract.SessionFound{found}
 	r.clickNamed("Search")
-	if r.app.pane() != paneSearch || !r.shows("Finds a conversation by its title") {
+	if r.app.pane() != paneSearch || !r.tt.Focused("Search") {
 		t.Fatalf("Search opened %v, showing %q", r.app.pane(), r.tt.Texts())
 	}
 	r.tt.Type("chat")
