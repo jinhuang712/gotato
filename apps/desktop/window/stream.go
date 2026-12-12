@@ -241,7 +241,7 @@ func (a *App) thinking(cv *conversation, it *timeline.Item) {
 		ui.Text(func() string {
 			cv.state()
 			return it.Text
-		}).Selectable().Style(s.FontSize(sizeUI), s.LineHeight(lineHeight), s.TextColor(a.look.text2), s.Padding(gapLoose, toolPad), s.Radius(radiusControl), s.Background(a.look.fill))
+		}).Selectable().Style(s.FontSize(sizeUI), s.LineHeight(lineHeight), s.TextColor(a.look.text2), s.Padding(gapLoose, toolPad), s.Radius(radiusBlock), s.Background(a.look.fill))
 	})
 }
 

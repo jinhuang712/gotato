@@ -323,7 +323,7 @@ func (a *App) toolBody(cv *conversation, it *timeline.Item) {
 // what text reads, can be selected, and scrolls once it is taller than
 // toolBodyMax.
 func (a *App) outputBlock(text func() string) {
-	ui.ScrollView().Style(s.MaxHeight(toolBodyMax), s.Radius(radiusControl), s.Background(a.look.fill)).Children(func() {
+	ui.ScrollView().Style(s.MaxHeight(toolBodyMax), s.Radius(radiusBlock), s.Background(a.look.fill)).Children(func() {
 		ui.Text(text).Selectable().Style(s.Font("monospace"), s.FontSize(sizeCode), s.LineHeight(lineHeight), s.TextColor(a.look.text2), s.Padding(gapLoose+2, toolPad))
 	})
 }
