@@ -12,9 +12,11 @@ const (
 	spaceEndPad  = rowPad
 )
 
-// spaceHead builds the header of a named Workspace's group: its icon and its
-// name, which open its view, a small chevron that folds and unfolds the group,
-// and over the end a plus that starts a conversation in it. The chevron shows
+// spaceHead builds the header of a named Workspace's group: one button over
+// the whole header that opens the Workspace's view, as a folder's header is
+// one that folds its group. It holds the Workspace's icon and name, a small
+// chevron that folds and unfolds the group, and the count of a folded group;
+// over its end is a plus that starts a conversation in it. The chevron shows
 // while the pointer or the keyboard is on the header, and always while the
 // group is folded. The header whose view shows has the ground of the open
 // conversation's row.
@@ -23,24 +25,27 @@ func (a *App) spaceHead(it sideItem, top float32) {
 	ui.Row().Key(it.key).Group().Style(style.Height(headHeight), style.Margin(top, 0, 0, 0), style.NoShrink(true), style.Radius(radiusControl), style.Align(style.Center),
 		style.When(open, style.Background(a.look.fill2))).Children(func() {
 		a.spaceLink(it)
-		a.spaceChevron(it)
-		ui.Spacer()
-		if it.folded {
-			ui.Row().Style(style.Padding(0, spaceEndPad, 0, 0), style.TextColor(a.look.muted)).Children(func() { a.yieldingEnd(it) })
-		}
 		a.newHere(it.path)
 	})
 }
 
-// spaceLink builds the icon and the name of a Workspace's header, which open
-// its view.
+// spaceLink builds the button over a Workspace's header, which opens its
+// view, and what it holds: the icon, the name, the chevron and, in a folded
+// group, the count that gives its place to the plus under the pointer.
 func (a *App) spaceLink(it sideItem) {
-	link := ui.ButtonBase().Key("open").Style(style.Height(style.Fill), style.MinWidth(0), style.Padding(0, spaceNamePad, 0, rowPad), style.Radius(radiusControl),
+	link := ui.ButtonBase().Key("open").Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Padding(0, spaceEndPad, 0, rowPad), style.Radius(radiusControl),
 		style.TextColor(a.look.muted), ground)
 	link.Children(func() {
-		ui.Row().Style(style.Gap(headGap)).Children(func() {
-			ui.Icon(iconWorkspace).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true))
-			a.headName(it.name)
+		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center)).Children(func() {
+			ui.Row().Style(style.Gap(headGap), style.MinWidth(0), style.Margin(0, spaceNamePad, 0, 0)).Children(func() {
+				ui.Icon(iconWorkspace).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true))
+				a.headName(it.name)
+			})
+			a.spaceChevron(it)
+			ui.Spacer()
+			if it.folded {
+				a.yieldingEnd(it)
+			}
 		})
 	})
 	link.OnClick(func() { a.openWorkspace(it.space) })
