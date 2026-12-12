@@ -194,7 +194,7 @@ func (a *App) taskMenu(cell ui.Element, t contract.TaskInfo, log string) {
 	c := ui.Current()
 	a.cardRowMenu(cell, cardTasks, func(m *letterMenu) {
 		if log != "" {
-			m.Item("Open the log", ui.KeyO).OnClick(func() { a.cfg.OpenPath(log) })
+			m.Item("Open log", ui.KeyO).OnClick(func() { a.cfg.OpenPath(log) })
 		}
 		m.Item("Copy command", ui.KeyC).OnClick(func() { c.WriteClipboard(t.Command) })
 		if t.Running {

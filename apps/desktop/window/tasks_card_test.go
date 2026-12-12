@@ -287,7 +287,7 @@ func TestTheMenuOfATask(t *testing.T) {
 		if c.stop {
 			stops += 2
 		}
-		if !r.shows("Copy command") || !r.shows("Medium") || !r.shows("Move over the composer") || r.shows("Open the log") != c.log || r.count("Stop") != stops {
+		if !r.shows("Copy command") || !r.shows("Medium") || !r.shows("Move over the composer") || r.shows("Open log") != c.log || r.count("Stop") != stops {
 			t.Errorf("the menu of %s offers %q", c.label, r.tt.Texts())
 		}
 		if err := r.tt.Click("Copy command"); err != nil {

@@ -44,9 +44,9 @@ func (a *App) rowMenu(row ui.Element, id string) {
 			m.Item("Pin", ui.KeyP).OnClick(func() { a.setPin(id, true) })
 		}
 		m.Item("Fork", ui.KeyF).Disabled(a.listedRunning(id)).OnClick(func() { a.forkWhole(id) })
-		m.Item("Copy the Session ID", ui.KeyC).OnClick(func() { c.WriteClipboard(id) })
+		m.Item("Copy Session ID", ui.KeyC).OnClick(func() { c.WriteClipboard(id) })
 		m.Separator()
-		m.Item("Delete the conversation", ui.KeyD).Disabled(a.listedRunning(id)).OnClick(func() { a.remove(id) })
+		m.Item("Delete", ui.KeyD).Disabled(a.listedRunning(id)).OnClick(func() { a.remove(id) })
 	})
 }
 

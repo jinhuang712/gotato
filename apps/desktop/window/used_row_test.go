@@ -91,7 +91,7 @@ func TestASkillTakesNoClick(t *testing.T) {
 }
 
 // A click on a web page opens its address in the browser, if it is http or
-// https, and on a search does nothing. A page has Open in the browser and Copy
+// https, and on a search does nothing. A page has Open in browser and Copy
 // address in its menu, and a search Copy.
 func TestAClickOnASource(t *testing.T) {
 	r := usedRig(t, cardSources)
@@ -118,7 +118,7 @@ func TestAClickOnASource(t *testing.T) {
 			t.Fatal(err)
 		}
 		settle(r.tt)
-		if got := r.shows("Open in the browser"); got != c.opens || !r.shows(c.item) || !r.shows("Medium") {
+		if got := r.shows("Open in browser"); got != c.opens || !r.shows(c.item) || !r.shows("Medium") {
 			t.Errorf("the menu of %s offers %q", c.label, r.tt.Texts())
 		}
 		if err := r.tt.Click(c.item); err != nil {
@@ -133,11 +133,11 @@ func TestAClickOnASource(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(r.tt)
-	if err := r.tt.Click("Open in the browser"); err != nil {
+	if err := r.tt.Click("Open in browser"); err != nil {
 		t.Fatal(err)
 	}
 	if n := len(r.tt.OpenedURLs()); n != 2 {
-		t.Errorf("Open in the browser left %d addresses opened, want 2", n)
+		t.Errorf("Open in browser left %d addresses opened, want 2", n)
 	}
 }
 

@@ -67,18 +67,18 @@ func menuScenes() []menuScene {
 			r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
 			r.tt.Frame()
 			return rightClicked(t, r.tt, "A task")
-		}, []string{"Rename R", "Pin P", "Fork F", "Copy the Session ID C", "Delete the conversation D"}},
+		}, []string{"Rename R", "Pin P", "Fork F", "Copy Session ID C", "Delete D"}},
 		{"conversation", func(t *testing.T) *ui.Tester {
 			r := newRig(t)
 			r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 			r.tt.Frame()
 			return rightClicked(t, r.tt, "A task")
-		}, []string{"Rename R", "Pin P", "Fork F", "Copy the Session ID C", "Delete the conversation D"}},
+		}, []string{"Rename R", "Pin P", "Fork F", "Copy Session ID C", "Delete D"}},
 		{"folder", func(t *testing.T) *ui.Tester {
 			r, _ := sideRig(t)
 			r.app.cfg.Reveal = func(string) {}
 			return rightClicked(t, r.tt, "alpha")
-		}, []string{"New conversation here N", "Reveal in Finder F", "Copy path C"}},
+		}, []string{"New conversation here N", "Copy path C", "Reveal in Finder F"}},
 		{"workspace", func(t *testing.T) *ui.Tester {
 			return rightClicked(t, spaceSide(t).tt, "Taxes")
 		}, []string{"New conversation here N", "Open O", "Rename R", "Delete D"}},
@@ -98,7 +98,7 @@ func menuScenes() []menuScene {
 			}
 			r.tt.Advance(snapSettle)
 			return rightClicked(t, r.tt, sampleCommand)
-		}, []string{"Copy the command C", "Copy the output U"}},
+		}, []string{"Copy command C", "Copy output U"}},
 		{"card", func(t *testing.T) *ui.Tester {
 			return rightClicked(t, newCardRig(t).tt, "Context card")
 		}, []string{"Small S", "Medium M", "Large L", "Move over the composer V"}},
@@ -108,10 +108,10 @@ func menuScenes() []menuScene {
 		{"task", func(t *testing.T) *ui.Tester {
 			r := tasksRig(t, workTasks...)
 			return rightClicked(t, r.tt, "npm run dev, running")
-		}, []string{"Open the log O", "Copy command C", "Stop T", "Small S", "Medium M", "Large L", "Move over the composer V"}},
+		}, []string{"Open log O", "Copy command C", "Stop T", "Small S", "Medium M", "Large L", "Move over the composer V"}},
 		{"source", func(t *testing.T) *ui.Tester {
 			return rightClicked(t, usedRig(t, cardSources).tt, "Invoice rules, web pages")
-		}, []string{"Open in the browser O", "Copy address C", "Small S", "Medium M", "Large L", "Move over the composer V"}},
+		}, []string{"Open in browser O", "Copy address C", "Small S", "Medium M", "Large L", "Move over the composer V"}},
 		{"model", func(t *testing.T) *ui.Tester {
 			r, _ := newModelsRig(t)
 			return rightClicked(t, r.tt, "Haiku 5.5")

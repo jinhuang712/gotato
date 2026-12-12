@@ -163,7 +163,7 @@ func (a *App) toolMenu(line ui.Element, cv *conversation, it *timeline.Item) {
 			m.Item(what, ui.KeyC).OnClick(func() { c.WriteClipboard(text) })
 		}
 		if output := toolOutput(it); output != "" {
-			m.Item("Copy the output", ui.KeyU).OnClick(func() { c.WriteClipboard(output) })
+			m.Item("Copy output", ui.KeyU).OnClick(func() { c.WriteClipboard(output) })
 		}
 		if open := a.toolFileAction(cv, it.Tool); open != "" {
 			m.Item(open, toolFileKey(open)).OnClick(func() { a.openToolFile(cv, it.Tool) })

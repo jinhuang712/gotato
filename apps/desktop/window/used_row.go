@@ -53,7 +53,7 @@ func (a *App) usedActOf(card string, it usedItem) usedAct {
 	}
 	act := usedAct{menu: func(m *letterMenu) {
 		if webAddress(it.Address) {
-			m.Item("Open in the browser", ui.KeyO).OnClick(func() { a.openPage(it.Address) })
+			m.Item("Open in browser", ui.KeyO).OnClick(func() { a.openPage(it.Address) })
 		}
 		m.Item("Copy address", ui.KeyC).OnClick(func() { c.WriteClipboard(it.Address) })
 	}}

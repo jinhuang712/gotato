@@ -166,7 +166,7 @@ func TestTheArrowsEnterEscapeAndAPressOutside(t *testing.T) {
 	}
 	rightClicked(t, r.tt, "A task")
 	r.tt.Key(0, ui.KeyEnd)
-	if !r.tt.Focused("Delete the conversation") {
+	if !r.tt.Focused("Delete") {
 		t.Error("End did not reach the last entry")
 	}
 	r.tt.Key(0, ui.KeyHome)

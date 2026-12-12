@@ -154,7 +154,7 @@ func TestAClickBesideAToolPathFoldsTheLine(t *testing.T) {
 func TestTheMenuOfAToolLineOpensItsFile(t *testing.T) {
 	r := newPathRig(t)
 	rightClicked(t, r.tt, "notes.md")
-	if slices.Contains(r.tt.Texts(), "Open") || !r.shows("Reveal in Finder") || !r.shows("Copy the output") {
+	if slices.Contains(r.tt.Texts(), "Open") || !r.shows("Reveal in Finder") || !r.shows("Copy output") {
 		t.Fatalf("the menu of a read shows %q", r.tt.Texts())
 	}
 	r.pick("Reveal in Finder")

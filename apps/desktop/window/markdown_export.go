@@ -129,11 +129,11 @@ func toolCopy(t *timeline.ToolCall) (what, text string) {
 	_ = json.Unmarshal(t.Args, &args)
 	switch {
 	case t.ToolID == contract.ToolBash && args.Command != "":
-		return "Copy the command", args.Command
+		return "Copy command", args.Command
 	case t.Metadata[contract.MetaPath] != "":
-		return "Copy the path", t.Metadata[contract.MetaPath]
+		return "Copy path", t.Metadata[contract.MetaPath]
 	case args.Path != "":
-		return "Copy the path", args.Path
+		return "Copy path", args.Path
 	}
 	return "", ""
 }

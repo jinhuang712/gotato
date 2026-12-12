@@ -219,7 +219,7 @@ func TestASizeIsTypedInItsRow(t *testing.T) {
 	}
 }
 
-// Refresh the catalog, in the page's menu, asks the Daemon, and a refresh
+// Refresh catalog, in the page's menu, asks the Daemon, and a refresh
 // that failed says so.
 func TestRefreshTheCatalog(t *testing.T) {
 	r, d := newModelsRig(t)

@@ -106,15 +106,16 @@ func (a *App) newHere(dir string) {
 const padPlus = 4
 
 // headMenu gives a folder's header its menu: start a conversation in the
-// folder, show it in Finder, and copy its path.
+// folder, copy its path, and show it in Finder, in the order of every menu
+// of a path.
 func (a *App) headMenu(head ui.Element, dir string) {
 	c := ui.Current()
 	a.contextMenu(head, func(m *letterMenu) {
 		m.Item("New conversation here", ui.KeyN).OnClick(func() { a.startNewIn(dir) })
+		m.Item("Copy path", ui.KeyC).Disabled(dir == "").OnClick(func() { c.WriteClipboard(dir) })
 		if a.cfg.Reveal != nil {
 			m.Item("Reveal in Finder", ui.KeyF).Disabled(dir == "").OnClick(func() { a.cfg.Reveal(dir) })
 		}
-		m.Item("Copy path", ui.KeyC).Disabled(dir == "").OnClick(func() { c.WriteClipboard(dir) })
 	})
 }
 

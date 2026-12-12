@@ -201,7 +201,7 @@ func TestADeletedConversationLosesItsPin(t *testing.T) {
 	if n := len(loadPrefs(path).Pinned); n != 2 || r.tt.HasExactText("Fix login") {
 		t.Fatalf("a list without s1 left %d pins: %q", n, r.tt.Texts())
 	}
-	r.choose("Apple", "Delete the conversation")
+	r.choose("Apple", "Delete")
 	r.until("the pin of the deleted conversation is gone", func() bool {
 		_, kept := r.app.prefs.Peek().Pinned["s3"]
 		return !kept

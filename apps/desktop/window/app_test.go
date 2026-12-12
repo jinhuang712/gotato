@@ -272,7 +272,7 @@ func TestTheRowMenuDeletesAConversation(t *testing.T) {
 	if err := r.tt.RightClick("A task"); err != nil {
 		t.Fatal(err)
 	}
-	r.pick("Delete the conversation")
+	r.pick("Delete")
 	r.until("the conversation closes", func() bool { return r.app.selected.Peek() == "" })
 	if n := r.daemon.count(func() int { return r.daemon.deleted }); n != 1 {
 		t.Errorf("the Daemon was asked to delete %d conversations", n)

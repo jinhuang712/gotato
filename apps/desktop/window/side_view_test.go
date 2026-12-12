@@ -351,7 +351,7 @@ func TestSideRowsWorkInEveryGrouping(t *testing.T) {
 			}
 			r.tt.Frame()
 		}
-		r.choose("Old news", "Delete the conversation")
+		r.choose("Old news", "Delete")
 		r.until("the Daemon is asked to delete", func() bool { return r.daemon.count(func() int { return r.daemon.deleted }) == 1 })
 	}
 }
