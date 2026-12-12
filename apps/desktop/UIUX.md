@@ -54,7 +54,7 @@ Empty conversation starter with rotating prompt line, centered floating Composer
 
 **Delivered by** (1):
 
-- 🟨 Onboarding, composer, and run control
+- ⬜ Composer
 
 **Draws** (2):
 
@@ -99,7 +99,7 @@ Centered reading column with streaming Markdown, ThinkingBlock, selection/copy, 
 
 **Delivered by** (1):
 
-- 🟨 Onboarding, composer, and run control
+- ⬜ Conversation and tool calls
 
 **Draws** (6):
 
@@ -287,7 +287,7 @@ In-flight Run view with pulsing tool call lines, ProgressCard, QueueBar, and liv
 
 **Delivered by** (1):
 
-- 🟨 Onboarding, composer, and run control
+- ⬜ Run control
 
 **Draws** (7):
 
@@ -452,7 +452,7 @@ Three-pane workbench: grouped/pinned Session sidebar, centered conversation stre
 
 **Delivered by** (1):
 
-- 🟨 Sessions, workspaces, and inspection
+- ⬜ Sessions and search
 
 **Draws** (5):
 
@@ -571,7 +571,7 @@ Lightweight Command-K launcher for an isolated side Session (post-v0.1.0).
 
 **Delivered by** (1):
 
-- ⬜ Post-v0.1.0 UX: references, quotes, quick session, and rich views
+- ⬜ Quick Session
 
 **Draws** (1):
 
@@ -619,7 +619,7 @@ App icon and brand mark compared alongside **Calm**'s 5×5 flat geometric gramma
 
 **Delivered by** (1):
 
-- 🟨 Settings and window polish
+- ⬜ Settings
 
 **Draws** (2):
 
@@ -788,7 +788,7 @@ Detailed Context Profile view (`S7`, `⇧⌘I`) showing the 5-part window stack 
 
 **Delivered by** (1):
 
-- 🟨 Sessions, workspaces, and inspection
+- ⬜ Inspection
 
 **Draws** (3):
 
@@ -810,3 +810,5 @@ Detailed Context Profile view (`S7`, `⇧⌘I`) showing the 5-part window stack 
 - 🟨 [S2 Conversation shell](#screen-conversation) (inspect)
 - 🟨 [S3 Active Run and queues](#screen-active-run) (inspect)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (open-context)
+
+<!-- pmo-doc: 0.1.11 -->
