@@ -171,7 +171,7 @@ func (a *App) foundEntry(f contract.SessionFound, text string) {
 // foundIcon builds the icon at the start of a row of what was found, in ink,
 // lined up with the first line of the row's text.
 func (a *App) foundIcon(svg *ui.SVG, ink s.Color) {
-	ui.Icon(svg).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true), s.Margin(1, 0, 0, 0), s.TextColor(ink))
+	ui.Icon(svg).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true), s.AlignSelf(s.Start), s.Margin(1, 0, 0, 0), s.TextColor(ink))
 }
 
 // foundPlace builds the line under a title: the icon and the name of the
