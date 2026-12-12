@@ -33,27 +33,27 @@ It costs a write before each step counts, and a store that keeps the contract of
 
 **Ask:** if this Instance stopped right now, would anything be lost, and would another Instance derive the same thing from the Record?
 
-- **Decisions:** The store is the truth, and memory is a cache (`the-store-is-the-truth-and-memory-is-a`) the store is the truth; The Record is an append-only log (`the-record-is-an-append-only-log`) an append-only Record; Every step is written as it happens, as facts and a log (`every-step-is-written-as-it-happens-as`) facts and a log; Every Entry is an Event, and the Record is the Session's Event log (`every-entry-is-an-event-and-the-record`) every Entry is an Event; Events are typed values, written before they are sent, and no subscriber slows a Session (`events-are-typed-values-written-before`) typed Events, written before sent; A Session is a goroutine over its Record, cheap to drop and rebuild (`a-session-is-a-goroutine-over-its-record`) a Session is a goroutine; A Segment is written once, and a Checkpoint points to it (`a-segment-is-written-once-and-a`) a Segment is written once; A warm copy is a cache with a head check, not a lock (`a-warm-copy-is-a-cache-with-a-head-check`) a warm copy is a cache; `gotato.Session` is the live unit, and `session.Record` is what the store keeps (`gotato-session-is-the-live-unit-and`) Session and Record types; A conformance suite ships with the store contract (`a-conformance-suite-ships-with-the-store`) a conformance suite; The store contract holds only what every store must do (`the-store-contract-holds-only-what-every`) the store contract; Every Entry a rebuild reads is a fact (`every-entry-a-rebuild-reads-is-a-fact`) every Entry a rebuild reads is a fact; A delete keeps nothing, and the Record epoch tells two lives of an ID apart (`a-delete-keeps-nothing-and-the-record`) a delete keeps nothing; A stored Event is sent by the Writer that wrote it (`a-stored-event-is-sent-by-the-writer`) a stored Event is sent by its Writer.
+- **Decisions:** The store is the truth, and memory is a cache the store is the truth; The Record is an append-only log an append-only Record; Every step is written as it happens, as facts and a log facts and a log; Every Entry is an Event, and the Record is the Session's Event log every Entry is an Event; Events are typed values, written before they are sent, and no subscriber slows a Session typed Events, written before sent; A Session is a goroutine over its Record, cheap to drop and rebuild a Session is a goroutine; A Segment is written once, and a Checkpoint points to it a Segment is written once; A warm copy is a cache with a head check, not a lock a warm copy is a cache; `gotato.Session` is the live unit, and `session.Record` is what the store keeps Session and Record types; A conformance suite ships with the store contract a conformance suite; The store contract holds only what every store must do the store contract; Every Entry a rebuild reads is a fact every Entry a rebuild reads is a fact; A delete keeps nothing, and the Record epoch tells two lives of an ID apart a delete keeps nothing; A stored Event is sent by the Writer that wrote it a stored Event is sent by its Writer.
 - **How it works:** [the Record](specs/record.md), [saving](specs/store.md), [a Session](specs/session.md), [Events](specs/events.md).
 
 Legacy guideline: `1`.
 
 **Shaped by** (14):
 
-- The store is the truth, and memory is a cache (`the-store-is-the-truth-and-memory-is-a`)
-- A conformance suite ships with the store contract (`a-conformance-suite-ships-with-the-store`)
-- `gotato.Session` is the live unit, and `session.Record` is what the store keeps (`gotato-session-is-the-live-unit-and`)
-- The Record is an append-only log (`the-record-is-an-append-only-log`)
-- Events are typed values, written before they are sent, and no subscriber slows a Session (`events-are-typed-values-written-before`)
-- A Session is a goroutine over its Record, cheap to drop and rebuild (`a-session-is-a-goroutine-over-its-record`)
-- Every step is written as it happens, as facts and a log (`every-step-is-written-as-it-happens-as`)
-- Every Entry is an Event, and the Record is the Session's Event log (`every-entry-is-an-event-and-the-record`)
-- A Segment is written once, and a Checkpoint points to it (`a-segment-is-written-once-and-a`)
-- A warm copy is a cache with a head check, not a lock (`a-warm-copy-is-a-cache-with-a-head-check`)
-- The store contract holds only what every store must do (`the-store-contract-holds-only-what-every`)
-- Every Entry a rebuild reads is a fact (`every-entry-a-rebuild-reads-is-a-fact`)
-- A delete keeps nothing, and the Record epoch tells two lives of an ID apart (`a-delete-keeps-nothing-and-the-record`)
-- A stored Event is sent by the Writer that wrote it (`a-stored-event-is-sent-by-the-writer`)
+- The store is the truth, and memory is a cache
+- A conformance suite ships with the store contract
+- `gotato.Session` is the live unit, and `session.Record` is what the store keeps
+- The Record is an append-only log
+- Events are typed values, written before they are sent, and no subscriber slows a Session
+- A Session is a goroutine over its Record, cheap to drop and rebuild
+- Every step is written as it happens, as facts and a log
+- Every Entry is an Event, and the Record is the Session's Event log
+- A Segment is written once, and a Checkpoint points to it
+- A warm copy is a cache with a head check, not a lock
+- The store contract holds only what every store must do
+- Every Entry a rebuild reads is a fact
+- A delete keeps nothing, and the Record epoch tells two lives of an ID apart
+- A stored Event is sent by the Writer that wrote it
 
 ---
 
@@ -68,21 +68,21 @@ It costs freedom to tidy: old content stays where it is, and every correction is
 
 **Ask:** does this change any byte the provider has already been sent?
 
-- **Decisions:** The request is laid out for the provider's cache, and a change is appended (`the-request-is-laid-out-for-the-provider`) the request is laid out for the cache; A notice is a Message of its own kind, kept in the Record (`a-notice-is-a-message-of-its-own-kind`) notices; Reasoning goes back for the current Round where the provider allows it (`reasoning-goes-back-for-the-decision`) reasoning for the current Round; A Tool is the unit of loading, found through a catalog (`a-tool-is-the-unit-of-loading-found`) tools load from a catalog; A Segment is written once, and a Checkpoint points to it (`a-segment-is-written-once-and-a`) a Segment is written once; Compaction closes what came since the last Checkpoint into a Segment, and never rewrites a Segment (`compaction-closes-what-came-since-the`) compaction closes a Segment; The gateway is four layers a team can replace, over one core description of the model (`the-gateway-is-four-layers-a-team-can`) a model bridge in layers; Compaction and read-back are a fixed frame that keeps the guarantees, around parts a user can replace (`compaction-and-read-back-are-a-fixed`) compaction as a frame with parts.
+- **Decisions:** The request is laid out for the provider's cache, and a change is appended the request is laid out for the cache; A notice is a Message of its own kind, kept in the Record notices; Reasoning goes back for the current Round where the provider allows it reasoning for the current Round; A Tool is the unit of loading, found through a catalog tools load from a catalog; A Segment is written once, and a Checkpoint points to it a Segment is written once; Compaction closes what came since the last Checkpoint into a Segment, and never rewrites a Segment compaction closes a Segment; The gateway is four layers a team can replace, over one core description of the model a model bridge in layers; Compaction and read-back are a fixed frame that keeps the guarantees, around parts a user can replace compaction as a frame with parts.
 - **How it works:** [the Context](specs/context.md), [tools](specs/tools.md), [the Model Extension](../models/specs/model.md).
 
 Legacy guideline: `2`.
 
 **Shaped by** (8):
 
-- The request is laid out for the provider's cache, and a change is appended (`the-request-is-laid-out-for-the-provider`)
-- Reasoning goes back for the current Round where the provider allows it (`reasoning-goes-back-for-the-decision`)
-- A notice is a Message of its own kind, kept in the Record (`a-notice-is-a-message-of-its-own-kind`)
-- Compaction closes what came since the last Checkpoint into a Segment, and never rewrites a Segment (`compaction-closes-what-came-since-the`)
-- A Segment is written once, and a Checkpoint points to it (`a-segment-is-written-once-and-a`)
-- A Tool is the unit of loading, found through a catalog (`a-tool-is-the-unit-of-loading-found`)
-- The gateway is four layers a team can replace, over one core description of the model (`the-gateway-is-four-layers-a-team-can`)
-- Compaction and read-back are a fixed frame that keeps the guarantees, around parts a user can replace (`compaction-and-read-back-are-a-fixed`)
+- The request is laid out for the provider's cache, and a change is appended
+- Reasoning goes back for the current Round where the provider allows it
+- A notice is a Message of its own kind, kept in the Record
+- Compaction closes what came since the last Checkpoint into a Segment, and never rewrites a Segment
+- A Segment is written once, and a Checkpoint points to it
+- A Tool is the unit of loading, found through a catalog
+- The gateway is four layers a team can replace, over one core description of the model
+- Compaction and read-back are a fixed frame that keeps the guarantees, around parts a user can replace
 
 ---
 
@@ -97,21 +97,21 @@ It costs detail: a recap can lose a fact, and reading an original back is a tool
 
 **Ask:** after weeks of use, does the model's view still fit its window, and still hold what the model needs?
 
-- **Decisions:** The Context is a value built every Turn, which a team can replace and inspect (`the-context-is-a-value-built-every-turn`) the Context is a built value; Compaction closes what came since the last Checkpoint into a Segment, and never rewrites a Segment (`compaction-closes-what-came-since-the`) compaction closes a Segment; Code builds a Segment, and the Agent's own model writes only the Recap (`code-builds-a-segment-and-the-agent-s`) code builds a Segment; A Segment is written once, and a Checkpoint points to it (`a-segment-is-written-once-and-a`) a Segment is written once; A large Tool Result is spilled into the Record, and read in pages (`a-large-tool-result-is-spilled-into-the`) large results are spilled; Compaction moves content out of the Context and never makes it unreadable (`compaction-moves-content-out-of-the`) moved content stays readable; Reasoning goes back for the current Round where the provider allows it (`reasoning-goes-back-for-the-decision`) reasoning for the current Round; A notice is a Message of its own kind, kept in the Record (`a-notice-is-a-message-of-its-own-kind`) notices.
+- **Decisions:** The Context is a value built every Turn, which a team can replace and inspect the Context is a built value; Compaction closes what came since the last Checkpoint into a Segment, and never rewrites a Segment compaction closes a Segment; Code builds a Segment, and the Agent's own model writes only the Recap code builds a Segment; A Segment is written once, and a Checkpoint points to it a Segment is written once; A large Tool Result is spilled into the Record, and read in pages large results are spilled; Compaction moves content out of the Context and never makes it unreadable moved content stays readable; Reasoning goes back for the current Round where the provider allows it reasoning for the current Round; A notice is a Message of its own kind, kept in the Record notices.
 - **How it works:** [the Context](specs/context.md), [compaction](specs/compaction.md), [tools](specs/tools.md).
 
 Legacy guideline: `3`.
 
 **Shaped by** (8):
 
-- The Context is a value built every Turn, which a team can replace and inspect (`the-context-is-a-value-built-every-turn`)
-- Reasoning goes back for the current Round where the provider allows it (`reasoning-goes-back-for-the-decision`)
-- A notice is a Message of its own kind, kept in the Record (`a-notice-is-a-message-of-its-own-kind`)
-- Compaction closes what came since the last Checkpoint into a Segment, and never rewrites a Segment (`compaction-closes-what-came-since-the`)
-- Code builds a Segment, and the Agent's own model writes only the Recap (`code-builds-a-segment-and-the-agent-s`)
-- A Segment is written once, and a Checkpoint points to it (`a-segment-is-written-once-and-a`)
-- A large Tool Result is spilled into the Record, and read in pages (`a-large-tool-result-is-spilled-into-the`)
-- Compaction moves content out of the Context and never makes it unreadable (`compaction-moves-content-out-of-the`)
+- The Context is a value built every Turn, which a team can replace and inspect
+- Reasoning goes back for the current Round where the provider allows it
+- A notice is a Message of its own kind, kept in the Record
+- Compaction closes what came since the last Checkpoint into a Segment, and never rewrites a Segment
+- Code builds a Segment, and the Agent's own model writes only the Recap
+- A Segment is written once, and a Checkpoint points to it
+- A large Tool Result is spilled into the Record, and read in pages
+- Compaction moves content out of the Context and never makes it unreadable
 
 ---
 
@@ -126,18 +126,18 @@ It costs an answer for every failure: each error says whether anything ran and w
 
 **Ask:** when this fails, what does it cost beyond itself?
 
-- **Decisions:** A mistake the model can fix is a tool result, and every Run settles with a status and a cause (`a-mistake-the-model-can-fix-is-a-tool`) mistakes and settling; The runtime sets whether an error ran and whether a retry may succeed (`the-runtime-sets-whether-an-error-ran`) ran, and retry; A limit guards a real failure, and sizes follow the model's window (`a-limit-guards-a-real-failure-and-sizes`) a limit guards a real failure; Events are typed values, written before they are sent, and no subscriber slows a Session (`events-are-typed-values-written-before`) typed Events, written before sent; Instances coordinate through the store's conditional writes, with one liveness row each (`instances-coordinate-through-the-store-s`) conditional writes and liveness.
+- **Decisions:** A mistake the model can fix is a tool result, and every Run settles with a status and a cause mistakes and settling; The runtime sets whether an error ran and whether a retry may succeed ran, and retry; A limit guards a real failure, and sizes follow the model's window a limit guards a real failure; Events are typed values, written before they are sent, and no subscriber slows a Session typed Events, written before sent; Instances coordinate through the store's conditional writes, with one liveness row each conditional writes and liveness.
 - **How it works:** [errors](specs/errors.md), [the Model Extension](../models/specs/model.md), [a Session](specs/session.md).
 
 Legacy guideline: `4`.
 
 **Shaped by** (5):
 
-- Events are typed values, written before they are sent, and no subscriber slows a Session (`events-are-typed-values-written-before`)
-- A mistake the model can fix is a tool result, and every Run settles with a status and a cause (`a-mistake-the-model-can-fix-is-a-tool`)
-- Instances coordinate through the store's conditional writes, with one liveness row each (`instances-coordinate-through-the-store-s`)
-- The runtime sets whether an error ran and whether a retry may succeed (`the-runtime-sets-whether-an-error-ran`)
-- A limit guards a real failure, and sizes follow the model's window (`a-limit-guards-a-real-failure-and-sizes`)
+- Events are typed values, written before they are sent, and no subscriber slows a Session
+- A mistake the model can fix is a tool result, and every Run settles with a status and a cause
+- Instances coordinate through the store's conditional writes, with one liveness row each
+- The runtime sets whether an error ran and whether a retry may succeed
+- A limit guards a real failure, and sizes follow the model's window
 
 ---
 
@@ -154,21 +154,21 @@ It costs the features a team would have liked: what a Go service can do without 
 
 **Ask:** can a Go service that embeds an agent work without it? If it can, it stays out. If it stays, can it do its job with fewer terms, names or settings?
 
-- **Decisions:** Agents are flat, and the application composes them (`agents-are-flat-and-the-application`) flat Agents; One Loop, extended at fixed stages, with a concrete type until a second one exists (`one-loop-extended-at-fixed-stages-with-a`) one Loop; Gotato is a light library, tested with fake models, with a versioned contract (`gotato-is-a-light-library-tested-with`) a light library; A limit guards a real failure, and sizes follow the model's window (`a-limit-guards-a-real-failure-and-sizes`) a limit guards a real failure; A provider is configuration, and Gotato implements each wire API once (`a-provider-is-configuration-and-gotato`) one implementation per wire API; A bash for large results lives in its own project (`a-bash-for-large-results-lives-in-its`) a bash is another project; The footprint is a measure and has no limit (`the-footprint-is-a-measure-and-has-no`) the footprint has no limit; Minimal is measured in what a user learns and depends on, not in lines (`minimal-is-measured-in-what-a-user`) minimal is measured in what a user learns.
+- **Decisions:** Agents are flat, and the application composes them flat Agents; One Loop, extended at fixed stages, with a concrete type until a second one exists one Loop; Gotato is a light library, tested with fake models, with a versioned contract a light library; A limit guards a real failure, and sizes follow the model's window a limit guards a real failure; A provider is configuration, and Gotato implements each wire API once one implementation per wire API; A bash for large results lives in its own project a bash is another project; The footprint is a measure and has no limit the footprint has no limit; Minimal is measured in what a user learns and depends on, not in lines minimal is measured in what a user learns.
 - **How it works:** [a Session and its Loop](specs/session.md), [the Model Extension](../models/specs/model.md).
 
 Legacy guideline: `5`.
 
 **Shaped by** (8):
 
-- A provider is configuration, and Gotato implements each wire API once (`a-provider-is-configuration-and-gotato`)
-- Agents are flat, and the application composes them (`agents-are-flat-and-the-application`)
-- One Loop, extended at fixed stages, with a concrete type until a second one exists (`one-loop-extended-at-fixed-stages-with-a`)
-- Gotato is a light library, tested with fake models, with a versioned contract (`gotato-is-a-light-library-tested-with`)
-- A limit guards a real failure, and sizes follow the model's window (`a-limit-guards-a-real-failure-and-sizes`)
-- A bash for large results lives in its own project (`a-bash-for-large-results-lives-in-its`)
-- The footprint is a measure and has no limit (`the-footprint-is-a-measure-and-has-no`)
-- Minimal is measured in what a user learns and depends on, not in lines (`minimal-is-measured-in-what-a-user`)
+- A provider is configuration, and Gotato implements each wire API once
+- Agents are flat, and the application composes them
+- One Loop, extended at fixed stages, with a concrete type until a second one exists
+- Gotato is a light library, tested with fake models, with a versioned contract
+- A limit guards a real failure, and sizes follow the model's window
+- A bash for large results lives in its own project
+- The footprint is a measure and has no limit
+- Minimal is measured in what a user learns and depends on, not in lines
 
 ---
 
@@ -183,21 +183,21 @@ It costs the batteries: a team supplies its own store, telemetry, authentication
 
 **Ask:** is this a job only an agent runtime has, or one the service around it already does?
 
-- **Decisions:** Correctness is Gotato's, routing is the infrastructure's (`correctness-is-gotato-s-routing-is-the`) no infrastructure; Gotato owns the shapes, and adapters own storage and telemetry (`gotato-owns-the-shapes-and-adapters-own`) shapes and adapters; A caller's identity, credential and quota belong to the service around Gotato (`a-caller-s-identity-credential-and-quota`) callers, credentials, quotas; When the hash missed, the answer names the writer (`when-the-hash-missed-the-answer-names`) the answer names the writer; Gotato is a light library, tested with fake models, with a versioned contract (`gotato-is-a-light-library-tested-with`) a light library; A provider is configuration, and Gotato implements each wire API once (`a-provider-is-configuration-and-gotato`) one implementation per wire API; Gotato ships no machine, no command-running tool, no tool catalog and no client (`gotato-ships-no-machine-no-command`) no machine, client or catalog; Each package is one layer, named for its job (`each-package-is-one-layer-named-for-its`) a transport is an adapter.
+- **Decisions:** Correctness is Gotato's, routing is the infrastructure's no infrastructure; Gotato owns the shapes, and adapters own storage and telemetry shapes and adapters; A caller's identity, credential and quota belong to the service around Gotato callers, credentials, quotas; When the hash missed, the answer names the writer the answer names the writer; Gotato is a light library, tested with fake models, with a versioned contract a light library; A provider is configuration, and Gotato implements each wire API once one implementation per wire API; Gotato ships no machine, no command-running tool, no tool catalog and no client no machine, client or catalog; Each package is one layer, named for its job a transport is an adapter.
 - **How it works:** [the map](specs/ARCHITECTURE.md), [hosting](specs/host.md), [the Model Extension](../models/specs/model.md), [MCP tools](specs/mcp.md), [the HTTP API](specs/http.md).
 
 Legacy guideline: `6`.
 
 **Shaped by** (8):
 
-- A provider is configuration, and Gotato implements each wire API once (`a-provider-is-configuration-and-gotato`)
-- Gotato owns the shapes, and adapters own storage and telemetry (`gotato-owns-the-shapes-and-adapters-own`)
-- Gotato is a light library, tested with fake models, with a versioned contract (`gotato-is-a-light-library-tested-with`)
-- Correctness is Gotato's, routing is the infrastructure's (`correctness-is-gotato-s-routing-is-the`)
-- A caller's identity, credential and quota belong to the service around Gotato (`a-caller-s-identity-credential-and-quota`)
-- Gotato ships no machine, no command-running tool, no tool catalog and no client (`gotato-ships-no-machine-no-command`)
-- When the hash missed, the answer names the writer (`when-the-hash-missed-the-answer-names`)
-- Each package is one layer, named for its job (`each-package-is-one-layer-named-for-its`)
+- A provider is configuration, and Gotato implements each wire API once
+- Gotato owns the shapes, and adapters own storage and telemetry
+- Gotato is a light library, tested with fake models, with a versioned contract
+- Correctness is Gotato's, routing is the infrastructure's
+- A caller's identity, credential and quota belong to the service around Gotato
+- Gotato ships no machine, no command-running tool, no tool catalog and no client
+- When the hash missed, the answer names the writer
+- Each package is one layer, named for its job
 
 ---
 
@@ -212,20 +212,20 @@ It costs reach: Gotato does less than a general agent, and a team writes careful
 
 **Ask:** can a conversation, a Tool Result or a caller widen what this Agent may do?
 
-- **Decisions:** An Agent is a definition, and a Session is the live unit (`an-agent-is-a-definition-and-a-session`) Agent and Session; The Effect cap and tools that check their own arguments replace an approval system (`the-effect-cap-and-tools-that-check`) no approval system; An Agent's bounds are its named tools and its Effect cap, and tool output is data (`an-agent-s-bounds-are-its-named-tools`) bounds and tool output; A tool above the Effect cap is hidden from the model (`a-tool-above-the-effect-cap-is-hidden`) the cap hides tools; Only the Agent sets the Effect cap (`only-the-agent-sets-the-effect-cap`) only the Agent sets the cap; Gotato ships no machine, no command-running tool, no tool catalog and no client (`gotato-ships-no-machine-no-command`) no machine, client or catalog; An Agent profile and a task spec are registered inline or from a store (`an-agent-profile-and-a-task-spec-are`) a job only narrows its Agent.
+- **Decisions:** An Agent is a definition, and a Session is the live unit Agent and Session; The Effect cap and tools that check their own arguments replace an approval system no approval system; An Agent's bounds are its named tools and its Effect cap, and tool output is data bounds and tool output; A tool above the Effect cap is hidden from the model the cap hides tools; Only the Agent sets the Effect cap only the Agent sets the cap; Gotato ships no machine, no command-running tool, no tool catalog and no client no machine, client or catalog; An Agent profile and a task spec are registered inline or from a store a job only narrows its Agent.
 - **How it works:** [tools](specs/tools.md), [definitions](specs/profile.md), [a Session](specs/session.md).
 
 Legacy guideline: `7`.
 
 **Shaped by** (7):
 
-- An Agent is a definition, and a Session is the live unit (`an-agent-is-a-definition-and-a-session`)
-- The Effect cap and tools that check their own arguments replace an approval system (`the-effect-cap-and-tools-that-check`)
-- An Agent's bounds are its named tools and its Effect cap, and tool output is data (`an-agent-s-bounds-are-its-named-tools`)
-- A tool above the Effect cap is hidden from the model (`a-tool-above-the-effect-cap-is-hidden`)
-- Only the Agent sets the Effect cap (`only-the-agent-sets-the-effect-cap`)
-- Gotato ships no machine, no command-running tool, no tool catalog and no client (`gotato-ships-no-machine-no-command`)
-- An Agent profile and a task spec are registered inline or from a store (`an-agent-profile-and-a-task-spec-are`)
+- An Agent is a definition, and a Session is the live unit
+- The Effect cap and tools that check their own arguments replace an approval system
+- An Agent's bounds are its named tools and its Effect cap, and tool output is data
+- A tool above the Effect cap is hidden from the model
+- Only the Agent sets the Effect cap
+- Gotato ships no machine, no command-running tool, no tool catalog and no client
+- An Agent profile and a task spec are registered inline or from a store
 
 ---
 
@@ -240,18 +240,18 @@ It costs machinery that a single Instance would not need: a claim on each Sessio
 
 **Ask:** is this still right when a request reaches any Instance?
 
-- **Decisions:** No Session is bound to an instance, and many instances behave like one (`no-session-is-bound-to-an-instance-and`) no Session bound to an Instance; A warm copy is a cache with a head check, not a lock (`a-warm-copy-is-a-cache-with-a-head-check`) a warm copy is a cache; Correctness is Gotato's, routing is the infrastructure's (`correctness-is-gotato-s-routing-is-the`) no infrastructure; The store contract holds only what every store must do (`the-store-contract-holds-only-what-every`) the store contract; Each package is one layer, named for its job (`each-package-is-one-layer-named-for-its`) a host needs a definition in code.
+- **Decisions:** No Session is bound to an instance, and many instances behave like one no Session bound to an Instance; A warm copy is a cache with a head check, not a lock a warm copy is a cache; Correctness is Gotato's, routing is the infrastructure's no infrastructure; The store contract holds only what every store must do the store contract; Each package is one layer, named for its job a host needs a definition in code.
 - **How it works:** [hosting](specs/host.md), [saving](specs/store.md), [the Record](specs/record.md).
 
 Legacy guideline: `8`.
 
 **Shaped by** (5):
 
-- No Session is bound to an instance, and many instances behave like one (`no-session-is-bound-to-an-instance-and`)
-- Correctness is Gotato's, routing is the infrastructure's (`correctness-is-gotato-s-routing-is-the`)
-- A warm copy is a cache with a head check, not a lock (`a-warm-copy-is-a-cache-with-a-head-check`)
-- The store contract holds only what every store must do (`the-store-contract-holds-only-what-every`)
-- Each package is one layer, named for its job (`each-package-is-one-layer-named-for-its`)
+- No Session is bound to an instance, and many instances behave like one
+- Correctness is Gotato's, routing is the infrastructure's
+- A warm copy is a cache with a head check, not a lock
+- The store contract holds only what every store must do
+- Each package is one layer, named for its job
 
 ---
 
@@ -266,18 +266,18 @@ It costs a stored Event for each step and the discipline to count nothing outsid
 
 **Ask:** if this step goes wrong, do the Events show it, and can it be stopped?
 
-- **Decisions:** A Run is stopped through its context, and the Record is the trace (`a-run-is-stopped-through-its-context-and`) stop through the context, the Record is the trace; Events are typed values, written before they are sent, and no subscriber slows a Session (`events-are-typed-values-written-before`) typed Events, written before sent; Steer lands at a Turn boundary, Interrupt and Stop at once, and a late message starts a new Run (`steer-lands-at-a-turn-boundary-interrupt`) messages reach the writer; Every Entry is an Event, and the Record is the Session's Event log (`every-entry-is-an-event-and-the-record`) every Entry is an Event; The Context is a value built every Turn, which a team can replace and inspect (`the-context-is-a-value-built-every-turn`) the Context is a built value.
+- **Decisions:** A Run is stopped through its context, and the Record is the trace stop through the context, the Record is the trace; Events are typed values, written before they are sent, and no subscriber slows a Session typed Events, written before sent; Steer lands at a Turn boundary, Interrupt and Stop at once, and a late message starts a new Run messages reach the writer; Every Entry is an Event, and the Record is the Session's Event log every Entry is an Event; The Context is a value built every Turn, which a team can replace and inspect the Context is a built value.
 - **How it works:** [Events](specs/events.md), [a Session](specs/session.md), [the Context](specs/context.md).
 
 Legacy guideline: `9`.
 
 **Shaped by** (5):
 
-- The Context is a value built every Turn, which a team can replace and inspect (`the-context-is-a-value-built-every-turn`)
-- A Run is stopped through its context, and the Record is the trace (`a-run-is-stopped-through-its-context-and`)
-- Events are typed values, written before they are sent, and no subscriber slows a Session (`events-are-typed-values-written-before`)
-- Steer lands at a Turn boundary, Interrupt and Stop at once, and a late message starts a new Run (`steer-lands-at-a-turn-boundary-interrupt`)
-- Every Entry is an Event, and the Record is the Session's Event log (`every-entry-is-an-event-and-the-record`)
+- The Context is a value built every Turn, which a team can replace and inspect
+- A Run is stopped through its context, and the Record is the trace
+- Events are typed values, written before they are sent, and no subscriber slows a Session
+- Steer lands at a Turn boundary, Interrupt and Stop at once, and a late message starts a new Run
+- Every Entry is an Event, and the Record is the Session's Event log
 
 ---
 
@@ -296,24 +296,24 @@ It costs a contract for every Extension: each interface stays stable once it shi
 
 **Ask:** can a user replace this default without copying the code around it, and does this type hold one layer's concerns?
 
-- **Decisions:** Gotato owns the shapes, and adapters own storage and telemetry (`gotato-owns-the-shapes-and-adapters-own`) shapes and adapters; One Loop, extended at fixed stages, with a concrete type until a second one exists (`one-loop-extended-at-fixed-stages-with-a`) one Loop, extended at fixed stages; A conformance suite ships with the store contract (`a-conformance-suite-ships-with-the-store`) a conformance suite; An Agent profile and a task spec are registered inline or from a store (`an-agent-profile-and-a-task-spec-are`) profiles inline or from a store; The gateway is four layers a team can replace, over one core description of the model (`the-gateway-is-four-layers-a-team-can`) a model bridge in layers; Compaction and read-back are a fixed frame that keeps the guarantees, around parts a user can replace (`compaction-and-read-back-are-a-fixed`) compaction as a frame with parts; A value a layer owns is set only through that layer, and any other way is refused (`a-value-a-layer-owns-is-set-only-through`) a value set only through its layer, any other way refused; The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API (`the-runner-and-the-session-are-built`) parts with one job; The store contract holds only what every store must do (`the-store-contract-holds-only-what-every`) the store contract; Each package is one layer, named for its job (`each-package-is-one-layer-named-for-its`) one package per layer; A Session is opened for a TaskSpec when it is created (`a-session-is-opened-for-a-taskspec-when`) a TaskSpec Session opened at create.
+- **Decisions:** Gotato owns the shapes, and adapters own storage and telemetry shapes and adapters; One Loop, extended at fixed stages, with a concrete type until a second one exists one Loop, extended at fixed stages; A conformance suite ships with the store contract a conformance suite; An Agent profile and a task spec are registered inline or from a store profiles inline or from a store; The gateway is four layers a team can replace, over one core description of the model a model bridge in layers; Compaction and read-back are a fixed frame that keeps the guarantees, around parts a user can replace compaction as a frame with parts; A value a layer owns is set only through that layer, and any other way is refused a value set only through its layer, any other way refused; The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API parts with one job; The store contract holds only what every store must do the store contract; Each package is one layer, named for its job one package per layer; A Session is opened for a TaskSpec when it is created a TaskSpec Session opened at create.
 - **How it works:** [the map](specs/ARCHITECTURE.md), [definitions](specs/profile.md), [who may set what](specs/session.md#who-may-set-what), [a Session's parts](specs/session.md#a-session-is-built-from-parts), [a Runner's parts](specs/host.md#a-runner-is-built-from-parts), [the model bridge](../models/specs/model.md#the-model-bridge-is-four-layers), [the compaction frame](specs/compaction.md#the-frame-and-its-parts).
 
 Legacy guideline: `10`.
 
 **Shaped by** (11):
 
-- Gotato owns the shapes, and adapters own storage and telemetry (`gotato-owns-the-shapes-and-adapters-own`)
-- One Loop, extended at fixed stages, with a concrete type until a second one exists (`one-loop-extended-at-fixed-stages-with-a`)
-- A conformance suite ships with the store contract (`a-conformance-suite-ships-with-the-store`)
-- An Agent profile and a task spec are registered inline or from a store (`an-agent-profile-and-a-task-spec-are`)
-- The gateway is four layers a team can replace, over one core description of the model (`the-gateway-is-four-layers-a-team-can`)
-- Compaction and read-back are a fixed frame that keeps the guarantees, around parts a user can replace (`compaction-and-read-back-are-a-fixed`)
-- A value a layer owns is set only through that layer, and any other way is refused (`a-value-a-layer-owns-is-set-only-through`)
-- The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API (`the-runner-and-the-session-are-built`)
-- The store contract holds only what every store must do (`the-store-contract-holds-only-what-every`)
-- Each package is one layer, named for its job (`each-package-is-one-layer-named-for-its`)
-- A Session is opened for a TaskSpec when it is created (`a-session-is-opened-for-a-taskspec-when`)
+- Gotato owns the shapes, and adapters own storage and telemetry
+- One Loop, extended at fixed stages, with a concrete type until a second one exists
+- A conformance suite ships with the store contract
+- An Agent profile and a task spec are registered inline or from a store
+- The gateway is four layers a team can replace, over one core description of the model
+- Compaction and read-back are a fixed frame that keeps the guarantees, around parts a user can replace
+- A value a layer owns is set only through that layer, and any other way is refused
+- The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API
+- The store contract holds only what every store must do
+- Each package is one layer, named for its job
+- A Session is opened for a TaskSpec when it is created
 
 ---
 
@@ -328,17 +328,17 @@ It costs a wait after a crash: another Instance takes over only when the dead wr
 
 **Ask:** can two Instances write or run this Session at the same time?
 
-- **Decisions:** One writer per Session, by a claim with an epoch (`one-writer-per-session-by-a-claim-with`) one writer per Session; Instances coordinate through the store's conditional writes, with one liveness row each (`instances-coordinate-through-the-store-s`) conditional writes and liveness; Steer lands at a Turn boundary, Interrupt and Stop at once, and a late message starts a new Run (`steer-lands-at-a-turn-boundary-interrupt`) messages reach the writer; When the hash missed, the answer names the writer (`when-the-hash-missed-the-answer-names`) the answer names the writer.
+- **Decisions:** One writer per Session, by a claim with an epoch one writer per Session; Instances coordinate through the store's conditional writes, with one liveness row each conditional writes and liveness; Steer lands at a Turn boundary, Interrupt and Stop at once, and a late message starts a new Run messages reach the writer; When the hash missed, the answer names the writer the answer names the writer.
 - **How it works:** [hosting](specs/host.md), [saving](specs/store.md).
 
 Legacy guideline: `11`.
 
 **Shaped by** (4):
 
-- One writer per Session, by a claim with an epoch (`one-writer-per-session-by-a-claim-with`)
-- Steer lands at a Turn boundary, Interrupt and Stop at once, and a late message starts a new Run (`steer-lands-at-a-turn-boundary-interrupt`)
-- Instances coordinate through the store's conditional writes, with one liveness row each (`instances-coordinate-through-the-store-s`)
-- When the hash missed, the answer names the writer (`when-the-hash-missed-the-answer-names`)
+- One writer per Session, by a claim with an epoch
+- Steer lands at a Turn boundary, Interrupt and Stop at once, and a late message starts a new Run
+- Instances coordinate through the store's conditional writes, with one liveness row each
+- When the hash missed, the answer names the writer
 
 ---
 
@@ -353,12 +353,12 @@ It costs speed and surface: a change that suits Gotato may wait for a release, a
 
 **Ask:** does this change something a user depends on, and if so, does it carry a version and a before-and-after note?
 
-- **Decisions:** Gotato is a light library, tested with fake models, with a versioned contract (`gotato-is-a-light-library-tested-with`) a light library with a versioned contract; The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API (`the-runner-and-the-session-are-built`) host plumbing leaves the public API.
+- **Decisions:** Gotato is a light library, tested with fake models, with a versioned contract a light library with a versioned contract; The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API host plumbing leaves the public API.
 - **How it works:** [the map](specs/ARCHITECTURE.md), [the HTTP API](specs/http.md).
 
 Legacy guideline: `12`.
 
 **Shaped by** (2):
 
-- Gotato is a light library, tested with fake models, with a versioned contract (`gotato-is-a-light-library-tested-with`)
-- The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API (`the-runner-and-the-session-are-built`)
+- Gotato is a light library, tested with fake models, with a versioned contract
+- The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API

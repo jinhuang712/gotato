@@ -54,16 +54,16 @@ Empty conversation starter with rotating prompt line, centered floating Composer
 
 **Delivered by** (1):
 
-- 🟨 Onboarding, composer, and run control (`composer-checkpoint`)
+- 🟨 Onboarding, composer, and run control
 
 **Draws** (2):
 
-- 🟨 Composer (`composer`)
-- 🟨 Sessions and Workspaces (`sessions-and-workspaces-feature`)
+- 🟨 Composer
+- 🟨 Sessions and Workspaces
 
 **Covered by** (1):
 
-- 🟨 First start: connect a model and send the first prompt (`story-first-start-and-connect-model`)
+- 🟨 First start: connect a model and send the first prompt
 
 **Leads to** (4):
 
@@ -99,23 +99,23 @@ Centered reading column with streaming Markdown, ThinkingBlock, selection/copy, 
 
 **Delivered by** (1):
 
-- 🟨 Onboarding, composer, and run control (`composer-checkpoint`)
+- 🟨 Onboarding, composer, and run control
 
 **Draws** (6):
 
-- 🟨 Conversation (`conversation`)
-- 🟨 Streaming replies (`streaming-replies`)
-- 🟨 Selection and copy (`selection-and-copy`)
-- 🟨 Long conversations (`long-conversations`)
-- 🟨 Go back and edit (`go-back-and-edit`)
-- 🟨 Fork a conversation (`fork-a-conversation-feature`)
+- 🟨 Conversation
+- 🟨 Streaming replies
+- 🟨 Selection and copy
+- 🟨 Long conversations
+- 🟨 Go back and edit
+- 🟨 Fork a conversation
 
 **Covered by** (4):
 
-- 🟨 First start: connect a model and send the first prompt (`story-first-start-and-connect-model`)
-- 🟨 Everyday coding: attach files, steer, interrupt, or rewind a Run (`story-daily-coding-and-run-control`)
-- 🟨 Many tasks at once: organize folders, switch Workspaces, and search history (`story-multi-session-and-search`)
-- ⬜ Launch a quick isolated Session for a side question (`story-quick-side-question`)
+- 🟨 First start: connect a model and send the first prompt
+- 🟨 Everyday coding: attach files, steer, interrupt, or rewind a Run
+- 🟨 Many tasks at once: organize folders, switch Workspaces, and search history
+- ⬜ Launch a quick isolated Session for a side question
 
 **Leads to** (6):
 
@@ -153,14 +153,14 @@ IME-safe multi-line composer with attachment strip, model/effort selectors, and 
 
 **Draws** (4):
 
-- 🟨 Composer (`composer`)
-- 🟨 Input methods (`input-methods`)
-- 🟨 Several lines (`several-lines`)
-- 🟨 Paste an image or a file (`paste-an-image-or-a-file`)
+- 🟨 Composer
+- 🟨 Input methods
+- 🟨 Several lines
+- 🟨 Paste an image or a file
 
 **Covered by** (1):
 
-- 🟨 Everyday coding: attach files, steer, interrupt, or rewind a Run (`story-daily-coding-and-run-control`)
+- 🟨 Everyday coding: attach files, steer, interrupt, or rewind a Run
 
 **Used in** (3):
 
@@ -192,16 +192,16 @@ Implemented in `apps/desktop/window/{icons,compact_size,dock,signin,stream,queue
 
 **Shaped by** (1):
 
-- Tips and notices use monochrome 16pt stroke icons (`tips-and-notices-use-monochrome-16pt`)
+- Tips and notices use monochrome 16pt stroke icons
 
 **Draws** (2):
 
-- 🟨 Streaming replies (`streaming-replies`)
-- 🟨 Compactions (`compactions`)
+- 🟨 Streaming replies
+- 🟨 Compactions
 
 **Covered by** (1):
 
-- 🟨 Inspect what the model sees: context parts, compactions, cost, cache, and speed (`story-inspect-context-cost-and-speed`)
+- 🟨 Inspect what the model sees: context parts, compactions, cost, cache, and speed
 
 **Used in** (2):
 
@@ -221,12 +221,12 @@ Context menus with single-key shortcuts across rows, messages, queues, tool call
 
 **Draws** (2):
 
-- 🟨 Selection and copy (`selection-and-copy`)
-- ✅ Session list (`session-list`)
+- 🟨 Selection and copy
+- ✅ Session list
 
 **Covered by** (1):
 
-- 🟨 Many tasks at once: organize folders, switch Workspaces, and search history (`story-multi-session-and-search`)
+- 🟨 Many tasks at once: organize folders, switch Workspaces, and search history
 
 **Used in** (2):
 
@@ -246,8 +246,8 @@ Inline popovers for models, efforts, send mode, folder/workspace place picker, a
 
 **Draws** (2):
 
-- 🟨 Model and provider (`model-and-provider`)
-- 🟨 Composer (`composer`)
+- 🟨 Model and provider
+- 🟨 Composer
 
 **Used in** (3):
 
@@ -287,23 +287,23 @@ In-flight Run view with pulsing tool call lines, ProgressCard, QueueBar, and liv
 
 **Delivered by** (1):
 
-- 🟨 Onboarding, composer, and run control (`composer-checkpoint`)
+- 🟨 Onboarding, composer, and run control
 
 **Draws** (7):
 
-- 🟨 Tool calls (`tool-calls`)
-- 🟨 Control a Run in flight (`control-a-run-in-flight`)
-- 🟨 Steer (`steer-feature`)
-- 🟨 Interrupt (`interrupt-feature`)
-- 🟨 Stop (`stop-feature`)
-- 🟨 FollowUp (Queue) (`followup-queue`)
-- 🟨 Live progress (`live-progress`)
+- 🟨 Tool calls
+- 🟨 Control a Run in flight
+- 🟨 Steer
+- 🟨 Interrupt
+- 🟨 Stop
+- 🟨 FollowUp (Queue)
+- 🟨 Live progress
 
 **Covered by** (3):
 
-- 🟨 First start: connect a model and send the first prompt (`story-first-start-and-connect-model`)
-- 🟨 Everyday coding: attach files, steer, interrupt, or rewind a Run (`story-daily-coding-and-run-control`)
-- 🟨 Close or upgrade the window mid-Run and reattach without losing state (`story-detach-reattach-long-run`)
+- 🟨 First start: connect a model and send the first prompt
+- 🟨 Everyday coding: attach files, steer, interrupt, or rewind a Run
+- 🟨 Close or upgrade the window mid-Run and reattach without losing state
 
 **Leads to** (3):
 
@@ -335,11 +335,11 @@ Compact icon-led tool call row unfolding into full output or spilled result page
 
 **Draws** (1):
 
-- 🟨 Tool calls (`tool-calls`)
+- 🟨 Tool calls
 
 **Covered by** (1):
 
-- 🟨 Everyday coding: attach files, steer, interrupt, or rewind a Run (`story-daily-coding-and-run-control`)
+- 🟨 Everyday coding: attach files, steer, interrupt, or rewind a Run
 
 **Used in** (2):
 
@@ -359,11 +359,11 @@ Agent-reported checklist floating above Composer or docked inside the Overview s
 
 **Draws** (1):
 
-- 🟨 Live progress (`live-progress`)
+- 🟨 Live progress
 
 **Covered by** (1):
 
-- 🟨 Everyday coding: attach files, steer, interrupt, or rewind a Run (`story-daily-coding-and-run-control`)
+- 🟨 Everyday coding: attach files, steer, interrupt, or rewind a Run
 
 **Used in** (1):
 
@@ -382,12 +382,12 @@ Queued Steer/FollowUp bar with hover Edit/Remove and in-flight SendModeMenu.
 
 **Draws** (2):
 
-- 🟨 Control a Run in flight (`control-a-run-in-flight`)
-- 🟨 FollowUp (Queue) (`followup-queue`)
+- 🟨 Control a Run in flight
+- 🟨 FollowUp (Queue)
 
 **Covered by** (1):
 
-- 🟨 Everyday coding: attach files, steer, interrupt, or rewind a Run (`story-daily-coding-and-run-control`)
+- 🟨 Everyday coding: attach files, steer, interrupt, or rewind a Run
 
 **Used in** (1):
 
@@ -452,23 +452,23 @@ Three-pane workbench: grouped/pinned Session sidebar, centered conversation stre
 
 **Delivered by** (1):
 
-- 🟨 Sessions, workspaces, and inspection (`sessions-and-folders`)
+- 🟨 Sessions, workspaces, and inspection
 
 **Draws** (5):
 
-- ✅ Session list (`session-list`)
-- 🟨 Workspaces in the window (`workspaces-in-the-window`)
-- 🟨 Search in the window (`search-in-the-window`)
-- 🟨 Usage and cost (`usage-and-cost`)
-- 🟨 Session overview and progress (`session-overview-and-progress`)
+- ✅ Session list
+- 🟨 Workspaces in the window
+- 🟨 Search in the window
+- 🟨 Usage and cost
+- 🟨 Session overview and progress
 
 **Covered by** (5):
 
-- 🟨 Many tasks at once: organize folders, switch Workspaces, and search history (`story-multi-session-and-search`)
-- 🟨 Inspect what the model sees: context parts, compactions, cost, cache, and speed (`story-inspect-context-cost-and-speed`)
-- 🟨 Connect MCP servers and tweak appearance without restarting active Runs (`story-configure-mcp-and-hot-reload`)
-- 🟨 Close or upgrade the window mid-Run and reattach without losing state (`story-detach-reattach-long-run`)
-- ⬜ Launch a quick isolated Session for a side question (`story-quick-side-question`)
+- 🟨 Many tasks at once: organize folders, switch Workspaces, and search history
+- 🟨 Inspect what the model sees: context parts, compactions, cost, cache, and speed
+- 🟨 Connect MCP servers and tweak appearance without restarting active Runs
+- 🟨 Close or upgrade the window mid-Run and reattach without losing state
+- ⬜ Launch a quick isolated Session for a side question
 
 **Leads to** (5):
 
@@ -519,12 +519,12 @@ Independent `Speed` card in the right Overview sidebar showing output throughput
 
 **Draws** (2):
 
-- 🟨 Usage and cost (`usage-and-cost`)
-- 🟨 Session overview and progress (`session-overview-and-progress`)
+- 🟨 Usage and cost
+- 🟨 Session overview and progress
 
 **Covered by** (1):
 
-- 🟨 Inspect what the model sees: context parts, compactions, cost, cache, and speed (`story-inspect-context-cost-and-speed`)
+- 🟨 Inspect what the model sees: context parts, compactions, cost, cache, and speed
 
 <a id="state-client-daemon"></a>
 ### 4.2 State: Client-Daemon lifecycle
@@ -539,7 +539,7 @@ State machine for local Daemon auto-spawn, SSE reattach, upgrade drain, and idle
 
 **Covered by** (1):
 
-- 🟨 Close or upgrade the window mid-Run and reattach without losing state (`story-detach-reattach-long-run`)
+- 🟨 Close or upgrade the window mid-Run and reattach without losing state
 
 <a id="state-session-lifecycle"></a>
 ### 4.3 State: Session lifecycle and Set Aside
@@ -554,7 +554,7 @@ State machine for Session residency, automatic Set Aside, and lazy disk reload.
 
 **Covered by** (1):
 
-- 🟨 Close or upgrade the window mid-Run and reattach without losing state (`story-detach-reattach-long-run`)
+- 🟨 Close or upgrade the window mid-Run and reattach without losing state
 
 ---
 
@@ -571,15 +571,15 @@ Lightweight Command-K launcher for an isolated side Session (post-v0.1.0).
 
 **Delivered by** (1):
 
-- ⬜ Post-v0.1.0 UX: references, quotes, quick session, and rich views (`references-and-quotes-checkpoint`)
+- ⬜ Post-v0.1.0 UX: references, quotes, quick session, and rich views
 
 **Draws** (1):
 
-- ⬜ A quick Session for a small job (`a-quick-session-for-a-small-job`)
+- ⬜ A quick Session for a small job
 
 **Covered by** (1):
 
-- ⬜ Launch a quick isolated Session for a side question (`story-quick-side-question`)
+- ⬜ Launch a quick isolated Session for a side question
 
 **Leads to** (2):
 
@@ -619,17 +619,17 @@ App icon and brand mark compared alongside **Calm**'s 5×5 flat geometric gramma
 
 **Delivered by** (1):
 
-- 🟨 Settings and window polish (`settings`)
+- 🟨 Settings and window polish
 
 **Draws** (2):
 
-- 🟨 Configuration (`configuration-feature`)
-- 🟨 Settings view (`settings-view`)
+- 🟨 Configuration
+- 🟨 Settings view
 
 **Covered by** (2):
 
-- 🟨 First start: connect a model and send the first prompt (`story-first-start-and-connect-model`)
-- 🟨 Connect MCP servers and tweak appearance without restarting active Runs (`story-configure-mcp-and-hot-reload`)
+- 🟨 First start: connect a model and send the first prompt
+- 🟨 Connect MCP servers and tweak appearance without restarting active Runs
 
 **Leads to** (3):
 
@@ -661,11 +661,11 @@ Providers and models page with catalog discovery, API key/sign-in setup, compact
 
 **Draws** (1):
 
-- 🟨 Settings view (`settings-view`)
+- 🟨 Settings view
 
 **Covered by** (1):
 
-- 🟨 First start: connect a model and send the first prompt (`story-first-start-and-connect-model`)
+- 🟨 First start: connect a model and send the first prompt
 
 <a id="screen-settings-mcp"></a>
 ### 6.2 Settings: MCP servers
@@ -680,12 +680,12 @@ Pooled MCP server status, per-server context footprint, and hot-swappable toggle
 
 **Draws** (2):
 
-- 🟨 MCP servers (`mcp-servers`)
-- 🟨 Settings view (`settings-view`)
+- 🟨 MCP servers
+- 🟨 Settings view
 
 **Covered by** (1):
 
-- 🟨 Connect MCP servers and tweak appearance without restarting active Runs (`story-configure-mcp-and-hot-reload`)
+- 🟨 Connect MCP servers and tweak appearance without restarting active Runs
 
 <a id="screen-settings-appearance"></a>
 ### 6.3 Settings: Appearance and keymap
@@ -700,11 +700,11 @@ Theme, zoom/text controls, and keyboard shortcut reference.
 
 **Draws** (1):
 
-- 🟨 Settings view (`settings-view`)
+- 🟨 Settings view
 
 **Covered by** (1):
 
-- 🟨 Connect MCP servers and tweak appearance without restarting active Runs (`story-configure-mcp-and-hot-reload`)
+- 🟨 Connect MCP servers and tweak appearance without restarting active Runs
 
 <a id="screen-settings-skills"></a>
 ### 6.4 Settings: Skills (v0.1.+)
@@ -756,11 +756,11 @@ State machine for zero-restart RCU snapshot swaps applied cleanly on next Run.
 
 **Draws** (1):
 
-- ✅ RCU hot reload at the next Run (`rcu-hot-reload-at-the-next-run`)
+- ✅ RCU hot reload at the next Run
 
 **Covered by** (1):
 
-- 🟨 Connect MCP servers and tweak appearance without restarting active Runs (`story-configure-mcp-and-hot-reload`)
+- 🟨 Connect MCP servers and tweak appearance without restarting active Runs
 
 ---
 
@@ -788,17 +788,17 @@ Detailed Context Profile view (`S7`, `⇧⌘I`) showing the 5-part window stack 
 
 **Delivered by** (1):
 
-- 🟨 Sessions, workspaces, and inspection (`sessions-and-folders`)
+- 🟨 Sessions, workspaces, and inspection
 
 **Draws** (3):
 
-- 🟨 What a request holds (`what-a-request-holds`)
-- 🟨 Compactions (`compactions`)
-- 🟨 Usage and cost (`usage-and-cost`)
+- 🟨 What a request holds
+- 🟨 Compactions
+- 🟨 Usage and cost
 
 **Covered by** (1):
 
-- 🟨 Inspect what the model sees: context parts, compactions, cost, cache, and speed (`story-inspect-context-cost-and-speed`)
+- 🟨 Inspect what the model sees: context parts, compactions, cost, cache, and speed
 
 **Leads to** (2):
 

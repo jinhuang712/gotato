@@ -29,23 +29,23 @@ It costs running and managing a local client–daemon transport even when a sing
 **Ask:** If a Client crashes, closes, or upgrades right now, do active Runs keep going uninterrupted and reattach cleanly?
 
 - **Stance:** [1. Is a harness an app or a service cluster?](PHILOSOPHY.md#1-is-a-harness-an-app-or-a-service-cluster)
-- **Decisions:** A headless command and no terminal UI (`a-headless-command-and-no-terminal-ui`) headless runner and no TUI; One Go module until someone outside imports the harness (`one-go-module-until-someone-outside`) one Go module; Client–Daemon separation with single-binary self-spawn (`client-daemon-separation-with-single`) client–daemon separation and self-spawn.
+- **Decisions:** A headless command and no terminal UI headless runner and no TUI; One Go module until someone outside imports the harness one Go module; Client–Daemon separation with single-binary self-spawn client–daemon separation and self-spawn.
 - **How it works:** [ARCHITECTURE.md](specs/ARCHITECTURE.md).
 
 Legacy guideline: `1`.
 
 **Shaped by** (3):
 
-- A headless command and no terminal UI (`a-headless-command-and-no-terminal-ui`)
-- One Go module until someone outside imports the harness (`one-go-module-until-someone-outside`)
-- Client–Daemon separation with single-binary self-spawn (`client-daemon-separation-with-single`)
+- A headless command and no terminal UI
+- One Go module until someone outside imports the harness
+- Client–Daemon separation with single-binary self-spawn
 
 **Checked by** (4):
 
-- A headless run finishes a task from one command (`a-headless-run-finishes-a-task-from-one`)
-- The harness imports no window (`the-harness-imports-no-window`)
-- A Client reaches the harness through its routes alone (`a-client-reaches-the-harness-through-its`)
-- Memory of a headless run against agent CLIs (`memory-of-a-headless-run-against-agent`)
+- A headless run finishes a task from one command
+- The harness imports no window
+- A Client reaches the harness through its routes alone
+- Memory of a headless run against agent CLIs
 
 ---
 
@@ -61,18 +61,18 @@ It costs one Turn of latency when edits occur mid-Run, and changing prefixes bet
 **Ask:** Can editing a file on disk alter an active Run's prefix or pull an MCP connection out from under a running tool call?
 
 - **Stance:** [2. Who manages memory, configuration, and lifecycle?](PHILOSOPHY.md#2-who-manages-memory-configuration-and-lifecycle)
-- **Decisions:** Microservice-cluster harness with RCU registry and shared layers (`microservice-cluster-harness-with-rcu`) RCU registry and snapshot draining.
+- **Decisions:** Microservice-cluster harness with RCU registry and shared layers RCU registry and snapshot draining.
 - **How it works:** [ARCHITECTURE.md](specs/ARCHITECTURE.md#rcu-hot-reload-state-model-and-crash-recovery).
 
 Legacy guideline: `2`.
 
 **Shaped by** (1):
 
-- Microservice-cluster harness with RCU registry and shared layers (`microservice-cluster-harness-with-rcu`)
+- Microservice-cluster harness with RCU registry and shared layers
 
 **Checked by** (1):
 
-- A changed configuration counts at the next Run (`a-changed-configuration-counts-at-the`)
+- A changed configuration counts at the next Run
 
 ---
 
@@ -88,19 +88,19 @@ It costs running old code until its last Run ends, and handing post-crash inspec
 **Ask:** Does every active Run finish across an upgrade, and is each one a kill cut recorded with an explicit honest interruption?
 
 - **Stance:** [3. What belongs to code, and what belongs to the model?](PHILOSOPHY.md#3-what-belongs-to-code-and-what-belongs-to-the-model)
-- **Decisions:** Client–Daemon separation with single-binary self-spawn (`client-daemon-separation-with-single`) zero-downtime upgrade; Microservice-cluster harness with RCU registry and shared layers (`microservice-cluster-harness-with-rcu`) crash recovery boundary.
+- **Decisions:** Client–Daemon separation with single-binary self-spawn zero-downtime upgrade; Microservice-cluster harness with RCU registry and shared layers crash recovery boundary.
 - **How it works:** [ARCHITECTURE.md](specs/ARCHITECTURE.md#daemon-lifecycle-upgrades-and-thermodynamics).
 
 Legacy guideline: `3`.
 
 **Shaped by** (2):
 
-- Client–Daemon separation with single-binary self-spawn (`client-daemon-separation-with-single`)
-- Microservice-cluster harness with RCU registry and shared layers (`microservice-cluster-harness-with-rcu`)
+- Client–Daemon separation with single-binary self-spawn
+- Microservice-cluster harness with RCU registry and shared layers
 
 **Checked by** (1):
 
-- A detached, upgraded, or crashed Session recovers cleanly (`a-detached-upgraded-or-crashed-session`)
+- A detached, upgraded, or crashed Session recovers cleanly
 
 ---
 
@@ -116,19 +116,19 @@ It costs shared fate inside one Daemon process and strict discipline to avoid po
 **Ask:** Does starting another Session or sub-agent reuse the shared sandbox, shared MCP pool, and shared orchestration layer without spawning processes?
 
 - **Stance:** [1. Is a harness an app or a service cluster?](PHILOSOPHY.md#1-is-a-harness-an-app-or-a-service-cluster)
-- **Decisions:** Microservice-cluster harness with RCU registry and shared layers (`microservice-cluster-harness-with-rcu`) microservice-cluster harness and shared layers.
+- **Decisions:** Microservice-cluster harness with RCU registry and shared layers microservice-cluster harness and shared layers.
 - **How it works:** [ARCHITECTURE.md](specs/ARCHITECTURE.md#ownership-split-and-logical-services).
 
 Legacy guideline: `4`.
 
 **Shaped by** (1):
 
-- Microservice-cluster harness with RCU registry and shared layers (`microservice-cluster-harness-with-rcu`)
+- Microservice-cluster harness with RCU registry and shared layers
 
 **Checked by** (2):
 
-- One more Session starts no process (`one-more-session-starts-no-process`)
-- Memory for one more Session (`memory-for-one-more-session`)
+- One more Session starts no process
+- Memory for one more Session
 
 ---
 
@@ -144,14 +144,14 @@ It costs semantic steps sparser than fixed code templates when an Agent emits no
 **Ask:** Are we asking the model to track a fact or call a wrapper that code or a shell command can already observe directly?
 
 - **Stance:** [3. What belongs to code, and what belongs to the model?](PHILOSOPHY.md#3-what-belongs-to-code-and-what-belongs-to-the-model); [4. Who stands between the Agent and a tool?](PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)
-- **Decisions:** Microservice-cluster harness with RCU registry and shared layers (`microservice-cluster-harness-with-rcu`) state split and minimal built-in tools.
+- **Decisions:** Microservice-cluster harness with RCU registry and shared layers state split and minimal built-in tools.
 - **How it works:** [ARCHITECTURE.md](specs/ARCHITECTURE.md#rcu-hot-reload-state-model-and-crash-recovery).
 
 Legacy guideline: `5`.
 
 **Shaped by** (1):
 
-- Microservice-cluster harness with RCU registry and shared layers (`microservice-cluster-harness-with-rcu`)
+- Microservice-cluster harness with RCU registry and shared layers
 
 ---
 
@@ -167,19 +167,19 @@ It costs manual memory-flush buttons, trusting timeout thresholds and lease acco
 **Ask:** Can idle Sessions evict completely from memory and an idle Daemon exit without asking the user to archive anything?
 
 - **Stance:** [2. Who manages memory, configuration, and lifecycle?](PHILOSOPHY.md#2-who-manages-memory-configuration-and-lifecycle)
-- **Decisions:** Client–Daemon separation with single-binary self-spawn (`client-daemon-separation-with-single`) idle eviction and lease-based daemon exit.
+- **Decisions:** Client–Daemon separation with single-binary self-spawn idle eviction and lease-based daemon exit.
 - **How it works:** [ARCHITECTURE.md](specs/ARCHITECTURE.md#daemon-lifecycle-upgrades-and-thermodynamics).
 
 Legacy guideline: `6`.
 
 **Shaped by** (1):
 
-- Client–Daemon separation with single-binary self-spawn (`client-daemon-separation-with-single`)
+- Client–Daemon separation with single-binary self-spawn
 
 **Checked by** (2):
 
-- An idle Session leaves memory and comes back whole (`an-idle-session-leaves-memory-and-comes`)
-- Memory against desktop agent apps (`memory-against-desktop-agent-apps`)
+- An idle Session leaves memory and comes back whole
+- Memory against desktop agent apps
 
 ---
 
@@ -195,16 +195,16 @@ It costs keeping cross-cutting abstractions honest instead of taking shortcuts a
 **Ask:** Does this belong to the harness over Runtime's public API, without adding application roles or the assumptions of one deployment to Runtime?
 
 - **Stance:** [6. Why stay outside the runtime library?](PHILOSOPHY.md#6-why-stay-outside-the-runtime-library)
-- **Decisions:** The desktop app and harness live in the Gotato monorepo (`the-desktop-app-and-harness-live-in-the`) monorepo module boundary; Tiered evaluation pipeline at the repository root (`tiered-evaluation-pipeline-at-the`) standalone root evaluation module.
+- **Decisions:** The desktop app and harness live in the Gotato monorepo monorepo module boundary; Tiered evaluation pipeline at the repository root standalone root evaluation module.
 - **How it works:** [ARCHITECTURE.md](specs/ARCHITECTURE.md#import-boundaries).
 
 Legacy guideline: `7`.
 
 **Shaped by** (2):
 
-- The desktop app and harness live in the Gotato monorepo (`the-desktop-app-and-harness-live-in-the`)
-- Tiered evaluation pipeline at the repository root (`tiered-evaluation-pipeline-at-the`)
+- The desktop app and harness live in the Gotato monorepo
+- Tiered evaluation pipeline at the repository root
 
 **Checked by** (1):
 
-- Public API of the runtime only (`public-api-of-the-runtime-only`)
+- Public API of the runtime only

@@ -29,7 +29,7 @@ RuntimeError
 └─────────────────────────────────────────────────────┘
 ```
 
-The codes are two lists: `models.ErrorCodes()` lists the core's, and `host.ErrorCodes()` the five only a Runner makes (The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API (`the-runner-and-the-session-are-built`)). `NotRun` and `Retryable` are separate on purpose. A 404 did not run, yet it fails the same everywhere, so it is not worth sending again. A transient model failure did run, so it is retryable but not safe to send to another Instance blindly.
+The codes are two lists: `models.ErrorCodes()` lists the core's, and `host.ErrorCodes()` the five only a Runner makes (The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API). `NotRun` and `Retryable` are separate on purpose. A 404 did not run, yet it fails the same everywhere, so it is not worth sending again. A transient model failure did run, so it is retryable but not safe to send to another Instance blindly.
 
 <a id="runtime-spec-errors-where-the-answers"></a>
 ## Where the answers come from
@@ -159,4 +159,4 @@ The rule has one door: an error is public only if its maker says so by implement
 <a id="runtime-spec-errors-see-also"></a>
 ## See also
 
-[ARCHITECTURE.md](ARCHITECTURE.md), the guideline [A failure stays local](../DESIGNS.md#a-failure-stays-local), Runs (`runs`) and Status codes and errors (`status-codes-and-errors`), and decisions The runtime sets whether an error ran and whether a retry may succeed (`the-runtime-sets-whether-an-error-ran`), When the hash missed, the answer names the writer (`when-the-hash-missed-the-answer-names`), A limit guards a real failure, and sizes follow the model's window (`a-limit-guards-a-real-failure-and-sizes`) and The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API (`the-runner-and-the-session-are-built`).
+[ARCHITECTURE.md](ARCHITECTURE.md), the guideline [A failure stays local](../DESIGNS.md#a-failure-stays-local), Runs and Status codes and errors, and decisions The runtime sets whether an error ran and whether a retry may succeed, When the hash missed, the answer names the writer, A limit guards a real failure, and sizes follow the model's window and The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API.

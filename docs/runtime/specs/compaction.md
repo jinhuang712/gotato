@@ -97,7 +97,7 @@ The frame keeps four rules, whatever a part returns.
 | Writes | One batch per `SegmentStore` call. A part that fails, panics or breaks a rule drops the compaction (`compaction_failed` with the cause `extension_failure`, nothing written) and never the Run. A part gets copies of its arguments. |
 | The prefix stays | No Segment is dropped or moved. The frame moves the cut forward to a Turn boundary, so a tool call keeps its result, and, mid-Run, back to keep the Run's last Turn. A merge replaces two or more of the first Segments. |
 | Segments are written once and stay readable | The frame stamps the numbers and the Message IDs, and appends the Recap escaped. It refuses a Segment whose text holds a tag, a Message that is not a plain user or assistant Message, and a ref that names nothing the Segment closed. |
-| Per Turn | A Turn compacts at most once. A Run still past the ceiling after its compaction ends `limit_exceeded` (A limit guards a real failure, and sizes follow the model's window (`a-limit-guards-a-real-failure-and-sizes`)). |
+| Per Turn | A Turn compacts at most once. A Run still past the ceiling after its compaction ends `limit_exceeded` (A limit guards a real failure, and sizes follow the model's window). |
 
 The frame does what a mistake would turn into lost history or a cold cache: the write, the numbers, the escaping, the cut at a Turn boundary. A part does what a team has a view on: when, where, what to say.
 
@@ -179,7 +179,7 @@ An overflow is the provider saying no, so it can happen below the ceiling when t
 
 The ceiling is the model's window less a reserve, unless the Agent sets its own. A negative ceiling turns the size trigger off, and with no window and no ceiling only an overflow compacts.
 
-A Session's size is the provider's count of its last request, and what came after the last reply at the rate of that count, at most a token a byte. When a compaction closes or merges Segments, the Checkpoint records the provider's rate (`Compaction.TokenRate`, when measured or inherited); after a compaction clears the kept Messages' counts, or when checking post-compaction ceiling or Turn-1 segment budgets before a new count arrives, estimates scale by that saved rate instead of falling back to 4 bytes a token unless no rate has been measured yet. A compaction counts the kept tail and the Segments' budget at the provider's rate too, taken between the first and the last count since the Checkpoint, so 20K tokens are 20K as the provider counts them (The estimate sizes what the model reads, and the provider's count sizes the rest (`the-estimate-sizes-what-the-model-reads`)).
+A Session's size is the provider's count of its last request, and what came after the last reply at the rate of that count, at most a token a byte. When a compaction closes or merges Segments, the Checkpoint records the provider's rate (`Compaction.TokenRate`, when measured or inherited); after a compaction clears the kept Messages' counts, or when checking post-compaction ceiling or Turn-1 segment budgets before a new count arrives, estimates scale by that saved rate instead of falling back to 4 bytes a token unless no rate has been measured yet. A compaction counts the kept tail and the Segments' budget at the provider's rate too, taken between the first and the last count since the Checkpoint, so 20K tokens are 20K as the provider counts them (The estimate sizes what the model reads, and the provider's count sizes the rest).
 
 The soft ceiling is a size that costs more and does not fail: the Agent's own, else the model's price tier (`ModelFacts.PriceTierTokens`), else 400K tokens where the ceiling is higher. A Run that grows past it goes on, so no work is cut short, and the Session compacts as soon as the Run ends, on the host's warm copy, while nobody waits for it. A message that arrives meanwhile cancels that compaction and is served first, and its Run compacts before its first call instead, as does a Session with no warm copy or with the idle compaction off.
 
@@ -189,7 +189,7 @@ The soft ceiling is a size that costs more and does not fail: the Agent's own, e
                              └ Run 2 starts ─ compacts ┴ the same Recap ─ first call
 ```
 
-The Recap call outlives the canceled compaction, so Run 2 waits only for the rest of it. The host hands it over only when the writer was shown all that Run 2 closes and the Session has not gone back since, and ends it when no compaction is due any more. A Stop ends Run 2 at once, and the compaction after it takes the same Recap (Past the soft ceiling, a Session compacts when its Run ends (`past-the-soft-ceiling-a-session-compacts`)).
+The Recap call outlives the canceled compaction, so Run 2 waits only for the rest of it. The host hands it over only when the writer was shown all that Run 2 closes and the Session has not gone back since, and ends it when no compaction is due any more. A Stop ends Run 2 at once, and the compaction after it takes the same Recap (Past the soft ceiling, a Session compacts when its Run ends).
 
 The Segments' budget comes from the lower of the two lines, so the Segments alone never keep the Context past it:
 
@@ -199,7 +199,7 @@ The Segments' budget comes from the lower of the two lines, so the Segments alon
  one    = budget / 2                                          a Segment's own
 ```
 
-However often a Session compacts, seven eighths of the room stay for its work (A Segment is sized from the room a compaction leaves (`a-segment-is-sized-from-the-room-a`)).
+However often a Session compacts, seven eighths of the room stay for its work (A Segment is sized from the room a compaction leaves).
 
 An idle compaction runs on the warm Session's own timer, outside any Run, and a message that arrives cancels it. Its time comes from two clocks, how long the host keeps the Session warm (`TTL`) and how long the provider keeps the cache (`retention`). A host that sets no `TTL` follows the cache:
 
@@ -241,4 +241,4 @@ The ceiling is a hard line and not a cost knob; the soft ceiling is the line for
 <a id="runtime-spec-compaction-see-also"></a>
 ## See also
 
-[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [A request only grows at its end](../DESIGNS.md#a-request-only-grows-at-its-end) and [The Context is a bounded view](../DESIGNS.md#the-context-is-a-bounded-view), Compaction (`compaction`), and decisions Compaction closes what came since the last Checkpoint into a Segment, and never rewrites a Segment (`compaction-closes-what-came-since-the`), Code builds a Segment, and the Agent's own model writes only the Recap (`code-builds-a-segment-and-the-agent-s`), A Segment is written once, and a Checkpoint points to it (`a-segment-is-written-once-and-a`), A limit guards a real failure, and sizes follow the model's window (`a-limit-guards-a-real-failure-and-sizes`), Compaction moves content out of the Context and never makes it unreadable (`compaction-moves-content-out-of-the`), Compaction and read-back are a fixed frame that keeps the guarantees, around parts a user can replace (`compaction-and-read-back-are-a-fixed`), Past the soft ceiling, a Session compacts when its Run ends (`past-the-soft-ceiling-a-session-compacts`) and The estimate sizes what the model reads, and the provider's count sizes the rest (`the-estimate-sizes-what-the-model-reads`).
+[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [A request only grows at its end](../DESIGNS.md#a-request-only-grows-at-its-end) and [The Context is a bounded view](../DESIGNS.md#the-context-is-a-bounded-view), Compaction, and decisions Compaction closes what came since the last Checkpoint into a Segment, and never rewrites a Segment, Code builds a Segment, and the Agent's own model writes only the Recap, A Segment is written once, and a Checkpoint points to it, A limit guards a real failure, and sizes follow the model's window, Compaction moves content out of the Context and never makes it unreadable, Compaction and read-back are a fixed frame that keeps the guarantees, around parts a user can replace, Past the soft ceiling, a Session compacts when its Run ends and The estimate sizes what the model reads, and the provider's count sizes the rest.

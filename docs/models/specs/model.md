@@ -31,7 +31,7 @@ The Session starts a call, reads events until `done`, and always closes the stre
 
 The reply is a Message put together event by event, and each delta is also sent on as an Event. A stream that ends with no `done`, a tool call with no ID, or an event of an unknown kind is a protocol failure, never a finished answer. A reply that grows past the Message limit is stopped while it streams.
 
-A delta carries the phase its provider gave it, `commentary` or `answer`, and so does the Part it ends up in (Commentary and answer (`commentary-and-answer`)). A phase that is worked out, because a tool call followed or none did, is `Message.PhaseOf` and is never stored, so only what a provider said goes back to it. Anthropic's notes are Parts of reasoning with the phase `commentary`, since the provider takes them back as the thinking blocks they came in.
+A delta carries the phase its provider gave it, `commentary` or `answer`, and so does the Part it ends up in (Commentary and answer). A phase that is worked out, because a tool call followed or none did, is `Message.PhaseOf` and is never stored, so only what a provider said goes back to it. Anthropic's notes are Parts of reasoning with the phase `commentary`, since the provider takes them back as the thinking blocks they came in.
 
 <a id="models-spec-model-a-model-is-described"></a>
 ## A model is described once
@@ -110,7 +110,7 @@ The table shows how the facts steer a shipped wire, and where each wire puts an 
 <a id="models-spec-model-the-connection"></a>
 ### The connection
 
-`Connection` says where to send the request and as whom, whatever wire is spoken over it. Its `Endpoint` is the complete URL, path included, so the bridge keeps no table of providers' addresses. Its headers go under the wire's own, so none can replace the credential. Any other authentication, a signed request or a token that expires, goes in the HTTP client's `RoundTripper`, as for MCP (decision A caller's identity, credential and quota belong to the service around Gotato (`a-caller-s-identity-credential-and-quota`)).
+`Connection` says where to send the request and as whom, whatever wire is spoken over it. Its `Endpoint` is the complete URL, path included, so the bridge keeps no table of providers' addresses. Its headers go under the wire's own, so none can replace the credential. Any other authentication, a signed request or a token that expires, goes in the HTTP client's `RoundTripper`, as for MCP (decision A caller's identity, credential and quota belong to the service around Gotato).
 
 <a id="models-spec-model-the-retry-and-the"></a>
 ### The retry and the meaning of an error
@@ -186,4 +186,4 @@ The model bridge answers two questions by method, and the core reads only those.
 <a id="models-spec-model-see-also"></a>
 ## See also
 
-[../../runtime/specs/ARCHITECTURE.md](../../runtime/specs/ARCHITECTURE.md), the guidelines [A failure stays local](../../runtime/DESIGNS.md#a-failure-stays-local), [Stay inside the boundary](../../runtime/DESIGNS.md#stay-inside-the-boundary) and [Each layer does one job, and each default can be replaced](../../runtime/DESIGNS.md#each-layer-does-one-job-and-each-default), Model (`model`), and decisions A provider is configuration, and Gotato implements each wire API once (`a-provider-is-configuration-and-gotato`), A caller's identity, credential and quota belong to the service around Gotato (`a-caller-s-identity-credential-and-quota`), Reasoning goes back for the current Round where the provider allows it (`reasoning-goes-back-for-the-decision`), The runtime sets whether an error ran and whether a retry may succeed (`the-runtime-sets-whether-an-error-ran`) and The gateway is four layers a team can replace, over one core description of the model (`the-gateway-is-four-layers-a-team-can`).
+[../../runtime/specs/ARCHITECTURE.md](../../runtime/specs/ARCHITECTURE.md), the guidelines [A failure stays local](../../runtime/DESIGNS.md#a-failure-stays-local), [Stay inside the boundary](../../runtime/DESIGNS.md#stay-inside-the-boundary) and [Each layer does one job, and each default can be replaced](../../runtime/DESIGNS.md#each-layer-does-one-job-and-each-default), Model, and decisions A provider is configuration, and Gotato implements each wire API once, A caller's identity, credential and quota belong to the service around Gotato, Reasoning goes back for the current Round where the provider allows it, The runtime sets whether an error ran and whether a retry may succeed and The gateway is four layers a team can replace, over one core description of the model.

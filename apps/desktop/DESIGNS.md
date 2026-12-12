@@ -24,24 +24,24 @@ It costs owning every rich-text layout, code block, selection range, and Chinese
 **Ask:** Does this compile in one zero-cgo Go binary and draw every screen element natively without embedded web views?
 
 - **Stance:** [5. How native must the desktop client be?](PHILOSOPHY.md#5-how-native-must-the-desktop-client-be)
-- **Decisions:** The window is native UI with no webview to fall back on (`the-window-is-native-ui-with-no-webview`) native UI with no webview fallback; One Go module until someone outside imports the harness (`one-go-module-until-someone-outside`) one Go module; Client–Daemon separation with single-binary self-spawn (`client-daemon-separation-with-single`) single-binary self-spawn.
+- **Decisions:** The window is native UI with no webview to fall back on native UI with no webview fallback; One Go module until someone outside imports the harness one Go module; Client–Daemon separation with single-binary self-spawn single-binary self-spawn.
 - **How it works:** [UIUX.md](specs/UIUX.md).
 
 Legacy guideline: `8`.
 
 **Shaped by** (3):
 
-- One Go module until someone outside imports the harness (`one-go-module-until-someone-outside`)
-- Client–Daemon separation with single-binary self-spawn (`client-daemon-separation-with-single`)
-- The window is native UI with no webview to fall back on (`the-window-is-native-ui-with-no-webview`)
+- One Go module until someone outside imports the harness
+- Client–Daemon separation with single-binary self-spawn
+- The window is native UI with no webview to fall back on
 
 **Checked by** (5):
 
-- One binary with no cgo and no web page in its window (`one-binary-with-no-cgo-and-no-web-page`)
-- Memory against desktop agent apps (`memory-against-desktop-agent-apps`)
-- Idle CPU against desktop agent apps (`idle-cpu-against-desktop-agent-apps`)
-- Frame time while a reply streams (`frame-time-while-a-reply-streams`)
-- Frame time while a long conversation scrolls (`frame-time-while-a-long-conversation`)
+- One binary with no cgo and no web page in its window
+- Memory against desktop agent apps
+- Idle CPU against desktop agent apps
+- Frame time while a reply streams
+- Frame time while a long conversation scrolls
 
 ---
 

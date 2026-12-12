@@ -17,7 +17,7 @@ The handler is a standard `http.Handler`. A service mounts it on its own mux, be
                                   └─ a stream: Events as server-sent events
 ```
 
-A request names its Session in the path. The `session-id` header, when present, must name the same Session, so a load balancer that hashes on the header and a handler that reads the path never disagree. Every host call has a route, listed in Routes (`routes`). A run request may name an Agent, and who may choose the Agent is the middleware's to decide.
+A request names its Session in the path. The `session-id` header, when present, must name the same Session, so a load balancer that hashes on the header and a handler that reads the path never disagree. Every host call has a route, listed in Routes. A run request may name an Agent, and who may choose the Agent is the middleware's to decide.
 
 <a id="runtime-spec-http-from-an-error-to-a"></a>
 ## From an error to a status
@@ -80,4 +80,4 @@ The address comes from the store, and anyone who can write that row can name it,
 <a id="runtime-spec-http-see-also"></a>
 ## See also
 
-[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [Stay inside the boundary](../DESIGNS.md#stay-inside-the-boundary), [No instance is special](../DESIGNS.md#no-instance-is-special) and [The contract is versioned, and a break is written down](../DESIGNS.md#the-contract-is-versioned-and-a-break-is), HTTP API (`http-api`), and decisions A caller's identity, credential and quota belong to the service around Gotato (`a-caller-s-identity-credential-and-quota`), Every Entry is an Event, and the Record is the Session's Event log (`every-entry-is-an-event-and-the-record`), The runtime sets whether an error ran and whether a retry may succeed (`the-runtime-sets-whether-an-error-ran`) and When the hash missed, the answer names the writer (`when-the-hash-missed-the-answer-names`).
+[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [Stay inside the boundary](../DESIGNS.md#stay-inside-the-boundary), [No instance is special](../DESIGNS.md#no-instance-is-special) and [The contract is versioned, and a break is written down](../DESIGNS.md#the-contract-is-versioned-and-a-break-is), HTTP API, and decisions A caller's identity, credential and quota belong to the service around Gotato, Every Entry is an Event, and the Record is the Session's Event log, The runtime sets whether an error ran and whether a retry may succeed and When the hash missed, the answer names the writer.
