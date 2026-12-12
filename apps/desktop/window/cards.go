@@ -227,7 +227,11 @@ func (a *App) cardsIn(place string) {
 		}
 		return a.spots(place, a.arranged(), room)
 	}, slices.Equal)
-	a.growsTo(field, func() float32 { return heightOf(spots.Get()) })
+	var moved func()
+	if place == placeComposer {
+		moved = a.composerMoved
+	}
+	a.growsTo(field, func() float32 { return heightOf(spots.Get()) }, moved)
 	field.Children(func() {
 		type standing struct{ conv, name string }
 		ui.For(func() []standing {
@@ -251,19 +255,22 @@ func heightOf(spots []cardSpot) float32 {
 }
 
 // growsTo gives a place its height, which moves as its cards do and jumps as
-// another conversation opens.
-func (a *App) growsTo(field ui.Element, tall func() float32) {
+// another conversation opens. moved, when there is one, is told of each frame
+// the height moves in, and not of a jump.
+func (a *App) growsTo(field ui.Element, tall func() float32, moved func()) {
 	type grown struct {
 		conv string
 		read bool
 		tall float32
 	}
 	height := ui.NewAnimated(tall(), sizeMotion)
+	moves := false
 	ui.Watch(func() grown {
 		cv := a.conv()
 		return grown{a.convID(), cv != nil && cv.read.Get(), tall()}
 	}, func(is, was grown) {
-		if is.conv != was.conv || !was.read {
+		moves = is.conv == was.conv && was.read
+		if !moves {
 			height.Jump(is.tall)
 			return
 		}
@@ -274,6 +281,14 @@ func (a *App) growsTo(field ui.Element, tall func() float32) {
 		height.Set(is.tall)
 	})
 	field.Style(s.Height(height.Get))
+	if moved != nil {
+		// [IMPORTANT] the cards over the composer take their room from the foot of the stream, frame by frame as they grow: without it a message at the top of the view rises and falls back.
+		ui.Watch(height.Get, func(float32, float32) {
+			if moves {
+				moved()
+			}
+		})
+	}
 }
 
 // cardMatch tells a card from the others as it goes from one place to

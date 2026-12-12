@@ -41,14 +41,21 @@ func (v streamView) under(key string) float32 {
 func (a *App) exchange(v streamView, key string, tall func() float32) {
 	col := ui.Column().Style(s.Width(s.Fill), s.Dynamic(func() s.Attr { return s.Of(s.MinHeight(tall()), s.Padding(0, 0, v.under(key), 0)) }))
 	v.cv.stands.made[key] = col
+	var rows ui.Element
 	ui.OnCleanup(func() {
 		if v.cv.stands.made[key] == col {
 			delete(v.cv.stands.made, key)
 		}
+		if v.cv.stands.holds[key] == rows {
+			delete(v.cv.stands.holds, key)
+		}
 	})
 	col.Children(func() {
-		ui.For(func() []string { return v.index.Get().exchange(key) }, func(row string) string { return row }, func(row string) { a.streamRow(v, row) })
+		rows = ui.Column().Style(s.Width(s.Fill)).Children(func() {
+			ui.For(func() []string { return v.index.Get().exchange(key) }, func(row string) string { return row }, func(row string) { a.streamRow(v, row) })
+		})
 	})
+	v.cv.stands.holds[key] = rows
 }
 
 // streamRow builds one row of the stream in the reading column: an item, or

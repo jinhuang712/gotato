@@ -1,6 +1,7 @@
 package window
 
 import (
+	"fmt"
 	"image"
 	"image/draw"
 	"testing"
@@ -172,6 +173,40 @@ const (
 	scrollUp    = 60
 	filmFrames  = 16
 )
+
+// A sent message that stands at the top of the view stays there as the
+// progress card comes over the composer and takes room from the stream
+// frame by frame.
+func TestAMessageKeepsItsPlaceAsACardGrowsOverTheComposer(t *testing.T) {
+	r := newRig(t)
+	r.alone()
+	rest := r.sampleUntil(func(e core.Event) bool {
+		_, ok := e.(core.ReasoningDelta)
+		return ok
+	})
+	settle(r.tt)
+	p := r.app.convs["s1"].stands
+	if y, ok := p.under(p.top.Peek()); !ok || y != 0 {
+		t.Fatalf("the message is %v under the top of the view, want 0", y)
+	}
+	stays := func(when string) {
+		t.Helper()
+		if y, _ := p.under(p.top.Peek()); y < -1 || y > 1 {
+			t.Fatalf("%s: the message is %.1f under the top of the view as the card grows, want 0", when, y)
+		}
+	}
+	for _, e := range rest {
+		r.feed(e)
+		stays(fmt.Sprintf("after %T", e))
+		if s, ok := e.(core.ToolStarted); ok && s.CallID == "c2" {
+			break
+		}
+	}
+	for frame := range pulseSteps * 4 {
+		r.tt.Advance(time.Second / 60)
+		stays(fmt.Sprintf("frame %d", frame))
+	}
+}
 
 // A fold opens and closes over its time, so what is under it moves there
 // rather than jumps, and the line clicked stays under the pointer.

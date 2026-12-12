@@ -26,6 +26,9 @@ type standing struct {
 	// that is made is drawn in.
 	top  *ui.Signal[string]
 	made map[string]ui.Element
+	// holds is the rows of each exchange that is made, as high as they are
+	// whatever room the exchange has.
+	holds map[string]ui.Element
 	glide
 	// sending says the person sent a message that has not arrived: it goes to
 	// the top wherever they scrolled.
@@ -54,7 +57,7 @@ var atOnce = ui.Animation{Duration: time.Nanosecond}
 
 // newStanding returns the standing of a conversation not yet read.
 func newStanding() *standing {
-	return &standing{top: ui.NewSignal(""), made: map[string]ui.Element{}, on: ui.NewSignal(false)}
+	return &standing{top: ui.NewSignal(""), made: map[string]ui.Element{}, holds: map[string]ui.Element{}, on: ui.NewSignal(false)}
 }
 
 // changed moves the stream as its rows change, before they are laid out.
@@ -202,6 +205,30 @@ func (p *standing) under(key string) (y float32, ok bool) {
 		return 0, false
 	}
 	return el.LayoutBounds().Y - p.list.LayoutBounds().Y - streamPad, true
+}
+
+// composerMoved holds the open conversation where it is in the layout that
+// comes, while its message stands at the top of the view. What grows over the
+// composer takes its room from the foot of the stream, and the message's room
+// under it follows a layout later: a stream that follows its end would take
+// the message up by as much, frame after frame, and glide it back.
+func (a *App) composerMoved() {
+	if cv := a.conv(); cv != nil {
+		cv.stands.holdTop()
+	}
+}
+
+// holdTop holds the stream where it is in the layout that comes, while the
+// message stands at the top of the view with all that answers it in the room
+// under it, and the stream is not on its way. Work that outgrew the room
+// follows the end.
+func (p *standing) holdTop() {
+	if p.list == nil || !p.list.Valid() || p.on.Peek() || !p.atTop() {
+		return
+	}
+	if rows := p.holds[p.top.Peek()]; rows.Valid() && rows.LayoutBounds().H <= p.tall()+1 {
+		p.list.HoldPlace()
+	}
 }
 
 // toTop puts a message at the top of the view at once.
