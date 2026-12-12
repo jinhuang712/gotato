@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/jinhuang712/gotato/models"
 
 	"github.com/jinhuang712/gotato/harness/timeline"
@@ -250,6 +252,23 @@ func TestCountdown(t *testing.T) {
 			if again, _ := countdown(c.left - c.next); again == c.text {
 				t.Errorf("countdown(%v) is still %q after %v", c.left, again, c.next)
 			}
+		}
+	}
+}
+
+// The end of the cache stands after a clock while it is a time, and after the
+// mark of a compaction once a compaction ended it, since that is no time.
+func TestEndsMarkSaysWhatEndedTheCache(t *testing.T) {
+	for _, c := range []struct {
+		end  cacheEnd
+		want *ui.SVG
+	}{
+		{cacheEnd{Known: true, Text: "52m"}, clockIcon},
+		{cacheEnd{Known: true, Text: "Expired"}, clockIcon},
+		{cacheEnd{Known: true, Text: endsCompacted}, iconCompaction},
+	} {
+		if got := endsMark(c.end); got != c.want {
+			t.Errorf("the end %q stands after the wrong mark", c.end.Text)
 		}
 	}
 }

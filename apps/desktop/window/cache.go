@@ -41,6 +41,9 @@ type cacheShares struct {
 	Read, Write, Fresh float64
 }
 
+// endsCompacted is what the Cache card says of a cache a compaction ended.
+const endsCompacted = "Compacted"
+
 // cacheEnd says when the cache the last request left ends.
 type cacheEnd struct {
 	// Known is false when no request used tokens, or the provider's time to
@@ -243,7 +246,7 @@ func (a *App) cacheEnds(f cacheFacts) cacheEnd {
 	}
 	last := requests[at]
 	if f.Compacted || last.Number == 0 || slices.ContainsFunc(requests[at+1:], func(t timeline.TurnUsage) bool { return t.Compacted }) {
-		return cacheEnd{Known: true, Text: "Compacted"}
+		return cacheEnd{Known: true, Text: endsCompacted}
 	}
 	minutes := a.cacheMinutes(last.Model)
 	if minutes <= 0 || last.StartedAt.IsZero() {

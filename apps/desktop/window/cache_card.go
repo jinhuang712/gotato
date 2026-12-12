@@ -84,8 +84,9 @@ func (a *App) rateFigure() ui.Element {
 }
 
 // endsFigure builds how long the cache still lasts, as a clock and the time in
-// the secondary color, or the warning color while the end is near. It builds
-// nothing while the time is not known.
+// the secondary color, or the warning color while the end is near, or that a
+// compaction ended it, after the mark of a compaction. It builds nothing while
+// the time is not known.
 func (a *App) endsFigure(size float32) {
 	ui.DynamicOn(a.usage.ends.Get, func(e cacheEnd) {
 		if !e.Known {
@@ -96,10 +97,19 @@ func (a *App) endsFigure(size float32) {
 			ink = a.look.warn
 		}
 		ui.Row().Style(s.Gap(endsGap), s.NoShrink(true)).Children(func() {
-			a.mark(clockIcon, ink, size)
+			a.mark(endsMark(e), ink, size)
 			a.figures(e.Text, ink)
 		})
 	})
+}
+
+// endsMark is the mark before the end of the cache: a clock for a time, and
+// the mark of a compaction for the end one made.
+func endsMark(e cacheEnd) *ui.SVG {
+	if e.Text == endsCompacted {
+		return iconCompaction
+	}
+	return clockIcon
 }
 
 // cacheHead builds the first line of a card of the cache: its title, and at its
