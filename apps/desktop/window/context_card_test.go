@@ -229,3 +229,16 @@ func TestSnapshotContextCards(t *testing.T) {
 		}
 	}
 }
+
+// A part of the request keeps its tokens beside its name over the composer, as
+// wide as the room there is, and does not stand them a card's width apart.
+func TestContextPartsStayTogetherOverTheComposer(t *testing.T) {
+	r := newCardRig(t)
+	for _, place := range cardPlaces {
+		r.put(place, cardLarge)
+		name, tokens := r.mustFind("Instruction"), r.mustFind("29")
+		if gap := tokens.X - (name.X + name.W); gap > partsWidth/2 {
+			t.Errorf("%s: %v points between Instruction and its tokens, want under %v", place, gap, float32(partsWidth)/2)
+		}
+	}
+}

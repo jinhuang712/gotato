@@ -21,6 +21,10 @@ const (
 	cardPart    = 20
 	cardPartGap = 10
 	cardMark    = 5
+	// partsWidth is the most width the parts take: what a card in the sidebar
+	// has inside it, so that over the composer a part's name and its tokens
+	// stay beside each other and do not stand across the card.
+	partsWidth = overviewWidth - 2*overviewPad - 2 - 2*cardPadX
 	// sizeCardPart is the text of a part.
 	sizeCardPart = 11.5
 	// detailsWidth is the width of a card's details, and detailsBar the height
@@ -142,7 +146,7 @@ func (a *App) partsGrid(ctx timeline.Context) {
 	if len(held) == 0 {
 		return
 	}
-	ui.Column().Style(s.Margin(cardBarUnder, 0, 0, 0)).Children(func() {
+	ui.Column().Style(s.Margin(cardBarUnder, 0, 0, 0), s.MaxWidth(partsWidth)).Children(func() {
 		for at := 0; at < len(held); at += 2 {
 			ui.Row().Style(s.Height(cardPart), s.Gap(cardPartGap)).Children(func() {
 				a.partCell(held[at], tokens[held[at]])
