@@ -116,7 +116,7 @@ func TestTipsAndNoticesRenderWithIcons(t *testing.T) {
 		"You were away for 2 hours.",
 		"Sub-agent finished: check-links",
 		"Context compacted, 312k to 48k tokens",
-		"A queued message was not sent: run ended",
+		"A queued message was not sent: the task ended first.",
 		"Compact Sonnet 5.5 at 300k instead of 400k?",
 		"The model could not answer.\nrate_limit_exceeded: try again in 12s",
 	} {

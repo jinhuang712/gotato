@@ -1,8 +1,6 @@
 package window
 
 import (
-	"strings"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -116,15 +114,42 @@ func (a *App) clearDropped() {
 	}
 }
 
+// droppedWhys are the words for why a queued message was dropped, by the
+// reason the runtime gives, which the person never sees.
+var droppedWhys = map[string]string{
+	"run_ended":      "the task ended first",
+	"commit_failed":  "it could not be saved",
+	"draining":       "the app was shutting down",
+	"writer_failed":  "it could not be saved",
+	"writer_gone":    "the conversation lost its connection",
+	"queue_full":     "too many messages were waiting",
+	"too_large":      "it was too long",
+	"run_failed":     "the task failed",
+	"session_closed": "the conversation was closed",
+	"rewound":        "you went back before it",
+	"forked":         "the copy starts without it",
+	"withdrawn":      "you took it back",
+}
+
+// droppedText says that a queued message was not sent, and why when the reason
+// is one the window knows.
+func droppedText(why string) string {
+	const lead = "A queued message was not sent"
+	if words, ok := droppedWhys[why]; ok {
+		return lead + ": " + words + "."
+	}
+	return lead + "."
+}
+
 // dropped builds a line for the last queued message that was dropped, with
 // why, and puts its text back into the composer on demand.
 func (a *App) dropped() {
 	shown := func() bool { _, ok := a.lastDropped(); return ok }
 	ui.Show(shown, func() {
-		ui.Row().Style(s.Gap(gapLoose), s.Padding(gapTight, gapTight, gapTight, blockPad), s.Radius(radiusControl), s.Background(a.look.fill)).Children(func() {
+		ui.Row().Style(s.Gap(gapLoose), s.Padding(gapTight, gapTight, gapTight, blockPad), s.Radius(radiusBlock), s.Background(a.look.fill)).Children(func() {
 			why := func() string {
 				last, _ := a.lastDropped()
-				return "A queued message was not sent: " + strings.ReplaceAll(last.Why, "_", " ")
+				return droppedText(last.Why)
 			}
 			a.mark(iconDropped, a.look.text2, toolIconSize)
 			ui.Text(why).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
