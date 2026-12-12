@@ -69,6 +69,21 @@ func Compactions(marks []trace.Mark) (closed, merges int) {
 	return closed, merges
 }
 
+// FailedCompactions counts the trial's compactions that failed, but for
+// those canceled, which a new message cancels by design.
+func FailedCompactions(marks []trace.Mark) int {
+	failed := 0
+	for _, m := range marks {
+		if m.Kind == trace.MarkCompactionFailed && m.Cause != canceledCause {
+			failed++
+		}
+	}
+	return failed
+}
+
+// canceledCause is the error code of a compaction that was canceled.
+const canceledCause = "canceled"
+
 // requestCost is the cost of one request at rates.
 func requestCost(r trace.Request, rates catalog.Rates) float64 {
 	input, output := *r.InputTokens, *r.OutputTokens

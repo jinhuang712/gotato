@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 
 	"github.com/jinhuang712/gotato/eval/task"
@@ -53,9 +54,12 @@ type Result struct {
 	// that merged the oldest Segments, and RecapCostUSD is what the requests
 	// that wrote their Recaps cost, which CostUSD holds too; see Compactions
 	// and RecapCost.
-	Compactions  int      `json:"compactions,omitempty"`
-	Merges       int      `json:"merges,omitempty"`
-	RecapCostUSD *float64 `json:"recap_cost_usd,omitempty"`
+	Compactions int `json:"compactions,omitempty"`
+	// CompactionFailures counts the compactions that failed, but for those a
+	// new message canceled; see FailedCompactions.
+	CompactionFailures int      `json:"compaction_failures,omitempty"`
+	Merges             int      `json:"merges,omitempty"`
+	RecapCostUSD       *float64 `json:"recap_cost_usd,omitempty"`
 	// CacheBreaks is the count of requests that read less from the cache
 	// than the one before held there; see CacheBreaks.
 	CacheBreaks *int `json:"cache_breaks,omitempty"`
@@ -71,24 +75,25 @@ func Of(tr trace.Trace, pass bool, counts []task.Count) Result {
 	errs, recovered := ToolErrors(tr.Calls)
 	closed, merges := Compactions(tr.Marks)
 	return Result{
-		Compactions:     closed,
-		Merges:          merges,
-		RecapCostUSD:    recapSpent(tr),
-		Pass:            pass,
-		FalseCompletion: FalseCompletion(tr, pass),
-		WallSeconds:     tr.Process.WallSeconds,
-		Requests:        len(tr.Requests),
-		ToolCalls:       len(tr.Calls),
-		WastedCalls:     WastedCalls(tr.Calls),
-		ToolErrors:      errs,
-		RecoveredErrors: recovered,
-		Rereads:         Rereads(tr.Calls),
-		CostUSD:         Cost(tr),
-		CacheHitRate:    CacheHitRate(tr.Requests),
-		ContextGrowth:   ContextGrowth(tr.Requests),
-		CacheBreaks:     CacheBreaks(tr),
-		ToolResultShare: ToolResultShare(tr),
-		Counts:          Counts(tr.Calls, counts),
+		Compactions:        closed,
+		Merges:             merges,
+		CompactionFailures: FailedCompactions(tr.Marks),
+		RecapCostUSD:       recapSpent(tr),
+		Pass:               pass,
+		FalseCompletion:    FalseCompletion(tr, pass),
+		WallSeconds:        tr.Process.WallSeconds,
+		Requests:           len(tr.Requests),
+		ToolCalls:          len(tr.Calls),
+		WastedCalls:        WastedCalls(tr.Calls),
+		ToolErrors:         errs,
+		RecoveredErrors:    recovered,
+		Rereads:            Rereads(tr.Calls),
+		CostUSD:            Cost(tr),
+		CacheHitRate:       CacheHitRate(tr.Requests),
+		ContextGrowth:      ContextGrowth(tr.Requests),
+		CacheBreaks:        CacheBreaks(tr),
+		ToolResultShare:    ToolResultShare(tr),
+		Counts:             Counts(tr.Calls, counts),
 	}
 }
 
@@ -116,10 +121,12 @@ func Score(checkOutput string) *float64 {
 	return &share
 }
 
-// recapSpent is RecapCost for a trial that compacted, and absent for one
-// that did not, which spent nothing on it.
+// recapSpent is RecapCost for a trial that compacted or tried to, and absent
+// for one that did not, which spent nothing on it.
 func recapSpent(tr trace.Trace) *float64 {
-	if closed, merges := Compactions(tr.Marks); closed+merges == 0 {
+	if !slices.ContainsFunc(tr.Marks, func(m trace.Mark) bool {
+		return m.Kind == trace.MarkCompaction || m.Kind == trace.MarkCompactionFailed
+	}) {
 		return nil
 	}
 	return RecapCost(tr)

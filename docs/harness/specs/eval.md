@@ -46,7 +46,7 @@ An adapter runs one agent as a command in the trial's folder and turns its outpu
 trace
 ├── requests   each: its prompt, input, output, cache-read and cache-write tokens, bytes of the Tool Results since the last, time to the first token, duration, its parts
 ├── calls      each: tool, arguments, status, whether it ran, bytes of the result, duration
-├── marks      a compaction, with the Segments it merged and the request that wrote its Recap, or a Tool Result over one page, and the request it came before
+├── marks      a compaction, with the Segments it merged and the request that wrote its Recap, a compaction that failed, with its cause and what the agent said of it, or a Tool Result over one page, and the request it came before
 ├── final      the last text, and how the Run ended
 ├── process    wall seconds, peak resident memory
 └── env        date, machine, the commit the agent was built from, variant, agent, model, effort, the rates used, the most trials that ran at once beside it
@@ -96,7 +96,7 @@ The table groups the 40 metrics by what each needs, which is also the order they
 | Sub-agents | `D2.L4` · `D4.B4` · `D4.B5` · `D4.B6` | no |
 | The Tier 0 tests and the measuring scripts, outside `/eval/` | `D2.L5` · `D5.S1` · `D5.S2` · `D5.S4` · `D5.S5` · `D5.S6` · `D5.S7` · `D5.S8` · `D6.R1` · `D6.R2` · `D6.R3` · `D6.R4` · `D6.R5` | |
 
-A false completion (`D1.T5`) is a Run that ended as completed while the check fails. A wasted call (`D2.L3`) is one refused before it ran. A reread, part of `D3.C6`, is a `read` of the same lines of a file as an earlier one that ended as ok, with no `write` or `edit` of the file between. Of `D3.C7`, three readings need no judge: the compactions that closed a Segment, those that merged the oldest, and the cost of the requests that wrote their Recaps. What a compaction keeps is read by the check of a task that asks for it after one, and how often the Agent reads the Record back by a count of that task. A score is the share of its answers a check says are right, so two trials that both failed are told apart.
+A false completion (`D1.T5`) is a Run that ended as completed while the check fails. A wasted call (`D2.L3`) is one refused before it ran. A reread, part of `D3.C6`, is a `read` of the same lines of a file as an earlier one that ended as ok, with no `write` or `edit` of the file between. Of `D3.C7`, four readings need no judge: the compactions that closed a Segment, those that merged the oldest, those that failed, but for those a new message canceled, and the cost of the requests that wrote their Recaps. `report` and `diff` print under their tables what the failures of each task said, the most common first, so a run shows why a compaction failed without a second one. What a compaction keeps is read by the check of a task that asks for it after one, and how often the Agent reads the Record back by a count of that task. A score is the share of its answers a check says are right, so two trials that both failed are told apart.
 
 <a id="harness-spec-eval-curves"></a>
 ## Curves

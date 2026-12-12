@@ -97,6 +97,8 @@ func (p *parser) event(event core.Event) {
 		p.run(e.RunID)
 	case core.CompactionEnded:
 		p.mark(compactionMark(e.Compaction))
+	case core.CompactionFailed:
+		p.mark(trace.Mark{Kind: trace.MarkCompactionFailed, Cause: string(e.Cause), Error: e.Error, Recap: recapRequest(e.RecapUsage)})
 	case core.ToolResultSpilled:
 		p.mark(trace.Mark{Kind: trace.MarkLargeResult, Tool: e.ToolID, Bytes: e.Bytes})
 	case core.ContextBuilt:
@@ -124,13 +126,20 @@ func compactionMark(c *core.Compaction) trace.Mark {
 		return m
 	}
 	m.Merged = len(c.Merged)
-	if u := c.RecapUsage; u != nil {
-		m.Recap = &trace.Request{
-			InputTokens: &u.InputTokens, OutputTokens: &u.OutputTokens,
-			CacheReadTokens: &u.CacheReadTokens, CacheWriteTokens: &u.CacheWriteTokens,
-		}
-	}
+	m.Recap = recapRequest(c.RecapUsage)
 	return m
+}
+
+// recapRequest is the request that wrote a Recap, from its usage, or nil
+// when there is none.
+func recapRequest(u *models.Usage) *trace.Request {
+	if u == nil {
+		return nil
+	}
+	return &trace.Request{
+		InputTokens: &u.InputTokens, OutputTokens: &u.OutputTokens,
+		CacheReadTokens: &u.CacheReadTokens, CacheWriteTokens: &u.CacheWriteTokens,
+	}
 }
 
 // run is the number of the Run id, numbering it next when it is new.

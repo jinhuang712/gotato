@@ -26,6 +26,9 @@ const (
 	// MarkLargeResult is a Tool Result over one page, kept whole apart
 	// from the Context, which holds its preview.
 	MarkLargeResult = "large_result"
+	// MarkCompactionFailed is a compaction that failed, which left the
+	// Context as it was.
+	MarkCompactionFailed = "compaction_failed"
 )
 
 // Mark is something that happened between two requests and bears on the
@@ -46,6 +49,10 @@ type Mark struct {
 	// Recap is, for a compaction, the model request that wrote its Recap,
 	// where one did.
 	Recap *Request `json:"recap,omitempty"`
+	// Cause and Error are, for a compaction that failed, its error code and
+	// what the agent said of it, such as what a provider answered.
+	Cause string `json:"cause,omitempty"`
+	Error string `json:"error,omitempty"`
 }
 
 // Request is one model request: its tokens, and its timing where the agent

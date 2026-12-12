@@ -171,6 +171,13 @@ func printDiff(out io.Writer, a, b side) error {
 	if err := w.Flush(); err != nil {
 		return err
 	}
+	for i, s := range []side{a, b} {
+		for _, task := range s.report.Tasks {
+			for _, failure := range failureLines(task.CompactionErrors) {
+				fmt.Fprintf(out, "%s %s: compactions failed %s\n", sideName(i), task.Task, failure)
+			}
+		}
+	}
 	printOneSided(out, "A", onlyA)
 	printOneSided(out, "B", missingFrom(b.report, tasksByID(a.report)))
 	return nil

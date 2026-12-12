@@ -198,3 +198,24 @@ func TestACompactionGivesAMarkWithItsMergeAndItsRecap(t *testing.T) {
 		t.Errorf("the marks with no Recap = %+v, %+v", marks[2], marks[3])
 	}
 }
+
+// A compaction that failed gives a mark of its own, with its cause, what the
+// agent said of it, and the request its Recap spent.
+func TestAFailedCompactionGivesAMarkWithWhy(t *testing.T) {
+	refused := "HTTP 400: Request is missing x-opencode-session"
+	events := []core.Event{
+		core.RunStarted{RunID: "run-1"},
+		core.CompactionFailed{Why: core.CompactionWhyPastBudget, Cause: models.CodeModelFailure, Error: refused, RecapUsage: &models.Usage{InputTokens: 10, OutputTokens: 0}},
+		core.CompactionFailed{Why: core.CompactionWhyPastSoftCeiling, Cause: models.CodeCanceled},
+	}
+	marks := parseGotato(events).Marks
+	if len(marks) != 2 {
+		t.Fatalf("marks = %+v", marks)
+	}
+	if m := marks[0]; m.Kind != trace.MarkCompactionFailed || m.Cause != "model_failure" || m.Error != refused || m.Recap == nil || *m.Recap.InputTokens != 10 {
+		t.Errorf("the failed compaction's mark = %+v", m)
+	}
+	if m := marks[1]; m.Kind != trace.MarkCompactionFailed || m.Cause != "canceled" || m.Error != "" || m.Recap != nil {
+		t.Errorf("the canceled compaction's mark = %+v", m)
+	}
+}

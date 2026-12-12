@@ -33,6 +33,10 @@ type summary struct {
 	// Readings are each reading's spread over the trials that report it, by
 	// name; a reading no trial reports is absent.
 	Readings map[string]metrics.Spread `json:"readings,omitempty"`
+	// CompactionErrors are what the failed compactions of the trials said,
+	// their cause and text, each with how many failed so; a canceled one is
+	// left out, as metrics.FailedCompactions leaves it.
+	CompactionErrors map[string]int `json:"compaction_errors,omitempty"`
 }
 
 // total is what a whole run spent over what passed. It holds no median, as
@@ -72,6 +76,7 @@ var columns = []column{
 	{"score", "SCORE", percentOf, func(m metrics.Result) *float64 { return m.Score }},
 	{"compactions", "COMPACTIONS", plain, func(m metrics.Result) *float64 { return number(m.Compactions) }},
 	{"merges", "MERGES", plain, func(m metrics.Result) *float64 { return number(m.Merges) }},
+	{"compaction_failures", "FAILED COMPACTIONS", plain, func(m metrics.Result) *float64 { return number(m.CompactionFailures) }},
 	{"recap_cost_usd", "RECAP COST", cost, func(m metrics.Result) *float64 { return m.RecapCostUSD }},
 	{"cache_hit_rate", "CACHE HIT", percentOf, func(m metrics.Result) *float64 { return m.CacheHitRate }},
 	{"context_growth", "GROWTH/REQ", rounded, func(m metrics.Result) *float64 { return m.ContextGrowth }},
@@ -227,6 +232,7 @@ func summaryOf(id string, lines []line) summary {
 		if l.Trace.Process.TimedOut {
 			s.TimedOut++
 		}
+		s.CompactionErrors = addFailures(s.CompactionErrors, l.Trace.Marks)
 	}
 	s.CostUSD = totalCost(results)
 	s.CostPerSuccess = metrics.CostPerSuccess(results)
@@ -340,6 +346,9 @@ func printReport(out io.Writer, rep runReport) error {
 	for _, s := range rep.Tasks {
 		if counts := countsText(s.Readings); counts != "" {
 			fmt.Fprintf(out, "%s: %s\n", s.Task, counts)
+		}
+		for _, failure := range failureLines(s.CompactionErrors) {
+			fmt.Fprintf(out, "%s: compactions failed %s\n", s.Task, failure)
 		}
 	}
 	fmt.Fprintln(out, totalText(rep.Total))
