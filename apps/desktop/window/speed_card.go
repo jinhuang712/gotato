@@ -127,9 +127,12 @@ func (a *App) speedTable(g grid, over float32, names ...string) {
 		return out
 	})
 	ui.DynamicOn(values.Get, func(values [speedDetailRows]string) {
-		lines := make([]tableRow, len(names))
+		// A measure that is not known is not a row.
+		var lines []tableRow
 		for i, name := range names {
-			lines[i] = tableRow{name: name, value: values[i]}
+			if values[i] != "" {
+				lines = append(lines, tableRow{name: name, value: values[i]})
+			}
 		}
 		a.table(g.look(lines), over, lines)
 	})
@@ -177,8 +180,8 @@ func speedBody(c CardPref, wide float32) float32 {
 func (a *App) speedWidth() float32 {
 	read := a.speedReadout()
 	wide := textWidth(speedTitle, sizeCaption) + gapLoose + textWidth(speedText(read), sizeCaption)
-	if read.FirstToken > 0 {
-		wide += gapLoose + endsIcon + endsGap + textWidth(firstToken(read.FirstToken), sizeCaption)
+	if first := firstToken(read.FirstToken); first != "" {
+		wide += gapLoose + endsIcon + endsGap + textWidth(first, sizeCaption)
 	}
 	return wide
 }
@@ -225,9 +228,9 @@ func speedTip(curve []speedPoint, at int) string {
 		at = len(curve) - 1
 	}
 	point := curve[min(at, len(curve)-1)]
-	ttft := "—"
-	if point.FirstToken > 0 {
-		ttft = firstToken(point.FirstToken)
+	ttft := firstToken(point.FirstToken)
+	if ttft == "" {
+		ttft = "—"
 	}
 	return fmt.Sprintf("Turn %d · %s · TTFT %s · %d out", point.Turn, knownSpeed(point.TokensPerSec), ttft, point.Output)
 }

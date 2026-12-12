@@ -43,6 +43,8 @@ func TestFirstTokenShowsUnderASecond(t *testing.T) {
 		want string
 	}{
 		{0, ""},
+		{999 * time.Microsecond, ""},
+		{time.Millisecond, "1 ms"},
 		{340 * time.Millisecond, "340 ms"},
 		{1640 * time.Millisecond, "1.6s"},
 		{75 * time.Second, "1m 15s"},

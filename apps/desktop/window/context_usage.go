@@ -162,10 +162,11 @@ func rowCells(name string, u models.Usage, firstToken, speed string) []string {
 
 // firstToken writes the time to the first piece of a reply. Unlike
 // seconds it writes a time under one second, in milliseconds, since a
-// request whose prompt was read from the cache answers that fast.
+// request whose prompt was read from the cache answers that fast. Under one
+// millisecond it writes nothing, as a time that short is not a measure.
 func firstToken(d time.Duration) string {
 	switch {
-	case d <= 0:
+	case d < time.Millisecond:
 		return ""
 	case d < time.Second:
 		return fmt.Sprintf("%d ms", d.Milliseconds())
