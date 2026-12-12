@@ -167,9 +167,9 @@ func (r *rig) openCompacted() *conversation {
 	return cv
 }
 
-// A click on a compaction's line unfolds what the model is sent in place of
-// what was closed, a second click folds it, and the line of a merge unfolds
-// the merged Segment.
+// A click on a compaction's line unfolds the Recap the model wrote of what
+// was closed, a second click folds it, and the line of a merge unfolds the
+// Recap of the merge.
 func TestACompactionUnfoldsWhatItKept(t *testing.T) {
 	r := newRig(t)
 	cv := r.openCompacted()
@@ -201,8 +201,8 @@ func TestACompactionUnfoldsWhatItKept(t *testing.T) {
 	if r.shows("README was brought up to date") {
 		t.Errorf("a second click leaves it open: %q", r.tt.Texts())
 	}
-	if text := lines[0].Text; !strings.Contains(text, "Split the window in two files.") || !strings.HasSuffix(text, "its tests pass.\n</recap>") {
-		t.Errorf("the first compaction keeps %q", text)
+	if text := lines[0].Text; text != sampleRecap {
+		t.Errorf("the first compaction unfolds %q, want its Recap alone", text)
 	}
 }
 

@@ -51,8 +51,8 @@ type Item struct {
 	// their marks, and leaves out the lines that tell the model their paths.
 	Files []contract.Attachment
 	// Text is what a user, thinking, reply or notice Item says, the result
-	// text of a tool Item, and what the model is sent in place of what a
-	// compaction Item closed or merged.
+	// text of a tool Item, and the Recap the model wrote of what a compaction
+	// Item closed or merged, empty when it has none.
 	Text string
 	// Streaming is set on a thinking or reply Item while deltas still arrive.
 	Streaming bool

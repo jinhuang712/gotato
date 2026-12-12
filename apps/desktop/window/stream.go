@@ -1,7 +1,6 @@
 package window
 
 import (
-	"fmt"
 	"math"
 
 	s "github.com/egoist/mygo/style"
@@ -367,30 +366,6 @@ func (a *App) runEnd(it *timeline.Item) {
 		ui.Icon(iconAlert).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Start), s.Margin(noticeIconTop, 0, 0, 0))
 		ui.Text(text).Selectable().Style(s.FontSize(sizeUI), s.Grow(1), s.MinWidth(0))
 	})
-}
-
-// compaction builds the rule of a compaction. A click unfolds what the model
-// is sent in place of what was closed, when the Segment says it.
-func (a *App) compaction(cv *conversation, it *timeline.Item) {
-	text := compactionText(it.Compaction)
-	if it.Text == "" {
-		a.ruleWith(iconCompaction, text)
-		return
-	}
-	open := func() bool { return cv.open.Has(it.ID) }
-	a.fold(folding{key: it.ID, open: open, cv: cv}, func(*ui.Animated) {
-		ui.ButtonBase().Key("fold-" + it.ID).Label(text).Group().Children(func() {
-			a.ruleWith(iconCompaction, text).Style(s.When(open, s.TextColor(a.look.text2)), s.GroupHover(s.TextColor(a.look.text2)))
-		}).OnClick(func() { cv.toggle(it.ID) })
-	}, func() { a.outputBlock(func() string { return it.Text }) })
-}
-
-// compactionText says what a compaction did to the Context.
-func compactionText(k *core.Compaction) string {
-	if k == nil {
-		return "Context compacted"
-	}
-	return fmt.Sprintf("Context compacted, %s to %s tokens", thousands(k.TokensBefore), thousands(k.TokensAfter))
 }
 
 // noBorder is a border that draws nothing. It is not the zero color, which

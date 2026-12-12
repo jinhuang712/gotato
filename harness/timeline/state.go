@@ -286,26 +286,12 @@ func (s *State) compactionEnded(e core.CompactionEnded) bool {
 	if e.Compaction != nil {
 		s.recapUsed(e.Running, e.Time, e.Compaction.RecapUsage, false, "")
 		if e.Compaction.Segment == s.closed.Number {
-			item.Text = segmentText(s.closed)
+			item.Text = strings.TrimSpace(s.closed.Recap)
 		}
 	}
 	s.closed = core.Segment{}
 	s.add(item, "compaction:"+keyOf("", e.Number))
 	return true
-}
-
-// segmentText is the text the model is sent for a Segment: that of its
-// Messages in order, with a blank line between two parts.
-func segmentText(segment core.Segment) string {
-	var parts []string
-	for _, m := range segment.Messages {
-		for _, p := range m.Parts {
-			if p.Kind == models.ContentKindText {
-				parts = append(parts, strings.TrimSpace(p.Text))
-			}
-		}
-	}
-	return strings.Join(parts, "\n\n")
 }
 
 func (s *State) noticeCommitted(e core.NoticeCommitted) bool {

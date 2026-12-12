@@ -315,3 +315,30 @@ func TestLedgerCountsTheChangedFilesNotNamed(t *testing.T) {
 		t.Errorf("the ledger names %d files and counts %d more, want 1 and 37", len(l.Changed), l.ChangedMore)
 	}
 }
+
+// A compaction's item says the Recap the model wrote of what it closed, and
+// not the lines that tell the model how to read the Segment back; with no
+// Recap it says nothing.
+func TestACompactionItemSaysItsRecap(t *testing.T) {
+	for _, recap := range []string{"## What happened\nThe window was split.", ""} {
+		q := newSeq()
+		segment := core.Segment{Number: 1, Recap: "\n" + recap + "\n", Messages: []models.Message{
+			models.UserMessage("<segment n=\"1\">\nread_segment(1) returns the segment in full.\n</segment>"),
+			models.UserMessage("<recap n=\"1\">\n" + recap + "\n</recap>"),
+		}}
+		s := fold([]core.Event{
+			core.SessionCreated{Header: q.stored()},
+			core.SegmentClosed{Header: q.stored(), Segment: segment},
+			core.CompactionEnded{Header: q.stored(), Compaction: &core.Compaction{Segment: 1}},
+		})
+		var got []string
+		for _, it := range s.Items() {
+			if it.Kind == timeline.ItemCompaction {
+				got = append(got, it.Text)
+			}
+		}
+		if !slices.Equal(got, []string{recap}) {
+			t.Errorf("the compaction's items say %q, want %q", got, recap)
+		}
+	}
+}

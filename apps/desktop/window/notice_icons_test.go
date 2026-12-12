@@ -80,7 +80,7 @@ func noticeDemoEvents(id string) []core.Event {
 		core.MessageCommitted{Header: head(), Message: models.UserMessage("Check again and summarize."), Source: "prompt"},
 		core.NoticeCommitted{Header: head(), Message: away},
 		core.NoticeCommitted{Header: head(), Message: sub},
-		core.SegmentClosed{Header: head(), Segment: core.Segment{Number: 1, Messages: []models.Message{models.AssistantMessage("Compacted earlier test output.")}}},
+		core.SegmentClosed{Header: head(), Segment: core.Segment{Number: 1, Recap: "Compacted earlier test output.", Messages: []models.Message{models.UserMessage("<recap n=\"1\">\nCompacted earlier test output.\n</recap>")}}},
 		core.CompactionEnded{Header: head(), Why: core.CompactionWhyPastCeiling, Compaction: &core.Compaction{Segment: 1, TokensBefore: 312_000, TokensAfter: 48_000}},
 		core.MessageQueued{Header: head(), MessageID: "d1", Source: core.MessageSourceSteer},
 		core.MessageDropped{Header: head(), MessageID: "d1", Source: core.MessageSourceSteer, Why: "run_ended"},
