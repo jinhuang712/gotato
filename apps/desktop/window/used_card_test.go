@@ -177,3 +177,11 @@ func TestTheLineOfAUsedCardHoldsEveryKind(t *testing.T) {
 		}
 	}
 }
+
+// A skill carries the same mark in the cards as on the conversation's tool line,
+// and no card marks it with a sparkle.
+func TestASkillHasOneMark(t *testing.T) {
+	if usedMarks[extensionSkills] != iconToolSkill {
+		t.Error("the cards mark a skill with another icon than the tool line does")
+	}
+}
