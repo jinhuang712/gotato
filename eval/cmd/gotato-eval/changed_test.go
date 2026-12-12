@@ -131,7 +131,7 @@ func TestTurnsAlternateTheSides(t *testing.T) {
 	base, head := &runner{}, &runner{}
 	tasks := []task.Task{stubTask(t, root, "a"), stubTask(t, root, "b")}
 	var got []string
-	for _, tn := range turnsOf(tasks, 2, [2]*runner{base, head}) {
+	for _, tn := range turnsOf(tasks, 2, []*runner{base, head}) {
 		side := "head"
 		if tn.side == base {
 			side = "base"

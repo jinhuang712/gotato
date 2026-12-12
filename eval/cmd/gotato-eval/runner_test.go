@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,13 +24,13 @@ type stubAdapter struct {
 	solved string
 	final  string
 	block  bool
-	runs   int
+	runs   atomic.Int32
 }
 
 func (s *stubAdapter) Name() string { return "stub" }
 
 func (s *stubAdapter) Run(ctx context.Context, job adapter.Job) (adapter.Result, error) {
-	s.runs++
+	s.runs.Add(1)
 	if s.block {
 		<-ctx.Done()
 	}
@@ -187,8 +188,8 @@ func TestTheRunStopsAtItsMaxCost(t *testing.T) {
 	if !errors.Is(err, errCostCap) {
 		t.Fatalf("err = %v, want the cost cap", err)
 	}
-	if stub.runs != 2 {
-		t.Errorf("trials run = %d, want 2: the second reaches the cap", stub.runs)
+	if stub.runs.Load() != 2 {
+		t.Errorf("trials run = %d, want 2: the second reaches the cap", stub.runs.Load())
 	}
 	if !strings.Contains(log.String(), "1 of 3 trials not started") {
 		t.Errorf("the log does not say what was not started:\n%s", log)

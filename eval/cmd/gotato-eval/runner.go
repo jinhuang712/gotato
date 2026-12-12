@@ -84,30 +84,21 @@ type line struct {
 	Trace   trace.Trace    `json:"trace"`
 }
 
-// runAll plays every trial of tasks in order. It starts no trial once the
-// cost so far reaches the cap, and then says so and returns errCostCap.
+// runAll plays every trial of tasks, as many at once as the machine and the
+// cap allow. It starts no trial once the cost so far, with the estimated cost
+// of the trials running, reaches the cap, and then says so and returns
+// errCostCap.
 func (r *runner) runAll(ctx context.Context, tasks []task.Task) error {
-	total := len(tasks) * r.trials
-	done := 0
-	for _, t := range tasks {
-		for n := 1; n <= r.trials; n++ {
-			if r.spent >= r.maxCost {
-				fmt.Fprintf(r.log, "stopped: $%.4f spent of the $%.2f cap; %d of %d trials not started\n", r.spent, r.maxCost, total-done, total)
-				return errCostCap
-			}
-			l, err := r.trial(ctx, t, n)
-			if err != nil {
-				return err
-			}
-			done++
-			r.note(l)
-		}
+	all := turnsOf(tasks, r.trials, []*runner{r})
+	if err := newPool(r.maxCost, r.log, nil).play(ctx, all); err != nil {
+		return err
 	}
-	fmt.Fprintf(r.log, "%d trials, $%.4f, in %s\n", done, r.spent, filepath.Join(r.dir, trialsFile))
+	fmt.Fprintf(r.log, "%d trials, $%.4f, in %s\n", len(all), r.spent, filepath.Join(r.dir, trialsFile))
 	return nil
 }
 
-// note adds a trial's cost to the run's and prints a line about it.
+// note adds a trial's cost to the run's and prints a line about it, after
+// the run's variant when it has one.
 func (r *runner) note(l line) {
 	verdict := "FAIL"
 	if l.Metrics.Pass {
@@ -118,11 +109,14 @@ func (r *runner) note(l line) {
 		r.spent += *l.Metrics.CostUSD
 		cost = fmt.Sprintf("$%.4f", *l.Metrics.CostUSD)
 	}
+	if r.env.Variant != "" {
+		fmt.Fprintf(r.log, "%s ", r.env.Variant)
+	}
 	fmt.Fprintf(r.log, "%s #%d  %s  %s  %d calls\n", l.Task, l.Trial, verdict, cost, l.Metrics.ToolCalls)
 }
 
-// trial plays one trial: a fresh workspace, the agent, the check, the
-// readings, and the line appended to trials.jsonl.
+// trial plays one trial: a fresh workspace, the agent, the check, and the
+// readings.
 func (r *runner) trial(ctx context.Context, t task.Task, n int) (line, error) {
 	name := fmt.Sprintf("%s-%d", t.ID, n)
 	outDir := filepath.Join(r.dir, name)
@@ -141,16 +135,22 @@ func (r *runner) trial(ctx context.Context, t task.Task, n int) (line, error) {
 	pass, said := r.check(ctx, t, workspace, outDir, tr.Final.Text)
 	l := line{Task: t.ID, Trial: n, Dir: name, Metrics: metrics.Of(tr, pass, t.Counts), Trace: tr}
 	l.Metrics.Score = metrics.Score(said)
+	return l, nil
+}
+
+// keep appends a trial of t to trials.jsonl, and to the run's record when t
+// is one of the shared tasks.
+func (r *runner) keep(t task.Task, l line) error {
 	if err := appendLine(filepath.Join(r.dir, trialsFile), l); err != nil {
-		return l, err
+		return err
 	}
 	if r.record == "" || filepath.Dir(t.Dir()) != r.shared {
-		return l, nil
+		return nil
 	}
 	if err := os.MkdirAll(filepath.Dir(r.record), dirMode); err != nil {
-		return l, err
+		return err
 	}
-	return l, appendLine(r.record, stripped(l))
+	return appendLine(r.record, stripped(l))
 }
 
 // play runs the agent on the task's prompts and returns its trace, with the

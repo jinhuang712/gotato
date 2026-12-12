@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 
@@ -78,24 +79,48 @@ func readSide(path string) (side, error) {
 	return side{path: path, lines: lines, report: summarize(lines)}, nil
 }
 
-// envField is a part of a trial's setting the head of a comparison names.
+// envField is a part of a trial's setting the head of a comparison names:
+// its value in a trial, and how a run's values are put together, which is
+// each once in a list when join is nil.
 type envField struct {
 	name string
 	of   func(trace.Env) string
+	join func(values []string) string
 }
 
 // variantField is the variant a run tries.
-var variantField = envField{"variant", func(e trace.Env) string { return e.Variant }}
+var variantField = envField{name: "variant", of: func(e trace.Env) string { return e.Variant }}
 
 // modelField is the model a run plays.
-var modelField = envField{"model", func(e trace.Env) string { return e.Model }}
+var modelField = envField{name: "model", of: func(e trace.Env) string { return e.Model }}
+
+// parallelField is the most trials a run played at once, which moves the time
+// a trial takes and no other reading.
+var parallelField = envField{name: "parallel", of: func(e trace.Env) string {
+	if e.Parallel == 0 {
+		return ""
+	}
+	return strconv.Itoa(e.Parallel)
+}, join: largest}
 
 // envFields are the parts of the setting the head names, in order.
 var envFields = []envField{
 	variantField,
-	{"commit", func(e trace.Env) string { return shortCommit(e.Commit) }},
+	{name: "commit", of: func(e trace.Env) string { return shortCommit(e.Commit) }},
 	modelField,
-	{"effort", func(e trace.Env) string { return e.Effort }},
+	{name: "effort", of: func(e trace.Env) string { return e.Effort }},
+	parallelField,
+}
+
+// largest is the largest of values, which are numbers.
+func largest(values []string) string {
+	most := 0
+	for _, v := range values {
+		if n, err := strconv.Atoi(v); err == nil {
+			most = max(most, n)
+		}
+	}
+	return strconv.Itoa(most)
 }
 
 // shortCommit is a commit's first characters, keeping dirtySuffix.
@@ -119,8 +144,11 @@ func envValue(lines []line, f envField) string {
 			values = append(values, v)
 		}
 	}
-	if len(values) == 0 {
+	switch {
+	case len(values) == 0:
 		return notReported
+	case f.join != nil:
+		return f.join(values)
 	}
 	return strings.Join(values, ",")
 }

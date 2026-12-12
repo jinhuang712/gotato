@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/eval/adapter"
-	"github.com/jinhuang712/gotato/eval/task"
 )
 
 // pair is a play with the two runners that play it, the base's and the
@@ -22,8 +21,9 @@ type pair struct {
 }
 
 // playBoth builds gotato-run on each side, plays each trial of each play on
-// the base and then on the change, under maxCost for all of them, and prints
-// each play's two runs side by side.
+// the base and on the change, starting the two together when the machine
+// and maxCost, which holds for all of them, allow, and prints each play's
+// two runs side by side.
 func playBoth(ctx context.Context, p changePlan, maxCost float64, out io.Writer) error {
 	stamp := time.Now().Format("20060102-150405")
 	bins, err := buildSides(ctx, p, stamp)
@@ -38,16 +38,29 @@ func playBoth(ctx context.Context, p changePlan, maxCost float64, out io.Writer)
 		}
 		pairs = append(pairs, pair{play: pl, sides: sides})
 	}
-	var played error
+	var all []turn
 	for _, pr := range pairs {
-		if played = playInTurn(ctx, turnsOf(pr.play.tasks, p.trials, pr.sides), pairs, maxCost); played != nil {
-			break
-		}
+		all = append(all, turnsOf(pr.play.tasks, p.trials, pr.sides[:])...)
 	}
+	played := newPool(maxCost, out, baselineCosts(p.baseline.report)).play(ctx, all)
 	if played != nil && !errors.Is(played, errCostCap) {
 		return played
 	}
 	return errors.Join(played, reportPairs(out, pairs))
+}
+
+// baselineCosts is the cost of a trial of each task of baseline, known
+// before any trial of a comparison ends.
+func baselineCosts(baseline runReport) *costs {
+	byTask, average := costPerTrial(baseline)
+	c := &costs{}
+	for task, cost := range byTask {
+		c.know(task, cost)
+	}
+	if len(byTask) == 0 && average > 0 {
+		c.know("", average)
+	}
+	return c
 }
 
 // runSetting is what every play of a comparison shares.
@@ -109,56 +122,6 @@ func buildSide(ctx context.Context, p changePlan, name, dir string) (string, err
 		return "", errors.Join(err, rmErr)
 	}
 	return bin, err
-}
-
-// turn is one trial of a comparison: a task, the trial's number, and the
-// side that plays it.
-type turn struct {
-	task task.Task
-	n    int
-	side *runner
-}
-
-// turnsOf is every trial of tasks in the order it is played: each trial of
-// each task on the base and then on the change, so a drift of the provider
-// over the run falls on both sides.
-func turnsOf(tasks []task.Task, trials int, sides [2]*runner) []turn {
-	var all []turn
-	for _, t := range tasks {
-		for n := 1; n <= trials; n++ {
-			for _, r := range sides {
-				all = append(all, turn{task: t, n: n, side: r})
-			}
-		}
-	}
-	return all
-}
-
-// playInTurn plays turns in order, and starts no trial once the cost of
-// every play in pairs reaches maxCost.
-func playInTurn(ctx context.Context, all []turn, pairs []pair, maxCost float64) error {
-	for i, tn := range all {
-		if spent := totalSpent(pairs); spent >= maxCost {
-			fmt.Fprintf(tn.side.log, "stopped: $%.4f spent of the $%.2f cap; %d of %d trials not started\n", spent, maxCost, len(all)-i, len(all))
-			return errCostCap
-		}
-		l, err := tn.side.trial(ctx, tn.task, tn.n)
-		if err != nil {
-			return err
-		}
-		fmt.Fprintf(tn.side.log, "%s ", tn.side.env.Variant)
-		tn.side.note(l)
-	}
-	return nil
-}
-
-// totalSpent is what every runner of pairs has spent.
-func totalSpent(pairs []pair) float64 {
-	sum := 0.0
-	for _, pr := range pairs {
-		sum += pr.sides[0].spent + pr.sides[1].spent
-	}
-	return sum
 }
 
 // reportPairs prints each play's two runs side by side, and fails when a task

@@ -167,6 +167,9 @@ type Env struct {
 	Agent   string `json:"agent,omitempty"`
 	Model   string `json:"model,omitempty"`
 	Effort  string `json:"effort,omitempty"`
+	// Parallel is the most trials that ran at once while this one ran,
+	// itself among them; 0 is a trial from before it was recorded.
+	Parallel int `json:"parallel,omitempty"`
 	// Rates are the prices the trial's cost is taken at, kept so that an old
 	// result reads the same after a price changes.
 	Rates *catalog.Rates `json:"rates,omitempty"`

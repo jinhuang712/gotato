@@ -121,3 +121,26 @@ func TestSideLabels(t *testing.T) {
 		}
 	}
 }
+
+// The head names the most trials each run played at once, and says they
+// differ, since the time a trial takes moves with them.
+func TestDiffSaysHowManyRanAtOnce(t *testing.T) {
+	at := func(parallel ...int) []line {
+		var lines []line
+		for i, n := range parallel {
+			l := trialLine("t", i+1, true, 4, 1, 0, "")
+			l.Trace.Env.Parallel = n
+			lines = append(lines, l)
+		}
+		return lines
+	}
+	text, err := diffOf(t, writeRun(t, at(0, 0)...), writeRun(t, at(2, 3, 1)...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"parallel=-", "parallel=3", "differ: parallel\n"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("diff does not hold %q:\n%s", want, text)
+		}
+	}
+}
