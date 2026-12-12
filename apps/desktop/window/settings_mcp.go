@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -276,9 +278,19 @@ func (a *App) mcpInk(state contract.MCPState) s.Color {
 	return a.look.line2
 }
 
-// mcpFailure is why a server failed, without its own name before it.
+// mcpFailure is why a server failed, without its own name before it, and with
+// a capital.
 func mcpFailure(server contract.MCPServerInfo) string {
-	return orDefault(strings.TrimPrefix(server.Error, "mcp "+server.Name+": "), "Could not connect")
+	return capitalized(orDefault(strings.TrimPrefix(server.Error, "mcp "+server.Name+": "), "Could not connect"))
+}
+
+// capitalized is text with its first letter in upper case.
+func capitalized(text string) string {
+	r, size := utf8.DecodeRuneInString(text)
+	if size == 0 {
+		return text
+	}
+	return string(unicode.ToUpper(r)) + text[size:]
 }
 
 // toggledName is the name that is open after a click on name.

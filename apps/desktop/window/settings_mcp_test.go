@@ -145,7 +145,7 @@ func mcpRig(t *testing.T, list contract.MCPServerList) *rig {
 // names its entry sets, and a second click folds them.
 func TestTheMCPPageSaysHowEachServerStands(t *testing.T) {
 	r := mcpRig(t, mcpSample())
-	for _, want := range []string{"github", "2 of 3 tools", "20 + 680", "notes", "Off", "tracker", "the server answered 401", "Open mcp.json", mcpAsk,
+	for _, want := range []string{"github", "2 of 3 tools", "20 + 680", "notes", "Off", "tracker", "The server answered 401", "Open mcp.json", mcpAsk,
 		"20 tokens in every conversation, and up to 680 more as the agent loads tools."} {
 		if !r.tt.HasExactText(want) {
 			t.Errorf("the page does not say %q: %q", want, r.tt.Texts())
