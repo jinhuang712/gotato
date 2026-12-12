@@ -156,7 +156,9 @@ func (a *App) cacheWhole(first grid) {
 		ui.Row().Style(s.Margin(curveSide, 0, 0, 0), s.Gap(fileApart), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 			a.curveChart(factRows*g.tall-curveSide).Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
 			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() { a.cacheKinds(g.column(), 0) })
-			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() { a.cacheFacts(g.column(), 0) })
+			// The facts start level with the kinds, and not in the middle, for
+			// they are fewer lines while a reason or a cost is left out.
+			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.AlignSelf(s.Start)).Children(func() { a.cacheFacts(g.column(), 0) })
 		})
 	})
 }
