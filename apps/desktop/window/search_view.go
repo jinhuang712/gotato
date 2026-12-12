@@ -169,9 +169,15 @@ func (a *App) foundEntry(f contract.SessionFound, text string) {
 }
 
 // foundIcon builds the icon at the start of a row of what was found, in ink,
-// lined up with the first line of the row's text.
+// lined up with the first line of the row's text, or with svg nil the room of
+// one, so that the text of every row starts at one place.
 func (a *App) foundIcon(svg *ui.SVG, ink s.Color) {
-	ui.Icon(svg).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true), s.AlignSelf(s.Start), s.Margin(1, 0, 0, 0), s.TextColor(ink))
+	slot := s.Of(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true), s.AlignSelf(s.Start), s.Margin(1, 0, 0, 0))
+	if svg == nil {
+		ui.Box().Style(slot)
+		return
+	}
+	ui.Icon(svg).Style(slot, s.TextColor(ink))
 }
 
 // foundPlace builds the line under a title: the icon and the name of the
@@ -193,12 +199,14 @@ func (a *App) placeIcon(dir string) *ui.SVG {
 	return iconFolder
 }
 
-// saidIcon is the icon of who said a text a search found.
+// saidIcon is the icon of who said a text a search found: the person's, and
+// none for the Agent, whose text is told apart by having none, as a reply is
+// told apart from a message in the conversation by where it stands.
 func saidIcon(by string) *ui.SVG {
 	if by == contract.SaidByPerson {
 		return iconYou
 	}
-	return iconAgent
+	return nil
 }
 
 // marked builds text with each place that holds a word of find marked: in the text's

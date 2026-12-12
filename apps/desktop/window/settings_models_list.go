@@ -46,9 +46,7 @@ const (
 	sizeBoxHeight = 26
 	sizeBoxPad    = 7
 	sizeRing      = 1.5
-	// suggestIcon is the size of the icon of a suggested size, and
-	// suggestHeight the height of its button.
-	suggestIcon   = 11
+	// suggestHeight is the height of the button of a suggested size.
 	suggestHeight = 20
 	// makeDefaultHeight and makeDefaultPad are the sizes of Make default.
 	makeDefaultHeight = 24

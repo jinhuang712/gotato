@@ -155,7 +155,7 @@ func (a *App) mcpAskRow() {
 		Style(s.TextColor(a.look.text2), s.Hover(s.TextColor(a.look.text))).
 		Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Height(askRowHeight), s.Padding(0, rowEnd, 0, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
-				ui.Icon(iconAgent).Style(s.Width(mcpSlot), s.Height(mcpSlot), s.NoShrink(true))
+				ui.Icon(iconCompose).Style(s.Width(mcpSlot), s.Height(mcpSlot), s.NoShrink(true))
 				ui.Text(mcpAsk).Style(s.FontSize(sizeUI), s.SingleLine(true))
 			})
 		})

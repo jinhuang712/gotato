@@ -18,10 +18,6 @@ const (
 	sizeDefault    = "Default"
 )
 
-// suggestGap is the room between the icon of a suggested size and its
-// figure, in points.
-const suggestGap = 3
-
 // sizeOf is the size past which a model's conversations compact, as the
 // Daemon last said, and whether it said one. A binding that calls it
 // follows the sizes.
@@ -103,12 +99,9 @@ func (a *App) suggestButton(id string, size func() contract.SoftCeiling) {
 		return fmt.Sprintf("Use %s: cost %s, time %s, compactions %s", thousands(c.Tokens), changeOf(-c.CostLess), changeOf(c.TimeMore), changeOf(c.CompactionsMore))
 	}
 	ui.ButtonBase().Key("suggested-"+id).Label(tip).Tooltip(tip).OnClick(func() { a.setSize(id, tokens()) }).
-		Style(s.Height(suggestHeight), s.Padding(0, makeDefaultPad, 0, tagPad), s.Radius(radiusControl-2), s.Background(a.look.okSoft), s.NoShrink(true)).
+		Style(s.Height(suggestHeight), s.Padding(0, tagPad), s.Radius(radiusControl-2), s.Background(a.look.okSoft), s.Align(s.Center), s.NoShrink(true)).
 		Children(func() {
-			ui.Row().Style(s.Gap(suggestGap), s.Align(s.Center)).Children(func() {
-				ui.Icon(iconAgent).Style(s.Width(suggestIcon), s.Height(suggestIcon), s.TextColor(a.look.ok))
-				ui.Text(func() string { return thousands(tokens()) }).Style(s.FontSize(sizeCaption), s.TextColor(a.look.ok), s.FontFeatures("tnum"), s.SingleLine(true))
-			})
+			ui.Text(func() string { return thousands(tokens()) }).Style(s.FontSize(sizeCaption), s.TextColor(a.look.ok), s.FontFeatures("tnum"), s.SingleLine(true))
 		})
 }
 

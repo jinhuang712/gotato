@@ -63,7 +63,7 @@ func (a *App) providersPart() {
 		a.plainBlock("to-connect", func() {
 			ui.For(a.popularProviders, providerID, a.providerRow)
 			a.findRow()
-			a.askButton("ask", iconAgent, "Something else? Ask the agent", a.askTheAgent)
+			a.askButton("ask", iconCompose, "Something else? Ask the agent", a.askTheAgent)
 		})
 	})
 }
