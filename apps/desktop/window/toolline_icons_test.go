@@ -1,6 +1,8 @@
 package window
 
 import (
+	"image"
+	"image/draw"
 	"strings"
 	"testing"
 	"time"
@@ -161,4 +163,41 @@ func TestFindSeesWhatAToolLineDraws(t *testing.T) {
 func TestSnapshotToolIcons(t *testing.T) {
 	a, _ := toolsConversation(t, everyToolCase())
 	snap(t, "tool-icons", snapWidth, snapHeight, a.View)
+}
+
+// A tool call that runs keeps still, since only the live line of the Run
+// pulses: a second of it changes nothing of its icon, or of the plug and the
+// name of a tool with no icon.
+func TestARunningToolLineKeepsStill(t *testing.T) {
+	a, _ := toolsConversation(t, []toolCase{
+		{contract.ToolBash, map[string]string{"command": "sleep 9"}, "running"},
+		{"weather_lookup", nil, "running"},
+	})
+	tt := ui.NewTester(a.View, snapWidth, snapHeight)
+	settle(tt)
+	for _, text := range []string{"sleep 9", "Weather lookup"} {
+		at, ok := tt.Find(text)
+		if !ok {
+			t.Fatalf("the window does not show %q: %q", text, tt.Texts())
+		}
+		look := func() *image.RGBA { return cropOf(tt, 0, at.Y, at.X+at.W, at.Y+at.H) }
+		first := look()
+		for range pulseSteps {
+			tt.Advance(time.Second / pulseSteps)
+			if !same(look(), first) {
+				t.Errorf("the running line of %q changes as time goes", text)
+				break
+			}
+		}
+	}
+}
+
+// cropOf is the part of what the tester draws between left and right and
+// between top and bottom, in points.
+func cropOf(tt *ui.Tester, left, top, right, bottom float32) *image.RGBA {
+	img := tt.Image()
+	k := float32(img.Bounds().Dx()) / snapWidth
+	cut := image.NewRGBA(image.Rect(0, 0, int(right*k)-int(left*k), int(bottom*k)-int(top*k)))
+	draw.Draw(cut, cut.Bounds(), img, image.Pt(int(left*k), int(top*k)), draw.Src)
+	return cut
 }

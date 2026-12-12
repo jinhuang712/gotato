@@ -2,13 +2,13 @@ package window
 
 import (
 	"math"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 )
 
-// glideTime is how long the stream takes to a message.
-const glideTime = 260 * time.Millisecond
+// glideTime is how long the stream takes to a message, as long as a fold
+// takes, since a glide answers the person's click or send as a fold does.
+const glideTime = foldTime
 
 // glide is the stream on its way to a message. It goes by where the message
 // is laid out, frame by frame.
