@@ -35,6 +35,9 @@ func renderLine(line callLine, loc *time.Location) string {
 		outcome = "error " + text.EscapeTags(oneLine(line.Code))
 	}
 	out := clock + " " + text.EscapeTags(oneLine(line.ToolID))
+	if line.ToolCallRecap != "" {
+		out += " " + text.EscapeTags(line.ToolCallRecap)
+	}
 	if line.Args != "" {
 		out += " " + text.EscapeTags(line.Args)
 	}
@@ -49,11 +52,12 @@ func renderLine(line callLine, loc *time.Location) string {
 }
 
 // callLine is a tool call line with the refs of the Tool Results it stands for,
-// one for each call it counts. The refs are only rendered: a Segment's data
-// (core.ToolCallLine) does not hold them.
+// one for each call it counts, and whether the Segment writes it out. The refs
+// are only rendered: a Segment's data (core.ToolCallLine) does not hold them.
 type callLine struct {
 	core.ToolCallLine
-	refs []string
+	refs  []string
+	shown bool
 }
 
 // metaRef is the ContentPart.Metadata key that holds the ref of what a Part of a
@@ -105,27 +109,36 @@ func cutArgs(arguments []byte, limit int) string {
 	if json.Compact(&buf, arguments) == nil {
 		text = buf.String()
 	}
-	text = oneLine(text)
-	if runes := []rune(text); len(runes) > limit {
-		text = string(runes[:limit]) + "…"
+	return cutLine(text, limit)
+}
+
+// cutLine returns s on one line, cut at limit characters.
+func cutLine(s string, limit int) string {
+	s = oneLine(s)
+	if runes := []rune(s); len(runes) > limit {
+		s = string(runes[:limit]) + "…"
 	}
-	return text
+	return s
 }
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
-// showNewest marks the newest limit lines of the Segment's groups of tool calls
-// as shown, as far as they fit in room bytes: the newest say where the work
-// stands.
-func showNewest(items []item, limit, room int, loc *time.Location) {
-	for i, it := range slices.Backward(items) {
-		for _, line := range slices.Backward(it.lines) {
-			room -= len(renderLine(line, loc)) + 1
+// showNewest marks the newest limit lines that style writes of the Segment's
+// groups of tool calls as shown, as far as they fit in room bytes: the newest
+// say where the work stands.
+func showNewest(items []item, limit, room int, loc *time.Location, style lineStyle) {
+	for _, it := range slices.Backward(items) {
+		for j := len(it.lines) - 1; j >= 0; j-- {
+			line, ok := style(it.lines[j], loc)
+			if !ok {
+				continue
+			}
+			room -= len(line) + 1
 			if limit == 0 || room < 0 {
 				return
 			}
 			limit--
-			items[i].shown++
+			it.lines[j].shown = true
 		}
 	}
 }
@@ -185,13 +198,12 @@ func taggedPart(tag string, attrs [][2]string, text string) models.ContentPart {
 func numberAttr(number int) [][2]string { return [][2]string{{"n", fmt.Sprint(number)}} }
 
 // item is one piece of a Segment, in order: a user Message, a final reply, or
-// a group of tool call lines, of which the last shown are written out.
+// a group of tool call lines, of which those shown are written out.
 type item struct {
 	isCalls bool
 	role    models.Role
 	parts   []models.ContentPart
 	lines   []callLine
-	shown   int
 }
 
 // statusUnanswered is the status of a call the closed Messages hold no result

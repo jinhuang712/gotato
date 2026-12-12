@@ -38,10 +38,11 @@ var fileLayer = map[string]int{
 	"recordepoch.go": layerLog,
 	"spilled.go":     layerLog,
 	// the Context: foundation and rendering
-	"context.go":        layerFoundation,
-	"readerror.go":      layerFoundation,
-	"segment_render.go": layerFoundation,
-	"tokens.go":         layerFoundation,
+	"context.go":         layerFoundation,
+	"readerror.go":       layerFoundation,
+	"segment_render.go":  layerFoundation,
+	"tokens.go":          layerFoundation,
+	"tool_call_recap.go": layerFoundation,
 	// build and read-back
 	"find_text.go":     layerSegments,
 	"merge_digest.go":  layerSegments,

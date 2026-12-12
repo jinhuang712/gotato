@@ -21,8 +21,8 @@ const (
 	// foldEndDivisor makes the start and the end a folded Message keeps an
 	// eighth of that each.
 	foldEndDivisor = 8
-	// defaultToolLines is how many tool call lines a Segment with no Recap
-	// shows, the newest.
+	// defaultToolLines is how many tool call lines a Segment shows, the
+	// newest.
 	defaultToolLines = 100
 	// defaultArgChars is how many characters of a tool call's arguments a
 	// line quotes.
@@ -39,8 +39,9 @@ type SegmentSettings struct {
 	// estimated tokens (bytes ÷ 4), before it is folded: it keeps its start and
 	// its end, and between them a line with the ref that reads it whole.
 	MessageTokens int
-	// ToolLines is how many tool call lines a Segment with no Recap shows,
-	// the newest; the calls before them are named by the ref of their group.
+	// ToolLines is how many tool call lines a Segment shows, the newest; the
+	// calls without one are named by the ref of their group. A Segment with
+	// a Recap writes a line only for a call with a tool call recap.
 	ToolLines int
 	// ArgChars is how many characters of a call's arguments a line quotes.
 	ArgChars int
@@ -66,7 +67,10 @@ func orDefault(value, fallback int) int {
 //
 // With no Recap nothing else says what a Run did before its reply, so the
 // Segment then shows the newest tool calls as a line each
-// (SegmentSettings.ToolLines), and the ref of each Message.
+// (SegmentSettings.ToolLines), and the ref of each Message. With a Recap it
+// shows only the newest calls that carry a tool call recap
+// (core.ToolCallRecapArgument), each by its tool call recap, so the model
+// still sees what they were for.
 type CodeSegments struct {
 	SegmentSettings
 }
@@ -92,13 +96,13 @@ func (c CodeSegments) Build(closed []models.Message, info SegmentInfo) (core.Seg
 			segment.ToolCalls = append(segment.ToolCalls, line.ToolCallLine)
 		}
 	}
-	lines := 0
+	style := lineStyle(recapLines)
 	if info.Recap == "" {
-		lines = orDefault(c.ToolLines, defaultToolLines)
+		style = everyLine
 	}
-	showNewest(items, lines, linesRoom(info), loc)
+	showNewest(items, orDefault(c.ToolLines, defaultToolLines), linesRoom(info), loc, style)
 
-	pieces := piecesOf(items, number, loc)
+	pieces := piecesOf(items, number, loc, style)
 	words, newest := withinSegment(pieces, info)
 	var out messageList
 	out.add(models.RoleUser, taggedPart(core.TagSegment, headerAttrs(number, segment, loc), headerText(info, len(newest) < len(pieces))))
@@ -111,25 +115,27 @@ func (c CodeSegments) Build(closed []models.Message, info SegmentInfo) (core.Seg
 }
 
 // callsText writes a group of tool calls: the ref of the group with the count
-// of the calls not shown, if any, then the lines shown.
-func callsText(name ref.Ref, it item, loc *time.Location) string {
-	hidden := len(it.lines) - it.shown
+// of the calls not shown, if any, then the lines shown, as style writes them.
+func callsText(name ref.Ref, it item, loc *time.Location, style lineStyle) string {
+	hidden := 0
+	var shown []string
+	for _, line := range it.lines {
+		if !line.shown {
+			hidden += max(line.Count, 1)
+			continue
+		}
+		text, _ := style(line, loc)
+		shown = append(shown, text)
+	}
 	var out []string
 	if hidden > 0 {
-		calls := 0
-		for _, line := range it.lines[:hidden] {
-			calls += max(line.Count, 1)
-		}
 		noun := "calls"
-		if calls == 1 {
+		if hidden == 1 {
 			noun = "call"
 		}
-		out = append(out, fmt.Sprintf("%d %s [%s]", calls, noun, name))
+		out = append(out, fmt.Sprintf("%d %s [%s]", hidden, noun, name))
 	}
-	for _, line := range it.lines[hidden:] {
-		out = append(out, renderLine(line, loc))
-	}
-	return strings.Join(out, "\n")
+	return strings.Join(append(out, shown...), "\n")
 }
 
 // callGroups returns the groups of tool calls of a Segment's closed Messages, in
@@ -352,9 +358,11 @@ func (c *collector) calls(message models.Message) {
 	}
 }
 
-// callLine is the line of one tool call, with the status of its result.
+// callLine is the line of one tool call, with its tool call recap and the
+// status of its result.
 func (c *collector) callLine(call models.ToolCall, at time.Time) core.ToolCallLine {
-	line := core.ToolCallLine{At: at, ToolID: call.ToolID, Args: cutArgs(call.Arguments, c.argChars), Status: statusUnanswered}
+	recap, args := splitToolCallRecap(call.Arguments)
+	line := core.ToolCallLine{At: at, ToolID: call.ToolID, ToolCallRecap: cutLine(recap, c.argChars), Args: cutArgs(args, c.argChars), Status: statusUnanswered}
 	if r := c.results[call.ID]; r != nil {
 		line.Status = r.Status
 		if r.Status != models.ToolResultStatusOK {
@@ -365,7 +373,7 @@ func (c *collector) callLine(call models.ToolCall, at time.Time) core.ToolCallLi
 }
 
 func sameCall(a, b core.ToolCallLine) bool {
-	return a.ToolID == b.ToolID && a.Args == b.Args && a.Status == b.Status && a.Code == b.Code
+	return a.ToolID == b.ToolID && a.ToolCallRecap == b.ToolCallRecap && a.Args == b.Args && a.Status == b.Status && a.Code == b.Code
 }
 
 // noticePart is a service's notice as a Segment keeps it: its kind and its

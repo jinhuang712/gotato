@@ -21,7 +21,7 @@ type piece struct {
 }
 
 // piecesOf writes the items of Segment number.
-func piecesOf(items []item, number int, loc *time.Location) []piece {
+func piecesOf(items []item, number int, loc *time.Location, style lineStyle) []piece {
 	var out []piece
 	group := 0
 	for _, it := range items {
@@ -31,7 +31,7 @@ func piecesOf(items []item, number int, loc *time.Location) []piece {
 		}
 		group++
 		name := ref.Calls(number, group)
-		out = append(out, piece{models.RoleAssistant, []models.ContentPart{withRef(taggedPart(core.TagToolCalls, nil, callsText(name, it, loc)), name)}})
+		out = append(out, piece{models.RoleAssistant, []models.ContentPart{withRef(taggedPart(core.TagToolCalls, nil, callsText(name, it, loc, style)), name)}})
 	}
 	return out
 }

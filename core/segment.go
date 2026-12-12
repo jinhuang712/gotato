@@ -77,13 +77,23 @@ type SegmentSource struct {
 	ToNumber   uint64 `json:"to_number,omitempty"`
 }
 
+// ToolCallRecapArgument is the argument of a Tool call in which the model may
+// write a tool call recap: a short phrase with no punctuation that says what
+// the call is for. A Tool that takes one declares it in its schema, and a
+// Segment keeps it on the call's line (ToolCallLine.ToolCallRecap) once the
+// call itself is compacted.
+const ToolCallRecapArgument = "tool_call_recap"
+
 // ToolCallLine is one Tool call of a Segment, as the one line that stands for
 // it. A call repeated with the same arguments is one line with Count above 1.
 type ToolCallLine struct {
-	At     time.Time               `json:"at,omitzero"`
-	ToolID string                  `json:"tool_id"`
-	Args   string                  `json:"args,omitempty"`
-	Status models.ToolResultStatus `json:"status,omitempty"`
+	At     time.Time `json:"at,omitzero"`
+	ToolID string    `json:"tool_id"`
+	// ToolCallRecap is the tool call recap the model wrote in the call
+	// (ToolCallRecapArgument), on one line; Args then leaves it out.
+	ToolCallRecap string                  `json:"tool_call_recap,omitempty"`
+	Args          string                  `json:"args,omitempty"`
+	Status        models.ToolResultStatus `json:"status,omitempty"`
 	// Code is the error code of a call that failed.
 	Code  string `json:"code,omitempty"`
 	Count int    `json:"count,omitempty"`
