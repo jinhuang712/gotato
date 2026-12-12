@@ -32,7 +32,10 @@ func TestSeconds(t *testing.T) {
 		59*time.Minute + 59*time.Second: "59m 59s",
 		time.Hour:                       "1h 00m",
 		3*time.Hour + 5*time.Minute + 59*time.Second: "3h 05m",
-		26 * time.Hour: "26h 00m",
+		23*time.Hour + 59*time.Minute:                "23h 59m",
+		24 * time.Hour:                               "1d 00h",
+		26 * time.Hour:                               "1d 02h",
+		285*time.Hour + 27*time.Minute:               "11d 21h",
 	} {
 		if got := seconds(d); got != want {
 			t.Errorf("seconds(%v) = %q, want %q", d, got, want)
