@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
@@ -215,12 +217,38 @@ func failureText(run contract.LastRun) string {
 const cardTextMost = 600
 
 // oneLine is the start of a text of the model as a card writes it: without the
-// marks of its Markdown, and with one space for any white space.
+// marks of its Markdown, and with one space for any white space, and none where
+// the white space stood beside Chinese, Japanese or Korean text, which no space
+// parts.
 func oneLine(md string) string {
 	if len(md) > cardTextMost {
 		md = strings.ToValidUTF8(md[:cardTextMost], "")
 	}
-	return strings.Join(strings.Fields(plainText(md)), " ")
+	var line strings.Builder
+	last := rune(0)
+	for word := range strings.FieldsSeq(plainText(md)) {
+		first, _ := utf8.DecodeRuneInString(word)
+		if last != 0 && !isWide(last) && !isWide(first) {
+			line.WriteByte(' ')
+		}
+		line.WriteString(word)
+		last, _ = utf8.DecodeLastRuneInString(word)
+	}
+	return line.String()
+}
+
+// Where the punctuation of the wide scripts stands: the symbols and
+// punctuation of CJK, and the forms of full width.
+const (
+	cjkPunctuationFrom, cjkPunctuationTo = 0x3000, 0x303F
+	fullWidthFrom, fullWidthTo           = 0xFF00, 0xFFEF
+)
+
+// isWide reports whether r is a character of a script written with no space
+// between words, or the punctuation that goes with one.
+func isWide(r rune) bool {
+	return unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul, unicode.Bopomofo) ||
+		(r >= cjkPunctuationFrom && r <= cjkPunctuationTo) || (r >= fullWidthFrom && r <= fullWidthTo)
 }
 
 // count is the steps done of all of them in a few characters, and "" without

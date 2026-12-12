@@ -121,6 +121,22 @@ func TestCardFailureHasNoCode(t *testing.T) {
 	}
 }
 
+// A card joins the lines of a text with a space where the words are Latin, and
+// with none beside Chinese characters or full-width punctuation.
+func TestCardTextHasNoSpaceBesideWideText(t *testing.T) {
+	for in, want := range map[string]string{
+		"two\nLatin   words": "two Latin words",
+		"五月的发票分好了，\n正在核对金额。":       "五月的发票分好了，正在核对金额。",
+		"修好了：\nthe token。\n加了一个测试": "修好了：the token。加了一个测试",
+		"ok\n你好\nok":    "ok你好ok",
+		"done.\n🙂 next": "done. 🙂 next",
+	} {
+		if got := oneLine(in); got != want {
+			t.Errorf("oneLine(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 // A long text is cut between two characters.
 func TestCardTextIsCutWhole(t *testing.T) {
 	got := oneLine("a" + strings.Repeat("发", cardTextMost))

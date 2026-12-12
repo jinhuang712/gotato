@@ -184,7 +184,7 @@ func TestACardIgnoresAStreamingText(t *testing.T) {
 		r.applied(cv)
 	}
 	delta()
-	if !r.shows("五月的发票分好了， 正在核对金额。") || !r.shows("3 of 5 · 核对金额和日期") {
+	if !r.shows("五月的发票分好了，正在核对金额。") || !r.shows("3 of 5 · 核对金额和日期") {
 		t.Fatalf("the card shows %q", r.tt.Texts())
 	}
 	before := r.tt.Stats().Made
