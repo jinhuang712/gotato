@@ -11,7 +11,7 @@ Every runtime change passes the questions in *Keeping it small*; what fails them
 
 When a window is new or was compacted, follow this fast path before touching anything:
 
-1. Run `pmo summary` to see where all five `pmo` modules stand, and `pmo tree design --full` (or `pmo tree design --for <path>`) to read the design rules that govern your work.
+1. Run `pmo summary` to see where all five `pmo` modules stand, `pmo tree checkpoint --by sequence` to see every checkpoint of the project in one order with the one to take next, and `pmo tree design --full` (or `pmo tree design --for <path>`) to read the design rules that govern your work.
 2. Read this file (`AGENTS.md`), and [apps/desktop/AGENTS.md](apps/desktop/AGENTS.md) when touching `apps/desktop` or `harness`.
 3. Query the active module in `pmo` (`models`, `runtime`, `harness`, `desktop`, or `eval`) using `pmo tree`, `pmo list`, `pmo find`, and `pmo show` to inspect open checkpoints, features, goals, issues, discussions, and decisions.
 4. Before modifying any behavior, design, or API, read the reference document that owns it (`PROPOSAL.md`, `PHILOSOPHY.md`, `GLOSSARY.md`, `RUNBOOK.md`, `specs/`, `CHANGELOG.md`) **in full in your own window**, plus `pmo show <id>` on the relevant features, goals, and decisions. Never hand a project document to a subagent to read or write; subagents may read the code.
@@ -365,4 +365,4 @@ A breaking change to the public Go API, the HTTP contract or the event kinds mus
 2. Run `scripts/check.sh` on the modules you touched, and see it pass.
 3. Run `pmo check` and `pmo render --check`, and verify that `project.pmo` and all updated docs (`CHANGELOG.md`, `DESIGNS.md`, `README.md`, `specs/`) are committed together.
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.1.13 -->
