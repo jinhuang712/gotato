@@ -19,6 +19,10 @@ type recordHolder interface {
 	Record() *record.Record
 }
 
+type transcriptFlusher interface {
+	Flush(context.Context) error
+}
+
 // segmentNoticePreparer runs immediately after AutoCompactor in PrepareTurn so
 // any Segment closed during this Turn gets its segment_closed notice queued
 // and committed before the next model request is built.
@@ -40,10 +44,8 @@ func (p segmentNoticePreparer) PrepareTurn(ctx context.Context, pending core.Pen
 	if len(segments) == 0 {
 		return core.TurnPrepared{}, nil
 	}
-	if pending.Flush != nil {
-		if err := pending.Flush(ctx); err != nil {
-			return core.TurnPrepared{}, err
-		}
+	if err := flushBeforeNotice(ctx, pending); err != nil {
+		return core.TurnPrepared{}, err
 	}
 	id := string(pending.SessionID)
 	sent := false
@@ -54,6 +56,18 @@ func (p segmentNoticePreparer) PrepareTurn(ctx context.Context, pending core.Pen
 		}
 	}
 	return core.TurnPrepared{Changed: sent}, nil
+}
+
+func flushBeforeNotice(ctx context.Context, pending core.PendingTurn) error {
+	if pending.Flush != nil {
+		if err := pending.Flush(ctx); err != nil {
+			return err
+		}
+	}
+	if flusher, ok := pending.Transcript.(transcriptFlusher); ok {
+		return flusher.Flush(ctx)
+	}
+	return nil
 }
 
 // closedThisTurn returns any non-merged Segments appended at the tail of

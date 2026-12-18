@@ -131,6 +131,7 @@ func TestSegmentClosedNoticeReachesFirstPostCompactionRequest(t *testing.T) {
 		overflowRefusal{},
 		testkit.Text("## What happened\n- created app.py"),
 		testkit.Text("done"),
+		testkit.Text("follow-up ok"),
 	}}
 	// TailBudget keeps up to 20K tokens by default; give turn 1 and turn 2
 	// enough bytes so overflow compaction closes turn 1 (which wrote app.py)
@@ -174,5 +175,28 @@ func TestSegmentClosedNoticeReachesFirstPostCompactionRequest(t *testing.T) {
 		if !strings.Contains(body.String(), want) {
 			t.Errorf("first post-compaction request missing %q:\n%s", want, body.String())
 		}
+	}
+
+	// A follow-up Run must not re-commit the already-committed segment_closed notice.
+	if status, code := r.prompt(info.ID, contract.Prompt{Text: "follow-up"}); status != http.StatusAccepted {
+		t.Fatalf("second prompt = %d (%s)", status, code)
+	}
+	eventually(t, "second run to complete", func() bool { return r.runsEnded(info.ID, core.RunStatusCompleted) == 2 })
+	var queuedNum uint64
+	var committed []core.NoticeCommitted
+	for _, ev := range r.storedOf(info.ID) {
+		switch e := ev.(type) {
+		case core.NoticeQueued:
+			if e.NoticeKind == postoffice.NoticeSegmentClosed {
+				queuedNum = e.Number
+			}
+		case core.NoticeCommitted:
+			if e.Message.Notice != nil && e.Message.Notice.Kind == postoffice.NoticeSegmentClosed {
+				committed = append(committed, e)
+			}
+		}
+	}
+	if queuedNum == 0 || len(committed) != 1 || committed[0].Queued != queuedNum {
+		t.Fatalf("segment_closed queued=%d committed=%+v; want exactly 1 commit referencing queued number", queuedNum, committed)
 	}
 }

@@ -184,7 +184,7 @@ func (a *Session) queueNotice(ctx context.Context, message models.Message) (uint
 		a.queue.release(kindNotice)
 		return 0, werr
 	}
-	number := written[0].Head().Number
+	number := noticeQueuedNumber(written, message.ID)
 	// [LIVENESS] a Notice queued after the last drop pass would wait in the queue forever.
 	if !a.queue.fill(control{message: message, source: MessageSourceNotice, kind: kindNotice, number: number}) {
 		// The Session closed while the notice was being written: no pass
@@ -192,6 +192,17 @@ func (a *Session) queueNotice(ctx context.Context, message models.Message) (uint
 		return 0, a.dropAfterQueued(message.ID, MessageSourceNotice, "session_closed", runtimeError(models.CodeSessionClosed, "Notice", "Session is closed", nil))
 	}
 	return number, nil
+}
+
+// noticeQueuedNumber returns the Event number of the NoticeQueued Event for id
+// inside a written batch (which may flush earlier buffered Record Events first).
+func noticeQueuedNumber(events []Event, id models.MessageID) uint64 {
+	for _, ev := range events {
+		if queued, ok := ev.(NoticeQueued); ok && queued.MessageID == id {
+			return queued.Number
+		}
+	}
+	return 0
 }
 
 // commitNotice commits the notice Message of item and stores its
