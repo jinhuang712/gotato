@@ -119,12 +119,12 @@ func (a *Session) write(ctx context.Context, events []Event) *models.RuntimeErro
 func (a *Session) writeEvents(ctx context.Context, events []Event) ([]Event, *models.RuntimeError) {
 	a.events.mu.Lock()
 	defer a.events.mu.Unlock()
-	events = a.openSpan(events)
+	events, previousTurn := a.openSpan(events)
 	written, err := a.writeJournal(ctx, events)
+	a.closeSpan(events, previousTurn, err)
 	if err != nil {
 		return nil, journalError(err)
 	}
-	a.closeSpan(events)
 	for _, event := range written {
 		if number := event.Head().Number; number > a.events.last.Load() {
 			a.events.last.Store(number)
@@ -137,39 +137,54 @@ func (a *Session) writeEvents(ctx context.Context, events []Event) ([]Event, *mo
 }
 
 // openSpan stamps the Events that name no Run, opens the Run's span when
-// events hold its run_started, and returns the Events to write. An Abort that
-// came before the span opened is written right after run_started, in the same
-// write.
+// events hold its run_started, and tracks the open Turn in write order. It
+// returns the Events to write and the Turn open before the write. An Abort
+// that came before the span opened is written right after run_started.
 // [CONCURRENCY] caller holds events.mu; the span opens and abortBeforeStart is read in one run.mu step, so an Abort either sees the span open or is written here.
-func (a *Session) openSpan(events []Event) []Event {
+func (a *Session) openSpan(events []Event) ([]Event, models.TurnNumber) {
 	a.run.mu.Lock()
 	defer a.run.mu.Unlock()
+	previousTurn := a.run.openTurn
 	out := make([]Event, 0, len(events)+1)
 	for _, event := range events {
 		if event.Head().RunID == "" && a.run.open {
-			run, turn := a.run.id, a.run.turn
+			run, turn := a.run.id, a.run.openTurn
 			event = withHeader(event, func(h *Header) { h.RunID, h.Turn = run, turn })
 		}
 		out = append(out, event)
-		if event.Kind() == EventKindRunStarted {
+		switch event.Kind() {
+		case EventKindRunStarted:
 			a.run.open = true
+			a.run.openTurn = 0
 			if a.run.abortBeforeStart {
 				a.run.abortBeforeStart = false
 				out = append(out, AbortRequested{Header: NewHeader(a.def.id, a.run.id, 0)})
 			}
+		case EventKindTurnStarted:
+			a.run.openTurn = event.Head().Turn
+		case EventKindTurnEnded:
+			a.run.openTurn = 0
 		}
 	}
-	return out
+	return out, previousTurn
 }
 
-// closeSpan closes the Run's span once events, which were written, hold its
-// run_ended.
+// closeSpan closes the Run's span after a successful write of run_ended or
+// restores the open Turn after a failed write.
 // [CONCURRENCY] caller holds events.mu: nothing is numbered inside the Run after its run_ended.
-func (a *Session) closeSpan(events []Event) {
+func (a *Session) closeSpan(events []Event, previousTurn models.TurnNumber, writeErr error) {
+	// [DATA-LOSS] a failed write leaves the previous Turn open in the journal.
+	if writeErr != nil {
+		a.run.mu.Lock()
+		a.run.openTurn = previousTurn
+		a.run.mu.Unlock()
+		return
+	}
 	for _, event := range events {
 		if event.Kind() == EventKindRunEnded {
 			a.run.mu.Lock()
 			a.run.open = false
+			a.run.openTurn = 0
 			a.run.mu.Unlock()
 			return
 		}

@@ -16,3 +16,29 @@ func TestSchemaIntegerTypeRejectsFraction(t *testing.T) {
 		t.Fatalf("fractional value rejected for a number schema: %v", err)
 	}
 }
+
+func TestSchemaAdditionalPropertiesReportsSortedKeys(t *testing.T) {
+	for _, tc := range []struct {
+		name, schema, want string
+	}{
+		{
+			name:   "declared properties",
+			schema: `{"type":"object","properties":{"zebra":{},"middle":{},"apple":{}},"additionalProperties":false}`,
+			want:   "arguments.extra_a is not allowed; allowed: apple, middle, zebra",
+		},
+		{
+			name:   "no declared properties",
+			schema: `{"type":"object","additionalProperties":false}`,
+			want:   "arguments.extra_a is not allowed",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for range 32 {
+				err := validateToolSchema([]byte(tc.schema), []byte(`{"extra_z":1,"extra_a":2}`))
+				if err == nil || err.Error() != tc.want {
+					t.Fatalf("validation error = %v, want %q", err, tc.want)
+				}
+			}
+		})
+	}
+}

@@ -3,6 +3,7 @@ package core
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -143,8 +144,12 @@ func checkSchemaProperties(properties, object map[string]any, path string) error
 // checkSchemaAdditional fails on an undeclared member when additionalProperties is false.
 func checkSchemaAdditional(schema, properties, object map[string]any, path string) error {
 	if additional, ok := schema["additionalProperties"].(bool); ok && !additional {
-		for name := range object {
+		for _, name := range slices.Sorted(maps.Keys(object)) {
 			if _, declared := properties[name]; !declared {
+				if len(properties) > 0 {
+					allowed := slices.Sorted(maps.Keys(properties))
+					return fmt.Errorf("%s.%s is not allowed; allowed: %s", path, name, strings.Join(allowed, ", "))
+				}
 				return fmt.Errorf("%s.%s is not allowed", path, name)
 			}
 		}

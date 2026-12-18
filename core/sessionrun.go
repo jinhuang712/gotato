@@ -26,6 +26,9 @@ type sessionRun struct {
 	// before; the write of run_started adds the abort_requested.
 	open             bool
 	abortBeforeStart bool
+	// openTurn is the Turn open in the journal, or zero between Turns. Only
+	// openSpan and closeSpan change it, under events.mu and mu both.
+	openTurn models.TurnNumber
 	// abortAsked says a stop of this Run was asked for: one stop of a Run is
 	// one fact, so a later Abort has nothing left to stop and writes nothing.
 	abortAsked bool
