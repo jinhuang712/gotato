@@ -244,8 +244,16 @@ func TestThePromptIsTheWordsOrStandardInput(t *testing.T) {
 func TestModelAndEffortReachTheProvider(t *testing.T) {
 	got := &requests{}
 	fakeProvider(t, got.ServeHTTP)
-	if _, _, err := invoke(context.Background(), "", "--temporary", "--model", model, "--effort", "low", "ping"); err != nil {
+	out, _, err := invoke(context.Background(), "", "--temporary", "--json", "--model", model, "--effort", "low", "ping")
+	if err != nil {
 		t.Fatalf("run: %v", err)
+	}
+	created := ofKind(eventsOf(t, out), "session_created")
+	if len(created) != 1 {
+		t.Fatalf("session_created events = %v, want one", created)
+	}
+	if metadata, _ := created[0]["metadata"].(map[string]any); metadata["gotato.agent"] != model+"@low" {
+		t.Errorf("session_created metadata = %v, want agent %s@low", metadata, model)
 	}
 	bodies := got.seen()
 	if len(bodies) != 1 {

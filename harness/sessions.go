@@ -227,7 +227,16 @@ func (h *Harness) createSession(w http.ResponseWriter, r *http.Request) {
 	if request.Parent != "" {
 		metadata[contract.SessionParent] = request.Parent
 	}
-	chosen := h.setup().Default
+	setup := h.setup()
+	chosen := setup.Default
+	if request.Model != "" || request.Effort != "" {
+		chosen.Model, chosen.Effort, err = h.choose(setup, facts{}, contract.Prompt{Model: request.Model, Effort: request.Effort})
+		// [CONTRACT] an explicit model or effort must be offered before the Session is created.
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+	}
 	agent, err := h.ensureProfile(chosen.Model, chosen.Effort, h.currentMCP())
 	if err != nil {
 		writeError(w, err)

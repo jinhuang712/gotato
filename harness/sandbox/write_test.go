@@ -3,6 +3,7 @@ package sandbox
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -52,6 +53,30 @@ func TestWriteReplacesKeepingMode(t *testing.T) {
 	info, err := os.Stat(path)
 	if err != nil || info.Mode().Perm() != 0o755 {
 		t.Fatalf("mode = %v, %v", info.Mode(), err)
+	}
+}
+
+func TestWriteEditSuggestion(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	const path = "draft.txt"
+	for _, tc := range []struct {
+		name string
+		old  string
+		new  string
+		want bool
+	}{
+		{"large expansion", strings.Repeat("keep\n", 6) + strings.Repeat("old\n", 4), strings.Repeat("keep\n", 6) + strings.Repeat("new\n", 64), false},
+		{"single replacement", strings.Repeat("keep\n", 19) + "old\n", strings.Repeat("keep\n", 19) + "new\n", true},
+		{"half retained", "keep\nold\n", "keep\nnew\n", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			writeFile(t, filepath.Join(ws, path), tc.old)
+			r := call(t, s, contract.ToolWrite, contract.WriteArgs{Path: path, Content: tc.new})
+			wantStatus(t, r, models.ToolResultStatusOK)
+			if got := textOf(r); strings.Contains(got, "edit sends") != tc.want {
+				t.Errorf("write result = %q, want edit suggestion %t", got, tc.want)
+			}
+		})
 	}
 }
 

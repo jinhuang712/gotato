@@ -22,7 +22,7 @@ func sessionFor(ctx context.Context, c *client.Client, workspace string, o optio
 		}
 	default:
 		var created contract.SessionInfo
-		created, err = c.NewSession(ctx, contract.NewSession{Workspace: workspace})
+		created, err = c.NewSession(ctx, contract.NewSession{Workspace: workspace, Model: o.model, Effort: o.effort})
 		return created.ID, 0, err
 	}
 	if after, err = lastEventOf(ctx, c, id); err != nil {

@@ -13,6 +13,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // A new Session's workspace is an existing directory, cleaned and absolute;
@@ -39,6 +40,52 @@ func TestNewSessionWorkspace(t *testing.T) {
 	r.do(http.MethodPost, contract.RouteSessions, contract.NewSession{Workspace: dir, Parent: s.ID}, &parent)
 	if got := r.session(parent.ID); got.Parent != s.ID || got.Workspace != filepath.Clean(dir) {
 		t.Errorf("child = %+v, want parent %s", got, s.ID)
+	}
+}
+
+func TestNewSessionInitialModelAndEffort(t *testing.T) {
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
+	const model = "anthropic/claude-opus-5-5"
+	const effort = "low"
+	var s contract.SessionInfo
+	request := contract.NewSession{Workspace: t.TempDir(), Model: "claude-opus-5-5", Effort: effort}
+	if status := r.do(http.MethodPost, contract.RouteSessions, request, &s); status != http.StatusCreated {
+		t.Fatalf("create = %d, want 201", status)
+	}
+	if s.Model != model || s.Effort != effort {
+		t.Errorf("new session = %s@%s, want %s@%s", s.Model, s.Effort, model, effort)
+	}
+	events := r.storedOf(s.ID)
+	if len(events) == 0 {
+		t.Fatal("new session has no events")
+	}
+	created, ok := events[0].(core.SessionCreated)
+	if !ok || created.Metadata[agentKey] != model+"@"+effort {
+		t.Errorf("first event = %+v, want SessionCreated with agent %s@%s", events[0], model, effort)
+	}
+}
+
+func TestNewSessionRejectsInvalidModelOrEffort(t *testing.T) {
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
+	dir := t.TempDir()
+	for _, tc := range []struct {
+		name    string
+		request contract.NewSession
+		message string
+	}{
+		{"unknown model", contract.NewSession{Workspace: dir, Model: "missing"}, "model missing is not offered"},
+		{"unsupported effort", contract.NewSession{Workspace: dir, Effort: "missing"}, "does not take the effort missing"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var answer errorBody
+			status := r.do(http.MethodPost, contract.RouteSessions, tc.request, &answer)
+			if status != http.StatusBadRequest || answer.Code != string(models.CodeInvalidArgument) || !strings.Contains(answer.Message, tc.message) {
+				t.Errorf("create = %d %+v, want 400 invalid_argument with %q", status, answer, tc.message)
+			}
+		})
+	}
+	if got := len(r.list().Sessions); got != 0 {
+		t.Errorf("list returned %d Sessions after rejected requests, want none", got)
 	}
 }
 

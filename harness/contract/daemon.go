@@ -206,6 +206,10 @@ type NewSession struct {
 	Workspace string `json:"workspace,omitempty"`
 	// Parent is the Session this one was spawned by, if any.
 	Parent string `json:"parent,omitempty"`
+	// Model is the initial model, named as in Prompt. Empty uses the Catalog's default.
+	Model string `json:"model,omitempty"`
+	// Effort is the initial reasoning effort. Empty uses a default the model takes.
+	Effort string `json:"effort,omitempty"`
 }
 
 // Prompt is the body of POST RoutePrompt. An empty Model or Effort keeps what
