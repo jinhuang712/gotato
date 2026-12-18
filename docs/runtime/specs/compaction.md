@@ -147,7 +147,7 @@ A tool call recap is a few words with no punctuation that a model writes in a ca
 <a id="runtime-spec-compaction-the-recap"></a>
 ## The Recap
 
-The Recap is the one part of a Segment a model writes, and nothing writes it unless the team sets a writer. `ModelRecap` is the Agent's own model: it sends the Context the next call would send, so the provider reads it from the cache, followed by one user message that asks for the Recap and is never stored. The request offers the tools, since it is the next call's own, so the ask says that a reply which calls one is thrown away. Its output limit is the model's own, since a model's reasoning counts in it.
+The Recap is the one part of a Segment a model writes, and nothing writes it unless the team sets a writer. `ModelRecap` is the Agent's own model: it sends the Context the next call would send, so the provider reads it from the cache, followed by one user message that asks for the Recap and is never stored. The request offers the tools, since it is the next call's own, so the ask says that a reply which calls one is thrown away. Its output limit is the model's own, since a model's reasoning counts in it. On an overflow compaction inside a Run, it strips the kept tail, caps output to `DefaultRecapMaxTokens`, and retreats the cut geometrically along Turn boundaries if the provider still refuses the Recap, closing the pre-tail in safe chunks so the kept tail stays whole and falling back to a mechanical Segment only when no earlier Turn fits (*Overflow compaction retreats the cut for a warm Recap before falling back to mechanical*).
 
 The answer keeps five headings, in this order, and may leave out any but the first:
 

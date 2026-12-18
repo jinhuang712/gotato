@@ -61,6 +61,7 @@ var fileLayer = map[string]int{
 	// orchestration
 	"compact.go":      layerCompact,
 	"merge.go":        layerCompact,
+	"overflow.go":     layerCompact,
 	"auto_compact.go": layerAuto,
 }
 

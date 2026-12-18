@@ -134,12 +134,36 @@ func (m ModelRecap) timeout() time.Duration {
 	return core.DefaultLimits().ModelCallDeadline
 }
 
+// overflowRecapKey marks a Context as an overflow Recap attempt so ModelRecap
+// tightens its output limit to leave room for the prompt.
+type overflowRecapKey struct{}
+
+func withOverflowRecap(ctx context.Context) context.Context {
+	return context.WithValue(ctx, overflowRecapKey{}, true)
+}
+
+func isOverflowRecap(ctx context.Context) bool {
+	ok, _ := ctx.Value(overflowRecapKey{}).(bool)
+	return ok
+}
+
 // maxTokens is the output limit of the model call.
 func (m ModelRecap) maxTokens() uint32 {
 	if m.MaxTokens > 0 {
 		return m.MaxTokens
 	}
 	return max(m.Model.Config().Sampling.MaxTokens, DefaultRecapMaxTokens)
+}
+
+// maxTokensFor is the output limit of a Recap call in ctx: on overflow
+// recovery, it caps output to DefaultRecapMaxTokens so large model output
+// reserves do not trigger a second overflow.
+func (m ModelRecap) maxTokensFor(ctx context.Context) uint32 {
+	limit := m.maxTokens()
+	if isOverflowRecap(ctx) {
+		return min(limit, DefaultRecapMaxTokens)
+	}
+	return limit
 }
 
 // Name implements RecapWriter.
@@ -330,7 +354,7 @@ func (m ModelRecap) WriteRecap(ctx context.Context, recap RecapRequest) (models.
 	if err := m.validate(); err != nil {
 		return models.Message{}, err
 	}
-	request, err := recapModelRequest(recap, m.maxTokens())
+	request, err := recapModelRequest(recap, m.maxTokensFor(ctx))
 	if err != nil {
 		return models.Message{}, err
 	}

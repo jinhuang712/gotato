@@ -128,13 +128,12 @@ type Compaction struct {
 	// has none.
 	Recap string `json:"recap"`
 	// RecapError says why a Recap that was asked for is missing: the code of
-	// the failure (a model_failure, a deadline_exceeded, a
+	// the failure (a model_failure, a context_overflow, a deadline_exceeded, a
 	// model_protocol_failure for a reply that is not a Recap), "empty_recap"
-	// when the writer returned no text, or "skipped_overflow" when the
-	// compaction ran because the provider refused the request as too long
-	// and a Recap that needs the Context was not asked for, since that
-	// request would be refused again. It is empty when Recap names a writer,
-	// and when there is no writer at all ("none" without an error).
+	// when the writer returned no text, or "skipped_overflow" when an overflow
+	// compaction had no Context to ask the writer on. It is empty when Recap
+	// names a writer, and when there is no writer at all ("none" without an
+	// error).
 	RecapError string `json:"recap_error,omitempty"`
 	// RecapErrorText is the failure's Message when a Recap failed, such as
 	// what a provider answered when it refused the request. It is empty for
@@ -250,8 +249,9 @@ type ContextBuilt struct {
 // ReplyStarted is published when the model's reply starts. It is stored before
 // the Model is called, so a Writer that can no longer write keeps the Model
 // from being called. A reply ends at the first of reply_ended, reply_cut_off,
-// the Turn's next reply_started, turn_ended or run_ended: a call that fails or
-// is refused before any output has no reply_ended of its own.
+// compaction_started, the Turn's next reply_started, turn_ended or run_ended:
+// a call that fails or is refused before any output has no reply_ended of its
+// own.
 type ReplyStarted struct {
 	Header
 	MessageID models.MessageID `json:"message_id"`
@@ -323,7 +323,8 @@ type ReplyPartKept struct {
 	Phase     models.TextPhase `json:"phase,omitempty"`
 }
 
-// ModelRetried is published when the model bridge calls the model again.
+// ModelRetried is published when the model bridge or the Loop calls the model
+// again.
 type ModelRetried struct {
 	Header
 	Attempt int     `json:"attempt"`

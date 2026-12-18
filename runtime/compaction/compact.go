@@ -45,6 +45,10 @@ type compactCall struct {
 	// Session as it is now, which a Recap written by a model sends as its
 	// prefix. Without it, a ModelRecap fails and the Segment has no Recap.
 	context func(context.Context) (models.ModelRequest, error)
+	// overflowRequest is the refused ModelRequest of an overflow compaction,
+	// so closeOverflow can strip the kept tail (and retreat the cut if needed)
+	// to ask for a warm Recap on the cached prefix.
+	overflowRequest *models.ModelRequest
 	// keepLastTurn keeps at least the latest Turn of run in the tail,
 	// whatever the Cutter says: the Run's last reply and everything after it
 	// (its tool results, a notice, a steer, an interrupt), or on the Run's first
@@ -255,19 +259,30 @@ func runCompact(ctx context.Context, store SegmentStore, call compactCall) (Resu
 		return skippedResult(store, all, CompactReasonNothingToClose), nil
 	}
 	store.Emit(core.CompactionStarted{Header: sessionHeader(store), Why: call.why})
+	if call.why == core.CompactionWhyOverflow && call.overflowRequest != nil && call.Recap != nil {
+		return call.closeOverflow(ctx, store, all, stretch, cut)
+	}
 	return call.closeStretch(ctx, store, all, stretch, cut)
 }
 
 // closeStretch closes the first cut Messages of stretch, the tail that ends
 // all, into a Segment, once compaction_started was emitted.
 func (call compactCall) closeStretch(ctx context.Context, store SegmentStore, all, stretch []models.Message, cut int) (Result, error) {
-	why := call.why
-	closed := stretch[:cut]
-	recap, err := writeRecap(ctx, store, call, closed, why)
+	recap, err := writeRecap(ctx, store, call, stretch[:cut], call.why)
 	if err != nil {
 		return Result{}, err
 	}
+	result, budget, err := call.closeSegment(store, all, stretch, cut, recap)
+	if err != nil {
+		return Result{}, err
+	}
+	return call.mergeAfterClose(ctx, store, budget, result)
+}
 
+// closeSegment builds and writes one Segment for stretch[:cut] with recap,
+// returning its Result and Segment budget without running a merge yet.
+func (call *compactCall) closeSegment(store SegmentStore, all, stretch []models.Message, cut int, recap recapOutcome) (Result, int, error) {
+	closed := stretch[:cut]
 	tail := call.keptTail(stretch[cut:])
 	loaded := store.LoadedTools()
 	rate := savedTokenRate(store, stretch)
@@ -276,7 +291,7 @@ func (call compactCall) closeStretch(ctx context.Context, store SegmentStore, al
 	info.From, info.To, _ = stamps(closed, store.Position)
 	segment, err := call.segmentOf(closed, info, loaded)
 	if err != nil {
-		return Result{}, failCompaction(store, why, err, recap.usage)
+		return Result{}, 0, failCompaction(store, call.why, err, recap.usage)
 	}
 	kept := keptTools(loaded, segment.LoadedTools, tail)
 
@@ -284,18 +299,17 @@ func (call compactCall) closeStretch(ctx context.Context, store SegmentStore, al
 	rec := call.closedCompaction(closed, all, after, recap, segment.Number)
 	rec.TokenRate, rec.LoadedTools = rate, kept
 	if _, err := callStore("SegmentStore.CloseSegment", func() (core.Segment, error) {
-		return store.CloseSegment(why, segment, tail, &rec)
+		return store.CloseSegment(call.why, segment, tail, &rec)
 	}); err != nil {
-		return Result{}, failCompaction(store, why, err, recap.usage)
+		return Result{}, 0, failCompaction(store, call.why, err, recap.usage)
 	}
 	emitUnloaded(store, loaded, kept)
-	result := Result{
+	call.cacheKey = cmp.Or(call.cacheKey, recap.cacheKey)
+	return Result{
 		SessionID: store.ID(), Replaced: true, Compaction: &rec,
 		MessagesBefore: len(all), MessagesAfter: len(after),
 		TokensBefore: rec.TokensBefore, TokensAfter: rec.TokensAfter,
-	}
-	call.cacheKey = cmp.Or(call.cacheKey, recap.cacheKey)
-	return call.mergeAfterClose(ctx, store, budget, result)
+	}, budget, nil
 }
 
 // closedCompaction builds the Compaction record for one closed Segment.
@@ -378,9 +392,12 @@ type recapOutcome struct {
 // code, or model_failure for an error that has none.
 func recapCause(err error) string {
 	var runtime *models.RuntimeError
+	var overflow interface{ ContextOverflow() bool }
 	switch {
 	case errors.As(err, &runtime) && runtime != nil:
 		return string(runtime.Code)
+	case errors.As(err, &overflow) && overflow.ContextOverflow():
+		return string(models.CodeContextOverflow)
 	case errors.Is(err, context.DeadlineExceeded):
 		return string(models.CodeDeadlineExceeded)
 	case errors.Is(err, context.Canceled):

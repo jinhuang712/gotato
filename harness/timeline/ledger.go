@@ -138,6 +138,8 @@ func (s *State) applyTurns(e core.Event) bool {
 		s.clock.finishReply(s.openTurn(), e)
 	case core.ReplyCutOff:
 		s.clock.live = LiveSpeed{}
+	case core.CompactionStarted:
+		s.clock.live = LiveSpeed{}
 	case core.CompactionFailed:
 		s.recapUsed(compactionRun(e.RunID, s.run), e.Time, e.RecapUsage, true, e.Cause)
 	case core.TurnEnded:

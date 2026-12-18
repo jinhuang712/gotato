@@ -361,6 +361,7 @@ func TestLiveSpeedTracksDeltasAndResets(t *testing.T) {
 	}{
 		{core.ReplyEnded{Header: end, Message: replyMsg("a1", "ok", "思")}, timeline.LiveSpeed{}},
 		{core.ReplyCutOff{Header: end, Message: replyMsg("a1", "ok", "思")}, timeline.LiveSpeed{}},
+		{core.CompactionStarted{Header: end}, timeline.LiveSpeed{}},
 		{core.TurnStarted{Header: end}, timeline.LiveSpeed{}},
 		{core.TurnEnded{Header: end}, timeline.LiveSpeed{}},
 		{core.RunEnded{Header: end}, timeline.LiveSpeed{}},

@@ -172,6 +172,9 @@ func (st *runState) callModel(turn models.TurnNumber, runStart int) (assistant m
 		// Nothing shortened the request: the refusal stands.
 		return models.Message{}, models.Usage{}, refused, nil
 	}
+	// [CONTRACT] record the refusal before retrying the shortened request so
+	// the provider's error stays visible in the Record.
+	st.a.stage(ModelRetried{Header: st.header(turn), Attempt: 1, Error: refused.Message})
 	return st.callOnce(turn, &current)
 }
 

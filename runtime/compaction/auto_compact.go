@@ -190,10 +190,13 @@ func (a *AutoCompactor) compactCall(pending core.PendingTurn, why core.Compactio
 	call := compactCall{Compactor: a.compactor, why: why, keepLastTurn: true, run: pending.RunID, cacheKey: pending.Request.CacheKey}
 	// A Recap read from the request the Run is about to send is read from
 	// the provider's cache. On an overflow that request is the one just
-	// refused, and the ask would only make it longer: the writer gets no
-	// Context, and a Recap that needs one is skipped (Compaction.RecapError).
+	// refused, so we hand it to closeOverflow to strip the kept tail (and
+	// retreat the cut if needed) instead of sending the refused request as-is.
 	if !pending.Overflow && why != core.CompactionWhyOverflow {
 		call.context = func(context.Context) (models.ModelRequest, error) { return pending.Request, nil }
+	} else {
+		req := pending.Request
+		call.overflowRequest = &req
 	}
 	if pending.Turn == 1 {
 		call.currentRun = pending.RunID

@@ -173,6 +173,54 @@ func TestARefusalAsTooLongIsRetriedOnceAfterAPreparerChangedTheTranscript(t *tes
 	}
 }
 
+type publicOverflowError struct{ msg string }
+
+func (e publicOverflowError) Error() string         { return e.msg }
+func (e publicOverflowError) Public() string        { return e.msg }
+func (e publicOverflowError) ContextOverflow() bool { return true }
+
+// An overflow retry records the upstream refusal in a model_retried Event
+// before retrying the shortened request, and emits no model_retried when
+// nothing shortened the request.
+func TestAnOverflowRetryRecordsModelRetriedWithRefusalError(t *testing.T) {
+	refusal := publicOverflowError{msg: "HTTP 400: prompt exceeds 800000 token limit"}
+	model := &callModel{steps: []any{refusal, finalScript("fits")}}
+	transcript := &editableTranscript{messages: []models.Message{models.UserMessage("old"), models.AssistantMessage("older")}}
+	preparer := preparerFunc(func(_ context.Context, p PendingTurn) (TurnPrepared, error) {
+		if !p.Overflow {
+			return TurnPrepared{}, nil
+		}
+		transcript.messages = transcript.messages[2:]
+		return TurnPrepared{Changed: true}, nil
+	})
+	session := newPreparedSession(t, model, transcript, preparer)
+	sub, err := session.Subscribe(context.Background(), SubscribeBuffer(64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := session.Prompt(context.Background(), models.UserMessage("go")); err != nil {
+		t.Fatal(err)
+	}
+	var retried []ModelRetried
+	wait, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	for {
+		event, err := sub.Next(wait)
+		if err != nil {
+			t.Fatalf("no RunEnded: %v", err)
+		}
+		if r, ok := event.(ModelRetried); ok {
+			retried = append(retried, r)
+		}
+		if _, ok := event.(RunEnded); ok {
+			break
+		}
+	}
+	if len(retried) != 1 || retried[0].Attempt != 1 || retried[0].Error != refusal.msg {
+		t.Fatalf("model_retried = %+v, want 1 attempt with error %q", retried, refusal.msg)
+	}
+}
+
 // The preparer is given the error that refused the request, and only then, so
 // it can read what the refusal names.
 func TestAPreparerIsGivenTheErrorThatRefusedTheRequest(t *testing.T) {

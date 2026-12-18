@@ -157,6 +157,7 @@ func (s *State) applySession(e core.Event) bool {
 		s.context.Compactions += len(e.Compactions)
 		return len(e.Compactions) > 0
 	case core.CompactionStarted:
+		s.closeOpen(e.Time)
 		s.compacting = true
 		return true
 	case core.CompactionFailed:

@@ -342,3 +342,28 @@ func TestACompactionItemSaysItsRecap(t *testing.T) {
 		}
 	}
 }
+
+// CompactionStarted closes an open streaming reply (such as a refused reply
+// before overflow compaction) and stops live speed tracking.
+func TestCompactionStartedClosesOpenReply(t *testing.T) {
+	q := newSeq()
+	s := timeline.New()
+	applyAll(s, []core.Event{
+		core.RunStarted{Header: q.stored()},
+		core.TurnStarted{Header: q.stored()},
+		core.ReplyStarted{Header: q.stored(), MessageID: "a1"},
+		core.TextDelta{Header: q.delta(), MessageID: "a1", Text: "partial"},
+		core.CompactionStarted{Header: q.stored(), Why: core.CompactionWhyOverflow},
+	})
+	if got := s.Run().Activity; got != timeline.ActivityCompacting {
+		t.Errorf("activity = %v, want compacting", got)
+	}
+	if s.LiveSpeed().Active {
+		t.Errorf("live speed still active during compaction: %+v", s.LiveSpeed())
+	}
+	for _, it := range s.Items() {
+		if it.Streaming {
+			t.Errorf("item %+v still streaming after compaction_started", it)
+		}
+	}
+}

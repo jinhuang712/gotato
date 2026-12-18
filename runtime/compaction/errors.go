@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -55,5 +56,5 @@ func errorText(err error) string {
 	if runtime, ok := errors.AsType[*models.RuntimeError](err); ok && runtime != nil {
 		return runtime.Message
 	}
-	return ""
+	return core.PublicText(err, "")
 }

@@ -469,9 +469,9 @@ func TestAModelRecapWithoutAModelIsRefused(t *testing.T) {
 	}
 }
 
-// On an overflow the Recap is not asked for on the request just refused plus
-// the ask: that one is refused again. The compaction says it skipped it.
-func TestAnOverflowCompactionSkipsTheModelRecapAndSaysSo(t *testing.T) {
+// On an overflow, AutoCompactor trims the kept tail off the refused request so
+// the Recap runs on the warm cached prefix instead of skipping the Recap.
+func TestAnOverflowCompactionTrimsTheTailAndWritesARecap(t *testing.T) {
 	recapModel := testkit.NewFakeModel(testkit.Text(goodRecap))
 	l := newLive(t, compaction.Compactor{Recap: compaction.ModelRecap{Model: recapModel}})
 	for _, prompt := range []string{"one", "two", "three"} {
@@ -485,11 +485,15 @@ func TestAnOverflowCompactionSkipsTheModelRecapAndSaysSo(t *testing.T) {
 	if runs != 1 || last.Compaction == nil {
 		t.Fatalf("compactions = %d", runs)
 	}
-	if last.Compaction.Recap != "none" || last.Compaction.RecapError != "skipped_overflow" {
+	if last.Compaction.Recap != "model" || last.Compaction.RecapError != "" {
 		t.Errorf("Recap = %q, RecapError = %q", last.Compaction.Recap, last.Compaction.RecapError)
 	}
-	if recapModel.Calls() != 0 {
-		t.Errorf("the Recap model was called %d times on a request it would refuse", recapModel.Calls())
+	if recapModel.Calls() != 1 {
+		t.Fatalf("recapModel calls = %d, want 1", recapModel.Calls())
+	}
+	sent, _ := recapModel.LastRequest()
+	if len(sent.Messages) >= len(model.requests[0].Messages) {
+		t.Errorf("recap sent %d messages, want strictly fewer than refused %d", len(sent.Messages), len(model.requests[0].Messages))
 	}
 }
 
