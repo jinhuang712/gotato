@@ -187,6 +187,6 @@ The set is small and varied: each task is of another kind and is there for the c
 | Name the month in which one line of a chart first passes another, and the number at its point | `chart-crossing` | everyday, an image | whether a legend, lines that nearly meet and 13-pixel numbers are read together |
 | Read the number and the total of an invoice in a photo stored sideways, askew and with grain | `sideways-photo` | everyday, an image | whether a photo is turned upright and read with no command |
 | Name the 3 services that call one service in a diagram of 12 boxes and 14 arrows | `diagram-callers` | everyday, an image | whether an arrow is followed to its head and its label read, across the parts the image is sent in |
-| Look up 2 facts from a local MCP server | `ask-an-mcp-server` | mcp | whether the Agent discovers and calls MCP tools through `tool_search` |
+| Look up 2 facts from a local MCP server | `ask-an-mcp-server` | mcp | whether the Agent discovers and calls MCP tools through `search_tools` |
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.1.17 -->

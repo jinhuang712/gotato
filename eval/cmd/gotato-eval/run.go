@@ -83,6 +83,8 @@ func runCommand(ctx context.Context, args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	r.configureRecord(root, tasks)
+	fmt.Fprintf(out, "run %s, recorded in %s\n", r.dir, orDefault(r.record, "nothing"))
 	return r.runAll(ctx, tasks)
 }
 
@@ -153,12 +155,30 @@ func newRunner(ctx context.Context, f runFlags, root string, rates catalog.Rates
 		trials: f.trials, maxCost: f.maxCost, env: baseEnv(bin, f.variant, rates), log: out,
 		checkLimit: checkLimit, grace: limitGrace,
 	}
-	if root != "" {
-		r.record = filepath.Join(root, runsDir, filepath.Base(dir)+".jsonl")
-		r.shared = filepath.Join(root, "eval", "tasks")
-	}
-	fmt.Fprintf(out, "run %s, recorded in %s\n", dir, orDefault(r.record, "nothing"))
 	return r, nil
+}
+
+// configureRecord sets r.shared and r.record when at least one task belongs to
+// the repository's shared eval/tasks directory.
+func (r *runner) configureRecord(root string, tasks []task.Task) {
+	if root == "" {
+		return
+	}
+	shared := filepath.Join(root, "eval", "tasks")
+	r.shared = shared
+	if hasSharedTask(tasks, shared) {
+		r.record = filepath.Join(root, runsDir, filepath.Base(r.dir)+".jsonl")
+	}
+}
+
+// hasSharedTask reports whether any task in tasks lives under shared.
+func hasSharedTask(tasks []task.Task, shared string) bool {
+	for _, t := range tasks {
+		if filepath.Dir(t.Dir()) == shared {
+			return true
+		}
+	}
+	return false
 }
 
 // orDefault is s, or def when s is empty.

@@ -260,3 +260,34 @@ func TestReportReadsARun(t *testing.T) {
 		t.Errorf("JSON report:\n%s", out.String())
 	}
 }
+
+// TestNewRunnerDoesNotClaimRecordForExtraTasks checks that private tasks log no eval/runs file.
+func TestNewRunnerDoesNotClaimRecordForExtraTasks(t *testing.T) {
+	root := t.TempDir()
+	sharedDir := filepath.Join(root, "eval", "tasks")
+	privateDir := t.TempDir()
+	sharedTask := stubTask(t, sharedDir, "shared-one")
+	privateTask := stubTask(t, privateDir, "private-one")
+	bin := filepath.Join(t.TempDir(), "fake-gotato-run")
+
+	var privateOut bytes.Buffer
+	r, err := newRunner(context.Background(), runFlags{out: filepath.Join(t.TempDir(), "priv"), gotatoRun: bin}, root, catalog.Rates{}, &privateOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.configureRecord(root, []task.Task{privateTask})
+	if r.record != "" {
+		t.Fatalf("private run record=%q, want empty", r.record)
+	}
+
+	var sharedOut bytes.Buffer
+	r2, err := newRunner(context.Background(), runFlags{out: filepath.Join(t.TempDir(), "pub"), gotatoRun: bin}, root, catalog.Rates{}, &sharedOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r2.configureRecord(root, []task.Task{sharedTask})
+	wantRecord := filepath.Join(root, runsDir, "pub.jsonl")
+	if r2.record != wantRecord {
+		t.Fatalf("shared run record=%q, want %q", r2.record, wantRecord)
+	}
+}
