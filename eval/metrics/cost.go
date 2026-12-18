@@ -5,8 +5,12 @@ import (
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
-// perMillion is the count of tokens catalog.Rates are priced per.
-const perMillion = 1e6
+// perMillion is the count of tokens catalog.Rates are priced per, and
+// msPerSecond converts milliseconds to seconds.
+const (
+	perMillion  = 1e6
+	msPerSecond = 1000
+)
 
 // Cost is what the trial's requests cost in US dollars at the rates its
 // trace records, each request at the tier its prompt size falls in, with the
@@ -98,7 +102,7 @@ func CompactionSeconds(marks []trace.Mark) *float64 {
 	if !seen {
 		return nil
 	}
-	secs := totalMS / 1000
+	secs := totalMS / msPerSecond
 	return &secs
 }
 
