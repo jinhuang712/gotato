@@ -422,3 +422,54 @@ func asJSON(t *testing.T, v any) string {
 	}
 	return string(raw)
 }
+
+// Starting a local harness removes orphan Scratchpads left behind for deleted
+// Sessions and stale Scratchpads untouched for more than 30 days, while
+// keeping active Sessions' fresh Scratchpads.
+func TestStartupSweepsOrphanAndStaleScratchpads(t *testing.T) {
+	cfg, workspace := desk(t, testkit.NewFakeModel(testkit.Text("ok")))
+	first := start(t, cfg)
+	kept, err := first.client.NewSession(context.Background(), contract.NewSession{Workspace: workspace})
+	if err != nil {
+		t.Fatalf("NewSession kept: %v", err)
+	}
+	stale, err := first.client.NewSession(context.Background(), contract.NewSession{Workspace: workspace})
+	if err != nil {
+		t.Fatalf("NewSession stale: %v", err)
+	}
+	first.close()
+
+	scratchRoot := filepath.Join(cfg.DataDir, "scratch")
+	makePad := func(id string, at time.Time) string {
+		dir := filepath.Join(scratchRoot, id)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		file := filepath.Join(dir, "note.txt")
+		write(t, file, "x")
+		if !at.IsZero() {
+			if err := os.Chtimes(file, at, at); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chtimes(dir, at, at); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return dir
+	}
+
+	orphanDir := makePad("deleted-session", time.Time{})
+	staleDir := makePad(stale.ID, time.Now().Add(-31*24*time.Hour))
+	keptDir := makePad(kept.ID, time.Time{})
+
+	second := start(t, cfg)
+	defer second.close()
+	eventually(t, "orphan and stale Scratchpads to be swept", func() bool {
+		_, err1 := os.Stat(orphanDir)
+		_, err2 := os.Stat(staleDir)
+		return os.IsNotExist(err1) && os.IsNotExist(err2)
+	})
+	if _, err := os.Stat(keptDir); err != nil {
+		t.Errorf("fresh Scratchpad %s was removed: %v", keptDir, err)
+	}
+}

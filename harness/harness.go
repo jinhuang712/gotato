@@ -71,6 +71,9 @@ type Config struct {
 	// Forget is called once a Session is deleted, so that the services drop
 	// what they keep for it. Nil does nothing.
 	Forget func(session models.SessionID)
+	// SweepScratch removes orphan Scratchpads of deleted Sessions and stale
+	// Scratchpads untouched longer than maxAge. Nil does nothing.
+	SweepScratch func(existing func() (keep, active map[string]bool, err error), maxAge time.Duration) error
 	// Socket is the Daemon's socket, reported in Status.
 	Socket string
 	// Peers lists the sockets of the other Daemons that may serve the same
@@ -90,6 +93,10 @@ type TaskSource interface {
 
 // instanceName is the label of the Runner's Instance.
 const instanceName = "desktop"
+
+// scratchMaxAge is how long an untouched Scratchpad stays on disk before
+// sweeping removes it.
+const scratchMaxAge = 30 * 24 * time.Hour
 
 // Harness is the service of a Daemon.
 type Harness struct {
@@ -212,10 +219,18 @@ func New(cfg Config) (*Harness, error) {
 		h.cancel()
 		return nil, errors.Join(err, h.runner.Close(context.Background()))
 	}
-	if cfg.Peers != nil {
+	h.startBackground()
+	return h, nil
+}
+
+// startBackground starts the Harness's background housekeeping tasks.
+func (h *Harness) startBackground() {
+	if h.cfg.Peers != nil {
 		h.settles.Go(h.lookAround)
 	}
-	return h, nil
+	if h.cfg.SweepScratch != nil {
+		h.settles.Go(func() { h.sweepScratch(h.ctx) })
+	}
 }
 
 // startRunner starts the Runner on the store, with agent as the profile of a

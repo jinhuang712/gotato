@@ -92,6 +92,7 @@ func (s *Sandbox) run(ctx context.Context, session models.SessionID, ws string, 
 		return failedResult(fmt.Sprintf("Cannot run the command: %v.", err), nil), nil
 	}
 	out := newOutput(scratch, progress)
+	defer out.discard()
 	cmd := s.command(ws, scratch, args.Command)
 	cmd.Stdout, cmd.Stderr = out, out
 	cmd.WaitDelay = pipeGrace

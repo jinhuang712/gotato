@@ -1,10 +1,12 @@
 package sandbox
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
@@ -291,5 +293,95 @@ func TestWriteAndEditFollowALinkOutOfTheScratchpad(t *testing.T) {
 	}
 	if got := readFile(t, filepath.Join(outside, "y.txt")); got != "new\n" {
 		t.Errorf("y.txt reads %q", got)
+	}
+}
+
+// Printing a saved cut output whole reuses its saved file instead of keeping a
+// second copy in the Scratchpad.
+func TestPrintingASavedOutputWholeSavesNoSecondCopy(t *testing.T) {
+	s, _ := newTestSandbox(t)
+	first := cutOutput(t, s, "a")
+	r, err := callWith(t, s, toolCall{session: "a", id: contract.ToolBash, args: contract.BashArgs{Command: "cat " + first}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantStatus(t, r, models.ToolResultStatusOK)
+	_, second := cutNote(t, textOf(r))
+	if second != first {
+		t.Fatalf("cat saved a second copy %q, want %q", second, first)
+	}
+	entries, err := os.ReadDir(filepath.Join(s.cfg.ScratchDir, "a"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("Scratchpad holds %d files, want 1", len(entries))
+	}
+}
+
+// Sweep removes orphan Scratchpads of deleted Sessions and stale Scratchpads
+// untouched past maxAge, while keeping fresh Sessions, active Runs, and
+// Sessions with running background tasks.
+func TestSweepRemovesOrphanAndStaleScratchpads(t *testing.T) {
+	s, _ := newTestSandbox(t)
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return now }
+	old := now.Add(-31 * 24 * time.Hour)
+	fresh := now.Add(-2 * 24 * time.Hour)
+
+	touchPad := func(id string, at time.Time) string {
+		dir := filepath.Join(s.cfg.ScratchDir, id)
+		file := filepath.Join(dir, "note.txt")
+		writeFile(t, file, "data")
+		if err := os.Chtimes(file, at, at); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(dir, at, at); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+
+	orphan := touchPad("orphan", fresh)
+	stale := touchPad("stale", old)
+	recent := touchPad("recent", fresh)
+	running := touchPad("running", old)
+	taskLog := background(t, s, "with-task")
+	withTask := filepath.Dir(taskLog)
+	if err := os.Chtimes(taskLog, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(withTask, old, old); err != nil {
+		t.Fatal(err)
+	}
+
+	// A failed session listing removes nothing.
+	if err := s.Sweep(func() (map[string]bool, map[string]bool, error) {
+		return nil, nil, errors.New("store down")
+	}, 30*24*time.Hour); err == nil {
+		t.Fatal("Sweep with failing listing returned nil error")
+	}
+	for _, dir := range []string{orphan, stale, recent, running, withTask} {
+		if _, err := os.Stat(dir); err != nil {
+			t.Fatalf("failed Sweep removed %s: %v", dir, err)
+		}
+	}
+
+	keep := map[string]bool{"stale": true, "recent": true, "running": true, "with-task": true}
+	active := map[string]bool{"running": true}
+	if err := s.Sweep(func() (map[string]bool, map[string]bool, error) {
+		return keep, active, nil
+	}, 30*24*time.Hour); err != nil {
+		t.Fatalf("Sweep: %v", err)
+	}
+	for _, gone := range []string{orphan, stale} {
+		if _, err := os.Stat(gone); !os.IsNotExist(err) {
+			t.Errorf("expected %s to be removed: %v", gone, err)
+		}
+	}
+	for _, kept := range []string{recent, running, withTask} {
+		if _, err := os.Stat(kept); err != nil {
+			t.Errorf("expected %s to stay: %v", kept, err)
+		}
 	}
 }

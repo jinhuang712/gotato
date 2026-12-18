@@ -186,6 +186,32 @@ func (h *Harness) filesInUse(ctx context.Context) (map[string]bool, error) {
 	}
 }
 
+// scratchSessions returns all existing Session IDs and those with a Run in
+// flight, so Scratchpad sweeping removes only orphans or idle stale folders.
+func (h *Harness) scratchSessions(ctx context.Context) (keep, active map[string]bool, err error) {
+	keep = map[string]bool{}
+	for query := (store.ListQuery{Limit: listLimit}); ; {
+		page, err := h.runner.Sessions(ctx, query)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, info := range page.Infos {
+			keep[info.ID] = true
+		}
+		if page.Next == "" {
+			break
+		}
+		query.Cursor = page.Next
+	}
+	h.mu.Lock()
+	active = make(map[string]bool, len(h.running))
+	for id := range h.running {
+		active[id] = true
+	}
+	h.mu.Unlock()
+	return keep, active, nil
+}
+
 // createSession answers POST RouteSessions.
 func (h *Harness) createSession(w http.ResponseWriter, r *http.Request) {
 	var request contract.NewSession

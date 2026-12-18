@@ -121,3 +121,17 @@ func (h *Harness) sweepFiles(ctx context.Context) {
 		}
 	}
 }
+
+// sweepScratch removes orphan Scratchpads of deleted Sessions and stale
+// Scratchpads untouched for longer than scratchMaxAge.
+func (h *Harness) sweepScratch(ctx context.Context) {
+	if h.cfg.SweepScratch == nil {
+		return
+	}
+	err := h.cfg.SweepScratch(func() (map[string]bool, map[string]bool, error) {
+		return h.scratchSessions(ctx)
+	}, scratchMaxAge)
+	if err != nil {
+		log.Printf("harness: sweep scratchpads: %v", err)
+	}
+}

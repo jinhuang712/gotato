@@ -2,8 +2,11 @@ package sandbox
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
 
@@ -88,6 +91,119 @@ func TestOutputAtTheCapsIsWhole(t *testing.T) {
 		_, _ = o.Write([]byte(whole))
 		if got := o.text(); got != whole {
 			t.Fatalf("%s: an output at the cap was cut to %d bytes", name, len(got))
+		}
+	}
+}
+
+// Identical cut outputs reuse one saved file instead of storing a second copy.
+func TestOutputDeduplicatesIdenticalSavedOutputs(t *testing.T) {
+	dir := t.TempDir()
+	small := strings.Repeat("line of output\n", maxResultLines+50)
+	o1 := newOutput(dir, nil)
+	_, _ = o1.Write([]byte(small))
+	_, first := cutNote(t, o1.text())
+
+	o2 := newOutput(dir, nil)
+	_, _ = o2.Write([]byte(small))
+	_, second := cutNote(t, o2.text())
+	if first != second {
+		t.Fatalf("identical outputs wrote two files: %q and %q", first, second)
+	}
+
+	// Also verify deduplication for outputs spilled to a temporary file (> memoryOutputBytes).
+	chunk := []byte(strings.Repeat("b", 1023) + "\n")
+	writeBig := func() string {
+		o := newOutput(dir, nil)
+		defer o.discard()
+		for range (memoryOutputBytes / len(chunk)) + 10 {
+			_, _ = o.Write(chunk)
+		}
+		_, path := cutNote(t, o.text())
+		return path
+	}
+	big1, big2 := writeBig(), writeBig()
+	if big1 != big2 {
+		t.Fatalf("identical spilled outputs wrote two files: %q and %q", big1, big2)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("dir holds %d files, want 2 deduplicated outputs", len(entries))
+	}
+}
+
+// A single output past maxSaved caps the file on disk while keeping the tail
+// and true totals in the cut note.
+func TestOutputCapsSingleSavedFile(t *testing.T) {
+	dir := t.TempDir()
+	o := newOutput(dir, nil)
+	defer o.discard()
+	o.maxSaved = maxOutputBytes + 4096
+	body := strings.Repeat("0123456789abcdef\n", 4000) // 68,000 bytes > maxSaved
+	_, _ = o.Write([]byte(body))
+	text := o.text()
+
+	var note string
+	for line := range strings.SplitSeq(text, "\n") {
+		if strings.HasPrefix(line, "[Output cut here: ") {
+			note = line
+			break
+		}
+	}
+	wantPrefix := fmt.Sprintf("First %d bytes: ", o.maxSaved)
+	_, saved, ok := strings.Cut(strings.TrimSuffix(note, "]"), wantPrefix)
+	if !ok {
+		t.Fatalf("cut note = %q, want %q", note, wantPrefix)
+	}
+	if got := len(readFile(t, saved)); got != o.maxSaved {
+		t.Fatalf("saved %d bytes, want %d", got, o.maxSaved)
+	}
+	if !strings.Contains(note, fmt.Sprintf("of %d bytes.", len(body))) {
+		t.Errorf("cut note = %q, want true total %d bytes", note, len(body))
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || filepath.Join(dir, entries[0].Name()) != saved {
+		t.Errorf("unexpected leftover files: %v", entries)
+	}
+}
+
+// Saving outputs past maxDir evicts oldest saved outputs while keeping the
+// newest output and leaving agent-owned files untouched.
+func TestOutputPrunesOldestSavedFilesPastSessionBudget(t *testing.T) {
+	dir := t.TempDir()
+	keepUser := filepath.Join(dir, "draft.txt")
+	writeFile(t, keepUser, "keep me")
+	keepTask := filepath.Join(dir, "task-12345678.log")
+	writeFile(t, keepTask, "task log")
+
+	saveOne := func(ch string, budget int, at time.Time) string {
+		o := newOutput(dir, nil)
+		o.maxDir = budget
+		_, _ = o.Write([]byte(strings.Repeat(ch, maxOutputBytes+1024)))
+		_, path := cutNote(t, o.text())
+		if err := os.Chtimes(path, at, at); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	base := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	size := maxOutputBytes + 1024
+	budget := 2*size + 100
+	first := saveOne("a", budget, base)
+	second := saveOne("b", budget, base.Add(time.Minute))
+	third := saveOne("c", budget, base.Add(2*time.Minute))
+
+	if _, err := os.Stat(first); !os.IsNotExist(err) {
+		t.Errorf("oldest saved output %s was not evicted: %v", first, err)
+	}
+	for _, kept := range []string{second, third, keepUser, keepTask} {
+		if _, err := os.Stat(kept); err != nil {
+			t.Errorf("expected %s to remain: %v", kept, err)
 		}
 	}
 }

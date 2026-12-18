@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
@@ -73,6 +74,8 @@ type Sandbox struct {
 	// trackLimit is the most files of one folder whose changes a command
 	// tracks.
 	trackLimit int
+	// now returns the current time for Scratchpad age checks; nil is time.Now.
+	now func() time.Time
 
 	mu     sync.Mutex
 	tasks  []*task
