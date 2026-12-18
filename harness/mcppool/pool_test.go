@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -57,7 +60,7 @@ func note(line string) {
 // echoServer is an MCP server with one tool, echo, that answers with its text
 // and tag.
 func echoServer(tag string) *sdk.Server {
-	server := sdk.NewServer(&sdk.Implementation{Name: "echo", Version: "1"}, nil)
+	server := sdk.NewServer(&sdk.Implementation{Name: "echo", Version: "1"}, &sdk.ServerOptions{Instructions: tag})
 	schema := map[string]any{"type": "object", "properties": map[string]any{"text": map[string]any{"type": "string"}}}
 	server.AddTool(&sdk.Tool{Name: "echo", Description: "Echo the text.\nMore words.", Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}, InputSchema: schema},
 		func(_ context.Context, req *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
@@ -378,5 +381,71 @@ func TestIdleServerStopsAndStartsAgain(t *testing.T) {
 	mustEcho(t, named(t, again, "fix"), "2")
 	if got := lines(t, log, "start"); got != 2 {
 		t.Errorf("the server started %d times, want 2", got)
+	}
+}
+
+// TestDiscoveryKeepsServerDescription checks the first discovery and an idle restart.
+func TestDiscoveryKeepsServerDescription(t *testing.T) {
+	const description = "Echo any text, with a suffix."
+	wantTokens := listedTokens("fix", description, []string{"fix.echo"})
+	for _, discovery := range []string{"Tools", "Check"} {
+		t.Run(discovery, func(t *testing.T) {
+			var upstream atomic.Pointer[sdk.Server]
+			upstream.Store(echoServer(description))
+			httpServer := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server {
+				return upstream.Load()
+			}, nil))
+			t.Cleanup(httpServer.Close)
+			dir := t.TempDir()
+			writeServers(t, dir, map[string]any{"fix": map[string]string{"url": httpServer.URL}})
+			p := newPool(t, dir)
+			p.grace = 10 * time.Millisecond
+			sets, release := admit(p)
+			t.Cleanup(release)
+			set := named(t, sets, "fix")
+			switch discovery {
+			case "Tools":
+				if _, err := set.Tools(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+			case "Check":
+				got, err := p.Check(t.Context(), "fix")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got.Tokens != wantTokens {
+					t.Errorf("Check tokens = %d, want %d", got.Tokens, wantTokens)
+				}
+			}
+			if got := info(t, p, "fix").Tokens; got != wantTokens {
+				t.Errorf("List tokens = %d, want %d", got, wantTokens)
+			}
+
+			if discovery == "Tools" {
+				if got := set.Spec().Description; got != description {
+					t.Errorf("description after Tools = %q, want %q", got, description)
+				}
+			}
+
+			release()
+			eventually(t, "the idle stop", func() bool { return info(t, p, "fix").State == contract.MCPStateIdle })
+			if got := set.Spec().Description; got != description {
+				t.Errorf("description after the idle stop = %q, want %q", got, description)
+			}
+			if got := info(t, p, "fix").Tokens; got != wantTokens {
+				t.Errorf("List tokens after the idle stop = %d, want %d", got, wantTokens)
+			}
+
+			upstream.Store(echoServer("Different instructions after reconnect."))
+			again, release := admit(p)
+			defer release()
+			set = named(t, again, "fix")
+			if _, err := set.Tools(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if got := set.Spec().Description; got != description {
+				t.Errorf("description after reconnect = %q, want %q", got, description)
+			}
+		})
 	}
 }

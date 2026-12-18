@@ -126,33 +126,33 @@ func loadedTools(source LoadedToolSource) (ids []string, err error) {
 	return ids, nil
 }
 
-// setResult is one ToolSet's answer to a resolution.
-type setResult struct {
-	state *toolSetState
-	tools []toolEntry
-	err   error
-}
-
 // resolveAll asks every installed ToolSet for its Tools. A ToolSet that fails
 // is reported in its result, never as an error; only a context that ended
 // fails the call, so a canceled caller gets no half-resolved Session. After
 // NewSession's own resolution it returns nil for the first Run, which uses
-// that answer. It resolves the ToolSets concurrently and takes no lock: a
-// ToolSet may be slow.
+// that answer. It resolves the ToolSets concurrently without holding mu
+// during calls into a ToolSet, which may be slow.
 func (r *toolRegistry) resolveAll(ctx context.Context) ([]setResult, error) {
 	if r.fresh {
 		r.fresh = false
 		return nil, nil
 	}
+	pending := make([]setResolution, len(r.sets))
+	// [CONCURRENCY] snapshot the descriptions under the same lock as ToolSets and install.
+	r.mu.Lock()
+	for i, state := range r.sets {
+		pending[i] = setResolution{state: state, needDescription: state.spec.Description == ""}
+	}
+	r.mu.Unlock()
+
 	// Every ToolSet resolves at once, so a Run waits for the slowest ToolSet,
 	// not the sum. Each answer lands in its own slot, in install order, so the
 	// catalog bytes never depend on which ToolSet answered first.
-	results := make([]setResult, len(r.sets))
+	results := make([]setResult, len(pending))
 	var wg sync.WaitGroup
-	for i, state := range r.sets {
+	for i, request := range pending {
 		wg.Go(func() {
-			tools, err := resolveToolSet(ctx, state)
-			results[i] = setResult{state: state, tools: tools, err: err}
+			results[i] = resolveToolSet(ctx, request)
 		})
 	}
 	wg.Wait()

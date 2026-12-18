@@ -125,6 +125,10 @@ func (c *toolCatalog) refused(id string) bool {
 func (c *toolCatalog) install(results []setResult) {
 	for _, res := range results {
 		res.state.resolved, res.state.failure = res.tools, res.err
+		// [CONTRACT] keep the first nonempty description so refreshes preserve the prompt prefix.
+		if res.err == nil && res.state.spec.Description == "" && res.description != "" {
+			res.state.spec.Description = res.description
+		}
 	}
 	c.catalog = c.catalog[:0:0]
 	c.byCatalog = map[string]*catalogTool{}

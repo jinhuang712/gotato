@@ -55,6 +55,72 @@ func TestDeferredToolSetsResolveDuringPromptAndRestoreLoadedTools(t *testing.T) 
 	}
 }
 
+type lazyDescribingSet struct {
+	stubToolSet
+	describe func() string
+}
+
+// Spec describes the ToolSet once Tools has been called.
+func (s *lazyDescribingSet) Spec() models.ToolSetSpec {
+	spec := s.stubToolSet.Spec()
+	if s.calls > 0 {
+		spec.Description = s.describe()
+	}
+	return spec
+}
+
+// TestLazyToolSetDescriptionStaysStable checks the catalog sent on each Run.
+func TestLazyToolSetDescriptionStaysStable(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		options []SessionOption
+	}{
+		{name: "immediate"},
+		{name: "deferred", options: []SessionOption{withDeferToolSets()}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const firstDescription = "Read files from a workspace"
+			set := &lazyDescribingSet{
+				name:     "files",
+				tools:    []models.Tool{&docTool{id: "read"}},
+				describe: func() string { return firstDescription },
+			}
+			model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("first"), finalScript("second")}}
+			agent := newSearchSession(t, model, append(tc.options, WithToolSet(set))...)
+			runCollecting(t, agent, "first")
+			first := descriptionOf(model, 0, models.SearchToolName)
+			if !strings.Contains(first, "files — "+firstDescription+"\n") {
+				t.Errorf("first Run's catalog = %q, want the description %q", first, firstDescription)
+			}
+
+			set.describe = func() string { return "A new description after reconnect" }
+			runCollecting(t, agent, "second")
+			if got := descriptionOf(model, 1, models.SearchToolName); got != first {
+				t.Errorf("second Run's catalog = %q, want %q", got, first)
+			}
+			if got := agent.ToolSets()[0].Description; got != firstDescription {
+				t.Errorf("ToolSets description = %q, want %q", got, firstDescription)
+			}
+		})
+	}
+}
+
+// TestToolSetDescriptionPanicFailsResolution checks the deferred Spec read.
+func TestToolSetDescriptionPanicFailsResolution(t *testing.T) {
+	set := &lazyDescribingSet{
+		name:     "files",
+		tools:    []models.Tool{&docTool{id: "read"}},
+		describe: func() string { panic("broken Spec after connecting") },
+	}
+	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}
+	agent := newSearchSession(t, model, withDeferToolSets(), WithToolSet(set))
+	runCollecting(t, agent, "first")
+	status := agent.ToolSets()[0]
+	if !status.Unavailable || len(status.Tools) != 0 {
+		t.Errorf("ToolSet status = %+v, want unavailable with no Tools", status)
+	}
+}
+
 func TestDeferredToolSetsStillValidateSessionConstruction(t *testing.T) {
 	set := &stubToolSet{name: "files"}
 	conflict := aliasTool{id: "files.read"}

@@ -45,8 +45,8 @@ type server struct {
 	set        *mcp.ToolSet
 	listedFrom *mcp.ToolSet
 	tools      map[string]models.Tool
-	// description is the server's own, kept across a stop, since it is part
-	// of the prompt.
+	// description is the server's first nonempty instructions, kept across
+	// stops because it is part of the prompt.
 	description string
 	state       contract.MCPState
 	errText     string
@@ -73,10 +73,9 @@ func (p *Pool) newServer(def contract.MCPServer) *server {
 func (s *server) Spec() models.ToolSetSpec {
 	s.pool.mu.Lock()
 	defer s.pool.mu.Unlock()
-	if s.set != nil {
-		if text := s.set.Spec().Description; text != "" {
-			s.description = text
-		}
+	// [CONTRACT] a reconnect cannot change instructions already used in the prompt.
+	if s.description == "" && s.set != nil {
+		s.description = s.set.Spec().Description
 	}
 	return models.ToolSetSpec{Name: s.def.Name, Description: s.description}
 }
@@ -154,6 +153,10 @@ func (s *server) list(ctx context.Context, set *mcp.ToolSet) ([]models.Tool, err
 		return nil, errors.New(text)
 	}
 	if s.set == set {
+		// [CONTRACT] discovery fills the catalog description before any caller reads Spec.
+		if s.description == "" {
+			s.description = set.Spec().Description
+		}
 		s.state, s.errText, s.listedFrom = contract.MCPStateConnected, "", set
 		s.tools = make(map[string]models.Tool, len(tools))
 		s.known = make([]contract.MCPTool, 0, len(tools))

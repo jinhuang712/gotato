@@ -67,8 +67,8 @@ func (r *toolRegistry) hasSources() bool { return len(r.sources) > 0 }
 
 // collectSources asks every ToolSource for its Tools and takes them in. A
 // failure, a panic or a bad Tool of any ToolSource fails them all together, as
-// one source. It asks them concurrently and takes no lock, as resolveAll does:
-// a ToolSource may be slow. The Tools keep the order of the ToolSources.
+// one source. It asks them concurrently without holding a lock: a ToolSource
+// may be slow. The Tools keep the order of the ToolSources.
 func (r *toolRegistry) collectSources(ctx context.Context) ([]toolEntry, error) {
 	supplied := make([][]models.Tool, len(r.sources))
 	failures := make([]error, len(r.sources))

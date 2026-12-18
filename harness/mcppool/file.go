@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"net/url"
 	"os"
 	"regexp"
 	"slices"
@@ -151,7 +152,7 @@ func readEntry(name string, raw json.RawMessage) (*contract.MCPServer, []string)
 	if err := errors.Join(checkServer(server), checkType(entry.Type, kindOf(server))); err != nil {
 		return nil, append(problems, prefix+": "+err.Error())
 	}
-	return &server, problems
+	return &server, append(problems, credentialWarnings(prefix, server)...)
 }
 
 // checkName refuses a name that cannot be the first part of a tool's name.
@@ -214,4 +215,174 @@ func kindOf(s contract.MCPServer) contract.MCPKind {
 func same(a, b contract.MCPServer) bool {
 	return a.Name == b.Name && a.Command == b.Command && slices.Equal(a.Args, b.Args) && maps.Equal(a.Env, b.Env) &&
 		a.URL == b.URL && maps.Equal(a.Headers, b.Headers) && a.Disabled == b.Disabled
+}
+
+var (
+	envPlaceholder  = regexp.MustCompile(`^\$(?:[A-Za-z_][A-Za-z0-9_]*|\{[A-Za-z_][A-Za-z0-9_]*\})$`)
+	credentialLabel = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+)
+
+// credentialWarnings points out likely credentials in the fields a route
+// returns verbatim.
+func credentialWarnings(prefix string, server contract.MCPServer) []string {
+	var warnings []string
+	warn := func(where, field, moveTo string) {
+		// [SECURITY] format only the location of a possible credential, never its value.
+		message := fmt.Sprintf("%s may have credentials in %s. Routes show %s as written. Move credentials to %s.", prefix, where, field, moveTo)
+		if !slices.Contains(warnings, message) {
+			warnings = append(warnings, message)
+		}
+	}
+	for _, where := range urlCredentialLocations(server.URL) {
+		warn("url "+where, keyURL, keyHeaders)
+	}
+	for _, where := range argCredentialLocations(server.Args) {
+		warn(where, keyArgs, keyEnv)
+	}
+	return warnings
+}
+
+// argCredentialLocations returns the locations of likely credentials in
+// command arguments in argument order.
+func argCredentialLocations(args []string) []string {
+	var locations []string
+	for i := 0; i < len(args); i++ {
+		found, skipNext := argLocationsAt(args[i:])
+		locations = append(locations, found...)
+		if skipNext {
+			i++
+		}
+	}
+	return locations
+}
+
+func argLocationsAt(args []string) (locations []string, skipNext bool) {
+	arg := args[0]
+	if isHTTPURL(arg) {
+		for _, where := range urlCredentialLocations(arg) {
+			locations = append(locations, "args url "+where)
+		}
+		return locations, false
+	}
+	if strings.HasPrefix(arg, "-") {
+		where, consumedNext := flagCredentialLocation(args)
+		if where == "" {
+			return nil, false
+		}
+		return []string{where}, consumedNext && !isHTTPURL(args[1])
+	}
+	if hasCredentialPrefix(arg) {
+		return []string{keyArgs}, false
+	}
+	return nil, false
+}
+
+func isHTTPURL(arg string) bool {
+	return strings.HasPrefix(arg, "http://") || strings.HasPrefix(arg, "https://")
+}
+
+// flagCredentialLocation checks a flag's assigned value or its next argument.
+func flagCredentialLocation(args []string) (where string, consumedNext bool) {
+	flag, value, assigned := strings.Cut(args[0], "=")
+	if !assigned && len(args) > 1 && !strings.HasPrefix(args[1], "-") {
+		value = args[1]
+		consumedNext = true
+	}
+	value = strings.TrimSpace(value)
+	if (credentialName(strings.TrimLeft(flag, "-")) && literalValue(value)) || credentialHeader(flag, value) {
+		return credentialLocation("args flag", flag, value), consumedNext
+	}
+	if assigned && hasCredentialPrefix(value) {
+		return keyArgs, false
+	}
+	return "", false
+}
+
+// urlCredentialLocations returns userinfo and the names of suspect query
+// parameters, in a stable order.
+func urlCredentialLocations(raw string) []string {
+	u, err := url.Parse(raw)
+	// [SECURITY] a URL parsing error may include the raw URL and its credentials.
+	if err != nil {
+		return nil
+	}
+	var locations []string
+	if u.User != nil {
+		locations = append(locations, "userinfo")
+	}
+	query := u.Query()
+	for _, key := range slices.Sorted(maps.Keys(query)) {
+		named := credentialName(key)
+		for _, value := range query[key] {
+			value = strings.TrimSpace(value)
+			if literalValue(value) && (named || hasCredentialPrefix(value)) {
+				locations = append(locations, credentialLocation("query parameter", key, value))
+				break
+			}
+		}
+	}
+	return locations
+}
+
+func credentialLocation(where, label, value string) string {
+	// [SECURITY] a malformed label, token-like label or a label containing the value may expose a credential.
+	if !credentialLabel.MatchString(label) || hasCredentialPrefix(strings.TrimLeft(label, "-")) || strings.Contains(label, value) {
+		return where
+	}
+	return fmt.Sprintf("%s %q", where, label)
+}
+
+func credentialName(name string) bool {
+	name = strings.ToLower(strings.ReplaceAll(name, "-", "_"))
+	switch name {
+	case "key", "apikey", "api_key", "token", "access_token", "auth", "auth_token", "secret",
+		"api_secret", "client_secret", "password", "passwd", "pwd", "bearer", "credential", "pat", "private_key":
+		return true
+	}
+	for _, suffix := range []string{"_api_key", "_token", "_secret", "_password"} {
+		if strings.HasSuffix(name, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
+func literalValue(value string) bool {
+	return value != "" && !envPlaceholder.MatchString(value)
+}
+
+func credentialHeader(flag, value string) bool {
+	if flag != "-H" && flag != "--header" {
+		return false
+	}
+	name, value, _ := strings.Cut(value, ":")
+	switch strings.ToLower(name) {
+	case "authorization", "x-api-key", "api-key", "x-auth-token":
+		value = strings.TrimSpace(value)
+		if credential, ok := bearerValue(value); ok {
+			value = credential
+		}
+		return literalValue(value)
+	}
+	return false
+}
+
+func bearerValue(value string) (string, bool) {
+	scheme, credential, found := strings.Cut(value, " ")
+	return strings.TrimSpace(credential), found && strings.EqualFold(scheme, "Bearer")
+}
+
+func hasCredentialPrefix(value string) bool {
+	if credential, ok := bearerValue(value); ok {
+		return literalValue(credential)
+	}
+	for _, prefix := range []string{
+		"sk-", "sk_", "ghp_", "gho_", "ghu_", "ghs_", "github_pat_",
+		"xoxb-", "xoxp-", "xoxa-", "xoxr-", "xoxs-", "AIza", "AKIA", "glpat-", "npm_", "pypi-",
+	} {
+		if strings.HasPrefix(value, prefix) {
+			return true
+		}
+	}
+	return false
 }
