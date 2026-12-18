@@ -64,7 +64,7 @@ For each model, the Daemon computes a suggested `soft_ceiling_tokens` value from
 | `disabled` | the server stays in the file, gives no tools and starts nothing |
 | `disabledTools` | the tools of the server named here, by the names the server gives them, are given to no Session |
 
-Servers start on first use and stop 10 minutes after the last Run holding them finishes; entries whose definitions change drain old connections once in-flight Runs settle. Secret values in `env` and `headers` are redacted from routes and error messages.
+Servers start on first use and stop 10 minutes after the last Run holding them finishes; entries whose definitions change drain old connections once in-flight Runs settle. Secret values in `env` and `headers` are redacted from routes and error messages. Entries whose `args` or `url` appear to carry credentials still load, and `GET /daemon/v1/mcp-servers` reports non-blocking warnings in `problems` (without quoting the secret values) advising `env` or `headers`.
 
 <a id="harness-spec-configuration-web-search"></a>
 ## Web search file (`web.json`)
@@ -87,3 +87,5 @@ Rules add up (Global, then Workspace, then bound folders) in full with no file-s
 
 - [Architecture](ARCHITECTURE.md) — `CatalogSnapshot`, RCU reload, and package ownership
 - [Events and notices](events-and-notices.md) — `model_changed`, `rules_changed`, and `skill_changed` notices
+
+<!-- pmo-doc: 0.1.17 -->

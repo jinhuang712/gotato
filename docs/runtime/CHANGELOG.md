@@ -51,6 +51,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 <a id="runtime-changelog-compaction"></a>
 ### Compaction
 
+- Added: `core.Compaction.RecapErrorText` (`recap_error_text`, `omitempty`) keeps the failure's public message beside `Compaction.RecapError` when a Segment closes without a Recap, so a provider refusal is preserved in Checkpoints and history without changing existing error codes.
 - Added: `core.CompactionFailed.Error` is the failure's text, as `RunEnded.Error` is a Run's, such as what a provider answered when it refused the request that wrote the Recap; the Event carried only its code, so the reason was lost.
 - Fixed: The request that writes the Recap of a merge carries the Session's cache key, in the new `MergeRequest.CacheKey`, where it carried none, so a provider that routes a conversation by it, such as OpenCode Go, refused every merge and the Segments never merged.
 - Added: A Session past the soft ceiling compacts as soon as its Run ends, or before the next Run's first call when a message came first or the host keeps no warm copy. The soft ceiling is `CompactPolicy.SoftCeilingTokens`, which a Runner takes from the model's price tier, `models.ModelFacts.PriceTierTokens`, or sets to 400K tokens for a model priced alike whose ceiling is higher, unless the Agent sets its own; such a compaction's why is `past_soft_ceiling`, and a stored profile sets it as `compact.soft_ceiling_tokens`.
@@ -82,6 +83,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 <a id="runtime-changelog-runs"></a>
 ### Runs
 
+- Fixed: `core` refreshes an empty `ToolSetSpec.Description` right after a lazy `ToolSet` resolves its Tools on its first Run and freezes it thereafter, so lazy ToolSets (such as MCP servers) carry their description from Turn 1 of the first Run without changing the tool catalog prefix on the second Run.
 - Added: `Runner.Withdraw` takes back a Steer or a FollowUp that still waits for a Run, by the ID `Send` gave, and returns the Message. Its `message_dropped` has the new why `withdrawn`, and a Message that does not wait any more is refused with `invalid_state`.
 - Breaking: The first message of a following Run is committed with the source it was queued under, `steer` or `follow_up`; it was `prompt`.
 - Fixed: A Run that is asked to stop more than once records one `abort_requested`; it recorded one for each request that came before the Run ended.
@@ -329,3 +331,5 @@ Gotato runs no tests against real providers: a fake gateway plays one, built fro
 - **Cache and cost numbers**: the cost per Turn by the Session's age, the first request after an idle return, and the cost and time of a compaction need a provider's cache and prices.
 - **MCP servers**: the tests use the MCP SDK's own server, and no other server was tried.
 - **Time to a first agent**: not measured, since it needs developers new to Gotato.
+
+<!-- pmo-doc: 0.1.17 -->

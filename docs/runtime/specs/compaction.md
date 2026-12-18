@@ -155,7 +155,7 @@ The answer keeps five headings, in this order, and may leave out any but the fir
 ## What happened      ## Key facts      ## Decisions      ## Open items      ## Where it stands
 ```
 
-A Recap that breaks the form, calls a tool or stops at the output limit fails, and it costs only itself: the Segment is closed without one, and the compaction records why (`recap_error`). With no merge writer, code writes a digest of the merged Segments instead, under `## What happened`, with their refs.
+A Recap that breaks the form, calls a tool or stops at the output limit fails, and it costs only itself: the Segment is closed without one, and the compaction records why (`recap_error`, plus `recap_error_text` when the failure carries a public message such as a provider refusal). With no merge writer, code writes a digest of the merged Segments instead, under `## What happened`, with their refs.
 
 <a id="runtime-spec-compaction-size-against-the"></a>
 ## Size against the ceiling
@@ -223,7 +223,7 @@ A crash leaves no half-compaction: the Context is what the last Checkpoint lists
  a crash      nothing  an Event    nothing   nothing   all or     the Event  Segments
  here leaves           only                            none       is lost    unmerged
 ┌─────────────────┬──────────────────────────────────────────────────────────┐
-│ Recap fails     │ the Segment is kept without a Recap (recap_error)        │
+│ Recap fails     │ the Segment is kept without a Recap (recap_error, text)  │
 │ write refused   │ the Store keeps nothing of the batch; the Writer stops   │
 │                 │ and the Run ends store_failure (see below)               │
 │ a part fails,   │ the compaction is dropped (extension_failure); nothing   │
@@ -243,4 +243,4 @@ The ceiling is a hard line and not a cost knob; the soft ceiling is the line for
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [A request only grows at its end](../DESIGNS.md#a-request-only-grows-at-its-end) and [The Context is a bounded view](../DESIGNS.md#the-context-is-a-bounded-view), *Compaction*, and decisions *Compaction closes what came since the last Checkpoint into a Segment, and never rewrites a Segment*, *Code builds a Segment, and the Agent's own model writes only the Recap*, *A Segment is written once, and a Checkpoint points to it*, *A limit guards a real failure, and sizes follow the model's window*, *Compaction moves content out of the Context and never makes it unreadable*, *Compaction and read-back are a fixed frame that keeps the guarantees, around parts a user can replace*, *Past the soft ceiling, a Session compacts when its Run ends* and *The estimate sizes what the model reads, and the provider's count sizes the rest*.
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.1.17 -->
