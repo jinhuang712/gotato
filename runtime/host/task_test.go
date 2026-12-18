@@ -365,7 +365,7 @@ func TestAnAgentProfileReplacesTheReadBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	last, _ := model.LastRequest()
-	if got := strings.Join(requestTools(last), ","); got != "probe_read_back,work" {
+	if got := strings.Join(requestTools(last), ","); got != "work,probe_read_back" {
 		t.Fatalf("the Session offers %s; want its own ReadBack's Tool and not read_result", got)
 	}
 	if _, err := runner.Run(ctx, host.RunRequest{Agent: "default", Prompt: "go"}); err != nil {

@@ -159,7 +159,7 @@ func TestALoadedToolThatVanishedIsUnloadedAtTheNextRun(t *testing.T) {
 	if got := goneTools(events); !slices.Equal(got, []string{"files.read"}) {
 		t.Fatalf("unloaded gone = %v", got)
 	}
-	if ids := model.toolIDs(2); !slices.Equal(ids, []string{"files.write", models.SearchToolName}) {
+	if ids := model.toolIDs(2); !slices.Equal(ids, []string{models.SearchToolName, "files.write"}) {
 		t.Fatalf("tools offered after the unload = %v", ids)
 	}
 }

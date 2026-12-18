@@ -36,6 +36,16 @@ import (
 // differs from this one for such a Session. Without a catalog the two are the
 // same. To compare with a Session, use its own inspection (Session.InspectContext).
 func assembleRequest(built ModelContext, tools []models.ToolSpec) (models.ModelRequest, string) {
+	sorted := cloneToolSpecs(tools)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i].ID < sorted[j].ID })
+	return assembleRequestOrdered(built, sorted)
+}
+
+// assembleRequestOrdered lays out one ModelRequest keeping tools in the exact
+// order given (base tools sorted by ID, then dynamic ToolSource tools, then
+// loaded catalog tools in load order) so loading a tool never shifts the
+// prefix of earlier tool definitions.
+func assembleRequestOrdered(built ModelContext, tools []models.ToolSpec) (models.ModelRequest, string) {
 	messages := ForModel(built.Messages)
 	system := built.renderSystem()
 	if system != "" {
@@ -50,7 +60,6 @@ func assembleRequest(built ModelContext, tools []models.ToolSpec) (models.ModelR
 		Messages:           messages,
 		Tools:              cloneToolSpecs(tools),
 	}
-	sort.Slice(request.Tools, func(i, j int) bool { return request.Tools[i].ID < request.Tools[j].ID })
 	if request.SystemInstructions != "" {
 		request.CacheBreakpoints = append(request.CacheBreakpoints, models.CacheBreakpoint{After: models.CacheAnchorAfterSystem})
 	}
@@ -207,7 +216,7 @@ func (a *Session) assembleTurn(ctx context.Context, snapshot ContextSnapshot) (M
 		}
 		built.Messages = transformed
 	}
-	request, _ := assembleRequest(built, a.tools.registry.visibleSpecs())
+	request, _ := assembleRequestOrdered(built, a.tools.registry.visibleSpecs())
 	request.LoadedTools, request.UnloadedTools = a.tools.registry.catalogView()
 	prefix := prefixHash(request)
 	request.Sampling = a.def.sampling

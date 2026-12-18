@@ -241,36 +241,53 @@ func (v *visibleTools) add(qualified string, tool models.Tool, spec models.ToolS
 	v.specs = append(v.specs, visible)
 }
 
-// rebuild recomputes the visible Tool set. Ordering is deterministic: Tools
-// sort by qualified ID. A Tool above the Effect cap is left out entirely, so
-// it is neither offered nor resolvable by any name. It cannot fail: intake
-// checked every Tool, and no two of them share an ID (rootName, install).
+func (v *visibleTools) addEntries(entries []toolEntry, hidden func(models.ToolSpec) bool) {
+	for _, entry := range entries {
+		if !hidden(entry.spec) {
+			v.add(entry.spec.ID, entry.tool, entry.spec)
+		}
+	}
+}
+
+func (v *visibleTools) addActive(catalog []catalogTool, visible func(*catalogTool) bool) {
+	for i := range catalog {
+		if entry := &catalog[i]; entry.set.mode == modeActive && visible(entry) {
+			v.add(entry.id, entry.tool, entry.spec)
+		}
+	}
+}
+
+func (v *visibleTools) addLoaded(loaded []string, byCatalog map[string]*catalogTool, visible func(*catalogTool) bool) {
+	for _, id := range loaded {
+		if entry, ok := byCatalog[id]; ok && entry.set.mode != modeActive && visible(entry) {
+			v.add(entry.id, entry.tool, entry.spec)
+		}
+	}
+}
+
+// rebuild recomputes the visible Tool set. Fixed base tools (WithTools, active
+// ToolSets, and search_tools) sort by qualified ID at the front, dynamic
+// ToolSource tools follow in source order, and loaded catalog tools append in
+// load order so loading a tool never shifts the prefix of earlier tools. A Tool
+// above the Effect cap is left out entirely, so it is neither offered nor
+// resolvable by any name. It cannot fail: intake checked every Tool, and no two
+// of them share an ID (rootName, install).
 func (r *toolRegistry) rebuild() {
 	visible := visibleTools{byQualified: map[string]toolEntry{}, specs: make([]models.ToolSpec, 0, len(r.rootTools))}
-	for _, entry := range r.staticTools() {
-		if r.hidden(entry.spec) {
-			continue
-		}
-		visible.add(entry.spec.ID, entry.tool, entry.spec)
-	}
+	visible.addEntries(r.rootTools, r.hidden)
+	visible.addActive(r.catalog, r.catalogVisible)
 	// search_tools stays while a catalog ToolSet is installed, even one that
 	// is unavailable now or whose Tools are all hidden: the Model reads the
 	// truth from it, and the Tool list stays the same.
-	hasCatalog := slices.ContainsFunc(r.sets, func(state *toolSetState) bool { return state.mode != modeActive })
-	for i := range r.catalog {
-		entry := &r.catalog[i]
-		if r.catalogVisible(entry) {
-			visible.add(entry.id, entry.tool, entry.spec)
-		}
-	}
-	if hasCatalog {
+	if slices.ContainsFunc(r.sets, func(state *toolSetState) bool { return state.mode != modeActive }) {
 		r.search.setDescription(r.catalogText())
 		visible.add(qualify("", models.SearchToolName), r.search, r.search.Spec())
 	}
-	specs := visible.specs
-	sort.Slice(specs, func(i, j int) bool { return specs[i].ID < specs[j].ID })
+	sort.Slice(visible.specs, func(i, j int) bool { return visible.specs[i].ID < visible.specs[j].ID })
+	visible.addEntries(r.sourceTools, r.hidden)
+	visible.addLoaded(r.loaded, r.byCatalog, r.catalogVisible)
 	r.byQualified = visible.byQualified
-	r.specs = specs
+	r.specs = visible.specs
 	r.aliasStatic()
 }
 

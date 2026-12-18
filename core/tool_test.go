@@ -224,8 +224,8 @@ func TestEffectCapKeepsAToolOfAToolSetOutOfTheIndex(t *testing.T) {
 	if !strings.Contains(text, "Loaded: ops.lookup.") || !strings.Contains(text, "Not found: ops.push.") || !strings.Contains(text, "No tool matches: push") {
 		t.Fatalf("search result = %q", text)
 	}
-	if got := specIDs(requests[1].Tools); !slices.Equal(got, []string{"ops.lookup", models.SearchToolName}) {
-		t.Fatalf("tools after the load = %v, want [ops.lookup search_tools]", got)
+	if got := specIDs(requests[1].Tools); !slices.Equal(got, []string{models.SearchToolName, "ops.lookup"}) {
+		t.Fatalf("tools after the load = %v, want [search_tools ops.lookup]", got)
 	}
 	if lookup.Calls() != 1 || push.Calls() != 0 {
 		t.Fatalf("calls: lookup %d, push %d; want 1, 0", lookup.Calls(), push.Calls())

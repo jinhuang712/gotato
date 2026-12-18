@@ -53,11 +53,11 @@ func TestSearchToolLoadsByNameAndKeepsTheCatalogSteady(t *testing.T) {
 	if got := model.toolIDs(0); !slices.Equal(got, []string{models.SearchToolName}) {
 		t.Fatalf("first request tools = %v, want only search_tools", got)
 	}
-	if got := model.toolIDs(1); !slices.Equal(got, []string{"orders.lookup", models.SearchToolName}) {
+	if got := model.toolIDs(1); !slices.Equal(got, []string{models.SearchToolName, "orders.lookup"}) {
 		t.Fatalf("second request tools = %v", got)
 	}
-	// Only the loaded tool joined: the list grows at its end of the sort order,
-	// and the request holds no other orders.* tool.
+	// Only the loaded tool joined: the list grows at its end, leaving the base
+	// tools prefix unchanged, and the request holds no other orders.* tool.
 	if tools["lookup"].runs.Load() != 1 {
 		t.Fatalf("the loaded tool ran %d times", tools["lookup"].runs.Load())
 	}
@@ -102,7 +102,7 @@ func TestSearchToolLoadsTheTopThreeOfAQueryAndListsFiveMore(t *testing.T) {
 	if len(loads) != 3 || loads[0].Why != ToolLoadedWhyQuery {
 		t.Fatalf("tool_loaded = %+v", loads)
 	}
-	if got := model.toolIDs(1); !slices.Equal(got, []string{"ops.t00", "ops.t01", "ops.t02", models.SearchToolName}) {
+	if got := model.toolIDs(1); !slices.Equal(got, []string{models.SearchToolName, "ops.t00", "ops.t01", "ops.t02"}) {
 		t.Fatalf("tools after the query = %v", got)
 	}
 }
@@ -173,7 +173,7 @@ func TestTwoCallsToAnUnloadedToolInABatchLoadItOnce(t *testing.T) {
 	if tools["lookup"].runs.Load() != 0 {
 		t.Fatalf("lookup ran %d times before it was loaded", tools["lookup"].runs.Load())
 	}
-	if got := model.toolIDs(1); !slices.Equal(got, []string{"orders.lookup", models.SearchToolName}) {
+	if got := model.toolIDs(1); !slices.Equal(got, []string{models.SearchToolName, "orders.lookup"}) {
 		t.Fatalf("tools after the batch = %v", got)
 	}
 }
@@ -385,7 +385,7 @@ func TestAToolSwitchedOffForTheSessionIsNeverIndexedOrLoaded(t *testing.T) {
 	for _, spec := range restored.tools.registry.visibleSpecs() {
 		ids = append(ids, spec.ID)
 	}
-	if !slices.Equal(ids, []string{"orders.lookup", models.SearchToolName}) {
+	if !slices.Equal(ids, []string{models.SearchToolName, "orders.lookup"}) {
 		t.Fatalf("restored tools = %v", ids)
 	}
 }
@@ -425,7 +425,7 @@ func TestEveryInstanceOffersTheSameToolsFromTheSameRecord(t *testing.T) {
 	for _, spec := range a.Tools {
 		ids = append(ids, spec.ID)
 	}
-	if want := []string{"base.ping", "mail.send", "orders.refund", models.SearchToolName}; !slices.Equal(ids, want) {
+	if want := []string{"base.ping", models.SearchToolName, "orders.refund", "mail.send"}; !slices.Equal(ids, want) {
 		t.Fatalf("tools = %v, want %v", ids, want)
 	}
 }
@@ -443,8 +443,53 @@ func TestACompactionNarrowsTheLoadedTools(t *testing.T) {
 	for _, spec := range agent.tools.registry.visibleSpecs() {
 		ids = append(ids, spec.ID)
 	}
-	if !slices.Equal(ids, []string{"orders.refund", models.SearchToolName}) {
+	if !slices.Equal(ids, []string{models.SearchToolName, "orders.refund"}) {
 		t.Fatalf("tools after the sync = %v", ids)
+	}
+}
+
+type dynamicTestSource struct{ tools []models.Tool }
+
+func (s *dynamicTestSource) Tools(context.Context) ([]models.Tool, error) {
+	return slices.Clone(s.tools), nil
+}
+
+// TestLoadedAndSourceToolsAppendWithoutShiftingBasePrefix checks that loading a
+// catalog tool whose ID sorts before base tools, or adding a ToolSource tool,
+// appends after the base prefix so earlier tool schemas stay byte-identical.
+func TestLoadedAndSourceToolsAppendWithoutShiftingBasePrefix(t *testing.T) {
+	source := &dynamicTestSource{tools: []models.Tool{&docTool{id: "read_result"}}}
+	catalog := &describedSet{name: "aaa", tools: []models.Tool{
+		&docTool{id: "zeta", description: "z tool"},
+		&docTool{id: "alpha", description: "a tool"},
+	}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{
+		searchCall("s1", map[string]any{"names": []string{"aaa.zeta"}}),
+		searchCall("s2", map[string]any{"names": []string{"aaa.alpha"}}),
+		finalScript("done"),
+	}}
+	agent := newSearchSession(t, model,
+		WithTools(&docTool{id: "write"}, &docTool{id: "bash"}),
+		WithToolSource(source),
+		WithToolSet(catalog),
+	)
+	_ = runCollecting(t, agent, "go")
+
+	if got, want := model.toolIDs(0), []string{"bash", models.SearchToolName, "write", "read_result"}; !slices.Equal(got, want) {
+		t.Fatalf("turn 1 tools = %v, want %v", got, want)
+	}
+	if got, want := model.toolIDs(1), []string{"bash", models.SearchToolName, "write", "read_result", "aaa.zeta"}; !slices.Equal(got, want) {
+		t.Fatalf("turn 2 tools = %v, want %v", got, want)
+	}
+	if got, want := model.toolIDs(2), []string{"bash", models.SearchToolName, "write", "read_result", "aaa.zeta", "aaa.alpha"}; !slices.Equal(got, want) {
+		t.Fatalf("turn 3 tools = %v, want %v", got, want)
+	}
+
+	source.tools = append(source.tools, &docTool{id: "read_segment"})
+	model.scripts = append(model.scripts, finalScript("again"))
+	_ = runCollecting(t, agent, "again")
+	if got, want := model.toolIDs(3), []string{"bash", models.SearchToolName, "write", "read_result", "read_segment", "aaa.zeta", "aaa.alpha"}; !slices.Equal(got, want) {
+		t.Fatalf("turn 4 tools after ToolSource growth = %v, want %v", got, want)
 	}
 }
 
