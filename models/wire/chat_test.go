@@ -119,6 +119,34 @@ func chatStreamOf(t *testing.T, chunks ...string) models.ModelStream {
 	return stream
 }
 
+func TestChatStreamReasoningFields(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		chunk string
+		want  string
+	}{
+		{"reasoning", `{"choices":[{"delta":{"reasoning":"thinking"}}]}`, "thinking"},
+		{"both fields", `{"choices":[{"delta":{"reasoning_content":"preferred","reasoning":"fallback"}}]}`, "preferred"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stream := chatStreamOf(t, tc.chunk, `{"choices":[{"delta":{},"finish_reason":"stop"}]}`, `[DONE]`)
+			events, err := collectEvents(t, stream)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var deltas []string
+			for _, event := range events {
+				if event.Kind == models.ModelEventKindReasoningDelta {
+					deltas = append(deltas, event.Text)
+				}
+			}
+			if len(deltas) != 1 || deltas[0] != tc.want {
+				t.Errorf("reasoning deltas = %q, want [%q]", deltas, tc.want)
+			}
+		})
+	}
+}
+
 // A provider that puts cumulative usage in every chunk yields a Usage event
 // per chunk, each replacing the one before; Done carries the last, so a
 // consumer that takes the latest (as the loop does) counts it once.

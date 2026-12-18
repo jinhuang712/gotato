@@ -1,6 +1,7 @@
 package wire
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -56,6 +57,7 @@ type chatChoice struct {
 	Delta struct {
 		Content          string              `json:"content"`
 		ReasoningContent string              `json:"reasoning_content"`
+		Reasoning        string              `json:"reasoning"`
 		ToolCalls        []chatToolCallDelta `json:"tool_calls"`
 	} `json:"delta"`
 	FinishReason *string `json:"finish_reason"`
@@ -168,8 +170,8 @@ func (s *chatDecoder) addUsage(usage *chatUsage) {
 // processChoice queues a choice's reasoning and text, adds its Tool call
 // pieces and records its finish_reason.
 func (s *chatDecoder) processChoice(choice chatChoice) error {
-	if choice.Delta.ReasoningContent != "" {
-		s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindReasoningDelta, Text: choice.Delta.ReasoningContent})
+	if reasoning := cmp.Or(choice.Delta.ReasoningContent, choice.Delta.Reasoning); reasoning != "" {
+		s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindReasoningDelta, Text: reasoning})
 	}
 	if choice.Delta.Content != "" {
 		s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: choice.Delta.Content})
