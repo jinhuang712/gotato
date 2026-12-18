@@ -529,4 +529,50 @@ func TestTheRecapModelCallHasADeadline(t *testing.T) {
 	if !result.Replaced || result.Compaction.Recap != "none" || result.Compaction.RecapError != "deadline_exceeded" {
 		t.Fatalf("result = %+v", result.Compaction)
 	}
+	if result.Compaction.ElapsedMS <= 0 || result.Compaction.RecapElapsedMS <= 0 {
+		t.Errorf("durations not recorded: elapsed=%v recap=%v", result.Compaction.ElapsedMS, result.Compaction.RecapElapsedMS)
+	}
+}
+
+// A compaction records ElapsedMS, RecapElapsedMS, SoftCeilingTokens, and scales
+// TokensBefore/TokensAfter by the measured TokenRate when available.
+func TestCompactionRecordsDurationSoftCeilingAndCalibratedTokens(t *testing.T) {
+	f := newFixture(t)
+	// Two assistant replies with real InputTokens establishing a rate > 1.
+	f.commit(models.UserMessage("first prompt "+strings.Repeat("x", 400)), 1)
+	m1 := models.AssistantMessage("first answer " + strings.Repeat("y", 400))
+	m1.Usage = models.Usage{InputTokens: 500, OutputTokens: 100}
+	f.commit(m1, 2)
+	f.commit(models.UserMessage("second prompt "+strings.Repeat("z", 800)), 3)
+	m2 := models.AssistantMessage("second answer")
+	m2.Usage = models.Usage{InputTokens: 1500, OutputTokens: 50}
+	f.commit(m2, 4)
+	f.commit(models.UserMessage("keep tail"), 5)
+	f.commit(models.AssistantMessage("tail reply"), 6)
+
+	rawBefore := compaction.EstimateTokens(f.rec.Messages())
+	model := testkit.NewFakeModel(testkit.Text(goodRecap))
+	res := mustCompact(t, f.rec, compaction.Compactor{
+		CeilingTokens:     900_000,
+		SoftCeilingTokens: 400_000,
+		Cut:               compaction.TailBudget{KeepMessages: 2},
+		Recap:             compaction.ModelRecap{Model: model},
+	}, compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+
+	c := res.Compaction
+	if c == nil {
+		t.Fatal("missing Compaction")
+	}
+	if c.ElapsedMS <= 0 || c.RecapElapsedMS <= 0 {
+		t.Errorf("ElapsedMS=%v RecapElapsedMS=%v, want both > 0", c.ElapsedMS, c.RecapElapsedMS)
+	}
+	if c.CeilingTokens != 900_000 || c.SoftCeilingTokens != 400_000 {
+		t.Errorf("CeilingTokens=%d SoftCeilingTokens=%d, want 900000 / 400000", c.CeilingTokens, c.SoftCeilingTokens)
+	}
+	if c.TokenRate <= 1 {
+		t.Fatalf("TokenRate=%v, want > 1", c.TokenRate)
+	}
+	if c.TokensBefore <= rawBefore {
+		t.Errorf("TokensBefore=%d not scaled above raw estimate %d at rate %v", c.TokensBefore, rawBefore, c.TokenRate)
+	}
 }

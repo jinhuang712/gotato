@@ -86,3 +86,19 @@ func TestReportAsJSON(t *testing.T) {
 		t.Errorf("total %+v", rep.Total)
 	}
 }
+
+func TestReportShowsCompactionSecondsColumn(t *testing.T) {
+	l := trialLine("compact-task", 1, true, 10, 0.25, 0, "")
+	secs := 12.8
+	l.Metrics.Compactions = 1
+	l.Metrics.CompactionSeconds = &secs
+	dir := writeRun(t, l)
+	var out strings.Builder
+	if err := reportCommand([]string{dir}, &out); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	if !strings.Contains(text, "COMPACTION S") || !strings.Contains(text, "12.8") {
+		t.Errorf("report missing COMPACTION S or 12.8:\n%s", text)
+	}
+}

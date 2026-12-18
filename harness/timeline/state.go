@@ -31,9 +31,10 @@ type State struct {
 
 	run Run
 	// fresh says the Run in flight has committed no message yet.
-	fresh      bool
-	compacting bool
-	semantic   Semantic
+	fresh        bool
+	compacting   bool
+	compactionAt time.Time
+	semantic     Semantic
 
 	queue   []Queued
 	dropped []Queued
@@ -159,9 +160,11 @@ func (s *State) applySession(e core.Event) bool {
 	case core.CompactionStarted:
 		s.closeOpen(e.Time)
 		s.compacting = true
+		s.compactionAt = e.Time
 		return true
 	case core.CompactionFailed:
 		s.compacting = false
+		s.compactionAt = time.Time{}
 		return true
 	case core.SegmentClosed:
 		s.closed = e.Segment
@@ -280,12 +283,14 @@ func (s *State) contextBuilt(e core.ContextBuilt) bool {
 
 func (s *State) compactionEnded(e core.CompactionEnded) bool {
 	s.compacting = false
+	startedAt := s.compactionAt
+	s.compactionAt = time.Time{}
 	// History lists every compaction so far; a Checkpoint without it adds one.
 	s.context.Compactions = max(s.context.Compactions+1, len(e.History))
 	s.compactionSeen()
-	item := &Item{Kind: ItemCompaction, At: e.Time, Compaction: e.Compaction}
+	item := &Item{Kind: ItemCompaction, At: e.Time, Compaction: e.Compaction, Elapsed: compactionElapsed(e.Compaction, startedAt, e.Time)}
 	if e.Compaction != nil {
-		s.recapUsed(e.Running, e.Time, e.Compaction.RecapUsage, false, "")
+		s.recapUsed(recapRecordOf(e))
 		if e.Compaction.Segment == s.closed.Number {
 			item.Text = strings.TrimSpace(s.closed.Recap)
 		}
@@ -293,6 +298,23 @@ func (s *State) compactionEnded(e core.CompactionEnded) bool {
 	s.closed = core.Segment{}
 	s.add(item, "compaction:"+keyOf("", e.Number))
 	return true
+}
+
+func compactionElapsed(c *core.Compaction, startedAt, endedAt time.Time) time.Duration {
+	if c != nil && c.ElapsedMS > 0 {
+		return elapsedMS(c.ElapsedMS)
+	}
+	if !startedAt.IsZero() && endedAt.After(startedAt) {
+		return endedAt.Sub(startedAt)
+	}
+	return 0
+}
+
+func recapRecordOf(e core.CompactionEnded) recapRecord {
+	return recapRecord{
+		run: e.Running, at: e.Time, usage: e.Compaction.RecapUsage,
+		elapsed: elapsedMS(e.Compaction.ElapsedMS), replyElapsed: elapsedMS(e.Compaction.RecapElapsedMS),
+	}
 }
 
 func (s *State) noticeCommitted(e core.NoticeCommitted) bool {

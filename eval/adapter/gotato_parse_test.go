@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/eval/metrics"
@@ -217,5 +218,32 @@ func TestAFailedCompactionGivesAMarkWithWhy(t *testing.T) {
 	}
 	if m := marks[1]; m.Kind != trace.MarkCompactionFailed || m.Cause != "canceled" || m.Error != "" || m.Recap != nil {
 		t.Errorf("the canceled compaction's mark = %+v", m)
+	}
+}
+
+// Compaction marks record DurationMS and RecapDurationMS from Compaction fields
+// and fall back to event timestamps for older Records without ElapsedMS.
+func TestCompactionMarksCarryDurations(t *testing.T) {
+	t0 := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
+	events := []core.Event{
+		core.CompactionStarted{Time: t0, Why: core.CompactionWhyPastSoftCeiling},
+		core.CompactionEnded{Time: t0.Add(15 * time.Second), Compaction: &core.Compaction{Segment: 1, ElapsedMS: 12800, RecapElapsedMS: 12400}},
+		core.CompactionStarted{Time: t0.Add(20 * time.Second), Why: core.CompactionWhyOnDemand},
+		core.CompactionEnded{Time: t0.Add(22 * time.Second), Compaction: &core.Compaction{Segment: 2}},
+		core.CompactionStarted{Time: t0.Add(30 * time.Second), Why: core.CompactionWhyPastBudget},
+		core.CompactionFailed{Time: t0.Add(31 * time.Second), Cause: models.CodeModelFailure, ElapsedMS: 950},
+	}
+	marks := parseGotato(events).Marks
+	if len(marks) != 3 {
+		t.Fatalf("marks = %+v", marks)
+	}
+	if marks[0].DurationMS == nil || *marks[0].DurationMS != 12800 || marks[0].RecapDurationMS == nil || *marks[0].RecapDurationMS != 12400 {
+		t.Errorf("mark 0 = %+v", marks[0])
+	}
+	if marks[1].DurationMS == nil || *marks[1].DurationMS != 2000 || marks[1].RecapDurationMS != nil {
+		t.Errorf("mark 1 = %+v", marks[1])
+	}
+	if marks[2].DurationMS == nil || *marks[2].DurationMS != 950 {
+		t.Errorf("mark 2 = %+v", marks[2])
 	}
 }

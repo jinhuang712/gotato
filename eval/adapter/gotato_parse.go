@@ -88,6 +88,9 @@ type parser struct {
 	// parts is the parts of the request about to be sent, from its
 	// context_built.
 	parts []trace.Part
+	// compactionStart is the time of the open compaction_started Event, used
+	// as a fallback when an older Record lacks ElapsedMS.
+	compactionStart time.Time
 }
 
 // event takes one Event.
@@ -95,10 +98,12 @@ func (p *parser) event(event core.Event) {
 	switch e := event.(type) {
 	case core.RunStarted:
 		p.run(e.RunID)
+	case core.CompactionStarted:
+		p.compactionStart = e.Time
 	case core.CompactionEnded:
-		p.mark(compactionMark(e.Compaction))
+		p.mark(p.compactionMark(e))
 	case core.CompactionFailed:
-		p.mark(trace.Mark{Kind: trace.MarkCompactionFailed, Cause: string(e.Cause), Error: e.Error, Recap: recapRequest(e.RecapUsage)})
+		p.mark(p.compactionFailedMark(e))
 	case core.ToolResultSpilled:
 		p.mark(trace.Mark{Kind: trace.MarkLargeResult, Tool: e.ToolID, Bytes: e.Bytes})
 	case core.ContextBuilt:
@@ -118,15 +123,41 @@ func (p *parser) event(event core.Event) {
 	}
 }
 
-// compactionMark is the mark of a compaction: the Segments it merged, and the
-// request that wrote its Recap.
-func compactionMark(c *core.Compaction) trace.Mark {
+// compactionMark is the mark of a compaction: the Segments it merged, its
+// durations, and the request that wrote its Recap.
+func (p *parser) compactionMark(e core.CompactionEnded) trace.Mark {
+	started := p.compactionStart
+	p.compactionStart = time.Time{}
 	m := trace.Mark{Kind: trace.MarkCompaction}
-	if c == nil {
-		return m
+	c := e.Compaction
+	if c != nil {
+		m.Merged = len(c.Merged)
+		m.Recap = recapRequest(c.RecapUsage)
+		if c.ElapsedMS > 0 {
+			ms := c.ElapsedMS
+			m.DurationMS = &ms
+		}
+		if c.RecapElapsedMS > 0 {
+			ms := c.RecapElapsedMS
+			m.RecapDurationMS = &ms
+		}
 	}
-	m.Merged = len(c.Merged)
-	m.Recap = recapRequest(c.RecapUsage)
+	if m.DurationMS == nil && !started.IsZero() && !e.Time.Before(started) {
+		m.DurationMS = millisBetween(started, e.Time)
+	}
+	return m
+}
+
+func (p *parser) compactionFailedMark(e core.CompactionFailed) trace.Mark {
+	started := p.compactionStart
+	p.compactionStart = time.Time{}
+	m := trace.Mark{Kind: trace.MarkCompactionFailed, Cause: string(e.Cause), Error: e.Error, Recap: recapRequest(e.RecapUsage)}
+	if e.ElapsedMS > 0 {
+		ms := e.ElapsedMS
+		m.DurationMS = &ms
+	} else if !started.IsZero() && !e.Time.Before(started) {
+		m.DurationMS = millisBetween(started, e.Time)
+	}
 	return m
 }
 

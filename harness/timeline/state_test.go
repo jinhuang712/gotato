@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -365,5 +366,39 @@ func TestCompactionStartedClosesOpenReply(t *testing.T) {
 		if it.Streaming {
 			t.Errorf("item %+v still streaming after compaction_started", it)
 		}
+	}
+}
+
+// CompactionEnded records Elapsed on the compaction Item (preferring
+// Compaction.ElapsedMS and falling back to timestamps for older Records) and
+// on its recap row in the usage ledger.
+func TestCompactionItemRecordsElapsed(t *testing.T) {
+	q := newSeq()
+	usage := models.Usage{InputTokens: 1000, OutputTokens: 50}
+	s := fold([]core.Event{
+		core.SessionCreated{Header: q.stored()},
+		core.CompactionStarted{Header: q.stored(), Why: core.CompactionWhyPastSoftCeiling},
+		core.CompactionEnded{Header: q.stored(), Compaction: &core.Compaction{Segment: 1, ElapsedMS: 12500, RecapElapsedMS: 12100, RecapUsage: &usage}},
+		core.CompactionStarted{Header: q.stored(), Why: core.CompactionWhyOnDemand},
+		core.CompactionEnded{Header: q.stored(), Compaction: &core.Compaction{Segment: 2}},
+	})
+	var items []*timeline.Item
+	for _, it := range s.Items() {
+		if it.Kind == timeline.ItemCompaction {
+			items = append(items, it)
+		}
+	}
+	if len(items) != 2 {
+		t.Fatalf("compaction items = %d, want 2", len(items))
+	}
+	if items[0].Elapsed != 12500*time.Millisecond {
+		t.Errorf("item 0 elapsed = %v, want 12.5s", items[0].Elapsed)
+	}
+	if items[1].Elapsed != tick {
+		t.Errorf("item 1 fallback elapsed = %v, want %v", items[1].Elapsed, tick)
+	}
+	reqs := s.Requests()
+	if len(reqs) != 1 || reqs[0].Elapsed != 12500*time.Millisecond || reqs[0].ReplyElapsed != 12100*time.Millisecond {
+		t.Errorf("recap ledger row = %+v", reqs)
 	}
 }

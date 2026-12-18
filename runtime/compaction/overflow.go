@@ -3,6 +3,7 @@ package compaction
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
@@ -16,10 +17,11 @@ import (
 // pre-tail in safe chunks so stretch[target:] stays intact at the end. Only
 // when no earlier Turn remains does it fall back to a mechanical Segment.
 func (call compactCall) closeOverflow(ctx context.Context, store SegmentStore, all, stretch []models.Message, target int) (Result, error) {
-	initialMessages, initialTokens := len(all), estimateTokens(all)
+	initialMessages, initialTokens := len(all), scaleTokens(estimateTokens(all), savedTokenRate(store, stretch))
 	state := overflowState{remaining: target}
 	for chunk := 0; state.remaining > 0; chunk++ {
 		if chunk > 0 {
+			call.started = time.Now()
 			store.Emit(core.CompactionStarted{Header: sessionHeader(store), Why: call.why})
 			stretch = store.Tail()
 			all = slices.Concat(flatten(store.Segments()), stretch)
@@ -84,6 +86,7 @@ func updateSafeBudget(current, safe int) int {
 // Recap failed for a non-overflow reason.
 func (call compactCall) retreatRecap(ctx context.Context, store SegmentStore, prefix, stretch []models.Message, start int) (int, recapOutcome, error) {
 	overflowCtx := withOverflowRecap(ctx)
+	totalRecapMS := 0.0
 	for attempt := start; attempt > 0; {
 		trimmed := trimOverflowRequest(*call.overflowRequest, slices.Concat(prefix, stretch[:attempt]))
 		tryCall := call
@@ -92,6 +95,8 @@ func (call compactCall) retreatRecap(ctx context.Context, store SegmentStore, pr
 		if err != nil {
 			return 0, recapOutcome{}, err
 		}
+		totalRecapMS += recap.elapsedMS
+		recap.elapsedMS = totalRecapMS
 		if recap.failure == "" {
 			return attempt, recap, nil
 		}

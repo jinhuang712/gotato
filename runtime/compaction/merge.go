@@ -124,6 +124,7 @@ func (m merging) run(ctx context.Context, segments []core.Segment, result MergeR
 	store, why := m.store, m.why
 	count, err := m.pick(segments, result.BudgetTokens)
 	if err != nil {
+		m.started = time.Now()
 		store.Emit(core.CompactionStarted{Header: sessionHeader(store), Why: why})
 		return m.fail(result, MergeReasonPickFailed, causeOf(err), err), nil
 	}
@@ -133,6 +134,7 @@ func (m merging) run(ctx context.Context, segments []core.Segment, result MergeR
 	}
 	replaced := segments[:count]
 
+	m.started = time.Now()
 	store.Emit(core.CompactionStarted{Header: sessionHeader(store), Why: why})
 
 	recapName, recap, recapErr, err := m.recap(ctx, cloneSegments(replaced), &result)
@@ -174,10 +176,12 @@ func cloneSegments(segments []core.Segment) []core.Segment {
 // Compactor it runs, why it runs, and the key the Session's requests carry,
 // which the request of its Recap carries too.
 type merging struct {
-	store    SegmentStore
-	c        Compactor
-	why      core.CompactionWhy
-	cacheKey string
+	store          SegmentStore
+	c              Compactor
+	why            core.CompactionWhy
+	cacheKey       string
+	started        time.Time
+	recapElapsedMS float64
 }
 
 // recap writes the Recap of the merge: the model's when the Compactor's
@@ -185,15 +189,17 @@ type merging struct {
 // usage in result. recapErr is a Recap that failed or broke the rules, which
 // leaves the Segments unmerged; err is a canceled ctx, after a
 // compaction_failed Event.
-func (m merging) recap(ctx context.Context, replaced []core.Segment, result *MergeResult) (name, recap string, recapErr, err error) {
+func (m *merging) recap(ctx context.Context, replaced []core.Segment, result *MergeResult) (name, recap string, recapErr, err error) {
 	store, c, why := m.store, m.c, m.why
 	writer, ok := c.Recap.(MergeRecapWriter)
 	if !ok {
 		return mergeDigestName, mergeDigest(replaced, c.Location), nil, nil
 	}
+	recapStart := time.Now()
 	message, writeErr := guardedCall2(ctx, writer.WriteMergeRecap, MergeRequest{Segments: replaced, Location: c.Location, CacheKey: m.cacheKey})
+	m.recapElapsedMS = elapsedMillis(recapStart)
 	if ctxErr := ctx.Err(); ctxErr != nil {
-		return "", "", nil, failCompaction(store, why, ctxErr, usagePtr(message.Usage))
+		return "", "", nil, failCompaction(store, why, ctxErr, usagePtr(message.Usage), m.started)
 	}
 	result.RecapUsage = usagePtr(message.Usage)
 	if writeErr == nil {
@@ -225,20 +231,24 @@ func (m merging) commit(result MergeResult, segments []core.Segment, count int, 
 	for _, segment := range replaced {
 		rendered += len(segment.Messages)
 	}
+	rate := savedTokenRate(store, tail)
 	rec := core.Compaction{
-		At:               time.Now().UTC(),
-		ReplacedMessages: rendered,
-		Recap:            recapName,
-		RecapUsage:       result.RecapUsage,
-		Segment:          merged.Number,
-		Merged:           merged.Numbers(),
-		TokensBefore:     estimateTokens(before),
-		TokensAfter:      estimateTokens(after),
-		BytesBefore:      len(beforeBytes),
-		BytesAfter:       len(afterBytes),
-		CeilingTokens:    c.EffectiveCeilingTokens(),
-		TokenRate:        savedTokenRate(store, tail),
-		LoadedTools:      store.LoadedTools(),
+		At:                time.Now().UTC(),
+		ReplacedMessages:  rendered,
+		Recap:             recapName,
+		RecapUsage:        result.RecapUsage,
+		Segment:           merged.Number,
+		Merged:            merged.Numbers(),
+		TokensBefore:      scaleTokens(estimateTokens(before), rate),
+		TokensAfter:       scaleTokens(estimateTokens(after), rate),
+		BytesBefore:       len(beforeBytes),
+		BytesAfter:        len(afterBytes),
+		CeilingTokens:     c.EffectiveCeilingTokens(),
+		SoftCeilingTokens: max(c.SoftCeilingTokens, 0),
+		TokenRate:         rate,
+		ElapsedMS:         elapsedMillis(m.started),
+		RecapElapsedMS:    m.recapElapsedMS,
+		LoadedTools:       store.LoadedTools(),
 	}
 	numbers := make([]int, count)
 	for i, segment := range replaced {
@@ -259,7 +269,10 @@ func (m merging) commit(result MergeResult, segments []core.Segment, count int, 
 // fail emits the compaction_failed Event of a merge and returns result
 // with the reason and the error text.
 func (m merging) fail(result MergeResult, reason MergeReason, cause models.ErrorCode, err error) MergeResult {
-	m.store.Emit(core.CompactionFailed{Header: sessionHeader(m.store), Why: m.why, Cause: cause, Error: errorText(err), RecapUsage: result.RecapUsage})
+	m.store.Emit(core.CompactionFailed{
+		Header: sessionHeader(m.store), Why: m.why, Cause: cause, Error: errorText(err),
+		RecapUsage: result.RecapUsage, ElapsedMS: elapsedMillis(m.started),
+	})
 	result.Reason, result.Error = reason, publicMergeError(reason, err)
 	return result
 }

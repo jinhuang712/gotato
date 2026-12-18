@@ -77,6 +77,7 @@ var columns = []column{
 	{"compactions", "COMPACTIONS", plain, func(m metrics.Result) *float64 { return number(m.Compactions) }},
 	{"merges", "MERGES", plain, func(m metrics.Result) *float64 { return number(m.Merges) }},
 	{"compaction_failures", "FAILED COMPACTIONS", plain, func(m metrics.Result) *float64 { return number(m.CompactionFailures) }},
+	{"compaction_seconds", "COMPACTION S", oneDecimal, func(m metrics.Result) *float64 { return m.CompactionSeconds }},
 	{"recap_cost_usd", "RECAP COST", cost, func(m metrics.Result) *float64 { return m.RecapCostUSD }},
 	{"cache_hit_rate", "CACHE HIT", percentOf, func(m metrics.Result) *float64 { return m.CacheHitRate }},
 	{"context_growth", "GROWTH/REQ", rounded, func(m metrics.Result) *float64 { return m.ContextGrowth }},

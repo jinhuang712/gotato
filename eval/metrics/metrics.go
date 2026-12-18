@@ -57,9 +57,13 @@ type Result struct {
 	Compactions int `json:"compactions,omitempty"`
 	// CompactionFailures counts the compactions that failed, but for those a
 	// new message canceled; see FailedCompactions.
-	CompactionFailures int      `json:"compaction_failures,omitempty"`
-	Merges             int      `json:"merges,omitempty"`
-	RecapCostUSD       *float64 `json:"recap_cost_usd,omitempty"`
+	CompactionFailures int `json:"compaction_failures,omitempty"`
+	Merges             int `json:"merges,omitempty"`
+	// CompactionSeconds is the total wall seconds spent in compactions (and
+	// non-canceled failed compactions) that reported duration; absent when none
+	// did.
+	CompactionSeconds *float64 `json:"compaction_seconds,omitempty"`
+	RecapCostUSD      *float64 `json:"recap_cost_usd,omitempty"`
 	// CacheBreaks is the count of requests that read less from the cache
 	// than the one before held there; see CacheBreaks.
 	CacheBreaks *int `json:"cache_breaks,omitempty"`
@@ -78,6 +82,7 @@ func Of(tr trace.Trace, pass bool, counts []task.Count) Result {
 		Compactions:        closed,
 		Merges:             merges,
 		CompactionFailures: FailedCompactions(tr.Marks),
+		CompactionSeconds:  CompactionSeconds(tr.Marks),
 		RecapCostUSD:       recapSpent(tr),
 		Pass:               pass,
 		FalseCompletion:    FalseCompletion(tr, pass),

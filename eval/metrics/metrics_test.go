@@ -118,3 +118,18 @@ func TestScoreIsTheShareACheckPrints(t *testing.T) {
 		}
 	}
 }
+
+func TestCompactionSecondsSumsNonCanceledCompactions(t *testing.T) {
+	if got := CompactionSeconds(nil); got != nil {
+		t.Fatalf("CompactionSeconds(nil) = %v, want nil", *got)
+	}
+	marks := []trace.Mark{
+		{Kind: trace.MarkCompaction, DurationMS: new(12500.0)},
+		{Kind: trace.MarkCompactionFailed, Cause: "canceled", DurationMS: new(500.0)},
+		{Kind: trace.MarkCompactionFailed, Cause: "model_failure", DurationMS: new(1500.0)},
+	}
+	got := CompactionSeconds(marks)
+	if got == nil || math.Abs(*got-14.0) > 1e-9 {
+		t.Fatalf("CompactionSeconds = %v, want 14.0", got)
+	}
+}

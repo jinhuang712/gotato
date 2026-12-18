@@ -141,7 +141,10 @@ func (s *State) applyTurns(e core.Event) bool {
 	case core.CompactionStarted:
 		s.clock.live = LiveSpeed{}
 	case core.CompactionFailed:
-		s.recapUsed(compactionRun(e.RunID, s.run), e.Time, e.RecapUsage, true, e.Cause)
+		s.recapUsed(recapRecord{
+			run: compactionRun(e.RunID, s.run), at: e.Time, usage: e.RecapUsage,
+			elapsed: elapsedMS(e.ElapsedMS), failed: true, cause: e.Cause,
+		})
 	case core.TurnEnded:
 		if t := s.openTurn(); t != nil {
 			t.Usage, t.Elapsed = e.Usage, elapsedMS(e.ElapsedMS)
@@ -207,13 +210,27 @@ func (s *State) compactionSeen() {
 	s.compacted = true
 }
 
+type recapRecord struct {
+	run          models.RunID
+	at           time.Time
+	usage        *models.Usage
+	elapsed      time.Duration
+	replyElapsed time.Duration
+	failed       bool
+	cause        models.ErrorCode
+}
+
 // recapUsed adds a compaction's reported usage before the open Turn, if any.
 // The last known model is used until a reply in the Run names its model.
-func (s *State) recapUsed(run models.RunID, at time.Time, usage *models.Usage, failed bool, cause models.ErrorCode) {
-	if usage == nil {
+func (s *State) recapUsed(rec recapRecord) {
+	if rec.usage == nil {
 		return
 	}
-	row := TurnUsage{Run: run, Usage: *usage, StartedAt: at, Failed: failed, Cause: cause}
+	row := TurnUsage{
+		Run: rec.run, Usage: *rec.usage, StartedAt: rec.at,
+		Elapsed: rec.elapsed, ReplyElapsed: rec.replyElapsed,
+		Failed: rec.failed, Cause: rec.cause,
+	}
 	for _, t := range slices.Backward(s.requests) {
 		if t.Model != "" {
 			row.Model = t.Model

@@ -49,6 +49,11 @@ type Mark struct {
 	// Recap is, for a compaction, the model request that wrote its Recap,
 	// where one did.
 	Recap *Request `json:"recap,omitempty"`
+	// DurationMS is, for a compaction or failed compaction, its total wall
+	// duration in milliseconds. RecapDurationMS is the portion spent in the
+	// Recap call, in milliseconds.
+	DurationMS      *float64 `json:"duration_ms,omitempty"`
+	RecapDurationMS *float64 `json:"recap_duration_ms,omitempty"`
 	// Cause and Error are, for a compaction that failed, its error code and
 	// what the agent said of it, such as what a provider answered.
 	Cause string `json:"cause,omitempty"`

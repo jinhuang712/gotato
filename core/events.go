@@ -150,14 +150,22 @@ type Compaction struct {
 	// merged Segment, oldest first. It is empty for a compaction that closed
 	// a Segment.
 	Merged []int `json:"merged,omitempty"`
-	// TokensBefore and TokensAfter are estimates of the Context before and
-	// after, and CeilingTokens the ceiling in force, or 0 for none.
-	TokensBefore  int `json:"tokens_before,omitempty"`
-	TokensAfter   int `json:"tokens_after,omitempty"`
-	CeilingTokens int `json:"ceiling_tokens,omitempty"`
+	// TokensBefore and TokensAfter are estimates of the Context's Messages
+	// before and after (scaled by TokenRate when measured), and CeilingTokens
+	// and SoftCeilingTokens are the hard and soft ceilings in force, or 0 for
+	// none.
+	TokensBefore      int `json:"tokens_before,omitempty"`
+	TokensAfter       int `json:"tokens_after,omitempty"`
+	CeilingTokens     int `json:"ceiling_tokens,omitempty"`
+	SoftCeilingTokens int `json:"soft_ceiling_tokens,omitempty"`
 	// TokenRate is how many tokens the provider counted for one estimated
 	// token (bytes over 4) when this compaction ran, 0 when unknown.
 	TokenRate float64 `json:"token_rate,omitempty"`
+	// ElapsedMS is how long this compaction took in milliseconds, from
+	// compaction_started to its Checkpoint. RecapElapsedMS is the portion spent
+	// in the Recap writer call, in milliseconds (0 when no Recap writer ran).
+	ElapsedMS      float64 `json:"elapsed_ms,omitempty"`
+	RecapElapsedMS float64 `json:"recap_elapsed_ms,omitempty"`
 	// RecapUsage is what the model call that wrote the Recap used.
 	RecapUsage *models.Usage `json:"recap_usage,omitempty"`
 	// LoadedTools are the loaded Tools the compaction kept loaded.
@@ -687,6 +695,9 @@ type CompactionFailed struct {
 	// RecapUsage is what the model call that wrote the Recap used before the
 	// compaction failed or was canceled, if the provider reported any.
 	RecapUsage *models.Usage `json:"recap_usage,omitempty"`
+	// ElapsedMS is how long the failed or canceled compaction ran before
+	// ending, in milliseconds.
+	ElapsedMS float64 `json:"elapsed_ms,omitempty"`
 }
 
 // SessionUnloaded is published when the Session leaves this Instance's memory,

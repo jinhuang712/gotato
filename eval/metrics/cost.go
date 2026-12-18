@@ -81,6 +81,27 @@ func FailedCompactions(marks []trace.Mark) int {
 	return failed
 }
 
+// CompactionSeconds is the total wall seconds spent in compactions (and
+// non-canceled failed compactions) that reported duration. It is absent when
+// no compaction mark reports a duration.
+func CompactionSeconds(marks []trace.Mark) *float64 {
+	totalMS, seen := 0.0, false
+	for _, m := range marks {
+		if m.DurationMS == nil {
+			continue
+		}
+		if m.Kind == trace.MarkCompaction || (m.Kind == trace.MarkCompactionFailed && m.Cause != canceledCause) {
+			totalMS += *m.DurationMS
+			seen = true
+		}
+	}
+	if !seen {
+		return nil
+	}
+	secs := totalMS / 1000
+	return &secs
+}
+
 // canceledCause is the error code of a compaction that was canceled.
 const canceledCause = "canceled"
 

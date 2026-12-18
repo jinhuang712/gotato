@@ -183,6 +183,7 @@ func TestEventFieldsAreWrittenOneWay(t *testing.T) {
 		{ModelRetried{WaitMS: 0.5}, map[string]any{"wait_ms": 0.5}, nil},
 		{SessionCreated{LoadedTools: []string{"a.b"}}, map[string]any{"loaded_tools": []any{"a.b"}}, []string{"tools"}},
 		{CompactionEnded{LoadedTools: []string{"a.b"}}, map[string]any{"loaded_tools": []any{"a.b"}}, []string{"tools"}},
+		{CompactionFailed{ElapsedMS: 12.5}, map[string]any{"elapsed_ms": 12.5}, nil},
 	}
 	for _, c := range events {
 		data, err := json.Marshal(c.event)

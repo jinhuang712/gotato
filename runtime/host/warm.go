@@ -291,6 +291,12 @@ func (r *Runner) compactIdleLocked(ctx context.Context, entry *warm.Entry[*warmC
 	if !r.resumeIdle(ctx, entry, writer) {
 		return
 	}
+	if ctx.Err() != nil {
+		// [CONTRACT] a caller arrived while resuming the Writer; release
+		// cleanly without emitting a zero-work canceled compaction.
+		r.releaseIdle(ctx, entry, writer)
+		return
+	}
 	compactor := compactorFor(spec)
 	if why == core.CompactionWhyPastCeiling || why == core.CompactionWhyPastSoftCeiling {
 		// The next Run would make this compaction itself, so it can use the Recap.

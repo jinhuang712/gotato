@@ -69,6 +69,8 @@ type compactCall struct {
 	// default), past the ceiling, on an overflow, or before the Session
 	// leaves memory.
 	why core.CompactionWhy
+	// started is when compaction_started was emitted for the current Segment.
+	started time.Time
 }
 
 // CompactOption sets something about a Compact call that the CompactConfig
@@ -174,9 +176,21 @@ func contextOf(store SegmentStore, segments []core.Segment) []models.Message {
 
 // failCompaction publishes the compaction_failed Event of a compaction that was
 // dropped, and returns err.
-func failCompaction(store SegmentStore, why core.CompactionWhy, err error, usage *models.Usage) error {
-	store.Emit(core.CompactionFailed{Header: sessionHeader(store), Why: why, Cause: causeOf(err), Error: errorText(err), RecapUsage: usage})
+func failCompaction(store SegmentStore, why core.CompactionWhy, err error, usage *models.Usage, started time.Time) error {
+	store.Emit(core.CompactionFailed{
+		Header: sessionHeader(store), Why: why, Cause: causeOf(err), Error: errorText(err),
+		RecapUsage: usage, ElapsedMS: elapsedMillis(started),
+	})
 	return err
+}
+
+// elapsedMillis returns the milliseconds elapsed since started, or 0 when
+// started is zero.
+func elapsedMillis(started time.Time) float64 {
+	if started.IsZero() {
+		return 0
+	}
+	return float64(time.Since(started)) / float64(time.Millisecond)
 }
 
 // cutOf asks the Cutter where the tail starts and brings the answer within the
@@ -252,12 +266,14 @@ func runCompact(ctx context.Context, store SegmentStore, call compactCall) (Resu
 	}
 	cut, err := call.cutOf(store, stretch)
 	if err != nil {
+		call.started = time.Now()
 		store.Emit(core.CompactionStarted{Header: sessionHeader(store), Why: call.why})
-		return Result{}, failCompaction(store, call.why, err, nil)
+		return Result{}, failCompaction(store, call.why, err, nil, call.started)
 	}
 	if cut <= 0 {
 		return skippedResult(store, all, CompactReasonNothingToClose), nil
 	}
+	call.started = time.Now()
 	store.Emit(core.CompactionStarted{Header: sessionHeader(store), Why: call.why})
 	if call.why == core.CompactionWhyOverflow && call.overflowRequest != nil && call.Recap != nil {
 		return call.closeOverflow(ctx, store, all, stretch, cut)
@@ -291,17 +307,19 @@ func (call *compactCall) closeSegment(store SegmentStore, all, stretch []models.
 	info.From, info.To, _ = stamps(closed, store.Position)
 	segment, err := call.segmentOf(closed, info, loaded)
 	if err != nil {
-		return Result{}, 0, failCompaction(store, call.why, err, recap.usage)
+		return Result{}, 0, failCompaction(store, call.why, err, recap.usage, call.started)
 	}
 	kept := keptTools(loaded, segment.LoadedTools, tail)
 
 	after := slices.Concat(all[:len(all)-len(stretch)], segment.Messages, tail)
 	rec := call.closedCompaction(closed, all, after, recap, segment.Number)
 	rec.TokenRate, rec.LoadedTools = rate, kept
+	rec.TokensBefore, rec.TokensAfter = scaleTokens(rec.TokensBefore, rate), scaleTokens(rec.TokensAfter, rate)
+	rec.ElapsedMS = elapsedMillis(call.started)
 	if _, err := callStore("SegmentStore.CloseSegment", func() (core.Segment, error) {
 		return store.CloseSegment(call.why, segment, tail, &rec)
 	}); err != nil {
-		return Result{}, 0, failCompaction(store, call.why, err, recap.usage)
+		return Result{}, 0, failCompaction(store, call.why, err, recap.usage, call.started)
 	}
 	emitUnloaded(store, loaded, kept)
 	call.cacheKey = cmp.Or(call.cacheKey, recap.cacheKey)
@@ -317,20 +335,22 @@ func (call compactCall) closedCompaction(closed, all, after []models.Message, re
 	before, _ := json.Marshal(all)
 	encoded, _ := json.Marshal(after)
 	return core.Compaction{
-		At:               time.Now().UTC(),
-		ReplacedMessages: len(closed),
-		FromMessageID:    closed[0].ID,
-		ToMessageID:      closed[len(closed)-1].ID,
-		Recap:            recap.name,
-		RecapError:       recap.failure,
-		RecapErrorText:   recap.failureText,
-		RecapUsage:       recap.usage,
-		Segment:          segment,
-		TokensBefore:     estimateTokens(all),
-		TokensAfter:      estimateTokens(after),
-		BytesBefore:      len(before),
-		BytesAfter:       len(encoded),
-		CeilingTokens:    call.EffectiveCeilingTokens(),
+		At:                time.Now().UTC(),
+		ReplacedMessages:  len(closed),
+		FromMessageID:     closed[0].ID,
+		ToMessageID:       closed[len(closed)-1].ID,
+		Recap:             recap.name,
+		RecapError:        recap.failure,
+		RecapErrorText:    recap.failureText,
+		RecapUsage:        recap.usage,
+		Segment:           segment,
+		TokensBefore:      estimateTokens(all),
+		TokensAfter:       estimateTokens(after),
+		BytesBefore:       len(before),
+		BytesAfter:        len(encoded),
+		CeilingTokens:     call.EffectiveCeilingTokens(),
+		SoftCeilingTokens: max(call.SoftCeilingTokens, 0),
+		RecapElapsedMS:    recap.elapsedMS,
 	}
 }
 
@@ -358,7 +378,7 @@ func (call compactCall) mergeAfterClose(ctx context.Context, store SegmentStore,
 	if merge.Merged || merge.Error != "" {
 		result.Merge = &merge
 		merged := contextOf(store, store.Segments())
-		result.MessagesAfter, result.TokensAfter = len(merged), estimateTokens(merged)
+		result.MessagesAfter, result.TokensAfter = len(merged), scaleTokens(estimateTokens(merged), tokenRateFor(store, nil))
 	}
 	return result, nil
 }
@@ -385,7 +405,8 @@ type recapOutcome struct {
 	name, text, failure, failureText string
 	usage                            *models.Usage
 	// cacheKey is the key of the Context the Recap was asked after.
-	cacheKey string
+	cacheKey  string
+	elapsedMS float64
 }
 
 // recapCause names a Recap writer's failure for Compaction.RecapError: its
@@ -415,6 +436,7 @@ func writeRecap(ctx context.Context, store SegmentStore, call compactCall, close
 	if call.Recap == nil {
 		return out, nil
 	}
+	recapStart := time.Now()
 	request := RecapRequest{Segment: store.NextSegment(), Closed: cloneAll(closed), From: stretchStart(closed, store.Position), Location: call.Location}
 	built, contextErr := recapContext(ctx, call.context)
 	request.Context = built
@@ -426,9 +448,10 @@ func writeRecap(ctx context.Context, store SegmentStore, call compactCall, close
 	if contextErr == nil {
 		message, writeErr = guardedCall2(ctx, call.Recap.WriteRecap, request)
 	}
+	out.elapsedMS = elapsedMillis(recapStart)
 	out.usage = usagePtr(message.Usage)
 	if ctxErr := ctx.Err(); ctxErr != nil {
-		return recapOutcome{}, failCompaction(store, why, ctxErr, out.usage)
+		return recapOutcome{}, failCompaction(store, why, ctxErr, out.usage, call.started)
 	}
 	text := strings.TrimSpace(models.TextOf(message))
 	switch {
