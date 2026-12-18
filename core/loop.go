@@ -197,6 +197,11 @@ func (st *runState) prepareCall(turn models.TurnNumber, runStart int, current *t
 	if err := a.history.measure(); err != nil {
 		return false, asRuntimeError(err)
 	}
+	// Commit any notices queued by a TurnPreparer (for example segment_closed
+	// right after compaction) before rebuilding the Turn's request.
+	if err := a.commitQueuedNotices(st.runCtx, st.runID, turn); err != nil {
+		return false, err
+	}
 	if err := a.syncLoadedTools(); err != nil {
 		return false, asRuntimeError(err)
 	}

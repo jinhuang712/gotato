@@ -3,6 +3,7 @@ package registry
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -24,7 +25,7 @@ func plainLayout(t *testing.T) layout {
 // plainGolden is the instruction of plainLayout with its two directories
 // named as placeholders.
 func plainGolden(l layout, snap *Snapshot) string {
-	return strings.NewReplacer(l.global, "{{GLOBAL}}", l.workspace, "{{WORKSPACE}}").Replace(rendered(snap))
+	return strings.NewReplacer(l.global, "{{GLOBAL}}", l.workspace, "{{WORKSPACE}}", hostOS(runtime.GOOS), "{{OS}}").Replace(rendered(snap))
 }
 
 // The instruction of a conversation in a plain folder is the bytes that

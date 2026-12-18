@@ -3,39 +3,95 @@ package harness
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
-// noteClosed hands the post office the letter of a Segment that closed in the
-// middle of a Run, and keeps one that closed between two Runs for the next: a
-// notice written now would cut a merge that follows the Segment, or hold the
-// Session as a Run is about to take it. A merged Segment has no letter: those
-// of the Segments it stands for are kept.
+// recordHolder is the Transcript shape (such as *store.Writer) that exposes
+// its live Record to TurnPreparers without importing runtime/store.
+type recordHolder interface {
+	Record() *record.Record
+}
+
+// segmentNoticePreparer runs immediately after AutoCompactor in PrepareTurn so
+// any Segment closed during this Turn gets its segment_closed notice queued
+// and committed before the next model request is built.
+type segmentNoticePreparer struct{ h *Harness }
+
+var (
+	_ core.TurnPreparer      = segmentNoticePreparer{}
+	_ core.AdvisoryExtension = segmentNoticePreparer{}
+)
+
+func (segmentNoticePreparer) Advisory() bool { return true }
+
+func (p segmentNoticePreparer) PrepareTurn(ctx context.Context, pending core.PendingTurn) (core.TurnPrepared, error) {
+	holder, ok := pending.Transcript.(recordHolder)
+	if !ok || holder == nil {
+		return core.TurnPrepared{}, nil
+	}
+	segments := closedThisTurn(holder.Record().Events())
+	if len(segments) == 0 {
+		return core.TurnPrepared{}, nil
+	}
+	if pending.Flush != nil {
+		if err := pending.Flush(ctx); err != nil {
+			return core.TurnPrepared{}, err
+		}
+	}
+	id := string(pending.SessionID)
+	sent := false
+	for _, seg := range segments {
+		// [LIMITATION] a letter that cannot be written is lost: the Recap and read_result still lead to the same facts.
+		if p.h.sendClosed(ctx, id, seg) == nil {
+			sent = true
+		}
+	}
+	return core.TurnPrepared{Changed: sent}, nil
+}
+
+// closedThisTurn returns any non-merged Segments appended at the tail of
+// events by AutoCompactor during this PrepareTurn, in chronological order.
+func closedThisTurn(events []core.Event) []core.Segment {
+	var found []core.Segment
+	for _, event := range slices.Backward(events) {
+		switch e := event.(type) {
+		case core.SegmentClosed:
+			if len(e.Segment.Merged) == 0 && e.Segment.Source.FromNumber > 0 {
+				found = append(found, e.Segment)
+			}
+		case core.CompactionStarted, core.CompactionEnded, core.CompactionFailed, core.ToolUnloaded, core.ExtensionFailed:
+		default:
+			slices.Reverse(found)
+			return found
+		}
+	}
+	slices.Reverse(found)
+	return found
+}
+
+// noteClosed keeps a Segment that closed between two Runs for the next Run's
+// noteBefore pass. Segments closed inside a Run are delivered synchronously by
+// segmentNoticePreparer right before the next model call, so noteClosed does
+// not spawn a racy goroutine for them. A merged Segment has no letter.
 func (h *Harness) noteClosed(id string, segment core.Segment) {
 	if len(segment.Merged) > 0 || segment.Source.FromNumber == 0 {
 		return
 	}
 	h.mu.Lock()
-	running := h.running[id] != ""
-	if !running {
+	if h.running[id] == "" {
 		if h.closed == nil {
 			h.closed = map[string][]core.Segment{}
 		}
 		h.closed[id] = append(h.closed[id], segment)
 	}
 	h.mu.Unlock()
-	if running {
-		// [LIVENESS] the letter is sent beside the watch, which reads every Session.
-		h.letters.Go(func() {
-			// [LIMITATION] a letter that cannot be written is lost: the Recap and read_result still lead to the same facts.
-			_ = h.sendClosed(h.ctx, id, segment)
-		})
-	}
 }
 
 // takeClosed returns the Segments kept for the Session's next Run, and keeps

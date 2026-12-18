@@ -10,7 +10,7 @@ import (
 func TestEmptyLayersGiveTheFixedInstruction(t *testing.T) {
 	l := newLayout(t)
 	snap := current(t, l.registry(), l.workspace)
-	want := preamble + "\n\n" + toolsSection + "\n\n" + rulesSection + "\n\n<workspace>\n" + l.workspace + "\n</workspace>"
+	want := preamble + "\n\n" + toolsSection + "\n\n" + rulesSection + "\n\n" + environmentSection() + "\n\n<workspace>\n" + l.workspace + "\n</workspace>"
 	if snap.Instruction != want || len(snap.Blocks) != 0 {
 		t.Errorf("instruction =\n%s\nwant\n%s", snap.Instruction, want)
 	}
@@ -36,6 +36,10 @@ func TestInstructionDocumentsUserConfigurationFiles(t *testing.T) {
 		"mcpServers",
 		"~/.config/gotato/env",
 		"Settings",
+		"<environment>\nOS: ",
+		"without a final update_session call",
+		"Rules in <instructions> are already loaded",
+		"load listed <skills> with load_skill",
 	} {
 		if !strings.Contains(snap.Instruction, want) {
 			t.Errorf("instruction omits %q:\n%s", want, snap.Instruction)

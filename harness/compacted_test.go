@@ -1,13 +1,19 @@
 package harness
 
 import (
+	"context"
+	"encoding/json"
+	"net/http"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
+	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // The letter of a closed Segment names what there is, and there is none when
@@ -55,5 +61,118 @@ func TestWithinIsRelativeInsideTheWorkspace(t *testing.T) {
 	}
 	if got := within("", "/w/a"); got != "/w/a" {
 		t.Errorf("with no Workspace = %q", got)
+	}
+}
+
+type overflowRefusal struct{}
+
+func (overflowRefusal) Error() string         { return "HTTP 400: too long" }
+func (overflowRefusal) Public() string        { return "HTTP 400: too long" }
+func (overflowRefusal) ContextOverflow() bool { return true }
+
+type scriptedModel struct {
+	mu       sync.Mutex
+	steps    []any
+	requests []models.ModelRequest
+}
+
+func (m *scriptedModel) Config() models.ModelConfig {
+	return models.ModelConfig{Facts: models.ModelFacts{Window: models.WindowTokens(12_000)}}
+}
+
+func (m *scriptedModel) Stream(ctx context.Context, req models.ModelRequest) (models.ModelStream, error) {
+	m.mu.Lock()
+	m.requests = append(m.requests, req)
+	idx := len(m.requests) - 1
+	var step any
+	if idx < len(m.steps) {
+		step = m.steps[idx]
+	}
+	m.mu.Unlock()
+	if err, ok := step.(error); ok {
+		return nil, err
+	}
+	if script, ok := step.(testkit.Script); ok {
+		return testkit.NewFakeModel(script).Stream(ctx, req)
+	}
+	return testkit.NewFakeModel(testkit.Text("## What happened\n- edited app.py")).Stream(ctx, req)
+}
+
+type stubTool struct {
+	id   string
+	body string
+	meta map[string]string
+}
+
+func (t stubTool) Spec() models.ToolSpec {
+	return models.ToolSpec{ID: t.id, Description: "stub", InputSchema: json.RawMessage(`{"type":"object"}`)}
+}
+
+func (t stubTool) Execute(context.Context, models.ToolUse, models.ToolProgressFunc) (models.ToolResult, error) {
+	body := t.body
+	if body == "" {
+		body = "ok"
+	}
+	return models.ToolResult{
+		Status:   models.ToolResultStatusOK,
+		Content:  []models.ContentPart{{Kind: models.ContentKindText, Text: body}},
+		Metadata: t.meta,
+	}, nil
+}
+
+// When compaction closes a Segment during a Run, segment_closed is committed
+// synchronously before the very first post-compaction model request is sent.
+func TestSegmentClosedNoticeReachesFirstPostCompactionRequest(t *testing.T) {
+	ws := t.TempDir()
+	appPath := filepath.Join(ws, "app.py")
+	model := &scriptedModel{steps: []any{
+		testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: contract.ToolWrite, Arguments: json.RawMessage(`{"path":"app.py"}`)}),
+		testkit.ToolCalls(models.ToolCall{ID: "c2", ToolID: contract.ToolRead, Arguments: json.RawMessage(`{"path":"app.py"}`)}),
+		overflowRefusal{},
+		testkit.Text("## What happened\n- created app.py"),
+		testkit.Text("done"),
+	}}
+	// TailBudget keeps up to 20K tokens by default; give turn 1 and turn 2
+	// enough bytes so overflow compaction closes turn 1 (which wrote app.py)
+	// into Segment 1 while keeping turn 2 in the tail.
+	big := strings.Repeat("data line ", 12_000)
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("unused")), func(cfg *testConfig) {
+		cfg.NewModel = func(string, string) (models.Model, error) { return model, nil }
+		cfg.Tools = []models.Tool{
+			stubTool{id: contract.ToolWrite, body: big, meta: map[string]string{contract.MetaPath: appPath, contract.MetaAdded: "5", contract.MetaCreated: "true"}},
+			stubTool{id: contract.ToolRead, body: big, meta: map[string]string{contract.MetaPath: appPath}},
+		}
+	})
+	info := r.create(ws)
+	if status, code := r.prompt(info.ID, contract.Prompt{Text: "write and read app.py"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d (%s)", status, code)
+	}
+	eventually(t, "run to end", func() bool {
+		for _, ev := range r.storedOf(info.ID) {
+			if _, ok := ev.(core.RunEnded); ok {
+				return true
+			}
+		}
+		return false
+	})
+	if r.runsEnded(info.ID, core.RunStatusCompleted) != 1 {
+		t.Fatalf("run did not complete: %+v", r.storedOf(info.ID))
+	}
+
+	model.mu.Lock()
+	reqs := append([]models.ModelRequest(nil), model.requests...)
+	model.mu.Unlock()
+	if len(reqs) != 5 {
+		t.Fatalf("model requests = %d, want 5 (turn1, turn2, turn3 overflow, recap, turn3 retry)", len(reqs))
+	}
+	var body strings.Builder
+	for _, msg := range reqs[4].Messages {
+		body.WriteString(models.TextOf(msg))
+		body.WriteByte('\n')
+	}
+	for _, want := range []string{`<segment n="1"`, `<system:segment_closed>`, "app.py"} {
+		if !strings.Contains(body.String(), want) {
+			t.Errorf("first post-compaction request missing %q:\n%s", want, body.String())
+		}
 	}
 }

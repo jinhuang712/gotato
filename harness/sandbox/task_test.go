@@ -16,7 +16,7 @@ func startTask(t *testing.T, s *Sandbox, command string) string {
 	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: command, Background: true})
 	wantStatus(t, r, models.ToolResultStatusOK)
 	id, pid, log := r.Metadata[contract.MetaTaskID], r.Metadata[contract.MetaPID], r.Metadata[contract.MetaLog]
-	want := fmt.Sprintf("Started background task %s (pid %s). Output: %s. Stop it with: kill %s", id, pid, log, pid)
+	want := fmt.Sprintf("Started background task %s (pid %s). Output: %s. Stop it with: %s", id, pid, log, stopHint(s.system, pid))
 	if textOf(r) != want {
 		t.Fatalf("text = %q, want %q", textOf(r), want)
 	}

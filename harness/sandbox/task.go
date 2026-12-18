@@ -86,8 +86,17 @@ func (s *Sandbox) startTask(session models.SessionID, ws, command string) models
 		close(t.done)
 	}()
 	pid := strconv.Itoa(t.info.PID)
-	text := fmt.Sprintf("Started background task %s (pid %s). Output: %s. Stop it with: kill %s", id, pid, log, pid)
+	text := fmt.Sprintf("Started background task %s (pid %s). Output: %s. Stop it with: %s", id, pid, log, stopHint(s.system, pid))
 	return okResult(text, map[string]string{contract.MetaTaskID: id, contract.MetaPID: pid, contract.MetaLog: log})
+}
+
+// stopHint returns the shell command that stops the background task's whole
+// process group on system.
+func stopHint(system, pid string) string {
+	if system == "windows" {
+		return "taskkill /T /F /PID " + pid
+	}
+	return "kill -- -" + pid
 }
 
 // newTaskID returns a fresh random task ID.

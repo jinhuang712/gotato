@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 
@@ -73,4 +74,21 @@ func TestBashCancelReturnsOutputBeforeTheKill(t *testing.T) {
 	if err := syscall.Kill(pid, 0); !errors.Is(err, syscall.ESRCH) {
 		t.Errorf("the shell runs on after Close: %v", err)
 	}
+}
+
+// Running the exact "Stop it with:" command from a background bash call kills
+// both the wrapper shell and any child process it spawned.
+func TestBackgroundTaskStopHintKillsChildProcessGroup(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "sleep 60 & echo $! > child.pid; wait", Background: true})
+	wantStatus(t, r, models.ToolResultStatusOK)
+	child := childPID(t, filepath.Join(ws, "child.pid"))
+	_, cmd, ok := strings.Cut(textOf(r), "Stop it with: ")
+	if !ok || !strings.HasPrefix(cmd, "kill -- -") {
+		t.Fatalf("stop hint = %q, want kill -- -<pid>", textOf(r))
+	}
+	stop := call(t, s, contract.ToolBash, contract.BashArgs{Command: cmd})
+	wantStatus(t, stop, models.ToolResultStatusOK)
+	waitGone(t, child)
+	poll(t, "background task stops", func() bool { return s.Running() == 0 })
 }

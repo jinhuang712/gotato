@@ -182,7 +182,7 @@ func (h *Harness) ensureProfile(model, effort string, tools mcpTools) (string, e
 		ModelName:      model,
 		Tools:          h.toolsFor(facts),
 		ToolSets:       tools.sets,
-		Extensions:     extensionsFor(facts),
+		Extensions:     append(extensionsFor(facts), segmentNoticePreparer{h: h}),
 		ContextBuilder: h.cfg.ContextBuilder,
 		Compact:        compaction.Compactor{CompactPolicy: compaction.CompactPolicy{SoftCeilingTokens: softCeiling}, Recap: compaction.ModelRecap{Timeout: modelCallDeadline}},
 		RunTimeout:     noDeadline,

@@ -170,3 +170,18 @@ func TestBashLimitsEachFolderOnItsOwn(t *testing.T) {
 		t.Errorf("changed = %v, want %v, with nothing of the huge folder", got, want)
 	}
 }
+
+// Generated Python bytecode/cache directories and mtime-only no-op rewrites
+// are excluded from changed files, while true same-length edits are reported.
+func TestBashIgnoresPythonCacheAndNoOpEdits(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	writeFile(t, filepath.Join(ws, "keep.txt"), "unchanged\n")
+	writeFile(t, filepath.Join(ws, "same.txt"), "bar\n")
+	r := call(t, s, contract.ToolBash, contract.BashArgs{
+		Command: "mkdir -p __pycache__ .pytest_cache/v && echo x > __pycache__/app.cpython-312.pyc && echo y > .pytest_cache/v/state && echo z > extra.pyc && sleep 0.02 && cp keep.txt keep.tmp && mv keep.tmp keep.txt && printf 'baz\\n' > same.txt",
+	})
+	want := []contract.ChangedFile{{Path: filepath.Join(ws, "same.txt")}}
+	if got := changedOf(t, r.Metadata); !slices.Equal(got, want) {
+		t.Fatalf("changed = %+v, want only %+v", got, want)
+	}
+}
