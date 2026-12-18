@@ -309,6 +309,7 @@ func (call compactCall) closedCompaction(closed, all, after []models.Message, re
 		ToMessageID:      closed[len(closed)-1].ID,
 		Recap:            recap.name,
 		RecapError:       recap.failure,
+		RecapErrorText:   recap.failureText,
 		RecapUsage:       recap.usage,
 		Segment:          segment,
 		TokensBefore:     estimateTokens(all),
@@ -365,10 +366,10 @@ const recapEmpty = "empty_recap"
 // recapOutcome is what writeRecap found: the writer's name and the text,
 // "none" and empty when there is no Recap, the usage of the model call if one
 // was made, and failure, the reason a Recap that was asked for is missing
-// (empty when there is no writer).
+// (empty when there is no writer). failureText holds any public error message.
 type recapOutcome struct {
-	name, text, failure string
-	usage               *models.Usage
+	name, text, failure, failureText string
+	usage                            *models.Usage
 	// cacheKey is the key of the Context the Recap was asked after.
 	cacheKey string
 }
@@ -416,10 +417,12 @@ func writeRecap(ctx context.Context, store SegmentStore, call compactCall, close
 	switch {
 	case contextErr != nil:
 		out.failure = recapCause(contextErr)
+		out.failureText = errorText(contextErr)
 	case errors.Is(writeErr, ErrNoRecapContext) && why == core.CompactionWhyOverflow:
 		out.failure = recapSkippedOverflow
 	case writeErr != nil:
 		out.failure = recapCause(writeErr)
+		out.failureText = errorText(writeErr)
 	case text == "":
 		out.failure = recapEmpty
 	default:

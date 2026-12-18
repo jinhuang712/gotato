@@ -345,3 +345,31 @@ func eventKinds(file *ast.File) []string {
 	}
 	return out
 }
+
+// TestCompactionEndedRecapErrorTextJSON checks both new and existing Records.
+func TestCompactionEndedRecapErrorTextJSON(t *testing.T) {
+	const legacy = `{"kind":"compaction_ended","time":"2026-10-18T00:00:00Z","compaction":{"recap":"none","recap_error":"model_failure"}}`
+	back, err := UnmarshalEvent([]byte(legacy))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ended, ok := back.(CompactionEnded)
+	if !ok || ended.Compaction == nil || ended.Compaction.RecapError != "model_failure" || ended.Compaction.RecapErrorText != "" {
+		t.Fatalf("legacy event = %+v", back)
+	}
+
+	for _, message := range []string{"", "HTTP 400: Request is missing x-opencode-session"} {
+		ended.Compaction.RecapErrorText = message
+		data, err := MarshalEvent(ended)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if hasText := strings.Contains(string(data), `"recap_error_text":`); hasText != (message != "") {
+			t.Errorf("wrong recap_error_text presence in %s", data)
+		}
+		back, err := UnmarshalEvent(data)
+		if err != nil || !reflect.DeepEqual(back, ended) {
+			t.Errorf("round trip of %s = %+v, %v, want %+v", data, back, err, ended)
+		}
+	}
+}

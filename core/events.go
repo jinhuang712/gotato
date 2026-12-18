@@ -135,9 +135,14 @@ type Compaction struct {
 	// and a Recap that needs the Context was not asked for, since that
 	// request would be refused again. It is empty when Recap names a writer,
 	// and when there is no writer at all ("none" without an error).
-	RecapError  string `json:"recap_error,omitempty"`
-	BytesBefore int    `json:"bytes_before"`
-	BytesAfter  int    `json:"bytes_after"`
+	RecapError string `json:"recap_error,omitempty"`
+	// RecapErrorText is the failure's Message when a Recap failed, such as
+	// what a provider answered when it refused the request. It is empty for
+	// failures with no public message (such as empty_recap, skipped_overflow,
+	// or a canceled call).
+	RecapErrorText string `json:"recap_error_text,omitempty"`
+	BytesBefore    int    `json:"bytes_before"`
+	BytesAfter     int    `json:"bytes_after"`
 	// Segment is the number of the Segment the compaction closed, or 0 for
 	// a compaction that closed none. For a merge it is the merged Segment's
 	// number.
