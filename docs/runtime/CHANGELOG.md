@@ -87,6 +87,8 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 <a id="runtime-changelog-runs"></a>
 ### Runs
 
+- Fixed: `core` tracks the journal's open turn in `Session.openSpan` as `turn_started` and `turn_ended` are written (restoring the prior turn on a failed write), so concurrent `writeEvents` calls such as `metadata_changed` cannot be stamped with a staged next turn before `turn_started` is numbered.
+- Changed: `core` tool argument schema validation rejects undeclared properties in deterministic sorted key order and lists the schema's allowed property names in the error message.
 - Fixed: `core` refreshes an empty `ToolSetSpec.Description` right after a lazy `ToolSet` resolves its Tools on its first Run and freezes it thereafter, so lazy ToolSets (such as MCP servers) carry their description from Turn 1 of the first Run without changing the tool catalog prefix on the second Run.
 - Added: `Runner.Withdraw` takes back a Steer or a FollowUp that still waits for a Run, by the ID `Send` gave, and returns the Message. Its `message_dropped` has the new why `withdrawn`, and a Message that does not wait any more is refused with `invalid_state`.
 - Breaking: The first message of a following Run is committed with the source it was queued under, `steer` or `follow_up`; it was `prompt`.
@@ -336,4 +338,4 @@ Gotato runs no tests against real providers: a fake gateway plays one, built fro
 - **MCP servers**: the tests use the MCP SDK's own server, and no other server was tried.
 - **Time to a first agent**: not measured, since it needs developers new to Gotato.
 
-<!-- pmo-doc: 0.1.17 -->
+<!-- pmo-doc: 0.2.1 -->

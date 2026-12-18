@@ -10,6 +10,7 @@ What changed in the model layer, from the user's side, newest first. An entry is
 <a id="models-changelog-model"></a>
 ### Model
 
+- Fixed: `wire.ChatCompletions` reads `delta.reasoning` as a fallback when `delta.reasoning_content` is absent (preferring `reasoning_content` without duplicating when both appear), so compatible gateways emitting `delta.reasoning` stream reasoning deltas cleanly.
 - Fixed: `models/provider` sends a conversation's cache key in the header the catalog's new `Provider.CacheKeyHeader` names, which Gotato states as `x-opencode-session` for OpenCode and OpenCode Go, whose every request was refused for want of it.
 - Added: `wire.Gemini` implements the native Google Gemini REST API (`streamGenerateContent?alt=sse`, `x-goog-api-key`, `thinkingConfig`, `thought` and `thoughtSignature` replay with `skip_thought_signature_validator` fallback on unsigned cross-model calls, extended `finishReason` / `promptFeedback` handling, and multimodal `functionResponse.parts`), `catalog.WireGemini` (`"google-gemini"`) maps `@ai-sdk/google` into the built-in catalog so `google` models connect with `GEMINI_API_KEY` or `GOOGLE_API_KEY`, `readErrorBody` parses JSON array error bodies (`[{"error":...}]`), and `DefaultClassifier` recognizes Gemini token-limit refusals and transient stream statuses.
 - Added: A piece of a reply has a phase, `models.TextPhaseCommentary` or `TextPhaseAnswer`, in `ModelEvent.Phase` and `ContentPart.Phase`, and `Message.PhaseOf` says it of any Part. The Responses wire reads the phase of a message and sends it back, which it dropped, and `ModelFacts.ProgressNotes` asks Anthropic for the notes a model writes between its tool calls, which came empty; the catalog's new `Model.ProgressNotes` is set for 5 Anthropic models.
@@ -29,3 +30,5 @@ What changed in the model layer, from the user's side, newest first. An entry is
 - Added: `models.WithModelRetryReporter` puts a function in the `ctx` that is told of each repeated call, for a program that calls a Model without a Session.
 - Added: `models.ModelFacts.PriceTierTokens` states the prompt size past which a provider charges a higher rate, and `models/provider` fills it from the catalog's rates.
 - Changed: The Anthropic Messages wire sends `Sampling.ReasoningEffort` as `output_config.effort`, where it refused a request that set it as `not_supported`.
+
+<!-- pmo-doc: 0.2.1 -->
