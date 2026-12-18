@@ -54,8 +54,8 @@ func readEvents(path string) ([]core.Event, error) {
 // the Run it belongs to and the Tool Results that entered before it, and the
 // calls with their arguments; a tool's end and its result give how each call
 // ended; a compaction and a spilled Tool Result give a mark; the last Run's
-// end gives the final status; and the streamed text gives each reply's time
-// to its first token.
+// end gives the final status; and the first streamed output gives each reply's
+// time to its first token.
 func parseGotato(events []core.Event) trace.Trace {
 	p := &parser{starts: map[models.MessageID]time.Time{}, calls: map[models.ToolCallID]int{}, runs: map[models.RunID]int{}}
 	for _, e := range events {
@@ -281,8 +281,8 @@ func resultBytes(m models.Message) int {
 	return n
 }
 
-// firstTokens sets each request's time to its first streamed text or
-// reasoning.
+// firstTokens sets each request's time to its first streamed text, reasoning,
+// or tool call opening.
 func (p *parser) firstTokens(events []core.Event) {
 	first := map[models.MessageID]time.Time{}
 	for _, event := range events {
@@ -291,6 +291,8 @@ func (p *parser) firstTokens(events []core.Event) {
 		case core.TextDelta:
 			id = e.MessageID
 		case core.ReasoningDelta:
+			id = e.MessageID
+		case core.ToolCallOpened:
 			id = e.MessageID
 		default:
 			continue

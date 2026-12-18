@@ -52,6 +52,55 @@ func TestARealTrialBecomesATrace(t *testing.T) {
 	}
 }
 
+func TestFirstTokenIncludesToolCallOpened(t *testing.T) {
+	const id models.MessageID = "reply"
+	start := time.Unix(100, 0)
+	headerAt := func(ms time.Duration) core.Header {
+		return core.Header{Time: start.Add(ms * time.Millisecond)}
+	}
+	for _, tc := range []struct {
+		name   string
+		stream []core.Event
+		want   float64
+	}{
+		{"tool only", []core.Event{
+			core.ToolCallOpened{Header: headerAt(7), MessageID: id},
+		}, 7},
+		{"tool before reasoning and text", []core.Event{
+			core.ToolCallOpened{Header: headerAt(3), MessageID: id},
+			core.ReasoningDelta{Header: headerAt(5), MessageID: id, Text: "thinking"},
+			core.TextDelta{Header: headerAt(9), MessageID: id, Text: "working"},
+		}, 3},
+		{"reasoning before text and tool", []core.Event{
+			core.ReasoningDelta{Header: headerAt(2), MessageID: id, Text: "thinking"},
+			core.TextDelta{Header: headerAt(4), MessageID: id, Text: "working"},
+			core.ToolCallOpened{Header: headerAt(6), MessageID: id},
+		}, 2},
+		{"text before tool and reasoning", []core.Event{
+			core.TextDelta{Header: headerAt(4), MessageID: id, Text: "working"},
+			core.ToolCallOpened{Header: headerAt(6), MessageID: id},
+			core.ReasoningDelta{Header: headerAt(8), MessageID: id, Text: "thinking"},
+		}, 4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			events := []core.Event{core.ReplyStarted{Header: headerAt(0), MessageID: id}}
+			events = append(events, tc.stream...)
+			events = append(events, core.ReplyEnded{Header: headerAt(10), Message: models.Message{ID: id, Role: models.RoleAssistant}})
+			tr := parseGotato(events)
+			if len(tr.Requests) != 1 {
+				t.Fatalf("requests = %d, want 1", len(tr.Requests))
+			}
+			got := tr.Requests[0].FirstTokenMS
+			if got == nil {
+				t.Fatal("time to first token is missing")
+			}
+			if *got != tc.want {
+				t.Errorf("time to first token = %g ms, want %g ms", *got, tc.want)
+			}
+		})
+	}
+}
+
 // checkCalls checks the calls of the many-edits fixture.
 func checkCalls(t *testing.T, calls []trace.Call) {
 	t.Helper()
