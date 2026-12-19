@@ -136,11 +136,13 @@ func (h *Harness) shownModel(model string) string {
 }
 
 // registeredProfile is a profile as it was last registered: its model, the
-// facts the model stated then, which chose its tools and Extensions, the
-// soft ceiling the person stated for it, and the version of the MCP servers
-// it installs.
+// lower-effort model it uses for segment merges when one exists, the facts the
+// model stated then, which chose its tools and Extensions, the soft ceiling the
+// person stated for it, and the version of the MCP servers it installs.
 type registeredProfile struct {
 	model       models.Model
+	mergeModel  models.Model
+	mergeEffort string
 	facts       models.ModelFacts
 	softCeiling int
 	mcp         mcpTools
@@ -164,35 +166,100 @@ func (h *Harness) ensureProfile(model, effort string, tools mcpTools) (string, e
 		}
 		known.model = built
 	}
-	// [CONCURRENCY] the facts and the soft ceiling are read outside the lock: both read the person's files.
+	// [CONCURRENCY] the facts, soft ceiling and merge effort are read outside the lock: all read the person's files.
 	facts, softCeiling := known.model.Config().Facts, h.models.SoftCeiling(model)
+	var prev *registeredProfile
+	if ok {
+		prev = &known
+	}
+	mergeEffort, mergeModel := h.resolveMergeModel(model, effort, prev)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if now, ok := h.registered[name]; ok {
 		// [CONCURRENCY] an admission that pinned the MCP servers before another registered newer ones never puts its older ones back.
 		tools = newerTools(now.mcp, tools)
-		if now.facts == facts && now.softCeiling == softCeiling && now.mcp.version == tools.version {
+		if now.facts == facts && now.softCeiling == softCeiling && now.mergeEffort == mergeEffort && now.mcp.version == tools.version {
 			return name, nil
 		}
 		known.model = now.model
+		if now.mergeEffort == mergeEffort {
+			mergeModel = now.mergeModel
+		}
 	}
+	next := registeredProfile{
+		model: known.model, mergeModel: mergeModel, mergeEffort: mergeEffort,
+		facts: facts, softCeiling: softCeiling, mcp: tools,
+	}
+	if err := h.registerProfile(name, model, next); err != nil {
+		return "", err
+	}
+	h.registered[name] = next
+	return name, nil
+}
+
+// registerProfile installs the AgentProfile of name into the Runner's registry.
+func (h *Harness) registerProfile(name, model string, reg registeredProfile) error {
 	err := h.profiles.RegisterAgentProfileInline(profile.AgentProfile{
 		Name:           name,
-		Model:          known.model,
+		Model:          reg.model,
 		ModelName:      model,
-		Tools:          h.toolsFor(facts),
-		ToolSets:       tools.sets,
-		Extensions:     append(extensionsFor(facts), segmentNoticePreparer{h: h}),
+		Tools:          h.toolsFor(reg.facts),
+		ToolSets:       reg.mcp.sets,
+		Extensions:     append(extensionsFor(reg.facts), segmentNoticePreparer{h: h}),
 		ContextBuilder: h.cfg.ContextBuilder,
-		Compact:        compaction.Compactor{CompactPolicy: compaction.CompactPolicy{SoftCeilingTokens: softCeiling}, Recap: compaction.ModelRecap{Timeout: modelCallDeadline}},
-		RunTimeout:     noDeadline,
-		Limits:         &core.Limits{ToolCallDeadline: noDeadline, ModelCallDeadline: modelCallDeadline},
+		Compact: compaction.Compactor{
+			CompactPolicy: compaction.CompactPolicy{SoftCeilingTokens: reg.softCeiling},
+			Recap:         compaction.ModelRecap{MergeModel: reg.mergeModel, Timeout: modelCallDeadline},
+		},
+		RunTimeout: noDeadline,
+		Limits:     &core.Limits{ToolCallDeadline: noDeadline, ModelCallDeadline: modelCallDeadline},
 	})
 	if err != nil {
-		return "", fmt.Errorf("harness: register the profile %s: %w", name, err)
+		return fmt.Errorf("harness: register the profile %s: %w", name, err)
 	}
-	h.registered[name] = registeredProfile{model: known.model, facts: facts, softCeiling: softCeiling, mcp: tools}
-	return name, nil
+	return nil
+}
+
+// resolveMergeModel builds or reuses the lowest-effort model for segment
+// merges when model supports an effort below effort.
+func (h *Harness) resolveMergeModel(model, effort string, known *registeredProfile) (string, models.Model) {
+	mergeEffort := h.mergeEffort(model, effort)
+	if known != nil && known.mergeEffort == mergeEffort {
+		return mergeEffort, known.mergeModel
+	}
+	if mergeEffort == "" {
+		return "", nil
+	}
+	built, err := h.buildModel(model, mergeEffort)
+	if err != nil {
+		return mergeEffort, nil
+	}
+	return mergeEffort, built
+}
+
+// mergeEffort is the lowest reasoning effort model supports below effort, or ""
+// when effort is already the lowest or the model states no effort tiers.
+func (h *Harness) mergeEffort(model, effort string) string {
+	if effort == "" {
+		return ""
+	}
+	provider, _, ok := strings.Cut(model, "/")
+	if !ok {
+		return ""
+	}
+	pm, ok := h.models.Provider(provider)
+	if !ok {
+		return ""
+	}
+	for _, m := range pm.Models {
+		if m.ID == model && len(m.Efforts) > 0 {
+			if m.Efforts[0] == effort {
+				return ""
+			}
+			return m.Efforts[0]
+		}
+	}
+	return ""
 }
 
 // newerTools is the newer of two sets of MCP servers.

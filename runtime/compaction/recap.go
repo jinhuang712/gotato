@@ -86,6 +86,11 @@ type ModelRecap struct {
 	// Model writes the Recap. A Runner fills it with the Agent's model when
 	// it is nil.
 	Model models.Model
+	// MergeModel writes the Recap of a merge when set, leaving Model for
+	// regular compactions so a merge (which shares no conversation prefix
+	// cache) can run at a lower reasoning effort or on a faster model. Nil
+	// means Model.
+	MergeModel models.Model
 	// MaxTokens is the output limit; 0 means the Model's own, and at least
 	// DefaultRecapMaxTokens.
 	MaxTokens uint32
@@ -147,19 +152,28 @@ func isOverflowRecap(ctx context.Context) bool {
 	return ok
 }
 
-// maxTokens is the output limit of the model call.
-func (m ModelRecap) maxTokens() uint32 {
+// mergeModel is the model that writes a merge's Recap: MergeModel when set,
+// else Model.
+func (m ModelRecap) mergeModel() models.Model {
+	if m.MergeModel != nil {
+		return m.MergeModel
+	}
+	return m.Model
+}
+
+// maxTokensOf is the output limit of a Recap call on model.
+func (m ModelRecap) maxTokensOf(model models.Model) uint32 {
 	if m.MaxTokens > 0 {
 		return m.MaxTokens
 	}
-	return max(m.Model.Config().Sampling.MaxTokens, DefaultRecapMaxTokens)
+	return max(model.Config().Sampling.MaxTokens, DefaultRecapMaxTokens)
 }
 
 // maxTokensFor is the output limit of a Recap call in ctx: on overflow
 // recovery, it caps output to DefaultRecapMaxTokens so large model output
 // reserves do not trigger a second overflow.
 func (m ModelRecap) maxTokensFor(ctx context.Context) uint32 {
-	limit := m.maxTokens()
+	limit := m.maxTokensOf(m.Model)
 	if isOverflowRecap(ctx) {
 		return min(limit, DefaultRecapMaxTokens)
 	}
@@ -358,7 +372,7 @@ func (m ModelRecap) WriteRecap(ctx context.Context, recap RecapRequest) (models.
 	if err != nil {
 		return models.Message{}, err
 	}
-	return m.complete(ctx, request)
+	return m.complete(ctx, m.Model, request)
 }
 
 // mergeRecapModelRequest returns the request that asks for the Recap of a
@@ -377,21 +391,22 @@ func mergeRecapModelRequest(request MergeRequest, maxTokens uint32) models.Model
 	}
 }
 
-// WriteMergeRecap implements MergeRecapWriter: the Agent's model writes one
-// Recap from the Recaps of the oldest Segments alone, under the
+// WriteMergeRecap implements MergeRecapWriter: MergeModel (or Model when nil)
+// writes one Recap from the Recaps of the oldest Segments alone, under the
 // same frame.
 func (m ModelRecap) WriteMergeRecap(ctx context.Context, request MergeRequest) (models.Message, error) {
 	if err := m.validate(); err != nil {
 		return models.Message{}, err
 	}
-	return m.complete(ctx, mergeRecapModelRequest(request, m.maxTokens()))
+	model := m.mergeModel()
+	return m.complete(ctx, model, mergeRecapModelRequest(request, m.maxTokensOf(model)))
 }
 
-// complete sends request and reads the Recap from the reply.
-func (m ModelRecap) complete(ctx context.Context, request models.ModelRequest) (models.Message, error) {
+// complete sends request to model and reads the Recap from the reply.
+func (m ModelRecap) complete(ctx context.Context, model models.Model, request models.ModelRequest) (models.Message, error) {
 	ctx, cancel := context.WithTimeout(ctx, m.timeout())
 	defer cancel()
-	stream, err := m.Model.Stream(ctx, request)
+	stream, err := model.Stream(ctx, request)
 	if err != nil {
 		return models.Message{}, err
 	}

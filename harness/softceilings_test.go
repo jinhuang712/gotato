@@ -86,3 +86,39 @@ func TestTheStoredSessionsSayWhatACompactionCosts(t *testing.T) {
 		t.Errorf("read %d Sessions, want the long one alone", len(r.h.work.sessions))
 	}
 }
+
+func TestEnsureProfileUsesLowestEffortForSegmentMerges(t *testing.T) {
+	const opus = "anthropic/claude-opus-5-5"
+	dir := t.TempDir()
+	var built []string
+	r := newRig(t, nil, func(cfg *testConfig) {
+		cfg.GlobalDir = dir
+		cfg.NewModel = func(model, effort string) (models.Model, error) {
+			built = append(built, model+"@"+effort)
+			return testkit.NewFakeModel(testkit.Text("ok")), nil
+		}
+	})
+	built = nil
+	highName, err := r.h.ensureProfile(opus, "high", mcpTools{})
+	if err != nil {
+		t.Fatalf("ensureProfile(high): %v", err)
+	}
+	if len(built) != 2 || built[0] != opus+"@high" || built[1] != opus+"@low" {
+		t.Fatalf("built = %v, want [%s@high %s@low]", built, opus, opus)
+	}
+	if reg := r.h.registered[highName]; reg.mergeEffort != "low" || reg.mergeModel == nil {
+		t.Fatalf("high profile merge = (%q, %v), want low non-nil", reg.mergeEffort, reg.mergeModel)
+	}
+
+	built = nil
+	lowName, err := r.h.ensureProfile(opus, "low", mcpTools{})
+	if err != nil {
+		t.Fatalf("ensureProfile(low): %v", err)
+	}
+	if len(built) != 1 || built[0] != opus+"@low" {
+		t.Fatalf("built = %v, want [%s@low] only", built, opus)
+	}
+	if reg := r.h.registered[lowName]; reg.mergeEffort != "" || reg.mergeModel != nil {
+		t.Fatalf("low profile merge = (%q, %v), want empty nil", reg.mergeEffort, reg.mergeModel)
+	}
+}

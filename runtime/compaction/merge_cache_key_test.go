@@ -78,3 +78,24 @@ func TestAMergesRecapCarriesTheCacheKey(t *testing.T) {
 		wantKeyOnEvery(t, model, 1, "conv-2")
 	})
 }
+
+func TestMergeModelIsUsedForMergesWhileModelWritesRegularRecaps(t *testing.T) {
+	f := segmentsFixture(t, 4, numberedRecap{})
+	f.reply("tail", "an answer that closes with the tail", 501)
+	f.user("next", "a later question", 502)
+	mainModel, mergeModel := recapModel(), recapModel()
+	writer := compaction.ModelRecap{MergeModel: mergeModel}.WithAgentModel(mainModel)
+	c := compaction.Compactor{SegmentBudgetTokens: 1, Cut: compaction.TailBudget{TailTokens: 1}, Recap: writer}
+	result := mustCompact(t, f.rec, c, compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	if !result.Replaced || result.Merge == nil || !result.Merge.Merged {
+		t.Fatalf("result = %+v, merge = %+v", result, result.Merge)
+	}
+	if got := len(mainModel.Requests()); got != 1 {
+		t.Fatalf("main Model got %d requests, want 1 (the regular compaction recap)", got)
+	}
+	if got := len(mergeModel.Requests()); got != 1 {
+		t.Fatalf("MergeModel got %d requests, want 1 (the segment merge recap)", got)
+	}
+	wantKeyOnEvery(t, mainModel, 1, "gotato-key")
+	wantKeyOnEvery(t, mergeModel, 1, "gotato-key")
+}
