@@ -21,7 +21,7 @@ const forkTitle = " (fork)"
 // staleNotices are the kinds of notice written for one Run that say nothing
 // true once the Session goes on from before it: each is written anew for the
 // Run that comes instead.
-var staleNotices = []string{postoffice.NoticeModelChanged, postoffice.NoticeRulesChanged, postoffice.NoticeSkillChanged}
+var staleNotices = []string{postoffice.NoticeModelChanged, postoffice.NoticeRulesChanged, postoffice.NoticeSkillChanged, postoffice.NoticeMCPChanged}
 
 // fork answers POST RouteFork.
 func (h *Harness) fork(w http.ResponseWriter, r *http.Request) {

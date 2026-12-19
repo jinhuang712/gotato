@@ -126,10 +126,9 @@ func (h *Harness) withdraw(w http.ResponseWriter, r *http.Request) {
 // startRun starts a Run of the Session in a goroutine of the Harness and
 // returns once it is admitted, or with the refusal.
 func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt) error {
-	// The MCP servers are pinned before plan registers the Agent on them, so
-	// none the Run may use closes under it.
+	// The MCP servers are pinned before the Run starts so none it may use closes under it.
 	tools, hold := h.pinMCP()
-	run, err := h.plan(ctx, id, p, tools)
+	run, err := h.plan(ctx, id, p)
 	if err != nil {
 		hold()
 		return err
@@ -144,7 +143,9 @@ func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt) er
 		h.unreserve(id)
 		return err
 	}
+	clearMCP := h.setMCPPin(id, tools)
 	release := func() {
+		clearMCP()
 		pinned()
 		hold()
 	}
@@ -177,9 +178,8 @@ type plannedRun struct {
 	model, effort, agent string
 }
 
-// plan reads what a Run of p needs, with the MCP servers it pinned, or
-// refuses it. It reserves nothing.
-func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt, tools mcpTools) (plannedRun, error) {
+// plan reads what a Run of p needs, or refuses it. It reserves nothing.
+func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt) (plannedRun, error) {
 	if strings.TrimSpace(p.Text) == "" {
 		return plannedRun{}, models.ErrorOf(models.CodeInvalidArgument, "harness: the prompt is blank")
 	}
@@ -196,7 +196,7 @@ func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt, tools 
 	if err != nil {
 		return plannedRun{}, err
 	}
-	agent, err := h.ensureProfile(model, effort, tools)
+	agent, err := h.ensureProfile(model, effort)
 	if err != nil {
 		return plannedRun{}, err
 	}
@@ -234,6 +234,7 @@ func (h *Harness) launch(request host.RunRequest, release func()) error {
 		called := false
 		_, err := h.runner.StreamRunAdmitted(runCtx, request, func() {
 			called = true
+			h.markMCPAdmitted(request.SessionID)
 			close(admitted)
 		}, func(event core.Event) error {
 			switch e := event.(type) {
@@ -291,15 +292,21 @@ func (h *Harness) pin(id, workspace string) (func(), error) {
 func (h *Harness) titleUpdate(id, text string) map[string]string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	out := map[string]string{}
 	f := h.sessions[id]
-	switch {
-	case f == nil:
-	case f.reported != "" && f.reported != f.title:
-		return f.titleMetadata(f.reported)
-	case f.title == "" && f.reported == "":
-		return map[string]string{contract.SessionTitle: firstLine(text)}
+	if f == nil {
+		return out
 	}
-	return map[string]string{}
+	switch {
+	case f.reported != "" && f.reported != f.title:
+		out = f.titleMetadata(f.reported)
+	case f.title == "" && f.reported == "":
+		out[contract.SessionTitle] = firstLine(text)
+	}
+	if f.frozenMCPDirty {
+		out[contract.SessionMCPTools] = marshalFrozenMCP(f.frozenMCP)
+	}
+	return out
 }
 
 // titleMore follows a first title that left part of its line out.
@@ -333,6 +340,10 @@ func (h *Harness) admitted(id, model, effort string, update map[string]string) {
 		f.model, f.effort, f.ran, f.forked = model, effort, true, false
 		if versions, ok := update[contract.SessionVersions]; ok {
 			f.versions = versions
+		}
+		if raw, ok := update[contract.SessionMCPTools]; ok && marshalFrozenMCP(f.frozenMCP) == raw {
+			f.frozenMCPDirty = false
+			f.mcpInStore = true
 		}
 		if title, ok := update[contract.SessionTitle]; ok {
 			f.title = title

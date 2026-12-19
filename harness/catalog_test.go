@@ -77,7 +77,7 @@ func TestRefreshReplacesTheCatalog(t *testing.T) {
 // ID, and its next Run uses the model of the provider connected.
 func TestAnOldModelIDResolves(t *testing.T) {
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
-	old, err := r.h.ensureProfile("claude-opus-5-5", "low", mcpTools{})
+	old, err := r.h.ensureProfile("claude-opus-5-5", "low")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -63,7 +63,20 @@ func (a agentReadBack) hasSegments() bool {
 	return ok && len(lister.Segments()) > 0
 }
 
+type sessionIDKey struct{}
+
+// SessionIDFromContext returns the SessionID that a Runner's ToolSource call
+// is resolving tools for, or "" outside a Session context (such as an Agent's
+// default tool listing).
+func SessionIDFromContext(ctx context.Context) models.SessionID {
+	id, _ := ctx.Value(sessionIDKey{}).(models.SessionID)
+	return id
+}
+
 func (t *sessionTools) Tools(ctx context.Context) ([]models.Tool, error) {
+	if t.session != nil {
+		ctx = context.WithValue(ctx, sessionIDKey{}, models.SessionID(t.session.ID()))
+	}
 	tools, err := t.offer(nil, t.spec.Tools)
 	if err != nil {
 		return nil, err

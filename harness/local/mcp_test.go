@@ -40,15 +40,16 @@ func vault(t *testing.T) string {
 }
 
 // The Client adds an MCP server to the person's file, checks it, and the next
-// Run of a Session has its tool; turned off, the server gives the Run nothing,
-// and removed, it leaves the list.
+// Run of a Session has its tool directly from Turn 1; turned off, an existing
+// Session keeps its frozen tool list (to preserve the prompt prefix) while a
+// brand-new Session omits it, and removed, it leaves the list.
 func TestTheClientManagesTheMCPServersOfEveryRun(t *testing.T) {
 	url := vault(t)
 	model := testkit.NewFakeModel(
-		testkit.ToolCalls(call(t, "load", models.SearchToolName, map[string]any{"names": []string{"vault.word"}})),
 		testkit.ToolCalls(call(t, "call-1", "vault.word", map[string]any{})),
 		testkit.Text("done"),
-		testkit.Text("off"),
+		testkit.Text("still frozen"),
+		testkit.Text("fresh without vault"),
 	)
 	cfg, workspace := desk(t, model)
 	s := start(t, cfg)
@@ -66,8 +67,8 @@ func TestTheClientManagesTheMCPServersOfEveryRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewSession: %v", err)
 	}
-	s.run(session.ID, "what is the word", model, 3)
-	if got := resultOf(model.Requests()[2], "call-1"); !strings.Contains(got, liveWord) {
+	s.run(session.ID, "what is the word", model, 2)
+	if got := resultOf(model.Requests()[1], "call-1"); !strings.Contains(got, liveWord) {
 		t.Errorf("the model read %q of the MCP tool", got)
 	}
 
@@ -75,9 +76,17 @@ func TestTheClientManagesTheMCPServersOfEveryRun(t *testing.T) {
 	if changed, err := s.client.ChangeMCPServer(ctx, "vault", contract.ChangeMCPServer{Disabled: &off}); err != nil || changed.State != contract.MCPStateOff {
 		t.Fatalf("ChangeMCPServer = %+v, %v", changed, err)
 	}
-	s.run(session.ID, "again", model, 4)
+	s.run(session.ID, "again", model, 3)
+	if asJSON(t, model.Requests()[2].Tools) != asJSON(t, model.Requests()[0].Tools) {
+		t.Errorf("existing Session mutated tools[] after MCP server turned off")
+	}
+	fresh, err := s.client.NewSession(ctx, contract.NewSession{Workspace: workspace})
+	if err != nil {
+		t.Fatalf("NewSession fresh: %v", err)
+	}
+	s.run(fresh.ID, "fresh", model, 4)
 	if got := asJSON(t, model.Requests()[3].Tools); strings.Contains(got, "vault") {
-		t.Errorf("a server turned off still reached the Run's tools: %s", got)
+		t.Errorf("a server turned off still reached a new Session's tools: %s", got)
 	}
 	if err := s.client.RemoveMCPServer(ctx, "vault"); err != nil {
 		t.Fatalf("RemoveMCPServer: %v", err)

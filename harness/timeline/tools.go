@@ -1,6 +1,7 @@
 package timeline
 
 import (
+	"cmp"
 	"encoding/json"
 	"maps"
 	"slices"
@@ -165,11 +166,14 @@ func tail(text string, max int) string {
 // summary returns the one line a tool Item shows of its arguments.
 func summary(toolID string, args []byte) string {
 	var a struct {
-		Path    string `json:"path"`
-		Command string `json:"command"`
-		Name    string `json:"name"`
-		Query   string `json:"query"`
-		URL     string `json:"url"`
+		Path    string   `json:"path"`
+		Command string   `json:"command"`
+		Name    string   `json:"name"`
+		Query   string   `json:"query"`
+		URL     string   `json:"url"`
+		Server  string   `json:"server"`
+		Names   []string `json:"names"`
+		Tool    string   `json:"tool"`
 	}
 	if json.Unmarshal(args, &a) != nil {
 		return ""
@@ -185,6 +189,10 @@ func summary(toolID string, args []byte) string {
 		return firstLine(a.URL)
 	case contract.ToolLoadSkill:
 		return a.Name
+	case contract.ToolMCPSearch:
+		return firstLine(cmp.Or(a.Server, a.Query, strings.Join(a.Names, ", ")))
+	case contract.ToolCallTool:
+		return a.Tool
 	}
 	return ""
 }
@@ -232,6 +240,16 @@ func (s *State) noteExtensions(c *ToolCall) {
 	}
 	if server, _, ok := contract.MCPToolOf(c.ToolID); ok {
 		s.once(&s.ledger.MCPServers, "mcp:", server)
+	}
+	if c.ToolID == contract.ToolCallTool {
+		var args struct {
+			Tool string `json:"tool"`
+		}
+		if json.Unmarshal(c.Args, &args) == nil {
+			if server, _, ok := contract.MCPToolOf(args.Tool); ok {
+				s.once(&s.ledger.MCPServers, "mcp:", server)
+			}
+		}
 	}
 }
 

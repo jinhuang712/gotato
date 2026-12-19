@@ -536,3 +536,36 @@ func TestAToolWhoseSpecPanicsFailsTheListing(t *testing.T) {
 		t.Fatalf("Runner.Tools = %+v, %v, want extension_failure", entries, err)
 	}
 }
+
+type sessionAwareSource struct {
+	seen []models.SessionID
+}
+
+func (s *sessionAwareSource) Tools(ctx context.Context) ([]models.Tool, error) {
+	id := host.SessionIDFromContext(ctx)
+	s.seen = append(s.seen, id)
+	if id == "" {
+		return nil, nil
+	}
+	return []models.Tool{testkit.NewFakeTool("per_session", "tool for "+string(id))}, nil
+}
+
+func TestToolSourceReceivesSessionIDFromContext(t *testing.T) {
+	ctx := context.Background()
+	src := &sessionAwareSource{}
+	runner, _ := newRunner(t, profile.AgentProfile{
+		Name:        "aware",
+		Model:       testkit.NewFakeModel(testkit.Text("ok")),
+		ToolSources: []core.ToolSource{src},
+	})
+	if entries, err := runner.Tools(ctx, "aware", ""); err != nil || len(entries) != 0 {
+		t.Fatalf("default surface = %+v, %v, want empty without session", entries, err)
+	}
+	res, err := runner.Run(ctx, host.RunRequest{Agent: "aware", Prompt: "hi"})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if !slices.Contains(src.seen, models.SessionID(res.SessionID)) {
+		t.Fatalf("ToolSource saw %v, want %q", src.seen, res.SessionID)
+	}
+}

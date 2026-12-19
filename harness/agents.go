@@ -94,6 +94,9 @@ func (h *Harness) noteBefore(ctx context.Context, id string, f facts, model stri
 		// [LIMITATION] a letter that cannot be written is lost: the Recap and read_result still lead to the same facts.
 		_ = h.sendClosed(ctx, id, segment)
 	}
+	if len(closed) > 0 {
+		h.resetMCPFreeze(id)
+	}
 	h.noteLostStop(ctx, id, f)
 	if f.forked {
 		given, err := h.noteFork(ctx, id, model, p.Text)
@@ -137,24 +140,22 @@ func (h *Harness) shownModel(model string) string {
 
 // registeredProfile is a profile as it was last registered: its model, the
 // lower-effort model it uses for segment merges when one exists, the facts the
-// model stated then, which chose its tools and Extensions, the soft ceiling the
-// person stated for it, and the version of the MCP servers it installs.
+// model stated then, which chose its tools and Extensions, and the soft ceiling
+// the person stated for it.
 type registeredProfile struct {
 	model       models.Model
 	mergeModel  models.Model
 	mergeEffort string
 	facts       models.ModelFacts
 	softCeiling int
-	mcp         mcpTools
 }
 
 // ensureProfile registers the profile of a model and an effort the first time
-// it is named, and again when its model states other facts, the person
-// another soft ceiling, or tools carries newer MCP servers than the profile
-// was registered on, and returns its name. Each is as the person's files
-// stand, so a fact written while the Daemon runs, such as that the model takes
-// images, or an MCP server added, counts at the next Run.
-func (h *Harness) ensureProfile(model, effort string, tools mcpTools) (string, error) {
+// it is named, and again when its model states other facts or the person
+// another soft ceiling, and returns its name. MCP tools are supplied per
+// Session through sessionMCPSource so hot-reloading MCP servers never mutates
+// a running or uncompacted Session's tool prefix.
+func (h *Harness) ensureProfile(model, effort string) (string, error) {
 	name := profileName(model, effort)
 	h.mu.Lock()
 	known, ok := h.registered[name]
@@ -176,9 +177,7 @@ func (h *Harness) ensureProfile(model, effort string, tools mcpTools) (string, e
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if now, ok := h.registered[name]; ok {
-		// [CONCURRENCY] an admission that pinned the MCP servers before another registered newer ones never puts its older ones back.
-		tools = newerTools(now.mcp, tools)
-		if now.facts == facts && now.softCeiling == softCeiling && now.mergeEffort == mergeEffort && now.mcp.version == tools.version {
+		if now.facts == facts && now.softCeiling == softCeiling && now.mergeEffort == mergeEffort {
 			return name, nil
 		}
 		known.model = now.model
@@ -188,7 +187,7 @@ func (h *Harness) ensureProfile(model, effort string, tools mcpTools) (string, e
 	}
 	next := registeredProfile{
 		model: known.model, mergeModel: mergeModel, mergeEffort: mergeEffort,
-		facts: facts, softCeiling: softCeiling, mcp: tools,
+		facts: facts, softCeiling: softCeiling,
 	}
 	if err := h.registerProfile(name, model, next); err != nil {
 		return "", err
@@ -199,12 +198,16 @@ func (h *Harness) ensureProfile(model, effort string, tools mcpTools) (string, e
 
 // registerProfile installs the AgentProfile of name into the Runner's registry.
 func (h *Harness) registerProfile(name, model string, reg registeredProfile) error {
+	var sources []core.ToolSource
+	if h.cfg.MCP != nil {
+		sources = []core.ToolSource{sessionMCPSource{h: h}}
+	}
 	err := h.profiles.RegisterAgentProfileInline(profile.AgentProfile{
 		Name:           name,
 		Model:          reg.model,
 		ModelName:      model,
 		Tools:          h.toolsFor(reg.facts),
-		ToolSets:       reg.mcp.sets,
+		ToolSources:    sources,
 		Extensions:     append(extensionsFor(reg.facts), segmentNoticePreparer{h: h}),
 		ContextBuilder: h.cfg.ContextBuilder,
 		Compact: compaction.Compactor{
@@ -263,21 +266,18 @@ func (h *Harness) mergeEffort(model, effort string) string {
 	return ""
 }
 
-// newerTools is the newer of two sets of MCP servers.
-func newerTools(a, b mcpTools) mcpTools {
-	if a.version > b.version {
-		return a
-	}
-	return b
-}
-
 // toolsFor returns the tools of an Agent on a model of facts: Config.Tools,
-// then Config.ModelTools for the facts.
+// Config.ModelTools for the facts, and the fixed append-only MCP discovery and
+// proxy tools when MCP servers are configured on the Harness.
 func (h *Harness) toolsFor(facts models.ModelFacts) []models.Tool {
-	if h.cfg.ModelTools == nil {
-		return h.cfg.Tools
+	out := slices.Clone(h.cfg.Tools)
+	if h.cfg.ModelTools != nil {
+		out = append(out, h.cfg.ModelTools(facts)...)
 	}
-	return append(slices.Clone(h.cfg.Tools), h.cfg.ModelTools(facts)...)
+	if h.cfg.MCP != nil {
+		out = append(out, h.mcpSearchTool(), h.callToolTool())
+	}
+	return out
 }
 
 // buildModel is the model of a model and effort: Config.NewModel's, or one

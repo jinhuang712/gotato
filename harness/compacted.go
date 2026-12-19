@@ -45,7 +45,7 @@ func (harnessSegments) Build(closed []models.Message, info compaction.SegmentInf
 
 func isRebasedNotice(kind string) bool {
 	switch kind {
-	case postoffice.NoticeWorkspaceContext, postoffice.NoticeRulesChanged, postoffice.NoticeSkillChanged:
+	case postoffice.NoticeWorkspaceContext, postoffice.NoticeRulesChanged, postoffice.NoticeSkillChanged, postoffice.NoticeMCPChanged:
 		return true
 	}
 	return false
@@ -85,6 +85,9 @@ func (p segmentNoticePreparer) PrepareTurn(ctx context.Context, pending core.Pen
 		}
 	}
 	if p.h.rebaseWorkspaceContext(ctx, id, holder.Record().Tail()) {
+		sent = true
+	}
+	if p.h.rebaseMCP(ctx, id) {
 		sent = true
 	}
 	return core.TurnPrepared{Changed: sent}, nil

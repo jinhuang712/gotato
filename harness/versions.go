@@ -24,6 +24,7 @@ type Versions struct {
 	ContextHash string            `json:"context_hash,omitempty"`
 	Rules       map[string]string `json:"rules,omitempty"`
 	Skills      map[string]string `json:"skills,omitempty"`
+	MCP         map[string]string `json:"mcp,omitempty"`
 
 	WorkspaceText string            `json:"-"`
 	FoldersText   string            `json:"-"`
@@ -34,14 +35,19 @@ type Versions struct {
 
 // noteConfigChange emits the Session's initial or rebased workspace_context
 // notice when the active Context tail holds none, or append-only delta notices
-// when workspace bindings, folder instructions, rule files, or skills changed
-// since given. It returns the Versions to keep with the Run, or "" when the
-// Session keeps them already. The caller holds the Session's reservation.
+// when workspace bindings, folder instructions, rule files, skills, or MCP
+// servers changed since given. It returns the Versions to keep with the Run,
+// or "" when the Session keeps them already. The caller holds the Session's
+// reservation.
 func (h *Harness) noteConfigChange(ctx context.Context, id, given string) string {
-	if h.cfg.Versions == nil {
+	if h.cfg.Versions == nil && h.cfg.MCP == nil {
 		return ""
 	}
-	now := h.cfg.Versions(models.SessionID(id))
+	var now Versions
+	if h.cfg.Versions != nil {
+		now = h.cfg.Versions(models.SessionID(id))
+	}
+	now.MCP = h.mcpVersions()
 	encoded, err := json.Marshal(now)
 	if err != nil {
 		return ""
@@ -77,7 +83,8 @@ func (h *Harness) pendingConfigLetters(id, given, encoded string, tail []models.
 		return letters
 	}
 	if needsContext {
-		return append(letters, loadedSkillLetters(id, tail, before, now)...)
+		letters = append(letters, loadedSkillLetters(id, tail, before, now)...)
+		return append(letters, mcpChangeLetters(id, before.MCP, now.MCP)...)
 	}
 	return append(letters, h.configLetters(id, tail, before, now)...)
 }
@@ -104,6 +111,7 @@ func (h *Harness) configLetters(id string, tail []models.Message, before, now Ve
 	for _, path := range slices.Sorted(maps.Keys(rules)) {
 		letters = append(letters, postoffice.RulesChanged(id, path, rules[path], now.RuleTexts[path]))
 	}
+	letters = append(letters, mcpChangeLetters(id, before.MCP, now.MCP)...)
 	skills := changes(before.Skills, now.Skills)
 	if len(skills) == 0 {
 		return letters
@@ -144,6 +152,18 @@ func loadedSkillLetters(id string, tail []models.Message, before, now Versions) 
 			change = postoffice.Changed
 		}
 		letters = append(letters, postoffice.SkillChanged(id, name, change))
+	}
+	return letters
+}
+
+func mcpChangeLetters(id string, before, now map[string]string) []postoffice.Letter {
+	diff := changes(before, now)
+	if len(diff) == 0 {
+		return nil
+	}
+	letters := make([]postoffice.Letter, 0, len(diff))
+	for _, server := range slices.Sorted(maps.Keys(diff)) {
+		letters = append(letters, postoffice.MCPChanged(id, server, diff[server]))
 	}
 	return letters
 }

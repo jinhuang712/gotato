@@ -123,13 +123,13 @@ func toolResultText(r models.ModelRequest, id models.ToolCallID) string {
 	return ""
 }
 
-// The model of two Sessions loads an MCP server's tool, calls it and reads its
-// result; the two share one session with the server.
+// The model of two Sessions sees an MCP server's tool upfront from Turn 1,
+// calls it directly without search_tools, and reads its result; the two share
+// one session with the server.
 func TestAnMCPToolReachesEverySession(t *testing.T) {
 	echo := newMCPEcho(t)
 	scripts := func(id models.ToolCallID) []testkit.Script {
 		return []testkit.Script{
-			testkit.ToolCalls(mcpCall(t, "load-"+id, models.SearchToolName, map[string]any{"names": []string{"fix.echo"}})),
 			testkit.ToolCalls(mcpCall(t, id, "fix.echo", map[string]string{"text": string(id)})),
 			testkit.Text("done"),
 		}
@@ -143,7 +143,14 @@ func TestAnMCPToolReachesEverySession(t *testing.T) {
 		}
 		eventually(t, "the Run of "+string(id), func() bool { return r.runsEnded(session.ID, core.RunStatusCompleted) == 1 })
 		requests := model.Requests()
-		if got := toolResultText(requests[3*i+2], id); got != "echo: "+string(id) {
+		turn1Tools := requests[2*i].Tools
+		if !slices.ContainsFunc(turn1Tools, func(spec models.ToolSpec) bool { return spec.ID == "fix.echo" }) {
+			t.Errorf("Turn 1 of %s lacks fix.echo in request.Tools", id)
+		}
+		if slices.ContainsFunc(turn1Tools, func(spec models.ToolSpec) bool { return spec.ID == models.SearchToolName }) {
+			t.Errorf("Turn 1 of %s unexpectedly includes legacy search_tools", id)
+		}
+		if got := toolResultText(requests[2*i+1], id); got != "echo: "+string(id) {
 			t.Errorf("the model read %q of the call %s, want the tool's result", got, id)
 		}
 	}
@@ -152,17 +159,16 @@ func TestAnMCPToolReachesEverySession(t *testing.T) {
 	}
 }
 
-// TestConcurrentSessionsShareOneMCPProcess overlaps two Runs through tool
-// discovery and execution. The HTTP fixture counts shared MCP connections.
+// TestConcurrentSessionsShareOneMCPProcess overlaps two Runs calling an upfront
+// MCP tool. The HTTP fixture counts shared MCP connections.
 func TestConcurrentSessionsShareOneMCPProcess(t *testing.T) {
 	echo := newMCPEcho(t)
 	use := func(call models.ToolCall) func() (testkit.Script, error) {
 		return func() (testkit.Script, error) { return testkit.ToolCalls(call), nil }
 	}
-	load := use(mcpCall(t, "load", models.SearchToolName, map[string]any{"names": []string{"fix.echo"}}))
 	echoOne := use(mcpCall(t, "one", "fix.echo", map[string]string{"text": "one"}))
 	echoTwo := use(mcpCall(t, "two", "fix.echo", map[string]string{"text": "two"}))
-	g := newGates(load, load, echoOne, echoTwo, answer("done"), answer("done"))
+	g := newGates(echoOne, echoTwo, answer("done"), answer("done"))
 	model := g.model()
 	r, _ := mcpRig(t, map[string]any{"fix": map[string]any{"url": echo.url}}, withModel(model))
 
@@ -172,22 +178,19 @@ func TestConcurrentSessionsShareOneMCPProcess(t *testing.T) {
 			t.Fatalf("prompt %s = %d %s", id, status, code)
 		}
 	}
-	eventually(t, "both Runs to reach tool discovery", func() bool { return g.count() == 2 })
+	eventually(t, "both Runs to reach Turn 1", func() bool { return g.count() == 2 })
 	g.open(0)
 	g.open(1)
-	eventually(t, "both Runs to discover fix.echo", func() bool { return g.count() == 4 })
-	g.open(2)
-	g.open(3)
-	eventually(t, "both Runs to read their tool results", func() bool { return g.count() == 6 })
-	results := model.Requests()[4:6]
+	eventually(t, "both Runs to read their tool results", func() bool { return g.count() == 4 })
+	results := model.Requests()[2:4]
 	for _, id := range []models.ToolCallID{"one", "two"} {
 		want := "echo: " + string(id)
 		if !slices.ContainsFunc(results, func(req models.ModelRequest) bool { return toolResultText(req, id) == want }) {
 			t.Errorf("neither Run received %q for call %s", want, id)
 		}
 	}
-	g.open(4)
-	g.open(5)
+	g.open(2)
+	g.open(3)
 	for _, id := range []string{first.ID, second.ID} {
 		eventually(t, "Run to complete in "+id, func() bool { return r.runsEnded(id, core.RunStatusCompleted) == 1 })
 		if !slices.ContainsFunc(r.storedOf(id), func(event core.Event) bool {
@@ -268,12 +271,11 @@ func verifyVaultTools(t *testing.T, ctx context.Context, set models.ToolSet, wan
 
 func TestFollowOnRunHoldsPinnedMCPServers(t *testing.T) {
 	echo := newMCPEcho(t)
-	load := mcpCall(t, "load", models.SearchToolName, map[string]any{"names": []string{"fix.echo"}})
 	call := mcpCall(t, "echo", "fix.echo", map[string]string{"text": "follow-on"})
-	g := newGates(refuse(), func() (testkit.Script, error) { return testkit.ToolCalls(load), nil },
-		func() (testkit.Script, error) { return testkit.ToolCalls(call), nil }, answer("done"), answer("no MCP"))
+	g := newGates(refuse(), func() (testkit.Script, error) { return testkit.ToolCalls(call), nil },
+		answer("done"), answer("frozen"), answer("no MCP"))
 	g.open(1)
-	g.open(2)
+	g.open(3)
 	g.open(4)
 	model := g.model()
 	workspaces := registry.New(registry.Config{})
@@ -306,8 +308,8 @@ func TestFollowOnRunHoldsPinnedMCPServers(t *testing.T) {
 		t.Fatalf("MCP server list = %d %+v, want no servers", status, list)
 	}
 	g.open(0)
-	eventually(t, "the follow-on Run to read the tool result", func() bool { return g.count() == 4 })
-	if got := toolResultText(model.Requests()[3], call.ID); got != "echo: follow-on" {
+	eventually(t, "the follow-on Run to read the tool result", func() bool { return g.count() == 3 })
+	if got := toolResultText(model.Requests()[2], call.ID); got != "echo: follow-on" {
 		t.Errorf("follow-on tool result = %q, want echo: follow-on", got)
 	}
 	if got := workspaces.Pinned(id); got != snapshot {
@@ -318,7 +320,7 @@ func TestFollowOnRunHoldsPinnedMCPServers(t *testing.T) {
 		t.Error("the retired MCP session closed before the follow-on Run ended")
 	default:
 	}
-	g.open(3)
+	g.open(2)
 	eventually(t, "the follow-on Run to complete", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	select {
 	case <-echo.deleted:
@@ -329,14 +331,24 @@ func TestFollowOnRunHoldsPinnedMCPServers(t *testing.T) {
 		t.Error("the workspace pin remained after the follow-on Run ended")
 	}
 	eventually(t, "the follow-on Run to leave the Harness", func() bool { return !r.h.isRunning(s.ID) })
-	if status, code := r.prompt(s.ID, contract.Prompt{Text: "start fresh"}); status != http.StatusAccepted {
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "continue same session"}); status != http.StatusAccepted {
 		t.Fatalf("third prompt = %d %s", status, code)
 	}
 	eventually(t, "the third Run to complete", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 2 })
+	// Existing Session keeps its frozen tool list unchanged until compaction.
+	if !slices.ContainsFunc(model.Requests()[3].Tools, func(spec models.ToolSpec) bool { return spec.ID == "fix.echo" }) {
+		t.Error("the existing Session dropped fix.echo before compaction")
+	}
+	// A brand-new Session created after removal omits fix.echo.
+	fresh := r.create(t.TempDir())
+	if status, code := r.prompt(fresh.ID, contract.Prompt{Text: "start fresh"}); status != http.StatusAccepted {
+		t.Fatalf("fresh prompt = %d %s", status, code)
+	}
+	eventually(t, "the fresh Run to complete", func() bool { return r.runsEnded(fresh.ID, core.RunStatusCompleted) == 1 })
 	if tools := model.Requests()[4].Tools; slices.ContainsFunc(tools, func(spec models.ToolSpec) bool {
 		return strings.HasPrefix(spec.ID, "fix.") || strings.Contains(spec.Description, "fix.echo")
 	}) {
-		t.Error("the third Run still offered fix.echo")
+		t.Error("the fresh Session still offered fix.echo")
 	}
 	var started []models.RunID
 	var follow models.RunID

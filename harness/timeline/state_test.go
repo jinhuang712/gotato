@@ -257,10 +257,11 @@ func TestScratchpadFilesAreExcludedFromLedger(t *testing.T) {
 func TestLedgerNamesTheMCPServersUsed(t *testing.T) {
 	q := newSeq()
 	ids := []string{"docs.search", contract.ToolRead, "web.get", "docs.fetch", "git.log"}
-	calls := make([]models.ToolCall, len(ids))
+	calls := make([]models.ToolCall, len(ids)+1)
 	for i, id := range ids {
 		calls[i] = call(t, models.ToolCallID(fmt.Sprintf("c%d", i)), id, map[string]string{})
 	}
+	calls[len(ids)] = call(t, "c-proxy", contract.ToolCallTool, contract.CallToolArgs{Tool: "ops.status"})
 	events := []core.Event{core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", calls...)}}
 	for i, id := range ids {
 		status := models.ToolResultStatusOK
@@ -269,8 +270,9 @@ func TestLedgerNamesTheMCPServersUsed(t *testing.T) {
 		}
 		events = append(events, toolRun(q, models.ToolCallID(fmt.Sprintf("c%d", i)), id, status, "", nil)...)
 	}
-	if got := fold(events).Ledger().MCPServers; !slices.Equal(got, []string{"docs", "web"}) {
-		t.Errorf("MCP servers = %v, want [docs web]", got)
+	events = append(events, toolRun(q, "c-proxy", contract.ToolCallTool, models.ToolResultStatusOK, "ok", nil)...)
+	if got := fold(events).Ledger().MCPServers; !slices.Equal(got, []string{"docs", "web", "ops"}) {
+		t.Errorf("MCP servers = %v, want [docs web ops]", got)
 	}
 }
 

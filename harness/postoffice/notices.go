@@ -40,6 +40,7 @@ const (
 	NoticeWorkspaceContext = contract.NoticeWorkspaceContext
 	NoticeRulesChanged     = "rules_changed"
 	NoticeSkillChanged     = "skill_changed"
+	NoticeMCPChanged       = "mcp_changed"
 )
 
 // Change is what happened to a rule file or a skill between two Runs.
@@ -112,6 +113,10 @@ var table = []Row{
 	{
 		Kind: NoticeSkillChanged, Writer: WriterHarness,
 		When: "a new skill was added, or a skill whose text the Context holds was changed or removed since the Session's last Run",
+	},
+	{
+		Kind: NoticeMCPChanged, Writer: WriterHarness,
+		When: "an MCP server was added, changed or removed since the Session's last Run",
 	},
 	{
 		Kind: NoticeRunStopped, Writer: WriterHarness, Event: core.EventKindRunEnded,
@@ -209,6 +214,17 @@ func SkillAdded(sessionID, name, description string) Letter {
 func SkillChanged(sessionID, name string, change Change) Letter {
 	return Letter{SessionID: sessionID, Kind: NoticeSkillChanged,
 		Text: "The skill " + name + " was " + string(change) + " after you loaded it, so its text above is out of date."}
+}
+
+// MCPChanged builds the letter that tells the model an MCP server was added,
+// changed, or removed between Runs without mutating the request's tool list.
+func MCPChanged(sessionID, server string, change Change) Letter {
+	if change == Removed {
+		return Letter{SessionID: sessionID, Kind: NoticeMCPChanged,
+			Text: "MCP server " + server + " was removed during this conversation; its tools are no longer available."}
+	}
+	return Letter{SessionID: sessionID, Kind: NoticeMCPChanged,
+		Text: "MCP server " + server + " was " + string(change) + " during this conversation. Use mcp_search to inspect its tools and schemas, and call_tool to invoke them."}
 }
 
 // RunStopped builds the letter that tells the model of a Session's next Run

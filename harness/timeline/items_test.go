@@ -251,6 +251,9 @@ func TestToolSummaries(t *testing.T) {
 		{contract.ToolWebSearch, contract.WebSearchArgs{Query: "potato\nprices"}, "potato"},
 		{contract.ToolWebFetch, contract.WebFetchArgs{URL: "https://example.org/a"}, "https://example.org/a"},
 		{contract.ToolLoadSkill, contract.LoadSkillArgs{Name: "go"}, "go"},
+		{contract.ToolMCPSearch, contract.MCPSearchArgs{Server: "ops"}, "ops"},
+		{contract.ToolMCPSearch, contract.MCPSearchArgs{Query: "incident"}, "incident"},
+		{contract.ToolCallTool, contract.CallToolArgs{Tool: "ops.status"}, "ops.status"},
 		{"other", map[string]string{"path": "x"}, ""},
 	}
 	for _, c := range cases {

@@ -99,7 +99,7 @@ func TestEnsureProfileUsesLowestEffortForSegmentMerges(t *testing.T) {
 		}
 	})
 	built = nil
-	highName, err := r.h.ensureProfile(opus, "high", mcpTools{})
+	highName, err := r.h.ensureProfile(opus, "high")
 	if err != nil {
 		t.Fatalf("ensureProfile(high): %v", err)
 	}
@@ -111,7 +111,7 @@ func TestEnsureProfileUsesLowestEffortForSegmentMerges(t *testing.T) {
 	}
 
 	built = nil
-	lowName, err := r.h.ensureProfile(opus, "low", mcpTools{})
+	lowName, err := r.h.ensureProfile(opus, "low")
 	if err != nil {
 		t.Fatalf("ensureProfile(low): %v", err)
 	}

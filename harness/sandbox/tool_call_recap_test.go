@@ -23,6 +23,8 @@ func TestEveryBuiltInToolTakesAToolCallRecap(t *testing.T) {
 		contract.ToolWebSearch: funcTool[contract.WebSearchArgs],
 		contract.ToolWebFetch:  funcTool[contract.WebFetchArgs],
 		contract.ToolLoadSkill: funcTool[contract.LoadSkillArgs],
+		contract.ToolMCPSearch: funcTool[contract.MCPSearchArgs],
+		contract.ToolCallTool:  funcTool[contract.CallToolArgs],
 	}
 	for id, derive := range schemas {
 		tool, err := derive()

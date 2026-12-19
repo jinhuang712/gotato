@@ -31,6 +31,10 @@ const (
 	ToolUpdateSession = "update_session"
 	// ToolLoadSkill loads the body of a skill.
 	ToolLoadSkill = "load_skill"
+	// ToolMCPSearch lists live MCP servers and inspects full tool schemas without mutating the tool prefix.
+	ToolMCPSearch = "mcp_search"
+	// ToolCallTool invokes a live MCP tool by qualified name (server.tool) with JSON arguments.
+	ToolCallTool = "call_tool"
 )
 
 // ScratchpadEnv names the environment variable that holds the path of the
@@ -107,6 +111,9 @@ const (
 	// carried, when that is another Session's: the one it was forked from.
 	// Without it the folder is named for the Session.
 	SessionFiles = "files"
+	// SessionMCPTools stores the JSON-encoded upfront active MCP tool specs
+	// frozen for a Session until compaction rebases them.
+	SessionMCPTools = "mcp_tools"
 )
 
 // ToolCallRecapArgs is the argument every built-in tool takes for a tool call
@@ -187,6 +194,21 @@ type WebFetchArgs struct {
 type LoadSkillArgs struct {
 	ToolCallRecapArgs
 	Name string `json:"name" description:"Name of the skill, as the list of skills gives it"`
+}
+
+// MCPSearchArgs are the arguments of ToolMCPSearch.
+type MCPSearchArgs struct {
+	ToolCallRecapArgs
+	Server string   `json:"server,omitempty" description:"MCP server name to inspect all tools and schemas of"`
+	Names  []string `json:"names,omitempty" description:"Qualified MCP tool names (server.tool) whose full parameter schemas to return"`
+	Query  string   `json:"query,omitempty" description:"Substring to match against MCP tool names and descriptions"`
+}
+
+// CallToolArgs are the arguments of ToolCallTool.
+type CallToolArgs struct {
+	ToolCallRecapArgs
+	Tool      string         `json:"tool" description:"Qualified MCP tool name in server.tool form"`
+	Arguments map[string]any `json:"arguments,omitempty" description:"JSON object of arguments to pass to the MCP tool"`
 }
 
 // StepState is where one step of the Agent's Progress stands.

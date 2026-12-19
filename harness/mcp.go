@@ -6,7 +6,6 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/runtime/profile"
 )
 
 // MCPServers is where the Harness finds the MCP servers whose tools every
@@ -35,10 +34,9 @@ type MCPServers interface {
 // errNoMCP refuses a change when the Harness has no MCP servers.
 var errNoMCP = models.ErrorOf(models.CodeInvalidArgument, "harness: this Daemon keeps no MCP servers, since it has no configuration directory to keep them in")
 
-// mcpTools are the ToolSets of the MCP servers as an Agent installs them, and
-// their version, which only grows.
+// mcpTools are the live MCP ToolSets pinned for a Run, and their pool version.
 type mcpTools struct {
-	sets    []profile.ToolSet
+	sets    []models.ToolSet
 	version uint64
 }
 
@@ -49,27 +47,7 @@ func (h *Harness) pinMCP() (mcpTools, func()) {
 		return mcpTools{}, func() {}
 	}
 	sets, version, release := h.cfg.MCP.Pin()
-	return toolsOf(sets, version), release
-}
-
-// currentMCP is the MCP servers a new Run would get, pinned by nothing: for
-// an Agent registered with no Run.
-func (h *Harness) currentMCP() mcpTools {
-	if h.cfg.MCP == nil {
-		return mcpTools{}
-	}
-	return toolsOf(h.cfg.MCP.Current())
-}
-
-// toolsOf installs each ToolSet listed: the catalog names each tool, and the
-// model loads the ones it needs, so a server of many tools does not fill
-// every request.
-func toolsOf(sets []models.ToolSet, version uint64) mcpTools {
-	out := make([]profile.ToolSet, len(sets))
-	for i, set := range sets {
-		out[i] = profile.ToolSet{Set: set, Mode: profile.ToolSetListed}
-	}
-	return mcpTools{sets: out, version: version}
+	return mcpTools{sets: sets, version: version}, release
 }
 
 // listMCPServers answers GET RouteMCPServers.

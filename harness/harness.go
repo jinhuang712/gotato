@@ -130,6 +130,7 @@ type Harness struct {
 	closed     map[string][]core.Segment
 	ended      map[string]chan struct{}
 	registered map[string]registeredProfile
+	mcpPins    map[string]*mcpRunPin
 	keySeen    bool
 	draining   bool
 	// signIns holds the last sign-in of each provider, signInSeq the number
@@ -185,6 +186,7 @@ func New(cfg Config) (*Harness, error) {
 		running:    map[string]models.RunID{},
 		ended:      map[string]chan struct{}{},
 		registered: map[string]registeredProfile{},
+		mcpPins:    map[string]*mcpRunPin{},
 		signIns:    map[string]contract.SignIn{},
 		signInSeq:  map[string]int{},
 		signInDone: map[string]int{},
@@ -206,7 +208,7 @@ func New(cfg Config) (*Harness, error) {
 	if err := h.openStore(); err != nil {
 		return nil, err
 	}
-	agent, err := h.ensureProfile(setup.Default.Model, setup.Default.Effort, h.currentMCP())
+	agent, err := h.ensureProfile(setup.Default.Model, setup.Default.Effort)
 	if err != nil {
 		return nil, err
 	}

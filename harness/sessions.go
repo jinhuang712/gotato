@@ -46,6 +46,13 @@ type facts struct {
 	forked bool
 	// files is the folder of the Session's kept files, when it is not its own.
 	files string
+	// frozenMCP holds the upfront active MCP tool specs frozen for the Session
+	// until compaction rebases them; mcpFrozen distinguishes an explicit empty
+	// freeze (0 MCP servers at Turn 1) from a Session that has not frozen yet.
+	frozenMCP      []frozenMCPTool
+	mcpFrozen      bool
+	mcpInStore     bool
+	frozenMCPDirty bool
 }
 
 // filesOf is the folder of the kept files of the Session id.
@@ -58,18 +65,36 @@ func (f facts) shownTitle() string { return orDefault(f.reported, f.title) }
 // its Runs.
 func factsOf(metadata map[string]string, runs int) facts {
 	model, effort := parseProfile(metadata[agentKey])
+	frozen, hasFrozen := parseFrozenMCP(metadata[contract.SessionMCPTools])
 	return facts{
-		ran:       runs > 0,
-		workspace: metadata[contract.SessionWorkspace],
-		title:     metadata[contract.SessionTitle],
-		parent:    metadata[contract.SessionParent],
-		model:     model,
-		effort:    effort,
-		byPerson:  metadata[contract.SessionTitleBy] == contract.TitleByPerson,
-		versions:  metadata[contract.SessionVersions],
-		forked:    metadata[contract.SessionForked] != "",
-		files:     metadata[contract.SessionFiles],
+		ran:        runs > 0,
+		workspace:  metadata[contract.SessionWorkspace],
+		title:      metadata[contract.SessionTitle],
+		parent:     metadata[contract.SessionParent],
+		model:      model,
+		effort:     effort,
+		byPerson:   metadata[contract.SessionTitleBy] == contract.TitleByPerson,
+		versions:   metadata[contract.SessionVersions],
+		forked:     metadata[contract.SessionForked] != "",
+		files:      metadata[contract.SessionFiles],
+		frozenMCP:  frozen,
+		mcpFrozen:  hasFrozen || runs > 0,
+		mcpInStore: hasFrozen,
 	}
+}
+
+func (f facts) pendingMetadata() map[string]string {
+	var update map[string]string
+	if f.reported != "" {
+		update = f.titleMetadata(f.reported)
+	}
+	if f.frozenMCPDirty {
+		if update == nil {
+			update = map[string]string{}
+		}
+		update[contract.SessionMCPTools] = marshalFrozenMCP(f.frozenMCP)
+	}
+	return update
 }
 
 // titleMetadata is the metadata that stores title: with who gave it, when
@@ -90,6 +115,12 @@ func (h *Harness) remember(id string, f facts) facts {
 		f.reported = old.reported
 		f.byPerson = f.byPerson || old.byPerson
 		f.ran = f.ran || old.ran
+		if old.frozenMCPDirty || (old.mcpFrozen && !f.mcpInStore) {
+			f.frozenMCP = slices.Clone(old.frozenMCP)
+			f.mcpFrozen = old.mcpFrozen
+			f.mcpInStore = old.mcpInStore
+			f.frozenMCPDirty = old.frozenMCPDirty
+		}
 	}
 	h.sessions[id] = &f
 	return f
@@ -237,7 +268,7 @@ func (h *Harness) createSession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	agent, err := h.ensureProfile(chosen.Model, chosen.Effort, h.currentMCP())
+	agent, err := h.ensureProfile(chosen.Model, chosen.Effort)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -300,8 +331,8 @@ func (h *Harness) storeTitle(id string) {
 	h.mu.Lock()
 	f, ok := h.sessions[id]
 	var update map[string]string
-	if ok && f.reported != "" {
-		update = f.titleMetadata(f.reported)
+	if ok {
+		update = f.pendingMetadata()
 	}
 	h.mu.Unlock()
 	if update == nil {
@@ -321,8 +352,8 @@ func (h *Harness) storeTitlesLeft(ctx context.Context) error {
 	h.mu.Lock()
 	left := map[string]map[string]string{}
 	for id, f := range h.sessions {
-		if f.reported != "" {
-			left[id] = f.titleMetadata(f.reported)
+		if update := f.pendingMetadata(); update != nil {
+			left[id] = update
 		}
 	}
 	h.mu.Unlock()
@@ -350,14 +381,21 @@ func (h *Harness) writeMetadata(id string, update map[string]string) error {
 	return nil
 }
 
-// stored notes that the title of wrote is the stored title of the Session.
+// stored notes that the title and frozen MCP specs of wrote are stored.
 func (h *Harness) stored(id string, wrote map[string]string) {
-	title := wrote[contract.SessionTitle]
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	f, ok := h.sessions[id]
+	if !ok {
+		return
+	}
+	if raw, has := wrote[contract.SessionMCPTools]; has && marshalFrozenMCP(f.frozenMCP) == raw {
+		f.frozenMCPDirty = false
+		f.mcpInStore = true
+	}
+	title, hasTitle := wrote[contract.SessionTitle]
 	// [DATA-LOSS] a write of the Agent's title that ends after the person renamed to the same title leaves the person's to store, with who gave it.
-	if !ok || f.reported != title || f.byPerson && wrote[contract.SessionTitleBy] != contract.TitleByPerson {
+	if !hasTitle || f.reported != title || f.byPerson && wrote[contract.SessionTitleBy] != contract.TitleByPerson {
 		return
 	}
 	f.title, f.reported = title, ""

@@ -21,6 +21,8 @@ const toolsSection = `<tools>
 - web_fetch: read a web page
 - update_session: say what the task is and where you are in it
 - load_skill: load the instructions of a skill listed below
+- mcp_search: list live MCP servers or inspect full schemas of MCP tools
+- call_tool: invoke an MCP tool by qualified name (server.tool) with JSON arguments
 </tools>`
 
 // rulesSection holds the harness's own rules.
