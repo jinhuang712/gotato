@@ -150,8 +150,8 @@ func TestLoadExpandsMCPConfig(t *testing.T) {
 			if tk.MCPConfig()[0] == '!' {
 				t.Error("modifying the returned MCP configuration changed the task")
 			}
-			if name == "shipped" && (len(tk.Counts) == 0 || tk.Counts[0].Tool != "search_tools") {
-				t.Errorf("ask-an-mcp-server first count = %+v, want tool=search_tools", tk.Counts)
+			if name == "shipped" && (len(tk.Counts) == 0 || tk.Counts[0].Tool != "mcp_search") {
+				t.Errorf("ask-an-mcp-server first count = %+v, want tool=mcp_search", tk.Counts)
 			}
 		})
 	}

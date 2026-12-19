@@ -56,12 +56,12 @@ Legacy guideline: `1`.
 
 A Session pins an immutable snapshot of its active rules, skills, and MCP servers when a Run starts and releases that pin only when the Run settles. Disk edits compute a diff, reuse unchanged MCP connections, swap the active snapshot atomically for subsequent Runs, and drain retired MCP clients once no active Run references the old snapshot. Users never invoke a reload command, and in-flight provider prompt caches stay intact from the first Turn to the last.
 
-It costs one Turn of latency when edits occur mid-Run, and changing prefixes between Runs still incurs cache rewrites on the next Run.
+Across Runs of an active Session, top-level `SystemInstructions` stays globally static and `request.Tools` stays frozen: mid-session edits to rules, skills, workspaces, or MCP servers append tail notices (`rules_changed`, `skill_changed`, `mcp_changed`, and `workspace_context` deltas) and route hot-reloaded MCP tools through `mcp_search` and `call_tool`, rebasing the prefix and frozen tool list only on compaction so warm provider prompt caches survive hot reloads with zero cache breaks.
 
-**Ask:** Can editing a file on disk alter an active Run's prefix or pull an MCP connection out from under a running tool call?
+**Ask:** Can editing a file on disk alter an active Run's prefix, mutate an uncompacted Session's tool list, or pull an MCP connection out from under a running tool call?
 
 - **Stance:** [2. Who manages memory, configuration, and lifecycle?](PHILOSOPHY.md#2-who-manages-memory-configuration-and-lifecycle)
-- **Decisions:** *Microservice-cluster harness with RCU registry and shared layers* RCU registry and snapshot draining.
+- **Decisions:** *Microservice-cluster harness with RCU registry and shared layers* RCU registry and snapshot draining; *Runtime context is strictly append-only and rebases prefix only on compaction* strictly append-only runtime context and compaction rebase.
 - **How it works:** [ARCHITECTURE.md](specs/ARCHITECTURE.md#rcu-hot-reload-state-model-and-crash-recovery).
 
 Legacy guideline: `2`.
