@@ -24,8 +24,11 @@ const (
 func (r ReadBack) findText(ctx context.Context, in readSegmentInput) (string, error) {
 	numbers := []int{in.Segment}
 	if in.Segment == 0 {
-		segments, _ := r.segments()
+		segments, listed := r.segments()
 		numbers = numbersOf(segments)
+		if listed && len(numbers) == 0 {
+			return "There are no closed segments in this conversation yet.", nil
+		}
 	}
 	var lines []string
 	gone := false

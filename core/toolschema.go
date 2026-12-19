@@ -50,13 +50,15 @@ func toolArguments(arguments []byte) []byte {
 // Enforced:
 //
 //	type                  object, array, string, boolean, number, integer, null
+//	enum                  value must match one of the declared entries
 //	properties            recursive validation of declared members
 //	required              declared member must be present
 //	additionalProperties  false rejects undeclared members
+//	items                 recursive validation of each array element
 //
-// Carried to the Model but not enforced by Core: description, enum, format,
-// items, and every other keyword. An unknown keyword is ignored rather than
-// rejected, so a richer provider Schema still passes through unchanged.
+// Carried to the Model but not enforced by Core: description, format, and
+// every other keyword. An unknown keyword is ignored rather than rejected, so
+// a richer provider Schema still passes through unchanged.
 func validateToolSchema(schema, arguments []byte) error {
 	if len(schema) == 0 {
 		return nil
@@ -80,6 +82,9 @@ func validateSchemaValue(schema map[string]any, value any, path string) error {
 		return err
 	}
 	if err := checkSchemaRequired(schema, value, path); err != nil {
+		return err
+	}
+	if err := checkSchemaItems(schema, value, path); err != nil {
 		return err
 	}
 	properties, _ := schema["properties"].(map[string]any)
@@ -122,6 +127,24 @@ func checkSchemaRequired(schema map[string]any, value any, path string) error {
 			if _, exists := object[name]; !exists {
 				return fmt.Errorf("%s.%s is required", path, name)
 			}
+		}
+	}
+	return nil
+}
+
+// checkSchemaItems validates each array element against the declared items Schema.
+func checkSchemaItems(schema map[string]any, value any, path string) error {
+	itemSchema, ok := schema["items"].(map[string]any)
+	if !ok {
+		return nil
+	}
+	items, ok := value.([]any)
+	if !ok {
+		return nil
+	}
+	for i, item := range items {
+		if err := validateSchemaValue(itemSchema, item, fmt.Sprintf("%s[%d]", path, i)); err != nil {
+			return err
 		}
 	}
 	return nil

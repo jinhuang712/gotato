@@ -48,15 +48,23 @@ func toolOf(t *testing.T, f *fixture, rcd *record.Record, page int) models.Tool 
 	return nil
 }
 
-// The model gets read_result from the start and read_segment once the Session
-// has a Segment, not before. Both tools declare read, so every Effect cap keeps
-// them.
-func TestReadSegmentIsOfferedOnceASessionHasASegment(t *testing.T) {
+// The model gets both read_result and read_segment from the start so the tool
+// list does not change on the first compaction and break the prompt cache.
+// Calling read_segment before any Segment exists returns a clear message.
+func TestReadSegmentIsOfferedFromTheStart(t *testing.T) {
 	f := newFixture(t)
 	threeRuns(f)
 	source := readBackOf(f.rec, f.store, 0)
-	if got := offered(source); len(got) != 1 || got[0].Spec().ID != "read_result" || got[0].Spec().Effect != models.ToolEffectRead {
-		t.Fatalf("%d tools before any Segment, want read_result alone", len(got))
+	before := offered(source)
+	if len(before) != 2 || before[0].Spec().ID != "read_result" || before[0].Spec().Effect != models.ToolEffectRead ||
+		before[1].Spec().ID != "read_segment" || before[1].Spec().Effect != models.ToolEffectRead {
+		t.Fatalf("before any Segment: tools = %+v, want read_result and read_segment with effect read", before)
+	}
+	if _, err := readSegment(t, before[1], `{"segment":1}`); err == nil || !strings.Contains(err.Error(), "no closed segments") {
+		t.Fatalf("read_segment(1) before any Segment: err = %v, want no closed segments error", err)
+	}
+	if got, err := readSegment(t, before[1], `{"find":"batch"}`); err != nil || !strings.Contains(got, "no closed segments") {
+		t.Fatalf("read_segment(find) before any Segment: got = %q, err = %v", got, err)
 	}
 	mustCompact(t, f.rec, compaction.Compactor{}, compaction.CompactConfig{})
 	tools := offered(source)

@@ -172,8 +172,8 @@ func TestATaskSpecNarrowsTheSession(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		last, _ := model.LastRequest()
-		// read_result comes with any Tool, and is the Runner's.
-		got := slices.DeleteFunc(requestTools(last), func(id string) bool { return id == "read_result" })
+		// read_result and read_segment come with any Tool, and are the Runner's.
+		got := slices.DeleteFunc(requestTools(last), func(id string) bool { return id == "read_result" || id == "read_segment" })
 		if strings.Join(got, ",") != strings.Join(c.want, ",") {
 			t.Errorf("%s: tools %v, want %v", name, got, c.want)
 		}

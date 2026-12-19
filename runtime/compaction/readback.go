@@ -50,20 +50,14 @@ func (r ReadBack) PageBytes() int {
 	return max(r.PageSize, minPageBytes)
 }
 
-// Tools implements core.ToolSource. It always offers read_result, so the
-// tool list does not change on the Turn a Tool Result is first spilled, and
-// read_segment once the Context holds a Segment, which Originals says by also
-// listing them (Segments() []core.Segment, as OriginalsOf does). An
-// Originals that does not list them gets read_segment from the start.
+// Tools implements core.ToolSource. It always offers read_result and
+// read_segment from the start, so the tool list does not change on the first
+// spill or the first compaction and the provider's prompt cache stays intact.
 func (r ReadBack) Tools(context.Context) ([]models.Tool, error) {
 	if r.Originals == nil {
 		return nil, models.ErrorOf(models.CodeInvalidArgument, "compaction: ReadBack has no Originals")
 	}
-	tools := []models.Tool{r.resultTool()}
-	if segments, listed := r.segments(); !listed || len(segments) > 0 {
-		tools = append(tools, r.segmentTool())
-	}
-	return tools, nil
+	return []models.Tool{r.resultTool(), r.segmentTool()}, nil
 }
 
 // segments lists the Segments of the Context when Originals can.

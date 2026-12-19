@@ -90,7 +90,7 @@ func TestAnAgentOwnsItsInstructionAndAStoredSettingIsIgnored(t *testing.T) {
 	if instructionOf(request) != "spec instruction" || result.Compacted {
 		t.Fatalf("instruction = %q, compacted = %v: a stored setting must not reach the Session", instructionOf(request), result.Compacted)
 	}
-	if len(request.Tools) != 2 || request.Tools[0].ID != testkit.DemoToolID || request.Tools[1].ID != "read_result" {
+	if len(request.Tools) != 3 || request.Tools[0].ID != testkit.DemoToolID || request.Tools[1].ID != "read_result" || request.Tools[2].ID != "read_segment" {
 		t.Fatalf("tools = %+v", request.Tools)
 	}
 	for _, message := range request.Messages {

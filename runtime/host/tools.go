@@ -41,11 +41,10 @@ func (r *Runner) readBack(spec profile.AgentProfile, rec *record.Record) core.Re
 	}
 }
 
-// agentReadBack offers read_result only to a Session whose Agent has a tool,
-// its own, a ToolSource's or a ToolSet's, so the tool list does not change on
-// the Turn a result is first spilled and an Agent with no tool has none. It
-// also offers it whenever read_segment is: a Segment's refs to its messages
-// and results are read with it.
+// agentReadBack offers read_result and read_segment from the start to a Session
+// whose Agent has a tool, its own, a ToolSource's or a ToolSet's, so the tool
+// list does not change on the first spill or the first compaction. An Agent
+// with no tools gets them once a Segment exists.
 type agentReadBack struct {
 	compaction.ReadBack
 	hasTools bool
@@ -53,11 +52,15 @@ type agentReadBack struct {
 
 // Tools implements core.ToolSource.
 func (a agentReadBack) Tools(ctx context.Context) ([]models.Tool, error) {
-	tools, err := a.ReadBack.Tools(ctx)
-	if err != nil || len(tools) > 1 || a.hasTools {
-		return tools, err
+	if !a.hasTools && !a.hasSegments() {
+		return nil, nil
 	}
-	return nil, nil
+	return a.ReadBack.Tools(ctx)
+}
+
+func (a agentReadBack) hasSegments() bool {
+	lister, ok := a.Originals.(interface{ Segments() []core.Segment })
+	return ok && len(lister.Segments()) > 0
 }
 
 func (t *sessionTools) Tools(ctx context.Context) ([]models.Tool, error) {

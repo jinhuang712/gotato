@@ -148,6 +148,9 @@ func (r ReadBack) findRef(segment int) (*segmentRef, error) {
 	for i, at := range refs {
 		numbers[i] = at.number
 	}
+	if len(numbers) == 0 {
+		return nil, readErrorf("there are no closed segments in this conversation yet")
+	}
 	if standsFor, ok := merged[segment]; ok {
 		return nil, readErrorf("segment %d is the merge of segments %s; read one of them by its own number", segment, rangeLabel(standsFor))
 	}

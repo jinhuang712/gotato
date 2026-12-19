@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/core/ref"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	itext "github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/internal/workload"
@@ -202,7 +201,7 @@ func TestRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 					extends = bytes.Equal(jsonOf(t, core.ForModel(prev.Messages[i:i+1])), jsonOf(t, core.ForModel(next.Messages[i:i+1])))
 				}
 				if extends {
-					if !bytes.Equal(jsonOf(t, prev.Tools), jsonOf(t, next.Tools)) && !isReadSegmentAdded(prev.Tools, next.Tools) {
+					if !bytes.Equal(jsonOf(t, prev.Tools), jsonOf(t, next.Tools)) {
 						t.Errorf("%s: Tools changed with no compaction", pair)
 					}
 					continue
@@ -236,25 +235,6 @@ func TestRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 			t.Logf("%d request pairs, %d of them across a compaction (%d across a merge)", len(requests)-1, breaks, mergedBreaks)
 		})
 	}
-}
-
-// isReadSegmentAdded says next is prev with read_segment added.
-func isReadSegmentAdded(prev, next []models.ToolSpec) bool {
-	if len(next) != len(prev)+1 {
-		return false
-	}
-	rest := make([]models.ToolSpec, 0, len(prev))
-	for _, spec := range next {
-		if spec.ID != ref.ReadSegment {
-			rest = append(rest, spec)
-		}
-	}
-	return bytes.Equal(jsonOf2(rest), jsonOf2(prev))
-}
-
-func jsonOf2(v any) []byte {
-	b, _ := json.Marshal(v)
-	return b
 }
 
 // TestSameRecordSameRequestAcrossCompactions checks GOALS.md O2 where the
@@ -551,11 +531,6 @@ func classifyPair(t *testing.T, prev, next models.ModelRequest, segments map[str
 	return pairKind{kind: "merge", before: len(before), after: len(after), kept: kept}
 }
 
-// withoutReadSegment is the tool list less the read_segment tool.
-func withoutReadSegment(tools []string) []string {
-	return slices.DeleteFunc(slices.Clone(tools), func(tool string) bool { return strings.Contains(tool, `"name":"`+ref.ReadSegment+`"`) })
-}
-
 // TestWireRequestOnlyGrowsAtItsEndAcrossCompactions checks GOALS.md O3 on
 // the model bridge's bytes where the Session compacts and merges. The long_session
 // task is played as in TestRequestOnlyGrowsAtItsEndAcrossCompactions, with and
@@ -564,7 +539,7 @@ func withoutReadSegment(tools []string) []string {
 //
 //   - the cache key and every option keep their bytes, and the instruction
 //     keeps its own, apart from the closing sentence about the tags;
-//   - the tool list keeps its bytes, or gains read_segment and nothing else;
+//   - the tool list keeps its bytes, including across the first compaction;
 //   - with no compaction between them, the earlier request's elements come first
 //     in the later one, byte for byte, cache marks aside;
 //   - across a compaction that closed a Segment, the elements of the Segments
@@ -676,8 +651,8 @@ func (w wirePair) checkInstruction(t *testing.T) {
 func (w wirePair) checkTools(t *testing.T) {
 	t.Helper()
 	pair, prev, next := w.name, w.prev, w.next
-	if !slices.Equal(prev.tools, next.tools) && !slices.Equal(prev.tools, withoutReadSegment(next.tools)) {
-		t.Errorf("%s: the tool list changed beyond read_segment joining it\nbefore: %v\n after: %v", pair, prev.tools, next.tools)
+	if !slices.Equal(prev.tools, next.tools) {
+		t.Errorf("%s: the tool list changed\nbefore: %v\n after: %v", pair, prev.tools, next.tools)
 	}
 	if len(next.tools) > 0 && w.enc.api == apiAnthropic && len(next.toolMarks) != 1 {
 		t.Errorf("%s: %d cache marks on the tools", pair, len(next.toolMarks))

@@ -276,10 +276,10 @@ func inspectJSON(t *testing.T, runner *host.Runner, id string) (string, []string
 	return string(encoded), toolIDsOf(report.Request)
 }
 
-// The model gets read_segment once the Session has a Segment, reads the
-// Segment back through the Runner, and every instance that loads the Session,
-// from a Checkpoint or between two, offers the same Tools and
-// builds the same request.
+// The model gets read_segment from the first Turn when the Agent has tools so
+// the tool list stays unchanged across the first compaction, reads the Segment
+// back through the Runner, and every instance that loads the Session, from a
+// Checkpoint or between two, offers the same Tools and builds the same request.
 func TestReadSegmentIsOfferedAndEveryInstanceOffersTheSameTools(t *testing.T) {
 	ctx := context.Background()
 	st := memStore()
@@ -298,8 +298,9 @@ func TestReadSegmentIsOfferedAndEveryInstanceOffersTheSameTools(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := first.SessionID
-	if _, tools := inspectJSON(t, runner, id); slices.Contains(tools, "read_segment") {
-		t.Fatalf("read_segment before any Segment: %v", tools)
+	_, beforeTools := inspectJSON(t, runner, id)
+	if !slices.Contains(beforeTools, "read_segment") {
+		t.Fatalf("read_segment missing before first compaction: %v", beforeTools)
 	}
 	if _, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "again"}); err != nil {
 		t.Fatal(err)
@@ -309,6 +310,9 @@ func TestReadSegmentIsOfferedAndEveryInstanceOffersTheSameTools(t *testing.T) {
 		t.Fatalf("compact = %+v, %v", closed, err)
 	}
 	_, tools := inspectJSON(t, runner, id)
+	if !slices.Equal(beforeTools, tools) {
+		t.Fatalf("tools changed across first compaction: before %v, after %v", beforeTools, tools)
+	}
 	if !slices.Contains(tools, "read_segment") || !slices.Contains(tools, "files.read") {
 		t.Fatalf("tools after the first Segment = %v, want read_segment and the tool the Segment called", tools)
 	}

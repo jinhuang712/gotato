@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -137,10 +138,8 @@ func TestContextCompactMergesTheOldestSegmentsPastTheDefaultBudget(t *testing.T)
 		}
 		return ids
 	}
-	for _, tool := range toolIDs() {
-		if tool == "read_segment" {
-			t.Fatal("read_segment is offered before any Segment")
-		}
+	if !slices.Contains(toolIDs(), "read_segment") {
+		t.Fatal("read_segment is not offered from the start")
 	}
 
 	type answer struct {
