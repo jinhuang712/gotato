@@ -64,7 +64,7 @@ func TestBashCutsLongOutput(t *testing.T) {
 	}
 }
 
-// An output of wide lines keeps 8 KiB of whole lines from its start and from
+// An output of wide lines keeps up to 2 KiB of whole lines from its start and from
 // its end.
 func TestBashCutsWideOutput(t *testing.T) {
 	s, _ := newTestSandbox(t)
@@ -73,14 +73,14 @@ func TestBashCutsWideOutput(t *testing.T) {
 	note, _ := cutNote(t, text)
 	first, last, _ := strings.Cut(text, note+"\n")
 	for name, part := range map[string]string{"start": first, "end": last} {
-		if len(part) != 8100 || !strings.HasSuffix(part, "\n") {
-			t.Fatalf("the %s holds %d bytes, want 81 whole lines of 100", name, len(part))
+		if len(part) != 2000 || !strings.HasSuffix(part, "\n") {
+			t.Fatalf("the %s holds %d bytes, want 20 whole lines of 100", name, len(part))
 		}
 	}
 	if !strings.HasPrefix(first, strings.Repeat("0", 98)+"1\n") || !strings.HasSuffix(last, "1000\n") {
 		t.Fatalf("the cut does not keep the first and the last line")
 	}
-	if want := "[Output cut here: lines 82 to 919 of 1000, 83800 of 100000 bytes. Read them with read, offset=82 and limit=838. All of it: "; !strings.HasPrefix(note, want) {
+	if want := "[Output cut here: lines 21 to 980 of 1000, 96000 of 100000 bytes. Read them with read, offset=21 and limit=960. All of it: "; !strings.HasPrefix(note, want) {
 		t.Fatalf("note = %q, want it to start with %q", note, want)
 	}
 	if len(text) > maxOutputBytes+len(note)+1 {

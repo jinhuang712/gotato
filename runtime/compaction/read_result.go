@@ -14,8 +14,8 @@ import (
 
 // readResultInput is the input of read_result.
 type readResultInput struct {
-	Ref  string `json:"ref" description:"a ref from the conversation: calls:3.2 for the tool calls made at one place of a segment; result:call_9a2 for one of them, or for a result that was cut; msg:<id> for a message"`
-	Page int    `json:"page,omitempty" description:"the page to read, from 1; a long result is read page by page"`
+	Ref  string `json:"ref" description:"Copy a ref from the conversation, e.g. calls:3.2, result:call_9a2 or msg:m12"`
+	Page int    `json:"page,omitempty" description:"Page number, starting at 1"`
 }
 
 // resultTool returns the read_result tool. It reads the full text of a Tool
@@ -30,8 +30,7 @@ type readResultInput struct {
 // goes into a request.
 func (r ReadBack) resultTool() models.Tool {
 	tool, err := models.NewFuncTool(ref.ReadResult,
-		"Returns what a ref in this conversation stands for, page by page: calls:3.2 lists the tool calls a segment left out, each with the ref of its result; "+
-			"result:call_9a2 returns one tool result, with its call when a segment left it out; msg:m12 returns one message whole.",
+		"Read a message or tool result by ref. A calls ref lists the omitted calls and their result refs.",
 		r.readResult)
 	if err != nil {
 		panic(err)

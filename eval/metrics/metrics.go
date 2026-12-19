@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/jinhuang712/gotato/eval/task"
 	"github.com/jinhuang712/gotato/eval/trace"
@@ -34,8 +35,8 @@ type Result struct {
 	// ToolErrors counts the tool calls that did not end as ok, refused ones
 	// included.
 	ToolErrors int `json:"tool_errors"`
-	// RecoveredErrors counts the ToolErrors after which a later call of the
-	// same tool ended as ok.
+	// RecoveredErrors counts the ToolErrors followed by a successful call
+	// of the same tool in a later model reply when requests are known.
 	RecoveredErrors int `json:"recovered_errors"`
 	// Rereads counts the reads of what the Context already holds; see
 	// Rereads.
@@ -210,30 +211,53 @@ func forget(seen map[fileArgs]bool, path string) {
 	}
 }
 
-// ToolErrors is the count of calls that ended with a status other than ok,
-// and of those, the count after which a later call of the same tool ended as
-// ok. A call that never ended (no status) is neither.
+// ToolErrors counts failed calls and those followed by a success of the
+// same tool in a later model reply. Without request numbers only call order
+// is known. Calls through call_tool still require a matching destination.
 func ToolErrors(calls []trace.Call) (errs, recovered int) {
-	for i, c := range calls {
-		if c.Status == "" || c.Status == trace.StatusOK {
+	type success struct {
+		request   int
+		unindexed bool
+	}
+	later := map[toolTarget]success{}
+	for _, c := range slices.Backward(calls) {
+		target, known := targetOf(c)
+		s := later[target]
+		switch {
+		case c.Status == "":
 			continue
-		}
-		errs++
-		if laterOK(calls[i+1:], c.Tool) {
-			recovered++
+		case c.Status != trace.StatusOK:
+			errs++
+			if s.unindexed || s.request > c.Request {
+				recovered++
+			}
+		case known:
+			s.request = max(s.request, c.Request)
+			s.unindexed = s.unindexed || c.Request == 0
+			later[target] = s
 		}
 	}
 	return errs, recovered
 }
 
-// laterOK reports whether a call of tool among calls ended as ok.
-func laterOK(calls []trace.Call, tool string) bool {
-	for _, c := range calls {
-		if c.Tool == tool && c.Status == trace.StatusOK {
-			return true
-		}
+type toolTarget struct {
+	name, destination string
+}
+
+func targetOf(c trace.Call) (toolTarget, bool) {
+	key := toolTarget{name: c.Tool}
+	if c.Tool != "call_tool" {
+		return key, true
 	}
-	return false
+	// [CONTRACT] a stripped call has no arguments to identify the MCP tool.
+	var args struct {
+		Tool string `json:"tool"`
+	}
+	if json.Unmarshal([]byte(c.Arguments), &args) != nil {
+		return key, false
+	}
+	key.destination = strings.TrimSpace(args.Tool)
+	return key, key.destination != ""
 }
 
 // CacheHitRate is the cache-read tokens over the input tokens, summed over

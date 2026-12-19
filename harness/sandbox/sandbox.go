@@ -115,16 +115,13 @@ func (s *Sandbox) Tools() []models.Tool {
 
 // The descriptions the model reads.
 const (
-	readDescription = "Reads a text file and returns its lines as they are. It returns at most 2,000 lines or 30 KiB; " +
-		"when lines remain it ends with a line that gives the offset to read on from."
+	readDescription  = "Reads text by line, up to 2,000 lines or 30 KiB. If the requested range continues, use the next offset and limit shown."
 	writeDescription = "Creates a file, or replaces its whole content, creating missing directories; with append, " +
 		"adds content at the end of the file instead. To change part of a file, use edit."
 	editDescription = "Replaces one exact piece of text in a file: old_text must match the file exactly and be " +
 		"found once, or set replace_all to replace every place it is found. For several changes, make several calls."
-	bashDescription = "Runs a shell command in the workspace and returns its output, stdout and stderr together. " +
-		"It stops the command after timeout seconds (120 by default, at most 3,600). Of an output past 2,000 lines " +
-		"or 16 KiB it returns the start and the end, around a line that says which lines it left out, how to read just " +
-		"those, and names the file that holds the whole output; use background for a command that keeps running. " +
+	bashDescription = "Runs a shell command in the workspace. Timeout is 120 seconds by default, at most 3,600. Use background for long-running commands. " +
+		"Output over 16 KiB or 2,000 lines shows the start and end. Search the saved log for details instead of rerunning the command. " +
 		"$" + contract.ScratchpadEnv + " is your Scratchpad."
 )
 

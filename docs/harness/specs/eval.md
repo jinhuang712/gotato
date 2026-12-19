@@ -45,8 +45,8 @@ An adapter runs one agent as a command in the trial's folder and turns its outpu
 ```text
 trace
 ├── requests   each: its prompt, input, output, cache-read and cache-write tokens, bytes of the Tool Results since the last, time to the first token, duration, its parts
-├── calls      each: tool, arguments, status, whether it ran, bytes of the result, duration
-├── marks      a compaction, with the Segments it merged and the request that wrote its Recap, a compaction that failed, with its cause and what the agent said of it, or a Tool Result over one page, and the request it came before
+├── calls      originating request, tool, arguments, committed status, execution status if different, whether it ran, result bytes and duration
+├── marks      compaction trigger, estimated message tokens before and after, merge count, Recap usage or error code, failed attempts and large results
 ├── final      the last text, and how the Run ended
 ├── process    wall seconds, peak resident memory
 └── env        date, machine, the commit the agent was built from, variant, agent, model, effort, the rates used, the most trials that ran at once beside it
@@ -84,6 +84,10 @@ The table lists the 40 metrics by dimension. A metric is always written with its
 ## Metrics
 
 The table groups the 40 metrics by what each needs, which is also the order they are built in.
+
+A call's status is what reached the model. If execution succeeded but the result was too large to keep, the trace keeps both outcomes. A recovered error needs a successful call of the same tool in a later model reply. Calls in the same reply cannot respond to one another. This is evidence of later success, not proof of a retry of the same operation. For `call_tool`, recovery requires the same known MCP destination even on older records. The metric is computed before stripping arguments. Without request indices it uses call order.
+
+Two readings in `report` and `diff` come directly from the saved trace. `tool_result_bytes` adds the new result bytes that reached each request once, including images. It differs from the estimated share of prompt growth. `compaction_tokens_removed` sums the estimated message tokens before each close or merge minus those after it. A larger replacement contributes a negative value. An attempt that never committed contributes nothing. Missing data leaves the reading absent. The Recap can fail while a Segment still closes, in which case the mark includes `recap_error`.
 
 | Needs | Metrics | Built |
 |---|---|---|

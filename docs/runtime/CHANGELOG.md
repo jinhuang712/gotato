@@ -53,6 +53,8 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 <a id="runtime-changelog-compaction"></a>
 ### Compaction
 
+- Changed: Shorter descriptions of `read_result` and `read_segment` reduce the tool definitions sent on every request. The tools keep their arguments, paging and reference formats.
+
 - Added: `core.Compaction.RecapErrorText` (`recap_error_text`, `omitempty`) keeps the failure's public message beside `Compaction.RecapError` when a Segment closes without a Recap, so a provider refusal is preserved in Checkpoints and history without changing existing error codes.
 - Added: `core.CompactionFailed.Error` is the failure's text, as `RunEnded.Error` is a Run's, such as what a provider answered when it refused the request that wrote the Recap; the Event carried only its code, so the reason was lost.
 - Fixed: The request that writes the Recap of a merge carries the Session's cache key, in the new `MergeRequest.CacheKey`, where it carried none, so a provider that routes a conversation by it, such as OpenCode Go, refused every merge and the Segments never merged.

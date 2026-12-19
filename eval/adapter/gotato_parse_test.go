@@ -262,7 +262,7 @@ func TestAFailedCompactionGivesAMarkWithWhy(t *testing.T) {
 	if len(marks) != 2 {
 		t.Fatalf("marks = %+v", marks)
 	}
-	if m := marks[0]; m.Kind != trace.MarkCompactionFailed || m.Cause != "model_failure" || m.Error != refused || m.Recap == nil || *m.Recap.InputTokens != 10 {
+	if m := marks[0]; m.Kind != trace.MarkCompactionFailed || m.Why != string(core.CompactionWhyPastBudget) || m.Cause != "model_failure" || m.Error != refused || m.Recap == nil || *m.Recap.InputTokens != 10 {
 		t.Errorf("the failed compaction's mark = %+v", m)
 	}
 	if m := marks[1]; m.Kind != trace.MarkCompactionFailed || m.Cause != "canceled" || m.Error != "" || m.Recap != nil {
@@ -289,10 +289,10 @@ func TestCompactionMarksCarryDurations(t *testing.T) {
 	if marks[0].DurationMS == nil || *marks[0].DurationMS != 12800 || marks[0].RecapDurationMS == nil || *marks[0].RecapDurationMS != 12400 {
 		t.Errorf("mark 0 = %+v", marks[0])
 	}
-	if marks[1].DurationMS == nil || *marks[1].DurationMS != 2000 || marks[1].RecapDurationMS != nil {
+	if marks[1].Why != string(core.CompactionWhyOnDemand) || marks[1].DurationMS == nil || *marks[1].DurationMS != 2000 || marks[1].RecapDurationMS != nil {
 		t.Errorf("mark 1 = %+v", marks[1])
 	}
-	if marks[2].DurationMS == nil || *marks[2].DurationMS != 950 {
+	if marks[2].Why != string(core.CompactionWhyPastBudget) || marks[2].DurationMS == nil || *marks[2].DurationMS != 950 {
 		t.Errorf("mark 2 = %+v", marks[2])
 	}
 }
@@ -333,5 +333,31 @@ func TestImageAndFileToolResultBytesAreCounted(t *testing.T) {
 	}
 	if len(tr.Requests) != 2 || tr.Requests[1].ToolResultBytes == nil || *tr.Requests[1].ToolResultBytes != want {
 		t.Fatalf("request 2 tool_result_bytes = %+v, want %d", tr.Requests, want)
+	}
+}
+
+// The tool ran, but the result committed for the next request is a failure.
+func TestCommittedFailureOverridesSuccessfulExecution(t *testing.T) {
+	tr := parseGotato([]core.Event{
+		core.ToolEnded{CallID: "big", ToolID: "read", Status: models.ToolResultStatusOK, Executed: true},
+		core.ToolResultCommitted{CallID: "big", Status: models.ToolResultStatusFailed, Message: models.Message{
+			ToolResult: &models.ToolResult{CallID: "big", Status: models.ToolResultStatusFailed, Executed: true},
+		}},
+	})
+	if got := tr.Calls[0]; got.Status != trace.StatusFailed || got.ExecutionStatus != trace.StatusOK || got.Refused() {
+		t.Errorf("committed failure counted incorrectly: %+v", got)
+	}
+}
+
+// A closed Segment can have no model Recap. This is distinct from a
+// compaction that failed and left the Context unchanged.
+func TestTraceKeepsCompactionEstimatesAndRecapFailure(t *testing.T) {
+	marks := parseGotato([]core.Event{
+		core.CompactionEnded{Why: core.CompactionWhyPastSoftCeiling, Compaction: &core.Compaction{
+			TokensBefore: 16725, TokensAfter: 3210, Recap: "none", RecapError: "empty_recap",
+		}},
+	}).Marks
+	if m := marks[0]; m.Kind != trace.MarkCompaction || m.Why != string(core.CompactionWhyPastSoftCeiling) || m.TokensBefore != 16725 || m.TokensAfter != 3210 || m.RecapError != "empty_recap" {
+		t.Errorf("incomplete compaction mark: %+v", m)
 	}
 }

@@ -2,6 +2,7 @@ package adapter
 
 import (
 	"bufio"
+	"cmp"
 	"fmt"
 	"os"
 	"time"
@@ -88,9 +89,8 @@ type parser struct {
 	// parts is the parts of the request about to be sent, from its
 	// context_built.
 	parts []trace.Part
-	// compactionStart is the time of the open compaction_started Event, used
-	// as a fallback when an older Record lacks ElapsedMS.
-	compactionStart time.Time
+	// The start supplies timing and the trigger if the terminal Event omits them.
+	compactionStart core.CompactionStarted
 }
 
 // event takes one Event.
@@ -99,7 +99,7 @@ func (p *parser) event(event core.Event) {
 	case core.RunStarted:
 		p.run(e.RunID)
 	case core.CompactionStarted:
-		p.compactionStart = e.Time
+		p.compactionStart = e
 	case core.CompactionEnded:
 		p.mark(p.compactionMark(e))
 	case core.CompactionFailed:
@@ -127,10 +127,12 @@ func (p *parser) event(event core.Event) {
 // durations, and the request that wrote its Recap.
 func (p *parser) compactionMark(e core.CompactionEnded) trace.Mark {
 	started := p.compactionStart
-	p.compactionStart = time.Time{}
-	m := trace.Mark{Kind: trace.MarkCompaction}
+	p.compactionStart = core.CompactionStarted{}
+	m := trace.Mark{Kind: trace.MarkCompaction, Why: string(cmp.Or(e.Why, started.Why))}
 	c := e.Compaction
 	if c != nil {
+		m.TokensBefore, m.TokensAfter = c.TokensBefore, c.TokensAfter
+		m.RecapError = c.RecapError
 		m.Merged = len(c.Merged)
 		m.Recap = recapRequest(c.RecapUsage)
 		if c.ElapsedMS > 0 {
@@ -142,21 +144,21 @@ func (p *parser) compactionMark(e core.CompactionEnded) trace.Mark {
 			m.RecapDurationMS = &ms
 		}
 	}
-	if m.DurationMS == nil && !started.IsZero() && !e.Time.Before(started) {
-		m.DurationMS = millisBetween(started, e.Time)
+	if m.DurationMS == nil && !started.Time.IsZero() && !e.Time.Before(started.Time) {
+		m.DurationMS = millisBetween(started.Time, e.Time)
 	}
 	return m
 }
 
 func (p *parser) compactionFailedMark(e core.CompactionFailed) trace.Mark {
 	started := p.compactionStart
-	p.compactionStart = time.Time{}
-	m := trace.Mark{Kind: trace.MarkCompactionFailed, Cause: string(e.Cause), Error: e.Error, Recap: recapRequest(e.RecapUsage)}
+	p.compactionStart = core.CompactionStarted{}
+	m := trace.Mark{Kind: trace.MarkCompactionFailed, Why: string(cmp.Or(e.Why, started.Why)), Cause: string(e.Cause), Error: e.Error, Recap: recapRequest(e.RecapUsage)}
 	if e.ElapsedMS > 0 {
 		ms := e.ElapsedMS
 		m.DurationMS = &ms
-	} else if !started.IsZero() && !e.Time.Before(started) {
-		m.DurationMS = millisBetween(started, e.Time)
+	} else if !started.Time.IsZero() && !e.Time.Before(started.Time) {
+		m.DurationMS = millisBetween(started.Time, e.Time)
 	}
 	return m
 }
@@ -209,7 +211,7 @@ func (p *parser) reply(h core.Header, m models.Message) {
 	for _, c := range m.ToolCalls {
 		p.calls[c.ID] = len(p.tr.Calls)
 		p.tr.Calls = append(p.tr.Calls, trace.Call{
-			ID: string(c.ID), Tool: c.ToolID, Turn: int(h.Turn),
+			ID: string(c.ID), Tool: c.ToolID, Turn: int(h.Turn), Request: len(p.tr.Requests),
 			Arguments: string(c.Arguments), ArgumentBytes: len(c.Arguments),
 		})
 	}
@@ -254,8 +256,12 @@ func (p *parser) toolEnded(e core.ToolEnded) {
 // reads back.
 func (p *parser) toolResult(e core.ToolResultCommitted) {
 	c := p.call(e.CallID, "", e.Turn)
-	if c.Status == "" {
-		c.Status = string(e.Status)
+	// [CONTRACT] a tool can run successfully but commit a failed result when its output is too large.
+	if status := string(e.Status); status != "" && status != c.Status {
+		c.ExecutionStatus, c.Status = c.Status, status
+		if r := e.Message.ToolResult; r != nil {
+			c.Code = string(r.Code)
+		}
 	}
 	n := resultBytes(e.Message)
 	c.ResultBytes = &n

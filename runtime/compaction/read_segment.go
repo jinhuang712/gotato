@@ -25,9 +25,9 @@ const wholeArgsChars = 1 << 30
 
 // readSegmentInput is the input of read_segment.
 type readSegmentInput struct {
-	Segment int    `json:"segment,omitempty" description:"the number of the segment, as in <segment n=\"3\">; for a merged segment such as n=\"1-3\", the number of one of the segments it merged. With find, leave it out to search them all"`
-	Find    string `json:"find,omitempty" description:"a text to look for, in any case; returns the lines that hold it, each with the ref of its message or tool result"`
-	Page    int    `json:"page,omitempty" description:"the page to read, from 1; a long segment is read page by page"`
+	Segment int    `json:"segment,omitempty" description:"Original segment number, e.g. 2 within 1-3. Omit with find to search all segments."`
+	Find    string `json:"find,omitempty" description:"Case-insensitive text to find. Returns matching lines with refs."`
+	Page    int    `json:"page,omitempty" description:"Page number, starting at 1"`
 }
 
 // segmentTool returns the read_segment tool. It reads a Segment's Messages
@@ -45,8 +45,7 @@ type readSegmentInput struct {
 // longer holds the Messages (the team pruned it), the result says so.
 func (r ReadBack) segmentTool() models.Tool {
 	tool, err := models.NewFuncTool(ref.ReadSegment,
-		"Returns the messages of a segment of this conversation word for word, tool calls and tool results included, as they were before the segment was closed or merged. "+
-			"With find it searches the segments instead. Use it when the conversation leaves out a detail you need, such as a number a tool returned.",
+		"Read or search original messages, tool calls and results from a compacted segment, even after a merge.",
 		r.readSegment)
 	if err != nil {
 		panic(err)

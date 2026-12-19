@@ -69,7 +69,7 @@ func TestOutputCutsInsideOneLongLine(t *testing.T) {
 	if !utf8.ValidString(first) || !utf8.ValidString(last) {
 		t.Fatalf("a rune was cut: start valid %v, end valid %v", utf8.ValidString(first), utf8.ValidString(last))
 	}
-	if !strings.HasPrefix(first, "xé") || !strings.HasSuffix(last, "é\n") || len(first) > outputPartBytes || len(last) > outputPartBytes {
+	if !strings.HasPrefix(first, "xé") || !strings.HasSuffix(last, "é\n") || len(first) > savedPreviewBytes || len(last) > savedPreviewBytes {
 		t.Fatalf("the cut keeps %d and %d bytes", len(first), len(last))
 	}
 	total := 2*maxOutputBytes + 2
@@ -205,5 +205,35 @@ func TestOutputPrunesOldestSavedFilesPastSessionBudget(t *testing.T) {
 		if _, err := os.Stat(kept); err != nil {
 			t.Errorf("expected %s to remain: %v", kept, err)
 		}
+	}
+}
+
+// A partial or failed save must not send the model to a missing middle.
+func TestOutputWithNoCompleteFileKeepsTheLongerPreview(t *testing.T) {
+	for _, capped := range []bool{false, true} {
+		dir := t.TempDir()
+		o := newOutput(dir, nil)
+		if capped {
+			o.maxSaved = maxOutputBytes + 1
+		} else {
+			o.dir = filepath.Join(dir, "file")
+			writeFile(t, o.dir, "not a directory")
+		}
+		line := strings.Repeat("x", 99) + "\n"
+		_, _ = o.Write([]byte(strings.Repeat(line, 1000)))
+		text := o.text()
+		if strings.Contains(text, "Read them with read") || !strings.HasSuffix(text, strings.Repeat(line, 81)) {
+			t.Errorf("capped=%t: expected the full tail without an unusable read hint", capped)
+		}
+	}
+}
+
+func TestOutputCutWithInvalidUTF8Tail(t *testing.T) {
+	o := newOutput(t.TempDir(), nil)
+	line := strings.Repeat("x", maxOutputBytes) + strings.Repeat("\x80", outputPartBytes)
+	_, _ = o.Write([]byte(line))
+	text := o.text()
+	if !strings.Contains(text, "lines 1 to 1 of 1") || !strings.HasSuffix(text, strings.Repeat("\x80", savedPreviewBytes)) {
+		t.Errorf("lost invalid tail or counted another line, result has %d bytes", len(text))
 	}
 }

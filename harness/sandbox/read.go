@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
@@ -110,45 +109,35 @@ func (w *window) add(n int, l fileLine) bool {
 	if n < w.first || w.full {
 		return true
 	}
-	if n >= w.first+w.limit {
+	if n-w.first >= w.limit {
 		w.full = true
 		return false
 	}
-	if l.whole && w.text.Len()+len(line) <= maxReadBytes {
+	// Count the last line's content before its newline. A full line at
+	// the cap needs no instruction to retrieve a nonexistent remainder.
+	if l.whole && w.text.Len()+l.size <= maxReadBytes {
 		w.text.Write(line)
 		w.last = n
 		return true
 	}
 	w.full = true
 	if w.last == 0 {
-		cut := cutRunes(line, maxReadBytes)
+		cut := line[:runeEnd(line[:maxReadBytes])]
 		w.text.Write(cut)
-		fmt.Fprintf(&w.text, "\n[Line %d was cut at %d of %d bytes. Read the rest with bash, for example: cut -c %d- on that line.]\n",
+		fmt.Fprintf(&w.text, "\n[Line %d was cut at %d of %d bytes. Read the rest with bash, for example: cut -b %d- on that line.]\n",
 			n, len(cut), l.size, len(cut)+1)
 		w.last = n
 	}
 	return false
 }
 
-// cutRunes returns at most limit bytes of b, cut at a rune start.
-func cutRunes(b []byte, limit int) []byte {
-	if len(b) <= limit {
-		return b
-	}
-	for limit > 0 && !utf8.RuneStart(b[limit]) {
-		limit--
-	}
-	return b[:limit]
-}
-
 // readWindow returns the text of lines offset to offset+limit-1 of path, the
 // range as "first-last", or why it cannot.
 func readWindow(path string, offset, limit int) (text, lines, failure string) {
-	if offset <= 0 {
-		offset = 1
-	}
-	if limit <= 0 {
-		limit = maxResultLines
+	offset = max(1, offset)
+	page := maxResultLines
+	if limit > 0 {
+		page = min(page, limit)
 	}
 	f, err := os.Open(path)
 	if err != nil {
@@ -160,7 +149,7 @@ func readWindow(path string, offset, limit int) (text, lines, failure string) {
 	if bytes.IndexByte(head, 0) >= 0 {
 		return "", "", fmt.Sprintf("%s is a binary file, and read returns text only. Inspect it with bash, for example: file %s", path, path)
 	}
-	w := &window{first: offset, limit: limit}
+	w := &window{first: offset, limit: page}
 	count, err := eachLine(r, w.add)
 	if err != nil {
 		return "", "", fmt.Sprintf("Cannot read %s: %v.", path, err)
@@ -171,14 +160,27 @@ func readWindow(path string, offset, limit int) (text, lines, failure string) {
 	if w.last == 0 {
 		return "", "", fmt.Sprintf("Offset %d is past the end: %s has %d lines.", offset, path, count)
 	}
+	return w.result(count, limit), fmt.Sprintf("%d-%d", offset, w.last), ""
+}
+
+// result keeps the next page within the range requested by the caller.
+func (w *window) result(count, limit int) string {
 	out := w.text.String()
 	if w.last < count {
 		if !strings.HasSuffix(out, "\n") {
 			out += "\n"
 		}
-		out += fmt.Sprintf("[Lines %d-%d of %d. Read on with offset=%d.]", offset, w.last, count, w.last+1)
+		// [CONTRACT] the next page of a bounded read must not include lines outside the requested range.
+		more := ""
+		switch left := limit - (w.last - w.first + 1); {
+		case limit <= 0:
+			more = fmt.Sprintf(" Read on with offset=%d.", w.last+1)
+		case left > 0:
+			more = fmt.Sprintf(" Read on with offset=%d and limit=%d.", w.last+1, left)
+		}
+		out += fmt.Sprintf("[Lines %d-%d of %d.%s]", w.first, w.last, count, more)
 	}
-	return out, fmt.Sprintf("%d-%d", offset, w.last), ""
+	return out
 }
 
 // eachLine calls fn with every line of r and returns how many lines r has.

@@ -53,6 +53,32 @@ func TestARunOfSeveralPromptsBecomesOneTrace(t *testing.T) {
 	}
 }
 
+func TestCallsUseRequestPositionsAcrossPrompts(t *testing.T) {
+	reply := func(run models.RunID, message models.MessageID, ids ...models.ToolCallID) core.ReplyEnded {
+		m := models.Message{ID: message, Role: models.RoleAssistant}
+		for _, id := range ids {
+			m.ToolCalls = append(m.ToolCalls, models.ToolCall{ID: id, ToolID: "read"})
+		}
+		return core.ReplyEnded{RunID: run, Turn: 1, Message: m}
+	}
+	tr := parseGotato([]core.Event{
+		core.RunStarted{RunID: "r1"},
+		reply("r1", "m1", "c1", "c2"),
+		replyOf("r1", "m2", 100),
+		core.RunStarted{RunID: "r2"},
+		reply("r2", "m3", "c3"),
+	})
+	want := []int{1, 1, 3}
+	if len(tr.Calls) != len(want) {
+		t.Fatalf("got %d calls, want %d", len(tr.Calls), len(want))
+	}
+	for i, call := range tr.Calls {
+		if call.Request != want[i] || call.Turn != 1 {
+			t.Errorf("call %s = request %d, Turn %d. Want request %d, Turn 1", call.ID, call.Request, call.Turn, want[i])
+		}
+	}
+}
+
 // replyOf is a ReplyEnded of run with input tokens.
 func replyOf(run models.RunID, id string, input uint64) core.Event {
 	at := time.Unix(0, 0)
@@ -76,8 +102,8 @@ func TestMarksAreTiedToTheNextRequest(t *testing.T) {
 	tr := parseGotato(events)
 	want := []trace.Mark{
 		{Kind: trace.MarkLargeResult, Before: 1, Tool: "bash", Bytes: 50000},
-		{Kind: trace.MarkCompaction, Before: 2},
-		{Kind: trace.MarkCompaction, Before: 3},
+		{Kind: trace.MarkCompaction, Before: 2, Why: string(core.CompactionWhyPastCeiling)},
+		{Kind: trace.MarkCompaction, Before: 3, Why: string(core.CompactionWhyBeforeCacheExpires)},
 	}
 	if len(tr.Marks) != len(want) {
 		t.Fatalf("marks = %+v, want %+v", tr.Marks, want)

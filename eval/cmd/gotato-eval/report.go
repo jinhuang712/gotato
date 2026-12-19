@@ -238,7 +238,7 @@ func summaryOf(id string, lines []line) summary {
 	}
 	s.CostUSD = totalCost(results)
 	s.CostPerSuccess = metrics.CostPerSuccess(results)
-	s.Readings = spreadsOf(results)
+	s.Readings = spreadsOf(lines)
 	return s
 }
 
@@ -258,11 +258,18 @@ func totalOf(lines []line) total {
 }
 
 // spreadsOf is the spread of each reading over the trials that report it.
-func spreadsOf(results []metrics.Result) map[string]metrics.Spread {
+func spreadsOf(lines []line) map[string]metrics.Spread {
 	values := map[string][]float64{}
-	for _, m := range results {
-		for _, r := range readingsOf(m) {
+	for _, l := range lines {
+		for _, r := range readingsOf(l.Metrics) {
 			values[r.name] = append(values[r.name], r.value)
+		}
+		// Derive these counts from the trace so saved runs stay comparable.
+		if n := metrics.ToolResultBytes(l.Trace.Requests); n != nil {
+			values["tool_result_bytes"] = append(values["tool_result_bytes"], float64(*n))
+		}
+		if n := metrics.CompactionTokensRemoved(l.Trace.Marks); n != nil {
+			values["compaction_tokens_removed"] = append(values["compaction_tokens_removed"], float64(*n))
 		}
 	}
 	if len(values) == 0 {

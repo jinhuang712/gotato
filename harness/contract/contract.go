@@ -121,7 +121,7 @@ const (
 // which the runtime takes out before the tool runs and a compaction keeps once
 // the call itself is compacted. Calls made together for one purpose share one, in the first.
 type ToolCallRecapArgs struct {
-	ToolCallRecap string `json:"tool_call_recap,omitempty" description:"What this call is for, kept after the call is compacted: one phrase with no punctuation. Calls made together for one purpose write it in the first"`
+	ToolCallRecap string `json:"tool_call_recap,omitempty" description:"Purpose kept after compaction. One phrase without punctuation, on the first call per shared purpose."`
 }
 
 // ReadArgs are the arguments of ToolRead.

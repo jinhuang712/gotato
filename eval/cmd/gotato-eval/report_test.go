@@ -102,3 +102,25 @@ func TestReportShowsCompactionSecondsColumn(t *testing.T) {
 		t.Errorf("report missing COMPACTION S or 12.8:\n%s", text)
 	}
 }
+
+// These readings come from the saved trace, including for runs made before
+// the report displayed them. Missing measurements must not look like zero.
+func TestContextReadingsFromSavedTraces(t *testing.T) {
+	l := trialLine("long", 1, true, 3, 0.01, 0, "")
+	zero, first, second := 0, 400, 15
+	l.Trace.Requests = []trace.Request{{ToolResultBytes: &zero}, {ToolResultBytes: &first}, {ToolResultBytes: &second}}
+	l.Trace.Marks = []trace.Mark{
+		{Kind: trace.MarkCompaction, TokensBefore: 950, TokensAfter: 450},
+		{Kind: trace.MarkCompactionFailed, Cause: "canceled"},
+		{Kind: trace.MarkCompaction, Merged: 2, TokensBefore: 450, TokensAfter: 470, RecapError: "empty_recap"},
+	}
+	old := trialLine("long", 2, true, 2, 0.01, 0, "")
+	old.Trace.Requests = []trace.Request{{ToolResultBytes: &first}, {}}
+	old.Trace.Marks = []trace.Mark{{Kind: trace.MarkCompaction}}
+	got := summarize([]line{stripped(l), old}).Tasks[0].Readings
+	for key, want := range map[string]float64{"tool_result_bytes": 415, "compaction_tokens_removed": 480} {
+		if v := got[key]; v.N != 1 || v.Median != want {
+			t.Errorf("%s = %+v, want a single measurement of %g", key, v, want)
+		}
+	}
+}

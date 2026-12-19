@@ -127,3 +127,39 @@ func CacheShare(requests []trace.Request) []*float64 {
 	}
 	return out
 }
+
+// ToolResultBytes sums new result bytes at each model request. Counting a
+// result only on entry avoids counting it again at every later Turn.
+func ToolResultBytes(requests []trace.Request) *int {
+	if len(requests) == 0 {
+		return nil
+	}
+	total := 0
+	for _, r := range requests {
+		if r.ToolResultBytes == nil {
+			return nil
+		}
+		total += *r.ToolResultBytes
+	}
+	return &total
+}
+
+// CompactionTokensRemoved sums the signed changes in estimated message
+// tokens at closes and merges. An older trace without sizes has no reading.
+func CompactionTokensRemoved(marks []trace.Mark) *int {
+	total, measured := 0, false
+	for _, m := range marks {
+		if m.Kind != trace.MarkCompaction {
+			continue
+		}
+		if m.TokensBefore == 0 {
+			return nil
+		}
+		total += m.TokensBefore - m.TokensAfter
+		measured = true
+	}
+	if !measured {
+		return nil
+	}
+	return &total
+}

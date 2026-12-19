@@ -28,7 +28,7 @@ func TestReadWindowsAndContinues(t *testing.T) {
 
 	r := call(t, s, contract.ToolRead, contract.ReadArgs{Path: "a.txt", Offset: 3, Limit: 2})
 	wantStatus(t, r, models.ToolResultStatusOK)
-	want := "line 3\nline 4\n[Lines 3-4 of 10. Read on with offset=5.]"
+	want := "line 3\nline 4\n[Lines 3-4 of 10.]"
 	if got := textOf(r); got != want {
 		t.Fatalf("text = %q, want %q", got, want)
 	}
@@ -122,5 +122,41 @@ func TestReadOutsideWorkspace(t *testing.T) {
 	wantStatus(t, r, models.ToolResultStatusOK)
 	if textOf(r) != "hi\n" {
 		t.Fatalf("text = %q", textOf(r))
+	}
+}
+
+// A read of the missing middle of a log stops at the last requested line,
+// even when it takes more than one page to get there.
+func TestReadKeepsTheRangeAcrossPages(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	line := strings.Repeat("x", 99) + "\n"
+	writeFile(t, filepath.Join(ws, "log"), strings.Repeat(line, 400))
+	r := call(t, s, contract.ToolRead, contract.ReadArgs{Path: "log", Offset: 10, Limit: 310})
+	wantContains(t, r, "[Lines 10-316 of 400. Read on with offset=317 and limit=3.]")
+	r = call(t, s, contract.ToolRead, contract.ReadArgs{Path: "log", Offset: 317, Limit: 3})
+	if got := textOf(r); got != strings.Repeat(line, 3)+"[Lines 317-319 of 400.]" {
+		t.Errorf("end of range: %q", got)
+	}
+	writeFile(t, filepath.Join(ws, "short"), numbered(2200))
+	r = call(t, s, contract.ToolRead, contract.ReadArgs{Path: "short", Offset: 5, Limit: 2100})
+	wantContains(t, r, "[Lines 5-2004 of 2200. Read on with offset=2005 and limit=100.]")
+}
+
+func TestReadAtByteBoundaryAndUnalignedText(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	read := func(line string) string {
+		writeFile(t, filepath.Join(ws, "input.txt"), line+"\nend\n")
+		return textOf(call(t, s, contract.ToolRead, contract.ReadArgs{Path: "input.txt"}))
+	}
+	atLimit := strings.Repeat("x", maxReadBytes)
+	if got := read(atLimit); !strings.HasPrefix(got, atLimit+"\n[Lines 1-1 of 2.") {
+		t.Errorf("a full line was reported as cut: %q", got[max(0, len(got)-130):])
+	}
+	prefix := strings.Repeat("é", maxReadBytes/2)
+	if got := read(prefix + "tail"); !strings.Contains(got, "cut -b 30721-") {
+		t.Error("continuation must use a byte offset")
+	}
+	if got := read(atLimit + "\x80"); !strings.HasPrefix(got, atLimit) {
+		t.Error("an invalid continuation byte removed adjacent ASCII")
 	}
 }

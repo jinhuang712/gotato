@@ -32,6 +32,9 @@ const (
 	// its start, and of its end.
 	outputPartBytes = maxOutputBytes / 2
 	outputPartLines = maxResultLines / 2
+	// A saved log can be searched by path. Keep only a sample at either end
+	// when the command crosses the byte limit.
+	savedPreviewBytes = 2 << 10
 	// progressInterval is the shortest time between two progress flushes.
 	progressInterval = 100 * time.Millisecond
 	// progressPieceBytes is the most text one progress report carries.
@@ -200,13 +203,14 @@ func (o *output) text() string {
 	if o.total <= maxOutputBytes && total <= maxResultLines {
 		return string(o.all)
 	}
-	// An output within the bytes and past the lines is still whole in memory.
-	first, last, whole := o.all, o.all, true
-	if o.total > maxOutputBytes {
-		first = o.head
-		last, whole = lineStart(o.tail)
+	saved, err := o.save()
+	complete := err == nil && !o.capped
+	// [DATA-LOSS] keep the larger preview if the file could not retain all the output.
+	size := outputPartBytes
+	if complete {
+		size = savedPreviewBytes
 	}
-	first, last = startLines(first, outputPartLines), endLines(last, outputPartLines)
+	first, last, whole := o.preview(size)
 	from := bytes.Count(first, []byte("\n")) + 1
 	to := total - lines(len(last), bytes.Count(last, []byte("\n")), o.last)
 	if !whole {
@@ -214,12 +218,13 @@ func (o *output) text() string {
 	}
 	// The read that returns just the lines left out, when the cut falls between lines.
 	how := ""
-	if whole && bytes.HasSuffix(first, []byte("\n")) {
+	if complete && whole && bytes.HasSuffix(first, []byte("\n")) {
 		how = fmt.Sprintf(" Read them with read, offset=%d and limit=%d.", from, to-from+1)
 	}
-	saved := o.save()
 	where := "All of it: " + saved
-	if o.capped {
+	if err != nil {
+		where = "Output not kept, " + err.Error()
+	} else if o.capped {
 		where = fmt.Sprintf("First %d bytes: %s", o.saved, saved)
 	}
 	note := fmt.Sprintf("[Output cut here: lines %d to %d of %d, %d of %d bytes.%s %s]\n", from, to, total, o.total-len(first)-len(last), o.total, how, where)
@@ -227,6 +232,19 @@ func (o *output) text() string {
 		note = "\n" + note
 	}
 	return string(first) + note + string(last)
+}
+
+// preview returns the two ends of a cut output and whether the tail
+// starts on a line boundary. The caller holds o.mu.
+func (o *output) preview(size int) (first, last []byte, whole bool) {
+	// An output within the bytes and past the lines is still whole in memory.
+	first, last, whole = o.all, o.all, true
+	if o.total > maxOutputBytes {
+		first = o.head[:size]
+		last, whole = lineStart(o.tail[len(o.tail)-size-1:])
+	}
+	first, last = startLines(first, outputPartLines), endLines(last, outputPartLines)
+	return first, last, whole
 }
 
 // startLines returns the first whole lines of b, at most n of them. A b with
@@ -270,8 +288,11 @@ func lineStart(tail []byte) (rest []byte, whole bool) {
 		return tail[i+1:], true
 	}
 	rest = tail[1:]
-	for len(rest) > 0 && !utf8.RuneStart(rest[0]) {
-		rest = rest[1:]
+	// [DATA-LOSS] skipping more than a partial rune can erase a malformed tail.
+	for i := range min(len(rest), utf8.UTFMax) {
+		if utf8.RuneStart(rest[i]) {
+			return rest[i:], false
+		}
 	}
 	return rest, false
 }
@@ -279,10 +300,10 @@ func lineStart(tail []byte) (rest []byte, whole bool) {
 // save writes the kept output to a content-addressed file and returns its path,
 // or why it could not. Identical outputs reuse the existing file so printing a
 // saved output whole does not save a second copy. Caller holds o.mu.
-func (o *output) save() string {
+func (o *output) save() (string, error) {
 	if o.err != nil {
 		o.dropTemp()
-		return "not kept, " + o.err.Error()
+		return "", o.err
 	}
 	target := filepath.Join(o.dir, fmt.Sprintf("output-%x.log", o.sum.Sum(nil)[:outputNameBytes]))
 	if hasMatchingFile(target, int64(o.saved)) {
@@ -290,7 +311,7 @@ func (o *output) save() string {
 		now := time.Now()
 		_ = os.Chtimes(target, now, now)
 		pruneSavedOutputs(o.dir, target, o.maxDir)
-		return target
+		return target, nil
 	}
 	if o.file == nil {
 		if o.file, o.err = o.create(); o.err == nil {
@@ -298,7 +319,7 @@ func (o *output) save() string {
 		}
 		if o.err != nil {
 			o.dropTemp()
-			return "not kept, " + o.err.Error()
+			return "", o.err
 		}
 	}
 	temp := o.file.Name()
@@ -306,14 +327,14 @@ func (o *output) save() string {
 	o.file = nil
 	if err != nil {
 		_ = os.Remove(temp)
-		return "not kept, " + err.Error()
+		return "", err
 	}
 	if err := os.Rename(temp, target); err != nil {
 		_ = os.Remove(temp)
-		return "not kept, " + err.Error()
+		return "", err
 	}
 	pruneSavedOutputs(o.dir, target, o.maxDir)
-	return target
+	return target, nil
 }
 
 // startProgress reports pending output every progressInterval until the

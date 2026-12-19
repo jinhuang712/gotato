@@ -43,6 +43,13 @@ type Mark struct {
 	// whole text.
 	Tool  string `json:"tool,omitempty"`
 	Bytes int    `json:"bytes,omitempty"`
+	// Why is the trigger of a compaction attempt. The token counts are the
+	// runtime's estimates of message size, not provider usage. A Recap can
+	// fail even when the Segment closes successfully.
+	Why          string `json:"why,omitempty"`
+	TokensBefore int    `json:"tokens_before,omitempty"`
+	TokensAfter  int    `json:"tokens_after,omitempty"`
+	RecapError   string `json:"recap_error,omitempty"`
 	// Merged is, for a compaction that merged Segments, the count of
 	// Segments it replaced with one; 0 for one that closed a Segment.
 	Merged int `json:"merged,omitempty"`
@@ -118,12 +125,17 @@ type Call struct {
 	ID   string `json:"id,omitempty"`
 	Tool string `json:"tool"`
 	Turn int    `json:"turn,omitempty"`
+	// Request is the 1-based position in Trace.Requests of the request
+	// whose reply made the call, or zero when unknown.
+	Request int `json:"request,omitempty"`
 	// Arguments is the raw JSON text the model sent.
 	Arguments     string `json:"arguments"`
 	ArgumentBytes int    `json:"argument_bytes"`
-	// Status is one of the Status constants, and empty when the call never
-	// ended.
-	Status string `json:"status,omitempty"`
+	// Status is the committed outcome, or the execution status when no
+	// result was committed. ExecutionStatus records a different outcome
+	// at tool end, for example when the result could not be kept.
+	ExecutionStatus string `json:"execution_status,omitempty"`
+	Status          string `json:"status,omitempty"`
 	// Code says why a call failed, such as tool_argument_failure.
 	Code string `json:"code,omitempty"`
 	// Executed is whether the tool ran; false is a call refused before it
