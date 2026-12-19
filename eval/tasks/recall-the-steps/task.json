@@ -1,6 +1,6 @@
 {
   "id": "recall-the-steps",
-  "purpose": "A rename across 7 of a package's 12 modules, then six long reports under a soft ceiling of 10000 tokens, then, with no tool, which files the rename edited: what the Agent still knows of its own calls after they were compacted.",
+  "purpose": "Rename across seven modules, then read six long reports under a soft ceiling of 10,000 tokens. Ask the Agent to name the edited files from memory without calling tools.",
   "suites": [
     "context"
   ],

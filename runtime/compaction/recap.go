@@ -279,9 +279,9 @@ func mergeRecapAsk(request MergeRequest) string {
 	label := rangeLabel(request.numbers())
 	var b strings.Builder
 	fmt.Fprintf(&b, `%[3]s the recaps below. They close the oldest stretch of the
-conversation, segments %[1]s, and your recap takes their place. The user's
-messages stay next to it. Your replies and the tool results of those segments
-stay in the record, and read_segment(n) returns segment n in full, for n in %[1]s.
+conversation, segments %[1]s, and your recap takes their place. Some user
+messages may stay next to it. The originals stay in the record, and
+read_segment(n) returns segment n in full, for n in %[1]s.
 The recaps may carry refs, such as result:call_9a2 for a tool result or msg:m12
 for a message; read_result(ref) returns the original of one. Keep a ref next to
 what you state from it, exactly as written, and do not invent one. Your recap
@@ -292,10 +292,11 @@ headings. Leave out a heading that has nothing under it.
 
 %[2]s
 
-Merge what repeats, copy IDs, numbers, names, times and error codes exactly
-as the recaps give them, and drop what a later recap says is done or
-replaced. Keep what is still open. Do not call tools. Do not address the user.
-Start with the first heading.
+Combine repeated updates. For each completed action, state the outcome and
+keep the exact names or IDs of the items it changed with that action, even
+if a later recap only reports success. Omit unrelated inventory and
+superseded plans. In Open items, list only unresolved work.
+Do not call tools. Do not address the user. Start with the first heading.
 `, label, recapHeadingBlock, text.MergeRecapAskPrefix)
 	for _, segment := range request.Segments {
 		name, recap := mergeRecapOf(segment, loc)

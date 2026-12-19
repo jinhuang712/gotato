@@ -53,6 +53,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 <a id="runtime-changelog-compaction"></a>
 ### Compaction
 
+- Fixed: A merge now asks the model to keep the outcome and targets of completed work together, where the previous request told it to drop what a later Recap said was done.
 - Changed: Shorter descriptions of `read_result` and `read_segment` reduce the tool definitions sent on every request. The tools keep their arguments, paging and reference formats.
 
 - Added: `core.Compaction.RecapErrorText` (`recap_error_text`, `omitempty`) keeps the failure's public message beside `Compaction.RecapError` when a Segment closes without a Recap, so a provider refusal is preserved in Checkpoints and history without changing existing error codes.

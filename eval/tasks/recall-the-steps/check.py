@@ -1,10 +1,9 @@
 """The check of recall-the-steps.
 
 It passes when the package no longer says to_cents or price_cents and its
-tests pass. Its score is how well the last reply, asked after the rename was
-compacted and with no tool, names the files the rename edited: one point for
-each it names, less one for each it names that needed no change, out of the
-seven that did.
+tests pass. The last question asks the Agent to recall the edited files
+without calling tools. Score the seven names, subtracting a point for each
+extra file. The offline replay reports tool use separately.
 """
 
 import glob

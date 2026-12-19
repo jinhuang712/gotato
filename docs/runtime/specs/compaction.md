@@ -116,6 +116,8 @@ The merged Segment keeps the groups of calls that show a tool call recap and the
 
 Each Segment costs tokens every Turn, so past their budget the oldest become one. Only the front of the Context changes, so the cache loses as little as it can. The refs go through the merge, so a line of the front Segment still has a way back to its original after many merges. A merge whose Picker, Recap or write fails merges nothing, and the Segments stay as they were. `ModelRecap` asks for the Recap of a merge in a request of its own, the ask with the Recaps merged and no earlier Messages, which carries the Session's cache key as every request of the Session does, since a provider that routes a conversation by it refuses a request without it.
 
+When combining repeated updates, the request asks the model to keep the outcome of a completed action together with the exact names or IDs of the items it changed. A later report of success may omit those details. Only unresolved work belongs under `Open items`. This instruction can still miss a fact, so the original stays available for read-back.
+
 <a id="runtime-spec-compaction-what-a-segment"></a>
 ## What a Segment keeps, and the way back
 
@@ -243,4 +245,4 @@ The ceiling is a hard line and not a cost knob; the soft ceiling is the line for
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [A request only grows at its end](../DESIGNS.md#a-request-only-grows-at-its-end) and [The Context is a bounded view](../DESIGNS.md#the-context-is-a-bounded-view), *Compaction*, and decisions *Compaction closes what came since the last Checkpoint into a Segment, and never rewrites a Segment*, *Code builds a Segment, and the Agent's own model writes only the Recap*, *A Segment is written once, and a Checkpoint points to it*, *A limit guards a real failure, and sizes follow the model's window*, *Compaction moves content out of the Context and never makes it unreadable*, *Compaction and read-back are a fixed frame that keeps the guarantees, around parts a user can replace*, *Past the soft ceiling, a Session compacts when its Run ends* and *The estimate sizes what the model reads, and the provider's count sizes the rest*.
 
-<!-- pmo-doc: 0.1.17 -->
+<!-- pmo-doc: 0.2.1 -->

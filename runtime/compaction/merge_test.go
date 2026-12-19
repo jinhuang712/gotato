@@ -351,6 +351,7 @@ func TestTheModelWritesTheMergedRecapFromTheRecapsAlone(t *testing.T) {
 	for _, want := range []string{
 		"Write one recap of the recaps below", "segments " + label, "read_segment(n) returns segment n in full, for n in " + label,
 		"## What happened", "## Where it stands", "Do not call tools.", "copy IDs",
+		"keep the exact names or IDs of the items it changed", "only unresolved work",
 	} {
 		if !strings.Contains(ask, want) {
 			t.Errorf("the ask lacks %q:\n%s", want, ask)
