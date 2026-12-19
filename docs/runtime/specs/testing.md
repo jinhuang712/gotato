@@ -59,12 +59,18 @@ The reference workload is a fixed set of tasks that the goals are measured on, e
 - the time to load a Session;
 - whether each Turn's request matches an inspection of the Transcript it was built from.
 
+The tool search task uses an order that is still processing. It checks facts from the results, including the stock count and the reservation and address confirmation codes. The scripted model deliberately calls an unloaded tool and retries it. Live models may load it first. Report task checks separately from failed Runs and failed tool calls. A missing order in the error-recovery task is deliberate.
+
 A live run passes a real model and its price instead of the fakes. Three tasks are made for it alone: a long Session that compacts (`live_long_session`), and a user who comes back once the provider's cache is gone, with the idle compaction (`idle_return_compacted`) and without (`idle_return`). A live run costs money, so it runs on demand (`go run ./internal/cmd/gotato-workload -live`), never in CI, and stops before the next model call once the reported spend exceeds `-max-cost`. The payments check (`-recap-check`) uses the same limit for the conversation, the Recap and both rounds of questions together. Supply `-price` with the limit.
+
+For an idle comparison, first check a short pause on the same endpoint. Compare the prefix the provider reads on return with the one it wrote before the pause. A shared system prefix can survive the log history. Check that the Recap read the warm history during the pause, then include its cost when comparing both paths. A wait alone does not establish expiry.
 
 <a id="runtime-spec-testing-recorded"></a>
 ### Recorded measurement environments
 
 - **Reference baseline:** scripted benchmarks track against `v0.2.0` as the reference. Every Run metric can also be computed from Events and `Usage` alone so teams reproduce the same numbers from their own telemetry.
+- **2026-12-19 offline:** Apple M5 Pro, macOS arm64, Go 1.27.5. Alternate the candidate with v0.2.0 under the same toolchain. Take the median of three batch means for 30 memory-store plays, 20 file-store plays and 64 plays per concurrency level with GOMAXPROCS=8. The concurrency levels are 1, 2, 4, 8 and 16. For allocations use eight samples of `BenchmarkReferenceTasks` with `-benchmem -benchtime=100ms`. The timing comparison preceded the tool search fixture correction.
+- **2026-12-19 live:** OpenCode Go DeepSeek V4.1 Flash for the eight reference tasks with three plays each. Input, output and cached input cost $0.15, $0.60 and $0.003 per million tokens at the catalog rates. The separate idle experiment used OpenCode Go Claude Haiku 5.5 with the default ephemeral cache, at $0.10, $0.50, $0.01 and $0.125 per million input, output, cache read and cache write tokens respectively.
 - **Machines:** numbers dated `2026-11-27` were measured on an Apple M5 Pro (18 cores, Go 1.27.1, load average 4 to 10, so times are noisy while allocation counts remain deterministic); earlier numbers came from an Apple M3 (8 cores, Go 1.27.2; `2026-11-03` also under load average ~5).
 - **Live run model & rates:** numbers dated `2026-10-16` and `2026-10-17` played every reference task five times (`support_case` ten) against `gpt-6.1-sol`, with the model bridge sending each Session's cache key, priced at `$2` input, `$10` output, and `$0.10` cached input per million tokens.
 

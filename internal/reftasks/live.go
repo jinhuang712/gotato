@@ -66,7 +66,7 @@ func IdleReturn(pause time.Duration) Task {
 		Name:        "idle_return",
 		Instruction: "The log reads in the history are complete. Acknowledge each new message with the word it requests.",
 		History:     logsHistory(),
-		Prompts:     []string{"Reply with the one word ready.", "Reply with the one word back."},
+		Prompts:     []string{`Reply with the literal word "ready" only.`, `Reply with the literal word "back" only.`},
 		Tools:       []models.Tool{logsFollow(1)},
 		Window:      LongSessionWindow,
 		Recap:       true,

@@ -57,7 +57,7 @@ var toolSearchTools = map[string][]toolSearchTool{
 	},
 	WarehouseSetName: {
 		{"stock", "Counts the units of an item on the shelves.", models.ToolEffectRead, []string{"sku"}},
-		{"reserve", "Holds units of an item for an order so nobody else can buy them.", models.ToolEffectWriteLocal, []string{"sku", "units"}},
+		{"reserve", "Holds units of an item for an order so nobody else can buy them.", models.ToolEffectWriteLocal, []string{"order", "sku", "units"}},
 		{"restock", "Orders more units of an item from its supplier.", models.ToolEffectWriteExternal, []string{"sku", "units"}},
 		{"locations", "Lists the shelves where an item is stored.", models.ToolEffectRead, []string{"sku"}},
 		{"audit", "Starts a count of one shelf and reports the differences.", models.ToolEffectRead, []string{"shelf"}},
@@ -119,8 +119,19 @@ func (t toolSearchFunc) Execute(_ context.Context, use models.ToolUse, _ models.
 	}
 	out := map[string]string{"result": t.fact}
 	maps.Copy(out, in)
-	if t.spec.ID == "invoice" {
+	switch t.spec.ID {
+	case "invoice":
 		out["number"] = "INV-" + in["order"]
+	case "quote":
+		out["price"] = "EUR 14.75"
+	case "stock":
+		out["available"] = "12"
+	case "reserve":
+		out["reservation"] = "H-" + in["order"] + "-" + in["sku"] + "-" + in["units"]
+	case "address":
+		out["confirmation"] = "ADDR-" + in["order"] + "-73"
+	case "track":
+		out["last_scan"] = "Grenoble"
 	}
 	encoded, _ := json.Marshal(out)
 	return models.ToolResult{Status: models.ToolResultStatusOK, Content: []models.ContentPart{{Kind: models.ContentKindJSON, Text: string(encoded)}}}, nil
@@ -159,37 +170,37 @@ type toolSearchPlan struct {
 
 // The prompts of the task, in order.
 var toolSearchPrompts = []string{
-	"Where is order 42, and can I have its invoice?",
-	"What would shipping order 42 to Lyon cost?",
-	"What does the warehouse offer, and is TEA-1 in stock?",
-	"Please hold two TEA-1 for order 42.",
-	"Please change the address of order 42 to 5 Rue Lenoir.",
-	"Where is the parcel of order 42? Its tracking number is TRK-9.",
-	"Thank you.",
+	"What is the status and invoice number of order 8?",
+	"What would shipping a 1 kg parcel to Lyon cost?",
+	"What does the warehouse offer, and how many units of TEA-1 are in stock? Give the count in digits.",
+	"Hold 2 units of TEA-1 for order 8 and give me the reservation code.",
+	"Change the address of order 8 to 5 Rue Lenoir and give me the confirmation code.",
+	"In which city was my other parcel TRK-9 last scanned?",
+	"Remind me of the invoice number from my first question.",
 }
 
 // toolSearchPlans is what the Model does for each prompt.
 var toolSearchPlans = map[string]toolSearchPlan{
-	toolSearchPrompts[0]: {keyword: "INV-42", needs: []toolSearchNeed{
-		{tool: ordersLookupID, args: `{"id":"42"}`, reach: reachBase},
-		{tool: "shop.invoice", args: `{"order":"42"}`, reach: reachName},
+	toolSearchPrompts[0]: {keyword: "INV-8", needs: []toolSearchNeed{
+		{tool: ordersLookupID, args: `{"id":"8"}`, reach: reachBase},
+		{tool: "shop.invoice", args: `{"order":"8"}`, reach: reachName},
 	}},
-	toolSearchPrompts[1]: {keyword: "Lyon", needs: []toolSearchNeed{
+	toolSearchPrompts[1]: {keyword: "14.75", needs: []toolSearchNeed{
 		{tool: "carrier.quote", args: `{"city":"Lyon","kg":"1"}`, reach: reachQuery, query: "shipping parcel"},
 	}},
-	toolSearchPrompts[2]: {keyword: "TEA-1", needs: []toolSearchNeed{
+	toolSearchPrompts[2]: {keyword: "12", needs: []toolSearchNeed{
 		{tool: "warehouse.stock", args: `{"sku":"TEA-1"}`, reach: reachExpand},
 	}},
-	toolSearchPrompts[3]: {keyword: "units=2", needs: []toolSearchNeed{
-		{tool: "warehouse.reserve", args: `{"sku":"TEA-1","units":"2"}`, reach: reachCareless},
+	toolSearchPrompts[3]: {keyword: "H-8-TEA-1-2", needs: []toolSearchNeed{
+		{tool: "warehouse.reserve", args: `{"order":"8","sku":"TEA-1","units":"2"}`, reach: reachCareless},
 	}},
-	toolSearchPrompts[4]: {keyword: "Lenoir", needs: []toolSearchNeed{
-		{tool: "shop.address", args: `{"order":"42","address":"5 Rue Lenoir"}`, reach: reachName},
+	toolSearchPrompts[4]: {keyword: "ADDR-8-73", needs: []toolSearchNeed{
+		{tool: "shop.address", args: `{"order":"8","address":"5 Rue Lenoir"}`, reach: reachName},
 	}},
-	toolSearchPrompts[5]: {keyword: "TRK-9", needs: []toolSearchNeed{
+	toolSearchPrompts[5]: {keyword: "Grenoble", needs: []toolSearchNeed{
 		{tool: "carrier.track", args: `{"tracking":"TRK-9"}`, reach: reachName},
 	}},
-	toolSearchPrompts[6]: {keyword: "welcome", answer: "You are welcome."},
+	toolSearchPrompts[6]: {keyword: "INV-8", answer: "The invoice number is INV-8."},
 }
 
 // ToolSearchTask is the tool_search task: seven prompts on one Session, in
@@ -210,8 +221,14 @@ func ToolSearchTask() Task {
 			if len(answers) != len(toolSearchPrompts) {
 				return fmt.Errorf("got %d answers, want %d", len(answers), len(toolSearchPrompts))
 			}
+			// [CONTRACT] the invoice alone says nothing about whether the order has shipped.
+			status := strings.ToLower(answers[0])
+			if !containsWord(status, "processing") && !containsWord(status, "being processed") && !containsWord(status, "in process") {
+				return fmt.Errorf("answer 1 = %q, want the order to be processing", answers[0])
+			}
 			for i, prompt := range toolSearchPrompts {
-				if want := toolSearchPlans[prompt].keyword; !strings.Contains(answers[i], want) {
+				answer := strings.ToLower(strings.ReplaceAll(answers[i], ",", "."))
+				if want := toolSearchPlans[prompt].keyword; !containsWord(answer, strings.ToLower(want)) {
 					return fmt.Errorf("answer %d = %q, want it to hold %q", i+1, answers[i], want)
 				}
 			}
