@@ -126,6 +126,8 @@ Each Segment costs tokens every Turn, so past their budget the oldest become one
 
 When combining repeated updates, the request asks the model to keep the outcome of a completed action together with the exact names or IDs of the items it changed. A later report of success may omit those details. Only unresolved work belongs under `Open items`. This instruction can still miss a fact, so the original stays available for read-back.
 
+When the oldest input is itself a merge, the request asks the model to update its earlier Recap and return the complete result. Similar records can share a compact list with each ID next to its value. The earlier Recap already includes its own references. When a digest clips the earlier Recap, the cut moves before a reference it would split or join to the ellipsis. The digest adds up to eight missing references in source order, comparing complete IDs so `result:c10` cannot hide `result:c1`. A newly closed Segment still contributes the reference lines from its Messages.
+
 <a id="runtime-spec-compaction-what-a-segment"></a>
 ## What a Segment keeps, and the way back
 
@@ -155,7 +157,9 @@ A Builder may use `CodeSegments.BuildWithFacts` to retain facts it derives from 
 
 A tool call recap is a few words with no punctuation that a model writes in a call's `tool_call_recap` argument (`core.ToolCallRecapArgument`) on what the call is for. Every Tool takes one, whether its schema declares it or not, since the core takes it out before the Tool runs, and a Tool declares it to ask the model for one. It is what the line of a compacted call keeps of the model's intent, so the model still sees what its older calls were for.
 
-`read_result(ref)` returns the original of a ref, page by page, from the Record, so every instance resolves it alike, after a merge and in a Fork too. `read_segment(n)` returns a whole Segment, and `read_segment(find="text")` the lines that hold a text, each with its ref, so a model that knows a number or a name need not open the originals to find it. Reasoning gets no ref and is not read back. The ref form is a contract, since a Segment carries it forever, so it lives in the small public package `core/ref`.
+`read_result(ref)` returns the original of a ref, page by page, from the Record, so every instance resolves it alike, after a merge and in a Fork too. `read_segment(n)` returns a whole Segment, and `read_segment(find="text")` the lines that hold a text, each with its ref, so a model that knows a number or a name need not open the originals to find it. Reasoning gets no ref and is not read back.
+
+A search result names the original Segment, the role and a reference. The search matches the original line without regard to case, then collapses whitespace for display. Each snippet is at most 300 bytes before escaping, including any ellipses. For a distant match, the snippet includes up to 48 bytes from the start of that line so an order number or other label can identify the hit. A longer match takes priority over that opening. The snippet can omit nearby details. Use the reference for the exact original. The search shows up to five hits from each text and points to the original for the rest. The ref form is a contract, since a Segment carries it forever, so it lives in the small public package `core/ref`.
 
 <a id="runtime-spec-compaction-the-recap"></a>
 ## The Recap

@@ -3,6 +3,7 @@ package compaction_test
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
@@ -129,6 +130,19 @@ func TestASearchNamesTheRefOfWhatItFinds(t *testing.T) {
 	}
 }
 
+// Extra whitespace in a log does not push a short line out of the snippet.
+func TestSearchClipsOnlyAfterFoldingSpaces(t *testing.T) {
+	f := newFixture(t)
+	gap := strings.Repeat(" ", 400)
+	f.user("r1", "Order 42"+gap+"Deliver to Beijing."+gap+"Status: OK", 1)
+	f.reply("r1", "ok", 2)
+	mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	got, err := f.segmentTool(`{"find":"deliver to"}`)
+	if err != nil || !strings.Contains(got, "Order 42 Deliver to Beijing. Status: OK") {
+		t.Fatalf("search returned %q, %v", got, err)
+	}
+}
+
 // A model whose own output limit is above the default keeps it for the Recap,
 // since its reasoning counts in the limit.
 func TestARecapHasTheModelsOwnOutputLimit(t *testing.T) {
@@ -151,4 +165,68 @@ type limited struct {
 
 func (m limited) Config() models.ModelConfig {
 	return models.ModelConfig{Sampling: models.Sampling{MaxTokens: m.output}}
+}
+
+// The ref identifies the Message, but two similar hits can only be told
+// apart at a glance by the labels at the start of their lines.
+func TestSearchKeepsTheOpeningAndTheMatchTogether(t *testing.T) {
+	f := newFixture(t)
+	fill := strings.Repeat("收货单 ", 100)
+	f.user("r1", "Order 42. "+fill+"Deliver to Beijing. "+fill, 1)
+	f.reply("r1", "ok", 2)
+	f.user("r2", "Order 57. "+fill+"Deliver to Shanghai. "+fill, 3)
+	f.reply("r2", "ok", 4)
+	mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	got, err := f.segmentTool(`{"find":"deliver to"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(got, "\n")
+	for i, want := range []struct{ prefix, hit string }{
+		{"segment 1 [user] msg:m01: Order 42.", "Deliver to Beijing."},
+		{"segment 1 [user] msg:m03: Order 57.", "Deliver to Shanghai."},
+	} {
+		line := lines[i+1]
+		_, snippet, _ := strings.Cut(line, ": ")
+		if !strings.HasPrefix(line, want.prefix) || !strings.Contains(line, want.hit) || strings.Count(line, "…") != 2 || len(snippet) > 300 || !utf8.ValidString(line) {
+			t.Errorf("hit %d = %q (%d bytes)", i, line, len(snippet))
+		}
+	}
+}
+
+func TestSearchClipsInOriginalBytes(t *testing.T) {
+	// Lowercasing the Kelvin sign shrinks three bytes to one.
+	for _, tc := range []struct{ name, body, want string }{
+		{"case folding", strings.Repeat("K", 180) + "Depot 38", "Depot 38"},
+		{"near start", "Depot 38 " + strings.Repeat("界", 150), "Depot 38"},
+		{"long match", strings.Repeat("界", 120) + strings.Repeat("量", 99) + "abc", strings.Repeat("量", 99)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.user("r1", tc.body, 1)
+			f.reply("r1", "ok", 2)
+			mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+			got, err := f.segmentTool(`{"find":"` + tc.want + `"}`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, snippet, _ := strings.Cut(strings.Split(got, "\n")[1], ": ")
+			if !strings.Contains(snippet, tc.want) || len(snippet) > 300 || !utf8.ValidString(snippet) {
+				t.Fatalf("snippet of %d bytes: %q", len(snippet), snippet)
+			}
+		})
+	}
+}
+
+// Both occurrences look alike after whitespace is folded. Only the second
+// matches the literal search and its detail must stay visible.
+func TestSearchClipsAroundTheOriginalMatch(t *testing.T) {
+	f := newFixture(t)
+	f.user("r1", "a b "+strings.Repeat("x", 320)+" a\tb ERROR-42", 1)
+	f.reply("r1", "ok", 2)
+	mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	got, err := f.segmentTool(`{"find":"a\tb"}`)
+	if err != nil || !strings.Contains(got, "a b ERROR-42") {
+		t.Fatalf("search returned %q, %v", got, err)
+	}
 }

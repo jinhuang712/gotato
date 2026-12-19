@@ -3,7 +3,6 @@ package compaction
 import (
 	"fmt"
 	"regexp"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -25,6 +24,33 @@ const (
 	// left out.
 	digestNoteBytes = 120
 )
+
+// mergeRecapOf names a Segment for the ask of a merge and gives what stands
+// for it there: its Recap with its refs, or the digest of a Segment that has no
+// Recap.
+func mergeRecapOf(segment core.Segment, loc *time.Location) (name, recap string) {
+	name = "segment " + rangeLabel(segment.Numbers())
+	if len(segment.Merged) > 0 {
+		name += ", merged earlier, the far past"
+	}
+	if from, to := digestTimes(segment, loc); from != "" {
+		name += ", " + from
+		if to != "" {
+			name += " to " + to
+		}
+	}
+	recap = strings.TrimSpace(segment.Recap)
+	if recap == "" {
+		name += ", no recap: its conversation and tool calls"
+		recap = mergeDigest([]core.Segment{segment}, loc)
+	} else if len(segment.Merged) == 0 {
+		// An earlier merge already carries its refs in the full Recap.
+		if refs := ownDigestRefs(segment); refs != "" {
+			recap += "\n" + strings.TrimSpace(refs)
+		}
+	}
+	return name, recap
+}
 
 // mergeDigest is the Recap of a merge when no model writes it: a digest built
 // by code, deterministic, under `## What happened`, so it passes the same rules
@@ -71,8 +97,7 @@ func digestLine(segment core.Segment, loc *time.Location) string {
 	}
 	line := "- " + label + span + ":"
 	if len(segment.Merged) > 0 {
-		shown := clip(withoutHeading(segment.Recap), digestMergedChars)
-		return line + " " + shown + digestRefs(segment, shown)
+		return line + " " + digestMergedRecap(segment.Recap)
 	}
 	if users, more := digestUsers(segment); users != "" {
 		line += " the user wrote " + users + moreUsers(more)
@@ -83,7 +108,7 @@ func digestLine(segment core.Segment, loc *time.Location) string {
 	if recap := withoutHeading(segment.Recap); recap != "" {
 		line += " Its recap: " + clip(recap, digestRecapChars)
 	}
-	return line + digestRefs(segment, "")
+	return line + ownDigestRefs(segment)
 }
 
 // digestTimes formats when a Segment started and ended for its digest line:
@@ -261,16 +286,6 @@ func appendResultRefs(results []string, text string) []string {
 	return results
 }
 
-// digestRefs writes the refs of a Segment for a digest line, or "". shown is
-// the Recap text of a merged Segment as the line shows it: a merged Segment
-// holds its refs in its Recap, so only those that the cut left out are added.
-func digestRefs(segment core.Segment, shown string) string {
-	if len(segment.Merged) > 0 {
-		return mergedDigestRefs(segment, shown)
-	}
-	return ownDigestRefs(segment)
-}
-
 // refsText writes refs for a digest line, or "" when there are none.
 func refsText(refs []string) string {
 	if len(refs) == 0 {
@@ -279,19 +294,34 @@ func refsText(refs []string) string {
 	return " Refs: " + strings.Join(refs, " ") + "."
 }
 
-// mergedDigestRefs writes the refs of a merged Segment's Recap that shown, the
-// Recap as the line shows it, left out.
-func mergedDigestRefs(segment core.Segment, shown string) string {
+// digestMergedRecap clips a prior Recap and adds the first references
+// that would disappear, once each and in the order they occur.
+func digestMergedRecap(recap string) string {
+	// [DATA-LOSS] clipping runes and slicing bytes must use the same encoding even for a custom store.
+	body := strings.ToValidUTF8(withoutHeading(recap), "�")
+	shown := clip(body, digestMergedChars)
+	if shown == body {
+		return body
+	}
+	cut := len(shown) - len("…")
+	seen := make(map[string]bool)
 	var refs []string
-	for _, ref := range anyRef.FindAllString(withoutHeading(segment.Recap), -1) {
-		if !strings.Contains(shown, ref) && !slices.Contains(refs, ref) {
+	for _, span := range anyRef.FindAllStringIndex(body, -1) {
+		// [DATA-LOSS] neither a partial ID nor an ID touching the ellipsis reads back correctly.
+		if span[0] < cut && span[1] >= cut {
+			cut = span[0]
+		}
+		ref := body[span[0]:span[1]]
+		if span[1] > cut && !seen[ref] {
 			refs = append(refs, ref)
 		}
+		seen[ref] = true
+		if len(refs) > digestMergedRefs {
+			refs[digestMergedRefs] = "…"
+			break
+		}
 	}
-	if len(refs) > digestMergedRefs {
-		refs = append(refs[:digestMergedRefs], "…")
-	}
-	return refsText(refs)
+	return body[:cut] + "…" + refsText(refs)
 }
 
 // ownDigestRefs writes the refs a Segment's own Messages carry, as many as a

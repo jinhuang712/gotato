@@ -338,37 +338,18 @@ if a later recap only reports success. Omit unrelated inventory and
 superseded plans. In Open items, list only unresolved work.
 Do not call tools. Do not address the user. Start with the first heading.
 `, label, recapHeadingBlock, text.MergeRecapAskPrefix)
+	if len(request.Segments) > 0 && len(request.Segments[0].Merged) > 0 {
+		b.WriteString(`
+Update the earlier merged recap with the later changes. Return the complete
+updated recap. State shared details once. For a series of similar records,
+keep each ID with its value in a compact list. State each outcome once.
+`)
+	}
 	for _, segment := range request.Segments {
 		name, recap := mergeRecapOf(segment, loc)
 		fmt.Fprintf(&b, "\n--- recap of %s ---\n%s\n--- end ---\n", name, recap)
 	}
 	return b.String()
-}
-
-// mergeRecapOf names a Segment for the ask of a merge and gives what stands
-// for it there: its Recap with its refs, or the digest of a Segment that has no
-// Recap.
-func mergeRecapOf(segment core.Segment, loc *time.Location) (name, recap string) {
-	name = "segment " + rangeLabel(segment.Numbers())
-	if len(segment.Merged) > 0 {
-		name += ", merged earlier, the far past"
-	}
-	if from, to := digestTimes(segment, loc); from != "" {
-		name += ", " + from
-		if to != "" {
-			name += " to " + to
-		}
-	}
-	recap = strings.TrimSpace(segment.Recap)
-	if recap == "" {
-		name += ", no recap: its conversation and tool calls"
-		recap = mergeDigest([]core.Segment{segment}, loc)
-	} else if refs := digestRefs(segment, ""); refs != "" {
-		// The refs of what the recap stands for, so the model can keep them
-		// next to what it states.
-		recap += "\n" + strings.TrimSpace(refs)
-	}
-	return name, recap
 }
 
 func recapHeading(line string) (string, bool) {

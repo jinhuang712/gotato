@@ -53,6 +53,9 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 <a id="runtime-changelog-compaction"></a>
 ### Compaction
 
+- Changed: A long `read_segment` search hit now shows the beginning of the matching line beside the match when space permits and clips the original text correctly when lowercasing changes the byte length.
+- Fixed: A clipped merge digest keeps distinct references that share a prefix and omits any fragment that could name the wrong original.
+- Changed: A repeated merge asks the model to update the earlier Recap, group related IDs with their values and return the complete result without a duplicate list of references in the request.
 - Added: `ModelRecap` can suggest a history budget up to `RecapRequest.SegmentBudgetTokens` for the current close and its merge, and `core.Compaction.SuggestedBudgetTokens` records the accepted value while an explicit policy keeps its fixed budget.
 - Fixed: When a provider refuses an oversized request and the entire tail must stay, a merge now converts the refusal limit at the saved token rate before comparing it with the Segments.
 - Added: A merged Segment now includes a short topic index when space permits, so the Agent can find the original messages by Segment number even after several merges.

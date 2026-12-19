@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/core/ref"
@@ -32,8 +33,9 @@ func (r ReadBack) findText(ctx context.Context, in readSegmentInput) (string, er
 	}
 	var lines []string
 	gone := false
+	want := strings.ToLower(strings.TrimSpace(in.Find))
 	for _, number := range numbers {
-		found, complete, err := r.findInSegment(ctx, number, strings.ToLower(strings.TrimSpace(in.Find)))
+		found, complete, err := r.findInSegment(ctx, number, want)
 		if err != nil {
 			return "", err
 		}
@@ -74,6 +76,7 @@ func foundIn(number int, message models.Message, want string) []string {
 	add := func(label string, from ref.Ref, body string) {
 		found := 0
 		for line := range strings.Lines(body) {
+			line = strings.TrimSpace(line)
 			at := strings.Index(strings.ToLower(line), want)
 			if at < 0 {
 				continue
@@ -82,7 +85,8 @@ func foundIn(number int, message models.Message, want string) []string {
 				out = append(out, fmt.Sprintf("segment %d [%s] more lines in %s", number, label, from))
 				return
 			}
-			out = append(out, fmt.Sprintf("segment %d [%s] %s: %s", number, label, from, escapeLine(around(oneLine(line), want))))
+			snippet := around(line, at, len(want))
+			out = append(out, fmt.Sprintf("segment %d [%s] %s: %s", number, label, from, escapeLine(snippet)))
 		}
 	}
 	if result := message.ToolResult; result != nil {
@@ -100,15 +104,51 @@ func foundIn(number int, message models.Message, want string) []string {
 	return out
 }
 
-// around returns the part of line around want, at most foundLineBytes of it.
-func around(line, want string) string {
+// around keeps a short opening to identify a distant hit. Both ellipses
+// come out of the same byte allowance, before escaping for display.
+func around(raw string, at, size int) string {
+	line := oneLine(raw)
 	if len(line) <= foundLineBytes {
 		return line
 	}
-	at := max(strings.Index(strings.ToLower(line), want), 0)
-	from := min(max(at-(foundLineBytes-len(want))/2, 0), len(line)-foundLineBytes)
-	for from > 0 && !utf8.RuneStart(line[from]) {
-		from--
+	const openingBytes = 48
+	const room = foundLineBytes - 2*len("…")
+	start := originalOffset(raw, at)
+	width := originalOffset(raw[start:], size)
+	if len(line) != len(raw) {
+		// Map the selected occurrence through whitespace folding. A second
+		// search could pick an earlier line fragment that only now matches.
+		end := start + width
+		width = len(oneLine(raw[start:end]))
+		start = len(oneLine(raw[:end])) - width
 	}
-	return "…" + cutRunes(line[from:], foundLineBytes) + "…"
+	if width >= room {
+		return cutRunes(line[start:start+width], foundLineBytes)
+	}
+	opening := topicStart(line, min(openingBytes, room-width))
+	window := room - len(opening)
+	from := min(start-(window-width)/2, len(line)-window)
+	if from <= len(opening)+len("…") {
+		return cutRunes(line, foundLineBytes-len("…")) + "…"
+	}
+	for from < start && !utf8.RuneStart(line[from]) {
+		from++
+	}
+	hit := cutRunes(line[from:], window)
+	if from+len(hit) < len(line) {
+		hit += "…"
+	}
+	return opening + "…" + hit
+}
+
+// originalOffset maps a byte position in strings.ToLower(s) back to s.
+// A lower-case rune can take a different number of bytes.
+func originalOffset(s string, lowerBytes int) int {
+	for i, r := range s {
+		if lowerBytes == 0 {
+			return i
+		}
+		lowerBytes -= utf8.RuneLen(unicode.ToLower(r))
+	}
+	return len(s)
 }

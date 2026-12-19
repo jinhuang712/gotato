@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/compaction"
@@ -153,9 +154,19 @@ func TestAMergeDigestAndTheMergeAskKeepRefs(t *testing.T) {
 	if !strings.Contains(ask, "msg:m01") || !strings.Contains(ask, "result:c2") || !strings.Contains(ask, "Keep a ref next to") {
 		t.Errorf("ask = %q", ask)
 	}
+	if strings.Contains(ask, "Update the earlier merged recap") {
+		t.Fatal("initial merge asked to update a previous merge")
+	}
 	// A merged Segment's Recap holds its refs; the cut of its digest line does not drop them.
 	merged := core.Segment{Number: 3, Merged: []core.MergedSegment{{Number: 1}, {Number: 2}},
 		Recap: "## What happened\n- " + strings.Repeat("x ", 900) + " see result:late1 and msg:late2"}
+	ask = compaction.MergeRecapAsk(compaction.MergeRequest{Segments: []core.Segment{merged, segment}})
+	if !strings.Contains(ask, "Update the earlier merged recap") || !strings.Contains(ask, "keep each ID with its value") {
+		t.Errorf("no guidance for updating an earlier recap: %q", ask)
+	}
+	if strings.Count(ask, "result:late1") != 1 || strings.Count(ask, "msg:late2") != 1 || !strings.Contains(ask, "result:c2") {
+		t.Errorf("the full earlier Recap should carry its own references once: %s", ask)
+	}
 	if d := compaction.MergeDigest([]core.Segment{merged}, nil); !strings.Contains(d, "result:late1") || !strings.Contains(d, "msg:late2") {
 		t.Errorf("merged digest = %q", d)
 	}
@@ -180,5 +191,34 @@ func TestALaterCompactionLeavesAnEarlierSegmentsBytes(t *testing.T) {
 	}
 	if after, _ := json.Marshal(segments[0]); string(after) != string(before) {
 		t.Errorf("Segment 1 changed:\n%s\n%s", before, after)
+	}
+}
+
+// A shorter ID can share a prefix with a different visible ID or a ref
+// that crosses the digest cut. Neither one makes that shorter ref visible.
+func TestDigestKeepsWholeRefsAtTheCut(t *testing.T) {
+	for _, prefix := range []string{"result:c10 ", ""} {
+		body := prefix + strings.Repeat("界", 1190-len(prefix)) + " result:c12 [result:c1] [result:c12]"
+		merged := core.Segment{Number: 3, Merged: []core.MergedSegment{{Number: 1}, {Number: 2}}, Recap: "## What happened\n- " + body}
+		digest := compaction.MergeDigest([]core.Segment{merged}, nil)
+		if !strings.Contains(digest, "Refs: result:c12 result:c1.") || strings.Contains(digest, "result:c1…") {
+			t.Errorf("clipped reference or missing ID: %q", digest)
+		}
+	}
+}
+
+func TestDigestKeepsTheEllipsisOutOfAnID(t *testing.T) {
+	body := strings.Repeat("a", 1189) + " result:c12 [result:c1] [result:c12]"
+	merged := core.Segment{Number: 3, Merged: []core.MergedSegment{{Number: 1}, {Number: 2}}, Recap: "## What happened\n- " + body}
+	digest := compaction.MergeDigest([]core.Segment{merged}, nil)
+	if strings.Contains(digest, "result:c12…") || strings.Count(digest, "result:c12") != 1 {
+		t.Errorf("digest = %s", digest)
+	}
+}
+
+func TestDigestHandlesInvalidUTF8InAnEarlierRecap(t *testing.T) {
+	merged := core.Segment{Number: 3, Merged: []core.MergedSegment{{Number: 1}, {Number: 2}}, Recap: "## What happened\n- \xff" + strings.Repeat("a", 1200)}
+	if digest := compaction.MergeDigest([]core.Segment{merged}, nil); !utf8.ValidString(digest) {
+		t.Errorf("invalid UTF-8 in digest")
 	}
 }
