@@ -46,7 +46,7 @@ An adapter runs one agent as a command in the trial's folder and turns its outpu
 trace
 ├── requests   each: its prompt, input, output, cache-read and cache-write tokens, bytes of the Tool Results since the last, time to the first token, duration, its parts
 ├── calls      originating request, tool, arguments, committed status, execution status if different, whether it ran, result bytes and duration
-├── marks      compaction trigger, estimated message tokens before and after, merge count, Recap usage or error code, failed attempts and large results
+├── marks      compaction trigger, estimated message tokens before and after, accepted history budget, merge count, Recap usage or error code, failed attempts and large results
 ├── final      the last text, and how the Run ended
 ├── process    wall seconds, peak resident memory
 └── env        date, machine, the commit the agent was built from, variant, agent, model, effort, the rates used, the most trials that ran at once beside it
@@ -195,6 +195,10 @@ The 23 tasks below each have a folder under `eval/tasks`. Seven belong to the sm
 | Recall the seven files renamed before six long reports | `recall-the-steps` | context | whether a compacted conversation retains the names without calling tools again |
 | Read two invoices in phone photos | `heic-photos` | everyday, an image | HEIC conversion, orientation and small print |
 | Find a failed test and port in a Retina screenshot | `desktop-screenshot` | everyday, an image | whether the terminal error is distinguished from a port in the editor |
+
+The separate `history-budget` task tests the choice of how much history to retain. Generate it from the repository root with `python3 eval/tasks/history-budget/make.py`, then select it by name. Its large input stays out of Git. The task uses nine exhibits from `long-talk`, a standing instruction and a storage log under a 120,000 token soft ceiling. The check asks for three early case numbers and the seal required by the instruction. The answer may use history tools.
+
+The 10K and 16K ceilings in the other recall tasks leave no choice of budget. At 120K the automatic maximum is 8,500 tokens. Check the trace for a compaction before the final answer and for any accepted `suggested_budget_tokens` on its marks. A passing answer alone cannot establish that the suggestion was used. The mark measures a target across the Segments, while `tokens_after` includes the kept tail.
 
 In `recall-the-steps`, the code check decides the pass. The score measures whether the last reply lists the seven edited files. The question asks the Agent to answer from memory, with tools still available. To see where the file names appear, run [the local replay](../../../eval/tasks/recall-the-steps/replay.py) with one or more trial directories from `eval/results/`. It prints one line of JSON per directory in order, without the message text.
 

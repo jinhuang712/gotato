@@ -58,10 +58,12 @@ type CompactPolicy struct {
 	SoftCeilingTokens int
 	DropReasoning     bool
 	// SegmentBudgetTokens is the most the Segments together may hold, in
-	// estimated tokens, before the oldest are merged, and a Segment holds half
-	// of it at most (SegmentInfo.BudgetTokens). 0 means an eighth of the room
+	// provider tokens, before the oldest are merged. A Segment gets half of
+	// it at the measured rate (SegmentInfo.BudgetTokens). 0 means an eighth of the room
 	// the lower of the ceiling and the soft ceiling in force leaves
-	// (segmentsBudget), or defaultSegmentsBudgetTokens with neither.
+	// (segmentsBudget), or defaultSegmentsBudgetTokens with neither. Under
+	// this automatic limit ModelRecap can suggest a smaller budget for the
+	// current close and its merge. A positive setting fixes the budget.
 	SegmentBudgetTokens int
 	// Location is the time zone of the times a Segment, a merge's digest or
 	// Recap, a Recap ask and read_segment show. Nil means UTC.
@@ -81,6 +83,15 @@ func (p CompactPolicy) effectiveBudget() int {
 		line = soft
 	}
 	return segmentsBudget(line)
+}
+
+// adviceLimit is the largest history budget the Recap can suggest. Zero
+// leaves no choice, including on small windows already at the minimum.
+func (p CompactPolicy) adviceLimit() int {
+	if limit := p.effectiveBudget(); p.SegmentBudgetTokens <= 0 && limit > leastSegmentsBudgetTokens {
+		return limit
+	}
+	return 0
 }
 
 // EffectiveCeilingTokens is the ceiling in force: CeilingTokens when set, else the one the
@@ -151,13 +162,9 @@ const (
 	// it reads again at any time: 32K tokens in 305 recorded compactions, all
 	// within 40 requests. A small ceiling leaves less to read again, a third at
 	// most.
-	rereadTokens  = 32000
-	rereadDivisor = 3
-	// leastSegmentsBudgetTokens holds two Segments of little more than a Recap,
-	// so that a small ceiling does not merge at every compaction, unless it is
-	// more than a quarter of the ceiling.
-	leastSegmentsBudgetTokens = 4000
-	smallCeilingDivisor       = 4
+	rereadTokens        = 32000
+	rereadDivisor       = 3
+	smallCeilingDivisor = 4
 )
 
 // mostSegmentsBudgetTokens is the most the default budget allows: every request
@@ -165,7 +172,7 @@ const (
 const mostSegmentsBudgetTokens = 50000
 
 // defaultSegmentsBudgetTokens is the Segments' budget with no ceiling: the most
-// the Segments together may hold, in estimated tokens (bytes ÷ 4), when the
+// the Segments together may hold in provider tokens when the
 // model has no known window and neither the Agent nor the Session sets a
 // ceiling. With a ceiling, the budget is a part of it (segmentsBudget).
 const defaultSegmentsBudgetTokens = 32000

@@ -62,7 +62,7 @@ Steps run top to bottom, and only step 5 writes.
      │ 7 merge, if the Segments pass their budget         │
 ```
 
-The model is asked for one thing, the Recap, so a bad answer cannot damage the Segment. The Segment and the Checkpoint go in one batch, so either both exist or neither does. With the default `SegmentStore`, the Record, the batch is queued and the Writer writes it at the next Step of the Turn.
+The model writes the Recap and may suggest a budget in the same reply. The Runtime checks the suggestion before building the Segment. A failed Recap leaves the mechanical budget in force. The Segment and the Checkpoint go in one batch, so either both exist or neither does. With the default `SegmentStore`, the Record, the batch is queued and the Writer writes it at the next Step of the Turn.
 
 <a id="runtime-spec-compaction-the-frame-and"></a>
 ## The frame and its parts
@@ -170,6 +170,8 @@ These hints describe the cut when the request was made. If a later Turn reuses a
 ## What happened      ## Key facts      ## Decisions      ## Open items      ## Where it stands
 ```
 
+When the automatic budget has room to vary, `ModelRecap` asks for a final line such as `history_tokens=20000`. The writer separates that line from the Recap. A standalone assignment in a bullet or inline code is removed without setting the budget. A sentence discussing the setting stays in the Recap. A missing, repeated, misplaced or invalid suggestion leaves the normal budget in force and does not invalidate a well-formed Recap. Ordinary user text, tool results and a custom writer's prose cannot set a budget. A merge request asks for the combined Recap alone.
+
 A Recap that breaks the form, calls a tool or stops at the output limit fails, and it costs only itself: the Segment is closed without one, and the compaction records why (`recap_error`, plus `recap_error_text` when the failure carries a public message such as a provider refusal). With no merge writer, code writes a digest of the merged Segments instead, under `## What happened`, with their refs.
 
 <a id="runtime-spec-compaction-size-against-the"></a>
@@ -190,7 +192,7 @@ soft   ┼ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ �
        │   ✕ overflow: the provider refused the request as too long, at any size
 ```
 
-An overflow is the provider saying no, so it can happen below the ceiling when the size estimate was low. A Turn compacts at most once, so if the retry is refused again the Run ends instead of looping. The Segments have a budget of their own, and a Run's first Turn that finds them past it merges alone (`past_budget`).
+An overflow is the provider saying no, so it can happen below the ceiling when the size estimate was low. A Turn compacts at most once, so if the retry is refused again the Run ends instead of looping. If the entire tail must stay, the Runtime can still merge the oldest Segments. It uses the smaller of the policy budget and any limit the refusal names, converted at the measured or saved token rate. The Segments have a budget of their own, and a Run's first Turn that finds them past it merges alone (`past_budget`).
 
 The ceiling is the model's window less a reserve, unless the Agent sets its own. A negative ceiling turns the size trigger off, and with no window and no ceiling only an overflow compacts.
 
@@ -206,15 +208,20 @@ The soft ceiling is a size that costs more and does not fail: the Agent's own, e
 
 The Recap call outlives the canceled compaction, so Run 2 waits only for the rest of it. The host hands it over only when the writer was shown all that Run 2 closes and the Session has not gone back since, and ends it when no compaction is due any more. A Stop ends Run 2 at once, and the compaction after it takes the same Recap (*Past the soft ceiling, a Session compacts when its Run ends*).
 
-The Segments' budget comes from the lower of the two lines, so the Segments alone never keep the Context past it:
+The lower of the two lines sets the automatic maximum for all Segments together (*A Segment is sized from the room a compaction leaves*). With neither line the maximum is 32K tokens.
 
 ```text
- room   = line − tail (20K, ≤ line/4) − read again after a compaction (32K, ≤ line/3)
- budget = room / 8, at least 4K (≤ line/4), at most 50K     merge past it
- one    = budget / 2                                          a Segment's own
+ room    = line − tail (20K, ≤ line/4) − read again after a compaction (32K, ≤ line/3)
+ maximum = room / 8, at least 4K (≤ line/4), at most 50K
+ budget  = accepted suggestion or maximum
+ one     = budget / 2
 ```
 
-However often a Session compacts, seven eighths of the room stay for its work (*A Segment is sized from the room a compaction leaves*).
+After the Runtime decides to compact and picks the tail, the Recap may suggest a budget from 4,000 tokens through the maximum (*Let the Recap suggest a bounded budget for this compaction*). A positive `CompactPolicy.SegmentBudgetTokens` fixes the budget. Overflow recovery and a maximum of 4,000 tokens or less also skip the choice. The Runtime checks a pending Recap against the policy of the compaction that uses it.
+
+For example, with a line of 400K the maximum is 43,500 tokens. A suggestion of 20,000 gives the new Segment a 10,000 token allowance and the merge that follows a threshold of 20,000 tokens across the Segments. The Runtime converts both at the provider's measured rate. The kept tail, instructions and tools are outside that budget. The amount of text that fits and the length of the Recap determine the actual size.
+
+The closing Checkpoint records accepted advice in `Compaction.SuggestedBudgetTokens` (`suggested_budget_tokens`), in provider tokens. Zero or absent means the policy alone set the budget. Future Turns check the policy as usual. A suggestion can change which Segments merge during this compaction. It never becomes a trigger for a later Run.
 
 An idle compaction runs on the warm Session's own timer, outside any Run, and a message that arrives cancels it. Its time comes from two clocks, how long the host keeps the Session warm (`TTL`) and how long the provider keeps the cache (`retention`). A host that sets no `TTL` follows the cache:
 

@@ -90,7 +90,7 @@ func (a *AutoCompactor) turnState(pending core.PendingTurn, ceiling int) TurnSta
 	state := TurnState{
 		Run: pending.RunID, Turn: pending.Turn, Overflow: pending.Overflow,
 		CeilingTokens: ceiling, SoftCeilingTokens: max(a.compactor.SoftCeilingTokens, 0),
-		BudgetTokens: a.segmentBudget(tail),
+		BudgetTokens: a.compactor.segmentBudget(a.store, tail),
 	}
 	// The default Trigger reads Tokens only against a ceiling or a soft one,
 	// so with neither the Context is not sized; any other Trigger may read it.
@@ -107,8 +107,8 @@ func (a *AutoCompactor) turnState(pending core.PendingTurn, ceiling int) TurnSta
 }
 
 // segmentBudget expresses the Segments' budget in estimated tokens.
-func (a *AutoCompactor) segmentBudget(tail []models.Message) int {
-	return atRate(a.compactor.effectiveBudget(), tokenRateFor(a.store, tail))
+func (p CompactPolicy) segmentBudget(store SegmentStore, tail []models.Message) int {
+	return atRate(p.effectiveBudget(), tokenRateFor(store, tail))
 }
 
 // checkCeiling returns an error of CodeLimitExceeded when the Context is still
@@ -174,7 +174,8 @@ func (a *AutoCompactor) compact(ctx context.Context, pending core.PendingTurn, w
 	merge := result.Merge
 	if !result.Replaced {
 		// Nothing to close, but the Segments may still pass their budget.
-		merged, err := merging{store: a.store, c: call.Compactor, why: why, cacheKey: call.cacheKey}.oldest(ctx, call.SegmentBudgetTokens)
+		budget := call.segmentBudget(a.store, a.store.Tail())
+		merged, err := merging{store: a.store, c: call.Compactor, why: why, cacheKey: call.cacheKey}.oldest(ctx, budget)
 		a.started = a.started || merged.Merged || merged.Error != ""
 		if err != nil {
 			return prepared, false, err
@@ -201,13 +202,14 @@ func (a *AutoCompactor) compactCall(pending core.PendingTurn, why core.Compactio
 	if pending.Turn == 1 {
 		call.currentRun = pending.RunID
 	}
-	// The budget of the Segments is a part of the lower ceiling, or the default. On an
-	// overflow the limit the refusal names, if any, sizes it too.
-	budget := a.compactor.effectiveBudget()
-	if limit := refusalLimit(pending.Refusal); pending.Overflow && limit > 0 {
-		budget = min(budget, limit)
+	// Keep an automatic budget distinct from a fixed one until the Recap
+	// returns. Overflow recovery always uses the mechanical budget.
+	if call.overflowRequest != nil {
+		call.SegmentBudgetTokens = a.compactor.effectiveBudget()
+		if limit := refusalLimit(pending.Refusal); pending.Overflow && limit > 0 {
+			call.SegmentBudgetTokens = min(call.SegmentBudgetTokens, limit)
+		}
 	}
-	call.SegmentBudgetTokens = budget
 	return call
 }
 
@@ -239,7 +241,8 @@ func (a *AutoCompactor) mergeOnly(ctx context.Context, pending core.PendingTurn,
 	if err := flushPending(ctx, pending); err != nil {
 		return core.TurnPrepared{}, err
 	}
-	merge, err := merging{store: a.store, c: a.compactor, why: why, cacheKey: pending.Request.CacheKey}.oldest(ctx, a.segmentBudget(a.store.Tail()))
+	budget := a.compactor.segmentBudget(a.store, a.store.Tail())
+	merge, err := merging{store: a.store, c: a.compactor, why: why, cacheKey: pending.Request.CacheKey}.oldest(ctx, budget)
 	// A merge that found nothing to merge did not start one.
 	a.started = merge.Merged || merge.Error != ""
 	return core.TurnPrepared{Changed: merge.Merged}, err
@@ -271,7 +274,7 @@ func (a *AutoCompactor) PendingFor(request models.ModelRequest) (core.Compaction
 	}
 	tail := a.store.Tail()
 	state := TurnState{
-		Turn: 1, CeilingTokens: ceiling, SoftCeilingTokens: soft, BudgetTokens: a.segmentBudget(tail),
+		Turn: 1, CeilingTokens: ceiling, SoftCeilingTokens: soft, BudgetTokens: a.compactor.segmentBudget(a.store, tail),
 		Tokens: a.size(slices.Concat(flatten(a.store.Segments()), tail), request),
 	}
 	trigger := a.compactor.trigger()

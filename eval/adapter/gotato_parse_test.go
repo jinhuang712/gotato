@@ -361,3 +361,13 @@ func TestTraceKeepsCompactionEstimatesAndRecapFailure(t *testing.T) {
 		t.Errorf("incomplete compaction mark: %+v", m)
 	}
 }
+
+func TestTraceKeepsAcceptedHistoryBudget(t *testing.T) {
+	marks := parseGotato([]core.Event{
+		core.CompactionEnded{Compaction: &core.Compaction{TokensAfter: 26000, SuggestedBudgetTokens: 20000}},
+		core.CompactionEnded{Compaction: &core.Compaction{TokensAfter: 3000}},
+	}).Marks
+	if marks[0].SuggestedBudgetTokens != 20000 || marks[1].SuggestedBudgetTokens != 0 {
+		t.Errorf("history budgets in marks: %+v", marks)
+	}
+}

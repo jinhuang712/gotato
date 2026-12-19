@@ -255,6 +255,9 @@ type RecapRequest struct {
 	// reads the prefix from its cache. Nil when the caller supplied none
 	// (compaction.WithRecapContext).
 	Context *models.ModelRequest
+	// SegmentBudgetTokens is the automatic limit for all Segments together
+	// in provider tokens. Zero means the budget is fixed for this close.
+	SegmentBudgetTokens int
 }
 
 // MergeRequest is what a MergeRecapWriter is asked to write a Recap of.

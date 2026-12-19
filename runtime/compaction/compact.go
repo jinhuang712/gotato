@@ -302,7 +302,7 @@ func (call *compactCall) closeSegment(store SegmentStore, all, stretch []models.
 	tail := call.keptTail(stretch[cut:])
 	loaded := store.LoadedTools()
 	rate := savedTokenRate(store, stretch)
-	budget := atRate(call.effectiveBudget(), rate)
+	budget := atRate(cmp.Or(recap.suggestedBudgetTokens, call.effectiveBudget()), rate)
 	info := SegmentInfo{Number: store.NextSegment(), Location: call.location(), Recap: recap.text, BudgetTokens: max(budget/segmentBudgetDivisor, 1), Position: store.Position}
 	if metadata, ok := store.(interface{ Get(string) (string, bool) }); ok {
 		info.Get = metadata.Get
@@ -338,22 +338,23 @@ func (call compactCall) closedCompaction(closed, all, after []models.Message, re
 	before, _ := json.Marshal(all)
 	encoded, _ := json.Marshal(after)
 	return core.Compaction{
-		At:                time.Now().UTC(),
-		ReplacedMessages:  len(closed),
-		FromMessageID:     closed[0].ID,
-		ToMessageID:       closed[len(closed)-1].ID,
-		Recap:             recap.name,
-		RecapError:        recap.failure,
-		RecapErrorText:    recap.failureText,
-		RecapUsage:        recap.usage,
-		Segment:           segment,
-		TokensBefore:      estimateTokens(all),
-		TokensAfter:       estimateTokens(after),
-		BytesBefore:       len(before),
-		BytesAfter:        len(encoded),
-		CeilingTokens:     call.EffectiveCeilingTokens(),
-		SoftCeilingTokens: max(call.SoftCeilingTokens, 0),
-		RecapElapsedMS:    recap.elapsedMS,
+		At:                    time.Now().UTC(),
+		ReplacedMessages:      len(closed),
+		FromMessageID:         closed[0].ID,
+		ToMessageID:           closed[len(closed)-1].ID,
+		Recap:                 recap.name,
+		RecapError:            recap.failure,
+		RecapErrorText:        recap.failureText,
+		RecapUsage:            recap.usage,
+		Segment:               segment,
+		TokensBefore:          estimateTokens(all),
+		TokensAfter:           estimateTokens(after),
+		BytesBefore:           len(before),
+		BytesAfter:            len(encoded),
+		CeilingTokens:         call.EffectiveCeilingTokens(),
+		SoftCeilingTokens:     max(call.SoftCeilingTokens, 0),
+		SuggestedBudgetTokens: recap.suggestedBudgetTokens,
+		RecapElapsedMS:        recap.elapsedMS,
 	}
 }
 
@@ -406,6 +407,7 @@ const recapEmpty = "empty_recap"
 // (empty when there is no writer). failureText holds any public error message.
 type recapOutcome struct {
 	name, text, failure, failureText string
+	suggestedBudgetTokens            int
 	usage                            *models.Usage
 	// cacheKey is the key of the Context the Recap was asked after.
 	cacheKey  string
@@ -441,6 +443,9 @@ func writeRecap(ctx context.Context, store SegmentStore, call compactCall, close
 	}
 	recapStart := time.Now()
 	request := RecapRequest{Segment: store.NextSegment(), Closed: cloneAll(closed), From: stretchStart(closed, store.Position), Location: call.Location}
+	if why != core.CompactionWhyOverflow {
+		request.SegmentBudgetTokens = call.adviceLimit()
+	}
 	built, contextErr := recapContext(ctx, call.context)
 	request.Context = built
 	if built != nil {
@@ -470,6 +475,7 @@ func writeRecap(ctx context.Context, store SegmentStore, call compactCall, close
 		out.failure = recapEmpty
 	default:
 		out.name, out.text = call.Recap.Name(), text
+		out.suggestedBudgetTokens = historyBudget(message, request.SegmentBudgetTokens)
 	}
 	return out, nil
 }

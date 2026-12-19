@@ -50,6 +50,9 @@ type Mark struct {
 	TokensBefore int    `json:"tokens_before,omitempty"`
 	TokensAfter  int    `json:"tokens_after,omitempty"`
 	RecapError   string `json:"recap_error,omitempty"`
+	// SuggestedBudgetTokens records an accepted history target in provider
+	// tokens. It excludes the tail, which the message estimates include.
+	SuggestedBudgetTokens int `json:"suggested_budget_tokens,omitempty"`
 	// Merged is, for a compaction that merged Segments, the count of
 	// Segments it replaced with one; 0 for one that closed a Segment.
 	Merged int `json:"merged,omitempty"`

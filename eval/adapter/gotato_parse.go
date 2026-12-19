@@ -132,6 +132,7 @@ func (p *parser) compactionMark(e core.CompactionEnded) trace.Mark {
 	c := e.Compaction
 	if c != nil {
 		m.TokensBefore, m.TokensAfter = c.TokensBefore, c.TokensAfter
+		m.SuggestedBudgetTokens = c.SuggestedBudgetTokens
 		m.RecapError = c.RecapError
 		m.Merged = len(c.Merged)
 		m.Recap = recapRequest(c.RecapUsage)

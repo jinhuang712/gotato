@@ -73,6 +73,9 @@ func TestOverflowRecapStripsTailPreservesPrefixAndCapsMaxTokens(t *testing.T) {
 	}
 	refused := model.requests[0]
 	sent := recapModel.requests[0]
+	if strings.Contains(models.TextOf(sent.Messages[len(sent.Messages)-1]), "history_tokens=") {
+		t.Fatal("overflow recovery requested a budget suggestion")
+	}
 	if sent.Sampling.MaxTokens != compaction.DefaultRecapMaxTokens {
 		t.Errorf("overflow recap MaxTokens = %d, want %d", sent.Sampling.MaxTokens, compaction.DefaultRecapMaxTokens)
 	}

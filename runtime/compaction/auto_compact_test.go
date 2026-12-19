@@ -790,3 +790,17 @@ func TestACompactionMidRunKeepsTheToolResultsBeforeANoticeOrASteer(t *testing.T)
 		})
 	}
 }
+
+// No Segment can close on this Turn. The provider's refusal is expressed in
+// provider tokens while the merge compares estimates at four bytes a token.
+func TestOverflowMergeWithNothingToCloseUsesSavedRate(t *testing.T) {
+	f := segmentsFixture(t, 2, nil)
+	compactCountedStretch(t, f)
+	_, total := sizes(f.rec.Segments())
+	f.user("next", "keep", 504)
+	auto := compaction.AutoCompact(f.rec, compaction.Compactor{Cut: compaction.TailBudget{KeepMessages: 2}})
+	prepared, err := auto.PrepareTurn(f.ctx, core.PendingTurn{RunID: "next", Turn: 1, Overflow: true, Refusal: limitedRefusal{limit: total}})
+	if err != nil || !prepared.Changed || len(f.rec.Segments()) != 1 || len(f.rec.Tail()) != 2 {
+		t.Fatalf("prepare = %+v, %v, segments %d, tail %d", prepared, err, len(f.rec.Segments()), len(f.rec.Tail()))
+	}
+}

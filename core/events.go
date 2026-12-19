@@ -158,6 +158,9 @@ type Compaction struct {
 	TokensAfter       int `json:"tokens_after,omitempty"`
 	CeilingTokens     int `json:"ceiling_tokens,omitempty"`
 	SoftCeilingTokens int `json:"soft_ceiling_tokens,omitempty"`
+	// SuggestedBudgetTokens is the Recap's accepted target for all Segments
+	// in provider tokens, or zero when the policy alone sized this close.
+	SuggestedBudgetTokens int `json:"suggested_budget_tokens,omitempty"`
 	// TokenRate is how many tokens the provider counted for one estimated
 	// token (bytes over 4) when this compaction ran, 0 when unknown.
 	TokenRate float64 `json:"token_rate,omitempty"`

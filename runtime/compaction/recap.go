@@ -246,8 +246,8 @@ Put the distinguishing names, IDs or ranges first, before the shared topic.
 %sUse further bullets for details.
 
 Leave out the instructions, the tool list and the environment; they are
-sent separately. Do not address the user. Start with the first heading.`,
-		text.RecapAskPrefix, span, number, recapTextOnly, recapHeadingBlock, topicScope(request))
+sent separately. Do not address the user. Start with the first heading.%s`,
+		text.RecapAskPrefix, span, number, recapTextOnly, recapHeadingBlock, topicScope(request), historyBudgetAsk(request.SegmentBudgetTokens))
 }
 
 // topicScope anchors the index bullet to the closed stretch. The rest of
@@ -414,7 +414,7 @@ func (m ModelRecap) WriteRecap(ctx context.Context, recap RecapRequest) (models.
 	if err != nil {
 		return models.Message{}, err
 	}
-	return m.complete(ctx, m.Model, request)
+	return recap.separateHistoryBudget(m.complete(ctx, m.Model, request))
 }
 
 // mergeRecapModelRequest returns the request that asks for the Recap of a

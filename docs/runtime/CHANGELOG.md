@@ -53,6 +53,8 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 <a id="runtime-changelog-compaction"></a>
 ### Compaction
 
+- Added: `ModelRecap` can suggest a history budget up to `RecapRequest.SegmentBudgetTokens` for the current close and its merge, and `core.Compaction.SuggestedBudgetTokens` records the accepted value while an explicit policy keeps its fixed budget.
+- Fixed: When a provider refuses an oversized request and the entire tail must stay, a merge now converts the refusal limit at the saved token rate before comparing it with the Segments.
 - Added: A merged Segment now includes a short topic index when space permits, so the Agent can find the original messages by Segment number even after several merges.
 - Added: A Builder can read Session metadata with `SegmentInfo.Get` when available and use `CodeSegments.BuildWithFacts` to keep a bounded block of observed facts through merges independently of the model's Recap.
 - Fixed: A merge now asks the model to keep the outcome and targets of completed work together, where the previous request told it to drop what a later Recap said was done.

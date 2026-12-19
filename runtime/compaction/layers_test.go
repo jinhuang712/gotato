@@ -51,6 +51,7 @@ var fileLayer = map[string]int{
 	"read_result.go":   layerSegments,
 	"read_segment.go":  layerSegments,
 	"readback.go":      layerSegments,
+	"recap_budget.go":  layerSegments,
 	"recap.go":         layerSegments,
 	"segment_build.go": layerSegments,
 	"segment_words.go": layerSegments,
