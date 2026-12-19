@@ -73,7 +73,7 @@ It costs freedom to tidy: old content stays where it is, and every correction is
 
 Legacy guideline: `2`.
 
-**Shaped by** (8):
+**Shaped by** (9):
 
 - The request is laid out for the provider's cache, and a change is appended
 - Reasoning goes back for the current Round where the provider allows it
@@ -83,6 +83,7 @@ Legacy guideline: `2`.
 - A Tool is the unit of loading, found through a catalog
 - The gateway is four layers a team can replace, over one core description of the model
 - Compaction and read-back are a fixed frame that keeps the guarantees, around parts a user can replace
+- Runtime context is strictly append-only and rebases prefix only on compaction
 
 ---
 
@@ -363,4 +364,4 @@ Legacy guideline: `12`.
 - Gotato is a light library, tested with fake models, with a versioned contract
 - The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.2.1 -->

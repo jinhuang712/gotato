@@ -66,9 +66,10 @@ It costs one Turn of latency when edits occur mid-Run, and changing prefixes bet
 
 Legacy guideline: `2`.
 
-**Shaped by** (1):
+**Shaped by** (2):
 
 - Microservice-cluster harness with RCU registry and shared layers
+- Runtime context is strictly append-only and rebases prefix only on compaction
 
 **Checked by** (1):
 
@@ -209,4 +210,4 @@ Legacy guideline: `7`.
 
 - Public API of the runtime only
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.2.1 -->
