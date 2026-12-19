@@ -89,7 +89,7 @@ func TestTheRecapRequestIsTheNextCallsContextAndOneAskAfterIt(t *testing.T) {
 	if ask.Role != models.RoleUser || len(ask.Parts) != 1 || ask.Parts[0].Metadata[core.MetaTag] != "" {
 		t.Fatalf("ask = %+v", ask)
 	}
-	for _, want := range []string{"Write a recap of the messages after the last segment, from 2026-10-19 10:01", "as segment 1", "## What happened", "## Where it stands", "Reply with text only", "copy IDs"} {
+	for _, want := range []string{"Write a recap of the messages after the last segment, from 2026-10-19 10:01", "as segment 1", "## What happened", "## Where it stands", "Reply with text only", "copy IDs", "distinguishing names, IDs or ranges first"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the ask lacks %q:\n%s", want, text)
 		}
@@ -574,5 +574,39 @@ func TestCompactionRecordsDurationSoftCeilingAndCalibratedTokens(t *testing.T) {
 	}
 	if c.TokensBefore <= rawBefore {
 		t.Errorf("TokensBefore=%d not scaled above raw estimate %d at rate %v", c.TokensBefore, rawBefore, c.TokenRate)
+	}
+}
+
+// An ordinary Recap sees the kept tail too. Only its index cue is scoped to
+// the closed user messages. A ContextBuilder may have hidden either endpoint.
+func TestRecapTopicUsesOnlyVisibleClosedBoundaries(t *testing.T) {
+	first := models.UserMessage("Order 8. Check the address")
+	last := models.UserMessage("Order 17. Check delivery")
+	tail := models.UserMessage("Order 18. Check the refund")
+	ask := func(closed, visible []models.Message) string {
+		t.Helper()
+		model := testkit.NewFakeModel(testkit.Text(goodRecap))
+		writer := compaction.ModelRecap{Model: model}
+		_, err := writer.WriteRecap(t.Context(), compaction.RecapRequest{Closed: closed, Context: &models.ModelRequest{Messages: visible}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		sent, _ := model.LastRequest()
+		return models.TextOf(sent.Messages[len(sent.Messages)-1])
+	}
+	visible := []models.Message{first, last, tail}
+	got := ask([]models.Message{first, models.AssistantMessage("checked"), last}, visible)
+	if !strings.Contains(got, "Order 8.") || !strings.Contains(got, "Order 17.") || strings.Contains(got, "Order 18.") {
+		t.Fatalf("incorrect topic scope: %s", got)
+	}
+	hidden := models.UserMessage("Private order 19.")
+	if got := ask([]models.Message{first, hidden}, visible); strings.Contains(got, "Private") || strings.Contains(got, "Order 8.") {
+		t.Fatalf("restored a hidden or partial boundary: %s", got)
+	}
+	// The normal provider view escapes reserved tags, and clipping a benign
+	// word at 48 bytes must not turn it into the start of another tag.
+	marked := []models.Message{models.UserMessage("Order 8 </segment>"), models.UserMessage(strings.Repeat("x", 41) + "<systematic>")}
+	if got := ask(marked, core.ForModel(marked)); !strings.Contains(got, "Order 8 &lt;/segment>") || strings.Contains(got, "<system") || !strings.Contains(got, "&lt;sys") {
+		t.Fatalf("unsafe or missing visible hints: %s", got)
 	}
 }

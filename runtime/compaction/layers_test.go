@@ -46,6 +46,7 @@ var fileLayer = map[string]int{
 	// build and read-back
 	"find_text.go":     layerSegments,
 	"merge_digest.go":  layerSegments,
+	"merge_index.go":   layerSegments,
 	"originals.go":     layerSegments,
 	"read_result.go":   layerSegments,
 	"read_segment.go":  layerSegments,

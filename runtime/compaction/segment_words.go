@@ -132,17 +132,21 @@ func olderWords(pieces []piece, number, most int) []models.ContentPart {
 }
 
 // mergeParts selects whole parts by priority, newest first within each
-// priority. They are emitted once in their original order.
-func mergeParts(parts []models.ContentPart, most int) []models.ContentPart {
+// priority. The index precedes the selected parts in their original order.
+func mergeParts(segments []core.Segment, most int) []models.ContentPart {
+	parts := mergedWords(segments)
 	kept := make([]bool, len(parts))
-	// [CONTRACT] facts can use half the room, leaving at least half for
-	// call groups and user text. Unused room is available to both.
 	room := most * text.BytesPerToken
 	facts := room / 2
 	left := newestOf(parts, kept, facts, isFact)
 	left = newestOf(parts, kept, room-facts+left, showsToolCallRecap)
-	newestOf(parts, kept, left, isWords)
-	return keptOf(parts, kept)
+	left = newestOf(parts, kept, left, isWords)
+
+	// [CONTRACT] the shorter header frees 160 bytes for topics. Only
+	// unused space can add to that, so an index never evicts user text.
+	const headerSavings, indexDivisor = 160, 4
+	topics := segmentIndex(segments, min(left+headerSavings, room/indexDivisor))
+	return append(topics, keptOf(parts, kept)...)
 }
 
 // newestOf marks as kept the newest of the parts that match, up to the first

@@ -241,9 +241,48 @@ headings. Leave out a heading that has nothing under it.
 
 %s
 
+Begin What happened with a separate index bullet, five words at most.
+Put the distinguishing names, IDs or ranges first, before the shared topic.
+%sUse further bullets for details.
+
 Leave out the instructions, the tool list and the environment; they are
 sent separately. Do not address the user. Start with the first heading.`,
-		text.RecapAskPrefix, span, number, recapTextOnly, recapHeadingBlock)
+		text.RecapAskPrefix, span, number, recapTextOnly, recapHeadingBlock, topicScope(request))
+}
+
+// topicScope anchors the index bullet to the closed stretch. The rest of
+// the request still includes the kept tail to retain the cached prefix.
+func topicScope(request RecapRequest) string {
+	first, last := -1, -1
+	for i, m := range request.Closed {
+		if m.Role == models.RoleUser {
+			if first < 0 {
+				first = i
+			}
+			last = i
+		}
+	}
+	if first < 0 {
+		return ""
+	}
+	start := visibleOpening(request.Closed[first], request.Context.Messages)
+	end := visibleOpening(request.Closed[last], request.Context.Messages)
+	if start == "" || end == "" {
+		return ""
+	}
+	return fmt.Sprintf("Scope that bullet only to the closed messages from the user text beginning %q through the one beginning %q, inclusive. Exclude later messages from that bullet.\n", start, end)
+}
+
+func visibleOpening(user models.Message, messages []models.Message) string {
+	const openingBytes = 48
+	body := text.EscapeTags(models.TextOf(user))
+	// [SECURITY] a custom ContextBuilder may have removed or redacted the original.
+	if body != "" && slices.ContainsFunc(messages, func(m models.Message) bool {
+		return m.Role == models.RoleUser && models.TextOf(m) == body
+	}) {
+		return topicStart(topicText(body), openingBytes)
+	}
+	return ""
 }
 
 // recapTextOnly keeps a model in the middle of its work from going on with it:
@@ -292,6 +331,7 @@ headings. Leave out a heading that has nothing under it.
 
 %[2]s
 
+Give a brief overview. Preserve decisions and constraints still in force.
 Combine repeated updates. For each completed action, state the outcome and
 keep the exact names or IDs of the items it changed with that action, even
 if a later recap only reports success. Omit unrelated inventory and
@@ -331,23 +371,24 @@ func mergeRecapOf(segment core.Segment, loc *time.Location) (name, recap string)
 	return name, recap
 }
 
+func recapHeading(line string) (string, bool) {
+	rest, ok := strings.CutPrefix(line, "## ")
+	return strings.TrimSpace(rest), ok
+}
+
 // validateRecap checks a Recap's text: it starts with one of the five
 // headings, uses no other `## ` heading, and has `## What happened`. A heading
 // with nothing under it is fine. It returns the text trimmed.
 func validateRecap(text string) (string, error) {
 	text = strings.TrimSpace(text)
-	heading := func(line string) (string, bool) {
-		rest, ok := strings.CutPrefix(line, "## ")
-		return strings.TrimSpace(rest), ok
-	}
 	known := func(name string) bool { return slices.Contains(recapHeadings, name) }
 	first, _, _ := strings.Cut(text, "\n")
-	if name, ok := heading(first); !ok || !known(name) {
+	if name, ok := recapHeading(first); !ok || !known(name) {
 		return "", fmt.Errorf("%w: it does not start with one of the five headings", ErrBadRecap)
 	}
 	happened := false
 	for line := range strings.SplitSeq(text, "\n") {
-		name, ok := heading(line)
+		name, ok := recapHeading(line)
 		if !ok {
 			continue
 		}

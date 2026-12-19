@@ -104,17 +104,23 @@ The frame does what a mistake would turn into lost history or a cold cache: the 
 <a id="runtime-spec-compaction-a-merge"></a>
 ## A merge
 
-The oldest Segments become one at the front, with one Recap and a Checkpoint of their own; `read_segment` still reads 1 to 3.
+The oldest Segments become one at the front, with a short Recap, a topic index when space permits, and a Checkpoint. The model is asked to keep current decisions and constraints, the outcomes of completed work and what remains open. The index tells the Agent which originals to read for details.
 
 ```text
 before   [Seg 1][Seg 2][Seg 3][Seg 4][Seg 5] tail
-after    [Seg 1-3, one Recap][Seg 4][Seg 5] tail
+after    [Seg 1-3 with index][Seg 4][Seg 5] tail
           └─ new bytes ─────┘ └─ unchanged ─┘
 ```
 
-A quarter of the Segments' budget is available for mechanically retained text. The merge uses at most half of that space for whole fact blocks from the service. All remaining space goes to groups of calls with a tool call recap, then user messages and the lines of references between them. Within each group it takes the newest first and stops at the first part that does not fit. It writes the selected parts once in their original order. A later merge uses these same parts, with their original Segment numbers. A block that no longer fits leaves the Context. The original Messages remain available by reference.
+A quarter of the Segments' budget is available for mechanically retained text. The merge uses at most half of that space for whole fact blocks from the service. It takes groups of calls with a tool call recap next, then user messages and the lines of references between them. Within each group it takes the newest first and stops at the first part that does not fit. It writes the selected parts once in their original order. Old notices drop out. The original Messages remain available by reference.
 
-The Recap stands for the rest. The merge drops notices, which told facts of their moment. Between two messages one line names what was there, as in `left out: calls:1.1 msg:m05`. A digest by code also quotes the start of each message.
+The Runtime places the index before those parts. It can use 160 bytes saved by shortening the header, plus space left over after selection. Its total size, including tags, cannot exceed a quarter of the mechanical allowance. Adding an index leaves the selection of facts, calls, user text and references unchanged for the same inputs and budget.
+
+Each row gives the original Segment number and a brief topic. The first bullet under `What happened` supplies the topic. If it is missing, the Runtime uses the user's words, then tool names if available. Treat the topic as a search hint. A Recap can mention an item still in the kept tail. Check the original for exact boundaries. Only the Runtime assigns Segment numbers. For instance, a row marked `1-2,4` points to three originals. A call to `read_segment` takes one of those numbers. Segment 3 was itself a merge.
+
+The Runtime saves the rows in the merged Segment's Messages. A later merge reuses them independently of the new Recap. For an older merge without rows it uses a single topic for the original range. A topic takes up to 48 bytes after escaping, cut at a word boundary where possible and always at a UTF-8 boundary. If the rows exceed their allowance, the Runtime groups adjacent rows in pairs, then fours and so on. A group names all its original numbers and shows a cue from each end. When even one group cannot fit, the header still lists the originals. The index needs no extra model call.
+
+Between two messages one line names what was there, as in `left out: calls:1.1 msg:m05`. A digest by code also quotes the start of each message.
 
 Each Segment costs tokens every Turn, so past their budget the oldest become one. Only the front of the Context changes, so the cache loses as little as it can. The refs go through the merge, so a line of the front Segment still has a way back to its original after many merges. A merge whose Picker, Recap or write fails merges nothing, and the Segments stay as they were. `ModelRecap` asks for the Recap of a merge in a request of its own, the ask with the Recaps merged and no earlier Messages, which carries the Session's cache key as every request of the Session does, since a provider that routes a conversation by it refuses a request without it.
 
@@ -156,7 +162,9 @@ A tool call recap is a few words with no punctuation that a model writes in a ca
 
 The Recap is the one part of a Segment a model writes, and nothing writes it unless the team sets a writer. `ModelRecap` is the Agent's own model: it sends the Context the next call would send, so the provider reads it from the cache, followed by one user message that asks for the Recap and is never stored. The request offers the tools, since it is the next call's own, so the ask says that a reply which calls one is thrown away. Its output limit is the model's own, since a model's reasoning counts in it. On an overflow compaction inside a Run, it strips the kept tail, caps output to `DefaultRecapMaxTokens`, and retreats the cut geometrically along Turn boundaries if the provider still refuses the Recap, closing the pre-tail in safe chunks so the kept tail stays whole and falling back to a mechanical Segment only when no earlier Turn fits (*Overflow compaction retreats the cut for a warm Recap before falling back to mechanical*).
 
-The answer keeps five headings, in this order, and may leave out any but the first:
+When closing a Segment the request asks for a separate first bullet under `What happened` with distinguishing names, IDs or ranges first, in five words or fewer. The Runtime uses this cue for the topic index without requiring a new heading. The model can also see the kept tail. To help it tell where the topic ends, the request includes up to 48 bytes from the start of the first and last user messages in the closed stretch. Both messages must already appear in full as user text in the model's Context. Otherwise the request omits both hints. They go in the final request for a Recap, leaving the cached prefix intact.
+
+These hints describe the cut when the request was made. If a later Turn reuses a pending Recap, the cut can move. Only the stored source range determines which messages read-back returns. The answer keeps five headings, in this order, and may leave out any but the first.
 
 ```text
 ## What happened      ## Key facts      ## Decisions      ## Open items      ## Where it stands

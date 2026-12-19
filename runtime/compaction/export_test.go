@@ -16,6 +16,7 @@ var (
 	ValidateRecap = validateRecap
 
 	MergeDigest            = mergeDigest
+	SegmentIndex           = segmentIndex
 	SegmentsBudget         = segmentsBudget
 	TokenRate              = tokenRate
 	MergeRecapAsk          = mergeRecapAsk

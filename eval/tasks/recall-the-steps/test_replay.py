@@ -69,6 +69,25 @@ class Replay(unittest.TestCase):
         self.assertEqual(result["facts"], {"expected": 1, "other": 0})
         self.assertEqual(result["remaining"], {"expected": 0, "other": 1})
 
+    def test_only_stamped_segment_topics_count_as_index_evidence(self):
+        event = close(1, "tax.py", notice="money.py")
+        parts = event["segment"]["messages"][0]["parts"]
+        parts.extend([
+            {"metadata": {"gotato.tag": "segment", "gotato.segment_topic": "2"},
+             "text": "Topic: cart.py"},
+            {"metadata": {"gotato.tag": "segment"}, "text": "Topic: tax.py"},
+            {"metadata": {"gotato.segment_topic": "1"}, "text": "Topic: money.py"},
+            {"metadata": {"gotato.tag": "segment", "gotato.segment_facts": "true"},
+             "text": "discount.py"},
+            {"text": "Files changed in segment 1: emails.py"},
+        ])
+        result = replay.analyze([event, *question(1)], "{}")
+        self.assertEqual(result["index"], {"expected": 1, "other": 0})
+        self.assertEqual(result["facts"], {"expected": 1, "other": 0})
+        self.assertEqual(result["recap"], {"expected": 1, "other": 0})
+        self.assertEqual(result["notice"], {"expected": 1, "other": 0})
+        self.assertEqual(result["remaining"], {"expected": 2, "other": 1})
+
     def test_a_kept_reply_is_neither_a_recap_nor_a_notice(self):
         event = close(1, "discount.py")
         event["segment"]["messages"].append({"role": "assistant", "parts": [{"text": "shop/cart.py"}]})
