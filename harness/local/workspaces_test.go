@@ -83,7 +83,7 @@ func TestAConversationInAWorkspaceOfTwoFolders(t *testing.T) {
 	s.run(id, "what now", model, 4)
 
 	requests := model.Requests()
-	first := requests[0].SystemInstructions
+	first := allMessageText(requests[0])
 	for _, want := range []string{
 		"Answer in one line.", "Workspace rule: be brief.", "Receipts rule: file by month.", "Downloads rule: keep the names.",
 		"Workspace: Taxes\nThe work is in these folders:\n- " + receipts + "\n- " + downloads + "\n", "Commands start in " + info.Dir,
@@ -97,13 +97,19 @@ func TestAConversationInAWorkspaceOfTwoFolders(t *testing.T) {
 	}
 	assertChanged(t, s, id, filepath.Join(receipts, "new.txt"), filepath.Join(downloads, "new.txt"))
 
-	if requests[2].SystemInstructions != first {
-		t.Errorf("the instruction changed inside the Run:\n%s\nwas\n%s", requests[2].SystemInstructions, first)
+	if requests[2].SystemInstructions != requests[0].SystemInstructions || requests[3].SystemInstructions != requests[0].SystemInstructions {
+		t.Errorf("SystemInstructions changed:\n0: %s\n2: %s\n3: %s", requests[0].SystemInstructions, requests[2].SystemInstructions, requests[3].SystemInstructions)
 	}
-	next := requests[3].SystemInstructions
+	if strings.Contains(allMessageText(requests[2]), "Archive rule") {
+		t.Errorf("the newly bound folder leaked into the in-flight Run:\n%s", allMessageText(requests[2]))
+	}
+	if got, want := asJSON(t, requests[3].Messages[:len(requests[2].Messages)]), asJSON(t, requests[2].Messages); got != want {
+		t.Errorf("binding a folder mutated earlier messages instead of appending:\n%s\nwas\n%s", got, want)
+	}
+	nextTail := allMessageText(models.ModelRequest{Messages: requests[3].Messages[len(requests[2].Messages):]})
 	for _, want := range []string{"Archive rule: never delete.", "- " + archive + "\n"} {
-		if !strings.Contains(next, want) {
-			t.Errorf("the next Run lacks %q:\n%s", want, next)
+		if !strings.Contains(nextTail, want) {
+			t.Errorf("the next Run's tail lacks %q:\n%s", want, nextTail)
 		}
 	}
 	list, err := s.client.Workspaces(context.Background())
@@ -170,15 +176,22 @@ func TestARemovedWorkspaceKeepsItsConversation(t *testing.T) {
 	s.run(id, "second", model, 2)
 
 	requests := model.Requests()
-	before, after := requests[0].SystemInstructions, requests[1].SystemInstructions
+	if requests[1].SystemInstructions != requests[0].SystemInstructions {
+		t.Errorf("SystemInstructions changed after removing Workspace:\n%s\nwas\n%s", requests[1].SystemInstructions, requests[0].SystemInstructions)
+	}
+	before := allMessageText(requests[0])
 	if !strings.Contains(before, "Receipts rule") || !strings.Contains(before, "Workspace: Taxes") {
 		t.Fatalf("the first request lacks the Workspace:\n%s", before)
 	}
-	if !strings.Contains(after, "Workspace rule: be brief.") || strings.Contains(after, "Receipts rule") || strings.Contains(after, "Workspace: Taxes") {
-		t.Errorf("the second request is not that of a plain folder with the rules of its directory:\n%s", after)
+	if got, want := asJSON(t, requests[1].Messages[:len(requests[0].Messages)]), asJSON(t, requests[0].Messages); got != want {
+		t.Errorf("removing Workspace mutated earlier messages instead of appending:\n%s\nwas\n%s", got, want)
 	}
-	if want := "<workspace>\n" + info.Dir + "\n</workspace>"; !strings.Contains(after, want) {
-		t.Errorf("the second request lacks %q:\n%s", want, after)
+	afterTail := allMessageText(models.ModelRequest{Messages: requests[1].Messages[len(requests[0].Messages):]})
+	if want := "<workspace>\n" + info.Dir + "\n</workspace>"; !strings.Contains(afterTail, want) {
+		t.Errorf("the second request's tail lacks %q:\n%s", want, afterTail)
+	}
+	if !strings.Contains(afterTail, "were removed during this conversation") || !strings.Contains(afterTail, dirs[0]) {
+		t.Errorf("the second request's tail lacks the removed folder rule notice:\n%s", afterTail)
 	}
 	if len(requests[1].Messages) <= len(requests[0].Messages) || models.TextOf(requests[1].Messages[0]) != "first" {
 		t.Errorf("the conversation did not go on from its history: %d messages after %d", len(requests[1].Messages), len(requests[0].Messages))
@@ -200,9 +213,9 @@ func TestAPlainFolderBesideWorkspacesCarriesNoWorkspace(t *testing.T) {
 	defer s.close()
 	workspaceOf(t, s, "Taxes", "Workspace rule: be brief.", folders(t, "AGENTS.md=Receipts rule")[0])
 	s.run(sessionIn(t, s, plain), "first", model, 1)
-	got := model.Requests()[0].SystemInstructions
+	got := allMessageText(model.Requests()[0])
 	if want := "<workspace>\n" + plain + "\n</workspace>"; !strings.Contains(got, want) || strings.Contains(got, "Workspace:") || strings.Contains(got, "Be brief") {
-		t.Errorf("the instruction of a plain folder:\n%s", got)
+		t.Errorf("the workspace context of a plain folder:\n%s", got)
 	}
 }
 

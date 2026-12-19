@@ -10,6 +10,8 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
@@ -23,9 +25,36 @@ type transcriptFlusher interface {
 	Flush(context.Context) error
 }
 
+// harnessSegments builds Segments like compaction.CodeSegments while stripping
+// the text of rebased workspace and configuration notices so closed Segments
+// carry no stale rules or workspace blocks, preserving call group numbering.
+type harnessSegments struct{}
+
+var _ compaction.Builder = harnessSegments{}
+
+func (harnessSegments) Build(closed []models.Message, info compaction.SegmentInfo) (core.Segment, error) {
+	filtered := make([]models.Message, len(closed))
+	for i, m := range closed {
+		if m.Role == models.RoleNotice && m.Notice != nil && isRebasedNotice(m.Notice.Kind) {
+			m.Parts = nil
+		}
+		filtered[i] = m
+	}
+	return compaction.CodeSegments{}.Build(filtered, info)
+}
+
+func isRebasedNotice(kind string) bool {
+	switch kind {
+	case postoffice.NoticeWorkspaceContext, postoffice.NoticeRulesChanged, postoffice.NoticeSkillChanged:
+		return true
+	}
+	return false
+}
+
 // segmentNoticePreparer runs immediately after AutoCompactor in PrepareTurn so
-// any Segment closed during this Turn gets its segment_closed notice queued
-// and committed before the next model request is built.
+// any Segment closed during this Turn gets its segment_closed notice and a
+// mechanically rebased workspace_context notice queued and committed before the
+// next model request is built.
 type segmentNoticePreparer struct{ h *Harness }
 
 var (
@@ -40,8 +69,8 @@ func (p segmentNoticePreparer) PrepareTurn(ctx context.Context, pending core.Pen
 	if !ok || holder == nil {
 		return core.TurnPrepared{}, nil
 	}
-	segments := closedThisTurn(holder.Record().Events())
-	if len(segments) == 0 {
+	segments, compacted := closedThisTurn(holder.Record().Events())
+	if !compacted {
 		return core.TurnPrepared{}, nil
 	}
 	if err := flushBeforeNotice(ctx, pending); err != nil {
@@ -55,7 +84,21 @@ func (p segmentNoticePreparer) PrepareTurn(ctx context.Context, pending core.Pen
 			sent = true
 		}
 	}
+	if p.h.rebaseWorkspaceContext(ctx, id, holder.Record().Tail()) {
+		sent = true
+	}
 	return core.TurnPrepared{Changed: sent}, nil
+}
+
+func (h *Harness) rebaseWorkspaceContext(ctx context.Context, id string, tail []models.Message) bool {
+	if h.cfg.Versions == nil {
+		return false
+	}
+	now := h.cfg.Versions(models.SessionID(id))
+	if now.ContextText == "" || lastWorkspaceContext(tail) == now.ContextText {
+		return false
+	}
+	return h.office.Send(ctx, postoffice.WorkspaceContext(id, now.ContextText)) == nil
 }
 
 func flushBeforeNotice(ctx context.Context, pending core.PendingTurn) error {
@@ -71,23 +114,24 @@ func flushBeforeNotice(ctx context.Context, pending core.PendingTurn) error {
 }
 
 // closedThisTurn returns any non-merged Segments appended at the tail of
-// events by AutoCompactor during this PrepareTurn, in chronological order.
-func closedThisTurn(events []core.Event) []core.Segment {
-	var found []core.Segment
+// events by AutoCompactor during this PrepareTurn, in chronological order, and
+// whether any Segment (closed or merged) was written.
+func closedThisTurn(events []core.Event) (segments []core.Segment, compacted bool) {
 	for _, event := range slices.Backward(events) {
 		switch e := event.(type) {
 		case core.SegmentClosed:
+			compacted = true
 			if len(e.Segment.Merged) == 0 && e.Segment.Source.FromNumber > 0 {
-				found = append(found, e.Segment)
+				segments = append(segments, e.Segment)
 			}
 		case core.CompactionStarted, core.CompactionEnded, core.CompactionFailed, core.ToolUnloaded, core.ExtensionFailed:
 		default:
-			slices.Reverse(found)
-			return found
+			slices.Reverse(segments)
+			return segments, compacted
 		}
 	}
-	slices.Reverse(found)
-	return found
+	slices.Reverse(segments)
+	return segments, compacted
 }
 
 // noteClosed keeps a Segment that closed between two Runs for the next Run's

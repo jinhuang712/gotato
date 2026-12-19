@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -318,6 +319,9 @@ func recapRecordOf(e core.CompactionEnded) recapRecord {
 }
 
 func (s *State) noticeCommitted(e core.NoticeCommitted) bool {
+	if e.Message.Notice != nil && e.Message.Notice.Kind == contract.NoticeWorkspaceContext {
+		return false
+	}
 	item := &Item{Kind: ItemNotice, At: e.Time, Text: models.TextOf(e.Message)}
 	if e.Message.Notice != nil {
 		item.NoticeKind = e.Message.Notice.Kind

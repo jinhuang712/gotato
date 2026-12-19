@@ -46,11 +46,21 @@ type Skill struct {
 type Snapshot struct {
 	// Workspace is the workspace's absolute path.
 	Workspace string
-	// Instruction is the fixed text of the system instruction, and Blocks
-	// the rule files, the Folder list and the skill list, each a tagged block
-	// that follows it.
+	// Instruction is the static global system instruction shared across all
+	// workspaces and Sessions.
 	Instruction string
-	Blocks      []core.ContextBlock
+	// WorkspaceSection is the rendered <workspace>...</workspace> block for
+	// this workspace.
+	WorkspaceSection string
+	// FoldersText is the rendered <folder_instructions>...</folder_instructions>
+	// block, or empty when no subfolder rules exist.
+	FoldersText string
+	// WorkspaceContext is the full append-only Session context snapshot
+	// (<workspace>, <instructions>, <folder_instructions>, and <skills>).
+	WorkspaceContext string
+	// Blocks are the tagged rule, folder-instruction, and skill blocks of this
+	// workspace.
+	Blocks []core.ContextBlock
 	// Rules are the rule files in the instruction, Global first.
 	Rules []Rule
 	// Folders are the paths of Folder rule files: relative to the workspace,
@@ -58,21 +68,32 @@ type Snapshot struct {
 	Folders []string
 	// Skills are the skills listed in the instruction, sorted by name.
 	Skills []Skill
+	// WorkspaceVersion and FolderVersion change when WorkspaceSection or
+	// FoldersText changes.
+	WorkspaceVersion, FolderVersion string
 	// RuleVersions, by path, and SkillVersions, by name, change with the
 	// text the model reads of each rule file and each skill.
 	RuleVersions, SkillVersions map[string]string
 	// Problems are the files and directories that could not be read.
 	Problems []string
-	// Hash is the hex SHA-256 of Instruction and Blocks.
+	// Hash is the hex SHA-256 of Instruction and WorkspaceContext.
 	Hash string
 
-	bodies  map[string]string
-	stamp   string
-	readers atomic.Int64
+	ruleTexts map[string]string
+	bodies    map[string]string
+	stamp     string
+	readers   atomic.Int64
 }
 
 // Readers is how many Runs hold the snapshot.
 func (s *Snapshot) Readers() int { return int(s.readers.Load()) }
+
+// RuleBody returns the trimmed text of the rule file at path as it stood when
+// the snapshot was built.
+func (s *Snapshot) RuleBody(path string) (string, bool) {
+	body, ok := s.ruleTexts[path]
+	return body, ok
+}
 
 // Skill is the skill of a name.
 func (s *Snapshot) Skill(name string) (Skill, bool) {

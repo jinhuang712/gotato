@@ -133,10 +133,38 @@ func TestTheContextBuilderSetsThePinnedInstruction(t *testing.T) {
 		t.Fatal(err)
 	}
 	request, _ = model.LastRequest()
-	if request.SystemInstructions != rendered(snap)+"\n\n"+core.TagsSentence {
-		t.Errorf("pinned system =\n%s\nwant the snapshot's instruction", request.SystemInstructions)
+	if request.SystemInstructions != snap.Instruction+"\n\n"+core.TagsSentence {
+		t.Errorf("pinned system =\n%s\nwant global static instruction:\n%s", request.SystemInstructions, snap.Instruction+"\n\n"+core.TagsSentence)
 	}
 	if len(request.Messages) != 3 {
 		t.Errorf("messages = %d, want the full history of 3", len(request.Messages))
+	}
+}
+
+func TestContextBuilderIsIdenticalAcrossWorkspaces(t *testing.T) {
+	l1 := newLayout(t)
+	l2 := newLayout(t)
+	writeFile(t, filepath.Join(l1.workspace, "AGENTS.md"), "workspace one rule")
+	writeFile(t, filepath.Join(l2.workspace, "AGENTS.md"), "completely different rule")
+	writeFile(t, filepath.Join(l2.workspace, ".gotato", "skills", "extra", "SKILL.md"), skillFile("extra", "Extra skill", "body"))
+	r := l1.registry()
+	ctx := context.Background()
+	runIn := func(ws string) string {
+		model := testkit.NewFakeModel(testkit.Text("ok"))
+		s, err := core.NewSession(ctx, core.WithModel(model), core.WithContextBuilder(r.ContextBuilder()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = s.Close(ctx) }()
+		_, release := pin(t, r, s.ID(), ws)
+		defer release()
+		if _, err := s.Prompt(ctx, models.UserMessage("hi")); err != nil {
+			t.Fatal(err)
+		}
+		req, _ := model.LastRequest()
+		return req.SystemInstructions
+	}
+	if a, b := runIn(l1.workspace), runIn(l2.workspace); a != b {
+		t.Fatalf("SystemInstructions differed across workspaces:\n%s\n---\n%s", a, b)
 	}
 }

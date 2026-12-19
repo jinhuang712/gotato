@@ -200,3 +200,79 @@ func TestSegmentClosedNoticeReachesFirstPostCompactionRequest(t *testing.T) {
 		t.Fatalf("segment_closed queued=%d committed=%+v; want exactly 1 commit referencing queued number", queuedNum, committed)
 	}
 }
+
+// When compaction closes a Segment over the opening workspace_context notice,
+// the closed Segment strips the stale workspace_context body while preserving
+// call groups, and the first post-compaction request receives a freshly
+// rebased workspace_context notice synchronously.
+func TestCompactionRebasesWorkspaceContextAndStripsStaleSnapshot(t *testing.T) {
+	ws := t.TempDir()
+	ctxText := "<workspace>\n" + ws + "\n</workspace>\n\n<instructions layer=\"workspace\" path=\"" + filepath.Join(ws, "AGENTS.md") + "\">Follow rule alpha.</instructions>"
+	model := &scriptedModel{steps: []any{
+		testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: contract.ToolWrite, Arguments: json.RawMessage(`{"path":"app.py"}`)}),
+		testkit.ToolCalls(models.ToolCall{ID: "c2", ToolID: contract.ToolRead, Arguments: json.RawMessage(`{"path":"app.py"}`)}),
+		overflowRefusal{},
+		testkit.Text("## What happened\n- created app.py"),
+		testkit.Text("done"),
+		testkit.Text("follow-up ok"),
+	}}
+	big := strings.Repeat("data line ", 12_000)
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("unused")), func(cfg *testConfig) {
+		cfg.NewModel = func(string, string) (models.Model, error) { return model, nil }
+		cfg.Versions = func(models.SessionID) Versions {
+			return Versions{Workspace: "w1", ContextHash: "h1", ContextText: ctxText}
+		}
+		cfg.Tools = []models.Tool{
+			stubTool{id: contract.ToolWrite, body: big, meta: map[string]string{contract.MetaPath: filepath.Join(ws, "app.py")}},
+			stubTool{id: contract.ToolRead, body: big, meta: map[string]string{contract.MetaPath: filepath.Join(ws, "app.py")}},
+		}
+	})
+	info := r.create(ws)
+	if status, code := r.prompt(info.ID, contract.Prompt{Text: "write and read app.py"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d (%s)", status, code)
+	}
+	eventually(t, "run to end", func() bool { return r.runsEnded(info.ID, core.RunStatusCompleted) == 1 })
+
+	model.mu.Lock()
+	reqs := append([]models.ModelRequest(nil), model.requests...)
+	model.mu.Unlock()
+	if len(reqs) != 5 {
+		t.Fatalf("model requests = %d, want 5", len(reqs))
+	}
+	if !strings.Contains(models.TextOf(reqs[0].Messages[1]), "Follow rule alpha.") {
+		t.Fatalf("opening request missing workspace_context: %+v", reqs[0].Messages)
+	}
+	// Post-compaction request: Segment 1 should not carry the stripped
+	// workspace_context text, while the tail carries one freshly rebased copy.
+	post := reqs[4]
+	if strings.Contains(models.TextOf(post.Messages[0]), "Follow rule alpha.") {
+		t.Errorf("closed Segment 1 retained stale workspace_context text:\n%s", models.TextOf(post.Messages[0]))
+	}
+	rebased := 0
+	for _, msg := range post.Messages {
+		if msg.Role == models.RoleNotice && strings.Contains(models.TextOf(msg), "<system:workspace_context>") && strings.Contains(models.TextOf(msg), "Follow rule alpha.") {
+			rebased++
+		}
+	}
+	if rebased != 1 {
+		t.Fatalf("post-compaction request had %d rebased workspace_context notices, want 1", rebased)
+	}
+	// Follow-up Run sees the rebased workspace_context already in the tail and
+	// does not duplicate it.
+	if status, code := r.prompt(info.ID, contract.Prompt{Text: "follow-up"}); status != http.StatusAccepted {
+		t.Fatalf("second prompt = %d (%s)", status, code)
+	}
+	eventually(t, "second run", func() bool { return r.runsEnded(info.ID, core.RunStatusCompleted) == 2 })
+	model.mu.Lock()
+	last := model.requests[len(model.requests)-1]
+	model.mu.Unlock()
+	wsNotices := 0
+	for _, msg := range last.Messages {
+		if msg.Role == models.RoleNotice && strings.Contains(models.TextOf(msg), "<system:workspace_context>") {
+			wsNotices++
+		}
+	}
+	if wsNotices != 1 {
+		t.Fatalf("follow-up request had %d workspace_context notices, want 1", wsNotices)
+	}
+}

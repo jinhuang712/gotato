@@ -22,7 +22,8 @@ type ruleText struct {
 // build reads the files a scan found and compiles them into a Snapshot.
 func build(workspace string, sc *scan) *Snapshot {
 	snap := &Snapshot{
-		Workspace: workspace, Folders: sc.folders, bodies: map[string]string{}, stamp: sc.stamp(),
+		Workspace: workspace, Folders: sc.folders,
+		ruleTexts: map[string]string{}, bodies: map[string]string{}, stamp: sc.stamp(),
 		RuleVersions: map[string]string{}, SkillVersions: map[string]string{},
 	}
 	snap.Problems = append(snap.Problems, sc.problems...)
@@ -40,11 +41,15 @@ func build(workspace string, sc *scan) *Snapshot {
 		}
 		rules = append(rules, rule)
 		snap.Rules = append(snap.Rules, rule.Rule)
+		snap.ruleTexts[rule.Path] = rule.text
 		snap.RuleVersions[rule.Path] = versionOf(rule.text)
 	}
 	snap.addSkills(sc.skills)
-	snap.Instruction, snap.Blocks = render(workspace, sc.named, rules, snap.Folders, snap.Skills)
-	encoded, _ := json.Marshal([]any{snap.Instruction, snap.Blocks})
+	snap.Instruction = GlobalInstruction()
+	snap.WorkspaceSection, snap.FoldersText, snap.WorkspaceContext, snap.Blocks = render(workspace, sc.named, rules, snap.Folders, snap.Skills)
+	snap.WorkspaceVersion = versionOf(snap.WorkspaceSection)
+	snap.FolderVersion = versionOf(snap.FoldersText)
+	encoded, _ := json.Marshal([]any{snap.Instruction, snap.WorkspaceContext})
 	sum := sha256.Sum256(encoded)
 	snap.Hash = hex.EncodeToString(sum[:])
 	return snap
@@ -99,7 +104,7 @@ func (s *Snapshot) addSkills(files []found) {
 	}
 	for _, skill := range byName {
 		s.Skills = append(s.Skills, skill)
-		s.SkillVersions[skill.Name] = versionOf(s.bodies[skill.Name])
+		s.SkillVersions[skill.Name] = versionOf(skill.Description + "\n" + s.bodies[skill.Name])
 	}
 	sort.Slice(s.Skills, func(i, j int) bool { return s.Skills[i].Name < s.Skills[j].Name })
 }

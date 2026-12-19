@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"sync"
 	"sync/atomic"
 
@@ -158,10 +157,11 @@ func (r *Registry) entry(workspace string) *workspaceEntry {
 	return entry
 }
 
-// ContextBuilder puts the pinned Snapshot's instruction in front of every
-// request of a Session: it wraps core.FullHistoryContext and sets the
-// system instruction and its blocks from Held. A Session that never pinned keeps the
-// instruction the request came with.
+// ContextBuilder puts the static global instruction in front of every request
+// of a pinned Session, leaving workspace binding, rules, folder instructions,
+// and skills to the Session's append-only context stream so the top-level
+// prefix stays invariant across workspaces, hot reloads, and compactions. A
+// Session that never pinned keeps the instruction the request came with.
 func (r *Registry) ContextBuilder() core.ContextBuilder {
 	base := core.FullHistoryContext()
 	return core.ContextBuilderFunc(func(ctx context.Context, snapshot core.ContextSnapshot) (core.ModelContext, error) {
@@ -170,7 +170,7 @@ func (r *Registry) ContextBuilder() core.ContextBuilder {
 			return built, err
 		}
 		if snap := r.Held(snapshot.SessionID); snap != nil {
-			built.SystemInstructions, built.System = snap.Instruction, slices.Clone(snap.Blocks)
+			built.SystemInstructions, built.System = snap.Instruction, nil
 		}
 		return built, nil
 	})

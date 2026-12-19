@@ -223,6 +223,18 @@ func TestNoticeCompactionAndRunEnd(t *testing.T) {
 	}
 }
 
+func TestWorkspaceContextNoticeIsHiddenFromTimelineItems(t *testing.T) {
+	q := newSeq()
+	ws := models.Message{ID: "n-ws", Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: contract.NoticeWorkspaceContext},
+		Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "<workspace>\n/repo\n</workspace>"}}}
+	s := fold([]core.Event{
+		core.RunStarted{Header: q.stored()},
+		core.MessageCommitted{Header: q.stored(), Message: userMsg("u1", "hi"), Source: core.MessageSourcePrompt},
+		core.NoticeCommitted{Header: q.stored(), Message: ws},
+	})
+	wantKinds(t, s, timeline.ItemUser)
+}
+
 func TestToolSummaries(t *testing.T) {
 	long := strings.Repeat("é", 2*timeline.MaxSummaryRunes)
 	cases := []struct {

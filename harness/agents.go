@@ -209,6 +209,7 @@ func (h *Harness) registerProfile(name, model string, reg registeredProfile) err
 		ContextBuilder: h.cfg.ContextBuilder,
 		Compact: compaction.Compactor{
 			CompactPolicy: compaction.CompactPolicy{SoftCeilingTokens: reg.softCeiling},
+			Builder:       harnessSegments{},
 			Recap:         compaction.ModelRecap{MergeModel: reg.mergeModel, Timeout: modelCallDeadline},
 		},
 		RunTimeout: noDeadline,

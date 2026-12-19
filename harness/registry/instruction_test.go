@@ -2,7 +2,6 @@ package registry
 
 import (
 	"path/filepath"
-	"sort"
 	"strings"
 	"testing"
 )
@@ -10,9 +9,10 @@ import (
 func TestEmptyLayersGiveTheFixedInstruction(t *testing.T) {
 	l := newLayout(t)
 	snap := current(t, l.registry(), l.workspace)
-	want := preamble + "\n\n" + toolsSection + "\n\n" + rulesSection + "\n\n" + environmentSection() + "\n\n<workspace>\n" + l.workspace + "\n</workspace>"
-	if snap.Instruction != want || len(snap.Blocks) != 0 {
-		t.Errorf("instruction =\n%s\nwant\n%s", snap.Instruction, want)
+	wantGlobal := preamble + "\n\n" + toolsSection + "\n\n" + rulesSection + "\n\n" + environmentSection()
+	wantWorkspace := "<workspace>\n" + l.workspace + "\n</workspace>"
+	if snap.Instruction != wantGlobal || snap.WorkspaceContext != wantWorkspace || len(snap.Blocks) != 0 {
+		t.Errorf("instruction =\n%s\nworkspace =\n%s\nwant\n%s\n---\n%s", snap.Instruction, snap.WorkspaceContext, wantGlobal, wantWorkspace)
 	}
 	if len(snap.Rules)+len(snap.Skills)+len(snap.Folders)+len(snap.Problems) != 0 {
 		t.Errorf("snapshot = %+v, want no rules, skills, folders or problems", snap)
@@ -65,30 +65,8 @@ func TestTheInstructionIsTheSameOnASecondBuild(t *testing.T) {
 	}
 }
 
-// rendered is the system instruction the model receives for snap, laid out as
-// the core lays out an instruction and its blocks; the pinned request of
-// TestTheContextBuilderSetsThePinnedInstruction holds these bytes.
+// rendered combines the global instruction and the per-workspace session
+// context, matching the golden layout of a plain folder.
 func rendered(snap *Snapshot) string {
-	text := snap.Instruction
-	for i, block := range snap.Blocks {
-		sep := "\n"
-		if i == 0 {
-			sep = "\n\n"
-		}
-		keys := make([]string, 0, len(block.Attrs))
-		for key := range block.Attrs {
-			keys = append(keys, key)
-		}
-		sort.Strings(keys)
-		open := "<" + block.Tag
-		for _, key := range keys {
-			open += " " + key + `="` + block.Attrs[key] + `"`
-		}
-		body := block.Text
-		if strings.Contains(body, "\n") {
-			body = "\n" + body + "\n"
-		}
-		text += sep + open + ">" + body + "</" + block.Tag + ">"
-	}
-	return text
+	return snap.Instruction + "\n\n" + snap.WorkspaceContext
 }

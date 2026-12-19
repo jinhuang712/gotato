@@ -33,11 +33,13 @@ const mostFiles = 40
 // [CONTRACT] the text is public, and the page of notices quotes it.
 const sessionRewoundText = "The conversation went back to this point, and what followed it is not shown. Files and other things that tool calls changed after this point were not changed back."
 
-// The kinds of the notices that tell a model its configuration changed
-// between two Runs: a rule file, and a skill whose text its Context holds.
+// The kinds of the notices that carry a Session's workspace context and tell a
+// model its configuration changed between two Runs: workspace context, a rule
+// file, and a skill.
 const (
-	NoticeRulesChanged = "rules_changed"
-	NoticeSkillChanged = "skill_changed"
+	NoticeWorkspaceContext = contract.NoticeWorkspaceContext
+	NoticeRulesChanged     = "rules_changed"
+	NoticeSkillChanged     = "skill_changed"
 )
 
 // Change is what happened to a rule file or a skill between two Runs.
@@ -100,12 +102,16 @@ var table = []Row{
 		When: "the model of the Run about to start is not the one that wrote the replies above",
 	},
 	{
+		Kind: NoticeWorkspaceContext, Writer: WriterHarness,
+		When: "a Session starts its first Run, its workspace or folder instructions change, or a compaction closes its earlier workspace context",
+	},
+	{
 		Kind: NoticeRulesChanged, Writer: WriterHarness,
 		When: "a rule file of the Run about to start was added, changed or removed since the Session's last Run",
 	},
 	{
 		Kind: NoticeSkillChanged, Writer: WriterHarness,
-		When: "a skill whose text the Context holds was changed or removed since the Session's last Run",
+		When: "a new skill was added, or a skill whose text the Context holds was changed or removed since the Session's last Run",
 	},
 	{
 		Kind: NoticeRunStopped, Writer: WriterHarness, Event: core.EventKindRunEnded,
@@ -170,13 +176,32 @@ func ModelChanged(sessionID, wrote, now string) (Letter, bool) {
 	return Letter{SessionID: sessionID, Kind: NoticeModelChanged, Text: text}, true
 }
 
+// WorkspaceContext builds the append-only Session context notice carrying the
+// workspace binding, rules, folder instructions, and skill catalog.
+func WorkspaceContext(sessionID, content string) Letter {
+	return Letter{SessionID: sessionID, Kind: NoticeWorkspaceContext, Text: content}
+}
+
 // RulesChanged builds the letter that tells the model of the Run about to
 // start what happened to the rule file at path since the Session's last Run
-// began. The Agent may have changed the file itself in that Run, so the text
-// does not say that the change came after the replies.
-func RulesChanged(sessionID, path string, change Change) Letter {
-	return Letter{SessionID: sessionID, Kind: NoticeRulesChanged,
-		Text: "The rules in " + path + " were " + string(change) + " during this conversation. The replies above were given the earlier rules, which said something else; your instructions hold the current rules."}
+// began, carrying the updated rule text when added or changed so the top-level
+// system prefix never has to be rewritten.
+func RulesChanged(sessionID, path string, change Change, content string) Letter {
+	text := "The rules in " + path + " were " + string(change) + " during this conversation. The replies above were given the earlier rules, which said something else."
+	switch {
+	case change == Removed:
+		text += " Those rules no longer apply."
+	case content != "":
+		text += "\n<instructions path=\"" + path + "\">\n" + content + "\n</instructions>"
+	}
+	return Letter{SessionID: sessionID, Kind: NoticeRulesChanged, Text: text}
+}
+
+// SkillAdded builds the letter that tells the model a new skill became
+// available on disk between Runs, without modifying the earlier prefix.
+func SkillAdded(sessionID, name, description string) Letter {
+	return Letter{SessionID: sessionID, Kind: NoticeSkillChanged,
+		Text: "The skill " + name + " is now available: " + description + ". Load it with load_skill if needed."}
 }
 
 // SkillChanged builds the letter that tells the model of the Run about to

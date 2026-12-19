@@ -75,10 +75,12 @@ func TestARequestAfterARestartExtendsTheOneBeforeIt(t *testing.T) {
 }
 
 // A rule and a skill changed while a Run is under way count at the next Run
-// and not in this one: the Agent itself rewrites the Workspace's rule file and
-// adds a skill in its first Turn, its second Turn still carries the
-// instruction the Run started with, and the Run after it carries the new
-// rule and lists the new skill, with no reload asked for.
+// and not in this one, without mutating SystemInstructions or earlier
+// Messages: the Agent rewrites AGENTS.md and adds a skill in Run 1, Run 1's
+// second Turn keeps the initial workspace_context unchanged, and Run 2 keeps
+// SystemInstructions and Run 1's Messages byte-identical while appending the
+// new rule content and new skill notice at the tail (and load_skill reads the
+// newly added skill immediately).
 func TestARuleChangedDuringARunCountsAtTheNextRun(t *testing.T) {
 	const newRule, newSkill = "Write every note in French.", "translate"
 	skill := "---\nname: " + newSkill + "\ndescription: Translate a note.\n---\nTranslate it.\n"
@@ -88,6 +90,7 @@ func TestARuleChangedDuringARunCountsAtTheNextRun(t *testing.T) {
 			call(t, "call-2", contract.ToolWrite, contract.WriteArgs{Path: filepath.Join(".gotato", "skills", newSkill, "SKILL.md"), Content: skill}),
 		),
 		testkit.Text("changed"),
+		testkit.ToolCalls(call(t, "call-3", contract.ToolLoadSkill, contract.LoadSkillArgs{Name: newSkill})),
 		testkit.Text("seen"),
 	)
 	cfg, workspace := desk(t, model)
@@ -98,7 +101,7 @@ func TestARuleChangedDuringARunCountsAtTheNextRun(t *testing.T) {
 		t.Fatalf("NewSession: %v", err)
 	}
 	s.run(session.ID, "change the rule", model, 2)
-	s.run(session.ID, "what now", model, 3)
+	s.run(session.ID, "what now", model, 4)
 	s.close()
 
 	for _, name := range []string{"AGENTS.md", filepath.Join(".gotato", "skills", newSkill, "SKILL.md")} {
@@ -107,19 +110,41 @@ func TestARuleChangedDuringARunCountsAtTheNextRun(t *testing.T) {
 		}
 	}
 	requests := model.Requests()
-	began, sameRun, nextRun := requests[0].SystemInstructions, requests[1].SystemInstructions, requests[2].SystemInstructions
-	if !strings.Contains(began, workspaceRule) {
-		t.Fatalf("the Run began without the Workspace's rule:\n%s", began)
+	began, sameRun, nextRun, afterLoad := requests[0], requests[1], requests[2], requests[3]
+	if sameRun.SystemInstructions != began.SystemInstructions || nextRun.SystemInstructions != began.SystemInstructions {
+		t.Errorf("SystemInstructions changed across hot reload:\n0: %s\n1: %s\n2: %s", began.SystemInstructions, sameRun.SystemInstructions, nextRun.SystemInstructions)
 	}
-	if sameRun != began {
-		t.Errorf("the instruction changed inside the Run:\n%s\nwas\n%s", sameRun, began)
+	if strings.Contains(began.SystemInstructions, workspaceRule) || strings.Contains(began.SystemInstructions, workspace) {
+		t.Errorf("SystemInstructions should stay global and omit workspace/rules:\n%s", began.SystemInstructions)
 	}
-	if !strings.Contains(nextRun, newRule) || strings.Contains(nextRun, workspaceRule) {
-		t.Errorf("the next Run does not carry the new rule in place of the old one:\n%s", nextRun)
+	if got, want := asJSON(t, nextRun.Messages[:len(sameRun.Messages)]), asJSON(t, sameRun.Messages); got != want {
+		t.Errorf("hot reload mutated earlier messages instead of staying append-only:\n%s\nwas\n%s", got, want)
 	}
-	if !strings.Contains(nextRun, "- "+newSkill+": Translate a note.") {
-		t.Errorf("the next Run does not list the new skill:\n%s", nextRun)
+	if !strings.Contains(allMessageText(began), workspaceRule) {
+		t.Fatalf("the first request lacks the Workspace's rule in Messages:\n%s", allMessageText(began))
 	}
+	if strings.Contains(allMessageText(sameRun), newRule) {
+		t.Errorf("the new rule leaked into the in-flight Run:\n%s", allMessageText(sameRun))
+	}
+	tailText := allMessageText(models.ModelRequest{Messages: nextRun.Messages[len(sameRun.Messages):]})
+	if !strings.Contains(tailText, newRule) {
+		t.Errorf("the next Run's tail notices lack the new rule:\n%s", tailText)
+	}
+	if !strings.Contains(tailText, "The skill "+newSkill+" is now available: Translate a note.") {
+		t.Errorf("the next Run's tail notices lack the new skill:\n%s", tailText)
+	}
+	if !strings.Contains(allMessageText(afterLoad), "Translate it.") {
+		t.Errorf("load_skill did not return the hot-reloaded skill body:\n%s", allMessageText(afterLoad))
+	}
+}
+
+func allMessageText(req models.ModelRequest) string {
+	var b strings.Builder
+	for _, m := range req.Messages {
+		b.WriteString(models.TextOf(m))
+		b.WriteByte('\n')
+	}
+	return b.String()
 }
 
 // The files a Session's commands left go with the Session. A background task

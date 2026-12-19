@@ -11,7 +11,7 @@ Every kind of Event the runtime publishes, every kind of notice a model is sent,
 - 33 of them are stored, and they are every kind of line a Record holds: 21 facts, which a rebuild of the Session reads, and 12 log entries, which it does not. 4 are deltas, which are only sent, and 11 belong to an Instance and to no Record.
 - A **notice** is a message to the model that says what the user did not say (*Notices*). An Event triggers it, or a condition that became true with no Event of its own. Once sent, a notice is itself in the Record, as Events of its own.
 - The model is sent Messages, Segments, the definitions of tools and the system text, and never an Event as such. So an Event reaches the model only through one of those, and most reach it not at all.
-- 9 kinds of notice are built. The harness holds the rule of which notices exist and sends 6; the runtime gives the notice and sends 3 of its own.
+- 10 kinds of notice are built. The harness holds the rule of which notices exist and sends 7; the runtime gives the notice and sends 3 of its own.
 
 <a id="harness-spec-events-and-notices-from-a"></a>
 ## From a fact to the model
@@ -27,7 +27,7 @@ A fact happens, or a condition becomes true
                 └── the Context holds it as tagged text, after the Message it follows
 ```
 
-The part of the harness that writes notices works as a post office does: it takes each letter, registers it and hands it on as written. It does not weigh a letter, merge two, word one, or choose when one arrives. In code it is the package `harness/postoffice`: its table lists the kinds of notice below, and its Office sends the harness's six. The notices of a change of model, of a rule file or of a skill, and of a Session that went back are written where a Run is started, and the notice of a stopped Run when the harness reads the Run's end among the Events of its Sessions, or, when its Daemon stopped first, before the first Run the next Daemon starts in the Session. The notice of a closed Segment is sent at once when a Run is going, and before the Session's next Run otherwise.
+The part of the harness that writes notices works as a post office does: it takes each letter, registers it and hands it on as written. It does not weigh a letter, merge two, word one, or choose when one arrives. In code it is the package `harness/postoffice`: its table lists the kinds of notice below, and its Office sends the harness's seven. The notices of a change of model, of a rule file or of a skill, and of a Session that went back are written where a Run is started, and the notice of a stopped Run when the harness reads the Run's end among the Events of its Sessions, or, when its Daemon stopped first, before the first Run the next Daemon starts in the Session. The notice of a closed Segment is sent at once when a Run is going, and before the Session's next Run otherwise.
 
 <a id="harness-spec-events-and-notices-stored"></a>
 ## Stored Events that are facts
@@ -100,8 +100,9 @@ A notice has a kind, a source and a text. The table lists every kind that is bui
 | `reply_cut_off` | the runtime | an Event: a reply was cut off after some text, and its stream is not sent again (`reply_cut_off`) | one of the four texts below, by what cut the reply | ✅ |
 | `time_away` | the runtime | a condition: a message starts a Run after 30 minutes idle | "It has been *how long* since the last message. It is now *the time*." | ✅ |
 | `model_changed` | the harness | a condition: the model of the Run about to start is not the one that wrote the replies above (*Model and provider*) | "The model answering this conversation changed from *the first* to *the second*. The replies above were written by *the first*, which was shown the results of its tool calls in full; a result may be shown differently now." | ✅ |
-| `rules_changed` | the harness | a condition: a rule file of the Run about to start was added, changed or removed since the Session's last Run (*RCU hot reload at the next Run*) | "The rules in *the path* were *added, changed or removed* during this conversation. The replies above were given the earlier rules, which said something else; your instructions hold the current rules." | ✅ |
-| `skill_changed` | the harness | a condition: a skill whose text the Context holds was changed or removed since the Session's last Run | "The skill *the name* was *changed or removed* after you loaded it, so its text above is out of date." | ✅ |
+| `workspace_context` | the harness | a condition: a Session starts its first Run, its workspace or folder instructions change, or a compaction closes its earlier workspace context | the `<workspace>`, `<instructions>`, `<folder_instructions>`, and `<skills>` blocks for the Session (hidden from Desktop chat bubbles) | ✅ |
+| `rules_changed` | the harness | a condition: a rule file of the Run about to start was added, changed or removed since the Session's last Run (*RCU hot reload at the next Run*) | "The rules in *the path* were *added, changed or removed* during this conversation. The replies above were given the earlier rules, which said something else.", followed by the updated `<instructions>` block when added or changed | ✅ |
+| `skill_changed` | the harness | a condition: a new skill was added, or a skill whose text the Context holds was changed or removed since the Session's last Run | "The skill *the name* is now available: *the description*. Load it with load_skill if needed." when added, or "The skill *the name* was *changed or removed* after you loaded it, so its text above is out of date." | ✅ |
 | `run_stopped` | the harness | an Event: a Run ended as canceled (`run_ended`), so a Run has one however many times a stop was asked for | "The last Run was stopped on request before it finished. A tool call that was running then may have taken effect in part." | ✅ |
 | `session_rewound` | the harness | an Event: the Session went back past a tool call, or was forked from before one (`session_rewound`), so a message stopped at once, changed and sent again brings none | "The conversation went back to this point, and what followed it is not shown. Files and other things that tool calls changed after this point were not changed back." | ✅ |
 | `segment_closed` | the harness | an Event: a Segment closed over a changed file or a loaded skill, or while a background task ran (`segment_closed`); a merge brings none | "Segment *n* closed.", then what there is of the files changed in it, 40 at most, the skills loaded in it, and the background tasks that ran when it closed | ✅ |
@@ -172,4 +173,4 @@ A test of the package `harness/postoffice` holds this page to the code, so a cha
 
 It does not read the column of what reaches the model, the texts of `time_away` and `segment_closed`, which are built from what happened, or the four texts of `reply_cut_off` and the seven other fixed texts of a Tool Result, which the code keeps to itself; those are kept true by hand.
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.2.1 -->

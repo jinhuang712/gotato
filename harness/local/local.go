@@ -170,15 +170,36 @@ func pinWith(reg *registry.Registry) func(models.SessionID, string) (func(), err
 	}
 }
 
-// versionsWith are the versions of the rules and skills a Session's Run is
-// pinned to.
+// versionsWith are the versions and live context payloads of the workspace,
+// rules, folder instructions, and skills a Session's Run is pinned to.
 func versionsWith(reg *registry.Registry) func(models.SessionID) harness.Versions {
 	return func(session models.SessionID) harness.Versions {
 		snap := reg.Held(session)
 		if snap == nil {
 			return harness.Versions{}
 		}
-		return harness.Versions{Rules: snap.RuleVersions, Skills: snap.SkillVersions}
+		ruleTexts := make(map[string]string, len(snap.Rules))
+		for _, r := range snap.Rules {
+			if body, ok := snap.RuleBody(r.Path); ok {
+				ruleTexts[r.Path] = body
+			}
+		}
+		skillDescs := make(map[string]string, len(snap.Skills))
+		for _, s := range snap.Skills {
+			skillDescs[s.Name] = s.Description
+		}
+		return harness.Versions{
+			Workspace:     snap.WorkspaceVersion,
+			Folders:       snap.FolderVersion,
+			ContextHash:   snap.Hash,
+			Rules:         snap.RuleVersions,
+			Skills:        snap.SkillVersions,
+			WorkspaceText: snap.WorkspaceSection,
+			FoldersText:   snap.FoldersText,
+			ContextText:   snap.WorkspaceContext,
+			RuleTexts:     ruleTexts,
+			SkillDescs:    skillDescs,
+		}
 	}
 }
 

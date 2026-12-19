@@ -1,6 +1,7 @@
 package registry
 
 import (
+	"fmt"
 	"runtime"
 	"strings"
 
@@ -55,35 +56,66 @@ func environmentSection() string {
 	return "<environment>\nOS: " + hostOS(runtime.GOOS) + "\n</environment>"
 }
 
-// render lays out the instruction: its fixed text, and a tagged block for each
-// rule file, the Folder list and the skill list, which the core puts after it,
-// so the size of each reads apart in the Context's parts. The same inputs give
-// the same bytes, so the provider's prompt cache holds across Runs.
-func render(workspace string, named *Named, rules []ruleText, folders []string, skills []Skill) (string, []core.ContextBlock) {
-	section := "<workspace>\n" + workspace + "\n</workspace>"
+// GlobalInstruction returns the static system instruction shared across all
+// workspaces and Sessions. It contains no workspace path, project rules, or
+// skill catalog so the top-level provider prefix stays invariant across
+// Sessions, hot reloads, and compactions.
+func GlobalInstruction() string {
+	return strings.Join([]string{preamble, toolsSection, rulesSection, environmentSection()}, "\n\n")
+}
+
+// render compiles the static global instruction and the per-workspace session
+// context (workspace block, rules, folder instructions, and skills). The same
+// inputs give the same bytes so snapshots and replays stay deterministic.
+func render(workspace string, named *Named, rules []ruleText, folders []string, skills []Skill) (wsSection, foldersText, wsContext string, blocks []core.ContextBlock) {
+	wsSection = "<workspace>\n" + workspace + "\n</workspace>"
 	if named != nil {
-		section = workspaceSection(workspace, named)
+		wsSection = workspaceSection(workspace, named)
 	}
-	instruction := strings.Join([]string{preamble, toolsSection, rulesSection, environmentSection(), section}, "\n\n")
-	var blocks []core.ContextBlock
+	var sections []string
 	for _, rule := range rules {
 		blocks = append(blocks, core.ContextBlock{Tag: "instructions", Attrs: map[string]string{"layer": string(rule.Layer), "path": rule.Path}, Text: rule.text})
+		sections = append(sections, wrapTag("instructions", fmt.Sprintf(` layer="%s" path="%s"`, rule.Layer, strings.ReplaceAll(rule.Path, `"`, `&quot;`)), rule.text))
 	}
 	if len(folders) > 0 {
-		var b strings.Builder
-		b.WriteString("Read the file before you work in its folder:")
-		for _, folder := range folders {
-			b.WriteString("\n- " + folder)
-		}
-		blocks = append(blocks, core.ContextBlock{Tag: "folder_instructions", Text: b.String()})
+		text := renderFolderLines(folders)
+		blocks = append(blocks, core.ContextBlock{Tag: "folder_instructions", Text: text})
+		foldersText = wrapTag("folder_instructions", "", text)
+		sections = append(sections, foldersText)
 	}
 	if len(skills) > 0 {
-		var b strings.Builder
-		b.WriteString("Load a skill with load_skill before you follow it:")
-		for _, skill := range skills {
-			b.WriteString("\n- " + skill.Name + ": " + skill.Description)
-		}
-		blocks = append(blocks, core.ContextBlock{Tag: "skills", Text: b.String()})
+		text := renderSkillLines(skills)
+		blocks = append(blocks, core.ContextBlock{Tag: "skills", Text: text})
+		sections = append(sections, wrapTag("skills", "", text))
 	}
-	return instruction, blocks
+	wsContext = wsSection
+	if len(sections) > 0 {
+		wsContext += "\n\n" + strings.Join(sections, "\n")
+	}
+	return wsSection, foldersText, wsContext, blocks
+}
+
+func renderFolderLines(folders []string) string {
+	var b strings.Builder
+	b.WriteString("Read the file before you work in its folder:")
+	for _, folder := range folders {
+		b.WriteString("\n- " + folder)
+	}
+	return b.String()
+}
+
+func renderSkillLines(skills []Skill) string {
+	var b strings.Builder
+	b.WriteString("Load a skill with load_skill before you follow it:")
+	for _, skill := range skills {
+		b.WriteString("\n- " + skill.Name + ": " + skill.Description)
+	}
+	return b.String()
+}
+
+func wrapTag(tag, attrs, body string) string {
+	if strings.Contains(body, "\n") {
+		return fmt.Sprintf("<%s%s>\n%s\n</%s>", tag, attrs, body, tag)
+	}
+	return fmt.Sprintf("<%s%s>%s</%s>", tag, attrs, body, tag)
 }
