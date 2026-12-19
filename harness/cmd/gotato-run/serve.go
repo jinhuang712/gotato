@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net"
@@ -20,6 +21,7 @@ const headerTimeout = 10 * time.Second
 // only this process's user can reach, and returns a Client of it. It reads
 // the person's key file and models file as the Daemon does.
 func serve(cfg local.Config) (*client.Client, func() error, error) {
+	cfg.Instance = cmp.Or(cfg.Instance, "gotato-run")
 	harness, err := local.New(cfg)
 	if err != nil {
 		return nil, nil, err

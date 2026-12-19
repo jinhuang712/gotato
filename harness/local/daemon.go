@@ -6,6 +6,8 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"strings"
 	"syscall"
 
 	"github.com/jinhuang712/gotato/harness/daemon"
@@ -22,8 +24,9 @@ func ServeDaemon(dirs Dirs, log io.Writer) error {
 	// for each Prompt.
 	l, err := New(Config{
 		DataDir: dirs.Data, GlobalDir: dirs.Global, Version: daemon.ExecutableVersion(),
-		Socket: daemon.SocketPath(dirs.Run, os.Getpid()),
-		Peers:  func() []string { return daemon.Others(dirs.Run) },
+		Socket:   daemon.SocketPath(dirs.Run, os.Getpid()),
+		Instance: daemonInstance(),
+		Peers:    func() []string { return daemon.Others(dirs.Run) },
 	})
 	if err != nil {
 		return err
@@ -32,4 +35,20 @@ func ServeDaemon(dirs Dirs, log io.Writer) error {
 	defer stop()
 	served := daemon.Serve(ctx, daemon.Config{Harness: l.Harness, RunDir: dirs.Run, Log: log})
 	return errors.Join(served, l.Close(context.WithoutCancel(ctx)))
+}
+
+// daemonInstance names the Runner's Instance prefix after the binary serving
+// the Daemon so headless runs and Desktop Daemons stay distinguishable.
+func daemonInstance() string {
+	if len(os.Args) == 0 {
+		return "harness"
+	}
+	base := strings.TrimSuffix(filepath.Base(os.Args[0]), filepath.Ext(os.Args[0]))
+	switch base {
+	case "gotato-desktop":
+		return "desktop"
+	case "gotato-run":
+		return "gotato-run"
+	}
+	return "harness"
 }

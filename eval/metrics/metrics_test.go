@@ -133,3 +133,17 @@ func TestCompactionSecondsSumsNonCanceledCompactions(t *testing.T) {
 		t.Fatalf("CompactionSeconds = %v, want 14.0", got)
 	}
 }
+
+func TestSteadyCacheHitRateExcludesColdFirstRequest(t *testing.T) {
+	r1 := trace.Request{InputTokens: new(uint64(5000)), CacheReadTokens: new(uint64(0))}
+	r2 := trace.Request{InputTokens: new(uint64(5200)), CacheReadTokens: new(uint64(5000))}
+	r3 := trace.Request{InputTokens: new(uint64(5400)), CacheReadTokens: new(uint64(5200))}
+	if SteadyCacheHitRate(nil) != nil || SteadyCacheHitRate([]trace.Request{r1}) != nil {
+		t.Fatal("SteadyCacheHitRate must be nil for fewer than 2 requests")
+	}
+	got := SteadyCacheHitRate([]trace.Request{r1, r2, r3})
+	want := float64(10200) / float64(10600)
+	if got == nil || math.Abs(*got-want) > 1e-12 {
+		t.Fatalf("SteadyCacheHitRate = %v, want %v", got, want)
+	}
+}

@@ -374,3 +374,10 @@ func TestCompactionEndedRecapErrorTextJSON(t *testing.T) {
 		}
 	}
 }
+
+func TestNewHeaderUsesUTC(t *testing.T) {
+	h := NewHeader("s1", "r1", 1)
+	if h.Time.Location().String() != "UTC" {
+		t.Errorf("NewHeader().Time.Location() = %q, want UTC", h.Time.Location())
+	}
+}

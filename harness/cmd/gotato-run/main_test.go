@@ -650,3 +650,32 @@ func TestControlCInTextPrintsNoAnswer(t *testing.T) {
 		t.Fatal("the command did not return after the interrupt")
 	}
 }
+
+// Headless runs emit a gotato-run-* instance label and uniform UTC timestamps.
+func TestTemporaryRunUsesGotatoRunInstanceAndUTCTimestamps(t *testing.T) {
+	fakeProvider(t, pong)
+	out, _, err := invoke(context.Background(), "", "--temporary", "--json", "ping")
+	if err != nil {
+		t.Fatalf("invoke: %v", err)
+	}
+	events := eventsOf(t, out)
+	if len(events) == 0 {
+		t.Fatal("no events printed")
+	}
+	sawClaim := false
+	for _, ev := range events {
+		if ts, ok := ev["time"].(string); ok && ts != "" && !strings.HasSuffix(ts, "Z") {
+			t.Errorf("event %v has non-UTC timestamp %q", ev["kind"], ts)
+		}
+		if ev["kind"] == string(core.EventKindSessionClaimed) {
+			sawClaim = true
+			inst, _ := ev["instance"].(string)
+			if !strings.HasPrefix(inst, "gotato-run-") {
+				t.Errorf("session_claimed instance = %q, want gotato-run-* prefix", inst)
+			}
+		}
+	}
+	if !sawClaim {
+		t.Error("never saw session_claimed event")
+	}
+}

@@ -48,6 +48,8 @@ type Config struct {
 	Version string
 	// Socket is the Daemon's socket, reported in its Status.
 	Socket string
+	// Instance is the Runner's Instance label prefix. Empty uses "harness".
+	Instance string
 	// Peers lists the sockets of the other Daemons of the desk. Nil is none.
 	Peers func() []string
 	// NewModel builds the model of a model ID and an effort. Nil builds it
@@ -97,7 +99,7 @@ func New(cfg Config) (*Local, error) {
 	byPerson := func(session models.SessionID) bool { return l.TitleByPerson(session) }
 	tools := slices.Concat(l.sandbox.Tools(), outside.Tools(), []models.Tool{protocol.UpdateSession(byPerson), protocol.LoadSkill(reg.Held)})
 	l.Harness, err = harness.New(harness.Config{
-		DataDir: cfg.DataDir, GlobalDir: cfg.GlobalDir, Version: cfg.Version, Socket: cfg.Socket, Peers: cfg.Peers,
+		DataDir: cfg.DataDir, GlobalDir: cfg.GlobalDir, Version: cfg.Version, Socket: cfg.Socket, Instance: cfg.Instance, Peers: cfg.Peers,
 		Models:   account,
 		NewModel: cfg.NewModel,
 		Tools:    tools, ContextBuilder: reg.ContextBuilder(),

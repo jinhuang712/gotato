@@ -296,3 +296,42 @@ func TestCompactionMarksCarryDurations(t *testing.T) {
 		t.Errorf("mark 2 = %+v", marks[2])
 	}
 }
+
+// Tool results with image or file payloads count their binary bytes alongside
+// any caption text in calls[].result_bytes and requests[].tool_result_bytes.
+func TestImageAndFileToolResultBytesAreCounted(t *testing.T) {
+	img := make([]byte, 4096)
+	events := []core.Event{
+		core.RunStarted{RunID: "run-1"},
+		core.TurnStarted{Turn: 1},
+		core.ReplyEnded{Turn: 1, Message: models.Message{
+			ID: "a1", Role: models.RoleAssistant,
+			ToolCalls: []models.ToolCall{{ID: "c1", ToolID: "view", Arguments: []byte(`{"path":"dash.png"}`)}},
+		}},
+		core.TurnEnded{Turn: 1},
+		core.ToolEnded{Turn: 1, CallID: "c1", ToolID: "view", Status: models.ToolResultStatusOK, Executed: true},
+		core.ToolResultCommitted{
+			Turn: 1, CallID: "c1", Status: models.ToolResultStatusOK,
+			Message: models.Message{
+				ID:   "tr1",
+				Role: models.RoleToolResult,
+				Parts: []models.ContentPart{
+					{Kind: models.ContentKindText, Text: "dash.png (800x600)"},
+					{Kind: models.ContentKindImage, Data: img, MIMEType: "image/png"},
+				},
+				ToolResult: &models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK},
+			},
+		},
+		core.TurnStarted{Turn: 2},
+		core.ReplyEnded{Turn: 2, Message: models.Message{ID: "a2", Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "done"}}}},
+		core.TurnEnded{Turn: 2},
+	}
+	tr := parseGotato(events)
+	want := len("dash.png (800x600)") + len(img)
+	if len(tr.Calls) != 1 || tr.Calls[0].ResultBytes == nil || *tr.Calls[0].ResultBytes != want {
+		t.Fatalf("call result_bytes = %+v, want %d", tr.Calls, want)
+	}
+	if len(tr.Requests) != 2 || tr.Requests[1].ToolResultBytes == nil || *tr.Requests[1].ToolResultBytes != want {
+		t.Fatalf("request 2 tool_result_bytes = %+v, want %d", tr.Requests, want)
+	}
+}

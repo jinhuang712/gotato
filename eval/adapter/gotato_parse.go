@@ -262,8 +262,8 @@ func (p *parser) toolResult(e core.ToolResultCommitted) {
 	p.resultBytes += n
 }
 
-// resultBytes is the size of a Tool Result's text, or of its failure text
-// when it has none.
+// resultBytes is the size of a Tool Result's content (text, JSON, and binary
+// image payloads), or of its failure text when it has none.
 func resultBytes(m models.Message) int {
 	parts := m.Parts
 	if len(parts) == 0 && m.ToolResult != nil {
@@ -271,8 +271,11 @@ func resultBytes(m models.Message) int {
 	}
 	n := 0
 	for _, part := range parts {
-		if part.Kind == models.ContentKindText {
+		switch part.Kind {
+		case models.ContentKindText, models.ContentKindJSON:
 			n += len(part.Text)
+		case models.ContentKindImage:
+			n += len(part.Data)
 		}
 	}
 	if n == 0 && m.ToolResult != nil {

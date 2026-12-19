@@ -219,13 +219,13 @@ func writeLegend(b *strings.Builder, views []trialView) {
 // writeTrialTable writes the readings of each trial as a table, the
 // charts' numbers in text, each trial named with its side.
 func writeTrialTable(b *strings.Builder, views []trialView, trials []drawnTrial) {
-	b.WriteString(`<table><thead><tr><th>trial</th><th>pass</th><th>requests</th><th>cost</th><th>growth/req</th><th>cache breaks</th><th>tool share</th><th>cache hit</th><th>largest closable part, last request</th></tr></thead><tbody>`)
+	b.WriteString(`<table><thead><tr><th>trial</th><th>pass</th><th>requests</th><th>cost</th><th>growth/req</th><th>cache breaks</th><th>tool share</th><th>cache hit</th><th>steady hit</th><th>largest closable part, last request</th></tr></thead><tbody>`)
 	for i, d := range trials {
 		m := d.line.Metrics
 		largest, share := metrics.LargestPart(d.line.Trace.Requests)
-		fmt.Fprintf(b, `<tr><td>%s</td><td>%t</td><td>%d</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>`,
+		fmt.Fprintf(b, `<tr><td>%s</td><td>%t</td><td>%d</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>`,
 			html.EscapeString(views[i].name()), m.Pass, m.Requests, decimal(m.CostUSD, "$%.4f"), decimal(m.ContextGrowth, "%.0f"),
-			count(m.CacheBreaks), percent(m.ToolResultShare), percent(m.CacheHitRate), html.EscapeString(strings.TrimSpace(largest+" "+percent(share))))
+			count(m.CacheBreaks), percent(m.ToolResultShare), percent(m.CacheHitRate), percent(m.SteadyCacheHitRate), html.EscapeString(strings.TrimSpace(largest+" "+percent(share))))
 	}
 	b.WriteString(`</tbody></table>`)
 }

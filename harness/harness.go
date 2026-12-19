@@ -76,6 +76,8 @@ type Config struct {
 	SweepScratch func(existing func() (keep, active map[string]bool, err error), maxAge time.Duration) error
 	// Socket is the Daemon's socket, reported in Status.
 	Socket string
+	// Instance is the Runner's Instance label prefix. Empty uses "harness".
+	Instance string
 	// Peers lists the sockets of the other Daemons that may serve the same
 	// DataDir, such as the one an upgrade left at work. Nil is none.
 	Peers func() []string
@@ -91,8 +93,8 @@ type TaskSource interface {
 	Running() int
 }
 
-// instanceName is the label of the Runner's Instance.
-const instanceName = "desktop"
+// instanceName is the default label of the Runner's Instance.
+const instanceName = "harness"
 
 // scratchMaxAge is how long an untouched Scratchpad stays on disk before
 // sweeping removes it.
@@ -243,7 +245,7 @@ func (h *Harness) startRunner(agent string) error {
 		Store:        store.Store{Records: h.records, Liveness: h.records.(store.Liveness)},
 		Profiles:     h.profiles,
 		DefaultAgent: agent,
-		Instance:     instanceName,
+		Instance:     h.instanceName(),
 		Admitter:     runAdmitter{},
 		// A Prompt sent as the last Run releases its Session waits for it.
 		Bounds: host.Bounds{Queue: host.QueuePolicyWait},
@@ -270,6 +272,9 @@ func (h *Harness) openStore() error {
 	h.records = files
 	return nil
 }
+
+// instanceName is the Harness's configured Runner Instance label prefix.
+func (h *Harness) instanceName() string { return orDefault(h.cfg.Instance, instanceName) }
 
 // orDefault is value, or fallback when value is empty.
 func orDefault(value, fallback string) string {

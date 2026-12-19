@@ -44,6 +44,9 @@ type Result struct {
 	CostUSD *float64 `json:"cost_usd,omitempty"`
 	// CacheHitRate is the share of prompt tokens read from the cache.
 	CacheHitRate *float64 `json:"cache_hit_rate,omitempty"`
+	// SteadyCacheHitRate is CacheHitRate over requests past the cold first
+	// request (requests[1:]), absent when fewer than two requests ran.
+	SteadyCacheHitRate *float64 `json:"steady_cache_hit_rate,omitempty"`
 	// ContextGrowth is the prompt tokens added per request; see
 	// ContextGrowth.
 	ContextGrowth *float64 `json:"context_growth,omitempty"`
@@ -95,6 +98,7 @@ func Of(tr trace.Trace, pass bool, counts []task.Count) Result {
 		Rereads:            Rereads(tr.Calls),
 		CostUSD:            Cost(tr),
 		CacheHitRate:       CacheHitRate(tr.Requests),
+		SteadyCacheHitRate: SteadyCacheHitRate(tr.Requests),
 		ContextGrowth:      ContextGrowth(tr.Requests),
 		CacheBreaks:        CacheBreaks(tr),
 		ToolResultShare:    ToolResultShare(tr),
@@ -249,6 +253,16 @@ func CacheHitRate(requests []trace.Request) *float64 {
 	}
 	rate := float64(read) / float64(input)
 	return &rate
+}
+
+// SteadyCacheHitRate is the cache-read share across requests after the cold
+// first request (requests[1:]). It is absent when fewer than two requests ran
+// or none after the first reports input and cache-read tokens.
+func SteadyCacheHitRate(requests []trace.Request) *float64 {
+	if len(requests) < 2 {
+		return nil
+	}
+	return CacheHitRate(requests[1:])
 }
 
 // Counts takes each count of a task: the calls of its tool whose raw

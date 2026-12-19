@@ -27,9 +27,9 @@ func (h Header) Head() Header { return h }
 // isEvent seals Event: a type is an Event by embedding Header.
 func (Header) isEvent() {}
 
-// NewHeader returns a Header stamped with the current time.
+// NewHeader returns a Header stamped with the current UTC time.
 func NewHeader(session models.SessionID, run models.RunID, turn models.TurnNumber) Header {
-	return Header{Time: time.Now(), SessionID: session, RunID: run, Turn: turn}
+	return Header{Time: time.Now().UTC(), SessionID: session, RunID: run, Turn: turn}
 }
 
 // withNumber returns a copy of event whose Number is number.

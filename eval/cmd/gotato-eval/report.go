@@ -80,6 +80,7 @@ var columns = []column{
 	{"compaction_seconds", "COMPACTION S", oneDecimal, func(m metrics.Result) *float64 { return m.CompactionSeconds }},
 	{"recap_cost_usd", "RECAP COST", cost, func(m metrics.Result) *float64 { return m.RecapCostUSD }},
 	{"cache_hit_rate", "CACHE HIT", percentOf, func(m metrics.Result) *float64 { return m.CacheHitRate }},
+	{"steady_cache_hit_rate", "STEADY HIT", percentOf, func(m metrics.Result) *float64 { return m.SteadyCacheHitRate }},
 	{"context_growth", "GROWTH/REQ", rounded, func(m metrics.Result) *float64 { return m.ContextGrowth }},
 	{"cache_breaks", "CACHE BREAKS", plain, func(m metrics.Result) *float64 { return optionalNumber(m.CacheBreaks) }},
 	{"tool_result_share", "TOOL SHARE", percentOf, func(m metrics.Result) *float64 { return m.ToolResultShare }},

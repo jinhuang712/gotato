@@ -16,9 +16,9 @@ import (
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
-// recoverWriter is the Instance name the Harness settles a stopped
+// recoverSuffix marks the Instance name the Harness settles a stopped
 // Daemon's Session under, apart from the Runner's own.
-const recoverWriter = "desktop-recover"
+const recoverSuffix = "-recover"
 
 // recoverRetry is how often the Harness looks again at a Session whose
 // last holder still counts as alive.
@@ -221,7 +221,7 @@ func (h *Harness) holderAlive(ctx context.Context, holder record.Claim) (bool, e
 func (h *Harness) takeOver(ctx context.Context, id string, change func(*record.Record)) error {
 	// [DATA-LOSS] a Client that goes away does not cut the settling write short.
 	ctx = context.WithoutCancel(ctx)
-	writer, err := store.OpenWriter(ctx, h.records, id, recoverWriter)
+	writer, err := store.OpenWriter(ctx, h.records, id, h.instanceName()+recoverSuffix)
 	if err != nil {
 		return fmt.Errorf("harness: open session %s to settle it: %w", id, err)
 	}

@@ -28,7 +28,7 @@ type Timer interface {
 
 type system struct{}
 
-func (system) Now() time.Time { return time.Now() }
+func (system) Now() time.Time { return time.Now().UTC() }
 
 func (system) AfterFunc(d time.Duration, f func()) Timer { return time.AfterFunc(d, f) }
 
