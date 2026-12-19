@@ -112,7 +112,9 @@ after    [Seg 1-3, one Recap][Seg 4][Seg 5] tail
           └─ new bytes ─────┘ └─ unchanged ─┘
 ```
 
-The merged Segment keeps the groups of calls that show a tool call recap and the user's messages, the newest up to a quarter of the budget with the groups first, and the Recap stands for the rest. It drops the notices, which told facts of their moment. Between two messages one line names what was there, as in `left out: calls:1.1 msg:m05`. A digest by code also quotes the start of each message.
+A quarter of the Segments' budget is available for mechanically retained text. The merge uses at most half of that space for whole fact blocks from the service. All remaining space goes to groups of calls with a tool call recap, then user messages and the lines of references between them. Within each group it takes the newest first and stops at the first part that does not fit. It writes the selected parts once in their original order. A later merge uses these same parts, with their original Segment numbers. A block that no longer fits leaves the Context. The original Messages remain available by reference.
+
+The Recap stands for the rest. The merge drops notices, which told facts of their moment. Between two messages one line names what was there, as in `left out: calls:1.1 msg:m05`. A digest by code also quotes the start of each message.
 
 Each Segment costs tokens every Turn, so past their budget the oldest become one. Only the front of the Context changes, so the cache loses as little as it can. The refs go through the merge, so a line of the front Segment still has a way back to its original after many merges. A merge whose Picker, Recap or write fails merges nothing, and the Segments stay as they were. `ModelRecap` asks for the Recap of a merge in a request of its own, the ask with the Recaps merged and no earlier Messages, which carries the Session's cache key as every request of the Session does, since a provider that routes a conversation by it refuses a request without it.
 
@@ -139,8 +141,11 @@ The table shows what the default Builder, `CodeSegments`, writes for each thing 
 | the tool calls between two of them | with a Recap, one ref with the number of the calls not shown, and a line for each of the newest calls that carry a tool call recap: time, tool, its tool call recap, `ok` or the error code, and `[result:<call_id>]` |
 | the same with no Recap | the newest of them, in half the Segment at most, one line each: time, tool, its tool call recap if any, its other arguments cut short, `ok` or the error code, and `[result:<call_id>]`, a repeated call counted; a ref for the older ones; and the line `ref msg:<id>` after each message |
 | an image or a file | a placeholder that names its kind and size |
+| facts supplied by a service | one escaped block of complete lines, tagged with the original Segment number |
 | a notice from the service | word for word; Gotato's own notices are left out |
 | a Run's other text, its reasoning, the tool results | nothing; the refs lead back to them |
+
+A Builder may use `CodeSegments.BuildWithFacts` to retain facts it derives from committed Messages. `SegmentInfo.Get` reads Session metadata when the store supplies that method. The block takes at most a quarter of the estimated Segment budget, including its wrapper and escaping. On overflow it keeps a prefix of whole lines followed by an omission marker. When even that marker and wrapper cannot fit, it leaves the block out. The Recap does not decide which facts fit. With no facts, the default rendering is unchanged.
 
 A tool call recap is a few words with no punctuation that a model writes in a call's `tool_call_recap` argument (`core.ToolCallRecapArgument`) on what the call is for. Every Tool takes one, whether its schema declares it or not, since the core takes it out before the Tool runs, and a Tool declares it to ask the model for one. It is what the line of a compacted call keeps of the model's intent, so the model still sees what its older calls were for.
 

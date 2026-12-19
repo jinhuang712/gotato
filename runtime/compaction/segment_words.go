@@ -58,6 +58,36 @@ func linesRoom(info SegmentInfo) int {
 	return info.BudgetTokens * text.BytesPerToken / linesRoomDivisor
 }
 
+// A Builder emits at most one block per original Segment. Never infer one
+// from the model's Recap or from the text of a service notice.
+const metaFacts = "gotato.segment_facts"
+
+func segmentFacts(info SegmentInfo, facts string) []models.ContentPart {
+	if facts == "" {
+		return nil
+	}
+	attrs := numberAttr(info.Number)
+	part := taggedPart(core.TagSegment, attrs, "")
+	body := text.EscapeTags(facts)
+	// [LIVENESS] a service may fill a quarter of the Segment with complete lines.
+	room := info.BudgetTokens*text.BytesPerToken/olderWordsDivisor - len(part.Text)
+	if info.BudgetTokens > 0 && len(body) > room {
+		const omitted = "[Further facts omitted]"
+		if room < len(omitted) {
+			return nil
+		}
+		end := strings.LastIndexByte(body[:room-len(omitted)], '\n')
+		body = body[:end+1] + omitted
+	}
+	part = taggedPart(core.TagSegment, attrs, body)
+	part.Metadata[metaFacts] = "true"
+	return []models.ContentPart{part}
+}
+
+func isFact(part models.ContentPart) bool {
+	return part.Metadata[core.MetaTag] == core.TagSegment && part.Metadata[metaFacts] == "true"
+}
+
 // withinSegment returns the newest of pieces that fit in the Segment's budget
 // and, when some do not, what stays of those before them: the user's words.
 func withinSegment(pieces []piece, info SegmentInfo) (words []models.ContentPart, newest []piece) {
@@ -101,12 +131,16 @@ func olderWords(pieces []piece, number, most int) []models.ContentPart {
 	return keptOf(parts, kept)
 }
 
-// recapsFirst is what a merge keeps of parts in most tokens, in their order:
-// the newest groups of tool calls that show a tool call recap, then in the
-// room they leave the newest of the user's words and the "left out" lines.
-func recapsFirst(parts []models.ContentPart, most int) []models.ContentPart {
+// mergeParts selects whole parts by priority, newest first within each
+// priority. They are emitted once in their original order.
+func mergeParts(parts []models.ContentPart, most int) []models.ContentPart {
 	kept := make([]bool, len(parts))
-	left := newestOf(parts, kept, most*text.BytesPerToken, showsToolCallRecap)
+	// [CONTRACT] facts can use half the room, leaving at least half for
+	// call groups and user text. Unused room is available to both.
+	room := most * text.BytesPerToken
+	facts := room / 2
+	left := newestOf(parts, kept, facts, isFact)
+	left = newestOf(parts, kept, room-facts+left, showsToolCallRecap)
 	newestOf(parts, kept, left, isWords)
 	return keptOf(parts, kept)
 }
@@ -138,9 +172,8 @@ func keptOf(parts []models.ContentPart, kept []bool) []models.ContentPart {
 	return out
 }
 
-// isWords reports whether part is one of the user's words or a "left out"
-// line, and not a group of tool calls kept for its tool call recaps.
-func isWords(part models.ContentPart) bool { return !showsToolCallRecap(part) }
+// isWords reports whether part is user text or a "left out" line.
+func isWords(part models.ContentPart) bool { return !isFact(part) && !showsToolCallRecap(part) }
 
 // partsBytes is the size of the text of parts.
 func partsBytes(parts []models.ContentPart) int {
@@ -155,7 +188,7 @@ func partsBytes(parts []models.ContentPart) int {
 func (p piece) bytes() int { return partsBytes(p.parts) }
 
 // mergedWords lists what a merge keeps of the Messages that render segments: the
-// user's Messages and a service's notices as they are, with the line of one that
+// service's durable facts and the user's Messages, with the line of one that
 // was folded, each group of tool calls that shows a tool call recap, and one
 // line with the refs of the replies and the other groups between two of them.
 func mergedWords(segments []core.Segment) []models.ContentPart {
@@ -179,7 +212,7 @@ func saidIn(message models.Message) []models.ContentPart {
 	var out []models.ContentPart
 	for _, part := range message.Parts {
 		tag, about := part.Metadata[core.MetaTag], part.Metadata[metaRef]
-		if tag == "" || tag == core.TagSegment && about != "" || showsToolCallRecap(part) {
+		if tag == "" || tag == core.TagSegment && about != "" || isFact(part) || showsToolCallRecap(part) {
 			out = append(out, part)
 		}
 	}

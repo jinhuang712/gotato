@@ -343,7 +343,7 @@ func buildMerged(number int, segments []core.Segment, recap string, loc *time.Lo
 	var out messageList
 	out.add(models.RoleUser, taggedPart(core.TagSegment, attrs,
 		fmt.Sprintf("Segments %s, merged. The user's messages and your tool call recaps are kept, the newest when they are\nmany; the recap stands for everything else. read_segment(n) returns each of them in full, for n in %s; read_result(ref) returns\nwhat a ref stands for: a reply of yours, or a list of tool calls. read_segment(find=\"text\") searches them.", label, label)))
-	out.add(models.RoleUser, recapsFirst(mergedWords(segments), most)...)
+	out.add(models.RoleUser, mergeParts(mergedWords(segments), most)...)
 	out.add(models.RoleUser, taggedPart(core.TagRecap, [][2]string{{"n", label}}, text.EscapeTags(recap)))
 	for i := range out.messages {
 		out.messages[i].ID = models.MessageID(text.SegmentMessageID(number, i+1))

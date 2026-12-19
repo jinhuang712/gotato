@@ -7,6 +7,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
 // NoticeModelChanged is the kind of the notice that tells a model it took a
@@ -21,12 +22,9 @@ const NoticeRunStopped = "run_stopped"
 // conversation went back, and that what the tools changed did not.
 const NoticeSessionRewound = "session_rewound"
 
-// NoticeSegmentClosed is the kind of the notice that tells a model which files,
-// skills and background tasks a compaction took out of its sight.
+// NoticeSegmentClosed marks a change of files or reports the skills and
+// background tasks a compaction took out of sight.
 const NoticeSegmentClosed = "segment_closed"
-
-// mostFiles is how many changed files the notice of a closed Segment names.
-const mostFiles = 40
 
 // sessionRewoundText is what a model reads after the conversation went back:
 // what happened, and no advice.
@@ -132,20 +130,14 @@ var table = []Row{
 	},
 }
 
-// SegmentClosed builds the letter that tells a model what it worked with in the
-// Segment that closed: the files it changed, the skills it loaded and the
-// background tasks that run now. It reports false when there are none. The
-// Segment is named, so the letter stays true once a later one follows.
-func SegmentClosed(sessionID string, segment int, files, skills []string, tasks []contract.TaskInfo) (Letter, bool) {
+// SegmentClosed signals file changes and names the skills and background
+// tasks at the time of closing. The Segment itself carries the file list.
+func SegmentClosed(sessionID string, segment int, ledger timeline.Ledger, tasks []contract.TaskInfo) (Letter, bool) {
 	var said []string
-	if len(files) > 0 {
-		named, more := files[:min(len(files), mostFiles)], ""
-		if len(files) > len(named) {
-			more = fmt.Sprintf(" and %d more", len(files)-len(named))
-		}
-		said = append(said, "Files changed in it: "+strings.Join(named, ", ")+more+".")
+	if len(ledger.Changed) > 0 || ledger.ChangedMore > 0 {
+		said = append(said, "Files changed in it.")
 	}
-	if len(skills) > 0 {
+	if skills := ledger.Skills; len(skills) > 0 {
 		said = append(said, "Skills loaded in it, whose text is not shown any more: "+strings.Join(skills, ", ")+".")
 	}
 	if len(tasks) > 0 {

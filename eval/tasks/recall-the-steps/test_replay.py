@@ -59,6 +59,16 @@ class Replay(unittest.TestCase):
         self.assertEqual(result["merges"], [])
         self.assertEqual(result["recap"]["expected"], 2)
 
+    def test_only_stamped_file_facts_count_as_mechanical_evidence(self):
+        event = close(1, "the rename is done")
+        parts = event["segment"]["messages"][0]["parts"]
+        parts.append({"metadata": {"gotato.tag": "segment", "gotato.segment_facts": "true"},
+                      "text": "<segment n='1'>cart.py</segment>"})
+        parts.append({"text": "Files changed in segment 1: emails.py"})
+        result = replay.analyze([event, *question(1)], "{}")
+        self.assertEqual(result["facts"], {"expected": 1, "other": 0})
+        self.assertEqual(result["remaining"], {"expected": 0, "other": 1})
+
     def test_a_kept_reply_is_neither_a_recap_nor_a_notice(self):
         event = close(1, "discount.py")
         event["segment"]["messages"].append({"role": "assistant", "parts": [{"text": "shop/cart.py"}]})

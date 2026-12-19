@@ -81,15 +81,18 @@ def analyze(events, final):
 
 
 def rendered_names(visible):
-    """Separate change notices and Recaps from other retained text, such as replies."""
-    sources = {"recap": set(), "notice": set(), "remaining": set()}
+    """Separate application facts, change notices, Recaps and remaining text."""
+    sources = {kind: set() for kind in ("facts", "recap", "notice", "remaining")}
     for segment in visible:
         for message in segment["messages"]:
             for part in message["parts"]:
-                tag = part.get("metadata", {}).get("gotato.tag")
+                meta = part.get("metadata", {})
+                tag = meta.get("gotato.tag")
                 text = part.get("text", "")
                 source = "remaining"
-                if tag == "recap":
+                if tag == "segment" and meta.get("gotato.segment_facts") == "true":
+                    source = "facts"
+                elif tag == "recap":
                     source = "recap"
                 elif tag == "system" and text.startswith("<system:segment_closed>"):
                     source = "notice"

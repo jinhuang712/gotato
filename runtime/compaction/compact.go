@@ -304,6 +304,9 @@ func (call *compactCall) closeSegment(store SegmentStore, all, stretch []models.
 	rate := savedTokenRate(store, stretch)
 	budget := atRate(call.effectiveBudget(), rate)
 	info := SegmentInfo{Number: store.NextSegment(), Location: call.location(), Recap: recap.text, BudgetTokens: max(budget/segmentBudgetDivisor, 1), Position: store.Position}
+	if metadata, ok := store.(interface{ Get(string) (string, bool) }); ok {
+		info.Get = metadata.Get
+	}
 	info.From, info.To, _ = stamps(closed, store.Position)
 	segment, err := call.segmentOf(closed, info, loaded)
 	if err != nil {

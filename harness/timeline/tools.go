@@ -210,18 +210,10 @@ func firstLine(text string) string {
 func (s *State) note(c *ToolCall) {
 	meta := c.Metadata
 	path := meta[contract.MetaPath]
-	switch {
-	case path == "", meta[contract.MetaScratchpad] == "true":
-	case c.ToolID == contract.ToolRead || c.ToolID == contract.ToolView:
+	if path != "" && meta[contract.MetaScratchpad] != "true" && (c.ToolID == contract.ToolRead || c.ToolID == contract.ToolView) {
 		s.once(&s.ledger.Read, "read:", path)
-	case c.ToolID == contract.ToolWrite || c.ToolID == contract.ToolEdit:
-		s.noteChange(path, meta)
 	}
-	for _, f := range commandChanges(meta) {
-		s.fileChanged(f, 0, 0)
-	}
-	more, _ := strconv.Atoi(meta[contract.MetaChangedMore])
-	s.ledger.ChangedMore = max(s.ledger.ChangedMore, more)
+	s.noteChanges(c.ToolID, meta)
 	if id := meta[contract.MetaTaskID]; id != "" {
 		pid, _ := strconv.Atoi(meta[contract.MetaPID])
 		var args contract.BashArgs
@@ -288,6 +280,41 @@ func pageAddress(address string) string {
 		return "https://" + address
 	}
 	return address
+}
+
+// Changes returns the file changes of successful calls in committed result
+// order, with the same path identity and deletion rules as the live ledger.
+func Changes(messages []models.Message) ([]FileChange, int) {
+	var s State
+	s.changed = make(map[string]int)
+	tools := make(map[models.ToolCallID]string)
+	for _, m := range messages {
+		for _, call := range m.ToolCalls {
+			tools[call.ID] = call.ToolID
+		}
+		if r := m.ToolResult; r != nil && r.Status == models.ToolResultStatusOK {
+			s.noteChanges(tools[r.CallID], r.Metadata)
+		}
+	}
+	return s.ledger.Changed, s.ledger.ChangedMore
+}
+
+func (s *State) noteChanges(id string, meta map[string]string) {
+	// [CONTRACT] only the tool that measured a change can report it to the ledger.
+	switch id {
+	case contract.ToolWrite, contract.ToolEdit:
+		if path := meta[contract.MetaPath]; path != "" && meta[contract.MetaScratchpad] != "true" {
+			s.noteChange(path, meta)
+		}
+	case contract.ToolBash:
+		for _, f := range commandChanges(meta) {
+			if f.Path != "" {
+				s.fileChanged(f, 0, 0)
+			}
+		}
+		more, _ := strconv.Atoi(meta[contract.MetaChangedMore])
+		s.ledger.ChangedMore = max(s.ledger.ChangedMore, more)
+	}
 }
 
 // noteChange adds what a write or an edit did to path to the ledger.

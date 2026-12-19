@@ -29,6 +29,10 @@ A fact happens, or a condition becomes true
 
 The part of the harness that writes notices works as a post office does: it takes each letter, registers it and hands it on as written. It does not weigh a letter, merge two, word one, or choose when one arrives. In code it is the package `harness/postoffice`: its table lists the kinds of notice below, and its Office sends the harness's eight. The notices of a change of model, of a rule file or of a skill, and of a Session that went back are written where a Run is started, and the notice of a stopped Run when the harness reads the Run's end among the Events of its Sessions, or, when its Daemon stopped first, before the first Run the next Daemon starts in the Session. The notice of a closed Segment is sent at once when a Run is going, and before the Session's next Run otherwise.
 
+The list of changed files is a historical fact in the Segment itself. The harness reads successful writes, edits and shell commands committed in the stretch that closes, using the same rules as the ledger. Only a shell command may report a batch of changed paths. It names each path once in order of first change, marks a deletion by the last change of that path, and shows paths under the Workspace relative to it. It leaves out Scratchpad writes and edits. It names at most 40 paths and indicates when a command omitted paths or the list reached its limit. This records observations at the time of the work, without inspecting the current disk.
+
+The [Segment budget](../../runtime/specs/compaction.md#runtime-spec-compaction-what-a-segment) can shorten the list at a line boundary. Merges keep the newest whole blocks that fit in half of the mechanical part of the budget. They drop the notices, including old task status. A previously closed Segment is never rewritten to add a list.
+
 <a id="harness-spec-events-and-notices-stored"></a>
 ## Stored Events that are facts
 
@@ -54,7 +58,7 @@ A rebuild of a Session reads these 21 kinds. The table says when each is publish
 | `tool_result_committed` | a Tool Result enters the Transcript | the result |
 | `tool_loaded` | a tool's definition is loaded | the definition, among the request's tools |
 | `tool_unloaded` | a tool's definition is unloaded | the definition is gone; a later call of the tool is answered by a fixed text |
-| `segment_closed` | history is closed into a Segment | the Segment, in place of the Messages it closes; the files, skills and background tasks it took out of sight are told by the notice `segment_closed` |
+| `segment_closed` | history is closed into a Segment | the Segment, including a bounded list of files changed in it. The notice signals changes and names the skills and background tasks |
 | `compaction_ended` | a compaction finishes; a load can start here | nothing of its own |
 | `session_rewound` | the Session goes back to before an earlier message, or to the end of a part it left; a load can start here | the Messages, the Segments and the loaded tools of that time, and none that came after; when a tool was called since, the notice `session_rewound` |
 
@@ -106,7 +110,7 @@ A notice has a kind, a source and a text. The table lists every kind that is bui
 | `mcp_changed` | the harness | a condition: an MCP server was added, changed or removed since the Session's last Run | "MCP server *the server* was *added or changed* during this conversation. Use mcp_search to inspect its tools and schemas, and call_tool to invoke them." when added or changed, or "MCP server *the server* was removed during this conversation; its tools are no longer available." | ✅ |
 | `run_stopped` | the harness | an Event: a Run ended as canceled (`run_ended`), so a Run has one however many times a stop was asked for | "The last Run was stopped on request before it finished. A tool call that was running then may have taken effect in part." | ✅ |
 | `session_rewound` | the harness | an Event: the Session went back past a tool call, or was forked from before one (`session_rewound`), so a message stopped at once, changed and sent again brings none | "The conversation went back to this point, and what followed it is not shown. Files and other things that tool calls changed after this point were not changed back." | ✅ |
-| `segment_closed` | the harness | an Event: a Segment closed over a changed file or a loaded skill, or while a background task ran (`segment_closed`); a merge brings none | "Segment *n* closed.", then what there is of the files changed in it, 40 at most, the skills loaded in it, and the background tasks that ran when it closed | ✅ |
+| `segment_closed` | the harness | an Event: a Segment closed over a changed file or a loaded skill, or while a background task ran (`segment_closed`); a merge brings none | "Segment *n* closed.", then a signal if files changed, the skills loaded in it and the background tasks that ran when it closed | ✅ |
 | a kind of a service's own | a service or an extension | theirs | theirs | ✅ |
 
 Three more facts hold for every notice.

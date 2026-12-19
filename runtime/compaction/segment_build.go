@@ -79,6 +79,15 @@ type CodeSegments struct {
 // info.Number. The Record freezes the rendered Messages when it closes the
 // Segment, so every instance sends the same bytes.
 func (c CodeSegments) Build(closed []models.Message, info SegmentInfo) (core.Segment, error) {
+	return c.BuildWithFacts(closed, info, "")
+}
+
+// BuildWithFacts builds a Segment with a short account of facts a service
+// observed in the closed Messages. It is kept as one escaped part, independent
+// of the model's Recap. Up to a quarter of the Segment holds complete lines,
+// with an omission marker when space permits. A merge takes the newest
+// whole blocks that fit before groups of tool calls and the user's words.
+func (c CodeSegments) BuildWithFacts(closed []models.Message, info SegmentInfo, facts string) (core.Segment, error) {
 	loc := info.Location
 	if loc == nil {
 		loc = time.UTC
@@ -100,12 +109,17 @@ func (c CodeSegments) Build(closed []models.Message, info SegmentInfo) (core.Seg
 	if info.Recap == "" {
 		style = everyLine
 	}
+	fixed := segmentFacts(info, facts)
+	if info.BudgetTokens > 0 && len(fixed) > 0 {
+		info.BudgetTokens -= (partsBytes(fixed) + text.BytesPerToken - 1) / text.BytesPerToken
+	}
 	showNewest(items, orDefault(c.ToolLines, defaultToolLines), linesRoom(info), loc, style)
 
 	pieces := piecesOf(items, number, loc, style)
 	words, newest := withinSegment(pieces, info)
 	var out messageList
 	out.add(models.RoleUser, taggedPart(core.TagSegment, headerAttrs(number, segment, loc), headerText(info, len(newest) < len(pieces))))
+	out.add(models.RoleUser, fixed...)
 	out.add(models.RoleUser, words...)
 	for _, p := range newest {
 		out.add(p.role, p.parts...)

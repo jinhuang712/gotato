@@ -2,8 +2,10 @@ package harness
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jinhuang712/gotato/core"
@@ -40,8 +42,44 @@ func (harnessSegments) Build(closed []models.Message, info compaction.SegmentInf
 		}
 		filtered[i] = m
 	}
-	return compaction.CodeSegments{}.Build(filtered, info)
+	changed, more := timeline.Changes(closed)
+	var workspace string
+	if len(changed) > 0 && info.Get != nil {
+		workspace, _ = info.Get(contract.SessionWorkspace)
+	}
+	facts := changedFiles(info.Number, workspace, changed, more)
+	return compaction.CodeSegments{}.BuildWithFacts(filtered, info, facts)
 }
+
+// changedFiles describes the effects of this stretch of history. It never
+// consults the current filesystem or a Session's live activity.
+func changedFiles(number int, workspace string, changed []timeline.FileChange, more int) string {
+	if len(changed) == 0 && more == 0 {
+		return ""
+	}
+	const mostFiles = 40
+	files := []string{fmt.Sprintf("Files changed in segment %d:", number)}
+	for _, f := range changed[:min(len(changed), mostFiles)] {
+		path := within(workspace, f.Path)
+		// [CONTRACT] one path cannot introduce another line or a deletion marker.
+		if strings.ContainsAny(path, ",<>\"") || strings.HasSuffix(path, " (deleted)") || strings.IndexFunc(path, nonPrinting) >= 0 {
+			path = strconv.Quote(path)
+		}
+		if f.Deleted {
+			path += " (deleted)"
+		}
+		files = append(files, "- "+path)
+	}
+	if n := len(changed) - mostFiles; n > 0 {
+		files = append(files, fmt.Sprintf("and %d more", n))
+	}
+	if more > 0 {
+		files = append(files, "additional paths unlisted by the command")
+	}
+	return strings.Join(files, "\n")
+}
+
+func nonPrinting(r rune) bool { return !strconv.IsPrint(r) }
 
 func isRebasedNotice(kind string) bool {
 	switch kind {
@@ -165,9 +203,8 @@ func (h *Harness) takeClosed(id string) []core.Segment {
 	return closed
 }
 
-// sendClosed writes the letter of a Segment that closed, when there is something
-// to say: the files the tools changed in it, the skills loaded in it and the
-// background tasks that run now. The runtime knows none of them.
+// sendClosed signals a change without repeating the file list frozen into
+// the Segment. Skills and running tasks remain transient notices.
 func (h *Harness) sendClosed(ctx context.Context, id string, segment core.Segment) error {
 	events, err := h.runner.Events(ctx, id)
 	if err != nil {
@@ -179,21 +216,7 @@ func (h *Harness) sendClosed(ctx context.Context, id string, segment core.Segmen
 			done.Apply(event)
 		}
 	}
-	h.mu.Lock()
-	workspace := ""
-	if f := h.sessions[id]; f != nil {
-		workspace = f.workspace
-	}
-	h.mu.Unlock()
-	ledger := done.Ledger()
-	files := make([]string, len(ledger.Changed))
-	for i, file := range ledger.Changed {
-		files[i] = within(workspace, file.Path)
-		if file.Deleted {
-			files[i] += " (deleted)"
-		}
-	}
-	letter, ok := postoffice.SegmentClosed(id, segment.Number, files, ledger.Skills, h.runningTasks(id))
+	letter, ok := postoffice.SegmentClosed(id, segment.Number, done.Ledger(), h.runningTasks(id))
 	if !ok {
 		return nil
 	}

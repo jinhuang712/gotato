@@ -12,6 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
+	"github.com/jinhuang712/gotato/harness/timeline"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -19,18 +20,15 @@ import (
 // The letter of a closed Segment names what there is, and there is none when
 // nothing changed.
 func TestTheLetterOfAClosedSegmentNamesWhatWentOutOfSight(t *testing.T) {
-	if letter, ok := postoffice.SegmentClosed("s1", 3, nil, nil, nil); ok {
+	if letter, ok := postoffice.SegmentClosed("s1", 3, timeline.Ledger{}, nil); ok {
 		t.Errorf("a Segment with nothing to say got %+v", letter)
 	}
-	files := make([]string, 42)
-	for i := range files {
-		files[i] = "a.go"
-	}
-	letter, ok := postoffice.SegmentClosed("s1", 3, files, []string{"deploy"}, []contract.TaskInfo{{ID: "t1", Command: "npm run dev", Log: "/tmp/t1.log"}})
-	if !ok || letter.Kind != postoffice.NoticeSegmentClosed || strings.Count(letter.Text, "a.go") != 40 {
+	ledger := timeline.Ledger{Changed: []timeline.FileChange{{Path: "a.go"}}, Skills: []string{"deploy"}}
+	letter, ok := postoffice.SegmentClosed("s1", 3, ledger, []contract.TaskInfo{{ID: "t1", Command: "npm run dev", Log: "/tmp/t1.log"}})
+	if !ok || letter.Kind != postoffice.NoticeSegmentClosed {
 		t.Fatalf("letter = %+v, %v", letter, ok)
 	}
-	for _, want := range []string{"Segment 3 closed.", " and 2 more.", "not shown any more: deploy.", "t1 (npm run dev), output in /tmp/t1.log."} {
+	for _, want := range []string{"Segment 3 closed.", "Files changed in it.", "not shown any more: deploy.", "t1 (npm run dev), output in /tmp/t1.log."} {
 		if !strings.Contains(letter.Text, want) {
 			t.Errorf("the letter lacks %q: %s", want, letter.Text)
 		}
@@ -129,7 +127,7 @@ func TestSegmentClosedNoticeReachesFirstPostCompactionRequest(t *testing.T) {
 		testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: contract.ToolWrite, Arguments: json.RawMessage(`{"path":"app.py"}`)}),
 		testkit.ToolCalls(models.ToolCall{ID: "c2", ToolID: contract.ToolRead, Arguments: json.RawMessage(`{"path":"app.py"}`)}),
 		overflowRefusal{},
-		testkit.Text("## What happened\n- created app.py"),
+		testkit.Text("## What happened\n- finished the task"),
 		testkit.Text("done"),
 		testkit.Text("follow-up ok"),
 	}}
@@ -145,7 +143,7 @@ func TestSegmentClosedNoticeReachesFirstPostCompactionRequest(t *testing.T) {
 		}
 	})
 	info := r.create(ws)
-	if status, code := r.prompt(info.ID, contract.Prompt{Text: "write and read app.py"}); status != http.StatusAccepted {
+	if status, code := r.prompt(info.ID, contract.Prompt{Text: "write and read the script"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d (%s)", status, code)
 	}
 	eventually(t, "run to end", func() bool {
@@ -175,6 +173,12 @@ func TestSegmentClosedNoticeReachesFirstPostCompactionRequest(t *testing.T) {
 		if !strings.Contains(body.String(), want) {
 			t.Errorf("first post-compaction request missing %q:\n%s", want, body.String())
 		}
+	}
+
+	// Neither the user nor the model named the path in retained text.
+	// The Segment must carry it once, even when the tool body spilled.
+	if strings.Count(body.String(), "app.py") != 1 || !strings.Contains(body.String(), "Files changed in segment 1:\n- app.py") {
+		t.Fatalf("missing or repeated change list: %s", body.String())
 	}
 
 	// A follow-up Run must not re-commit the already-committed segment_closed notice.

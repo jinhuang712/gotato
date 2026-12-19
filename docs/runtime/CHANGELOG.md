@@ -53,6 +53,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 <a id="runtime-changelog-compaction"></a>
 ### Compaction
 
+- Added: A Builder can read Session metadata with `SegmentInfo.Get` when available and use `CodeSegments.BuildWithFacts` to keep a bounded block of observed facts through merges independently of the model's Recap.
 - Fixed: A merge now asks the model to keep the outcome and targets of completed work together, where the previous request told it to drop what a later Recap said was done.
 - Changed: Shorter descriptions of `read_result` and `read_segment` reduce the tool definitions sent on every request. The tools keep their arguments, paging and reference formats.
 
