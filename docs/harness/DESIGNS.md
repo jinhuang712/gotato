@@ -42,9 +42,9 @@ Legacy guideline: `1`.
 
 **Checked by** (4):
 
+- A Client reaches the harness through its routes alone
 - A headless run finishes a task from one command
 - The harness imports no window
-- A Client reaches the harness through its routes alone
 - Memory of a headless run against agent CLIs
 
 ---

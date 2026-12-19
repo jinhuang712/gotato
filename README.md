@@ -29,14 +29,22 @@ What we stand for:
 - **An entirely Go-native desktop app.**
 - **Light, and nearly free to run in parallel.** One more Session starts no process.
 
-Gotato is four things in one repository, each usable without the ones above it:
+<a id="project-overview"></a>
+## Project overview
 
-- **A native Go desktop app** that is minimal, light and fast.
-- **A harness kernel** that is the same in the cloud and at a desk.
-- **An agent runtime** that is stable, efficient and ready to use.
-- **A model layer** that is minimal, fast and easy to extend.
+Gotato lets a Go service run an agent and keep its conversation across restarts. You can use the model layer alone, embed the runtime, or use the harness through a command or a native window. The first desktop release targets a full day of work on macOS, from a first message to reopening the same conversation the next day.
 
-This page states what Gotato commits to, and one rough comparison beside it. Not every commitment is met yet: where each one stands, with its measurements and plan, is tracked in `pmo` (`pmo summary` and `pmo dashboard`).
+The immediate focus is the **composer**. Check that an input method can finish a word without sending it, then follow the same message through an active Run. In parallel, verify the shared MCP pool and prepare the daily scenarios. Review the whole window once the controls, settings, sidebar and inspection views fit together.
+
+| Area | Work that can proceed now | What the release needs |
+|---|---|---|
+| [Desktop](apps/desktop/README.md) | Exercise editing and attachments offscreen. Check search, inspection and settings independently. | The maintainer checks input, clipboard, menus and motion on an unlocked Mac. |
+| [Harness](docs/harness/README.md) | Exercise shared MCP connections during a configuration change. | A Run keeps its tools through a reload. The next Run sees the change. Try a separately installed server. |
+| [Runtime](docs/runtime/README.md) | Review the offline crash replay and 2,000-Turn results. | A recovered Session continues from the saved Record. A live check measures what a Recap retained. |
+| [Models](docs/models/specs/model.md) | Check response phases, Chat Completions and Gemini as each endpoint becomes available. | Capture a streamed reply and tool replay on a funded Gemini endpoint, and verify phase labels on Responses. |
+| [Eval](docs/harness/specs/eval.md) | Prepare repeatable daily scenarios and matched desktop workloads. | Compare memory and idle CPU under the same conditions and play the 23 scenarios on the candidate. |
+
+**Release order.** The five libraries target v0.4.0 on one commit. Desktop v0.1.0 can start acceptance on that candidate while the libraries qualify. Publish the app after the library tags and Mac checks are complete. Delegated work, remote Sessions and other operating systems follow separately. The [release guide](CONTRIBUTING.md#contributing-cut-a-release) covers tagging and installation checks. The pmo dashboard shows the current evidence and open decisions.
 
 <a id="readme-what-we-commit-to"></a>
 ## What we commit to
@@ -154,3 +162,5 @@ The repository holds nine Go modules, each on the newest stable Go. The first fi
 ## License
 
 Gotato is licensed under the [Apache License 2.0](LICENSE).
+
+<!-- pmo-doc: 0.2.1 -->

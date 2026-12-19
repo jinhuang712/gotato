@@ -264,8 +264,8 @@ Inline popovers for models, efforts, send mode, folder/workspace place picker, a
 
 **Draws** (2):
 
-- ✅ Model and provider
 - 🟨 Composer
+- ✅ Model and provider
 
 **Used in** (3):
 
@@ -461,7 +461,7 @@ State machine for attachment handling, edits/rewinds, forks, and sub-agent navig
 
 **Delivered by** (1):
 
-- ⬜ Many Sessions and sub-agents
+- ⏸️ Many Sessions and sub-agents
 
 ---
 
@@ -491,9 +491,9 @@ Three-pane workbench: grouped/pinned Session sidebar, centered conversation stre
 **Covered by** (5):
 
 - 🟨 Close or upgrade the window mid-Run and reattach without losing state
-- 🟨 Connect MCP servers and tweak appearance without restarting active Runs
 - ⬜ Launch a quick isolated Session for a side question
 - 🟨 Inspect what the model sees: context parts, compactions, cost, cache, and speed
+- 🟨 Connect MCP servers and tweak appearance without restarting active Runs
 - 🟨 Many tasks at once: organize folders, switch Workspaces, and search history
 
 **Leads to** (5):
@@ -609,7 +609,7 @@ Lightweight Command-K launcher for an isolated side Session (post-v0.1.0).
 
 **Delivered by** (1):
 
-- ⬜ Quick Session
+- ⏸️ Quick Session
 
 **Draws** (1):
 
@@ -666,8 +666,8 @@ App icon and brand mark compared alongside **Calm**'s 5×5 flat geometric gramma
 
 **Covered by** (2):
 
-- 🟨 Connect MCP servers and tweak appearance without restarting active Runs
 - 🟨 First start: connect a model and send the first prompt
+- 🟨 Connect MCP servers and tweak appearance without restarting active Runs
 
 **Leads to** (3):
 
@@ -718,12 +718,16 @@ Pooled MCP server status, per-server context footprint, and hot-swappable toggle
 
 **Delivered by** (1):
 
-- ⬜ MCP servers
+- ⬜ Settings
+
+**Blocks** (1):
+
+- 🟨 Connect MCP servers and tweak appearance without restarting active Runs
 
 **Draws** (2):
 
-- 🟨 MCP servers
 - 🟨 Settings view
+- 🟨 MCP servers
 
 **Covered by** (1):
 
@@ -761,7 +765,11 @@ Skills settings page deferred post-v0.1.0 with Harness v0.4.+ extension host.
 
 **Delivered by** (1):
 
-- ⬜ Many Sessions and sub-agents
+- ⬜ Extensions
+
+**Blocked by** (1):
+
+- ⏸️ What shape the extension host takes
 
 <a id="screen-settings-rules"></a>
 ### 6.5 Settings: Rules (superseded direction)
@@ -802,7 +810,7 @@ State machine for zero-restart RCU snapshot swaps applied cleanly on next Run.
 
 **Delivered by** (1):
 
-- ⬜ MCP servers
+- ⬜ Settings
 
 **Draws** (1):
 

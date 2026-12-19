@@ -31,9 +31,9 @@ Legacy guideline: `8`.
 
 **Shaped by** (3):
 
+- The window is native UI with no webview to fall back on
 - One Go module until someone outside imports the harness
 - Client–Daemon separation with single-binary self-spawn
-- The window is native UI with no webview to fall back on
 
 **Checked by** (5):
 
@@ -60,4 +60,4 @@ Once the owner picks or remixes an option in the browser, archive the options (`
 
 - **Workflow:** [prototype/](prototype/README.md) and [specs/UIUX.md](specs/UIUX.md).
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.2.1 -->
