@@ -727,7 +727,7 @@ Pooled MCP server status, per-server context footprint, and hot-swappable toggle
 **Draws** (2):
 
 - 🟨 Settings view
-- 🟨 MCP servers
+- ✅ MCP servers
 
 **Covered by** (1):
 

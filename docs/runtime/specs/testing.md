@@ -46,7 +46,7 @@ A quirk plays a provider's failure on demand, switched on by a directive in the 
 | `delay=D` | waits before the reply, and stops when the client goes away |
 | `load=<tool>` | plays the native form of deferred tools: searches, loads, calls and answers |
 
-Without a quirk it still refuses what a provider refuses. Gotato runs no checks against a real provider; a team checks its own endpoint.
+Without a quirk it still refuses what a provider refuses. CI uses the fake provider. Live checks run separately on an approved endpoint.
 
 <a id="runtime-spec-testing-the-reference"></a>
 ## The reference workload
@@ -59,7 +59,7 @@ The reference workload is a fixed set of tasks that the goals are measured on, e
 - the time to load a Session;
 - whether each Turn's request matches an inspection of the Transcript it was built from.
 
-A live run passes a real model and its price instead of the fakes. Three tasks are made for it alone: a long Session that compacts (`live_long_session`), and a user who comes back once the provider's cache is gone, with the idle compaction (`idle_return_compacted`) and without (`idle_return`). A live run costs money, so it runs on demand (`go run ./internal/cmd/gotato-workload -live`), never in CI, and stops at the cost it is given (`-max-cost`).
+A live run passes a real model and its price instead of the fakes. Three tasks are made for it alone: a long Session that compacts (`live_long_session`), and a user who comes back once the provider's cache is gone, with the idle compaction (`idle_return_compacted`) and without (`idle_return`). A live run costs money, so it runs on demand (`go run ./internal/cmd/gotato-workload -live`), never in CI, and stops before the next model call once the reported spend exceeds `-max-cost`. The payments check (`-recap-check`) uses the same limit for the conversation, the Recap and both rounds of questions together. Supply `-price` with the limit.
 
 <a id="runtime-spec-testing-recorded"></a>
 ### Recorded measurement environments
@@ -90,4 +90,4 @@ The reference service, `bench/refservice`, plays the same losses on separate pro
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guideline [A Session can be stopped and seen](../DESIGNS.md#a-session-can-be-stopped-and-seen), *Test kit*, and decisions *Gotato is a light library, tested with fake models, with a versioned contract* and *A conformance suite ships with the store contract*.
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.2.1 -->

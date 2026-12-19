@@ -79,11 +79,10 @@ func runCommand(ctx context.Context, args []string, out io.Writer) error {
 		printTrials(out, tasks, f)
 		return nil
 	}
-	r, err := newRunner(ctx, f, root, rates, out)
+	r, err := f.newRunner(ctx, root, tasks, rates, out)
 	if err != nil {
 		return err
 	}
-	r.configureRecord(root, tasks)
 	fmt.Fprintf(out, "run %s, recorded in %s\n", r.dir, orDefault(r.record, "nothing"))
 	return r.runAll(ctx, tasks)
 }
@@ -133,9 +132,9 @@ func printTrials(out io.Writer, tasks []task.Task, f runFlags) {
 	fmt.Fprintf(out, "%d trials, at most $%.2f\n", n, f.maxCost)
 }
 
-// newRunner makes the run's folder and the gotato adapter, building
-// gotato-run into the folder unless the flags name one.
-func newRunner(ctx context.Context, f runFlags, root string, rates catalog.Rates, out io.Writer) (*runner, error) {
+// newRunner makes the run's folder, the gotato adapter, and the record path
+// for shared tasks. It builds gotato-run into the folder unless the flags name one.
+func (f runFlags) newRunner(ctx context.Context, root string, tasks []task.Task, rates catalog.Rates, out io.Writer) (*runner, error) {
 	dir := orDefault(f.out, filepath.Join(root, "eval", "results", time.Now().Format("20060102-150405")))
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return nil, err
@@ -155,6 +154,7 @@ func newRunner(ctx context.Context, f runFlags, root string, rates catalog.Rates
 		trials: f.trials, maxCost: f.maxCost, env: baseEnv(bin, f.variant, rates), log: out,
 		checkLimit: checkLimit, grace: limitGrace,
 	}
+	r.configureRecord(root, tasks)
 	return r, nil
 }
 

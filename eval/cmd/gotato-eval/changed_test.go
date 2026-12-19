@@ -1,15 +1,18 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"math"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/eval/task"
+	"github.com/jinhuang712/gotato/models/catalog"
 )
 
 // TestChooseByTheFilesTouched checks which task or suite each path selects.
@@ -141,5 +144,40 @@ func TestTurnsAlternateTheSides(t *testing.T) {
 	want := []string{"a1base", "a1head", "a2base", "a2head", "b1base", "b1head", "b2base", "b2head"}
 	if !slices.Equal(got, want) {
 		t.Errorf("turns %v, want %v", got, want)
+	}
+}
+
+func TestChangedRecordsBothSides(t *testing.T) {
+	root := t.TempDir()
+	tk := stubTask(t, filepath.Join(root, "eval", "tasks"), "shared")
+	p := changePlan{root: root, trials: 1}
+	pl := play{wire: chatWire, model: "p/m", tasks: []task.Task{tk}, rates: &catalog.Rates{Input: 1}}
+	set := runSetting{stamp: "20261219-150237", maxCost: 1, bins: [2]string{"/bin/true", "/bin/true"}}
+	sides, err := newSides(context.Background(), p, pl, set, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paths []string
+	for i, name := range []string{baseSide, headSide} {
+		l := trialLine(tk.ID, 1, true, 4, 0.5, 2, name)
+		if err := sides[i].keep(tk, l); err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(root, runsDir, "20261219-150237-openai-chat-completions-"+name+".jsonl")
+		paths = append(paths, path)
+		kept, err := readLines(path)
+		if err != nil || len(kept) != 1 {
+			t.Fatalf("%s record has %d lines, want 1: %v", name, len(kept), err)
+		}
+		if got := kept[0]; got.Dir != "" || got.Trace.Final.Text != "" || got.Trace.Calls[0].Arguments != "" || got.Trace.Env.Variant != name || !got.Metrics.Pass {
+			t.Errorf("%s record has unexpected trial: %+v", name, got)
+		}
+	}
+	var out strings.Builder
+	if err := reportPairs(&out, []pair{{play: pl, sides: sides}}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "recorded in "+paths[0]+" and "+paths[1]) {
+		t.Errorf("the comparison does not name the records:\n%s", out.String())
 	}
 }

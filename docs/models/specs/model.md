@@ -133,6 +133,8 @@ Each layer repairs the failure it can see, and no layer repairs another's.
  caller             everything else               reads Retryable and decides
 ```
 
+An HTTP 402 payment refusal stops the call even if the provider mentions a rate limit in its explanation.
+
 The bridge's two layers act within its `Retry`: a count, a first wait that grows with jitter, and a cap on every wait. A provider's `Retry-After` wins over the backoff, and the cap keeps it from holding a Run for an hour. Each repeat is stored as a `model_retried` Event. A mistake in the settings, such as a distrusted certificate or a host that does not exist, fails at once. An error the provider sends in the middle of a stream is never sent again by the bridge: the stream began, so the caller decides.
 
 <a id="models-spec-model-a-stream-cut-after"></a>
@@ -188,4 +190,4 @@ The model bridge answers two questions by method, and the core reads only those.
 
 [../../runtime/specs/ARCHITECTURE.md](../../runtime/specs/ARCHITECTURE.md), the guidelines [A failure stays local](../../runtime/DESIGNS.md#a-failure-stays-local), [Stay inside the boundary](../../runtime/DESIGNS.md#stay-inside-the-boundary) and [Each layer does one job, and each default can be replaced](../../runtime/DESIGNS.md#each-layer-does-one-job-and-each-default), *Model*, and decisions *A provider is configuration, and Gotato implements each wire API once*, *A caller's identity, credential and quota belong to the service around Gotato*, *Reasoning goes back for the current Round where the provider allows it*, *The runtime sets whether an error ran and whether a retry may succeed* and *The gateway is four layers a team can replace, over one core description of the model*.
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.2.1 -->

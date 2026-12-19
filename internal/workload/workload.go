@@ -76,7 +76,7 @@ func Run(ctx context.Context, cfg Config, tasks []reftasks.Task) (Report, error)
 	if cfg.Store.Records == nil || cfg.Store.Liveness == nil {
 		cfg.Store = memoryStore()
 	}
-	cfg.spend = newSpend(cfg)
+	cfg.spend = newSpend(cfg.Price, cfg.MaxCostUSD)
 	report := newReport(cfg)
 	for _, task := range tasks {
 		if cfg.spend.passed() {

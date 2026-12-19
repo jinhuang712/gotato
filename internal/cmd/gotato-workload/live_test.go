@@ -166,6 +166,18 @@ func TestLiveLongSessionReportsTheProvidersNumbers(t *testing.T) {
 
 // The cost cap lets no model call start once the calls before it cost more, and
 // it plays no later task, also when the provider reports no usage.
+func TestMaxCostCoversTheRecapCheck(t *testing.T) {
+	code, report, stderr := runCommand(t, "-recap-check", "-price", testPrice, "-max-cost", "1")
+	if code != exitOK || report.SpentUSD <= 0 || report.StoppedAtMaxCost {
+		t.Fatalf("exit %d, spend %g, stopped %t: %s", code, report.SpentUSD, report.StoppedAtMaxCost, stderr)
+	}
+	limit := report.SpentUSD / 2
+	code, stopped, stderr := runCommand(t, "-recap-check", "-price", testPrice, "-max-cost", fmt.Sprint(limit))
+	if code != exitError || !strings.Contains(stderr, "-max-cost") || !stopped.StoppedAtMaxCost || stopped.SpentUSD <= limit || stopped.SpentUSD >= report.SpentUSD {
+		t.Fatalf("exit %d, spend %g of %g, stopped %t: %s", code, stopped.SpentUSD, report.SpentUSD, stopped.StoppedAtMaxCost, stderr)
+	}
+}
+
 func TestMaxCostStopsALiveRun(t *testing.T) {
 	const limit = 0.05
 	for _, noUsage := range []bool{false, true} {
@@ -215,6 +227,9 @@ func TestIdleReturnComparesTheFirstRequestAfterAPause(t *testing.T) {
 	sent := func(i int) uint64 { return uint64(len(requests[i].Body)/4 + 1) }
 	for i, returned := range []int{1, 4} {
 		task := report.Tasks[i]
+		if strings.Contains(string(requests[returned].Body), "answer with that closing word alone") {
+			t.Errorf("%s instructs the model to report the log's closing word instead of acknowledging the return", task.Task)
+		}
 		if task.Passed != 1 || task.Time.ElapsedMS < pauseMS || len(task.Live.AfterPause) != 1 {
 			t.Fatalf("%s = %+v, live %+v", task.Task, task, task.Live)
 		}
@@ -247,7 +262,7 @@ func TestTheLiveTasksNeedAPrice(t *testing.T) {
 		{"-tasks", "idle_return", "-live"},
 		{"-tasks", "idle_return_compacted", "-live"},
 		{"-max-cost", "1"},
-		{"-max-cost", "1", "-price", testPrice, "-recap-check"},
+		{"-max-cost", "1", "-recap-check"},
 		{"-max-cost", "-1", "-price", testPrice},
 		{"-turns", "1"},
 		{"-pause", "0s"},

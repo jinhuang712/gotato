@@ -65,7 +65,8 @@ type Verdict struct {
 //   - a request that could not be sent, or a stream cut off, is retryable
 //     unless its error says that sending again cannot help (a certificate
 //     the client does not trust, a host name that does not exist);
-//   - a refusal is retryable on 429, 500, 502, 503, 504 and 529, and when its
+//   - a 402 payment refusal is never retryable. Other refusals are retryable
+//     on 429, 500, 502, 503, 504 and 529, and when their
 //     text says "rate limit", "overloaded" or "service unavailable", except a
 //     429 that names a quota or balance that is spent;
 //   - an error told in a 2xx response is retryable when its code or type is
@@ -135,11 +136,10 @@ func planMessage(f Failure) string {
 // sheds load.
 const statusOverloaded = 529
 
-// retryableStatus is the default retry policy. A 429 that names a terminal
-// quota is not retryable; transient 429/5xx responses and known overload
-// phrasing are.
+// retryableStatus is the default retry policy for a provider refusal.
 func retryableStatus(status int, message string) bool {
-	if status == http.StatusTooManyRequests && terminalQuotaLimit(message) {
+	// [FAILURE-CLASS] A billing refusal may mention rate limits even though only payment can clear it.
+	if status == http.StatusPaymentRequired || status == http.StatusTooManyRequests && terminalQuotaLimit(message) {
 		return false
 	}
 	lower := strings.ToLower(message)

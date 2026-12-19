@@ -15,7 +15,7 @@
 // and after. A team runs it on its own gateway before it turns the model's
 // Recap on:
 //
-//	gotato-workload -recap-check -live -gateway-config gateway.yaml -min-share 0.8
+//	gotato-workload -recap-check -live -gateway-config gateway.yaml -min-share 0.8 -price 3,15,0.3 -max-cost 1
 //
 // -tasks long_session (or long_session_recap, with the model's Recap on) plays
 // 2,000 Turns of 20 KB Tool Results on one Session against a fake model with a
@@ -116,7 +116,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	}
 
 	if c.recapCheck {
-		return runRecapCheck(ctx, workload.RecapCheckConfig{Model: cfg.Model, ModelName: cfg.ModelName, Store: cfg.Store, MaxTokens: uint32(min(c.recapTokens, recapTokensCap))}, c.minShare, stdout, stderr)
+		return runRecapCheck(ctx, workload.RecapCheckConfig{
+			Model: cfg.Model, ModelName: cfg.ModelName, Store: cfg.Store,
+			Price: cfg.Price, MaxCostUSD: cfg.MaxCostUSD, MaxTokens: uint32(min(c.recapTokens, recapTokensCap)),
+		}, c.minShare, stdout, stderr)
 	}
 	return runTasks(ctx, cfg, tasks, stdout, stderr)
 }
@@ -208,8 +211,8 @@ func (c config) problem() string {
 func checkLive(c config, price workload.Price, tasks []reftasks.Task) error {
 	noPrice := price == (workload.Price{})
 	// [IMPORTANT] a cap that counts nothing would let a paid run go on.
-	if c.maxCost > 0 && (noPrice || c.recapCheck) {
-		return errors.New("-max-cost needs -price, and does not cap -recap-check")
+	if c.maxCost > 0 && noPrice {
+		return errors.New("-max-cost needs -price")
 	}
 	for _, task := range tasks {
 		// [IMPORTANT] these tasks cost dollars, so they run only when the cost is counted.
@@ -284,10 +287,14 @@ func runTasks(ctx context.Context, cfg workload.Config, tasks []reftasks.Task, s
 		return exitGoalFailed
 	}
 	if report.StoppedAtMaxCost {
-		fmt.Fprintf(stderr, "gotato-workload: stopped by -max-cost after $%.4f, so the report is not complete\n", report.SpentUSD)
-		return exitError
+		return costLimit(stderr, report.SpentUSD)
 	}
 	return exitOK
+}
+
+func costLimit(stderr io.Writer, spent float64) int {
+	fmt.Fprintf(stderr, "gotato-workload: stopped by -max-cost after $%.4f, so the report is not complete\n", spent)
+	return exitError
 }
 
 // printReport writes the report to stdout as indented JSON. When it cannot, it
@@ -307,6 +314,10 @@ func printReport[T any](stdout, stderr io.Writer, report T) bool {
 // share answered after the compaction is below minShare.
 func runRecapCheck(ctx context.Context, cfg workload.RecapCheckConfig, minShare float64, stdout, stderr io.Writer) int {
 	report, err := workload.RunRecapCheck(ctx, cfg, reftasks.PaymentsRecapCheck())
+	if report.StoppedAtMaxCost {
+		printReport(stdout, stderr, report)
+		return costLimit(stderr, report.SpentUSD)
+	}
 	if err != nil {
 		fmt.Fprintln(stderr, "gotato-workload:", err)
 		return exitError

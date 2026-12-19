@@ -229,14 +229,23 @@ func TestTwoRunsShareOneProcess(t *testing.T) {
 // old connection, which closes only after it settles.
 func TestChangedServerCountsAtTheNextRun(t *testing.T) {
 	dir, oldLog, newLog := t.TempDir(), filepath.Join(t.TempDir(), "old"), filepath.Join(t.TempDir(), "new")
-	writeServers(t, dir, map[string]any{"fix": stdio("old", oldLog)})
+	old := stdio("old", oldLog)
+	old["disabledTools"] = []string{"echo"}
+	writeServers(t, dir, map[string]any{"fix": old})
 	p := newPool(t, dir)
+	off, _, releaseOff := p.Pin()
+	if tools, err := named(t, off, "fix").Tools(t.Context()); err != nil || len(tools) != 0 {
+		t.Fatalf("initial tools = %v, %v, want none", tools, err)
+	}
+	delete(old, "disabledTools")
+	writeServers(t, dir, map[string]any{"fix": old})
 	before, version, release := p.Pin()
 	mustEcho(t, named(t, before, "fix"), "x")
 
 	writeServers(t, dir, map[string]any{"fix": stdio("new", newLog)})
 	after, changed, releaseAfter := p.Pin()
 	defer releaseAfter()
+	releaseOff()
 	if changed == version {
 		t.Error("the version did not change with the definition")
 	}

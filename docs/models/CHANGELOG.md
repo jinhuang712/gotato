@@ -10,6 +10,8 @@ What changed in the model layer, from the user's side, newest first. An entry is
 <a id="models-changelog-model"></a>
 ### Model
 
+- Fixed: A provider that refuses payment with HTTP 402 now stops the call even if its message mentions a rate limit. The bridge used to retry the same unpaid request.
+
 - Fixed: `wire.ChatCompletions` reads `delta.reasoning` as a fallback when `delta.reasoning_content` is absent (preferring `reasoning_content` without duplicating when both appear), so compatible gateways emitting `delta.reasoning` stream reasoning deltas cleanly.
 - Fixed: `models/provider` sends a conversation's cache key in the header the catalog's new `Provider.CacheKeyHeader` names, which Gotato states as `x-opencode-session` for OpenCode and OpenCode Go, whose every request was refused for want of it.
 - Added: `wire.Gemini` implements the native Google Gemini REST API (`streamGenerateContent?alt=sse`, `x-goog-api-key`, `thinkingConfig`, `thought` and `thoughtSignature` replay with `skip_thought_signature_validator` fallback on unsigned cross-model calls, extended `finishReason` / `promptFeedback` handling, and multimodal `functionResponse.parts`), `catalog.WireGemini` (`"google-gemini"`) maps `@ai-sdk/google` into the built-in catalog so `google` models connect with `GEMINI_API_KEY` or `GOOGLE_API_KEY`, `readErrorBody` parses JSON array error bodies (`[{"error":...}]`), and `DefaultClassifier` recognizes Gemini token-limit refusals and transient stream statuses.

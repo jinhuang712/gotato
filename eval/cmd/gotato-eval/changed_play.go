@@ -95,7 +95,7 @@ func newSides(ctx context.Context, p changePlan, pl play, set runSetting, out io
 	for i, name := range []string{baseSide, headSide} {
 		dir := filepath.Join(p.root, "eval", "results", pl.runName(set.stamp, name))
 		f := runFlags{model: pl.model, trials: p.trials, maxCost: set.maxCost, variant: name, out: dir, gotatoRun: set.bins[i]}
-		r, err := newRunner(ctx, f, p.root, rates, out)
+		r, err := f.newRunner(ctx, p.root, pl.tasks, rates, out)
 		if err != nil {
 			return sides, err
 		}

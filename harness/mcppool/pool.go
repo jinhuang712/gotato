@@ -64,7 +64,7 @@ type Pool struct {
 	// live are the servers a new Run gets, by name; open are those not
 	// closed yet, retired ones included; leases are the holds of the Runs in
 	// flight.
-	live   map[string]*server
+	live   map[string]*toolSet
 	open   map[*server]struct{}
 	leases map[*lease]struct{}
 	closed bool
@@ -80,7 +80,7 @@ type lease struct {
 func New(cfg Config) *Pool {
 	p := &Pool{
 		grace: idleGrace,
-		defs:  map[string]contract.MCPServer{}, live: map[string]*server{},
+		defs:  map[string]contract.MCPServer{}, live: map[string]*toolSet{},
 		open: map[*server]struct{}{}, leases: map[*lease]struct{}{},
 	}
 	if cfg.Dir != "" {
@@ -133,9 +133,9 @@ func (p *Pool) Pin() (sets []models.ToolSet, version uint64, release func()) {
 // ToolSets to close outside the lock. The caller holds mu.
 func (p *Pool) reconcileLocked(file parsed) ([]models.ToolSet, uint64, []*mcp.ToolSet) {
 	p.defs, p.problems = file.servers, file.problems
-	closing, retired := p.retireChanged(file.servers)
+	closing, changed := p.retireChanged(file.servers)
 	added := p.startNew(file.servers)
-	if retired || added {
+	if changed || added {
 		p.version++
 	}
 	sets := make([]models.ToolSet, 0, len(p.live))
@@ -158,9 +158,11 @@ func closeAll(sets []*mcp.ToolSet) {
 func (p *Pool) retireChanged(defs map[string]contract.MCPServer) (closing []*mcp.ToolSet, changed bool) {
 	for name, s := range p.live {
 		if def, ok := defs[name]; ok && same(def, s.def) {
-			// The tools turned off are read by the next Run as it lists the
-			// server's tools; the server stays as it is.
-			s.def.DisabledTools = def.DisabledTools
+			// [CONTRACT] a Run keeps the tool selection it pinned, even when it lists tools again.
+			if !slices.Equal(s.disabled, def.DisabledTools) {
+				p.live[name] = &toolSet{server: s.server, disabled: def.DisabledTools}
+				changed = true
+			}
 			continue
 		}
 		s.retired, changed = true, true
@@ -181,7 +183,8 @@ func (p *Pool) startNew(defs map[string]contract.MCPServer) (added bool) {
 			continue
 		}
 		s := p.newServer(def)
-		p.live[name], p.open[s], added = s, struct{}{}, true
+		p.live[name] = &toolSet{server: s, disabled: def.DisabledTools}
+		p.open[s], added = struct{}{}, true
 		// [LIVENESS] a Run in flight builds its Session from its Agent as that Agent is registered when the Run starts, which an admission after this change may have done with the new server, so every open hold takes it too.
 		for l := range p.leases {
 			l.servers = append(l.servers, s)
@@ -197,7 +200,7 @@ func (p *Pool) hold() *lease {
 	for _, s := range p.live {
 		s.holders++
 		s.stopIdle()
-		l.servers = append(l.servers, s)
+		l.servers = append(l.servers, s.server)
 	}
 	p.leases[l] = struct{}{}
 	return l
@@ -294,7 +297,7 @@ func (p *Pool) Close() error {
 		s.set, s.tools = nil, nil
 	}
 	p.open = map[*server]struct{}{}
-	p.live = map[string]*server{}
+	p.live = map[string]*toolSet{}
 	p.mu.Unlock()
 	var errs []error
 	for _, set := range sets {

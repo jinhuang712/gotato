@@ -24,6 +24,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/local"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wiretest"
 )
 
@@ -622,10 +623,23 @@ func TestScreenSeedsAHome(t *testing.T) {
 	configureScreen(t, home, server.URL)
 	d, _ := startDaemonIn(t, buildProgram(t), home, local.DirsOf(home).Run)
 	session := seedConversation(t, d.client, home)
-	if got := sessionOf(t, d.client, session).Messages; got != 2*screenPrompts {
-		t.Errorf("the conversation holds %d Messages, want %d", got, 2*screenPrompts)
-	}
+	report, err := d.client.Context(t.Context(), session)
 	d.stop()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var prompts, replies int
+	for _, m := range report.Context.Messages {
+		switch m.Role {
+		case models.RoleUser:
+			prompts++
+		case models.RoleAssistant:
+			replies++
+		}
+	}
+	if prompts != screenPrompts || replies != screenPrompts {
+		t.Errorf("seeded %d prompts and %d replies, want %d of each", prompts, replies, screenPrompts)
+	}
 	if err := os.RemoveAll(local.DirsOf(home).Global); err != nil {
 		t.Fatal(err)
 	}

@@ -22,12 +22,11 @@ type spend struct {
 	usd float64
 }
 
-// newSpend starts the spend of a run of cfg, or returns nil when it has no cap.
-func newSpend(cfg Config) *spend {
-	if cfg.MaxCostUSD <= 0 {
+// newSpend starts the spend of a run, or returns nil when it has no cap.
+func newSpend(price Price, limit float64) *spend {
+	if limit <= 0 {
 		return nil
 	}
-	price := cfg.Price
 	// [IMPORTANT] a cache price left out would count cached tokens as free, and the cap would not hold.
 	if price.CacheRead == 0 {
 		price.CacheRead = price.Input
@@ -35,7 +34,7 @@ func newSpend(cfg Config) *spend {
 	if price.CacheWrite == 0 {
 		price.CacheWrite = price.Input
 	}
-	return &spend{price: price, limit: cfg.MaxCostUSD}
+	return &spend{price: price, limit: limit}
 }
 
 func (s *spend) add(usage models.Usage) {

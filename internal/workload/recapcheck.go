@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/jinhuang712/gotato/models"
@@ -26,6 +28,10 @@ type RecapCheckConfig struct {
 	Store store.Store
 	// MaxTokens is the Recap's output limit; 0 keeps the default (8K).
 	MaxTokens uint32
+	// Price and MaxCostUSD apply to the conversation, both sets of questions
+	// and the Recap together, as in Config.
+	Price      Price
+	MaxCostUSD float64
 }
 
 // RecapScore is how many questions an answer set got right.
@@ -66,6 +72,9 @@ type RecapReport struct {
 	RecapUsage   *models.Usage `json:"recap_usage,omitempty"`
 	TokensBefore int           `json:"tokens_before"`
 	TokensAfter  int           `json:"tokens_after"`
+	// SpentUSD and StoppedAtMaxCost have the same meaning as in Report.
+	SpentUSD         float64 `json:"spent_usd,omitempty"`
+	StoppedAtMaxCost bool    `json:"stopped_at_max_cost,omitempty"`
 }
 
 // RunRecapCheck plays the check: it runs the conversation on a Session, asks
@@ -89,6 +98,10 @@ func RunRecapCheck(ctx context.Context, cfg RecapCheckConfig, check reftasks.Rec
 	if model == nil {
 		return RecapReport{}, errors.New("workload: the Recap check has no Model")
 	}
+	spend := newSpend(cfg.Price, cfg.MaxCostUSD)
+	if spend != nil {
+		model = cappedModel{Model: model, spend: spend}
+	}
 	st := cfg.Store
 	if st.Records == nil || st.Liveness == nil {
 		st = memoryStore()
@@ -104,6 +117,7 @@ func RunRecapCheck(ctx context.Context, cfg RecapCheckConfig, check reftasks.Rec
 		r.report.Model = "fake"
 	}
 	err = r.play(ctx, st)
+	r.report.SpentUSD, r.report.StoppedAtMaxCost = spend.total(), spend.passed()
 	return r.report, err
 }
 
@@ -221,8 +235,22 @@ func (report *RecapReport) score() {
 	}
 }
 
-// answered reports whether an answer holds the fact, without case or spaces.
+var (
+	numberInAnswer = regexp.MustCompile(`[-+]?[$.]?\b[0-9]+(?:[.,][0-9]+)*\b`)
+	groupedInteger = regexp.MustCompile(`^[0-9]{1,3}(?:,[0-9]{3})+$`)
+)
+
+// answered compares integer facts as whole numbers, allowing thousands
+// separators. For other facts it ignores case and whitespace.
 func answered(answer, want string) bool {
+	if _, err := strconv.ParseUint(want, 10, 64); err == nil {
+		for _, n := range numberInAnswer.FindAllString(answer, -1) {
+			if n == want || groupedInteger.MatchString(n) && strings.ReplaceAll(n, ",", "") == want {
+				return true
+			}
+		}
+		return false
+	}
 	squash := func(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), "")) }
 	return want != "" && strings.Contains(squash(answer), squash(want))
 }

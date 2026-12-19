@@ -62,7 +62,7 @@ For each model, the Daemon computes a suggested `soft_ceiling_tokens` value from
 | `command`, `args`, `env` | a program the Daemon starts and speaks to over its input and output, with the Daemon's environment and `env` |
 | `url`, `headers` | an endpoint spoken to over streamable HTTP, sent `headers` with every request |
 | `disabled` | the server stays in the file, gives no tools and starts nothing |
-| `disabledTools` | the tools of the server named here, by the names the server gives them, are given to no Session |
+| `disabledTools` | a new Run cannot use these tool names. A Run already in flight keeps the selection it started with |
 
 Servers start on first use and stop 10 minutes after the last Run holding them finishes; entries whose definitions change drain old connections once in-flight Runs settle. At Session start, every enabled MCP server's tools are frozen directly into the Session's `request.Tools` (with no arbitrary cap) alongside permanent `mcp_search` and `call_tool` proxy tools. Adding, changing, or removing a server mid-session never mutates an active Session's `request.Tools`: an `<system:mcp_changed>` notice appends at the tail so the model can inspect schemas with `mcp_search` and invoke live tools via `call_tool` (while removed tools stay frozen as tombstones returning an unavailable error) until compaction mechanically rebases the Session's frozen MCP tools. Secret values in `env` and `headers` are redacted from routes and error messages. Entries whose `args` or `url` appear to carry credentials still load, and `GET /daemon/v1/mcp-servers` reports non-blocking warnings in `problems` (without quoting the secret values) advising `env` or `headers`.
 

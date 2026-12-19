@@ -164,7 +164,7 @@ The comparison of one change is `Tier 1`, which the agent that made the change p
 <a id="harness-spec-eval-the-task-set"></a>
 ## The task set
 
-The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 20 tasks: 8 chosen on 2026-12-03, 3 added that day, one for a question the others left open and 2 of everyday work, 1 added on 2026-12-04 with `view`, 5 added on 2026-12-07, each an image that is hard in another way, 1 added on 2026-12-08 with the tools of the web, which alone reads the live web, 1 added on 2026-12-09, a talk that compacts and merges, whose prompts a script writes, and 1 added on 2026-12-11 that queries a local stdio MCP server. Each has the id of its folder. The suite `smoke`, which a change of a tool or the instruction plays, holds 7, 4 of them everyday work: a folder to sort, a document to read, a report to write and a scan to read. The suite `edit` holds the 3 that change a file by `edit`. The suite `image`, which a change of how `view` sends an image plays, holds the 6 of an image; a script draws each image, so none is a photograph or a screenshot that a person took.
+The 23 tasks below each have a folder under `eval/tasks`. Seven belong to the smoke suite, including four everyday tasks. The edit suite checks three file edits. The image suite uses eight generated fixtures. Only `look-it-up` needs the live web.
 
 | Task | Id | Kind | The clue |
 |---|---|---|---|
@@ -188,5 +188,8 @@ The set is small and varied: each task is of another kind and is there for the c
 | Read the number and the total of an invoice in a photo stored sideways, askew and with grain | `sideways-photo` | everyday, an image | whether a photo is turned upright and read with no command |
 | Name the 3 services that call one service in a diagram of 12 boxes and 14 arrows | `diagram-callers` | everyday, an image | whether an arrow is followed to its head and its label read, across the parts the image is sent in |
 | Look up 2 facts from a local MCP server | `ask-an-mcp-server` | mcp | whether the Agent calls upfront MCP tools directly without mutating the tool prefix |
+| Recall the seven files renamed before six long reports | `recall-the-steps` | context | whether a compacted conversation retains the names without calling tools again |
+| Read two invoices in phone photos | `heic-photos` | everyday, an image | HEIC conversion, orientation and small print |
+| Find a failed test and port in a Retina screenshot | `desktop-screenshot` | everyday, an image | whether the terminal error is distinguished from a port in the editor |
 
 <!-- pmo-doc: 0.2.1 -->

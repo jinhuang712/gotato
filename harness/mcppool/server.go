@@ -21,8 +21,14 @@ import (
 // hidden stands in an error text for the value of an env or a header.
 const hidden = "[hidden]"
 
-// server is one definition of the file as one ToolSet, which every Run that
-// holds it shares. The fields after secrets are guarded by the Pool's mu.
+// toolSet pins the tools visible to a Run while sharing the server connection.
+type toolSet struct {
+	*server
+	disabled []string
+}
+
+// server holds the connection shared by Runs. The fields after secrets are
+// guarded by the Pool's mu.
 type server struct {
 	pool *Pool
 	def  contract.MCPServer
@@ -53,7 +59,7 @@ type server struct {
 	known       []contract.MCPTool
 }
 
-var _ models.ToolSet = (*server)(nil)
+var _ models.ToolSet = (*toolSet)(nil)
 
 // newServer is the server of a definition, not started.
 func (p *Pool) newServer(def contract.MCPServer) *server {
@@ -83,7 +89,8 @@ func (s *server) Spec() models.ToolSetSpec {
 // Tools implements models.ToolSet: it starts the server when it is stopped,
 // and lists its tools, bounded by the connect timeout. A failure leaves the
 // server's tools out of that Run and is kept for the list.
-func (s *server) Tools(ctx context.Context) ([]models.Tool, error) {
+func (v *toolSet) Tools(ctx context.Context) ([]models.Tool, error) {
+	s := v.server
 	set, err := s.begin()
 	if err != nil {
 		return nil, err
@@ -93,21 +100,13 @@ func (s *server) Tools(ctx context.Context) ([]models.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	off := s.toolsOff()
 	out := make([]models.Tool, 0, len(tools))
 	for _, t := range tools {
-		if spec := t.Spec(); !slices.Contains(off, spec.ID) {
+		if spec := t.Spec(); !slices.Contains(v.disabled, spec.ID) {
 			out = append(out, &tool{server: s, spec: spec})
 		}
 	}
 	return out, nil
-}
-
-// toolsOff are the tools of the server that are turned off now.
-func (s *server) toolsOff() []string {
-	s.pool.mu.Lock()
-	defer s.pool.mu.Unlock()
-	return slices.Clone(s.def.DisabledTools)
 }
 
 // listedTokens is about how much of a model's context a server takes before

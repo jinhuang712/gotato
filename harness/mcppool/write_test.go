@@ -1,7 +1,6 @@
 package mcppool
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -119,13 +118,13 @@ func TestNoDirectory(t *testing.T) {
 // server starting again; the list still names it, as off, with its size, and
 // the file holds it under disabledTools. Turned on, it is given again and the
 // key leaves the file.
-func TestAToolTurnedOffIsGivenToNoRun(t *testing.T) {
+func TestAToolToggleOnlyAffectsNewRuns(t *testing.T) {
 	dir, log := t.TempDir(), filepath.Join(t.TempDir(), "log")
 	writeServers(t, dir, map[string]any{"a": stdio("a", log)})
 	p := newPool(t, dir)
-	sets, release := admit(p)
-	mustEcho(t, named(t, sets, "a"), "one")
-	release()
+	first, version, releaseFirst := p.Pin()
+	defer releaseFirst()
+	mustEcho(t, named(t, first, "a"), "one")
 
 	changed, err := p.Change("a", contract.ChangeMCPServer{Tools: map[string]bool{"echo": false, "gone": false}})
 	if err != nil || len(changed.Tools) != 1 || !changed.Tools[0].Disabled || changed.Tools[0].Tokens <= 0 || changed.Tokens != 0 {
@@ -135,14 +134,15 @@ func TestAToolTurnedOffIsGivenToNoRun(t *testing.T) {
 	if err := json.Unmarshal(readWritten(t, filepath.Join(dir, contract.MCPFile)).Servers["a"]["disabledTools"], &off); err != nil || !slices.Equal(off, []string{"echo", "gone"}) {
 		t.Errorf("the file holds disabledTools %q (%v)", off, err)
 	}
-	sets, release = admit(p)
-	tools, err := named(t, sets, "a").Tools(context.Background())
+	offRun, offVersion, releaseOff := p.Pin()
+	defer releaseOff()
+	if offVersion == version {
+		t.Error("disabling a tool did not advance the pool version")
+	}
+	mustEcho(t, named(t, first, "a"), "still on")
+	tools, err := named(t, offRun, "a").Tools(t.Context())
 	if err != nil || len(tools) != 0 {
 		t.Errorf("the next Run was given %d tools (%v), want none", len(tools), err)
-	}
-	release()
-	if got := lines(t, log, "start"); got != 1 {
-		t.Errorf("the server started %d times, want once", got)
 	}
 
 	changed, err = p.Change("a", contract.ChangeMCPServer{Tools: map[string]bool{"echo": true, "gone": true}})
@@ -152,7 +152,16 @@ func TestAToolTurnedOffIsGivenToNoRun(t *testing.T) {
 	if _, kept := readWritten(t, filepath.Join(dir, contract.MCPFile)).Servers["a"]["disabledTools"]; kept {
 		t.Errorf("the file keeps an empty disabledTools")
 	}
-	sets, release = admit(p)
-	defer release()
-	mustEcho(t, named(t, sets, "a"), "two")
+	last, onVersion, releaseLast := p.Pin()
+	defer releaseLast()
+	if onVersion == offVersion {
+		t.Error("enabling a tool did not advance the pool version")
+	}
+	mustEcho(t, named(t, last, "a"), "two")
+	if tools, err := named(t, offRun, "a").Tools(t.Context()); err != nil || len(tools) != 0 {
+		t.Errorf("the Run that started with echo off now sees %d tools (%v)", len(tools), err)
+	}
+	if got := lines(t, log, "start"); got != 1 {
+		t.Errorf("the server started %d times, want once", got)
+	}
 }

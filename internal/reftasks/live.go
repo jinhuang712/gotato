@@ -64,7 +64,7 @@ func LiveLongSession(turns int) Task {
 func IdleReturn(pause time.Duration) Task {
 	return Task{
 		Name:        "idle_return",
-		Instruction: liveInstruction,
+		Instruction: "The log reads in the history are complete. Acknowledge each new message with the word it requests.",
 		History:     logsHistory(),
 		Prompts:     []string{"Reply with the one word ready.", "Reply with the one word back."},
 		Tools:       []models.Tool{logsFollow(1)},
