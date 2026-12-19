@@ -48,6 +48,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Added: The Report gives `compact_soft_ceiling_tokens` and `window_tokens` beside `compact_ceiling_tokens`.
 - Fixed: The estimate of a request counts the bytes the model reads, once; it counted a Tool Result's text twice, a reasoning signature and the JSON around each Message, and a user message a Segment kept word for word as history.
 - Changed: What came after the last reply counts at the rate of the provider's count of the request that reply answered, at most a token a byte; it counted 4 bytes a token.
+- Fixed: `compaction.ReadBack.Tools` offers `read_segment` alongside `read_result` from Turn 1 for tool-bearing agents (returning a clean message before any Segment closes) instead of adding it after the first compaction, eliminating the Compaction #1 tool-list cache invalidation.
 
 <a id="runtime-changelog-compaction"></a>
 ### Compaction
@@ -73,6 +74,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Changed: Overflow compaction inside a Run strips the kept tail, caps Recap output to `DefaultRecapMaxTokens`, and geometrically retreats the cut along Turn boundaries to write a warm Recap in safe chunks before falling back to a mechanical Segment when no earlier Turn fits; before, overflow skipped the model Recap immediately.
 - Added: `Compaction.ElapsedMS`, `Compaction.RecapElapsedMS`, `Compaction.SoftCeilingTokens`, and `CompactionFailed.ElapsedMS` record compaction and Recap durations and the active soft ceiling; `Compaction.TokensBefore` and `TokensAfter` scale by the measured `TokenRate` when known, and idle compaction skips emitting a zero-work canceled failure when a caller arrives during writer resume.
 - Fixed: Overflow retry records `ModelRetried` with the provider's refusal message before sending the shortened request, and `prepareCall` commits notices queued by a `TurnPreparer` before rebuilding the Turn's request.
+- Added: `compaction.ModelRecap.MergeModel` lets segment merges run on a lower-effort model while first-time segment recaps stay on the Session's model for prompt-cache reuse.
 
 <a id="runtime-changelog-go"></a>
 ### Go
@@ -97,6 +99,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Fixed: A Tool call that is canceled or past its `ToolCallDeadline` keeps the Content and the Metadata its Tool returns as its context ends, behind a first line that says how the call ended; the core dropped both, and the model read the error alone. A Run waits for it up to half a second, where a canceled Run settled at once.
 - Changed: The result of a Tool call that its Run's end cut says what happened in a sentence, in its `SafeError` too: the call was stopped on request, by a time limit or by the end of its caller's context, and may have taken effect in part, or it was not run. It was Go's `context canceled` or `context deadline exceeded`, so match on the result's `Status` and not on that text.
 - Changed: A committed `RoleToolResult` `Message` holds its output once in `Message.Parts` and clears `ToolResult.Content`, removing duplicate text and base64 images from Records, warm Sessions, and Events; readers fall back to `ToolResult.Content` for pre-`0.4.0` Records.
+- Fixed: `core` IDs separate the process nonce and counter with a hyphen (`prefix-nonce-counter`), `core` tool schema validation recurses into array `items` schemas, `host.SessionIDFromContext` exposes the active Session ID to `core.ToolSource` implementations, and `core.NewHeader` and host clock timestamps are emitted uniformly in UTC.
 
 <a id="runtime-changelog-streams-and-the-file"></a>
 ### Streams and the file store

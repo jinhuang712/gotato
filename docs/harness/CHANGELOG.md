@@ -44,6 +44,8 @@ A Client is told that the background tasks changed also when one starts as anoth
 
 A rename or a title the Agent reports through `update_session` is stored while the Run is still going. A rename to the title the Agent is storing at that moment keeps the person as its author; before, the Agent's write could end after the rename and drop it, so a later report of the Agent could replace the person's title. The Daemon saves any title still pending as it closes. On recovery, a report left pending by a killed Daemon is read from the Record's Messages. Background settlement of a killed Daemon's Session now retries transient errors instead of dropping out.
 
+Compaction segment merges automatically use the model's lowest reasoning effort (`ModelRecap.MergeModel`) while first-time recaps stay on the Session's effort for cache hits. Headless `gotato-run` processes now emit `gotato-run-*` instance labels instead of `desktop-*`.
+
 ---
 
 <a id="harness-changelog-tools"></a>
@@ -61,6 +63,8 @@ Every built-in tool takes an optional `tool_call_recap`: a few words with no pun
 
 Before, a region was 4 numbers in the image's pixels (`{"x": 3000, "y": 2400, "width": 1000, "height": 600}`), and `tiles` and `zoom` were arguments; now a region is 4 edges in percent (`{"left": 75, "top": 80, "right": 100, "bottom": 100}`), `tiles` and `zoom` are gone, and `view` cuts and enlarges by itself.
 
+Every enabled MCP server's tools now freeze upfront into a Session's `request.Tools` on Turn 1 (with no arbitrary cap) alongside permanent `mcp_search` and `call_tool` proxy tools. Adding, editing, or removing an MCP server mid-session appends an `<system:mcp_changed>` notice without mutating `request.Tools` (removed tools return a clear unavailable error until compaction), and compaction mechanically rebases the Session's frozen MCP tools to the current live servers.
+
 ---
 
 <a id="harness-changelog-configuration"></a>
@@ -73,6 +77,8 @@ A named Workspace binds several folders, and each of its conversations works in 
 A person with a ChatGPT Plus or Pro plan signs in with ChatGPT instead of saving a key: the plan is the provider `chatgpt`, whose tokens are kept in `~/.config/gotato/chatgpt.json` and renewed when a Run needs them, and whose cost reads at the API's rates of the OpenAI model of the same name. A Client starts a sign-in with `POST /daemon/v1/providers/chatgpt/sign-in`, which answers the address to open, and reads how it went with `GET` on the same route.
 
 The fixed instruction now tells the Agent where `~/.config/gotato/models.json` and `~/.config/gotato/mcp.json` live and how they are structured, and reminds it to keep API keys in `~/.config/gotato/env` or Settings rather than in the conversation. Rule files (`AGENTS.md` / `CLAUDE.md`) are now read in full with no 64 KiB cap. A provider in `models.json` names with `cache_key_header` the header its requests carry the conversation's cache key in, which OpenCode and OpenCode Go have from the catalog, so their requests are no longer refused.
+
+Top-level `SystemInstructions` is now globally static across Sessions and Workspaces: `<workspace>`, `<instructions>`, `<folder_instructions>`, and `<skills>` enter once at Run 1 as an append-only `<system:workspace_context>` notice (hidden from Desktop chat bubbles), mid-session disk edits append tail delta notices (`rules_changed` with updated rule bodies, `skill_changed`, `workspace_context`) without mutating earlier messages or the system prefix, and compaction mechanically strips stale configuration notices from closed Segments (preserving call group numbering) and emits a fresh `<system:workspace_context>` notice.
 
 ---
 

@@ -9,7 +9,7 @@ The harness takes a person's keys, model choices, MCP servers, web search servic
 
 - User configuration on a desk lives in `~/.config/gotato/` (`env`, `chatgpt.json`, `models.json`, `mcp.json`, `web.json`, `workspaces/`, `AGENTS.md`, `skills/`).
 - Daemon state (records, attachments, Unix sockets, `window.json`) lives in `~/.gotato/`.
-- An active Run keeps the snapshot it started with; edits on disk apply at the next Run, and changed rule files or loaded skills are announced to the model as notices.
+- Top-level `SystemInstructions` stays globally static across Sessions; `<workspace>`, `<instructions>`, `<folder_instructions>`, and `<skills>` enter once on Run 1 as an append-only `<system:workspace_context>` notice, active MCP tools freeze per Session on Turn 1, mid-session disk edits append tail notices (`rules_changed`, `skill_changed`, `mcp_changed`) without mutating the prompt or tool prefix, and compaction mechanically rebases both workspace context and frozen MCP tools.
 
 <a id="harness-spec-configuration-keys-and"></a>
 ## Keys and ChatGPT sign-in
@@ -64,7 +64,7 @@ For each model, the Daemon computes a suggested `soft_ceiling_tokens` value from
 | `disabled` | the server stays in the file, gives no tools and starts nothing |
 | `disabledTools` | the tools of the server named here, by the names the server gives them, are given to no Session |
 
-Servers start on first use and stop 10 minutes after the last Run holding them finishes; entries whose definitions change drain old connections once in-flight Runs settle. Secret values in `env` and `headers` are redacted from routes and error messages. Entries whose `args` or `url` appear to carry credentials still load, and `GET /daemon/v1/mcp-servers` reports non-blocking warnings in `problems` (without quoting the secret values) advising `env` or `headers`.
+Servers start on first use and stop 10 minutes after the last Run holding them finishes; entries whose definitions change drain old connections once in-flight Runs settle. At Session start, every enabled MCP server's tools are frozen directly into the Session's `request.Tools` (with no arbitrary cap) alongside permanent `mcp_search` and `call_tool` proxy tools. Adding, changing, or removing a server mid-session never mutates an active Session's `request.Tools`: an `<system:mcp_changed>` notice appends at the tail so the model can inspect schemas with `mcp_search` and invoke live tools via `call_tool` (while removed tools stay frozen as tombstones returning an unavailable error) until compaction mechanically rebases the Session's frozen MCP tools. Secret values in `env` and `headers` are redacted from routes and error messages. Entries whose `args` or `url` appear to carry credentials still load, and `GET /daemon/v1/mcp-servers` reports non-blocking warnings in `problems` (without quoting the secret values) advising `env` or `headers`.
 
 <a id="harness-spec-configuration-web-search"></a>
 ## Web search file (`web.json`)
@@ -78,14 +78,14 @@ Configuration is composed across three layers (`harness/registry` and `harness/w
 
 - **Global** (`~/.config/gotato/AGENTS.md` and `skills/*/SKILL.md`): applies to all Sessions.
 - **Workspace** (either a plain local folder's `AGENTS.md` / `.gotato/skills/` or a named Workspace under `~/.config/gotato/workspaces/<dir>/` holding `workspace.json`, `AGENTS.md`, and `.gotato/skills/`).
-- **Folder**: subdirectories inside a Workspace or bound folders of a named Workspace, whose `AGENTS.md` files are listed in the instruction for the model to read before editing there.
+- **Folder**: subdirectories inside a Workspace or bound folders of a named Workspace, whose `AGENTS.md` files are listed for the model to read before editing there.
 
-Rules add up (Global, then Workspace, then bound folders) in full with no file-size cap; skills override by name (Folder overrides Workspace, which overrides Global) and load lazily on demand via `load_skill`.
+Rules add up (Global, then Workspace, then bound folders) in full with no file-size cap; skills override by name (Folder overrides Workspace, which overrides Global) and load lazily on demand via `load_skill`. To preserve provider prompt-cache prefixes across Runs and Workspaces, the fixed instruction stays globally static while `<workspace>`, `<instructions>`, `<folder_instructions>`, and `<skills>` are delivered in an append-only `<system:workspace_context>` notice at Run 1, updated via append-only tail notices (`rules_changed` carrying updated rule bodies, `skill_changed`, and `workspace_context` deltas) on disk edits, and mechanically rebased into a fresh `<system:workspace_context>` notice whenever compaction closes earlier history.
 
 <a id="harness-spec-configuration-see-also"></a>
 ## See also
 
 - [Architecture](ARCHITECTURE.md) — `CatalogSnapshot`, RCU reload, and package ownership
-- [Events and notices](events-and-notices.md) — `model_changed`, `rules_changed`, and `skill_changed` notices
+- [Events and notices](events-and-notices.md) — `workspace_context`, `model_changed`, `rules_changed`, `skill_changed`, and `mcp_changed` notices
 
-<!-- pmo-doc: 0.1.17 -->
+<!-- pmo-doc: 0.2.1 -->
