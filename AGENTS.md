@@ -11,7 +11,7 @@ Every runtime change passes the questions in *Keeping it small*; what fails them
 
 When a window is new or was compacted, follow this fast path before touching anything:
 
-1. Run `pmo summary` to see where all five `pmo` modules stand, `pmo tree checkpoint --by sequence` to see every checkpoint of the project in one order with the one to take next, and `pmo tree design --full` (or `pmo tree design --for <path>`) to read the design rules that govern your work.
+1. Run `pmo summary --whole` for the five modules. Read `pmo list checkpoint milestone release --open --sort road_depth --select road_depth,module` for the project order. Start with the first open stop. Each module's summary shows its own work. Read `pmo tree design --full --whole` or `pmo tree design --for <path> --full --whole` for the rules that govern it.
 2. Read this file (`AGENTS.md`), and [apps/desktop/AGENTS.md](apps/desktop/AGENTS.md) when touching `apps/desktop` or `harness`.
 3. Query the active module in `pmo` (`models`, `runtime`, `harness`, `desktop`, or `eval`) using `pmo tree`, `pmo list`, `pmo find`, and `pmo show` to inspect open checkpoints, features, goals, issues, discussions, and decisions.
 4. Before modifying any behavior, design, or API, read the reference document that owns it (`PROPOSAL.md`, `PHILOSOPHY.md`, `GLOSSARY.md`, `RUNBOOK.md`, `specs/`, `CHANGELOG.md`) **in full in your own window**, plus `pmo show <id>` on the relevant features, goals, and decisions. Never hand a project document to a subagent to read or write; subagents may read the code.
@@ -22,17 +22,17 @@ When a window is new or was compacted, follow this fast path before touching any
 `project.pmo` at the repository root is the single source of truth for the project across five modules: **the model layer** (`models`, `docs/models`), **Gotato Runtime** (`runtime`, `docs/runtime`), **the harness** (`harness`, `docs/harness`), **Gotato Desktop** (`desktop`, `apps/desktop`), and **Eval** (`eval`, `eval`).
 
 - **Plan items stay in `pmo`:** goals (`objective`, `eval`, `taskset`), `feature` trees (including *Not planned* and *Later, if needed*), `checkpoint` and `milestone` roadmaps, `release` records, `issue` / `bug` / `task` items (including open `discussion` questions and `idea`s), and architectural `decision` records live in `project.pmo` with no generated Markdown plan files on disk. Read and edit them with `pmo`, or browse them visually with `pmo dashboard`.
-- **The roadmap has four layers**, joined by relations:
-  - a module orders the checkpoints of the work that is its own alone;
-  - work that spans modules is one joint checkpoint at the root, which delivers the items of each module it touches;
-  - `delivers` puts an item in a checkpoint, and `waits-for` makes a milestone or a release wait for a checkpoint;
-  - a milestone or a release is a point the work aims at, and it waits for checkpoints of any module.
-- **The roadmap is cut by five rules**, and ordered by `waits-for` between checkpoints across modules and by each module's own order within it:
-  - a checkpoint holds one feature group and is named for it;
-  - the whole project works on one checkpoint at a time, which may be a joint one;
-  - a checkpoint is done when its offline checks pass, and what only a lit screen, a real provider or a paid run can prove moves to the release checkpoint of its module;
-  - a finished checkpoint stays as it is;
-  - a checkpoint's deliveries are its links alone, which its body does not repeat.
+- **The roadmap has four layers.**
+  - A module holds checkpoints for its own work.
+  - A joint checkpoint at the root delivers work from the modules it spans.
+  - Order a checkpoint's `delivers` links with `pmo plan <item>... --in <checkpoint> --first` or `--after <item>`. Plan a child directly when it must pass on its own. Other children inherit an owner and stay visible as subwork.
+  - A milestone marks a capability. Use `ships` to name the checkpoints included in a release. Use `waits-for` for other prerequisites.
+- **Keep one order across the project.** Link each open stop to its predecessor with `waits-for` unless shipment or milestone placement already orders them. This applies within a module too. Check the order against these five rules.
+  - A checkpoint holds one feature group and is named for it.
+  - The whole project works on one checkpoint at a time, which may be a joint one.
+  - A checkpoint is done when its offline checks pass, and what only a lit screen, a real provider or a paid run can prove moves to the release checkpoint of its module.
+  - A finished checkpoint stays as it is.
+  - A checkpoint's deliveries are its links alone, which its body does not repeat.
 - **Design rules (`design`)** render to `DESIGNS.md` in each module that owns rules (`docs/runtime/DESIGNS.md`, `docs/harness/DESIGNS.md`, `apps/desktop/DESIGNS.md`); `screen` items render to `UIUX.md` when present.
 - **Reference documents (`doc` / `page`)** (`README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `PROPOSAL.md`, `PHILOSOPHY.md`, `GLOSSARY.md`, `RUNBOOK.md`, `CHANGELOG.md`, `specs/`, `apps/desktop/prototype/README.md`) live on disk as files managed by `pmo`.
 
@@ -181,7 +181,7 @@ Exported names follow one set of rules, so a reader can guess a name before look
 <a id="agents-development-workflow"></a>
 ## Development workflow
 
-1. **Inspect before editing.** Read the package, its tests and the relevant `FEATURES.md` row you are about to change.
+1. **Inspect before editing.** Read the package, its tests and the relevant `feature` in `pmo`.
 2. **Run the focused tests first,** such as `go test ./runtime/record/... ./runtime/store/...`.
 3. **Run the full checks with `scripts/check.sh`.** It runs gofmt on the tracked `.go` files outside `notes/`, then `go build`, `go vet`, `go test -race` and `golangci-lint` (config in `.golangci.yml`, 0 issues) in each module, and exits 1 if any step fails. Give it module paths, such as `scripts/check.sh adapters/http`, to check only those; the root is `.`.
 4. **Choose the modules by what you touched.** `scripts/check-changed.sh` makes this choice from the files a branch changed, and `-n` prints it.
@@ -203,7 +203,7 @@ Exported names follow one set of rules, so a reader can guess a name before look
 5. **Add regression tests for behavior changes.** A bug fix ships with a test that fails before the fix.
 6. **Use fake and replay models** (`testkit.FakeModel`, `testkit.ReplayModel` in `internal/testkit`) for deterministic tests. Never make a unit test depend on a network provider or a credential. Use a fake only where a real model cannot run: a unit test, CI, or a failure a real model cannot be made to produce. A claim that something works rests on a run with a real model, and no fake-model test is added where such a run shows the same.
 7. **Use CLI integration tests** (`internal/cmd/gotato/cli_test.go`) as one way to test runtime behavior end to end, and assert on JSON, not on prose.
-8. **Update the documents when public behavior changes:** package doc comments, the product line's `FEATURES.md` status mark, `README.md` examples, and `CHANGELOG.md` (*Unreleased*, with a before and after note for breaks).
+8. **Update the documents when public behavior changes:** package doc comments, the feature's status in `pmo`, `README.md` examples, and `CHANGELOG.md` (*Unreleased*, with a before and after note for breaks).
 9. **Keep the CLI honest.** Update its tests and `internal/cmd/gotato/README.md` with it, and add no `CHANGELOG.md` entry for it, since it promises no contract.
 10. **Tag every guard.** A guard is code that exists only for a failure: a check, a recover, a fence, a retry or a fixed public text. Put a tag and its reason in the comment above it, in one line and with no history ("fixed in", "bug 12"): `// [SECURITY] a client cannot make the handler read a body past the cap.` The tag says what the guard protects, from this closed list:
 
@@ -365,4 +365,4 @@ A breaking change to the public Go API, the HTTP contract or the event kinds mus
 2. Run `scripts/check.sh` on the modules you touched, and see it pass.
 3. Run `pmo check` and `pmo render --check`, and verify that `project.pmo` and all updated docs (`CHANGELOG.md`, `DESIGNS.md`, `README.md`, `specs/`) are committed together.
 
-<!-- pmo-doc: 0.1.13 -->
+<!-- pmo-doc: 0.2.1 -->

@@ -54,7 +54,7 @@ Empty conversation starter with rotating prompt line, centered floating Composer
 
 **Delivered by** (1):
 
-- ⬜ Composer
+- 🟨 Composer
 
 **Draws** (2):
 
@@ -114,10 +114,10 @@ Centered reading column with streaming Markdown, the model's thoughts and tool c
 
 **Covered by** (4):
 
+- ⬜ Launch a quick isolated Session for a side question
 - 🟨 First start: connect a model and send the first prompt
 - 🟨 Everyday coding: attach files, steer, interrupt, or rewind a Run
 - 🟨 Many tasks at once: organize folders, switch Workspaces, and search history
-- ⬜ Launch a quick isolated Session for a side question
 
 **Leads to** (6):
 
@@ -152,6 +152,10 @@ IME-safe multi-line composer with attachment strip, model/effort selectors, and 
 **Files** (1):
 
 - [composer.html](<prototype/parts/composer.html>) (prototype)
+
+**Delivered by** (1):
+
+- 🟨 Composer
 
 **Draws** (4):
 
@@ -192,6 +196,10 @@ Implemented in `apps/desktop/window/{icons,compact_size,dock,signin,stream,queue
 - [tip-and-notice-icons.html](<prototype/explorations/tip-and-notice-icons.html>) (exploration)
 - [stream-notices.html](<prototype/parts/stream-notices.html>) (prototype)
 
+**Delivered by** (1):
+
+- ⬜ Inspection
+
 **Shaped by** (1):
 
 - Tips and notices use monochrome 16pt stroke icons
@@ -221,6 +229,10 @@ Context menus with single-key shortcuts across rows, messages, queues, tool call
 
 - [context-menus.html](<prototype/menus/context-menus.html>) (prototype)
 
+**Delivered by** (1):
+
+- ⬜ Sessions and search
+
 **Draws** (2):
 
 - ✅ Selection and copy
@@ -246,6 +258,10 @@ Inline popovers for models, efforts, send mode, folder/workspace place picker, a
 
 - [popovers.html](<prototype/menus/popovers.html>) (prototype)
 
+**Delivered by** (1):
+
+- 🟨 Composer
+
 **Draws** (2):
 
 - ✅ Model and provider
@@ -267,6 +283,10 @@ Native macOS menu bar actions including View zoom and conversation navigation.
 **Files** (1):
 
 - [os-menu-bar.html](<prototype/menus/os-menu-bar.html>) (prototype)
+
+**Delivered by** (1):
+
+- ⬜ macOS release checks for v0.1.0
 
 **Used in** (3):
 
@@ -303,9 +323,9 @@ In-flight Run view with pulsing tool call lines, ProgressCard, QueueBar, and liv
 
 **Covered by** (3):
 
+- 🟨 Close or upgrade the window mid-Run and reattach without losing state
 - 🟨 First start: connect a model and send the first prompt
 - 🟨 Everyday coding: attach files, steer, interrupt, or rewind a Run
-- 🟨 Close or upgrade the window mid-Run and reattach without losing state
 
 **Leads to** (3):
 
@@ -439,6 +459,10 @@ State machine for attachment handling, edits/rewinds, forks, and sub-agent navig
 
 - [7-composer-and-sub-agent.html](<prototype/states/7-composer-and-sub-agent.html>) (prototype)
 
+**Delivered by** (1):
+
+- ⬜ Many Sessions and sub-agents
+
 ---
 
 <a id="screen-workbench"></a>
@@ -466,11 +490,11 @@ Three-pane workbench: grouped/pinned Session sidebar, centered conversation stre
 
 **Covered by** (5):
 
-- 🟨 Many tasks at once: organize folders, switch Workspaces, and search history
-- 🟨 Inspect what the model sees: context parts, compactions, cost, cache, and speed
-- 🟨 Connect MCP servers and tweak appearance without restarting active Runs
 - 🟨 Close or upgrade the window mid-Run and reattach without losing state
+- 🟨 Connect MCP servers and tweak appearance without restarting active Runs
 - ⬜ Launch a quick isolated Session for a side question
+- 🟨 Inspect what the model sees: context parts, compactions, cost, cache, and speed
+- 🟨 Many tasks at once: organize folders, switch Workspaces, and search history
 
 **Leads to** (5):
 
@@ -519,6 +543,10 @@ Independent `Speed` card in the right Overview sidebar showing output throughput
 
 - [card-speed.html](<prototype/explorations/card-speed.html>) (exploration)
 
+**Delivered by** (1):
+
+- ⬜ Inspection
+
 **Draws** (2):
 
 - 🟨 Usage and cost
@@ -539,6 +567,10 @@ State machine for local Daemon auto-spawn, SSE reattach, upgrade drain, and idle
 
 - [1-client-daemon.html](<prototype/states/1-client-daemon.html>) (prototype)
 
+**Delivered by** (1):
+
+- ⬜ macOS release checks for v0.1.0
+
 **Covered by** (1):
 
 - 🟨 Close or upgrade the window mid-Run and reattach without losing state
@@ -553,6 +585,10 @@ State machine for Session residency, automatic Set Aside, and lazy disk reload.
 **Files** (1):
 
 - [2-session-lifecycle.html](<prototype/states/2-session-lifecycle.html>) (prototype)
+
+**Delivered by** (1):
+
+- ⬜ macOS release checks for v0.1.0
 
 **Covered by** (1):
 
@@ -630,8 +666,8 @@ App icon and brand mark compared alongside **Calm**'s 5×5 flat geometric gramma
 
 **Covered by** (2):
 
-- 🟨 First start: connect a model and send the first prompt
 - 🟨 Connect MCP servers and tweak appearance without restarting active Runs
+- 🟨 First start: connect a model and send the first prompt
 
 **Leads to** (3):
 
@@ -680,6 +716,10 @@ Pooled MCP server status, per-server context footprint, and hot-swappable toggle
 
 - [s6-settings-mcp.html](<prototype/screens/s6-settings-mcp.html>) (prototype)
 
+**Delivered by** (1):
+
+- ⬜ MCP servers
+
 **Draws** (2):
 
 - 🟨 MCP servers
@@ -719,6 +759,10 @@ Skills settings page deferred post-v0.1.0 with Harness v0.4.+ extension host.
 
 - [s6-settings-skills.html](<prototype/screens/s6-settings-skills.html>) (exploration)
 
+**Delivered by** (1):
+
+- ⬜ Many Sessions and sub-agents
+
 <a id="screen-settings-rules"></a>
 ### 6.5 Settings: Rules (superseded direction)
 
@@ -755,6 +799,10 @@ State machine for zero-restart RCU snapshot swaps applied cleanly on next Run.
 **Files** (1):
 
 - [6-config-reload.html](<prototype/states/6-config-reload.html>) (prototype)
+
+**Delivered by** (1):
+
+- ⬜ MCP servers
 
 **Draws** (1):
 
@@ -813,4 +861,4 @@ Detailed Context Profile view (`S7`, `⇧⌘I`) showing the 5-part window stack 
 - 🟨 [S3 Active Run and queues](#screen-active-run) (inspect)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (open-context)
 
-<!-- pmo-doc: 0.1.12 -->
+<!-- pmo-doc: 0.2.1 -->
