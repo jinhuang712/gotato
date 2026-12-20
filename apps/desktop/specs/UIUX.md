@@ -239,17 +239,23 @@ Delete, Remove, Remove key and Stop use red for both the icon and the label. The
 <a id="desktop-spec-uiux-os-top-menu-bar"></a>
 ### OS Top Menu Bar
 
-The bar below is the one of macOS. On Windows and Linux the menus sit in the window, `Ctrl` takes the place of `⌘`, and a file is shown in its folder rather than in the Finder; the menus there are open.
+The macOS menu bar follows the visible pane and the active Session. The native Edit roles keep the focused field’s undo, selection, clipboard and speech commands. On other desktop platforms a supported accelerator uses Ctrl in place of Command.
 
-| Top Menu | Items (with non-obvious semantics explicit) |
+| Menu | Available commands |
 |---|---|
-| **Gotato** | About Gotato Desktop · Settings… (`⌘,`) · Context Profile (`⇧⌘I`) · Check Updates · **Detach & Quit Window (`⌘Q`)** · **Quit & Drain Daemon (`⌥⌘Q`)** |
-| **File** | New Conversation (`⌘N`) · Quick Session (`⌘K`) · Attach Files… (`⌘O`) · Open Config Folder · Export Conversation (Markdown / JSONL) · Close Window (`⌘W`) |
-| **Edit** | Undo / Redo · Cut / Copy / Paste · Copy as Markdown · Paste as Quoted Context · Find in Conversation (`⌘F`) |
-| **View** | Toggle Left Sidebar (`⌘\`) · Toggle Right Overview (`⌘I`) · Context Profile (`⇧⌘I`) · Search (`⇧⌘F`) · Jump to Bottom (`⌘↓`) · Expand/Collapse All Tool Calls · Actual Size (`⌘0`) · Zoom In (`⌘=`) · Zoom Out (`⌘−`) |
-| **Session** | Rename Title · Fork Session · Queue FollowUp (`⌘↩`) · Interrupt Turn (`⌥.`) · Stop Run (`Esc` / `⌘.`) · Compact Context Now (when idle) · Navigate to Parent (`⌘[`) |
-| **Window** | Minimize · Zoom · Bring All to Front |
-| **Help** | Keyboard Shortcuts (`⌘/`) · Open Daemon Diagnostics / Store Logs · Report Issue |
+| **Gotato** | Standard application menu. Quitting the window leaves the Daemon running. |
+| **File** | New Conversation (`⌘N`) · Attach Files… (`⌘O`) · Export Conversation as Markdown… · Settings… (`⌘,`) |
+| **Edit** | Native editing commands · Copy Conversation as Markdown · Paste as Quoted Context · Find in Conversation (`⌘F`) |
+| **View** | Toggle Sidebar (`⌘\`) · Toggle Overview (`⌘I`) · Context (`⇧⌘I`) · Search (`⇧⌘F`) · Jump to Bottom (`⌘↓`) · Expand All Tool Calls · Collapse All Tool Calls · Actual Size (`⌘0`) · Zoom In (`⌘+`) · Zoom Out (`⌘−`) |
+| **Session** | Rename Title · Fork Session · Stop Run (`⌘.`) · Compact Context Now |
+| **Window** | Standard window commands |
+| **Help** | Keyboard Shortcuts (`⌘/`) opens Settings → Keymap. Open Daemon Logs opens the log folder from Settings → About once the Daemon reports its data folder. |
+
+Fork and compaction require an idle conversation. Stop acts on the running conversation. Escape keeps its existing priority for closing panels and canceling edits. A queued menu click cannot follow a switch to another conversation.
+
+Copy and export take the displayed version of the conversation. Quoted paste inserts a plain Markdown block in the draft at the caret, replaces a selection as one undoable edit and waits for active input method composition to finish. It never sends the draft. Expanding tool calls opens their enclosing work. Collapsing closes only their outputs. Neither command changes the detail preference.
+
+Other proposals include a quick Session (`⌘K`), opening the configuration folder, JSONL export, Close Window (`⌘W`), navigating to a parent (`⌘[`), checking updates, reporting an issue and quitting while draining the Daemon (`⌥⌘Q`). The composer handles FollowUp (`⌘↩`) and Interrupt (`⌥.`).
 
 <a id="desktop-spec-uiux-inline-popover"></a>
 ### Inline Popover & Dropdown Menus (6)

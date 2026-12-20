@@ -14,7 +14,7 @@ UI and UX
 │   ├── 🟨 2.2 Stream notices — Inline thinking lines, cut-off reply notices, asynchronous pills, compaction dividers, and terminal run notices.  [part-stream-notices]
 │   ├── 🟨 2.3 Right-click menus — Single-key actions on rows, messages, tool calls, queues, compactions, cards and settings. Replies open Usage. Compactions link to their token counts.  [menu-context-menus]
 │   ├── ✅ 2.4 Inline popovers — Inline popovers for the conversation header, models, efforts, send mode, folder and workspace picker, and card details.  [menu-popovers]
-│   └── 🟨 2.5 OS menu bar — Native macOS menu bar actions including View zoom and conversation navigation.  [menu-os-menu-bar]
+│   └── 🟨 2.5 OS menu bar — Native File, Edit, View, Session and Help commands follow the visible conversation and its Run. The macOS menu itself awaits the release check.  [menu-os-menu-bar]
 ├── 🟨 3 S3 Active Run and queues — In-flight Run view with pulsing tool call lines, ProgressCard, QueueBar, and live interruption controls.  [screen-active-run]
 │   ├── 🟨 3.1 ToolCallLine and output drawer — Tool calls unfold to show their output. Their menu toggles the fold and copies input and available output. The viewer for the rest of a long result follows v0.1.0.  [part-tool-call-card]
 │   ├── 🟨 3.2 ProgressCard — A progress checklist over the composer or in Overview. The menu copies every step as Markdown.  [part-progress-view]
@@ -307,7 +307,11 @@ The conversation header follows the [selected menu design](prototype/exploration
 
 `menu-os-menu-bar` · 🟨 building · P2 · menu
 
-Native macOS menu bar actions including View zoom and conversation navigation.
+Native File, Edit, View, Session and Help commands follow the visible conversation and its Run. The macOS menu itself awaits the release check.
+
+The [native menu bar](specs/UIUX.md#desktop-spec-uiux-os-top-menu-bar) reuses the conversation's existing actions. Check the keyboard equivalents in the actual macOS menu during the release pass, including while the composer has marked text.
+
+**Proof**: TestMenuBarSession, TestMenuBarRunning, TestMenuBarDoesNotRetargetAClick, TestMenuBarQuoteWhileComposing, TestMenuBarQuoteAndFind, TestMenuBarToolFolds, TestMenuBarJump, TestMenuBarNativeShortcuts and TestMenuBarHelpAndExport passed offscreen on 2026-12-20. Real AppKit routing remains a release check.
 
 **Files** (1):
 

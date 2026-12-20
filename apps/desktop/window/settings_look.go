@@ -35,6 +35,7 @@ var shortcutGroups = [][]shortcut{
 	},
 	{
 		{"Stop, close a panel, or leave Settings", []string{"esc"}},
+		{"Stop Run", []string{"⌘", "."}},
 		{"New conversation", []string{"⌘", "N"}},
 		{"Attach files", []string{"⌘", "O"}},
 		{"Sidebar", []string{"⌘", "\\"}},
@@ -47,6 +48,7 @@ var shortcutGroups = [][]shortcut{
 		{"Actual size", []string{"⌘", "0"}},
 		{"Jump to the end", []string{"⌘", "↓"}},
 		{"Settings", []string{"⌘", ","}},
+		{"Keyboard Shortcuts", []string{"⌘", "/"}},
 	},
 }
 

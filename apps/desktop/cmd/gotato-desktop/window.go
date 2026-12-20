@@ -61,13 +61,15 @@ func runWindow() error {
 	}
 	app := window.New(cfg)
 	defer app.Close()
-	mygo.App.SetMenu(menu(app, &win))
 	mygo.App.WhenReady(func() {
 		win = mygo.NewWindow(mygo.WindowOptions{
 			Title: "Gotato", Width: windowWidth, Height: windowHeight,
 			MinWidth: windowMinWidth, MinHeight: windowMinHeight,
 			TitleBarStyle: mygo.TitleBarHiddenInset,
-			Content:       ui.View(app.View),
+			Content: ui.View(func() {
+				app.View()
+				mygo.App.SetMenu(mygo.NewMenu(app.MenuBar()))
+			}),
 		})
 		app.Start()
 	})
@@ -158,32 +160,4 @@ func start(name string, args ...string) {
 		return
 	}
 	go func() { _ = cmd.Wait() }()
-}
-
-// menu is the app's menu bar. Each item acts on the window's own thread.
-func menu(app *window.App, win **mygo.Window) *mygo.Menu {
-	act := func(fn func()) func(*mygo.MenuItem, *mygo.Window) {
-		return func(*mygo.MenuItem, *mygo.Window) { (*win).Update(fn) }
-	}
-	return mygo.NewMenu([]*mygo.MenuItem{
-		{Role: mygo.RoleAppMenu},
-		{Label: "File", Submenu: []*mygo.MenuItem{
-			{Label: "New Conversation", Accelerator: "CmdOrCtrl+N", Click: act(app.NewConversation)},
-			{Label: "Attach Files…", Accelerator: "CmdOrCtrl+O", Click: act(app.AttachFiles)},
-			mygo.Separator(),
-			{Label: "Settings…", Accelerator: "CmdOrCtrl+,", Click: act(app.ToggleSettings)},
-		}},
-		{Role: mygo.RoleEditMenu},
-		{Label: "View", Submenu: []*mygo.MenuItem{
-			{Label: "Toggle Sidebar", Accelerator: "CmdOrCtrl+\\", Click: act(app.ToggleSidebar)},
-			{Label: "Toggle Overview", Accelerator: "CmdOrCtrl+I", Click: act(app.ToggleOverview)},
-			{Label: "Context", Accelerator: "CmdOrCtrl+Shift+I", Click: act(app.ToggleContext)},
-			{Label: "Search", Accelerator: "CmdOrCtrl+Shift+F", Click: act(app.OpenSearch)},
-			mygo.Separator(),
-			{Label: "Actual Size", Accelerator: "CmdOrCtrl+0", Click: act(app.ActualSize)},
-			{Label: "Zoom In", Accelerator: "CmdOrCtrl+Plus", Click: act(app.ZoomIn)},
-			{Label: "Zoom Out", Accelerator: "CmdOrCtrl+-", Click: act(app.ZoomOut)},
-		}},
-		{Role: mygo.RoleWindowMenu},
-	})
 }

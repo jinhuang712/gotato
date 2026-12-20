@@ -38,7 +38,7 @@ The immediate focus is **missing Desktop interactions**. Find highlights matches
 
 | Area | Work that can proceed now | What the release needs |
 |---|---|---|
-| [Desktop](apps/desktop/README.md) | Connect the remaining macOS menu bar actions to the window. Resolve storage and message locations for the remaining conversation shortcuts. | The maintainer checks input, clipboard, menus and motion on an unlocked Mac. |
+| [Desktop](apps/desktop/README.md) | Resolve the local storage location and covered message range needed by the remaining conversation shortcuts. | The maintainer checks input, clipboard, menus and motion on an unlocked Mac. |
 | [Harness](docs/harness/README.md) | Exercise shared MCP connections during a configuration change. | A Run keeps its tools through a reload. The next Run sees the change. Try a separately installed server. |
 | [Runtime](docs/runtime/README.md) | Review the offline crash replay and 2,000-Turn results. | A recovered Session continues from the saved Record. A live check measures what a Recap retained. |
 | [Models](docs/models/specs/model.md) | Check response phases, Chat Completions and Gemini as each endpoint becomes available. | Capture a streamed reply and tool replay on a funded Gemini endpoint, and verify phase labels on Responses. |

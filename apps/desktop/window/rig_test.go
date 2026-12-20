@@ -269,11 +269,16 @@ func newRigListing(t *testing.T, listed []contract.SessionInfo) *rig {
 // Sessions and the named Workspaces given, and waits for both lists.
 func newRigSpaces(t *testing.T, listed []contract.SessionInfo, spaces []contract.WorkspaceInfo) *rig {
 	t.Helper()
+	return newRigView(t, listed, spaces, (*App).View)
+}
+
+func newRigView(t *testing.T, listed []contract.SessionInfo, spaces []contract.WorkspaceInfo, view func(*App)) *rig {
+	t.Helper()
 	r := &rig{t: t, daemon: &fakeDaemon{keySet: true, events: make(chan core.Event, 64), listed: listed}, posts: make(chan func(), 256)}
 	r.daemon.spaces.list = spaces
 	r.app = New(Config{Backend: r.daemon, Post: func(fn func()) { r.posts <- fn }, Home: "/Users/sam"})
 	t.Cleanup(r.app.Close)
-	r.tt = ui.NewTesterWith(r.app.View, rigWidth, rigHeight, ui.TesterOptions{Dark: true})
+	r.tt = ui.NewTesterWith(func() { view(r.app) }, rigWidth, rigHeight, ui.TesterOptions{Dark: true})
 	r.app.Start()
 	// The list is nil until it arrives: one that came later, also an empty
 	// one, would replace what a test set.
