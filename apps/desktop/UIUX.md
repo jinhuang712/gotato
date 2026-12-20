@@ -506,8 +506,19 @@ On 2026-12-20 the maintainer kept the Overview card read-only and moved recovery
 | Failure detail | Give the first failed server priority when one needs attention. Keep Retry in Settings. |
 | Agent setup | Offer setup in Settings. Hide the card when there are no servers. |
 
-**Files** (4):
+On 2026-12-20 the maintainer chose B in the [MCP card size comparison](prototype/explorations/mcp-cards.html#B) and asked to refine the spacing. Use one alignment for the heading and the rows in both large cards. Allow long server names to shorten in the middle.
 
+| Large MCP card | Verdict |
+| --- | --- |
+| A, status icons before names | Leaves more room for names but relies on icon recognition alone. |
+| B, separate status column | Chosen. Pair each state with its SVG and a word. Keep enabled tool counts on a common right edge and give the status column more space above the composer. |
+| C, glyphs on the right | Mixes counts and states in one column, making rows harder to compare. |
+
+**Proof**: MCP only, 2026-12-20. TestMCPCardColumnAlignment checked both large placements. Five sizes rendered offscreen in light and dark with normal, failed and long-name examples.
+
+**Files** (5):
+
+- [mcp-cards.html](<prototype/explorations/mcp-cards.html>) (exploration)
 - [mcp-flat.html](<prototype/explorations/mcp-flat.html>) (exploration)
 - [mcp-servers.html](<prototype/explorations/mcp-servers.html>) (exploration)
 - [s4-workbench.html](<prototype/screens/s4-workbench.html>) (prototype)

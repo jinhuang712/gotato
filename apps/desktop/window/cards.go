@@ -426,6 +426,11 @@ func (a *App) cardTitle(title string, fact func() string, ink s.Color) {
 // caller, as thousands does.
 func (a *App) cardFigure(title, figure, of string, ink s.Color) {
 	a.cardTitle(title, func() string { return "" }, a.look.muted)
+	a.cardNumber(figure, of, ink)
+}
+
+// cardNumber draws the figure band beneath a small card heading.
+func (a *App) cardNumber(figure, of string, ink s.Color) {
 	figureStyle := s.Of(s.FontSize(sizeCardFigure), s.FontWeight(s.Weight(weightMedium)), s.LetterSpacing(trackFigure), s.FontFeatures("tnum"))
 	if !figureFits(figure, of, figureStyle) {
 		of = ""

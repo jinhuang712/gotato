@@ -1,10 +1,21 @@
 package window
 
 import (
+	"math"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
+
+func TestMCPCardIcons(t *testing.T) {
+	for name, mark := range map[string]*ui.SVG{"tools": mcpToolsIcon, "off": mcpOffIcon} {
+		if unsupported := mark.Unsupported(); len(unsupported) > 0 {
+			t.Errorf("%s icon uses unsupported SVG features: %v", name, unsupported)
+		}
+	}
+}
 
 func TestMCPOverviewOpensSettingsWithoutRetry(t *testing.T) {
 	r := newRig(t)
@@ -17,7 +28,7 @@ func TestMCPOverviewOpensSettingsWithoutRetry(t *testing.T) {
 	r.daemon.mcp.list = mcpSample()
 	r.daemon.mcp.mu.Unlock()
 	r.app.noticed(contract.Notice{Kind: contract.NoticeMCPServers})
-	r.until("the shared server status", func() bool { return r.shows("1 connected") && r.shows("tracker · Failed") })
+	r.until("the shared server status", func() bool { return r.shows("1/3 connected") && r.shows("tracker · Failed") })
 	if r.shows("Retry") {
 		t.Fatal("Overview offers Retry")
 	}
@@ -33,17 +44,66 @@ func TestMCPCardTracksEnabledToolsAndResizes(t *testing.T) {
 	list.Servers = list.Servers[:2]
 	r.app.mcp.list.Set(list)
 	settle(r.tt)
-	if !r.shows("2 tools enabled") || !r.shows("1 connected") {
+	if !r.shows("2 tools enabled") || !r.shows("1/2 connected") {
 		t.Fatalf("wrong totals: %q", r.tt.Texts())
 	}
 	for _, test := range []struct{ place, size, want string }{
-		{placeSidebar, cardLarge, "github"}, {placeSidebar, cardSmall, "Connected"}, {placeComposer, cardSmall, "MCP · 1 connected"},
+		{placeSidebar, cardLarge, "github"}, {placeSidebar, cardSmall, "2 tools"}, {placeComposer, cardSmall, "1/2"},
 	} {
 		r.app.setCard(CardPref{cardMCP, test.place, test.size})
 		settle(r.tt)
 		if !r.shows(test.want) {
 			t.Errorf("%v missing %q in %q", test, test.want, r.tt.Texts())
 		}
+	}
+}
+
+// A wide server name, the four states and different digit widths all
+// share the same columns in the sidebar and above the composer.
+func TestMCPCardColumnAlignment(t *testing.T) {
+	for _, place := range cardPlaces {
+		t.Run(place, func(t *testing.T) {
+			r := newCardRig(t)
+			// Only the MCP card should have a Tools column in this fixture.
+			r.put(placeSidebar, cardSmall)
+			list := mcpPictured()
+			list.Servers[0].Name = "production-observability-tools"
+			list.Servers[0].Tools = make([]contract.MCPTool, 128)
+			list.Servers = append(list.Servers,
+				contract.MCPServerInfo{Name: "vault", State: contract.MCPStateConnected, Tools: make([]contract.MCPTool, 12)},
+				contract.MCPServerInfo{Name: "calendar", State: contract.MCPStateIdle})
+			r.app.mcp.list.Set(list)
+			r.app.setCard(CardPref{cardMCP, place, cardLarge})
+			settle(r.tt)
+			title, state, tools := r.mustFind("MCP servers"), r.mustFind("3/6"), r.mustFind("Tools")
+			for _, text := range []string{"Connected", "Off", "Failed", "Idle"} {
+				if r.mustFind(text).X != state.X {
+					t.Errorf("%q is outside the state column", text)
+				}
+			}
+			right := func(box ui.Rect) float32 { return box.X + box.W }
+			for _, row := range []struct{ name, count string }{
+				{list.Servers[0].Name, "128"}, {"figma", "3"}, {"vault", "12"},
+			} {
+				name, count := r.mustFind(row.name), r.mustFind(row.count)
+				sameLine := math.Abs(float64(name.Center().Y-count.Center().Y)) <= 1
+				if !sameLine || name.X != title.X || right(name) >= state.X || right(count) != right(tools) {
+					t.Errorf("misaligned server %v and tool count %v, header %v %v %v", name, count, title, state, tools)
+				}
+			}
+		})
+	}
+}
+
+func TestMCPSmallCardCountsFailures(t *testing.T) {
+	r := newCardRig(t)
+	list := mcpSample()
+	list.Servers = append(list.Servers, contract.MCPServerInfo{Name: "vault", State: contract.MCPStateFailed})
+	r.app.mcp.list.Set(list)
+	r.app.setCard(CardPref{cardMCP, placeSidebar, cardSmall})
+	settle(r.tt)
+	if !r.shows("2 failed") {
+		t.Fatalf("failed connections are hidden: %q", r.tt.Texts())
 	}
 }
 

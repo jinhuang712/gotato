@@ -168,7 +168,7 @@ Toggleable via `⌘I` or the header button. Shows live ledger for active Session
 - **Context (`F5.1`–`F5.3`):** the `ContextCard`, the `CostCard`, the `CacheCard` and the `SpeedCard`, each with `Open Context` (`S7`) in its details.
 - **Changed files:** the `FilesCard`. A view of what changed in a file is not built.
 - **Files, extensions and sources:** the three `UsedCard`s.
-- **MCP servers.** Hide the card until a server is configured. Show the number connected and how many tools are enabled. A failed connection takes the second line in place of the tool count. Small keeps the count and large lists each server. Clicking the card opens Settings → MCP servers, where the person can retry or change a connection.
+- **MCP servers.** Hide the card until a server is configured. Show connected and configured counts together. Small and the composer line pair them with an enabled tool count or, on failure, an alert icon and failure count. Medium names the first failure in place of the tool total. Large places the server name, a status icon and word, and the right-aligned enabled tool count in three columns. A dash marks a server without a live connection. The header and rows share column widths, with 6 pt after the heading and 24 pt per server. A long name shortens in the middle and is available in full on hover. Clicking the card opens Settings → MCP servers, where the person can retry or change a connection.
 - **Sub-agents:** Child `core.Session`s linked via `Session.Metadata` (`DESIGNS.md → 7`), showing title, objective activity dot, cost, and click-to-open with `SubAgentBreadcrumb`.
 - **Background tasks:** the `TasksCard`.
 

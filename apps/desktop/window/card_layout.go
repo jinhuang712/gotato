@@ -180,7 +180,7 @@ func (a *App) lineWidth(name string) float32 {
 	case cardChanged:
 		return a.filesLine()
 	case cardMCP:
-		return textWidth(mcpSummaryOf(a.mcp.list.Get()).line(), sizeCaption)
+		return a.mcpLineWidth()
 	case cardTasks:
 		return a.tasksLine()
 	case cardCost:
