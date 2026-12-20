@@ -90,23 +90,32 @@ func TestContextPreviewToolDefinitions(t *testing.T) {
 }
 
 func TestContextPreviewWaitsForTheRunToFinish(t *testing.T) {
-	r, cv := openMessageInspection(t)
-	r.inspectionReply(models.ModelRequest{SystemInstructions: "Earlier instructions"}, nil)
-	r.clickMessageControl(messagesTitle)
-	r.until("the first preview", func() bool { return r.shows("Earlier instructions") })
-	header := func() core.Header {
-		return core.Header{SessionID: "s1", RunID: "run-1", Number: cv.live.Peek().Head() + 1}
-	}
-	r.feed(core.RunStarted{Header: header()})
-	r.feed(core.TurnStarted{Header: header()})
-	if r.shows("Earlier instructions") || !r.shows("when the task finishes") {
-		t.Fatalf("active preview: %q", r.tt.Texts())
-	}
-	r.inspectionReply(models.ModelRequest{SystemInstructions: "Updated instructions"}, nil)
-	r.feed(core.RunEnded{Header: header(), Status: core.RunStatusCompleted})
-	r.until("the updated preview", func() bool { return r.shows("Updated instructions") })
-	if n := r.inspections(); n != 2 {
-		t.Fatalf("got %d inspections, want one before and one after the Run", n)
+	for _, mode := range []string{"live", "replay"} {
+		t.Run(mode, func(t *testing.T) {
+			r, cv := openMessageInspection(t)
+			r.inspectionReply(models.ModelRequest{SystemInstructions: "Earlier instructions"}, nil)
+			r.clickMessageControl(messagesTitle)
+			r.until("the first preview", func() bool { return r.shows("Earlier instructions") })
+			header := func() core.Header {
+				return core.Header{SessionID: "s1", RunID: "run-1", Number: cv.live.Peek().Head() + 1}
+			}
+			start := core.RunStarted{Header: header()}
+			if mode == "replay" {
+				cv.drain(&feed{anew: true, inbox: []core.Event{start}})
+			} else {
+				r.feed(start)
+			}
+			r.feed(core.TurnStarted{Header: header()})
+			if r.shows("Earlier instructions") || !r.shows("when the task finishes") {
+				t.Fatalf("active preview: %q", r.tt.Texts())
+			}
+			r.inspectionReply(models.ModelRequest{SystemInstructions: "Updated instructions"}, nil)
+			r.feed(core.RunEnded{Header: header(), Status: core.RunStatusCompleted})
+			r.until("the updated preview", func() bool { return r.shows("Updated instructions") })
+			if n := r.inspections(); n != 2 {
+				t.Fatalf("got %d inspections, want one before and one after the Run", n)
+			}
+		})
 	}
 }
 

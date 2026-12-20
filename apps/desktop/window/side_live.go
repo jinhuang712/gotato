@@ -206,7 +206,7 @@ func (a *App) listedRunning(id string) bool {
 func (cv *conversation) release() {
 	cv.stop()
 	cv.feed, cv.list, cv.theme, cv.stands.list = nil, nil, nil, nil
-	cv.resetHistory()
+	cv.live.Set(cv.freshTimeline())
 }
 
 // unfollowed takes the error that ended the follow of a conversation. The open

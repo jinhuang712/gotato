@@ -229,12 +229,12 @@ func (f *feed) take() (events []core.Event, anew, ok bool) {
 	return events, anew, true
 }
 
-// resetHistory releases the old timeline together with the preview that
-// holds it and any reply counts waiting for a matching turn.
-func (cv *conversation) resetHistory() {
+// freshTimeline drops the preview and reply counts tied to the old history.
+// The caller publishes the new timeline once any replay is complete.
+func (cv *conversation) freshTimeline() *timeline.State {
 	cv.replyOutput = replyOutput{}
 	cv.contextMessages = nil
-	cv.live.Set(timeline.New())
+	return timeline.New()
 }
 
 // drain folds what the feed holds into the state, on the UI thread, and
@@ -244,19 +244,23 @@ func (cv *conversation) drain(f *feed) {
 	if !ok {
 		return
 	}
-	if anew {
-		cv.resetHistory()
-	}
 	state, ran := cv.live.Peek(), false
+	if anew {
+		state = cv.freshTimeline()
+	}
 	for _, e := range events {
 		cv.applyEvent(state, e)
 		ran = ran || !anew && e.Kind() == core.EventKindRunStarted
+	}
+	// [CONCURRENCY] Publishing an empty timeline first would trigger a preview during an active Run.
+	if anew {
+		cv.live.Set(state)
 	}
 	if ran || state.Run().Running {
 		// The conversation goes on as it stands, wherever its message was sent.
 		cv.version.Set("")
 	}
-	if len(events) > 0 {
+	if !anew && len(events) > 0 {
 		cv.live.Notify()
 	}
 	cv.read.Set(true)
