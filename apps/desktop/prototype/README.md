@@ -51,7 +51,7 @@ Each table lists the pages of one folder. A page is one of two kinds: a `wirefra
 | [screens/s6-settings-models.html](screens/s6-settings-models.html) | S6 Settings: Models & Providers | Default model, endpoint, key source, quick list, price | `CP11` | direction |
 | [screens/s6-settings-rules.html](screens/s6-settings-rules.html) | S6 Settings: Rules & Instructions | The Global, Workspace and Folder layers | `CP11` | direction |
 | [screens/s6-settings-skills.html](screens/s6-settings-skills.html) | S6 Settings: Skills | Skills by layer, with summary and body size | `CP11` | direction |
-| [screens/s6-settings-mcp.html](screens/s6-settings-mcp.html) | S6 Settings: MCP Servers & Resources | Pooled servers, their status and who reads them | `CP11` | direction |
+| [screens/s6-settings-mcp.html](screens/s6-settings-mcp.html) | S6 Settings: MCP Servers & Resources | Pooled servers and [three layouts for retry and agent help](explorations/mcp-servers.html) | `CP11` | direction |
 | [screens/s6-settings-daemon.html](screens/s6-settings-daemon.html) | S6 Settings: Daemon & Storage | The Daemon, its store and its leases | `CP11` | direction |
 | [screens/s6-settings-appearance.html](screens/s6-settings-appearance.html) | S6 Settings: Appearance & Shortcuts | Theme, sizes and the 17 shortcuts | `CP11, CP12` | direction |
 | [screens/s7-context-profile.html](screens/s7-context-profile.html) | S7 Context Profile | What the next request holds and what it costs | `CP10` | direction |

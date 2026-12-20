@@ -498,13 +498,18 @@ State machine for attachment handling, edits/rewinds, forks, and sub-agent navig
 
 Three-pane workbench: grouped/pinned Session sidebar, centered conversation stream, and draggable Overview cards.
 
-**Files** (1):
+**Files** (2):
 
+- [mcp-servers.html](<prototype/explorations/mcp-servers.html>) (exploration)
 - [s4-workbench.html](<prototype/screens/s4-workbench.html>) (prototype)
 
 **Delivered by** (1):
 
 - ⬜ Sessions and search
+
+**Shaped by** (1):
+
+- Keep MCP recovery in Settings
 
 **Draws** (5):
 
@@ -738,8 +743,9 @@ Providers and models page with catalog discovery, API key/sign-in setup, compact
 
 Pooled MCP server status, per-server context footprint, and hot-swappable toggles.
 
-**Files** (1):
+**Files** (2):
 
+- [mcp-servers.html](<prototype/explorations/mcp-servers.html>) (exploration)
 - [s6-settings-mcp.html](<prototype/screens/s6-settings-mcp.html>) (prototype)
 
 **Delivered by** (1):
@@ -749,6 +755,10 @@ Pooled MCP server status, per-server context footprint, and hot-swappable toggle
 **Blocks** (1):
 
 - 🟨 Connect MCP servers and tweak appearance without restarting active Runs
+
+**Shaped by** (1):
+
+- Keep MCP recovery in Settings
 
 **Draws** (2):
 

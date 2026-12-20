@@ -168,7 +168,7 @@ Toggleable via `⌘I` or the header button. Shows live ledger for active Session
 - **Context (`F5.1`–`F5.3`):** the `ContextCard`, the `CostCard`, the `CacheCard` and the `SpeedCard`, each with `Open Context` (`S7`) in its details.
 - **Changed files:** the `FilesCard`. A view of what changed in a file is not built.
 - **Files, extensions and sources:** the three `UsedCard`s.
-- **MCP servers (`F3.5`):** Pooled server dots (`connected`/`draining`/`error`) + active tool count + RCU ref state.
+- **MCP servers (planned).** Show shared connection status, with failures distinct from servers that are off or have not started. Clicking the card opens Settings → MCP servers. Keep Retry and maintenance actions on that page.
 - **Sub-agents:** Child `core.Session`s linked via `Session.Metadata` (`DESIGNS.md → 7`), showing title, objective activity dot, cost, and click-to-open with `SubAgentBreadcrumb`.
 - **Background tasks:** the `TasksCard`.
 
@@ -272,7 +272,7 @@ The bar below is the one of macOS. On Windows and Linux the menus sit in the win
 | **6. `CompactionDivider`** | Open in `Context Profile` · View Covered Message Range · Copy Recap |
 | **7. `ProgressCard`** | What every card has (9) · Copy Summary Checklist · Jump to Active Sub-agent |
 | **8. `ComposerInput`** | The system's own menu of a text field: Cut · Copy · Paste, which takes files and images too (`F1.3.3`) |
-| **9. `OverviewSidebar`** | **A card:** Small, Medium (in the sidebar), Large · Move over the composer / Move to the sidebar · **Files / Changed:** Copy Path, View Diff, Reveal in Finder, Quote into Composer · **Extensions:** Copy name · **Sources:** Open in browser, Copy address; for a search, Copy · **MCP:** View Tools/Resources, Reconnect · **Sub-agents:** Open Session, Interrupt, Stop · **Background tasks:** Open log, Copy command, Stop, then what the card has |
+| **9. `OverviewSidebar`** | **A card:** Small, Medium (in the sidebar), Large · Move over the composer / Move to the sidebar · **Files / Changed:** Copy Path, View Diff, Reveal in Finder, Quote into Composer · **Extensions:** Copy name · **Sources:** Open in browser, Copy address; for a search, Copy · **MCP servers:** Open MCP settings · **Sub-agents:** Open Session, Interrupt, Stop · **Background tasks:** Open log, Copy command, Stop, then what the card has |
 
 <a id="desktop-spec-uiux-state-machines-and"></a>
 ## State Machines and Transitions

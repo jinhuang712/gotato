@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Gotato · MCP 服务与设置</title>
+<style>
+*{box-sizing:border-box}body,h1,h2,p{margin:0}
+:root{--desk:#f6f6f5;--bg:#fff;--float:#fff;--ink:#1a1a1b;--second:#666669;--quiet:#77777a;--dim:#8a8a8d;--line:#1a1a1b1f;--fill:#1a1a1b0c;--hover:#1a1a1b14;--bad:#a34a4f;--good:#4b7041;--blue:#4b6889;--shadow:0 16px 36px #13131716,0 2px 8px #13131709}
+:root.dark{--desk:#151516;--bg:#1e1e1f;--float:#2a2a2c;--ink:#ededed;--second:#aaaab0;--quiet:#a5a5ab;--dim:#939397;--line:#ffffff23;--fill:#ffffff10;--hover:#ffffff19;--bad:#dc8d92;--good:#9cbf93;--blue:#96b4d9;--shadow:0 16px 40px #0006,0 0 0 1px #ffffff18 inset}
+body{font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:var(--ink);background:var(--desk);-webkit-font-smoothing:antialiased}
+main{max-width:1056px;margin:0 auto;padding:23px 30px 28px}
+.brand,header,nav,.line,.row,.head,.buttons,.switch,.tiles,button,.links{display:flex;align-items:center}
+header,nav,.line,.head{justify-content:space-between}
+.brand{gap:8px;font-size:13px;letter-spacing:.1px;font-weight:540;color:var(--second)}
+.brand b{font-weight:650;color:var(--ink)}.brand span{opacity:.5}
+svg{width:15px;height:15px;display:block;flex:none}
+h1{font-size:27px;font-weight:620;line-height:1.35;letter-spacing:-.4px;margin:12px 0 5px}p{color:var(--second)}nav{margin:17px 0 19px;flex-wrap:wrap;gap:14px}
+button{appearance:none;background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:0;border-radius:6px;justify-content:center;gap:6px;white-space:nowrap}
+button:hover,.entry:hover{background:var(--hover)}button:focus-visible,.entry:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.switch{padding:3px;background:var(--fill);border-radius:9px;gap:1px;color:var(--second)}
+.switch button{font-size:13px;line-height:26px;padding:0 11px}
+.switch [aria-pressed=true]{background:var(--float);color:var(--ink);box-shadow:0 1px 3px #0001;font-weight:520}
+.rec{font-size:12px;color:var(--good);font-weight:520}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.card>.line{font-weight:540;line-height:16px;gap:8px}.card .line>span{font-weight:420;color:var(--second)}
+.label{color:var(--second);font-size:12px;line-height:16px}.num{font-size:26px;font-weight:510;line-height:34px;letter-spacing:-.7px}
+.num small{line-height:1;font-size:13px;letter-spacing:0;color:var(--second);font-weight:400}.tiles{gap:8px;align-items:stretch}
+.tiles>.card{width:calc(50% - 4px);height:88px;display:flex;flex-direction:column;justify-content:space-between}
+.bar{display:flex;height:6px;gap:1px;border-radius:2px;overflow:hidden;margin-top:11px;background:var(--fill)}
+.bar i{width:var(--w);background:var(--c)}
+.row{gap:7px;height:23px;line-height:16px;min-width:0}
+.row .name,.name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .name{flex:1}.list{margin-top:8px}.row small,.muted,.count{color:var(--second);font-size:12px;white-space:nowrap}
+small{font-size:12px}.red,.card .red,.line .red,.row .red{color:var(--bad)}.green{color:var(--good)}.muted{color:var(--dim)}
+.entry{position:relative;cursor:pointer;outline-offset:1px;transition:background .16s}
+.entry:hover{background:var(--fill)}.entry .line>span{font-size:12px}
+
+main{max-width:1152px;margin:auto}
+nav{margin:19px 0 15px}
+.brand .rec{opacity:1;color:var(--good)}
+.demo{background:var(--bg);border:1px solid var(--line);box-shadow:0 6px 30px #12121805;border-radius:16px;overflow:hidden;position:relative;font-size:13px;min-height:478px;font-variant-numeric:tabular-nums}
+.demo svg{width:16px;height:16px}
+.split{display:grid;grid-template-columns:218px 1fr;min-height:498px}
+.side{border-right:1px solid var(--line);padding:39px 8px 18px}
+.side div,.side button{line-height:30px;padding:0 10px;display:flex;align-items:center;gap:9px;border-radius:8px;width:100%;justify-content:flex-start;color:var(--second)}
+.side .here{color:var(--ink);background:var(--hover)}
+.side button{margin-bottom:14px;font-weight:550;color:var(--ink)}
+.side svg{width:15px;height:15px}
+.body{width:100%;max-width:740px;margin:0 auto;padding:50px 40px 40px;min-width:0}
+.title{margin-bottom:19px;gap:8px}
+h2{font-size:20px;font-weight:600;letter-spacing:-.45px}
+.soft{padding:6px 10px;font-size:13px;color:var(--second)}
+.solid,.action,.do{background:var(--ink);color:var(--bg);font-weight:500;padding:7px 12px;border-radius:8px}
+.solid:hover{background:var(--ink);color:var(--bg);opacity:.83}
+.do,.action{background:var(--hover);color:var(--ink);padding:5px 11px;border-radius:7px}
+.do:hover,.action:hover{background:var(--line)}
+.tile{border-radius:14px;background:var(--fill);padding:4px 0}
+.srv{display:flex;align-items:center;gap:13px;min-height:46px;padding:7px 16px}
+.srv>.mainline{flex:1;gap:10px;justify-content:flex-start;min-width:0}
+.mainline:hover{background:transparent}.mainline:hover .id{text-decoration:underline;text-underline-offset:3px}
+.ind{display:flex;align-items:center;gap:8px}.id{font-weight:510;min-width:0;text-overflow:ellipsis;overflow:hidden;text-align:left}
+.mainline small{margin-left:auto;font-weight:400;font-size:12px}
+.muted{color:var(--second)}.quiet{color:var(--quiet)}
+.srv svg,.slim svg{width:14px;height:14px}
+.toggle{width:30px;height:18px;flex:none;border-radius:14px;background:var(--line);padding:2px;justify-content:flex-start}
+.toggle::after{content:"";width:14px;height:14px;background:#fff;border-radius:50%;box-shadow:0 1px 2px #0002}
+.toggle[aria-checked=true]{background:var(--ink);justify-content:flex-end}.toggle[aria-checked=true]::after{background:var(--bg)}
+.toggle:hover{box-shadow:0 0 0 3px var(--line);background:var(--line)}
+.group{margin:0 0 17px}
+.rowtitle{font-weight:570;font-size:13px;margin:0 0 9px;color:var(--second)}
+.problem{padding:14px 16px}
+.problem .srv{padding:0;min-height:24px}
+.problem .cause{margin:4px 0 10px 25px;color:var(--second)}
+.problem .buttons{gap:8px;margin-left:25px}
+.alert,.alert .id{color:var(--bad)}
+.dots{min-width:24px;height:25px;color:var(--second)}
+.rest{padding:0 16px 10px 40px;line-height:1.6}
+.rest summary{cursor:pointer;margin:7px 0 2px;color:var(--second)}
+.rest small{font-size:12px}
+.rest .tool{display:flex;justify-content:space-between;align-items:center;min-height:25px}
+.rest code{font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+input[type=checkbox]{accent-color:var(--ink)}
+.section-help{margin:15px 0 0;color:var(--second);display:flex;justify-content:flex-start;gap:5px;padding:5px 0}
+.ind{margin-left:auto}.hint{font-size:12px;color:var(--quiet);margin:10px 0}
+.ghost{padding:8px 9px;color:var(--second);display:flex;gap:6px}
+.suggest{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.suggest button{padding:5px 10px;background:var(--fill);border-radius:8px}
+.suggest button:hover{background:var(--hover)}
+.agentBox{line-height:1.5;background:var(--fill);border-radius:14px;padding:15px 17px;margin-bottom:22px}
+.agentBox .suggest{margin-top:13px}
+.agentBox button{border:1px solid var(--line);background:var(--bg)}
+.agentBox b{display:flex;align-items:center;gap:7px}
+.agentBox p{margin-top:5px}
+.pair{display:grid;grid-template-columns:1fr 300px;min-height:498px}
+.article{padding:40px 26px 20px;display:flex;flex-direction:column;max-width:714px;width:100%;margin:0 auto;min-width:0}
+.q{background:var(--hover);border-radius:17px;padding:8px 14px;align-self:flex-end;font-size:15px;margin:15px 0 25px}
+.answer{font-size:15px;line-height:1.66}.answer p{margin-top:10px;color:var(--ink)}
+.work{color:var(--quiet);font-size:13px;margin-bottom:10px;display:flex;gap:4px;align-items:center}
+.dock{flex:1;margin-top:30px;display:flex;flex-direction:column;justify-content:flex-end}
+.composer{border-radius:16px;border:1px solid var(--line);padding:14px 16px 10px;box-shadow:var(--shadow);background:var(--float);font-size:15px}
+.composer .line{margin-top:18px;gap:13px;font-size:13px;color:var(--second);justify-content:flex-start}
+.composer .send{margin-left:auto;background:var(--hover);display:flex;align-items:center;justify-content:center;border-radius:50%;height:28px;min-width:28px}
+.right{padding:40px 14px 14px;display:flex;flex-direction:column;gap:8px}
+.right b{font-size:14px;margin-bottom:5px}.right .entry{cursor:pointer}.right .entry:hover{background:var(--fill)}
+.right .entry .line>span{font-size:12px}
+.card svg{width:14px;height:14px}
+.tail{display:flex;align-items:center;gap:9px;color:var(--second);margin-top:16px;font-size:13px}
+.tail b{font-weight:540;flex:none;color:var(--ink)}.tail a{color:inherit;white-space:nowrap;margin-left:auto;text-decoration:none;display:flex;align-items:center;gap:5px}.tail a:hover{text-decoration:underline}
+.empty{padding:58px 15px;text-align:center}
+.empty svg{height:30px;width:30px;margin:auto;color:var(--quiet)}.empty h3{font-weight:600;margin:10px 0 4px;font-size:17px}
+.empty button{margin:19px auto 0}.toolsList{display:grid;gap:2px}.newchat{display:flex;flex-direction:column;min-height:490px;padding:22px 38px;max-width:750px;margin:0 auto}
+.newchat .draft{margin:auto 0}.newchat h2{margin:0 auto 22px;text-align:center}
+textarea{appearance:none;font:inherit;display:block;resize:vertical;background:transparent;width:100%;height:95px;border:0;line-height:1.58;color:var(--ink);outline:none}
+.newchat .line{flex-wrap:wrap}.newchat .hint{text-align:center;margin-top:18px}
+.side .here svg{color:var(--ink)}
+[data-retry]:disabled{cursor:default;color:var(--quiet)}
+@media(max-width:850px){main{padding:20px 15px}.split{grid-template-columns:160px 1fr}.body{padding:32px 20px}.pair{grid-template-columns:1fr 262px}.article{padding:24px 14px}.right{padding:24px 12px}.srv{padding-inline:13px;gap:9px}.side{padding-top:20px}.srv>.mainline{gap:7px}}
+@media(max-width:685px){main{max-width:570px;padding:18px 12px}h1{font-size:23px}.split,.pair{display:block}.side{border:none;padding:10px 4px 0}.side div{display:none}.side button{margin:0}.body{padding:10px 14px 20px}.title{margin-bottom:16px}h2{font-size:18px}.srv{flex-wrap:wrap;padding-inline:11px;column-gap:7px}.srv>.mainline{min-width:120px}.change .srv>.mainline{flex-basis:52%}.srv .soft{padding:4px}.right{padding:16px 14px 23px;max-width:320px;margin:auto}.article{display:none}.switch button{padding:0 8px;font-size:12px}.brand{font-size:12px}.tail{align-items:flex-start;flex-wrap:wrap}.tail a{margin:0}.newchat{padding:18px}.newchat .line i{display:none}.problem .buttons{margin-left:0}.rest{padding-inline:16px}.rowtitle{margin:0 0 5px}nav{margin-top:13px;gap:10px}.mainline small{max-width:110px;overflow:hidden;text-overflow:ellipsis}.agentBox .suggest{gap:6px}.solid{padding:6px 9px}.newchat .line{gap:8px}}
+</style>
+<main>
+<header><div class="brand"><b>Gotato</b><span>/</span>Desktop<span>/</span>MCP</div><div class="switch" id="theme"></div></header>
+<h1>在概览看状态，在设置里处理</h1>
+<p>从概览点进 MCP servers，试试重连或请 Agent 帮忙。所有操作仅作演示，不会改配置或发送消息。</p>
+<nav><div class="switch" id="view"></div><div class="switch" id="variants"></div><div class="switch" id="scenes"></div></nav>
+<div id="demo" class="demo" lang="en"></div>
+<div class="tail"><b id="op"></b><span id="why"></span><a href="../index.html">全部原型 ↗</a></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id)
+const icons = {
+  add: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.5 8h5M8 5.5v5"/>',
+  edit: '<circle cx="8" cy="8" r="3.5" fill="currentColor" stroke="none"/>',
+  alert: '<circle cx="8" cy="8" r="5.75"/><path d="M8 5v3.4M8 11v.1"/>',
+  info: '<circle cx="8" cy="8" r="5.75"/><path d="M8 7.4v3.4M8 5v.1"/>',
+  close: '<path d="M3.5 3.5l9 9m0-9l-9 9"/>',
+  check: '<path d="m2.7 8.3 3.3 3.2L13.4 4"/>',
+  off: '<circle cx="8" cy="8" r="5.5"/><path d="M5.3 8h5.4"/>',
+  clock: '<circle cx="8" cy="8" r="5.75"/><path d="M8 4.7V8l2.3 1.4"/>',
+  plug: '<path d="M5 3v3m6-3v3M3.5 6h9v1.5A4.5 4.5 0 0 1 8 12a4.5 4.5 0 0 1-4.5-4.5zM8 12v2.5"/>',
+}
+const icon = (k, cls = '') =>
+  '<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" class="' +
+  cls +
+  '">' +
+  icons[k] +
+  '</svg>'
+
+Object.assign(icons, {
+  back: '<path d="m10 3-5 5 5 5"/>',
+  next: '<path d="m6 3 5 5-5 5"/>',
+  down: '<path d="m3 6 5 5 5-5"/>',
+  box: '<path d="m8 1.6 5.5 3.1v6.6L8 14.4l-5.5-3.1V4.7zM2.5 4.7 8 8l5.5-3.3M8 8v6.4"/>',
+  half: '<circle cx="8" cy="8" r="6"/><path fill="currentColor" d="M8 2a6 6 0 0 0 0 12z"/>',
+  key: '<rect x="1.4" y="3.5" width="13.2" height="9" rx="1.7"/><path d="M4 6h.2m2.4 0h.2m2.4 0h.2m2.4 0h.2M5 9.6h6"/>',
+  compose:
+    '<path d="M13 8v4.3a1.2 1.2 0 0 1-1.2 1.2H3.7a1.2 1.2 0 0 1-1.2-1.2V4A1.5 1.5 0 0 1 4 2.5h4M6 10l.6-2.9L12.3 1.5l2.2 2.2L8.8 9.4z"/>',
+  plus: '<path d="M8 2v12M2 8h12"/>',
+  up: '<path d="M8 14V2m-5 5 5-5 5 5"/>',
+  cycle: '<path d="M13.3 8A5.3 5.3 0 1 1 12 4.4M12 1.6v3.2H8.8"/>',
+})
+const choice = location.hash.slice(1)
+let mode = ['A', 'B', 'C'].includes(choice) ? choice : 'B',
+  view = choice === 'overview' ? 'overview' : 'settings',
+  scene = 'fail',
+  dark = matchMedia('(prefers-color-scheme:dark)').matches,
+  expanded = '',
+  pending = '',
+  memo = '',
+  draft = '',
+  servers = [],
+  generation = 0
+const toolnames = {
+  github: [
+    'create_issue',
+    'search_code',
+    'get_file_contents',
+    'list_pull_requests',
+    'create_pull_request',
+    'add_issue_comment',
+    'merge_pull_request',
+    'delete_repository',
+  ],
+  figma: ['get_file', 'get_comments', 'export_image'],
+  tracker: ['search_issues', 'create_issue', 'list_projects', 'update_issue'],
+  notes: ['list_notes', 'get_note', 'save_note'],
+}
+function reset() {
+  pending = expanded = ''
+  generation++
+  servers =
+    scene === 'none'
+      ? []
+      : ['github', 'figma', 'notes', 'tracker'].map((name) => ({
+          name,
+          failed: name === 'tracker' && scene === 'fail',
+          on: name !== 'notes',
+          tools: toolnames[name].map((t) => ({ t, on: t !== 'delete_repository' })),
+        }))
+}
+const controls = (id, opts, value, fn) =>
+  $(id).replaceChildren(
+    ...opts.map(([k, label]) => {
+      let b = document.createElement('button')
+      b.textContent = label
+      b.setAttribute('aria-pressed', value === k)
+      b.onclick = () => {
+        fn(k)
+        render()
+      }
+      return b
+    }),
+  )
+const fragments = {
+  A: '一行一台，开关和重试都在原位。进入详情后可以调整工具。',
+  B: '需要处理的服务排在最前。平时只保留名称、连接状态和开关，技术细节按需查看。',
+  C: '新增和维护从对话开始。服务列表压缩到下方，适合更依赖 Agent 的使用习惯。',
+}
+function ask(action, name = '') {
+  memo = name
+  draft =
+    action === 'add'
+      ? 'Help me connect a new MCP server. Ask which service I want to use and what I need to provide before changing the configuration.'
+      : action === 'fix'
+        ? 'Help me troubleshoot the MCP server “' +
+          name +
+          '”. It returned HTTP 401. Check the authentication settings without displaying any secrets, then explain what I need to do.'
+        : 'Help me adjust ' +
+          (name ? 'the MCP server “' + name + '”' : 'my MCP servers') +
+          '. Review the current setup and ask what I want to change.'
+  view = 'draft'
+  render()
+}
+function promptButton(label, action, name = '', cls = 'soft') {
+  return (
+    '<button class="' +
+    cls +
+    '" data-ask="' +
+    action +
+    '" data-name="' +
+    name +
+    '">' +
+    icon('compose') +
+    label +
+    '</button>'
+  )
+}
+function retry(s) {
+  return (
+    '<button class="action" data-retry="' +
+    s.name +
+    '" ' +
+    (pending ? 'disabled' : '') +
+    '>' +
+    icon('cycle') +
+    (pending === s.name ? 'Connecting…' : 'Retry') +
+    '</button>'
+  )
+}
+function state(s) {
+  if (!s.on) return ''
+  if (s.name === pending) return 'Connecting…'
+  return s.failed ? 'Sign-in failed' : 'Connected'
+}
+function detail(s) {
+  if (expanded !== s.name) return ''
+  return (
+    '<div class="rest">' +
+    (s.failed
+      ? '<small class="muted">The server returned HTTP 401. Check its sign-in settings.</small>'
+      : '') +
+    '<div class="buttons">' +
+    promptButton(
+      s.failed ? 'Ask agent for help' : 'Ask agent to change…',
+      s.failed ? 'fix' : 'edit',
+      s.name,
+      'ghost',
+    ) +
+    '</div>' +
+    (s.failed || !s.on
+      ? ''
+      : '<details><summary>Tools · ' +
+        s.tools.filter((t) => t.on).length +
+        ' of ' +
+        s.tools.length +
+        ' enabled</summary><div class="toolsList">' +
+        s.tools
+          .map(
+            (t, i) =>
+              '<label class="tool"><span>' +
+              t.t +
+              '</span><input type="checkbox" data-t="' +
+              i +
+              '" data-server="' +
+              s.name +
+              '" ' +
+              (t.on ? 'checked' : '') +
+              '></label>',
+          )
+          .join('') +
+        '</div></details>') +
+    '<details><summary>Connection details</summary><code>' +
+    (s.name === 'github'
+      ? 'npx -y github-mcp<br>Sets GITHUB_TOKEN · 64 tokens in context'
+      : s.name === 'notes'
+        ? 'notes-mcp'
+        : 'https://' + s.name + '.example/mcp<br>Uses an Authorization header') +
+    '</code></details></div>'
+  )
+}
+function toggle(s) {
+  return (
+    '<button class="toggle" role="switch" aria-checked="' +
+    s.on +
+    '" aria-label="Enable ' +
+    s.name +
+    '" data-toggle="' +
+    s.name +
+    '" ' +
+    (pending === s.name ? 'disabled' : '') +
+    '></button>'
+  )
+}
+function line(s) {
+  const status = state(s)
+  return (
+    '<div class="srv"><button class="mainline" data-expand="' +
+    s.name +
+    '" aria-expanded="' +
+    (expanded === s.name) +
+    '">' +
+    icon(expanded === s.name ? 'down' : 'next', 'quiet') +
+    '<span class="id ' +
+    (!s.on ? 'quiet' : '') +
+    '">' +
+    s.name +
+    '</span><small class="' +
+    (s.on && s.failed ? 'red' : 'muted') +
+    '">' +
+    status +
+    '</small></button>' +
+    (s.failed && s.on ? retry(s) : '') +
+    toggle(s) +
+    '</div>' +
+    detail(s)
+  )
+}
+function issue(s) {
+  return (
+    '<section class="tile group problem"><div class="srv"><div class="mainline ind alert">' +
+    icon('alert') +
+    '<span class="id">' +
+    s.name +
+    '</span></div>' +
+    toggle(s) +
+    '</div><div class="cause">' +
+    (pending ? 'Checking the connection…' : 'Sign-in failed. Check the account used by this server.') +
+    '</div><div class="buttons">' +
+    retry(s) +
+    promptButton('Ask agent', 'fix', s.name) +
+    '</div></section>'
+  )
+}
+function settings() {
+  const failed = servers.filter((s) => s.on && s.failed)
+  const rest = mode === 'B' ? servers.filter((s) => !(s.on && s.failed)) : servers
+  const title =
+    '<div class="line title"><h2>MCP servers</h2>' +
+    (servers.length && mode !== 'C' ? promptButton('Add server', 'add') : '') +
+    '</div>'
+  const blank =
+    '<section class="empty">' +
+    icon('plug') +
+    '<h3>No servers connected</h3><p>Ask the agent to connect a service you use.</p>' +
+    promptButton('Add server', 'add', '', 'solid') +
+    '</section>'
+  const aid =
+    '<div class="agentBox"><b>' +
+    icon('compose') +
+    'Manage with the agent</b><p>Start with a request. You can review it before sending.</p><div class="suggest">' +
+    promptButton('Add a server', 'add') +
+    promptButton('Change a server', 'edit') +
+    (failed.length ? promptButton('Fix ' + failed[0].name, 'fix', failed[0].name) : '') +
+    '</div></div>'
+  const group = rest.length ? '<section class="tile">' + rest.map(line).join('') + '</section>' : ''
+  const body = mode === 'B' ? failed.map(issue).join('') + group : mode === 'C' ? aid + group : group
+  return (
+    '<section class="split"><aside class="side"><button data-go="overview">' +
+    icon('back') +
+    'Settings</button>' +
+    [
+      ['box', 'Models'],
+      ['plug', 'MCP servers'],
+      ['half', 'Appearance'],
+      ['key', 'Keymap'],
+      ['info', 'About'],
+    ]
+      .map(
+        ([iconName, n]) =>
+          '<div class="' + (iconName === 'plug' ? 'here' : '') + '">' + icon(iconName) + n + '</div>',
+      )
+      .join('') +
+    '</aside><div class="body">' +
+    title +
+    (servers.length ? body : blank) +
+    '</div></section>'
+  )
+}
+const context =
+  '<div class="card"><div class="line">Context <span>38% / 200k</span></div><div class="bar">' +
+  ['6%:#6978a3', '5%:#c0a36f', '8%:#58a391', '16%:#89b0df', '3%:#9f657b']
+    .map((x) => {
+      const [w, c] = x.split(':')
+      return '<i style="--w:' + w + ';--c:' + c + '"></i>'
+    })
+    .join('') +
+  '</div></div>'
+function overview() {
+  const failed = servers.filter((s) => s.on && s.failed),
+    ready = servers.filter((s) => s.on && !s.failed),
+    tools = ready.reduce((n, s) => n + s.tools.filter((t) => t.on).length, 0)
+  const card =
+    '<div tabindex="0" role="button" data-go="settings" class="card entry" aria-label="Open MCP servers in Settings"><div class="line">MCP servers<span>' +
+    ready.length +
+    ' connected</span></div><div class="line" style="margin-top:10px"><div class="ind ' +
+    (failed.length ? 'alert' : 'muted') +
+    '" style="margin-left:0">' +
+    (failed.length
+      ? icon('alert') + failed[0].name + ' · Sign-in failed'
+      : icon('plug') + tools + ' tools available') +
+    '</div>' +
+    icon('next', 'muted') +
+    '</div></div>'
+  return (
+    '<section class="pair"><div class="article"><div class="line"><b>Review the release notes</b><span class="muted">···</span></div><div class="q">Review the release notes.</div><div class="answer"><div class="work">' +
+    icon('next') +
+    'Worked for 12s</div><p>The draft is ready. I grouped the changes by feature and kept the migration steps in a separate section.</p></div><div class="dock"><div class="composer"><span class="quiet">Reply</span><div class="line">' +
+    icon('plus') +
+    'Anthropic / Sonnet 5.5 <i>High</i><span class="send">' +
+    icon('up') +
+    '</span></div></div></div></div><div class="right"><b>Overview</b>' +
+    context +
+    (servers.length ? card : '') +
+    '<div class="tiles"><div class="card"><div class="muted">Cost</div><div class="num">$1.42</div></div><div class="card"><div class="muted">Cache</div><div class="num">86%</div></div></div></div></section>'
+  )
+}
+function compose() {
+  return (
+    '<div class="newchat"><button class="soft" style="align-self:flex-start" data-go="settings">' +
+    icon('back') +
+    'MCP servers</button><div class="draft"><h2>What needs doing?</h2><div class="composer"><textarea spellcheck="false" aria-label="Draft"></textarea><div class="line">' +
+    icon('plus') +
+    'Anthropic / Sonnet 5.5 <i>High</i><button disabled class="send" aria-label="Preview only">' +
+    icon('up') +
+    '</button></div></div><p class="hint">可编辑的草稿。你确认前，不会发送或修改设置。</p></div></div>'
+  )
+}
+function render() {
+  document.documentElement.classList.toggle('dark', dark)
+  controls(
+    'theme',
+    [
+      [false, '浅色'],
+      [true, '深色'],
+    ],
+    dark,
+    (k) => (dark = k),
+  )
+  controls(
+    'view',
+    [
+      ['overview', '概览卡'],
+      ['settings', '设置页'],
+    ],
+    view,
+    (k) => (view = k),
+  )
+  controls(
+    'variants',
+    [
+      ['A', 'A  紧凑列表'],
+      ['B', 'B  异常优先'],
+      ['C', 'C  对话优先'],
+    ],
+    mode,
+    (k) => {
+      mode = k
+      location.hash = mode
+      expanded = ''
+      view = 'settings'
+    },
+  )
+  controls(
+    'scenes',
+    [
+      ['fail', '连接异常'],
+      ['ready', '正常'],
+      ['none', '未配置'],
+    ],
+    scene,
+    (k) => {
+      scene = k
+      reset()
+      if (view === 'draft') view = 'settings'
+    },
+  )
+  $('op').textContent =
+    view === 'overview' ? '只读卡片' : view === 'draft' ? '协作草稿' : mode === 'B' ? '推荐 B' : mode
+  $('why').textContent =
+    view === 'overview'
+      ? servers.length
+        ? '点击卡片进入 MCP servers，所有操作都在设置里完成。'
+        : '未配置时不显示概览卡。'
+      : view === 'draft'
+        ? '只带服务名和必要的故障信息，不把密钥或完整配置写进对话。'
+        : fragments[mode]
+  $('demo').innerHTML = view === 'settings' ? settings() : view === 'draft' ? compose() : overview()
+  if (view === 'draft') {
+    const t = document.querySelector('textarea')
+    t.value = draft
+    t.oninput = () => (draft = t.value)
+    t.focus()
+  }
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-go],[data-ask],[data-toggle],[data-retry],[data-expand]')
+  if (!b || b.disabled) return
+  const d = b.dataset
+  if (d.ask) {
+    ask(d.ask, d.name)
+    return
+  }
+  if (d.go) {
+    view = d.go
+    expanded = view === 'settings' ? memo : ''
+    memo = ''
+  }
+  if (d.expand) expanded = expanded === d.expand ? '' : d.expand
+  if (d.toggle) {
+    const s = servers.find((s) => s.name === d.toggle)
+    s.on = !s.on
+    expanded = ''
+  }
+  if (d.retry) {
+    const s = servers.find((s) => s.name === d.retry),
+      gen = generation
+    pending = s.name
+    setTimeout(() => {
+      if (gen !== generation) return
+      pending = ''
+      s.failed = false
+      render()
+    }, 840)
+  }
+  render()
+})
+document.addEventListener('change', (e) => {
+  const v = e.target.dataset
+  if (v.t !== undefined) {
+    servers.find((s) => s.name === v.server).tools[+v.t].on = e.target.checked
+    const summary = e.target.closest('details').querySelector('summary')
+    summary.innerText =
+      'Tools · ' +
+      e.target.closest('details').querySelectorAll('input:checked').length +
+      ' of ' +
+      e.target.closest('details').querySelectorAll('input').length +
+      ' enabled'
+  }
+})
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (view === 'draft') view = 'settings'
+    else if (expanded) expanded = ''
+    else view = 'overview'
+    render()
+  }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.entry')) {
+    e.preventDefault()
+    e.target.click()
+  }
+})
+reset()
+render()
+</script>
+</html>
