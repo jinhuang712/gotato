@@ -1,6 +1,8 @@
 package window
 
 import (
+	"time"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -21,16 +23,18 @@ const (
 // the size for this message with the arrows in its top corner.
 func (a *App) draftToggle() ui.Reader[bool] {
 	expanded := ui.NewSignal(false)
-	manual := false
-	// [CONTRACT] replacing a selection can empty the draft until the input method commits.
-	ui.Watch(func() bool { return a.draft.Get() == "" }, func(empty, _ bool) {
-		if empty && !a.composer.Composing() {
-			manual = false
-			expanded.Set(false)
-		}
-	})
+	manual, hadText := false, false
 	ui.Watch(a.composer.TrackLines().Get, func(text, _ ui.TextLines) {
-		if manual || a.composer.Composing() {
+		// [CONTRACT] replacing a selection can empty the draft until the input method commits.
+		if a.composer.Composing() {
+			return
+		}
+		filled := a.draft.Peek() != ""
+		if hadText && !filled {
+			manual = false
+		}
+		hadText = filled
+		if manual {
 			return
 		}
 		rows := draftRows(text)
@@ -51,13 +55,9 @@ func (a *App) draftToggle() ui.Reader[bool] {
 	return expanded
 }
 
-// draftRows counts wrapped rows through the first one past the limit.
-// A tall paste need not allocate an index of all its wraps. For shorter
-// text ask for each paragraph, even those offscreen on a small window.
+// draftRows counts wrapped rows, stopping once a paragraph takes the
+// draft past the limit. Fallback fonts can make equally long rows taller.
 func draftRows(text ui.TextLines) int {
-	if text.Height() > composerLines*composerRow {
-		return composerLines + 1
-	}
 	n := text.Count()
 	var scratch [composerLines]int
 	for i := 0; i < text.Count() && n <= composerLines; i++ {
@@ -79,15 +79,7 @@ func (a *App) sizeDraft(dock, card ui.Reader[ui.Size], expanded ui.Reader[bool])
 		}
 		return 0
 	}, foldMotion)
-	// [WORKAROUND] MyGo reveals a moving caret but leaves it clipped when only the field shrinks.
-	ui.Watch(field.Get, func(now, before ui.Size) {
-		if now.Height >= before.Height || now.Height >= lines.Peek().Height() || !a.composer.Focused() || a.composer.Composing() {
-			return
-		}
-		if start, end := a.composer.TextSelection(); start == end {
-			a.composer.SetTextSelection(start, end)
-		}
-	})
+	a.followDraftCaret(field, lines)
 	a.composer.Style(s.Dynamic(func() s.Attr {
 		pane := window.Get().Height - headerHeight
 		other := dock.Get().Height - field.Get().Height
@@ -98,7 +90,38 @@ func (a *App) sizeDraft(dock, card ui.Reader[ui.Size], expanded ui.Reader[bool])
 		}
 		controls := card.Get().Height - field.Get().Height
 		target := max((composerLines+1)*composerRow, pane*composerShare-controls)
-		compact := min(lines.Get().Height(), composerLines*composerRow)
-		return s.Of(s.MaxHeight(available), s.MinHeight(min(available, mix(compact, target, at))))
+		if at < 1 {
+			compact := min(lines.Get().Height(), composerLines*composerRow)
+			target = mix(compact, target, at)
+		}
+		return s.Of(s.MaxHeight(available), s.MinHeight(min(available, target)))
 	}))
+}
+
+// [WORKAROUND] MyGo reveals the caret on edits but not when the viewport shrinks.
+// Setting the selection splits a typing step, so wait out MyGo's one-second
+// undo group. Any further typing has already brought the caret into view.
+func (a *App) followDraftCaret(field ui.Reader[ui.Size], lines ui.Reader[ui.TextLines]) {
+	clock := ui.Current()
+	var typingUntil time.Time
+	a.composer.OnChange(func() { typingUntil = clock.Now().Add(time.Second) })
+	a.composer.OnFocus(func(bool) { typingUntil = time.Time{} })
+	reveal := func() {
+		if !a.composer.Focused() || a.composer.Composing() || clock.Now().Before(typingUntil) {
+			return
+		}
+		if start, end := a.composer.TextSelection(); start == end {
+			a.composer.SetTextSelection(start, end)
+		}
+	}
+	ui.Watch(field.Get, func(now, before ui.Size) {
+		if now.Height >= before.Height || now.Height >= lines.Peek().Height() {
+			return
+		}
+		if wait := typingUntil.Sub(clock.Now()); wait > 0 {
+			ui.OnCleanup(clock.After(wait, reveal))
+			return
+		}
+		reveal()
+	})
 }

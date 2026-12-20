@@ -3,6 +3,7 @@ package window
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -121,4 +122,52 @@ func TestLongDraftStaysOpenWhileReplacingASelection(t *testing.T) {
 	settle(r.tt)
 	r.wantDraft("你")
 	findIn(t, r.tt, "Expand composer")
+}
+
+func TestDraftSizeResetsAfterClearingWithAnInputMethod(t *testing.T) {
+	r := newRig(t)
+	r.tt.Type("replace this")
+	if err := r.tt.Click("Expand composer"); err != nil {
+		t.Fatal(err)
+	}
+	settle(r.tt)
+	r.tt.Key(ui.Cmd, ui.KeyA)
+	client := r.tt.TextInputState().Client
+	client.SetMarkedText(nil, "ni", ui.TextInputRange{Start: 2, End: 2})
+	settle(r.tt)
+	findIn(t, r.tt, "Collapse composer")
+	client.SetMarkedText(nil, "", ui.TextInputRange{})
+	settle(r.tt)
+	r.wantDraft("")
+	findIn(t, r.tt, "Expand composer")
+	r.tt.Type("next")
+	settle(r.tt)
+	findIn(t, r.tt, "Expand composer")
+}
+
+func TestDraftResizeKeepsTypingInOneUndoStep(t *testing.T) {
+	r := newRig(t)
+	r.running()
+	draft := strings.Repeat("row\n", 30)
+	r.tt.Type(draft)
+	settle(r.tt)
+	r.tt.Type("a")
+	r.tt.Resize(rigWidth, rigHeight-80)
+	r.tt.Frame()
+	r.tt.Type("b")
+	r.tt.Key(ui.Cmd, ui.KeyZ)
+	r.wantDraft(draft)
+}
+
+func TestDraftResizeLeavesTheCaretVisible(t *testing.T) {
+	r := newRig(t)
+	r.running()
+	r.tt.Type(strings.Repeat("row\n", 30))
+	settle(r.tt)
+	r.tt.Resize(rigWidth, rigHeight-80)
+	r.tt.Advance(time.Second)
+	box := r.app.composer.Bounds()
+	if caret, active := r.tt.TextCaret(); !active || !box.Contains(caret.Center()) {
+		t.Fatalf("caret %v outside resized field %v", caret, box)
+	}
 }
