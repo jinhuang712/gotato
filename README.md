@@ -34,11 +34,11 @@ What we stand for:
 
 Gotato lets a Go service run an agent and keep its conversation across restarts. You can use the model layer alone, embed the runtime, or use the harness through a command or a native window. The first desktop release targets a full day of work on macOS, from a first message to reopening the same conversation the next day.
 
-The immediate focus is the **composer**. Check that an input method can finish a word without sending it, then follow the same message through an active Run. In parallel, verify the shared MCP pool and prepare the daily scenarios. Review the whole window once the controls, settings, sidebar and inspection views fit together.
+The immediate focus is **Run control**. The composer passed its offscreen checks for editing, simulated Chinese input and attachments. Follow a message through an active Run and check when the model receives it. In parallel, verify the shared MCP pool and prepare the daily scenarios. Review the whole window once the controls, settings, sidebar and inspection views fit together.
 
 | Area | Work that can proceed now | What the release needs |
 |---|---|---|
-| [Desktop](apps/desktop/README.md) | Exercise editing and attachments offscreen. Check search, inspection and settings independently. | The maintainer checks input, clipboard, menus and motion on an unlocked Mac. |
+| [Desktop](apps/desktop/README.md) | Check queue order, edits, removals, interruptions and repeated stops. Search, inspection and settings can proceed independently. | The maintainer checks input, clipboard, menus and motion on an unlocked Mac. |
 | [Harness](docs/harness/README.md) | Exercise shared MCP connections during a configuration change. | A Run keeps its tools through a reload. The next Run sees the change. Try a separately installed server. |
 | [Runtime](docs/runtime/README.md) | Review the offline crash replay and 2,000-Turn results. | A recovered Session continues from the saved Record. A live check measures what a Recap retained. |
 | [Models](docs/models/specs/model.md) | Check response phases, Chat Completions and Gemini as each endpoint becomes available. | Capture a streamed reply and tool replay on a funded Gemini endpoint, and verify phase labels on Responses. |

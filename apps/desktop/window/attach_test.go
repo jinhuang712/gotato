@@ -252,6 +252,35 @@ func TestOnlyAMovedPointerLightsAChip(t *testing.T) {
 	wantLit("with the pointer away", "")
 }
 
+func TestPickedFilesReplaceTheSelection(t *testing.T) {
+	r := newRig(t)
+	r.tt.Type("核对这两份账单。")
+	r.app.composer.SetTextSelection(2, 7)
+	dir := t.TempDir()
+	bill, rent := filepath.Join(dir, "bill.png"), filepath.Join(dir, "rent.txt")
+	writePNG(t, bill, image.NewRGBA(image.Rect(0, 0, 4, 4)))
+	if err := os.WriteFile(rent, []byte("1,450"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.app.cfg.PickFiles = func(string) []string { return []string{bill, rent} }
+	r.app.AttachFiles()
+	r.until("the picker returns both files", func() bool { return len(r.app.handing.files.Peek()) == 2 })
+	checkTiles := func(want bool) {
+		t.Helper()
+		settle(r.tt)
+		for _, name := range []string{"Image 1, bill.png", "File 2, rent.txt"} {
+			if _, shown := r.tt.AccessNamed(name); shown != want {
+				t.Errorf("tile %q visible: %v, want %v", name, shown, want)
+			}
+		}
+	}
+	r.wantDraft("核对[Image #1] [File #2]。")
+	checkTiles(true)
+	r.tt.Key(ui.Cmd, ui.KeyZ)
+	r.wantDraft("核对这两份账单。")
+	checkTiles(false)
+}
+
 // Files dropped anywhere on the conversation are handed over, and the
 // composer says so while they are over the window.
 func TestDroppedFilesAreHandedOver(t *testing.T) {

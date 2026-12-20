@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/png"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/transfer"
@@ -12,32 +13,11 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
-	"github.com/jinhuang712/gotato/models"
 )
 
-// handed returns the files of the last message of the person's that the model
-// is sent.
-func (c modelCall) handed(t *testing.T) []contract.Attachment {
-	t.Helper()
-	var files []contract.Attachment
-	for _, m := range c.Messages {
-		if m.Role == models.RoleUser {
-			_, files = contract.SplitAttachments(models.TextOf(m))
-		}
-	}
-	return files
-}
-
-// views replies with a call of view on path.
-func (c modelCall) views(t *testing.T, id, path string) {
-	t.Helper()
-	c.reply <- testkit.ToolCalls(toolCall(t, id, contract.ToolView, contract.ViewArgs{Path: path}))
-}
-
-// A person pastes a screenshot into a sentence and drops a file after it. The
-// model is sent both as marks with their paths, and opens the screenshot,
-// which the window names as the person does. A fork still has it once the first
-// conversation is deleted.
+// A person pastes a screenshot, drops a file and finishes the sentence
+// through an input method. Enter picks a candidate before it sends the
+// message. A fork keeps both files after the original conversation is deleted.
 func TestAPersonHandsOverAnImageAndAFile(t *testing.T) {
 	d, _ := newDay(t)
 	d.write("lease.txt", "The rent is 1,450.")
@@ -45,46 +25,64 @@ func TestAPersonHandsOverAnImageAndAFile(t *testing.T) {
 	if err := png.Encode(&shot, image.NewRGBA(image.Rect(0, 0, 60, 30))); err != nil {
 		t.Fatal(err)
 	}
-	d.tt.Type("Does ")
+	d.tt.Type("请核对")
 	d.tt.SetClipboardData(transfer.New(transfer.NewItem(transfer.Bytes(transfer.PNG, shot.Bytes()))))
 	if !d.tt.Command("paste") {
 		t.Fatal("the composer takes no paste")
 	}
-	d.tt.Type(" match ")
+	d.tt.Type("和")
 	lease := filepath.Join(d.workspace, "lease.txt")
 	if !d.tt.DropFiles(ui.Point{X: 600, Y: 200}, lease) {
 		t.Fatal("the conversation takes no files")
 	}
-	d.say("?", 0, ui.KeyEnter)
+	d.tt.Type("的")
+	client := d.tt.TextInputState().Client
+	client.SetMarkedText(nil, "jine", ui.TextInputRange{Start: 4, End: 4})
+	before, _ := client.MarkedRange()
+	d.tt.Key(0, ui.KeyEnter)
+	d.tt.Frame()
+	after, marked := client.MarkedRange()
+	if word, _ := client.TextForRange(after); !marked || after != before || word != "jine" {
+		t.Fatalf("Enter left %q marked at %v, want jine at %v", word, after, before)
+	}
+	client.ReplaceText(nil, "金额")
+	d.say("。", 0, ui.KeyEnter)
 
-	first := d.asked()
-	first.wantHolds(t, "Does [Image #1] match [File #2]?", "PNG image, 60×30 pixels", lease+" (TXT file, 18 bytes)")
-	files := first.handed(t)
-	if len(files) != 2 {
-		t.Fatalf("the model is sent the files %+v", files)
+	// Ask the same question in both conversations. Read the two files from
+	// the paths the model actually received.
+	checkLease := func(reply string) string {
+		t.Helper()
+		call := d.asked()
+		text, files := contract.SplitAttachments(strings.TrimSuffix(testkit.UserText(call.ModelRequest), "\n"))
+		if text != "请核对[Image #1]和[File #2]的金额。" || len(files) != 2 ||
+			files[0].Label != "Image #1" || files[1].Label != "File #2" || files[1].Path != lease {
+			t.Fatalf("the model received %q with %+v", text, files)
+		}
+		call.wantHolds(t, "PNG image, 60×30 pixels", lease+" (TXT file, 18 bytes)")
+		call.reply <- testkit.ToolCalls(
+			toolCall(t, "picture", contract.ToolView, contract.ViewArgs{Path: files[0].Path}),
+			toolCall(t, "lease", contract.ToolRead, contract.ReadArgs{Path: files[1].Path}),
+		)
+		result := d.asked()
+		result.wantHolds(t, files[0].Path+": PNG, 60×30 pixels", "The rent is 1,450.")
+		// Check the labels on the tool rows before the reply folds them away.
+		d.until("Viewed\nImage 1", "Read\nFile 2", "Image 1, pasted", "File 2, lease.txt")
+		if d.shows(filepath.Base(files[0].Path)) {
+			t.Errorf("the window shows the stored image name: %q", d.tt.Texts())
+		}
+		result.reply <- testkit.Text(reply)
+		d.until(reply)
+		d.over()
+		return files[0].Path
 	}
-	first.views(t, "c1", files[0].Path)
-	second := d.asked()
-	second.wantHolds(t, files[0].Path+": PNG, 60×30 pixels")
-	second.reply <- testkit.Text("They match.")
-	d.until("Viewed", "Image 1", "They match.", "lease.txt")
-	d.over()
-	if d.shows(files[0].Path) {
-		t.Errorf("the window shows where the image is kept: %q", d.tt.Texts())
-	}
+	picture := checkLease("They match.")
 
 	d.under("lease.txt", "Fork from here")
-	d.opened("Does Image 1 match File 2? (fork)")
-	d.deletes("Does Image 1 match File 2?")
+	const title = "请核对Image 1和File 2的金额。"
+	d.opened(title + " (fork)")
+	d.deletes(title)
 	d.tt.Key(0, ui.KeyEnter)
-	third := d.asked()
-	again := third.handed(t)
-	if len(again) != 2 || again[0].Path != files[0].Path {
-		t.Fatalf("the fork's model is sent the files %+v", again)
+	if again := checkLease("They still match."); again != picture {
+		t.Errorf("the fork got %q instead of %q", again, picture)
 	}
-	third.views(t, "c2", again[0].Path)
-	fourth := d.asked()
-	fourth.wantHolds(t, files[0].Path+": PNG, 60×30 pixels")
-	fourth.reply <- testkit.Text("They still match.")
-	d.until("They still match.")
 }

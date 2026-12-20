@@ -8,12 +8,12 @@ Status: 💭 idea · ⬜ agreed · 📐 specced · 🟨 building · ❔ claimed 
 
 ```
 UI and UX
-├── 🟨 1 S1 Empty session — Empty conversation starter with rotating prompt line, centered floating Composer, and PlacePicker.  [screen-empty-session]
+├── ✅ 1 S1 Empty session — Empty conversation starter with rotating prompt line, centered floating Composer, and PlacePicker.  [screen-empty-session]
 ├── ✅ 2 S2 Conversation shell — Centered reading column with streaming Markdown, the model's thoughts and tool calls as lines of work, selection/copy, Outline, and floating Composer.  [screen-conversation]
-│   ├── 🟨 2.1 ComposerInput — IME-safe composer with an expandable draft, attachments, model and effort selectors, and Run controls.  [part-composer]
+│   ├── ✅ 2.1 ComposerInput — IME-safe composer with an expandable draft, attachments, model and effort selectors, and Run controls.  [part-composer]
 │   ├── 🟨 2.2 Stream notices — Inline thinking lines, cut-off reply notices, asynchronous pills, compaction dividers, and terminal run notices.  [part-stream-notices]
 │   ├── 🟨 2.3 Right-click menus — Context menus with single-key shortcuts across rows, messages, queues, tool calls, cards, and settings.  [menu-context-menus]
-│   ├── 🟨 2.4 Inline popovers — Inline popovers for models, efforts, send mode, folder/workspace place picker, and card details.  [menu-popovers]
+│   ├── ✅ 2.4 Inline popovers — Inline popovers for models, efforts, send mode, folder/workspace place picker, and card details.  [menu-popovers]
 │   └── 🟨 2.5 OS menu bar — Native macOS menu bar actions including View zoom and conversation navigation.  [menu-os-menu-bar]
 ├── 🟨 3 S3 Active Run and queues — In-flight Run view with pulsing tool call lines, ProgressCard, QueueBar, and live interruption controls.  [screen-active-run]
 │   ├── 🟨 3.1 ToolCallLine and output drawer — Compact icon-led tool call row unfolding into full output or spilled result page reader.  [part-tool-call-card]
@@ -44,9 +44,11 @@ UI and UX
 <a id="screen-empty-session"></a>
 ## 1 S1 Empty session
 
-`screen-empty-session` · 🟨 building · P1 · screen · #entry
+`screen-empty-session` · ✅ verified · P1 · screen · #entry
 
 Empty conversation starter with rotating prompt line, centered floating Composer, and PlacePicker.
+
+**Proof**: 2026-12-20, offscreen. TestANewConversationOpensWithAnotherGreeting, TestThePickerListsWorkspacesAndFolders, TestEnterStartsARunInANewConversation and TestTheComposerMovesToTheFoot passed with the race detector in three runs.
 
 **Files** (1):
 
@@ -54,11 +56,11 @@ Empty conversation starter with rotating prompt line, centered floating Composer
 
 **Delivered by** (1):
 
-- 🟨 Composer
+- ✅ Composer
 
 **Draws** (2):
 
-- 🟨 Composer
+- ✅ Composer
 - 🟨 Sessions and Workspaces
 
 **Covered by** (1):
@@ -80,8 +82,8 @@ Empty conversation starter with rotating prompt line, centered floating Composer
 
 **Uses** (3):
 
-- 🟨 [ComposerInput](#part-composer)
-- 🟨 [Inline popovers](#menu-popovers)
+- ✅ [ComposerInput](#part-composer)
+- ✅ [Inline popovers](#menu-popovers)
 - 🟨 [OS menu bar](#menu-os-menu-bar)
 
 ---
@@ -121,7 +123,7 @@ Centered reading column with streaming Markdown, the model's thoughts and tool c
 
 **Leads to** (6):
 
-- 🟨 [S1 Empty session](#screen-empty-session) (new-chat)
+- ✅ [S1 Empty session](#screen-empty-session) (new-chat)
 - 🟨 [S3 Active Run and queues](#screen-active-run) (send)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (overview)
 - 💭 [S5 Quick Session launcher](#screen-quick-session) (quick-launch)
@@ -130,7 +132,7 @@ Centered reading column with streaming Markdown, the model's thoughts and tool c
 
 **Reached from** (6):
 
-- 🟨 [S1 Empty session](#screen-empty-session) (send)
+- ✅ [S1 Empty session](#screen-empty-session) (send)
 - 🟨 [S3 Active Run and queues](#screen-active-run) (settle)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (collapse)
 - 💭 [S5 Quick Session launcher](#screen-quick-session) (open-full)
@@ -145,7 +147,7 @@ Centered reading column with streaming Markdown, the model's thoughts and tool c
 <a id="part-composer"></a>
 ### 2.1 ComposerInput
 
-`part-composer` · 🟨 building · P1 · part
+`part-composer` · ✅ verified · P1 · part
 
 IME-safe composer with an expandable draft, attachments, model and effort selectors, and Run controls.
 
@@ -157,6 +159,8 @@ The maintainer chose B for long drafts on 2026-12-20. Open [the selected state](
 | B. Open at the ninth row | Chosen. About three fifths of the pane gives room to write while the last reply stays in view. |
 | C. Fill the conversation pane | Hides the reply a person may need while writing. |
 
+**Proof**: 2026-12-20, offscreen. TestTheComposerGrowsToEightLines, TestDraftSizeIsChosenForOneMessage, TestLongDraftLeavesRoomForTheQueueAndFiles and TestStopStaysPutWhileTyping passed. Inspected empty, eight-row, nine-row and small-window captures in light and dark on MyGo v1.0.0-beta.14.
+
 **Files** (2):
 
 - [long-draft.html](<prototype/explorations/long-draft.html>) (exploration)
@@ -164,14 +168,14 @@ The maintainer chose B for long drafts on 2026-12-20. Open [the selected state](
 
 **Delivered by** (1):
 
-- 🟨 Composer
+- ✅ Composer
 
 **Draws** (4):
 
-- 🟨 Composer
-- 🟨 Input methods
+- ✅ Composer
+- ✅ Input methods
 - ✅ Several lines
-- 🟨 Paste an image or a file
+- ✅ Paste an image or a file
 
 **Covered by** (1):
 
@@ -179,7 +183,7 @@ The maintainer chose B for long drafts on 2026-12-20. Open [the selected state](
 
 **Used in** (3):
 
-- 🟨 [S1 Empty session](#screen-empty-session)
+- ✅ [S1 Empty session](#screen-empty-session)
 - 🟨 [S3 Active Run and queues](#screen-active-run)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench)
 
@@ -259,9 +263,11 @@ Context menus with single-key shortcuts across rows, messages, queues, tool call
 <a id="menu-popovers"></a>
 ### 2.4 Inline popovers
 
-`menu-popovers` · 🟨 building · P1 · menu
+`menu-popovers` · ✅ verified · P1 · menu
 
 Inline popovers for models, efforts, send mode, folder/workspace place picker, and card details.
+
+**Proof**: 2026-12-20, offscreen. TestTheEffortMenuTakesTheKeys, TestTheModelPanelTakesTheKeys, TestNextStepAndItsMenu, TestThePickerTakesTheKeys and TestContextCardDetails passed with the race detector in three runs.
 
 **Files** (1):
 
@@ -269,16 +275,16 @@ Inline popovers for models, efforts, send mode, folder/workspace place picker, a
 
 **Delivered by** (1):
 
-- 🟨 Composer
+- ✅ Composer
 
 **Draws** (2):
 
-- 🟨 Composer
+- ✅ Composer
 - ✅ Model and provider
 
 **Used in** (3):
 
-- 🟨 [S1 Empty session](#screen-empty-session)
+- ✅ [S1 Empty session](#screen-empty-session)
 - 🟨 [S3 Active Run and queues](#screen-active-run)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench)
 
@@ -299,7 +305,7 @@ Native macOS menu bar actions including View zoom and conversation navigation.
 
 **Used in** (3):
 
-- 🟨 [S1 Empty session](#screen-empty-session)
+- ✅ [S1 Empty session](#screen-empty-session)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench)
 - 🟨 [S6 Settings and config pages](#screen-settings)
 
@@ -349,9 +355,9 @@ In-flight Run view with pulsing tool call lines, ProgressCard, QueueBar, and liv
 
 **Uses** (3):
 
-- 🟨 [ComposerInput](#part-composer)
+- ✅ [ComposerInput](#part-composer)
 - 🟨 [Stream notices](#part-stream-notices)
-- 🟨 [Inline popovers](#menu-popovers)
+- ✅ [Inline popovers](#menu-popovers)
 
 <a id="part-tool-call-card"></a>
 ### 3.1 ToolCallLine and output drawer
@@ -518,7 +524,7 @@ Three-pane workbench: grouped/pinned Session sidebar, centered conversation stre
 
 **Leads to** (5):
 
-- 🟨 [S1 Empty session](#screen-empty-session) (new-chat)
+- ✅ [S1 Empty session](#screen-empty-session) (new-chat)
 - ✅ [S2 Conversation shell](#screen-conversation) (collapse)
 - 💭 [S5 Quick Session launcher](#screen-quick-session) (quick-launch)
 - 🟨 [S6 Settings and config pages](#screen-settings) (settings)
@@ -526,7 +532,7 @@ Three-pane workbench: grouped/pinned Session sidebar, centered conversation stre
 
 **Reached from** (5):
 
-- 🟨 [S1 Empty session](#screen-empty-session) (open-sidebar)
+- ✅ [S1 Empty session](#screen-empty-session) (open-sidebar)
 - ✅ [S2 Conversation shell](#screen-conversation) (overview)
 - 🟨 [S3 Active Run and queues](#screen-active-run) (overview)
 - 🟨 [S6 Settings and config pages](#screen-settings) (close)
@@ -534,10 +540,10 @@ Three-pane workbench: grouped/pinned Session sidebar, centered conversation stre
 
 **Uses** (7):
 
-- 🟨 [ComposerInput](#part-composer)
+- ✅ [ComposerInput](#part-composer)
 - 🟨 [Stream notices](#part-stream-notices)
 - 🟨 [Right-click menus](#menu-context-menus)
-- 🟨 [Inline popovers](#menu-popovers)
+- ✅ [Inline popovers](#menu-popovers)
 - 🟨 [OS menu bar](#menu-os-menu-bar)
 - 🟨 [ToolCallLine and output drawer](#part-tool-call-card)
 - 🟨 [ProgressCard](#part-progress-view)
@@ -646,7 +652,7 @@ Lightweight Command-K launcher for an isolated side Session (post-v0.1.0).
 
 **Reached from** (3):
 
-- 🟨 [S1 Empty session](#screen-empty-session) (quick-launch)
+- ✅ [S1 Empty session](#screen-empty-session) (quick-launch)
 - ✅ [S2 Conversation shell](#screen-conversation) (quick-launch)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (quick-launch)
 
@@ -691,13 +697,13 @@ App icon and brand mark compared alongside **Calm**'s 5×5 flat geometric gramma
 
 **Leads to** (3):
 
-- 🟨 [S1 Empty session](#screen-empty-session) (close)
+- ✅ [S1 Empty session](#screen-empty-session) (close)
 - ✅ [S2 Conversation shell](#screen-conversation) (close)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (close)
 
 **Reached from** (3):
 
-- 🟨 [S1 Empty session](#screen-empty-session) (settings)
+- ✅ [S1 Empty session](#screen-empty-session) (settings)
 - ✅ [S2 Conversation shell](#screen-conversation) (settings)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (settings)
 
