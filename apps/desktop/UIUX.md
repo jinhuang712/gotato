@@ -30,7 +30,7 @@ UI and UX
 ├── 💭 5 S5 Quick Session launcher — Lightweight Command-K launcher for an isolated side Session (post-v0.1.0).  [screen-quick-session]
 ├── 🟨 6 S6 Settings and config pages — Two-column Settings replacing sidebar and center pane across Models, MCP servers, Appearance, Keymap, and About.  [screen-settings]
 │   ├── 🟨 6.1 Settings: Models and providers — Providers and models page with catalog discovery, API key/sign-in setup, compaction thresholds, and defaults.  [screen-settings-models]
-│   ├── 🟨 6.2 Settings: MCP servers — Pooled MCP server status, per-server context footprint, and hot-swappable toggles.  [screen-settings-mcp]
+│   ├── 🟨 6.2 Settings: MCP servers — One row per MCP server with tool counts and connection controls. A separate view estimates the context used by enabled tool definitions.  [screen-settings-mcp]
 │   ├── 🟨 6.3 Settings: Appearance and keymap — Theme, zoom/text controls, and keyboard shortcut reference.  [screen-settings-appearance]
 │   ├── ⬜ 6.4 Settings: Skills (v0.1.+) — Skills settings page deferred post-v0.1.0 with Harness v0.4.+ extension host.  [screen-settings-skills]
 │   ├── 🚫 6.5 Settings: Rules (superseded direction) — Early standalone Rules settings page exploration, superseded when Rules moved into WorkspaceView.  [screen-settings-rules]
@@ -498,10 +498,19 @@ State machine for attachment handling, edits/rewinds, forks, and sub-agent navig
 
 Three-pane workbench: grouped/pinned Session sidebar, centered conversation stream, and draggable Overview cards.
 
-**Files** (2):
+On 2026-12-20 the maintainer kept the Overview card read-only and moved recovery to Settings. The MCP prototype opens the card from the Settings back button.
+
+| MCP card | Verdict |
+| --- | --- |
+| Compact summary | Show connection and enabled tool counts. Click to open [Settings: MCP servers](#screen-settings-mcp). |
+| Failure detail | Give the first failed server priority when one needs attention. Keep Retry in Settings. |
+| Agent setup | Offer setup in Settings. Hide the card when there are no servers. |
+
+**Files** (3):
 
 - [mcp-servers.html](<prototype/explorations/mcp-servers.html>) (exploration)
 - [s4-workbench.html](<prototype/screens/s4-workbench.html>) (prototype)
+- [s6-settings-mcp.html](<prototype/screens/s6-settings-mcp.html>) (exploration)
 
 **Delivered by** (1):
 
@@ -741,7 +750,20 @@ Providers and models page with catalog discovery, API key/sign-in setup, compact
 
 `screen-settings-mcp` · 🟨 building · P1 · part
 
-Pooled MCP server status, per-server context footprint, and hot-swappable toggles.
+One row per MCP server with tool counts and connection controls. A separate view estimates the context used by enabled tool definitions.
+
+The maintainer reviewed the first three Settings layouts and remixed them on 2026-12-20. Keep server controls in Settings. Remove the nested tool list, individual checkboxes and large empty-state button. Show both counts and use a Connected button. Put the read-only context breakdown on its own page.
+
+| Study | Verdict |
+| --- | --- |
+| First exploration A, B and C | Keep the single route from Overview and the Agent setup draft. Drop the expandable editor shared by all three. |
+| Flat A, aligned columns | Implementation of the remix. Compare total and enabled counts down the list. |
+| Flat B, counts under the name | Keeps more room for the name but makes the counts harder to compare. |
+| Flat C, token cost on the row | Repeats the context view and adds detail to the connection list. |
+
+The Settings prototype includes all three flat layouts. Its default shows A. The two breakdowns sort the estimated size of enabled definitions on connected servers by server or by tool. A conversation may retain a different tool set.
+
+**Proof**: Offscreen on 2026-12-20. TestThePersonTurnsAnMCPServerOnAndTheAgentCallsItsTool used a local Daemon and HTTP server with a scripted model. TestMCPContextIsReadOnlyAndFollowsConnections checked both views.
 
 **Files** (2):
 

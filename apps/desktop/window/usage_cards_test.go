@@ -67,8 +67,8 @@ func TestUsageCardsStartSmall(t *testing.T) {
 	}
 }
 
-// A layout saved before these cards existed loads, and gets them, small in the
-// sidebar, after the cards it holds.
+// A layout saved before these cards existed loads, and gets the small usage cards
+// and the medium MCP card after the cards it holds.
 func TestAnOlderLayoutGetsTheNewCards(t *testing.T) {
 	old := []CardPref{{cardContext, placeComposer, cardSmall}, {cardProgress, placeComposer, cardLarge}, {cardChanged, placeSidebar, cardMedium}, {cardTasks, placeSidebar, cardLarge}}
 	raw, err := json.Marshal(map[string]any{"cards": old})
@@ -85,6 +85,7 @@ func TestAnOlderLayoutGetsTheNewCards(t *testing.T) {
 	for _, name := range usageCards {
 		want = append(want, CardPref{name, placeSidebar, cardSmall})
 	}
+	want = append(want, CardPref{cardMCP, placeSidebar, cardMedium})
 	if got := a.prefs.Peek().layout(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("the layout is %+v, want %+v", got, want)
 	}

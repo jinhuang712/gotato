@@ -124,6 +124,8 @@ func (a *App) speaks(name string) bool {
 		return len(a.semantic().Steps) > 0
 	case name == cardChanged:
 		return a.changes.Get().sum.total().files > 0
+	case name == cardMCP:
+		return len(a.mcp.list.Get().Servers) > 0
 	case name == cardTasks:
 		return len(a.tasksHere.Get()) > 0
 	case slices.Contains(usageCards, name):
@@ -153,6 +155,8 @@ func (a *App) cardBody(c CardPref, wide float32) float32 {
 		return a.progressBody(c)
 	case cardChanged:
 		return a.filesBody(c, wide)
+	case cardMCP:
+		return a.mcpCardHeight(c)
 	case cardTasks:
 		return a.tasksBody(c, wide)
 	case cardCost:
@@ -175,6 +179,8 @@ func (a *App) lineWidth(name string) float32 {
 		return a.progressLine()
 	case cardChanged:
 		return a.filesLine()
+	case cardMCP:
+		return textWidth(mcpSummaryOf(a.mcp.list.Get()).line(), sizeCaption)
 	case cardTasks:
 		return a.tasksLine()
 	case cardCost:

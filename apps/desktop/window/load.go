@@ -54,6 +54,7 @@ func (a *App) reload() {
 	a.reloadSessions()
 	a.reloadWorkspaces()
 	a.reloadTasks()
+	a.reloadMCP()
 }
 
 // reloadSessions asks the Daemon for its list of Sessions.
@@ -112,6 +113,10 @@ func (a *App) lost(err error) {
 func (a *App) noticed(n contract.Notice) {
 	switch n.Kind {
 	case contract.NoticeSessions:
+		// Admitting a Run can start an idle server or discover a file edit.
+		if a.mcpVisible() {
+			a.reloadMCP()
+		}
 		a.reloadSessions()
 		a.reloadWorkspaces()
 	case contract.NoticeWorkspaces:

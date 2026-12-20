@@ -34,11 +34,11 @@ What we stand for:
 
 Gotato lets a Go service run an agent and keep its conversation across restarts. You can use the model layer alone, embed the runtime, or use the harness through a command or a native window. The first desktop release targets a full day of work on macOS, from a first message to reopening the same conversation the next day.
 
-The immediate focus is **missing Desktop interactions**. Find now highlights words inside long replies. Next, show MCP server status in Overview. Check each change as it lands and run the broader workflows together in Eval. Give the integrated window a final polish before the macOS release checks.
+The immediate focus is **missing Desktop interactions**. Find highlights matches inside long replies. Overview shows shared MCP connections and opens their settings. Check each change as it lands and run the broader workflows together in Eval. Give the integrated window a final polish before the macOS release checks.
 
 | Area | Work that can proceed now | What the release needs |
 |---|---|---|
-| [Desktop](apps/desktop/README.md) | Finish the Overview card for MCP servers and the remaining actions in conversation menus. | The maintainer checks input, clipboard, menus and motion on an unlocked Mac. |
+| [Desktop](apps/desktop/README.md) | Finish the remaining actions in conversation menus. | The maintainer checks input, clipboard, menus and motion on an unlocked Mac. |
 | [Harness](docs/harness/README.md) | Exercise shared MCP connections during a configuration change. | A Run keeps its tools through a reload. The next Run sees the change. Try a separately installed server. |
 | [Runtime](docs/runtime/README.md) | Review the offline crash replay and 2,000-Turn results. | A recovered Session continues from the saved Record. A live check measures what a Recap retained. |
 | [Models](docs/models/specs/model.md) | Check response phases, Chat Completions and Gemini as each endpoint becomes available. | Capture a streamed reply and tool replay on a funded Gemini endpoint, and verify phase labels on Responses. |

@@ -2,7 +2,6 @@ package window
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -22,7 +21,8 @@ type fakeMCP struct {
 	changes []string
 	checked []string
 	// refuse is the reason the fake refuses every change with, when set.
-	refuse string
+	refuse            string
+	checkErr, listErr error
 }
 
 // at is the place of a server in the list, or -1. The caller holds mu.
@@ -41,6 +41,9 @@ func (d *fakeDaemon) MCPServers(context.Context) (contract.MCPServerList, error)
 	f := &d.mcp
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.listErr != nil {
+		return contract.MCPServerList{}, f.listErr
+	}
 	out := f.list
 	out.Servers = slices.Clone(f.list.Servers)
 	return out, nil
@@ -58,13 +61,9 @@ func (d *fakeDaemon) ChangeMCPServer(_ context.Context, name string, c contract.
 		return contract.MCPServerInfo{}, nil
 	}
 	s := &f.list.Servers[at]
-	for i := range s.Tools {
-		if on, named := c.Tools[s.Tools[i].Name]; named {
-			s.Tools[i].Disabled = !on
-			f.changes = append(f.changes, fmt.Sprintf("%s.%s %v", name, s.Tools[i].Name, on))
-		}
+	if len(c.Tools) != 0 {
+		panic("Settings tried to change an individual tool")
 	}
-	s.Tokens = fakeListed(s.Tools)
 	if c.Disabled == nil {
 		return *s, nil
 	}
@@ -72,6 +71,7 @@ func (d *fakeDaemon) ChangeMCPServer(_ context.Context, name string, c contract.
 	word := " on"
 	if s.Disabled {
 		s.State, word = contract.MCPStateOff, " off"
+		s.Tools = nil
 	}
 	f.changes = append(f.changes, name+word)
 	return *s, nil
@@ -82,6 +82,9 @@ func (d *fakeDaemon) CheckMCPServer(_ context.Context, name string) (contract.MC
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.checked = append(f.checked, name)
+	if f.checkErr != nil {
+		return contract.MCPServerInfo{}, f.checkErr
+	}
 	at := f.at(name)
 	if at < 0 {
 		return contract.MCPServerInfo{}, nil
@@ -89,21 +92,8 @@ func (d *fakeDaemon) CheckMCPServer(_ context.Context, name string) (contract.MC
 	s := &f.list.Servers[at]
 	s.State, s.Error = contract.MCPStateConnected, ""
 	s.Tools = []contract.MCPTool{{Name: "ping", Description: "Answers pong.", Tokens: 40}}
-	s.Tokens = fakeListed(s.Tools)
+	s.Tokens = 10
 	return *s, nil
-}
-
-// fakeListed is what the fake says a server takes of every conversation: 10
-// tokens for each tool that is on.
-func fakeListed(tools []contract.MCPTool) int {
-	const each = 10
-	on := 0
-	for _, t := range tools {
-		if !t.Disabled {
-			on++
-		}
-	}
-	return on * each
 }
 
 // mcpSample is a file of 3 servers: one connected with 2 tools and a key in
@@ -126,7 +116,9 @@ func mcpSample() contract.MCPServerList {
 func mcpRig(t *testing.T, list contract.MCPServerList) *rig {
 	t.Helper()
 	r := newRig(t)
+	r.daemon.mcp.mu.Lock()
 	r.daemon.mcp.list = list
+	r.daemon.mcp.mu.Unlock()
 	r.app.cfg.OpenPath = func(string) {}
 	r.app.settingsShown.Set(true)
 	r.app.settingsPage.Set(pageMCP)
@@ -138,49 +130,22 @@ func mcpRig(t *testing.T, list contract.MCPServerList) *rig {
 	return r
 }
 
-// The page says of each server what the Daemon says: how many of its tools
-// are on and what it takes of the context, or why it failed, and nothing of
-// one that is off, which its switch says; and first what the servers take in
-// all. A click unfolds a server's tools,
-// each with what it does and what it adds, then what the server runs and the
-// names its entry sets, and a second click folds them.
+// The list never unfolds, and only Settings can change a connection.
 func TestTheMCPPageSaysHowEachServerStands(t *testing.T) {
 	r := mcpRig(t, mcpSample())
-	for _, want := range []string{"github", "2 of 3 tools", "20 + 680", "notes", "tracker", "The server answered 401", "Open mcp.json", mcpAsk,
-		"20 tokens in every conversation, and up to 680 more as the agent loads tools."} {
+	for _, want := range []string{"github", "Tools", "Enabled", "3", "2", "Connected", "notes", "Connect", "tracker", "Retry", "Context usage", mcpAsk} {
 		if !r.tt.HasExactText(want) {
-			t.Errorf("the page does not say %q: %q", want, r.tt.Texts())
+			t.Errorf("missing %q in %q", want, r.tt.Texts())
 		}
 	}
-	if r.tt.HasExactText("Off") {
-		t.Errorf("a server that is off says so beside its switch: %q", r.tt.Texts())
-	}
-	if r.shows("create_issue") {
-		t.Fatalf("a server shows its tools before it is unfolded: %q", r.tt.Texts())
-	}
-	if err := r.tt.Click("github"); err != nil {
-		t.Fatal(err)
-	}
-	settle(r.tt)
-	for _, want := range []string{"npx -y github-mcp", "Sets GITHUB_TOKEN", "create_issue", "Opens an issue in a repository.", "+412", "search_code", "Searches the code of a repository.", "+268",
-		"delete_repository", "Deletes a repository for good.", "+150"} {
-		if !r.tt.HasExactText(want) {
-			t.Errorf("the unfolded server does not say %q: %q", want, r.tt.Texts())
+	for _, hidden := range []string{"create_issue", "GITHUB_TOKEN", "npx", "Open mcp.json", "https://tracker.example"} {
+		if r.shows(hidden) {
+			t.Errorf("the server list exposed %q", hidden)
 		}
 	}
-	if err := r.tt.Click("github"); err != nil {
-		t.Fatal(err)
-	}
-	settle(r.tt)
-	if r.shows("create_issue") {
-		t.Errorf("a second click left the tools unfolded: %q", r.tt.Texts())
-	}
-	if err := r.tt.Click("tracker"); err != nil {
-		t.Fatal(err)
-	}
-	settle(r.tt)
-	if !r.tt.HasExactText("https://tracker.example/mcp") || !r.tt.HasExactText("Sets Authorization") {
-		t.Errorf("a failed server unfolded does not say what it runs: %q", r.tt.Texts())
+	r.click("Retry tracker", func() bool { return !r.tt.HasExactText("Retry") && r.tt.HasExactText("1") })
+	if changes, checked := r.daemon.mcp.sent(); len(changes) != 0 || !slices.Equal(checked, []string{"tracker"}) {
+		t.Fatalf("retry changed %q and checked %q", changes, checked)
 	}
 }
 
@@ -195,23 +160,25 @@ func TestTheMCPPageSaysWhatIsWrongInTheFile(t *testing.T) {
 	}
 }
 
-// The page changes a server by its switch alone. Turned off, the server is
+// The page changes a server by its connection button. Turned off, the server is
 // off on the Daemon; turned on, it is connected at once, so its line says
 // how many tools it has. A change the Daemon refuses is said and not shown as
 // made.
-func TestTheMCPSwitchTurnsAServerOffAndOn(t *testing.T) {
+func TestTheMCPButtonTurnsAServerOffAndOn(t *testing.T) {
 	r := mcpRig(t, mcpSample())
-	if err := r.tt.Click("github on"); err != nil {
+	if err := r.tt.Click("Disconnect github"); err != nil {
 		t.Fatal(err)
 	}
 	r.until("github is off", func() bool {
 		changes, _ := r.daemon.mcp.sent()
-		return len(changes) == 1 && !r.shows("of 3 tools")
+		return len(changes) == 1 && r.tt.HasExactText("Connect github") && len(r.app.mcp.busy.Peek()) == 0
 	})
-	if err := r.tt.Click("notes on"); err != nil {
+	if err := r.tt.Click("Connect notes"); err != nil {
 		t.Fatal(err)
 	}
-	r.until("notes is on and connected", func() bool { return r.tt.HasExactText("1 tool") && r.tt.HasExactText("10 + 40") })
+	r.until("notes is on and connected", func() bool {
+		return r.tt.HasExactText("1") && r.tt.HasExactText("Disconnect notes") && len(r.app.mcp.busy.Peek()) == 0
+	})
 	if changes, checked := r.daemon.mcp.sent(); !slices.Equal(changes, []string{"github off", "notes on"}) || !slices.Equal(checked, []string{"notes"}) {
 		t.Fatalf("the Daemon was sent the changes %q and the checks %q", changes, checked)
 	}
@@ -219,37 +186,15 @@ func TestTheMCPSwitchTurnsAServerOffAndOn(t *testing.T) {
 	r.daemon.mcp.mu.Lock()
 	r.daemon.mcp.refuse = "the file does not parse"
 	r.daemon.mcp.mu.Unlock()
-	if err := r.tt.Click("tracker on"); err != nil {
+	if err := r.tt.Click("Disable tracker"); err != nil {
 		t.Fatal(err)
 	}
 	r.until("the refusal shows", func() bool { return r.shows("The server could not be changed: the file does not parse") })
-	if serverIn(r.app.mcp.list.Peek(), "tracker").Disabled {
+	if r.app.mcp.list.Peek().Servers[2].Disabled {
 		t.Errorf("a refused change is shown as made")
 	}
 	if changes, _ := r.daemon.mcp.sent(); len(changes) != 2 {
 		t.Errorf("the Daemon took the refused change: %q", changes)
-	}
-}
-
-// A tool of a server has a check of its own: turned off, the Daemon is told
-// so, and the server's line counts neither it nor what it adds; turned on, it
-// counts again.
-func TestTheMCPPageTurnsAToolOffAndOn(t *testing.T) {
-	r := mcpRig(t, mcpSample())
-	if err := r.tt.Click("github"); err != nil {
-		t.Fatal(err)
-	}
-	settle(r.tt)
-	if err := r.tt.Click("search_code on"); err != nil {
-		t.Fatal(err)
-	}
-	r.until("search_code is off", func() bool { return r.tt.HasExactText("1 of 3 tools") && r.tt.HasExactText("10 + 412") })
-	if err := r.tt.Click("delete_repository on"); err != nil {
-		t.Fatal(err)
-	}
-	r.until("delete_repository is on", func() bool { return r.tt.HasExactText("2 of 3 tools") && r.tt.HasExactText("20 + 562") })
-	if changes, checked := r.daemon.mcp.sent(); !slices.Equal(changes, []string{"github.search_code false", "github.delete_repository true"}) || len(checked) != 0 {
-		t.Errorf("the Daemon was sent the changes %q and the checks %q", changes, checked)
 	}
 }
 
@@ -283,22 +228,26 @@ func TestTheMCPPageFollowsTheDaemonsNotice(t *testing.T) {
 	r.until("the servers that left are gone", func() bool { return !r.tt.HasExactText("tracker") && r.tt.HasExactText("github") })
 }
 
-// The page with servers in each state, one of them unfolded, a failed one
-// unfolded, and with no server.
+// The list and both read-only breakdowns, with an empty state.
 func TestSnapshotMCPServers(t *testing.T) {
 	var none []string
 	page := func() *App {
 		a := settingsApp(pageMCP, &none, &none)
+		catalog := a.catalog.Peek()
+		for i := range catalog.Models {
+			catalog.Models[i].WindowTokens = 200_000
+		}
+		a.catalog.Set(catalog)
 		a.mcp.list.Set(mcpPictured())
 		return a
 	}
 	snap(t, "settings-mcp-listed", snapWidth, snapHeight, page().View)
-	open := page()
-	open.mcp.open.Set("github")
-	snap(t, "settings-mcp-open", snapWidth, snapHeight, open.View)
-	failed := page()
-	failed.mcp.open.Set("tracker")
-	snap(t, "settings-mcp-failed", snapWidth, snapHeight, failed.View)
+	for i, name := range []string{"servers", "tools"} {
+		a := page()
+		a.mcp.usage.Set(true)
+		a.mcp.by.Set(i)
+		snap(t, "settings-mcp-"+name, snapWidth, snapHeight, a.View)
+	}
 	snap(t, "settings-mcp-empty", snapWidth, snapHeight, settingsApp(pageMCP, &none, &none).View)
 }
 
@@ -324,4 +273,52 @@ func mcpPictured() contract.MCPServerList {
 		{Name: "tracker", Kind: contract.MCPKindHTTP, URL: "https://tracker.example/mcp", HeaderNames: []string{"Authorization"},
 			State: contract.MCPStateFailed, Error: "mcp tracker: the server answered 401"},
 	}}
+}
+
+// A late reply from opening Settings cannot undo a more recent refresh.
+func TestMCPRefreshKeepsTheNewerListing(t *testing.T) {
+	d := &fakeDaemon{}
+	posts := make(chan func(), 2)
+	a := New(Config{Backend: d, Post: func(f func()) { posts <- f }})
+	defer a.Close()
+	a.reloadMCP()
+	old := <-posts
+	d.mcp.list = mcpSample()
+	a.reloadMCP()
+	fresh := <-posts
+	fresh()
+	old()
+	if len(a.mcp.list.Peek().Servers) != 3 {
+		t.Fatal("a late read cleared the current listing")
+	}
+}
+
+func TestMCPIdleServerCanConnectWithoutEditingTheFile(t *testing.T) {
+	list := mcpSample()
+	list.Servers[0].State = contract.MCPStateIdle
+	r := mcpRig(t, list)
+	r.click("Connect github", func() bool { return r.shows("Disconnect github") })
+	if changes, checks := r.daemon.mcp.sent(); len(changes) != 0 || !slices.Equal(checks, []string{"github"}) {
+		t.Fatalf("idle server changed %q and checked %q", changes, checks)
+	}
+}
+
+// The file can change before a connection fails. A broken follow-up read
+// must not hide that outcome or leave an old load error after recovery.
+func TestMCPConnectKeepsSavedStateWhenCheckFails(t *testing.T) {
+	r := mcpRig(t, mcpSample())
+	f := &r.daemon.mcp
+	f.mu.Lock()
+	f.checkErr = context.DeadlineExceeded
+	f.listErr = context.DeadlineExceeded
+	f.mu.Unlock()
+	r.click("Connect notes", func() bool { return r.shows("Could not load MCP servers") })
+	if !r.shows("Could not connect to notes") || !r.shows("Disable notes") || r.shows("could not be changed") {
+		t.Fatalf("lost the saved change or connection error: %q", r.tt.Texts())
+	}
+	f.mu.Lock()
+	f.listErr = nil
+	f.mu.Unlock()
+	r.app.noticed(contract.Notice{Kind: contract.NoticeMCPServers})
+	r.until("listing recovered", func() bool { return !r.shows("Could not load MCP servers") })
 }

@@ -68,8 +68,6 @@ type settingsSection struct {
 // Models page has none: its providers and models are its own.
 func (a *App) sectionsOf(page int) []settingsSection {
 	switch page {
-	case pageMCP:
-		return []settingsSection{{key: "mcp", body: a.mcpPage}}
 	case pageAppearance:
 		return []settingsSection{{key: "appearance", body: a.appearancePage}}
 	case pageKeymap:
@@ -108,15 +106,31 @@ func (a *App) settingsSide() {
 
 // settingsPageView builds page, an index of settingsPages, under its title.
 func (a *App) settingsPageView(page int) {
-	ui.ScrollView().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-		a.settingsColumn(ui.Column()).Children(func() {
-			a.pageTitle(page)
-			if page == pageModels {
-				a.modelsPage()
-				return
+	if page == pageMCP {
+		ui.OnCleanup(func() { a.mcp.usage.Set(false) })
+		ui.DynamicOn(a.mcp.usage.Get, func(usage bool) {
+			a.reloadMCP()
+			if usage {
+				a.settingsScroll(a.mcpContext)
+			} else {
+				a.settingsScroll(a.mcpPage)
 			}
-			a.sections(page)
 		})
+		return
+	}
+	a.settingsScroll(func() {
+		a.pageTitle(page)
+		if page == pageModels {
+			a.modelsPage()
+			return
+		}
+		a.sections(page)
+	})
+}
+
+func (a *App) settingsScroll(body func()) {
+	ui.ScrollView().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+		a.settingsColumn(ui.Column()).Children(body)
 	})
 }
 
@@ -153,7 +167,7 @@ func (a *App) settingsColumn(col ui.Element) ui.Element {
 }
 
 // pageTitle builds the title of page, an index of settingsPages, with the
-// Models page's menu at its end. The row is as tall as a control on every
+// action for Models or MCP servers at its end. The row is as tall as a control on every
 // page, so the title stands at one height whether the page has an action at
 // its end or not, and the menu's icon stands over the icons that end the rows.
 func (a *App) pageTitle(page int) {
@@ -163,7 +177,7 @@ func (a *App) pageTitle(page int) {
 		case pageModels:
 			ui.Row().Style(s.Margin(0, rowEnd, 0, 0)).Children(a.modelsMenu)
 		case pageMCP:
-			a.mcpFileButton()
+			a.textButton("mcp-usage", "Context usage", iconMCPUsage, iconRight).OnClick(func() { a.mcp.usage.Set(true) })
 		}
 	})
 }
