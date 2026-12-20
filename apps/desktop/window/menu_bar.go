@@ -14,7 +14,7 @@ import (
 // The menu stays installed as the active pane, conversation and Run change.
 func (a *App) MenuBar() []*mygo.MenuItem {
 	help := &mygo.MenuItem{Label: "Help", Submenu: []*mygo.MenuItem{
-		a.barItem("Keyboard Shortcuts", "CmdOrCtrl+/", nil, a.showShortcuts),
+		a.barItem("Keyboard Shortcuts", "shortcuts", nil, a.showShortcuts),
 		a.barItem("Open Daemon Logs", "", func() bool {
 			return a.status.Get().DataDir != "" && a.cfg.OpenPath != nil
 		}, func() { a.cfg.OpenPath(dataPath(a.status.Peek().DataDir, logsDir)) }),
@@ -25,13 +25,13 @@ func (a *App) MenuBar() []*mygo.MenuItem {
 	return []*mygo.MenuItem{
 		{Role: mygo.RoleAppMenu},
 		{Label: "File", Submenu: []*mygo.MenuItem{
-			a.barItem("New Conversation", "CmdOrCtrl+N", nil, a.NewConversation),
-			a.barItem("Attach Files…", "CmdOrCtrl+O", a.inBody, a.AttachFiles),
+			a.barItem("New Conversation", "new_conversation", nil, a.NewConversation),
+			a.barItem("Attach Files…", "attach_files", a.inBody, a.AttachFiles),
 			a.barItem("Export Conversation as Markdown…", "", func() bool {
 				return a.inConversation() && a.cfg.SaveFile != nil
 			}, func() { a.export(a.conv()) }),
 			mygo.Separator(),
-			a.barItem("Settings…", "CmdOrCtrl+,", nil, a.ToggleSettings),
+			a.barItem("Settings…", "settings", nil, a.ToggleSettings),
 		}},
 		a.editMenu(),
 		a.viewMenu(),
@@ -42,8 +42,13 @@ func (a *App) MenuBar() []*mygo.MenuItem {
 }
 
 // barItem keeps native enablement and dispatch on the same predicate.
-func (a *App) barItem(label, key string, enabled func() bool, run func()) *mygo.MenuItem {
+func (a *App) barItem(label, action string, enabled func() bool, run func()) *mygo.MenuItem {
 	c := ui.Current()
+	key := a.keys[action].name
+	// The default Zoom In also accepts + in the native menu.
+	if action == "zoom_in" && key == "CmdOrCtrl+=" {
+		key = "CmdOrCtrl+Plus"
+	}
 	item := &mygo.MenuItem{Label: label, Accelerator: key}
 	if enabled != nil {
 		ui.Watch(enabled, func(on, _ bool) { item.SetEnabled(on) })
@@ -73,7 +78,7 @@ func (a *App) sessionMenu() *mygo.MenuItem {
 		a.barItem("Rename Title", "", a.inConversation, func() { a.startRename(a.convID(), true) }),
 		a.barItem("Fork Session", "", idle.Get, func() { a.forkWhole(a.convID()) }),
 		mygo.Separator(),
-		a.barItem("Stop Run", "CmdOrCtrl+.", func() bool { return a.inBody() && a.running() }, a.abort),
+		a.barItem("Stop Run", "stop", func() bool { return a.inBody() && a.running() }, a.abort),
 		a.barItem("Compact Context Now", "", idle.Get, func() { a.compact(a.conv()) }),
 	}}
 }
@@ -92,7 +97,7 @@ func (a *App) editMenu() *mygo.MenuItem {
 		a.barItem("Paste as Quoted Context", "", func() bool {
 			return a.inBody() && a.composer != nil && !a.composer.Composing()
 		}, a.pasteQuote),
-		a.barItem("Find in Conversation", "CmdOrCtrl+F", a.inConversation, a.openFind),
+		a.barItem("Find in Conversation", "find", a.inConversation, a.openFind),
 	}}
 	if runtime.GOOS == "darwin" {
 		edit.Submenu = append(edit.Submenu, mygo.Separator(), &mygo.MenuItem{
@@ -109,18 +114,18 @@ func (a *App) viewMenu() *mygo.MenuItem {
 		})
 	})
 	return &mygo.MenuItem{Label: "View", Submenu: []*mygo.MenuItem{
-		a.barItem("Toggle Sidebar", "CmdOrCtrl+\\", nil, a.ToggleSidebar),
-		a.barItem("Toggle Overview", "CmdOrCtrl+I", nil, a.ToggleOverview),
-		a.barItem("Context", "CmdOrCtrl+Shift+I", nil, a.ToggleContext),
-		a.barItem("Search", "CmdOrCtrl+Shift+F", nil, a.OpenSearch),
+		a.barItem("Toggle Sidebar", "sidebar", nil, a.ToggleSidebar),
+		a.barItem("Toggle Overview", "overview", nil, a.ToggleOverview),
+		a.barItem("Context", "context", nil, a.ToggleContext),
+		a.barItem("Search", "search", nil, a.OpenSearch),
 		mygo.Separator(),
-		a.barItem("Jump to Bottom", "CmdOrCtrl+Down", a.inConversation, func() { a.conv().scrollToEnd() }),
+		a.barItem("Jump to Bottom", "jump_to_end", a.inConversation, func() { a.conv().scrollToEnd() }),
 		a.barItem("Expand All Tool Calls", "", tools.Get, a.expandToolCalls),
 		a.barItem("Collapse All Tool Calls", "", tools.Get, a.collapseToolCalls),
 		mygo.Separator(),
-		a.barItem("Actual Size", "CmdOrCtrl+0", nil, a.ActualSize),
-		a.barItem("Zoom In", "CmdOrCtrl+Plus", nil, a.ZoomIn),
-		a.barItem("Zoom Out", "CmdOrCtrl+-", nil, a.ZoomOut),
+		a.barItem("Actual Size", "actual_size", nil, a.ActualSize),
+		a.barItem("Zoom In", "zoom_in", nil, a.ZoomIn),
+		a.barItem("Zoom Out", "zoom_out", nil, a.ZoomOut),
 	}}
 }
 

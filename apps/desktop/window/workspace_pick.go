@@ -46,7 +46,7 @@ func (a *App) placeButton() {
 		})
 	})
 	b.OnClick(func() { a.spaces.pickOpen.Set(!a.spaces.pickOpen.Peek()) })
-	ui.PopoverBase(b, a.spaces.pickOpen, func(panel ui.Element) {
+	a.popover(b, a.spaces.pickOpen, func(panel ui.Element) {
 		a.floating(panel, radiusPanel).Style(s.Margin(panelGap, 0), s.Padding(panelPad), s.Width(placeWidth), panelMotion).FocusGroup(ui.Vertical)
 		ui.Dynamic(a.placeRows)
 	})

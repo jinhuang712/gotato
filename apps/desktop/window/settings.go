@@ -81,7 +81,7 @@ func (a *App) sectionsOf(page int) []settingsSection {
 // over the whole width beside the sidebar, which lists the pages. Escape
 // goes back to the conversation.
 func (a *App) settings() {
-	ui.Shortcut(0, ui.KeyEscape, func() {
+	a.keys["escape"].bind(func() {
 		a.settingsShown.Set(false)
 	})
 	ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {

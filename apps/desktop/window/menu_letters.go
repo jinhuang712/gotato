@@ -159,6 +159,7 @@ func (a *App) popupMenu(parts *ui.MenuParts, open *ui.Signal[bool], fill func(m 
 			open.Set(false)
 			return
 		}
+		a.panelEscape(panel, open)
 		m.draw(panel)
 	}, place...)
 }

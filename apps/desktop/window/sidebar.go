@@ -134,7 +134,7 @@ func (a *App) renameField() ui.Element {
 			switch {
 			case k.Key == ui.KeyEnter && k.Mods == 0:
 				a.keepRename(k.Text())
-			case k.Key == ui.KeyEscape && k.Mods == 0:
+			case a.keys["escape"].matches(k.Key, k.Mods):
 				a.rename.target.Set(renameTarget{})
 			default:
 				return false

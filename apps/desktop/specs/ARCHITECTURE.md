@@ -2,7 +2,7 @@
 
 # Gotato Desktop — Architecture
 
-Gotato Desktop is a Client of the harness, whose architecture is in [docs/harness/specs/ARCHITECTURE.md](../../../docs/harness/specs/ARCHITECTURE.md). `cmd/gotato-desktop` opens the window, which finds the Daemon or starts it, and `cmd/gotato-desktop daemon` runs the harness's Daemon on a desk. This page holds the app's own package, what the window owns, and how it is tested.
+Gotato Desktop is a Client of the harness, whose architecture is in [docs/harness/specs/ARCHITECTURE.md](../../../docs/harness/specs/ARCHITECTURE.md). `cmd/gotato-desktop` opens the window, which finds the Daemon or starts it, and `cmd/gotato-desktop daemon` runs the harness's Daemon on a desk. The macOS bundle links `gotato` to this same executable. `gotato config` runs without starting the window. It uses the harness Client for providers, models and MCP servers. The window and the command share the preference reader and writer for `~/.gotato/window.json`. They serialize edits across processes, and the window preserves command-line changes when saving unrelated preferences. The next launch uses the saved shortcut map for input, menu accelerators and Settings.
 
 <a id="desktop-spec-architecture-the-package"></a>
 ## The package
@@ -25,4 +25,4 @@ Gotato Desktop is a Client of the harness, whose architecture is in [docs/harnes
 - **End-to-end test (`e2e_test.go`):** One offscreen window on a real Daemon over a Unix socket, with a scripted model and the real tools: a task is typed, a file changes on disk, a second window reattaches, and a second Daemon lists the conversation from disk.
 - **Frame probe (`screen_test.go`, `scripts/desktop-frames.sh`):** With `GOTATO_SCREEN` set, the real program runs as a Daemon and as a window on the machine's screen, on a temporary home with a fake provider. A build with the `e2e` tag is driven through the toolkit's automation socket, and `MYGO_FRAME_STATS` logs each frame while a reply streams and while a conversation of 1,000 messages scrolls (*Frame time while a reply streams*, *Frame time while a long conversation scrolls*). `GOTATO_SCREEN_HOME` makes a directory a home that holds that conversation, for a person to look at in the window. Cross-module benchmarks and competitor CLI runs live in `/eval/` (GOALS.md).
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.2.1 -->

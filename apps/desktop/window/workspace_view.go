@@ -19,7 +19,7 @@ const spaceNameHeight = 34
 // workspaceKeys takes the key of the Workspace view: Escape closes it.
 func (a *App) workspaceKeys() {
 	ui.Show(a.showsWorkspace, func() {
-		ui.Shortcut(0, ui.KeyEscape, a.closeWorkspace)
+		a.keys["escape"].bind(a.closeWorkspace)
 	})
 }
 
@@ -115,7 +115,7 @@ func (a *App) nameField(enter func(text string), escape func(), leave func(text 
 		switch {
 		case k.Key == ui.KeyEnter && k.Mods == 0:
 			enter(k.Text())
-		case k.Key == ui.KeyEscape && k.Mods == 0:
+		case a.keys["escape"].matches(k.Key, k.Mods):
 			escape()
 		default:
 			return false

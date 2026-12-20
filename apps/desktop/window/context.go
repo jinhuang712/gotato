@@ -56,9 +56,9 @@ func (a *App) ToggleContext() {
 // contextKeys takes the keys of the Context view: Shift+Command+I opens and
 // closes it, and Escape closes it while it shows.
 func (a *App) contextKeys() {
-	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyI, a.ToggleContext)
+	a.keys["context"].bind(a.ToggleContext)
 	ui.Show(a.showsContext, func() {
-		ui.Shortcut(0, ui.KeyEscape, func() { a.contextShown.Set(false) })
+		a.keys["escape"].bind(func() { a.contextShown.Set(false) })
 	})
 }
 

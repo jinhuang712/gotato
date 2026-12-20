@@ -76,10 +76,10 @@ const (
 
 // sendWays are the ways to send a message while a Run goes, with the keys
 // of each.
-var sendWays = []struct{ kind, label, keys string }{
-	{contract.MessageSteer, "Send at the next step", "↩"},
-	{contract.MessageFollowUp, "Send when the task ends", "⌘↩"},
-	{contract.MessageInterrupt, "Interrupt and send", "⌥."},
+var sendWays = []struct{ kind, label, action string }{
+	{contract.MessageSteer, "Send at the next step", "send"},
+	{contract.MessageFollowUp, "Send when the task ends", "follow_up"},
+	{contract.MessageInterrupt, "Interrupt and send", "interrupt"},
 }
 
 // queueNote says when a queued message is taken, for the ones that are not

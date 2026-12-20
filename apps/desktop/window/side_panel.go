@@ -78,7 +78,7 @@ func (a *App) viewButton() {
 			style.TextColor(a.look.text2), style.When(lit, style.Background(a.look.fill)), ground).
 		Children(func() { ui.Icon(iconView).Style(style.Width(iconSize), style.Height(iconSize)) })
 	b.OnClick(func() { open.Set(!open.Peek()) })
-	ui.PopoverBase(b, open, func(panel ui.Element) {
+	a.popover(b, open, func(panel ui.Element) {
 		a.floating(panel, radiusPanel).Style(style.Padding(viewPad), style.Width(viewWidth), style.Gap(viewGap), panelMotion).Children(func() {
 			for _, v := range viewSettings {
 				a.viewField(v)

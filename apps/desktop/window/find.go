@@ -411,7 +411,7 @@ func (a *App) findKey(k ui.TextKey) bool {
 		a.moveFind(1)
 	case k.Key == ui.KeyEnter && k.Mods == ui.Shift:
 		a.moveFind(-1)
-	case k.Key == ui.KeyEscape && k.Mods == 0:
+	case a.keys["escape"].matches(k.Key, k.Mods):
 		a.closeFind()
 	default:
 		return false

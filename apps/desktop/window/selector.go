@@ -68,7 +68,7 @@ func (a *App) modelButton(showProvider func() bool) {
 	b.OnClick(func() {
 		a.modelOpen.Set(!a.modelOpen.Peek())
 	})
-	ui.PopoverBase(b, a.modelOpen, func(panel ui.Element) {
+	a.popover(b, a.modelOpen, func(panel ui.Element) {
 		a.floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(selectorWidth), panelMotion).
 			FocusGroup(ui.Vertical)
 		a.modelRows()
@@ -114,7 +114,7 @@ func (a *App) effortMenuButton() {
 	b.OnClick(func() {
 		a.effortOpen.Set(!a.effortOpen.Peek())
 	})
-	ui.PopoverBase(b, a.effortOpen, func(panel ui.Element) {
+	a.popover(b, a.effortOpen, func(panel ui.Element) {
 		a.floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(effortWidth), panelMotion).
 			FocusGroup(ui.Vertical)
 		ui.For(a.modelEfforts, func(e string) string { return e }, a.effortRow)

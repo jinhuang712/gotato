@@ -41,9 +41,9 @@ func zoomNext(z float32, way int) float32 {
 func (a *App) followRoom() {
 	c := ui.Current()
 	ui.Effect(func() { c.SetZoom(a.prefs.Get().Zoom) })
-	ui.Shortcut(ui.Cmd, ui.KeyEqual, a.ZoomIn)
-	ui.Shortcut(ui.Cmd, ui.KeyMinus, a.ZoomOut)
-	ui.Shortcut(ui.Cmd, ui.Key0, a.ActualSize)
+	a.keys["zoom_in"].bind(a.ZoomIn)
+	a.keys["zoom_out"].bind(a.ZoomOut)
+	a.keys["actual_size"].bind(a.ActualSize)
 	a.room = c.Size()
 	ui.Watch(a.narrow, func(narrow, _ bool) {
 		if !narrow {

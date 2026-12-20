@@ -18,40 +18,6 @@ const (
 	capRadius = 5
 )
 
-// shortcut is one thing a key does, with its keys, one to a cap.
-type shortcut struct {
-	action string
-	keys   []string
-}
-
-// shortcutGroups are what the window's keys do: the keys of the composer,
-// then those of the window.
-var shortcutGroups = [][]shortcut{
-	{
-		{"Send", []string{"↩"}},
-		{"New line", []string{"⇧", "↩"}},
-		{"Send when the task ends", []string{"⌘", "↩"}},
-		{"Interrupt and send", []string{"⌥", "."}},
-	},
-	{
-		{"Stop, close a panel, or leave Settings", []string{"esc"}},
-		{"Stop Run", []string{"⌘", "."}},
-		{"New conversation", []string{"⌘", "N"}},
-		{"Attach files", []string{"⌘", "O"}},
-		{"Sidebar", []string{"⌘", "\\"}},
-		{"Overview", []string{"⌘", "I"}},
-		{"Context", []string{"⇧", "⌘", "I"}},
-		{"Find in the conversation", []string{"⌘", "F"}},
-		{"Search the conversations", []string{"⇧", "⌘", "F"}},
-		{"Zoom in", []string{"⌘", "="}},
-		{"Zoom out", []string{"⌘", "−"}},
-		{"Actual size", []string{"⌘", "0"}},
-		{"Jump to the end", []string{"⌘", "↓"}},
-		{"Settings", []string{"⌘", ","}},
-		{"Keyboard Shortcuts", []string{"⌘", "/"}},
-	},
-}
-
 // appearancePage builds the person's choices of the window's look, each a
 // row of the page whose ways are marks with their names, applied and kept
 // at once.
@@ -211,7 +177,7 @@ func (a *App) shortcutsPage() {
 				for _, s := range group {
 					ui.Row().Key(s.action).Style(style.MinHeight(settingRowHeight), style.Padding(settingRowPad, 0, settingRowPad, 0), style.Gap(gapLoose*2)).Children(func() {
 						ui.Text(s.action).Style(style.FontSize(sizeUI), style.Grow(1), style.MinWidth(0))
-						a.keycaps(s.keys)
+						a.keycaps(a.keys[s.id].caps())
 					})
 				}
 			})

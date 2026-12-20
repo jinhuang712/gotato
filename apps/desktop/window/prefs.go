@@ -12,6 +12,8 @@ import (
 // Prefs are how the person likes the window to look and what it suggests. They
 // are kept as JSON in the file Config.PrefsPath names.
 type Prefs struct {
+	// Keymap holds shortcut overrides by action. An empty chord unbinds the action.
+	Keymap map[string]string `json:"keymap,omitempty"`
 	// Theme is "system", "light" or "dark".
 	Theme string `json:"theme"`
 	// TextSize is "small", "default" or "large": the size of the
@@ -86,21 +88,31 @@ func defaultPrefs() Prefs {
 // unreadable or not JSON gives the defaults, and a value it does not know
 // gives that one's default.
 func loadPrefs(path string) Prefs {
+	p, err := readPrefs(path)
+	// [FAILURE-CLASS] The window can still open with unreadable preferences.
+	if err != nil {
+		return defaultPrefs()
+	}
+	return p
+}
+
+func readPrefs(path string) (Prefs, error) {
 	p := defaultPrefs()
 	if path == "" {
-		return p
+		return p, nil
 	}
 	data, err := os.ReadFile(path)
-	// [FAILURE-CLASS] a missing or unreadable file is the defaults, never an error on screen.
+	if os.IsNotExist(err) {
+		return p, nil
+	}
 	if err != nil {
-		return p
+		return p, err
 	}
 	var read keptPrefs
-	// [FAILURE-CLASS] a broken file is the defaults, never an error on screen.
 	if err := json.Unmarshal(data, &read); err != nil {
-		return p
+		return p, fmt.Errorf("read %s: %w", path, err)
 	}
-	return read.known(p)
+	return read.known(p), nil
 }
 
 // keptPrefs is Prefs as a file holds them.
@@ -181,13 +193,88 @@ func savePrefs(path string, p Prefs) error {
 }
 
 // prefsDirMode is the mode of a folder made to keep the preferences in.
-const prefsDirMode = 0o755
+const (
+	prefsDirMode  = 0o755
+	prefsLockMode = 0o600
+)
+
+// updatePrefs serializes the read, edit and rename across the window and
+// the command. Lock a stable file since rename replaces the preferences.
+func updatePrefs(path string, edit func(*Prefs) error) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, prefsDirMode); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path+".lock", os.O_RDWR|os.O_CREATE, prefsLockMode)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = f.Close() }()
+	// [CONCURRENCY] Two clients can otherwise each replace the other's edit.
+	if err := lockPrefs(f); err != nil {
+		return err
+	}
+	p, err := readPrefs(path)
+	if err != nil {
+		return err
+	}
+	if err := edit(&p); err != nil {
+		return err
+	}
+	return savePrefs(path, p)
+}
 
 // setPrefs applies p at once and keeps it.
 func (a *App) setPrefs(p Prefs) {
+	before := a.prefs.Peek()
 	a.prefs.Set(p)
-	// [LIMITATION] a preference that could not be kept still applies until the window closes.
-	_ = savePrefs(a.cfg.PrefsPath, p)
+	if a.cfg.PrefsPath == "" {
+		return
+	}
+	// [LIMITATION] A preference that could not be kept still applies until the window closes.
+	_ = updatePrefs(a.cfg.PrefsPath, func(disk *Prefs) error {
+		// [DATA-LOSS] A running window can predate a command-line edit.
+		p.Keymap = disk.Keymap
+		p.Theme = edited(before.Theme, p.Theme, disk.Theme)
+		p.TextSize = edited(before.TextSize, p.TextSize, disk.TextSize)
+		p.Detail = edited(before.Detail, p.Detail, disk.Detail)
+		p.Zoom = edited(before.Zoom, p.Zoom, disk.Zoom)
+		p.WrapCode = edited(before.WrapCode, p.WrapCode, disk.WrapCode)
+		p.SuggestSize = edited(before.SuggestSize, p.SuggestSize, disk.SuggestSize)
+		p.SideFit = edited(before.SideFit, p.SideFit, disk.SideFit)
+		for _, v := range viewSettings {
+			*v.field(&p) = edited(*v.field(&before), *v.field(&p), *v.field(disk))
+		}
+		p.Cards = mergedCards(before, p, *disk)
+		*disk = p
+		return nil
+	})
+}
+
+// mergedCards preserves another client's card edits and order when the
+// window changed only a card's size or placement.
+func mergedCards(before, after, disk Prefs) []CardPref {
+	if slices.Equal(before.Cards, after.Cards) {
+		return disk.Cards
+	}
+	if slices.Equal(before.Cards, disk.Cards) {
+		return after.Cards
+	}
+	order := after.layout()
+	if slices.EqualFunc(before.layout(), order, func(a, b CardPref) bool { return a.Name == b.Name }) {
+		order = disk.layout()
+	}
+	for i, c := range order {
+		order[i] = edited(before.card(c.Name), after.card(c.Name), disk.card(c.Name))
+	}
+	return order
+}
+
+func edited[T comparable](before, after, disk T) T {
+	if before == after {
+		return disk
+	}
+	return after
 }
 
 // bodySize is the size of the conversation's text the person chose. A

@@ -76,9 +76,9 @@ func (a *App) closeSearch() { a.search.shown.Set(false) }
 // searchKeys takes the keys of the search: Shift+Command+F opens it, and
 // Escape closes it while it shows.
 func (a *App) searchKeys() {
-	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyF, a.OpenSearch)
+	a.keys["search"].bind(a.OpenSearch)
 	ui.Show(a.showsSearch, func() {
-		ui.Shortcut(0, ui.KeyEscape, a.closeSearch)
+		a.keys["escape"].bind(a.closeSearch)
 	})
 }
 

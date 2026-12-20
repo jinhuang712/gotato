@@ -35,6 +35,35 @@ Verify the download if desired (`shasum -a 256 -c SHA256SUMS.txt --ignore-missin
 > xattr -dr com.apple.quarantine /Applications/Gotato.app
 > ```
 
+### Configure Desktop from a terminal
+
+The Mac app includes `gotato`. Add its command directory to the current shell or invoke the executable by its full path. From a source checkout you can use `(cd apps/desktop && go run ./cmd/gotato-desktop config --help)`.
+
+```sh
+export PATH="/Applications/Gotato.app/Contents/MacOS:$PATH"
+gotato config --help
+gotato config list
+gotato config set theme dark text_size large
+gotato config set cards.mcp composer.small
+gotato config get keymap
+gotato config set keymap.new_conversation CmdOrCtrl+Shift+N
+gotato config reset keymap.new_conversation
+```
+
+Window preferences take effect when you next launch Desktop. `get keymap` lists all action names. Use an empty string to unbind one. To swap two keys, set both in the same command. Gotato checks the final set and saves the changes together. `reset keymap` restores every default binding.
+
+```sh
+gotato config set keymap.send CmdOrCtrl+Enter keymap.follow_up Enter
+gotato config reset keymap
+gotato config providers list
+gotato config models list
+gotato config mcp list
+```
+
+The provider, model and MCP commands use the local Daemon. A running task keeps the settings it started with. Supply keys on standard input, for example `gotato config providers key set anthropic < "$KEY_FILE"`. The file should contain just the key. Use `gotato config mcp put` with a complete server definition on standard input to add or replace a server. Use `gotato config mcp off NAME` to turn one off while keeping its definition.
+
+Commands write JSON to standard output. `gotato config providers sign-in chatgpt` prints the browser URL in the first JSON line. Leave it running until the next line reports the outcome. Exit status is 0 on success, 2 for invalid command arguments and 1 for other failures. The separate `gotato-run` command runs prompts. The repository’s `internal/cmd/gotato` remains a test tool for maintainers.
+
 ### Build from source
 
 ```sh
@@ -81,3 +110,5 @@ Start with `pmo summary --in desktop` (or `pmo dashboard`) to see open checkpoin
 ## License
 
 Gotato is licensed under the [Apache License 2.0](../../LICENSE).
+
+<!-- pmo-doc: 0.2.1 -->

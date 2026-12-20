@@ -155,10 +155,9 @@ func reply(ctx context.Context, t *testing.T, daemon *client.Client, session str
 }
 
 // usageLines is how many lines the usage has.
-const usageLines = 2
+const usageLines = 3
 
-// No argument opens the window, "daemon" runs the Daemon, and any other
-// argument is refused with the usage.
+// The command names are explicit so an unknown argument never opens the window.
 func TestAnUnknownArgumentIsRefused(t *testing.T) {
 	for _, c := range []struct {
 		args []string
@@ -167,8 +166,10 @@ func TestAnUnknownArgumentIsRefused(t *testing.T) {
 	}{
 		{nil, commandWindow, true},
 		{[]string{"daemon"}, commandDaemon, true},
-		{[]string{"help"}, "", false},
+		{[]string{"help"}, commandHelp, true},
+		{[]string{"config", "list"}, commandConfig, true},
 		{[]string{"--daemon"}, "", false},
+		{[]string{"daemon", "--help"}, "", false},
 	} {
 		got, err := commandOf(c.args)
 		if got != c.want || (err == nil) != c.ok {

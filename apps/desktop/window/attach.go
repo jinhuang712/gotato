@@ -281,6 +281,11 @@ func (a *App) cutChip(c chipAt) int {
 // chipKey has the caret treat a chip as one character: an arrow passes it,
 // and Backspace and Delete take it out. It reports whether it took the key.
 func (a *App) chipKey(k ui.TextKey) bool {
+	switch k.Key {
+	case ui.KeyBackspace, ui.KeyDelete, ui.KeyLeft, ui.KeyRight:
+	default:
+		return false
+	}
 	start, end := a.composer.TextSelection()
 	if start != end || (k.Mods != 0 && k.Mods != ui.Alt) {
 		return false

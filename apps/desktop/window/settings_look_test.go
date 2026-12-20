@@ -47,12 +47,16 @@ func TestShortcutsDrawOneCapPerKey(t *testing.T) {
 	a.settingsPage.Set(pageKeymap)
 	tt := ui.NewTester(a.View, snapWidth, snapHeight)
 	tt.Frame()
-	for _, key := range []string{"⌘", "N", "⇧", "↩", "esc"} {
+	keys := []string{"⌘", "N", "⇧", "↩", "esc"}
+	if ui.Cmd == ui.Ctrl {
+		keys = []string{"Ctrl", "N", "Shift", "Enter", "Escape"}
+	}
+	for _, key := range keys {
 		if !slices.Contains(tt.Texts(), key) {
 			t.Errorf("no cap shows %q: %q", key, tt.Texts())
 		}
 	}
-	if slices.Contains(tt.Texts(), "⌘N") {
+	if slices.Contains(tt.Texts(), ui.ShortcutText(ui.Cmd, ui.KeyN)) {
 		t.Errorf("two keys share one cap")
 	}
 }

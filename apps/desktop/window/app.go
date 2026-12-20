@@ -146,6 +146,7 @@ type App struct {
 	settingsPage  *ui.Signal[int]
 	// prefs are how the person likes the window to look.
 	prefs *ui.Signal[Prefs]
+	keys  map[string]binding
 	// contextShown says the Context view shows in place of the
 	// conversation.
 	contextShown *ui.Signal[bool]
@@ -215,6 +216,7 @@ func New(cfg Config) *App {
 	if err := addMarksFont(); err != nil {
 		cfg.Problem = orDefault(cfg.Problem, err.Error())
 	}
+	prefs := loadPrefs(cfg.PrefsPath)
 	ctx, stop := context.WithCancel(context.Background())
 	return &App{
 		cfg: cfg, look: colors, ctx: ctx, stop: stop, convs: map[string]*conversation{}, followed: ui.NewSignal(0),
@@ -229,7 +231,8 @@ func New(cfg Config) *App {
 		pickedModel: ui.NewSignal(""), pickedEffort: ui.NewSignal(""),
 		modelOpen: ui.NewSignal(false), effortOpen: ui.NewSignal(false), sendOpen: ui.NewSignal(false),
 		settingsShown: ui.NewSignal(false), settingsPage: ui.NewSignal(0),
-		prefs:        ui.NewSignalFunc(loadPrefs(cfg.PrefsPath), nil),
+		prefs:        ui.NewSignalFunc(prefs, nil),
+		keys:         prefs.activeKeys(),
 		contextShown: ui.NewSignal(false),
 		tasks:        ui.NewSignalFunc([]contract.TaskInfo(nil), nil), moreOpen: ui.NewSignal(false),
 		spaces: newSpaceState(), search: newSearching(), lift: newLifting(), models: newModelsView(), mcp: newMCPView(), sizes: newCompactSizes(), rename: newRenaming(), hold: newOrderHold(), fit: newFitting(), find: newFinder(),
@@ -393,22 +396,17 @@ const (
 	greetingTracking = -0.45
 )
 
-// shortcuts takes the keys that act on the conversation: Command+Down
-// jumps to its end, Command+F finds in it, and, once no panel is open to
-// close first, Escape takes back the pick of an earlier message, or stops the
-// Run in flight, and Option+period interrupts it with the composer's text (the
-// composer itself handles Option+period while it holds the focus). A key is
-// taken only while it has something to do, so that it reaches what else would
-// take it.
+// shortcuts takes a conversation key only while it has something to do,
+// so that it reaches what else would take it.
 func (a *App) shortcuts() {
 	ui.Show(func() bool { return a.pane() == paneBody && a.conv() != nil }, func() {
-		ui.Shortcut(ui.Cmd, ui.KeyDown, func() { a.conv().scrollToEnd() })
-		ui.Shortcut(ui.Cmd, ui.KeyF, a.openFind)
+		a.keys["jump_to_end"].bind(func() { a.conv().scrollToEnd() })
+		a.keys["find"].bind(a.openFind)
 	})
-	ui.Show(func() bool { return a.goesBack() && a.unpaneled() }, func() { ui.Shortcut(0, ui.KeyEscape, a.stayHere) })
+	ui.Show(func() bool { return a.goesBack() && a.unpaneled() }, func() { a.keys["escape"].bind(a.stayHere) })
 	ui.Show(a.stoppable, func() {
-		ui.Shortcut(0, ui.KeyEscape, a.abort)
-		ui.Shortcut(ui.Alt, ui.KeyPeriod, func() { a.send(contract.MessageInterrupt) })
+		a.keys["escape"].bind(a.abort)
+		a.keys["interrupt"].bind(func() { a.send(contract.MessageInterrupt) })
 	})
 }
 

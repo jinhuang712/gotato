@@ -158,16 +158,10 @@ func (a *App) composerCard(dock ui.Reader[ui.Size]) {
 
 // draftField keeps the same editor, selection and undo history at both sizes.
 func (a *App) draftField(dock, card ui.Reader[ui.Size]) {
-	a.composer = ui.TextAreaBase(a.draft).Lines(1, composerLines).Placeholder(a.composerHint).OnTextKey(a.composerKey).
+	a.composer = ui.TextAreaBase(a.draft).Lines(1, composerLines).Placeholder(a.composerHint).OnTextKey(a.chipKey).
 		OnPaste(a.pasteInto(ui.Current().Clipboard())).TextRanges(a.draftChips)
 	a.composer.Key("composer").Style(chipFont, s.FontSize(sizeBody), s.LineHeight(composerLine), s.Padding(0, padControl), s.Grow(1), s.MinWidth(0)).AutoFocus()
-	a.composer.OnKey(func(k ui.KeyEvent) bool {
-		if k.Key == ui.KeyPeriod && k.Mods == ui.Alt && !a.composer.Composing() && a.stoppable() {
-			a.send(contract.MessageInterrupt)
-			return true
-		}
-		return false
-	})
+	a.composer.OnKey(a.composerKey)
 	expanded := a.draftToggle()
 	a.sizeDraft(dock, card, expanded)
 }
@@ -253,11 +247,11 @@ func (a *App) sendMenu() {
 	b := a.iconButtonOf("send-mode", iconDown, "Ways to send", sendSize, iconSize-2).
 		Style(sendAction, s.When(a.sendOpen, s.Background(a.look.onSolid.Alpha(alphaLineStrong)))).
 		OnClick(func() { a.sendOpen.Set(!a.sendOpen.Peek()) })
-	ui.PopoverBase(b, a.sendOpen, func(panel ui.Element) {
+	a.popover(b, a.sendOpen, func(panel ui.Element) {
 		a.floating(panel, radiusPanel).Style(s.Margin(panelGap, 0), s.Padding(panelPad), s.Width(sendMenuWidth), panelMotion).
 			FocusGroup(ui.Vertical)
 		for i, way := range sendWays {
-			line := a.menuLine("way-"+way.kind, way.label, way.keys)
+			line := a.menuLine("way-"+way.kind, way.label, strings.Join(a.keys[way.action].caps(), ""))
 			if i == 0 {
 				line.AutoFocus()
 			}
@@ -281,31 +275,40 @@ func (a *App) menuLine(key, label, note string) ui.Element {
 		})
 }
 
-// composerKey sends the composer's text on Enter and as a FollowUp on
-// Command+Enter, jumps to the end of the conversation on Command+Down, treats
-// the chip of a file as one character, and leaves every other key, Shift+Enter
-// among them, to the composer. A key typed while an input method composes
-// never reaches it.
-func (a *App) composerKey(k ui.TextKey) bool {
+// composerKey handles the configured keys before the text area, including
+// Option chords that OnTextKey leaves to the input method.
+func (a *App) composerKey(k ui.KeyEvent) bool {
+	// [CONTRACT] Leave candidate selection to the IME and block the window's interrupt shortcut.
+	if a.composer.Composing() {
+		return a.keys["interrupt"].matches(k.Key, k.Mods)
+	}
+	enter := k.Key == ui.KeyEnter && k.Mods&^ui.Shift == 0
 	kind := ""
 	switch {
-	case k.Key == ui.KeyEnter && k.Mods == 0:
+	case a.keys["send"].matches(k.Key, k.Mods):
 		kind = contract.MessageSteer
-	case k.Key == ui.KeyEnter && k.Mods == ui.Cmd:
+	case a.keys["follow_up"].matches(k.Key, k.Mods):
 		kind = contract.MessageFollowUp
-	case k.Key == ui.KeyDown && k.Mods == ui.Cmd:
+	case a.keys["interrupt"].matches(k.Key, k.Mods) && a.stoppable():
+		kind = contract.MessageInterrupt
+	case a.keys["newline"].matches(k.Key, k.Mods):
+		if enter {
+			return false // The text area inserts a line break itself.
+		}
+		start, end := a.composer.TextSelection()
+		a.composer.ReplaceText(start, end, "\n")
+		return true
+	case a.keys["jump_to_end"].matches(k.Key, k.Mods):
 		if cv := a.conv(); cv != nil {
 			cv.scrollToEnd()
 		}
 		return false
-	case k.Key == ui.KeyBackspace, k.Key == ui.KeyDelete, k.Key == ui.KeyLeft, k.Key == ui.KeyRight:
-		return a.chipKey(k)
 	default:
-		return false
+		// [CONTRACT] The text area must not add a newline for an unbound Enter or Shift+Enter.
+		return enter
 	}
-	if text := k.Text(); strings.TrimSpace(text) != "" {
-		k.SetText("")
-		a.submit(kind, text)
+	if strings.TrimSpace(a.draft.Peek()) != "" {
+		a.send(kind)
 	}
 	return true
 }

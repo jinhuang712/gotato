@@ -232,7 +232,7 @@ func (a *App) outlineTicks(o *outline) {
 			})
 		})
 	})
-	ui.PopoverBase(lines, o.open, func(panel ui.Element) {
+	a.popover(lines, o.open, func(panel ui.Element) {
 		a.floating(panel, radiusPanel).Style(s.Padding(panelPad), s.Width(outlineWidth), outlineMotion).OnHover(hover)
 		a.outlineList(o)
 	}, ui.Placement{Side: ui.SideRight, Align: s.Center, Offset: panelGap})

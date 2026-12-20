@@ -124,6 +124,9 @@ else
   (cd "$root/apps/desktop" && CGO_ENABLED=0 GOOS=darwin GOARCH="$arch" go build -trimpath -tags mygo_nowebview -o "$app/Contents/MacOS/gotato-desktop" ./cmd/gotato-desktop) >&2
 fi
 
+# The public CLI uses the same executable and Daemon as the window.
+ln -s gotato-desktop "$app/Contents/MacOS/gotato"
+
 icon_name_entry=""
 if actool_bin=$(command -v actool 2>/dev/null || xcrun --find actool 2>/dev/null || { [ -x /Applications/Xcode.app/Contents/Developer/usr/bin/actool ] && echo /Applications/Xcode.app/Contents/Developer/usr/bin/actool; }); then
   if [ -d "$assets/AppIcon.icon" ]; then

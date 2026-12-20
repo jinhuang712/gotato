@@ -31,7 +31,7 @@ UI and UX
 ├── 🟨 6 S6 Settings and config pages — Two-column Settings replacing sidebar and center pane across Models, MCP servers, Appearance, Keymap, and About.  [screen-settings]
 │   ├── 🟨 6.1 Settings: Models and providers — Providers and models page with catalog discovery, API key/sign-in setup, compaction thresholds, and defaults.  [screen-settings-models]
 │   ├── 🟨 6.2 Settings: MCP servers — Two-line server rows with an always-visible Turn off or Turn on button. The second group shows the context estimate and offers Agent setup.  [screen-settings-mcp]
-│   ├── 🟨 6.3 Settings: Appearance and keymap — Theme, zoom/text controls, and keyboard shortcut reference.  [screen-settings-appearance]
+│   ├── 🟨 6.3 Settings: Appearance and keymap — Theme, zoom, text and code controls, tool detail and the active Composer and Window bindings.  [screen-settings-appearance]
 │   ├── ⬜ 6.4 Settings: Skills (v0.1.+) — Skills settings page deferred post-v0.1.0 with Harness v0.4.+ extension host.  [screen-settings-skills]
 │   ├── 🚫 6.5 Settings: Rules (superseded direction) — Early standalone Rules settings page exploration, superseded when Rules moved into WorkspaceView.  [screen-settings-rules]
 │   ├── 🚫 6.6 Settings: Daemon (superseded direction) — Early Daemon developer stats page exploration, superseded when About replaced Advanced/Daemon stats.  [screen-settings-daemon]
@@ -835,11 +835,15 @@ The prototype opens on C. The two breakdowns sort the estimated size of enabled 
 
 `screen-settings-appearance` · 🟨 building · P1 · part
 
-Theme, zoom/text controls, and keyboard shortcut reference.
+Theme, zoom, text and code controls, tool detail and the active Composer and Window bindings.
 
 **Files** (1):
 
 - [s6-settings-appearance.html](<prototype/screens/s6-settings-appearance.html>) (prototype)
+
+**Shaped by** (1):
+
+- Make every Desktop setting editable through the Gotato CLI
 
 **Draws** (1):
 
