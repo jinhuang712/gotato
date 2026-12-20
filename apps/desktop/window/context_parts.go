@@ -33,38 +33,15 @@ const (
 	partsRound = 2
 )
 
-// partsBar builds one bar of the 5 parts of a request's Context ctx, each as
-// wide as its share and in its color, and an empty bar before the first
-// request. The bar shows ctx as it was made: what shows a Context that changes
-// makes the bar anew with it.
+// partsBar and the full meter keep the same scale, category colors and order.
 func (a *App) partsBar(ctx timeline.Context, height float32) ui.Element {
-	return ui.Row().Style(s.Height(height), s.NoShrink(true), s.Gap(partsGap)).Children(func() {
-		if ctx.TotalTokens == 0 {
-			ui.Box().Style(s.Height(s.Fill), s.Grow(1), s.Radius(partsRound), s.Background(a.look.fill2))
-		}
-		for i, tokens := range partTokens(ctx) {
-			if tokens > 0 {
-				ui.Box().Style(s.Height(s.Fill), s.Grow(float32(tokens)), s.Radius(partsRound), s.Background(a.look.parts[i]))
-			}
-		}
-	})
+	return a.contextMeter(ctx, a.windowTokens(), height, nil)
 }
 
 // partMark builds the mark of part i of a request: a small square in its
 // color.
 func (a *App) partMark(i int) {
 	ui.Box().Style(s.Width(swatchSize), s.Height(swatchSize), s.NoShrink(true), s.Radius(partsRound), s.Background(a.look.parts[i]))
-}
-
-// partsList builds the bar of a request's parts at a height and under it one
-// row per part it holds, with its tokens and its share.
-func (a *App) partsList(ctx timeline.Context, height float32) {
-	a.partsBar(ctx, height).Style(s.Margin(gapLoose, 0, gapLoose, 0))
-	for i, tokens := range partTokens(ctx) {
-		if tokens > 0 {
-			a.partRow(i, tokens, ctx.TotalTokens)
-		}
-	}
 }
 
 // modelNamed finds the catalog's model a reply names that passes want: the

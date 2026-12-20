@@ -328,7 +328,7 @@ func (a *App) cardCell(name string, spots ui.Reader[[]cardSpot]) {
 		inside.DragFrom(func() any { return a.pickUp(name) }).Children(func() {
 			card := ui.NewMemo(func() CardPref { return spot.Get().card })
 			a.cardButton(card)
-			a.cardCorner(card)
+			ui.Show(func() bool { return name != cardContext || !a.folded(card.Get()) }, func() { a.cardCorner(card) })
 		})
 	})
 }
@@ -374,7 +374,11 @@ func (a *App) cardButton(card ui.Reader[CardPref]) {
 		s.When(func() bool { return a.onRow.Get() == "" }, ground))
 	b.Children(func() { ui.DynamicOn(func() CardPref { return lookOf(card.Get()) }, a.cardInside) })
 	a.contextMenu(b, func(m *letterMenu) { a.cardMenu(m, card.Peek()) })
-	if now.Name == cardMCP {
+	switch now.Name {
+	case cardContext:
+		b.OnClick(func() { a.openContextAt("") })
+		return
+	case cardMCP:
 		b.OnClick(func() {
 			a.settingsPage.Set(pageMCP)
 			a.ToggleSettings()

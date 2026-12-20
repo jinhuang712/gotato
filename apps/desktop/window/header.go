@@ -15,7 +15,7 @@ func (a *App) header(bar ui.Reader[ui.TitleBar]) {
 		}
 		return 0
 	}, foldMotion)
-	ui.Row().Key("header").DragWindow().Style(s.Height(headerHeight), s.NoShrink(true), s.Gap(gapTight), s.Dynamic(func() s.Attr {
+	ui.Row().Key("header").Hidden(a.showsContext).DragWindow().Style(s.Height(headerHeight), s.NoShrink(true), s.Gap(gapTight), s.Dynamic(func() s.Attr {
 		return s.Padding(0, headerPad, 0, headerPad+clear.Get())
 	})).Children(func() {
 		a.iconButton("toggle-sidebar", iconSidebar, "Toggle sidebar").OnClick(a.ToggleSidebar)
@@ -106,9 +106,6 @@ func (a *App) title() string {
 	}
 	if a.showsSearch() {
 		return "Search"
-	}
-	if a.showsContext() {
-		return "Context"
 	}
 	if s, ok := a.session(a.selected.Get()); ok {
 		return s.Title

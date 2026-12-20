@@ -14,7 +14,7 @@ func TestCostOnlyWithRates(t *testing.T) {
 	r := newRig(t)
 	cv := r.openPriced()
 	r.app.overviewShown.Set(true)
-	r.app.ToggleContext()
+	r.app.openContextAt(usageTarget)
 	r.tt.Frame()
 	if r.shows("$") || r.shows("Cost") {
 		t.Fatalf("a cost shows with no rates: %q", r.tt.Texts())
@@ -55,7 +55,7 @@ func TestFirstTokenShowsUnderASecond(t *testing.T) {
 	}
 	r := newRig(t)
 	cv := r.openPriced()
-	r.app.ToggleContext()
+	r.app.openContextAt(usageTarget)
 	r.tt.Frame()
 	for _, turn := range cv.live.Peek().Turns() {
 		if turn.FirstToken <= 0 || !r.shows(firstToken(turn.FirstToken)) {

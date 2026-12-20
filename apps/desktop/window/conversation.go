@@ -30,6 +30,7 @@ type conversation struct {
 	live *ui.Signal[*timeline.State]
 	// replyOutput arrives before the ledger's TurnEnded usage.
 	replyOutput replyOutput
+	history     contextHistory
 	// contextMessages is the last inspection that the Context view loaded.
 	contextMessages *requestMessages
 	// read says the history was read, and the conversation can show.
@@ -142,12 +143,12 @@ func (a *App) focusComposer() {
 // OpenSession brings the Session requested by the CLI into view, even if
 // the window was inspecting Context. Call it on the UI thread.
 func (a *App) OpenSession(id string) {
-	a.contextShown.Set(false)
 	a.open(id)
 }
 
 // open shows the conversation of a Session and follows it.
 func (a *App) open(id string) {
+	a.contextShown.Set(false)
 	a.settingsShown.Set(false)
 	a.closeWorkspace()
 	a.closeSearch()
@@ -229,10 +230,11 @@ func (f *feed) take() (events []core.Event, anew, ok bool) {
 	return events, anew, true
 }
 
-// freshTimeline drops the preview and reply counts tied to the old history.
+// freshTimeline drops the inspection and reply counts tied to the old history.
 // The caller publishes the new timeline once any replay is complete.
 func (cv *conversation) freshTimeline() *timeline.State {
 	cv.replyOutput = replyOutput{}
+	cv.history = contextHistory{revision: cv.history.revision + 1}
 	cv.contextMessages = nil
 	return timeline.New()
 }
@@ -267,7 +269,13 @@ func (cv *conversation) drain(f *feed) {
 }
 
 func (cv *conversation) applyEvent(state *timeline.State, e core.Event) {
-	if state.Apply(e) {
+	head := state.Head()
+	changed := state.Apply(e)
+	// SegmentClosed advances the head without changing the visible timeline.
+	if state.Head() != head || e.Head().Number == 0 {
+		cv.history.apply(e)
+	}
+	if changed {
 		if reply, ok := e.(core.ReplyEnded); ok {
 			cv.replyOutput = replyOutput{reply.RunID, reply.Turn, reply.Message.Usage.OutputTokens}
 		}

@@ -1,7 +1,8 @@
 package window
 
 import (
-	"fmt"
+	"cmp"
+	"slices"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -27,10 +28,11 @@ const (
 	partsWidth = overviewWidth - 2*overviewPad - 2 - 2*cardPadX
 	// sizeCardPart is the text of a part.
 	sizeCardPart = 11.5
-	// detailsWidth is the width of a card's details, and detailsBar the height
-	// of the bar of the parts in those of the Context.
+	// The arrow on a single line clears the resize grip.
+	contextIconSlot   = iconSize + gapTight
+	contextArrowInset = cornerSize - smallPad
+	// detailsWidth is the width of a card's details.
 	detailsWidth = 280
-	detailsBar   = 6
 )
 
 // contextNow is what the card of the Context shows: what the last request
@@ -89,7 +91,8 @@ func (a *App) contextBody(c CardPref) float32 {
 // contextWidth is the width of what the small card over the composer says.
 func (a *App) contextWidth() float32 {
 	figure, of := contextNow{a.conv().state().Context(), a.windowTokens()}.figure()
-	return textWidth("Context", sizeCaption) + gapLoose + textWidth(figure+" "+of, sizeCaption)
+	line := textWidth("Context", sizeCaption) + gapLoose + textWidth(figure+" "+of, sizeCaption)
+	return line + 2*contextIconSlot + contextArrowInset
 }
 
 // contextCard is the card of the model's Context: how full it is, from
@@ -104,38 +107,66 @@ func (a *App) contextCard(cv *conversation, card CardPref) cardFace {
 				a.contextFace(card, now)
 			})
 		},
-		details: func(open *ui.Signal[bool]) { a.contextDetails(cv, open) },
 	}
 }
 
-// contextFace builds what the card of the Context shows at its size.
+var (
+	contextDots = icon(`<path stroke-width="2.7" d="M5.5 3v.01M10.5 3v.01M5.5 8v.01M10.5 8v.01M5.5 13v.01M10.5 13v.01"/>`)
+	contextGrip = icon(`<path stroke-width="4" d="M3 13 13 3"/>`)
+	contextHint = s.Of(s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)))
+)
+
+// contextFace builds the card at each size. The dots and arrows mark the
+// card's existing drag and click actions.
 func (a *App) contextFace(card CardPref, now contextNow) {
 	figure, of := now.figure()
-	line := func() string { return figure + " " + of }
-	switch {
-	case card.Size != cardSmall:
-		a.cardTitle("Context", line, a.fullInk(now.share(), a.look.muted))
-		a.partsBar(now.ctx, cardBar).Style(s.Margin(cardBarOver, 0, 0, 0))
-		if card.Size == cardLarge {
-			a.partsGrid(now.ctx)
-		}
-	case card.Place == placeComposer:
-		ui.Row().Style(s.Height(s.Fill), s.Gap(gapLoose)).Children(func() {
-			a.cardTitle("Context", line, a.fullInk(now.share(), a.look.text))
+	ink := a.fullInk(now.share(), a.look.text)
+	numberBelow := card.Size == cardSmall && card.Place == placeSidebar
+	head := ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(gapTight), s.TextColor(a.look.text2))
+	inset := float32(0)
+	if card.Size == cardSmall && card.Place == placeComposer {
+		inset = contextArrowInset
+		head.Style(s.Margin((controlHeight-2-cardHead)/2, 0, 0, 0))
+	}
+	head.Children(func() {
+		mark := s.Of(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true))
+		ui.Box().Style(mark, s.Cursor(s.CursorGrab)).Children(func() {
+			ui.Icon(menuLayers).Style(mark, s.GroupHover(s.Opacity(0)), s.GroupFocusWithin(s.Opacity(0)))
+			ui.Icon(contextDots).Style(mark, s.Position(s.Absolute), contextHint)
 		})
-	default:
-		a.cardFigure("Context", figure, of, a.fullInk(now.share(), a.look.text))
+		ui.Text("Context").Style(s.FontSize(sizeCaption), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		if !numberBelow {
+			shift := s.X(-contextIconSlot - inset)
+			ui.Spans([]ui.Span{{Text: figure, Style: s.TextColor(ink)}, {Text: " " + of, Style: s.TextColor(a.look.muted)}}).
+				Style(s.FontSize(sizeCaption), s.SingleLine(true), s.FontFeatures("tnum"), s.GroupHover(shift), s.GroupFocusWithin(shift))
+		}
+		ui.Icon(iconExpand).Style(mark, s.Position(s.Absolute), s.Right(inset), contextHint)
+	})
+	if card.Size == cardSmall {
+		if numberBelow {
+			a.cardNumber(figure, of, ink)
+		}
+		return
+	}
+	bar := a.partsBar(now.ctx, cardBar).Style(s.Margin(cardBarOver, 0, 0, 0))
+	if card.Size == cardLarge && now.ctx.TotalTokens > 0 {
+		a.partsGrid(now.ctx)
+	} else {
+		clearGrip := s.Margin(cardBarOver, gapLoose, 0, 0)
+		bar.Style(s.GroupHover(clearGrip), s.GroupFocusWithin(clearGrip))
 	}
 }
 
-// heldParts are the parts a request holds something of.
+// heldParts are the nonempty parts, largest first, in part order for ties.
 func heldParts(ctx timeline.Context) []int {
+	tokens := partTokens(ctx)
 	var held []int
-	for i, n := range partTokens(ctx) {
+	for i, n := range tokens {
 		if n > 0 {
 			held = append(held, i)
 		}
 	}
+	slices.SortStableFunc(held, func(i, j int) int { return cmp.Compare(tokens[j], tokens[i]) })
 	return held
 }
 
@@ -169,48 +200,11 @@ func (a *App) partCell(i, tokens int) {
 	})
 }
 
-// contextDetails builds what a click on the card of the Context opens: the
-// tokens of the window, each part of the request with its share, and what can
-// be done about them. The cache and the cost have cards of their own. Clearing
-// open closes it.
-func (a *App) contextDetails(cv *conversation, open *ui.Signal[bool]) {
-	ctx := contextOf(cv)
-	ui.Column().Style(s.Padding(menuPad/2, menuPad, menuPad, menuPad)).Children(func() {
-		ui.Text(func() string { return a.contextLine(ctx.Get()) }).Style(s.FontSize(sizeUI), s.FontFeatures("tnum"), s.SingleLine(true))
-		ui.DynamicOn(ctx.Get, func(c timeline.Context) { a.partsList(c, detailsBar) })
-	})
-	a.contextLink(open)
-	ui.Show(func() bool { return !cv.state().Run().Running }, func() {
-		a.menuRow("details-compact", "Compact now", nil).OnClick(func() {
-			open.Set(false)
-			a.compact(cv)
-		})
-	})
-}
-
-// contextLink builds what ends the details of a card that speaks of the model's
-// Context: a hairline, and the way to the Context view.
+// contextLink ends a usage card's details with a link to the usage ledger.
 func (a *App) contextLink(open *ui.Signal[bool]) {
 	ui.Box().Style(s.Height(1), s.Margin(0, 0, panelPad, 0), s.Background(a.look.line))
-	a.menuRow("details-open", "Open Context", nil).OnClick(func() {
+	a.menuRow("details-open", "Open usage", nil).OnClick(func() {
 		open.Set(false)
-		a.ToggleContext()
+		a.openContextAt(usageTarget)
 	})
-}
-
-// contextLine says how many tokens the last request held, of how many the
-// model takes, and how often the Context was compacted once it was.
-func (a *App) contextLine(ctx timeline.Context) string {
-	line := thousands(ctx.TotalTokens) + " tokens"
-	if window := a.windowTokens(); window > 0 {
-		line = thousands(ctx.TotalTokens) + " of " + thousands(window) + " tokens"
-	}
-	switch ctx.Compactions {
-	case 0:
-		return line
-	case 1:
-		return line + ", compacted once"
-	default:
-		return fmt.Sprintf("%s, compacted %d times", line, ctx.Compactions)
-	}
 }

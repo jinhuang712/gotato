@@ -39,23 +39,14 @@ func requestsOf(cv *conversation) *ui.Memo[[]timeline.TurnUsage] {
 	return ui.NewMemoFunc(func() []timeline.TurnUsage { return cv.state().Requests() }, slices.Equal[[]timeline.TurnUsage])
 }
 
-// usageSection builds the table of what each request used, newest last,
-// with its totals and the cache rate of the conversation, once a request
-// was made. The cost column shows only when a model of the conversation has
-// rates.
-func (a *App) usageSection(requests ui.Reader[[]timeline.TurnUsage], target string) {
-	cache := ui.NewMemo(func() string { return cacheLine(timeline.Sum(requests.Get())) })
+// usageSection is reached from a measurement card or a reply.
+func (a *App) usageSection(cv *conversation) {
+	requests := requestsOf(cv)
+	a.factLine(func() string { return reuseLine(cv.state().Turns()) })
 	ui.Show(func() bool { return len(requests.Get()) > 0 }, func() {
-		section := a.section("Usage", func() {
-			a.usageTable(requests)
-			ui.Show(func() bool { return cache.Get() != "" }, func() {
-				a.labelOf(cache.Get).Style(s.Margin(gapLoose, 0, 0, 0), s.FontFeatures("tnum"))
-			})
-		})
-		if target == usageTarget {
-			section.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.Start})
-		}
-	})
+		a.usageTable(requests)
+		a.factLine(func() string { return cacheLine(timeline.Sum(requests.Get())) })
+	}, func() { a.label("No requests yet") })
 }
 
 // usageTable scrolls sideways if the pane is narrower than its columns.
@@ -194,36 +185,5 @@ func (a *App) usageLine(r usageRow) {
 		for i, text := range r.cells[1:] {
 			a.cell(text, usageWidths[i], r.color)
 		}
-	})
-}
-
-// compactionsSection lists each compaction with the tokens before and
-// after, once there is one.
-func (a *App) compactionsSection(cv *conversation, target string) {
-	list := ui.NewMemoFunc(func() []*timeline.Item {
-		return compactionItems(cv.state())
-	}, slices.Equal[[]*timeline.Item])
-	ui.Show(func() bool { return len(list.Get()) > 0 }, func() {
-		a.section("Compactions", func() {
-			ui.Column().Dividers(s.Rule{Width: 1, Color: a.look.line}).Children(func() {
-				ui.For(list, func(it *timeline.Item) string { return it.ID }, func(it *timeline.Item) {
-					row := a.compactionLine(it)
-					if it.ID == target {
-						row.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.Center})
-					}
-				})
-			})
-		})
-	})
-}
-
-// compactionLine builds the row of one compaction: when it was, and the
-// tokens before and after.
-func (a *App) compactionLine(it *timeline.Item) ui.Element {
-	cp := it.Compaction
-	return ui.Row().Key(it.ID).Style(s.Height(usageRowHeight), s.Gap(gapLoose)).Children(func() {
-		ui.Text(cp.At.Local().Format("Jan 2, 15:04")).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.FontFeatures("tnum"), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-		ui.Textf("%s before, %s after", thousands(cp.TokensBefore), thousands(cp.TokensAfter)).
-			Style(s.FontSize(sizeUI), s.FontFeatures("tnum"), s.SingleLine(true))
 	})
 }

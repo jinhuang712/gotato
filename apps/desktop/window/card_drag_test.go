@@ -71,6 +71,9 @@ func TestDragACard(t *testing.T) {
 	r.drop("Progress card", r.at("Context card", cardPadX, 0))
 	r.rests(CardPref{cardProgress, placeSidebar, cardMedium}, CardPref{cardContext, placeSidebar, cardMedium})
 	r.drop("Context card", overTalk)
+	if r.app.showsContext() {
+		t.Fatal("dragging opened the Context view")
+	}
 	want := []CardPref{{cardContext, placeComposer, cardSmall}, {cardProgress, placeSidebar, cardMedium}}
 	r.rests(want...)
 	if got := dragged(loadPrefs(r.app.cfg.PrefsPath).Cards); !reflect.DeepEqual(got, want) {
@@ -206,21 +209,35 @@ func TestADragAcrossConversations(t *testing.T) {
 	r.rests(CardPref{cardContext, placeSidebar, cardMedium}, CardPref{cardProgress, placeSidebar, cardMedium})
 }
 
-// The corner of a card gives it the size whose corner is nearest to the
-// pointer, in both places, and opens no details.
+// Drag to the nearest preset in the sidebar. Above the composer drag a
+// short way either side of the grip without leaving the window.
 func TestResizeACard(t *testing.T) {
 	for _, place := range cardPlaces {
 		r := newCardRig(t)
-		r.putBoth(place, cardLarge)
+		if place == placeComposer {
+			r.tt.Resize(snapWidth+overviewWidth, roomLow+10)
+			r.put(place, cardLarge)
+		} else {
+			r.putBoth(place, cardLarge)
+		}
 		for _, size := range cardSizes[place] {
 			card := r.app.lift.cells[cardContext].LayoutBounds()
 			from := ui.Point{X: card.X + card.W - cornerSize/2, Y: card.Y + card.H - cornerSize/2}
-			if place == placeComposer {
-				from.Y = card.Y + cornerSize/2
-			}
 			cards := r.app.prefs.Peek().layout()
 			cards[0].Size = size
 			to := r.app.cornerAt(cards, cards[0])
+			if place == placeComposer {
+				to = from
+				delta := float32(2 * cornerSize)
+				if size == cardSmall {
+					delta = -delta
+				}
+				to.X += delta
+				to.Y += delta
+				if to.Y > roomLow+10 || to.Y < 0 || to.X > snapWidth+overviewWidth || to.X < 0 {
+					t.Fatalf("resize target outside the window: %v", to)
+				}
+			}
 			r.tt.Press(from, 0)
 			r.tt.MoveTo(to)
 			r.tt.Release(to)
@@ -228,8 +245,8 @@ func TestResizeACard(t *testing.T) {
 			if got := r.app.prefs.Peek().card(cardContext); got != cards[0] {
 				t.Errorf("the card is %v, want %v", got, cards[0])
 			}
-			if r.shows("Open Context") {
-				t.Error("the details opened")
+			if r.app.showsContext() {
+				t.Error("resizing opened the Context view")
 			}
 		}
 	}

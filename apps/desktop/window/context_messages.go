@@ -40,25 +40,6 @@ type requestMessages struct {
 	err              error
 }
 
-// messagesSection adds a disclosure at the foot of the Context view. Its title
-// stands at the column's edge, as the titles of the sections above it, and its
-// chevron follows it.
-func (a *App) messagesSection(cv *conversation) {
-	open := ui.NewSignal(false)
-	ui.Column().Style(s.Gap(gapTight)).Children(func() {
-		a.messageToggle("context-messages", messagesTitle, open).
-			Style(s.Height(controlHeight), s.Padding(0, padControl), s.Margin(0, 0, 0, -padControl)).Children(func() {
-			ui.Text(messagesTitle).Style(s.FontSize(sizeUI), s.SingleLine(true))
-			a.messageChevron(open)
-		})
-		ui.Show(open.Get, func() {
-			ui.Show(func() bool { return cv.state().Run().Running }, func() {
-				a.label("Preview available when the task finishes.")
-			}, func() { a.followMessages(cv) })
-		})
-	})
-}
-
 // followMessages lives only while an idle conversation's preview is open.
 // A Run can change the history on every event. Inspect once it settles.
 func (a *App) followMessages(cv *conversation) {
@@ -225,7 +206,7 @@ func toolDefinitionsRow(tools []models.ToolSpec, parts []core.ContextPart) conte
 func messageRow(role, index, body string) contextMessage {
 	return contextMessage{
 		role: role, index: index, body: body, preview: messagePreview(body),
-		tokens: (len(body) + bytesPerToken - 1) / bytesPerToken,
+		tokens: estimatedTokens(len(body)),
 	}
 }
 

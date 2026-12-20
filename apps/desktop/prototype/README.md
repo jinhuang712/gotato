@@ -54,7 +54,7 @@ Each table lists the pages of one folder. A page is one of two kinds: a `wirefra
 | [screens/s6-settings-mcp.html](screens/s6-settings-mcp.html) | S6 Settings: MCP servers | Two-line server rows and separate context usage. Earlier studies of [list layouts](explorations/mcp-flat.html) and [recovery](explorations/mcp-servers.html) | `CP11` | direction |
 | [screens/s6-settings-daemon.html](screens/s6-settings-daemon.html) | S6 Settings: Daemon & Storage | The Daemon, its store and its leases | `CP11` | direction |
 | [screens/s6-settings-appearance.html](screens/s6-settings-appearance.html) | S6 Settings: Appearance & Shortcuts | Theme, sizes and the 17 shortcuts | `CP11, CP12` | direction |
-| [screens/s7-context-profile.html](screens/s7-context-profile.html) | S7 Context Profile | What the next request holds and what it costs | `CP10` | direction |
+| [screens/s7-context-profile.html](screens/s7-context-profile.html) | S7 Context Profile | Ranked breakdown and compaction beside active segments. [Three layouts](explorations/context-window.html) | `CP10` | direction |
 
 <a id="desktop-prototype-readme-parts"></a>
 ### Parts

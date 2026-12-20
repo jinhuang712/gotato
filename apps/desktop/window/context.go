@@ -1,35 +1,36 @@
 package window
 
 import (
-	"fmt"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// The sizes of the Context view, in points.
 const (
-	// contextPad is the room around the view's column, and contextGap the
-	// room between two of its sections.
-	contextPad = 28
-	contextGap = 34
-	// contextFigure is the size of the count of tokens the view opens with.
-	contextFigure = 22
-	// contextBar is the height of the bar of the parts of a request, and
-	// swatchSize the size of the mark of a part in its row.
-	contextBar = 8
-	swatchSize = 8
-	// partTokensWidth and partShareWidth are the widths of a part's tokens
-	// and share.
-	partTokensWidth = 72
-	partShareWidth  = 48
+	contextPad          = 28
+	contextGap          = 34
+	contextBar          = 10
+	swatchSize          = 8
+	contextColumns      = 710
+	contextRowHeight    = 35
+	contextRowGap       = 9
+	contextInset        = 7
+	contextMaxWidth     = 950
+	contextHeadingSize  = 14
+	contextHeaderHeight = 51
+	contextMarkSize     = 16
+	contextNumberWidth  = 56
+	contextReveal       = 20
+	contextFromOpacity  = 0.3
+	contextColumnGap    = 46
 )
 
 // showsContext reports whether the Context view shows: it was asked for and
 // a conversation is open. A binding that calls it follows both.
-func (a *App) showsContext() bool { return a.contextShown.Get() && a.conv() != nil }
+func (a *App) showsContext() bool {
+	return a.contextShown.Get() && !a.settingsShown.Get() && a.conv() != nil
+}
 
 const usageTarget = "usage"
 
@@ -43,8 +44,10 @@ func (a *App) openContextAt(target string) {
 // ToggleContext shows the Context view of the open conversation, or goes
 // back to the conversation. It is what the menu's Context does.
 func (a *App) ToggleContext() {
-	showing := a.contextShown.Peek() && a.convs[a.selected.Peek()] != nil
-	shown := !showing
+	if a.convs[a.selected.Peek()] == nil {
+		return
+	}
+	shown := !a.contextShown.Peek()
 	a.contextShown.Set(shown)
 	if shown {
 		a.settingsShown.Set(false)
@@ -53,56 +56,18 @@ func (a *App) ToggleContext() {
 	}
 }
 
-// contextKeys takes the keys of the Context view: Shift+Command+I opens and
-// closes it, and Escape closes it while it shows.
+func (a *App) inspectionBusy(cv *conversation) bool {
+	return a.sessionRunning(cv.id) || cv.history.compacting
+}
+
 func (a *App) contextKeys() {
 	a.keys["context"].bind(a.ToggleContext)
-	ui.Show(a.showsContext, func() {
-		a.keys["escape"].bind(func() { a.contextShown.Set(false) })
-	})
 }
 
 // contextOf is the Context of the conversation's last request. What reads
 // it runs again only when the Context changes, not on every Event.
 func contextOf(cv *conversation) *ui.Memo[timeline.Context] {
 	return ui.NewMemo(func() timeline.Context { return cv.state().Context() })
-}
-
-// contextView builds the Context view in the conversation's place: how full
-// the window is, what the request holds, what each request used, and the
-// compactions so far, with the messages the model sees on demand.
-func (a *App) contextView(cv *conversation) {
-	if cv == nil {
-		return
-	}
-	ctx := contextOf(cv)
-	target := a.contextTarget
-	a.contextTarget = ""
-	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(columnWidth), s.Margin(0, s.AutoMargin), s.Padding(gapLoose, contextPad, contextPad, contextPad), s.Gap(contextGap)).Children(func() {
-			a.contextTop(cv, ctx)
-			a.contextParts(ctx)
-			a.usageSection(requestsOf(cv), target)
-			a.compactionsSection(cv, target)
-			a.messagesSection(cv)
-		})
-	})
-}
-
-// contextTop builds the head of the view: the tokens of the window and the
-// close button, the facts of the Context, and the actions.
-func (a *App) contextTop(cv *conversation, ctx ui.Reader[timeline.Context]) {
-	ui.Column().Style(s.Gap(gapTight)).Children(func() {
-		ui.Row().Style(s.Gap(gapLoose), s.Align(s.Start)).Children(func() {
-			ui.Text(func() string { return a.windowFigure(ctx.Get()) }).Style(s.FontSize(contextFigure), s.FontFeatures("tnum"), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-			a.iconButton("close-context", iconClose, "Close").OnClick(func() {
-				a.contextShown.Set(false)
-			})
-		})
-		a.factLine(func() string { return a.compactedLine(ctx.Get()) })
-		a.factLine(func() string { return reuseLine(cv.state().Turns()) })
-		a.contextActions(cv)
-	})
 }
 
 // factLine builds one line of the facts of the Context, which shows while
@@ -114,68 +79,176 @@ func (a *App) factLine(text func() string) {
 	})
 }
 
-// contextActions builds the actions of the view: Copy report as JSON, and Compact
-// now while no Run goes.
-func (a *App) contextActions(cv *conversation) {
-	c := ui.Current()
-	ui.Row().Style(s.Margin(gapTight, 0, 0, -padControl), s.Gap(gapTight)).Children(func() {
-		a.textButton("copy-context", "Copy report as JSON", nil, nil).OnClick(func() {
-			c.WriteClipboard(a.contextJSON(cv))
-		})
-		ui.Show(func() bool { return !cv.state().Run().Running }, func() {
-			a.textButton("compact-context", "Compact now", nil, nil).OnClick(func() {
-				a.compact(cv)
-			})
-		})
-	})
-}
-
-// windowFigure says how many tokens the last request held, of how many the
-// model takes, and the share.
-func (a *App) windowFigure(ctx timeline.Context) string {
-	window := a.windowTokens()
-	if window == 0 {
-		return thousands(ctx.TotalTokens) + " tokens"
-	}
-	share := float64(ctx.TotalTokens) / float64(window)
-	return fmt.Sprintf("%s of %s tokens, %s", thousands(ctx.TotalTokens), thousands(window), shareText(share))
-}
-
-// compactedLine says how often the Context was compacted, once it was.
-func (a *App) compactedLine(ctx timeline.Context) string {
-	switch ctx.Compactions {
-	case 0:
-		return ""
-	case 1:
-		return "Compacted once"
-	default:
-		return fmt.Sprintf("Compacted %d times", ctx.Compactions)
-	}
-}
-
-// contextParts builds the section of what the request holds, once the
-// request holds anything: the bar of the 5 parts, and under it one row per
-// part with its tokens and share. It is made anew as the Context changes.
-func (a *App) contextParts(ctx ui.Reader[timeline.Context]) {
-	ui.Show(func() bool { return ctx.Get().TotalTokens > 0 }, func() {
-		a.section("Last request", func() {
-			ui.DynamicOn(ctx.Get, func(c timeline.Context) { a.partsList(c, contextBar) })
-		})
-	})
-}
-
-// partRow builds the row of part i of a request: its mark, its name, its
-// tokens and its share of total.
-func (a *App) partRow(i, tokens, total int) {
-	ui.Row().Style(s.Height(cardRow+2), s.Gap(gapLoose)).Children(func() {
-		a.partMark(i)
-		ui.Text(partNames[i]).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-		a.cell(thousands(tokens), partTokensWidth, a.look.text2)
-		a.cell(shareText(float64(tokens)/float64(total)), partShareWidth, a.look.muted)
-	})
-}
-
 // cell builds one right-aligned number of a fixed width.
 func (a *App) cell(text string, width float32, color s.Color) ui.Element {
 	return ui.Text(text).Style(s.Width(width), s.NoShrink(true), s.TextAlign(s.End), s.FontSize(sizeUI), s.FontFeatures("tnum"), s.TextColor(color), s.SingleLine(true))
+}
+
+var (
+	contextMotion = s.Of(
+		s.Enter(s.X(contextReveal), s.Opacity(contextFromOpacity)),
+		s.Exit(s.X(contextReveal), s.Opacity(0)),
+		ui.Animate(&ui.Transition{Animation: foldMotion, ExitDuration: panelExitTime, Opacity: true, Pose: true}),
+	)
+	contextEye  = icon(`<path d="M1.4 8C3 5 5.2 3.2 8 3.2S13 5 14.6 8C13 11 10.8 12.8 8 12.8S3 11 1.4 8z"/><circle cx="8" cy="8" r="2.1"/>`)
+	contextBack = icon(`<path d="M10 3 5 8l5 5"/>`)
+)
+
+// contextView occupies the conversation and Overview. The conversation stays
+// mounted underneath, retaining its draft, selection and scroll position.
+func (a *App) contextView(cv *conversation) {
+	target := a.contextTarget
+	a.contextTarget = ""
+	usage := target == usageTarget
+	preview := ui.NewSignal(false)
+	a.keys["escape"].bind(func() {
+		if preview.Peek() {
+			preview.Set(false)
+			return
+		}
+		a.contextShown.Set(false)
+	})
+	if _, known := a.sizeOf(a.model()); !usage && !known && a.sizes.asks == 0 && a.cfg.Backend != nil {
+		a.readSizes(a.cfg.Backend.SoftCeilings)
+	}
+	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(contextInset), s.Background(a.look.fill)).Children(func() {
+		ui.Column().Key("context-window").Style(contextMotion, s.Grow(1), s.MinHeight(0), s.Background(a.look.canvas), s.Radius(radiusComposer), s.Overflow(s.Clip)).Children(func() {
+			a.inspectionHeader(preview, target, cv)
+			if usage {
+				a.inspectionPage(func() { a.usageSection(cv) })
+				return
+			}
+			a.contextProfile(cv, preview, target)
+		})
+	})
+}
+
+func (a *App) contextProfile(cv *conversation, preview *ui.Signal[bool], target string) {
+	ui.Show(preview.Get, func() {
+		a.inspectionPage(func() {
+			ui.Show(cv.read.Get, func() {
+				ui.Show(func() bool { return a.inspectionBusy(cv) }, func() {
+					a.label("Preview available when the task finishes.")
+				}, func() { a.followMessages(cv) })
+			}, func() { a.label("Loading conversation") })
+		})
+	})
+	ui.ScrollView().Hidden(preview.Get).Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+		panel := ui.Column().Style(s.Width(s.Fill), s.MaxWidth(contextMaxWidth), s.Margin(0, s.AutoMargin), s.Padding(contextGap, contextPad, contextPad, contextPad), s.Gap(contextGap))
+		width := panel.Size()
+		panel.Children(func() {
+			ctx := contextOf(cv)
+			limits := ui.NewMemo(a.contextLimits)
+			rows := &inspectionRows{open: make(map[string]*ui.Signal[bool]), target: target}
+			if target != "" {
+				rows.row("history").Set(true)
+				rows.row(target).Set(true)
+			}
+			a.capacity(ctx, limits, rows)
+			a.contextColumns(cv, ctx, limits, rows, func() bool { return width.Get().Width >= contextColumns })
+		})
+	})
+}
+
+func (a *App) inspectionHeader(preview *ui.Signal[bool], target string, cv *conversation) {
+	usage := target == usageTarget
+	c := ui.Current()
+	bar := c.TitleBar()
+	ui.Row().DragWindow().Style(s.Height(contextHeaderHeight), s.NoShrink(true), s.Gap(gapLoose), s.Dynamic(func() s.Attr {
+		left := float32(contextPad - gapTight)
+		if !a.sideShown() {
+			left += bar.Get().Left
+		}
+		return s.Padding(0, contextPad/2, 0, left)
+	})).Children(func() {
+		ui.Show(preview.Get, func() {
+			a.textButton("context-back", messagesTitle, contextBack, nil).Label(messagesTitle).OnClick(func() { preview.Set(false) })
+		}, func() {
+			title := "Context"
+			if usage {
+				title = "Usage"
+			}
+			a.mark(menuLayers, a.look.text, contextMarkSize+1)
+			contextHeading(title)
+			a.labelOf(a.title).Style(s.MinWidth(0), s.Margin(0, 0, 0, gapTight))
+		})
+		ui.Spacer()
+		if !usage {
+			ui.Show(func() bool { return !preview.Get() }, func() {
+				a.textButton("context-messages", "Preview", contextEye, nil).Label(messagesTitle).Tooltip(messagesTitle).OnClick(func() { preview.Set(true) })
+			})
+		}
+		a.iconButton("copy-context", iconCopy, "Copy report as JSON").OnClick(func() { c.WriteClipboard(a.contextJSON(cv)) })
+		a.iconButton("collapse-context", iconCollapse, "Collapse to card").OnClick(func() { a.contextShown.Set(false) })
+	})
+}
+
+func (a *App) inspectionPage(contents func()) {
+	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(columnWidth), s.Margin(0, s.AutoMargin), s.Padding(2*padControl, contextPad, contextPad, contextPad), s.Gap(gapLoose)).Children(contents)
+	})
+}
+
+func contextHeading(title string) {
+	ui.Text(title).Style(s.FontSize(contextHeadingSize), s.FontWeight(weightBold), s.SingleLine(true), s.NoShrink(true))
+}
+
+func contextHead(title string, right func()) {
+	ui.Row().Style(s.Height(controlHeight), s.Margin(0, 0, gapTight, 0)).Children(func() {
+		contextHeading(title)
+		ui.Spacer()
+		if right != nil {
+			right()
+		}
+	})
+}
+
+func (a *App) contextColumns(cv *conversation, ctx ui.Reader[timeline.Context], limits ui.Reader[contextLimits], rows *inspectionRows, wide func() bool) {
+	ui.DynamicOn(wide, func(columns bool) {
+		left := func() { a.breakdown(cv, ctx, rows) }
+		below := func() { a.compactionPanel(cv, limits, rows) }
+		right := func() { a.segmentPanel(cv, ctx, rows) }
+		if !columns {
+			left()
+			right()
+			below()
+			return
+		}
+		col := s.Of(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(contextGap))
+		ui.Row().Style(s.Gap(contextColumnGap), s.Align(s.Start)).Children(func() {
+			ui.Column().Style(col).Children(func() { left(); below() })
+			ui.Column().Style(col).Children(right)
+		})
+	})
+}
+
+// inspectionRows keeps disclosures while the two columns reflow or a
+// request arrives. The initial jump from the conversation is consumed once.
+type inspectionRows struct {
+	open   map[string]*ui.Signal[bool]
+	target string
+}
+
+func (r *inspectionRows) row(key string) *ui.Signal[bool] {
+	if r.open[key] == nil {
+		r.open[key] = ui.NewSignal(false)
+	}
+	return r.open[key]
+}
+
+// inspectionRow keeps the chevron and numeric columns in place when open.
+func (a *App) inspectionRow(key, title string, open *ui.Signal[bool], line, body func()) ui.Element {
+	row := a.messageToggle(key, title, open).Style(s.Height(contextRowHeight), s.Padding(0, contextInset), s.Margin(0, -contextInset), s.Gap(contextRowGap))
+	row.Children(func() {
+		line()
+		a.messageChevron(open)
+	})
+	ui.Show(open.Get, func() {
+		a.block().Style(s.Radius(radiusControl), s.Padding(cardPadY, cardPadX), s.Margin(gapTight/2, 0, contextInset, 0), s.Gap(gapTight)).Children(body)
+	})
+	return row
+}
+
+func inspectionName(name string) ui.Element {
+	return ui.Text(name).Style(s.Grow(1), s.MinWidth(0), s.FontSize(sizeUI), s.SingleLine(true))
 }

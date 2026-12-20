@@ -33,7 +33,7 @@ var sideOn = style.Of(style.Background(colors.fill2), style.Hover(style.Backgrou
 // and at its foot Settings. It holds conversations only, and while Settings
 // show, their pages in their place.
 func (a *App) sidebar(bar ui.Reader[ui.TitleBar]) {
-	ui.Column().Style(style.Width(sidebarWidth), style.NoShrink(true), style.Height(style.Fill), style.Background(a.look.chrome)).Children(func() {
+	ui.Column().Style(style.Width(sidebarWidth), style.NoShrink(true), style.Height(style.Fill), style.Background(a.look.chrome), style.When(a.showsContext, style.Background(a.look.fill))).Children(func() {
 		ui.Box().Style(style.Height(func() style.Length { return style.Px(max(bar.Get().Height, headerHeight)) }), style.NoShrink(true)).DragWindow()
 		ui.Show(a.settingsShown, a.settingsSide, func() {
 			ui.Column().Style(style.Padding(0, sidePad, sidePad, sidePad), style.NoShrink(true)).Children(func() {
@@ -64,7 +64,7 @@ func (a *App) sidePane(bar ui.Reader[ui.TitleBar]) {
 			style.Width(func() style.Length { return style.Px(w.Get()) })).
 		Children(func() {
 			a.sidebar(bar)
-			a.divider()
+			ui.Show(a.showsContext, func() { ui.Box().Style(style.Width(1), style.Background(a.look.fill)) }, a.divider)
 		})
 }
 
@@ -295,6 +295,7 @@ func (a *App) short(path string) string {
 // first message.
 func (a *App) startNew() {
 	a.started.Update(func(n int) int { return n + 1 })
+	a.contextShown.Set(false)
 	a.selected.Set("")
 	a.settingsShown.Set(false)
 	a.closeWorkspace()

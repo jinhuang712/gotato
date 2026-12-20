@@ -293,7 +293,7 @@ func TestReplyMenuOpensUsage(t *testing.T) {
 	r := newRig(t)
 	r.tt.Resize(1100, 480)
 	r.openPriced()
-	r.choose(sampleReplyText, "Open usage in Context")
+	r.choose(sampleReplyText, "Open usage")
 	settle(r.tt)
 	for _, label := range []string{"Usage", "Total"} {
 		if box, ok := r.tt.Find(label); !ok || box.Y < 0 || box.Y+box.H > 480 {

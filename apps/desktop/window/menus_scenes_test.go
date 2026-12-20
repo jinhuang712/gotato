@@ -92,7 +92,7 @@ func menuScenes() []menuScene {
 			r := newRig(t)
 			r.openPriced()
 			return rightClicked(t, r.tt, sampleReplyText)
-		}, []string{"Copy C", "Copy as Markdown M", "Quote in the composer Q", "Open usage in Context O"}},
+		}, []string{"Copy C", "Copy as Markdown M", "Quote in the composer Q", "Open usage O"}},
 		{"compaction", func(t *testing.T) *ui.Tester {
 			r := newRig(t)
 			merge := r.openMergedRecap()

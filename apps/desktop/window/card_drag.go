@@ -261,24 +261,27 @@ func (a *App) liftedCard() {
 // liftShadow is the shadow of a lifted card.
 var liftShadow = s.Shadow(s.BoxShadow{Y: shadowDrop, Blur: shadowBlur, Spread: shadowSpread / 2, Color: colors.shadow})
 
-// cardCorner builds the corner a card is resized by: the lower right one, and
-// the upper right one over the composer, where a card grows upward. It shows
-// under the pointer and while it is held. A small card over the composer has
-// no room for the mark, and only the pointer's shape tells.
+// cardCorner resizes a card from the lower right. Over the composer cards
+// grow upward and use the upper right, except Context which keeps its grip
+// below the arrow that opens the view.
 func (a *App) cardCorner(card ui.Reader[CardPref]) {
 	now, held := card.Peek(), ui.NewSignal(false)
+	isContext := now.Name == cardContext
 	corner, turn := s.Of(s.Bottom(0), s.Align(s.End), s.Cursor(s.CursorResizeNWSE)), float32(0)
-	if now.Place == placeComposer {
+	if now.Place == placeComposer && !isContext {
 		corner, turn = s.Of(s.Top(0), s.Align(s.Start), s.Cursor(s.CursorResizeNESW)), cornerUp
 	}
+	visibility := s.Of(s.Opacity(0), s.GroupHover(s.Opacity(1)))
+	if isContext {
+		visibility = contextHint
+	}
 	ui.Row().Key("corner-"+now.Name).Style(s.Position(s.Absolute), s.Right(0), s.Width(cornerSize), s.Height(cornerSize), s.Padding(cornerInset), s.Justify(s.End), corner,
-		s.Opacity(0), s.GroupHover(s.Opacity(1)), s.When(held, s.Opacity(1)), ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true})).
-		OnPointer(func(ev ui.PointerEvent) {
-			held.Set(ev.Kind == ui.PointerPress || ev.Kind == ui.PointerMove)
-			if ev.Kind == ui.PointerMove && !a.folded(now) {
-				a.sizeTo(now.Name, ev.Window)
-			}
-		}).Children(func() {
+		visibility, s.When(held, s.Opacity(1)), ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true})).
+		OnPointer(a.cornerDrag(card, held)).Children(func() {
+		if isContext {
+			ui.Icon(contextGrip).Style(s.Width(cornerSize-2*cornerInset), s.Height(cornerSize-2*cornerInset), s.TextColor(a.look.muted))
+			return
+		}
 		ui.Show(func() bool { return lookOf(card.Get()).Place != placeComposer }, func() {
 			ui.Icon(iconCorner).Style(s.Width(cornerMark), s.Height(cornerMark), s.TextColor(a.look.muted), s.Rotate(turn))
 		})
@@ -297,9 +300,13 @@ func (a *App) sizeTo(name string, at ui.Point) {
 			best, least = size, far
 		}
 	}
-	if best != now.Size {
-		now.Size = best
-		a.setCard(now)
+	a.resizeCard(now, best)
+}
+
+func (a *App) resizeCard(card CardPref, size string) {
+	if card.Size != size {
+		card.Size = size
+		a.setCard(card)
 	}
 }
 
@@ -314,4 +321,39 @@ func (a *App) cornerAt(cards []CardPref, card CardPref) ui.Point {
 		return ui.Point{X: x, Y: field.Y + spot.box.Y + spot.box.H}
 	}
 	return ui.Point{X: x, Y: field.Y + field.H - heightOf(spots) + spot.box.Y}
+}
+
+func (a *App) cornerDrag(card ui.Reader[CardPref], held *ui.Signal[bool]) func(ui.PointerEvent) {
+	var press ui.Point
+	var initial string
+	return func(ev ui.PointerEvent) {
+		now := card.Peek()
+
+		held.Set(ev.Kind == ui.PointerPress || ev.Kind == ui.PointerMove)
+		if ev.Kind == ui.PointerPress {
+			press, initial = ev.Window, now.Size
+		}
+		if ev.Kind != ui.PointerMove || a.folded(now) {
+			return
+		}
+		if now.Name == cardContext && now.Place == placeComposer {
+			delta := (ev.Window.X - press.X) + (ev.Window.Y - press.Y)
+			a.resizeCard(now, contextDragSize(initial, delta))
+			return
+		}
+		a.sizeTo(now.Name, ev.Window)
+	}
+}
+
+// The bottom edge stays by the composer. Pulling one grip's length
+// selects the other size without requiring a drag outside the window.
+func contextDragSize(initial string, delta float32) string {
+	switch {
+	case delta >= cornerSize:
+		return cardLarge
+	case delta <= -cornerSize:
+		return cardSmall
+	default:
+		return initial
+	}
 }

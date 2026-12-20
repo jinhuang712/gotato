@@ -452,6 +452,7 @@ func (a *App) ToggleOverview() { a.overviewShown.Set(!a.overviewShown.Peek()) }
 func (a *App) ToggleSettings() {
 	a.settingsShown.Set(!a.settingsShown.Peek())
 	if a.settingsShown.Peek() {
+		a.contextShown.Set(false)
 		a.closeWorkspace()
 		a.closeSearch()
 		a.reload()

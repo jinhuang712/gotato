@@ -36,7 +36,7 @@ UI and UX
 │   ├── 🚫 6.5 Settings: Rules (superseded direction) — Early standalone Rules settings page exploration, superseded when Rules moved into WorkspaceView.  [screen-settings-rules]
 │   ├── 🚫 6.6 Settings: Daemon (superseded direction) — Early Daemon developer stats page exploration, superseded when About replaced Advanced/Daemon stats.  [screen-settings-daemon]
 │   └── 🟨 6.7 State: RCU config reload — State machine for zero-restart RCU snapshot swaps applied cleanly on next Run.  [state-config-reload]
-└── 🟨 7 S7 Context Profile — Context separates the last request and recorded usage from a next-request preview with instructions, tool definitions and messages.  [screen-context-profile]
+└── 🟨 7 S7 Context Profile — Open the Context card across the conversation and Overview. Rank the last request by size beside the active segments. Shrink it back to the card.  [screen-context-profile]
 ```
 
 ---
@@ -280,7 +280,7 @@ Inline popovers for the conversation header, models, efforts, send mode, folder 
 
 The conversation header follows the [selected menu design](prototype/explorations/menu-icons.html#chosen). See [Right-click menus](#menu-context-menus) for the comparison. The shortcut letters stay on one right edge.
 
-**Proof**: 2026-12-20, offscreen. TestTheEffortMenuTakesTheKeys, TestTheModelPanelTakesTheKeys, TestNextStepAndItsMenu, TestThePickerTakesTheKeys and TestContextCardDetails passed with the race detector in three runs. TestHeaderForkAndSessionID and TestHeaderWhileRunningStillCopiesID passed offscreen on 2026-12-20. TestMenuIconColumn and TestMenuDangerColor passed offscreen on 2026-12-20, including disabled and re-enabled actions in both appearances.
+**Proof**: 2026-12-20, offscreen. TestTheEffortMenuTakesTheKeys, TestTheModelPanelTakesTheKeys, TestNextStepAndItsMenu and TestThePickerTakesTheKeys passed with the race detector in three runs. TestHeaderForkAndSessionID and TestHeaderWhileRunningStillCopiesID passed offscreen on 2026-12-20. TestMenuIconColumn and TestMenuDangerColor passed offscreen on 2026-12-20, including disabled and re-enabled actions in both appearances.
 
 **Files** (2):
 
@@ -928,34 +928,36 @@ State machine for zero-restart RCU snapshot swaps applied cleanly on next Run.
 
 `screen-context-profile` · 🟨 building · P1 · screen
 
-Context separates the last request and recorded usage from a next-request preview with instructions, tool definitions and messages.
+Open the Context card across the conversation and Overview. Rank the last request by size beside the active segments. Shrink it back to the card.
 
-The Context view (`⇧⌘I`) shows the latest recorded five-part breakdown, the usage table with speed and cost and the compactions. The bottom disclosure keeps option A. As of 2026-12-21 it reads `Next request preview` because the harness reconstructs a request from the current conversation. The existing expandable rows show the instructions, offered tools and numbered messages. Each has a Copy action. Opening this section during a task waits for it to finish.
+The maintainer chose C on 2026-12-21. The rounded surface covers the conversation and Overview. Keep the Session list in place, with no dividing rules or popup. The inward arrows return to the conversation. The card exposes a move grip, expand arrows and a resize corner on hover.
 
-| Option | Tried | Verdict (2026-12-11) |
+| Option | Right edge | Verdict |
 |---|---|---|
-| A — Lazy `Messages sent to the model` disclosure | Collapsed row at the bottom of `S7` that builds and inspects raw requests only when expanded | **Picked** for inspection on demand. The current label clarifies what is being previewed. |
-| B — Side drawer per request row | Split pane alongside the request table | Rejected: squeezes table columns (`Speed`, cache read/write, cost) |
-| C — Separate modal/tab | Top-level sub-view switch inside `S7` | Rejected: adds extra navigation for an inspection detail |
+| A | Keep Overview and highlight the source card | Repeats the meter |
+| B | Collapse Overview into icons | Still takes room from the timeline |
+| C | Cover Overview and the conversation | **Chosen**. Breakdown and compaction can stand next to the segments. |
 
-- **Wireframe & exploration:** [s7-context-profile.html](prototype/screens/s7-context-profile.html), [context-messages.html](prototype/explorations/context-messages.html)
+Rank the parts and their bars by decreasing tokens. Keep the timeline in conversation order. Usage has its own entry from Cost, Cache and Speed. Keep the on-demand preview chosen on 2026-12-11. Its label reflects that it reconstructs the next request.
 
-**Proof**: Preview only. 2026-12-21. TestContextPreviewToolDefinitions, TestContextPreviewWaitsForTheRunToFinish, TestContextMessagesAreLoadedOnlyOnDisclosure and TestContextMessagesCacheByHeadAndRetry passed five times under the race detector. Light and dark offscreen frames checked.
+[Selected window](prototype/screens/s7-context-profile.html) · [Comparison](prototype/explorations/context-window.html) · [Earlier preview study](prototype/explorations/context-messages.html)
 
-**Files** (2):
+**Proof**: 2026-12-21, offscreen. TestContextWindow, TestContextCardOpensContext, TestContextReturnKeepsDraft, TestContextMeterAndCheckpoint and TestContextMergedSegment cover the layout and return paths. TestContextKeepsExpandedSegment, TestContextFollowsConversation and TestContextPreviewWaitsForHistory cover reflow, switching and replay. TestSnapshotContextWindow and TestSnapshotContextStacked draw both themes. TestContextMessagesAreLoadedOnlyOnDisclosure and TestContextPreviewWaitsForTheRunToFinish cover Preview.
+
+**Files** (3):
 
 - [context-messages.html](<prototype/explorations/context-messages.html>) (exploration)
+- [context-window.html](<prototype/explorations/context-window.html>) (exploration)
 - [s7-context-profile.html](<prototype/screens/s7-context-profile.html>) (prototype)
 
 **Delivered by** (1):
 
 - 🟨 Inspection
 
-**Draws** (3):
+**Draws** (2):
 
 - 🟨 What a request holds
 - 🟨 Compactions
-- 🟨 Usage and cost
 
 **Covered by** (1):
 

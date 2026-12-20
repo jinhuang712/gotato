@@ -80,15 +80,15 @@ func TestMeasurementCardDetails(t *testing.T) {
 				t.Fatalf("%v: %q", err, r.tt.Texts())
 			}
 			settle(r.tt)
-			if !r.shows(c.says) || !r.shows("Open Context") || r.shows("Compact now") {
+			if !r.shows(c.says) || !r.shows("Open usage") || r.shows("Compact now") {
 				t.Errorf("%s, %s: the details show %q", label, place, r.tt.Texts())
 			}
-			if err := r.tt.Click("Open Context"); err != nil {
+			if err := r.tt.Click("Open usage"); err != nil {
 				t.Fatal(err)
 			}
 			settle(r.tt)
-			if !r.app.showsContext() {
-				t.Errorf("%s, %s: Open Context did not open the Context view", label, place)
+			if !r.shows("Usage") || r.shows("Breakdown") {
+				t.Errorf("%s, %s: Open usage did not open the usage ledger", label, place)
 			}
 		}
 	}

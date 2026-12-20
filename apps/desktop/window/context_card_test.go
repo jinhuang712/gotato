@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -140,33 +139,54 @@ func TestContextCardMenu(t *testing.T) {
 	}
 }
 
-// A click on the card opens its details, which say nothing of the cache and
-// the cost, since their cards do, and Open Context there leaves for the
-// Context view.
-func TestContextCardDetails(t *testing.T) {
+// Every size opens the Context view in one click.
+func TestContextCardOpensContext(t *testing.T) {
 	for _, place := range cardPlaces {
-		r := newCardRig(t)
-		r.put(place, cardSmall)
-		if err := r.tt.Click("Context card"); err != nil {
-			t.Fatalf("%v: %q", err, r.tt.Texts())
-		}
-		settle(r.tt)
-		all := strings.Join(r.tt.Texts(), "\n")
-		if !strings.Contains(all, "Tool results") {
-			t.Errorf("%s: the details do not say the parts: %q", place, r.tt.Texts())
-		}
-		for _, unwanted := range []string{"of the input read from the cache", " so far"} {
-			if strings.Contains(all, unwanted) {
-				t.Errorf("%s: the details say %q: %q", place, unwanted, r.tt.Texts())
+		for _, size := range cardSizes[place] {
+			r := newCardRig(t)
+			r.put(place, size)
+			if err := r.tt.Click("Context card"); err != nil {
+				t.Fatal(err)
+			}
+			settle(r.tt)
+			if !r.app.showsContext() {
+				t.Errorf("%s, %s: the Context view did not open", place, size)
 			}
 		}
-		if err := r.tt.Click("Open Context"); err != nil {
-			t.Fatal(err)
-		}
-		settle(r.tt)
-		if !r.app.showsContext() {
-			t.Errorf("%s: Open Context did not open the Context view", place)
-		}
+	}
+}
+
+// Even on one line the arrow opens the view without hitting the resize grip.
+func TestContextCardArrowOverComposer(t *testing.T) {
+	r := newCardRig(t)
+	r.put(placeComposer, cardSmall)
+	box := r.box()
+	arrow := ui.Point{X: box.X + box.W - 1 - cornerSize - iconSize/2, Y: box.Y + box.H/2}
+	r.tt.MoveTo(arrow)
+	settle(r.tt)
+	r.tt.ClickAt(arrow)
+	settle(r.tt)
+	if !r.app.showsContext() {
+		t.Error("the arrow did not open the Context view")
+	}
+}
+
+func TestContextCardKeyboard(t *testing.T) {
+	r := newCardRig(t)
+	if err := r.tt.Focus("Context card"); err != nil {
+		t.Fatal(err)
+	}
+	r.tt.Key(0, ui.KeyEnter)
+	settle(r.tt)
+	if !r.app.showsContext() {
+		t.Error("Enter did not open the Context view")
+	}
+}
+
+func TestHeldPartsByTokens(t *testing.T) {
+	ctx := timeline.Context{SystemTokens: 3, ToolDefsTokens: 8, HistoryTokens: 8, ToolResultsTokens: 20}
+	if got, want := heldParts(ctx), []int{4, 1, 3, 0}; !slices.Equal(got, want) {
+		t.Errorf("parts in order %v, want %v", got, want)
 	}
 }
 
@@ -221,8 +241,8 @@ func TestSnapshotContextCards(t *testing.T) {
 			a.overviewShown.Set(true)
 			a.setCard(CardPref{Name: cardContext, Place: place, Size: size})
 			snap(t, "card-"+place+"-"+size, snapWidth+overviewWidth, snapHeight, a.View)
-			snapEach(t, "card-"+place+"-"+size+"-open", image.Pt(snapWidth+overviewWidth, snapHeight), a.View, func(tt *ui.Tester) {
-				if err := tt.Click("Context card"); err != nil {
+			snapEach(t, "card-"+place+"-"+size+"-hover", image.Pt(snapWidth+overviewWidth, snapHeight), a.View, func(tt *ui.Tester) {
+				if err := tt.Hover("Context card"); err != nil {
 					t.Fatal(err)
 				}
 			})

@@ -1,0 +1,189 @@
+package window
+
+import (
+	"image"
+
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
+)
+
+func inspectionSample(t *testing.T) *App {
+	t.Helper()
+	a := sampleApp()
+	cv := newConversation("s1", func() {})
+	// Use fixed times and names so the light and dark shots can be compared.
+	recaps := []string{
+		"Conversation layout",
+		"Separate session state",
+		"Window refactor\nThe window draws the conversation. Session state lives outside the view. Streaming preserves the reader’s scroll position.",
+		"Keyboard input",
+		"Reconnect sessions",
+	}
+	active := []int{}
+	for i, recap := range recaps {
+		head := core.NewHeader("s1", "", 0)
+		head.Number = cv.live.Peek().Head() + 1
+		from := fixedNow.Add(time.Duration(i) * 23 * time.Minute)
+		seg := core.Segment{Number: i + 1, Recap: recap, From: from, To: from.Add(22 * time.Minute)}
+		cp := &core.Compaction{Segment: i + 1, At: seg.To, TokensBefore: 98500, TokensAfter: 14500}
+		why := core.CompactionWhyPastSoftCeiling
+		if i == 2 {
+			why = core.CompactionWhyPastBudget
+			cp.Merged = active
+			for _, id := range active {
+				prev := cv.history.segments[id]
+				seg.Merged = append(seg.Merged, core.MergedSegment{Number: id, From: prev.From, To: prev.To})
+			}
+			seg.From = fixedNow
+			active = nil
+		}
+		active = append(active, seg.Number)
+		cv.applyEvent(cv.live.Peek(), core.SegmentClosed{Header: head, Segment: seg})
+		head.Number++
+		cv.applyEvent(cv.live.Peek(), core.CompactionEnded{Header: head, Compaction: cp, Why: why, Segments: active})
+	}
+	head := core.NewHeader("s1", "", 0)
+	head.Number = cv.live.Peek().Head() + 1
+	cv.applyEvent(cv.live.Peek(), core.ContextBuilt{Header: head, Parts: []core.ContextPart{
+		{Kind: core.ContextPartKindTools, Name: "MCP · GitHub", Tokens: 2500},
+		{Kind: core.ContextPartKindToolResult, Name: "read", Tokens: 17500},
+		{Kind: core.ContextPartKindInstruction, Tokens: 3200},
+		{Kind: core.ContextPartKindReply, Tokens: 30100},
+		{Kind: core.ContextPartKindUser, Tokens: 13000},
+		{Kind: core.ContextPartKindTools, Name: "Built-in", Tokens: 5900},
+		{Kind: core.ContextPartKindSegment, Name: "3", Tokens: 2100},
+		{Kind: core.ContextPartKindSegment, Name: "4", Tokens: 1600},
+		{Kind: core.ContextPartKindSegment, Name: "5", Tokens: 900},
+	}})
+	a.convs[cv.id] = cv
+	a.selected.Set(cv.id)
+	setCatalogModels(a, func(ms []contract.ModelInfo) []contract.ModelInfo {
+		for i := range ms {
+			ms[i].WindowTokens = 128000
+		}
+		return ms
+	})
+	a.sizes.now.Set(contract.SoftCeilings{Models: []contract.SoftCeiling{{Model: a.model(), Tokens: 96000}}})
+	a.overviewShown.Set(true)
+	a.ToggleContext()
+	return a
+}
+
+func TestContextWindow(t *testing.T) {
+	a := inspectionSample(t)
+	tt := ui.NewTester(a.View, 1320, 778)
+	settle(tt)
+	find := func(label string) ui.Rect {
+		t.Helper()
+		rect, ok := tt.Find(label)
+		if !ok {
+			t.Fatalf("no %s in %q", label, tt.Texts())
+		}
+		return rect
+	}
+	if left, right := find("Conversation"), find("Segment #3"); left.X >= right.X || left.Y != right.Y {
+		t.Fatalf("column heads %v %v", left, right)
+	}
+	for _, hidden := range []string{"Usage", "Context card", "Send"} {
+		if _, ok := tt.Find(hidden); ok {
+			t.Errorf("%s still visible", hidden)
+		}
+	}
+	for _, label := range []string{"Soft limit", "Hard limit", "History", "Current", "96k"} {
+		find(label)
+	}
+	if find("Conversation").Y >= find("Tool results").Y || find("Tool results").Y >= find("Tool definitions").Y {
+		t.Fatal("breakdown out of order")
+	}
+	if err := tt.Click("Conversation"); err != nil {
+		t.Fatal(err)
+	}
+	settle(tt)
+	if find("Assistant replies").Y >= find("Your messages").Y {
+		t.Fatal("details out of order")
+	}
+	tt.Resize(590, 800)
+	settle(tt)
+	if find("Instructions").Y >= find("Segment #3").Y {
+		t.Fatal("columns did not stack")
+	}
+	if err := tt.Click("Collapse to card"); err != nil {
+		t.Fatal(err)
+	}
+	settle(tt)
+	find("Context card")
+}
+
+func TestSnapshotContextWindow(t *testing.T) {
+	a := inspectionSample(t)
+	snapEach(t, "context-window", image.Pt(1320, 778), a.View, func(tt *ui.Tester) {
+		settle(tt)
+		if err := tt.Click("Segment #3"); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+func TestContextReturnKeepsDraft(t *testing.T) {
+	r := newRig(t)
+	r.openPriced()
+	r.tt.Type("keep this draft")
+	r.app.ToggleContext()
+	settle(r.tt)
+	r.clickMessageControl(messagesTitle)
+	r.tt.Key(0, ui.KeyEscape)
+	settle(r.tt)
+	if !r.shows("Breakdown") {
+		t.Fatal("Escape left Context from Preview")
+	}
+	r.tt.Key(0, ui.KeyEscape)
+	settle(r.tt)
+	r.tt.Type(" here")
+	if got := r.app.draft.Peek(); got != "keep this draft here" {
+		t.Fatalf("composer after shrinking: %q", got)
+	}
+}
+
+func TestSnapshotContextStacked(t *testing.T) {
+	a := inspectionSample(t)
+	snap(t, "context-stacked", 466, 925, a.View)
+}
+
+func TestContextFollowsConversation(t *testing.T) {
+	r := newRig(t)
+	r.app.ToggleContext()
+	r.openPriced()
+	if r.app.showsContext() {
+		t.Fatal("empty-window shortcut carried into a new conversation")
+	}
+	r.app.ToggleContext()
+	settle(r.tt)
+	r.app.ToggleSettings()
+	settle(r.tt)
+	if r.shows("Breakdown") || r.app.showsContext() {
+		t.Fatal("Context and Settings shown together")
+	}
+	r.app.ToggleSettings()
+	r.app.ToggleContext()
+	settle(r.tt)
+	r.app.NewConversation()
+	if r.app.contextShown.Peek() {
+		t.Fatal("Context still armed after starting a conversation")
+	}
+}
+
+func TestContextPreviewWaitsForHistory(t *testing.T) {
+	r, cv := openMessageInspection(t)
+	cv.read.Set(false)
+	settle(r.tt)
+	r.clickMessageControl(messagesTitle)
+	if !r.shows("Loading conversation") {
+		t.Fatalf("preview before catch-up: %q", r.tt.Texts())
+	}
+	cv.read.Set(true)
+	r.until("inspection after catch-up", func() bool { return r.inspections() == 1 })
+}

@@ -1,6 +1,7 @@
 package window
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"slices"
@@ -62,6 +63,10 @@ func (a *App) loadSizes() {
 		read = a.cfg.Backend.SuggestSoftCeilings
 		a.sizes.asked = a.cfg.Now()
 	}
+	a.readSizes(read)
+}
+
+func (a *App) readSizes(read func(context.Context) (contract.SoftCeilings, error)) {
 	a.sizes.asks++
 	ask := a.sizes.asks
 	go func() {
