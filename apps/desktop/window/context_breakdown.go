@@ -43,11 +43,12 @@ func (a *App) contextLimits() contextLimits {
 }
 
 var (
-	breakdownNames = [partCount]string{"Instructions", "Tool definitions", "Segments", "Conversation", "Tool results"}
+	breakdownNames = [partCount]string{"Instructions", "Tool definitions", "Segments", "Conversation", "Tool results", "Notices"}
 	breakdownMarks = [partCount]*ui.SVG{
 		iconToolRead,
 		icon(`<path d="M13.2 6.7a3.9 3.9 0 0 1-4.8 2.2l-4.2 4.2a1.33 1.33 0 1 1-1.9-1.9L6.6 7A3.85 3.85 0 0 1 11 2l-2.4 2.4.4 2 2 .4 2.4-2.4a4 4 0 0 1-.2 2.3Z"/>`),
 		menuLayers, iconChat, iconToolBash,
+		icon(`<path d="M6.5 13.4a1.8 1.8 0 0 0 3 0M8 1v1m4.3 4.3a4.3 4.3 0 0 0-8.6 0c0 3.1-1.5 3.1-1.5 5h11.6c0-1.9-1.5-1.9-1.5-5Z"/>`),
 	}
 )
 
@@ -63,10 +64,13 @@ func (a *App) contextMeter(ctx timeline.Context, window int, height float32, row
 		values := partTokens(ctx)
 		for _, i := range heldParts(ctx) {
 			var piece ui.Element
-			if rows == nil {
+			name := fmt.Sprintf("%s · %d tokens", breakdownNames[i], values[i])
+			switch {
+			case rows == nil:
 				piece = ui.Box()
-			} else {
-				name := fmt.Sprintf("%s · %d tokens", breakdownNames[i], values[i])
+			case i == partNotices:
+				piece = ui.Box().Tooltip(name)
+			default:
 				open := rows.row(breakdownNames[i])
 				piece = ui.ButtonBase().Label(name).Tooltip(name).Expanded(open).OnClick(func() { open.Set(!open.Peek()) }).Style(s.Cursor(s.CursorPointer))
 			}
@@ -144,26 +148,26 @@ type requestPart struct {
 func partDetails(parts []core.ContextPart, index int) []requestPart {
 	var out []requestPart
 	for _, p := range parts {
-		group, name := 3, p.Name
+		group, name := partConversation, p.Name
 		switch p.Kind {
 		case core.ContextPartKindInstruction:
-			group = 0
+			group = partInstructions
 			if name == "" {
 				name = "System instructions"
 			}
 		case core.ContextPartKindTools:
-			group = 1
+			group = partTools
 		case core.ContextPartKindSegment:
-			group = 2
+			group = partSegments
 			name = "Segment #" + strings.TrimPrefix(name, "#")
 		case core.ContextPartKindToolResult:
-			group = 4
+			group = partResults
 		case core.ContextPartKindReply:
 			name = "Assistant replies"
 		case core.ContextPartKindUser:
 			name = "Your messages"
 		case core.ContextPartKindNotice:
-			name = "Notices"
+			continue
 		case core.ContextPartKindReasoning:
 			name = "Reasoning"
 		case core.ContextPartKindToolCall:
@@ -188,26 +192,36 @@ func (a *App) breakdown(cv *conversation, ctx ui.Reader[timeline.Context], rows 
 				a.label("No request recorded")
 				return
 			}
-			values := partTokens(c)
 			for _, i := range heldParts(c) {
-				label, tokens := breakdownNames[i], values[i]
-				a.inspectionRow("breakdown-"+strconv.Itoa(i), label, rows.row(breakdownNames[i]), func() {
-					a.mark(breakdownMarks[i], a.look.parts[i], contextMarkSize)
-					inspectionName(label)
-					a.cell(contextNumber(tokens), contextNumberWidth, a.look.text)
-					a.cell(shareText(float64(tokens)/float64(c.TotalTokens)), contextShareWidth, a.look.text2)
-				}, func() {
-					for _, part := range partDetails(cv.history.parts, i) {
-						ui.Row().Style(s.Height(cardRow), s.Gap(gapLoose)).Children(func() {
-							inspectionName(part.name).Tooltip(part.name)
-							ui.Box().Style(s.Width(contextDetailBar), s.Height(2*partsRound), s.Radius(partsRound), s.Background(a.look.fill2)).Children(func() {
-								ui.Box().Style(s.Width(s.Percent(100*float32(part.tokens)/float32(tokens))), s.Height(s.Fill), s.Radius(partsRound), s.Background(a.look.parts[i]))
-							})
-							a.cell(contextNumber(part.tokens), contextNumberWidth, a.look.text2)
-						})
-					}
-				})
+				a.breakdownRow(cv.history.parts, c, rows, i)
 			}
 		})
+	})
+}
+
+func (a *App) breakdownRow(parts []core.ContextPart, c timeline.Context, rows *inspectionRows, i int) {
+	label, tokens := breakdownNames[i], partTokens(c)[i]
+	line := func() {
+		a.mark(breakdownMarks[i], a.look.parts[i], contextMarkSize)
+		inspectionName(label)
+		a.cell(contextNumber(tokens), contextNumberWidth, a.look.text)
+		a.cell(shareText(float64(tokens)/float64(c.TotalTokens)), contextShareWidth, a.look.text2)
+	}
+	// ContextBuilt records one estimate for all notices, with no subcategories.
+	if i == partNotices {
+		ui.Row().Style(s.Height(contextRowHeight), s.Gap(contextRowGap), s.Padding(0, iconSize+contextRowGap, 0, 0)).
+			Tooltip(fmt.Sprintf("%s · %d tokens", label, tokens)).Children(line)
+		return
+	}
+	a.inspectionRow("breakdown-"+strconv.Itoa(i), label, rows.row(label), line, func() {
+		for _, part := range partDetails(parts, i) {
+			ui.Row().Style(s.Height(cardRow), s.Gap(gapLoose)).Children(func() {
+				inspectionName(part.name).Tooltip(part.name)
+				ui.Box().Style(s.Width(contextDetailBar), s.Height(2*partsRound), s.Radius(partsRound), s.Background(a.look.fill2)).Children(func() {
+					ui.Box().Style(s.Width(s.Percent(100*float32(part.tokens)/float32(tokens))), s.Height(s.Fill), s.Radius(partsRound), s.Background(a.look.parts[i]))
+				})
+				a.cell(contextNumber(part.tokens), contextNumberWidth, a.look.text2)
+			})
+		}
 	})
 }

@@ -87,7 +87,7 @@ func TestMCPCardColumnAlignment(t *testing.T) {
 			} {
 				name, count := r.mustFind(row.name), r.mustFind(row.count)
 				sameLine := math.Abs(float64(name.Center().Y-count.Center().Y)) <= 1
-				if !sameLine || name.X != title.X || right(name) >= state.X || right(count) != right(tools) {
+				if !sameLine || name.X+cardIconSlot != title.X || right(name) >= state.X || right(count) != right(tools) {
 					t.Errorf("misaligned server %v and tool count %v, header %v %v %v", name, count, title, state, tools)
 				}
 			}

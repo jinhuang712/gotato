@@ -158,18 +158,16 @@ var cardEdge = s.Of(s.Radius(radiusControl), s.BorderWidth(1), s.BorderColor(col
 // cardPad is the room inside a card of one size in one place.
 func cardPad(card CardPref) s.Attr {
 	if card.Size == cardSmall && card.Place == placeComposer {
-		return s.Padding(0, smallPad)
+		return s.Of(s.Padding(0, smallPad, 0, smallPad+cardIconSlot), cardActive(s.Padding(0, cornerSize+cardIconSlot, 0, smallPad+cardIconSlot)))
 	}
 	return s.Padding(cardPadY, cardPadX)
 }
 
-// cardFace is what a card is made of: label names it to a screen reader,
-// body builds what it shows, and details what a click opens beside it, which
-// closes as open is cleared.
+// cardFace shares its title between the card and its expanded view.
 type cardFace struct {
-	label   string
+	title   string
 	body    func()
-	details func(open *ui.Signal[bool])
+	details func()
 }
 
 // face is what a card of the open conversation is made of.
@@ -182,7 +180,7 @@ func (a *App) face(cv *conversation, card CardPref) cardFace {
 	case cardTasks:
 		return a.tasksCard(card)
 	case cardMCP:
-		return cardFace{label: "MCP servers card", body: func() { a.mcpCard(card) }}
+		return cardFace{title: "MCP servers", body: func() { a.mcpCard(card) }}
 	case cardCost:
 		return a.costCard(card)
 	case cardCache:
@@ -202,6 +200,7 @@ func (a *App) cardInside(card CardPref) {
 	ui.Column().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(s.Fill), s.Height(s.Fill), cardPad(card), cardFades).Children(func() {
 		if cv := a.conv(); cv != nil {
 			a.face(cv, card).body()
+			a.cardControls(card)
 		}
 	})
 }
@@ -328,7 +327,7 @@ func (a *App) cardCell(name string, spots ui.Reader[[]cardSpot]) {
 		inside.DragFrom(func() any { return a.pickUp(name) }).Children(func() {
 			card := ui.NewMemo(func() CardPref { return spot.Get().card })
 			a.cardButton(card)
-			ui.Show(func() bool { return name != cardContext || !a.folded(card.Get()) }, func() { a.cardCorner(card) })
+			ui.Show(func() bool { return !a.folded(card.Get()) }, func() { a.cardCorner(card) })
 		})
 	})
 }
@@ -367,33 +366,20 @@ func (a *App) cardMoves(name string) func() s.Attr {
 
 // cardButton builds what a card shows and what opens from it.
 func (a *App) cardButton(card ui.Reader[CardPref]) {
-	open := ui.NewSignal(false)
 	now := card.Peek()
 	face := a.face(a.conv(), now)
-	b := ui.ButtonBase().Key("card-"+now.Name).Label(face.label).Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(radiusControl), s.When(open, s.Background(a.look.fill)),
+	b := ui.ButtonBase().Key("card-"+now.Name).Label(face.title+" card").Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(radiusControl),
 		s.When(func() bool { return a.onRow.Get() == "" }, ground))
 	b.Children(func() { ui.DynamicOn(func() CardPref { return lookOf(card.Get()) }, a.cardInside) })
 	a.contextMenu(b, func(m *letterMenu) { a.cardMenu(m, card.Peek()) })
-	switch now.Name {
-	case cardContext:
-		b.OnClick(func() { a.openContextAt("") })
-		return
-	case cardMCP:
-		b.OnClick(func() {
+	b.OnClick(func() {
+		if now.Name == cardMCP {
 			a.settingsPage.Set(pageMCP)
 			a.ToggleSettings()
-		})
-		return
-	}
-	b.OnClick(func() { open.Set(!open.Peek()) })
-	beside := ui.Placement{Side: ui.SideLeft, Align: s.Start, Offset: panelGap}
-	if now.Place == placeComposer {
-		beside = ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: panelGap}
-	}
-	a.popover(b, open, func(panel ui.Element) {
-		a.floating(panel, radiusPanel).Style(s.Padding(panelPad), s.Width(detailsWidth))
-		face.details(open)
-	}, beside)
+			return
+		}
+		a.openInspection(inspectionTarget{card: now.Name})
+	})
 }
 
 // cardMenu fills the menu of a card: the sizes it has where it stands, which
@@ -422,7 +408,7 @@ func (a *App) cardMenu(m *letterMenu, card CardPref) {
 // cardTitle builds the first line of a card: its name, and at its end a fact
 // in the color ink.
 func (a *App) cardTitle(title string, fact func() string, ink s.Color) {
-	ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(gapLoose)).Children(func() {
+	ui.Row().Style(cardHeading, s.Height(cardHead), s.NoShrink(true), s.Gap(gapLoose)).Children(func() {
 		ui.Text(title).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		ui.Text(fact).Style(s.FontSize(sizeCaption), s.TextColor(ink), s.SingleLine(true), s.FontFeatures("tnum"))
 	})
@@ -435,7 +421,9 @@ func (a *App) cardTitle(title string, fact func() string, ink s.Color) {
 // that is still too wide was to be written in a scaled form (12k, 1.2M) by its
 // caller, as thousands does.
 func (a *App) cardFigure(title, figure, of string, ink s.Color) {
-	a.cardTitle(title, func() string { return "" }, a.look.muted)
+	ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Padding(0, 0, 0, cardIconSlot)).Children(func() {
+		ui.Text(title).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.SingleLine(true), s.LetterSpacing(-0.2))
+	})
 	a.cardNumber(figure, of, ink)
 }
 

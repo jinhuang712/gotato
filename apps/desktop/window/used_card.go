@@ -37,11 +37,11 @@ func usedListOf(card string) usedList {
 func (a *App) listedCard(card CardPref) cardFace {
 	l := usedListOf(card.Name)
 	return cardFace{
-		label: l.title + " card",
+		title: l.title,
 		body: func() {
 			ui.DynamicOn(a.usage.listed(card.Name).Get, func(u *usedCard) { a.listedFace(card, l, u) })
 		},
-		details: func(*ui.Signal[bool]) { a.listedDetails(l) },
+		details: func() { a.listedDetails(l) },
 	}
 }
 
@@ -121,12 +121,8 @@ func (a *App) listedList(card string, columns func() int, shown int) {
 // listedDetails builds what a click on the card opens: the kinds in words, which
 // the icons stand for, and every item.
 func (a *App) listedDetails(l usedList) {
-	ui.Column().Style(s.Padding(menuPad/2, menuPad, menuPad/2, menuPad)).Children(func() {
-		// Five kinds of file do not say themselves in one line.
-		a.labelOf(func() string { return a.usedWords(a.usage.listed(l.card).Get()) }).Style(s.SingleLine(false))
-		ui.Box().Style(s.Height(gapTight))
-		a.listedList(l.card, func() int { return 1 }, filesTall)
-	})
+	a.labelOf(func() string { return a.usedWords(a.usage.listed(l.card).Get()) }).Style(s.SingleLine(false))
+	a.listedList(l.card, func() int { return 1 }, expandedList)
 }
 
 // usedWords says every kind of what the conversation used with its count,

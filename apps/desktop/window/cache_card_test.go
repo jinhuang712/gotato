@@ -28,7 +28,7 @@ func TestTheCountdownWarnsAndIsLeftOutWhenNotKnown(t *testing.T) {
 		t.Errorf("the card says %q while its time is not known: %+v", c.cardTexts("Cache card"), ends)
 	}
 	c.putCard(cardCache, placeComposer, cardSmall)
-	if card := c.cardBox("Cache card"); card.W > 2+2*smallPad+textWidth("Cache", sizeCaption)+gapLoose+textWidth("71%", sizeCaption)+lineSlack {
+	if card := c.cardBox("Cache card"); card.W > 2+2*smallPad+cardLineExtra+textWidth("Cache", sizeCaption)+gapLoose+textWidth("71%", sizeCaption)+lineSlack {
 		t.Errorf("the line is %v wide, with room for a time it does not say", card.W)
 	}
 }

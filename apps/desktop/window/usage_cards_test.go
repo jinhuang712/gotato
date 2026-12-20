@@ -3,7 +3,6 @@ package window
 import (
 	"encoding/json"
 	"fmt"
-	"image"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -324,27 +323,18 @@ func TestDefaultOverviewCardRows(t *testing.T) {
 }
 
 func TestSnapshotUsageCards(t *testing.T) {
-	at := image.Pt(snapWidth+overviewWidth, snapHeight)
 	for name, label := range usageLabels {
 		for _, place := range cardPlaces {
 			for _, size := range cardSizes[place] {
 				r := usageRig(t)
 				r.putCard(name, place, size)
 				id := fmt.Sprintf("%s-%s-%s", name, place, size)
-				snap(t, id, at.X, at.Y, r.app.View)
-				snapEach(t, id+"-open", at, r.app.View, func(tt *ui.Tester) {
-					// The cards stand where they are going to before the click.
-					settle(tt)
-					card := edgeOf(t, tt, label)
-					title := ui.Point{X: card.X + cardPadX, Y: card.Y + cardPadY}
-					tt.Press(title, 0)
-					tt.Release(title)
-				})
+				snapCard(t, r.app, id, label)
 			}
 		}
 	}
 	r := usageRig(t)
-	snap(t, "usage-defaults", at.X, at.Y, r.app.View)
+	snap(t, "usage-defaults", snapWidth+overviewWidth, snapHeight, r.app.View)
 }
 
 // The figures of the small cards stand the same way under their titles, so

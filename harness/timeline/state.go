@@ -263,7 +263,7 @@ func (s *State) contextBuilt(e core.ContextBuilt) bool {
 	c := &s.context
 	c.PrefixStable = c.PrefixHash != "" && c.PrefixHash == e.PrefixHash
 	c.PrefixHash = e.PrefixHash
-	c.SystemTokens, c.ToolDefsTokens, c.SegmentsTokens, c.HistoryTokens, c.ToolResultsTokens = 0, 0, 0, 0, 0
+	c.SystemTokens, c.ToolDefsTokens, c.SegmentsTokens, c.HistoryTokens, c.ToolResultsTokens, c.NoticeTokens = 0, 0, 0, 0, 0, 0
 	for _, part := range e.Parts {
 		switch part.Kind {
 		case core.ContextPartKindInstruction:
@@ -274,11 +274,13 @@ func (s *State) contextBuilt(e core.ContextBuilt) bool {
 			c.SegmentsTokens += part.Tokens
 		case core.ContextPartKindToolResult:
 			c.ToolResultsTokens += part.Tokens
+		case core.ContextPartKindNotice:
+			c.NoticeTokens += part.Tokens
 		default:
 			c.HistoryTokens += part.Tokens
 		}
 	}
-	c.TotalTokens = c.SystemTokens + c.ToolDefsTokens + c.SegmentsTokens + c.HistoryTokens + c.ToolResultsTokens
+	c.TotalTokens = c.SystemTokens + c.ToolDefsTokens + c.SegmentsTokens + c.HistoryTokens + c.ToolResultsTokens + c.NoticeTokens
 	return true
 }
 

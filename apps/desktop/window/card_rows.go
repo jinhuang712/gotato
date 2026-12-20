@@ -18,10 +18,9 @@ const (
 	fileColumn = 220
 	fileApart  = 28
 	maxColumns = 2
-	// filesShown is the most rows a card shows at once, and filesTall the most
-	// its details do.
-	filesShown = 6
-	filesTall  = 8
+	// filesShown limits a card. The expanded list fills its window.
+	filesShown   = 6
+	expandedList = 0
 	// filePad is how far the ground of a row reaches past its text, fileTop the
 	// room over its name, and factTop over its icon and over its figures, which
 	// stand level with the name.
@@ -81,10 +80,15 @@ func rowList[T any](a *App, source func() ([]T, int), columns func() int, shown 
 	}
 	list := ui.List(lines, func(l rowLine[T]) int { return l.at }, func(l rowLine[T], _ ui.ListRow) { buildLine(a, l, cell) }).RowHeight(fileRow)
 	list.RowStyle(s.Width(s.Fill))
-	list.Style(s.Margin(0, -filePad), s.NoShrink(true), s.Height(func() float32 {
-		rows, _ := source()
-		return filesHeight(len(rows), columns(), shown)
-	}))
+	list.Style(s.Margin(0, -filePad))
+	if shown == expandedList {
+		list.Style(s.Grow(1), s.MinHeight(0))
+	} else {
+		list.Style(s.NoShrink(true), s.Height(func() float32 {
+			rows, _ := source()
+			return filesHeight(len(rows), columns(), shown)
+		}))
+	}
 	place := ui.NewScrollState()
 	list.TrackScroll(place)
 	fadeMore(list.Element, place, fileRow)

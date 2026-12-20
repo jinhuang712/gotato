@@ -14,16 +14,23 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// partCount is how many parts a request holds.
-const partCount = 5
+const (
+	partInstructions = iota
+	partTools
+	partSegments
+	partConversation
+	partResults
+	partNotices
+	partCount
+)
 
 // partNames name the parts of a request as the person reads them, in the
 // order of look.parts.
-var partNames = [partCount]string{"Instruction", "Tools", "Summaries", "Conversation", "Tool results"}
+var partNames = [partCount]string{"Instruction", "Tools", "Summaries", "Conversation", "Tool results", "Notices"}
 
-// partTokens are the tokens of the 5 parts of the last request.
+// partTokens are the tokens of the parts of the last request.
 func partTokens(ctx timeline.Context) [partCount]int {
-	return [...]int{ctx.SystemTokens, ctx.ToolDefsTokens, ctx.SegmentsTokens, ctx.HistoryTokens, ctx.ToolResultsTokens}
+	return [...]int{ctx.SystemTokens, ctx.ToolDefsTokens, ctx.SegmentsTokens, ctx.HistoryTokens, ctx.ToolResultsTokens, ctx.NoticeTokens}
 }
 
 // partsGap is the room between two parts of the bar, and partsRound rounds

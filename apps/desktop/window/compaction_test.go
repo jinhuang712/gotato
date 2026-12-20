@@ -208,7 +208,7 @@ func TestACompactionUnfoldsWhatItKept(t *testing.T) {
 
 func TestSnapshotCompactionUsage(t *testing.T) {
 	a, _ := compactedApp(t)
-	a.contextShown.Set(true)
+	a.ToggleContext()
 	snap(t, "compaction-usage", snapWidth, snapHeight, a.View)
 }
 

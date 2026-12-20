@@ -284,18 +284,33 @@ func TestContext(t *testing.T) {
 			{Kind: core.ContextPartKindSegment, Name: "1", Tokens: 3}, {Kind: core.ContextPartKindUser, Tokens: 3},
 			{Kind: core.ContextPartKindReply, Tokens: 1}, {Kind: core.ContextPartKindToolResult, Name: "read", Tokens: 5}}}
 	}
+	created := core.SessionCreated{Header: q.stored(), Compactions: []core.Compaction{{}}}
+	withNotices := built("h1")
+	withNotices.Parts = append(withNotices.Parts,
+		core.ContextPart{Kind: core.ContextPartKindNotice, Tokens: 6},
+		core.ContextPart{Kind: core.ContextPartKindNotice, Tokens: 7},
+	)
 	s := fold([]core.Event{
-		core.SessionCreated{Header: q.stored(), Compactions: []core.Compaction{{}}},
-		built("h1"),
+		created,
+		withNotices,
 		core.TurnEnded{Header: q.stored(), Usage: models.Usage{InputTokens: 7}},
 	})
 	c := s.Context()
-	if c.TotalTokens != 15 || c.ToolResultsTokens != 5 || c.PrefixHash != "h1" || c.PrefixStable || c.Compactions != 1 || c.Usage.InputTokens != 7 {
+	if c.HistoryTokens != 4 {
+		t.Errorf("history tokens = %d, want 4", c.HistoryTokens)
+	}
+	if c.NoticeTokens != 13 {
+		t.Errorf("notice tokens = %d, want 13", c.NoticeTokens)
+	}
+	if c.TotalTokens != 28 || c.ToolResultsTokens != 5 || c.PrefixHash != "h1" || c.PrefixStable || c.Compactions != 1 || c.Usage.InputTokens != 7 {
 		t.Fatalf("context = %+v", c)
 	}
 	s.Apply(built("h1"))
 	if !s.Context().PrefixStable {
 		t.Fatal("same hash not stable")
+	}
+	if c := s.Context(); c.NoticeTokens != 0 || c.TotalTokens != 15 || c.Usage.InputTokens != 7 {
+		t.Fatalf("rebuilt context = %+v", c)
 	}
 	s.Apply(core.CompactionEnded{Header: q.stored()})
 	s.Apply(built("h2"))

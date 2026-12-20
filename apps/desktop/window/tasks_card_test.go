@@ -177,7 +177,7 @@ func TestTasksCardDetails(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(r.tt)
-	for _, want := range []string{"2 running, 1 done, 1 failed", "npm run dev", "npm test", "rsync -a photos backup"} {
+	for _, want := range []string{"Collapse to card", "2 running, 1 done, 1 failed", "npm run dev", "npm test", "rsync -a photos backup"} {
 		if !r.shows(want) {
 			t.Errorf("the details do not say %q: %q", want, r.tt.Texts())
 		}
@@ -373,14 +373,7 @@ func TestSnapshotTasksCard(t *testing.T) {
 		for _, size := range cardSizes[place] {
 			r := tasksRig(t, workTasks...)
 			r.putTasks(place, size)
-			at := image.Pt(snapWidth+overviewWidth, snapHeight)
-			snap(t, "tasks-"+place+"-"+size, at.X, at.Y, r.app.View)
-			snapEach(t, "tasks-"+place+"-"+size+"-open", at, r.app.View, func(tt *ui.Tester) {
-				card := edgeOf(t, tt, "Background card")
-				title := ui.Point{X: card.X + cardPadX, Y: card.Y + cardPadY}
-				tt.Press(title, 0)
-				tt.Release(title)
-			})
+			snapCard(t, r.app, "tasks-"+place+"-"+size, "Background card")
 		}
 	}
 	// The pointer on a task that runs shows its Stop.

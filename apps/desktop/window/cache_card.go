@@ -38,23 +38,24 @@ var clockIcon = icon(`<circle cx="8" cy="8" r="5.6"/><path d="M8 5v3.2l2.1 1.3"/
 var cacheFactMarks = [factRows]*ui.SVG{
 	icon(`<path d="M2.5 12.5h11M4 9.5V7M8 9.5V3.5M12 9.5V5.5"/>`),
 	icon(`<circle cx="8" cy="8" r="5.6"/><path d="M4.2 11.8 11.8 4.2"/>`),
-	icon(`<circle cx="8" cy="8" r="5.6"/><path d="M9.8 6.3C9.5 5.6 8.8 5.3 8 5.3c-1 0-1.8.5-1.8 1.3 0 1.9 3.7.9 3.7 2.8 0 .8-.8 1.3-1.9 1.3-.9 0-1.6-.4-1.9-1.1M8 4.2v1.1M8 10.7v1.1"/>`),
+	cardIcon(cardCost),
 }
 
 // cacheCard is the card of the prompt cache: the share of the input it read, and
 // how long it still lasts. From the medium size on it says how the input split,
 // and in the large one the curves of the last Turns and the misses. A click
-// opens the large card and the way to the Context.
+// opens the summary above the usage ledger.
 func (a *App) cacheCard(card CardPref) cardFace {
 	return cardFace{
-		label: "Cache card",
+		title: cacheTitle,
 		body: func() {
 			a.followCountdown()
 			a.cacheFace(card)
 		},
-		details: func(open *ui.Signal[bool]) {
-			ui.Column().Style(s.Padding(menuPad/2, menuPad, menuPad, menuPad)).Children(func() { a.cacheWhole(gridOf(0)) })
-			a.contextLink(open)
+		details: func() {
+			a.followCountdown()
+			measurementHeading(func() string { return shareText(a.usage.rate.Get()) }, func() { a.endsFigure(endsIcon) })
+			a.cacheWhole(gridOf(columnWidth))
 		},
 	}
 }
@@ -66,6 +67,7 @@ func (a *App) cacheFace(card CardPref) {
 		a.cacheHead(endsIcon)
 		a.cacheKinds(mediumGrid, filesOver)
 	case card.Size == cardLarge:
+		a.cacheHead(endsIcon)
 		a.cacheWhole(a.placeGrid(cardCache))
 	case card.Place == placeComposer:
 		a.oneLine(cacheTitle, func() {
@@ -151,11 +153,10 @@ func (a *App) cacheFacts(g grid, over float32) {
 	})
 }
 
-// cacheWhole builds the large card: the title line, and under it the curves, the
+// cacheWhole builds the curves beneath the heading, along with the
 // three kinds and the facts, one under the other, or in three columns where the
 // room is wide. first says which before the room is laid out.
 func (a *App) cacheWhole(first grid) {
-	a.cacheHead(endsIcon)
 	a.wideBox(first, func(g grid) {
 		if g.columns == 1 {
 			a.curveChart(curveTall).Style(s.Margin(curveOver, 0, 0, 0))

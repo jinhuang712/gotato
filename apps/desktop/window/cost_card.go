@@ -28,17 +28,18 @@ var mediumGrid = grid{1, sizeCaption, kindRow, filesOver}
 
 // costCard is the card of what the conversation cost: the total small, the
 // three kinds of token from the medium size on, and in the large one the
-// sources of the cost too. A click opens the large card and the way to the
-// Context.
+// sources of the cost too. A click opens the summary and usage ledger.
 func (a *App) costCard(card CardPref) cardFace {
 	return cardFace{
-		label: "Cost card",
+		title: costTitle,
 		body:  func() { ui.DynamicOn(a.usage.cost.Get, func(c *costSummary) { a.costFace(card, c) }) },
-		details: func(open *ui.Signal[bool]) {
-			ui.Column().Style(s.Padding(menuPad/2, menuPad, menuPad, menuPad)).Children(func() {
-				ui.DynamicOn(a.usage.cost.Get, func(c *costSummary) { a.costWhole(c, gridOf(0)) })
+		details: func() {
+			ui.DynamicOn(a.usage.cost.Get, func(c *costSummary) {
+				if c != nil {
+					measurementHeading(func() string { return money(c.Total) }, nil)
+					a.costWhole(c, gridOf(columnWidth))
+				}
 			})
-			a.contextLink(open)
 		},
 	}
 }
@@ -55,6 +56,7 @@ func (a *App) costFace(card CardPref, c *costSummary) {
 		a.headLine(costTitle, a.totalFigure(total))
 		a.table(mediumGrid.look(kinds), filesOver, kinds)
 	case card.Size == cardLarge:
+		a.headLine(costTitle, a.totalFigure(total))
 		a.costWhole(c, a.placeGrid(cardCost))
 	case card.Place == placeComposer:
 		a.oneLine(costTitle, func() { a.figures(total, a.look.text) })
@@ -68,15 +70,11 @@ func (a *App) totalFigure(total string) func() {
 	return func() { a.figures(total, a.look.text).Style(stressed) }
 }
 
-// costWhole builds the large card: the total, the bar of the three kinds, and
-// under it the kinds and the sources, each with its share and its cost. Where
+// costWhole builds the bar of the three kinds of token and,
+// under it, the kinds and the sources, each with its share and its cost. Where
 // the room is wide, the rows stand in three columns, and first says how many
 // they stand in before the room is laid out.
 func (a *App) costWhole(c *costSummary, first grid) {
-	if c == nil {
-		return
-	}
-	a.headLine(costTitle, a.totalFigure(money(c.Total)))
 	ui.Row().Style(s.Height(cardBar), s.Gap(partsGap), s.Margin(cardBarOver, 0, 0, 0), s.NoShrink(true)).Children(func() {
 		for i, kind := range c.Kinds {
 			if kind.Cost > 0 {

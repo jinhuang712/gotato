@@ -4,8 +4,8 @@
 <title>Gotato · Context</title><link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}
-:root{font:13px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;--desk:#f0f0f1;--paper:#fff;--ink:#1a1a1b;--sub:#636367;--muted:#858589;--line:#00000012;--fill:#1a1a1b0b;--hover:#1a1a1b10;--pick:#1a1a1b14;--action:#1b1b1c;--on:#fff;--sheet:#fff;--rail:#eaeaec;--mark:#adadb2;--ok:#4b7041;--warn:#94621d;--bad:#a34a4f;--blue:#537495;--p0:#57699d;--p1:#c5a363;--p2:#64a696;--p3:#89afda;--p4:#a76880;--panel:0 0 0 1px #0000000d,0 1px 3px #00000005,0 8px 28px -9px #00000020;--pop:0 0 0 1px #0001,0 4px 12px #00000008,0 14px 45px #00000019;color-scheme:light}
-:root.dark{--desk:#131314;--paper:#1e1e1f;--sheet:#29292b;--ink:#eeeef0;--sub:#b2b2b5;--muted:#97979a;--line:#ffffff14;--fill:#ffffff0d;--hover:#ffffff10;--pick:#ffffff18;--action:#ededee;--on:#202021;--rail:#39393c;--mark:#67676d;--ok:#9cbf93;--warn:#d4b680;--bad:#dc8d92;--blue:#99bce1;--p0:#7888bb;--p1:#c6a467;--p2:#57a795;--p3:#799fcb;--p4:#b87e91;--panel:0 0 0 1px #ffffff13,0 12px 36px #0002;--pop:0 0 0 1px #ffffff19,0 12px 36px #0005;color-scheme:dark}
+:root{font:13px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;--desk:#f0f0f1;--paper:#fff;--ink:#1a1a1b;--sub:#636367;--muted:#858589;--line:#00000012;--fill:#1a1a1b0b;--hover:#1a1a1b10;--pick:#1a1a1b14;--action:#1b1b1c;--on:#fff;--sheet:#fff;--rail:#eaeaec;--mark:#adadb2;--ok:#4b7041;--warn:#94621d;--bad:#a34a4f;--blue:#537495;--p0:#57699d;--p1:#c5a363;--p2:#64a696;--p3:#89afda;--p4:#a76880;--p5:#9078bf;--panel:0 0 0 1px #0000000d,0 1px 3px #00000005,0 8px 28px -9px #00000020;--pop:0 0 0 1px #0001,0 4px 12px #00000008,0 14px 45px #00000019;color-scheme:light}
+:root.dark{--desk:#131314;--paper:#1e1e1f;--sheet:#29292b;--ink:#eeeef0;--sub:#b2b2b5;--muted:#97979a;--line:#ffffff14;--fill:#ffffff0d;--hover:#ffffff10;--pick:#ffffff18;--action:#ededee;--on:#202021;--rail:#39393c;--mark:#67676d;--ok:#9cbf93;--warn:#d4b680;--bad:#dc8d92;--blue:#99bce1;--p0:#7888bb;--p1:#c6a467;--p2:#57a795;--p3:#799fcb;--p4:#b87e91;--p5:#b39adb;--panel:0 0 0 1px #ffffff13,0 12px 36px #0002;--pop:0 0 0 1px #ffffff19,0 12px 36px #0005;color-scheme:dark}
 body{margin:0;color:var(--ink);background:var(--desk);-webkit-font-smoothing:antialiased;padding:0 22px 20px}
 svg{width:16px;height:16px;vertical-align:middle;flex:none;display:inline-block}
 button,select{appearance:none;border:0;cursor:pointer;color:inherit;background:none;font:inherit;margin:0;padding:0;border-radius:7px}
@@ -863,6 +863,14 @@ button.source:hover{border-color:var(--origin);color:var(--ink)}
 }
 @media(pointer:coarse){.card-slot .handle{opacity:1}.card-slot .source .idle{opacity:0}.card-slot .source .ov-end{transform:translateX(-21px)}}
 
+.sibling.ov,.duo .ov{position:relative}
+.sibling .ov-top>svg{width:15px;height:15px}
+.sibling .ov-top :is(.drag,.zoom,.resize){display:none}
+:is(.sibling.ov,.duo .ov):hover .ov-top :is(.drag,.zoom,.resize){display:block}
+:is(.sibling.ov,.duo .ov):hover .ov-top .idle{display:none}
+.sibling .drag{cursor:grab}
+.sibling .resize{position:absolute;bottom:3px;right:3px;cursor:nwse-resize}
+.piece:disabled{opacity:1;cursor:default}
 </style>
 <header class="study" id="controls"></header>
 <main id="canvas"></main>
@@ -926,8 +934,9 @@ const query=new URLSearchParams(location.search)
 const variant='A'
 let state=Object.hasOwn(scenarios,query.get('s'))?query.get('s'):'typical', dark=query.has('dark'),sideOn=true,view='context',compacted=false,scrollPos=0
 const opened=new Set()
-const fields=['Instructions','Tool definitions','Segments','Conversation','Tool results']
-const symbols=['ToolRead','Wrench','Layers','Chat','Square']
+const fields=['Instructions','Tool definitions','Segments','Conversation','Tool results','Notices']
+shapes.Bell='<path d="M6.5 13.4a1.8 1.8 0 0 0 3 0M8 1v1m4.3 4.3a4.3 4.3 0 0 0-8.6 0c0 3.1-1.5 3.1-1.5 5h11.6c0-1.9-1.5-1.9-1.5-5Z"/>'
+const symbols=['ToolRead','Wrench','Layers','Chat','Square','Bell']
 const renderAmount=n=>n>0&&n<1000?n.toLocaleString('en-US'):k(n)
 const pc=(n,of)=>n===0||!of?'0%':n/of<.005?'<1%':Math.round(n/of*100)+'%'
 const limit=128000
@@ -961,14 +970,15 @@ function data(){
  const log=fresh?[]:events.slice()
  const [conversation,results]=({empty:[0,0],fresh:[11900,3500],soft:[65000,21000],hard:[78800,27200],running:[64600,20500]})[state]||[43100,17500]
  let tail=conversation+results,segments=segs.reduce((sum,s)=>sum+s.tokens,0)
- let values=empty?[0,0,0,0,0]:[3200,8400,segments,conversation,results]
+ const notices=empty?0:2700
+ let values=empty?[0,0,0,0,0,0]:[3200,8400,segments,conversation-notices,results,notices]
  if(compacted){
   const before=tail+segments
   const id=fresh?1:7
   segs.push({id,title:fresh?'Conversation layout':'Context inspector',times:fresh?'09:04–09:19':'11:19–11:42',range:fresh?'Messages 1–9':'Messages 168–193',tokens:700,text:'Keep the current conversation in view and preserve the selected model across app launches.',fact:'Updated context.go'})
   tail=fresh?4300:13800;segments+=700
   log.unshift(['Now','Manual',id,before,segments+tail,'The older messages were closed into a new segment.'])
-  values=[3200,8400,segments,tail-1500,1500]
+  values=[3200,8400,segments,tail-1500,1500,0]
  }
  const total=values.reduce((x,y)=>x+y,0)
  const soft=unknown?0:96000,hard=unknown?0:120000
@@ -986,7 +996,7 @@ function fold(key,top,body,cls=''){
 }
 function capacity(d){
  const cap=d.unknown?0:limit
- const pieces=d.ranked.map(([i,n])=>`<button class="piece" aria-label="${fields[i]} · ${k(n)}" data-tip="${fields[i]} · ${n.toLocaleString('en-US')} tokens" data-act="part-${i}" style="flex:${n};background:var(--p${i})"></button>`).join('')
+ const pieces=d.ranked.map(([i,n])=>`<button class="piece" aria-label="${fields[i]} · ${k(n)}" data-tip="${fields[i]} · ${n.toLocaleString('en-US')} tokens" ${i===5?'disabled':'data-act="part-'+i+'"'} style="flex:${n};background:var(--p${i})"></button>`).join('')
  const scale=[['soft','Soft',d.soft],['hard','Hard',d.hard]].filter(x=>x[2])
  const ticks=scale.map(([id,label,n])=>`<span class="tick" style="left:${n/limit*100}%"></span>`).join('')
  const labels=scale.map(([id,label,n])=>`<button data-act="go-${id}" class="limit ${id} ${d.total>=n?(id==='hard'?'red':'warn'):''}" style="${id==='soft'?'left:'+n/limit*100+'%':''}" data-tip="${id==='soft'?'Compact when a run ends':'Check before each model call'}">${label} <b>${k(n)}</b></button>`).join('')
@@ -1013,6 +1023,7 @@ function breakdown(d){
  const lines=d.ranked.map(([i,n])=>{
   const label=fields[i]
   const top=partIcon(i)+`<span class="name">${label}</span><span class="number">${renderAmount(n)}</span><span class="share">${pc(n,d.total)}</span>`
+  if(i===5)return `<div class="line">${top}<span class="arrow"></span></div>`
   const data=byTokens(sources(d,i)).map(([name,tokens])=>`<div class="child"><span class="ellipsis" title="${name}">${name}</span><div class="miniTrack"><i style="background:var(--p${i});width:${tokens/n*100}%"></i></div><b>${renderAmount(tokens)}</b></div>`).join('')
   return fold('part-'+i,top,`<div class="details">${data}</div>`)
  }).join('')
@@ -1035,7 +1046,7 @@ function segmentRows(d){
   const id=live?'<span class="id"></span>':`<span class="id">#${s.id}</span>`
   let meta=live?'<span class="mini">Uncompressed</span>':s.merged?'<span class="mini"><span class="plus">Merged </span>#1–3</span>':''
   const top=lead+id+`<span class="name">${s.title}</span>${meta}<span class="number">${k(s.tokens)}</span>`
-  return live?fold('tail',top,`<div class="details"><p class="hint">${d.tailLabel} · Uncompressed</p><div class="child">Conversation<span></span><b>${k(d.values[3])}</b></div><div class="child">Tool results<span></span><b>${k(d.values[4])}</b></div></div>`,'seg current'):fold('seg'+s.id,top,detailsFor(s),'seg')
+  return live?fold('tail',top,`<div class="details"><p class="hint">${d.tailLabel} · Uncompressed</p>${d.ranked.filter(([i])=>i>=3).map(([i,n])=>`<div class="child">${fields[i]}<span></span><b>${k(n)}</b></div>`).join('')}</div>`,'seg current'):fold('seg'+s.id,top,detailsFor(s),'seg')
  }).join('')
  return title+`<div class="folds ${type}">${rows}</div>`
 }
@@ -1067,20 +1078,23 @@ function inspect(d){
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
 let isOpen=false,goTimer,autoTimer
 let overviewY=0,contextY=0
+function railHeading(mark,title,amount='',action='Max'){
+ return `<div class="ov-top">${icon(mark,'idle')}${icon('Grip','drag')}${title}<span class="ov-end">${amount}</span>${icon(action,'zoom')}${icon('Corner','resize')}</div>`
+}
 function railCards(d){
  const file=(name,added,removed)=>`<div class="ov-row">${icon('ToolRead')}<span class="file"><b>${name}</b><small>apps/desktop/window</small></span><span class="ov-end">+${added} &nbsp; −${removed}</span></div>`
  return `<aside class="overview-rail" aria-label="Overview">
  ${source(d)}
  ${d.empty?'':`<div class="ov sibling">
-   <div class="ov-top">Changed files <b>2</b><span class="ov-end add">+42</span><span class="remove">−118</span></div>
+   ${railHeading('Compose','Changed files <b>2</b>','<span class="add">+42</span>　<span class="remove">−118</span>')}
    ${file('chat.go',4,110)}${file('session.go',38,8)}
  </div>
  <div class="duo sibling">
-   <div class="ov"><div class="ov-top">Files</div><div class="figure">6</div></div>
-   <div class="ov"><div class="ov-top">Speed</div><div class="figure">87 <small>tok/s</small></div></div>
+   <div class="ov">${railHeading('Folder','Files')}<div class="figure">6</div></div>
+   <div class="ov">${railHeading('Speed','Speed')}<div class="figure">87 <small>tok/s</small></div></div>
  </div>`}
  <div class="ov sibling">
-  <div class="ov-top">MCP servers <span class="ov-end">2 connected</span></div>
+  ${railHeading('ToolOther','MCP servers','2 connected','Settings')}
   <div class="ov-row">${icon('ToolOther')}GitHub<span class="ov-end sub">7 tools</span></div>
   <div class="ov-row">${icon('ToolOther')}Figma<span class="ov-end sub">3 tools</span></div>
  </div></aside>`
@@ -1336,7 +1350,7 @@ function source(d){
  const bar=d.ranked.map(([i,n])=>`<i style="flex:${n};background:var(--p${i})"></i>`).join('')
  const rest=d.unknown?'':`<i class="free" style="flex:${Math.max(0,limit-d.total)};background:var(--rail)"></i>`
  const fig=d.unknown?k(d.total):pc(d.total,limit)
- const captions=['Instructions','Tools','Segments','Chat','Results']
+ const captions=['Instructions','Tools','Segments','Chat','Results','Notices']
  const parts=d.ranked.map(([i,n])=>`<span class="slice" data-tip="${fields[i]} · ${k(n)}">${partIcon(i)}<span class="ellipsis">${captions[i]}</span><b>${k(n)}</b></span>`).join('')
  const zoom=isOpen?'Collapse to card':'Expand context'
  return `<div class="card-slot" data-size="${position.size}">

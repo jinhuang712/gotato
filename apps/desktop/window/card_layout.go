@@ -141,7 +141,7 @@ func (a *App) cardSize(c CardPref, room float32) ui.Size {
 	case c.Size != cardSmall:
 		return ui.Size{Width: room, Height: 2 + 2*cardPadY + cardHead + a.cardBody(c, room)}
 	case c.Place == placeComposer:
-		return ui.Size{Width: 2 + 2*smallPad + a.lineWidth(c.Name), Height: controlHeight}
+		return ui.Size{Width: 2 + 2*smallPad + cardLineExtra + a.lineWidth(c.Name), Height: controlHeight}
 	default:
 		return ui.Size{Width: cardHalf, Height: cardLow}
 	}

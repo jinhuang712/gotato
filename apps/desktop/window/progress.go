@@ -17,12 +17,9 @@ const (
 	stepsOver = 4
 	// stepsShown is the most steps a card shows at once.
 	stepsShown = 6
-	// stepsTall is the tallest the steps get in the details before they
-	// scroll, stepGap the room between two steps there, and stepLine the
-	// height of a line of their text as a multiple of its size.
-	stepsTall = 320
-	stepGap   = 6
-	stepLine  = 1.4
+	// stepGap separates expanded steps. stepLine is their text line height.
+	stepGap  = 6
+	stepLine = 1.4
 )
 
 // semantic is what the Agent reported in the open conversation, and none
@@ -94,9 +91,9 @@ func (n progressNow) count() string { return fmt.Sprintf("%d / %d", n.done, n.of
 // every step. A click opens the steps with their whole text.
 func (a *App) progressCard(card CardPref) cardFace {
 	return cardFace{
-		label:   "Progress card",
+		title:   "Progress",
 		body:    func() { a.progressFace(card) },
-		details: func(*ui.Signal[bool]) { a.stepsWhole() },
+		details: a.stepsWhole,
 	}
 }
 
@@ -113,7 +110,7 @@ func (a *App) progressBody(c CardPref) float32 {
 // progressLine is the width of what the small card over the composer says.
 func (a *App) progressLine() float32 {
 	now := a.progressNow()
-	return iconSize + gapLoose + textWidth(now.step.Label, sizeUI) + gapLoose + textWidth(now.count(), sizeCaption)
+	return textWidth(now.step.Label, sizeUI) + gapLoose + textWidth(now.count(), sizeCaption)
 }
 
 // progressFace builds what the card of the progress shows at its size. Over
@@ -126,10 +123,10 @@ func (a *App) progressFace(card CardPref) {
 		ui.Column().Style(s.Margin(stepsOver, 0, 0, 0)).Children(a.steps)
 	case card.Size == cardMedium:
 		a.cardTitle("Progress", count, a.look.muted)
-		ui.Row().Style(s.Height(stepRow), s.Margin(stepsOver, 0, 0, 0), s.Gap(gapLoose)).Children(a.stepUnderWay)
+		ui.Row().Style(s.Height(stepRow), s.Margin(stepsOver, 0, 0, 0), s.Gap(gapLoose)).Children(func() { a.stepUnderWay(card) })
 	case card.Place == placeComposer:
 		ui.Row().Style(s.Height(s.Fill), s.Gap(gapLoose)).Children(func() {
-			a.stepUnderWay()
+			a.stepUnderWay(card)
 			ui.Text(count).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
 		})
 	default:
@@ -139,11 +136,13 @@ func (a *App) progressFace(card CardPref) {
 	}
 }
 
-// stepUnderWay builds the mark and the label of the step under way.
-func (a *App) stepUnderWay() {
+// stepUnderWay shows the step with its status mark unless the card already has a mark on this line.
+func (a *App) stepUnderWay(card CardPref) {
 	ui.DynamicOn(func() timeline.Step { return a.progressNow().step }, func(st timeline.Step) {
 		look := a.stepLook(st)
-		ui.Icon(look.mark).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true), s.TextColor(look.ink))
+		if card.Size == cardMedium {
+			a.mark(look.mark, look.ink, iconSize)
+		}
 		ui.Text(st.Label).Style(s.FontSize(sizeUI), s.TextColor(look.ink), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 	})
 }
@@ -206,14 +205,13 @@ func (a *App) step(st timeline.Step) {
 // stepsWhole builds the details of the progress: every step with its whole
 // text, over as many lines as it takes.
 func (a *App) stepsWhole() {
-	ui.ScrollView().Style(s.MaxHeight(stepsTall)).Children(func() {
-		ui.Column().Style(s.Padding(menuPad), s.Gap(stepGap)).Children(func() {
-			ui.For(a.numberedSteps, func(n numberedStep) numberedStep { return n }, func(n numberedStep) {
-				look := a.stepLook(n.step)
-				ui.Row().Style(s.Gap(gapLoose), s.NoShrink(true), s.Align(s.Start)).Children(func() {
-					ui.Icon(look.mark).Style(s.Width(iconSize), s.Height(sizeUI*stepLine), s.NoShrink(true), s.TextColor(look.ink))
-					ui.Text(n.step.Label).Style(s.FontSize(sizeUI), s.LineHeight(stepLine), s.TextColor(look.ink), s.Grow(1), s.MinWidth(0), look.stress)
-				})
+	a.labelOf(func() string { return a.progressNow().count() + " steps completed" })
+	ui.Column().Style(s.Gap(stepGap)).Children(func() {
+		ui.For(a.numberedSteps, func(n numberedStep) numberedStep { return n }, func(n numberedStep) {
+			look := a.stepLook(n.step)
+			ui.Row().Style(s.Gap(gapLoose), s.NoShrink(true), s.Align(s.Start)).Children(func() {
+				ui.Icon(look.mark).Style(s.Width(iconSize), s.Height(sizeUI*stepLine), s.NoShrink(true), s.TextColor(look.ink))
+				ui.Text(n.step.Label).Style(s.FontSize(sizeUI), s.LineHeight(stepLine), s.TextColor(look.ink), s.Grow(1), s.MinWidth(0), look.stress)
 			})
 		})
 	})

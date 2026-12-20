@@ -207,7 +207,7 @@ func setCatalogModels(a *App, edit func(models []contract.ModelInfo) []contract.
 
 func TestSnapshotContextView(t *testing.T) {
 	a, _ := pricedApp(t)
-	a.contextShown.Set(true)
+	a.ToggleContext()
 	snap(t, "context", snapWidth, snapHeight+200, a.View)
 }
 

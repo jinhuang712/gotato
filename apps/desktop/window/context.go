@@ -26,34 +26,40 @@ const (
 	contextColumnGap    = 46
 )
 
-// showsContext reports whether the Context view shows: it was asked for and
-// a conversation is open. A binding that calls it follows both.
+// showsContext reports whether an inspection is open over the conversation.
 func (a *App) showsContext() bool {
 	return a.contextShown.Get() && !a.settingsShown.Get() && a.conv() != nil
 }
 
 const usageTarget = "usage"
 
-func (a *App) openContextAt(target string) {
-	if !a.showsContext() {
-		a.contextTarget = target
-		a.ToggleContext()
-	}
+type inspectionTarget struct {
+	card string
+	item string
 }
 
-// ToggleContext shows the Context view of the open conversation, or goes
-// back to the conversation. It is what the menu's Context does.
-func (a *App) ToggleContext() {
-	if a.convs[a.selected.Peek()] == nil {
+func (a *App) openContextAt(item string) {
+	a.openInspection(inspectionTarget{card: cardContext, item: item})
+}
+
+func (a *App) openInspection(target inspectionTarget) {
+	if a.convs[a.selected.Peek()] == nil || a.showsContext() {
 		return
 	}
-	shown := !a.contextShown.Peek()
-	a.contextShown.Set(shown)
-	if shown {
-		a.settingsShown.Set(false)
-		a.closeWorkspace()
-		a.closeSearch()
+	a.contextTarget = target
+	a.contextShown.Set(true)
+	a.settingsShown.Set(false)
+	a.closeWorkspace()
+	a.closeSearch()
+}
+
+// ToggleContext opens Context or returns from the expanded card.
+func (a *App) ToggleContext() {
+	if a.showsContext() {
+		a.contextShown.Set(false)
+		return
 	}
+	a.openContextAt("")
 }
 
 func (a *App) inspectionBusy(cv *conversation) bool {
@@ -98,8 +104,6 @@ var (
 // mounted underneath, retaining its draft, selection and scroll position.
 func (a *App) contextView(cv *conversation) {
 	target := a.contextTarget
-	a.contextTarget = ""
-	usage := target == usageTarget
 	preview := ui.NewSignal(false)
 	a.keys["escape"].bind(func() {
 		if preview.Peek() {
@@ -108,17 +112,17 @@ func (a *App) contextView(cv *conversation) {
 		}
 		a.contextShown.Set(false)
 	})
-	if _, known := a.sizeOf(a.model()); !usage && !known && a.sizes.asks == 0 && a.cfg.Backend != nil {
+	if _, known := a.sizeOf(a.model()); target.card == cardContext && !known && a.sizes.asks == 0 && a.cfg.Backend != nil {
 		a.readSizes(a.cfg.Backend.SoftCeilings)
 	}
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(contextInset), s.Background(a.look.fill)).Children(func() {
 		ui.Column().Key("context-window").Style(contextMotion, s.Grow(1), s.MinHeight(0), s.Background(a.look.canvas), s.Radius(radiusComposer), s.Overflow(s.Clip)).Children(func() {
-			a.inspectionHeader(preview, target, cv)
-			if usage {
-				a.inspectionPage(func() { a.usageSection(cv) })
+			a.inspectionHeader(preview, target.card, cv)
+			if target.card == cardContext {
+				a.contextProfile(cv, preview, target.item)
 				return
 			}
-			a.contextProfile(cv, preview, target)
+			a.expandedCard(cv, target.card)
 		})
 	})
 }
@@ -150,8 +154,7 @@ func (a *App) contextProfile(cv *conversation, preview *ui.Signal[bool], target 
 	})
 }
 
-func (a *App) inspectionHeader(preview *ui.Signal[bool], target string, cv *conversation) {
-	usage := target == usageTarget
+func (a *App) inspectionHeader(preview *ui.Signal[bool], card string, cv *conversation) {
 	c := ui.Current()
 	bar := c.TitleBar()
 	ui.Row().DragWindow().Style(s.Height(contextHeaderHeight), s.NoShrink(true), s.Gap(gapLoose), s.Dynamic(func() s.Attr {
@@ -164,28 +167,56 @@ func (a *App) inspectionHeader(preview *ui.Signal[bool], target string, cv *conv
 		ui.Show(preview.Get, func() {
 			a.textButton("context-back", messagesTitle, contextBack, nil).Label(messagesTitle).OnClick(func() { preview.Set(false) })
 		}, func() {
-			title := "Context"
-			if usage {
-				title = "Usage"
+			title, mark := "Usage", cardIcon(cardCost)
+			if card != usageTarget {
+				title, mark = a.face(cv, a.prefs.Peek().card(card)).title, cardIcon(card)
 			}
-			a.mark(menuLayers, a.look.text, contextMarkSize+1)
+			a.mark(mark, a.look.text, contextMarkSize+1)
 			contextHeading(title)
 			a.labelOf(a.title).Style(s.MinWidth(0), s.Margin(0, 0, 0, gapTight))
 		})
 		ui.Spacer()
-		if !usage {
+		if card == cardContext {
 			ui.Show(func() bool { return !preview.Get() }, func() {
 				a.textButton("context-messages", "Preview", contextEye, nil).Label(messagesTitle).Tooltip(messagesTitle).OnClick(func() { preview.Set(true) })
 			})
 		}
-		a.iconButton("copy-context", iconCopy, "Copy report as JSON").OnClick(func() { c.WriteClipboard(a.contextJSON(cv)) })
+		switch card {
+		case cardContext, usageTarget, cardCost, cardCache, cardSpeed:
+			a.iconButton("copy-context", iconCopy, "Copy report as JSON").OnClick(func() { c.WriteClipboard(a.contextJSON(cv)) })
+		case cardProgress:
+			a.iconButton("copy-progress", iconCopy, "Copy checklist").OnClick(func() { c.WriteClipboard(progressMarkdown(a.semantic().Steps)) })
+		}
 		a.iconButton("collapse-context", iconCollapse, "Collapse to card").OnClick(func() { a.contextShown.Set(false) })
 	})
 }
 
+func (a *App) expandedCard(cv *conversation, card string) {
+	if card == usageTarget {
+		a.inspectionPage(func() { a.usageSection(cv) })
+		return
+	}
+	details := a.face(cv, a.prefs.Peek().card(card)).details
+	switch card {
+	case cardCost, cardCache, cardSpeed:
+		a.inspectionPage(func() {
+			ui.Column().Style(s.Margin(0, 0, contextGap, 0)).Children(details)
+			contextHeading("Usage")
+			a.usageSection(cv)
+		})
+	case cardProgress:
+		a.inspectionPage(details)
+	default:
+		// The file and task lists own their scroll position and fill the available height.
+		ui.Column().Style(inspectionColumn, s.Grow(1), s.MinHeight(0)).Children(details)
+	}
+}
+
+var inspectionColumn = s.Of(s.Width(s.Fill), s.MaxWidth(columnWidth), s.Margin(0, s.AutoMargin), s.Padding(2*padControl, contextPad, contextPad, contextPad), s.Gap(gapLoose))
+
 func (a *App) inspectionPage(contents func()) {
 	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(columnWidth), s.Margin(0, s.AutoMargin), s.Padding(2*padControl, contextPad, contextPad, contextPad), s.Gap(gapLoose)).Children(contents)
+		ui.Column().Style(inspectionColumn).Children(contents)
 	})
 }
 

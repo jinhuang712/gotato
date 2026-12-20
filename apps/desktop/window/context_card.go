@@ -21,18 +21,13 @@ const (
 	// between the two, and cardMark the room between a mark and its name.
 	cardPart    = 20
 	cardPartGap = 10
-	cardMark    = 5
+	cardMark    = 3
 	// partsWidth is the most width the parts take: what a card in the sidebar
 	// has inside it, so that over the composer a part's name and its tokens
 	// stay beside each other and do not stand across the card.
 	partsWidth = overviewWidth - 2*overviewPad - 2 - 2*cardPadX
 	// sizeCardPart is the text of a part.
 	sizeCardPart = 11.5
-	// The arrow on a single line clears the resize grip.
-	contextIconSlot   = iconSize + gapTight
-	contextArrowInset = cornerSize - smallPad
-	// detailsWidth is the width of a card's details.
-	detailsWidth = 280
 )
 
 // contextNow is what the card of the Context shows: what the last request
@@ -91,8 +86,7 @@ func (a *App) contextBody(c CardPref) float32 {
 // contextWidth is the width of what the small card over the composer says.
 func (a *App) contextWidth() float32 {
 	figure, of := contextNow{a.conv().state().Context(), a.windowTokens()}.figure()
-	line := textWidth("Context", sizeCaption) + gapLoose + textWidth(figure+" "+of, sizeCaption)
-	return line + 2*contextIconSlot + contextArrowInset
+	return textWidth("Context", sizeCaption) + gapLoose + textWidth(figure+" "+of, sizeCaption)
 }
 
 // contextCard is the card of the model's Context: how full it is, from
@@ -100,7 +94,7 @@ func (a *App) contextWidth() float32 {
 // one each part with its tokens.
 func (a *App) contextCard(cv *conversation, card CardPref) cardFace {
 	return cardFace{
-		label: "Context card",
+		title: "Context",
 		body: func() {
 			ctx := contextOf(cv)
 			ui.DynamicOn(func() contextNow { return contextNow{ctx.Get(), a.windowTokens()} }, func(now contextNow) {
@@ -110,42 +104,27 @@ func (a *App) contextCard(cv *conversation, card CardPref) cardFace {
 	}
 }
 
-var (
-	contextDots = icon(`<path stroke-width="2.7" d="M5.5 3v.01M10.5 3v.01M5.5 8v.01M10.5 8v.01M5.5 13v.01M10.5 13v.01"/>`)
-	contextGrip = icon(`<path stroke-width="4" d="M3 13 13 3"/>`)
-	contextHint = s.Of(s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)))
-)
-
 // contextFace builds the card at each size. The dots and arrows mark the
 // card's existing drag and click actions.
 func (a *App) contextFace(card CardPref, now contextNow) {
 	figure, of := now.figure()
 	ink := a.fullInk(now.share(), a.look.text)
-	numberBelow := card.Size == cardSmall && card.Place == placeSidebar
+	if card.Size == cardSmall && card.Place == placeSidebar {
+		a.cardFigure("Context", figure, of, ink)
+		return
+	}
 	head := ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(gapTight), s.TextColor(a.look.text2))
-	inset := float32(0)
-	if card.Size == cardSmall && card.Place == placeComposer {
-		inset = contextArrowInset
+	if card.Size == cardSmall {
 		head.Style(s.Margin((controlHeight-2-cardHead)/2, 0, 0, 0))
+	} else {
+		head.Style(cardHeading)
 	}
 	head.Children(func() {
-		mark := s.Of(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true))
-		ui.Box().Style(mark, s.Cursor(s.CursorGrab)).Children(func() {
-			ui.Icon(menuLayers).Style(mark, s.GroupHover(s.Opacity(0)), s.GroupFocusWithin(s.Opacity(0)))
-			ui.Icon(contextDots).Style(mark, s.Position(s.Absolute), contextHint)
-		})
 		ui.Text("Context").Style(s.FontSize(sizeCaption), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-		if !numberBelow {
-			shift := s.X(-contextIconSlot - inset)
-			ui.Spans([]ui.Span{{Text: figure, Style: s.TextColor(ink)}, {Text: " " + of, Style: s.TextColor(a.look.muted)}}).
-				Style(s.FontSize(sizeCaption), s.SingleLine(true), s.FontFeatures("tnum"), s.GroupHover(shift), s.GroupFocusWithin(shift))
-		}
-		ui.Icon(iconExpand).Style(mark, s.Position(s.Absolute), s.Right(inset), contextHint)
+		ui.Spans([]ui.Span{{Text: figure, Style: s.TextColor(ink)}, {Text: " " + of, Style: s.TextColor(a.look.muted)}}).
+			Style(s.FontSize(sizeCaption), s.SingleLine(true), s.FontFeatures("tnum"))
 	})
 	if card.Size == cardSmall {
-		if numberBelow {
-			a.cardNumber(figure, of, ink)
-		}
 		return
 	}
 	bar := a.partsBar(now.ctx, cardBar).Style(s.Margin(cardBarOver, 0, 0, 0))
@@ -153,7 +132,7 @@ func (a *App) contextFace(card CardPref, now contextNow) {
 		a.partsGrid(now.ctx)
 	} else {
 		clearGrip := s.Margin(cardBarOver, gapLoose, 0, 0)
-		bar.Style(s.GroupHover(clearGrip), s.GroupFocusWithin(clearGrip))
+		bar.Style(cardActive(clearGrip))
 	}
 }
 
@@ -195,16 +174,7 @@ func (a *App) partsGrid(ctx timeline.Context) {
 func (a *App) partCell(i, tokens int) {
 	ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(cardMark)).Children(func() {
 		a.partMark(i)
-		ui.Text(partNames[i]).Style(s.FontSize(sizeCardPart), s.TextColor(a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-		ui.Text(thousands(tokens)).Style(s.FontSize(sizeCardPart), s.SingleLine(true), s.FontFeatures("tnum"))
-	})
-}
-
-// contextLink ends a usage card's details with a link to the usage ledger.
-func (a *App) contextLink(open *ui.Signal[bool]) {
-	ui.Box().Style(s.Height(1), s.Margin(0, 0, panelPad, 0), s.Background(a.look.line))
-	a.menuRow("details-open", "Open usage", nil).OnClick(func() {
-		open.Set(false)
-		a.openContextAt(usageTarget)
+		ui.Text(partNames[i]).Style(s.FontSize(sizeCardPart), s.LetterSpacing(-0.2), s.TextColor(a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		ui.Text(contextNumber(tokens)).Style(s.FontSize(sizeCardPart), s.SingleLine(true), s.FontFeatures("tnum"))
 	})
 }

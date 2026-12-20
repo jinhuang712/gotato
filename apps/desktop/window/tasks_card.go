@@ -32,7 +32,7 @@ func (a *App) taskTallies(now taskSum) []tally { return now.tallies(a.taskInks()
 // in the large one every task. A click opens the tasks in a column.
 func (a *App) tasksCard(card CardPref) cardFace {
 	return cardFace{
-		label: "Background card",
+		title: tasksTitle,
 		body: func() {
 			switch card.Size {
 			case cardLarge:
@@ -43,7 +43,7 @@ func (a *App) tasksCard(card CardPref) cardFace {
 				ui.DynamicOn(func() taskSum { return sumOf(a.tasksHere.Get()) }, func(now taskSum) { a.tasksSmall(card, now) })
 			}
 		},
-		details: func(*ui.Signal[bool]) { a.tasksDetails() },
+		details: a.tasksDetails,
 	}
 }
 
@@ -142,11 +142,8 @@ func (a *App) tasksList(columns func() int, shown int) {
 // tasksDetails builds what a click on the card opens: the states in words,
 // which the icons stand for, and every task.
 func (a *App) tasksDetails() {
-	ui.Column().Style(s.Padding(menuPad/2, menuPad, menuPad/2, menuPad)).Children(func() {
-		a.labelOf(func() string { return sumOf(a.tasksHere.Get()).words() })
-		ui.Box().Style(s.Height(gapTight))
-		a.tasksList(func() int { return 1 }, filesTall)
-	})
+	a.labelOf(func() string { return sumOf(a.tasksHere.Get()).words() }).Style(s.SingleLine(false))
+	a.tasksList(func() int { return 1 }, expandedList)
 }
 
 // logOf is the path of the log of a task that the window can open, and "" for

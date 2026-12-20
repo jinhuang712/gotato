@@ -127,7 +127,7 @@ func (a *App) replyMenu(md ui.Element, cv *conversation, it *timeline.Item) {
 		m.Separator()
 		m.Item("Quote in the composer", ui.KeyQ).Icon(menuQuote).OnClick(func() { a.quote(orDefault(selected, it.Text)) })
 		if len(cv.live.Peek().Requests()) > 0 {
-			m.Item("Open usage", ui.KeyO).OnClick(func() { a.openContextAt(usageTarget) })
+			m.Item("Open usage", ui.KeyO).OnClick(func() { a.openInspection(inspectionTarget{card: usageTarget}) })
 		}
 	})
 }

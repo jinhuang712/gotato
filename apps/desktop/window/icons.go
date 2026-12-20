@@ -19,7 +19,6 @@ var (
 	iconSettings  = icon(`<path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6"/><circle cx="10" cy="5" r="1.5"/><circle cx="6" cy="11" r="1.5"/>`)
 	iconDown      = icon(`<path d="m4.5 6.5 3.5 3.5 3.5-3.5"/>`)
 	iconRight     = icon(`<path d="m6.5 4.5 3.5 3.5-3.5 3.5"/>`)
-	iconCorner    = icon(`<path d="M13.5 4.5a9 9 0 0 1-9 9"/>`)
 	iconFold      = icon(`<path d="m4.5 9.5 3.5-3.5 3.5 3.5"/>`)
 	iconUp        = icon(`<path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7"/>`)
 	iconExpand    = icon(`<path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/>`)

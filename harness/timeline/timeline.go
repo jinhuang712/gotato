@@ -232,7 +232,9 @@ type TaskRef struct {
 // what the last Turn used.
 type Context struct {
 	SystemTokens, ToolDefsTokens, SegmentsTokens, HistoryTokens, ToolResultsTokens int
-	// TotalTokens is the sum of the five estimates.
+	// NoticeTokens is the estimated size of the notices in the request.
+	NoticeTokens int
+	// TotalTokens is the sum of the estimates.
 	TotalTokens int
 	PrefixHash  string
 	// PrefixStable is set when PrefixHash equals the one before it.

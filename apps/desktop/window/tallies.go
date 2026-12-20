@@ -98,7 +98,7 @@ func tallyWidth(title string, tallies []tally, wide func(string) float32) float3
 // tallies, in one line.
 func (a *App) lineFace(title string, tallies []tally) {
 	ui.Row().Style(s.Height(s.Fill), s.Gap(kindApart)).Children(func() {
-		a.figures(title, a.look.text2)
+		a.figures(title, a.look.text2).Style(s.Grow(1))
 		a.tallyLine(tallies, iconSize, kindGap)
 	})
 }
@@ -135,7 +135,7 @@ func (a *App) tallyTitle(title string, tallies []tally) {
 		total += t.n
 	}
 	gap, apart := smallGaps(total, len(tallies))
-	ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(gapLoose)).Children(func() {
+	ui.Row().Style(cardHeading, s.Height(cardHead), s.NoShrink(true), s.Gap(gapLoose)).Children(func() {
 		a.figures(title, a.look.text2)
 		ui.Spacer()
 		ui.Row().Style(s.Gap(apart), s.NoShrink(true)).Children(func() { a.tallyLine(tallies, kindSmall, gap) })
@@ -144,7 +144,7 @@ func (a *App) tallyTitle(title string, tallies []tally) {
 
 // counted builds the name of a card and how many it counts.
 func (a *App) counted(title string, n int) {
-	ui.Row().Style(s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
+	ui.Row().Style(s.Padding(0, 0, 0, cardIconSlot), s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
 		a.figures(title, a.look.text2)
 		a.figures(fmt.Sprint(n), a.look.text).Style(stressed)
 	})

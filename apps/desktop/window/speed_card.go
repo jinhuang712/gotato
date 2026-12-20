@@ -24,11 +24,11 @@ const (
 
 func (a *App) speedCard(card CardPref) cardFace {
 	return cardFace{
-		label: "Speed card",
+		title: speedTitle,
 		body:  func() { a.speedFace(card) },
-		details: func(open *ui.Signal[bool]) {
-			ui.Column().Style(s.Padding(menuPad/2, menuPad, menuPad, menuPad)).Children(func() { a.speedWhole(gridOf(0)) })
-			a.contextLink(open)
+		details: func() {
+			measurementHeading(a.speedRate, func() { a.speedClock(endsIcon) })
+			a.speedWhole(gridOf(columnWidth))
 		},
 	}
 }
@@ -39,6 +39,7 @@ func (a *App) speedFace(card CardPref) {
 		a.speedHead()
 		a.speedTable(mediumGrid, filesOver, speedLatest, speedAverage, speedFirst)
 	case card.Size == cardLarge:
+		a.speedHead()
 		a.speedWhole(a.placeGrid(cardSpeed))
 	case card.Place == placeComposer:
 		a.oneLine(speedTitle, func() {
@@ -86,7 +87,6 @@ func (a *App) speedHead() {
 // speedWhole puts the curve above the figures in the sidebar, and to their
 // left when the card has room for three columns.
 func (a *App) speedWhole(first grid) {
-	a.speedHead()
 	a.wideBox(first, func(g grid) {
 		if g.columns == 1 {
 			a.speedChart(curveTall).Style(s.Margin(curveOver, 0, 0, 0))

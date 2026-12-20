@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // usedView is the usage conversation with the sidebar open, in which the window
@@ -41,23 +43,22 @@ func (r *cardRig) inView(first, row string, rows int) bool {
 	return box.Y+box.H <= top.Y+float32(rows)*fileRow+1
 }
 
-// A click on the card opens the kinds in words and the items, 8 in view, where
-// the large card has 6.
+// The expanded list can use the full height of the conversation.
 func TestUsedCardDetails(t *testing.T) {
 	for _, c := range []struct {
-		name, label, words, first, last, hidden string
+		name, label, words, first, last string
 	}{
-		{cardFiles, "Files card", "Documents 3, Spreadsheets 2, Images 1, Code 2, Other 6", "shot.png, images", "report.pdf, documents", "e.bin, other"},
-		{cardExtensions, "Extensions card", "Skills 4", "notes, skills", "spreadsheet, skills", ""},
-		{cardSources, "Sources card", "Web pages 3, Searches 5", "Old files, web pages", "invoice header rules, searches", ""},
+		{cardFiles, "Files card", "Documents 3, Spreadsheets 2, Images 1, Code 2, Other 6", "shot.png, images", "e.bin, other"},
+		{cardExtensions, "Extensions card", "Skills 4", "notes, skills", "spreadsheet, skills"},
+		{cardSources, "Sources card", "Web pages 3, Searches 5", "Old files, web pages", "invoice header rules, searches"},
 	} {
 		r := usageRig(t)
 		if err := r.tt.Click(c.label); err != nil {
 			t.Fatalf("%v: %q", err, r.tt.Texts())
 		}
 		settle(r.tt)
-		if !r.shows(c.words) || !r.inView(c.first, c.last, filesTall) || (c.hidden != "" && r.inView(c.first, c.hidden, filesTall)) {
-			t.Errorf("%s: the details show %q, want %q, and %q in view and %q not", c.name, r.tt.Texts(), c.words, c.last, c.hidden)
+		if !r.shows(c.words) || !r.shows("Collapse to card") || r.shows(c.label) || r.mustFind(c.first).Y >= r.mustFind(c.last).Y {
+			t.Errorf("%s: unexpected expanded list %q", c.name, r.tt.Texts())
 		}
 	}
 	r := usedRig(t, cardFiles)
@@ -66,7 +67,7 @@ func TestUsedCardDetails(t *testing.T) {
 	}
 }
 
-// The measurement cards open their details and a link to the Context view.
+// The measurement cards open their own summary above the usage ledger.
 func TestMeasurementCardDetails(t *testing.T) {
 	for _, c := range []struct{ name, says string }{{cardCost, "Web"}, {cardCache, "Last miss"}, {cardSpeed, "Peak"}} {
 		for _, place := range cardPlaces {
@@ -80,15 +81,13 @@ func TestMeasurementCardDetails(t *testing.T) {
 				t.Fatalf("%v: %q", err, r.tt.Texts())
 			}
 			settle(r.tt)
-			if !r.shows(c.says) || !r.shows("Open usage") || r.shows("Compact now") {
-				t.Errorf("%s, %s: the details show %q", label, place, r.tt.Texts())
+			if !r.shows(c.says) || !r.shows("Usage") || !r.shows("Total") || r.shows("Breakdown") || r.shows(label) {
+				t.Errorf("%s, %s: expanded measurement shows %q", label, place, r.tt.Texts())
 			}
-			if err := r.tt.Click("Open usage"); err != nil {
-				t.Fatal(err)
-			}
+			r.tt.Key(0, ui.KeyEscape)
 			settle(r.tt)
-			if !r.shows("Usage") || r.shows("Breakdown") {
-				t.Errorf("%s, %s: Open usage did not open the usage ledger", label, place)
+			if !r.shows(label) || r.shows("Collapse to card") {
+				t.Errorf("%s, %s: Escape did not return to the card", label, place)
 			}
 		}
 	}

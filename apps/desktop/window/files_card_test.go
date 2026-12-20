@@ -3,7 +3,6 @@ package window
 import (
 	"encoding/json"
 	"fmt"
-	"image"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -211,7 +210,7 @@ func TestFilesCardDetails(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(r.tt)
-	for _, want := range []string{"2 new, 2 changed, 1 deleted", "summary.md", "old.xlsx"} {
+	for _, want := range []string{"Collapse to card", "2 new, 2 changed, 1 deleted", "summary.md", "old.xlsx"} {
 		if !r.shows(want) {
 			t.Errorf("the details do not say %q: %q", want, r.tt.Texts())
 		}
@@ -277,14 +276,7 @@ func TestSnapshotFilesCard(t *testing.T) {
 		for _, size := range cardSizes[place] {
 			r, _ := filesRig(t, workFiles...)
 			r.putFiles(place, size)
-			at := image.Pt(snapWidth+overviewWidth, snapHeight)
-			snap(t, "files-"+place+"-"+size, at.X, at.Y, r.app.View)
-			snapEach(t, "files-"+place+"-"+size+"-open", at, r.app.View, func(tt *ui.Tester) {
-				card := edgeOf(t, tt, "Changed files card")
-				title := ui.Point{X: card.X + cardPadX, Y: card.Y + cardPadY}
-				tt.Press(title, 0)
-				tt.Release(title)
-			})
+			snapCard(t, r.app, "files-"+place+"-"+size, "Changed files card")
 		}
 	}
 }

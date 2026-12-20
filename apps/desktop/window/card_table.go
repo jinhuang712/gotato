@@ -155,7 +155,7 @@ func (a *App) glyph(svg *ui.SVG) func() {
 // headLine builds the first line of a card: its title, and at its end what tail
 // builds.
 func (a *App) headLine(title string, tail func()) {
-	ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(kindApart)).Children(func() {
+	ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(kindApart), cardHeading).Children(func() {
 		a.figures(title, a.look.text2)
 		ui.Spacer()
 		tail()
@@ -166,7 +166,7 @@ func (a *App) headLine(title string, tail func()) {
 // tail builds after it, in one line.
 func (a *App) oneLine(title string, tail func()) {
 	ui.Row().Style(s.Height(s.Fill), s.Gap(gapLoose)).Children(func() {
-		a.figures(title, a.look.text2)
+		a.figures(title, a.look.text2).Style(s.Grow(1))
 		tail()
 	})
 }

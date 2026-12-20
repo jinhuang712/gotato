@@ -13,7 +13,7 @@ UI and UX
 │   ├── ✅ 2.1 ComposerInput — IME-safe composer with an expandable draft, attachments, model and effort selectors, and Run controls.  [part-composer]
 │   ├── 🟨 2.2 Stream notices — Inline thinking lines, cut-off reply notices, asynchronous pills, compaction dividers, and terminal run notices.  [part-stream-notices]
 │   ├── 🟨 2.3 Right-click menus — Single-key actions on rows, messages, tool calls, queues, compactions, cards and settings. Replies open Usage. Compactions link to their token counts.  [menu-context-menus]
-│   ├── ✅ 2.4 Inline popovers — Inline popovers for the conversation header, models, efforts, send mode, folder and workspace picker, and card details.  [menu-popovers]
+│   ├── ✅ 2.4 Inline popovers — Inline popovers for the conversation header, models, efforts, send mode, folder and workspace picker.  [menu-popovers]
 │   └── 🟨 2.5 OS menu bar — Native File, Edit, View, Session and Help commands follow the visible conversation and its Run. The macOS menu itself awaits the release check.  [menu-os-menu-bar]
 ├── 🟨 3 S3 Active Run and queues — In-flight Run view with pulsing tool call lines, ProgressCard, QueueBar, and live interruption controls.  [screen-active-run]
 │   ├── 🟨 3.1 ToolCallLine and output drawer — Tool calls unfold to show their output. Their menu toggles the fold and copies input and available output. The viewer for the rest of a long result follows v0.1.0.  [part-tool-call-card]
@@ -276,7 +276,7 @@ The maintainer chose B in the [menu comparison](prototype/explorations/menu-icon
 
 `menu-popovers` · ✅ verified · P1 · menu
 
-Inline popovers for the conversation header, models, efforts, send mode, folder and workspace picker, and card details.
+Inline popovers for the conversation header, models, efforts, send mode, folder and workspace picker.
 
 The conversation header follows the [selected menu design](prototype/explorations/menu-icons.html#chosen). See [Right-click menus](#menu-context-menus) for the comparison. The shortcut letters stay on one right edge.
 
@@ -532,15 +532,25 @@ On 2026-12-20 the maintainer chose B in the [MCP card size comparison](prototype
 | B, separate status column | Chosen. Pair each state with its SVG and a word. Keep enabled tool counts on a common right edge and give the status column more space above the composer. |
 | C, glyphs on the right | Mixes counts and states in one column, making rows harder to compare. |
 
-**Proof**: MCP only, 2026-12-20. TestMCPCardColumnAlignment checked both large placements. Five sizes rendered offscreen in light and dark with normal, single-failure, multiple-failure and long-name examples.
+The maintainer asked to extend the [Context comparison](prototype/explorations/context-window.html#C) to the other Overview cards on 2026-12-21. Hover or keyboard focus reveals a move grip, the destination and a resize corner. The MCP card keeps its Settings destination. Its gear replaces the expand arrows.
 
-**Files** (5):
+| Expanded card | Verdict |
+| --- | --- |
+| A, keep Overview | Duplicates the source card. |
+| B, narrow rail | Leaves less room for details. |
+| C, cover the conversation and Overview | Reuse the chosen [S7 Context Profile](#screen-context-profile) frame. Keep the conversation mounted and return with the inward arrows or Escape. |
 
+**Proof**: MCP only, 2026-12-20. TestMCPCardColumnAlignment checked both large placements. Five sizes rendered offscreen in light and dark with normal, single-failure, multiple-failure and long-name examples. Offscreen 2026-12-21. TestOverviewCardActionRoom, TestResizeProgressOverComposer and TestMeasurementCardDetails check the shared controls, expansion and Escape.
+
+**Files** (7):
+
+- [context-window.html](<prototype/explorations/context-window.html>) (exploration)
 - [mcp-cards.html](<prototype/explorations/mcp-cards.html>) (exploration)
 - [mcp-flat.html](<prototype/explorations/mcp-flat.html>) (exploration)
 - [mcp-servers.html](<prototype/explorations/mcp-servers.html>) (exploration)
 - [s4-workbench.html](<prototype/screens/s4-workbench.html>) (prototype)
 - [s6-settings-mcp.html](<prototype/screens/s6-settings-mcp.html>) (exploration)
+- [s7-context-profile.html](<prototype/screens/s7-context-profile.html>) (prototype)
 
 **Delivered by** (1):
 
@@ -938,11 +948,11 @@ The maintainer chose C on 2026-12-21. The rounded surface covers the conversatio
 | B | Collapse Overview into icons | Still takes room from the timeline |
 | C | Cover Overview and the conversation | **Chosen**. Breakdown and compaction can stand next to the segments. |
 
-Rank the parts and their bars by decreasing tokens. Keep the timeline in conversation order. Usage has its own entry from Cost, Cache and Speed. Keep the on-demand preview chosen on 2026-12-11. Its label reflects that it reconstructs the next request.
+Rank the parts and their bars by decreasing tokens. Notices stand alongside Conversation. Show the recorded estimate once, without a disclosure when there is no finer breakdown. Keep the timeline in conversation order. Usage has its own entry from Cost, Cache and Speed. Keep the on-demand preview chosen on 2026-12-11. Its label reflects that it reconstructs the next request.
 
 [Selected window](prototype/screens/s7-context-profile.html) · [Comparison](prototype/explorations/context-window.html) · [Earlier preview study](prototype/explorations/context-messages.html)
 
-**Proof**: 2026-12-21, offscreen. TestContextWindow, TestContextCardOpensContext, TestContextReturnKeepsDraft, TestContextMeterAndCheckpoint and TestContextMergedSegment cover the layout and return paths. TestContextKeepsExpandedSegment, TestContextFollowsConversation and TestContextPreviewWaitsForHistory cover reflow, switching and replay. TestSnapshotContextWindow and TestSnapshotContextStacked draw both themes. TestContextMessagesAreLoadedOnlyOnDisclosure and TestContextPreviewWaitsForTheRunToFinish cover Preview.
+**Proof**: 2026-12-21, offscreen. TestContextWindow, TestContextCardOpensContext, TestContextReturnKeepsDraft, TestContextMeterAndCheckpoint and TestContextMergedSegment cover the layout and return paths. TestContextKeepsExpandedSegment, TestContextFollowsConversation and TestContextPreviewWaitsForHistory cover reflow, switching and replay. TestSnapshotContextWindow and TestSnapshotContextStacked draw both themes. TestContextMessagesAreLoadedOnlyOnDisclosure and TestContextPreviewWaitsForTheRunToFinish cover Preview. Offscreen 2026-12-21. TestNoticesStandAlone checks the independent Notices row, card, current tail and JSON totals.
 
 **Files** (3):
 

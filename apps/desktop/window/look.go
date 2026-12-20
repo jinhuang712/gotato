@@ -99,9 +99,7 @@ type look struct {
 	// foundNow that of its current match: a soft amber, which shows on the
 	// gray of the person's message as on the canvas.
 	found, foundNow s.Color
-	// parts tell the 5 parts of a request apart, from the instruction to the
-	// tool results. Two that can stand side by side differ for a color-blind
-	// person too.
+	// parts follows the category order of partNames.
 	parts [partCount]s.Color
 	// shadow is the shadow under the composer and the popovers, and glint
 	// the light on their upper edge.
@@ -120,7 +118,7 @@ func lightLook() *look {
 	l.states(s.Hex("#517094"), s.Hex("#55804a"), s.Hex("#b2565b"), alphaStateLight)
 	// Small text needs a darker shade than the grounds, which it would gray.
 	l.running, l.ok, l.bad = s.Hex("#4b6889"), s.Hex("#4b7041"), s.Hex("#a34a4f")
-	l.parts = [...]s.Color{s.Hex("#516191"), s.Hex("#c6a972"), s.Hex("#58a391"), s.Hex("#89b0df"), s.Hex("#9f657b")}
+	l.parts = [...]s.Color{s.Hex("#516191"), s.Hex("#c6a972"), s.Hex("#58a391"), s.Hex("#89b0df"), s.Hex("#9f657b"), s.Hex("#9078bf")}
 	l.shadow = s.RGBA(0, 0, 0, shadowLight)
 	return l
 }
@@ -134,7 +132,7 @@ func darkLook() *look {
 	l.warn = s.Hex("#c9ac7e")
 	l.found, l.foundNow = l.warn.Alpha(alphaFoundDark), l.warn.Alpha(alphaFoundNowDark)
 	l.states(s.Hex("#96b4d9"), s.Hex("#9cbf93"), s.Hex("#dc8d92"), alphaStateDark)
-	l.parts = [...]s.Color{s.Hex("#596697"), s.Hex("#b49660"), s.Hex("#297460"), s.Hex("#6c93c0"), s.Hex("#b0748a")}
+	l.parts = [...]s.Color{s.Hex("#596697"), s.Hex("#b49660"), s.Hex("#297460"), s.Hex("#6c93c0"), s.Hex("#b0748a"), s.Hex("#b39adb")}
 	l.shadow = s.RGBA(0, 0, 0, shadowDark)
 	return l
 }

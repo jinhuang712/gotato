@@ -51,7 +51,7 @@ func (a *App) kindTallies(now changeSum) []tally { return now.tallies(a.kindInks
 // the large one every file. A click opens the files.
 func (a *App) filesCard(card CardPref) cardFace {
 	return cardFace{
-		label: "Changed files card",
+		title: filesTitle,
 		body: func() {
 			if card.Size == cardLarge {
 				a.filesWhole()
@@ -59,7 +59,7 @@ func (a *App) filesCard(card CardPref) cardFace {
 			}
 			ui.DynamicOn(func() changeSum { return a.changes.Get().sum }, func(now changeSum) { a.filesFace(card, now) })
 		},
-		details: func(*ui.Signal[bool]) { a.filesDetails() },
+		details: a.filesDetails,
 	}
 }
 
@@ -106,7 +106,7 @@ func (a *App) kindsTable(now changeSum, tallies []tally) {
 		})
 	}
 	all := now.total()
-	ui.Row().Style(s.Align(s.Start)).Children(func() {
+	ui.Row().Style(s.Align(s.Start), cardActive(s.Padding(0, cardIconSlot, 0, 0))).Children(func() {
 		column(0, func() { a.counted(filesTitle, all.files) }, func(at int) { a.tallyCell(tallies[at], iconSize, kindGap) }).Style(s.Align(s.Start), s.Grow(1))
 		if all.added > 0 {
 			column(totalApart, func() { a.figures(all.up(), a.look.ok).Style(stressed) }, func(at int) { a.figures(now.kinds[held[at]].up(), a.look.muted) })
@@ -120,7 +120,7 @@ func (a *App) kindsTable(now changeSum, tallies []tally) {
 // filesWhole builds the large card: the total, and under it every file.
 func (a *App) filesWhole() {
 	ui.DynamicOn(func() changeCount { return a.changes.Get().sum.total() }, func(all changeCount) {
-		ui.Row().Style(s.Height(cardHead), s.NoShrink(true)).Children(func() {
+		ui.Row().Style(s.Height(cardHead), s.NoShrink(true), cardActive(s.Padding(0, cardIconSlot, 0, 0))).Children(func() {
 			a.counted(filesTitle, all.files)
 			ui.Spacer()
 			a.figures(all.up(), a.look.ok).Style(stressed)
@@ -135,9 +135,6 @@ func (a *App) filesWhole() {
 // filesDetails builds what a click on the card opens: the kinds of change in
 // words, which the icons stand for, and every file.
 func (a *App) filesDetails() {
-	ui.Column().Style(s.Padding(menuPad/2, menuPad, menuPad/2, menuPad)).Children(func() {
-		a.labelOf(func() string { return a.changes.Get().sum.words() })
-		ui.Box().Style(s.Height(gapTight))
-		a.filesList(func() int { return 1 }, filesTall)
-	})
+	a.labelOf(func() string { return a.changes.Get().sum.words() }).Style(s.SingleLine(false))
+	a.filesList(func() int { return 1 }, expandedList)
 }

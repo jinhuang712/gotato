@@ -54,12 +54,12 @@ func (a *App) mcpTally(m mcpSummary) tally {
 	return tally{mcpToolsIcon, a.look.text2, m.tools, word}
 }
 
-// mcpLineWidth includes the plug, the MCP label, the connection ratio
+// mcpLineWidth includes the MCP label, the connection ratio
 // and one tally of enabled tools or failed connections.
 func (a *App) mcpLineWidth() float32 {
 	m := mcpSummaryOf(a.mcp.list.Get())
 	t := a.mcpTally(m)
-	return 2*(iconSize+kindGap+kindApart) + textWidth("MCP", sizeCaption) + textWidth(m.ratio(), sizeCaption) + textWidth(strconv.Itoa(t.n), sizeCaption)
+	return iconSize + kindGap + 2*kindApart + textWidth("MCP", sizeCaption) + textWidth(m.ratio(), sizeCaption) + textWidth(strconv.Itoa(t.n), sizeCaption)
 }
 
 // The large card uses the same columns in both places. Leave enough room
@@ -95,32 +95,17 @@ func (a *App) mcpCard(card CardPref) {
 	})
 }
 
-func (a *App) mcpHeading(summary string) {
-	ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(kindGap), s.Align(s.Center)).Children(func() {
-		a.mark(iconToolOther, a.look.text2, iconSize)
-		a.figures("MCP servers", a.look.text).Style(stressed)
-		if summary != "" {
-			ui.Spacer()
-			a.figures(summary, a.look.text2)
-		}
-	})
-}
-
 func (a *App) mcpSmallCard(card CardPref, m mcpSummary) {
 	t := a.mcpTally(m)
 	if card.Place == placeComposer {
 		ui.Row().Style(s.Height(s.Fill), s.Align(s.Center), s.Gap(kindApart)).Children(func() {
-			ui.Row().Style(s.Gap(kindGap), s.Align(s.Center)).Children(func() {
-				a.mark(iconToolOther, a.look.text2, iconSize)
-				a.figures("MCP", a.look.text)
-			})
+			a.figures("MCP", a.look.text2).Style(s.Grow(1))
 			a.figures(m.ratio(), a.look.text2).Tooltip(m.ratio() + " connected")
 			a.tallyCell(t, iconSize, kindGap)
 		})
 		return
 	}
-	a.mcpHeading("")
-	a.cardNumber(strconv.Itoa(m.connected), "/ "+strconv.Itoa(m.total), a.look.text)
+	a.cardFigure("MCP servers", strconv.Itoa(m.connected), "/ "+strconv.Itoa(m.total), a.look.text)
 	ui.Row().Style(s.Height(cardHead), s.Gap(kindGap), s.Align(s.Center)).Children(func() {
 		a.mark(t.mark, t.ink, iconSize)
 		a.figures(t.says(), t.ink)
@@ -128,7 +113,7 @@ func (a *App) mcpSmallCard(card CardPref, m mcpSummary) {
 }
 
 func (a *App) mcpMediumCard(m mcpSummary) {
-	a.mcpHeading(m.ratio() + " connected")
+	a.headLine("MCP servers", func() { a.figures(m.ratio()+" connected", a.look.text2) })
 	t := a.mcpTally(m)
 	note := t.says() + " enabled"
 	switch {
@@ -140,7 +125,6 @@ func (a *App) mcpMediumCard(m mcpSummary) {
 	ui.Row().Style(s.Height(mcpCardRow), s.Gap(kindGap), s.Align(s.Center)).Children(func() {
 		a.mark(t.mark, t.ink, iconSize)
 		ui.Text(note).Tooltip(note).Style(s.FontSize(sizeCaption), s.TextColor(t.ink), s.SingleLine(true), s.MinWidth(0), s.Grow(1)).TruncateMiddle()
-		a.mark(iconRight, a.look.text2, iconSize)
 	})
 }
 
@@ -155,16 +139,23 @@ var (
 
 func (a *App) mcpStatusCell(mark *ui.SVG, ink s.Color, text string, textInk s.Color) ui.Element {
 	return ui.Row().Style(s.Width(0), s.Grow(mcpStatusShare), s.MinWidth(mcpStatusWidth), s.Gap(kindGap), s.Align(s.Center)).Children(func() {
-		a.mark(mark, ink, iconSize)
+		if mark == nil {
+			ui.Box().Style(s.Width(iconSize), s.NoShrink(true))
+		} else {
+			a.mark(mark, ink, iconSize)
+		}
 		a.figures(text, textInk)
 	})
 }
 
 func (a *App) mcpLargeCard(list contract.MCPServerList, m mcpSummary) {
 	ui.Row().Style(mcpColumns, s.Height(cardHead), s.Margin(0, 0, mcpHeadGap, 0)).Children(func() {
-		ui.Text("MCP servers").Style(mcpNameCell, stressed)
-		a.mcpStatusCell(iconToolOther, a.look.text2, m.ratio(), a.look.text2).Tooltip(m.ratio() + " connected")
-		a.figures("Tools", a.look.text2).Style(mcpToolsCell).Tooltip("Enabled tools")
+		ui.Row().Style(mcpNameCell).Children(func() {
+			ui.Box().Style(s.Width(cardIconSlot), s.NoShrink(true))
+			a.figures("MCP servers", a.look.text2)
+		})
+		a.mcpStatusCell(nil, a.look.text2, m.ratio(), a.look.text2).Tooltip(m.ratio() + " connected")
+		a.figures("Tools", a.look.text2).Style(mcpToolsCell, cardActive(s.X(-cardIconSlot))).Tooltip("Enabled tools")
 	})
 	for _, server := range list.Servers {
 		a.mcpCardServer(server)

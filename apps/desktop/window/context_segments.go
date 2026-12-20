@@ -187,7 +187,7 @@ func (a *App) currentTail(h *contextHistory, c timeline.Context, rows *inspectio
 	if h.checkpoint {
 		if len(h.active) > 0 || h.retained > 0 {
 			ui.Row().Style(s.Height(contextRowHeight), s.Gap(contextRowGap)).Children(func() {
-				a.mark(iconNow, a.look.parts[3], contextMarkSize)
+				a.mark(iconNow, a.look.parts[partConversation], contextMarkSize)
 				inspectionName("Current")
 				a.label(plural(h.retained, "message") + " retained")
 			})
@@ -200,13 +200,16 @@ func (a *App) currentTail(h *contextHistory, c timeline.Context, rows *inspectio
 	}
 	open := rows.row("current")
 	a.inspectionRow("context-current", "Current", open, func() {
-		a.mark(iconNow, a.look.parts[3], contextMarkSize)
+		a.mark(iconNow, a.look.parts[partConversation], contextMarkSize)
 		inspectionName("Current")
 		a.label("Uncompressed")
-		a.cell(contextNumber(c.HistoryTokens+c.ToolResultsTokens), contextNumberWidth, a.look.text2)
+		a.cell(contextNumber(c.HistoryTokens+c.ToolResultsTokens+c.NoticeTokens), contextNumberWidth, a.look.text2)
 	}, func() {
 		a.label("Last request")
-		for _, idx := range []int{3, 4} {
+		for _, idx := range heldParts(c) {
+			if idx != partConversation && idx != partResults && idx != partNotices {
+				continue
+			}
 			ui.Row().Children(func() {
 				inspectionName(breakdownNames[idx])
 				a.cell(contextNumber(partTokens(c)[idx]), contextNumberWidth, a.look.text2)

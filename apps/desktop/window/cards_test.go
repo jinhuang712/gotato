@@ -84,26 +84,25 @@ func TestProgressCardSizes(t *testing.T) {
 	}
 }
 
-// A click anywhere on the card of the progress, its steps among it, opens
-// every step, and another click closes them.
+// The whole checklist takes the place of the conversation until it shrinks.
 func TestProgressCardDetails(t *testing.T) {
-	const done = "Read chat.go"
 	r := newCardRig(t)
-	steps := func() int { return strings.Count(strings.Join(r.tt.Texts(), "\n"), done) }
-	before := steps()
-	for _, want := range []int{before + 1, before} {
-		if err := r.tt.Click("Progress card"); err != nil {
-			t.Fatal(err)
-		}
-		settle(r.tt)
-		if got := steps(); got != want {
-			t.Errorf("the step shows %d times, want %d: %q", got, want, r.tt.Texts())
-		}
+	if err := r.tt.Click("Progress card"); err != nil {
+		t.Fatal(err)
+	}
+	settle(r.tt)
+	if !r.shows("Read chat.go") || !r.shows("Copy checklist") || r.shows("Progress card") {
+		t.Fatalf("expanded checklist: %q", r.tt.Texts())
+	}
+	if err := r.tt.Click("Collapse to card"); err != nil {
+		t.Fatal(err)
+	}
+	settle(r.tt)
+	if !r.shows("Progress card") || r.shows("Collapse to card") {
+		t.Fatalf("did not return to Progress: %q", r.tt.Texts())
 	}
 }
 
-// A long step is cut in the line of small cards, which keeps to the width of
-// the composer and leaves the other card whole.
 func TestALongStepGivesWay(t *testing.T) {
 	k := newTalk(t)
 	k.tt.Resize(snapWidth, snapHeight)
@@ -132,12 +131,29 @@ func TestSnapshotProgressCards(t *testing.T) {
 			for _, name := range cardNames {
 				a.setCard(CardPref{Name: name, Place: place, Size: size})
 			}
-			snap(t, "cards-"+place+"-"+size, snapWidth+overviewWidth, snapHeight, a.View)
-			snapEach(t, "cards-"+place+"-"+size+"-open", image.Pt(snapWidth+overviewWidth, snapHeight), a.View, func(tt *ui.Tester) {
-				if err := tt.Click("Progress card"); err != nil {
-					t.Fatal(err)
-				}
-			})
+			snapCard(t, a, "cards-"+place+"-"+size, "Progress card")
 		}
 	}
+}
+
+// snapCard starts each theme in the conversation and clicks the header, away
+// from any file, log or Stop button. A card can be over the composer too.
+func snapCard(t *testing.T, a *App, name, label string) {
+	t.Helper()
+	at := image.Pt(snapWidth+overviewWidth, snapHeight)
+	snap(t, name, at.X, at.Y, a.View)
+	snapEach(t, name+"-open", at, func() {
+		a.contextShown.Set(false)
+		a.View()
+	}, func(tt *ui.Tester) {
+		settle(tt)
+		card := edgeOf(t, tt, label)
+		title := ui.Point{X: card.X + cardPadX, Y: card.Y + cardPadY}
+		tt.Press(title, 0)
+		tt.Release(title)
+		settle(tt)
+		if _, ok := tt.Find("Collapse to card"); !ok {
+			t.Errorf("%s did not expand", label)
+		}
+	})
 }
