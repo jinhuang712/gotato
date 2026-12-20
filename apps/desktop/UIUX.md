@@ -211,7 +211,7 @@ Implemented in `apps/desktop/window/{icons,compact_size,dock,signin,stream,queue
 
 **Delivered by** (1):
 
-- ⬜ Inspection
+- 🟨 Inspection
 
 **Shaped by** (1):
 
@@ -571,7 +571,7 @@ Independent `Speed` card in the right Overview sidebar showing output throughput
 
 **Delivered by** (1):
 
-- ⬜ Inspection
+- 🟨 Inspection
 
 **Draws** (2):
 
@@ -872,7 +872,7 @@ Detailed Context Profile view (`S7`, `⇧⌘I`) showing the 5-part window stack 
 
 **Delivered by** (1):
 
-- ⬜ Inspection
+- 🟨 Inspection
 
 **Draws** (3):
 

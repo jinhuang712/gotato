@@ -34,15 +34,15 @@ What we stand for:
 
 Gotato lets a Go service run an agent and keep its conversation across restarts. You can use the model layer alone, embed the runtime, or use the harness through a command or a native window. The first desktop release targets a full day of work on macOS, from a first message to reopening the same conversation the next day.
 
-The immediate focus is **Run control**. The composer passed its offscreen checks for editing, simulated Chinese input and attachments. Follow a message through an active Run and check when the model receives it. In parallel, verify the shared MCP pool and prepare the daily scenarios. Review the whole window once the controls, settings, sidebar and inspection views fit together.
+The immediate focus is **missing Desktop interactions**. Find now highlights words inside long replies. Next, show MCP server status in Overview. Check each change as it lands and run the broader workflows together in Eval. Give the integrated window a final polish before the macOS release checks.
 
 | Area | Work that can proceed now | What the release needs |
 |---|---|---|
-| [Desktop](apps/desktop/README.md) | Check queue order, edits, removals, interruptions and repeated stops. Search, inspection and settings can proceed independently. | The maintainer checks input, clipboard, menus and motion on an unlocked Mac. |
+| [Desktop](apps/desktop/README.md) | Finish the Overview card for MCP servers and the remaining actions in conversation menus. | The maintainer checks input, clipboard, menus and motion on an unlocked Mac. |
 | [Harness](docs/harness/README.md) | Exercise shared MCP connections during a configuration change. | A Run keeps its tools through a reload. The next Run sees the change. Try a separately installed server. |
 | [Runtime](docs/runtime/README.md) | Review the offline crash replay and 2,000-Turn results. | A recovered Session continues from the saved Record. A live check measures what a Recap retained. |
 | [Models](docs/models/specs/model.md) | Check response phases, Chat Completions and Gemini as each endpoint becomes available. | Capture a streamed reply and tool replay on a funded Gemini endpoint, and verify phase labels on Responses. |
-| [Eval](docs/harness/specs/eval.md) | Prepare repeatable daily scenarios and matched desktop workloads. | Compare memory and idle CPU under the same conditions and play the 23 scenarios on the candidate. |
+| [Eval](docs/harness/specs/eval.md) | Group the cross-screen checks for Run control, recovery and configuration with the daily scenarios. | Compare memory and idle CPU under the same conditions and play the 23 scenarios on the candidate. |
 
 **Release order.** The five libraries target v0.4.0 on one commit. Desktop v0.1.0 can start acceptance on that candidate while the libraries qualify. Publish the app after the library tags and Mac checks are complete. Delegated work, remote Sessions and other operating systems follow separately. The [release guide](CONTRIBUTING.md#contributing-cut-a-release) covers tagging and installation checks. The pmo dashboard shows the current evidence and open decisions.
 
