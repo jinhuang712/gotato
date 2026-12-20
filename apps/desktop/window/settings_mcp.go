@@ -2,8 +2,8 @@ package window
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -19,7 +19,7 @@ type mcpView struct {
 	list               *ui.Signal[contract.MCPServerList]
 	usage              *ui.Signal[bool]
 	by                 *ui.Signal[int]
-	busy               *ui.Signal[map[string]bool]
+	busy               *ui.Signal[map[string]contract.MCPState]
 	problem, loadError *ui.Signal[string]
 	reading            uint64
 }
@@ -29,7 +29,7 @@ func newMCPView() mcpView {
 		list:      ui.NewSignalFunc(contract.MCPServerList{}, nil),
 		usage:     ui.NewSignal(false),
 		by:        ui.NewSignal(0),
-		busy:      ui.NewSignalFunc(map[string]bool{}, nil),
+		busy:      ui.NewSignalFunc(map[string]contract.MCPState{}, nil),
 		problem:   ui.NewSignal(""),
 		loadError: ui.NewSignal(""),
 	}
@@ -72,7 +72,7 @@ func (a *App) reloadMCP() {
 func (a *App) mcpAction(server contract.MCPServerInfo, target contract.MCPState) {
 	v := &a.mcp
 	v.problem.Set("")
-	v.busy.Peek()[server.Name] = true
+	v.busy.Peek()[server.Name] = target
 	v.busy.Notify()
 	go func() {
 		info, problem := a.changeConnection(a.ctx, server, target)
@@ -118,81 +118,90 @@ func (a *App) changeConnection(ctx context.Context, server contract.MCPServerInf
 }
 
 const (
-	mcpAsk    = "Set up with agent"
-	mcpColumn = 82
-	mcpButton = 110
-	mcpRow    = 54
-	mcpTile   = 26
-	mcpDot    = 6
+	mcpAsk       = "Set up with agent"
+	mcpRowHeight = 58
+	mcpDot       = 6
 )
 
 var (
-	iconServer   = icon(`<rect x="2" y="2.2" width="12" height="4.5" rx="1"/><rect x="2" y="9.3" width="12" height="4.5" rx="1"/><path d="M4.2 4.5h.7M4.2 11.5h.7"/>`)
 	iconMCPUsage = icon(`<path d="M2.5 2.5v11h11M5.5 7.5v3M9 3.5v7M12.5 6v4.5"/>`)
 	iconPower    = icon(`<path d="M8 2v6M4.4 4.1a5.5 5.5 0 1 0 7.2 0"/>`)
 )
 
-// mcpPage keeps setup and diagnostics outside the list of connections.
+// mcpPage groups the connections separately from the actions for the list.
 func (a *App) mcpPage() {
 	a.pageTitle(pageMCP)
-	ui.Box().Style(s.Height(settingsTitleGap))
 	a.mcpProblems()
-	ui.Dynamic(func() {
-		servers := a.mcp.list.Get().Servers
-		if len(servers) == 0 {
-			a.settingsBlock("empty", func() {
-				ui.Row().Style(s.Height(mcpRow), s.Align(s.Center)).Children(func() {
-					ui.Text("No servers configured").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.Grow(1))
-					a.mcpAskRow()
+	ui.Column().Style(s.Margin(settingsRowInset, 0, 0, 0), s.Gap(settingsGroupGap)).Children(func() {
+		ui.Dynamic(func() {
+			list := a.mcp.list.Get()
+			if len(list.Servers) == 0 {
+				a.settingsBlock("empty", func() {
+					ui.Row().Style(s.Height(askRowHeight), s.Align(s.Center)).Children(func() {
+						ui.Text("No servers configured").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.Grow(1))
+						a.textButton("mcp-ask", mcpAsk, iconCompose, nil).OnClick(a.askForMCP)
+					})
 				})
+				return
+			}
+			a.settingsBlock("servers", func() {
+				for _, server := range list.Servers {
+					a.mcpRow(server)
+				}
 			})
-			return
-		}
-		a.mcpHead()
-		a.settingsBlock("servers", func() {
-			for _, server := range servers {
-				a.mcpRow(server)
-			}
+			a.mcpActions(list)
 		})
-		ui.Row().Style(s.Margin(gapLoose, 0, 0, 0)).Children(a.mcpAskRow)
 	})
 }
 
-func (a *App) mcpHead() {
-	ui.Row().Style(s.Padding(0, rowEnd, gapTight, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
-		a.figures("Server", a.look.text2).Style(s.Grow(1))
-		for _, name := range []string{"Tools", "Enabled"} {
-			a.figures(name, a.look.text2).Style(s.Width(mcpColumn), s.TextAlign(s.Center))
-		}
-		a.figures("Connection", a.look.text2).Style(s.Width(mcpButton), s.Margin(0, 0, 0, controlHeight), s.TextAlign(s.Center))
+func (a *App) mcpActions(list contract.MCPServerList) {
+	a.plainBlock("mcp-actions", func() {
+		a.settingsAction("mcp-usage", iconMCPUsage, "Context usage", func() { a.mcp.usage.Set(true) }, func() {
+			a.figures(mcpTokenLabel(estimateMCP(list).total), a.look.text2)
+			a.mark(iconRight, a.look.muted, noteIcon)
+		})
+		a.askButton("mcp-ask", iconCompose, mcpAsk, a.askForMCP)
 	})
 }
 
-func (a *App) mcpAskRow() {
-	a.textButton("mcp-ask", mcpAsk, iconCompose, nil).OnClick(a.askForMCP)
-}
-
+// mcpRow keeps the second line for the enabled count or the reason there
+// is no live count. The connection control stays in the same place.
 func (a *App) mcpRow(server contract.MCPServerInfo) {
-	ui.Row().Key(server.Name).Style(s.Height(mcpRow), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
-		ui.Box().Style(s.Width(mcpTile), s.Height(mcpTile), s.NoShrink(true), s.Background(a.look.canvas), s.Radius(radiusPanel), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			a.mark(iconServer, a.look.text2, iconSize)
-		})
-		ink := a.look.text
-		if server.Disabled {
-			ink = a.look.text2
-		}
-		name := ui.Text(server.Name).Tooltip(server.Name).Style(s.FontSize(sizeUI), stressed, s.TextColor(ink), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-		name.TruncateMiddle()
-		enabled, _ := mcpToolTotals(server)
-		for _, count := range []int{len(server.Tools), enabled} {
-			value := strconv.Itoa(count)
-			if server.State != contract.MCPStateConnected && len(server.Tools) == 0 {
-				value = "—"
+	ui.Row().Key(server.Name).Style(s.Height(mcpRowHeight), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(noteGap)).Children(func() {
+			ui.Text(server.Name).Tooltip(server.Name).Style(s.FontSize(sizeUI), s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()
+			if server.State == contract.MCPStateFailed {
+				ui.Row().Tooltip(mcpFailure(server)).Style(s.Gap(noteGap), s.Align(s.Center)).Children(func() {
+					a.mark(iconAlert, a.look.bad, noteIcon)
+					a.figures("Connection failed", a.look.bad)
+				})
+				return
 			}
-			a.figures(value, ink).Style(s.Width(mcpColumn), s.TextAlign(s.Center), s.FontSize(sizeUI))
-		}
+			a.figures(mcpSubtitle(server), a.look.text2)
+		})
 		a.mcpConnection(server)
 	})
+}
+
+func mcpSubtitle(server contract.MCPServerInfo) string {
+	switch server.State {
+	case contract.MCPStateOff:
+		return "Off"
+	case contract.MCPStateIdle:
+		return "Not connected"
+	}
+	count, _ := mcpToolTotals(server)
+	total := len(server.Tools)
+	switch {
+	case total == 0:
+		return "No tools"
+	case count != total:
+		return fmt.Sprintf("%d of %s enabled", count, plural(total, "tool"))
+	case total == 1:
+		return "1 tool enabled"
+	default:
+		return "All " + plural(total, "tool") + " enabled"
+	}
 }
 
 func mcpControl(server contract.MCPServerInfo) (label, hint string, target contract.MCPState) {
@@ -210,52 +219,51 @@ func mcpControl(server contract.MCPServerInfo) (label, hint string, target contr
 
 func (a *App) mcpConnection(server contract.MCPServerInfo) {
 	action, hint, target := mcpControl(server)
-	disabled := func() bool { return a.mcp.busy.Get()[server.Name] }
-	a.mcpPower(server, disabled)
-	hover := ui.NewSignal(false)
-	label := action + " " + server.Name
-	ui.ButtonBase().Key("connect-"+server.Name).Label(label).Tooltip(orDefault(hint, label)).
-		Disabled(disabled).OnHover(hover.Set).OnClick(func() { a.mcpAction(server, target) }).
-		Style(s.Width(mcpButton), s.Height(controlHeight), s.NoShrink(true), s.Radius(radiusPanel), s.Background(a.look.raised),
-			s.Shadow(s.BoxShadow{Spread: hairline, Color: a.look.line2}), s.Hover(s.Background(a.look.fill2)), s.Align(s.Center), s.Justify(s.Center)).
-		Children(func() {
-			ui.Row().Style(s.Gap(gapTight), s.Align(s.Center)).Children(func() {
-				a.mcpConnectionMark(server.State)
-				a.figuresOf(func() string {
-					if disabled() {
-						return "Working…"
-					}
-					if server.State == contract.MCPStateConnected && !hover.Get() {
-						return "Connected"
-					}
-					return action
-				}, a.look.text)
-			})
-		})
-}
-
-// An idle or failed server is still enabled. Offer the same way to
-// switch it off without connecting first.
-func (a *App) mcpPower(server contract.MCPServerInfo, disabled func() bool) {
-	if server.State == contract.MCPStateFailed || server.State == contract.MCPStateIdle {
-		a.iconButton("off-"+server.Name, iconPower, "Disable "+server.Name).
-			Style(s.Margin(0, -rowGap, 0, 0)).Disabled(disabled).OnClick(func() { a.mcpAction(server, contract.MCPStateOff) })
+	pending := func() contract.MCPState { return a.mcp.busy.Get()[server.Name] }
+	busy := func() bool { return pending() != "" }
+	// Idle and failed servers are still enabled. They can be turned off
+	// without having to connect first.
+	if server.State == contract.MCPStateIdle || server.State == contract.MCPStateFailed {
+		a.iconButton("off-"+server.Name, iconPower, "Disable "+server.Name).Disabled(busy).
+			OnClick(func() { a.mcpAction(server, contract.MCPStateOff) })
+	}
+	key := "connect-" + server.Name
+	var button ui.Element
+	if server.State == contract.MCPStateConnected {
+		button = a.mcpConnected(key, busy)
 	} else {
-		ui.Box().Style(s.Width(controlHeight), s.NoShrink(true), s.Margin(0, -rowGap, 0, 0))
+		button = a.connectButton(key, func() string {
+			switch pending() {
+			case contract.MCPStateOff:
+				return "Turning off…"
+			case contract.MCPStateConnected:
+				return "Connecting…"
+			}
+			return action
+		})
 	}
+	label := action + " " + server.Name
+	button.Label(label).Tooltip(orDefault(hint, label)).Disabled(busy).OnClick(func() { a.mcpAction(server, target) })
 }
 
-func (a *App) mcpConnectionMark(state contract.MCPState) {
-	switch state {
-	case contract.MCPStateConnected:
-		ui.Box().Style(s.Width(mcpDot), s.Height(mcpDot), s.Radius(mcpDot/2), s.Background(a.look.ok))
-	case contract.MCPStateFailed:
-		a.mark(iconReconnect, a.look.bad, iconSize)
-	case contract.MCPStateIdle:
-		a.mark(iconToolOther, a.look.text2, iconSize)
-	default:
-		a.mark(iconPower, a.look.text2, iconSize)
-	}
+func (a *App) mcpConnected(key string, busy func() bool) ui.Element {
+	hover := ui.NewSignal(false)
+	return ui.ButtonBase().Key(key).OnHover(hover.Set).Style(s.Height(controlHeight), s.Padding(0, padControl),
+		s.Radius(radiusControl), s.NoShrink(true), ground).Children(func() {
+		ui.Row().Style(s.Gap(gapTight), s.Align(s.Center)).Children(func() {
+			ui.Box().Style(s.Width(mcpDot), s.Height(mcpDot), s.Radius(mcpDot/2), s.Background(a.look.ok), s.When(hover, s.Opacity(0)), s.When(busy, s.Opacity(0)))
+			a.figuresOf(func() string {
+				switch {
+				case busy():
+					return "Disconnecting…"
+				case hover.Get():
+					return "Disconnect"
+				default:
+					return "Connected"
+				}
+			}, a.look.text2).Style(s.FontSize(sizeUI), s.When(hover, s.TextColor(a.look.text)))
+		})
+	})
 }
 
 // askForMCP opens a new conversation whose composer asks the Agent to set up

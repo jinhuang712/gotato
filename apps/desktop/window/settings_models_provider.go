@@ -276,17 +276,9 @@ func (a *App) findRow() {
 	})
 }
 
-// askButton builds a row of the providers that does what its label says,
-// with an icon where a provider's mark stands.
+// askButton is a Settings action without a trailing value.
 func (a *App) askButton(key string, svg *ui.SVG, label string, do func()) {
-	ui.ButtonBase().Key(key).Label(label).OnClick(do).
-		Style(s.TextColor(a.look.text2), s.Hover(s.TextColor(a.look.text))).
-		Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Height(askRowHeight), s.Padding(0, rowEnd, 0, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
-				a.askIcon(svg)
-				ui.Text(label).Style(s.FontSize(sizeUI), s.SingleLine(true))
-			})
-		})
+	a.settingsAction(key, svg, label, do, nil)
 }
 
 // askIcon builds an icon in the room of a provider's mark.

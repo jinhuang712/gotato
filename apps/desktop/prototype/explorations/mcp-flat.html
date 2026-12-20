@@ -1,0 +1,1227 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>Gotato · MCP 服务与设置</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body,
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    :root {
+      --desk: #f6f6f5;
+      --bg: #fff;
+      --float: #fff;
+      --ink: #1a1a1b;
+      --second: #666669;
+      --quiet: #77777a;
+      --dim: #8a8a8d;
+      --line: #1a1a1b1f;
+      --fill: #1a1a1b0c;
+      --hover: #1a1a1b14;
+      --bad: #a34a4f;
+      --good: #4b7041;
+      --blue: #4b6889;
+      --shadow: 0 16px 36px #13131716, 0 2px 8px #13131709;
+    }
+    :root.dark {
+      --desk: #151516;
+      --bg: #1e1e1f;
+      --float: #2a2a2c;
+      --ink: #ededed;
+      --second: #aaaab0;
+      --quiet: #a5a5ab;
+      --dim: #939397;
+      --line: #ffffff23;
+      --fill: #ffffff10;
+      --hover: #ffffff19;
+      --bad: #dc8d92;
+      --good: #9cbf93;
+      --blue: #96b4d9;
+      --shadow: 0 16px 40px #0006, 0 0 0 1px #ffffff18 inset;
+    }
+    body {
+      font:
+        14px/1.5 -apple-system,
+        BlinkMacSystemFont,
+        'PingFang SC',
+        sans-serif;
+      color: var(--ink);
+      background: var(--desk);
+      -webkit-font-smoothing: antialiased;
+    }
+    main {
+      max-width: 1056px;
+      margin: 0 auto;
+      padding: 23px 30px 28px;
+    }
+    .brand,
+    header,
+    nav,
+    .line,
+    .row,
+    .head,
+    .buttons,
+    .switch,
+    .tiles,
+    button,
+    .links {
+      display: flex;
+      align-items: center;
+    }
+    header,
+    nav,
+    .line,
+    .head {
+      justify-content: space-between;
+    }
+    .brand {
+      gap: 8px;
+      font-size: 13px;
+      letter-spacing: 0.1px;
+      font-weight: 540;
+      color: var(--second);
+    }
+    .brand b {
+      font-weight: 650;
+      color: var(--ink);
+    }
+    .brand span {
+      opacity: 0.5;
+    }
+    svg {
+      width: 15px;
+      height: 15px;
+      display: block;
+      flex: none;
+    }
+    h1 {
+      font-size: 27px;
+      font-weight: 620;
+      line-height: 1.35;
+      letter-spacing: -0.4px;
+      margin: 12px 0 5px;
+    }
+    p {
+      color: var(--second);
+    }
+    nav {
+      margin: 17px 0 19px;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    button {
+      appearance: none;
+      background: none;
+      border: 0;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      padding: 0;
+      border-radius: 6px;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    button:hover,
+    .entry:hover {
+      background: var(--hover);
+    }
+    button:focus-visible,
+    .entry:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 3px;
+    }
+    .switch {
+      padding: 3px;
+      background: var(--fill);
+      border-radius: 9px;
+      gap: 1px;
+      color: var(--second);
+    }
+    .switch button {
+      font-size: 13px;
+      line-height: 26px;
+      padding: 0 11px;
+    }
+    .switch [aria-pressed='true'] {
+      background: var(--float);
+      color: var(--ink);
+      box-shadow: 0 1px 3px #0001;
+      font-weight: 520;
+    }
+
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 32px 28px;
+    }
+    header {
+      margin-bottom: 20px;
+    }
+    .frame {
+      background: var(--bg);
+      border-radius: 17px;
+      box-shadow:
+        inset 0 0 0 1px var(--line),
+        0 10px 30px rgb(0 0 0/0.025);
+      overflow: hidden;
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+    }
+    aside {
+      padding: 36px 8px 20px;
+      border-right: 1px solid var(--line);
+    }
+    aside > div,
+    aside > button {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      line-height: 30px;
+      font-size: 13px;
+      color: var(--second);
+      border-radius: 8px;
+      padding: 0 10px;
+    }
+    aside > button {
+      width: 100%;
+      justify-content: flex-start;
+      margin-bottom: 13px;
+      color: var(--ink);
+      font-weight: 540;
+    }
+    aside > .here {
+      background: var(--hover);
+      color: var(--ink);
+      font-weight: 520;
+    }
+    section {
+      display: grid;
+      grid-template-columns: 214px minmax(0, 1fr);
+      min-height: 510px;
+    }
+    .page {
+      padding: 49px 34px 48px;
+      margin: 0 auto;
+      max-width: 728px;
+      width: 100%;
+    }
+    h2 {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.4px;
+      line-height: 30px;
+    }
+    .title {
+      margin-bottom: 29px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .minor {
+      font-size: 13px;
+      padding: 6px 8px;
+      color: var(--second);
+      font-weight: 450;
+    }
+    .minor svg {
+      width: 15px;
+    }
+    .line {
+      gap: 6px;
+    }
+    .title > .line {
+      justify-content: flex-start;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 13% 16% 28%;
+      align-items: center;
+      padding-inline: 16px;
+    }
+    .grid > *,
+    .tight > * {
+      min-width: 0;
+    }
+    .caption {
+      font-size: 12px;
+      color: var(--quiet);
+      height: 26px;
+    }
+    .caption span:last-child {
+      justify-self: end;
+      text-align: center;
+      width: 108px;
+    }
+    .grid > span:not(:first-child) {
+      text-align: center;
+    }
+    .surface {
+      background: var(--fill);
+      border-radius: 14px;
+      padding-block: 4px;
+    }
+    .server {
+      min-height: 55px;
+    }
+    .titlebox {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+    .name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 510;
+      letter-spacing: -0.08px;
+    }
+    .logo {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      background: var(--bg);
+      box-shadow: inset 0 0 0 1px var(--fill);
+      flex: none;
+      color: var(--second);
+    }
+    .logo svg {
+      width: 16px;
+      height: 16px;
+    }
+    .quiet,
+    .off .titlebox,
+    .off span {
+      color: var(--quiet);
+    }
+    .control {
+      display: flex;
+      justify-content: end;
+      align-items: center;
+      gap: 7px;
+    }
+    .conn {
+      border-radius: 7px;
+      width: 108px;
+      height: 28px;
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      font-size: 12px;
+      background: var(--bg);
+      box-shadow: 0 0 0 1px var(--line);
+      font-weight: 480;
+      transition: background 0.12s;
+    }
+    .conn svg {
+      height: 13px;
+      width: 13px;
+    }
+    .conn:hover {
+      box-shadow: 0 0 0 1px var(--line);
+      background: var(--hover);
+    }
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--good);
+    }
+    .conn .hover {
+      display: none;
+    }
+    .conn:hover .hover,
+    .conn:focus-visible .hover {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .conn:hover .normal,
+    .conn:focus-visible .normal {
+      display: none;
+    }
+    .normal {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .bad,
+    .conn.bad,
+    .bad svg {
+      color: var(--bad);
+    }
+    .conn:disabled {
+      cursor: default;
+      opacity: 0.65;
+    }
+    .power {
+      width: 24px;
+      height: 27px;
+      color: var(--second);
+    }
+    .power svg {
+      width: 14px;
+      height: 14px;
+    }
+    .below {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 12px;
+      color: var(--second);
+    }
+    .blank {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      color: var(--second);
+      padding: 13px 14px 13px 18px;
+    }
+    .blank button {
+      margin-left: auto;
+      color: var(--ink);
+      background: var(--bg);
+      padding-inline: 11px;
+      box-shadow: 0 0 0 1px var(--line);
+    }
+    .tall {
+      min-height: 65px;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .tall .logo {
+      width: 32px;
+      height: 32px;
+    }
+    .tall .control {
+      margin-left: auto;
+    }
+    .sub {
+      font-size: 12px;
+      color: var(--second);
+      margin-top: 2px;
+    }
+    .vC {
+      grid-template-columns: minmax(0, 1fr) 23% 22% 26%;
+    }
+    .breakdown {
+      margin-top: 14px;
+      width: 100%;
+      text-align: left;
+      padding: 11px 16px;
+      display: flex;
+      justify-content: flex-start;
+      background: var(--fill);
+      border-radius: 12px;
+      gap: 10px;
+    }
+    .breakdown b {
+      margin-left: auto;
+      font-weight: 520;
+    }
+    .big {
+      font-size: 29px;
+      font-weight: 550;
+      letter-spacing: -0.8px;
+      line-height: 1.26;
+    }
+    .big small {
+      font-size: 13px;
+      color: var(--second);
+      letter-spacing: normal;
+      font-weight: 450;
+      margin-left: 5px;
+    }
+    .meter {
+      height: 6px;
+      background: var(--hover);
+      border-radius: 3px;
+      margin: 13px 0 9px;
+      overflow: hidden;
+    }
+    .meter div,
+    .track div {
+      background: var(--blue);
+      height: 100%;
+      border-radius: inherit;
+    }
+    .subhead {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--second);
+      margin: 28px 0 11px;
+      justify-content: space-between;
+    }
+    .estimate {
+      font-size: 12px;
+      color: var(--second);
+      margin: 10px 0 0;
+      line-height: 1.65;
+    }
+    .estimate b {
+      color: var(--ink);
+      font-weight: 500;
+    }
+    .rank {
+      display: grid;
+      grid-template-columns: 36% minmax(0, 1fr) 78px;
+      align-items: center;
+      gap: 15px;
+      height: 43px;
+      padding-inline: 16px;
+    }
+    .track {
+      height: 5px;
+      background: var(--hover);
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    .rank .name {
+      font-weight: 450;
+    }
+    .rank .name small {
+      color: var(--quiet);
+      font-size: 12px;
+      margin-right: 5px;
+    }
+    .rank > span:last-child {
+      text-align: right;
+    }
+    .total {
+      text-align: right;
+      color: var(--second);
+      font-size: 12px;
+    }
+    .picker {
+      display: flex;
+      gap: 2px;
+      padding: 2px;
+      background: var(--fill);
+      border-radius: 8px;
+    }
+    .picker button {
+      height: 25px;
+      padding: 0 12px;
+      color: var(--second);
+      font-size: 12px;
+    }
+    .picker [aria-pressed='true'] {
+      color: var(--ink);
+      background: var(--bg);
+      box-shadow: 0 0 0 1px var(--line);
+    }
+    .tip {
+      margin-top: 18px;
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+      color: var(--second);
+      font-size: 13px;
+    }
+    .tip strong {
+      font-weight: 560;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .navline {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .dialog {
+      padding: 28px 32px;
+      max-width: 720px;
+      margin: auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 500px;
+    }
+    .dialog .minor {
+      align-self: flex-start;
+    }
+    .draft {
+      margin: auto 0;
+    }
+    .draft textarea {
+      background: var(--float);
+      color: var(--ink);
+      font: 15px/1.65 inherit;
+      font-family: inherit;
+      font-size: 15px;
+      line-height: 1.6;
+      border-radius: 16px;
+      padding: 15px;
+      width: 100%;
+      resize: vertical;
+      min-height: 132px;
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      outline: none;
+    }
+    .draft h2 {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+    .ov {
+      display: grid;
+      grid-template-columns: 1fr 285px;
+      min-height: 490px;
+      gap: 26px;
+      padding: 48px 22px 26px 50px;
+    }
+    .ov h2 {
+      font-size: 15px;
+    }
+    .ov p {
+      font-size: 15px;
+      line-height: 1.66;
+      margin: 22px 0;
+      color: var(--ink);
+    }
+    .ov > div:first-child {
+      position: relative;
+    }
+    .ov .mini {
+      display: grid;
+      gap: 8px;
+      align-content: start;
+    }
+    .widget,
+    .mini button {
+      padding: 11px 12px;
+      text-align: left;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      width: 100%;
+      display: block;
+    }
+    .widget .meter {
+      margin-bottom: 0;
+    }
+    .widget b {
+      font-weight: 530;
+    }
+    .placeholder {
+      padding: 13px 15px;
+      height: 95px;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--line);
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      font-size: 15px;
+    }
+    @media (max-width: 900px) {
+      main {
+        padding: 20px 16px;
+      }
+      section {
+        grid-template-columns: 174px minmax(0, 1fr);
+      }
+      .page {
+        padding: 39px 18px;
+      }
+      .rank {
+        grid-template-columns: 45% minmax(0, 1fr) 58px;
+      }
+    }
+    @media (max-width: 715px) {
+      section {
+        display: block;
+        min-height: 400px;
+      }
+      aside {
+        display: none;
+      }
+      .page {
+        padding: 28px 16px;
+      }
+      .grid {
+        padding-inline: 10px;
+        grid-template-columns: minmax(0, 1fr) 12% 16% 32%;
+      }
+      .vC {
+        grid-template-columns: minmax(0, 1fr) 20% 20% 29%;
+      }
+      .logo {
+        display: none;
+      }
+      .conn,
+      .caption span:last-child {
+        width: 90px;
+      }
+      .conn {
+        font-size: 11px;
+      }
+      .control {
+        gap: 3px;
+      }
+      .power {
+        width: 19px;
+      }
+      .caption,
+      .server {
+        font-size: 12px;
+      }
+      .tip {
+        display: block;
+      }
+      .switch button {
+        padding: 0 8px;
+        font-size: 12px;
+      }
+      .title {
+        margin-bottom: 18px;
+      }
+      .rank {
+        gap: 8px;
+        padding-inline: 12px;
+        grid-template-columns: 53% minmax(0, 1fr) 50px;
+      }
+      .ov > div:first-child {
+        display: none;
+      }
+      .ov {
+        display: block;
+        padding: 25px;
+      }
+      .ov .mini {
+        max-width: 285px;
+        margin: auto;
+      }
+      .blank {
+        flex-wrap: wrap;
+      }
+      .blank button {
+        margin-left: 0;
+      }
+      .subhead {
+        flex-wrap: wrap;
+      }
+      .navline {
+        margin-top: 18px;
+      }
+      .big {
+        font-size: 24px;
+      }
+      .sub {
+        font-size: 11px;
+      }
+      .tall {
+        gap: 6px;
+      }
+      .subhead {
+        margin-top: 18px;
+      }
+    }
+    @media (max-width: 430px) {
+      .grid {
+        grid-template-columns: minmax(0, 1fr) 13% 17% 37%;
+      }
+      .vC {
+        grid-template-columns: minmax(0, 1fr) 20% 19% 34%;
+      }
+      .vC .control .power {
+        display: none;
+      }
+      .grid > span {
+        font-size: 11px;
+      }
+      .page {
+        padding-inline: 10px;
+      }
+      .mini .widget span {
+        font-size: 12px;
+      }
+      .minor {
+        font-size: 12px;
+        padding-inline: 5px;
+      }
+      .name {
+        font-size: 12px;
+      }
+      .frame {
+        border-radius: 13px;
+      }
+      main {
+        padding-inline: 8px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div class="brand"><b>Gotato</b><span>/</span>Desktop<span>/</span>MCP</div>
+      <div class="switch" id="themes"></div>
+    </header>
+    <div class="navline">
+      <div class="switch" id="variants"></div>
+      <div class="switch" id="scenes"></div>
+    </div>
+    <div id="demo" class="frame" lang="en" style="margin-top: 18px"></div>
+    <div class="tip"><strong id="hint"></strong><span id="desc"></span></div>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id)
+    const icons = {
+      add: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.5 8h5M8 5.5v5"/>',
+      edit: '<circle cx="8" cy="8" r="3.5" fill="currentColor" stroke="none"/>',
+      alert: '<circle cx="8" cy="8" r="5.75"/><path d="M8 5v3.4M8 11v.1"/>',
+      info: '<circle cx="8" cy="8" r="5.75"/><path d="M8 7.4v3.4M8 5v.1"/>',
+      close: '<path d="M3.5 3.5l9 9m0-9l-9 9"/>',
+      check: '<path d="m2.7 8.3 3.3 3.2L13.4 4"/>',
+      off: '<circle cx="8" cy="8" r="5.5"/><path d="M5.3 8h5.4"/>',
+      clock: '<circle cx="8" cy="8" r="5.75"/><path d="M8 4.7V8l2.3 1.4"/>',
+      plug: '<path d="M5 3v3m6-3v3M3.5 6h9v1.5A4.5 4.5 0 0 1 8 12a4.5 4.5 0 0 1-4.5-4.5zM8 12v2.5"/>',
+    }
+    const icon = (k, cls = '') =>
+      '<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" class="' +
+      cls +
+      '">' +
+      icons[k] +
+      '</svg>'
+
+    Object.assign(icons, {
+      back: '<path d="m10 3-5 5 5 5"/>',
+      next: '<path d="m6 3 5 5-5 5"/>',
+      down: '<path d="m3 6 5 5 5-5"/>',
+      box: '<path d="m8 1.6 5.5 3.1v6.6L8 14.4l-5.5-3.1V4.7zM2.5 4.7 8 8l5.5-3.3M8 8v6.4"/>',
+      half: '<circle cx="8" cy="8" r="6"/><path fill="currentColor" d="M8 2a6 6 0 0 0 0 12z"/>',
+      key: '<rect x="1.4" y="3.5" width="13.2" height="9" rx="1.7"/><path d="M4 6h.2m2.4 0h.2m2.4 0h.2m2.4 0h.2M5 9.6h6"/>',
+      compose:
+        '<path d="M13 8v4.3a1.2 1.2 0 0 1-1.2 1.2H3.7a1.2 1.2 0 0 1-1.2-1.2V4A1.5 1.5 0 0 1 4 2.5h4M6 10l.6-2.9L12.3 1.5l2.2 2.2L8.8 9.4z"/>',
+      plus: '<path d="M8 2v12M2 8h12"/>',
+      up: '<path d="M8 14V2m-5 5 5-5 5 5"/>',
+      cycle: '<path d="M13.3 8A5.3 5.3 0 1 1 12 4.4M12 1.6v3.2H8.8"/>',
+    })
+
+    Object.assign(icons, {
+      chart: '<path d="M2.5 3v10h11M5.5 10v-2M9 10V4m3.5 6V6"/>',
+      power: '<path d="M8 1.7v6M4 4a5.5 5.5 0 1 0 8 0"/>',
+      tools:
+        '<path d="M9 2a4.5 4.5 0 0 0-3 5.6L2 11.7a1.5 1.5 0 0 0 2.2 2.2l4.1-4a4.5 4.5 0 0 0 5.5-5.7l-3 3-2-2 2.9-2.9Q10.6 1.8 9 2Z"/>',
+      server:
+        '<rect x="2" y="2.4" width="12" height="4.3" rx="1.2"/><rect x="2" y="9.3" width="12" height="4.3" rx="1.2"/><path d="M4.4 4.5h.2m-.2 7h.2"/>',
+    })
+    const variants = [
+      ['A', 'A　分列'],
+      ['B', 'B　双行'],
+      ['C', 'C　用量优先'],
+    ]
+    const scenes = [
+      ['normal', '正常'],
+      ['error', '异常'],
+      ['many', '长名称'],
+      ['none', '未配置'],
+    ]
+    const choice = location.hash.slice(1)
+    let variant = variants.some((v) => v[0] === choice) ? choice : 'A',
+      scene = 'normal',
+      dark = matchMedia('(prefers-color-scheme: dark)').matches,
+      view = choice === 'context' ? 'context' : choice === 'overview' ? 'overview' : 'servers',
+      by = 'server',
+      servers = [],
+      draft = '',
+      epoch = 0
+    const github = {
+      create_pull_request: 890,
+      list_pull_requests: 520,
+      create_issue: 412,
+      get_file_contents: 356,
+      merge_pull_request: 310,
+      search_code: 268,
+      add_issue_comment: 240,
+    }
+    const figma = { get_file: 1240, get_comments: 340, export_image: 460 }
+    function reset() {
+      epoch++
+      servers =
+        scene === 'none'
+          ? []
+          : [
+              { name: 'github', state: 'on', defs: github, total: 8 },
+              { name: 'figma', state: 'on', defs: figma, total: 3 },
+              {
+                name: scene === 'many' ? 'production-analytics-readonly' : 'linear',
+                state: scene === 'error' ? 'failed' : 'on',
+                defs: { search_issues: 363, get_issue: 307, list_projects: 158, add_comment: 231 },
+                total: 6,
+              },
+              {
+                name: 'notes',
+                state: 'off',
+                defs: { list_notes: 240, get_note: 195, save_note: 361 },
+                total: 3,
+              },
+            ]
+    }
+    function controls(id, options, selected, fn) {
+      $(id).replaceChildren(
+        ...options.map(([key, label]) => {
+          const b = document.createElement('button')
+          b.textContent = label
+          b.setAttribute('aria-pressed', key === selected)
+          b.onclick = () => {
+            fn(key)
+            render()
+          }
+          return b
+        }),
+      )
+    }
+    const enabled = (s) => Object.keys(s.defs).length
+    const tokens = (s) => Object.values(s.defs).reduce((n, x) => n + x, 0)
+    const num = (n) => n.toLocaleString('en-US')
+    const heading = () =>
+      '<div class="line title"><h2>MCP servers</h2>' +
+      (servers.length && variant !== 'C'
+        ? '<button class="minor" data-to="context">' +
+          icon('chart') +
+          'Context usage' +
+          icon('next') +
+          '</button>'
+        : '') +
+      '</div>'
+    function stateButton(s, i) {
+      const disabled = s.state === 'busy',
+        on = s.state === 'on',
+        failed = s.state === 'failed'
+      const label = on
+        ? '<span class="normal"><i class="dot"></i>Connected</span><span class="hover">' +
+          icon('power') +
+          'Disconnect</span>'
+        : disabled
+          ? 'Connecting…'
+          : failed
+            ? icon('cycle') + ' Retry'
+            : icon('power') + ' Connect'
+      const action = on ? 'Disconnect' : failed ? 'Retry' : 'Connect'
+      return (
+        '<div class="control">' +
+        (failed
+          ? '<button class="power" title="Turn off ' +
+            s.name +
+            '" aria-label="Turn off ' +
+            s.name +
+            '" data-off="' +
+            i +
+            '">' +
+            icon('power') +
+            '</button>'
+          : '') +
+        '<button class="conn ' +
+        (failed ? 'bad' : '') +
+        '" data-act="' +
+        i +
+        '" aria-label="' +
+        action +
+        ' ' +
+        s.name +
+        '" title="' +
+        (failed ? 'Connection failed. Retry ' + s.name : action + ' ' + s.name) +
+        '" ' +
+        (disabled ? 'disabled' : '') +
+        '>' +
+        label +
+        '</button></div>'
+      )
+    }
+    function server(s, i) {
+      const known = s.state === 'on',
+        off = s.state === 'off',
+        n = known ? s.total : '—',
+        on = known ? enabled(s) : '—',
+        token = known ? num(tokens(s)) : '—'
+      const note = known
+        ? n + ' tools · ' + on + ' enabled'
+        : s.state === 'failed'
+          ? 'Connection failed'
+          : off
+            ? 'Off'
+            : 'Connecting…'
+      const title =
+        '<div class="titlebox" title="' +
+        s.name +
+        '"><div class="logo">' +
+        icon('server') +
+        '</div><div class="name">' +
+        s.name +
+        '</div></div>'
+      if (variant === 'B')
+        return (
+          '<div class="tall ' +
+          (off ? 'off' : '') +
+          '"><div class="logo">' +
+          icon('server') +
+          '</div><div style="min-width:0"><div class="name">' +
+          s.name +
+          '</div><div class="sub ' +
+          (s.state === 'failed' ? 'bad' : '') +
+          '">' +
+          note +
+          '</div></div>' +
+          stateButton(s, i) +
+          '</div>'
+        )
+      return (
+        '<div class="grid server v' +
+        variant +
+        (off ? ' off' : '') +
+        '">' +
+        title +
+        (variant === 'C'
+          ? '<span>' + (known ? on + ' / ' + n : '—') + '</span><span>' + token + '</span>'
+          : '<span>' + n + '</span><span>' + on + '</span>') +
+        stateButton(s, i) +
+        '</div>'
+      )
+    }
+    function serverList(total) {
+      const add = '<button class="minor" data-to="agent">' + icon('compose') + 'Set up with agent</button>'
+      if (!servers.length)
+        return heading() + '<div class="surface blank">No servers configured' + add + '</div>'
+      let label =
+        variant === 'C'
+          ? '<span>Enabled / total</span><span>Tokens</span>'
+          : '<span>Tools</span><span>Enabled</span>'
+      return (
+        heading() +
+        (variant === 'B'
+          ? ''
+          : '<div class="grid caption v' +
+            variant +
+            '"><span>Server</span>' +
+            label +
+            '<span>Connection</span></div>') +
+        '<div class="surface">' +
+        servers.map(server).join('') +
+        '</div>' +
+        (variant === 'C'
+          ? '<button class="breakdown" data-to="context">' +
+            icon('chart') +
+            'Context usage<b>≈ ' +
+            num(total) +
+            ' tokens</b>' +
+            icon('next') +
+            '</button>'
+          : '') +
+        '<div class="below">' +
+        add +
+        '</div>'
+      )
+    }
+    function usage(active, total) {
+      const tools = active.flatMap((s) =>
+        Object.entries(s.defs).map(([name, n]) => ({ name, server: s.name, n })),
+      )
+      const data = (by === 'server' ? active.map((s) => ({ name: s.name, n: tokens(s) })) : tools).sort(
+        (a, b) => b.n - a.n,
+      )
+      const peak = data[0]?.n || 1,
+        pct = total / 2000
+      const rows = data
+        .map(
+          (o) =>
+            '<div class="rank"><span class="name" title="' +
+            (o.server || '') +
+            ' ' +
+            o.name +
+            '">' +
+            (o.server ? '<small>' + o.server + ' /</small>' : '') +
+            o.name +
+            '</span><div class="track"><div style="width:' +
+            (o.n / peak) * 100 +
+            '%"></div></div><span>' +
+            num(o.n) +
+            '</span></div>',
+        )
+        .join('')
+      return (
+        '<div class="line title"><div class="line"><button class="minor" data-to="servers" aria-label="Back to servers">' +
+        icon('back') +
+        '</button><h2>MCP context</h2></div><div class="picker" id="by"></div></div>' +
+        '<div class="line"><div class="big">≈ ' +
+        num(total) +
+        '<small>tokens</small></div><span class="total">' +
+        pct.toFixed(1) +
+        '% of 200k</span></div><div class="meter"><div style="width:' +
+        pct +
+        '%"></div></div>' +
+        '<p class="estimate">Estimated from ' +
+        tools.length +
+        ' enabled tools on ' +
+        active.length +
+        ' connected servers. Existing conversations may use a different set.</p>' +
+        (data.length
+          ? '<div class="subhead"><span>' +
+            (by === 'server' ? 'Server' : 'Tool') +
+            '</span><span>Est. tokens</span></div><div class="surface">' +
+            rows +
+            '</div>'
+          : '')
+      )
+    }
+    function overview(active, total) {
+      const fail = servers.find((s) => s.state === 'failed')
+      return (
+        '<div class="ov"><div><h2>Review the release notes</h2><p>The draft is ready. I grouped the changes by feature and kept the migration steps in a separate section.</p><div class="placeholder quiet">Reply</div></div><div class="mini"><strong>Overview</strong><div class="widget"><div class="line"><b>Context</b><span class="quiet">38% / 200k</span></div><div class="meter"><div style="width:38%"></div></div></div>' +
+        (servers.length
+          ? '<button data-to="servers" class="widget"><div class="line"><b>MCP servers</b><span class="quiet">' +
+            active.length +
+            ' connected</span></div><div class="line" style="margin-top:9px"><span class="' +
+            (fail ? 'bad' : 'quiet') +
+            '">' +
+            (fail ? fail.name + ' · Failed' : active.reduce((n, s) => n + enabled(s), 0) + ' tools enabled') +
+            '</span>' +
+            icon('next') +
+            '</div></button>'
+          : '') +
+        '</div></div>'
+      )
+    }
+    function render() {
+      document.documentElement.classList.toggle('dark', dark)
+      const active = servers.filter((s) => s.state === 'on'),
+        total = active.reduce((n, s) => n + tokens(s), 0)
+      controls(
+        'themes',
+        [
+          [false, '浅色'],
+          [true, '深色'],
+        ],
+        dark,
+        (k) => (dark = k),
+      )
+      controls('variants', variants, variant, (k) => {
+        variant = k
+        view = 'servers'
+        location.hash = k
+      })
+      controls('scenes', scenes, scene, (k) => {
+        scene = k
+        reset()
+        if (view === 'agent' || scene === 'none') view = 'servers'
+      })
+      const sidebar =
+        '<aside><button data-to="overview">' +
+        icon('back') +
+        'Settings</button>' +
+        [
+          ['box', 'Models'],
+          ['plug', 'MCP servers'],
+          ['half', 'Appearance'],
+          ['key', 'Keymap'],
+          ['info', 'About'],
+        ]
+          .map(([k, s]) => '<div class="' + (k === 'plug' ? 'here' : '') + '">' + icon(k) + s + '</div>')
+          .join('') +
+        '</aside>'
+      if (view === 'overview') $('demo').innerHTML = overview(active, total)
+      else if (view === 'agent') {
+        $('demo').innerHTML =
+          '<div class="dialog"><button data-to="servers" class="minor">' +
+          icon('back') +
+          'MCP servers</button><div class="draft"><h2>New conversation</h2><textarea aria-label="Draft"></textarea></div></div>'
+        const t = document.querySelector('textarea')
+        t.value = draft
+        t.oninput = () => (draft = t.value)
+      } else {
+        $('demo').innerHTML =
+          '<section>' +
+          sidebar +
+          '<div class="page">' +
+          (view === 'servers' ? serverList(total) : usage(active, total)) +
+          '</div></section>'
+        if (view === 'context')
+          controls(
+            'by',
+            [
+              ['server', 'By server'],
+              ['tool', 'By tool'],
+            ],
+            by,
+            (k) => (by = k),
+          )
+      }
+      $('hint').textContent =
+        view === 'context'
+          ? '上下文估算'
+          : view === 'agent'
+            ? '草稿'
+            : view === 'overview'
+              ? '只读概览'
+              : variant === 'A'
+                ? 'A · 推荐'
+                : variant === 'B'
+                  ? 'B · 双行'
+                  : 'C · 用量优先'
+      $('desc').textContent =
+        view === 'context'
+          ? '按服务或工具看定义大小。不会把工具调用的输出算进来。'
+          : view === 'agent'
+            ? '你可以修改内容，演示不会发出请求。'
+            : view === 'overview'
+              ? '点击 MCP 卡片进入设置。'
+              : scene === 'none'
+                ? '未配置时只留一行入口。'
+                : '点击 Connected 即可停用整个服务。Context usage 单独显示估算。演示使用模拟数据。'
+    }
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-to],[data-act],[data-off]')
+      if (!b || b.disabled) return
+      if (view === 'overview' && b.dataset.to === 'servers') {
+        location.href = '../screens/s6-settings-mcp.html'
+        return
+      }
+      if (b.dataset.to) {
+        view = b.dataset.to
+        if (view === 'agent')
+          draft =
+            'Help me set up or change an MCP server in mcp.json. Ask what I want to connect or change first.'
+        render()
+        return
+      }
+      const s = servers[Number(b.dataset.act ?? b.dataset.off)]
+      if (s.state === 'on' || b.dataset.off !== undefined) {
+        s.state = 'off'
+        render()
+        return
+      }
+      const e0 = epoch
+      s.state = 'busy'
+      render()
+      setTimeout(() => {
+        if (e0 === epoch) {
+          s.state = 'on'
+          render()
+        }
+      }, 720)
+    })
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        view = view === 'servers' ? 'overview' : 'servers'
+        render()
+      }
+    })
+    reset()
+    render()
+  </script>
+</html>

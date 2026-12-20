@@ -55,6 +55,7 @@ func estimateMCP(list contract.MCPServerList) mcpEstimate {
 }
 
 const (
+	mcpColumn       = 82
 	mcpByTool       = 1
 	mcpSegmentWidth = 154
 	mcpBarHeight    = 5
@@ -64,7 +65,7 @@ const (
 // mcpContext replaces the list so even long tool names have their own space.
 func (a *App) mcpContext() {
 	v := &a.mcp
-	ui.Row().Style(s.Height(controlHeight), s.Align(s.Center), s.Gap(gapLoose), s.Margin(0, 0, settingsTitleGap+gapLoose, 0)).Children(func() {
+	ui.Row().Style(s.Height(controlHeight), s.Align(s.Center), s.Gap(gapLoose), s.Margin(0, 0, settingsTitleGap, 0)).Children(func() {
 		a.iconButton("mcp-back", iconLeft, "Back to MCP servers").OnClick(func() { v.usage.Set(false) })
 		ui.Text("MCP context").Style(s.FontSize(pageTitle), stressed, s.Grow(1))
 		seg := ui.SegmentedBase(v.by)
@@ -86,20 +87,29 @@ func (a *App) mcpContext() {
 	})
 }
 
+func mcpTokenLabel(total int) string {
+	if total == 1 {
+		return "≈ 1 token"
+	}
+	return "≈ " + mcpDigits(total) + " tokens"
+}
+
 func (a *App) mcpTotal(usage mcpEstimate, window int) {
-	ui.Row().Style(s.Gap(gapTight), s.Align(s.Baseline), s.Margin(0, 0, gapLoose, 0)).Children(func() {
-		ui.Text("≈ "+mcpDigits(usage.total)).Style(s.FontSize(sizeCardFigure), stressed, s.LetterSpacing(trackFigure), s.FontFeatures("tnum"))
-		a.figures("tokens", a.look.text2).Style(s.Grow(1))
+	a.block().Style(s.Padding(rowStart), s.Gap(rowGap), s.NoShrink(true)).Children(func() {
+		ui.Row().Style(s.Gap(rowGap), s.Align(s.Baseline)).Children(func() {
+			ui.Text("Enabled tool definitions").Style(s.FontSize(sizeUI), s.Grow(1), s.MinWidth(0))
+			a.figures(mcpTokenLabel(usage.total), a.look.text).Style(s.FontSize(sizeUI))
+			if window > 0 {
+				share := float64(usage.total) / float64(window)
+				a.figures(mcpShare(share)+" of "+thousands(window), a.look.text2)
+			}
+		})
 		if window > 0 {
-			share := float64(usage.total) / float64(window)
-			a.figures(mcpShare(share)+" of "+thousands(window), a.look.text2)
+			a.mcpBar(usage.total, window)
 		}
 	})
-	if window > 0 {
-		a.mcpBar(usage.total, window)
-	}
-	note := fmt.Sprintf("Estimated from %s on %s. Existing conversations may use a different set.", plural(len(usage.tools), "enabled tool"), plural(len(usage.servers), "connected server"))
-	ui.Text(note).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.Margin(gapLoose, 0, settingsTitleGap+gapLoose, 0))
+	note := fmt.Sprintf("%s on %s. Existing conversations may use a different set.", plural(len(usage.tools), "tool"), plural(len(usage.servers), "connected server"))
+	ui.Text(note).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.Margin(gapLoose, rowEnd, settingsGroupGap, rowStart))
 }
 
 func (a *App) mcpBreakdown(title string, rows []mcpSize) {

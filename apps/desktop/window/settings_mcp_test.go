@@ -133,17 +133,22 @@ func mcpRig(t *testing.T, list contract.MCPServerList) *rig {
 // The list never unfolds, and only Settings can change a connection.
 func TestTheMCPPageSaysHowEachServerStands(t *testing.T) {
 	r := mcpRig(t, mcpSample())
-	for _, want := range []string{"github", "Tools", "Enabled", "3", "2", "Connected", "notes", "Connect", "tracker", "Retry", "Context usage", mcpAsk} {
+	for _, want := range []string{"github", "2 of 3 tools enabled", "Connected", "notes", "Off", "Connect", "tracker", "Connection failed", "Retry", "Context usage", "≈ 680 tokens", mcpAsk} {
 		if !r.tt.HasExactText(want) {
 			t.Errorf("missing %q in %q", want, r.tt.Texts())
 		}
+	}
+	if !r.above("github", "2 of 3 tools enabled") || !r.above("tracker", "Context usage") || !r.above("Context usage", mcpAsk) {
+		t.Fatal("counts should sit below their server and actions below the list")
 	}
 	for _, hidden := range []string{"create_issue", "GITHUB_TOKEN", "npx", "Open mcp.json", "https://tracker.example"} {
 		if r.shows(hidden) {
 			t.Errorf("the server list exposed %q", hidden)
 		}
 	}
-	r.click("Retry tracker", func() bool { return !r.tt.HasExactText("Retry") && r.tt.HasExactText("1") })
+	r.click("Retry tracker", func() bool {
+		return !r.tt.HasExactText("Retry") && r.tt.HasExactText("1 tool enabled") && r.tt.HasExactText("≈ 720 tokens")
+	})
 	if changes, checked := r.daemon.mcp.sent(); len(changes) != 0 || !slices.Equal(checked, []string{"tracker"}) {
 		t.Fatalf("retry changed %q and checked %q", changes, checked)
 	}
@@ -166,6 +171,13 @@ func TestTheMCPPageSaysWhatIsWrongInTheFile(t *testing.T) {
 // made.
 func TestTheMCPButtonTurnsAServerOffAndOn(t *testing.T) {
 	r := mcpRig(t, mcpSample())
+	if err := r.tt.Hover("Disconnect github"); err != nil {
+		t.Fatal(err)
+	}
+	settle(r.tt)
+	if !r.tt.HasExactText("Disconnect") {
+		t.Fatalf("the connection does not reveal its action: %q", r.tt.Texts())
+	}
 	if err := r.tt.Click("Disconnect github"); err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +189,7 @@ func TestTheMCPButtonTurnsAServerOffAndOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.until("notes is on and connected", func() bool {
-		return r.tt.HasExactText("1") && r.tt.HasExactText("Disconnect notes") && len(r.app.mcp.busy.Peek()) == 0
+		return r.tt.HasExactText("1 tool enabled") && r.tt.HasExactText("Disconnect notes") && len(r.app.mcp.busy.Peek()) == 0
 	})
 	if changes, checked := r.daemon.mcp.sent(); !slices.Equal(changes, []string{"github off", "notes on"}) || !slices.Equal(checked, []string{"notes"}) {
 		t.Fatalf("the Daemon was sent the changes %q and the checks %q", changes, checked)
@@ -204,8 +216,8 @@ func TestTheMCPButtonTurnsAServerOffAndOn(t *testing.T) {
 func TestTheMCPPageAsksTheAgentForAnyOtherChange(t *testing.T) {
 	for _, list := range []contract.MCPServerList{mcpSample(), {}} {
 		r := mcpRig(t, list)
-		if len(list.Servers) == 0 && r.shows("Open mcp.json") {
-			t.Errorf("the page offers to open a file that may not be there: %q", r.tt.Texts())
+		if len(list.Servers) == 0 && (r.shows("Open mcp.json") || r.shows("Context usage")) {
+			t.Errorf("the empty page offers actions without a server: %q", r.tt.Texts())
 		}
 		if err := r.tt.Click(mcpAsk); err != nil {
 			t.Fatal(err)
@@ -242,6 +254,13 @@ func TestSnapshotMCPServers(t *testing.T) {
 		return a
 	}
 	snap(t, "settings-mcp-listed", snapWidth, snapHeight, page().View)
+	small := page()
+	list := mcpPictured()
+	list.Servers[0].Name = "design-system-production-reader"
+	small.mcp.list.Set(list)
+	snap(t, "settings-mcp-narrow", 640, 480, small.View)
+	small.mcp.usage.Set(true)
+	snap(t, "settings-mcp-narrow-usage", 640, 480, small.View)
 	for i, name := range []string{"servers", "tools"} {
 		a := page()
 		a.mcp.usage.Set(true)
