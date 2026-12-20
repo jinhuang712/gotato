@@ -1,12 +1,19 @@
 package window
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown"
 
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
+
+// findHits searches one snapshot of the conversation.
+func findHits(rows []streamRow, needles ...string) []findHit {
+	return replyIndex{}.hits(rows, findSpot{query: strings.Join(needles, " "), words: len(needles) > 1})
+}
 
 // Command+F finds in the conversation: the count of the matches, Enter and
 // Shift+Enter move between them, and Escape closes the field.
@@ -39,23 +46,135 @@ func TestFindInTheConversation(t *testing.T) {
 	}
 }
 
-// The person's message and a tool call's line mark each match in their
-// text, the current one more strongly, and the mark follows the current
-// match; the row of a match a reply holds is marked whole.
+// Search the text a reader sees, even while its exchange is offscreen.
+func TestFindInMarkdown(t *testing.T) {
+	text := "# **Go** home\n\n[guide](https://go.dev/go)\n\n| Go | link |\n|---|---|\n| 中文 | page |\n\n```go\ngo run\n```"
+	rows := []streamRow{{item: &timeline.Item{ID: "a", Kind: timeline.ItemReply, Text: text}}}
+	query := ui.NewSignal("")
+	marks := &ui.TextHighlight{Terms: func() []string { return []string{query.Get()} }}
+	tt := ui.NewTester(func() { markdown.View(text, nil).HighlightText(marks) }, rigWidth, rigHeight)
+	for term, want := range map[string]int{"go": 3, "go home": 1, "guide": 1, "中文": 1, "https": 0, "go link": 0} {
+		query.Set(term)
+		settle(tt)
+		if got := len(findHits(rows, term)); got != want || marks.Count() != want {
+			t.Errorf("%q found %d matches and drew %d marks, want %d", term, got, marks.Count(), want)
+		}
+	}
+}
+
+func TestFindMovesWithinALongReply(t *testing.T) {
+	k := newTalk(t)
+	gap := strings.Repeat("A line of the answer.\n\n", 32)
+	k.exchange("What changed?", "First **match**\n\n"+gap+"Last match\n\n"+gap)
+	k.tt.Key(ui.Cmd, ui.KeyF)
+	k.tt.Type("match")
+	k.rest()
+	if !k.shows("1 of 2") || !k.seen("First match") {
+		t.Fatal("the first match is out of view")
+	}
+	k.tt.Key(0, ui.KeyEnter)
+	k.rest()
+	if !k.shows("2 of 2") || !k.seen("Last match") {
+		t.Fatal("Enter did not reach the second match in the same reply")
+	}
+	k.tt.Key(ui.Shift, ui.KeyEnter)
+	k.rest()
+	if !k.seen("First match") {
+		t.Fatal("Shift+Enter did not return to the first match")
+	}
+}
+
+func TestFindRevisitsOneMatch(t *testing.T) {
+	k := newTalk(t)
+	gap := strings.Repeat("Another line.\n\n", 24)
+	k.exchange("Where?", gap+"One needle\n\n"+gap)
+	k.exchange("Next question", gap+"Done.")
+	k.tt.Key(ui.Cmd, ui.KeyF)
+	k.tt.Type("needle")
+	k.rest()
+	if !k.seen("One needle") {
+		t.Fatal("the match in an earlier exchange is out of view")
+	}
+	k.app.convs["s1"].list.ScrollBy(540)
+	k.rest()
+	if k.seen("One needle") {
+		t.Fatal("the reader could not scroll away")
+	}
+	k.tt.Key(0, ui.KeyEnter)
+	k.rest()
+	if !k.seen("One needle") {
+		t.Fatal("Enter did not return to the only match")
+	}
+}
+
+func TestFindKeepsTheFirstMessageClearOfTheField(t *testing.T) {
+	k := newTalk(t)
+	k.exchange("Find this", "Short answer")
+	k.tt.Key(ui.Cmd, ui.KeyF)
+	k.tt.Type("this")
+	k.rest()
+	message := findIn(t, k.tt, "Find this")
+	closeButton := findIn(t, k.tt, "Close")
+	if message.Y < closeButton.Y+closeButton.H {
+		t.Fatalf("the field at %v covers the first message at %v", closeButton, message)
+	}
+}
+
+func TestFindOpensWorkAtTheMatchedWord(t *testing.T) {
+	k := newTalk(t)
+	k.asks("Check the file.")
+	k.says(strings.Repeat("One more paragraph.\n\n", 26)+"Look here", 15)
+	k.works(1)
+	k.says("Done", 0)
+	k.tt.Key(ui.Cmd, ui.KeyF)
+	k.tt.Type("here")
+	k.rest()
+	if !k.seen("Look here") {
+		t.Fatal("the folded reply did not open at the matched word")
+	}
+}
+
+func TestFindWhileAReplyStreams(t *testing.T) {
+	k := newTalk(t)
+	k.asks("Check this")
+	k.tt.Key(ui.Cmd, ui.KeyF)
+	k.tt.Type("退款")
+	k.says("已**退款**，记录在[这里](https://example.org/退款)。", 0)
+	if !k.shows("1 of 1") {
+		t.Error("Find did not pick up the streamed word")
+	}
+}
+
+// Global search also indexes link destinations. A result there must
+// still take the reader to the reply that contains the link.
+func TestFindOpensASourceOnlySearchResult(t *testing.T) {
+	k := newTalk(t)
+	k.exchange("Where?", "[Guide](https://example.com/reference)")
+	cv := k.app.convs["s1"]
+	item := cv.live.Peek().Items()[1].ID
+	k.exchange("Anything else?", strings.Repeat("More text.\n\n", 48))
+	k.app.search.found.Set(searchFound{text: "reference"})
+	k.app.openFound("s1", item)
+	k.rest()
+	if !k.seen("Guide") || k.app.find.target.Peek().item != "" {
+		t.Fatal("the link destination did not lead back to its reply")
+	}
+}
+
+// Each message, reply and tool line marks its own matches.
 func TestFindMarksTheWords(t *testing.T) {
 	_, cv := sampleConversation(t, nil)
 	rows := streamRows(cv.live.Peek().Items(), cv.live.Peek().Run())
 	hits := findHits(rows, "chat.go")
-	kinds := map[string]timeline.ItemKind{}
+	replies := replyIndex{}
 	texts := map[string]string{}
 	for _, it := range cv.live.Peek().Items() {
-		kinds[it.ID], texts[it.ID] = it.Kind, findText(it)
+		texts[it.ID] = replies.text(it)
 	}
 	ix := indexRows(rows)
 	for at, h := range hits {
-		marks := kinds[h.item] == timeline.ItemUser || kinds[h.item] == timeline.ItemTool
-		if h.marks != marks || (markedRow(ix, hits, at) == "") != marks {
-			t.Errorf("match %d, in a %v, marks %v and its row %q", at, kinds[h.item], h.marks, markedRow(ix, hits, at))
+		if row := markedRow(ix, hits, at); row != "" {
+			t.Errorf("match %d marks its whole row %q", at, row)
 		}
 		now := 0
 		for _, r := range foundRuns(findSpotOf(hits, at, "chat.go"), h.item, "", texts[h.item]) {
@@ -66,9 +185,6 @@ func TestFindMarksTheWords(t *testing.T) {
 		if now != 1 {
 			t.Errorf("match %d is marked as current %d times in %q", at, now, texts[h.item])
 		}
-	}
-	if hits[0].marks == hits[len(hits)-1].marks {
-		t.Errorf("the sample's matches are all of one kind: %+v", hits)
 	}
 }
 

@@ -141,6 +141,8 @@ Feature group: *Sessions and Workspaces*.
 
 Feature group: *Conversation*.
 
+**Find in conversation.** Command+F leaves room above the stream for the field. Mark the words a person sees in replies in the same soft amber as in messages and tool lines, with a darker mark for the current match. Enter and Shift+Enter reveal the next or previous word, opening folded work when necessary. Global search can also find a hidden link destination. If the reply has no visible match, show the result at its row.
+
 **Long drafts.** Grow through eight visible rows. Count soft wraps and wait for the input method to commit. On the ninth row, open the composer to about 60% of the pane below the header, leaving the reply in view. Return to compact at four rows or fewer. The arrows at the top right override either size until another click, a clear or a send. Keep the same text field, selection, undo history and attachments. Leave room for the controls and scroll the text inside the field when space runs out.
 
 - **Rich Turn blocks:** User bubble → collapsible `ThinkingBlock` (`reasoning_delta`) → inline `ToolCallLine`s (with spilled `result:<call_id>` paged viewer `"Read next page"`) → `AssistantMarkdown` (`FinalMessage` replaces streamed draft cleanly). Interruptions show `CutOffReplyNotice` under partial output; asynchronous `time_away` / sub-agent / `continue` injections render as `NoticeCard`; crashes show `RunStatusNotice` (`interrupted_crash`).

@@ -203,7 +203,7 @@ type textRun struct {
 }
 
 // markedRuns cuts text into runs, marking each place that holds one of
-// needles with no regard to case, and places that overlap as one. Lower case
+// needles with no regard to case, skipping overlapping words. Lower case
 // keeps the number of letters, so a place found in the text in lower case is
 // cut from the text by its letters.
 func markedRuns(text string, needles ...string) []textRun {
@@ -230,9 +230,8 @@ func markedRuns(text string, needles ...string) []textRun {
 // textPlace is a place in a text, from one letter up to another.
 type textPlace struct{ from, to int }
 
-// matchPlaces lists the places lower, a text in lower case, holds each of
-// needles, in order: for one needle as strings.Count counts them, and for
-// several with the places that overlap merged into one.
+// matchPlaces uses the same order as MyGo's TextHighlight in replies.
+// Take the first match, longest at the same start, then skip overlaps.
 func matchPlaces(lower []rune, needles []string) []textPlace {
 	var places []textPlace
 	for _, n := range needles {
@@ -240,8 +239,17 @@ func matchPlaces(lower []rune, needles []string) []textPlace {
 			places = appendNeedlePlaces(places, lower, needle)
 		}
 	}
-	slices.SortFunc(places, func(a, b textPlace) int { return cmp.Compare(a.from, b.from) })
-	return mergePlaces(places)
+	slices.SortFunc(places, func(a, b textPlace) int {
+		return cmp.Or(cmp.Compare(a.from, b.from), cmp.Compare(b.to, a.to))
+	})
+	end := 0
+	return slices.DeleteFunc(places, func(p textPlace) bool {
+		if p.from < end {
+			return true
+		}
+		end = p.to
+		return false
+	})
 }
 
 // appendNeedlePlaces appends every non-overlapping occurrence of needle in
@@ -256,17 +264,4 @@ func appendNeedlePlaces(places []textPlace, lower, needle []rune) []textPlace {
 		i += len(needle)
 	}
 	return places
-}
-
-// mergePlaces merges overlapping sorted places in place.
-func mergePlaces(places []textPlace) []textPlace {
-	merged := places[:0]
-	for _, p := range places {
-		if k := len(merged); k > 0 && p.from < merged[k-1].to {
-			merged[k-1].to = max(merged[k-1].to, p.to)
-			continue
-		}
-		merged = append(merged, p)
-	}
-	return merged
 }

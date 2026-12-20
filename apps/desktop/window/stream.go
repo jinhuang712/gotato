@@ -36,11 +36,13 @@ func (a *App) stream(cv *conversation) {
 	index := ui.NewMemoFunc(func() streamIndex {
 		return indexRows(streamRows(cv.shown().Items, cv.state().Run()))
 	}, nil)
+	replies := replyIndex{}
 	hits := ui.NewMemoFunc(func() []findHit {
 		if !a.find.open.Get() {
+			clear(replies)
 			return nil
 		}
-		return findHits(index.Get().rows, a.find.needles()...)
+		return replies.hits(index.Get().rows, findSpot{query: a.find.query.Get(), words: a.find.words.Get()})
 	}, nil)
 	mark := ui.NewMemo(func() string { return markedRow(index.Get(), hits.Get(), a.find.at.Get()) })
 	cv.spot = ui.NewMemo(func() findSpot {
@@ -67,7 +69,8 @@ func (a *App) stream(cv *conversation) {
 	height = cv.list.Size()
 	// [IMPORTANT] a row with no width is sized by its content: the list then shapes the text of a reply on one line and at its widest word, at each frame it streams.
 	cv.list.RowStyle(s.Width(s.Fill))
-	cv.list.Style(s.Grow(1), s.MinHeight(0), s.Padding(streamPad, 0))
+	cv.list.Style(s.Grow(1), s.MinHeight(0), s.Padding(streamPad, 0),
+		s.When(a.find.open.Get, s.Margin(findInset+findHeight, 0, 0, 0)))
 	a.keepPlace(cv)
 	a.stand(cv, index)
 	fadeEdges(cv.list.Element)
@@ -294,6 +297,16 @@ func (a *App) reply(cv *conversation, it *timeline.Item) {
 				cv.state()
 				return !it.Streaming
 			}, &opts)
+			md.HighlightText(&ui.TextHighlight{
+				Terms: func() []string { return cv.spot.Get().needles() },
+				Current: func() int {
+					if spot := cv.spot.Get(); spot.item == it.ID && cv.found.Get().move == a.find.moves.Get() {
+						return spot.nth
+					}
+					return -1
+				},
+				Color: a.look.found, CurrentColor: a.look.foundNow,
+			})
 			md.Style(ui.LiveOpacity(func() float32 {
 				if cutOff() {
 					return alphaMuted

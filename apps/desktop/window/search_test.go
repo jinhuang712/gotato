@@ -186,6 +186,7 @@ func TestMarkedRuns(t *testing.T) {
 		{"refund", "", []textRun{{"refund", false}}},
 		{"The refund of May", "MAY refund", []textRun{{"The ", false}, {"refund", true}, {" of ", false}, {"May", true}}},
 		{"refunded", "fund refund ed", []textRun{{"refund", true}, {"ed", true}}},
+		{"abcde", "a ab bc cde", []textRun{{"ab", true}, {"cde", true}}},
 		{"退款在五月", "五月 退款", []textRun{{"退款", true}, {"在", false}, {"五月", true}}},
 	}
 	for _, c := range cases {

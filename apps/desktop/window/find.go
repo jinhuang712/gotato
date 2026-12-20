@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown/parser"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
@@ -16,8 +18,9 @@ import (
 const (
 	// findWidth is the width of the field's text, and findInset the room
 	// between the field and the corner of the conversation.
-	findWidth = 200
-	findInset = 12
+	findWidth  = 200
+	findInset  = 12
+	findHeight = controlHeight + gapTight
 )
 
 // finder is the find field of the conversation: whether it shows, what it
@@ -54,13 +57,12 @@ func newFinder() finder {
 }
 
 // findHit is one match of the find field: the row of the stream that holds
-// it, the fold that row opens to show it ("" for none), the item, and
-// whether the item marks the match in its own text, as the person's
-// message and a tool call's line do; the row of another is marked whole.
+// it, the fold that row opens to show it ("" for none), and the item.
 type findHit struct {
 	row        int
 	fold, item string
-	marks      bool
+	whole      bool // mark the row when there is no visible word
+	markdown   bool // the renderer reveals the word within the row
 }
 
 // findSpot is what the texts of a conversation mark: the text the find
@@ -80,12 +82,6 @@ func (s findSpot) needles() []string {
 		return contract.SearchWords(s.query)
 	}
 	return []string{s.query}
-}
-
-// needles is what the find field matches now. A binding that calls it
-// follows the field.
-func (f *finder) needles() []string {
-	return findSpot{query: f.query.Get(), words: f.words.Get()}.needles()
 }
 
 // findSpotOf is the spot of the current match at among hits, for query.
@@ -179,10 +175,18 @@ func (a *App) moveFind(step int) {
 	a.find.moves.Set(a.find.moves.Peek() + 1)
 }
 
-// findHits lists every match of needles in the rows, in order: each time
+// replyIndex keeps the visible text of finished replies while Find is open.
+// A keystroke or a streaming update need not parse the whole history again.
+type replyIndex map[string]string
+
+// hits lists every match of the query in the rows, in order: each time
 // the text of a message, a reply or a tool call's line holds one, matched
 // as plain text with no regard to case, as markedRuns marks them.
-func findHits(rows []streamRow, needles ...string) []findHit {
+func (replies replyIndex) hits(rows []streamRow, spot findSpot) []findHit {
+	if spot.query == "" {
+		return nil
+	}
+	needles := spot.needles()
 	var hits []findHit
 	for i, r := range rows {
 		items, fold := r.work, ""
@@ -192,13 +196,28 @@ func findHits(rows []streamRow, needles ...string) []findHit {
 			fold = r.key()
 		}
 		for _, it := range items {
-			marks := it.Kind == timeline.ItemUser || it.Kind == timeline.ItemTool
-			for range matchPlaces([]rune(strings.ToLower(findText(it))), needles) {
-				hits = append(hits, findHit{row: i, fold: fold, item: it.ID, marks: marks})
+			n, hit := spot.matches(it, replies.text(it), needles)
+			hit.row, hit.fold = i, fold
+			for range n {
+				hits = append(hits, hit)
 			}
 		}
 	}
 	return hits
+}
+
+// matches counts visible words and determines how to reveal them. A
+// global result may only match a hidden link destination. In that case
+// keep one stop at the reply instead of counting invisible words.
+func (s findSpot) matches(it *timeline.Item, text string, needles []string) (int, findHit) {
+	n := len(matchPlaces([]rune(strings.ToLower(text)), needles))
+	if n == 0 && s.words && isText(it) {
+		source := strings.ToLower(it.Text)
+		if slices.ContainsFunc(needles, func(word string) bool { return strings.Contains(source, word) }) {
+			return 1, findHit{item: it.ID, whole: true}
+		}
+	}
+	return n, findHit{item: it.ID, whole: it.Kind == timeline.ItemNotice, markdown: isText(it)}
 }
 
 // targetHit is the index of the first of hits in the item of target, when
@@ -210,18 +229,44 @@ func targetHit(hits []findHit, target findTarget, id string) int {
 	return slices.IndexFunc(hits, func(h findHit) bool { return h.item == target.item })
 }
 
-// findText is the text of an item the find field looks in, as the item
+// text is the text of an item the find field looks in, as the item
 // shows it.
-func findText(it *timeline.Item) string {
+func (replies replyIndex) text(it *timeline.Item) string {
 	switch it.Kind {
 	case timeline.ItemUser:
 		return written(it.Text, byLabel(handedOf(it)))
-	case timeline.ItemReply, timeline.ItemNotice:
+	case timeline.ItemReply:
+		if text, ok := replies[it.Text]; ok {
+			return text
+		}
+		text := replyText(it.Text)
+		if !it.Streaming {
+			replies[it.Text] = text
+		}
+		return text
+	case timeline.ItemNotice:
 		return it.Text
 	case timeline.ItemTool:
 		return toolDrawn(it.Tool)
 	}
 	return ""
+}
+
+// replyText indexes the words MyGo draws even for replies outside the
+// virtual list. Keep neighboring paragraphs and table cells separate.
+func replyText(source string) string {
+	doc := parser.Parse(source)
+	var text strings.Builder
+	for i := 1; i < doc.Len(); i++ {
+		switch doc.Block(i).Kind {
+		case parser.Paragraph, parser.Heading, parser.TableCell:
+			text.WriteString(parser.PlainText(doc.Inlines(i)))
+			text.WriteByte('\n')
+		case parser.CodeBlock, parser.HTMLBlock, parser.MathBlock:
+			text.WriteString(doc.Lines(i))
+		}
+	}
+	return text.String()
 }
 
 // toolDrawn is the text a tool call's line draws, which is all the find
@@ -256,7 +301,7 @@ func currentHit(hits []findHit, at int) (findHit, bool) {
 // or for a match its item marks in its text.
 func markedRow(ix streamIndex, hits []findHit, at int) string {
 	hit, ok := currentHit(hits, at)
-	if !ok || hit.marks || hit.row >= len(ix.rows) {
+	if !ok || !hit.whole || hit.row >= len(ix.rows) {
 		return ""
 	}
 	return ix.rows[hit.row].key()
@@ -282,22 +327,40 @@ func (a *App) findFollow(cv *conversation, index *ui.Memo[streamIndex], hits *ui
 		a.find.shown = moves
 		hit, ok := currentHit(hits.Peek(), a.find.at.Peek())
 		if !ok {
+			cv.found.Set(foundRow{move: moves})
 			return
 		}
-		if hit.fold != "" {
-			cv.open.Add(hit.fold)
-		}
-		// The row's exchange is brought into view first, as only what is in
-		// view is made; the row then brings itself.
-		ix := index.Peek()
-		key := ix.rows[hit.row].key()
-		cv.list.ScrollTo(ix.in[hit.row], 0)
-		cv.found.Set(foundRow{key: key, move: moves})
+		cv.revealHit(index.Peek(), hit, moves)
 	})
 }
 
-// foundRow is the row of the match the find field went to, and the move that
-// went there.
+func (cv *conversation) revealHit(ix streamIndex, hit findHit, moves int) {
+	if hit.fold != "" {
+		cv.open.Add(hit.fold)
+	}
+	// Mount the exchange first. Markdown reveals the word itself,
+	// so centering its entire row would scroll straight past it.
+	at := ix.in[hit.row]
+	if hit.markdown {
+		if _, made := cv.stands.made[ix.messages[at]]; !made {
+			cv.list.ScrollTo(at, 0)
+		}
+		// [WORKAROUND] MyGo reveals a changed ordinal only. Release it
+		// between moves, and let folded work open before revealing it.
+		var wait time.Duration
+		if hit.fold != "" {
+			wait = foldTime
+		}
+		ui.OnCleanup(ui.Current().After(wait, func() { cv.found.Set(foundRow{move: moves}) }))
+		return
+	}
+	key := ix.rows[hit.row].key()
+	cv.list.ScrollTo(at, 0)
+	cv.found.Set(foundRow{key: key, move: moves})
+}
+
+// foundRow records the find move. A reply reveals its own match and
+// leaves key empty so the stream does not center the row too.
 type foundRow struct {
 	key  string
 	move int
@@ -313,7 +376,7 @@ var findMarkStyle = s.Of(s.Background(colors.fill2), s.Radius(radiusControl), s.
 // before, and Escape closes it.
 func (a *App) findBar(hits *ui.Memo[[]findHit]) {
 	ui.Show(a.find.open, func() {
-		bar := ui.Row().Key("find").Style(s.Position(s.Absolute), s.Top(findInset), s.Right(findInset), s.Height(controlHeight+gapTight), s.Padding(0, padControl, 0, padControl), s.Gap(gapTight))
+		bar := ui.Row().Key("find").Style(s.Position(s.Absolute), s.Top(findInset), s.Right(findInset), s.Height(findHeight), s.Padding(0, padControl, 0, padControl), s.Gap(gapTight))
 		a.floating(bar, radiusControl)
 		bar.Children(func() {
 			ui.TextInputBase(a.find.query).Placeholder("Find in the conversation").OnTextKey(a.findKey).OnChange(func() {
