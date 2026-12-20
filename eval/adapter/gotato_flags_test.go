@@ -25,10 +25,35 @@ echo "$*" >&2
 echo "model=[$GOTATO_MODEL] prompts=[$GOTATO_PROMPTS]" >&2`)
 }
 
+// runBinary stands in for the current CLI, which prints its top-level help
+// without arguments and accepts trial flags after run.
+func runBinary(t *testing.T) string {
+	t.Helper()
+	return fakeBinary(t, `if [ $# -eq 0 ]; then
+	echo "[$GOTATO_PROMPTS][$GOTATO_SIGN_IN]$(cat | wc -c | tr -d ' ')" >> "$PROBE_LOG"
+	echo "usage: gotato <command>"
+	echo "       gotato run [flags] [prompt words...]"
+	exit 0
+fi
+[ "$1" = run ] || exit 2
+cat "$EVENTS_FIXTURE"
+echo "$*" >&2
+echo "model=[$GOTATO_MODEL] prompts=[$GOTATO_PROMPTS]" >&2`)
+}
+
+func TestGotatoRunsTheRunSubcommand(t *testing.T) {
+	testGotatoFlagInvocation(t, runBinary(t), "run ")
+}
+
 // A gotato-run that takes flags is run with --temporary --json, the model and
 // the effort as flags, and the prompts file as --prompts, and with none of the
 // old variables set.
 func TestGotatoRunsACommandThatTakesFlagsWithFlags(t *testing.T) {
+	testGotatoFlagInvocation(t, flagsBinary(t), "")
+}
+
+func testGotatoFlagInvocation(t *testing.T, binary, prefix string) {
+	t.Helper()
 	t.Setenv("EVENTS_FIXTURE", fixturePath(t, eventsFixture))
 	t.Setenv("PROBE_LOG", filepath.Join(t.TempDir(), "probe.log"))
 	t.Setenv(modelVariable, "")
@@ -36,7 +61,7 @@ func TestGotatoRunsACommandThatTakesFlagsWithFlags(t *testing.T) {
 	out := t.TempDir()
 	job := Job{Prompts: []string{"do it"}, Dir: t.TempDir(), OutDir: out, Model: "p/m", Effort: "low", Limit: time.Minute}
 
-	res, err := (&Gotato{Binary: flagsBinary(t)}).Run(context.Background(), job)
+	res, err := (&Gotato{Binary: binary}).Run(context.Background(), job)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +69,7 @@ func TestGotatoRunsACommandThatTakesFlagsWithFlags(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "--temporary --json --model p/m --effort low --prompts " + filepath.Join(out, promptsFile) + "\nmodel=[] prompts=[]"
+	want := prefix + "--temporary --json --model p/m --effort low --prompts " + filepath.Join(out, promptsFile) + "\nmodel=[] prompts=[]"
 	if got := strings.TrimSpace(string(stderr)); got != want {
 		t.Errorf("the command saw %q, want %q", got, want)
 	}
@@ -63,14 +88,14 @@ func TestGotatoLeavesOutAnEmptyModelAndEffort(t *testing.T) {
 	t.Setenv("PROBE_LOG", filepath.Join(t.TempDir(), "probe.log"))
 	out := t.TempDir()
 	job := Job{Prompts: []string{"x"}, Dir: t.TempDir(), OutDir: out, Limit: time.Minute}
-	if _, err := (&Gotato{Binary: flagsBinary(t)}).Run(context.Background(), job); err != nil {
+	if _, err := (&Gotato{Binary: runBinary(t)}).Run(context.Background(), job); err != nil {
 		t.Fatal(err)
 	}
 	stderr, err := os.ReadFile(filepath.Join(out, stderrFile))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first, _, _ := strings.Cut(string(stderr), "\n"); first != "--temporary --json --prompts "+filepath.Join(out, promptsFile) {
+	if first, _, _ := strings.Cut(string(stderr), "\n"); first != "run --temporary --json --prompts "+filepath.Join(out, promptsFile) {
 		t.Errorf("the command's arguments were %q", first)
 	}
 }
@@ -84,7 +109,7 @@ func TestGotatoProbesOnceWithNothingToDo(t *testing.T) {
 	t.Setenv("PROBE_LOG", log)
 	t.Setenv(promptsVariable, "/should/not/reach/the/probe")
 	t.Setenv(signInVariable, "chatgpt")
-	g := &Gotato{Binary: flagsBinary(t)}
+	g := &Gotato{Binary: runBinary(t)}
 	var wg sync.WaitGroup
 	errs := make(chan error, 4)
 	for range 4 {

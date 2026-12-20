@@ -4,6 +4,8 @@
 
 Gotato Desktop is a Client of the harness, whose architecture is in [docs/harness/specs/ARCHITECTURE.md](../../../docs/harness/specs/ARCHITECTURE.md). `cmd/gotato-desktop` opens the window, which finds the Daemon or starts it, and `cmd/gotato-desktop daemon` runs the harness's Daemon on a desk. The macOS bundle links `gotato` to this same executable. `gotato config` runs without starting the window. It uses the harness Client for providers, models and MCP servers. The window and the command share the preference reader and writer for `~/.gotato/window.json`. They serialize edits across processes, and the window preserves command-line changes when saving unrelated preferences. The next launch uses the saved shortcut map for input, menu accelerators and Settings.
 
+The CLI and the window use `harness/cli.ConnectConfig` to find the same Daemon for this home and executable. `gotato run --desktop` creates or resumes a persistent Session and asks the app to show that ID. MyGo hands a second launch to the existing window for this home and build. The window follows the Session stream. Only the CLI submits the prompt. Conversely a CLI uses the same routes for a Session started by the window.
+
 <a id="desktop-spec-architecture-the-package"></a>
 ## The package
 

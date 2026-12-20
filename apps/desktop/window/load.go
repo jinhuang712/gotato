@@ -43,9 +43,8 @@ func (a *App) reload() {
 				first := !a.loaded.Peek()
 				a.catalog.Set(catalog)
 				a.loaded.Set(true)
-				// A window that starts with nothing connected opens on the Models
-				// page, once.
-				if first && !catalog.KeySet {
+				// [CONTRACT] first-start setup must not cover a requested Session.
+				if first && !catalog.KeySet && a.selected.Peek() == "" {
 					a.openModels()
 				}
 			}

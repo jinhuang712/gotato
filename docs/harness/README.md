@@ -4,7 +4,7 @@
 
 > A general-purpose Go agent harness built as a service cluster: cheap enough to run by the dozen, the same at a desk and in the cloud, with a native desktop client as its first way in.
 
-The harness (`harness/`) is the agent harness inside the [Gotato](../../README.md) monorepo. Inside it, decoupled Go services provide shared sandbox execution, shared MCP servers and resources, and a shared multi-agent orchestration layer over Gotato Runtime. An active Session is a goroutine while it works and a compact record on disk while it waits. The harness carries no window: [Gotato Desktop](../../apps/desktop/README.md) is its first Client, and the headless command `gotato-run` is another.
+The harness (`harness/`) is the agent harness inside the [Gotato](../../README.md) monorepo. Inside it, decoupled Go services provide shared sandbox execution, shared MCP servers and resources, and a shared multi-agent orchestration layer over Gotato Runtime. An active Session is a goroutine while it works and a compact record on disk while it waits. The harness carries no window: [Gotato Desktop](../../apps/desktop/README.md) is its first Client, and the headless command `gotato run` is another.
 
 > [!NOTE]
 > A first cut of the harness lives in its module, and nothing is released yet. The feature tree and open gaps live in `pmo` (`pmo summary --in harness`).
@@ -14,11 +14,32 @@ The harness (`harness/`) is the agent harness inside the [Gotato](../../README.m
 <a id="harness-readme-run"></a>
 ## Run
 
-Save a provider's key as a line in `~/.config/gotato/env`, under the provider's own variable, such as `ANTHROPIC_API_KEY=...` or `DEEPSEEK_API_KEY=...`, or, with a ChatGPT Plus or Pro plan and no key, run `GOTATO_SIGN_IN=chatgpt gotato-run` and open the address it prints. The file is read again for each prompt, so nothing restarts after an edit. `~/.config/gotato/models.json` is optional and names the default model, the models to offer and any provider of your own; [specs/configuration.md](specs/configuration.md) describes all configuration files.
+Build the standalone command from the repository root with `(cd harness && go build -o gotato ./cmd/gotato)`. The Mac app also ships `gotato`, with window preferences and the option to open a Session in Desktop. Both use `harness/cli`. See [Desktop setup](../../apps/desktop/README.md#desktop-readme-run) for the bundled command.
 
 ```sh
-(cd harness && go run ./cmd/gotato-run "your prompt")   # one prompt, the answer as text; --json prints each event
+gotato --help --json
+gotato config providers sign-in chatgpt
+gotato config models list
+gotato run -C . --dry-run -f README.md "Check the examples"
+gotato run -C . --format json "Explain this project"
+gotato session list --dir . --limit 5
+gotato run --continue "Review the tests"
 ```
+
+For a provider that takes a key, use `gotato config providers key set PROVIDER < key.txt` with just the key in the file. See [Configuration](specs/configuration.md) for the underlying files.
+
+### Script a conversation
+
+Use `gotato help run --json` to discover flags and `gotato help session --json` for session operations. Place flags before prompt words. A single `-` or no words reads standard input. `--prompt-file FILE` takes one prompt and `--prompts FILE` takes a JSON array. Both accept `-`. Relative paths use `-C DIR` when supplied. Repeat `-f PATH` to attach files, images or folders by path to the first prompt.
+
+```sh
+result=$(gotato run --format json --title "API review" "Review the public API")
+id=$(printf '%s' "$result" | jq -er '.session_id')
+gotato session events "$id" --after 0 --limit 20
+gotato run --session "$id" --fork --timeout 5m -o review.md "Write the review"
+```
+
+`--format json` emits one object with the session ID, final status, last successful answer and per-run usage. `--json` and `--format jsonl` stream events. `--temporary` keeps the conversation in the process only. A fork copies history and shares the files. A timeout requests a stop and exits 124. Interrupt exits 130. Use `gotato --json-errors run ...` for JSON diagnostics on stderr. When the Daemon reports a failed request, read `code`, `not_run` and `retryable` before deciding whether to try again. A failed command can have started work.
 
 Check the module from the repository root with `scripts/check.sh harness`.
 
@@ -40,7 +61,7 @@ Features and their statuses are tracked in `pmo` (`pmo tree feature --in harness
 ## Architecture
 
 ```text
-clients         native window (cmd/gotato-desktop) · headless runner (harness/cmd/gotato-run) · remote HTTPS
+clients         native window (cmd/gotato-desktop) · headless runner (harness/cmd/gotato) · remote HTTPS
                    │  HTTP/1.1 + JSON + SSE (per-PID Unix socket locally, HTTPS remotely)
 daemon cluster  Session & Orchestration · RCU Registry · MCP Pool · Shared Sandbox · Store · Model
                    │  public API only; boundary_test.go forbids gotato/internal/
@@ -71,3 +92,5 @@ Start with `pmo summary --in harness` (or `pmo dashboard`) to see open checkpoin
 ## License
 
 Gotato is licensed under the [Apache License 2.0](../../LICENSE).
+
+<!-- pmo-doc: 0.2.1 -->

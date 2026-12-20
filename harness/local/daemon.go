@@ -47,8 +47,8 @@ func daemonInstance() string {
 	switch base {
 	case "gotato-desktop":
 		return "desktop"
-	case "gotato-run":
-		return "gotato-run"
+	case "gotato":
+		return "gotato"
 	}
 	return "harness"
 }

@@ -6,15 +6,15 @@ The harness uses the runtime's terms as [../runtime/GLOSSARY.md](../runtime/GLOS
 
 The harness has 18 terms of its own:
 
-- **Daemon**: The process that hosts the Harness's logical services and serves its routes. On a desk it is one background process (`cmd/gotato-desktop daemon`, or `gotato-run daemon` for the headless command) on a per-PID Unix domain socket (`~/.gotato/run/daemon-<pid>.sock`), started by a Client and ended when all leases expire. Two run side by side after an upgrade, or when the window and the headless command are both used.
+- **Daemon**: The process that hosts the Harness's logical services and serves its routes. On a desk it is one background process (`cmd/gotato-desktop daemon`, or `gotato daemon` for the headless command) on a per-PID Unix domain socket (`~/.gotato/run/daemon-<pid>.sock`), started by a Client and ended when all leases expire. The window and the CLI from one bundle use the same Daemon. Different builds can coexist during an upgrade.
   - Not: worker process · background service installed in launchd.
 - **Harness**: The decoupled logical microservice cluster between Client entry points and Gotato Runtime holding tools, sandbox execution, skills, rules, MCP pools, and orchestration.
   - It has no window.
   - In code: the module `harness/`, at the repository root.
   - Not: backend · core.
-- **Headless command**: A CLI Client that runs prompts through the harness with no window and prints the final answer, or its events as JSON lines, for scripts, servers, tests and evaluations.
-  - In code: `harness/cmd/gotato-run/`.
-  - Not: CLI · TUI.
+- **Headless command**: A CLI Client that runs prompts through the harness with no window and prints the final answer, a JSON result or its events as JSON lines, for scripts, servers, tests and evaluations.
+  - In code: `harness/cmd/gotato/`.
+  - The command uses the same `harness/cli` package as the Desktop bundle.
 - **Attachment**: A file, an image or a folder that a person hands over with a message. Its mark in the text, such as `[Image #1]`, names it, and the model opens it by its path.
   - In code: `contract.Attachment`, `contract.AttachmentMark`.
   - Not: upload.
@@ -42,3 +42,5 @@ The harness has 18 terms of its own:
   - Not: cancel · kill.
 - **Baseline**: A product the harness or the app is measured against in `/eval/`, with the number recorded by the evaluation runner.
   - Not: competitor.
+
+<!-- pmo-doc: 0.2.1 -->

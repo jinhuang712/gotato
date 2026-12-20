@@ -152,9 +152,9 @@ func TestBoundaryProblemsChecksForbiddenEdges(t *testing.T) {
 		{"rig_test.go", []string{testkitModule + "/sub"}, 1},
 		{"accounts/setup.go", []string{desktopModule + "/window"}, 1},
 		{"accounts/setup.go", []string{"github.com/egoist/mygo/ui"}, 1},
-		{"cmd/gotato-run/main.go", []string{rootModule + "/core", harnessModule + "/local", harnessModule + "/client"}, 0},
-		{"cmd/gotato-run/main.go", []string{desktopModule + "/window"}, 1},
-		{"cmd/gotato-run/main.go", []string{"github.com/egoist/mygo"}, 1},
+		{"cmd/gotato/main.go", []string{rootModule + "/core", harnessModule + "/local", harnessModule + "/client"}, 0},
+		{"cmd/gotato/main.go", []string{desktopModule + "/window"}, 1},
+		{"cmd/gotato/main.go", []string{"github.com/egoist/mygo"}, 1},
 		{"contract/daemon.go", []string{"time", "encoding/json"}, 0},
 		{"contract/daemon.go", []string{rootModule + "/runtime/record"}, 1},
 		{"contract/daemon.go", []string{harnessModule + "/client"}, 1},
@@ -181,7 +181,7 @@ func TestBoundaryProblemsChecksForbiddenEdges(t *testing.T) {
 			t.Errorf("%s with %v: got %d problems (%v), want %d", tc.rel, tc.imports, len(got), got, tc.want)
 		}
 	}
-	if !slices.Equal(boundaryProblems("cmd/gotato-run/main.go", nil), nil) {
+	if !slices.Equal(boundaryProblems("cmd/gotato/main.go", nil), nil) {
 		t.Error("expected empty problems for empty imports")
 	}
 }
@@ -198,7 +198,7 @@ func TestHarnessTierCarriesNoUI(t *testing.T) {
 		t.Fatalf("go list -deps: %v", err)
 	}
 	deps := strings.Fields(string(out))
-	if !slices.Contains(deps, harnessModule) || !slices.Contains(deps, harnessModule+"/cmd/gotato-run") {
+	if !slices.Contains(deps, harnessModule) || !slices.Contains(deps, harnessModule+"/cmd/gotato") {
 		t.Fatalf("the closure of ./... lacks the package harness or the headless command: %v", deps)
 	}
 	for _, dep := range deps {

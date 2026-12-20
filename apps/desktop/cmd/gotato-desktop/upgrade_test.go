@@ -12,9 +12,9 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/apps/desktop/window"
+	"github.com/jinhuang712/gotato/harness/cli"
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/local"
 )
 
 // besideARun starts a Daemon with a Run whose command waits for the file
@@ -32,8 +32,8 @@ func besideARun(t *testing.T) (older, newer *client.Client, v *redialView, provi
 	provider.command = "echo $$ > " + pidFile + "; until [ -e " + release + " ]; do sleep 0.1; done"
 	ctx := context.Background()
 
-	dirs := local.DirsOf(home)
-	socket, err := client.Start(ctx, bin, dirs.Run, filepath.Join(dirs.Logs, logFile))
+	cfg := cli.ConnectConfig(home, bin)
+	socket, err := client.Start(ctx, bin, cfg.RunDir, cfg.LogFile)
 	if err != nil {
 		t.Fatalf("start the older Daemon: %v", err)
 	}

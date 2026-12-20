@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"context"
@@ -24,6 +24,13 @@ func sessionFor(ctx context.Context, c *client.Client, workspace string, o optio
 		var created contract.SessionInfo
 		created, err = c.NewSession(ctx, contract.NewSession{Workspace: workspace, Model: o.model, Effort: o.effort})
 		return created.ID, 0, err
+	}
+	if o.fork {
+		fork, err := c.Fork(ctx, id, contract.Fork{})
+		if err != nil {
+			return "", 0, err
+		}
+		id = fork.ID
 	}
 	if after, err = lastEventOf(ctx, c, id); err != nil {
 		return "", 0, fmt.Errorf("the conversation %s: %w", id, err)

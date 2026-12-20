@@ -1,13 +1,15 @@
-package main
+package cli
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"sync"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -22,6 +24,7 @@ const abortWait = 10 * time.Second
 // of the Session's past.
 type conversation struct {
 	prompts       []string
+	attachments   []contract.Attachment
 	model, effort string
 	// render writes the Events of the Runs in the form the person asked for.
 	render renderer
@@ -39,12 +42,12 @@ func follow(ctx context.Context, c *client.Client, session string, conv conversa
 	watchCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	p := &printer{
 		render: conv.render, after: conv.after, runs: len(conv.prompts),
-		attached: make(chan struct{}, 1), ended: make(chan core.RunEnded, len(conv.prompts)),
+		watched: make(chan error, 1), attached: make(chan struct{}, 1), ended: make(chan core.RunEnded, len(conv.prompts)),
 	}
-	watched, stopped := make(chan error, 1), make(chan struct{})
+	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
-		watched <- c.Watch(watchCtx, session, client.Watcher{Apply: p.apply, Reset: func() {}, State: p.state})
+		p.watched <- c.Watch(watchCtx, session, client.Watcher{Apply: p.apply, Reset: func() {}, State: p.state})
 	}()
 	// [CONCURRENCY] the watch ends before follow returns, so nothing is written to out after it.
 	defer func() {
@@ -53,13 +56,19 @@ func follow(ctx context.Context, c *client.Client, session string, conv conversa
 	}()
 	select {
 	case <-p.attached:
-	case err := <-watched:
+	case err := <-p.watched:
 		return err
 	case <-ctx.Done():
 		return errInterrupted
 	}
 	for _, text := range conv.prompts {
-		if err := prompt(ctx, c, session, contract.Prompt{Text: text, Model: conv.model, Effort: conv.effort}, p); err != nil {
+		// [CONTRACT] A stopped batch must never submit the next prompt.
+		if ctx.Err() != nil {
+			return errInterrupted
+		}
+		request := contract.Prompt{RequestID: p.expect(), Text: text, Model: conv.model, Effort: conv.effort, Attachments: conv.attachments}
+		conv.attachments = nil
+		if err := prompt(ctx, c, session, request, p); err != nil {
 			return err
 		}
 	}
@@ -74,6 +83,8 @@ func prompt(ctx context.Context, c *client.Client, session string, pr contract.P
 		return err
 	}
 	select {
+	case err := <-p.watched:
+		return err
 	case end := <-p.ended:
 		return p.outcome(end)
 	case <-ctx.Done():
@@ -108,6 +119,8 @@ func interrupt(ctx context.Context, c *client.Client, session string, p *printer
 		return errors.Join(errInterrupted, err)
 	}
 	select {
+	case err := <-p.watched:
+		return errors.Join(errInterrupted, err)
 	case <-p.ended:
 		return errInterrupted
 	case <-wait.Done():
@@ -126,9 +139,32 @@ type printer struct {
 	attached chan struct{}
 	ended    chan core.RunEnded
 
-	mu     sync.Mutex
-	done   bool
-	failed error
+	watched chan error
+	mu      sync.Mutex
+	request string
+	current models.RunID
+	done    bool
+	failed  error
+}
+
+// expect sets the correlation ID before submission, since a short reply
+// may already be streaming by the time the Daemon acknowledges the POST.
+func (p *printer) expect() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.request = rand.Text()
+	return p.request
+}
+
+// belongs runs on the watch goroutine with mu held. Session-level events
+// such as creation and claims have no Run ID and remain in the event log.
+func (p *printer) belongs(e core.Event) bool {
+	if start, ok := e.(core.RunStarted); ok && start.RequestID == p.request && p.request != "" {
+		p.current = start.RunID
+		p.request = ""
+	}
+	id := e.Head().RunID
+	return id == "" || id == p.current
 }
 
 // apply prints one Event, and nothing of the Session's past or after the last
@@ -140,8 +176,13 @@ func (p *printer) apply(e core.Event) {
 	if p.done || (e.Class() == core.EventClassStored && e.Head().Number <= p.after) {
 		return
 	}
+	// [CONCURRENCY] A peer can finish its Run between attachment and submission.
+	if !p.belongs(e) {
+		return
+	}
 	p.failed = errors.Join(p.failed, p.render.render(e))
 	if end, ok := e.(core.RunEnded); ok {
+		p.current = ""
 		p.runs--
 		p.done = p.runs == 0 || end.Status != core.RunStatusCompleted
 		p.ended <- end

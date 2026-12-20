@@ -306,7 +306,7 @@ func (r *planRecord) take(t tokenAnswer, now time.Time) {
 // reads the file again and uses a newer token found there; only when there
 // is none does it clear the tokens, so the provider shows as signed out.
 //
-// [LIMITATION] two processes (the Daemon and gotato-run) that refresh at the same instant can both send the same refresh token; the file holds no lock across processes, and the re-read covers every case but that one.
+// [LIMITATION] two processes (the Daemon and gotato) that refresh at the same instant can both send the same refresh token; the file holds no lock across processes, and the re-read covers every case but that one.
 func (p *plan) fresh(ctx context.Context) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()

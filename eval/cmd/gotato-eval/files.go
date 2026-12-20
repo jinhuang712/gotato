@@ -16,7 +16,7 @@ import (
 
 // headlessCommand is the folder, under the repository, of the harness's
 // headless command; finding it finds the repository.
-const headlessCommand = "harness/cmd/gotato-run"
+const headlessCommand = "harness/cmd/gotato"
 
 // newWorkspace makes a temporary folder holding a copy of the task's files,
 // and returns its path with symbolic links resolved, as the agent sees it.
@@ -97,7 +97,7 @@ func repoRoot() string {
 }
 
 // baseEnv is the setting every trial of a run records: the machine, the
-// commit gotato-run was built from, the variant the run tries and the rates.
+// commit gotato was built from, the variant the run tries and the rates.
 func baseEnv(binary, variant string, rates catalog.Rates) trace.Env {
 	return trace.Env{OS: runtime.GOOS, Arch: runtime.GOARCH, Commit: binaryCommit(binary), Variant: variant, Rates: &rates}
 }

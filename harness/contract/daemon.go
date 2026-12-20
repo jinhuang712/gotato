@@ -217,9 +217,12 @@ type NewSession struct {
 // is "<provider>/<model>"; one with no provider is the model of the first
 // connected provider that has it.
 type Prompt struct {
-	Text   string `json:"text"`
-	Model  string `json:"model,omitempty"`
-	Effort string `json:"effort,omitempty"`
+	// RequestID identifies this submission in run_started on the shared Session
+	// stream. It does not deduplicate repeated submissions.
+	RequestID string `json:"request_id,omitempty"`
+	Text      string `json:"text"`
+	Model     string `json:"model,omitempty"`
+	Effort    string `json:"effort,omitempty"`
 	// Before is the ID of an earlier message that started a Run. The Session
 	// goes back to where it stood before that message, and Text is sent in its
 	// place. What came after it stays in the Record, and the files stay as

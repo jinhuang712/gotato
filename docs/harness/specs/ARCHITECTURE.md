@@ -19,7 +19,7 @@ The table shows the harness as a service and the two places it is meant to run, 
 ## Component map
 
 ```text
-  clients                 cmd/gotato-desktop (window/)     cmd/gotato-run (text, JSONL)  Remote HTTPS clients
+  clients                 cmd/gotato-desktop (window/)     cmd/gotato (text/JSON/JSONL)  Remote HTTPS clients
                                 │                                  │                          │
   transport                     └──────────────────────────────────┴──────────────────────────┘
                                 HTTP/1.1 + JSON + SSE (after_seq) via adapters/http
@@ -37,10 +37,11 @@ The table shows the harness as a service and the two places it is meant to run, 
                           Gotato Runtime (models, core, runtime/{record,store,profile,host}, adapters/http, adapters/mcp)
 ```
 
-`cmd/gotato-desktop` opens the window as a Client that finds the Daemon or starts it, and `cmd/gotato-desktop daemon` runs the Daemon (*A Client derives a Session's state from its stream*). `cmd/gotato-run` is a Client the same way, with `gotato-run daemon` as its Daemon, and with `--temporary` it runs the service in its own process instead. The table lists the packages of the module `harness`, which carries no window, and what each holds; the packages of the window are in [the app's architecture](../../../apps/desktop/specs/ARCHITECTURE.md). `cmd/gotato-run` is built from `harness`, and `cmd/gotato-desktop` from `apps/desktop`.
+`cmd/gotato-desktop` opens the window as a Client that finds the Daemon or starts it, and `cmd/gotato-desktop daemon` runs the Daemon (*A Client derives a Session's state from its stream*). `cmd/gotato` is a Client the same way, with `gotato daemon` as its Daemon, and with `--temporary` it runs the service in its own process instead. The table lists the packages of the module `harness`, which carries no window, and what each holds; the packages of the window are in [the app's architecture](../../../apps/desktop/specs/ARCHITECTURE.md). `cmd/gotato` is built from `harness`, and `cmd/gotato-desktop` from `apps/desktop`.
 
 | Package | Holds |
 |---|---|
+| `harness/cli` | The command dispatcher, input, sessions, settings, and text, JSON and JSONL output. The bundled command and the window use the same Daemon connection settings. Each submitted prompt carries an optional `request_id` echoed by `run_started`. The CLI uses the matching Run ID to separate replies on the shared stream. |
 | `harness/contract` | The names both sides read: tool IDs and arguments, the keys of a tool result's facts, the Agent's semantic state, and the Daemon's routes and JSON |
 | `harness/client` | The Go client of the HTTP and server-sent-event contract: typed calls, a stream that reattaches, and finding or starting the Daemon |
 | `harness/timeline` | The pure fold of a Session's Events into the state a Client shows: the conversation as items, with what each text of a reply is, the Run and its Activity, the semantic state, the queue, the ledger and the Context. It gives facts; how they look, and any guess, is the Client's |
@@ -71,14 +72,14 @@ Two constraints from [DESIGNS.md](../DESIGNS.md) and the layers of the repositor
 - **One door into the runtime:** The harness reaches the runtime through `host.Runner`. A list in the test names the 3 files that may import the runtime's `store`, each with its reason: the one that builds the stores, one that names a type of the Runner's API, and `recover.go`, which ends the Run a stopped Daemon left running.
 - **The harness's own package knows no provider:** the package `harness` imports neither `models/catalog`, `models/provider` nor `harness/accounts`; it asks for models through an interface it declares, and `harness/local` gives it `accounts`.
 - **The Client's side stays apart:** `harness/contract` imports nothing of the repository; `harness/client` and `harness/timeline` import, of the harness, only `contract`; and the window imports, of the harness, only `client`, `contract` and `timeline`. Only `cmd/gotato-desktop` and the tests at the root of `apps/desktop` import the harness's other packages.
-- **The harness tier carries no UI:** A test lists everything the module `harness` depends on, `cmd/gotato-run` included, and fails when the window or the UI toolkit is among it.
+- **The harness tier carries no UI:** A test lists everything the module `harness` depends on, `cmd/gotato` included, and fails when the window or the UI toolkit is among it.
 
 <a id="harness-spec-architecture-ownership"></a>
 ## Ownership split and logical services
 
 | Layer / Service | Location | Owns | Must not own |
 |---|---|---|---|
-| **Entry points** | `cmd/gotato-desktop/`, `harness/cmd/gotato-run/` | Client startup, Daemon self-spawn (`os.Executable()` with `Setsid: true` when no Daemon socket answers), `daemon` mode, the command's flags, text and JSONL output | Business logic, tool loops, state machines |
+| **Entry points** | `cmd/gotato-desktop/`, `harness/cmd/gotato/` | Client startup, Daemon self-spawn (`os.Executable()` with `Setsid: true` when no Daemon socket answers), `daemon` mode, the command's flags, text and JSONL output | Business logic, tool loops, state machines |
 | **Session & Orchestration Service** | `harness/` | `host.Runner` admission, multi-agent `spawn_agent`/`send_message`/`read_agent`, parent/child metadata (`Session.Metadata`), `Notice` completion wakeups, Objective State Machine, the Agent's Semantic State as reported, lease manager | `window/` or MyGo imports; UI layout state; Runtime internal shortcuts |
 | **Service Registry & MCP Pool** | `harness/` | `atomic.Pointer[CatalogSnapshot]`, file watching/diffing, per-Run `Acquire`/`Release`, shared MCP client pool (`adapters/mcp`), Connection Draining on snapshot retirement | Direct UI updates; rewriting an in-flight Run's prefix |
 | **Shared Sandbox / Execution Service** | `harness/` | Shared workspace execution for minimal env tools (`read`, `write`, `edit`, `bash`) and `view`, background tasks, changed-file & read-file ledger | Dedicated `search` tool; per-tool approval prompts |
@@ -92,7 +93,7 @@ The steps describe the Daemon on a desk, the one deployment built so far.
 
 1. **Single-binary self-spawn (`005`):** When the user launches `gotato-desktop`, the UI Client scans `~/.gotato/run/daemon-*.sock` for a healthy Daemon matching its binary version. If none exists, it spawns `os.Executable() daemon` in a detached process session (`Setsid: true`), waits for socket readiness, and connects over Unix domain socket (`0600`).
 2. **Detach and Reattach:** Closing, restarting, or crashing a Client only closes its connection. Active Runs and sub-agents keep executing inside the Daemon and persist every event with monotonic sequence numbers. Reattaching opens an SSE subscription (`after_seq`) and restores streamed + settled state seamlessly.
-3. **Zero-downtime local upgrade:** Upgrading `gotato-desktop` lets the new UI Client spawn a new-version Daemon immediately on a fresh `daemon-<newpid>.sock` serving all new and idle Sessions from shared disk `Store`. The old Daemon is asked nothing: it finishes its Runs and ends with its last lease. The same two Daemons stand side by side when the window and the headless command are both used, and `harness/peers.go` makes them one to a Client:
+3. **Zero-downtime local upgrade:** Upgrading `gotato-desktop` lets the new UI Client spawn a new-version Daemon immediately on a fresh `daemon-<newpid>.sock` serving all new and idle Sessions from shared disk `Store`. The old Daemon is asked nothing: it finishes its Runs and ends with its last lease. The packaged CLI and window share a Daemon. Two Daemons can coexist when clients run different builds, and `harness/peers.go` makes them one to a Client:
    - Each Daemon lists the Sessions it runs in its status, with the title each shows, and asks the others for theirs once a second and before a request that names a Session. That request holds no lease, so two Daemons never keep each other alive.
    - A request for a Session that runs in another Daemon is forwarded to its socket with the header `Gotato-Forwarded`, and one that carries the header is served where it arrives.
    - A Session's stream is read where the Session runs. When that changes, the stream ends with a `reconnect` frame whose `why` is `moved`, and the Client opens it again at once after its last stored Event.
@@ -114,6 +115,6 @@ The steps describe the Daemon on a desk, the one deployment built so far.
 ## Testing architecture
 
 - **Boundary tests (`harness/boundary_test.go`, `boundary_test.go`):** AST-level import checks run under `go test` on every CI run.
-- **Daemon, RCU, and harness tests (the module `harness`: `cmd/gotato-run/*_test.go` and its packages):** Tested against temporary workspace directories, fake/fault models, SSE `after_seq` reconnects, two Daemons side by side, and `SIGKILL` record recovery (`Tier 0` checks).
+- **Daemon, RCU, and harness tests (the module `harness`: `cli/*_test.go` and its packages):** Tested against temporary workspace directories, fake/fault models, SSE `after_seq` reconnects, two Daemons side by side, and `SIGKILL` record recovery (`Tier 0` checks).
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.2.1 -->

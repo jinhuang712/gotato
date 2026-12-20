@@ -22,7 +22,7 @@ type runFlags struct {
 	trials                     int
 	maxCost                    float64
 	tasks, extraTasks, out     string
-	gotatoRun                  string
+	gotato                     string
 	dryRun                     bool
 }
 
@@ -41,7 +41,7 @@ func parseRunFlags(args []string, out io.Writer) (runFlags, error) {
 	fs.StringVar(&f.tasks, "tasks", "", "the folder of tasks (default eval/tasks of the repository)")
 	fs.StringVar(&f.extraTasks, "extra-tasks", "", "a folder of more tasks, in the same form")
 	fs.StringVar(&f.out, "out", "", "the run's folder (default eval/results/<time> of the repository)")
-	fs.StringVar(&f.gotatoRun, "gotato-run", "", "a built gotato-run to use instead of building one")
+	fs.StringVar(&f.gotato, "gotato", "", "path to a built gotato executable")
 	fs.BoolVar(&f.dryRun, "dry-run", false, "print the trials and run none")
 	if err := fs.Parse(args); err != nil {
 		return f, err
@@ -133,16 +133,16 @@ func printTrials(out io.Writer, tasks []task.Task, f runFlags) {
 }
 
 // newRunner makes the run's folder, the gotato adapter, and the record path
-// for shared tasks. It builds gotato-run into the folder unless the flags name one.
+// for shared tasks. It builds gotato into the folder unless the flags name one.
 func (f runFlags) newRunner(ctx context.Context, root string, tasks []task.Task, rates catalog.Rates, out io.Writer) (*runner, error) {
 	dir := orDefault(f.out, filepath.Join(root, "eval", "results", time.Now().Format("20060102-150405")))
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return nil, err
 	}
-	bin := f.gotatoRun
+	bin := f.gotato
 	if bin == "" {
 		if root == "" {
-			return nil, errors.New("not inside the repository, so gotato-run cannot be built; name one with --gotato-run")
+			return nil, errors.New("use --gotato to specify a built executable outside the repository")
 		}
 		var err error
 		if bin, err = adapter.BuildGotato(ctx, filepath.Join(root, "harness"), dir); err != nil {

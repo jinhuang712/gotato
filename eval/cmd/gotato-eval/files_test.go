@@ -1,6 +1,8 @@
 package main
 
 import (
+	"io"
+	"os"
 	"path/filepath"
 	"runtime/debug"
 	"testing"
@@ -42,5 +44,31 @@ func TestBaseEnvRecordsTheVariant(t *testing.T) {
 	env := baseEnv("", "short-prompt", catalog.Rates{Input: 1})
 	if env.Variant != "short-prompt" || env.Rates == nil || env.Commit != "" {
 		t.Errorf("env = %+v", env)
+	}
+}
+
+func TestRepoRootFindsTheCurrentHarnessCommand(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "harness", "cmd", "gotato")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	want, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := filepath.EvalSymlinks(repoRoot()); got != want {
+		t.Errorf("repoRoot = %q, want %q", got, want)
+	}
+}
+
+func TestRunAcceptsGotatoBinary(t *testing.T) {
+	args := []string{"--task", "example", "--model", "p/m", "--max-cost", "1"}
+	if flags, err := parseRunFlags(append(args, "--gotato", "/path/to/binary"), io.Discard); err != nil || flags.gotato != "/path/to/binary" {
+		t.Errorf("--gotato selected %q, %v", flags.gotato, err)
+	}
+	if _, err := parseRunFlags(append(args, "--gotato-run", "/path/to/binary"), io.Discard); err == nil {
+		t.Error("obsolete flag was accepted")
 	}
 }

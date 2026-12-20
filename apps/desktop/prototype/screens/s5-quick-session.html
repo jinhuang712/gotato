@@ -35,7 +35,7 @@
     
   </div>
   <div class="pane">
-    <div class="stream"><div class="column"><div class="user">Show the boundary check that keeps harness/ and cmd/gotato-run/ free of UI imports.</div>
+    <div class="stream"><div class="column"><div class="user">Show the boundary check that keeps harness/ and cmd/gotato/ free of UI imports.</div>
           <div class="thinking"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg> Thought for 2.1s</div>
           <div class="reply">
             <p>The agent's logic lives in <code>harness/</code>. One test walks every Go file of the module and reads its imports, and it fails when a headless package reaches for the window or the UI toolkit:</p>
@@ -47,7 +47,7 @@
     problems = <span class="k">append</span>(problems, rel+<span class="s">" imports "</span>+path)
 }</pre>
             </div>
-            <p>So <code>gotato-run</code> builds and runs with no display, and the check costs nothing at run time.</p>
+            <p>So <code>gotato</code> builds and runs with no display, and the check costs nothing at run time.</p>
           </div></div></div>
     <div class="dock"><div class="column"><div class="composer">
       <textarea rows="1" placeholder="Message" aria-label="Message"></textarea>

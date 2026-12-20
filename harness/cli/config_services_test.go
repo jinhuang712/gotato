@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -124,7 +124,7 @@ func TestServiceConfigRejectsInvalidInputWithoutEchoingIt(t *testing.T) {
 		t.Run(tt.command, func(t *testing.T) {
 			var out bytes.Buffer
 			err := serviceConfig(t.Context(), nil, strings.Fields(tt.command), strings.NewReader(tt.input), &out)
-			if !errors.Is(err, errConfigUsage) || strings.Contains(err.Error(), "fake-secret") || out.Len() != 0 {
+			if !errors.Is(err, ErrUsage) || strings.Contains(err.Error(), "fake-secret") || out.Len() != 0 {
 				t.Errorf("want usage error without input or output, got %v and %q", err, out.String())
 			}
 		})

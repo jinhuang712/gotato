@@ -37,7 +37,7 @@
   <div class="pane">
     <div class="stream" tabindex="0" aria-label="Conversation">
       <div class="column">
-          <div class="user">Show the boundary check that keeps harness/ and cmd/gotato-run/ free of UI imports.</div>
+          <div class="user">Show the boundary check that keeps harness/ and cmd/gotato/ free of UI imports.</div>
           <div class="thinking"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg> Thought for 2.1s</div>
           <div class="reply">
             <p>The agent's logic lives in <code>harness/</code>. One test walks every Go file of the module and reads its imports, and it fails when a headless package reaches for the window or the UI toolkit:</p>
@@ -49,14 +49,14 @@
     problems = <span class="k">append</span>(problems, rel+<span class="s">" imports "</span>+path)
 }</pre>
             </div>
-            <p>So <code>gotato-run</code> builds and runs with no display, and the check costs nothing at run time.</p>
+            <p>So <code>gotato</code> builds and runs with no display, and the check costs nothing at run time.</p>
           </div>
           <div class="user">Does it also catch a test file that imports window?</div>
           <div class="thinking"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg> Thought for 0.8s</div>
           <div class="reply">
             <p>Yes. The walk does not skip <code>_test.go</code> files, <mark>so a test under <code>harness/</code> is held to the same rule.</mark></p>
             <ul>
-              <li><mark>Files under <code>harness/</code> and <code>cmd/gotato-run/</code></mark> may import neither <code>window</code> nor <code>mygo</code>.</li>
+              <li><mark>Files under <code>harness/</code> and <code>cmd/gotato/</code></mark> may import neither <code>window</code> nor <code>mygo</code>.</li>
               <li>Every file of the module is refused an import of the runtime's <code>internal/</code> packages.</li>
             </ul>
             <p>Two directories are left out of the walk, and both are safe to leave<span class="caret" aria-hidden="true"></span></p>

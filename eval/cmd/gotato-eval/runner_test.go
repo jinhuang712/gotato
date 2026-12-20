@@ -268,10 +268,10 @@ func TestNewRunnerDoesNotClaimRecordForExtraTasks(t *testing.T) {
 	privateDir := t.TempDir()
 	sharedTask := stubTask(t, sharedDir, "shared-one")
 	privateTask := stubTask(t, privateDir, "private-one")
-	bin := filepath.Join(t.TempDir(), "fake-gotato-run")
+	bin := filepath.Join(t.TempDir(), "fake-gotato")
 
 	var privateOut bytes.Buffer
-	r, err := runFlags{out: filepath.Join(t.TempDir(), "priv"), gotatoRun: bin}.newRunner(t.Context(), root, []task.Task{privateTask}, catalog.Rates{}, &privateOut)
+	r, err := runFlags{out: filepath.Join(t.TempDir(), "priv"), gotato: bin}.newRunner(t.Context(), root, []task.Task{privateTask}, catalog.Rates{}, &privateOut)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,7 +280,7 @@ func TestNewRunnerDoesNotClaimRecordForExtraTasks(t *testing.T) {
 	}
 
 	var sharedOut bytes.Buffer
-	r2, err := runFlags{out: filepath.Join(t.TempDir(), "pub"), gotatoRun: bin}.newRunner(t.Context(), root, []task.Task{sharedTask}, catalog.Rates{}, &sharedOut)
+	r2, err := runFlags{out: filepath.Join(t.TempDir(), "pub"), gotato: bin}.newRunner(t.Context(), root, []task.Task{sharedTask}, catalog.Rates{}, &sharedOut)
 	if err != nil {
 		t.Fatal(err)
 	}

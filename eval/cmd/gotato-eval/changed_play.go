@@ -20,7 +20,7 @@ type pair struct {
 	sides [2]*runner
 }
 
-// playBoth builds gotato-run on each side, plays each trial of each play on
+// playBoth builds gotato on each side, plays each trial of each play on
 // the base and on the change, starting the two together when the machine
 // and maxCost, which holds for all of them, allow, and prints each play's
 // two runs side by side.
@@ -70,7 +70,7 @@ type runSetting struct {
 	maxCost float64
 }
 
-// buildSides builds gotato-run once for the base and once for the change.
+// buildSides builds gotato once for the base and once for the change.
 func buildSides(ctx context.Context, p changePlan, stamp string) ([2]string, error) {
 	var bins [2]string
 	for i, name := range []string{baseSide, headSide} {
@@ -94,7 +94,7 @@ func newSides(ctx context.Context, p changePlan, pl play, set runSetting, out io
 	var sides [2]*runner
 	for i, name := range []string{baseSide, headSide} {
 		dir := filepath.Join(p.root, "eval", "results", pl.runName(set.stamp, name))
-		f := runFlags{model: pl.model, trials: p.trials, maxCost: set.maxCost, variant: name, out: dir, gotatoRun: set.bins[i]}
+		f := runFlags{model: pl.model, trials: p.trials, maxCost: set.maxCost, variant: name, out: dir, gotato: set.bins[i]}
 		r, err := f.newRunner(ctx, p.root, pl.tasks, rates, out)
 		if err != nil {
 			return sides, err
@@ -104,7 +104,7 @@ func newSides(ctx context.Context, p changePlan, pl play, set runSetting, out io
 	return sides, nil
 }
 
-// buildSide builds gotato-run into dir: the change from the working tree,
+// buildSide builds gotato into dir: the change from the working tree,
 // and the base from a checkout of the fork in dir, removed once built.
 func buildSide(ctx context.Context, p changePlan, name, dir string) (string, error) {
 	if err := os.MkdirAll(dir, dirMode); err != nil {

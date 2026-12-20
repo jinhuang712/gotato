@@ -16,7 +16,7 @@ The harness takes a person's keys, model choices, MCP servers, web search servic
 
 A provider is connected when its key is in `~/.config/gotato/env` or in the process environment under the provider's variable (`ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, `GEMINI_API_KEY`, and so on). `env` is read again for each Run, so adding or changing a key requires no restart.
 
-A person with a ChatGPT Plus or Pro plan and no API key signs in with ChatGPT instead (`chatgpt` provider): tokens live in `~/.config/gotato/chatgpt.json` and refresh when a Run needs them. Cost is tracked at the API's rates for the OpenAI model of the same name so runs remain comparable. The sign-in follows OpenAI's flow for local open-source apps (`GOTATO_SIGN_IN=chatgpt gotato-run` or **Continue with ChatGPT** in Settings); the harness never opens a browser itself and prints or shows the URL to open.
+A person with a ChatGPT Plus or Pro plan and no API key signs in with ChatGPT instead (`chatgpt` provider): tokens live in `~/.config/gotato/chatgpt.json` and refresh when a Run needs them. Cost is tracked at the API's rates for the OpenAI model of the same name so runs remain comparable. The sign-in follows OpenAI's flow for local open-source apps (`gotato config providers sign-in chatgpt` or **Continue with ChatGPT** in Settings); the harness never opens a browser itself and prints or shows the URL to open.
 
 <a id="harness-spec-configuration-models-file"></a>
 ## Models file (`models.json`)

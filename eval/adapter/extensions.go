@@ -1,8 +1,7 @@
 // Package adapter runs an agent on a task's prompts and turns what it printed into
 // a trace. There is one adapter per agent; each runs its agent as a child
 // process in the trial's workspace, so wall time and peak memory are read
-// the same way for every agent. Gotato is the adapter of the harness's
-// headless command, gotato-run.
+// the same way for every agent. Gotato uses the harness through the gotato CLI.
 package adapter
 
 import (

@@ -11,8 +11,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/apps/desktop/window"
+	"github.com/jinhuang712/gotato/harness/cli"
 	"github.com/jinhuang712/gotato/harness/client"
-	"github.com/jinhuang712/gotato/harness/daemon"
 	"github.com/jinhuang712/gotato/harness/local"
 )
 
@@ -23,9 +23,7 @@ const (
 	windowHeight    = 780
 	windowMinWidth  = 640
 	windowMinHeight = 480
-	// logFile is the name of the Daemon's log, and prefsFile that of the
-	// window's preferences in the data folder.
-	logFile   = "daemon.log"
+	// prefsFile holds the window preferences in the data folder.
 	prefsFile = "window.json"
 	// keyFile is the name of the key file in the configuration folder, and
 	// keyDirMode and keyFileMode the modes it and its folder are made with.
@@ -34,14 +32,35 @@ const (
 	keyFileMode = 0o600
 )
 
-// runWindow opens the window on the Daemon, which it finds or starts, and
-// returns when the app quits. The Daemon and its Runs go on.
-func runWindow() error {
+// runWindow opens a window or hands the launch to the existing one. Only
+// a window takes the lock. The Daemon and the CLI run independently.
+func runWindow(session string) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return fmt.Errorf("find the home directory: %w", err)
 	}
 	var win *mygo.Window
+	var app *window.App
+	// [CONCURRENCY] queue window creation before MyGo can queue a second launch.
+	mygo.App.WhenReady(func() {
+		win = newWindow(app)
+		app.Start()
+		if session != "" {
+			win.Update(func() { app.OpenSession(session) })
+		}
+		mygo.App.OnSecondInstance(func(args []string, _ string) {
+			if id := requestedSession(args); id != "" {
+				win.Update(func() { app.OpenSession(id) })
+			}
+			mygo.App.Show()
+			win.Restore()
+			win.Show()
+		})
+	})
+	conn := cli.ConnectConfig(home, "")
+	if !firstWindow(conn) {
+		return nil
+	}
 	cfg := window.Config{
 		Home:       home,
 		Post:       func(fn func()) { win.Update(fn) },
@@ -53,50 +72,44 @@ func runWindow() error {
 		Reveal:     func(path string) { mygo.Shell.ShowItemInFolder(path) },
 		SaveFile:   func(name string, data []byte) { saveFile(win, home, name, data) },
 	}
-	daemon, err := connectWindow(home, "")
+	daemon, err := windowClient(conn)
 	if err != nil {
 		cfg.Problem = "The Daemon did not start: " + err.Error()
 	} else {
 		cfg.Backend = window.NewRemote(daemon)
 	}
-	app := window.New(cfg)
+	app = window.New(cfg)
 	defer app.Close()
-	mygo.App.WhenReady(func() {
-		win = mygo.NewWindow(mygo.WindowOptions{
-			Title: "Gotato", Width: windowWidth, Height: windowHeight,
-			MinWidth: windowMinWidth, MinHeight: windowMinHeight,
-			TitleBarStyle: mygo.TitleBarHiddenInset,
-			Content: ui.View(func() {
-				app.View()
-				mygo.App.SetMenu(mygo.NewMenu(app.MenuBar()))
-			}),
-		})
-		app.Start()
-	})
 	return mygo.App.Run()
+}
+
+func newWindow(app *window.App) *mygo.Window {
+	return mygo.NewWindow(mygo.WindowOptions{
+		Title: "Gotato", Width: windowWidth, Height: windowHeight,
+		MinWidth: windowMinWidth, MinHeight: windowMinHeight,
+		TitleBarStyle: mygo.TitleBarHiddenInset,
+		Content: ui.View(func() {
+			app.View()
+			mygo.App.SetMenu(mygo.NewMenu(app.MenuBar()))
+		}),
+	})
 }
 
 // connect finds the Daemon of this build under a home directory, or starts
 // executable as one. An empty executable is this program.
 func connect(home, executable string) (*client.Client, error) {
-	return client.Connect(context.Background(), connectConfig(home, executable))
+	return client.Connect(context.Background(), cli.ConnectConfig(home, executable))
 }
 
 // connectWindow connects as connect does, with a Client that finds or starts
 // a Daemon again the same way when its Daemon is gone.
 func connectWindow(home, executable string) (*client.Client, error) {
-	cfg := connectConfig(home, executable)
-	cfg.Redial = true
-	return client.Connect(context.Background(), cfg)
+	return windowClient(cli.ConnectConfig(home, executable))
 }
 
-// connectConfig says where the Daemon of this build under a home directory
-// listens and how to start executable as one.
-func connectConfig(home, executable string) client.ConnectConfig {
-	dirs := local.DirsOf(home)
-	return client.ConnectConfig{
-		RunDir: dirs.Run, Version: daemon.ExecutableVersion(), Executable: executable, LogFile: filepath.Join(dirs.Logs, logFile),
-	}
+func windowClient(cfg client.ConnectConfig) (*client.Client, error) {
+	cfg.Redial = true
+	return client.Connect(context.Background(), cfg)
 }
 
 // pickFolder asks the person for a folder with the system's dialog. It

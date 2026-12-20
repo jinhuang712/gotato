@@ -34,7 +34,7 @@ What we stand for:
 
 Gotato lets a Go service run an agent and keep its conversation across restarts. You can use the model layer alone, embed the runtime, or use the harness through a command or a native window. The first desktop release targets a full day of work on macOS, from a first message to reopening the same conversation the next day.
 
-The immediate focus is **missing Desktop interactions**. Find highlights matches inside long replies. Overview shows shared MCP connections and opens their settings. Check each change as it lands and run the broader workflows together in Eval. Give the integrated window a final polish before the macOS release checks.
+The immediate focus is **missing Desktop interactions**. Find highlights matches inside long replies. Overview shows shared MCP connections and opens their settings. The unified Gotato CLI has its own joint checkpoint. The CLI and Desktop must follow and control the same conversation through one harness. Check each change as it lands and run the broader workflows together in Eval. Give the integrated window a final polish before the macOS release checks.
 
 | Area | Work that can proceed now | What the release needs |
 |---|---|---|
@@ -139,7 +139,7 @@ The repository holds nine Go modules, each on the newest stable Go. The first fi
 | `.` | The agent (`core`) and the runtime (`runtime/record`, `runtime/compaction`, `runtime/store`, `runtime/profile`, `runtime/host`) | [docs/runtime/README.md](docs/runtime/README.md) |
 | `adapters/http` | The HTTP and server-sent-event API over the host | [docs/runtime/specs/http.md](docs/runtime/specs/http.md) |
 | `adapters/mcp` | An MCP server's tools as a tool set | [docs/runtime/specs/mcp.md](docs/runtime/specs/mcp.md) |
-| `harness` | The harness, its Daemon and the headless command `gotato-run` | [docs/harness/README.md](docs/harness/README.md) |
+| `harness` | The harness, its Daemon and the headless command `gotato run` | [docs/harness/README.md](docs/harness/README.md) |
 | `apps/desktop` | The desktop app `gotato-desktop` | [apps/desktop/README.md](apps/desktop/README.md) |
 | `bench/refservice` | The reference service the runtime's goals measure | [bench/refservice/README.md](bench/refservice/README.md) |
 | `internal/cmd/gotato` | The maintainers' test CLI, with no contract | [internal/cmd/gotato/README.md](internal/cmd/gotato/README.md) |

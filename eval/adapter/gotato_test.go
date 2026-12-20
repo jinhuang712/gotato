@@ -3,16 +3,17 @@ package adapter
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 )
 
-// fakeBinary writes a shell script that stands in for gotato-run.
+// fakeBinary writes a shell script that stands in for the harness CLI.
 func fakeBinary(t *testing.T, script string) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "gotato-run")
+	path := filepath.Join(t.TempDir(), "gotato")
 	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -92,5 +93,43 @@ func TestGotatoReportsACommandThatCannotStart(t *testing.T) {
 	job := Job{Prompts: []string{"x"}, Dir: t.TempDir(), OutDir: t.TempDir(), Limit: time.Second}
 	if _, err := (&Gotato{Binary: filepath.Join(t.TempDir(), "missing")}).Run(context.Background(), job); err == nil {
 		t.Error("no error for a command that does not exist")
+	}
+}
+
+func TestBuildGotatoPrefersTheCurrentCommandAndBuildsAnOldBase(t *testing.T) {
+	for _, current := range []bool{true, false} {
+		harness := t.TempDir()
+		if err := os.WriteFile(filepath.Join(harness, "go.mod"), []byte("module example.test/harness\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		writeBuildCommand(t, harness, "gotato-run")
+		want := "gotato-run"
+		if current {
+			writeBuildCommand(t, harness, "gotato")
+			want = "gotato"
+		}
+		binary, err := BuildGotato(t.Context(), harness, t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := filepath.Base(binary); got != "gotato" {
+			t.Errorf("built executable %q, want gotato", got)
+		}
+		output, err := exec.CommandContext(t.Context(), binary).CombinedOutput()
+		if err != nil || string(output) != want {
+			t.Errorf("built command prints %q, %v, want %q", output, err, want)
+		}
+	}
+}
+
+func writeBuildCommand(t *testing.T, harness, name string) {
+	t.Helper()
+	dir := filepath.Join(harness, "cmd", name)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	source := `package main; func main() { print("` + name + `") }`
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(source), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }

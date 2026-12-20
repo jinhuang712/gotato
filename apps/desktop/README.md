@@ -35,7 +35,7 @@ Verify the download if desired (`shasum -a 256 -c SHA256SUMS.txt --ignore-missin
 > xattr -dr com.apple.quarantine /Applications/Gotato.app
 > ```
 
-### Configure Desktop from a terminal
+### Use Desktop from a terminal
 
 The Mac app includes `gotato`. Add its command directory to the current shell or invoke the executable by its full path. From a source checkout you can use `(cd apps/desktop && go run ./cmd/gotato-desktop config --help)`.
 
@@ -62,7 +62,23 @@ gotato config mcp list
 
 The provider, model and MCP commands use the local Daemon. A running task keeps the settings it started with. Supply keys on standard input, for example `gotato config providers key set anthropic < "$KEY_FILE"`. The file should contain just the key. Use `gotato config mcp put` with a complete server definition on standard input to add or replace a server. Use `gotato config mcp off NAME` to turn one off while keeping its definition.
 
-Commands write JSON to standard output. `gotato config providers sign-in chatgpt` prints the browser URL in the first JSON line. Leave it running until the next line reports the outcome. Exit status is 0 on success, 2 for invalid command arguments and 1 for other failures. The separate `gotato-run` command runs prompts. The repository’s `internal/cmd/gotato` remains a test tool for maintainers.
+Commands write JSON to standard output. `gotato config providers sign-in chatgpt` prints the browser URL in the first JSON line. Leave it running until the next line reports the outcome. Exit status is 0 on success, 2 for invalid command arguments and 1 for other failures. The repository’s `internal/cmd/gotato` remains a test tool for maintainers.
+
+### Switch between the terminal and the window
+
+```sh
+result=$(gotato run --desktop --format json "Read the project and outline the next change")
+id=$(printf '%s' "$result" | jq -er '.session_id')
+gotato session list --limit 5
+gotato session open "$id"
+gotato run --session "$id" "Continue from the last reply"
+# In another terminal while the run is active
+gotato session message "$id" --kind steer "Focus on the tests"
+```
+
+Choose `id` from the session list or the run result. `--desktop` sends just the session ID to the window. The terminal stays attached while the same Run streams into Desktop. `session open` selects an existing conversation without sending a prompt. During a Run, use `session message` to steer at the next step, follow up at settlement (`--kind follow_up`) or interrupt (`--kind interrupt`). Once idle, use `run --session` to wait for a new answer. Temporary conversations stay in the terminal process.
+
+See the [CLI guide](../../docs/harness/README.md#harness-readme-run) for batch input, attachments, machine-readable command discovery, forks and structured output.
 
 ### Build from source
 

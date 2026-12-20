@@ -154,29 +154,20 @@ func reply(ctx context.Context, t *testing.T, daemon *client.Client, session str
 	return text
 }
 
-// usageLines is how many lines the usage has.
-const usageLines = 3
-
-// The command names are explicit so an unknown argument never opens the window.
-func TestAnUnknownArgumentIsRefused(t *testing.T) {
-	for _, c := range []struct {
-		args []string
-		want command
-		ok   bool
-	}{
-		{nil, commandWindow, true},
-		{[]string{"daemon"}, commandDaemon, true},
-		{[]string{"help"}, commandHelp, true},
-		{[]string{"config", "list"}, commandConfig, true},
-		{[]string{"--daemon"}, "", false},
-		{[]string{"daemon", "--help"}, "", false},
-	} {
-		got, err := commandOf(c.args)
-		if got != c.want || (err == nil) != c.ok {
-			t.Errorf("commandOf(%q) = %q, %v", c.args, got, err)
+// The app exposes the same operations as the standalone command and adds
+// local preferences and the option to reveal a session in its window.
+func TestBundledCommands(t *testing.T) {
+	var out, notes strings.Builder
+	cmd := desktopCommand()
+	if code := cmd.Execute([]string{"--help", "--json"}, nil, &out, &notes); code != 0 {
+		t.Fatal(notes.String())
+	}
+	for _, part := range []string{"gotato run ", "session open", "--desktop", "config get"} {
+		if !strings.Contains(out.String(), part) {
+			t.Errorf("missing %q", part)
 		}
 	}
-	if lines := strings.Split(strings.TrimSuffix(usage, "\n"), "\n"); len(lines) != usageLines {
-		t.Errorf("the usage is %d lines, want %d", len(lines), usageLines)
+	if code := cmd.Execute([]string{"--daemon"}, nil, &out, &notes); code != 2 {
+		t.Errorf("unknown argument: exit %d", code)
 	}
 }

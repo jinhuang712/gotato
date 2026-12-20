@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,11 +13,12 @@ import (
 // do not open a window or need a running service.
 func TestDesktopConfig(t *testing.T) {
 	home := t.TempDir()
+	t.Setenv("HOME", home)
 	run := func(args ...string) string {
 		t.Helper()
-		var out bytes.Buffer
-		if err := runConfig(t.Context(), home, args, strings.NewReader(""), &out); err != nil {
-			t.Fatalf("%v: %v", args, err)
+		var out, notes bytes.Buffer
+		if code := desktopCommand().Execute(append([]string{"config"}, args...), strings.NewReader(""), &out, &notes); code != 0 {
+			t.Fatalf("%v: %s", args, notes.String())
 		}
 		return strings.TrimSpace(out.String())
 	}
@@ -52,14 +52,15 @@ func TestDesktopConfig(t *testing.T) {
 
 func TestConfigRejectsBadEditsTogether(t *testing.T) {
 	home := t.TempDir()
+	t.Setenv("HOME", home)
 	for _, args := range [][]string{
 		{"set", "theme", "dark", "keymap.kind", "CmdOrCtrl+O"},
 		{"set", "theme", "dark", "keymap.new_conversation", "CmdOrCtrl+O"},
 		{"set", "theme", "sepia"}, {"set", "theme"}, {"reset", "seen"},
 	} {
-		var out bytes.Buffer
-		if err := runConfig(t.Context(), home, args, strings.NewReader(""), &out); !errors.Is(err, errConfigUsage) {
-			t.Fatalf("%v: %v", args, err)
+		var out, notes bytes.Buffer
+		if code := desktopCommand().Execute(append([]string{"config"}, args...), strings.NewReader(""), &out, &notes); code != 2 {
+			t.Fatalf("%v: %s", args, notes.String())
 		}
 	}
 	if _, err := os.Stat(filepath.Join(home, ".gotato", "window.json")); !os.IsNotExist(err) {

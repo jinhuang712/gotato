@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"context"
@@ -41,8 +41,14 @@ func runDaemon() error {
 // connect finds the Daemon of this build under a home directory, or starts
 // this program as one, and returns a Client of it.
 func connect(ctx context.Context, home string) (*client.Client, error) {
+	return client.Connect(ctx, ConnectConfig(home, ""))
+}
+
+// ConnectConfig makes CLI and Desktop select the same versioned Daemon.
+// An empty executable starts the current program when necessary.
+func ConnectConfig(home, executable string) client.ConnectConfig {
 	dirs := local.DirsOf(home)
-	return client.Connect(ctx, client.ConnectConfig{
-		RunDir: dirs.Run, Version: daemon.ExecutableVersion(), LogFile: filepath.Join(dirs.Logs, logFile),
-	})
+	return client.ConnectConfig{
+		RunDir: dirs.Run, Version: daemon.ExecutableVersion(), Executable: executable, LogFile: filepath.Join(dirs.Logs, logFile),
+	}
 }

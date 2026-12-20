@@ -139,6 +139,13 @@ func (a *App) focusComposer() {
 	}
 }
 
+// OpenSession brings the Session requested by the CLI into view, even if
+// the window was inspecting Context. Call it on the UI thread.
+func (a *App) OpenSession(id string) {
+	a.contextShown.Set(false)
+	a.open(id)
+}
+
 // open shows the conversation of a Session and follows it.
 func (a *App) open(id string) {
 	a.settingsShown.Set(false)

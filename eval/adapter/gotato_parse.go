@@ -16,7 +16,7 @@ import (
 // can be long.
 const maxLine = 64 << 20
 
-// parseGotatoFile reads the Events gotato-run printed and turns them into a
+// parseGotatoFile reads the Events gotato printed and turns them into a
 // trace.
 func parseGotatoFile(path string) (trace.Trace, error) {
 	events, err := readEvents(path)
@@ -50,7 +50,7 @@ func readEvents(path string) ([]core.Event, error) {
 	return events, nil
 }
 
-// parseGotato turns the Events of the Runs of one Session, as gotato-run
+// parseGotato turns the Events of the Runs of one Session, as gotato
 // prints them, into a trace: a reply's end gives a request with its tokens,
 // the Run it belongs to and the Tool Results that entered before it, and the
 // calls with their arguments; a tool's end and its result give how each call

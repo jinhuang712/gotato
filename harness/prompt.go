@@ -162,7 +162,7 @@ func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt) er
 	if run.facts.forked {
 		update[contract.SessionForked] = ""
 	}
-	request := host.RunRequest{SessionID: id, Agent: run.agent, Prompt: run.prompt.Text, Update: update}
+	request := host.RunRequest{SessionID: id, RequestID: p.RequestID, Agent: run.agent, Prompt: run.prompt.Text, Update: update}
 	if err := h.launch(request, release); err != nil {
 		return err
 	}

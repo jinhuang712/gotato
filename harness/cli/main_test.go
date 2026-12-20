@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -25,7 +25,7 @@ import (
 // otherwise.
 func TestMain(m *testing.M) {
 	if isDaemon(os.Args[1:]) {
-		os.Exit(execute(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+		os.Exit((Command{}).Execute(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 	}
 	os.Exit(m.Run())
 }
@@ -120,7 +120,7 @@ func (r *requests) seen() []string {
 // returns what it printed and said.
 func invoke(ctx context.Context, stdin string, args ...string) (out, notes string, err error) {
 	var o, n bytes.Buffer
-	err = run(ctx, args, strings.NewReader(stdin), &o, &n)
+	err = (Command{}).run(ctx, args, strings.NewReader(stdin), &o, &n)
 	return o.String(), n.String(), err
 }
 
@@ -427,7 +427,7 @@ func TestAWrongUseIsRefusedBeforeAnythingRuns(t *testing.T) {
 			got := &requests{}
 			fakeProvider(t, got.ServeHTTP)
 			_, _, err := invoke(context.Background(), tc.stdin, tc.args...)
-			if !errors.Is(err, errUsage) || exitCode(err) != 2 {
+			if !errors.Is(err, ErrUsage) || exitCode(err) != 2 {
 				t.Errorf("the error is %v with exit code %d, want the usage error and 2", err, exitCode(err))
 			}
 			if n := len(got.seen()); n != 0 {
@@ -442,7 +442,7 @@ func TestPromptsFileLeavesStandardInputAlone(t *testing.T) {
 	fakeProvider(t, pong)
 	prompts := writePrompts(t, "only")
 	var out bytes.Buffer
-	err := run(context.Background(), []string{"--temporary", "--prompts", prompts}, failingReader{}, &out, io.Discard)
+	err := (Command{}).run(context.Background(), []string{"--temporary", "--prompts", prompts}, failingReader{}, &out, io.Discard)
 	if err != nil || out.String() != "pong\n" {
 		t.Errorf("printed %q with error %v", out.String(), err)
 	}
@@ -458,8 +458,8 @@ func (failingReader) Read([]byte) (int, error) { return 0, errors.New("standard 
 // error, with nothing on standard output.
 func TestAWrongUseSaysTheUsageAndExits2(t *testing.T) {
 	var out, notes bytes.Buffer
-	code := execute([]string{"--bogus"}, strings.NewReader(""), &out, &notes)
-	if code != 2 || out.Len() != 0 || !strings.Contains(notes.String(), "usage: gotato-run") {
+	code := (Command{}).Execute([]string{"run", "--bogus"}, strings.NewReader(""), &out, &notes)
+	if code != 2 || out.Len() != 0 || !strings.Contains(notes.String(), "gotato run --help") {
 		t.Errorf("exit %d, printed %q, said %q; want 2, nothing, and the usage", code, out.String(), notes.String())
 	}
 }
@@ -469,8 +469,8 @@ func TestAWrongUseSaysTheUsageAndExits2(t *testing.T) {
 func TestHelpSaysTheUsageAndExits0(t *testing.T) {
 	for _, flag := range []string{"--help", "-h"} {
 		var out, notes bytes.Buffer
-		code := execute([]string{flag}, strings.NewReader(""), &out, &notes)
-		if code != 0 || notes.Len() != 0 || !strings.Contains(out.String(), "usage: gotato-run") {
+		code := (Command{}).Execute([]string{"run", flag}, strings.NewReader(""), &out, &notes)
+		if code != 0 || notes.Len() != 0 || !strings.Contains(out.String(), "usage: gotato run") {
 			t.Errorf("%s: exit %d, printed %q, said %q; want 0, the usage, and nothing", flag, code, out.String(), notes.String())
 		}
 	}
@@ -486,8 +486,8 @@ func TestExitCodes(t *testing.T) {
 		{nil, 0},
 		{errors.New("a Run failed"), 1},
 		{errNoConversation, 1},
-		{errUsage, 2},
-		{errors.Join(errors.New("x"), errUsage), 2},
+		{ErrUsage, 2},
+		{errors.Join(errors.New("x"), ErrUsage), 2},
 		{errInterrupted, 130},
 		{errors.Join(errInterrupted, errors.New("abort failed")), 130},
 	}
@@ -651,7 +651,7 @@ func TestControlCInTextPrintsNoAnswer(t *testing.T) {
 	}
 }
 
-// Headless runs emit a gotato-run-* instance label and uniform UTC timestamps.
+// Headless runs emit a gotato-* instance label and uniform UTC timestamps.
 func TestTemporaryRunUsesGotatoRunInstanceAndUTCTimestamps(t *testing.T) {
 	fakeProvider(t, pong)
 	out, _, err := invoke(context.Background(), "", "--temporary", "--json", "ping")
@@ -670,8 +670,8 @@ func TestTemporaryRunUsesGotatoRunInstanceAndUTCTimestamps(t *testing.T) {
 		if ev["kind"] == string(core.EventKindSessionClaimed) {
 			sawClaim = true
 			inst, _ := ev["instance"].(string)
-			if !strings.HasPrefix(inst, "gotato-run-") {
-				t.Errorf("session_claimed instance = %q, want gotato-run-* prefix", inst)
+			if !strings.HasPrefix(inst, "gotato-") {
+				t.Errorf("session_claimed instance = %q, want gotato-* prefix", inst)
 			}
 		}
 	}
