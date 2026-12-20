@@ -30,7 +30,7 @@ UI and UX
 ├── 💭 5 S5 Quick Session launcher — Lightweight Command-K launcher for an isolated side Session (post-v0.1.0).  [screen-quick-session]
 ├── 🟨 6 S6 Settings and config pages — Two-column Settings replacing sidebar and center pane across Models, MCP servers, Appearance, Keymap, and About.  [screen-settings]
 │   ├── 🟨 6.1 Settings: Models and providers — Providers and models page with catalog discovery, API key/sign-in setup, compaction thresholds, and defaults.  [screen-settings-models]
-│   ├── 🟨 6.2 Settings: MCP servers — Flat two-line server rows with a quiet connection action. A second group shows the estimated token total and offers setup with the Agent.  [screen-settings-mcp]
+│   ├── 🟨 6.2 Settings: MCP servers — Two-line server rows with an always-visible Turn off or Turn on button. The second group shows the context estimate and offers Agent setup.  [screen-settings-mcp]
 │   ├── 🟨 6.3 Settings: Appearance and keymap — Theme, zoom/text controls, and keyboard shortcut reference.  [screen-settings-appearance]
 │   ├── ⬜ 6.4 Settings: Skills (v0.1.+) — Skills settings page deferred post-v0.1.0 with Harness v0.4.+ extension host.  [screen-settings-skills]
 │   ├── 🚫 6.5 Settings: Rules (superseded direction) — Early standalone Rules settings page exploration, superseded when Rules moved into WorkspaceView.  [screen-settings-rules]
@@ -751,9 +751,9 @@ Providers and models page with catalog discovery, API key/sign-in setup, compact
 
 `screen-settings-mcp` · 🟨 building · P1 · part
 
-Flat two-line server rows with a quiet connection action. A second group shows the estimated token total and offers setup with the Agent.
+Two-line server rows with an always-visible Turn off or Turn on button. The second group shows the context estimate and offers Agent setup.
 
-The maintainer reviewed the first three Settings layouts and remixed them on 2026-12-20. Keep server controls in Settings. Remove the nested tool list, individual checkboxes and large empty-state button. Show both counts and use a Connected button. Put the read-only context breakdown on its own page.
+The maintainer reviewed the first three Settings layouts and remixed them on 2026-12-20. Keep server controls in Settings. Remove the nested tool list, individual checkboxes and large empty-state button. Show both counts and the connection state. The maintainer found that the hover-only disconnect action was invisible at rest and asked for a visible button. Put the read-only context breakdown on its own page.
 
 | Study | Verdict |
 | --- | --- |
@@ -768,11 +768,11 @@ The table made the page look out of place beside Models and Appearance. On 2026-
 | --- | --- |
 | A, inline count and switch | The switch can look connected even when the server has failed. |
 | B, provider row | The repeated name tiles add little to a list of custom servers. |
-| C, two lines | Chosen. Put the tool count or connection problem under the name. Keep a single quiet connection action on the right. Put Context usage and Agent setup in the next group. |
+| C, two lines | Chosen. Put the tool count or connection problem under the name. Keep Connected as a status. Show a separate Turn off button on the right at rest and Turn on when off. A failed server keeps Retry beside Turn off. Put Context usage and Agent setup in the next group. |
 
 The prototype opens on C. The two breakdowns sort the estimated size of enabled definitions on connected servers by server or by tool. A conversation may retain a different tool set.
 
-**Proof**: Offscreen on 2026-12-20. TestTheMCPPageSaysHowEachServerStands and TestMCPContextShowsTheSelectedModelsWindowWhenKnown cover the two-line layout and matching totals. TestSnapshotMCPServers captured light and dark windows including 640 by 480. TestThePersonTurnsAnMCPServerOnAndTheAgentCallsItsTool covers a local Daemon and HTTP server with a scripted model.
+**Proof**: Offscreen on 2026-12-20. TestTheMCPButtonTurnsAServerOffAndOn checks the visible button beside Connected without hover, its replacement at the same position, the saved state and the changed estimate. TestThePersonTurnsAnMCPServerOnAndTheAgentCallsItsTool checks the file with a local Daemon and HTTP server. TestSnapshotMCPServers covers both themes including 640 by 480.
 
 **Files** (3):
 

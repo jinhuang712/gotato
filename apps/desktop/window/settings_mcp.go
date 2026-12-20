@@ -118,15 +118,13 @@ func (a *App) changeConnection(ctx context.Context, server contract.MCPServerInf
 }
 
 const (
-	mcpAsk       = "Set up with agent"
-	mcpRowHeight = 58
-	mcpDot       = 6
+	mcpAsk        = "Set up with agent"
+	mcpRowHeight  = 58
+	mcpDot        = 6
+	mcpPowerWidth = 72
 )
 
-var (
-	iconMCPUsage = icon(`<path d="M2.5 2.5v11h11M5.5 7.5v3M9 3.5v7M12.5 6v4.5"/>`)
-	iconPower    = icon(`<path d="M8 2v6M4.4 4.1a5.5 5.5 0 1 0 7.2 0"/>`)
-)
+var iconMCPUsage = icon(`<path d="M2.5 2.5v11h11M5.5 7.5v3M9 3.5v7M12.5 6v4.5"/>`)
 
 // mcpPage groups the connections separately from the actions for the list.
 func (a *App) mcpPage() {
@@ -204,66 +202,50 @@ func mcpSubtitle(server contract.MCPServerInfo) string {
 	}
 }
 
-func mcpControl(server contract.MCPServerInfo) (label, hint string, target contract.MCPState) {
-	switch server.State {
-	case contract.MCPStateConnected:
-		return "Disconnect", "", contract.MCPStateOff
-	case contract.MCPStateFailed:
-		return "Retry", mcpFailure(server), contract.MCPStateConnected
-	case contract.MCPStateIdle:
-		return "Connect", "Not connected", contract.MCPStateConnected
-	default:
-		return "Connect", "", contract.MCPStateConnected
-	}
-}
-
+// mcpConnection keeps power in the same place in every state. Connected
+// is just a status. Starting or retrying an enabled server leaves the file alone.
 func (a *App) mcpConnection(server contract.MCPServerInfo) {
-	action, hint, target := mcpControl(server)
 	pending := func() contract.MCPState { return a.mcp.busy.Get()[server.Name] }
 	busy := func() bool { return pending() != "" }
-	// Idle and failed servers are still enabled. They can be turned off
-	// without having to connect first.
-	if server.State == contract.MCPStateIdle || server.State == contract.MCPStateFailed {
-		a.iconButton("off-"+server.Name, iconPower, "Disable "+server.Name).Disabled(busy).
-			OnClick(func() { a.mcpAction(server, contract.MCPStateOff) })
-	}
-	key := "connect-" + server.Name
-	var button ui.Element
-	if server.State == contract.MCPStateConnected {
-		button = a.mcpConnected(key, busy)
-	} else {
-		button = a.connectButton(key, func() string {
-			switch pending() {
-			case contract.MCPStateOff:
-				return "Turning off…"
-			case contract.MCPStateConnected:
-				return "Connecting…"
-			}
-			return action
+	switch server.State {
+	case contract.MCPStateConnected:
+		ui.Row().Style(s.NoShrink(true), s.Gap(gapTight), s.Align(s.Center), s.Margin(0, gapTight, 0, 0)).Children(func() {
+			ui.Box().Style(s.Width(mcpDot), s.Height(mcpDot), s.Radius(mcpDot/2), s.Background(a.look.ok))
+			a.figures("Connected", a.look.text2)
 		})
+	case contract.MCPStateFailed, contract.MCPStateIdle:
+		a.mcpCheckButton(server, busy)
 	}
-	label := action + " " + server.Name
-	button.Label(label).Tooltip(orDefault(hint, label)).Disabled(busy).OnClick(func() { a.mcpAction(server, target) })
+
+	action, target := "Turn off", contract.MCPStateOff
+	if server.Disabled {
+		action, target = "Turn on", contract.MCPStateConnected
+	}
+	a.connectButton("power-"+server.Name, func() string {
+		if pending() == contract.MCPStateOff {
+			return "Turning off…"
+		}
+		if server.Disabled && busy() {
+			return "Turning on…"
+		}
+		return action
+	}).Label(action+" "+server.Name).Disabled(busy).
+		Style(s.MinWidth(mcpPowerWidth), s.Align(s.Center), s.Justify(s.Center), s.TextColor(a.look.text)).
+		OnClick(func() { a.mcpAction(server, target) })
 }
 
-func (a *App) mcpConnected(key string, busy func() bool) ui.Element {
-	hover := ui.NewSignal(false)
-	return ui.ButtonBase().Key(key).OnHover(hover.Set).Style(s.Height(controlHeight), s.Padding(0, padControl),
-		s.Radius(radiusControl), s.NoShrink(true), ground).Children(func() {
-		ui.Row().Style(s.Gap(gapTight), s.Align(s.Center)).Children(func() {
-			ui.Box().Style(s.Width(mcpDot), s.Height(mcpDot), s.Radius(mcpDot/2), s.Background(a.look.ok), s.When(hover, s.Opacity(0)), s.When(busy, s.Opacity(0)))
-			a.figuresOf(func() string {
-				switch {
-				case busy():
-					return "Disconnecting…"
-				case hover.Get():
-					return "Disconnect"
-				default:
-					return "Connected"
-				}
-			}, a.look.text2).Style(s.FontSize(sizeUI), s.When(hover, s.TextColor(a.look.text)))
-		})
-	})
+func (a *App) mcpCheckButton(server contract.MCPServerInfo, busy func() bool) {
+	action, hint := "Connect", "Not connected"
+	if server.State == contract.MCPStateFailed {
+		action, hint = "Retry", mcpFailure(server)
+	}
+	a.textButtonOf("check-"+server.Name, func() string {
+		if a.mcp.busy.Get()[server.Name] == contract.MCPStateConnected {
+			return "Connecting…"
+		}
+		return action
+	}, nil, nil).Label(action + " " + server.Name).Tooltip(hint).Disabled(busy).
+		OnClick(func() { a.mcpAction(server, contract.MCPStateConnected) })
 }
 
 // askForMCP opens a new conversation whose composer asks the Agent to set up

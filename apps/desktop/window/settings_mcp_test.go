@@ -133,7 +133,7 @@ func mcpRig(t *testing.T, list contract.MCPServerList) *rig {
 // The list never unfolds, and only Settings can change a connection.
 func TestTheMCPPageSaysHowEachServerStands(t *testing.T) {
 	r := mcpRig(t, mcpSample())
-	for _, want := range []string{"github", "2 of 3 tools enabled", "Connected", "notes", "Off", "Connect", "tracker", "Connection failed", "Retry", "Context usage", "≈ 680 tokens", mcpAsk} {
+	for _, want := range []string{"github", "2 of 3 tools enabled", "Connected", "Turn off", "notes", "Off", "Turn on", "tracker", "Connection failed", "Retry", "Context usage", "≈ 680 tokens", mcpAsk} {
 		if !r.tt.HasExactText(want) {
 			t.Errorf("missing %q in %q", want, r.tt.Texts())
 		}
@@ -171,34 +171,34 @@ func TestTheMCPPageSaysWhatIsWrongInTheFile(t *testing.T) {
 // made.
 func TestTheMCPButtonTurnsAServerOffAndOn(t *testing.T) {
 	r := mcpRig(t, mcpSample())
-	if err := r.tt.Hover("Disconnect github"); err != nil {
-		t.Fatal(err)
+	// The action must be visible and clickable before any pointer movement.
+	status, hasStatus := r.tt.Find("Connected")
+	action, hasAction := r.tt.Find("Turn off")
+	if !hasStatus || !hasAction || action.X < status.X+status.W || action.Y >= status.Y+status.H || status.Y >= action.Y+action.H {
+		t.Fatalf("expected Connected beside Turn off at rest: %q", r.tt.Texts())
 	}
-	settle(r.tt)
-	if !r.tt.HasExactText("Disconnect") {
-		t.Fatalf("the connection does not reveal its action: %q", r.tt.Texts())
-	}
-	if err := r.tt.Click("Disconnect github"); err != nil {
+	if err := r.tt.Click("Turn off"); err != nil {
 		t.Fatal(err)
 	}
 	r.until("github is off", func() bool {
 		changes, _ := r.daemon.mcp.sent()
-		return len(changes) == 1 && r.tt.HasExactText("Connect github") && len(r.app.mcp.busy.Peek()) == 0
+		return len(changes) == 1 && r.tt.HasExactText("Turn on github") && r.tt.HasExactText("≈ 0 tokens") && len(r.app.mcp.busy.Peek()) == 0
 	})
-	if err := r.tt.Click("Connect notes"); err != nil {
-		t.Fatal(err)
+	back, ok := r.tt.Find("Turn on")
+	if !ok || back.Center() != action.Center() {
+		t.Fatalf("Turn on did not replace Turn off in place: %v vs %v", back, action)
 	}
-	r.until("notes is on and connected", func() bool {
-		return r.tt.HasExactText("1 tool enabled") && r.tt.HasExactText("Disconnect notes") && len(r.app.mcp.busy.Peek()) == 0
+	r.click("Turn on", func() bool {
+		return r.tt.HasExactText("1 tool enabled") && r.tt.HasExactText("Turn off github") && len(r.app.mcp.busy.Peek()) == 0
 	})
-	if changes, checked := r.daemon.mcp.sent(); !slices.Equal(changes, []string{"github off", "notes on"}) || !slices.Equal(checked, []string{"notes"}) {
+	if changes, checked := r.daemon.mcp.sent(); !slices.Equal(changes, []string{"github off", "github on"}) || !slices.Equal(checked, []string{"github"}) {
 		t.Fatalf("the Daemon was sent the changes %q and the checks %q", changes, checked)
 	}
 
 	r.daemon.mcp.mu.Lock()
 	r.daemon.mcp.refuse = "the file does not parse"
 	r.daemon.mcp.mu.Unlock()
-	if err := r.tt.Click("Disable tracker"); err != nil {
+	if err := r.tt.Click("Turn off tracker"); err != nil {
 		t.Fatal(err)
 	}
 	r.until("the refusal shows", func() bool { return r.shows("The server could not be changed: the file does not parse") })
@@ -316,7 +316,7 @@ func TestMCPIdleServerCanConnectWithoutEditingTheFile(t *testing.T) {
 	list := mcpSample()
 	list.Servers[0].State = contract.MCPStateIdle
 	r := mcpRig(t, list)
-	r.click("Connect github", func() bool { return r.shows("Disconnect github") })
+	r.click("Connect github", func() bool { return r.tt.HasExactText("Connected") && r.shows("Turn off github") })
 	if changes, checks := r.daemon.mcp.sent(); len(changes) != 0 || !slices.Equal(checks, []string{"github"}) {
 		t.Fatalf("idle server changed %q and checked %q", changes, checks)
 	}
@@ -331,8 +331,8 @@ func TestMCPConnectKeepsSavedStateWhenCheckFails(t *testing.T) {
 	f.checkErr = context.DeadlineExceeded
 	f.listErr = context.DeadlineExceeded
 	f.mu.Unlock()
-	r.click("Connect notes", func() bool { return r.shows("Could not load MCP servers") })
-	if !r.shows("Could not connect to notes") || !r.shows("Disable notes") || r.shows("could not be changed") {
+	r.click("Turn on notes", func() bool { return r.shows("Could not load MCP servers") })
+	if !r.shows("Could not connect to notes") || !r.shows("Turn off notes") || r.shows("could not be changed") {
 		t.Fatalf("lost the saved change or connection error: %q", r.tt.Texts())
 	}
 	f.mu.Lock()
