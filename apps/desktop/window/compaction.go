@@ -17,14 +17,15 @@ import (
 func (a *App) compaction(cv *conversation, it *timeline.Item) {
 	text := compactionText(it.Compaction)
 	if it.Text == "" {
-		a.ruleWith(iconCompaction, text)
+		a.compactionMenu(a.ruleWith(iconCompaction, text), cv, it)
 		return
 	}
 	open := func() bool { return cv.open.Has(it.ID) }
 	a.fold(folding{key: it.ID, open: open, cv: cv}, func(*ui.Animated) {
-		ui.ButtonBase().Key("fold-" + it.ID).Label(text).Group().Children(func() {
+		line := ui.ButtonBase().Key("fold-" + it.ID).Label(text).Group().Children(func() {
 			a.ruleWith(iconCompaction, text).Style(s.When(open, s.TextColor(a.look.text2)), s.GroupHover(s.TextColor(a.look.text2)))
 		}).OnClick(func() { cv.toggle(it.ID) })
+		a.compactionMenu(line, cv, it)
 	}, func() { a.recapBlock(cv, it.Text) })
 }
 

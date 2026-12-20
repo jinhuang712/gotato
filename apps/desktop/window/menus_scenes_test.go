@@ -51,7 +51,7 @@ func menuScenes() []menuScene {
 			}
 			settle(r.tt)
 			return r.tt
-		}, []string{"Rename R", "Copy as Markdown M", "Export as Markdown… E", "Open Context O", "Compact now C", "Delete D"}},
+		}, []string{"Rename R", "Fork F", "Copy as Markdown M", "Copy Session ID I", "Export as Markdown… E", "Open Context O", "Compact now C", "Delete D"}},
 		{"more-running", func(t *testing.T) *ui.Tester {
 			r := newRig(t)
 			r.app.cfg.SaveFile = func(string, []byte) {}
@@ -61,7 +61,7 @@ func menuScenes() []menuScene {
 			}
 			settle(r.tt)
 			return r.tt
-		}, []string{"Rename R", "Copy as Markdown M", "Export as Markdown… E", "Open Context O", "Compact now C", "Delete D"}},
+		}, []string{"Rename R", "Fork F", "Copy as Markdown M", "Copy Session ID I", "Export as Markdown… E", "Open Context O", "Compact now C", "Delete D"}},
 		{"conversation-running", func(t *testing.T) *ui.Tester {
 			r := newRig(t)
 			r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
@@ -89,8 +89,15 @@ func menuScenes() []menuScene {
 			return rightClicked(t, newQueue(t, core.MessageSourceSteer).tt, "text of q1")
 		}, []string{"Edit E", "Remove R"}},
 		{"reply", func(t *testing.T) *ui.Tester {
-			return rightClicked(t, sampledRig(t).tt, "The window now only draws. Session state moved to session.go, and chat.go went from 310 lines to 192.")
-		}, []string{"Copy C", "Copy as Markdown M", "Quote in the composer Q"}},
+			r := newRig(t)
+			r.openPriced()
+			return rightClicked(t, r.tt, sampleReplyText)
+		}, []string{"Copy C", "Copy as Markdown M", "Quote in the composer Q", "Open usage in Context O"}},
+		{"compaction", func(t *testing.T) *ui.Tester {
+			r := newRig(t)
+			merge := r.openMergedRecap()
+			return rightClicked(t, r.tt, compactionText(merge.Compaction))
+		}, []string{"Open in Context O", "Copy recap C"}},
 		{"tool", func(t *testing.T) *ui.Tester {
 			r := sampledRig(t)
 			if err := r.tt.Click("Worked"); err != nil {
@@ -98,7 +105,10 @@ func menuScenes() []menuScene {
 			}
 			r.tt.Advance(snapSettle)
 			return rightClicked(t, r.tt, sampleCommand)
-		}, []string{"Copy command C", "Copy output U"}},
+		}, []string{"Expand E", "Copy command C", "Copy input I", "Copy output U"}},
+		{"progress", func(t *testing.T) *ui.Tester {
+			return rightClicked(t, sampledRig(t).tt, "Progress card")
+		}, []string{"Copy checklist C", "Small S", "Large L", "Move to the sidebar V"}},
 		{"card", func(t *testing.T) *ui.Tester {
 			return rightClicked(t, newCardRig(t).tt, "Context card")
 		}, []string{"Small S", "Medium M", "Large L", "Move over the composer V"}},

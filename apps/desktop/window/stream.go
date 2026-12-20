@@ -275,7 +275,7 @@ type replyLook struct {
 // grow, as the toolkit lays a table out again only as a new view.
 func (a *App) reply(cv *conversation, it *timeline.Item) {
 	col := ui.Column().Style(s.Gap(gapLoose)).Selectable()
-	a.replyMenu(col, it)
+	a.replyMenu(col, cv, it)
 	cutOff := func() bool {
 		cv.state()
 		return it.CutOff

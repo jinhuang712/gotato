@@ -12,12 +12,12 @@ UI and UX
 ├── ✅ 2 S2 Conversation shell — Centered reading column with streaming Markdown, the model's thoughts and tool calls as lines of work, selection/copy, Outline, and floating Composer.  [screen-conversation]
 │   ├── ✅ 2.1 ComposerInput — IME-safe composer with an expandable draft, attachments, model and effort selectors, and Run controls.  [part-composer]
 │   ├── 🟨 2.2 Stream notices — Inline thinking lines, cut-off reply notices, asynchronous pills, compaction dividers, and terminal run notices.  [part-stream-notices]
-│   ├── 🟨 2.3 Right-click menus — Context menus with single-key shortcuts across rows, messages, queues, tool calls, cards, and settings.  [menu-context-menus]
-│   ├── ✅ 2.4 Inline popovers — Inline popovers for models, efforts, send mode, folder/workspace place picker, and card details.  [menu-popovers]
+│   ├── 🟨 2.3 Right-click menus — Single-key actions on rows, messages, tool calls, queues, compactions, cards and settings. Replies open Usage. Compactions link to their token counts.  [menu-context-menus]
+│   ├── ✅ 2.4 Inline popovers — Inline popovers for the conversation header, models, efforts, send mode, folder and workspace picker, and card details.  [menu-popovers]
 │   └── 🟨 2.5 OS menu bar — Native macOS menu bar actions including View zoom and conversation navigation.  [menu-os-menu-bar]
 ├── 🟨 3 S3 Active Run and queues — In-flight Run view with pulsing tool call lines, ProgressCard, QueueBar, and live interruption controls.  [screen-active-run]
-│   ├── 🟨 3.1 ToolCallLine and output drawer — Compact icon-led tool call row unfolding into full output or spilled result page reader.  [part-tool-call-card]
-│   ├── 🟨 3.2 ProgressCard — Agent-reported checklist floating above Composer or docked inside the Overview sidebar.  [part-progress-view]
+│   ├── 🟨 3.1 ToolCallLine and output drawer — Tool calls unfold to show their output. Their menu toggles the fold and copies input and available output. The viewer for the rest of a long result follows v0.1.0.  [part-tool-call-card]
+│   ├── 🟨 3.2 ProgressCard — A progress checklist over the composer or in Overview. The menu copies every step as Markdown.  [part-progress-view]
 │   ├── 🟨 3.3 QueueBar, RunControls and SendModeMenu — Stop stays on the right while a task runs. A draft adds Next step and its send menu on the left.  [part-queue-and-send-menu]
 │   ├── 🟨 3.4 State: Live activity — State machine for streaming text, reasoning, and active tool call indicators.  [state-live-activity]
 │   ├── 🟨 3.5 State: Steer and FollowUp queues — State machine for bounded Steer (0-8) and FollowUp (0-4) queues and drop reasons.  [state-queues]
@@ -236,7 +236,9 @@ Implemented in `apps/desktop/window/{icons,compact_size,dock,signin,stream,queue
 
 `menu-context-menus` · 🟨 building · P1 · menu
 
-Context menus with single-key shortcuts across rows, messages, queues, tool calls, cards, and settings.
+Single-key actions on rows, messages, tool calls, queues, compactions, cards and settings. Replies open Usage. Compactions link to their token counts.
+
+**Proof**: Offscreen on 2026-12-20. TestEveryMenuHasOneLetterForEachEntry, TestToolMenuFoldsAndCopiesInput, TestProgressMenuCopiesChecklist, TestReplyMenuOpensUsage and TestCompactionMenuCopiesAndRevealsMerge passed. Remaining destinations are tracked separately.
 
 **Files** (1):
 
@@ -265,9 +267,9 @@ Context menus with single-key shortcuts across rows, messages, queues, tool call
 
 `menu-popovers` · ✅ verified · P1 · menu
 
-Inline popovers for models, efforts, send mode, folder/workspace place picker, and card details.
+Inline popovers for the conversation header, models, efforts, send mode, folder and workspace picker, and card details.
 
-**Proof**: 2026-12-20, offscreen. TestTheEffortMenuTakesTheKeys, TestTheModelPanelTakesTheKeys, TestNextStepAndItsMenu, TestThePickerTakesTheKeys and TestContextCardDetails passed with the race detector in three runs.
+**Proof**: 2026-12-20, offscreen. TestTheEffortMenuTakesTheKeys, TestTheModelPanelTakesTheKeys, TestNextStepAndItsMenu, TestThePickerTakesTheKeys and TestContextCardDetails passed with the race detector in three runs. TestHeaderForkAndSessionID and TestHeaderWhileRunningStillCopiesID passed offscreen on 2026-12-20.
 
 **Files** (1):
 
@@ -364,7 +366,7 @@ In-flight Run view with pulsing tool call lines, ProgressCard, QueueBar, and liv
 
 `part-tool-call-card` · 🟨 building · P1 · part
 
-Compact icon-led tool call row unfolding into full output or spilled result page reader.
+Tool calls unfold to show their output. Their menu toggles the fold and copies input and available output. The viewer for the rest of a long result follows v0.1.0.
 
 **Files** (1):
 
@@ -388,7 +390,7 @@ Compact icon-led tool call row unfolding into full output or spilled result page
 
 `part-progress-view` · 🟨 building · P1 · part
 
-Agent-reported checklist floating above Composer or docked inside the Overview sidebar.
+A progress checklist over the composer or in Overview. The menu copies every step as Markdown.
 
 **Files** (1):
 

@@ -242,7 +242,9 @@ func (a *App) contextJSON(cv *conversation) string {
 	if speed, ok := timeline.AverageSpeed(requests); ok {
 		r.AverageSpeedTPS = &speed
 	}
-	r.Compactions = compactionsOf(state)
+	for _, it := range compactionItems(state) {
+		r.Compactions = append(r.Compactions, *it.Compaction)
+	}
 	raw, err := json.MarshalIndent(r, "", "  ")
 	if err != nil {
 		return err.Error()
@@ -250,13 +252,12 @@ func (a *App) contextJSON(cv *conversation) string {
 	return string(raw)
 }
 
-// compactionsOf lists what each compaction of a conversation's state
-// replaced.
-func compactionsOf(state *timeline.State) []core.Compaction {
-	var out []core.Compaction
+// compactionItems keeps the timeline IDs that link dividers to their rows.
+func compactionItems(state *timeline.State) []*timeline.Item {
+	var out []*timeline.Item
 	for _, it := range state.Items() {
 		if it.Kind == timeline.ItemCompaction && it.Compaction != nil {
-			out = append(out, *it.Compaction)
+			out = append(out, it)
 		}
 	}
 	return out

@@ -255,7 +255,7 @@ The bar below is the one of macOS. On Windows and Linux the menus sit in the win
 3. **`+` in the Composer:** opens the system's file dialog, with no menu between. A folder is dropped or pasted, and an image pasted with `⌘V`. Insert Workspace File (`@` fuzzy search) is not built.
 4. **Details of the Context:** A click on the `ContextCard` opens the tokens of the window, the 5-part bar with one row per part, then `Open Context` and, while no Run goes, `Compact now`.
 5. **`SendModeMenu` (active Run split button):** `Send at the next step ↩` (a `Steer`) · `Send when the task ends ⌘↩` (a `FollowUp`) · `Interrupt and send ⌥.`.
-6. **`SessionHeader ⋯` menu:** Context Profile (`⇧⌘I`) · Fork Session · Export Transcript · Compact Now · Reveal Session Record File · Copy Session ID.
+6. **`SessionHeader ⋯` menu:** Rename · Fork · Copy as Markdown · Copy Session ID · Export as Markdown… (when a save dialog is available) · Open Context · Compact now · Delete. Fork copies the entire Session. Fork, Compact now and Delete are disabled while either the list or the conversation reports a Run. Revealing the stored Session still needs a location the Client can open.
 
 <a id="desktop-spec-uiux-right-click-context"></a>
 ### Right-Click Context Menus (9 Surfaces)
@@ -265,12 +265,12 @@ The bar below is the one of macOS. On Windows and Linux the menus sit in the win
 | A folder's header (Left) | New conversation here · Copy path · Reveal in Finder |
 | A Workspace's header (Left) | New conversation here · Open · Rename · *(separator)* · Delete, which opens the `WorkspaceView` at its second step |
 | **1. `SessionRow` (Left)** | Rename · Pin or Unpin · Fork · Copy Session ID · *(separator)* · Delete; Fork and Delete are off while it runs, and Delete ends the pin |
-| **2. `UserBubble`** | Copy · *(separator)* · Edit · Rewind to here · Fork from here, as its `MessageBar` has them |
-| **3. `AssistantMarkdown`** | Copy Selection · Copy Message as Markdown · Quote into Composer · Open Usage in Context Profile *(Inside code fence adds: Copy Code Block)* |
-| **4. `ToolCallLine`** | Expand / Collapse · Copy Tool Input Args · Copy Output / Error · Open Spilled `result:<call_id>` Viewer (when spilled) · Reveal File in Finder (if file tool) |
+| **2. `UserBubble`** | Copy · *(separator)* · Edit · Rewind to here · Fork from here. Edit and Rewind are disabled while the Session runs. Fork from here remains available |
+| **3. `AssistantMarkdown`** | Copy (selection or whole reply) · Copy as Markdown · Quote in the composer · Open usage in Context (the conversation’s usage table, once it has a request). Code blocks have their own copy button. |
+| **4. `ToolCallLine`** | Expand or Collapse · Copy command or Copy path · Copy input (original arguments) · Copy output (including errors) · Open an image or Reveal in Finder for a file. Only available actions appear. A long result copies the portion shown. Its full viewer follows v0.1.0. |
 | **5. `QueueBar` line** | Edit · Remove (until the Run takes it) |
-| **6. `CompactionDivider`** | Open in `Context Profile` · View Covered Message Range · Copy Recap |
-| **7. `ProgressCard`** | What every card has (9) · Copy Summary Checklist · Jump to Active Sub-agent |
+| **6. `CompactionDivider`** | Open in Context (the matching row in the current history) · Copy recap (when present, even while folded). Selecting the covered message range still needs a way to locate both ends. |
+| **7. `ProgressCard`** | Copy checklist (all steps in Markdown, including those outside the card) · Size and placement as in 9. Jump to the active sub-agent follows sub-agent support. |
 | **8. `ComposerInput`** | The system's own menu of a text field: Cut · Copy · Paste, which takes files and images too (`F1.3.3`) |
 | **9. `OverviewSidebar`** | **A card:** Small, Medium (in the sidebar), Large · Move over the composer / Move to the sidebar · **Files / Changed:** Copy Path, View Diff, Reveal in Finder, Quote into Composer · **Extensions:** Copy name · **Sources:** Open in browser, Copy address; for a search, Copy · **MCP servers:** Open MCP settings · **Sub-agents:** Open Session, Interrupt, Stop · **Background tasks:** Open log, Copy command, Stop, then what the card has |
 

@@ -37,16 +37,17 @@ func (a *App) conversationRow(it sideItem, tick *ui.Signal[int]) {
 func (a *App) rowMenu(row ui.Element, id string) {
 	c := ui.Current()
 	a.contextMenu(row, func(m *letterMenu) {
+		running := a.menuRunning(id)
 		m.Item("Rename", ui.KeyR).OnClick(func() { a.startRename(id, false) })
 		if a.isPinned(id) {
 			m.Item("Unpin", ui.KeyU).OnClick(func() { a.setPin(id, false) })
 		} else {
 			m.Item("Pin", ui.KeyP).OnClick(func() { a.setPin(id, true) })
 		}
-		m.Item("Fork", ui.KeyF).Disabled(a.listedRunning(id)).OnClick(func() { a.forkWhole(id) })
+		m.Item("Fork", ui.KeyF).DisabledWhen(running).OnClick(func() { a.forkWhole(id) })
 		m.Item("Copy Session ID", ui.KeyC).OnClick(func() { c.WriteClipboard(id) })
 		m.Separator()
-		m.Item("Delete", ui.KeyD).Disabled(a.listedRunning(id)).OnClick(func() { a.remove(id) })
+		m.Item("Delete", ui.KeyD).DisabledWhen(running).OnClick(func() { a.remove(id) })
 	})
 }
 

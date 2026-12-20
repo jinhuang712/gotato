@@ -1,6 +1,7 @@
 package window
 
 import (
+	"slices"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -36,11 +37,16 @@ const (
 // button's end, under it.
 func (a *App) headerMenu(cv *conversation) {
 	more := a.buttonMenu(a.moreOpen, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(m *letterMenu) {
+		running := a.menuRunning(cv.id)
 		m.Item("Rename", ui.KeyR).OnClick(func() { a.startRename(cv.id, true) })
+		m.Item("Fork", ui.KeyF).DisabledWhen(running).OnClick(func() { a.forkWhole(cv.id) })
 		m.Separator()
 		a.shareItems(m, cv)
 		m.Separator()
-		a.keepItems(m, cv)
+		m.Item("Open Context", ui.KeyO).OnClick(func() { a.openContextAt("") })
+		m.Item("Compact now", ui.KeyC).DisabledWhen(running).OnClick(func() { a.compact(cv) })
+		m.Separator()
+		m.Item("Delete", ui.KeyD).DisabledWhen(running).OnClick(func() { a.remove(cv.id) })
 	})
 	a.iconButtonIn(more.Key("conversation-menu"), iconMore, "More", controlHeight, iconSize).Style(s.Dynamic(func() s.Attr {
 		if a.moreOpen.Get() {
@@ -50,32 +56,27 @@ func (a *App) headerMenu(cv *conversation) {
 	}))
 }
 
+// menuRunning reads both sources because the list and the first events
+// of a Run can reach the window in either order.
+func (a *App) menuRunning(id string) func() bool {
+	return ui.NewMemo(func() bool {
+		cv := a.convs[id]
+		return a.listedRunning(id) || cv != nil && cv.state().Run().Running
+	}).Get
+}
+
 // shareItems are the items of the header's menu that take the
-// conversation out of the window: Copy as Markdown, and Export when the
-// window can save a file.
+// conversation out of the window: copy Markdown or the Session ID, and
+// export when the window can save a file.
 func (a *App) shareItems(m *letterMenu, cv *conversation) {
 	c := ui.Current()
 	m.Item("Copy as Markdown", ui.KeyM).OnClick(func() {
 		c.WriteClipboard(conversationMarkdown(ui.Untrack(cv.shown).Items))
 	})
+	m.Item("Copy Session ID", ui.KeyI).OnClick(func() { c.WriteClipboard(cv.id) })
 	if a.cfg.SaveFile != nil {
 		m.Item("Export as Markdown…", ui.KeyE).OnClick(func() { a.export(cv) })
 	}
-}
-
-// keepItems are the items of the header's menu that look after the
-// conversation: Open Context, Compact now, and Delete, the last two not
-// while a Run goes as the menu opens.
-func (a *App) keepItems(m *letterMenu, cv *conversation) {
-	running := cv.live.Peek().Run().Running
-	m.Item("Open Context", ui.KeyO).OnClick(func() {
-		if !a.showsContext() {
-			a.ToggleContext()
-		}
-	})
-	m.Item("Compact now", ui.KeyC).Disabled(running).OnClick(func() { a.compact(cv) })
-	m.Separator()
-	m.Item("Delete", ui.KeyD).Disabled(running).OnClick(func() { a.remove(cv.id) })
 }
 
 // export hands the conversation's Markdown to the save dialog, off the UI
@@ -106,17 +107,16 @@ func (a *App) userMenu(message ui.Element, cv *conversation, it *timeline.Item) 
 			return
 		}
 		m.Separator()
-		m.Item("Edit", ui.KeyE).Disabled(a.running()).OnClick(func() { a.editMessage(it) })
-		m.Item("Rewind to here", ui.KeyR).Disabled(a.running()).OnClick(func() { a.rewindTo(it) })
+		running := a.menuRunning(cv.id)
+		m.Item("Edit", ui.KeyE).DisabledWhen(running).OnClick(func() { a.editMessage(it) })
+		m.Item("Rewind to here", ui.KeyR).DisabledWhen(running).OnClick(func() { a.rewindTo(it) })
 		m.Item("Fork from here", ui.KeyF).OnClick(func() { a.forkFrom(cv, it) })
 	})
 }
 
-// replyMenu gives a reply its menu: Copy the text it shows, or the part of
-// it selected as the menu opens; Copy as Markdown; and Quote in the
-// composer, which puts the part selected, or the whole reply, as a quote at
-// the start of the draft.
-func (a *App) replyMenu(md ui.Element, it *timeline.Item) {
+// replyMenu copies or quotes the selection or reply, and opens the
+// conversation's usage table once it has a request.
+func (a *App) replyMenu(md ui.Element, cv *conversation, it *timeline.Item) {
 	c := ui.Current()
 	a.contextMenu(md, func(m *letterMenu) {
 		selected := selectedText(md.SelectedTexts())
@@ -124,6 +124,22 @@ func (a *App) replyMenu(md ui.Element, it *timeline.Item) {
 		m.Item("Copy as Markdown", ui.KeyM).OnClick(func() { c.WriteClipboard(it.Text) })
 		m.Separator()
 		m.Item("Quote in the composer", ui.KeyQ).OnClick(func() { a.quote(orDefault(selected, it.Text)) })
+		if len(cv.live.Peek().Requests()) > 0 {
+			m.Item("Open usage in Context", ui.KeyO).OnClick(func() { a.openContextAt(usageTarget) })
+		}
+	})
+}
+
+func (a *App) compactionMenu(line ui.Element, cv *conversation, it *timeline.Item) {
+	c := ui.Current()
+	a.contextMenu(line, func(m *letterMenu) {
+		// [CONTRACT] An earlier version can include a compaction absent from the current Context.
+		if it.Compaction != nil && slices.Contains(cv.live.Peek().Items(), it) {
+			m.Item("Open in Context", ui.KeyO).OnClick(func() { a.openContextAt(it.ID) })
+		}
+		if it.Text != "" {
+			m.Item("Copy recap", ui.KeyC).OnClick(func() { c.WriteClipboard(it.Text) })
+		}
 	})
 }
 
@@ -151,16 +167,22 @@ func selectedText(parts []ui.SelectedText) string {
 	return strings.TrimSpace(strings.Join(lines, "\n"))
 }
 
-// toolMenu gives a tool call's line its menu: copy its command or its
-// path, its output when it has one as the menu opens, and open the file it
-// names as a click on the path does. A line with none of them then shows no
-// menu, as a menu with no entry does not show.
-func (a *App) toolMenu(line ui.Element, cv *conversation, it *timeline.Item) {
+// toolMenu uses the same fold as the line itself, including the verbose
+// default. Copy input keeps the original arguments, not the line's summary.
+func (a *App) toolMenu(line ui.Element, cv *conversation, it *timeline.Item, open func() bool) {
 	c := ui.Current()
 	a.contextMenu(line, func(m *letterMenu) {
+		action := "Expand"
+		if open() {
+			action = "Collapse"
+		}
+		m.Item(action, ui.KeyE).OnClick(func() { cv.toggle(it.ID) })
 		what, text := toolCopy(it.Tool)
 		if what != "" {
 			m.Item(what, ui.KeyC).OnClick(func() { c.WriteClipboard(text) })
+		}
+		if args := it.Tool.Args; len(args) > 0 {
+			m.Item("Copy input", ui.KeyI).OnClick(func() { c.WriteClipboard(string(args)) })
 		}
 		if output := toolOutput(it); output != "" {
 			m.Item("Copy output", ui.KeyU).OnClick(func() { c.WriteClipboard(output) })

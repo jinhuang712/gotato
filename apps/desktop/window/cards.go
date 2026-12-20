@@ -396,6 +396,12 @@ func (a *App) cardButton(card ui.Reader[CardPref]) {
 // are off while it stands as one line for want of room, and the way to the
 // other place.
 func (a *App) cardMenu(m *letterMenu, card CardPref) {
+	if card.Name == cardProgress {
+		c := ui.Current()
+		steps := a.semantic().Steps
+		m.Item("Copy checklist", ui.KeyC).OnClick(func() { c.WriteClipboard(progressMarkdown(steps)) })
+		m.Separator()
+	}
 	for _, size := range cardSizes[card.Place] {
 		m.Item(sizeNames[size], sizeKeys[size]).Radio(card.Size == size).Disabled(a.folded(card)).OnClick(func() {
 			a.setCard(CardPref{Name: card.Name, Place: card.Place, Size: size})

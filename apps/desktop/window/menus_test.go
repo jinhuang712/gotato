@@ -1,11 +1,13 @@
 package window
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
@@ -155,7 +157,7 @@ func TestTheStreamMenus(t *testing.T) {
 	if got := r.tt.Clipboard(); !strings.HasPrefix(got, "ok  \tgotato/apps/desktop/window") {
 		t.Errorf("Copy output gave %q", got)
 	}
-	r.choose("The window now only draws. Session state moved to session.go, and chat.go went from 310 lines to 192.", "Quote in the composer")
+	r.choose(sampleReplyText, "Quote in the composer")
 	if !strings.HasPrefix(r.app.draft.Peek(), "> The window now only draws.") {
 		t.Errorf("the draft is %q", r.app.draft.Peek())
 	}
@@ -171,5 +173,201 @@ func TestASpilledResultSaysHowMuchItWas(t *testing.T) {
 	}
 	if _, size := spillCut(it.Text); size != "48 KiB" {
 		t.Errorf("the size is %q", size)
+	}
+}
+
+func TestHeaderForkAndSessionID(t *testing.T) {
+	r := sampledRig(t)
+	r.app.draft.Set("still writing")
+	r.pick("More")
+	r.tt.Key(0, ui.KeyI)
+	settle(r.tt)
+	if r.tt.Clipboard() != "s1" || menuOpen(r.tt) {
+		t.Fatalf("copy ID left %q on the clipboard, menu open %v", r.tt.Clipboard(), menuOpen(r.tt))
+	}
+	r.pick("More")
+	r.tt.Key(0, ui.KeyF)
+	r.until("the whole conversation forks", func() bool { return r.app.selected.Peek() == "s1-fork" })
+	r.daemon.mu.Lock()
+	defer r.daemon.mu.Unlock()
+	if len(r.daemon.forks) != 1 || r.daemon.forks[0].Before != "" || r.app.draft.Peek() != "still writing" {
+		t.Fatalf("fork requests %+v, draft %q", r.daemon.forks, r.app.draft.Peek())
+	}
+}
+
+func TestHeaderWhileRunningStillCopiesID(t *testing.T) {
+	r := newRig(t)
+	r.running()
+	r.pick("More")
+	r.tt.Key(0, ui.KeyF)
+	if !menuOpen(r.tt) || r.app.forking {
+		t.Fatal("Fork was enabled while running")
+	}
+	r.pick("Copy Session ID")
+	if r.tt.Clipboard() != "s1" {
+		t.Fatalf("clipboard = %q", r.tt.Clipboard())
+	}
+}
+
+func TestHeaderMenuWhenListSeesRunFirst(t *testing.T) {
+	r := sampledRig(t)
+	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
+	r.pick("More")
+	for _, key := range []ui.Key{ui.KeyF, ui.KeyC, ui.KeyD} {
+		r.tt.Key(0, key)
+		if !menuOpen(r.tt) {
+			t.Fatalf("%v activated while the list showed a Run", key)
+		}
+	}
+}
+
+func TestHeaderMenuFollowsRunWhileOpen(t *testing.T) {
+	r := sampledRig(t)
+	r.pick("More")
+	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Running: true}})
+	settle(r.tt)
+	for _, action := range []string{"Fork", "Compact now", "Delete"} {
+		if item, ok := r.tt.AccessNamed(action); !ok || !item.Disabled {
+			t.Fatalf("%s stayed available after the Run started", action)
+		}
+	}
+	fork, _ := r.tt.AccessNamed("Fork")
+	r.tt.ClickAt(fork.Bounds.Center())
+	r.tt.Frame()
+	if !menuOpen(r.tt) || r.app.forking {
+		t.Fatal("Fork still ran by click")
+	}
+	r.tt.Key(0, ui.KeyF)
+	if !menuOpen(r.tt) || r.app.forking {
+		t.Fatal("Fork still ran by letter")
+	}
+	r.app.sessions.Set(sampleList)
+	settle(r.tt)
+	if item, ok := r.tt.AccessNamed("Fork"); !ok || item.Disabled {
+		t.Fatal("Fork did not become available again")
+	}
+}
+
+func TestToolMenuFoldsAndCopiesInput(t *testing.T) {
+	r := sampledRig(t)
+	r.pick("Worked")
+	settle(r.tt)
+	var tool *timeline.Item
+	for _, it := range r.app.conv().state().Items() {
+		if it.Tool != nil && fullCommand(it.Tool) == sampleCommand {
+			tool = it
+			break
+		}
+	}
+	if tool == nil || len(tool.Tool.Args) == 0 {
+		t.Fatal("sample command missing")
+	}
+	r.choose(sampleCommand, "Copy input")
+	if got := r.tt.Clipboard(); got != string(tool.Tool.Args) {
+		t.Fatalf("input = %q, want %s", got, tool.Tool.Args)
+	}
+	r.choose(sampleCommand, "Expand")
+	settle(r.tt)
+	if !r.app.conv().open.Has(tool.ID) {
+		t.Fatal("request to expand did not open the command")
+	}
+	r.choose(sampleCommand, "Collapse")
+	settle(r.tt)
+	if r.app.conv().open.Has(tool.ID) {
+		t.Fatal("request to collapse left the command open")
+	}
+}
+
+func TestProgressMenuCopiesChecklist(t *testing.T) {
+	r := sampledRig(t)
+	r.choose("Progress card", "Copy checklist")
+	const want = "- [x] Read chat.go\n- [x] Move the state to session.go\n- [ ] Run the window tests (in progress)"
+	if got := r.tt.Clipboard(); got != want {
+		t.Errorf("checklist = %q, want %q", got, want)
+	}
+}
+
+const sampleReplyText = "The window now only draws. Session state moved to session.go, and chat.go went from 310 lines to 192."
+
+func TestReplyMenuOpensUsage(t *testing.T) {
+	r := newRig(t)
+	r.tt.Resize(1100, 480)
+	r.openPriced()
+	r.choose(sampleReplyText, "Open usage in Context")
+	settle(r.tt)
+	for _, label := range []string{"Usage", "Total"} {
+		if box, ok := r.tt.Find(label); !ok || box.Y < 0 || box.Y+box.H > 480 {
+			t.Fatalf("%s outside the window at %+v, found %v", label, box, ok)
+		}
+	}
+	r.tt.Key(0, ui.KeyEscape)
+	settle(r.tt)
+	r.app.ToggleContext()
+	settle(r.tt)
+	if box, ok := r.tt.Find("Copy as JSON"); !ok || box.Y < 0 || box.Y+box.H > 480 {
+		t.Fatalf("opening Context again skipped the top at %+v, found %v", box, ok)
+	}
+}
+
+func (r *rig) openMergedRecap() *timeline.Item {
+	r.t.Helper()
+	for _, it := range r.openCompacted().live.Peek().Items() {
+		if it.Compaction != nil && len(it.Compaction.Merged) > 0 {
+			return it
+		}
+	}
+	r.t.Fatal("sample is missing its merged recap")
+	return nil
+}
+
+func TestCompactionMenuCopiesAndRevealsMerge(t *testing.T) {
+	r := newRig(t)
+	r.tt.Resize(1100, 480)
+	merge := r.openMergedRecap()
+	cp := merge.Compaction
+	text := compactionText(cp)
+	r.choose(text, "Copy recap")
+	if r.tt.Clipboard() != sampleMergedRecap || r.app.conv().open.Has(merge.ID) {
+		t.Fatalf("expected to copy the folded recap, got %q", r.tt.Clipboard())
+	}
+	r.choose(text, "Open in Context")
+	settle(r.tt)
+	counts := fmt.Sprintf("%s before, %s after", thousands(cp.TokensBefore), thousands(cp.TokensAfter))
+	if box, ok := r.tt.Find(counts); !ok || box.Y < 0 || box.Y+box.H > 480 {
+		t.Fatalf("merge outside the window at %+v, found %v", box, ok)
+	}
+}
+
+func TestProgressMarkdownIncludesHiddenSteps(t *testing.T) {
+	steps := make([]timeline.Step, stepsShown+1)
+	for i := range steps {
+		steps[i] = timeline.Step{Label: "Read", State: timeline.StepPending}
+	}
+	steps[stepsShown] = timeline.Step{Label: "Build\r\nthe app", State: timeline.StepBlocked}
+	if got := progressMarkdown(steps); got != strings.Repeat("- [ ] Read\n", stepsShown)+"- [ ] Build the app (blocked)" {
+		t.Errorf("checklist = %q", got)
+	}
+}
+
+func TestCompactionMenuOnlyLinksToAnExistingRow(t *testing.T) {
+	k := newTalk(t)
+	k.exchange("First", "One")
+	kept := k.number
+	k.exchange("Second", "Two")
+	cp := &core.Compaction{TokensBefore: 150, TokensAfter: 80}
+	k.feed(core.CompactionEnded{Header: k.head(), Compaction: cp})
+	k.rest()
+	text := compactionText(cp)
+	rightClicked(t, k.tt, text)
+	if got := menuLabels(k.tt); len(got) != 1 || got[0] != "Open in Context" {
+		t.Fatalf("compaction without a recap offered %q", got)
+	}
+	k.tt.Key(0, ui.KeyEscape)
+	k.goesBack(kept)
+	k.exchange("Second anew", "Two anew")
+	k.click("Previous version")
+	rightClicked(t, k.tt, text)
+	if menuOpen(k.tt) {
+		t.Fatalf("a compaction outside the current history offered %q", menuLabels(k.tt))
 	}
 }

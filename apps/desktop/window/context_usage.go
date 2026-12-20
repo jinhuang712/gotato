@@ -8,7 +8,6 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/timeline"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -44,15 +43,18 @@ func requestsOf(cv *conversation) *ui.Memo[[]timeline.TurnUsage] {
 // with its totals and the cache rate of the conversation, once a request
 // was made. The cost column shows only when a model of the conversation has
 // rates.
-func (a *App) usageSection(requests ui.Reader[[]timeline.TurnUsage]) {
+func (a *App) usageSection(requests ui.Reader[[]timeline.TurnUsage], target string) {
 	cache := ui.NewMemo(func() string { return cacheLine(timeline.Sum(requests.Get())) })
 	ui.Show(func() bool { return len(requests.Get()) > 0 }, func() {
-		a.section("Usage", func() {
+		section := a.section("Usage", func() {
 			a.usageTable(requests)
 			ui.Show(func() bool { return cache.Get() != "" }, func() {
 				a.labelOf(cache.Get).Style(s.Margin(gapLoose, 0, 0, 0), s.FontFeatures("tnum"))
 			})
 		})
+		if target == usageTarget {
+			section.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.Start})
+		}
 	})
 }
 
@@ -195,29 +197,21 @@ func (a *App) usageLine(r usageRow) {
 	})
 }
 
-// numberedCompaction is a compaction with its place among the
-// conversation's, which keys its row.
-type numberedCompaction struct {
-	n  int
-	cp core.Compaction
-}
-
 // compactionsSection lists each compaction with the tokens before and
 // after, once there is one.
-func (a *App) compactionsSection(cv *conversation) {
-	// The compactions of a conversation are only ever added to, so two lists
-	// of one length are the same.
-	list := ui.NewMemoFunc(func() []numberedCompaction {
-		var out []numberedCompaction
-		for i, cp := range compactionsOf(cv.state()) {
-			out = append(out, numberedCompaction{n: i, cp: cp})
-		}
-		return out
-	}, func(x, y []numberedCompaction) bool { return len(x) == len(y) })
+func (a *App) compactionsSection(cv *conversation, target string) {
+	list := ui.NewMemoFunc(func() []*timeline.Item {
+		return compactionItems(cv.state())
+	}, slices.Equal[[]*timeline.Item])
 	ui.Show(func() bool { return len(list.Get()) > 0 }, func() {
 		a.section("Compactions", func() {
 			ui.Column().Dividers(s.Rule{Width: 1, Color: a.look.line}).Children(func() {
-				ui.For(list, func(c numberedCompaction) int { return c.n }, a.compactionLine)
+				ui.For(list, func(it *timeline.Item) string { return it.ID }, func(it *timeline.Item) {
+					row := a.compactionLine(it)
+					if it.ID == target {
+						row.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.Center})
+					}
+				})
 			})
 		})
 	})
@@ -225,10 +219,11 @@ func (a *App) compactionsSection(cv *conversation) {
 
 // compactionLine builds the row of one compaction: when it was, and the
 // tokens before and after.
-func (a *App) compactionLine(c numberedCompaction) {
-	ui.Row().Key("compaction-"+strconv.Itoa(c.n)).Style(s.Height(usageRowHeight), s.Gap(gapLoose)).Children(func() {
-		ui.Text(c.cp.At.Local().Format("Jan 2, 15:04")).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.FontFeatures("tnum"), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-		ui.Textf("%s before, %s after", thousands(c.cp.TokensBefore), thousands(c.cp.TokensAfter)).
+func (a *App) compactionLine(it *timeline.Item) ui.Element {
+	cp := it.Compaction
+	return ui.Row().Key(it.ID).Style(s.Height(usageRowHeight), s.Gap(gapLoose)).Children(func() {
+		ui.Text(cp.At.Local().Format("Jan 2, 15:04")).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.FontFeatures("tnum"), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		ui.Textf("%s before, %s after", thousands(cp.TokensBefore), thousands(cp.TokensAfter)).
 			Style(s.FontSize(sizeUI), s.FontFeatures("tnum"), s.SingleLine(true))
 	})
 }

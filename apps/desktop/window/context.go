@@ -31,6 +31,15 @@ const (
 // a conversation is open. A binding that calls it follows both.
 func (a *App) showsContext() bool { return a.contextShown.Get() && a.conv() != nil }
 
+const usageTarget = "usage"
+
+func (a *App) openContextAt(target string) {
+	if !a.showsContext() {
+		a.contextTarget = target
+		a.ToggleContext()
+	}
+}
+
 // ToggleContext shows the Context view of the open conversation, or goes
 // back to the conversation. It is what the menu's Context does.
 func (a *App) ToggleContext() {
@@ -67,12 +76,14 @@ func (a *App) contextView(cv *conversation) {
 		return
 	}
 	ctx := contextOf(cv)
+	target := a.contextTarget
+	a.contextTarget = ""
 	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(columnWidth), s.Margin(0, s.AutoMargin), s.Padding(gapLoose, contextPad, contextPad, contextPad), s.Gap(contextGap)).Children(func() {
 			a.contextTop(cv, ctx)
 			a.contextParts(ctx)
-			a.usageSection(requestsOf(cv))
-			a.compactionsSection(cv)
+			a.usageSection(requestsOf(cv), target)
+			a.compactionsSection(cv, target)
 			a.messagesSection(cv)
 		})
 	})

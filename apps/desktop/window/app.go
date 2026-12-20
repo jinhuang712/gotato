@@ -149,6 +149,8 @@ type App struct {
 	// contextShown says the Context view shows in place of the
 	// conversation.
 	contextShown *ui.Signal[bool]
+	// contextTarget is the section or timeline item to reveal on opening.
+	contextTarget string
 	// spaces is what the window knows of the named Workspaces, and the view
 	// that shows one in the conversation's place.
 	spaces spaceState

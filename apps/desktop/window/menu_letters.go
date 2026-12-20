@@ -58,7 +58,7 @@ type letterItem struct {
 	label    string
 	key      ui.Key
 	line     bool
-	disabled bool
+	disabled func() bool
 	radio    bool
 	checked  bool
 	// note is a quiet word after the label, such as how many things the
@@ -94,6 +94,11 @@ func (it *letterItem) Note(note string) *letterItem {
 // Disabled makes the entry one that cannot be chosen, by a click or by its
 // letter, when off is true.
 func (it *letterItem) Disabled(off bool) *letterItem {
+	return it.DisabledWhen(func() bool { return off })
+}
+
+// DisabledWhen keeps the row and its letter in sync while the menu is open.
+func (it *letterItem) DisabledWhen(off func() bool) *letterItem {
 	it.disabled = off
 	return it
 }
@@ -163,8 +168,8 @@ func (m *letterMenu) row(it *letterItem) {
 	if it.radio {
 		row.Role(ui.RoleMenuItemRadio).Checked(it.checked)
 	}
-	if it.disabled {
-		row.Disabled(true).Style(letterOff)
+	if it.disabled != nil {
+		row.Disabled(it.disabled).Style(s.When(it.disabled, letterOff))
 	}
 	if it.run != nil {
 		row.OnClick(it.run)
@@ -216,7 +221,7 @@ func (m *letterMenu) key(k ui.KeyEvent) bool {
 // chosen has it.
 func (m *letterMenu) runOf(key ui.Key) func() {
 	for _, it := range m.items {
-		if !it.line && !it.disabled && it.key == key {
+		if !it.line && it.key == key && (it.disabled == nil || !it.disabled()) {
 			return it.run
 		}
 	}

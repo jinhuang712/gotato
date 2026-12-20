@@ -38,7 +38,7 @@ func (a *App) toolLine(cv *conversation, it *timeline.Item) {
 	a.fold(folding{key: it.ID, open: open, cv: cv}, func(*ui.Animated) {
 		line := ui.ButtonBase().Key("tool-" + it.ID).Group().Style(s.Height(toolRow))
 		line.Children(func() { a.toolWords(cv, it.ID, it.Tool, open) })
-		a.toolMenu(line, cv, it)
+		a.toolMenu(line, cv, it, open)
 		line.OnClick(func() {
 			cv.toggle(it.ID)
 		})

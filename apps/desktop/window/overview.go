@@ -33,8 +33,8 @@ func (a *App) overview(cv *conversation) {
 
 // section builds one section of a page: a title and its lines under it. It
 // has no ground and no edge.
-func (a *App) section(title string, lines func()) {
-	ui.Column().Children(func() {
+func (a *App) section(title string, lines func()) ui.Element {
+	return ui.Column().Children(func() {
 		ui.Row().Style(s.Height(cardRow + 4)).Children(func() {
 			ui.Text(title).Style(s.FontSize(sizeUI), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		})
