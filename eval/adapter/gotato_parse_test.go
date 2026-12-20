@@ -17,7 +17,7 @@ import (
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
-// eventsFixture is what gotato-run printed in one real trial of the task
+// eventsFixture is what the CLI printed in one real trial of the task
 // many-edits, with its paths and names rewritten.
 const eventsFixture = "testdata/many-edits.events.jsonl"
 

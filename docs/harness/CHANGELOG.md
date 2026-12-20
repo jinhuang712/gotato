@@ -12,7 +12,7 @@
 <a id="harness-changelog-sessions-and-the"></a>
 ### Sessions and the Daemon
 
-A Run outlives an upgrade: the upgraded program starts a Daemon of its own for new and idle conversations, and the old Daemon finishes the Runs it has and then ends. Through either Daemon a Client sees and drives the Runs of the other, after an upgrade as when the window and `gotato run` are used side by side: the list shows them as running, a reply arrives as it is written, a message and a Stop reach the Run, and background tasks are listed and stopped. Before, a conversation that ran in another Daemon looked idle, and a prompt for it was refused as busy. The Daemon's status lists the conversations it runs as `running`, and a conversation's stream that has to move ends with a `reconnect` event whose `why` is `moved`.
+A Run outlives an upgrade: the upgraded program starts a Daemon of its own for new and idle conversations, and the old Daemon finishes the Runs it has and then ends. Through either Daemon a Client sees and drives the Runs of the other, after an upgrade as when the window and `gotato` are used side by side: the list shows them as running, a reply arrives as it is written, a message and a Stop reach the Run, and background tasks are listed and stopped. Before, a conversation that ran in another Daemon looked idle, and a prompt for it was refused as busy. The Daemon's status lists the conversations it runs as `running`, and a conversation's stream that has to move ends with a `reconnect` event whose `why` is `moved`.
 
 The package `harness/timeline`, which was the window's, folds a conversation's Events into the state a Client shows. It says of each text of a reply whether it is commentary on the way or the answer: from its first word where the model's provider labels it, and otherwise once the model begins a tool call or the reply ends; an item says which of the two it was. It says of each request when it started, how long the reply itself took (`ReplyElapsed`), its decode throughput (`DecodeDuration`, `Speed`, `AverageSpeed`, and in-flight `LiveSpeed`), how large it was and how much of it each tool's results took, folds failed or canceled compactions that report `RecapUsage` into the usage ledger, splits a cost into output, input and cached, and lists the web pages read and the searches made. A compaction's item says the Recap the model wrote of what it closed or merged (and records its duration in `Elapsed`), and nothing when there is none, where it said the whole text the model is sent for the Segment; `CompactionStarted` closes any open refused reply and stops live speed tracking. The notes some of Anthropic's models write between their tool calls are asked for and shown, where they came empty.
 
@@ -42,11 +42,11 @@ A notice reaches a model that takes a system message in the middle of a conversa
 
 A Client is told that the background tasks changed also when one starts as another ends. Before, only a change in how many ran was told, so such a task did not show until the next change.
 
-`POST /daemon/v1/sessions` accepts optional `model` and `effort` fields (validated against connected providers and passed by `gotato run`), so `session_created` records the requested model profile immediately instead of the ambient default.
+`POST /daemon/v1/sessions` accepts optional `model` and `effort` fields (validated against connected providers and passed by `gotato`), so `session_created` records the requested model profile immediately instead of the ambient default.
 
 A rename or a title the Agent reports through `update_session` is stored while the Run is still going. A rename to the title the Agent is storing at that moment keeps the person as its author; before, the Agent's write could end after the rename and drop it, so a later report of the Agent could replace the person's title. The Daemon saves any title still pending as it closes. On recovery, a report left pending by a killed Daemon is read from the Record's Messages. Background settlement of a killed Daemon's Session now retries transient errors instead of dropping out.
 
-Compaction segment merges automatically use the model's lowest reasoning effort (`ModelRecap.MergeModel`) while first-time recaps stay on the Session's effort for cache hits. Headless `gotato run` processes now emit `gotato-*` instance labels instead of `desktop-*`.
+Compaction segment merges automatically use the model's lowest reasoning effort (`ModelRecap.MergeModel`) while first-time recaps stay on the Session's effort for cache hits. Headless `gotato` processes now emit `gotato-*` instance labels instead of `desktop-*`.
 
 ---
 
@@ -89,11 +89,13 @@ Top-level `SystemInstructions` is now globally static across Sessions and Worksp
 <a id="harness-changelog-headless-command"></a>
 ### Headless command
 
-**Breaking command change.** Replace `gotato-run [flags] PROMPT` with `gotato run [flags] PROMPT`. The old executable is retired. The CLI sends a distinct `request_id` with each prompt. The matching `run_started` event identifies its Run, so a terminal attached to a shared Session only prints its own answers. Repeating a request ID does not suppress a new Run. The build path is `harness/cmd/gotato`. In Eval, use `--gotato PATH` instead of `--gotato-run PATH`. Historical comparisons can still build earlier revisions.
+**Breaking change.** Submit a prompt with `gotato "task"`. Replace the former `run` subcommand and session selector with `gotato --resume ID "next"` or `-r ID`. The old command forms and the environment sign-in path are removed. Use `gotato config providers sign-in PROVIDER`. Eval builds the same executable and invokes it directly without probing old binaries.
 
-`gotato run` keeps standard input, `--prompts`, `--model`, `--effort`, `--continue`, `--session`, `--temporary`, the text default and the `--json` event stream. `--format json` gives a single result with a session ID and per-run usage. It also takes a directory, repeated attachments, a prompt file, a session title, a fork, a timeout and a last-answer file. Preview local inputs with `--dry-run`. A timeout exits 124. Existing exit codes for success, failure, invalid usage and interrupt remain 0, 1, 2 and 130.
+Use `gotato --help` for the available commands and `gotato session events --help --json` for an operation's parameters, output and effects. Root JSON exposes `options` for direct prompts. Management queries emit JSON by default. Usage errors point to the closest help topic and provide safe argument suggestions for redundant format switches.
 
-`gotato --help --json` lists the operations available in this build. The command can configure services, inspect and steer Sessions, manage named Workspaces and stop background tasks. The Desktop build adds window preferences and opening the same Session from the terminal. The [CLI guide](README.md#harness-readme-run) gives examples.
+The bundled CLI can use `--desktop` with a new or resumed prompt. Both clients observe one Run. A distinct `request_id` associates submitted prompts with their events. Session filtering and `--continue` match a folder even when Desktop opened it through a symbolic link.
+
+Prompt input accepts arguments, pipes, files, attachments and batches. Preview with `--dry-run`. `--format json` produces one result and `--json` produces event lines. See the [CLI guide](README.md#harness-readme-run) for exits and diagnostics.
 
 A Run that does not complete says why: the event that ends it carries what its error said, as `error`, and the command's own error repeats it, so a request a provider refused shows the provider's answer. Before, both gave the code `model_failure` alone.
 
@@ -112,6 +114,6 @@ Once a person's conversations have been compacted often enough, the Daemon works
 
 A fact stated in `models.json` for a model while the Daemon runs counts at the next Run: that it takes images, the size of an image it reads, its longest reply, or that its provider binds reasoning. Before, a model already in use kept what it was first built on until the Daemon started again, apart from its window and how it is reached.
 
-A key of `models.json` that names nothing the file states, such as a fact misspelled, is named among the problems of the person's files, and the rest of the file still counts; before, it was left out with nothing to say so. A model given a wire of its own that is none of the three is a problem too. `gotato run` prints the problems of the person's files on standard error, which only the window showed.
+A key of `models.json` that names nothing the file states, such as a fact misspelled, is named among the problems of the person's files, and the rest of the file still counts; before, it was left out with nothing to say so. A model given a wire of its own that is none of the three is a problem too. `gotato` prints the problems of the person's files on standard error, which only the window showed.
 
 <!-- pmo-doc: 0.2.1 -->

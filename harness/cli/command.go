@@ -2,6 +2,7 @@
 package cli
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -38,10 +39,7 @@ func (cmd Command) Execute(args []string, in io.Reader, out, stderr io.Writer) i
 	}
 	hint := ""
 	if errors.Is(err, ErrUsage) {
-		hint = "gotato --help"
-		if len(args) > 0 && args[0] == "run" {
-			hint = "gotato run --help"
-		}
+		hint = cmd.usageHelp(args)
 	}
 	if cmd.jsonErrors {
 		_ = json.NewEncoder(stderr).Encode(diagnostic(err, hint))
@@ -55,30 +53,86 @@ func (cmd Command) Execute(args []string, in io.Reader, out, stderr io.Writer) i
 }
 
 func (cmd Command) dispatch(args []string, in io.Reader, out, stderr io.Writer) error {
+	if in == nil {
+		in = strings.NewReader("")
+	}
+	if len(args) == 0 {
+		return cmd.dispatchBare(in, out, stderr)
+	}
 	if topic, format, ok := cmd.helpRequest(args); ok {
 		return cmd.help(topic, format, out)
+	}
+	if err := cmd.outputUsage(args); err != nil {
+		return err
 	}
 	if isDaemon(args) {
 		return runDaemon()
 	}
-	if len(args) == 1 && (args[0] == "--version" || args[0] == "version") {
+	switch args[0] {
+	case "--version", "version":
+		if len(args) != 1 {
+			return fmt.Errorf("%w: version takes no arguments", ErrUsage)
+		}
 		return json.NewEncoder(out).Encode(version())
+	case "run":
+		// [CONTRACT] An obsolete invocation must not silently submit its arguments as a paid prompt.
+		return fmt.Errorf("%w: put flags and the prompt directly after gotato. Use -- for literal text", ErrUsage)
+	}
+	if managementPath(args[0]) {
+		return cmd.dispatchManagement(args, in, out)
+	}
+	return cmd.dispatchRun(args, in, out, stderr)
+}
+
+func (cmd Command) dispatchBare(in io.Reader, out, stderr io.Writer) error {
+	// [LIVENESS] A bare interactive invocation must not wait for terminal EOF.
+	if f, ok := in.(*os.File); ok {
+		if info, err := f.Stat(); err == nil && info.Mode()&os.ModeCharDevice != 0 {
+			return cmd.help("", "text", out)
+		}
+	}
+	input := bufio.NewReader(in)
+	if _, err := input.Peek(1); err == io.EOF {
+		return cmd.help("", "text", out)
+	}
+	return cmd.dispatchRun(nil, input, out, stderr)
+}
+
+func (cmd Command) dispatchRun(args []string, in io.Reader, out, stderr io.Writer) error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	// After the first interrupt the next one exits immediately.
+	go func() { <-ctx.Done(); stop() }()
+	err := cmd.run(ctx, args, in, out, stderr)
+	if errors.Is(err, errHelp) {
+		return cmd.help("", "text", out)
+	}
+	return err
+}
+
+func (cmd Command) dispatchManagement(args []string, in io.Reader, out io.Writer) error {
+	if len(args) >= 2 && args[0] == "session" && args[1] == "open" {
+		if err := cmd.validateSessionOpen(args[2:]); err != nil {
+			return err
+		}
+	}
+	if !cmd.known(args) {
+		return fmt.Errorf("%w: unknown command", ErrUsage)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	if args[0] == "run" {
-		// After the first interrupt the next one exits immediately.
-		go func() { <-ctx.Done(); stop() }()
-		err := cmd.run(ctx, args[1:], in, out, stderr)
-		if errors.Is(err, errHelp) {
-			return cmd.help("run", "text", out)
-		}
-		return err
-	}
-	if !cmd.known(args) {
-		return fmt.Errorf("%w: unknown command, see gotato --help", ErrUsage)
-	}
 	return cmd.manage(ctx, args, in, out)
+}
+
+func (cmd Command) validateSessionOpen(args []string) error {
+	// [CONTRACT] Resolve Desktop availability and require an ID before starting the Daemon.
+	if cmd.OpenDesktop == nil {
+		return fmt.Errorf("%w: session open needs the gotato command bundled with Desktop", ErrUsage)
+	}
+	if len(args) != 1 || args[0] == "" || strings.HasPrefix(args[0], "-") {
+		return fmt.Errorf("%w: use gotato session open ID", ErrUsage)
+	}
+	return nil
 }
 
 func (cmd Command) manage(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
@@ -98,20 +152,17 @@ func (cmd Command) manage(ctx context.Context, args []string, in io.Reader, out 
 		return serviceConfig(ctx, c, args[1:], in, out)
 	}
 	if args[0] == "session" && args[1] == "open" {
-		return cmd.reveal(ctx, c, args[2:], out)
+		return cmd.reveal(ctx, c, args[2], out)
 	}
 	value, err := management(ctx, c, args, in)
 	return writeResult(out, value, err)
 }
 
-func (cmd Command) reveal(ctx context.Context, c *client.Client, ids []string, out io.Writer) error {
-	if len(ids) != 1 {
-		return fmt.Errorf("%w: use gotato session open ID", ErrUsage)
-	}
-	if _, err := lastEventOf(ctx, c, ids[0]); err != nil {
+func (cmd Command) reveal(ctx context.Context, c *client.Client, id string, out io.Writer) error {
+	if _, err := lastEventOf(ctx, c, id); err != nil {
 		return err
 	}
-	return writeResult(out, map[string]string{"session_id": ids[0]}, cmd.OpenDesktop(ids[0]))
+	return writeResult(out, map[string]string{"session_id": id}, cmd.OpenDesktop(id))
 }
 
 func writeResult(out io.Writer, v any, err error) error {

@@ -76,7 +76,7 @@ func fakeProviderIn(t *testing.T, handler http.HandlerFunc, home string) {
 		}
 	}
 	t.Setenv("ANTHROPIC_API_KEY", "test-key")
-	t.Setenv(signInVariable, "")
+
 	dir := filepath.Join(home, ".config", "gotato")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
@@ -417,8 +417,8 @@ func TestAWrongUseIsRefusedBeforeAnythingRuns(t *testing.T) {
 		"no prompt on the default mode":  {"", nil},
 		"prompts with words":             {"", []string{"--temporary", "--prompts", "p.json", "ping"}},
 		"temporary with continue":        {"", []string{"--temporary", "--continue", "ping"}},
-		"temporary with session":         {"", []string{"--temporary", "--session", "x", "ping"}},
-		"continue with session":          {"", []string{"--continue", "--session", "x", "ping"}},
+		"temporary with session":         {"", []string{"--temporary", "--resume", "x", "ping"}},
+		"continue with session":          {"", []string{"--continue", "--resume", "x", "ping"}},
 		"a flag that needs a value":      {"", []string{"--model"}},
 		"a bad value for a boolean flag": {"", []string{"--json=maybe", "ping"}},
 	}
@@ -458,8 +458,8 @@ func (failingReader) Read([]byte) (int, error) { return 0, errors.New("standard 
 // error, with nothing on standard output.
 func TestAWrongUseSaysTheUsageAndExits2(t *testing.T) {
 	var out, notes bytes.Buffer
-	code := (Command{}).Execute([]string{"run", "--bogus"}, strings.NewReader(""), &out, &notes)
-	if code != 2 || out.Len() != 0 || !strings.Contains(notes.String(), "gotato run --help") {
+	code := (Command{}).Execute([]string{"--bogus"}, strings.NewReader(""), &out, &notes)
+	if code != 2 || out.Len() != 0 || !strings.Contains(notes.String(), "gotato --help") {
 		t.Errorf("exit %d, printed %q, said %q; want 2, nothing, and the usage", code, out.String(), notes.String())
 	}
 }
@@ -469,8 +469,8 @@ func TestAWrongUseSaysTheUsageAndExits2(t *testing.T) {
 func TestHelpSaysTheUsageAndExits0(t *testing.T) {
 	for _, flag := range []string{"--help", "-h"} {
 		var out, notes bytes.Buffer
-		code := (Command{}).Execute([]string{"run", flag}, strings.NewReader(""), &out, &notes)
-		if code != 0 || notes.Len() != 0 || !strings.Contains(out.String(), "usage: gotato run") {
+		code := (Command{}).Execute([]string{flag}, strings.NewReader(""), &out, &notes)
+		if code != 0 || notes.Len() != 0 || !strings.Contains(out.String(), "usage: gotato ") {
 			t.Errorf("%s: exit %d, printed %q, said %q; want 0, the usage, and nothing", flag, code, out.String(), notes.String())
 		}
 	}

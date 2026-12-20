@@ -9,7 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// promptsFixture is what gotato-run printed in one real trial of the task
+// promptsFixture is what the CLI printed in one real trial of the task
 // ledger-in-steps, 8 prompts in one Session, with its paths rewritten.
 const promptsFixture = "testdata/ledger-in-steps.events.jsonl"
 

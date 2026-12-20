@@ -90,7 +90,7 @@ func workingDir(t *testing.T) string {
 // By default the Daemon keeps the conversation: the Session is there, with
 // the current directory as its Workspace, after the command ends. --continue
 // goes on with the newest such Session that has no Parent, whatever newer
-// Sessions of other directories or with a Parent there are, and --session
+// Sessions of other directories or with a Parent there are, and --resume
 // goes on with the one named. Neither prints the Runs before it. --temporary
 // leaves no Session behind.
 func TestTheDaemonKeepsTheConversation(t *testing.T) {
@@ -126,17 +126,17 @@ func TestTheDaemonKeepsTheConversation(t *testing.T) {
 		t.Fatalf("the request of --continue does not carry the first prompt: %d requests", len(bodies))
 	}
 
-	out, _, err = invoke(ctx, "", "--json", "--session", first, "and again")
+	out, _, err = invoke(ctx, "", "--json", "--resume", first, "and again")
 	if err != nil {
-		t.Fatalf("--session: %v", err)
+		t.Fatalf("--resume: %v", err)
 	}
 	events := eventsOf(t, out)
 	if starts, ends := ofKind(events, "run_started"), ofKind(events, "run_ended"); len(starts) != 1 || len(ends) != 1 {
-		t.Errorf("--session printed %d run_started and %d run_ended, want only its own Run", len(starts), len(ends))
+		t.Errorf("--resume printed %d run_started and %d run_ended, want only its own Run", len(starts), len(ends))
 	}
 	bodies = provider.seen()
 	if len(bodies) != 3 || !strings.Contains(bodies[2], "kiwi") || !strings.Contains(bodies[2], "what was the word") {
-		t.Errorf("the request of --session does not carry the conversation: %d requests", len(bodies))
+		t.Errorf("the request of --resume does not carry the conversation: %d requests", len(bodies))
 	}
 
 	if _, _, err := invoke(ctx, "", "--temporary", "forget me"); err != nil {
@@ -162,13 +162,53 @@ func TestContinueWithNoConversationIsAnError(t *testing.T) {
 	}
 }
 
-// --session with a Session that does not exist is an error, and nothing is
+// --resume with a Session that does not exist is an error, and nothing is
 // sent.
 func TestSessionThatDoesNotExistIsAnError(t *testing.T) {
 	provider := &requests{}
 	keptSetup(t, provider)
-	_, _, err := invoke(context.Background(), "", "--session", "nope", "hello")
+	_, _, err := invoke(context.Background(), "", "--resume", "nope", "hello")
 	if err == nil || exitCode(err) != 1 || len(provider.seen()) != 0 {
 		t.Errorf("error %v with exit code %d and %d requests, want a failure and none sent", err, exitCode(err), len(provider.seen()))
+	}
+}
+
+// A pipe must work without a subcommand or flags, including when only --json
+// is present. Both clients can then resume the resulting conversation.
+func TestPipedPromptCanResumeFromAnotherDirectory(t *testing.T) {
+	provider := &requests{}
+	home := keptSetup(t, provider)
+	cmd := Command{}
+	run := func(input string, args ...string) string {
+		t.Helper()
+		var out, notes strings.Builder
+		if code := cmd.Execute(args, strings.NewReader(input), &out, &notes); code != 0 || notes.Len() > 0 {
+			t.Fatalf("args %q: status %d: %s", args, code, notes.String())
+		}
+		return out.String()
+	}
+	if got := run(""); !strings.Contains(got, "usage: gotato ") {
+		t.Fatal(got)
+	}
+	if got := run("keep this conversation\n"); got != "pong\n" {
+		t.Fatal(got)
+	}
+	client := daemonOf(t, home)
+	rows, err := client.Sessions(t.Context())
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("sessions %v: %v", rows, err)
+	}
+	id := rows[0].ID
+	t.Chdir(t.TempDir())
+	if got := run("what came first", "--resume", id); got != "pong\n" {
+		t.Fatal(got)
+	}
+	bodies := provider.seen()
+	if len(bodies) != 2 || !strings.Contains(bodies[1], "keep this conversation") {
+		t.Fatalf("did not carry history across directories (%d requests)", len(bodies))
+	}
+	events := eventsOf(t, run("a separate question", "--json"))
+	if len(ofKind(events, "run_ended")) != 1 {
+		t.Fatal("expected one streamed run")
 	}
 }

@@ -12,13 +12,13 @@ import (
 func TestPreviewAndErrorsDoNotRunThePrompt(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv(signInVariable, "")
+
 	cmd := Command{OpenDesktop: func(string) error {
 		t.Fatal("preview opened a window")
 		return nil
 	}}
 	var out, notes bytes.Buffer
-	code := cmd.Execute([]string{"run", "--desktop", "--dry-run", "--prompts", "-"}, strings.NewReader(`["a private prompt","second"]`), &out, &notes)
+	code := cmd.Execute([]string{"--desktop", "--dry-run", "--prompts", "-"}, strings.NewReader(`["a private prompt","second"]`), &out, &notes)
 	var plan struct {
 		Count   int  `json:"prompt_count"`
 		Desktop bool `json:"desktop"`
@@ -27,7 +27,7 @@ func TestPreviewAndErrorsDoNotRunThePrompt(t *testing.T) {
 		t.Fatalf("invalid preview %d: %s %s", code, &out, &notes)
 	}
 	out.Reset()
-	code = cmd.Execute([]string{"--json-errors", "run", "--desktop", "--temporary", "hello"}, nil, &out, &notes)
+	code = cmd.Execute([]string{"--json-errors", "--desktop", "--temporary", "hello"}, nil, &out, &notes)
 	if code != exitUsage || !json.Valid(notes.Bytes()) || out.Len() > 0 {
 		t.Fatalf("invalid error output %d: %s %s", code, &out, &notes)
 	}
@@ -47,7 +47,7 @@ func TestRunJSONDiagnosticsIncludeConfigWarnings(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, notes bytes.Buffer
-	code := (Command{}).Execute([]string{"--json-errors", "run", "--temporary", "ping"}, nil, &out, &notes)
+	code := (Command{}).Execute([]string{"--json-errors", "--temporary", "ping"}, nil, &out, &notes)
 	if code != 0 || !json.Valid(notes.Bytes()) || !strings.Contains(notes.String(), "wrong_key") {
 		t.Fatalf("exit %d diagnostics %q", code, notes.String())
 	}

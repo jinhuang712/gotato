@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -131,13 +130,15 @@ func (r *runOutput) finish(err error) error {
 	}
 	if err != nil {
 		r.result.Error = err.Error()
-		switch {
-		case errors.Is(err, context.DeadlineExceeded):
+		switch exitCode(err) {
+		case exitTimeout:
 			r.result.Status = core.RunStatusDeadlineExceeded
-		case errors.Is(err, errInterrupted):
+		case exitInterrupted:
 			r.result.Status = core.RunStatusCanceled
-		case r.result.Status == "" || r.result.Status == core.RunStatusCompleted:
-			r.result.Status = core.RunStatusFailed
+		default:
+			if r.result.Status == "" || r.result.Status == core.RunStatusCompleted {
+				r.result.Status = core.RunStatusFailed
+			}
 		}
 	}
 	return errors.Join(err, json.NewEncoder(r.out).Encode(r.result))

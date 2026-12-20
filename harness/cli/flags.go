@@ -15,22 +15,22 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-const runUsage = "usage: gotato run [flags] [PROMPT...]"
+const runUsage = "usage: gotato [flags] [PROMPT...]"
 
 type options struct {
-	model, effort           string
-	promptsFile, promptFile string
-	format, output          string
-	json, cont, temporary   bool
-	fork, dryRun, desktop   bool
-	session, title, dir     string
-	timeout                 time.Duration
-	files, words, prompts   []string
-	attachments             []contract.Attachment
+	model, effort                  string
+	promptsFile, promptFile        string
+	format, output                 string
+	json, cont, temporary          bool
+	fork, dryRun, desktop, literal bool
+	session, title, dir            string
+	timeout                        time.Duration
+	files, words, prompts          []string
+	attachments                    []contract.Attachment
 }
 
 func (o *options) flags() *flag.FlagSet {
-	f := flag.NewFlagSet("gotato run", flag.ContinueOnError)
+	f := flag.NewFlagSet("gotato", flag.ContinueOnError)
 	f.SetOutput(io.Discard)
 	f.StringVar(&o.dir, "cd", "", "Use DIR as the workspace and base for relative paths")
 	f.StringVar(&o.model, "model", "", "Choose provider/model")
@@ -42,9 +42,9 @@ func (o *options) flags() *flag.FlagSet {
 		return nil
 	})
 	f.BoolVar(&o.cont, "continue", false, "Continue the newest top-level session in the selected directory")
-	f.StringVar(&o.session, "session", "", "Continue session ID in its original workspace")
+	f.StringVar(&o.session, "resume", "", "Resume a Desktop or CLI session by ID in its original workspace")
 	f.BoolVar(&o.desktop, "desktop", false, "Show this same session in Desktop while the terminal follows it")
-	f.BoolVar(&o.fork, "fork", false, "Fork --session or --continue before sending. Files stay shared")
+	f.BoolVar(&o.fork, "fork", false, "Fork --resume or --continue before sending. Files stay shared")
 	f.StringVar(&o.title, "title", "", "Name the new session or fork")
 	f.BoolVar(&o.temporary, "temporary", false, "Keep the session in this process only")
 	f.DurationVar(&o.timeout, "timeout", 0, "Stop this invocation after a duration such as 30s or 5m")
@@ -58,20 +58,63 @@ func (o *options) flags() *flag.FlagSet {
 	return f
 }
 
+var outputFormats = []string{"text", "json", "jsonl"}
+
 var runAliases = map[string]string{
-	"cd": "C", "model": "m", "file": "f", "session": "s", "continue": "c", "output-last-message": "o",
+	"cd": "C", "model": "m", "file": "f", "resume": "r", "continue": "c", "output-last-message": "o",
+}
+
+// parseTextFlags separates literal text after -- before flag.Parse can
+// consume the separator as a missing flag value.
+func parseTextFlags(f *flag.FlagSet, args []string) (words []string, literal bool, err error) {
+	end := slices.Index(args, "--")
+	flags := args
+	if end >= 0 {
+		flags = args[:end]
+	}
+	if err := f.Parse(flags); err != nil {
+		return nil, false, err
+	}
+	if end >= 0 && f.NArg() == 0 {
+		return args[end+1:], true, nil
+	}
+	// [CONTRACT] A misplaced operation flag must not silently send work to the wrong session.
+	for _, word := range f.Args() {
+		if !strings.HasPrefix(word, "-") {
+			continue
+		}
+		name, _, _ := strings.Cut(strings.TrimPrefix(word, "-"), "=")
+		if strings.HasPrefix(word, "--") || word == "-h" || f.Lookup(name) != nil {
+			return nil, false, errors.New("put flags before text, or use -- before literal text")
+		}
+	}
+	if end >= 0 {
+		return nil, false, errors.New("put -- before the first prompt word")
+	}
+	return f.Args(), false, nil
 }
 
 func parseOptions(args []string) (options, error) {
 	var o options
 	f := o.flags()
-	switch err := f.Parse(args); {
+	var err error
+	o.words, o.literal, err = parseTextFlags(f, args)
+	switch {
 	case errors.Is(err, flag.ErrHelp):
 		return o, errHelp
 	case err != nil:
 		return o, fmt.Errorf("%w: %w", ErrUsage, err)
 	}
-	o.words = f.Args()
+	// [CONTRACT] An empty or missing ID must never turn a resume into a new Session.
+	var invalidID bool
+	f.Visit(func(v *flag.Flag) {
+		if v.Name == "resume" || v.Name == runAliases["resume"] {
+			invalidID = strings.TrimSpace(o.session) == "" || strings.HasPrefix(o.session, "-")
+		}
+	})
+	if invalidID {
+		return o, fmt.Errorf("%w: --resume requires a session ID", ErrUsage)
+	}
 	if err := o.check(); err != nil {
 		return o, err
 	}
@@ -86,11 +129,11 @@ func (o options) check() error {
 	case o.desktop && o.temporary:
 		return fmt.Errorf("%w: --desktop requires a persistent session", ErrUsage)
 	case o.cont && o.session != "":
-		return fmt.Errorf("%w: choose --continue or --session", ErrUsage)
+		return fmt.Errorf("%w: choose --continue or --resume", ErrUsage)
 	case o.temporary && (o.cont || o.session != ""):
 		return fmt.Errorf("%w: --temporary keeps no conversation to resume", ErrUsage)
 	case o.fork && !o.cont && o.session == "":
-		return fmt.Errorf("%w: --fork needs --continue or --session", ErrUsage)
+		return fmt.Errorf("%w: --fork needs --continue or --resume", ErrUsage)
 	case o.session != "" && o.dir != "":
 		return fmt.Errorf("%w: a named session already has a workspace, omit --cd", ErrUsage)
 	case o.title != "" && !o.fork && (o.cont || o.session != ""):
@@ -106,7 +149,7 @@ func (o options) checkIO() error {
 	if o.promptFile != "" && o.promptsFile != "" {
 		return fmt.Errorf("%w: choose --prompt-file or --prompts", ErrUsage)
 	}
-	if !slices.Contains([]string{"text", "json", "jsonl"}, o.format) {
+	if !slices.Contains(outputFormats, o.format) {
 		return fmt.Errorf("%w: --format must be text, json or jsonl", ErrUsage)
 	}
 	if o.json && o.format == "json" {
@@ -124,7 +167,7 @@ func promptsOf(o options, stdin io.Reader) ([]string, error) {
 		return promptBatch(o.promptsFile, stdin)
 	}
 	prompt := strings.TrimSpace(strings.Join(o.words, " "))
-	if prompt == "" || prompt == "-" {
+	if len(o.words) == 0 || !o.literal && prompt == "-" {
 		raw, err := promptBytes(o.promptFile, stdin)
 		if err != nil {
 			return nil, err

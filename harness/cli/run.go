@@ -8,18 +8,10 @@ import (
 	"io"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/local"
 )
-
-// signInVariable names a provider to sign in to, in place of sending a
-// prompt.
-const signInVariable = "GOTATO_SIGN_IN"
-
-// signInPoll is how often a sign-in's state is read while it is pending.
-const signInPoll = 250 * time.Millisecond
 
 // The exit codes of the command, besides 0 for success and 1 for any other
 // failure.
@@ -37,10 +29,10 @@ func exitCode(err error) int {
 		return 0
 	case errors.Is(err, ErrUsage):
 		return exitUsage
-	case errors.Is(err, context.DeadlineExceeded):
-		return exitTimeout
 	case errors.Is(err, errInterrupted):
 		return exitInterrupted
+	case errors.Is(err, context.DeadlineExceeded):
+		return exitTimeout
 	default:
 		return 1
 	}
@@ -49,7 +41,7 @@ func exitCode(err error) int {
 // run sends the prompts the command line gives, from the current directory,
 // to one conversation, and writes the answers or the Events of their Runs to
 // out. A canceled ctx is Control+C. What the command says beside the output
-// goes to notes: a sign-in's address, and the problems of the person's files.
+// goes to notes, including problems with configuration files.
 func (cmd Command) run(ctx context.Context, args []string, stdin io.Reader, out, notes io.Writer) error {
 	o, err := parseOptions(args)
 	if err != nil {
@@ -61,9 +53,6 @@ func (cmd Command) run(ctx context.Context, args []string, stdin io.Reader, out,
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return fmt.Errorf("find the home directory: %w", err)
-	}
-	if id := os.Getenv(signInVariable); id != "" && !o.dryRun {
-		return signIn(ctx, local.Config{GlobalDir: local.DirsOf(home).Global}, id, notes, out)
 	}
 	if o.prompts, err = promptsOf(o, stdin); err != nil {
 		return err
@@ -163,7 +152,7 @@ func (cmd Command) sayProblems(ctx context.Context, c *client.Client, workspace 
 		if cmd.jsonErrors {
 			_ = json.NewEncoder(notes).Encode(map[string]string{"kind": "warning", "message": problem})
 		} else {
-			fmt.Fprintln(notes, "gotato run:", problem)
+			fmt.Fprintln(notes, "gotato:", problem)
 		}
 	}
 }

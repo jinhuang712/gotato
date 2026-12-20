@@ -4,7 +4,7 @@
 
 > A general-purpose Go agent harness built as a service cluster: cheap enough to run by the dozen, the same at a desk and in the cloud, with a native desktop client as its first way in.
 
-The harness (`harness/`) is the agent harness inside the [Gotato](../../README.md) monorepo. Inside it, decoupled Go services provide shared sandbox execution, shared MCP servers and resources, and a shared multi-agent orchestration layer over Gotato Runtime. An active Session is a goroutine while it works and a compact record on disk while it waits. The harness carries no window: [Gotato Desktop](../../apps/desktop/README.md) is its first Client, and the headless command `gotato run` is another.
+The harness (`harness/`) is the agent harness inside the [Gotato](../../README.md) monorepo. Inside it, decoupled Go services provide shared sandbox execution, shared MCP servers and resources, and a shared multi-agent orchestration layer over Gotato Runtime. An active Session is a goroutine while it works and a compact record on disk while it waits. The harness carries no window: [Gotato Desktop](../../apps/desktop/README.md) is its first Client, and the headless command `gotato` is another.
 
 > [!NOTE]
 > A first cut of the harness lives in its module, and nothing is released yet. The feature tree and open gaps live in `pmo` (`pmo summary --in harness`).
@@ -17,31 +17,46 @@ The harness (`harness/`) is the agent harness inside the [Gotato](../../README.m
 Build the standalone command from the repository root with `(cd harness && go build -o gotato ./cmd/gotato)`. The Mac app also ships `gotato`, with window preferences and the option to open a Session in Desktop. Both use `harness/cli`. See [Desktop setup](../../apps/desktop/README.md#desktop-readme-run) for the bundled command.
 
 ```sh
-gotato --help --json
+gotato --help
 gotato config providers sign-in chatgpt
 gotato config models list
-gotato run -C . --dry-run -f README.md "Check the examples"
-gotato run -C . --format json "Explain this project"
+gotato --dry-run -f README.md "Check the examples"
+gotato --format json "Explain this folder"
 gotato session list --dir . --limit 5
-gotato run --continue "Review the tests"
+gotato --continue "Review the tests"
 ```
 
-For a provider that takes a key, use `gotato config providers key set PROVIDER < key.txt` with just the key in the file. See [Configuration](specs/configuration.md) for the underlying files.
+Supply API keys through stdin with `gotato config providers key set PROVIDER < key.txt`. See [Configuration](specs/configuration.md) for the underlying files.
 
-### Script a conversation
+### Pick an operation
 
-Use `gotato help run --json` to discover flags and `gotato help session --json` for session operations. Place flags before prompt words. A single `-` or no words reads standard input. `--prompt-file FILE` takes one prompt and `--prompts FILE` takes a JSON array. Both accept `-`. Relative paths use `-C DIR` when supplied. Repeat `-f PATH` to attach files, images or folders by path to the first prompt.
+Start with `gotato --help` for a build-specific index. Use `gotato session message --help` or `gotato help session message --json` for a single operation. The root JSON catalog (`gotato --help --json`) describes prompt options, input and output, and lists management commands. Leaf JSON includes arguments, defaults, effects, examples and the fields to read back. `io.stdout.selectors: []` means the operation has a fixed output format. Management queries such as `gotato session list` already return JSON. Invalid usage points to the nearest help topic and may give a safe `suggest_argv` without the executable.
+
+Put flags before prompt words. For literal switch-like text use `gotato -- "task" --flag` or stdin. The first word selects management when it is `session`, `config`, `task`, `workspace`, `status`, `version`, `help` or the service entry point `daemon`. Use `gotato -- "session"` for literal text. A bare terminal invocation prints help. Pipe a prompt, use a single `-`, or pass `--prompt-file FILE`. For several prompts in order, pass a JSON array of strings with `--prompts FILE`. Both file flags accept `-` for stdin. Repeat `-f PATH` to attach files, images or folders to the first prompt. `-C DIR` sets the base for relative paths.
+
+### Resume or steer
 
 ```sh
-result=$(gotato run --format json --title "API review" "Review the public API")
-id=$(printf '%s' "$result" | jq -er '.session_id')
-gotato session events "$id" --after 0 --limit 20
-gotato run --session "$id" --fork --timeout 5m -o review.md "Write the review"
+result=$(gotato --format json --title "API review" "Review the API") || exit 1
+id=$(printf '%s' "$result" | jq -er '.session_id') || exit 1
+gotato session show "$id"
+gotato --resume "$id" "Review the tests too"
+gotato --resume "$id" --fork -o review.md "Summarize the findings"
 ```
 
-`--format json` emits one object with the session ID, final status, last successful answer and per-run usage. `--json` and `--format jsonl` stream events. `--temporary` keeps the conversation in the process only. A fork copies history and shares the files. A timeout requests a stop and exits 124. Interrupt exits 130. Use `gotato --json-errors run ...` for JSON diagnostics on stderr. When the Daemon reports a failed request, read `code`, `not_run` and `retryable` before deciding whether to try again. A failed command can have started work.
+An idle conversation created by either client accepts `--resume ID` (`-r`) from any directory. `--continue` (`-c`) selects the newest top-level session in the chosen directory. A fork copies history and shares the files. A temporary session (`--temporary`) is gone when the process exits. The bundled build can add `--desktop` to a persistent prompt. `gotato session open ID` shows existing work without submitting a message.
+
+For a busy session, use `gotato session message "$id" --kind steer "Focus on tests"` at the next turn or `--kind follow_up` at settlement. Both start work if idle. `--kind interrupt` requires an active run. Inspect `queued` and the optional `message_id` before withdrawing an instruction. Read history with `gotato session events "$id" --limit 20`. Page with the last event number in `--after` while the record epoch stays the same.
+
+### Consume output
+
+Default text prints each successful answer. `--format json` emits one result with a session ID, status, last successful `answer` string and per-run usage. `--json` and `--format jsonl` stream one event per line. `-o FILE` saves the last successful answer. A failed batch can still have an answer. Markdown and YAML may be part of that text. Validate the content before consuming it.
+
+Check the exit code first. 0 means success, 1 failure, 2 invalid arguments, 124 timeout and 130 interrupt. Put `--json-errors` before the command for diagnostic JSON lines on stderr. A warning can precede the final error. If present, inspect `code`, `not_run` and `retryable`. When execution may have begun, inspect the session before resubmitting.
 
 Check the module from the repository root with `scripts/check.sh harness`.
+
+[CLI evaluation](specs/eval.md#harness-spec-eval-adapter-and-trace) covers fresh agents using the installed binary with a local test provider.
 
 ---
 

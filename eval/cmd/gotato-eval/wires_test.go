@@ -252,7 +252,7 @@ func TestBaseRefusesAModelItDoesNotKnow(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	refusal := "gotato-run: harness: model chatgpt/x is not offered\n"
+	refusal := "gotato: harness: model chatgpt/x is not offered\n"
 	write("a-1", refusal)
 	write("a-2", refusal)
 	base := side{path: dir, lines: []line{{Task: "a", Trial: 1, Dir: "a-1"}, {Task: "a", Trial: 2, Dir: "a-2"}}}

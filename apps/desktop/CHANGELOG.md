@@ -51,7 +51,7 @@ A sweep of every view of the window took out what its design stance rules out. A
 <a id="desktop-changelog-sessions-and-the"></a>
 ### Sessions and the Daemon
 
-The bundled `gotato` command now runs prompts as well as managing preferences. `gotato run --desktop` shows the same Session in the terminal and the native window. Open an existing one with `gotato session open ID`, steer it with `gotato session message ID`, or resume it with `gotato run --session ID`. The terminal and window share a Daemon for this build.
+The bundled `gotato` command now runs prompts as well as managing preferences. `gotato --desktop` shows the same Session in the terminal and the native window. Open an existing one with `gotato session open ID`, steer it with `gotato session message ID`, or resume it with `gotato --resume ID`. The terminal and window share a Daemon for this build. Directory filtering and continuation now match Desktop folders reached through symbolic links.
 
 The macOS Session menu renames, forks, stops and compacts the open conversation. File exports Markdown. Edit copies the conversation as Markdown, pastes clipboard text as a quote in the draft and finds text in the conversation. View jumps to the latest message and expands or collapses tool outputs. Help opens the shortcut reference or the Daemon’s log folder.
 
@@ -59,7 +59,7 @@ The window is a Client. A background process, the Daemon (`gotato-desktop daemon
 
 `Search`, under New conversation, or Shift+Command+F finds a conversation whose title and messages hold every space-separated word between them. It lists each one found with its best matching sentences and each matched word marked, and a click on a sentence opens the conversation there, with Find holding and matching every word apart until you type. The search keeps your words and what it found, so `Search` takes you back to the list. Under the field, four buttons sort what was found by the last update, the most matches or when it was made, and keep what was updated in the past week or month, what you or the Agent said, and one Workspace or folder; each says what it is set to.
 
-Updating the app ends no Run: the new window shows what the old Daemon still works on, and steers and stops it. A Run started with `gotato run` shows in the window the same way.
+Updating the app ends no Run: the new window shows what the old Daemon still works on, and steers and stops it. A Run started with `gotato` shows in the window the same way.
 
 When the Daemon dies without warning, the window finds or starts another within seconds and goes on with it, and what was typed stays in the composer. A tool call the dead Daemon left without a result is shown as interrupted and gets no stored result: nothing runs it again, and at the next message the Agent is told that the call stopped and that its effect is unknown.
 

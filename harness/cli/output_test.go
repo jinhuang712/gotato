@@ -127,3 +127,13 @@ func TestReceiptDistinguishesTimeoutFromInterruption(t *testing.T) {
 		t.Fatalf("timeout receipt: %s (%v)", &out, err)
 	}
 }
+
+func TestInterruptKeepsItsCauseWhenCleanupTimesOut(t *testing.T) {
+	var out bytes.Buffer
+	_, finish := (options{format: "json"}).outputFor(&out, "id")
+	err := finish(errors.Join(errInterrupted, context.DeadlineExceeded))
+	var got receipt
+	if exitCode(err) != exitInterrupted || json.Unmarshal(out.Bytes(), &got) != nil || got.Status != core.RunStatusCanceled {
+		t.Fatalf("interrupt receipt: %s (exit %d)", &out, exitCode(err))
+	}
+}

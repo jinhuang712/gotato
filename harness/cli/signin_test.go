@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -36,32 +35,40 @@ func (b *lockedBuffer) String() string {
 	return b.buf.String()
 }
 
-// A sign-in writes the URL to open, waits for the browser, prints one line
+// A sign-in writes the URL to open, waits for the browser, prints a second line
 // of JSON that says the provider connected, and keeps the sign-in in the
 // configuration directory.
 func TestASignInPrintsItsOutcome(t *testing.T) {
 	fake := chatgpttest.New(t)
 	dir := t.TempDir()
 	cfg := local.Config{GlobalDir: dir, ChatGPT: accounts.ChatGPTConfig{Issuer: fake.Issuer(), API: fake.API(), Timeout: 10 * time.Second}}
-	var tell lockedBuffer
-	var out bytes.Buffer
+	c, closeServer, err := serve(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := closeServer(); err != nil {
+			t.Error(err)
+		}
+	}()
+	var out lockedBuffer
 	done := make(chan error, 1)
-	go func() { done <- signIn(context.Background(), cfg, contract.ProviderChatGPT, &tell, &out) }()
+	go func() { done <- providerSignIn(t.Context(), c, contract.ProviderChatGPT, &out) }()
 	var authorize string
 	deadline := time.Now().Add(10 * time.Second)
 	for authorize == "" {
 		if time.Now().After(deadline) {
 			t.Fatal("no URL was written")
 		}
-		for line := range strings.SplitSeq(tell.String(), "\n") {
-			if strings.HasPrefix(line, fake.Issuer()) {
-				authorize = line
+		first, _, ok := strings.Cut(out.String(), "\n")
+		if ok {
+			var state contract.SignIn
+			if err := json.Unmarshal([]byte(first), &state); err != nil {
+				t.Fatal(err)
 			}
+			authorize = state.URL
 		}
 		time.Sleep(10 * time.Millisecond)
-	}
-	if !strings.Contains(tell.String(), refusedHint) {
-		t.Errorf("the address came without the word on a refusal: %q", tell.String())
 	}
 	if status := fake.Approve(authorize, nil); status != http.StatusOK {
 		t.Fatalf("callback = %d", status)
@@ -69,14 +76,15 @@ func TestASignInPrintsItsOutcome(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	var outcome signInOutcome
-	if err := json.Unmarshal(out.Bytes(), &outcome); err != nil || outcome.State != contract.SignInConnected || outcome.Provider != contract.ProviderChatGPT {
+	_, last, _ := strings.Cut(out.String(), "\n")
+	var outcome contract.SignIn
+	if err := json.Unmarshal([]byte(last), &outcome); err != nil || outcome.State != contract.SignInConnected {
 		t.Fatalf("printed %q (%v)", out.String(), err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "chatgpt.json")); err != nil {
 		t.Errorf("the sign-in was not kept: %v", err)
 	}
-	if strings.Contains(out.String()+tell.String(), "access-") {
+	if strings.Contains(out.String(), "access-") {
 		t.Error("a token was printed")
 	}
 }

@@ -1,0 +1,103 @@
+package cli
+
+// operation is the shared inventory for dispatch and discovery. Only the
+// selected leaf expands its I/O, operands and example in the manual.
+type operation struct {
+	Path                          string `json:"path"`
+	Usage                         string `json:"usage"`
+	Summary                       string `json:"summary"`
+	effect, fields, example, note string
+}
+
+var commonCommands = []operation{
+	{"version", "version", "Print the build version and source revision.", "read", "name version revision?", "", "Works offline without starting the daemon."},
+	{"status", "status", "Check the local daemon and its active leases.", "read", "pid version leases", "", "Starts a daemon if needed. Use gotato version for build metadata."},
+	{"workspace list", "workspace list", "Show named workspaces and their folders.", "read", "workspaces problems?", "", "Use the returned dir with gotato -C."},
+	{"workspace create", "workspace create NAME [DIR...]", "Group folders into a named workspace.", "create", "id dir folders", "Docs .", "Folder paths are resolved from the current directory."},
+	{"workspace rename", "workspace rename ID NAME", "Rename a workspace without moving its files.", "edit", "id dir name", "\"$id\" 'Design notes'", "Get the workspace ID from workspace list."},
+	{"task list", "task list", "List background tasks.", "read", "array", "", "These are background tasks. Use session list for conversations."},
+	{"task stop", "task stop ID", "Stop one background task.", "stop", "ok", "\"$id\"", "Use the task ID from task list. Stopping a task cannot undo earlier writes."},
+	{"config providers list", "config providers list", "Inspect provider connections.", "read", "providers", "", "Lists connection state without exposing keys."},
+	{"config providers add", "config providers add [PROVIDER]", "Connect a catalog entry or add a custom endpoint.", "edit", "id name", "anthropic", "Omit the provider name to read one provider definition from stdin as JSON."},
+	{"config providers key", "config providers key set|remove PROVIDER", "Set a key from stdin or remove a saved key.", "edit", "ok", "set anthropic < key.txt", "Supply one nonempty line on stdin for set. Keep keys out of arguments."},
+	{"config providers sign-in", "config providers sign-in PROVIDER", "Start a browser sign-in and wait for the result.", "authenticate", "state url?", "chatgpt", "If the first state is pending, open its URL and wait for a second line. Keep sign-in URLs private."},
+	{"config providers sign-in-status", "config providers sign-in-status PROVIDER", "Check a browser sign-in already in progress.", "read", "state", "chatgpt", "Returns not_found before sign-in starts. Check connections with config providers list."},
+	{"config models list", "config models list [PROVIDER]", "List offered models or one provider's catalog.", "read", "models", "", "With a provider, the result also identifies the provider."},
+	{"config models default", "config models default [MODEL]", "Read or change the default model.", "conditional", "default_model", "", "Omit MODEL to read. Passing a provider/model changes the default."},
+	{"config models show", "config models show MODEL", "Include a model in the picker.", "edit", "ok", "\"$model\"", "Use provider/model from config models list PROVIDER."},
+	{"config models hide", "config models hide MODEL", "Hide a model from the picker.", "edit", "ok", "\"$model\"", "Use provider/model from config models list PROVIDER. Verify with config models list."},
+	{"config models soft-ceiling", "config models soft-ceiling [--suggest | MODEL TOKENS]", "Inspect or change compaction thresholds.", "conditional", "models", "--suggest", "No arguments lists thresholds. --suggest reads prior compactions. MODEL TOKENS writes a threshold. Use 0 to reset or -1 to disable."},
+	{"config mcp list", "config mcp list", "Inspect configured servers, tools and token estimates.", "read", "servers problems?", "", "Tools come from the last listing. Token costs are estimates."},
+	{"config mcp put", "config mcp put", "Add or replace a server definition.", "edit", "name state", "< server.json", "Reads a complete JSON definition from stdin. Replaces the entry with the same name."},
+	{"config mcp remove", "config mcp remove SERVER", "Delete a server definition.", "remove", "ok", "notes", "Use config mcp off to keep its settings."},
+	{"config mcp on", "config mcp on SERVER", "Enable a configured server.", "edit", "name state", "notes", "Use config mcp check to test its connection."},
+	{"config mcp off", "config mcp off SERVER", "Disable a server and keep its settings.", "edit", "name state", "notes", "A run in progress keeps its tools."},
+	{"config mcp check", "config mcp check SERVER", "Test a server connection.", "connect", "name state", "notes", "May start a server or contact its URL. A failed connection exits 1."},
+	{"config mcp tool", "config mcp tool on|off SERVER TOOL", "Enable or disable one server tool.", "edit", "name state", "off notes search", "Get exact names from config mcp list. Existing runs keep their tools."},
+}
+
+var sessionCommands = []operation{
+	{"session list", "session list [--limit N] [--dir DIR] [--search TEXT]", "Find sessions by folder or search text.", "read", "sessions", "--dir . --limit 5", "Read sessions[].id. Inspect with session show or session events. Use --resume ID for an idle session, session message ID to steer active work."},
+	{"session show", "session show ID", "Inspect one session and preview its last reply.", "read", "id running last?", "\"$id\"", "The reply preview can be shorter than the original answer."},
+	{"session events", "session events ID [--after N] [--limit N]", "Read a page of stored events.", "read", "record_epoch head events", "\"$id\" --limit 20", "Page with events[-1].number as --after. Check record_epoch. Stop at head or an empty page. No live follow."},
+	{"session context", "session context ID", "Inspect the context for the next model turn.", "read", "session_id approx_tokens request", "\"$id\"", "The next request can include private text. It may differ from earlier requests."},
+	{"session message", "session message ID [--kind steer|follow_up|interrupt] [TEXT...]", "Send an instruction to a session.", "send", "queued message_id? text?", "\"$id\" --kind steer 'Focus on tests'", "Put --kind before text. Steer at next turn (default), follow_up after the run, interrupt now. Idle: steer and follow_up start a run. Interrupt requires active work. A queued message can be withdrawn by message_id."},
+	{"session withdraw", "session withdraw ID MESSAGE_ID", "Take back a queued message.", "withdraw", "text", "\"$id\" \"$message\"", "Only pending instructions can be withdrawn. Use the message_id from session message."},
+	{"session stop", "session stop ID", "Request a stop for the current run.", "stop", "id", "\"$id\"", "Tools may already have changed files. Check session show before continuing."},
+	{"session fork", "session fork ID [--before MSG]", "Copy history into a separate session.", "create", "id workspace", "\"$id\"", "Files stay shared. While a run is active, choose a boundary with --before."},
+	{"session rename", "session rename ID TITLE", "Change the title of a session.", "edit", "id", "\"$id\" 'API review'", "The session ID stays the same."},
+}
+
+var preferenceCommands = []operation{
+	{"config list", "config list", "Read all Desktop preferences.", "read", "", "", "Includes shortcut bindings and card positions."},
+	{"config get", "config get KEY", "Read one preference or a group of settings.", "read", "value", "keymap", "A single key like keymap.send gives a JSON string. Use keymap for all bindings. List keys with config list."},
+	{"config set", "config set KEY VALUE [KEY VALUE...]", "Save Desktop preferences together.", "edit", "ok", "theme dark zoom 1.25", "Save config get KEY first. Use config get keymap for bindings. Swap conflicting keys together. Empty unbinds. Read back after writing. Applies on the next launch."},
+	{"config reset", "config reset KEY [KEY...]", "Restore the defaults for the selected keys.", "edit", "ok", "keymap.send", "Takes effect on the next launch. Resetting keymap resets every shortcut."},
+}
+
+var windowCommands = []operation{
+	{"session open", "session open ID", "Show an existing session in Desktop.", "open_window", "session_id", "\"$id\"", "No prompt or run. Get the conversation ID from session list."},
+}
+
+// arguments lists positional values, leaving switches to the FlagSet.
+func (op operation) arguments() []argument {
+	required := func(name string) argument { return argument{Name: name, Type: "string", Count: "1"} }
+	optional := func(name string) argument { return argument{Name: name, Type: "string", Count: "?"} }
+	switch op.Path {
+	case "workspace create":
+		return []argument{required("NAME"), {Name: "DIR", Type: "directory", Count: "*"}}
+	case "workspace rename":
+		return []argument{required("ID"), required("NAME")}
+	case "session message":
+		return []argument{required("ID"), {Name: "TEXT", Type: "text", Count: "*"}}
+	case "session withdraw":
+		return []argument{required("ID"), required("MESSAGE_ID")}
+	case "session rename":
+		return []argument{required("ID"), required("TITLE")}
+	case "session show", "session events", "session context", "session fork", "session stop", "session open", "task stop":
+		return []argument{required("ID")}
+	case "config get":
+		return []argument{required("KEY")}
+	case "config reset":
+		return []argument{{Name: "KEY", Type: "string", Count: "+"}}
+	case "config set":
+		return []argument{{Name: "KEY VALUE", Type: "pair", Count: "+"}}
+	case "config providers key":
+		return []argument{{Name: "ACTION", Type: "string", Count: "1", Choices: []string{"set", "remove"}}, required("PROVIDER")}
+	case "config providers sign-in", "config providers sign-in-status":
+		return []argument{required("PROVIDER")}
+	case "config models list", "config providers add":
+		return []argument{optional("PROVIDER")}
+	case "config models default":
+		return []argument{optional("MODEL")}
+	case "config models show", "config models hide":
+		return []argument{required("MODEL")}
+	case "config models soft-ceiling":
+		return []argument{{Name: "MODEL TOKENS", Type: "pair", Count: "?"}}
+	case "config mcp remove", "config mcp on", "config mcp off", "config mcp check":
+		return []argument{required("SERVER")}
+	case "config mcp tool":
+		return []argument{{Name: "ACTION", Type: "string", Count: "1", Choices: []string{"on", "off"}}, required("SERVER"), required("TOOL")}
+	}
+	return nil
+}

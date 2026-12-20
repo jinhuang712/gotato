@@ -6,6 +6,7 @@
 //	gotato-eval diff [--html page.html] <A> <B>
 //	gotato-eval keep [--dir folder] eval/results/<run> <name>
 //	gotato-eval list
+//	gotato-eval cli --gotato PATH --case history
 //	gotato-eval changed [-n] [--base BRANCH] [--on WIRE=PROVIDER/MODEL] --max-cost USD
 //
 // run plays each chosen task in a fresh copy of its files, checks it, takes
@@ -43,6 +44,7 @@ const usage = `usage:
   gotato-eval report [--json] [--html file] <run dir | kept file>
   gotato-eval diff [--html file] <A> <B>   (each a run dir or a kept file)
   gotato-eval keep [--dir folder] <run dir> <name>
+  gotato-eval cli --gotato PATH --case history|keymap|recover|receipt|steer
   gotato-eval list [--tasks dir] [--extra-tasks dir]
   gotato-eval changed [-n] [--base branch] [--on wire=provider/model] --max-cost USD
 Run "gotato-eval run -h" for the flags of run`
@@ -66,6 +68,8 @@ func dispatch(ctx context.Context, args []string, out io.Writer) error {
 		return errUsage
 	}
 	switch args[0] {
+	case "cli":
+		return cliCommand(ctx, args[1:], os.Stdin, out)
 	case "run":
 		return runCommand(ctx, args[1:], out)
 	case "report":

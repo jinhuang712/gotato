@@ -203,7 +203,7 @@ The live Session is built again for each Run. Dropping it loses only a queued me
 ## Outside the library
 
 - `internal/text/`, `internal/hostlink/` and `internal/recordlink/` are shared packages that the shipped packages may import.
-- `harness/` is the harness: what turns a Session into one a person works in (a Daemon, its routes, the tools of a machine, a person's providers and keys) and the headless command `gotato run`. It is a module of its own that uses the runtime through its public API alone and carries no window (`harness/boundary_test.go`).
+- `harness/` is the harness: what turns a Session into one a person works in (a Daemon, its routes, the tools of a machine, a person's providers and keys) and the headless command `gotato`. It is a module of its own that uses the runtime through its public API alone and carries no window (`harness/boundary_test.go`).
 - `apps/desktop/` is Gotato Desktop, the native window over the harness, a module of its own that nothing imports (`apps/desktop/boundary_test.go`).
 - `bench/refservice/` is the smallest service one would write around Gotato, used to measure the footprint.
 

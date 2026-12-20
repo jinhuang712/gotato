@@ -2,7 +2,7 @@
 
 # AGENTS.md: how to work in Gotato
 
-Gotato is a monorepo holding four aligned product lines: **the model layer** (the module `models`, which a program that calls a model takes alone), **Gotato Runtime** (a minimal, synchronous, Go-native agent runtime library: the root module with `core` and `runtime`, and `adapters/*`), **the harness** (the agent harness and its `gotato run` command under `harness`, which carries no window and runs on a desk or on a server) and **Gotato Desktop** (the native desktop app under `apps/desktop`, a Client of the harness). This file is the single repository-wide rulebook for every coding agent and contributor.
+Gotato is a monorepo holding four aligned product lines: **the model layer** (the module `models`, which a program that calls a model takes alone), **Gotato Runtime** (a minimal, synchronous, Go-native agent runtime library: the root module with `core` and `runtime`, and `adapters/*`), **the harness** (the agent harness and its `gotato` command under `harness`, which carries no window and runs on a desk or on a server) and **Gotato Desktop** (the native desktop app under `apps/desktop`, a Client of the harness). This file is the single repository-wide rulebook for every coding agent and contributor.
 
 Every runtime change passes the questions in *Keeping it small*; what fails them belongs to an application built on Gotato (the harness, `apps/desktop`) or to the service around it.
 
@@ -55,7 +55,7 @@ The module root holds the monorepo entry docs, `project.pmo`, and Go module file
 | `runtime/store/storetest/` | The Store contract suite |
 | `internal/` | Shared packages (`text`, `hostlink`, `recordlink`), and our own test tools, which nobody outside the repository can import (`testkit`, `wireplay`, `reftasks`, `workload`, `layercheck`, `journaltest`, and `cmd/` with the test CLI `gotato`, `gotato-workload`, `gotato-weight`, and `gatewayconf`) |
 | `adapters/http/`, `adapters/mcp/` | Adapters, each a Go module of its own |
-| `harness/` | The harness, a Go module of its own that carries no window: the Daemon and the routes it serves (`harness/contract`), the Client of them (`harness/client`), what a Client shows of a Session (`harness/timeline`), a person's providers and keys (`harness/accounts`), the tools of a machine, and the headless command `gotato run` |
+| `harness/` | The harness, a Go module of its own that carries no window: the Daemon and the routes it serves (`harness/contract`), the Client of them (`harness/client`), what a Client shows of a Session (`harness/timeline`), a person's providers and keys (`harness/accounts`), the tools of a machine, and the headless command `gotato` |
 | `bench/refservice/` | The reference service that Runtime goals (`pmo list --kind eval --in runtime`) measure, a Go module of its own |
 | `apps/desktop/` | Gotato Desktop: the native window over the harness (`window`, `cmd/gotato-desktop`), and the product docs of the app, a Go module of its own |
 | `eval/` | The evaluation pipeline, a Go module of its own and a test tool with no contract: the tasks, the adapter of the harness's headless command, the trace, the metrics and the command `gotato-eval` (`docs/harness/specs/eval.md`); its first part is built |

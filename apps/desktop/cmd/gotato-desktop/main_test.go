@@ -162,7 +162,7 @@ func TestBundledCommands(t *testing.T) {
 	if code := cmd.Execute([]string{"--help", "--json"}, nil, &out, &notes); code != 0 {
 		t.Fatal(notes.String())
 	}
-	for _, part := range []string{"gotato run ", "session open", "--desktop", "config get"} {
+	for _, part := range []string{"--resume", "session open", "--desktop", "config get"} {
 		if !strings.Contains(out.String(), part) {
 			t.Errorf("missing %q", part)
 		}

@@ -1,7 +1,6 @@
 package adapter
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,21 +8,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
-	"strings"
-	"sync"
 	"time"
 
 	"github.com/jinhuang712/gotato/eval/trace"
-)
-
-// The variables an older gotato-run reads: the model, its effort, and the
-// file of the prompts.
-const (
-	modelVariable   = "GOTATO_MODEL"
-	effortVariable  = "GOTATO_EFFORT"
-	promptsVariable = "GOTATO_PROMPTS"
-	signInVariable  = "GOTATO_SIGN_IN"
 )
 
 // The raw output files of a gotato trial, and the prompts file it is given.
@@ -43,28 +30,10 @@ const stopGrace = 10 * time.Second
 // gotatoName is the agent name a gotato trace records.
 const gotatoName = "gotato"
 
-// probeTimeout is the time allowed for gotato to respond to the probe.
-const probeTimeout = 3 * time.Second
-
-// exitUsage is the exit code of gotato-run with flags and no prompt.
-const exitUsage = 2
-
-// commandForm is how the executable accepts a trial's prompts.
-type commandForm uint8
-
-const (
-	commandEnv commandForm = iota
-	commandFlags
-	commandRun
-)
-
 // Gotato runs the harness through the gotato CLI.
 type Gotato struct {
 	// Binary is the path of the gotato executable.
 	Binary string
-
-	probe sync.Once
-	form  commandForm
 }
 
 var _ Adapter = (*Gotato)(nil)
@@ -79,14 +48,7 @@ func BuildGotato(ctx context.Context, harnessDir, out string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	pkg := "./cmd/gotato"
-	// [WORKAROUND] older revisions used by changed have the standalone gotato-run command.
-	if _, err := os.Stat(filepath.Join(harnessDir, pkg)); errors.Is(err, os.ErrNotExist) {
-		pkg = "./cmd/gotato-run"
-	} else if err != nil {
-		return "", err
-	}
-	cmd := exec.CommandContext(ctx, "go", "build", "-o", bin, pkg)
+	cmd := exec.CommandContext(ctx, "go", "build", "-o", bin, "./cmd/gotato")
 	cmd.Dir = harnessDir
 	if msg, err := cmd.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("adapter: build gotato: %w\n%s", err, msg)
@@ -99,9 +61,11 @@ func BuildGotato(ctx context.Context, harnessDir, out string) (string, error) {
 // killing it if it has not exited stopGrace later. A Job runs in a home of
 // its own, but for one on a sign-in (inTrialHome).
 func (g *Gotato) Run(ctx context.Context, job Job) (Result, error) {
-	files := gotatoFiles(job.OutDir)
-	// The probe, if this is the first Run, comes before the clock of the limit starts.
-	g.probe.Do(func() { g.form = probeCommand(g.Binary) })
+	outDir, err := filepath.Abs(job.OutDir)
+	if err != nil {
+		return Result{}, err
+	}
+	files := gotatoFiles(outDir)
 	limited, cancel := context.WithTimeout(ctx, job.Limit)
 	defer cancel()
 	cmd, closeFiles, err := g.command(limited, job, files)
@@ -153,60 +117,21 @@ func (g *Gotato) command(ctx context.Context, job Job, files []string) (*exec.Cm
 	if err != nil {
 		return nil, nil, errors.Join(fmt.Errorf("adapter: %w", err), stdout.Close())
 	}
-	args, env := g.invocation(job, files[2])
-	cmd := exec.CommandContext(ctx, g.Binary, args...)
-	cmd.Dir, cmd.Stdout, cmd.Stderr, cmd.Env = job.Dir, stdout, stderr, env
-	// [LIVENESS] an interrupt lets gotato close its harness and its tools' processes; the kill after stopGrace ends one that hangs.
-	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
-	cmd.WaitDelay = stopGrace
-	closeFiles := func() error { return errors.Join(stdout.Close(), stderr.Close()) }
-	return cmd, closeFiles, nil
-}
-
-// invocation is the arguments and environment for a trial of the CLI
-// version built on this side of the comparison.
-func (g *Gotato) invocation(job Job, promptsPath string) (args, env []string) {
-	env = os.Environ()
-	if g.form == commandEnv {
-		// [WORKAROUND] a base built before gotato-run took flags reads its prompts from variables.
-		return nil, append(env, modelVariable+"="+job.Model, effortVariable+"="+job.Effort, promptsVariable+"="+promptsPath)
-	}
-	if g.form == commandRun {
-		args = []string{"run"}
-	}
-	args = append(args, "--temporary", "--json")
+	args := []string{"--temporary", "--json"}
 	if job.Model != "" {
 		args = append(args, "--model", job.Model)
 	}
 	if job.Effort != "" {
 		args = append(args, "--effort", job.Effort)
 	}
-	return append(args, "--prompts", promptsPath), env
-}
-
-// probeCommand invokes the binary with no arguments and empty stdin. The
-// current CLI prints top-level usage. Older commands exit with no prompt,
-// using exitUsage when they support flags. Any argument, including --help,
-// could be a prompt to a command from before flags.
-func probeCommand(binary string) commandForm {
-	// [LIVENESS] bound the probe and the wait for its output pipes to close.
-	ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, binary)
-	cmd.WaitDelay = probeTimeout
-	// [CONTRACT] older commands can start a trial or sign-in from these variables with no arguments.
-	cmd.Env = slices.DeleteFunc(os.Environ(), func(kv string) bool {
-		return strings.HasPrefix(kv, promptsVariable+"=") || strings.HasPrefix(kv, signInVariable+"=")
-	})
-	output, err := cmd.CombinedOutput()
-	if bytes.Contains(output, []byte("gotato run ")) {
-		return commandRun
-	}
-	var exit *exec.ExitError
-	if errors.As(err, &exit) && exit.ExitCode() == exitUsage {
-		return commandFlags
-	}
-	return commandEnv
+	cmd := exec.CommandContext(ctx, g.Binary, append(args, "--prompts", files[2])...)
+	cmd.Dir, cmd.Stdout, cmd.Stderr = job.Dir, stdout, stderr
+	cmd.Env = cmd.Environ()
+	// [LIVENESS] an interrupt lets gotato close its harness and its tools' processes; the kill after stopGrace ends one that hangs.
+	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+	cmd.WaitDelay = stopGrace
+	closeFiles := func() error { return errors.Join(stdout.Close(), stderr.Close()) }
+	return cmd, closeFiles, nil
 }
 
 // startFailure is err when the process could not be started, and nil when

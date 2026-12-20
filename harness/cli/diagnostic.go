@@ -14,6 +14,9 @@ func diagnostic(err error, hint string) map[string]any {
 		"exit_code": code,
 		"help":      hint,
 	}
+	if usage, ok := errors.AsType[*outputUsageError](err); ok && len(usage.suggest) > 0 {
+		payload["suggest_argv"] = usage.suggest
+	}
 	if ce, ok := errors.AsType[*client.Error](err); ok {
 		payload["code"] = ce.Code
 		payload["not_run"] = ce.NotRun

@@ -3,26 +3,68 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 )
 
-func TestCLIHelpIsMachineReadable(t *testing.T) {
-	var out, notes bytes.Buffer
-	if code := (Command{}).Execute([]string{"--help", "--json"}, strings.NewReader(""), &out, &notes); code != 0 || !json.Valid(out.Bytes()) || !strings.Contains(out.String(), "run") {
-		t.Fatalf("exit %d: %s %s", code, out.String(), notes.String())
-	}
-}
-
-func TestCommandHelpUsesTheSameOperations(t *testing.T) {
-	cmd := Command{}
-	for _, topic := range []string{"config", "config mcp", "run", "session", "session message", "workspace", "task"} {
-		var out, notes bytes.Buffer
-		args := append(strings.Fields(topic), "--help", "--json")
-		code := cmd.Execute(args, nil, &out, &notes)
-		var m manual
-		if code != 0 || json.Unmarshal(out.Bytes(), &m) != nil || m.Topic != topic || len(m.Commands) == 0 {
-			t.Errorf("help for %s: %d %s %s", topic, code, &out, &notes)
+func TestCommandDiscovery(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	for _, bundled := range []bool{false, true} {
+		cmd := Command{}
+		count := 33
+		if bundled {
+			cmd.Preferences = func(string, []string) (any, error) { t.Fatal("read preferences"); return nil, nil }
+			cmd.OpenDesktop = func(string) error { t.Fatal("opened Desktop"); return nil }
+			count += 5
 		}
+		exec := func(args ...string) string {
+			t.Helper()
+			var out, errs bytes.Buffer
+			if code := cmd.Execute(args, failingReader{}, &out, &errs); code != 0 || errs.Len() > 0 {
+				t.Fatalf("%q: %d %s", args, code, errs.String())
+			}
+			return out.String()
+		}
+		var root struct {
+			Version  int `json:"help_version"`
+			Build    string
+			Commands []operation
+			Options  []struct{ Name string }
+		}
+		raw := exec("--help", "--json")
+		if err := json.Unmarshal([]byte(raw), &root); err != nil || root.Version != 1 || len(root.Commands) != count || (root.Build == "bundled") != bundled {
+			t.Fatalf("catalog: %v %d %s %d", err, root.Version, root.Build, len(root.Commands))
+		}
+		var optionNames []string
+		for _, opt := range root.Options {
+			optionNames = append(optionNames, opt.Name)
+		}
+		if !slices.Contains(optionNames, "--resume") || slices.Contains(optionNames, "--session") || slices.Contains(optionNames, "--desktop") != bundled {
+			t.Fatalf("flags: %q", optionNames)
+		}
+		for _, op := range root.Commands {
+			args := strings.Fields(op.Path)
+			text := exec(append(args, "--help", "--json")...)
+			var doc struct {
+				Topic string
+				IO    struct {
+					Stdout struct {
+						Default   string
+						Selectors []any
+					}
+					Effect any
+				}
+				Examples []string
+			}
+			if err := json.Unmarshal([]byte(text), &doc); err != nil || op.Path == "run" || doc.Topic != op.Path || doc.IO.Effect == nil || doc.IO.Stdout.Selectors == nil || doc.IO.Stdout.Default == "" || len(doc.Examples) == 0 || !strings.HasPrefix(doc.Examples[0], "gotato "+op.Path) {
+				t.Fatalf("%s: %v %s", op.Path, err, text)
+			}
+		}
+	}
+	if entries, _ := os.ReadDir(home); len(entries) > 0 {
+		t.Fatalf("help touched HOME: %v", entries)
 	}
 }

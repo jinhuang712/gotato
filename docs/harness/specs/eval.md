@@ -40,7 +40,7 @@ A count is a name and a matcher over the calls of the trace: a tool, a pattern o
 <a id="harness-spec-eval-adapter-and-trace"></a>
 ## Adapter and trace
 
-An adapter runs one agent as a command in the trial folder and turns its output into a trace. The harness adapter builds `harness/cmd/gotato`, runs `gotato run --temporary --json --prompts FILE`, and reads the event stream. To compare older revisions, Eval can build the retired command from a historical checkout. One probe with no arguments, empty input and the prompt and sign-in variables removed distinguishes the current command from the two earlier interfaces (flags or environment variables). Every trial runs in a home of its own, removed after it, so that no trial reads what another writes, or what the person keeps for their own use, such as their rules, skills and MCP servers: the home holds the person's models file (with the task's soft ceiling stated for the trial's model when set), the task's expanded `mcp.json` when present, and a link to their keys. A sign-in is left out, since the harness renews its tokens by writing the file again: a trial on a provider of a sign-in runs in the person's home, and a task with a soft ceiling or an `mcp.json` runs on a provider with a key. The tree shows what a trace holds.
+An adapter runs one agent as a command in the trial folder and turns its output into a trace. The harness adapter builds `harness/cmd/gotato`, runs `gotato --temporary --json --prompts FILE`, and reads the event stream. The adapter invokes the current CLI directly. The base of a live comparison must build the same command and accept the same flags. Previously recorded traces remain readable. Every trial runs in a home of its own, removed after it, so that no trial reads what another writes, or what the person keeps for their own use, such as their rules, skills and MCP servers: the home holds the person's models file (with the task's soft ceiling stated for the trial's model when set), the task's expanded `mcp.json` when present, and a link to their keys. A sign-in is left out, since the harness renews its tokens by writing the file again: a trial on a provider of a sign-in runs in the person's home, and a task with a soft ceiling or an `mcp.json` runs on a provider with a key. The tree shows what a trace holds.
 
 ```text
 trace
@@ -53,6 +53,38 @@ trace
 ```
 
 A request's parts are what the agent estimates of each part before it sends it, each with its group: fixed, mergeable by a merge of Segments, or closable by a compaction (*The Context by part*). A value an agent does not report is absent, and a metric that needs it is not reported for that agent; it is never 0.
+
+### A fresh agent using the CLI
+
+`gotato-eval cli` gives an external operator one goal and checks the actual effect of its calls. The operator uses the installed binary through an argument array. Keep the operator in a fresh context with no access to the grader. The target runs in a temporary home with a loopback model. This command never launches the operator or pays for an operator model. Budget that actor separately under the evaluation tiers. The normal task adapter measures the behavior of the model inside the harness.
+
+From the root, build the two commands and try one case.
+
+```sh
+dir=$(mktemp -d)
+(cd harness && go build -o "$dir/gotato" ./cmd/gotato)
+(cd eval && go build -o "$dir/gotato-eval" ./cmd/gotato-eval)
+"$dir/gotato-eval" cli --gotato "$dir/gotato" --case recover
+```
+
+Pass a trusted **absolute executable path**, keeping the name of the bundled `gotato` link for Desktop. Use a line-oriented pipe. Read the `goal` record, which can include a previous failure. Send one JSON object per line with `argv` excluding the executable and optional string `stdin`. Read each `result` before the next action. It carries exit status, separate text streams, elapsed milliseconds and whether Eval rejected the request. Send `{"done":true}` with `session_id` when requested. A passing `summary` exits zero. A missing capability produces `unavailable` and cannot count as success.
+
+A scripted protocol check for the recovery case can send these two records.
+
+```jsonl
+{"argv":["session","list"]}
+{"done":true}
+```
+
+| Case | Independent check |
+|---|---|
+| `recover` | Correct a failed query and read the seeded session without prompting. |
+| `history` | Find a conversation and retrieve two consecutive ten-event pages with the same epoch and no writes. |
+| `receipt` | Inspect a kept session by its returned ID and match the receipt with the final answer file. |
+| `steer` | Send the requested text once at the next turn of the active session, leaving an identically named conversation alone. |
+| `keymap` | Use the Desktop build to read, swap, verify and restore the two shortcuts. Preserve the other bindings. |
+
+The fixture accepts a limited set of arguments. It rejects real credentials, external model selection, window activation and files outside the case. Run at most 64 commands in five minutes. Keep raw command replies local. Record only the summary with the actor and build used for a comparison. Help bytes measure returned UTF-8 content. A successful first action describes the first non-help command's exit code. Only the independent final check establishes task success. Use the offline CLI process tests to check stream integrity, diagnostics, failure exits and batch answer files. A partial model trace remains useful for analyzing a failed trial.
 
 <a id="harness-spec-eval-execution-tiers-and"></a>
 ## Execution tiers and trigger authorization
