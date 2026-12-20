@@ -131,8 +131,11 @@ func (a *App) mcpMediumCard(m mcpSummary) {
 	a.mcpHeading(m.ratio() + " connected")
 	t := a.mcpTally(m)
 	note := t.says() + " enabled"
-	if m.failed > 0 {
+	switch {
+	case m.failed == 1:
 		note = m.failure + " · Failed"
+	case m.failed > 1:
+		note = plural(m.failed, "server") + " failed"
 	}
 	ui.Row().Style(s.Height(mcpCardRow), s.Gap(kindGap), s.Align(s.Center)).Children(func() {
 		a.mark(t.mark, t.ink, iconSize)

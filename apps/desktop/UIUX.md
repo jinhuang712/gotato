@@ -503,7 +503,7 @@ On 2026-12-20 the maintainer kept the Overview card read-only and moved recovery
 | MCP card | Verdict |
 | --- | --- |
 | Compact summary | Show connection and enabled tool counts. Click to open [Settings: MCP servers](#screen-settings-mcp). |
-| Failure detail | Give the first failed server priority when one needs attention. Keep Retry in Settings. |
+| Failure detail | Name a single failed server or count the failures when several need attention. Keep Retry in Settings. |
 | Agent setup | Offer setup in Settings. Hide the card when there are no servers. |
 
 On 2026-12-20 the maintainer chose B in the [MCP card size comparison](prototype/explorations/mcp-cards.html#B) and asked to refine the spacing. Use one alignment for the heading and the rows in both large cards. Allow long server names to shorten in the middle.
@@ -514,7 +514,7 @@ On 2026-12-20 the maintainer chose B in the [MCP card size comparison](prototype
 | B, separate status column | Chosen. Pair each state with its SVG and a word. Keep enabled tool counts on a common right edge and give the status column more space above the composer. |
 | C, glyphs on the right | Mixes counts and states in one column, making rows harder to compare. |
 
-**Proof**: MCP only, 2026-12-20. TestMCPCardColumnAlignment checked both large placements. Five sizes rendered offscreen in light and dark with normal, failed and long-name examples.
+**Proof**: MCP only, 2026-12-20. TestMCPCardColumnAlignment checked both large placements. Five sizes rendered offscreen in light and dark with normal, single-failure, multiple-failure and long-name examples.
 
 **Files** (5):
 

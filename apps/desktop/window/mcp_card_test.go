@@ -95,11 +95,15 @@ func TestMCPCardColumnAlignment(t *testing.T) {
 	}
 }
 
-func TestMCPSmallCardCountsFailures(t *testing.T) {
+func TestMCPCompactCardsCountFailures(t *testing.T) {
 	r := newCardRig(t)
 	list := mcpSample()
 	list.Servers = append(list.Servers, contract.MCPServerInfo{Name: "vault", State: contract.MCPStateFailed})
 	r.app.mcp.list.Set(list)
+	settle(r.tt)
+	if !r.shows("2 servers failed") {
+		t.Fatalf("medium card hides the second failure: %q", r.tt.Texts())
+	}
 	r.app.setCard(CardPref{cardMCP, placeSidebar, cardSmall})
 	settle(r.tt)
 	if !r.shows("2 failed") {

@@ -475,7 +475,8 @@
         'states',
         [
           ['normal', '正常'],
-          ['fail', '连接失败'],
+          ['fail', '单台失败'],
+          ['multi', '多台失败'],
           ['edge', '长名称'],
           ['none', '未配置'],
         ],
@@ -487,9 +488,9 @@
       if (state === 'none') return
       const rows = [
         ['github', 'ok', 7],
-        ['figma', 'ok', 3],
+        ['figma', state === 'multi' ? 'failed' : 'ok', 3],
         ['notes', 'off', 0],
-        ['tracker', state === 'fail' ? 'failed' : 'ok', 4],
+        ['tracker', state === 'fail' || state === 'multi' ? 'failed' : 'ok', 4],
       ]
       if (state === 'edge')
         rows.push(
@@ -500,7 +501,7 @@
       const connected = rows.filter((r) => r[1] === 'ok'),
         n = connected.length,
         total = connected.reduce((v, r) => v + r[2], 0),
-        bad = rows.find((r) => r[1] === 'failed')
+        failed = rows.filter((r) => r[1] === 'failed')
       const ratio = n + '/' + rows.length
       const title = flex('plug', '<strong>MCP servers</strong>')
       const legend =
@@ -534,7 +535,9 @@
         '</b><span>/ ' +
         rows.length +
         '</span></div>' +
-        (bad ? flex('failed', '1 failed', 'failed') : flex('wrench', total + ' tools', 'subtle')) +
+        (failed.length
+          ? flex('failed', failed.length + ' failed', 'failed')
+          : flex('wrench', total + ' tools', 'subtle')) +
         '</div>'
       $('medium').innerHTML =
         '<div class="card"><div class="head">' +
@@ -543,8 +546,12 @@
         ratio +
         ' connected</div>' +
         row(
-          (bad
-            ? flex('failed', bad[0] + ' · Failed', 'failed')
+          (failed.length
+            ? flex(
+                'failed',
+                failed.length === 1 ? failed[0][0] + ' · Failed' : failed.length + ' servers failed',
+                'failed',
+              )
             : flex('wrench', total + ' tools enabled', 'subtle')) +
             spacer +
             svg('arrow'),
@@ -554,7 +561,7 @@
         '<div class="card strip">' +
         flex('plug', 'MCP') +
         ratio +
-        (bad ? flex('failed', '1', 'failed') : flex('wrench', total, 'subtle')) +
+        (failed.length ? flex('failed', failed.length, 'failed') : flex('wrench', total, 'subtle')) +
         '</div>'
       $('summary').textContent = n + ' 台已连接　·　' + total + ' 个工具已启用'
       $('note').textContent = {
