@@ -238,10 +238,19 @@ Implemented in `apps/desktop/window/{icons,compact_size,dock,signin,stream,queue
 
 Single-key actions on rows, messages, tool calls, queues, compactions, cards and settings. Replies open Usage. Compactions link to their token counts.
 
-**Proof**: Offscreen on 2026-12-20. TestEveryMenuHasOneLetterForEachEntry, TestToolMenuFoldsAndCopiesInput, TestProgressMenuCopiesChecklist, TestReplyMenuOpensUsage and TestCompactionMenuCopiesAndRevealsMerge passed. Remaining destinations are tracked separately.
+The maintainer chose B in the [menu comparison](prototype/explorations/menu-icons.html#chosen) on 2026-12-20 and asked for destructive actions in red. The same placement applies to the header and the right-click menus.
 
-**Files** (1):
+| Option | Verdict |
+| --- | --- |
+| A, icons for every action | Too many similar marks in groups of copy commands. |
+| B, selected actions | Chosen. A 14-point column holds the key actions and selection dots. Rows without an icon keep the same text inset. |
+| C, stronger contrast | Keep B’s spacing and smaller icons. In the follow-up comparison, the maintainer chose red icons and labels with gray shortcuts for destructive actions. Disabled rows return to gray. |
 
+**Proof**: Offscreen on 2026-12-20. TestEveryMenuHasOneLetterForEachEntry, TestToolMenuFoldsAndCopiesInput, TestProgressMenuCopiesChecklist, TestReplyMenuOpensUsage and TestCompactionMenuCopiesAndRevealsMerge passed. Remaining destinations are tracked separately. TestMenuIconColumn and TestMenuDangerColor passed offscreen on 2026-12-20, including disabled and re-enabled actions in both appearances.
+
+**Files** (2):
+
+- [menu-icons.html](<prototype/explorations/menu-icons.html>) (exploration)
 - [context-menus.html](<prototype/menus/context-menus.html>) (prototype)
 
 **Delivered by** (1):
@@ -269,10 +278,13 @@ Single-key actions on rows, messages, tool calls, queues, compactions, cards and
 
 Inline popovers for the conversation header, models, efforts, send mode, folder and workspace picker, and card details.
 
-**Proof**: 2026-12-20, offscreen. TestTheEffortMenuTakesTheKeys, TestTheModelPanelTakesTheKeys, TestNextStepAndItsMenu, TestThePickerTakesTheKeys and TestContextCardDetails passed with the race detector in three runs. TestHeaderForkAndSessionID and TestHeaderWhileRunningStillCopiesID passed offscreen on 2026-12-20.
+The conversation header follows the [selected menu design](prototype/explorations/menu-icons.html#chosen). See [Right-click menus](#menu-context-menus) for the comparison. The shortcut letters stay on one right edge.
 
-**Files** (1):
+**Proof**: 2026-12-20, offscreen. TestTheEffortMenuTakesTheKeys, TestTheModelPanelTakesTheKeys, TestNextStepAndItsMenu, TestThePickerTakesTheKeys and TestContextCardDetails passed with the race detector in three runs. TestHeaderForkAndSessionID and TestHeaderWhileRunningStillCopiesID passed offscreen on 2026-12-20. TestMenuIconColumn and TestMenuDangerColor passed offscreen on 2026-12-20, including disabled and re-enabled actions in both appearances.
 
+**Files** (2):
+
+- [menu-icons.html](<prototype/explorations/menu-icons.html>) (exploration)
 - [popovers.html](<prototype/menus/popovers.html>) (prototype)
 
 **Delivered by** (1):

@@ -205,8 +205,8 @@ func (a *App) providerMenu(p contract.ProviderInfo) {
 			m.Item("Sign in again", ui.KeyS).OnClick(a.signIn)
 			return
 		}
-		m.Item("Change key", ui.KeyC).OnClick(func() { a.openKey(p.ID) })
-		m.Item("Remove key", ui.KeyR).OnClick(func() {
+		m.Item("Change key", ui.KeyC).Icon(iconKey).OnClick(func() { a.openKey(p.ID) })
+		m.Item("Remove key", ui.KeyR).Danger(menuTrash).OnClick(func() {
 			a.change("The key could not be removed", p.ID, func(ctx context.Context) error { return a.cfg.Backend.RemoveKey(ctx, p.ID) })
 		})
 	})

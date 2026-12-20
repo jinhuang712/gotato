@@ -111,10 +111,10 @@ const padPlus = 4
 func (a *App) headMenu(head ui.Element, dir string) {
 	c := ui.Current()
 	a.contextMenu(head, func(m *letterMenu) {
-		m.Item("New conversation here", ui.KeyN).OnClick(func() { a.startNewIn(dir) })
+		m.Item("New conversation here", ui.KeyN).Icon(iconCompose).OnClick(func() { a.startNewIn(dir) })
 		m.Item("Copy path", ui.KeyC).Disabled(dir == "").OnClick(func() { c.WriteClipboard(dir) })
 		if a.cfg.Reveal != nil {
-			m.Item("Reveal in Finder", ui.KeyF).Disabled(dir == "").OnClick(func() { a.cfg.Reveal(dir) })
+			m.Item("Reveal in Finder", ui.KeyF).Icon(iconFolder).Disabled(dir == "").OnClick(func() { a.cfg.Reveal(dir) })
 		}
 	})
 }

@@ -399,7 +399,7 @@ func (a *App) cardMenu(m *letterMenu, card CardPref) {
 	if card.Name == cardProgress {
 		c := ui.Current()
 		steps := a.semantic().Steps
-		m.Item("Copy checklist", ui.KeyC).OnClick(func() { c.WriteClipboard(progressMarkdown(steps)) })
+		m.Item("Copy checklist", ui.KeyC).Icon(menuChecklist).OnClick(func() { c.WriteClipboard(progressMarkdown(steps)) })
 		m.Separator()
 	}
 	for _, size := range cardSizes[card.Place] {
@@ -408,11 +408,11 @@ func (a *App) cardMenu(m *letterMenu, card CardPref) {
 		})
 	}
 	m.Separator()
-	label, place := "Move over the composer", placeComposer
 	if card.Place == placeComposer {
-		label, place = "Move to the sidebar", placeSidebar
+		m.Item("Move to the sidebar", ui.KeyV).Icon(iconOverview).OnClick(func() { a.setCard(card.in(placeSidebar)) })
+	} else {
+		m.Item("Move over the composer", ui.KeyV).OnClick(func() { a.setCard(card.in(placeComposer)) })
 	}
-	m.Item(label, ui.KeyV).OnClick(func() { a.setCard(card.in(place)) })
 }
 
 // cardTitle builds the first line of a card: its name, and at its end a fact

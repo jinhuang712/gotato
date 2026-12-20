@@ -84,7 +84,7 @@ func (a *App) fileMenu(cell ui.Element, f timeline.FileChange) {
 	a.cardRowMenu(cell, cardChanged, func(m *letterMenu) {
 		m.Item("Copy path", ui.KeyC).OnClick(func() { c.WriteClipboard(f.Path) })
 		if a.cfg.Reveal != nil && !f.Deleted {
-			m.Item("Reveal in Finder", ui.KeyF).OnClick(func() { a.cfg.Reveal(f.Path) })
+			m.Item("Reveal in Finder", ui.KeyF).Icon(iconFolder).OnClick(func() { a.cfg.Reveal(f.Path) })
 		}
 	})
 }

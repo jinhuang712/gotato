@@ -73,16 +73,16 @@ func (a *App) spaceChevron(it sideItem) {
 // second step of Delete.
 func (a *App) spaceMenu(head ui.Element, it sideItem) {
 	a.contextMenu(head, func(m *letterMenu) {
-		m.Item("New conversation here", ui.KeyN).OnClick(func() { a.startNewIn(it.path) })
-		m.Item("Open", ui.KeyO).OnClick(func() { a.openWorkspace(it.space) })
-		m.Item("Rename", ui.KeyR).OnClick(func() {
+		m.Item("New conversation here", ui.KeyN).Icon(iconCompose).OnClick(func() { a.startNewIn(it.path) })
+		m.Item("Open", ui.KeyO).Icon(menuLaunch).OnClick(func() { a.openWorkspace(it.space) })
+		m.Item("Rename", ui.KeyR).Icon(iconEdit).OnClick(func() {
 			a.openWorkspace(it.space)
 			if w, ok := a.spaceByID(it.space); ok {
 				a.startSpaceRename(w)
 			}
 		})
 		m.Separator()
-		m.Item("Delete", ui.KeyD).OnClick(func() {
+		m.Item("Delete", ui.KeyD).Danger(menuTrash).OnClick(func() {
 			a.openWorkspace(it.space)
 			a.spaces.edit.confirm.Set(true)
 		})

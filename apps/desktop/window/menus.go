@@ -38,15 +38,15 @@ const (
 func (a *App) headerMenu(cv *conversation) {
 	more := a.buttonMenu(a.moreOpen, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(m *letterMenu) {
 		running := a.menuRunning(cv.id)
-		m.Item("Rename", ui.KeyR).OnClick(func() { a.startRename(cv.id, true) })
-		m.Item("Fork", ui.KeyF).DisabledWhen(running).OnClick(func() { a.forkWhole(cv.id) })
+		m.Item("Rename", ui.KeyR).Icon(iconEdit).OnClick(func() { a.startRename(cv.id, true) })
+		m.Item("Fork", ui.KeyF).Icon(iconFork).DisabledWhen(running).OnClick(func() { a.forkWhole(cv.id) })
 		m.Separator()
 		a.shareItems(m, cv)
 		m.Separator()
-		m.Item("Open Context", ui.KeyO).OnClick(func() { a.openContextAt("") })
+		m.Item("Open Context", ui.KeyO).Icon(menuLayers).OnClick(func() { a.openContextAt("") })
 		m.Item("Compact now", ui.KeyC).DisabledWhen(running).OnClick(func() { a.compact(cv) })
 		m.Separator()
-		m.Item("Delete", ui.KeyD).DisabledWhen(running).OnClick(func() { a.remove(cv.id) })
+		m.Item("Delete", ui.KeyD).Danger(menuTrash).DisabledWhen(running).OnClick(func() { a.remove(cv.id) })
 	})
 	a.iconButtonIn(more.Key("conversation-menu"), iconMore, "More", controlHeight, iconSize).Style(s.Dynamic(func() s.Attr {
 		if a.moreOpen.Get() {
@@ -75,7 +75,7 @@ func (a *App) shareItems(m *letterMenu, cv *conversation) {
 	})
 	m.Item("Copy Session ID", ui.KeyI).OnClick(func() { c.WriteClipboard(cv.id) })
 	if a.cfg.SaveFile != nil {
-		m.Item("Export as Markdown…", ui.KeyE).OnClick(func() { a.export(cv) })
+		m.Item("Export as Markdown…", ui.KeyE).Icon(menuExport).OnClick(func() { a.export(cv) })
 	}
 }
 
@@ -102,15 +102,15 @@ func exportName(title string) string {
 func (a *App) userMenu(message ui.Element, cv *conversation, it *timeline.Item) {
 	c := ui.Current()
 	a.contextMenu(message, func(m *letterMenu) {
-		m.Item("Copy", ui.KeyC).OnClick(func() { c.WriteClipboard(contract.PlainMarks(it.Text, it.Files)) })
+		m.Item("Copy", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(contract.PlainMarks(it.Text, it.Files)) })
 		if !it.StartsRun {
 			return
 		}
 		m.Separator()
 		running := a.menuRunning(cv.id)
-		m.Item("Edit", ui.KeyE).DisabledWhen(running).OnClick(func() { a.editMessage(it) })
+		m.Item("Edit", ui.KeyE).Icon(iconEdit).DisabledWhen(running).OnClick(func() { a.editMessage(it) })
 		m.Item("Rewind to here", ui.KeyR).DisabledWhen(running).OnClick(func() { a.rewindTo(it) })
-		m.Item("Fork from here", ui.KeyF).OnClick(func() { a.forkFrom(cv, it) })
+		m.Item("Fork from here", ui.KeyF).Icon(iconFork).OnClick(func() { a.forkFrom(cv, it) })
 	})
 }
 
@@ -120,10 +120,10 @@ func (a *App) replyMenu(md ui.Element, cv *conversation, it *timeline.Item) {
 	c := ui.Current()
 	a.contextMenu(md, func(m *letterMenu) {
 		selected := selectedText(md.SelectedTexts())
-		m.Item("Copy", ui.KeyC).OnClick(func() { c.WriteClipboard(orDefault(selected, plainText(it.Text))) })
+		m.Item("Copy", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(orDefault(selected, plainText(it.Text))) })
 		m.Item("Copy as Markdown", ui.KeyM).OnClick(func() { c.WriteClipboard(it.Text) })
 		m.Separator()
-		m.Item("Quote in the composer", ui.KeyQ).OnClick(func() { a.quote(orDefault(selected, it.Text)) })
+		m.Item("Quote in the composer", ui.KeyQ).Icon(menuQuote).OnClick(func() { a.quote(orDefault(selected, it.Text)) })
 		if len(cv.live.Peek().Requests()) > 0 {
 			m.Item("Open usage in Context", ui.KeyO).OnClick(func() { a.openContextAt(usageTarget) })
 		}
@@ -135,10 +135,10 @@ func (a *App) compactionMenu(line ui.Element, cv *conversation, it *timeline.Ite
 	a.contextMenu(line, func(m *letterMenu) {
 		// [CONTRACT] An earlier version can include a compaction absent from the current Context.
 		if it.Compaction != nil && slices.Contains(cv.live.Peek().Items(), it) {
-			m.Item("Open in Context", ui.KeyO).OnClick(func() { a.openContextAt(it.ID) })
+			m.Item("Open in Context", ui.KeyO).Icon(menuLayers).OnClick(func() { a.openContextAt(it.ID) })
 		}
 		if it.Text != "" {
-			m.Item("Copy recap", ui.KeyC).OnClick(func() { c.WriteClipboard(it.Text) })
+			m.Item("Copy recap", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(it.Text) })
 		}
 	})
 }
@@ -172,14 +172,15 @@ func selectedText(parts []ui.SelectedText) string {
 func (a *App) toolMenu(line ui.Element, cv *conversation, it *timeline.Item, open func() bool) {
 	c := ui.Current()
 	a.contextMenu(line, func(m *letterMenu) {
-		action := "Expand"
+		action, glyph := "Expand", menuUnfold
 		if open() {
-			action = "Collapse"
+			action, glyph = "Collapse", menuFold
 		}
-		m.Item(action, ui.KeyE).OnClick(func() { cv.toggle(it.ID) })
-		what, text := toolCopy(it.Tool)
-		if what != "" {
-			m.Item(what, ui.KeyC).OnClick(func() { c.WriteClipboard(text) })
+		m.Item(action, ui.KeyE).Icon(glyph).OnClick(func() { cv.toggle(it.ID) })
+		if command, path := toolCopy(it.Tool); command != "" {
+			m.Item("Copy command", ui.KeyC).Icon(iconToolBash).OnClick(func() { c.WriteClipboard(command) })
+		} else if path != "" {
+			m.Item("Copy path", ui.KeyC).OnClick(func() { c.WriteClipboard(path) })
 		}
 		if args := it.Tool.Args; len(args) > 0 {
 			m.Item("Copy input", ui.KeyI).OnClick(func() { c.WriteClipboard(string(args)) })
@@ -187,36 +188,24 @@ func (a *App) toolMenu(line ui.Element, cv *conversation, it *timeline.Item, ope
 		if output := toolOutput(it); output != "" {
 			m.Item("Copy output", ui.KeyU).OnClick(func() { c.WriteClipboard(output) })
 		}
-		if open := a.toolFileAction(cv, it.Tool); open != "" {
-			m.Item(open, toolFileKey(open)).OnClick(func() { a.openToolFile(cv, it.Tool) })
-		}
+		a.toolFileItem(m, cv, it.Tool)
 	})
 }
 
-// toolFileKey is the letter of the entry that does what toolFileAction says:
-// the one the word starts with, as everywhere else in the menus.
-func toolFileKey(action string) ui.Key {
-	if action == "Open" {
-		return ui.KeyO
-	}
-	return ui.KeyF
-}
-
-// toolFileAction is what a click on the file a tool call names does, as
-// openFile does it: Open for a picture, Reveal in Finder for any other file,
-// and "" when there is no file or no way to open it.
-func (a *App) toolFileAction(cv *conversation, t *timeline.ToolCall) string {
+// toolFileItem offers the same action as clicking the path on a tool line.
+func (a *App) toolFileItem(m *letterMenu, cv *conversation, t *timeline.ToolCall) {
 	path := a.toolFile(cv, t)
+	if path == "" {
+		return
+	}
+	open := func() { a.openToolFile(cv, t) }
 	pictured := a.pictured(handed{Path: path})
 	switch {
-	case path == "":
-		return ""
 	case pictured && a.cfg.OpenPath != nil:
-		return "Open"
+		m.Item("Open", ui.KeyO).Icon(menuLaunch).OnClick(open)
 	case !pictured && a.cfg.Reveal != nil:
-		return "Reveal in Finder"
+		m.Item("Reveal in Finder", ui.KeyF).Icon(iconFolder).OnClick(open)
 	}
-	return ""
 }
 
 // orDefault is value, or fallback when value is empty.

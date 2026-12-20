@@ -59,8 +59,8 @@ func (a *App) queueLine(m timeline.Queued) {
 // queueMenu gives the line of a message that waits its menu: Edit and Remove.
 func (a *App) queueMenu(line ui.Element, id models.MessageID) {
 	a.contextMenu(line, func(m *letterMenu) {
-		m.Item("Edit", ui.KeyE).OnClick(func() { a.editQueued(id) })
-		m.Item("Remove", ui.KeyR).OnClick(func() { a.removeQueued(id) })
+		m.Item("Edit", ui.KeyE).Icon(iconEdit).OnClick(func() { a.editQueued(id) })
+		m.Item("Remove", ui.KeyR).Danger(iconClose).OnClick(func() { a.removeQueued(id) })
 	})
 }
 

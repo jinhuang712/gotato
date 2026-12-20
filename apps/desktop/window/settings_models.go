@@ -175,7 +175,7 @@ func (a *App) modelsMenu() {
 			m.Item("Open models.json", ui.KeyM).OnClick(func() { a.cfg.OpenPath(a.modelsFile()) })
 			m.Item("Open key file", ui.KeyK).OnClick(func() { a.cfg.OpenPath(a.keyFile()) })
 		}
-		m.Item("Refresh catalog", ui.KeyR).OnClick(a.refreshCatalog)
+		m.Item("Refresh catalog", ui.KeyR).Icon(iconReconnect).OnClick(a.refreshCatalog)
 	})
 	a.iconButtonIn(more.Key("models-menu"), iconMore, "More", controlHeight, iconSize).Style(s.NoShrink(true), s.Dynamic(func() s.Attr {
 		if a.models.menuOpen.Get() {

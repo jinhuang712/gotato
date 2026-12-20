@@ -74,7 +74,7 @@ Each table lists the pages of one folder. A page is one of two kinds: a `wirefra
 |---|---|---|---|---|
 | [menus/os-menu-bar.html](menus/os-menu-bar.html) | OS menu bar | The 7 menus | `CP6` | direction |
 | [menus/popovers.html](menus/popovers.html) | Inline popovers | The 6 popovers | `CP7, CP10` | direction |
-| [menus/context-menus.html](menus/context-menus.html) | Right-click menus | The 9 surfaces | `CP5` | direction |
+| [menus/context-menus.html](menus/context-menus.html) | Right-click menus | The 9 surfaces and [action icons](explorations/menu-icons.html#chosen) | `CP5` | direction |
 
 <a id="desktop-prototype-readme-state-machines"></a>
 ### State machines

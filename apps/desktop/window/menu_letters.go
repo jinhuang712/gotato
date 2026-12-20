@@ -15,7 +15,7 @@ const (
 	menuLetterGap   = 24
 	menuRowGap      = 8
 	menuLetterWidth = 12
-	menuMarkWidth   = 12
+	menuMarkWidth   = 14
 	menuRowMinH     = 24
 	menuPanelPad    = 4
 	menuPanelEdge   = 1
@@ -25,7 +25,7 @@ const (
 // The look of a menu: its panel, a row and the highlight of the row with the
 // focus, which is the ground of a selected row, the line between two groups,
 // which stops short of the panel's edges as a row's label does, and the letter
-// at a row's end, which takes the text's color while its row has the focus.
+// at a row's end, which stays neutral on destructive actions.
 // letterOff is a row that cannot be chosen.
 var (
 	letterPanel = s.Of(s.Padding(menuPanelPad), s.MinWidth(menuWidth), s.Overflow(s.Scroll), s.Radius(radiusPanel),
@@ -35,7 +35,7 @@ var (
 		s.Focused(s.Background(colors.fill2)))
 	letterLine = s.Of(s.Height(1), s.NoShrink(true), s.Background(s.Palette.Border), s.Margin(menuLineGap, menuRowPadX))
 	letterMark = s.Of(s.FontSize(sizeCaption), s.TextColor(s.Palette.TextMuted), s.Width(menuLetterWidth), s.TextAlign(s.Center), s.NoShrink(true),
-		s.Margin(0, 0, 0, menuLetterGap-menuRowGap), s.GroupFocusWithin(s.TextColor(colors.text)))
+		s.Margin(0, 0, 0, menuLetterGap-menuRowGap))
 	letterOff = s.TextColor(s.Palette.TextMuted)
 	// letterNote is the quiet word after a label.
 	letterNote = s.Of(s.FontSize(sizeCaption), s.TextColor(s.Palette.TextMuted), s.FontFeatures("tnum"), s.NoShrink(true))
@@ -57,6 +57,8 @@ type letterMenu struct {
 type letterItem struct {
 	label    string
 	key      ui.Key
+	glyph    *ui.SVG
+	danger   bool
 	line     bool
 	disabled func() bool
 	radio    bool
@@ -77,6 +79,18 @@ func (m *letterMenu) Item(label string, key ui.Key) *letterItem {
 // Separator adds a line between two groups of entries.
 func (m *letterMenu) Separator() {
 	m.items = append(m.items, &letterItem{line: true})
+}
+
+// Icon gives an action a mark in the same column as a selected option.
+func (it *letterItem) Icon(glyph *ui.SVG) *letterItem {
+	it.glyph = glyph
+	return it
+}
+
+// Danger marks an action that removes something or stops a task.
+func (it *letterItem) Danger(glyph *ui.SVG) *letterItem {
+	it.danger = true
+	return it.Icon(glyph)
 }
 
 // OnClick sets what the entry does when it is chosen, after the menu closed.
@@ -152,7 +166,7 @@ func (a *App) popupMenu(parts *ui.MenuParts, open *ui.Signal[bool], fill func(m 
 // draw makes the panel and the rows of the menu.
 func (m *letterMenu) draw(panel ui.Element) {
 	panel.Style(letterPanel).OnKey(m.key)
-	m.marks = slices.ContainsFunc(m.items, func(it *letterItem) bool { return it.radio })
+	m.marks = slices.ContainsFunc(m.items, func(it *letterItem) bool { return it.radio || it.glyph != nil })
 	for _, it := range m.items {
 		if it.line {
 			m.parts.Separator().Style(letterLine)
@@ -168,6 +182,9 @@ func (m *letterMenu) row(it *letterItem) {
 	if it.radio {
 		row.Role(ui.RoleMenuItemRadio).Checked(it.checked)
 	}
+	if it.danger {
+		row.Style(s.TextColor(colors.bad))
+	}
 	if it.disabled != nil {
 		row.Disabled(it.disabled).Style(s.When(it.disabled, letterOff))
 	}
@@ -176,22 +193,36 @@ func (m *letterMenu) row(it *letterItem) {
 	}
 	row.Children(func() {
 		if m.marks {
-			ui.Text(markOf(it)).Style(s.Width(menuMarkWidth), s.NoShrink(true))
+			it.mark()
 		}
 		ui.Column().Style(s.Grow(1)).Children(func() { ui.Text(it.label) })
 		if it.note != "" {
 			ui.Text(it.note).Style(letterNote)
 		}
-		ui.Text(it.letter()).Style(letterMark)
+		letter := ui.Text(it.letter()).Style(letterMark)
+		if !it.danger {
+			letter.Style(s.GroupFocusWithin(s.TextColor(colors.text)))
+		}
 	})
 }
 
-// markOf is what shows before the label of a row in a menu that has marks.
-func markOf(it *letterItem) string {
-	if it.radio && it.checked {
-		return "•"
+// mark keeps the labels aligned even on rows without an icon.
+func (it *letterItem) mark() {
+	if it.radio || it.glyph == nil {
+		dot := ""
+		if it.radio && it.checked {
+			dot = "•"
+		}
+		ui.Text(dot).Style(s.Width(menuMarkWidth), s.TextAlign(s.Center), s.NoShrink(true))
+		return
 	}
-	return ""
+	icon := ui.Icon(it.glyph).Style(s.Width(menuMarkWidth), s.Height(menuMarkWidth), s.NoShrink(true))
+	if !it.danger {
+		icon.Style(s.TextColor(colors.text2), s.GroupFocusWithin(s.TextColor(colors.text)))
+	}
+	if it.disabled != nil {
+		icon.Style(s.When(it.disabled, letterOff))
+	}
 }
 
 // key runs the entry whose letter is pressed, as a click does: the menu

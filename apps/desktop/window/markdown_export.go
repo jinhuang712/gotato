@@ -138,10 +138,8 @@ func plainText(md string) string {
 	return strings.TrimSpace(text)
 }
 
-// toolCopy is what a tool call's line can copy: the command of a command,
-// or the path a call read or changed. what names it in the menu, and is
-// empty when the call has neither.
-func toolCopy(t *timeline.ToolCall) (what, text string) {
+// toolCopy returns the original command or the path a tool read or changed.
+func toolCopy(t *timeline.ToolCall) (command, path string) {
 	var args struct {
 		Path    string `json:"path"`
 		Command string `json:"command"`
@@ -149,11 +147,9 @@ func toolCopy(t *timeline.ToolCall) (what, text string) {
 	_ = json.Unmarshal(t.Args, &args)
 	switch {
 	case t.ToolID == contract.ToolBash && args.Command != "":
-		return "Copy command", args.Command
+		return args.Command, ""
 	case t.Metadata[contract.MetaPath] != "":
-		return "Copy path", t.Metadata[contract.MetaPath]
-	case args.Path != "":
-		return "Copy path", args.Path
+		return "", t.Metadata[contract.MetaPath]
 	}
-	return "", ""
+	return "", args.Path
 }

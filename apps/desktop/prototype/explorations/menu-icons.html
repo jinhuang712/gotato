@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>Gotato Desktop · 菜单图标</title
+  ><link rel="icon" href="data:," />
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f5f4;
+      --ink: #1b1b1d;
+      --sub: #67676c;
+      --key: #98989d;
+      --rule: #0000001a;
+      --card: #fff;
+      --hover: #f1f1f1;
+      --danger: #a34a4f;
+      --shadow: 0 6px 20px #00000012, 0 1px 2px #0000000a;
+    }
+    :root.dark {
+      color-scheme: dark;
+      --bg: #19191b;
+      --ink: #ededee;
+      --sub: #b6b6ba;
+      --key: #909096;
+      --rule: #ffffff21;
+      --card: #29292b;
+      --hover: #ffffff14;
+      --danger: #dc8d92;
+      --shadow: 0 6px 20px #0003;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      max-width: 912px;
+      margin: 0 auto;
+      padding: 26px 20px 60px;
+      color: var(--ink);
+      font:
+        13px/1.4 -apple-system,
+        BlinkMacSystemFont,
+        "PingFang SC",
+        sans-serif;
+      background: var(--bg);
+      font-synthesis: none;
+    }
+    header,
+    nav,
+    .switch {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+      gap: 14px;
+      padding: 0 0 16px;
+    }
+    h1 {
+      font-size: 19px;
+      letter-spacing: -0.4px;
+      font-weight: 600;
+      margin: 0;
+    }
+    nav {
+      gap: 6px;
+    }
+    button,
+    select {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: 0;
+      padding: 5px 10px;
+      cursor: pointer;
+      border-radius: 6px;
+    }
+    button:hover,
+    select:hover {
+      background: var(--hover);
+    }
+    button[aria-pressed="true"],
+    select {
+      background: var(--card);
+      box-shadow:
+        0 0 0 1px var(--rule),
+        0 1px 3px #0001;
+    }
+    button svg {
+      vertical-align: middle;
+    }
+    #mode {
+      padding: 6px;
+    }
+    .switch {
+      gap: 2px;
+      background: var(--rule);
+      padding: 3px;
+      border-radius: 8px;
+    }
+    .switch button {
+      min-width: 30px;
+      padding: 3px 9px;
+    }
+    #columns,
+    .demos {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    #columns {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      padding: 13px 0 15px;
+      border-top: 1px solid var(--rule);
+      background: var(--bg);
+      box-shadow: 0 8px 12px var(--bg);
+    }
+    h2 {
+      font-size: 14px;
+      font-weight: 550;
+      margin: 0;
+    }
+    p {
+      margin: 4px 0 0;
+      color: var(--sub);
+      font-size: 12px;
+    }
+    section {
+      text-align: center;
+    }
+    section small {
+      color: var(--sub);
+      font-size: 12px;
+      display: block;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      margin: 22px 0 10px;
+    }
+    section:first-child small {
+      margin-top: 6px;
+    }
+    .menu {
+      background: var(--card);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--rule);
+      min-width: 180px;
+      max-width: 100%;
+      width: max-content;
+      margin: 0 auto;
+      box-shadow: var(--shadow);
+      text-align: left;
+      align-self: start;
+      font-size: 13px;
+      letter-spacing: 0;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      line-height: 15.5px;
+      border-radius: 4px;
+      cursor: default;
+      outline-offset: 0;
+    }
+    .row span {
+      flex: 1;
+      min-width: 0;
+    }
+    .row:hover:not(.off),
+    .row:focus-visible {
+      background: var(--hover);
+      outline: none;
+    }
+    .row:hover:not(.off) i,
+    .row:focus-visible i {
+      color: var(--ink);
+    }
+    i {
+      display: grid;
+      place-items: center;
+      color: var(--sub);
+      width: 15px;
+      height: 15px;
+      flex: none;
+      font-style: normal;
+    }
+    .icon {
+      width: 15px;
+      height: 15px;
+      display: block;
+    }
+    kbd {
+      font:
+        12px -apple-system,
+        BlinkMacSystemFont,
+        sans-serif;
+      color: var(--key);
+      width: 12px;
+      flex: none;
+      text-align: center;
+      margin-left: 16px;
+    }
+    .row:hover:not(.off) kbd {
+      color: inherit;
+    }
+    hr {
+      height: 1px;
+      border: none;
+      background: var(--rule);
+      margin: 4px 8px;
+    }
+    .chosen .danger:not(.off) span,
+    .chosen .danger:not(.off) i {
+      color: var(--danger);
+    }
+    .chosen .danger:not(.off) kbd {
+      color: var(--key);
+    }
+    .chosen .off i {
+      color: inherit;
+    }
+    .C i {
+      color: var(--ink);
+    }
+    .C .danger:not(.off) i {
+      color: var(--danger);
+    }
+    .C .row {
+      padding-block: 7px;
+    }
+    .C .icon,
+    .C i {
+      width: 16px;
+      height: 16px;
+    }
+    .B .icon,
+    .B i,
+    .chosen .icon,
+    .chosen i {
+      width: 14px;
+      height: 14px;
+    }
+    .off {
+      opacity: 0.35;
+    }
+    .dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--ink);
+    }
+    .narrow #columns,
+    .narrow .demos {
+      grid-template-columns: 1fr;
+    }
+    .narrow main {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(244px, 100%), 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+    .narrow section small {
+      margin-top: 6px;
+    }
+    @media (max-width: 784px) {
+      body {
+        padding: 16px 10px 40px;
+      }
+      #columns,
+      .demos {
+        gap: 6px;
+      }
+      #columns p {
+        display: none;
+      }
+      #columns h2 {
+        font-size: 12px;
+      }
+      .menu {
+        min-width: min(180px, 100%);
+      }
+      .row {
+        padding-inline: 6px;
+      }
+      kbd {
+        margin-left: 8px;
+      }
+    }
+    @media (max-width: 660px) {
+      body:not(.narrow) #columns {
+        display: none;
+      }
+      .demos {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 16px;
+      }
+      body:not(.narrow) .demo:before {
+        content: attr(data-label);
+        display: block;
+        font-size: 12px;
+        color: var(--sub);
+        margin: 0 0 7px;
+      }
+      section small {
+        font-size: 14px;
+        color: var(--ink);
+      }
+    }
+  </style>
+  <header>
+    <h1>会话菜单</h1>
+    <nav>
+      <div class="switch" id="choices">
+        <button data-pick="all">对照</button><button data-pick="A">A</button
+        ><button data-pick="B">B</button><button data-pick="C">C</button
+        ><button data-pick="chosen">定稿</button>
+      </div>
+      <select aria-label="示例状态" id="state">
+        <option>常用</option>
+        <option>运行中</option>
+        <option>无可复制内容</option>
+        <option>更多菜单</option></select
+      ><button id="mode" aria-label="切换深浅色"></button>
+    </nav>
+  </header>
+  <div id="columns"></div>
+  <main></main>
+  <script>
+    const paths = {
+      Edit: '<path d="m10.8 2.7 2.5 2.5-7.6 7.6-3.2.7.7-3.2z"/>',
+      Copy: '<rect x="5.5" y="5.5" width="8" height="8" rx="2"/><path d="M3.5 10.5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1"/>',
+      Fork: '<circle cx="4.5" cy="3.5" r="1.5"/><circle cx="11.5" cy="3.5" r="1.5"/><circle cx="8" cy="12.5" r="1.5"/><path d="M4.5 5v1.2c0 1.2.8 1.8 1.8 1.8h3.4c1 0 1.8-.6 1.8-1.8V5M8 8v3"/>',
+      Pin: '<path d="M5.6 2.5h4.8M6.4 2.5v3.8L4.6 9.5h6.8L9.6 6.3V2.5M8 9.5v4"/>',
+      ToolBash: '<path d="m2.8 4.2 3.8 3.8-3.8 3.8M8.2 12h5"/>',
+      Compaction: '<path d="m5 2.8 3 3 3-3M5 13.2l3-3 3 3M3 8h10"/>',
+      Compose:
+        '<path d="M13 8.6V12a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 12V5a1.5 1.5 0 0 1 1.5-1.5H8"/><path d="m10.4 2.6 3 3-4.9 4.9H5.5v-3z"/>',
+      Overview:
+        '<rect x="2" y="3" width="12" height="10" rx="2.2"/><path d="M10 3v10"/>',
+      Back: '<path d="M3 6.5h6.5a3.5 3.5 0 0 1 0 7h-3"/><path d="m5.8 3.5-3 3 3 3"/>',
+      Folder:
+        '<path d="M2.5 5A1.5 1.5 0 0 1 4 3.5h2.4l1.4 1.6H12A1.5 1.5 0 0 1 13.5 6.6V11A1.5 1.5 0 0 1 12 12.5H4A1.5 1.5 0 0 1 2.5 11z"/>',
+      ToolRead:
+        '<path d="M4.5 2.5h5l3 3v7a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/><path d="M9.5 2.5v3h3M6 8.5h4M6 11h4"/>',
+      ToolPage:
+        '<circle cx="8" cy="8" r="5.6"/><path d="M2.4 8h11.2M8 2.4c1.7 1.5 2.6 3.4 2.6 5.6s-.9 4.1-2.6 5.6C6.3 12.1 5.4 10.2 5.4 8S6.3 3.9 8 2.4z"/>',
+      Stop: '<rect x="4.5" y="4.5" width="7" height="7" rx="1.6" fill="currentColor" stroke="none"/>',
+      MCPUsage: '<path d="M2.5 2.5v11h11M5.5 7.5v3M9 3.5v7M12.5 6v4.5"/>',
+      Close: '<path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/>',
+      Trash:
+        '<path d="M2.5 4.5h11M6 4V2.6h4V4M4 4.5l.7 8c.1.7.5 1 1.2 1h4.2c.7 0 1.1-.3 1.2-1l.7-8M6.7 7.3l.2 3.8M9.3 7.3l-.2 3.8"/>',
+      ID: '<path d="M6.6 2.5 4.8 13.5m6.4-11-1.8 11M3.2 6h10.3m-11 4h10.3"/>',
+      Export:
+        '<path d="M8 10V2.3m-3 3 3-3 3 3M3 8.5v3.3c0 1 .6 1.5 1.5 1.5h7c.9 0 1.5-.5 1.5-1.5V8.5"/>',
+      Layers:
+        '<path d="M8 2.3 14 5.4 8 8.5 2 5.4zM2.2 8.4 8 11.4l5.8-3M2.2 11.3l5.8 3 5.8-3"/>',
+      Quote:
+        '<path d="M6.2 8.4H2.8V4.5h3.6v3c0 2.6-.8 3.9-3 4.9m9.6-4H9.6V4.5h3.6v3c0 2.6-.8 3.9-3 4.9"/>',
+      Braces:
+        '<path d="M6 2.5H5c-1 0-1.3.8-1.3 1.6v2.2C3.7 7.5 3 8 2 8c1 0 1.7.5 1.7 1.7v2.2c0 .8.3 1.6 1.3 1.6h1M10 2.5h1c1 0 1.3.8 1.3 1.6v2.2c0 1.2.7 1.7 1.7 1.7-1 0-1.7.5-1.7 1.7v2.2c0 .8-.3 1.6-1.3 1.6h-1"/>',
+      Output:
+        '<path d="M3 3v5c0 .9.6 1.5 1.5 1.5H13m-3.3-3.3L13 9.5l-3.3 3.3"/>',
+      Unfold: '<path d="M5 5.3 8 2.4l3 2.9m-6 5.4 3 2.9 3-2.9"/>',
+      Checklist:
+        '<path d="m2 4.5 1.4 1.4L6 3.3M8.5 4.7H14M2 10.6 3.4 12 6 9.4M8.5 10.8H14"/>',
+      Bottom:
+        '<rect x="2" y="3" width="12" height="10" rx="2.2"/><path d="M2 9.5h12"/>',
+      Link: '<path d="M6.2 5.2 7.9 3.5a3.3 3.3 0 0 1 4.6 4.6l-1.7 1.7M9.8 10.8l-1.7 1.7a3.3 3.3 0 0 1-4.6-4.6l1.7-1.7M6 10l4-4"/>',
+      Markdown:
+        '<path d="M2 11.7V4.3l3 4 3-4v7.4M12.3 4.3v7.1m-2.1-2.1 2.1 2.1 2.1-2.1"/>',
+      Key: '<circle cx="5.4" cy="10.6" r="2.6"/><path d="m7.3 8.7 5.5-5.5M10.9 5.1l1.7 1.7M9.3 6.7l1.3 1.3"/>',
+    };
+    const svg = (shape) =>
+      '<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' +
+      shape +
+      "</svg>";
+    const labels = {
+      chosen: ["重点动作", "危险操作的图标和文字用红色，快捷键保持灰色"],
+      A: ["单色动作", "每个动作有自己的图形，选项只留圆点"],
+      B: ["重点动作", "常用操作有图标，次要项留白"],
+      C: ["强化提示", "图标与文字同色，危险操作用红色"],
+    };
+    const head = [
+      "Rename|R|Edit",
+      "Fork|F|Fork",
+      "-",
+      "Copy as Markdown|M|Markdown",
+      "Copy Session ID|I|ID",
+      "Export as Markdown…|E|Export",
+      "-",
+      "Open Context|O|Layers",
+      "Compact now|C|Compaction",
+      "-",
+      "Delete|D|Trash",
+    ];
+    const size = [
+      "Small|S|",
+      "Medium|M|",
+      "Large|L|dot",
+      "-",
+      "Move over the composer|V|Bottom",
+    ];
+    const examples = [
+      ["会话标题栏", head],
+      [
+        "工具调用",
+        [
+          "Expand|E|Unfold",
+          "Copy command|C|ToolBash",
+          "Copy input|I|Braces",
+          "Copy output|U|Output",
+        ],
+      ],
+      [
+        "回复",
+        [
+          "Copy|C|Copy",
+          "Copy as Markdown|M|Markdown",
+          "-",
+          "Quote in the composer|Q|Quote",
+          "Open usage in Context|O|MCPUsage",
+        ],
+      ],
+      [
+        "进度卡",
+        [
+          "Copy checklist|C|Checklist",
+          "-",
+          "Small|S|",
+          "Large|L|dot",
+          "-",
+          "Move to the sidebar|V|Overview",
+        ],
+      ],
+      ["压缩记录", ["Open in Context|O|Layers", "Copy recap|C|Copy"]],
+      [
+        "消息",
+        [
+          "Copy|C|Copy",
+          "-",
+          "Edit|E|Edit",
+          "Rewind to here|R|Back",
+          "Fork from here|F|Fork",
+        ],
+      ],
+    ];
+    const other = [
+      [
+        "侧栏会话",
+        [
+          "Rename|R|Edit",
+          "Pin|P|Pin",
+          "Fork|F|Fork",
+          "Copy Session ID|C|ID",
+          "-",
+          "Delete|D|Trash",
+        ],
+      ],
+      [
+        "文件夹",
+        [
+          "New conversation here|N|Compose",
+          "Copy path|C|Link",
+          "Reveal in Finder|F|Folder",
+        ],
+      ],
+      [
+        "后台任务",
+        [
+          "Open log|O|ToolRead",
+          "Copy command|C|ToolBash",
+          "Stop|T|Stop",
+          "-",
+          ...size,
+        ],
+      ],
+      ["文件", ["Copy path|C|Link", "Reveal in Finder|F|Folder", "-", ...size]],
+      [
+        "网页来源",
+        ["Open in browser|O|ToolPage", "Copy address|C|Link", "-", ...size],
+      ],
+      ["队列", ["Edit|E|Edit", "Remove|R|Close"]],
+      ["模型提供商", ["Change key|C|Key", "Remove key|R|Trash"]],
+    ];
+    const empty = [
+      ["无工具结果", [examples[1][1][0]]],
+      ["无用量记录", examples[2][1].slice(0, -1)],
+      ["无压缩摘要", ["Open in Context|O|Layers"]],
+      ["无进度时的其他卡片", size],
+      ["无选项的空菜单", []],
+    ];
+    const quiet = [
+      "ID",
+      "Markdown",
+      "Compaction",
+      "Braces",
+      "Output",
+      "MCPUsage",
+      "Bottom",
+      "Link",
+      "Back",
+    ];
+    const $ = (s) => document.querySelector(s),
+      choices = $("#choices"),
+      mode = $("#mode"),
+      state = $("#state");
+    function row(item, style) {
+      if (item === "-") return "<hr>";
+      const [name, key, icon] = item.split("|"),
+        off =
+          state.selectedIndex === 1 &&
+          ["Fork", "Compact now", "Delete", "Edit", "Rewind to here"].includes(
+            name,
+          );
+      const mark =
+        icon === "dot"
+          ? '<b class="dot"></b>'
+          : !icon ||
+              ((style === "B" || style === "chosen") && quiet.includes(icon))
+            ? ""
+            : svg(paths[icon]);
+      return (
+        '<div class="row ' +
+        (off ? "off " : "") +
+        (["Delete", "Stop", "Remove", "Remove key"].includes(name)
+          ? "danger"
+          : "") +
+        '" ' +
+        (off ? 'aria-disabled="true"' : 'tabindex="0"') +
+        "><i>" +
+        mark +
+        "</i><span>" +
+        name +
+        "</span><kbd>" +
+        key +
+        "</kbd></div>"
+      );
+    }
+    function draw() {
+      const pick = location.hash.slice(1),
+        list = labels[pick] ? [pick] : ["A", "B", "C"];
+      document.body.classList.toggle("narrow", list.length === 1);
+      for (const b of choices.children)
+        b.setAttribute(
+          "aria-pressed",
+          b.dataset.pick === (list.length === 1 ? pick : "all"),
+        );
+      $("#columns").innerHTML = list
+        .map(
+          (l) =>
+            "<section><h2>" +
+            (l === "chosen" ? "B" : l) +
+            "　" +
+            labels[l][0] +
+            "</h2><p>" +
+            labels[l][1] +
+            "</p></section>",
+        )
+        .join("");
+      const pages =
+        state.selectedIndex === 2
+          ? empty
+          : state.selectedIndex === 3
+            ? other
+            : examples;
+      $("main").innerHTML = pages
+        .map(
+          ([title, items]) =>
+            "<section><small>" +
+            title +
+            '</small><div class="demos">' +
+            list
+              .map(
+                (l) =>
+                  '<div class="demo" data-label="' +
+                  (l === "chosen" ? "B" : l) +
+                  "　" +
+                  labels[l][0] +
+                  '">' +
+                  (items.length
+                    ? '<div class="menu ' +
+                      l +
+                      '">' +
+                      items.map((x) => row(x, l)).join("") +
+                      "</div>"
+                    : "<p>不弹出菜单</p>") +
+                  "</div>",
+              )
+              .join("") +
+            "</div></section>",
+        )
+        .join("");
+    }
+    function theme() {
+      mode.innerHTML = svg(
+        document.documentElement.classList.contains("dark")
+          ? '<circle cx="8" cy="8" r="3"/><path d="M8 1v1m0 12v1M1 8h1m12 0h1M3 3l.7.7m8.6 8.6.7.7M3 13l.7-.7m8.6-8.6.7-.7"/>'
+          : '<path d="M13.6 9.7A6 6 0 0 1 6.3 2.4a6 6 0 1 0 7.3 7.3z"/>',
+      );
+    }
+    mode.onclick = () => {
+      document.documentElement.classList.toggle("dark");
+      theme();
+    };
+    choices.onclick = (e) => {
+      if (e.target.dataset.pick) location.hash = e.target.dataset.pick;
+    };
+    window.onhashchange = draw;
+    state.onchange = draw;
+    theme();
+    draw();
+  </script>
+</html>

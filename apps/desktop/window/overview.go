@@ -49,7 +49,7 @@ func (a *App) pathMenu(row ui.Element, path string) {
 	a.contextMenu(row, func(m *letterMenu) {
 		m.Item("Copy path", ui.KeyC).OnClick(func() { c.WriteClipboard(path) })
 		if a.cfg.Reveal != nil {
-			m.Item("Reveal in Finder", ui.KeyF).OnClick(func() { a.cfg.Reveal(path) })
+			m.Item("Reveal in Finder", ui.KeyF).Icon(iconFolder).OnClick(func() { a.cfg.Reveal(path) })
 		}
 	})
 }

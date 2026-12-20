@@ -232,6 +232,10 @@ Opened via `Settings` or `⌘,`. The sidebar lists the pages, each beside its ic
 <a id="desktop-spec-uiux-menus-and-context"></a>
 ## Menus and Context Menus
 
+Menus with single-letter shortcuts use [the selected icon layout](../prototype/explorations/menu-icons.html#chosen). A 14-point column holds monochrome SVGs on key actions and the selection dot for options. Leave this space blank on secondary rows and keep an 8-point gap before the labels. The shortcut letters align on the right.
+
+Delete, Remove, Remove key and Stop use red for both the icon and the label. The shortcut stays gray, including when focused. A disabled action loses its red until available again, even if the menu stays open.
+
 <a id="desktop-spec-uiux-os-top-menu-bar"></a>
 ### OS Top Menu Bar
 

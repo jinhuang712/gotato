@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // menuLabels are the labels of the entries of the menu that shows, as
@@ -105,4 +107,93 @@ func TestAnEntryShowsItsDigit(t *testing.T) {
 			t.Errorf("letter of %v = %q, want %q", key, got, want)
 		}
 	}
+}
+
+// A blank mark, an SVG and a selected size all occupy the same column.
+func TestMenuIconColumn(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		marks []string
+	}{
+		{"more", []string{"Rename", "Fork", "Export as Markdown…", "Open Context", "Delete"}},
+		{"tool", []string{"Expand", "Copy command"}},
+		{"progress", []string{"Copy checklist", "Large", "Move to the sidebar"}},
+		{"task", []string{"Open log", "Copy command", "Stop", "Large"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			scene := sceneNamed(t, tc.name)
+			tt := scene.open(t)
+			tt.Resize(rigWidth, rigHeight)
+			tt.SetScale(snapScale)
+			settle(tt)
+			frame := tt.Image()
+			var keyX float32
+			for i, entry := range scene.entries {
+				label, key := split(entry)
+				row, ok := tt.Find(label)
+				if !ok {
+					t.Fatalf("missing row %q", label)
+				}
+				mark := ui.Rect{X: row.X + menuRowPadX, Y: row.Y, W: 14, H: row.H}
+				if drawn := ink(frame, mark) > 0; drawn != slices.Contains(tc.marks, label) {
+					t.Errorf("%s has a mark: %t", label, drawn)
+				}
+				text := ui.Rect{X: mark.X + mark.W + menuRowGap, Y: row.Y, W: 12, H: row.H}
+				if ink(frame, text) == 0 {
+					t.Errorf("%s is missing from the label column", label)
+				}
+				letter, ok := tt.Find(key)
+				if i == 0 {
+					keyX = letter.X
+				}
+				if !ok || letter.X != keyX {
+					t.Errorf("letter for %q is at %v, want %v", label, letter.X, keyX)
+				}
+			}
+		})
+	}
+}
+
+// A disabled action loses its warning color as soon as a Run starts,
+// even if the menu stays open.
+func TestMenuDangerColor(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		r := sampledRig(t)
+		r.tt.SetDark(dark)
+		r.tt.SetScale(snapScale)
+		r.pick("More")
+		for _, busy := range []bool{false, true, false} {
+			r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Running: busy}})
+			settle(r.tt)
+			row, ok := r.tt.Find("Delete")
+			if !ok {
+				t.Fatal("missing Delete")
+			}
+			mark := ui.Rect{X: row.X + menuRowPadX, Y: row.Y, W: menuMarkWidth, H: row.H}
+			if red := menuRed(r.tt, mark); red == busy {
+				t.Errorf("dark %v, busy %v: red Delete icon = %v", dark, busy, red)
+			}
+			label := mark
+			label.X += mark.W + menuRowGap
+			if red := menuRed(r.tt, label); red == busy {
+				t.Errorf("dark %v, busy %v: red Delete label = %v", dark, busy, red)
+			}
+			if key, ok := r.tt.Find("D"); !ok || menuRed(r.tt, key) {
+				t.Error("Delete needs a neutral shortcut")
+			}
+		}
+	}
+}
+
+func menuRed(tt *ui.Tester, box ui.Rect) bool {
+	img := cut(tt.Image(), box)
+	for y := range img.Bounds().Dy() {
+		for x := range img.Bounds().Dx() {
+			c := img.RGBAAt(x, y)
+			if int(c.R)-int(c.G) > 32 {
+				return true
+			}
+		}
+	}
+	return false
 }
