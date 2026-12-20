@@ -10,7 +10,7 @@ Status: 💭 idea · ⬜ agreed · 📐 specced · 🟨 building · ❔ claimed 
 UI and UX
 ├── 🟨 1 S1 Empty session — Empty conversation starter with rotating prompt line, centered floating Composer, and PlacePicker.  [screen-empty-session]
 ├── ✅ 2 S2 Conversation shell — Centered reading column with streaming Markdown, the model's thoughts and tool calls as lines of work, selection/copy, Outline, and floating Composer.  [screen-conversation]
-│   ├── 🟨 2.1 ComposerInput — IME-safe multi-line composer with attachment strip, model/effort selectors, and live run controls.  [part-composer]
+│   ├── 🟨 2.1 ComposerInput — IME-safe composer with an expandable draft, attachments, model and effort selectors, and Run controls.  [part-composer]
 │   ├── 🟨 2.2 Stream notices — Inline thinking lines, cut-off reply notices, asynchronous pills, compaction dividers, and terminal run notices.  [part-stream-notices]
 │   ├── 🟨 2.3 Right-click menus — Context menus with single-key shortcuts across rows, messages, queues, tool calls, cards, and settings.  [menu-context-menus]
 │   ├── 🟨 2.4 Inline popovers — Inline popovers for models, efforts, send mode, folder/workspace place picker, and card details.  [menu-popovers]
@@ -147,10 +147,19 @@ Centered reading column with streaming Markdown, the model's thoughts and tool c
 
 `part-composer` · 🟨 building · P1 · part
 
-IME-safe multi-line composer with attachment strip, model/effort selectors, and live run controls.
+IME-safe composer with an expandable draft, attachments, model and effort selectors, and Run controls.
 
-**Files** (1):
+The maintainer chose B for long drafts on 2026-12-20. Open [the selected state](prototype/explorations/long-draft.html#B) from the Drafting sample.
 
+| Option | Verdict |
+|---|---|
+| A. Keep growing by one row | Each new line moves the conversation and leaves no spare writing space. |
+| B. Open at the ninth row | Chosen. About three fifths of the pane gives room to write while the last reply stays in view. |
+| C. Fill the conversation pane | Hides the reply a person may need while writing. |
+
+**Files** (2):
+
+- [long-draft.html](<prototype/explorations/long-draft.html>) (exploration)
 - [composer.html](<prototype/parts/composer.html>) (prototype)
 
 **Delivered by** (1):
@@ -161,7 +170,7 @@ IME-safe multi-line composer with attachment strip, model/effort selectors, and 
 
 - 🟨 Composer
 - 🟨 Input methods
-- 🟨 Several lines
+- ✅ Several lines
 - 🟨 Paste an image or a file
 
 **Covered by** (1):

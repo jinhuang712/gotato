@@ -14,6 +14,8 @@
 
 A window (`gotato-desktop`) shows the list of conversations and the one that is open. You type a message and press Enter, and the reply streams in as Markdown, with the model's thinking as a line that unfolds. Shift+Enter breaks the line, and Enter sends nothing while an input method is composing.
 
+The composer opens up when your message reaches a ninth line, including wrapped lines. It shrinks back at four. Use the corner arrows to pick a size for this message.
+
 While a task runs, Stop stays at the right edge of the composer. Typing adds `Next step` to its left. Click it to send at the next step, or use its arrow menu to wait until the task ends or interrupt it. The shortcuts stay the same. When a resize hides the effort menu or the task ends with the send menu open, the composer gets the keyboard back and keeps your draft.
 
 A message takes images, files and folders: paste them, drop them on the conversation, or pick them with the `+` button or Command+O. Each stands in the text where the caret was, as an icon and a name such as `Image 1`, and as a small picture over it; deleting one deletes the other. Once sent, images show over the message in their own shape and a document as its first page, and a click opens them. Edit and Fork bring them back. The composer opens smoothly for the first file, the files beside one you remove close the gap, and the message fades in as it is sent.

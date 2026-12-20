@@ -95,21 +95,25 @@ func TestTheComposerEditsText(t *testing.T) {
 	holds("now fix, it\nplease, the test")
 }
 
-// The composer grows with its lines up to 8 and scrolls past them, and what
-// was written stays whole.
+// The ninth row opens room to write. Erasing just that row keeps it open.
 func TestTheComposerGrowsToEightLines(t *testing.T) {
 	r := newRig(t)
 	height := func(lines int) float32 {
 		t.Helper()
 		r.app.draft.Set(strings.Repeat("line\n", lines-1) + "line")
-		r.tt.Advance(ended)
+		settle(r.tt)
 		return r.app.composer.Bounds().H
 	}
-	one, two, eight, twenty := height(1), height(2), height(composerLines), height(20)
+	one, two, eight := height(1), height(2), height(8)
+	nine, twenty := height(9), height(20)
 	if step := two - one; step <= 0 || eight-one < step*(composerLines-1)-1 || eight-one > step*(composerLines-1)+1 {
 		t.Errorf("1, 2 and 8 lines are %v, %v and %v points high", one, two, eight)
 	}
-	if twenty != eight {
-		t.Errorf("20 lines are %v points high, want the %v of 8", twenty, eight)
+	backToEight, five := height(8), height(5)
+	if nine <= eight || twenty != nine || backToEight != nine || five != nine {
+		t.Fatalf("editor at 8, 9, 20, 8 and 5 rows: %v, %v, %v, %v, %v", eight, nine, twenty, backToEight, five)
+	}
+	if four := height(4); four >= eight || height(8) != eight {
+		t.Fatalf("editor did not return to compact at four rows (%v)", four)
 	}
 }

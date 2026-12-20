@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><link rel="icon" href="data:,">
+<title>长草稿自动展开 · Gotato Desktop</title>
+<style>
+*{box-sizing:border-box}
+:root{
+ color-scheme:light;--page:#f6f6f4;--ground:#fff;--raised:#fff;--ink:#1a1a1b;--sub:#69696a;--low:#919193;--light:#9a9a9c;
+ --fill:rgba(26,26,27,.045);--fill2:rgba(26,26,27,.08);--line:rgba(26,26,27,.095);--lift:0 0 0 1px rgba(26,26,27,.095),0 12px 25px -10px #1112;
+ --blue:#486882;--pale:#e6eef4;--red:#a8494d;--green:#506e4a;--bar:#eaeae7;
+ font:14px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang SC",sans-serif;
+ background:var(--page);color:var(--ink);-webkit-font-smoothing:antialiased
+}
+:root.dark{
+ color-scheme:dark;--page:#161617;--ground:#1e1e1f;--raised:#2a2a2c;--ink:#ededed;--sub:#b3b3b6;--low:#959599;--light:#929295;
+ --fill:#ffffff0c;--fill2:#ffffff15;--line:#ffffff19;--lift:0 0 0 1px #ffffff11,0 12px 25px -10px #0007,inset 0 1px #ffffff09;
+ --blue:#a7c3e5;--pale:#283545;--red:#e5969a;--green:#a4ba99;--bar:#222224
+}
+body,h1,h2,p{margin:0}svg{width:16px;height:16px;flex:none;display:block}
+button,select,input{font:inherit;color:inherit}button,select{cursor:pointer}
+button{border:0;background:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:7px;padding:0;line-height:1.2;white-space:nowrap}
+button:not(:disabled):hover{background:var(--fill2);color:var(--ink)}
+button:disabled{cursor:default}button:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button:active:not(:disabled){opacity:.72}
+[hidden]{display:none!important}
+.foot-buttons{display:flex;align-items:center;min-width:0;gap:2px;margin-top:8px;font-size:13px;color:var(--sub);height:30px}
+.foot-buttons button{height:30px;padding-inline:8px}
+.foot-buttons .round{padding:0;width:30px;flex:none;border-radius:50%;background:var(--fill2)}
+.foot-buttons .attach{background:none}
+.foot-buttons .arrow:not(:disabled),.foot-buttons .solid,.primary{color:var(--raised);background:var(--ink)}
+.foot-buttons .arrow:not(:disabled):hover,.foot-buttons .solid:hover,.primary:hover{color:var(--raised);background:var(--ink);opacity:.85}
+button.arrow:disabled{opacity:.65}
+.model{display:flex;align-items:center;min-width:0;flex:0 1 auto;gap:6px}
+.model span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.provider{color:var(--light);max-width:120px}
+.provider:after{content:" /";margin-left:3px}
+.effort{font-style:oblique 4deg;color:var(--low)}
+.actions{display:flex;gap:4px;align-items:center;flex:none;margin-left:auto}
+.actions:empty{display:none}
+.actions .ways{padding:0;width:24px}
+.actions .ways svg{width:13px}
+.actions .stop{margin-left:0}
+.split{display:flex;border-radius:17px;overflow:hidden;color:var(--raised);background:var(--ink)}
+.split button{padding:0 10px 0 12px;border-radius:0;gap:5px;font-size:12.5px;font-weight:550}
+.split button:not(:disabled):hover{color:inherit;background:color-mix(in srgb,var(--raised) 18%,transparent)}
+.split button:first-child svg{width:14px}
+.split .ways{position:relative;width:27px;padding-right:2px}
+.split .ways:before{position:absolute;left:0;width:1px;height:14px;content:"";background:var(--raised);opacity:.28}
+.split+.stop{margin-left:6px}
+
+:root{--edge:clamp(14px,3vw,34px);--mono:ui-monospace,SFMono-Regular,monospace;--pitch:22px;--pad:16px}
+body{max-width:1220px;margin:auto;padding:0 var(--edge) 22px}
+header,.line,nav,.switch,.brand,.status,.presets,.top,.task,.group,.help,.bar,.action,.meta,.line button,.check,.info{display:flex;align-items:center}
+header{height:70px;gap:12px;justify-content:space-between}
+.brand{font-weight:600;font-size:14px;gap:9px;letter-spacing:-.3px}.brand svg{width:26px;height:26px}
+.brand span{color:var(--sub);font-size:13px;font-weight:400;letter-spacing:0}.brand i{color:var(--low);font-style:normal;margin:0 3px}
+.switch{background:var(--bar);padding:3px;border-radius:10px;gap:3px}
+.switch button{height:30px;padding:0 13px;font-size:13px;color:var(--sub);gap:7px}
+.switch span{font:12px var(--mono);opacity:.65}
+.switch button[aria-pressed=true]{background:var(--raised);color:var(--ink);box-shadow:0 1px 3px #0001;font-weight:550}
+.tools{display:flex;gap:4px}.tools button{height:30px;padding:0 8px;color:var(--sub);font-size:13px}
+main{display:grid;grid-template-columns:214px minmax(0,1fr);gap:clamp(21px,3.5vw,50px);align-items:start}
+aside{padding-top:30px}h1{font-size:22px;font-weight:600;letter-spacing:-.4px;margin-bottom:11px}
+aside p{font-size:13px;line-height:1.72;color:var(--sub);text-wrap:pretty}
+.mode{font-size:13px;margin-bottom:8px;color:var(--blue);font-weight:550}
+.mode b{font:500 12px var(--mono);margin-right:6px}
+section+section{margin-top:25px;padding-top:22px;border-top:1px solid var(--line)}
+h2{font-size:13px;font-weight:600;margin-bottom:10px}
+.presets{gap:5px;flex-wrap:wrap}
+.presets button{padding:0 11px;height:30px;color:var(--sub);font-size:13px;background:var(--fill)}
+.presets button[aria-pressed=true]{background:var(--pale);color:var(--blue)}
+#change{background:var(--ink);color:var(--raised);height:35px;width:100%;font-size:13px;font-weight:500;margin-top:10px}
+#change:hover{opacity:.86}
+.meta{justify-content:space-between;font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums;margin-top:11px}
+.meta strong{font-weight:500;color:var(--ink)}
+.info{font-size:12px;gap:8px;color:var(--sub);margin:12px 0}
+kbd{display:inline-flex;gap:4px;justify-content:center;min-width:42px;font:500 12px/20px -apple-system,system-ui;color:var(--ink);background:var(--fill2);padding:0 5px;border-radius:4px}
+#frame{position:relative;border-radius:16px;height:clamp(494px,calc(100dvh - 124px),820px);background:var(--ground);box-shadow:0 0 0 1px #7772,0 12px 38px -14px #1515151a;overflow:hidden;display:flex;flex-direction:column;container-type:inline-size}
+.top{gap:11px;flex:none;height:50px;padding:0 16px;font-size:13px;color:var(--sub)}
+.top b{font-weight:550;color:var(--ink);font-size:13px;display:block}.top small{display:block;color:var(--low);font-size:11px}
+.lights{display:flex;gap:6px;margin-right:7px}.lights i{width:11px;height:11px;border-radius:50%;background:#f26b63}.lights i:nth-child(2){background:#eeba4e}.lights i:last-child{background:#64bf6b}
+.grow{flex:1}.body{display:flex;flex:1;min-height:0;position:relative;flex-direction:column}
+.stream{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--fill2) transparent;mask-image:linear-gradient(transparent,#000 16px,#000 calc(100% - 20px),transparent)}
+.stream>.column{padding:16px 0 26px}.column,.composer{width:min(660px,calc(100% - 48px));margin-inline:auto}
+.column{font:15px/1.66 -apple-system,system-ui;display:flex;flex-direction:column;align-items:stretch;gap:13px;overflow-wrap:anywhere}
+.bubble{align-self:flex-end;background:var(--fill2);padding:8px 14px;border-radius:18px;max-width:min(510px,85%);white-space:pre-wrap}
+.answer{line-height:1.7}
+code{background:var(--fill);font:13px var(--mono);padding:1px 4px;border-radius:4px}
+.status{color:var(--low);gap:7px;font-size:13px}
+.task{gap:8px;color:var(--sub);font:12.5px/1.65 var(--mono);overflow-wrap:anywhere}
+.task span{min-width:0}
+.queued{border-radius:12px;padding:9px 13px;background:var(--fill);margin:0 auto 8px;font-size:13px;flex:none}
+.queued .status{color:var(--sub);margin-bottom:4px}
+#queued-text{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.composer{position:relative;flex:none;background:var(--raised);border-radius:16px;box-shadow:var(--lift);margin-bottom:18px;padding:14px var(--pad) 10px;container-type:inline-size;transition:height 188ms cubic-bezier(.19,.7,.28,1);display:flex;flex-direction:column;overflow:visible}
+textarea,.measure{font:400 15px/var(--pitch) -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;letter-spacing:0;tab-size:4;padding:0;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;scrollbar-width:none;border:0;color:var(--ink);background:none;resize:none;outline:none}
+textarea{flex:1;min-height:0;width:calc(100% - 29px);overflow:auto;display:block}
+textarea::placeholder{color:var(--light)}.measure{position:absolute;pointer-events:none;visibility:hidden;top:0;left:0}
+#expand{position:absolute;top:9px;right:8px;height:28px;width:28px;border-radius:9px;color:var(--sub)}
+.foot-buttons{margin:8px -8px 0;flex:none}
+.foot-buttons .effort{font-style:italic}
+.foot-buttons .split button,.actions .stop{height:30px}.actions .arrow{height:30px}
+.pop{position:absolute;right:47px;bottom:47px;background:var(--raised);box-shadow:var(--lift);z-index:3;min-width:242px;padding:5px;border-radius:8px}
+.pop button{width:100%;height:30px;color:var(--ink);justify-content:space-between;padding:0 9px;font-size:13px}
+.pop small{font:12px -apple-system,system-ui;color:var(--sub)}
+#modelMenu{left:36px;right:auto}#effortMenu{left:clamp(24px,24%,160px);right:auto;min-width:140px}
+#files{display:flex;gap:6px;overflow-x:auto;flex:none}
+#files:not(:empty){padding-bottom:9px}
+#files button{font-size:12px;min-width:0;max-width:185px;padding:0 7px;height:28px;background:var(--fill);color:var(--sub)}
+#files span{display:block;text-overflow:ellipsis;overflow:hidden}
+#files svg{width:13px;height:13px}
+footer{font-size:12px;color:var(--sub);line-height:1.55;padding-top:13px}
+#frame .muted{color:var(--sub)}
+@container(max-width:480px){.provider{display:none}.foot-buttons button.model,.foot-buttons button.effort{padding-inline:4px}.foot-buttons .split button:first-child svg{display:none}}
+@container(max-width:310px){.foot-buttons button.effort{display:none}.foot-buttons .attach{width:23px}.pop{min-width:min(240px,100%);right:5px}#modelMenu{left:0}}
+@media(max-width:860px){
+ header{height:auto;min-height:54px;flex-wrap:wrap;padding:10px 0}
+ .brand span,.brand i{display:none}.tools{gap:0}.switch button{padding:0 10px}
+ main{display:flex;flex-direction:column;gap:13px}aside{padding:0;width:100%;display:flex;flex-direction:column;gap:12px}
+ aside h1,aside section:last-child{display:none}
+ section+section{margin:0;padding:0;border:0}
+ aside section:first-child{display:flex;align-items:baseline;gap:10px}.mode{margin:0;flex:none}
+ aside section:nth-child(2){display:flex;align-items:center;gap:11px;flex-wrap:wrap}
+ aside h2{display:none}#change{width:auto;padding:0 12px;height:30px;margin:0}.meta{margin:0;gap:7px;margin-left:auto}
+ .presets button{height:28px;padding:0 9px}article{width:100%}
+ #frame{height:clamp(420px,calc(100dvh - 201px),780px)}
+}
+@media(max-width:625px){.switch{order:3;width:100%}.switch button{flex:1}.meta{width:100%;justify-content:flex-start}.mode{display:none}aside{gap:7px}aside section:nth-child(2){gap:6px}.presets button{font-size:12px;padding:0 7px}#frame{height:clamp(375px,calc(100dvh - 266px),720px)}.column,.composer{width:calc(100% - 24px)}.top{padding:0 12px}.lights{display:none}.top{height:42px}footer{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.composer{transition:none}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><svg viewBox="0 0 1024 1024" fill="currentColor" aria-hidden="true"><rect x="283.34" y="124.27" width="139.18" height="139.18" rx="32.31"/><rect x="442.41" y="124.27" width="139.18" height="139.18" rx="32.31"/><rect x="601.48" y="124.27" width="139.18" height="139.18" rx="32.31"/><rect x="124.27" y="283.34" width="139.18" height="139.18" rx="32.31"/><rect x="124.27" y="442.41" width="139.18" height="139.18" rx="32.31"/><rect x="124.27" y="601.48" width="139.18" height="139.18" rx="32.31"/><rect x="283.34" y="760.54" width="139.18" height="139.18" rx="32.31"/><rect x="442.41" y="760.54" width="139.18" height="139.18" rx="32.31"/><rect x="601.48" y="760.54" width="139.18" height="139.18" rx="32.31"/><rect x="760.54" y="601.48" width="139.18" height="139.18" rx="32.31"/><rect x="760.54" y="442.41" width="139.18" height="139.18" rx="32.31"/><rect x="601.48" y="442.41" width="139.18" height="139.18" rx="32.31"/><rect x="442.41" y="442.41" width="139.18" height="139.18" rx="32.31"/></svg>Gotato Desktop <i>/</i><span>长消息</span></div>
+<nav class="switch" aria-label="展开方式"><button data-mode="0"><span>A</span>逐行</button><button data-mode="1"><span>B</span>半屏</button><button data-mode="2"><span>C</span>满屏</button></nav>
+<div class="tools"><button id="reset">重置</button><button id="theme"></button></div>
+</header>
+<main>
+<aside>
+<section><div class="mode"></div><h1>长草稿自动展开</h1><p id="explain"></p></section>
+<section><h2>试一段草稿</h2><div class="presets"><button data-count="1">1 行</button><button data-count="8">8 行</button><button data-count="9">9 行</button><button data-count="28">28 行</button></div>
+<button id="change">添加第 9 行</button>
+<div class="meta"><strong id="count"></strong><span id="state" role="status"></span></div></section>
+<section><h2>试试这些操作</h2><div class="info"><kbd>⇧ ↩</kbd>换行</div><div class="info"><kbd>↩</kbd>模拟发送</div><div class="info"><kbd>⌘ ↩</kbd>任务结束后发送</div><p>右上角可以手动展开或收起。收起后，这份草稿会保持紧凑，直到你再次展开或清空。</p></section>
+</aside>
+<article>
+<div id="frame">
+<div class="top"><div class="lights" aria-hidden="true"><i></i><i></i><i></i></div><span data-icon="left"></span><div><b>检查输入框的快捷键</b><small>~/dev/gotato</small></div><div class="grow"></div><span data-icon="dots"></span><span data-icon="right"></span></div>
+<div class="body">
+<div class="stream"><div class="column">
+<div class="bubble">帮我检查输入框。尤其是任务运行时，按回车和点发送的行为是否一致。</div>
+<div class="status">Worked for 8s <span data-icon="down"></span></div>
+<div class="answer">两种操作都会把消息送到下一步。按 <code>⌘ ↩</code> 会等当前任务结束再发。中文输入法选词时，回车只确认候选词。</div>
+<div class="bubble">再看一下长草稿，粘贴日志后最好能直接看到开头。</div>
+<div class="status" id="progress">Working　14s</div>
+<div class="task"><span data-icon="file"></span><span>apps/desktop/window/composer.go</span></div>
+<div class="task"><span data-icon="terminal"></span><span>go test ./window -run TestTheComposerGrowsToEightLines</span></div>
+</div></div>
+<div class="queued column" hidden><div class="status" id="qstate"></div><div id="queued-text"></div></div>
+<div class="composer">
+<div id="files"></div>
+<textarea rows="1" aria-label="草稿" placeholder="Add a message" spellcheck="false"></textarea><div class="measure" aria-hidden="true"></div>
+<button id="expand"></button>
+<div class="foot-buttons">
+<button id="attach" class="round attach" title="Attach files" aria-label="Attach files"></button><input type="file" multiple hidden>
+<button class="model" aria-label="Model"><span class="provider">Anthropic</span><span id="name">Sonnet 5.5</span></button>
+<button class="effort">High</button>
+<div class="actions"><div class="split"><button id="next" title="Send at the next step"></button><button class="ways" aria-label="Ways to send"></button></div><button class="round stop" aria-label="Stop" title="Stop"></button><button class="round arrow" aria-label="Send" title="Send" hidden></button></div>
+</div>
+<div class="pop" id="waysMenu" hidden><button data-send="0">Send at the next step<small>↩</small></button><button data-send="1">Send when the task ends<small>⌘↩</small></button><button data-send="2">Interrupt and send<small>⌥.</small></button></div>
+<div class="pop" id="modelMenu" hidden><button>Anthropic / Sonnet 5.5</button><button>OpenCode Go / DeepSeek V4.1 Flash</button></div>
+<div class="pop" id="effortMenu" hidden><button>Low</button><button>Medium</button><button>High</button><button>Extra high</button></div>
+</div>
+</div>
+</div>
+<footer>本地交互原型 · 发送和停止仅作演示，附件仅显示文件名。当前按实际显示行数判断，输入法选词期间暂停展开。</footer>
+</article>
+</main>
+<script>(function demo(){
+ const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
+ const icons={left:'M3 5h18v14H3zM10 5v14',right:'M3 5h18v14H3zM15 5v14',dots:'M5 12h.3M12 12h.3M19 12h.3',plus:'M12 5v14M5 12h14',stop:'M8 8h8v8H8z',up:'M12 19V5m-6 6 6-6 6 6',down:'m6 9 6 6 6-6',file:'M6 3h8l5 5v13H5V3zm8 0v6h5M9 13h6m-6 4h6',terminal:'m4 6 6 6-6 6m9 0h7',reset:'M4 4v6h6M4 10a8 8 0 1 1 1 7',sun:'M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',moon:'M20 14a8.5 8.5 0 0 1-10-11 9.3 9.3 0 1 0 10 11Z',expand:'M14 4h6v6m0-6-7 7M4 14v6h6m-6 0 7-7',shrink:'M20 4l-7 7m0-6v6h6M4 20l7-7m0 6v-6H5',x:'m6 6 12 12M18 6 6 18'}
+ const icon=k=>`<svg viewBox="0 0 24 24" fill="${k==='stop'?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`
+ for(const el of all('[data-icon]'))el.innerHTML=icon(el.dataset.icon)
+ $('#attach').innerHTML=icon('plus');$('.stop').innerHTML=icon('stop');$('.ways').innerHTML=icon('down');$('.arrow').innerHTML=icon('up')
+ $('#next').innerHTML=icon('up')+'Next step';$('#reset').insertAdjacentHTML('afterbegin',icon('reset'))
+ function setTheme(dark){
+   document.documentElement.classList.toggle('dark',dark)
+   $('#theme').innerHTML=dark?icon('sun')+'浅色':icon('moon')+'深色'
+ }
+ setTheme(matchMedia('(prefers-color-scheme:dark)').matches)
+ $('#theme').onclick=()=>setTheme(!document.documentElement.classList.contains('dark'))
+ const samples=['请按下面的顺序复查输入框。','','先看中文输入法和快捷键。','1. 选词时按回车，保留草稿。','2. 换行后，光标留在原处。','3. 粘贴一张带文字的截图。','4. 切换模型，保留附件。','5. 任务运行时，补充一句话。','6. 检查停止键有没有移动。','','然后再试一段更长的草稿。','7. 连续换行，观察输入框高度。','8. 拉窄窗口，让文字自动折行。','9. 手动收起，回看上条回复。','10. 接着写，确认没有再次展开。','','最后核对发送时机。','11. 按回车，在下一步发送。','12. 用 ⌘ ↩ 排到任务结束后。','13. 确认两条消息的顺序。','14. 取回排队的消息并继续编辑。','15. 停止任务，检查未发草稿。','','交付时请附上','- 一张深色截图','- 一张浅色截图','- 窄窗口下的测试结果','有问题的地方请标出复现步骤。']
+ const variants=[
+ ['A　逐行增高','第 9 行起继续逐行长高，最多占六成。变化最小，写到哪儿就长到哪儿。'],
+ ['B　半屏 · 推荐','写到第 9 行，向上展开至约六成，留出前文。删到 4 行才收回，避免来回跳动。'],
+ ['C　铺满会话区','写到第 9 行就占满会话区，接近录屏里的大编辑框。删到 4 行收回，或手动收起看前文。']
+ ]
+ let mode=1, manual=null,expanded=false,composing=false,active=true,lines=0,files=[]
+ const box=$('.composer'),ed=$('textarea'),measure=$('.measure'),room=$('.body'),toggle=$('#expand')
+ const pitch=parseFloat(getComputedStyle(ed).lineHeight)
+ function focus(){ed.focus({preventScroll:true})}
+ function update(reason='layout'){
+   if(composing)return
+   measure.style.width=ed.clientWidth+'px'
+   measure.textContent=ed.value+'\u200b'
+   lines=Math.max(1,Math.round(measure.getBoundingClientRect().height/pitch))
+   if(reason==='input'&&!ed.value){manual=null;expanded=false}
+   if(manual===null&&reason!=='layout'){
+     if(lines>8)expanded=true
+     if(lines<=(mode===0?8:4))expanded=false
+   }
+   const big=manual??expanded
+   const overhead=62+$('#files').offsetHeight
+   const available=room.clientHeight-30-($('.queued').hidden?0:$('.queued').offsetHeight+8)
+   const half=Math.min(available,Math.max(overhead+9*pitch,room.clientHeight*.6))
+   let h=overhead+Math.min(8,lines)*pitch
+   if(big)h=mode===2?available:mode===0&&manual===null?Math.min(half,overhead+lines*pitch):half
+   box.style.height=Math.min(available,h)+'px'
+   $('.stream').style.visibility=big&&mode===2?'hidden':'visible'
+   toggle.title=big?'收起输入框':'展开输入框'
+   toggle.setAttribute('aria-label',toggle.title);toggle.setAttribute('aria-expanded',String(big))
+   toggle.innerHTML=icon(big?'shrink':'expand')
+   $('#count').textContent=lines+' 行'
+   $('#state').textContent=manual===false?'已手动收起':manual===true?'已手动展开':big?'已自动展开':'随内容增高'
+   $('#change').textContent=lines<9?'添加第 '+(lines+1)+' 行':'重载 8 行示例'
+   for(const b of all('[data-count]'))b.setAttribute('aria-pressed',+b.dataset.count===lines)
+   const typed=!!ed.value.trim()||!!files.length
+   $('.split').hidden=!active||!typed;$('.stop').hidden=!active;$('.arrow').hidden=active;$('.arrow').disabled=!typed
+   ed.placeholder=active?'Add a message':'Reply'
+   if(!typed)$('#waysMenu').hidden=true
+ }
+ function select(i){
+   mode=i;manual=null;expanded=false
+   for(const b of all('[data-mode]'))b.setAttribute('aria-pressed',+b.dataset.mode===i)
+   $('.mode').textContent=variants[i][0]
+   $('#explain').textContent=variants[i][1]
+   update('example');focus()
+ }
+ function preset(n){
+   ed.value=samples.slice(0,n).join('\n');manual=null;expanded=false
+   $('.queued').hidden=true
+   ed.setSelectionRange(ed.value.length,ed.value.length)
+   update('example');focus();ed.scrollTop=0
+ }
+ for(const b of all('[data-mode]'))b.onclick=()=>select(+b.dataset.mode)
+ for(const b of all('[data-count]'))b.onclick=()=>preset(+b.dataset.count)
+ $('#change').onclick=()=>{
+   if(lines>=9)return preset(8)
+   manual=null
+   ed.value+='\n'+samples[lines]
+   update('input');focus();ed.scrollTop=ed.scrollHeight
+ }
+ toggle.onpointerdown=e=>e.preventDefault()
+ toggle.onclick=()=>{manual=!(manual??expanded);update();focus()}
+ ed.addEventListener('compositionstart',()=>composing=true)
+ ed.addEventListener('compositionend',()=>{composing=false;update('input')})
+ ed.oninput=()=>update('input')
+ box.ontransitionend=e=>{
+   if(e.propertyName==='height'&&ed.selectionEnd===ed.value.length&&ed.selectionStart===ed.selectionEnd&&ed.scrollTop>0)
+     ed.scrollTop=ed.scrollHeight
+ }
+ function closeMenus(){for(const el of all('.pop'))el.hidden=true}
+ document.addEventListener('click',e=>{if(!e.target.closest('.pop,.ways,.model,.effort'))closeMenus()})
+ function menu(btn,panel){
+   $(btn).onclick=()=>{const was=$(panel).hidden;closeMenus();$(panel).hidden=!was}
+ }
+ menu('.ways','#waysMenu');menu('.model','#modelMenu');menu('.effort','#effortMenu')
+ for(const b of all('#modelMenu button'))b.onclick=()=>{
+   const [provider,name]=b.textContent.split(' / ')
+   $('.provider').textContent=provider;$('#name').textContent=name;closeMenus();focus()
+ }
+ for(const b of all('#effortMenu button'))b.onclick=()=>{$('.effort').textContent=b.textContent;closeMenus();focus()}
+ function renderFiles(){
+   $('#files').replaceChildren()
+   files.forEach((name,i)=>{
+     const b=document.createElement('button')
+     b.innerHTML=icon('file')+'<span></span>'+icon('x')
+     b.querySelector('span').textContent=name;b.title=name
+     b.onclick=()=>{files.splice(i,1);renderFiles();focus()}
+     $('#files').append(b)
+   })
+   update()
+ }
+ $('#attach').onclick=()=>$('input').click()
+ $('input').onchange=e=>{files.push(...Array.from(e.target.files,f=>f.name));e.target.value='';renderFiles();focus()}
+ function send(kind){
+   closeMenus()
+   if(composing||(!ed.value.trim()&&!files.length))return
+   $('#qstate').textContent=active?['Queued · next step','Queued · when the task ends','Interrupted and sent'][kind]:'Sent'
+   $('#queued-text').textContent=[...files,ed.value.trim()].join(' · ')
+   $('.queued').hidden=false
+   active=true;$('#progress').textContent='Working　14s'
+   ed.value='';files=[];manual=null;expanded=false;renderFiles();focus()
+ }
+ $('.stop').onclick=()=>{active=false;$('.queued').hidden=true;$('#progress').textContent='Stopped';update();focus()}
+ $('#next').onclick=$('.arrow').onclick=()=>send(0)
+ for(const b of all('[data-send]'))b.onclick=()=>send(+b.dataset.send)
+ ed.onkeydown=e=>{
+   if(composing||e.isComposing||e.keyCode===229)return
+   if(e.key==='Enter'&&!e.shiftKey&&!e.altKey){e.preventDefault();send(e.metaKey||e.ctrlKey?1:0)}
+   if(active&&e.altKey&&e.code==='Period'){e.preventDefault();send(2)}
+ }
+ document.addEventListener('keydown',e=>{
+   if(e.key!=='Escape'||e.isComposing||composing||e.keyCode===229)return
+   if(document.querySelector('.pop:not([hidden])')){closeMenus();focus()}
+   else if(active)$('.stop').click()
+ })
+ $('#reset').onclick=()=>{
+   files=[];active=true;$('#progress').textContent='Working　14s';$('.queued').hidden=true
+   $('.provider').textContent='Anthropic';$('#name').textContent='Sonnet 5.5';$('.effort').textContent='High'
+   renderFiles();preset(8)
+ }
+ const stream=$('.stream')
+ let follow=true
+ stream.addEventListener('wheel',e=>{follow=e.deltaY>0&&stream.scrollHeight-stream.scrollTop-stream.clientHeight<=e.deltaY+1},{passive:true})
+ new ResizeObserver(()=>{if(follow)stream.scrollTop=stream.scrollHeight}).observe(stream)
+ new ResizeObserver(()=>update()).observe(room)
+ select(1);preset(location.hash==='#B'?9:8)
+})()</script>
+</body></html>

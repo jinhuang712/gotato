@@ -17,11 +17,6 @@ const (
 	dockFoot = 12
 	// dockMore is the room under the composer of a conversation, over dockFoot.
 	dockMore = 4
-	// composerLines is the most lines the composer grows to.
-	composerLines = 8
-	// composerLine is the height of a line to its text: it holds the box of a
-	// file's mark.
-	composerLine = 1.45
 	// composerPadTop, composerPadSide and composerPadFoot are the room
 	// inside the composer.
 	composerPadTop  = 14
@@ -43,10 +38,11 @@ const (
 // blocks over the composer, the composer, and under it the folder picker of a
 // new conversation. It is made once and follows the open conversation.
 func (a *App) dock() {
-	ui.Row().Style(s.NoShrink(true), s.Justify(s.Center), s.Padding(0, dockPad, dockFoot, dockPad)).Children(func() {
+	dock := ui.Row().Style(s.NoShrink(true), s.Justify(s.Center), s.Padding(0, dockPad, dockFoot, dockPad))
+	dock.Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MaxWidth(columnWidth), s.Gap(gapLoose)).Children(func() {
 			a.dockBlocks()
-			a.composerCard()
+			a.composerCard(dock.Size())
 			a.folderPicker()
 		})
 	})
@@ -134,26 +130,17 @@ func (a *App) running() bool {
 
 // composerCard builds the composer: the text the person types and, under
 // it, the controls of a message.
-func (a *App) composerCard() {
+func (a *App) composerCard(dock ui.Reader[ui.Size]) {
 	card := ui.Column().Style(s.Padding(composerPadTop, composerPadSide-padControl, composerPadFoot, composerPadSide-padControl), s.Gap(gapLoose))
 	a.floating(card, radiusComposer)
 	a.focusAfterPanels()
+	size := card.Size()
 	card.Children(func() {
 		ui.Show(a.goesBack, a.backLine)
 		ui.Column().Key("draft").Children(func() {
 			a.handedStrip()
-			a.composer = ui.TextAreaBase(a.draft).Lines(1, composerLines).Placeholder(a.composerHint).OnTextKey(a.composerKey).
-				OnPaste(a.pasteInto(ui.Current().Clipboard())).TextRanges(a.draftChips)
-			a.composer.Key("composer").Style(chipFont, s.FontSize(sizeBody), s.LineHeight(composerLine), s.Padding(0, padControl, 0, padControl)).AutoFocus()
-			a.composer.OnKey(func(k ui.KeyEvent) bool {
-				if k.Key == ui.KeyPeriod && k.Mods == ui.Alt && !a.composer.Composing() && a.stoppable() {
-					a.send(contract.MessageInterrupt)
-					return true
-				}
-				return false
-			})
+			ui.Row().Style(s.Align(s.Start)).Children(func() { a.draftField(dock, size) })
 		})
-		size := card.Size()
 		showProvider := func() bool { return !a.running() || size.Get().Width > hideProviderAt }
 		ui.Row().Style(s.Gap(gapTight / 2)).Children(func() {
 			if a.cfg.PickFiles != nil {
@@ -167,6 +154,22 @@ func (a *App) composerCard() {
 		})
 		a.dropHint()
 	})
+}
+
+// draftField keeps the same editor, selection and undo history at both sizes.
+func (a *App) draftField(dock, card ui.Reader[ui.Size]) {
+	a.composer = ui.TextAreaBase(a.draft).Lines(1, composerLines).Placeholder(a.composerHint).OnTextKey(a.composerKey).
+		OnPaste(a.pasteInto(ui.Current().Clipboard())).TextRanges(a.draftChips)
+	a.composer.Key("composer").Style(chipFont, s.FontSize(sizeBody), s.LineHeight(composerLine), s.Padding(0, padControl), s.Grow(1), s.MinWidth(0)).AutoFocus()
+	a.composer.OnKey(func(k ui.KeyEvent) bool {
+		if k.Key == ui.KeyPeriod && k.Mods == ui.Alt && !a.composer.Composing() && a.stoppable() {
+			a.send(contract.MessageInterrupt)
+			return true
+		}
+		return false
+	})
+	expanded := a.draftToggle()
+	a.sizeDraft(dock, card, expanded)
 }
 
 // windowTokens is the size of the context window of the model in use, or 0
