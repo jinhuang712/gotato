@@ -187,3 +187,36 @@ func TestTabMovesThroughTheComposer(t *testing.T) {
 		}
 	}
 }
+
+func TestEffortMenuClosesWhenItsButtonHides(t *testing.T) {
+	r := newRig(t)
+	r.running()
+	r.openEfforts()
+	r.tt.Resize(320, rigHeight)
+	settle(r.tt)
+	if r.app.effortOpen.Peek() || !r.app.stoppable() {
+		t.Error("the hidden effort menu still intercepts Escape")
+	}
+	r.tt.Resize(rigWidth, rigHeight)
+	settle(r.tt)
+	r.typingAfter("the effort button returned")
+}
+
+func TestSendMenuClosesWhenTheRunEnds(t *testing.T) {
+	r := newRig(t)
+	cv := r.running()
+	r.tt.Type("keep this")
+	r.tt.Frame()
+	if err := r.tt.Click("Ways to send"); err != nil {
+		t.Fatal(err)
+	}
+	settle(r.tt)
+	if !r.app.sendOpen.Peek() {
+		t.Fatal("the send menu did not open")
+	}
+	r.endRun(cv)
+	if r.app.sendOpen.Peek() || r.app.draft.Peek() != "keep this" {
+		t.Error("the Run ended with the send menu open or the draft lost")
+	}
+	r.typingAfter("the Run ended")
+}

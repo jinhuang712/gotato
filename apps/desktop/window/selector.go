@@ -108,6 +108,7 @@ func (a *App) effortButton() {
 
 // effortMenuButton builds the button of the efforts and its menu.
 func (a *App) effortMenuButton() {
+	closeWithButton(a.effortOpen)
 	b := footerButton("effort", a.effortOpen).Style(footerMotion).Tooltip("Effort")
 	b.Children(a.effortLabel)
 	b.OnClick(func() {

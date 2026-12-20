@@ -83,6 +83,11 @@ func (a *App) focusAfterPanels() {
 	})
 }
 
+// [LIVENESS] a hidden menu must release Escape and return focus to the composer.
+func closeWithButton(open *ui.Signal[bool]) {
+	ui.OnCleanup(func() { open.Set(false) })
+}
+
 // underDock builds the room under the dock: in a new conversation more of
 // the pane's free room than over the composer, so that the composer sits a
 // little over the middle, and none in a conversation. The room grows and
@@ -241,6 +246,7 @@ func (a *App) nextStepButton(size ui.Reader[ui.Size]) {
 // sendMenu builds the menu of the ways to send a message while a Run goes.
 // Its first way takes the focus as the menu shows.
 func (a *App) sendMenu() {
+	closeWithButton(a.sendOpen)
 	b := a.iconButtonOf("send-mode", iconDown, "Ways to send", sendSize, iconSize-2).
 		Style(sendAction, s.When(a.sendOpen, s.Background(a.look.onSolid.Alpha(alphaLineStrong)))).
 		OnClick(func() { a.sendOpen.Set(!a.sendOpen.Peek()) })
