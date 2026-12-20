@@ -9,13 +9,15 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
 const (
-	messagesTitle       = "Messages sent to the model"
+	messagesTitle       = "Next request preview"
 	messagePreviewRunes = 160
 )
 
@@ -32,9 +34,10 @@ func messagesAt(state *timeline.State) messagesHead {
 
 // requestMessages is the inspection for one Head, ready to display.
 type requestMessages struct {
-	at   messagesHead
-	rows []contextMessage
-	err  error
+	at               messagesHead
+	rows             []contextMessage
+	beforeCompaction bool
+	err              error
 }
 
 // messagesSection adds a disclosure at the foot of the Context view. Its title
@@ -42,27 +45,28 @@ type requestMessages struct {
 // chevron follows it.
 func (a *App) messagesSection(cv *conversation) {
 	open := ui.NewSignal(false)
-	result, retry := a.followMessages(cv, open)
 	ui.Column().Style(s.Gap(gapTight)).Children(func() {
 		a.messageToggle("context-messages", messagesTitle, open).
 			Style(s.Height(controlHeight), s.Padding(0, padControl), s.Margin(0, 0, 0, -padControl)).Children(func() {
 			ui.Text(messagesTitle).Style(s.FontSize(sizeUI), s.SingleLine(true))
 			a.messageChevron(open)
 		})
-		ui.Show(open.Get, func() { ui.DynamicOn(result.Get, func(r *requestMessages) { a.messageList(r, retry) }) })
+		ui.Show(open.Get, func() {
+			ui.Show(func() bool { return cv.state().Run().Running }, func() {
+				a.label("Preview available when the task finishes.")
+			}, func() { a.followMessages(cv) })
+		})
 	})
 }
 
-// followMessages inspects only on demand. A request can finish after the
-// disclosure closes, so reopening at the same Head can use that result.
-func (a *App) followMessages(cv *conversation, open *ui.Signal[bool]) (*ui.Signal[*requestMessages], func()) {
+// followMessages lives only while an idle conversation's preview is open.
+// A Run can change the history on every event. Inspect once it settles.
+func (a *App) followMessages(cv *conversation) {
 	result := ui.NewSignal[*requestMessages](nil)
-	var asked messagesHead
 	cancel := func() {}
 	ui.OnCleanup(func() { cancel() })
 	load := func(at messagesHead) {
 		cancel()
-		asked = at
 		if cached := cv.contextMessages; cached != nil && cached.at == at {
 			result.Set(cached)
 			return
@@ -72,17 +76,10 @@ func (a *App) followMessages(cv *conversation, open *ui.Signal[bool]) (*ui.Signa
 		cancel = stop
 		go a.loadMessages(ctx, cv, at, result)
 	}
-	ui.Watch(func() messagesHead {
-		if open.Get() {
-			return messagesAt(cv.state())
-		}
-		return messagesHead{}
-	}, func(at, _ messagesHead) {
-		if at.state != nil && at != asked {
-			load(at)
-		}
+	ui.Watch(func() messagesHead { return messagesAt(cv.state()) }, func(at, _ messagesHead) { load(at) })
+	ui.DynamicOn(result.Get, func(r *requestMessages) {
+		a.messageList(r, func() { load(messagesAt(cv.live.Peek())) })
 	})
-	return result, func() { load(messagesAt(cv.live.Peek())) }
 }
 
 func (a *App) loadMessages(ctx context.Context, cv *conversation, at messagesHead, shown *ui.Signal[*requestMessages]) {
@@ -93,7 +90,8 @@ func (a *App) loadMessages(ctx context.Context, cv *conversation, at messagesHea
 		report, err := a.cfg.Backend.Context(ctx, cv.id)
 		result.err = err
 		if err == nil {
-			result.rows = contextMessageRows(report.Request)
+			result.rows = contextMessageRows(report)
+			result.beforeCompaction = report.CompactionPending
 		}
 	}
 	a.cfg.Post(func() {
@@ -118,9 +116,12 @@ func (a *App) messageList(result *requestMessages, retry func()) {
 			a.textButton("retry-context-messages", "Retry", nil, nil).OnClick(retry)
 		})
 	case len(result.rows) == 0:
-		a.label("No messages")
+		a.label("Nothing to preview")
 	default:
 		ui.Column().Style(s.Gap(gapTight)).Children(func() {
+			if result.beforeCompaction {
+				a.label("This preview shows the request before compaction.")
+			}
 			for _, m := range result.rows {
 				a.contextMessageRow(m)
 			}
@@ -173,16 +174,52 @@ type contextMessage struct {
 	tokens                     int
 }
 
-func contextMessageRows(request models.ModelRequest) []contextMessage {
-	rows := make([]contextMessage, 0, 1+len(request.Messages))
+func contextMessageRows(report record.Report) []contextMessage {
+	request := report.Request
+	rows := make([]contextMessage, 0, 2+len(request.Messages))
 	if text := request.SystemInstructions; strings.TrimSpace(text) != "" {
-		rows = append(rows, messageRow("System", "system_instructions", text))
+		rows = append(rows, messageRow("System", "instructions", text))
+	}
+	if len(request.Tools) > 0 {
+		rows = append(rows, toolDefinitionsRow(request.Tools, report.Parts))
 	}
 	for i, m := range request.Messages {
 		body := messageBody(m)
 		rows = append(rows, messageRow(messageRole(m.Role, body), "#"+strconv.Itoa(i+1), body))
 	}
 	return rows
+}
+
+// toolDefinitionsRow shows the tools offered in this preview. Unloaded
+// catalog entries and results from previous calls are separate.
+func toolDefinitionsRow(tools []models.ToolSpec, parts []core.ContextPart) contextMessage {
+	names := make([]string, len(tools))
+	var body strings.Builder
+	for i, tool := range tools {
+		names[i] = tool.ID
+		if i > 0 {
+			body.WriteString("\n\n")
+		}
+		body.WriteString(tool.ID)
+		if tool.Description != "" {
+			body.WriteByte('\n')
+			body.WriteString(tool.Description)
+		}
+		if len(tool.InputSchema) > 0 {
+			body.WriteByte('\n')
+			body.Write(tool.InputSchema)
+		}
+	}
+	var tokens int
+	for _, part := range parts {
+		if part.Kind == core.ContextPartKindTools {
+			tokens += part.Tokens
+		}
+	}
+	return contextMessage{
+		role: "Tools", index: plural(len(tools), "definition"), body: body.String(),
+		preview: messagePreview(strings.Join(names, ", ")), tokens: tokens,
+	}
 }
 
 func messageRow(role, index, body string) contextMessage {

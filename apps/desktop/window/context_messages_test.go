@@ -29,14 +29,14 @@ func TestContextMessagesAreLoadedOnlyOnDisclosure(t *testing.T) {
 		},
 	}, nil)
 	r.tt.Advance(time.Minute)
-	if n := r.inspections(); n != 0 || r.shows("system_instructions") {
+	if n := r.inspections(); n != 0 || r.shows("System instructions") {
 		t.Fatalf("collapsed disclosure made %d requests and shows %q", n, r.tt.Texts())
 	}
-	r.clickMessageControl(messagesTitle)
+	r.clickMessageControl("Next request preview")
 	if !r.shows("Loading") {
 		t.Fatalf("the pending disclosure shows %q", r.tt.Texts())
 	}
-	r.until("the messages to load", func() bool { return r.shows("system_instructions") })
+	r.until("the messages to load", func() bool { return r.shows("System instructions") })
 	for _, label := range []string{"System", "User #1", "Assistant #2", "Tool #3", "~127 tok"} {
 		if !r.shows(label) {
 			t.Errorf("%q is missing from %q", label, r.tt.Texts())
@@ -52,6 +52,73 @@ func TestContextMessagesAreLoadedOnlyOnDisclosure(t *testing.T) {
 	r.clickMessageControl("Copy User #1")
 	if got := r.tt.Clipboard(); got != body {
 		t.Errorf("clipboard = %q, want the full body", got)
+	}
+}
+
+func TestContextPreviewToolDefinitions(t *testing.T) {
+	r, _ := openMessageInspection(t)
+	r.inspectionReport(record.Report{
+		CompactionPending: true,
+		Parts: []core.ContextPart{
+			{Kind: core.ContextPartKindTools, Name: "read", Tokens: 104},
+			{Kind: core.ContextPartKindTools, Name: "notes", Tokens: 72},
+			{Kind: core.ContextPartKindToolResult, Name: "read", Tokens: 500},
+		},
+		Request: models.ModelRequest{
+			SystemInstructions: "Keep changes local.",
+			Tools: []models.ToolSpec{
+				{ID: "read", Description: "Read a file.", InputSchema: []byte(`{"type":"object"}`)},
+				{ID: "notes.find", Description: "Search notes."},
+			},
+			UnloadedTools: []models.ToolSpec{{ID: "notes.archive"}},
+			Messages:      []models.Message{models.UserMessage("Summarize my notes.")},
+		},
+	}, nil)
+	r.clickMessageControl(messagesTitle)
+	r.until("the request preview", func() bool { return r.shows("User #1") })
+	if !r.shows("read, notes.find") || !r.shows("~176 tok") || !r.shows("before compaction") || r.shows("Read a file.") {
+		t.Fatalf("collapsed preview: %q", r.tt.Texts())
+	}
+	r.clickMessageControl("Tools 2 definitions")
+	if !r.shows("Read a file.") || !r.shows(`{"type":"object"}`) || !r.shows("Search notes.") || r.shows("notes.archive") {
+		t.Fatalf("expanded preview: %q", r.tt.Texts())
+	}
+	r.clickMessageControl("Copy Tools 2 definitions")
+	if got := r.tt.Clipboard(); !strings.Contains(got, `{"type":"object"}`) || !strings.Contains(got, "notes.find") || strings.Contains(got, "notes.archive") {
+		t.Fatalf("copied tool definitions: %q", got)
+	}
+}
+
+func TestContextPreviewWaitsForTheRunToFinish(t *testing.T) {
+	r, cv := openMessageInspection(t)
+	r.inspectionReply(models.ModelRequest{SystemInstructions: "Earlier instructions"}, nil)
+	r.clickMessageControl(messagesTitle)
+	r.until("the first preview", func() bool { return r.shows("Earlier instructions") })
+	header := func() core.Header {
+		return core.Header{SessionID: "s1", RunID: "run-1", Number: cv.live.Peek().Head() + 1}
+	}
+	r.feed(core.RunStarted{Header: header()})
+	r.feed(core.TurnStarted{Header: header()})
+	if r.shows("Earlier instructions") || !r.shows("when the task finishes") {
+		t.Fatalf("active preview: %q", r.tt.Texts())
+	}
+	r.inspectionReply(models.ModelRequest{SystemInstructions: "Updated instructions"}, nil)
+	r.feed(core.RunEnded{Header: header(), Status: core.RunStatusCompleted})
+	r.until("the updated preview", func() bool { return r.shows("Updated instructions") })
+	if n := r.inspections(); n != 2 {
+		t.Fatalf("got %d inspections, want one before and one after the Run", n)
+	}
+}
+
+func TestContextPreviewReleasesConversation(t *testing.T) {
+	r, cv := openMessageInspection(t)
+	r.inspectionReply(models.ModelRequest{SystemInstructions: "Inspect this conversation"}, nil)
+	r.clickMessageControl(messagesTitle)
+	r.until("the cached preview", func() bool { return cv.contextMessages != nil })
+	r.app.NewConversation()
+	settle(r.tt)
+	if cv.feed != nil || cv.contextMessages != nil {
+		t.Fatal("leaving the idle conversation retained its feed or request preview")
 	}
 }
 
@@ -92,9 +159,13 @@ func openMessageInspection(t *testing.T) (*rig, *conversation) {
 }
 
 func (r *rig) inspectionReply(request models.ModelRequest, err error) {
+	r.inspectionReport(record.Report{Request: request}, err)
+}
+
+func (r *rig) inspectionReport(report record.Report, err error) {
 	r.daemon.mu.Lock()
 	defer r.daemon.mu.Unlock()
-	r.daemon.contextReport = record.Report{Request: request}
+	r.daemon.contextReport = report
 	r.daemon.contextErr = err
 }
 
@@ -111,7 +182,7 @@ func (r *rig) clickMessageControl(label string) {
 }
 
 func TestContextMessageBodiesDescribeStructuredParts(t *testing.T) {
-	rows := contextMessageRows(models.ModelRequest{SystemInstructions: "  ", Messages: []models.Message{
+	rows := contextMessageRows(record.Report{Request: models.ModelRequest{SystemInstructions: "  ", Messages: []models.Message{
 		models.UserMessage("<segment n=\"2\">Earlier work</segment>"),
 		{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindReasoning, Text: "Think"}},
 			ToolCalls: []models.ToolCall{{ID: "read-1", ToolID: "read", Arguments: []byte(`{"path":"work.go"}`)}}},
@@ -123,7 +194,7 @@ func TestContextMessageBodiesDescribeStructuredParts(t *testing.T) {
 		{Role: models.RoleToolResult,
 			Parts:      []models.ContentPart{{Kind: models.ContentKindText, Text: "file unavailable"}},
 			ToolResult: &models.ToolResult{CallID: "read-2", Status: models.ToolResultStatusFailed, SafeError: "file unavailable"}},
-	}})
+	}}})
 	wantBodies := []string{
 		"<segment n=\"2\">Earlier work</segment>",
 		"Reasoning\nThink\nCall read({\"path\":\"work.go\"})",

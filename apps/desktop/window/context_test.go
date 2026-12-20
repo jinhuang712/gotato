@@ -70,12 +70,12 @@ func TestShortcutOpensTheContextView(t *testing.T) {
 	r.openPriced()
 	r.tt.Key(ui.Cmd|ui.Shift, ui.KeyI)
 	r.tt.Frame()
-	if !r.shows("What the request holds") || !r.shows("Usage") || r.past("The window now only draws") {
+	if !r.shows("Last request") || !r.shows("Usage") || r.past("The window now only draws") {
 		t.Fatalf("the Context view does not show: %q", r.tt.Texts())
 	}
 	r.tt.Key(0, ui.KeyEscape)
 	r.tt.Frame()
-	if r.shows("What the request holds") || !r.past("The window now only draws") {
+	if r.shows("Last request") || !r.past("The window now only draws") {
 		t.Errorf("Escape did not go back: %q", r.tt.Texts())
 	}
 	if n := r.daemon.count(func() int { return r.daemon.aborts }); n != 0 {
@@ -94,7 +94,7 @@ func TestContextViewActions(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.until("the compaction reaches the Daemon", func() bool { return r.daemon.count(func() int { return r.daemon.compacts }) == 1 })
-	if err := r.tt.Click("Copy as JSON"); err != nil {
+	if err := r.tt.Click("Copy report as JSON"); err != nil {
 		t.Fatal(err)
 	}
 	r.tt.Frame()
@@ -109,7 +109,7 @@ func TestNoCompactWhileRunning(t *testing.T) {
 	r.running()
 	r.app.ToggleContext()
 	r.tt.Frame()
-	if !r.shows("Copy as JSON") || r.shows("Compact now") {
+	if !r.shows("Copy report as JSON") || r.shows("Compact now") {
 		t.Errorf("the Context view of a running conversation shows %q", r.tt.Texts())
 	}
 }

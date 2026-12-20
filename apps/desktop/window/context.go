@@ -114,12 +114,12 @@ func (a *App) factLine(text func() string) {
 	})
 }
 
-// contextActions builds the actions of the view: Copy as JSON, and Compact
+// contextActions builds the actions of the view: Copy report as JSON, and Compact
 // now while no Run goes.
 func (a *App) contextActions(cv *conversation) {
 	c := ui.Current()
 	ui.Row().Style(s.Margin(gapTight, 0, 0, -padControl), s.Gap(gapTight)).Children(func() {
-		a.textButton("copy-context", "Copy as JSON", nil, nil).OnClick(func() {
+		a.textButton("copy-context", "Copy report as JSON", nil, nil).OnClick(func() {
 			c.WriteClipboard(a.contextJSON(cv))
 		})
 		ui.Show(func() bool { return !cv.state().Run().Running }, func() {
@@ -158,7 +158,7 @@ func (a *App) compactedLine(ctx timeline.Context) string {
 // part with its tokens and share. It is made anew as the Context changes.
 func (a *App) contextParts(ctx ui.Reader[timeline.Context]) {
 	ui.Show(func() bool { return ctx.Get().TotalTokens > 0 }, func() {
-		a.section("What the request holds", func() {
+		a.section("Last request", func() {
 			ui.DynamicOn(ctx.Get, func(c timeline.Context) { a.partsList(c, contextBar) })
 		})
 	})

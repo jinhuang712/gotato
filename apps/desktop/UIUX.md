@@ -36,7 +36,7 @@ UI and UX
 │   ├── 🚫 6.5 Settings: Rules (superseded direction) — Early standalone Rules settings page exploration, superseded when Rules moved into WorkspaceView.  [screen-settings-rules]
 │   ├── 🚫 6.6 Settings: Daemon (superseded direction) — Early Daemon developer stats page exploration, superseded when About replaced Advanced/Daemon stats.  [screen-settings-daemon]
 │   └── 🟨 6.7 State: RCU config reload — State machine for zero-restart RCU snapshot swaps applied cleanly on next Run.  [state-config-reload]
-└── 🟨 7 S7 Context Profile — Detailed Context Profile inspector showing 5-part stack bar, requests table, Speed column, compactions, and lazy raw Messages preview.  [screen-context-profile]
+└── 🟨 7 S7 Context Profile — Context separates the last request and recorded usage from a next-request preview with instructions, tool definitions and messages.  [screen-context-profile]
 ```
 
 ---
@@ -928,17 +928,19 @@ State machine for zero-restart RCU snapshot swaps applied cleanly on next Run.
 
 `screen-context-profile` · 🟨 building · P1 · screen
 
-Detailed Context Profile inspector showing 5-part stack bar, requests table, Speed column, compactions, and lazy raw Messages preview.
+Context separates the last request and recorded usage from a next-request preview with instructions, tool definitions and messages.
 
-Detailed Context Profile view (`S7`, `⇧⌘I`) showing the 5-part window stack bar, per-request token/cache/speed/cost table, compactions (including failed/canceled rows), and lazy raw model-request message inspection.
+The Context view (`⇧⌘I`) shows the latest recorded five-part breakdown, the usage table with speed and cost and the compactions. The bottom disclosure keeps option A. As of 2026-12-21 it reads `Next request preview` because the harness reconstructs a request from the current conversation. The existing expandable rows show the instructions, offered tools and numbered messages. Each has a Copy action. Opening this section during a task waits for it to finish.
 
 | Option | Tried | Verdict (2026-12-11) |
 |---|---|---|
-| A — Lazy `Messages sent to the model` disclosure | Collapsed row at the bottom of `S7` that builds and inspects raw requests only when expanded | **Picked & shipped**: zero overhead when closed, full request inspection when needed |
+| A — Lazy `Messages sent to the model` disclosure | Collapsed row at the bottom of `S7` that builds and inspects raw requests only when expanded | **Picked** for inspection on demand. The current label clarifies what is being previewed. |
 | B — Side drawer per request row | Split pane alongside the request table | Rejected: squeezes table columns (`Speed`, cache read/write, cost) |
 | C — Separate modal/tab | Top-level sub-view switch inside `S7` | Rejected: adds extra navigation for an inspection detail |
 
 - **Wireframe & exploration:** [s7-context-profile.html](prototype/screens/s7-context-profile.html), [context-messages.html](prototype/explorations/context-messages.html)
+
+**Proof**: Preview only. 2026-12-21. TestContextPreviewToolDefinitions, TestContextPreviewWaitsForTheRunToFinish, TestContextMessagesAreLoadedOnlyOnDisclosure and TestContextMessagesCacheByHeadAndRetry passed five times under the race detector. Light and dark offscreen frames checked.
 
 **Files** (2):
 

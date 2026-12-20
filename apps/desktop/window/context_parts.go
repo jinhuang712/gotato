@@ -210,7 +210,7 @@ func reuseLine(turns []timeline.TurnUsage) string {
 	}
 }
 
-// contextReport is what Copy as JSON writes: the ledger and the context of a
+// contextReport is what Copy report as JSON writes: the ledger and the context of a
 // conversation.
 type contextReport struct {
 	Context struct {

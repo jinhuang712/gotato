@@ -304,7 +304,7 @@ func TestReplyMenuOpensUsage(t *testing.T) {
 	settle(r.tt)
 	r.app.ToggleContext()
 	settle(r.tt)
-	if box, ok := r.tt.Find("Copy as JSON"); !ok || box.Y < 0 || box.Y+box.H > 480 {
+	if box, ok := r.tt.Find("Copy report as JSON"); !ok || box.Y < 0 || box.Y+box.H > 480 {
 		t.Fatalf("opening Context again skipped the top at %+v, found %v", box, ok)
 	}
 }

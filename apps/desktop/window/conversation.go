@@ -229,6 +229,14 @@ func (f *feed) take() (events []core.Event, anew, ok bool) {
 	return events, anew, true
 }
 
+// resetHistory releases the old timeline together with the preview that
+// holds it and any reply counts waiting for a matching turn.
+func (cv *conversation) resetHistory() {
+	cv.replyOutput = replyOutput{}
+	cv.contextMessages = nil
+	cv.live.Set(timeline.New())
+}
+
 // drain folds what the feed holds into the state, on the UI thread, and
 // tells what shows the state that it changed.
 func (cv *conversation) drain(f *feed) {
@@ -237,9 +245,7 @@ func (cv *conversation) drain(f *feed) {
 		return
 	}
 	if anew {
-		cv.replyOutput = replyOutput{}
-		cv.contextMessages = nil
-		cv.live.Set(timeline.New())
+		cv.resetHistory()
 	}
 	state, ran := cv.live.Peek(), false
 	for _, e := range events {
