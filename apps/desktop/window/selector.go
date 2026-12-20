@@ -37,12 +37,16 @@ var providerLabelAttrs = style.Of(style.FontSize(sizeUI), style.SingleLine(true)
 // modelButton builds the control that names the model of the next Run after
 // its provider, and the panel that changes it. The button is its words, with
 // no chevron: the ground under the pointer says it opens.
-func (a *App) modelButton() {
-	b := footerButton("model", a.modelOpen).Tooltip("Model")
+func (a *App) modelButton(showProvider func() bool) {
+	b := footerButton("model", a.modelOpen).Style(style.MinWidth(0)).
+		Tooltip(a.modelTip)
 	b.Children(func() {
 		ctx := ui.Current()
-		ui.Row().Style(style.Gap(gapTight)).Children(func() {
-			ui.Show(func() bool { p, _ := a.modelLabel(); return p != "" }, func() {
+		ui.Row().Style(style.Gap(gapTight), style.MinWidth(0)).Children(func() {
+			ui.Show(func() bool {
+				p, _ := a.modelLabel()
+				return p != "" && showProvider()
+			}, func() {
 				ui.Text(func() string { p, _ := a.modelLabel(); return p }).
 					Style(style.TextColor(a.look.muted), style.SingleLine(true), style.MaxWidth(providerWidth), style.Shrink(1), style.MinWidth(0),
 						style.Width(func() style.Length {
@@ -58,7 +62,7 @@ func (a *App) modelButton() {
 				ui.Text("/").Style(style.TextColor(a.look.muted), style.NoShrink(true))
 			})
 			ui.Text(func() string { _, name := a.modelLabel(); return name }).
-				Style(style.TextColor(a.look.text2), style.SingleLine(true), style.NoShrink(true))
+				Style(style.TextColor(a.look.text2), style.SingleLine(true), style.MinWidth(0))
 		})
 	})
 	b.OnClick(func() {
@@ -69,6 +73,18 @@ func (a *App) modelButton() {
 			FocusGroup(ui.Vertical)
 		a.modelRows()
 	})
+}
+
+// modelTip keeps the provider and plan available when the footer narrows.
+func (a *App) modelTip() string {
+	provider, name := a.modelLabel()
+	if a.onPlan() {
+		return name + " · " + lineOnPlan
+	}
+	if provider != "" {
+		return provider + " / " + name
+	}
+	return name
 }
 
 // footerButton is a button of the composer's footer whose ground stays while

@@ -197,3 +197,25 @@ func TestCutProviderNameKeepsGapBeforeSlash(t *testing.T) {
 		t.Errorf("gap before slash: cut %.2f, uncut %.2f (diff %.2f, want within 0.5pt)", cutGap, shortGap, diff)
 	}
 }
+
+// On a narrow composer, the plan hint must leave the model name readable
+// alongside Next step and Stop.
+func TestNextStepLeavesRoomForThePlanModel(t *testing.T) {
+	r := newRig(t)
+	r.running()
+	c := r.app.catalog.Peek()
+	c.DefaultModel = contract.ProviderChatGPT + "/default"
+	c.Providers = []contract.ProviderInfo{{ID: contract.ProviderChatGPT, Connected: true}}
+	c.Models = []contract.ModelInfo{{ID: c.DefaultModel, Provider: "ChatGPT", Name: "GPT-6", Efforts: sampleEfforts}}
+	r.app.catalog.Set(c)
+	r.app.pickedEffort.Set("xhigh")
+	r.tt.Resize(390, rigHeight)
+	r.tt.Type("one more thing")
+	settle(r.tt)
+	if box := findIn(t, r.tt, "GPT-6"); box.W < textWidth("GPT-6", sizeUI)-1 {
+		t.Errorf("the plan squeezed the model into %v points", box.W)
+	}
+	r.tt.Resize(rigWidth, rigHeight)
+	settle(r.tt)
+	findIn(t, r.tt, lineOnPlan)
+}

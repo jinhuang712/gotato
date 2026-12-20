@@ -18,7 +18,7 @@ UI and UX
 ├── 🟨 3 S3 Active Run and queues — In-flight Run view with pulsing tool call lines, ProgressCard, QueueBar, and live interruption controls.  [screen-active-run]
 │   ├── 🟨 3.1 ToolCallLine and output drawer — Compact icon-led tool call row unfolding into full output or spilled result page reader.  [part-tool-call-card]
 │   ├── 🟨 3.2 ProgressCard — Agent-reported checklist floating above Composer or docked inside the Overview sidebar.  [part-progress-view]
-│   ├── 🟨 3.3 QueueBar, RunControls and SendModeMenu — Queued Steer/FollowUp bar with hover Edit/Remove and in-flight SendModeMenu.  [part-queue-and-send-menu]
+│   ├── 🟨 3.3 QueueBar, RunControls and SendModeMenu — Stop stays on the right while a task runs. A draft adds Next step and its send menu on the left.  [part-queue-and-send-menu]
 │   ├── 🟨 3.4 State: Live activity — State machine for streaming text, reasoning, and active tool call indicators.  [state-live-activity]
 │   ├── 🟨 3.5 State: Steer and FollowUp queues — State machine for bounded Steer (0-8) and FollowUp (0-4) queues and drop reasons.  [state-queues]
 │   ├── 🟨 3.6 State: Progress reconciliation — State machine reconciling objective lifecycle facts against Agent-reported steps.  [state-progress-reconciliation]
@@ -396,10 +396,21 @@ Agent-reported checklist floating above Composer or docked inside the Overview s
 
 `part-queue-and-send-menu` · 🟨 building · P1 · part
 
-Queued Steer/FollowUp bar with hover Edit/Remove and in-flight SendModeMenu.
+Stop stays on the right while a task runs. A draft adds Next step and its send menu on the left.
 
-**Files** (1):
+The maintainer chose B on 2026-12-20. Compare the same draft in the three layouts, then clear it and type again.
 
+| Layout | Verdict | Reason |
+|---|---|---|
+| A · Icons | Passed over | Typing puts Send where Stop was. |
+| B · Next step | Chosen | The label says when the message arrives and Stop stays in place. |
+| C · Three actions | Passed over | The extra row takes space from the conversation. |
+
+**Proof**: 2026-12-20, offscreen. TestStopStaysPutWhileTyping checked the position at 1000, 390 and 320 points. TestNextStepAndItsMenu exercised the main action and all three menu choices. TestTabMovesThroughTheComposer checked focus order. TestNextStepLeavesRoomForThePlanModel checked a narrow footer.
+
+**Files** (2):
+
+- [composer-send.html](<prototype/explorations/composer-send.html>) (exploration)
 - [queue-and-send-menu.html](<prototype/parts/queue-and-send-menu.html>) (prototype)
 
 **Draws** (2):

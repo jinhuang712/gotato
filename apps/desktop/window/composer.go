@@ -27,10 +27,16 @@ const (
 	composerPadTop  = 14
 	composerPadSide = 16
 	composerPadFoot = 10
-	// sendSize is the size of the round Send and Stop buttons.
+	// sendSize is the height of the send controls and the diameter of Stop.
 	sendSize = 30
 	// sendMenuWidth is the width of the menu of ways to send.
 	sendMenuWidth = 240
+
+	// The composer widths at which the footer makes room for the send
+	// controls, giving up the provider, the arrow and finally the effort.
+	hideProviderAt  = 480
+	hideSendArrowAt = 372
+	hideEffortAt    = 318
 )
 
 // dock builds what stays under the conversation, in the reading column: the
@@ -142,15 +148,17 @@ func (a *App) composerCard() {
 				return false
 			})
 		})
+		size := card.Size()
+		showProvider := func() bool { return !a.running() || size.Get().Width > hideProviderAt }
 		ui.Row().Style(s.Gap(gapTight / 2)).Children(func() {
 			if a.cfg.PickFiles != nil {
 				a.iconButton("attach", iconAttach, "Attach files").OnClick(a.AttachFiles)
 			}
-			a.modelButton()
-			a.effortButton()
-			a.planLabel()
+			a.modelButton(showProvider)
+			ui.Show(func() bool { return !a.running() || size.Get().Width > hideEffortAt }, a.effortButton)
+			ui.Show(showProvider, a.planLabel)
 			ui.Spacer()
-			a.runControls()
+			a.runControls(size)
 		})
 		a.dropHint()
 	})
@@ -168,19 +176,15 @@ func (a *App) windowTokens() int {
 	return 0
 }
 
-// runControls builds the buttons at the composer's end. With no Run going
-// there is one, Send. While a Run goes, Stop shows, and once the person
-// typed, Send beside it with the menu of ways to send.
-func (a *App) runControls() {
+// runControls keeps Stop at the right edge throughout a Run. A draft
+// adds the ways to send on its left without moving the stop target.
+func (a *App) runControls(size ui.Reader[ui.Size]) {
 	empty := func() bool { return strings.TrimSpace(a.draft.Get()) == "" }
 	typed := func() bool { return !empty() }
 	ui.Show(a.running, func() {
-		a.round("stop", iconStop, "Stop").Style(s.When(empty, solidLook)).OnClick(a.abort)
-		ui.Show(typed, func() {
-			a.sendMenu()
-			a.solid(a.round("send", iconUp, "Send at the next step")).OnClick(func() {
-				a.send(contract.MessageSteer)
-			})
+		ui.Row().Style(s.NoShrink(true), s.Gap(gapLoose+2)).Children(func() {
+			ui.Show(typed, func() { a.nextStepButton(size) })
+			a.round("stop", iconStop, "Stop").OnClick(a.abort)
 		})
 	}, func() {
 		a.round("send", iconUp, "Send").Disabled(empty).Style(s.When(typed, solidLook)).OnClick(func() {
@@ -205,11 +209,40 @@ func (a *App) solid(b ui.Element) ui.Element {
 	return b.Style(solidLook)
 }
 
+// Each half of the split button responds to the pointer independently.
+const (
+	sendHover   = 0.8
+	sendPressed = 0.6
+)
+
+var sendAction = s.Of(s.TextColor(colors.onSolid), s.Hover(s.Opacity(sendHover)), s.Pressed(s.Opacity(sendPressed)))
+
+// nextStepButton names when Enter takes effect. The chevron opens the
+// menu without sending the message.
+func (a *App) nextStepButton(size ui.Reader[ui.Size]) {
+	ui.Row().Style(s.Radius(sendSize/2), s.Background(a.look.solid)).Children(func() {
+		const dividerAlpha = 0.28
+		const label = "Send at the next step"
+		ui.ButtonBase().Key("send").Label(label).Tooltip(label).
+			Style(s.Height(sendSize), s.Padding(0, padControl, 0, padControl+gapTight/2), sendAction).
+			OnClick(func() { a.send(contract.MessageSteer) }).Children(func() {
+			ui.Row().Style(s.Gap(gapTight)).Children(func() {
+				ui.Show(func() bool { return size.Get().Width > hideSendArrowAt }, func() {
+					a.mark(iconUp, a.look.onSolid, iconSize)
+				})
+				ui.Text("Next step").Style(s.FontSize(sizeUI), s.FontWeight(s.Weight(weightMedium)), s.SingleLine(true))
+			})
+		})
+		ui.Box().Style(s.Width(1), s.Height(iconSize), s.Background(a.look.onSolid.Alpha(dividerAlpha)))
+		a.sendMenu()
+	})
+}
+
 // sendMenu builds the menu of the ways to send a message while a Run goes.
 // Its first way takes the focus as the menu shows.
 func (a *App) sendMenu() {
-	b := a.iconButton("send-mode", iconDown, "Ways to send").
-		Style(s.When(a.sendOpen, s.Background(a.look.fill))).
+	b := a.iconButtonOf("send-mode", iconDown, "Ways to send", sendSize, iconSize-2).
+		Style(sendAction, s.When(a.sendOpen, s.Background(a.look.onSolid.Alpha(alphaLineStrong)))).
 		OnClick(func() { a.sendOpen.Set(!a.sendOpen.Peek()) })
 	ui.PopoverBase(b, a.sendOpen, func(panel ui.Element) {
 		a.floating(panel, radiusPanel).Style(s.Margin(panelGap, 0), s.Padding(panelPad), s.Width(sendMenuWidth), panelMotion).

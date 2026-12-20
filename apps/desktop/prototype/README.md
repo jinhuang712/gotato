@@ -65,7 +65,7 @@ Each table lists the pages of one folder. A page is one of two kinds: a `wirefra
 | [parts/tool-call-card.html](parts/tool-call-card.html) | ToolCallCard | Collapsed, expanded, failed, spilled, running | `CP8` | wireframe |
 | [parts/stream-notices.html](parts/stream-notices.html) | Stream notices | Thinking, a cut-off reply, notices, compaction, how a Run ends | `CP5, CP8` | wireframe |
 | [parts/progress-view.html](parts/progress-view.html) | ProgressView | Active, blocked, reconciled, settled | `CP8` | wireframe |
-| [parts/queue-and-send-menu.html](parts/queue-and-send-menu.html) | QueueBar, RunControls and SendModeMenu | Queued, full, dropped, and the controls of a Run | `CP8` | wireframe |
+| [parts/queue-and-send-menu.html](parts/queue-and-send-menu.html) | QueueBar, RunControls and SendModeMenu | Queued, full, dropped, and the controls of a Run ([compare layouts](explorations/composer-send.html)) | `CP8` | wireframe |
 
 <a id="desktop-prototype-readme-menus"></a>
 ### Menus
@@ -108,3 +108,5 @@ Two marks appear on the pages of `menus/`, `parts/` and `screens/`: `◇` is an 
 1. Draw the open point on a sheet of its own, which varies that point alone, and let the maintainer pick.
 2. Review and lock final layout proportions and details back into [specs/UIUX.md](../specs/UIUX.md).
 3. Implement natively in `window/` with MyGo and verify via offscreen tests (`ui.Tester`), state transition tests, and `MYGO_FRAME_STATS` (`M5`, `M6`).
+
+<!-- pmo-doc: 0.2.1 -->

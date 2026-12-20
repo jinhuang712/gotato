@@ -278,3 +278,66 @@ func TestTheRowMenuDeletesAConversation(t *testing.T) {
 		t.Errorf("the Daemon was asked to delete %d conversations", n)
 	}
 }
+
+// Typing during a Run must never put Send under a pointer aimed at Stop.
+func TestStopStaysPutWhileTyping(t *testing.T) {
+	a, _ := sampleConversation(t, func(e core.Event) bool {
+		_, started := e.(core.RunStarted)
+		return started
+	})
+	a.cfg.PickFiles = func(string) []string { return nil }
+	c := a.catalog.Peek()
+	c.Models = []contract.ModelInfo{{ID: c.DefaultModel, Provider: "OpenCode Go", Name: "DeepSeek V4.1 Flash", Efforts: sampleEfforts}}
+	a.catalog.Set(c)
+	tt := ui.NewTester(a.View, rigWidth, rigHeight)
+	for _, width := range []float32{rigWidth, 390, 320} {
+		tt.Resize(width, rigHeight)
+		settle(tt)
+		stop := findIn(t, tt, "Stop")
+		tt.Type("also the README")
+		settle(tt)
+		send := findIn(t, tt, "Next step")
+		menu := findIn(t, tt, "Ways to send")
+		if got := findIn(t, tt, "Stop"); got != stop || stop.X+stop.W > width-dockPad {
+			t.Errorf("at %v: Stop moved from %v to %v or left the composer", width, stop, got)
+		}
+		if send.X+send.W > menu.X || menu.X+menu.W > stop.X {
+			t.Errorf("at %v: overlapping controls %v %v %v", width, send, menu, stop)
+		}
+		a.draft.Set("")
+		settle(tt)
+		if _, ok := tt.Find("Ways to send"); ok || findIn(t, tt, "Stop") != stop {
+			t.Error("clearing the draft left the menu or moved Stop")
+		}
+	}
+}
+
+func TestNextStepAndItsMenu(t *testing.T) {
+	r := newRig(t)
+	r.running()
+	for i, way := range []struct{ label, kind string }{
+		{"Next step", contract.MessageSteer},
+		{"Send at the next step", contract.MessageSteer},
+		{"Send when the task ends", contract.MessageFollowUp},
+		{"Interrupt and send", contract.MessageInterrupt},
+	} {
+		r.tt.Type("check this")
+		r.tt.Frame()
+		if i > 0 {
+			if err := r.tt.Click("Ways to send"); err != nil {
+				t.Fatal(err)
+			}
+			settle(r.tt)
+		}
+		if err := r.tt.Click(way.label); err != nil {
+			t.Fatal(err)
+		}
+		r.until(way.label, func() bool {
+			return r.daemon.count(func() int { return len(r.daemon.messages) }) == i+1
+		})
+		if got := r.daemon.messages[i]; got.Kind != way.kind || got.Text != "check this" {
+			t.Fatalf("%s sent %+v", way.label, got)
+		}
+		r.typingAfter(way.label)
+	}
+}

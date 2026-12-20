@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QueueBar, RunControls and SendModeMenu · Gotato Desktop prototype</title>
 <link rel="stylesheet" href="../assets/proto.css">
+<style>
+.next-step { display:flex; background:var(--text); color:var(--raised); border-radius:15px; margin-right:6px }
+.next-step button { border:0; color:inherit; background:none; padding:0 11px; height:30px; font-weight:600 }
+.next-step button + button { padding:0 10px; anchor-name:--ways }
+.round.stop { background:var(--fill-2); width:30px; height:30px }
+.next-step button + button::before { content:""; position:absolute; margin-left:-10px; width:1px; height:14px; background:currentColor; opacity:.28 }
+.caption a { color:var(--accent) }
+#ways { border:0; color:var(--text); position:fixed; inset:auto; position-anchor:--ways; right:anchor(right); bottom:calc(anchor(top) + 8px); margin:0 }
+</style>
 </head>
 <body>
 
@@ -38,22 +47,30 @@
         <span class="grow"></span>
         <button type="button" class="round send" aria-label="Send"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11.5v-9M3 6l4-4 4 4"/></svg></button>
       </footer>
-    </div></div></div><div class="specimen"><div class="caption"><b>Controls, while a Run is active.</b> The split button with its menu open, Interrupt and Stop.</div><div class="sample" style="padding-top:136px"><div class="composer">
-      <textarea rows="1" placeholder="Enter queues a Steer" aria-label="Message"></textarea>
-      <ul class="menu up" aria-label="Send mode">
-        <li class="on">Queue Steer <span class="sub">at the next Turn</span><kbd>↩</kbd></li>
-        <li>Queue FollowUp <span class="sub">after the Run</span><kbd>⌘↩</kbd></li>
-        <li>Interrupt <span class="sub">cut the model call</span><kbd>⌥.</kbd></li>
-        <li>Stop Run <span class="sub">Abort</span><kbd>Esc</kbd></li>
-      </ul>
+    </div></div></div><div class="specimen">
+  <div class="caption"><b>While a task runs.</b> Stop stays on the right. <a href="../explorations/composer-send.html#B">Try the selected layout (B)</a></div>
+  <div class="sample">
+    <div class="composer">
+      <textarea rows="1" aria-label="Message">Check Enter while the input method is composing.</textarea>
       <footer>
-        <button type="button" class="round" aria-label="Attach"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9"/></svg></button>
-        <button type="button" class="select" aria-label="Model and effort">claude-sonnet · high <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg></button>
-        <button type="button" class="ring" aria-label="Context, 51.4% full"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/><circle cx="8" cy="8" r="6" fill="none" stroke="var(--text-2)" stroke-width="2.5" stroke-dasharray="19.38 37.7" transform="rotate(-90 8 8)"/></svg><span>51.4%</span></button>
+        <button class="round" aria-label="Attach files">＋</button>
+        <button class="select"><span class="muted">Anthropic /</span> Sonnet 5.5</button>
+        <button class="select muted"><i>High</i></button>
         <span class="grow"></span>
-        <button type="button" class="btn" aria-haspopup="menu">Queue Steer <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg></button><button type="button" class="btn warn">Interrupt</button><button type="button" class="btn stop">Stop</button>
+        <div class="next-step">
+          <button aria-label="Send at the next step">↑&ensp;Next step</button>
+          <button aria-label="Ways to send" popovertarget="ways">⌄</button>
+        </div>
+        <button class="round stop" aria-label="Stop">■</button>
+        <ul class="menu up" id="ways" popover>
+          <li>Send at the next step <kbd>↩</kbd></li>
+          <li>Send when the task ends <kbd>⌘↩</kbd></li>
+          <li>Interrupt and send <kbd>⌥.</kbd></li>
+        </ul>
       </footer>
-    </div></div></div></div>
+    </div>
+  </div>
+</div></div>
 </main>
 
 <script src="../assets/proto.js"></script>
