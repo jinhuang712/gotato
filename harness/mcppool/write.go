@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -43,7 +44,7 @@ func (p *Pool) Put(s contract.MCPServer) (contract.MCPServerInfo, error) {
 	}
 	if p.store != nil {
 		p.writing.Lock()
-		err := p.store.Put(s)
+		err := p.store.Put(cloneServer(s))
 		p.writing.Unlock()
 		if err != nil {
 			return contract.MCPServerInfo{}, err
@@ -68,8 +69,13 @@ func (p *Pool) Put(s contract.MCPServer) (contract.MCPServerInfo, error) {
 // of its entry as it was.
 func (p *Pool) Change(name string, c contract.ChangeMCPServer) (contract.MCPServerInfo, error) {
 	if p.store != nil {
+		cloned := contract.ChangeMCPServer{Tools: maps.Clone(c.Tools)}
+		if c.Disabled != nil {
+			v := *c.Disabled
+			cloned.Disabled = &v
+		}
 		p.writing.Lock()
-		err := p.store.Change(name, c)
+		err := p.store.Change(name, cloned)
 		p.writing.Unlock()
 		if err != nil {
 			return contract.MCPServerInfo{}, err

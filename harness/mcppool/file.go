@@ -53,10 +53,22 @@ var typeKinds = map[string]contract.MCPKind{
 	"streamableHttp":              contract.MCPKindHTTP,
 }
 
-// parsed is the file as it stands: its servers by name, and its problems.
+// parsed is the file as it stands: its servers by name, its problems, and any
+// fatal store read error that should keep the last known live configuration.
 type parsed struct {
 	servers  map[string]contract.MCPServer
 	problems []string
+	err      error
+}
+
+// cloneServer returns a deep copy of s so Pool state cannot alias caller or
+// Store slices and maps across concurrent mutations.
+func cloneServer(s contract.MCPServer) contract.MCPServer {
+	s.Args = slices.Clone(s.Args)
+	s.Env = maps.Clone(s.Env)
+	s.Headers = maps.Clone(s.Headers)
+	s.DisabledTools = slices.Clone(s.DisabledTools)
+	return s
 }
 
 // readFile reads the file at path. A missing file names no server; what is

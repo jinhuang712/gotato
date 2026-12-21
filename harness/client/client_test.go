@@ -344,3 +344,50 @@ func errorAs(err error, target **Error) bool {
 	}
 	return false
 }
+
+// Remote Client restricts redirects to its configured BaseURL origin by default
+// for both RPCs and SSE streams so headers and bodies are never disclosed to
+// another host.
+func TestRemoteClientRefusesCrossOriginRedirect(t *testing.T) {
+	evilHits := 0
+	evil := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		evilHits++
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(evil.Close)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/same-ok":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"sessions":[]}`)
+		case contract.RouteSessions:
+			http.Redirect(w, r, "/same-ok", http.StatusTemporaryRedirect)
+		default:
+			http.Redirect(w, r, evil.URL+"/steal", http.StatusTemporaryRedirect)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	c := New(Config{
+		BaseURL: srv.URL,
+		Headers: http.Header{"Authorization": []string{"Bearer secret"}, "X-API-Key": []string{"k"}},
+	})
+	// Same-origin redirect works.
+	if _, err := c.Sessions(t.Context()); err != nil {
+		t.Fatalf("same-origin redirect failed: %v", err)
+	}
+	// Cross-origin redirect on RPC is refused without contacting evil host.
+	err := c.Prompt(t.Context(), "s1", contract.Prompt{Text: "sensitive"})
+	var ce *Error
+	if !errorAs(err, &ce) || ce.Status != http.StatusTemporaryRedirect {
+		t.Fatalf("cross-origin RPC redirect = %v, want 307 *Error", err)
+	}
+	// Cross-origin redirect on SSE stream is also refused.
+	if _, err := c.Notices(t.Context()); !errorAs(err, &ce) || ce.Status != http.StatusTemporaryRedirect {
+		t.Fatalf("cross-origin SSE redirect = %v, want 307 *Error", err)
+	}
+	if evilHits != 0 {
+		t.Fatalf("cross-origin redirect contacted evil host %d times, want 0", evilHits)
+	}
+}

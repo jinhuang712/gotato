@@ -1,6 +1,7 @@
 package registry
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -97,9 +98,33 @@ func buildFromData(workspace, baseInstruction, stamp string, data WorkspaceData)
 	return snap
 }
 
+const (
+	layerRankUnknown = iota
+	layerRankGlobal
+	layerRankWorkspace
+	layerRankFolder
+)
+
+func layerRank(l Layer) int {
+	switch l {
+	case LayerGlobal:
+		return layerRankGlobal
+	case LayerWorkspace:
+		return layerRankWorkspace
+	case LayerFolder:
+		return layerRankFolder
+	default:
+		return layerRankUnknown
+	}
+}
+
 func addSourceRules(snap *Snapshot, named *Named, docs []RuleDoc) []ruleText {
+	ordered := slices.Clone(docs)
+	slices.SortStableFunc(ordered, func(a, b RuleDoc) int {
+		return cmp.Compare(layerRank(a.Layer), layerRank(b.Layer))
+	})
 	var rules []ruleText
-	for _, d := range docs {
+	for _, d := range ordered {
 		text := strings.TrimRight(d.Text, "\n")
 		if named != nil && strings.TrimSpace(text) == "" {
 			continue
@@ -115,8 +140,12 @@ func addSourceRules(snap *Snapshot, named *Named, docs []RuleDoc) []ruleText {
 }
 
 func addSourceSkills(snap *Snapshot, docs []SkillDoc) {
+	ordered := slices.Clone(docs)
+	slices.SortStableFunc(ordered, func(a, b SkillDoc) int {
+		return cmp.Compare(layerRank(a.Layer), layerRank(b.Layer))
+	})
 	byName := map[string]Skill{}
-	for _, d := range docs {
+	for _, d := range ordered {
 		if d.Name == "" || d.Description == "" {
 			continue
 		}

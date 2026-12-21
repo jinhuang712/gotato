@@ -465,12 +465,20 @@ func TestDiscoveryKeepsServerDescription(t *testing.T) {
 type memoryMCPStore struct {
 	mu      sync.Mutex
 	servers map[string]contract.MCPServer
+	loadErr error
 }
 
 func (s *memoryMCPStore) Load() (map[string]contract.MCPServer, []string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return maps.Clone(s.servers), nil, nil
+	if s.loadErr != nil {
+		return nil, nil, s.loadErr
+	}
+	out := make(map[string]contract.MCPServer, len(s.servers))
+	for k, v := range s.servers {
+		out[k] = cloneServer(v)
+	}
+	return out, nil, nil
 }
 
 func (s *memoryMCPStore) Put(srv contract.MCPServer) error {
@@ -479,7 +487,7 @@ func (s *memoryMCPStore) Put(srv contract.MCPServer) error {
 	if s.servers == nil {
 		s.servers = map[string]contract.MCPServer{}
 	}
-	s.servers[srv.Name] = srv
+	s.servers[srv.Name] = cloneServer(srv)
 	return nil
 }
 
@@ -490,6 +498,7 @@ func (s *memoryMCPStore) Change(name string, c contract.ChangeMCPServer) error {
 	if !ok {
 		return ErrNotFound
 	}
+	srv = cloneServer(srv)
 	if c.Disabled != nil {
 		srv.Disabled = *c.Disabled
 	}
@@ -554,5 +563,129 @@ func TestPoolWithCustomStore(t *testing.T) {
 	}
 	if list := p.List(); len(list.Servers) != 0 {
 		t.Fatalf("after remove: %+v", list)
+	}
+}
+
+// aliasingMCPStore intentionally returns shared slice/map backing arrays from
+// Load and mutates them in place on Change to verify Pool deep-copies every
+// snapshot at the Store boundary.
+type aliasingMCPStore struct {
+	mu      sync.Mutex
+	servers map[string]contract.MCPServer
+}
+
+func (s *aliasingMCPStore) Load() (map[string]contract.MCPServer, []string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return maps.Clone(s.servers), nil, nil
+}
+
+func (s *aliasingMCPStore) Put(srv contract.MCPServer) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.servers == nil {
+		s.servers = map[string]contract.MCPServer{}
+	}
+	s.servers[srv.Name] = srv
+	return nil
+}
+
+func (s *aliasingMCPStore) Change(name string, c contract.ChangeMCPServer) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	srv := s.servers[name]
+	for tool, on := range c.Tools {
+		if !on && len(srv.DisabledTools) > 0 {
+			srv.DisabledTools[0] = tool
+		} else if !on {
+			srv.DisabledTools = append(srv.DisabledTools, tool)
+		}
+	}
+	s.servers[name] = srv
+	return nil
+}
+
+func (s *aliasingMCPStore) Remove(name string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.servers, name)
+	return nil
+}
+
+// Deep-copying Store snapshots isolates pinned Runs from concurrent in-place
+// Store mutations (no visibility leak and no data race under -race).
+func TestPoolStoreSnapshotIsolationUnderRace(t *testing.T) {
+	srv := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return echoServer("iso") }, nil))
+	t.Cleanup(srv.Close)
+
+	st := &aliasingMCPStore{}
+	p := New(Config{Store: st})
+	t.Cleanup(func() { _ = p.Close() })
+
+	if _, err := p.Put(contract.MCPServer{Name: "remote", URL: srv.URL, DisabledTools: []string{"other"}}); err != nil {
+		t.Fatal(err)
+	}
+	pinned, _, release := p.Pin()
+	defer release()
+
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		for range 10 {
+			_, _ = p.Change("remote", contract.ChangeMCPServer{Tools: map[string]bool{"echo": false}})
+		}
+	})
+	for range 10 {
+		tools, err := pinned[0].Tools(t.Context())
+		if err != nil || len(tools) != 1 || tools[0].Spec().ID != "echo" {
+			t.Fatalf("pinned Run saw mutated disabled tools: %v, %v", tools, err)
+		}
+	}
+	wg.Wait()
+}
+
+// Transient Store.Load failures preserve live servers, sanitize internal
+// backend errors in Problems, and propagate reload errors on Put/Change instead
+// of returning a misleading ErrNotFound.
+func TestPoolStoreLoadFailurePreservesLiveServersAndSanitizesError(t *testing.T) {
+	srv := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return echoServer("resilient") }, nil))
+	t.Cleanup(srv.Close)
+
+	st := &memoryMCPStore{}
+	p := New(Config{Store: st})
+	t.Cleanup(func() { _ = p.Close() })
+
+	if _, err := p.Put(contract.MCPServer{Name: "remote", URL: srv.URL}); err != nil {
+		t.Fatal(err)
+	}
+	setsBefore, vBefore := p.Current()
+	if len(setsBefore) != 1 {
+		t.Fatalf("setsBefore = %d, want 1", len(setsBefore))
+	}
+
+	st.mu.Lock()
+	st.loadErr = errors.New("postgres://admin:topsecret@db.internal:5432 refused")
+	st.mu.Unlock()
+
+	setsDuring, vDuring := p.Current()
+	if len(setsDuring) != 1 || vDuring != vBefore {
+		t.Fatalf("outage retired live servers: %d sets v=%d (was v=%d)", len(setsDuring), vDuring, vBefore)
+	}
+	list := p.List()
+	if len(list.Servers) != 1 || len(list.Problems) != 1 || list.Problems[0] != "mcp store is unavailable" {
+		t.Fatalf("List during outage = %+v, want 1 kept server and sanitized problem", list)
+	}
+	if strings.Contains(strings.Join(list.Problems, " "), "topsecret") || strings.Contains(strings.Join(list.Problems, " "), "db.internal") {
+		t.Fatalf("List leaked raw backend error: %v", list.Problems)
+	}
+	if _, err := p.Put(contract.MCPServer{Name: "second", URL: srv.URL}); err == nil || errors.Is(err, ErrNotFound) {
+		t.Fatalf("Put during load outage = %v, want non-ErrNotFound reload error", err)
+	}
+
+	st.mu.Lock()
+	st.loadErr = nil
+	st.mu.Unlock()
+	recovered := p.List()
+	if len(recovered.Servers) != 2 || len(recovered.Problems) != 0 {
+		t.Fatalf("List after recovery = %+v, want 2 servers and no problems", recovered)
 	}
 }

@@ -20,6 +20,8 @@ package mcppool
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -39,10 +41,12 @@ const idleGrace = 10 * time.Minute
 
 // Store loads and persists MCP server definitions for a Pool. When
 // Config.Store is nil, Pool reads and writes contract.MCPFile under
-// Config.Dir.
+// Config.Dir. Pool deep-copies definitions read from and passed to Store so
+// concurrent updates cannot mutate pinned Runs.
 type Store interface {
-	// Load returns all configured MCP server definitions by name and any
-	// non-fatal problems encountered while reading them.
+	// Load returns a snapshot of all configured MCP server definitions by name
+	// and any non-fatal problems encountered while reading them. Returning a
+	// non-nil error keeps the Pool's current live servers intact.
 	Load() (servers map[string]contract.MCPServer, problems []string, err error)
 	// Put creates or replaces a server definition.
 	Put(s contract.MCPServer) error
@@ -131,11 +135,14 @@ func (p *Pool) load() parsed {
 	defs, problems, err := p.store.Load()
 	out := parsed{servers: map[string]contract.MCPServer{}, problems: slices.Clone(problems)}
 	if err != nil {
-		out.problems = append(out.problems, "mcp store cannot be read: "+err.Error())
+		// [SECURITY] keep raw store/DSN errors in the log, out of public Problems.
+		log.Printf("mcppool: load mcp store: %v", err)
+		out.err = err
+		out.problems = append(out.problems, "mcp store is unavailable")
 		return out
 	}
 	for _, name := range slices.Sorted(maps.Keys(defs)) {
-		s := defs[name]
+		s := cloneServer(defs[name])
 		s.Name = name
 		s.Command, s.URL = strings.TrimSpace(s.Command), strings.TrimSpace(s.URL)
 		prefix := "mcp server " + name
@@ -154,12 +161,17 @@ func (p *Pool) load() parsed {
 // definition changed or left is retired. It holds nothing: a Run is admitted
 // with Pin.
 func (p *Pool) Current() ([]models.ToolSet, uint64) {
+	sets, version, _ := p.sync()
+	return sets, version
+}
+
+func (p *Pool) sync() ([]models.ToolSet, uint64, error) {
 	file := p.load()
 	p.mu.Lock()
 	sets, version, closing := p.reconcileLocked(file)
 	p.mu.Unlock()
 	closeAll(closing)
-	return sets, version
+	return sets, version, file.err
 }
 
 // Pin is Current for a Run being admitted: it also holds the ToolSets it
@@ -180,17 +192,26 @@ func (p *Pool) Pin() (sets []models.ToolSet, version uint64, release func()) {
 // is new, and returns the ToolSets a new Run gets, their version, and the
 // ToolSets to close outside the lock. The caller holds mu.
 func (p *Pool) reconcileLocked(file parsed) ([]models.ToolSet, uint64, []*mcp.ToolSet) {
+	if file.err != nil {
+		// [FAILURE-CLASS] a failed Store read keeps the last known live pool intact.
+		p.problems = file.problems
+		return p.liveSetsLocked(), p.version, nil
+	}
 	p.defs, p.problems = file.servers, file.problems
 	closing, changed := p.retireChanged(file.servers)
 	added := p.startNew(file.servers)
 	if changed || added {
 		p.version++
 	}
+	return p.liveSetsLocked(), p.version, closing
+}
+
+func (p *Pool) liveSetsLocked() []models.ToolSet {
 	sets := make([]models.ToolSet, 0, len(p.live))
 	for _, name := range slices.Sorted(maps.Keys(p.live)) {
 		sets = append(sets, p.live[name])
 	}
-	return sets, p.version, closing
+	return sets
 }
 
 // closeAll closes each ToolSet of sets that is there.
@@ -208,7 +229,7 @@ func (p *Pool) retireChanged(defs map[string]contract.MCPServer) (closing []*mcp
 		if def, ok := defs[name]; ok && same(def, s.def) {
 			// [CONTRACT] a Run keeps the tool selection it pinned, even when it lists tools again.
 			if !slices.Equal(s.disabled, def.DisabledTools) {
-				p.live[name] = &toolSet{server: s.server, disabled: def.DisabledTools}
+				p.live[name] = &toolSet{server: s.server, disabled: slices.Clone(def.DisabledTools)}
 				changed = true
 			}
 			continue
@@ -230,8 +251,8 @@ func (p *Pool) startNew(defs map[string]contract.MCPServer) (added bool) {
 		if def.Disabled || p.live[name] != nil {
 			continue
 		}
-		s := p.newServer(def)
-		p.live[name] = &toolSet{server: s, disabled: def.DisabledTools}
+		s := p.newServer(cloneServer(def))
+		p.live[name] = &toolSet{server: s, disabled: slices.Clone(def.DisabledTools)}
 		p.open[s], added = struct{}{}, true
 		// [LIVENESS] a Run in flight builds its Session from its Agent as that Agent is registered when the Run starts, which an admission after this change may have done with the new server, so every open hold takes it too.
 		for l := range p.leases {
@@ -282,7 +303,9 @@ func (p *Pool) List() contract.MCPServerList {
 
 // infoOf compares the file and answers how one server stands.
 func (p *Pool) infoOf(name string) (contract.MCPServerInfo, error) {
-	p.Current()
+	if _, _, err := p.sync(); err != nil {
+		return contract.MCPServerInfo{}, fmt.Errorf("mcp: reload server %q: %w", name, err)
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	def, ok := p.defs[name]

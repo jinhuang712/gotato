@@ -36,8 +36,10 @@ type Config struct {
 	BaseURL string
 	// HTTPClient is used for BaseURL requests when non-nil (for example to
 	// configure TLS, proxies, or timeouts). Streaming requests copy its
-	// Transport with no request timeout so long SSE streams stay open. Ignored
-	// when Socket is set.
+	// Transport with no request timeout so long SSE streams stay open. When
+	// HTTPClient or its CheckRedirect is nil, redirects are restricted to the
+	// BaseURL origin so credentials and bodies are never sent to another host.
+	// Ignored when Socket is set.
 	HTTPClient *http.Client
 	// Headers are sent on every request (for example Authorization).
 	Headers http.Header
@@ -51,18 +53,26 @@ type Client struct {
 	headers    http.Header
 }
 
+// maxRedirects matches net/http's default cap for same-origin redirects.
+const maxRedirects = 10
+
 // New returns a Client of the Daemon cfg names.
 func New(cfg Config) *Client {
 	if cfg.Socket == "" {
+		base := strings.TrimRight(cfg.BaseURL, "/")
+		baseURL, _ := url.Parse(base)
 		hc := &http.Client{}
 		if cfg.HTTPClient != nil {
 			copied := *cfg.HTTPClient
 			hc = &copied
 		}
+		if hc.CheckRedirect == nil {
+			hc.CheckRedirect = sameOriginRedirect(baseURL)
+		}
 		stream := *hc
 		stream.Timeout = 0
 		return &Client{
-			base:       strings.TrimRight(cfg.BaseURL, "/"),
+			base:       base,
 			http:       hc,
 			streamHTTP: &stream,
 			headers:    cfg.Headers.Clone(),
@@ -75,8 +85,46 @@ func New(cfg Config) *Client {
 
 // newSocketClient returns a Client whose requests go through d.
 func newSocketClient(d *socketDialer) *Client {
-	hc := &http.Client{Transport: &http.Transport{DialContext: d.dial}}
+	hc := &http.Client{
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		Transport:     &http.Transport{DialContext: d.dial},
+	}
 	return &Client{base: socketBaseURL, http: hc, streamHTTP: hc}
+}
+
+func sameOriginRedirect(base *url.URL) func(*http.Request, []*http.Request) error {
+	return func(req *http.Request, via []*http.Request) error {
+		if len(via) >= maxRedirects {
+			return errors.New("stopped after 10 redirects")
+		}
+		if !sameOrigin(base, req.URL) {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}
+}
+
+func sameOrigin(a, b *url.URL) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	return strings.EqualFold(a.Scheme, b.Scheme) &&
+		strings.EqualFold(a.Hostname(), b.Hostname()) &&
+		effectivePort(a) == effectivePort(b)
+}
+
+func effectivePort(u *url.URL) string {
+	if p := u.Port(); p != "" {
+		return p
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "https":
+		return "443"
+	case "http":
+		return "80"
+	default:
+		return ""
+	}
 }
 
 // pathOf fills the {id} of a route pattern with an escaped id.

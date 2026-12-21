@@ -104,3 +104,45 @@ func TestRegistryWithCustomSourceAndBaseInstruction(t *testing.T) {
 		t.Errorf("readers after release = %d, %d, want 0, 0", snap1.Readers(), snap2.Readers())
 	}
 }
+
+// Custom Source enforces Folder > Workspace > Global skill precedence and
+// Global-first rule ordering regardless of the slice order returned by Load,
+// while still reporting duplicate skills within the same layer.
+func TestSourceEnforcesSkillAndRuleLayerPrecedence(t *testing.T) {
+	src := &memorySource{}
+	src.set("ws", WorkspaceData{
+		Rules: []RuleDoc{
+			{Layer: LayerFolder, Path: "db://folder", Text: "Folder rule"},
+			{Layer: LayerWorkspace, Path: "db://workspace", Text: "Workspace rule"},
+			{Layer: LayerGlobal, Path: "db://global", Text: "Global rule"},
+		},
+		Skills: []SkillDoc{
+			{Name: "deploy", Description: "workspace deploy", Layer: LayerWorkspace, Path: "db://ws/deploy", Body: "ws-body"},
+			{Name: "deploy", Description: "global deploy", Layer: LayerGlobal, Path: "db://global/deploy", Body: "global-body"},
+			{Name: "lint", Description: "folder lint", Layer: LayerFolder, Path: "db://folder/lint", Body: "folder-body"},
+			{Name: "lint", Description: "workspace lint", Layer: LayerWorkspace, Path: "db://ws/lint", Body: "ws-lint"},
+			{Name: "dup", Description: "first", Layer: LayerGlobal, Path: "db://g/dup1", Body: "one"},
+			{Name: "dup", Description: "second", Layer: LayerGlobal, Path: "db://g/dup2", Body: "two"},
+		},
+	})
+	reg := New(Config{Source: src})
+	snap, err := reg.Current("ws")
+	if err != nil {
+		t.Fatalf("Current: %v", err)
+	}
+	if len(snap.Rules) != 3 || snap.Rules[0].Layer != LayerGlobal || snap.Rules[1].Layer != LayerWorkspace || snap.Rules[2].Layer != LayerFolder {
+		t.Fatalf("rule layer order = %+v, want global, workspace, folder", snap.Rules)
+	}
+	if body, err := snap.SkillBody("deploy"); err != nil || body != "ws-body" {
+		t.Errorf("deploy body = %q (%v), want ws-body (workspace over global)", body, err)
+	}
+	if body, err := snap.SkillBody("lint"); err != nil || body != "folder-body" {
+		t.Errorf("lint body = %q (%v), want folder-body (folder over workspace)", body, err)
+	}
+	if body, err := snap.SkillBody("dup"); err != nil || body != "one" {
+		t.Errorf("dup body = %q (%v), want first global skill kept", body, err)
+	}
+	if len(snap.Problems) != 1 || !strings.Contains(snap.Problems[0], `"dup"`) {
+		t.Errorf("Problems = %v, want duplicate warning for dup", snap.Problems)
+	}
+}
