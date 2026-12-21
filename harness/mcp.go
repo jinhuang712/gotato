@@ -34,10 +34,12 @@ type MCPServers interface {
 // errNoMCP refuses a change when the Harness has no MCP servers.
 var errNoMCP = models.ErrorOf(models.CodeInvalidArgument, "harness: this Daemon keeps no MCP servers, since it has no configuration directory to keep them in")
 
-// mcpTools are the live MCP ToolSets pinned for a Run, and their pool version.
+// mcpTools are the live MCP ToolSets pinned for a Run, their pool version, and
+// the snapshot versions matching the pinned server set.
 type mcpTools struct {
-	sets    []models.ToolSet
-	version uint64
+	sets     []models.ToolSet
+	version  uint64
+	versions map[string]string
 }
 
 // pinMCP pins the MCP servers for a Run being admitted, and returns them with
@@ -47,7 +49,7 @@ func (h *Harness) pinMCP() (mcpTools, func()) {
 		return mcpTools{}, func() {}
 	}
 	sets, version, release := h.cfg.MCP.Pin()
-	return mcpTools{sets: sets, version: version}, release
+	return mcpTools{sets: sets, version: version, versions: h.mcpVersionsFor(sets)}, release
 }
 
 // listMCPServers answers GET RouteMCPServers.

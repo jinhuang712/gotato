@@ -215,6 +215,9 @@ func (h *Harness) pruneSessionsLocked(keepID string) {
 		if _, running := h.running[id]; running {
 			continue
 		}
+		if _, admitted := h.admissions[id]; admitted {
+			continue
+		}
 		delete(h.sessions, id)
 	}
 }

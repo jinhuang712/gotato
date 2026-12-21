@@ -55,40 +55,44 @@ type Models interface {
 // no Models.
 var errNoModels = models.ErrorOf(models.CodeInvalidArgument, "harness: the Daemon reads no models")
 
-// noModels is the Models of a Harness given none, whose models NewModel
-// builds: no provider, no catalog, no change.
-type noModels struct{}
+// factoryModels is the Models of a Harness configured with NewModel alone:
+// every model ID and effort is accepted and delegated to Config.NewModel, while
+// account/catalog mutation routes remain disabled.
+type factoryModels struct{}
 
-func (noModels) Catalog() contract.Catalog {
-	return contract.Catalog{Providers: []contract.ProviderInfo{}}
+func (factoryModels) Catalog() contract.Catalog {
+	return contract.Catalog{Providers: []contract.ProviderInfo{}, KeySet: true}
 }
 
-func (noModels) Provider(string) (contract.ProviderModels, bool) {
+func (factoryModels) Provider(string) (contract.ProviderModels, bool) {
 	return contract.ProviderModels{}, false
 }
 
-func (noModels) Choose(string, string) (string, string, bool, bool) { return "", "", false, false }
+func (factoryModels) Choose(id, effort string) (string, string, bool, bool) {
+	return id, effort, true, true
+}
 
-// Model is never called: New refuses a Harness with neither Models nor
-// NewModel.
-func (noModels) Model(string, string) models.Model { return nil }
+// Model is never called: Harness builds every model via Config.NewModel.
+func (factoryModels) Model(string, string) models.Model { return nil }
 
-func (noModels) SoftCeiling(string) int { return 0 }
+func (factoryModels) SoftCeiling(string) int { return 0 }
 
-func (noModels) SetSoftCeiling(contract.SetSoftCeiling) error { return errNoModels }
+func (factoryModels) SetSoftCeiling(contract.SetSoftCeiling) error { return errNoModels }
 
-func (noModels) Refresh(context.Context) error { return errNoModels }
+func (factoryModels) Refresh(context.Context) error { return errNoModels }
 
-func (noModels) SetKey(string, string) error { return errNoModels }
+func (factoryModels) SetKey(string, string) error { return errNoModels }
 
-func (noModels) RemoveKey(string) error { return errNoModels }
+func (factoryModels) RemoveKey(string) error { return errNoModels }
 
-func (noModels) ShowModel(contract.ShowModel) error { return errNoModels }
+func (factoryModels) ShowModel(contract.ShowModel) error { return errNoModels }
 
-func (noModels) SetDefault(string) error { return errNoModels }
+func (factoryModels) SetDefault(string) error { return errNoModels }
 
-func (noModels) AddProvider(contract.NewProvider) (contract.ProviderInfo, error) {
+func (factoryModels) AddProvider(contract.NewProvider) (contract.ProviderInfo, error) {
 	return contract.ProviderInfo{}, errNoModels
 }
 
-func (noModels) SignIn(context.Context, string, func(error)) (string, error) { return "", errNoModels }
+func (factoryModels) SignIn(context.Context, string, func(error)) (string, error) {
+	return "", errNoModels
+}

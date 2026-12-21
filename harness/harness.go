@@ -61,6 +61,9 @@ type Config struct {
 	// StreamPoll sets how often an idle Session stream polls the Store for
 	// Events written by another Instance. Zero uses the runtime's default.
 	StreamPoll time.Duration
+	// Admitter optionally gates every Run admission before Harness transfers
+	// its pins. Nil allows all Runs.
+	Admitter host.Admitter
 	// Models are the models a Run can use and the person's choices of them.
 	// Nil is none, and then NewModel builds every model.
 	Models Models
@@ -163,10 +166,13 @@ type Harness struct {
 	sessions map[string]*facts
 	// running holds each Session with a Run in flight here, with the ID of
 	// that Run: empty while a Run the Harness launched has not started.
+	// admissions tracks ownership of an admitted Run and any follow-on Runs
+	// until the Runner releases the admission.
 	// lastEnded is the ID of the last Run of each Session that ended, made
 	// at the first.
-	running   map[string]models.RunID
-	lastEnded map[string]models.RunID
+	running    map[string]models.RunID
+	admissions map[string]*runAdmission
+	lastEnded  map[string]models.RunID
 	// stops holds the letter of each Session's last Run that was stopped or
 	// gone back past, made at the first.
 	stops map[string]stopLetter
@@ -263,6 +269,7 @@ func newHarness(cfg Config) (*Harness, error) {
 		profiles:     profile.NewRegistry(nil),
 		sessions:     map[string]*facts{},
 		running:      map[string]models.RunID{},
+		admissions:   map[string]*runAdmission{},
 		ended:        map[string]chan struct{}{},
 		registered:   map[string]registeredProfile{},
 		mcpPins:      map[string]*mcpRunPin{},
@@ -284,7 +291,7 @@ func newHarness(cfg Config) (*Harness, error) {
 		if cfg.NewModel == nil {
 			return nil, errors.New("harness: neither Models nor NewModel is given")
 		}
-		h.models = noModels{}
+		h.models = factoryModels{}
 	}
 	return h, nil
 }
@@ -319,7 +326,7 @@ func (h *Harness) startRunner(agent string) error {
 		Heartbeat:    h.cfg.Heartbeat,
 		DrainTimeout: h.cfg.DrainTimeout,
 		StreamPoll:   h.cfg.StreamPoll,
-		Admitter:     runAdmitter{},
+		Admitter:     runAdmitter{inner: h.cfg.Admitter},
 	})
 	if err != nil {
 		return fmt.Errorf("harness: start the runner: %w", err)
@@ -387,7 +394,7 @@ func (h *Harness) Shutdown() <-chan struct{} { return h.shutdown }
 // flight, and background tasks running.
 func (h *Harness) Leases() contract.Leases {
 	h.mu.Lock()
-	runs := len(h.running)
+	runs := max(len(h.running), len(h.admissions))
 	h.mu.Unlock()
 	leases := contract.Leases{Clients: h.hub.count(), Runs: max(runs, h.runner.ActiveRuns())}
 	if h.cfg.Tasks != nil {

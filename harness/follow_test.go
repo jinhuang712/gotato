@@ -231,3 +231,50 @@ func TestFactsAreReadWhileARunIsAdmitted(t *testing.T) {
 	}
 	admitting.Wait()
 }
+
+// While a follow-on Run executes under the primary Run's admission, Harness
+// retains admission ownership so a competing prompt receives 409 busy without
+// clobbering the pinned workspace or double-pinning.
+func TestFollowOnRunHoldsAdmissionAgainstConcurrentPrompt(t *testing.T) {
+	g := newGates(refuse(), answer("follow-done"))
+	var mu sync.Mutex
+	var pins []string
+	r := newRig(t, nil, func(cfg *testConfig) {
+		cfg.NewModel = func(string, string) (models.Model, error) { return g.model(), nil }
+		cfg.Pin = func(_ models.SessionID, _ string) (func(), error) {
+			mu.Lock()
+			pins = append(pins, "pin")
+			mu.Unlock()
+			return func() {
+				mu.Lock()
+				pins = append(pins, "release")
+				mu.Unlock()
+			}, nil
+		}
+	})
+	s := r.create(t.TempDir())
+	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "p1"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d", status)
+	}
+	eventually(t, "first call", func() bool { return g.count() == 1 })
+	if status, sent := r.send(s.ID, contract.MessageFollowUp, "f1"); status != http.StatusAccepted || !sent.Queued {
+		t.Fatalf("follow-up = %d %+v", status, sent)
+	}
+	g.open(0)
+	eventually(t, "follow-on model call", func() bool { return g.count() == 2 })
+
+	if !r.h.isAdmitted(s.ID) {
+		t.Fatal("admission released before follow-on Run ended")
+	}
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "intruder"}); status != http.StatusConflict || code != string(models.CodeBusy) {
+		t.Fatalf("competing prompt during follow-on = %d %s, want 409 busy", status, code)
+	}
+	g.open(1)
+	eventually(t, "admission released", func() bool { return !r.h.isAdmitted(s.ID) && r.h.Leases().Runs == 0 })
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(pins) != 2 || pins[0] != "pin" || pins[1] != "release" {
+		t.Fatalf("pins = %q, want [pin release]", pins)
+	}
+}

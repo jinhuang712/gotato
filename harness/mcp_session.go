@@ -72,13 +72,14 @@ func sameFrozenMCP(a, b []frozenMCPTool) bool {
 }
 
 // mcpRunPin holds the live MCP ToolSets pinned for a Session's in-flight Run
-// (and any follow-on Runs under the same admission). admitted stays false
-// during pre-admission NewSession so unreachable MCP servers never delay
-// POST /prompt admission.
+// (and any follow-on Runs under the same admission). skippedInit skips the
+// single pre-admission core.NewSession ToolSource pass deterministically so
+// unreachable MCP servers never delay POST /prompt admission while Turn 1
+// always resolves live MCP tools.
 type mcpRunPin struct {
-	sets     []models.ToolSet
-	version  uint64
-	admitted atomic.Bool
+	sets        []models.ToolSet
+	version     uint64
+	skippedInit atomic.Bool
 }
 
 func (h *Harness) setMCPPin(id string, tools mcpTools) func() {
@@ -95,13 +96,10 @@ func (h *Harness) setMCPPin(id string, tools mcpTools) func() {
 	}
 }
 
-func (h *Harness) markMCPAdmitted(id string) {
+func (h *Harness) mcpPin(id string) *mcpRunPin {
 	h.mu.Lock()
-	pin := h.mcpPins[id]
-	h.mu.Unlock()
-	if pin != nil {
-		pin.admitted.Store(true)
-	}
+	defer h.mu.Unlock()
+	return h.mcpPins[id]
 }
 
 func (h *Harness) liveMCPSets(id string) []models.ToolSet {
@@ -118,24 +116,40 @@ func (h *Harness) liveMCPSets(id string) []models.ToolSet {
 	return sets
 }
 
-// mcpVersions returns a deterministic version map of every enabled MCP server
-// from the local configuration without making network connections.
-func (h *Harness) mcpVersions() map[string]string {
-	if h.cfg.MCP == nil {
+// mcpVersionsFor returns a deterministic version map for the exact pinned MCP
+// ToolSets without making network connections.
+func (h *Harness) mcpVersionsFor(sets []models.ToolSet) map[string]string {
+	if h.cfg.MCP == nil || len(sets) == 0 {
 		return nil
 	}
-	list := h.cfg.MCP.List()
-	versions := make(map[string]string)
-	for _, srv := range list.Servers {
+	pinned := make(map[string]models.ToolSet, len(sets))
+	for _, set := range sets {
+		pinned[set.Spec().Name] = set
+	}
+	return pinnedMCPVersions(pinned, h.cfg.MCP.List().Servers)
+}
+
+func pinnedMCPVersions(pinned map[string]models.ToolSet, servers []contract.MCPServerInfo) map[string]string {
+	versions := make(map[string]string, len(pinned))
+	for _, srv := range servers {
 		if srv.Disabled {
 			continue
 		}
-		versions[srv.Name] = mcpServerVersion(srv)
+		if _, ok := pinned[srv.Name]; ok {
+			versions[srv.Name] = mcpServerVersion(srv)
+		}
 	}
-	if len(versions) == 0 {
-		return nil
+	for name, set := range pinned {
+		if _, ok := versions[name]; !ok {
+			versions[name] = fallbackMCPVersion(set.Spec())
+		}
 	}
 	return versions
+}
+
+func fallbackMCPVersion(spec models.ToolSetSpec) string {
+	sum := sha256.Sum256([]byte(spec.Name + "\x00" + spec.Description))
+	return hex.EncodeToString(sum[:6])
 }
 
 func mcpServerVersion(srv contract.MCPServerInfo) string {
@@ -170,13 +184,15 @@ func (s sessionMCPSource) Tools(ctx context.Context) ([]models.Tool, error) {
 	if id == "" || s.h.cfg.MCP == nil {
 		return nil, nil
 	}
-	frozen, isFrozen, pin := s.h.mcpFreezeState(id)
+	frozen, isFrozen := s.h.mcpFrozenTools(id)
 	if isFrozen {
 		return s.h.wrapFrozenTools(frozen), nil
 	}
-	// [LIVENESS] pre-admission NewSession never dials MCP servers so an unreachable server cannot delay prompt admission.
-	if pin != nil && !pin.admitted.Load() {
-		return nil, nil
+	// [LIVENESS] skip the single pre-admission core.NewSession pass deterministically so unreachable MCP servers never delay prompt admission, while Turn 1 always resolves live tools.
+	if lease, ok := ctx.Value(runLeaseKey{}).(*runLease); ok && lease.pin != nil {
+		if lease.pin.skippedInit.CompareAndSwap(false, true) {
+			return nil, nil
+		}
 	}
 	sets := s.h.liveMCPSets(id)
 	resolved := resolveMCPTools(ctx, sets)
@@ -187,14 +203,13 @@ func (s sessionMCPSource) Tools(ctx context.Context) ([]models.Tool, error) {
 	return s.h.wrapFrozenTools(resolved), nil
 }
 
-func (h *Harness) mcpFreezeState(id string) (frozen []frozenMCPTool, isFrozen bool, pin *mcpRunPin) {
+func (h *Harness) mcpFrozenTools(id string) ([]frozenMCPTool, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	pin = h.mcpPins[id]
 	if f := h.sessions[id]; f != nil && f.mcpFrozen {
-		return slices.Clone(f.frozenMCP), true, pin
+		return slices.Clone(f.frozenMCP), true
 	}
-	return nil, false, pin
+	return nil, false
 }
 
 func (h *Harness) freezeSessionMCP(id string, resolved []frozenMCPTool) {
@@ -204,9 +219,10 @@ func (h *Harness) freezeSessionMCP(id string, resolved []frozenMCPTool) {
 	if f == nil {
 		return
 	}
+	changed := !f.mcpFrozen || !sameFrozenMCP(f.frozenMCP, resolved)
 	f.frozenMCP = slices.Clone(resolved)
 	f.mcpFrozen = true
-	if len(resolved) > 0 {
+	if len(resolved) > 0 || (f.mcpInStore && changed) {
 		f.frozenMCPDirty = true
 	}
 }

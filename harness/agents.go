@@ -65,7 +65,7 @@ func (h *Harness) setup() setup {
 // take; an effort it did not name becomes one the model takes.
 func (h *Harness) choose(s setup, f facts, p contract.Prompt) (model, effort string, err error) {
 	id := cmp.Or(p.Model, f.model, s.Default.Model)
-	if id == "" {
+	if id == "" && (h.cfg.Models != nil || h.cfg.NewModel == nil) {
 		return "", "", errNoKey
 	}
 	model, effort, takes, ok := h.models.Choose(id, cmp.Or(p.Effort, f.effort, s.Default.Effort))
@@ -78,17 +78,17 @@ func (h *Harness) choose(s setup, f facts, p contract.Prompt) (model, effort str
 	return model, effort, nil
 }
 
-// noteBefore writes the notices of the Run about to start on model, and first
-// takes the Session back when the Prompt says to which message. It returns
-// the Versions to keep with the Run, as noteConfigChange does.
-func (h *Harness) noteBefore(ctx context.Context, id string, f facts, model string, p contract.Prompt) (versions string, err error) {
+// noteBefore writes the notices of the Run about to start on run.model, and
+// first takes the Session back when the Prompt says to which message. It
+// returns the Versions to keep with the Run, as noteConfigChange does.
+func (h *Harness) noteBefore(ctx context.Context, id string, run plannedRun, mcpVersions map[string]string) (versions string, err error) {
 	closed := h.takeClosed(id)
-	if p.Before != "" || p.After != "" {
-		given, err := h.goBack(ctx, id, model, p)
+	if run.prompt.Before != "" || run.prompt.After != "" {
+		given, err := h.goBack(ctx, id, run.model, run.prompt)
 		if err != nil {
 			return "", err
 		}
-		return h.noteConfigChange(ctx, id, given), nil
+		return h.noteConfigChange(ctx, id, given, mcpVersions), nil
 	}
 	for _, segment := range closed {
 		// [LIMITATION] a letter that cannot be written is lost: the Recap and read_result still lead to the same facts.
@@ -97,18 +97,18 @@ func (h *Harness) noteBefore(ctx context.Context, id string, f facts, model stri
 	if len(closed) > 0 {
 		h.resetMCPFreeze(id)
 	}
-	h.noteLostStop(ctx, id, f)
-	if f.forked {
-		given, err := h.noteFork(ctx, id, model, p.Text)
+	h.noteLostStop(ctx, id, run.facts)
+	if run.facts.forked {
+		given, err := h.noteFork(ctx, id, run.model, run.prompt.Text)
 		if err != nil {
 			return "", err
 		}
-		return h.noteConfigChange(ctx, id, given), nil
+		return h.noteConfigChange(ctx, id, given, mcpVersions), nil
 	}
-	if err := h.noteModelChange(ctx, id, f, model); err != nil {
+	if err := h.noteModelChange(ctx, id, run.facts, run.model); err != nil {
 		return "", err
 	}
-	return h.noteConfigChange(ctx, id, h.lastVersions(id)), nil
+	return h.noteConfigChange(ctx, id, h.lastVersions(id), mcpVersions), nil
 }
 
 // noteModelChange tells the model of the Run about to start that the replies

@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"slices"
@@ -211,6 +212,69 @@ func TestLaunchReleasesPinsWhenRunnerRefusesBeforeAdmission(t *testing.T) {
 	if r.h.isRunning(s.ID) {
 		t.Error("the refused launch still holds its reservation")
 	}
+}
+
+// When a Run ends just before POST RouteMessages reaches Runner.Send, an
+// interrupt fails 409 no_run without starting a fallback Run, unknown kinds
+// fail 400 before touching Runner, and a steer falls back to a managed Run
+// without double-uploading attachments.
+func TestMessageQueueMissRaceGuards(t *testing.T) {
+	var saves atomic.Int32
+	model := testkit.NewFakeModel(testkit.Text("managed"))
+	r := newRig(t, model, func(cfg *testConfig) {
+		cfg.Attachments = funcAttachmentStore{
+			put: func(_ context.Context, _ string, _ []byte) (string, error) {
+				saves.Add(1)
+				return "blob-1", nil
+			},
+		}
+	})
+	s := r.create("ws")
+
+	// Simulate the race where h.running still marks a Run that already exited Runner.
+	r.h.mu.Lock()
+	r.h.running[s.ID] = "ended-run"
+	r.h.ended[s.ID] = make(chan struct{})
+	r.h.mu.Unlock()
+
+	if status := r.do(http.MethodPost, path(contract.RouteMessages, s.ID), contract.Message{Kind: "bogus", Text: "hi"}, nil); status != http.StatusBadRequest {
+		t.Fatalf("unknown kind while running = %d, want 400", status)
+	}
+	var errBody errorBody
+	if status := r.do(http.MethodPost, path(contract.RouteMessages, s.ID), contract.Message{Kind: contract.MessageInterrupt, Text: "stop"}, &errBody); status != http.StatusConflict || errBody.Code != string(models.CodeInvalidState) {
+		t.Fatalf("interrupt on missed run = %d %+v, want 409 invalid_state", status, errBody)
+	}
+	if got := len(model.Requests()); got != 0 {
+		t.Fatalf("interrupt started %d model calls, want 0", got)
+	}
+
+	r.h.runEnded(s.ID, "ended-run")
+	sent, err := r.h.queueOrStart(t.Context(), s.ID, contract.Message{
+		Kind:        contract.MessageSteer,
+		Text:        "please read",
+		Attachments: []contract.Attachment{{Label: "File #1", Data: []byte("hi")}},
+	})
+	if err != nil || sent.Queued {
+		t.Fatalf("queueOrStart steer fallback = %+v, %v; want Queued=false, nil", sent, err)
+	}
+	eventually(t, "fallback run completed", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	if got := saves.Load(); got != 1 {
+		t.Fatalf("attachment saves on steer fallback = %d, want 1", got)
+	}
+}
+
+type funcAttachmentStore struct {
+	put func(ctx context.Context, folder string, data []byte) (string, error)
+}
+
+func (f funcAttachmentStore) Put(ctx context.Context, folder string, data []byte) (string, error) {
+	return f.put(ctx, folder, data)
+}
+
+func (funcAttachmentStore) Describe(context.Context, string) (string, error) { return "file", nil }
+
+func (funcAttachmentStore) Sweep(context.Context, func() (map[string]bool, error)) error {
+	return nil
 }
 
 // fakeTasks is a TaskSource whose count of running tasks and of all tasks the

@@ -523,7 +523,7 @@ func TestForwardedStreamEndsOnProxyDrain(t *testing.T) {
 }
 
 type twoModelAdapter struct {
-	noModels
+	factoryModels
 	models map[string]models.Model
 }
 

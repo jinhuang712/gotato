@@ -2,7 +2,11 @@ package harness
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -150,5 +154,112 @@ func TestReadyzReflectsDrainState(t *testing.T) {
 	}
 	if code := r.do(http.MethodGet, contract.RuntimeRouteReady, nil, &after); code != http.StatusServiceUnavailable || after.OK || !after.Draining {
 		t.Fatalf("readyz after drain = %d %+v, want 503 ok=false draining=true", code, after)
+	}
+}
+
+// A Harness configured with Config.NewModel and nil Config.Models works end to
+// end for catalog, default prompts, and explicit model/effort selections.
+func TestFactoryOnlyNewModelWithoutModels(t *testing.T) {
+	var mu sync.Mutex
+	var seen []string
+	h, err := New(Config{
+		NewModel: func(model, effort string) (models.Model, error) {
+			mu.Lock()
+			seen = append(seen, model+"@"+effort)
+			mu.Unlock()
+			return testkit.NewFakeModel(testkit.Text("ok")), nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	t.Cleanup(func() { _ = h.Close(context.Background()) })
+	srv := httptest.NewServer(h.Handler())
+	t.Cleanup(srv.Close)
+
+	resp, err := srv.Client().Get(srv.URL + contract.RouteCatalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cat contract.Catalog
+	_ = json.NewDecoder(resp.Body).Decode(&cat)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || !cat.KeySet {
+		t.Fatalf("catalog = %d key_set=%v, want 200 true", resp.StatusCode, cat.KeySet)
+	}
+
+	createResp, err := srv.Client().Post(srv.URL+contract.RouteSessions, "application/json", strings.NewReader(`{"workspace":"lark:chat-1"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var created contract.SessionInfo
+	_ = json.NewDecoder(createResp.Body).Decode(&created)
+	_ = createResp.Body.Close()
+	if createResp.StatusCode != http.StatusCreated {
+		t.Fatalf("create = %d", createResp.StatusCode)
+	}
+
+	promptURL := srv.URL + path(contract.RoutePrompt, created.ID)
+	p1, err := srv.Client().Post(promptURL, "application/json", strings.NewReader(`{"text":"hello"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = p1.Body.Close()
+	if p1.StatusCode != http.StatusAccepted {
+		t.Fatalf("default prompt = %d, want 202", p1.StatusCode)
+	}
+	eventually(t, "default run done", func() bool { return !h.isAdmitted(created.ID) })
+
+	p2, err := srv.Client().Post(promptURL, "application/json", strings.NewReader(`{"text":"again","model":"custom/m","effort":"high"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = p2.Body.Close()
+	if p2.StatusCode != http.StatusAccepted {
+		t.Fatalf("explicit model prompt = %d, want 202", p2.StatusCode)
+	}
+	eventually(t, "explicit run done", func() bool { return !h.isAdmitted(created.ID) })
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(seen) < 2 || seen[len(seen)-1] != "custom/m@high" {
+		t.Fatalf("NewModel calls = %q, want trailing custom/m@high", seen)
+	}
+}
+
+// Config.Admitter validates at New and gates concurrent Run admissions.
+func TestCustomAdmitterRejectsRuns(t *testing.T) {
+	if _, err := New(Config{
+		NewModel: func(string, string) (models.Model, error) { return testkit.NewFakeModel(), nil },
+		Admitter: host.Limits{MaxActiveRuns: -1},
+	}); err == nil {
+		t.Fatal("New accepted invalid Admitter Limits")
+	}
+
+	model, release := blocked(testkit.Text("ok"))
+	defer release()
+	h, err := New(Config{
+		NewModel: func(string, string) (models.Model, error) { return model, nil },
+		Admitter: host.Limits{MaxActiveRuns: 1},
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	t.Cleanup(func() { _ = h.Close(context.Background()) })
+
+	r := &rig{t: t, h: h, server: httptest.NewServer(h.Handler())}
+	t.Cleanup(r.server.Close)
+	s1 := r.create("ws")
+	s2 := r.create("ws")
+	if status, code := r.prompt(s1.ID, contract.Prompt{Text: "first"}); status != http.StatusAccepted {
+		t.Fatalf("s1 prompt = %d %s", status, code)
+	}
+	if status, code := r.prompt(s2.ID, contract.Prompt{Text: "second"}); status != http.StatusTooManyRequests || code != string(models.CodeLimitExceeded) {
+		t.Fatalf("s2 prompt over limit = %d %s, want 429 limit_exceeded", status, code)
+	}
+	release()
+	eventually(t, "s1 done", func() bool { return r.h.Leases().Runs == 0 })
+	if status, code := r.prompt(s2.ID, contract.Prompt{Text: "second"}); status != http.StatusAccepted {
+		t.Fatalf("s2 prompt after release = %d %s, want 202", status, code)
 	}
 }

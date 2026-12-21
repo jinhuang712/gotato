@@ -220,7 +220,7 @@ func (h *Harness) infoOf(info record.Info, f facts) contract.SessionInfo {
 		CreatedAt: info.CreatedAt,
 		UpdatedAt: info.UpdatedAt,
 		Messages:  info.Messages,
-		Running:   h.isRunning(info.ID) || elsewhere.socket != "",
+		Running:   h.isRunning(info.ID) || h.isAdmitted(info.ID) || elsewhere.socket != "",
 		Last:      lastOf(info),
 		Metadata:  maps.Clone(f.meta),
 	}

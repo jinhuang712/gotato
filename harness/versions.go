@@ -37,9 +37,9 @@ type Versions struct {
 // notice when the active Context tail holds none, or append-only delta notices
 // when workspace bindings, folder instructions, rule files, skills, or MCP
 // servers changed since given. It returns the Versions to keep with the Run,
-// or "" when the Session keeps them already. The caller holds the Session's
-// reservation.
-func (h *Harness) noteConfigChange(ctx context.Context, id, given string) string {
+// or "" when nothing changed or a notice could not be delivered. The caller
+// holds the Session's reservation.
+func (h *Harness) noteConfigChange(ctx context.Context, id, given string, mcpVersions map[string]string) string {
 	if h.cfg.Versions == nil && h.cfg.MCP == nil {
 		return ""
 	}
@@ -47,18 +47,22 @@ func (h *Harness) noteConfigChange(ctx context.Context, id, given string) string
 	if h.cfg.Versions != nil {
 		now = h.cfg.Versions(models.SessionID(id))
 	}
-	now.MCP = h.mcpVersions()
+	now.MCP = mcpVersions
 	encoded, err := json.Marshal(now)
 	if err != nil {
 		return ""
 	}
 	tail := h.recordTail(ctx, id)
 	letters := h.pendingConfigLetters(id, given, string(encoded), tail, now)
+	allSent := true
 	for _, letter := range letters {
-		// [LIMITATION] a letter the runtime refuses is dropped: it is not worth refusing the prompt for.
-		_ = h.office.Send(ctx, letter)
+		// [LIMITATION] a letter the runtime refuses is dropped: it is not worth refusing the prompt for,
+		// but Versions stays unadvanced so the next Run retries delivery.
+		if err := h.office.Send(ctx, letter); err != nil {
+			allSent = false
+		}
 	}
-	if string(encoded) == h.lastVersions(id) {
+	if !allSent || string(encoded) == h.lastVersions(id) {
 		return ""
 	}
 	return string(encoded)

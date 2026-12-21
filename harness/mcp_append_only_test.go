@@ -224,3 +224,24 @@ func TestRemovedMCPServerKeepsToolsFrozenUntilCompaction(t *testing.T) {
 		t.Errorf("post-compaction request still contained removed tool fix.echo")
 	}
 }
+
+// Re-freezing an empty MCP tool list after stored tools were cleared marks
+// frozenMCPDirty so stale SessionMCPTools metadata is overwritten with "[]".
+func TestFreezeEmptyMCPClearsStoredTools(t *testing.T) {
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
+	s := r.create("ws")
+	r.h.mu.Lock()
+	f := r.h.sessions[s.ID]
+	f.frozenMCP = []frozenMCPTool{{ID: "fix.echo"}}
+	f.mcpFrozen = true
+	f.mcpInStore = true
+	r.h.mu.Unlock()
+
+	r.h.resetMCPFreeze(s.ID)
+	r.h.freezeSessionMCP(s.ID, nil)
+
+	update := r.h.titleUpdate(s.ID, "next")
+	if got := update[contract.SessionMCPTools]; got != "[]" {
+		t.Fatalf("SessionMCPTools update = %q, want []", got)
+	}
+}
