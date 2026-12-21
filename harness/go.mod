@@ -4,10 +4,10 @@ go 1.27.4
 
 require (
 	github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.2
-	github.com/jinhuang712/gotato v0.3.9
-	github.com/jinhuang712/gotato/adapters/http v0.1.0
-	github.com/jinhuang712/gotato/adapters/mcp v0.1.0
-	github.com/jinhuang712/gotato/models v0.1.0
+	github.com/jinhuang712/gotato v0.3.10
+	github.com/jinhuang712/gotato/adapters/http v0.1.1
+	github.com/jinhuang712/gotato/adapters/mcp v0.1.1
+	github.com/jinhuang712/gotato/models v0.1.1
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	golang.org/x/net v0.63.0
 	golang.org/x/sys v0.50.0

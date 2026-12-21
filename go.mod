@@ -3,7 +3,7 @@ module github.com/jinhuang712/gotato
 go 1.27.4
 
 require (
-	github.com/jinhuang712/gotato/models v0.1.0
+	github.com/jinhuang712/gotato/models v0.1.1
 	gopkg.in/yaml.v3 v3.0.1
 )
 
