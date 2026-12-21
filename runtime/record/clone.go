@@ -13,8 +13,10 @@ import (
 
 func init() {
 	hostlink.EntriesBefore = entriesBefore
+	hostlink.EntriesAt = entriesAt
 	hostlink.ViewRecord = view
 	hostlink.Clone = clone
+	hostlink.CloneAt = cloneAt
 }
 
 // entriesBefore returns the entries from before the Run that the user Message
@@ -27,30 +29,30 @@ func entriesBefore(entries []Entry, before models.MessageID) ([]Entry, error) {
 	return entriesTo(entries, kept), nil
 }
 
+// entriesAt returns the entries up to and including Entry at. entries are a
+// Record's whole log.
+func entriesAt(entries []Entry, at uint64) ([]Entry, error) {
+	if len(entries) == 0 {
+		return nil, models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: Entry %d is past the Session's head 0", at))
+	}
+	if head := entries[len(entries)-1].Seq; at > head {
+		return nil, models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: Entry %d is past the Session's head %d", at, head))
+	}
+	if at < entries[0].Seq {
+		// [DATA-LOSS] a log pruned past this point cannot say what the Session held then.
+		return nil, models.ErrorOf(models.CodeInvalidState, "record: the Entries that hold this part of the Session were removed")
+	}
+	return entriesTo(entries, at), nil
+}
+
 // clone returns a Record that was never stored, with the ID id, whose log
 // starts with a copy of entries, the log of another Record from its first
 // Entry on. Every Entry keeps its number, so what points into the log by
 // position reads the copy, and the two Records share nothing. The notices that
 // wait go with it, but those of the kinds in drop; a queued message does not.
+// An open Run at the end of entries is refused with busy.
 func clone(entries []Entry, id string, drop []string) (*Record, error) {
-	if last := len(entries) - 1; last < 0 || entries[last].Seq != uint64(len(entries)) {
-		// [DATA-LOSS] a log with Entries removed, copied as it is, would pass for the whole history.
-		return nil, models.ErrorOf(models.CodeInvalidState, "record: Entries of the Session were removed, so its history cannot be copied")
-	}
-	copied := make([]Entry, len(entries), len(entries)+1)
-	for i, entry := range entries {
-		data, err := dataIn(entry.Data, id)
-		if err != nil {
-			return nil, fmt.Errorf("record: entry %d (%s): %w", entry.Seq, entry.Kind, err)
-		}
-		entry.Data = data
-		copied[i] = entry
-	}
-	var err error
-	if copied[0], err = clonedCreation(entries, copied[0]); err != nil {
-		return nil, err
-	}
-	s, err := rebuildRecord(copied, true, nil)
+	s, copied, err := prepareClone(entries, id)
 	if err != nil {
 		return nil, err
 	}
@@ -60,8 +62,60 @@ func clone(entries []Entry, id string, drop []string) (*Record, error) {
 		// [DATA-LOSS] the Run may be going on elsewhere, so the copy can say neither that it ended nor what its tool calls did.
 		return nil, models.ErrorOf(models.CodeBusy, "record: a Run of the Session has not ended")
 	}
+	s.finishCloneLocked(copied, drop)
+	return s, nil
+}
+
+// cloneAt is clone for an explicit Entry cut point: when entries end in the
+// middle of a Run, the copied Run is settled honestly as interrupted (with any
+// streaming reply kept as a Cut-off reply) so the fork starts idle.
+func cloneAt(entries []Entry, id string, drop []string) (*Record, error) {
+	s, copied, err := prepareClone(entries, id)
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.finishCloneLocked(copied, drop)
+	return s, nil
+}
+
+func prepareClone(entries []Entry, id string) (*Record, []Entry, error) {
+	if last := len(entries) - 1; last < 0 || entries[last].Seq != uint64(len(entries)) {
+		// [DATA-LOSS] a log with Entries removed, copied as it is, would pass for the whole history.
+		return nil, nil, models.ErrorOf(models.CodeInvalidState, "record: Entries of the Session were removed, so its history cannot be copied")
+	}
+	copied := make([]Entry, len(entries), len(entries)+1)
+	for i, entry := range entries {
+		data, err := dataIn(entry.Data, id)
+		if err != nil {
+			return nil, nil, fmt.Errorf("record: entry %d (%s): %w", entry.Seq, entry.Kind, err)
+		}
+		entry.Data = data
+		copied[i] = entry
+	}
+	var err error
+	if copied[0], err = clonedCreation(entries, copied[0]); err != nil {
+		return nil, nil, err
+	}
+	s, err := rebuildRecord(copied, true, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	return s, copied, nil
+}
+
+func (s *Record) finishCloneLocked(copied []Entry, drop []string) {
 	s.copied, s.head = copied, 0
 	s.dropQueued("forked")
+	if s.running != "" {
+		// [DATA-LOSS] a streaming reply cut by a mid-Run fork is stored as a Cut-off reply with its notice so later loads and models read it consistently.
+		for _, message := range s.cutOff {
+			s.tellCutOff(message)
+		}
+		s.cutOff = nil
+		s.interruptRunLocked(s.running)
+	}
 	s.notices = slices.DeleteFunc(s.notices, func(n core.PendingNotice) bool {
 		dropped := slices.Contains(drop, n.Kind)
 		if dropped {
@@ -69,7 +123,6 @@ func clone(entries []Entry, id string, drop []string) (*Record, error) {
 		}
 		return dropped
 	})
-	return s, nil
 }
 
 // copiedLog returns the Entries a clone copied, and the Event of the first of

@@ -98,6 +98,12 @@ func (s *Record) noteEnd(run RunInfo) {
 func (s *Record) interruptRun(runID models.RunID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.interruptRunLocked(runID)
+}
+
+// interruptRunLocked ends runID as failed with "interrupted". The caller holds
+// the lock.
+func (s *Record) interruptRunLocked(runID models.RunID) {
 	header := s.header()
 	header.RunID = runID
 	ended := core.RunEnded{Header: header, Status: core.RunStatusFailed, Cause: "interrupted"}

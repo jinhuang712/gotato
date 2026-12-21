@@ -183,13 +183,21 @@ var (
 	// ([]record.Entry, error): the Entries of a Record's whole log from before
 	// the Run that a user Message started.
 	EntriesBefore any
+	// EntriesAt is func([]record.Entry, uint64) ([]record.Entry, error): the
+	// Entries of a Record's whole log up to and including Entry at.
+	EntriesAt any
 	// ViewRecord is func([]record.Entry) (*record.Record, error): a Record for
 	// reading, rebuilt from the Entries of its log.
 	ViewRecord any
 	// Clone is func([]record.Entry, string, []string) (*record.Record, error):
 	// a Record with the ID given, not stored yet, whose log starts with a copy
-	// of the Entries, without the waiting notices of the kinds given.
+	// of the Entries, without the waiting notices of the kinds given. An open
+	// Run at the end of the Entries fails with busy.
 	Clone any
+	// CloneAt is func([]record.Entry, string, []string) (*record.Record, error):
+	// like Clone, except an open Run at the end of the Entries is settled
+	// honestly as interrupted so a fork cut mid-Run starts idle.
+	CloneAt any
 	// ReportOf is func(core.ContextInspection) record.Report: the Report of
 	// the ContextInspection a live Session returns.
 	ReportOf any

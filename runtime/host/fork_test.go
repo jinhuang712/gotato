@@ -15,6 +15,7 @@ import (
 	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // clone forks the rig's Session to before the user Message with a text, with
@@ -235,6 +236,21 @@ func TestACloneWhileARunGoes(t *testing.T) {
 	if got := fmt.Sprint(texts(viewOf(t, st, child.ID).Messages())); !strings.Contains(got, "first reply") || strings.Contains(got, "two") {
 		t.Errorf("the clone holds %s", got)
 	}
+	events, err := runner.Events(ctx, created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	liveSeq := eventNumber(t, events, func(e core.Event) bool {
+		mc, ok := e.(core.MessageCommitted)
+		return ok && mc.Message.ID == two
+	})
+	midLive, err := runner.Fork(ctx, host.ForkRequest{SessionID: created.ID, At: liveSeq, Clone: true})
+	if err != nil {
+		t.Fatalf("fork at live entry %d: %v", liveSeq, err)
+	}
+	if got := fmt.Sprint(texts(viewOf(t, st, midLive.ID).Messages())); !strings.Contains(got, "first reply") || !strings.Contains(got, "two") {
+		t.Errorf("the mid-live clone holds %s", got)
+	}
 	close(model.release[1])
 	settled(t, second)
 }
@@ -257,5 +273,153 @@ func TestASessionWithAPrunedLogIsNotCloned(t *testing.T) {
 	}
 	if _, err := rig.runner.Fork(context.Background(), host.ForkRequest{SessionID: rig.id, Clone: true}); !models.IsCode(err, models.CodeInvalidState) {
 		t.Errorf("a clone of a pruned Session = %v, want invalid_state", err)
+	}
+}
+
+func eventNumber(t *testing.T, events []core.Event, match func(core.Event) bool) uint64 {
+	t.Helper()
+	for _, e := range events {
+		if match(e) {
+			return e.Head().Number
+		}
+	}
+	t.Fatal("matching event not found")
+	return 0
+}
+
+// A clone cut at an Entry in the middle of a Run settles that Run as
+// interrupted, starts idle, keeps the parent's cache key, and can continue with
+// a new Run while leaving the parent untouched.
+func TestAForkAtMidRunAfterToolResultSettlesAndContinues(t *testing.T) {
+	rig := newRewindRig(t, noWarm)
+	rig.say("first")
+	ctx := context.Background()
+	events, err := rig.runner.Events(ctx, rig.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	toolResultSeq := eventNumber(t, events, func(e core.Event) bool {
+		return e.Kind() == core.EventKindToolResultCommitted
+	})
+	child, err := rig.runner.Fork(ctx, host.ForkRequest{SessionID: rig.id, At: toolResultSeq, Clone: true})
+	if err != nil {
+		t.Fatalf("fork at %d: %v", toolResultSeq, err)
+	}
+	rec := viewOf(t, rig.st, child.ID)
+	if _, busy := rec.Holder(); busy {
+		t.Error("the mid-Run clone is busy before its next Run")
+	}
+	if runs := rec.Runs(); len(runs) != 1 || runs[0].Status != core.RunStatusFailed || runs[0].Error != "interrupted" {
+		t.Fatalf("mid-Run clone runs = %+v, want one interrupted run", runs)
+	}
+	if got := texts(rec.Messages()); len(got) != 3 || got[0] != "user:first" || got[2] != "tool_result:a result" {
+		t.Fatalf("mid-Run clone messages = %q, want user + call + tool result", got)
+	}
+	parentCache := rig.model.Requests()[0].CacheKey
+	rig.id = child.ID
+	rig.say("redirect")
+	req := rig.model.Requests()[len(rig.model.Requests())-2]
+	if req.CacheKey != parentCache {
+		t.Errorf("fork cache key = %q, want parent's %q", req.CacheKey, parentCache)
+	}
+	if got := texts(req.Messages); len(got) != 4 || got[0] != "user:first" || got[2] != "tool_result:a result" || got[3] != "user:redirect" {
+		t.Fatalf("fork next request messages = %q", got)
+	}
+}
+
+// A clone cut at a reply with unanswered tool calls repairs those calls on load
+// and works identically on reload and on the next Run.
+func TestAForkAtUnansweredToolCallsRepairsOnLoad(t *testing.T) {
+	rig := newRewindRig(t, noWarm)
+	rig.say("first")
+	ctx := context.Background()
+	events, err := rig.runner.Events(ctx, rig.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	toolStartedSeq := eventNumber(t, events, func(e core.Event) bool {
+		return e.Kind() == core.EventKindToolStarted
+	})
+	for _, cloned := range []bool{true, false} {
+		child, err := rig.runner.Fork(ctx, host.ForkRequest{SessionID: rig.id, At: toolStartedSeq, Clone: cloned})
+		if err != nil {
+			t.Fatalf("fork(clone=%v) at %d: %v", cloned, toolStartedSeq, err)
+		}
+		msgs := viewOf(t, rig.st, child.ID).Messages()
+		if len(msgs) != 3 || msgs[2].Role != models.RoleToolResult || msgs[2].ToolResult == nil || !msgs[2].ToolResult.Executed {
+			t.Fatalf("fork(clone=%v) repaired messages = %+v", cloned, msgs)
+		}
+	}
+}
+
+// A clone cut at an Entry after a Run settled adds no interrupted RunEnded and
+// validates cut-point arguments.
+func TestAForkAtIdleBoundaryAndValidation(t *testing.T) {
+	rig := newRewindRig(t, noWarm)
+	rig.say("one", "two")
+	ctx := context.Background()
+	events, err := rig.runner.Events(ctx, rig.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstRunEnd := eventNumber(t, events, func(e core.Event) bool {
+		return e.Kind() == core.EventKindRunEnded
+	})
+	child, err := rig.runner.Fork(ctx, host.ForkRequest{SessionID: rig.id, At: firstRunEnd, Clone: true})
+	if err != nil {
+		t.Fatalf("fork at idle %d: %v", firstRunEnd, err)
+	}
+	rec := viewOf(t, rig.st, child.ID)
+	if runs := rec.Runs(); len(runs) != 1 || runs[0].Status != core.RunStatusCompleted {
+		t.Fatalf("idle fork runs = %+v, want 1 completed run", runs)
+	}
+	if got := userTexts(rec.Messages()); !slices.Equal(got, []string{"one"}) {
+		t.Fatalf("idle fork user texts = %q, want [one]", got)
+	}
+	empty, err := rig.runner.Fork(ctx, host.ForkRequest{SessionID: rig.id, At: 1, Clone: true})
+	if err != nil {
+		t.Fatalf("fork at 1: %v", err)
+	}
+	if got := viewOf(t, rig.st, empty.ID).Len(); got != 0 {
+		t.Fatalf("fork at 1 messages = %d, want 0", got)
+	}
+	if _, err := rig.runner.Fork(ctx, host.ForkRequest{SessionID: rig.id, Before: rig.message("two"), At: firstRunEnd, Clone: true}); !models.IsCode(err, models.CodeInvalidArgument) {
+		t.Errorf("fork with Before and At = %v, want invalid_argument", err)
+	}
+	head := events[len(events)-1].Head().Number
+	if _, err := rig.runner.Fork(ctx, host.ForkRequest{SessionID: rig.id, At: head + 1, Clone: true}); !models.IsCode(err, models.CodeInvalidArgument) {
+		t.Errorf("fork past head = %v, want invalid_argument", err)
+	}
+}
+
+// A clone cut at a ReplyPartKept stores the partial reply as a Cut-off reply
+// with its notice and settles the open Run as interrupted.
+func TestAForkAtPartialReplyStoresCutOffAndNotice(t *testing.T) {
+	rig := newRewindRig(t, noWarm)
+	ctx := context.Background()
+	created, err := rig.runner.CreateSession(ctx, host.CreateSessionRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	writer, err := store.OpenWriter(ctx, rig.st.Records, created.ID, "other")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := core.NewHeader(models.SessionID(created.ID), "run-part", 1)
+	if _, err := writer.Write(ctx, []core.Event{
+		core.RunStarted{Header: h},
+		core.MessageCommitted{Header: h, Message: models.Message{ID: "u1", RunID: "run-part", Role: models.RoleUser, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "draft"}}}, Source: core.MessageSourcePrompt},
+		core.ReplyPartKept{Header: h, MessageID: "a1", Text: "partial answer"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	head := writer.Record().Head()
+	child, err := rig.runner.Fork(ctx, host.ForkRequest{SessionID: created.ID, At: head, Clone: true})
+	if err != nil {
+		t.Fatalf("fork at partial reply %d: %v", head, err)
+	}
+	msgs := viewOf(t, rig.st, child.ID).Messages()
+	if len(msgs) != 3 || msgs[1].StopReason != models.StopReasonCutOff || models.TextOf(msgs[1]) != "partial answer" || msgs[2].Role != models.RoleNotice || msgs[2].Notice.Kind != core.NoticeReplyCutOff {
+		t.Fatalf("cut-off clone messages = %+v", msgs)
 	}
 }
