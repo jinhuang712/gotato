@@ -471,8 +471,11 @@ func TestCompactionLeavesOutReasoningForAModelSentOnlyTheCurrentRound(t *testing
 		policy := compaction.Compactor{WindowTokens: 4000, Cut: compaction.TailBudget{TailTokens: 70}}
 		tight := policy
 		tight.CeilingTokens = 1
+		// Keep post-run idle compaction off so compactPastCeiling cannot
+		// compact a second time in the background before storedReasoning runs.
+		inRun := func(cfg *host.Config) { cfg.Warm = host.WarmPolicy{NoIdleCompaction: true} }
 		sharedModel := model()
-		runner, store = newRunner(t, profile.AgentProfile{Name: "a", Model: sharedModel, Compact: policy}, profile.AgentProfile{Name: "b", Model: sharedModel, Compact: tight})
+		runner, store = newRunnerWith(t, inRun, profile.AgentProfile{Name: "a", Model: sharedModel, Compact: policy}, profile.AgentProfile{Name: "b", Model: sharedModel, Compact: tight})
 		first, err = runner.Run(ctx, host.RunRequest{Agent: "a", Prompt: "u1"})
 		if err != nil {
 			t.Fatal(err)
