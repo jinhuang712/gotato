@@ -253,6 +253,190 @@ h3{margin:0;font-size:14px;font-weight:570;letter-spacing:-.1px}
 @media(hover:none),(pointer:coarse){.card.compact{height:34px}.card.compact .jumpOut{opacity:1}}
 @media(max-width:560px){.card.compact{gap:7px}.composer textarea{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.card.compact,.card.compact .jumpOut{transition:none}}
+
+</style>
+<style id="planStyles">
+:root{--archok:#428366;--archNote:#6a6e76;--archTrack:#e4e6e9;--softBlue:#eff4fc;--noteTint:#f5f5f6;--archside:#fafbfc}
+.dark{--archok:#84c7a2;--archNote:#afb3bb;--archTrack:#3c3e44;--softBlue:#28344a;--noteTint:#2b2c2f;--archside:#252629}
+.oldplans,.detailsArchive{min-width:0}
+.pHead,.historyTag,.planStamp,.histLine,.histTitle,.histTime,.jumpBack,.pMeta,.miniProgress,.pLead,.historyOpen,.contextBtn,.oldTop{display:flex;align-items:center;gap:7px}
+.pHead,.histLine,.histTitle,.pMeta,.oldTop{justify-content:space-between}
+.pHead h3{display:flex;align-items:center;gap:8px;font-weight:560;font-size:14px;color:var(--ink)}
+.pHead .icon{width:16px;height:16px;color:var(--quiet)}
+.pHead .quiet{font-size:12px;font-weight:430;color:var(--quiet)}
+.pHead{height:26px;margin-bottom:9px}
+.historyOpen,.jumpBack,.contextBtn{font-size:12px;line-height:18px;padding:5px 7px;color:var(--sub);gap:5px}
+.historyOpen .icon,.jumpBack .icon,.contextBtn .icon{width:14px;height:14px;color:var(--quiet)}
+.histList{display:grid;grid-template-columns:minmax(0,1fr);margin:0 -11px}
+.histEntry{display:grid;grid-template-columns:20px minmax(0,1fr) 96px 40px 69px 13px;gap:12px;align-items:center;min-height:42px;padding:9px 11px;border-radius:10px;text-align:left;font-weight:450;font-size:13.5px;color:var(--ink);white-space:normal}
+.histEntry .titleText{line-height:20px;overflow-wrap:anywhere;min-width:0}
+.histEntry time,.histEntry .tallyText,.pMeta,.planStamp{font-size:12px;color:var(--quiet);font-weight:420}
+.histEntry .tallyText,.histEntry time{white-space:nowrap;text-align:right}
+.histEntry time{color:var(--archNote)}
+.histEntry .caret{width:13px;height:13px;color:var(--quiet)}
+.histEntry[aria-expanded=true] .caret{transform:rotate(90deg)}
+.histEntry[aria-pressed=true]{background:var(--noteTint)}
+.historyTag.done,.histEntry.done .marker{color:var(--archok)}
+.historyTag.blocked,.histEntry.blocked .marker{color:var(--orange)}
+.historyTag.stopped,.histEntry.stopped .marker{color:var(--sub)}
+.historyTag.active,.histEntry.active .marker{color:var(--em)}
+.historyTag{font-size:12.5px;font-weight:515}
+.historyTag .marker{width:16px;height:16px}
+.histEntry .marker{width:17px;height:17px}
+.miniProgress{height:4px;gap:3px}
+.miniProgress span{flex:1;border-radius:2px;background:var(--archTrack);height:4px}
+.miniProgress .done{background:var(--archok)}
+.blocked .miniProgress .done{background:var(--orange)}
+.stopped .miniProgress .done{background:var(--wait)}
+.active .miniProgress .done{background:var(--em)}
+.histBody{padding:11px 0 16px 32px}
+.histBody .step{padding:7px 0;min-height:34px;font-size:13px}
+.histBody .step>.marker{width:16px;height:16px}
+.histBody .note{color:var(--sub);margin-top:6px}
+.histBody .historyTag{margin-bottom:5px}
+.oldTop{flex-wrap:wrap}
+.screen-reader{overflow:hidden;position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+@media(max-width:660px){
+ .histEntry{grid-template-columns:18px minmax(0,1fr) 34px 55px 11px;gap:9px;padding:10px 8px;font-size:13px}
+ .histEntry .miniProgress{display:none}
+ .histEntry time,.histEntry .tallyText{font-size:11px}
+ .histEntry .titleText{line-height:18px}
+ .histList{margin:0 -8px}
+ .histBody{padding-left:27px}
+ .pHead{margin-bottom:7px}
+}
+@media(max-width:374px){
+ .histEntry{column-gap:7px;grid-template-columns:17px minmax(0,1fr) 34px 43px 10px}
+}
+
+main.B.withPast{margin-top:clamp(16px,3.7vh,36px)}
+.withPast.B .focusBlock{margin:23px 0 27px}
+.withPast.B .step{min-height:37px;padding:8px 0}
+.withPast.B .doneGroup{margin-top:19px}
+.withPast .oldplans{margin-top:30px}
+.withPast .histBody .step{min-height:30px;padding-block:6px}
+.historyOpen .caret{transform:rotate(90deg)}
+.historyOpen[aria-expanded=true] .caret{transform:rotate(-90deg)}
+main.B.withRail{width:min(calc(100% - 84px),980px);margin-top:clamp(22px,4vh,48px)}
+.historyLayout{display:grid;grid-template-columns:minmax(220px,31%) minmax(0,1fr);gap:clamp(36px,5vw,68px);align-items:start}
+.ourPlan{min-width:0}
+.ourPlan .focusBlock h2{font-size:21px;letter-spacing:-.52px}
+.ourPlan .step{font-size:14px}
+.ourPlan .statusText{font-size:13px}
+.sideHistory{padding:0 0 12px;min-width:0;display:flex;flex-direction:column}
+.dateHead{margin:20px 0 6px;font-size:12px;color:var(--quiet);font-weight:510}
+.dateHead:first-child{margin-top:0}
+.pastChoice{padding:11px 11px 12px;font-size:13px;line-height:19px;width:calc(100% + 22px);text-align:left;border-radius:11px;white-space:normal;margin:2px -11px;letter-spacing:-.08px}
+.pastChoice .pLead{align-items:flex-start;gap:9px}
+.pastChoice .marker{width:16px;height:16px;margin-top:1px}
+.pastChoice[aria-pressed=true]{background:var(--noteTint)}
+.pastChoice[aria-pressed=true] .pLead{font-weight:545}
+.pastChoice.done .marker{color:var(--archok)}
+.pastChoice .underChoice{display:grid;grid-template-columns:minmax(49px,83px) 1fr auto;gap:12px;align-items:center;margin:5px 0 0 25px;color:var(--quiet);font-size:11.5px;letter-spacing:0}
+.underChoice .miniProgress span{height:3px}
+.pastChoice .underChoice time{font-size:11.5px}
+.ourPlan.done .meter .past{background:var(--archok)}
+.ourPlan.blocked .meter .past{background:var(--orange)}
+.ourPlan.stopped .meter .past{background:var(--wait)}
+.ourPlan .oldTop time{font-size:12px;color:var(--quiet)}
+.oldRows .step.done .stepLabel{color:var(--sub)}
+.archivedPlan .step.last,.histBody .step.last{color:var(--sub)}
+.ourPlan .jumpBack{margin:26px 0 0 -6px}
+.ourPlan .oldRows .step.blocked{color:var(--orange)}
+.quietEmpty{font-size:12px;color:var(--quiet);margin:8px 0}
+@media(max-width:1050px){main.B.withRail{width:calc(100% - 69px)}.historyLayout{gap:40px}.pastChoice{font-size:12.5px}}
+@media(max-width:740px){
+ main.B.withRail{width:calc(100% - 46px);margin-top:15px}
+ .historyLayout{display:flex;flex-direction:column-reverse;gap:22px}
+ .ourPlan,.sideHistory{width:100%}
+ .dateHead{margin:17px 0 4px}
+ .pastChoice{font-size:13px;padding:8px 9px;width:calc(100% + 18px);margin:2px -9px}
+ .pastChoice .underChoice{margin:3px 0 0 25px}
+ main.withRail .focusBlock{margin:21px 0 24px}
+ main.withRail .step{padding:8px 0;min-height:37px}
+ .ourPlan .focusBlock h2{font-size:19px}
+ .ourPlan .jumpBack{margin-top:15px}
+ .ourPlan .doneGroup{margin-top:18px}
+ .withPast .oldplans{margin-top:23px}
+ .withPast .histEntry{padding-block:8px}
+}
+
+main.B.withTabs{margin-top:clamp(19px,4vh,38px);width:min(758px,100% - var(--pad)*2)}
+.tabRow,.quickCurrent,.tabRow .segment button{display:flex;align-items:center;gap:7px}
+.tabRow{justify-content:space-between;margin-bottom:30px}
+.quickCurrent{padding:5px 0 5px 6px;color:var(--quiet);font-size:12px}
+.quickCurrent .stateTag{font-size:12px;gap:6px}
+.quickCurrent .stateTag .marker{height:16px;width:16px}
+.quickCurrent .icon{width:12px;height:12px}
+.tabRow .segment{background:var(--soft);border-radius:9px}
+.tabRow .segment button{padding:4px 14px;font-size:12px;gap:6px}
+.tabRow .segment button span{font-size:11.5px;color:var(--quiet)}
+.tabRow .segment .icon{height:14px;width:14px}
+.dayHeading{color:var(--sub);font-size:13px;letter-spacing:0;font-weight:550;margin:25px 0 9px}
+.snapshotHead{display:grid;grid-template-columns:48px 19px minmax(0,1fr) 82px 89px 39px 14px;align-items:center;column-gap:12px;padding:14px 11px;margin-inline:-11px;width:calc(100% + 22px);border-radius:10px;white-space:normal;text-align:left}
+.snapshotHead strong{font-size:14px;font-weight:500;line-height:20px}
+.snapshotHead time,.histCaption,.snapshotHead .tallyText{font-size:12px;color:var(--archNote);white-space:nowrap}
+.snapshotHead .tallyText{text-align:right}
+.snapshotHead .caret{color:var(--quiet);width:13px;height:13px}
+.snapshotHead[aria-expanded=true] .caret{transform:rotate(90deg)}
+.snapshotHead[aria-expanded=true] strong{font-weight:570}
+.snapshotHead .marker{height:16px;width:16px}
+.snapshot.done .marker.done,.snapshot.done .histCaption{color:var(--archok)}
+.snapshot.blocked .histCaption{color:var(--orange)}
+.snapshot .earlierBody{margin:0 22px 14px 91px;padding-bottom:6px}
+.snapshot .earlierBody .note{margin:0 0 10px}
+.snapshot .earlierBody .step{font-size:13px;padding:6px 0;min-height:33px;gap:10px}
+.snapshot .earlierBody .marker{width:16px;height:16px}
+.histEntry[aria-expanded=true] .titleText{font-weight:555}
+.histEntry .marker,.pastChoice .marker{display:flex;align-items:center}
+.histEntry .marker.stopped,.pastChoice.stopped .marker{color:var(--sub)}
+.histEntry .titleText{text-wrap:pretty}
+.withPast .oldplans .histEntry:focus-visible,.withTabs .snapshotHead:focus-visible{outline-offset:-1px}
+@media(max-width:760px){
+ .snapshotHead{grid-template-columns:41px 16px minmax(0,1fr) 62px 39px 12px;column-gap:8px}
+ .snapshotHead .histCaption{display:none}
+ .snapshot .earlierBody{margin-left:73px}
+}
+@media(max-width:560px){
+ .dayHeading{margin-top:19px}
+ .tabRow{margin-bottom:22px}
+ .tabRow .segment button{padding:4px 9px}
+ .quickCurrent .stateTag{font-size:11px;gap:4px}
+ .quickCurrent small{font-size:11px}
+ .quickCurrent{gap:5px}
+ .snapshotHead{grid-template-columns:36px 16px minmax(0,1fr) 32px 13px;column-gap:9px;margin-inline:-8px;width:calc(100% + 16px);padding:12px 8px}
+ .snapshotHead strong{font-size:13px}
+ .snapshotHead .miniProgress{display:none}
+ .snapshotHead time,.snapshotHead .tallyText{font-size:11px}
+ .snapshot .earlierBody{margin:0 4px 8px 45px}
+ .snapshotHead[aria-expanded=true] .histCaption{display:block;grid-column:3/4;grid-row:2;font-size:11.5px;margin-top:5px}
+ .snapshotHead .tallyText{grid-row:1;grid-column:4}
+ .snapshotHead .caret{grid-row:1;grid-column:5}
+ .histEntry .titleText{text-wrap:balance}
+}
+@media(max-width:395px){
+ .quickCurrent .stateTag{font-size:0;gap:0}
+}
+
+.withPast.combined .historyOpen .caret{transform:none}
+.withPast.combined .histEntry[aria-expanded=true]{background:var(--noteTint)}
+.withPast.combined .histEntry[aria-expanded=true] .caret{transform:rotate(90deg)}
+.withPast.combined .histBody{padding:10px 0 14px 43px}
+.withPast.combined .histBody .oldTop{justify-content:flex-start;gap:11px}
+.withPast.combined .histBody .historyTag{margin-bottom:0}
+.withTabs.combined .dayHeading{color:var(--sub)}
+.withTabs.combined .snapshotHead strong{font-weight:510}
+.withTabs.combined .tabRow{background:var(--paper);position:sticky;top:0;z-index:2;padding:10px 0 13px;margin:-10px 0 12px}
+.withTabs.combined .tabRow+.timeList .dayHeading:first-child{margin-top:15px}
+.withTabs.combined .earlierBody,.withPast.combined .histBody{scroll-margin:96px 0 22px}
+.withTabs.combined .snapshotHead .tallyText,.withPast.combined .histEntry .tallyText{color:var(--sub)}
+.withTabs.combined .oldRows .stepLabel{line-height:1.55}
+.withTabs.combined .tabRow h3{font-size:14px;font-weight:550;display:flex;gap:7px;align-items:center}
+.withTabs.combined .tabRow h3 .icon{color:var(--quiet)}
+@media(max-width:660px){
+ .withPast.combined .histBody{padding-left:35px}
+ .withPast.combined .histBody .note{font-size:12.5px}
+}
 </style>
 <nav aria-label="Prototype controls"></nav>
 <div class="desktop"><aside></aside><article><header></header><div class="scroll"><main></main></div></article></div>
@@ -283,6 +467,110 @@ function marker(state){
  if(state==='blocked')shape='<circle cx="10" cy="10" r="7.8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 5.7v5.1m0 3v.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>'
  return `<span class="marker ${state}" aria-hidden="true"><svg viewBox="0 0 20 20">${shape}</svg></span>`
 }
+
+// Independent examples from a single conversation. Each entry is a plan, not an individual step update.
+const historyExamples=[{"title":"Restore drafts after a restart","when":"14:06","day":"Today","state":"done","why":"Reopening the app restores both unsent drafts.","labels":["Reproduce draft loss after a restart","Save each draft before shutdown","Restore saved drafts on launch","Reopen two conversations and verify their text"],"count":4},{"title":"Persist the editor selection","when":"13:42","day":"Today","state":"stopped","why":"The run stopped while testing a multi-line selection.","labels":["Capture the selection on blur","Restore the selected range when the editor opens","Verify a selection spanning multiple lines","Check the fallback for text edited elsewhere"],"count":2},{"title":"Reproduce the missing draft","when":"13:18","day":"Today","state":"done","why":"The draft disappeared on the first conversation switch.","labels":["Switch between two unsent messages","Identify which editor state was discarded","Add a regression test"],"count":3},{"title":"Check input method behavior","when":"18:21","day":"Yesterday","state":"blocked","why":"Verifying uncommitted Chinese text needs an unlocked Mac.","labels":["Identify marked text in the composer","Capture the switch during composition","Test switching with the Chinese input method","Compare with a committed phrase"],"count":2},{"title":"Map the composer lifecycle","when":"17:53","day":"Yesterday","state":"done","why":"The save hook runs after the editor loses focus.","labels":["Find the composer entry points","Trace the focus changes","Trace text selection changes","Locate draft saves","Check the restore path"],"count":5}]
+const oldLabel={pending:'Pending',done:'Completed',blocked:'Blocked',stopped:'Stopped',active:'In progress'}
+let archive=historyExamples
+let picked=-1,allPlans=false,historyTab=false
+let recentTop=0,recentPick=-1
+const layouts=['A','B','C']
+const historyLayouts=['inline','rail','history','combined']
+let viewPick=''
+function combined(){return viewPick==='combined'}
+function inHistory(){return historyTab||!rows.length}
+function pastIcon(state){
+ return state==='stopped'?'<span class="marker stopped">'+icon('pause')+'</span>':marker(state)
+}
+function oldState(r){return `<span class="historyTag ${r.state}">${pastIcon(r.state)}${oldLabel[r.state]}</span>`}
+function oldBar(r){
+ return `<span class="miniProgress" aria-hidden="true">${r.labels.map((_,i)=>'<span class="'+(i<r.count?'done':'')+'"></span>').join('')}</span>`
+}
+function oldRows(r){
+ return `<ol class="steps oldRows" aria-label="Earlier steps">${r.labels.map((label,i)=>{
+  const mood=i<r.count?'done':i===r.count?r.state==='stopped'?'last':r.state:'pending'
+  return `<li class="step ${mood}">${marker(mood)}<span class="stepLabel">${label}</span></li>`
+ }).join('')}</ol>`
+}
+function oldList(){
+ if(!archive.length)return ''
+ const items=archive.slice(0,allPlans||!rows.length?archive.length:3)
+ return `<section class="oldplans"><div class="pHead"><h3>${icon('rewind')}Earlier plans <span class="quiet">${archive.length}</span></h3><button class="historyOpen" id="morePlans" ${!rows.length||archive.length<=3?"hidden":""} ${combined()?'aria-label="Show all earlier plans"':'aria-expanded="'+allPlans+'"'}>${allPlans?'Show less':'Show all'}${icon('next','caret')}</button></div>
+ <div class="histList">${items.map((p,i)=>`<button class="histEntry ${p.state}" data-plan="${i}" aria-expanded="${picked===i}" aria-label="${p.title}, ${oldLabel[p.state]}, ${p.count} of ${p.labels.length}">
+ ${pastIcon(p.state)}<span class="titleText">${p.title}</span>${oldBar(p)}<span class="tallyText">${p.count} / ${p.labels.length}</span>
+ <time>${p.day==='Today'?p.when:'Yesterday'}</time>${icon('next','caret')}</button>${picked===i?`<div class="histBody"><div class="oldTop">${oldState(p)}<span class="planStamp">${p.day} · ${p.when}</span></div><p class="note">${p.why}</p>${oldRows(p)}</div>`:''}`).join('')}</div></section>`
+}
+
+function historyColumn(){
+ let p=archive[picked]
+ const summary={title:'Restore conversation drafts',labels:rows,count:done.length,state:stale?'stopped':finished?'done':state==='blocked'?'blocked':state==='pending'?'pending':'active'}
+ const rowBtn=(a,i)=>`<button data-plan="${i}" class="pastChoice ${a.state}" aria-pressed="${i===picked}"><span class="pLead">${pastIcon(a.state)}<span>${a.title}</span></span><span class="underChoice">${oldBar(a)}<span class="partCount">${a.count} / ${a.labels.length}</span><time>${i<0?'Now':a.when}</time></span></button>`
+ const historyRows=archive.map((a,i)=>(!i||a.day!==archive[i-1].day?'<h3 class="dateHead">'+a.day+'</h3>':'')+rowBtn(a,i)).join('')
+ const chooser=`<div class="sideHistory"><h3 class="dateHead">Current plan</h3>${rows.length?rowBtn(summary,-1):'<p class="quietEmpty">No active plan</p>'}${historyRows}</div>`
+ const old=p?`<div class="archivedPlan"><div class="oldTop">${oldState(p)}<time>${p.day} · ${p.when}</time></div><div class="meter">${p.labels.map((_,i)=>'<span class="'+(i<p.count?'past':'')+'"></span>').join('')}</div><div class="focusBlock"><h2>${p.title}</h2><p class="statusText">${p.why}</p></div>
+ <div class="sectionTitle"><h3>Steps</h3><span class="count">${p.count} of ${p.labels.length} completed</span></div>${oldRows(p)}
+ ${rows.length?' <button class="jumpBack" data-plan="-1">'+icon('back')+'Current plan</button>':''}</div>`:''
+ return `<div class="historyLayout">${chooser}<div class="ourPlan ${p?p.state:''}">${p?old:focused()}</div></div>`
+}
+
+function tabPage(){
+ const viewing=inHistory()
+ const buttons=`<div class="tabRow"><div class="segment" aria-label="Plan view">${rows.length?`<button data-tab="current" class="${!viewing?'on':''}" aria-pressed="${!viewing}">Current</button>`:''}<button data-tab="history" class="${viewing?'on':''}" aria-pressed="${viewing}">${icon('rewind')}History <span>${archive.length}</span></button></div>
+ ${rows.length&&viewing?`<button class="quickCurrent" data-tab="current">${tag()}<small>${done.length} / ${rows.length}</small>${icon('next')}</button>`:''}</div>`
+ if(!viewing)return buttons+focused()
+ const items=archive.map((p,i)=>{
+   const day=!i||p.day!==archive[i-1].day?`<h3 class="dayHeading">${p.day}</h3>`:''
+   const body=i===picked?`<section class="earlierBody"><p class="note">${p.why}</p>${oldRows(p)}</section>`:''
+   return `${day}<div class="snapshot ${p.state}"><button class="snapshotHead" data-plan="${i}" aria-expanded="${picked===i}">
+    <time>${p.when}</time>${pastIcon(p.state)}<strong>${p.title}</strong><span class="histCaption">${oldLabel[p.state]}</span>${oldBar(p)}<span class="tallyText">${p.count} / ${p.labels.length}</span>${icon('next','caret')}</button>${body}</div>`
+ }).join('')
+ const heading=combined()&&!rows.length?`<div class="tabRow"><h3>${icon('rewind')}History <small>${archive.length}</small></h3></div>`:buttons
+ return heading+`<div class="timeList">${items}</div>`
+}
+function enterHistory(){
+ if(historyTab)return
+ recentTop=$('.scroll').scrollTop
+ recentPick=picked
+ historyTab=true
+ render()
+ $('[data-tab="history"]')?.focus({preventScroll:true})
+}
+function returnLive(){
+ historyTab=false
+ picked=combined()?recentPick:-1
+ render()
+ if(combined())$('.scroll').scrollTop=recentTop
+ const target=combined()?'#morePlans':'[data-tab="current"]'
+ $(target)?.focus({preventScroll:true})
+}
+function historyAction(el){
+ if(el.dataset.tab){
+  const history=el.dataset.tab==='history'
+  if(history!==historyTab)history?enterHistory():returnLive()
+  return
+ }
+ if(el.id==='morePlans'){
+  if(combined()){enterHistory();return}
+  allPlans=!allPlans
+  if(!allPlans&&picked>=3)picked=-1
+  render(true)
+  if(allPlans)$('.oldplans').scrollIntoView({block:'nearest'})
+  $('#morePlans').focus({preventScroll:true})
+  return
+ }
+ if(el.dataset.plan===undefined)return
+ const i=+el.dataset.plan
+ picked=viewPick!=='rail'&&picked===i?-1:i
+ render(true)
+ if(viewPick==='rail'){
+   if(innerWidth<=740)$('.ourPlan').scrollIntoView({block:'start'})
+   else $('.scroll').scrollTop=0
+ }else{
+   const b=$('.histBody')||$('.earlierBody')
+   if(b)b.scrollIntoView({block:'nearest'})
+ }
+ document.querySelector('[data-plan="'+i+'"]')?.focus({preventScroll:true})
+}
 const task='Conversation drafts'
 const plan=[
  'Trace how the composer saves a draft',
@@ -302,7 +590,7 @@ const reports=[
  'Reopening Desktop with two unfinished drafts.',
  'Running the window tests for draft recovery.'
 ]
-const cases=[['live','In progress'],['blocked','Blocked'],['stopped','Run stopped'],['long','Long plan'],['complete','Completed'],['pending','Pending'],['empty','No steps']]
+const cases=[['live','In progress'],['blocked','Blocked'],['stopped','Run stopped'],['long','Long plan'],['complete','Completed'],['pending','Pending'],['empty','No active plan']]
 let version='A',example='live',stage=3,folded=false,mini=false,info,rows,done,current,waiting,state,stale,finished
 const dark=()=>document.documentElement.classList.contains('dark')
 function update(){
@@ -327,14 +615,21 @@ function update(){
  info=example==='blocked'?'The Mac needs to be unlocked to test the input method.':example==='long'?'Checking the saved selection against the restored editor.':finished?'All the draft recovery checks passed.':example==='pending'?'':reports[stage]||''
 }
 function choose(s){
+ picked=-1;allPlans=false;historyTab=viewPick==='history'
+ recentTop=0;recentPick=-1
+ archive=s==='first'?[]:historyExamples
+ if(s==='first')s='live'
  example=s;stage={live:3,blocked:4,stopped:3,long:8,complete:7,pending:0,empty:0}[s]
  folded=false
 }
 function nav(){
  const btn=(id,svg,title,disabled=false)=>`<button id="${id}" aria-label="${title}" title="${title}" ${disabled?'disabled':''}>${icon(svg)}</button>`
- $('nav').innerHTML=`<b>Progress</b><div class="segment">${['A','B','C'].map(v=>`<button data-view="${v}" aria-pressed="${v===version}" class="${v===version?'on':''}">${v}</button>`).join('')}</div>
+ const choices=viewPick?historyLayouts.slice(0,3):layouts
+ const views=choices.map((v,i)=>`<button data-view="${v}" aria-pressed="${v===(viewPick||version)}" class="${v===(viewPick||version)?'on':''}">${layouts[i]}</button>`).join('')
+ const examples=combined()?[...cases,['first','First plan']]:cases
+ $('nav').innerHTML=`<b>Progress</b>${combined()?'':`<div class="segment">${views}</div>`}
  <div class="spacer"></div><div class="sample">${btn('back','back','Previous update',example==='empty'||example==='pending')}
- <select id="sample" aria-label="Example state">${cases.map(([code,title])=>`<option value="${code}" ${code===example?'selected':''}>${title}</option>`).join('')}</select>
+ <select id="sample" aria-label="Example state">${examples.map(([code,title])=>`<option value="${code}" ${code===(archive.length?example:'first')?'selected':''}>${!viewPick&&code==='empty'?'No steps':title}</option>`).join('')}</select>
  ${btn('next','next','Next update',example==='complete'||example==='empty')}</div>
  ${btn('theme',dark()?'sun':'moon','Switch theme')}`
  $('#sample').onchange=e=>{choose(e.target.value);render()}
@@ -343,7 +638,7 @@ function nav(){
 function head(){
  $('aside').innerHTML=`<div class="sideLink">${icon('new')}New conversation</div><div class="sideLink">${icon('search')}Search</div><div class="flex folder">${icon('folder','s')}gotato</div>
  <div class="session active"><span class="sessionMark">${example==='live'||example==='long'?'<svg viewBox="0 0 16 16"><path d="M12 3a6.4 6.4 0 0 0-9 9m1 1a6.4 6.4 0 0 0 9-9" stroke="var(--quiet)" stroke-width="1.5" fill="none" stroke-linecap="round"/><circle cx="8" cy="8" r="3.3" fill="var(--em)"/></svg>':marker(stale?'last':state)}</span><div>${task}</div><small>Now</small></div><div class="spacer"></div><div class="sideLink">${icon('settings')}Settings</div>`
- $('header').innerHTML=mini||!rows.length?`<h1>${task}</h1>`:`${icon('brand','brand')}<h1>Progress</h1>${version==='B'?'<span class="muted cut">'+task+'</span>':''}<div class="spacer"></div><button class="shrink" id="shrink" title="Return to conversation" aria-label="Collapse to card">${icon('shrink')}</button>`
+ $('header').innerHTML=mini||(!viewPick&&!rows.length)?`<h1>${task}</h1>`:`${icon('brand','brand')}<h1>Progress</h1>${version==='B'?'<span class="muted cut">'+task+'</span>':''}<div class="spacer"></div><button class="shrink" id="shrink" title="Return to conversation" aria-label="Collapse to card">${icon('shrink')}</button>`
 }
 function meter(){
  return `<div class="meter" role="progressbar" aria-label="Steps completed" aria-valuemin="0" aria-valuenow="${done.length}" aria-valuemax="${rows.length}">${rows.map(p=>`<span class="${p.state==='done'?'past':''}"></span>`).join('')}</div>`
@@ -396,7 +691,7 @@ function compactCard(){
 }
 function conversation(){
  const inFlight=['live','long'].includes(example)
- const preview=!rows.length?'':params.get('size')!=='large'?compactCard():`<button class="card" id="open" aria-label="Expand Progress"><div class="miniline"><b>Progress</b><div class="spacer"></div>${count()}${icon('expand')}</div><div>${marker(stale?'last':state)}${current<0?finished?'All steps complete':rows[0].name:rows[current].name}</div></button>`
+ const preview=!rows.length&&!viewPick?'':!rows.length?'<button id="open" class="card compact">'+icon('rewind')+'Progress history</button>':params.get('size')!=='large'?compactCard():`<button class="card" id="open" aria-label="Expand Progress"><div class="miniline"><b>Progress</b><div class="spacer"></div>${count()}${icon('expand')}</div><div>${marker(stale?'last':state)}${current<0?finished?'All steps complete':rows[0].name:rows[current].name}</div></button>`
  return `<div class="prompt">Keep the text and attachments when I switch conversations.</div><div class="reply">${finished?'Drafts now restore the text, attachments and cursor position.':"I’ll check where the composer saves drafts and how it restores them."}
  ${rows.length&&info?`<div class="work">${icon(stale?'pause':state==='blocked'?'blocked':'brand')}${stale?'Run stopped':info}</div>`:''}</div><div class="spacer"></div><div class="dock">${preview}
  <div class="composer"><textarea id="draft" aria-label="Message" rows="2" spellcheck="false"></textarea><div class="flex">${icon('plus')}<div class="spacer"></div>DeepSeek V4.1 Flash ${icon(inFlight?'stop':'send','send')}</div></div></div>`
@@ -407,8 +702,18 @@ function render(keep=false){
  if(old){draft=old.value;start=old.selectionStart;end=old.selectionEnd;draftTop=old.scrollTop;readingTop=y}
  update();nav();head()
  const body=$('main')
- body.className=mini||!rows.length?'chat':version+(finished?' settled':'')
- body.innerHTML=mini||!rows.length?conversation():(stale?'<div class="alertText">'+icon('pause')+'Run stopped</div>':'')+({A:chronological,B:focused,C:paired}[version]())
+ const chat=mini||(!viewPick&&!rows.length)
+ const tabs=viewPick==='history'||(combined()&&inHistory())
+ if(viewPick==='rail'&&!rows.length&&picked<0)picked=0
+ const layout=!viewPick?'':viewPick==='rail'?'withRail':tabs?'withTabs':'withPast'
+ body.className=chat?'chat':[version,layout,combined()?'combined':'',finished?'settled':''].filter(Boolean).join(' ')
+ const stopped=stale&&!historyTab&&(viewPick!=='rail'||picked<0)
+ const notice=stopped?'<div class="alertText">'+icon('pause')+'Run stopped</div>':''
+ if(chat)body.innerHTML=conversation()
+ else if(!viewPick)body.innerHTML=notice+({A:chronological,B:focused,C:paired}[version]())
+ else if(viewPick==='rail')body.innerHTML=notice+historyColumn()
+ else if(tabs)body.innerHTML=notice+tabPage()
+ else body.innerHTML=notice+(rows.length?focused():'')+oldList()
  const editor=$('#draft')
  if(editor){
    editor.value=draft;editor.setSelectionRange(start,end);editor.scrollTop=draftTop
@@ -421,12 +726,19 @@ function render(keep=false){
  }
 }
 function swap(){
- version=/^[ABC]$/.test(location.hash.slice(1))?location.hash.slice(1):'A'
+ const name=location.hash.slice(1)||document.documentElement.dataset.start
+ viewPick=historyLayouts.includes(name)?name:''
+ version=viewPick?'B':layouts.includes(name)?name:'A'
+ $('#planStyles').disabled=!viewPick
+ picked=-1;historyTab=viewPick==='history';allPlans=false
+ recentTop=0;recentPick=-1
+ if(!combined()&&!archive.length)archive=historyExamples
  render()
 }
 function theme(d){document.documentElement.classList.toggle('dark',d);nav()}
 function toggle(){
- if(!rows.length)return
+ if(!viewPick&&!rows.length)return
+ picked=-1;historyTab=false;recentPick=-1;recentTop=0
  const keyboard=document.activeElement?.matches(':focus-visible')
  mini=!mini;render()
  if(keyboard)$(mini?'#open':'#shrink')?.focus({preventScroll:true})
@@ -442,12 +754,13 @@ function advance(delta){
   else if(stage>=plan.length)choose('complete')
   else example='live'
  }
- folded=false;render()
+ folded=false;render(historyTab||picked>=0)
 }
 document.addEventListener('click',e=>{
  const el=e.target.closest('button')
  if(!el)return
  if(el.dataset.view){location.hash=el.dataset.view;return}
+ if(el.dataset.plan!==undefined||el.dataset.tab||el.id==='morePlans'){historyAction(el);return}
  switch(el.id){
   case 'fold':folded=!folded;render(true);$('#fold')?.focus({preventScroll:true});break
   case 'theme':theme(!dark());break
@@ -457,12 +770,20 @@ document.addEventListener('click',e=>{
  }
 })
 onhashchange=swap
-onkeydown=e=>{if(e.key==='Escape'&&!mini)toggle()}
+onkeydown=e=>{
+ if(e.key!=='Escape'||mini)return
+ if(picked>=0&&(rows.length||viewPick!=='rail')){
+  const id=picked
+  picked=-1;render(true)
+  $('[data-plan="'+id+'"]')?.focus({preventScroll:true})
+ }else if(historyTab&&rows.length)returnLive()
+ else toggle()
+}
 onresize=()=>{document.documentElement.style.setProperty('--nav',$('nav').offsetHeight+'px')}
 const params=new URLSearchParams(location.search)
 mini=params.get("from")==="composer"
 document.documentElement.classList.toggle('clean',params.has('clean'))
 document.documentElement.classList.toggle('dark',params.has('dark')||matchMedia('(prefers-color-scheme:dark)').matches)
-choose(cases.some(([s])=>s===params.get('state'))?params.get('state'):'live')
+choose(params.get('state')==='first'||cases.some(([s])=>s===params.get('state'))?params.get('state'):'live')
 swap()
 </script></html>

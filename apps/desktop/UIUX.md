@@ -17,7 +17,7 @@ UI and UX
 │   └── 🟨 2.5 OS menu bar — Native File, Edit, View, Session and Help commands follow the visible conversation and its Run. The macOS menu itself awaits the release check.  [menu-os-menu-bar]
 ├── 🟨 3 S3 Active Run and queues — A moving G beside live work, still tool icons, ProgressCard, QueueBar and interruption controls.  [screen-active-run]
 │   ├── 🟨 3.1 ToolCallLine and output drawer — Tool calls unfold to show their output. Their menu toggles the fold and copies input and available output. The viewer for the rest of a long result follows v0.1.0.  [part-tool-call-card]
-│   ├── 🟨 3.2 ProgressCard — A checklist over the composer or in Overview. Expand to see the current step, upcoming work and completed steps.  [part-progress-view]
+│   ├── 🟨 3.2 ProgressCard — Expand the current step and checklist, then review earlier plans from this conversation.  [part-progress-view]
 │   ├── 🟨 3.3 QueueBar, RunControls and SendModeMenu — Stop stays on the right while a task runs. A draft adds Next step and its send menu on the left.  [part-queue-and-send-menu]
 │   ├── 🟨 3.4 State: Live activity — State machine for streaming text, reasoning, and active tool call indicators.  [state-live-activity]
 │   ├── 🟨 3.5 State: Steer and FollowUp queues — State machine for bounded Steer (0-8) and FollowUp (0-4) queues and drop reasons.  [state-queues]
@@ -407,7 +407,7 @@ Tool calls unfold to show their output. Their menu toggles the fold and copies i
 
 `part-progress-view` · 🟨 building · P1 · part
 
-A checklist over the composer or in Overview. Expand to see the current step, upcoming work and completed steps.
+Expand the current step and checklist, then review earlier plans from this conversation.
 
 On 2026-12-21 the maintainer approved [expanded Progress](prototype/screens/s4-progress.html) after comparing [three layouts](prototype/explorations/progress.html). The choice follows *Show the current step first in expanded Progress*. Native integration of the new layout remains open.
 
@@ -417,9 +417,19 @@ On 2026-12-21 the maintainer approved [expanded Progress](prototype/screens/s4-p
 | B, current step first | Chosen. Show the current work and what comes next. Fold completed work on demand. |
 | C, progress ring beside the list | The summary separates the current activity from the step it describes. |
 
-Open the same view from the [one-line card above the composer](prototype/explorations/progress.html?from=composer#B). Keep the whole card clickable. Restore its size and placement, the draft and the reading position on collapse. The expanded header has only the collapse action.
+Open the same view from the [one-line card above the composer](prototype/explorations/progress.html?from=composer#combined). Keep the whole card clickable. Restore its size and placement, the draft and the reading position on collapse. The expanded header has only the collapse action.
 
-**Proof**: Progress design, 2026-12-21. Playwright compared the approved view, three studies, composer entry, blocked state and long plan to the originals at 1244 and 430 px. The composer check opens all seven steps, folds the completed three and restores the typed draft on Escape.
+On 2026-12-21 the maintainer chose A + C for [plan history](prototype/explorations/progress.html#combined). This extends the current-step-first layout above. See *Keep earlier plans with session progress*.
+
+| History study | Verdict |
+| --- | --- |
+| [A, recent plans](prototype/explorations/progress.html#inline) | Keep the three newest plans below the current checklist. Open a row in place. |
+| [B, side list](prototype/explorations/progress.html#rail) | A permanent second list takes room from the current work. |
+| [C, History](prototype/explorations/progress.html#history) | Show all opens the full dated history. Current returns to the same reading position. |
+
+The prototype uses sample plans. The timeline keeps accepted step reports. Native integration still needs a way to identify which reports belong to the same plan.
+
+**Proof**: Progress design, 2026-12-21. Playwright compared the approved view, three studies, composer entry, blocked state and long plan to the originals at 1244 and 430 px. The composer check opens all seven steps, folds the completed three and restores the typed draft on Escape. Plan history design, 2026-12-21. Playwright matched 20 renders at 1244 and 430 px. At 1244, 966 and 410 px the combined prototype kept the draft and reading position, showed three recent plans and all five in History, and kept the selected record open during an update. Verified first plan and cleared plan states.
 
 **Files** (3):
 
@@ -427,9 +437,10 @@ Open the same view from the [one-line card above the composer](prototype/explora
 - [progress-view.html](<prototype/parts/progress-view.html>) (prototype)
 - [s4-progress.html](<prototype/screens/s4-progress.html>) (prototype)
 
-**Shaped by** (1):
+**Shaped by** (2):
 
 - Show the current step first in expanded Progress
+- Keep earlier plans with session progress
 
 **Draws** (1):
 
