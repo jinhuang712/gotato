@@ -96,9 +96,11 @@ type Record struct {
 	endedReply string
 	baseRuns   int
 	// started and openParts hold, while a log is read, the Tool calls that
-	// started and the replies that were streaming, for repair.
-	started   map[models.ToolCallID]bool
-	openParts []replyPart
+	// started (scoped to their assistant message index) and the replies that
+	// were streaming, for repair.
+	started     map[startedCall]bool
+	lastToolIdx int
+	openParts   []replyPart
 	// retainRead says Events read from a log are kept in the window.
 	retainRead bool
 	// spilled caches the bodies of spilled results this live Record wrote or

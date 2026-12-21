@@ -327,8 +327,9 @@ func TestAForkAtMidRunAfterToolResultSettlesAndContinues(t *testing.T) {
 	}
 }
 
-// A clone cut at a reply with unanswered tool calls repairs those calls on load
-// and works identically on reload and on the next Run.
+// A clone cut at a reply with unanswered tool calls commits fork-specific
+// repair results durably, and reload repair scopes started calls to their
+// originating assistant message even when CallIDs repeat across turns.
 func TestAForkAtUnansweredToolCallsRepairsOnLoad(t *testing.T) {
 	rig := newRewindRig(t, noWarm)
 	rig.say("first")
@@ -346,9 +347,123 @@ func TestAForkAtUnansweredToolCallsRepairsOnLoad(t *testing.T) {
 			t.Fatalf("fork(clone=%v) at %d: %v", cloned, toolStartedSeq, err)
 		}
 		msgs := viewOf(t, rig.st, child.ID).Messages()
-		if len(msgs) != 3 || msgs[2].Role != models.RoleToolResult || msgs[2].ToolResult == nil || !msgs[2].ToolResult.Executed {
+		if len(msgs) != 3 || msgs[2].Role != models.RoleToolResult || msgs[2].ToolResult == nil || !msgs[2].ToolResult.Executed || !strings.Contains(models.TextOf(msgs[2]), "when the Session was forked") {
 			t.Fatalf("fork(clone=%v) repaired messages = %+v", cloned, msgs)
 		}
+	}
+}
+
+// Cutting at ToolResultCommitted keeps companion ToolLoaded entries, cutting at
+// ReplyCutOff keeps its reply_cut_off notice, and cutting at Entry 1 of a
+// compacted by-reference fork keeps its inherited SegmentClosed entries.
+func TestAForkAtKeepsAtomicCompanionEntries(t *testing.T) {
+	rig := newRewindRig(t, noWarm)
+	ctx := context.Background()
+	created, err := rig.runner.CreateSession(ctx, host.CreateSessionRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	writer, err := store.OpenWriter(ctx, rig.st.Records, created.ID, "other")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := core.NewHeader(models.SessionID(created.ID), "run-c", 1)
+	cutMsg := models.Message{ID: "a-cut", RunID: "run-c", Role: models.RoleAssistant, StopReason: models.StopReasonCutOff, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "half"}}}
+	cutNotice := models.Message{ID: "n-cut", RunID: "run-c", Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: core.NoticeReplyCutOff, Source: models.NoticeSourceGotato}, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "The reply above was cut off here."}}}
+	resMsg := models.Message{ID: "tr1", RunID: "run-c", Role: models.RoleToolResult, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "Loaded files.read"}}, ToolResult: &models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK}}
+	written, err := writer.Write(ctx, []core.Event{
+		core.RunStarted{Header: h},
+		core.MessageCommitted{Header: h, Message: models.Message{ID: "u1", RunID: "run-c", Role: models.RoleUser, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "find"}}}, Source: core.MessageSourcePrompt},
+		core.ReplyEnded{Header: h, Message: models.Message{ID: "a1", RunID: "run-c", Role: models.RoleAssistant, ToolCalls: []models.ToolCall{{ID: "c1", ToolID: "search_tools"}}}},
+		core.ToolResultCommitted{Header: h, Message: resMsg, CallID: "c1", Status: models.ToolResultStatusOK},
+		core.ToolLoaded{Header: h, ToolID: "files.read", Why: core.ToolLoadedWhyNames},
+		core.ReplyCutOff{Header: h, Message: cutMsg, Cause: models.CodeModelFailure},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cutSeq := written[len(written)-1].Head().Number
+	cutNotice.Notice.CausedBy = cutSeq
+	if _, err := writer.Write(ctx, []core.Event{
+		core.NoticeCommitted{Header: h, Message: cutNotice},
+		core.RunEnded{Header: h, Status: core.RunStatusFailed, Cause: models.CodeModelFailure},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Release(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	toolResSeq := written[3].Head().Number
+	atTool, err := rig.runner.Fork(ctx, host.ForkRequest{SessionID: created.ID, At: toolResSeq, Clone: true})
+	if err != nil {
+		t.Fatalf("fork at tool result: %v", err)
+	}
+	if loaded := viewOf(t, rig.st, atTool.ID).LoadedTools(); !slices.Equal(loaded, []string{"files.read"}) {
+		t.Fatalf("fork at tool result loaded tools = %v, want [files.read]", loaded)
+	}
+
+	atCut, err := rig.runner.Fork(ctx, host.ForkRequest{SessionID: created.ID, At: cutSeq, Clone: true})
+	if err != nil {
+		t.Fatalf("fork at reply_cut_off: %v", err)
+	}
+	msgs := viewOf(t, rig.st, atCut.ID).Messages()
+	last := msgs[len(msgs)-1]
+	if last.Role != models.RoleNotice || last.Notice == nil || last.Notice.Kind != core.NoticeReplyCutOff {
+		t.Fatalf("fork at reply_cut_off missing cut-off notice: %+v", msgs)
+	}
+
+	// Compacted by-reference fork cut at Entry 1 must include inherited SegmentClosed entries.
+	rig.say("one", "two")
+	rig.compact()
+	byRef, err := rig.runner.Fork(ctx, host.ForkRequest{SessionID: rig.id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	atOne, err := rig.runner.Fork(ctx, host.ForkRequest{SessionID: byRef.ID, At: 1, Clone: true})
+	if err != nil {
+		t.Fatalf("fork compacted by-ref at entry 1: %v", err)
+	}
+	if segs := viewOf(t, rig.st, atOne.ID).Segments(); len(segs) == 0 {
+		t.Fatal("fork compacted by-ref at entry 1 lost inherited segments")
+	}
+}
+
+// Reusing a synthetic CallID in a later turn does not mutate an earlier
+// unanswered tool call's repaired Executed state on reload.
+func TestRepeatedCallIDDoesNotFlipEarlierUnstartedRepair(t *testing.T) {
+	rig := newRewindRig(t, noWarm)
+	ctx := context.Background()
+	created, err := rig.runner.CreateSession(ctx, host.CreateSessionRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	writer, err := store.OpenWriter(ctx, rig.st.Records, created.ID, "other")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h1 := core.NewHeader(models.SessionID(created.ID), "run-1", 1)
+	h2 := core.NewHeader(models.SessionID(created.ID), "run-2", 1)
+	if _, err := writer.Write(ctx, []core.Event{
+		core.RunStarted{Header: h1},
+		core.MessageCommitted{Header: h1, Message: models.Message{ID: "u1", RunID: "run-1", Role: models.RoleUser, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "one"}}}, Source: core.MessageSourcePrompt},
+		core.ReplyEnded{Header: h1, Message: models.Message{ID: "a1", RunID: "run-1", Role: models.RoleAssistant, ToolCalls: []models.ToolCall{{ID: "call_1", ToolID: "look"}}}},
+		core.RunEnded{Header: h1, Status: core.RunStatusFailed, Cause: "interrupted"},
+		core.RunStarted{Header: h2},
+		core.MessageCommitted{Header: h2, Message: models.Message{ID: "u2", RunID: "run-2", Role: models.RoleUser, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "two"}}}, Source: core.MessageSourcePrompt},
+		core.ReplyEnded{Header: h2, Message: models.Message{ID: "a2", RunID: "run-2", Role: models.RoleAssistant, ToolCalls: []models.ToolCall{{ID: "call_1", ToolID: "look"}}}},
+		core.ToolStarted{Header: h2, CallID: "call_1", ToolID: "look"},
+		core.ToolResultCommitted{Header: h2, Message: models.Message{ID: "tr2", RunID: "run-2", Role: models.RoleToolResult, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "ok"}}, ToolResult: &models.ToolResult{CallID: "call_1", Status: models.ToolResultStatusOK}}, CallID: "call_1", Status: models.ToolResultStatusOK},
+		core.RunEnded{Header: h2, Status: core.RunStatusCompleted},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Release(ctx); err != nil {
+		t.Fatal(err)
+	}
+	msgs := viewOf(t, rig.st, created.ID).Messages()
+	if len(msgs) < 3 || msgs[2].ToolResult == nil || msgs[2].ToolResult.Executed {
+		t.Fatalf("first unstarted call flipped to Executed=true: %+v", msgs)
 	}
 }
 

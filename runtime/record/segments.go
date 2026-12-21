@@ -365,19 +365,20 @@ func (s *Record) indexMessage(event core.Event, at time.Time) {
 
 // resolveSegments puts the rendered Messages of the Segments a Checkpoint
 // listed in front of the Messages read since, once a load has seen every
-// segment_closed Entry. The caller has the Record to itself.
-func (s *Record) resolveSegments() error {
+// segment_closed Entry, and returns how many Messages were prepended.
+// The caller has the Record to itself.
+func (s *Record) resolveSegments() (int, error) {
 	if len(s.used) == 0 {
-		return nil
+		return 0, nil
 	}
 	var prefix []models.Message
 	for _, number := range s.used {
 		segment, ok := s.closed[number]
 		if !ok {
-			return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: the checkpoint uses segment %d, which the log does not hold", number))
+			return 0, models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: the checkpoint uses segment %d, which the log does not hold", number))
 		}
 		prefix = append(prefix, cloneMessages(segment.Messages)...)
 	}
 	s.messages = append(prefix, s.messages...)
-	return nil
+	return len(prefix), nil
 }

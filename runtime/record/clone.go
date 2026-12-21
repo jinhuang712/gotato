@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
@@ -29,8 +30,9 @@ func entriesBefore(entries []Entry, before models.MessageID) ([]Entry, error) {
 	return entriesTo(entries, kept), nil
 }
 
-// entriesAt returns the entries up to and including Entry at. entries are a
-// Record's whole log.
+// entriesAt returns the entries up to and including Entry at, extending past
+// atomic companion Entries (inherited Segments of session_created, ToolLoaded
+// after ToolResultCommitted, and the reply_cut_off notice after ReplyCutOff).
 func entriesAt(entries []Entry, at uint64) ([]Entry, error) {
 	if len(entries) == 0 {
 		return nil, models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: Entry %d is past the Session's head 0", at))
@@ -42,7 +44,48 @@ func entriesAt(entries []Entry, at uint64) ([]Entry, error) {
 		// [DATA-LOSS] a log pruned past this point cannot say what the Session held then.
 		return nil, models.ErrorOf(models.CodeInvalidState, "record: the Entries that hold this part of the Session were removed")
 	}
-	return entriesTo(entries, at), nil
+	cut := includeCompanions(entries, len(entriesTo(entries, at)))
+	return entries[:cut], nil
+}
+
+// includeCompanions advances cut past Entries written atomically with
+// entries[cut-1] so cutting there keeps checkpoint Segments, loaded Tools, and
+// Cut-off notices intact.
+func includeCompanions(entries []Entry, cut int) int {
+	if cut <= 0 || cut >= len(entries) {
+		return cut
+	}
+	last := entries[cut-1]
+	switch last.Kind {
+	case core.EventKindSessionCreated, core.EventKindSegmentClosed:
+		return advanceKinds(entries, cut, core.EventKindSegmentClosed)
+	case core.EventKindToolResultCommitted:
+		return advanceKinds(entries, cut, core.EventKindToolLoaded)
+	case core.EventKindReplyCutOff:
+		if isCutOffNoticeEntry(entries[cut], last.Seq) {
+			return cut + 1
+		}
+	}
+	return cut
+}
+
+func advanceKinds(entries []Entry, cut int, kind core.EventKind) int {
+	for cut < len(entries) && entries[cut].Kind == kind {
+		cut++
+	}
+	return cut
+}
+
+func isCutOffNoticeEntry(entry Entry, replySeq uint64) bool {
+	if entry.Kind != core.EventKindNoticeCommitted {
+		return false
+	}
+	ev, err := entry.Event("")
+	if err != nil {
+		return false
+	}
+	nc, ok := ev.(core.NoticeCommitted)
+	return ok && nc.Message.Notice != nil && nc.Message.Notice.Kind == core.NoticeReplyCutOff && nc.Message.Notice.CausedBy == replySeq
 }
 
 // clone returns a Record that was never stored, with the ID id, whose log
@@ -114,6 +157,7 @@ func (s *Record) finishCloneLocked(copied []Entry, drop []string) {
 			s.tellCutOff(message)
 		}
 		s.cutOff = nil
+		s.commitForkedRepairsLocked(s.running)
 		s.interruptRunLocked(s.running)
 	}
 	s.notices = slices.DeleteFunc(s.notices, func(n core.PendingNotice) bool {
@@ -123,6 +167,41 @@ func (s *Record) finishCloneLocked(copied []Entry, drop []string) {
 		}
 		return dropped
 	})
+}
+
+// commitForkedRepairsLocked turns the in-memory repaired results of an open Run
+// cut by a fork into durable ToolResultCommitted entries with fork-specific
+// wording, so reloads preserve the exact prefix even if CallIDs repeat later.
+func (s *Record) commitForkedRepairsLocked(runID models.RunID) {
+	inRun := false
+	for i, m := range s.messages {
+		if m.Role == models.RoleAssistant {
+			inRun = m.RunID == runID
+			continue
+		}
+		if m.Role != models.RoleToolResult {
+			inRun = false
+			continue
+		}
+		if !inRun || m.ToolResult == nil || !strings.HasPrefix(string(m.ID), "repair-") {
+			continue
+		}
+		repaired := forkedRepairMessage(m, runID)
+		s.messages[i] = repaired
+		hdr := s.header()
+		hdr.RunID = runID
+		s.emit(core.ToolResultCommitted{Header: hdr, Message: repaired.Clone(), CallID: repaired.ToolResult.CallID, Status: repaired.ToolResult.Status})
+	}
+}
+
+func forkedRepairMessage(m models.Message, runID models.RunID) models.Message {
+	text := forkedNotRunToolResult
+	if m.ToolResult.Executed {
+		text = forkedToolResult
+	}
+	repaired := repairResultWith(models.ToolCall{ID: m.ToolResult.CallID}, m.ToolResult.Executed, text)
+	repaired.RunID = runID
+	return repaired
 }
 
 // copiedLog returns the Entries a clone copied, and the Event of the first of

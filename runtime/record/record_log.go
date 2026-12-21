@@ -128,7 +128,7 @@ func rebuildRecord(entries []Entry, retain bool, segments []Entry) (*Record, err
 	if len(entries) == 0 || !entries[0].IsCheckpoint() {
 		return nil, models.ErrorOf(models.CodeInvalidArgument, "record: a log must start at a checkpoint")
 	}
-	s := &Record{eventLimit: defaultEventLimit, now: time.Now, metadata: map[string]string{}, retainRead: retain, closed: map[int]core.Segment{}, positions: map[models.MessageID]core.MessagePosition{}}
+	s := &Record{eventLimit: defaultEventLimit, now: time.Now, metadata: map[string]string{}, retainRead: retain, closed: map[int]core.Segment{}, positions: map[models.MessageID]core.MessagePosition{}, lastToolIdx: -1}
 	if err := applySegments(s, segments); err != nil {
 		return nil, err
 	}
@@ -138,13 +138,14 @@ func rebuildRecord(entries []Entry, retain bool, segments []Entry) (*Record, err
 	if s.id == "" {
 		return nil, models.ErrorOf(models.CodeInvalidArgument, "record: checkpoint has no id")
 	}
-	if err := s.resolveSegments(); err != nil {
+	prefixLen, err := s.resolveSegments()
+	if err != nil {
 		return nil, err
 	}
 	before := len(s.messages)
 	s.closeParts("")
 	s.cutOff = slices.Clone(s.messages[before:])
-	s.messages = repair(s.messages, s.started)
+	s.messages = repair(s.messages, s.started, prefixLen)
 	s.started = nil
 	s.head = entries[len(entries)-1].Seq
 	s.last = s.head
@@ -259,6 +260,9 @@ func (s *Record) foldMessage(event core.Event) bool {
 		s.foldQueued(e)
 	case core.ReplyEnded:
 		s.addMessage(e.Message)
+		if len(e.Message.ToolCalls) > 0 {
+			s.lastToolIdx = len(s.messages) - 1
+		}
 	case core.ReplyCutOff:
 		s.addMessage(e.Message)
 	case core.ToolResultCommitted:
@@ -277,9 +281,9 @@ func (s *Record) foldRun(event core.Event) bool {
 	switch e := event.(type) {
 	case core.ToolStarted:
 		if s.started == nil {
-			s.started = map[models.ToolCallID]bool{}
+			s.started = map[startedCall]bool{}
 		}
-		s.started[e.CallID] = true
+		s.started[startedCall{msgIdx: s.lastToolIdx, call: e.CallID}] = true
 	case core.ToolLoaded:
 		s.load(e.ToolID)
 	case core.ToolUnloaded:
@@ -337,6 +341,7 @@ func (s *Record) restore(state checkpointState) {
 	s.loaded = slices.Clone(state.loaded)
 	s.startContext(state.segments, state.tail)
 	s.started = nil
+	s.lastToolIdx = lastToolCallIndex(s.messages)
 	s.openParts = nil
 }
 
@@ -398,102 +403,4 @@ func (s *Record) closeParts(committed models.MessageID) {
 		})
 	}
 	s.openParts = nil
-}
-
-// Results that repair adds for Tool calls left without one.
-const (
-	// StoppedToolResult answers a call that started and never finished.
-	StoppedToolResult = "The instance running this tool stopped before the tool finished. Whether the tool took effect is unknown."
-	// notRunToolResult answers a call that never started.
-	notRunToolResult = "This tool call was not run: the instance stopped before it started."
-)
-
-// repair answers, in memory, every Tool call that has no result. A Run whose
-// writer stopped leaves such calls behind, and a provider refuses a request
-// with an unanswered call. A call that started is reported as stopped with an
-// unknown outcome, and one that never started as not run. Nothing is written
-// for them: every load works them out the same way, with the same IDs.
-func repair(messages []models.Message, started map[models.ToolCallID]bool) []models.Message {
-	var out []models.Message
-	for i := 0; i < len(messages); {
-		message := messages[i]
-		if message.Role != models.RoleAssistant || len(message.ToolCalls) == 0 {
-			if out != nil {
-				out = append(out, message)
-			}
-			i++
-			continue
-		}
-		out, i = repairCalls(out, messages, i, started)
-	}
-	if out == nil {
-		return messages
-	}
-	return out
-}
-
-// repairCalls answers the calls of messages[i] that have no result: it appends
-// messages[i], the Tool Results right after it and a result for each missing
-// call to out, and returns out and the position to go on from. out stays nil
-// while nothing needed an answer.
-func repairCalls(out, messages []models.Message, i int, started map[models.ToolCallID]bool) ([]models.Message, int) {
-	missing, end := missingResults(messages, i)
-	if len(missing) == 0 && out == nil {
-		return nil, i + 1
-	}
-	if out == nil {
-		out = append(make([]models.Message, 0, len(messages)+len(missing)), messages[:i]...)
-	}
-	out = append(out, messages[i:end]...)
-	for _, call := range missing {
-		if started[call.ID] {
-			out = append(out, stoppedResult(call))
-		} else {
-			out = append(out, notRunResult(call))
-		}
-	}
-	return out, end
-}
-
-// missingResults returns the calls of messages[i] that the Tool Results right
-// after it do not answer, and the position past those results.
-func missingResults(messages []models.Message, i int) (missing []models.ToolCall, end int) {
-	answered := map[models.ToolCallID]bool{}
-	end = i + 1
-	for ; end < len(messages) && messages[end].Role == models.RoleToolResult; end++ {
-		if result := messages[end].ToolResult; result != nil {
-			answered[result.CallID] = true
-		}
-	}
-	for _, call := range messages[i].ToolCalls {
-		if !answered[call.ID] {
-			missing = append(missing, call)
-		}
-	}
-	return missing, end
-}
-
-// stoppedResult is the failed result repair adds for a call that had started.
-// Its ID comes from the call's, so every load works out the same Message.
-func stoppedResult(call models.ToolCall) models.Message {
-	return repairResultWith(call, true, StoppedToolResult)
-}
-
-// notRunResult is the failed result repair adds for a call that had not
-// started, with an ID that comes from the call's, as stoppedResult's does.
-func notRunResult(call models.ToolCall) models.Message {
-	return repairResultWith(call, false, notRunToolResult)
-}
-
-// repairResultWith is the failed result repair adds for a call, with the
-// text given; started says whether the call had started.
-func repairResultWith(call models.ToolCall, started bool, text string) models.Message {
-	return models.Message{
-		ID:    models.MessageID("repair-" + string(call.ID)),
-		Role:  models.RoleToolResult,
-		Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
-		ToolResult: &models.ToolResult{
-			CallID: call.ID, Status: models.ToolResultStatusFailed, Executed: started, SafeError: text,
-		},
-	}
 }
