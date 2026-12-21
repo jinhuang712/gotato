@@ -110,6 +110,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Changed: The result of a Tool call that its Run's end cut says what happened in a sentence, in its `SafeError` too: the call was stopped on request, by a time limit or by the end of its caller's context, and may have taken effect in part, or it was not run. It was Go's `context canceled` or `context deadline exceeded`, so match on the result's `Status` and not on that text.
 - Changed: A committed `RoleToolResult` `Message` holds its output once in `Message.Parts` and clears `ToolResult.Content`, removing duplicate text and base64 images from Records, warm Sessions, and Events; readers fall back to `ToolResult.Content` for pre-`0.4.0` Records.
 - Fixed: `core` IDs separate the process nonce and counter with a hyphen (`prefix-nonce-counter`), `core` tool schema validation recurses into array `items` schemas, `host.SessionIDFromContext` exposes the active Session ID to `core.ToolSource` implementations, and `core.NewHeader` and host clock timestamps are emitted uniformly in UTC.
+- Added: `host.MessageRequest.QueueOnly` refuses an idle Session with `host.ErrNoRun` instead of launching an unmanaged synchronous Run, letting callers that manage Run admission enqueue into a live Run without racing an idle transition.
 
 <a id="runtime-changelog-streams-and-the-file"></a>
 ### Streams and the file store
