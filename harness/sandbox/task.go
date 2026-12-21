@@ -45,6 +45,8 @@ type Task struct {
 // task is a Task with the process behind it.
 type task struct {
 	info     Task
+	cmdDone  chan struct{}
+	abandon  chan struct{}
 	done     chan struct{}
 	stopOnce sync.Once
 }
@@ -77,17 +79,24 @@ func (s *Sandbox) startTask(session models.SessionID, ws, command string) models
 	if err != nil {
 		return failedResult(fmt.Sprintf("Cannot start the background task: %v.", err), nil)
 	}
-	t := &task{done: make(chan struct{}), info: Task{
-		ID: id, Session: session, Command: command, PID: cmd.Process.Pid, Log: log, StartedAt: time.Now(), Running: true,
-	}}
+	t := &task{
+		cmdDone: make(chan struct{}),
+		abandon: make(chan struct{}),
+		done:    make(chan struct{}),
+		info: Task{
+			ID: id, Session: session, Command: command, PID: cmd.Process.Pid, Log: log, StartedAt: time.Now(), Running: true,
+		},
+	}
 	s.tasks = append(s.tasks, t)
 	go func() {
 		_ = cmd.Wait()
 		code := exitCode(cmd)
+		close(t.cmdDone)
 		// [LIVENESS] keep the task alive while descendants still occupy its
 		// process group, so StopTask/Close can terminate them without risking
-		// signaling a reused PID after the group has emptied.
-		waitGroupGone(t.info.PID, nil)
+		// signaling a reused PID after the group has emptied, unless stop
+		// abandons an unkillable group past the SIGKILL drain deadline.
+		waitGroupGone(t.info.PID, t.abandon)
 		s.mu.Lock()
 		t.info.Running, t.info.EndedAt, t.info.ExitCode = false, time.Now(), code
 		s.mu.Unlock()
@@ -169,7 +178,8 @@ func (s *Sandbox) StopTask(id string) error {
 
 // stop ends t's process group unless it already ended. Concurrent callers wait
 // for the single stop to finish, and once t.done closes no signal is ever sent
-// to the old PID again.
+// to the old PID again. Both post-SIGKILL waits are bounded so an unkillable
+// or unreaped descendant cannot hang Close or StopTask forever.
 func (t *task) stop() {
 	select {
 	case <-t.done:
@@ -180,10 +190,17 @@ func (t *task) stop() {
 		select {
 		case <-t.done:
 		default:
-			stopGroup(t.info.PID, t.done)
+			stopGroup(t.info.PID, t.cmdDone)
+			close(t.abandon)
 		}
 	})
-	<-t.done
+	drain := time.NewTimer(killGrace)
+	defer drain.Stop()
+	select {
+	case <-t.done:
+	case <-drain.C:
+		// [LIVENESS] an unkillable or unreaped descendant cannot hang Close or StopTask forever.
+	}
 }
 
 // Close stops every background task and waits for them, and for the commands
@@ -199,6 +216,7 @@ func (s *Sandbox) Close() error {
 		wg.Go(t.stop)
 	}
 	wg.Wait()
+	s.starting.Wait()
 	s.stopping.Wait()
 	if closer, ok := s.cfg.Executor.(io.Closer); ok {
 		return errors.Join(closer.Close())

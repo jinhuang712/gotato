@@ -42,7 +42,7 @@ func (t bashTool) Execute(ctx context.Context, use models.ToolUse, progress mode
 		return models.ToolResult{}, err
 	}
 	var args contract.BashArgs
-	ws, failure := t.s.prepare(use, &args)
+	ws, failure := t.s.prepareExec(use, &args)
 	if failure != "" {
 		return failedResult(failure, nil), nil
 	}

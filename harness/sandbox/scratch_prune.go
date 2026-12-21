@@ -87,6 +87,46 @@ func listSavedOutputs(dir string) ([]savedOutputFile, int64) {
 	return files, total
 }
 
+func (s *Sandbox) mkdirScratch(dir string) error {
+	s.scratchMu.Lock()
+	defer s.scratchMu.Unlock()
+	s.touchScratchLocked(filepath.Base(dir))
+	return os.MkdirAll(dir, scratchMode)
+}
+
+func (s *Sandbox) removeScratch(dir string) error {
+	s.scratchMu.Lock()
+	defer s.scratchMu.Unlock()
+	delete(s.scratchTouched, filepath.Base(dir))
+	return os.RemoveAll(dir)
+}
+
+func (s *Sandbox) touchScratchLocked(name string) {
+	if s.scratchTouched == nil {
+		s.scratchTouched = map[string]uint64{}
+	}
+	s.scratchGen++
+	s.scratchTouched[name] = s.scratchGen
+}
+
+func (s *Sandbox) snapshotScratchEntries() ([]fs.DirEntry, uint64, error) {
+	s.scratchMu.Lock()
+	defer s.scratchMu.Unlock()
+	gen := s.scratchGen
+	entries, err := os.ReadDir(s.cfg.ScratchDir)
+	return entries, gen, err
+}
+
+func (s *Sandbox) removeScratchIfUntouched(dir, name string, snapshotGen uint64) error {
+	s.scratchMu.Lock()
+	defer s.scratchMu.Unlock()
+	// [DATA-LOSS] a Session recreated after the sweep snapshot touched this folder; leave it intact.
+	if s.scratchTouched[name] > snapshotGen {
+		return nil
+	}
+	return os.RemoveAll(dir)
+}
+
 // Sweep removes Scratchpad folders that are no longer needed: folders whose
 // Session is absent from keep (orphans left after a deletion) and folders
 // untouched for longer than maxAge. A folder whose Session is active (in
@@ -97,8 +137,8 @@ func (s *Sandbox) Sweep(existing func() (keep, active map[string]bool, err error
 	if s.cfg.ScratchDir == "" {
 		return nil
 	}
-	// [DATA-LOSS] read scratch folders before listing Sessions so a newly created Session's folder is not treated as an orphan.
-	entries, err := os.ReadDir(s.cfg.ScratchDir)
+	// [DATA-LOSS] read scratch folders and generation before listing Sessions so a newly created Session's folder is not treated as an orphan.
+	entries, snapshotGen, err := s.snapshotScratchEntries()
 	if errors.Is(err, fs.ErrNotExist) || len(entries) == 0 {
 		return nil
 	}
@@ -112,23 +152,23 @@ func (s *Sandbox) Sweep(existing func() (keep, active map[string]bool, err error
 			return fmt.Errorf("sandbox: list existing sessions: %w", err)
 		}
 	}
-	return s.sweepEntries(entries, keep, running, maxAge)
+	return s.sweepEntries(entries, snapshotGen, keep, running, maxAge)
 }
 
-func (s *Sandbox) sweepEntries(entries []fs.DirEntry, keep, running map[string]bool, maxAge time.Duration) error {
-	tasks := encodeFolderSet(s.runningTaskSessions())
-	runningEncoded := encodeFolderSet(running)
-	keepEncoded := encodeFolderSet(keep)
+func (s *Sandbox) sweepEntries(entries []fs.DirEntry, snapshotGen uint64, keep, running map[string]bool, maxAge time.Duration) error {
+	tasks := folderNamesSet(s.runningTaskSessions())
+	runningNames := folderNamesSet(running)
+	keepNames := folderNamesSet(keep)
 	now := s.currentTime()
 	var errs []error
 	for _, entry := range entries {
 		name := entry.Name()
-		if !entry.IsDir() || tasks[name] || runningEncoded[name] {
+		if !entry.IsDir() || tasks[name] || runningNames[name] {
 			continue
 		}
 		dir := filepath.Join(s.cfg.ScratchDir, name)
-		if shouldSweepScratch(dir, name, keepEncoded, maxAge, now) {
-			if rmErr := os.RemoveAll(dir); rmErr != nil {
+		if shouldSweepScratch(dir, name, keepNames, maxAge, now) {
+			if rmErr := s.removeScratchIfUntouched(dir, name, snapshotGen); rmErr != nil {
 				errs = append(errs, fmt.Errorf("sandbox: remove scratchpad %s: %w", name, rmErr))
 			}
 		}
@@ -136,14 +176,21 @@ func (s *Sandbox) sweepEntries(entries []fs.DirEntry, keep, running map[string]b
 	return errors.Join(errs...)
 }
 
-func encodeFolderSet(ids map[string]bool) map[string]bool {
+// folderNamesSet maps Session IDs to both their fsname-encoded folder names
+// and safe raw single-segment names so pre-upgrade unencoded folders are
+// preserved during Sweep.
+func folderNamesSet(ids map[string]bool) map[string]bool {
 	if ids == nil {
 		return nil
 	}
-	out := make(map[string]bool, len(ids))
+	out := make(map[string]bool, len(ids)*2)
 	for id, ok := range ids {
-		if ok {
-			out[fsname.Encode(id)] = true
+		if !ok {
+			continue
+		}
+		out[fsname.Encode(id)] = true
+		if id != "" && id != "." && id != ".." && !strings.ContainsAny(id, `/\`) {
+			out[id] = true
 		}
 	}
 	return out
@@ -181,12 +228,19 @@ func latestModTime(dir string) (time.Time, bool) {
 }
 
 // runningTaskSessions returns the Session IDs that currently own a running
-// background task.
+// background task, including tasks delegated to a BackgroundExecutor.
 // [LIVENESS] never remove the Scratchpad of a Session with a running background task.
 func (s *Sandbox) runningTaskSessions() map[string]bool {
+	active := map[string]bool{}
+	if bg, ok := s.cfg.Executor.(BackgroundExecutor); ok {
+		for _, t := range bg.Tasks() {
+			if t.Running {
+				active[string(t.Session)] = true
+			}
+		}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	active := map[string]bool{}
 	for _, t := range s.tasks {
 		if t.info.Running {
 			active[string(t.info.Session)] = true

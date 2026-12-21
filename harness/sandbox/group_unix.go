@@ -59,10 +59,9 @@ func stopGroup(pid int, done <-chan struct{}) {
 	}
 	// [LIVENESS] a group or descendant that ignores SIGTERM is killed.
 	_ = syscall.Kill(-pid, syscall.SIGKILL)
-	<-done
 	drain := time.NewTimer(killGrace)
 	defer drain.Stop()
-	waitGroupUntil(pid, drain.C)
+	waitDoneAndGroup(pid, done, drain.C)
 }
 
 // waitDoneAndGroup waits until both done is closed and process group pid has

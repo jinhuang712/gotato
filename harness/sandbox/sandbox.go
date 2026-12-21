@@ -90,30 +90,31 @@ type Sandbox struct {
 	mu     sync.Mutex
 	tasks  []*task
 	closed bool
+	// starting tracks in-flight BackgroundExecutor starts so Close waits before closing Executor.
+	starting sync.WaitGroup
 	// stopping counts the groups of canceled commands that are being ended.
 	// It grows only under mu and before closed is set.
 	stopping sync.WaitGroup
+
+	// scratchMu serializes local Scratchpad creation, Forget, and Sweep removals
+	// and tracks per-folder touch generations so Sweep never deletes a recreated
+	// Session's Scratchpad created after the sweep directory snapshot.
+	scratchMu      sync.Mutex
+	scratchGen     uint64
+	scratchTouched map[string]uint64
 }
 
 // New returns a Sandbox for cfg. It creates cfg.ScratchDir when configured and
 // missing.
 func New(cfg Config) (*Sandbox, error) {
-	if cfg.Workspace == nil {
-		return nil, errors.New("sandbox: Config.Workspace is nil")
+	if err := validateConfig(cfg); err != nil {
+		return nil, err
 	}
-	if cfg.ScratchDir == "" && cfg.Executor == nil && !cfg.DisableShell {
-		return nil, errors.New("sandbox: Config.ScratchDir is empty")
+	scratchDir, err := prepareScratchDir(cfg.ScratchDir)
+	if err != nil {
+		return nil, err
 	}
-	if cfg.ScratchDir != "" {
-		dir, err := filepath.Abs(cfg.ScratchDir)
-		if err != nil {
-			return nil, fmt.Errorf("sandbox: resolve the scratch directory: %w", err)
-		}
-		if err := os.MkdirAll(dir, scratchMode); err != nil {
-			return nil, fmt.Errorf("sandbox: create the scratch directory: %w", err)
-		}
-		cfg.ScratchDir = dir
-	}
+	cfg.ScratchDir = scratchDir
 	shell := ""
 	if cfg.Executor == nil && !cfg.DisableShell {
 		shell = findShell()
@@ -123,6 +124,33 @@ func New(cfg Config) (*Sandbox, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+func validateConfig(cfg Config) error {
+	if cfg.Workspace == nil {
+		return errors.New("sandbox: Config.Workspace is nil")
+	}
+	if cfg.DisableShell && cfg.Executor != nil {
+		return errors.New("sandbox: Config.Executor cannot be set when DisableShell is true")
+	}
+	if cfg.ScratchDir == "" && cfg.Executor == nil && !cfg.DisableShell {
+		return errors.New("sandbox: Config.ScratchDir is empty")
+	}
+	return nil
+}
+
+func prepareScratchDir(dir string) (string, error) {
+	if dir == "" {
+		return "", nil
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", fmt.Errorf("sandbox: resolve the scratch directory: %w", err)
+	}
+	if err := os.MkdirAll(abs, scratchMode); err != nil {
+		return "", fmt.Errorf("sandbox: create the scratch directory: %w", err)
+	}
+	return abs, nil
 }
 
 // shellMode indicates whether the Sandbox exposes shell execution.
@@ -243,31 +271,31 @@ func (s *Sandbox) MakeScratchpad(session models.SessionID) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return dir, os.MkdirAll(dir, scratchMode)
+	return dir, s.mkdirScratch(dir)
 }
 
 // Forget stops the background tasks of session, waits for them, and removes
 // its Scratchpad. A Session with neither is left as it is.
 func (s *Sandbox) Forget(session models.SessionID) error {
-	var errs []error
 	if bg, ok := s.cfg.Executor.(BackgroundExecutor); ok {
 		if err := bg.ForgetSession(session); err != nil {
-			errs = append(errs, err)
+			// [LIVENESS] keep the local Scratchpad intact when remote task teardown fails so running tasks are not unlinked mid-write.
+			return err
 		}
 	} else {
 		s.stopSessionTasks(session)
 	}
 	if s.cfg.ScratchDir == "" {
-		return errors.Join(errs...)
+		return nil
 	}
 	dir, err := s.scratchpad(session)
 	if err != nil {
-		return errors.Join(append(errs, err)...)
+		return err
 	}
-	if err := os.RemoveAll(dir); err != nil {
-		errs = append(errs, fmt.Errorf("sandbox: remove the Scratchpad of Session %s: %w", session, err))
+	if err := s.removeScratch(dir); err != nil {
+		return fmt.Errorf("sandbox: remove the Scratchpad of Session %s: %w", session, err)
 	}
-	return errors.Join(errs...)
+	return nil
 }
 
 func (s *Sandbox) stopSessionTasks(session models.SessionID) {
@@ -306,14 +334,43 @@ func (s *Sandbox) workspace(session models.SessionID) (string, error) {
 	return filepath.Abs(ws)
 }
 
-// prepare decodes the arguments of use into args and returns the workspace of
-// its Session. A non-empty failure is the text of a failed result.
+// localWorkspace returns an absolute local workspace path for built-in host
+// file tools (read, write, edit, view). When a custom Executor is configured,
+// non-absolute opaque workspace identifiers (such as microvm://...) are refused
+// instead of resolving relative to the Daemon's working directory.
+func (s *Sandbox) localWorkspace(session models.SessionID) (string, error) {
+	ws, err := s.workspace(session)
+	if err != nil {
+		return "", err
+	}
+	if s.cfg.Executor != nil {
+		// [SECURITY] opaque remote workspace identifiers must not resolve against the Daemon's host working directory.
+		if !filepath.IsAbs(ws) {
+			return "", fmt.Errorf("workspace %q is not an absolute local path", ws)
+		}
+		return filepath.Clean(ws), nil
+	}
+	return ws, nil
+}
+
+// prepare decodes the arguments of use into args and returns the local
+// workspace of its Session for host file tools.
 func (s *Sandbox) prepare(use models.ToolUse, args any) (ws string, failure string) {
+	return prepareWith(use, args, s.localWorkspace)
+}
+
+// prepareExec decodes the arguments of use into args and returns the workspace
+// of its Session for bash execution (verbatim for custom Executors).
+func (s *Sandbox) prepareExec(use models.ToolUse, args any) (ws string, failure string) {
+	return prepareWith(use, args, s.workspace)
+}
+
+func prepareWith(use models.ToolUse, args any, getWorkspace func(models.SessionID) (string, error)) (ws string, failure string) {
 	// [FAILURE-CLASS] arguments the runtime let through but that do not decode go back to the model.
 	if err := json.Unmarshal(use.Arguments, args); err != nil {
 		return "", "The arguments are not valid: " + err.Error() + "."
 	}
-	ws, err := s.workspace(use.SessionID)
+	ws, err := getWorkspace(use.SessionID)
 	if err != nil {
 		return "", "Cannot use the workspace: " + err.Error() + "."
 	}

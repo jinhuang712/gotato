@@ -38,7 +38,7 @@ func (t writeTool) Execute(ctx context.Context, use models.ToolUse, _ models.Too
 		return failedResult(failure, nil), nil
 	}
 	if target.scratch != "" {
-		if err := os.MkdirAll(target.scratch, scratchMode); err != nil {
+		if err := t.s.mkdirScratch(target.scratch); err != nil {
 			return failedResult(fmt.Sprintf("Cannot create the Scratchpad: %v.", err), target.meta()), nil
 		}
 	}

@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"strconv"
 	"syscall"
+	"time"
 )
 
 // groupAttr starts a command in a process group of its own, as a console
@@ -20,9 +21,14 @@ func waitGroupGone(int, <-chan struct{}) bool { return true }
 
 // stopGroup ends the process pid and every process it started, with the
 // system's taskkill, at once: Windows gives a console command no signal it
-// can end on cleanly. It returns once done is closed.
+// can end on cleanly. It returns once done is closed or killGrace elapses.
 func stopGroup(pid int, done <-chan struct{}) {
 	// [LIVENESS] the whole tree is ended, so a child the command started does not outlive it.
 	_ = exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(pid)).Run()
-	<-done
+	drain := time.NewTimer(killGrace)
+	defer drain.Stop()
+	select {
+	case <-done:
+	case <-drain.C:
+	}
 }
