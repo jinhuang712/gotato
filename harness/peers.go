@@ -19,8 +19,6 @@ import (
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/runtime/host"
 )
 
 const (
@@ -185,58 +183,32 @@ func (h *Harness) whereItRuns(next http.Handler) http.Handler {
 	})
 }
 
-type streamTarget struct {
-	id, socket, remote string
-	move               context.CancelFunc
-}
-
-// following serves a Session's stream from the Daemon that runs it, since only
-// that one has a reply as it is written. When the Session starts or ends a Run
-// in another Daemon, the stream ends with the advice that it moved, and the
-// Client opens it again after the last Event it has.
-func (h *Harness) following(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if (h.cfg.Peers == nil && !h.canForwardAny()) || isForwarded(r) {
-			next.ServeHTTP(w, r)
-			return
-		}
-		ctx, move := context.WithCancel(r.Context())
-		defer move()
-		id := r.PathValue("id")
-		socket := h.elsewhere(r)
-		remote := ""
-		if socket == "" {
-			remote = h.remoteWriterAddress(r.Context(), id)
-		}
-		h.serveFollowedStream(w, r.WithContext(ctx), streamTarget{id: id, socket: socket, remote: remote, move: move}, next)
-		moved := ctx.Err() != nil && r.Context().Err() == nil
-		if moved && strings.HasPrefix(w.Header().Get("Content-Type"), eventStream) {
-			_, _ = fmt.Fprintf(w, "event: reconnect\ndata: {\"why\":%q}\n\n", contract.WhyMoved)
-		}
-	})
-}
-
-func (h *Harness) serveFollowedStream(w http.ResponseWriter, r *http.Request, target streamTarget, next http.Handler) {
-	if h.cfg.Peers != nil {
-		stream := &openStream{session: target.id, source: target.socket, move: target.move}
+func (h *Harness) registerPeerStream(id, source string, move context.CancelFunc) func() {
+	if h.cfg.Peers == nil {
+		return func() {}
+	}
+	stream := &openStream{session: id, source: source, move: move}
+	h.peers.mu.Lock()
+	h.peers.streams[stream] = struct{}{}
+	h.peers.mu.Unlock()
+	return func() {
 		h.peers.mu.Lock()
-		h.peers.streams[stream] = struct{}{}
+		delete(h.peers.streams, stream)
 		h.peers.mu.Unlock()
-		defer func() {
-			h.peers.mu.Lock()
-			delete(h.peers.streams, stream)
-			h.peers.mu.Unlock()
-		}()
 	}
-	if target.socket == "" && h.canForwardAny() {
-		go h.watchRemoteStream(r.Context(), target.id, target.remote, target.move)
+}
+
+func (h *Harness) servePeerStream(w http.ResponseWriter, r *http.Request, target streamTarget) bool {
+	resp, handled := dialPeer(w, r, target.socket)
+	if !handled {
+		return false
 	}
-	switch {
-	case target.socket != "" && forward(w, r, target.socket):
-	case target.remote != "" && h.forwardHTTP(w, r, target.remote, forwardStream):
-	default:
-		next.ServeHTTP(w, r)
+	if resp != nil {
+		defer func() { _ = resp.Body.Close() }()
+		defer h.registerPeerStream(target.id, target.socket, target.move)()
+		relayResponse(w, resp)
 	}
+	return true
 }
 
 // moveStreams ends each open stream that is read elsewhere than where its
@@ -335,31 +307,46 @@ func ask(ctx context.Context, socket, method, path string, out any) error {
 // as it arrives. It reports false, with the request as it was, when that
 // Daemon is gone, so that the request is served here.
 func forward(w http.ResponseWriter, r *http.Request, socket string) bool {
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxMessageBody))
-	if err != nil {
-		writeError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: the request body is wrong: "+err.Error()))
-		return true
+	response, handled := dialPeer(w, r, socket)
+	if !handled {
+		return false
+	}
+	if response != nil {
+		defer func() { _ = response.Body.Close() }()
+		relayResponse(w, response)
+	}
+	return true
+}
+
+func dialPeer(w http.ResponseWriter, r *http.Request, socket string) (*http.Response, bool) {
+	body, ok := readForwardBody(w, r)
+	if !ok {
+		return nil, true
 	}
 	request, err := http.NewRequestWithContext(r.Context(), r.Method, peerURL+r.URL.RequestURI(), bytes.NewReader(body))
 	if err != nil {
 		writeError(w, fmt.Errorf("harness: forward the request: %w", err))
-		return true
+		return nil, true
 	}
-	request.Header = r.Header.Clone()
+	copyEndToEnd(request.Header, r.Header)
+	request.Header.Del("Content-Length")
 	request.Header.Set(httpapi.ForwardedHeader, "true")
 	response, err := peerClient(socket).Do(request)
 	if isGone(err) {
 		r.Body = io.NopCloser(bytes.NewReader(body))
-		return false
+		return nil, false
 	}
 	if err != nil {
 		// [FAILURE-CLASS] the other Daemon may have acted on the request, so it is not marked not run.
-		writeError(w, &models.RuntimeError{Code: host.CodeNotWriter, Message: peerSilent, Cause: err})
-		return true
+		writeForwardFailed(w, err)
+		return nil, true
 	}
-	defer func() { _ = response.Body.Close() }()
-	relayResponse(w, response)
-	return true
+	if response.StatusCode >= http.StatusMultipleChoices && response.StatusCode < http.StatusBadRequest {
+		_ = response.Body.Close()
+		writeForwardFailed(w, fmt.Errorf("peer %s answered redirect %d", socket, response.StatusCode))
+		return nil, true
+	}
+	return response, true
 }
 
 // passFrames passes a stream on frame by frame, until the stream or w ends.
@@ -393,12 +380,15 @@ const peerURL = "http://daemon"
 // peerClient returns an HTTP client of the Daemon on socket. It keeps no
 // connection, so it holds nothing of a Daemon that ends.
 func peerClient(socket string) *http.Client {
-	return &http.Client{Transport: &http.Transport{
-		DisableKeepAlives: true,
-		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+	return &http.Client{
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		Transport: &http.Transport{
+			DisableKeepAlives: true,
+			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+			},
 		},
-	}}
+	}
 }
 
 // isGone reports whether err says that no Daemon listens on a socket, so it

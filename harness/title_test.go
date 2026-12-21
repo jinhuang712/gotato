@@ -136,6 +136,18 @@ func TestTheAgentsWriteOfATitleLeavesThePersonsToStore(t *testing.T) {
 	if f, _ := h.cached("s"); f.reported != "" || f.title != "Fix login" {
 		t.Errorf("after the person's write the facts are %+v, want the title stored", f)
 	}
+
+	// A concurrent refresh seeing the matching agent-authored title must keep
+	// the person's pending rename until the store records TitleByPerson.
+	h.sessions["s2"] = &facts{title: "Fix login", reported: "Fix login", byPerson: true}
+	afterAgent := h.remember("s2", facts{title: "Fix login", byPerson: false})
+	if afterAgent.reported != "Fix login" || !afterAgent.byPerson {
+		t.Errorf("remember dropped pending person rename: %+v", afterAgent)
+	}
+	afterPerson := h.remember("s2", facts{title: "Fix login", byPerson: true})
+	if afterPerson.reported != "" || !afterPerson.byPerson {
+		t.Errorf("remember did not clear stored person rename: %+v", afterPerson)
+	}
 }
 
 // A title the Agent reported in a Run that the Daemon's stop ends is stored,

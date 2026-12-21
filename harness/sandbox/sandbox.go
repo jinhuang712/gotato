@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/fsname"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -181,7 +182,7 @@ func (s *Sandbox) scratchpad(session models.SessionID) (string, error) {
 	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
 		return "", fmt.Errorf("sandbox: the Session ID %q does not name a folder", name)
 	}
-	return filepath.Join(s.cfg.ScratchDir, name), nil
+	return filepath.Join(s.cfg.ScratchDir, fsname.Encode(name)), nil
 }
 
 // scratchPath returns the Scratchpad and relative path when path lies inside it.

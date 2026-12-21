@@ -12,8 +12,18 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
+)
+
+var (
+	// errHolderAlive signals that a live Instance still holds the Record when
+	// takeOver inspected the exact snapshot it was about to claim.
+	errHolderAlive = models.ErrorOf(host.CodeNotWriter, "harness: another live instance holds the session")
+	// errNotLeftRunning signals that another Instance already settled the Run
+	// before settleLeft claimed the Record.
+	errNotLeftRunning = models.ErrorOf(models.CodeInvalidState, "harness: session is no longer left running")
 )
 
 // recoverSuffix marks the Instance name the Harness settles a stopped
@@ -124,7 +134,14 @@ func (h *Harness) settleNow(ctx context.Context, id string) (bool, error) {
 			return false, err
 		}
 	}
-	return true, h.settleLeft(ctx, id)
+	err = h.settleLeft(ctx, id)
+	if errors.Is(err, errHolderAlive) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // settleLeft ends the Run a stopped Daemon left running, and stores the title
@@ -132,16 +149,26 @@ func (h *Harness) settleNow(ctx context.Context, id string) (bool, error) {
 func (h *Harness) settleLeft(ctx context.Context, id string) error {
 	// [DATA-LOSS] the title the Agent reported in the Run left running was kept in the stopped Daemon's memory alone, so it is stored from the Record's Messages.
 	title := ""
-	err := h.takeOver(ctx, id, func(rec *record.Record) {
+	err := h.takeOver(ctx, id, requireLeftRunning, func(rec *record.Record) {
 		if reported, behind := titleBehind(rec); behind {
 			rec.Set(contract.SessionTitle, reported)
 			title = reported
 		}
 	})
+	if errors.Is(err, errNotLeftRunning) {
+		return nil
+	}
 	if err == nil && title != "" {
 		h.retitled(id, title)
 	}
 	return err
+}
+
+func requireLeftRunning(rec *record.Record) error {
+	if !leftRunning(rec) {
+		return errNotLeftRunning
+	}
+	return nil
 }
 
 // retitled notes the title a settling stored, and tells the Clients.
@@ -162,7 +189,7 @@ func (h *Harness) reread(ctx context.Context, id string) (facts, error) {
 		return facts{}, fmt.Errorf("harness: read session %s: %w", id, err)
 	}
 	info := rec.Info()
-	f := factsOf(info.Metadata, info.Runs)
+	f := factsOf(info.Metadata, info.Runs, info.CreatedAt)
 	f.stopped = lostStop(rec)
 	return h.remember(id, f), nil
 }
@@ -243,12 +270,26 @@ func (h *Harness) holderAlive(ctx context.Context, holder record.Claim) (bool, e
 }
 
 // takeOver takes the Session over and lets it go, which ends a Run left
-// running as interrupted. change, when given, writes into the Record in
-// between. The Runner must not hold the Session.
-func (h *Harness) takeOver(ctx context.Context, id string, change func(*record.Record)) error {
+// running as interrupted. It checks holder liveness (and extraCheck, if any)
+// on the exact Record loaded by store.OpenWriter so its conditional Append can
+// never claim or interrupt a live Run. change, when given, writes into the
+// Record in between.
+func (h *Harness) takeOver(ctx context.Context, id string, extraCheck func(*record.Record) error, change func(*record.Record)) error {
 	// [DATA-LOSS] a Client that goes away does not cut the settling write short.
 	ctx = context.WithoutCancel(ctx)
-	writer, err := store.OpenWriter(ctx, h.store.Records, id, h.instanceName()+recoverSuffix)
+	guarded := checkedRecords{
+		Records: h.store.Records,
+		check: func(ctx context.Context, rec *record.Record) error {
+			if err := h.checkTakeOverHolder(ctx, rec); err != nil {
+				return err
+			}
+			if extraCheck != nil {
+				return extraCheck(rec)
+			}
+			return nil
+		},
+	}
+	writer, err := store.OpenWriter(ctx, guarded, id, h.instanceName()+recoverSuffix)
 	if err != nil {
 		return fmt.Errorf("harness: open session %s to settle it: %w", id, err)
 	}
@@ -259,4 +300,53 @@ func (h *Harness) takeOver(ctx context.Context, id string, change func(*record.R
 		return fmt.Errorf("harness: settle session %s: %w", id, err)
 	}
 	return nil
+}
+
+func (h *Harness) checkTakeOverHolder(ctx context.Context, rec *record.Record) error {
+	holder, busy := rec.Holder()
+	if !busy || holder.Instance == "" {
+		return nil
+	}
+	if holder.Instance == h.runner.Instance() {
+		return errHolderAlive
+	}
+	alive, err := h.holderAlive(ctx, holder)
+	if err != nil {
+		return err
+	}
+	if alive {
+		return errHolderAlive
+	}
+	return nil
+}
+
+// checkedRecords wraps store.Records to inspect the exact Loaded snapshot
+// inside store.OpenWriter before OpenWriter appends its Claim.
+type checkedRecords struct {
+	store.Records
+	check func(ctx context.Context, rec *record.Record) error
+}
+
+func (c checkedRecords) Load(ctx context.Context, id string) (record.Loaded, error) {
+	loaded, err := c.Records.Load(ctx, id)
+	if err != nil {
+		return record.Loaded{}, err
+	}
+	rec, err := store.Open(ctx, loadedRecords{loaded: loaded}, id)
+	if err != nil {
+		return record.Loaded{}, err
+	}
+	if err := c.check(ctx, rec); err != nil {
+		return record.Loaded{}, err
+	}
+	return loaded, nil
+}
+
+type loadedRecords struct {
+	store.Records
+	loaded record.Loaded
+}
+
+func (l loadedRecords) Load(context.Context, string) (record.Loaded, error) {
+	return l.loaded, nil
 }

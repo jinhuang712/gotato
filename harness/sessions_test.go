@@ -87,11 +87,51 @@ func TestNewSessionIDAndMetadata(t *testing.T) {
 	if forked.Metadata["tenant_id"] != "t1" || forked.Metadata["chat_id"] != "oc_42" {
 		t.Errorf("forked metadata = %+v, want caller metadata preserved", forked.Metadata)
 	}
-	for _, key := range []string{"gotato.agent", contract.SessionVersions, contract.SessionForked} {
+	for _, key := range []string{
+		"gotato.agent",
+		contract.SessionWorkspace,
+		contract.SessionParent,
+		contract.SessionTitle,
+		contract.SessionTitleBy,
+		contract.SessionVersions,
+		contract.SessionForked,
+	} {
 		bad := contract.NewSession{Metadata: map[string]string{key: "x"}}
 		if status := r.do(http.MethodPost, contract.RouteSessions, bad, nil); status != http.StatusBadRequest {
 			t.Errorf("reserved metadata key %q = %d, want 400", key, status)
 		}
+	}
+}
+
+// Deleting a Session and recreating it under the same explicit ID must not
+// resurrect cached byPerson, title, or ran facts from the previous Record.
+func TestReusedSessionIDResetsCachedFacts(t *testing.T) {
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
+	var first contract.SessionInfo
+	if status := r.do(http.MethodPost, contract.RouteSessions, contract.NewSession{ID: "reuse-me", Workspace: "ws-1"}, &first); status != http.StatusCreated {
+		t.Fatalf("first create = %d", status)
+	}
+	if status := r.rename(first.ID, "Old Person Title"); status != http.StatusNoContent {
+		t.Fatalf("rename = %d", status)
+	}
+	r.completes(first.ID, contract.Prompt{Text: "hello"}, 1)
+	if !r.h.TitleByPerson(models.SessionID(first.ID)) {
+		t.Fatal("expected TitleByPerson true before delete")
+	}
+	if status := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, first.ID), nil, nil); status != http.StatusOK {
+		t.Fatalf("delete = %d", status)
+	}
+	// Simulate another instance having cached stale facts before local recreation.
+	r.h.mu.Lock()
+	r.h.sessions[first.ID] = &facts{title: "Old Person Title", byPerson: true, ran: true, runs: 1}
+	r.h.mu.Unlock()
+
+	var second contract.SessionInfo
+	if status := r.do(http.MethodPost, contract.RouteSessions, contract.NewSession{ID: "reuse-me", Workspace: "ws-2"}, &second); status != http.StatusCreated {
+		t.Fatalf("second create = %d", status)
+	}
+	if second.Title != "" || r.h.TitleByPerson(models.SessionID(second.ID)) {
+		t.Fatalf("recreated session resurrected old state: info=%+v byPerson=%t", second, r.h.TitleByPerson(models.SessionID(second.ID)))
 	}
 }
 

@@ -40,28 +40,40 @@ func (h *Harness) storeTitle(id string) {
 func (h *Harness) storeTitlesLeft(ctx context.Context) error {
 	h.titleMu.Lock()
 	defer h.titleMu.Unlock()
+	var errs []error
+	for id, update := range h.pendingTitles() {
+		errs = append(errs, h.storeOneTitleLeft(ctx, id, update))
+	}
+	return errors.Join(errs...)
+}
+
+func (h *Harness) pendingTitles() map[string]map[string]string {
 	h.mu.Lock()
+	defer h.mu.Unlock()
 	left := map[string]map[string]string{}
 	for id, f := range h.sessions {
 		if update := f.pendingMetadata(); update != nil {
 			left[id] = update
 		}
 	}
-	h.mu.Unlock()
-	var errs []error
-	for id, update := range left {
-		// [WORKAROUND] a draining Runner refuses metadata writes; remove this once it can save pending titles during shutdown.
-		err := h.takeOver(ctx, id, func(rec *record.Record) {
-			for _, key := range slices.Sorted(maps.Keys(update)) {
-				rec.Set(key, update[key])
-			}
-		})
-		if err == nil {
-			h.stored(id, update)
+	return left
+}
+
+func (h *Harness) storeOneTitleLeft(ctx context.Context, id string, update map[string]string) error {
+	// [WORKAROUND] a draining Runner refuses metadata writes; remove this once it can save pending titles during shutdown.
+	err := h.takeOver(ctx, id, nil, func(rec *record.Record) {
+		for _, key := range slices.Sorted(maps.Keys(update)) {
+			rec.Set(key, update[key])
 		}
-		errs = append(errs, err)
+	})
+	if err == nil {
+		h.stored(id, update)
+		return nil
 	}
-	return errors.Join(errs...)
+	if errors.Is(err, errHolderAlive) || isNotFound(err) {
+		return nil
+	}
+	return err
 }
 
 // writeMetadata writes a title through the Runner, even if the watch was canceled.
@@ -105,16 +117,113 @@ func (h *Harness) rename(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.settle(r.Context(), id)
-	f, err := h.factsForMutation(r.Context(), id)
-	if err != nil {
+	if _, err := h.factsForMutation(r.Context(), id); err != nil {
 		writeError(w, err)
 		return
 	}
-	f.byPerson, f.reported = true, title
-	h.mu.Lock()
-	h.sessions[id] = &f
-	h.mu.Unlock()
-	h.storeTitle(id)
+	if err := h.applyPersonTitle(id, title); err != nil {
+		writeError(w, err)
+		return
+	}
 	h.hub.send(contract.NoticeSessions)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Harness) applyPersonTitle(id, title string) error {
+	h.titleMu.Lock()
+	defer h.titleMu.Unlock()
+	update := map[string]string{
+		contract.SessionTitle:   title,
+		contract.SessionTitleBy: contract.TitleByPerson,
+	}
+	if err := h.writeMetadata(id, update); err != nil {
+		return err
+	}
+	h.mu.Lock()
+	if f, ok := h.sessions[id]; ok {
+		f.byPerson, f.title, f.reported = true, title, ""
+	}
+	h.mu.Unlock()
+	return nil
+}
+
+func (f facts) pendingMetadata() map[string]string {
+	var update map[string]string
+	if f.reported != "" {
+		update = f.titleMetadata(f.reported)
+	}
+	if f.frozenMCPDirty {
+		if update == nil {
+			update = map[string]string{}
+		}
+		update[contract.SessionMCPTools] = marshalFrozenMCP(f.frozenMCP)
+	}
+	return update
+}
+
+// titleMetadata is the metadata that stores title: with who gave it, when
+// the person did.
+func (f facts) titleMetadata(title string) map[string]string {
+	update := map[string]string{contract.SessionTitle: title}
+	if f.byPerson {
+		update[contract.SessionTitleBy] = contract.TitleByPerson
+	}
+	return update
+}
+
+// remember caches the facts read from the store, keeping pending local state
+// only for the same Record generation.
+func (h *Harness) remember(id string, f facts) facts {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if old, ok := h.sessions[id]; ok && sameRecordGeneration(*old, f) {
+		f = mergeFacts(*old, f)
+	}
+	h.sessions[id] = &f
+	return f
+}
+
+func mergeFacts(old, next facts) facts {
+	if keepPendingTitle(old, next) {
+		next.reported = old.reported
+	}
+	next.byPerson = next.byPerson || old.byPerson
+	next.ran = next.ran || old.ran
+	if old.frozenMCPDirty || (old.mcpFrozen && !next.mcpInStore) {
+		next.frozenMCP = slices.Clone(old.frozenMCP)
+		next.mcpFrozen = old.mcpFrozen
+		next.mcpInStore = old.mcpInStore
+		next.frozenMCPDirty = old.frozenMCPDirty
+	}
+	return next
+}
+
+func keepPendingTitle(old, next facts) bool {
+	if old.reported == "" {
+		return false
+	}
+	if next.title == old.reported && (!old.byPerson || next.byPerson) {
+		return false
+	}
+	return !next.byPerson || next.title == old.title
+}
+
+func sameRecordGeneration(old, next facts) bool {
+	if !old.createdAt.IsZero() && !next.createdAt.IsZero() && !old.createdAt.Equal(next.createdAt) {
+		return false
+	}
+	return next.runs >= old.runs
+}
+
+// resetFacts replaces any cached state for a freshly created Record, ensuring
+// reusing a deleted Session ID never resurrects prior facts.
+func (h *Harness) resetFacts(id string, f facts) facts {
+	h.unsettle(id)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.lastEnded, id)
+	delete(h.stops, id)
+	delete(h.closed, id)
+	h.sessions[id] = &f
+	return f
 }

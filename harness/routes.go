@@ -12,6 +12,7 @@ import (
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
 )
 
 // maxBody is the largest request body the Daemon's routes read.
@@ -30,12 +31,13 @@ func (h *Harness) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { writeError(w, errNoRoute) })
 	runtime := h.recovering(h.api)
+	runtimeWithProfile := h.recovering(h.withSessionProfile(h.api))
 	mux.Handle("GET "+contract.RuntimeRouteHealth, runtime)
 	mux.Handle("GET "+contract.RuntimeRouteReady, runtime)
 	mux.Handle("DELETE "+contract.RuntimeRouteSession, h.whereItRuns(runtime))
 	mux.Handle("POST "+contract.RuntimeRouteAbort, h.whereItRuns(runtime))
-	mux.Handle("POST "+contract.RuntimeRouteCompact, h.whereItRuns(runtime))
-	mux.Handle("GET "+contract.RuntimeRouteContext, h.whereItRuns(runtime))
+	mux.Handle("POST "+contract.RuntimeRouteCompact, h.whereItRuns(runtimeWithProfile))
+	mux.Handle("GET "+contract.RuntimeRouteContext, h.whereItRuns(runtimeWithProfile))
 	mux.Handle("GET "+contract.RuntimeRouteStream, h.following(runtime))
 	mux.HandleFunc("GET "+contract.RouteStatus, h.status)
 	mux.HandleFunc("GET "+contract.RouteEvents, h.events)
@@ -72,6 +74,20 @@ func (h *Harness) Handler() http.Handler {
 	mux.HandleFunc("POST "+contract.RouteStopTask, h.stopTask)
 	mux.HandleFunc("POST "+contract.RouteShutdown, h.shutdownRequested)
 	return mux
+}
+
+// withSessionProfile ensures the Session's stored model/effort profile is
+// registered locally before serving runtime operations (/context, /compact)
+// on an idle Session that another Instance created or ran.
+func (h *Harness) withSessionProfile(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if id := r.PathValue("id"); id != "" {
+			if f, err := h.factsForMutation(r.Context(), id); err == nil && f.model != "" {
+				_, _ = h.ensureProfile(f.model, f.effort)
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // status answers GET RouteStatus.
@@ -178,6 +194,10 @@ func writeError(w http.ResponseWriter, err error) {
 		if body.Code == contract.CodeNoKey {
 			status = http.StatusBadRequest
 		}
+	}
+	if writer, ok := host.WriterOf(err); ok && writer != "" {
+		body.Writer = writer
+		w.Header().Set(httpapi.WriterHeader, writer)
 	}
 	if isNotFound(err) {
 		status, body.Code = http.StatusNotFound, string(models.CodeNotFound)

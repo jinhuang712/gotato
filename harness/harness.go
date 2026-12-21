@@ -146,16 +146,18 @@ type Harness struct {
 	models      Models
 	attachments AttachmentStore
 	started     time.Time
-	store    store.Store
-	profiles *profile.Registry
-	runner   *host.Runner
+	store       store.Store
+	profiles    *profile.Registry
+	runner      *host.Runner
 	// office hands the harness's notices to the Runner.
 	office *postoffice.Office
 	api    http.Handler
 	hub    *hub
 
-	ctx    context.Context
-	cancel context.CancelFunc
+	ctx          context.Context
+	cancel       context.CancelFunc
+	streamCtx    context.Context
+	streamCancel context.CancelFunc
 
 	mu       sync.Mutex
 	sessions map[string]*facts
@@ -238,6 +240,7 @@ func New(cfg Config) (*Harness, error) {
 	}
 	h.hub = newHub(cfg.Tasks)
 	h.ctx, h.cancel = context.WithCancel(context.Background())
+	h.streamCtx, h.streamCancel = context.WithCancel(h.ctx)
 	if err := h.watch(); err != nil {
 		h.cancel()
 		return nil, errors.Join(err, h.runner.Close(context.Background()))
@@ -410,6 +413,7 @@ func (h *Harness) Drain(ctx context.Context) error {
 	h.mu.Lock()
 	h.draining = true
 	h.mu.Unlock()
+	h.streamCancel()
 	h.hub.close()
 	return errors.Join(h.runner.Drain(ctx), h.waitRuns(ctx))
 }
@@ -418,6 +422,7 @@ func (h *Harness) Drain(ctx context.Context) error {
 // second Close returns what the first did.
 func (h *Harness) Close(ctx context.Context) error {
 	h.closeOnce.Do(func() {
+		h.streamCancel()
 		h.cancel()
 		h.hub.close()
 		<-h.watched

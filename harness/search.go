@@ -93,7 +93,7 @@ func (h *Harness) runSearch(ctx context.Context, q contract.SearchQuery) (contra
 	}
 	result := contract.SearchResult{Sessions: []contract.SessionFound{}}
 	for _, info := range infos {
-		session := h.infoOf(info, h.remember(info.ID, factsOf(info.Metadata, info.Runs)))
+		session := h.sessionInfo(ctx, info, h.remember(info.ID, factsOf(info.Metadata, info.Runs, info.CreatedAt)))
 		if found, ok := texts[info.ID].find(q, session.Title); ok {
 			found.Session = session
 			result.Sessions = append(result.Sessions, found)

@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/fsname"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -70,10 +71,18 @@ func (h *Harness) attach(ctx context.Context, id string, f facts, text string, f
 		if err != nil {
 			return "", err
 		}
-		file.Note = note
+		file.Note = sanitizeAttachmentNote(note)
 		out = append(out, file)
 	}
 	return contract.JoinAttachments(text, out), nil
+}
+
+// sanitizeAttachmentNote makes a custom AttachmentStore's description safe for
+// contract.JoinAttachments and SplitAttachments, which delimit notes with
+// parentheses on a single line.
+func sanitizeAttachmentNote(note string) string {
+	note = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ", "(", "[", ")", "]").Replace(note)
+	return strings.TrimSpace(note)
 }
 
 // sweepFiles asks the AttachmentStore to remove folders no Session uses.
@@ -99,7 +108,10 @@ func (s localAttachmentStore) Put(_ context.Context, folder string, data []byte)
 	if s.dir == "" {
 		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: this Daemon keeps no files")
 	}
-	dir := filepath.Join(s.dir, folder)
+	if folder == "" || folder == "." || folder == ".." {
+		return "", models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("harness: invalid attachment folder %q", folder))
+	}
+	dir := filepath.Join(s.dir, fsname.Encode(folder))
 	if err := os.MkdirAll(dir, keptDirMode); err != nil {
 		return "", fmt.Errorf("harness: keep a file of the message: %w", err)
 	}
@@ -142,8 +154,12 @@ func (s localAttachmentStore) Sweep(_ context.Context, active func() (map[string
 		// [DATA-LOSS] a list that is not whole would take a Session's files; the next deletion sweeps again.
 		return fmt.Errorf("list the sessions whose files are kept: %w", err)
 	}
+	encoded := make(map[string]bool, len(used))
+	for id := range used {
+		encoded[fsname.Encode(id)] = true
+	}
 	for _, folder := range folders {
-		if used[folder.Name()] {
+		if encoded[folder.Name()] {
 			continue
 		}
 		if err := os.RemoveAll(filepath.Join(s.dir, folder.Name())); err != nil {

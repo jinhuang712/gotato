@@ -3,9 +3,10 @@ package harness
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
-	"maps"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -16,8 +17,14 @@ import (
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
-// defaultForwardTimeout bounds non-streaming HTTP forwarding when ForwardConfig.Client is nil.
-const defaultForwardTimeout = 30 * time.Second
+const (
+	// defaultForwardTimeout bounds non-streaming HTTP forwarding when ForwardConfig.Client is nil.
+	defaultForwardTimeout = 30 * time.Second
+	// codeBodyTooLarge matches adapters/http for 413 responses.
+	codeBodyTooLarge = "body_too_large"
+	// codeForwardFailed matches adapters/http for 502 forwarding failures.
+	codeForwardFailed = "forward_failed"
+)
 
 // ForwardConfig configures HTTP forwarding to another live Instance's
 // advertised Address (from Liveness) when a request reaches an Instance that
@@ -74,13 +81,7 @@ func (h *Harness) forwardRemote(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	if h.canForward(writer.address) {
-		if h.forwardHTTP(w, r, writer.address, forwardRPC) {
-			if r.Method != http.MethodGet {
-				h.hub.send(contract.NoticeSessions)
-			}
-			return true
-		}
-		return false
+		return h.forwardRemoteHTTP(w, r, writer.address)
 	}
 	if needsWriterResponse(r) {
 		writeNotWriter(w, writer.address)
@@ -89,17 +90,37 @@ func (h *Harness) forwardRemote(w http.ResponseWriter, r *http.Request) bool {
 	return false
 }
 
+func (h *Harness) forwardRemoteHTTP(w http.ResponseWriter, r *http.Request, address string) bool {
+	resp, handled := h.dialForwardHTTP(w, r, address, forwardRPC)
+	if handled {
+		if resp != nil {
+			defer func() { _ = resp.Body.Close() }()
+			relayResponse(w, resp)
+			if r.Method != http.MethodGet {
+				h.hub.send(contract.NoticeSessions)
+			}
+		}
+		return true
+	}
+	// [DATA-LOSS] a refused TCP dial never proves a live remote Claim is abandoned.
+	if isRemoteMutation(r) {
+		writeNotWriter(w, address)
+		return true
+	}
+	return false
+}
+
+// isRemoteMutation reports whether r mutates a Session and must not fall back
+// locally when another live Instance holds the Session.
+func isRemoteMutation(r *http.Request) bool {
+	return r.Method != http.MethodGet && !strings.HasSuffix(r.URL.Path, "/fork")
+}
+
 // needsWriterResponse reports whether a Harness-owned mutating route must
 // answer 409 not_writer directly when another live Instance holds the Session
 // and HTTP forwarding is disabled or disallowed.
 func needsWriterResponse(r *http.Request) bool {
-	if r.Method == http.MethodGet {
-		return false
-	}
-	if !strings.HasPrefix(r.URL.Path, "/daemon/v1/") {
-		return false
-	}
-	return !strings.HasSuffix(r.URL.Path, "/fork")
+	return isRemoteMutation(r) && strings.HasPrefix(r.URL.Path, "/daemon/v1/")
 }
 
 // writeNotWriter writes a 409 not_writer response matching adapters/http headers.
@@ -140,44 +161,108 @@ func (h *Harness) forwardHTTPClient(mode forwardMode) *http.Client {
 	return &base
 }
 
-// forwardHTTP forwards r to address over HTTP and relays its response. It
-// returns false with r.Body restored when the peer refused the TCP connection.
-func (h *Harness) forwardHTTP(w http.ResponseWriter, r *http.Request, address string, mode forwardMode) bool {
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxMessageBody))
-	if err != nil {
-		writeError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: the request body is wrong: "+err.Error()))
-		return true
+// dialForwardHTTP forwards r to address over HTTP and returns the response to
+// relay. It returns (nil, false) with r.Body restored when the peer refused
+// the TCP connection, or (nil, true) when it already wrote an error answer.
+func (h *Harness) dialForwardHTTP(w http.ResponseWriter, r *http.Request, address string, mode forwardMode) (*http.Response, bool) {
+	body, ok := readForwardBody(w, r)
+	if !ok {
+		return nil, true
 	}
 	target := strings.TrimRight(address, "/") + r.URL.RequestURI()
 	req, err := http.NewRequestWithContext(r.Context(), r.Method, target, bytes.NewReader(body))
 	if err != nil {
 		writeError(w, fmt.Errorf("harness: forward the request: %w", err))
-		return true
+		return nil, true
 	}
-	req.Header = r.Header.Clone()
+	copyEndToEnd(req.Header, r.Header)
+	req.Header.Del("Content-Length")
 	req.Header.Set(httpapi.ForwardedHeader, "true")
 	resp, err := h.forwardHTTPClient(mode).Do(req)
 	if isGone(err) {
 		r.Body = io.NopCloser(bytes.NewReader(body))
-		return false
+		return nil, false
 	}
 	if err != nil {
 		// [FAILURE-CLASS] the writer may have acted on the request, so answer 502 without not_run.
-		writeJSON(w, http.StatusBadGateway, errorBody{
-			Code:    string(host.CodeNotWriter),
-			Message: peerSilent,
-		})
-		return true
+		writeForwardFailed(w, err)
+		return nil, true
 	}
-	defer func() { _ = resp.Body.Close() }()
-	relayResponse(w, resp)
-	return true
+	if resp.StatusCode >= http.StatusMultipleChoices && resp.StatusCode < http.StatusBadRequest {
+		_ = resp.Body.Close()
+		writeForwardFailed(w, fmt.Errorf("peer %s answered redirect %d", address, resp.StatusCode))
+		return nil, true
+	}
+	return resp, true
 }
 
-// relayResponse copies status, headers (excluding Connection), and body/SSE frames.
+func bodyLimitFor(r *http.Request) int64 {
+	if r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/prompt") || strings.HasSuffix(r.URL.Path, "/messages")) {
+		return maxMessageBody
+	}
+	return maxBody
+}
+
+func readForwardBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	if r.Body == nil || r.Method == http.MethodGet || r.Method == http.MethodHead {
+		return nil, true
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, bodyLimitFor(r)))
+	if err != nil {
+		if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
+			writeJSON(w, http.StatusRequestEntityTooLarge, errorBody{
+				Code:    codeBodyTooLarge,
+				Message: "harness: request body too large",
+			})
+			return nil, false
+		}
+		writeError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: the request body is wrong: "+err.Error()))
+		return nil, false
+	}
+	return body, true
+}
+
+func writeForwardFailed(w http.ResponseWriter, err error) {
+	log.Printf("harness: 502 forward_failed: %v", err)
+	writeJSON(w, http.StatusBadGateway, errorBody{
+		Code:    codeForwardFailed,
+		Message: peerSilent,
+	})
+}
+
+func hopByHopHeaders(src http.Header) map[string]bool {
+	skip := map[string]bool{
+		"Connection": true, "Proxy-Connection": true, "Keep-Alive": true,
+		"Proxy-Authenticate": true, "Proxy-Authorization": true,
+		"Te": true, "Trailer": true, "Transfer-Encoding": true, "Upgrade": true,
+	}
+	for _, value := range src.Values("Connection") {
+		for token := range strings.SplitSeq(value, ",") {
+			if name := strings.TrimSpace(token); name != "" {
+				skip[http.CanonicalHeaderKey(name)] = true
+			}
+		}
+	}
+	return skip
+}
+
+// copyEndToEnd adds end-to-end headers from src to dst, skipping hop-by-hop
+// headers and any headers named in Connection (RFC 9110, section 7.6.1).
+func copyEndToEnd(dst, src http.Header) {
+	skip := hopByHopHeaders(src)
+	for name, values := range src {
+		if skip[http.CanonicalHeaderKey(name)] {
+			continue
+		}
+		for _, value := range values {
+			dst.Add(name, value)
+		}
+	}
+}
+
+// relayResponse copies end-to-end headers, status, and body/SSE frames.
 func relayResponse(w http.ResponseWriter, resp *http.Response) {
-	maps.Copy(w.Header(), resp.Header)
-	w.Header().Del("Connection")
+	copyEndToEnd(w.Header(), resp.Header)
 	w.WriteHeader(resp.StatusCode)
 	if strings.HasPrefix(resp.Header.Get("Content-Type"), eventStream) {
 		passFrames(w, resp.Body)
@@ -218,4 +303,92 @@ func (h *Harness) watchRemoteStream(ctx context.Context, id, source string, move
 			}
 		}
 	}
+}
+
+type streamTarget struct {
+	id, socket, remote string
+	move               context.CancelFunc
+}
+
+type streamOrigin uint8
+
+const (
+	streamLocal streamOrigin = iota
+	streamForwarded
+)
+
+// following serves a Session's stream from the Instance that runs it, since
+// only that one has a reply as it is written. When the Session moves or the
+// proxy drains, the stream ends with a reconnect frame.
+func (h *Harness) following(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !h.shouldFollowStream(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		ctx, move := context.WithCancel(r.Context())
+		defer move()
+		defer context.AfterFunc(h.streamCtx, move)()
+		target := h.resolveStreamTarget(ctx, r, move)
+		origin := h.serveFollowedStream(w, r.WithContext(ctx), target, next)
+		h.writeStreamEndAdvice(w, r, ctx, origin)
+	})
+}
+
+func (h *Harness) shouldFollowStream(r *http.Request) bool {
+	return (h.cfg.Peers != nil || h.canForwardAny()) && !isForwarded(r) && h.streamCtx.Err() == nil
+}
+
+func (h *Harness) resolveStreamTarget(ctx context.Context, r *http.Request, move context.CancelFunc) streamTarget {
+	id := r.PathValue("id")
+	socket := h.elsewhere(r)
+	remote := ""
+	if socket == "" {
+		remote = h.remoteWriterAddress(ctx, id)
+	}
+	return streamTarget{id: id, socket: socket, remote: remote, move: move}
+}
+
+func (h *Harness) writeStreamEndAdvice(w http.ResponseWriter, r *http.Request, ctx context.Context, origin streamOrigin) {
+	if !strings.HasPrefix(w.Header().Get("Content-Type"), eventStream) {
+		return
+	}
+	if h.streamCtx.Err() != nil {
+		if origin == streamForwarded {
+			_, _ = fmt.Fprint(w, "event: reconnect\ndata: {\"why\":\"draining\"}\n\n")
+		}
+		return
+	}
+	if ctx.Err() != nil && r.Context().Err() == nil {
+		_, _ = fmt.Fprintf(w, "event: reconnect\ndata: {\"why\":%q}\n\n", contract.WhyMoved)
+	}
+}
+
+func (h *Harness) serveFollowedStream(w http.ResponseWriter, r *http.Request, target streamTarget, next http.Handler) streamOrigin {
+	if target.socket != "" && h.servePeerStream(w, r, target) {
+		return streamForwarded
+	}
+	if target.remote != "" && h.serveRemoteStream(w, r, target) {
+		return streamForwarded
+	}
+	defer h.registerPeerStream(target.id, "", target.move)()
+	if h.canForwardAny() {
+		go h.watchRemoteStream(r.Context(), target.id, "", target.move)
+	}
+	next.ServeHTTP(w, r)
+	return streamLocal
+}
+
+func (h *Harness) serveRemoteStream(w http.ResponseWriter, r *http.Request, target streamTarget) bool {
+	resp, handled := h.dialForwardHTTP(w, r, target.remote, forwardStream)
+	if !handled {
+		return false
+	}
+	if resp != nil {
+		defer func() { _ = resp.Body.Close() }()
+		defer h.registerPeerStream(target.id, "", target.move)()
+		go h.watchRemoteStream(r.Context(), target.id, target.remote, target.move)
+		relayResponse(w, resp)
+	}
+	return true
 }

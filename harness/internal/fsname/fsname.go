@@ -1,0 +1,45 @@
+// Package fsname maps arbitrary Session IDs to injective, case- and
+// Unicode-safe directory names within POSIX filename limits.
+package fsname
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"strings"
+)
+
+// MaxEncodedBytes caps encoded directory names well below POSIX NAME_MAX (255).
+const MaxEncodedBytes = 200
+
+// Encode maps id injectively to a single directory name safe on
+// case-insensitive and Unicode-normalizing filesystems. Lowercase ASCII
+// [a-z0-9._-] stays verbatim; uppercase ASCII becomes "!" + lowercase; all
+// other bytes become "%XX". Overlong names are capped with a "~" + SHA-256
+// suffix ("~" is percent-encoded in short names, so capped names never collide
+// with uncapped ones).
+func Encode(id string) string {
+	var b strings.Builder
+	for _, c := range []byte(id) {
+		appendEncoded(&b, c)
+	}
+	encoded := b.String()
+	if len(encoded) <= MaxEncodedBytes {
+		return encoded
+	}
+	sum := sha256.Sum256([]byte(id))
+	return encoded[:160] + "~" + hex.EncodeToString(sum[:16])
+}
+
+func appendEncoded(b *strings.Builder, c byte) {
+	if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-' {
+		b.WriteByte(c)
+		return
+	}
+	if c >= 'A' && c <= 'Z' {
+		b.WriteByte('!')
+		b.WriteByte(c + ('a' - 'A'))
+		return
+	}
+	fmt.Fprintf(b, "%%%02X", c)
+}

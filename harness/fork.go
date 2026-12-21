@@ -41,7 +41,7 @@ func (h *Harness) fork(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	f := h.remember(info.ID, factsOf(info.Metadata, info.Runs))
+	f := h.resetFacts(info.ID, factsOf(info.Metadata, info.Runs, info.CreatedAt))
 	h.hub.send(contract.NoticeSessions)
 	writeJSON(w, http.StatusCreated, h.infoOf(info, f))
 }

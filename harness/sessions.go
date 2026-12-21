@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
@@ -54,6 +54,10 @@ type facts struct {
 	frozenMCPDirty bool
 	// meta holds caller-supplied metadata keys outside runtime and harness keys.
 	meta map[string]string
+	// createdAt and runs identify the Record generation to avoid merging cached
+	// facts across a deleted and recreated Session with the same ID.
+	createdAt time.Time
+	runs      int
 }
 
 // filesOf is the folder of the kept files of the Session id.
@@ -62,13 +66,14 @@ func (f facts) filesOf(id string) string { return orDefault(f.files, id) }
 // shownTitle is the title the list shows.
 func (f facts) shownTitle() string { return orDefault(f.reported, f.title) }
 
-// factsOf reads the facts of a Session from its metadata and the number of
-// its Runs.
-func factsOf(metadata map[string]string, runs int) facts {
+// factsOf reads the facts of a Session from its metadata, run count, and creation time.
+func factsOf(metadata map[string]string, runs int, createdAt time.Time) facts {
 	model, effort := parseProfile(metadata[agentKey])
 	frozen, hasFrozen := parseFrozenMCP(metadata[contract.SessionMCPTools])
 	return facts{
 		ran:        runs > 0,
+		runs:       runs,
+		createdAt:  createdAt,
 		workspace:  metadata[contract.SessionWorkspace],
 		title:      metadata[contract.SessionTitle],
 		parent:     metadata[contract.SessionParent],
@@ -95,16 +100,6 @@ func isHarnessKey(key string) bool {
 	return false
 }
 
-// isInternalHarnessKey reports whether key is internal state callers may not
-// set directly on creation.
-func isInternalHarnessKey(key string) bool {
-	switch key {
-	case contract.SessionTitleBy, contract.SessionVersions, contract.SessionForked, contract.SessionFiles, contract.SessionMCPTools:
-		return true
-	}
-	return false
-}
-
 // callerMetadata returns the non-reserved, non-harness metadata entries, or
 // nil when none exist.
 func callerMetadata(metadata map[string]string) map[string]string {
@@ -119,52 +114,6 @@ func callerMetadata(metadata map[string]string) map[string]string {
 		out[k] = v
 	}
 	return out
-}
-
-func (f facts) pendingMetadata() map[string]string {
-	var update map[string]string
-	if f.reported != "" {
-		update = f.titleMetadata(f.reported)
-	}
-	if f.frozenMCPDirty {
-		if update == nil {
-			update = map[string]string{}
-		}
-		update[contract.SessionMCPTools] = marshalFrozenMCP(f.frozenMCP)
-	}
-	return update
-}
-
-// titleMetadata is the metadata that stores title: with who gave it, when
-// the person did.
-func (f facts) titleMetadata(title string) map[string]string {
-	update := map[string]string{contract.SessionTitle: title}
-	if f.byPerson {
-		update[contract.SessionTitleBy] = contract.TitleByPerson
-	}
-	return update
-}
-
-// remember caches the facts read from the store, keeping a pending local title
-// unless the store already holds a newer person-authored or matching title.
-func (h *Harness) remember(id string, f facts) facts {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if old, ok := h.sessions[id]; ok {
-		if old.reported != "" && f.title != old.reported && (!f.byPerson || f.title == old.title) {
-			f.reported = old.reported
-		}
-		f.byPerson = f.byPerson || old.byPerson
-		f.ran = f.ran || old.ran
-		if old.frozenMCPDirty || (old.mcpFrozen && !f.mcpInStore) {
-			f.frozenMCP = slices.Clone(old.frozenMCP)
-			f.mcpFrozen = old.mcpFrozen
-			f.mcpInStore = old.mcpInStore
-			f.frozenMCPDirty = old.frozenMCPDirty
-		}
-	}
-	h.sessions[id] = &f
-	return f
 }
 
 // cached returns a copy of the facts the cache holds of a Session.
@@ -204,7 +153,16 @@ func (h *Harness) refreshFacts(ctx context.Context, id string) (facts, error) {
 	if err != nil {
 		return facts{}, fmt.Errorf("harness: read session %s: %w", id, err)
 	}
-	return h.remember(id, factsOf(doc.Metadata, len(doc.Runs))), nil
+	return h.remember(id, factsOf(doc.Metadata, len(doc.Runs), doc.CreatedAt)), nil
+}
+
+// sessionInfo builds SessionInfo including remote-writer Running status.
+func (h *Harness) sessionInfo(ctx context.Context, info record.Info, f facts) contract.SessionInfo {
+	item := h.infoOf(info, f)
+	if !item.Running && h.multiInstance() && info.Runs > 0 && info.LastRun == nil {
+		_, item.Running = h.activeWriter(ctx, info.ID)
+	}
+	return item
 }
 
 // infoOf is the list entry of a Session.
@@ -259,12 +217,8 @@ func (h *Harness) listSessions(w http.ResponseWriter, r *http.Request) {
 		Next:     page.Next,
 	}
 	for _, info := range page.Infos {
-		f := h.remember(info.ID, factsOf(info.Metadata, info.Runs))
-		item := h.infoOf(info, f)
-		if !item.Running && h.multiInstance() && info.Runs > 0 && info.LastRun == nil {
-			_, item.Running = h.activeWriter(r.Context(), info.ID)
-		}
-		list.Sessions = append(list.Sessions, item)
+		f := h.remember(info.ID, factsOf(info.Metadata, info.Runs, info.CreatedAt))
+		list.Sessions = append(list.Sessions, h.sessionInfo(r.Context(), info, f))
 	}
 	writeJSON(w, http.StatusOK, list)
 }
@@ -292,7 +246,7 @@ func (h *Harness) filesInUse(ctx context.Context) (map[string]bool, error) {
 			return nil, err
 		}
 		for _, info := range page.Infos {
-			used[factsOf(info.Metadata, info.Runs).filesOf(info.ID)] = true
+			used[factsOf(info.Metadata, info.Runs, info.CreatedAt).filesOf(info.ID)] = true
 		}
 		if page.Next == "" {
 			return used, nil
@@ -357,7 +311,7 @@ func (h *Harness) createSession(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	f := h.remember(info.ID, factsOf(info.Metadata, info.Runs))
+	f := h.resetFacts(info.ID, factsOf(info.Metadata, info.Runs, info.CreatedAt))
 	h.hub.send(contract.NoticeSessions)
 	writeJSON(w, http.StatusCreated, h.infoOf(info, f))
 }
@@ -379,7 +333,7 @@ func (h *Harness) initialAgent(model, effort string) (string, error) {
 func createMetadata(request contract.NewSession, workspace string) (map[string]string, error) {
 	metadata := map[string]string{}
 	for k, v := range request.Metadata {
-		if isInternalHarnessKey(k) {
+		if isHarnessKey(k) {
 			return nil, models.ErrorOf(models.CodeInvalidArgument, "harness: metadata key "+k+" is reserved")
 		}
 		metadata[k] = v

@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/jinhuang712/gotato/harness/internal/fsname"
 )
 
 // isSavedOutputName reports whether name is a saved bash output file written
@@ -111,22 +113,37 @@ func (s *Sandbox) Sweep(existing func() (keep, active map[string]bool, err error
 }
 
 func (s *Sandbox) sweepEntries(entries []fs.DirEntry, keep, running map[string]bool, maxAge time.Duration) error {
-	tasks := s.runningTaskSessions()
+	tasks := encodeFolderSet(s.runningTaskSessions())
+	runningEncoded := encodeFolderSet(running)
+	keepEncoded := encodeFolderSet(keep)
 	now := s.currentTime()
 	var errs []error
 	for _, entry := range entries {
 		name := entry.Name()
-		if !entry.IsDir() || tasks[name] || running[name] {
+		if !entry.IsDir() || tasks[name] || runningEncoded[name] {
 			continue
 		}
 		dir := filepath.Join(s.cfg.ScratchDir, name)
-		if shouldSweepScratch(dir, name, keep, maxAge, now) {
+		if shouldSweepScratch(dir, name, keepEncoded, maxAge, now) {
 			if rmErr := os.RemoveAll(dir); rmErr != nil {
 				errs = append(errs, fmt.Errorf("sandbox: remove scratchpad %s: %w", name, rmErr))
 			}
 		}
 	}
 	return errors.Join(errs...)
+}
+
+func encodeFolderSet(ids map[string]bool) map[string]bool {
+	if ids == nil {
+		return nil
+	}
+	out := make(map[string]bool, len(ids))
+	for id, ok := range ids {
+		if ok {
+			out[fsname.Encode(id)] = true
+		}
+	}
+	return out
 }
 
 func shouldSweepScratch(dir, name string, keep map[string]bool, maxAge time.Duration, now time.Time) bool {

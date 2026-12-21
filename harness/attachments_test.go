@@ -234,3 +234,39 @@ func TestCustomAttachmentStore(t *testing.T) {
 		t.Errorf("active scan called %d times, want 0 when adapter skips scan", blobs.activeCalls)
 	}
 }
+
+// Mixed-case custom Session IDs map to distinct local attachment folders so
+// deleting one never removes the other's files on case-insensitive disks, and
+// custom Describe notes containing parentheses or newlines round-trip cleanly.
+func TestAttachmentFolderEncodingAndNoteSanitization(t *testing.T) {
+	dir := t.TempDir()
+	st := localAttachmentStore{dir: dir}
+	ctx := t.Context()
+	pUpper, err := st.Put(ctx, "Project", pasted("upper"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pLower, err := st.Put(ctx, "project", pasted("lower"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Dir(pUpper) == filepath.Dir(pLower) {
+		t.Fatalf("Project and project shared attachment dir: %s", filepath.Dir(pUpper))
+	}
+	if err := st.Sweep(ctx, func() (map[string]bool, error) { return map[string]bool{"project": true}, nil }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(pUpper); !os.IsNotExist(err) {
+		t.Errorf("expected Project attachment removed, got %v", err)
+	}
+	if _, err := os.Stat(pLower); err != nil {
+		t.Errorf("deleting Project removed project attachment: %v", err)
+	}
+
+	note := sanitizeAttachmentNote("PDF (2 pages)\nsecond line")
+	joined := contract.JoinAttachments("look [File #1]", []contract.Attachment{{Label: "File #1", Path: "s3://b/doc.pdf", Note: note}})
+	text, files := contract.SplitAttachments(joined)
+	if text != "look [File #1]" || len(files) != 1 || files[0].Path != "s3://b/doc.pdf" || files[0].Note != "PDF [2 pages] second line" {
+		t.Fatalf("round-trip failed: text=%q files=%+v", text, files)
+	}
+}

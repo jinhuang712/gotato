@@ -385,3 +385,50 @@ func TestSweepRemovesOrphanAndStaleScratchpads(t *testing.T) {
 		}
 	}
 }
+
+// Mixed-case custom Session IDs get distinct Scratchpad directories so Forget
+// and Sweep for one never remove the other's files on case-insensitive disks.
+func TestMixedCaseSessionScratchpadsAreIsolated(t *testing.T) {
+	s, _ := newTestSandbox(t)
+	upperDir, err := s.MakeScratchpad("Project")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lowerDir, err := s.MakeScratchpad("project")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if upperDir == lowerDir {
+		t.Fatalf("Project and project shared scratchpad dir: %s", upperDir)
+	}
+	writeFile(t, filepath.Join(upperDir, "u.txt"), "upper")
+	writeFile(t, filepath.Join(lowerDir, "l.txt"), "lower")
+
+	if err := s.Forget("Project"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(upperDir); !os.IsNotExist(err) {
+		t.Errorf("expected Project scratchpad removed: %v", err)
+	}
+	if got := readFile(t, filepath.Join(lowerDir, "l.txt")); got != "lower" {
+		t.Errorf("Forget(Project) damaged project scratchpad: %q", got)
+	}
+
+	// Sweep keeps mixed-case active/kept sessions by encoded name.
+	upperAgain, err := s.MakeScratchpad("Project")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(upperAgain, "u.txt"), "upper2")
+	if err := s.Sweep(func() (map[string]bool, map[string]bool, error) {
+		return map[string]bool{"Project": true}, nil, nil
+	}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(upperAgain); err != nil {
+		t.Errorf("expected kept Project scratchpad to survive Sweep: %v", err)
+	}
+	if _, err := os.Stat(lowerDir); !os.IsNotExist(err) {
+		t.Errorf("expected orphan project scratchpad removed by Sweep: %v", err)
+	}
+}

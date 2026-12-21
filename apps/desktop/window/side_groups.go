@@ -71,8 +71,8 @@ const (
 )
 
 // sideItem is one line of the sidebar's list: a conversation, the header of
-// a group, or the line of the hidden ones. It holds only values that can be
-// compared, so that the list keeps the rows whose line did not change.
+// a group, or the line of the hidden ones. Placed rows keep only the
+// conversation ID so that the list keeps the rows whose line did not change.
 type sideItem struct {
 	kind itemKind
 	key  string

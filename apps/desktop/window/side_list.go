@@ -1,6 +1,7 @@
 package window
 
 import (
+	"maps"
 	"slices"
 	"time"
 
@@ -20,7 +21,7 @@ func (a *App) conversations() {
 	tick := ui.NewSignal(0)
 	a.followClock(tick)
 	a.unfoldOpen()
-	items := ui.NewMemoFunc(func() []sideItem { return placed(a.sideLines(tick)) }, slices.Equal[[]sideItem])
+	items := ui.NewMemoFunc(func() []sideItem { return placed(a.sideLines(tick)) }, sameSideItems)
 	c := ui.Current()
 	list := ui.List(items, func(it sideItem) string { return it.key }, func(it sideItem, _ ui.ListRow) {
 		a.sideRow(it, tick)
@@ -55,6 +56,49 @@ func placed(items []sideItem) []sideItem {
 		}
 	}
 	return items
+}
+
+func sameSideItems(a, b []sideItem) bool {
+	return slices.EqualFunc(a, b, sameSideItem)
+}
+
+type sideItemSnapshot struct {
+	kind             itemKind
+	key, sub         string
+	pinned           bool
+	path, name, near string
+	space            string
+	folded           bool
+	tally            stateTally
+	day              string
+	count            int
+	first            bool
+	id, title, ws    string
+	parent, model    string
+	effort           string
+	created, updated time.Time
+	messages         int
+	running          bool
+	last             *contract.LastRun
+}
+
+func sameSideItem(a, b sideItem) bool {
+	if !maps.Equal(a.row.Metadata, b.row.Metadata) {
+		return false
+	}
+	return sideItemOf(a) == sideItemOf(b)
+}
+
+func sideItemOf(it sideItem) sideItemSnapshot {
+	return sideItemSnapshot{
+		kind: it.kind, key: it.key, sub: it.sub, pinned: it.pinned,
+		path: it.path, name: it.name, near: it.near, space: it.space,
+		folded: it.folded, tally: it.tally, day: it.day, count: it.count, first: it.first,
+		id: it.row.ID, title: it.row.Title, ws: it.row.Workspace,
+		parent: it.row.Parent, model: it.row.Model, effort: it.row.Effort,
+		created: it.row.CreatedAt, updated: it.row.UpdatedAt,
+		messages: it.row.Messages, running: it.row.Running, last: it.row.Last,
+	}
 }
 
 // sideLines is the lines of the list as the view and the clock say. A binding

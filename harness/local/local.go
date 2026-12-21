@@ -112,8 +112,8 @@ func New(cfg Config) (*Local, error) {
 		Workspaces:       named,
 		ResolveWorkspace: localWorkspace,
 		MCP:              l.mcp,
-		Forget:       l.forget,
-		SweepScratch: l.sandbox.Sweep,
+		Forget:           l.forget,
+		SweepScratch:     l.sandbox.Sweep,
 	})
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("local: start the harness: %w", err), l.mcp.Close(), l.sandbox.Close(), l.removeTemp())
