@@ -48,6 +48,8 @@ const (
 	SessionHumanStopped = "human_stopped"
 	// SessionNoSubagents disables spawn and send tools and removes them from the system instruction.
 	SessionNoSubagents = "no_subagents"
+	// SessionSpawnOutput records the output suppression mode of a spawned Session (e.g. "none").
+	SessionSpawnOutput = "spawn_output"
 )
 
 // Spawn modes.
@@ -62,6 +64,9 @@ const (
 	SpawnContextFresh = "fresh"
 	SpawnContextFork  = "fork"
 )
+
+// SpawnOutputNone suppresses the spawned Session's reply body so only completion status is reported.
+const SpawnOutputNone = "none"
 
 // Send delivery modes.
 const (
@@ -87,6 +92,7 @@ type SpawnArgs struct {
 	Cron      string `json:"cron,omitempty" description:"Optional 5-field cron expression in local time (e.g. '0 9 * * *'); mutually exclusive with after and every"`
 	Effort    string `json:"effort,omitempty" description:"Optional reasoning effort override supported by the model"`
 	Workspace string `json:"workspace,omitempty" description:"Optional workspace directory override; defaults to the caller's workspace"`
+	Output    string `json:"output,omitempty" description:"Optional reply constraint: omit for one concise final reply; pass 'none' to suppress the reply body and report completion status only; or specify a required output format (e.g. 'JSON: {path, line}' or 'one line: PASS|FAIL')"`
 }
 
 // SendArgs are the arguments of ToolSend.

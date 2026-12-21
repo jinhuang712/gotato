@@ -134,6 +134,7 @@ func forkMetadata(f facts, id, workspace, title string) map[string]string {
 	metadata[contract.SessionSpawnMode] = ""
 	metadata[contract.SessionSpawnDepth] = ""
 	metadata[contract.SessionSpawnCall] = ""
+	metadata[contract.SessionSpawnOutput] = ""
 	metadata[contract.SessionNotified] = ""
 	metadata[contract.SessionHumanStopped] = ""
 	return metadata

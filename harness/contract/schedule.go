@@ -31,6 +31,7 @@ type ScheduleInfo struct {
 	Workspace     string    `json:"workspace,omitempty"`
 	Model         string    `json:"model,omitempty"`
 	Effort        string    `json:"effort,omitempty"`
+	Output        string    `json:"output,omitempty"`
 	CreatedAt     time.Time `json:"created_at"`
 	NextRunAt     time.Time `json:"next_run_at,omitzero"`
 	LastRunAt     time.Time `json:"last_run_at,omitzero"`

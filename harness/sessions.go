@@ -69,6 +69,7 @@ type facts struct {
 	spawnMode    string
 	spawnDepth   int
 	spawnCall    string
+	spawnOutput  string
 	notified     bool
 	humanStopped bool
 	noSubagents  bool
@@ -126,6 +127,7 @@ func buildFacts(metadata map[string]string, runs int, createdAt time.Time, hasEn
 		spawnMode:    metadata[contract.SessionSpawnMode],
 		spawnDepth:   depth,
 		spawnCall:    metadata[contract.SessionSpawnCall],
+		spawnOutput:  metadata[contract.SessionSpawnOutput],
 		notified:     metadata[contract.SessionNotified] == "true",
 		humanStopped: metadata[contract.SessionHumanStopped] == "true",
 		noSubagents:  metadata[contract.SessionNoSubagents] == "true",
@@ -139,8 +141,8 @@ func isHarnessKey(key string) bool {
 	case contract.SessionTitle, contract.SessionTitleBy, contract.SessionWorkspace, contract.SessionParent,
 		contract.SessionVersions, contract.SessionForked, contract.SessionFiles, contract.SessionMCPTools,
 		contract.SessionCollabGroup, contract.SessionSpawnMode, contract.SessionSpawnDepth,
-		contract.SessionSpawnCall, contract.SessionNotified, contract.SessionHumanStopped,
-		contract.SessionNoSubagents:
+		contract.SessionSpawnCall, contract.SessionSpawnOutput, contract.SessionNotified,
+		contract.SessionHumanStopped, contract.SessionNoSubagents:
 		return true
 	}
 	return false

@@ -23,6 +23,7 @@ func (h *Harness) scheduleSpawn(req spawnLaunch) (models.ToolResult, error) {
 		Workspace:     req.workspace,
 		Model:         req.model,
 		Effort:        req.effort,
+		Output:        req.plan.output,
 		NextRunAt:     req.plan.nextRun,
 	}
 	info, err := h.orch.sched.add(&scheduleEntry{
@@ -57,7 +58,10 @@ func (h *Harness) runScheduled(entry scheduleEntry) {
 		h.orch.sched.recordOutcome(entry.ID, "", "failed")
 		return
 	}
-	promptText := buildSpawnPrompt(req.plan.ctxMode, req.plan.mode, req.callerID, req.plan.prompt)
+	promptText := buildSpawnPrompt(spawnPromptSpec{
+		ctxMode: req.plan.ctxMode, mode: req.plan.mode, callerID: req.callerID,
+		output: req.plan.output, prompt: req.plan.prompt,
+	})
 	handle, err := h.startRunHandle(h.ctx, child.ID, contract.Prompt{Text: promptText, Model: req.model, Effort: req.effort}, nil)
 	if err != nil {
 		if isHelperMode(entry.Mode) {
@@ -89,6 +93,7 @@ func (h *Harness) scheduledLaunch(entry scheduleEntry) spawnLaunch {
 			prompt:  contract.FormatScheduledPrompt(entry.ID, entry.Expr, entry.Prompt),
 			mode:    entry.Mode,
 			ctxMode: ctxMode,
+			output:  entry.Output,
 		},
 	}
 }

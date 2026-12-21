@@ -24,7 +24,7 @@ const coreToolsList = `- read: read a file, with offset and limit for a large on
 - call_tool: invoke an MCP tool by qualified name (server.tool) with JSON arguments`
 
 // subagentToolsList holds the harness's multi-agent orchestration tools.
-const subagentToolsList = `- spawn: start a lightweight parallel session (inline wait by default, or background notify, independent detach, delayed after, or recurring every/cron) to read docs, locate code, pull logs, run external CLIs, or work in parallel without bloating this context
+const subagentToolsList = `- spawn: start a lightweight parallel session (inline wait by default, or background notify, independent detach, delayed after, or recurring every/cron; optional output format or "none" for completion-only) to read docs, locate code, pull logs, run external CLIs, or work in parallel without bloating this context
 - send: send a message to another session in the same collaboration group (steer, interrupt, or queue; notify_only or must_respond)`
 
 // toolsSection names the harness's tools.
@@ -33,9 +33,8 @@ const toolsSection = "<tools>\n" + coreToolsList + "\n" + subagentToolsList + "\
 // toolsSectionWithoutSubagents names the harness's tools when subagents are disabled.
 const toolsSectionWithoutSubagents = "<tools>\n" + coreToolsList + "\n</tools>"
 
-// rulesSection holds the harness's own rules.
-const rulesSection = `<rules>
-- Read a file before you change it, and change only what the task needs.
+// coreRulesList holds the harness's always-on rules.
+const coreRulesList = `- Read a file before you change it, and change only what the task needs.
 - Use edit to change a file that exists, and write for a new file.
 - Nobody approves a tool call before it runs. The person watches and can stop you, so say what you are about to do when it is risky, and never destroy work the task did not ask you to destroy.
 - On a task of several steps, call update_session once at the start with a title and the steps, and update it alongside your other tool calls when a step changes state. Never spend a turn on update_session alone; when all work and verification are done, reply directly without a final update_session call. Skip it for a question you can answer at once.
@@ -44,8 +43,16 @@ const rulesSection = `<rules>
 - Keep temporary files in your Scratchpad. Use $GOTATO_SCRATCHPAD/script.py in shell commands and as a path for read, write or edit, with no leading slash. It goes away with the conversation.
 - User configuration lives in ~/.config/gotato/: models.json configures providers (providers.<id> with name, wire: anthropic-messages|openai-responses|openai-chat-completions|google-gemini, endpoint, key, env, models) and default/show/soft_ceiling_tokens; mcp.json configures MCP servers under mcpServers (command/args/env or url/headers, disabled, disabledTools). API keys belong in ~/.config/gotato/env or Settings — never ask the person to paste a key in the conversation.
 - After a change, prove it: run the test or the command that shows it works.
-- Answer in the person's language, briefly, and give file paths where they help.
-</rules>`
+- Answer in the person's language, briefly, and give file paths where they help.`
+
+// subagentRulesList holds the harness's delegation rule when subagents are enabled.
+const subagentRulesList = `- When a task splits into multiple independent reads, searches, doc reviews, or subsystem investigations, prefer parallel spawn calls so each subagent returns concise findings without bloating the main context; pass output when you need a fixed format or "none" when only completion matters. For small local checks or sequential edits, work directly.`
+
+// rulesSection holds the harness's own rules.
+const rulesSection = "<rules>\n" + coreRulesList + "\n" + subagentRulesList + "\n</rules>"
+
+// rulesSectionWithoutSubagents holds the harness's rules when subagents are disabled.
+const rulesSectionWithoutSubagents = "<rules>\n" + coreRulesList + "\n</rules>"
 
 // hostOS names the operating system the harness runs on, so shell commands use
 // flags the host's userland accepts (such as BSD vs GNU flags).
@@ -76,9 +83,9 @@ func GlobalInstruction() string {
 }
 
 // GlobalInstructionWithoutSubagents returns the static system instruction with
-// the spawn and send tool descriptions omitted.
+// the spawn and send tool descriptions and delegation rule omitted.
 func GlobalInstructionWithoutSubagents() string {
-	return strings.Join([]string{preamble, toolsSectionWithoutSubagents, rulesSection, environmentSection()}, "\n\n")
+	return strings.Join([]string{preamble, toolsSectionWithoutSubagents, rulesSectionWithoutSubagents, environmentSection()}, "\n\n")
 }
 
 // render compiles the static global instruction and the per-workspace session

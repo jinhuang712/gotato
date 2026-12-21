@@ -18,7 +18,8 @@ import (
 const spawnDescription = "Start a lightweight parallel Session (a goroutine over shared tools) to handle a task cleanly without bloating this context. " +
 	"Default mode='wait' runs inline and returns the answer (multiple spawn calls in one turn run concurrently). " +
 	"Use mode='notify' for background work that reports back when done, mode='detach' for an independent top-level Session with no callback, " +
-	"context='fork' to inherit this Session's history and prompt cache, and after/every/cron for delayed or recurring schedules."
+	"context='fork' to inherit this Session's history and prompt cache, after/every/cron for delayed or recurring schedules, " +
+	"and optional output ('none' for completion status only, or an exact format specification; omit for one concise final reply)."
 
 // SubagentsDisabled reports whether subagent tools (spawn and send) are
 // disabled for a Session. A Session it cannot read reports false.
@@ -133,7 +134,10 @@ func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress mo
 		h.orch.releaseSpawnSlot()
 		return failedToolResult("Cannot create spawned session: " + err.Error()), nil
 	}
-	childPrompt := buildSpawnPrompt(req.plan.ctxMode, req.plan.mode, req.callerID, req.plan.prompt)
+	childPrompt := buildSpawnPrompt(spawnPromptSpec{
+		ctxMode: req.plan.ctxMode, mode: req.plan.mode, callerID: req.callerID,
+		output: req.plan.output, prompt: req.plan.prompt,
+	})
 	var onEvent func(core.Event)
 	if req.plan.mode == contract.SpawnModeWait && progress != nil {
 		onEvent = forwardSpawnProgress(progress)
@@ -152,7 +156,7 @@ func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress mo
 	}
 	switch req.plan.mode {
 	case contract.SpawnModeWait:
-		return h.awaitSpawn(ctx, child.ID, handle)
+		return h.awaitSpawn(ctx, child.ID, req.plan.output, handle)
 	case contract.SpawnModeNotify:
 		h.watchNotifySpawn(child.ID, req.callerID, handle)
 		return spawnAsyncResult(child.ID, req.plan.mode, fmt.Sprintf("Started background session %s (will notify when done).", child.ID)), nil
@@ -174,6 +178,9 @@ func (h *Harness) createSpawnedSession(ctx context.Context, req spawnLaunch) (re
 	}
 	if req.workspace != "" {
 		meta[contract.SessionWorkspace] = req.workspace
+	}
+	if req.plan.output == contract.SpawnOutputNone {
+		meta[contract.SessionSpawnOutput] = contract.SpawnOutputNone
 	}
 	if req.plan.ctxMode == contract.SpawnContextFork {
 		return h.forkSpawnedSession(ctx, req, meta)
@@ -220,21 +227,44 @@ func (h *Harness) forkSpawnedSession(ctx context.Context, req spawnLaunch, meta 
 	return info, nil
 }
 
-func buildSpawnPrompt(ctxMode, mode, callerID, prompt string) string {
-	var prefix []string
-	if ctxMode == contract.SpawnContextFork {
-		prefix = append(prefix, "Note: You are a forked session split off mid-turn from an active conversation. Any interrupted or unfinished tool call immediately above belongs to the parent session — do not re-run it; focus only on the task below.")
-	}
-	if mode != contract.SpawnModeWait && callerID != "" {
-		prefix = append(prefix, fmt.Sprintf("Origin session: %s (you can communicate with it using send if needed).", callerID))
-	}
-	if len(prefix) == 0 {
-		return prompt
-	}
-	return strings.Join(prefix, "\n") + "\n\n" + prompt
+type spawnPromptSpec struct {
+	ctxMode  string
+	mode     string
+	callerID string
+	output   string
+	prompt   string
 }
 
-func (h *Harness) awaitSpawn(ctx context.Context, childID string, handle *launchHandle) (models.ToolResult, error) {
+func buildSpawnPrompt(spec spawnPromptSpec) string {
+	var prefix []string
+	if spec.ctxMode == contract.SpawnContextFork {
+		prefix = append(prefix, "Note: You are a forked session split off mid-turn from an active conversation. Any interrupted or unfinished tool call immediately above belongs to the parent session — do not re-run it; focus only on the task below.")
+	}
+	if spec.mode != contract.SpawnModeWait && spec.callerID != "" {
+		prefix = append(prefix, fmt.Sprintf("Origin session: %s (you can communicate with it using send if needed).", spec.callerID))
+	}
+	prefix = append(prefix, spawnDisciplineLine(spec.mode, spec.output))
+	return strings.Join(prefix, "\n") + "\n\n" + spec.prompt
+}
+
+func spawnDisciplineLine(mode, output string) string {
+	base := "Spawned session rules: Stay focused on the task below. Do not write narration or progress text between tool calls"
+	if isHelperMode(mode) {
+		base += ", and do not call update_session."
+	} else {
+		base += "."
+	}
+	switch output {
+	case contract.SpawnOutputNone:
+		return base + " Do not write a summary or reply body; finish silently once done (if a token is required to finish, reply only OK)."
+	case "":
+		return base + " Emit one concise final reply at the very end with exact facts, paths, and symbols — no preamble, no filler, and no restating the prompt."
+	default:
+		return base + " Emit only one final reply strictly matching this required format with no extra prose: " + output
+	}
+}
+
+func (h *Harness) awaitSpawn(ctx context.Context, childID, output string, handle *launchHandle) (models.ToolResult, error) {
 	defer h.orch.releaseSpawnSlot()
 	meta := map[string]string{
 		contract.MetaSessionID: childID,
@@ -242,7 +272,7 @@ func (h *Harness) awaitSpawn(ctx context.Context, childID string, handle *launch
 	}
 	select {
 	case outcome := <-handle.done:
-		return spawnWaitResult(childID, meta, outcome), nil
+		return spawnWaitResult(childID, output, meta, outcome), nil
 	case <-ctx.Done():
 		// [LIVENESS] Return inside core's 500ms cancel grace with session_id intact and abort child on a detached context.
 		runID := handle.runID()
@@ -263,7 +293,7 @@ func (h *Harness) awaitSpawn(ctx context.Context, childID string, handle *launch
 	}
 }
 
-func spawnWaitResult(childID string, meta map[string]string, outcome runOutcome) models.ToolResult {
+func spawnWaitResult(childID, output string, meta map[string]string, outcome runOutcome) models.ToolResult {
 	outMeta := maps.Clone(meta)
 	if outcome.err != nil && outcome.response.Result.Status == "" {
 		outMeta[contract.MetaRunStatus] = string(core.RunStatusFailed)
@@ -290,7 +320,9 @@ func spawnWaitResult(childID string, meta map[string]string, outcome runOutcome)
 			Metadata:  outMeta,
 		}
 	}
-	if text == "" {
+	if output == contract.SpawnOutputNone {
+		text = fmt.Sprintf("Completed (session %s).", childID)
+	} else if text == "" {
 		text = fmt.Sprintf("(session %s completed with no text reply)", childID)
 	}
 	return models.ToolResult{

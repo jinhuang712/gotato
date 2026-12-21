@@ -284,13 +284,18 @@ func (h *Harness) deliverNotify(childID, parentID string, status core.RunStatus,
 		return
 	}
 	defer h.orch.releaseNotifyDelivery(childID)
-	if f, err := h.facts(h.ctx, childID); err == nil && f.notified {
+	childFacts, factsErr := h.facts(h.ctx, childID)
+	if factsErr == nil && childFacts.notified {
 		return
 	}
 	if h.isHumanStopped(h.ctx, parentID) || !h.orch.takeAutoActivity(parentID) {
 		return
 	}
-	framed := contract.FormatSpawnCallback(childID, string(status), trimCallbackBody(replyText))
+	body := trimCallbackBody(replyText)
+	if status == core.RunStatusCompleted && factsErr == nil && childFacts.spawnOutput == contract.SpawnOutputNone {
+		body = "completed"
+	}
+	framed := contract.FormatSpawnCallback(childID, string(status), body)
 	if _, err := h.deliverToSession(h.ctx, parentID, host.MessageKindSteer, framed); err != nil {
 		if isNotFound(err) {
 			h.markNotified(childID)
