@@ -23,6 +23,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/mcppool"
 	"github.com/jinhuang712/gotato/harness/protocol"
 	"github.com/jinhuang712/gotato/harness/registry"
+	"github.com/jinhuang712/gotato/harness/rules"
 	"github.com/jinhuang712/gotato/harness/sandbox"
 	"github.com/jinhuang712/gotato/harness/web"
 	"github.com/jinhuang712/gotato/harness/workspaces"
@@ -224,29 +225,49 @@ func versionsWith(reg *registry.Registry) func(models.SessionID) harness.Version
 		if snap == nil {
 			return harness.Versions{}
 		}
-		ruleTexts := make(map[string]string, len(snap.Rules))
-		for _, r := range snap.Rules {
-			if body, ok := snap.RuleBody(r.Path); ok {
-				ruleTexts[r.Path] = body
-			}
-		}
-		skillDescs := make(map[string]string, len(snap.Skills))
-		for _, s := range snap.Skills {
-			skillDescs[s.Name] = s.Description
-		}
 		return harness.Versions{
-			Workspace:     snap.WorkspaceVersion,
-			Folders:       snap.FolderVersion,
-			ContextHash:   snap.Hash,
-			Rules:         snap.RuleVersions,
-			Skills:        snap.SkillVersions,
-			WorkspaceText: snap.WorkspaceSection,
-			FoldersText:   snap.FoldersText,
-			ContextText:   snap.WorkspaceContext,
-			RuleTexts:     ruleTexts,
-			SkillDescs:    skillDescs,
+			Workspace:       snap.WorkspaceVersion,
+			Folders:         snap.FolderVersion,
+			ContextHash:     snap.Hash,
+			Rules:           snap.RuleVersions,
+			AtomicRules:     snap.AtomicRuleVersions,
+			Skills:          snap.SkillVersions,
+			WorkspaceText:   snap.WorkspaceSection,
+			FoldersText:     snap.FoldersText,
+			ContextText:     snap.WorkspaceContext,
+			RuleTexts:       snapshotRuleTexts(snap),
+			AtomicRuleItems: snapshotAtomicItems(snap),
+			SkillDescs:      snapshotSkillDescs(snap),
 		}
 	}
+}
+
+func snapshotRuleTexts(snap *registry.Snapshot) map[string]string {
+	out := make(map[string]string, len(snap.Rules))
+	for _, r := range snap.Rules {
+		if body, ok := snap.RuleBody(r.Path); ok {
+			out[r.Path] = body
+		}
+	}
+	return out
+}
+
+func snapshotAtomicItems(snap *registry.Snapshot) map[string]rules.Rule {
+	out := make(map[string]rules.Rule, len(snap.AtomicRuleVersions))
+	for key := range snap.AtomicRuleVersions {
+		if r, ok := snap.AtomicRule(key); ok {
+			out[key] = r
+		}
+	}
+	return out
+}
+
+func snapshotSkillDescs(snap *registry.Snapshot) map[string]string {
+	out := make(map[string]string, len(snap.Skills))
+	for _, s := range snap.Skills {
+		out[s.Name] = s.Description
+	}
+	return out
 }
 
 // describeWith lists the rules and skills a new Run in a workspace would

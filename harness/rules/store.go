@@ -1,0 +1,268 @@
+package rules
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+)
+
+// SaveRequest specifies an atomic create or update of one rule file.
+type SaveRequest struct {
+	Layer   Layer
+	RootDir string
+	Slug    string
+	Rule    Rule
+	// ExpectedRevision enforces optimistic concurrency when non-nil:
+	// "" requires the file not to exist yet (non-clobbering create);
+	// a non-empty revision must match the raw file SHA-256 on disk or Save returns ErrConflict.
+	ExpectedRevision *string
+}
+
+// Store reads and writes atomic rule files with cross-process locking and
+// symlink-escape protection.
+type Store struct {
+	mu    sync.Mutex
+	locks map[string]*sync.Mutex
+}
+
+// NewStore returns a new Store for atomic rule files.
+func NewStore() *Store {
+	return &Store{locks: map[string]*sync.Mutex{}}
+}
+
+// Get reads a single atomic rule file and returns the parsed Rule and its raw revision.
+func (s *Store) Get(layer Layer, rootDir, slug string) (Rule, string, error) {
+	absRoot, err := validateLookupArgs(layer, rootDir, slug)
+	if err != nil {
+		return Rule{}, "", err
+	}
+	dir, ok, err := inspectRulesDir(layer, absRoot)
+	if err != nil {
+		return Rule{}, "", err
+	}
+	if !ok {
+		return Rule{}, "", ErrNotFound
+	}
+	path := filepath.Join(dir, slug+".md")
+	data, err := readRegularRuleFile(path)
+	if err != nil {
+		return Rule{}, "", err
+	}
+	parsed, err := Parse(string(data))
+	if err != nil {
+		return Rule{}, "", err
+	}
+	out := attachRuleMeta(parsed, layer, absRoot, path, slug)
+	return out, out.Revision, nil
+}
+
+// Save writes an atomic rule file under a cross-process directory lock.
+func (s *Store) Save(req SaveRequest) (Rule, error) {
+	absRoot, formatted, err := prepareSave(req)
+	if err != nil {
+		return Rule{}, err
+	}
+	dir, err := ensureRulesDir(req.Layer, absRoot)
+	if err != nil {
+		return Rule{}, err
+	}
+	unlock, err := s.lockDir(dir)
+	if err != nil {
+		return Rule{}, err
+	}
+	defer unlock()
+
+	path := filepath.Join(dir, req.Slug+".md")
+	if err := checkTargetRevision(path, req.ExpectedRevision); err != nil {
+		return Rule{}, err
+	}
+	if err := writeAtomic(path, []byte(formatted)); err != nil {
+		return Rule{}, err
+	}
+	return parseSaved(formatted, req.Layer, absRoot, path, req.Slug)
+}
+
+// Delete removes an atomic rule file under a cross-process lock.
+func (s *Store) Delete(layer Layer, rootDir, slug string, expectedRevision *string) error {
+	absRoot, err := validateLookupArgs(layer, rootDir, slug)
+	if err != nil {
+		return err
+	}
+	dir, ok, err := inspectRulesDir(layer, absRoot)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrNotFound
+	}
+	unlock, err := s.lockDir(dir)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return deleteLocked(filepath.Join(dir, slug+".md"), expectedRevision)
+}
+
+// SetEnabled toggles the enabled field of an existing rule atomically.
+func (s *Store) SetEnabled(layer Layer, rootDir, slug string, enabled bool, expectedRevision *string) (Rule, error) {
+	absRoot, err := validateLookupArgs(layer, rootDir, slug)
+	if err != nil {
+		return Rule{}, err
+	}
+	dir, ok, err := inspectRulesDir(layer, absRoot)
+	if err != nil {
+		return Rule{}, err
+	}
+	if !ok {
+		return Rule{}, ErrNotFound
+	}
+	unlock, err := s.lockDir(dir)
+	if err != nil {
+		return Rule{}, err
+	}
+	defer unlock()
+	return setEnabledLocked(enabledTarget{
+		layer:            layer,
+		absRoot:          absRoot,
+		path:             filepath.Join(dir, slug+".md"),
+		slug:             slug,
+		enabled:          enabled,
+		expectedRevision: expectedRevision,
+	})
+}
+
+func validateLookupArgs(layer Layer, rootDir, slug string) (string, error) {
+	if !ValidateLayer(layer) {
+		return "", fmt.Errorf("%w: unsupported layer %q", ErrInvalid, layer)
+	}
+	if err := ValidSlug(slug); err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(rootDir) == "" {
+		return "", fmt.Errorf("%w: empty root directory", ErrInvalid)
+	}
+	absRoot, err := filepath.Abs(rootDir)
+	if err != nil {
+		return "", fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	return absRoot, nil
+}
+
+func prepareSave(req SaveRequest) (absRoot, formatted string, err error) {
+	absRoot, err = validateLookupArgs(req.Layer, req.RootDir, req.Slug)
+	if err != nil {
+		return "", "", err
+	}
+	toWrite := req.Rule
+	toWrite.Slug = req.Slug
+	if toWrite.Priority == "" {
+		toWrite.Priority = PriorityNormal
+	}
+	formatted, err = Format(toWrite)
+	if err != nil {
+		return "", "", err
+	}
+	if len(formatted) > maxRuleFileBytes {
+		return "", "", fmt.Errorf("%w: rule exceeds %d bytes", ErrInvalid, maxRuleFileBytes)
+	}
+	return absRoot, formatted, nil
+}
+
+func parseSaved(formatted string, layer Layer, absRoot, path, slug string) (Rule, error) {
+	parsed, err := Parse(formatted)
+	if err != nil {
+		return Rule{}, err
+	}
+	return attachRuleMeta(parsed, layer, absRoot, path, slug), nil
+}
+
+func deleteLocked(path string, expectedRevision *string) error {
+	if expectedRevision != nil {
+		if err := checkTargetRevision(path, expectedRevision); err != nil {
+			return err
+		}
+	} else if _, err := checkRegularExists(path); err != nil {
+		return err
+	}
+	if err := os.Remove(path); errors.Is(err, fs.ErrNotExist) {
+		return ErrNotFound
+	} else if err != nil {
+		return fmt.Errorf("rules: remove %s: %w", path, err)
+	}
+	return nil
+}
+
+type enabledTarget struct {
+	layer            Layer
+	absRoot          string
+	path             string
+	slug             string
+	enabled          bool
+	expectedRevision *string
+}
+
+func setEnabledLocked(t enabledTarget) (Rule, error) {
+	data, err := readRegularRuleFile(t.path)
+	if err != nil {
+		return Rule{}, err
+	}
+	if t.expectedRevision != nil && *t.expectedRevision != RawRevision(data) {
+		return Rule{}, fmt.Errorf("%w: rule %q changed on disk", ErrConflict, t.slug)
+	}
+	parsed, err := Parse(string(data))
+	if err != nil {
+		return Rule{}, err
+	}
+	parsed.Enabled = t.enabled
+	parsed.Slug = t.slug
+	formatted, err := Format(parsed)
+	if err != nil {
+		return Rule{}, err
+	}
+	if err := writeAtomic(t.path, []byte(formatted)); err != nil {
+		return Rule{}, err
+	}
+	return parseSaved(formatted, t.layer, t.absRoot, t.path, t.slug)
+}
+
+// lockDir acquires both an in-process mutex and an OS file lock on dir so
+// concurrent goroutines and separate Daemon processes serialize rule writes.
+func (s *Store) lockDir(dir string) (func(), error) {
+	local := s.dirMutex(dir)
+	// [CONCURRENCY] acquire in-process mutex before OS flock so goroutines within one Daemon serialize deterministically.
+	local.Lock()
+	lockPath := filepath.Join(dir, lockFileName)
+	f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, fileMode)
+	if err != nil {
+		local.Unlock()
+		return nil, fmt.Errorf("rules: open lock %s: %w", lockPath, err)
+	}
+	if err := flockExclusive(f); err != nil {
+		_ = f.Close()
+		local.Unlock()
+		return nil, fmt.Errorf("rules: lock %s: %w", lockPath, err)
+	}
+	return func() {
+		_ = flockUnlock(f)
+		_ = f.Close()
+		local.Unlock()
+	}, nil
+}
+
+func (s *Store) dirMutex(dir string) *sync.Mutex {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.locks == nil {
+		s.locks = map[string]*sync.Mutex{}
+	}
+	local := s.locks[dir]
+	if local == nil {
+		local = &sync.Mutex{}
+		s.locks[dir] = local
+	}
+	return local
+}

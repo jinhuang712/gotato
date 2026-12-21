@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/jinhuang712/gotato/harness/rules"
 )
 
 const (
@@ -35,10 +37,11 @@ type found struct {
 // scan is what the files of a workspace look like now, read without opening
 // a file, so Pin can tell whether its snapshot still holds.
 type scan struct {
-	rules    []found
-	skills   []found
-	folders  []string
-	problems []string
+	rules       []found
+	atomicRules []rules.Rule
+	skills      []found
+	folders     []string
+	problems    []string
 	// named is the Workspace the scan is of, nil for a plain folder.
 	named *Named
 	// full says the list of Folder rule files reached its bound.
@@ -46,7 +49,8 @@ type scan struct {
 }
 
 // stamp is a fingerprint of the scan: each file's path, size and
-// modification time, the Folder list and the problems.
+// modification time, atomic rule content revisions, the Folder list and the
+// problems.
 func (s *scan) stamp() string {
 	var b strings.Builder
 	for _, list := range [][]found{s.rules, s.skills} {
@@ -55,6 +59,8 @@ func (s *scan) stamp() string {
 			b.WriteByte('\n')
 		}
 	}
+	b.WriteString("\x00")
+	b.WriteString(atomicRulesStamp(s.atomicRules))
 	b.WriteString(strings.Join(s.folders, "\n"))
 	b.WriteString("\n\x00")
 	b.WriteString(strings.Join(s.problems, "\n"))
@@ -67,17 +73,24 @@ func scanAll(globalDir, workspace string, named *Named) *scan {
 	if globalDir != "" {
 		s.addFile(LayerGlobal, filepath.Join(globalDir, rulesFile), "")
 	}
-	if !s.addFile(LayerWorkspace, filepath.Join(workspace, rulesFile), "") {
-		s.addFile(LayerWorkspace, filepath.Join(workspace, fallbackFile), "")
+	if workspace != "" {
+		if !s.addFile(LayerWorkspace, filepath.Join(workspace, rulesFile), "") {
+			s.addFile(LayerWorkspace, filepath.Join(workspace, fallbackFile), "")
+		}
 	}
 	if globalDir != "" {
 		s.addSkills(LayerGlobal, filepath.Join(globalDir, "skills"))
 	}
-	s.addSkills(LayerWorkspace, filepath.Join(workspace, ".gotato", "skills"))
-	s.addFolders(workspace, "")
+	if workspace != "" {
+		s.addSkills(LayerWorkspace, filepath.Join(workspace, ".gotato", "skills"))
+		s.addFolders(workspace, "")
+	}
 	if named != nil {
 		s.addBound(named)
 	}
+	atomic, probs := scanAtomicRules(globalDir, workspace, named)
+	s.atomicRules = atomic
+	s.problems = append(s.problems, probs...)
 	return s
 }
 

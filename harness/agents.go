@@ -95,7 +95,7 @@ func (h *Harness) noteBefore(ctx context.Context, id string, run plannedRun, mcp
 		if err != nil {
 			return "", err
 		}
-		return h.noteConfigChange(ctx, id, given, mcpVersions), nil
+		return h.noteConfigChange(ctx, id, given, mcpVersions)
 	}
 	for _, segment := range closed {
 		// [LIMITATION] a letter that cannot be written is lost: the Recap and read_result still lead to the same facts.
@@ -110,12 +110,12 @@ func (h *Harness) noteBefore(ctx context.Context, id string, run plannedRun, mcp
 		if err != nil {
 			return "", err
 		}
-		return h.noteConfigChange(ctx, id, given, mcpVersions), nil
+		return h.noteConfigChange(ctx, id, given, mcpVersions)
 	}
 	if err := h.noteModelChange(ctx, id, run.facts, run.model); err != nil {
 		return "", err
 	}
-	return h.noteConfigChange(ctx, id, h.lastVersions(id), mcpVersions), nil
+	return h.noteConfigChange(ctx, id, h.lastVersions(id), mcpVersions)
 }
 
 // noteLostStop writes the notice of a stopped Run that the Daemon which ended

@@ -9,13 +9,27 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/jinhuang712/gotato/harness/rules"
 )
 
-// RuleDoc is one rule supplied by a custom Source.
+// RuleDoc is one external instruction file (AGENTS.md / CLAUDE.md) supplied by
+// a custom Source.
 type RuleDoc struct {
 	Layer Layer
 	Path  string
 	Text  string
+}
+
+// AtomicRuleDoc is one Gotato-specific atomic rule document supplied by a
+// custom Source. Content is parsed with rules.Parse using the same validation
+// and defaults as local rule files.
+type AtomicRuleDoc struct {
+	Layer   rules.Layer
+	Source  string
+	Slug    string
+	Path    string
+	Content string
 }
 
 // SkillDoc is one skill supplied by a custom Source.
@@ -27,17 +41,19 @@ type SkillDoc struct {
 	Body        string
 }
 
-// WorkspaceData holds the rules, skills, folders, and version stamp for one
-// workspace returned by a custom Source.
+// WorkspaceData holds the rules, atomic rules, skills, folders, and version
+// stamp for one workspace returned by a custom Source.
 type WorkspaceData struct {
-	// Stamp changes whenever any rule, skill, folder, or workspace metadata
-	// changes. When empty, Registry computes a content hash stamp.
-	Stamp    string
-	Named    *Named
-	Rules    []RuleDoc
-	Skills   []SkillDoc
-	Folders  []string
-	Problems []string
+	// Stamp changes whenever any rule, atomic rule, skill, folder, or workspace
+	// metadata changes. When empty, Registry computes a content hash stamp.
+	// Callers supplying Stamp must include atomic rule changes in it.
+	Stamp       string
+	Named       *Named
+	Rules       []RuleDoc
+	AtomicRules []AtomicRuleDoc
+	Skills      []SkillDoc
+	Folders     []string
+	Problems    []string
 }
 
 // Source loads rules and skills for a workspace from an external store (such
@@ -72,14 +88,15 @@ func sourceStamp(workspace, baseInstruction string, data WorkspaceData) string {
 		return versionOf(baseInstruction) + "\x00" + data.Stamp
 	}
 	raw, _ := json.Marshal(struct {
-		Workspace string
-		Base      string
-		Named     string
-		Rules     []RuleDoc
-		Skills    []SkillDoc
-		Folders   []string
-		Problems  []string
-	}{workspace, baseInstruction, data.Named.fingerprint(), data.Rules, data.Skills, data.Folders, data.Problems})
+		Workspace   string
+		Base        string
+		Named       string
+		Rules       []RuleDoc
+		AtomicRules []AtomicRuleDoc
+		Skills      []SkillDoc
+		Folders     []string
+		Problems    []string
+	}{workspace, baseInstruction, data.Named.fingerprint(), data.Rules, data.AtomicRules, data.Skills, data.Folders, data.Problems})
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])
 }
@@ -95,9 +112,12 @@ func buildFromData(workspace, baseInstruction, stamp string, data WorkspaceData)
 		RuleVersions:  map[string]string{},
 		SkillVersions: map[string]string{},
 	}
-	rules := addSourceRules(snap, data.Named, data.Rules)
+	fileRules := addSourceRules(snap, data.Named, data.Rules)
+	atomicRules, probs := parseSourceAtomicRules(data.AtomicRules)
+	snap.Problems = append(snap.Problems, probs...)
+	populateAtomicRules(snap, atomicRules)
 	addSourceSkills(snap, data.Skills)
-	finalizeSnapshot(snap, workspace, baseInstruction, data.Named, rules)
+	finalizeSnapshot(snap, workspace, baseInstruction, data.Named, fileRules)
 	return snap
 }
 

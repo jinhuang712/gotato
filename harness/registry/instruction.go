@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/rules"
 )
 
 // preamble opens every instruction.
@@ -89,35 +90,56 @@ func GlobalInstructionWithoutSubagents() string {
 	return strings.Join([]string{preamble, toolsSectionWithoutSubagents, rulesSectionWithoutSubagents, environmentSection()}, "\n\n")
 }
 
-// render compiles the static global instruction and the per-workspace session
-// context (workspace block, rules, folder instructions, and skills). The same
-// inputs give the same bytes so snapshots and replays stay deterministic.
-func render(workspace string, named *Named, rules []ruleText, folders []string, skills []Skill) (wsSection, foldersText, wsContext string, blocks []core.ContextBlock) {
-	wsSection = "<workspace>\n" + workspace + "\n</workspace>"
-	if named != nil {
-		wsSection = workspaceSection(workspace, named)
+type renderInput struct {
+	workspace   string
+	named       *Named
+	fileRules   []ruleText
+	atomicRules []rules.Rule
+	folders     []string
+	skills      []Skill
+}
+
+type renderOutput struct {
+	wsSection    string
+	alwaysOnText string
+	foldersText  string
+	wsContext    string
+	blocks       []core.ContextBlock
+}
+
+// render compiles the per-workspace session context (workspace block,
+// instructions, active always-on atomic rules, folder instructions, and skills).
+// The same inputs give the same bytes so snapshots and replays stay deterministic.
+func render(in renderInput) renderOutput {
+	out := renderOutput{wsSection: "<workspace>\n" + in.workspace + "\n</workspace>"}
+	if in.named != nil {
+		out.wsSection = workspaceSection(in.workspace, in.named)
 	}
 	var sections []string
-	for _, rule := range rules {
-		blocks = append(blocks, core.ContextBlock{Tag: "instructions", Attrs: map[string]string{"layer": string(rule.Layer), "path": rule.Path}, Text: rule.text})
+	for _, rule := range in.fileRules {
+		out.blocks = append(out.blocks, core.ContextBlock{Tag: "instructions", Attrs: map[string]string{"layer": string(rule.Layer), "path": rule.Path}, Text: rule.text})
 		sections = append(sections, wrapTag("instructions", fmt.Sprintf(` layer="%s" path="%s"`, rule.Layer, strings.ReplaceAll(rule.Path, `"`, `&quot;`)), rule.text))
 	}
-	if len(folders) > 0 {
-		text := renderFolderLines(folders)
-		blocks = append(blocks, core.ContextBlock{Tag: "folder_instructions", Text: text})
-		foldersText = wrapTag("folder_instructions", "", text)
-		sections = append(sections, foldersText)
+	if out.alwaysOnText = rules.RenderAlwaysOn(in.atomicRules); out.alwaysOnText != "" {
+		out.blocks = append(out.blocks, core.ContextBlock{Tag: "user_rules", Text: out.alwaysOnText})
+		sections = append(sections, out.alwaysOnText)
 	}
-	if len(skills) > 0 {
-		text := renderSkillLines(skills)
-		blocks = append(blocks, core.ContextBlock{Tag: "skills", Text: text})
+	if len(in.folders) > 0 {
+		text := renderFolderLines(in.folders)
+		out.blocks = append(out.blocks, core.ContextBlock{Tag: "folder_instructions", Text: text})
+		out.foldersText = wrapTag("folder_instructions", "", text)
+		sections = append(sections, out.foldersText)
+	}
+	if len(in.skills) > 0 {
+		text := renderSkillLines(in.skills)
+		out.blocks = append(out.blocks, core.ContextBlock{Tag: "skills", Text: text})
 		sections = append(sections, wrapTag("skills", "", text))
 	}
-	wsContext = wsSection
+	out.wsContext = out.wsSection
 	if len(sections) > 0 {
-		wsContext += "\n\n" + strings.Join(sections, "\n")
+		out.wsContext += "\n\n" + strings.Join(sections, "\n")
 	}
-	return wsSection, foldersText, wsContext, blocks
+	return out
 }
 
 func renderFolderLines(folders []string) string {

@@ -45,13 +45,26 @@ func build(workspace, baseInstruction string, sc *scan) *Snapshot {
 		snap.RuleVersions[rule.Path] = versionOf(rule.text)
 	}
 	snap.addSkills(sc.skills)
+	populateAtomicRules(snap, sc.atomicRules)
 	finalizeSnapshot(snap, workspace, baseInstruction, sc.named, rules)
 	return snap
 }
 
-func finalizeSnapshot(snap *Snapshot, workspace, baseInstruction string, named *Named, rules []ruleText) {
+func finalizeSnapshot(snap *Snapshot, workspace, baseInstruction string, named *Named, fileRules []ruleText) {
 	snap.Instruction = baseInstruction
-	snap.WorkspaceSection, snap.FoldersText, snap.WorkspaceContext, snap.Blocks = render(workspace, named, rules, snap.Folders, snap.Skills)
+	out := render(renderInput{
+		workspace:   workspace,
+		named:       named,
+		fileRules:   fileRules,
+		atomicRules: snap.AtomicRules,
+		folders:     snap.Folders,
+		skills:      snap.Skills,
+	})
+	snap.WorkspaceSection = out.wsSection
+	snap.AlwaysOnRulesText = out.alwaysOnText
+	snap.FoldersText = out.foldersText
+	snap.WorkspaceContext = out.wsContext
+	snap.Blocks = out.blocks
 	snap.WorkspaceVersion = versionOf(snap.WorkspaceSection)
 	snap.FolderVersion = versionOf(snap.FoldersText)
 	encoded, _ := json.Marshal([]any{snap.Instruction, snap.WorkspaceContext})

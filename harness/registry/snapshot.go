@@ -5,6 +5,7 @@ import (
 	"sync/atomic"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/rules"
 )
 
 // Layer is where a rule file or a skill comes from.
@@ -61,8 +62,14 @@ type Snapshot struct {
 	// Blocks are the tagged rule, folder-instruction, and skill blocks of this
 	// workspace.
 	Blocks []core.ContextBlock
-	// Rules are the rule files in the instruction, Global first.
+	// Rules are the AGENTS.md / CLAUDE.md instruction files, Global first.
 	Rules []Rule
+	// AtomicRules are all discovered Gotato-specific atomic rules (enabled and
+	// disabled, always-on and path-scoped), sorted deterministically.
+	AtomicRules []rules.Rule
+	// AlwaysOnRulesText is the rendered <user_rules> block for active always-on
+	// atomic rules, or empty when none are active.
+	AlwaysOnRulesText string
 	// Folders are the paths of Folder rule files: relative to the workspace,
 	// and absolute for those below a folder a named Workspace binds.
 	Folders []string
@@ -71,18 +78,20 @@ type Snapshot struct {
 	// WorkspaceVersion and FolderVersion change when WorkspaceSection or
 	// FoldersText changes.
 	WorkspaceVersion, FolderVersion string
-	// RuleVersions, by path, and SkillVersions, by name, change with the
-	// text the model reads of each rule file and each skill.
-	RuleVersions, SkillVersions map[string]string
+	// RuleVersions (by path), AtomicRuleVersions (active always-on by key),
+	// PathRuleVersions (active path-scoped by key), and SkillVersions (by name)
+	// change with the text the model reads.
+	RuleVersions, AtomicRuleVersions, PathRuleVersions, SkillVersions map[string]string
 	// Problems are the files and directories that could not be read.
 	Problems []string
 	// Hash is the hex SHA-256 of Instruction and WorkspaceContext.
 	Hash string
 
-	ruleTexts map[string]string
-	bodies    map[string]string
-	stamp     string
-	readers   atomic.Int64
+	ruleTexts        map[string]string
+	atomicRulesByKey map[string]rules.Rule
+	bodies           map[string]string
+	stamp            string
+	readers          atomic.Int64
 }
 
 // Readers is how many Runs hold the snapshot.
@@ -93,6 +102,36 @@ func (s *Snapshot) Readers() int { return int(s.readers.Load()) }
 func (s *Snapshot) RuleBody(path string) (string, bool) {
 	body, ok := s.ruleTexts[path]
 	return body, ok
+}
+
+// AtomicRule returns the atomic rule identified by key as it stood when the
+// snapshot was built.
+func (s *Snapshot) AtomicRule(key string) (rules.Rule, bool) {
+	r, ok := s.atomicRulesByKey[key]
+	if !ok {
+		return rules.Rule{}, false
+	}
+	return r.Clone(), true
+}
+
+// MatchPathRules returns the sorted active path-scoped atomic rules in s whose
+// globs match targetPath.
+func (s *Snapshot) MatchPathRules(targetPath string) []rules.Rule {
+	var matched []rules.Rule
+	for _, r := range s.AtomicRules {
+		if !r.Active() || !r.IsPathScoped() {
+			continue
+		}
+		scopeRoot := s.Workspace
+		if r.Layer == rules.LayerFolder {
+			scopeRoot = r.Source
+		}
+		if rules.MatchPath(r, scopeRoot, targetPath) {
+			matched = append(matched, r.Clone())
+		}
+	}
+	rules.Sort(matched)
+	return matched
 }
 
 // Skill is the skill of a name.
