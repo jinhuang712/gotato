@@ -133,3 +133,25 @@ func TestRunStoppedIsForACanceledRunAlone(t *testing.T) {
 		}
 	}
 }
+
+func TestSessionRewoundCatchesStraddlingToolCalls(t *testing.T) {
+	num := func(n uint64) core.Header {
+		h := core.NewHeader("s1", "r1", 1)
+		h.Number = n
+		return h
+	}
+	started := core.ToolStarted{Header: num(5), CallID: "c1", ToolID: "write"}
+	ended := core.ToolEnded{Header: num(7), CallID: "c1", ToolID: "write"}
+	// Cut at 5: c1 started at 5 and ended at 7 (straddles the cut).
+	if _, ok := postoffice.SessionRewound("s1", 5, nil, []core.Event{started, ended}); !ok {
+		t.Fatal("straddling tool call missed session_rewound notice")
+	}
+	// Cut at 5 while c1 is still running (no ToolEnded yet).
+	if _, ok := postoffice.SessionRewound("s1", 5, nil, []core.Event{started}); !ok {
+		t.Fatal("in-flight tool call missed session_rewound notice")
+	}
+	// Cut at 7: c1 already ended by 7 and nothing ran after.
+	if _, ok := postoffice.SessionRewound("s1", 7, nil, []core.Event{started, ended}); ok {
+		t.Fatal("completed tool call before cut unexpectedly triggered session_rewound notice")
+	}
+}

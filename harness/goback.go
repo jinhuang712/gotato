@@ -100,30 +100,104 @@ func writtenAbove(messages []models.Message, events []core.Event) (model, versio
 	return "", versions
 }
 
-// writings returns what each message of the person and each reply was written
-// with.
+// writings returns what each message of the person, notice, and reply was
+// written with. Versions only advance once any pending configuration notices
+// queued before the metadata update have entered the Transcript, so a fork cut
+// before those notices commit still reconciles against the prior versions.
 func writings(events []core.Event) map[models.MessageID]writing {
-	with, now := map[models.MessageID]writing{}, writing{}
+	with := map[models.MessageID]writing{}
+	var state writingState
 	for _, event := range events {
-		switch e := event.(type) {
-		case core.SessionCreated:
-			now = writing{agent: e.Metadata[agentKey], versions: e.Metadata[contract.SessionVersions]}
-		case core.MetadataChanged:
-			switch e.Key {
-			case agentKey:
-				now.agent = e.Value
-			case contract.SessionVersions:
-				now.versions = e.Value
-			}
-		case core.MessageCommitted:
-			with[e.Message.ID] = now
-		case core.ReplyEnded:
-			with[e.Message.ID] = now
-		case core.ReplyCutOff:
-			with[e.Message.ID] = now
-		}
+		state.apply(event, with)
 	}
 	return with
+}
+
+type writingState struct {
+	agent, applied, staged string
+	pendingConfig          map[uint64]models.MessageID
+}
+
+func (w *writingState) apply(event core.Event, with map[models.MessageID]writing) {
+	switch e := event.(type) {
+	case core.SessionCreated:
+		w.agent = e.Metadata[agentKey]
+		w.applied = e.Metadata[contract.SessionVersions]
+		w.staged = w.applied
+		w.pendingConfig = nil
+	case core.NoticeQueued:
+		if slices.Contains(staleNotices, e.NoticeKind) {
+			if w.pendingConfig == nil {
+				w.pendingConfig = map[uint64]models.MessageID{}
+			}
+			w.pendingConfig[e.Number] = e.MessageID
+		}
+	case core.MetadataChanged:
+		w.applyMetadata(e)
+	case core.NoticeCommitted:
+		w.commitNotice(e, with)
+	case core.MessageDropped:
+		if e.Source == core.MessageSourceNotice {
+			w.dropNotice(e.MessageID)
+		}
+	case core.SessionRewound:
+		w.rewind(e, with)
+	case core.MessageCommitted:
+		with[e.Message.ID] = writing{agent: w.agent, versions: w.applied}
+	case core.ReplyEnded:
+		with[e.Message.ID] = writing{agent: w.agent, versions: w.applied}
+	case core.ReplyCutOff:
+		with[e.Message.ID] = writing{agent: w.agent, versions: w.applied}
+	}
+}
+
+func (w *writingState) applyMetadata(e core.MetadataChanged) {
+	switch e.Key {
+	case agentKey:
+		w.agent = e.Value
+	case contract.SessionVersions:
+		w.staged = e.Value
+		if len(w.pendingConfig) == 0 {
+			w.applied = e.Value
+		}
+	}
+}
+
+func (w *writingState) commitNotice(e core.NoticeCommitted, with map[models.MessageID]writing) {
+	if _, ok := w.pendingConfig[e.Queued]; ok {
+		delete(w.pendingConfig, e.Queued)
+		if len(w.pendingConfig) == 0 && w.staged != "" {
+			w.applied = w.staged
+		}
+	}
+	with[e.Message.ID] = writing{agent: w.agent, versions: w.applied}
+}
+
+func (w *writingState) dropNotice(id models.MessageID) {
+	for seq, msgID := range w.pendingConfig {
+		if msgID == id {
+			delete(w.pendingConfig, seq)
+		}
+	}
+}
+
+func (w *writingState) rewind(e core.SessionRewound, with map[models.MessageID]writing) {
+	w.pendingConfig = nil
+	for _, n := range e.Notices {
+		if slices.Contains(staleNotices, n.Kind) {
+			if w.pendingConfig == nil {
+				w.pendingConfig = map[uint64]models.MessageID{}
+			}
+			w.pendingConfig[n.Number] = n.MessageID
+		}
+	}
+	w.applied, w.staged = "", ""
+	for _, m := range slices.Backward(e.Messages) {
+		if prev, ok := with[m.ID]; ok {
+			w.applied = prev.versions
+			return
+		}
+	}
 }
 
 // stopLetter is the letter of one Run's stop. done is closed once the letter

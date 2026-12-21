@@ -22,9 +22,9 @@ type options struct {
 	promptsFile, promptFile        string
 	format, output                 string
 	json, cont, temporary          bool
-	fork, dryRun, desktop, literal bool
-	dirSet, atSet                  bool
-	session, title, dir, before    string
+	fork, dryRun, desktop, literal     bool
+	dirSet, atSet, beforeSet, titleSet bool
+	session, title, dir, before        string
 	at                             uint64
 	timeout                        time.Duration
 	files, words, prompts          []string
@@ -46,7 +46,7 @@ func (o *options) flags() *flag.FlagSet {
 	f.BoolVar(&o.cont, "continue", false, "Continue the newest top-level session in the selected directory")
 	f.StringVar(&o.session, "resume", "", "Resume a Desktop or CLI session by ID in its original workspace")
 	f.BoolVar(&o.desktop, "desktop", false, "Show this same session in Desktop while the terminal follows it")
-	f.BoolVar(&o.fork, "fork", false, "Fork --resume or --continue before sending. Add --cd to isolate files")
+	f.BoolVar(&o.fork, "fork", false, "Fork --resume or --continue before sending. With --resume, -C sets the fork workspace")
 	f.Uint64Var(&o.at, "at", 0, "Fork at entry number SEQ, inclusive (needs --fork)")
 	f.StringVar(&o.before, "before", "", "Fork before user message MSG (needs --fork)")
 	f.StringVar(&o.title, "title", "", "Name the new session or fork")
@@ -119,6 +119,10 @@ func parseOptions(args []string) (options, error) {
 			o.dirSet = true
 		case "at":
 			o.atSet = true
+		case "before":
+			o.beforeSet = true
+		case "title":
+			o.titleSet = true
 		}
 	})
 	if invalidID {
@@ -157,18 +161,22 @@ func (o options) check() error {
 
 func (o options) checkCutPoint() error {
 	switch {
+	case o.dirSet && strings.TrimSpace(o.dir) == "":
+		return fmt.Errorf("%w: --cd requires a directory", ErrUsage)
 	case o.atSet && o.at == 0:
 		return fmt.Errorf("%w: --at must be positive", ErrUsage)
+	case o.beforeSet && strings.TrimSpace(o.before) == "":
+		return fmt.Errorf("%w: --before requires a message ID", ErrUsage)
 	case o.before != "" && o.at != 0:
 		return fmt.Errorf("%w: choose --before or --at, not both", ErrUsage)
-	case (o.before != "" || o.at != 0) && !o.fork:
+	case (o.beforeSet || o.atSet) && !o.fork:
 		return fmt.Errorf("%w: --before and --at require --fork", ErrUsage)
 	}
 	return nil
 }
 
 func (o options) checkTitle() error {
-	if o.title == "" {
+	if !o.titleSet {
 		return nil
 	}
 	if strings.TrimSpace(o.title) == "" {

@@ -58,32 +58,25 @@ func sessionHistoryCommand(ctx context.Context, c *client.Client, id string, arg
 	if o.limit < 0 {
 		return nil, fmt.Errorf("%w: --limit must be nonnegative", ErrUsage)
 	}
-	epoch, head, events, err := readStoredEvents(ctx, c, id)
+	stream, err := c.Stream(ctx, id, client.Position{})
 	if err != nil {
 		return nil, err
 	}
-	return buildHistory(id, epoch, head, events, o.limit), nil
-}
-
-func readStoredEvents(ctx context.Context, c *client.Client, id string) (epoch string, head uint64, events []core.Event, err error) {
-	stream, err := c.Stream(ctx, id, client.Position{})
-	if err != nil {
-		return "", 0, nil, err
-	}
 	defer func() { _ = stream.Close() }()
-	epoch, head = stream.Epoch(), stream.Head()
+	epoch, head := stream.Epoch(), stream.Head()
+	b := historyBuilder{runs: []historyRun{}, open: -1, calls: map[models.ToolCallID]string{}}
 	// [LIVENESS] Reading past the opening head waits for a live event.
 	for n := uint64(0); n < head; {
 		event, err := stream.Next(ctx)
 		if err != nil {
-			return "", 0, nil, err
+			return nil, err
 		}
 		if event.Head().Number > n {
-			events = append(events, event)
+			b.apply(event)
 			n = event.Head().Number
 		}
 	}
-	return epoch, head, events, nil
+	return b.finish(id, epoch, head, o.limit), nil
 }
 
 type historyBuilder struct {
@@ -93,11 +86,7 @@ type historyBuilder struct {
 	rewinds []rewindSpan
 }
 
-func buildHistory(id, epoch string, head uint64, events []core.Event, limit int) sessionHistory {
-	b := historyBuilder{runs: []historyRun{}, open: -1, calls: map[models.ToolCallID]string{}}
-	for _, event := range events {
-		b.apply(event)
-	}
+func (b *historyBuilder) finish(id, epoch string, head uint64, limit int) sessionHistory {
 	b.markRewound(head)
 	runs := b.runs
 	if limit > 0 && len(runs) > limit {

@@ -98,8 +98,15 @@ func TestInvalidSessionCommand(t *testing.T) {
 	if _, err := sessionCommand(t.Context(), nil, []string{"fork", "id", "--title", "   "}, nil); !errors.Is(err, ErrUsage) {
 		t.Errorf("session fork blank title: %v", err)
 	}
-	if _, err := sessionCommand(t.Context(), nil, []string{"fork", "id", "--cd", filepath.Join(t.TempDir(), "missing")}, nil); !errors.Is(err, ErrUsage) {
-		t.Errorf("session fork missing dir: %v", err)
+	for _, args := range [][]string{
+		{"fork", "id", "--before", ""},
+		{"fork", "id", "--cd", ""},
+		{"fork", "id", "--title", ""},
+		{"fork", "id", "--cd", filepath.Join(t.TempDir(), "missing")},
+	} {
+		if _, err := sessionCommand(t.Context(), nil, args, nil); !errors.Is(err, ErrUsage) {
+			t.Errorf("session %v: %v", args, err)
+		}
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
@@ -190,5 +191,47 @@ func TestAForkIntoAnotherWorkspaceTellsTheModel(t *testing.T) {
 	}
 	if !sawWorkspaceB || !sawFromB {
 		t.Fatalf("sawWorkspaceB=%v sawFromB=%v in %+v", sawWorkspaceB, sawFromB, request.Messages)
+	}
+}
+
+// A mid-Run fork cut at Run 2's prompt before a pending rules_changed notice
+// committed still regenerates that rules_changed notice on its next Run.
+func TestMidRunForkBeforePendingRulesNoticeRegeneratesIt(t *testing.T) {
+	model := testkit.NewFakeModel(testkit.Text("one"), testkit.Text("two"), testkit.Text("three"))
+	cfg, workspace := desk(t, model)
+	rules := filepath.Join(workspace, "AGENTS.md")
+	write(t, rules, "Rule v1.\n")
+	s := start(t, cfg)
+	defer s.close()
+
+	session, err := s.client.NewSession(context.Background(), contract.NewSession{Workspace: workspace})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	s.run(session.ID, "first", model, 1)
+	write(t, rules, "Rule v2.\n")
+	s.run(session.ID, "second", model, 2)
+
+	events, err := s.local.Harness.Runner().Events(context.Background(), session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var secondPromptSeq uint64
+	for _, ev := range events {
+		if mc, ok := ev.(core.MessageCommitted); ok && models.TextOf(mc.Message) == "second" {
+			secondPromptSeq = mc.Number
+		}
+	}
+	if secondPromptSeq == 0 {
+		t.Fatal("missing second prompt event")
+	}
+	fork, err := s.client.Fork(context.Background(), session.ID, contract.Fork{At: secondPromptSeq})
+	if err != nil {
+		t.Fatalf("Fork at %d: %v", secondPromptSeq, err)
+	}
+	s.run(fork.ID, "continue", model, 3)
+	request, _ := model.LastRequest()
+	if got := configNotices(request); len(got) != 1 || !strings.Contains(got[0], "Rule v2.") {
+		t.Fatalf("mid-run fork config notices = %q, want updated Rule v2.", got)
 	}
 }

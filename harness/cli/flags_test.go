@@ -39,6 +39,8 @@ func TestRunReadsBatchesAndValidatesCombinations(t *testing.T) {
 		{"--json", "--format", "json"}, {"--prompt-file", "p", "--prompts", "batch"}, {"--timeout", "-1s"},
 		{"--resume", "id", "--at", "5"}, {"--resume", "id", "--before", "m1"},
 		{"--resume", "id", "--fork", "--at", "0"}, {"--resume", "id", "--fork", "--at", "5", "--before", "m1"},
+		{"--resume", "id", "--fork", "--before", ""}, {"--resume", "id", "--fork", "--cd", ""},
+		{"--resume", "id", "--fork", "--title", ""}, {"--cd", "", "hello"},
 		{"--resume", "id", "-C", dir}, {"--resume", "id", "--fork", "--title", "   "},
 	} {
 		if _, err := parseOptions(args); err == nil {

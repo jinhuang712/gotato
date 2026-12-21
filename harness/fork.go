@@ -21,7 +21,13 @@ const forkTitle = " (fork)"
 // staleNotices are the kinds of notice written for one Run that say nothing
 // true once the Session goes on from before it: each is written anew for the
 // Run that comes instead.
-var staleNotices = []string{postoffice.NoticeModelChanged, postoffice.NoticeRulesChanged, postoffice.NoticeSkillChanged, postoffice.NoticeMCPChanged}
+var staleNotices = []string{
+	postoffice.NoticeModelChanged,
+	postoffice.NoticeWorkspaceContext,
+	postoffice.NoticeRulesChanged,
+	postoffice.NoticeSkillChanged,
+	postoffice.NoticeMCPChanged,
+}
 
 // fork answers POST RouteFork.
 func (h *Harness) fork(w http.ResponseWriter, r *http.Request) {
@@ -54,10 +60,6 @@ func (h *Harness) forkSession(ctx context.Context, id string, req contract.Fork)
 	if err != nil {
 		return record.Info{}, err
 	}
-	events, err := h.runner.Events(ctx, id)
-	if err != nil {
-		return record.Info{}, err
-	}
 	metadata := forkMetadata(f, id, workspace, title)
 	info, err := h.runner.Fork(ctx, host.ForkRequest{
 		SessionID:   id,
@@ -67,8 +69,13 @@ func (h *Harness) forkSession(ctx context.Context, id string, req contract.Fork)
 		DropNotices: staleNotices,
 		Metadata:    metadata,
 	})
-	if err != nil {
+	if err != nil || (req.Before == "" && req.At == 0) {
 		return info, err
+	}
+	events, err := h.runner.Events(ctx, id)
+	if err != nil {
+		// [LIMITATION] a failure reading parent events after the fork exists leaves the rewound notice unsent.
+		return info, nil
 	}
 	kept := req.At
 	if req.Before != "" {
@@ -112,8 +119,8 @@ func forkMetadata(f facts, id, workspace, title string) map[string]string {
 	} else if shown := f.shownTitle(); shown != "" {
 		metadata = f.titleMetadata(strings.TrimSuffix(shown, forkTitle) + forkTitle)
 	}
-	if workspace != "" {
-		metadata[contract.SessionWorkspace] = workspace
+	if dir := orDefault(workspace, f.workspace); dir != "" {
+		metadata[contract.SessionWorkspace] = dir
 	}
 	metadata[contract.SessionForked], metadata[contract.SessionFiles] = "true", f.filesOf(id)
 	return metadata

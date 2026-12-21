@@ -45,7 +45,7 @@ var sessionCommands = []operation{
 	{"session message", "session message ID [--kind steer|follow_up|interrupt] [TEXT...]", "Send an instruction to a session.", "send", "queued message_id? text?", "\"$id\" --kind steer 'Focus on tests'", "Put --kind before text. Steer at next turn (default), follow_up after the run, interrupt now. Idle: steer and follow_up start a run. Interrupt requires active work. A queued message can be withdrawn by message_id."},
 	{"session withdraw", "session withdraw ID MESSAGE_ID", "Take back a queued message.", "withdraw", "text", "\"$id\" \"$message\"", "Only pending instructions can be withdrawn. Use the message_id from session message."},
 	{"session stop", "session stop ID", "Request a stop for the current run.", "stop", "id", "\"$id\"", "Tools may already have changed files. Check session show before continuing."},
-	{"session fork", "session fork ID [--at SEQ|--before MSG] [--cd DIR] [--title TEXT]", "Copy history into a separate session.", "create", "id workspace title", "\"$id\" --at 10", "Use session history ID to find SEQ or MSG. --at cuts mid-Run too. Pass --cd DIR to isolate files in a new directory."},
+	{"session fork", "session fork ID [--at SEQ|--before MSG] [--cd DIR] [--title TEXT]", "Copy history into a separate session.", "create", "id workspace title", "\"$id\" --at 10", "Use session history ID to find SEQ or MSG. --at cuts mid-Run too. Pass --cd DIR to set the forked session's workspace."},
 	{"session rename", "session rename ID TITLE", "Change the title of a session.", "edit", "id", "\"$id\" 'API review'", "The session ID stays the same."},
 }
 

@@ -8,6 +8,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // NoticeModelChanged is the kind of the notice that tells a model it took a
@@ -235,16 +236,53 @@ func RunStopped(ended core.RunEnded) (Letter, bool) {
 // start that the conversation went back and the work of its tools did not.
 // events are those of the Session that went back, or that this one was forked
 // from; kept is the number of the last one it goes on from, and waiting are
-// the notices that wait. It reports false when no tool call started after kept,
-// since nothing was left changed, and when the same letter already waits from
-// an earlier time.
+// the notices that wait. It reports false when no tool call started after kept
+// or straddled kept, since nothing was left changed, and when the same letter
+// already waits from an earlier time.
 func SessionRewound(sessionID string, kept uint64, waiting []core.PendingNotice, events []core.Event) (Letter, bool) {
-	called := slices.ContainsFunc(events, func(event core.Event) bool {
-		return event.Kind() == core.EventKindToolStarted && event.Head().Number > kept
-	})
 	waits := slices.ContainsFunc(waiting, func(n core.PendingNotice) bool { return n.Kind == NoticeSessionRewound })
-	if !called || waits {
+	if waits || !toolRanAfter(events, kept) {
 		return Letter{}, false
 	}
 	return Letter{SessionID: sessionID, Kind: NoticeSessionRewound, Text: sessionRewoundText}, true
+}
+
+func toolRanAfter(events []core.Event, kept uint64) bool {
+	openCalls := map[models.ToolCallID]bool{}
+	for _, event := range events {
+		num := event.Head().Number
+		if num > kept {
+			if postCutToolActivity(event, openCalls) {
+				return true
+			}
+			continue
+		}
+		trackOpenTool(event, openCalls)
+	}
+	return len(openCalls) > 0
+}
+
+func trackOpenTool(event core.Event, openCalls map[models.ToolCallID]bool) {
+	switch e := event.(type) {
+	case core.ToolStarted:
+		openCalls[e.CallID] = true
+	case core.ToolEnded:
+		delete(openCalls, e.CallID)
+	case core.ToolResultCommitted:
+		if e.Message.ToolResult != nil {
+			delete(openCalls, e.Message.ToolResult.CallID)
+		}
+	}
+}
+
+func postCutToolActivity(event core.Event, openCalls map[models.ToolCallID]bool) bool {
+	switch e := event.(type) {
+	case core.ToolStarted:
+		return true
+	case core.ToolEnded:
+		return openCalls[e.CallID]
+	case core.ToolResultCommitted:
+		return e.Message.ToolResult != nil && openCalls[e.Message.ToolResult.CallID]
+	}
+	return false
 }

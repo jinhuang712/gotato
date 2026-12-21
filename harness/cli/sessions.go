@@ -37,23 +37,34 @@ func sessionCommand(ctx context.Context, c *client.Client, args []string, in io.
 	}
 }
 
+type forkFlagsSet struct {
+	at, before, dir, title bool
+}
+
 func sessionFork(ctx context.Context, c *client.Client, id string, rest []string) (any, error) {
 	var o sessionOperands
 	flags := o.flags("fork")
 	if err := parseSessionFlags(flags, rest); err != nil {
 		return nil, err
 	}
-	var atSet bool
+	var set forkFlagsSet
 	flags.Visit(func(v *flag.Flag) {
-		if v.Name == "at" {
-			atSet = true
+		switch v.Name {
+		case "at":
+			set.at = true
+		case "before":
+			set.before = true
+		case "cd", "C":
+			set.dir = true
+		case "title":
+			set.title = true
 		}
 	})
-	if err := o.checkFork(atSet); err != nil {
+	if err := o.checkFork(set); err != nil {
 		return nil, err
 	}
 	var dir string
-	if o.dir != "" {
+	if set.dir {
 		var err error
 		if dir, err = directory(o.dir); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrUsage, err)
@@ -62,13 +73,17 @@ func sessionFork(ctx context.Context, c *client.Client, id string, rest []string
 	return c.Fork(ctx, id, contract.Fork{Before: o.before, At: o.at, Workspace: dir, Title: o.title})
 }
 
-func (o sessionOperands) checkFork(atSet bool) error {
+func (o sessionOperands) checkFork(set forkFlagsSet) error {
 	switch {
-	case atSet && o.at == 0:
+	case set.at && o.at == 0:
 		return fmt.Errorf("%w: --at must be positive", ErrUsage)
-	case o.before != "" && o.at != 0:
+	case set.before && strings.TrimSpace(o.before) == "":
+		return fmt.Errorf("%w: --before requires a message ID", ErrUsage)
+	case set.before && set.at:
 		return fmt.Errorf("%w: choose --before or --at, not both", ErrUsage)
-	case o.title != "" && strings.TrimSpace(o.title) == "":
+	case set.dir && strings.TrimSpace(o.dir) == "":
+		return fmt.Errorf("%w: --cd requires a directory", ErrUsage)
+	case set.title && strings.TrimSpace(o.title) == "":
 		return fmt.Errorf("%w: --title must not be blank", ErrUsage)
 	}
 	return nil

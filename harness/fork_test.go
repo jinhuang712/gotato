@@ -192,4 +192,14 @@ func TestAForkAtMidRunWithWorkspaceAndTitle(t *testing.T) {
 			t.Errorf("fork %s = %d, want 400", name, status)
 		}
 	}
+
+	// A nested fork cut at an early entry inherited from A keeps B's workspace
+	// when no new Workspace is supplied.
+	var grandchild contract.SessionInfo
+	if status := r.do(http.MethodPost, path(contract.RouteFork, fork.ID), contract.Fork{At: afterFirstTool}, &grandchild); status != http.StatusCreated {
+		t.Fatalf("nested fork = %d, want 201", status)
+	}
+	if grandchild.Workspace != otherDir {
+		t.Fatalf("nested fork workspace = %q, want parent B's %q", grandchild.Workspace, otherDir)
+	}
 }
