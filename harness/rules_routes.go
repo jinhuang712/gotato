@@ -1,0 +1,147 @@
+package harness
+
+import (
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/rules"
+	"github.com/jinhuang712/gotato/models"
+)
+
+// RulesService manages Gotato-specific atomic rule files across global and
+// workspace layers.
+type RulesService interface {
+	List(workspace string) contract.AtomicRuleList
+	Get(scope, workspace, slug string) (contract.AtomicRuleInfo, error)
+	Save(req contract.SaveRule) (contract.AtomicRuleInfo, error)
+	SetEnabled(slug string, req contract.SetRuleEnabled) (contract.AtomicRuleInfo, error)
+	Delete(scope, workspace, slug string, expectedRevision *string) error
+}
+
+var errNoRules = models.ErrorOf(models.CodeInvalidArgument, "harness: this Daemon has no atomic rules store configured")
+
+func (h *Harness) listRules(w http.ResponseWriter, r *http.Request) {
+	if h.cfg.Rules == nil {
+		writeJSON(w, http.StatusOK, contract.AtomicRuleList{Rules: []contract.AtomicRuleInfo{}})
+		return
+	}
+	ws, err := h.optionalWorkspaceQuery(r)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, h.cfg.Rules.List(ws))
+}
+
+func (h *Harness) getRule(w http.ResponseWriter, r *http.Request) {
+	scope, ws, ok := h.ruleQueryTarget(w, r)
+	if !ok {
+		return
+	}
+	info, err := h.cfg.Rules.Get(scope, ws, r.PathValue("slug"))
+	if err != nil {
+		writeError(w, mapRuleError(err))
+		return
+	}
+	writeJSON(w, http.StatusOK, info)
+}
+
+func (h *Harness) saveRule(w http.ResponseWriter, r *http.Request) {
+	var req contract.SaveRule
+	if !h.decodeRuleBody(w, r, &req, &req.Workspace) {
+		return
+	}
+	h.writeRuleResult(w, func() (contract.AtomicRuleInfo, error) { return h.cfg.Rules.Save(req) })
+}
+
+func (h *Harness) setRuleEnabled(w http.ResponseWriter, r *http.Request) {
+	var req contract.SetRuleEnabled
+	if !h.decodeRuleBody(w, r, &req, &req.Workspace) {
+		return
+	}
+	slug := r.PathValue("slug")
+	h.writeRuleResult(w, func() (contract.AtomicRuleInfo, error) { return h.cfg.Rules.SetEnabled(slug, req) })
+}
+
+func (h *Harness) deleteRule(w http.ResponseWriter, r *http.Request) {
+	scope, ws, ok := h.ruleQueryTarget(w, r)
+	if !ok {
+		return
+	}
+	var rev *string
+	if r.URL.Query().Has("revision") {
+		v := r.URL.Query().Get("revision")
+		rev = &v
+	}
+	if err := h.cfg.Rules.Delete(scope, ws, r.PathValue("slug"), rev); err != nil {
+		writeError(w, mapRuleError(err))
+		return
+	}
+	h.hub.send(contract.NoticeRules)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Harness) ruleQueryTarget(w http.ResponseWriter, r *http.Request) (scope, ws string, ok bool) {
+	if h.cfg.Rules == nil {
+		writeError(w, errNoRules)
+		return "", "", false
+	}
+	ws, err := h.optionalWorkspaceQuery(r)
+	if err != nil {
+		writeError(w, err)
+		return "", "", false
+	}
+	return strings.TrimSpace(r.URL.Query().Get("scope")), ws, true
+}
+
+func (h *Harness) decodeRuleBody(w http.ResponseWriter, r *http.Request, dst any, wsField *string) bool {
+	if h.cfg.Rules == nil {
+		writeError(w, errNoRules)
+		return false
+	}
+	if !decode(w, r, dst) {
+		return false
+	}
+	if *wsField != "" {
+		ws, err := h.resolveWorkspace(*wsField)
+		if err != nil {
+			writeError(w, err)
+			return false
+		}
+		*wsField = ws
+	}
+	return true
+}
+
+func (h *Harness) writeRuleResult(w http.ResponseWriter, mutate func() (contract.AtomicRuleInfo, error)) {
+	info, err := mutate()
+	if err != nil {
+		writeError(w, mapRuleError(err))
+		return
+	}
+	h.hub.send(contract.NoticeRules)
+	writeJSON(w, http.StatusOK, info)
+}
+
+func (h *Harness) optionalWorkspaceQuery(r *http.Request) (string, error) {
+	raw := strings.TrimSpace(r.URL.Query().Get("workspace"))
+	if raw == "" {
+		return "", nil
+	}
+	return h.resolveWorkspace(raw)
+}
+
+func mapRuleError(err error) error {
+	switch {
+	case errors.Is(err, rules.ErrNotFound):
+		return models.ErrorOf(models.CodeNotFound, err.Error())
+	case errors.Is(err, rules.ErrInvalid):
+		return models.ErrorOf(models.CodeInvalidArgument, err.Error())
+	case errors.Is(err, rules.ErrConflict):
+		return models.ErrorOf(models.CodeInvalidState, err.Error())
+	default:
+		return err
+	}
+}

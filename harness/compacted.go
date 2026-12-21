@@ -83,7 +83,7 @@ func nonPrinting(r rune) bool { return !strconv.IsPrint(r) }
 
 func isRebasedNotice(kind string) bool {
 	switch kind {
-	case postoffice.NoticeWorkspaceContext, postoffice.NoticeRulesChanged, postoffice.NoticeRulesActivated, postoffice.NoticeSkillChanged, postoffice.NoticeMCPChanged:
+	case postoffice.NoticeWorkspaceContext, postoffice.NoticeRulesChanged, postoffice.NoticeRulesActivated, postoffice.NoticeSkillChanged, postoffice.NoticeMCPChanged, postoffice.NoticeToolDisabled:
 		return true
 	}
 	return false
@@ -126,6 +126,9 @@ func (p segmentNoticePreparer) PrepareTurn(ctx context.Context, pending core.Pen
 		sent = true
 	}
 	if p.h.rebaseMCP(ctx, id) {
+		sent = true
+	}
+	if p.h.rebaseRememberTool(id) {
 		sent = true
 	}
 	return core.TurnPrepared{Changed: sent}, nil

@@ -90,12 +90,19 @@ func (h *Harness) choose(s setup, f facts, p contract.Prompt) (model, effort str
 // returns the Versions to keep with the Run, as noteConfigChange does.
 func (h *Harness) noteBefore(ctx context.Context, id string, run plannedRun, mcpVersions map[string]string) (versions string, err error) {
 	closed := h.takeClosed(id)
+	given, err := h.prepareBeforeConfig(ctx, id, run, closed)
+	if err != nil {
+		return "", err
+	}
+	if err := h.validateRememberBeforeRun(ctx, id, run); err != nil {
+		return "", err
+	}
+	return h.noteConfigChange(ctx, id, given, mcpVersions)
+}
+
+func (h *Harness) prepareBeforeConfig(ctx context.Context, id string, run plannedRun, closed []core.Segment) (string, error) {
 	if run.prompt.Before != "" || run.prompt.After != "" {
-		given, err := h.goBack(ctx, id, run.model, run.prompt)
-		if err != nil {
-			return "", err
-		}
-		return h.noteConfigChange(ctx, id, given, mcpVersions)
+		return h.goBack(ctx, id, run.model, run.prompt)
 	}
 	for _, segment := range closed {
 		// [LIMITATION] a letter that cannot be written is lost: the Recap and read_result still lead to the same facts.
@@ -103,19 +110,16 @@ func (h *Harness) noteBefore(ctx context.Context, id string, run plannedRun, mcp
 	}
 	if len(closed) > 0 {
 		h.resetMCPFreeze(id)
+		h.resetRememberFreeze(id)
 	}
 	h.noteLostStop(ctx, id, run.facts)
 	if run.facts.forked {
-		given, err := h.noteFork(ctx, id, run.model, run.prompt.Text)
-		if err != nil {
-			return "", err
-		}
-		return h.noteConfigChange(ctx, id, given, mcpVersions)
+		return h.noteFork(ctx, id, run.model, run.prompt.Text)
 	}
 	if err := h.noteModelChange(ctx, id, run.facts, run.model); err != nil {
 		return "", err
 	}
-	return h.noteConfigChange(ctx, id, h.lastVersions(id), mcpVersions)
+	return h.lastVersions(id), nil
 }
 
 // noteLostStop writes the notice of a stopped Run that the Daemon which ended
@@ -223,6 +227,9 @@ func (h *Harness) registerProfile(name, model string, reg registeredProfile) err
 	sources := []core.ToolSource{sessionOrchSource{h: h, tools: []models.Tool{h.spawnTool(), h.sendTool()}}}
 	if h.cfg.MCP != nil {
 		sources = append(sources, sessionMCPSource{h: h})
+	}
+	if h.cfg.Proposals != nil {
+		sources = append(sources, sessionRememberSource{h: h})
 	}
 	err := h.profiles.RegisterAgentProfileInline(profile.AgentProfile{
 		Name:           name,

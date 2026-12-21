@@ -21,15 +21,16 @@ import (
 // The live text fields are carried in memory only for append-only notices and
 // compaction rebases.
 type Versions struct {
-	Scope       string            `json:"scope,omitempty"`
-	Workspace   string            `json:"workspace,omitempty"`
-	Folders     string            `json:"folders,omitempty"`
-	ContextHash string            `json:"context_hash,omitempty"`
-	Rules       map[string]string `json:"rules,omitempty"`
-	AtomicRules map[string]string `json:"atomic_rules,omitempty"`
-	PathRules   map[string]string `json:"path_rules,omitempty"`
-	Skills      map[string]string `json:"skills,omitempty"`
-	MCP         map[string]string `json:"mcp,omitempty"`
+	Scope            string            `json:"scope,omitempty"`
+	Workspace        string            `json:"workspace,omitempty"`
+	Folders          string            `json:"folders,omitempty"`
+	ContextHash      string            `json:"context_hash,omitempty"`
+	Rules            map[string]string `json:"rules,omitempty"`
+	AtomicRules      map[string]string `json:"atomic_rules,omitempty"`
+	PathRules        map[string]string `json:"path_rules,omitempty"`
+	Skills           map[string]string `json:"skills,omitempty"`
+	MCP              map[string]string `json:"mcp,omitempty"`
+	RememberDisabled bool              `json:"remember_disabled,omitempty"`
 
 	WorkspaceText   string                `json:"-"`
 	FoldersText     string                `json:"-"`
@@ -48,7 +49,7 @@ type Versions struct {
 // with the Run, or an error if delivering required workspace or rule notices
 // fails. The caller holds the Session's reservation.
 func (h *Harness) noteConfigChange(ctx context.Context, id, given string, mcpVersions map[string]string) (string, error) {
-	if h.cfg.Versions == nil && h.cfg.MCP == nil {
+	if h.cfg.Versions == nil && h.cfg.MCP == nil && h.cfg.Experimental == nil {
 		return "", nil
 	}
 	now := h.currentVersions(id, mcpVersions)
@@ -74,6 +75,7 @@ func (h *Harness) currentVersions(id string, mcpVersions map[string]string) Vers
 		now = h.cfg.Versions(models.SessionID(id))
 	}
 	now.MCP = mcpVersions
+	now.RememberDisabled = h.isRememberTombstoned(id)
 	return now
 }
 
@@ -92,7 +94,7 @@ func (h *Harness) sendConfigLetters(ctx context.Context, letters []postoffice.Le
 }
 
 func isRequiredConfigNotice(kind string) bool {
-	return kind == postoffice.NoticeWorkspaceContext || kind == postoffice.NoticeRulesChanged
+	return kind == postoffice.NoticeWorkspaceContext || kind == postoffice.NoticeRulesChanged || kind == postoffice.NoticeToolDisabled
 }
 
 func (h *Harness) recordTail(ctx context.Context, id string) []models.Message {
@@ -118,7 +120,8 @@ func (h *Harness) pendingConfigLetters(id, given, encoded string, tail []models.
 	if needsContext {
 		letters = append(letters, rebasedPathRuleLetters(id, tail, before, now)...)
 		letters = append(letters, loadedSkillLetters(id, tail, before, now)...)
-		return append(letters, mcpChangeLetters(id, before.MCP, now.MCP)...)
+		letters = append(letters, mcpChangeLetters(id, before.MCP, now.MCP)...)
+		return append(letters, toolDisabledLetters(id, before, now)...)
 	}
 	return append(letters, h.configLetters(id, tail, before, now)...)
 }
@@ -144,6 +147,7 @@ func (h *Harness) configLetters(id string, tail []models.Message, before, now Ve
 	}
 	letters = append(letters, ruleChangeLetters(id, tail, before, now)...)
 	letters = append(letters, mcpChangeLetters(id, before.MCP, now.MCP)...)
+	letters = append(letters, toolDisabledLetters(id, before, now)...)
 	if scopeChanged {
 		return append(letters, loadedSkillLetters(id, tail, before, now)...)
 	}
@@ -281,6 +285,13 @@ func mcpChangeLetters(id string, before, now map[string]string) []postoffice.Let
 		letters = append(letters, postoffice.MCPChanged(id, server, diff[server]))
 	}
 	return letters
+}
+
+func toolDisabledLetters(id string, before, now Versions) []postoffice.Letter {
+	if !before.RememberDisabled && now.RememberDisabled {
+		return []postoffice.Letter{postoffice.ToolDisabled(id, contract.ToolRemember)}
+	}
+	return nil
 }
 
 func workspaceDelta(before, now Versions) string {

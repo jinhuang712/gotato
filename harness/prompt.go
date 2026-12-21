@@ -97,6 +97,9 @@ func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Pro
 		unlockScope()
 		return nil, err
 	}
+	if run.rememberSlash {
+		run.prompt.Text = formatRememberPrompt(run.rememberNote, run.facts.workspace)
+	}
 	versions, err := h.noteBefore(ctx, id, run, tools.versions)
 	if err != nil {
 		unlockScope()
@@ -188,12 +191,18 @@ type plannedRun struct {
 	facts                facts
 	prompt               contract.Prompt
 	model, effort, agent string
+	rememberSlash        bool
+	rememberNote         string
 }
 
 // plan reads what a Run of p needs, or refuses it. It reserves nothing.
 func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt, mode attachMode) (plannedRun, error) {
 	if strings.TrimSpace(p.Text) == "" {
 		return plannedRun{}, models.ErrorOf(models.CodeInvalidArgument, "harness: the prompt is blank")
+	}
+	remNote, remSlash := parseRememberSlash(p.Text)
+	if remSlash && !h.rememberEnabled() {
+		return plannedRun{}, models.ErrorOf(models.CodeInvalidArgument, "harness: /remember is disabled; enable experimental.remember first")
 	}
 	setup := h.setup()
 	if !h.keySet(setup) {
@@ -217,7 +226,15 @@ func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt, mode a
 			return plannedRun{}, err
 		}
 	}
-	return plannedRun{facts: f, prompt: p, model: model, effort: effort, agent: agent}, nil
+	return plannedRun{
+		facts:         f,
+		prompt:        p,
+		model:         model,
+		effort:        effort,
+		agent:         agent,
+		rememberSlash: remSlash,
+		rememberNote:  remNote,
+	}, nil
 }
 
 // launch runs request in a goroutine under the Harness's context and waits for
@@ -369,6 +386,9 @@ func (h *Harness) titleUpdate(id, text string) map[string]string {
 	if f.frozenMCPDirty {
 		out[contract.SessionMCPTools] = marshalFrozenMCP(f.frozenMCP)
 	}
+	if f.rememberDirty && f.rememberFrozen != "" {
+		out[contract.SessionRememberTool] = f.rememberFrozen
+	}
 	return out
 }
 
@@ -400,22 +420,30 @@ func firstLine(message string) string {
 func (h *Harness) admitted(id, model, effort string, update map[string]string) {
 	h.mu.Lock()
 	if f := h.sessions[id]; f != nil {
-		f.model, f.effort, f.ran, f.forked = model, effort, true, false
-		if versions, ok := update[contract.SessionVersions]; ok {
-			f.versions = versions
-		}
-		if raw, ok := update[contract.SessionMCPTools]; ok && marshalFrozenMCP(f.frozenMCP) == raw {
-			f.frozenMCPDirty = false
-			f.mcpInStore = true
-			f.rawMCP = raw
-		}
-		if title, ok := update[contract.SessionTitle]; ok {
-			f.title = title
-			if f.reported == title {
-				f.reported = ""
-			}
-		}
+		applyAdmittedUpdate(f, model, effort, update)
 	}
 	h.mu.Unlock()
 	h.hub.send(contract.NoticeSessions)
+}
+
+func applyAdmittedUpdate(f *facts, model, effort string, update map[string]string) {
+	f.model, f.effort, f.ran, f.forked = model, effort, true, false
+	if versions, ok := update[contract.SessionVersions]; ok {
+		f.versions = versions
+	}
+	if raw, ok := update[contract.SessionMCPTools]; ok && marshalFrozenMCP(f.frozenMCP) == raw {
+		f.frozenMCPDirty = false
+		f.mcpInStore = true
+		f.rawMCP = raw
+	}
+	if raw, ok := update[contract.SessionRememberTool]; ok && f.rememberFrozen == raw {
+		f.rememberDirty = false
+		f.rawRemember = raw
+	}
+	if title, ok := update[contract.SessionTitle]; ok {
+		f.title = title
+		if f.reported == title {
+			f.reported = ""
+		}
+	}
 }

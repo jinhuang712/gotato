@@ -79,6 +79,16 @@ func (h *Harness) mountConfigRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+contract.RouteMCPServer, h.changeMCPServer)
 	mux.HandleFunc("DELETE "+contract.RouteMCPServer, h.removeMCPServer)
 	mux.HandleFunc("POST "+contract.RouteCheckMCPServer, h.checkMCPServer)
+	mux.HandleFunc("GET "+contract.RouteRules, h.listRules)
+	mux.HandleFunc("POST "+contract.RouteRules, h.saveRule)
+	mux.HandleFunc("GET "+contract.RouteRule, h.getRule)
+	mux.HandleFunc("POST "+contract.RouteRule, h.setRuleEnabled)
+	mux.HandleFunc("DELETE "+contract.RouteRule, h.deleteRule)
+	mux.HandleFunc("GET "+contract.RouteRuleProposals, h.listRuleProposals)
+	mux.HandleFunc("POST "+contract.RouteRuleProposalApprove, h.approveRuleProposal)
+	mux.HandleFunc("POST "+contract.RouteRuleProposalDismiss, h.dismissRuleProposal)
+	mux.HandleFunc("GET "+contract.RouteExperimental, h.getExperimental)
+	mux.HandleFunc("POST "+contract.RouteExperimental, h.setExperimental)
 }
 
 func (h *Harness) mountSessionRoutes(mux *http.ServeMux) {

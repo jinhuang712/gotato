@@ -41,6 +41,7 @@ const (
 	NoticeRulesActivated   = "rules_activated"
 	NoticeSkillChanged     = "skill_changed"
 	NoticeMCPChanged       = "mcp_changed"
+	NoticeToolDisabled     = "tool_disabled"
 )
 
 // Change is what happened to a rule file or a skill between two Runs.
@@ -121,6 +122,10 @@ var table = []Row{
 	{
 		Kind: NoticeMCPChanged, Writer: WriterHarness,
 		When: "an MCP server was added, changed or removed since the Session's last Run",
+	},
+	{
+		Kind: NoticeToolDisabled, Writer: WriterHarness,
+		When: "an experimental tool frozen into this Session was disabled between Runs",
 	},
 	{
 		Kind: NoticeRunStopped, Writer: WriterHarness, Event: core.EventKindRunEnded,
@@ -223,6 +228,16 @@ func MCPChanged(sessionID, server string, change Change) Letter {
 	}
 	return Letter{SessionID: sessionID, Kind: NoticeMCPChanged,
 		Text: "MCP server " + server + " was " + string(change) + " during this conversation. Use mcp_search to inspect its tools and schemas, and call_tool to invoke them."}
+}
+
+// ToolDisabled builds the append-only notice informing the model that an
+// experimental tool whose schema stays frozen in the Session was disabled.
+func ToolDisabled(sessionID, toolName string) Letter {
+	return Letter{
+		SessionID: sessionID,
+		Kind:      NoticeToolDisabled,
+		Text:      "The experimental tool " + toolName + " was disabled during this conversation and is no longer available.",
+	}
 }
 
 // RunStopped builds the letter that tells the model of a Session's next Run

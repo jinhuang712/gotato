@@ -105,6 +105,12 @@ type Config struct {
 	Tasks TaskSource
 	// Workspaces are the named Workspaces. Nil is none, and none can be made.
 	Workspaces Workspaces
+	// Rules manages Gotato-specific atomic rule files. Nil disables rule routes.
+	Rules RulesService
+	// Proposals manages queued rule proposals from ToolRemember. Nil disables remember proposals.
+	Proposals ProposalService
+	// Experimental manages optional experimental feature toggles. Nil treats all flags as disabled.
+	Experimental ExperimentalService
 	// ResolveWorkspace resolves and validates the workspace named when a
 	// Session is created or forked. Nil accepts any workspace string as-is
 	// (including empty or logical identifiers) without touching the local

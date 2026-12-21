@@ -20,7 +20,9 @@ import (
 	"github.com/jinhuang712/gotato/harness"
 	"github.com/jinhuang712/gotato/harness/accounts"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/experimental"
 	"github.com/jinhuang712/gotato/harness/mcppool"
+	"github.com/jinhuang712/gotato/harness/proposals"
 	"github.com/jinhuang712/gotato/harness/protocol"
 	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/harness/rules"
@@ -105,31 +107,58 @@ func New(cfg Config) (*Local, error) {
 	l.mcp = mcppool.New(mcppool.Config{Dir: cfg.GlobalDir})
 	reg := registry.New(registry.Config{GlobalDir: cfg.GlobalDir, Named: namedWith(named), DefaultWorkspace: defaultWS})
 	l.reg = reg
-	// update_session asks the Harness, built after it, who gave a Session's title.
-	byPerson := func(session models.SessionID) bool { return l.TitleByPerson(session) }
-	tools := slices.Concat(l.sandbox.Tools(), outside.Tools(), []models.Tool{protocol.UpdateSession(byPerson), protocol.LoadSkill(reg.Held)})
-	l.Harness, err = harness.New(harness.Config{
-		DataDir: cfg.DataDir, GlobalDir: cfg.GlobalDir, Version: cfg.Version, Socket: cfg.Socket, Instance: cfg.Instance, Peers: cfg.Peers,
-		Models:   account,
-		NewModel: cfg.NewModel,
-		Tools:    tools, ContextBuilder: l.contextBuilder(reg.ContextBuilder()),
-		ModelTools:     l.modelTools,
-		Pin:            pinWith(reg),
-		Versions:       versionsWith(reg),
-		MatchPathRules: matchPathRulesWith(reg),
-		Describe:       describeWith(reg, outside),
-		FilesDir:       filepath.Join(cmp.Or(cfg.DataDir, temp), filesDir), DescribeFile: sandbox.DescribeFile,
-		Tasks:            taskSource{l.sandbox},
-		Workspaces:       named,
-		ResolveWorkspace: localWorkspace,
-		MCP:              l.mcp,
-		Forget:           l.forget,
-		SweepScratch:     l.sandbox.Sweep,
-	})
+	l.Harness, err = harness.New(l.harnessConfig(cfg, harnessDeps{
+		temp: temp, named: named, account: account, outside: outside, reg: reg,
+	}))
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("local: start the harness: %w", err), l.mcp.Close(), l.sandbox.Close(), l.removeTemp())
 	}
 	return l, nil
+}
+
+type harnessDeps struct {
+	temp    string
+	named   *workspaces.Store
+	account *accounts.Accounts
+	outside *web.Web
+	reg     *registry.Registry
+}
+
+func (l *Local) harnessConfig(cfg Config, d harnessDeps) harness.Config {
+	rulesSvc, propsSvc, expSvc := newRuleServices(cfg, d.reg)
+	// update_session asks the Harness, built after it, who gave a Session's title.
+	byPerson := func(session models.SessionID) bool { return l.TitleByPerson(session) }
+	tools := slices.Concat(l.sandbox.Tools(), d.outside.Tools(), []models.Tool{protocol.UpdateSession(byPerson), protocol.LoadSkill(d.reg.Held)})
+	return harness.Config{
+		DataDir: cfg.DataDir, GlobalDir: cfg.GlobalDir, Version: cfg.Version, Socket: cfg.Socket, Instance: cfg.Instance, Peers: cfg.Peers,
+		Models:           d.account,
+		NewModel:         cfg.NewModel,
+		Tools:            tools,
+		ContextBuilder:   l.contextBuilder(d.reg.ContextBuilder()),
+		ModelTools:       l.modelTools,
+		Pin:              pinWith(d.reg),
+		Versions:         versionsWith(d.reg),
+		MatchPathRules:   matchPathRulesWith(d.reg),
+		Describe:         describeWith(d.reg, d.outside),
+		FilesDir:         filepath.Join(cmp.Or(cfg.DataDir, d.temp), filesDir),
+		DescribeFile:     sandbox.DescribeFile,
+		Tasks:            taskSource{l.sandbox},
+		Workspaces:       d.named,
+		Rules:            rulesSvc,
+		Proposals:        propsSvc,
+		Experimental:     expSvc,
+		ResolveWorkspace: localWorkspace,
+		MCP:              l.mcp,
+		Forget:           l.forget,
+		SweepScratch:     l.sandbox.Sweep,
+	}
+}
+
+func newRuleServices(cfg Config, reg *registry.Registry) (harness.RulesService, harness.ProposalService, harness.ExperimentalService) {
+	ruleStore := rules.NewStore()
+	expStore := experimental.New(cfg.GlobalDir)
+	propStore := proposals.New(cfg.DataDir, cfg.GlobalDir, ruleStore)
+	return &localRules{globalDir: cfg.GlobalDir, store: ruleStore, reg: reg}, propStore, expStore
 }
 
 // Close closes the Harness, then the MCP servers it held, stops every

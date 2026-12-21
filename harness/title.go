@@ -23,11 +23,12 @@ var errPendingSuperseded = errors.New("harness: pending metadata superseded")
 // pendingUpdate captures cached metadata waiting to be flushed along with the
 // Record generation and baseline title it was derived from.
 type pendingUpdate struct {
-	update    map[string]string
-	createdAt time.Time
-	baseTitle string
-	baseMCP   string
-	byPerson  bool
+	update       map[string]string
+	createdAt    time.Time
+	baseTitle    string
+	baseMCP      string
+	baseRemember string
+	byPerson     bool
 }
 
 func (p pendingUpdate) filterFor(stored facts) map[string]string {
@@ -41,6 +42,9 @@ func (p pendingUpdate) filterFor(stored facts) map[string]string {
 	}
 	if stored.rawMCP != p.baseMCP {
 		delete(out, contract.SessionMCPTools)
+	}
+	if stored.rawRemember != p.baseRemember {
+		delete(out, contract.SessionRememberTool)
 	}
 	if len(out) == 0 {
 		return nil
@@ -100,11 +104,12 @@ func (h *Harness) pendingTitles() map[string]pendingUpdate {
 	for id, f := range h.sessions {
 		if update := f.pendingMetadata(); update != nil {
 			left[id] = pendingUpdate{
-				update:    update,
-				createdAt: f.createdAt,
-				baseTitle: f.title,
-				baseMCP:   f.rawMCP,
-				byPerson:  f.byPerson,
+				update:       update,
+				createdAt:    f.createdAt,
+				baseTitle:    f.title,
+				baseMCP:      f.rawMCP,
+				baseRemember: f.rawRemember,
+				byPerson:     f.byPerson,
 			}
 		}
 	}
@@ -162,6 +167,10 @@ func (h *Harness) stored(id string, wrote map[string]string) {
 		f.frozenMCPDirty = false
 		f.mcpInStore = true
 		f.rawMCP = raw
+	}
+	if raw, has := wrote[contract.SessionRememberTool]; has && f.rememberFrozen == raw {
+		f.rememberDirty = false
+		f.rawRemember = raw
 	}
 	title, hasTitle := wrote[contract.SessionTitle]
 	// [DATA-LOSS] a write of the Agent's title that ends after the person renamed to the same title leaves the person's to store, with who gave it.
@@ -238,6 +247,12 @@ func (f facts) pendingMetadata() map[string]string {
 		}
 		update[contract.SessionMCPTools] = marshalFrozenMCP(f.frozenMCP)
 	}
+	if f.rememberDirty && f.rememberFrozen != "" {
+		if update == nil {
+			update = map[string]string{}
+		}
+		update[contract.SessionRememberTool] = f.rememberFrozen
+	}
 	return update
 }
 
@@ -250,15 +265,6 @@ func (f facts) titleMetadata(title string) map[string]string {
 	}
 	return update
 }
-
-// mergeMode distinguishes merging cached facts while this Instance owns an
-// active Run/admission on the Session versus an idle read.
-type mergeMode uint8
-
-const (
-	mergeIdle mergeMode = iota
-	mergeActive
-)
 
 func (h *Harness) mergeModeLocked(id string) mergeMode {
 	if _, running := h.running[id]; running {
@@ -308,7 +314,7 @@ func (h *Harness) pruneSessionsLocked(keepID string) {
 		if len(h.sessions) <= maxCachedSessions {
 			return
 		}
-		if id == keepID || f.reported != "" || f.frozenMCPDirty {
+		if id == keepID || f.reported != "" || f.frozenMCPDirty || f.rememberDirty {
 			continue
 		}
 		if _, running := h.running[id]; running {
@@ -319,49 +325,6 @@ func (h *Harness) pruneSessionsLocked(keepID string) {
 		}
 		delete(h.sessions, id)
 	}
-}
-
-func mergeFacts(old, next facts, mode mergeMode) facts {
-	if keepPendingTitle(old, next) {
-		next.reported = old.reported
-	}
-	next.byPerson = next.byPerson || old.byPerson
-	next.ran = next.ran || old.ran
-	if next.epoch == "" {
-		next.epoch = old.epoch
-	}
-	if old.frozenMCPDirty || (old.mcpFrozen && !next.mcpInStore) {
-		next.frozenMCP = slices.Clone(old.frozenMCP)
-		next.rawMCP = old.rawMCP
-		next.mcpFrozen = old.mcpFrozen
-		next.mcpInStore = old.mcpInStore
-		next.frozenMCPDirty = old.frozenMCPDirty
-	} else if mode == mergeActive && !old.mcpFrozen && !next.mcpInStore {
-		// [CONCURRENCY] never let a concurrent reread clobber pending Turn 1 MCP discovery on this Instance.
-		next.mcpFrozen = false
-		next.frozenMCP = nil
-	}
-	return next
-}
-
-func keepPendingTitle(old, next facts) bool {
-	if old.reported == "" {
-		return false
-	}
-	if next.title == old.reported && (!old.byPerson || next.byPerson) {
-		return false
-	}
-	return !next.byPerson || next.title == old.title
-}
-
-func sameRecordGeneration(old, next facts) bool {
-	if old.epoch != "" && next.epoch != "" && old.epoch != next.epoch {
-		return false
-	}
-	if !old.createdAt.IsZero() && !next.createdAt.IsZero() && !old.createdAt.Equal(next.createdAt) {
-		return false
-	}
-	return next.runs >= old.runs
 }
 
 // resetFacts replaces any cached state for a freshly created Record, ensuring

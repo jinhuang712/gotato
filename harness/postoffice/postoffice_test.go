@@ -25,6 +25,7 @@ func TestTheTableListsEveryKindOnce(t *testing.T) {
 		postoffice.NoticeRulesActivated:   postoffice.WriterHarness,
 		postoffice.NoticeSkillChanged:     postoffice.WriterHarness,
 		postoffice.NoticeMCPChanged:       postoffice.WriterHarness,
+		postoffice.NoticeToolDisabled:     postoffice.WriterHarness,
 		postoffice.NoticeSegmentClosed:    postoffice.WriterHarness,
 	}
 	rows := postoffice.Table()

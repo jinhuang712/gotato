@@ -29,6 +29,7 @@ var staleNotices = []string{
 	postoffice.NoticeRulesActivated,
 	postoffice.NoticeSkillChanged,
 	postoffice.NoticeMCPChanged,
+	postoffice.NoticeToolDisabled,
 }
 
 // fork answers POST RouteFork.
@@ -144,6 +145,9 @@ func forkMetadata(f facts, target forkTarget) map[string]string {
 		metadata[contract.SessionWorkspace] = dir
 	}
 	metadata[contract.SessionForked], metadata[contract.SessionFiles] = "true", f.filesOf(target.id)
+	if f.rememberFrozen != "" {
+		metadata[contract.SessionRememberTool] = f.rememberFrozen
+	}
 	// [CONTRACT] A human-initiated fork starts as a clean top-level Session without inherited helper lineage or stop marks.
 	metadata[contract.SessionParent] = ""
 	metadata[contract.SessionCollabGroup] = ""
@@ -190,6 +194,7 @@ func (h *Harness) noteFork(ctx context.Context, id, model, text string) (given s
 		return "", err
 	}
 	if len(doc.Messages) == 0 {
+		h.resetRememberFreeze(id)
 		h.nameAfter(id, text)
 	}
 	wrote, given := writtenAbove(doc.Messages, events)
