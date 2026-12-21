@@ -42,12 +42,12 @@ The immediate focus is **missing Desktop interactions**. Find highlights matches
 | Area | Work that can proceed now | What the release needs |
 |---|---|---|
 | [Desktop](apps/desktop/README.md) | Resolve the local storage location and covered message range needed by the remaining conversation shortcuts. | The maintainer checks input, clipboard, menus and motion on an unlocked Mac. |
-| [Harness](docs/harness/README.md) | Exercise shared MCP connections during a configuration change. | A Run keeps its tools through a reload. The next Run sees the change. Try a separately installed server. |
-| [Runtime](docs/runtime/README.md) | Review the offline crash replay and 2,000-Turn results. | A recovered Session continues from the saved Record. A live check measures what a Recap retained. |
-| [Models](docs/models/specs/model.md) | Check response phases, Chat Completions and Gemini as each endpoint becomes available. | Capture a streamed reply and tool replay on a funded Gemini endpoint, and verify phase labels on Responses. |
+| [Harness](docs/harness/README.md) | Shared MCP connections, the unified CLI, and agent discovery are verified; `harness/v0.1.0` shipped on `6c6413f7`. | Maintainer review of the rewritten positioning documents to sign off Headless harness MVP and Context growth in long Sessions. |
+| [Runtime](docs/runtime/README.md) | Crash replay, 2,000-Turn workloads, and live Recap checks are verified; `v0.3.9` shipped on `6c6413f7`. | Expose the active segment budget in inspection and recheck breaking changes and footprint before tagging `v0.4.0`. |
+| [Models](docs/models/specs/model.md) | All four wire APIs, Gemini streaming and tool replay, and Responses phases passed on OpenCode Go; `models/v0.1.0` shipped on `6c6413f7`. | Ready for `v0.4.0`; direct Google and Anthropic credentials remain unqualified separately. |
 | [Eval](docs/harness/specs/eval.md) | Group the cross-screen checks for Run control, recovery and configuration with the daily scenarios. | Compare memory and idle CPU under the same conditions and play the 23 scenarios on the candidate. |
 
-**Release order.** The five libraries target v0.4.0 on one commit. Desktop v0.1.0 can start acceptance on that candidate while the libraries qualify. Publish the app after the library tags and Mac checks are complete. Delegated work, remote Sessions and other operating systems follow separately. The [release guide](CONTRIBUTING.md#contributing-cut-a-release) covers tagging and installation checks. The pmo dashboard shows the current evidence and open decisions.
+**Release order.** The five libraries published an initial tested set on `6c6413f7` (Runtime `v0.3.9`; `models`, `adapters/http`, `adapters/mcp`, and `harness` `v0.1.0`). Small iterations bump the patch version (`Z`) on all five libraries together on one tested commit while Runtime iterates toward `v0.4.0`. Desktop `v0.1.0` can run acceptance in parallel and publishes after the library checks and Mac acceptance are complete. Delegated work, remote Sessions and other operating systems follow separately. The [release guide](CONTRIBUTING.md#contributing-cut-a-release) covers tagging and installation checks. The pmo dashboard shows the current evidence and open decisions.
 
 <a id="readme-what-we-commit-to"></a>
 ## What we commit to
@@ -134,7 +134,7 @@ Each deployment is a set of parts, and none carries a part above it.
 <a id="readme-modules"></a>
 ## Modules
 
-The repository holds nine Go modules, each on the newest stable Go. The first five are the libraries a program imports, and they are versioned together.
+The repository holds nine Go modules, each on the newest stable Go. The first five are the libraries a program imports, and they release together on one tested commit.
 
 | Module | What it is | Entry doc |
 |---|---|---|

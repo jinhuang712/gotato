@@ -9,13 +9,13 @@ Between messages, a Session is its Record in your Store: an append-only log that
 <a id="runtime-readme-install"></a>
 ## Install
 
-Pin a release tag (never use `@main` in production; `v0.4.0` once tagged). Every module requires **Go 1.27.4** or newer.
+Pin a release tag (never use `@main` in production). Every module requires **Go 1.27.4** or newer.
 
 ```sh
-go get github.com/jinhuang712/gotato/models@v0.4.0        # model contract, wires, catalog, and providers alone
-go get github.com/jinhuang712/gotato@v0.4.0               # core agent and runtime
-go get github.com/jinhuang712/gotato/adapters/http@v0.4.0 # optional HTTP + SSE API
-go get github.com/jinhuang712/gotato/adapters/mcp@v0.4.0  # optional MCP ToolSet adapter
+go get github.com/jinhuang712/gotato/models@v0.1.0        # model contract, wires, catalog, and providers alone
+go get github.com/jinhuang712/gotato@v0.3.9               # core agent and runtime
+go get github.com/jinhuang712/gotato/adapters/http@v0.1.0 # optional HTTP + SSE API
+go get github.com/jinhuang712/gotato/adapters/mcp@v0.1.0  # optional MCP ToolSet adapter
 ```
 
 Import the agent core as `github.com/jinhuang712/gotato/core` (`core`) and the model vocabulary as `github.com/jinhuang712/gotato/models` (`models`). `adapters/http`'s package name is `http`, so alias it beside `net/http`: `httpapi "github.com/jinhuang712/gotato/adapters/http"`.
@@ -85,3 +85,5 @@ Start with `pmo summary --in runtime` for current status and open work, [PROPOSA
 | [../../README.md](../../README.md) | monorepo overview |
 | [../../AGENTS.md](../../AGENTS.md) | repository rules and workflow |
 | [../../CONTRIBUTING.md](../../CONTRIBUTING.md) | how to contribute and cut releases |
+
+<!-- pmo-doc: 0.2.1 -->
