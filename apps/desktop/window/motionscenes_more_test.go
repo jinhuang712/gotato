@@ -27,7 +27,7 @@ func moreScenes() []scene {
 		{name: "outline-panel", make: outlinePanelScene},
 		{name: "greeting", make: greetingScene},
 		{name: "segment-thumb", make: segmentThumbScene},
-		{name: "side-mark-pulse", make: sideMarkPulseScene, lasts: pulseEvery},
+		{name: "side-mark-pulse", make: sideMarkPulseScene, lasts: markPeriod},
 		{name: "side-card-fade", make: sideCardFadeScene},
 	}
 }
@@ -224,8 +224,7 @@ func sideTalks(first contract.SessionInfo) (*App, *ui.Tester) {
 	return a, tt
 }
 
-// sideMarkPulseScene is the mark of a conversation whose Run goes, a ring
-// that pulses once every pulseEvery.
+// sideMarkPulseScene shows the moving arcs of a running conversation.
 func sideMarkPulseScene(*testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 	_, tt := sideTalks(contract.SessionInfo{Running: true})
 	return tt, ui.Rect{Y: 100, W: sidebarWidth + 1, H: 110}, func(func(int)) {}

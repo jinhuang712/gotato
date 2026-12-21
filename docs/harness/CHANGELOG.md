@@ -95,6 +95,8 @@ Top-level `SystemInstructions` is now globally static across Sessions and Worksp
 
 Use `gotato --help` for the available commands and `gotato session events --help --json` for an operation's parameters, output and effects. Root JSON exposes `options` for direct prompts. Management queries emit JSON by default. Usage errors point to the closest help topic and provide safe argument suggestions for redundant format switches.
 
+An interactive text prompt shows a small moving G on the terminal while waiting for an answer. The mark clears before the answer appears. Redirected output and JSON stay unchanged.
+
 The bundled CLI can use `--desktop` with a new or resumed prompt. Both clients observe one Run. A distinct `request_id` associates submitted prompts with their events. Session filtering and `--continue` match a folder even when Desktop opened it through a symbolic link.
 
 Prompt input accepts arguments, pipes, files, attachments and batches. Preview with `--dry-run`. `--format json` produces one result and `--json` produces event lines. See the [CLI guide](README.md#harness-readme-run) for exits and diagnostics.

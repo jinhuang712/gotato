@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
@@ -232,5 +234,48 @@ func TestACardFollowsTheEventsAheadOfTheList(t *testing.T) {
 	r.until("the card says what the Run came to", func() bool { return says("全部核对好了。") })
 	if says("The answer before.") || says("Reading 2026-05.pdf") {
 		t.Errorf("the card of a Run that ended says something else too: %q", sideSays(r))
+	}
+}
+
+// Dock activity follows every Session, including those outside the open folder.
+func TestDockFollowsAllRunningSessions(t *testing.T) {
+	a := sampleApp()
+	a.sessions.Set(nil)
+	var changes []bool
+	a.cfg.SetRunning = func(running bool) { changes = append(changes, running) }
+	tt := ui.NewTesterWith(a.View, snapWidth, snapHeight, ui.TesterOptions{})
+	for _, list := range [][]contract.SessionInfo{
+		{{ID: "a"}, {ID: "b", Running: true}},
+		{{ID: "a", Running: true}, {ID: "b", Running: true}},
+		{{ID: "a", Running: true}},
+		{{ID: "a"}},
+		{{ID: "a", Running: true}},
+	} {
+		a.sessions.Set(list)
+		tt.Frame()
+	}
+	a.link.Set(linkRetrying)
+	tt.Frame()
+	if !slices.Equal(changes, []bool{false, true, false, true, false}) {
+		t.Fatalf("Dock changes %v", changes)
+	}
+}
+
+// Finishing and starting a Run can both post a list before the UI handles
+// either. A late running result must not turn the Dock back on.
+func TestSessionRefreshCannotRestartFinishedMarks(t *testing.T) {
+	d := &fakeDaemon{listed: []contract.SessionInfo{{ID: "job", Running: true}}}
+	posted := make(chan func(), 1)
+	a := New(Config{Backend: d, Post: func(f func()) { posted <- f }})
+	t.Cleanup(a.Close)
+	a.reloadSessions()
+	older := <-posted
+	d.listed[0].Running = false
+	a.reloadSessions()
+	newer := <-posted
+	newer()
+	older()
+	if list := a.sessions.Peek(); len(list) != 1 || list[0].Running {
+		t.Fatalf("stale session list after completion: %v", list)
 	}
 }

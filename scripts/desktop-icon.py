@@ -1,45 +1,35 @@
 #!/usr/bin/env python3
-"""Generates Gotato's Option A (5x5 Grid G) brand SVGs, macOS Icon Composer
-bundle (apps/desktop/assets/AppIcon.icon), and .icns (apps/desktop/assets/AppIcon.icns).
+"""Draw the grid G, README lockups, app icon and the twelve Dock frames.
 
-Design grammar follows Calm's flat dual-appearance icon architecture:
-- 824x824 design tile mapped onto 1024x1024 macOS canvas (SCALE = 1024 / 824)
-- 5x5 cell grid (CELL=112, PITCH=128, ORIGIN=100, RADIUS=26):
-  11 structural ring cells forming an open G, anchor at (2, 3), cursor at (2, 2).
-- Small optical geometry (16px and 32px in .icns) merges outer ring gaps so
-  the G stays crisp instead of blurring into a solid square.
-
-Run from the repository root: python3 scripts/desktop-icon.py
+Run python3 scripts/desktop-icon.py on macOS with rsvg-convert and iconutil.
+Coordinates are (row, column) on the 824-unit face of a 1024-unit icon.
 """
 
 from __future__ import annotations
 
-from enum import Enum
 import json
-from pathlib import Path
+import math
 import shutil
 import subprocess
-import sys
 import tempfile
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS_DIR = ROOT / "assets"
-DESKTOP_ASSETS_DIR = ROOT / "apps" / "desktop" / "assets"
+DESKTOP = ROOT / "apps" / "desktop"
+DESKTOP_ASSETS_DIR = DESKTOP / "assets"
+DOCK = DESKTOP / "cmd" / "gotato-desktop" / "dock"
 
-TILE = 824
-CANVAS = 1024
+TILE, CANVAS = 824, 1024
 SCALE = CANVAS / TILE
-TILE_RX = 185
-
-CELL = 112
-RADIUS = 26
-PITCH = 128
-ORIGIN = 100
-
-RING_CELLS = [
-    (0, 1),
-    (0, 2),
+CELL, RADIUS, PITCH, ORIGIN = 112, 28, 128, 100
+# From the end of the crossbar, counterclockwise. Place 1 is the opening.
+RIM = [
+    (2, 4),
+    (1, 4),
     (0, 3),
+    (0, 2),
+    (0, 1),
     (1, 0),
     (2, 0),
     (3, 0),
@@ -47,50 +37,32 @@ RING_CELLS = [
     (4, 2),
     (4, 3),
     (3, 4),
-    (2, 4),
 ]
-ANCHOR_CELLS = [(2, 3)]
+RING_CELLS = RIM[2:-1]
+ANCHOR_CELLS = [(2, 3), RIM[0], RIM[-1]]
 CURSOR_CELL = (2, 2)
-
-# Optical <=32px geometry matching apps/desktop/prototype/explorations/app-logo.html.
-SMALL_RING_BOXES = [
-    (228, 100, 368, 112, 44),
-    (100, 228, 112, 368, 44),
-    (228, 612, 368, 112, 44),
-    (612, 356, 112, 240, 44),
-]
-SMALL_ANCHOR_BOXES = [(476, 356, 148, 112, 30)]
-SMALL_CURSOR_BOX = (340, 356, 112, 112, 30)
-
-LIGHT = {
-    "top": "#f8fafc",
-    "bottom": "#e2e7ee",
-    "ring": "#b4c0ce",
-    "anchor": "#4b6889",
-    "cursor": "#2e8fc0",
-    "glow": "#6cc0e6",
-    "edge": "#000000",
-    "edge_opacity": "0.08",
-    "wordmark": "#1a1a1b",
-}
-
-DARK = {
-    "top": "#262a30",
-    "bottom": "#16191d",
-    "ring": "#4b5a6b",
-    "anchor": "#96b4d9",
-    "cursor": "#d4eef9",
-    "edge": "#ffffff",
-    "edge_opacity": "0.08",
-    "wordmark": "#ededed",
-}
-
-
-class OpticalScale(Enum):
-    """Geometry detail level matching icon size buckets."""
-
-    FULL = "full"
-    SMALL = "small"
+BLUE = "#00add8"
+TRAIL = (1, 0.55, 0.30, 0.12)
+LIGHT = dict(
+    top="#ffffff",
+    bottom="#ededed",
+    ring="#535353",
+    anchor="#232323",
+    cursor=BLUE,
+    edge="#000000",
+    edge_opacity=".085",
+    wordmark="#1a1a1b",
+)
+DARK = dict(
+    top="#323232",
+    bottom="#202020",
+    ring="#dadada",
+    anchor="#fcfcfc",
+    cursor=BLUE,
+    edge="#ffffff",
+    edge_opacity=".125",
+    wordmark="#f4f4f4",
+)
 
 
 def cell_box(row: int, col: int) -> tuple[float, float, float, float, float]:
@@ -105,127 +77,20 @@ def srgb(hex_color: str) -> str:
 
 
 def rect_tag(
-    box: tuple[float, float, float, float, float], fill: str, scale: float = 1.0
+    box: tuple[float, float, float, float, float],
+    fill: str,
+    scale: float = 1.0,
+    *,
+    attrs: str = "",
 ) -> str:
     """Formats an SVG <rect> tag for a geometry tuple scaled onto target coordinates."""
     x, y, w, h, rx = (v * scale for v in box)
-    return f'<rect x="{x:.2f}" y="{y:.2f}" width="{w:.2f}" height="{h:.2f}" rx="{rx:.2f}" fill="{fill}"/>'
-
-
-def icon_tile_markup(
-    mode: dict[str, str],
-    *,
-    optical: OpticalScale = OpticalScale.FULL,
-    edge_width: float = 4.0,
-) -> str:
-    """Renders the 824x824 tile interior markup (reusable across standalone SVGs & lockups)."""
-    is_small = optical is OpticalScale.SMALL
-    ring_boxes = (
-        SMALL_RING_BOXES if is_small else [cell_box(r, c) for r, c in RING_CELLS]
-    )
-    anchor_boxes = (
-        SMALL_ANCHOR_BOXES if is_small else [cell_box(r, c) for r, c in ANCHOR_CELLS]
-    )
-    cursor_box = SMALL_CURSOR_BOX if is_small else cell_box(*CURSOR_CELL)
-
-    defs: list[str] = [
-        '<linearGradient id="tileBg" x1="0" y1="0" x2="0" y2="1">'
-        f'<stop offset="0" stop-color="{mode["top"]}"/>'
-        f'<stop offset="1" stop-color="{mode["bottom"]}"/>'
-        "</linearGradient>"
-    ]
-    glow_circle = ""
-    if "glow" in mode:
-        cx = cursor_box[0] + cursor_box[2] / 2
-        cy = cursor_box[1] + cursor_box[3] / 2
-        defs.append(
-            '<radialGradient id="cursorGlow">'
-            f'<stop offset="0" stop-color="{mode["glow"]}" stop-opacity="0.45"/>'
-            f'<stop offset="0.55" stop-color="{mode["glow"]}" stop-opacity="0.18"/>'
-            f'<stop offset="1" stop-color="{mode["glow"]}" stop-opacity="0"/>'
-            "</radialGradient>"
-        )
-        glow_circle = (
-            f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="120" fill="url(#cursorGlow)"/>'
-        )
-
-    ring_svg = "".join(rect_tag(b, mode["ring"]) for b in ring_boxes)
-    anchor_svg = "".join(rect_tag(b, mode["anchor"]) for b in anchor_boxes)
-    cursor_svg = rect_tag(cursor_box, mode["cursor"])
-    half_edge = edge_width / 2
-
-    return (
-        f"<defs>{''.join(defs)}</defs>"
-        f'<rect width="{TILE}" height="{TILE}" rx="{TILE_RX}" fill="url(#tileBg)"/>'
-        f'<rect x="{half_edge:.2f}" y="{half_edge:.2f}" width="{TILE - edge_width:.2f}" '
-        f'height="{TILE - edge_width:.2f}" rx="{TILE_RX - half_edge:.2f}" fill="none" '
-        f'stroke="{mode["edge"]}" stroke-opacity="{mode["edge_opacity"]}" stroke-width="{edge_width:.1f}"/>'
-        f"{glow_circle}{ring_svg}{anchor_svg}{cursor_svg}"
-    )
-
-
-def write_brand_svgs() -> list[Path]:
-    """Writes standalone icon, monochrome mark, and horizontal README lockup SVGs under assets/."""
-    ASSETS_DIR.mkdir(parents=True, exist_ok=True)
-    written: list[Path] = []
-
-    for filename, mode in (("gotato-icon.svg", LIGHT), ("gotato-icon-dark.svg", DARK)):
-        svg = (
-            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {TILE} {TILE}">'
-            f"{icon_tile_markup(mode)}"
-            "</svg>\n"
-        )
-        dest = ASSETS_DIR / filename
-        dest.write_text(svg)
-        written.append(dest)
-
-    mark_boxes = [cell_box(r, c) for r, c in RING_CELLS + ANCHOR_CELLS + [CURSOR_CELL]]
-    mark_svg = (
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="88 88 648 648">'
-        + "".join(rect_tag(b, "currentColor") for b in mark_boxes)
-        + "</svg>\n"
-    )
-    mark_dest = ASSETS_DIR / "gotato-mark.svg"
-    mark_dest.write_text(mark_svg)
-    written.append(mark_dest)
-
-    font_stack = (
-        "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
-    )
-    tile_scale = 64.0 / TILE
-    for filename, mode in (("gotato-logo.svg", LIGHT), ("gotato-logo-dark.svg", DARK)):
-        tile_inner = icon_tile_markup(mode, edge_width=8.0)
-        svg = (
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 236 76" width="236" height="76">'
-            f'<g transform="translate(6 6) scale({tile_scale:.6f})">{tile_inner}</g>'
-            f'<text x="86" y="51" font-family="{font_stack}" font-size="40" '
-            f'font-weight="600" letter-spacing="-1.2" fill="{mode["wordmark"]}">gotato</text>'
-            "</svg>\n"
-        )
-        dest = ASSETS_DIR / filename
-        dest.write_text(svg)
-        written.append(dest)
-    return written
+    return f'<rect{attrs} x="{x:.2f}" y="{y:.2f}" width="{w:.2f}" height="{h:.2f}" rx="{rx:.2f}" fill="{fill}"/>'
 
 
 def _layer_svg(boxes: list[tuple[float, float, float, float, float]]) -> str:
     body = "".join(rect_tag(b, "#000000", scale=SCALE) for b in boxes)
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {CANVAS} {CANVAS}">{body}</svg>\n'
-
-
-def _glow_svg() -> str:
-    cx = (ORIGIN + CURSOR_CELL[1] * PITCH + CELL / 2) * SCALE
-    cy = (ORIGIN + CURSOR_CELL[0] * PITCH + CELL / 2) * SCALE
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {CANVAS} {CANVAS}">'
-        '<defs><radialGradient id="g">'
-        f'<stop offset="0" stop-color="{LIGHT["glow"]}" stop-opacity="0.45"/>'
-        f'<stop offset="0.55" stop-color="{LIGHT["glow"]}" stop-opacity="0.18"/>'
-        f'<stop offset="1" stop-color="{LIGHT["glow"]}" stop-opacity="0"/>'
-        "</radialGradient></defs>"
-        f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{120 * SCALE:.2f}" fill="url(#g)"/>'
-        "</svg>\n"
-    )
 
 
 def _color_layer(name: str, image: str, light_hex: str, dark_hex: str) -> dict:
@@ -248,15 +113,6 @@ def _bg_gradient(mode: dict[str, str]) -> dict:
 
 
 def _icon_composer_manifest() -> dict:
-    glow_layer = {
-        "name": "Glow",
-        "image-name": "glow.svg",
-        "glass": False,
-        "hidden-specializations": [
-            {"value": False},
-            {"appearance": "dark", "value": True},
-        ],
-    }
     return {
         "fill-specializations": [
             {"value": _bg_gradient(LIGHT)},
@@ -269,7 +125,6 @@ def _icon_composer_manifest() -> dict:
                     _color_layer(
                         "Cursor", "cursor.svg", LIGHT["cursor"], DARK["cursor"]
                     ),
-                    glow_layer,
                     _color_layer(
                         "Anchor", "anchor.svg", LIGHT["anchor"], DARK["anchor"]
                     ),
@@ -298,86 +153,183 @@ def write_icon_composer_bundle() -> Path:
         _layer_svg([cell_box(r, c) for r, c in ANCHOR_CELLS])
     )
     (assets / "cursor.svg").write_text(_layer_svg([cell_box(*CURSOR_CELL)]))
-    (assets / "glow.svg").write_text(_glow_svg())
     (icon_dir / "icon.json").write_text(
         json.dumps(_icon_composer_manifest(), indent=2) + "\n"
     )
     return icon_dir
 
 
-def macos_canvas_svg(optical: OpticalScale) -> str:
-    """Renders the 1024x1024 macOS app icon SVG with standard squircle margin and subtle drop shadow."""
-    edge = 16.0 if optical is OpticalScale.SMALL else 4.0
-    inner = icon_tile_markup(LIGHT, optical=optical, edge_width=edge)
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {CANVAS} {CANVAS}" width="{CANVAS}" height="{CANVAS}">'
-        '<defs><filter id="drop" x="-10%" y="-10%" width="120%" height="125%">'
-        '<feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000000" flood-opacity="0.22"/>'
-        "</filter></defs>"
-        f'<g transform="translate(100 100)" filter="url(#drop)">{inner}</g>'
-        "</svg>\n"
+def mix(a: str, b: str, strength: float) -> str:
+    """Blend two sRGB colors by the fraction of b."""
+    parts = (
+        round(int(a[i : i + 2], 16) * (1 - strength) + int(b[i : i + 2], 16) * strength)
+        for i in (1, 3, 5)
+    )
+    return "#" + "".join(f"{v:02x}" for v in parts)
+
+
+def cells(mode: dict[str, str], head: int | None = None) -> dict[tuple[int, int], str]:
+    """At rest the center is blue. In the Dock the opening leads the cursor."""
+    if head is None:
+        return {
+            **dict.fromkeys(RING_CELLS, mode["ring"]),
+            **dict.fromkeys(ANCHOR_CELLS, mode["anchor"]),
+            CURSOR_CELL: BLUE,
+        }
+    frame = dict.fromkeys([CURSOR_CELL, ANCHOR_CELLS[0]], mode["anchor"])
+    ground = "#f6f6f6" if mode == LIGHT else "#262626"
+    for index, pos in enumerate(RIM):
+        distance = (head - index) % len(RIM)
+        if distance == len(RIM) - 1:
+            continue
+        ink = mode["anchor" if pos in ANCHOR_CELLS else "ring"]
+        strength = TRAIL[distance] if distance < len(TRAIL) else 0
+        frame[pos] = mix(mix(ground, ink, 0.6), BLUE, strength)
+    return frame
+
+
+def icon_tile_markup(mode: dict[str, str], head: int | None = None) -> str:
+    """The same face goes inside the Dock, the fallback icon and the SVG."""
+    face = (
+        '<defs><linearGradient id="bg" x2="0" y2="1">'
+        f'<stop stop-color="{mode["top"]}"/><stop offset="1" stop-color="{mode["bottom"]}"/>'
+        "</linearGradient></defs>"
+        '<rect x="2" y="2" width="820" height="820" rx="185" fill="url(#bg)" '
+        f'stroke="{mode["edge"]}" stroke-opacity="{mode["edge_opacity"]}" stroke-width="4"/>'
+    )
+    if head is not None:
+        row, col = RIM[head]
+        face += (
+            f'<defs><radialGradient id="glow"><stop stop-color="{BLUE}" stop-opacity=".37"/>'
+            f'<stop offset=".53" stop-color="{BLUE}" stop-opacity=".115"/>'
+            f'<stop offset="1" stop-color="{BLUE}" stop-opacity="0"/></radialGradient></defs>'
+            f'<circle cx="{ORIGIN + CELL // 2 + col * PITCH}" cy="{ORIGIN + CELL // 2 + row * PITCH}" r="136" fill="url(#glow)"/>'
+        )
+    return face + "".join(
+        rect_tag(cell_box(*pos), color) for pos, color in cells(mode, head).items()
     )
 
 
-def build_icns() -> Path:
-    """Renders multi-size macOS iconset PNGs via rsvg-convert and packs AppIcon.icns."""
-    rsvg = shutil.which("rsvg-convert")
-    iconutil = shutil.which("iconutil")
-    if not rsvg or not iconutil:
-        raise RuntimeError(
-            "rsvg-convert and iconutil are required to build AppIcon.icns"
-        )
+def arcs(mode: dict[str, str]) -> str:
+    """Two opposite arcs travel around a fixed blue center, as in the sidebar."""
+    gray, ink = ("#c7c7c7", "#1b1b1b") if mode == LIGHT else ("#535353", "#fcfcfc")
+    # Sample the same two-lobed wave as the window. No script or external fonts.
+    stops = "".join(
+        f"{n * 100 / 24:.3f}%{{fill:{mix(gray, ink, ((1 + math.cos(math.tau * n / 24)) / 2) ** 1.65)}}}"
+        for n in range(25)
+    )
+    animation = (
+        "<style>@media (prefers-reduced-motion:no-preference){"
+        f"@keyframes arc{{{stops}}}"
+        ".arc{animation:arc 1.5s linear infinite}}</style>"
+    )
+    dots = []
+    for index, pos in enumerate(RIM):
+        if index == 1:
+            continue
+        color = mode["anchor" if pos in ANCHOR_CELLS else "ring"]
+        delay = (index % 6 - 6) * 0.25
+        attrs = f' class="arc" style="animation-delay:{delay}s"'
+        dots.append(rect_tag(cell_box(*pos), color, attrs=attrs))
+    dots += [
+        rect_tag(cell_box(2, 3), mode["ring"]),
+        rect_tag(cell_box(*CURSOR_CELL), BLUE),
+    ]
+    return animation + "".join(dots)
 
-    DESKTOP_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+
+def logo(mode: dict[str, str], *, still: bool = False) -> str:
+    """Put the mark and the word on a single baseline."""
+    dots = (
+        "".join(rect_tag(cell_box(*pos), color) for pos, color in cells(mode).items())
+        if still
+        else arcs(mode)
+    )
+    # Draw the lowercase word as outlines so the lockup measures the same on every host.
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 100" width="360" height="100" role="img" aria-label="gotato">'
+        + '<g transform="translate(10 11) scale(.125) translate(-100 -100)">'
+        + dots
+        + "</g>"
+        f'<g transform="translate(115 48)" fill="none" stroke="{mode["wordmark"]}" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round">'
+        '<circle cx="16" cy="0" r="16"/><path d="M32-16V16C32 33 18 39 3 31"/>'
+        '<circle cx="64" cy="0" r="16"/>'
+        '<path d="M98-28V5Q98 18 110 15M90-15H109"/>'
+        '<circle cx="137" cy="0" r="16"/><path d="M153-16V16"/>'
+        '<path d="M173-28V5Q173 18 185 15M165-15H184"/>'
+        '<circle cx="211" cy="0" r="16"/></g></svg>\n'
+    )
+
+
+def write_brand_svgs() -> list[Path]:
+    """Write the icon, monochrome mark and animated and still README lockups."""
+    ASSETS_DIR.mkdir(exist_ok=True)
+    written = []
+    for mode, suffix in ((LIGHT, ""), (DARK, "-dark")):
+        icon = ASSETS_DIR / f"gotato-icon{suffix}.svg"
+        icon.write_text(
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {TILE} {TILE}">{icon_tile_markup(mode)}</svg>\n'
+        )
+        written.append(icon)
+        # Embedded images may not inherit the reader's motion preference.
+        for variant in ("", "-still"):
+            hero = ASSETS_DIR / f"gotato-logo{suffix}{variant}.svg"
+            hero.write_text(logo(mode, still=bool(variant)))
+            written.append(hero)
+    mark = ASSETS_DIR / "gotato-mark.svg"
+    shapes = "".join(rect_tag(cell_box(*pos), "currentColor") for pos in cells(LIGHT))
+    mark.write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="92 92 640 640">{shapes}</svg>\n'
+    )
+    return [*written, mark]
+
+
+def macos_canvas_svg(mode: dict[str, str], head: int | None = None) -> str:
+    """Inset both idle and running artwork by the macOS icon margin."""
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">'
+        '<defs><filter id="drop" x="-10%" y="-10%" width="120%" height="125%">'
+        '<feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000000" flood-opacity="0.22"/>'
+        "</filter></defs>"
+        f'<g transform="translate(100 100)" filter="url(#drop)">{icon_tile_markup(mode, head)}</g></svg>\n'
+    )
+
+
+def render(source: str, size: int, target: Path) -> None:
+    """Rasterize one square icon at its intended pixel size."""
+    subprocess.run(
+        ["rsvg-convert", "-w", str(size), "-h", str(size), "-o", str(target)],
+        input=source,
+        text=True,
+        check=True,
+    )
+
+
+def build_icons() -> Path:
+    """Pre-render Dock frames so an active Run never rasterizes artwork on the UI thread."""
+    if not shutil.which("rsvg-convert") or not shutil.which("iconutil"):
+        raise RuntimeError("rsvg-convert and iconutil are required")
+    DOCK.mkdir(exist_ok=True)
+    for name, mode in (("light", LIGHT), ("dark", DARK)):
+        for head in range(len(RIM)):
+            render(macos_canvas_svg(mode, head), 256, DOCK / f"{name}-{head:02}.png")
     with tempfile.TemporaryDirectory() as tmp:
-        tmp_dir = Path(tmp)
-        full_svg = tmp_dir / "full.svg"
-        small_svg = tmp_dir / "small.svg"
-        full_svg.write_text(macos_canvas_svg(OpticalScale.FULL))
-        small_svg.write_text(macos_canvas_svg(OpticalScale.SMALL))
-
-        iconset = tmp_dir / "AppIcon.iconset"
+        iconset = Path(tmp) / "AppIcon.iconset"
         iconset.mkdir()
-        entries = [
-            ("icon_16x16.png", 16, True),
-            ("icon_16x16@2x.png", 32, True),
-            ("icon_32x32.png", 32, True),
-            ("icon_32x32@2x.png", 64, False),
-            ("icon_128x128.png", 128, False),
-            ("icon_128x128@2x.png", 256, False),
-            ("icon_256x256.png", 256, False),
-            ("icon_256x256@2x.png", 512, False),
-            ("icon_512x512.png", 512, False),
-            ("icon_512x512@2x.png", 1024, False),
-        ]
-        for filename, px, is_small in entries:
-            src = small_svg if is_small else full_svg
-            subprocess.run(
-                [
-                    rsvg,
-                    "-w",
-                    str(px),
-                    "-h",
-                    str(px),
-                    str(src),
-                    "-o",
-                    str(iconset / filename),
-                ],
-                check=True,
-            )
-
-        out_icns = DESKTOP_ASSETS_DIR / "AppIcon.icns"
+        still = macos_canvas_svg(LIGHT)
+        for size in [16, 32, 128, 256, 512]:
+            for density, suffix in [(1, ""), (2, "@2x")]:
+                render(
+                    still, size * density, iconset / f"icon_{size}x{size}{suffix}.png"
+                )
+        icns = DESKTOP_ASSETS_DIR / "AppIcon.icns"
         subprocess.run(
-            [iconutil, "-c", "icns", str(iconset), "-o", str(out_icns)], check=True
+            ["iconutil", "-c", "icns", str(iconset), "-o", str(icns)], check=True
         )
-        return out_icns
-
-
-def main() -> None:
-    """Regenerates all Option A brand SVGs, Icon Composer bundle, and macOS .icns."""
-    written = [*write_brand_svgs(), write_icon_composer_bundle(), build_icns()]
-    sys.stdout.write("".join(f"wrote {path}\n" for path in written))
+    return icns
 
 
 if __name__ == "__main__":
-    main()
+    write_brand_svgs()
+    write_icon_composer_bundle()
+    build_icons()

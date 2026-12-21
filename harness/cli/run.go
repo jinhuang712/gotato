@@ -109,6 +109,7 @@ func (cmd Command) converse(ctx context.Context, home string, o options, out, no
 		}
 	}
 	conv := o.conversation(render, after)
+	conv.mark = cmd.progressFor(o, out, notes)
 	err = follow(ctx, c, session, conv)
 	if errors.Is(err, errInterrupted) && ctx.Err() == context.DeadlineExceeded {
 		err = context.DeadlineExceeded

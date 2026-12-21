@@ -1,7 +1,6 @@
 package window
 
 import (
-	"math"
 	"time"
 
 	"github.com/egoist/mygo/style"
@@ -10,18 +9,8 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// The sizes and the times of a run of work, in points and as durations.
-const (
-	// workGap is the room between two lines of work.
-	workGap = 2
-	// pulseEvery is how long one pulse of the live line takes, pulseStep
-	// how long the line stays as it was painted while it pulses, and
-	// pulseLow the least the line fades to. A pulse this slow looks even
-	// at a tenth of a second a step.
-	pulseEvery = 1600 * time.Millisecond
-	pulseStep  = 100 * time.Millisecond
-	pulseLow   = 0.45
-)
+// workGap is the room between two lines of work.
+const workGap = 2
 
 // work builds the run of work of the row key, which row reads as it is now.
 // While it goes, a line at the top says the Run goes on and every line
@@ -129,11 +118,14 @@ func (a *App) workingLine(cv *conversation, key string, shown *ui.Animated) {
 func (a *App) working(cv *conversation) {
 	run := func() timeline.Run { return cv.state().Run() }
 	ui.Row().Style(style.Height(toolRow), style.Gap(gapLoose)).Children(func() {
-		ink := func() style.Color { return a.look.text2 }
-		ui.Show(func() bool { return run().Activity == timeline.ActivityCompacting }, func() {
-			a.liveWord(wordCompacting, sizeUI, ink)
-		}, func() {
-			a.liveWord(wordWorking, sizeUI, ink)
+		ui.Row().Style(style.Gap(gapTight), style.NoShrink(true)).Children(func() {
+			streamMark.element(workMark)
+			ui.Text(func() string {
+				if run().Activity == timeline.ActivityCompacting {
+					return wordCompacting
+				}
+				return wordWorking
+			}).Style(style.FontSize(sizeUI), style.TextColor(a.look.text2), style.SingleLine(true))
 		})
 		ui.Show(func() bool { return !run().StartedAt.IsZero() }, func() {
 			ui.Text(a.ticking(func() time.Time { return run().StartedAt })).Style(style.FontSize(sizeCaption), style.TextColor(a.look.muted), style.SingleLine(true), style.FontFeatures("tnum"))
@@ -161,34 +153,6 @@ func (a *App) ticking(since func() time.Time) func() string {
 	next(now.Peek())
 	ui.OnCleanup(func() { cancel() })
 	return func() string { return seconds(now.Get().Sub(since())) }
-}
-
-// liveWord builds a word of live work that pulses: it fades and comes back,
-// once every pulseEvery, in the color ink gives as it paints. The word
-// paints itself at each step, so a pulse draws only the word again and
-// builds nothing.
-func (a *App) liveWord(word string, size float32, ink func() style.Color) ui.Element {
-	shaped := ui.ShapeText(word, style.FontSize(size), 0)
-	return ui.Box().Style(style.Width(shaped.Width), style.Height(shaped.Height), style.NoShrink(true)).Label(word).Draw(func(p *ui.Painter, r ui.Rect) {
-		color := ui.Untrack(ink).Alpha(pulseAt(p.Now()))
-		p.RichText(r.X, r.Y, r.W+1, ui.Span{Text: word, Style: style.Of(style.FontSize(size), style.TextColor(color))})
-		pulseNext(p)
-	})
-}
-
-// pulseNext asks for what pulses to be painted again at the next step of
-// the pulse, on steps every pulse shares, so that the live line and the
-// sidebar's dot are painted in the same frames.
-func pulseNext(p *ui.Painter) {
-	p.RepaintAfter(pulseStep - time.Duration(p.Now().UnixNano())%pulseStep)
-}
-
-// pulseAt is how strong live work is drawn at a moment: it fades and comes
-// back, once every pulseEvery.
-func pulseAt(now time.Time) float32 {
-	phase := float64(now.UnixMilli()%pulseEvery.Milliseconds()) / float64(pulseEvery.Milliseconds())
-	wave := (1 + math.Cos(2*math.Pi*phase)) / 2
-	return float32(pulseLow + (1-pulseLow)*wave)
 }
 
 // quarterTurn is how far a chevron turns as what it folds opens, in

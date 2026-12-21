@@ -31,6 +31,7 @@ type conversation struct {
 	// after is the number of the last stored Event the Session held before
 	// the command: it and the Events before it are not printed.
 	after uint64
+	mark  *progress
 }
 
 // follow watches the Session, sends the first prompt once the watch is
@@ -41,7 +42,7 @@ func follow(ctx context.Context, c *client.Client, session string, conv conversa
 	// The watch outlives the interrupt: it must see the end of the Run that the interrupt stops.
 	watchCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	p := &printer{
-		render: conv.render, after: conv.after, runs: len(conv.prompts),
+		render: conv.render, after: conv.after, runs: len(conv.prompts), mark: conv.mark,
 		watched: make(chan error, 1), attached: make(chan struct{}, 1), ended: make(chan core.RunEnded, len(conv.prompts)),
 	}
 	stopped := make(chan struct{})
@@ -53,6 +54,7 @@ func follow(ctx context.Context, c *client.Client, session string, conv conversa
 	defer func() {
 		cancel()
 		<-stopped
+		p.mark.clear()
 	}()
 	select {
 	case <-p.attached:
@@ -82,13 +84,23 @@ func prompt(ctx context.Context, c *client.Client, session string, pr contract.P
 	if err := c.Prompt(context.WithoutCancel(ctx), session, pr); err != nil {
 		return err
 	}
-	select {
-	case err := <-p.watched:
-		return err
-	case end := <-p.ended:
-		return p.outcome(end)
-	case <-ctx.Done():
-		return interrupt(ctx, c, session, p)
+	var ticks <-chan time.Time
+	if p.mark != nil {
+		timer := time.NewTicker(markTick)
+		defer timer.Stop()
+		ticks = timer.C
+	}
+	for {
+		select {
+		case <-ticks:
+			p.drawMark()
+		case err := <-p.watched:
+			return err
+		case end := <-p.ended:
+			return p.outcome(end)
+		case <-ctx.Done():
+			return interrupt(ctx, c, session, p)
+		}
 	}
 }
 
@@ -138,6 +150,7 @@ type printer struct {
 	runs     int
 	attached chan struct{}
 	ended    chan core.RunEnded
+	mark     *progress
 
 	watched chan error
 	mu      sync.Mutex
@@ -180,8 +193,13 @@ func (p *printer) apply(e core.Event) {
 	if !p.belongs(e) {
 		return
 	}
+	end, ended := e.(core.RunEnded)
+	// [CONTRACT] The mark is erased before the answer reaches the terminal.
+	if ended {
+		p.mark.clear()
+	}
 	p.failed = errors.Join(p.failed, p.render.render(e))
-	if end, ok := e.(core.RunEnded); ok {
+	if ended {
 		p.current = ""
 		p.runs--
 		p.done = p.runs == 0 || end.Status != core.RunStatusCompleted

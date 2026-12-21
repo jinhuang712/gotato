@@ -2,7 +2,14 @@
 
 # Gotato Desktop
 
-![Gotato Desktop](assets/hero.svg)
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="../../assets/gotato-logo-dark-still.svg">
+    <source media="(prefers-reduced-motion: reduce)" srcset="../../assets/gotato-logo-still.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/gotato-logo-dark.svg">
+    <img src="../../assets/gotato-logo.svg" alt="Gotato" width="328">
+  </picture>
+</p>
 
 > A light, native agent for everyday work: hand it a bug to find, a folder to sort, a document to read, a report to write or a script to run. One Go binary draws its own window, with no webview.
 

@@ -3,11 +3,14 @@
 <div align="center">
 
 <picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/gotato-logo-dark-still.svg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/gotato-logo-still.svg">
   <source media="(prefers-color-scheme: dark)" srcset="assets/gotato-logo-dark.svg">
-  <img src="assets/gotato-logo.svg" alt="Gotato" width="240">
+  <img src="assets/gotato-logo.svg" alt="Gotato" width="328">
 </picture>
 
-🎯 **Agent-as-a-Service.** Ultimately, any service can easily become an agent. The agent becomes the cloud service itself.
+**Agent-as-a-Service**<br>
+Ultimately, any service can easily become an agent. The agent becomes the cloud service itself.
 
 <sub>The desktop app's window is built with [MyGo](https://github.com/egoist/mygo).</sub>
 

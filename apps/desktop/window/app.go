@@ -23,6 +23,8 @@ type Config struct {
 	// Post runs a function on the UI thread and redraws, as a window's Update
 	// does. The App calls it from the goroutines that read the Daemon.
 	Post func(fn func())
+	// SetRunning tells the Dock whether any Session is running. Nil disables it.
+	SetRunning func(bool)
 	// Home is the person's home directory, which a path is shown relative to.
 	Home string
 	// Workspace is the folder a new conversation works in until the person
@@ -78,8 +80,9 @@ type App struct {
 	// sessions is the Daemon's list, most recently updated first, and
 	// selected the ID of the open one ("" before the first message of a new
 	// conversation).
-	sessions *ui.Signal[[]contract.SessionInfo]
-	selected *ui.Signal[string]
+	sessions       *ui.Signal[[]contract.SessionInfo]
+	sessionRequest uint64 // latest list request issued on the UI thread
+	selected       *ui.Signal[string]
 	// catalog is what a new Run would be built from: the models, and whether
 	// a key is set.
 	catalog *ui.Signal[contract.Catalog]

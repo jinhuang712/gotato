@@ -23,11 +23,8 @@ const (
 	textLines  = 2
 )
 
-// The sizes of the marks of the states, in points. The tick is drawn in a
-// circle, and the ring of a Run with a line of ringLine.
+// The sizes of the completion and failure marks, in points.
 const (
-	ringSize  = 8
-	ringLine  = 1.5
 	tickRound = 13
 	tickSize  = 12
 	failSize  = 7
@@ -189,17 +186,14 @@ func (a *App) sideMark(c sideCard) {
 	})
 }
 
-// stateMark builds the mark of a state: a ring that pulses, a tick or a dot,
+// stateMark builds the mark of a state: moving arcs, a tick or a dot,
 // each with the state's word, so that color alone never tells it. An idle card
 // has none.
 func (a *App) stateMark(state cardState) {
 	ink, mark := a.stateInk(state), ui.Element{}
 	switch state {
 	case cardRunning:
-		mark = ui.Box().Style(style.Width(ringSize), style.Height(ringSize)).Draw(func(p *ui.Painter, r ui.Rect) {
-			p.Border(r, ink.Alpha(pulseAt(p.Now())), ringLine, ringSize/2)
-			pulseNext(p)
-		})
+		mark = twinMark.element(headIcon)
 	case cardDone:
 		mark = ui.Box().Style(style.Width(tickRound), style.Height(tickRound), style.Radius(tickRound/2.0), style.Background(ink), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 			ui.Icon(iconTick).Style(style.Width(tickSize), style.Height(tickSize), style.TextColor(a.look.chrome))

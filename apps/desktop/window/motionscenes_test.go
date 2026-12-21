@@ -18,7 +18,7 @@ func coreScenes() []scene {
 		{name: "reply-streams", make: replyStreamsScene},
 		{name: "card-arrives", make: cardArrivesScene},
 		{name: "brief-roll", make: briefRollScene},
-		{name: "live-pulse", make: livePulseScene, lasts: pulseEvery},
+		{name: "live-pulse", make: livePulseScene, lasts: markPeriod},
 		{name: "sidebar", make: sidebarScene},
 		{name: "composer-moves", make: composerMovesScene},
 		{name: "button", make: buttonScene},

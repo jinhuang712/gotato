@@ -49,12 +49,11 @@ func waitingRun(t *testing.T) *ui.Tester {
 	return tt
 }
 
-// waitingFrames is the most frames 10 seconds of a waiting Run may draw:
-// the pulse's, the seconds', and the composer's caret's.
+// waitingFrames is the frame budget for 10 seconds of a waiting Run.
 const waitingFrames = 150
 
-// A Run that goes with nothing arriving draws few frames: its pulse is slow
-// and needs no more than a few a second.
+// The visible marks share a paint cadence, with more frames for the seconds
+// and caret if they paint between those steps.
 func TestAWaitingRunDrawsFewFrames(t *testing.T) {
 	tt := waitingRun(t)
 	before := tt.Stats()
@@ -67,7 +66,7 @@ func TestAWaitingRunDrawsFewFrames(t *testing.T) {
 }
 
 // A waiting Run makes no element while it waits: the seconds it shows
-// write their text again, and the pulse paints again.
+// write their text again, and the mark paints again.
 func TestAWaitingRunBuildsOnlyForItsSeconds(t *testing.T) {
 	tt := waitingRun(t)
 	tt.SetFocused(false)
@@ -87,18 +86,18 @@ func TestAWaitingRunBuildsOnlyForItsSeconds(t *testing.T) {
 // caretBlink is how long the toolkit's caret shows and hides in a blink.
 const caretBlink = 530 * time.Millisecond
 
-// An idle window only paints: the dot of the running conversation in the
-// sidebar at each step of its pulse, and with the keyboard the caret at
+// An idle window only paints: the mark of the running conversation in the
+// sidebar at each step of its motion, and with the keyboard the caret at
 // each blink. It makes no element, and runs no binding but those paints,
 // which the tester counts among the bindings.
 func TestAnIdleWindowBuildsOnlyForTheCaret(t *testing.T) {
 	a, _ := sampleConversation(t, nil)
 	tt := ui.NewTesterWith(a.View, snapWidth, snapHeight, ui.TesterOptions{})
 	tt.Advance(snapSettle)
-	pulses := int(measureIdle / pulseStep)
+	const sidebarBindings = 100
 	for _, focused := range []bool{true, false} {
 		tt.SetFocused(focused)
-		most := pulses
+		most := sidebarBindings
 		if focused {
 			most += int(measureIdle/caretBlink) + 1
 		}
@@ -109,7 +108,7 @@ func TestAnIdleWindowBuildsOnlyForTheCaret(t *testing.T) {
 		t.Logf("10 idle seconds, keyboard %v: %d frames did work, %d elements made, %d bindings ran",
 			focused, after.Frames-before.Frames, made, ran)
 		if made != 0 || ran > most {
-			t.Errorf("10 idle seconds, keyboard %v, made %d elements and ran %d bindings, more than the %d paints of the pulse and the caret",
+			t.Errorf("10 idle seconds, keyboard %v, made %d elements and ran %d bindings, over a binding budget of %d",
 				focused, made, ran, most)
 		}
 	}

@@ -2,6 +2,7 @@ package window
 
 import (
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -152,9 +153,17 @@ func (a *App) runStarts() []time.Time {
 	return starts
 }
 
+// anyRunning reads the full list, independent of the window's selection and filters.
+func (a *App) anyRunning() bool {
+	return a.link.Get() == linkUp && slices.ContainsFunc(a.sessions.Get(), func(s contract.SessionInfo) bool { return s.Running })
+}
+
 // followRunning follows every conversation the list says is running, also one
 // the person never opened, and lets each go once it neither shows nor runs.
 func (a *App) followRunning() {
+	if show := a.cfg.SetRunning; show != nil {
+		ui.Watch(a.anyRunning, func(running, _ bool) { show(running) })
+	}
 	ui.WatchFunc(a.sessions.Get, func(list, _ []contract.SessionInfo) {
 		if a.cfg.Backend == nil {
 			return

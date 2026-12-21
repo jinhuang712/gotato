@@ -129,7 +129,7 @@ var sceneSays = map[string][2]string{
 	"reply-streams":   {"A reply streams", "Words show as they arrive, with no fade."},
 	"card-arrives":    {"The progress card arrives", "The first call brings the card over the composer, a spring of 420 ms; the message stays."},
 	"brief-roll":      {"Brief work rolls to the next call", "One line under Working rolls up in 200 ms."},
-	"live-pulse":      {"Working pulses", "The live line of a Run, 1.6 s a pulse, for as long as it goes."},
+	"live-pulse":      {"The Working mark", "A blue trail loops every 1.5 seconds while the Run goes."},
 	"sidebar":         {"The sidebar slides", "Hidden and brought back."},
 	"composer-moves":  {"The composer moves to the foot", "The first message of a new conversation."},
 	"button":          {"A button under the pointer", "Hover, press, release, leave."},
@@ -145,7 +145,7 @@ var sceneSays = map[string][2]string{
 	"outline-panel":   {"The outline", "Opens and closes."},
 	"greeting":        {"The greeting is typed", "The line a new conversation opens with."},
 	"segment-thumb":   {"A segmented control's thumb", "Slides to the way clicked."},
-	"side-mark-pulse": {"A running conversation's mark", "Pulses in the sidebar for as long as the Run goes."},
+	"side-mark-pulse": {"A running conversation's mark", "Two moving arcs loop every 1.5 seconds while the Run goes."},
 	"side-card-fade":  {"A sidebar card's ground", "Fades to the color of its new state."},
 }
 

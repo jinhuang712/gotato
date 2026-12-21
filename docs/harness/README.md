@@ -50,7 +50,7 @@ For a busy session, use `gotato session message "$id" --kind steer "Focus on tes
 
 ### Consume output
 
-Default text prints each successful answer. `--format json` emits one result with a session ID, status, last successful `answer` string and per-run usage. `--json` and `--format jsonl` stream one event per line. `-o FILE` saves the last successful answer. A failed batch can still have an answer. Markdown and YAML may be part of that text. Validate the content before consuming it.
+Default text prints each successful answer. On a Unix terminal with room for three rows, a moving G appears on stderr while a prompt runs. Set `NO_COLOR=1` to hide it. The mark stays off when either output stream is redirected, when `TERM` is unset or `dumb`, or when output or diagnostics use JSON. `--format json` emits one result with a session ID, status, last successful `answer` string and per-run usage. `--json` and `--format jsonl` stream one event per line. `-o FILE` saves the last successful answer. A failed batch can still have an answer. Markdown and YAML may be part of that text. Validate the content before consuming it.
 
 Check the exit code first. 0 means success, 1 failure, 2 invalid arguments, 124 timeout and 130 interrupt. Put `--json-errors` before the command for diagnostic JSON lines on stderr. A warning can precede the final error. If present, inspect `code`, `not_run` and `retryable`. When execution may have begun, inspect the session before resubmitting.
 

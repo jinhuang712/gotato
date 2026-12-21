@@ -58,9 +58,15 @@ func (a *App) reload() {
 
 // reloadSessions asks the Daemon for its list of Sessions.
 func (a *App) reloadSessions() {
+	a.sessionRequest++
+	request := a.sessionRequest
 	go func() {
 		list, err := a.cfg.Backend.Sessions(a.ctx)
 		a.cfg.Post(func() {
+			// [CONCURRENCY] A late list must not restart the marks of a finished Run.
+			if request != a.sessionRequest {
+				return
+			}
 			if err != nil {
 				a.lost(err)
 				return

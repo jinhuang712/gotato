@@ -63,6 +63,7 @@ func runWindow(session string) error {
 	}
 	cfg := window.Config{
 		Home:       home,
+		SetRunning: prepareDockMotion(),
 		Post:       func(fn func()) { win.Update(fn) },
 		PickFolder: func(from string) (string, bool) { return pickFolder(win, from) },
 		PickFiles:  func(from string) []string { return pickFiles(win, from) },

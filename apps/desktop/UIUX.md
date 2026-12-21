@@ -15,7 +15,7 @@ UI and UX
 │   ├── 🟨 2.3 Right-click menus — Single-key actions on rows, messages, tool calls, queues, compactions, cards and settings. Replies open Usage. Compactions link to their token counts.  [menu-context-menus]
 │   ├── ✅ 2.4 Inline popovers — Inline popovers for the conversation header, models, efforts, send mode, folder and workspace picker.  [menu-popovers]
 │   └── 🟨 2.5 OS menu bar — Native File, Edit, View, Session and Help commands follow the visible conversation and its Run. The macOS menu itself awaits the release check.  [menu-os-menu-bar]
-├── 🟨 3 S3 Active Run and queues — In-flight Run view with pulsing tool call lines, ProgressCard, QueueBar, and live interruption controls.  [screen-active-run]
+├── 🟨 3 S3 Active Run and queues — A moving G beside live work, still tool icons, ProgressCard, QueueBar and interruption controls.  [screen-active-run]
 │   ├── 🟨 3.1 ToolCallLine and output drawer — Tool calls unfold to show their output. Their menu toggles the fold and copies input and available output. The viewer for the rest of a long result follows v0.1.0.  [part-tool-call-card]
 │   ├── 🟨 3.2 ProgressCard — A progress checklist over the composer or in Overview. The menu copies every step as Markdown.  [part-progress-view]
 │   ├── 🟨 3.3 QueueBar, RunControls and SendModeMenu — Stop stays on the right while a task runs. A draft adds Next step and its send menu on the left.  [part-queue-and-send-menu]
@@ -97,8 +97,9 @@ Centered reading column with streaming Markdown, the model's thoughts and tool c
 
 **Proof**: 2026-12-13, offscreen in apps/desktop/window: its features verified offscreen (see their proofs); what a lit screen shows is the macOS v0.1.0 release's first run
 
-**Files** (1):
+**Files** (2):
 
+- [grid-motion.html](<prototype/explorations/grid-motion.html>) (prototype)
 - [s2-conversation.html](<prototype/screens/s2-conversation.html>) (prototype)
 
 **Delivered by** (1):
@@ -334,7 +335,7 @@ The [native menu bar](specs/UIUX.md#desktop-spec-uiux-os-top-menu-bar) reuses th
 
 `screen-active-run` · 🟨 building · P1 · screen
 
-In-flight Run view with pulsing tool call lines, ProgressCard, QueueBar, and live interruption controls.
+A moving G beside live work, still tool icons, ProgressCard, QueueBar and interruption controls.
 
 **Files** (1):
 
@@ -746,20 +747,22 @@ Lightweight Command-K launcher for an isolated side Session (post-v0.1.0).
 
 Two-column Settings replacing sidebar and center pane across Models, MCP servers, Appearance, Keymap, and About.
 
-App icon and brand mark compared alongside **Calm**'s 5×5 flat geometric grammar, locking **Option A (`5×5 Grid G`)** for v0.1.0:
+The [first grid comparison](prototype/explorations/app-logo.html) established the open G on 2026-12-12. The [motion comparison](prototype/explorations/grid-motion.html) replaces the original palette and the pulsing ring. The maintainer chose a single 5×5 grid and four ways to signal work on 2026-12-21.
 
-| Option | Tried | Verdict (2026-12-12) |
-|---|---|---|
-| A — 5×5 Grid G (`格栅 G`) | 11-cell open G with slate anchor `(2,3)` and bright cyan cursor `(2,2)`; merged-bar optical variant at `≤ 32px` | **Picked & shipped**: strongest sibling kinship with Calm while clearly distinct in the Dock |
-| B — Segmented Capsule G (`积木段 G`) | Three capsule strokes + detached horizontal cursor gate | Rejected: less faithful to Calm's signature 5×5 square rhythm |
-| C — Monolithic G + Cursor (`整环 G + 光标块`) | Single circular arc with rounded cursor dot | Rejected: resembles common loop-G logos and loses G readability when closed in `done` state |
+| Study | Choice | Reason |
+| --- | --- | --- |
+| A, B, C | A, the dotted G | Empty corners keep the mark light. Joined strokes and the denser pixel grid obscure the individual cells. |
+| 07 | Dock | The moving opening and blue trail are easy to catch at a glance. |
+| 10 | Terminal | A discrete step works with text cells. |
+| 11 | Working | Light passes smoothly between neighbors beside the elapsed time. |
+| 12 | Running conversation | A fixed blue center keeps the small mark stable beside the title. |
 
-- **Exploration prototype:** [app-logo.html](prototype/explorations/app-logo.html)
-- **Icon generator & built assets:** `scripts/desktop-icon.py`, `apps/desktop/assets/AppIcon.icon`, `apps/desktop/assets/AppIcon.icns`, `assets/gotato-icon.svg`
+The idle mark and the motion share *Gotato app icon and brand mark: 5x5 Grid G*.
 
-**Files** (2):
+**Files** (3):
 
 - [app-logo.html](<prototype/explorations/app-logo.html>) (exploration)
+- [grid-motion.html](<prototype/explorations/grid-motion.html>) (exploration)
 - [gotato-icon.svg](<../../assets/gotato-icon.svg>) (built)
 
 **Delivered by** (1):
