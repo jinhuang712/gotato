@@ -212,3 +212,27 @@ func TestSessionHistoryListsRunsStepsAndRewound(t *testing.T) {
 		t.Fatalf("limited history = %+v", limited)
 	}
 }
+
+func TestNewestOfIncludesDetachAndSkipsHelpers(t *testing.T) {
+	ws := t.TempDir()
+	c := sessionServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != contract.RouteSessions {
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+		_ = json.NewEncoder(w).Encode(contract.SessionList{
+			Sessions: []contract.SessionInfo{
+				{ID: "helper-wait", Workspace: ws, Parent: "root", SpawnMode: contract.SpawnModeWait},
+				{ID: "helper-notify", Workspace: ws, Parent: "root", SpawnMode: contract.SpawnModeNotify},
+				{ID: "detached-peer", Workspace: ws, Parent: "root", SpawnMode: contract.SpawnModeDetach},
+				{ID: "root", Workspace: ws},
+			},
+		})
+	})
+	got, err := newestOf(t.Context(), c, ws)
+	if err != nil {
+		t.Fatalf("newestOf: %v", err)
+	}
+	if got != "detached-peer" {
+		t.Fatalf("newestOf = %q, want %q", got, "detached-peer")
+	}
+}

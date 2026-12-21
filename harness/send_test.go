@@ -1,0 +1,260 @@
+package harness
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/models"
+)
+
+func sendCallJSON(t *testing.T, args contract.SendArgs) json.RawMessage {
+	t.Helper()
+	raw, err := json.Marshal(args)
+	if err != nil {
+		t.Fatalf("marshal send args: %v", err)
+	}
+	return raw
+}
+
+func TestSendSteerInterruptQueueAndMustRespond(t *testing.T) {
+	var mu sync.Mutex
+	var peerID string
+	peerStarted := make(chan struct{}, 1)
+	peerInterrupted := make(chan struct{}, 1)
+	peerSawSteer := make(chan struct{}, 1)
+	peerSawQueue := make(chan struct{}, 1)
+	parentGotReply := make(chan struct{}, 1)
+
+	r, _ := newFuncRig(t, func(ctx context.Context, req models.ModelRequest) (testkit.Script, error) {
+		user := lastUserText(req)
+		atResult := lastIsToolResult(req)
+		switch {
+		case strings.Contains(user, "boot-peer") && !atResult:
+			return testkit.ToolCalls(models.ToolCall{
+				ID:        "sp-peer",
+				ToolID:    contract.ToolSpawn,
+				Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "peer-boot", Mode: contract.SpawnModeDetach}),
+			}), nil
+		case strings.Contains(user, "boot-peer"):
+			return testkit.Text("booted"), nil
+		case strings.Contains(user, "peer-boot"):
+			select {
+			case peerStarted <- struct{}{}:
+			default:
+			}
+			<-ctx.Done()
+			select {
+			case peerInterrupted <- struct{}{}:
+			default:
+			}
+			return nil, ctx.Err()
+		case strings.Contains(user, "cut-now"):
+			return testkit.Text("after-interrupt"), nil
+		case strings.Contains(user, "steer-note"):
+			select {
+			case peerSawSteer <- struct{}{}:
+			default:
+			}
+			return testkit.Text("after-steer"), nil
+		case strings.Contains(user, "queue-note"):
+			select {
+			case peerSawQueue <- struct{}{}:
+			default:
+			}
+			return testkit.Text("after-queue"), nil
+		case strings.Contains(user, "ask-reply") && !atResult:
+			origin := extractOriginFromEnvelope(user)
+			return testkit.ToolCalls(models.ToolCall{
+				ID:        "reply-back",
+				ToolID:    contract.ToolSend,
+				Arguments: sendCallJSON(t, contract.SendArgs{To: origin, Message: "pong-from-peer", Expect: contract.SendExpectNotifyOnly}),
+			}), nil
+		case strings.Contains(user, "ask-reply"):
+			return testkit.Text("replied"), nil
+		case strings.Contains(user, "pong-from-peer"):
+			select {
+			case parentGotReply <- struct{}{}:
+			default:
+			}
+			return testkit.Text("parent-acked-pong"), nil
+		case strings.Contains(user, "do-interrupt") && !atResult:
+			mu.Lock()
+			to := peerID
+			mu.Unlock()
+			return testkit.ToolCalls(models.ToolCall{
+				ID:        "snd-int",
+				ToolID:    contract.ToolSend,
+				Arguments: sendCallJSON(t, contract.SendArgs{To: to, Message: "cut-now", Delivery: contract.SendDeliveryInterrupt}),
+			}), nil
+		case strings.Contains(user, "do-must-respond") && !atResult:
+			mu.Lock()
+			to := peerID
+			mu.Unlock()
+			return testkit.ToolCalls(models.ToolCall{
+				ID:     "snd-req",
+				ToolID: contract.ToolSend,
+				Arguments: sendCallJSON(t, contract.SendArgs{
+					To:       to,
+					Message:  "ask-reply",
+					Delivery: contract.SendDeliveryInterrupt,
+					Expect:   contract.SendExpectMustRespond,
+				}),
+			}), nil
+		default:
+			return testkit.Text("ok"), nil
+		}
+	}, nil)
+
+	parent := r.create(t.TempDir())
+	if status, _ := r.prompt(parent.ID, contract.Prompt{Text: "boot-peer"}); status != http.StatusAccepted {
+		t.Fatalf("boot prompt = %d", status)
+	}
+	eventually(t, "boot done", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
+	<-peerStarted
+
+	spPeer, _ := r.findToolResult(parent.ID, "sp-peer")
+	mu.Lock()
+	peerID = spPeer.Metadata[contract.MetaSessionID]
+	mu.Unlock()
+
+	// Interrupt a running peer in the same collab_group.
+	if status, _ := r.prompt(parent.ID, contract.Prompt{Text: "do-interrupt"}); status != http.StatusAccepted {
+		t.Fatalf("interrupt prompt = %d", status)
+	}
+	<-peerInterrupted
+	eventually(t, "peer settled after interrupt", func() bool { return r.runsEnded(peerID, core.RunStatusCompleted) >= 1 })
+
+	// Steer and queue deliveries onto an idle peer wake cleanly via startRun.
+	if res, err := r.h.runSend(t.Context(), models.ToolUse{
+		SessionID: models.SessionID(parent.ID),
+		Arguments: sendCallJSON(t, contract.SendArgs{To: peerID, Message: "steer-note", Delivery: contract.SendDeliverySteer}),
+	}, nil); err != nil || res.Status != models.ToolResultStatusOK {
+		t.Fatalf("steer send = %+v err=%v", res, err)
+	}
+	<-peerSawSteer
+
+	if res, err := r.h.runSend(t.Context(), models.ToolUse{
+		SessionID: models.SessionID(parent.ID),
+		Arguments: sendCallJSON(t, contract.SendArgs{To: peerID, Message: "queue-note", Delivery: contract.SendDeliveryQueue}),
+	}, nil); err != nil || res.Status != models.ToolResultStatusOK {
+		t.Fatalf("queue send = %+v err=%v", res, err)
+	}
+	<-peerSawQueue
+	eventually(t, "peer idle before must_respond", func() bool { return !r.h.isRunning(peerID) })
+
+	// Interrupt on an idle target gracefully falls back to waking it; must_respond triggers reply via send.
+	if status, _ := r.prompt(parent.ID, contract.Prompt{Text: "do-must-respond"}); status != http.StatusAccepted {
+		t.Fatalf("must_respond prompt = %d", status)
+	}
+	<-parentGotReply
+}
+
+func lastIsToolResult(req models.ModelRequest) bool {
+	return len(req.Messages) > 0 && req.Messages[len(req.Messages)-1].Role == models.RoleToolResult
+}
+
+func lastUserText(req models.ModelRequest) string {
+	for _, m := range slices.Backward(req.Messages) {
+		if m.Role == models.RoleUser {
+			return models.TextOf(m)
+		}
+	}
+	return ""
+}
+
+func extractOriginFromEnvelope(text string) string {
+	for line := range strings.SplitSeq(text, "\n") {
+		if env, ok := contract.ParseAgentEnvelope(line + "\nbody"); ok && env.From != "" {
+			return env.From
+		}
+	}
+	return ""
+}
+
+func TestSendACLHumanStoppedAndAutoActivityCap(t *testing.T) {
+	r, _ := newFuncRig(t, func(_ context.Context, req models.ModelRequest) (testkit.Script, error) {
+		user := testkit.UserText(req)
+		if strings.Contains(user, "make-peer") && len(testkit.ToolResults(req)) == 0 {
+			return testkit.ToolCalls(models.ToolCall{
+				ID:        "sp1",
+				ToolID:    contract.ToolSpawn,
+				Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "peer-hi", Mode: contract.SpawnModeDetach}),
+			}), nil
+		}
+		return testkit.Text("ok"), nil
+	}, nil)
+
+	ws := t.TempDir()
+	parent := r.create(ws)
+	outsider := r.create(ws)
+	if status, _ := r.prompt(parent.ID, contract.Prompt{Text: "make-peer"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d", status)
+	}
+	eventually(t, "parent done", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
+	sp1, _ := r.findToolResult(parent.ID, "sp1")
+	peerID := sp1.Metadata[contract.MetaSessionID]
+	eventually(t, "peer done", func() bool { return r.runsEnded(peerID, core.RunStatusCompleted) == 1 })
+
+	// Cross-group send rejected.
+	res, err := r.h.runSend(t.Context(), models.ToolUse{
+		SessionID: models.SessionID(parent.ID),
+		Arguments: sendCallJSON(t, contract.SendArgs{To: outsider.ID, Message: "hi"}),
+	}, nil)
+	if err != nil || res.Status != models.ToolResultStatusFailed || !strings.Contains(res.SafeError, "same collaboration group") {
+		t.Fatalf("cross-group send = %+v err=%v", res, err)
+	}
+
+	// Self-send rejected.
+	res, _ = r.h.runSend(t.Context(), models.ToolUse{
+		SessionID: models.SessionID(parent.ID),
+		Arguments: sendCallJSON(t, contract.SendArgs{To: parent.ID, Message: "self"}),
+	}, nil)
+	if res.Status != models.ToolResultStatusFailed || !strings.Contains(res.SafeError, "same session") {
+		t.Fatalf("self-send = %+v", res)
+	}
+
+	// Human-stopped target rejected.
+	r.h.orch.markHumanStopped(peerID)
+	res, _ = r.h.runSend(t.Context(), models.ToolUse{
+		SessionID: models.SessionID(parent.ID),
+		Arguments: sendCallJSON(t, contract.SendArgs{To: peerID, Message: "wake"}),
+	}, nil)
+	if res.Status != models.ToolResultStatusFailed || !strings.Contains(res.SafeError, "stopped by the user") {
+		t.Fatalf("human-stopped send = %+v", res)
+	}
+	r.h.orch.clearHumanStopped(peerID)
+
+	// Autonomous activity cap blocks further sends until human input resets it.
+	for range maxAutoActivity {
+		if !r.h.orch.takeAutoActivity(peerID) {
+			t.Fatal("expected takeAutoActivity to succeed before cap")
+		}
+	}
+	res, _ = r.h.runSend(t.Context(), models.ToolUse{
+		SessionID: models.SessionID(parent.ID),
+		Arguments: sendCallJSON(t, contract.SendArgs{To: peerID, Message: "over-cap"}),
+	}, nil)
+	if res.Status != models.ToolResultStatusFailed || !strings.Contains(res.SafeError, "autonomous activity limit") {
+		t.Fatalf("auto-activity cap send = %+v", res)
+	}
+
+	if status, _ := r.prompt(peerID, contract.Prompt{Text: "human-reset"}); status != http.StatusAccepted {
+		t.Fatalf("human prompt = %d", status)
+	}
+	eventually(t, "peer human reset done", func() bool { return r.runsEnded(peerID, core.RunStatusCompleted) >= 2 })
+	res, _ = r.h.runSend(t.Context(), models.ToolUse{
+		SessionID: models.SessionID(parent.ID),
+		Arguments: sendCallJSON(t, contract.SendArgs{To: peerID, Message: "after-reset"}),
+	}, nil)
+	if res.Status != models.ToolResultStatusOK {
+		t.Fatalf("send after human reset = %+v", res)
+	}
+}

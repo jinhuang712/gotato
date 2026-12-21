@@ -142,8 +142,17 @@ func (h *Harness) activeSchedules() int {
 }
 
 func (h *Harness) now() time.Time {
-	if h.clock != nil {
-		return h.clock()
+	h.orch.mu.Lock()
+	clk := h.clock
+	h.orch.mu.Unlock()
+	if clk != nil {
+		return clk()
 	}
 	return time.Now()
+}
+
+func (h *Harness) setClock(clk func() time.Time) {
+	h.orch.mu.Lock()
+	h.clock = clk
+	h.orch.mu.Unlock()
 }
