@@ -178,8 +178,16 @@ func (h *Harness) whereItRuns(next http.Handler) http.Handler {
 			}
 			return
 		}
+		if h.forwardRemote(w, r) {
+			return
+		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+type streamTarget struct {
+	id, socket, remote string
+	move               context.CancelFunc
 }
 
 // following serves a Session's stream from the Daemon that runs it, since only
@@ -188,29 +196,47 @@ func (h *Harness) whereItRuns(next http.Handler) http.Handler {
 // Client opens it again after the last Event it has.
 func (h *Harness) following(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if h.cfg.Peers == nil || isForwarded(r) {
+		if (h.cfg.Peers == nil && !h.canForwardAny()) || isForwarded(r) {
 			next.ServeHTTP(w, r)
 			return
 		}
 		ctx, move := context.WithCancel(r.Context())
 		defer move()
-		stream := &openStream{session: r.PathValue("id"), source: h.elsewhere(r), move: move}
-		h.peers.mu.Lock()
-		h.peers.streams[stream] = struct{}{}
-		h.peers.mu.Unlock()
-		defer func() {
-			h.peers.mu.Lock()
-			defer h.peers.mu.Unlock()
-			delete(h.peers.streams, stream)
-		}()
-		if stream.source == "" || !forward(w, r.WithContext(ctx), stream.source) {
-			next.ServeHTTP(w, r.WithContext(ctx))
+		id := r.PathValue("id")
+		socket := h.elsewhere(r)
+		remote := ""
+		if socket == "" {
+			remote = h.remoteWriterAddress(r.Context(), id)
 		}
+		h.serveFollowedStream(w, r.WithContext(ctx), streamTarget{id: id, socket: socket, remote: remote, move: move}, next)
 		moved := ctx.Err() != nil && r.Context().Err() == nil
 		if moved && strings.HasPrefix(w.Header().Get("Content-Type"), eventStream) {
 			_, _ = fmt.Fprintf(w, "event: reconnect\ndata: {\"why\":%q}\n\n", contract.WhyMoved)
 		}
 	})
+}
+
+func (h *Harness) serveFollowedStream(w http.ResponseWriter, r *http.Request, target streamTarget, next http.Handler) {
+	if h.cfg.Peers != nil {
+		stream := &openStream{session: target.id, source: target.socket, move: target.move}
+		h.peers.mu.Lock()
+		h.peers.streams[stream] = struct{}{}
+		h.peers.mu.Unlock()
+		defer func() {
+			h.peers.mu.Lock()
+			delete(h.peers.streams, stream)
+			h.peers.mu.Unlock()
+		}()
+	}
+	if target.socket == "" && h.canForwardAny() {
+		go h.watchRemoteStream(r.Context(), target.id, target.remote, target.move)
+	}
+	switch {
+	case target.socket != "" && forward(w, r, target.socket):
+	case target.remote != "" && h.forwardHTTP(w, r, target.remote, forwardStream):
+	default:
+		next.ServeHTTP(w, r)
+	}
 }
 
 // moveStreams ends each open stream that is read elsewhere than where its
@@ -332,15 +358,7 @@ func forward(w http.ResponseWriter, r *http.Request, socket string) bool {
 		return true
 	}
 	defer func() { _ = response.Body.Close() }()
-	maps.Copy(w.Header(), response.Header)
-	// The header is of the connection between the Daemons.
-	w.Header().Del("Connection")
-	w.WriteHeader(response.StatusCode)
-	if strings.HasPrefix(response.Header.Get("Content-Type"), eventStream) {
-		passFrames(w, response.Body)
-	} else {
-		_, _ = io.Copy(w, response.Body)
-	}
+	relayResponse(w, response)
 	return true
 }
 

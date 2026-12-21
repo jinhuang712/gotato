@@ -166,6 +166,7 @@ type errorBody struct {
 	Message   string `json:"message"`
 	NotRun    bool   `json:"not_run,omitempty"`
 	Retryable bool   `json:"retryable,omitempty"`
+	Writer    string `json:"writer,omitempty"`
 }
 
 // writeError answers with err, with the status the runtime gives its code.
@@ -180,6 +181,12 @@ func writeError(w http.ResponseWriter, err error) {
 	}
 	if isNotFound(err) {
 		status, body.Code = http.StatusNotFound, string(models.CodeNotFound)
+	}
+	if body.NotRun {
+		w.Header().Set(httpapi.NotRunHeader, "true")
+	}
+	if body.Retryable {
+		w.Header().Set(httpapi.RetryableHeader, "true")
 	}
 	// [SECURITY] a 5xx keeps store and file details in the log, out of the answer.
 	if status >= http.StatusInternalServerError && !body.NotRun {

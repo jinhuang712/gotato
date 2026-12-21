@@ -48,7 +48,10 @@ func (h *Harness) recovering(next http.Handler) http.Handler {
 func (h *Harness) settle(ctx context.Context, id string) {
 	h.settleMu.Lock()
 	defer h.settleMu.Unlock()
-	if h.settled[id] {
+	if !h.multiInstance() && h.settled[id] {
+		return
+	}
+	if h.isRunning(id) {
 		return
 	}
 	done, err := h.settleNow(ctx, id)
@@ -200,6 +203,30 @@ func lostStop(rec *record.Record) models.RunID {
 func leftRunning(rec *record.Record) bool {
 	runs := rec.Runs()
 	return len(runs) > 0 && runs[len(runs)-1].EndedAt.IsZero()
+}
+
+// writerInfo identifies another live Instance currently holding a Session.
+type writerInfo struct {
+	instance string
+	address  string
+}
+
+// activeWriter returns the live Instance that currently holds a Claim on id
+// elsewhere, or false when no other live Instance holds id.
+func (h *Harness) activeWriter(ctx context.Context, id string) (writerInfo, bool) {
+	rec, err := store.Open(ctx, h.store.Records, id)
+	if err != nil {
+		return writerInfo{}, false
+	}
+	holder, busy := rec.Holder()
+	if !busy || holder.Instance == "" || holder.Instance == h.runner.Instance() {
+		return writerInfo{}, false
+	}
+	state, err := h.store.Liveness.Instance(ctx, holder.Instance)
+	if err != nil || !state.Alive {
+		return writerInfo{}, false
+	}
+	return writerInfo{instance: holder.Instance, address: state.Address}, true
 }
 
 // holderAlive reports whether the holder of a Session in use counts as

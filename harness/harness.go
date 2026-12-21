@@ -41,6 +41,11 @@ type Config struct {
 	// Address is the HTTP endpoint other Instances use to reach this Harness
 	// (such as "http://10.0.0.7:8080"), advertised in Liveness.
 	Address string
+	// Forward configures HTTP forwarding to another live Instance's advertised
+	// Address (from Liveness) when a request reaches an Instance that is not
+	// currently writing the Session. Nil disables HTTP forwarding; local
+	// Unix-socket peers (Peers) are unaffected.
+	Forward *ForwardConfig
 	// Bounds guards this Instance's in-memory Sessions and busy policy.
 	// When Queue is empty, host.QueuePolicyWait is used.
 	Bounds host.Bounds
@@ -313,7 +318,11 @@ func (h *Harness) startRunner(agent string) error {
 	}
 	h.runner = runner
 	h.office = postoffice.New(runner.Notice)
-	h.api = httpapi.New(runner)
+	var apiOpts []httpapi.Option
+	if h.cfg.Forward != nil && h.cfg.Forward.Allow != nil {
+		apiOpts = append(apiOpts, httpapi.WithForwarding(h.cfg.Forward.Client, h.cfg.Forward.Allow))
+	}
+	h.api = httpapi.New(runner, apiOpts...)
 	return nil
 }
 
@@ -345,6 +354,12 @@ func (h *Harness) openStore() error {
 
 // instanceName is the Harness's configured Runner Instance label prefix.
 func (h *Harness) instanceName() string { return orDefault(h.cfg.Instance, instanceName) }
+
+// multiInstance reports whether this Harness may share its Store with other
+// remote Instances (injected Store, advertised Address, or HTTP Forwarding).
+func (h *Harness) multiInstance() bool {
+	return h.cfg.Store.Records != nil || h.cfg.Address != "" || h.cfg.Forward != nil
+}
 
 // orDefault is value, or fallback when value is empty.
 func orDefault(value, fallback string) string {

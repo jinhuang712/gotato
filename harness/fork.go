@@ -57,7 +57,7 @@ func (h *Harness) forkSession(ctx context.Context, id string, req contract.Fork)
 		return record.Info{}, err
 	}
 	h.settle(ctx, id)
-	f, err := h.facts(ctx, id)
+	f, err := h.factsForMutation(ctx, id)
 	if err != nil {
 		return record.Info{}, err
 	}

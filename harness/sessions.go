@@ -145,12 +145,15 @@ func (f facts) titleMetadata(title string) map[string]string {
 	return update
 }
 
-// remember caches the facts read from the store, keeping a reported title.
+// remember caches the facts read from the store, keeping a pending local title
+// unless the store already holds a newer person-authored or matching title.
 func (h *Harness) remember(id string, f facts) facts {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if old, ok := h.sessions[id]; ok {
-		f.reported = old.reported
+		if old.reported != "" && f.title != old.reported && (!f.byPerson || f.title == old.title) {
+			f.reported = old.reported
+		}
 		f.byPerson = f.byPerson || old.byPerson
 		f.ran = f.ran || old.ran
 		if old.frozenMCPDirty || (old.mcpFrozen && !f.mcpInStore) {
@@ -181,6 +184,22 @@ func (h *Harness) facts(ctx context.Context, id string) (facts, error) {
 	if f, ok := h.cached(id); ok {
 		return f, nil
 	}
+	return h.refreshFacts(ctx, id)
+}
+
+// factsForMutation returns fresh facts from the store when this Instance does
+// not hold an active Run on id in multi-instance mode, preventing stale cache
+// entries from overwriting mutations made on another Instance.
+func (h *Harness) factsForMutation(ctx context.Context, id string) (facts, error) {
+	if h.multiInstance() && !h.isRunning(id) {
+		return h.refreshFacts(ctx, id)
+	}
+	return h.facts(ctx, id)
+}
+
+// refreshFacts reads a Session's current facts from the store and updates the
+// cache, so multi-instance mutations are never overwritten by stale memory.
+func (h *Harness) refreshFacts(ctx context.Context, id string) (facts, error) {
 	doc, err := h.runner.Record(ctx, id)
 	if err != nil {
 		return facts{}, fmt.Errorf("harness: read session %s: %w", id, err)
@@ -241,7 +260,11 @@ func (h *Harness) listSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, info := range page.Infos {
 		f := h.remember(info.ID, factsOf(info.Metadata, info.Runs))
-		list.Sessions = append(list.Sessions, h.infoOf(info, f))
+		item := h.infoOf(info, f)
+		if !item.Running && h.multiInstance() && info.Runs > 0 && info.LastRun == nil {
+			_, item.Running = h.activeWriter(r.Context(), info.ID)
+		}
+		list.Sessions = append(list.Sessions, item)
 	}
 	writeJSON(w, http.StatusOK, list)
 }
