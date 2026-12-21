@@ -72,19 +72,24 @@ func socketsNewestFirst(runDir string) []string {
 	return out
 }
 
-// probe reports whether the socket answers Healthy and has the version.
+// probe reports whether the socket answers Healthy, is not draining, and has
+// the requested version.
 func probe(ctx context.Context, socket, version string) bool {
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	c := New(Config{Socket: socket})
+	defer c.http.CloseIdleConnections()
 	if !c.Healthy(ctx) {
 		return false
 	}
-	if version == "" {
-		return true
-	}
 	status, err := c.Status(ctx)
-	return err == nil && status.Version == version
+	if err != nil {
+		return version == ""
+	}
+	if status.Draining {
+		return false
+	}
+	return version == "" || status.Version == version
 }
 
 // Start runs `<executable> daemon` as a process of its own session, detached

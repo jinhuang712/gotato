@@ -18,13 +18,33 @@ import (
 )
 
 const (
-	// defaultForwardTimeout bounds non-streaming HTTP forwarding when ForwardConfig.Client is nil.
+	// defaultForwardTimeout bounds non-streaming HTTP forwarding and response
+	// header waits when ForwardConfig.Client is nil.
 	defaultForwardTimeout = 30 * time.Second
+	// forwardIdleConnsPerHost sizes the per-peer connection pool on the
+	// default forwarding transport.
+	forwardIdleConnsPerHost = 64
+	// forwardIdleTimeout bounds how long idle forwarded connections remain open.
+	forwardIdleTimeout = 90 * time.Second
 	// codeBodyTooLarge matches adapters/http for 413 responses.
 	codeBodyTooLarge = "body_too_large"
 	// codeForwardFailed matches adapters/http for 502 forwarding failures.
 	codeForwardFailed = "forward_failed"
 )
+
+func newForwardTransport() *http.Transport {
+	base, ok := http.DefaultTransport.(*http.Transport)
+	var tr *http.Transport
+	if ok {
+		tr = base.Clone()
+	} else {
+		tr = &http.Transport{}
+	}
+	tr.MaxIdleConnsPerHost = forwardIdleConnsPerHost
+	tr.IdleConnTimeout = forwardIdleTimeout
+	tr.ResponseHeaderTimeout = defaultForwardTimeout
+	return tr
+}
 
 // ForwardConfig configures HTTP forwarding to another live Instance's
 // advertised Address (from Liveness) when a request reaches an Instance that
@@ -63,11 +83,28 @@ func (h *Harness) remoteWriter(ctx context.Context, id string) (writerInfo, bool
 // remoteWriterAddress returns the allowed HTTP address of another live
 // Instance holding id, or "" when none is active or allowed.
 func (h *Harness) remoteWriterAddress(ctx context.Context, id string) string {
-	writer, ok := h.remoteWriter(ctx, id)
-	if !ok || !h.canForward(writer.address) {
-		return ""
+	addr, _ := h.remoteWriterAddressStatus(ctx, id)
+	return addr
+}
+
+// remoteWriterAddressStatus distinguishes a transient store/liveness failure
+// from an absent or local writer so shared stream watchers back off instead of
+// disconnecting viewers on transient errors.
+func (h *Harness) remoteWriterAddressStatus(ctx context.Context, id string) (string, error) {
+	if id == "" || h.isRunning(id) || !h.multiInstance() {
+		return "", nil
 	}
-	return writer.address
+	writer, ok, err := h.activeWriterStatus(ctx, id, nil)
+	if err != nil {
+		if isNotFound(err) {
+			return "", nil
+		}
+		return "", err
+	}
+	if !ok || !h.canForward(writer.address) {
+		return "", nil
+	}
+	return writer.address, nil
 }
 
 // forwardRemote handles a non-streaming request for a Session currently held
@@ -154,6 +191,8 @@ func (h *Harness) forwardHTTPClient(mode forwardMode) *http.Client {
 	var base http.Client
 	if h.cfg.Forward != nil && h.cfg.Forward.Client != nil {
 		base = *h.cfg.Forward.Client
+	} else if h.forwardTransport != nil {
+		base.Transport = h.forwardTransport
 	}
 	if mode == forwardStream {
 		base.Timeout = 0
@@ -286,26 +325,13 @@ func (h *Harness) streamPollInterval() time.Duration {
 	return lookEvery
 }
 
-// watchRemoteStream cancels an open SSE stream when the Session's remote
-// writer address changes, prompting the Client to reconnect at the writer.
-func (h *Harness) watchRemoteStream(ctx context.Context, id, source string, move context.CancelFunc) {
-	interval := h.streamPollInterval()
-	if interval <= 0 {
-		return
+// watchRemote subscribes a stream viewer to the shared per-Session remote
+// ownership poller, returning an unsubscribe callback.
+func (h *Harness) watchRemote(id, source string, move context.CancelFunc) func() {
+	if h.remoteWatch == nil {
+		return func() {}
 	}
-	tick := time.NewTicker(interval)
-	defer tick.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-			if h.remoteWriterAddress(ctx, id) != source {
-				move()
-				return
-			}
-		}
-	}
+	return h.remoteWatch.watch(id, source, move)
 }
 
 type streamTarget struct {
@@ -356,14 +382,18 @@ func (h *Harness) writeStreamEndAdvice(w http.ResponseWriter, r *http.Request, c
 	if !strings.HasPrefix(w.Header().Get("Content-Type"), eventStream) {
 		return
 	}
+	rc := http.NewResponseController(w)
+	setWriteDeadline(rc, sseWriteTimeout)
 	if h.streamCtx.Err() != nil {
 		if origin == streamForwarded {
 			_, _ = fmt.Fprint(w, "event: reconnect\ndata: {\"why\":\"draining\"}\n\n")
+			_ = rc.Flush()
 		}
 		return
 	}
 	if ctx.Err() != nil && r.Context().Err() == nil {
 		_, _ = fmt.Fprintf(w, "event: reconnect\ndata: {\"why\":%q}\n\n", contract.WhyMoved)
+		_ = rc.Flush()
 	}
 }
 
@@ -375,9 +405,7 @@ func (h *Harness) serveFollowedStream(w http.ResponseWriter, r *http.Request, ta
 		return streamForwarded
 	}
 	defer h.registerPeerStream(target.id, "", target.move)()
-	if h.canForwardAny() {
-		go h.watchRemoteStream(r.Context(), target.id, "", target.move)
-	}
+	defer h.watchRemote(target.id, "", target.move)()
 	next.ServeHTTP(w, r)
 	return streamLocal
 }
@@ -390,7 +418,7 @@ func (h *Harness) serveRemoteStream(w http.ResponseWriter, r *http.Request, targ
 	if resp != nil {
 		defer func() { _ = resp.Body.Close() }()
 		defer h.registerPeerStream(target.id, "", target.move)()
-		go h.watchRemoteStream(r.Context(), target.id, target.remote, target.move)
+		defer h.watchRemote(target.id, target.remote, target.move)()
 		relayResponse(w, resp)
 	}
 	return true

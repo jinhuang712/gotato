@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strconv"
+	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -28,6 +30,11 @@ var errNoRoute = models.ErrorOf(models.CodeNotFound, "harness: no such route")
 // contract that a Client calls, listed in the contract package; every other
 // path answers 404.
 func (h *Harness) Handler() http.Handler {
+	h.handlerOnce.Do(func() { h.handler = h.buildHandler() })
+	return h.handler
+}
+
+func (h *Harness) buildHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { writeError(w, errNoRoute) })
 	runtime := h.recovering(h.api)
@@ -234,13 +241,30 @@ func writeError(w http.ResponseWriter, err error) {
 		if body.Code == contract.CodeNoKey {
 			status = http.StatusBadRequest
 		}
-	}
-	if writer, ok := host.WriterOf(err); ok && writer != "" {
-		body.Writer = writer
-		w.Header().Set(httpapi.WriterHeader, writer)
+		writeRetryAfter(w, runtimeErr)
 	}
 	if isNotFound(err) {
 		status, body.Code = http.StatusNotFound, string(models.CodeNotFound)
+	}
+	writeErrorHeaders(w, err, &body)
+	// [SECURITY] a 5xx keeps store and file details in the log, out of the answer.
+	if status >= http.StatusInternalServerError && !body.NotRun {
+		log.Printf("harness: %d: %v", status, err)
+		body.Message = http.StatusText(status)
+	}
+	writeJSON(w, status, body)
+}
+
+func writeRetryAfter(w http.ResponseWriter, runtimeErr *models.RuntimeError) {
+	if ms, err := strconv.ParseInt(runtimeErr.Details["retry_after_ms"], 10, 64); err == nil && ms > 0 {
+		w.Header().Set("Retry-After", strconv.FormatInt(wholeSeconds(time.Duration(ms)*time.Millisecond), 10))
+	}
+}
+
+func writeErrorHeaders(w http.ResponseWriter, err error, body *errorBody) {
+	if writer, ok := host.WriterOf(err); ok && writer != "" {
+		body.Writer = writer
+		w.Header().Set(httpapi.WriterHeader, writer)
 	}
 	if body.NotRun {
 		w.Header().Set(httpapi.NotRunHeader, "true")
@@ -248,12 +272,6 @@ func writeError(w http.ResponseWriter, err error) {
 	if body.Retryable {
 		w.Header().Set(httpapi.RetryableHeader, "true")
 	}
-	// [SECURITY] a 5xx keeps store and file details in the log, out of the answer.
-	if status >= http.StatusInternalServerError && !body.NotRun {
-		log.Printf("harness: %d: %v", status, err)
-		body.Message = http.StatusText(status)
-	}
-	writeJSON(w, status, body)
 }
 
 // writeJSON answers with value as JSON.
@@ -279,9 +297,45 @@ func decodeMessage(w http.ResponseWriter, r *http.Request, into any) bool {
 func decodeUpTo(w http.ResponseWriter, r *http.Request, limit int64, into any) bool {
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(into); err != nil && !errors.Is(err, io.EOF) {
-		writeError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: the request body is wrong: "+err.Error()))
+	err := decoder.Decode(into)
+	if errors.Is(err, io.EOF) {
+		return true
+	}
+	if err != nil {
+		writeDecodeError(w, err)
+		return false
+	}
+	var trailing struct{}
+	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
+		if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
+			writeBodyTooLarge(w)
+			return false
+		}
+		writeError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: the request body has trailing data"))
 		return false
 	}
 	return true
+}
+
+func writeDecodeError(w http.ResponseWriter, err error) {
+	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
+		writeBodyTooLarge(w)
+		return
+	}
+	writeError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: the request body is wrong: "+err.Error()))
+}
+
+func writeBodyTooLarge(w http.ResponseWriter) {
+	writeJSON(w, http.StatusRequestEntityTooLarge, errorBody{
+		Code:    codeBodyTooLarge,
+		Message: "harness: request body too large",
+	})
+}
+
+func wholeSeconds(d time.Duration) int64 {
+	seconds := int64(d / time.Second)
+	if d%time.Second > 0 {
+		seconds++
+	}
+	return seconds
 }

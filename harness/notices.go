@@ -3,7 +3,9 @@ package harness
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -20,34 +22,81 @@ const (
 	keepAliveEvery = 15 * time.Second
 	// taskPollEvery is how often the tasks are counted while a Client listens.
 	taskPollEvery = time.Second
-	// clientBuffer is how many notices a Client may fall behind by.
-	clientBuffer = 16
 	// watchBuffer is how many Events the watch of the Sessions may fall behind by.
 	watchBuffer = 1024
 )
+
+// noticeClient coalesces pending notice kinds per SSE subscriber so bursty
+// updates to one notice kind never drop another distinct notice kind.
+type noticeClient struct {
+	mu      sync.Mutex
+	pending map[string]struct{}
+	wake    chan struct{}
+	closed  bool
+}
+
+func newNoticeClient() *noticeClient {
+	return &noticeClient{pending: map[string]struct{}{}, wake: make(chan struct{}, 1)}
+}
+
+func (c *noticeClient) send(kind string) {
+	c.mu.Lock()
+	if c.closed {
+		c.mu.Unlock()
+		return
+	}
+	c.pending[kind] = struct{}{}
+	c.mu.Unlock()
+	select {
+	case c.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (c *noticeClient) drain() ([]string, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.pending) == 0 {
+		return nil, !c.closed
+	}
+	kinds := slices.Sorted(maps.Keys(c.pending))
+	clear(c.pending)
+	return kinds, true
+}
+
+func (c *noticeClient) close() {
+	c.mu.Lock()
+	if c.closed {
+		c.mu.Unlock()
+		return
+	}
+	c.closed = true
+	close(c.wake)
+	c.mu.Unlock()
+}
 
 // hub sends notices to the Clients on RouteEvents.
 type hub struct {
 	tasks    TaskSource
 	mu       sync.Mutex
-	clients  map[chan string]struct{}
+	clients  map[*noticeClient]struct{}
 	stopPoll chan struct{}
 	closed   bool
 }
 
 func newHub(tasks TaskSource) *hub {
-	return &hub{tasks: tasks, clients: map[chan string]struct{}{}}
+	return &hub{tasks: tasks, clients: map[*noticeClient]struct{}{}}
 }
 
 // join adds a Client, or reports false once the hub is closed.
-func (b *hub) join() (chan string, bool) {
+func (b *hub) join() (*noticeClient, bool) {
 	b.mu.Lock()
 	if b.closed {
 		b.mu.Unlock()
 		return nil, false
 	}
-	ch := make(chan string, clientBuffer)
-	b.clients[ch] = struct{}{}
+	client := newNoticeClient()
+	b.clients[client] = struct{}{}
 	var stop chan struct{}
 	if len(b.clients) == 1 && b.tasks != nil {
 		stop = make(chan struct{})
@@ -58,18 +107,18 @@ func (b *hub) join() (chan string, bool) {
 		// [CONCURRENCY] the tasks are counted before the poll starts and with no lock held, so that a change after the Client joined is seen and the task source never waits on the hub.
 		go b.poll(stop, b.look())
 	}
-	return ch, true
+	return client, true
 }
 
 // leave removes a Client.
-func (b *hub) leave(ch chan string) {
+func (b *hub) leave(client *noticeClient) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if _, ok := b.clients[ch]; !ok {
+	if _, ok := b.clients[client]; !ok {
 		return
 	}
-	delete(b.clients, ch)
-	close(ch)
+	delete(b.clients, client)
+	client.close()
 	if len(b.clients) == 0 {
 		b.stopPolling()
 	}
@@ -94,12 +143,8 @@ func (b *hub) count() int {
 func (b *hub) send(kind string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	for ch := range b.clients {
-		select {
-		case ch <- kind:
-		default:
-			// [LIVENESS] a Client that does not read never holds the Harness.
-		}
+	for client := range b.clients {
+		client.send(kind)
 	}
 }
 
@@ -108,8 +153,8 @@ func (b *hub) close() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.closed = true
-	for ch := range b.clients {
-		close(ch)
+	for client := range b.clients {
+		client.close()
 	}
 	clear(b.clients)
 	b.stopPolling()
@@ -144,41 +189,58 @@ func (b *hub) poll(stop <-chan struct{}, last taskCount) {
 
 // events answers GET RouteEvents with a stream of notices.
 func (h *Harness) events(w http.ResponseWriter, r *http.Request) {
-	flusher, ok := w.(http.Flusher)
-	if !ok {
+	if _, ok := w.(http.Flusher); !ok {
 		writeError(w, models.ErrorOf(models.CodeNotSupported, "harness: the connection cannot stream"))
 		return
 	}
-	ch, ok := h.hub.join()
+	client, ok := h.hub.join()
 	if !ok {
 		writeError(w, host.ErrDraining)
 		return
 	}
-	defer h.hub.leave(ch)
+	defer h.hub.leave(client)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(http.StatusOK)
-	flusher.Flush()
+	rc := http.NewResponseController(w)
+	if !flushSSE(rc) {
+		return
+	}
+	h.streamNotices(w, rc, r, client)
+}
+
+func (h *Harness) streamNotices(w http.ResponseWriter, rc *http.ResponseController, r *http.Request, client *noticeClient) {
 	keepAlive := time.NewTicker(keepAliveEvery)
 	defer keepAlive.Stop()
 	for {
 		select {
 		case <-r.Context().Done():
 			return
-		case kind, open := <-ch:
-			if !open {
+		case _, open := <-client.wake:
+			kinds, alive := client.drain()
+			if !writeNoticeFrames(w, rc, kinds) || (!open && !alive) {
 				return
 			}
-			data, err := json.Marshal(contract.Notice{Kind: kind})
-			if err != nil {
-				return
-			}
-			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", kind, data)
 		case <-keepAlive.C:
-			fmt.Fprint(w, ": keepalive\n\n")
+			if !writeAndFlushSSE(w, rc, []byte(": keepalive\n\n")) {
+				return
+			}
 		}
-		flusher.Flush()
 	}
+}
+
+func writeNoticeFrames(w http.ResponseWriter, rc *http.ResponseController, kinds []string) bool {
+	for _, kind := range kinds {
+		data, err := json.Marshal(contract.Notice{Kind: kind})
+		if err != nil {
+			return false
+		}
+		frame := fmt.Appendf(nil, "event: %s\ndata: %s\n\n", kind, data)
+		if !writeAndFlushSSE(w, rc, frame) {
+			return false
+		}
+	}
+	return true
 }
 
 // watchEvent selects only the Instance events observe consumes so high-volume

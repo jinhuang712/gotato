@@ -153,9 +153,13 @@ type Harness struct {
 	profiles    *profile.Registry
 	runner      *host.Runner
 	// office hands the harness's notices to the Runner.
-	office *postoffice.Office
-	api    http.Handler
-	hub    *hub
+	office           *postoffice.Office
+	api              http.Handler
+	handlerOnce      sync.Once
+	handler          http.Handler
+	hub              *hub
+	forwardTransport *http.Transport
+	remoteWatch      *remoteWatchers
 
 	ctx          context.Context
 	cancel       context.CancelFunc
@@ -252,6 +256,9 @@ func New(cfg Config) (*Harness, error) {
 	h.hub = newHub(cfg.Tasks)
 	h.ctx, h.cancel = context.WithCancel(context.Background())
 	h.streamCtx, h.streamCancel = context.WithCancel(h.ctx)
+	if h.canForwardAny() {
+		h.remoteWatch = newRemoteWatchers(h.ctx, h.streamPollInterval(), h.remoteWriterAddressStatus)
+	}
 	if err := h.watch(); err != nil {
 		h.cancel()
 		return nil, errors.Join(err, h.runner.Close(context.Background()))
@@ -286,6 +293,9 @@ func newHarness(cfg Config) (*Harness, error) {
 	}
 	if h.attachments == nil {
 		h.attachments = localAttachmentStore{dir: cfg.FilesDir, describe: cfg.DescribeFile}
+	}
+	if cfg.Forward != nil && cfg.Forward.Allow != nil && cfg.Forward.Client == nil {
+		h.forwardTransport = newForwardTransport()
 	}
 	if h.models == nil {
 		// [CONTRACT] a model is built by NewModel or by Models; with neither a Run has none.
@@ -453,6 +463,9 @@ func (h *Harness) Close(ctx context.Context) error {
 			}
 		}
 		h.closeErr = errors.Join(waitErr, h.runner.Close(ctx), h.storeTitlesLeft(ctx))
+		if h.forwardTransport != nil {
+			h.forwardTransport.CloseIdleConnections()
+		}
 	})
 	return h.closeErr
 }

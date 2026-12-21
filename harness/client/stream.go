@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -49,6 +50,10 @@ type streamStart struct {
 	Head        uint64 `json:"head"`
 }
 
+// streamHandshakeTimeout bounds waiting for the opening "stream" SSE frame
+// after HTTP 200 headers arrive.
+const streamHandshakeTimeout = 30 * time.Second
+
 // Stream opens the Session's stream from a Position. It answers an *Error
 // before streaming: not_found for a Session that does not exist, and
 // cannot_resume (with the current Epoch) when the Position does not fit the
@@ -59,7 +64,9 @@ func (c *Client) Stream(ctx context.Context, session string, from Position) (*St
 		return nil, err
 	}
 	s := &Stream{frames: frames, epoch: resp.Header.Get("Record-Epoch")}
-	first, err := frames.next(ctx)
+	firstCtx, cancelFirst := context.WithTimeout(ctx, streamHandshakeTimeout)
+	first, err := frames.next(firstCtx)
+	cancelFirst()
 	if err != nil {
 		_ = s.Close()
 		return nil, fmt.Errorf("client: read the first frame of the stream of %s: %w", session, err)

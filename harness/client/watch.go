@@ -56,6 +56,7 @@ type watch struct {
 	w         Watcher
 	pos       Position
 	connected bool
+	resets    int
 	backoff   time.Duration
 	// moved is when the stream last moved to another Daemon.
 	moved time.Time
@@ -92,7 +93,12 @@ func (wt *watch) after(ctx context.Context, err error) error {
 	switch {
 	case IsCode(err, codeCannotResume), IsCode(err, string(models.CodeNotFound)) && wt.connected:
 		wt.reset()
-		return nil
+		wt.resets++
+		if wt.resets == 1 {
+			return nil
+		}
+		wt.state(ConnStateReconnecting, err)
+		return wt.wait(ctx)
 	case IsCode(err, string(models.CodeNotFound)):
 		wt.state(ConnStateLost, err)
 		return err
@@ -122,6 +128,7 @@ func (wt *watch) attempt(ctx context.Context) error {
 	}
 	defer func() { _ = stream.Close() }()
 	wt.connected = true
+	wt.resets = 0
 	wt.backoff = watchBackoffFirst
 	wt.pos.Epoch = stream.Epoch()
 	wt.state(ConnStateConnected, nil)

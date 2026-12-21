@@ -4,11 +4,24 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 )
+
+const (
+	// maxSSEFrameBytes caps one incoming SSE frame to protect client memory.
+	maxSSEFrameBytes = 16 << 20
+	// eventStreamType is the MIME type required on SSE stream responses.
+	eventStreamType = "text/event-stream"
+)
+
+// errFrameTooLarge is returned when an SSE frame exceeds maxSSEFrameBytes.
+var errFrameTooLarge = errors.New("client: sse frame exceeds maximum size")
 
 // frame is one server-sent event.
 type frame struct {
@@ -17,8 +30,7 @@ type frame struct {
 	data  string
 }
 
-// frameReader reads server-sent events. It reads lines of any length, since
-// one frame can hold a reply's whole text.
+// frameReader reads server-sent events with a per-frame size cap.
 type frameReader struct {
 	r *bufio.Reader
 }
@@ -27,27 +39,44 @@ type frameReader struct {
 // empty frames. It returns io.EOF when the body ends.
 func (f *frameReader) next() (frame, error) {
 	var b frameBuilder
+	remaining := maxSSEFrameBytes
 	for {
-		line, err := f.line()
+		line, n, err := f.line(remaining)
 		if err != nil {
 			return frame{}, err
 		}
+		remaining -= n
 		if line != "" {
 			b.add(line)
 		} else if b.started() {
 			return b.frame(), nil
+		} else {
+			remaining = maxSSEFrameBytes
 		}
 	}
 }
 
-// line returns the next line without its line end. A last line with no line
-// end is returned before the error that ended the body.
-func (f *frameReader) line() (string, error) {
-	line, err := f.r.ReadString('\n')
-	if err != nil && (line == "" || !errors.Is(err, io.EOF)) {
-		return "", err
+// line returns the next line without its line end, bounded by limit bytes. A
+// last line with no line end is returned before the EOF that ended the body.
+func (f *frameReader) line(limit int) (string, int, error) {
+	var buf []byte
+	for {
+		frag, err := f.r.ReadSlice('\n')
+		if len(buf)+len(frag) > limit {
+			return "", 0, errFrameTooLarge
+		}
+		buf = append(buf, frag...)
+		if err == nil {
+			return strings.TrimRight(string(buf), "\r\n"), len(buf), nil
+		}
+		if errors.Is(err, bufio.ErrBufferFull) {
+			continue
+		}
+		if len(buf) > 0 && errors.Is(err, io.EOF) {
+			return strings.TrimRight(string(buf), "\r\n"), len(buf), nil
+		}
+		return "", 0, err
 	}
-	return strings.TrimRight(line, "\r\n"), nil
 }
 
 // frameBuilder collects the fields of one frame.
@@ -95,10 +124,13 @@ type read struct {
 // frames reads the frames of a body in a goroutine of its own, so a reader
 // can stop waiting when its ctx ends.
 type frames struct {
-	body   io.ReadCloser
-	cancel context.CancelFunc
-	ch     chan read
-	done   chan struct{}
+	body      io.ReadCloser
+	cancel    context.CancelFunc
+	ch        chan read
+	done      chan struct{}
+	closeOnce sync.Once
+	closeErr  error
+	endErr    error
 }
 
 // newFrames starts reading body; cancel ends the request it belongs to.
@@ -109,6 +141,7 @@ func newFrames(body io.ReadCloser, cancel context.CancelFunc) *frames {
 }
 
 func (f *frames) run() {
+	defer close(f.ch)
 	reader := &frameReader{r: bufio.NewReader(f.body)}
 	for {
 		fr, err := reader.next()
@@ -129,10 +162,13 @@ func (f *frames) next(ctx context.Context) (frame, error) {
 	select {
 	case r, ok := <-f.ch:
 		if !ok {
+			if f.endErr != nil {
+				return frame{}, f.endErr
+			}
 			return frame{}, io.EOF
 		}
 		if r.err != nil {
-			close(f.ch)
+			f.endErr = r.err
 			return frame{}, r.err
 		}
 		return r.frame, nil
@@ -143,16 +179,15 @@ func (f *frames) next(ctx context.Context) (frame, error) {
 	}
 }
 
-// close ends the request and the reading goroutine.
+// close ends the request and the reading goroutine. It is safe to call
+// concurrently or multiple times.
 func (f *frames) close() error {
-	select {
-	case <-f.done:
-		return nil
-	default:
-	}
-	close(f.done)
-	f.cancel()
-	return f.body.Close()
+	f.closeOnce.Do(func() {
+		close(f.done)
+		f.cancel()
+		f.closeErr = f.body.Close()
+	})
+	return f.closeErr
 }
 
 // openStream sends a GET for a server-sent-event stream that lives until the
@@ -167,6 +202,12 @@ func (c *Client) openStream(ctx context.Context, path string) (*http.Response, *
 	if err != nil {
 		cancel()
 		return nil, nil, err
+	}
+	mediaType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	if mediaType != eventStreamType {
+		_ = resp.Body.Close()
+		cancel()
+		return nil, nil, fmt.Errorf("client: stream %s returned content-type %q, want %s", path, resp.Header.Get("Content-Type"), eventStreamType)
 	}
 	return resp, newFrames(resp.Body, cancel), nil
 }

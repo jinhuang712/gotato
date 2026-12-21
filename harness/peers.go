@@ -28,6 +28,12 @@ const (
 	askTimeout = time.Second
 	// eventStream is the content type of a stream.
 	eventStream = "text/event-stream"
+	// sseWriteTimeout bounds flushing one SSE frame to a downstream client.
+	sseWriteTimeout = 30 * time.Second
+	// maxSSEFrameBytes caps one forwarded SSE frame to protect memory.
+	maxSSEFrameBytes = 16 << 20
+	// maxRetainedFrameBytes releases oversized SSE frame buffers after flushing.
+	maxRetainedFrameBytes = 64 << 10
 )
 
 // peerSilent is the message of a request whose Session runs in another Daemon
@@ -352,12 +358,14 @@ func dialPeer(w http.ResponseWriter, r *http.Request, socket string) (*http.Resp
 // passFrames passes a stream on frame by frame, until the stream or w ends.
 // [CONTRACT] a stream that moves ends between two frames, so the advice that follows is read as a frame of its own.
 func passFrames(w http.ResponseWriter, stream io.Reader) {
-	flusher := http.NewResponseController(w)
-	_ = flusher.Flush()
+	rc := http.NewResponseController(w)
+	if !flushSSE(rc) {
+		return
+	}
 	lines := bufio.NewReader(stream)
 	var frame []byte
 	for {
-		line, err := lines.ReadBytes('\n')
+		line, err := readBoundedLine(lines, maxSSEFrameBytes-len(frame))
 		if err != nil {
 			return
 		}
@@ -365,12 +373,50 @@ func passFrames(w http.ResponseWriter, stream io.Reader) {
 		if len(bytes.TrimSpace(line)) > 0 {
 			continue
 		}
-		if _, err := w.Write(frame); err != nil {
+		if !writeAndFlushSSE(w, rc, frame) {
 			return
 		}
-		_ = flusher.Flush()
-		frame = frame[:0]
+		if cap(frame) > maxRetainedFrameBytes {
+			frame = nil
+		} else {
+			frame = frame[:0]
+		}
 	}
+}
+
+func readBoundedLine(r *bufio.Reader, limit int) ([]byte, error) {
+	var line []byte
+	for {
+		frag, err := r.ReadSlice('\n')
+		if len(line)+len(frag) > limit {
+			return nil, errors.New("harness: sse frame exceeds maximum size")
+		}
+		line = append(line, frag...)
+		if err == nil {
+			return line, nil
+		}
+		if !errors.Is(err, bufio.ErrBufferFull) {
+			return nil, err
+		}
+	}
+}
+
+func setWriteDeadline(rc *http.ResponseController, d time.Duration) {
+	_ = rc.SetWriteDeadline(time.Now().Add(d))
+}
+
+func flushSSE(rc *http.ResponseController) bool {
+	setWriteDeadline(rc, sseWriteTimeout)
+	err := rc.Flush()
+	return err == nil || errors.Is(err, http.ErrNotSupported)
+}
+
+func writeAndFlushSSE(w http.ResponseWriter, rc *http.ResponseController, data []byte) bool {
+	setWriteDeadline(rc, sseWriteTimeout)
+	if _, err := w.Write(data); err != nil {
+		return false
+	}
+	return flushSSE(rc)
 }
 
 // peerURL is the base URL of a request to another Daemon; its host is never

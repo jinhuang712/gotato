@@ -397,3 +397,26 @@ func TestRemoteClientRefusesCrossOriginRedirect(t *testing.T) {
 		t.Fatalf("cross-origin redirect contacted evil host %d times, want 0", evilHits)
 	}
 }
+
+// Config.Headers keys are canonicalized so lowercase header keys do not produce
+// duplicate or missed headers.
+func TestClientCanonicalizesHeaders(t *testing.T) {
+	var gotAuth []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = append([]string(nil), r.Header["Authorization"]...)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"sessions":[]}`)
+	}))
+	t.Cleanup(srv.Close)
+
+	c := New(Config{
+		BaseURL: srv.URL,
+		Headers: http.Header{"authorization": []string{"Bearer tok"}},
+	})
+	if _, err := c.Sessions(t.Context()); err != nil {
+		t.Fatalf("Sessions: %v", err)
+	}
+	if len(gotAuth) != 1 || gotAuth[0] != "Bearer tok" {
+		t.Fatalf("Authorization headers = %q, want [Bearer tok]", gotAuth)
+	}
+}

@@ -3,6 +3,7 @@ package harness
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"slices"
 	"strings"
@@ -198,4 +199,59 @@ func (r *rig) noSuchSession(method, route string) bool {
 	var body errorBody
 	r.do(method, route, nil, &body)
 	return body.Message != errNoRoute.Error()
+}
+
+// decodeUpTo returns 413 on oversized bodies and 400 on trailing JSON tokens,
+// writeError emits Retry-After when retry_after_ms is present, Handler() is
+// cached, and hub coalesces distinct notice kinds without dropping any.
+func TestStrictDecodeRetryAfterCachedHandlerAndHubCoalescing(t *testing.T) {
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
+	if r.h.Handler() != r.h.Handler() {
+		t.Fatal("Handler() did not reuse the cached http.Handler")
+	}
+
+	// Trailing JSON token rejected with 400.
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, contract.RouteSessions, strings.NewReader(`{"workspace":"a"} {"workspace":"b"}`))
+	r.h.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("trailing JSON = %d, want 400", rec.Code)
+	}
+
+	// Oversized JSON body returns 413 body_too_large.
+	big := `{"workspace":"` + strings.Repeat("x", maxBody+10) + `"}`
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, contract.RouteSessions, strings.NewReader(big))
+	r.h.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusRequestEntityTooLarge || !strings.Contains(rec.Body.String(), codeBodyTooLarge) {
+		t.Fatalf("oversized JSON = %d %s, want 413 body_too_large", rec.Code, rec.Body.String())
+	}
+
+	// Retry-After header emitted from retry_after_ms detail.
+	rec = httptest.NewRecorder()
+	writeError(rec, &models.RuntimeError{
+		Code:      models.CodeLimitExceeded,
+		Message:   "slow down",
+		Retryable: true,
+		Details:   map[string]string{"retry_after_ms": "1500"},
+	})
+	if got := rec.Header().Get("Retry-After"); got != "2" {
+		t.Fatalf("Retry-After = %q, want 2", got)
+	}
+
+	// Notice coalescing keeps distinct kinds even after bursty repeats.
+	h := newHub(nil)
+	client, ok := h.join()
+	if !ok {
+		t.Fatal("join failed")
+	}
+	defer h.leave(client)
+	for range 50 {
+		h.send(contract.NoticeSessions)
+	}
+	h.send(contract.NoticeTasks)
+	kinds, alive := client.drain()
+	if !alive || !slices.Equal(kinds, []string{contract.NoticeSessions, contract.NoticeTasks}) {
+		t.Fatalf("drained notices = %v (alive=%v), want [sessions tasks]", kinds, alive)
+	}
 }

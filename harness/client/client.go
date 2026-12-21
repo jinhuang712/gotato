@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
 
 // socketBaseURL is the base URL of requests sent over a Unix socket; its host
@@ -53,8 +54,15 @@ type Client struct {
 	headers    http.Header
 }
 
-// maxRedirects matches net/http's default cap for same-origin redirects.
-const maxRedirects = 10
+const (
+	// maxRedirects matches net/http's default cap for same-origin redirects.
+	maxRedirects = 10
+	// streamHeaderTimeout bounds waiting for SSE response headers on the
+	// default remote transport.
+	streamHeaderTimeout = 30 * time.Second
+	// socketIdleTimeout bounds idle Unix-socket keepalive connections.
+	socketIdleTimeout = 90 * time.Second
+)
 
 // New returns a Client of the Daemon cfg names.
 func New(cfg Config) *Client {
@@ -71,23 +79,48 @@ func New(cfg Config) *Client {
 		}
 		stream := *hc
 		stream.Timeout = 0
+		if cfg.HTTPClient == nil {
+			stream.Transport = defaultStreamTransport()
+		}
 		return &Client{
 			base:       base,
 			http:       hc,
 			streamHTTP: &stream,
-			headers:    cfg.Headers.Clone(),
+			headers:    canonicalHeaders(cfg.Headers),
 		}
 	}
 	c := newSocketClient(newSocketDialer(cfg.Socket, nil))
-	c.headers = cfg.Headers.Clone()
+	c.headers = canonicalHeaders(cfg.Headers)
 	return c
+}
+
+func defaultStreamTransport() *http.Transport {
+	if base, ok := http.DefaultTransport.(*http.Transport); ok {
+		tr := base.Clone()
+		tr.ResponseHeaderTimeout = streamHeaderTimeout
+		return tr
+	}
+	return &http.Transport{ResponseHeaderTimeout: streamHeaderTimeout}
+}
+
+func canonicalHeaders(src http.Header) http.Header {
+	if len(src) == 0 {
+		return nil
+	}
+	dst := make(http.Header, len(src))
+	for k, vals := range src {
+		for _, v := range vals {
+			dst.Add(k, v)
+		}
+	}
+	return dst
 }
 
 // newSocketClient returns a Client whose requests go through d.
 func newSocketClient(d *socketDialer) *Client {
 	hc := &http.Client{
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		Transport:     &http.Transport{DialContext: d.dial},
+		Transport:     &http.Transport{DialContext: d.dial, IdleConnTimeout: socketIdleTimeout},
 	}
 	return &Client{base: socketBaseURL, http: hc, streamHTTP: hc}
 }

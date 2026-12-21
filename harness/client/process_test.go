@@ -186,3 +186,21 @@ func TestConnectFindsOrStarts(t *testing.T) {
 		t.Fatal("Connect reused a Daemon of the wrong version")
 	}
 }
+
+// probe rejects a Daemon whose Status reports Draining: true so Find/Connect
+// never attach new clients to a leaving Daemon.
+func TestProbeSkipsDrainingDaemon(t *testing.T) {
+	dir := shortDir(t)
+	socket := SocketPath(dir, 9999)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"ok":true,"contract":"2"}`))
+	})
+	mux.HandleFunc("GET "+contract.RouteStatus, func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(contract.Status{Version: "v1", Socket: socket, Draining: true})
+	})
+	serveSocket(t, socket, mux)
+	if probe(context.Background(), socket, "v1") {
+		t.Fatal("probe accepted a draining Daemon")
+	}
+}

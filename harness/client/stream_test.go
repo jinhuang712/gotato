@@ -1,16 +1,20 @@
 package client
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/core"
 )
@@ -210,6 +214,7 @@ func TestStreamRefusals(t *testing.T) {
 
 func TestStreamNextStopsWithItsContext(t *testing.T) {
 	_, c := newScript(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
 		_, _ = io.WriteString(w, head("e1", 0))
 		w.(http.Flusher).Flush()
 		<-r.Context().Done()
@@ -335,5 +340,74 @@ func TestWatchGivesUpOnAMissingSession(t *testing.T) {
 	}
 	if got := log.all(); !reflect.DeepEqual(got, []string{"lost"}) {
 		t.Fatalf("states %v", got)
+	}
+}
+
+// Persistent not_found after an initial connection resets once immediately and
+// then backs off instead of tight-looping.
+func TestWatchBacksOffOnRepeatedNotFound(t *testing.T) {
+	var attempts atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if attempts.Add(1) == 1 {
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = io.WriteString(w, head("e1", 0))
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = io.WriteString(w, `{"code":"not_found","message":"deleted"}`)
+	}))
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 350*time.Millisecond)
+	defer cancel()
+	c := New(Config{BaseURL: srv.URL})
+	var resets, reconnects atomic.Int32
+	_ = c.Watch(ctx, "s", Watcher{
+		Reset: func() { resets.Add(1) },
+		State: func(s ConnState, _ error) {
+			if s == ConnStateReconnecting {
+				reconnects.Add(1)
+			}
+		},
+	})
+	if n := attempts.Load(); n > 6 {
+		t.Fatalf("attempts during 350ms = %d, want backoff (<= 6)", n)
+	}
+	if resets.Load() < 2 || reconnects.Load() == 0 {
+		t.Fatalf("resets=%d reconnects=%d, want backoff after repeated not_found", resets.Load(), reconnects.Load())
+	}
+}
+
+func TestFramesCloseConcurrentAndSizeCapAndContentType(t *testing.T) {
+	// Concurrent close is race-free.
+	ctx, cancel := context.WithCancel(context.Background())
+	pr, pw := io.Pipe()
+	f := newFrames(pr, cancel)
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() { _ = f.close() })
+	}
+	wg.Wait()
+	_ = pw.Close()
+	if ctx.Err() == nil {
+		t.Fatal("close did not cancel stream context")
+	}
+
+	// Oversized line fails with errFrameTooLarge.
+	huge := &frameReader{r: bufio.NewReader(strings.NewReader("data: " + strings.Repeat("a", maxSSEFrameBytes+10) + "\n\n"))}
+	if _, err := huge.next(); !errors.Is(err, errFrameTooLarge) {
+		t.Fatalf("oversized frame err = %v, want errFrameTooLarge", err)
+	}
+
+	// Non-SSE Content-Type rejected by openStream.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(w, "<html>login</html>")
+	}))
+	defer srv.Close()
+	c := New(Config{BaseURL: srv.URL})
+	if _, err := c.Stream(context.Background(), "s", Position{}); err == nil || !strings.Contains(err.Error(), "content-type") {
+		t.Fatalf("non-SSE Stream err = %v, want content-type error", err)
 	}
 }

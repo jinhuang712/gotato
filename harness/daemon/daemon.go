@@ -182,7 +182,8 @@ func stop(ctx context.Context, h *harness.Harness, server *http.Server) error {
 }
 
 // Sockets lists the sockets in runDir, and removes one whose process is gone
-// or that nobody answers on.
+// or whose socket is definitely defunct. Ambiguous dial errors (such as a
+// timeout or transient FD exhaustion) preserve the socket file.
 func Sockets(runDir string) []string {
 	matches, err := filepath.Glob(filepath.Join(runDir, socketPrefix+"*"+socketSuffix))
 	if err != nil {
@@ -190,13 +191,40 @@ func Sockets(runDir string) []string {
 	}
 	var live []string
 	for _, socket := range matches {
-		if alive(pidOf(socket)) && answers(socket) {
-			live = append(live, socket)
+		if !alive(pidOf(socket)) {
+			_ = os.Remove(socket)
 			continue
 		}
-		_ = os.Remove(socket)
+		switch probeSocket(socket) {
+		case socketLive:
+			live = append(live, socket)
+		case socketDefunct:
+			_ = os.Remove(socket)
+		}
 	}
 	return live
+}
+
+type socketProbe uint8
+
+const (
+	socketLive socketProbe = iota
+	socketDefunct
+	socketIndeterminate
+)
+
+// probeSocket checks whether something listens on socket, distinguishing
+// definitely defunct sockets from transient/ambiguous dial errors.
+func probeSocket(socket string) socketProbe {
+	conn, err := net.DialTimeout("unix", socket, dialTimeout)
+	if err == nil {
+		_ = conn.Close()
+		return socketLive
+	}
+	if errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.ENOENT) || errors.Is(err, syscall.ENOTSOCK) {
+		return socketDefunct
+	}
+	return socketIndeterminate
 }
 
 // Others lists the sockets in runDir but this process's own. One of them may
@@ -218,14 +246,4 @@ func pidOf(socket string) int {
 		return 0
 	}
 	return pid
-}
-
-// answers reports whether something listens on socket.
-func answers(socket string) bool {
-	conn, err := net.DialTimeout("unix", socket, dialTimeout)
-	if err != nil {
-		return false
-	}
-	_ = conn.Close()
-	return true
 }

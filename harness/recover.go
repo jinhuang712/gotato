@@ -262,35 +262,40 @@ func (h *Harness) activeWriter(ctx context.Context, id string) (writerInfo, bool
 }
 
 func (h *Harness) activeWriterCached(ctx context.Context, id string, cache map[string]store.InstanceState) (writerInfo, bool) {
+	writer, ok, _ := h.activeWriterStatus(ctx, id, cache)
+	return writer, ok
+}
+
+func (h *Harness) activeWriterStatus(ctx context.Context, id string, cache map[string]store.InstanceState) (writerInfo, bool, error) {
 	rec, err := store.Open(ctx, h.store.Records, id)
 	if err != nil {
-		return writerInfo{}, false
+		return writerInfo{}, false, err
 	}
 	holder, busy := rec.Holder()
 	if !busy || holder.Instance == "" || holder.Instance == h.runner.Instance() {
-		return writerInfo{}, false
+		return writerInfo{}, false, nil
 	}
-	state, ok := h.lookupInstanceState(ctx, holder.Instance, cache)
-	if !ok || !state.Alive {
-		return writerInfo{}, false
+	state, err := h.lookupInstanceState(ctx, holder.Instance, cache)
+	if err != nil || !state.Alive {
+		return writerInfo{}, false, err
 	}
-	return writerInfo{instance: holder.Instance, address: state.Address}, true
+	return writerInfo{instance: holder.Instance, address: state.Address}, true, nil
 }
 
-func (h *Harness) lookupInstanceState(ctx context.Context, instance string, cache map[string]store.InstanceState) (store.InstanceState, bool) {
+func (h *Harness) lookupInstanceState(ctx context.Context, instance string, cache map[string]store.InstanceState) (store.InstanceState, error) {
 	if cache != nil {
 		if state, ok := cache[instance]; ok {
-			return state, true
+			return state, nil
 		}
 	}
 	state, err := h.store.Liveness.Instance(ctx, instance)
 	if err != nil {
-		return store.InstanceState{}, false
+		return store.InstanceState{}, err
 	}
 	if cache != nil {
 		cache[instance] = state
 	}
-	return state, true
+	return state, nil
 }
 
 // holderAlive reports whether the holder of a Session in use counts as
