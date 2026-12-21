@@ -135,7 +135,7 @@ func (m manual) index(h *helpText) {
 	h.row("", runUsage+"   ("+m.Build+")")
 	h.row("help", "gotato [PATH] --help [--json] for arguments, effects and examples")
 	h.row("input", "Flags first. Text or stdin. Use -- for literal commands.")
-	h.row("resume", "-r, --resume ID | -c, --continue here. Add --fork to copy history.")
+	h.row("resume", "-r, --resume ID | -c, --continue. Add --fork [--at SEQ|--before MSG].")
 
 	if hasFlag(m.Options, "--desktop") {
 		h.row("window", "--desktop follows this session. Requires persistence.")

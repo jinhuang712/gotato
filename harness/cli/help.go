@@ -145,13 +145,19 @@ func (m *manual) prompt(cmd Command) {
 	m.Arguments = []argument{{Name: "PROMPT", Type: "text", Count: "*"}}
 	m.Notes = "Put flags before text. Use -- for literal commands or options. With no prompt, read stdin. Resume idle sessions by ID. Steer active sessions with session message."
 	m.Options = cmd.describeFlags(new(options).flags())
-	exclusive := [][]string{{"--resume", "--continue"}, {"--cd", "--resume"}, {"--temporary", "--resume"}, {"--temporary", "--continue"}, {"PROMPT", "--prompt-file", "--prompts"}, {"--json", "--format=json"}}
+	exclusive := [][]string{{"--resume", "--continue"}, {"--before", "--at"}, {"--temporary", "--resume"}, {"--temporary", "--continue"}, {"PROMPT", "--prompt-file", "--prompts"}, {"--json", "--format=json"}}
 	m.Examples = []string{"gotato --format json 'Review this folder'", `gotato --resume "$id" "Continue"`, "gotato session list --dir ."}
 	if cmd.OpenDesktop != nil {
 		exclusive = append(exclusive, []string{"--desktop", "--temporary"})
 		m.Examples = append(m.Examples, `gotato --desktop --resume "$id" "Check tests"`)
 	}
-	m.Rules = map[string]any{"exclusive": exclusive, "requires_any": map[string][]string{"--fork": {"--continue", "--resume"}}, "new_or_fork_only": []string{"--title"}, "flags_before_prompt": true}
+	m.Rules = map[string]any{
+		"exclusive":           exclusive,
+		"requires_any":        map[string][]string{"--fork": {"--continue", "--resume"}, "--at": {"--fork"}, "--before": {"--fork"}},
+		"new_or_fork_only":    []string{"--title"},
+		"resume_cd_needs":     "--fork",
+		"flags_before_prompt": true,
+	}
 	m.IO = map[string]any{
 		"effect": map[string]string{"default": "submit", "--dry-run": "preview"},
 		"stdin":  "text when omitted or -, JSON string array for --prompts -",
@@ -189,6 +195,10 @@ func describeFlag(f *flag.FlagSet, v *flag.Flag) switchHelp {
 		item.Choices = messageKinds
 	case "file":
 		item.Repeatable = true
+	case "at":
+		minimum := 1
+		item.Minimum = &minimum
+		item.Default = nil
 	case "limit":
 		if f.Name() == "events" {
 			minimum := 1
@@ -272,7 +282,12 @@ func (m *manual) describeIO(path string) {
 	switch path {
 	case "session list":
 		m.IO["id_field"] = "sessions[].id"
-		m.IO["next_argv"] = []string{"session", "events", "ID"}
+		m.IO["next_argv"] = []string{"session", "history", "ID"}
+	case "session history":
+		m.IO["follow"] = false
+		m.IO["next_argv"] = []string{"session", "fork", "ID", "--at", "SEQ"}
+	case "session fork":
+		m.Rules = map[string]any{"exclusive": [][]string{{"--at", "--before"}}}
 	case "session events":
 		m.IO["follow"] = false
 		m.IO["cursor"] = "events[-1].number"

@@ -14,7 +14,7 @@ func TestCommandDiscovery(t *testing.T) {
 	t.Setenv("HOME", home)
 	for _, bundled := range []bool{false, true} {
 		cmd := Command{}
-		count := 33
+		count := 34
 		if bundled {
 			cmd.Preferences = func(string, []string) (any, error) { t.Fatal("read preferences"); return nil, nil }
 			cmd.OpenDesktop = func(string) error { t.Fatal("opened Desktop"); return nil }

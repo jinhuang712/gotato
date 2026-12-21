@@ -23,7 +23,9 @@ type options struct {
 	format, output                 string
 	json, cont, temporary          bool
 	fork, dryRun, desktop, literal bool
-	session, title, dir            string
+	dirSet, atSet                  bool
+	session, title, dir, before    string
+	at                             uint64
 	timeout                        time.Duration
 	files, words, prompts          []string
 	attachments                    []contract.Attachment
@@ -44,7 +46,9 @@ func (o *options) flags() *flag.FlagSet {
 	f.BoolVar(&o.cont, "continue", false, "Continue the newest top-level session in the selected directory")
 	f.StringVar(&o.session, "resume", "", "Resume a Desktop or CLI session by ID in its original workspace")
 	f.BoolVar(&o.desktop, "desktop", false, "Show this same session in Desktop while the terminal follows it")
-	f.BoolVar(&o.fork, "fork", false, "Fork --resume or --continue before sending. Files stay shared")
+	f.BoolVar(&o.fork, "fork", false, "Fork --resume or --continue before sending. Add --cd to isolate files")
+	f.Uint64Var(&o.at, "at", 0, "Fork at entry number SEQ, inclusive (needs --fork)")
+	f.StringVar(&o.before, "before", "", "Fork before user message MSG (needs --fork)")
 	f.StringVar(&o.title, "title", "", "Name the new session or fork")
 	f.BoolVar(&o.temporary, "temporary", false, "Keep the session in this process only")
 	f.DurationVar(&o.timeout, "timeout", 0, "Stop this invocation after a duration such as 30s or 5m")
@@ -108,8 +112,13 @@ func parseOptions(args []string) (options, error) {
 	// [CONTRACT] An empty or missing ID must never turn a resume into a new Session.
 	var invalidID bool
 	f.Visit(func(v *flag.Flag) {
-		if v.Name == "resume" || v.Name == runAliases["resume"] {
+		switch v.Name {
+		case "resume", runAliases["resume"]:
 			invalidID = strings.TrimSpace(o.session) == "" || strings.HasPrefix(o.session, "-")
+		case "cd", runAliases["cd"]:
+			o.dirSet = true
+		case "at":
+			o.atSet = true
 		}
 	})
 	if invalidID {
@@ -134,12 +143,41 @@ func (o options) check() error {
 		return fmt.Errorf("%w: --temporary keeps no conversation to resume", ErrUsage)
 	case o.fork && !o.cont && o.session == "":
 		return fmt.Errorf("%w: --fork needs --continue or --resume", ErrUsage)
-	case o.session != "" && o.dir != "":
-		return fmt.Errorf("%w: a named session already has a workspace, omit --cd", ErrUsage)
-	case o.title != "" && !o.fork && (o.cont || o.session != ""):
-		return fmt.Errorf("%w: use session rename to change an existing title", ErrUsage)
+	case o.session != "" && o.dirSet && !o.fork:
+		return fmt.Errorf("%w: a named session already has a workspace, omit --cd or add --fork", ErrUsage)
+	}
+	if err := o.checkCutPoint(); err != nil {
+		return err
+	}
+	if err := o.checkTitle(); err != nil {
+		return err
 	}
 	return o.checkIO()
+}
+
+func (o options) checkCutPoint() error {
+	switch {
+	case o.atSet && o.at == 0:
+		return fmt.Errorf("%w: --at must be positive", ErrUsage)
+	case o.before != "" && o.at != 0:
+		return fmt.Errorf("%w: choose --before or --at, not both", ErrUsage)
+	case (o.before != "" || o.at != 0) && !o.fork:
+		return fmt.Errorf("%w: --before and --at require --fork", ErrUsage)
+	}
+	return nil
+}
+
+func (o options) checkTitle() error {
+	if o.title == "" {
+		return nil
+	}
+	if strings.TrimSpace(o.title) == "" {
+		return fmt.Errorf("%w: --title must not be blank", ErrUsage)
+	}
+	if !o.fork && (o.cont || o.session != "") {
+		return fmt.Errorf("%w: use session rename to change an existing title", ErrUsage)
+	}
+	return nil
 }
 
 func (o options) checkIO() error {

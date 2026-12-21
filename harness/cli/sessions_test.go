@@ -86,10 +86,20 @@ func TestSessionEventsStopAtHeadOrLimit(t *testing.T) {
 }
 
 func TestInvalidSessionCommand(t *testing.T) {
-	for _, args := range []string{"", "stop", "stop id extra", "rename id", "fork id x", "message id --kind no", "list --limit -1", "events id --after -2", "events id --limit 0"} {
+	for _, args := range []string{
+		"", "stop", "stop id extra", "rename id", "fork id x", "fork id --at 0",
+		"fork id --at 5 --before m1", "fork id --title \"   \"", "history id --limit -1",
+		"message id --kind no", "list --limit -1", "events id --after -2", "events id --limit 0",
+	} {
 		if _, err := sessionCommand(t.Context(), nil, strings.Fields(args), nil); !errors.Is(err, ErrUsage) {
 			t.Errorf("session %q: %v", args, err)
 		}
+	}
+	if _, err := sessionCommand(t.Context(), nil, []string{"fork", "id", "--title", "   "}, nil); !errors.Is(err, ErrUsage) {
+		t.Errorf("session fork blank title: %v", err)
+	}
+	if _, err := sessionCommand(t.Context(), nil, []string{"fork", "id", "--cd", filepath.Join(t.TempDir(), "missing")}, nil); !errors.Is(err, ErrUsage) {
+		t.Errorf("session fork missing dir: %v", err)
 	}
 }
 
@@ -119,5 +129,77 @@ func TestSessionShow(t *testing.T) {
 	_, err = sessionCommand(t.Context(), c, []string{"show", "c"}, nil)
 	if !client.IsCode(err, "not_found") {
 		t.Fatalf("unexpected error %v", err)
+	}
+}
+
+func TestSessionForkSendsAtWorkspaceAndTitle(t *testing.T) {
+	dir := t.TempDir()
+	wantDir, err := directory(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got contract.Fork
+	c := sessionServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/daemon/v1/sessions/s1/fork" {
+			t.Errorf("unexpected request %s %s", r.Method, r.URL)
+		}
+		if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
+			t.Errorf("decode fork: %v", err)
+		}
+		fmt.Fprintf(w, `{"id":"f1","workspace":%q,"title":"Baseline"}`, wantDir)
+	})
+	out, err := sessionCommand(t.Context(), c, []string{"fork", "s1", "--at", "14", "-C", dir, "--title", "Baseline"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, ok := out.(contract.SessionInfo)
+	if !ok || info.ID != "f1" || got.At != 14 || got.Workspace != wantDir || got.Title != "Baseline" {
+		t.Fatalf("fork out=%+v req=%+v", out, got)
+	}
+}
+
+func TestSessionHistoryListsRunsStepsAndRewound(t *testing.T) {
+	streamBody := strings.Join([]string{
+		`event: stream`, `data: {"record_epoch":"ep1","head":14}`, ``,
+		`event: run_started`, `data: {"kind":"run_started","number":3,"run_id":"r1"}`, ``,
+		`event: message_committed`, `data: {"kind":"message_committed","number":4,"run_id":"r1","source":"prompt","message":{"id":"m1","role":"user","parts":[{"kind":"text","text":"inspect main"}]}}`, ``,
+		`event: reply_ended`, `data: {"kind":"reply_ended","number":5,"run_id":"r1","message":{"id":"a1","role":"assistant","tool_calls":[{"id":"c1","tool_id":"read"}]}}`, ``,
+		`event: tool_result_committed`, `data: {"kind":"tool_result_committed","number":6,"run_id":"r1","message":{"id":"tr1","role":"tool_result","tool_result":{"call_id":"c1","status":"ok","metadata":{"path":"/repo/main.go"}}}}`, ``,
+		`event: reply_ended`, `data: {"kind":"reply_ended","number":7,"run_id":"r1","message":{"id":"a2","role":"assistant","parts":[{"kind":"text","text":"looked good"}]}}`, ``,
+		`event: run_ended`, `data: {"kind":"run_ended","number":8,"run_id":"r1","status":"completed"}`, ``,
+		`event: run_started`, `data: {"kind":"run_started","number":9,"run_id":"r2"}`, ``,
+		`event: message_committed`, `data: {"kind":"message_committed","number":10,"run_id":"r2","source":"prompt","message":{"id":"m2","role":"user","parts":[{"kind":"text","text":"wrong path"}]}}`, ``,
+		`event: run_ended`, `data: {"kind":"run_ended","number":11,"run_id":"r2","status":"completed"}`, ``,
+		`event: session_rewound`, `data: {"kind":"session_rewound","number":12,"kept":8}`, ``,
+		`event: run_started`, `data: {"kind":"run_started","number":13,"run_id":"r3"}`, ``,
+		`event: message_committed`, `data: {"kind":"message_committed","number":14,"run_id":"r3","source":"prompt","message":{"id":"m3","role":"user","parts":[{"kind":"text","text":"better path"}]}}`, ``,
+	}, "\n") + "\n"
+	c := sessionServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, streamBody)
+	})
+	out, err := sessionCommand(t.Context(), c, []string{"history", "s1"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hist, ok := out.(sessionHistory)
+	if !ok || hist.Head != 14 || hist.Epoch != "ep1" || len(hist.Runs) != 3 {
+		t.Fatalf("history = %+v", out)
+	}
+	r1, r2, r3 := hist.Runs[0], hist.Runs[1], hist.Runs[2]
+	if r1.BeforeSeq != 2 || r1.EndSeq != 8 || r1.MessageID != "m1" || r1.Prompt != "inspect main" || r1.Reply != "looked good" || r1.Rewound {
+		t.Fatalf("run 1 = %+v", r1)
+	}
+	if len(r1.Steps) != 4 || r1.Steps[2].Seq != 6 || r1.Steps[2].Tool != "read" || r1.Steps[2].Preview != "/repo/main.go" {
+		t.Fatalf("run 1 steps = %+v", r1.Steps)
+	}
+	if !r2.Rewound || r3.Rewound || r3.Status != "running" {
+		t.Fatalf("runs 2/3 = %+v / %+v", r2, r3)
+	}
+	limited, err := sessionCommand(t.Context(), c, []string{"history", "s1", "--limit", "1"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h, ok := limited.(sessionHistory); !ok || len(h.Runs) != 1 || h.Runs[0].Run != 3 {
+		t.Fatalf("limited history = %+v", limited)
 	}
 }

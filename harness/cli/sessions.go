@@ -24,19 +24,54 @@ func sessionCommand(ctx context.Context, c *client.Client, args []string, in io.
 	}
 	action, id, rest := args[0], args[1], args[2:]
 	switch action {
+	case "history":
+		return sessionHistoryCommand(ctx, c, id, rest)
 	case "events":
 		return sessionEvents(ctx, c, id, rest)
 	case "message":
 		return sessionMessage(ctx, c, id, rest, in)
 	case "fork":
-		var o sessionOperands
-		if err := parseSessionFlags(o.flags(action), rest); err != nil {
-			return nil, err
-		}
-		return c.Fork(ctx, id, contract.Fork{Before: o.before})
+		return sessionFork(ctx, c, id, rest)
 	default:
 		return sessionAction(ctx, c, action, id, rest)
 	}
+}
+
+func sessionFork(ctx context.Context, c *client.Client, id string, rest []string) (any, error) {
+	var o sessionOperands
+	flags := o.flags("fork")
+	if err := parseSessionFlags(flags, rest); err != nil {
+		return nil, err
+	}
+	var atSet bool
+	flags.Visit(func(v *flag.Flag) {
+		if v.Name == "at" {
+			atSet = true
+		}
+	})
+	if err := o.checkFork(atSet); err != nil {
+		return nil, err
+	}
+	var dir string
+	if o.dir != "" {
+		var err error
+		if dir, err = directory(o.dir); err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrUsage, err)
+		}
+	}
+	return c.Fork(ctx, id, contract.Fork{Before: o.before, At: o.at, Workspace: dir, Title: o.title})
+}
+
+func (o sessionOperands) checkFork(atSet bool) error {
+	switch {
+	case atSet && o.at == 0:
+		return fmt.Errorf("%w: --at must be positive", ErrUsage)
+	case o.before != "" && o.at != 0:
+		return fmt.Errorf("%w: choose --before or --at, not both", ErrUsage)
+	case o.title != "" && strings.TrimSpace(o.title) == "":
+		return fmt.Errorf("%w: --title must not be blank", ErrUsage)
+	}
+	return nil
 }
 
 func sessionAction(ctx context.Context, c *client.Client, action, id string, args []string) (any, error) {
@@ -63,9 +98,9 @@ func sessionAction(ctx context.Context, c *client.Client, action, id string, arg
 }
 
 type sessionOperands struct {
-	dir, search, kind, before string
-	limit                     int
-	after                     uint64
+	dir, search, kind, before, title string
+	limit                            int
+	after, at                        uint64
 }
 
 func (o *sessionOperands) flags(action string) *flag.FlagSet {
@@ -76,12 +111,18 @@ func (o *sessionOperands) flags(action string) *flag.FlagSet {
 		flags.StringVar(&o.dir, "dir", "", "workspace directory")
 		flags.StringVar(&o.search, "search", "", "title or conversation text")
 		flags.IntVar(&o.limit, "limit", 0, "maximum sessions (zero for all)")
+	case "history":
+		flags.IntVar(&o.limit, "limit", 0, "maximum runs from the end (zero for all)")
 	case "events":
 		const defaultEventLimit = 100
 		flags.Uint64Var(&o.after, "after", 0, "last event number seen")
 		flags.IntVar(&o.limit, "limit", defaultEventLimit, "maximum events")
 	case "fork":
+		flags.Uint64Var(&o.at, "at", 0, "keep history through entry number SEQ (inclusive)")
 		flags.StringVar(&o.before, "before", "", "first message to omit")
+		flags.StringVar(&o.dir, "cd", "", "use DIR as the forked session's workspace")
+		flags.Var(flags.Lookup("cd").Value, "C", "cd")
+		flags.StringVar(&o.title, "title", "", "name the forked session")
 	case "message":
 		flags.StringVar(&o.kind, "kind", contract.MessageSteer, "message kind")
 	}

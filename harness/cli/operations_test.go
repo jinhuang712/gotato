@@ -12,6 +12,7 @@ func TestManagementOutputContracts(t *testing.T) {
 		{"config get", "json", "value"},
 		{"config providers sign-in", "jsonl", "object"},
 		{"task list", "json", "array"},
+		{"session history", "json", "object"},
 		{"session events", "json", "object"},
 	} {
 		m := cmd.manual(tc.topic)
@@ -27,6 +28,10 @@ func TestManagementOutputContracts(t *testing.T) {
 	}
 	if len(events.Options) != 2 || events.Options[1].Default != 100 || events.Options[1].Minimum == nil || *events.Options[1].Minimum != 1 {
 		t.Fatalf("event options: %+v", events.Options)
+	}
+	fork := cmd.manual("session fork")
+	if len(fork.Options) != 4 || fork.Options[0].Name != "--at" || fork.Options[0].Default != nil || fork.Options[0].Minimum == nil || *fork.Options[0].Minimum != 1 {
+		t.Fatalf("fork options: %+v", fork.Options)
 	}
 	settings := cmd.manual("config set")
 	if settings.IO["atomic"] != true || !reflect.DeepEqual(settings.IO["verify_argv"], []string{"config", "get", "KEY"}) {

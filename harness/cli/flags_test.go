@@ -33,13 +33,28 @@ func TestRunFlagsAndReceipt(t *testing.T) {
 }
 
 func TestRunReadsBatchesAndValidatesCombinations(t *testing.T) {
+	dir := t.TempDir()
 	for _, args := range [][]string{
 		{"--fork"}, {"--temporary", "--desktop"}, {"--continue", "--title", "original"},
 		{"--json", "--format", "json"}, {"--prompt-file", "p", "--prompts", "batch"}, {"--timeout", "-1s"},
+		{"--resume", "id", "--at", "5"}, {"--resume", "id", "--before", "m1"},
+		{"--resume", "id", "--fork", "--at", "0"}, {"--resume", "id", "--fork", "--at", "5", "--before", "m1"},
+		{"--resume", "id", "-C", dir}, {"--resume", "id", "--fork", "--title", "   "},
 	} {
 		if _, err := parseOptions(args); err == nil {
 			t.Errorf("accepted %q", args)
 		}
+	}
+	got, err := parseOptions([]string{"--resume", "id", "--fork", "--at", "12", "-C", dir, "--title", "Branch A", "go"})
+	if err != nil {
+		t.Fatalf("valid fork flags rejected: %v", err)
+	}
+	wantDir, err := directory(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.fork || got.at != 12 || !got.dirSet || got.dir != wantDir || got.title != "Branch A" {
+		t.Fatalf("parsed fork options = %+v", got)
 	}
 	prompts, err := promptsOf(options{promptsFile: "-"}, strings.NewReader(`["one","two"]`))
 	if err != nil || strings.Join(prompts, ",") != "one,two" {

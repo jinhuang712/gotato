@@ -70,7 +70,7 @@ func (cmd Command) run(ctx context.Context, args []string, stdin io.Reader, out,
 
 func (o options) preview(out io.Writer) error {
 	workspace := o.dir
-	if o.session != "" {
+	if o.session != "" && (!o.fork || !o.dirSet) {
 		workspace = ""
 	}
 	if o.json {
@@ -80,6 +80,7 @@ func (o options) preview(out io.Writer) error {
 		"dry_run": true, "directory": workspace, "model": o.model, "effort": o.effort,
 		"prompt_count": len(o.prompts), "attachments": o.attachments, "format": o.format,
 		"session_id": o.session, "continue": o.cont, "temporary": o.temporary, "fork": o.fork,
+		"at": o.at, "before": o.before, "title": o.title,
 		"desktop": o.desktop, "timeout": o.timeout.String(), "output": o.output,
 	})
 }
@@ -98,7 +99,7 @@ func (cmd Command) converse(ctx context.Context, home string, o options, out, no
 		return err
 	}
 	render, finish := o.outputFor(out, session)
-	if o.title != "" {
+	if o.title != "" && !o.fork {
 		if err := c.Rename(ctx, session, o.title); err != nil {
 			return finish(err)
 		}
