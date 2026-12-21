@@ -224,10 +224,9 @@ func (h *Harness) freezeSessionMCP(id string, resolved []frozenMCPTool) []frozen
 	if f.mcpFrozen {
 		return slices.Clone(f.frozenMCP)
 	}
-	changed := !f.mcpFrozen || !sameFrozenMCP(f.frozenMCP, resolved)
 	f.frozenMCP = slices.Clone(resolved)
 	f.mcpFrozen = true
-	if len(resolved) > 0 || (f.mcpInStore && changed) {
+	if len(resolved) > 0 || f.mcpInStore {
 		f.frozenMCPDirty = true
 	}
 	return slices.Clone(f.frozenMCP)
