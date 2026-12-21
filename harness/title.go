@@ -386,20 +386,19 @@ func (c titleCalls) see(message models.Message) (string, bool) {
 	return title, ok && result.Status == models.ToolResultStatusOK
 }
 
-// titleBehind returns the last title the Agent reported in the Messages of a
-// Record, when the Record stores another and the person gave none.
-func titleBehind(rec *record.Record) (string, bool) {
-	if by, _ := rec.Get(contract.SessionTitleBy); by == contract.TitleByPerson {
+// titleBehind returns the last title the Agent reported in the Messages of doc,
+// when doc stores another and the person gave none.
+func titleBehind(doc record.Document) (string, bool) {
+	if doc.Metadata[contract.SessionTitleBy] == contract.TitleByPerson {
 		return "", false
 	}
 	calls, last := titleCalls{}, ""
-	for _, message := range rec.Messages() {
+	for _, message := range doc.Messages {
 		if title, ok := calls.see(message); ok {
 			last = title
 		}
 	}
-	stored, _ := rec.Get(contract.SessionTitle)
-	return last, last != "" && last != stored
+	return last, last != "" && last != doc.Metadata[contract.SessionTitle]
 }
 
 // report shows and schedules a write of the Agent's title, unless the person

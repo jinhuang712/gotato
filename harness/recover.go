@@ -21,13 +21,10 @@ var (
 	// errHolderAlive signals that a live Instance still holds the Record when
 	// takeOver inspected the exact snapshot it was about to claim.
 	errHolderAlive = models.ErrorOf(host.CodeNotWriter, "harness: another live instance holds the session")
-	// errNotLeftRunning signals that another Instance already settled the Run
-	// before settleLeft claimed the Record.
-	errNotLeftRunning = models.ErrorOf(models.CodeInvalidState, "harness: session is no longer left running")
 )
 
-// recoverSuffix marks the Instance name the Harness settles a stopped
-// Daemon's Session under, apart from the Runner's own.
+// recoverSuffix marks the Instance name used by post-close metadata writes
+// after the Runner has closed.
 const recoverSuffix = "-recover"
 
 // recoverRetry is how often the Harness looks again at a Session whose
@@ -159,58 +156,41 @@ func (h *Harness) settleStep(id string) bool {
 // settleNow settles the Session if it needs it. It reports false, with no
 // error, when the holder of a Session in use still counts as alive.
 func (h *Harness) settleNow(ctx context.Context, id string) (bool, error) {
-	// [WORKAROUND] the runtime ends a Run its writer left running only when another writer takes the Session over, and a Client shows what is stored; the detour goes when the Runner has a call that does it.
-	rec, err := store.Open(ctx, h.store.Records, id)
-	if err != nil {
-		return false, fmt.Errorf("harness: read session %s to settle it: %w", id, err)
-	}
-	if !leftRunning(rec) {
-		return true, nil
-	}
-	holder, busy := rec.Holder()
-	if busy && holder.Instance == h.runner.Instance() {
-		return true, nil
-	}
-	if busy {
-		if alive, err := h.holderAlive(ctx, holder); alive || err != nil {
-			return false, err
-		}
-	}
-	err = h.settleLeft(ctx, id)
-	if errors.Is(err, errHolderAlive) {
+	settled, err := h.runner.Settle(ctx, id)
+	switch {
+	case models.IsCode(err, host.CodeNotWriter):
 		return false, nil
-	}
-	if err != nil {
-		return false, err
+	case err != nil:
+		return false, fmt.Errorf("harness: settle session %s: %w", id, err)
+	case settled:
+		h.syncSettledTitle(ctx, id)
 	}
 	return true, nil
 }
 
-// settleLeft ends the Run a stopped Daemon left running, and stores the title
-// the Agent reported in it.
-func (h *Harness) settleLeft(ctx context.Context, id string) error {
+// syncSettledTitle persists a title the Agent reported in a crashed Run that
+// Runner.Settle just ended, unless the person already named the Session.
+func (h *Harness) syncSettledTitle(ctx context.Context, id string) {
 	// [DATA-LOSS] the title the Agent reported in the Run left running was kept in the stopped Daemon's memory alone, so it is stored from the Record's Messages.
-	title := ""
-	err := h.takeOver(ctx, id, requireLeftRunning, func(rec *record.Record) {
-		if reported, behind := titleBehind(rec); behind {
-			rec.Set(contract.SessionTitle, reported)
-			title = reported
-		}
-	})
-	if errors.Is(err, errNotLeftRunning) {
-		return nil
+	persistCtx, cancel := detachedPersistContext(ctx)
+	defer cancel()
+	doc, err := h.runner.Record(persistCtx, id)
+	if err != nil {
+		return
 	}
-	if err == nil && title != "" {
-		h.retitled(id, title)
+	reported, behind := titleBehind(doc)
+	if !behind {
+		return
 	}
-	return err
-}
-
-func requireLeftRunning(rec *record.Record) error {
-	if !leftRunning(rec) {
-		return errNotLeftRunning
+	unlock := h.titleLocks.lock(id)
+	defer unlock()
+	if f, ok := h.cached(id); ok && f.byPerson {
+		return
 	}
-	return nil
+	if err := h.runner.SetMetadata(persistCtx, id, map[string]string{contract.SessionTitle: reported}); err != nil {
+		return
+	}
+	h.retitled(id, reported)
 }
 
 // reread reads the facts of a Session from the store again before a Run:
@@ -241,12 +221,6 @@ func lostStop(rec *record.Record) models.RunID {
 		}
 	}
 	return runs[len(runs)-1].RunID
-}
-
-// leftRunning reports whether the Session's last Run never ended.
-func leftRunning(rec *record.Record) bool {
-	runs := rec.Runs()
-	return len(runs) > 0 && runs[len(runs)-1].EndedAt.IsZero()
 }
 
 // writerInfo identifies another live Instance currently holding a Session.
@@ -311,13 +285,13 @@ func (h *Harness) holderAlive(ctx context.Context, holder record.Claim) (bool, e
 	return state.Alive, nil
 }
 
-// takeOver takes the Session over and lets it go, which ends a Run left
-// running as interrupted. It checks holder liveness (and extraCheck, if any)
-// on the exact Record loaded by store.OpenWriter so its conditional Append can
-// never claim or interrupt a live Run. change, when given, writes into the
+// takeOver claims the Session and lets it go for post-close metadata flushes
+// after the Runner has closed. It checks holder liveness (and extraCheck, if
+// any) on the exact Record loaded by store.OpenWriter so its conditional Append
+// can never claim or interrupt a live Run. change, when given, writes into the
 // Record in between.
 func (h *Harness) takeOver(ctx context.Context, id string, extraCheck func(*record.Record) error, change func(*record.Record)) error {
-	// [DATA-LOSS] a Client that goes away does not cut the settling write short, while still bounding store I/O.
+	// [DATA-LOSS] a Client that goes away does not cut the write short, while still bounding store I/O.
 	persistCtx, cancel := detachedPersistContext(ctx)
 	defer cancel()
 	return h.takeOverDirect(persistCtx, id, extraCheck, change)

@@ -28,12 +28,12 @@ const (
 // storeImporters are the files of the harness that may import the runtime's
 // store package, apart from test files. The harness reaches the runtime through
 // host.Runner: harness.go builds the stores the Runner is given, sessions.go
-// names a type the Runner's own API takes, and recover.go is a detour that
-// opens a Record and a Writer itself. The list is meant to shrink, never
-// to grow.
+// names a type the Runner's own API takes, and recover.go reads stored facts
+// and flushes post-close pending titles (crash settlement goes through
+// host.Runner.Settle). The list is meant to shrink, never to grow.
 var storeImporters = []string{
 	"harness.go",  // builds the stores the runtime and the harness share
-	"recover.go",  // ends the Run a stopped Daemon left running
+	"recover.go",  // reads stored facts/holders and flushes post-close pending titles
 	"sessions.go", // names store.ListQuery, which Runner.Sessions takes
 }
 

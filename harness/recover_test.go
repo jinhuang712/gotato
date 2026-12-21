@@ -197,3 +197,53 @@ func TestSettleConcurrentDifferentSessionsDoNotBlockEachOther(t *testing.T) {
 	unlock()
 	<-doneA
 }
+
+// Crash settlement runs through host.Runner.Settle under the Runner's own
+// Instance identity (never the post-close "-recover" bypass), and keeps a
+// person-given title intact even if the crashed Run reported a different title.
+func TestCrashSettlementRunsThroughRunnerAndKeepsPersonTitle(t *testing.T) {
+	dir := t.TempDir()
+	ctx := context.Background()
+	files, err := store.NewFileStore(filepath.Join(dir, "sessions"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := record.New(
+		record.WithID("named"),
+		record.WithMetadata(map[string]string{
+			contract.SessionWorkspace: t.TempDir(),
+			contract.SessionTitle:     "Person Title",
+			contract.SessionTitleBy:   contract.TitleByPerson,
+		}),
+	)
+	writer, err := store.CreateWriter(ctx, files, rec, "stopped")
+	if err != nil {
+		t.Fatal(err)
+	}
+	head := core.NewHeader("named", "run-1", 1)
+	title := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Agent Title"}`)}
+	result := models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "Noted."}}}
+	rec.Emit(core.RunStarted{Header: head})
+	rec.Emit(core.ReplyEnded{Header: head, Message: models.Message{ID: "m1", RunID: "run-1", Role: models.RoleAssistant, ToolCalls: []models.ToolCall{title}}})
+	rec.Emit(core.ToolResultCommitted{Header: head, CallID: "c1", Status: models.ToolResultStatusOK,
+		Message: models.Message{ID: "m2", RunID: "run-1", Role: models.RoleToolResult, Parts: result.Content, ToolResult: &result}})
+	if err := writer.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), func(c *testConfig) { c.DataDir = dir })
+	r.do(http.MethodGet, path(contract.RuntimeRouteContext, "named"), nil, nil)
+
+	if got := r.metadata("named")[contract.SessionTitle]; got != "Person Title" {
+		t.Fatalf("stored title = %q, want %q", got, "Person Title")
+	}
+	var lastClaim core.SessionClaimed
+	for _, e := range r.storedOf("named") {
+		if claimed, ok := e.(core.SessionClaimed); ok {
+			lastClaim = claimed
+		}
+	}
+	if lastClaim.Instance != r.h.Runner().Instance() {
+		t.Fatalf("settlement claim instance = %q, want runner instance %q", lastClaim.Instance, r.h.Runner().Instance())
+	}
+}
