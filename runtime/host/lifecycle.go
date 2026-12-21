@@ -35,6 +35,10 @@ type CreateSessionRequest struct {
 	// with ErrSessionExists: the store's Create is the check, so two concurrent
 	// creates of the same ID cannot both succeed, also on two Instances.
 	ID string
+	// CacheKey overrides the default per-Session prompt cache key when
+	// non-empty, allowing related Sessions that share an identical static
+	// prefix to hit the same provider prompt cache bucket.
+	CacheKey string
 	// Metadata is the caller's own. A key under ReservedPrefix fails the request
 	// with ErrReservedKey, before anything is written.
 	Metadata map[string]string
@@ -63,9 +67,15 @@ func (r *Runner) CreateSession(ctx context.Context, request CreateSessionRequest
 	if len(request.Messages) > 0 {
 		options = append(options, record.WithMessages(request.Messages...))
 	}
+	if request.CacheKey != "" && strings.TrimSpace(request.CacheKey) == "" {
+		return record.Info{}, models.ErrorOf(models.CodeInvalidArgument, "host: cache key is blank")
+	}
 	s, spec, err := r.newSession(ctx, request.Agent, task, request.Metadata, options...)
 	if err != nil {
 		return record.Info{}, err
+	}
+	if request.CacheKey != "" {
+		s.Set(metaCacheKey, request.CacheKey)
 	}
 	// Nothing runs against a Session that is only created: it is released in
 	// the write that creates it.

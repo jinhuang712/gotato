@@ -489,3 +489,46 @@ func containsStopped(text string) bool {
 	}
 	return false
 }
+
+func TestCreateSessionWithExplicitCacheKey(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	model := testkit.NewFakeModel(testkit.Text("one"), testkit.Text("two"), testkit.Text("three"))
+	runner := instanceRunner(t, memStore(), "instance-a", model, steadyLiveness)
+
+	if _, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo", CacheKey: "   "}); !models.IsCode(err, models.CodeInvalidArgument) {
+		t.Fatalf("blank CacheKey err = %v, want invalid_argument", err)
+	}
+	sharedKey := host.CacheKey("parent-conv")
+	child, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo", CacheKey: sharedKey})
+	if err != nil {
+		t.Fatalf("CreateSession(CacheKey): %v", err)
+	}
+	if _, err := runner.Run(ctx, host.RunRequest{SessionID: child.ID, Prompt: "hi"}); err != nil {
+		t.Fatalf("Run child: %v", err)
+	}
+	forked, err := runner.Fork(ctx, host.ForkRequest{SessionID: child.ID})
+	if err != nil {
+		t.Fatalf("Fork child: %v", err)
+	}
+	if _, err := runner.Run(ctx, host.RunRequest{SessionID: forked.ID, Prompt: "again"}); err != nil {
+		t.Fatalf("Run forked: %v", err)
+	}
+	plain, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
+	if err != nil {
+		t.Fatalf("CreateSession plain: %v", err)
+	}
+	if _, err := runner.Run(ctx, host.RunRequest{SessionID: plain.ID, Prompt: "plain"}); err != nil {
+		t.Fatalf("Run plain: %v", err)
+	}
+	reqs := model.Requests()
+	if len(reqs) != 3 {
+		t.Fatalf("model requests = %d, want 3", len(reqs))
+	}
+	if reqs[0].CacheKey != sharedKey || reqs[1].CacheKey != sharedKey {
+		t.Fatalf("shared cache keys = (%q, %q), want %q", reqs[0].CacheKey, reqs[1].CacheKey, sharedKey)
+	}
+	if reqs[2].CacheKey != host.CacheKey(plain.ID) {
+		t.Fatalf("plain cache key = %q, want %q", reqs[2].CacheKey, host.CacheKey(plain.ID))
+	}
+}
