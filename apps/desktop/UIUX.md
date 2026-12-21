@@ -598,10 +598,20 @@ On 2026-12-21 the maintainer approved the [paired Cache charts](prototype/screen
 | C, recovery after a miss | Keep as a study. The default view needs room for both trends. |
 | B with uncached input below | Chosen. Measure uncached input from zero and show total input at the top. |
 
-**Proof**: MCP only, 2026-12-20. TestMCPCardColumnAlignment checked both large placements. Five sizes rendered offscreen in light and dark with normal, single-failure, multiple-failure and long-name examples. Offscreen 2026-12-21. TestOverviewCardActionRoom, TestResizeProgressOverComposer and TestMeasurementCardDetails check the shared controls, expansion and Escape. Offscreen 2026-12-21. TestOverviewCollapseKeepsSourceCardInView and TestOverviewReturnsFromMCPSettings cover both destinations. Offscreen 2026-12-21. TestFileReview, TestFirstChangeWhileReviewing and TestFileMenuReview cover selection, streaming and the row menu. TestFileReviewWorkingTree compares a temporary Git repository and returns to the recorded edits. Cost design only, 2026-12-21. Playwright compared the approved page and three studies against their originals at 1250 and 430 px, and checked linked selection after sorting. Cache design only, 2026-12-21. Playwright matched the approved prototype, three studies and three stacking views to their originals at 1244 and 430 px. The linked selection showed 10,014 uncached tokens out of 21,022 inputs.
+On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-background.html) after comparing [three layouts](prototype/explorations/background.html). The [single column](prototype/explorations/background.html#single) follows *Follow output in each background task*. The prototype replays sample output. Native integration remains open.
 
-**Files** (14):
+| Background tasks | Verdict |
+| --- | --- |
+| A, equal cards in a grid | Keep one card per task. Expanding a card should leave the reading order intact. |
+| B, focus on one task | Keep inline output. Several tasks can be open at once. |
+| C, two columns | Keep the groups and stack Running above Finished at every width. |
+| Single column | Chosen. Show the latest line until the card opens. Each open card follows its own output and offers Full log. |
 
+**Proof**: MCP only, 2026-12-20. TestMCPCardColumnAlignment checked both large placements. Five sizes rendered offscreen in light and dark with normal, single-failure, multiple-failure and long-name examples. Offscreen 2026-12-21. TestOverviewCardActionRoom, TestResizeProgressOverComposer and TestMeasurementCardDetails check the shared controls, expansion and Escape. Offscreen 2026-12-21. TestOverviewCollapseKeepsSourceCardInView and TestOverviewReturnsFromMCPSettings cover both destinations. Offscreen 2026-12-21. TestFileReview, TestFirstChangeWhileReviewing and TestFileMenuReview cover selection, streaming and the row menu. TestFileReviewWorkingTree compares a temporary Git repository and returns to the recorded edits. Cost design only, 2026-12-21. Playwright compared the approved page and three studies against their originals at 1250 and 430 px, and checked linked selection after sorting. Cache design only, 2026-12-21. Playwright matched the approved prototype, three studies and three stacking views to their originals at 1244 and 430 px. The linked selection showed 10,014 uncached tokens out of 21,022 inputs. Background tasks design only, 2026-12-21. Playwright matched 18 captures of the archived views against the originals at 1210 and 410 px. At five widths it checked independent scrolling, Latest, Stop, completion, Full log, and restoring the composer draft.
+
+**Files** (16):
+
+- [background.html](<prototype/explorations/background.html>) (exploration)
 - [cache.html](<prototype/explorations/cache.html>) (exploration)
 - [changed-files.html](<prototype/explorations/changed-files.html>) (exploration)
 - [context-window.html](<prototype/explorations/context-window.html>) (exploration)
@@ -610,6 +620,7 @@ On 2026-12-21 the maintainer approved the [paired Cache charts](prototype/screen
 - [mcp-cards.html](<prototype/explorations/mcp-cards.html>) (exploration)
 - [mcp-flat.html](<prototype/explorations/mcp-flat.html>) (exploration)
 - [mcp-servers.html](<prototype/explorations/mcp-servers.html>) (exploration)
+- [s4-background.html](<prototype/screens/s4-background.html>) (prototype)
 - [s4-cache.html](<prototype/screens/s4-cache.html>) (prototype)
 - [s4-changed-files.html](<prototype/screens/s4-changed-files.html>) (prototype)
 - [s4-cost.html](<prototype/screens/s4-cost.html>) (prototype)
@@ -621,11 +632,12 @@ On 2026-12-21 the maintainer approved the [paired Cache charts](prototype/screen
 
 - ⬜ Sessions and search
 
-**Shaped by** (3):
+**Shaped by** (4):
 
 - Keep MCP recovery in Settings
 - Link Cost charts to individual requests
 - Keep uncached input on the baseline
+- Follow output in each background task
 
 **Draws** (5):
 

@@ -12,13 +12,13 @@ The window and [UIUX.md](../specs/UIUX.md) are ahead of these pages since 2026-1
 <a id="desktop-prototype-readme-layout"></a>
 ## Layout
 
-33 pages sit in 4 folders, and `index.html` is their directory. Open `index.html` in a browser and follow a link.
+34 pages sit in 4 folders, and `index.html` is their directory. Open `index.html` in a browser and follow a link.
 
 ```text
 prototype/
 ├── index.html    the directory: one link per page
 ├── assets/       tokens.css (colors and sizes), app.css and views.css (components), proto.css and proto.js (the page around them)
-├── screens/      18 pages, including Progress, Changed files, Cost, Cache, Speed and the standalone request ledger
+├── screens/      19 pages, including Progress, Changed files, Background tasks, Cost, Cache, Speed and the standalone request ledger
 ├── parts/        5 pages, one component or group of components per page, in every state it has
 ├── menus/        3 pages: the OS menu bar, the popovers, the right-click menus
 └── states/       7 pages, one state machine per page
@@ -49,6 +49,7 @@ Each table lists the pages of one folder. A page is one of two kinds: a `wirefra
 | [screens/s4-workbench.html](screens/s4-workbench.html) | S4 Workbench with Overview | Sidebar, conversation and the Overview pane. [MCP card sizes and status icons](explorations/mcp-cards.html) · [Expanded card layouts](explorations/expanded-cards.html) | `CP9, CP10` | wireframe |
 | [screens/s4-progress.html](screens/s4-progress.html) | Progress | Current work and earlier plans. [Layouts](explorations/progress.html), [history studies](explorations/progress.html#inline) and [composer entry](explorations/progress.html?from=composer#combined) | `CP8` | wireframe |
 | [screens/s4-changed-files.html](screens/s4-changed-files.html) | Changed files | Recorded edits and the working tree. [Comparison](explorations/changed-files.html) | `CP10` | wireframe |
+| [screens/s4-background.html](screens/s4-background.html) | Background tasks | Running and finished tasks with independent output streams. [Three studies](explorations/background.html) and [composer entry](explorations/background.html?from=composer#single) | `CP10` | wireframe |
 | [screens/s5-quick-session.html](screens/s5-quick-session.html) | S5 Quick Session launcher | A small isolated Session started in one step | `CP9` | wireframe |
 | [screens/s6-settings-models.html](screens/s6-settings-models.html) | S6 Settings: Models & Providers | Default model, endpoint, key source, quick list, price | `CP11` | direction |
 | [screens/s6-settings-rules.html](screens/s6-settings-rules.html) | S6 Settings: Rules & Instructions | The Global, Workspace and Folder layers | `CP11` | direction |
