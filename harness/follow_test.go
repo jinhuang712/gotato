@@ -278,3 +278,51 @@ func TestFollowOnRunHoldsAdmissionAgainstConcurrentPrompt(t *testing.T) {
 		t.Fatalf("pins = %q, want [pin release]", pins)
 	}
 }
+
+// Calling Harness.Close directly (without Drain) stops an in-flight follow-on
+// Run promptly instead of leaking it or waiting for DrainTimeout.
+func TestDirectCloseStopsFollowOnRun(t *testing.T) {
+	g := newGates(refuse(), answer("follow"))
+	r := newRig(t, nil, withModel(g.model()))
+	s := r.create(t.TempDir())
+	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "p1"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d", status)
+	}
+	eventually(t, "first call", func() bool { return g.count() == 1 })
+	if status, sent := r.send(s.ID, contract.MessageFollowUp, "f1"); status != http.StatusAccepted || !sent.Queued {
+		t.Fatalf("follow-up = %d %+v", status, sent)
+	}
+	g.open(0)
+	eventually(t, "follow-on blocked in model", func() bool { return g.count() == 2 })
+
+	ctx, cancel := context.WithTimeout(context.Background(), waitFor)
+	defer cancel()
+	if err := r.h.Close(ctx); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if r.h.isAdmitted(s.ID) || r.h.Leases().Runs != 0 {
+		t.Fatalf("after Close: admitted=%v leases=%+v, want none", r.h.isAdmitted(s.ID), r.h.Leases())
+	}
+}
+
+// Watcher filters out high-volume deltas and reconciles orphaned running state
+// if EventsSkipped ever occurs.
+func TestEventsSkippedReconcilesStuckRunning(t *testing.T) {
+	if watchEvent(core.TextDelta{}) {
+		t.Fatal("watchEvent accepted TextDelta")
+	}
+	if !watchEvent(core.RunEnded{}) {
+		t.Fatal("watchEvent rejected RunEnded")
+	}
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
+	s := r.create("ws")
+	r.h.mu.Lock()
+	r.h.running[s.ID] = "dropped-run"
+	r.h.ended[s.ID] = make(chan struct{})
+	r.h.mu.Unlock()
+
+	r.h.observe(core.EventsSkipped{Skipped: 42})
+	if r.h.isRunning(s.ID) {
+		t.Fatal("session stayed running after EventsSkipped reconciliation")
+	}
+}

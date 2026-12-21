@@ -181,11 +181,23 @@ func (h *Harness) events(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// watchEvent selects only the Instance events observe consumes so high-volume
+// streaming deltas never fill or overflow the watch buffer.
+func watchEvent(event core.Event) bool {
+	switch event.(type) {
+	case core.ReplyEnded, core.ToolResultCommitted, core.RunStarted, core.RunEnded,
+		core.SegmentClosed, core.SessionCreated, core.MetadataChanged, host.SessionDeleted:
+		return true
+	default:
+		return false
+	}
+}
+
 // watch follows every Session's Events: a Run started or ended, a title the
 // tool accepted, a Segment closed, a Session created or deleted, and a title
 // stored.
 func (h *Harness) watch() error {
-	sub, err := h.runner.SubscribeInstance(h.ctx, core.SubscribeBuffer(watchBuffer))
+	sub, err := h.runner.SubscribeInstance(h.ctx, core.SubscribeBuffer(watchBuffer), core.SubscribeFilter(watchEvent))
 	if err != nil {
 		close(h.watched)
 		return fmt.Errorf("harness: watch the sessions: %w", err)
@@ -229,7 +241,25 @@ func (h *Harness) observe(event core.Event) {
 		}
 	case host.SessionDeleted:
 		h.onSessionDeleted(id, e.Time)
+	case core.EventsSkipped:
+		h.reconcileSkipped()
 	}
+}
+
+// reconcileSkipped drops ephemeral watcher state and clears any running marker
+// whose Run admission already finished, so a skipped run_ended can never leave
+// a Session permanently wedged as running.
+func (h *Harness) reconcileSkipped() {
+	clear(h.titles)
+	h.mu.Lock()
+	clear(h.deletedLocal)
+	for id := range h.running {
+		if _, admitted := h.admissions[id]; !admitted {
+			h.clearRun(id)
+		}
+	}
+	h.mu.Unlock()
+	h.hub.send(contract.NoticeSessions)
 }
 
 func (h *Harness) beginLocalDelete(id string) {

@@ -130,11 +130,19 @@ func (h *Harness) markLaunched(id string) {
 	h.mu.Unlock()
 }
 
-// clearAdmission releases the Session's admission reservation and notifies waiters.
+// clearAdmission releases the Session's admission reservation and clears any
+// orphaned running state whose run_ended event was skipped, then notifies waiters.
 func (h *Harness) clearAdmission(id string) {
 	h.mu.Lock()
+	_, wasRunning := h.running[id]
+	if wasRunning {
+		h.clearRun(id)
+	}
 	h.clearAdmissionLocked(id)
 	h.mu.Unlock()
+	if wasRunning {
+		h.hub.send(contract.NoticeSessions)
+	}
 }
 
 func (h *Harness) clearAdmissionLocked(id string) {

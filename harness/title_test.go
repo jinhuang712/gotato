@@ -281,3 +281,48 @@ func TestTheAgentIsToldATitleThePersonGaveStays(t *testing.T) {
 		t.Errorf("listed title = %q, want the person's", got)
 	}
 }
+
+// Shutdown pending metadata flush skips recreated Records, preserves remote
+// person renames, and refuses to overwrite MCP state from a newer Run.
+func TestStoreTitlesLeftSkipsSupersededAndRecreatedRecords(t *testing.T) {
+	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	pending := pendingUpdate{
+		update: map[string]string{
+			contract.SessionTitle:    "Agent guess",
+			contract.SessionMCPTools: `[{"id":"old.tool"}]`,
+		},
+		createdAt: t0,
+		runs:      1,
+		baseTitle: "Initial",
+	}
+	// Recreated Record (different CreatedAt) discards everything.
+	if got := pending.filterFor(facts{createdAt: t0.Add(time.Second), runs: 1}); got != nil {
+		t.Fatalf("recreated record filter = %v, want nil", got)
+	}
+	// Remote person rename drops agent title, keeps MCP update for same run count.
+	got := pending.filterFor(facts{createdAt: t0, runs: 1, title: "Human title", byPerson: true})
+	if _, hasTitle := got[contract.SessionTitle]; hasTitle || got[contract.SessionMCPTools] == "" {
+		t.Fatalf("remote person rename filter = %v, want MCP only", got)
+	}
+	// Newer Run with a newer title drops both title and MCP update.
+	if got := pending.filterFor(facts{createdAt: t0, runs: 2, title: "Newer agent"}); got != nil {
+		t.Fatalf("newer run filter = %v, want nil", got)
+	}
+
+	// End-to-end: storeTitlesLeft does not clobber a person rename in the store.
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
+	s := r.create("ws")
+	if status := r.rename(s.ID, "Person kept"); status != http.StatusNoContent {
+		t.Fatalf("rename = %d", status)
+	}
+	r.h.mu.Lock()
+	r.h.sessions[s.ID].reported = "Stale agent title"
+	r.h.sessions[s.ID].byPerson = false
+	r.h.mu.Unlock()
+	if err := r.h.storeTitlesLeft(t.Context()); err != nil {
+		t.Fatalf("storeTitlesLeft: %v", err)
+	}
+	if got := r.metadata(s.ID)[contract.SessionTitle]; got != "Person kept" {
+		t.Fatalf("stored title after shutdown flush = %q, want Person kept", got)
+	}
+}

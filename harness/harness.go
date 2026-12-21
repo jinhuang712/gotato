@@ -195,9 +195,10 @@ type Harness struct {
 	// titles holds, by Session and call, the titles of the update_session
 	// calls that have no result yet. Only the watch reads and writes it.
 	titles map[string]titleCalls
-	// titleMu serializes reading and persisting pending titles so an older
-	// report cannot overwrite a newer title, including one the person gave.
-	titleMu sync.Mutex
+	// titleLocks serializes per-Session reading and persisting of pending
+	// titles so an older report cannot overwrite a newer title without blocking
+	// unrelated Sessions on store I/O.
+	titleLocks keyedLocker
 	// letters are the goroutines that hand the post office a letter the
 	// watch found, store a title, or clean up after a deleted Session. Only the
 	// watch or request cleanup adds one, and Close waits once it is over.
@@ -215,14 +216,14 @@ type Harness struct {
 	// peers are the other Daemons on the same Sessions.
 	peers peers
 
-	// settleMu guards settled, the Sessions settled after a stopped Daemon,
-	// and waiting, those whose last holder still counts as alive; settles
-	// are the goroutines that wait for those holders, and the one that looks
-	// at the other Daemons.
-	settleMu sync.Mutex
-	settled  map[string]bool
-	waiting  map[string]bool
-	settles  sync.WaitGroup
+	// settleLocks serializes per-Session settlement I/O; settleMu guards only
+	// the in-memory settled and waiting maps; settles tracks background settle
+	// retries and peer polling.
+	settleLocks keyedLocker
+	settleMu    sync.Mutex
+	settled     map[string]bool
+	waiting     map[string]bool
+	settles     sync.WaitGroup
 
 	shutdownOnce sync.Once
 	shutdown     chan struct{}
@@ -422,27 +423,52 @@ func (h *Harness) Workspace(session models.SessionID) (string, error) {
 // Drain admits no new Run, ends the event streams, and waits for the Runs in
 // flight, which the Runner stops once its drain timeout passes.
 func (h *Harness) Drain(ctx context.Context) error {
+	h.beginDrain()
+	return errors.Join(h.runner.Drain(ctx), h.waitRuns(ctx))
+}
+
+func (h *Harness) beginDrain() {
 	h.mu.Lock()
 	h.draining = true
 	h.mu.Unlock()
 	h.streamCancel()
 	h.hub.close()
-	return errors.Join(h.runner.Drain(ctx), h.waitRuns(ctx))
 }
 
-// Close stops every Run left, the watch of the Sessions, and the Runner. A
-// second Close returns what the first did.
+// Close stops every Run left (including follow-on Runs), the watch of the
+// Sessions, and the Runner. A second Close returns what the first did.
 func (h *Harness) Close(ctx context.Context) error {
 	h.closeOnce.Do(func() {
-		h.streamCancel()
+		h.beginDrain()
 		h.cancel()
-		h.hub.close()
+		drainDone := h.stopRunnerRuns()
 		<-h.watched
 		h.letters.Wait()
 		h.settles.Wait()
-		h.closeErr = errors.Join(h.waitRuns(ctx), h.runner.Close(ctx), h.storeTitlesLeft(ctx))
+		waitErr := h.waitRuns(ctx)
+		if waitErr == nil {
+			select {
+			case <-drainDone:
+			case <-ctx.Done():
+			}
+		}
+		h.closeErr = errors.Join(waitErr, h.runner.Close(ctx), h.storeTitlesLeft(ctx))
 	})
 	return h.closeErr
+}
+
+// stopRunnerRuns invokes Runner.Drain with an already-canceled context so any
+// follow-on Runs (whose contexts detached from h.ctx) are stopped immediately
+// via their handles without blocking Close past its own context deadline.
+func (h *Harness) stopRunnerRuns() <-chan struct{} {
+	stopCtx, cancelStop := context.WithCancel(context.Background())
+	cancelStop()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = h.runner.Drain(stopCtx)
+	}()
+	return done
 }
 
 // waitRuns waits for the goroutines of the Runs, or for ctx.

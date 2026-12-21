@@ -111,6 +111,21 @@ func (h *Harness) noteBefore(ctx context.Context, id string, run plannedRun, mcp
 	return h.noteConfigChange(ctx, id, h.lastVersions(id), mcpVersions), nil
 }
 
+// noteLostStop writes the notice of a stopped Run that the Daemon which ended
+// the Run did not write, because it stopped first. A Run that ended here is
+// the watch's to tell. The caller holds the Session's reservation.
+func (h *Harness) noteLostStop(ctx context.Context, id string, f facts) {
+	h.mu.Lock()
+	here := h.lastEnded[id]
+	h.mu.Unlock()
+	if f.stopped == "" || f.stopped == here {
+		return
+	}
+	letter, _ := postoffice.RunStopped(core.RunEnded{Header: core.NewHeader(models.SessionID(id), f.stopped, 0), Status: core.RunStatusCanceled})
+	// [LIMITATION] a letter the runtime refuses is dropped: it is not worth refusing the prompt for.
+	_ = h.office.Send(ctx, letter)
+}
+
 // noteModelChange tells the model of the Run about to start that the replies
 // before it were written by another model, when the Session ran on one. The
 // notice is kept in the Record and follows the prompt in the Context.

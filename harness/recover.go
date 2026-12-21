@@ -34,6 +34,10 @@ const recoverSuffix = "-recover"
 // last holder still counts as alive.
 const recoverRetry = time.Second
 
+// persistTimeout bounds detached metadata and settlement store writes so a
+// stalled database or liveness backend cannot leak goroutines indefinitely.
+const persistTimeout = 15 * time.Second
+
 // sessionsPrefix starts the runtime's routes of one Session.
 const sessionsPrefix = "/v1/sessions/"
 
@@ -56,12 +60,12 @@ func (h *Harness) recovering(next http.Handler) http.Handler {
 // answers it at each load, and the model decides what to do. A Session whose
 // last holder still counts as alive is settled once that holder lapses.
 func (h *Harness) settle(ctx context.Context, id string) {
-	h.settleMu.Lock()
-	defer h.settleMu.Unlock()
-	if !h.multiInstance() && h.settled[id] {
+	if h.isSettled(id) || h.isRunning(id) {
 		return
 	}
-	if h.isRunning(id) {
+	unlock := h.settleLocks.lock(id)
+	defer unlock()
+	if h.isSettled(id) || h.isRunning(id) {
 		return
 	}
 	done, err := h.settleNow(ctx, id)
@@ -70,10 +74,34 @@ func (h *Harness) settle(ctx context.Context, id string) {
 		// [FAILURE-CLASS] a Session that cannot be read now is settled on a later read.
 		return
 	case done:
-		if !h.multiInstance() {
-			h.settled[id] = true
-		}
-	case !h.waiting[id]:
+		h.markSettled(id)
+	default:
+		h.startSettleWait(id)
+	}
+}
+
+func (h *Harness) isSettled(id string) bool {
+	if h.multiInstance() {
+		return false
+	}
+	h.settleMu.Lock()
+	defer h.settleMu.Unlock()
+	return h.settled[id]
+}
+
+func (h *Harness) markSettled(id string) {
+	if h.multiInstance() {
+		return
+	}
+	h.settleMu.Lock()
+	h.settled[id] = true
+	h.settleMu.Unlock()
+}
+
+func (h *Harness) startSettleWait(id string) {
+	h.settleMu.Lock()
+	defer h.settleMu.Unlock()
+	if !h.waiting[id] {
 		h.waiting[id] = true
 		h.settles.Go(func() { h.settleLater(id) })
 	}
@@ -113,17 +141,18 @@ func (h *Harness) stopWaiting(id string) {
 }
 
 func (h *Harness) settleStep(id string) bool {
-	h.settleMu.Lock()
-	defer h.settleMu.Unlock()
+	unlock := h.settleLocks.lock(id)
+	defer unlock()
 	done, err := h.settleNow(h.ctx, id)
-	exit := done || errors.Is(err, record.ErrNotFound)
-	if !exit {
+	if !done && !errors.Is(err, record.ErrNotFound) {
 		return false
 	}
+	h.settleMu.Lock()
 	if done && !h.multiInstance() {
 		h.settled[id] = true
 	}
 	delete(h.waiting, id)
+	h.settleMu.Unlock()
 	return true
 }
 
@@ -184,16 +213,6 @@ func requireLeftRunning(rec *record.Record) error {
 	return nil
 }
 
-// retitled notes the title a settling stored, and tells the Clients.
-func (h *Harness) retitled(id, title string) {
-	h.mu.Lock()
-	if f, ok := h.sessions[id]; ok {
-		f.title = title
-	}
-	h.mu.Unlock()
-	h.hub.send(contract.NoticeSessions)
-}
-
 // reread reads the facts of a Session from the store again before a Run:
 // another Daemon may have run it since, on another model or under other rules.
 func (h *Harness) reread(ctx context.Context, id string) (facts, error) {
@@ -205,21 +224,6 @@ func (h *Harness) reread(ctx context.Context, id string) (facts, error) {
 	f := factsOf(info.Metadata, info.Runs, info.CreatedAt)
 	f.stopped = lostStop(rec)
 	return h.remember(id, f), nil
-}
-
-// noteLostStop writes the notice of a stopped Run that the Daemon which ended
-// the Run did not write, because it stopped first. A Run that ended here is
-// the watch's to tell. The caller holds the Session's reservation.
-func (h *Harness) noteLostStop(ctx context.Context, id string, f facts) {
-	h.mu.Lock()
-	here := h.lastEnded[id]
-	h.mu.Unlock()
-	if f.stopped == "" || f.stopped == here {
-		return
-	}
-	letter, _ := postoffice.RunStopped(core.RunEnded{Header: core.NewHeader(models.SessionID(id), f.stopped, 0), Status: core.RunStatusCanceled})
-	// [LIMITATION] a letter the runtime refuses is dropped: it is not worth refusing the prompt for.
-	_ = h.office.Send(ctx, letter)
 }
 
 // lostStop returns the Session's last Run when that Run was stopped and its
@@ -308,8 +312,30 @@ func (h *Harness) holderAlive(ctx context.Context, holder record.Claim) (bool, e
 // never claim or interrupt a live Run. change, when given, writes into the
 // Record in between.
 func (h *Harness) takeOver(ctx context.Context, id string, extraCheck func(*record.Record) error, change func(*record.Record)) error {
-	// [DATA-LOSS] a Client that goes away does not cut the settling write short.
-	ctx = context.WithoutCancel(ctx)
+	// [DATA-LOSS] a Client that goes away does not cut the settling write short, while still bounding store I/O.
+	persistCtx, cancel := detachedPersistContext(ctx)
+	defer cancel()
+	return h.takeOverDirect(persistCtx, id, extraCheck, change)
+}
+
+func (h *Harness) takeOverBounded(ctx context.Context, id string, extraCheck func(*record.Record) error, change func(*record.Record)) error {
+	persistCtx, cancel := boundedPersistContext(ctx)
+	defer cancel()
+	return h.takeOverDirect(persistCtx, id, extraCheck, change)
+}
+
+func detachedPersistContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), persistTimeout)
+}
+
+func boundedPersistContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if ctx == nil {
+		return context.WithTimeout(context.Background(), persistTimeout)
+	}
+	return context.WithTimeout(ctx, persistTimeout)
+}
+
+func (h *Harness) takeOverDirect(ctx context.Context, id string, extraCheck func(*record.Record) error, change func(*record.Record)) error {
 	guarded := checkedRecords{
 		Records: h.store.Records,
 		check: func(ctx context.Context, rec *record.Record) error {

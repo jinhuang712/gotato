@@ -4,7 +4,9 @@ import (
 	"context"
 	"net/http"
 	"path/filepath"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -127,4 +129,71 @@ func TestAStoppedDaemonsSessionIsSettledOnce(t *testing.T) {
 	if n := len(again.storedOf("crashed")); n != len(settled) {
 		t.Errorf("a new Daemon wrote %d more Events into the settled Session", n-len(settled))
 	}
+}
+
+type blockingLoadRecords struct {
+	store.Records
+	blockID string
+	entered chan struct{}
+	release chan struct{}
+	once    sync.Once
+}
+
+func (b *blockingLoadRecords) Load(ctx context.Context, id string) (record.Loaded, error) {
+	if id == b.blockID {
+		b.once.Do(func() { close(b.entered) })
+		select {
+		case <-b.release:
+		case <-ctx.Done():
+			return record.Loaded{}, ctx.Err()
+		}
+	}
+	return b.Records.Load(ctx, id)
+}
+
+// Settling one Session on a slow store does not hold a global lock that blocks
+// settling unrelated Sessions.
+func TestSettleConcurrentDifferentSessionsDoNotBlockEachOther(t *testing.T) {
+	mem := store.NewMemoryStore()
+	blocked := &blockingLoadRecords{
+		Records: mem,
+		blockID: "slow-a",
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	var releaseOnce sync.Once
+	unlock := func() { releaseOnce.Do(func() { close(blocked.release) }) }
+	defer unlock()
+	shared := store.Store{
+		Records:  splitRecords{records: blocked, lister: mem},
+		Liveness: splitLiveness{liveness: mem},
+	}
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), func(cfg *testConfig) {
+		cfg.DataDir = ""
+		cfg.Store = shared
+	})
+
+	doneA := make(chan struct{})
+	go func() {
+		defer close(doneA)
+		r.h.settle(t.Context(), "slow-a")
+	}()
+	select {
+	case <-blocked.entered:
+	case <-time.After(waitFor):
+		t.Fatal("settle(slow-a) did not reach Load")
+	}
+
+	doneB := make(chan struct{})
+	go func() {
+		defer close(doneB)
+		r.h.settle(t.Context(), "fast-b")
+	}()
+	select {
+	case <-doneB:
+	case <-time.After(waitFor):
+		t.Fatal("settle(fast-b) blocked behind slow-a")
+	}
+	unlock()
+	<-doneA
 }
