@@ -92,7 +92,7 @@ A load starts at the new Checkpoint and needs no rule of its own. What reads the
 <a id="runtime-spec-record-a-fork"></a>
 ## A Fork
 
-A Fork is a new Record that starts from a point in another Record's log, and it writes the Store only. The point is the log's head, or the Entry before the Run that a user Message started, as for a Rewind.
+A Fork is a new Record that starts from a point in another Record's log, and it writes the Store only. The point is the log's head, the Entry before the Run that a user Message started (as for a Rewind), or any committed Entry number (`ForkRequest.At`, inclusive).
 
 ```text
  parent "p"   1 ... 40 ... 58 (head when forked)
@@ -114,7 +114,7 @@ A clone copies the log up to that point instead, and every Entry keeps its numbe
               41 ...              what the caller set, session_claimed, session_released   ← one Create
 ```
 
-Of the copied Entries only `session_created` is published, because the others happened in the parent and telemetry counted them there. The clone's Claim takes the Epoch after the last one copied. A message that was queued and not committed at that point is dropped, with the why `forked`. A log with Entries removed, and one whose last Run has not ended, is not copied.
+Of the copied Entries only `session_created` is published, because the others happened in the parent and telemetry counted them there. The clone's Claim takes the Epoch after the last one copied. A message that was queued and not committed at that point is dropped, with the why `forked`. A log with Entries removed is not copied. A whole-log clone whose last Run has not ended is refused with `busy`; when an explicit Entry number (`At`) cuts inside a Run, the clone settles that Run as `interrupted` (storing any streaming reply as a Cut-off reply with its notice, with unanswered tool calls repaired on load) so the fork starts idle.
 
 <a id="runtime-spec-record-a-spilled-result"></a>
 ## A spilled result
@@ -136,4 +136,4 @@ The body is written before the Message, so a crash between the two leaves a Log 
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [The store is the only truth](../DESIGNS.md#the-store-is-the-only-truth), [No instance is special](../DESIGNS.md#no-instance-is-special) and [A Session has one writer at a time](../DESIGNS.md#a-session-has-one-writer-at-a-time), *Store*, *Go back in a Session*, *A task Session keeps its spec* and *Large results*, and decisions *The store is the truth, and memory is a cache*, *The Record is an append-only log*, *Every step is written as it happens, as facts and a log*, *Every Entry is an Event, and the Record is the Session's Event log*, *A large Tool Result is spilled into the Record, and read in pages*, *An Agent profile and a task spec are registered inline or from a store*, *Each package is one layer, named for its job* and *Every Entry a rebuild reads is a fact*.
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.2.1 -->

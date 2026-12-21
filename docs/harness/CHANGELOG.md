@@ -36,7 +36,7 @@ A message that waits for a Run can be taken back: `DELETE /daemon/v1/sessions/{i
 
 The list of conversations says of each how its last Run ended, when, and the start of its last reply, in `last`, also after the Daemon that ran it is gone.
 
-A conversation can be forked: `POST /daemon/v1/sessions/{id}/fork` makes a second one with a copy of the history from before a message, also while a Run goes, and either can then be deleted. Both work in the same folder.
+A conversation can be forked: `POST /daemon/v1/sessions/{id}/fork` makes a second one with a copy of the history from before a message (`before`) or through any committed entry number (`at`, including mid-Run steps, settling the copied Run as `interrupted`), also while a Run goes, and either can then be deleted. Optional `workspace` overrides the forked conversation’s directory (telling the model via an append-only workspace context notice without breaking the prompt cache) and optional `title` sets a person-authored title; otherwise both work in the same folder.
 
 A reply that was cut off, by a Stop, by a message that interrupts, or by a failure of the model's stream, is shown to the model as far as it got, with a line right after it that says why it stops there. Before, the model was sent nothing of such a reply.
 
@@ -99,7 +99,7 @@ An interactive text prompt shows a small moving G on the terminal while waiting 
 
 The bundled CLI can use `--desktop` with a new or resumed prompt. Both clients observe one Run. A distinct `request_id` associates submitted prompts with their events. Session filtering and `--continue` match a folder even when Desktop opened it through a symbolic link.
 
-Prompt input accepts arguments, pipes, files, attachments and batches. Preview with `--dry-run`. `--format json` produces one result and `--json` produces event lines. See the [CLI guide](README.md#harness-readme-run) for exits and diagnostics.
+Prompt input accepts arguments, pipes, files, attachments and batches. Preview with `--dry-run`. `--format json` produces one result and `--json` produces event lines. Inspect runs and entry numbers with `gotato session history ID`, and fork from mid-session or mid-Run points with `--at SEQ` or `--before MSG` (plus `--cd DIR` and `--title TEXT`) through either `gotato session fork` or one-step `gotato --resume ID --fork`. See the [CLI guide](README.md#harness-readme-run) for exits and diagnostics.
 
 A Run that does not complete says why: the event that ends it carries what its error said, as `error`, and the command's own error repeats it, so a request a provider refused shows the provider's answer. Before, both gave the code `model_failure` alone.
 
