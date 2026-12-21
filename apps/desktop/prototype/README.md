@@ -12,13 +12,13 @@ The window and [UIUX.md](../specs/UIUX.md) are ahead of these pages since 2026-1
 <a id="desktop-prototype-readme-layout"></a>
 ## Layout
 
-31 pages sit in 4 folders, and `index.html` is their directory. Open `index.html` in a browser and follow a link.
+32 pages sit in 4 folders, and `index.html` is their directory. Open `index.html` in a browser and follow a link.
 
 ```text
 prototype/
 ├── index.html    the directory: one link per page
 ├── assets/       tokens.css (colors and sizes), app.css and views.css (components), proto.css and proto.js (the page around them)
-├── screens/      16 pages, including Changed files, Cost, Speed and the standalone request ledger
+├── screens/      17 pages, including Changed files, Cost, Cache, Speed and the standalone request ledger
 ├── parts/        5 pages, one component or group of components per page, in every state it has
 ├── menus/        3 pages: the OS menu bar, the popovers, the right-click menus
 └── states/       7 pages, one state machine per page
@@ -57,6 +57,7 @@ Each table lists the pages of one folder. A page is one of two kinds: a `wirefra
 | [screens/s6-settings-appearance.html](screens/s6-settings-appearance.html) | S6 Settings: Appearance & Shortcuts | Theme, sizes and the 17 shortcuts | `CP11, CP12` | direction |
 | [screens/s7-context-profile.html](screens/s7-context-profile.html) | S7 Context Profile | Ranked breakdown and compaction beside active segments. [Three layouts](explorations/context-window.html) | `CP10` | direction |
 | [screens/s4-cost.html](screens/s4-cost.html) | Cost | Linked cost charts and request details. [Three studies](explorations/cost.html) | `CP10` | wireframe |
+| [screens/s4-cache.html](screens/s4-cache.html) | Cache | Hit rate and input composition by reply. [Three studies](explorations/cache.html) and [stacking orders](explorations/cache.html#compare) | `CP10` | wireframe |
 | [screens/s4-speed.html](screens/s4-speed.html) | Speed | Output speed and first token delay on a shared axis. [Three studies](explorations/speed.html) | `CP10` | wireframe |
 | [screens/s7-usage.html](screens/s7-usage.html) | Usage | Latest requests first with their source. [Comparison](explorations/request-usage.html) | `CP10` | wireframe |
 

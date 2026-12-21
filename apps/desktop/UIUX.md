@@ -560,10 +560,20 @@ On 2026-12-21 the maintainer approved the [combined Cost view](prototype/screens
 | C, composition | Pricing and estimated content first, with Tool results expandable |
 | Combined | Both charts at once. Link hover and selection to the priced rows in either direction. Keep selection across sorting. |
 
-**Proof**: MCP only, 2026-12-20. TestMCPCardColumnAlignment checked both large placements. Five sizes rendered offscreen in light and dark with normal, single-failure, multiple-failure and long-name examples. Offscreen 2026-12-21. TestOverviewCardActionRoom, TestResizeProgressOverComposer and TestMeasurementCardDetails check the shared controls, expansion and Escape. Offscreen 2026-12-21. TestOverviewCollapseKeepsSourceCardInView and TestOverviewReturnsFromMCPSettings cover both destinations. Offscreen 2026-12-21. TestFileReview, TestFirstChangeWhileReviewing and TestFileMenuReview cover selection, streaming and the row menu. TestFileReviewWorkingTree compares a temporary Git repository and returns to the recorded edits. Cost design only, 2026-12-21. Playwright compared the approved page and three studies against their originals at 1250 and 430 px, and checked linked selection after sorting.
+On 2026-12-21 the maintainer approved the [paired Cache charts](prototype/screens/s4-cache.html) after comparing [three layouts](prototype/explorations/cache.html) and [both stacking orders](prototype/explorations/cache.html#compare). The design follows *Keep uncached input on the baseline*. Native integration remains open.
 
-**Files** (12):
+| Cache study | Verdict |
+| --- | --- |
+| A, switch between charts | Switching hides the relationship between volume and rate. |
+| B, paired charts | Keep the shared cursor, range and separate scales. Open the misses from the summary. |
+| C, recovery after a miss | Keep as a study. The default view needs room for both trends. |
+| B with uncached input below | Chosen. Measure uncached input from zero and show total input at the top. |
 
+**Proof**: MCP only, 2026-12-20. TestMCPCardColumnAlignment checked both large placements. Five sizes rendered offscreen in light and dark with normal, single-failure, multiple-failure and long-name examples. Offscreen 2026-12-21. TestOverviewCardActionRoom, TestResizeProgressOverComposer and TestMeasurementCardDetails check the shared controls, expansion and Escape. Offscreen 2026-12-21. TestOverviewCollapseKeepsSourceCardInView and TestOverviewReturnsFromMCPSettings cover both destinations. Offscreen 2026-12-21. TestFileReview, TestFirstChangeWhileReviewing and TestFileMenuReview cover selection, streaming and the row menu. TestFileReviewWorkingTree compares a temporary Git repository and returns to the recorded edits. Cost design only, 2026-12-21. Playwright compared the approved page and three studies against their originals at 1250 and 430 px, and checked linked selection after sorting. Cache design only, 2026-12-21. Playwright matched the approved prototype, three studies and three stacking views to their originals at 1244 and 430 px. The linked selection showed 10,014 uncached tokens out of 21,022 inputs.
+
+**Files** (14):
+
+- [cache.html](<prototype/explorations/cache.html>) (exploration)
 - [changed-files.html](<prototype/explorations/changed-files.html>) (exploration)
 - [context-window.html](<prototype/explorations/context-window.html>) (exploration)
 - [cost.html](<prototype/explorations/cost.html>) (exploration)
@@ -571,6 +581,7 @@ On 2026-12-21 the maintainer approved the [combined Cost view](prototype/screens
 - [mcp-cards.html](<prototype/explorations/mcp-cards.html>) (exploration)
 - [mcp-flat.html](<prototype/explorations/mcp-flat.html>) (exploration)
 - [mcp-servers.html](<prototype/explorations/mcp-servers.html>) (exploration)
+- [s4-cache.html](<prototype/screens/s4-cache.html>) (prototype)
 - [s4-changed-files.html](<prototype/screens/s4-changed-files.html>) (prototype)
 - [s4-cost.html](<prototype/screens/s4-cost.html>) (prototype)
 - [s4-workbench.html](<prototype/screens/s4-workbench.html>) (prototype)
@@ -581,10 +592,11 @@ On 2026-12-21 the maintainer approved the [combined Cost view](prototype/screens
 
 - ⬜ Sessions and search
 
-**Shaped by** (2):
+**Shaped by** (3):
 
 - Keep MCP recovery in Settings
 - Link Cost charts to individual requests
+- Keep uncached input on the baseline
 
 **Draws** (5):
 

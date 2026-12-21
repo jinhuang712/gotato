@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Gotato · Cache · Input tokens</title>
+<link rel="stylesheet" href="../assets/measurements.css">
+<style>
+:root{--read:#397bec;--miss:#dc8d3d;--write:#9782d7;--pale:#e3e6ed;--muted:#71757d;--focus:#ecf3ff;--quiet:#767981;--sub:#565a62}
+.dark{--read:#79abff;--miss:#ecab65;--write:#af9bed;--pale:#41454d;--muted:#a3a5aa;--focus:#2e3950;--quiet:#a6a7ae;--sub:#c2c4ca}
+[hidden]{display:none!important}
+nav{position:relative;z-index:2;min-height:50px;font-size:12px}
+nav select{font-size:12px;max-width:160px;padding:5px 7px}
+nav .segment{gap:1px}
+nav #example{color:var(--sub)}
+nav #export{color:var(--sub)}
+.desktop{height:calc(100dvh - var(--nav,0px))}
+html.clean nav{display:none}
+main{width:min(878px,100% - 84px);margin:21px auto 24px}
+section{margin:0;min-width:0}
+header .muted{margin-left:2px}
+header h1{font-size:15px;font-weight:600}
+header .badge .icon{width:16px}
+header .brand{color:var(--ink);width:19px;height:19px}
+.session.active:before{background:var(--quiet)}
+#notes{font-size:12px;color:var(--sub);background:var(--soft);border-radius:11px;padding:14px 17px;margin-bottom:19px}
+#notes p+p{margin-top:6px}
+.controls,.inline,.sectionHead,.key,.metric,.point,.keyItem,.eventList button,.dRow,.rTitle,.values{display:flex;align-items:center;gap:7px}
+.controls,.sectionHead,.rTitle{justify-content:space-between}
+.controls{min-height:32px;margin-bottom:25px;gap:14px}
+.controls .segment{background:var(--soft);border-radius:9px}
+.controls .segment button{font-size:12px;padding:4px 14px}
+.controls .segment button.on{box-shadow:0 1px 3px #15192212,0 0 0 .5px var(--line)}
+button{user-select:none;-webkit-tap-highlight-color:transparent}
+select{cursor:pointer}
+b,strong{font-weight:550}
+.controls .end{margin-left:auto;display:flex;gap:16px;align-items:center}
+.range{position:relative}
+.range > button,.key,.smallBtn{font-size:12px;color:var(--sub);padding:5px 6px}
+.range > button{padding-right:3px}
+.range .icon,.key .icon,.smallBtn .icon{width:15px;height:15px;color:var(--quiet)}
+.caret{width:13px!important;height:13px!important}
+.menu{position:absolute;right:-3px;top:calc(100% + 6px);padding:5px;background:var(--paper);border-radius:11px;box-shadow:var(--shadow);z-index:5;min-width:160px}
+.menu button{padding:7px 9px;text-align:left;width:100%;color:var(--ink);gap:9px}
+.menu button:not(.on) .icon{visibility:hidden}
+h2{font-weight:560;font-size:14px;line-height:21px;display:flex;align-items:center;gap:8px}
+h2 .icon{width:16px;height:16px;color:var(--quiet)}
+h2 .count{color:var(--quiet);font-weight:450;font-size:13px}
+.rTitle{min-height:26px}
+.rTitle small{display:flex;align-items:center;gap:6px}
+.rTitle strong{font-size:16px;font-weight:560;letter-spacing:-.38px;margin-left:4px}
+.keyItem{font-size:12px;color:var(--sub);gap:6px;white-space:nowrap}
+.keyItem+.keyItem{margin-left:10px}
+.dot{height:8px;width:8px;border-radius:50%;background:var(--read);display:inline-block;flex:none}
+.dot.miss{background:var(--miss)}.dot.write{background:var(--write)}
+.ring{display:inline-block;border:1.9px solid var(--miss);width:9px;height:9px;border-radius:50%;background:var(--paper);flex:none}
+.controls .key[aria-pressed=false]{opacity:.55}
+.controls .key[aria-pressed=false] .ring{border-color:var(--quiet)}
+.plot{position:relative;width:100%;cursor:crosshair;outline-offset:6px;touch-action:pan-y;user-select:none}
+.plot>svg{width:100%;height:100%;overflow:visible}
+.chartwrap{position:relative}
+#hint{position:absolute;pointer-events:none;z-index:2;padding:8px 11px;box-shadow:var(--shadow);border-radius:9px;background:var(--paper);font-size:12px;min-width:142px;color:var(--sub);white-space:nowrap}
+#hint .pair{margin-top:5px;gap:15px}
+#hint small{font-size:11px}
+#hint strong{font-size:12px;color:var(--ink)}
+#hint .keyItem{font-size:12px}
+.axis{font-size:11px;fill:var(--quiet)}
+.plot.rate{height:clamp(215px,calc(100dvh - var(--nav,0px) - 456px),420px)}
+.plot.volume{height:clamp(160px,calc(100dvh - var(--nav,0px) - 494px),360px)}
+.bottom{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:start;margin-top:38px}
+.sectionHead{margin-bottom:16px;height:27px}
+.sectionHead .smallBtn{padding-right:1px}
+.mix{display:flex;align-items:center;gap:28px;margin-top:18px;min-height:145px}
+.donut{display:grid;place-items:center;width:136px;flex:none;aspect-ratio:1}
+.donut>svg,.donut>div{grid-area:1/1}
+.donut>svg{width:100%;transform:rotate(-90deg)}
+.donut>div{text-align:center;display:flex;flex-direction:column;gap:1px}
+.donut strong{font-size:23px;letter-spacing:-.7px}
+.donut small{font-size:12px}
+.mixLegend{display:grid;grid-template-columns:1fr auto;row-gap:15px;align-items:center;flex:1;column-gap:14px}
+.mixLegend strong{justify-self:end;font-size:14px}
+.mixLegend .keyItem{font-size:13px;gap:8px}
+.mixLegend .keyItem+.keyItem{margin-left:0}
+.mixLegend .total{color:var(--sub);font-size:13px}
+.mixLegend strong.total{color:var(--ink)}
+.eventList{margin:0 -8px;display:grid;gap:3px}
+.eventList button{padding:7px 9px;display:grid;grid-template-columns:auto 1fr auto;gap:18px;text-align:left;color:var(--sub);font-size:12px;border-radius:8px;width:100%}
+.eventList .stamp{font-size:12px;color:var(--quiet);font-weight:400}
+.eventList .label{font-size:13px;color:var(--ink)}
+.eventList button.active{background:var(--focus)}
+.eventList .label .icon{color:var(--quiet);width:15px}
+.values{justify-content:flex-end;gap:8px;color:var(--sub)}
+.values b{font-size:13px;color:var(--ink);min-width:42px;text-align:right}
+.values .icon{color:var(--quiet);width:14px}
+.mini{color:var(--quiet);font-size:12px}
+.empty{display:grid;place-items:center;text-align:center;gap:8px;color:var(--sub);font-size:13px;padding:25px 0}
+.empty .icon{width:24px;height:24px;color:var(--quiet);margin-bottom:5px}
+.empty h2{color:var(--ink)}
+#screenEmpty{margin-top:22vh}
+.facts{margin:30px 0 0;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.fact{display:flex;flex-direction:column;gap:5px;align-items:flex-start}
+.fact .keyItem{color:var(--muted);gap:6px}
+.fact .icon{width:14px;height:14px;color:var(--quiet)}
+.fact strong{font-size:19px;letter-spacing:-.45px;line-height:1.3}
+.fact small{font-weight:400;letter-spacing:0}
+button.fact{margin:-5px -6px;text-align:left}
+.B .controls{margin-bottom:14px}
+.B .rTitle{margin-top:20px}
+.B .rTitle:first-child{margin-top:0}
+.B .plot{margin-top:9px}
+.B .rate{height:clamp(148px,(100dvh - var(--nav,0px) - 377px)*.51,304px)}
+.B .volume{height:clamp(148px,(100dvh - var(--nav,0px) - 377px)*.49,280px)}
+#list{margin-top:30px;padding-bottom:15px}
+.B #list .eventList{max-width:100%}
+.C .controls{margin-bottom:17px}
+.C .ringChart{display:grid;grid-template-columns:minmax(165px,.9fr) 2fr;gap:8%;align-items:center;margin:10px 0 32px}
+.C .donut{width:clamp(135px,21vh,186px);margin:auto}
+.C .donut strong{font-size:28px}
+.C .dRow{display:grid;grid-template-columns:95px 1fr 56px 79px;gap:16px;min-height:40px}
+.track{background:var(--soft);height:6px;border-radius:5px;overflow:hidden}
+.track i{display:block;height:100%;border-radius:5px}
+.C .dRow strong,.C .dRow small{text-align:right}
+.C .dRow strong{font-size:14px}
+.C .rate{height:clamp(172px,calc(100dvh - var(--nav,0px) - 594px),285px);margin-top:12px}
+.C .sectionHead{margin:21px 0 13px}
+.inspect{display:grid;grid-template-columns:1fr auto auto auto;gap:35px;align-items:center}
+.inspect .fact{gap:3px}
+.inspect .fact strong{font-size:17px;letter-spacing:-.22px}
+.inspect .fact small{font-size:12px}
+.inspect .fact.primary strong{color:var(--ink);font-size:14px;letter-spacing:0}
+.inspect .fact.primary{gap:7px}
+.inspect .hitChange strong{color:var(--miss)}
+.inspect .fact.primary .keyItem{gap:5px}
+.pager button{padding:5px;color:var(--sub)}
+.pager button:disabled{opacity:.28;cursor:default}
+.pager span{color:var(--sub);min-width:42px;text-align:center;font-size:12px}
+.pager button .icon{width:15px;height:15px}
+.pager .back .icon{transform:rotate(180deg)}
+.card{display:block;padding:15px;margin:22vh auto 0;width:260px;background:var(--soft);border-radius:16px}
+.card .pair{margin-bottom:14px}
+.card .pair strong{font-size:16px}
+.card svg.miniChart{width:100%;height:60px}
+#life{font-size:12px;color:var(--sub);margin-top:23px;display:flex;gap:14px 35px;flex-wrap:wrap}
+#life .inline{gap:6px}
+#life .icon{color:var(--quiet);width:15px;height:15px}
+#life b{color:var(--ink)}
+@media(max-height:740px){
+ main{margin-top:11px}
+ .bottom{margin-top:23px}
+ .controls{margin-bottom:18px}
+ .facts{margin-top:22px}
+ .C .ringChart{margin-bottom:20px}
+ .C .sectionHead{margin-top:15px}
+}
+@media(max-width:1040px){
+ .desktop{grid-template-columns:190px minmax(0,1fr)}
+ main{width:calc(100% - 62px)}
+ .bottom{gap:30px;grid-template-columns:1fr 1.1fr}
+ .mix{gap:15px}.donut{width:116px}
+ .eventList button{gap:8px}
+ .inspect{gap:24px}
+}
+@media(max-width:956px){
+ .desktop{grid-template-columns:minmax(0,1fr)}
+ aside{display:none}
+ article{margin-left:7px}
+ .bottom{gap:46px}
+}
+@media(max-width:760px){
+ main{width:calc(100% - 44px)}
+ .bottom{display:block;margin-top:25px}
+ .sectionHead{margin-bottom:11px}
+ .mix{margin-top:0;min-height:auto;gap:30px}
+ .bottom section+section{margin-top:24px}
+ .C .ringChart{gap:4%;grid-template-columns:140px 1fr}
+ .C .dRow{gap:9px}
+ .inspect{gap:16px}
+ .controls{gap:8px}
+ .C .donut{width:130px}
+ .fact strong{font-size:17px}
+}
+@media(max-width:560px){
+ article{margin:5px;border-radius:14px}
+ header{height:47px;padding:0 10px 0 15px;gap:6px}
+ header .muted{font-size:11px}
+ header button{padding:6px}
+ main{width:calc(100% - 36px);margin:13px auto 22px}
+ .controls{margin-bottom:16px;gap:5px}
+ .controls .end{gap:8px}
+ .controls .segment button{padding:4px 9px}
+ .controls .key{display:none}
+ .range>button{gap:4px;font-size:12px}
+ .C .controls{margin:0 0 16px}
+ .B .rate,.B .volume{height:clamp(148px,(100dvh - var(--nav,0px) - 442px)*.5,250px)}
+ .B .rTitle{margin-top:18px;gap:6px}
+ .B .rTitle .keyItem{font-size:11px;gap:4px}
+ .B .rTitle .keyItem+.keyItem{margin-left:3px}
+ .B .rTitle .icon{display:none}
+ .B .rTitle h2{font-size:13px}
+ .B .rTitle strong{font-size:15px}
+ .B .facts{display:grid;grid-template-columns:1fr 1fr;gap:17px}
+ .B .fact{gap:4px}
+ .A .plot{height:clamp(184px,calc(100dvh - var(--nav,0px) - 570px),305px)}
+ .mix{gap:25px}
+ .mixLegend{row-gap:11px}
+ .mixLegend .keyItem{font-size:12px}
+ .eventList button{font-size:11px;gap:9px;padding:7px 8px}
+ .eventList .label{font-size:12px}
+ .eventList .label .icon{height:14px;width:14px}
+ .eventList .stamp{font-size:11px}
+ .values{gap:4px}
+ .values b{min-width:36px;font-size:12px}
+ .C .ringChart{grid-template-columns:115px 1fr;gap:19px;margin:17px 0 31px}
+ .C .dRow{grid-template-columns:1fr 55px;min-height:35px;gap:5px}
+ .C .dRow small,.C .dRow .track{display:none}
+ .C .dRow .keyItem{font-size:12px}
+ .C .dRow strong{font-size:13px}
+ .C .donut{width:115px}
+ .C .donut strong{font-size:21px}
+ .C .rate{height:clamp(151px,calc(100dvh - var(--nav,0px) - 573px),290px)}
+ .C .sectionHead{margin-top:19px}
+ .C .inspect{grid-template-columns:repeat(3,1fr);gap:18px 12px}
+ .inspect .fact.primary{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center}
+ .inspect .fact strong{font-size:16px}
+ .C .inspect .fact small{font-size:11px}
+ .C .inspect .fact .keyItem{font-size:11px}
+ .C .inspect .fact .keyItem .icon{display:none}
+ nav{min-height:45px;padding:7px 11px;gap:8px}
+ nav b{display:none}
+ nav select{max-width:145px}
+ nav .segment button{padding:2px 10px}
+}
+@media(max-width:374px){
+ header .muted{display:none}
+ .mix{gap:13px}.donut{width:103px}.donut strong{font-size:20px}
+ .eventList .label .icon{display:none}
+ .eventList button,.values{gap:3px}
+ .controls .segment button{padding-inline:6px}
+ .controls .range button{font-size:11px}
+ .B .rTitle .icon{display:none}
+}
+
+.C .dRow .keyItem{font-size:13px}
+#more .caret{transition:transform .12s}
+#more[aria-expanded=true] .caret,#toggleEvents[aria-expanded=true] .caret{transform:rotate(180deg)}
+@media(max-width:560px){
+ .A .rTitle{flex-wrap:wrap;margin-bottom:10px}
+ .C .dRow .keyItem{font-size:12px}
+ .A .rTitle .keyItem+.keyItem{margin-left:2px}
+ .B .rTitle{flex-wrap:wrap}
+ .A .rTitle .keyItem{font-size:11px}
+ .A .rTitle h2 .icon{display:none}
+ .A .rTitle h2{font-size:13px}
+}
+
+</style>
+<style id="orderStyles">
+.dual{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin:15px auto 2px}
+.dual .rTitle{margin:0 0 14px}
+.dual .plot.volume{height:clamp(184px,30vh,332px);margin:0}
+.dual .rTitle h2{font-size:13px;font-weight:540}
+.compare-key{display:flex;gap:24px;align-items:center;margin-top:15px;justify-content:center}
+.compare-key strong{color:var(--ink);font-weight:540;font-size:13px;min-width:46px}
+.compare-key .time-ref{font-size:12px;color:var(--quiet)}
+.compare-key .keyItem{gap:7px;margin:0}
+main.B.compare{width:min(1150px,100% - 80px);margin-top:28px}
+.compare .controls{margin-bottom:34px}
+.B .controls h2 strong{font-size:16px}
+.compare .controls h2 strong{font-size:14px}
+.compare .compare-key[hidden]{display:none}
+.compare .dual .rTitle .icon{color:var(--miss)}
+.compare .rTitle small{font-size:12px}
+.compare .range{margin-left:auto}
+.compare .dual section:last-child .rTitle h2{font-weight:580}
+.compare .labelLine{display:flex;gap:5px;align-items:center;font-size:12px;color:var(--quiet)}
+#hint .total{color:var(--ink);font-weight:520}
+#hint .total strong{font-size:13px}
+nav .segment{white-space:nowrap}
+nav select{max-width:163px}
+.B .volume .cursor circle{stroke-width:1.8}
+.dual .plot{margin:0}
+@media(max-width:1060px){
+ .dual{gap:26px}
+ main.B.compare{width:calc(100% - 52px)}
+ .compare-key{gap:16px;flex-wrap:wrap}
+}
+@media(max-width:835px){
+ .dual{grid-template-columns:1fr;gap:28px}
+ .dual .plot.volume{height:clamp(160px,calc((100dvh - var(--nav,0px) - 329px)*.5),320px)}
+ main.B.compare{margin-top:12px}
+ .compare .controls{margin-bottom:18px}
+ .compare-key{gap:8px 16px}
+ .dual .rTitle{margin-bottom:7px}
+}
+@media(max-width:615px){
+ nav{padding:8px 10px;gap:6px}
+ nav b{display:none}
+ nav .segment button{font-size:12px;padding:3px 9px}
+ nav select{font-size:11px;max-width:126px}
+ main.B.compare{width:calc(100% - 38px)}
+ .compare .controls{gap:5px}
+ .compare .controls h2{font-size:13px}
+ .compare-key{display:grid;grid-template-columns:1fr 1fr;gap:9px 23px}
+ .compare-key .keyItem{gap:5px}
+ .compare-key strong{min-width:0;text-align:right;margin-left:auto}
+ .compare .rTitle small{font-size:11px}
+ .compare .rTitle h2{font-size:13px}
+ .dual .plot.volume{height:clamp(168px,calc((100dvh - var(--nav,0px) - 346px)*.5),274px)}
+}
+@media(max-width:450px){
+ nav .segment button{font-size:11px;padding:3px 8px}
+ nav select{max-width:109px;padding:5px 2px}
+ .compare .range>button{font-size:11px}
+}
+@media(max-width:368px){nav select{max-width:82px}.compare-key{gap:7px}.compare .controls .icon{display:none}}
+
+.dot.totalDot{background:var(--ink);width:6px;height:6px;margin:0 1px}
+main.B.compare .chartwrap{padding:16px 22px 20px;background:var(--paper);border-radius:12px;margin-inline:-22px}
+.compare .controls{margin-bottom:12px}
+.compare-key{margin-top:24px}
+.compare .dual{margin-top:0}
+@media(max-width:615px){
+ main.B.compare .chartwrap{padding:12px 15px 16px;margin-inline:-15px}
+ .compare-key{margin-top:16px}
+ .dual .plot.volume{height:clamp(156px,calc((100dvh - var(--nav,0px) - 371px)*.5),274px)}
+ .compare .controls{margin-bottom:6px}
+}
+</style>
+<nav></nav>
+<div class="desktop">
+  <aside></aside>
+  <article>
+    <header></header>
+    <div class="scroll"><main></main></div>
+  </article>
+</div>
+<script src="../assets/speed.js"></script>
+<script>
+const {$, paths, icon} = window.speedStudy
+$('aside').innerHTML=`<div class="sideLink">${icon('new')} New conversation</div><div class="sideLink">${icon('search')} Search</div><div class="flex folder">${icon('folder','s')} gotato</div>
+ <div class="session active"><div>Long talk</div><small>Dec 14</small></div>
+ <div class="spacer"></div><div class="sideLink">${icon('settings')} Settings</div>`
+
+Object.assign(paths,{
+ moon:'M20.3 14.1A8.7 8.7 0 0 1 9.9 3.7a8.7 8.7 0 1 0 10.4 10.4Z',
+ cache:'M4 6c0-4 16-4 16 0S4 10 4 6ZM4 6v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0',
+ fold:'M5 4h14M5 20h14M8 8l4 4 4-4M8 16l4-4 4 4',
+ time:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',
+ clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2',
+ event:'M4 5v14M4 8h6l4 8 3-5h4',
+ drop:'M3 6h4l5 12 5-12h4',
+ chart:'M2 13h5l3-9 4 16 3-10 2 3h3',
+ input:'M4 6l8-4 8 4-8 4zM4 11l8 4 8-4M4 16l8 4 8-4',
+ caret:'M6 9l6 6 6-6',next:'M9 5l7 7-7 7',arrow:'M3 12h17m-5-5 5 5-5 5',check:'M4 12l5 5L20 6',
+ ratio:'M20 12a8 8 0 1 1-8-8v8zM15 2v7h7a8 8 0 0 0-7-7z',
+ diamond:'M12 3l9 9-9 9-9-9zM12 8l4 4-4 4-4-4z'
+})
+const all=s=>[...document.querySelectorAll(s)]
+// Replay of 67 generation calls. Timestamps in microseconds. No prompt text.
+const real=[
+  {"at":1797224776150495,"input":4285,"hit":512,"write":null},
+  {"at":1797224791171664,"input":6737,"hit":4224,"write":null},
+  {"at":1797224814614761,"input":10186,"hit":6656,"write":null},
+  {"at":1797224817309002,"input":11180,"hit":10112,"write":null},
+  {"at":1797224826765882,"input":13138,"hit":11136,"write":null},
+  {"at":1797224832669950,"input":14681,"hit":13056,"write":null},
+  {"at":1797224845642236,"input":6805,"hit":1792,"write":null,"fold":true},
+  {"at":1797224850963670,"input":8239,"hit":6784,"write":null},
+  {"at":1797224855680681,"input":9646,"hit":8192,"write":null},
+  {"at":1797224860672979,"input":11046,"hit":9600,"write":null},
+  {"at":1797224865420504,"input":12430,"hit":11008,"write":null},
+  {"at":1797224875620953,"input":14585,"hit":12416,"write":null},
+  {"at":1797224886291961,"input":7605,"hit":4480,"write":null,"fold":true},
+  {"at":1797224895130672,"input":9539,"hit":7552,"write":null},
+  {"at":1797224914702701,"input":12591,"hit":9472,"write":null},
+  {"at":1797224920848138,"input":14118,"hit":12544,"write":null},
+  {"at":1797224927265869,"input":15684,"hit":14080,"write":null},
+  {"at":1797224940044955,"input":8682,"hit":5248,"write":null,"fold":true},
+  {"at":1797224948822664,"input":10448,"hit":8576,"write":null},
+  {"at":1797224954294712,"input":11888,"hit":10368,"write":null},
+  {"at":1797224959263021,"input":13306,"hit":11776,"write":null},
+  {"at":1797224964205184,"input":14674,"hit":13184,"write":null},
+  {"at":1797224979962311,"input":9591,"hit":6272,"write":null,"fold":true},
+  {"at":1797224985480901,"input":11001,"hit":9472,"write":null},
+  {"at":1797224990554880,"input":12431,"hit":10880,"write":null},
+  {"at":1797224996535877,"input":13918,"hit":12416,"write":null},
+  {"at":1797225003286220,"input":15495,"hit":13824,"write":null},
+  {"at":1797225050470050,"input":9160,"hit":3584,"write":null,"fold":true},
+  {"at":1797225056252093,"input":10556,"hit":9088,"write":null},
+  {"at":1797225061116464,"input":11927,"hit":10496,"write":null},
+  {"at":1797225070473383,"input":13855,"hit":11904,"write":null},
+  {"at":1797225075666612,"input":15245,"hit":13824,"write":null},
+  {"at":1797225150945391,"input":8661,"hit":3584,"write":null,"fold":true},
+  {"at":1797225156674514,"input":10124,"hit":8576,"write":null},
+  {"at":1797225162649016,"input":11599,"hit":10112,"write":null},
+  {"at":1797225167728270,"input":13000,"hit":11520,"write":null},
+  {"at":1797225175844660,"input":14787,"hit":12928,"write":null},
+  {"at":1797225194313415,"input":10710,"hit":6400,"write":null,"fold":true},
+  {"at":1797225206859180,"input":13140,"hit":10624,"write":null},
+  {"at":1797225217047673,"input":15364,"hit":13056,"write":null},
+  {"at":1797225276212318,"input":9028,"hit":3584,"write":null,"fold":true},
+  {"at":1797225282306740,"input":10546,"hit":8960,"write":null},
+  {"at":1797225289601545,"input":12230,"hit":10496,"write":null},
+  {"at":1797225296068275,"input":13794,"hit":12160,"write":null},
+  {"at":1797225305023199,"input":15737,"hit":13696,"write":null},
+  {"at":1797225323520449,"input":10713,"hit":6656,"write":null,"fold":true},
+  {"at":1797225334307463,"input":12605,"hit":10624,"write":null},
+  {"at":1797225340597068,"input":14097,"hit":12544,"write":null},
+  {"at":1797225345987790,"input":15523,"hit":14080,"write":null},
+  {"at":1797225416242697,"input":9254,"hit":3584,"write":null,"fold":true},
+  {"at":1797225422407943,"input":10755,"hit":9216,"write":null},
+  {"at":1797225428191139,"input":12210,"hit":10752,"write":null},
+  {"at":1797225436483969,"input":14070,"hit":12160,"write":null},
+  {"at":1797225441945440,"input":15517,"hit":13952,"write":null},
+  {"at":1797225528459990,"input":9598,"hit":3584,"write":null,"fold":true},
+  {"at":1797225534408821,"input":11027,"hit":9472,"write":null},
+  {"at":1797225540247923,"input":12491,"hit":11008,"write":null},
+  {"at":1797225545893730,"input":13936,"hit":12416,"write":null},
+  {"at":1797225552252666,"input":15481,"hit":13824,"write":null},
+  {"at":1797225680901614,"input":10033,"hit":3584,"write":null,"fold":true},
+  {"at":1797225686169538,"input":11066,"hit":9984,"write":null},
+  {"at":1797225693601401,"input":21022,"hit":11008,"write":null},
+  {"at":1797225706155851,"input":22483,"hit":20992,"write":null},
+  {"at":1797225711688766,"input":24452,"hit":22400,"write":null},
+  {"at":1797225719070656,"input":25928,"hit":24448,"write":null},
+  {"at":1797225721356366,"input":27836,"hit":25856,"write":null},
+  {"at":1797225723791232,"input":30565,"hit":27776,"write":null}
+]
+const demo=[
+[4500,0,3800],[6200,3800,1250],[6800,5050,1000],[8100,6050,1540],[9020,7590,1100],[9600,8690,810],[10200,9500,480],[11010,9980,640],[11400,10620,610],[12400,11230,900],[13020,12130,540],[14350,12670,1100],[15600,13770,1410],[17000,15180,1600],[8300,640,6900,"Model changed"],[9050,7540,1230],[9820,8770,660],[11640,9430,1560],[12770,10990,960],[13480,11950,1250],[15500,13200,1790],[16630,14990,1240],[17950,16230,1420],[18560,17650,570],[19000,0,17800,"Cache expired"],[19900,17800,1500],[20800,19300,870],[21500,20170,770],[22800,20940,1240],[24100,22180,1560],[25200,23740,1290],[25990,25030,550],[26920,25580,1010],[13500,3200,8400,"After compaction"],[14800,11600,2490],[15250,14090,1100],[16600,15190,1190],[17590,16380,770],[19360,17150,1790],[20600,18940,780]
+]
+const labels=['All replies','Last 24 replies','Last 12 replies','Last 5 replies'],windows=[0,24,12,5]
+const f=n=>n.toLocaleString('en-US'),pct=n=>(n*100).toFixed(1)+'%',clock=t=>new Date(t/1000+8*36e5).toISOString().slice(11,19)
+const color=k=>'var(--'+k+')',dot=k=>'<i class="dot '+k+'"></i>'
+const names={read:'Cache hit',miss:'Not cached',write:'Cache write'}
+const item=k=>'<span class="keyItem">'+dot(k)+names[k]+'</span>'
+const heading=(i,s)=>'<h2>'+icon(i)+s+'</h2>'
+const clamp=(n,a,b)=>Math.min(b,Math.max(n,a))
+const buttons=(id,opts,sel)=>'<div class="segment">'+opts.map((s,i)=>`<button data-${id}="${i}" class="${sel===i?'on':''}" aria-pressed="${i===sel}">${s}</button>`).join('')+'</div>'
+const body=$('main')
+const layouts=['A','B','C'], orders=['above','below','compare']
+let stack='',version='B',windowId=0,mode=0,summary={},points=[],misses=[],keys=[],pinned=null,showAll=false,showMiss=true,closed=false,chosenMiss=0,hovered=null,example='real',notes=false
+const sum=k=>points.reduce((a,p)=>a+p[k],0)
+function calculate(){
+ const sample=example==='sample'
+ const values=sample?demo.map(([input,hit,write,reason],i)=>({at:real[0].at+(i*17+(i>=24?1800:0))*1e6,input,hit,write,reason})):real
+ const records=values.map((o,i)=>{
+   const p=values[i-1],available=i?Math.min(o.input,p.hit+(p.write||0)):0
+   return {index:i+1,at:o.at,input:o.input,read:o.hit,miss:o.input-o.hit-(o.write||0),write:o.write,
+      rate:o.hit/o.input,isMiss:available>0&&o.hit<available/2,reason:o.reason||(o.fold?'After compaction':'Cause unknown')}
+ })
+ points=example==='empty'?[]:records.slice(-windows[windowId])
+ for(const p of points){p.before=records[p.index-2];p.next=records[p.index]}
+ misses=points.filter(p=>p.isMiss).reverse()
+ keys=sample?['read','miss','write']:['read','miss']
+ names.miss=sample?'Cache miss':'Not cached'
+ const input=sum('input'),read=sum('read'),write=sample?sum('write'):null
+ summary={input,read,write,miss:sum('miss'),rate:input?read/input:0}
+ if(!misses[chosenMiss])chosenMiss=0
+}
+function navigation(){
+ document.documentElement.classList.toggle('clean',new URLSearchParams(location.search).has('clean'))
+ const tabs=stack?`<b>Not cached</b> ${buttons('ver',['Above','Below','Compare'],orders.indexOf(stack))}`:
+   `<b>Cache</b> ${buttons('ver',layouts,layouts.indexOf(version))}`
+ $('nav').innerHTML=`${tabs}<div class="spacer"></div>
+ <select aria-label="Example" id="example"><option value="real">Dec 14 · Replay</option><option value="sample">Example · TTL &amp; pricing</option><option value="empty">No data</option></select>`
+ $('#example').value=example
+ $('#example').onchange=e=>{example=e.target.value;windowId=0;reset();render()}
+ document.documentElement.style.setProperty('--nav',$('nav').offsetHeight+'px')
+}
+function header(){
+ $('header').hidden=closed
+ $('header').innerHTML=`${icon('cache','brand')}<h1>Cache</h1><span class="muted cut">${example==='sample'?'Sample session':'DeepSeek V4.1 Flash'}</span><div class="spacer"></div>
+ <button id="info" aria-label="How it’s measured" aria-expanded="${notes}" title="How it’s measured">${icon('info')}</button>
+ <button class="badge" id="theme" aria-label="Switch theme">${icon(document.documentElement.classList.contains('dark')?'sun':'moon')}</button><button id="collapse" aria-label="Collapse to card">${icon('collapse')}</button>`
+ $('.session div').textContent=example==='sample'?'Example chat':example==='empty'?'New conversation':'Long talk'
+ $('.session small').textContent=example==='real'?'Dec 14':''
+}
+function controls(){
+ const range=`<div class="range"><button class="inline" id="range" aria-expanded="false">${icon('clock')}${windowId?labels[windowId]:'All '+points.length+' replies'}${icon('caret','caret')}</button>
+ <div class="menu" hidden>${labels.map((l,i)=>`<button class="inline ${i===windowId?'on':''}" data-range="${i}">${icon('check','s')}${l}</button>`).join('')}</div></div>`
+ const missBtn=`<button class="key" id="mark" aria-pressed="${showMiss}" title="Show missed reuse on the chart"><i class="ring"></i>${misses.length} ${misses.length===1?'miss':'misses'}</button>`
+ let left=version==='A'?buttons('mode',['Hit rate','Tokens'],mode):heading(version==='B'?'chart':'input',version==='B'?'Hit rate <strong>'+pct(summary.rate)+'</strong>':'Input breakdown')
+ if(stack==='compare')return `<div class="controls">${heading('input','Input tokens')}${range}</div>`
+ return `<div class="controls">${left}<div class="end">${version==='C'?'':missBtn}${range}</div></div>`
+}
+function donut(){
+ let off=0
+ const arcs=keys.map(k=>{
+   const v=summary[k]/summary.input*100,gap=Math.min(.78,v*.2)
+   const a=`<circle cx="60" cy="60" r="53" pathLength="100" stroke="${color(k)}" fill="none" stroke-width="9" stroke-dasharray="${v-gap} ${100-v+gap}" stroke-dashoffset="-${off+gap/2}"/>`
+   off+=v;return a
+ }).join('')
+ return `<div class="donut"><svg role="img" aria-label="Cache hit share ${pct(summary.rate)}" viewBox="0 0 120 120">${arcs}</svg><div><strong>${pct(summary.rate)}</strong><small>Hit rate</small></div></div>`
+}
+const symbolFor=p=>p.reason==='After compaction'?'fold':p.reason==='Model changed'?'diamond':'clock'
+function breakdown(){
+ return `<section><div class="sectionHead">${heading('input','Input tokens')}</div><div class="mix">${donut()}<div class="mixLegend">${keys.map(k=>item(k)+'<strong>'+f(summary[k])+'</strong>').join('')}<span class="total">Total</span><strong class="total">${f(summary.input)}</strong></div></div></section>`
+}
+function eventList(){
+ const head=heading('drop','Cache misses <span class="count">'+misses.length+'</span>')
+ const more=version!=='B'&&misses.length>4?`<button id="more" aria-expanded="${showAll}" class="inline smallBtn">${showAll?'Show less':'Show all'} ${icon('caret','caret')}</button>`:''
+ const list=misses.slice(0,showAll?misses.length:4).map((p,i)=>`<button data-ev="${i}"><span class="stamp">${clock(p.at)}</span><span class="label inline">${icon(symbolFor(p))}${p.reason}</span><span class="values">${pct(p.before.rate)}${icon('arrow')}<b>${pct(p.rate)}</b></span></button>`).join('')
+ return `<section><div class="sectionHead">${head}${more}</div>${misses.length?'<div class="eventList">'+list+'</div>':'<div class="empty">'+icon('check')+'No misses in this range</div>'}</section>`
+}
+function fact(i,label,value,c=''){return `<div class="fact ${c}"><span class="keyItem">${i?icon(i):''}${label}</span><strong>${value}</strong></div>`}
+function events(){
+ const p=misses[chosenMiss]
+ if(!p)return '<div class="empty">'+icon('check')+'No misses in this range</div>'
+ const counter=`<div class="pager inline"><button class="back" data-step="-1" aria-label="More recent miss" ${chosenMiss===0?'disabled':''}>${icon('next')}</button><span>${chosenMiss+1} / ${misses.length}</span><button data-step="1" aria-label="Earlier miss" ${chosenMiss+1===misses.length?'disabled':''}>${icon('next')}</button></div>`
+ const stage=(label,r,c)=>r?fact('',label,pct(r.rate),c):fact('',label,'—')
+ return `<div class="sectionHead">${heading('drop','Cache misses')}${counter}</div><div class="inspect">
+ ${fact(symbolFor(p),clock(p.at),p.reason,'primary')}${stage('Before',p.before)}${stage('At miss',p,'hitChange')}${stage('Next reply',p.next)}</div>`
+}
+function lifetime(){
+ if(example!=='sample')return ''
+ const saved=(summary.read*.9-summary.write*.25)/1e6
+ return `<div id="life"><span class="inline">${icon('time')}Expires in <b>18 min</b></span><span class="inline">${icon('history')}Last refresh <b>${clock(points.at(-1).at)}</b></span><span class="inline">${icon('cost')}Saved <b>$${saved.toFixed(3)}</b></span></div>`
+}
+function chart(kind){return `<div class="plot ${kind}" tabindex="0" aria-label="${kind==='rate'?'Hit rate':'Input tokens'} over ${points.length} replies"></div>`}
+function main(){
+ const headingV=`<div class="rTitle">${heading('input','Input tokens')}<div class="inline">${keys.map(item).join('')}</div></div>`
+ let charts='',block=''
+ if(stack==='compare'){
+   const name=summary.write==null?'Not cached':'Cache miss'
+   charts=`<div class="dual">${['above','below'].map(pos=>`<section><div class="rTitle"><h2>${name} ${pos}</h2></div><div class="plot volume ${pos}" tabindex="0" aria-label="${name} ${pos}"></div></section>`).join('')}</div><div class="compare-key"></div>`
+ }else if(version==='A'){
+   charts=mode===0?chart('rate'):headingV+chart('volume')
+   block=`<div class="bottom">${breakdown()}${eventList()}</div>`
+ }else if(version==='B'){
+   charts=chart('rate')+headingV+chart('volume')
+   block=`<div class="facts">${fact('input','Total input',f(summary.input))}${keys.map(k=>`<div class="fact">${item(k)}<strong>${f(summary[k])}</strong></div>`).join('')}
+   <button class="fact" id="toggleEvents" aria-expanded="${showAll}"><span class="keyItem">${icon('drop')}Cache misses ${icon('caret')}</span><strong>${misses.length}</strong></button></div>${showAll?'<div id="list">'+eventList()+'</div>':''}`
+ }else{
+   charts=`<div class="ringChart">${donut()}<div>${keys.map(k=>`<div class="dRow">${item(k)}<div class="track"><i style="width:${pct(summary[k]/summary.input)};background:${color(k)}"></i></div><small>${pct(summary[k]/summary.input)}</small><strong>${f(summary[k])}</strong></div>`).join('')}<div class="dRow"><span class="keyItem">Total input</span><div class="track" style="visibility:hidden"></div><small></small><strong>${f(summary.input)}</strong></div></div></div><div class="rTitle">${heading('chart','Hit rate')}<span class="keyItem"><i class="ring"></i>${misses.length} ${misses.length===1?'miss':'misses'}</span></div>${chart('rate')}`
+   block='<div id="inspect">'+events()+'</div>'
+ }
+ const note=example==='sample'?'Example only. Each million input tokens costs $1, a cache read $0.10 and a write $1.25. This snapshot assumes a 30-minute lifetime.':'December 14, 2026 · UTC+8. Only generation requests are included. Cache writes, prices and lifetime were not reported. The remainder includes any unreported writes.'
+ return `<div id="notes" ${notes?'':'hidden'}><p>${note}</p><p>The top edge is total input. The height of each colored band gives its token count.</p><p>Hit rate is the share of input tokens read from cache. A miss marks a reply that read less than half the previously cached tokens that fit its input. The event label shows what changed before it.</p></div>${controls()}<div class="chartwrap">${charts}<div hidden id="hint"></div></div>${block}${lifetime()}`
+}
+function curve(block){
+ const slopes=block.slice(1).map(([x,y],i)=>(y-block[i][1])/(x-block[i][0]))
+ const arms=block.map((_,i)=>{
+   const a=slopes[i-1],b=slopes[i]
+   if(i===0||i===slopes.length)return [1/3,(a??b??0)/3]
+   if(a*b<=0)return [.47,0]
+   return [1/3,2*a*b/(3*(a+b))]
+ })
+ let d='M'+block[0].join(' ')
+ for(let i=1;i<block.length;i++){
+   const [x,y]=block[i-1], [u,v]=block[i], step=u-x
+   const [a,b]=arms[i-1], [c,f]=arms[i]
+   d+=` C${x+a*step} ${y+b*step} ${u-c*step} ${v-f*step} ${u} ${v}`
+ }
+ return d
+}
+
+
+function draw(el){
+ const rate=el.classList.contains('rate'),hideX=rate&&version==='B'
+ const w=el.clientWidth,h=el.clientHeight,l=w<520?36:46,r=w-10,top=12,b=h-(hideX?6:29)
+ const n=points.length,step=(r-l)/(n-1),x=p=>l+step*(p.index-points[0].index)
+ const inc=Math.ceil(Math.max(...points.map(p=>p.input))/4000)*1000,max=rate?1:inc*4,y=v=>b-(b-top)*v/max
+ const coords=key=>points.map(p=>[x(p),y(key(p))])
+ let html='',grad=(name,c,alpha,end)=>`<linearGradient id="${name}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${color(c)}" stop-opacity="${alpha}"/><stop offset="1" stop-color="${color(c)}" stop-opacity="${end}"/></linearGradient>`
+ const txt=(xx,yy,str,anchor)=>`<text class="axis" x="${xx}" y="${yy}" text-anchor="${anchor}">${str}</text>`
+ for(let i=0;i<=4;i++){
+  const yy=y(i*max/4),s=rate?i*25+'%':i?i*inc/1000+'k':'0'
+  html+=txt(l-11,yy+3,s,'end')
+  if(i&&i<4)html+=`<path d="M${l} ${yy}H${r}" stroke="var(--line)" stroke-opacity=".41" stroke-dasharray="1 4"/>`
+ }
+ if(!hideX){
+   const stride=[1,2,4,5,10,15,20,25].find(k=>k*step>=(w<520?56:80))
+   points.forEach((p,i)=>{if(!i||i===n-1||(p.index%stride===0&&step*i>36&&step*(n-1-i)>36))html+=txt(x(p),h-3,p.index,'middle')})
+ }
+ const low=stack==='below'||el.classList.contains('below')
+ const lower=low?'miss':'read',upper=low?'read':'miss'
+ const layers=rate?[['read',p=>p.rate]]:[[upper,p=>p.input],...(summary.write!==null?[['write',p=>p[lower]+p.write]]:[]),[lower,p=>p[lower]]]
+ for(const [i,[k,fn]] of layers.entries()){
+   const d=curve(coords(fn)),name='fade'+k+(rate?'Rate':lower),ink=color(k)
+   const under=layers[i+1]?.[1]
+   const foot=under?curve(coords(under).reverse()).replace('M','L'):'V'+b+' H'+l
+   if(stack)html+=grad(name,k,rate?.16:(k==='read'?.32:.49),rate?.008:(k==='read'?.135:.18))
+   else html+=grad(name,k,rate?.16:(k==='read'?.31:.46),rate?.008:.045)
+   html+=`<path d="${d} ${foot} Z" fill="url(#${name})"/><path d="${d}" fill="none" stroke="${ink}" stroke-width="${rate?2.3:(stack&&i===0?1.55:1.85)}" stroke-linecap="round" stroke-linejoin="round"/>`
+ }
+ if(rate){
+   html+=`<path d="M${l} ${y(summary.rate)} H${r}" stroke="var(--sub)" opacity=".42" stroke-dasharray="4 5" stroke-width="1"/>`
+ }
+ const mainY=p=>y(rate?p.rate:p[lower])
+ if(showMiss&&(rate||version==='A'))for(const p of misses){
+   html+=`<circle cx="${x(p)}" cy="${mainY(p)}" r="${w<540?3.1:3.7}" stroke-width="2" fill="var(--paper)" stroke="var(--miss)"/>`
+ }
+ el.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${rate?'Hit rate':'Input tokens'}"><g>${html}</g><g class="cursor"></g></svg>`
+ el.mark=p=>{
+  const q=p||points.at(-1),xx=x(q),yy=mainY(q)
+  el.querySelector('.cursor').innerHTML=(p?`<path d="M${xx} ${top}V${b}" stroke="var(--quiet)" opacity=".65" stroke-dasharray="3 4"/>`:'')+`<circle cx="${xx}" cy="${yy}" r="${p?5.2:4.1}" fill="${color(rate?(p?.isMiss&&showMiss?'miss':'read'):lower)}" stroke="var(--paper)" stroke-width="1.8"/>`
+  if(stack&&!rate && p){
+   const halo=(v,fill)=>`<circle cx="${xx}" cy="${y(v)}" r="3.4" fill="${color(fill)}" stroke="var(--paper)" stroke-width="1.6"/>`
+   el.querySelector('.cursor').innerHTML+=halo(q.input,'ink')+(q.write?halo(q[lower]+q.write,'write'):'')
+  }
+  return xx
+ }
+ const pick=e=>points[clamp(Math.round((e.clientX-el.getBoundingClientRect().left-l)/step),0,n-1)]
+ el.onpointermove=e=>{if(e.pointerType!=='touch'&&!pinned)mark(pick(e),true)}
+ el.onpointerleave=()=>{if(!pinned)mark(null)}
+ el.onclick=e=>choose(pick(e))
+ el.onkeydown=e=>{
+  if(!['ArrowLeft','ArrowRight'].includes(e.key))return
+  e.preventDefault()
+  const i=points.indexOf(pinned||hovered||points.at(-1))
+  choose(points[clamp(i+(e.key==='ArrowLeft'?-1:1),0,n-1)],true)
+ }
+}
+function mark(p,hint=false){
+ hovered=p
+ const cursor=p||(version==='C'?misses[chosenMiss]:null)
+ let xx
+ for(const el of all('.plot'))xx=el.mark(cursor)
+ all('[data-ev]').forEach(btn=>btn.classList.toggle('active',misses[+btn.dataset.ev]===cursor))
+ if(stack==='compare'){
+   const q=p||points.at(-1)
+   $('.compare-key').innerHTML=`<span class="time-ref">${clock(q.at)}</span><span class="keyItem"><i class="dot totalDot"></i>Total input <strong>${f(q.input)}</strong></span>${keys.map(k=>`<span class="keyItem">${dot(k)}${names[k]} <strong>${f(q[k])}</strong></span>`).join('')}`
+   return
+ }
+ const tip=$('#hint')
+ tip.hidden=!hint||!p
+ if(tip.hidden)return
+ tip.innerHTML=`<small>${clock(p.at)}${p.isMiss?' · '+p.reason:''}</small><div class="pair">Hit rate <strong>${pct(p.rate)}</strong></div><div class="pair total"><span class="keyItem"><i class="dot totalDot"></i>Total input</span> <strong>${f(p.input)}</strong></div>${keys.map(k=>`<div class="pair">${item(k)}<strong>${f(p[k])}</strong></div>`).join('')}`
+ tip.style.top='14px';tip.style.left=Math.max(1,xx+tip.offsetWidth+16>$('.plot').clientWidth?xx-14-tip.offsetWidth:xx+14)+'px'
+}
+function choose(p,keep=false){
+ if(pinned===p&&!keep){pinned=null;mark(null);return}
+ if(p.isMiss&&version==='C'){
+   chosenMiss=misses.indexOf(p);$('#inspect').innerHTML=events()
+ }
+ pinned=p;mark(p,true)
+}
+function reset(){
+ chosenMiss=0;pinned=null;showAll=false;closed=false;showMiss=true;hovered=null
+}
+function render(){
+ calculate();header()
+ body.className=stack?version+' '+stack:version
+ if(closed){
+   const a=points.slice(-24)
+   const d=a.length?curve(a.map((p,i)=>[3+222*i/(a.length-1),56-51*p.rate])):''
+   body.innerHTML=`<button id="restore" class="card"><div class="pair"><b>Cache</b>${icon('expand')}</div>
+    <svg class="miniChart" viewBox="0 0 228 60"><path d="${d}" stroke="var(--read)" stroke-width="1.8" fill="none"/></svg><div class="pair"><strong>${a.length?pct(summary.rate):'—'}</strong><span class="muted">Hit rate</span></div></button>`
+   return
+ }
+ if(!points.length){body.innerHTML=`<div class="empty" id="screenEmpty">${icon('cache')}<h2>No cache data</h2><p>Waiting for the first cache reading.</p></div>`;return}
+ body.innerHTML=main()
+ all('.plot').forEach(draw)
+ mark(pinned,!!pinned)
+ all('[data-ev]').forEach(btn=>{
+   btn.onpointerenter=e=>{if(e.pointerType!=='touch'&&!pinned)mark(misses[+btn.dataset.ev])}
+   btn.onpointerleave=()=>{if(!pinned)mark(null)}
+ })
+}
+function theme(dark){document.documentElement.classList.toggle('dark',dark);header()}
+function swap(){
+ const hash=location.hash.slice(1)
+ stack=orders.includes(hash)?hash:''
+ version=stack?'B':layouts.includes(hash)?hash:'A'
+ $('#orderStyles').disabled=!stack
+ reset();navigation();render();$('.scroll').scrollTop=0
+}
+document.addEventListener('click',e=>{
+ const el=e.target.closest('button'),menu=$('.menu')
+ if(menu&&!e.target.closest('.range')){menu.hidden=true;$('#range').setAttribute('aria-expanded',false)}
+ if(!el){if(!e.target.closest('.plot')&&pinned){pinned=null;mark(null)}return}
+ const {ver,mode:m,range,ev,step}=el.dataset
+ if(ver!==undefined){location.hash=(stack?orders:layouts)[+ver];return}
+ if(m!==undefined){mode=+m;render();return}
+ if(range!==undefined){windowId=+range;reset();render();return}
+ if(ev!==undefined){choose(misses[+ev]);if(pinned&&$('.plot').getBoundingClientRect().top<0)$('.scroll').scrollTop=0;return}
+ if(step){chosenMiss=clamp(chosenMiss+Number(step),0,misses.length-1);pinned=null;$('#inspect').innerHTML=events();mark(null);return}
+ switch(el.id){
+  case 'range':menu.hidden=!menu.hidden;el.setAttribute('aria-expanded',!menu.hidden);break
+  case 'mark':showMiss=!showMiss;pinned=null;render();break
+  case 'info':if($('#notes')){notes=!notes;$('#notes').hidden=!notes;el.setAttribute('aria-expanded',notes);$('.scroll').scrollTop=0}break
+  case 'theme':theme(!document.documentElement.classList.contains('dark'));break
+  case 'collapse':case 'restore':closed=!closed;pinned=null;render();break
+  case 'toggleEvents':case 'more':showAll=!showAll;pinned=null;render();if(showAll&&version==='B')$('#list').scrollIntoView({block:'nearest'});break
+ }
+})
+onkeydown=e=>{
+ if(e.key!=='Escape')return
+ if($('.menu')&&!$('.menu').hidden){$('#range').click();return}
+ if(pinned){pinned=null;mark(null);return}
+ if($('#notes')&&notes){$('#info').click();return}
+ if(showAll){showAll=false;render();return}
+ closed=!closed;render()
+}
+onhashchange=swap
+onresize=()=>{document.documentElement.style.setProperty('--nav',$('nav').offsetHeight+'px');render()}
+theme(matchMedia('(prefers-color-scheme:dark)').matches)
+swap()
+</script></html>
