@@ -69,6 +69,14 @@ func TestGitVersions(t *testing.T) {
 	}
 	check(sub, path, "原文\n", "current", nil)
 	check(root, deleted, "gone", "", nil)
+	check(root, filepath.Join(root, ".git", "config"), "", "", errNoRevision)
+	if err := os.Symlink("workspace", filepath.Join(root, "alias")); err != nil {
+		t.Fatal(err)
+	}
+	check(root, filepath.Join(root, "alias", name), "", "", errNoRevision)
+	nested := filepath.Join(root, "nested")
+	git("init", "-q", "nested")
+	check(root, writeVersion(t, nested, "file", "from another repository"), "", "", errNoRevision)
 	check(root, filepath.Join(root, "missing"), "", "", errNoRevision)
 	check(sub, writeVersion(t, sub, "-file 1 with spaces", "new"), "", "new", nil)
 	check(root, writeVersion(t, root, ":(glob)*", "literal"), "", "literal", nil)

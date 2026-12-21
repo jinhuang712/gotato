@@ -95,4 +95,8 @@ func TestFileEditsRequireBothSidesOfRewrite(t *testing.T) {
 	check(call(t, "truncated", contract.ToolBash, contract.BashArgs{Command: "make"}),
 		map[string]string{contract.MetaChanged: `[{"path":"/w/a"}]`, contract.MetaChangedMore: "1"})
 	check(write("after-truncated", "seven"), file, unknown)
+	timedOut := call(t, "timeout", contract.ToolBash, contract.BashArgs{Command: "make"})
+	s.Apply(core.ReplyEnded{Header: q.stored(), Message: replyMsg("timeout-reply", "", "", timedOut)})
+	applyAll(s, toolRun(q, timedOut.ID, contract.ToolBash, models.ToolResultStatusFailed, "Timed out", map[string]string{contract.MetaChanged: `[{"path":"/w/f"}]`}))
+	check(write("after-timeout", "eight"), file, unknown)
 }

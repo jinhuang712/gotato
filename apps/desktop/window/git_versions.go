@@ -32,6 +32,9 @@ func gitVersions(ctx context.Context, root, path string) (before, after string, 
 		return "", "", errNoRevision
 	}
 	defer func() { _ = dir.Close() }()
+	if !sameRepository(dir, rel) {
+		return "", "", errNoRevision
+	}
 	blob, err := headBlob(ctx, root, rel)
 	if err != nil {
 		return "", "", err
@@ -43,11 +46,11 @@ func gitVersions(ctx context.Context, root, path string) (before, after string, 
 		}
 	}
 	after, err = workingText(dir, rel)
-	if errors.Is(err, os.ErrNotExist) && blob != "" {
-		return before, "", nil
-	}
 	if errors.Is(err, os.ErrNotExist) {
-		return "", "", errNoRevision
+		if blob == "" {
+			return "", "", errNoRevision
+		}
+		return before, "", nil
 	}
 	if err != nil {
 		return "", "", err
@@ -61,7 +64,30 @@ func reviewPath(root, path string) string {
 	if err != nil || !filepath.IsAbs(root) || !filepath.IsLocal(rel) || rel == "." {
 		return ""
 	}
+	for part := range strings.SplitSeq(filepath.ToSlash(rel), "/") {
+		// [SECURITY] never expose Git metadata as an untracked file.
+		if strings.EqualFold(part, ".git") {
+			return ""
+		}
+	}
 	return rel
+}
+
+// [DATA-LOSS] HEAD cannot identify files reached through links or another repository.
+func sameRepository(dir *os.Root, rel string) bool {
+	for parent := filepath.Dir(rel); parent != "."; parent = filepath.Dir(parent) {
+		info, err := dir.Lstat(parent)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil || !info.IsDir() {
+			return false
+		}
+		if _, err := dir.Lstat(filepath.Join(parent, ".git")); !errors.Is(err, os.ErrNotExist) {
+			return false
+		}
+	}
+	return true
 }
 
 func workingText(dir *os.Root, rel string) (string, error) {

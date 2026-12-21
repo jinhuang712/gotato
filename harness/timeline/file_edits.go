@@ -38,8 +38,15 @@ func (s *State) FileEdits(path string) []FileEdit {
 	}
 	var h fileHistory
 	for _, item := range s.past.items {
-		if c := item.Tool; c != nil && c.State == ToolOK {
+		c := item.Tool
+		if c == nil {
+			continue
+		}
+		if c.State == ToolOK {
 			h.record(c, path)
+		} else if c.ToolID == contract.ToolBash && c.State != ToolBlocked {
+			// [DATA-LOSS] an interrupted command can leave changes without reporting them.
+			h.before = nil
 		}
 	}
 	return h.edits
