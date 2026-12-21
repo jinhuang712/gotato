@@ -14,7 +14,6 @@ import (
 	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
-	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 const (
@@ -307,13 +306,25 @@ func (h *Harness) observe(event core.Event) {
 	}
 }
 
+// localDelete tracks active HTTP DELETE calls and their pending watcher
+// SessionDeleted events for one Session ID so EventsSkipped never drops
+// suppression for an in-flight delete.
+type localDelete struct {
+	active  int
+	pending int
+}
+
 // reconcileSkipped drops ephemeral watcher state and clears any running marker
 // whose Run admission already finished, so a skipped run_ended can never leave
 // a Session permanently wedged as running.
 func (h *Harness) reconcileSkipped() {
 	clear(h.titles)
 	h.mu.Lock()
-	clear(h.deletedLocal)
+	for id, d := range h.deletedLocal {
+		if d.active == 0 {
+			delete(h.deletedLocal, id)
+		}
+	}
 	for id := range h.running {
 		if _, admitted := h.admissions[id]; !admitted {
 			h.clearRun(id)
@@ -325,16 +336,40 @@ func (h *Harness) reconcileSkipped() {
 
 func (h *Harness) beginLocalDelete(id string) {
 	h.mu.Lock()
-	h.deletedLocal[id]++
+	d := h.deletedLocal[id]
+	d.active++
+	d.pending++
+	h.deletedLocal[id] = d
+	h.mu.Unlock()
+}
+
+func (h *Harness) finishLocalDelete(id string) {
+	h.mu.Lock()
+	d := h.deletedLocal[id]
+	if d.active > 0 {
+		d.active--
+	}
+	if d.active == 0 && d.pending == 0 {
+		delete(h.deletedLocal, id)
+	} else {
+		h.deletedLocal[id] = d
+	}
 	h.mu.Unlock()
 }
 
 func (h *Harness) cancelLocalDelete(id string) {
 	h.mu.Lock()
-	if n := h.deletedLocal[id]; n <= 1 {
+	d := h.deletedLocal[id]
+	if d.active > 0 {
+		d.active--
+	}
+	if d.pending > 0 {
+		d.pending--
+	}
+	if d.active == 0 && d.pending == 0 {
 		delete(h.deletedLocal, id)
 	} else {
-		h.deletedLocal[id] = n - 1
+		h.deletedLocal[id] = d
 	}
 	h.mu.Unlock()
 }
@@ -366,11 +401,12 @@ func (h *Harness) onSessionDeleted(id string, deletedAt time.Time) {
 func (h *Harness) deletionAlreadyHandledOrSuperseded(id string, deletedAt time.Time) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if n := h.deletedLocal[id]; n > 0 {
-		if n == 1 {
+	if d := h.deletedLocal[id]; d.pending > 0 {
+		d.pending--
+		if d.active == 0 && d.pending == 0 {
 			delete(h.deletedLocal, id)
 		} else {
-			h.deletedLocal[id] = n - 1
+			h.deletedLocal[id] = d
 		}
 		return true
 	}
@@ -405,78 +441,4 @@ func (h *Harness) noteStop(ended core.RunEnded) {
 		// [LIMITATION] a letter the runtime refuses is lost while this Daemon lives; one its end cut off is written by the next Daemon (noteLostStop).
 		_ = h.office.Send(h.ctx, letter)
 	})
-}
-
-// seeTitle reads a reply or a Tool Result of the watch for a title the Agent
-// reported, and reports it.
-func (h *Harness) seeTitle(id string, message models.Message) {
-	if h.titles == nil {
-		h.titles = map[string]titleCalls{}
-	}
-	if h.titles[id] == nil {
-		h.titles[id] = titleCalls{}
-	}
-	if title, ok := h.titles[id].see(message); ok {
-		h.report(id, title)
-	}
-}
-
-// titleCalls holds, by call, the titles the update_session calls of one
-// Session name, until each call's result says whether the tool accepted it.
-type titleCalls map[models.ToolCallID]string
-
-// see reads one Message of the Session, a reply or a Tool Result, in order,
-// and returns the title of an update_session call once its result says the
-// tool accepted it.
-func (c titleCalls) see(message models.Message) (string, bool) {
-	for _, call := range message.ToolCalls {
-		if call.ToolID != contract.ToolUpdateSession {
-			continue
-		}
-		var update contract.SessionUpdate
-		if json.Unmarshal(call.Arguments, &update) == nil && update.Title != "" {
-			c[call.ID] = update.Title
-		}
-	}
-	result := message.ToolResult
-	if result == nil {
-		return "", false
-	}
-	title, ok := c[result.CallID]
-	delete(c, result.CallID)
-	// [CONTRACT] a title is taken only once update_session accepted the report.
-	return title, ok && result.Status == models.ToolResultStatusOK
-}
-
-// titleBehind returns the last title the Agent reported in the Messages of a
-// Record, when the Record stores another and the person gave none.
-func titleBehind(rec *record.Record) (string, bool) {
-	if by, _ := rec.Get(contract.SessionTitleBy); by == contract.TitleByPerson {
-		return "", false
-	}
-	calls, last := titleCalls{}, ""
-	for _, message := range rec.Messages() {
-		if title, ok := calls.see(message); ok {
-			last = title
-		}
-	}
-	stored, _ := rec.Get(contract.SessionTitle)
-	return last, last != "" && last != stored
-}
-
-// report shows and schedules a write of the Agent's title, unless the person
-// gave the title.
-func (h *Harness) report(id, title string) {
-	h.mu.Lock()
-	f, ok := h.sessions[id]
-	ok = ok && !f.byPerson
-	if ok {
-		f.reported = title
-	}
-	h.mu.Unlock()
-	if ok {
-		h.hub.send(contract.NoticeSessions)
-		// [LIVENESS] the watch keeps reading while the title waits for the Writer.
-		h.letters.Go(func() { h.storeTitle(id) })
-	}
 }

@@ -72,9 +72,12 @@ func (h *Harness) runningHere() []contract.RunningSession {
 // When busy with an already-launched admission, it returns a channel closed
 // when that admission changes state or releases.
 func (h *Harness) reserve(id string) (wait <-chan struct{}, err error) {
+	if h.runner.Draining() {
+		return nil, host.ErrDraining
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.draining || h.runner.Draining() {
+	if h.draining {
 		return nil, host.ErrDraining
 	}
 	if admit, ok := h.admissions[id]; ok {
@@ -138,18 +141,20 @@ func (h *Harness) clearAdmission(id string) {
 	if wasRunning {
 		h.clearRun(id)
 	}
-	h.clearAdmissionLocked(id)
+	cleared := h.clearAdmissionLocked(id)
 	h.mu.Unlock()
-	if wasRunning {
+	if cleared || wasRunning {
 		h.hub.send(contract.NoticeSessions)
 	}
 }
 
-func (h *Harness) clearAdmissionLocked(id string) {
+func (h *Harness) clearAdmissionLocked(id string) bool {
 	if admit, ok := h.admissions[id]; ok {
 		close(admit.changed)
 		delete(h.admissions, id)
+		return true
 	}
+	return false
 }
 
 // unreserve gives back a reservation that no launch took over.
@@ -241,55 +246,24 @@ func (l *runLease) take() (func(), bool) {
 	return l.release, true
 }
 
-// runAdmitter enforces queue-only Send guards, delegates to an optional caller
-// Admitter, and transfers a launch's pins to the Runner's admission lifetime.
-type runAdmitter struct {
-	inner host.Admitter
-}
+// runAdmitter enforces queue-only Send guards and transfers a launch's pins
+// (including any Config.Admitter release) to the Runner's admission lifetime.
+type runAdmitter struct{}
 
 var _ host.Admitter = runAdmitter{}
 
-// Validate forwards validation to the configured inner Admitter when supported.
-func (a runAdmitter) Validate() error {
-	if v, ok := a.inner.(interface{ Validate() error }); ok {
-		return v.Validate()
-	}
-	return nil
-}
-
-// Admit checks queue-only guards, consults inner, and takes the launch lease
-// under the Runner's table lock using only the context and an atomic operation.
-func (a runAdmitter) Admit(ctx context.Context, admission host.Admission, load host.Load) (func(), error) {
+// Admit checks queue-only guards and takes the launch lease under the Runner's
+// table lock using only the context and an atomic operation.
+func (runAdmitter) Admit(ctx context.Context, _ host.Admission, _ host.Load) (func(), error) {
 	if _, ok := ctx.Value(queueOnlyKey{}).(bool); ok {
 		return nil, errQueueMissed
 	}
-	var innerRelease func()
-	if a.inner != nil {
-		rel, err := a.inner.Admit(ctx, admission, load)
-		if err != nil {
-			return nil, err
-		}
-		innerRelease = rel
-	}
-	var leaseRelease func()
 	if lease, ok := ctx.Value(runLeaseKey{}).(*runLease); ok {
-		leaseRelease, _ = lease.take()
-	}
-	return combineReleases(leaseRelease, innerRelease), nil
-}
-
-func combineReleases(a, b func()) func() {
-	switch {
-	case a == nil:
-		return b
-	case b == nil:
-		return a
-	default:
-		return func() {
-			a()
-			b()
+		if release, ok := lease.take(); ok {
+			return release, nil
 		}
 	}
+	return nil, nil
 }
 
 // message answers POST RouteMessages.

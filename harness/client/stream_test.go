@@ -395,7 +395,11 @@ func TestFramesCloseConcurrentAndSizeCapAndContentType(t *testing.T) {
 	}
 
 	// Oversized line fails with errFrameTooLarge.
-	huge := &frameReader{r: bufio.NewReader(strings.NewReader("data: " + strings.Repeat("a", maxSSEFrameBytes+10) + "\n\n"))}
+	const testFrameLimit = 128
+	huge := &frameReader{
+		r:        bufio.NewReader(strings.NewReader("data: " + strings.Repeat("a", testFrameLimit+10) + "\n\n")),
+		maxBytes: testFrameLimit,
+	}
 	if _, err := huge.next(); !errors.Is(err, errFrameTooLarge) {
 		t.Fatalf("oversized frame err = %v, want errFrameTooLarge", err)
 	}

@@ -251,6 +251,8 @@ func (r *Registry) ContextBuilder() core.ContextBuilder {
 		}
 		if snap := r.Held(snapshot.SessionID); snap != nil {
 			built.SystemInstructions, built.System = snap.Instruction, nil
+		} else if built.SystemInstructions == "" && len(built.System) == 0 && len(snapshot.Messages) > 0 {
+			built.SystemInstructions = r.baseInstruction()
 		}
 		return built, nil
 	})

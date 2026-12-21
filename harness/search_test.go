@@ -183,6 +183,8 @@ func TestTheSentenceOfAMatch(t *testing.T) {
 		{"a file name", "I edited login.ts and the refund works now. Next is the test.", "refund", "I edited login.ts and the refund works now."},
 		{"markdown", "Done:\n- **The refund** is in `May.pdf`\n- Two more", "refund", "The refund is in May.pdf"},
 		{"lines", "First line\n\n## Refund status\nok", "refund", "Refund status"},
+		{"punctuation token", "check foo?bar in logs", "foo?bar", "check foo?bar in logs"},
+		{"chinese cross sentence", "你好。世界再见", "你好。世界", "你好。世界再见"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

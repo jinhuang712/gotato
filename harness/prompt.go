@@ -61,17 +61,9 @@ func (h *Harness) startRunWith(ctx context.Context, id string, p contract.Prompt
 		hold()
 		return err
 	}
-	pinned, err := h.pin(id, run.facts.workspace)
+	release, err := h.prepareRunResources(ctx, id, run, tools, hold)
 	if err != nil {
-		hold()
-		h.unreserve(id)
 		return err
-	}
-	clearMCP := h.setMCPPin(id, tools)
-	release := func() {
-		clearMCP()
-		pinned()
-		hold()
 	}
 	versions, err := h.noteBefore(ctx, id, run, tools.versions)
 	if err != nil {
@@ -86,6 +78,32 @@ func (h *Harness) startRunWith(ctx context.Context, id string, p contract.Prompt
 	}
 	h.admitted(id, run.model, run.effort, update)
 	return nil
+}
+
+// prepareRunResources runs caller admission control with the request context
+// before workspace pinning or Record mutations (such as goBack), returning the
+// combined release callback on success or cleaning up on refusal.
+func (h *Harness) prepareRunResources(ctx context.Context, id string, run plannedRun, tools mcpTools, hold func()) (func(), error) {
+	admitRelease, err := h.admit.admit(ctx, h.runner, id, run.agent)
+	if err != nil {
+		hold()
+		h.unreserve(id)
+		return nil, err
+	}
+	pinned, err := h.pin(id, run.facts.workspace)
+	if err != nil {
+		admitRelease()
+		hold()
+		h.unreserve(id)
+		return nil, err
+	}
+	clearMCP := h.setMCPPin(id, tools)
+	return func() {
+		clearMCP()
+		pinned()
+		hold()
+		admitRelease()
+	}, nil
 }
 
 func (h *Harness) runUpdate(id string, run plannedRun, versions string) map[string]string {

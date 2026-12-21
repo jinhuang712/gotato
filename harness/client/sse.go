@@ -14,8 +14,9 @@ import (
 )
 
 const (
-	// maxSSEFrameBytes caps one incoming SSE frame to protect client memory.
-	maxSSEFrameBytes = 16 << 20
+	// maxSSEFrameBytes caps one incoming SSE frame to protect client memory
+	// while accommodating large valid events such as SessionRewound transcripts.
+	maxSSEFrameBytes = 64 << 20
 	// eventStreamType is the MIME type required on SSE stream responses.
 	eventStreamType = "text/event-stream"
 )
@@ -32,14 +33,23 @@ type frame struct {
 
 // frameReader reads server-sent events with a per-frame size cap.
 type frameReader struct {
-	r *bufio.Reader
+	r        *bufio.Reader
+	maxBytes int
+}
+
+func (f *frameReader) limit() int {
+	if f.maxBytes > 0 {
+		return f.maxBytes
+	}
+	return maxSSEFrameBytes
 }
 
 // next returns the next frame with an event or data, skipping comments and
 // empty frames. It returns io.EOF when the body ends.
 func (f *frameReader) next() (frame, error) {
 	var b frameBuilder
-	remaining := maxSSEFrameBytes
+	capBytes := f.limit()
+	remaining := capBytes
 	for {
 		line, n, err := f.line(remaining)
 		if err != nil {
@@ -51,7 +61,7 @@ func (f *frameReader) next() (frame, error) {
 		} else if b.started() {
 			return b.frame(), nil
 		} else {
-			remaining = maxSSEFrameBytes
+			remaining = capBytes
 		}
 	}
 }

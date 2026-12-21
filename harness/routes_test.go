@@ -255,3 +255,29 @@ func TestStrictDecodeRetryAfterCachedHandlerAndHubCoalescing(t *testing.T) {
 		t.Fatalf("drained notices = %v (alive=%v), want [sessions tasks]", kinds, alive)
 	}
 }
+
+// isSessionDelete distinguishes whole-Session DELETE from sub-resource DELETE,
+// and GET RouteSession returns full LastRun/LastReply parity with listSessions.
+func TestSessionDeleteMatchAndGetSessionLastReply(t *testing.T) {
+	if !isSessionDelete(httptest.NewRequest(http.MethodDelete, "/v1/sessions/s1", nil)) {
+		t.Error("isSessionDelete rejected DELETE /v1/sessions/s1")
+	}
+	if isSessionDelete(httptest.NewRequest(http.MethodDelete, "/daemon/v1/sessions/s1/messages/m1", nil)) {
+		t.Error("isSessionDelete matched message withdrawal DELETE")
+	}
+	if isSessionDelete(httptest.NewRequest(http.MethodGet, "/v1/sessions/s1", nil)) {
+		t.Error("isSessionDelete matched GET")
+	}
+
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("final reply text")), nil)
+	s := r.create(t.TempDir())
+	r.completes(s.ID, contract.Prompt{Text: "hello"}, 1)
+
+	var got contract.SessionInfo
+	if code := r.do(http.MethodGet, path(contract.RouteSession, s.ID), nil, &got); code != http.StatusOK {
+		t.Fatalf("GET session = %d, want 200", code)
+	}
+	if got.Last == nil || got.Last.Reply != "final reply text" || got.Last.Status != string(core.RunStatusCompleted) {
+		t.Fatalf("GET session Last = %+v, want completed reply %q", got.Last, "final reply text")
+	}
+}

@@ -2,6 +2,7 @@ package harness
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -342,4 +343,78 @@ func (h *Harness) resetFacts(id string, f facts) facts {
 	delete(h.closed, id)
 	h.sessions[id] = &f
 	return f
+}
+
+// seeTitle reads a reply or a Tool Result of the watch for a title the Agent
+// reported, and reports it.
+func (h *Harness) seeTitle(id string, message models.Message) {
+	if h.titles == nil {
+		h.titles = map[string]titleCalls{}
+	}
+	if h.titles[id] == nil {
+		h.titles[id] = titleCalls{}
+	}
+	if title, ok := h.titles[id].see(message); ok {
+		h.report(id, title)
+	}
+}
+
+// titleCalls holds, by call, the titles the update_session calls of one
+// Session name, until each call's result says whether the tool accepted it.
+type titleCalls map[models.ToolCallID]string
+
+// see reads one Message of the Session, a reply or a Tool Result, in order,
+// and returns the title of an update_session call once its result says the
+// tool accepted it.
+func (c titleCalls) see(message models.Message) (string, bool) {
+	for _, call := range message.ToolCalls {
+		if call.ToolID != contract.ToolUpdateSession {
+			continue
+		}
+		var update contract.SessionUpdate
+		if json.Unmarshal(call.Arguments, &update) == nil && update.Title != "" {
+			c[call.ID] = update.Title
+		}
+	}
+	result := message.ToolResult
+	if result == nil {
+		return "", false
+	}
+	title, ok := c[result.CallID]
+	delete(c, result.CallID)
+	// [CONTRACT] a title is taken only once update_session accepted the report.
+	return title, ok && result.Status == models.ToolResultStatusOK
+}
+
+// titleBehind returns the last title the Agent reported in the Messages of a
+// Record, when the Record stores another and the person gave none.
+func titleBehind(rec *record.Record) (string, bool) {
+	if by, _ := rec.Get(contract.SessionTitleBy); by == contract.TitleByPerson {
+		return "", false
+	}
+	calls, last := titleCalls{}, ""
+	for _, message := range rec.Messages() {
+		if title, ok := calls.see(message); ok {
+			last = title
+		}
+	}
+	stored, _ := rec.Get(contract.SessionTitle)
+	return last, last != "" && last != stored
+}
+
+// report shows and schedules a write of the Agent's title, unless the person
+// gave the title.
+func (h *Harness) report(id, title string) {
+	h.mu.Lock()
+	f, ok := h.sessions[id]
+	ok = ok && !f.byPerson
+	if ok {
+		f.reported = title
+	}
+	h.mu.Unlock()
+	if ok {
+		h.hub.send(contract.NoticeSessions)
+		// [LIVENESS] the watch keeps reading while the title waits for the Writer.
+		h.letters.Go(func() { h.storeTitle(id) })
+	}
 }

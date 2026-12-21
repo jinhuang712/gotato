@@ -263,3 +263,19 @@ func TestCustomAdmitterRejectsRuns(t *testing.T) {
 		t.Fatalf("s2 prompt after release = %d %s, want 202", status, code)
 	}
 }
+
+// Model IDs containing "@" split cleanly on the last separator, and efforts
+// containing "@" are rejected so profile names remain unambiguous.
+func TestParseProfileWithAtInModelID(t *testing.T) {
+	model, effort := parseProfile(profileName("vertex/claude@20250514", "high"))
+	if model != "vertex/claude@20250514" || effort != "high" {
+		t.Fatalf("parseProfile = (%q, %q), want (vertex/claude@20250514, high)", model, effort)
+	}
+	model, effort = parseProfile(profileName("vertex/claude@20250514", ""))
+	if model != "vertex/claude@20250514" || effort != "" {
+		t.Fatalf("parseProfile empty effort = (%q, %q)", model, effort)
+	}
+	if _, _, ok, _ := (factoryModels{}).Choose("vertex/claude@20250514", "bad@effort"); ok {
+		t.Fatal("factoryModels.Choose accepted effort containing @")
+	}
+}

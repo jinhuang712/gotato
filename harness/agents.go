@@ -35,9 +35,10 @@ var errNoKey = models.ErrorOf(models.ErrorCode(contract.CodeNoKey), "harness: no
 // profileName names the profile of a model and an effort.
 func profileName(model, effort string) string { return model + profileSeparator + effort }
 
-// parseProfile reads the model and the effort of a profile name.
+// parseProfile reads the model and the effort of a profile name. Splitting on
+// the last separator allows model IDs containing "@" (such as Vertex AI IDs).
 func parseProfile(name string) (model, effort string) {
-	model, effort, _ = strings.Cut(name, profileSeparator)
+	model, effort, _ = strings.CutLast(name, profileSeparator)
 	return model, effort
 }
 

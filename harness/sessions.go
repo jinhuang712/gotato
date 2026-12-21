@@ -186,27 +186,14 @@ func (h *Harness) getSession(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	info := docInfo(doc)
-	f := h.viewFacts(id, factsOf(doc.Metadata, len(doc.Runs), doc.CreatedAt))
+	rec, err := record.FromDocument(doc)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	info := rec.Info()
+	f := h.viewFacts(id, factsOf(info.Metadata, info.Runs, info.CreatedAt))
 	writeJSON(w, http.StatusOK, h.sessionInfo(r.Context(), info, f, nil))
-}
-
-func docInfo(doc record.Document) record.Info {
-	info := record.Info{
-		ID:        doc.ID,
-		ParentID:  doc.ParentID,
-		CreatedAt: doc.CreatedAt,
-		UpdatedAt: doc.UpdatedAt,
-		Messages:  len(doc.Messages),
-		Runs:      len(doc.Runs),
-		Usage:     doc.Usage,
-		Metadata:  doc.Metadata,
-	}
-	if n := len(doc.Runs); n > 0 && !doc.Runs[n-1].EndedAt.IsZero() {
-		last := doc.Runs[n-1]
-		info.LastRun = &last
-	}
-	return info
 }
 
 // infoOf is the list entry of a Session.

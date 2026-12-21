@@ -185,4 +185,22 @@ func TestRegistryForgetDropsEmptyAndBoundsCaches(t *testing.T) {
 	if reg.Held("s1") != nil {
 		t.Fatal("Held still returned snapshot after Forget")
 	}
+	// ContextBuilder still supplies BaseInstruction for existing messages after
+	// last-snapshot eviction, without overriding custom instructions.
+	reg2 := New(Config{BaseInstruction: "custom-base"})
+	built, err := reg2.ContextBuilder().Build(t.Context(), core.ContextSnapshot{
+		SessionID: "evicted",
+		Messages:  []models.Message{models.UserMessage("hi")},
+	})
+	if err != nil || built.SystemInstructions != "custom-base" {
+		t.Fatalf("after eviction SystemInstructions = %q (%v), want custom-base", built.SystemInstructions, err)
+	}
+	custom, err := reg2.ContextBuilder().Build(t.Context(), core.ContextSnapshot{
+		SessionID:          "evicted",
+		SystemInstructions: "keep-me",
+		Messages:           []models.Message{models.UserMessage("hi")},
+	})
+	if err != nil || custom.SystemInstructions != "keep-me" {
+		t.Fatalf("custom SystemInstructions = %q (%v), want keep-me", custom.SystemInstructions, err)
+	}
 }

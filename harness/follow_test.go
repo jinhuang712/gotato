@@ -325,4 +325,18 @@ func TestEventsSkippedReconcilesStuckRunning(t *testing.T) {
 	if r.h.isRunning(s.ID) {
 		t.Fatal("session stayed running after EventsSkipped reconciliation")
 	}
+
+	// EventsSkipped clears finished local-delete tokens while preserving active
+	// in-flight DELETE suppression.
+	r.h.beginLocalDelete("s-active")
+	r.h.beginLocalDelete("s-done")
+	r.h.finishLocalDelete("s-done")
+	r.h.observe(core.EventsSkipped{Skipped: 1})
+	if !r.h.deletionAlreadyHandledOrSuperseded("s-active", time.Now()) {
+		t.Fatal("EventsSkipped dropped active in-flight local delete suppression")
+	}
+	r.h.finishLocalDelete("s-active")
+	if r.h.deletionAlreadyHandledOrSuperseded("s-done", time.Now()) {
+		t.Fatal("EventsSkipped retained completed local delete token")
+	}
 }

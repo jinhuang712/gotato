@@ -30,8 +30,9 @@ const (
 	eventStream = "text/event-stream"
 	// sseWriteTimeout bounds flushing one SSE frame to a downstream client.
 	sseWriteTimeout = 30 * time.Second
-	// maxSSEFrameBytes caps one forwarded SSE frame to protect memory.
-	maxSSEFrameBytes = 16 << 20
+	// maxSSEFrameBytes caps one forwarded SSE frame to protect memory while
+	// accommodating large valid events such as SessionRewound transcripts.
+	maxSSEFrameBytes = 64 << 20
 	// maxRetainedFrameBytes releases oversized SSE frame buffers after flushing.
 	maxRetainedFrameBytes = 64 << 10
 )

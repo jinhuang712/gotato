@@ -223,6 +223,10 @@ func bestSentence(text string, words []string) string {
 		start = nextSentenceStart(text, end)
 	}
 	if bestWords == 0 {
+		lower := strings.ToLower(text)
+		if n, idx := sentenceMatch(lower, words); n > 0 {
+			return cutSentence(text, matchAt(text, lower, idx))
+		}
 		return ""
 	}
 	return cutSentence(bestSent, matchAt(bestSent, bestLower, bestIdx))

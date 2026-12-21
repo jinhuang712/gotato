@@ -2,6 +2,7 @@ package harness
 
 import (
 	"context"
+	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
@@ -69,6 +70,9 @@ func (factoryModels) Provider(string) (contract.ProviderModels, bool) {
 }
 
 func (factoryModels) Choose(id, effort string) (string, string, bool, bool) {
+	if strings.Contains(effort, profileSeparator) {
+		return id, "", false, true
+	}
 	return id, effort, true, true
 }
 

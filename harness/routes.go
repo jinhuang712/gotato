@@ -71,7 +71,7 @@ func (h *Harness) buildHandler() http.Handler {
 	mux.HandleFunc("POST "+contract.RouteCheckMCPServer, h.checkMCPServer)
 	mux.HandleFunc("GET "+contract.RouteSessions, h.listSessions)
 	mux.HandleFunc("POST "+contract.RouteSessions, h.createSession)
-	mux.Handle("GET "+contract.RouteSession, h.whereItRuns(http.HandlerFunc(h.getSession)))
+	mux.HandleFunc("GET "+contract.RouteSession, h.getSession)
 	mux.HandleFunc("GET "+contract.RouteSearch, h.search)
 	mux.Handle("POST "+contract.RoutePrompt, h.whereItRuns(http.HandlerFunc(h.prompt)))
 	mux.Handle("POST "+contract.RouteMessages, h.whereItRuns(http.HandlerFunc(h.message)))
@@ -114,6 +114,7 @@ func (h *Harness) deleting(next http.Handler) http.Handler {
 		deleted := rec.status >= http.StatusOK && rec.status < http.StatusMultipleChoices
 		if deleted {
 			h.cleanupDeletedLocal(id)
+			h.finishLocalDelete(id)
 		} else {
 			h.cancelLocalDelete(id)
 		}

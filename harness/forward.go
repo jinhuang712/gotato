@@ -133,7 +133,7 @@ func (h *Harness) forwardRemoteHTTP(w http.ResponseWriter, r *http.Request, addr
 		if resp != nil {
 			defer func() { _ = resp.Body.Close() }()
 			relayResponse(w, resp)
-			if r.Method == http.MethodDelete && resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusMultipleChoices {
+			if isSessionDelete(r) && resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusMultipleChoices {
 				h.forget(r.PathValue("id"))
 			}
 			if r.Method != http.MethodGet {
@@ -148,6 +148,16 @@ func (h *Harness) forwardRemoteHTTP(w http.ResponseWriter, r *http.Request, addr
 		return true
 	}
 	return false
+}
+
+// isSessionDelete reports whether r deletes a Session itself (and not a
+// sub-resource such as withdrawing a queued message).
+func isSessionDelete(r *http.Request) bool {
+	if r.Method != http.MethodDelete {
+		return false
+	}
+	rest, ok := strings.CutPrefix(r.URL.Path, sessionsPrefix)
+	return ok && rest != "" && !strings.Contains(rest, "/")
 }
 
 // isRemoteMutation reports whether r mutates a Session and must not fall back

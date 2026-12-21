@@ -154,6 +154,7 @@ type Harness struct {
 	runner      *host.Runner
 	// office hands the harness's notices to the Runner.
 	office           *postoffice.Office
+	admit            *admitGate
 	api              http.Handler
 	handlerOnce      sync.Once
 	handler          http.Handler
@@ -208,7 +209,7 @@ type Harness struct {
 	// watch or request cleanup adds one, and Close waits once it is over.
 	letters        sync.WaitGroup
 	sessionLife    keyedLocker
-	deletedLocal   map[string]int
+	deletedLocal   map[string]localDelete
 	fileSweeper    coalescer
 	scratchSweeper coalescer
 
@@ -273,6 +274,7 @@ func newHarness(cfg Config) (*Harness, error) {
 		cfg:          cfg,
 		models:       cfg.Models,
 		attachments:  cfg.Attachments,
+		admit:        newAdmitGate(cfg.Admitter),
 		started:      time.Now(),
 		profiles:     profile.NewRegistry(nil),
 		sessions:     map[string]*facts{},
@@ -284,12 +286,15 @@ func newHarness(cfg Config) (*Harness, error) {
 		signIns:      map[string]contract.SignIn{},
 		signInSeq:    map[string]int{},
 		signInDone:   map[string]int{},
-		deletedLocal: map[string]int{},
+		deletedLocal: map[string]localDelete{},
 		settled:      map[string]bool{},
 		waiting:      map[string]bool{},
 		watched:      make(chan struct{}),
 		shutdown:     make(chan struct{}),
 		peers:        peers{streams: map[*openStream]struct{}{}},
+	}
+	if err := h.admit.validate(); err != nil {
+		return nil, err
 	}
 	if h.attachments == nil {
 		h.attachments = localAttachmentStore{dir: cfg.FilesDir, describe: cfg.DescribeFile}
@@ -337,7 +342,7 @@ func (h *Harness) startRunner(agent string) error {
 		Heartbeat:    h.cfg.Heartbeat,
 		DrainTimeout: h.cfg.DrainTimeout,
 		StreamPoll:   h.cfg.StreamPoll,
-		Admitter:     runAdmitter{inner: h.cfg.Admitter},
+		Admitter:     runAdmitter{},
 	})
 	if err != nil {
 		return fmt.Errorf("harness: start the runner: %w", err)
@@ -503,6 +508,7 @@ func (h *Harness) waitRuns(ctx context.Context) error {
 // isDraining reports whether Drain was called.
 func (h *Harness) isDraining() bool {
 	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.draining || h.runner.Draining()
+	draining := h.draining
+	h.mu.Unlock()
+	return draining || h.runner.Draining()
 }
