@@ -37,6 +37,13 @@ func (h *Harness) Handler() http.Handler {
 func (h *Harness) buildHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { writeError(w, errNoRoute) })
+	h.mountRuntimeRoutes(mux)
+	h.mountConfigRoutes(mux)
+	h.mountSessionRoutes(mux)
+	return mux
+}
+
+func (h *Harness) mountRuntimeRoutes(mux *http.ServeMux) {
 	runtime := h.recovering(h.api)
 	runtimeWithProfile := h.recovering(h.withSessionProfile(h.api))
 	mux.Handle("GET "+contract.RuntimeRouteHealth, runtime)
@@ -46,6 +53,9 @@ func (h *Harness) buildHandler() http.Handler {
 	mux.Handle("POST "+contract.RuntimeRouteCompact, h.whereItRuns(runtimeWithProfile))
 	mux.Handle("GET "+contract.RuntimeRouteContext, h.whereItRuns(runtimeWithProfile))
 	mux.Handle("GET "+contract.RuntimeRouteStream, h.following(runtime))
+}
+
+func (h *Harness) mountConfigRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+contract.RouteStatus, h.status)
 	mux.HandleFunc("GET "+contract.RouteEvents, h.events)
 	mux.HandleFunc("GET "+contract.RouteCatalog, h.answerCatalog)
@@ -69,6 +79,9 @@ func (h *Harness) buildHandler() http.Handler {
 	mux.HandleFunc("POST "+contract.RouteMCPServer, h.changeMCPServer)
 	mux.HandleFunc("DELETE "+contract.RouteMCPServer, h.removeMCPServer)
 	mux.HandleFunc("POST "+contract.RouteCheckMCPServer, h.checkMCPServer)
+}
+
+func (h *Harness) mountSessionRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+contract.RouteSessions, h.listSessions)
 	mux.HandleFunc("POST "+contract.RouteSessions, h.createSession)
 	mux.HandleFunc("GET "+contract.RouteSession, h.getSession)
@@ -83,7 +96,6 @@ func (h *Harness) buildHandler() http.Handler {
 	mux.HandleFunc("GET "+contract.RouteSchedules, h.listSchedulesRoute)
 	mux.HandleFunc("DELETE "+contract.RouteSchedule, h.deleteScheduleRoute)
 	mux.HandleFunc("POST "+contract.RouteShutdown, h.shutdownRequested)
-	return mux
 }
 
 // withSessionProfile ensures the Session's stored model/effort profile is
