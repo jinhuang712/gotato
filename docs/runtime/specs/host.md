@@ -88,6 +88,8 @@ Who may claim a Session depends on whether its last Writer is still using it.
 
 A live holder is waited for, even a draining one, because taking its Session would fence a Run that is about to be saved. A dead holder costs one expiry. What the dead Writer only had in memory, a queued message or the Step in flight, is gone, and its caller sends it again.
 
+A caller that only wants to finish a dead Writer's open Run without starting a new one calls `Runner.Settle`. When no Run is open it writes nothing to the Record or to Liveness and returns `false`; when another live Instance holds the Session it returns `not_writer` with that Instance's address; otherwise it claims, interrupts the open Run, and releases the Claim in one conditional write without loading an AgentProfile or keeping a warm copy.
+
 <a id="runtime-spec-host-a-warm-session-is-a"></a>
 ## A Warm Session is a cache
 
@@ -169,4 +171,4 @@ A write of the Writer has a bound of its own, so a Run's last write outlives a c
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [The store is the only truth](../DESIGNS.md#the-store-is-the-only-truth), [Stay inside the boundary](../DESIGNS.md#stay-inside-the-boundary), [No instance is special](../DESIGNS.md#no-instance-is-special) and [A Session has one writer at a time](../DESIGNS.md#a-session-has-one-writer-at-a-time), *Many instances*, and decisions *The store is the truth, and memory is a cache*, *One writer per Session, by a claim with an epoch*, *No Session is bound to an instance, and many instances behave like one*, *Correctness is Gotato's, routing is the infrastructure's*, *Instances coordinate through the store's conditional writes, with one liveness row each*, *A warm copy is a cache with a head check, not a lock*, *When the hash missed, the answer names the writer* and *The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API*.
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.2.1 -->
