@@ -25,14 +25,37 @@ import (
 
 // Config is what a Harness is built from.
 type Config struct {
-	// DataDir holds the Sessions, in <DataDir>/sessions. Empty keeps them in
-	// memory.
+	// Store keeps the Sessions' Records and the Instances' Liveness rows.
+	// When Store.Records is set, Harness uses Store directly instead of
+	// opening a FileStore or MemoryStore from DataDir; Store.Liveness may be
+	// a separate adapter, or nil when Store.Records also implements
+	// store.Liveness.
+	Store store.Store
+	// DataDir holds the Sessions, in <DataDir>/sessions, when Store.Records
+	// is nil. Empty keeps them in memory.
 	DataDir string
 	// GlobalDir is the person's configuration directory, reported in Status.
-	// Empty refuses the routes that change the person's files.
 	GlobalDir string
 	// Version is the Daemon's version, reported in Status.
 	Version string
+	// Address is the HTTP endpoint other Instances use to reach this Harness
+	// (such as "http://10.0.0.7:8080"), advertised in Liveness.
+	Address string
+	// Bounds guards this Instance's in-memory Sessions and busy policy.
+	// When Queue is empty, host.QueuePolicyWait is used.
+	Bounds host.Bounds
+	// Warm sets how long idle Sessions stay in memory and whether they
+	// compact while idle. Zero uses the runtime's default.
+	Warm host.WarmPolicy
+	// Heartbeat configures how this Instance renews its Liveness row.
+	// Zero uses the runtime's default.
+	Heartbeat host.Heartbeat
+	// DrainTimeout bounds how long Drain waits for Runs in flight.
+	// Zero uses the runtime's default.
+	DrainTimeout time.Duration
+	// StreamPoll sets how often an idle Session stream polls the Store for
+	// Events written by another Instance. Zero uses the runtime's default.
+	StreamPoll time.Duration
 	// Models are the models a Run can use and the person's choices of them.
 	// Nil is none, and then NewModel builds every model.
 	Models Models
@@ -105,7 +128,7 @@ type Harness struct {
 	cfg      Config
 	models   Models
 	started  time.Time
-	records  store.Records
+	store    store.Store
 	profiles *profile.Registry
 	runner   *host.Runner
 	// office hands the harness's notices to the Runner.
@@ -241,14 +264,23 @@ func (h *Harness) startBackground() {
 // Run that names none, and builds what is given the Runner: the Office that
 // hands it the harness's notices, and the routes of the runtime's HTTP API.
 func (h *Harness) startRunner(agent string) error {
+	bounds := h.cfg.Bounds
+	if bounds.Queue == "" {
+		// A Prompt sent as the last Run releases its Session waits for it.
+		bounds.Queue = host.QueuePolicyWait
+	}
 	runner, err := host.New(host.Config{
-		Store:        store.Store{Records: h.records, Liveness: h.records.(store.Liveness)},
+		Store:        h.store,
 		Profiles:     h.profiles,
 		DefaultAgent: agent,
 		Instance:     h.instanceName(),
+		Address:      h.cfg.Address,
+		Bounds:       bounds,
+		Warm:         h.cfg.Warm,
+		Heartbeat:    h.cfg.Heartbeat,
+		DrainTimeout: h.cfg.DrainTimeout,
+		StreamPoll:   h.cfg.StreamPoll,
 		Admitter:     runAdmitter{},
-		// A Prompt sent as the last Run releases its Session waits for it.
-		Bounds: host.Bounds{Queue: host.QueuePolicyWait},
 	})
 	if err != nil {
 		return fmt.Errorf("harness: start the runner: %w", err)
@@ -261,15 +293,27 @@ func (h *Harness) startRunner(agent string) error {
 
 // openStore opens the store of the Sessions.
 func (h *Harness) openStore() error {
+	if h.cfg.Store.Records != nil {
+		liveness := h.cfg.Store.Liveness
+		if liveness == nil {
+			liveness, _ = h.cfg.Store.Records.(store.Liveness)
+		}
+		if liveness == nil {
+			return errors.New("harness: Store.Liveness is nil")
+		}
+		h.store = store.Store{Records: h.cfg.Store.Records, Liveness: liveness}
+		return nil
+	}
 	if h.cfg.DataDir == "" {
-		h.records = store.NewMemoryStore()
+		mem := store.NewMemoryStore()
+		h.store = store.Store{Records: mem, Liveness: mem}
 		return nil
 	}
 	files, err := store.NewFileStore(filepath.Join(h.cfg.DataDir, "sessions"))
 	if err != nil {
 		return fmt.Errorf("harness: open the store: %w", err)
 	}
-	h.records = files
+	h.store = store.Store{Records: files, Liveness: files}
 	return nil
 }
 

@@ -31,6 +31,7 @@ func (h *Harness) Handler() http.Handler {
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { writeError(w, errNoRoute) })
 	runtime := h.recovering(h.api)
 	mux.Handle("GET "+contract.RuntimeRouteHealth, runtime)
+	mux.Handle("GET "+contract.RuntimeRouteReady, runtime)
 	mux.Handle("DELETE "+contract.RuntimeRouteSession, h.whereItRuns(runtime))
 	mux.Handle("POST "+contract.RuntimeRouteAbort, h.whereItRuns(runtime))
 	mux.Handle("POST "+contract.RuntimeRouteCompact, h.whereItRuns(runtime))

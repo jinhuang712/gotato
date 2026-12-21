@@ -89,6 +89,8 @@ const (
 const (
 	// RuntimeRouteHealth answers GET with {"ok": true} while the Daemon runs.
 	RuntimeRouteHealth = "/healthz"
+	// RuntimeRouteReady answers GET with 200 when ready and 503 while draining.
+	RuntimeRouteReady = "/readyz"
 	// RuntimeRouteSession answers DELETE by deleting the Session {id} and its
 	// Record.
 	RuntimeRouteSession = "/v1/sessions/{id}"

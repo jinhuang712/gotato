@@ -145,6 +145,7 @@ func TestOnlyTheRoutesAClientCallsReachTheRuntime(t *testing.T) {
 		{http.MethodPost, contract.RuntimeRouteCompact},
 		{http.MethodPost, contract.RuntimeRouteAbort},
 		{http.MethodGet, contract.RuntimeRouteHealth},
+		{http.MethodGet, contract.RuntimeRouteReady},
 	} {
 		if code := r.do(tc.method, path(tc.route, id), nil, nil); code == http.StatusNotFound && !r.noSuchSession(tc.method, path(tc.route, id)) {
 			t.Errorf("%s %s answered 404 as an unserved route", tc.method, tc.route)
@@ -166,7 +167,6 @@ func TestOnlyTheRoutesAClientCallsReachTheRuntime(t *testing.T) {
 	}
 
 	for _, tc := range []struct{ method, route string }{
-		{http.MethodGet, "/readyz"},
 		{http.MethodGet, "/v1/agents"},
 		{http.MethodGet, "/v1/tasks"},
 		{http.MethodPost, "/v1/sessions"},

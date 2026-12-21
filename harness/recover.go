@@ -105,7 +105,7 @@ func (h *Harness) settleLater(id string) {
 // error, when the holder of a Session in use still counts as alive.
 func (h *Harness) settleNow(ctx context.Context, id string) (bool, error) {
 	// [WORKAROUND] the runtime ends a Run its writer left running only when another writer takes the Session over, and a Client shows what is stored; the detour goes when the Runner has a call that does it.
-	rec, err := store.Open(ctx, h.records, id)
+	rec, err := store.Open(ctx, h.store.Records, id)
 	if err != nil {
 		return false, fmt.Errorf("harness: read session %s to settle it: %w", id, err)
 	}
@@ -154,7 +154,7 @@ func (h *Harness) retitled(id, title string) {
 // reread reads the facts of a Session from the store again before a Run:
 // another Daemon may have run it since, on another model or under other rules.
 func (h *Harness) reread(ctx context.Context, id string) (facts, error) {
-	rec, err := store.Open(ctx, h.records, id)
+	rec, err := store.Open(ctx, h.store.Records, id)
 	if err != nil {
 		return facts{}, fmt.Errorf("harness: read session %s: %w", id, err)
 	}
@@ -208,7 +208,7 @@ func (h *Harness) holderAlive(ctx context.Context, holder record.Claim) (bool, e
 	if holder.Instance == "" {
 		return false, nil
 	}
-	state, err := h.records.(store.Liveness).Instance(ctx, holder.Instance)
+	state, err := h.store.Liveness.Instance(ctx, holder.Instance)
 	if err != nil {
 		return false, fmt.Errorf("harness: ask whether %s is alive: %w", holder.Instance, err)
 	}
@@ -221,7 +221,7 @@ func (h *Harness) holderAlive(ctx context.Context, holder record.Claim) (bool, e
 func (h *Harness) takeOver(ctx context.Context, id string, change func(*record.Record)) error {
 	// [DATA-LOSS] a Client that goes away does not cut the settling write short.
 	ctx = context.WithoutCancel(ctx)
-	writer, err := store.OpenWriter(ctx, h.records, id, h.instanceName()+recoverSuffix)
+	writer, err := store.OpenWriter(ctx, h.store.Records, id, h.instanceName()+recoverSuffix)
 	if err != nil {
 		return fmt.Errorf("harness: open session %s to settle it: %w", id, err)
 	}

@@ -21,6 +21,12 @@ func (c *Client) Healthy(ctx context.Context) bool {
 	return c.call(ctx, http.MethodGet, contract.RuntimeRouteHealth, nil, &out) == nil && out.OK
 }
 
+// Ready reports whether the Daemon is ready to admit new work.
+func (c *Client) Ready(ctx context.Context) bool {
+	var out health
+	return c.call(ctx, http.MethodGet, contract.RuntimeRouteReady, nil, &out) == nil && out.OK
+}
+
 // Abort stops the Run of the Session.
 func (c *Client) Abort(ctx context.Context, session string) error {
 	return c.call(ctx, http.MethodPost, pathOf(contract.RuntimeRouteAbort, session), nil, nil)
