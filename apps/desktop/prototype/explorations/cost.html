@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gotato · Cost</title>
+<link rel="stylesheet" href="../assets/cost.css">
+<style id="combined-style">
+main{margin-top:14px}
+section{margin-bottom:26px}
+.split{grid-template-columns:1.08fr 1fr;gap:50px}
+.pieWrap{gap:24px}
+.legendRow{height:40px}
+.legendRow small{display:block;font-size:11px;line-height:1.3}
+#trend{margin-bottom:25px}
+#trend .subhead{margin-bottom:9px}
+.keyline{position:absolute;pointer-events:none;right:3px}
+.keyline .chartKey{background:var(--paper);padding-left:8px}
+.graph .tip{max-width:224px;padding:12px 14px;line-height:1.55}
+.graph .tip .pair{margin:6px 0}.graph .tip .legendRow{height:20px;font-size:11px;color:var(--sub)}
+.graph .tip .cut{font-size:13px;margin-bottom:10px}
+#trend .peak{gap:5px}
+@media(max-width:1100px){.split{gap:30px}.pieWrap{gap:16px}}
+@media(max-width:760px){.split{grid-template-columns:1fr;gap:0}.legendRow{height:38px}.pieWrap{gap:22px}}
+@media(max-width:560px){
+  main{margin-top:9px}
+  .subhead{margin-bottom:6px}.split section{margin-bottom:18px}
+  .legendRow{font-size:12px;height:36px}.legendRow small{font-size:10px}
+  #trend{margin-bottom:18px}#trend .peak{font-size:11px;gap:3px}
+  #trend .peak b{margin-left:1px}
+  .keyline{right:0}.keyline .chartKey{font-size:10px;gap:8px}
+  .keyline .flex{gap:4px}.keyline .swatch{width:6px;height:6px;border-radius:2px}
+  .graph .tip{max-width:171px;min-width:0;padding:9px 11px}
+  .graph .tip .cut{font-size:12px}.graph .tip .legendRow{height:18px}
+  nav b{display:inline}
+}
+@media(max-width:395px){#trend .peak .peakName{display:none}.keyline .chartKey{display:none}.legendRow{font-size:11.5px}}
+
+.scroll{overflow-anchor:none}
+#trend,.ledgerHead{position:sticky;background:var(--paper)}
+#trend{top:calc(-1 * var(--cut));z-index:3;margin-bottom:16px}
+#trend:after{content:"";position:absolute;top:100%;left:0;right:0;height:10px;background:var(--paper)}
+.ledgerHead{top:var(--keep);z-index:2;padding:6px 0 4px}
+.ledger .linked>summary,.ledger details[open]>summary{background:color-mix(in srgb,var(--blue) 14%,var(--paper))}
+.ledger .linked .charge,.ledger .linked .rowname svg,.ledger .linked>summary small,.ledger details[open] .charge{color:var(--blueText)}
+.ledger .linked .charge{font-weight:600}
+.ledger details[open] .detail{margin-top:4px}
+.ledger summary{scroll-margin-top:calc(var(--keep) + 76px)}
+[data-col]{transition:opacity .09s ease}
+@media(max-height:490px){#trend{position:relative;top:0}.ledgerHead{top:0}.ledger summary{scroll-margin-top:72px}}
+
+.ledger:has(details[open]) details:not([open])>summary:hover{background:none}
+.ledger .linked>summary>.rowname span{font-weight:500}
+.ledger details[open] .detail>p{display:none}
+@media(max-width:560px){.ledger details[open] .detail>p{display:block}}
+</style>
+<nav>
+  <b>Gotato · Cost</b>
+  <div class="segment" id="choices"><button data-view="A">A · Trend</button><button data-view="B">B · Spikes</button><button data-view="C">C · Split</button></div>
+  <div class="spacer"></div>
+  <select id="state" aria-label="Example"><option value="normal">Session</option><option value="missing">No rates</option><option value="empty">Empty</option></select>
+  <button id="theme" aria-label="Switch theme"></button>
+</nav>
+<div class="desktop">
+  <aside></aside>
+  <article>
+    <header></header>
+    <div class="scroll"><main></main></div>
+  </article>
+</div>
+<script>
+// Shared fixture for the Cost page and its three design studies.
+const $=s=>document.querySelector(s)
+const paths={
+  cost:'M14.4 8.3c-.4-1-1.5-1.4-2.6-1.4-3.1 0-3.9 3.5.2 4.6s3.5 5 .1 5c-1.4 0-2.5-.5-2.9-1.6M12 5.2v1.5m0 10v1.7M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
+  collapse:'M3 21l7-7m-7 0h7v7M21 3l-7 7m0-7v7h7',expand:'M3 21l7-7m-7 0v7h7M21 3l-7 7m7 0V3h-7',
+  new:'M12 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M17 3l4 4-10 10-5 1 1-5z',
+  search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6',filter:'M4 6h16M7 12h10m-7 6h4',
+  folder:'M3 7V5h7l2 3h9v11H3z',right:'M9 5l7 7-7 7',sort:'M4 5h11m-11 6h8M4 17h5m10-11v14m-4-4 4 4 4-4',
+  settings:'M10 3h4l.6 2.3 2.2.9 2.1-1.1 2 3.5-1.8 1.6v2.4l1.8 1.6-2 3.5-2.1-1.1-2.2.9L14 21h-4l-.6-2.5-2.2-.9-2.1 1.1-2-3.5 1.8-1.6v-2.4L3.1 8.6l2-3.5 2.1 1.1 2.2-.9zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  moon:'M20.7 14.4A9 9 0 0 1 9.6 3.3c-2.1 6.1 4.7 13.1 11.1 11.1Z',
+  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+  file:'M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h4',
+  command:'M4 6l6 6-6 6m8 0h8',web:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18',
+  edit:'M15 5l4 4M4 20l4-1L21 6l-4-4L4 15z',prompt:'M4 5h16v12H9l-5 4zM8 9h8m-8 4h5',
+  history:'M3 5v6h6m-5 0a8.5 8.5 0 1 1 1 6M12 8v5l3 2',output:'M3 6h18M3 12h14M3 18h9',
+  tools:'M14 4a5 5 0 0 0-5.4 6L3 16a3 3 0 0 0 4.3 4.1L13 14a5 5 0 0 0 7-6l-4 3-4-4z',
+  setup:'M5 3h14v18H5zM9 7h6m-6 5h6m-6 5h3',refresh:'M3 10a9 9 0 0 1 16-4l2 3m0-5v5h-5M21 14a9 9 0 0 1-16 4l-2-3m0 5v-5h5',
+  info:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 11v5m0-9v.4',
+  down:'M4 7l6 6 4-4 6 7m0-6v6h-6',up:'M4 17l6-6 4 4 6-7m0 6V8h-6',
+  mcp:'M8 3v6m8-6v6m-12 0h16q0 9-8 9T4 9m8 9v4'
+}
+function icon(key,klass=''){return `<svg aria-hidden="true" class="icon ${klass}" viewBox="0 0 24 24"><path d="${paths[key]}"/></svg>`}
+const sessionTitle='Keep drafts between chats'
+$('aside').innerHTML=`<div class="sideLink">${icon('new')}New conversation<span class="spacer"></span>${icon('filter')}</div>
+<div class="sideLink">${icon('search')} Search</div><div class="flex folder">${icon('folder','s')}gotato</div>
+<div class="session active"><div>${sessionTitle}</div><small>now</small><small class="running">Working</small></div>
+<div class="session"><div>Review MCP settings</div><small>12m</small></div>
+<div class="session"><div>Reconnect the session</div><small>2h</small></div>
+<div class="session"><div>Split the chat window</div><small>3h</small></div>
+<div class="spacer"></div><div class="sideLink">${icon('settings')} Settings</div>`
+
+// Synthetic session. Amounts are calculated from the same tokens for every view.
+// Columns are time, request trigger, label, cache read, ordinary input, cache write, output.
+const data=[
+ ['09:12','prompt','Keep the draft when switching conversations',0,1200,9800,514],
+ ['09:13','file','Read · window/draft.go',9800,1530,320,254],
+ ['09:14','file','Read · window/conversation.go',10120,3620,1820,622],
+ ['09:15','file','Read · window/composer.go',11940,5700,3810,1080],
+ ['09:16','command','rg -n "restoreDraft" apps/desktop',15750,1590,260,450],
+ ['09:17','edit','Edit · window/draft.go',16010,1870,1310,1842],
+ ['09:18','command','go test ./window -run TestDraft',17320,900,1480,300],
+ ['09:19','file','Read · window/standing_test.go',18800,1730,2660,932],
+ ['09:20','edit','Edit · window/draft_test.go',21460,820,510,1218],
+ ['09:21','command','go test -race ./window',21970,25040,4700,2630],
+ ['09:22','file','Read · window/session.go',32290,1330,1210,454],
+ ['09:23','edit','Edit · window/conversation.go',33500,2640,1530,1412],
+ ['09:24','command','go test -run TestDraftKeepsAttachment',35030,560,380,315],
+ ['09:25','prompt','Restore attachments together with the text',35410,1850,1610,1137],
+ ['09:26','mcp','GitHub · Review the draft persistence issue',37020,2850,3150,952],
+ ['09:27','web','Search · macOS text input restoration',40170,6310,2830,786],
+ ['09:28','file','Read · window/attached.go',43000,2460,3170,490],
+ ['09:29','edit','Edit · window/attached.go',46170,910,480,1230],
+ ['09:30','command','go test ./window -run TestAttachments',46650,1260,2240,585],
+ ['09:31','command','Run all desktop checks',48890,15890,3480,1840],
+ ['09:32','file','Read · window/composer_test.go',56240,1720,690,332],
+ ['09:33','edit','Edit · window/composer_test.go',56930,1240,2350,1380],
+ ['09:34','command','go test ./window -run TestRestoreDraft',59280,840,270,458],
+ ['09:35','prompt','Check that Escape keeps my draft',59550,310,170,906]
+]
+const sum=a=>a.reduce((x,y)=>x+y,0)
+const prices=['Cache hit','Cache miss','Cache write','Output']
+const colors=['var(--mint)','var(--amber)','var(--lilac)','var(--blue)']
+const rates=[.30,3,3.75,15] // sample USD per million
+const money=n=>'$'+n.toFixed(3), pct=(n,total)=>Math.round(n/total*100)+'%'
+const integer=n=>n.toLocaleString('en-US')
+let acc=0
+const rows=data.map(([time,symbol,name,...tokens],i)=>{
+  const parts=tokens.map((t,j)=>t*rates[j]/1e6), cost=sum(parts)
+  acc+=cost
+  return {time,icon:symbol,name,tokens,parts,cost,total:acc,i}
+})
+const total=acc, charges=rates.map((_,j)=>sum(rows.map(r=>r.parts[j])))
+const counts=rates.map((_,j)=>sum(rows.map(r=>r.tokens[j])))
+const input=sum(charges.slice(0,3))
+const saved=sum(counts.slice(0,3))*rates[1]/1e6-input
+const child=[['file','File reads',.48],['command','Commands',.33],['web','Web',.12],['mcp','MCP',.07]]
+const contents=[
+  ['tools','Tool results',input*.57],['output','Output',charges[3]],['history','History',input*.235],
+  ['setup','Instructions',input*.135],['prompt','User input',input*.06]
+].toSorted((a,b)=>b[2]-a[2])
+
+const linked = location.hash==='#linked'
+$('#choices').hidden=linked
+$('#combined-style').disabled=!linked
+const frequency=['Cumulative','Per request']
+const describe=(i,n)=>integer(n)+' tokens · '+['Read from cache','Uncached input, excluding writes','Written to cache','Generated output'][i]
+const swatch=i=>`<i class="swatch" style="--color:${colors[i]}"></i>`
+const keys=()=>`<div class="chartKey">${prices.map((p,i)=>`<span class="flex">${swatch(i)}${p}</span>`).join('')}</div>`
+const legend=(parts=charges)=>prices.map((p,i)=>`<div class="legendRow" title="${describe(i,counts[i])}"><i class="swatch" style="--color:${colors[i]}"></i><span>${p}${linked?`<small>${integer(counts[i])} tokens</small>`:""}</span><span class="pct">${pct(parts[i],sum(parts))}</span><span class="num">${money(parts[i])}</span></div>`).join('')
+function donut(){
+  let offset=0
+  return `<div class="pieWrap"><div class="pie"><svg viewBox="0 0 150 150" aria-label="Cost by pricing">
+    ${charges.map((v,i)=>{
+      const share=v/total*100
+      const part=`<circle cx="75" cy="75" r="64" fill="none" stroke="${colors[i]}" stroke-width="16" pathLength="100" stroke-dasharray="${share-.55} 100" stroke-dashoffset="${-offset}"><title>${prices[i]} · ${money(v)} · ${integer(counts[i])} tokens</title></circle>`
+      offset+=share;return part
+    }).join('')}</svg><div class="center"><span class="price">${money(total)}</span><small>Total cost</small></div>
+    </div><div class="legend">${legend()}</div></div>`
+}
+function strip(){
+  return `<div class="scaleBar">${charges.map((c,i)=>`<i style="flex:${c};--color:${colors[i]}" title="${prices[i]} · ${pct(c,total)}"></i>`).join('')}</div>`
+}
+function pricing(){
+  const grid=`<div class="bprice">${prices.map((p,i)=>`<div title="${describe(i,counts[i])}"><div class="flex">${swatch(i)}${p}<span class="pct">${pct(charges[i],total)}</span></div>
+   <div class="value">${money(charges[i])}</div><small>${integer(counts[i])} tokens</small></div>`).join('')}</div>`
+  return `<section><div class="subhead"><h2>By pricing</h2>${view!=='B'?savings():''}</div>${view==='B'?strip()+grid:donut()}</section>`
+}
+function savings(){return `<div class="saving" title="Compared with sending all input at the uncached rate">${icon('down')}${money(saved)} saved</div>`}
+function rank([sym,key,amount],sub=false){
+  const details=sym==='tools', tag=details?'summary':'div'
+  const line=`<${tag} class="rank ${sub?'nested':''} ${details?'hover':''}"><div class="flex">${icon(sym)}${key}${details?icon('right','more'):''}</div>
+    <div class="track"><i style="width:${100*amount/contents[0][2]}%;--color:var(--slate)"></i></div>
+    <span class="pct">${pct(amount,total)}</span><span class="num">${money(amount)}</span></${tag}>`
+  if(!details)return line
+  return `<details id="tool-results">${line}${child.map(([s,k,v])=>rank([s,k,v*amount],true)).join('')}</details>`
+}
+function breakdown(){
+  return `<div class="split">${pricing()}<section><div class="subhead"><h2>By content</h2>
+    <small tabindex="0" class="flex dataTip" data-hint="Input costs are estimated from the share of each type of content in the prompt.">Estimated ${icon('info','s')}</small></div>
+    ${contents.map(c=>rank(c)).join('')}</section></div>`
+}
+function requests(){
+  return `<section class="ledger"><div class="ledgerHead"><div class="request-head"><h2>Requests</h2><small>${rows.length}</small><div class="spacer"></div>
+    <button id="sort" class="tool" title="Change sort order">${icon('sort','s')}${byCost?'Highest cost':'Newest first'}</button></div>
+  <div class="line labels"><span>Time</span><span>Request</span><span class="num tokens">Input</span><span class="num tokens">Output</span><span class="num">Cost</span></div></div>
+  ${rows.toSorted((a,b)=>byCost?b.cost-a.cost:b.i-a.i).map(r=>`<details id="row${r.i}">
+    <summary class="line hover"><small>${r.time}</small><div class="rowname">${icon(r.icon)}<span class="cut" title="${r.name}">${r.name}</span></div>
+    <span class="num tokens">${integer(sum(r.tokens.slice(0,3)))}</span><span class="num tokens">${integer(r.tokens[3])}</span><span class="num charge">${money(r.cost)}</span>${icon('right','more s')}</summary>
+    <div class="detail"><small>Request #${r.i+1} · ${r.time}</small><p>${r.name}</p>
+    <div class="detailsGrid">${prices.map((p,j)=>`<div><div class="flex">${swatch(j)}${p}</div><b>${money(r.parts[j])}</b><br><small>${integer(r.tokens[j])} tokens</small></div>`).join('')}</div></div>
+    </details>`).join('')}</section>`
+}
+
+function studyLedger(){
+  $('.ledger').outerHTML=requests()
+  $('#sort').onclick=()=>{byCost=!byCost;studyLedger()}
+}
+function reveal(index){
+  const row=$('#row'+index)
+  row.open=true
+  row.scrollIntoView({block:'center',behavior:'smooth'})
+  row.querySelector('summary').focus({preventScroll:true})
+}
+function axisText(x,y,text,anchor='start'){
+  return `<text x="${x}" y="${y}" font-size="11" text-anchor="${anchor}" fill="currentColor">${text}</text>`
+}
+function studyPlot(){
+  const area=$('.graph')
+  if(!area)return
+  const w=area.clientWidth,small=w<550
+  const height=view==='C'?(small?137:156):(small?169:204)
+  const base=height-23, x0=small?37:45, right=w-9, top=11
+  const range=right-x0,step=range/rows.length,bars=mode===1
+  const x=i=>bars?x0+step*(i+.5):x0+range*i/(rows.length-1)
+  const ceil=bars?Math.ceil(Math.max(...rows.map(r=>r.cost))/.04)*.04:Math.ceil(total/.2)*.2
+  const y=v=>base-(base-top)*v/ceil
+  const points=rows.map((r,i)=>[x(i),y(r.total)])
+  const ticks=[0,1,2,3,4].map(i=>{const v=ceil*i/4
+    return `<path d="M${x0} ${y(v)}H${right}" stroke="var(--line)" stroke-dasharray="${i?'3 4':'0'}"/>${axisText(x0-10,y(v)+4,i?'$'+v.toFixed(2):'$0','end')}`
+  }).join('')
+  const times=(small?[0,8,16,23]:[0,4,8,12,16,20,23]).map(i=>axisText(x(i),height-3,rows[i].time,i===0?'start':i===23?'end':'middle')).join('')
+  const path='M'+points.map(p=>p.join(' ')).join(' L')
+  const line=`<defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+  <stop stop-color="var(--blue)" stop-opacity=".24"/><stop offset="1" stop-color="var(--blue)" stop-opacity=".025"/></linearGradient></defs>
+  <path d="${path} L${right} ${base} H${x0} Z" fill="url(#shade)"/>
+  <path d="${path}" stroke="var(--blueText)" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+  <circle cx="${right}" cy="${y(total)}" r="4.3" fill="var(--blueText)" stroke="var(--paper)" stroke-width="2"/>`
+  const columns=rows.map((r,i)=>{
+    let v=0
+    return `<g data-col="${i}">${r.parts.map((c,j)=>{
+      const low=y(v);v+=c
+      return `<rect x="${x(i)-step*.33}" y="${y(v)}" width="${step*.66}" height="${Math.max(0,low-y(v)-.6)}" rx="1.6" fill="${colors[j]}"/>`
+    }).join('')}</g>`
+  }).join('')
+  area.innerHTML=`<svg viewBox="0 0 ${w} ${height}" tabindex="0" role="group" aria-label="${frequency[mode]}. Use arrow keys to inspect and Enter to open a request.">${ticks}${times}${bars?columns:line}<g id="guide"></g></svg><div class="tip" hidden></div>`
+  let at=rows.length-1
+  function inspect(i){
+    at=Math.max(0,Math.min(rows.length-1,i))
+    const r=rows[at],xx=x(at)
+    $('#guide').innerHTML=bars?'':`<path d="M${xx} ${top} V${base}" stroke="var(--quiet)" stroke-dasharray="3 3"/>
+      <circle cx="${xx}" cy="${y(r.total)}" r="4" fill="var(--blueText)" stroke="var(--paper)" stroke-width="2"/>`
+    area.querySelectorAll('[data-col]').forEach(g=>g.style.opacity=+g.dataset.col===at?1:.4)
+    const tip=$('.tip')
+    tip.hidden=false
+    tip.innerHTML=`<div class="pair"><small>#${at+1} · ${r.time}</small><b>${money(r.cost)}</b></div><div class="cut">${r.name}</div>`+
+      (bars?prices.map((p,j)=>`<div class="legendRow">${swatch(j)}${p}<span class="num">${money(r.parts[j])}</span></div>`).join(''):`<small>Running total · ${money(r.total)}</small>`)
+    tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,xx<w/2?xx+11:xx-tip.offsetWidth-11))+'px'
+    tip.style.top='7px'
+  }
+  function hide(){
+    $('#guide').replaceChildren()
+    $('.tip').hidden=true
+    area.querySelectorAll('[data-col]').forEach(g=>g.style.opacity=1)
+  }
+  const svg=area.querySelector('svg')
+  svg.style.cursor='crosshair'
+  function locate(e){const t=(e.clientX-svg.getBoundingClientRect().left-x0)/range;inspect(bars?Math.floor(t*rows.length):Math.round(t*(rows.length-1)))}
+  svg.onpointermove=locate
+  svg.onpointerleave=svg.onblur=hide
+  svg.onclick=e=>{locate(e);hide();reveal(at)}
+  svg.onkeydown=e=>{
+    if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();inspect(at+(e.key==='ArrowRight'?1:-1))}
+    if(e.key==='Enter'){hide();reveal(at)}
+  }
+}
+function studyTrend(){
+  const peak=rows.reduce((a,b)=>a.cost>b.cost?a:b)
+  return `<section id="trend"><div class="subhead">
+    <h2>${view==='B'?'Request cost':'Cost over time'}</h2>
+    <div class="segment"><button data-mode="0" class="${mode?'':'on'}">Cumulative</button><button data-mode="1" class="${mode?'on':''}">Per request</button></div></div>
+    <div class="graph"></div>
+    ${view==='B'?`<div class="compactStats"><div class="metrics"><div class="flex"><div class="value">${money(total)}</div><small>total</small></div>${savings()}</div>${mode?keys():''}</div>`:
+      (mode?`<div class="compactStats">${keys()}<button class="tool muted peak" data-jump="${peak.i}">Peak · ${peak.name} <b>${money(peak.cost)}</b> ${icon('right','s')}</button></div>`:'')}
+    </section>`
+}
+function wireTrend(){
+  studyPlot()
+  document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
+    mode=+b.dataset.mode
+    $('#trend').outerHTML=studyTrend()
+    wireTrend()
+  })
+  const jump=$('[data-jump]')
+  if(jump)jump.onclick=()=>reveal(+jump.dataset.jump)
+}
+let pinned=null,highlight=()=>{}
+const requestRow=i=>$('#row'+i)
+function linkRequest(index,showTip=false){
+  const row=requestRow(index)
+  const previous=$('.ledger .linked')
+  if(previous!==row)previous?.classList.remove('linked')
+  row?.classList.add('linked')
+  highlight(index,showTip)
+}
+function alignRequest(index){
+  const row=requestRow(index),box=$('.scroll')
+  const viewport=box.getBoundingClientRect()
+  const head=$('.ledgerHead').getBoundingClientRect()
+  const pos=row.getBoundingClientRect()
+  if(pos.top>=head.bottom-1 && pos.bottom<viewport.bottom-6)return
+  const top=viewport.top+parseFloat(getComputedStyle($('.ledgerHead')).top)+head.height
+  box.scrollTo({top:box.scrollTop+pos.top-top-4,behavior:'instant'})
+}
+function selectRequest(i){
+  if(pinned!==null)requestRow(pinned).open=false
+  pinned=pinned===i?null:i
+  if(pinned!==null)requestRow(i).open=true
+  linkRequest(pinned)
+  if(pinned!==null)alignRequest(i)
+}
+function drawLedger(){
+  $('.ledger').outerHTML=requests()
+  $('#sort').onclick=()=>{
+    byCost=!byCost
+    drawLedger()
+    if(pinned!==null)alignRequest(pinned)
+    else{
+      const first=$('.ledger details')
+      const head=$('.ledgerHead')
+      const top=$('.scroll').getBoundingClientRect().top+parseFloat(getComputedStyle(head).top)+head.offsetHeight
+      if(first.getBoundingClientRect().top<top-1)$('.scroll').scrollTop+=first.getBoundingClientRect().top-top
+    }
+  }
+  rows.forEach(({i})=>{
+    const row=requestRow(i), summary=row.querySelector('summary')
+    row.onpointerenter=()=>{if(pinned===null)linkRequest(i)}
+    row.onpointerleave=()=>{if(pinned===null)linkRequest(null)}
+    summary.onfocus=()=>{if(pinned===null)linkRequest(i)}
+    summary.onblur=()=>linkRequest(pinned)
+    summary.onclick=e=>{e.preventDefault();selectRequest(i)}
+    row.open=pinned===i
+  })
+  linkRequest(pinned)
+}
+const peak=rows.reduce((a,b)=>a.cost>b.cost?a:b)
+function trend(){
+  return `<section id="trend">
+    <div class="subhead"><h2>Cost over time</h2>
+      <button class="tool muted peak" data-jump="${peak.i}" title="Open the most expensive request">Peak <span class="peakName">· ${peak.name}</span> <b>${money(peak.cost)}</b> ${icon('right','s')}</button>
+    </div>
+    <div class="graph"></div>
+  </section>`
+}
+function svgPlot(){
+  const area=$('.graph')
+  if(!area)return
+  const w=area.clientWidth, small=w<550, left=small?39:46, right=w-3, span=right-left
+  const step=span/rows.length, x=i=>left+step*(i+.5)
+  const top=26, mid=top+(small?80:96), barTop=mid+44, base=barTop+(small?99:114), h=base+24
+  const ceiling=Math.ceil(total*5)/5, maxSpend=Math.ceil(peak.cost/.04)*.04
+  const y=t=>mid-t*(mid-top)/ceiling, by=t=>base-t*(base-barTop)/maxSpend
+  const grid=(toY,vmax)=>[0,.5,1].map(t=>{
+    const value=t*vmax, yy=toY(value)
+    return `<path d="M${left} ${yy}H${right}" stroke="var(--line)" stroke-dasharray="${t?'3 4':'0'}"/>${axisText(left-9,yy+3.5,t?'$'+value.toFixed(2):'$0','end')}`
+  }).join('')
+  const times=(small?[0,8,16,23]:[0,4,8,12,16,20,23]).map(i=>axisText(x(i),h-4,rows[i].time,small&&i===0?'start':small&&i===23?'end':'middle')).join('')
+  const path='M'+rows.map(r=>x(r.i)+' '+y(r.total)).join(' L')
+  const columns=rows.map(r=>{
+    let v=0
+    return `<g data-col="${r.i}">${r.parts.map((c,j)=>{
+       const low=by(v);v+=c
+       return `<rect x="${x(r.i)-step*.33}" y="${by(v)}" width="${step*.66}" height="${Math.max(0,low-by(v)-.55)}" rx="1.45" fill="${colors[j]}"/>`
+    }).join('')}</g>`
+  }).join('')
+  const label=(py,text)=>`<text x="0" y="${py}" fill="var(--sub)" font-size="12" font-weight="500">${text}</text>`
+  const dot=(i,value)=>`<circle cx="${x(i)}" cy="${y(value)}" r="4.3" fill="var(--blueText)" stroke="var(--paper)" stroke-width="2"/>`
+  area.innerHTML=`<svg viewBox="0 0 ${w} ${h}" tabindex="0" role="group" aria-label="Cumulative and per-request cost. Use arrow keys to inspect, Enter to open details.">
+    <defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="var(--blue)" stop-opacity=".23"/><stop offset="1" stop-color="var(--blue)" stop-opacity=".02"/></linearGradient></defs>
+    ${label(11,'Cumulative')}${grid(y,ceiling)}
+    <path d="${path} V${mid} H${x(0)} Z" fill="url(#shade)"/>
+    <path d="${path}" stroke="var(--blueText)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+    ${dot(rows.length-1,total)}
+    ${label(barTop-16,'Per request')}${grid(by,maxSpend)}${columns}${times}
+    <g id="guide"></g>
+  </svg><div class="keyline" style="top:${barTop-27}px">${keys()}</div><div class="tip" hidden></div>`
+
+  let at=pinned??peak.i
+  const tip=$('.tip'),svg=area.querySelector('svg')
+  const graphTop=area.getBoundingClientRect().top-$('#trend').getBoundingClientRect().top
+  const stick=graphTop+barTop-37
+  const flow=$('main').style
+  flow.setProperty('--cut',stick+'px')
+  flow.setProperty('--keep',(graphTop+h-stick+9)+'px')
+  highlight=(i,showTip)=>{
+    tip.hidden=true
+    const guide=$('#guide')
+    area.querySelectorAll('[data-col]').forEach(g=>g.style.opacity=i===null||+g.dataset.col===i?1:.36)
+    if(i===null){guide.replaceChildren();area.querySelector('.keyline').hidden=false;return}
+    at=i
+    const r=rows[i],xx=x(i)
+    const labelY=by(r.cost)-11
+    const tx=Math.max(27,Math.min(w-27,xx))
+    const marker=`<rect x="${tx-25}" y="${labelY-11}" width="50" height="18" fill="var(--paper)" rx="5"/>
+    <text x="${tx}" y="${labelY+2}" text-anchor="middle" font-size="11" font-weight="580" fill="var(--ink)">${money(r.cost)}</text>`
+    guide.innerHTML=`<path d="M${xx} ${top} V${mid}" stroke="var(--quiet)" stroke-dasharray="3 4"/>${dot(i,r.total)}${marker}`
+    const hint=area.querySelector('.keyline')
+    hint.hidden=small&&r.cost>maxSpend*.8&&i>rows.length*.7
+    const rowBox=requestRow(i).querySelector('summary').getBoundingClientRect()
+    const visible=rowBox.top>=$('.ledgerHead').getBoundingClientRect().bottom-1 && rowBox.bottom<=$('.scroll').getBoundingClientRect().bottom+1
+    if(visible||!showTip){
+      const pos=Math.max(29,Math.min(w-29,xx))
+      guide.insertAdjacentHTML('beforeend',`<text x="${pos}" y="${y(r.total)-10}" text-anchor="middle" fill="var(--blueText)" font-size="11" font-weight="580" stroke="var(--paper)" stroke-width="3" paint-order="stroke">${money(r.total)}</text>`)
+      return
+    }
+    tip.hidden=false
+    tip.innerHTML=`<small>${r.time} · Request #${i+1}</small><div class="cut">${r.name}</div>
+      <div class="pair"><span>Cumulative</span><b>${money(r.total)}</b></div>
+      <div class="pair"><span>This request</span><b>${money(r.cost)}</b></div>`+
+      prices.map((p,j)=>`<div class="legendRow">${swatch(j)}${p}<span class="num">${money(r.parts[j])}</span></div>`).join('')
+    const gap=Math.max(step*.5,13)
+    tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,xx<w/2?xx+gap:xx-tip.offsetWidth-gap))+'px'
+    const clip=$('.scroll').getBoundingClientRect().top-area.getBoundingClientRect().top
+    tip.style.top=Math.max(clip+6,small?14:29)+'px'
+  }
+  const locate=e=>Math.max(0,Math.min(rows.length-1,Math.floor((e.clientX-svg.getBoundingClientRect().left-left)/step)))
+  svg.style.cursor='pointer'
+  svg.onmousedown=e=>e.preventDefault()
+  svg.onpointermove=e=>{if(pinned===null)linkRequest(locate(e),true)}
+  svg.onpointerleave=svg.onblur=()=>linkRequest(pinned)
+  svg.onclick=e=>selectRequest(locate(e))
+  svg.onkeydown=e=>{
+    if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+      e.preventDefault()
+      linkRequest(Math.max(0,Math.min(rows.length-1,at+(e.key==='ArrowRight'?1:-1))),true)
+    }
+    if(e.key==='Enter'){e.preventDefault();selectRequest(at)}
+  }
+  $('.peak').onclick=()=>{if(pinned===peak.i)alignRequest(pinned);else selectRequest(peak.i)}
+  linkRequest(pinned)
+}
+let view='A',mode=0,byCost=false,closed=false
+function draw(){
+  pinned=null
+  const state=$('#state').value
+  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===view))
+  $('header').innerHTML=`${icon('cost')}<h1>Cost</h1><span class="muted cut">${sessionTitle}</span><div class="spacer"></div>
+    <button id="collapse" aria-label="Collapse to card" title="Collapse to card (Esc)">${icon('collapse')}</button>`
+  $('#collapse').onclick=toggle
+  const main=$('main')
+  main.className=view.toLowerCase()+'mode'
+  $('.scroll').scrollTop=0
+  $('header').hidden=closed
+  if(closed){
+    main.innerHTML=`<div class="under"><button class="mini" id="restore"><span class="pair"><b>Cost</b>${icon('expand')}</span>
+    ${state==='normal'?`${strip()}<span class="pair"><b>${money(total)}</b>${savings()}</span>`:'No cost yet'}</button></div>`
+    $('#restore').onclick=toggle
+    return
+  }
+  if(state!=='normal'){
+    main.innerHTML=`<div class="pause">${icon('cost')}<h2>${state==='missing'?'Price unavailable':'No requests yet'}</h2><p>${state==='missing'?'One model has no rates for this session.':'Cost appears after the first priced reply.'}</p></div>`
+    return
+  }
+  if(linked){
+    main.innerHTML=breakdown()+trend()+requests()
+    svgPlot()
+    drawLedger()
+    return
+  }
+  main.innerHTML=(view==='C'?breakdown()+studyTrend():studyTrend()+breakdown())+requests()
+  wireTrend()
+  studyLedger()
+}
+function toggle(){closed=!closed;draw()}
+function openView(){
+  view=/^[ABC]$/.test(location.hash.slice(1))?location.hash.slice(1):'A'
+  mode=view==='A'?0:1;byCost=false;closed=false
+  draw()
+}
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{if(view===b.dataset.view)openView();else location.hash=b.dataset.view})
+function theme(dark){document.documentElement.classList.toggle('dark',dark);$('#theme').innerHTML=icon(dark?'sun':'moon')}
+$('#theme').onclick=()=>theme(!document.documentElement.classList.contains('dark'))
+$('#state').onchange=()=>{closed=false;draw()}
+onhashchange=()=>{if(linked !== (location.hash==='#linked'))location.reload();else openView()}
+onkeydown=e=>{if(e.key==='Escape'){if(pinned!==null)selectRequest(pinned);else toggle()}}
+function fit(){document.documentElement.style.setProperty('--nav',$('nav').offsetHeight+'px');if(linked)svgPlot();else studyPlot()}
+onresize=fit
+theme(matchMedia('(prefers-color-scheme:dark)').matches)
+openView()
+fit()
+</script></html>

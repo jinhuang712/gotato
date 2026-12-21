@@ -166,7 +166,11 @@ Feature group: *Inspection*.
 
 Toggleable via `⌘I` or the header button. An expanded list leads with a count. Use the card’s existing icons to label category totals. Preserve the order of the items and let additional rows scroll. Changed files shows the known additions and removals alongside the total. Progress shows the count completed and the full text of each step. A row menu in an expanded view offers only that row’s actions. Use the card itself to move or resize it.
 
-Cost, Cache and Speed each show their own summary across the inspection window. Charts and values scale independently of the saved card size. Keep the request ledger out of every card.
+Cost, Cache and Speed each show their own summary across the inspection window. Charts and values scale independently of the saved card size. Keep the full Usage ledger in the reply menu. Cache and Speed have no request table.
+
+**Cost.** In the [approved layout](../prototype/screens/s4-cost.html), lead with pricing and estimated content shares. Divide input into cache hits, cache writes and the remaining uncached tokens. Show output separately. Expand Tool results for file reads, commands, web and MCP. Count each child within its parent.
+
+Align cumulative spend and per-request charges in time, with a separate scale for each. Keep the columns visible while scrolling through requests. A hover on either side highlights the matching request without moving the list. Click to select it and open its charges. Escape clears the selection before it returns to the card. Default to newest first. Sorting by cost preserves the selected request and chart order.
 
 The active Session shows these cards.
 - **Context (`F5.1`–`F5.3`):** the `ContextCard`, the `CostCard`, the `CacheCard` and the `SpeedCard`, with direct access to `S7` from Context. The three measurement cards have separate summaries. Context keeps the capacity breakdown, compaction and segments.

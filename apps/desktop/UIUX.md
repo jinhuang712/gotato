@@ -540,7 +540,7 @@ The maintainer asked to extend the [Context comparison](prototype/explorations/c
 | B, narrow rail | Leaves less room for details. |
 | C, cover the conversation and Overview | Reuse the chosen [S7 Context Profile](#screen-context-profile) frame. Keep the conversation mounted and return with the inward arrows or Escape. |
 
-The [interior comparison](prototype/explorations/expanded-cards.html) explores horizontal category filters, a side list of filters and collapsible groups. Those controls remain exploratory. The native window keeps category totals and the return behavior described in *Expand Context across the conversation and Overview*. Cost, Cache and Speed each show their own summary. The request ledger lives only in [S7 Context Profile](#screen-context-profile)’s separate Usage view.
+The [interior comparison](prototype/explorations/expanded-cards.html) explores horizontal category filters, a side list of filters and collapsible groups. Those controls remain exploratory. The native window keeps category totals and the return behavior described in *Expand Context across the conversation and Overview*. The full request ledger lives in [S7 Context Profile](#screen-context-profile)’s separate Usage view. The Cost design below includes only price details.
 
 The [file review](prototype/screens/s4-changed-files.html) applies the existing C choice and the maintainer’s request for readable diffs inside Changed files. The [comparison](prototype/explorations/changed-files.html) revisits those same constraints.
 
@@ -550,17 +550,28 @@ The [file review](prototype/screens/s4-changed-files.html) applies the existing 
 | B, narrow rail | Insufficient room for source lines beside the file names. |
 | C, full inspection window | Keep the selected frame. Pick a file and read its edits beside it, or below it at narrow widths. |
 
-**Proof**: MCP only, 2026-12-20. TestMCPCardColumnAlignment checked both large placements. Five sizes rendered offscreen in light and dark with normal, single-failure, multiple-failure and long-name examples. Offscreen 2026-12-21. TestOverviewCardActionRoom, TestResizeProgressOverComposer and TestMeasurementCardDetails check the shared controls, expansion and Escape. Offscreen 2026-12-21. TestOverviewCollapseKeepsSourceCardInView and TestOverviewReturnsFromMCPSettings cover both destinations. Offscreen 2026-12-21. TestFileReview, TestFirstChangeWhileReviewing and TestFileMenuReview cover selection, streaming and the row menu. TestFileReviewWorkingTree compares a temporary Git repository and returns to the recorded edits.
+On 2026-12-21 the maintainer approved the [combined Cost view](prototype/screens/s4-cost.html) from [three studies](prototype/explorations/cost.html). The prototype demonstrates *Link Cost charts to individual requests* with sample data. Native integration remains open.
 
-**Files** (10):
+| Cost study | Kept in the approved view |
+| --- | --- |
+| A, cumulative spend | Full-width curve showing when spend rose |
+| B, cost per request | Aligned stacked columns, token counts and a shortcut to the most expensive request |
+| C, composition | Pricing and estimated content first, with Tool results expandable |
+| Combined | Both charts at once. Link hover and selection to the priced rows in either direction. Keep selection across sorting. |
+
+**Proof**: MCP only, 2026-12-20. TestMCPCardColumnAlignment checked both large placements. Five sizes rendered offscreen in light and dark with normal, single-failure, multiple-failure and long-name examples. Offscreen 2026-12-21. TestOverviewCardActionRoom, TestResizeProgressOverComposer and TestMeasurementCardDetails check the shared controls, expansion and Escape. Offscreen 2026-12-21. TestOverviewCollapseKeepsSourceCardInView and TestOverviewReturnsFromMCPSettings cover both destinations. Offscreen 2026-12-21. TestFileReview, TestFirstChangeWhileReviewing and TestFileMenuReview cover selection, streaming and the row menu. TestFileReviewWorkingTree compares a temporary Git repository and returns to the recorded edits. Cost design only, 2026-12-21. Playwright compared the approved page and three studies against their originals at 1250 and 430 px, and checked linked selection after sorting.
+
+**Files** (12):
 
 - [changed-files.html](<prototype/explorations/changed-files.html>) (exploration)
 - [context-window.html](<prototype/explorations/context-window.html>) (exploration)
+- [cost.html](<prototype/explorations/cost.html>) (exploration)
 - [expanded-cards.html](<prototype/explorations/expanded-cards.html>) (exploration)
 - [mcp-cards.html](<prototype/explorations/mcp-cards.html>) (exploration)
 - [mcp-flat.html](<prototype/explorations/mcp-flat.html>) (exploration)
 - [mcp-servers.html](<prototype/explorations/mcp-servers.html>) (exploration)
 - [s4-changed-files.html](<prototype/screens/s4-changed-files.html>) (prototype)
+- [s4-cost.html](<prototype/screens/s4-cost.html>) (prototype)
 - [s4-workbench.html](<prototype/screens/s4-workbench.html>) (prototype)
 - [s6-settings-mcp.html](<prototype/screens/s6-settings-mcp.html>) (exploration)
 - [s7-context-profile.html](<prototype/screens/s7-context-profile.html>) (prototype)
@@ -569,9 +580,10 @@ The [file review](prototype/screens/s4-changed-files.html) applies the existing 
 
 - ⬜ Sessions and search
 
-**Shaped by** (1):
+**Shaped by** (2):
 
 - Keep MCP recovery in Settings
+- Link Cost charts to individual requests
 
 **Draws** (5):
 
@@ -963,7 +975,7 @@ The maintainer chose C on 2026-12-21. The rounded surface covers the conversatio
 | B | Collapse Overview into icons | Still takes room from the timeline |
 | C | Cover Overview and the conversation | **Chosen**. Breakdown and compaction can stand next to the segments. |
 
-Rank the parts and their bars by decreasing tokens. Notices stand alongside Conversation. Show the recorded estimate once, without a disclosure when there is no finer breakdown. Keep the timeline in conversation order. Open Usage from a reply. No Overview card embeds the request table. Keep the on-demand preview chosen on 2026-12-11. Its label reflects that it reconstructs the next request.
+Rank the parts and their bars by decreasing tokens. Notices stand alongside Conversation. Show the recorded estimate once, without a disclosure when there is no finer breakdown. Keep the timeline in conversation order. Open Usage from a reply. The full Usage ledger stays separate from the price details in Cost. Keep the on-demand preview chosen on 2026-12-11. Its label reflects that it reconstructs the next request.
 
 [Selected window](prototype/screens/s7-context-profile.html) · [Comparison](prototype/explorations/context-window.html) · [Earlier preview study](prototype/explorations/context-messages.html)
 
