@@ -141,7 +141,7 @@ func (h *Harness) runCallTool(ctx context.Context, use models.ToolUse, progress 
 	}
 	return h.executeMCPTool(ctx, models.ToolUse{
 		SessionID: use.SessionID, CallID: use.CallID, ToolID: strings.TrimSpace(args.Tool), Arguments: rawArgs,
-	}, progress)
+	}, nil, progress)
 }
 
 func okToolResult(text string) models.ToolResult {

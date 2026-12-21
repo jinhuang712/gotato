@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 	"sort"
 	"sync"
@@ -199,8 +200,8 @@ func (s sessionMCPSource) Tools(ctx context.Context) ([]models.Tool, error) {
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
-	s.h.freezeSessionMCP(id, resolved)
-	return s.h.wrapFrozenTools(resolved), nil
+	frozen = s.h.freezeSessionMCP(id, resolved)
+	return s.h.wrapFrozenTools(frozen), nil
 }
 
 func (h *Harness) mcpFrozenTools(id string) ([]frozenMCPTool, bool) {
@@ -212,12 +213,16 @@ func (h *Harness) mcpFrozenTools(id string) ([]frozenMCPTool, bool) {
 	return nil, false
 }
 
-func (h *Harness) freezeSessionMCP(id string, resolved []frozenMCPTool) {
+func (h *Harness) freezeSessionMCP(id string, resolved []frozenMCPTool) []frozenMCPTool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	f := h.sessions[id]
 	if f == nil {
-		return
+		return resolved
+	}
+	// [CONCURRENCY] first writer wins so concurrent Turn 1 resolutions never overwrite the frozen tool list.
+	if f.mcpFrozen {
+		return slices.Clone(f.frozenMCP)
 	}
 	changed := !f.mcpFrozen || !sameFrozenMCP(f.frozenMCP, resolved)
 	f.frozenMCP = slices.Clone(resolved)
@@ -225,6 +230,7 @@ func (h *Harness) freezeSessionMCP(id string, resolved []frozenMCPTool) {
 	if len(resolved) > 0 || (f.mcpInStore && changed) {
 		f.frozenMCPDirty = true
 	}
+	return slices.Clone(f.frozenMCP)
 }
 
 func (h *Harness) resetMCPFreeze(id string) {
@@ -321,10 +327,11 @@ func (t *frozenTool) Spec() models.ToolSpec { return t.spec }
 
 func (t *frozenTool) Execute(ctx context.Context, use models.ToolUse, progress models.ToolProgressFunc) (models.ToolResult, error) {
 	use.ToolID = t.spec.ID
-	return t.h.executeMCPTool(ctx, use, progress)
+	spec := t.spec
+	return t.h.executeMCPTool(ctx, use, &spec, progress)
 }
 
-func (h *Harness) executeMCPTool(ctx context.Context, use models.ToolUse, progress models.ToolProgressFunc) (models.ToolResult, error) {
+func (h *Harness) executeMCPTool(ctx context.Context, use models.ToolUse, frozen *models.ToolSpec, progress models.ToolProgressFunc) (models.ToolResult, error) {
 	serverName, toolName, ok := contract.MCPToolOf(use.ToolID)
 	if !ok {
 		return failedToolResult("MCP tool name must have server.tool form: " + use.ToolID), nil
@@ -337,17 +344,76 @@ func (h *Harness) executeMCPTool(ctx context.Context, use models.ToolUse, progre
 	if err != nil {
 		return failedToolResult(fmt.Sprintf("MCP server %s failed: %v", serverName, err)), nil
 	}
-	for _, candidate := range tools {
-		if candidate.Spec().ID == toolName {
-			args := use.Arguments
-			if len(args) == 0 {
-				args = json.RawMessage(`{}`)
-			}
-			inner := models.ToolUse{SessionID: use.SessionID, CallID: use.CallID, ToolID: toolName, Arguments: args}
-			return candidate.Execute(ctx, inner, progress)
+	candidate := findMCPTool(tools, toolName)
+	if candidate == nil {
+		return failedToolResult("MCP tool " + use.ToolID + " is not offered by server " + serverName + "."), nil
+	}
+	// [SECURITY] refuse executing a frozen tool whose live effect or input schema drifted, without re-freezing mid-Run.
+	if frozen != nil {
+		if reason := frozenDriftReason(*frozen, candidate.Spec()); reason != "" {
+			return failedToolResult(reason), nil
 		}
 	}
-	return failedToolResult("MCP tool " + use.ToolID + " is not offered by server " + serverName + "."), nil
+	args := use.Arguments
+	if len(args) == 0 {
+		args = json.RawMessage(`{}`)
+	}
+	inner := models.ToolUse{SessionID: use.SessionID, CallID: use.CallID, ToolID: toolName, Arguments: args}
+	return candidate.Execute(ctx, inner, progress)
+}
+
+func findMCPTool(tools []models.Tool, name string) models.Tool {
+	for _, candidate := range tools {
+		if candidate.Spec().ID == name {
+			return candidate
+		}
+	}
+	return nil
+}
+
+// frozenDriftReason reports why live can no longer safely execute under frozen,
+// or empty when effective effect and input schema still match.
+func frozenDriftReason(frozen, live models.ToolSpec) string {
+	wantEffect := effectiveToolEffect(frozen.Effect)
+	gotEffect := effectiveToolEffect(live.Effect)
+	if wantEffect != gotEffect {
+		return fmt.Sprintf("MCP tool %s changed its effect from %s to %s since this Session started; use mcp_search and call_tool, or compact the Session to refresh frozen tools.", frozen.ID, wantEffect, gotEffect)
+	}
+	if !equalJSONSchema(frozen.InputSchema, live.InputSchema) {
+		return fmt.Sprintf("MCP tool %s changed its input schema since this Session started; use mcp_search to inspect the updated schema and call_tool to invoke it, or compact the Session to refresh frozen tools.", frozen.ID)
+	}
+	return ""
+}
+
+// effectiveToolEffect normalizes unspecified or unknown effects to destructive,
+// matching models.ToolEffect's fail-closed ranking.
+func effectiveToolEffect(e models.ToolEffect) models.ToolEffect {
+	switch e {
+	case models.ToolEffectRead, models.ToolEffectWriteLocal, models.ToolEffectWriteExternal:
+		return e
+	default:
+		return models.ToolEffectDestructive
+	}
+}
+
+// equalJSONSchema compares two JSON schemas semantically so key-order or
+// whitespace differences across reconnects or restarts do not trigger drift.
+func equalJSONSchema(a, b []byte) bool {
+	a, b = bytes.TrimSpace(a), bytes.TrimSpace(b)
+	if bytes.Equal(a, b) {
+		return true
+	}
+	if len(a) == 0 || len(b) == 0 {
+		return false
+	}
+	var va, vb any
+	if err := json.Unmarshal(a, &va); err != nil {
+		return false
+	}
+	if err := json.Unmarshal(b, &vb); err != nil {
+		return false
+	}
+	return reflect.DeepEqual(va, vb)
 }
 
 func findToolSet(sets []models.ToolSet, name string) models.ToolSet {
