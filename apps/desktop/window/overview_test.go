@@ -162,3 +162,19 @@ func TestExpandedCounts(t *testing.T) {
 		}
 	}
 }
+
+func TestUsageColumnsAtNarrowWidth(t *testing.T) {
+	r := usageRig(t)
+	r.app.openInspection(inspectionTarget{card: cardCache})
+	for _, w := range []float32{480, 1200} {
+		r.tt.Resize(w, snapHeight)
+		settle(r.tt)
+		cost := r.mustFind("Cost")
+		if cost.X+cost.W > w-contextPad-contextInset+1 {
+			t.Errorf("rightmost usage column at %v, outside %v", cost, w)
+		}
+		if w > columnWidth && !r.shows("First token") {
+			t.Error("wide table did not restore full headings")
+		}
+	}
+}

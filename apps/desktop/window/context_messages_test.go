@@ -255,12 +255,12 @@ func TestContextUsageCountsCanceledAndFailedCompactions(t *testing.T) {
 func assertUsageColumns(t *testing.T, r *cardRig, rows []usageRow) {
 	t.Helper()
 	want := []string{"Request", "Input", "Cache read", "Cache write", "Output", "First token", "Speed", "Cost"}
-	if !slices.Equal(rows[0].cells, want) || usageWidth(len(want)) > columnWidth-2*contextPad {
-		t.Fatalf("usage heading or total width: %v, %vpt", rows[0].cells, usageWidth(len(want)))
+	if !slices.Equal(rows[0].cells, want) || regularUsage.width(len(want)) > columnWidth-2*contextPad {
+		t.Fatalf("usage heading or total width: %v, %vpt", rows[0].cells, regularUsage.width(len(want)))
 	}
 	for i, heading := range want[1:] {
-		if wide := textWidth(heading, sizeUI); wide > usageWidths[i] {
-			t.Errorf("%q is %vpt wide in a %vpt column", heading, wide, usageWidths[i])
+		if wide := textWidth(heading, sizeUI); wide > regularUsage.widths[i] {
+			t.Errorf("%q is %vpt wide in a %vpt column", heading, wide, regularUsage.widths[i])
 		}
 	}
 	first, last := r.mustFind("Request"), r.mustFind("Cost")

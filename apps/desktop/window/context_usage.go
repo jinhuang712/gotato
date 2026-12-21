@@ -23,8 +23,18 @@ const (
 // usageHeads are the heads of the usage table's columns, cost last.
 var usageHeads = []string{"Request", "Input", "Cache read", "Cache write", "Output", "First token", "Speed", "Cost"}
 
-// usageWidths leaves more room for the headings of the cache and timing columns.
-var usageWidths = [...]float32{46, 72, 74, 46, 70, 50, 54}
+// The compact table keeps all the measures visible at the width of a
+// narrow conversation. Header tooltips retain the full names.
+type usageLayout struct {
+	request, gap, size float32
+	widths             [7]float32
+	heads              []string
+}
+
+var (
+	regularUsage = usageLayout{usageRequestWidth, gapTight, sizeUI, [7]float32{46, 72, 74, 46, 70, 50, 54}, usageHeads}
+	compactUsage = usageLayout{72, 4, sizeCaption, [7]float32{37, 37, 37, 37, 47, 48, 51}, []string{"Request", "Input", "Read", "Write", "Out", "First", "Speed", "Cost"}}
+)
 
 // weightRegular is the weight of a row that does not stand out.
 const weightRegular = 400
@@ -65,18 +75,25 @@ func (a *App) usageTable(requests ui.Reader[[]timeline.TurnUsage]) {
 	scroll := ui.ScrollView().Style(s.Overflow(s.ScrollX), s.Margin(gapTight, 0, 0, 0))
 	size := scroll.Size()
 	scroll.Children(func() {
-		ui.Column().Style(s.Width(func() float32 {
-			return max(size.Get().Width, usageWidth(len(rows.Get()[0].cells)))
-		})).Children(func() {
-			ui.For(rows, func(r usageRow) string { return r.key }, a.usageLine)
+		columns := func() int { return len(rows.Get()[0].cells) }
+		ui.DynamicOn(func() bool { return size.Get().Width < regularUsage.width(columns()) }, func(compact bool) {
+			layout := regularUsage
+			if compact {
+				layout = compactUsage
+			}
+			ui.Column().Style(s.Width(func() float32 {
+				return max(size.Get().Width, layout.width(columns()))
+			})).Children(func() {
+				ui.For(rows, func(r usageRow) string { return r.key }, func(r usageRow) { a.usageLine(r, layout) })
+			})
 		})
 	})
 }
 
-func usageWidth(columns int) float32 {
-	wide := float32(usageRequestWidth)
-	for _, cell := range usageWidths[:columns-1] {
-		wide += cell + gapTight
+func (l usageLayout) width(columns int) float32 {
+	wide := l.request
+	for _, cell := range l.widths[:columns-1] {
+		wide += cell + l.gap
 	}
 	return wide
 }
@@ -192,11 +209,17 @@ func usageNumbers(u models.Usage) []string {
 
 // usageLine builds one row of the table: the first cell at the start, the
 // rest right-aligned in columns of one width.
-func (a *App) usageLine(r usageRow) {
-	ui.Row().Key(r.key).Style(s.Height(usageRowHeight), s.Gap(gapTight), s.FontWeight(s.Weight(r.weight))).Children(func() {
-		ui.Text(r.cells[0]).Style(s.FontSize(sizeUI), s.FontFeatures("tnum"), s.TextColor(r.color), s.SingleLine(true), s.Grow(1), s.Basis(usageRequestWidth), s.MinWidth(0))
+func (a *App) usageLine(r usageRow, l usageLayout) {
+	ui.Row().Key(r.key).Style(s.Height(usageRowHeight), s.Gap(l.gap), s.FontWeight(s.Weight(r.weight))).Children(func() {
+		ui.Text(r.cells[0]).Style(s.FontSize(l.size), s.FontFeatures("tnum"), s.TextColor(r.color), s.Grow(1), s.Basis(l.request), s.MinWidth(0))
 		for i, text := range r.cells[1:] {
-			a.cell(text, usageWidths[i], r.color).Style(s.Grow(1))
+			if r.key == "usage-head" {
+				text = l.heads[i+1]
+			}
+			cell := a.cell(text, l.widths[i], r.color).Style(s.Grow(1), s.FontSize(l.size))
+			if text != r.cells[i+1] {
+				cell.Tooltip(r.cells[i+1])
+			}
 		}
 	})
 }

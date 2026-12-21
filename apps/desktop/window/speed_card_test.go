@@ -126,8 +126,8 @@ func TestASmallCardFigureKeepsItsRoom(t *testing.T) {
 func TestTheUsageSpeedColumnHoldsARate(t *testing.T) {
 	const speedColumn = 6
 	for _, rate := range []float64{999, 4120, 38000, 999999, 1.2e6} {
-		if wide := textWidth(usageSpeed(rate), sizeUI); wide > usageWidths[speedColumn] {
-			t.Errorf("%q is %v points wide, the column %v", usageSpeed(rate), wide, usageWidths[speedColumn])
+		if wide := textWidth(usageSpeed(rate), sizeUI); wide > regularUsage.widths[speedColumn] {
+			t.Errorf("%q is %v points wide, the column %v", usageSpeed(rate), wide, regularUsage.widths[speedColumn])
 		}
 	}
 }

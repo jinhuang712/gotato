@@ -166,7 +166,7 @@ Feature group: *Inspection*.
 
 Toggleable via `⌘I` or the header button. An expanded list leads with a count. Use the card’s existing icons to label category totals. Preserve the order of the items and let additional rows scroll. Changed files shows the known additions and removals alongside the total. Progress shows the count completed and the full text of each step. A row menu in an expanded view offers only that row’s actions. Use the card itself to move or resize it.
 
-Cost, Cache and Speed use the width of the inspection window for summaries and for the numeric columns below. The chart and values scale independently of the card’s saved size. The ledger scrolls horizontally if its columns no longer fit.
+Cost, Cache and Speed use the width of the inspection window for summaries and for the numeric columns below. The chart and values scale independently of the card’s saved size. The ledger switches to short headings as space narrows. Hover for their full names. Only scroll horizontally below the compact table’s minimum width.
 
 The active Session shows these cards.
 - **Context (`F5.1`–`F5.3`):** the `ContextCard`, the `CostCard`, the `CacheCard` and the `SpeedCard`, with direct access to `S7` from Context. The three measurement cards open their summary and Usage together. Context keeps the capacity breakdown, compaction and segments.
