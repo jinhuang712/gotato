@@ -42,17 +42,18 @@ type Writer struct {
 type WriterOption func(*writerConfig)
 
 type writerConfig struct {
-	guard   func() error
-	holder  func(ctx context.Context, holder record.Claim, busy bool) error
-	publish func(core.Event)
-	waited  bool
-	idle    bool
+	guard       func() error
+	holder      func(ctx context.Context, holder record.Claim, busy bool) error
+	publish     func(core.Event)
+	waited      bool
+	idle        bool
+	onlyRunning bool
 }
 
-// WithIdle tells CreateWriter that nothing runs against the new Record: it writes
-// the Record's release in the same write as its first Claim, so another Instance
-// may claim it at once. Without it, a Record is busy from CreateWriter until Release,
-// as one that OpenWriter opens is.
+// WithIdle tells CreateWriter or OpenWriter that nothing runs against the
+// Record: it writes the Record's release in the same write as its Claim, so
+// another Instance may claim it at once. Without it, a Record is busy until
+// Release.
 //
 // It is for hosts that run Sessions on many Instances.
 func WithIdle() WriterOption {
@@ -97,6 +98,15 @@ func withGuard(guard func() error) WriterOption {
 // It is for hosts that run Sessions on many Instances.
 func withHolderCheck(check func(ctx context.Context, holder record.Claim, busy bool) error) WriterOption {
 	return func(c *writerConfig) { c.holder = check }
+}
+
+// withOnlyRunning tells OpenWriter to return (nil, nil) without writing
+// anything when the loaded Record has no open Run.
+//
+// It is for hosts that settle a crashed Instance's Session without starting
+// a new Run.
+func withOnlyRunning() WriterOption {
+	return func(c *writerConfig) { c.onlyRunning = true }
 }
 
 func newWriterConfig(options []WriterOption) writerConfig {
@@ -185,6 +195,9 @@ func OpenWriter(ctx context.Context, store Records, id, instance string, options
 		return nil, err
 	}
 	holder, busy, running := attach(r, instance)
+	if config.onlyRunning && running == "" {
+		return nil, nil
+	}
 	if holder.Instance != instance && config.holder != nil {
 		if err := config.holder(ctx, holder, busy); err != nil {
 			return nil, err
@@ -198,6 +211,10 @@ func OpenWriter(ctx context.Context, store Records, id, instance string, options
 		why = core.ClaimWhyWriterGone
 	}
 	takeOver(r, instance, why, running)
+	if config.idle {
+		// WithIdle: nothing runs against the Record, so its release is queued with the Claim.
+		release(r)
+	}
 	w := &Writer{store: store, rec: r, guard: config.guard, publish: config.publish}
 	w.stats.Load = loadTime
 	if err := w.Flush(ctx); err != nil {

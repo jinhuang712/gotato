@@ -51,6 +51,7 @@ var (
 	withHolderCheck = hostlink.WithHolderCheck.(func(func(context.Context, record.Claim, bool) error) store.WriterOption)
 	withPublisher   = hostlink.WithPublisher.(func(func(core.Event)) store.WriterOption)
 	withWaited      = hostlink.WithWaited.(func() store.WriterOption)
+	withOnlyRunning = hostlink.WithOnlyRunning.(func() store.WriterOption)
 	setPublisher    = hostlink.SetPublisher.(func(*store.Writer, func(core.Event)))
 	resume          = hostlink.Resume.(func(context.Context, *store.Writer) error)
 	writeTimeout    = hostlink.WriteTimeout.(time.Duration)
@@ -74,6 +75,7 @@ var (
 	cloneRecord    = hostlink.Clone.(func([]record.Entry, string, []string) (*record.Record, error))
 	cloneRecordAt  = hostlink.CloneAt.(func([]record.Entry, string, []string) (*record.Record, error))
 	rewindRecord   = hostlink.Rewind.(func(*record.Record, []record.Entry, models.MessageID, models.MessageID, []string) (core.SessionRewound, error))
+	openRun        = hostlink.OpenRun.(func(*record.Record) models.RunID)
 )
 
 // newNotice is the core's notice Message, handed over through

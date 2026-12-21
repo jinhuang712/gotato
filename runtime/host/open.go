@@ -23,7 +23,18 @@ func (r *Runner) holderCheck(ctx context.Context, holder record.Claim, busy bool
 	if r.Draining() {
 		return ErrDraining
 	}
-	if !busy || holder.Instance == "" {
+	if !busy {
+		return nil
+	}
+	return r.checkLiveHolder(ctx, holder, func(record.Claim, store.InstanceState) error {
+		return errHolderBusy
+	})
+}
+
+// checkLiveHolder checks whether holder's Liveness row is still alive, calling
+// onAlive to build the refusal error when it is.
+func (r *Runner) checkLiveHolder(ctx context.Context, holder record.Claim, onAlive func(record.Claim, store.InstanceState) error) error {
+	if holder.Instance == "" {
 		return nil
 	}
 	state, err := r.store.Liveness.Instance(ctx, holder.Instance)
@@ -31,9 +42,25 @@ func (r *Runner) holderCheck(ctx context.Context, holder record.Claim, busy bool
 		return err
 	}
 	if state.Alive {
-		return errHolderBusy
+		return onAlive(holder, state)
 	}
 	return nil
+}
+
+// settleHolderOption returns the holder check option for Settle: another live
+// holder fails with not_writer carrying its advertised address.
+func (r *Runner) settleHolderOption() store.WriterOption {
+	return withHolderCheck(func(ctx context.Context, holder record.Claim, busy bool) error {
+		if r.Draining() {
+			return ErrDraining
+		}
+		if !busy {
+			return nil
+		}
+		return r.checkLiveHolder(ctx, holder, func(claim record.Claim, state store.InstanceState) error {
+			return notWriter(claim.Instance, state.Address)
+		})
+	})
 }
 
 // create writes a new Session's Record as this Runner's Instance. A draining

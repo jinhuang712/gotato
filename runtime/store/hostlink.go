@@ -24,6 +24,7 @@ func init() {
 	hostlink.WithHolderCheck = withHolderCheck
 	hostlink.WithPublisher = withPublisher
 	hostlink.WithWaited = withWaited
+	hostlink.WithOnlyRunning = withOnlyRunning
 	hostlink.SetPublisher = func(w *Writer, publish func(core.Event)) { w.setPublisher(publish) }
 	hostlink.Resume = func(ctx context.Context, w *Writer) error { return w.resume(ctx) }
 	hostlink.WriteTimeout = writeTimeout

@@ -18,6 +18,7 @@ func init() {
 	hostlink.ViewRecord = view
 	hostlink.Clone = clone
 	hostlink.CloneAt = cloneAt
+	hostlink.OpenRun = func(s *Record) models.RunID { return s.runningID() }
 }
 
 // entriesBefore returns the entries from before the Run that the user Message

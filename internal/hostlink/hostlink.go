@@ -141,6 +141,9 @@ var (
 	// WithWaited is func() store.WriterOption: the caller waited for the
 	// Record's Writer to finish before it opened the Record.
 	WithWaited any
+	// WithOnlyRunning is func() store.WriterOption: OpenWriter returns
+	// (nil, nil) without writing when the loaded Record has no open Run.
+	WithOnlyRunning any
 	// SetPublisher is func(*store.Writer, func(core.Event)): the publisher
 	// of a Writer, set once the host knows where the Session's Events go.
 	SetPublisher any
@@ -201,6 +204,9 @@ var (
 	// ReportOf is func(core.ContextInspection) record.Report: the Report of
 	// the ContextInspection a live Session returns.
 	ReportOf any
+	// OpenRun is func(*record.Record) models.RunID: the Run that started and
+	// never ended on the Record, or empty when no Run is open.
+	OpenRun any
 )
 
 // The calls of the core that the inspection of a Record and the host's own
