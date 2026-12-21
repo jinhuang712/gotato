@@ -83,7 +83,7 @@ func nonPrinting(r rune) bool { return !strconv.IsPrint(r) }
 
 func isRebasedNotice(kind string) bool {
 	switch kind {
-	case postoffice.NoticeWorkspaceContext, postoffice.NoticeRulesChanged, postoffice.NoticeSkillChanged, postoffice.NoticeMCPChanged:
+	case postoffice.NoticeWorkspaceContext, postoffice.NoticeRulesChanged, postoffice.NoticeRulesActivated, postoffice.NoticeSkillChanged, postoffice.NoticeMCPChanged:
 		return true
 	}
 	return false

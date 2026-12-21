@@ -113,11 +113,12 @@ func New(cfg Config) (*Local, error) {
 		Models:   account,
 		NewModel: cfg.NewModel,
 		Tools:    tools, ContextBuilder: l.contextBuilder(reg.ContextBuilder()),
-		ModelTools: l.modelTools,
-		Pin:        pinWith(reg),
-		Versions:   versionsWith(reg),
-		Describe:   describeWith(reg, outside),
-		FilesDir:   filepath.Join(cmp.Or(cfg.DataDir, temp), filesDir), DescribeFile: sandbox.DescribeFile,
+		ModelTools:     l.modelTools,
+		Pin:            pinWith(reg),
+		Versions:       versionsWith(reg),
+		MatchPathRules: matchPathRulesWith(reg),
+		Describe:       describeWith(reg, outside),
+		FilesDir:       filepath.Join(cmp.Or(cfg.DataDir, temp), filesDir), DescribeFile: sandbox.DescribeFile,
 		Tasks:            taskSource{l.sandbox},
 		Workspaces:       named,
 		ResolveWorkspace: localWorkspace,
@@ -234,13 +235,15 @@ func versionsWith(reg *registry.Registry) func(models.SessionID) harness.Version
 			ContextHash:     snap.Hash,
 			Rules:           snap.RuleVersions,
 			AtomicRules:     snap.AtomicRuleVersions,
+			PathRules:       snap.PathRuleVersions,
 			Skills:          snap.SkillVersions,
 			WorkspaceText:   snap.WorkspaceSection,
 			FoldersText:     snap.FoldersText,
 			SkillsText:      snap.SkillsText,
 			ContextText:     snap.WorkspaceContext,
 			RuleTexts:       snapshotRuleTexts(snap),
-			AtomicRuleItems: snapshotAtomicItems(snap),
+			AtomicRuleItems: snapshotAtomicItems(snap, snap.AtomicRuleVersions),
+			PathRuleItems:   snapshotAtomicItems(snap, snap.PathRuleVersions),
 			SkillDescs:      snapshotSkillDescs(snap),
 		}
 	}
@@ -256,9 +259,19 @@ func snapshotRuleTexts(snap *registry.Snapshot) map[string]string {
 	return out
 }
 
-func snapshotAtomicItems(snap *registry.Snapshot) map[string]rules.Rule {
-	out := make(map[string]rules.Rule, len(snap.AtomicRuleVersions))
-	for key := range snap.AtomicRuleVersions {
+func matchPathRulesWith(reg *registry.Registry) func(models.SessionID, string) []rules.Rule {
+	return func(session models.SessionID, targetPath string) []rules.Rule {
+		snap := reg.Held(session)
+		if snap == nil {
+			return nil
+		}
+		return snap.MatchPathRules(targetPath)
+	}
+}
+
+func snapshotAtomicItems(snap *registry.Snapshot, versions map[string]string) map[string]rules.Rule {
+	out := make(map[string]rules.Rule, len(versions))
+	for key := range versions {
 		if r, ok := snap.AtomicRule(key); ok {
 			out[key] = r
 		}

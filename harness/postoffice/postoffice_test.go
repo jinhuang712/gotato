@@ -22,6 +22,7 @@ func TestTheTableListsEveryKindOnce(t *testing.T) {
 		postoffice.NoticeRunStopped:       postoffice.WriterHarness,
 		postoffice.NoticeSessionRewound:   postoffice.WriterHarness,
 		postoffice.NoticeRulesChanged:     postoffice.WriterHarness,
+		postoffice.NoticeRulesActivated:   postoffice.WriterHarness,
 		postoffice.NoticeSkillChanged:     postoffice.WriterHarness,
 		postoffice.NoticeMCPChanged:       postoffice.WriterHarness,
 		postoffice.NoticeSegmentClosed:    postoffice.WriterHarness,

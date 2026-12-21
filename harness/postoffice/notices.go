@@ -38,6 +38,7 @@ const sessionRewoundText = "The conversation went back to this point, and what f
 const (
 	NoticeWorkspaceContext = contract.NoticeWorkspaceContext
 	NoticeRulesChanged     = "rules_changed"
+	NoticeRulesActivated   = "rules_activated"
 	NoticeSkillChanged     = "skill_changed"
 	NoticeMCPChanged       = "mcp_changed"
 )
@@ -108,6 +109,10 @@ var table = []Row{
 	{
 		Kind: NoticeRulesChanged, Writer: WriterHarness,
 		When: "a rule file of the Run about to start was added, changed or removed since the Session's last Run",
+	},
+	{
+		Kind: NoticeRulesActivated, Writer: WriterHarness,
+		When: "a file tool reads, writes, edits, or views a path matching one or more path-scoped rules not yet active in the Context",
 	},
 	{
 		Kind: NoticeSkillChanged, Writer: WriterHarness,

@@ -27,6 +27,7 @@ type Versions struct {
 	ContextHash string            `json:"context_hash,omitempty"`
 	Rules       map[string]string `json:"rules,omitempty"`
 	AtomicRules map[string]string `json:"atomic_rules,omitempty"`
+	PathRules   map[string]string `json:"path_rules,omitempty"`
 	Skills      map[string]string `json:"skills,omitempty"`
 	MCP         map[string]string `json:"mcp,omitempty"`
 
@@ -36,6 +37,7 @@ type Versions struct {
 	ContextText     string                `json:"-"`
 	RuleTexts       map[string]string     `json:"-"`
 	AtomicRuleItems map[string]rules.Rule `json:"-"`
+	PathRuleItems   map[string]rules.Rule `json:"-"`
 	SkillDescs      map[string]string     `json:"-"`
 }
 
@@ -114,6 +116,7 @@ func (h *Harness) pendingConfigLetters(id, given, encoded string, tail []models.
 		return letters
 	}
 	if needsContext {
+		letters = append(letters, rebasedPathRuleLetters(id, tail, before, now)...)
 		letters = append(letters, loadedSkillLetters(id, tail, before, now)...)
 		return append(letters, mcpChangeLetters(id, before.MCP, now.MCP)...)
 	}
@@ -139,7 +142,7 @@ func (h *Harness) configLetters(id string, tail []models.Message, before, now Ve
 	if update := workspaceDelta(before, now); update != "" {
 		letters = append(letters, postoffice.WorkspaceContext(id, update))
 	}
-	letters = append(letters, ruleChangeLetters(id, before, now)...)
+	letters = append(letters, ruleChangeLetters(id, tail, before, now)...)
 	letters = append(letters, mcpChangeLetters(id, before.MCP, now.MCP)...)
 	if scopeChanged {
 		return append(letters, loadedSkillLetters(id, tail, before, now)...)
@@ -176,7 +179,7 @@ func skillDeltaLetter(id, name string, change postoffice.Change, wasLoaded bool,
 	}
 }
 
-func ruleChangeLetters(id string, before, now Versions) []postoffice.Letter {
+func ruleChangeLetters(id string, tail []models.Message, before, now Versions) []postoffice.Letter {
 	fileDiff := changes(before.Rules, now.Rules)
 	var fileChanges []postoffice.FileRuleChange
 	for _, path := range slices.Sorted(maps.Keys(fileDiff)) {
@@ -186,16 +189,64 @@ func ruleChangeLetters(id string, before, now Versions) []postoffice.Letter {
 			Content: now.RuleTexts[path],
 		})
 	}
-	atomicDiff := changes(before.AtomicRules, now.AtomicRules)
-	var atomicChanges []postoffice.AtomicRuleChange
-	for _, key := range slices.Sorted(maps.Keys(atomicDiff)) {
-		atomicChanges = append(atomicChanges, postoffice.AtomicRuleChange{
-			Key:    key,
-			Change: atomicDiff[key],
-			Rule:   now.AtomicRuleItems[key],
-		})
-	}
+	atomicChanges := mergeAtomicRuleChanges(tail, before, now)
 	return postoffice.RuleChangeLetters(id, fileChanges, atomicChanges)
+}
+
+func mergeAtomicRuleChanges(tail []models.Message, before, now Versions) []postoffice.AtomicRuleChange {
+	byKey := map[string]postoffice.AtomicRuleChange{}
+	for key, ch := range changes(before.AtomicRules, now.AtomicRules) {
+		byKey[key] = postoffice.AtomicRuleChange{
+			Key:    key,
+			Change: ch,
+			Rule:   now.AtomicRuleItems[key],
+		}
+	}
+	applyActivatedPathRuleChanges(byKey, activePathRuleKeys(tail), before, now)
+	out := make([]postoffice.AtomicRuleChange, 0, len(byKey))
+	for _, key := range slices.Sorted(maps.Keys(byKey)) {
+		out = append(out, byKey[key])
+	}
+	return out
+}
+
+func rebasedPathRuleLetters(id string, tail []models.Message, before, now Versions) []postoffice.Letter {
+	activated := activePathRuleKeys(tail)
+	if len(activated) == 0 {
+		return nil
+	}
+	var atomicChanges []postoffice.AtomicRuleChange
+	for _, key := range slices.Sorted(maps.Keys(activated)) {
+		if _, promoted := now.AtomicRules[key]; promoted {
+			continue
+		}
+		nowVer, stillPath := now.PathRules[key]
+		switch {
+		case !stillPath:
+			atomicChanges = append(atomicChanges, postoffice.AtomicRuleChange{Key: key, Change: postoffice.Removed})
+		case before.PathRules[key] != nowVer:
+			atomicChanges = append(atomicChanges, postoffice.AtomicRuleChange{Key: key, Change: postoffice.Changed, Rule: now.PathRuleItems[key]})
+		}
+	}
+	return postoffice.RuleChangeLetters(id, nil, atomicChanges)
+}
+
+func applyActivatedPathRuleChanges(byKey map[string]postoffice.AtomicRuleChange, activated map[string]bool, before, now Versions) {
+	for key := range activated {
+		if _, promoted := now.AtomicRules[key]; promoted {
+			// Activated path rule became always-on: report as updated rather than removed + added.
+			byKey[key] = postoffice.AtomicRuleChange{Key: key, Change: postoffice.Changed, Rule: now.AtomicRuleItems[key]}
+			continue
+		}
+		nowVer, stillPath := now.PathRules[key]
+		if !stillPath {
+			byKey[key] = postoffice.AtomicRuleChange{Key: key, Change: postoffice.Removed}
+			continue
+		}
+		if before.PathRules[key] != nowVer {
+			byKey[key] = postoffice.AtomicRuleChange{Key: key, Change: postoffice.Changed, Rule: now.PathRuleItems[key]}
+		}
+	}
 }
 
 // loadedSkillLetters returns skill_changed notices for skills already loaded in

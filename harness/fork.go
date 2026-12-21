@@ -26,6 +26,7 @@ var staleNotices = []string{
 	postoffice.NoticeModelChanged,
 	postoffice.NoticeWorkspaceContext,
 	postoffice.NoticeRulesChanged,
+	postoffice.NoticeRulesActivated,
 	postoffice.NoticeSkillChanged,
 	postoffice.NoticeMCPChanged,
 }

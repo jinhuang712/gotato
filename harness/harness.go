@@ -17,6 +17,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
+	"github.com/jinhuang712/gotato/harness/rules"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
@@ -84,6 +85,10 @@ type Config struct {
 	// Versions are the rules and skills of the Run a Session is pinned for.
 	// Nil tells no model of a change to them.
 	Versions func(session models.SessionID) Versions
+	// MatchPathRules returns the active path-scoped atomic rules from the
+	// Session's pinned snapshot matching targetPath. Nil disables path-scoped
+	// rule activation.
+	MatchPathRules func(session models.SessionID, targetPath string) []rules.Rule
 	// Describe fills the rules, skills and problems of a Catalog for a
 	// workspace. Nil is none.
 	Describe func(workspace string) (rules []contract.RuleInfo, skills []contract.SkillInfo, problems []string)
