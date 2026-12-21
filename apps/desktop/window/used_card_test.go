@@ -67,7 +67,7 @@ func TestUsedCardDetails(t *testing.T) {
 	}
 }
 
-// The measurement cards open their own summary above the usage ledger.
+// The request ledger is exclusive to Open usage on a reply.
 func TestMeasurementCardDetails(t *testing.T) {
 	for _, c := range []struct{ name, says string }{{cardCost, "Web"}, {cardCache, "Last miss"}, {cardSpeed, "Peak"}} {
 		for _, place := range cardPlaces {
@@ -81,7 +81,7 @@ func TestMeasurementCardDetails(t *testing.T) {
 				t.Fatalf("%v: %q", err, r.tt.Texts())
 			}
 			settle(r.tt)
-			if !r.shows(c.says) || !r.shows("Usage") || !r.shows("Total") || r.shows("Breakdown") || r.shows(label) {
+			if !r.shows(c.says) || r.shows("Usage") || r.shows("Request") || r.shows("Total") || r.shows("Breakdown") || r.shows(label) {
 				t.Errorf("%s, %s: expanded measurement shows %q", label, place, r.tt.Texts())
 			}
 			r.tt.Key(0, ui.KeyEscape)

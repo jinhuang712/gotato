@@ -112,13 +112,12 @@ function progress(v){
  return '<div class="grid">'+(v==='B'?now:'<section><strong>2 / 5</strong> completed</section>')+'<div>'+rows.join('')+'</div></div>'
 }
 function measure(v,kind){
- const ledger='<details><summary>Usage <span>8 requests</span></summary><p>2.3k input · 1.6k output · $0.184</p></details>'
  const facts=rows=>rows.map(([key,value])=>'<div class="row"><span>'+key+'</span>'+value+'</div>').join('')
- if(kind==='Cost')return '<section><strong>$0.184</strong></section><div class="metrics"><div><div class="title">By token type</div>'+facts([['Input','$0.134'],['Cached','$0.026'],['Output','$0.024']])+'</div><div><div class="title">By source</div>'+facts([['Conversation','$0.178'],['Files','$0.004'],['Web','$0.002']])+'</div></div>'+ledger
+ if(kind==='Cost')return '<section><strong>$0.184</strong></section><div class="metrics"><div><div class="title">By token type</div>'+facts([['Input','$0.134'],['Cached','$0.026'],['Output','$0.024']])+'</div><div><div class="title">By source</div>'+facts([['Conversation','$0.178'],['Files','$0.004'],['Web','$0.002']])+'</div></div>'
  const chart='<svg viewBox="0 0 380 100" preserveAspectRatio="none" class="plot"><path stroke="currentColor" fill="none" stroke-width="2" d="M0 80Q25 29 48 43T96 37T144 27T192 47T240 44T288 25T336 20T380 9"/></svg>'
- if(kind==='Cache')return '<section><strong>71%</strong> cache read</section><div class="metrics"><div><div class="title">Recent requests</div>'+chart.replace('</svg>','<path stroke="#c6a972" fill="none" stroke-width="2" d="M0 10Q25 70 48 45T96 60T144 74T192 53T240 58T288 78T336 83T380 87"/></svg>')+'</div><div>'+facts([['Read','87k'],['Written','33k'],['Misses','1'],['Saved','$0.212']])+'</div></div>'+ledger
+ if(kind==='Cache')return '<section><strong>71%</strong> cache read</section><div class="metrics"><div><div class="title">Recent requests</div>'+chart.replace('</svg>','<path stroke="#c6a972" fill="none" stroke-width="2" d="M0 10Q25 70 48 45T96 60T144 74T192 53T240 58T288 78T336 83T380 87"/></svg>')+'</div><div>'+facts([['Read','87k'],['Written','33k'],['Misses','1'],['Saved','$0.212']])+'</div></div>'
  const stats=[['Average','106 tok/s'],['Peak','132 tok/s'],['First token','600 ms'],['Output','1.6k']].map(([key,value])=>'<div class="row"><span>'+key+'</span>'+value+'</div>').join('')
- return '<section><strong>125</strong>tok/s</section><div class="metrics"><div><div class="title">Recent replies <small>8 turns</small></div>'+chart+'</div><div>'+stats+'</div></div>'+ledger
+ return '<section><strong>125</strong>tok/s</section><div class="metrics"><div><div class="title">Recent replies <small>8 turns</small></div>'+chart+'</div><div>'+stats+'</div></div>'
 }
 function draw(){
  const kind=$('#kind').value

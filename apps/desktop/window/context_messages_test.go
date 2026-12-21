@@ -236,8 +236,8 @@ func TestContextUsageCountsCanceledAndFailedCompactions(t *testing.T) {
 	if n := len(rows); n != 6 {
 		t.Fatalf("got %d usage rows, want 6: %+v", n, rows)
 	}
-	assertCompactionUsage(t, a, rows[2], "Compaction (canceled)", requests[1].Usage)
-	assertCompactionUsage(t, a, rows[3], "Compaction (failed)", requests[2].Usage)
+	assertCompactionUsage(t, a, rows[3], "Compaction (canceled)", requests[1].Usage)
+	assertCompactionUsage(t, a, rows[2], "Compaction (failed)", requests[2].Usage)
 	wantedCost := money(timeline.Cost(want, sonnetRates))
 	total := []string{"Total", thousands(int(want.InputTokens)), "0", "0", thousands(int(want.OutputTokens)), "", "66 t/s", wantedCost}
 	if !slices.Equal(rows[5].cells, total) || !r.shows(wantedCost) {
@@ -264,7 +264,7 @@ func assertUsageColumns(t *testing.T, r *cardRig, rows []usageRow) {
 		}
 	}
 	first, last := r.mustFind("Request"), r.mustFind("Cost")
-	if last.X+last.W-first.X > columnWidth-2*contextPad || first.Y != last.Y {
+	if last.X+last.W-first.X > contextMaxWidth-2*contextPad || first.Y != last.Y {
 		t.Errorf("usage headings stand at %v and %v", first, last)
 	}
 	for _, label := range []string{"Speed", "Compaction (canceled)", "Compaction (failed)", "64 t/s", "68 t/s", "66 t/s"} {

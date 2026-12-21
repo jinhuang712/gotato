@@ -53,6 +53,8 @@ type State struct {
 	requests []TurnUsage
 	turns    int
 	clock    turnClock
+	// nextOrigin collects the inputs committed for the next Turn.
+	nextOrigin RequestOrigin
 	// compacted says a compaction ended with no Turn in flight, so the next
 	// Turn follows it.
 	compacted bool
@@ -260,7 +262,11 @@ func (s *State) contextBuilt(e core.ContextBuilt) bool {
 	if t := s.openTurn(); t != nil {
 		t.Request = requestOf(e.Parts)
 	}
-	c := &s.context
+	s.context.recordRequest(e)
+	return true
+}
+
+func (c *Context) recordRequest(e core.ContextBuilt) {
 	c.PrefixStable = c.PrefixHash != "" && c.PrefixHash == e.PrefixHash
 	c.PrefixHash = e.PrefixHash
 	c.SystemTokens, c.ToolDefsTokens, c.SegmentsTokens, c.HistoryTokens, c.ToolResultsTokens, c.NoticeTokens = 0, 0, 0, 0, 0, 0
@@ -281,7 +287,6 @@ func (s *State) contextBuilt(e core.ContextBuilt) bool {
 		}
 	}
 	c.TotalTokens = c.SystemTokens + c.ToolDefsTokens + c.SegmentsTokens + c.HistoryTokens + c.ToolResultsTokens + c.NoticeTokens
-	return true
 }
 
 func (s *State) compactionEnded(e core.CompactionEnded) bool {
@@ -315,7 +320,7 @@ func compactionElapsed(c *core.Compaction, startedAt, endedAt time.Time) time.Du
 
 func recapRecordOf(e core.CompactionEnded) recapRecord {
 	return recapRecord{
-		run: e.Running, at: e.Time, usage: e.Compaction.RecapUsage,
+		run: e.Running, at: e.Time, usage: e.Compaction.RecapUsage, segment: e.Compaction.Segment,
 		elapsed: elapsedMS(e.Compaction.ElapsedMS), replyElapsed: elapsedMS(e.Compaction.RecapElapsedMS),
 	}
 }

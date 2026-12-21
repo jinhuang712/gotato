@@ -170,7 +170,7 @@ func (a *App) inspectionHeader(preview *ui.Signal[bool], card string, cv *conver
 		ui.Show(preview.Get, func() {
 			a.textButton("context-back", messagesTitle, contextBack, nil).Label(messagesTitle).OnClick(func() { preview.Set(false) })
 		}, func() {
-			title, mark := "Usage", cardIcon(cardCost)
+			title, mark := "Usage", usageMark
 			if card != usageTarget {
 				title, mark = a.face(cv, a.prefs.Peek().card(card)).title, cardIcon(card)
 			}
@@ -196,25 +196,25 @@ func (a *App) inspectionHeader(preview *ui.Signal[bool], card string, cv *conver
 
 func (a *App) expandedCard(cv *conversation, card string) {
 	if card == usageTarget {
-		a.inspectionPage(func() { a.usageSection(cv) })
+		a.wideInspection(func() { a.usageSection(cv) })
 		return
 	}
 	details := a.face(cv, a.prefs.Peek().card(card)).details
 	switch card {
 	case cardCost, cardCache, cardSpeed:
-		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
-			ui.Column().Style(inspectionColumn, s.MaxWidth(contextMaxWidth)).Children(func() {
-				ui.Column().Style(s.Margin(0, 0, contextGap, 0)).Children(details)
-				contextHeading("Usage")
-				a.usageSection(cv)
-			})
-		})
+		a.wideInspection(details)
 	case cardProgress:
 		a.inspectionPage(details)
 	default:
 		// The file and task lists own their scroll position and fill the available height.
 		ui.Column().Style(inspectionColumn, s.Grow(1), s.MinHeight(0)).Children(details)
 	}
+}
+
+func (a *App) wideInspection(contents func()) {
+	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+		ui.Column().Style(inspectionColumn, s.MaxWidth(contextMaxWidth)).Children(contents)
+	})
 }
 
 var inspectionColumn = s.Of(s.Width(s.Fill), s.MaxWidth(columnWidth), s.Margin(0, s.AutoMargin), s.Padding(contextGap, contextPad, contextPad, contextPad), s.Gap(gapLoose))

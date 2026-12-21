@@ -540,7 +540,7 @@ The maintainer asked to extend the [Context comparison](prototype/explorations/c
 | B, narrow rail | Leaves less room for details. |
 | C, cover the conversation and Overview | Reuse the chosen [S7 Context Profile](#screen-context-profile) frame. Keep the conversation mounted and return with the inward arrows or Escape. |
 
-The [interior comparison](prototype/explorations/expanded-cards.html) explores horizontal category filters, a side list of filters and collapsible groups. Those controls remain exploratory. The native window retains the existing reading order and shows category totals, with the wider measurement area and the return behavior described in *Expand Context across the conversation and Overview*.
+The [interior comparison](prototype/explorations/expanded-cards.html) explores horizontal category filters, a side list of filters and collapsible groups. Those controls remain exploratory. The native window keeps category totals and the return behavior described in *Expand Context across the conversation and Overview*. Cost, Cache and Speed each show their own summary. The request ledger lives only in [S7 Context Profile](#screen-context-profile)’s separate Usage view.
 
 **Proof**: MCP only, 2026-12-20. TestMCPCardColumnAlignment checked both large placements. Five sizes rendered offscreen in light and dark with normal, single-failure, multiple-failure and long-name examples. Offscreen 2026-12-21. TestOverviewCardActionRoom, TestResizeProgressOverComposer and TestMeasurementCardDetails check the shared controls, expansion and Escape. Offscreen 2026-12-21. TestOverviewCollapseKeepsSourceCardInView and TestOverviewReturnsFromMCPSettings cover both destinations.
 
@@ -953,17 +953,27 @@ The maintainer chose C on 2026-12-21. The rounded surface covers the conversatio
 | B | Collapse Overview into icons | Still takes room from the timeline |
 | C | Cover Overview and the conversation | **Chosen**. Breakdown and compaction can stand next to the segments. |
 
-Rank the parts and their bars by decreasing tokens. Notices stand alongside Conversation. Show the recorded estimate once, without a disclosure when there is no finer breakdown. Keep the timeline in conversation order. Usage has its own entry from Cost, Cache and Speed. Keep the on-demand preview chosen on 2026-12-11. Its label reflects that it reconstructs the next request.
+Rank the parts and their bars by decreasing tokens. Notices stand alongside Conversation. Show the recorded estimate once, without a disclosure when there is no finer breakdown. Keep the timeline in conversation order. Open Usage from a reply. No Overview card embeds the request table. Keep the on-demand preview chosen on 2026-12-11. Its label reflects that it reconstructs the next request.
 
 [Selected window](prototype/screens/s7-context-profile.html) · [Comparison](prototype/explorations/context-window.html) · [Earlier preview study](prototype/explorations/context-messages.html)
 
-**Proof**: 2026-12-21, offscreen. TestContextWindow, TestContextCardOpensContext, TestContextReturnKeepsDraft, TestContextMeterAndCheckpoint and TestContextMergedSegment cover the layout and return paths. TestContextKeepsExpandedSegment, TestContextFollowsConversation and TestContextPreviewWaitsForHistory cover reflow, switching and replay. TestSnapshotContextWindow and TestSnapshotContextStacked draw both themes. TestContextMessagesAreLoadedOnlyOnDisclosure and TestContextPreviewWaitsForTheRunToFinish cover Preview. Offscreen 2026-12-21. TestNoticesStandAlone checks the independent Notices row, card, current tail and JSON totals. Offscreen 2026-12-21. TestContextShortcutFromExpandedCard covers switching from Files in one press and returning with Escape.
+The maintainer specified the [standalone Usage view](prototype/screens/s7-usage.html) on 2026-12-21. The [comparison](prototype/explorations/request-usage.html) records the alternatives.
 
-**Files** (3):
+| Usage | Verdict |
+| --- | --- |
+| A, embedded under each measurement | Repeats the same table on three different pages. |
+| B, separate with numbered rows | The newest row is first but a number alone cannot identify a request. |
+| C, separate with named rows | Matches the requested behavior. Show the prompt, tool result or compaction alongside the original number and time, most recent first. |
+
+**Proof**: 2026-12-21, offscreen. TestContextWindow, TestContextCardOpensContext, TestContextReturnKeepsDraft, TestContextMeterAndCheckpoint and TestContextMergedSegment cover the layout and return paths. TestContextKeepsExpandedSegment, TestContextFollowsConversation and TestContextPreviewWaitsForHistory cover reflow, switching and replay. TestSnapshotContextWindow and TestSnapshotContextStacked draw both themes. TestContextMessagesAreLoadedOnlyOnDisclosure and TestContextPreviewWaitsForTheRunToFinish cover Preview. Offscreen 2026-12-21. TestNoticesStandAlone checks the independent Notices row, card, current tail and JSON totals. Offscreen 2026-12-21. TestContextShortcutFromExpandedCard covers switching from Files in one press and returning with Escape. Offscreen 2026-12-21. TestUsageOrderAndIdentity covers the newest-first view, stable totals and original row costs. TestReplyMenuOpensUsage verifies entry from a reply.
+
+**Files** (5):
 
 - [context-messages.html](<prototype/explorations/context-messages.html>) (exploration)
 - [context-window.html](<prototype/explorations/context-window.html>) (exploration)
+- [request-usage.html](<prototype/explorations/request-usage.html>) (exploration)
 - [s7-context-profile.html](<prototype/screens/s7-context-profile.html>) (prototype)
+- [s7-usage.html](<prototype/screens/s7-usage.html>) (prototype)
 
 **Delivered by** (1):
 

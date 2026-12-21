@@ -71,7 +71,7 @@ func (a *App) toolWords(cv *conversation, id string, t *timeline.ToolCall, open 
 		}
 		recap := func() string {
 			cv.state()
-			return toolRecap(t)
+			return t.Recap()
 		}
 		ui.Show(func() bool { return recap() != "" }, func() {
 			// The target gives way first: the recap says what the call is for.
@@ -142,15 +142,6 @@ func (a *App) detail() detailLevel {
 		return detailLevel(i)
 	}
 	return detailDefault
-}
-
-// toolRecap is the tool call recap the model wrote in the call, or "".
-func toolRecap(t *timeline.ToolCall) string {
-	var args contract.ToolCallRecapArgs
-	if json.Unmarshal(t.Args, &args) != nil {
-		return ""
-	}
-	return args.ToolCallRecap
 }
 
 // fullCommand is the whole command of a bash call, which its line cuts to

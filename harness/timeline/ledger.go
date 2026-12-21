@@ -9,6 +9,23 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
+// RequestOrigin identifies the conversation inputs associated with a request.
+type RequestOrigin struct {
+	// Prompt is the user-visible text newly committed before the request.
+	Prompt string
+	// ToolID is the first visible tool whose result was committed before the
+	// request, or the first reported tool when none had a visible item.
+	ToolID string
+	// Subject is the selected tool's existing file or skill summary, when present.
+	Subject string
+	// Recap is the purpose the model supplied on this tool call.
+	Recap string
+	// ToolResults counts the tool results newly committed before the request.
+	ToolResults int
+	// Segment is the segment the compaction closed or merged, or zero if unknown.
+	Segment int
+}
+
 // TurnUsage is what one model request of the conversation used: a Turn's, or
 // the one that wrote the Recap of a compaction.
 type TurnUsage struct {
@@ -45,6 +62,8 @@ type TurnUsage struct {
 	Failed bool `json:"failed,omitempty"`
 	// Cause is the failure code when Failed is true.
 	Cause models.ErrorCode `json:"cause,omitempty"`
+	// Origin is the display context for the request.
+	Origin RequestOrigin `json:"-"`
 }
 
 // LiveSpeed captures streaming timing for the reply currently in flight.
@@ -107,6 +126,8 @@ type turnClock struct {
 	replyAt time.Time
 	heard   bool
 	live    LiveSpeed
+	// calls is the committed reply's batch, before its results arrive.
+	calls []models.ToolCall
 }
 
 // LiveSpeed returns the streaming timing of the reply in flight.
@@ -124,16 +145,25 @@ func (s *State) Requests() []TurnUsage { return slices.Clone(s.requests) }
 // applyTurns folds the Events that make the usage ledger.
 func (s *State) applyTurns(e core.Event) bool {
 	switch e := e.(type) {
+	case core.RunStarted, core.SessionRewound:
+		s.nextOrigin = RequestOrigin{}
+		return false
 	case core.TurnStarted:
+		var origin RequestOrigin
+		if e.RunID == s.run.ID {
+			origin = s.nextOrigin
+		}
+		s.nextOrigin = RequestOrigin{}
 		s.clock = turnClock{open: len(s.requests)}
 		s.turns++
-		s.requests = append(s.requests, TurnUsage{Number: s.turns, Run: e.RunID, Turn: e.Turn, Compacted: s.compacted})
+		s.requests = append(s.requests, TurnUsage{Number: s.turns, Run: e.RunID, Turn: e.Turn, Compacted: s.compacted, Origin: origin})
 		s.compacted = false
 	case core.ReplyStarted:
 		s.clock.startReply(s.openTurn(), e.Time)
 	case core.TextDelta, core.ReasoningDelta, core.ReplyPartKept:
 		s.clock.piece(s.openTurn(), e)
 	case core.ReplyEnded:
+		s.clock.calls = e.Message.ToolCalls
 		s.answered(e.Model)
 		s.clock.finishReply(s.openTurn(), e)
 	case core.ReplyCutOff:
@@ -152,6 +182,7 @@ func (s *State) applyTurns(e core.Event) bool {
 		s.clock = turnClock{open: -1}
 	case core.RunEnded:
 		s.clock = turnClock{open: -1}
+		s.nextOrigin = RequestOrigin{}
 	default:
 		return false
 	}
@@ -211,6 +242,7 @@ func (s *State) compactionSeen() {
 }
 
 type recapRecord struct {
+	segment      int
 	run          models.RunID
 	at           time.Time
 	usage        *models.Usage
@@ -229,7 +261,7 @@ func (s *State) recapUsed(rec recapRecord) {
 	row := TurnUsage{
 		Run: rec.run, Usage: *rec.usage, StartedAt: rec.at,
 		Elapsed: rec.elapsed, ReplyElapsed: rec.replyElapsed,
-		Failed: rec.failed, Cause: rec.cause,
+		Failed: rec.failed, Cause: rec.cause, Origin: RequestOrigin{Segment: rec.segment},
 	}
 	for _, t := range slices.Backward(s.requests) {
 		if t.Model != "" {

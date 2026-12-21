@@ -15,6 +15,15 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
+// Recap is the tool call recap the model wrote in the call, or "".
+func (t *ToolCall) Recap() string {
+	var args contract.ToolCallRecapArgs
+	if json.Unmarshal(t.Args, &args) != nil {
+		return ""
+	}
+	return args.ToolCallRecap
+}
+
 // toolCalled makes the pending Item of one call a reply asked for. A call of
 // update_session makes none: its report waits for the tool to accept it.
 func (s *State) toolCalled(c models.ToolCall, at time.Time) {
@@ -85,6 +94,7 @@ func (s *State) toolEnded(e core.ToolEnded) bool {
 }
 
 func (s *State) toolResultCommitted(e core.ToolResultCommitted) bool {
+	s.noteRequestResult(e)
 	delete(s.running, e.CallID)
 	delete(s.unended, e.CallID)
 	if args, ok := s.reports[e.CallID]; ok {
@@ -115,6 +125,35 @@ func (s *State) toolResultCommitted(e core.ToolResultCommitted) bool {
 		s.note(item.Tool)
 	}
 	return true
+}
+
+// noteRequestResult keeps the committed batch that feeds the next Turn.
+func (s *State) noteRequestResult(e core.ToolResultCommitted) {
+	t := s.openTurn()
+	// [CONTRACT] a late result for an ended Run cannot identify the next request.
+	if t == nil || e.RunID != s.run.ID || e.RunID != t.Run || e.Turn != t.Turn {
+		return
+	}
+	origin := &s.nextOrigin
+	origin.ToolResults++
+	if origin.ToolID != "" && origin.ToolID != contract.ToolUpdateSession {
+		return
+	}
+	// [CONTRACT] a provider may reuse a CallID outside this reply's batch.
+	i := slices.IndexFunc(s.clock.calls, func(call models.ToolCall) bool { return call.ID == e.CallID })
+	if i < 0 {
+		return
+	}
+	origin.ToolID = s.clock.calls[i].ToolID
+	if origin.ToolID == contract.ToolUpdateSession {
+		return
+	}
+	call := s.tools[e.CallID].Tool
+	origin.Recap = call.Recap()
+	switch origin.ToolID {
+	case contract.ToolRead, contract.ToolView, contract.ToolWrite, contract.ToolEdit, contract.ToolLoadSkill:
+		origin.Subject = call.Summary
+	}
 }
 
 func (s *State) toolResultSpilled(e core.ToolResultSpilled) bool {

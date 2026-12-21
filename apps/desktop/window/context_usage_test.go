@@ -1,6 +1,9 @@
 package window
 
 import (
+	"fmt"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -61,5 +64,50 @@ func TestFirstTokenShowsUnderASecond(t *testing.T) {
 		if turn.FirstToken <= 0 || !r.shows(firstToken(turn.FirstToken)) {
 			t.Errorf("request %d: first token %v does not show: %q", turn.Number, turn.FirstToken, r.tt.Texts())
 		}
+	}
+}
+
+func TestRequestLabelUsesToolPurposeAndSegment(t *testing.T) {
+	turn := timeline.TurnUsage{Number: 7, Origin: timeline.RequestOrigin{
+		ToolID: "bash", Recap: "Run the window tests", ToolResults: 2,
+	}}
+	title, tip := usageIdentity(turn, "7")
+	if title != "Run the window tests" || !strings.Contains(tip, "bash +1") {
+		t.Errorf("tool request = %q %q", title, tip)
+	}
+	turn = timeline.TurnUsage{Origin: timeline.RequestOrigin{Segment: 3}}
+	if title, _ := usageIdentity(turn, compactionRow); title != "Compaction · Segment #3" {
+		t.Errorf("compaction request = %q", title)
+	}
+}
+
+func TestUsageOrderAndIdentity(t *testing.T) {
+	r := usageRig(t)
+	state := r.app.conv().state()
+	requests := state.Requests()
+	original := slices.Clone(requests)
+	rows := r.app.usageRows(requests)
+	if !slices.Equal(requests, original) {
+		t.Fatal("usage display changed request order")
+	}
+	for i, req := range original {
+		cells := rows[len(requests)-i].cells
+		cost, ok := r.app.turnCost(req)
+		if !ok || cells[0] != fmt.Sprint(req.Number) || cells[len(cells)-1] != money(cost) {
+			t.Fatalf("turn %d with cost %v rendered as %v", req.Number, cost, cells)
+		}
+	}
+	r.app.openInspection(inspectionTarget{card: usageTarget})
+	settle(r.tt)
+	for _, width := range []float32{1180, 480} {
+		r.tt.Resize(width, snapHeight)
+		settle(r.tt)
+		text := strings.Join(r.tt.Texts(), " ")
+		if !strings.Contains(text, "Go on.") || !strings.Contains(text, "chat.go") || !strings.Contains(text, "#8") || strings.Index(text, "#8") >= strings.Index(text, "#1") {
+			t.Errorf("missing message or tool identity at %v: %s", width, text)
+		}
+	}
+	if strings.Contains(r.app.contextJSON(r.app.conv()), "Go on.") {
+		t.Fatal("report exposed user text")
 	}
 }

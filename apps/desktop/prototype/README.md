@@ -18,7 +18,7 @@ The window and [UIUX.md](../specs/UIUX.md) are ahead of these pages since 2026-1
 prototype/
 ├── index.html    the directory: one link per page
 ├── assets/       tokens.css (colors and sizes), app.css and views.css (components), proto.css and proto.js (the page around them)
-├── screens/      12 pages, one screen per page (S1–S7; S6 has one page per Settings page)
+├── screens/      13 pages, including the Settings pages and the standalone request ledger
 ├── parts/        5 pages, one component or group of components per page, in every state it has
 ├── menus/        3 pages: the OS menu bar, the popovers, the right-click menus
 └── states/       7 pages, one state machine per page
@@ -55,6 +55,7 @@ Each table lists the pages of one folder. A page is one of two kinds: a `wirefra
 | [screens/s6-settings-daemon.html](screens/s6-settings-daemon.html) | S6 Settings: Daemon & Storage | The Daemon, its store and its leases | `CP11` | direction |
 | [screens/s6-settings-appearance.html](screens/s6-settings-appearance.html) | S6 Settings: Appearance & Shortcuts | Theme, sizes and the 17 shortcuts | `CP11, CP12` | direction |
 | [screens/s7-context-profile.html](screens/s7-context-profile.html) | S7 Context Profile | Ranked breakdown and compaction beside active segments. [Three layouts](explorations/context-window.html) | `CP10` | direction |
+| [screens/s7-usage.html](screens/s7-usage.html) | Usage | Latest requests first with their source. [Comparison](explorations/request-usage.html) | `CP10` | wireframe |
 
 <a id="desktop-prototype-readme-parts"></a>
 ### Parts

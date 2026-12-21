@@ -44,7 +44,7 @@ var cacheFactMarks = [factRows]*ui.SVG{
 // cacheCard is the card of the prompt cache: the share of the input it read, and
 // how long it still lasts. From the medium size on it says how the input split,
 // and in the large one the curves of the last Turns and the misses. A click
-// opens the summary above the usage ledger.
+// opens the cache summary.
 func (a *App) cacheCard(card CardPref) cardFace {
 	return cardFace{
 		title: cacheTitle,

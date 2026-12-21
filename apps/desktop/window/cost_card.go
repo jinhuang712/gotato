@@ -28,7 +28,7 @@ var mediumGrid = grid{1, sizeCaption, kindRow, filesOver}
 
 // costCard is the card of what the conversation cost: the total small, the
 // three kinds of token from the medium size on, and in the large one the
-// sources of the cost too. A click opens the summary and usage ledger.
+// sources of the cost too. A click opens the cost summary.
 func (a *App) costCard(card CardPref) cardFace {
 	return cardFace{
 		title: costTitle,

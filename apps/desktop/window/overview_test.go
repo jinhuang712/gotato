@@ -142,11 +142,11 @@ func TestExpandedMeasurementScale(t *testing.T) {
 
 func TestExpandedUsageFillsColumn(t *testing.T) {
 	r := usageRig(t)
-	r.app.openInspection(inspectionTarget{card: cardCache})
+	r.app.openInspection(inspectionTarget{card: usageTarget})
 	settle(r.tt)
 	request, cost := r.mustFind("Request"), r.mustFind("Cost")
 	if width := cost.X + cost.W - request.X; width < contextMaxWidth-2*contextPad-1 {
-		t.Fatalf("ledger width %v, want the width of the summary", width)
+		t.Fatalf("ledger width %v, want the width of the inspection", width)
 	}
 }
 
@@ -165,7 +165,7 @@ func TestExpandedCounts(t *testing.T) {
 
 func TestUsageColumnsAtNarrowWidth(t *testing.T) {
 	r := usageRig(t)
-	r.app.openInspection(inspectionTarget{card: cardCache})
+	r.app.openInspection(inspectionTarget{card: usageTarget})
 	for _, w := range []float32{480, 1200} {
 		r.tt.Resize(w, snapHeight)
 		settle(r.tt)

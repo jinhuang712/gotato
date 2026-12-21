@@ -119,7 +119,7 @@ func compactedApp(t *testing.T) (*App, *conversation) {
 }
 
 // The request that writes a compaction's Recap is paid for, so the usage
-// table has a row for it before the request it was made for, the totals and
+// table has a row for it in reverse request order, the totals and
 // the money count it, and the Turns keep their numbers and their last one.
 func TestUsageCountsTheRequestOfACompaction(t *testing.T) {
 	a, cv := compactedApp(t)
@@ -129,7 +129,7 @@ func TestUsageCountsTheRequestOfACompaction(t *testing.T) {
 	for _, row := range rows {
 		names = append(names, row.cells[0])
 	}
-	if got, want := strings.Join(names, ","), "Request,1,Compaction,2,3,4,Compaction,Compaction,Total"; got != want {
+	if got, want := strings.Join(names, ","), "Request,Compaction,Compaction,4,3,2,Compaction,1,Total"; got != want {
 		t.Fatalf("rows = %s, want %s", got, want)
 	}
 	turns, recaps := uint64(4), uint64(3)
@@ -208,7 +208,7 @@ func TestACompactionUnfoldsWhatItKept(t *testing.T) {
 
 func TestSnapshotCompactionUsage(t *testing.T) {
 	a, _ := compactedApp(t)
-	a.ToggleContext()
+	a.openInspection(inspectionTarget{card: usageTarget})
 	snap(t, "compaction-usage", snapWidth, snapHeight, a.View)
 }
 
