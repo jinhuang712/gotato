@@ -23,6 +23,9 @@ const modelCallDeadline = 10 * time.Minute
 // noDeadline turns a runtime deadline off.
 const noDeadline = -1
 
+// maxParallelTools caps concurrent non-sequential tool calls in one Turn.
+const maxParallelTools = 8
+
 // agentKey is the metadata key the Runner keeps a Session's AgentProfile in.
 const agentKey = host.ReservedPrefix + "agent"
 
@@ -232,7 +235,11 @@ func (h *Harness) registerProfile(name, model string, reg registeredProfile) err
 			Recap:         compaction.ModelRecap{MergeModel: reg.mergeModel, Timeout: modelCallDeadline},
 		},
 		RunTimeout: noDeadline,
-		Limits:     &core.Limits{ToolCallDeadline: noDeadline, ModelCallDeadline: modelCallDeadline},
+		Limits: &core.Limits{
+			ToolCallDeadline:  noDeadline,
+			ModelCallDeadline: modelCallDeadline,
+			MaxParallelTools:  maxParallelTools,
+		},
 	})
 	if err != nil {
 		return fmt.Errorf("harness: register the profile %s: %w", name, err)

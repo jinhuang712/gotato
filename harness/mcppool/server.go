@@ -352,7 +352,10 @@ func (p *Pool) newToolSet(def contract.MCPServer, description string) (*mcp.Tool
 			return cmd
 		})
 	}
-	options := []mcp.ToolSetOption{mcp.WithConnectTimeout(p.connectTimeout())}
+	options := []mcp.ToolSetOption{
+		mcp.WithConnectTimeout(p.connectTimeout()),
+		mcp.WithSequentialWrites(),
+	}
 	if description != "" {
 		options = append(options, mcp.WithDescription(description))
 	}

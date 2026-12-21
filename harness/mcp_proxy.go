@@ -32,7 +32,10 @@ func (h *Harness) callToolTool() models.Tool {
 	if err != nil {
 		panic(fmt.Sprintf("harness: build %s: %v", contract.ToolCallTool, err))
 	}
-	return &proxyTool{spec: schema.Spec(), run: h.runCallTool}
+	spec := schema.Spec()
+	// [CONCURRENCY] call_tool can invoke any mutating MCP tool dynamically, so it runs sequentially.
+	spec.Sequential = true
+	return &proxyTool{spec: spec, run: h.runCallTool}
 }
 
 type proxyTool struct {

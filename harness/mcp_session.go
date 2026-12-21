@@ -26,6 +26,7 @@ type frozenMCPTool struct {
 	Description string            `json:"description,omitempty"`
 	InputSchema json.RawMessage   `json:"input_schema,omitempty"`
 	Effect      models.ToolEffect `json:"effect,omitempty"`
+	Sequential  bool              `json:"sequential,omitempty"`
 }
 
 func (f frozenMCPTool) spec() models.ToolSpec {
@@ -35,6 +36,7 @@ func (f frozenMCPTool) spec() models.ToolSpec {
 		Description: f.Description,
 		InputSchema: slices.Clone(f.InputSchema),
 		Effect:      f.Effect,
+		Sequential:  f.Sequential,
 	}
 }
 
@@ -65,7 +67,7 @@ func sameFrozenMCP(a, b []frozenMCPTool) bool {
 		return false
 	}
 	for i := range a {
-		if a[i].ID != b[i].ID || a[i].Description != b[i].Description || a[i].Effect != b[i].Effect || !bytes.Equal(a[i].InputSchema, b[i].InputSchema) {
+		if a[i].ID != b[i].ID || a[i].Description != b[i].Description || a[i].Effect != b[i].Effect || a[i].Sequential != b[i].Sequential || !bytes.Equal(a[i].InputSchema, b[i].InputSchema) {
 			return false
 		}
 	}
@@ -292,6 +294,7 @@ func resolveMCPTools(ctx context.Context, sets []models.ToolSet) []frozenMCPTool
 					Description: spec.Description,
 					InputSchema: slices.Clone(spec.InputSchema),
 					Effect:      spec.Effect,
+					Sequential:  spec.Sequential,
 				})
 			}
 			perSet[i] = entries
