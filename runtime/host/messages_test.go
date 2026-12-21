@@ -642,3 +642,39 @@ func TestQueuedMessageOfADeadWriterIsDroppedOnTakeover(t *testing.T) {
 		t.Fatal("the message_queued of a dead writer is never resolved: no message_committed, no message_dropped")
 	}
 }
+
+func TestSendQueueOnlyRefusesIdleWithoutStartingARun(t *testing.T) {
+	ctx := context.Background()
+	model := newStagedModel(false, "first", "second")
+	runner := messageRunner(t, memStore(), "instance-a", "", model)
+	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Idle Session: QueueOnly returns ErrNoRun and starts no Run.
+	res, err := runner.Send(ctx, host.MessageRequest{SessionID: s.ID, Kind: host.MessageKindSteer, Text: "noop", QueueOnly: true})
+	if !errors.Is(err, host.ErrNoRun) || res.Queued || res.Run != nil {
+		t.Fatalf("QueueOnly on idle = %+v, %v; want ErrNoRun with no Run", res, err)
+	}
+	if rec, err := runner.Record(ctx, s.ID); err != nil || len(rec.Runs) != 0 {
+		t.Fatalf("idle Record after QueueOnly = %d runs, %v; want 0 runs", len(rec.Runs), err)
+	}
+	// Missing Session still reports not_found.
+	if _, err := runner.Send(ctx, host.MessageRequest{SessionID: "missing", Text: "noop", QueueOnly: true}); !models.IsCode(err, models.CodeNotFound) {
+		t.Fatalf("QueueOnly on missing = %v, want not_found", err)
+	}
+	// Running Session: QueueOnly enqueues normally.
+	done := startRun(t, runner, s.ID, "hello")
+	waitCall(t, model, 0)
+	res, err = runner.Send(ctx, host.MessageRequest{SessionID: s.ID, Kind: host.MessageKindSteer, Text: "in-flight", QueueOnly: true})
+	if err != nil || !res.Queued || res.MessageID == "" || res.Run != nil {
+		t.Fatalf("QueueOnly on running = %+v, %v; want queued", res, err)
+	}
+	close(model.release[0])
+	waitCall(t, model, 1)
+	close(model.release[1])
+	settled(t, done)
+	if got := transcriptOf(t, runner, s.ID); !equal(got, []string{"user:hello", "assistant:first", "user:in-flight", "assistant:second"}) {
+		t.Fatalf("transcript = %v", got)
+	}
+}

@@ -43,6 +43,10 @@ type MessageRequest struct {
 	// alone. Gotato does not deduplicate: a message sent again with the same
 	// RequestID is a second message.
 	RequestID string
+	// QueueOnly refuses to start a new Run when no Run is in flight on this
+	// Instance, returning ErrNoRun instead of running the message synchronously.
+	// A Run running on another live Instance still answers not_writer.
+	QueueOnly bool
 }
 
 // MessageResult says what became of a message.
@@ -120,6 +124,10 @@ func (r *Runner) Send(ctx context.Context, request MessageRequest) (MessageResul
 	}
 	if err := r.checkWriter(ctx, request.SessionID); err != nil {
 		return result, err
+	}
+	if request.QueueOnly {
+		// [CONTRACT] QueueOnly never starts a synchronous Run when the Session is idle.
+		return result, ErrNoRun
 	}
 	run, err := r.runWith(ctx, RunRequest{SessionID: request.SessionID, Prompt: request.Text, RequestID: request.RequestID}, nil, waited)
 	// A Run that was refused before it ran (a missing Session, a drain, a full
