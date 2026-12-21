@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Changed files · Gotato</title>
+<style>
+:root{font:13px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif;--page:#f4f4f5;--panel:#fff;--ink:#1a1a1b;--quiet:#77777b;--tint:#1919190c;--up:#168450;--down:#bd4238}
+.dark{--page:#131314;--panel:#1e1e1f;--ink:#eee;--quiet:#aaa;--tint:#ffffff10;--up:#56ca90;--down:#ff8478}
+body{margin:0 auto;max-width:1040px;background:var(--page);color:var(--ink);font-variant-numeric:tabular-nums}
+nav,header,.summary,.head,button{display:flex;align-items:center;gap:9px}
+nav,header{padding:16px 20px;flex-wrap:wrap}
+button{border:0;background:none;color:inherit;cursor:pointer;font:inherit;border-radius:7px;padding:6px 9px}
+button:hover,[aria-pressed=true]{background:var(--tint)}
+article{background:var(--panel);margin:7px;border-radius:16px;min-height:490px}
+section{margin:20px auto;width:calc(100% - 48px);max-width:894px;padding-bottom:24px}
+small,.quiet,header span,nav a{color:var(--quiet);font-size:12px}
+small{display:block}b{font-weight:560}svg{width:16px;height:16px;flex:none}
+span+svg,.head button,.up,button i{margin-left:auto}
+.up{color:var(--up)}.down{color:var(--down)}
+main{display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;margin-top:20px}
+aside button{width:100%;text-align:left}i{font-style:normal;color:var(--quiet);font-size:12px}
+pre{font:12px/22px ui-monospace,Menlo,monospace;overflow:auto;padding:0;margin:10px 0}
+code{display:block;min-width:max-content;padding:0 9px}
+code span{display:inline-block;width:7ch;color:var(--quiet)}
+code em{font-style:normal;display:inline-block;width:2.4ch}
+.add{background:color-mix(in srgb,var(--up) 10%,transparent)}.add em{color:var(--up)}
+.remove{background:color-mix(in srgb,var(--down) 10%,transparent)}.remove em{color:var(--down)}
+.A main,.B main{display:block}.B section{max-width:365px}.B aside{max-height:150px;overflow:auto;margin-bottom:20px}
+@media(max-width:730px){main{display:block}aside{max-height:144px;overflow:auto;margin-bottom:18px}section{width:calc(100% - 30px)}header span{display:none}.head{flex-wrap:wrap}}
+</style>
+<nav><button>A · Counts</button><button>B · Rail</button><button>C · Review</button><button id="theme">Light / dark</button><button id="empty">Empty</button></nav>
+<article><header><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 2h5l3 3v9H4zM9 2v4h3M6 9h4M6 11h3"/></svg><b>Changed files</b><span>Keep the composer draft</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 14l5-5m-5 0h5v5m7-12L9 7m0-5v5h5"/></svg></header><section></section></article>
+<script>
+const files=[
+ ['draft.go','desktop/window','+3  −1','Edit · excerpt',[' func (d *draft) empty() bool {','-    return d.text == ""','+    return len(d.files) == 0 &&','+        strings.TrimSpace(d.text) == ""',' }',' ','+func (d *draft) clear() { *d = draft{} }']],
+ ['draft_test.go','desktop/window','+5','New file',['+package window','+','+import "testing"','+','+func TestDraft(t *testing.T) {}']],
+ ['README.md','desktop','+1','Append',['+Keep attachments when switching conversations.']],
+ ['old.go','desktop/window','','',[]]]
+let selected=0,head=false,empty=false
+const section=document.querySelector('section')
+function view(){
+ const mode=['A','B','C'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'C'
+ document.querySelector('article').className=mode
+ document.querySelectorAll('nav button:not([id])').forEach(b=>{b.onclick=()=>location.hash=b.textContent[0];b.setAttribute('aria-pressed',b.textContent[0]===mode)})
+ if(empty){section.textContent='No files changed';return}
+ section.innerHTML='<div class="summary"><b>4 files</b><span class="quiet">1 new, 2 changed, 1 deleted</span><b class="up">+9</b><b class="down">−1</b></div><main><aside></aside><div id="review"></div></main>'
+ const list=document.querySelector('aside')
+ files.forEach(([name,folder,counts],i)=>{
+   const b=document.createElement('button')
+   b.innerHTML='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.5" y="2.5" width="11" height="11" rx="2.6"/><path d="'+(['M7 8h2','M5 8h6m-3-3v6','M7 8h2','M5 8h6'][i])+'"/></svg><span>'+name+'<small>'+folder+'</small></span><i>'+counts+'</i>'
+   if(mode!=='A')b.setAttribute('aria-pressed',selected===i)
+   b.onclick=()=>{selected=i;head=false;view()};list.append(b)
+ })
+ if(mode==='A')return
+ const [name,,,label,lines]=files[selected], review=document.querySelector('#review')
+ review.innerHTML='<div class="head"><b>'+name+'</b><button>'+(head?'Session edits':'Compare with HEAD')+'</button></div><small>'+(head?'Working tree vs HEAD':label||'No recorded diff for this change')+'</small><pre></pre>'
+ review.querySelector('button').onclick=()=>{head=!head;view()}
+ let old=1,now=1
+ const numbered=head||selected===1
+ for(const line of head ? (selected===3?['-package window','-','-type scratch string']:[' package window',' ',...lines].slice(selected===1?2:0)) : lines){
+  const row=document.createElement('code'),sign=line[0],up=sign==='+',down=sign==='-'
+  row.className=up?'add':down?'remove':''
+  if(numbered)row.innerHTML='<span>'+(up?' ':old++)+'  '+(down?' ':now++)+'</span>'
+  const mark=document.createElement('em');mark.textContent=sign;row.append(mark,line.slice(1));review.querySelector('pre').append(row)
+ }
+}
+document.querySelector('#theme').onclick=()=>document.documentElement.classList.toggle('dark')
+document.querySelector('#empty').onclick=()=>{empty=!empty;view()}
+onhashchange=view;view()
+</script></html>

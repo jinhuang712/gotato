@@ -205,6 +205,8 @@ func (a *App) expandedCard(cv *conversation, card string) {
 		a.wideInspection(details)
 	case cardProgress:
 		a.inspectionPage(details)
+	case cardChanged:
+		ui.Column().Style(inspectionColumn, s.MaxWidth(contextMaxWidth), s.Grow(1), s.MinHeight(0)).Children(details)
 	default:
 		// The file and task lists own their scroll position and fill the available height.
 		ui.Column().Style(inspectionColumn, s.Grow(1), s.MinHeight(0)).Children(details)

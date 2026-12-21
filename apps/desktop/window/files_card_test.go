@@ -44,15 +44,20 @@ func (k *talk) changes(files ...timeline.FileChange) {
 			}
 			tool, meta = contract.ToolBash, map[string]string{contract.MetaExitCode: "0", contract.MetaChanged: string(named)}
 		}
-		k.calls++
-		id := models.ToolCallID(fmt.Sprint("call-", k.calls))
-		c := call(k.t, string(id), tool, map[string]string{"path": f.Path, "command": "work"})
-		k.feed(core.ReplyEnded{Header: k.head(), Message: models.Message{ID: models.MessageID("r-" + id), Role: models.RoleAssistant, ToolCalls: []models.ToolCall{c}}})
-		k.feed(core.ToolStarted{Header: k.head(), CallID: id})
-		result := models.ToolResult{CallID: id, Status: models.ToolResultStatusOK, Metadata: meta}
-		k.feed(core.ToolResultCommitted{Header: k.head(), CallID: id, Status: result.Status, Message: models.Message{Role: models.RoleToolResult, ToolResult: &result}})
+		k.changeCall(tool, map[string]string{"path": f.Path, "command": "work"}, meta)
 	}
 	k.rest()
+}
+
+func (k *talk) changeCall(tool string, args any, meta map[string]string) {
+	k.t.Helper()
+	k.calls++
+	id := models.ToolCallID(fmt.Sprint("call-", k.calls))
+	c := call(k.t, string(id), tool, args)
+	k.feed(core.ReplyEnded{Header: k.head(), Message: models.Message{ID: models.MessageID("r-" + id), Role: models.RoleAssistant, ToolCalls: []models.ToolCall{c}}})
+	k.feed(core.ToolStarted{Header: k.head(), CallID: id})
+	result := models.ToolResult{CallID: id, Status: models.ToolResultStatusOK, Metadata: meta}
+	k.feed(core.ToolResultCommitted{Header: k.head(), CallID: id, Status: result.Status, Message: models.Message{Role: models.RoleToolResult, ToolResult: &result}})
 }
 
 // filesRig is a conversation with the sidebar open, in which the Agent changed
@@ -245,7 +250,7 @@ func TestTheMenuOfAChangedFile(t *testing.T) {
 			t.Fatal(err)
 		}
 		settle(r.tt)
-		if !r.shows("Copy path") || !r.shows("Medium") || !r.shows("Move over the composer") || r.shows("Reveal in Finder") != there {
+		if !r.shows("View diff") || !r.shows("Copy path") || !r.shows("Medium") || !r.shows("Move over the composer") || r.shows("Reveal in Finder") != there {
 			t.Errorf("the menu of %s offers %q", label, r.tt.Texts())
 		}
 		r.tt.Key(0, ui.KeyEscape)

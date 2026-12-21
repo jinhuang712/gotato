@@ -125,7 +125,7 @@ func (a *App) filesWhole() {
 			a.changeTotals(all)
 		})
 	})
-	a.rowsBox(cardChanged, func(columns func() int) { a.filesList(columns, filesShown) })
+	a.rowsBox(cardChanged, func(columns func() int) { a.filesList(columns, filesShown, nil) })
 }
 
 func (a *App) changeTotals(all changeCount) {
@@ -140,12 +140,11 @@ func (a *App) changeTotals(all changeCount) {
 	})
 }
 
-// filesDetails builds what a click on the card opens: the kinds of change in
-// words, which the icons stand for, and every file.
+// filesDetails keeps session counts above the file picker and the selected diff.
 func (a *App) filesDetails() {
 	ui.DynamicOn(func() changeSum { return a.changes.Get().sum }, func(sum changeSum) {
 		total := sum.total()
 		a.inspectionCounts(plural(total.files, "file"), sum.words(), a.kindTallies(sum), func() { a.changeTotals(total) })
 	})
-	a.filesList(func() int { return 1 }, expandedList)
+	a.fileReview(a.conv(), a.inspection.Peek().item)
 }

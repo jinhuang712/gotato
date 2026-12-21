@@ -1,0 +1,116 @@
+package window
+
+import (
+	"context"
+	"path/filepath"
+	"slices"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/timeline"
+)
+
+const (
+	reviewPickerWidth = 236
+	reviewPickerRows  = 3
+	reviewTimeout     = 5 * time.Second
+)
+
+var compareIcon = icon(`<circle cx="4" cy="3.5" r="1.7"/><circle cx="4" cy="12.5" r="1.7"/><circle cx="12" cy="3.5" r="1.7"/><path d="M4 5.2v5.6M12 5.2V7c0 3-2 5.5-6.3 5.5"/>`)
+
+// Prefer a recorded edit to a name-only change without reordering the files.
+func reviewStart(state *timeline.State, files []timeline.FileChange) string {
+	for _, f := range files {
+		if f.Added+f.Removed > 0 && slices.ContainsFunc(state.FileEdits(f.Path), func(e timeline.FileEdit) bool { return e.Kind != timeline.FileEditUnknown }) {
+			return f.Path
+		}
+	}
+	if len(files) > 0 {
+		return files[0].Path
+	}
+	return ""
+}
+
+func (a *App) fileReview(cv *conversation, target string) {
+	selected := ui.NewSignal(target)
+	ui.Watch(func() bool { return len(a.changes.Get().files) > 0 }, func(available, _ bool) {
+		if available && selected.Peek() == "" {
+			selected.Set(reviewStart(cv.live.Peek(), a.changes.Peek().files))
+		}
+	})
+	box := ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Gap(gapLoose))
+	size := box.Size()
+	wide := func() bool { return size.Get().Width >= contextColumns }
+	box.Style(s.When(wide, s.Direction(s.Horizontal), s.Gap(fileApart), s.Align(s.Stretch)))
+	box.Children(func() {
+		ui.Column().Style(s.NoShrink(true), s.MinHeight(0), s.When(wide, s.Width(reviewPickerWidth)), s.Height(func() s.Length {
+			if wide() {
+				return s.Fill
+			}
+			n := len(a.changes.Get().files)
+			return s.Length(min(n, reviewPickerRows) * (fileRow + gapLoose))
+		})).Children(func() {
+			a.filesList(func() int { return 1 }, expandedList, selected)
+		})
+		ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.MinHeight(0), s.Gap(gapTight)).Children(func() {
+			ui.DynamicOn(selected.Get, func(path string) {
+				if path == "" {
+					a.label("No files changed")
+					return
+				}
+				a.reviewFile(cv, path)
+			})
+		})
+	})
+}
+
+func (a *App) reviewFile(cv *conversation, path string) {
+	root := a.workspaceOf(cv)
+	if w, ok := a.spaceByDir(root); ok {
+		root, _ = a.folderIn(w, filepath.Dir(path))
+	}
+	local := ui.NewSignal(false)
+	ui.Row().Style(s.NoShrink(true), s.Gap(gapTight)).Children(func() {
+		ui.Text(filepath.Base(path)).Tooltip(path).Style(stressed, s.FontSize(sizeUI), s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()
+		ui.Spacer()
+		if reviewPath(root, path) != "" {
+			ui.Show(local.Get, func() {
+				a.textButton("session-edits", "Session edits", contextBack, nil).Label("Session edits").OnClick(func() { local.Set(false) })
+			}, func() {
+				a.textButton("compare-head", "Compare with HEAD", compareIcon, nil).Label("Compare with HEAD").Tooltip("Compare the local working tree with HEAD, including changes outside this session").OnClick(func() { local.Set(true) })
+			})
+		}
+	})
+	ui.Show(local.Get, func() { a.workingDiff(root, path) }, func() {
+		at := ui.NewMemo(func() messagesHead { return messagesAt(cv.state()) })
+		edits := ui.NewMemoFunc(func() []timeline.FileEdit { return at.Get().state.FileEdits(path) }, slices.Equal[[]timeline.FileEdit])
+		ui.Dynamic(func() { a.reviewLines(sessionDiff(edits.Get())) })
+	})
+}
+
+// Only an explicit comparison reads from disk. Leaving this view retires its result.
+func (a *App) workingDiff(root, path string) {
+	a.label("Working tree vs HEAD").Tooltip("Includes changes outside this session")
+	ctx, cancel := context.WithTimeout(a.ctx, reviewTimeout)
+	ui.OnCleanup(cancel)
+	result := ui.NewSignalFunc[[]diffRow](nil, nil)
+	go func() {
+		before, after, err := gitVersions(ctx, root, path)
+		rows := reviewDiff(before, after, err)
+		a.cfg.Post(func() {
+			if ctx.Err() != context.Canceled {
+				result.Set(rows)
+			}
+		})
+	}()
+	ui.Dynamic(func() {
+		rows := result.Get()
+		if rows == nil {
+			a.label("Comparing…")
+			return
+		}
+		a.reviewLines(rows)
+	})
+}

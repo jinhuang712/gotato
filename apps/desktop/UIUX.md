@@ -542,15 +542,25 @@ The maintainer asked to extend the [Context comparison](prototype/explorations/c
 
 The [interior comparison](prototype/explorations/expanded-cards.html) explores horizontal category filters, a side list of filters and collapsible groups. Those controls remain exploratory. The native window keeps category totals and the return behavior described in *Expand Context across the conversation and Overview*. Cost, Cache and Speed each show their own summary. The request ledger lives only in [S7 Context Profile](#screen-context-profile)’s separate Usage view.
 
-**Proof**: MCP only, 2026-12-20. TestMCPCardColumnAlignment checked both large placements. Five sizes rendered offscreen in light and dark with normal, single-failure, multiple-failure and long-name examples. Offscreen 2026-12-21. TestOverviewCardActionRoom, TestResizeProgressOverComposer and TestMeasurementCardDetails check the shared controls, expansion and Escape. Offscreen 2026-12-21. TestOverviewCollapseKeepsSourceCardInView and TestOverviewReturnsFromMCPSettings cover both destinations.
+The [file review](prototype/screens/s4-changed-files.html) applies the existing C choice and the maintainer’s request for readable diffs inside Changed files. The [comparison](prototype/explorations/changed-files.html) revisits those same constraints.
 
-**Files** (8):
+| Changed files | Verdict |
+| --- | --- |
+| A, file counts alone | Rejected. Enlarging the list adds no way to read the changes. |
+| B, narrow rail | Insufficient room for source lines beside the file names. |
+| C, full inspection window | Keep the selected frame. Pick a file and read its edits beside it, or below it at narrow widths. |
 
+**Proof**: MCP only, 2026-12-20. TestMCPCardColumnAlignment checked both large placements. Five sizes rendered offscreen in light and dark with normal, single-failure, multiple-failure and long-name examples. Offscreen 2026-12-21. TestOverviewCardActionRoom, TestResizeProgressOverComposer and TestMeasurementCardDetails check the shared controls, expansion and Escape. Offscreen 2026-12-21. TestOverviewCollapseKeepsSourceCardInView and TestOverviewReturnsFromMCPSettings cover both destinations. Offscreen 2026-12-21. TestFileReview, TestFirstChangeWhileReviewing and TestFileMenuReview cover selection, streaming and the row menu. TestFileReviewWorkingTree compares a temporary Git repository and returns to the recorded edits.
+
+**Files** (10):
+
+- [changed-files.html](<prototype/explorations/changed-files.html>) (exploration)
 - [context-window.html](<prototype/explorations/context-window.html>) (exploration)
 - [expanded-cards.html](<prototype/explorations/expanded-cards.html>) (exploration)
 - [mcp-cards.html](<prototype/explorations/mcp-cards.html>) (exploration)
 - [mcp-flat.html](<prototype/explorations/mcp-flat.html>) (exploration)
 - [mcp-servers.html](<prototype/explorations/mcp-servers.html>) (exploration)
+- [s4-changed-files.html](<prototype/screens/s4-changed-files.html>) (prototype)
 - [s4-workbench.html](<prototype/screens/s4-workbench.html>) (prototype)
 - [s6-settings-mcp.html](<prototype/screens/s6-settings-mcp.html>) (exploration)
 - [s7-context-profile.html](<prototype/screens/s7-context-profile.html>) (prototype)

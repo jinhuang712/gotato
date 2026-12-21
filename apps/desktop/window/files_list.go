@@ -11,11 +11,11 @@ import (
 
 // filesList builds every file the conversation changed, at most shown of them
 // in view.
-func (a *App) filesList(columns func() int, shown int) {
+func (a *App) filesList(columns func() int, shown int, selected *ui.Signal[string]) {
 	rowList(a, func() ([]timeline.FileChange, int) {
 		now := a.changes.Get()
 		return now.files, now.sum.more
-	}, fitted(columns, func() int { return len(a.changes.Get().files) }), shown, a.fileCell)
+	}, fitted(columns, func() int { return len(a.changes.Get().files) }), shown, func(f timeline.FileChange) { a.fileCell(f, selected) })
 }
 
 // fitted limits columns to the number of rows there are, so that a list with
@@ -26,16 +26,20 @@ func fitted(columns, rows func() int) func() int {
 	return func() int { return max(1, min(columns(), rows())) }
 }
 
-// fileCell builds one changed file: the icon of what happened to it, its name
-// over its folder, and its lines. A click opens it, and a right click offers
-// its path and what the card's own menu does. One that is gone takes no click.
-func (a *App) fileCell(f timeline.FileChange) {
+// Compact rows open a file. In review every row, including a deletion, selects a diff.
+func (a *App) fileCell(f timeline.FileChange, selected *ui.Signal[string]) {
 	ink, hover := a.look.text, ground
 	if f.Deleted {
-		ink, hover = a.look.muted, s.Of()
+		ink = a.look.muted
+	}
+	if f.Deleted && selected == nil {
+		hover = s.Of()
 	}
 	cell := a.rowCell("changed-"+f.Path, filepath.Base(f.Path)+", "+kindWords[changeKind(f)], hover).Tooltip(f.Path)
-	if !f.Deleted {
+	if selected != nil {
+		cell.Style(s.When(func() bool { return selected.Get() == f.Path }, s.Background(a.look.fill2)))
+		cell.OnClick(func() { selected.Set(f.Path) })
+	} else if !f.Deleted {
 		cell.OnClick(func() { a.openFile(handed{Path: f.Path}) })
 	}
 	cell.Children(func() {
@@ -82,6 +86,9 @@ func (a *App) folderOf(path string) string {
 func (a *App) fileMenu(cell ui.Element, f timeline.FileChange) {
 	c := ui.Current()
 	a.cardRowMenu(cell, cardChanged, func(m *letterMenu) {
+		if !a.showsContext() {
+			m.Item("View diff", ui.KeyD).Icon(iconToolEdit).OnClick(func() { a.openInspection(inspectionTarget{card: cardChanged, item: f.Path}) })
+		}
 		m.Item("Copy path", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(f.Path) })
 		if a.cfg.Reveal != nil && !f.Deleted {
 			m.Item("Reveal in Finder", ui.KeyF).Icon(iconFolder).OnClick(func() { a.cfg.Reveal(f.Path) })
