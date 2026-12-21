@@ -102,7 +102,7 @@ func (h *Harness) queue(ctx context.Context, id string, m contract.Message) (con
 	if err != nil {
 		return contract.Sent{}, err
 	}
-	text, err := h.attach(id, f, m.Text, m.Attachments)
+	text, err := h.attach(ctx, id, f, m.Text, m.Attachments)
 	if err != nil {
 		return contract.Sent{}, err
 	}
@@ -200,7 +200,7 @@ func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt) (plann
 	if err != nil {
 		return plannedRun{}, err
 	}
-	if p.Text, err = h.attach(id, f, p.Text, p.Attachments); err != nil {
+	if p.Text, err = h.attach(ctx, id, f, p.Text, p.Attachments); err != nil {
 		return plannedRun{}, err
 	}
 	return plannedRun{facts: f, prompt: p, model: model, effort: effort, agent: agent}, nil

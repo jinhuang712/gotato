@@ -64,7 +64,9 @@ func newRig(t *testing.T, model *testkit.FakeModel, edit func(*testConfig)) *rig
 	if edit != nil {
 		edit(&cfg)
 	}
-	cfg.Models = accounts.New(accounts.Config{Dir: cfg.GlobalDir, Getenv: cfg.Getenv, CatalogDir: cfg.DataDir, CatalogSource: cfg.CatalogSource, ChatGPT: cfg.ChatGPT})
+	if cfg.Models == nil {
+		cfg.Models = accounts.New(accounts.Config{Dir: cfg.GlobalDir, Getenv: cfg.Getenv, CatalogDir: cfg.DataDir, CatalogSource: cfg.CatalogSource, ChatGPT: cfg.ChatGPT})
+	}
 	h, err := New(cfg.Config)
 	if err != nil {
 		t.Fatalf("New: %v", err)

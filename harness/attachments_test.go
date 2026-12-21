@@ -2,10 +2,13 @@ package harness
 
 import (
 	"bytes"
+	"context"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
@@ -142,5 +145,92 @@ func TestKeptFilesGoWithTheLastConversationThatNamesThem(t *testing.T) {
 	eventually(t, "the shared files to go with the last fork", func() bool { return !there(shared) && !there(added) })
 	if !there(kept) {
 		t.Error("another conversation's file went too")
+	}
+}
+
+// memoryAttachmentStore stores blobs in memory under s3:// URIs without
+// touching the local filesystem.
+type memoryAttachmentStore struct {
+	mu          sync.Mutex
+	blobs       map[string][]byte
+	sweeps      int
+	activeCalls int
+	callActive  bool
+}
+
+func (s *memoryAttachmentStore) Put(_ context.Context, folder string, data []byte) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.blobs == nil {
+		s.blobs = map[string][]byte{}
+	}
+	ref := fmt.Sprintf("s3://attachments/%s/blob-%d.png", folder, len(s.blobs)+1)
+	s.blobs[ref] = bytes.Clone(data)
+	return ref, nil
+}
+
+func (s *memoryAttachmentStore) Describe(_ context.Context, ref string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	data, ok := s.blobs[ref]
+	if !ok {
+		return "", models.ErrorOf(models.CodeInvalidArgument, "missing object "+ref)
+	}
+	return fmt.Sprintf("blob %d bytes", len(data)), nil
+}
+
+func (s *memoryAttachmentStore) Sweep(_ context.Context, active func() (map[string]bool, error)) error {
+	s.mu.Lock()
+	s.sweeps++
+	call := s.callActive
+	s.mu.Unlock()
+	if call {
+		if _, err := active(); err != nil {
+			return err
+		}
+		s.mu.Lock()
+		s.activeCalls++
+		s.mu.Unlock()
+	}
+	return nil
+}
+
+// A custom AttachmentStore handles URI references (such as s3://) with no
+// local FilesDir, and can handle deletion sweeps without scanning all Sessions.
+func TestCustomAttachmentStore(t *testing.T) {
+	blobs := &memoryAttachmentStore{}
+	model := testkit.NewFakeModel(testkit.Text("ok"))
+	r := newRig(t, model, func(cfg *testConfig) {
+		cfg.Attachments = blobs
+		cfg.FilesDir = ""
+	})
+	s := r.create("cloud-ws")
+	r.completes(s.ID, contract.Prompt{
+		Text:        "check [Image #1]",
+		Attachments: []contract.Attachment{{Label: "Image #1", Data: pasted("cloud")}},
+	}, 1)
+
+	text, files := lastSent(t, model)
+	if text != "check [Image #1]" || len(files) != 1 || !strings.HasPrefix(files[0].Path, "s3://attachments/"+s.ID+"/") || files[0].Note != "blob 13 bytes" {
+		t.Fatalf("sent = %q %+v", text, files)
+	}
+	if status, _ := r.prompt(s.ID, contract.Prompt{
+		Text:        "bad [File #1]",
+		Attachments: []contract.Attachment{{Label: "File #1", Path: "s3://attachments/missing"}},
+	}); status != http.StatusBadRequest {
+		t.Fatalf("missing remote attachment = %d, want 400", status)
+	}
+	if status := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, s.ID), nil, nil); status != http.StatusOK {
+		t.Fatalf("delete = %d", status)
+	}
+	eventually(t, "sweep called on delete", func() bool {
+		blobs.mu.Lock()
+		defer blobs.mu.Unlock()
+		return blobs.sweeps >= 1
+	})
+	blobs.mu.Lock()
+	defer blobs.mu.Unlock()
+	if blobs.activeCalls != 0 {
+		t.Errorf("active scan called %d times, want 0 when adapter skips scan", blobs.activeCalls)
 	}
 }

@@ -2,6 +2,7 @@ package harness
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"log"
@@ -10,10 +11,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // madeUpKey is a key no provider has; a test searches every answer and the
@@ -204,5 +208,122 @@ func TestAProviderNotInUseListsItsModels(t *testing.T) {
 	show := contract.ShowModel{Model: p.Models[0].ID, Shown: true}
 	if status, answer := r.raw(http.MethodPost, contract.RouteShowModel, show); status != http.StatusNoContent {
 		t.Errorf("showing %s = %d %s", show.Model, status, answer)
+	}
+}
+
+// memoryModels is an in-memory Models adapter that requires no local GlobalDir.
+type memoryModels struct {
+	mu           sync.Mutex
+	key          string
+	defaultModel string
+	shown        bool
+	ceiling      int
+	model        models.Model
+}
+
+func (m *memoryModels) Catalog() contract.Catalog {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return contract.Catalog{
+		KeySet:       m.key != "",
+		Providers:    []contract.ProviderInfo{{ID: "db", Name: "DB Provider", Connected: m.key != "", KeyVariable: "DB_KEY"}},
+		Models:       []contract.ModelInfo{{ID: "db/model-1", Name: "Model 1", Provider: "db"}},
+		DefaultModel: m.defaultModel,
+	}
+}
+
+func (m *memoryModels) Provider(id string) (contract.ProviderModels, bool) {
+	if id != "db" {
+		return contract.ProviderModels{}, false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	info := contract.ModelInfo{ID: "db/model-1", Provider: "db"}
+	return contract.ProviderModels{
+		Provider:     contract.ProviderInfo{ID: "db", Name: "DB Provider", Connected: m.key != "", KeyVariable: "DB_KEY"},
+		Models:       []contract.ShownModel{{ModelInfo: info, Shown: m.shown}},
+		DefaultModel: m.defaultModel,
+	}, true
+}
+
+func (m *memoryModels) Choose(id, effort string) (string, string, bool, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.key == "" || id != "db/model-1" {
+		return "", "", false, false
+	}
+	return id, effort, effort == "", true
+}
+
+func (m *memoryModels) Model(string, string) models.Model { return m.model }
+func (m *memoryModels) SoftCeiling(string) int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.ceiling
+}
+func (m *memoryModels) SetSoftCeiling(s contract.SetSoftCeiling) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.ceiling = s.Tokens
+	return nil
+}
+func (m *memoryModels) Refresh(context.Context) error { return nil }
+func (m *memoryModels) SetKey(_, value string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.key = value
+	return nil
+}
+func (m *memoryModels) RemoveKey(string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.key = ""
+	return nil
+}
+func (m *memoryModels) ShowModel(s contract.ShowModel) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.shown = s.Shown
+	return nil
+}
+func (m *memoryModels) SetDefault(model string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.defaultModel = model
+	return nil
+}
+func (m *memoryModels) AddProvider(p contract.NewProvider) (contract.ProviderInfo, error) {
+	return contract.ProviderInfo{ID: p.ID, Name: p.Name, Added: true}, nil
+}
+func (m *memoryModels) SignIn(context.Context, string, func(error)) (string, error) {
+	return "", models.ErrorOf(models.CodeNotSupported, "no sign-in")
+}
+
+// A custom Models adapter writes configuration without needing GlobalDir.
+func TestCustomModelsAdapterWritesWithoutGlobalDir(t *testing.T) {
+	adapter := &memoryModels{defaultModel: "db/model-1", model: testkit.NewFakeModel(testkit.Text("ok"))}
+	r := newRig(t, nil, func(cfg *testConfig) {
+		cfg.GlobalDir = ""
+		cfg.Models = adapter
+		cfg.NewModel = nil
+	})
+	if status, answer := r.raw(http.MethodPost, path(contract.RouteProviderKey, "db"), contract.SetKey{Value: "secret"}); status != http.StatusNoContent {
+		t.Fatalf("set key without GlobalDir = %d %s, want 204", status, answer)
+	}
+	if status, answer := r.raw(http.MethodPost, contract.RouteDefaultModel, contract.SetDefault{Model: "db/model-1"}); status != http.StatusNoContent {
+		t.Fatalf("set default without GlobalDir = %d %s, want 204", status, answer)
+	}
+	if status, answer := r.raw(http.MethodPost, contract.RouteShowModel, contract.ShowModel{Model: "db/model-1", Shown: true}); status != http.StatusNoContent {
+		t.Fatalf("show model without GlobalDir = %d %s, want 204", status, answer)
+	}
+	if status, answer := r.raw(http.MethodPost, contract.RouteSoftCeilings, contract.SetSoftCeiling{Model: "db/model-1", Tokens: 120000}); status != http.StatusNoContent {
+		t.Fatalf("set soft ceiling without GlobalDir = %d %s, want 204", status, answer)
+	}
+	var added contract.ProviderInfo
+	if status := r.do(http.MethodPost, contract.RouteProviders, contract.NewProvider{ID: "extra", Name: "Extra"}, &added); status != http.StatusCreated || added.ID != "extra" {
+		t.Fatalf("add provider without GlobalDir = %d %+v, want 201", status, added)
+	}
+	if status, answer := r.raw(http.MethodDelete, path(contract.RouteProviderKey, "db"), nil); status != http.StatusNoContent {
+		t.Fatalf("remove key without GlobalDir = %d %s, want 204", status, answer)
 	}
 }

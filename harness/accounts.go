@@ -14,10 +14,6 @@ import (
 // errNoProvider answers a route of a provider that does not exist.
 var errNoProvider = models.ErrorOf(models.CodeNotFound, "harness: no such provider")
 
-// errNoConfigDir refuses a change when the Daemon reads no configuration
-// directory.
-var errNoConfigDir = models.ErrorOf(models.CodeInvalidArgument, "harness: the Daemon has no configuration directory")
-
 // providerModels answers GET RouteProvider.
 func (h *Harness) providerModels(w http.ResponseWriter, r *http.Request) {
 	answer, ok := h.models.Provider(r.PathValue("id"))
@@ -91,8 +87,8 @@ func (h *Harness) addProvider(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, info)
 }
 
-// changed answers a change of the person's files, and tells the Clients the
-// configuration changed when it did.
+// changed answers a change of the provider configuration, and tells the
+// Clients the configuration changed when it did.
 func (h *Harness) changed(w http.ResponseWriter, err error) {
 	if err != nil {
 		writeError(w, err)
@@ -100,17 +96,4 @@ func (h *Harness) changed(w http.ResponseWriter, err error) {
 	}
 	h.hub.send(contract.NoticeCatalog)
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// writesConfig serves a route that changes the person's files only when
-// the Daemon reads a configuration directory.
-func (h *Harness) writesConfig(route http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		// [DATA-LOSS] with no directory a file would be written where the Daemon happens to run.
-		if h.cfg.GlobalDir == "" {
-			writeError(w, errNoConfigDir)
-			return
-		}
-		route(w, r)
-	}
 }

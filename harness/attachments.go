@@ -11,10 +11,25 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 )
+
+// AttachmentStore persists and describes files attached to messages.
+type AttachmentStore interface {
+	// Put persists data under folder (the Session's attachment group, shared
+	// with forks) and returns the reference carried in the message.
+	Put(ctx context.Context, folder string, data []byte) (ref string, err error)
+	// Describe validates ref and returns a short human-readable note for the
+	// model (such as format and size).
+	Describe(ctx context.Context, ref string) (note string, err error)
+	// Sweep removes attachment folders no longer present in active, when
+	// active is called. Adapters that manage blob lifecycle externally may
+	// return nil without calling active.
+	Sweep(ctx context.Context, active func() (map[string]bool, error)) error
+}
 
 const (
 	// maxMessageBody is the largest body of a request that carries a message,
@@ -35,22 +50,23 @@ var keptEndings = map[string]string{
 }
 
 // attach returns the message of text and the files handed over with it: a
-// file the request carried is kept on disk, and each gets its path and note.
-func (h *Harness) attach(id string, f facts, text string, files []contract.Attachment) (string, error) {
+// file the request carried is persisted via the AttachmentStore, and each gets
+// its reference and note.
+func (h *Harness) attach(ctx context.Context, id string, f facts, text string, files []contract.Attachment) (string, error) {
 	out := make([]contract.Attachment, 0, len(files))
 	for _, file := range files {
 		if len(file.Data) > 0 {
-			kept, err := h.keep(f.filesOf(id), file.Data)
+			kept, err := h.attachments.Put(ctx, f.filesOf(id), file.Data)
 			if err != nil {
 				return "", err
 			}
 			file.Path, file.Data = kept, nil
 		}
-		// [CONTRACT] a path of two lines, or a label of another form, could not be read back from the message.
-		if !file.Valid() || !filepath.IsAbs(file.Path) {
+		// [CONTRACT] a path of two lines, an empty ref, or a label of another form could not be read back from the message.
+		if !file.Valid() || strings.TrimSpace(file.Path) == "" {
 			return "", models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("harness: cannot attach %q at %q", file.Label, file.Path))
 		}
-		note, err := h.noteOf(file.Path)
+		note, err := h.attachments.Describe(ctx, file.Path)
 		if err != nil {
 			return "", err
 		}
@@ -60,30 +76,30 @@ func (h *Harness) attach(id string, f facts, text string, files []contract.Attac
 	return contract.JoinAttachments(text, out), nil
 }
 
-// noteOf says what the file at path is. A file that is gone is refused, so
-// the person hears of it before the model does.
-func (h *Harness) noteOf(path string) (string, error) {
-	if _, err := os.Stat(path); err != nil {
-		reason := err.Error()
-		if pathErr, ok := errors.AsType[*fs.PathError](err); ok {
-			reason = pathErr.Err.Error()
-		}
-		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: cannot attach "+path+": "+reason)
+// sweepFiles asks the AttachmentStore to remove folders no Session uses.
+func (h *Harness) sweepFiles(ctx context.Context) {
+	err := h.attachments.Sweep(ctx, func() (map[string]bool, error) {
+		return h.filesInUse(ctx)
+	})
+	if err != nil {
+		log.Printf("harness: sweep attachments: %v", err)
 	}
-	if h.cfg.DescribeFile == nil {
-		return "file", nil
-	}
-	return h.cfg.DescribeFile(path), nil
 }
 
-// keep writes data into a folder of the kept files and returns its path. The
-// name is made from the data, so a message that is sent again after a refusal
-// leaves one file.
-func (h *Harness) keep(folder string, data []byte) (string, error) {
-	if h.cfg.FilesDir == "" {
+// localAttachmentStore is the default AttachmentStore backed by a local
+// directory (Config.FilesDir) and Config.DescribeFile.
+type localAttachmentStore struct {
+	dir      string
+	describe func(path string) string
+}
+
+var _ AttachmentStore = localAttachmentStore{}
+
+func (s localAttachmentStore) Put(_ context.Context, folder string, data []byte) (string, error) {
+	if s.dir == "" {
 		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: this Daemon keeps no files")
 	}
-	dir := filepath.Join(h.cfg.FilesDir, folder)
+	dir := filepath.Join(s.dir, folder)
 	if err := os.MkdirAll(dir, keptDirMode); err != nil {
 		return "", fmt.Errorf("harness: keep a file of the message: %w", err)
 	}
@@ -95,31 +111,46 @@ func (h *Harness) keep(folder string, data []byte) (string, error) {
 	return path, nil
 }
 
-// sweepFiles removes the folders of kept files that no Session uses. A fork
-// uses the folder of the Session it was made from, whose messages it copied.
-func (h *Harness) sweepFiles(ctx context.Context) {
-	if h.cfg.FilesDir == "" {
-		return
+func (s localAttachmentStore) Describe(_ context.Context, path string) (string, error) {
+	if !filepath.IsAbs(path) {
+		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: cannot attach relative path "+path)
+	}
+	if _, err := os.Stat(path); err != nil {
+		reason := err.Error()
+		if pathErr, ok := errors.AsType[*fs.PathError](err); ok {
+			reason = pathErr.Err.Error()
+		}
+		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: cannot attach "+path+": "+reason)
+	}
+	if s.describe == nil {
+		return "file", nil
+	}
+	return s.describe(path), nil
+}
+
+func (s localAttachmentStore) Sweep(_ context.Context, active func() (map[string]bool, error)) error {
+	if s.dir == "" {
+		return nil
 	}
 	// [DATA-LOSS] the folders are read before the Sessions: a folder made later may belong to a Session the list does not have.
-	folders, err := os.ReadDir(h.cfg.FilesDir)
+	folders, err := os.ReadDir(s.dir)
 	if err != nil || len(folders) == 0 {
-		return
+		return nil
 	}
-	used, err := h.filesInUse(ctx)
+	used, err := active()
 	if err != nil {
 		// [DATA-LOSS] a list that is not whole would take a Session's files; the next deletion sweeps again.
-		log.Printf("harness: list the sessions whose files are kept: %v", err)
-		return
+		return fmt.Errorf("list the sessions whose files are kept: %w", err)
 	}
 	for _, folder := range folders {
 		if used[folder.Name()] {
 			continue
 		}
-		if err := os.RemoveAll(filepath.Join(h.cfg.FilesDir, folder.Name())); err != nil {
+		if err := os.RemoveAll(filepath.Join(s.dir, folder.Name())); err != nil {
 			log.Printf("harness: remove the files of a deleted session: %v", err)
 		}
 	}
+	return nil
 }
 
 // sweepScratch removes orphan Scratchpads of deleted Sessions and stale

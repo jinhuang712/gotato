@@ -22,9 +22,9 @@ var (
 	errSignInAgain = models.ErrorOf(models.ErrorCode(contract.CodeNoKey), "harness: the ChatGPT sign-in could not be renewed; sign in with ChatGPT again")
 	// errNoSignIn refuses a sign-in of a provider that does not sign in.
 	errNoSignIn = models.ErrorOf(models.CodeInvalidArgument, "harness: only the provider chatgpt signs in")
-	// errNoDir refuses a sign-in when no configuration directory would keep
-	// it.
-	errNoDir = models.ErrorOf(models.CodeInvalidArgument, "harness: a sign-in needs a configuration directory")
+	// errNoDir refuses a change or sign-in when no configuration directory
+	// would keep it.
+	errNoDir = models.ErrorOf(models.CodeInvalidArgument, "harness: the Daemon has no configuration directory")
 
 	// errSignInTimedOut ends a sign-in the person did not finish in time.
 	errSignInTimedOut = errors.New("accounts: the ChatGPT sign-in was not finished in time")

@@ -78,11 +78,14 @@ type Config struct {
 	// Describe fills the rules, skills and problems of a Catalog for a
 	// workspace. Nil is none.
 	Describe func(workspace string) (rules []contract.RuleInfo, skills []contract.SkillInfo, problems []string)
+	// Attachments persists and describes files carried by messages. When nil,
+	// Harness uses a local-disk store over FilesDir and DescribeFile.
+	Attachments AttachmentStore
 	// FilesDir holds the files that messages carried, in a folder for each
-	// Session. Empty refuses them.
+	// Session, when Attachments is nil. Empty refuses uploaded file bytes.
 	FilesDir string
 	// DescribeFile says in a few words what the file at a path is, such as its
-	// format and size. Nil calls each a file.
+	// format and size, when Attachments is nil. Nil calls each a file.
 	DescribeFile func(path string) string
 	// Tasks are the background tasks. Nil is none.
 	Tasks TaskSource
@@ -134,9 +137,10 @@ const scratchMaxAge = 30 * 24 * time.Hour
 
 // Harness is the service of a Daemon.
 type Harness struct {
-	cfg      Config
-	models   Models
-	started  time.Time
+	cfg         Config
+	models      Models
+	attachments AttachmentStore
+	started     time.Time
 	store    store.Store
 	profiles *profile.Registry
 	runner   *host.Runner
@@ -211,31 +215,9 @@ type Harness struct {
 
 // New builds a Harness and starts its Runner.
 func New(cfg Config) (*Harness, error) {
-	h := &Harness{
-		cfg:        cfg,
-		models:     cfg.Models,
-		started:    time.Now(),
-		profiles:   profile.NewRegistry(nil),
-		sessions:   map[string]*facts{},
-		running:    map[string]models.RunID{},
-		ended:      map[string]chan struct{}{},
-		registered: map[string]registeredProfile{},
-		mcpPins:    map[string]*mcpRunPin{},
-		signIns:    map[string]contract.SignIn{},
-		signInSeq:  map[string]int{},
-		signInDone: map[string]int{},
-		settled:    map[string]bool{},
-		waiting:    map[string]bool{},
-		watched:    make(chan struct{}),
-		shutdown:   make(chan struct{}),
-		peers:      peers{streams: map[*openStream]struct{}{}},
-	}
-	if h.models == nil {
-		// [CONTRACT] a model is built by NewModel or by Models; with neither a Run has none.
-		if cfg.NewModel == nil {
-			return nil, errors.New("harness: neither Models nor NewModel is given")
-		}
-		h.models = noModels{}
+	h, err := newHarness(cfg)
+	if err != nil {
+		return nil, err
 	}
 	setup := h.setup()
 	h.keySeen = cfg.NewModel != nil || setup.KeySet
@@ -256,6 +238,41 @@ func New(cfg Config) (*Harness, error) {
 		return nil, errors.Join(err, h.runner.Close(context.Background()))
 	}
 	h.startBackground()
+	return h, nil
+}
+
+// newHarness initializes a Harness struct and fills default adapters.
+func newHarness(cfg Config) (*Harness, error) {
+	h := &Harness{
+		cfg:         cfg,
+		models:      cfg.Models,
+		attachments: cfg.Attachments,
+		started:     time.Now(),
+		profiles:    profile.NewRegistry(nil),
+		sessions:    map[string]*facts{},
+		running:     map[string]models.RunID{},
+		ended:       map[string]chan struct{}{},
+		registered:  map[string]registeredProfile{},
+		mcpPins:     map[string]*mcpRunPin{},
+		signIns:     map[string]contract.SignIn{},
+		signInSeq:   map[string]int{},
+		signInDone:  map[string]int{},
+		settled:     map[string]bool{},
+		waiting:     map[string]bool{},
+		watched:     make(chan struct{}),
+		shutdown:    make(chan struct{}),
+		peers:       peers{streams: map[*openStream]struct{}{}},
+	}
+	if h.attachments == nil {
+		h.attachments = localAttachmentStore{dir: cfg.FilesDir, describe: cfg.DescribeFile}
+	}
+	if h.models == nil {
+		// [CONTRACT] a model is built by NewModel or by Models; with neither a Run has none.
+		if cfg.NewModel == nil {
+			return nil, errors.New("harness: neither Models nor NewModel is given")
+		}
+		h.models = noModels{}
+	}
 	return h, nil
 }
 

@@ -156,6 +156,9 @@ func (a *Accounts) SoftCeiling(id string) int {
 // SetSoftCeiling states the soft ceiling of a model in the models file; 0
 // takes the person's away.
 func (a *Accounts) SetSoftCeiling(s contract.SetSoftCeiling) error {
+	if a.cfg.Dir == "" {
+		return errNoDir
+	}
 	return failureOf(a.read(providerOf(s.Model)).SetSoftCeiling(a.cfg.Dir, s))
 }
 
@@ -179,21 +182,33 @@ func (a *Accounts) Key(variable string) string {
 
 // SetKey writes the key of a variable to the key file.
 func (a *Accounts) SetKey(variable, value string) error {
+	if a.cfg.Dir == "" {
+		return errNoDir
+	}
 	return failureOf(SetKey(a.cfg.Dir, variable, value))
 }
 
 // RemoveKey removes a variable's key from the key file.
 func (a *Accounts) RemoveKey(variable string) error {
+	if a.cfg.Dir == "" {
+		return errNoDir
+	}
 	return failureOf(RemoveKey(a.cfg.Dir, variable))
 }
 
 // ShowModel shows a model in the composer, or stops showing it.
 func (a *Accounts) ShowModel(m contract.ShowModel) error {
+	if a.cfg.Dir == "" {
+		return errNoDir
+	}
 	return failureOf(a.read(providerOf(m.Model)).ShowModel(a.cfg.Dir, m))
 }
 
 // SetDefault makes a model the default of a new conversation.
 func (a *Accounts) SetDefault(model string) error {
+	if a.cfg.Dir == "" {
+		return errNoDir
+	}
 	return failureOf(a.read(providerOf(model)).SetDefault(a.cfg.Dir, model))
 }
 
@@ -201,6 +216,9 @@ func (a *Accounts) SetDefault(model string) error {
 // when p has no name, else one of the person's own. It returns the provider
 // as the catalog route lists it.
 func (a *Accounts) AddProvider(p contract.NewProvider) (contract.ProviderInfo, error) {
+	if a.cfg.Dir == "" {
+		return contract.ProviderInfo{}, errNoDir
+	}
 	id, entry, err := a.entryOf(p)
 	if err == nil {
 		err = AddProvider(a.cfg.Dir, id, entry)
