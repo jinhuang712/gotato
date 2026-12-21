@@ -29,7 +29,7 @@ func (h *Harness) fork(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &request) {
 		return
 	}
-	info, err := h.forkSession(r.Context(), r.PathValue("id"), models.MessageID(request.Before))
+	info, err := h.forkSession(r.Context(), r.PathValue("id"), request)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -40,10 +40,15 @@ func (h *Harness) fork(w http.ResponseWriter, r *http.Request) {
 }
 
 // forkSession makes a Session of its own from a copy of the history of id, as
-// it stood before the message before, or as it stands when before is empty.
-// The model of its next Run is told that what the tools changed after that
+// it stood before req.Before, through Entry req.At, or as it stands when both
+// are unset. Optional Workspace and Title override the inherited values.
+// The model of its next Run is told that what the tools changed after the cut
 // point stays changed.
-func (h *Harness) forkSession(ctx context.Context, id string, before models.MessageID) (record.Info, error) {
+func (h *Harness) forkSession(ctx context.Context, id string, req contract.Fork) (record.Info, error) {
+	workspace, title, err := validateFork(req)
+	if err != nil {
+		return record.Info{}, err
+	}
 	h.settle(ctx, id)
 	f, err := h.facts(ctx, id)
 	if err != nil {
@@ -53,21 +58,65 @@ func (h *Harness) forkSession(ctx context.Context, id string, before models.Mess
 	if err != nil {
 		return record.Info{}, err
 	}
-	metadata := map[string]string{}
-	if title := f.shownTitle(); title != "" {
-		metadata = f.titleMetadata(strings.TrimSuffix(title, forkTitle) + forkTitle)
-	}
-	metadata[contract.SessionForked], metadata[contract.SessionFiles] = "true", f.filesOf(id)
-	info, err := h.runner.Fork(ctx, host.ForkRequest{SessionID: id, Before: before, Clone: true, DropNotices: staleNotices, Metadata: metadata})
-	if err != nil || before == "" {
+	metadata := forkMetadata(f, id, workspace, title)
+	info, err := h.runner.Fork(ctx, host.ForkRequest{
+		SessionID:   id,
+		Before:      models.MessageID(req.Before),
+		At:          req.At,
+		Clone:       true,
+		DropNotices: staleNotices,
+		Metadata:    metadata,
+	})
+	if err != nil {
 		return info, err
 	}
-	kept := sentAs(events, before).Number
+	kept := req.At
+	if req.Before != "" {
+		kept = sentAs(events, models.MessageID(req.Before)).Number
+	}
+	if kept == 0 {
+		return info, nil
+	}
 	if letter, changed := postoffice.SessionRewound(info.ID, kept, waitingAt(events, kept), events); changed {
 		// [LIMITATION] a letter the runtime refuses is dropped: the fork exists already.
 		_ = h.office.Send(ctx, letter)
 	}
 	return info, nil
+}
+
+func validateFork(req contract.Fork) (workspace, title string, err error) {
+	if req.Before != "" && req.At != 0 {
+		// [CONTRACT] a fork names at most one cut point: before or at.
+		return "", "", models.ErrorOf(models.CodeInvalidArgument, "harness: fork takes before or at, not both")
+	}
+	if req.Title != "" {
+		title = strings.TrimSpace(req.Title)
+		if title == "" {
+			return "", "", models.ErrorOf(models.CodeInvalidArgument, "harness: the title is blank")
+		}
+	}
+	if req.Workspace != "" {
+		workspace, err = workspaceOf(req.Workspace)
+		if err != nil {
+			return "", "", err
+		}
+	}
+	return workspace, title, nil
+}
+
+func forkMetadata(f facts, id, workspace, title string) map[string]string {
+	metadata := map[string]string{}
+	if title != "" {
+		metadata[contract.SessionTitle] = title
+		metadata[contract.SessionTitleBy] = contract.TitleByPerson
+	} else if shown := f.shownTitle(); shown != "" {
+		metadata = f.titleMetadata(strings.TrimSuffix(shown, forkTitle) + forkTitle)
+	}
+	if workspace != "" {
+		metadata[contract.SessionWorkspace] = workspace
+	}
+	metadata[contract.SessionForked], metadata[contract.SessionFiles] = "true", f.filesOf(id)
+	return metadata
 }
 
 // waitingAt returns the notices that waited at the Event numbered at.

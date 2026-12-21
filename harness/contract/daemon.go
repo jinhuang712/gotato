@@ -250,9 +250,20 @@ const (
 type Fork struct {
 	// Before is the ID of a message that started a Run: the new Session holds
 	// the history from before it. The Session that is forked stays as it is, and
-	// its Run in flight goes on. Empty copies the whole history, which is
-	// refused while a Run goes. The files are shared, and stay as they are.
+	// its Run in flight goes on. Mutually exclusive with At.
 	Before string `json:"before,omitempty"`
+	// At is the Entry number (Event.Head().Number) of the Session's log to fork
+	// at, inclusive: the new Session keeps Entries 1..At and settles an open
+	// Run as interrupted when At lands in the middle of one. Mutually exclusive
+	// with Before. Zero with empty Before copies the whole history, which is
+	// refused while a Run goes.
+	At uint64 `json:"at,omitempty"`
+	// Workspace overrides the forked Session's working directory when non-empty.
+	// Empty keeps the original Session's workspace, so files stay shared.
+	Workspace string `json:"workspace,omitempty"`
+	// Title sets a person-authored title for the forked Session when non-empty.
+	// Empty appends " (fork)" to the original Session's title.
+	Title string `json:"title,omitempty"`
 }
 
 // Rename is the body of POST RouteTitle.

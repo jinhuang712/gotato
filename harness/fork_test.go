@@ -134,3 +134,62 @@ func TestAForkWhileARunGoes(t *testing.T) {
 		t.Errorf("a fork before no message = %d, want 400", status)
 	}
 }
+
+// A conversation can be forked mid-Run by entry number with a new workspace and
+// a person-authored title; tools run after that entry still trigger the rewound
+// notice and invalid options are refused.
+func TestAForkAtMidRunWithWorkspaceAndTitle(t *testing.T) {
+	c1 := models.ToolCall{ID: "c1", ToolID: "touch", Arguments: []byte(`{}`)}
+	c2 := models.ToolCall{ID: "c2", ToolID: "touch", Arguments: []byte(`{}`)}
+	model := testkit.NewFakeModel(
+		testkit.ToolCalls(c1), testkit.Text("done one"),
+		testkit.ToolCalls(c2), testkit.Text("done two"),
+		testkit.Text("branched"),
+	)
+	r := newRig(t, model, func(cfg *testConfig) { cfg.Tools = []models.Tool{testkit.NewFakeTool("touch", "touched")} })
+	s := r.create(t.TempDir())
+	r.completes(s.ID, contract.Prompt{Text: "first"}, 1)
+	r.completes(s.ID, contract.Prompt{Text: "second"}, 2)
+
+	events, err := r.h.Runner().Events(t.Context(), s.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var afterFirstTool uint64
+	for _, e := range events {
+		if e.Kind() == core.EventKindToolResultCommitted {
+			afterFirstTool = e.Head().Number
+			break
+		}
+	}
+	if afterFirstTool == 0 {
+		t.Fatal("missing tool_result_committed event")
+	}
+
+	otherDir := t.TempDir()
+	var fork contract.SessionInfo
+	req := contract.Fork{At: afterFirstTool, Workspace: otherDir, Title: "Baseline A"}
+	if status := r.do(http.MethodPost, path(contract.RouteFork, s.ID), req, &fork); status != http.StatusCreated {
+		t.Fatalf("fork at %d = %d, want 201", afterFirstTool, status)
+	}
+	if fork.Workspace != otherDir || fork.Title != "Baseline A" || fork.Running {
+		t.Fatalf("fork = %+v", fork)
+	}
+	if fork.Last == nil || fork.Last.Status != string(core.RunStatusFailed) || fork.Last.Error != contract.CauseInterrupted {
+		t.Fatalf("fork.Last = %+v, want interrupted run", fork.Last)
+	}
+	// Run 1 was settled as failed/interrupted, so this is the fork's 1st completed Run.
+	r.completes(fork.ID, contract.Prompt{Text: "try A"}, 1)
+	holds(t, model, "first", "try A", "notice session_rewound")
+
+	for name, bad := range map[string]contract.Fork{
+		"both":      {Before: r.messageID(s.ID, "second"), At: afterFirstTool},
+		"blank":     {Title: "   "},
+		"missing":   {Workspace: otherDir + "/does-not-exist"},
+		"past head": {At: events[len(events)-1].Head().Number + 10},
+	} {
+		if status := r.do(http.MethodPost, path(contract.RouteFork, s.ID), bad, nil); status != http.StatusBadRequest {
+			t.Errorf("fork %s = %d, want 400", name, status)
+		}
+	}
+}

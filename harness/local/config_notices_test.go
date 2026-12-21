@@ -145,3 +145,50 @@ func TestGoingBackTellsAChangeLeftBehind(t *testing.T) {
 	s.run(fork.ID, "in a fork", model, 8)
 	told("a fork from before the change", 2)
 }
+
+// A fork into another workspace tells the model its new workspace and runs
+// sandbox tools against the new directory while keeping prior history.
+func TestAForkIntoAnotherWorkspaceTellsTheModel(t *testing.T) {
+	model := testkit.NewFakeModel(
+		testkit.Text("in A"),
+		testkit.ToolCalls(call(t, "read-b", contract.ToolRead, contract.ReadArgs{Path: "note.txt"})),
+		testkit.Text("read B"),
+	)
+	cfg, workspaceA := desk(t, model)
+	workspaceB := t.TempDir()
+	write(t, filepath.Join(workspaceA, "note.txt"), "from-A\n")
+	write(t, filepath.Join(workspaceB, "note.txt"), "from-B\n")
+	write(t, filepath.Join(workspaceB, "AGENTS.md"), "Workspace B rules.\n")
+	s := start(t, cfg)
+	defer s.close()
+
+	session, err := s.client.NewSession(context.Background(), contract.NewSession{Workspace: workspaceA})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	s.run(session.ID, "start", model, 1)
+
+	fork, err := s.client.Fork(context.Background(), session.ID, contract.Fork{Workspace: workspaceB, Title: "Test B"})
+	if err != nil {
+		t.Fatalf("Fork: %v", err)
+	}
+	if fork.Workspace != workspaceB || fork.Title != "Test B" {
+		t.Fatalf("fork = %+v, want workspace %s title Test B", fork, workspaceB)
+	}
+	s.run(fork.ID, "read note", model, 3)
+
+	request, _ := model.LastRequest()
+	var sawWorkspaceB, sawFromB bool
+	for _, m := range request.Messages {
+		text := models.TextOf(m)
+		if m.Role == models.RoleNotice && strings.Contains(text, "<system:workspace_context>") && strings.Contains(text, workspaceB) {
+			sawWorkspaceB = true
+		}
+		if m.Role == models.RoleToolResult && strings.Contains(text, "from-B") {
+			sawFromB = true
+		}
+	}
+	if !sawWorkspaceB || !sawFromB {
+		t.Fatalf("sawWorkspaceB=%v sawFromB=%v in %+v", sawWorkspaceB, sawFromB, request.Messages)
+	}
+}
