@@ -291,6 +291,9 @@ func (h *Harness) observe(event core.Event) {
 		delete(h.titles, id)
 		h.noteStop(e)
 		h.runEnded(id, e.RunID)
+		if !h.isDraining() {
+			h.orch.wg.Go(func() { h.reconcilePendingNotifies(id) })
+		}
 	case core.SegmentClosed:
 		h.noteClosed(id, e.Segment)
 	case core.SessionCreated:
@@ -376,6 +379,7 @@ func (h *Harness) cancelLocalDelete(id string) {
 
 func (h *Harness) cleanupDeletedLocal(id string) {
 	h.forget(id)
+	h.orch.forget(id)
 	if h.cfg.Forget != nil {
 		h.cfg.Forget(models.SessionID(id))
 	}
@@ -389,6 +393,7 @@ func (h *Harness) onSessionDeleted(id string, deletedAt time.Time) {
 		return
 	}
 	h.forget(id)
+	h.orch.forget(id)
 	// [LIVENESS] run cleanup off the watch goroutine so slow subprocesses or stores never stall event delivery.
 	h.letters.Go(func() { h.stopTasksOf(h.ctx, id) })
 	if h.cfg.Forget != nil {

@@ -23,6 +23,8 @@ const toolsSection = `<tools>
 - load_skill: load the instructions of a skill listed below
 - mcp_search: list live MCP servers or inspect full schemas of MCP tools
 - call_tool: invoke an MCP tool by qualified name (server.tool) with JSON arguments
+- spawn: start a lightweight parallel session (inline wait by default, or background notify, independent detach, delayed after, or recurring every/cron) to read docs, locate code, pull logs, run external CLIs, or work in parallel without bloating this context
+- send: send a message to another session in the same collaboration group (steer, interrupt, or queue; notify_only or must_respond)
 </tools>`
 
 // rulesSection holds the harness's own rules.

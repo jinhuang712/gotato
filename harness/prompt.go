@@ -27,13 +27,27 @@ const (
 	attachAlreadyDone
 )
 
+// runOutcome is the settled outcome of one launched Run.
+type runOutcome struct {
+	response host.RunResponse
+	err      error
+}
+
+// launchHandle tracks one admitted Run's completion and RunID.
+type launchHandle struct {
+	done  <-chan runOutcome
+	runID func() models.RunID
+}
+
 // prompt answers POST RoutePrompt.
 func (h *Harness) prompt(w http.ResponseWriter, r *http.Request) {
 	var request contract.Prompt
 	if !decodeMessage(w, r, &request) {
 		return
 	}
-	if err := h.startRun(r.Context(), r.PathValue("id"), request); err != nil {
+	id := r.PathValue("id")
+	h.clearHumanTurnState(r.Context(), id)
+	if err := h.startRun(r.Context(), id, request); err != nil {
 		writeError(w, err)
 		return
 	}
@@ -47,37 +61,49 @@ func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt) er
 }
 
 func (h *Harness) startRunWith(ctx context.Context, id string, p contract.Prompt, mode attachMode) error {
+	_, err := h.startRunTracked(ctx, id, p, mode, nil)
+	return err
+}
+
+// startRunHandle starts a Run and returns a launchHandle carrying its final
+// outcome and RunID; onEvent receives live Events from StreamRunAdmitted.
+func (h *Harness) startRunHandle(ctx context.Context, id string, p contract.Prompt, onEvent func(core.Event)) (*launchHandle, error) {
+	return h.startRunTracked(ctx, id, p, attachFromPrompt, onEvent)
+}
+
+func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Prompt, mode attachMode, onEvent func(core.Event)) (*launchHandle, error) {
 	if h.isDraining() {
-		return host.ErrDraining
+		return nil, host.ErrDraining
 	}
 	// The MCP servers are pinned before the Run starts so none it may use closes under it.
 	tools, hold := h.pinMCP()
 	run, err := h.plan(ctx, id, p, mode)
 	if err != nil {
 		hold()
-		return err
+		return nil, err
 	}
 	if err := h.reserveOrWait(ctx, id); err != nil {
 		hold()
-		return err
+		return nil, err
 	}
 	release, err := h.prepareRunResources(ctx, id, run, tools, hold)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	versions, err := h.noteBefore(ctx, id, run, tools.versions)
 	if err != nil {
 		release()
 		h.unreserve(id)
-		return err
+		return nil, err
 	}
 	update := h.runUpdate(id, run, versions)
 	request := host.RunRequest{SessionID: id, RequestID: p.RequestID, Agent: run.agent, Prompt: run.prompt.Text, Update: update}
-	if err := h.launch(request, release); err != nil {
-		return err
+	handle, err := h.launchWith(request, release, onEvent)
+	if err != nil {
+		return nil, err
 	}
 	h.admitted(id, run.model, run.effort, update)
-	return nil
+	return handle, nil
 }
 
 // prepareRunResources runs caller admission control with the request context
@@ -155,11 +181,18 @@ func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt, mode a
 	return plannedRun{facts: f, prompt: p, model: model, effort: effort, agent: agent}, nil
 }
 
-// launch runs request in a goroutine under the Harness's context, which no
-// request cancels, and waits for its admission. The Run counts as ended at
-// its run_ended, while the admission stays held until the Runner releases it
-// after any follow-on Runs settle.
+// launch runs request in a goroutine under the Harness's context and waits for
+// its admission.
 func (h *Harness) launch(request host.RunRequest, release func()) error {
+	_, err := h.launchWith(request, release, nil)
+	return err
+}
+
+// launchWith runs request in a goroutine under the Harness's context, which no
+// request cancels, and waits for its admission. The Run counts as ended at its
+// run_ended, while the admission stays held until the Runner releases it after
+// any follow-on Runs settle.
+func (h *Harness) launchWith(request host.RunRequest, release func(), onEvent func(core.Event)) (*launchHandle, error) {
 	h.markLaunched(request.SessionID)
 	finish := sync.OnceFunc(func() {
 		if release != nil {
@@ -168,56 +201,80 @@ func (h *Harness) launch(request host.RunRequest, release func()) error {
 		h.clearAdmission(request.SessionID)
 		h.runs.Done()
 	})
-	lease := &runLease{release: finish, pin: h.mcpPin(request.SessionID)}
-	runCtx := context.WithValue(h.ctx, runLeaseKey{}, lease)
-	admitted := make(chan struct{})
-	refused := make(chan error, 1)
-	h.runs.Go(func() { h.streamLaunchedRun(runCtx, request, lease, admitted, refused) })
+	task := &launchTask{
+		h:        h,
+		request:  request,
+		lease:    &runLease{release: finish, pin: h.mcpPin(request.SessionID)},
+		onEvent:  onEvent,
+		admitted: make(chan struct{}),
+		refused:  make(chan error, 1),
+		done:     make(chan runOutcome, 1),
+	}
+	h.runs.Go(task.run)
 	select {
-	case <-admitted:
-		return nil
-	case err := <-refused:
-		return err
+	case <-task.admitted:
+		return &launchHandle{done: task.done, runID: task.runID}, nil
+	case err := <-task.refused:
+		return nil, err
 	}
 }
 
-func (h *Harness) streamLaunchedRun(runCtx context.Context, request host.RunRequest, lease *runLease, admitted chan<- struct{}, refused chan<- error) {
+type launchTask struct {
+	h        *Harness
+	request  host.RunRequest
+	lease    *runLease
+	onEvent  func(core.Event)
+	admitted chan struct{}
+	refused  chan error
+	done     chan runOutcome
+	once     sync.Once
+	started  atomic.Value
+}
+
+func (l *launchTask) runID() models.RunID {
+	id, _ := l.started.Load().(models.RunID)
+	return id
+}
+
+func (l *launchTask) end(run models.RunID) {
+	l.once.Do(func() { l.h.runEnded(l.request.SessionID, run) })
+}
+
+func (l *launchTask) handleEvent(event core.Event) error {
+	switch e := event.(type) {
+	case core.RunStarted:
+		l.started.Store(e.RunID)
+		l.h.runStarted(l.request.SessionID, e.RunID)
+	case core.RunEnded:
+		l.end(e.RunID)
+	}
+	if l.onEvent != nil {
+		l.onEvent(event)
+	}
+	return nil
+}
+
+func (l *launchTask) run() {
+	defer close(l.done)
 	defer func() {
 		// [LIVENESS] a refusal before admission leaves the launch responsible for releasing pins and admission state.
-		if rel, ok := lease.take(); ok {
+		if rel, ok := l.lease.take(); ok {
 			rel()
 		}
 	}()
-	var once sync.Once
-	var started atomic.Value
-	end := func(run models.RunID) {
-		once.Do(func() { h.runEnded(request.SessionID, run) })
-	}
+	runCtx := context.WithValue(l.h.ctx, runLeaseKey{}, l.lease)
 	called := false
-	_, err := h.runner.StreamRunAdmitted(runCtx, request, func() {
+	resp, err := l.h.runner.StreamRunAdmitted(runCtx, l.request, func() {
 		called = true
-		close(admitted)
-	}, func(event core.Event) error {
-		h.observeLaunchedEvent(request.SessionID, event, &started, end)
-		return nil
-	})
+		close(l.admitted)
+	}, l.handleEvent)
 	if called {
-		h.storeTitle(request.SessionID)
+		l.h.storeTitle(l.request.SessionID)
+		l.done <- runOutcome{response: resp, err: err}
 	}
-	run, _ := started.Load().(models.RunID)
-	end(run)
+	l.end(l.runID())
 	if !called {
-		refused <- orDefaultError(err, errNotRun)
-	}
-}
-
-func (h *Harness) observeLaunchedEvent(id string, event core.Event, started *atomic.Value, end func(models.RunID)) {
-	switch e := event.(type) {
-	case core.RunStarted:
-		started.Store(e.RunID)
-		h.runStarted(id, e.RunID)
-	case core.RunEnded:
-		end(e.RunID)
+		l.refused <- orDefaultError(err, errNotRun)
 	}
 }
 

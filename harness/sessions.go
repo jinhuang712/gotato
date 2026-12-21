@@ -64,6 +64,13 @@ type facts struct {
 	frozenMCPDirty bool
 	// meta holds caller-supplied metadata keys outside runtime and harness keys.
 	meta map[string]string
+	// orchestration metadata owned by the harness.
+	collabGroup  string
+	spawnMode    string
+	spawnDepth   int
+	spawnCall    string
+	notified     bool
+	humanStopped bool
 	// createdAt and runs identify the Record generation to avoid merging cached
 	// facts across a deleted and recreated Session with the same ID.
 	createdAt time.Time
@@ -80,24 +87,31 @@ func (f facts) shownTitle() string { return orDefault(f.reported, f.title) }
 func factsOf(metadata map[string]string, runs int, createdAt time.Time) facts {
 	model, effort := parseProfile(metadata[agentKey])
 	frozen, hasFrozen := parseFrozenMCP(metadata[contract.SessionMCPTools])
+	depth, _ := strconv.Atoi(metadata[contract.SessionSpawnDepth])
 	return facts{
-		ran:        runs > 0,
-		runs:       runs,
-		createdAt:  createdAt,
-		workspace:  metadata[contract.SessionWorkspace],
-		title:      metadata[contract.SessionTitle],
-		parent:     metadata[contract.SessionParent],
-		model:      model,
-		effort:     effort,
-		byPerson:   metadata[contract.SessionTitleBy] == contract.TitleByPerson,
-		versions:   metadata[contract.SessionVersions],
-		forked:     metadata[contract.SessionForked] != "",
-		files:      metadata[contract.SessionFiles],
-		frozenMCP:  frozen,
-		rawMCP:     metadata[contract.SessionMCPTools],
-		mcpFrozen:  hasFrozen || runs > 0,
-		mcpInStore: hasFrozen,
-		meta:       callerMetadata(metadata),
+		ran:          runs > 0,
+		runs:         runs,
+		createdAt:    createdAt,
+		workspace:    metadata[contract.SessionWorkspace],
+		title:        metadata[contract.SessionTitle],
+		parent:       metadata[contract.SessionParent],
+		model:        model,
+		effort:       effort,
+		byPerson:     metadata[contract.SessionTitleBy] == contract.TitleByPerson,
+		versions:     metadata[contract.SessionVersions],
+		forked:       metadata[contract.SessionForked] != "",
+		files:        metadata[contract.SessionFiles],
+		frozenMCP:    frozen,
+		rawMCP:       metadata[contract.SessionMCPTools],
+		mcpFrozen:    hasFrozen || runs > 0,
+		mcpInStore:   hasFrozen,
+		collabGroup:  metadata[contract.SessionCollabGroup],
+		spawnMode:    metadata[contract.SessionSpawnMode],
+		spawnDepth:   depth,
+		spawnCall:    metadata[contract.SessionSpawnCall],
+		notified:     metadata[contract.SessionNotified] == "true",
+		humanStopped: metadata[contract.SessionHumanStopped] == "true",
+		meta:         callerMetadata(metadata),
 	}
 }
 
@@ -105,7 +119,9 @@ func factsOf(metadata map[string]string, runs int, createdAt time.Time) facts {
 func isHarnessKey(key string) bool {
 	switch key {
 	case contract.SessionTitle, contract.SessionTitleBy, contract.SessionWorkspace, contract.SessionParent,
-		contract.SessionVersions, contract.SessionForked, contract.SessionFiles, contract.SessionMCPTools:
+		contract.SessionVersions, contract.SessionForked, contract.SessionFiles, contract.SessionMCPTools,
+		contract.SessionCollabGroup, contract.SessionSpawnMode, contract.SessionSpawnDepth,
+		contract.SessionSpawnCall, contract.SessionNotified, contract.SessionHumanStopped:
 		return true
 	}
 	return false
@@ -200,18 +216,20 @@ func (h *Harness) getSession(w http.ResponseWriter, r *http.Request) {
 func (h *Harness) infoOf(info record.Info, f facts) contract.SessionInfo {
 	elsewhere := h.runElsewhere(info.ID)
 	return contract.SessionInfo{
-		ID:        info.ID,
-		Title:     orDefault(elsewhere.title, f.shownTitle()),
-		Workspace: f.workspace,
-		Parent:    f.parent,
-		Model:     h.shownModel(f.model),
-		Effort:    f.effort,
-		CreatedAt: info.CreatedAt,
-		UpdatedAt: info.UpdatedAt,
-		Messages:  info.Messages,
-		Running:   h.isRunning(info.ID) || h.isAdmitted(info.ID) || elsewhere.socket != "",
-		Last:      lastOf(info),
-		Metadata:  maps.Clone(f.meta),
+		ID:          info.ID,
+		Title:       orDefault(elsewhere.title, f.shownTitle()),
+		Workspace:   f.workspace,
+		Parent:      f.parent,
+		SpawnMode:   f.spawnMode,
+		CollabGroup: f.collabGroup,
+		Model:       h.shownModel(f.model),
+		Effort:      f.effort,
+		CreatedAt:   info.CreatedAt,
+		UpdatedAt:   info.UpdatedAt,
+		Messages:    info.Messages,
+		Running:     h.isRunning(info.ID) || h.isAdmitted(info.ID) || elsewhere.socket != "",
+		Last:        lastOf(info),
+		Metadata:    maps.Clone(f.meta),
 	}
 }
 
@@ -230,29 +248,72 @@ func (h *Harness) newest(ctx context.Context) ([]record.Info, error) {
 	return page.Infos, err
 }
 
-// listSessions answers GET RouteSessions.
+// listSessions answers GET RouteSessions. By default inline wait and background
+// notify helpers are omitted so high-frequency spawned helpers never crowd real
+// conversations out of the page; pass include_helpers=true to include them.
 func (h *Harness) listSessions(w http.ResponseWriter, r *http.Request) {
 	query, err := parseListQuery(r)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
+	filter := sessionPageFilter{query: query, includeHelpers: r.URL.Query().Get("include_helpers") == "true"}
 	h.look(r.Context())
-	page, err := h.runner.Sessions(r.Context(), query)
+	list, err := h.collectSessionPage(r.Context(), filter)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	list := contract.SessionList{
-		Sessions: make([]contract.SessionInfo, 0, len(page.Infos)),
-		Next:     page.Next,
-	}
-	liveCache := map[string]store.InstanceState{}
-	for _, info := range page.Infos {
-		f := h.viewFacts(info.ID, factsOf(info.Metadata, info.Runs, info.CreatedAt))
-		list.Sessions = append(list.Sessions, h.sessionInfo(r.Context(), info, f, liveCache))
-	}
 	writeJSON(w, http.StatusOK, list)
+}
+
+type sessionPageFilter struct {
+	query          store.ListQuery
+	includeHelpers bool
+}
+
+func (h *Harness) collectSessionPage(ctx context.Context, filter sessionPageFilter) (contract.SessionList, error) {
+	query := filter.query
+	list := contract.SessionList{Sessions: make([]contract.SessionInfo, 0, min(query.Limit, listLimit))}
+	liveCache := map[string]store.InstanceState{}
+	for len(list.Sessions) < query.Limit {
+		need := query.Limit - len(list.Sessions)
+		page, err := h.runner.Sessions(ctx, store.ListQuery{Limit: need, Cursor: query.Cursor})
+		if err != nil {
+			return contract.SessionList{}, err
+		}
+		for _, info := range page.Infos {
+			f := h.viewFacts(info.ID, factsOf(info.Metadata, info.Runs, info.CreatedAt))
+			item := h.sessionInfo(ctx, info, f, liveCache)
+			if !filter.includeHelpers && item.IsHelper() {
+				continue
+			}
+			list.Sessions = append(list.Sessions, item)
+		}
+		list.Next = page.Next
+		if page.Next == "" {
+			break
+		}
+		query.Cursor = page.Next
+	}
+	return list, nil
+}
+
+// forEachSession visits every stored Session across pages.
+func (h *Harness) forEachSession(ctx context.Context, fn func(record.Info)) {
+	for query := (store.ListQuery{Limit: listLimit}); ; {
+		page, err := h.runner.Sessions(ctx, query)
+		if err != nil {
+			return
+		}
+		for _, info := range page.Infos {
+			fn(info)
+		}
+		if page.Next == "" {
+			return
+		}
+		query.Cursor = page.Next
+	}
 }
 
 func parseListQuery(r *http.Request) (store.ListQuery, error) {

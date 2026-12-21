@@ -50,6 +50,9 @@ type Item struct {
 	// Files are the files handed over with a user Item. Its Text names them by
 	// their marks, and leaves out the lines that tell the model their paths.
 	Files []contract.Attachment
+	// Agent is set when a user Item carries a harness-framed inter-session
+	// message, spawn completion callback, or scheduled trigger.
+	Agent *contract.AgentEnvelope
 	// Text is what a user, thinking, reply or notice Item says, the result
 	// text of a tool Item, and the Recap the model wrote of what a compaction
 	// Item closed or merged, empty when it has none.
@@ -138,7 +141,7 @@ type ToolCall struct {
 // Activity says what a Run does at the moment.
 type Activity string
 
-// The activities of a Run. ActivityWaitingSubagents is not produced yet.
+// The activities of a Run.
 const (
 	ActivityIdle             Activity = "idle"
 	ActivityCompacting       Activity = "compacting"

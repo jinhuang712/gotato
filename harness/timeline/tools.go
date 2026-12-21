@@ -213,6 +213,9 @@ func summary(toolID string, args []byte) string {
 		Server  string   `json:"server"`
 		Names   []string `json:"names"`
 		Tool    string   `json:"tool"`
+		Prompt  string   `json:"prompt"`
+		To      string   `json:"to"`
+		Message string   `json:"message"`
 	}
 	if json.Unmarshal(args, &a) != nil {
 		return ""
@@ -232,6 +235,13 @@ func summary(toolID string, args []byte) string {
 		return firstLine(cmp.Or(a.Server, a.Query, strings.Join(a.Names, ", ")))
 	case contract.ToolCallTool:
 		return a.Tool
+	case contract.ToolSpawn:
+		return firstLine(a.Prompt)
+	case contract.ToolSend:
+		if a.To != "" {
+			return firstLine(a.To + ": " + a.Message)
+		}
+		return firstLine(a.Message)
 	}
 	return ""
 }

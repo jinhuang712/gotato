@@ -125,6 +125,14 @@ func forkMetadata(f facts, id, workspace, title string) map[string]string {
 		metadata[contract.SessionWorkspace] = dir
 	}
 	metadata[contract.SessionForked], metadata[contract.SessionFiles] = "true", f.filesOf(id)
+	// [CONTRACT] A human-initiated fork starts as a clean top-level Session without inherited helper lineage or stop marks.
+	metadata[contract.SessionParent] = ""
+	metadata[contract.SessionCollabGroup] = ""
+	metadata[contract.SessionSpawnMode] = ""
+	metadata[contract.SessionSpawnDepth] = ""
+	metadata[contract.SessionSpawnCall] = ""
+	metadata[contract.SessionNotified] = ""
+	metadata[contract.SessionHumanStopped] = ""
 	return metadata
 }
 

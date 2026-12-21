@@ -41,8 +41,8 @@ func (h *Harness) buildHandler() http.Handler {
 	runtimeWithProfile := h.recovering(h.withSessionProfile(h.api))
 	mux.Handle("GET "+contract.RuntimeRouteHealth, runtime)
 	mux.Handle("GET "+contract.RuntimeRouteReady, runtime)
-	mux.Handle("DELETE "+contract.RuntimeRouteSession, h.whereItRuns(h.deleting(runtime)))
-	mux.Handle("POST "+contract.RuntimeRouteAbort, h.whereItRuns(runtime))
+	mux.Handle("DELETE "+contract.RuntimeRouteSession, h.whereItRuns(h.deleting(http.HandlerFunc(h.deleteSession))))
+	mux.Handle("POST "+contract.RuntimeRouteAbort, h.whereItRuns(http.HandlerFunc(h.abortSession)))
 	mux.Handle("POST "+contract.RuntimeRouteCompact, h.whereItRuns(runtimeWithProfile))
 	mux.Handle("GET "+contract.RuntimeRouteContext, h.whereItRuns(runtimeWithProfile))
 	mux.Handle("GET "+contract.RuntimeRouteStream, h.following(runtime))
@@ -80,6 +80,8 @@ func (h *Harness) buildHandler() http.Handler {
 	mux.Handle("POST "+contract.RouteFork, h.whereItRuns(http.HandlerFunc(h.fork)))
 	mux.HandleFunc("GET "+contract.RouteTasks, h.tasks)
 	mux.HandleFunc("POST "+contract.RouteStopTask, h.stopTask)
+	mux.HandleFunc("GET "+contract.RouteSchedules, h.listSchedulesRoute)
+	mux.HandleFunc("DELETE "+contract.RouteSchedule, h.deleteScheduleRoute)
 	mux.HandleFunc("POST "+contract.RouteShutdown, h.shutdownRequested)
 	return mux
 }

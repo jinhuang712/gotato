@@ -221,6 +221,10 @@ type Harness struct {
 	// peers are the other Daemons on the same Sessions.
 	peers peers
 
+	// orch holds multi-agent orchestration state and the local scheduler.
+	orch  orchState
+	clock func() time.Time
+
 	// settleLocks serializes per-Session settlement I/O; settleMu guards only
 	// the in-memory settled and waiting maps; settles tracks background settle
 	// retries and peer polling.
@@ -255,6 +259,7 @@ func New(cfg Config) (*Harness, error) {
 		return nil, err
 	}
 	h.hub = newHub(cfg.Tasks)
+	h.orch.sched = newScheduler(h)
 	h.ctx, h.cancel = context.WithCancel(context.Background())
 	h.streamCtx, h.streamCancel = context.WithCancel(h.ctx)
 	if h.canForwardAny() {
@@ -292,6 +297,7 @@ func newHarness(cfg Config) (*Harness, error) {
 		watched:      make(chan struct{}),
 		shutdown:     make(chan struct{}),
 		peers:        peers{streams: map[*openStream]struct{}{}},
+		orch:         newOrchState(),
 	}
 	if err := h.admit.validate(); err != nil {
 		return nil, err
@@ -320,6 +326,10 @@ func (h *Harness) startBackground() {
 	if h.cfg.SweepScratch != nil {
 		h.settles.Go(func() { h.sweepScratch(h.ctx) })
 	}
+	if h.orch.sched != nil {
+		h.orch.sched.start()
+	}
+	h.orch.wg.Go(func() { h.reconcilePendingNotifies("") })
 }
 
 // startRunner starts the Runner on the store, with agent as the profile of a
@@ -412,7 +422,11 @@ func (h *Harness) Leases() contract.Leases {
 	h.mu.Lock()
 	runs := max(len(h.running), len(h.admissions))
 	h.mu.Unlock()
-	leases := contract.Leases{Clients: h.hub.count(), Runs: max(runs, h.runner.ActiveRuns())}
+	leases := contract.Leases{
+		Clients:   h.hub.count(),
+		Runs:      max(runs, h.runner.ActiveRuns()),
+		Schedules: h.activeSchedules(),
+	}
 	if h.cfg.Tasks != nil {
 		leases.Tasks = h.cfg.Tasks.Running()
 	}
@@ -446,6 +460,9 @@ func (h *Harness) beginDrain() {
 	h.mu.Lock()
 	h.draining = true
 	h.mu.Unlock()
+	if h.orch.sched != nil {
+		h.orch.sched.poke()
+	}
 	h.streamCancel()
 	h.hub.close()
 }
@@ -461,6 +478,7 @@ func (h *Harness) Close(ctx context.Context) error {
 		h.letters.Wait()
 		h.settles.Wait()
 		waitErr := h.waitRuns(ctx)
+		h.orch.wg.Wait()
 		if waitErr == nil {
 			select {
 			case <-drainDone:

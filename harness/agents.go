@@ -300,6 +300,7 @@ func (h *Harness) toolsFor(facts models.ModelFacts) []models.Tool {
 	if h.cfg.MCP != nil {
 		out = append(out, h.mcpSearchTool(), h.callToolTool())
 	}
+	out = append(out, h.spawnTool(), h.sendTool())
 	return out
 }
 

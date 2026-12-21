@@ -224,12 +224,23 @@ func (s *State) activity() Activity {
 		return ActivityIdle
 	case s.compacting:
 		return ActivityCompacting
+	case s.waitingSubagents():
+		return ActivityWaitingSubagents
 	case len(s.running) > 0:
 		return ActivityRunningTool
 	case s.open != nil && s.open.streaming:
 		return ActivityStreamingReply
 	}
 	return ActivityWaitingModel
+}
+
+func (s *State) waitingSubagents() bool {
+	for id := range s.running {
+		if item := s.tools[id]; item != nil && item.Tool != nil && item.Tool.ToolID == contract.ToolSpawn {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *State) runStarted(e core.RunStarted) bool {

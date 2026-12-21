@@ -51,7 +51,11 @@ func (s *State) messageCommitted(e core.MessageCommitted) bool {
 	if s.run.Running && e.RunID == s.run.ID {
 		s.nextOrigin.addMessage(text, files)
 	}
-	item := &Item{Kind: ItemUser, At: e.Time, Source: string(e.Source), Text: text, Files: files, Message: e.Message.ID, StartsRun: starts}
+	var agent *contract.AgentEnvelope
+	if env, ok := contract.ParseAgentEnvelope(text); ok {
+		agent = &env
+	}
+	item := &Item{Kind: ItemUser, At: e.Time, Source: string(e.Source), Text: text, Files: files, Agent: agent, Message: e.Message.ID, StartsRun: starts}
 	if starts {
 		s.past.starts(item, s.items)
 	}

@@ -1,0 +1,381 @@
+package harness
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/runtime/host"
+	"github.com/jinhuang712/gotato/runtime/record"
+)
+
+const (
+	// defaultMaxSpawnDepth bounds automatic nested spawns to prevent runaway recursion.
+	defaultMaxSpawnDepth = 1
+	// maxConcurrentSpawns bounds active spawned Runs in one Harness (fail-fast).
+	maxConcurrentSpawns = 16
+	// maxAutoActivity caps consecutive autonomous wakeups/peer deliveries without human input.
+	maxAutoActivity = 12
+	// spawnCancelTimeout bounds detached child abort requests after parent cancellation.
+	spawnCancelTimeout = 3 * time.Second
+	// maxCallbackBytes trims oversized background notify replies delivered into the caller.
+	maxCallbackBytes = 16 << 10
+)
+
+// orchState holds Harness-owned multi-agent orchestration state.
+type orchState struct {
+	mu           sync.Mutex
+	activeSpawns int
+	autoActivity map[string]int
+	notifying    map[string]bool
+	humanStopped map[string]bool
+	sched        *scheduler
+	wg           sync.WaitGroup
+}
+
+func newOrchState() orchState {
+	return orchState{
+		autoActivity: map[string]int{},
+		notifying:    map[string]bool{},
+		humanStopped: map[string]bool{},
+	}
+}
+
+func (o *orchState) acquireSpawnSlot() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.activeSpawns >= maxConcurrentSpawns {
+		return false
+	}
+	o.activeSpawns++
+	return true
+}
+
+func (o *orchState) releaseSpawnSlot() {
+	o.mu.Lock()
+	if o.activeSpawns > 0 {
+		o.activeSpawns--
+	}
+	o.mu.Unlock()
+}
+
+func (o *orchState) takeAutoActivity(sessionID string) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.autoActivity[sessionID] >= maxAutoActivity {
+		return false
+	}
+	o.autoActivity[sessionID]++
+	return true
+}
+
+func (o *orchState) resetAutoActivity(sessionID string) {
+	o.mu.Lock()
+	delete(o.autoActivity, sessionID)
+	o.mu.Unlock()
+}
+
+func (o *orchState) markHumanStopped(id string) {
+	o.mu.Lock()
+	o.humanStopped[id] = true
+	o.mu.Unlock()
+}
+
+func (o *orchState) clearHumanStopped(id string) bool {
+	o.mu.Lock()
+	was := o.humanStopped[id]
+	delete(o.humanStopped, id)
+	o.mu.Unlock()
+	return was
+}
+
+func (o *orchState) isHumanStoppedMem(id string) bool {
+	o.mu.Lock()
+	stopped := o.humanStopped[id]
+	o.mu.Unlock()
+	return stopped
+}
+
+func (o *orchState) claimNotifyDelivery(childID string) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.notifying[childID] {
+		return false
+	}
+	o.notifying[childID] = true
+	return true
+}
+
+func (o *orchState) releaseNotifyDelivery(childID string) {
+	o.mu.Lock()
+	delete(o.notifying, childID)
+	o.mu.Unlock()
+}
+
+func (o *orchState) forget(id string) {
+	o.mu.Lock()
+	delete(o.autoActivity, id)
+	delete(o.humanStopped, id)
+	delete(o.notifying, id)
+	o.mu.Unlock()
+}
+
+func (h *Harness) isHumanStopped(ctx context.Context, id string) bool {
+	if h.orch.isHumanStoppedMem(id) {
+		return true
+	}
+	f, err := h.facts(ctx, id)
+	return err == nil && f.humanStopped
+}
+
+// abortSession wraps RuntimeRouteAbort to record explicit human Stop authority.
+func (h *Harness) abortSession(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if id != "" && (h.isRunning(id) || h.isAdmitted(id)) {
+		// [CONTRACT] Record human stop before aborting so RunEnded reconciliation cannot auto-wake the Session.
+		h.orch.markHumanStopped(id)
+		h.mu.Lock()
+		if f := h.sessions[id]; f != nil {
+			f.humanStopped = true
+		}
+		h.mu.Unlock()
+		_ = h.runner.SetMetadata(r.Context(), id, map[string]string{contract.SessionHumanStopped: "true"})
+	}
+	h.recovering(h.api).ServeHTTP(w, r)
+}
+
+// clearHumanTurnState resets autonomous-activity budgets, human_stopped marks,
+// and detached spawn depth whenever a human directly drives a Session.
+func (h *Harness) clearHumanTurnState(ctx context.Context, id string) {
+	h.orch.resetAutoActivity(id)
+	f, err := h.facts(ctx, id)
+	wasStopped := h.orch.clearHumanStopped(id) || h.resetCachedHumanTurn(id)
+	if err != nil {
+		return
+	}
+	f.humanStopped = f.humanStopped || wasStopped
+	update := humanTurnMetadataReset(f)
+	if len(update) > 0 {
+		// [DATA-LOSS] Clear persisted stop and depth marks so restarts respect human resumption.
+		_ = h.runner.SetMetadata(ctx, id, update)
+	}
+}
+
+func (h *Harness) resetCachedHumanTurn(id string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	cached := h.sessions[id]
+	if cached == nil {
+		return false
+	}
+	wasStopped := cached.humanStopped
+	cached.humanStopped = false
+	if cached.spawnMode == contract.SpawnModeDetach && cached.spawnDepth > 0 {
+		cached.spawnDepth = 0
+	}
+	return wasStopped
+}
+
+func humanTurnMetadataReset(f facts) map[string]string {
+	update := map[string]string{}
+	if f.humanStopped {
+		update[contract.SessionHumanStopped] = ""
+	}
+	if f.spawnMode == contract.SpawnModeDetach && f.spawnDepth > 0 {
+		update[contract.SessionSpawnDepth] = ""
+	}
+	return update
+}
+
+// ensureCollabGroup returns the caller's immutable collaboration group ID,
+// lazily initializing it from the root Record's epoch on first spawn.
+func (h *Harness) ensureCollabGroup(ctx context.Context, callerID string) (string, facts, error) {
+	f, err := h.facts(ctx, callerID)
+	if err != nil {
+		return "", facts{}, err
+	}
+	if f.collabGroup != "" {
+		return f.collabGroup, f, nil
+	}
+	doc, err := h.runner.Record(ctx, callerID)
+	if err != nil {
+		return "", facts{}, err
+	}
+	group := orDefault(doc.RecordEpoch, callerID)
+	if err := h.runner.SetMetadata(ctx, callerID, map[string]string{contract.SessionCollabGroup: group}); err != nil {
+		return "", facts{}, err
+	}
+	h.mu.Lock()
+	if cached := h.sessions[callerID]; cached != nil {
+		cached.collabGroup = group
+	}
+	h.mu.Unlock()
+	f.collabGroup = group
+	return group, f, nil
+}
+
+// deleteSession intercepts DELETE RuntimeRouteSession so dependent wait/notify
+// helpers and schedules owned by id are aborted and removed before id itself,
+// while independent detach peers stay untouched.
+func (h *Harness) deleteSession(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if h.orch.sched != nil {
+		h.orch.sched.cancelForParent(id)
+	}
+	h.deleteDependentHelpers(r.Context(), id)
+	h.recovering(h.api).ServeHTTP(w, r)
+}
+
+func (h *Harness) deleteDependentHelpers(ctx context.Context, parentID string) {
+	for _, child := range h.listHelpersOf(ctx, parentID) {
+		if h.orch.sched != nil {
+			h.orch.sched.cancelForParent(child)
+		}
+		_ = h.runner.AbortSession(ctx, child)
+		h.waitEnded(ctx, child)
+		// [DATA-LOSS] Remove by-reference helpers before parent deletion so no dangling spill/segment refs remain.
+		_ = h.runner.DeleteSession(ctx, child)
+	}
+}
+
+func (h *Harness) waitEnded(ctx context.Context, id string) {
+	h.mu.Lock()
+	ended := h.ended[id]
+	h.mu.Unlock()
+	if ended == nil {
+		return
+	}
+	select {
+	case <-ended:
+	case <-ctx.Done():
+	}
+}
+
+func (h *Harness) listHelpersOf(ctx context.Context, parentID string) []string {
+	var helpers []string
+	h.forEachSession(ctx, func(info record.Info) {
+		if info.Metadata[contract.SessionParent] == parentID && isHelperMode(info.Metadata[contract.SessionSpawnMode]) {
+			helpers = append(helpers, info.ID)
+		}
+	})
+	return helpers
+}
+
+func isHelperMode(mode string) bool {
+	return mode == contract.SpawnModeWait || mode == contract.SpawnModeNotify
+}
+
+// deliverNotify delivers a completed notify child's result to its parent and
+// marks the child notified so derived recovery never redelivers it.
+func (h *Harness) deliverNotify(childID, parentID string, status core.RunStatus, replyText string) {
+	if parentID == "" || h.isDraining() || !h.orch.claimNotifyDelivery(childID) {
+		return
+	}
+	defer h.orch.releaseNotifyDelivery(childID)
+	if f, err := h.facts(h.ctx, childID); err == nil && f.notified {
+		return
+	}
+	if h.isHumanStopped(h.ctx, parentID) || !h.orch.takeAutoActivity(parentID) {
+		return
+	}
+	framed := contract.FormatSpawnCallback(childID, string(status), trimCallbackBody(replyText))
+	if _, err := h.deliverToSession(h.ctx, parentID, host.MessageKindSteer, framed); err != nil {
+		if isNotFound(err) {
+			h.markNotified(childID)
+		}
+		return
+	}
+	h.markNotified(childID)
+}
+
+func (h *Harness) markNotified(childID string) {
+	_ = h.runner.SetMetadata(context.WithoutCancel(h.ctx), childID, map[string]string{contract.SessionNotified: "true"})
+	h.mu.Lock()
+	if f := h.sessions[childID]; f != nil {
+		f.notified = true
+	}
+	h.mu.Unlock()
+}
+
+// deliverToSession enqueues text into a live Run via QueueOnly, or starts a
+// fresh Run via Harness.startRun when the target is idle. It returns the queued
+// message ID when enqueued into an active Run, or empty when a fresh Run started.
+func (h *Harness) deliverToSession(ctx context.Context, targetID string, kind host.MessageKind, text string) (string, error) {
+	res, err := h.runner.Send(ctx, host.MessageRequest{
+		SessionID: targetID,
+		Kind:      kind,
+		Text:      text,
+		QueueOnly: true,
+	})
+	if err == nil {
+		return res.MessageID, nil
+	}
+	if !errors.Is(err, host.ErrNoRun) {
+		return "", err
+	}
+	err = h.startRun(ctx, targetID, contract.Prompt{Text: text})
+	if err == nil {
+		return "", nil
+	}
+	// [CONCURRENCY] If a concurrent caller started a Run while waking an idle target, queue into that live Run.
+	if errors.Is(err, host.ErrBusy) {
+		res, retryErr := h.runner.Send(ctx, host.MessageRequest{
+			SessionID: targetID,
+			Kind:      kind,
+			Text:      text,
+			QueueOnly: true,
+		})
+		if retryErr == nil {
+			return res.MessageID, nil
+		}
+	}
+	return "", err
+}
+
+// reconcilePendingNotifies scans for completed notify children whose parent
+// matches parentID (or all parents when parentID is empty) and delivers any
+// that have not yet been marked notified.
+func (h *Harness) reconcilePendingNotifies(parentID string) {
+	if h.isDraining() {
+		return
+	}
+	h.forEachSession(h.ctx, func(info record.Info) {
+		h.maybeReconcileNotify(info, parentID)
+	})
+}
+
+func (h *Harness) maybeReconcileNotify(info record.Info, filterParent string) {
+	meta := info.Metadata
+	if meta[contract.SessionSpawnMode] != contract.SpawnModeNotify || meta[contract.SessionNotified] == "true" {
+		return
+	}
+	parent := meta[contract.SessionParent]
+	if parent == "" || (filterParent != "" && parent != filterParent) {
+		return
+	}
+	if info.LastRun == nil || h.isRunning(info.ID) {
+		return
+	}
+	body := info.LastReply
+	if body == "" && info.LastRun.Error != "" {
+		body = fmt.Sprintf("Run ended with %s: %s", info.LastRun.Status, info.LastRun.Error)
+	}
+	h.deliverNotify(info.ID, parent, info.LastRun.Status, body)
+}
+
+func trimCallbackBody(text string) string {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return "(no output)"
+	}
+	if len(text) <= maxCallbackBytes {
+		return text
+	}
+	return text[:maxCallbackBytes] + "\n...[truncated; inspect child session for full transcript]"
+}

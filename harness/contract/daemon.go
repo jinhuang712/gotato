@@ -160,28 +160,37 @@ type RunningSession struct {
 // Leases counts what keeps the Daemon alive. It ends once all are 0 for a
 // while.
 type Leases struct {
-	Clients int `json:"clients"`
-	Runs    int `json:"runs"`
-	Tasks   int `json:"tasks"`
+	Clients   int `json:"clients"`
+	Runs      int `json:"runs"`
+	Tasks     int `json:"tasks"`
+	Schedules int `json:"schedules,omitempty"`
 }
 
 // SessionInfo is one Session in the list.
 type SessionInfo struct {
-	ID        string    `json:"id"`
-	Title     string    `json:"title"`
-	Workspace string    `json:"workspace"`
-	Parent    string    `json:"parent,omitempty"`
-	Model     string    `json:"model,omitempty"`
-	Effort    string    `json:"effort,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
-	Messages  int       `json:"messages"`
-	Running   bool      `json:"running"`
+	ID          string    `json:"id"`
+	Title       string    `json:"title"`
+	Workspace   string    `json:"workspace"`
+	Parent      string    `json:"parent,omitempty"`
+	SpawnMode   string    `json:"spawn_mode,omitempty"`
+	CollabGroup string    `json:"collab_group,omitempty"`
+	Model       string    `json:"model,omitempty"`
+	Effort      string    `json:"effort,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	Messages    int       `json:"messages"`
+	Running     bool      `json:"running"`
 	// Last is how the last Run ended. It is nil before one has and while one
 	// goes.
 	Last *LastRun `json:"last,omitempty"`
 	// Metadata holds caller-supplied key/value pairs attached to the Session.
 	Metadata map[string]string `json:"metadata,omitempty"`
+}
+
+// IsHelper reports whether the Session is an inline or background helper
+// hidden from top-level conversation lists.
+func (s SessionInfo) IsHelper() bool {
+	return s.SpawnMode == SpawnModeWait || s.SpawnMode == SpawnModeNotify
 }
 
 // LastRun is how one Run ended, and what it answered.

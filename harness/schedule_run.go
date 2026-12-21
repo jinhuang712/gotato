@@ -1,0 +1,149 @@
+package harness
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"time"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
+)
+
+func (h *Harness) scheduleSpawn(req spawnLaunch) (models.ToolResult, error) {
+	spec := contract.ScheduleInfo{
+		Kind:          req.plan.schedKind,
+		Expr:          req.plan.schedExpr,
+		Prompt:        req.plan.prompt,
+		Mode:          req.plan.mode,
+		Context:       req.plan.ctxMode,
+		ParentSession: req.callerID,
+		Workspace:     req.workspace,
+		Model:         req.model,
+		Effort:        req.effort,
+		NextRunAt:     req.plan.nextRun,
+	}
+	info, err := h.orch.sched.add(&scheduleEntry{
+		ScheduleInfo: spec,
+		CollabGroup:  req.group,
+		SpawnDepth:   req.caller.spawnDepth,
+	})
+	if err != nil {
+		return failedToolResult("Cannot create schedule: " + err.Error()), nil
+	}
+	text := fmt.Sprintf("Scheduled %s (%s %q, mode=%s). Next run at %s.",
+		info.ID, info.Kind, info.Expr, info.Mode, info.NextRunAt.Format(time.RFC3339))
+	return models.ToolResult{
+		Status: models.ToolResultStatusOK,
+		Metadata: map[string]string{
+			contract.MetaScheduleID: info.ID,
+			contract.MetaSpawnMode:  info.Mode,
+		},
+		Content: []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
+	}, nil
+}
+
+func (h *Harness) runScheduled(entry scheduleEntry) {
+	if !h.orch.acquireSpawnSlot() {
+		h.orch.sched.recordOutcome(entry.ID, "", "overloaded")
+		return
+	}
+	defer h.orch.releaseSpawnSlot()
+	req := h.scheduledLaunch(entry)
+	child, err := h.createSpawnedSession(h.ctx, req)
+	if err != nil {
+		h.orch.sched.recordOutcome(entry.ID, "", "failed")
+		return
+	}
+	promptText := buildSpawnPrompt(req.plan.ctxMode, req.plan.mode, req.callerID, req.plan.prompt)
+	handle, err := h.startRunHandle(h.ctx, child.ID, contract.Prompt{Text: promptText, Model: req.model, Effort: req.effort}, nil)
+	if err != nil {
+		if isHelperMode(entry.Mode) {
+			_ = h.runner.DeleteSession(context.WithoutCancel(h.ctx), child.ID)
+		}
+		h.orch.sched.recordOutcome(entry.ID, child.ID, "failed")
+		return
+	}
+	h.awaitScheduledOutcome(entry, child.ID, handle)
+}
+
+func (h *Harness) scheduledLaunch(entry scheduleEntry) spawnLaunch {
+	ctxMode := contract.SpawnContextFresh
+	caller := facts{workspace: entry.Workspace, model: entry.Model, effort: entry.Effort, spawnDepth: entry.SpawnDepth}
+	if entry.Context == contract.SpawnContextFork && entry.ParentSession != "" {
+		if parent, err := h.facts(h.ctx, entry.ParentSession); err == nil {
+			caller = parent
+			ctxMode = contract.SpawnContextFork
+		}
+	}
+	return spawnLaunch{
+		callerID:  entry.ParentSession,
+		group:     entry.CollabGroup,
+		caller:    caller,
+		model:     entry.Model,
+		effort:    entry.Effort,
+		workspace: entry.Workspace,
+		plan: validatedSpawn{
+			prompt:  contract.FormatScheduledPrompt(entry.ID, entry.Expr, entry.Prompt),
+			mode:    entry.Mode,
+			ctxMode: ctxMode,
+		},
+	}
+}
+
+func (h *Harness) awaitScheduledOutcome(entry scheduleEntry, childID string, handle *launchHandle) {
+	select {
+	case outcome := <-handle.done:
+		status := outcome.response.Result.Status
+		text := outcome.response.FinalText
+		if status == "" && outcome.err != nil {
+			status = core.RunStatusFailed
+			text = outcome.err.Error()
+		}
+		h.orch.sched.recordOutcome(entry.ID, childID, string(status))
+		if entry.Mode == contract.SpawnModeNotify && entry.ParentSession != "" {
+			h.deliverNotify(childID, entry.ParentSession, status, text)
+		}
+	case <-h.ctx.Done():
+	}
+}
+
+func (h *Harness) listSchedulesRoute(w http.ResponseWriter, _ *http.Request) {
+	items := []contract.ScheduleInfo{}
+	if h.orch.sched != nil {
+		items = h.orch.sched.list()
+	}
+	writeJSON(w, http.StatusOK, contract.ScheduleList{Schedules: items})
+}
+
+func (h *Harness) deleteScheduleRoute(w http.ResponseWriter, r *http.Request) {
+	if h.orch.sched == nil {
+		writeError(w, errNoSchedule)
+		return
+	}
+	if err := h.orch.sched.cancel(r.PathValue("id")); err != nil {
+		if errors.Is(err, errNoSchedule) {
+			writeError(w, errNoSchedule)
+			return
+		}
+		writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Harness) activeSchedules() int {
+	if h.orch.sched == nil {
+		return 0
+	}
+	return h.orch.sched.activeCount()
+}
+
+func (h *Harness) now() time.Time {
+	if h.clock != nil {
+		return h.clock()
+	}
+	return time.Now()
+}

@@ -43,15 +43,17 @@ func sessionFor(ctx context.Context, c *client.Client, workspace string, o optio
 	return id, after, nil
 }
 
-// newestOf is the ID of the Session of workspace that was updated last and
-// has no Parent. It fails with errNoConversation when there is none.
+// newestOf is the ID of the Session of workspace that was updated last and is
+// a top-level conversation (not a hidden wait/notify helper). Independent
+// detached Sessions count as top-level conversations. It fails with
+// errNoConversation when there is none.
 func newestOf(ctx context.Context, c *client.Client, workspace string) (string, error) {
 	sessions, err := c.Sessions(ctx)
 	if err != nil {
 		return "", err
 	}
 	for _, s := range sessions {
-		if s.Parent == "" && sameWorkspace(s.Workspace, workspace) {
+		if !s.IsHelper() && (s.Parent == "" || s.SpawnMode == contract.SpawnModeDetach) && sameWorkspace(s.Workspace, workspace) {
 			return s.ID, nil
 		}
 	}

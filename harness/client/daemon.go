@@ -124,6 +124,18 @@ func (c *Client) StopTask(ctx context.Context, id string) error {
 	return c.call(ctx, http.MethodPost, pathOf(contract.RouteStopTask, id), nil, nil)
 }
 
+// Schedules returns the active and recorded schedules, newest first.
+func (c *Client) Schedules(ctx context.Context) ([]contract.ScheduleInfo, error) {
+	var out contract.ScheduleList
+	err := c.call(ctx, http.MethodGet, contract.RouteSchedules, nil, &out)
+	return out.Schedules, err
+}
+
+// DeleteSchedule cancels and removes the schedule id.
+func (c *Client) DeleteSchedule(ctx context.Context, id string) error {
+	return c.call(ctx, http.MethodDelete, pathOf(contract.RouteSchedule, id), nil, nil)
+}
+
 // Shutdown asks the Daemon to drain and end.
 func (c *Client) Shutdown(ctx context.Context) error {
 	return c.call(ctx, http.MethodPost, contract.RouteShutdown, nil, nil)
