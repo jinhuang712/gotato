@@ -11,7 +11,7 @@
 
 You want an agent to handle an ordinary task: look over a folder, read a long document, edit a report, run a script. The desktop agent app on your machine answers by starting a browser-backed process that holds hundreds of megabytes, so you do the small thing yourself. Later a longer multi-agent job runs on your laptop; you close the window, restart the app, or update it, and the work stops in the middle because the harness was welded to the window and cannot live apart from the server stack.
 
-The harness is a general-purpose agent harness written in Go, the module `harness`, and Gotato Desktop, the module `apps/desktop`, is a native window over it. Instead of embedding agent state inside a window or spawning a separate runtime process for every session, it shapes the harness as a small cluster of decoupled services — shared sandbox execution, shared MCP servers and resources, and shared multi-agent orchestration — running inside one lightweight local daemon on a desk and deployable as separate services in the cloud. An active Session is a goroutine while it works and a compact record on disk while it rests, and the native desktop window is simply one client talking to that harness over HTTP.
+The harness is a general-purpose agent harness written in Go, the module `harness`, and Gotato Desktop, the module `apps/desktop`, is a native window over it. Instead of embedding agent state inside a window or spawning a separate runtime process for every session, it shapes the harness as a small cluster of decoupled logical services — shared sandbox execution, shared MCP server pools, immutable configuration snapshots, and (as planned) shared multi-agent orchestration — running in-process inside one lightweight local daemon on a desk, with clean interfaces for server deployment. Each Session activates on demand as a goroutine over those shared services and rests as a compact record on disk while it waits, and the native desktop window is simply one client talking to that harness over HTTP.
 
 > **The harness is a service cluster first, and a native desktop app is only one way into it.**
 
@@ -116,7 +116,7 @@ The goals group into four areas.
 <a id="harness-proposal-cheap-enough-to-run-by"></a>
 ### Cheap enough to run by the dozen
 
-- **Effortless small jobs:** Starting a new Session takes a goroutine and a record, never an OS process or a fresh set of MCP subprocesses.
+- **Effortless small jobs:** Starting a new Session activates a goroutine over shared pools and a record, never an OS process or a fresh set of MCP subprocesses.
 - **Shared cluster layers:** Concurrent Sessions and sub-agents share one execution sandbox, one pooled connection per MCP server, and one orchestration service.
 - **Automatic memory release:** Idle Sessions leave memory (`Set Aside`) automatically once idle as long as their provider keeps the prompt cache, keeping their full Record on disk, and the Daemon exits cleanly when no leases remain.
 
@@ -126,7 +126,7 @@ The goals group into four areas.
 - **Detach, reattach, and upgrade without loss:** Closing, crashing, or upgrading the native window never terminates running Sessions, and the old Daemon finishes its Runs while new work starts on the upgraded one.
 - **The same harness at desk and server:** The native window, the headless CLI runner, and remote clients speak one HTTP contract against the same logical harness services.
 - **Tools run where you put them:** The tools of a Session run on this machine or in an environment in the cloud, with the same harness above them.
-- **One language, one binary, every OS:** Go from the model call to the window, built with no cgo for macOS, Linux, and Windows.
+- **One language, one binary, every OS:** Pure Go from the model call to the window with no cgo; libraries and CLI target macOS, Linux, and Windows, and the desktop app ships for macOS first.
 - **An entirely Go-native desktop app:** One zero-cgo executable stays responsive all day with Chinese input-method support and smooth virtualized scrolling through 1,000+ message conversations.
 
 <a id="harness-proposal-honest-about-state"></a>
@@ -177,3 +177,5 @@ Seven honest risks remain:
 - **Cache invalidation on configuration changes:** Hot-swapping snapshots between Runs spares in-flight turns, yet any altered rule, skill, or MCP schema still breaks subsequent cached prefixes until measured.
 - **Direct shell power without approval modals:** With no prompt per call and no tool confined yet, Stop and Interrupt protect only a person who watches and can judge a command; a person who cannot, and a Run on a server that nobody watches, still need a boundary, and what it is remains open.
 - **Evaluation cost drift:** Comparing models and baseline CLIs across real tasks can burn API budget rapidly if smoke caps and approval tiers are ignored.
+
+<!-- pmo-doc: 0.2.1 -->

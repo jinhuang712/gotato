@@ -147,7 +147,7 @@ Several good options exist for building agents, and each makes a different choic
 | Go composition frameworks, such as Eino | components and graphs to assemble, with conversation storage left to the application | one loop with Sessions built in |
 | Batteries-included Go toolkits, such as Google ADK for Go | agents, workflows, sub-agents, A2A, database sessions and a REST server | one loop and one Session |
 
-The footprint follows from that choice. A program that imports each library's agent, runner, session store and HTTP server, and does nothing else, builds with Gotato from a small fraction of the modules and packages that Google ADK for Go needs, into a smaller binary; GOALS.md keeps the measurement and its date.
+The footprint follows from that choice. A program that imports each library's agent, runner, session store and HTTP server, and does nothing else, builds with Gotato from a small fraction of the modules and packages that Google ADK for Go needs, into a smaller binary; the runtime evaluation goals in `pmo` keep the measurement and its date.
 
 <a id="runtime-proposal-what-we-want"></a>
 ## What we want
@@ -247,3 +247,5 @@ These are what the runtime leaves out, so that a service pays for nothing it doe
 - OpenAI, *Agents API: architecture* — https://developers.openai.com/api/docs/guides/agents-api/architecture
 - kagent, *Go vs Python runtime* — https://kagent.dev/blog/go-vs-python-runtime
 - Katelyn Lesse, *The new set of problems for engineers to solve* — https://x.com/katelyn_lesse/status/2114542280535318557
+
+<!-- pmo-doc: 0.2.1 -->

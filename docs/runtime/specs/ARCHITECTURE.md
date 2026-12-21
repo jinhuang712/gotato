@@ -2,7 +2,7 @@
 
 # Architecture
 
-Gotato is a Go library that runs agent Sessions inside your service, on as many copies of it as you run. This page is the map: the parts, what each does, how they connect and where each lives. How a part works inside is in its own spec, and what the user gets from it is in FEATURES.md.
+Gotato is a Go library that runs agent Sessions inside your service, on as many copies of it as you run. This page is the map: the parts, what each does, how they connect and where each lives. How a part works inside is in its own spec, and the feature tree lives in `pmo`.
 
 ```text
             callers: your service's code · a bot · a job · another service

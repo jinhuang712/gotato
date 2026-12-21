@@ -4,10 +4,10 @@
 
 > A general-purpose Go agent harness built as a service cluster: cheap enough to run by the dozen, the same at a desk and in the cloud, with a native desktop client as its first way in.
 
-The harness (`harness/`) is the agent harness inside the [Gotato](../../README.md) monorepo. Inside it, decoupled Go services provide shared sandbox execution, shared MCP servers and resources, and a shared multi-agent orchestration layer over Gotato Runtime. An active Session is a goroutine while it works and a compact record on disk while it waits. The harness carries no window: [Gotato Desktop](../../apps/desktop/README.md) is its first Client, and the headless command `gotato` is another.
+The harness (`harness/`) is the agent harness inside the [Gotato](../../README.md) monorepo. Inside one local Daemon today, decoupled Go services provide shared sandbox execution, immutable rule and skill snapshots, and a shared MCP server pool over Gotato Runtime; shared multi-agent orchestration and server deployment are planned on the same boundaries. A Session activates on demand as a goroutine while it works and rests as a compact record on disk while it waits. The harness carries no window: [Gotato Desktop](../../apps/desktop/README.md) is its first Client, and the headless command `gotato` is another.
 
 > [!NOTE]
-> A first cut of the harness lives in its module, and nothing is released yet. The feature tree and open gaps live in `pmo` (`pmo summary --in harness`).
+> The harness ships in its own Go module (starting at `harness/v0.1.0`) for local desk use; multi-agent orchestration and server deployment are not built yet. The feature tree and open gaps live in `pmo` (`pmo summary --in harness`).
 
 ---
 
@@ -67,7 +67,7 @@ Check the module from the repository root with `scripts/check.sh harness`.
 
 Features and their statuses are tracked in `pmo` (`pmo tree feature --in harness`):
 
-- 🧩 **Logical service cluster**: Shared Sandbox execution (`read`, `write`, `edit`, `bash`), shared MCP Servers & Resources, and shared Multi-Agent Orchestration run in-process locally and deploy cleanly to servers.
+- 🧩 **Logical service cluster**: Shared Sandbox execution (`read`, `write`, `edit`, `bash`), RCU rule and skill snapshots, and a shared MCP server pool run in-process inside one local Daemon today; shared Multi-Agent Orchestration and server deployment are planned on the same interfaces.
 - 🧊 **Automatic `Set Aside` & lease exit**: Sessions leave memory after 30 or 60 idle minutes, as long as their provider keeps the prompt cache, and the Daemon exits to `0 MB` when all leases drop.
 - 🔄 **Zero-reload RCU config**: Edited skills, rules, and MCP servers swap atomically between Runs with connection draining and zero mid-Run cache breaks.
 - 🧰 **Code facts vs agent intent**: Code maintains objective Lifecycle, Activity, resources, and costs; agents report only semantic `Title`, `Status`, and `Progress`.

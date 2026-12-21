@@ -10,7 +10,7 @@
 </picture>
 
 **Agent-as-a-Service**<br>
-Ultimately, any service can easily become an agent. The agent becomes the cloud service itself.
+Any service can easily become an agent, and the agent itself runs like a lightweight service — inside your cloud services, or behind a headless harness.
 
 <sub>The desktop app's window is built with [MyGo](https://github.com/egoist/mygo).</sub>
 
@@ -24,13 +24,13 @@ Ultimately, any service can easily become an agent. The agent becomes the cloud 
 
 What we stand for:
 
-- **Same harness in the cloud and at your desk.** One kernel serves a window, a command and a remote client.
-- **One language, one binary, every OS.** Go from the model call to the window.
+- **Same harness in the cloud and at your desk.** One UI-free kernel and HTTP contract serve the window and CLI today, built to extend to remote servers.
+- **One language, one binary, every OS.** Pure Go from the model call to the window, with the first desktop release targeting macOS.
 - **Durable on day 1.** Every step is written to your store before the next begins.
 - **Hot reload.** A changed rule, skill or tool counts at the next Run, with no restart.
 - **Pluggable extensions.** The model, the store, the tools and the Context are interfaces with defaults you replace.
 - **An entirely Go-native desktop app.**
-- **Light, and nearly free to run in parallel.** One more Session starts no process.
+- **Light, and nearly free to run in parallel.** A Session activates on demand as a goroutine over shared pools, starts no process, and leaves memory when idle.
 
 <a id="project-overview"></a>
 ## Project overview
@@ -69,10 +69,10 @@ A native window over the harness, for anyone who hands everyday work to an agent
 
 What turns a Session into one a person works in: its tools, its rules and skills, the person's providers and keys.
 
-- **The same in the cloud and at a desk.** It is a Go module with no window in it. The same code serves the desktop window, a headless command and a remote client, through one HTTP contract.
-- **A client owns no execution.** Everything an Agent needs runs inside the harness: tools, rules, skills, the sandbox, MCP connections and the orchestration of several agents. A client shows a Session and sends input.
-- **Shared services.** All Sessions share one sandbox, one pooled connection for each MCP server and one orchestration service.
-- **Where tools run can be replaced.** Tools run on this machine, or in an environment in the cloud, with the same harness above them.
+- **The same in the cloud and at a desk.** It is a Go module with no window in it. One HTTP contract serves the desktop window and headless command on a local Daemon today, designed to host remote clients on a server next.
+- **A client owns no execution.** Everything an Agent needs runs inside the harness: tools, rules, skills, the sandbox, MCP connections, and (planned) multi-agent orchestration. A client shows a Session and sends input.
+- **Shared services.** Locally, decoupled logical services run in-process inside one Daemon: all Sessions share one sandbox, immutable configuration snapshots, and one pooled connection per MCP server (with shared multi-agent orchestration planned on top of flat Sessions).
+- **Where tools run can be replaced.** Tools run on this machine today behind clean boundaries so a cloud execution environment can sit under the same harness.
 - **The runtime through its public API alone.** The harness holds no shortcut into the runtime, and it knows no model provider: what a provider is belongs to the model layer, and a person's keys and choices belong to the harness.
 
 <a id="readme-the-agent-runtime"></a>
