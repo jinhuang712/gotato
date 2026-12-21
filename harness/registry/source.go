@@ -1,0 +1,141 @@
+package registry
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"sort"
+	"strings"
+)
+
+// RuleDoc is one rule supplied by a custom Source.
+type RuleDoc struct {
+	Layer Layer
+	Path  string
+	Text  string
+}
+
+// SkillDoc is one skill supplied by a custom Source.
+type SkillDoc struct {
+	Name        string
+	Description string
+	Layer       Layer
+	Path        string
+	Body        string
+}
+
+// WorkspaceData holds the rules, skills, folders, and version stamp for one
+// workspace returned by a custom Source.
+type WorkspaceData struct {
+	// Stamp changes whenever any rule, skill, folder, or workspace metadata
+	// changes. When empty, Registry computes a content hash stamp.
+	Stamp    string
+	Named    *Named
+	Rules    []RuleDoc
+	Skills   []SkillDoc
+	Folders  []string
+	Problems []string
+}
+
+// Source loads rules and skills for a workspace from an external store (such
+// as a database) instead of the local filesystem.
+type Source interface {
+	Load(workspace string) (WorkspaceData, error)
+}
+
+func (r *Registry) currentFromSource(workspace string) (*Snapshot, error) {
+	entry := r.entry(workspace)
+	entry.build.Lock()
+	defer entry.build.Unlock()
+	data, err := r.cfg.Source.Load(workspace)
+	if err != nil {
+		return nil, fmt.Errorf("registry: load workspace %q: %w", workspace, err)
+	}
+	base := r.baseInstruction()
+	stamp := sourceStamp(workspace, base, data)
+	if cur := entry.current.Load(); cur != nil && cur.stamp == stamp {
+		return cur, nil
+	}
+	snap := buildFromData(workspace, base, stamp, data)
+	entry.current.Store(snap)
+	return snap, nil
+}
+
+func sourceStamp(workspace, baseInstruction string, data WorkspaceData) string {
+	if data.Stamp != "" {
+		return versionOf(baseInstruction) + "\x00" + data.Stamp
+	}
+	raw, _ := json.Marshal(struct {
+		Workspace string
+		Base      string
+		Named     string
+		Rules     []RuleDoc
+		Skills    []SkillDoc
+		Folders   []string
+		Problems  []string
+	}{workspace, baseInstruction, data.Named.fingerprint(), data.Rules, data.Skills, data.Folders, data.Problems})
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}
+
+func buildFromData(workspace, baseInstruction, stamp string, data WorkspaceData) *Snapshot {
+	snap := &Snapshot{
+		Workspace:     workspace,
+		Folders:       slices.Clone(data.Folders),
+		Problems:      slices.Clone(data.Problems),
+		ruleTexts:     map[string]string{},
+		bodies:        map[string]string{},
+		stamp:         stamp,
+		RuleVersions:  map[string]string{},
+		SkillVersions: map[string]string{},
+	}
+	rules := addSourceRules(snap, data.Named, data.Rules)
+	addSourceSkills(snap, data.Skills)
+	finalizeSnapshot(snap, workspace, baseInstruction, data.Named, rules)
+	return snap
+}
+
+func addSourceRules(snap *Snapshot, named *Named, docs []RuleDoc) []ruleText {
+	var rules []ruleText
+	for _, d := range docs {
+		text := strings.TrimRight(d.Text, "\n")
+		if named != nil && strings.TrimSpace(text) == "" {
+			continue
+		}
+		meta := Rule{Layer: d.Layer, Path: d.Path, Bytes: int64(len(d.Text))}
+		rule := ruleText{Rule: meta, text: text}
+		rules = append(rules, rule)
+		snap.Rules = append(snap.Rules, rule.Rule)
+		snap.ruleTexts[d.Path] = text
+		snap.RuleVersions[d.Path] = versionOf(text)
+	}
+	return rules
+}
+
+func addSourceSkills(snap *Snapshot, docs []SkillDoc) {
+	byName := map[string]Skill{}
+	for _, d := range docs {
+		if d.Name == "" || d.Description == "" {
+			continue
+		}
+		if old, ok := byName[d.Name]; ok && old.Layer == d.Layer {
+			snap.Problems = append(snap.Problems, fmt.Sprintf("%s: a skill named %q is already at %s", d.Path, d.Name, old.Path))
+			continue
+		}
+		byName[d.Name] = Skill{
+			Name:        d.Name,
+			Description: d.Description,
+			Layer:       d.Layer,
+			Path:        d.Path,
+			Bytes:       int64(len(d.Body)),
+		}
+		snap.bodies[d.Name] = d.Body
+	}
+	for _, skill := range byName {
+		snap.Skills = append(snap.Skills, skill)
+		snap.SkillVersions[skill.Name] = versionOf(skill.Description + "\n" + snap.bodies[skill.Name])
+	}
+	sort.Slice(snap.Skills, func(i, j int) bool { return snap.Skills[i].Name < snap.Skills[j].Name })
+}

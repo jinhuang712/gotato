@@ -24,31 +24,59 @@ const socketBaseURL = "http://daemon"
 // errorBodyBytes caps how much of an error answer is read.
 const errorBodyBytes = 1 << 20
 
+// writerHeader is the HTTP header carrying the live writer's advertised
+// address on a 409 not_writer response.
+const writerHeader = "Gotato-Writer"
+
 // Config says where the Daemon listens. Socket wins when both are set.
 type Config struct {
 	// Socket is the path of the Daemon's Unix socket.
 	Socket string
-	// BaseURL is http://host:port, for tests and a remote Daemon.
+	// BaseURL is http://host:port or https://host, for tests and a remote Daemon.
 	BaseURL string
+	// HTTPClient is used for BaseURL requests when non-nil (for example to
+	// configure TLS, proxies, or timeouts). Streaming requests copy its
+	// Transport with no request timeout so long SSE streams stay open. Ignored
+	// when Socket is set.
+	HTTPClient *http.Client
+	// Headers are sent on every request (for example Authorization).
+	Headers http.Header
 }
 
 // Client sends requests to one Daemon. It is safe for concurrent use.
 type Client struct {
-	base string
-	http *http.Client
+	base       string
+	http       *http.Client
+	streamHTTP *http.Client
+	headers    http.Header
 }
 
 // New returns a Client of the Daemon cfg names.
 func New(cfg Config) *Client {
 	if cfg.Socket == "" {
-		return &Client{base: strings.TrimRight(cfg.BaseURL, "/"), http: &http.Client{}}
+		hc := &http.Client{}
+		if cfg.HTTPClient != nil {
+			copied := *cfg.HTTPClient
+			hc = &copied
+		}
+		stream := *hc
+		stream.Timeout = 0
+		return &Client{
+			base:       strings.TrimRight(cfg.BaseURL, "/"),
+			http:       hc,
+			streamHTTP: &stream,
+			headers:    cfg.Headers.Clone(),
+		}
 	}
-	return newSocketClient(newSocketDialer(cfg.Socket, nil))
+	c := newSocketClient(newSocketDialer(cfg.Socket, nil))
+	c.headers = cfg.Headers.Clone()
+	return c
 }
 
 // newSocketClient returns a Client whose requests go through d.
 func newSocketClient(d *socketDialer) *Client {
-	return &Client{base: socketBaseURL, http: &http.Client{Transport: &http.Transport{DialContext: d.dial}}}
+	hc := &http.Client{Transport: &http.Transport{DialContext: d.dial}}
+	return &Client{base: socketBaseURL, http: hc, streamHTTP: hc}
 }
 
 // pathOf fills the {id} of a route pattern with an escaped id.
@@ -59,6 +87,10 @@ func pathOf(pattern, id string) string {
 // send sends one request with an optional JSON body and returns the answer
 // when its status is 2xx; any other answer becomes an *Error.
 func (c *Client) send(ctx context.Context, method, path string, body any) (*http.Response, error) {
+	return c.sendWith(ctx, c.http, method, path, body)
+}
+
+func (c *Client) sendWith(ctx context.Context, hc *http.Client, method, path string, body any) (*http.Response, error) {
 	var reader io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
@@ -71,10 +103,13 @@ func (c *Client) send(ctx context.Context, method, path string, body any) (*http
 	if err != nil {
 		return nil, fmt.Errorf("client: build %s %s: %w", method, path, err)
 	}
+	for k, vals := range c.headers {
+		req.Header[k] = append([]string(nil), vals...)
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	resp, err := c.http.Do(req)
+	resp, err := hc.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("client: %s %s: %w", method, path, err)
 	}
@@ -112,6 +147,7 @@ type Error struct {
 	NotRun    bool   `json:"not_run"`
 	Retryable bool   `json:"retryable"`
 	Epoch     string `json:"record_epoch"`
+	Writer    string `json:"writer"`
 }
 
 // Error reports the code and the message.
@@ -137,5 +173,8 @@ func errorOf(resp *http.Response) *Error {
 		e.Message = http.StatusText(resp.StatusCode)
 	}
 	e.Status = resp.StatusCode
+	if e.Writer == "" {
+		e.Writer = resp.Header.Get(writerHeader)
+	}
 	return e
 }

@@ -19,15 +19,24 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// Config says where the Global layer lives, and which workspaces are named.
+// Config says where rules and skills live, and how the base instruction is built.
 type Config struct {
-	// GlobalDir holds the Global AGENTS.md and skills/. Empty means no Global
-	// layer.
+	// GlobalDir holds the Global AGENTS.md and skills/ when Source is nil.
+	// Empty means no Global layer.
 	GlobalDir string
 	// Named gives the named Workspace whose directory a workspace path is, and
-	// false for a plain folder. It is asked at each Pin, so a change of what a
-	// Workspace binds counts at the next Run. Nil means no workspace is named.
+	// false for a plain folder, when Source is nil. It is asked at each Pin,
+	// so a change of what a Workspace binds counts at the next Run. Nil means
+	// no workspace is named.
 	Named func(workspace string) (Named, bool)
+	// Source loads rules and skills for a workspace from an external store
+	// (such as a database) instead of scanning the local filesystem. When set,
+	// workspace strings are passed verbatim without os.Stat.
+	Source Source
+	// BaseInstruction overrides GlobalInstruction() as the static top-level
+	// system instruction shared across all Sessions. Empty uses
+	// GlobalInstruction().
+	BaseInstruction string
 }
 
 // Registry hands out the Snapshot of each workspace and remembers which
@@ -122,6 +131,9 @@ func (r *Registry) Held(session models.SessionID) *Snapshot {
 // Current builds or reuses the Snapshot of a workspace without pinning it,
 // for a settings view.
 func (r *Registry) Current(workspace string) (*Snapshot, error) {
+	if r.cfg.Source != nil {
+		return r.currentFromSource(workspace)
+	}
 	abs, err := filepath.Abs(workspace)
 	if err != nil {
 		return nil, fmt.Errorf("registry: resolve workspace %q: %w", workspace, err)
@@ -141,9 +153,16 @@ func (r *Registry) Current(workspace string) (*Snapshot, error) {
 	if cur := entry.current.Load(); cur != nil && cur.stamp == sc.stamp() {
 		return cur, nil
 	}
-	snap := build(abs, sc)
+	snap := build(abs, r.baseInstruction(), sc)
 	entry.current.Store(snap)
 	return snap, nil
+}
+
+func (r *Registry) baseInstruction() string {
+	if r.cfg.BaseInstruction != "" {
+		return r.cfg.BaseInstruction
+	}
+	return GlobalInstruction()
 }
 
 func (r *Registry) entry(workspace string) *workspaceEntry {

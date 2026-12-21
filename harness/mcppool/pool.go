@@ -23,6 +23,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -36,16 +37,36 @@ import (
 // costs its start: a package download for some, seconds for most.
 const idleGrace = 10 * time.Minute
 
-// Config says where the file lives.
+// Store loads and persists MCP server definitions for a Pool. When
+// Config.Store is nil, Pool reads and writes contract.MCPFile under
+// Config.Dir.
+type Store interface {
+	// Load returns all configured MCP server definitions by name and any
+	// non-fatal problems encountered while reading them.
+	Load() (servers map[string]contract.MCPServer, problems []string, err error)
+	// Put creates or replaces a server definition.
+	Put(s contract.MCPServer) error
+	// Change updates Disabled and/or DisabledTools on an existing server.
+	Change(name string, c contract.ChangeMCPServer) error
+	// Remove deletes a server definition by name.
+	Remove(name string) error
+}
+
+// Config says where MCP server definitions live.
 type Config struct {
 	// Dir is the person's configuration directory, which holds
-	// contract.MCPFile. Empty names no server and refuses every change.
+	// contract.MCPFile, when Store is nil. Empty names no server and refuses
+	// every change.
 	Dir string
+	// Store loads and persists MCP server definitions (for example in a
+	// database). When set, Pool uses Store instead of contract.MCPFile.
+	Store Store
 }
 
 // Pool is the MCP servers of a Daemon. It is safe for concurrent use.
 type Pool struct {
-	path string
+	path  string
+	store Store
 	// grace is idleGrace; a test shortens it. connect bounds one connect and
 	// listing; zero is the adapter's default.
 	grace   time.Duration
@@ -79,11 +100,12 @@ type lease struct {
 // New returns a Pool over cfg. It reads nothing until it is asked.
 func New(cfg Config) *Pool {
 	p := &Pool{
+		store: cfg.Store,
 		grace: idleGrace,
 		defs:  map[string]contract.MCPServer{}, live: map[string]*toolSet{},
 		open: map[*server]struct{}{}, leases: map[*lease]struct{}{},
 	}
-	if cfg.Dir != "" {
+	if cfg.Store == nil && cfg.Dir != "" {
 		dir, err := filepath.Abs(cfg.Dir)
 		if err != nil {
 			dir = cfg.Dir
@@ -101,12 +123,38 @@ func (p *Pool) connectTimeout() time.Duration {
 	return mcp.DefaultConnectTimeout
 }
 
+// load reads the current MCP server definitions from Store or mcp.json.
+func (p *Pool) load() parsed {
+	if p.store == nil {
+		return readFile(p.path)
+	}
+	defs, problems, err := p.store.Load()
+	out := parsed{servers: map[string]contract.MCPServer{}, problems: slices.Clone(problems)}
+	if err != nil {
+		out.problems = append(out.problems, "mcp store cannot be read: "+err.Error())
+		return out
+	}
+	for _, name := range slices.Sorted(maps.Keys(defs)) {
+		s := defs[name]
+		s.Name = name
+		s.Command, s.URL = strings.TrimSpace(s.Command), strings.TrimSpace(s.URL)
+		prefix := "mcp server " + name
+		if err := errors.Join(checkName(name), checkServer(s)); err != nil {
+			out.problems = append(out.problems, prefix+": "+err.Error())
+			continue
+		}
+		out.problems = append(out.problems, credentialWarnings(prefix, s)...)
+		out.servers[name] = s
+	}
+	return out
+}
+
 // Current compares the file and returns the ToolSets a new Run gets, sorted
 // by name, and a version that changes whenever they do. A server whose
 // definition changed or left is retired. It holds nothing: a Run is admitted
 // with Pin.
 func (p *Pool) Current() ([]models.ToolSet, uint64) {
-	file := readFile(p.path)
+	file := p.load()
 	p.mu.Lock()
 	sets, version, closing := p.reconcileLocked(file)
 	p.mu.Unlock()
@@ -119,7 +167,7 @@ func (p *Pool) Current() ([]models.ToolSet, uint64) {
 // Run until release, which may be called more than once. Release it once the
 // Run settles.
 func (p *Pool) Pin() (sets []models.ToolSet, version uint64, release func()) {
-	file := readFile(p.path)
+	file := p.load()
 	p.mu.Lock()
 	sets, version, closing := p.reconcileLocked(file)
 	l := p.hold()

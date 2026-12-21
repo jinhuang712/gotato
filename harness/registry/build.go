@@ -20,7 +20,7 @@ type ruleText struct {
 }
 
 // build reads the files a scan found and compiles them into a Snapshot.
-func build(workspace string, sc *scan) *Snapshot {
+func build(workspace, baseInstruction string, sc *scan) *Snapshot {
 	snap := &Snapshot{
 		Workspace: workspace, Folders: sc.folders,
 		ruleTexts: map[string]string{}, bodies: map[string]string{}, stamp: sc.stamp(),
@@ -45,14 +45,18 @@ func build(workspace string, sc *scan) *Snapshot {
 		snap.RuleVersions[rule.Path] = versionOf(rule.text)
 	}
 	snap.addSkills(sc.skills)
-	snap.Instruction = GlobalInstruction()
-	snap.WorkspaceSection, snap.FoldersText, snap.WorkspaceContext, snap.Blocks = render(workspace, sc.named, rules, snap.Folders, snap.Skills)
+	finalizeSnapshot(snap, workspace, baseInstruction, sc.named, rules)
+	return snap
+}
+
+func finalizeSnapshot(snap *Snapshot, workspace, baseInstruction string, named *Named, rules []ruleText) {
+	snap.Instruction = baseInstruction
+	snap.WorkspaceSection, snap.FoldersText, snap.WorkspaceContext, snap.Blocks = render(workspace, named, rules, snap.Folders, snap.Skills)
 	snap.WorkspaceVersion = versionOf(snap.WorkspaceSection)
 	snap.FolderVersion = versionOf(snap.FoldersText)
 	encoded, _ := json.Marshal([]any{snap.Instruction, snap.WorkspaceContext})
 	sum := sha256.Sum256(encoded)
 	snap.Hash = hex.EncodeToString(sum[:])
-	return snap
 }
 
 // versionBytes is how much of a text's SHA-256 its version keeps.

@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -267,4 +268,79 @@ func TestNotices(t *testing.T) {
 	if want := []string{contract.NoticeSessions, contract.NoticeTasks}; !reflect.DeepEqual(kinds, want) {
 		t.Fatalf("kinds %v, want %v", kinds, want)
 	}
+}
+
+func TestRemoteClientHeadersHTTPClientAndStreamTimeout(t *testing.T) {
+	var mu sync.Mutex
+	var gotAuth []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		gotAuth = append(gotAuth, r.Header.Get("Authorization"))
+		mu.Unlock()
+		switch r.URL.Path {
+		case contract.RuntimeRouteReady:
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"ok":true}`)
+		case contract.RouteSessions:
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"sessions":[{"id":"s1"}],"next":"c2"}`)
+		case contract.RouteEvents:
+			w.Header().Set("Content-Type", "text/event-stream")
+			// Wait past the RPC timeout to prove SSE streams do not inherit HTTPClient.Timeout.
+			time.Sleep(120 * time.Millisecond)
+			_, _ = io.WriteString(w, "event: sessions\ndata: {}\n\n")
+		default:
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Gotato-Writer", "http://10.0.0.9:8080")
+			w.WriteHeader(http.StatusConflict)
+			_, _ = io.WriteString(w, `{"code":"not_writer","message":"elsewhere","not_run":true,"retryable":true}`)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	headers := http.Header{"Authorization": []string{"Bearer cloud-token"}}
+	c := New(Config{
+		BaseURL:    srv.URL,
+		HTTPClient: &http.Client{Timeout: 60 * time.Millisecond},
+		Headers:    headers,
+	})
+	// Mutating caller headers after New must not affect the Client.
+	headers.Set("Authorization", "mutated")
+
+	if !c.Ready(t.Context()) {
+		t.Fatal("Ready = false, want true")
+	}
+	page, err := c.SessionsPage(t.Context(), 10, "c1")
+	if err != nil || len(page.Sessions) != 1 || page.Next != "c2" {
+		t.Fatalf("SessionsPage = %+v, %v", page, err)
+	}
+	notices, err := c.Notices(t.Context())
+	if err != nil {
+		t.Fatalf("Notices: %v", err)
+	}
+	defer func() { _ = notices.Close() }()
+	notice, err := notices.Next(t.Context())
+	if err != nil || notice.Kind != contract.NoticeSessions {
+		t.Fatalf("Notices.Next = %+v, %v, want sessions after RPC timeout", notice, err)
+	}
+	err = c.Prompt(t.Context(), "s1", contract.Prompt{Text: "hi"})
+	var clientErr *Error
+	if !IsCode(err, "not_writer") || !errorAs(err, &clientErr) || clientErr.Writer != "http://10.0.0.9:8080" {
+		t.Fatalf("not_writer err = %v (%+v), want Writer header", err, clientErr)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	for i, auth := range gotAuth {
+		if auth != "Bearer cloud-token" {
+			t.Errorf("request %d auth = %q, want Bearer cloud-token", i, auth)
+		}
+	}
+}
+
+func errorAs(err error, target **Error) bool {
+	if e, ok := err.(*Error); ok {
+		*target = e
+		return true
+	}
+	return false
 }

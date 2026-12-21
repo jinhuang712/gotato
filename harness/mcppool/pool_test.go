@@ -4,11 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -456,5 +459,100 @@ func TestDiscoveryKeepsServerDescription(t *testing.T) {
 				t.Errorf("description after reconnect = %q, want %q", got, description)
 			}
 		})
+	}
+}
+
+type memoryMCPStore struct {
+	mu      sync.Mutex
+	servers map[string]contract.MCPServer
+}
+
+func (s *memoryMCPStore) Load() (map[string]contract.MCPServer, []string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return maps.Clone(s.servers), nil, nil
+}
+
+func (s *memoryMCPStore) Put(srv contract.MCPServer) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.servers == nil {
+		s.servers = map[string]contract.MCPServer{}
+	}
+	s.servers[srv.Name] = srv
+	return nil
+}
+
+func (s *memoryMCPStore) Change(name string, c contract.ChangeMCPServer) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	srv, ok := s.servers[name]
+	if !ok {
+		return ErrNotFound
+	}
+	if c.Disabled != nil {
+		srv.Disabled = *c.Disabled
+	}
+	for tool, on := range c.Tools {
+		srv.DisabledTools = slices.DeleteFunc(srv.DisabledTools, func(n string) bool { return n == tool })
+		if !on {
+			srv.DisabledTools = append(srv.DisabledTools, tool)
+		}
+	}
+	s.servers[name] = srv
+	return nil
+}
+
+func (s *memoryMCPStore) Remove(name string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.servers[name]; !ok {
+		return ErrNotFound
+	}
+	delete(s.servers, name)
+	return nil
+}
+
+// A Pool backed by Config.Store runs without any local Dir or mcp.json,
+// serving live HTTP MCP tools, toggling tools between Runs, and removing
+// servers cleanly.
+func TestPoolWithCustomStore(t *testing.T) {
+	srv := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return echoServer("db-backed") }, nil))
+	t.Cleanup(srv.Close)
+
+	st := &memoryMCPStore{}
+	p := New(Config{Store: st})
+	t.Cleanup(func() { _ = p.Close() })
+
+	added, err := p.Put(contract.MCPServer{Name: "remote", URL: srv.URL})
+	if err != nil || added.Name != "remote" || added.Kind != contract.MCPKindHTTP {
+		t.Fatalf("Put = %+v, %v", added, err)
+	}
+	if list := p.List(); list.Path != "" || len(list.Servers) != 1 {
+		t.Fatalf("List = %+v, want empty Path and 1 server", list)
+	}
+	sets, v1, release := p.Pin()
+	if len(sets) != 1 || v1 == 0 {
+		t.Fatalf("Pin = %d sets, v=%d", len(sets), v1)
+	}
+	tools, err := sets[0].Tools(t.Context())
+	if err != nil || len(tools) != 1 || tools[0].Spec().ID != "echo" {
+		t.Fatalf("Tools = %v, %v", tools, err)
+	}
+	release()
+
+	disabled := true
+	if _, err := p.Change("remote", contract.ChangeMCPServer{Disabled: &disabled}); err != nil {
+		t.Fatalf("Change = %v", err)
+	}
+	sets2, v2 := p.Current()
+	if len(sets2) != 0 || v2 <= v1 {
+		t.Fatalf("after disable: %d sets, v=%d (was %d)", len(sets2), v2, v1)
+	}
+	if err := p.Remove("remote"); err != nil {
+		t.Fatalf("Remove = %v", err)
+	}
+	if list := p.List(); len(list.Servers) != 0 {
+		t.Fatalf("after remove: %+v", list)
 	}
 }

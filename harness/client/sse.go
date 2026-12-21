@@ -159,7 +159,11 @@ func (f *frames) close() error {
 // returned frames are closed.
 func (c *Client) openStream(ctx context.Context, path string) (*http.Response, *frames, error) {
 	streamCtx, cancel := context.WithCancel(ctx)
-	resp, err := c.send(streamCtx, http.MethodGet, path, nil)
+	hc := c.streamHTTP
+	if hc == nil {
+		hc = c.http
+	}
+	resp, err := c.sendWith(streamCtx, hc, http.MethodGet, path, nil)
 	if err != nil {
 		cancel()
 		return nil, nil, err

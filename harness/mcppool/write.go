@@ -34,12 +34,21 @@ type fileEntry struct {
 	DisabledTools []string `json:"disabledTools,omitempty"`
 }
 
-// Put adds a server to the file, or replaces the entry of that name whole,
+// Put adds a server, or replaces the entry of that name whole,
 // and answers how it stands. Every other entry and key stays as it was.
 func (p *Pool) Put(s contract.MCPServer) (contract.MCPServerInfo, error) {
 	s.Command, s.URL = strings.TrimSpace(s.Command), strings.TrimSpace(s.URL)
 	if err := errors.Join(checkName(s.Name), checkServer(s)); err != nil {
 		return contract.MCPServerInfo{}, fail(ErrInvalid, "the server %q: %v", s.Name, err)
+	}
+	if p.store != nil {
+		p.writing.Lock()
+		err := p.store.Put(s)
+		p.writing.Unlock()
+		if err != nil {
+			return contract.MCPServerInfo{}, err
+		}
+		return p.infoOf(s.Name)
 	}
 	err := p.edit(func(entries map[string]json.RawMessage) error {
 		raw, err := json.Marshal(fileEntry{Command: s.Command, Args: s.Args, Env: s.Env, URL: s.URL, Headers: s.Headers, Disabled: s.Disabled, DisabledTools: s.DisabledTools})
@@ -58,6 +67,15 @@ func (p *Pool) Put(s contract.MCPServer) (contract.MCPServerInfo, error) {
 // Change changes the parts of a server that c gives, and keeps every other key
 // of its entry as it was.
 func (p *Pool) Change(name string, c contract.ChangeMCPServer) (contract.MCPServerInfo, error) {
+	if p.store != nil {
+		p.writing.Lock()
+		err := p.store.Change(name, c)
+		p.writing.Unlock()
+		if err != nil {
+			return contract.MCPServerInfo{}, err
+		}
+		return p.infoOf(name)
+	}
 	err := p.edit(func(entries map[string]json.RawMessage) error {
 		raw, ok := entries[name]
 		if !ok {
@@ -133,8 +151,18 @@ func turnTools(keys map[string]json.RawMessage, turn map[string]bool) error {
 	return nil
 }
 
-// Remove takes a server out of the file. It closes once no Run holds it.
+// Remove takes a server out. It closes once no Run holds it.
 func (p *Pool) Remove(name string) error {
+	if p.store != nil {
+		p.writing.Lock()
+		err := p.store.Remove(name)
+		p.writing.Unlock()
+		if err != nil {
+			return err
+		}
+		p.Current()
+		return nil
+	}
 	err := p.edit(func(entries map[string]json.RawMessage) error {
 		if _, ok := entries[name]; !ok {
 			return fail(ErrNotFound, "no server %q in %s", name, contract.MCPFile)
