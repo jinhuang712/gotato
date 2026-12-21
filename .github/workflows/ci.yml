@@ -5,24 +5,45 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 permissions:
   contents: read
 
 jobs:
-  check:
-    name: ${{ matrix.module }}
+  lint:
+    name: lint / ${{ matrix.name }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        module: ["models", ".", "adapters/http", "harness", "adapters/mcp", "bench/refservice", "internal/cmd/gotato", "apps/desktop", "eval"]
+        include:
+          - name: core
+            modules: models . adapters/http adapters/mcp
+            cache: |
+              models/go.mod
+              go.sum
+              adapters/http/go.mod
+              adapters/mcp/go.sum
+          - name: harness
+            modules: harness bench/refservice internal/cmd/gotato eval
+            cache: |
+              harness/go.sum
+              bench/refservice/go.mod
+              internal/cmd/gotato/go.sum
+              eval/go.mod
+          - name: desktop
+            modules: apps/desktop
+            cache: apps/desktop/go.sum
     steps:
       - uses: actions/checkout@v6.1.0
 
       - uses: actions/setup-go@v6.5.0
         with:
-          go-version-file: ${{ matrix.module }}/go.mod
-          cache-dependency-path: ${{ matrix.module }}/go.sum
+          go-version-file: go.mod
+          cache-dependency-path: ${{ matrix.cache }}
 
       - name: install golangci-lint
         uses: golangci/golangci-lint-action@v9.2.0
@@ -30,5 +51,88 @@ jobs:
           version: v2.15.0
           install-only: true
 
+      - name: cache golangci-lint
+        uses: actions/cache@v4
+        with:
+          path: .cache/golangci-lint
+          key: golangci-lint-${{ runner.os }}-${{ matrix.name }}-${{ hashFiles('.golangci.yml', '**/go.sum') }}
+          restore-keys: |
+            golangci-lint-${{ runner.os }}-${{ matrix.name }}-
+
       - name: check
-        run: scripts/check.sh "${{ matrix.module }}"
+        run: scripts/check.sh --lint-only ${{ matrix.modules }}
+
+  test:
+    name: test / ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: models + internal/cmd/gotato
+            cache: |
+              models/go.mod
+              internal/cmd/gotato/go.sum
+            run: go -C models test -race ./... && go -C internal/cmd/gotato test -race ./...
+          - name: runtime-core
+            cache: go.sum
+            run: go list ./... | grep -vE '^github\.com/jinhuang712/gotato/(runtime/host|internal/workload)(/|$)' | xargs go test -race
+          - name: runtime-workload-a
+            cache: go.sum
+            run: go test -race ./internal/workload -run '^TestWireRequestOnlyGrowsAtItsEndAcrossCompactions$' && go test ./internal/workload -run '^TestALongSessionStaysWithinItsWindow$'
+          - name: runtime-workload-b
+            cache: go.sum
+            run: go test -race ./internal/workload -skip '^Test(WireRequestOnlyGrowsAtItsEndAcrossCompactions|ALongSessionStaysWithinItsWindow)$'
+          - name: runtime-host-a
+            cache: go.sum
+            run: go test -race ./runtime/host -run '^Test[A-M]' && go list ./runtime/host/... | grep -v '^github\.com/jinhuang712/gotato/runtime/host$' | xargs go test -race
+          - name: runtime-host-b
+            cache: go.sum
+            run: go test -race ./runtime/host -run '^Test[^A-M]'
+          - name: adapters-http-cut
+            cache: |
+              adapters/http/go.mod
+              go.sum
+            run: go -C adapters/http test -race ./... -run '^TestStreamCutAtEveryEventResumesEqualToAnUncutOne$'
+          - name: adapters-http + bench/refservice
+            cache: |
+              adapters/http/go.mod
+              bench/refservice/go.mod
+              go.sum
+            run: go -C adapters/http test -race ./... -skip '^TestStreamCutAtEveryEventResumesEqualToAnUncutOne$' && go -C bench/refservice test -race ./...
+          - name: adapters-mcp
+            cache: adapters/mcp/go.sum
+            run: go -C adapters/mcp test -race ./...
+          - name: harness-core-a
+            cache: harness/go.sum
+            run: go -C harness test -race . -run '^TestA'
+          - name: harness-core-b
+            cache: harness/go.sum
+            run: go -C harness test -race . -run '^Test[B-M]'
+          - name: harness-core-c
+            cache: harness/go.sum
+            run: go -C harness test -race . -run '^Test[^A-M]'
+          - name: harness-sandbox
+            cache: harness/go.sum
+            run: go -C harness test -race ./sandbox -skip '^Test(LostDetail|View)' && go -C harness test ./sandbox -run '^Test(LostDetail|View)'
+          - name: harness-local
+            cache: harness/go.sum
+            run: go -C harness test -race ./local
+          - name: harness-pkgs
+            cache: harness/go.sum
+            run: cd harness && go list ./... | grep -vE '^github\.com/jinhuang712/gotato/harness(/(sandbox|local))?$' | xargs go test -race
+          - name: eval
+            cache: |
+              eval/go.mod
+              harness/go.sum
+            run: go -C eval test -race ./...
+    steps:
+      - uses: actions/checkout@v6.1.0
+
+      - uses: actions/setup-go@v6.5.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: ${{ matrix.cache }}
+
+      - name: test
+        run: ${{ matrix.run }}

@@ -2,9 +2,10 @@
 # Checks the Go modules of the repository the way CI does: gofmt, go build,
 # go vet, go test -race and golangci-lint.
 #
-# Usage: scripts/check.sh [module-path ...]
+# Usage: scripts/check.sh [--lint-only] [module-path ...]
 #   With no argument it checks every module; with paths (for example
 #   adapters/http) it checks only those. The root module is ".".
+#   --lint-only runs gofmt, go build, go vet, and golangci-lint (skipping go test -race).
 #
 # It runs every step of every chosen module, prints one line per step, and
 # exits 1 if any step failed. golangci-lint is skipped, with a note, when it
@@ -22,6 +23,12 @@ cd "$root"
 export GOLANGCI_LINT_CACHE="$root/.cache/golangci-lint"
 
 all_modules=(models . adapters/http harness adapters/mcp internal/cmd/gotato bench/refservice apps/desktop eval)
+
+lint_only=0
+if [ "${1:-}" = "--lint-only" ]; then
+  lint_only=1
+  shift
+fi
 
 if [ "$#" -gt 0 ]; then
   modules=("$@")
@@ -99,7 +106,9 @@ for m in "${modules[@]}"; do
   step "$m gofmt" gofmt_clean
   step "$m go build" go build ./...
   step "$m go vet" go vet ./...
-  step "$m go test -race" go test -race ./...
+  if [ "$lint_only" -eq 0 ]; then
+    step "$m go test -race" go test -race ./...
+  fi
   lint "$m"
   popd >/dev/null
 done

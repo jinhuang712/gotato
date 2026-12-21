@@ -1,0 +1,40 @@
+name: Desktop (macOS)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/desktop/**"
+      - "harness/**"
+      - ".github/workflows/desktop-macos.yml"
+  pull_request:
+    paths:
+      - "apps/desktop/**"
+      - "harness/**"
+      - ".github/workflows/desktop-macos.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  desktop-test:
+    name: apps/desktop (macOS)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6.1.0
+
+      - uses: actions/setup-go@v6.5.0
+        with:
+          go-version-file: apps/desktop/go.mod
+          cache-dependency-path: |
+            apps/desktop/go.sum
+            harness/go.sum
+            go.sum
+
+      - name: Test apps/desktop
+        run: go -C apps/desktop test -race ./...
