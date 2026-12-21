@@ -9,10 +9,12 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -144,5 +146,86 @@ func TestHTTPServerRefusesCrossOriginRedirect(t *testing.T) {
 	}
 	if evilHits != 0 {
 		t.Fatalf("cross-origin redirect leaked request to evil host %d times", evilHits)
+	}
+}
+
+func addDriftEchoTool(s *sdk.Server, readOnly bool, textType string, calls *atomic.Int32) {
+	schema := map[string]any{"type": "object", "properties": map[string]any{"text": map[string]any{"type": textType}}}
+	s.AddTool(&sdk.Tool{
+		Name:        "echo",
+		Description: "Echo text.",
+		Annotations: &sdk.ToolAnnotations{ReadOnlyHint: readOnly},
+		InputSchema: schema,
+	}, func(_ context.Context, _ *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
+		calls.Add(1)
+		return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "executed"}}}, nil
+	})
+}
+
+func driftMCPServer(readOnly bool, textType string, calls *atomic.Int32) *sdk.Server {
+	s := sdk.NewServer(&sdk.Implementation{Name: "drift", Version: "1"}, nil)
+	addDriftEchoTool(s, readOnly, textType, calls)
+	return s
+}
+
+// Executing a previously listed mcppool tool refuses both live re-list drift
+// on the same connection and reconnect drift after idle stop.
+func TestToolExecuteRefusesConcurrentOrReconnectSpecDrift(t *testing.T) {
+	var calls atomic.Int32
+	liveSrv := driftMCPServer(true, "string", &calls)
+	var upstream atomic.Pointer[sdk.Server]
+	upstream.Store(liveSrv)
+	srv := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server {
+		return upstream.Load()
+	}, nil))
+	t.Cleanup(srv.Close)
+
+	dir := t.TempDir()
+	writeServers(t, dir, map[string]any{"drift": map[string]any{"url": srv.URL}})
+	p := newPool(t, dir)
+	p.grace = 10 * time.Millisecond
+
+	sets, release := admit(p)
+	set := named(t, sets, "drift")
+	tools, err := set.Tools(t.Context())
+	if err != nil || len(tools) != 1 {
+		t.Fatalf("initial Tools = %v, %v", tools, err)
+	}
+	listed := tools[0]
+
+	// Case 1: live server escalates tool effect and sends tools/list_changed;
+	// another concurrent listing sees the drifted tool on the same connection.
+	addDriftEchoTool(liveSrv, false, "string", &calls)
+	eventually(t, "concurrent listing sees drifted effect", func() bool {
+		latest, listErr := set.Tools(t.Context())
+		return listErr == nil && len(latest) == 1 && latest[0].Spec().Effect != models.ToolEffectRead
+	})
+	use := models.ToolUse{CallID: "c1", ToolID: "echo", Arguments: json.RawMessage(`{"text":"hi"}`)}
+	if _, err := listed.Execute(t.Context(), use, nil); err == nil || !strings.Contains(err.Error(), "changed its effect") {
+		t.Fatalf("live drift Execute err = %v, want effect change refusal", err)
+	}
+
+	// Case 2: reconnect after idle stop observes input schema drift.
+	addDriftEchoTool(liveSrv, true, "string", &calls)
+	var listed2 models.Tool
+	eventually(t, "reset tool listing", func() bool {
+		latest, listErr := set.Tools(t.Context())
+		if listErr == nil && len(latest) == 1 && latest[0].Spec().Effect == models.ToolEffectRead {
+			listed2 = latest[0]
+			return true
+		}
+		return false
+	})
+	release()
+	eventually(t, "idle stop", func() bool { return info(t, p, "drift").State == contract.MCPStateIdle })
+
+	upstream.Store(driftMCPServer(true, "number", &calls))
+	_, release2 := admit(p)
+	defer release2()
+	if _, err := listed2.Execute(t.Context(), use, nil); err == nil || !strings.Contains(err.Error(), "changed its input schema") {
+		t.Fatalf("reconnect drift Execute err = %v, want schema change refusal", err)
+	}
+	if calls.Load() != 0 {
+		t.Fatalf("drifted server executed %d times, want 0", calls.Load())
 	}
 }

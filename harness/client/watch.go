@@ -102,6 +102,9 @@ func (wt *watch) after(ctx context.Context, err error) error {
 	case IsCode(err, string(models.CodeNotFound)):
 		wt.state(ConnStateLost, err)
 		return err
+	case errors.Is(err, errFrameTooLarge):
+		wt.state(ConnStateLost, err)
+		return err
 	case errors.Is(err, errMoved):
 		return wt.move(ctx)
 	}

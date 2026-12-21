@@ -415,3 +415,18 @@ func TestFramesCloseConcurrentAndSizeCapAndContentType(t *testing.T) {
 		t.Fatalf("non-SSE Stream err = %v, want content-type error", err)
 	}
 }
+
+// Oversized stored SSE frames fail Watch terminally with ConnStateLost instead
+// of reconnecting forever from the unchanged cursor.
+func TestWatchGivesUpOnOversizedFrame(t *testing.T) {
+	log := &watchLog{}
+	wt := &watch{w: log.watcher(), backoff: watchBackoffFirst}
+	wrapped := fmt.Errorf("stream: %w", errFrameTooLarge)
+	err := wt.after(context.Background(), wrapped)
+	if !errors.Is(err, errFrameTooLarge) {
+		t.Fatalf("after(errFrameTooLarge) = %v, want errFrameTooLarge", err)
+	}
+	if got := log.all(); !reflect.DeepEqual(got, []string{"lost"}) {
+		t.Fatalf("states = %v, want [lost]", got)
+	}
+}
