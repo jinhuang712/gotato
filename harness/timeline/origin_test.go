@@ -137,3 +137,17 @@ func TestRequestOriginIgnoresCallsFromAnEarlierRun(t *testing.T) {
 	})
 	assertRequestOrigins(t, fresh, []timeline.RequestOrigin{{}, {}, {ToolID: contract.ToolRead, Subject: "current.txt", ToolResults: 1}})
 }
+
+func TestRequestOriginIncludesQueuedMessagesTogether(t *testing.T) {
+	q := newSeq()
+	head := func() core.Header { return turnAt(1, q.stored()) }
+	file := contract.JoinAttachments("", []contract.Attachment{{Label: "File #1", Path: "/private/notes.txt", Note: "text"}})
+	s := fold([]core.Event{
+		core.RunStarted{Header: head()},
+		core.MessageCommitted{Header: head(), Message: userMsg("a", "Check the output"), Source: core.MessageSourceSteer},
+		core.MessageCommitted{Header: head(), Message: userMsg("b", "Use this file"), Source: core.MessageSourceSteer},
+		core.MessageCommitted{Header: head(), Message: userMsg("c", file), Source: core.MessageSourceSteer},
+		core.TurnStarted{Header: turnAt(2, q.stored())},
+	})
+	assertRequestOrigins(t, s, []timeline.RequestOrigin{{Prompt: "Check the output\nUse this file\n[File #1]"}})
+}

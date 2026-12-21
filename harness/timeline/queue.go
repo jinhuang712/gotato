@@ -49,7 +49,7 @@ func (s *State) messageCommitted(e core.MessageCommitted) bool {
 	}
 	text, files := contract.SplitAttachments(models.TextOf(e.Message))
 	if s.run.Running && e.RunID == s.run.ID {
-		s.nextOrigin.Prompt = text
+		s.nextOrigin.addMessage(text, files)
 	}
 	item := &Item{Kind: ItemUser, At: e.Time, Source: string(e.Source), Text: text, Files: files, Message: e.Message.ID, StartsRun: starts}
 	if starts {
@@ -57,6 +57,26 @@ func (s *State) messageCommitted(e core.MessageCommitted) bool {
 	}
 	s.add(item, "user:"+keyOf(string(e.Message.ID), e.Number))
 	return true
+}
+
+// Steers can be committed together. A file-only message contributes
+// its visible mark without replacing the other messages or leaking a path.
+func (o *RequestOrigin) addMessage(text string, files []contract.Attachment) {
+	if text == "" {
+		for _, file := range files {
+			o.appendText(file.Mark())
+		}
+		return
+	}
+	o.appendText(text)
+}
+
+func (o *RequestOrigin) appendText(text string) {
+	if o.Prompt != "" {
+		o.Prompt += "\n" + text
+	} else {
+		o.Prompt = text
+	}
 }
 
 // whyWithdrawn is the why of a message the person took back.
