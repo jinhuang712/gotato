@@ -18,17 +18,17 @@ import (
 const runUsage = "usage: gotato [flags] [PROMPT...]"
 
 type options struct {
-	model, effort                  string
-	promptsFile, promptFile        string
-	format, output                 string
-	json, cont, temporary          bool
+	model, effort                      string
+	promptsFile, promptFile            string
+	format, output                     string
+	json, cont, temporary              bool
 	fork, dryRun, desktop, literal     bool
 	dirSet, atSet, beforeSet, titleSet bool
 	session, title, dir, before        string
-	at                             uint64
-	timeout                        time.Duration
-	files, words, prompts          []string
-	attachments                    []contract.Attachment
+	at                                 uint64
+	timeout                            time.Duration
+	files, words, prompts              []string
+	attachments                        []contract.Attachment
 }
 
 func (o *options) flags() *flag.FlagSet {
