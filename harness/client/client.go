@@ -64,6 +64,8 @@ const (
 	socketIdleTimeout = 90 * time.Second
 )
 
+var sharedStreamTransport = defaultStreamTransport()
+
 // New returns a Client of the Daemon cfg names.
 func New(cfg Config) *Client {
 	if cfg.Socket == "" {
@@ -80,7 +82,7 @@ func New(cfg Config) *Client {
 		stream := *hc
 		stream.Timeout = 0
 		if cfg.HTTPClient == nil {
-			stream.Transport = defaultStreamTransport()
+			stream.Transport = sharedStreamTransport
 		}
 		return &Client{
 			base:       base,

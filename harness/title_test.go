@@ -292,21 +292,21 @@ func TestStoreTitlesLeftSkipsSupersededAndRecreatedRecords(t *testing.T) {
 			contract.SessionMCPTools: `[{"id":"old.tool"}]`,
 		},
 		createdAt: t0,
-		runs:      1,
 		baseTitle: "Initial",
+		baseMCP:   "",
 	}
 	// Recreated Record (different CreatedAt) discards everything.
-	if got := pending.filterFor(facts{createdAt: t0.Add(time.Second), runs: 1}); got != nil {
+	if got := pending.filterFor(facts{createdAt: t0.Add(time.Second)}); got != nil {
 		t.Fatalf("recreated record filter = %v, want nil", got)
 	}
-	// Remote person rename drops agent title, keeps MCP update for same run count.
-	got := pending.filterFor(facts{createdAt: t0, runs: 1, title: "Human title", byPerson: true})
+	// Remote person rename drops agent title, keeps MCP update when baseMCP still matches (even if stored.runs advanced during Run 1).
+	got := pending.filterFor(facts{createdAt: t0, runs: 1, title: "Human title", byPerson: true, rawMCP: ""})
 	if _, hasTitle := got[contract.SessionTitle]; hasTitle || got[contract.SessionMCPTools] == "" {
 		t.Fatalf("remote person rename filter = %v, want MCP only", got)
 	}
-	// Newer Run with a newer title drops both title and MCP update.
-	if got := pending.filterFor(facts{createdAt: t0, runs: 2, title: "Newer agent"}); got != nil {
-		t.Fatalf("newer run filter = %v, want nil", got)
+	// Newer remote title and newer remote MCP snapshot drop both updates.
+	if got := pending.filterFor(facts{createdAt: t0, runs: 2, title: "Newer agent", rawMCP: `[{"id":"new.tool"}]`}); got != nil {
+		t.Fatalf("superseded remote filter = %v, want nil", got)
 	}
 
 	// End-to-end: storeTitlesLeft does not clobber a person rename in the store.

@@ -102,12 +102,12 @@ func (w *remoteWatchers) run(ctx context.Context, id string, sw *sessionWatcher)
 			continue
 		}
 		wait = w.interval
-		w.notifyMoved(sw, addr)
+		w.notifyMoved(id, sw, addr)
 		timer.Reset(wait)
 	}
 }
 
-func (w *remoteWatchers) notifyMoved(sw *sessionWatcher, currentAddr string) {
+func (w *remoteWatchers) notifyMoved(id string, sw *sessionWatcher, currentAddr string) {
 	w.mu.Lock()
 	var toMove []context.CancelFunc
 	for sub := range sw.subs {
@@ -116,7 +116,14 @@ func (w *remoteWatchers) notifyMoved(sw *sessionWatcher, currentAddr string) {
 			delete(sw.subs, sub)
 		}
 	}
+	empty := len(sw.subs) == 0
+	if empty && w.sessions[id] == sw {
+		delete(w.sessions, id)
+	}
 	w.mu.Unlock()
+	if empty {
+		sw.cancel()
+	}
 	for _, move := range toMove {
 		move()
 	}

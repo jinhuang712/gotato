@@ -41,12 +41,11 @@ func newNoticeClient() *noticeClient {
 
 func (c *noticeClient) send(kind string) {
 	c.mu.Lock()
+	defer c.mu.Unlock()
 	if c.closed {
-		c.mu.Unlock()
 		return
 	}
 	c.pending[kind] = struct{}{}
-	c.mu.Unlock()
 	select {
 	case c.wake <- struct{}{}:
 	default:

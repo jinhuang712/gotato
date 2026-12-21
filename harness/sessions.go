@@ -58,6 +58,7 @@ type facts struct {
 	// until compaction rebases them; mcpFrozen distinguishes an explicit empty
 	// freeze (0 MCP servers at Turn 1) from a Session that has not frozen yet.
 	frozenMCP      []frozenMCPTool
+	rawMCP         string
 	mcpFrozen      bool
 	mcpInStore     bool
 	frozenMCPDirty bool
@@ -93,6 +94,7 @@ func factsOf(metadata map[string]string, runs int, createdAt time.Time) facts {
 		forked:     metadata[contract.SessionForked] != "",
 		files:      metadata[contract.SessionFiles],
 		frozenMCP:  frozen,
+		rawMCP:     metadata[contract.SessionMCPTools],
 		mcpFrozen:  hasFrozen || runs > 0,
 		mcpInStore: hasFrozen,
 		meta:       callerMetadata(metadata),

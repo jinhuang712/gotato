@@ -182,6 +182,7 @@ func (r *Registry) Current(workspace string) (*Snapshot, error) {
 	defer entry.build.Unlock()
 	sc := scanAll(r.cfg.GlobalDir, abs, r.named(abs))
 	if cur := entry.current.Load(); cur != nil && cur.stamp == sc.stamp() {
+		r.recordWorkspace(abs, entry)
 		return cur, nil
 	}
 	snap := build(abs, r.baseInstruction(), sc)

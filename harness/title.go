@@ -24,8 +24,8 @@ var errPendingSuperseded = errors.New("harness: pending metadata superseded")
 type pendingUpdate struct {
 	update    map[string]string
 	createdAt time.Time
-	runs      int
 	baseTitle string
+	baseMCP   string
 	byPerson  bool
 }
 
@@ -38,7 +38,7 @@ func (p pendingUpdate) filterFor(stored facts) map[string]string {
 		delete(out, contract.SessionTitle)
 		delete(out, contract.SessionTitleBy)
 	}
-	if stored.runs > p.runs {
+	if stored.rawMCP != p.baseMCP {
 		delete(out, contract.SessionMCPTools)
 	}
 	if len(out) == 0 {
@@ -58,7 +58,7 @@ func (p pendingUpdate) keepTitleFor(stored facts) bool {
 	if stored.byPerson {
 		return false
 	}
-	return stored.runs <= p.runs || stored.title == "" || stored.title == p.baseTitle
+	return stored.title == "" || stored.title == p.baseTitle
 }
 
 // storeTitle writes a pending title into the Session's metadata, including
@@ -101,8 +101,8 @@ func (h *Harness) pendingTitles() map[string]pendingUpdate {
 			left[id] = pendingUpdate{
 				update:    update,
 				createdAt: f.createdAt,
-				runs:      f.runs,
 				baseTitle: f.title,
+				baseMCP:   f.rawMCP,
 				byPerson:  f.byPerson,
 			}
 		}
@@ -160,6 +160,7 @@ func (h *Harness) stored(id string, wrote map[string]string) {
 	if raw, has := wrote[contract.SessionMCPTools]; has && marshalFrozenMCP(f.frozenMCP) == raw {
 		f.frozenMCPDirty = false
 		f.mcpInStore = true
+		f.rawMCP = raw
 	}
 	title, hasTitle := wrote[contract.SessionTitle]
 	// [DATA-LOSS] a write of the Agent's title that ends after the person renamed to the same title leaves the person's to store, with who gave it.
@@ -305,6 +306,7 @@ func mergeFacts(old, next facts) facts {
 	next.ran = next.ran || old.ran
 	if old.frozenMCPDirty || (old.mcpFrozen && !next.mcpInStore) {
 		next.frozenMCP = slices.Clone(old.frozenMCP)
+		next.rawMCP = old.rawMCP
 		next.mcpFrozen = old.mcpFrozen
 		next.mcpInStore = old.mcpInStore
 		next.frozenMCPDirty = old.frozenMCPDirty

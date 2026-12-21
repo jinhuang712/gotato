@@ -408,6 +408,7 @@ func setWriteDeadline(rc *http.ResponseController, d time.Duration) {
 func flushSSE(rc *http.ResponseController) bool {
 	setWriteDeadline(rc, sseWriteTimeout)
 	err := rc.Flush()
+	_ = rc.SetWriteDeadline(time.Time{})
 	return err == nil || errors.Is(err, http.ErrNotSupported)
 }
 

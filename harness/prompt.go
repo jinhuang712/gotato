@@ -284,6 +284,7 @@ func (h *Harness) admitted(id, model, effort string, update map[string]string) {
 		if raw, ok := update[contract.SessionMCPTools]; ok && marshalFrozenMCP(f.frozenMCP) == raw {
 			f.frozenMCPDirty = false
 			f.mcpInStore = true
+			f.rawMCP = raw
 		}
 		if title, ok := update[contract.SessionTitle]; ok {
 			f.title = title
