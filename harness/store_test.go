@@ -66,6 +66,7 @@ func (s splitLiveness) Instance(ctx context.Context, id string) (store.InstanceS
 // DataDir, persists across instances, settles interrupted Runs, and advertises
 // its Address in Liveness.
 func TestInjectedSplitStoreAndHostOptions(t *testing.T) {
+	t.Parallel()
 	mem := store.NewMemoryStore()
 	shared := store.Store{
 		Records:  splitRecords{records: mem, lister: mem},
@@ -125,6 +126,7 @@ func TestInjectedSplitStoreAndHostOptions(t *testing.T) {
 
 // New rejects an injected Store that provides Records without Liveness.
 func TestInjectedStoreRequiresLiveness(t *testing.T) {
+	t.Parallel()
 	mem := store.NewMemoryStore()
 	_, err := New(Config{
 		Store:    store.Store{Records: splitRecords{records: mem, lister: mem}},
@@ -137,6 +139,7 @@ func TestInjectedStoreRequiresLiveness(t *testing.T) {
 
 // RuntimeRouteReady returns 200 when ready and 503 while draining.
 func TestReadyzReflectsDrainState(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
 	var before struct {
 		OK       bool `json:"ok"`
@@ -160,6 +163,7 @@ func TestReadyzReflectsDrainState(t *testing.T) {
 // A Harness configured with Config.NewModel and nil Config.Models works end to
 // end for catalog, default prompts, and explicit model/effort selections.
 func TestFactoryOnlyNewModelWithoutModels(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	var seen []string
 	h, err := New(Config{
@@ -229,6 +233,7 @@ func TestFactoryOnlyNewModelWithoutModels(t *testing.T) {
 
 // Config.Admitter validates at New and gates concurrent Run admissions.
 func TestCustomAdmitterRejectsRuns(t *testing.T) {
+	t.Parallel()
 	if _, err := New(Config{
 		NewModel: func(string, string) (models.Model, error) { return testkit.NewFakeModel(), nil },
 		Admitter: host.Limits{MaxActiveRuns: -1},
@@ -267,6 +272,7 @@ func TestCustomAdmitterRejectsRuns(t *testing.T) {
 // Model IDs containing "@" split cleanly on the last separator, and efforts
 // containing "@" are rejected so profile names remain unambiguous.
 func TestParseProfileWithAtInModelID(t *testing.T) {
+	t.Parallel()
 	model, effort := parseProfile(profileName("vertex/claude@20250514", "high"))
 	if model != "vertex/claude@20250514" || effort != "high" {
 		t.Fatalf("parseProfile = (%q, %q), want (vertex/claude@20250514, high)", model, effort)
@@ -283,6 +289,7 @@ func TestParseProfileWithAtInModelID(t *testing.T) {
 // GET /daemon/v1/sessions/{id} reports Running=true when another Instance is
 // executing Run 2+ of a Session that already has a completed Run 1.
 func TestGetSessionReportsRunningOnSecondRemoteRun(t *testing.T) {
+	t.Parallel()
 	mem := store.NewMemoryStore()
 	shared := store.Store{Records: splitRecords{records: mem, lister: mem}, Liveness: splitLiveness{liveness: mem}}
 	modelA, release2 := blocked(testkit.Text("run-2"))
@@ -311,6 +318,7 @@ func TestGetSessionReportsRunningOnSecondRemoteRun(t *testing.T) {
 // A fresh factory-only Instance restores an effort-only stored profile (empty
 // model, non-empty effort) before serving /context or /compact.
 func TestEffortOnlyFactoryProfileRestoredOnFreshInstance(t *testing.T) {
+	t.Parallel()
 	mem := store.NewMemoryStore()
 	shared := store.Store{Records: splitRecords{records: mem, lister: mem}, Liveness: splitLiveness{liveness: mem}}
 	newPod := func() (*Harness, *httptest.Server) {
@@ -363,6 +371,7 @@ func (a *recordingAdmitter) Admit(_ context.Context, _ host.Admission, load host
 
 // Config.Admitter receives live Runner ActiveSessions and WarmSessions counts.
 func TestAdmitterReceivesActiveAndWarmSessionLoad(t *testing.T) {
+	t.Parallel()
 	rec := &recordingAdmitter{}
 	h, err := New(Config{
 		NewModel: func(string, string) (models.Model, error) { return testkit.NewFakeModel(testkit.Text("ok")), nil },

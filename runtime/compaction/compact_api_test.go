@@ -15,6 +15,7 @@ import (
 )
 
 func TestCompactBuildsASegmentFromTheConversationAndOneLinePerCall(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	threeRuns(f)
 	result := mustCompact(t, f.rec, compaction.Compactor{}, compaction.CompactConfig{})
@@ -95,6 +96,7 @@ ref msg:m09
 }
 
 func TestCompactEmitsTheSegmentAndItsCheckpoint(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	threeRuns(f)
 	mustCompact(t, f.rec, compaction.Compactor{}, compaction.CompactConfig{})
@@ -125,6 +127,7 @@ func TestCompactEmitsTheSegmentAndItsCheckpoint(t *testing.T) {
 // A Segment keeps its bytes through the next compaction, and every instance
 // that loads the Record from the store sends the same request.
 func TestSegmentBytesAreStableAndEveryInstanceBuildsTheSameRequest(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	threeRuns(f)
 	mustCompact(t, f.rec, compaction.Compactor{}, compaction.CompactConfig{})
@@ -169,6 +172,7 @@ func TestSegmentBytesAreStableAndEveryInstanceBuildsTheSameRequest(t *testing.T)
 }
 
 func TestKeptTailStartsAtATurnSoACallKeepsItsResult(t *testing.T) {
+	t.Parallel()
 	for keep := 1; keep <= 8; keep++ {
 		f := newFixture(t)
 		f.user("r1", "go", 1)
@@ -202,6 +206,7 @@ func TestKeptTailStartsAtATurnSoACallKeepsItsResult(t *testing.T) {
 }
 
 func TestDefaultTailIsTheLatestRunsTurnsWithinABudget(t *testing.T) {
+	t.Parallel()
 	build := func() *fixture {
 		f := newFixture(t)
 		f.user("r1", "first", 1)
@@ -251,6 +256,7 @@ func TestDefaultTailIsTheLatestRunsTurnsWithinABudget(t *testing.T) {
 }
 
 func TestACompactionWhoseTailCoversTheStretchClosesNothing(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	f.user("r1", "only", 1)
 	f.reply("r1", "run", 2)
@@ -264,6 +270,7 @@ func TestACompactionWhoseTailCoversTheStretchClosesNothing(t *testing.T) {
 }
 
 func TestToolsTheSegmentAndTheTailCalledStayLoaded(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	for _, id := range []string{"files.read", "mail.send", "db.query", "idle.x"} {
 		f.load(id)
@@ -300,6 +307,7 @@ func TestToolsTheSegmentAndTheTailCalledStayLoaded(t *testing.T) {
 }
 
 func TestMinTokensSkipsAStretchTooShortToCompact(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	threeRuns(f)
 	stretch := compaction.EstimateTokens(f.rec.Tail())

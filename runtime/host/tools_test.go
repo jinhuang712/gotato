@@ -41,6 +41,7 @@ func (s *shrinkingToolSet) Tools(context.Context) ([]models.Tool, error) {
 // Event, so a second instance reads the same loaded Tools from the Record
 // whatever its own ToolSet answers.
 func TestAGoneToolIsUnloadedInTheRecordForEveryInstance(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := memStore()
 	set := &shrinkingToolSet{names: []string{"read"}}
@@ -114,6 +115,7 @@ func slowRunner(t *testing.T) (*host.Runner, string) {
 // A ToolSet that does not answer cannot hold up the listing: Tools gives up
 // after ToolSetTimeout and still lists the Agent's own tools, with the error.
 func TestToolsReturnsWithinTheBoundWhenAToolSetHangs(t *testing.T) {
+	t.Parallel()
 	runner, id := slowRunner(t)
 	start := time.Now()
 	entries, err := runner.Tools(context.Background(), "", id)
@@ -132,6 +134,7 @@ func TestToolsReturnsWithinTheBoundWhenAToolSetHangs(t *testing.T) {
 // ToolSet that hangs is refused within the bound, so the Session lock is not
 // held for a ToolSet's answer.
 func TestSetToolActiveDoesNotWaitForAHangingToolSet(t *testing.T) {
+	t.Parallel()
 	runner, id := slowRunner(t)
 	ctx := context.Background()
 	start := time.Now()
@@ -174,6 +177,7 @@ func toolSetRunner(t *testing.T, st store.Store, model models.Model) *host.Runne
 // next Run, also through another Runner on the same store, and through a
 // fork and a compaction.
 func TestLoadedToolStaysLoadedInLaterRuns(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := memStore()
 	model := testkit.NewFakeModel(loadFiles(), testkit.Text("opened"), testkit.Text("second"),
@@ -246,6 +250,7 @@ func TestLoadedToolStaysLoadedInLaterRuns(t *testing.T) {
 // tool of a ToolSet too. It is the only way to set it: a client's metadata
 // cannot (TestAReservedKeyIsRefused...).
 func TestAToolSwitchedOffForASessionIsNeverInTheCatalogOrLoaded(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	model := testkit.NewFakeModel(loadFiles(), testkit.Text("done"))
 	st := memStore()
@@ -310,6 +315,7 @@ func entryOf(entries []host.ToolEntry, id string) (host.ToolEntry, bool) {
 // the switch is the metadata fact every instance reads, and a ToolSet that is
 // down is shown as unavailable.
 func TestAToolOfAToolSetIsListedAndSwitchedByID(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := memStore()
 	arguments := `{"names":["files.write"]}`
@@ -409,6 +415,7 @@ func TestAToolOfAToolSetIsListedAndSwitchedByID(t *testing.T) {
 }
 
 func TestAgentMaxEffectHidesToolsAboveIt(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	lookup := testkit.NewFakeTool("lookup", "found")
 	refund := testkit.NewFakeTool("refund", "refunded")
@@ -461,6 +468,7 @@ func TestAgentMaxEffectHidesToolsAboveIt(t *testing.T) {
 }
 
 func TestAnUnknownMaxEffectIsRefusedAtRegistration(t *testing.T) {
+	t.Parallel()
 	err := profile.NewRegistry(nil).RegisterAgentProfileInline(profile.AgentProfile{Name: "a", Model: testkit.EchoModel{}, MaxEffect: "mutate"})
 	if err == nil {
 		t.Fatal("registration accepted an unknown MaxEffect")
@@ -472,6 +480,7 @@ func TestAnUnknownMaxEffectIsRefusedAtRegistration(t *testing.T) {
 // is refused with invalid_argument and so is Runner.Tools, and neither Tool
 // is kept in place of the other.
 func TestATwiceNamedToolFailsTheAgentsTools(t *testing.T) {
+	t.Parallel()
 	lookup := testkit.NewFakeTool("lookup", "found")
 	runner, _ := newRunner(t, profile.AgentProfile{
 		Name:        "twice",
@@ -494,6 +503,7 @@ func TestATwiceNamedToolFailsTheAgentsTools(t *testing.T) {
 
 // An unknown tool is refused before the Session is claimed: the Record is not written.
 func TestSetToolActiveOnAnUnknownToolWritesNothing(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := memStore()
 	runner := recreatedRunner(t, "a", store, -1)
@@ -527,6 +537,7 @@ func (panicSpecTool) Execute(context.Context, models.ToolUse, models.ToolProgres
 
 // A Tool of the Agent whose Spec panics fails the listing with a code.
 func TestAToolWhoseSpecPanicsFailsTheListing(t *testing.T) {
+	t.Parallel()
 	runner, _ := newRunner(t, profile.AgentProfile{
 		Name:  "boom",
 		Model: testkit.NewFakeModel(testkit.Text("done")),
@@ -551,6 +562,7 @@ func (s *sessionAwareSource) Tools(ctx context.Context) ([]models.Tool, error) {
 }
 
 func TestToolSourceReceivesSessionIDFromContext(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	src := &sessionAwareSource{}
 	runner, _ := newRunner(t, profile.AgentProfile{

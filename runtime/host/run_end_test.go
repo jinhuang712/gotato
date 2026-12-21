@@ -31,6 +31,7 @@ func whysOf(t *testing.T, st store.Store, id string) []core.CompactionWhy {
 // its compaction, with no clock moved and no Run after it, and the Session is
 // released and kept warm.
 func TestASessionPastTheSoftCeilingIsCompactedWhenItsRunEnds(t *testing.T) {
+	t.Parallel()
 	st := memStore()
 	runner := warmInstance(t, st, "a", newFakeClock(), warmAgent{windowedEcho{window: 200_000, tier: 50}, host.WarmPolicy{}})
 	first := runOn(t, runner, "", strings.Repeat("one ", 100))
@@ -45,6 +46,7 @@ func TestASessionPastTheSoftCeilingIsCompactedWhenItsRunEnds(t *testing.T) {
 // With the idle compaction turned off, nothing compacts after a Run, and the
 // next Run compacts before its first call.
 func TestWithIdleCompactionOffTheNextRunCompactsPastTheSoftCeiling(t *testing.T) {
+	t.Parallel()
 	st := memStore()
 	runner := warmInstance(t, st, "a", newFakeClock(), warmAgent{windowedEcho{window: 200_000, tier: 50}, host.WarmPolicy{NoIdleCompaction: true}})
 	first := runOn(t, runner, "", strings.Repeat("one ", 100))

@@ -12,6 +12,7 @@ import (
 // accepted, and runs in the next Run of another Session; one that does not fit
 // is returned, and dropQueued reports it.
 func TestTakeQueuedKeepsAcceptanceOrderAcrossQueues(t *testing.T) {
+	t.Parallel()
 	first, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]models.ModelEvent{finalScript("a")}}), withQueueHandoff())
 	if err != nil {
 		t.Fatal(err)
@@ -59,6 +60,7 @@ func TestTakeQueuedKeepsAcceptanceOrderAcrossQueues(t *testing.T) {
 
 // A canceled Run still drops what is queued, as before.
 func TestACanceledRunStillDropsItsQueue(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}, started: make(chan int, 4), gate: make(chan struct{}, 4)}
 	session, err := NewSession(context.Background(), WithModel(model), withQueueHandoff())
 	if err != nil {
@@ -87,6 +89,7 @@ func TestACanceledRunStillDropsItsQueue(t *testing.T) {
 // A message queued while a Run fails is kept for the host, which decides
 // whether another Run takes it.
 func TestAFailedRunKeepsItsQueueForTheHost(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{{{Kind: "unknown"}}}, started: make(chan int, 4), gate: make(chan struct{}, 4)}
 	session, err := NewSession(context.Background(), WithModel(model), withQueueHandoff())
 	if err != nil {
@@ -120,6 +123,7 @@ func TestAFailedRunKeepsItsQueueForTheHost(t *testing.T) {
 }
 
 func TestContinueAppendsNoUserMessage(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("first"), finalScript("second"), finalScript("third")}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
@@ -148,6 +152,7 @@ func TestContinueAppendsNoUserMessage(t *testing.T) {
 }
 
 func TestSteerIsConsumedAtTheNextTurnBoundary(t *testing.T) {
+	t.Parallel()
 	tool := &scriptedTool{}
 	model := &recordingModel{
 		scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done")},
@@ -200,6 +205,7 @@ func TestSteerIsConsumedAtTheNextTurnBoundary(t *testing.T) {
 }
 
 func TestSteerAtSettlementKeepsTheRunGoing(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{
 		scripts: [][]models.ModelEvent{finalScript("first"), finalScript("second")},
 		started: make(chan int, 8),
@@ -257,6 +263,7 @@ func TestSteerAtSettlementKeepsTheRunGoing(t *testing.T) {
 }
 
 func TestFollowUpWaitsForSettlement(t *testing.T) {
+	t.Parallel()
 	tool := &scriptedTool{}
 	model := &recordingModel{
 		scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done"), finalScript("after follow-up")},
@@ -308,6 +315,7 @@ func TestFollowUpWaitsForSettlement(t *testing.T) {
 }
 
 func TestControlBuffersAreBounded(t *testing.T) {
+	t.Parallel()
 	limits := defaultLimits()
 	limits.MaxFollowUpMessages = 1
 	limits.MaxSteerMessages = 1
@@ -337,6 +345,7 @@ func TestControlBuffersAreBounded(t *testing.T) {
 }
 
 func TestControlCommandsRejectedAfterClose(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
@@ -358,6 +367,7 @@ func TestControlCommandsRejectedAfterClose(t *testing.T) {
 }
 
 func TestAbortCancelsTheCurrentRun(t *testing.T) {
+	t.Parallel()
 	started := make(chan struct{}, 1)
 	block := make(chan struct{})
 	model := &testModel{started: started, block: block, scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
@@ -394,6 +404,7 @@ func TestAbortCancelsTheCurrentRun(t *testing.T) {
 }
 
 func TestControlMessagesDoNotSurviveAFailedRun(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{
 		scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}, finalScript("second")},
 		started: make(chan int, 8),
@@ -452,6 +463,7 @@ func indexOfKind(events []Event, kind EventKind, from int) int {
 // MessageCommitted, with the source, the same Message ID, and the numbers of
 // the Record in order.
 func TestSteerAndFollowUpAreQueuedThenCommitted(t *testing.T) {
+	t.Parallel()
 	tool := &scriptedTool{}
 	model := &recordingModel{
 		scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done"), finalScript("after follow-up")},
@@ -522,6 +534,7 @@ func TestSteerAndFollowUpAreQueuedThenCommitted(t *testing.T) {
 // A control message still queued when the Run ends is dropped, and the Record
 // says so before the RunEnded.
 func TestLeftoverControlMessageIsDropped(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{
 		scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}},
 		started: make(chan int, 8),
@@ -577,6 +590,7 @@ func TestLeftoverControlMessageIsDropped(t *testing.T) {
 
 // A full queue produces a MessageRejected and a limit_exceeded error.
 func TestFullQueueRejectsWithAnEvent(t *testing.T) {
+	t.Parallel()
 	limits := defaultLimits()
 	limits.MaxFollowUpMessages = 1
 	limits.MaxSteerMessages = 1
@@ -626,6 +640,7 @@ func TestFullQueueRejectsWithAnEvent(t *testing.T) {
 
 // An Abort is recorded as AbortRequested before the Run's RunEnded.
 func TestAbortIsRecordedBeforeRunEnded(t *testing.T) {
+	t.Parallel()
 	started := make(chan struct{}, 1)
 	block := make(chan struct{})
 	model := &testModel{started: started, block: block, scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
@@ -670,6 +685,7 @@ func TestAbortIsRecordedBeforeRunEnded(t *testing.T) {
 // One stop of a Run is one fact: a Run that is asked to stop three times
 // records one AbortRequested.
 func TestASecondAbortOfARunIsNotRecorded(t *testing.T) {
+	t.Parallel()
 	started := make(chan struct{}, 1)
 	block := make(chan struct{})
 	model := &testModel{started: started, block: block, scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
@@ -710,6 +726,7 @@ func TestASecondAbortOfARunIsNotRecorded(t *testing.T) {
 // A Steer and a FollowUp that wait can be taken back, once, and the Run then
 // ends without them. An Interrupt cannot, nor a message the Run took.
 func TestAWaitingMessageIsWithdrawn(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("a"), finalScript("b")}, started: make(chan int, 4), gate: make(chan struct{}, 4)}
 	session, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
@@ -764,6 +781,7 @@ func TestAWaitingMessageIsWithdrawn(t *testing.T) {
 // An Interrupt that waits stays, since the Run whose model call it cut goes on
 // only while it does.
 func TestAnInterruptIsNotWithdrawn(t *testing.T) {
+	t.Parallel()
 	q := newControlQueue(1, 1, 1)
 	message := models.UserMessage("now")
 	message.ID = "now"

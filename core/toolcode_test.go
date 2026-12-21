@@ -47,6 +47,7 @@ func (u useRecordingTool) Execute(_ context.Context, use models.ToolUse, _ model
 // A failed Tool Result says why through Code, and ToolEnded carries the same
 // Code, so a subscriber does not read SafeError.
 func TestAFailedToolResultCarriesItsCode(t *testing.T) {
+	t.Parallel()
 	set, _ := ordersSet()
 	cases := []struct {
 		name   string
@@ -101,6 +102,7 @@ func (renamedFailing) Spec() models.ToolSpec {
 
 // A call that succeeded has no Code, and a Tool cannot give its result one.
 func TestAToolCannotSetTheCodeOfItsResult(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{callTool("c1", "claim"), finalScript("done")}}
 	agent := newSearchSession(t, model, WithTools(claimingCodeTool{}))
 	if _, err := agent.Prompt(context.Background(), models.UserMessage("go")); err != nil {
@@ -114,6 +116,7 @@ func TestAToolCannotSetTheCodeOfItsResult(t *testing.T) {
 
 // A malformed argument fails with tool_argument_failure.
 func TestAnInvalidArgumentCarriesItsCode(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{
 		{{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: "c1", ToolID: "claim", Arguments: []byte("{")}}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls}},
 		finalScript("done"),
@@ -130,6 +133,7 @@ func TestAnInvalidArgumentCarriesItsCode(t *testing.T) {
 // A Result stored before Code existed reads back with no Code, and a Result with
 // none writes no `code` field.
 func TestAToolResultWithoutACodeKeepsItsJSON(t *testing.T) {
+	t.Parallel()
 	var old models.ToolResult
 	if err := json.Unmarshal([]byte(`{"call_id":"c1","status":"failed","safe_error":"tool_resolution_failure: unknown tool \"x\"","executed":false}`), &old); err != nil {
 		t.Fatal(err)
@@ -158,6 +162,7 @@ func onlyCommittedResult(t *testing.T, agent *Session) models.ToolResult {
 
 // A Tool and a PreToolUse read which Session a call belongs to.
 func TestToolUseNamesItsSession(t *testing.T) {
+	t.Parallel()
 	var got models.ToolUse
 	model := &recordingModel{scripts: [][]models.ModelEvent{callTool("c1", "use"), finalScript("done")}}
 	agent := newSearchSession(t, model, WithTools(useRecordingTool{got: &got}))
@@ -180,6 +185,7 @@ func (b beforeRecorder) Before(_ context.Context, use models.ToolUse) (PreToolDe
 // A PreToolUse reads the Session of the call, so a person can be asked in the
 // right conversation.
 func TestPreToolUseSeesTheSessionOfTheCall(t *testing.T) {
+	t.Parallel()
 	var got models.ToolUse
 	var ran models.ToolUse
 	model := &recordingModel{scripts: [][]models.ModelEvent{callTool("c1", "use"), finalScript("done")}}

@@ -20,6 +20,7 @@ func (e transientError) Error() string   { return "provider: slow down" }
 func (e transientError) Retryable() bool { return e.transient }
 
 func TestModelFailureIsRetryableWhenTheModelSaysSo(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		err  error
@@ -51,6 +52,7 @@ func TestModelFailureIsRetryableWhenTheModelSaysSo(t *testing.T) {
 }
 
 func TestModelProtocolFailureFromTheModelKeepsItsCode(t *testing.T) {
+	t.Parallel()
 	broken := &models.RuntimeError{Code: models.CodeModelProtocolFailure, Operation: "ModelStream", Message: "unknown finish reason"}
 	session, err := NewSession(context.Background(), WithModel(failingModel{err: fmt.Errorf("model: %w", broken)}))
 	if err != nil {
@@ -73,6 +75,7 @@ func (m failingModel) Stream(context.Context, models.ModelRequest) (models.Model
 func (m failingModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 func TestModelErrorThatSaysOverflowEndsTheRunWithContextOverflow(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		err  error
@@ -108,6 +111,7 @@ const errorsFile = "errors.go"
 // errors.go, so the failures a caller can tell apart are in one place per
 // package.
 func TestErrorsAreDeclaredInOneFile(t *testing.T) {
+	t.Parallel()
 	root := moduleRoot(t)
 	found := 0
 	for _, pkg := range extensionPackages {

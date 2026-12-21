@@ -19,6 +19,7 @@ import (
 // not beside the settings, follows the Workspace's rule, and binds a third
 // folder when the person asks, which it works in at the next message.
 func TestLiveWorkspace(t *testing.T) {
+	t.Parallel()
 	if os.Getenv(liveEnv) == "" {
 		t.Skip("set " + liveEnv + "=1 to run against the real model")
 	}

@@ -20,6 +20,7 @@ import (
 // Record, with an epoch of its own, so the writer of a deleted Record cannot
 // write into its re-creation.
 func TestFromDocumentGivesTheRecordANewEpoch(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	old, err := store.CreateWriter(ctx, st, record.New(record.WithID("x")), "a", store.WithIdle())
@@ -73,6 +74,7 @@ func (s failingStore) Load(ctx context.Context, id string) (record.Loaded, error
 }
 
 func TestCreateWriterAndOpenWriterClassifyStoreErrors(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	mem := store.NewMemoryStore()
 	_, err := store.CreateWriter(ctx, failingStore{MemoryStore: mem, create: true}, record.New(record.WithID("x")), "a")
@@ -124,6 +126,7 @@ func (s *movingStore) Load(ctx context.Context, id string) (record.Loaded, error
 }
 
 func TestOpenWriterOfARecordThatMovedUnderItDoesNotEndARunTwice(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	mem := store.NewMemoryStore()
 	holder, err := store.CreateWriter(ctx, mem, record.New(record.WithID("x")), "a")
@@ -161,6 +164,7 @@ func TestOpenWriterOfARecordThatMovedUnderItDoesNotEndARunTwice(t *testing.T) {
 // A liveness row torn by a power cut (a renamed file with no content) is a
 // dead row, not an error.
 func TestFileStoreInstanceReadsATornRowAsNotAlive(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
 	st, err := store.NewFileStore(dir)
@@ -183,6 +187,7 @@ func TestFileStoreInstanceReadsATornRowAsNotAlive(t *testing.T) {
 // ID, so CheckID and the MemoryStore keep them, and 207 bytes of file name, so
 // the FileStore refuses them.
 func TestOnlyTheFileStoreRefusesAnIDWhoseFileNameIsTooLong(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	fileStore, err := store.NewFileStore(t.TempDir())
 	if err != nil {
@@ -209,6 +214,7 @@ func TestOnlyTheFileStoreRefusesAnIDWhoseFileNameIsTooLong(t *testing.T) {
 // A limit bounds how many Entries StoredEvents reads, and a page never reads
 // as the end of the log while Events remain after it.
 func TestStoredEventsHonorsItsLimit(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	created, err := store.CreateWriter(ctx, st, record.New(), "instance-a", store.WithIdle())

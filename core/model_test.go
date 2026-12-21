@@ -37,6 +37,7 @@ func runWithModel(t *testing.T, model models.Model, limits Limits) (RunResult, e
 // while no context of the call ended has failed: it is a retryable
 // model_failure, not the caller's deadline.
 func TestProviderTimeoutIsAModelFailure(t *testing.T) {
+	t.Parallel()
 	result, err := runWithModel(t, errModel{err: fmt.Errorf("call: %w", context.DeadlineExceeded)}, Limits{})
 	if !models.IsCode(err, models.CodeModelFailure) || !models.Retryable(err) {
 		t.Fatalf("err = %v, want a retryable model_failure", err)
@@ -49,6 +50,7 @@ func TestProviderTimeoutIsAModelFailure(t *testing.T) {
 // The ModelCallDeadline ends a call as deadline_exceeded, says which limit
 // did, and a negative value turns it off.
 func TestModelCallDeadlineNamesItsLimitAndNegativeDisablesIt(t *testing.T) {
+	t.Parallel()
 	result, err := runWithModel(t, errModel{}, Limits{ModelCallDeadline: 50 * time.Millisecond})
 	if !models.IsCode(err, models.CodeDeadlineExceeded) || result.Status != RunStatusDeadlineExceeded {
 		t.Fatalf("status %q, err %v", result.Status, err)

@@ -15,6 +15,7 @@ import (
 )
 
 func TestLoadRejectsFutureSchema(t *testing.T) {
+	t.Parallel()
 	_, err := record.FromDocument(record.Document{ID: "x", SchemaVersion: record.SchemaVersion + 1})
 	if !models.IsCode(err, models.CodeNotSupported) {
 		t.Fatalf("err = %v", err)
@@ -22,6 +23,7 @@ func TestLoadRejectsFutureSchema(t *testing.T) {
 }
 
 func TestLoadNormalizesAnOverfullDocument(t *testing.T) {
+	t.Parallel()
 	var events []core.Event
 	for i := 1; i <= record.DefaultEventLimit+2; i++ {
 		events = append(events, core.TurnStarted{Number: uint64(i), Turn: models.TurnNumber(i)})
@@ -44,6 +46,7 @@ func TestLoadNormalizesAnOverfullDocument(t *testing.T) {
 // a kind this version does not know, such as one a later version adds, is
 // dropped, not an error.
 func TestDocumentRoundTripsTypedEvents(t *testing.T) {
+	t.Parallel()
 	s := record.New()
 	if _, err := s.Write(context.Background(), []core.Event{core.RunStarted{Header: core.NewHeader("", "run-1", 0)}, core.TurnStarted{Header: journaltest.Header()}}); err != nil {
 		t.Fatal(err)
@@ -100,6 +103,7 @@ func sameRunIDs(t *testing.T, label string, got []models.Message, want ...models
 // rendered Messages, a reload, a Fork and a Document round trip; a Message
 // with none comes back with none.
 func TestRunIDSurvivesTheRecord(t *testing.T) {
+	t.Parallel()
 	for name, st := range segmentStores(t) {
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
@@ -170,6 +174,7 @@ func TestRunIDSurvivesTheRecord(t *testing.T) {
 
 // A Message written before RunID existed has none, and loads without error.
 func TestMessageWithoutRunIDLoadsEmpty(t *testing.T) {
+	t.Parallel()
 	var message models.Message
 	if err := json.Unmarshal([]byte(`{"id":"m1","role":"user","parts":[{"kind":"text","text":"old"}]}`), &message); err != nil {
 		t.Fatal(err)
@@ -185,6 +190,7 @@ func TestMessageWithoutRunIDLoadsEmpty(t *testing.T) {
 // The reply a crash cut off is rebuilt from its kept parts, with the Run
 // that wrote them.
 func TestCutOffReplyRebuiltFromPartsKeepsItsRun(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	writer, err := store.CreateWriter(ctx, st, record.New(record.WithID("run-cut")), "instance-a")

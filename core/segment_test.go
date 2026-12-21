@@ -10,6 +10,7 @@ import (
 )
 
 func TestSegmentClosedRoundTrips(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 10, 24, 10, 2, 0, 0, time.UTC)
 	segment := core.Segment{
 		Number: 2, From: at, To: at.Add(time.Hour),
@@ -39,6 +40,7 @@ func TestSegmentClosedRoundTrips(t *testing.T) {
 }
 
 func TestSegmentCloneSharesNothing(t *testing.T) {
+	t.Parallel()
 	segment := core.Segment{Messages: []models.Message{models.UserMessage("a")}, LoadedTools: []string{"x"}, ToolCalls: []core.ToolCallLine{{ToolID: "t"}}}
 	clone := segment.Clone()
 	clone.Messages[0].Parts[0].Text = "b"
@@ -51,6 +53,7 @@ func TestSegmentCloneSharesNothing(t *testing.T) {
 // A merged Segment names the Segments it stands for, round-trips with them,
 // and shares nothing with its clone.
 func TestMergedSegmentNamesWhatItStandsFor(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 10, 24, 10, 2, 0, 0, time.UTC)
 	merged := core.Segment{Number: 7, Merged: []core.MergedSegment{
 		{Number: 1, From: at, To: at.Add(time.Hour), Source: core.SegmentSource{FromNumber: 3, ToNumber: 40}},

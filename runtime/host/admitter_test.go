@@ -125,6 +125,7 @@ func runAs(ctx context.Context, runner *host.Runner, prompt string) chan error {
 // MaxActiveRuns: the Run past the number is refused as capacity, not run and
 // retryable, and a run_rejected says at_capacity.
 func TestLimitsIsTheDefaultAdmitter(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name     string
 		admitter host.Admitter
@@ -181,6 +182,7 @@ func TestLimitsIsTheDefaultAdmitter(t *testing.T) {
 }
 
 func TestLimitsAdmitComparesTheLoad(t *testing.T) {
+	t.Parallel()
 	limits := host.Limits{MaxActiveRuns: 2}
 	if _, err := limits.Admit(context.Background(), host.Admission{}, host.Load{ActiveRuns: 1}); err != nil {
 		t.Fatalf("one Run in flight under a limit of 2 = %v", err)
@@ -196,6 +198,7 @@ func TestLimitsAdmitComparesTheLoad(t *testing.T) {
 // A service's own Admitter reads who asks from the ctx, keeps its own count
 // per tenant, and gets it back through release.
 func TestAdmitterHonoursWhoAsksAndTheCountComesBackOnRelease(t *testing.T) {
+	t.Parallel()
 	admitter := newTenantAdmitter(map[string]int{"a": 1, "b": 2})
 	runner, model, block := blockedRunner(t, admitter, host.Bounds{})
 
@@ -248,6 +251,7 @@ func TestAdmitterHonoursWhoAsksAndTheCountComesBackOnRelease(t *testing.T) {
 
 // release runs exactly once when the Run ends, however it ends.
 func TestAdmitterReleaseRunsOnceWhenTheRunEnds(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	cases := []struct {
 		name string
@@ -315,6 +319,7 @@ func TestAdmitterReleaseRunsOnceWhenTheRunEnds(t *testing.T) {
 
 // A Run the Admitter refuses holds nothing, so there is nothing to release.
 func TestAdmitterRefusalIsNotReleased(t *testing.T) {
+	t.Parallel()
 	admitter := &countingAdmitter{refuse: errors.New("no room for you")}
 	runner, _, _ := blockedRunner(t, admitter, host.Bounds{})
 	_, err := runner.Run(context.Background(), host.RunRequest{Prompt: "go"})
@@ -332,6 +337,7 @@ func TestAdmitterRefusalIsNotReleased(t *testing.T) {
 // The drain and the memory bound guard the Instance, not a policy: they run
 // before the Admitter, which is never asked about a Run they refuse.
 func TestMemoryBoundAndDrainRunBeforeTheAdmitter(t *testing.T) {
+	t.Parallel()
 	t.Run("the memory bound refuses first", func(t *testing.T) {
 		admitter := &countingAdmitter{}
 		runner, model, block := blockedRunner(t, admitter, host.Bounds{MaxActiveSessions: 1})
@@ -389,6 +395,7 @@ func TestMemoryBoundAndDrainRunBeforeTheAdmitter(t *testing.T) {
 
 // An Admitter that panics refuses the Run; the Runner goes on.
 func TestAdmitterThatPanicsRefusesTheRun(t *testing.T) {
+	t.Parallel()
 	var explode atomic.Bool
 	explode.Store(true)
 	admitter := admitFunc(func(context.Context, host.Admission, host.Load) (func(), error) {

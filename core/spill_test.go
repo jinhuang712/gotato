@@ -44,6 +44,7 @@ func (c cancelAfterTool) After(_ context.Context, result models.ToolResult) (mod
 // result is committed: the spill is written under the final context, as the
 // commit of a result is.
 func TestCanceledRunStillCommitsALargeToolResult(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	session, err := NewSession(context.Background(), WithModel(echoToolModel("call-1")),
@@ -85,6 +86,7 @@ func (j *queueingJournal) Write(ctx context.Context, events []Event) ([]Event, e
 // The Seq of a spilled result is the number of its own Entry, even when the
 // Journal returns Events it had queued before it.
 func TestSpilledSeqPointsAtTheSpilledEvent(t *testing.T) {
+	t.Parallel()
 	journal := &queueingJournal{}
 	session, err := NewSession(context.Background(), WithModel(echoToolModel("call-1")), WithTools(bigTool{size: testPage * 2}), WithTranscript(journal), WithReadBack(testReadBack{testPage}))
 	if err != nil {

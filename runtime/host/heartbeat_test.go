@@ -41,6 +41,7 @@ func (d *deadStore) die(ctx context.Context, instance string) error {
 // restarted process has the same label but its own name, so it writes under a
 // new row and is not refused.
 func TestReusedInstanceLabelAfterExpiredRowWritesFine(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	shared := memStore()
 	store := &deadStore{parts: partsOf(shared)}
@@ -73,6 +74,7 @@ func TestReusedInstanceLabelAfterExpiredRowWritesFine(t *testing.T) {
 // goes through the holder check like any other Instance, so it waits for the
 // live writer and is then refused as busy.
 func TestReusedInstanceLabelWhileOldRunIsGoingIsBusy(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := memStore()
 	held := &gateModel{gate: make(chan struct{}), started: make(chan struct{})}
@@ -109,6 +111,7 @@ func TestReusedInstanceLabelWhileOldRunIsGoingIsBusy(t *testing.T) {
 // The old process's late Close removes its own row only, not the row of the
 // process that reuses its label.
 func TestLateCloseOfReusedInstanceLabelKeepsTheNewRow(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := memStore()
 	old := instanceRunner(t, store, "pod-0", testkit.EchoModel{}, steadyLiveness)
@@ -134,6 +137,7 @@ func TestLateCloseOfReusedInstanceLabelKeepsTheNewRow(t *testing.T) {
 // Instance's row, and the row never comes back. The Instance must take a new
 // name and write again once the store answers, not fail every Run for good.
 func TestInstanceRecoversWhenTheStoreReturnsAfterTheTTL(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := &faultStore{parts: partsOf(memStore())}
 	liveness := host.Heartbeat{TTL: 300 * time.Millisecond, Wait: time.Second}

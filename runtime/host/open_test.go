@@ -25,6 +25,7 @@ import (
 // A Run on a Session that is active already adds no activation, so the limit
 // does not touch it.
 func TestActivationLimitRefusesANewSessionBeforeItRuns(t *testing.T) {
+	t.Parallel()
 	store := memStore()
 	model := &gatedEcho{gate: make(chan struct{}), started: make(chan string, 8)}
 	runner, err := host.New(host.Config{
@@ -204,6 +205,7 @@ func busySessionOf(t *testing.T, ctx context.Context, st store.Store, sessions [
 // TestActivationLimitIsOffByDefault: without a limit, no number of Sessions is
 // refused as overloaded.
 func TestActivationLimitIsOffByDefault(t *testing.T) {
+	t.Parallel()
 	runner, _ := newRunner(t, profile.AgentProfile{Name: "echo", Model: testkit.NewFakeModel(testkit.Text("ok"))})
 	for range 5 {
 		if _, err := runner.Run(context.Background(), host.RunRequest{Prompt: "hi"}); err != nil {
@@ -214,6 +216,7 @@ func TestActivationLimitIsOffByDefault(t *testing.T) {
 
 // A negative limit is a mistake, not "off".
 func TestActivationLimitMustNotBeNegative(t *testing.T) {
+	t.Parallel()
 	_, err := host.New(host.Config{
 		Store:    memStore(),
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
@@ -243,6 +246,7 @@ func (s *gatedCreate) Create(ctx context.Context, id string, entries []record.En
 // the first one is still writing its Session: the Runs have no ID yet, but
 // each is a Session of its own.
 func TestActivationLimitHoldsForABurstOfCreatingRuns(t *testing.T) {
+	t.Parallel()
 	store := &gatedCreate{parts: partsOf(memStore()), gate: make(chan struct{})}
 	runner, err := host.New(host.Config{
 		Store:    asStore(store),
@@ -286,6 +290,7 @@ func TestActivationLimitHoldsForABurstOfCreatingRuns(t *testing.T) {
 // Runner.Sessions pages through the Sessions, and is not_supported over
 // Records that do not list.
 func TestRunnerSessionsPagesAndNeedsALister(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	runner, _ := newRunner(t)
 	for range 3 {

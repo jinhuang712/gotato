@@ -30,6 +30,7 @@ func (r *rig) fork(id, text string) contract.SessionInfo {
 // stays as it is and can be deleted. Its model is told, once, that what the
 // tools changed after that point stays changed.
 func TestAForkIsAConversationOfItsOwn(t *testing.T) {
+	t.Parallel()
 	call := models.ToolCall{ID: "c1", ToolID: "touch", Arguments: []byte(`{}`)}
 	model := testkit.NewFakeModel(testkit.Text("one"), testkit.ToolCalls(call), testkit.Text("two"))
 	r := newRig(t, model, func(cfg *testConfig) {
@@ -75,6 +76,7 @@ func TestAForkIsAConversationOfItsOwn(t *testing.T) {
 // the replies above, whatever wrote the message the fork was made at and the
 // part the Session had left behind.
 func TestAForkTellsTheModelWhoWroteTheRepliesAbove(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(testkit.Text("ok"))
 	r := newRig(t, model, nil)
 	s := r.create(t.TempDir())
@@ -99,6 +101,7 @@ func TestAForkTellsTheModelWhoWroteTheRepliesAbove(t *testing.T) {
 // A fork from before the first message starts an empty conversation, which is
 // named after what is sent in it, unless the person had named the first.
 func TestAForkBeforeTheFirstMessageIsNamedAfterItsOwn(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(testkit.Text("ok"))
 	r := newRig(t, model, nil)
 	s := r.create(t.TempDir())
@@ -120,6 +123,7 @@ func TestAForkBeforeTheFirstMessageIsNamedAfterItsOwn(t *testing.T) {
 // A conversation is forked from before a message while its Run goes, and the
 // Run goes on. Only a fork of the whole waits for its end.
 func TestAForkWhileARunGoes(t *testing.T) {
+	t.Parallel()
 	model, release := blocked(testkit.Text("ok"))
 	defer release()
 	r := newRig(t, model, nil)
@@ -149,6 +153,7 @@ func TestAForkWhileARunGoes(t *testing.T) {
 // a person-authored title; tools run after that entry still trigger the rewound
 // notice and invalid options are refused.
 func TestAForkAtMidRunWithWorkspaceAndTitle(t *testing.T) {
+	t.Parallel()
 	c1 := models.ToolCall{ID: "c1", ToolID: "touch", Arguments: []byte(`{}`)}
 	c2 := models.ToolCall{ID: "c2", ToolID: "touch", Arguments: []byte(`{}`)}
 	model := testkit.NewFakeModel(

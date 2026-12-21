@@ -28,6 +28,7 @@ func calling(n string, input, output uint64) testkit.Script {
 // goes on: the Segment holds what came before, the latest Turn stays with its
 // tool call and result, and another instance builds the same request.
 func TestARunPastTheCeilingIsCompactedBetweenTurnsAndGoesOn(t *testing.T) {
+	t.Parallel()
 	l := newLive(t, compaction.Compactor{CeilingTokens: 5000})
 	l.must(testkit.NewFakeModel(answering("earlier answer")), "an earlier question")
 	model := &stepModel{steps: []any{calling("1", 400, 10), calling("2", 9000, 1000), answering("all done")}}
@@ -76,6 +77,7 @@ func TestARunPastTheCeilingIsCompactedBetweenTurnsAndGoesOn(t *testing.T) {
 // The provider refuses a request as too long: the Session is compacted and the
 // call is sent again, once. The Segments before keep their bytes.
 func TestARequestRefusedAsTooLongIsCompactedAndSentAgainOnce(t *testing.T) {
+	t.Parallel()
 	l := newLive(t, compaction.Compactor{})
 	for _, prompt := range []string{"one", "two", "three"} {
 		l.must(testkit.NewFakeModel(answering("reply to "+prompt)), prompt)
@@ -121,6 +123,7 @@ func TestARequestRefusedAsTooLongIsCompactedAndSentAgainOnce(t *testing.T) {
 // A second refusal in the same Turn ends the Run with context_overflow, after
 // one compaction and one retry.
 func TestASecondRefusalEndsTheRunWithContextOverflow(t *testing.T) {
+	t.Parallel()
 	l := newLive(t, compaction.Compactor{})
 	for _, prompt := range []string{"one", "two", "three"} {
 		l.must(testkit.NewFakeModel(answering("reply to "+prompt)), prompt)
@@ -138,6 +141,7 @@ func TestASecondRefusalEndsTheRunWithContextOverflow(t *testing.T) {
 // A Turn compacts at most once: a refusal after the Turn compacted past the
 // ceiling is not compacted again.
 func TestATurnThatCompactedPastTheCeilingIsNotCompactedAgainOnAnOverflow(t *testing.T) {
+	t.Parallel()
 	l := newLive(t, compaction.Compactor{CeilingTokens: 5000})
 	l.must(testkit.NewFakeModel(answering("earlier answer")), "an earlier question")
 	model := &stepModel{steps: []any{calling("1", 9000, 1000), refusal{}, answering("never")}}
@@ -154,6 +158,7 @@ func TestATurnThatCompactedPastTheCeilingIsNotCompactedAgainOnAnOverflow(t *test
 // limit_exceeded and no further call is made. One prompt too large for the
 // ceiling is the cause here: a large tool result is spilled, so it is not.
 func TestARunStillPastTheCeilingAfterItsCompactionEndsWithLimitExceeded(t *testing.T) {
+	t.Parallel()
 	l := newLive(t, compaction.Compactor{CeilingTokens: 5000})
 	l.must(testkit.NewFakeModel(answering("earlier answer")), "an earlier question")
 	model := &stepModel{steps: []any{calling("1", 400, 10), answering("never")}}
@@ -172,6 +177,7 @@ func TestARunStillPastTheCeilingAfterItsCompactionEndsWithLimitExceeded(t *testi
 // With no window and no ceiling, past-the-ceiling compaction is off; a window
 // gives the default ceiling; a negative ceiling turns it off.
 func TestTheCeilingComesFromTheWindowUnlessSet(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		policy compaction.CompactPolicy
@@ -193,6 +199,7 @@ func TestTheCeilingComesFromTheWindowUnlessSet(t *testing.T) {
 // After a compaction the usage of the old replies no longer counts: the kept
 // Messages carry none, so the size is estimated afresh.
 func TestACompactionClearsTheUsageOfTheMessagesItKeeps(t *testing.T) {
+	t.Parallel()
 	l := newLive(t, compaction.Compactor{})
 	for _, prompt := range []string{"one", "two", "three"} {
 		l.must(testkit.NewFakeModel(answering("reply to "+prompt)), prompt)
@@ -208,6 +215,7 @@ func TestACompactionClearsTheUsageOfTheMessagesItKeeps(t *testing.T) {
 }
 
 func TestReloadedTokenRateSizesTheContextBeforeAndAfterCompaction(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	compactCountedStretch(t, f)
 	f.user("next-run", "next", 503)
@@ -250,6 +258,7 @@ func TestReloadedTokenRateSizesTheContextBeforeAndAfterCompaction(t *testing.T) 
 // Without a Run in flight the Record is below the ceiling by its size, and
 // PendingFor says so by the same count the Loop uses.
 func TestPendingFollowsTheReportedUsage(t *testing.T) {
+	t.Parallel()
 	l := newLive(t, compaction.Compactor{CeilingTokens: 5000})
 	l.must(testkit.NewFakeModel(answering("short")), "hi")
 	if _, due := l.auto.PendingFor(models.ModelRequest{}); due {
@@ -266,6 +275,7 @@ func TestPendingFollowsTheReportedUsage(t *testing.T) {
 // The instruction and the tools count toward the size before a model call, so
 // a request whose Messages fit the ceiling can still be past it.
 func TestPendingForCountsTheInstructionAndTheTools(t *testing.T) {
+	t.Parallel()
 	l := newLive(t, compaction.Compactor{CeilingTokens: 500})
 	l.must(testkit.NewFakeModel(testkit.Text("short")), "hi")
 	if _, due := l.auto.PendingFor(models.ModelRequest{}); due {
@@ -280,6 +290,7 @@ func TestPendingForCountsTheInstructionAndTheTools(t *testing.T) {
 // The automatic compaction at the start of a Run closes a Segment, and the
 // Run's request holds it.
 func TestAutoCompactClosesASegmentAtRunStart(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	big := strings.Repeat("log line ", 400)
 	for i := range 10 {
@@ -344,6 +355,7 @@ func (limitedRefusal) ContextOverflow() bool { return true }
 func (r limitedRefusal) ContextLimit() int   { return r.limit }
 
 func TestTurnOneMergesSegmentsAtTheReloadedTokenRate(t *testing.T) {
+	t.Parallel()
 	f := segmentsFixture(t, 1, nil)
 	compactCountedStretch(t, f)
 	f.user("next-run", "next", 503)
@@ -405,6 +417,7 @@ func segmented(t *testing.T, n int, policy func(segments int) compaction.Compact
 // call, with no Segment to close, and the first request opens with the merged
 // Segment. A Run under the budget merges nothing.
 func TestSegmentsPastTheirBudgetAreMergedBeforeARunsFirstCall(t *testing.T) {
+	t.Parallel()
 	l := segmented(t, 4, func(tokens int) compaction.Compactor {
 		return compaction.Compactor{SegmentBudgetTokens: tokens - 100}
 	})
@@ -435,6 +448,7 @@ func TestSegmentsPastTheirBudgetAreMergedBeforeARunsFirstCall(t *testing.T) {
 // A merge that fails at the start of a Run is not a step the Run needs: the Run
 // goes on with the Segments as they were, and the next Run tries again.
 func TestAFailedMergeAtTheStartOfARunLetsTheRunGoOn(t *testing.T) {
+	t.Parallel()
 	broken := compaction.ModelRecap{Model: errModel{errors.New("gateway down")}}
 	l := segmented(t, 4, func(tokens int) compaction.Compactor {
 		return compaction.Compactor{SegmentBudgetTokens: tokens - 100, Recap: broken}
@@ -465,6 +479,7 @@ func TestAFailedMergeAtTheStartOfARunLetsTheRunGoOn(t *testing.T) {
 // A Run past the ceiling closes a Segment and, the Segments being past their
 // budget, merges the oldest, in the same Turn, and goes on.
 func TestARunPastTheCeilingMergesTheOldestSegmentsToo(t *testing.T) {
+	t.Parallel()
 	l := segmented(t, 3, func(tokens int) compaction.Compactor {
 		// Synthetic 400 -> 9000 usage jump implies the 4x max token rate (~5220 tokens post-compaction).
 		return compaction.Compactor{CeilingTokens: 6000, SegmentBudgetTokens: tokens + 30}
@@ -505,6 +520,7 @@ func overflowFixture(t *testing.T, recap compaction.RecapWriter) *live {
 // Segments past their budget merge in that same Turn, and the call is sent
 // again, once, from a request that opens with the merged Segment.
 func TestARefusalMergesTheOldestSegmentsAndSendsTheCallAgain(t *testing.T) {
+	t.Parallel()
 	l := overflowFixture(t, nil)
 	model := &stepModel{steps: []any{refusal{}, answering("fits now")}}
 	result, err := l.run(model, "six", "ok")
@@ -529,6 +545,7 @@ func TestARefusalMergesTheOldestSegmentsAndSendsTheCallAgain(t *testing.T) {
 // refusal that names none, or a bigger limit, leaves them, so the refusal
 // stands.
 func TestTheLimitARefusalNamesSizesTheMerge(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name       string
 		refusal    error
@@ -560,6 +577,7 @@ func TestTheLimitARefusalNamesSizesTheMerge(t *testing.T) {
 // Run ends with context_overflow, so a caller is told rather than left with a
 // merge that kept nothing of the far past.
 func TestAFailedMergeRecapOnAnOverflowEndsTheRunWithContextOverflow(t *testing.T) {
+	t.Parallel()
 	l := overflowFixture(t, compaction.ModelRecap{Model: errModel{errors.New("gateway down")}})
 	model := &stepModel{steps: []any{refusal{}, answering("never")}}
 	result, err := l.run(model, "six", "ok")
@@ -582,6 +600,7 @@ func TestAFailedMergeRecapOnAnOverflowEndsTheRunWithContextOverflow(t *testing.T
 // With nothing to close, an overflow still merges the Segments that are past
 // the limit.
 func TestAnOverflowWithNothingToCloseStillMergesTheSegments(t *testing.T) {
+	t.Parallel()
 	l := segmented(t, 3, func(int) compaction.Compactor { return compaction.Compactor{} })
 	model := &stepModel{steps: []any{limitedRefusal{limit: 600}, answering("fits now")}}
 	result, err := l.run(model, "four", "ok")
@@ -596,6 +615,7 @@ func TestAnOverflowWithNothingToCloseStillMergesTheSegments(t *testing.T) {
 // A Turn compacts at most once: a Turn that merged at its start is not
 // compacted again by an overflow after it.
 func TestATurnThatMergedIsNotCompactedAgainOnAnOverflow(t *testing.T) {
+	t.Parallel()
 	l := segmented(t, 4, func(tokens int) compaction.Compactor {
 		return compaction.Compactor{SegmentBudgetTokens: tokens - 100}
 	})
@@ -613,6 +633,7 @@ func TestATurnThatMergedIsNotCompactedAgainOnAnOverflow(t *testing.T) {
 // budget) starts no compaction, so it does not use the Turn's: an overflow
 // after it still compacts and the call is sent again.
 func TestAnOverflowAfterANoOpMergeStillCompacts(t *testing.T) {
+	t.Parallel()
 	l := segmented(t, 1, func(tokens int) compaction.Compactor {
 		return compaction.Compactor{SegmentBudgetTokens: tokens - 100}
 	})
@@ -675,6 +696,7 @@ func reasoningParts(messages []models.Message) int {
 // DropReasoning, as for DeepSeek, which needs every reasoning artifact back,
 // it stays.
 func TestCompactLeavesTheReasoningOutOfTheKeptMessagesWhenAsked(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, drop := range []bool{false, true} {
 		st := store.NewMemoryStore()
@@ -716,6 +738,7 @@ func TestCompactLeavesTheReasoningOutOfTheKeptMessagesWhenAsked(t *testing.T) {
 }
 
 func TestAutoCompactLeavesTheReasoningOutWhenItsPolicySays(t *testing.T) {
+	t.Parallel()
 	s := reasoningSession(t)
 	auto := compaction.AutoCompact(s, compaction.Compactor{CeilingTokens: 1, DropReasoning: true})
 	// A ceiling of one token is never met again, so the Run would end; the
@@ -736,6 +759,7 @@ func TestAutoCompactLeavesTheReasoningOutWhenItsPolicySays(t *testing.T) {
 // Transcript. A compaction before the next model call keeps the whole Turn the
 // model continues: its reply, its tool results, and what followed them.
 func TestACompactionMidRunKeepsTheToolResultsBeforeANoticeOrASteer(t *testing.T) {
+	t.Parallel()
 	for _, interjection := range []string{"none", "notice", "steer"} {
 		t.Run(interjection, func(t *testing.T) {
 			l := newLive(t, compaction.Compactor{CeilingTokens: 5000})
@@ -794,6 +818,7 @@ func TestACompactionMidRunKeepsTheToolResultsBeforeANoticeOrASteer(t *testing.T)
 // No Segment can close on this Turn. The provider's refusal is expressed in
 // provider tokens while the merge compares estimates at four bytes a token.
 func TestOverflowMergeWithNothingToCloseUsesSavedRate(t *testing.T) {
+	t.Parallel()
 	f := segmentsFixture(t, 2, nil)
 	compactCountedStretch(t, f)
 	_, total := sizes(f.rec.Segments())

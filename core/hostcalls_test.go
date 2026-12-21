@@ -40,6 +40,7 @@ var hostCallPackages = map[string]string{"core": ".", "models": "../models"}
 // field of hostFuncFields, is inside a function literal given to callHost,
 // guard or transcriptCall, or in a function that defers recoverPanic, or is in hostCallAllowed.
 func TestEveryHostCallIsGuarded(t *testing.T) {
+	t.Parallel()
 	used := map[string]bool{}
 	for pkg, dir := range hostCallPackages {
 		checkHostCalls(t, pkg, dir, used)

@@ -6,6 +6,7 @@ import (
 )
 
 func TestParseCronAndNextAfter(t *testing.T) {
+	t.Parallel()
 	base := time.Date(2026, 6, 15, 8, 30, 45, 0, time.UTC) // Monday
 	cases := []struct {
 		expr string
@@ -39,6 +40,7 @@ func TestParseCronAndNextAfter(t *testing.T) {
 }
 
 func TestParseCronErrors(t *testing.T) {
+	t.Parallel()
 	bad := []string{
 		"",
 		"* * * *",
@@ -67,6 +69,7 @@ func TestParseCronErrors(t *testing.T) {
 }
 
 func TestCronNextAfterDSTFallBack(t *testing.T) {
+	t.Parallel()
 	loc, err := time.LoadLocation("America/New_York")
 	if err != nil {
 		t.Fatalf("LoadLocation: %v", err)

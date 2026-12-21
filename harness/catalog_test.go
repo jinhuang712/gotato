@@ -28,6 +28,7 @@ func (r *rig) catalogOf() contract.Catalog {
 // models offered with their rates from the catalog of providers; the
 // models file names the default, and one that does not parse is a problem.
 func TestTheCatalogComesFromTheProvidersAndTheFiles(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) { cfg.GlobalDir = dir })
 	c := r.catalogOf()
@@ -56,6 +57,7 @@ func TestTheCatalogComesFromTheProvidersAndTheFiles(t *testing.T) {
 // RouteRefreshCatalog fetches the catalog again, keeps it in the data
 // directory, and the catalog lists what it fetched.
 func TestRefreshReplacesTheCatalog(t *testing.T) {
+	t.Parallel()
 	source := `{"anthropic": {"name": "Anthropic", "env": ["ANTHROPIC_API_KEY"], "npm": "@ai-sdk/anthropic",
 	  "models": {"claude-new": {"name": "Claude New", "tool_call": true, "limit": {"context": 5000, "output": 100}}}}}`
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(source)) }))
@@ -76,6 +78,7 @@ func TestRefreshReplacesTheCatalog(t *testing.T) {
 // A Session stored before model IDs named providers lists under its whole
 // ID, and its next Run uses the model of the provider connected.
 func TestAnOldModelIDResolves(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
 	old, err := r.h.ensureProfile("claude-opus-5-5", "low")
 	if err != nil {
@@ -103,6 +106,7 @@ func TestAnOldModelIDResolves(t *testing.T) {
 // Session's, from the next Run on, and a negative one turns it off; a model the
 // file states none for keeps its own.
 func TestThePersonStatesAModelsSoftCeiling(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("1"), testkit.Text("2"), testkit.Text("3")), func(cfg *testConfig) { cfg.GlobalDir = dir })
 	s := r.create(t.TempDir())
@@ -132,6 +136,7 @@ func TestThePersonStatesAModelsSoftCeiling(t *testing.T) {
 // A Prompt may name only an effort its model takes; with none named, the
 // Session's effort is changed to one the model takes.
 func TestAnEffortIsTheModelsOwn(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	writeFile(t, dir, contract.ModelsFile, `{"providers": {"gw": {"wire": "openai-chat-completions", "endpoint": "https://gw.test/v1/chat/completions",
 	  "key": "GW_KEY", "models": {"plain": {"window": 1000}}}}}`)

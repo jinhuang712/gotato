@@ -62,6 +62,7 @@ func conversation(t *testing.T) *record.Record {
 // A compaction whose write fails is dropped: an Event says so, the error
 // reaches an on-demand caller, and the Record, ToolSets included, is as it was.
 func TestACompactionWhoseWriteFailsIsDropped(t *testing.T) {
+	t.Parallel()
 	rec := conversation(t)
 	_, err := compaction.Compact(context.Background(), faultyStore{SegmentStore: rec, closeFails: true}, compaction.Compactor{}, compaction.CompactConfig{KeepMessages: 2})
 	if !models.IsCode(err, models.CodeStoreFailure) {
@@ -116,6 +117,7 @@ func assertFailedRecapUsage(t *testing.T, events []core.Event, why core.Compacti
 
 // TestCompactionFailureKeepsRecapUsage covers failures after the writer reports usage.
 func TestCompactionFailureKeepsRecapUsage(t *testing.T) {
+	t.Parallel()
 	usage := models.Usage{InputTokens: 50, OutputTokens: 10, TotalTokens: 60, CacheReadTokens: 25}
 	brokenBuilder := buildFunc(func([]models.Message, compaction.SegmentInfo) (core.Segment, error) {
 		return core.Segment{}, fmt.Errorf("cannot build segment")
@@ -170,6 +172,7 @@ func runOnce(t *testing.T, rec *record.Record, auto *compaction.AutoCompactor) (
 // estimate. The compaction is dropped and the Run goes on with the Context it
 // had.
 func TestARunGoesOnWhenItsCompactionIsDroppedAndTheEstimateFits(t *testing.T) {
+	t.Parallel()
 	rec := conversation(t)
 	reported := models.AssistantMessage("a3")
 	reported.ID = "ma3"
@@ -205,6 +208,7 @@ func TestARunGoesOnWhenItsCompactionIsDroppedAndTheEstimateFits(t *testing.T) {
 // Still past the ceiling after the dropped compaction, the Run ends, and says
 // the compaction failed.
 func TestARunEndsWhenItsCompactionIsDroppedAndTheContextIsStillPastTheCeiling(t *testing.T) {
+	t.Parallel()
 	rec := conversation(t)
 	auto := compaction.AutoCompact(faultyStore{SegmentStore: rec, closeFails: true}, compaction.Compactor{CeilingTokens: 1})
 	result, model, err := runOnce(t, rec, auto)
@@ -240,6 +244,7 @@ func reportingCall() testkit.Script {
 // Mid-Run, a compaction whose write fails is dropped and the Run goes on with
 // the Context it had, when the estimate of that Context fits the ceiling.
 func TestARunGoesOnWhenItsMidRunCompactionIsDropped(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(reportingCall(), testkit.Text("all done"))
 	result, rec, err := midRun(t, func(r *record.Record) *compaction.AutoCompactor {
 		return compaction.AutoCompact(faultyStore{SegmentStore: r, closeFails: true}, compaction.Compactor{CeilingTokens: 500})
@@ -284,6 +289,7 @@ func threeSegments(t *testing.T) *record.Record {
 // as they were, an Event says why, and the Segment a compaction closed before
 // it stays closed.
 func TestAMergeWhoseWriteFailsLeavesTheSegmentsUnmerged(t *testing.T) {
+	t.Parallel()
 	rec := threeSegments(t)
 	before := len(rec.Events())
 	result, err := compaction.MergeOldest(context.Background(), faultyStore{SegmentStore: rec, mergeFails: true}, compaction.Compactor{}, 1, compaction.MergeAsk{})
@@ -331,6 +337,7 @@ func (s stopper) WriteRecap(ctx context.Context, _ compaction.RecapRequest) (mod
 // A Run stopped during its mid-Run compaction ends canceled, and no Segment
 // is left.
 func TestARunStoppedDuringItsMidRunCompactionEndsCanceled(t *testing.T) {
+	t.Parallel()
 	rec := conversation(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -353,6 +360,7 @@ func TestARunStoppedDuringItsMidRunCompactionEndsCanceled(t *testing.T) {
 // Run's first Turn it starts at the Run's first Message, the prompt. With no
 // Run to go by, it is the last Message that is not a tool result.
 func TestLastTurnStartIsTheRunsLastReply(t *testing.T) {
+	t.Parallel()
 	user := func(run models.RunID) models.Message {
 		m := models.UserMessage("u")
 		m.RunID = run
@@ -396,6 +404,7 @@ func TestLastTurnStartIsTheRunsLastReply(t *testing.T) {
 // and compaction_ended, or compaction_failed when the Run is stopped during it,
 // which leaves the Messages as they were.
 func TestCompactWritesItsEventsToTheStoredRecord(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	writer, err := store.CreateWriter(ctx, st, record.New(record.WithID("cmp-1")), "instance-a")

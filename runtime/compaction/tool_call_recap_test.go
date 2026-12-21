@@ -26,6 +26,7 @@ func recapRun(f *fixture) {
 // With a Recap a Segment writes a line only for a call with a tool call recap,
 // by its tool call recap, and counts the others by the ref of their group.
 func TestASegmentWithARecapKeepsTheToolCallRecaps(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	recapRun(f)
 	mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
@@ -59,6 +60,7 @@ func TestASegmentWithARecapKeepsTheToolCallRecaps(t *testing.T) {
 // the arguments, which no longer hold it. One that is not text stays an
 // argument.
 func TestASegmentWithNoRecapWritesTheToolCallRecapBeforeTheArguments(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	recapRun(f)
 	mustCompact(t, f.rec, compaction.Compactor{}, compaction.CompactConfig{})
@@ -83,6 +85,7 @@ var longRecap = "## What happened\n- " + strings.Repeat("the gateway gave up ear
 // call recap, whole, before the user's older words: what each call was for
 // stays when the Recap fills the Segment.
 func TestASegmentOutOfRoomKeepsTheToolCallRecaps(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	recapRun(f)
 	segment, err := compaction.CodeSegments{}.Build(f.rec.Messages(), compaction.SegmentInfo{Number: 1, Recap: longRecap, BudgetTokens: 100})
@@ -103,6 +106,7 @@ func TestASegmentOutOfRoomKeepsTheToolCallRecaps(t *testing.T) {
 // A Segment out of room with no tool call recap to keep names its older
 // replies and groups of calls on one "left out" line.
 func TestASegmentOutOfRoomNamesWhatItLeftOutOnOneLine(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	f.user("r1", "Why does the gateway give up so soon?", 1)
 	f.calls("r1", "", 2, nil, `c1 read {"path":"gateway/retry.go"}`)
@@ -122,6 +126,7 @@ func TestASegmentOutOfRoomNamesWhatItLeftOutOnOneLine(t *testing.T) {
 // A merge keeps the groups of calls that show a tool call recap first, within
 // its quarter of the budget, and the user's words in the room they leave.
 func TestAMergeKeepsTheToolCallRecapsFirst(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	recapRun(f)
 	mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
@@ -145,6 +150,7 @@ func TestAMergeKeepsTheToolCallRecapsFirst(t *testing.T) {
 // A group of calls that a full Segment kept for its tool call recap, among
 // the user's older words, outlasts the merge of that Segment.
 func TestAMergeKeepsTheToolCallRecapsOfAFullSegment(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	f.user("r1", "Why does the gateway give up so soon?", 1)
 	f.calls("r1", "", 2, nil, `c1 bash {"command":"grep -n retry gateway.yaml","tool_call_recap":"find where the gateway retries"}`)

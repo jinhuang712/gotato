@@ -11,6 +11,7 @@ import (
 )
 
 func TestHistoryBudgetAdvice(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, footer      string
 		soft, fixed, want int
@@ -56,6 +57,7 @@ func TestHistoryBudgetAdvice(t *testing.T) {
 }
 
 func TestAutoCompactionAppliesAdviceToOneCloseAndMerge(t *testing.T) {
+	t.Parallel()
 	f := segmentsFixture(t, 5, nil)
 	compactCountedStretch(t, f)
 	f.user("next", "keep this", 504)
@@ -99,6 +101,7 @@ func TestAutoCompactionAppliesAdviceToOneCloseAndMerge(t *testing.T) {
 }
 
 func TestOnlyOneFinalModelLineCanSetTheBudget(t *testing.T) {
+	t.Parallel()
 	const recap = "## What happened\n- audit\n## Decisions\n- keep the seal"
 	const footer = "\nhistory_tokens=5000"
 	for _, tc := range []struct {
@@ -131,6 +134,7 @@ func TestOnlyOneFinalModelLineCanSetTheBudget(t *testing.T) {
 // A host can hand off the writer's reply to a later compaction. A writer
 // that was never asked for advice must not grant it to that later close.
 func TestUnsolicitedBudgetDoesNotTravelWithARecap(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(testkit.Text(goodRecap + "\nhistory_tokens=5000"))
 	reply, err := (compaction.ModelRecap{Model: model}).WriteRecap(t.Context(), recapRequest())
 	if err != nil || models.TextOf(reply) != strings.TrimSpace(goodRecap) || len(reply.Parts[0].Metadata) != 0 {
@@ -139,6 +143,7 @@ func TestUnsolicitedBudgetDoesNotTravelWithARecap(t *testing.T) {
 }
 
 func TestBudgetMentionAtTheStartOfABulletStaysInTheRecap(t *testing.T) {
+	t.Parallel()
 	const recap = "## What happened\n- history_tokens=4000 was the old config value"
 	f := newFixture(t)
 	threeRuns(f)

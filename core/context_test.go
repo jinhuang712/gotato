@@ -11,6 +11,7 @@ import (
 )
 
 func TestContextBuilderShapesModelViewAndEmitsEvent(t *testing.T) {
+	t.Parallel()
 	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindTextDelta, Text: "ok"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	builder := ContextBuilderFunc(func(_ context.Context, snapshot ContextSnapshot) (ModelContext, error) {
 		// Keep only the last Message.
@@ -73,6 +74,7 @@ func TestContextBuilderShapesModelViewAndEmitsEvent(t *testing.T) {
 }
 
 func TestContextBuilderFailureSettlesRun(t *testing.T) {
+	t.Parallel()
 	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	builder := ContextBuilderFunc(func(context.Context, ContextSnapshot) (ModelContext, error) {
 		return ModelContext{}, errors.New("boom")
@@ -89,6 +91,7 @@ func TestContextBuilderFailureSettlesRun(t *testing.T) {
 }
 
 func TestRenderBlocks(t *testing.T) {
+	t.Parallel()
 	got := renderBlocks([]ContextBlock{
 		{Tag: "resource", Attrs: map[string]string{"path": "a.md", "lines": "1-2"}, Text: "x"},
 		{Text: "bare"},
@@ -103,6 +106,7 @@ func TestRenderBlocks(t *testing.T) {
 // parts existed still decodes, the five estimates it may hold are dropped, and
 // it reads no parts.
 func TestContextBuiltOldRecordReadsNoParts(t *testing.T) {
+	t.Parallel()
 	old := `{"kind":"context_built","messages":3,"source_messages":3,"selected_messages":3,"prefix_hash":"abcd","prefix_messages":2,"system_bytes":10,"tools":1,"estimate_system_tokens":5,"estimate_history_tokens":9}`
 	event, err := UnmarshalEvent([]byte(old))
 	if err != nil {

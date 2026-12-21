@@ -59,6 +59,7 @@ func (m *budgetModel) Config() models.ModelConfig {
 // byte-for-byte, and caps output MaxTokens to DefaultRecapMaxTokens even when
 // the model's own limit is much higher (e.g. 384K).
 func TestOverflowRecapStripsTailPreservesPrefixAndCapsMaxTokens(t *testing.T) {
+	t.Parallel()
 	recapModel := &budgetModel{maxBytes: 1 << 20, maxOut: 384_000}
 	l := newLive(t, compaction.Compactor{Recap: compaction.ModelRecap{Model: recapModel}})
 	for _, p := range []string{"one", "two", "three"} {
@@ -98,6 +99,7 @@ func TestOverflowRecapStripsTailPreservesPrefixAndCapsMaxTokens(t *testing.T) {
 // geometrically until a warm Recap fits, closes the remaining pre-tail in safe
 // chunks with Recaps, and keeps the original tail verbatim at the end.
 func TestOverflowRetreatsGeometricallyAndClosesInChunksWithRecaps(t *testing.T) {
+	t.Parallel()
 	// Six tool-heavy turns (~1200 bytes of tool output each) before the kept tail.
 	// Compaction compresses tool results to short refs, so once chunk 1 closes
 	// into Segment 1, the remaining pre-tail fits in subsequent Recap chunks.
@@ -151,6 +153,7 @@ func TestOverflowRetreatsGeometricallyAndClosesInChunksWithRecaps(t *testing.T) 
 // overflow compaction falls back cleanly to a mechanical Segment carrying the
 // provider's overflow error text and still keeps the tail intact.
 func TestOverflowFallsBackToMechanicalWhenNoEarlierTurnFits(t *testing.T) {
+	t.Parallel()
 	recapModel := &budgetModel{maxBytes: 1} // refuses everything as overflow
 	l := newLive(t, compaction.Compactor{
 		Recap: compaction.ModelRecap{Model: recapModel},
@@ -181,6 +184,7 @@ func TestOverflowFallsBackToMechanicalWhenNoEarlierTurnFits(t *testing.T) {
 // A non-overflow Recap failure (e.g. provider 500) during overflow compaction
 // does not retreat; it closes mechanically with that error in one call.
 func TestOverflowDoesNotRetreatOnNonOverflowRecapError(t *testing.T) {
+	t.Parallel()
 	err500 := models.ErrorOf(models.CodeModelFailure, "HTTP 500: upstream down")
 	recapModel := &budgetModel{err: err500}
 	l := newLive(t, compaction.Compactor{
@@ -205,6 +209,7 @@ func TestOverflowDoesNotRetreatOnNonOverflowRecapError(t *testing.T) {
 
 // Geometric retreat never splits an assistant tool call from its tool results.
 func TestOverflowRetreatKeepsToolCallsPairedWithResults(t *testing.T) {
+	t.Parallel()
 	pad := strings.Repeat("output ", 250)
 	recapModel := &budgetModel{maxBytes: 2500, maxOut: 384_000}
 	l := newLive(t, compaction.Compactor{

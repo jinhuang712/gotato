@@ -34,6 +34,7 @@ func (s *dynamicSource) set(tools ...models.Tool) {
 }
 
 func TestToolSourceRefreshesAtTurnBoundary(t *testing.T) {
+	t.Parallel()
 	source := &dynamicSource{}
 	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithToolSource(source))
@@ -71,6 +72,7 @@ func TestToolSourceRefreshesAtTurnBoundary(t *testing.T) {
 }
 
 func TestToolSourceToolIsCallable(t *testing.T) {
+	t.Parallel()
 	tool := &scriptedTool{}
 	source := &dynamicSource{tools: []models.Tool{tool}}
 	agent, err := NewSession(context.Background(), WithModel(&toolModel{}), WithToolSource(source))
@@ -95,6 +97,7 @@ func TestToolSourceToolIsCallable(t *testing.T) {
 // A ToolSource that fails between Turns leaves the last set in place and
 // stores an ExtensionFailed Event; the Run goes on, as for a failing ToolSet.
 func TestFailingToolSourceKeepsTheLastSet(t *testing.T) {
+	t.Parallel()
 	source := &dynamicSource{tools: []models.Tool{&scriptedTool{}}}
 	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	session, err := NewSession(context.Background(), WithModel(model), WithToolSource(source))
@@ -126,6 +129,7 @@ func TestFailingToolSourceKeepsTheLastSet(t *testing.T) {
 // A ToolSource that supplies an invalid Tool changes nothing the Session shows:
 // its Tools, its ToolSets and the catalog stay the same bytes.
 func TestAnInvalidToolFromASourceLeavesTheToolsAsTheyWere(t *testing.T) {
+	t.Parallel()
 	set, _ := ordersSet()
 	source := &dynamicSource{tools: []models.Tool{&docTool{id: "notes", effect: models.ToolEffectRead}}}
 	model := &recordingModel{scripts: [][]models.ModelEvent{
@@ -163,6 +167,7 @@ func TestAnInvalidToolFromASourceLeavesTheToolsAsTheyWere(t *testing.T) {
 
 // NewSession has no earlier set to keep: a ToolSource that fails there fails it.
 func TestToolSourceFailureFailsNewSession(t *testing.T) {
+	t.Parallel()
 	source := &dynamicSource{err: errors.New("down")}
 	_, err := NewSession(context.Background(), WithModel(&testModel{}), WithToolSource(source))
 	if !models.IsCode(err, models.CodeToolResolutionFailure) {
@@ -173,6 +178,7 @@ func TestToolSourceFailureFailsNewSession(t *testing.T) {
 // A ToolSource or ToolSet that supplies a nil Tool fails with a code, not a
 // process panic.
 func TestANilToolFromASourceOrASetFailsWithACode(t *testing.T) {
+	t.Parallel()
 	t.Run("ToolSource", func(t *testing.T) {
 		source := &dynamicSource{tools: []models.Tool{nil}}
 		_, err := NewSession(context.Background(), WithModel(&testModel{}), WithToolSource(source))
@@ -197,6 +203,7 @@ func TestANilToolFromASourceOrASetFailsWithACode(t *testing.T) {
 // A ToolSource Tool whose Spec panics during a Run leaves the last set in
 // place with an ExtensionFailed Event; the process and the Run go on.
 func TestAToolSourceToolWhoseSpecPanicsKeepsTheLastSet(t *testing.T) {
+	t.Parallel()
 	source := &dynamicSource{tools: []models.Tool{&scriptedTool{}}}
 	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	session, err := NewSession(context.Background(), WithModel(model), WithToolSource(source))
@@ -245,6 +252,7 @@ func (s *slowToolSource) Tools(ctx context.Context) ([]models.Tool, error) {
 // A ToolSource is asked outside the registry locks, so a slow one does not
 // hold a reader of the Tool list.
 func TestASlowToolSourceDoesNotBlockTools(t *testing.T) {
+	t.Parallel()
 	source := &slowToolSource{entered: make(chan struct{}), release: make(chan struct{})}
 	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	session, err := NewSession(context.Background(), WithModel(model), WithToolSource(source))
@@ -280,6 +288,7 @@ func TestASlowToolSourceDoesNotBlockTools(t *testing.T) {
 
 // A WithToolFilter keep that panics fails the Run with a code, not the process.
 func TestAToolFilterThatPanicsFailsTheRun(t *testing.T) {
+	t.Parallel()
 	var broken atomic.Bool
 	set := &stubToolSet{name: "files", tools: []models.Tool{&docTool{id: "read"}}}
 	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}

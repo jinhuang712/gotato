@@ -35,6 +35,7 @@ func withUpdateSession(cfg *testConfig) {
 // title the Agent reports later replaces it neither in the list nor in the
 // store.
 func TestATitleThePersonGaveIsKept(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, reportsTitle(), withUpdateSession)
 	s := r.create(t.TempDir())
 	if status := r.rename(s.ID, "  Login bug  "); status != http.StatusNoContent {
@@ -62,6 +63,7 @@ func TestATitleThePersonGaveIsKept(t *testing.T) {
 
 // A title given while a Run goes reaches the list and the store before it ends.
 func TestATitleGivenDuringARunIsStoredImmediately(t *testing.T) {
+	t.Parallel()
 	model, release := blocked(testkit.Text("done"))
 	r := newRig(t, model, nil)
 	defer release()
@@ -83,6 +85,7 @@ func TestATitleGivenDuringARunIsStoredImmediately(t *testing.T) {
 }
 
 func TestATitleReportedDuringARunIsStoredImmediately(t *testing.T) {
+	t.Parallel()
 	release := make(chan struct{})
 	waiting := make(chan struct{})
 	model := testkit.NewFuncModel(func(ctx context.Context, request models.ModelRequest) (testkit.Script, error) {
@@ -127,6 +130,7 @@ func TestATitleReportedDuringARunIsStoredImmediately(t *testing.T) {
 // title ends after the person renamed: that write did not say the person
 // gave it.
 func TestTheAgentsWriteOfATitleLeavesThePersonsToStore(t *testing.T) {
+	t.Parallel()
 	h := &Harness{sessions: map[string]*facts{"s": {reported: "Fix login", byPerson: true}}}
 	h.stored("s", map[string]string{contract.SessionTitle: "Fix login"})
 	if f, _ := h.cached("s"); f.reported != "Fix login" {
@@ -153,6 +157,7 @@ func TestTheAgentsWriteOfATitleLeavesThePersonsToStore(t *testing.T) {
 // A title the Agent reported in a Run that the Daemon's stop ends is stored,
 // so the Daemon started next on the same files lists the Session under it.
 func TestATitleReportedInARunTheStopEndsIsKept(t *testing.T) {
+	t.Parallel()
 	title := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Fix login"}`)}
 	wait := models.ToolCall{ID: "c2", ToolID: "wait", Arguments: []byte(`{}`)}
 	model := testkit.NewFakeModel(testkit.ToolCalls(title), testkit.ToolCalls(wait), testkit.Text("done"))
@@ -187,6 +192,7 @@ func TestATitleReportedInARunTheStopEndsIsKept(t *testing.T) {
 
 // A blank title is refused, and so is a Session that does not exist.
 func TestARenameIsChecked(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
 	s := r.create(t.TempDir())
 	if status := r.rename(s.ID, " \n "); status != http.StatusBadRequest {
@@ -200,6 +206,7 @@ func TestARenameIsChecked(t *testing.T) {
 // A first title is the prompt's first line, cut between words to fit
 // titleRunes, with "…" when something was left out.
 func TestTheFirstTitleIsCutBetweenWords(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("x", titleRunes+5)
 	cases := []struct{ text, want string }{
 		{"  Fix the login page \nand more", "Fix the login page"},
@@ -220,6 +227,7 @@ func TestTheFirstTitleIsCutBetweenWords(t *testing.T) {
 // A title update_session refused shows neither in the list nor in the store:
 // the title stays the first line of the prompt.
 func TestARefusedTitleIsNotTaken(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("x", 100)
 	call := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"` + long + `"}`)}
 	model := testkit.NewFakeModel(testkit.ToolCalls(call), testkit.Text("done"))
@@ -252,6 +260,7 @@ func TestARefusedTitleIsNotTaken(t *testing.T) {
 // When the person gave the title, update_session tells the Agent that its
 // title is not shown, and the person's title stays.
 func TestTheAgentIsToldATitleThePersonGaveStays(t *testing.T) {
+	t.Parallel()
 	var r *rig
 	r = newRig(t, reportsTitle(), func(cfg *testConfig) {
 		cfg.Tools = []models.Tool{protocol.UpdateSession(func(id models.SessionID) bool { return r.h.TitleByPerson(id) })}
@@ -285,6 +294,7 @@ func TestTheAgentIsToldATitleThePersonGaveStays(t *testing.T) {
 // Shutdown pending metadata flush skips recreated Records, preserves remote
 // person renames, and refuses to overwrite MCP state from a newer Run.
 func TestStoreTitlesLeftSkipsSupersededAndRecreatedRecords(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	pending := pendingUpdate{
 		update: map[string]string{

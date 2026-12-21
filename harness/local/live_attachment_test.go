@@ -22,6 +22,7 @@ import (
 // with no path of their own: the model opens each, tells them apart by their
 // marks, and still finds the first by its number two messages later.
 func TestLiveAttachments(t *testing.T) {
+	t.Parallel()
 	if os.Getenv(liveEnv) == "" {
 		t.Skip("set " + liveEnv + "=1 to run against the real model")
 	}

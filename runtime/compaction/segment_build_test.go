@@ -13,6 +13,7 @@ import (
 )
 
 func TestALongMessageIsFoldedBetweenItsStartAndItsEnd(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	long := strings.Repeat("é", 6000) // 12000 bytes, 3000 tokens
 	f.user("r1", long, 1)
@@ -67,6 +68,7 @@ func TestALongMessageIsFoldedBetweenItsStartAndItsEnd(t *testing.T) {
 }
 
 func TestAnImageOrAFileBecomesAPlaceholder(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	m := models.UserMessage("look at this")
 	m.RunID = "r1"
@@ -89,6 +91,7 @@ func TestAnImageOrAFileBecomesAPlaceholder(t *testing.T) {
 }
 
 func TestNoticesAreLeftOutUnlessTheServiceSentThem(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	f.user("r1", "go", 1)
 	notice := func(source models.NoticeSource, kind, text string) models.Message {
@@ -113,6 +116,7 @@ func TestNoticesAreLeftOutUnlessTheServiceSentThem(t *testing.T) {
 }
 
 func TestSegmentTimesAreUTCUnlessTheAgentSetsAZone(t *testing.T) {
+	t.Parallel()
 	zone := time.FixedZone("UTC+8", 8*3600)
 	for _, loc := range []*time.Location{nil, zone} {
 		f := newFixture(t)
@@ -134,6 +138,7 @@ func TestSegmentTimesAreUTCUnlessTheAgentSetsAZone(t *testing.T) {
 // Only the Run's own Turns count: the intermediate text and the reasoning are
 // not kept, and a Run's final reply is its last reply without calls.
 func TestFinalRepliesAreGroupedByRun(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	f.user("r1", "question", 1)
 	f.reply("r1", "first part, then the limit cut it", 2)

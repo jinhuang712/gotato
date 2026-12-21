@@ -77,6 +77,7 @@ func (l *imageLimit) images() []int {
 // provider's refusal is then a request too large for the model, and the Run
 // compacts once and sends again, as it does for a request that is too long.
 func TestARequestOfTooManyImagesIsCompactedAndSentAgain(t *testing.T) {
+	t.Parallel()
 	limit := &imageLimit{next: wiretest.New(), most: 3}
 	server := httptest.NewServer(limit)
 	t.Cleanup(server.Close)

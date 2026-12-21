@@ -78,6 +78,7 @@ func toldOnce(t *testing.T, model *testkit.FakeModel) {
 // A Run the person stopped while the model wrote is told to the model of
 // the Session's next Run, in one notice after that Run's prompt.
 func TestAStoppedRunIsToldToTheNextRun(t *testing.T) {
+	t.Parallel()
 	model, release := blocked(testkit.Text("half"), testkit.Text("done"))
 	defer release()
 	r := newRig(t, model, nil)
@@ -102,6 +103,7 @@ func TestAStoppedRunIsToldToTheNextRun(t *testing.T) {
 // A Run stopped while a tool ran has one notice, however many times the
 // stop was asked for.
 func TestARunStoppedInAToolIsToldOnce(t *testing.T) {
+	t.Parallel()
 	running := make(chan struct{}, 1)
 	tool := testkit.NewFakeTool("wait", "never")
 	tool.Handler = func(ctx context.Context, _ models.ToolUse) (models.ToolResult, error) {
@@ -138,6 +140,7 @@ func TestARunStoppedInAToolIsToldOnce(t *testing.T) {
 
 // A Run that fails or completes was not stopped, and leaves no notice.
 func TestARunThatEndsByItselfLeavesNoStopNotice(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(testkit.Text("one"), testkit.Text("two"))
 	model.Err = models.ErrorOf(models.CodeModelFailure, "the provider is down")
 	r := newRig(t, model, nil)
@@ -167,6 +170,7 @@ func TestARunThatEndsByItselfLeavesNoStopNotice(t *testing.T) {
 // A prompt sent as soon as the Record shows the stopped Run's end is taken,
 // and the notice is kept: one, neither lost nor written twice.
 func TestAPromptRightAfterAStopRunsAndTheNoticeIsKept(t *testing.T) {
+	t.Parallel()
 	model, release := blocked(testkit.Text("half"), testkit.Text("done"))
 	defer release()
 	r := newRig(t, model, nil)

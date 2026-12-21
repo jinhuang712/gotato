@@ -44,6 +44,7 @@ func noticeText(label, text string) string {
 // with a Steer and in the order they arrived, and the Event that reports it
 // committed names the one that reported it queued.
 func TestANoticeReachesARunAtItsNextModelCall(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	model := newStagedModel(false, "first", "second")
 	runner := messageRunner(t, memStore(), "instance-a", "", model)
@@ -80,6 +81,7 @@ func TestANoticeReachesARunAtItsNextModelCall(t *testing.T) {
 // one, where it goes in after the prompt. A notice that arrives as a Run
 // settles keeps no Run going, and waits the same way.
 func TestANoticeBetweenRunsWaitsForTheNextRun(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	model := newStagedModel(false, "first", "second", "third")
 	close(model.release[1])
@@ -130,6 +132,7 @@ func TestANoticeBetweenRunsWaitsForTheNextRun(t *testing.T) {
 }
 
 func TestNoticeRefusals(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	runner := messageRunner(t, memStore(), "instance-a", "", testkit.EchoModel{})
 	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
@@ -152,6 +155,7 @@ func TestNoticeRefusals(t *testing.T) {
 // A notice for a Run going on another instance is answered not_writer with
 // the writer's address, as a message is; the writer takes its own.
 func TestANoticeForARunOnAnotherInstanceIsNotWriter(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := memStore()
 	model := newStagedModel(false, "first")
@@ -207,6 +211,7 @@ func lastRequestTexts(model *testkit.FakeModel) []string {
 // time now; inside the threshold there is none. The idle time is read from the
 // Record, so a Session that left memory gets the notice the same.
 func TestATimeAwayNoticeFollowsAMessageAfterALongAbsence(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	// The Record's times are the system's; the Runner's clock starts there.
 	clock := &fakeClock{now: time.Now().UTC().Truncate(time.Second)}
@@ -247,6 +252,7 @@ func TestATimeAwayNoticeFollowsAMessageAfterALongAbsence(t *testing.T) {
 }
 
 func TestTimeAwayThresholdIsPerAgentAndCanBeTurnedOff(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, tc := range []struct {
 		name      string
@@ -284,6 +290,7 @@ func TestTimeAwayThresholdIsPerAgentAndCanBeTurnedOff(t *testing.T) {
 
 // The time is shown in the zone the Agent sets for its Segments' times.
 func TestTimeAwayShowsTheTimeInTheAgentsZone(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	zone := time.FixedZone("UTC+8", 8*3600)
 	clock := &fakeClock{now: time.Now().UTC().Truncate(time.Second)}
@@ -304,6 +311,7 @@ func TestTimeAwayShowsTheTimeInTheAgentsZone(t *testing.T) {
 // instance that took it: after that instance is gone, the Session's next Run on
 // another one still gets it, after the prompt, and commits it once.
 func TestANoticeBetweenRunsOutlivesItsInstance(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	stores := map[string]func(t *testing.T) store.Store{
 		"memory": func(*testing.T) store.Store { return memStore() },
@@ -355,6 +363,7 @@ func TestANoticeBetweenRunsOutlivesItsInstance(t *testing.T) {
 // A Stop ends the Run's work, not a notice: one the stopped Run did not take
 // waits for the next Run.
 func TestANoticeLeftByAStoppedRunWaitsForTheNextRun(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	model := newStagedModel(true, "", "after the stop")
 	close(model.release[1])
@@ -386,6 +395,7 @@ func TestANoticeLeftByAStoppedRunWaitsForTheNextRun(t *testing.T) {
 // before it ended leaves no pending notice behind: the next Run works out its
 // own, afresh, from the last Run that did end.
 func TestATimeAwayOfACrashedRunIsNotKept(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := memStore()
 	clock := &fakeClock{now: time.Now().UTC().Truncate(time.Second)}
@@ -480,6 +490,7 @@ func (s *failOnceStore) Append(ctx context.Context, id string, after uint64, ent
 // stays healthy and renews its Liveness row, so nothing else would end the
 // Claim, and another Instance would find the Session busy for good.
 func TestFailedWriteOfAnyExitIsRepairedByTheHeartbeat(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		kind core.EventKind

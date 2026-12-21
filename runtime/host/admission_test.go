@@ -16,6 +16,7 @@ import (
 )
 
 func TestSessionIsSingleFlightRejectPolicy(t *testing.T) {
+	t.Parallel()
 	block := make(chan struct{})
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	model.Block = block
@@ -38,6 +39,7 @@ func TestSessionIsSingleFlightRejectPolicy(t *testing.T) {
 }
 
 func TestWaitPolicyQueuesAndAbortSessionAborts(t *testing.T) {
+	t.Parallel()
 	block := make(chan struct{})
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	model.Block = block
@@ -82,6 +84,7 @@ func TestWaitPolicyQueuesAndAbortSessionAborts(t *testing.T) {
 }
 
 func TestQueuedRunIsCancelable(t *testing.T) {
+	t.Parallel()
 	block := make(chan struct{})
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	model.Block = block
@@ -130,6 +133,7 @@ func TestQueuedRunIsCancelable(t *testing.T) {
 }
 
 func TestSessionMutationsRespectTheLock(t *testing.T) {
+	t.Parallel()
 	block := make(chan struct{})
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	model.Block = block
@@ -179,6 +183,7 @@ func (s *blockingGetStore) Load(ctx context.Context, _ string) (record.Loaded, e
 // A Run that is admitted but still loading its Session must be reachable by
 // AbortSession; before the handle was registered up front it was invisible.
 func TestAbortSessionReachesRunLoadingSession(t *testing.T) {
+	t.Parallel()
 	blocking := &blockingGetStore{parts: partsOf(memStore()), started: make(chan struct{})}
 	runner, err := host.New(host.Config{
 		Store:    asStore(blocking),
@@ -215,6 +220,7 @@ func TestAbortSessionReachesRunLoadingSession(t *testing.T) {
 
 // A negative limit is a mistake in the Config, for runs as it is for Sessions.
 func TestNewRefusesANegativeMaxActiveRuns(t *testing.T) {
+	t.Parallel()
 	_, err := host.New(host.Config{Store: memStore(), Profiles: registry(t, profile.AgentProfile{Name: "a", Model: testkit.EchoModel{}}), DefaultAgent: "a", Admitter: host.Limits{MaxActiveRuns: -1}})
 	if err == nil {
 		t.Fatal("New accepted MaxActiveRuns -1")

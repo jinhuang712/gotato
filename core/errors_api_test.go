@@ -14,6 +14,7 @@ import (
 // The text of a Model's error stays on the Cause: the Message of the Run's
 // error is fixed, because an adapter returns it to HTTP clients.
 func TestModelErrorTextStaysOffTheMessage(t *testing.T) {
+	t.Parallel()
 	s, err := core.NewSession(context.Background(), core.WithModel(erroringModel{errors.New("dial tcp 10.0.0.7:443: secret-host refused")}))
 	if err != nil {
 		t.Fatal(err)
@@ -36,6 +37,7 @@ func TestModelErrorTextStaysOffTheMessage(t *testing.T) {
 // client may read: what a Model makes public, and the fixed text for any other
 // error. A Run that completed says nothing.
 func TestRunEndedSaysWhatEndedTheRun(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name  string
 		model models.Model
@@ -121,6 +123,7 @@ func (j *panicJournal) Append(m models.Message) error {
 // instead of the process, as a panic in an extension or a Tool does: the
 // Message is fixed, and the panic is on the Cause.
 func TestPanicOfAModelJournalOrTranscriptFailsTheRun(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name    string
 		model   models.Model
@@ -226,6 +229,7 @@ func searchResultText(t *testing.T, searcher core.ToolSearcher) string {
 // A ToolSearcher's error and panic are the application's: the text is kept on
 // the Cause, and the Model reads a fixed one.
 func TestToolSearcherFailureTextStaysPrivate(t *testing.T) {
+	t.Parallel()
 	for name, searcher := range map[string]core.ToolSearcher{"error": rawErrorSearcher{}, "panic": panicSearcher{}} {
 		t.Run(name, func(t *testing.T) {
 			if text := searchResultText(t, searcher); text == "" || strings.Contains(text, privateText) {
@@ -237,6 +241,7 @@ func TestToolSearcherFailureTextStaysPrivate(t *testing.T) {
 
 // A PublicError of a ToolSearcher keeps its own text.
 func TestToolSearcherPublicErrorKeepsItsText(t *testing.T) {
+	t.Parallel()
 	text := searchResultText(t, publicErrorSearcher{})
 	if !strings.Contains(text, "the index is unavailable") || strings.Contains(text, privateText) {
 		t.Fatalf("the Model reads %q", text)
@@ -245,6 +250,7 @@ func TestToolSearcherPublicErrorKeepsItsText(t *testing.T) {
 
 // A Tool that panics does not hand what it panicked with to the Model.
 func TestToolPanicTextStaysOutOfModelInput(t *testing.T) {
+	t.Parallel()
 	tool, err := models.NewFuncTool("probe", "a probe", func(context.Context, struct{}) (string, error) { panic(privateText) })
 	if err != nil {
 		t.Fatal(err)
@@ -271,6 +277,7 @@ func TestToolPanicTextStaysOutOfModelInput(t *testing.T) {
 // An Extension that panics fails the Run with a fixed Message, and keeps what
 // it panicked with on the Cause.
 func TestExtensionPanicTextStaysOnTheCause(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s, err := core.NewSession(ctx, core.WithModel(testkit.EchoModel{}), core.WithExtension(panicStopper{}))
 	if err != nil {
@@ -337,6 +344,7 @@ func (t *hostileTranscript) LoadedTools() []string {
 // A panic in the Transcript's Len, Messages or Durable, or in a host's
 // WithRunStart function, fails the Run with a code and keeps the process.
 func TestPanicInAHostReadFailsTheRun(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		with func() []core.SessionOption
@@ -377,6 +385,7 @@ func TestPanicInAHostReadFailsTheRun(t *testing.T) {
 
 // A panic in LoadedTools fails the Session's construction, with a code.
 func TestPanicInLoadedToolsFailsNewSession(t *testing.T) {
+	t.Parallel()
 	_, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}),
 		core.WithTranscript(&hostileTranscript{holdJournal: newHoldJournal(nil), panics: "LoadedTools"}))
 	if !models.IsCode(err, models.CodeInternalInvariant) {
@@ -391,6 +400,7 @@ func (panicText) Error() string  { return "x" }
 func (panicText) Public() string { panic("boom-public") }
 
 func TestPublicTextSurvivesAPanickingPublic(t *testing.T) {
+	t.Parallel()
 	if got := core.PublicText(panicText{}, "fallback"); got != "fallback" {
 		t.Fatalf("PublicText = %q", got)
 	}

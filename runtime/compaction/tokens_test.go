@@ -36,6 +36,7 @@ func pendingAfter(t *testing.T, ceiling int, prompt string, input uint64, tail i
 // request the reply answered: 400 tokens for its 800 bytes make the 4,000
 // bytes after it 2,000 tokens, where 4 bytes a token would make them 1,000.
 func TestWhatCameAfterTheLastReplyCountsAtTheProvidersRate(t *testing.T) {
+	t.Parallel()
 	if !pendingAfter(t, 2000, strings.Repeat("x", 800), 400, 4000) {
 		t.Fatal("400 + 2,000 tokens is not past a ceiling of 2,000")
 	}
@@ -47,6 +48,7 @@ func TestWhatCameAfterTheLastReplyCountsAtTheProvidersRate(t *testing.T) {
 // A provider counts tokens of its own beside a small request, so its rate runs
 // high; what came after counts at most a token a byte.
 func TestWhatCameAfterASmallRequestCountsAtMostATokenAByte(t *testing.T) {
+	t.Parallel()
 	if pendingAfter(t, 6000, "hi", 1000, 4000) {
 		t.Fatal("1,000 tokens for 2 bytes made the 4,000 bytes after them past a ceiling of 6,000")
 	}
@@ -67,6 +69,7 @@ func countedTurns(n, perTurn int) []models.Message {
 // The rate is taken between two counts, so what a provider adds of its own does
 // not raise it. It is never below 1, nor above a token a byte.
 func TestTheTokenRateIsTakenBetweenTwoCounts(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name  string
 		turns []models.Message
@@ -87,6 +90,7 @@ func TestTheTokenRateIsTakenBetweenTwoCounts(t *testing.T) {
 // The kept tail is 20K tokens as the provider counts them: at twice the
 // estimate it keeps half as many Turns.
 func TestTheKeptTailIsCountedAtTheProvidersRate(t *testing.T) {
+	t.Parallel()
 	turns := countedTurns(100, 800)
 	for rate, want := range map[float64]int{0: 50, 1: 50, 2: 25} {
 		cut := compaction.TailBudget{}.Cut(turns, compaction.CutInfo{WindowTokens: 200_000, TokenRate: rate})
@@ -113,6 +117,7 @@ func compactCountedStretch(t *testing.T, f *fixture) compaction.Result {
 }
 
 func TestCheckpointKeepsTheMeasuredTokenRate(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	result := compactCountedStretch(t, f)
 	if got := result.Compaction.TokenRate; got != countedTokenRate {

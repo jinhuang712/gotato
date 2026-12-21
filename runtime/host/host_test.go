@@ -62,6 +62,7 @@ func (s *refusingStore) Log(ctx context.Context, id string, after uint64, limit 
 // refuses cannot stop a Run that is still loading its Record, as it cannot
 // stop one that has a live Session.
 func TestAbortSessionAuthorizesWhileTheRunIsLoading(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := &refusingStore{parts: partsOf(memStore()), entered: make(chan struct{}), proceed: make(chan struct{})}
 	r, err := host.New(host.Config{Store: asStore(store), Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo"})
@@ -132,6 +133,7 @@ func startResolving(t *testing.T) (*host.Runner, string, context.Context, chan e
 }
 
 func TestStreamRunAdmittedDoesNotWaitForSlowToolSet(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
 	set := resolvingSet{entered: make(chan context.Context, 1), release: make(chan struct{})}
@@ -189,6 +191,7 @@ func TestStreamRunAdmittedDoesNotWaitForSlowToolSet(t *testing.T) {
 
 // TestAbortCancelsToolSetResolution: an Abort reaches the ToolSet that is resolving.
 func TestAbortCancelsToolSetResolution(t *testing.T) {
+	t.Parallel()
 	r, id, resolving, done, set := startResolving(t)
 	if err := r.AbortSession(context.Background(), id); err != nil {
 		t.Fatal(err)
@@ -205,6 +208,7 @@ func TestAbortCancelsToolSetResolution(t *testing.T) {
 
 // TestDrainCancelsToolSetResolution: a Drain whose grace ends stops the ToolSet that is resolving.
 func TestDrainCancelsToolSetResolution(t *testing.T) {
+	t.Parallel()
 	r, _, resolving, done, set := startResolving(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
@@ -292,6 +296,7 @@ func describe(requests []wiretest.Request) string {
 func prompt(word string) string { return word + " " + strings.Repeat(word+" ", 3000) }
 
 func TestOverflowOnEachWireAPICompactsAndSendsAgainOnce(t *testing.T) {
+	t.Parallel()
 	for _, wireAPI := range fakeModelWires {
 		t.Run(wireAPI.name, func(t *testing.T) {
 			// A window that holds three exchanges of this size and not four, and no
@@ -330,6 +335,7 @@ func TestOverflowOnEachWireAPICompactsAndSendsAgainOnce(t *testing.T) {
 }
 
 func TestASecondRefusalInTheSameTurnEndsTheRunWithContextOverflowOnEachWireAPI(t *testing.T) {
+	t.Parallel()
 	for _, wireAPI := range fakeModelWires {
 		t.Run(wireAPI.name, func(t *testing.T) {
 			fake := wiretest.New()
@@ -358,6 +364,7 @@ func TestASecondRefusalInTheSameTurnEndsTheRunWithContextOverflowOnEachWireAPI(t
 }
 
 func TestPastTheCeilingCompactsBeforeAnyRequestOnEachWireAPI(t *testing.T) {
+	t.Parallel()
 	for _, wireAPI := range fakeModelWires {
 		t.Run(wireAPI.name, func(t *testing.T) {
 			fake := wiretest.New()
@@ -396,6 +403,7 @@ func TestPastTheCeilingCompactsBeforeAnyRequestOnEachWireAPI(t *testing.T) {
 // cannot be taken back (TODO.md, "Does every refusal as too long reach the
 // Loop before any output?"). The text received stays as a Cut-off reply.
 func TestAnOverflowInTheMiddleOfAReplyEndsTheRunAndKeepsTheCutOffTextOnEachWireAPI(t *testing.T) {
+	t.Parallel()
 	for _, wireAPI := range fakeModelWires {
 		t.Run(wireAPI.name, func(t *testing.T) {
 			fake := wiretest.New()
@@ -438,6 +446,7 @@ func TestAnOverflowInTheMiddleOfAReplyEndsTheRunAndKeepsTheCutOffTextOnEachWireA
 }
 
 func TestRunnerKeysEachSessionsPromptCache(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(testkit.Text("a"), testkit.Text("b"), testkit.Text("c"))
 	runner, _ := newRunner(t, profile.AgentProfile{Name: "echo", Model: model})
 	ctx := context.Background()
@@ -466,6 +475,7 @@ func TestRunnerKeysEachSessionsPromptCache(t *testing.T) {
 }
 
 func TestForkKeepsTheParentsCacheKey(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(testkit.Text("a"), testkit.Text("b"), testkit.Text("c"))
 	runner, st := newRunner(t, profile.AgentProfile{Name: "echo", Model: model})
 	ctx := context.Background()
@@ -543,6 +553,7 @@ func runDeadline(t *testing.T, ctx context.Context, runTimeout, requestTimeout t
 
 // A Run of an Agent with no RunTimeout has a deadline of 30 minutes.
 func TestARunHasADefaultDeadlineOf30Minutes(t *testing.T) {
+	t.Parallel()
 	ahead, has := runDeadline(t, context.Background(), 0, 0)
 	if !has || ahead > 31*time.Minute || ahead < 29*time.Minute {
 		t.Fatalf("deadline %v ahead (set %v); want about 30 minutes", ahead, has)
@@ -552,6 +563,7 @@ func TestARunHasADefaultDeadlineOf30Minutes(t *testing.T) {
 // The Agent's RunTimeout replaces the default, the request's Timeout replaces
 // the Agent's, and a negative RunTimeout leaves the Run without a deadline.
 func TestTheAgentsRunTimeoutAndTheRequestsTimeoutOverrideTheDefault(t *testing.T) {
+	t.Parallel()
 	ahead, has := runDeadline(t, context.Background(), time.Hour, 0)
 	if !has || ahead < 59*time.Minute || ahead > time.Hour+time.Minute {
 		t.Fatalf("Agent RunTimeout: deadline %v ahead (set %v); want about 1 hour", ahead, has)
@@ -567,6 +579,7 @@ func TestTheAgentsRunTimeoutAndTheRequestsTimeoutOverrideTheDefault(t *testing.T
 
 // A deadline on the caller's context that comes sooner wins over the default.
 func TestACallersShorterDeadlineOverridesTheDefault(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	ahead, has := runDeadline(t, ctx, 0, 0)
@@ -596,6 +609,7 @@ func (p *askerProbe) Before(ctx context.Context, _ models.ToolUse) (core.PreTool
 // A value a caller puts into the ctx of Run reaches a PreToolUse extension and
 // a Tool in that Run, and a later Run of the same Session sees its own caller's.
 func TestAValueInTheCallersCtxReachesBeforeAndExecute(t *testing.T) {
+	t.Parallel()
 	probe := &askerProbe{}
 	tool, err := models.NewFuncTool("whoami", "reports the asker", func(ctx context.Context, _ struct{}) (string, error) {
 		who, _ := ctx.Value(askerKey{}).(string)
@@ -636,6 +650,7 @@ func TestAValueInTheCallersCtxReachesBeforeAndExecute(t *testing.T) {
 
 // A Run that outlasts its deadline settles as deadline_exceeded.
 func TestARunPastItsRunTimeoutSettlesAsDeadlineExceeded(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFuncModel(func(ctx context.Context, _ models.ModelRequest) (testkit.Script, error) {
 		<-ctx.Done()
 		return nil, ctx.Err()
@@ -650,6 +665,7 @@ func TestARunPastItsRunTimeoutSettlesAsDeadlineExceeded(t *testing.T) {
 // A negative Timeout is refused: it must not remove the Agent's RunTimeout,
 // which an expired remaining time computed by the caller would do.
 func TestANegativeRequestTimeoutIsRefused(t *testing.T) {
+	t.Parallel()
 	runner, _ := newRunner(t, profile.AgentProfile{Name: "a", Model: testkit.EchoModel{}, RunTimeout: time.Minute})
 	_, err := runner.Run(context.Background(), host.RunRequest{Prompt: "go", Timeout: -time.Second})
 	var re *models.RuntimeError
@@ -690,6 +706,7 @@ func (m *peekingModel) Stream(ctx context.Context, _ models.ModelRequest) (model
 func (m *peekingModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 func TestEveryStepIsStoredBeforeTheNext(t *testing.T) {
+	t.Parallel()
 	store := memStore()
 	model := &peekingModel{store: store}
 	runner, err := host.New(host.Config{Store: store, Profiles: registry(t, profile.AgentProfile{
@@ -749,6 +766,7 @@ func (s *crashingStore) Append(ctx context.Context, id string, after uint64, ent
 }
 
 func TestACrashDuringAToolIsAnsweredOnTheNextRun(t *testing.T) {
+	t.Parallel()
 	backing := memStore()
 	agent := func(model models.Model) profile.AgentProfile {
 		return profile.AgentProfile{Name: "lookup", Model: model, Tools: []models.Tool{testkit.NewFakeTool("lookup", "found")}}
@@ -801,6 +819,7 @@ func TestACrashDuringAToolIsAnsweredOnTheNextRun(t *testing.T) {
 // A compacted Session that goes on and is loaded by another instance builds
 // the same Context as before the reload (ROADMAP Phase 4).
 func TestCompactAppendReloadKeepsTheContext(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := memStore()
 	first, err := host.New(host.Config{Store: store, Instance: "instance-a", Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo"})

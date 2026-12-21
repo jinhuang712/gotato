@@ -65,6 +65,7 @@ func slowRecapRunner(t *testing.T) (*host.Runner, *slowRecap, *tallyStore, strin
 // and that Run's compaction ends with the Recap the first one had begun: the
 // model is asked once. A notice before it changes nothing.
 func TestARunGoesOnWithTheRecapItsMessageCut(t *testing.T) {
+	t.Parallel()
 	runner, model, st, id := slowRecapRunner(t)
 	if _, err := runner.Notice(context.Background(), host.NoticeRequest{SessionID: id, Kind: "note", Text: "a fact"}); err != nil {
 		t.Fatal(err)
@@ -89,6 +90,7 @@ func TestARunGoesOnWithTheRecapItsMessageCut(t *testing.T) {
 // A Stop while a Run waits for the Recap ends the Run at once. The compaction
 // after it ends with the same Recap.
 func TestAStopDuringTheRecapLeavesItToTheNextCompaction(t *testing.T) {
+	t.Parallel()
 	runner, model, st, id := slowRecapRunner(t)
 	done := make(chan host.RunResponse, 1)
 	go func() {
@@ -113,6 +115,7 @@ func TestAStopDuringTheRecapLeavesItToTheNextCompaction(t *testing.T) {
 // A Recap under way is not used once the Session went back to before what it
 // tells, and a Runner that closes ends it.
 func TestARecapUnderWayEndsWithItsSession(t *testing.T) {
+	t.Parallel()
 	runner, model, st, id := slowRecapRunner(t)
 	var second models.MessageID
 	for _, message := range viewOf(t, asStore(st), id).Messages() {

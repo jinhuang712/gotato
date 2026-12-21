@@ -37,6 +37,7 @@ func wantKeyOnEvery(t *testing.T, model *testkit.FuncModel, want int, key string
 // The request that writes a merge's Recap carries the Session's cache key on
 // every way a merge starts, as every other request of the Session does.
 func TestAMergesRecapCarriesTheCacheKey(t *testing.T) {
+	t.Parallel()
 	t.Run("a merge", func(t *testing.T) {
 		f := segmentsFixture(t, 4, numberedRecap{})
 		model := recapModel()
@@ -80,6 +81,7 @@ func TestAMergesRecapCarriesTheCacheKey(t *testing.T) {
 }
 
 func TestMergeModelIsUsedForMergesWhileModelWritesRegularRecaps(t *testing.T) {
+	t.Parallel()
 	f := segmentsFixture(t, 4, numberedRecap{})
 	f.reply("tail", "an answer that closes with the tail", 501)
 	f.user("next", "a later question", 502)

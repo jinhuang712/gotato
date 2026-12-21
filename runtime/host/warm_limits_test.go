@@ -93,6 +93,7 @@ func BenchmarkWarmSessionFootprint(b *testing.B) {
 // The warm Sessions of an Instance are bounded by Admission.MaxWarmSessions:
 // when one more would pass it, the longest-idle one leaves memory, evicted.
 func TestMaxWarmSessionsEvictsTheOldestIdle(t *testing.T) {
+	t.Parallel()
 	clock := newFakeClock()
 	runner, err := host.New(host.WithClock(host.Config{
 		Store: memStore(), Instance: "a",
@@ -125,6 +126,7 @@ func TestMaxWarmSessionsEvictsTheOldestIdle(t *testing.T) {
 // Warm memory has a default bound: a Runner with the zero Admission does not
 // keep every Session of the hour for ever.
 func TestWarmSessionsHaveADefaultBound(t *testing.T) {
+	t.Parallel()
 	runner, err := host.New(host.Config{
 		Store:    memStore(),
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
@@ -160,6 +162,7 @@ func (g guarded) Log(ctx context.Context, id string, after uint64, limit int) ([
 // is answered not_found, and the owner's warm Session is dropped
 // ("taken_over") all the same.
 func TestRefusedCallerDoesNotEvictTheWarmSession(t *testing.T) {
+	t.Parallel()
 	calls := map[string]func(ctx context.Context, r *host.Runner, id string) error{
 		"compact": func(ctx context.Context, r *host.Runner, id string) error {
 			_, err := r.Compact(ctx, id, compaction.CompactConfig{})
@@ -245,6 +248,7 @@ func evictedIDs(t *testing.T, rec *testkit.EventRecorder) []string {
 // Session and runs; it is refused as not run only when every Session is
 // running a Run.
 func TestMemoryLimitEvictsTheLongestIdleWarmSessionAndRefusesOnlyWhenAllRun(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	clock := newFakeClock()
 	model := &gatedEcho{gate: make(chan struct{}), started: make(chan string, 8)}
@@ -309,6 +313,7 @@ func TestMemoryLimitEvictsTheLongestIdleWarmSessionAndRefusesOnlyWhenAllRun(t *t
 // A running Session is never evicted: with one running and one warm, a new Run
 // evicts the warm one.
 func TestMemoryLimitNeverEvictsARunningSession(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	clock := newFakeClock()
 	model := &gatedEcho{gate: make(chan struct{}), started: make(chan string, 8)}
@@ -347,6 +352,7 @@ func TestMemoryLimitNeverEvictsARunningSession(t *testing.T) {
 
 // Eviction takes the Session idle longest, where a Run restarts the clock.
 func TestMemoryLimitEvictsInOrderOfIdleTime(t *testing.T) {
+	t.Parallel()
 	clock := newFakeClock()
 	runner := limitedInstance(t, memStore(), clock, testkit.EchoModel{}, 3)
 	instance := instanceRecorder(t, runner)
@@ -375,6 +381,7 @@ func TestMemoryLimitEvictsInOrderOfIdleTime(t *testing.T) {
 // An evicted Session loses nothing: its next Run loads it from the store, and
 // its timers are gone with it.
 func TestEvictedSessionReloadsFromTheStore(t *testing.T) {
+	t.Parallel()
 	clock := newFakeClock()
 	store := &tallyStore{parts: partsOf(memStore())}
 	runner := limitedInstance(t, asStore(store), clock, testkit.EchoModel{}, 1)
@@ -405,6 +412,7 @@ func TestEvictedSessionReloadsFromTheStore(t *testing.T) {
 // compaction leaves nothing half-written, is not retried, and the new Run goes
 // on once it has unwound.
 func TestEvictionCancelsAnIdleCompactionInProgress(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	clock := newFakeClock()
 	store := &tallyStore{parts: partsOf(memStore())}

@@ -29,6 +29,7 @@ func numbers(t *testing.T, sub Subscription, count int) []uint64 {
 
 // Publish never waits for a subscriber that does not read.
 func TestPublishNeverBlocks(t *testing.T) {
+	t.Parallel()
 	feed := newFeed(nil)
 	sub, err := feed.Subscribe(context.Background(), SubscribeBuffer(4))
 	if err != nil {
@@ -53,6 +54,7 @@ func TestPublishNeverBlocks(t *testing.T) {
 // A subscriber that falls behind stops being buffered and catches up by number:
 // it sees every stored Event once, in order. Only deltas are skipped.
 func TestSlowSubscriberCatchesUpFromTheRecord(t *testing.T) {
+	t.Parallel()
 	feed := newFeed(nil)
 	sub, err := feed.Subscribe(context.Background(), SubscribeBuffer(4))
 	if err != nil {
@@ -87,6 +89,7 @@ func TestSlowSubscriberCatchesUpFromTheRecord(t *testing.T) {
 // A Session's stream starts after any number: first the Events the source
 // keeps, then the live ones, without a gap or a duplicate.
 func TestSubscribeAfterReadsTheRecordThenGoesLive(t *testing.T) {
+	t.Parallel()
 	feed := newFeed(nil)
 	for n := uint64(1); n <= 5; n++ {
 		feed.publish(storedEvent(n))
@@ -139,6 +142,7 @@ func (s *sliceSource) EventsAfter(_ context.Context, after uint64, _ int) ([]Eve
 
 // Catch-up reads from the Feed's source, when it has one.
 func TestCatchUpReadsFromTheSource(t *testing.T) {
+	t.Parallel()
 	source := &sliceSource{}
 	feed := newFeed(source)
 	for n := uint64(1); n <= 50; n++ {
@@ -159,6 +163,7 @@ func TestCatchUpReadsFromTheSource(t *testing.T) {
 // The Instance's stream has no number: a slow subscriber skips Events and is
 // told how many.
 func TestInstanceFeedSaysHowManyWereSkipped(t *testing.T) {
+	t.Parallel()
 	feed := newInstanceFeed()
 	sub, err := feed.Subscribe(context.Background(), SubscribeBuffer(2))
 	if err != nil {
@@ -185,6 +190,7 @@ func TestInstanceFeedSaysHowManyWereSkipped(t *testing.T) {
 
 // A Run's stream carries one Run, from its RunStarted to its RunEnded, and ends.
 func TestRunStreamEndsWithTheRun(t *testing.T) {
+	t.Parallel()
 	feed := newFeed(nil)
 	sub, err := feed.Subscribe(context.Background(), SubscribeNextRun()...)
 	if err != nil {
@@ -209,6 +215,7 @@ func TestRunStreamEndsWithTheRun(t *testing.T) {
 
 // End lets a subscriber read what is queued, and then ends the stream.
 func TestEndDrainsTheQueue(t *testing.T) {
+	t.Parallel()
 	feed := newFeed(nil)
 	sub, err := feed.Subscribe(context.Background())
 	if err != nil {
@@ -231,6 +238,7 @@ func TestEndDrainsTheQueue(t *testing.T) {
 // A subscriber needs Events its source cannot give: the stream ends with an
 // error instead of waiting for ever.
 func TestMissingEventsEndTheStream(t *testing.T) {
+	t.Parallel()
 	feed := newFeed(&sliceSource{})
 	feed.publish(storedEvent(1))
 	feed.publish(storedEvent(2))
@@ -247,6 +255,7 @@ func TestMissingEventsEndTheStream(t *testing.T) {
 }
 
 func TestSubscribeDoesNotLeakGoroutines(t *testing.T) {
+	t.Parallel()
 	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
@@ -291,6 +300,7 @@ func TestSubscribeDoesNotLeakGoroutines(t *testing.T) {
 // Next returns the context's error, not io.EOF, when the context given to
 // Subscribe is canceled.
 func TestCanceledSubscribeContextEndsWithItsError(t *testing.T) {
+	t.Parallel()
 	feed := newFeed(nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	sub, err := feed.Subscribe(ctx)
@@ -307,6 +317,7 @@ func TestCanceledSubscribeContextEndsWithItsError(t *testing.T) {
 
 // Close is still a clean end.
 func TestCloseStillEndsWithEOF(t *testing.T) {
+	t.Parallel()
 	feed := newFeed(nil)
 	sub, err := feed.Subscribe(context.Background())
 	if err != nil {
@@ -321,6 +332,7 @@ func TestCloseStillEndsWithEOF(t *testing.T) {
 // A full queue of deltas drops the oldest one to make room, and then takes the
 // new one: one delta is lost, not two.
 func TestFullQueueDropsOneDeltaAndKeepsTheNewOne(t *testing.T) {
+	t.Parallel()
 	feed := newFeed(nil)
 	s := &subscription{feed: feed, max: 2, wake: make(chan struct{}, 1)}
 	s.queue = []Event{delta(0, "a"), delta(0, "b")}
@@ -336,6 +348,7 @@ func TestFullQueueDropsOneDeltaAndKeepsTheNewOne(t *testing.T) {
 
 // A mixed Feed counts one skipped Event when one delta is dropped for another.
 func TestMixedFeedCountsOneSkippedDelta(t *testing.T) {
+	t.Parallel()
 	feed := newInstanceFeed()
 	s := &subscription{feed: feed, max: 2, wake: make(chan struct{}, 1)}
 	s.queue = []Event{delta(0, "a"), delta(0, "b")}
@@ -348,6 +361,7 @@ func TestMixedFeedCountsOneSkippedDelta(t *testing.T) {
 // A filter with plain captured state is never called by two goroutines at
 // once: the publisher's and the subscriber's catch-up. Run with -race.
 func TestSubscribeFilterIsNotCalledConcurrently(t *testing.T) {
+	t.Parallel()
 	source := &sliceSource{}
 	feed := newFeed(source)
 	calls := 0 // unsynchronized on purpose
@@ -402,6 +416,7 @@ func live(t *testing.T, sub Subscription) {
 // was not given. The subscriber reads it, and what follows, from the source,
 // and sees each stored Event once, in order.
 func TestAGapInTheNumbersIsReadFromTheSource(t *testing.T) {
+	t.Parallel()
 	source := &sliceSource{}
 	feed := newFeed(source)
 	for n := uint64(1); n <= 2; n++ {
@@ -427,6 +442,7 @@ func TestAGapInTheNumbersIsReadFromTheSource(t *testing.T) {
 // A Feed without a source drops the Events it trims from memory, not only from
 // its slice.
 func TestRetainZeroesTheTrimmedTail(t *testing.T) {
+	t.Parallel()
 	feed := newFeed(nil)
 	feed.ringCap = 4
 	for n := uint64(1); n <= 5; n++ {
@@ -464,6 +480,7 @@ func (b *blockingSource) EventsAfter(ctx context.Context, after uint64, limit in
 // The tail looks in the source while the stream is live, and a delta published
 // during the look is not lost: the look is not a catch-up.
 func TestTailDoesNotDropDeltasWhileItReads(t *testing.T) {
+	t.Parallel()
 	source := &blockingSource{entered: make(chan struct{}, 1), release: make(chan struct{})}
 	feed := newFeed(source)
 	source.add(storedEvent(1))
@@ -498,6 +515,7 @@ func TestTailDoesNotDropDeltasWhileItReads(t *testing.T) {
 // then, so the stored Events that the other Instance wrote still arrive, in
 // order, once each.
 func TestTailReadsEventsThatThisFeedWasNeverGiven(t *testing.T) {
+	t.Parallel()
 	source := &sliceSource{}
 	feed := newFeed(source)
 	for n := uint64(1); n <= 2; n++ {
@@ -533,6 +551,7 @@ func TestTailReadsEventsThatThisFeedWasNeverGiven(t *testing.T) {
 
 // Without SubscribeTail a stream reads only what its Feed is given.
 func TestWithoutTailAnIdleStreamStaysIdle(t *testing.T) {
+	t.Parallel()
 	source := &sliceSource{}
 	feed := newFeed(source)
 	sub, err := feed.Subscribe(context.Background(), SubscribeAfter(0))
@@ -563,6 +582,7 @@ func publishReturns(publish func()) bool {
 
 // A filter may close its own Subscription: it runs outside the Feed's lock.
 func TestFilterMayCloseItsSubscription(t *testing.T) {
+	t.Parallel()
 	feed := newFeed(nil)
 	var sub Subscription
 	ready := make(chan struct{})
@@ -586,6 +606,7 @@ func TestFilterMayCloseItsSubscription(t *testing.T) {
 // A filter on an Instance's Feed that closes its Subscription does not stall
 // the Session Feeds that mirror to it.
 func TestInstanceFilterMayCloseItsSubscription(t *testing.T) {
+	t.Parallel()
 	inst := newInstanceFeed()
 	first, second := newFeed(nil), newFeed(nil)
 	first.mirrorTo(inst)
@@ -613,6 +634,7 @@ func TestInstanceFilterMayCloseItsSubscription(t *testing.T) {
 // A filter that calls End while the subscriber reads the source does not lock
 // the subscription up.
 func TestFilterMayEndWhileTheTailReads(t *testing.T) {
+	t.Parallel()
 	source := &sliceSource{}
 	feed := newFeed(source)
 	var sub Subscription
@@ -642,6 +664,7 @@ func TestFilterMayEndWhileTheTailReads(t *testing.T) {
 // A panic in a filter, a label filter or an until function ends that
 // Subscription with an extension failure; the publisher goes on.
 func TestHostFunctionPanicEndsOnlyThatSubscription(t *testing.T) {
+	t.Parallel()
 	boom := func(Event) bool { panic("boom") }
 	for name, options := range map[string][]SubscribeOption{
 		"filter":  {SubscribeFilter(boom)},
@@ -686,6 +709,7 @@ type panicSource struct{}
 func (panicSource) EventsAfter(context.Context, uint64, int) ([]Event, error) { panic("boom") }
 
 func TestEventSourcePanicEndsTheSubscription(t *testing.T) {
+	t.Parallel()
 	feed := newFeed(panicSource{})
 	s, err := feed.Subscribe(context.Background(), SubscribeAfter(0))
 	if err != nil {
@@ -704,6 +728,7 @@ func TestEventSourcePanicEndsTheSubscription(t *testing.T) {
 // A filter that panics while a Session runs fails nothing: the Run ends, and
 // the Subscription reports it.
 func TestFilterPanicDoesNotHangTheSession(t *testing.T) {
+	t.Parallel()
 	s, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}))
 	if err != nil {
 		t.Fatal(err)
@@ -734,6 +759,7 @@ func TestFilterPanicDoesNotHangTheSession(t *testing.T) {
 
 // A panic in a subscribeVerify function ends the Subscription with an error.
 func TestVerifyPanicEndsTheSubscription(t *testing.T) {
+	t.Parallel()
 	source := &sliceSource{}
 	source.add(storedEvent(1))
 	feed := newFeed(source)

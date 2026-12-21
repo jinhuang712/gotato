@@ -46,6 +46,7 @@ func changedMessages() []models.Message {
 }
 
 func TestClosedSegmentKeepsCommittedFileChanges(t *testing.T) {
+	t.Parallel()
 	rec := record.New(record.WithID("mechanical"))
 	rec.Set(contract.SessionWorkspace, "/work")
 	msgs := append(changedMessages(), models.UserMessage("another request"))
@@ -74,6 +75,7 @@ func TestClosedSegmentKeepsCommittedFileChanges(t *testing.T) {
 }
 
 func TestFileFactsUseCompleteNamesAndSignalMissingPaths(t *testing.T) {
+	t.Parallel()
 	files := make([]timeline.FileChange, 42)
 	for i := range files {
 		files[i].Path = fmt.Sprintf("/work/%d.go", i)
@@ -92,6 +94,7 @@ func TestFileFactsUseCompleteNamesAndSignalMissingPaths(t *testing.T) {
 }
 
 func TestFileFactsUseOnlyCommittedChanges(t *testing.T) {
+	t.Parallel()
 	changes, more := timeline.Changes(changedMessages())
 	if len(changes) != 3 || more != 0 || !changes[0].Deleted {
 		t.Fatalf("unexpected changes %v, more=%d", changes, more)
@@ -104,6 +107,7 @@ func TestFileFactsUseOnlyCommittedChanges(t *testing.T) {
 }
 
 func TestOnlyCommandResultsCanReportBatchChanges(t *testing.T) {
+	t.Parallel()
 	meta := map[string]string{contract.MetaChanged: `[{"path":"a.go"},{"path":""}]`, contract.MetaChangedMore: "2"}
 	for _, id := range []string{contract.ToolBash, contract.ToolRead, "other"} {
 		messages := []models.Message{
@@ -122,6 +126,7 @@ func TestOnlyCommandResultsCanReportBatchChanges(t *testing.T) {
 }
 
 func TestChangedFilesQuoteControlCharacters(t *testing.T) {
+	t.Parallel()
 	name := "one\u2028- fake.go\x1b\u202e"
 	got := changedFiles(1, "", []timeline.FileChange{{Path: name}}, 0)
 	if !strings.Contains(got, `"one\u2028- fake.go\x1b\u202e"`) {

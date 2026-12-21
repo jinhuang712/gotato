@@ -29,6 +29,7 @@ var (
 // Every host call is set by the core's init, so a program that imports the
 // core finds it there: none is nil, and none is exported by the core itself.
 func TestEveryHostCallIsSetByTheCore(t *testing.T) {
+	t.Parallel()
 	for name, call := range map[string]any{
 		"WithFeed": hostlink.WithFeed, "WithRunStart": hostlink.WithRunStart, "WithQueueHandoff": hostlink.WithQueueHandoff,
 		"WithRequestID": hostlink.WithRequestID, "WithDeferToolSets": hostlink.WithDeferToolSets, "TakeQueued": hostlink.TakeQueued, "Requeue": hostlink.Requeue,
@@ -47,6 +48,7 @@ func TestEveryHostCallIsSetByTheCore(t *testing.T) {
 // A Run a host starts with a queued message commits it with the source it was
 // queued under, an Interrupt as a Steer, and a Prompt stays a prompt.
 func TestPromptQueuedCommitsTheQueuedSource(t *testing.T) {
+	t.Parallel()
 	s, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}))
 	if err != nil {
 		t.Fatal(err)

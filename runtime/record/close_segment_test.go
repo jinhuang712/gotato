@@ -12,6 +12,7 @@ import (
 )
 
 func TestMetadataEventsRebuildAcrossCloseSegment(t *testing.T) {
+	t.Parallel()
 	rec := record.New(record.WithID("metadata"))
 	record.StartLog(rec)
 	rec.Set("title", "Draft")
@@ -75,6 +76,7 @@ func checkpointOf(t *testing.T, rec *record.Record) core.CompactionEnded {
 // CloseSegment lists the Segments of the Context itself: the caller cannot
 // drop or move one, since it never names them.
 func TestCloseSegmentListsTheContextsSegmentsItself(t *testing.T) {
+	t.Parallel()
 	rec := record.New(record.WithID("lists"))
 	record.StartLog(rec)
 	for i, texts := range [][]string{{"one", "r1"}, {"two", "r2"}, {"three", "r3"}} {
@@ -97,6 +99,7 @@ func TestCloseSegmentListsTheContextsSegmentsItself(t *testing.T) {
 // Checkpoint, so the Checkpoint holds them; a compaction with none recorded
 // leaves them as they are, and a refused call changes nothing.
 func TestCloseSegmentSetsTheLoadedToolsFromTheCompaction(t *testing.T) {
+	t.Parallel()
 	rec := record.New(record.WithID("loaded"))
 	record.StartLog(rec)
 	rec.SetLoadedTools([]string{"files.read", "files.write", "crm.find"})

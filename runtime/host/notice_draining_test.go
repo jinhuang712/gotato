@@ -12,6 +12,7 @@ import (
 
 // Notice on a draining Runner must be host.ErrDraining.
 func TestNoticeWhileDrainingIsErrDraining(t *testing.T) {
+	t.Parallel()
 	runner, err := host.New(host.Config{
 		Store:    memStore(),
 		Profiles: registry(t, profile.AgentProfile{Name: "a", Model: testkit.NewFakeModel(testkit.Text("ok"))}), DefaultAgent: "a",

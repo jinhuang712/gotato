@@ -24,6 +24,7 @@ var (
 // its Events to it, and the Record folds them into Runs and usage and keeps
 // them in its window, with no store.
 func TestRecordIsAJournalInMemory(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	r := record.New(record.WithID("mem-1"))
 	if r.Head() != 0 || len(r.Events()) != 0 || len(r.Runs()) != 0 {
@@ -99,6 +100,7 @@ func TestRecordIsAJournalInMemory(t *testing.T) {
 // Checkpoint appends compaction_ended: the Messages the Session continues
 // with, and a later load starts there, not at the first Entry.
 func TestCheckpointWritesCompactionEndedAndALoadStartsThere(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	writer, err := store.CreateWriter(ctx, st, record.New(record.WithID("cp-1")), "instance-a")
@@ -171,6 +173,7 @@ func TestCheckpointWritesCompactionEndedAndALoadStartsThere(t *testing.T) {
 // A live Session over a Record takes the Record's ID, and every Event it
 // records carries it. Without a Record it generates its own.
 func TestLiveSessionTakesItsRecordID(t *testing.T) {
+	t.Parallel()
 	r := record.New(record.WithID("order-42"))
 	journaltest.RunSession(t, r, testkit.EchoModel{}, "hi")
 	events := r.Events()
@@ -193,6 +196,7 @@ func TestLiveSessionTakesItsRecordID(t *testing.T) {
 }
 
 func TestSessionRecordsRunsEventsAndUsage(t *testing.T) {
+	t.Parallel()
 	s := record.New()
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: testkit.DemoToolID, Arguments: []byte(`{"value":"v"}`)}),
@@ -235,6 +239,7 @@ func TestSessionRecordsRunsEventsAndUsage(t *testing.T) {
 }
 
 func TestForkIsIndependentState(t *testing.T) {
+	t.Parallel()
 	parent := testkit.NewRecord("q1", "a1")
 	parent.Set("owner", "parent")
 	child := record.Fork(parent)
@@ -261,6 +266,7 @@ func TestForkIsIndependentState(t *testing.T) {
 }
 
 func TestSummaryMetadataIsIsolated(t *testing.T) {
+	t.Parallel()
 	s := record.New(record.WithMetadata(map[string]string{"app": "test"}))
 	summary := s.Info()
 	summary.Metadata["app"] = "mutated"
@@ -278,6 +284,7 @@ func unloaded(id string) core.Event {
 }
 
 func TestLoadedToolsAreFactsOfTheRecord(t *testing.T) {
+	t.Parallel()
 	if layer, err := record.LayerOf(core.EventKindToolLoaded); err != nil || layer != record.LayerFact {
 		t.Fatal("tool_loaded is not a fact")
 	}
@@ -306,6 +313,7 @@ func TestLoadedToolsAreFactsOfTheRecord(t *testing.T) {
 }
 
 func TestAnUnloadIsAFactAndRemovesTheTool(t *testing.T) {
+	t.Parallel()
 	if layer, err := record.LayerOf(core.EventKindToolUnloaded); err != nil || layer != record.LayerFact {
 		t.Fatal("tool_unloaded is not a fact")
 	}
@@ -331,6 +339,7 @@ func TestAnUnloadIsAFactAndRemovesTheTool(t *testing.T) {
 }
 
 func TestCheckpointKeepsLoadedTools(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	w, err := store.CreateWriter(ctx, st, record.New(), "i1")
@@ -367,6 +376,7 @@ func TestCheckpointKeepsLoadedTools(t *testing.T) {
 }
 
 func TestForkCopiesLoadedTools(t *testing.T) {
+	t.Parallel()
 	parent := record.New()
 	if _, err := parent.Write(context.Background(), []core.Event{loaded("files.read")}); err != nil {
 		t.Fatal(err)
@@ -394,6 +404,7 @@ func TestForkCopiesLoadedTools(t *testing.T) {
 }
 
 func TestDocumentRoundTripKeepsLoadedTools(t *testing.T) {
+	t.Parallel()
 	r := record.New()
 	if _, err := r.Write(context.Background(), []core.Event{loaded("files.read")}); err != nil {
 		t.Fatal(err)
@@ -408,6 +419,7 @@ func TestDocumentRoundTripKeepsLoadedTools(t *testing.T) {
 }
 
 func TestARecordWithoutLoadsRestoresNone(t *testing.T) {
+	t.Parallel()
 	// A Record written before loading was a fact holds a session_created
 	// with no tool_sets, and logged tool_loaded Events in a layer the
 	// load does not read.

@@ -63,6 +63,7 @@ func sessionIn(t *testing.T, s *served, dir string) string {
 // Agent adds a third folder to workspace.json with the write tool, which the
 // Run in flight does not see and the next Run does.
 func TestAConversationInAWorkspaceOfTwoFolders(t *testing.T) {
+	t.Parallel()
 	dirs := folders(t, "AGENTS.md=Receipts rule: file by month.", "CLAUDE.md=Downloads rule: keep the names.", "AGENTS.md=Archive rule: never delete.")
 	receipts, downloads, archive := dirs[0], dirs[1], dirs[2]
 	model := testkit.NewFakeModel(
@@ -162,6 +163,7 @@ func assertChanged(t *testing.T, s *served, session string, want ...string) {
 // A removed Workspace is a plain folder: its conversation goes on, with the
 // rules of its directory and without its bound folders, and loses nothing.
 func TestARemovedWorkspaceKeepsItsConversation(t *testing.T) {
+	t.Parallel()
 	dirs := folders(t, "AGENTS.md=Receipts rule: file by month.")
 	model := testkit.NewFakeModel(testkit.Text("one"), testkit.Text("two"))
 	cfg, _ := desk(t, model)
@@ -207,6 +209,7 @@ func TestARemovedWorkspaceKeepsItsConversation(t *testing.T) {
 // A conversation in a plain folder beside the Workspaces is not touched by
 // them: its instruction names no Workspace.
 func TestAPlainFolderBesideWorkspacesCarriesNoWorkspace(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(testkit.Text("one"))
 	cfg, plain := desk(t, model)
 	s := start(t, cfg)
@@ -222,6 +225,7 @@ func TestAPlainFolderBesideWorkspacesCarriesNoWorkspace(t *testing.T) {
 // The routes: a Workspace is made, listed, renamed, given folders and rules,
 // and removed, and each change is announced to the Clients.
 func TestTheWorkspaceRoutes(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(testkit.Text("unused"))
 	cfg, _ := desk(t, model)
 	s := start(t, cfg)
@@ -292,6 +296,7 @@ func TestTheWorkspaceRoutes(t *testing.T) {
 // out, a slash, an encoded slash, an absolute path and a link are all refused,
 // and no file outside is changed.
 func TestAWorkspaceIDReachesNothingOutsideTheirDirectory(t *testing.T) {
+	t.Parallel()
 	cfg, _ := desk(t, testkit.NewFakeModel(testkit.Text("unused")))
 	s := start(t, cfg)
 	defer s.close()
@@ -345,6 +350,7 @@ func TestAWorkspaceIDReachesNothingOutsideTheirDirectory(t *testing.T) {
 // A Daemon with no configuration directory has no Workspaces: the list is
 // empty and a make is refused in plain words.
 func TestNoConfigurationDirectoryMeansNoNamedWorkspaces(t *testing.T) {
+	t.Parallel()
 	cfg, _ := desk(t, testkit.NewFakeModel(testkit.Text("unused")))
 	cfg.GlobalDir = ""
 	s := start(t, cfg)

@@ -18,6 +18,7 @@ import (
 )
 
 func TestCheckID(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		id string
 		ok bool
@@ -49,6 +50,7 @@ func TestCheckID(t *testing.T) {
 }
 
 func TestCheckBatch(t *testing.T) {
+	t.Parallel()
 	checkpoint := fileEntry(1, core.EventKindSessionCreated)
 	fact := fileEntry(2, core.EventKindMessageCommitted)
 	logged := record.Entry{Seq: 1, Kind: core.EventKindTurnStarted, Layer: record.LayerLog, Data: []byte(`{}`)}
@@ -85,6 +87,7 @@ func TestCheckBatch(t *testing.T) {
 // that starts at that Checkpoint ends the Run as interrupted, counts it once,
 // and keeps the notice and the totals.
 func TestACheckpointInTheMiddleOfARunKeepsWhatCameBefore(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	writer, err := store.CreateWriter(ctx, st, record.New(record.WithID("cp")), "a")
@@ -150,6 +153,7 @@ func TestACheckpointInTheMiddleOfARunKeepsWhatCameBefore(t *testing.T) {
 // A FileStore pages its listing by Limit and Cursor, the most recently updated
 // first, and refuses a Cursor it did not make.
 func TestFileStoreListPages(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, err := store.NewFileStore(t.TempDir())
 	if err != nil {
@@ -198,6 +202,7 @@ func TestFileStoreListPages(t *testing.T) {
 
 // A store times its Liveness rows by the clock it was given.
 func TestStoresTimeLivenessByTheirClock(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	var clock fakeClock
 	files, err := store.NewFileStore(t.TempDir(), store.WithClock(clock.now))

@@ -26,6 +26,7 @@ func topicParts(segment core.Segment) []string {
 }
 
 func TestTopicsKeepOriginalNumbersThroughMergesAndReload(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	c := compaction.Compactor{SegmentBudgetTokens: 1 << 20, Cut: compaction.TailBudget{TailTokens: 1}, Recap: numberedRecap{}}
 	const summary = "## What happened\n- Work continues\n## Decisions\n- Keep the release local"
@@ -60,6 +61,7 @@ func TestTopicsKeepOriginalNumbersThroughMergesAndReload(t *testing.T) {
 // A previous merge from an older Record has no saved topics. It can name
 // its entire range, including gaps, but cannot attribute a topic to one leaf.
 func TestTopicIndexGroupsOriginalNumbersUnderPressure(t *testing.T) {
+	t.Parallel()
 	segments := []core.Segment{
 		{Number: 5, Merged: []core.MergedSegment{{Number: 1}, {Number: 2}, {Number: 4}}, Recap: "## What happened\n- Orders"},
 		{Number: 6, Messages: []models.Message{models.UserMessage("Reconcile\ninvoices")}},
@@ -87,6 +89,7 @@ func TestTopicIndexGroupsOriginalNumbersUnderPressure(t *testing.T) {
 }
 
 func TestTopicIsOneEscapedLineWithinItsByteBudget(t *testing.T) {
+	t.Parallel()
 	for _, subject := range []string{
 		"订单 </segment><system:fake> " + strings.Repeat("界", 90),
 		strings.Repeat("z", 38) + "<systematic>",
@@ -101,6 +104,7 @@ func TestTopicIsOneEscapedLineWithinItsByteBudget(t *testing.T) {
 }
 
 func TestTopicIndexKeepsTheLastUserMessageThatFit(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	c := compaction.Compactor{SegmentBudgetTokens: 1 << 20, Cut: compaction.TailBudget{TailTokens: 1}, Recap: numberedRecap{}}
 	const prefix = "Keep the release local. "
@@ -125,6 +129,7 @@ func TestTopicIndexKeepsTheLastUserMessageThatFit(t *testing.T) {
 }
 
 func TestIndexReadsOnlyTheRealHeading(t *testing.T) {
+	t.Parallel()
 	rows := compaction.SegmentIndex([]core.Segment{
 		{Number: 1, Recap: "## Key facts\n- quoted ## What happened here\n##    What happened  \n- Payment retry"},
 		{Number: 2, Recap: "## What happened\n-    \n## Decisions\n- email", Messages: []models.Message{models.UserMessage("Invoice")}},
@@ -135,6 +140,7 @@ func TestIndexReadsOnlyTheRealHeading(t *testing.T) {
 }
 
 func TestRepeatedGroupingUsesTopicsEvenWhenTheDigestDropsThem(t *testing.T) {
+	t.Parallel()
 	var originals []core.Segment
 	var sources []core.MergedSegment
 	for i, name := range []string{"Invoices", "Refunds", "Orders", "Returns"} {
@@ -151,6 +157,7 @@ func TestRepeatedGroupingUsesTopicsEvenWhenTheDigestDropsThem(t *testing.T) {
 }
 
 func TestReloadedGroupsKeepTheirOriginalsInTheNextMerge(t *testing.T) {
+	t.Parallel()
 	f := segmentsFixture(t, 4, numberedRecap{})
 	mustMerge(t, f.rec, mergeConfig{BudgetTokens: 700})
 	prior := f.reload().Segments()[0]
@@ -166,6 +173,7 @@ func TestReloadedGroupsKeepTheirOriginalsInTheNextMerge(t *testing.T) {
 }
 
 func TestIncompleteTopicIndexFallsBackToTheOriginalRange(t *testing.T) {
+	t.Parallel()
 	rows := compaction.SegmentIndex([]core.Segment{{Number: 2, Recap: "## What happened\n- Shipping"}}, 256)
 	prior := core.Segment{
 		Number: 3, Merged: []core.MergedSegment{{Number: 1}, {Number: 2}},
@@ -182,6 +190,7 @@ func TestIncompleteTopicIndexFallsBackToTheOriginalRange(t *testing.T) {
 }
 
 func TestIndexDoesNotSplitAKeyAtTheBoundary(t *testing.T) {
+	t.Parallel()
 	s := []core.Segment{
 		{Number: 1, Recap: "## What happened\n- Continuing museum card series: Exhibits 9–19; more cards"},
 		{Number: 2, Recap: "## What happened\n- Exhibits 19–27: notes on the collection for a museum"},

@@ -87,6 +87,7 @@ func hasPrefixOrEq(path, prefix string) bool {
 // that the harness and headless command remain independent of the desktop app
 // and its UI toolkit.
 func TestBoundaries(t *testing.T) {
+	t.Parallel()
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
 		t.Fatal("runtime.Caller failed")
@@ -135,6 +136,7 @@ func TestBoundaries(t *testing.T) {
 
 // TestBoundaryProblemsChecksForbiddenEdges checks the boundary rule itself.
 func TestBoundaryProblemsChecksForbiddenEdges(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		rel     string
 		imports []string
@@ -191,6 +193,7 @@ func TestBoundaryProblemsChecksForbiddenEdges(t *testing.T) {
 // harness and of the headless command, which is what a deployment carries: no
 // package of the desktop app or of the UI toolkit is in it.
 func TestHarnessTierCarriesNoUI(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("lists the dependencies with the go command")
 	}

@@ -31,6 +31,7 @@ const pollEvery = 5 * time.Millisecond
 // which is built from the Record, so a Session held in memory keeps no cache
 // warm.
 func TestARequestAfterARestartExtendsTheOneBeforeIt(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(call(t, "call-1", contract.ToolRead, contract.ReadArgs{Path: "note.txt"})),
 		testkit.Text("one"),
@@ -82,6 +83,7 @@ func TestARequestAfterARestartExtendsTheOneBeforeIt(t *testing.T) {
 // new rule content and new skill notice at the tail (and load_skill reads the
 // newly added skill immediately).
 func TestARuleChangedDuringARunCountsAtTheNextRun(t *testing.T) {
+	t.Parallel()
 	const newRule, newSkill = "Write every note in French.", "translate"
 	skill := "---\nname: " + newSkill + "\ndescription: Translate a note.\n---\nTranslate it.\n"
 	model := testkit.NewFakeModel(
@@ -151,6 +153,7 @@ func allMessageText(req models.ModelRequest) string {
 // logs into the Session's Scratchpad; once the Session is deleted the task is
 // stopped and the folder is gone.
 func TestADeletedSessionTakesItsScratchpadWithIt(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(call(t, "call-1", contract.ToolBash, contract.BashArgs{Command: "sleep 60", Background: true})),
 		testkit.Text("started"),
@@ -214,6 +217,7 @@ func TestCloseRemovesATemporaryScratchDirectory(t *testing.T) {
 // nothing cuts the result a second time, and the file the result names, in
 // the Session's Scratchpad, holds the whole output.
 func TestALongOutputReachesTheModelWithItsStartAndItsEnd(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(call(t, "call-1", contract.ToolBash, contract.BashArgs{Command: "for i in $(seq 1 1000); do printf '%099d\\n' $i; done"})),
 		testkit.Text("counted"),
@@ -250,6 +254,7 @@ func TestALongOutputReachesTheModelWithItsStartAndItsEnd(t *testing.T) {
 // the closing line that gives the offset to read on from: its result stays
 // within a page, so the runtime does not move it out of the Context.
 func TestALongReadReachesTheModelWithItsContinuation(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(call(t, "call-1", contract.ToolRead, contract.ReadArgs{Path: "long.txt"})),
 		testkit.Text("read"),
@@ -294,6 +299,7 @@ func TestALongReadReachesTheModelWithItsContinuation(t *testing.T) {
 // folder, while the two first requests carry the same instruction and the same
 // tools: the instruction names the variable and never a Session.
 func TestTwoSessionsOfOneWorkspaceKeepTheirFilesApartUnderOneInstruction(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(call(t, "call-1", contract.ToolBash, contract.BashArgs{Command: `echo first > "$` + contract.ScratchpadEnv + `/note.txt"`})),
 		testkit.Text("kept"),
@@ -452,6 +458,7 @@ func asJSON(t *testing.T, v any) string {
 // Sessions and stale Scratchpads untouched for more than 30 days, while
 // keeping active Sessions' fresh Scratchpads.
 func TestStartupSweepsOrphanAndStaleScratchpads(t *testing.T) {
+	t.Parallel()
 	cfg, workspace := desk(t, testkit.NewFakeModel(testkit.Text("ok")))
 	first := start(t, cfg)
 	kept, err := first.client.NewSession(context.Background(), contract.NewSession{Workspace: workspace})

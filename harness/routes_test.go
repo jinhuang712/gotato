@@ -17,6 +17,7 @@ import (
 
 // Status, Catalog and the task routes answer from the Config.
 func TestStatusCatalogAndTasks(t *testing.T) {
+	t.Parallel()
 	tasks := &fakeTasks{}
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) {
 		cfg.Tasks = tasks
@@ -49,6 +50,7 @@ func TestStatusCatalogAndTasks(t *testing.T) {
 
 // RouteShutdown answers 202 and closes Shutdown.
 func TestShutdownRoute(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
 	select {
 	case <-r.h.Shutdown():
@@ -63,6 +65,7 @@ func TestShutdownRoute(t *testing.T) {
 
 // RouteEvents sends tasks when the count of running tasks changes.
 func TestEventsNoticeTasks(t *testing.T) {
+	t.Parallel()
 	tasks := &fakeTasks{}
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) { cfg.Tasks = tasks })
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, r.server.URL+contract.RouteEvents, nil)
@@ -83,6 +86,7 @@ func TestEventsNoticeTasks(t *testing.T) {
 // RouteEvents sends tasks when a task starts as another ends, which leaves the
 // count of running tasks as it was.
 func TestEventsNoticeTasksSwap(t *testing.T) {
+	t.Parallel()
 	tasks := &fakeTasks{}
 	tasks.put(1, 1)
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) { cfg.Tasks = tasks })
@@ -103,6 +107,7 @@ func TestEventsNoticeTasksSwap(t *testing.T) {
 
 // Drain refuses new Prompts and ends the event streams.
 func TestDrainRefusesPrompts(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
 	s := r.create(t.TempDir())
 	if err := r.h.Drain(context.Background()); err != nil {
@@ -115,6 +120,7 @@ func TestDrainRefusesPrompts(t *testing.T) {
 
 // A tool result past a page spills into the Record.
 func TestLargeResultsSpill(t *testing.T) {
+	t.Parallel()
 	call := models.ToolCall{ID: "c1", ToolID: "big", Arguments: []byte(`{}`)}
 	model := testkit.NewFakeModel(testkit.ToolCalls(call), testkit.Text("done"))
 	r := newRig(t, model, func(cfg *testConfig) {
@@ -137,6 +143,7 @@ func TestLargeResultsSpill(t *testing.T) {
 // The Daemon serves the runtime's routes that a Client calls, and answers
 // every other route of the runtime's handler with 404.
 func TestOnlyTheRoutesAClientCallsReachTheRuntime(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
 	s := r.create(t.TempDir())
 	id := s.ID
@@ -205,6 +212,7 @@ func (r *rig) noSuchSession(method, route string) bool {
 // writeError emits Retry-After when retry_after_ms is present, Handler() is
 // cached, and hub coalesces distinct notice kinds without dropping any.
 func TestStrictDecodeRetryAfterCachedHandlerAndHubCoalescing(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
 	if r.h.Handler() != r.h.Handler() {
 		t.Fatal("Handler() did not reuse the cached http.Handler")
@@ -259,6 +267,7 @@ func TestStrictDecodeRetryAfterCachedHandlerAndHubCoalescing(t *testing.T) {
 // isSessionDelete distinguishes whole-Session DELETE from sub-resource DELETE,
 // and GET RouteSession returns full LastRun/LastReply parity with listSessions.
 func TestSessionDeleteMatchAndGetSessionLastReply(t *testing.T) {
+	t.Parallel()
 	if !isSessionDelete(httptest.NewRequest(http.MethodDelete, "/v1/sessions/s1", nil)) {
 		t.Error("isSessionDelete rejected DELETE /v1/sessions/s1")
 	}

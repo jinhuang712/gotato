@@ -22,6 +22,7 @@ import (
 // Record holds after it, then the Events of later Runs as they happen, each
 // once and in order, with the Record's epoch told up front.
 func TestStreamSessionGoesOnAfterANumber(t *testing.T) {
+	t.Parallel()
 	runner, store := newRunner(t)
 	ctx := context.Background()
 	first, err := runner.Run(ctx, host.RunRequest{Prompt: "one"})
@@ -68,6 +69,7 @@ func TestStreamSessionGoesOnAfterANumber(t *testing.T) {
 // A client whose position cannot be resumed is told so, instead of reading
 // other Events under the same numbers.
 func TestStreamSessionRefusesAPositionItCannotResume(t *testing.T) {
+	t.Parallel()
 	runner, store := newRunner(t)
 	ctx := context.Background()
 	first, err := runner.Run(ctx, host.RunRequest{Prompt: "one"})
@@ -116,6 +118,7 @@ func TestStreamSessionRefusesAPositionItCannotResume(t *testing.T) {
 // A stream on an Instance that is not the Session's writer still follows the
 // Record: the Events another Instance writes reach it.
 func TestStreamSessionFollowsAnotherInstancesWrites(t *testing.T) {
+	t.Parallel()
 	store := memStore()
 	build := func(name string) *host.Runner {
 		runner, err := host.New(host.Config{
@@ -164,6 +167,7 @@ func equalNumbers(a, b []uint64) bool {
 // When the drain is over, a Session's stream ends after the Events already
 // stored, and says to reconnect and how long to wait.
 func TestDrainEndsSessionStreamsWithAReconnect(t *testing.T) {
+	t.Parallel()
 	runner, _ := newRunner(t)
 	ctx := context.Background()
 	first, err := runner.Run(ctx, host.RunRequest{Prompt: "one"})
@@ -211,6 +215,7 @@ func TestDrainEndsSessionStreamsWithAReconnect(t *testing.T) {
 // The wait that a stream gives its client is spread out, so the clients of a
 // lost instance do not all come back at the same instant.
 func TestReconnectWaitsAreJittered(t *testing.T) {
+	t.Parallel()
 	seen := map[int64]bool{}
 	for range 200 {
 		hint := host.NewReconnect("draining")
@@ -246,6 +251,7 @@ func replyOf(ctx context.Context, sub core.Subscription) (string, error) {
 }
 
 func TestSessionStreamSnippetReadsTheFinalReply(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	runner, err := host.New(host.Config{
 		Store:    memStore(),
@@ -295,6 +301,7 @@ func (c *loadCounter) Load(ctx context.Context, id string) (record.Loaded, error
 // An idle stream costs one Log read per look, and no Load: the epoch is checked
 // only after a read that returned Events.
 func TestIdleStreamDoesNotLoadTheSessionOnEveryLook(t *testing.T) {
+	t.Parallel()
 	store := &loadCounter{parts: partsOf(memStore())}
 	a := recreatedRunner(t, "a", asStore(store), 10*time.Millisecond)
 	ctx := context.Background()
@@ -318,6 +325,7 @@ func TestIdleStreamDoesNotLoadTheSessionOnEveryLook(t *testing.T) {
 // A stream that catches up on a long Record loads it once, as it opens, however
 // many pages it reads: the check of the epoch after each page reads one Entry.
 func TestACatchUpOfManyPagesLoadsTheRecordOnce(t *testing.T) {
+	t.Parallel()
 	store := &loadCounter{parts: partsOf(memStore())}
 	a := recreatedRunner(t, "a", asStore(store), -1)
 	ctx := context.Background()
@@ -350,6 +358,7 @@ func TestACatchUpOfManyPagesLoadsTheRecordOnce(t *testing.T) {
 // The Events B wrote reach A's subscriber, read from the Record, with no gap:
 // a stream never misses a stored Event, whoever wrote it.
 func TestSessionStreamHasNoGapAfterAnotherInstanceWrote(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := &watchedStore{parts: partsOf(memStore())}
 	liveness := steadyLiveness
@@ -407,6 +416,7 @@ func TestSessionStreamHasNoGapAfterAnotherInstanceWrote(t *testing.T) {
 // the same ID must not go on with the new Record's Events under the old
 // numbers: it ends with an error, whichever instance deleted the Session.
 func TestOpenStreamEndsWhenItsSessionIsCreatedAgain(t *testing.T) {
+	t.Parallel()
 	for _, where := range []string{"on the same instance", "on another instance"} {
 		t.Run(where, func(t *testing.T) {
 			store := memStore()
@@ -515,6 +525,7 @@ func recreate(t *testing.T, runner *host.Runner, id string) {
 // Runs come to the instance that holds the stream, before any look in the
 // store: opening the new Record ends the stream.
 func TestStreamEndsWhenThisInstanceOpensARecordCreatedAgainElsewhere(t *testing.T) {
+	t.Parallel()
 	store := memStore()
 	a, b := recreatedRunner(t, "a", store, -1), recreatedRunner(t, "b", store, -1)
 	ctx := context.Background()
@@ -545,6 +556,7 @@ func TestStreamEndsWhenThisInstanceOpensARecordCreatedAgainElsewhere(t *testing.
 // (b) The Record is created again while the stream's look is under way: what
 // the look read is checked after the read, so none of it is delivered.
 func TestStreamChecksTheEpochAfterTheReadNotBefore(t *testing.T) {
+	t.Parallel()
 	store := memStore()
 	gate := newGatedLog(store)
 	a, b := recreatedRunner(t, "a", asStore(gate), 10*time.Millisecond), recreatedRunner(t, "b", store, -1)
@@ -575,6 +587,7 @@ func TestStreamChecksTheEpochAfterTheReadNotBefore(t *testing.T) {
 // the read, as a look's is, so none of it is delivered. (A cut on this
 // instance is TestACutStreamEndsAtOnce.)
 func TestFirstCatchUpChecksTheEpochAfterItsRead(t *testing.T) {
+	t.Parallel()
 	store := memStore()
 	gate := newGatedLog(store)
 	a, b := recreatedRunner(t, "a", asStore(gate), -1), recreatedRunner(t, "b", store, -1)
@@ -606,6 +619,7 @@ func TestFirstCatchUpChecksTheEpochAfterItsRead(t *testing.T) {
 
 // (d) The Go API's StreamSession ends the same way.
 func TestStreamSessionEndsWhenTheSessionIsCreatedAgain(t *testing.T) {
+	t.Parallel()
 	store := memStore()
 	a := recreatedRunner(t, "a", store, -1)
 	ctx := context.Background()

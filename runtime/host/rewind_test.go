@@ -147,6 +147,7 @@ func userTexts(messages []models.Message) []string {
 // compactions have closed the Message since, from the copy in memory and from
 // the store alike. The Session keeps its ID, its usage and its count of Runs.
 func TestRewindSendsWhatTheModelWasSentThen(t *testing.T) {
+	t.Parallel()
 	for name, mutate := range map[string]func(*host.Config){"warm": nil, "loaded": noWarm} {
 		t.Run(name, func(t *testing.T) {
 			rig := newRewindRig(t, mutate)
@@ -186,6 +187,7 @@ func TestRewindSendsWhatTheModelWasSentThen(t *testing.T) {
 // none of what was left behind, also when the Session went back into a part it
 // had left behind before.
 func TestASegmentReadsBackNothingThatWasLeftBehind(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		play func(*rewindRig)
@@ -231,6 +233,7 @@ func TestASegmentReadsBackNothingThatWasLeftBehind(t *testing.T) {
 // Segment left behind is never taken for it, from the copy in memory and from
 // the store alike.
 func TestACompactionAfterARewindNumbersItsSegmentAnew(t *testing.T) {
+	t.Parallel()
 	for name, mutate := range map[string]func(*host.Config){"warm": nil, "loaded": noWarm} {
 		t.Run(name, func(t *testing.T) {
 			rig := newRewindRig(t, mutate)
@@ -271,6 +274,7 @@ func TestACompactionAfterARewindNumbersItsSegmentAnew(t *testing.T) {
 // A large result read back by its ref is the one of the history as it stands,
 // and not a later one of a part left behind whose call had the same ID.
 func TestALargeResultReadsBackFromTheHistoryAsItStands(t *testing.T) {
+	t.Parallel()
 	calls := 0
 	look, err := models.NewFuncTool("look", "looks", func(context.Context, struct{}) (string, error) {
 		calls++
@@ -299,6 +303,7 @@ func TestALargeResultReadsBackFromTheHistoryAsItStands(t *testing.T) {
 // A notice that waited for the Run left behind waits again, and one queued
 // since, which no Run took, is dropped, as is one of a kind the caller names.
 func TestRewindKeepsTheNoticesOfThatTime(t *testing.T) {
+	t.Parallel()
 	rig := newRewindRig(t, nil)
 	ctx := context.Background()
 	notice := func(kind, text string) {
@@ -340,6 +345,7 @@ func TestRewindKeepsTheNoticesOfThatTime(t *testing.T) {
 // Only a Message that started a Run can be gone back to, and a refusal changes
 // nothing.
 func TestRewindRefusesAMessageThatStartedNoRun(t *testing.T) {
+	t.Parallel()
 	st := memStore()
 	model := newStagedModel(false, "first reply", "second reply")
 	runner := messageRunner(t, st, "a", "", model)
@@ -384,6 +390,7 @@ func TestRewindRefusesAMessageThatStartedNoRun(t *testing.T) {
 // compacted, with the notice that waited. The part it leaves now can be gone
 // on with in the same way.
 func TestRewindGoesOnFromTheEndOfAPartLeftBehind(t *testing.T) {
+	t.Parallel()
 	for _, compacted := range []bool{false, true} {
 		t.Run(fmt.Sprint("compacted ", compacted), func(t *testing.T) {
 			rig := newRewindRig(t, nil)
@@ -432,6 +439,7 @@ func contextOf(t *testing.T, rig *rewindRig) string {
 
 // A Rewind takes one point: before a Message or after one.
 func TestRewindRefusesTwoPoints(t *testing.T) {
+	t.Parallel()
 	rig := newRewindRig(t, nil)
 	rig.say("a", "b")
 	_, err := rig.runner.Rewind(context.Background(), host.RewindRequest{SessionID: rig.id, Before: rig.message("b"), After: rig.message("a")})

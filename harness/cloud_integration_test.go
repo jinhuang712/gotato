@@ -181,6 +181,7 @@ func setCloudMCPTool(srv *sdk.Server, readOnly bool, calls *atomic.Int32) {
 // registry.Source + BaseInstruction, mcppool.Store, DisableShell sandbox, and
 // diskless web_fetch with zero local filesystem state.
 func TestCloudZeroShellPodIntegration(t *testing.T) {
+	t.Parallel()
 	var mcpCalls atomic.Int32
 	mcpHTTP, _ := newCloudMCPServer(t, true, &mcpCalls)
 	pageSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -327,6 +328,7 @@ func waitSessionCompleted(t *testing.T, cli *client.Client, id string, minMessag
 // (with OutputSpiller and BackgroundExecutor), Runner.Settle crash recovery
 // across pods, and frozen MCP execution drift refusal on a second pod.
 func TestCloudRemoteExecutorSettleAndMCPDriftIntegration(t *testing.T) {
+	t.Parallel()
 	var mcpCalls atomic.Int32
 	mcpHTTP, mcpSrv := newCloudMCPServer(t, true, &mcpCalls)
 	mem := store.NewMemoryStore()

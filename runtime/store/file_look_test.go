@@ -72,6 +72,7 @@ func look(t *testing.T, st *store.FileStore, after uint64, want int) {
 // A second look past the end of a Record lists no directory, so its cost does
 // not grow with the Record: it answers with the directory closed to listing.
 func TestFileStoreLooksPastTheEndWithoutAList(t *testing.T) {
+	t.Parallel()
 	dir, _, reader := lookStores(t)
 	look(t, reader, 4, 0)
 	epochs, err := os.ReadDir(filepath.Join(dir, "r"))
@@ -89,6 +90,7 @@ func TestFileStoreLooksPastTheEndWithoutAList(t *testing.T) {
 // A look past the end another process moved, or of a Record it deleted or
 // created again, answers from what is stored now.
 func TestFileStoreLookSeesAnotherProcess(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	_, writer, reader := lookStores(t)
 	look(t, reader, 4, 0)

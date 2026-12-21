@@ -19,6 +19,7 @@ import (
 // A fork inherits the Messages of its parent, and with them the refs of the
 // spilled results. The bodies stay in the parent's log, so the ref names it.
 func TestForkKeepsSpilledResultsReadable(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := memStore()
 	tool, err := models.NewFuncTool("large", "large result", func(context.Context, struct{}) (string, error) {
@@ -79,6 +80,7 @@ func TestForkKeepsSpilledResultsReadable(t *testing.T) {
 // finds a spilled call inside such a Segment in the log of the Session that
 // wrote it, not in the fork's own log.
 func TestForkReadsASpilledResultInAnInheritedSegment(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	body := strings.Repeat("order-88501,paid,41.20,some more text on the line\n", 2000)
 	model := testkit.NewFakeModel(
@@ -128,6 +130,7 @@ func TestForkReadsASpilledResultInAnInheritedSegment(t *testing.T) {
 // reads the rest through it; and an instance that loads the Session builds the
 // same request as the one that ran.
 func TestARunnerSpillsALargeResultAndReadsItBack(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := memStore()
 	body := strings.Repeat("order-88501,paid,41.20,some more text on the line\n", 21000)
@@ -183,6 +186,7 @@ func TestARunnerSpillsALargeResultAndReadsItBack(t *testing.T) {
 
 // An Agent with no tool is offered no read_result: there is nothing to spill.
 func TestAnAgentWithNoToolIsOfferedNoReadResult(t *testing.T) {
+	t.Parallel()
 	runner, err := host.New(host.Config{Store: memStore(), Profiles: registry(t, profile.AgentProfile{Name: "a", Model: testkit.NewFakeModel(testkit.Text("hi"))}), DefaultAgent: "a"})
 	if err != nil {
 		t.Fatal(err)
@@ -208,6 +212,7 @@ func (s bigToolSet) Tools(context.Context) ([]models.Tool, error) {
 // it is offered read_result from its first request, and the tool list does
 // not change on the Turn the result is spilled.
 func TestAToolSetOnlyAgentIsOfferedReadResult(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	body := strings.Repeat("order-88501,paid,41.20,some more text on the line\n", 21000)
 	model := testkit.NewFakeModel(
@@ -281,6 +286,7 @@ func inspectJSON(t *testing.T, runner *host.Runner, id string) (string, []string
 // back through the Runner, and every instance that loads the Session, from a
 // Checkpoint or between two, offers the same Tools and builds the same request.
 func TestReadSegmentIsOfferedAndEveryInstanceOffersTheSameTools(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := memStore()
 	readCall := testkit.ToolCalls(models.ToolCall{ID: "read-1", ToolID: "read_segment", Arguments: []byte(`{"segment":1}`)})
@@ -392,6 +398,7 @@ func TestReadSegmentIsOfferedAndEveryInstanceOffersTheSameTools(t *testing.T) {
 // Inspect takes one InspectConfig: its Instruction replaces the Session's for
 // that inspection only.
 func TestInspectConfigOverridesTheInstructionForOneInspection(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	runner, _ := newRunner(t, profile.AgentProfile{Name: "a", Model: testkit.EchoModel{}, Instruction: "spec instruction"})
 	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "a"})

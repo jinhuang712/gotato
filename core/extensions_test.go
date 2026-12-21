@@ -38,6 +38,7 @@ var notExtensions = map[string]string{
 // may extend is read in one file per package, and a new one is added on
 // purpose.
 func TestExtensionsAreDeclaredInOneFile(t *testing.T) {
+	t.Parallel()
 	root := moduleRoot(t)
 	seen := map[string]bool{}
 	for _, pkg := range extensionPackages {
@@ -114,6 +115,7 @@ func pluggable(spec ast.Spec) (string, bool) {
 
 // The check sees an interface outside extensions.go, and leaves an Option out.
 func TestPluggableTypes(t *testing.T) {
+	t.Parallel()
 	found := pluggableTypes(t, filepath.Join(moduleRoot(t), "core"))
 	for name, file := range map[string]string{"ContextBuilder": extensionsFile, "TurnStopper": extensionsFile, "Event": "events.go", "ContextBuilderFunc": "context.go"} {
 		if found[name] != file {

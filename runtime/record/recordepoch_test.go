@@ -20,6 +20,7 @@ import (
 // Record is deleted and created again under the same ID. A stream resumes from
 // a position only when its client's epoch is the Record's.
 func TestRecordEpochIsStableAcrossLoadsAndChangesWithANewRecord(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	created, err := store.CreateWriter(ctx, st, record.New(record.WithID("same")), "a", store.WithIdle())
@@ -97,6 +98,7 @@ func TestRecordEpochIsStableAcrossLoadsAndChangesWithANewRecord(t *testing.T) {
 // at the same length, must not write into the new Record: its Entries belong
 // to another log, and the new Record's Info would name the old epoch.
 func TestWriterOfADeletedRecordCannotAppendToARecordCreatedAgain(t *testing.T) {
+	t.Parallel()
 	stores := map[string]func(t *testing.T) store.Records{
 		"memory": func(*testing.T) store.Records { return store.NewMemoryStore() },
 		"file": func(t *testing.T) store.Records {

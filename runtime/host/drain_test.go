@@ -23,6 +23,7 @@ import (
 // it drains, its Liveness row says so, it takes no new Session, and another
 // instance still waits for a Session it is using.
 func TestDrainCommitsRunsAndReleasesClaims(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{"memory", "file"} {
 		t.Run(kind, func(t *testing.T) {
 			ctx := context.Background()
@@ -164,6 +165,7 @@ func checkCommittedAndReleased(t *testing.T, ctx context.Context, open func() st
 // its deadline is stopped, saved and released, and each stopped Run returns
 // with a reconnect hint only after every Run of the drain is released.
 func TestDrainDeadlineStopsRunsAndSaysReconnect(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := memStore()
 	model := &gatedEcho{gate: make(chan struct{}), started: make(chan string, 8)}
@@ -233,6 +235,7 @@ func TestDrainDeadlineStopsRunsAndSaysReconnect(t *testing.T) {
 }
 
 func TestCapacityAndDrain(t *testing.T) {
+	t.Parallel()
 	block := make(chan struct{})
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	model.Block = block
@@ -264,6 +267,7 @@ func TestCapacityAndDrain(t *testing.T) {
 }
 
 func TestDrainCancelsQueuedRun(t *testing.T) {
+	t.Parallel()
 	block := make(chan struct{})
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	model.Block = block
@@ -312,6 +316,7 @@ func TestDrainCancelsQueuedRun(t *testing.T) {
 // compaction's own write is refused. A deploy loses the compaction it was
 // asked to wait for.
 func TestDrainMustWaitForACompactionInFlight(t *testing.T) {
+	t.Parallel()
 	store := newKindGate(memStore(), core.EventKindCompactionEnded)
 	hold := store.holds[core.EventKindCompactionEnded]
 	runner := newRunnerOn(t, asStore(store), profile.AgentProfile{Name: "a", Model: testkit.EchoModel{}}, noWarm)
@@ -365,6 +370,7 @@ func (s *slowBeatStore) Beat(ctx context.Context, row store.InstanceRow, ttl tim
 // leave a window in which Runs are admitted on an Instance the others already
 // see leaving.
 func TestDrainMarksDrainingBeforeTheRowIsWritten(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := &slowBeatStore{parts: partsOf(memStore())}
 	a := instanceRunner(t, asStore(store), "instance-a", testkit.EchoModel{}, host.Heartbeat{TTL: 3 * time.Second, Wait: time.Second})
@@ -394,6 +400,7 @@ func TestDrainMarksDrainingBeforeTheRowIsWritten(t *testing.T) {
 // A tool that ignores its context holds a Run, and Drain after its ctx ended
 // waits for the Run only a bounded time.
 func TestDrainReturnsAfterItsContextEvenForAToolThatIgnoresIt(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	stuck := make(chan struct{})
 	started := make(chan struct{})
@@ -432,6 +439,7 @@ func TestDrainReturnsAfterItsContextEvenForAToolThatIgnoresIt(t *testing.T) {
 
 // A draining Runner does not claim an idle Session for a compaction.
 func TestCompactRefusesWhileDraining(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	a := instanceRunner(t, memStore(), "instance-a", testkit.EchoModel{}, steadyLiveness)
 	s, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
@@ -450,6 +458,7 @@ func TestCompactRefusesWhileDraining(t *testing.T) {
 // Drain has a bound of its own: a Run still going when Config.DrainTimeout is
 // over is stopped, with a ctx that has no deadline.
 func TestDrainHasATimeoutOfItsOwn(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	block := make(chan struct{})
@@ -489,6 +498,7 @@ func TestDrainHasATimeoutOfItsOwn(t *testing.T) {
 }
 
 func TestDrainTimeoutDefaultsToTenSeconds(t *testing.T) {
+	t.Parallel()
 	if host.DefaultDrainTimeout != 10*time.Second {
 		t.Fatalf("DefaultDrainTimeout = %v, want 10s", host.DefaultDrainTimeout)
 	}
@@ -512,6 +522,7 @@ func (m *stubbornModel) Config() models.ModelConfig { return models.ModelConfig{
 // A model call that ignores its context keeps the Run going after Drain
 // stopped it; Drain still returns after the stop wait.
 func TestDrainReturnsAfterTheStopWaitForAModelThatIgnoresItsContext(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	model := &stubbornModel{started: make(chan struct{}), release: make(chan struct{})}
 	a, err := host.New(host.Config{

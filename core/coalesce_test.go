@@ -14,6 +14,7 @@ import (
 // output message. The Message holds one Part per contiguous block of one
 // kind, and a Reasoning block closes when its signature arrives.
 func TestStreamedDeltasCoalesceIntoBlocks(t *testing.T) {
+	t.Parallel()
 	sig := []byte(`{"id":"rs_1"}`)
 	model := &testModel{scripts: [][]models.ModelEvent{{
 		{Kind: models.ModelEventKindReasoningDelta, Text: "think"},
@@ -59,6 +60,7 @@ func TestStreamedDeltasCoalesceIntoBlocks(t *testing.T) {
 // signature overwrote the first block's, and the first block was lost on
 // replay. Each Done that finds no unsigned reasoning Part starts a new one.
 func TestReasoningDoneWithoutDeltasKeepsEachBlock(t *testing.T) {
+	t.Parallel()
 	first := []byte(`{"type":"thinking","thinking":"think","signature":"s1"}`)
 	second := []byte(`{"type":"redacted_thinking","data":"d2"}`)
 	for _, tc := range []struct {

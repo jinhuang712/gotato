@@ -14,6 +14,7 @@ import (
 // The Events of a step ride its write: the steps of a Run with two tool calls,
 // in order, with the Events each one holds.
 func TestJournalWritesEachStepWithItsEvents(t *testing.T) {
+	t.Parallel()
 	journal := &journalTranscript{}
 	session, err := NewSession(context.Background(), WithModel(echoToolModel("call-1", "call-2")), WithTools(&scriptedTool{}), WithTranscript(journal))
 	if err != nil {
@@ -55,6 +56,7 @@ func TestJournalWritesEachStepWithItsEvents(t *testing.T) {
 }
 
 func TestJournalStampsMetadataWithOpenTurn(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	journal := &journalTranscript{}
 	session := &Session{events: sessionEvents{journal: journal}}
@@ -133,6 +135,7 @@ func TestJournalStampsMetadataWithOpenTurn(t *testing.T) {
 }
 
 func TestJournalKeepsOpenTurnWhenWriteFails(t *testing.T) {
+	t.Parallel()
 	journal := &journalTranscript{failAt: EventKindTurnEnded, failErr: errors.New("disk full")}
 	session := &Session{events: sessionEvents{journal: journal}}
 	run := runState{a: session, runID: "run"}
@@ -156,6 +159,7 @@ func TestJournalKeepsOpenTurnWhenWriteFails(t *testing.T) {
 }
 
 func TestToolResultsCommitPerGroup(t *testing.T) {
+	t.Parallel()
 	journal := &journalTranscript{}
 	session, err := NewSession(context.Background(), WithModel(echoToolModel("call-1", "call-2")), WithTools(&scriptedTool{}), WithTranscript(journal))
 	if err != nil {
@@ -177,6 +181,7 @@ func TestToolResultsCommitPerGroup(t *testing.T) {
 }
 
 func TestReplyPartsMergeDeltas(t *testing.T) {
+	t.Parallel()
 	delta := strings.Repeat("a", 100)
 	var events []models.ModelEvent
 	for range 100 {
@@ -213,6 +218,7 @@ func TestReplyPartsMergeDeltas(t *testing.T) {
 }
 
 func TestJournalFailureStopsBeforeTheModelCall(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		err  error
@@ -246,6 +252,7 @@ func TestJournalFailureStopsBeforeTheModelCall(t *testing.T) {
 // An Event reaches a subscriber only after its write: while the write waits,
 // the subscriber has not seen it, and when the write fails it never does.
 func TestEventsAreSentAfterTheirWrite(t *testing.T) {
+	t.Parallel()
 	hold := make(chan struct{})
 	writing := make(chan struct{}, 1)
 	journal := &journalTranscript{hold: hold, writing: writing, holdKinds: map[EventKind]bool{EventKindMessageCommitted: true}}
@@ -278,6 +285,7 @@ func TestEventsAreSentAfterTheirWrite(t *testing.T) {
 }
 
 func TestFailedWriteSendsNothing(t *testing.T) {
+	t.Parallel()
 	journal := &journalTranscript{failAt: EventKindReplyStarted, failErr: errors.New("disk full")}
 	session, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}), WithTranscript(journal))
 	if err != nil {
@@ -297,6 +305,7 @@ func TestFailedWriteSendsNothing(t *testing.T) {
 // A delta is sent at once and carries the number of the stored Event it
 // follows; it is not stored.
 func TestDeltasCarryTheNumberOfTheEventTheyFollow(t *testing.T) {
+	t.Parallel()
 	journal := &journalTranscript{}
 	model := &testModel{scripts: [][]models.ModelEvent{{
 		{Kind: models.ModelEventKindReasoningDelta, Text: "think"}, {Kind: models.ModelEventKindTextDelta, Text: "a"}, {Kind: models.ModelEventKindTextDelta, Text: "b"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn},
@@ -335,6 +344,7 @@ func TestDeltasCarryTheNumberOfTheEventTheyFollow(t *testing.T) {
 
 // A Session without a store still numbers and sends its Events.
 func TestSessionWithoutAStoreNumbersItsEvents(t *testing.T) {
+	t.Parallel()
 	session, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindTextDelta, Text: "hi"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}))
 	if err != nil {
 		t.Fatal(err)
@@ -361,6 +371,7 @@ func TestSessionWithoutAStoreNumbersItsEvents(t *testing.T) {
 
 // A Journal's own error text stays on the Cause: Message reaches clients.
 func TestJournalErrorKeepsForeignTextOffMessage(t *testing.T) {
+	t.Parallel()
 	failure := journalError(errors.New("dsn=postgres://user:hunter2@db"))
 	if failure.Code != models.CodeStoreFailure || strings.Contains(failure.Message, "hunter2") {
 		t.Fatalf("journalError = %+v", failure)
@@ -385,6 +396,7 @@ func (j *ctxJournal) Write(ctx context.Context, events []Event) ([]Event, error)
 // The Run's last write does not die with the caller's ctx: a Journal that
 // honors its ctx still receives run_ended after a deadline.
 func TestFinalWriteSurvivesCanceledContext(t *testing.T) {
+	t.Parallel()
 	journal := &ctxJournal{}
 	block := make(chan struct{})
 	defer close(block)

@@ -13,6 +13,7 @@ import (
 // TestInstalledMCPFilesystem exercises a separately installed stdio server
 // against a temporary folder. The scripted model tries both call paths.
 func TestInstalledMCPFilesystem(t *testing.T) {
+	t.Parallel()
 	bin := os.Getenv("GOTATO_MCP_FILESYSTEM")
 	if bin == "" {
 		t.Skip("set GOTATO_MCP_FILESYSTEM to the path of mcp-server-filesystem")

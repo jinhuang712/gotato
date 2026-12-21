@@ -14,6 +14,7 @@ import (
 // provider gave it, and the call the model begins to write, which makes the
 // text before it commentary. A delta that only names a phase is sent on too.
 func TestDeltasSayWhatTheReplyIs(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	call := models.ToolCall{ID: "call-1", ToolID: "demo.echo", Arguments: []byte(`{"value":"x"}`)}
 	model := &testModel{scripts: [][]models.ModelEvent{
@@ -64,6 +65,7 @@ func TestDeltasSayWhatTheReplyIs(t *testing.T) {
 // The parts of a reply kept as it streams end where its phase changes, so a
 // client that reads them back knows what each was.
 func TestAKeptPartHoldsOnePhase(t *testing.T) {
+	t.Parallel()
 	journal := &journalTranscript{durable: true}
 	long := strings.Repeat("a", replyPartBytes)
 	s, err := NewSession(context.Background(), WithTranscript(journal), WithModel(&testModel{scripts: [][]models.ModelEvent{{

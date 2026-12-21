@@ -20,6 +20,7 @@ import (
 // without touching the local filesystem; with ResolveWorkspace, it delegates
 // normalization and validation to the configured adapter.
 func TestNewSessionWorkspace(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
 	if got := r.create("").Workspace; got != "" {
 		t.Errorf("empty workspace = %q, want empty", got)
@@ -63,6 +64,7 @@ func TestNewSessionWorkspace(t *testing.T) {
 // CreateSession accepts an explicit ID and caller metadata, rejects reserved
 // keys and duplicate IDs, and preserves caller metadata across Fork.
 func TestNewSessionIDAndMetadata(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
 	req := contract.NewSession{
 		ID:        "lark-chat-42",
@@ -108,6 +110,7 @@ func TestNewSessionIDAndMetadata(t *testing.T) {
 // Deleting a Session and recreating it under the same explicit ID must not
 // resurrect cached byPerson, title, or ran facts from the previous Record.
 func TestReusedSessionIDResetsCachedFacts(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
 	var first contract.SessionInfo
 	if status := r.do(http.MethodPost, contract.RouteSessions, contract.NewSession{ID: "reuse-me", Workspace: "ws-1"}, &first); status != http.StatusCreated {
@@ -140,6 +143,7 @@ func TestReusedSessionIDResetsCachedFacts(t *testing.T) {
 // GET RouteSession fetches one Session in O(1), returns 404 when missing, and
 // list/search reads stay read-only without poisoning execution workspace state.
 func TestGetSessionAndReadOnlyViewFacts(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
 	var created contract.SessionInfo
 	req := contract.NewSession{ID: "direct-1", Workspace: "ws-new", Metadata: map[string]string{"chat": "oc_1"}}
@@ -182,6 +186,7 @@ func TestGetSessionAndReadOnlyViewFacts(t *testing.T) {
 // Deleting a Session and immediately recreating the same explicit ID serializes
 // cleanup so delayed watcher SessionDeleted events cannot destroy the replacement.
 func TestDeleteAndRecreateSameIDProtectsReplacement(t *testing.T) {
+	t.Parallel()
 	var forgets atomic.Int32
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), func(cfg *testConfig) {
 		cfg.Forget = func(models.SessionID) { forgets.Add(1) }
@@ -214,6 +219,7 @@ func TestDeleteAndRecreateSameIDProtectsReplacement(t *testing.T) {
 
 // GET RouteSessions paginates with limit and cursor and rejects invalid limits.
 func TestListSessionsPagination(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
 	for range 5 {
 		r.create("ws")
@@ -253,6 +259,7 @@ func TestListSessionsPagination(t *testing.T) {
 }
 
 func TestNewSessionInitialModelAndEffort(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
 	const model = "anthropic/claude-opus-5-5"
 	const effort = "low"
@@ -275,6 +282,7 @@ func TestNewSessionInitialModelAndEffort(t *testing.T) {
 }
 
 func TestNewSessionRejectsInvalidModelOrEffort(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
 	dir := t.TempDir()
 	for _, tc := range []struct {
@@ -301,6 +309,7 @@ func TestNewSessionRejectsInvalidModelOrEffort(t *testing.T) {
 // A Prompt's Model and Effort choose the profile, and stay for the next
 // Prompt that names none.
 func TestModelAndEffortAreRemembered(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
 	s := r.create(t.TempDir())
 	if d := r.h.setup().Default; s.Model != d.Model || s.Effort != d.Effort || d.Model == "" {
@@ -330,6 +339,7 @@ func TestModelAndEffortAreRemembered(t *testing.T) {
 
 // Sessions stay across two Harnesses on one DataDir.
 func TestSessionsAreKeptAcrossRestarts(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	first := newRig(t, model, func(cfg *testConfig) { cfg.DataDir = dir })
@@ -351,6 +361,7 @@ func TestSessionsAreKeptAcrossRestarts(t *testing.T) {
 // RouteEvents sends sessions on create, Run start and Run end, and counts
 // its Client.
 func TestEventsNoticeSessions(t *testing.T) {
+	t.Parallel()
 	model, release := blocked(testkit.Text("done"))
 	r := newRig(t, model, nil)
 	defer release()

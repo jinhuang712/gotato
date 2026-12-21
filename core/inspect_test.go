@@ -36,6 +36,7 @@ func (shout) Convert(_ context.Context, messages []models.Message) ([]models.Mes
 }
 
 func TestInspectContextMatchesTheNextTurn(t *testing.T) {
+	t.Parallel()
 	s := testkit.NewRecord("where is order 42?", "let me check", "please hurry")
 	model := testkit.NewFakeModel(testkit.Text("on its way"))
 	temperature := 0.2
@@ -87,6 +88,7 @@ func TestInspectContextMatchesTheNextTurn(t *testing.T) {
 }
 
 func TestInspectContextIsRefusedDuringARun(t *testing.T) {
+	t.Parallel()
 	called := make(chan struct{})
 	release := make(chan struct{})
 	model := testkit.NewFuncModel(func(ctx context.Context, _ models.ModelRequest) (testkit.Script, error) {

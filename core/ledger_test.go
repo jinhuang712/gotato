@@ -57,6 +57,7 @@ func checkLedger(t *testing.T, events []Event) (open []models.MessageID) {
 // written, whatever the callers race on: no message is queued and then
 // rejected.
 func TestConcurrentSteersAtTheLimitNeverQueueThenReject(t *testing.T) {
+	t.Parallel()
 	limits := defaultLimits()
 	limits.MaxSteerMessages = 1
 	model := &recordingModel{scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done")}, started: make(chan int, 8), gate: make(chan struct{}, 8)}
@@ -122,6 +123,7 @@ func dropWhys(events []Event, texts map[models.MessageID]string) map[string]stri
 // commit_failed, and the rest waits: for the host under handoff, else it is
 // dropped when the Run ends.
 func TestAFailedCommitSettlesEveryTakenMessage(t *testing.T) {
+	t.Parallel()
 	const steers = 3
 	for _, handoff := range []bool{false, true} {
 		for fits := range steers {
@@ -202,6 +204,7 @@ func TestAFailedCommitSettlesEveryTakenMessage(t *testing.T) {
 // A notice that cannot be committed at the head of a Turn is dropped, and the
 // notices behind it wait for the next Run.
 func TestAFailedNoticeCommitKeepsTheNoticesBehindIt(t *testing.T) {
+	t.Parallel()
 	const notices = 3
 	for fits := range notices {
 		t.Run(fmt.Sprintf("commits=%d", fits), func(t *testing.T) {
@@ -244,6 +247,7 @@ func TestAFailedNoticeCommitKeepsTheNoticesBehindIt(t *testing.T) {
 // A message the Transcript took is committed, even when its Event could not be
 // written: it never goes back to the queue, or the next Run commits it twice.
 func TestACommittedMessageIsNeverPutBack(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done")}, started: make(chan int, 8), gate: make(chan struct{}, 8)}
 	session, err := NewSession(context.Background(), WithModel(model), WithTools(&scriptedTool{}), withQueueHandoff(), WithTranscript(&failSteerJournal{}))
 	if err != nil {

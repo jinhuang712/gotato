@@ -20,6 +20,7 @@ import (
 // The letter of a closed Segment names what there is, and there is none when
 // nothing changed.
 func TestTheLetterOfAClosedSegmentNamesWhatWentOutOfSight(t *testing.T) {
+	t.Parallel()
 	if letter, ok := postoffice.SegmentClosed("s1", 3, timeline.Ledger{}, nil); ok {
 		t.Errorf("a Segment with nothing to say got %+v", letter)
 	}
@@ -38,6 +39,7 @@ func TestTheLetterOfAClosedSegmentNamesWhatWentOutOfSight(t *testing.T) {
 // A Segment that closes with no Run going waits for the next Run, once; a
 // merged one has no letter.
 func TestASegmentClosedBetweenRunsWaitsForTheNext(t *testing.T) {
+	t.Parallel()
 	h := &Harness{}
 	source := core.SegmentSource{FromNumber: 1, ToNumber: 9}
 	h.noteClosed("s1", core.Segment{Number: 1, Source: source})
@@ -51,6 +53,7 @@ func TestASegmentClosedBetweenRunsWaitsForTheNext(t *testing.T) {
 }
 
 func TestWithinIsRelativeInsideTheWorkspace(t *testing.T) {
+	t.Parallel()
 	ws := filepath.FromSlash("/w")
 	for path, want := range map[string]string{"/w/a/b.go": "a/b.go", "/other/c.go": "/other/c.go", "/w/..d": "..d"} {
 		if got := within(ws, filepath.FromSlash(path)); got != filepath.FromSlash(want) {
@@ -121,6 +124,7 @@ func (t stubTool) Execute(context.Context, models.ToolUse, models.ToolProgressFu
 // When compaction closes a Segment during a Run, segment_closed is committed
 // synchronously before the very first post-compaction model request is sent.
 func TestSegmentClosedNoticeReachesFirstPostCompactionRequest(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	appPath := filepath.Join(ws, "app.py")
 	model := &scriptedModel{steps: []any{
@@ -210,6 +214,7 @@ func TestSegmentClosedNoticeReachesFirstPostCompactionRequest(t *testing.T) {
 // call groups, and the first post-compaction request receives a freshly
 // rebased workspace_context notice synchronously.
 func TestCompactionRebasesWorkspaceContextAndStripsStaleSnapshot(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	ctxText := "<workspace>\n" + ws + "\n</workspace>\n\n<instructions layer=\"workspace\" path=\"" + filepath.Join(ws, "AGENTS.md") + "\">Follow rule alpha.</instructions>"
 	model := &scriptedModel{steps: []any{

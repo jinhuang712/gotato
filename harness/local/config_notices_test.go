@@ -35,6 +35,7 @@ func configNotices(request models.ModelRequest) []string {
 // model of the next Run once, also when another Daemon starts that Run. A
 // skill the model never loaded is not told, nor is a Run with no change.
 func TestAChangedRuleOrLoadedSkillIsToldOnce(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(call(t, "call-1", contract.ToolLoadSkill, contract.LoadSkillArgs{Name: "note"})),
 		testkit.Text("one"), testkit.Text("two"), testkit.Text("three"), testkit.Text("four"), testkit.Text("five"),
@@ -91,6 +92,7 @@ func TestAChangedRuleOrLoadedSkillIsToldOnce(t *testing.T) {
 // back once more writes the notices anew and not a second time, and so does a
 // fork from there.
 func TestGoingBackTellsAChangeLeftBehind(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(call(t, "call-1", contract.ToolLoadSkill, contract.LoadSkillArgs{Name: "note"})),
 		testkit.Text("one"), testkit.Text("two"), testkit.Text("three"), testkit.Text("four"), testkit.Text("five"), testkit.Text("six"), testkit.Text("seven"),
@@ -150,6 +152,7 @@ func TestGoingBackTellsAChangeLeftBehind(t *testing.T) {
 // A fork into another workspace tells the model its new workspace and runs
 // sandbox tools against the new directory while keeping prior history.
 func TestAForkIntoAnotherWorkspaceTellsTheModel(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(
 		testkit.Text("in A"),
 		testkit.ToolCalls(call(t, "read-b", contract.ToolRead, contract.ReadArgs{Path: "note.txt"})),
@@ -197,6 +200,7 @@ func TestAForkIntoAnotherWorkspaceTellsTheModel(t *testing.T) {
 // A mid-Run fork cut at Run 2's prompt before a pending rules_changed notice
 // committed still regenerates that rules_changed notice on its next Run.
 func TestMidRunForkBeforePendingRulesNoticeRegeneratesIt(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(testkit.Text("one"), testkit.Text("two"), testkit.Text("three"))
 	cfg, workspace := desk(t, model)
 	rules := filepath.Join(workspace, "AGENTS.md")

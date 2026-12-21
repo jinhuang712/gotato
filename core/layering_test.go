@@ -125,6 +125,7 @@ var sharedInternal = []string{"internal/hostlink", "internal/recordlink", "inter
 // shared package of internal/ use the standard library alone, and the module
 // root holds no Go package.
 func TestLayering(t *testing.T) {
+	t.Parallel()
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Dir(filepath.Dir(file)) // the module root: documents, and directories of packages
 	if files, _ := filepath.Glob(filepath.Join(root, "*.go")); len(files) > 0 {
@@ -262,6 +263,7 @@ func modulePackages(t *testing.T, root string) []string {
 // TestLayeringProblems tests the check itself: an edge outside the table, an
 // edge to a test tool, and a stale entry each fail, and the real edges pass.
 func TestLayeringProblems(t *testing.T) {
+	t.Parallel()
 	p := func(rel string) string { return modulePath + "/" + rel }
 	cases := []struct {
 		name     string
@@ -293,6 +295,7 @@ func TestLayeringProblems(t *testing.T) {
 // them), so does a layer's import of a package beside the layers, and the
 // imports that point down, or stay in the layer, pass.
 func TestOrderProblems(t *testing.T) {
+	t.Parallel()
 	p := func(rel string) string { return modulePath + "/" + rel }
 	cases := []struct {
 		pkg      string

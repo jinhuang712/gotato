@@ -67,6 +67,7 @@ func (e *toolStages) After(_ context.Context, result models.ToolResult) (models.
 }
 
 func TestToolStagesRunInOrderAndReverseOrder(t *testing.T) {
+	t.Parallel()
 	recorder := &trace{}
 	tool := &countingTool{}
 	first := &toolStages{name: "first", trace: recorder, tag: "first"}
@@ -112,6 +113,7 @@ func TestToolStagesRunInOrderAndReverseOrder(t *testing.T) {
 }
 
 func TestPreToolUseBlockSkipsTheExecutor(t *testing.T) {
+	t.Parallel()
 	recorder := &trace{}
 	tool := &countingTool{}
 	blocker := &toolStages{name: "blocker", trace: recorder, block: true}
@@ -154,6 +156,7 @@ func (s contextShaper) Convert(_ context.Context, messages []models.Message) ([]
 }
 
 func TestTransformersShapeTheModelViewOnly(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}
 	shaper := contextShaper{
 		extra: "injected context",
@@ -180,6 +183,7 @@ func TestTransformersShapeTheModelViewOnly(t *testing.T) {
 // Extension: a Run's Events come in production order, and the Record numbers
 // them without a gap.
 func TestSubscriberSeesProductionOrder(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
@@ -209,6 +213,7 @@ func TestSubscriberSeesProductionOrder(t *testing.T) {
 // Events are values: what one subscriber does to its copy of an Event is not
 // seen by another subscriber of the same Session.
 func TestSubscriberEditsOfItsEventCopyAreIsolated(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
@@ -259,6 +264,7 @@ func (f extensionFault) Advisory() bool { return f.advisory }
 // A blocking extension that fails settles the Run before the Model is called,
 // and the Record holds exactly one RunEnded.
 func TestBlockingExtensionFailureSettlesTheRun(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithExtension(extensionFault{}))
 	if err != nil {
@@ -296,6 +302,7 @@ func TestBlockingExtensionFailureSettlesTheRun(t *testing.T) {
 // An advisory extension that fails is recorded as a stored ExtensionFailed
 // Event, and the Run goes on.
 func TestAdvisoryExtensionFailureIsRecordedAndTheRunGoesOn(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithExtension(extensionFault{advisory: true}))
 	if err != nil {
@@ -328,6 +335,7 @@ func TestAdvisoryExtensionFailureIsRecordedAndTheRunGoesOn(t *testing.T) {
 }
 
 func TestExtensionPanicIsRecovered(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithExtension(extensionFault{panics: true}))
 	if err != nil {
@@ -371,6 +379,7 @@ func (r *snapshotRecorder) Stop(_ context.Context, snapshot TurnSnapshot) (StopD
 // the call, and its Message keeps StopReasonMaxTokens, so a TurnStopper sees the
 // cut-off. The Turn itself ends with StopReasonToolCalls.
 func TestACutOffReplyKeepsMaxTokensNextToItsToolCalls(t *testing.T) {
+	t.Parallel()
 	tool := &scriptedTool{}
 	model := &testModel{scripts: [][]models.ModelEvent{
 		{{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: "call-1", ToolID: "demo.echo", Arguments: []byte(`{"value":"x"}`)}},
@@ -401,6 +410,7 @@ func TestACutOffReplyKeepsMaxTokensNextToItsToolCalls(t *testing.T) {
 }
 
 func TestTurnStopperPreventsTheNextModelCall(t *testing.T) {
+	t.Parallel()
 	tool := &countingTool{}
 	model := &recordingModel{scripts: [][]models.ModelEvent{toolCallScript(), finalScript("never reached")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTools(tool), WithExtension(turnStopper{after: 1, reason: "budget"}))
@@ -452,6 +462,7 @@ func (o *reentrantExtension) Transform(_ context.Context, snapshot ContextSnapsh
 }
 
 func TestExtensionCannotReenterTheSameSession(t *testing.T) {
+	t.Parallel()
 	extension := &reentrantExtension{}
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithExtension(extension))
@@ -469,6 +480,7 @@ func TestExtensionCannotReenterTheSameSession(t *testing.T) {
 }
 
 func TestWithExtensionRejectsUnknownValues(t *testing.T) {
+	t.Parallel()
 	if _, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]models.ModelEvent{finalScript("x")}}), WithExtension(struct{}{})); !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("value implementing no Extension interface = %v", err)
 	}
@@ -491,6 +503,7 @@ type noHook struct{}
 func (noHook) Frobnicate() {}
 
 func TestWithExtensionFailsLoudlyOnAMismatchedHook(t *testing.T) {
+	t.Parallel()
 	model := &testModel{}
 	for name, ext := range map[string]any{"wrong Before signature": typoHook{}, "no hook at all": noHook{}} {
 		_, err := NewSession(context.Background(), WithModel(model), WithExtension(ext))
@@ -535,6 +548,7 @@ func failedToolText(t *testing.T, err error) string {
 // SafeError does not carry the text of an error the Tool returned, unless the
 // error says it is public.
 func TestSafeErrorKeepsOnlyPublicText(t *testing.T) {
+	t.Parallel()
 	raw := failedToolText(t, errors.New("dial tcp 10.0.3.7:5432: password=hunter2"))
 	if strings.Contains(raw, "hunter2") || !strings.Contains(raw, "tool failed") {
 		t.Fatalf("SafeError = %q", raw)
@@ -551,6 +565,7 @@ func TestSafeErrorKeepsOnlyPublicText(t *testing.T) {
 // The Message of an extension failure is fixed; the extension's text stays on
 // the Cause.
 func TestGuardDoesNotCarryRawErrorText(t *testing.T) {
+	t.Parallel()
 	failure := guard("stage", func() error { return errors.New("password=hunter2") })
 	if failure == nil || strings.Contains(failure.Error(), "hunter2") || failure.Cause == nil {
 		t.Fatalf("failure = %v", failure)
@@ -564,6 +579,7 @@ func (panicAdvisory) Advisory() bool { panic("advisory exploded") }
 
 // An Extension whose Advisory panics is blocking: its failure fails the Run.
 func TestAdvisoryPanicCountsAsBlocking(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithExtension(panicAdvisory{}))
 	if err != nil {

@@ -31,6 +31,7 @@ func (m windowedEcho) Config() models.ModelConfig {
 // A compaction on demand takes what the call leaves unset from the Agent: its
 // Recap writer, its time zone, and the Model's window.
 func TestRunnerCompactTakesTheAgentsCompactionSettings(t *testing.T) {
+	t.Parallel()
 	zone := time.FixedZone("UTC+8", 8*3600)
 	agent := profile.AgentProfile{Name: "echo", Model: windowedEcho{window: 1 << 20}, Compact: compaction.Compactor{CompactPolicy: compaction.CompactPolicy{Location: zone}, Recap: compaction.TruncateRecap{}}}
 	runner, st := newRunner(t, agent)
@@ -68,6 +69,7 @@ func TestRunnerCompactTakesTheAgentsCompactionSettings(t *testing.T) {
 // window less its reserve, with no ceiling set; the Agent's own ceiling wins,
 // and a ceiling stored in a Session's metadata is ignored.
 func TestTheModelsWindowGivesTheDefaultCeiling(t *testing.T) {
+	t.Parallel()
 	runner, store := newRunner(t,
 		profile.AgentProfile{Name: "echo", Model: windowedEcho{window: 200_000}},
 		profile.AgentProfile{Name: "capped", Model: windowedEcho{window: 200_000}, Compact: compaction.Compactor{CompactPolicy: compaction.CompactPolicy{CeilingTokens: 9000}}})
@@ -107,6 +109,7 @@ func TestTheModelsWindowGivesTheDefaultCeiling(t *testing.T) {
 // Session past it compacts at the start of a Run; an Agent's negative soft
 // ceiling turns it off.
 func TestTheModelsPriceTierGivesTheSoftCeiling(t *testing.T) {
+	t.Parallel()
 	runner, st := newRunner(t,
 		profile.AgentProfile{Name: "tiered", Model: windowedEcho{window: 200_000, tier: 50}},
 		profile.AgentProfile{Name: "flat", Model: windowedEcho{window: 200_000, tier: 50}, Compact: compaction.Compactor{CompactPolicy: compaction.CompactPolicy{SoftCeilingTokens: -1}}})
@@ -149,6 +152,7 @@ func TestTheModelsPriceTierGivesTheSoftCeiling(t *testing.T) {
 // A model priced alike at every size has a soft ceiling of 400K tokens when its
 // ceiling is higher; a price tier, and the Agent's own, come before it.
 func TestAModelPricedAlikeHasTheDefaultSoftCeiling(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name   string
 		model  windowedEcho
@@ -178,6 +182,7 @@ func TestAModelPricedAlikeHasTheDefaultSoftCeiling(t *testing.T) {
 
 // A ModelRecap written as a pointer gets the Agent's Model like the value does.
 func TestRunnerCompactFillsTheModelOfAPointerModelRecap(t *testing.T) {
+	t.Parallel()
 	recap := &compaction.ModelRecap{}
 	runner, _ := newRunner(t, profile.AgentProfile{Name: "echo", Model: windowedEcho{window: 1 << 20}, Compact: compaction.Compactor{Recap: recap}})
 	ctx := context.Background()

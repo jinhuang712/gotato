@@ -32,6 +32,7 @@ type hidingWrapper struct{ core.Transcript }
 // Loaded Tools a store needs; one that does not is refused at NewSession, naming
 // what it lacks, not found out weeks later as a Session that stores less.
 func TestNewSessionRefusesDurableWithoutJournalEventsAndLoaded(t *testing.T) {
+	t.Parallel()
 	rec := record.New()
 	cases := []struct {
 		name    string
@@ -57,6 +58,7 @@ func TestNewSessionRefusesDurableWithoutJournalEventsAndLoaded(t *testing.T) {
 // Durable (it forwards the declaration of the Transcript it wraps, as one that
 // embeds the interface does, but changes it) is refused.
 func TestNewSessionRefusesAWrapperThatHidesTheJournalWhileDurable(t *testing.T) {
+	t.Parallel()
 	inner := &declaredTranscript{caps: core.Capabilities{Durable: true}}
 	_, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}), core.WithTranscript(hidingWrapper{inner}))
 	if !models.IsCode(err, models.CodeInvalidArgument) {
@@ -75,6 +77,7 @@ func TestNewSessionRefusesAWrapperThatHidesTheJournalWhileDurable(t *testing.T) 
 // A Transcript that declares nothing is a Session that stores nothing, and says
 // so: it is accepted, and its Events are numbered in memory.
 func TestNewSessionAcceptsATranscriptThatStoresNothing(t *testing.T) {
+	t.Parallel()
 	s, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}), core.WithTranscript(&declaredTranscript{}))
 	if err != nil {
 		t.Fatal(err)
@@ -87,6 +90,7 @@ func TestNewSessionAcceptsATranscriptThatStoresNothing(t *testing.T) {
 
 // A Transcript's declared ID is the Session's.
 func TestSessionTakesTheDeclaredID(t *testing.T) {
+	t.Parallel()
 	s, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}), core.WithTranscript(&declaredTranscript{caps: core.Capabilities{ID: "declared-id"}}))
 	if err != nil {
 		t.Fatal(err)
@@ -100,6 +104,7 @@ func TestSessionTakesTheDeclaredID(t *testing.T) {
 // A single-valued option given twice is refused, naming it, and builds nothing:
 // the later one would otherwise replace the earlier one in silence.
 func TestNewSessionRefusesASingleValuedOptionGivenTwice(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name   string
 		option func() core.SessionOption
@@ -139,6 +144,7 @@ func TestNewSessionRefusesASingleValuedOptionGivenTwice(t *testing.T) {
 
 // The options that add, rather than set, may be given again.
 func TestNewSessionTakesTheOptionsThatAddMoreThanOnce(t *testing.T) {
+	t.Parallel()
 	s, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}),
 		core.WithTools(), core.WithTools(), core.WithExtension(sampleStopper{}), core.WithExtension(sampleStopper{}))
 	if err != nil {

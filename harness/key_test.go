@@ -82,6 +82,7 @@ func keyRig(t *testing.T, seen *keys) (*rig, string) {
 // Prompt of a conversation that was refused before: the Harness reads the
 // files again on each Prompt, and tells its Clients the catalog changed.
 func TestAKeyWrittenLaterServesTheNextPrompt(t *testing.T) {
+	t.Parallel()
 	seen := &keys{}
 	r, dir := keyRig(t, seen)
 	s := r.create(t.TempDir())
@@ -107,6 +108,7 @@ func TestAKeyWrittenLaterServesTheNextPrompt(t *testing.T) {
 
 // A key that changes while the Daemon runs is the one the next Run sends.
 func TestAChangedKeyIsUsedByTheNextRun(t *testing.T) {
+	t.Parallel()
 	seen := &keys{}
 	r, dir := keyRig(t, seen)
 	s := r.create(t.TempDir())

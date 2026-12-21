@@ -17,6 +17,7 @@ import (
 )
 
 func TestStaleCopyCannotOverwriteANewerRecord(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	first, err := store.CreateWriter(ctx, st, record.New(), "instance-a")
@@ -50,6 +51,7 @@ func TestStaleCopyCannotOverwriteANewerRecord(t *testing.T) {
 }
 
 func TestCreateRefusesATakenID(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	if _, err := store.CreateWriter(ctx, st, record.New(record.WithID("taken")), "instance-a"); err != nil {
@@ -65,6 +67,7 @@ func TestCreateRefusesATakenID(t *testing.T) {
 // is still going. WithIdle, for a Record that nothing runs against, writes the
 // release in the same write.
 func TestCreateIsBusyUntilReleasedUnlessIdle(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	busy, err := store.CreateWriter(ctx, st, record.New(record.WithID("busy")), "instance-a")
@@ -101,6 +104,7 @@ func TestCreateIsBusyUntilReleasedUnlessIdle(t *testing.T) {
 // loaded. Once another Instance has written, the copy is stale, and the claim
 // is refused.
 func TestResumeClaimsAReleasedRecordAgainWhileItsHeadIsCurrent(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	writer, err := store.CreateWriter(ctx, st, record.New(), "instance-a")
@@ -151,6 +155,7 @@ func TestResumeClaimsAReleasedRecordAgainWhileItsHeadIsCurrent(t *testing.T) {
 }
 
 func TestStaleOfADeletedRecordIsNotFound(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	writer, err := store.CreateWriter(ctx, st, record.New(), "instance-a", store.WithIdle())
@@ -169,6 +174,7 @@ func TestStaleOfADeletedRecordIsNotFound(t *testing.T) {
 // goroutines write: Flush publishes before it lets go of the lock that orders
 // the writes.
 func TestPublisherSeesEventsInWriteOrder(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	var mu sync.Mutex
@@ -213,6 +219,7 @@ func TestPublisherSeesEventsInWriteOrder(t *testing.T) {
 // Create, Flush and Release write, and what a live Session writes through
 // Write, so it is the one sender of the Record's Events.
 func TestPublisherReceivesWhatWasWrittenAfterTheWrite(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	var published []core.Event
@@ -261,6 +268,7 @@ func TestPublisherReceivesWhatWasWrittenAfterTheWrite(t *testing.T) {
 // write, with the number it holds in the Record. A Release with nothing to let
 // go writes nothing.
 func TestReleasePublishesSessionReleased(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	if _, err := store.CreateWriter(ctx, st, record.New(record.WithID("rel")), "instance-a"); err != nil {
@@ -310,6 +318,7 @@ func (s *failingAppend) Append(ctx context.Context, id string, after uint64, ent
 }
 
 func TestPublisherReceivesNothingOfAFailedWrite(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := &failingAppend{Records: store.NewMemoryStore()}
 	var published []core.Event
@@ -336,6 +345,7 @@ func TestPublisherReceivesNothingOfAFailedWrite(t *testing.T) {
 // names the Writer and its Epoch, so another Instance's holder check sees a
 // live holder, and a later Claim continues the Epoch.
 func TestCheckpointKeepsTheClaim(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	r := record.New(record.WithMessages(models.UserMessage("a"), models.UserMessage("b")))
@@ -387,6 +397,7 @@ func TestCheckpointKeepsTheClaim(t *testing.T) {
 // The write marks the Record busy in the store, at the next position, so another
 // Instance that claims it at the same moment loses that position, or wins it.
 func TestReopeningByTheHolderWritesTheClaimAgain(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	created, err := store.CreateWriter(ctx, st, record.New(), "instance-a", store.WithIdle())
@@ -434,6 +445,7 @@ func TestReopeningByTheHolderWritesTheClaimAgain(t *testing.T) {
 // Create writes the Record's state as session_created, and the first Claim as
 // session_claimed: Entries 1 and 2, numbered like the Events they hold.
 func TestCreateWritesSessionCreatedThenTheFirstClaim(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	rec := record.New(record.WithID("c1"), record.WithMetadata(map[string]string{"app": "test"}), record.WithMessages(models.UserMessage("history")))
@@ -480,6 +492,7 @@ func TestCreateWritesSessionCreatedThenTheFirstClaim(t *testing.T) {
 // A Claim says why: idle when the holder had let the Session go, writer_gone
 // when it had not and is not alive, waited when the caller waited for it.
 func TestOpeningAnotherInstancesRecordWritesAClaimWithItsReason(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	cases := []struct {
 		name    string
@@ -588,6 +601,7 @@ func (s slowStore) Append(ctx context.Context, id string, after uint64, entries 
 // goroutine changes the Record and flushes it: the Flush cannot take them
 // between their numbering and their write.
 func TestWriteReturnsItsOwnEventsWhileAnotherGoroutineFlushes(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	writer, err := store.CreateWriter(ctx, slowStore{store.NewMemoryStore()}, record.New(), "instance-a")
 	if err != nil {

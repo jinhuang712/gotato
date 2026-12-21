@@ -100,6 +100,7 @@ func signalOnce(ch chan struct{}) {
 }
 
 func TestSendSteerInterruptQueueAndMustRespond(t *testing.T) {
+	t.Parallel()
 	st := &sendTestState{
 		peerStarted:     make(chan struct{}, 1),
 		peerInterrupted: make(chan struct{}, 1),
@@ -179,6 +180,7 @@ func extractOriginFromEnvelope(text string) string {
 }
 
 func TestSendACLHumanStoppedAndAutoActivityCap(t *testing.T) {
+	t.Parallel()
 	r, _ := newFuncRig(t, func(_ context.Context, req models.ModelRequest) (testkit.Script, error) {
 		user := testkit.UserText(req)
 		if strings.Contains(user, "make-peer") && len(testkit.ToolResults(req)) == 0 {

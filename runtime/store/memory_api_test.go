@@ -13,6 +13,7 @@ import (
 )
 
 func TestMemoryStore(t *testing.T) {
+	t.Parallel()
 	st := store.NewMemoryStore()
 	ctx := context.Background()
 	s := testkit.NewRecord("a", "b")

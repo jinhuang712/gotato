@@ -44,6 +44,7 @@ func (s *endlessStream) Close() error { s.m.closed.Store(true); return nil }
 // committed: a Model that never sends Done is stopped, and the call is closed,
 // within a delta of the limit.
 func TestReplyIsBoundedWhileItStreams(t *testing.T) {
+	t.Parallel()
 	const limit = 1024
 	chunk := strings.Repeat("x", 100)
 	cases := map[string]func(n int) models.ModelEvent{

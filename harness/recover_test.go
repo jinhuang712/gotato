@@ -63,6 +63,7 @@ func resultsOf(events []core.Event) map[models.ToolCallID][]models.ToolResult {
 // A title the Agent reported in a Run that a killed Daemon left running is
 // stored when a Daemon first reads the Session, and the list then shows it.
 func TestATitleReportedBeforeAKillIsStoredWhenTheSessionIsSettled(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	head := core.NewHeader("killed", "run-1", 1)
 	title := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Fix login"}`)}
@@ -96,6 +97,7 @@ func TestATitleReportedBeforeAKillIsStoredWhenTheSessionIsSettled(t *testing.T) 
 // new Daemon, write nothing more; a Session that ended cleanly is left as it
 // is.
 func TestAStoppedDaemonsSessionIsSettledOnce(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	head := core.NewHeader("crashed", "run-1", 1)
 	calls := []models.ToolCall{{ID: "c1", ToolID: contract.ToolBash, Arguments: []byte(`{"command":"sleep 60"}`)}, {ID: "c2", ToolID: contract.ToolRead, Arguments: []byte(`{"path":"a"}`)}}
@@ -154,6 +156,7 @@ func (b *blockingLoadRecords) Load(ctx context.Context, id string) (record.Loade
 // Settling one Session on a slow store does not hold a global lock that blocks
 // settling unrelated Sessions.
 func TestSettleConcurrentDifferentSessionsDoNotBlockEachOther(t *testing.T) {
+	t.Parallel()
 	mem := store.NewMemoryStore()
 	blocked := &blockingLoadRecords{
 		Records: mem,
@@ -202,6 +205,7 @@ func TestSettleConcurrentDifferentSessionsDoNotBlockEachOther(t *testing.T) {
 // Instance identity (never the post-close "-recover" bypass), and keeps a
 // person-given title intact even if the crashed Run reported a different title.
 func TestCrashSettlementRunsThroughRunnerAndKeepsPersonTitle(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ctx := context.Background()
 	files, err := store.NewFileStore(filepath.Join(dir, "sessions"))
@@ -264,6 +268,7 @@ func (h *hookLoadRecords) Load(ctx context.Context, id string) (record.Loaded, e
 // A remote human rename that commits after syncSettledTitle loads a crashed
 // Session causes its CAS write to abort instead of overwriting the human title.
 func TestSyncSettledTitleRefusesToOverwriteConcurrentHumanRename(t *testing.T) {
+	t.Parallel()
 	mem := store.NewMemoryStore()
 	ctx := t.Context()
 	rec := record.New(record.WithID("race-title"), record.WithMetadata(map[string]string{contract.SessionWorkspace: "ws"}))

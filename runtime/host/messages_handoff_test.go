@@ -129,6 +129,7 @@ func (r *handoffRig) events(t *testing.T) (committed []models.MessageID, dropped
 // A message the Runner accepted as queued after the Run's last point of taking
 // one runs in a Run that follows, on the same Session.
 func TestAMessageAcceptedAtTheEndRunsInAFollowingRun(t *testing.T) {
+	t.Parallel()
 	rig := startHeld(t)
 	id := rig.send(t, host.MessageKindSteer, "late")
 	first := rig.release(t)
@@ -157,6 +158,7 @@ func TestAMessageAcceptedAtTheEndRunsInAFollowingRun(t *testing.T) {
 // queued under, not as a prompt, and the prompt of the Run a caller started
 // stays a prompt.
 func TestAFollowingRunCommitsItsFirstMessageWithItsSource(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []host.MessageKind{host.MessageKindSteer, host.MessageKindFollowUp} {
 		t.Run(string(kind), func(t *testing.T) {
 			rig := startHeld(t)
@@ -186,6 +188,7 @@ func TestAFollowingRunCommitsItsFirstMessageWithItsSource(t *testing.T) {
 // Several leftovers keep the order they were accepted in, a Steer and a
 // FollowUp alike, and run in one Run.
 func TestLeftoverMessagesKeepTheirOrder(t *testing.T) {
+	t.Parallel()
 	rig := startHeld(t)
 	ids := []models.MessageID{
 		rig.send(t, host.MessageKindSteer, "one"),
@@ -213,6 +216,7 @@ func TestLeftoverMessagesKeepTheirOrder(t *testing.T) {
 // A drain does not start a Run for what is left: the message is dropped, and
 // the Event says why.
 func TestADrainDropsTheLeftoversWithTheReason(t *testing.T) {
+	t.Parallel()
 	rig := startHeld(t)
 	id := rig.send(t, host.MessageKindSteer, "late")
 	drained := make(chan error, 1)
@@ -240,6 +244,7 @@ func TestADrainDropsTheLeftoversWithTheReason(t *testing.T) {
 
 // A Stop that reaches the Run ends the work the leftovers were meant for.
 func TestAStopDropsTheLeftovers(t *testing.T) {
+	t.Parallel()
 	rig := startHeld(t)
 	id := rig.send(t, host.MessageKindFollowUp, "late")
 	if err := rig.runner.AbortSession(context.Background(), rig.id); err != nil {
@@ -257,6 +262,7 @@ func TestAStopDropsTheLeftovers(t *testing.T) {
 // after the Run settled) makes Send wait for the Session to be withdrawn; it
 // does not go round its loop again and again.
 func TestSendDoesNotSpinOnALiveSessionThatRefuses(t *testing.T) {
+	t.Parallel()
 	rig := startHeld(t)
 	var rounds atomic.Int64
 	rig.runner.SetOnSendRetry(func() { rounds.Add(1) })
@@ -297,6 +303,7 @@ func (s *loadFails) Load(ctx context.Context, id string) (record.Loaded, error) 
 // take, with run_failed, on the Instance's stream; nothing can be written to the
 // Record. A Run that follows without failing drops nothing (the tests above).
 func TestAFollowingRunThatFailsDropsItsMessages(t *testing.T) {
+	t.Parallel()
 	store := &loadFails{parts: partsOf(memStore())}
 	runner, err := host.New(host.Config{
 		Store:    asStore(store),
@@ -372,6 +379,7 @@ func (d *vanishingDefinitions) LoadDefinition(ctx context.Context, kind, name st
 // the drops in the Record, where the message_queued Events are, and they reach
 // the Session's subscribers too.
 func TestAFollowingRunWithoutItsAgentDropsInTheRecord(t *testing.T) {
+	t.Parallel()
 	defs := &vanishingDefinitions{Definitions: store.NewMemoryDefinitions()}
 	if err := defs.SaveDefinition(context.Background(), profile.KindAgentProfile, "echo", []byte(`{"model":"echo"}`)); err != nil {
 		t.Fatal(err)
@@ -412,6 +420,7 @@ func TestAFollowingRunWithoutItsAgentDropsInTheRecord(t *testing.T) {
 // its message limit) ends without taking it: the message is reported dropped,
 // so its message_queued is closed in the Record.
 func TestAFollowingRunThatCannotCommitItsFirstMessageDropsIt(t *testing.T) {
+	t.Parallel()
 	rig := startHeldAgent(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Limits: &core.Limits{MaxMessages: 2}})
 	id := rig.send(t, host.MessageKindSteer, "late")
 	rig.release(t)
@@ -461,6 +470,7 @@ func holdBeforeRelease(t *testing.T) (runner *host.Runner, id string, hold *hold
 // A message that arrives after run_ended and before the Run releases the
 // Session waits for the release and runs in the next Run; it is not busy.
 func TestAMessageWhileARunIsEndingRunsInTheNextRun(t *testing.T) {
+	t.Parallel()
 	runner, id, hold, done := holdBeforeRelease(t)
 	type sent struct {
 		result host.MessageResult
@@ -492,6 +502,7 @@ func TestAMessageWhileARunIsEndingRunsInTheNextRun(t *testing.T) {
 
 // The wait is bounded by the caller's context.
 func TestAMessageWhileARunIsEndingGivesUpWithItsContext(t *testing.T) {
+	t.Parallel()
 	runner, id, hold, done := holdBeforeRelease(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer cancel()
@@ -506,6 +517,7 @@ func TestAMessageWhileARunIsEndingGivesUpWithItsContext(t *testing.T) {
 // A Stop in the same window finds no Run to stop, and a notice waits for the
 // next Run like any notice between Runs.
 func TestAStopAndANoticeWhileARunIsEnding(t *testing.T) {
+	t.Parallel()
 	runner, id, hold, done := holdBeforeRelease(t)
 	err := runner.AbortSession(context.Background(), id)
 	t.Logf("AbortSession in the window: %v", err)
@@ -530,6 +542,7 @@ func TestAStopAndANoticeWhileARunIsEnding(t *testing.T) {
 // is never cleared by rearm, so the call succeeds and cancels the Run that
 // follows with the messages the first one left.
 func TestAbortOfSettledRunMustNotStopTheFollowOnRun(t *testing.T) {
+	t.Parallel()
 	store := newKindGate(memStore(), core.EventKindSessionReleased)
 	releaseHold := store.holds[core.EventKindSessionReleased]
 	inFirst, failFirst := make(chan struct{}), make(chan struct{})

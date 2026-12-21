@@ -50,6 +50,7 @@ func (s *retryStream) Close() error { return nil }
 // step does: the Run does not go on to complete over a Record that lacks the
 // Events of the retry, whether the Journal stops at its first failure or not.
 func TestAModelRetryWhoseWriteFailsFailsTheRun(t *testing.T) {
+	t.Parallel()
 	for name, before := range map[string]string{"before any output": "", "after some output": "partial"} {
 		t.Run(name, func(t *testing.T) {
 			journal := &journalTranscript{failAt: EventKindModelRetried, failErr: errors.New("journal down")}

@@ -9,6 +9,7 @@ import (
 )
 
 func TestSessionCommitsToExternalTranscript(t *testing.T) {
+	t.Parallel()
 	transcript := &recordingTranscript{}
 	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindTextDelta, Text: "hello"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTranscript(transcript))
@@ -46,6 +47,7 @@ func TestSessionCommitsToExternalTranscript(t *testing.T) {
 
 // A caller may poll Session.Transcript while a Run appends to it.
 func TestSessionTranscriptIsSafeToReadDuringARun(t *testing.T) {
+	t.Parallel()
 	session, err := NewSession(context.Background(), WithModel(echoToolModel("call-1")), WithTools(&scriptedTool{}))
 	if err != nil {
 		t.Fatal(err)
@@ -80,6 +82,7 @@ func TestSessionTranscriptIsSafeToReadDuringARun(t *testing.T) {
 // Prompt with a context that has ended refuses before it commits anything:
 // the error says NotRun and the Transcript is untouched, every time.
 func TestPromptWithCanceledContextCommitsNothing(t *testing.T) {
+	t.Parallel()
 	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindTextDelta, Text: "hi"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	session, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {

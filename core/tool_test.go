@@ -12,6 +12,7 @@ import (
 )
 
 func TestToolWithEffectSetsSpecAndKeepsBehavior(t *testing.T) {
+	t.Parallel()
 	inner := testkit.NewFakeTool("fs.read", "contents")
 	tool := models.ToolWithEffect(inner, models.ToolEffectRead)
 	if got := tool.Spec(); got.Effect != models.ToolEffectRead || got.ID != "fs.read" {
@@ -24,6 +25,7 @@ func TestToolWithEffectSetsSpecAndKeepsBehavior(t *testing.T) {
 }
 
 func TestUnknownEffectIsRejected(t *testing.T) {
+	t.Parallel()
 	tool := models.ToolWithEffect(testkit.NewFakeTool("x", "ok"), models.ToolEffect("mutate"))
 	_, err := core.NewSession(context.Background(), core.WithModel(testkit.NewFakeModel()), core.WithTools(tool))
 	if !models.IsCode(err, models.CodeInvalidArgument) {
@@ -46,6 +48,7 @@ func (c *ceiling) Before(_ context.Context, use models.ToolUse) (core.PreToolDec
 }
 
 func TestPreToolUseSeesEffect(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	read := testkit.NewFakeTool("read", "ok")
 	push := testkit.NewFakeTool("push", "pushed")
@@ -107,6 +110,7 @@ func toolResultsByCall(request models.ModelRequest) map[models.ToolCallID]models
 // the cap is in no request and no listing, its code never runs, and its call
 // fails as a call to a tool this Session does not allow, which does not name it as available.
 func TestEffectCapHidesToolsAboveIt(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, ceiling := range []models.ToolEffect{models.ToolEffectRead, models.ToolEffectWriteLocal, models.ToolEffectWriteExternal, models.ToolEffectDestructive} {
 		t.Run(string(ceiling), func(t *testing.T) {
@@ -185,6 +189,7 @@ func (s opsToolSet) Spec() models.ToolSetSpec                     { return model
 func (s opsToolSet) Tools(context.Context) ([]models.Tool, error) { return s.tools, nil }
 
 func TestEffectCapKeepsAToolOfAToolSetOutOfTheIndex(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	lookup := testkit.NewFakeTool("lookup", "found")
 	push := testkit.NewFakeTool("push", "pushed")
@@ -236,6 +241,7 @@ func TestEffectCapKeepsAToolOfAToolSetOutOfTheIndex(t *testing.T) {
 }
 
 func TestNoEffectCapOffersEveryTool(t *testing.T) {
+	t.Parallel()
 	var tools []models.Tool
 	var want []string
 	for _, effect := range effectLevels {
@@ -257,6 +263,7 @@ func TestNoEffectCapOffersEveryTool(t *testing.T) {
 }
 
 func TestWithMaxEffectRejectsAnUnknownEffect(t *testing.T) {
+	t.Parallel()
 	_, err := core.NewSession(context.Background(), core.WithModel(testkit.NewFakeModel()), core.WithMaxEffect("mutate"))
 	if !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("WithMaxEffect(mutate) = %v, want CodeInvalidArgument", err)
@@ -267,6 +274,7 @@ func TestWithMaxEffectRejectsAnUnknownEffect(t *testing.T) {
 // Session does not allow it, and keeps the tool_resolution_failure code. A
 // name that no tool carries stays an unknown tool.
 func TestEffectCapRefusalNamesTheCap(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	danger := testkit.NewFakeTool("delete_file", "deleted")
 	model := testkit.NewFakeModel(

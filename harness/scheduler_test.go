@@ -37,6 +37,7 @@ func (c *fakeClock) set(t time.Time) {
 }
 
 func TestSchedulerAfterEveryCronAndRoutes(t *testing.T) {
+	t.Parallel()
 	clk := &fakeClock{cur: time.Date(2026, 6, 15, 8, 50, 0, 0, time.UTC)}
 	var onceRuns, everyRuns, cronRuns atomic.Int32
 
@@ -128,6 +129,7 @@ func TestSchedulerAfterEveryCronAndRoutes(t *testing.T) {
 }
 
 func TestSchedulerStartupRecovery(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	past := time.Now().Add(-2 * time.Hour)
 	onceInfo := contract.ScheduleInfo{
@@ -188,6 +190,7 @@ func TestSchedulerStartupRecovery(t *testing.T) {
 }
 
 func TestSpawnScheduleValidationRejectsInvalidArgs(t *testing.T) {
+	t.Parallel()
 	r, _ := newFuncRig(t, func(_ context.Context, _ models.ModelRequest) (testkit.Script, error) {
 		return testkit.Text("ok"), nil
 	}, nil)

@@ -12,6 +12,7 @@ import (
 // poller, transient store errors do not disconnect viewers, and moving the
 // writer cancels mismatched viewers and stops the poller once all leave.
 func TestRemoteWatchersSharePollerAndSurviveTransientErrors(t *testing.T) {
+	t.Parallel()
 	var polls atomic.Int32
 	var state atomic.Int32 // 0: transient error, 1: still local "", 2: moved to pod-b
 	w := newRemoteWatchers(t.Context(), 10*time.Millisecond, func(_ context.Context, _ string) (string, error) {

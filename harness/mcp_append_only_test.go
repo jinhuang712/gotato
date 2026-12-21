@@ -69,6 +69,7 @@ func toolResultError(r models.ModelRequest, id models.ToolCallID) string {
 // discovers/invokes the new server via mcp_search + call_tool, while a fresh
 // Session gets the tool directly in request.Tools from Turn 1.
 func TestHotReloadedMCPServerWorksViaProxyWithoutMutatingTools(t *testing.T) {
+	t.Parallel()
 	echo := newMCPEcho(t)
 	model := testkit.NewFakeModel(
 		testkit.Text("run 1 ok"),
@@ -126,6 +127,7 @@ func TestHotReloadedMCPServerWorksViaProxyWithoutMutatingTools(t *testing.T) {
 // Compaction mechanically rebases frozen MCP tools so a server added mid-session
 // is promoted directly into request.Tools immediately after compaction.
 func TestCompactionRebasesHotReloadedMCPServerIntoActiveTools(t *testing.T) {
+	t.Parallel()
 	echo := newMCPEcho(t)
 	big := strings.Repeat("work line ", 12_000)
 	model := &scriptedModel{steps: []any{
@@ -177,6 +179,7 @@ func TestCompactionRebasesHotReloadedMCPServerIntoActiveTools(t *testing.T) {
 // (returning a clean error if called) and emits an mcp_changed notice; compaction
 // drops the removed server from request.Tools.
 func TestRemovedMCPServerKeepsToolsFrozenUntilCompaction(t *testing.T) {
+	t.Parallel()
 	echo := newMCPEcho(t)
 	big := strings.Repeat("work line ", 12_000)
 	model := &scriptedModel{steps: []any{
@@ -228,6 +231,7 @@ func TestRemovedMCPServerKeepsToolsFrozenUntilCompaction(t *testing.T) {
 // Re-freezing an empty MCP tool list after stored tools were cleared marks
 // frozenMCPDirty so stale SessionMCPTools metadata is overwritten with "[]".
 func TestFreezeEmptyMCPClearsStoredTools(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
 	s := r.create("ws")
 	r.h.mu.Lock()

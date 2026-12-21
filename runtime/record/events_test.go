@@ -19,6 +19,7 @@ import (
 // Write returns the Events it wrote, numbered, and the ones the Record had
 // queued before them come first.
 func TestWriteReturnsQueuedEventsFirst(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	writer, err := store.CreateWriter(ctx, st, record.New(record.WithID("w1")), "instance-a")
@@ -45,6 +46,7 @@ func TestWriteReturnsQueuedEventsFirst(t *testing.T) {
 }
 
 func TestEventsAfterReadsStoredEventsByNumber(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	writer, err := store.CreateWriter(ctx, st, record.New(record.WithID("e1")), "instance-a")
@@ -76,6 +78,7 @@ func TestEventsAfterReadsStoredEventsByNumber(t *testing.T) {
 func turnStarted() core.Event { return core.TurnStarted{Header: journaltest.Header()} }
 
 func TestEventLimitBoundsRetention(t *testing.T) {
+	t.Parallel()
 	s := record.New(record.WithEventLimit(3))
 	for range 10 {
 		if _, err := s.Write(context.Background(), []core.Event{turnStarted()}); err != nil {
@@ -89,6 +92,7 @@ func TestEventLimitBoundsRetention(t *testing.T) {
 }
 
 func TestEventLimitZeroKeepsDefault(t *testing.T) {
+	t.Parallel()
 	s := record.New(record.WithEventLimit(0))
 	if _, err := s.Write(context.Background(), []core.Event{turnStarted()}); err != nil {
 		t.Fatal(err)
@@ -108,6 +112,7 @@ func TestEventLimitZeroKeepsDefault(t *testing.T) {
 // The Events a Record returns are a copy of its window: a caller that edits
 // the slice does not change what the Record keeps.
 func TestEventsReturnsACopyOfTheWindow(t *testing.T) {
+	t.Parallel()
 	s := record.New()
 	if _, err := s.Write(context.Background(), []core.Event{turnStarted(), core.TurnEnded{Header: journaltest.Header()}}); err != nil {
 		t.Fatal(err)
@@ -122,6 +127,7 @@ func TestEventsReturnsACopyOfTheWindow(t *testing.T) {
 // Events keep their own typed fields: a RunEnded read back holds what was
 // written, whatever the caller does to its own copy of the value afterwards.
 func TestEventsKeepTheirFields(t *testing.T) {
+	t.Parallel()
 	s := record.New()
 	ended := core.RunEnded{Header: core.NewHeader("", "run-1", 0), Status: core.RunStatusCompleted, Turns: 2, Usage: models.Usage{TotalTokens: 9}}
 	if _, err := s.Write(context.Background(), []core.Event{ended}); err != nil {
@@ -135,6 +141,7 @@ func TestEventsKeepTheirFields(t *testing.T) {
 }
 
 func TestRingBufferKeepsNewestInOrder(t *testing.T) {
+	t.Parallel()
 	s := record.New(record.WithEventLimit(2))
 	for i := range 5 {
 		hd := journaltest.Header()
@@ -153,6 +160,7 @@ func TestRingBufferKeepsNewestInOrder(t *testing.T) {
 // window holds. A stream that starts before the window says so, with
 // ErrEventsLost, where it used to start at the window as if nothing was missing.
 func TestStreamBeforeTheWindowOfAnUnstoredRecordIsLost(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	r := record.New()
 	s, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}), core.WithTranscript(r))

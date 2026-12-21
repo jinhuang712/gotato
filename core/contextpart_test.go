@@ -6,6 +6,7 @@ import "testing"
 // are fixed, a Segment is mergeable, and every part since the last Checkpoint
 // is closable.
 func TestEachPartKindHasTheGroupACompactionGivesIt(t *testing.T) {
+	t.Parallel()
 	groups := map[ContextPartKind]ContextGroup{
 		ContextPartKindInstruction: ContextGroupFixed,
 		ContextPartKindTools:       ContextGroupFixed,

@@ -20,6 +20,7 @@ import (
 // TestEverySentinelCarriesACode holds the naming rule: a sentinel error is
 // Err…, and it carries the Code… that classifies it.
 func TestEverySentinelCarriesACode(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		err  error
 		code models.ErrorCode
@@ -45,6 +46,7 @@ func TestEverySentinelCarriesACode(t *testing.T) {
 // TestSentinelsThatShareACodeAreToldApart: errors.Is matches a sentinel by
 // identity, and models.IsCode matches by code.
 func TestSentinelsThatShareACodeAreToldApart(t *testing.T) {
+	t.Parallel()
 	if errors.Is(store.ErrExpired, store.ErrExists) || errors.Is(store.ErrExists, store.ErrExpired) {
 		t.Error("store.ErrExpired and store.ErrExists match each other")
 	}
@@ -64,12 +66,14 @@ func TestSentinelsThatShareACodeAreToldApart(t *testing.T) {
 
 // TestCodeStringsMatchTheirNames keeps a code's name and its wire string in step.
 func TestCodeStringsMatchTheirNames(t *testing.T) {
+	t.Parallel()
 	if models.CodeInternalInvariant != "internal_invariant" || models.CodeToolArgumentFailure != "tool_argument_failure" || models.CodeCanceled != "canceled" {
 		t.Fatalf("code strings = %q %q %q", models.CodeInternalInvariant, models.CodeToolArgumentFailure, models.CodeCanceled)
 	}
 }
 
 func TestUnpersistedRunIsReported(t *testing.T) {
+	t.Parallel()
 	store := &failingSaveStore{parts: partsOf(memStore()), failFinal: true}
 	runner, err := host.New(host.Config{
 		Store:    asStore(store),
@@ -88,6 +92,7 @@ func TestUnpersistedRunIsReported(t *testing.T) {
 }
 
 func TestLostReleaseKeepsTheRunCompletedAndWarns(t *testing.T) {
+	t.Parallel()
 	store := &failingSaveStore{parts: partsOf(memStore()), failRelease: true}
 	runner, err := host.New(host.Config{
 		Store:    asStore(store),
@@ -115,6 +120,7 @@ func unbuildableSpec() profile.AgentProfile {
 }
 
 func TestFailedOneShotLeavesNoSession(t *testing.T) {
+	t.Parallel()
 	runner, store := newRunner(t, unbuildableSpec())
 	_, err := runner.Run(context.Background(), host.RunRequest{Prompt: "x"})
 	if !models.IsCode(err, models.CodeInvalidArgument) {
@@ -136,6 +142,7 @@ type failingDeleteStore struct {
 func (s *failingDeleteStore) Delete(context.Context, string) error { return s.err }
 
 func TestFailedOneShotCleanupIsReported(t *testing.T) {
+	t.Parallel()
 	delErr := errors.New("store: delete denied")
 	runner, err := host.New(host.Config{
 		Store:    asStore(&failingDeleteStore{parts: partsOf(memStore()), err: delErr}),
@@ -154,6 +161,7 @@ func TestFailedOneShotCleanupIsReported(t *testing.T) {
 }
 
 func TestUnpersistedFailedRunStillReportsSaveFailure(t *testing.T) {
+	t.Parallel()
 	store := &failingSaveStore{parts: partsOf(memStore()), failFinal: true}
 	model := testkit.NewFakeModel(testkit.Text("x"))
 	modelErr := errors.New("model exploded")

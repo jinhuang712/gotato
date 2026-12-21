@@ -20,6 +20,7 @@ func (publicText) Public() string { return "the store is unavailable" }
 // A failure the host did not write keeps its text on the Cause; Message is
 // fixed, or the text of a PublicError.
 func TestForeignErrorKeepsPrivateTextOffMessage(t *testing.T) {
+	t.Parallel()
 	raw := errors.New(foreignSecret)
 	e := foreignError(models.CodeStoreFailure, "fixed", raw)
 	if e.Message != "fixed" || e.Cause != raw || !e.Retryable {

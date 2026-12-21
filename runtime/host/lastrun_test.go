@@ -50,6 +50,7 @@ func answering(t *testing.T) *rewindRig {
 // that ended the Run. A compaction, a write of metadata and a Rewind keep it
 // true, also when the Session is read anew from its last Checkpoint.
 func TestTheListSaysHowTheLastRunEnded(t *testing.T) {
+	t.Parallel()
 	rig := answering(t)
 	ctx := context.Background()
 	rig.say("one")
@@ -69,6 +70,7 @@ func TestTheListSaysHowTheLastRunEnded(t *testing.T) {
 // A Run that ended in the Session a clone was copied from is none of the
 // clone's, also once the clone is read anew.
 func TestACloneListsNoRunOfItsParent(t *testing.T) {
+	t.Parallel()
 	rig := answering(t)
 	rig.say("one", "two")
 	rig.clone("two")
@@ -85,6 +87,7 @@ func TestACloneListsNoRunOfItsParent(t *testing.T) {
 // While a Run goes the list names none, and a Run that was stopped has the
 // last text the Model wrote in it.
 func TestAStoppedRunListsTheTextItWrote(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	look := testkit.NewFakeTool("look", "seen")
@@ -109,6 +112,7 @@ func TestAStoppedRunListsTheTextItWrote(t *testing.T) {
 
 // A long reply is cut at a rune, with no white space at its ends.
 func TestALongReplyIsCutInTheList(t *testing.T) {
+	t.Parallel()
 	rig := answering(t)
 	rig.say(strings.Repeat("字", 2000))
 	got := rig.listed().LastReply

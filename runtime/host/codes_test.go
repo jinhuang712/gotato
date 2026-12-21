@@ -15,6 +15,7 @@ import (
 // ErrorCodes lists every code of errors.go: a code added there and not listed
 // fails here, before a transport can miss it.
 func TestErrorCodesListsEveryCodeOfTheService(t *testing.T) {
+	t.Parallel()
 	file, err := parser.ParseFile(token.NewFileSet(), "errors.go", nil, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -61,6 +62,7 @@ func TestErrorCodesListsEveryCodeOfTheService(t *testing.T) {
 // a different code; and a Subscription's lost Events end with the same string
 // as a stream that cannot resume.
 func TestServiceCodesKeepTheirStrings(t *testing.T) {
+	t.Parallel()
 	for code, text := range map[models.ErrorCode]string{
 		CodeNotWriter: "not_writer", CodeDraining: "draining", CodeOverloaded: "overloaded",
 		CodeCannotResume: "cannot_resume", CodeAlreadyExists: "already_exists",
@@ -77,6 +79,7 @@ func TestServiceCodesKeepTheirStrings(t *testing.T) {
 // What the host's codes say about the request they refuse: the codes the
 // core used to default.
 func TestServiceCodesSayWhetherTheyRan(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		code              models.ErrorCode
 		notRun, retryable bool

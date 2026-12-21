@@ -5,6 +5,7 @@ import "testing"
 // A file name decodes to the ID it was made from, and an ID of lowercase ASCII
 // is its own name.
 func TestNameOfRoundTrips(t *testing.T) {
+	t.Parallel()
 	for _, id := range []string{"abc", "Abc", "!a", "a%41", "café", "café", "oc_X-1.2", "a b"} {
 		name := nameOf(id)
 		if got, ok := idOf(name); !ok || got != id {

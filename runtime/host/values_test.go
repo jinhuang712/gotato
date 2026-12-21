@@ -16,6 +16,7 @@ import (
 // The Runner hands out values and not handles: CreateSession and Fork answer a
 // Info, Record a Document, and the Runner gives no way to its Store.
 func TestTheRunnerReturnsValuesNotHandles(t *testing.T) {
+	t.Parallel()
 	runner := reflect.TypeFor[*host.Runner]()
 	if _, has := runner.MethodByName("Store"); has {
 		t.Error("Runner.Store is still there: a caller keeps the Store it gave to New")
@@ -44,6 +45,7 @@ func TestTheRunnerReturnsValuesNotHandles(t *testing.T) {
 // free, the caller's metadata and a starting history. It answers the listing
 // columns, and the stored Record is read with Record, which is a copy.
 func TestCreateSessionIsOneRequestAndAnswersAValue(t *testing.T) {
+	t.Parallel()
 	runner, store := newRunner(t)
 	ctx := context.Background()
 	info, err := runner.CreateSession(ctx, host.CreateSessionRequest{
@@ -96,6 +98,7 @@ func TestCreateSessionIsOneRequestAndAnswersAValue(t *testing.T) {
 
 // Fork answers the child's listing columns; it keeps its parent's cache key.
 func TestForkAnswersAValue(t *testing.T) {
+	t.Parallel()
 	runner, store := newRunner(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})
 	ctx := context.Background()
 	parent, err := runner.CreateSession(ctx, host.CreateSessionRequest{ID: "parent"})

@@ -28,6 +28,7 @@ func (f funcAdmitter) Admit(ctx context.Context, admission host.Admission, load 
 // Config.Admitter receives the incoming HTTP request context and runs before
 // goBack so a refused rewind prompt leaves the Session's Record untouched.
 func TestAdmitterContextAndRefusalDoesNotRewind(t *testing.T) {
+	t.Parallel()
 	var reject atomic.Bool
 	var seenTenant atomic.Value
 	admitter := funcAdmitter(func(ctx context.Context, _ host.Admission, _ host.Load) (func(), error) {
@@ -83,6 +84,7 @@ func TestAdmitterContextAndRefusalDoesNotRewind(t *testing.T) {
 // against draining checks, and a panic inside Admitter refuses cleanly without
 // leaking active counts.
 func TestAdmitterInspectsHarnessAndRecoversPanic(t *testing.T) {
+	t.Parallel()
 	var h *Harness
 	var panicNext atomic.Bool
 	var sawWorkspace atomic.Value

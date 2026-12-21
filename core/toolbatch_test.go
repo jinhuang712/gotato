@@ -14,6 +14,7 @@ import (
 )
 
 func TestToolResultCommitsPayloadOnce(t *testing.T) {
+	t.Parallel()
 	const output = "unique tool output"
 	image := []byte("unique image bytes")
 	ctx := context.Background()
@@ -82,6 +83,7 @@ func (t stalledTool) Execute(context.Context, models.ToolUse, models.ToolProgres
 // A Tool that ignores its context must not pin the Session goroutine: Abort has
 // to settle the Run even though the worker never returns.
 func TestAbortSettlesRunWithStalledTool(t *testing.T) {
+	t.Parallel()
 	blocked := make(chan struct{})
 	defer close(blocked)
 	call := models.ToolCall{ID: "c1", ToolID: "slow", Arguments: []byte(`{}`)}
@@ -156,6 +158,7 @@ func (t *concurrentProgressTool) Execute(_ context.Context, _ models.ToolUse, pr
 // must be counted exactly once; with -race this also exercises the counter and
 // byte-limit guards under concurrent senders.
 func TestConcurrentProgressReportsAreCounted(t *testing.T) {
+	t.Parallel()
 	const workers, perWorker = 8, 8
 	want := workers * perWorker
 	call := models.ToolCall{ID: "c1", ToolID: "progress", Arguments: []byte(`{}`)}
@@ -272,6 +275,7 @@ func countCall(events []Event, kind EventKind, call models.ToolCallID) int {
 // effect after the user stopped the Run. Before the fix nearly every Run
 // launched them anyway and recorded them as unexecuted.
 func TestAbortDoesNotLaunchLaterTools(t *testing.T) {
+	t.Parallel()
 	for attempt := range 20 {
 		var agent *Session
 		launched := 0
@@ -315,6 +319,7 @@ func TestAbortDoesNotLaunchLaterTools(t *testing.T) {
 // its side effect, so its result must not claim it never ran. Before the fix a
 // Tool still running at Abort was recorded with Executed false.
 func TestToolStartedBeforeAbortIsRecordedExecuted(t *testing.T) {
+	t.Parallel()
 	blocked := make(chan struct{})
 	defer close(blocked)
 	model := &testModel{scripts: [][]models.ModelEvent{
@@ -371,6 +376,7 @@ func (failingPost) After(context.Context, models.ToolResult) (models.ToolResult,
 // Tool call has no result, so before the fix every later Run of the Session
 // failed.
 func TestFailedBatchClosesOpenToolCalls(t *testing.T) {
+	t.Parallel()
 	t.Run("extension in preflight", func(t *testing.T) {
 		model := &testModel{scripts: [][]models.ModelEvent{
 			callsScript("echo", "echo"),
@@ -486,6 +492,7 @@ func committedResults(agent *Session) []models.ToolResult {
 // Core's, and only search_tools or a call to a Tool that was not loaded lists
 // the Tools it loaded.
 func TestCoreOwnsItsFieldsOfAToolResult(t *testing.T) {
+	t.Parallel()
 	t.Run("PostToolUse rebuilds a search_tools result", func(t *testing.T) {
 		set := &stubToolSet{name: "files", tools: []models.Tool{&docTool{id: "read"}}}
 		model := &recordingModel{scripts: [][]models.ModelEvent{searchCall("c1", map[string]any{"names": []string{"files.read"}}), finalScript("done")}}
@@ -552,6 +559,7 @@ func (t deadlineTool) Execute(ctx context.Context, _ models.ToolUse, _ models.To
 // the Tool honors its ctx: the Model reads that it timed out, and the Run goes
 // on.
 func TestAToolCallEndsAtItsDeadline(t *testing.T) {
+	t.Parallel()
 	for _, honor := range []bool{false, true} {
 		model := &recordingModel{scripts: [][]models.ModelEvent{callTool("c1", "slow"), finalScript("done")}}
 		agent, err := NewSession(context.Background(), WithModel(model), WithTools(deadlineTool{honor: honor, sleep: 400 * time.Millisecond}),

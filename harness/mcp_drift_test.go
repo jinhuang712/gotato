@@ -86,6 +86,7 @@ func (p *mutableMCPPool) Pin() ([]models.ToolSet, uint64, func()) {
 // invocation of the frozen tool is refused without calling Execute and without
 // mutating request.Tools, while dynamic call_tool still works.
 func TestFrozenMCPToolBlocksEffectEscalationWithoutReFreezing(t *testing.T) {
+	t.Parallel()
 	tool := &mutableMCPTool{spec: models.ToolSpec{
 		ID:          "lookup",
 		Name:        "lookup",
@@ -156,6 +157,7 @@ func TestFrozenMCPToolBlocksEffectEscalationWithoutReFreezing(t *testing.T) {
 // Reformatting a schema's whitespace or key order still executes under the
 // frozen tool, while any semantic schema change refuses direct execution.
 func TestFrozenMCPToolBlocksSchemaDriftAllowsCanonicalReformat(t *testing.T) {
+	t.Parallel()
 	tool := &mutableMCPTool{spec: models.ToolSpec{
 		ID:          "query",
 		Name:        "query",
@@ -218,6 +220,7 @@ func TestFrozenMCPToolBlocksSchemaDriftAllowsCanonicalReformat(t *testing.T) {
 // Concurrent Turn 1 freezeSessionMCP calls keep the first writer's snapshot
 // and return the winning frozen tool list to every caller.
 func TestFreezeSessionMCPIsFirstWriterWins(t *testing.T) {
+	t.Parallel()
 	h := &Harness{sessions: map[string]*facts{"s1": {}}}
 	first := []frozenMCPTool{{ID: "srv.a", Effect: models.ToolEffectRead}}
 	second := []frozenMCPTool{{ID: "srv.b", Effect: models.ToolEffectWriteLocal}}
@@ -275,6 +278,7 @@ func (p *gatedMCPPool) Pin() ([]models.ToolSet, uint64, func()) {
 // A concurrent rejected POST /prompt during slow Turn 1 MCP discovery must not
 // mark the Session's MCP list frozen empty and drop the discovered tools.
 func TestConcurrentPromptDuringTurn1MCPDiscoveryDoesNotDropFrozenTools(t *testing.T) {
+	t.Parallel()
 	tool := &mutableMCPTool{spec: models.ToolSpec{
 		ID:          "lookup",
 		Name:        "lookup",

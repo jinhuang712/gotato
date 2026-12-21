@@ -127,6 +127,7 @@ func toolResultText(r models.ModelRequest, id models.ToolCallID) string {
 // calls it directly without search_tools, and reads its result; the two share
 // one session with the server.
 func TestAnMCPToolReachesEverySession(t *testing.T) {
+	t.Parallel()
 	echo := newMCPEcho(t)
 	scripts := func(id models.ToolCallID) []testkit.Script {
 		return []testkit.Script{
@@ -162,6 +163,7 @@ func TestAnMCPToolReachesEverySession(t *testing.T) {
 // TestConcurrentSessionsShareOneMCPProcess overlaps two Runs calling an upfront
 // MCP tool. The HTTP fixture counts shared MCP connections.
 func TestConcurrentSessionsShareOneMCPProcess(t *testing.T) {
+	t.Parallel()
 	echo := newMCPEcho(t)
 	use := func(call models.ToolCall) func() (testkit.Script, error) {
 		return func() (testkit.Script, error) { return testkit.ToolCalls(call), nil }
@@ -207,6 +209,7 @@ func TestConcurrentSessionsShareOneMCPProcess(t *testing.T) {
 
 // TestEvalMCPServerAnswersViaPool exercises the Python fixture over stdio.
 func TestEvalMCPServerAnswersViaPool(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("python3"); err != nil {
 		t.Fatal(err)
 	}
@@ -270,6 +273,7 @@ func verifyVaultTools(t *testing.T, ctx context.Context, set models.ToolSet, wan
 }
 
 func TestFollowOnRunHoldsPinnedMCPServers(t *testing.T) {
+	t.Parallel()
 	echo := newMCPEcho(t)
 	call := mcpCall(t, "echo", "fix.echo", map[string]string{"text": "follow-on"})
 	g := newGates(refuse(), func() (testkit.Script, error) { return testkit.ToolCalls(call), nil },
@@ -368,6 +372,7 @@ func TestFollowOnRunHoldsPinnedMCPServers(t *testing.T) {
 }
 
 func TestUnreachableMCPServerDoesNotDelayPromptAdmission(t *testing.T) {
+	t.Parallel()
 	entered, release := make(chan struct{}), make(chan struct{})
 	markEntered := sync.OnceFunc(func() { close(entered) })
 	unblock := sync.OnceFunc(func() { close(release) })
@@ -413,6 +418,7 @@ func TestUnreachableMCPServerDoesNotDelayPromptAdmission(t *testing.T) {
 // A server that cannot start fails no Run: the Run goes on without its tools,
 // and the list shows it failed.
 func TestAFailingMCPServerFailsNoRun(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	r, global := mcpRig(t, map[string]any{"bad": map[string]any{"command": filepath.Join(t.TempDir(), "no-such-server")}}, withModel(model))
 	session := r.create(t.TempDir())
@@ -435,6 +441,7 @@ func TestAFailingMCPServerFailsNoRun(t *testing.T) {
 // The routes add, turn off, check and remove a server, keep the file's other
 // entries, and never answer with the value of an env or a header.
 func TestTheMCPRoutes(t *testing.T) {
+	t.Parallel()
 	const secret = "SECRET-VALUE-9"
 	echo := newMCPEcho(t)
 	r, global := mcpRig(t, map[string]any{"kept": map[string]any{"command": "x", "env": map[string]string{"K": secret}}}, withModel(testkit.NewFakeModel()))

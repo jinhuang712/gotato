@@ -75,6 +75,7 @@ func seedCrashed(t *testing.T, st store.Store, spec crashedSeed) {
 // Settle writes nothing (neither Records nor Liveness) when no Run is open,
 // including when a dead Instance left an unreleased Claim after a clean Run.
 func TestSettleIdleSessionMakesNoWrites(t *testing.T) {
+	t.Parallel()
 	for _, kind := range storeKinds {
 		t.Run(kind, func(t *testing.T) {
 			ctx := context.Background()
@@ -116,6 +117,7 @@ func TestSettleIdleSessionMakesNoWrites(t *testing.T) {
 // Settle atomically claims, interrupts, and releases a crashed Run in one
 // Append without loading an AgentProfile or keeping a warm copy.
 func TestSettleCrashedRunInterruptsAndReleasesOnce(t *testing.T) {
+	t.Parallel()
 	for _, kind := range storeKinds {
 		t.Run(kind, func(t *testing.T) {
 			ctx := context.Background()
@@ -184,6 +186,7 @@ func TestSettleCrashedRunInterruptsAndReleasesOnce(t *testing.T) {
 // after the Checkpoint, only CompactionEnded.Running; Settle still detects and
 // settles it.
 func TestSettleMidRunCompactionCrash(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := memStore()
 
@@ -234,6 +237,7 @@ func TestSettleMidRunCompactionCrash(t *testing.T) {
 // and returns not_writer with the writer's address (and zero writes) when
 // another live Instance holds the Session.
 func TestSettleRespectsLiveLocalAndRemoteWriters(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := memStore()
 	model := newStagedModel(false, "done")
@@ -280,6 +284,7 @@ func TestSettleRespectsLiveLocalAndRemoteWriters(t *testing.T) {
 // Two Instances racing to Settle the same crashed Session both succeed with no
 // error: exactly one settles the Run and the other sees it already settled.
 func TestSettleConcurrentInstancesSettleExactlyOnce(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := memStore()
 	a := newRunnerOn(t, st, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})
@@ -337,6 +342,7 @@ func TestSettleConcurrentInstancesSettleExactlyOnce(t *testing.T) {
 // Missing Session, canceled context, draining Runner, and closed Runner are
 // refused cleanly without modifying the Record.
 func TestSettleRefusals(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := memStore()
 	head := core.NewHeader("crashed", "run-1", 1)
@@ -381,6 +387,7 @@ func TestSettleRefusals(t *testing.T) {
 // shorter crashed log, Settle must not trust a stale warm copy whose Writer
 // head is ahead of the replacement log.
 func TestSettleDetectsCrashedReplacementSessionDespiteWarmCopy(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := memStore()
 	runner := newRunnerOn(t, st, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})

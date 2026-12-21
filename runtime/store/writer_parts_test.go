@@ -61,6 +61,7 @@ func cutOffTexts(messages []models.Message) []string {
 // part: the Instance that takes the Session over rebuilds the Cut-off reply from
 // the parts kept, writes it as a fact, and every later load has it too.
 func TestTakeoverRebuildsTheCutOffReplyFromItsParts(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	rec := record.New()
@@ -154,6 +155,7 @@ func TestTakeoverRebuildsTheCutOffReplyFromItsParts(t *testing.T) {
 // A Record that is not stored keeps no parts of a reply: they exist so that a
 // crash loses little, and nothing is stored.
 func TestUnstoredRecordKeepsNoReplyParts(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	rec := record.New()
 	sent := make(chan struct{})
@@ -213,6 +215,7 @@ func waitStored(t *testing.T, st store.Records, id string, kind core.EventKind, 
 }
 
 func TestViewRebuildsACutOffReplyFromItsParts(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	writer, err := store.CreateWriter(ctx, st, record.New(), "instance-a")
@@ -276,6 +279,7 @@ func (m blockModel) Config() models.ModelConfig { return models.ModelConfig{} }
 // parts of the Run that never ended: the refused reply is not brought back into
 // the middle of the history, and every kind of load agrees.
 func TestRefusedReplyPartsDoNotReappearAfterACrash(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	rec := record.New()

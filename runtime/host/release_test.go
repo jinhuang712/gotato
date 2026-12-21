@@ -32,6 +32,7 @@ func (s *loadCountStore) Load(ctx context.Context, id string) (record.Loaded, er
 // (settle runs inside the lock). The repair pass finds the lock busy and must
 // keep the mark, not forget the Session: the next pass looks at it again.
 func TestRepairKeepsTheMarkOfASessionWhoseRunStillHoldsTheLock(t *testing.T) {
+	t.Parallel()
 	store := &loadCountStore{parts: partsOf(memStore())}
 	runner, id, hold, done := holdBeforeReleaseOn(t, asStore(store))
 	runner.MarkUnreleased(id)
@@ -50,6 +51,7 @@ func TestRepairKeepsTheMarkOfASessionWhoseRunStillHoldsTheLock(t *testing.T) {
 // A mark set while a repair attempt is under way is a new failure, and the
 // attempt's success must not erase it.
 func TestRepairDoesNotEraseAMarkSetDuringTheAttempt(t *testing.T) {
+	t.Parallel()
 	store := &loadCountStore{parts: partsOf(memStore())}
 	runner, err := host.New(host.Config{Store: asStore(store), Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
 		Heartbeat: host.Heartbeat{TTL: time.Minute}})
@@ -81,6 +83,7 @@ func TestRepairDoesNotEraseAMarkSetDuringTheAttempt(t *testing.T) {
 // A release that finds the Session gone is not ours to repair: nothing is
 // marked, so the next repair pass opens nothing from the store.
 func TestAReleaseThatLostTheRecordIsNotMarkedForRepair(t *testing.T) {
+	t.Parallel()
 	store := &loadCountStore{parts: partsOf(memStore())}
 	runner, id, hold, done := holdBeforeReleaseOn(t, asStore(store))
 	if err := store.Delete(context.Background(), id); err != nil {
@@ -113,6 +116,7 @@ func (s *lostAckStore) Append(ctx context.Context, id string, after uint64, entr
 // A claim write that landed while the open failed is a Claim with no Writer:
 // the repair pass must give it back, or the Session stays busy for good.
 func TestAClaimThatLandedWithNoWriterIsGivenBackByTheRepair(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := &lostAckStore{parts: partsOf(memStore())}
 	a := instanceRunner(t, asStore(store), "instance-a", testkit.EchoModel{}, steadyLiveness)

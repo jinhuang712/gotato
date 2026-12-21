@@ -26,6 +26,7 @@ func (f *fixture) read(ref string, page int) (string, error) {
 // read tool returns the original text, also of a result that was never
 // spilled and of a reply the Segment cut.
 func TestASegmentCarriesRefsThatReadBackTheOriginals(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	threeRuns(f)
 	mustCompact(t, f.rec, compaction.Compactor{}, compaction.CompactConfig{})
@@ -56,6 +57,7 @@ func TestASegmentCarriesRefsThatReadBackTheOriginals(t *testing.T) {
 // A result under one page is never spilled; its ref still reads it exactly,
 // page by page, and a message cut in the Segment reads back whole.
 func TestARefReadsAnUnspilledResultAndACutMessageWhole(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	f.user("r1", "go", 1)
 	call := models.Message{Role: models.RoleAssistant, RunID: "r1", StopReason: models.StopReasonToolCalls,
@@ -108,6 +110,7 @@ func TestARefReadsAnUnspilledResultAndACutMessageWhole(t *testing.T) {
 
 // A ref into Entries a team pruned reads as removed, as a Segment does.
 func TestARefIntoPrunedEntriesReadsAsRemoved(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	threeRuns(f)
 	mustCompact(t, f.rec, compaction.Compactor{}, compaction.CompactConfig{})
@@ -123,6 +126,7 @@ func TestARefIntoPrunedEntriesReadsAsRemoved(t *testing.T) {
 // A Segment written before refs has none, and still renders; a digest of it
 // names the Segment by its number only.
 func TestASegmentWithoutRefsStillRendersAndDigests(t *testing.T) {
+	t.Parallel()
 	old := core.Segment{Number: 1, Messages: []models.Message{
 		{Role: models.RoleUser, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "hello"}}},
 		{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "<tool_calls>\n10:02 a.b {} → ok\n</tool_calls>", Metadata: map[string]string{core.MetaTag: core.TagToolCalls}}}},
@@ -139,6 +143,7 @@ func TestASegmentWithoutRefsStillRendersAndDigests(t *testing.T) {
 // A merge digest keeps the refs of what it stands for, and so does the Recap
 // writer's input; a merged Segment's refs survive the next merge's digest.
 func TestAMergeDigestAndTheMergeAskKeepRefs(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	threeRuns(f)
 	mustCompact(t, f.rec, compaction.Compactor{}, compaction.CompactConfig{})
@@ -175,6 +180,7 @@ func TestAMergeDigestAndTheMergeAskKeepRefs(t *testing.T) {
 // A Segment is written once: a later compaction leaves an earlier Segment's
 // bytes as they were.
 func TestALaterCompactionLeavesAnEarlierSegmentsBytes(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	threeRuns(f)
 	mustCompact(t, f.rec, compaction.Compactor{}, compaction.CompactConfig{})
@@ -197,6 +203,7 @@ func TestALaterCompactionLeavesAnEarlierSegmentsBytes(t *testing.T) {
 // A shorter ID can share a prefix with a different visible ID or a ref
 // that crosses the digest cut. Neither one makes that shorter ref visible.
 func TestDigestKeepsWholeRefsAtTheCut(t *testing.T) {
+	t.Parallel()
 	for _, prefix := range []string{"result:c10 ", ""} {
 		body := prefix + strings.Repeat("界", 1190-len(prefix)) + " result:c12 [result:c1] [result:c12]"
 		merged := core.Segment{Number: 3, Merged: []core.MergedSegment{{Number: 1}, {Number: 2}}, Recap: "## What happened\n- " + body}
@@ -208,6 +215,7 @@ func TestDigestKeepsWholeRefsAtTheCut(t *testing.T) {
 }
 
 func TestDigestKeepsTheEllipsisOutOfAnID(t *testing.T) {
+	t.Parallel()
 	body := strings.Repeat("a", 1189) + " result:c12 [result:c1] [result:c12]"
 	merged := core.Segment{Number: 3, Merged: []core.MergedSegment{{Number: 1}, {Number: 2}}, Recap: "## What happened\n- " + body}
 	digest := compaction.MergeDigest([]core.Segment{merged}, nil)
@@ -217,6 +225,7 @@ func TestDigestKeepsTheEllipsisOutOfAnID(t *testing.T) {
 }
 
 func TestDigestHandlesInvalidUTF8InAnEarlierRecap(t *testing.T) {
+	t.Parallel()
 	merged := core.Segment{Number: 3, Merged: []core.MergedSegment{{Number: 1}, {Number: 2}}, Recap: "## What happened\n- \xff" + strings.Repeat("a", 1200)}
 	if digest := compaction.MergeDigest([]core.Segment{merged}, nil); !utf8.ValidString(digest) {
 		t.Errorf("invalid UTF-8 in digest")

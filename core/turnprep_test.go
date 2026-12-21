@@ -80,6 +80,7 @@ func newPreparedSession(t *testing.T, model models.Model, transcript Transcript,
 // The Loop calls the preparer before every model call, with the Turn, the
 // request about to be sent, and where the Run started.
 func TestATurnPreparerRunsBeforeEveryModelCall(t *testing.T) {
+	t.Parallel()
 	model := &callModel{steps: []any{toolCallScript(), finalScript("done")}}
 	transcript := &editableTranscript{messages: []models.Message{models.UserMessage("earlier"), models.AssistantMessage("answered")}}
 	var seen []PendingTurn
@@ -116,6 +117,7 @@ func TestATurnPreparerRunsBeforeEveryModelCall(t *testing.T) {
 // A preparer that rewrote the Transcript says so, and the request is built
 // again from it before the call.
 func TestATurnPreparerThatRewritesTheTranscriptHasTheRequestBuiltAgain(t *testing.T) {
+	t.Parallel()
 	model := &callModel{steps: []any{toolCallScript(), finalScript("done")}}
 	transcript := &editableTranscript{}
 	preparer := preparerFunc(func(_ context.Context, p PendingTurn) (TurnPrepared, error) {
@@ -143,6 +145,7 @@ func TestATurnPreparerThatRewritesTheTranscriptHasTheRequestBuiltAgain(t *testin
 // A refusal as too long, before any output, gives the preparer one chance to
 // shorten the request, and the call is sent again.
 func TestARefusalAsTooLongIsRetriedOnceAfterAPreparerChangedTheTranscript(t *testing.T) {
+	t.Parallel()
 	model := &callModel{steps: []any{overflowError{overflow: true}, finalScript("fits")}}
 	transcript := &editableTranscript{messages: []models.Message{models.UserMessage("old"), models.AssistantMessage("older")}}
 	var calls []bool
@@ -183,6 +186,7 @@ func (e publicOverflowError) ContextOverflow() bool { return true }
 // before retrying the shortened request, and emits no model_retried when
 // nothing shortened the request.
 func TestAnOverflowRetryRecordsModelRetriedWithRefusalError(t *testing.T) {
+	t.Parallel()
 	refusal := publicOverflowError{msg: "HTTP 400: prompt exceeds 800000 token limit"}
 	model := &callModel{steps: []any{refusal, finalScript("fits")}}
 	transcript := &editableTranscript{messages: []models.Message{models.UserMessage("old"), models.AssistantMessage("older")}}
@@ -224,6 +228,7 @@ func TestAnOverflowRetryRecordsModelRetriedWithRefusalError(t *testing.T) {
 // The preparer is given the error that refused the request, and only then, so
 // it can read what the refusal names.
 func TestAPreparerIsGivenTheErrorThatRefusedTheRequest(t *testing.T) {
+	t.Parallel()
 	refusal := overflowError{overflow: true}
 	model := &callModel{steps: []any{refusal, finalScript("fits")}}
 	transcript := &editableTranscript{messages: []models.Message{models.UserMessage("old"), models.AssistantMessage("older")}}
@@ -247,6 +252,7 @@ func TestAPreparerIsGivenTheErrorThatRefusedTheRequest(t *testing.T) {
 
 // A second refusal ends the Run: the Turn is retried once, never again.
 func TestASecondRefusalAsTooLongEndsTheRunWithContextOverflow(t *testing.T) {
+	t.Parallel()
 	model := &callModel{steps: []any{overflowError{overflow: true}, overflowError{overflow: true}, finalScript("never")}}
 	var overflows int
 	preparer := preparerFunc(func(_ context.Context, p PendingTurn) (TurnPrepared, error) {
@@ -267,6 +273,7 @@ func TestASecondRefusalAsTooLongEndsTheRunWithContextOverflow(t *testing.T) {
 
 // A preparer that changes nothing leaves the refusal as it was.
 func TestARefusalNoPreparerCanMendEndsTheRun(t *testing.T) {
+	t.Parallel()
 	for name, preparers := range map[string][]TurnPreparer{
 		"no preparer":         nil,
 		"nothing was changed": {preparerFunc(func(context.Context, PendingTurn) (TurnPrepared, error) { return TurnPrepared{}, nil })},
@@ -293,6 +300,7 @@ func TestARefusalNoPreparerCanMendEndsTheRun(t *testing.T) {
 // A preparer ends a Run with the Gotato error it returns, and any other
 // failure is an extension failure.
 func TestATurnPreparerEndsTheRunWithItsError(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		err  error
 		want models.ErrorCode
@@ -320,6 +328,7 @@ func TestATurnPreparerEndsTheRunWithItsError(t *testing.T) {
 // A preparer that fails while its Run is stopped ends the Run canceled, not
 // with a failure of its own, whatever error it returns.
 func TestAPreparerStoppedWithTheRunEndsItCanceled(t *testing.T) {
+	t.Parallel()
 	model := &callModel{steps: []any{finalScript("never")}}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

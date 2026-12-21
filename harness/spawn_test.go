@@ -71,6 +71,7 @@ func (r *rig) findToolResult(sessionID string, callID models.ToolCallID) (*model
 }
 
 func TestSpawnWaitParallelAndProgress(t *testing.T) {
+	t.Parallel()
 	var inFlight, peak atomic.Int32
 	bothArrived := make(chan struct{})
 	probe := testkit.NewFakeTool("child_probe", "probe-ok")
@@ -182,6 +183,7 @@ func collectSpawnProgress(t *testing.T, r *rig, sessionID string) func() string 
 }
 
 func TestSpawnForkWaitInheritsHistoryToolsAndEnforcesDepth(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	var parentTools, childTools []string
 	var childSawSecret, childSawOrientation bool
@@ -252,6 +254,7 @@ func TestSpawnForkWaitInheritsHistoryToolsAndEnforcesDepth(t *testing.T) {
 }
 
 func TestSpawnDetachForkSurvivesParentDeleteAndHumanResetsDepth(t *testing.T) {
+	t.Parallel()
 	r, _ := newFuncRig(t, func(_ context.Context, req models.ModelRequest) (testkit.Script, error) {
 		user := lastUserText(req)
 		atResult := lastIsToolResult(req)
@@ -301,6 +304,7 @@ func TestSpawnDetachForkSurvivesParentDeleteAndHumanResetsDepth(t *testing.T) {
 	if info.SpawnMode != contract.SpawnModeDetach || info.CollabGroup == "" {
 		t.Fatalf("detached session info = %+v", info)
 	}
+	eventually(t, "parent settled", func() bool { return !r.session(parent.ID).Running })
 	if code := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, parent.ID), nil, nil); code/100 != 2 {
 		t.Fatalf("delete parent = %d", code)
 	}
@@ -318,6 +322,7 @@ func TestSpawnDetachForkSurvivesParentDeleteAndHumanResetsDepth(t *testing.T) {
 }
 
 func TestSpawnNotifyWakesIdleParentOnce(t *testing.T) {
+	t.Parallel()
 	releaseChild := make(chan struct{})
 	r, _ := newFuncRig(t, func(ctx context.Context, req models.ModelRequest) (testkit.Script, error) {
 		user := testkit.UserText(req)
@@ -366,6 +371,7 @@ func TestSpawnNotifyWakesIdleParentOnce(t *testing.T) {
 }
 
 func TestSpawnNotifyRespectsHumanStoppedAndClearsOnPrompt(t *testing.T) {
+	t.Parallel()
 	parentHeld := make(chan struct{})
 	releaseChild := make(chan struct{})
 	r, _ := newFuncRig(t, func(ctx context.Context, req models.ModelRequest) (testkit.Script, error) {
@@ -429,6 +435,7 @@ func TestSpawnNotifyRespectsHumanStoppedAndClearsOnPrompt(t *testing.T) {
 }
 
 func TestSpawnWaitCancelPreservesSessionIDAndAbortsChild(t *testing.T) {
+	t.Parallel()
 	childStarted := make(chan struct{})
 	r, _ := newFuncRig(t, func(ctx context.Context, req models.ModelRequest) (testkit.Script, error) {
 		user := testkit.UserText(req)
@@ -465,6 +472,7 @@ func TestSpawnWaitCancelPreservesSessionIDAndAbortsChild(t *testing.T) {
 }
 
 func TestSpawnGuardrailsCascadeDeleteAndPagination(t *testing.T) {
+	t.Parallel()
 	childRunning := make(chan struct{})
 	r, _ := newFuncRig(t, func(ctx context.Context, req models.ModelRequest) (testkit.Script, error) {
 		user := testkit.UserText(req)
@@ -560,6 +568,7 @@ func TestSpawnGuardrailsCascadeDeleteAndPagination(t *testing.T) {
 }
 
 func TestNoSubagentsSessionOmitsSpawnAndSendTools(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	seenTools := map[string][]string{}
 	r, _ := newFuncRig(t, func(_ context.Context, req models.ModelRequest) (testkit.Script, error) {

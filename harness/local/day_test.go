@@ -12,6 +12,7 @@ import (
 )
 
 func TestRepairRerunsTheFailingTestAcrossPrompts(t *testing.T) {
+	t.Parallel()
 	const source = "total.sh"
 	const before = "price=$1\nshipping=$2\nprintf '%s\\n' \"$((price - shipping))\"\n"
 	const after = "price=$1\nshipping=$2\nprintf '%s\\n' \"$((price + shipping))\"\n"
@@ -58,6 +59,7 @@ printf 'total: PASS\n'
 }
 
 func TestConvertInventoryToCSVKeepingTheSource(t *testing.T) {
+	t.Parallel()
 	const input = "inventory.tsv"
 	const output = "inventory.csv"
 	const tsv = "item\tquantity\napples\t2\npears, ripe\t5\n"

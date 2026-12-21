@@ -5,6 +5,7 @@ import (
 )
 
 func TestSchemaIntegerTypeRejectsFraction(t *testing.T) {
+	t.Parallel()
 	schema := []byte(`{"type":"object","properties":{"count":{"type":"integer"}},"additionalProperties":false}`)
 	if err := validateToolSchema(schema, []byte(`{"count":3}`)); err != nil {
 		t.Fatalf("whole number rejected for an integer schema: %v", err)
@@ -18,6 +19,7 @@ func TestSchemaIntegerTypeRejectsFraction(t *testing.T) {
 }
 
 func TestSchemaAdditionalPropertiesReportsSortedKeys(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, schema, want string
 	}{
@@ -44,6 +46,7 @@ func TestSchemaAdditionalPropertiesReportsSortedKeys(t *testing.T) {
 }
 
 func TestSchemaArrayItemsValidation(t *testing.T) {
+	t.Parallel()
 	schema := []byte(`{
 		"type":"object",
 		"properties":{
@@ -99,6 +102,7 @@ func TestSchemaArrayItemsValidation(t *testing.T) {
 }
 
 func TestNextIDSeparatesNonceAndCounter(t *testing.T) {
+	t.Parallel()
 	a, b := nextID("message"), nextID("message")
 	if a == b {
 		t.Fatalf("nextID returned duplicate %q", a)

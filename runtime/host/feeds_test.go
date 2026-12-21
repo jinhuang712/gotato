@@ -98,6 +98,7 @@ func settledInRecord(t *testing.T, runner *host.Runner, sessionID string, timeou
 // when the sink goes on it still receives every stored Event once, in order,
 // read again from the Record. Only deltas may be missing.
 func TestSinkThatNeverReadsDoesNotSlowTheSession(t *testing.T) {
+	t.Parallel()
 	runner, _ := newRunner(t, bulkAgent("bulk", 400))
 	ctx := context.Background()
 	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "bulk"})
@@ -164,6 +165,7 @@ func TestSinkThatNeverReadsDoesNotSlowTheSession(t *testing.T) {
 // StreamRun, the stored Events the sink saw are, in kind and number, the
 // Events of the Record from the Run's first Event to its run_ended.
 func TestRunStreamNumbersAreRecordNumbers(t *testing.T) {
+	t.Parallel()
 	runner, _ := newRunner(t, profile.AgentProfile{Name: "demo", Model: testkit.DemoModel{}, Tools: []models.Tool{testkit.DemoEchoTool()}})
 	ctx := context.Background()
 	first, err := runner.Run(ctx, host.RunRequest{Prompt: "use-tool"})
@@ -210,6 +212,7 @@ func TestRunStreamNumbersAreRecordNumbers(t *testing.T) {
 // read from the Record, and the live Events of a later Run follow with no gap
 // and no duplicate.
 func TestStreamSessionCatchesUpThenGoesLive(t *testing.T) {
+	t.Parallel()
 	runner, _ := newRunner(t)
 	ctx := context.Background()
 	first, err := runner.Run(ctx, host.RunRequest{Prompt: "one"})
@@ -268,6 +271,7 @@ func TestStreamSessionCatchesUpThenGoesLive(t *testing.T) {
 // ForAgents keeps those of the named Agents. The Instance Events, the store's
 // timings, are there and are not in a Run's stream.
 func TestSubscribeInstanceSeesAllAgentsAndForAgentsFilters(t *testing.T) {
+	t.Parallel()
 	runner, _ := newRunnerWith(t, noWarm,
 		profile.AgentProfile{Name: "alpha", Model: testkit.EchoModel{}},
 		profile.AgentProfile{Name: "beta", Model: testkit.EchoModel{}},
@@ -360,6 +364,7 @@ func TestSubscribeInstanceSeesAllAgentsAndForAgentsFilters(t *testing.T) {
 // Instance's subscribers, and they are neither in a Run's stream nor in the
 // Session's Record.
 func TestStoreEventsAreInstanceEvents(t *testing.T) {
+	t.Parallel()
 	// No warm copy, so the second Run loads the Session and times the load.
 	runner, st := newRunnerWith(t, noWarm, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, ModelName: "echo"})
 	instance := instanceRecorder(t, runner)
@@ -427,6 +432,7 @@ func TestStoreEventsAreInstanceEvents(t *testing.T) {
 }
 
 func TestStoreEventsFlagFailuresWithoutTheirText(t *testing.T) {
+	t.Parallel()
 	store := &failingSaveStore{parts: partsOf(memStore()), failFinal: true}
 	runner, err := host.New(host.Config{Store: asStore(store), Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo"})
 	if err != nil {

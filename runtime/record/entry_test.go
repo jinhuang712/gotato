@@ -67,6 +67,7 @@ func runEvent(kind string, runID models.RunID, at time.Time) core.Event {
 }
 
 func TestEntriesRebuildEveryChange(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	r := record.New(record.WithRecordClock(fixedClock()), record.WithMessages(models.UserMessage("history")))
 	record.StartLog(r)
@@ -119,6 +120,7 @@ func TestEntriesRebuildEveryChange(t *testing.T) {
 }
 
 func TestFactsAloneRebuildTheTranscript(t *testing.T) {
+	t.Parallel()
 	r := record.New(record.WithRecordClock(fixedClock()))
 	record.StartLog(r)
 	journaltest.Commit(t, r, models.UserMessage("hi"))
@@ -147,6 +149,7 @@ func TestFactsAloneRebuildTheTranscript(t *testing.T) {
 }
 
 func TestCheckpointStandsInForEverythingBefore(t *testing.T) {
+	t.Parallel()
 	r := record.New(record.WithRecordClock(fixedClock()))
 	record.StartLog(r)
 	for _, text := range []string{"one", "two", "three"} {
@@ -192,6 +195,7 @@ func TestCheckpointStandsInForEverythingBefore(t *testing.T) {
 }
 
 func TestCompactionAppendsStartedThenOneCheckpoint(t *testing.T) {
+	t.Parallel()
 	r := record.New()
 	for _, text := range []string{"one", "two", "three", "four"} {
 		_ = r.Append(models.UserMessage(text))
@@ -216,6 +220,7 @@ func TestCompactionAppendsStartedThenOneCheckpoint(t *testing.T) {
 }
 
 func TestUnknownKindIsRefused(t *testing.T) {
+	t.Parallel()
 	r := record.New()
 	record.StartLog(r)
 	entries := record.TakePending(r)
@@ -228,6 +233,7 @@ func TestUnknownKindIsRefused(t *testing.T) {
 }
 
 func TestALogMustStartAtACheckpointInOrder(t *testing.T) {
+	t.Parallel()
 	r := record.New()
 	record.StartLog(r)
 	journaltest.Commit(t, r, models.UserMessage("hi"))
@@ -243,6 +249,7 @@ func TestALogMustStartAtACheckpointInOrder(t *testing.T) {
 }
 
 func TestUnstoredRecordKeepsNoPending(t *testing.T) {
+	t.Parallel()
 	r := record.New()
 	for range 100 {
 		journaltest.Commit(t, r, models.UserMessage("hi"))
@@ -256,6 +263,7 @@ func TestUnstoredRecordKeepsNoPending(t *testing.T) {
 }
 
 func TestSetSameValueAppendsNothing(t *testing.T) {
+	t.Parallel()
 	r := record.New(record.WithMetadata(map[string]string{"agent": "support"}))
 	record.StartLog(r)
 	record.TakePending(r)
@@ -273,6 +281,7 @@ func TestSetSameValueAppendsNothing(t *testing.T) {
 // An Entry is a stored Event: its Seq is the Event's number, its Kind the
 // Event's kind, and Entry.Event decodes it back into the typed Event.
 func TestEntryIsTheStoredEvent(t *testing.T) {
+	t.Parallel()
 	r := record.New()
 	record.StartLog(r)
 	journaltest.Commit(t, r, models.UserMessage("hi"))
@@ -291,6 +300,7 @@ func TestEntryIsTheStoredEvent(t *testing.T) {
 }
 
 func TestForkRecordsWhereItBranched(t *testing.T) {
+	t.Parallel()
 	parent := record.New()
 	record.StartLog(parent)
 	journaltest.Commit(t, parent, models.UserMessage("hi"))
@@ -315,6 +325,7 @@ func TestForkRecordsWhereItBranched(t *testing.T) {
 // An Entry of a kind the Event design replaced is refused as an unknown kind,
 // never misread.
 func TestEntryOfAnOldKindIsRefused(t *testing.T) {
+	t.Parallel()
 	old := record.Entry{Seq: 1, Kind: "checkpoint", Layer: record.LayerFact, At: time.Unix(1, 0).UTC(), Data: []byte(`{"id":"x","messages":[]}`)}
 	if _, err := record.FromEntries([]record.Entry{old}); err == nil {
 		t.Fatal("FromEntries accepted an Entry of the kind checkpoint")
@@ -331,6 +342,7 @@ func TestEntryOfAnOldKindIsRefused(t *testing.T) {
 // stored kind that is not listed fails here instead of being a log Entry that a
 // load would leave out. The kinds are read from the core's list of constants.
 func TestEveryStoredKindHasALayer(t *testing.T) {
+	t.Parallel()
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "../../core/eventkinds.go", nil, 0)
 	if err != nil {

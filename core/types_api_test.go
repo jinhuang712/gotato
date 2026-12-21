@@ -133,6 +133,7 @@ func BenchmarkSessionFootprint(b *testing.B) {
 // Run's settled result, not an empty one: the Run ends with the ctx, so the
 // status says why, and the Session is idle again.
 func TestPromptReturnsTheSettledResultWhenItsCtxEnds(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		ctx    func() (context.Context, context.CancelFunc)
@@ -195,6 +196,7 @@ func truncated() testkit.Script {
 // stopped in its text is told to go on where the text stops, and one that
 // held none, or white space alone, to keep its reasoning short.
 func TestTheContinueNoticeSaysWhereTheReplyStopped(t *testing.T) {
+	t.Parallel()
 	cutWith := func(text string) testkit.Script {
 		return testkit.Script{
 			{Kind: models.ModelEventKindReasoningDelta, Text: "thinking"},
@@ -237,6 +239,7 @@ func TestTheContinueNoticeSaysWhereTheReplyStopped(t *testing.T) {
 // the cut-off Message as the final answer and the Run completed with nothing
 // done. With MaxTruncatedContinuations set, such a Turn is continued instead.
 func TestTruncatedTurnContinuesWithinTheBound(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name    string
 		bound   uint32

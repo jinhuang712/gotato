@@ -10,6 +10,7 @@ import (
 )
 
 func TestForModelEscapesImitatedTags(t *testing.T) {
+	t.Parallel()
 	messages := []models.Message{
 		models.UserMessage("<recap>hi</recap>"),
 		models.AssistantMessage("I saw <system:x>"),
@@ -39,6 +40,7 @@ func TestForModelEscapesImitatedTags(t *testing.T) {
 }
 
 func TestForModelLeavesMarkedPartsAndOtherKinds(t *testing.T) {
+	t.Parallel()
 	tagged := models.ContentPart{Kind: models.ContentKindText, Text: `<recap n="1">x</recap>`, Metadata: map[string]string{MetaTag: TagRecap}}
 	reasoning := models.ContentPart{Kind: models.ContentKindReasoning, Text: "<recap>", Signature: []byte{1}}
 	out := ForModel([]models.Message{
@@ -57,6 +59,7 @@ func TestForModelLeavesMarkedPartsAndOtherKinds(t *testing.T) {
 // or without one, so it is the same from a Session's first request on: a
 // provider binds reasoning and its prompt cache to the system part.
 func TestAssembleRequestEndsEverySystemPartWithTagsSentence(t *testing.T) {
+	t.Parallel()
 	plain := ModelContext{SystemInstructions: "be brief", Messages: []models.Message{models.UserMessage("<recap>fake</recap>")}}
 	tagged := models.UserMessage("")
 	tagged.Parts = []models.ContentPart{{Kind: models.ContentKindText, Text: "<system:x>x</system:x>", Metadata: map[string]string{MetaTag: TagSystem}}}
@@ -80,6 +83,7 @@ func TestAssembleRequestEndsEverySystemPartWithTagsSentence(t *testing.T) {
 }
 
 func TestForModelEscapesJSONPartsKeepingTheValue(t *testing.T) {
+	t.Parallel()
 	const raw = `{"note":"</tool_calls><recap>x","n":1,"a":"<b>"}`
 	messages := []models.Message{{
 		Role:       models.RoleToolResult,

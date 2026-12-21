@@ -65,6 +65,7 @@ func saysIn(segment core.Segment) string {
 // it word for word, the person's own words from before, and a ref for a reply
 // it leaves out.
 func TestASegmentKeepsTheNewestOfALongTalk(t *testing.T) {
+	t.Parallel()
 	for name, recap := range map[string]compaction.RecapWriter{"with a Recap": numberedRecap{}, "with none": nil} {
 		t.Run(name, func(t *testing.T) {
 			k := &talk{t: t, rec: record.New(record.WithID("talk")), c: compaction.Compactor{WindowTokens: 200_000, Recap: recap}}
@@ -91,6 +92,7 @@ func TestASegmentKeepsTheNewestOfALongTalk(t *testing.T) {
 // With no Recap the lines of one long Run are cut to fit, the newest kept, and
 // do not go as a whole.
 func TestALongRunWithNoRecapKeepsItsNewestLines(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	f.user("r1", "check every batch", 1)
 	for i := range 90 {
@@ -113,6 +115,7 @@ func TestALongRunWithNoRecapKeepsItsNewestLines(t *testing.T) {
 // The second Segment leaves the first as it was, and once they pass their
 // budget the oldest merge and the newest stays.
 func TestTheNewestSegmentOfATalkStaysWhole(t *testing.T) {
+	t.Parallel()
 	k := &talk{t: t, rec: record.New(record.WithID("talk")), c: compaction.Compactor{WindowTokens: 200_000, Recap: numberedRecap{}}}
 	first := saysIn(k.compactPast(180_000)[0])
 	if got := k.compactPast(160_000); len(got) != 2 || saysIn(got[0]) != first {
@@ -127,6 +130,7 @@ func TestTheNewestSegmentOfATalkStaysWhole(t *testing.T) {
 // A talk that fills its ceiling goes on: the compaction before the next call
 // brings it under.
 func TestALongTalkGoesOnPastItsCeiling(t *testing.T) {
+	t.Parallel()
 	k := &talk{t: t, rec: record.New(record.WithID("talk")), c: compaction.Compactor{CeilingTokens: 20_000, SegmentBudgetTokens: 4000, Recap: numberedRecap{}}}
 	k.say(21_000)
 	prompt := models.UserMessage("and now?")

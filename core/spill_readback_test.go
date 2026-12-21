@@ -36,6 +36,7 @@ func previewLen(text string) int { return strings.Index(text, "\n[Result cut:") 
 
 // A Session spills only with a ReadBack installed, so every ref has a reader.
 func TestNothingIsSpilledWithoutAReadBack(t *testing.T) {
+	t.Parallel()
 	r := runBig(t, 200<<10)
 	if n := len(models.TextOf(r)); r.ToolResult.Spilled != nil || n != 200<<10 {
 		t.Fatalf("spilled with no ReadBack: %+v, %d bytes", r.ToolResult.Spilled, n)
@@ -45,6 +46,7 @@ func TestNothingIsSpilledWithoutAReadBack(t *testing.T) {
 // The ReadBack's page is the spill threshold: a result of one page stays whole,
 // one byte more is spilled, whatever the page.
 func TestTheSpillThresholdIsTheReadBackPage(t *testing.T) {
+	t.Parallel()
 	for _, page := range []int{testPage, 4 * testPage, 100 << 10} {
 		at := runBig(t, page, WithReadBack(testReadBack{page}))
 		if at.ToolResult.Spilled != nil {
@@ -60,6 +62,7 @@ func TestTheSpillThresholdIsTheReadBackPage(t *testing.T) {
 // The preview counts its pages by the ReadBack's page, and is the start of
 // page 1: it never passes the page, whatever SpillPreviewBytes says.
 func TestThePreviewFollowsTheReadBackPage(t *testing.T) {
+	t.Parallel()
 	if int(DefaultLimits().SpillPreviewBytes) <= testPage {
 		t.Fatalf("this test needs a default preview over the page of %d", testPage)
 	}
@@ -75,6 +78,7 @@ func TestThePreviewFollowsTheReadBackPage(t *testing.T) {
 
 // Limits.SpillPreviewBytes sets the preview, up to the page.
 func TestSpillPreviewBytesSetsThePreview(t *testing.T) {
+	t.Parallel()
 	r := runBig(t, 40<<10, WithReadBack(testReadBack{16 << 10}), WithLimits(Limits{SpillPreviewBytes: 100}))
 	preview := models.TextOf(r)
 	if n := previewLen(preview); n != 100 {
@@ -95,6 +99,7 @@ func (panicReadBack) PageBytes() int { panic("boom") }
 // A ReadBack with no page, a nil one and one whose PageBytes panics are refused
 // when the Session is built.
 func TestAReadBackThatCannotGiveAPageIsRefused(t *testing.T) {
+	t.Parallel()
 	for name, option := range map[string]SessionOption{
 		"zero page": WithReadBack(testReadBack{0}),
 		"nil":       WithReadBack(nil),
@@ -110,6 +115,7 @@ func TestAReadBackThatCannotGiveAPageIsRefused(t *testing.T) {
 // A later WithReadBack replaces an earlier one: the page of the last is the
 // page of the Session.
 func TestTheLastReadBackWins(t *testing.T) {
+	t.Parallel()
 	r := runBig(t, 3*testPage, WithReadBack(testReadBack{testPage}), WithReadBack(testReadBack{8 * testPage}))
 	if r.ToolResult.Spilled != nil {
 		t.Fatal("the first ReadBack's page was used")

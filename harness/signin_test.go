@@ -34,6 +34,7 @@ func (r *rig) signInState(id string) (int, contract.SignIn) {
 // sign-in once the browser comes back, tells the Clients, and lists the
 // provider as connected.
 func TestASignInThroughTheDaemon(t *testing.T) {
+	t.Parallel()
 	r, fake := signInRig(t)
 	notices := r.notices()
 	if status, _ := r.signInState(contract.ProviderChatGPT); status != http.StatusNotFound {
@@ -77,6 +78,7 @@ func TestASignInThroughTheDaemon(t *testing.T) {
 
 // A sign-in that fails says why; a provider other than ChatGPT is refused.
 func TestASignInThatFailsSaysWhy(t *testing.T) {
+	t.Parallel()
 	r, fake := signInRig(t)
 	fake.Set(chatgpttest.Settings{Scope: "openid email"})
 	var started contract.SignIn

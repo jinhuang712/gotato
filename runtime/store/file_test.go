@@ -22,6 +22,7 @@ import (
 // List reads a Record's summary from its last write alone. A damaged write in
 // the middle of a Record (a stand-in for a large one) proves it.
 func TestFileStoreListReadsOnlyTheLastWrite(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
 	st, err := store.NewFileStore(dir)
@@ -62,6 +63,7 @@ func TestFileStoreListReadsOnlyTheLastWrite(t *testing.T) {
 // A Delete whose files cannot all be removed has still deleted the Record: the
 // store forgets its head, and the error says so.
 func TestFileStoreDeleteForgetsARecordWhoseFilesStay(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
 	st, err := store.NewFileStore(dir)
@@ -102,6 +104,7 @@ func TestFileStoreDeleteForgetsARecordWhoseFilesStay(t *testing.T) {
 
 // A heartbeat held on a slow disk does not stall the writes of a Record.
 func TestFileStoreBeatDoesNotBlockAppend(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, err := store.NewFileStore(t.TempDir())
 	if err != nil {
@@ -138,6 +141,7 @@ func TestFileStoreBeatDoesNotBlockAppend(t *testing.T) {
 }
 
 func TestFileStoreRoundTripContinuesHistory(t *testing.T) {
+	t.Parallel()
 	st, err := store.NewFileStore(filepath.Join(t.TempDir(), "sessions"))
 	if err != nil {
 		t.Fatal(err)
@@ -189,6 +193,7 @@ func TestFileStoreRoundTripContinuesHistory(t *testing.T) {
 }
 
 func TestFileStoreListSurfacesUnreadableSession(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	st, err := store.NewFileStore(dir)
 	if err != nil {
@@ -208,6 +213,7 @@ func TestFileStoreListSurfacesUnreadableSession(t *testing.T) {
 // A file the store did not write, inside a Record's directory, is an error that
 // names the path; it is neither a Record nor a missing one.
 func TestFileStoreStrayFileInRecordDirIsAnError(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	st, err := store.NewFileStore(dir)
 	if err != nil {
@@ -229,6 +235,7 @@ func TestFileStoreStrayFileInRecordDirIsAnError(t *testing.T) {
 // List decodes the summary of the last write and skips its Entries: a last
 // write whose Entries are not Entries still lists.
 func TestFileStoreListDoesNotDecodeTheEntriesOfTheLastWrite(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
 	st, err := store.NewFileStore(dir)
@@ -260,6 +267,7 @@ func TestFileStoreListDoesNotDecodeTheEntriesOfTheLastWrite(t *testing.T) {
 }
 
 func TestMemoryStoreConformance(t *testing.T) {
+	t.Parallel()
 	records := func() (storetest.Open, func(), error) {
 		st := store.NewMemoryStore()
 		return func() store.Records { return st }, nil, nil
@@ -277,6 +285,7 @@ func TestMemoryStoreConformance(t *testing.T) {
 // A MemoryStore times its rows by the clock it was given, so the suite moves
 // that clock and sleeps none.
 func TestMemoryStoreConformanceWithAClock(t *testing.T) {
+	t.Parallel()
 	var clock fakeClock
 	storetest.RunLiveness(t, func() (storetest.OpenLiveness, func(), error) {
 		st := store.NewMemoryStore(store.WithClock(clock.now))
@@ -302,6 +311,7 @@ func fileBacking() (storetest.Open, func(), error) {
 }
 
 func TestFileStoreConformance(t *testing.T) {
+	t.Parallel()
 	t.Run("Records", func(t *testing.T) { storetest.RunRecords(t, fileBacking) })
 	t.Run("Lister", func(t *testing.T) { storetest.RunLister(t, fileBacking) })
 	t.Run("Liveness", func(t *testing.T) {

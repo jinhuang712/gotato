@@ -51,6 +51,7 @@ type streamEnd struct {
 // claim numbered one past an old stream's cursor when the two Records have
 // the same length. The claim never reaches the old stream, which ends.
 func TestOpeningARecordCreatedAgainSendsNoClaimToAnOldStream(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	changes := []struct {
 		name   string
@@ -137,6 +138,7 @@ func waitEnd(t *testing.T, ended <-chan streamEnd) {
 // not at the old one's. Opening it also ends the old stream, which this
 // instance now knows to be of a Record that was created again.
 func TestNewStreamIsNotHeldBackByAStreamOfTheOldRecord(t *testing.T) {
+	t.Parallel()
 	store := &watchedStore{parts: partsOf(memStore())}
 	// No looks: one that fell between the delete and the create would end the
 	// old stream with not found, by chance.
@@ -256,6 +258,7 @@ func (m *holdOnce) Config() models.ModelConfig { return models.ModelConfig{} }
 // does not follow the new Record: it is refused, or it ends, and it delivers
 // none of the Run's Events as if they continued the old Record.
 func TestStreamThatReadTheOldRecordDoesNotFollowTheNewOne(t *testing.T) {
+	t.Parallel()
 	store := memStore()
 	gate := &loadGate{parts: partsOf(store), loaded: make(chan struct{}, 1), release: make(chan struct{})}
 	model := &holdOnce{inner: testkit.DemoModel{}, started: make(chan struct{}), gate: make(chan struct{})}
@@ -348,6 +351,7 @@ func TestStreamThatReadTheOldRecordDoesNotFollowTheNewOne(t *testing.T) {
 // A stream that is cut ends at once: the Events queued for it, which the
 // client has not read, are not delivered after the cut.
 func TestACutStreamEndsAtOnce(t *testing.T) {
+	t.Parallel()
 	store := &watchedStore{parts: partsOf(memStore())}
 	a := recreatedRunner(t, "a", asStore(store), -1)
 	ctx := context.Background()
@@ -378,6 +382,7 @@ func TestACutStreamEndsAtOnce(t *testing.T) {
 // Record on its instance at once, with cannot_resume, and before any later
 // write of this instance does.
 func TestOpeningAStreamOfARecordCreatedAgainEndsTheOldStreams(t *testing.T) {
+	t.Parallel()
 	store := &watchedStore{parts: partsOf(memStore())}
 	// No looks: one that fell between the delete and the create would end the
 	// old stream with not found, by chance.
@@ -499,6 +504,7 @@ func cut(t *testing.T, stream *host.SessionStream) {
 // client streams the new Record on this instance, that stream is of the newest
 // Record, and the open must not cut it.
 func TestOpenDoesNotCutAStreamOfANewerRecord(t *testing.T) {
+	t.Parallel()
 	a, b, held, id := cutRaceRunners(t)
 	ctx := context.Background()
 
@@ -534,6 +540,7 @@ func TestOpenDoesNotCutAStreamOfANewerRecord(t *testing.T) {
 // may be of an older Record: the open reads the Record again to tell, and cuts
 // it when the Record has another epoch.
 func TestOpenCutsAStreamOfAnOlderRecordThatStartsLate(t *testing.T) {
+	t.Parallel()
 	a, b, held, id := cutRaceRunners(t)
 	ctx := context.Background()
 

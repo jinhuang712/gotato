@@ -66,6 +66,7 @@ func roles(messages []models.Message) []string {
 }
 
 func TestInterruptCutsTheModelCallShortAndStartsTheNextTurn(t *testing.T) {
+	t.Parallel()
 	model := &hangModel{hanging: make(chan struct{}), scripts: [][]models.ModelEvent{finalScript("B done")}}
 	session, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
@@ -160,6 +161,7 @@ func (t *blockingTool) Execute(ctx context.Context, _ models.ToolUse, _ models.T
 }
 
 func TestInterruptLetsARunningToolFinish(t *testing.T) {
+	t.Parallel()
 	tool := &blockingTool{started: make(chan struct{}), release: make(chan struct{})}
 	model := &recordingModel{scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done")}}
 	session, err := NewSession(context.Background(), WithModel(model), WithTools(tool))
@@ -204,6 +206,7 @@ func TestInterruptLetsARunningToolFinish(t *testing.T) {
 }
 
 func TestInterruptWithoutARunIsInvalidState(t *testing.T) {
+	t.Parallel()
 	session, err := NewSession(context.Background(), WithModel(&recordingModel{}))
 	if err != nil {
 		t.Fatal(err)
@@ -218,6 +221,7 @@ func TestInterruptWithoutARunIsInvalidState(t *testing.T) {
 // abort_requested after run_ended: nothing is stored for it, and the Run's last
 // write is the end of the Run.
 func TestAbortAfterTheRunBeganToEndStoresNothing(t *testing.T) {
+	t.Parallel()
 	journal := &journalTranscript{}
 	s, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindTextDelta, Text: "hi"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}), WithTranscript(journal))
 	if err != nil {
@@ -258,6 +262,7 @@ func (j *stalledJournal) Write(ctx context.Context, events []Event) ([]Event, er
 // Steer, FollowUp and Interrupt honor their ctx in the store write: a stalled
 // store does not hold the caller past its deadline.
 func TestSteerHonorsItsContext(t *testing.T) {
+	t.Parallel()
 	session, err := NewSession(context.Background(), WithModel(&testModel{}), WithTranscript(&stalledJournal{}))
 	if err != nil {
 		t.Fatal(err)
@@ -302,6 +307,7 @@ func firstOfKind(events []Event, kind EventKind) int {
 // A Steer from the run-start hook comes before the Run's run_started is
 // written: it is stored outside the Run, with no RunID, not under the Run's.
 func TestSteerBeforeRunStartedHasNoRun(t *testing.T) {
+	t.Parallel()
 	var s *Session
 	s, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]models.ModelEvent{finalScript("a"), finalScript("b")}}),
 		withRunStart(func(models.RunID) { _ = s.Steer(context.Background(), models.UserMessage("s")) }))
@@ -325,6 +331,7 @@ func TestSteerBeforeRunStartedHasNoRun(t *testing.T) {
 
 // A Notice from the run-start hook is stored outside the Run, like a Steer.
 func TestNoticeBeforeRunStartedHasNoRun(t *testing.T) {
+	t.Parallel()
 	var s *Session
 	s, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]models.ModelEvent{finalScript("a")}}),
 		withRunStart(func(models.RunID) { _, _ = s.Notice(context.Background(), "k", "t") }))
@@ -348,6 +355,7 @@ func TestNoticeBeforeRunStartedHasNoRun(t *testing.T) {
 
 // A Steer whose write lands after the Run's run_ended does not name the Run.
 func TestSteerAfterRunEndedHasNoRun(t *testing.T) {
+	t.Parallel()
 	for range 200 {
 		s, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]models.ModelEvent{finalScript("a")}}))
 		if err != nil {
@@ -368,6 +376,7 @@ func TestSteerAfterRunEndedHasNoRun(t *testing.T) {
 // An Abort that comes before the Run's run_started is written is stored right
 // after it, under the Run.
 func TestAbortBeforeRunStartedIsStoredAfterIt(t *testing.T) {
+	t.Parallel()
 	for range 300 {
 		var s *Session
 		s, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]models.ModelEvent{finalScript("a")}}), withRunStart(func(models.RunID) { s.Abort() }))

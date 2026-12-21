@@ -38,6 +38,7 @@ const (
 // request, the second request to the model without images reads the first
 // from the cache, and the first model sees the image again.
 func TestLiveChangeOfModel(t *testing.T) {
+	t.Parallel()
 	if os.Getenv(liveEnv) == "" {
 		t.Skip("set " + liveEnv + "=1 to run against the real model")
 	}

@@ -53,5 +53,6 @@ var knownBackEdges = map[string]string{}
 // non-test file that names a declaration of this package, the declaring file
 // is in the same group or a lower one.
 func TestFileLayers(t *testing.T) {
+	t.Parallel()
 	layercheck.Run(t, layercheck.Check{Package: "store", Layers: fileLayer, BackEdges: knownBackEdges, Unit: "group"})
 }

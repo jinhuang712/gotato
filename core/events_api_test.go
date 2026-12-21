@@ -44,6 +44,7 @@ func blockedIn(t *testing.T, name string) {
 // A Steer whose message_queued write is in flight when the Session closes is
 // not left in a queue nobody reads: it is dropped, and the caller is told.
 func TestSteerQueuedAcrossCloseIsDropped(t *testing.T) {
+	t.Parallel()
 	j := newHoldJournal(func(e core.Event) bool { _, ok := e.(core.MessageQueued); return ok })
 	s, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}), core.WithTranscript(j))
 	if err != nil {
@@ -66,6 +67,7 @@ func TestSteerQueuedAcrossCloseIsDropped(t *testing.T) {
 
 // The same for a Notice.
 func TestNoticeQueuedAcrossCloseIsDropped(t *testing.T) {
+	t.Parallel()
 	j := newHoldJournal(func(e core.Event) bool { _, ok := e.(core.NoticeQueued); return ok })
 	s, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}), core.WithTranscript(j))
 	if err != nil {
@@ -89,6 +91,7 @@ func TestNoticeQueuedAcrossCloseIsDropped(t *testing.T) {
 // An Interrupt that waits behind the write of run_ended is refused: it does
 // not reach the next Run, whose first model call it would cancel.
 func TestInterruptDuringRunEndDoesNotLeakIntoTheNextRun(t *testing.T) {
+	t.Parallel()
 	j := newHoldJournal(func(e core.Event) bool { _, ok := e.(core.RunEnded); return ok })
 	var mu sync.Mutex
 	var ctxErrs []error
@@ -136,6 +139,7 @@ func TestInterruptDuringRunEndDoesNotLeakIntoTheNextRun(t *testing.T) {
 // arrives, with message_rejected (too_large), and the Run it was meant for
 // still completes.
 func TestOversizedControlMessageIsRefusedAtTheDoor(t *testing.T) {
+	t.Parallel()
 	gate := make(chan struct{})
 	started := make(chan struct{})
 	var once sync.Once
@@ -186,6 +190,7 @@ func TestOversizedControlMessageIsRefusedAtTheDoor(t *testing.T) {
 // rest, so the host can report it, instead of holding it where nothing will
 // take it.
 func TestRequeueIntoAClosedSessionReturnsEveryMessage(t *testing.T) {
+	t.Parallel()
 	s, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}))
 	if err != nil {
 		t.Fatal(err)
@@ -220,6 +225,7 @@ func (appDelta) Kind() core.EventKind   { return "app_delta" }
 func (appDelta) Class() core.EventClass { return core.EventClassDelta }
 
 func TestAnEventTypeOutsideTheCoreEmbedsHeader(t *testing.T) {
+	t.Parallel()
 	var event core.Event = appEvent{}
 	if event.Kind() != "app_event" || event.Class() != core.EventClassInstance {
 		t.Fatalf("kind %q class %q", event.Kind(), event.Class())
@@ -233,6 +239,7 @@ func TestAnEventTypeOutsideTheCoreEmbedsHeader(t *testing.T) {
 // and UnmarshalEvent reads it back as an UnknownEvent that writes the same
 // bytes again.
 func TestAnEventOfAnotherPackageRoundTrips(t *testing.T) {
+	t.Parallel()
 	original := appEvent{Header: core.NewHeader("s-1", "r-1", 2), Tenant: "acme", Count: 3}
 	original.Number = 7
 	data, err := core.MarshalEvent(original)
@@ -278,6 +285,7 @@ func TestAnEventOfAnotherPackageRoundTrips(t *testing.T) {
 
 // A Feed sorts an Event of another package by the class the Event states.
 func TestAFeedHonoursTheClassAnEventStates(t *testing.T) {
+	t.Parallel()
 	feed := newInstanceFeed()
 	defer feed.Close()
 	sub, err := feed.Subscribe(context.Background())
@@ -347,6 +355,7 @@ func (j *gatedJournal) Write(_ context.Context, events []core.Event) ([]core.Eve
 // check of the limit and the claim of the place are one step, not a check
 // before a write and an append after it.
 func TestANoticeBeingWrittenHoldsItsPlaceInTheQueue(t *testing.T) {
+	t.Parallel()
 	journal := &gatedJournal{entered: make(chan struct{}), release: make(chan struct{})}
 	s, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}), core.WithTranscript(journal), core.WithLimits(core.Limits{MaxNotices: 1}))
 	if err != nil {

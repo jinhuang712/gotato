@@ -103,6 +103,7 @@ func newClusterNode(t *testing.T, shared store.Store, model models.Model, allow 
 // streams, messages, renames, and aborts over HTTP using Liveness.Address,
 // preserving caller headers and reporting accurate Running status across nodes.
 func TestHTTPClusterForwarding(t *testing.T) {
+	t.Parallel()
 	mem := store.NewMemoryStore()
 	shared := store.Store{
 		Records:  splitRecords{records: mem, lister: mem},
@@ -201,6 +202,7 @@ func TestHTTPClusterForwarding(t *testing.T) {
 // another live Instance answer 409 not_writer with Gotato-Writer set and never
 // dial a disallowed address.
 func TestHTTPClusterDisallowedForwardReturnsNotWriter(t *testing.T) {
+	t.Parallel()
 	mem := store.NewMemoryStore()
 	shared := store.Store{
 		Records:  splitRecords{records: mem, lister: mem},
@@ -247,6 +249,7 @@ func TestHTTPClusterDisallowedForwardReturnsNotWriter(t *testing.T) {
 // podA mutated the Session, and re-settles a Session that later crashed on
 // another instance even if podB had settled it earlier.
 func TestMultiInstanceCacheCoherenceAndResettle(t *testing.T) {
+	t.Parallel()
 	mem := store.NewMemoryStore()
 	shared := store.Store{
 		Records:  splitRecords{records: mem, lister: mem},
@@ -323,6 +326,7 @@ func closedLoopbackURL(t *testing.T) string {
 // (never fall back locally), and takeOver / Close must never claim or
 // interrupt a live remote Run.
 func TestRefusedForwardAndTakeOverNeverInterruptLiveRun(t *testing.T) {
+	t.Parallel()
 	mem := store.NewMemoryStore()
 	shared := store.Store{
 		Records:  splitRecords{records: mem, lister: mem},
@@ -385,6 +389,7 @@ func TestRefusedForwardAndTakeOverNeverInterruptLiveRun(t *testing.T) {
 // Forwarded HTTP responses reject 3xx redirects, strip RFC 9110 hop-by-hop
 // headers, and enforce route-specific body limits (413 body_too_large).
 func TestForwardSecurityHeadersRedirectsAndBodyLimits(t *testing.T) {
+	t.Parallel()
 	var sawHopHeader string
 	peer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sawHopHeader = r.Header.Get("X-Hop-Secret") + r.Header.Get("Proxy-Authorization")
@@ -462,6 +467,7 @@ func TestForwardSecurityHeadersRedirectsAndBodyLimits(t *testing.T) {
 // Draining a proxy cancels an active HTTP-forwarded SSE stream promptly even
 // when StreamPoll is negative (polling disabled).
 func TestForwardedStreamEndsOnProxyDrain(t *testing.T) {
+	t.Parallel()
 	mem := store.NewMemoryStore()
 	shared := store.Store{Records: splitRecords{records: mem, lister: mem}, Liveness: splitLiveness{liveness: mem}}
 	mA := streamModel{says: make(chan models.ModelEvent, 4)}
@@ -546,6 +552,7 @@ func (m *twoModelAdapter) Model(id, _ string) models.Model { return m.models[id]
 // inspected (/context) and compacted (/compact) on podB, and search agrees
 // with listing on remote Running state.
 func TestCrossInstanceNonDefaultProfileAndSearchRunning(t *testing.T) {
+	t.Parallel()
 	mem := store.NewMemoryStore()
 	shared := store.Store{Records: splitRecords{records: mem, lister: mem}, Liveness: splitLiveness{liveness: mem}}
 	m1 := testkit.NewFakeModel(testkit.Text("ok"))
@@ -596,6 +603,7 @@ func TestCrossInstanceNonDefaultProfileAndSearchRunning(t *testing.T) {
 // following falls back to local replay with source="" so watchRemoteStream
 // detects the remote writer and emits a moved reconnect frame.
 func TestRefusedSSEFallsBackAndSignalsMoved(t *testing.T) {
+	t.Parallel()
 	mem := store.NewMemoryStore()
 	shared := store.Store{Records: splitRecords{records: mem, lister: mem}, Liveness: splitLiveness{liveness: mem}}
 	podB := newClusterNode(t, shared, testkit.NewFakeModel(testkit.Text("ok")), func(string) bool { return true })

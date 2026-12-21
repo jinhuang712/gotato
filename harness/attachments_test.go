@@ -42,6 +42,7 @@ func lastSent(t *testing.T, model *testkit.FakeModel) (text string, files []cont
 // its path: the person's own path for a file that has one, and for one with
 // none a copy the Daemon keeps, as large as a screenshot gets.
 func TestAMessageCarriesFiles(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(testkit.Text("ok"))
 	r := newRig(t, model, keepsFiles)
 	s := r.create(t.TempDir())
@@ -70,6 +71,7 @@ func TestAMessageCarriesFiles(t *testing.T) {
 // A message queued during a Run carries its files too, and the answer tells
 // the Client the message as the model will read it.
 func TestAQueuedMessageCarriesFiles(t *testing.T) {
+	t.Parallel()
 	model, release := blocked(testkit.Text("one"), testkit.Text("two"))
 	defer release()
 	r := newRig(t, model, keepsFiles)
@@ -92,6 +94,7 @@ func TestAQueuedMessageCarriesFiles(t *testing.T) {
 
 // A file that cannot be handed over refuses the message, and no Run starts.
 func TestAMessageWithABadFileIsRefused(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(testkit.Text("ok"))
 	r := newRig(t, model, keepsFiles)
 	s := r.create(t.TempDir())
@@ -113,6 +116,7 @@ func TestAMessageWithABadFileIsRefused(t *testing.T) {
 // The files a conversation carried go as it is deleted, and stay while a fork
 // of it, whose copied messages name them, is there.
 func TestKeptFilesGoWithTheLastConversationThatNamesThem(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(testkit.Text("ok"))
 	r := newRig(t, model, keepsFiles)
 	hand := func(id, data string, runs int) string {
@@ -198,6 +202,7 @@ func (s *memoryAttachmentStore) Sweep(_ context.Context, active func() (map[stri
 // A custom AttachmentStore handles URI references (such as s3://) with no
 // local FilesDir, and can handle deletion sweeps without scanning all Sessions.
 func TestCustomAttachmentStore(t *testing.T) {
+	t.Parallel()
 	blobs := &memoryAttachmentStore{}
 	model := testkit.NewFakeModel(testkit.Text("ok"))
 	r := newRig(t, model, func(cfg *testConfig) {
@@ -239,6 +244,7 @@ func TestCustomAttachmentStore(t *testing.T) {
 // deleting one never removes the other's files on case-insensitive disks, and
 // custom Describe notes containing parentheses or newlines round-trip cleanly.
 func TestAttachmentFolderEncodingAndNoteSanitization(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	st := &localAttachmentStore{dir: dir}
 	ctx := t.Context()
@@ -275,6 +281,7 @@ func TestAttachmentFolderEncodingAndNoteSanitization(t *testing.T) {
 // active Sessions and never deletes a folder recreated via Put after Sweep's
 // directory snapshot.
 func TestLocalAttachmentSweepPreservesLegacyAndRecreatedFolders(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	st := &localAttachmentStore{dir: dir}
 	ctx := t.Context()

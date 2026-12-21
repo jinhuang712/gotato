@@ -35,6 +35,7 @@ func (listBuilder) Build(closed []models.Message, _ compaction.SegmentInfo) (cor
 // only a Cutter and a Builder gets them on demand, and the frame keeps its
 // guarantees around them (the Segment is stamped and written once).
 func TestAnAgentsCompactorPartsAreUsedOnDemand(t *testing.T) {
+	t.Parallel()
 	agent := profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Compact: compaction.Compactor{Cut: keepLast{}, Builder: listBuilder{}}}
 	runner, st := newRunner(t, agent)
 	ctx := context.Background()
@@ -91,6 +92,7 @@ func (w wrappedRecap) WithAgentModel(model models.Model) compaction.RecapWriter 
 func (w wrappedRecap) Validate() error { return w.inner.Validate() }
 
 func TestAWrappedRecapWriterGetsTheAgentsModel(t *testing.T) {
+	t.Parallel()
 	runner, _ := newRunner(t, profile.AgentProfile{Name: "echo", Model: windowedEcho{window: 1 << 20}, Compact: compaction.Compactor{Recap: wrappedRecap{}}})
 	ctx := context.Background()
 	var id string
@@ -113,6 +115,7 @@ type panicsOnModel struct{ compaction.TruncateRecap }
 func (panicsOnModel) WithAgentModel(models.Model) compaction.RecapWriter { panic("no model for you") }
 
 func TestARecapWriterThatPanicsOnTheAgentsModelDoesNotCrashTheRunner(t *testing.T) {
+	t.Parallel()
 	runner, _ := newRunner(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Compact: compaction.Compactor{Recap: panicsOnModel{}}})
 	ctx := context.Background()
 	result, err := runner.Run(ctx, host.RunRequest{Prompt: "one"})

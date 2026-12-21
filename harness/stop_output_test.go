@@ -21,6 +21,7 @@ import (
 // in the next request to the model, with the sentence that the call was stopped,
 // also when the command ignores SIGTERM.
 func TestAStoppedCommandKeepsWhatItPrinted(t *testing.T) {
+	t.Parallel()
 	for name, command := range map[string]string{
 		"ends on SIGTERM": "echo printed; touch ready; sleep 30",
 		"ignores SIGTERM": "trap '' TERM; echo printed; touch ready; while :; do sleep 0.1; done",

@@ -14,6 +14,7 @@ import (
 )
 
 func TestTakeoverEndsAnInterruptedRun(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	first, err := store.CreateWriter(ctx, st, record.New(), "instance-a")
@@ -60,6 +61,7 @@ func toolCallReply() models.Message {
 }
 
 func TestOpeningAnswersToolCallsLeftWithoutResult(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	writer, err := store.CreateWriter(ctx, st, record.New(), "instance-a")

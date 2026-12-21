@@ -82,6 +82,7 @@ func (r *rig) send(id, kind, text string) (int, contract.Sent) {
 
 // A message that waits is taken back with its text, once.
 func TestAQueuedMessageIsTakenBack(t *testing.T) {
+	t.Parallel()
 	g := newGates(answer("one"))
 	r := newRig(t, nil, withModel(g.model()))
 	s := r.create(t.TempDir())
@@ -110,6 +111,7 @@ func TestAQueuedMessageIsTakenBack(t *testing.T) {
 // Interrupt sent then is queued into that Run at once and committed there with
 // its own source; once it ends, a Prompt sent at once is admitted.
 func TestAMessageReachesARunTheRuntimeStarted(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{contract.MessageSteer, contract.MessageFollowUp, contract.MessageInterrupt} {
 		t.Run(kind, func(t *testing.T) {
 			g := newGates(refuse(), answer("two"), answer("three"))
@@ -179,6 +181,7 @@ func TestAMessageReachesARunTheRuntimeStarted(t *testing.T) {
 // run_ended or a run_started read late never clears or takes the mark of the
 // Run in flight.
 func TestALateRunEventKeepsTheRunInFlight(t *testing.T) {
+	t.Parallel()
 	h := newRig(t, testkit.NewFakeModel(), nil).h
 	running := func() models.RunID {
 		h.mu.Lock()
@@ -216,6 +219,7 @@ func TestALateRunEventKeepsTheRunInFlight(t *testing.T) {
 // the Run changed. The race detector fails the test when the two are not kept
 // apart.
 func TestFactsAreReadWhileARunIsAdmitted(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(), nil)
 	id := r.create(t.TempDir()).ID
 	var admitting sync.WaitGroup
@@ -236,6 +240,7 @@ func TestFactsAreReadWhileARunIsAdmitted(t *testing.T) {
 // retains admission ownership so a competing prompt receives 409 busy without
 // clobbering the pinned workspace or double-pinning.
 func TestFollowOnRunHoldsAdmissionAgainstConcurrentPrompt(t *testing.T) {
+	t.Parallel()
 	g := newGates(refuse(), answer("follow-done"))
 	var mu sync.Mutex
 	var pins []string
@@ -282,6 +287,7 @@ func TestFollowOnRunHoldsAdmissionAgainstConcurrentPrompt(t *testing.T) {
 // Calling Harness.Close directly (without Drain) stops an in-flight follow-on
 // Run promptly instead of leaking it or waiting for DrainTimeout.
 func TestDirectCloseStopsFollowOnRun(t *testing.T) {
+	t.Parallel()
 	g := newGates(refuse(), answer("follow"))
 	r := newRig(t, nil, withModel(g.model()))
 	s := r.create(t.TempDir())
@@ -308,6 +314,7 @@ func TestDirectCloseStopsFollowOnRun(t *testing.T) {
 // Watcher filters out high-volume deltas and reconciles orphaned running state
 // if EventsSkipped ever occurs.
 func TestEventsSkippedReconcilesStuckRunning(t *testing.T) {
+	t.Parallel()
 	if watchEvent(core.TextDelta{}) {
 		t.Fatal("watchEvent accepted TextDelta")
 	}

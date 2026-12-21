@@ -43,6 +43,7 @@ func (s effectSet) Tools(context.Context) ([]models.Tool, error) { return s.tool
 // builds, so it cannot replace the Runner's Writer, raise its own cap or put back
 // a Tool a Session switched off. The Runner builds every SessionOption.
 func TestAnAgentHoldsNoSessionOption(t *testing.T) {
+	t.Parallel()
 	option := reflect.TypeFor[core.SessionOption]()
 	agent := reflect.TypeFor[profile.AgentProfile]()
 	for field := range agent.Fields() {
@@ -59,6 +60,7 @@ func TestAnAgentHoldsNoSessionOption(t *testing.T) {
 // The cap of an Agent covers the Tools of its ToolSets, however they are
 // installed: nothing the Agent holds sets another cap or lifts it.
 func TestAnAgentsCapHidesTheToolsOfItsToolSets(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []profile.ToolSetMode{profile.ToolSetListed, profile.ToolSetFolded, profile.ToolSetActive} {
 		t.Run(string(mode), func(t *testing.T) {
 			set := effectSet{name: "files", tools: []models.Tool{effectTool{"read", models.ToolEffectRead}, effectTool{"wipe", models.ToolEffectDestructive}}}
@@ -95,6 +97,7 @@ func TestAnAgentsCapHidesTheToolsOfItsToolSets(t *testing.T) {
 // A ToolSet installed listed or folded is behind search_tools, and one installed
 // active is visible always.
 func TestToolSetModesSetHowTheModelSeesATool(t *testing.T) {
+	t.Parallel()
 	set := effectSet{name: "files", tools: []models.Tool{effectTool{"read", models.ToolEffectRead}}}
 	for mode, visible := range map[profile.ToolSetMode]bool{profile.ToolSetListed: false, profile.ToolSetFolded: false, profile.ToolSetActive: true, "": false} {
 		model := testkit.NewFakeModel(testkit.Text("ok"))
@@ -133,6 +136,7 @@ func (s *recordingSearcher) Search(_ context.Context, query string, tools []mode
 // The Agent's Sampling, Extensions and ToolSearcher reach the Session the Runner
 // builds, each through the Runner's own option.
 func TestAnAgentsSamplingExtensionsAndSearcherReachItsSession(t *testing.T) {
+	t.Parallel()
 	arguments, _ := json.Marshal(map[string][]string{"queries": {"read the file"}})
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(models.ToolCall{ID: "q1", ToolID: models.SearchToolName, Arguments: arguments}),
@@ -168,6 +172,7 @@ func TestAnAgentsSamplingExtensionsAndSearcherReachItsSession(t *testing.T) {
 // New needs a Registry of profiles; the profile rules themselves are enforced at
 // registration (see profile's tests).
 func TestNewRefusesNilProfiles(t *testing.T) {
+	t.Parallel()
 	if _, err := host.New(host.Config{Store: memStore()}); err == nil {
 		t.Error("New accepted a nil Profiles")
 	}

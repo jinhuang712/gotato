@@ -44,6 +44,7 @@ func estimateMessages() []models.Message {
 // An image counts by its pixels, width*height/750 tokens, and one whose size
 // cannot be read counts as 1,600 tokens, whatever its bytes.
 func TestImagePartCountsByItsPixels(t *testing.T) {
+	t.Parallel()
 	var encoded bytes.Buffer
 	if err := png.Encode(&encoded, image.NewGray(image.Rect(0, 0, 1000, 1000))); err != nil {
 		t.Fatal(err)
@@ -71,6 +72,7 @@ func overFour(n int) int { return (n + 3) / 4 }
 // TestContextPartsTellEachPieceApart: each piece of a request lands in its part,
 // named as ContextPart says, sized by the bytes the model reads, once, over 4.
 func TestContextPartsTellEachPieceApart(t *testing.T) {
+	t.Parallel()
 	messages := estimateMessages()
 	built := ModelContext{SystemInstructions: "be <brief>", System: []ContextBlock{
 		{Tag: "rules", Text: "one\ntwo"}, {Text: "plain text"}, {Tag: "skills", Attrs: map[string]string{"n": "2"}, Text: "s"},
@@ -107,6 +109,7 @@ func TestContextPartsTellEachPieceApart(t *testing.T) {
 // TestContextBuiltCarriesTheParts: the context_built Event of a Turn carries the
 // parts of the request the Turn sends.
 func TestContextBuiltCarriesTheParts(t *testing.T) {
+	t.Parallel()
 	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindTextDelta, Text: "ok"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	transcript := &recordingTranscript{messages: estimateMessages()}
 	agent, err := NewSession(context.Background(), WithModel(model), WithInstruction("base <x>"), WithTranscript(transcript))
@@ -148,6 +151,7 @@ func TestContextBuiltCarriesTheParts(t *testing.T) {
 // A Cut-off reply counts when the model is sent it, with the notice of its
 // cut, and counts nowhere when it is left out.
 func TestACutOffReplyCountsOnlyWhenItIsSent(t *testing.T) {
+	t.Parallel()
 	cut := models.Message{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "half a reply"}}, StopReason: models.StopReasonCutOff}
 	told, _ := cutOffNotice(cut, models.CodeCanceled, true)
 	if got := messagesBytes([]models.Message{cut}); got != 0 {

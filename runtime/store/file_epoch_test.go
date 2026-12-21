@@ -16,6 +16,7 @@ import (
 // as a single, longer write, and the other, whose head cache still says the
 // old head, must be refused instead of writing a position twice.
 func TestFileStoreRefusesAPositionAnotherRecordHolds(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
 	open := func() *store.FileStore {
@@ -59,6 +60,7 @@ func TestFileStoreRefusesAPositionAnotherRecordHolds(t *testing.T) {
 // same length. The old writer's batch must not land in the new Record: its
 // link finds no directory of its own epoch.
 func TestFileStoreWriterHeldAfterItsCheckCannotWriteARecordCreatedAgain(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
 	open := func() *store.FileStore {

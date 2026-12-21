@@ -10,6 +10,7 @@ import (
 )
 
 func TestRunResultCloneIsolatesErrorDetails(t *testing.T) {
+	t.Parallel()
 	result := RunResult{
 		Status: RunStatusFailed,
 		Error:  &models.RuntimeError{Code: models.CodeToolExecutionFailure, Message: "boom", Details: map[string]string{"tool": "echo"}},
@@ -24,6 +25,7 @@ func TestRunResultCloneIsolatesErrorDetails(t *testing.T) {
 // A Tool Result over MaxMessageBytes does not end the Run after the Tool ran:
 // the Model gets a failed Result that says why.
 func TestOversizedToolResultIsAFailedResultNotAFailedRun(t *testing.T) {
+	t.Parallel()
 	session, err := NewSession(context.Background(), WithModel(echoToolModel("call-1")), WithTools(bigTool{size: 5000}), WithLimits(Limits{MaxMessageBytes: 1000}))
 	if err != nil {
 		t.Fatal(err)
@@ -58,6 +60,7 @@ func runIDsOf(messages []models.Message) map[models.RunID]int {
 // Every Message a Run commits carries the Run's ID: the prompt, each reply,
 // and each tool result; a later Run's carry its own.
 func TestMessagesCarryTheRunThatCommittedThem(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done"), finalScript("second")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTools(&scriptedTool{}))
 	if err != nil {
@@ -92,6 +95,7 @@ func TestMessagesCarryTheRunThatCommittedThem(t *testing.T) {
 
 // A Steer and a FollowUp the Run takes in belong to that Run.
 func TestSteeredMessagesCarryTheirRun(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{
 		scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done"), finalScript("after follow-up")},
 		started: make(chan int, 8),
@@ -143,6 +147,7 @@ func TestSteeredMessagesCarryTheirRun(t *testing.T) {
 
 // The continuation the Loop writes after a cut-off Turn belongs to the Run.
 func TestContinuationMessageCarriesTheRun(t *testing.T) {
+	t.Parallel()
 	cut := []models.ModelEvent{{Kind: models.ModelEventKindReasoningDelta, Text: "thinking"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonMaxTokens}}
 	limits := DefaultLimits()
 	limits.MaxTruncatedContinuations = 2
@@ -171,6 +176,7 @@ func TestContinuationMessageCarriesTheRun(t *testing.T) {
 // History a Session starts with did not come from a Run: its RunID stays
 // empty, and the Run's own Messages carry the Run's.
 func TestHistoryOutsideARunHasNoRunID(t *testing.T) {
+	t.Parallel()
 	history := &memoryTranscript{messages: []models.Message{models.UserMessage("earlier"), models.AssistantMessage("earlier reply")}}
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("ok")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTranscript(history))
@@ -192,6 +198,7 @@ func TestHistoryOutsideARunHasNoRunID(t *testing.T) {
 // request built from a transcript is the same bytes with or without it, and
 // the model sees nothing of it.
 func TestRunIDNeverReachesTheModel(t *testing.T) {
+	t.Parallel()
 	with := []models.Message{
 		{ID: "m1", RunID: "run-secret-1", Role: models.RoleUser, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "hi"}}},
 		{ID: "m2", RunID: "run-secret-1", Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "hello"}}},

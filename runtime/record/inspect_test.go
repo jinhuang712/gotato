@@ -17,6 +17,7 @@ func snapshot(messages []models.Message) core.ContextSnapshot {
 }
 
 func TestPrefixHashStableAcrossAppendOnlyTurns(t *testing.T) {
+	t.Parallel()
 	messages := toolConversation()
 	builder := core.FullHistoryContext()
 	tools := []models.ToolSpec{{ID: "t", InputSchema: []byte(`{"type":"object"}`)}}
@@ -53,6 +54,7 @@ func TestPrefixHashStableAcrossAppendOnlyTurns(t *testing.T) {
 // TestReportAlwaysCarriesTheCeiling: an unknown ceiling is 0 in JSON, not a
 // missing key, so a consumer can tell "off" from "not reported".
 func TestReportAlwaysCarriesTheCeiling(t *testing.T) {
+	t.Parallel()
 	for _, ceiling := range []int{0, 9000} {
 		encoded, err := json.Marshal(record.Report{CompactCeilingTokens: ceiling})
 		if err != nil {
@@ -73,6 +75,7 @@ func TestReportAlwaysCarriesTheCeiling(t *testing.T) {
 // Tool Result, the Report carries a part of each kind, the Segment's under its
 // number, and ApproxTokens is their sum.
 func TestReportCarriesTheParts(t *testing.T) {
+	t.Parallel()
 	segment := models.Message{ID: "segment-1-1", Role: models.RoleUser, Parts: []models.ContentPart{{
 		Kind: models.ContentKindText, Text: "<segment n=\"1\">\nearlier work\n</segment>",
 		Metadata: map[string]string{core.MetaTag: core.TagSegment},
@@ -108,6 +111,7 @@ func TestReportCarriesTheParts(t *testing.T) {
 
 // TestReportCarriesPartsAlways: a Report with no parts still has the key.
 func TestReportCarriesPartsAlways(t *testing.T) {
+	t.Parallel()
 	encoded, err := json.Marshal(record.Report{})
 	if err != nil {
 		t.Fatal(err)

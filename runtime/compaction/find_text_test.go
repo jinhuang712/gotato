@@ -29,6 +29,7 @@ func withRecap() compaction.Compactor {
 // ref. The ref lists them, each with the ref of its result, and that one
 // returns the call and its result.
 func TestWithARecapTheCallsOfAPlaceAreOneRef(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	threeRuns(f)
 	mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
@@ -59,6 +60,7 @@ func TestWithARecapTheCallsOfAPlaceAreOneRef(t *testing.T) {
 // A merge keeps the user's words, leaves the refs of the replies and the calls,
 // which still read, and drops the notices; a later merge does the same.
 func TestAMergeKeepsTheUsersWordsAndTheRefs(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	threeRuns(f)
 	mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
@@ -100,6 +102,7 @@ func TestAMergeKeepsTheUsersWordsAndTheRefs(t *testing.T) {
 // A search looks through every Segment, in any case, and names the ref of each
 // message and result that holds the text.
 func TestASearchNamesTheRefOfWhatItFinds(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	f.user("r1", "the code is Birch-4471", 1)
 	f.calls("r1", "", 2, nil, `c1 demo.read {"path":"birch.txt"}`)
@@ -132,6 +135,7 @@ func TestASearchNamesTheRefOfWhatItFinds(t *testing.T) {
 
 // Extra whitespace in a log does not push a short line out of the snippet.
 func TestSearchClipsOnlyAfterFoldingSpaces(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	gap := strings.Repeat(" ", 400)
 	f.user("r1", "Order 42"+gap+"Deliver to Beijing."+gap+"Status: OK", 1)
@@ -146,6 +150,7 @@ func TestSearchClipsOnlyAfterFoldingSpaces(t *testing.T) {
 // A model whose own output limit is above the default keeps it for the Recap,
 // since its reasoning counts in the limit.
 func TestARecapHasTheModelsOwnOutputLimit(t *testing.T) {
+	t.Parallel()
 	for own, want := range map[uint32]uint32{0: compaction.DefaultRecapMaxTokens, 64_000: 64_000} {
 		f := newFixture(t)
 		threeRuns(f)
@@ -170,6 +175,7 @@ func (m limited) Config() models.ModelConfig {
 // The ref identifies the Message, but two similar hits can only be told
 // apart at a glance by the labels at the start of their lines.
 func TestSearchKeepsTheOpeningAndTheMatchTogether(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	fill := strings.Repeat("收货单 ", 100)
 	f.user("r1", "Order 42. "+fill+"Deliver to Beijing. "+fill, 1)
@@ -195,6 +201,7 @@ func TestSearchKeepsTheOpeningAndTheMatchTogether(t *testing.T) {
 }
 
 func TestSearchClipsInOriginalBytes(t *testing.T) {
+	t.Parallel()
 	// Lowercasing the Kelvin sign shrinks three bytes to one.
 	for _, tc := range []struct{ name, body, want string }{
 		{"case folding", strings.Repeat("K", 180) + "Depot 38", "Depot 38"},
@@ -221,6 +228,7 @@ func TestSearchClipsInOriginalBytes(t *testing.T) {
 // Both occurrences look alike after whitespace is folded. Only the second
 // matches the literal search and its detail must stay visible.
 func TestSearchClipsAroundTheOriginalMatch(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	f.user("r1", "a b "+strings.Repeat("x", 320)+" a\tb ERROR-42", 1)
 	f.reply("r1", "ok", 2)

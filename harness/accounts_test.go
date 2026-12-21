@@ -74,6 +74,7 @@ func captureLog(t *testing.T) *bytes.Buffer {
 // file's other lines and its mode; removing it disconnects the provider.
 // No answer and no log line holds the key.
 func TestAKeySavedThroughTheDaemon(t *testing.T) {
+	t.Parallel()
 	logged := captureLog(t)
 	r, dir := keyRig(t, &keys{})
 	writeFile(t, dir, contract.KeyFile, "# mine\nOTHER_KEY=x\n")
@@ -116,6 +117,7 @@ func TestAKeySavedThroughTheDaemon(t *testing.T) {
 // Showing a model and choosing the default keep the person's own
 // providers in the models file.
 func TestChoicesKeepThePersonsOwnProviders(t *testing.T) {
+	t.Parallel()
 	r, dir := keyRig(t, &keys{})
 	writeFile(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\n")
 	before, _ := os.ReadFile(filepath.Join(dir, contract.ModelsFile))
@@ -155,6 +157,7 @@ func TestChoicesKeepThePersonsOwnProviders(t *testing.T) {
 // Prompt on its own endpoint; a catalog's provider added with no key is
 // listed as added and not connected.
 func TestAProviderOfOnesOwnIsUsed(t *testing.T) {
+	t.Parallel()
 	seen := &keys{}
 	server := httptest.NewServer(http.HandlerFunc(seen.serve))
 	defer server.Close()
@@ -189,6 +192,7 @@ func TestAProviderOfOnesOwnIsUsed(t *testing.T) {
 
 // With no configuration directory nothing is written.
 func TestNoConfigDirWritesNothing(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil, nil)
 	if status, _ := r.raw(http.MethodPost, path(contract.RouteProviderKey, "anthropic"), contract.SetKey{Value: madeUpKey}); status != http.StatusBadRequest {
 		t.Errorf("set key with no directory = %d, want 400", status)
@@ -199,6 +203,7 @@ func TestNoConfigDirWritesNothing(t *testing.T) {
 // them can be shown, though the Daemon holds the models of only the
 // providers in use.
 func TestAProviderNotInUseListsItsModels(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	r := newRig(t, nil, func(cfg *testConfig) { cfg.GlobalDir = dir })
 	p := r.providerOf("openai")
@@ -301,6 +306,7 @@ func (m *memoryModels) SignIn(context.Context, string, func(error)) (string, err
 
 // A custom Models adapter writes configuration without needing GlobalDir.
 func TestCustomModelsAdapterWritesWithoutGlobalDir(t *testing.T) {
+	t.Parallel()
 	adapter := &memoryModels{defaultModel: "db/model-1", model: testkit.NewFakeModel(testkit.Text("ok"))}
 	r := newRig(t, nil, func(cfg *testConfig) {
 		cfg.GlobalDir = ""

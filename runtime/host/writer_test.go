@@ -23,6 +23,7 @@ import (
 var fastLiveness = host.Heartbeat{TTL: 150 * time.Millisecond, Wait: 3 * time.Second}
 
 func TestIdleSessionMovesToAnyInstance(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := memStore()
 	a := instanceRunner(t, store, "instance-a", testkit.EchoModel{}, steadyLiveness)
@@ -54,6 +55,7 @@ func TestIdleSessionMovesToAnyInstance(t *testing.T) {
 }
 
 func TestBusyElsewhereWaitsThenRefuses(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := memStore()
 	held := &gateModel{gate: make(chan struct{}), started: make(chan struct{})}
@@ -123,6 +125,7 @@ func (s *pausableStore) Beat(ctx context.Context, row store.InstanceRow, ttl tim
 }
 
 func TestLapsedHeartbeatFencesLateWrites(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	backing := memStore()
 	paused := &pausableStore{parts: partsOf(backing)}
@@ -158,6 +161,7 @@ var errKilled = errors.New("the instance was killed")
 // lands once, followed by its reply; nothing is duplicated or interleaved;
 // and no instance calls the model for a Session it does not hold.
 func TestManyInstancesOneWriter(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{"memory", "file"} {
 		t.Run(kind, func(t *testing.T) {
 			ctx := context.Background()
@@ -288,6 +292,7 @@ func landedPrompts(t *testing.T, ctx context.Context, open func() store.Store, i
 // TestClosedRunnerNeverBeatsAgain: after Close removes its row, a Runner
 // writes nothing, so its row never comes back.
 func TestClosedRunnerNeverBeatsAgain(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := memStore()
 	a := instanceRunner(t, store, "instance-a", testkit.EchoModel{}, steadyLiveness)
@@ -324,6 +329,7 @@ func TestClosedRunnerNeverBeatsAgain(t *testing.T) {
 // is about two Instances opening a Session, not about liveness lapsing, which
 // the tests that use fastLiveness cover.
 func TestTwoInstancesOpenOneIdleSessionAtOnce(t *testing.T) {
+	t.Parallel()
 	liveness := host.Heartbeat{TTL: 3 * time.Second, Wait: 5 * time.Second}
 	for _, kind := range []struct {
 		name   string
@@ -373,6 +379,7 @@ func TestTwoInstancesOpenOneIdleSessionAtOnce(t *testing.T) {
 // A Run whose Record is deleted, and created again at the same length, under
 // it, fails and writes nothing into the new Record.
 func TestRunOfADeletedSessionNeverWritesToTheSessionCreatedAgain(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := memStore()
 	held := &gateModel{gate: make(chan struct{}), started: make(chan struct{})}
@@ -447,6 +454,7 @@ func commit(t *testing.T, w *store.Writer, message models.Message) {
 // the Run's own Events; a Run on an existing Session claims it again (idle),
 // and the end of that Run writes session_released.
 func TestRunWritesClaimAndRelease(t *testing.T) {
+	t.Parallel()
 	store := memStore()
 	a := instanceRunner(t, store, "instance-a", testkit.EchoModel{}, steadyLiveness)
 	ctx := context.Background()
@@ -512,6 +520,7 @@ func TestRunWritesClaimAndRelease(t *testing.T) {
 // Another Instance that takes over an idle Session writes session_claimed at
 // the next Epoch and names the Instance it took the Session from.
 func TestTakeoverWritesClaimWithNextEpochAndFrom(t *testing.T) {
+	t.Parallel()
 	store := memStore()
 	a := instanceRunner(t, store, "instance-a", testkit.EchoModel{}, steadyLiveness)
 	b := instanceRunner(t, store, "instance-b", testkit.EchoModel{}, steadyLiveness)
@@ -553,6 +562,7 @@ func (s deadHolders) Instance(ctx context.Context, id string) (store.InstanceSta
 // published as a session_fenced Instance Event, and the fenced Instance writes
 // nothing more.
 func TestFencedWritePublishesSessionFenced(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	backing := memStore()
 	held := &gateModel{gate: make(chan struct{}), started: make(chan struct{})}
@@ -601,6 +611,7 @@ func TestFencedWritePublishesSessionFenced(t *testing.T) {
 // A Liveness row that lapsed publishes liveness_lapsed once, however many
 // writes are then refused.
 func TestLapsedLivenessPublishesOnce(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	backing := memStore()
 	paused := &pausableStore{parts: partsOf(backing)}

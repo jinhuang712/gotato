@@ -82,6 +82,7 @@ func goneTools(events []Event) []string {
 }
 
 func TestAToolSetThatFailsIsSkippedAndTheOthersWork(t *testing.T) {
+	t.Parallel()
 	orders, _ := ordersSet()
 	down := &flakySet{name: "mail", err: errors.New("mail server is down")}
 	model := &recordingModel{scripts: [][]models.ModelEvent{
@@ -107,6 +108,7 @@ func TestAToolSetThatFailsIsSkippedAndTheOthersWork(t *testing.T) {
 }
 
 func TestAToolAddedOrRemovedBetweenRunsIsSeenAtTheNextRun(t *testing.T) {
+	t.Parallel()
 	set := &flakySet{name: "files", tools: []models.Tool{&docTool{id: "read", description: "read a file"}}}
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("a"), finalScript("b"), finalScript("c")}}
 	agent := newSearchSession(t, model, WithToolSet(set))
@@ -128,6 +130,7 @@ func TestAToolAddedOrRemovedBetweenRunsIsSeenAtTheNextRun(t *testing.T) {
 }
 
 func TestAnUnchangedCatalogIsByteForByteTheSame(t *testing.T) {
+	t.Parallel()
 	set, _ := ordersSet()
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("a"), finalScript("b"), finalScript("c")}}
 	agent := newSearchSession(t, model, WithToolSet(set))
@@ -146,6 +149,7 @@ func TestAnUnchangedCatalogIsByteForByteTheSame(t *testing.T) {
 }
 
 func TestALoadedToolThatVanishedIsUnloadedAtTheNextRun(t *testing.T) {
+	t.Parallel()
 	set := &flakySet{name: "files", tools: []models.Tool{&docTool{id: "read", description: "read a file"}, &docTool{id: "write", description: "write a file"}}}
 	model := &recordingModel{scripts: [][]models.ModelEvent{
 		searchCall("s1", map[string]any{"names": []string{"files.read", "files.write"}}),
@@ -165,6 +169,7 @@ func TestALoadedToolThatVanishedIsUnloadedAtTheNextRun(t *testing.T) {
 }
 
 func TestARecoveredToolSetComesBackWithItsLoadedTools(t *testing.T) {
+	t.Parallel()
 	set := &flakySet{name: "files", tools: []models.Tool{&docTool{id: "read", description: "read a file"}}}
 	model := &recordingModel{scripts: [][]models.ModelEvent{
 		searchCall("s1", map[string]any{"names": []string{"files.read"}}),
@@ -197,6 +202,7 @@ func TestARecoveredToolSetComesBackWithItsLoadedTools(t *testing.T) {
 }
 
 func TestToolSetsAreNotResolvedTwiceBeforeTheFirstRun(t *testing.T) {
+	t.Parallel()
 	set := &stubToolSet{name: "files", tools: []models.Tool{&namedTool{id: "read"}}}
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("a"), finalScript("b")}}
 	agent := newSearchSession(t, model, WithToolSet(set))

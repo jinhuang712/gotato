@@ -16,6 +16,7 @@ import (
 // A compaction of a real conversation, with the work of a real model after it,
 // counts towards a suggested soft ceiling.
 func TestLiveACompactionCountsTowardsASuggestion(t *testing.T) {
+	t.Parallel()
 	if os.Getenv(liveEnv) == "" {
 		t.Skip("set " + liveEnv + "=1 to run against the real model")
 	}

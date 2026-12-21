@@ -8,6 +8,7 @@ import (
 )
 
 func TestAssembleRequestLayout(t *testing.T) {
+	t.Parallel()
 	built := ModelContext{
 		SystemInstructions: "be helpful",
 		System:             []ContextBlock{{Tag: "rules", Text: "- one\n- two"}},
@@ -54,6 +55,7 @@ func TestAssembleRequestLayout(t *testing.T) {
 }
 
 func TestAssembleRequestCachesEvenTheFirstPrompt(t *testing.T) {
+	t.Parallel()
 	built := ModelContext{Messages: []models.Message{models.UserMessage("first")}}
 	request, _ := assembleRequest(built, nil)
 	// With no instruction the system part is TagsSentence alone, so it has
@@ -68,6 +70,7 @@ func TestAssembleRequestCachesEvenTheFirstPrompt(t *testing.T) {
 }
 
 func TestAssembleRequestLeavesAToolResultAsTheToolReturnedIt(t *testing.T) {
+	t.Parallel()
 	built := ModelContext{
 		Messages: []models.Message{
 			models.UserMessage("u"),
@@ -81,6 +84,7 @@ func TestAssembleRequestLeavesAToolResultAsTheToolReturnedIt(t *testing.T) {
 }
 
 func TestForModelKeepsSignatureAndToolResults(t *testing.T) {
+	t.Parallel()
 	messages := []models.Message{
 		{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindReasoning, Text: "r", Signature: []byte{1}}}, ToolCalls: []models.ToolCall{{ID: "c", ToolID: "t", Arguments: []byte(`{}`)}}},
 		{Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: "c", Status: models.ToolResultStatusOK, Executed: true, Metadata: map[string]string{"k": "v"}, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "ok", Metadata: map[string]string{"z": "1"}}}}},
@@ -103,6 +107,7 @@ func TestForModelKeepsSignatureAndToolResults(t *testing.T) {
 }
 
 func TestForModelDeepCopiesToolResultSignature(t *testing.T) {
+	t.Parallel()
 	signature := []byte("sig")
 	data := []byte("png")
 	message := models.Message{
@@ -125,6 +130,7 @@ func TestForModelDeepCopiesToolResultSignature(t *testing.T) {
 }
 
 func TestForModelIsolatesPartBytes(t *testing.T) {
+	t.Parallel()
 	data := []byte("png")
 	signature := []byte("sig")
 	message := models.Message{Role: models.RoleUser, Parts: []models.ContentPart{{Kind: models.ContentKindImage, Data: data, Signature: signature}}}

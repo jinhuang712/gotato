@@ -41,6 +41,7 @@ func toolIDs(r models.ModelRequest) []string {
 // A model that takes no images is offered view, which tells it what the file
 // is and that it cannot see it, and sends no image.
 func TestAModelWithoutImagesIsToldItCannotSee(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(call(t, "call-1", contract.ToolView, contract.ViewArgs{Path: "wide.png"})),
 		testkit.Text("I cannot see it"),
@@ -67,6 +68,7 @@ func TestAModelWithoutImagesIsToldItCannotSee(t *testing.T) {
 // A model that takes images is offered view, held to its own limits: an
 // image past its longest edge reaches it shrunk to that edge.
 func TestAModelWithImagesViewsWithinItsLimits(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(call(t, "call-1", contract.ToolView, contract.ViewArgs{Path: "wide.png"})),
 		testkit.Text("seen"),
@@ -95,6 +97,7 @@ func TestAModelWithImagesViewsWithinItsLimits(t *testing.T) {
 // TestAViewedImageOfManyBytesReachesTheModel checks that view encodes a PNG
 // over its byte limit as a JPEG and the runtime keeps the result.
 func TestAViewedImageOfManyBytesReachesTheModel(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(call(t, "call-1", contract.ToolView, contract.ViewArgs{Path: "photo.png"})),
 		testkit.Text("seen"),
@@ -147,6 +150,7 @@ func (m statedModel) Config() models.ModelConfig { return models.ModelConfig{Fac
 // next Run: once the model is said to take images, view shows it the image,
 // where it told the model before that it cannot see.
 func TestAFactStatedBetweenRunsChangesTheToolsOfTheNextRun(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(call(t, "call-1", contract.ToolView, contract.ViewArgs{Path: "wide.png"})),
 		testkit.Text("I cannot see it"),
@@ -176,6 +180,7 @@ func TestAFactStatedBetweenRunsChangesTheToolsOfTheNextRun(t *testing.T) {
 // Context reaches that model as one line with the image's path, the same in
 // every request, and a model that takes images sees the image again.
 func TestAChangeOfModelTurnsImagesIntoLines(t *testing.T) {
+	t.Parallel()
 	const seeing, blind = "anthropic/claude-haiku-5-5", "anthropic/claude-sonnet-5-5"
 	sees := testkit.NewFakeModel(
 		testkit.ToolCalls(call(t, "call-1", contract.ToolView, contract.ViewArgs{Path: "wide.png"})),

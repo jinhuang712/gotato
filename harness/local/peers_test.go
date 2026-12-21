@@ -154,6 +154,7 @@ func running(t *testing.T, c *client.Client, session string) bool {
 // told of the stop once. The Client's connection is never lost, and following
 // the Run holds no lease on the Daemon that ran it.
 func TestAClientFollowsARunOfAnotherDaemon(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	older, newer := spokenModel{make(chan models.ModelEvent)}, testkit.NewFakeModel(testkit.Text("from the new one"))
 	first, second, workspace := sideBySide(t, older, newer)
@@ -220,6 +221,7 @@ func TestAClientFollowsARunOfAnotherDaemon(t *testing.T) {
 // A background task is listed and stopped through either Daemon, and ends
 // with its Session, whichever Daemon deletes it.
 func TestATaskOfAnotherDaemonIsListedAndStopped(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	sleep := contract.BashArgs{Command: "sleep 60", Background: true}
 	older := testkit.NewFakeModel(
@@ -254,6 +256,7 @@ func TestATaskOfAnotherDaemonIsListedAndStopped(t *testing.T) {
 // A Run goes by what the other Daemon left in the Session: its model is told
 // of a model that Daemon changed to, though this Daemon ran the Session before.
 func TestARunReadsWhatAnotherDaemonChanged(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	older, newer := testkit.NewFakeModel(testkit.Text("one")), testkit.NewFakeModel(testkit.Text("two"))
 	first, second, workspace := sideBySide(t, older, newer)

@@ -29,6 +29,7 @@ func awaitArrivals(t *testing.T, arrive chan string, count int) {
 }
 
 func TestFailedToolSetResolutionDoesNotFailNewSession(t *testing.T) {
+	t.Parallel()
 	set := &stubToolSet{name: "files", err: errors.New("catalog is down")}
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithToolSet(set))
@@ -39,6 +40,7 @@ func TestFailedToolSetResolutionDoesNotFailNewSession(t *testing.T) {
 }
 
 func TestDeferredToolSetsResolveDuringPromptAndRestoreLoadedTools(t *testing.T) {
+	t.Parallel()
 	tool := &docTool{id: "read"}
 	set := &stubToolSet{name: "files", tools: []models.Tool{tool}}
 	model := &recordingModel{scripts: [][]models.ModelEvent{parallelCallScript("files.read"), finalScript("done")}}
@@ -71,6 +73,7 @@ func (s *lazyDescribingSet) Spec() models.ToolSetSpec {
 
 // TestLazyToolSetDescriptionStaysStable checks the catalog sent on each Run.
 func TestLazyToolSetDescriptionStaysStable(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name    string
 		options []SessionOption
@@ -107,6 +110,7 @@ func TestLazyToolSetDescriptionStaysStable(t *testing.T) {
 
 // TestToolSetDescriptionPanicFailsResolution checks the deferred Spec read.
 func TestToolSetDescriptionPanicFailsResolution(t *testing.T) {
+	t.Parallel()
 	set := &lazyDescribingSet{
 		name:     "files",
 		tools:    []models.Tool{&docTool{id: "read"}},
@@ -122,6 +126,7 @@ func TestToolSetDescriptionPanicFailsResolution(t *testing.T) {
 }
 
 func TestDeferredToolSetsStillValidateSessionConstruction(t *testing.T) {
+	t.Parallel()
 	set := &stubToolSet{name: "files"}
 	conflict := aliasTool{id: "files.read"}
 	source := &dynamicSource{}
@@ -147,6 +152,7 @@ func TestDeferredToolSetsStillValidateSessionConstruction(t *testing.T) {
 }
 
 func TestToolSetConstructionValidation(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("x")}}
 	if _, err := NewSession(context.Background(), WithModel(model),
 		WithActiveToolSet(&stubToolSet{name: "files", tools: []models.Tool{&namedTool{id: "read"}}}),
@@ -188,6 +194,7 @@ func parallelCallScript(ids ...string) []models.ModelEvent {
 }
 
 func TestParallelToolsCommitInSourceOrder(t *testing.T) {
+	t.Parallel()
 	tracker := &concurrencyTracker{}
 	arrive := make(chan string, 2)
 	fastRelease := make(chan struct{})
@@ -288,6 +295,7 @@ func TestParallelToolsCommitInSourceOrder(t *testing.T) {
 }
 
 func TestSequentialToolRunsAlone(t *testing.T) {
+	t.Parallel()
 	tracker := &concurrencyTracker{}
 	arrive := make(chan string, 3)
 	aRelease := make(chan struct{})
@@ -365,6 +373,7 @@ func (panicSpecToolSet) Spec() models.ToolSetSpec { panic("broken Spec") }
 func (panicSpecToolSet) Tools(context.Context) ([]models.Tool, error) { return nil, nil }
 
 func TestToolSetSpecPanicBecomesRuntimeError(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("x")}}
 	_, err := NewSession(context.Background(), WithModel(model), WithActiveToolSet(panicSpecToolSet{}))
 	if err == nil {
@@ -376,6 +385,7 @@ func TestToolSetSpecPanicBecomesRuntimeError(t *testing.T) {
 }
 
 func TestParallelWorkerBoundIsRespected(t *testing.T) {
+	t.Parallel()
 	tracker := &concurrencyTracker{}
 	arrive := make(chan string, 4)
 	release := make(chan struct{})
@@ -434,6 +444,7 @@ func (b blockingToolSet) Tools(ctx context.Context) ([]models.Tool, error) {
 }
 
 func TestNewSessionCancelsAResolutionInProgress(t *testing.T) {
+	t.Parallel()
 	set := blockingToolSet{entered: make(chan struct{})}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -460,6 +471,7 @@ func TestNewSessionCancelsAResolutionInProgress(t *testing.T) {
 }
 
 func TestNewSessionRefusesAnEndedContext(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, err := NewSession(ctx, WithModel(&recordingModel{scripts: [][]models.ModelEvent{finalScript("x")}})); !models.IsCode(err, models.CodeCanceled) {
@@ -551,6 +563,7 @@ func withSets(sets []*barrierSet) []SessionOption {
 }
 
 func TestToolSetsResolveAtTheSameTimeAtNewSessionAndAtEveryRun(t *testing.T) {
+	t.Parallel()
 	const n = 12
 	b := newBarrier(n)
 	b.arm()
@@ -566,6 +579,7 @@ func TestToolSetsResolveAtTheSameTimeAtNewSessionAndAtEveryRun(t *testing.T) {
 }
 
 func TestParallelResolutionKeepsTheCatalogBytesTheSame(t *testing.T) {
+	t.Parallel()
 	const n, runs = 8, 4
 	b := newBarrier(n)
 	var scripts [][]models.ModelEvent
@@ -595,6 +609,7 @@ func TestParallelResolutionKeepsTheCatalogBytesTheSame(t *testing.T) {
 }
 
 func TestAPanicInOneToolSetLeavesTheOthersResolved(t *testing.T) {
+	t.Parallel()
 	b := newBarrier(3)
 	b.arm()
 	sets := barrierSets(3, b)
@@ -633,6 +648,7 @@ func (s *holdSet) Tools(ctx context.Context) ([]models.Tool, error) {
 }
 
 func TestACanceledRunStopsAParallelResolution(t *testing.T) {
+	t.Parallel()
 	const n = 4
 	var armed atomic.Bool
 	entered := make(chan struct{}, n)
@@ -682,6 +698,7 @@ func (panicSpecTool) Execute(context.Context, models.ToolUse, models.ToolProgres
 // A ToolSet that returns a bad Tool, a typed nil or one whose Spec panics, is
 // unavailable as a whole; the process and the Session go on.
 func TestABadToolMakesItsToolSetUnavailable(t *testing.T) {
+	t.Parallel()
 	for name, bad := range map[string]models.Tool{"typed nil": (*docTool)(nil), "Spec panics": panicSpecTool{}} {
 		t.Run(name, func(t *testing.T) {
 			set := &stubToolSet{name: "files", tools: []models.Tool{&docTool{id: "read"}, bad}}
@@ -719,6 +736,7 @@ func (t *specCountingTool) Execute(context.Context, models.ToolUse, models.ToolP
 // A Tool's Spec is read once, when the Tool is resolved: a root Tool at
 // NewSession, a ToolSet's Tool at each resolution.
 func TestToolSpecIsReadWhenTheToolIsResolved(t *testing.T) {
+	t.Parallel()
 	root := &specCountingTool{id: "root"}
 	listed := &specCountingTool{id: "read"}
 	set := &stubToolSet{name: "files", tools: []models.Tool{listed}}
@@ -748,6 +766,7 @@ func TestToolSpecIsReadWhenTheToolIsResolved(t *testing.T) {
 
 // A root Tool whose Spec panics fails NewSession with a code, not the process.
 func TestARootToolWhoseSpecPanicsFailsNewSession(t *testing.T) {
+	t.Parallel()
 	_, err := NewSession(context.Background(), WithModel(&testModel{}), WithTools(panicSpecTool{}))
 	if !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("err = %v, want invalid_argument", err)
@@ -768,6 +787,7 @@ func (t aliasTool) Execute(context.Context, models.ToolUse, models.ToolProgressF
 // A root Tool cannot take a name of the catalog: its ID or Name under an
 // installed ToolSet's namespace, or search_tools. NewSession refuses it.
 func TestARootToolCannotTakeANameOfTheCatalog(t *testing.T) {
+	t.Parallel()
 	for name, root := range map[string]models.Tool{
 		"ID in a namespace":   aliasTool{id: "files.read"},
 		"Name in a namespace": aliasTool{id: "local_read", name: "files.read"},
@@ -795,6 +815,7 @@ func TestARootToolCannotTakeANameOfTheCatalog(t *testing.T) {
 // the Runs go on: an active ToolSet that grows the same name later does not
 // collide with it.
 func TestAToolSourceCannotTakeANameOfTheCatalog(t *testing.T) {
+	t.Parallel()
 	for name, taken := range map[string]models.Tool{
 		"namespace":    aliasTool{id: "files.read"},
 		"search_tools": aliasTool{id: models.SearchToolName},

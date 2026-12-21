@@ -41,6 +41,7 @@ func runCollecting(t *testing.T, agent *Session, text string) (loaded []ToolLoad
 }
 
 func TestSearchToolLoadsByNameAndKeepsTheCatalogSteady(t *testing.T) {
+	t.Parallel()
 	set, tools := ordersSet()
 	model := &recordingModel{scripts: [][]models.ModelEvent{
 		searchCall("s", map[string]any{"names": []string{"orders.lookup"}}),
@@ -82,6 +83,7 @@ func TestSearchToolLoadsByNameAndKeepsTheCatalogSteady(t *testing.T) {
 }
 
 func TestSearchToolLoadsTheTopThreeOfAQueryAndListsFiveMore(t *testing.T) {
+	t.Parallel()
 	var tools []models.Tool
 	for i := range 10 {
 		tools = append(tools, &docTool{id: fmt.Sprintf("t%02d", i), description: "reads the ledger entry"})
@@ -108,6 +110,7 @@ func TestSearchToolLoadsTheTopThreeOfAQueryAndListsFiveMore(t *testing.T) {
 }
 
 func TestACallToAnUnloadedCatalogToolLoadsItAndDoesNotRunIt(t *testing.T) {
+	t.Parallel()
 	set, tools := ordersSet()
 	model := &recordingModel{scripts: [][]models.ModelEvent{
 		callTool("c1", "orders.refund"),
@@ -146,6 +149,7 @@ func TestACallToAnUnloadedCatalogToolLoadsItAndDoesNotRunIt(t *testing.T) {
 }
 
 func TestTwoLoadsOfOneToolInABatchEmitOneFact(t *testing.T) {
+	t.Parallel()
 	set, _ := ordersSet()
 	call := func(id string) models.ModelEvent {
 		return models.ModelEvent{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: models.ToolCallID(id), ToolID: models.SearchToolName, Arguments: []byte(`{"names":["orders.lookup"]}`)}}
@@ -161,6 +165,7 @@ func TestTwoLoadsOfOneToolInABatchEmitOneFact(t *testing.T) {
 }
 
 func TestTwoCallsToAnUnloadedToolInABatchLoadItOnce(t *testing.T) {
+	t.Parallel()
 	set, tools := ordersSet()
 	model := &recordingModel{scripts: [][]models.ModelEvent{
 		multiCallScript(models.ToolCall{ID: "a", ToolID: "orders.lookup", Arguments: []byte(`{}`)}, models.ToolCall{ID: "b", ToolID: "orders.lookup", Arguments: []byte(`{}`)}),
@@ -196,6 +201,7 @@ func (failingSearcher) Search(context.Context, string, []models.ToolSpec) ([]str
 
 // A search_tools call that fails loads nothing, even the Tools it named.
 func TestAFailedSearchLoadsNothing(t *testing.T) {
+	t.Parallel()
 	set, _ := ordersSet()
 	model := &recordingModel{scripts: [][]models.ModelEvent{
 		searchCall("s", map[string]any{"names": []string{"orders.lookup"}, "queries": []string{"refund"}}),
@@ -232,6 +238,7 @@ func (s *stuckSearcher) Search(_ context.Context, _ string, _ []models.ToolSpec)
 // A search_tools call that outlives its canceled Run loads nothing: not in that
 // Run, and not in the next.
 func TestALateSearchCannotLoadIntoTheNextRun(t *testing.T) {
+	t.Parallel()
 	set, _ := ordersSet()
 	searcher := &stuckSearcher{entered: make(chan struct{}), release: make(chan struct{})}
 	model := &recordingModel{scripts: [][]models.ModelEvent{
@@ -271,6 +278,7 @@ func (f failOnCall) After(_ context.Context, result models.ToolResult) (models.T
 // A load whose Tool Result committed stays loaded when a later call of the same
 // batch fails the Run: the Model was told the Tool is loaded.
 func TestALoadSurvivesAFailureLaterInItsBatch(t *testing.T) {
+	t.Parallel()
 	set, _ := ordersSet()
 	args, _ := json.Marshal(map[string]any{"names": []string{"orders.lookup"}})
 	model := &recordingModel{scripts: [][]models.ModelEvent{
@@ -309,6 +317,7 @@ func TestALoadSurvivesAFailureLaterInItsBatch(t *testing.T) {
 }
 
 func TestAFoldedToolSetShowsACountAndExpandsWithoutLoading(t *testing.T) {
+	t.Parallel()
 	set, _ := ordersSet()
 	model := &recordingModel{scripts: [][]models.ModelEvent{
 		searchCall("e", map[string]any{"toolset": "orders"}),
@@ -345,6 +354,7 @@ func TestAFoldedToolSetShowsACountAndExpandsWithoutLoading(t *testing.T) {
 }
 
 func TestAnActiveToolSetIsNeverInTheCatalog(t *testing.T) {
+	t.Parallel()
 	set, _ := ordersSet()
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}
 	agent := newSearchSession(t, model, WithActiveToolSet(set))
@@ -355,6 +365,7 @@ func TestAnActiveToolSetIsNeverInTheCatalog(t *testing.T) {
 }
 
 func TestAToolSwitchedOffForTheSessionIsNeverIndexedOrLoaded(t *testing.T) {
+	t.Parallel()
 	set, tools := ordersSet()
 	keep := func(id string) bool { return id != "orders.refund" }
 	model := &recordingModel{scripts: [][]models.ModelEvent{
@@ -401,6 +412,7 @@ func (l *loadedNames) LoadedTools() []string { return l.names }
 func (l *loadedNames) Capabilities() Capabilities { return Capabilities{Loaded: l} }
 
 func TestEveryInstanceOffersTheSameToolsFromTheSameRecord(t *testing.T) {
+	t.Parallel()
 	build := func() models.ModelRequest {
 		set, _ := ordersSet()
 		other := &describedSet{name: "mail", tools: []models.Tool{&docTool{id: "send", description: "send mail"}}}
@@ -431,6 +443,7 @@ func TestEveryInstanceOffersTheSameToolsFromTheSameRecord(t *testing.T) {
 }
 
 func TestACompactionNarrowsTheLoadedTools(t *testing.T) {
+	t.Parallel()
 	set, _ := ordersSet()
 	transcript := &loadedNames{names: []string{"orders.lookup", "orders.refund"}}
 	agent := newSearchSession(t, &recordingModel{scripts: [][]models.ModelEvent{finalScript("x")}}, WithToolSet(set), WithTranscript(transcript))
@@ -458,6 +471,7 @@ func (s *dynamicTestSource) Tools(context.Context) ([]models.Tool, error) {
 // catalog tool whose ID sorts before base tools, or adding a ToolSource tool,
 // appends after the base prefix so earlier tool schemas stay byte-identical.
 func TestLoadedAndSourceToolsAppendWithoutShiftingBasePrefix(t *testing.T) {
+	t.Parallel()
 	source := &dynamicTestSource{tools: []models.Tool{&docTool{id: "read_result"}}}
 	catalog := &describedSet{name: "aaa", tools: []models.Tool{
 		&docTool{id: "zeta", description: "z tool"},
@@ -506,6 +520,7 @@ func (r *reverseSearcher) Search(_ context.Context, query string, tools []models
 }
 
 func TestACustomToolSearcherDecidesWhatLoads(t *testing.T) {
+	t.Parallel()
 	set, _ := ordersSet()
 	searcher := &reverseSearcher{}
 	model := &recordingModel{scripts: [][]models.ModelEvent{
@@ -526,6 +541,7 @@ func TestACustomToolSearcherDecidesWhatLoads(t *testing.T) {
 }
 
 func TestBM25RanksTheBestMatchFirst(t *testing.T) {
+	t.Parallel()
 	specs := []models.ToolSpec{
 		{ID: "mail.send", Description: "Send an email message to a recipient"},
 		{ID: "orders.refund", Description: "Refund a payment for an order"},
@@ -583,6 +599,7 @@ func (m *requestModel) Stream(_ context.Context, request models.ModelRequest) (m
 func (m *requestModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 func TestTheRequestNamesTheLoadedAndTheUnloadedCatalogTools(t *testing.T) {
+	t.Parallel()
 	set, _ := ordersSet()
 	model := &requestModel{scripts: [][]models.ModelEvent{
 		searchCall("s", map[string]any{"names": []string{"orders.lookup"}}),
@@ -622,6 +639,7 @@ func unloadedIDs(request models.ModelRequest) []string {
 // loaded Tool, a search for it by name and a listing of the ToolSet all say so,
 // and search_tools stays offered.
 func TestTheModelReadsThatAToolSetIsUnavailable(t *testing.T) {
+	t.Parallel()
 	set := &stubToolSet{name: "files", tools: []models.Tool{&docTool{id: "read"}}}
 	model := &recordingModel{scripts: [][]models.ModelEvent{
 		searchCall("c1", map[string]any{"names": []string{"files.read"}}), finalScript("one"),
@@ -653,6 +671,7 @@ func TestTheModelReadsThatAToolSetIsUnavailable(t *testing.T) {
 // A search by name for a Tool the Model already sees, a root Tool or one of an
 // active ToolSet, says it is available, not that it was not found.
 func TestASearchForAVisibleToolSaysItIsAvailable(t *testing.T) {
+	t.Parallel()
 	files := &stubToolSet{name: "files", tools: []models.Tool{&docTool{id: "read"}}}
 	act := &stubToolSet{name: "act", tools: []models.Tool{&docTool{id: "x"}}}
 	model := &recordingModel{scripts: [][]models.ModelEvent{

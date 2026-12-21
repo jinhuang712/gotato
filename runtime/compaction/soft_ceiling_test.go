@@ -22,6 +22,7 @@ func costly(text string) testkit.Script {
 // compacts before its first call, and the one after, below the soft ceiling
 // again, does not.
 func TestARunPastTheSoftCeilingIsCompactedAtItsStartAndNotInItsMiddle(t *testing.T) {
+	t.Parallel()
 	l := newLive(t, compaction.Compactor{SoftCeilingTokens: 5000})
 	l.must(testkit.NewFakeModel(answering("earlier answer")), "an earlier question")
 	long := &stepModel{steps: []any{calling("1", 400, 10), calling("2", 9000, 1000), costly("all done")}}
@@ -51,6 +52,7 @@ func TestARunPastTheSoftCeilingIsCompactedAtItsStartAndNotInItsMiddle(t *testing
 // The Trigger is told the soft ceiling in force, and the Segments' budget is
 // that of the lower of the two ceilings.
 func TestTheSegmentBudgetFollowsTheLowerCeiling(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name               string
 		policy             compaction.CompactPolicy
@@ -78,6 +80,7 @@ func TestTheSegmentBudgetFollowsTheLowerCeiling(t *testing.T) {
 // The next Run's compaction past the soft ceiling is pending, as one past the
 // ceiling is.
 func TestPendingForCountsTheSoftCeiling(t *testing.T) {
+	t.Parallel()
 	l := newLive(t, compaction.Compactor{SoftCeilingTokens: 5000})
 	l.must(testkit.NewFakeModel(answering("short")), "hi")
 	if _, due := l.auto.PendingFor(models.ModelRequest{}); due {

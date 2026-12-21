@@ -18,6 +18,7 @@ import (
 // creates a Session or updates one, saved or not; another instruction is another
 // Agent, chosen by RunRequest.Agent.
 func TestAnInstructionInMetadataIsRefusedAndAnotherAgentIsTheWay(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(testkit.Text("1"), testkit.Text("2"), testkit.Text("3"))
 	runner, store := newRunner(t,
 		profile.AgentProfile{Name: "bot", Model: model, Instruction: "agent instruction"},

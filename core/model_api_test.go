@@ -11,6 +11,7 @@ import (
 )
 
 func TestWithSamplingReachesEveryModelCall(t *testing.T) {
+	t.Parallel()
 	temperature := 0.2
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	agent, err := core.NewSession(
@@ -52,6 +53,7 @@ type wrapper struct{ models.Model }
 // them field by field: a field it leaves unset keeps the default, even when
 // the Model sits behind a wrapper.
 func TestWithSamplingOverridesTheModelsDefaultsFieldByField(t *testing.T) {
+	t.Parallel()
 	for name, wrap := range map[string]func(models.Model) models.Model{
 		"bare":    func(m models.Model) models.Model { return m },
 		"wrapped": func(m models.Model) models.Model { return wrapper{m} },
@@ -79,6 +81,7 @@ func TestWithSamplingOverridesTheModelsDefaultsFieldByField(t *testing.T) {
 }
 
 func TestAModelWithNoConfigSendsNoDefaults(t *testing.T) {
+	t.Parallel()
 	fake := testkit.NewFakeModel(testkit.Text("done"))
 	if config := fake.Config(); config.Facts.Window.Stated() || config.Facts.Window.Tokens() != 0 || config.Sampling.MaxTokens != 0 {
 		t.Fatalf("a hand-written Model states nothing, got %+v", config)
@@ -101,6 +104,7 @@ type panickingConfig struct{ *testkit.FakeModel }
 func (panickingConfig) Config() models.ModelConfig { panic("config exploded") }
 
 func TestAModelWhoseConfigPanicsFailsNewSessionInsteadOfCrashing(t *testing.T) {
+	t.Parallel()
 	_, err := core.NewSession(context.Background(), core.WithModel(panickingConfig{testkit.NewFakeModel()}))
 	if !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("err = %v, want invalid_argument", err)
@@ -108,6 +112,7 @@ func TestAModelWhoseConfigPanicsFailsNewSessionInsteadOfCrashing(t *testing.T) {
 }
 
 func TestWithCacheKeyReachesEveryModelCallAndLeavesThePrefixAlone(t *testing.T) {
+	t.Parallel()
 	// run plays a two-Turn Run and returns its requests and the prefix hash
 	// each Turn's context_built reported.
 	run := func(options ...core.SessionOption) ([]models.ModelRequest, []string) {
@@ -148,6 +153,7 @@ func TestWithCacheKeyReachesEveryModelCallAndLeavesThePrefixAlone(t *testing.T) 
 }
 
 func TestWithSamplingRejectsNegativeTemperature(t *testing.T) {
+	t.Parallel()
 	temperature := -1.0
 	_, err := core.NewSession(
 		context.Background(),
@@ -160,6 +166,7 @@ func TestWithSamplingRejectsNegativeTemperature(t *testing.T) {
 }
 
 func TestWithSamplingRefusesANonFiniteTemperature(t *testing.T) {
+	t.Parallel()
 	for name, value := range map[string]float64{"nan": math.NaN(), "inf": math.Inf(1)} {
 		t.Run(name, func(t *testing.T) {
 			temperature := value

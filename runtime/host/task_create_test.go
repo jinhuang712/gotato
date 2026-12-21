@@ -19,6 +19,7 @@ import (
 // Session: the same snapshot and Agent in the Record, the same Messages, and the
 // Background once after the instruction, whether the TaskSpec is named or carried.
 func TestCreateSessionForATaskOpensTheSessionARunOfTheTaskOpens(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	spec := profile.TaskSpec{Name: "morning", Profile: "writer", Background: "Report on yesterday."}
 	type opened struct {
@@ -88,6 +89,7 @@ func TestCreateSessionForATaskOpensTheSessionARunOfTheTaskOpens(t *testing.T) {
 // CreateSession refuses what a Run of a TaskSpec refuses and writes nothing; a
 // caller-chosen ID that is retried is already_exists, with no second Session.
 func TestCreateSessionForATaskRefusesWhatDoesNotFitAndItsIDIsTheRetryPoint(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	reg := profile.NewRegistry(nil)
 	if err := reg.RegisterAgentProfileInline(profile.AgentProfile{Name: "writer", Model: testkit.NewFakeModel(testkit.Text("x")), MaxEffect: models.ToolEffectRead}); err != nil {
@@ -136,6 +138,7 @@ func TestCreateSessionForATaskRefusesWhatDoesNotFitAndItsIDIsTheRetryPoint(t *te
 // Tasks lists the registered TaskSpecs by name with the AgentProfile each runs,
 // and lists a stored one whose row cannot be read without its profile.
 func TestTasksListsTheRegisteredTaskSpecsWithTheirAgents(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	reg := taskRegistry(t, testkit.NewFakeModel(testkit.Text("x")))
 	defs := store.NewMemoryDefinitions()

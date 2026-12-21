@@ -82,6 +82,7 @@ func messageEvents(t *testing.T, st store.Store, id string) (queued, committed m
 // sent to the others are refused with the writer's address and land nowhere,
 // and no instance but the writer calls the model (GOALS.md O6).
 func TestMessagesMidRunLandOnceOnTheWriter(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := memStore()
 	var violations, calls atomic.Int64
@@ -199,6 +200,7 @@ func checkCommittedOnceInOrder(t *testing.T, st store.Store, id string, accepted
 // is committed or dropped, never lost without a word; one that was refused
 // lands nowhere; and no instance calls the model for a Session it does not hold.
 func TestManyInstancesOneWriterWithMessages(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{"memory", "file"} {
 		t.Run(kind, func(t *testing.T) {
 			ctx := context.Background()

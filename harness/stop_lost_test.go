@@ -29,6 +29,7 @@ func (r *rig) completes(id string, p contract.Prompt, nth int) {
 // by the next Daemon once, at the Session's first prompt and not before:
 // reading the Session writes nothing.
 func TestAStopWhoseNoticeWasLostIsToldByTheNextDaemon(t *testing.T) {
+	t.Parallel()
 	const id = "killed"
 	dir, head := t.TempDir(), core.NewHeader(id, "run-1", 1)
 	seed(t, dir, id,
@@ -52,6 +53,7 @@ func TestAStopWhoseNoticeWasLostIsToldByTheNextDaemon(t *testing.T) {
 
 // A Run that its Daemon's own end stopped is told by the next Daemon once.
 func TestARunTheDaemonsEndStoppedIsToldOnce(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	onDir := func(cfg *testConfig) { cfg.DataDir = dir }
 	first, release := blocked(testkit.Text("half"))
@@ -78,6 +80,7 @@ func TestARunTheDaemonsEndStoppedIsToldOnce(t *testing.T) {
 
 // A notice a stopped Daemon did write is not written again by the next one.
 func TestAStopAlreadyToldIsNotToldAgainByTheNextDaemon(t *testing.T) {
+	t.Parallel()
 	const id = "told"
 	dir, head := t.TempDir(), core.NewHeader(id, "run-1", 1)
 	seed(t, dir, id,
@@ -94,6 +97,7 @@ func TestAStopAlreadyToldIsNotToldAgainByTheNextDaemon(t *testing.T) {
 // A prompt refused because its notice was refused leaves nothing that Close
 // waits for.
 func TestAPromptWhoseNoticeIsRefusedDoesNotHoldClose(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("one")), nil)
 	s := r.create(t.TempDir())
 	r.completes(s.ID, contract.Prompt{Text: "first"}, 1)

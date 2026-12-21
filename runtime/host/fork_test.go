@@ -41,6 +41,7 @@ func (r *rewindRig) remove(id string) {
 // sent then, also when a compaction has closed the Message since, and leaves
 // the Session it was forked from as it is.
 func TestAForkFromBeforeAMessageSendsWhatWasSentThen(t *testing.T) {
+	t.Parallel()
 	for name, cloned := range map[string]bool{"by reference": false, "cloned": true} {
 		t.Run(name, func(t *testing.T) {
 			rig := newRewindRig(t, nil)
@@ -73,6 +74,7 @@ func TestAForkFromBeforeAMessageSendsWhatWasSentThen(t *testing.T) {
 // deleted, it still reads back its Segments and its large results, and goes
 // back to a Message from before the clone.
 func TestACloneOutlivesTheSessionItWasMadeFrom(t *testing.T) {
+	t.Parallel()
 	look, err := models.NewFuncTool("look", "looks", func(context.Context, struct{}) (string, error) {
 		return "a look" + strings.Repeat(" more", compaction.DefaultPageBytes), nil
 	})
@@ -115,6 +117,7 @@ func TestACloneOutlivesTheSessionItWasMadeFrom(t *testing.T) {
 // cache key, also when it is cloned in turn. Of the Events that were copied,
 // only its creation is published.
 func TestACloneIsASessionOfItsOwn(t *testing.T) {
+	t.Parallel()
 	rig := newRewindRig(t, nil)
 	rig.say("one", "two")
 	parent := rig.id
@@ -171,6 +174,7 @@ func TestACloneIsASessionOfItsOwn(t *testing.T) {
 // A clone takes what the caller sets of its metadata, and the notices that
 // waited then, without those of the kinds the caller names.
 func TestACloneTakesTheMetadataAndTheNoticesGiven(t *testing.T) {
+	t.Parallel()
 	rig := newRewindRig(t, nil)
 	ctx := context.Background()
 	rig.say("one")
@@ -202,6 +206,7 @@ func TestACloneTakesTheMetadataAndTheNoticesGiven(t *testing.T) {
 // While a Run goes, a Session is cloned from before a Message and not as it
 // stands. A Message that started no Run is refused.
 func TestACloneWhileARunGoes(t *testing.T) {
+	t.Parallel()
 	st := memStore()
 	model := newStagedModel(false, "first reply", "second reply")
 	runner := messageRunner(t, st, "a", "", model)
@@ -266,6 +271,7 @@ func (s prunedStore) Log(ctx context.Context, id string, after uint64, limit int
 // A Session with Entries removed is forked by reference and not cloned, since
 // the copy would pass for the whole history.
 func TestASessionWithAPrunedLogIsNotCloned(t *testing.T) {
+	t.Parallel()
 	rig := newRewindRig(t, func(cfg *host.Config) { cfg.Store = asStore(prunedStore{partsOf(cfg.Store)}) })
 	rig.say("one", "two")
 	if _, err := rig.runner.Fork(context.Background(), host.ForkRequest{SessionID: rig.id}); err != nil {
@@ -291,6 +297,7 @@ func eventNumber(t *testing.T, events []core.Event, match func(core.Event) bool)
 // interrupted, starts idle, keeps the parent's cache key, and can continue with
 // a new Run while leaving the parent untouched.
 func TestAForkAtMidRunAfterToolResultSettlesAndContinues(t *testing.T) {
+	t.Parallel()
 	rig := newRewindRig(t, noWarm)
 	rig.say("first")
 	ctx := context.Background()
@@ -331,6 +338,7 @@ func TestAForkAtMidRunAfterToolResultSettlesAndContinues(t *testing.T) {
 // repair results durably, and reload repair scopes started calls to their
 // originating assistant message even when CallIDs repeat across turns.
 func TestAForkAtUnansweredToolCallsRepairsOnLoad(t *testing.T) {
+	t.Parallel()
 	rig := newRewindRig(t, noWarm)
 	rig.say("first")
 	ctx := context.Background()
@@ -357,6 +365,7 @@ func TestAForkAtUnansweredToolCallsRepairsOnLoad(t *testing.T) {
 // ReplyCutOff keeps its reply_cut_off notice, and cutting at Entry 1 of a
 // compacted by-reference fork keeps its inherited SegmentClosed entries.
 func TestAForkAtKeepsAtomicCompanionEntries(t *testing.T) {
+	t.Parallel()
 	rig := newRewindRig(t, noWarm)
 	ctx := context.Background()
 	created, err := rig.runner.CreateSession(ctx, host.CreateSessionRequest{})
@@ -432,6 +441,7 @@ func TestAForkAtKeepsAtomicCompanionEntries(t *testing.T) {
 // Reusing a synthetic CallID in a later turn does not mutate an earlier
 // unanswered tool call's repaired Executed state on reload.
 func TestRepeatedCallIDDoesNotFlipEarlierUnstartedRepair(t *testing.T) {
+	t.Parallel()
 	rig := newRewindRig(t, noWarm)
 	ctx := context.Background()
 	created, err := rig.runner.CreateSession(ctx, host.CreateSessionRequest{})
@@ -470,6 +480,7 @@ func TestRepeatedCallIDDoesNotFlipEarlierUnstartedRepair(t *testing.T) {
 // A clone cut at an Entry after a Run settled adds no interrupted RunEnded and
 // validates cut-point arguments.
 func TestAForkAtIdleBoundaryAndValidation(t *testing.T) {
+	t.Parallel()
 	rig := newRewindRig(t, noWarm)
 	rig.say("one", "two")
 	ctx := context.Background()
@@ -510,6 +521,7 @@ func TestAForkAtIdleBoundaryAndValidation(t *testing.T) {
 // A clone cut at a ReplyPartKept stores the partial reply as a Cut-off reply
 // with its notice and settles the open Run as interrupted.
 func TestAForkAtPartialReplyStoresCutOffAndNotice(t *testing.T) {
+	t.Parallel()
 	rig := newRewindRig(t, noWarm)
 	ctx := context.Background()
 	created, err := rig.runner.CreateSession(ctx, host.CreateSessionRequest{})

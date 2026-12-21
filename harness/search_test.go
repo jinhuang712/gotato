@@ -68,6 +68,7 @@ func (r *rig) itemIDs(id string) map[string]timeline.ItemKind {
 // case, names the items that hold it as a Client numbers them, and leaves
 // out what a tool returned.
 func TestASearchFindsWhatThePersonAndTheAgentSaid(t *testing.T) {
+	t.Parallel()
 	call := models.ToolCall{ID: "c1", ToolID: "read", Arguments: []byte(`{}`)}
 	model := testkit.NewFakeModel(testkit.ToolCalls(call), testkit.Text("The refund of May is late. I checked the bank file."))
 	r := newRig(t, model, func(cfg *testConfig) {
@@ -112,6 +113,7 @@ func TestASearchFindsWhatThePersonAndTheAgentSaid(t *testing.T) {
 // A Session whose title alone holds the text is found with no match, and
 // one updated since the last search is read again.
 func TestASearchFindsTitlesAndWhatIsNew(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("Booked."), testkit.Text("The airline sends the refund in 7 days.")), nil)
 	s := r.create(t.TempDir())
 	if status := r.rename(s.ID, "Flight refund"); status != http.StatusNoContent {
@@ -135,6 +137,7 @@ func TestASearchFindsTitlesAndWhatIsNew(t *testing.T) {
 // A search finds the conversation as it stands, and not the version a
 // person went back from.
 func TestASearchFindsTheVersionThatStands(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("one"), testkit.Text("two"), testkit.Text("three")), nil)
 	s := r.create(t.TempDir())
 	r.completes(s.ID, contract.Prompt{Text: "first"}, 1)
@@ -151,6 +154,7 @@ func TestASearchFindsTheVersionThatStands(t *testing.T) {
 // A search the Client gave up on keeps the text it read, and forgets none of
 // the Sessions it did not reach.
 func TestASearchGivenUpOnKeepsWhatItRead(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
 	c := searchCache{texts: map[string]sessionText{"old": {updated: at}}}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -176,6 +180,7 @@ func TestASearchGivenUpOnKeepsWhatItRead(t *testing.T) {
 // The sentence of a match is the one that holds it, as one plain line, and
 // a long one is cut around the match.
 func TestTheSentenceOfAMatch(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, text, find, want string
 	}{
@@ -207,6 +212,7 @@ func TestTheSentenceOfAMatch(t *testing.T) {
 // asked for said hold every word between them, wherever each stands, and
 // leaves out one that misses a word.
 func TestASearchOfSeveralWords(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("The refund of May is late. I checked the bank file.")), nil)
 	s := r.create(t.TempDir())
 	if status := r.rename(s.ID, "Flight booking"); status != http.StatusNoContent {
@@ -252,6 +258,7 @@ func TestASearchOfSeveralWords(t *testing.T) {
 // The sentence of a match of several words is the one that holds the most
 // of them, the first of those that hold as many, given once.
 func TestTheSentenceOfSeveralWords(t *testing.T) {
+	t.Parallel()
 	cases := []struct{ text, find, want string }{
 		{"May is here. The refund of May is late. Refund soon.", "refund may", "The refund of May is late."},
 		{"Refund in May. The May refund is late.", "may refund", "Refund in May."},
@@ -269,6 +276,7 @@ func TestTheSentenceOfSeveralWords(t *testing.T) {
 // Config.Search replaces the in-memory scan when provided, while keeping query
 // validation and error mapping in the harness.
 func TestCustomSearchAdapter(t *testing.T) {
+	t.Parallel()
 	var seen contract.SearchQuery
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), func(cfg *testConfig) {
 		cfg.Search = func(_ context.Context, q contract.SearchQuery) (contract.SearchResult, error) {
@@ -298,6 +306,7 @@ func TestCustomSearchAdapter(t *testing.T) {
 // Canceling on a cold (nil) searchCache must not panic, and common single-rune
 // matches in a long repetitive text must run in linear time.
 func TestColdSearchCancelAndLinearLongMatch(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
 	var cold searchCache
 	ctx, cancel := context.WithCancel(context.Background())

@@ -22,6 +22,7 @@ import (
 )
 
 func TestRunDisposesOfTheLiveSession(t *testing.T) {
+	t.Parallel()
 	runner, st := newRunner(t)
 	ctx := context.Background()
 	first, err := runner.Run(ctx, host.RunRequest{Prompt: "hello", Metadata: map[string]string{"tenant": "a"}})
@@ -62,6 +63,7 @@ func TestRunDisposesOfTheLiveSession(t *testing.T) {
 }
 
 func TestAnAgentOwnsItsInstructionAndAStoredSettingIsIgnored(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: testkit.DemoToolID, Arguments: []byte(`{"value":"v"}`)}),
 		testkit.Text("done"),
@@ -108,6 +110,7 @@ func TestAnAgentOwnsItsInstructionAndAStoredSettingIsIgnored(t *testing.T) {
 }
 
 func TestStreamRunInspectCompactFork(t *testing.T) {
+	t.Parallel()
 	runner, st := newRunner(t)
 	ctx := context.Background()
 	var kinds []core.EventKind
@@ -164,6 +167,7 @@ func TestStreamRunInspectCompactFork(t *testing.T) {
 }
 
 func TestAutoCompactFromSpecAndSession(t *testing.T) {
+	t.Parallel()
 	// The compaction between two Runs is off, so the Run itself compacts.
 	inRun := func(cfg *host.Config) { cfg.Warm = host.WarmPolicy{NoIdleCompaction: true} }
 	runner, st := newRunnerWith(t, inRun, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Compact: compaction.Compactor{CompactPolicy: compaction.CompactPolicy{CeilingTokens: 20000}}})
@@ -187,6 +191,7 @@ func TestAutoCompactFromSpecAndSession(t *testing.T) {
 }
 
 func TestCallerCancelReportsCanceled(t *testing.T) {
+	t.Parallel()
 	block := make(chan struct{})
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	model.Block = block
@@ -230,6 +235,7 @@ func (s *countingStore) Load(ctx context.Context, id string) (record.Loaded, err
 }
 
 func TestRunLoadsTheSessionOnce(t *testing.T) {
+	t.Parallel()
 	store := &countingStore{parts: partsOf(memStore())}
 	runner, err := host.New(host.Config{Store: asStore(store), Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo"})
 	if err != nil {
@@ -253,6 +259,7 @@ func TestRunLoadsTheSessionOnce(t *testing.T) {
 // the Prompt context made Prompt give up on the settled result, and every
 // canceled Run came back with an empty RunID.
 func TestCanceledRunKeepsItsRunID(t *testing.T) {
+	t.Parallel()
 	block := make(chan struct{})
 	defer close(block)
 	model := testkit.NewFakeModel(testkit.Text("slow"))
@@ -294,6 +301,7 @@ func TestCanceledRunKeepsItsRunID(t *testing.T) {
 }
 
 func TestRunUpdateSetsMetadataUnlessSkipSave(t *testing.T) {
+	t.Parallel()
 	runner, st := newRunner(t)
 	ctx := context.Background()
 	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
@@ -317,6 +325,7 @@ func TestRunUpdateSetsMetadataUnlessSkipSave(t *testing.T) {
 
 // A Run refused for its Agent writes nothing, the Update included.
 func TestRunRefusedForItsAgentDoesNotApplyTheUpdate(t *testing.T) {
+	t.Parallel()
 	runner, st := newRunner(t)
 	ctx := context.Background()
 	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
@@ -339,6 +348,7 @@ func TestRunRefusedForItsAgentDoesNotApplyTheUpdate(t *testing.T) {
 // Continue takes no Prompt: a request with both is refused, not run with the
 // Prompt dropped.
 func TestRunContinueWithAPromptIsRefused(t *testing.T) {
+	t.Parallel()
 	runner, _ := newRunner(t)
 	ctx := context.Background()
 	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
@@ -354,6 +364,7 @@ func TestRunContinueWithAPromptIsRefused(t *testing.T) {
 // StreamRunAdmitted calls admitted once the Run is admitted, whether or not
 // there is a sink.
 func TestStreamRunAdmittedCallsAdmittedWithANilSink(t *testing.T) {
+	t.Parallel()
 	runner, _ := newRunner(t)
 	calls := 0
 	result, err := runner.StreamRunAdmitted(context.Background(), host.RunRequest{Prompt: "hi"}, func() { calls++ }, nil)
@@ -437,6 +448,7 @@ func storedReasoning(t *testing.T, st store.Store, id string) int {
 // current Round's reasoning, and if so compaction, on demand and automatic,
 // leaves the reasoning out of the Messages it keeps. Any other Model keeps it.
 func TestCompactionLeavesOutReasoningForAModelSentOnlyTheCurrentRound(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, round := range []bool{false, true} {
 		model := func() models.Model {
@@ -525,6 +537,7 @@ func runThree(t *testing.T, runner *host.Runner) string {
 }
 
 func TestTheModelsRecapIsOffUnlessTheAgentTurnsItOn(t *testing.T) {
+	t.Parallel()
 	model := recapModel()
 	runner, _ := newRunner(t, profile.AgentProfile{Name: "ops", Model: model, Instruction: "be brief"})
 	id := runThree(t, runner)
@@ -538,6 +551,7 @@ func TestTheModelsRecapIsOffUnlessTheAgentTurnsItOn(t *testing.T) {
 }
 
 func TestAnAgentTurnsTheModelsRecapOnAndItAsksOnTheNextCallsContext(t *testing.T) {
+	t.Parallel()
 	model := recapModel()
 	agent := profile.AgentProfile{Name: "ops", Model: model, Instruction: "be brief", Compact: compaction.Compactor{Recap: compaction.ModelRecap{}}}
 	runner, st := newRunner(t, agent)
@@ -582,6 +596,7 @@ func TestAnAgentTurnsTheModelsRecapOnAndItAsksOnTheNextCallsContext(t *testing.T
 }
 
 func TestAFailedModelRecapKeepsTheSegmentWithoutOne(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFuncModel(func(context.Context, models.ModelRequest) (testkit.Script, error) {
 		return testkit.Text("Sure, here you go: nothing."), nil
 	})
@@ -594,6 +609,7 @@ func TestAFailedModelRecapKeepsTheSegmentWithoutOne(t *testing.T) {
 }
 
 func TestACompactionPastTheCeilingWritesTheRecapWithTheModelWhenTheAgentAsks(t *testing.T) {
+	t.Parallel()
 	model := recapModel()
 	agent := profile.AgentProfile{Name: "ops", Model: model, Compact: compaction.Compactor{CompactPolicy: compaction.CompactPolicy{CeilingTokens: 20000}, Recap: compaction.ModelRecap{}}}
 	runner, st := newRunner(t, agent)
@@ -618,6 +634,7 @@ func TestACompactionPastTheCeilingWritesTheRecapWithTheModelWhenTheAgentAsks(t *
 // RunResult.Events, the CLI's "events" field, still counts the Events a Run
 // produced when it is not saved: those of its own stream.
 func TestSkipSaveRunReportsItsEvents(t *testing.T) {
+	t.Parallel()
 	runner, _ := newRunner(t)
 	ctx := context.Background()
 	for _, existing := range []bool{false, true} {
@@ -648,6 +665,7 @@ func TestSkipSaveRunReportsItsEvents(t *testing.T) {
 // number its Events as Record positions: it numbers them from 1, on its own
 // stream, and the next saved Run goes on from the Record's head.
 func TestSkipSaveRunDoesNotUseRecordNumbers(t *testing.T) {
+	t.Parallel()
 	runner, st := newRunner(t)
 	ctx := context.Background()
 	first, err := runner.Run(ctx, host.RunRequest{Prompt: "one"})

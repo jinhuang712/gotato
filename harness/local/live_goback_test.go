@@ -19,6 +19,7 @@ import (
 // knows what came before the message, knows nothing of what came after it, and
 // finds the file as the part left behind changed it.
 func TestLiveGoBackPastACompaction(t *testing.T) {
+	t.Parallel()
 	if os.Getenv(liveEnv) == "" {
 		t.Skip("set " + liveEnv + "=1 to run against the real model")
 	}

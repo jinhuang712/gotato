@@ -19,6 +19,7 @@ import (
 // A Segment is written once as its own Entry; the Checkpoint lists its number
 // and keeps the tail, and a load resolves the number to the stored Messages.
 func TestCheckpointSegmentsPointsToTheStoredSegment(t *testing.T) {
+	t.Parallel()
 	for name, st := range segmentStores(t) {
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
@@ -98,6 +99,7 @@ func TestCheckpointSegmentsPointsToTheStoredSegment(t *testing.T) {
 // A second compaction appends a new Segment and leaves the first as it was:
 // the bytes of its Messages do not change, and the original Entries stay.
 func TestASegmentIsNeverRewrittenByTheNextCompaction(t *testing.T) {
+	t.Parallel()
 	for name, st := range segmentStores(t) {
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
@@ -168,6 +170,7 @@ func TestASegmentIsNeverRewrittenByTheNextCompaction(t *testing.T) {
 }
 
 func TestRecordKeepsWhereMessagesWereCommitted(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	writer, err := store.CreateWriter(ctx, st, record.New(record.WithID("pos-1")), "instance-a")
@@ -220,6 +223,7 @@ func TestRecordKeepsWhereMessagesWereCommitted(t *testing.T) {
 }
 
 func TestCheckpointSegmentsRefusesWhatIsNotClosed(t *testing.T) {
+	t.Parallel()
 	rec := record.New()
 	if err := rec.CheckpointSegments(core.CompactionWhyOnDemand, []int{1}, nil, nil); err == nil {
 		t.Fatal("CheckpointSegments accepted a Segment that is not closed")
@@ -238,6 +242,7 @@ func TestCheckpointSegmentsRefusesWhatIsNotClosed(t *testing.T) {
 // Checkpoint, which replaces the Context with the Messages it is given, leaves
 // no Segments in it.
 func TestCheckpointWithMessagesLeavesNoSegments(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	writer, err := store.CreateWriter(ctx, st, record.New(record.WithID("seg-3")), "instance-a")
@@ -266,6 +271,7 @@ func TestCheckpointWithMessagesLeavesNoSegments(t *testing.T) {
 // Session in its Source. They are stored in the fork's own log, so a load of
 // the fork finds them after a later Checkpoint too.
 func TestForkCopiesSegments(t *testing.T) {
+	t.Parallel()
 	for name, st := range segmentStores(t) {
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
@@ -317,6 +323,7 @@ func TestForkCopiesSegments(t *testing.T) {
 }
 
 func TestADocumentKeepsSegments(t *testing.T) {
+	t.Parallel()
 	rec := record.New()
 	_ = rec.Append(idMessage("u1", "user", "one"))
 	if _, err := rec.CloseWithoutCheckpoint(rendered(0, "first", "reply")); err != nil {
@@ -345,6 +352,7 @@ func TestADocumentKeepsSegments(t *testing.T) {
 // A Checkpoint lists each Segment once, in the order they were closed, and
 // only Segments that are closed. A refused call changes nothing.
 func TestCheckpointSegmentsRefusesDuplicateOutOfOrderAndUnclosed(t *testing.T) {
+	t.Parallel()
 	rec := record.New()
 	for _, number := range []int{1, 2} {
 		if _, err := rec.CloseWithoutCheckpoint(rendered(number, "a", "b")); err != nil {
@@ -378,6 +386,7 @@ func TestCheckpointSegmentsRefusesDuplicateOutOfOrderAndUnclosed(t *testing.T) {
 // neighbouring Entries of one batch, so nothing stored holds the one without
 // the other.
 func TestCloseSegmentWritesBothTogether(t *testing.T) {
+	t.Parallel()
 	for name, st := range segmentStores(t) {
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
@@ -421,6 +430,7 @@ func TestCloseSegmentWritesBothTogether(t *testing.T) {
 // while it lives; a Load reads the largest number from the Segments the
 // Document lists.
 func TestLoadReadsTheLargestListedSegmentNumber(t *testing.T) {
+	t.Parallel()
 	rec := record.New(record.WithID("seg-max"))
 	if _, err := rec.CloseWithoutCheckpoint(rendered(0, "a", "b")); err != nil {
 		t.Fatal(err)
@@ -476,6 +486,7 @@ func mergedOf(numbers ...int) core.Segment {
 // A merge replaces the oldest Segments with one merged Segment that opens the
 // Context; the Segments after keep their bytes, and a load reads the same.
 func TestMergeSegmentsPutsOneMergedSegmentFirst(t *testing.T) {
+	t.Parallel()
 	for name, st := range segmentStores(t) {
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
@@ -548,6 +559,7 @@ func TestMergeSegmentsPutsOneMergedSegmentFirst(t *testing.T) {
 // for, and leaves the merged Segment first: anything else is refused, and
 // nothing is written.
 func TestMergeSegmentsRefusesWhatIsNotAMerge(t *testing.T) {
+	t.Parallel()
 	rec := record.New(record.WithID("merge-2"))
 	closeAndList(t, rec, "one", "r1")
 	closeAndList(t, rec, "two", "r2")
@@ -588,6 +600,7 @@ func TestMergeSegmentsRefusesWhatIsNotAMerge(t *testing.T) {
 // A fork inherits the merged Segment with where each Segment it stands for can
 // be read: the parent's Record.
 func TestAForkKeepsWhereTheMergedSegmentsCanBeRead(t *testing.T) {
+	t.Parallel()
 	rec := record.New(record.WithID("merge-parent"))
 	closeAndList(t, rec, "one", "r1")
 	closeAndList(t, rec, "two", "r2")

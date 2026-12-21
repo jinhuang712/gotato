@@ -16,6 +16,7 @@ import (
 // back as the same instants, and the epoch reads the same after the reload,
 // whatever digits the time carries and in whatever zone it was written.
 func TestRecordInfoTimesSurviveASaveAndLoad(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, err := store.NewFileStore(t.TempDir())
 	if err != nil {
@@ -54,6 +55,7 @@ func TestRecordInfoTimesSurviveASaveAndLoad(t *testing.T) {
 // The facts of a Writer's writes carry the last Run's end, the Run count and
 // the usage, and the Record loaded from them knows them.
 func TestRunTotalsSurviveASaveAndLoad(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, err := store.NewFileStore(t.TempDir())
 	if err != nil {
@@ -94,6 +96,7 @@ func TestRunTotalsSurviveASaveAndLoad(t *testing.T) {
 
 // A Record's stored times and epoch are the ones the Record had.
 func TestStoredInfoTimesAreTheRecordsOwn(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, err := store.NewFileStore(t.TempDir())
 	if err != nil {

@@ -33,6 +33,7 @@ func (s *createErrorStore) Create(ctx context.Context, id string, entries []reco
 }
 
 func TestForkTreatsStoreErrorAsFailure(t *testing.T) {
+	t.Parallel()
 	backing := memStore()
 	getErr := errors.New("store: unavailable")
 	runner, err := host.New(host.Config{
@@ -56,6 +57,7 @@ func TestForkTreatsStoreErrorAsFailure(t *testing.T) {
 }
 
 func TestForkWithExplicitIDIsExclusive(t *testing.T) {
+	t.Parallel()
 	runner, _ := newRunner(t)
 	ctx := context.Background()
 	parent, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
@@ -93,6 +95,7 @@ func TestForkWithExplicitIDIsExclusive(t *testing.T) {
 // A Fork whose ID is taken reports ErrSessionExists, as CreateSession
 // does, and leaves the Session that holds the ID as it was.
 func TestForkWithATakenIDIsErrSessionExists(t *testing.T) {
+	t.Parallel()
 	runner, _ := newRunner(t)
 	ctx := context.Background()
 	parent, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
@@ -129,6 +132,7 @@ func wantNotRunStoreFailure(t *testing.T, what string, err error) {
 // classified: a raw error of the store is store_failure, marked not run and
 // retryable, as the write of a step is store_failure.
 func TestStoreErrorsBeforeAnyRunWriteAreClassified(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	newRunner := func(t *testing.T) (*host.Runner, *faultStore, string) {
 		store := &faultStore{parts: partsOf(memStore())}
@@ -194,6 +198,7 @@ func TestStoreErrorsBeforeAnyRunWriteAreClassified(t *testing.T) {
 
 // A missing Session stays not_found: the store's own answer is not a failure.
 func TestStoreAnswersKeepTheirCode(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := &faultStore{parts: partsOf(memStore())}
 	runner := instanceRunner(t, asStore(store), "instance-a", testkit.EchoModel{}, steadyLiveness)
@@ -240,6 +245,7 @@ func (s *pausingStore) Delete(ctx context.Context, id string) error {
 // claimed the Session after the delete looked at it wins the claim, and the
 // delete is refused: the Session and its Run stay.
 func TestDeleteSessionDoesNotRemoveARunClaimedAfterTheLook(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	base := memStore()
@@ -325,6 +331,7 @@ func heldRun(t *testing.T, a *host.Runner, model *testkit.FakeModel, sessionID s
 // A Run going on another Instance is not deleted from under it: the delete is
 // refused as not_writer, as a message is, and the Session is still there.
 func TestDeleteSessionRefusesARunOnAnotherInstance(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := memStore()
 	model := testkit.NewFakeModel(testkit.Text("slow"))
@@ -358,6 +365,7 @@ func TestDeleteSessionRefusesARunOnAnotherInstance(t *testing.T) {
 // did not check) ends that Run as not_found, not as a store_failure that
 // asks the caller to retry a request that cannot succeed.
 func TestRunOfASessionDeletedUnderItIsNotAStoreFailure(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := memStore()
 	model := testkit.NewFakeModel(testkit.Text("slow"))
@@ -390,6 +398,7 @@ func TestRunOfASessionDeletedUnderItIsNotAStoreFailure(t *testing.T) {
 // busy after the wait, as a Run does; it does not wait for ever or compact
 // under the Run.
 func TestCompactOfASessionRunningElsewhereAnswersBusy(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := memStore()
 	model := testkit.NewFakeModel(testkit.Text("slow"))
@@ -415,6 +424,7 @@ func TestCompactOfASessionRunningElsewhereAnswersBusy(t *testing.T) {
 // holds; it must not carry the tool result "the instance running this tool
 // stopped", which is true only of a Record whose writer is gone.
 func TestForkMidRunDoesNotCarryAFalseStoppedToolResult(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := memStore()
 	started := make(chan struct{})

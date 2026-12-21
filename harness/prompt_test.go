@@ -19,6 +19,7 @@ import (
 // A Prompt answers 202 at admission, and its Run completes after the
 // client's request is long gone.
 func TestAPromptRunsOnAfterItsRequestEnds(t *testing.T) {
+	t.Parallel()
 	model, release := blocked(testkit.Text("done"))
 	r := newRig(t, model, nil)
 	s := r.create(t.TempDir())
@@ -32,6 +33,7 @@ func TestAPromptRunsOnAfterItsRequestEnds(t *testing.T) {
 
 // A Prompt is refused before admission with the runtime's status and code.
 func TestAPromptIsRefusedBeforeAdmission(t *testing.T) {
+	t.Parallel()
 	model, release := blocked(testkit.Text("done"))
 	r := newRig(t, model, nil)
 	defer release()
@@ -55,6 +57,7 @@ func TestAPromptIsRefusedBeforeAdmission(t *testing.T) {
 
 // With no key and no NewModel a Prompt is refused, and the rest still works.
 func TestNoKeyRefusesOnlyPrompts(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil, func(cfg *testConfig) { cfg.NewModel, cfg.Getenv = nil, testEnv{}.get })
 	s := r.create(t.TempDir())
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusBadRequest || code != contract.CodeNoKey {
@@ -72,6 +75,7 @@ func TestNoKeyRefusesOnlyPrompts(t *testing.T) {
 // The first line of the first prompt is the title until the Agent reports a
 // better one, which the list shows at once and is stored once its Run ends.
 func TestTheTitleComesFromThePromptThenFromTheAgent(t *testing.T) {
+	t.Parallel()
 	call := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Fix login"}`)}
 	// The model waits until the prompt's title is read, which the reported title would replace once the Run ends.
 	model, release := blocked(testkit.ToolCalls(call), testkit.Text("done"))
@@ -104,6 +108,7 @@ func TestTheTitleComesFromThePromptThenFromTheAgent(t *testing.T) {
 
 // Running and the Leases follow a Run held open, and the tasks.
 func TestRunningAndLeases(t *testing.T) {
+	t.Parallel()
 	model, release := blocked(testkit.Text("done"))
 	tasks := &fakeTasks{}
 	r := newRig(t, model, func(cfg *testConfig) { cfg.Tasks = tasks })
@@ -128,6 +133,7 @@ func TestRunningAndLeases(t *testing.T) {
 
 // A Message during a Run is queued; with no Run it starts one.
 func TestMessagesQueueOrStartARun(t *testing.T) {
+	t.Parallel()
 	model, release := blocked(testkit.Text("done"))
 	r := newRig(t, model, nil)
 	s := r.create(t.TempDir())
@@ -157,6 +163,7 @@ func TestMessagesQueueOrStartARun(t *testing.T) {
 
 // Pin is called with the workspace before each Run and released once after.
 func TestPinWrapsEachRun(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	var mu sync.Mutex
 	var log []string
@@ -195,6 +202,7 @@ func TestPinWrapsEachRun(t *testing.T) {
 }
 
 func TestLaunchReleasesPinsWhenRunnerRefusesBeforeAdmission(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(), nil)
 	s := r.create(t.TempDir())
 	if _, err := r.h.reserve(s.ID); err != nil {
@@ -219,6 +227,7 @@ func TestLaunchReleasesPinsWhenRunnerRefusesBeforeAdmission(t *testing.T) {
 // fail 400 before touching Runner, and a steer falls back to a managed Run
 // without double-uploading attachments.
 func TestMessageQueueMissRaceGuards(t *testing.T) {
+	t.Parallel()
 	var saves atomic.Int32
 	model := testkit.NewFakeModel(testkit.Text("managed"))
 	r := newRig(t, model, func(cfg *testConfig) {
@@ -267,6 +276,7 @@ func TestMessageQueueMissRaceGuards(t *testing.T) {
 // plan() (for example uploading attachments), startRunTracked refuses before
 // pinning the old workspace or launching onto the replacement Session.
 func TestPromptAbortsWhenSessionReplacedDuringPlan(t *testing.T) {
+	t.Parallel()
 	wsOld, wsNew := t.TempDir(), t.TempDir()
 	entered := make(chan struct{})
 	release := make(chan struct{})

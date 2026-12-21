@@ -9,6 +9,7 @@ import (
 )
 
 func TestLocalWorkspaceResolution(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	got, err := localWorkspace(dir + "/./")
 	if err != nil || got != filepath.Clean(dir) {

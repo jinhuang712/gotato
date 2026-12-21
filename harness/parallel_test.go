@@ -71,6 +71,7 @@ func (b *barrierTool) Execute(ctx context.Context, _ models.ToolUse, _ models.To
 }
 
 func TestHarnessRunsNonSequentialToolsInParallel(t *testing.T) {
+	t.Parallel()
 	par := &barrierTool{id: "par_probe", target: 3, arrived: make(chan struct{})}
 	var seqActive, seqPeak atomic.Int32
 	seqTool := &proxyTool{
@@ -123,6 +124,7 @@ func TestHarnessRunsNonSequentialToolsInParallel(t *testing.T) {
 }
 
 func TestFrozenMCPPreservesSequentialFlag(t *testing.T) {
+	t.Parallel()
 	in := []frozenMCPTool{
 		{ID: "srv.read", Effect: models.ToolEffectRead, Sequential: false},
 		{ID: "srv.write", Effect: models.ToolEffectWriteExternal, Sequential: true},

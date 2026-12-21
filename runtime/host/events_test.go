@@ -15,6 +15,7 @@ import (
 // object whose kind comes first, and the core reads it back as an UnknownEvent
 // that writes the same bytes.
 func TestInstanceEventsKeepTheirKindsAndJSON(t *testing.T) {
+	t.Parallel()
 	h := core.NewHeader("s-1", "", 0)
 	cases := []struct {
 		event core.Event

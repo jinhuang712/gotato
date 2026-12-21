@@ -52,6 +52,7 @@ var storeKinds = []string{"memory", "file"}
 // where the copy left it, and runs on the copy: nothing is loaded, and no
 // session_loaded is sent.
 func TestWarmSessionIsReusedWhenTheHeadIsUnchanged(t *testing.T) {
+	t.Parallel()
 	for _, kind := range storeKinds {
 		t.Run(kind, func(t *testing.T) {
 			st := &tallyStore{parts: partsOf(sharedStores(t, kind)())}
@@ -96,6 +97,7 @@ func TestWarmSessionIsReusedWhenTheHeadIsUnchanged(t *testing.T) {
 // session_saved counts the writes of its own Run. A warm copy writes for many
 // Runs, and each Run's save is not the sum of the ones before.
 func TestWarmRunsReportOnlyTheirOwnWrites(t *testing.T) {
+	t.Parallel()
 	runner := warmInstance(t, memStore(), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
 	instance := instanceRecorder(t, runner)
 	first := runOn(t, runner, "", "one")
@@ -125,6 +127,7 @@ func TestWarmRunsReportOnlyTheirOwnWrites(t *testing.T) {
 // A warm copy and a Session loaded for the same Run hold the same Messages, so
 // every Instance builds the same request.
 func TestWarmCopyHoldsWhatALoadWouldBuild(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := memStore()
 	model := testkit.NewFuncModel(func(_ context.Context, request models.ModelRequest) (testkit.Script, error) {
@@ -155,6 +158,7 @@ func TestWarmCopyHoldsWhatALoadWouldBuild(t *testing.T) {
 // first Instance's next Run finds the head changed, drops the copy, loads the
 // Session and runs on the new Record.
 func TestStaleWarmCopyIsReloaded(t *testing.T) {
+	t.Parallel()
 	for _, kind := range storeKinds {
 		t.Run(kind, func(t *testing.T) {
 			open := sharedStores(t, kind)
@@ -217,6 +221,7 @@ func TestStaleWarmCopyIsReloaded(t *testing.T) {
 // another Record: the Run drops it and loads the new one, whatever the new
 // Record's length.
 func TestWarmCopyOfARecreatedSessionIsDropped(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := memStore()
 	a := warmInstance(t, st, "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
@@ -297,6 +302,7 @@ func (m retainingModel) Config() models.ModelConfig {
 // compaction is the one a service's timer calls, and is recorded with the
 // reason.
 func TestIdleWarmSessionIsCompactedBeforeItLeaves(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name      string
 		model     models.Model
@@ -382,6 +388,7 @@ func TestIdleWarmSessionIsCompactedBeforeItLeaves(t *testing.T) {
 // min_tokens skips a stretch too short to be worth a model call, and nothing is
 // written for the skipped one.
 func TestIdleCompactionSkipsAShortStretch(t *testing.T) {
+	t.Parallel()
 	clock := newFakeClock()
 	store := &tallyStore{parts: partsOf(memStore())}
 	runner := warmInstance(t, asStore(store), "a", clock, warmAgent{testkit.EchoModel{}, host.WarmPolicy{IdleMinTokens: 20000}})
@@ -404,6 +411,7 @@ func TestIdleCompactionSkipsAShortStretch(t *testing.T) {
 
 // A setting turns the idle compaction off; the Session still leaves at its TTL.
 func TestIdleCompactionCanBeTurnedOff(t *testing.T) {
+	t.Parallel()
 	clock := newFakeClock()
 	store := &tallyStore{parts: partsOf(memStore())}
 	runner := warmInstance(t, asStore(store), "a", clock, warmAgent{testkit.EchoModel{}, host.WarmPolicy{NoIdleCompaction: true}})
@@ -427,6 +435,7 @@ func TestIdleCompactionCanBeTurnedOff(t *testing.T) {
 // compaction and is served first, though the policy rejects a Run on a busy
 // Session. The compaction leaves nothing half-written.
 func TestRunDuringAnIdleCompactionCancelsIt(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	clock := newFakeClock()
 	store := &tallyStore{parts: partsOf(memStore())}
@@ -479,6 +488,7 @@ func TestRunDuringAnIdleCompactionCancelsIt(t *testing.T) {
 // A compaction that cannot be written stays local: nothing of it reaches the
 // store, the copy is dropped, and the Session is usable on the next Run.
 func TestFailedIdleCompactionIsDroppedAndTheSessionStaysUsable(t *testing.T) {
+	t.Parallel()
 	clock := newFakeClock()
 	store := &tallyStore{parts: partsOf(memStore())}
 	runner := warmInstance(t, asStore(store), "a", clock, warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
@@ -510,6 +520,7 @@ func TestFailedIdleCompactionIsDroppedAndTheSessionStaysUsable(t *testing.T) {
 // Another Instance writes the Session during its idle time: the idle timer
 // finds the head changed and drops the copy without a write.
 func TestIdleCompactionDropsACopyAnotherInstanceReplaced(t *testing.T) {
+	t.Parallel()
 	clock := newFakeClock()
 	store := memStore()
 	a := warmInstance(t, store, "a", clock, warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
@@ -530,6 +541,7 @@ func TestIdleCompactionDropsACopyAnotherInstanceReplaced(t *testing.T) {
 
 // The compact endpoint works on the warm copy, and leaves it warm.
 func TestCompactUsesTheWarmCopy(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := &tallyStore{parts: partsOf(memStore())}
 	runner := warmInstance(t, asStore(store), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
@@ -551,6 +563,7 @@ func TestCompactUsesTheWarmCopy(t *testing.T) {
 // Deleting a Session drops its copy; draining and closing drop them all. An
 // idle copy holds no Claim, so nothing is released or written.
 func TestWarmCopiesAreDroppedOnDeleteDrainAndClose(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := &tallyStore{parts: partsOf(memStore())}
 	clock := newFakeClock()
@@ -587,6 +600,7 @@ func TestWarmCopiesAreDroppedOnDeleteDrainAndClose(t *testing.T) {
 }
 
 func TestIdleScheduleOfAWarmPolicy(t *testing.T) {
+	t.Parallel()
 	// The schedule is observable through the compaction time: a TTL at or
 	// below the lead does not compact right after a Run.
 	clock := newFakeClock()
@@ -635,6 +649,7 @@ func (s *cancelOnLog) Log(ctx context.Context, id string, after uint64, limit in
 }
 
 func TestCanceledRunKeepsTheWarmCopy(t *testing.T) {
+	t.Parallel()
 	store := &cancelOnLog{parts: partsOf(sharedStores(t, "memory")())}
 	runner := warmInstance(t, asStore(store), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
 	first := runOn(t, runner, "", "one")

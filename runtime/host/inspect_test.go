@@ -25,6 +25,7 @@ func (briefNote) Transform(_ context.Context, snapshot core.ContextSnapshot) ([]
 // Inspect reports is what the next Run's first Turn sends, Extensions and
 // model options included.
 func TestInspectMatchesTheNextRun(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(testkit.Text("on its way"))
 	maxTokens := models.Sampling{MaxTokens: 256}
 	runner, _ := newRunner(t, profile.AgentProfile{
@@ -73,6 +74,7 @@ func TestInspectMatchesTheNextRun(t *testing.T) {
 }
 
 func TestInspectSaysWhenCompactionIsPending(t *testing.T) {
+	t.Parallel()
 	runner, _ := newRunner(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Compact: compaction.Compactor{CompactPolicy: compaction.CompactPolicy{CeilingTokens: 20000}}})
 	ctx := context.Background()
 	first, err := runner.Run(ctx, host.RunRequest{Prompt: "hi"})

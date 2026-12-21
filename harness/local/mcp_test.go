@@ -44,6 +44,7 @@ func vault(t *testing.T) string {
 // Session keeps its frozen tool list (to preserve the prompt prefix) while a
 // brand-new Session omits it, and removed, it leaves the list.
 func TestTheClientManagesTheMCPServersOfEveryRun(t *testing.T) {
+	t.Parallel()
 	url := vault(t)
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(call(t, "call-1", "vault.word", map[string]any{})),
@@ -110,6 +111,7 @@ func resultOf(r models.ModelRequest, id models.ToolCallID) string {
 // A real model asked what only an MCP tool knows calls the tool and answers
 // with its result.
 func TestLiveAnMCPToolAnswers(t *testing.T) {
+	t.Parallel()
 	if os.Getenv(liveEnv) == "" {
 		t.Skip("set " + liveEnv + "=1 to run against the real model")
 	}

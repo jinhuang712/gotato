@@ -8,6 +8,7 @@ import (
 )
 
 func TestImagesAsLinesNamesCommittedToolImage(t *testing.T) {
+	t.Parallel()
 	const path = "reports/chart.png"
 	m := models.Message{
 		Role:       models.RoleToolResult,

@@ -57,6 +57,7 @@ func ExampleTurnStopper() {
 // The core counts no Turns or Tool calls: a Run of 101 Turns, over the old
 // defaults of 32 Turns and 128 Tool calls, settles by the model's reply.
 func TestARunEndsByTheModelsReplyWhateverItsLength(t *testing.T) {
+	t.Parallel()
 	session, err := core.NewSession(context.Background(), core.WithModel(callsUntil(150)), core.WithTools(testkit.NewFakeTool("lookup", "found")))
 	if err != nil {
 		t.Fatal(err)
@@ -71,6 +72,7 @@ func TestARunEndsByTheModelsReplyWhateverItsLength(t *testing.T) {
 // A Run with no TurnStopper settles by its ctx: a deadline on it ends the Run
 // with deadline_exceeded, and a cancel with canceled. The core sets none itself.
 func TestARunEndsByItsCtx(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		ctx  func() (context.Context, context.CancelFunc)
@@ -110,6 +112,7 @@ func TestARunEndsByItsCtx(t *testing.T) {
 // Message limit leaves room for it. Until large results are spilled (F6.7),
 // it goes into the Context as it is.
 func TestALargeToolResultNoLongerFailsTheRun(t *testing.T) {
+	t.Parallel()
 	big := strings.Repeat("x", 8<<20)
 	limits := core.DefaultLimits()
 	limits.MaxMessageBytes = 32 << 20

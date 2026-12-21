@@ -24,6 +24,7 @@ import (
 // releases the Session: a new Runner on the same store reads them and can run
 // the Session. An empty value deletes a key, and an empty map writes nothing.
 func TestSetMetadataIsStoredAndReleased(t *testing.T) {
+	t.Parallel()
 	for _, kind := range storeKinds {
 		t.Run(kind, func(t *testing.T) {
 			ctx := context.Background()
@@ -69,6 +70,7 @@ func TestSetMetadataIsStoredAndReleased(t *testing.T) {
 
 // A subscriber of the Session's stream gets each change as metadata_changed.
 func TestSetMetadataIsSentToTheSessionsStream(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	runner, _ := newRunner(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})
 	created, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
@@ -93,6 +95,7 @@ func TestSetMetadataIsSentToTheSessionsStream(t *testing.T) {
 }
 
 func TestSetMetadataDuringARun(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	model := newStagedModel(false, "done")
 	runner, st := newRunner(t, profile.AgentProfile{Name: "echo", Model: model})
@@ -181,6 +184,7 @@ func checkMetadataStream(t *testing.T, label string, events []core.Event, runID 
 }
 
 func TestSetMetadataDuringARunSurvivesCompactionAndCrash(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	requests := make(chan chan error)
 	model := testkit.NewFuncModel(func(ctx context.Context, _ models.ModelRequest) (testkit.Script, error) {
@@ -280,6 +284,7 @@ func checkMetadataReplay(t *testing.T, st store.Store, id string, want map[strin
 }
 
 func TestSetMetadataOnAnotherInstanceReturnsNotWriter(t *testing.T) {
+	t.Parallel()
 	st := memStore()
 	model := newStagedModel(false, "done")
 	const address = "http://instance-a.example:8080"
@@ -304,6 +309,7 @@ func TestSetMetadataOnAnotherInstanceReturnsNotWriter(t *testing.T) {
 }
 
 func TestSetMetadataRacingRunEnd(t *testing.T) {
+	t.Parallel()
 	for phase, install := range map[string]func(*host.Runner, func()){
 		"before detach":  (*host.Runner).SetBeforeDetach,
 		"before release": (*host.Runner).SetBeforeRelease,
@@ -349,6 +355,7 @@ func TestSetMetadataRacingRunEnd(t *testing.T) {
 }
 
 func TestSetMetadataWaitsForAnUnsavedRun(t *testing.T) {
+	t.Parallel()
 	model := newStagedModel(false, "done")
 	runner, st := newRunner(t, profile.AgentProfile{Name: "echo", Model: model})
 	id := createMetadataSession(t, runner)
@@ -391,6 +398,7 @@ func createMetadataSession(t *testing.T, runner *host.Runner) string {
 // A reserved key is refused as a Run's Update refuses it, before anything is
 // written; a missing Session and a draining Runner are refused too.
 func TestSetMetadataRefusals(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	runner, st := newRunner(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})
 	created, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
@@ -420,6 +428,7 @@ func TestSetMetadataRefusals(t *testing.T) {
 // Run holds the new value without a load. A value another Instance writes
 // makes the copy stale, and the next Run loads the Session again.
 func TestRunAfterSetMetadataSeesTheNewValue(t *testing.T) {
+	t.Parallel()
 	for _, kind := range storeKinds {
 		t.Run(kind, func(t *testing.T) {
 			ctx := context.Background()

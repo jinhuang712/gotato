@@ -50,6 +50,7 @@ func exists(path string) bool {
 // A store opened on a directory removes the crash leftovers a day old or
 // older, and keeps a young leftover (a live writer's) and every Record.
 func TestFileStoreSweepsOldLeftoversAtOpen(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
 	first, err := store.NewFileStore(dir)
@@ -108,6 +109,7 @@ func TestFileStoreSweepsOldLeftoversAtOpen(t *testing.T) {
 // A write's temporary file inside a Record's directory is swept when the
 // directory is read, if it is old; a Record's batch files are never touched.
 func TestFileStoreSweepsOldTempFilesOfARecord(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
 	st, err := store.NewFileStore(dir)
@@ -147,6 +149,7 @@ func TestFileStoreSweepsOldTempFilesOfARecord(t *testing.T) {
 }
 
 func TestFileStoreIgnoresUnlinkedTempFiles(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
 	st, err := store.NewFileStore(dir)

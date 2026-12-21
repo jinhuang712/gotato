@@ -14,6 +14,7 @@ import (
 // After a load, the Messages of the Context that stand for a closed Segment
 // must not share their Parts with the Segment, which is immutable.
 func TestLoadedContextDoesNotAliasClosedSegments(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	writer, err := store.CreateWriter(ctx, st, record.New(record.WithID("alias")), "instance-a")

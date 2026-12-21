@@ -65,6 +65,7 @@ func requestTools(r models.ModelRequest) []string {
 }
 
 func TestATaskRunOpensANewSessionWithTheBackgroundOnce(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	reg := taskRegistry(t, model)
@@ -97,6 +98,7 @@ func TestATaskRunOpensANewSessionWithTheBackgroundOnce(t *testing.T) {
 }
 
 func TestTheTaskSnapshotSurvivesASpecChangeAndARebuildOnAnotherInstance(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := memStore()
 	modelA, modelB := testkit.NewFakeModel(testkit.Text("a")), testkit.NewFakeModel(testkit.Text("b"))
@@ -151,6 +153,7 @@ func TestTheTaskSnapshotSurvivesASpecChangeAndARebuildOnAnotherInstance(t *testi
 }
 
 func TestATaskSpecNarrowsTheSession(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	tools := []models.Tool{taskTool{"read_a", models.ToolEffectRead}, taskTool{"read_b", models.ToolEffectRead}, taskTool{"change", models.ToolEffectWriteLocal}}
@@ -181,6 +184,7 @@ func TestATaskSpecNarrowsTheSession(t *testing.T) {
 }
 
 func TestARunRefusesAWideningTaskSpecAndWritesNothing(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	reg := profile.NewRegistry(nil)
@@ -225,6 +229,7 @@ func TestARunRefusesAWideningTaskSpecAndWritesNothing(t *testing.T) {
 }
 
 func TestATaskRunRefusesWhatDoesNotFit(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	reg := taskRegistry(t, testkit.NewFakeModel(testkit.Text("done")))
 	if err := reg.RegisterTaskSpecInline(profile.TaskSpec{Name: "job", Profile: "writer"}); err != nil {
@@ -263,6 +268,7 @@ func TestATaskRunRefusesWhatDoesNotFit(t *testing.T) {
 // A profile replaced between Runs reaches the next Session built, and never a
 // Run in flight: the Run keeps the profile it was built from through every Turn.
 func TestAReplacedProfileReachesTheNextRunAndNotOneInFlight(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: "probe", Arguments: []byte("{}")}),
@@ -303,6 +309,7 @@ func TestAReplacedProfileReachesTheNextRunAndNotOneInFlight(t *testing.T) {
 }
 
 func TestAStoredProfileIsReadWhenASessionIsBuilt(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	catalog, err := profile.NewCatalog(map[string]models.Model{"m": model}, nil, nil)
@@ -350,6 +357,7 @@ func (readBackProbe) Tools(context.Context) ([]models.Tool, error) {
 func (readBackProbe) PageBytes() int { return 4000 }
 
 func TestAnAgentProfileReplacesTheReadBack(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	reg := profile.NewRegistry(nil)
@@ -391,6 +399,7 @@ func (a *recordingAdmitter) Admit(_ context.Context, admission host.Admission, _
 }
 
 func TestAdmissionCarriesTheProfileAndTheTaskName(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	reg := taskRegistry(t, testkit.NewFakeModel(testkit.Text("done")))
 	if err := reg.RegisterTaskSpecInline(profile.TaskSpec{Name: "job", Profile: "writer"}); err != nil {
@@ -419,6 +428,7 @@ func TestAdmissionCarriesTheProfileAndTheTaskName(t *testing.T) {
 }
 
 func TestRunnerRequiresProfilesAndAnUnknownDefaultIsRefused(t *testing.T) {
+	t.Parallel()
 	if _, err := host.New(host.Config{Store: memStore()}); err == nil {
 		t.Fatal("a Runner without Profiles was built")
 	}

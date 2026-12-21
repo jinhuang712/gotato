@@ -18,6 +18,7 @@ import (
 // An Event is one flat JSON object whose kind names its type, and it comes back
 // as the type it was.
 func TestEventJSONIsFlatAndRoundTrips(t *testing.T) {
+	t.Parallel()
 	ended := RunEnded{
 		Time: time.Date(2026, 10, 18, 1, 2, 3, 0, time.UTC), SessionID: "s1", Number: 7, RunID: "r1", Turn: 2,
 		Status: RunStatusFailed, Cause: models.CodeModelFailure, Turns: 2, Usage: models.Usage{InputTokens: 5},
@@ -48,6 +49,7 @@ func TestEventJSONIsFlatAndRoundTrips(t *testing.T) {
 }
 
 func TestCompactionTokenRateJSON(t *testing.T) {
+	t.Parallel()
 	for _, rate := range []float64{0, 2.5} {
 		ended := CompactionEnded{Compaction: &Compaction{Recap: "none", TokenRate: rate}}
 		data, err := MarshalEvent(ended)
@@ -65,6 +67,7 @@ func TestCompactionTokenRateJSON(t *testing.T) {
 }
 
 func TestCompactionFailedRecapUsageJSON(t *testing.T) {
+	t.Parallel()
 	const legacy = `{"kind":"compaction_failed","time":"2026-10-18T00:00:00Z","why":"on_demand","cause":"canceled"}`
 	back, err := UnmarshalEvent([]byte(legacy))
 	if err != nil {
@@ -94,6 +97,7 @@ func TestCompactionFailedRecapUsageJSON(t *testing.T) {
 
 // Every kind round-trips through JSON as its own type, and names itself.
 func TestEveryKindDecodesToItsType(t *testing.T) {
+	t.Parallel()
 	for kind, decode := range eventDecoders {
 		event, err := decode([]byte(`{"time":"2026-10-18T00:00:00Z"}`))
 		if err != nil {
@@ -116,6 +120,7 @@ func TestEveryKindDecodesToItsType(t *testing.T) {
 
 // A kind this version does not know is kept, not refused.
 func TestUnknownKindIsKept(t *testing.T) {
+	t.Parallel()
 	data := []byte(`{"kind":"from_the_future","time":"2026-10-18T00:00:00Z","session_id":"s","number":3,"extra":1}`)
 	event, err := UnmarshalEvent(data)
 	if err != nil {
@@ -134,6 +139,7 @@ func TestUnknownKindIsKept(t *testing.T) {
 // A reasoning delta from the model is sent as a ReasoningDelta, and never
 // stored.
 func TestReasoningDeltaIsSentNotStored(t *testing.T) {
+	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{{
 		{Kind: models.ModelEventKindReasoningDelta, Text: "think"},
 		{Kind: models.ModelEventKindReasoningDelta, Text: " hard"},
@@ -168,6 +174,7 @@ func TestReasoningDeltaIsSentNotStored(t *testing.T) {
 // loaded_tools, a duration is a number with its fraction, and a notice's label
 // does not take the key the Event's kind has.
 func TestEventFieldsAreWrittenOneWay(t *testing.T) {
+	t.Parallel()
 	events := []struct {
 		event Event
 		want  map[string]any
@@ -238,6 +245,7 @@ const (
 // there or in eventkinds.go, so what a user can read is in one place per
 // package, and a new Event is added there on purpose.
 func TestEventsAreDeclaredInOneFile(t *testing.T) {
+	t.Parallel()
 	root := moduleRoot(t)
 	found := 0
 	for _, pkg := range extensionPackages {
@@ -349,6 +357,7 @@ func eventKinds(file *ast.File) []string {
 
 // TestCompactionEndedRecapErrorTextJSON checks both new and existing Records.
 func TestCompactionEndedRecapErrorTextJSON(t *testing.T) {
+	t.Parallel()
 	const legacy = `{"kind":"compaction_ended","time":"2026-10-18T00:00:00Z","compaction":{"recap":"none","recap_error":"model_failure"}}`
 	back, err := UnmarshalEvent([]byte(legacy))
 	if err != nil {
@@ -376,6 +385,7 @@ func TestCompactionEndedRecapErrorTextJSON(t *testing.T) {
 }
 
 func TestNewHeaderUsesUTC(t *testing.T) {
+	t.Parallel()
 	h := NewHeader("s1", "r1", 1)
 	if h.Time.Location().String() != "UTC" {
 		t.Errorf("NewHeader().Time.Location() = %q, want UTC", h.Time.Location())

@@ -32,6 +32,7 @@ func (r *rig) listedEnd(id, text string) contract.LastRun {
 // The first list that shows a Session at rest says how its Run ended, and so
 // does a Daemon started later on the same files. A fork has none of its own.
 func TestTheListSaysHowTheLastRunEnded(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	model := testkit.NewFakeModel(testkit.Text("\n  All done.\n"), testkit.Text("Again."))
 	r := newRig(t, model, func(cfg *testConfig) { cfg.DataDir = dir })
@@ -66,6 +67,7 @@ func TestTheListSaysHowTheLastRunEnded(t *testing.T) {
 // A Run that a killed Daemon left unfinished is listed as interrupted, with
 // the last text the model wrote in it, once the Session is settled.
 func TestAKilledRunIsListedAsInterrupted(t *testing.T) {
+	t.Parallel()
 	dir, id := t.TempDir(), "killed"
 	head := core.NewHeader(models.SessionID(id), "run-1", 1)
 	seed(t, dir, id,

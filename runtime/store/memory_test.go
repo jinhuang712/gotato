@@ -12,6 +12,7 @@ import (
 // A caller that changes the Metadata of a Load or List result, or of the
 // Header it passed in, must not change what the store holds.
 func TestMemoryStoreKeepsItsHeaderApart(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := NewMemoryStore()
 	h := record.Header{Epoch: "e", Info: record.Info{ID: "n", Metadata: map[string]string{"k": "first"}}}

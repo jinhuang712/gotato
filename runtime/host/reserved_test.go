@@ -55,6 +55,7 @@ func requireRefused(t *testing.T, what, key string, err error) {
 // A key under "gotato." is the Runner's. CreateSession refuses it, for every key,
 // with ErrReservedKey, and writes nothing.
 func TestAReservedKeyIsRefusedByCreateSession(t *testing.T) {
+	t.Parallel()
 	runner, store := newRunner(t)
 	ctx := context.Background()
 	for _, key := range reservedKeys {
@@ -77,6 +78,7 @@ func TestAReservedKeyIsRefusedByCreateSession(t *testing.T) {
 // which changes an existing one, refuse every reserved key too: before the Run is
 // admitted, so nothing runs and nothing is written, saved or not.
 func TestAReservedKeyIsRefusedByRunMetadataAndUpdate(t *testing.T) {
+	t.Parallel()
 	model := testkit.NewFakeModel(testkit.Text("ok"))
 	runner, store := newRunner(t, profile.AgentProfile{Name: "echo", Model: model})
 	ctx := context.Background()
@@ -116,6 +118,7 @@ func TestAReservedKeyIsRefusedByRunMetadataAndUpdate(t *testing.T) {
 // The Agent of a Session changes only by RunRequest.Agent: an Update that names
 // another one is refused, and the request's Agent is the typed way.
 func TestTheAgentChangesOnlyByTheRequestsAgent(t *testing.T) {
+	t.Parallel()
 	runner, store := newRunner(t,
 		profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}},
 		profile.AgentProfile{Name: "other", Model: testkit.EchoModel{}},
@@ -138,6 +141,7 @@ func TestTheAgentChangesOnlyByTheRequestsAgent(t *testing.T) {
 // A tool is switched only by SetToolActive, and the cache key only by Fork: the
 // keys that hold them are refused, and the typed ways write them.
 func TestAToolSwitchAndTheCacheKeyHaveOneWayEach(t *testing.T) {
+	t.Parallel()
 	runner, store := newRunner(t, profile.AgentProfile{Name: "tools", Model: testkit.EchoModel{}, Tools: []models.Tool{testkit.NewFakeTool("own", "x")}})
 	ctx := context.Background()
 	created, err := runner.CreateSession(ctx, host.CreateSessionRequest{})

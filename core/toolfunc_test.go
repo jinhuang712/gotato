@@ -30,6 +30,7 @@ type weatherOutput struct {
 }
 
 func TestFuncToolDerivesInputSchema(t *testing.T) {
+	t.Parallel()
 	tool, err := models.NewFuncTool("get_weather", "Return the weather.", func(_ context.Context, in weatherInput) (weatherOutput, error) {
 		return weatherOutput{Summary: in.City}, nil
 	})
@@ -93,6 +94,7 @@ func TestFuncToolDerivesInputSchema(t *testing.T) {
 }
 
 func TestFuncToolRejectsUnsupportedInput(t *testing.T) {
+	t.Parallel()
 	if _, err := models.NewFuncTool("bad", "", func(_ context.Context, in string) (string, error) { return in, nil }); !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("expected invalid argument for non-struct input, got %v", err)
 	}
@@ -143,6 +145,7 @@ func (m *funcToolModel) Stream(_ context.Context, _ models.ModelRequest) (models
 func (m *funcToolModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 func TestFuncToolRunsThroughTheLoop(t *testing.T) {
+	t.Parallel()
 	var seen weatherInput
 	agent, err := NewSession(
 		context.Background(),
@@ -169,6 +172,7 @@ func TestFuncToolRunsThroughTheLoop(t *testing.T) {
 }
 
 func TestFuncToolMalformedArgumentsNeverExecute(t *testing.T) {
+	t.Parallel()
 	executed := false
 	agent, err := NewSession(
 		context.Background(),
@@ -203,6 +207,7 @@ func TestFuncToolMalformedArgumentsNeverExecute(t *testing.T) {
 }
 
 func TestUnknownToolBecomesFailedToolResult(t *testing.T) {
+	t.Parallel()
 	model := &namedToolModel{tool: "get_wether"}
 	agent, err := NewSession(
 		context.Background(),
@@ -253,6 +258,7 @@ func (m *namedToolModel) Stream(_ context.Context, _ models.ModelRequest) (model
 func (m *namedToolModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 func TestFuncToolErrorBecomesFailedToolResult(t *testing.T) {
+	t.Parallel()
 	agent, err := NewSession(
 		context.Background(),
 		WithModel(&funcToolModel{arguments: `{"city":"Shenzhen"}`}),

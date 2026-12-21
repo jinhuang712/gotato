@@ -71,6 +71,7 @@ func (m *breakingModel) request(i int) models.ModelRequest {
 }
 
 func TestCutOffReplyIsCommittedWhenTheStreamBreaks(t *testing.T) {
+	t.Parallel()
 	streamed := []models.ModelEvent{
 		{Kind: models.ModelEventKindTextDelta, Text: "hel"},
 		{Kind: models.ModelEventKindReasoningDelta, Text: "thinking"},
@@ -146,6 +147,7 @@ func TestCutOffReplyIsCommittedWhenTheStreamBreaks(t *testing.T) {
 }
 
 func TestStreamThatBreaksBeforeAnyTextCommitsNothing(t *testing.T) {
+	t.Parallel()
 	stream := &breakingStream{events: []models.ModelEvent{{Kind: models.ModelEventKindReasoningDelta, Text: "thinking"}}, err: errors.New("connection reset")}
 	transcript := &recordingTranscript{}
 	session, err := NewSession(context.Background(), WithModel(&breakingModel{first: stream}), WithTranscript(transcript))
@@ -162,6 +164,7 @@ func TestStreamThatBreaksBeforeAnyTextCommitsNothing(t *testing.T) {
 }
 
 func TestACutOffReplyIsSentWithTheNoticeOfItsCut(t *testing.T) {
+	t.Parallel()
 	model := &breakingModel{first: &breakingStream{events: []models.ModelEvent{{Kind: models.ModelEventKindTextDelta, Text: "half an answ"}}, err: errors.New("connection reset")}}
 	transcript := &recordingTranscript{}
 	session, err := NewSession(context.Background(), WithModel(model), WithTranscript(transcript))
@@ -204,6 +207,7 @@ func TestACutOffReplyIsSentWithTheNoticeOfItsCut(t *testing.T) {
 }
 
 func TestACutThatNobodyAskedForNamesNoCause(t *testing.T) {
+	t.Parallel()
 	stream := &breakingStream{events: []models.ModelEvent{{Kind: models.ModelEventKindTextDelta, Text: "half"}}, reached: make(chan struct{})}
 	reached := stream.reached
 	transcript := &recordingTranscript{}
@@ -228,6 +232,7 @@ func TestACutThatNobodyAskedForNamesNoCause(t *testing.T) {
 }
 
 func TestACutOffReplyOfWhiteSpaceAloneIsNotSent(t *testing.T) {
+	t.Parallel()
 	model := &breakingModel{first: &breakingStream{events: []models.ModelEvent{{Kind: models.ModelEventKindTextDelta, Text: "\n\n"}}, err: errors.New("connection reset")}}
 	transcript := &recordingTranscript{}
 	session, err := NewSession(context.Background(), WithModel(model), WithTranscript(transcript))
@@ -250,6 +255,7 @@ func TestACutOffReplyOfWhiteSpaceAloneIsNotSent(t *testing.T) {
 }
 
 func TestContinueAfterACutOffReplyGoesOnFromIt(t *testing.T) {
+	t.Parallel()
 	model := &breakingModel{first: &breakingStream{events: []models.ModelEvent{{Kind: models.ModelEventKindTextDelta, Text: "half"}}, err: errors.New("connection reset")}}
 	transcript := &recordingTranscript{}
 	session, err := NewSession(context.Background(), WithModel(model), WithTranscript(transcript))
@@ -278,6 +284,7 @@ func TestContinueAfterACutOffReplyGoesOnFromIt(t *testing.T) {
 }
 
 func TestContinueAfterACutOffReplyWithNoNoticeAsksAgain(t *testing.T) {
+	t.Parallel()
 	cut := models.Message{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "half"}}, StopReason: models.StopReasonCutOff}
 	if err := validateContinuable([]models.Message{models.UserMessage("question"), cut}); err != nil {
 		t.Fatalf("a Transcript that ends in a Cut-off reply nobody told is continued from the question: %v", err)
@@ -285,6 +292,7 @@ func TestContinueAfterACutOffReplyWithNoNoticeAsksAgain(t *testing.T) {
 }
 
 func TestForModelSendsACutOffReplyOnlyWithItsNotice(t *testing.T) {
+	t.Parallel()
 	cut := models.Message{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "half"}}, StopReason: models.StopReasonCutOff}
 	// A reply whose stream was sent again has no notice: the reply after it
 	// is the answer, and the model is not sent the same words twice.
@@ -308,6 +316,7 @@ func TestForModelSendsACutOffReplyOnlyWithItsNotice(t *testing.T) {
 }
 
 func TestReplyModelIsRecordedAndNeverSent(t *testing.T) {
+	t.Parallel()
 	model := &testModel{scripts: [][]models.ModelEvent{
 		{{Kind: models.ModelEventKindTextDelta, Text: "first"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn, Model: "fallback-model"}},
 		{{Kind: models.ModelEventKindTextDelta, Text: "second"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}},

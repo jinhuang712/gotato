@@ -61,6 +61,7 @@ func pagesOf(t *testing.T, out string) (total, pageBytes int) {
 // read_result and read_segment all use it. Before, the spill used a fixed
 // 32 KiB while a read tool could page by another size.
 func TestOnePageSizeOwnsTheSpillThePreviewAndBothReadTools(t *testing.T) {
+	t.Parallel()
 	const page = 2048
 	if readBackOf(nil, nil, page).PageBytes() != page {
 		t.Fatalf("PageBytes = %d, want %d", readBackOf(nil, nil, page).PageBytes(), page)
@@ -129,6 +130,7 @@ func TestOnePageSizeOwnsTheSpillThePreviewAndBothReadTools(t *testing.T) {
 // With a page above the default, a result between the two is not spilled: the
 // default page no longer decides.
 func TestAPageAboveTheDefaultSpillsLater(t *testing.T) {
+	t.Parallel()
 	f := newSpillFixture(t, "wide")
 	size := compaction.DefaultPageBytes + 4096
 	f.callPaged("c1", bigBody(size), 4*compaction.DefaultPageBytes)
@@ -140,6 +142,7 @@ func TestAPageAboveTheDefaultSpillsLater(t *testing.T) {
 // A page below 256 bytes is 256, and none is the default; the ReadBack says
 // which, since it owns the value.
 func TestReadBackPageBytes(t *testing.T) {
+	t.Parallel()
 	for page, want := range map[int]int{0: compaction.DefaultPageBytes, -5: compaction.DefaultPageBytes, 1: 256, 255: 256, 256: 256, 5000: 5000} {
 		if got := (compaction.ReadBack{PageSize: page}).PageBytes(); got != want {
 			t.Errorf("PageSize %d: PageBytes = %d, want %d", page, got, want)

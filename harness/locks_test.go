@@ -7,6 +7,7 @@ import (
 )
 
 func TestKeyedLockerSerializesSameKeyAndAllowsDistinctKeys(t *testing.T) {
+	t.Parallel()
 	var locks keyedLocker
 	unlockA := locks.lock("a")
 	bDone := make(chan struct{})
@@ -40,6 +41,7 @@ func TestKeyedLockerSerializesSameKeyAndAllowsDistinctKeys(t *testing.T) {
 }
 
 func TestCoalescerMergesBurstTriggers(t *testing.T) {
+	t.Parallel()
 	var c coalescer
 	var wg sync.WaitGroup
 	started := make(chan struct{})

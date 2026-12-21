@@ -112,6 +112,7 @@ func readResult(t *testing.T, tool models.Tool, arguments string) (string, error
 }
 
 func TestReadResultReadsCurrentAndLegacyContent(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		parts  string
@@ -152,6 +153,7 @@ func TestReadResultReadsCurrentAndLegacyContent(t *testing.T) {
 // load reads no body, read_result pages through all of it, and two instances
 // build the same request from the same Record.
 func TestALargeToolResultIsSpilledAndReadInPages(t *testing.T) {
+	t.Parallel()
 	f := newSpillFixture(t, "big")
 	body := bigBody(1 << 20)
 	requests := f.call("c1", body)
@@ -248,6 +250,7 @@ func TestALargeToolResultIsSpilledAndReadInPages(t *testing.T) {
 // The line is one page of text: a result of one page is committed whole, one
 // byte more is spilled.
 func TestAResultJustUnderThePageIsNotSpilled(t *testing.T) {
+	t.Parallel()
 	f := newSpillFixture(t, "edge")
 	f.call("c1", strings.Repeat("a", compaction.DefaultPageBytes))
 	f.call("c2", strings.Repeat("b", compaction.DefaultPageBytes+1))
@@ -262,6 +265,7 @@ func TestAResultJustUnderThePageIsNotSpilled(t *testing.T) {
 
 // A preview is cut on a rune boundary.
 func TestAPreviewIsCutOnARune(t *testing.T) {
+	t.Parallel()
 	f := newSpillFixture(t, "runes")
 	f.call("c1", strings.Repeat("é", compaction.DefaultPageBytes))
 	preview := models.TextOf(resultOf(t, f.writer.Record(), "c1"))
@@ -274,6 +278,7 @@ func TestAPreviewIsCutOnARune(t *testing.T) {
 // A result of several MiB, past what one Message may hold, no longer fails the
 // Run: it is spilled.
 func TestAMultiMegabyteResultNoLongerFailsTheRun(t *testing.T) {
+	t.Parallel()
 	f := newSpillFixture(t, "huge")
 	f.call("c1", bigBody(6<<20))
 	if r := resultOf(t, f.writer.Record(), "c1").ToolResult; r.Spilled == nil || r.Spilled.Bytes != 6<<20 {
@@ -297,6 +302,7 @@ func (imageTool) Execute(context.Context, models.ToolUse, models.ToolProgressFun
 
 // Only the text is spilled; an image stays in the Message where it was.
 func TestSpillKeepsThePartsThatAreNotText(t *testing.T) {
+	t.Parallel()
 	f := newSpillFixture(t, "image")
 	model := testkit.NewFakeModel(testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: "demo.read", Arguments: []byte(`{}`)}), testkit.Text("done"))
 	agent, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTranscript(f.writer), core.WithTools(imageTool{}),
@@ -317,6 +323,7 @@ func TestSpillKeepsThePartsThatAreNotText(t *testing.T) {
 // A ref that names no spilled result of the Session, also one of another
 // Session, fails as a Tool Result: the Run goes on.
 func TestARefOfNoResultOfThisSessionFailsAsAToolResult(t *testing.T) {
+	t.Parallel()
 	other := newSpillFixture(t, "other")
 	other.call("x1", bigBody(100<<10))
 	f := newSpillFixture(t, "mine")
@@ -350,6 +357,7 @@ func TestARefOfNoResultOfThisSessionFailsAsAToolResult(t *testing.T) {
 // read_result is a sibling of read_segment: it declares read, and offers both
 // the ref and the page.
 func TestReadResultDeclaresReadAndItsInput(t *testing.T) {
+	t.Parallel()
 	tool := resultToolOf(record.New(), store.NewMemoryStore(), 0)
 	spec := tool.Spec()
 	if spec.ID != "read_result" || spec.Effect != models.ToolEffectRead || !strings.Contains(string(spec.InputSchema), `"ref"`) || !strings.Contains(string(spec.InputSchema), `"page"`) {
@@ -361,6 +369,7 @@ func TestReadResultDeclaresReadAndItsInput(t *testing.T) {
 // each page, lead through the whole body: a fact between the preview and the
 // end of the first page is read on the way.
 func TestFollowingThePreviewReadsEveryByte(t *testing.T) {
+	t.Parallel()
 	f := newSpillFixture(t, "chain")
 	body := strings.Repeat("x", 10000) + "\nFIRST-PAGE-FACT\n" + strings.Repeat("y", 70000)
 	requests := f.call("c1", body)
@@ -392,6 +401,7 @@ func TestFollowingThePreviewReadsEveryByte(t *testing.T) {
 // ref names the call ID alone, so it means the latest result of that ID: the
 // log search finds the newest Entry, and the refs listed hold each ID once.
 func TestARepeatedCallIDMeansTheLatestSpilledResult(t *testing.T) {
+	t.Parallel()
 	f := newSpillFixture(t, "repeat")
 	first := strings.Repeat("first body\n", compaction.DefaultPageBytes/8)
 	second := strings.Repeat("second body\n", compaction.DefaultPageBytes/8)

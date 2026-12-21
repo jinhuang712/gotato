@@ -53,6 +53,7 @@ func spilledHolder() models.Message {
 // and another Record takes its ID, the fork gets "pruned", not that Record's
 // Entry at the same position.
 func TestForkSpilledBodyOfARecreatedParentIsPruned(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	message := spilledHolder()
@@ -88,6 +89,7 @@ func TestForkSpilledBodyOfARecreatedParentIsPruned(t *testing.T) {
 // A fork of a fork keeps the epoch of the Record that holds the body, not its
 // parent's.
 func TestForkOfForkSpilledBodyKeepsTheSourceEpoch(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := store.NewMemoryStore()
 	message := spilledHolder()

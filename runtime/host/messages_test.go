@@ -54,6 +54,7 @@ func messageKinds(t *testing.T, runner *host.Runner, id string) []string {
 }
 
 func TestSteerReachesTheRunAtItsNextTurn(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	model := newStagedModel(false, "first", "second")
 	runner := messageRunner(t, memStore(), "instance-a", "", model)
@@ -84,6 +85,7 @@ func TestSteerReachesTheRunAtItsNextTurn(t *testing.T) {
 
 // A queued message taken back reaches no model call, and its text comes back.
 func TestAQueuedMessageIsWithdrawn(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	model := newStagedModel(false, "first")
 	runner := messageRunner(t, memStore(), "instance-a", "", model)
@@ -114,6 +116,7 @@ func TestAQueuedMessageIsWithdrawn(t *testing.T) {
 }
 
 func TestFollowUpKeepsTheRunGoingWhereItWouldSettle(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	model := newStagedModel(false, "first", "second")
 	runner := messageRunner(t, memStore(), "instance-a", "", model)
@@ -140,6 +143,7 @@ func TestFollowUpKeepsTheRunGoingWhereItWouldSettle(t *testing.T) {
 }
 
 func TestInterruptCutsTheModelCallAndStartsTheNextTurn(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	model := newStagedModel(true, "", "B done")
 	runner := messageRunner(t, memStore(), "instance-a", "", model)
@@ -171,6 +175,7 @@ func TestInterruptCutsTheModelCallAndStartsTheNextTurn(t *testing.T) {
 }
 
 func TestStopCancelsTheRunAndKeepsWhatItCommitted(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	model := newStagedModel(true)
 	runner := messageRunner(t, memStore(), "instance-a", "", model)
@@ -202,6 +207,7 @@ func TestStopCancelsTheRunAndKeepsWhatItCommitted(t *testing.T) {
 }
 
 func TestAMessageAfterTheRunStartsANewRun(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	model := newStagedModel(false, "first", "second")
 	close(model.release[0])
@@ -223,6 +229,7 @@ func TestAMessageAfterTheRunStartsANewRun(t *testing.T) {
 }
 
 func TestSendRefusesWhatItCannotUse(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	runner := messageRunner(t, memStore(), "instance-a", "", testkit.EchoModel{})
 	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
@@ -242,6 +249,7 @@ func TestSendRefusesWhatItCannotUse(t *testing.T) {
 }
 
 func TestAMessageForARunOnAnotherInstanceIsNotWriter(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := memStore()
 	model := newStagedModel(false, "first", "taken over")
@@ -293,6 +301,7 @@ func TestAMessageForARunOnAnotherInstanceIsNotWriter(t *testing.T) {
 }
 
 func TestNotWriterWithoutAnAdvertisedAddress(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := memStore()
 	model := newStagedModel(false, "first")
@@ -324,6 +333,7 @@ func TestNotWriterWithoutAnAdvertisedAddress(t *testing.T) {
 }
 
 func TestMessageEventsReachTheInstanceStream(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	model := newStagedModel(false, "first", "second")
 	runner := messageRunner(t, memStore(), "instance-a", "", model)
@@ -356,6 +366,7 @@ func TestMessageEventsReachTheInstanceStream(t *testing.T) {
 // A message that a Run's live Session accepted is never lost without a word:
 // each ends as committed or dropped, also when it arrives as the Run ends.
 func TestEveryQueuedMessageIsCommittedOrDropped(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	runner := messageRunner(t, memStore(), "instance-a", "", testkit.EchoModel{})
 	for i := range 30 {
@@ -405,6 +416,7 @@ func TestEveryQueuedMessageIsCommittedOrDropped(t *testing.T) {
 // A message that started a Run which was refused before it ran (the Instance
 // is draining) carries no Run in its result.
 func TestSendRefusedBeforeItRanHasNoRun(t *testing.T) {
+	t.Parallel()
 	runner, err := host.New(host.Config{
 		Store:    memStore(),
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
@@ -453,6 +465,7 @@ func runIDOf(t *testing.T, runner *host.Runner, sessionID string) models.RunID {
 // answer was lost, with the ID of the Run it meant, finds that Run over and
 // leaves the Run that follows alone.
 func TestAbortSessionNamesARun(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := memStore()
 	model := testkit.NewFakeModel(testkit.Text("first"), testkit.Text("second"))
@@ -513,6 +526,7 @@ func TestAbortSessionNamesARun(t *testing.T) {
 // A request ID is recorded in run_started and in the Run's record, and
 // echoed in the response, for a Run and for a message that starts one.
 func TestRequestIDIsRecordedAndEchoed(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	a := instanceRunner(t, memStore(), "instance-a", testkit.EchoModel{}, steadyLiveness)
 	response, err := a.Run(ctx, host.RunRequest{Prompt: "hi", RequestID: "req-1"})
@@ -554,6 +568,7 @@ func TestRequestIDIsRecordedAndEchoed(t *testing.T) {
 
 // A Session ID that is taken has a code of its own.
 func TestSessionExistsHasItsOwnCode(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	a := instanceRunner(t, memStore(), "instance-a", testkit.EchoModel{}, steadyLiveness)
 	if _, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo", ID: "taken"}); err != nil {
@@ -577,6 +592,7 @@ func TestSessionExistsHasItsOwnCode(t *testing.T) {
 // writer_gone, so the Record never keeps an accepted message that nothing
 // resolves.
 func TestQueuedMessageOfADeadWriterIsDroppedOnTakeover(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store := memStore()
 	block := make(chan struct{})
@@ -644,6 +660,7 @@ func TestQueuedMessageOfADeadWriterIsDroppedOnTakeover(t *testing.T) {
 }
 
 func TestSendQueueOnlyRefusesIdleWithoutStartingARun(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	model := newStagedModel(false, "first", "second")
 	runner := messageRunner(t, memStore(), "instance-a", "", model)

@@ -31,6 +31,7 @@ func (r *rig) softCeilingsOf(query string) (contract.SoftCeilings, map[string]co
 // A Client reads the size in force of each model offered, states one, and
 // takes it back; the rest of the models file stays as the person wrote it.
 func TestAClientStatesAndTakesBackASoftCeiling(t *testing.T) {
+	t.Parallel()
 	const opus, haiku = "anthropic/claude-opus-5-5", "anthropic/claude-haiku-5-5"
 	dir := t.TempDir()
 	writeFile(t, dir, contract.ModelsFile, `{"default": {"model": "anthropic/claude-haiku-5-5"}, "soft_ceiling_tokens": {"gw/other": 7}}`)
@@ -68,6 +69,7 @@ func TestAClientStatesAndTakesBackASoftCeiling(t *testing.T) {
 // A suggestion is worked out from the stored Sessions, each read again only
 // once it changed; a short one is not read at all.
 func TestTheStoredSessionsSayWhatACompactionCosts(t *testing.T) {
+	t.Parallel()
 	usage := models.Usage{InputTokens: softceiling.LeastTokens, OutputTokens: 10, TotalTokens: softceiling.LeastTokens + 10}
 	large := append(testkit.Script{{Kind: models.ModelEventKindUsage, Usage: usage}}, testkit.Text("done")...)
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("short"), large), nil)
@@ -88,6 +90,7 @@ func TestTheStoredSessionsSayWhatACompactionCosts(t *testing.T) {
 }
 
 func TestEnsureProfileUsesLowestEffortForSegmentMerges(t *testing.T) {
+	t.Parallel()
 	const opus = "anthropic/claude-opus-5-5"
 	dir := t.TempDir()
 	var built []string

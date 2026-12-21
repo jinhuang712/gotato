@@ -28,6 +28,7 @@ func failedOf(t *testing.T, events []core.Event) core.CompactionFailed {
 // a log tells why without a second run; one canceled says nothing more than
 // its code.
 func TestAFailedCompactionSaysWhatTheProviderAnswered(t *testing.T) {
+	t.Parallel()
 	refused := models.ErrorOf(models.CodeModelFailure, "HTTP 400: Request is missing x-opencode-session")
 	model := testkit.NewFuncModel(func(context.Context, models.ModelRequest) (testkit.Script, error) { return nil, refused })
 	f := segmentsFixture(t, 4, numberedRecap{})
@@ -53,6 +54,7 @@ func TestAFailedCompactionSaysWhatTheProviderAnswered(t *testing.T) {
 
 // TestAClosedSegmentRecordsTheRecapFailure checks public failure text in the result and Record.
 func TestAClosedSegmentRecordsTheRecapFailure(t *testing.T) {
+	t.Parallel()
 	refused := models.ErrorOf(models.CodeModelFailure, "HTTP 400: Request is missing x-opencode-session")
 	for _, tc := range []struct {
 		name    string

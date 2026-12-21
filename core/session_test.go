@@ -11,6 +11,7 @@ import (
 )
 
 func TestSessionPromptEventsAndClose(t *testing.T) {
+	t.Parallel()
 	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindTextDelta, Text: "hello"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
@@ -106,6 +107,7 @@ func TestSessionPromptEventsAndClose(t *testing.T) {
 }
 
 func TestSessionAbort(t *testing.T) {
+	t.Parallel()
 	started := make(chan struct{}, 1)
 	block := make(chan struct{})
 	model := &testModel{started: started, block: block, scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
@@ -151,6 +153,7 @@ func TestSessionAbort(t *testing.T) {
 }
 
 func TestSessionSingleFlight(t *testing.T) {
+	t.Parallel()
 	started := make(chan struct{}, 1)
 	release := make(chan struct{})
 	model := &testModel{started: started, block: release, scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
@@ -176,6 +179,7 @@ func TestSessionSingleFlight(t *testing.T) {
 }
 
 func TestSessionCloseWhileBusyIsBounded(t *testing.T) {
+	t.Parallel()
 	release := make(chan struct{})
 	model := &testModel{block: release, scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	agent, err := NewSession(context.Background(), WithModel(model))
@@ -219,6 +223,7 @@ func TestSessionCloseWhileBusyIsBounded(t *testing.T) {
 // A Tool Call's Signature is the adapter's: the Session stores it with the
 // call and sends it back on the next Turn unchanged.
 func TestToolCallSignatureIsStoredAndReplayed(t *testing.T) {
+	t.Parallel()
 	model := &testModel{scripts: [][]models.ModelEvent{
 		{{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: "call-1", ToolID: "demo.echo", Arguments: []byte(`{"value":"x"}`), Signature: []byte("item-1")}}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls}},
 		{{Kind: models.ModelEventKindTextDelta, Text: "final"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}},
@@ -246,6 +251,7 @@ func TestToolCallSignatureIsStoredAndReplayed(t *testing.T) {
 }
 
 func TestSessionToolLoop(t *testing.T) {
+	t.Parallel()
 	tool := &scriptedTool{}
 	agent, err := NewSession(context.Background(), WithModel(&toolModel{}), WithTools(tool))
 	if err != nil {
@@ -270,6 +276,7 @@ func TestSessionToolLoop(t *testing.T) {
 }
 
 func TestPromptRejectsBlankParts(t *testing.T) {
+	t.Parallel()
 	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
@@ -291,6 +298,7 @@ func TestPromptRejectsBlankParts(t *testing.T) {
 // that is not a Journal numbers its Events after the Feed's last number, so the
 // Events are Events of the stream, not numbers that repeat it.
 func TestSharedFeedOverAPlainTranscriptContinuesItsNumbers(t *testing.T) {
+	t.Parallel()
 	feed := newFeed(nil)
 	for n := uint64(1); n <= 5; n++ {
 		feed.publish(storedEvent(n))
@@ -316,6 +324,7 @@ func TestSharedFeedOverAPlainTranscriptContinuesItsNumbers(t *testing.T) {
 // A refused Continue gives the admission token back before it answers, so the
 // caller that gets the error can start its next operation at once.
 func TestRefusedContinueFreesAdmissionBeforeItAnswers(t *testing.T) {
+	t.Parallel()
 	s, err := NewSession(context.Background(), WithModel(&recordingModel{}))
 	if err != nil {
 		t.Fatal(err)

@@ -28,6 +28,7 @@ func readWriteProblems(imported []string) []string {
 
 // No non-test file of core imports a package that reads or writes.
 func TestCoreDoesNoReadsOrWrites(t *testing.T) {
+	t.Parallel()
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
 		t.Fatal("no caller")
@@ -39,6 +40,7 @@ func TestCoreDoesNoReadsOrWrites(t *testing.T) {
 
 // TestReadWriteProblems tests the check itself.
 func TestReadWriteProblems(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		imported []string
 		want     int

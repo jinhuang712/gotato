@@ -11,6 +11,7 @@ import (
 // A Recap under way ends another compaction only when its writer was shown all
 // that one closes, and the Session still holds what the writer was shown.
 func TestWhatARecapUnderWayServes(t *testing.T) {
+	t.Parallel()
 	call := recapAbout{segment: 2, shown: []models.MessageID{"a", "b", "c"}, closed: "b"}
 	merge := recapAbout{merged: []int{1, 2}, at: 40}
 	for _, tc := range []struct {
@@ -35,6 +36,7 @@ func TestWhatARecapUnderWayServes(t *testing.T) {
 
 // A compaction canceled before it asks for its Recap starts no call.
 func TestACanceledCompactionAsksForNoRecap(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	var calls recaps

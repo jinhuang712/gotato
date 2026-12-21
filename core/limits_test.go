@@ -12,6 +12,7 @@ import (
 // means to change: a Session still admits a Message, and a Tool's progress
 // still reaches the Run.
 func TestZeroLimitFieldsKeepTheirDefaults(t *testing.T) {
+	t.Parallel()
 	call := models.ToolCall{ID: "c1", ToolID: "progress", Arguments: []byte(`{}`)}
 	model := &testModel{scripts: [][]models.ModelEvent{
 		{{Kind: models.ModelEventKindToolCall, ToolCall: &call}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls}},
@@ -46,6 +47,7 @@ func TestZeroLimitFieldsKeepTheirDefaults(t *testing.T) {
 // A Context that starts with rendered Segments counts them toward MaxMessages,
 // as a load reads them, so the default leaves room for a long Session.
 func TestDefaultMaxMessagesLeavesRoomForSegments(t *testing.T) {
+	t.Parallel()
 	history := &memoryTranscript{}
 	for range 1500 {
 		history.messages = append(history.messages, models.UserMessage("earlier"))
@@ -62,6 +64,7 @@ func TestDefaultMaxMessagesLeavesRoomForSegments(t *testing.T) {
 }
 
 func TestTranscriptByteLimitTrackedIncrementally(t *testing.T) {
+	t.Parallel()
 	limits := DefaultLimits()
 	limits.MaxTranscriptBytes = 400
 	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindTextDelta, Text: strings.Repeat("x", 100)}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}

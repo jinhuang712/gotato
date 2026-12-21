@@ -83,6 +83,7 @@ func cancelOnceStarted(t *testing.T, agent *Session, started <-chan struct{}, ca
 // call ended, and the next request holds both; the Status, the Code and the
 // SafeError are Core's, and a Tool that returns no content leaves no content.
 func TestACallThatEndedKeepsWhatItsToolReturned(t *testing.T) {
+	t.Parallel()
 	const deadlineText = "deadline_exceeded: the tool did not finish within ToolCallDeadline (300ms); its outcome is unknown"
 	ends := []struct {
 		name     string
@@ -136,6 +137,7 @@ func TestACallThatEndedKeepsWhatItsToolReturned(t *testing.T) {
 // A large output kept of a canceled call is spilled, and the part that stays
 // in the Context starts with the notice.
 func TestTheOutputOfACanceledCallIsSpilled(t *testing.T) {
+	t.Parallel()
 	tool := endingTool{started: make(chan struct{}, 1), text: strings.Repeat("x", testPage*2)}
 	model := &recordingModel{scripts: [][]models.ModelEvent{callTool("c1", "slow")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTools(tool), WithTranscript(&spillCtxJournal{}), WithReadBack(testReadBack{testPage}))
@@ -158,6 +160,7 @@ func TestTheOutputOfACanceledCallIsSpilled(t *testing.T) {
 // Parallel Tools that ignore their ctx hold a canceled Run for one grace, not
 // for one each, and their calls end in source order.
 func TestToolsThatIgnoreACancelCostOneGrace(t *testing.T) {
+	t.Parallel()
 	const calls = 6
 	tool := ignoringTool{started: make(chan struct{}, calls), release: make(chan struct{})}
 	defer close(tool.release)
@@ -199,6 +202,7 @@ func TestToolsThatIgnoreACancelCostOneGrace(t *testing.T) {
 // A call that the end of its Run cut says why in a sentence, and the call
 // behind it, which never started, says that it was not run.
 func TestACallThatTheRunsEndCutSaysWhy(t *testing.T) {
+	t.Parallel()
 	const notRun = "This tool call was not run: the Run ended before it started."
 	cases := []struct {
 		name string
