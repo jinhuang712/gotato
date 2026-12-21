@@ -71,6 +71,7 @@ func recordingServer(t *testing.T) (*httptest.Server, func() []seenRequest) {
 }
 
 func TestEachToolCallCarriesTheTokenOfItsOwnCaller(t *testing.T) {
+	t.Parallel()
 	httpServer, requests := recordingServer(t)
 	client := &http.Client{Transport: userTransport{}}
 	set := newSet(t, gmcp.StreamableHTTP(httpServer.URL, gmcp.WithHTTPClient(client)))
@@ -133,6 +134,7 @@ func TestEachToolCallCarriesTheTokenOfItsOwnCaller(t *testing.T) {
 // Through Sessions: the Run's context reaches the tool, so each Run's call
 // carries the token of the user who started that Run, on one shared connection.
 func TestARunsToolCallCarriesTheTokenOfItsUser(t *testing.T) {
+	t.Parallel()
 	httpServer, requests := recordingServer(t)
 	client := &http.Client{Transport: userTransport{}}
 	set := newSet(t, gmcp.StreamableHTTP(httpServer.URL, gmcp.WithHTTPClient(client)))

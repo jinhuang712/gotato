@@ -157,6 +157,7 @@ func TestRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 	t.Parallel()
 	for _, recap := range []bool{false, true} {
 		t.Run(fmt.Sprintf("recap=%t", recap), func(t *testing.T) {
+			t.Parallel()
 			task := reftasks.LongSession(reftasks.LongSessionConfig{Turns: compactingTurns, PerRun: 10, ResultBytes: 4096, Window: 32_000, Recap: recap})
 			st := memStore()
 			id, sent := playLongAcross(t, st, task, nil)
@@ -243,8 +244,10 @@ func TestRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 // by a new Runner after a reload; the three requests are the same bytes, whether
 // the Record's last Checkpoint is a compaction, a merge, or neither.
 func TestSameRecordSameRequestAcrossCompactions(t *testing.T) {
+	t.Parallel()
 	for _, recap := range []bool{false, true} {
 		t.Run(fmt.Sprintf("recap=%t", recap), func(t *testing.T) {
+			t.Parallel()
 			task := reftasks.LongSession(reftasks.LongSessionConfig{Turns: compactingTurns, PerRun: 10, ResultBytes: 4096, Window: 32_000, Recap: recap})
 			st := memStore()
 			model := windowedLogging{inner: task.Model, window: task.Window, log: &requestLog{}}
@@ -262,6 +265,7 @@ func TestSameRecordSameRequestAcrossCompactions(t *testing.T) {
 				}
 				for name, view := range views {
 					report, err := view.Inspect(ctx, id, host.InspectConfig{})
+					_ = view.Close(ctx)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -555,6 +559,7 @@ func TestWireRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 	t.Parallel()
 	for _, recap := range []bool{false, true} {
 		t.Run(fmt.Sprintf("recap=%t", recap), func(t *testing.T) {
+			t.Parallel()
 			task := reftasks.LongSession(reftasks.LongSessionConfig{Turns: compactingTurns, PerRun: 10, ResultBytes: 4096, Window: 32_000, Recap: recap})
 			store := memStore()
 			id, sent := playLongAcross(t, store, task, nil)
@@ -582,6 +587,7 @@ func TestWireRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 			}
 			for _, kind := range wireKinds {
 				t.Run(string(kind.api), func(t *testing.T) {
+					t.Parallel()
 					enc := newWireEncoder(t, kind)
 					wires := make([]wireRequest, len(requests))
 					for i, request := range requests {

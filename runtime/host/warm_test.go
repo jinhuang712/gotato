@@ -35,8 +35,9 @@ func warmInstance(t *testing.T, st store.Store, name string, clock host.Clock, a
 	}
 	runner, err := host.New(host.WithClock(host.Config{
 		Store: st, Instance: name,
-		Bounds:   host.Bounds{Queue: host.QueuePolicyWait},
-		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model}), DefaultAgent: "echo", Warm: warm,
+		Heartbeat: host.Heartbeat{TTL: 24 * time.Hour},
+		Bounds:    host.Bounds{Queue: host.QueuePolicyWait},
+		Profiles:  registry(t, profile.AgentProfile{Name: "echo", Model: model}), DefaultAgent: "echo", Warm: warm,
 	}, clock))
 	if err != nil {
 		t.Fatal(err)
@@ -243,8 +244,10 @@ func TestWarmCopyOfARecreatedSessionIsDropped(t *testing.T) {
 // The TTL is per Agent, starts when a Run ends, and starts again with the next
 // one. The Session then leaves memory and the next Run loads it.
 func TestWarmSessionLeavesMemoryAtItsTTL(t *testing.T) {
+	t.Parallel()
 	for _, kind := range storeKinds {
 		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
 			clock := newFakeClock()
 			store := &tallyStore{parts: partsOf(sharedStores(t, kind)())}
 			runner := warmInstance(t, asStore(store), "a", clock, warmAgent{testkit.EchoModel{}, host.WarmPolicy{NoIdleCompaction: true}})
@@ -313,6 +316,7 @@ func TestIdleWarmSessionIsCompactedBeforeItLeaves(t *testing.T) {
 	for _, kind := range storeKinds {
 		for _, c := range cases {
 			t.Run(kind+"/"+c.name, func(t *testing.T) {
+				t.Parallel()
 				clock := newFakeClock()
 				store := &tallyStore{parts: partsOf(sharedStores(t, kind)())}
 				runner := warmInstance(t, asStore(store), "a", clock, warmAgent{c.model, c.warm})

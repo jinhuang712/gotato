@@ -14,6 +14,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
 )
 
 // A Session idle for an hour leaves memory with every goroutine it had, and
@@ -25,8 +26,9 @@ func TestAnIdleSessionLeavesMemoryAndComesBackWhole(t *testing.T) {
 		model := testkit.NewFakeModel(testkit.Text("first reply"), testkit.Text("second reply"))
 		h, err := New(Config{
 			DataDir: dir, Version: "test",
-			Models:   accounts.New(accounts.Config{Getenv: testEnv{"ANTHROPIC_API_KEY": "test-key"}.get, CatalogDir: dir}),
-			NewModel: func(string, string) (models.Model, error) { return model, nil },
+			Heartbeat: host.Heartbeat{TTL: 24 * time.Hour},
+			Models:    accounts.New(accounts.Config{Getenv: testEnv{"ANTHROPIC_API_KEY": "test-key"}.get, CatalogDir: dir}),
+			NewModel:  func(string, string) (models.Model, error) { return model, nil },
 		})
 		if err != nil {
 			t.Fatal(err)

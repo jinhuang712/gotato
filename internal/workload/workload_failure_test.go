@@ -655,9 +655,11 @@ func (s *faultStore) Append(ctx context.Context, id string, after uint64, entrie
 // turn, and another instance must rebuild exactly what that write left, with
 // a Context whose prefix hash matches it, and go on.
 func TestCrashAtEveryWriteRebuildsTheLastStep(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, task := range reftasks.ReferenceTasks() {
 		t.Run(task.Name, func(t *testing.T) {
+			t.Parallel()
 			cleanMem := store.NewMemoryStore()
 			clean := &faultStore{Records: cleanMem, Liveness: cleanMem, rec: true}
 			if _, err := play(ctx, taskRunner(t, clean.store(), task, "clean"), task); err != nil {
@@ -682,7 +684,9 @@ func TestCrashAtEveryWriteRebuildsTheLastStep(t *testing.T) {
 			for n := 1; n < clean.writes; n++ {
 				backing := memStore()
 				dying := &faultStore{Records: backing.Records, Liveness: backing.Liveness, crashAfter: n}
-				id, err := play(ctx, taskRunner(t, dying.store(), task, "dying"), task)
+				dyingRunner := taskRunner(t, dying.store(), task, "dying")
+				id, err := play(ctx, dyingRunner, task)
+				_ = dyingRunner.Close(ctx)
 				// The last write only releases the Session. A crash after the
 				// one before it loses nothing of the Run, so the Run completes.
 				releaseOnly := n == clean.writes-1
@@ -708,6 +712,7 @@ func TestCrashAtEveryWriteRebuildsTheLastStep(t *testing.T) {
 				reference := taskRunner(t, referenceStore, task, "reference")
 				beforeID := plantRecord(t, referenceStore, task.Name, "", clean.states[n-1])
 				expected, err := reference.Inspect(ctx, beforeID, host.InspectConfig{})
+				_ = reference.Close(ctx)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -715,6 +720,7 @@ func TestCrashAtEveryWriteRebuildsTheLastStep(t *testing.T) {
 					t.Fatalf("crash after write %d: the rebuilt Context has prefix %s, the clean one %s", n, report.PrefixHash, expected.PrefixHash)
 				}
 				result, err := next.Run(ctx, host.RunRequest{SessionID: id, Prompt: task.Prompts[len(task.Prompts)-1]})
+				_ = next.Close(ctx)
 				if err != nil || result.Result.Status != core.RunStatusCompleted {
 					t.Fatalf("crash after write %d: the next Run = %+v, %v", n, result.Result, err)
 				}

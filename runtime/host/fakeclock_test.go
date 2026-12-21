@@ -51,14 +51,15 @@ func (t *fakeTimer) Stop() bool {
 }
 
 // Pending counts the warm Sessions' timers that have neither fired nor been
-// stopped. The Runner's renewals arm one every few seconds for as long as it
-// lives; a timer of under a minute is not a warm Session's, and not counted.
+// stopped. The Runner's heartbeat renewals arm outside the warm-TTL window
+// (either under a minute for default TTL, or 8h when warm tests suppress
+// redundant heartbeat fsyncs) and are not counted as warm Session timers.
 func (c *fakeClock) Pending() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	n := 0
 	for _, timer := range c.timers {
-		if !timer.stopped && !timer.fired && timer.after >= time.Minute {
+		if !timer.stopped && !timer.fired && timer.after >= time.Minute && timer.after <= 4*time.Hour {
 			n++
 		}
 	}

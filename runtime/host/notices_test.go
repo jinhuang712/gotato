@@ -186,7 +186,7 @@ func timeAwayRunner(t *testing.T, clock *fakeClock, agent profile.AgentProfile, 
 	model := testkit.NewFakeModel(scripts...)
 	agent.Name, agent.Model = "echo", model
 	runner, err := host.New(host.WithClock(host.Config{
-		Store: memStore(), Instance: "a", Heartbeat: steadyLiveness,
+		Store: memStore(), Instance: "a", Heartbeat: host.Heartbeat{TTL: 4000 * time.Hour},
 		Bounds: host.Bounds{Queue: host.QueuePolicyWait}, Profiles: registry(t, agent), DefaultAgent: agent.Name,
 		TimeAwayAfter: awayAfter, Warm: host.WarmPolicy{NoIdleCompaction: true},
 	}, clock))
@@ -260,6 +260,7 @@ func TestTimeAwayThresholdIsPerAgentAndCanBeTurnedOff(t *testing.T) {
 		{"off", -1, 1000 * time.Hour, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			clock := &fakeClock{now: time.Now().UTC().Truncate(time.Second)}
 			runner, model := timeAwayRunner(t, clock, profile.AgentProfile{}, tc.threshold)
 			s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
@@ -430,7 +431,7 @@ func timeAwayRunner2(t *testing.T, st store.Store, name string, clock *fakeClock
 	t.Helper()
 	model := testkit.NewFakeModel(testkit.Text("ok"), testkit.Text("ok"), testkit.Text("ok"))
 	runner, err := host.New(host.WithClock(host.Config{
-		Store: st, Instance: name, Heartbeat: steadyLiveness,
+		Store: st, Instance: name, Heartbeat: host.Heartbeat{TTL: 4000 * time.Hour},
 		Bounds:   host.Bounds{Queue: host.QueuePolicyWait},
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model}), DefaultAgent: "echo", Warm: host.WarmPolicy{NoIdleCompaction: true},
 	}, clock))

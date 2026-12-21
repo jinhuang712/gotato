@@ -31,6 +31,7 @@ func page(width, height int, fine image.Rectangle) *image.RGBA {
 // The place of an image that loses its detail when shrunk is named, and the
 // large print that survives is not.
 func TestLostDetailNamesFinePrintAndNotLargePrint(t *testing.T) {
+	t.Parallel()
 	fine := image.Rect(1610, 1290, 1720, 1320)
 	img := page(2000, 1500, fine)
 	lost := lostDetail(img, img.Bounds(), 1000, 750)
@@ -41,6 +42,7 @@ func TestLostDetailNamesFinePrintAndNotLargePrint(t *testing.T) {
 
 // A part of an image is read in the image's own pixels.
 func TestLostDetailOfARegion(t *testing.T) {
+	t.Parallel()
 	fine := image.Rect(1610, 1290, 1720, 1320)
 	img := page(2000, 1500, fine)
 	area := image.Rect(1000, 700, 2000, 1500)
@@ -52,6 +54,7 @@ func TestLostDetailOfARegion(t *testing.T) {
 
 // An image sent at its own size, and one with nothing fine in it, lose nothing.
 func TestLostDetailOfNothing(t *testing.T) {
+	t.Parallel()
 	fine := image.Rect(1610, 1290, 1720, 1320)
 	if lost := lostDetail(page(2000, 1500, fine), image.Rect(0, 0, 2000, 1500), 2000, 1500); lost != nil {
 		t.Errorf("an image sent at its own size lost %v", lost)
@@ -64,6 +67,7 @@ func TestLostDetailOfNothing(t *testing.T) {
 // The edge of a large shape is no lost detail where it only grazes a block,
 // nor where it runs along the side of one.
 func TestLostDetailIsNotAnEdgeBesideABlock(t *testing.T) {
+	t.Parallel()
 	grazed := image.NewRGBA(image.Rect(0, 0, 2000, 1500))
 	draw.Draw(grazed, grazed.Bounds(), image.White, image.Point{}, draw.Src)
 	// Its top edge is the last row of a row of blocks, and its left edge the last column of a column of them.
@@ -81,6 +85,7 @@ func TestLostDetailIsNotAnEdgeBesideABlock(t *testing.T) {
 // A call that sends an image shrunk sends the place of its fine detail after
 // it, enlarged, named in percent of the image.
 func TestViewSendsFineDetailOfAShrunkImageEnlarged(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "page.png", encodePNG(t, page(4000, 3000, image.Rect(3610, 2890, 3720, 2920))))
 	limits := imageLimits{edge: 2576, pixels: 3_750_000}
@@ -111,6 +116,7 @@ var (
 // An image sent at scale 1, as its own file, is followed by the place of its
 // fine print, enlarged.
 func TestViewSendsFineDetailOfAnImageAtScale1Enlarged(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	file := encodePNG(t, page(1200, 900, finePatch))
 	writeImage(t, ws, "page.png", file)
@@ -127,6 +133,7 @@ func TestViewSendsFineDetailOfAnImageAtScale1Enlarged(t *testing.T) {
 
 // An image sent enlarged is its own detail: no image follows it.
 func TestViewSendsNoDetailAfterAnEnlargedImage(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "page.png", encodePNG(t, page(1200, 900, finePatch)))
 	r := view(t, s, fineLimits, contract.ViewArgs{Path: "page.png", Region: &contract.ViewRegion{Left: 70, Top: 70, Right: 90, Bottom: 85}})
@@ -139,6 +146,7 @@ func TestViewSendsNoDetailAfterAnEnlargedImage(t *testing.T) {
 // Every place of fine detail is sent, however many, when together they are
 // small beside what a model reads.
 func TestViewSendsEveryPlaceOfFineDetail(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	img := page(4000, 3000, image.Rectangle{})
 	for _, at := range []image.Point{{600, 1000}, {1800, 1500}, {3000, 600}, {3400, 2600}, {900, 2500}} {
@@ -159,6 +167,7 @@ func TestViewSendsEveryPlaceOfFineDetail(t *testing.T) {
 // scale 1, in its place, when they are few: each fits the limits, and
 // together they cover the image.
 func TestViewSendsAnImageInPartsWhenDetailIsLostAllOver(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "page.png", encodePNG(t, page(1290, 8000, image.Rect(50, 50, 1240, 7950))))
 	limits := imageLimits{edge: 2576, pixels: 3_750_000}
@@ -188,6 +197,7 @@ func TestViewSendsAnImageInPartsWhenDetailIsLostAllOver(t *testing.T) {
 // Parts of too many bytes for one result are not sent: the image goes shrunk,
 // with the calls that read it.
 func TestViewListsCallsWhenItsPartsTakeTooManyBytes(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "noise.png", encodePNG(t, noise(1290, 8000)))
 	r := view(t, s, imageLimits{edge: 2576, pixels: 3_750_000}, contract.ViewArgs{Path: "noise.png"})
@@ -202,6 +212,7 @@ func TestViewListsCallsWhenItsPartsTakeTooManyBytes(t *testing.T) {
 // path as given and a region that fits the limits, together covering the
 // image.
 func TestViewListsCallsWhenDetailIsLostAllOver(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "page.png", encodePNG(t, page(1290, 12000, image.Rect(50, 50, 1240, 11950))))
 	limits := imageLimits{edge: 2576, pixels: 3_750_000}
@@ -244,6 +255,7 @@ func TestViewListsCallsWhenDetailIsLostAllOver(t *testing.T) {
 // more is followed by the part that holds them, at scale 1, and by no part
 // that holds none.
 func TestViewSendsABoundedNumberOfPlaces(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	img := page(4000, 3000, image.Rectangle{})
 	// 12 patches, all in the upper left quarter.
@@ -270,6 +282,7 @@ Image 2, fine detail of image 1: left=0 top=0 right=52.7 bottom=52.7, sent at 21
 // The calls a result lists are those of the parts that hold lost detail, and
 // not of every part of the image.
 func TestViewListsOnlyThePartsThatHoldDetail(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "page.png", encodePNG(t, page(1290, 12000, image.Rect(50, 50, 1240, 7000))))
 	limits := imageLimits{edge: 2576, pixels: 3_750_000}
@@ -286,6 +299,7 @@ func TestViewListsOnlyThePartsThatHoldDetail(t *testing.T) {
 // sent at its own size after the shrunk image, when it takes no more than an
 // image does.
 func TestViewSendsALargePlaceAtItsOwnSize(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "page.png", encodePNG(t, page(4000, 3000, image.Rect(2000, 2000, 3400, 2600))))
 	r := view(t, s, imageLimits{edge: 2576, pixels: 3_750_000}, contract.ViewArgs{Path: "page.png"})
@@ -324,6 +338,7 @@ func TestEnlargeFor(t *testing.T) {
 // When reading all of an image takes more than maxTiles regions, the text
 // says so and lists none.
 func TestViewSaysWhenRegionsWouldBeTooMany(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "dense.png", encodePNG(t, page(500, 500, image.Rect(0, 0, 500, 500))))
 	r := view(t, s, imageLimits{edge: 50, pixels: 2500}, contract.ViewArgs{Path: "dense.png"})
@@ -336,6 +351,7 @@ func TestViewSaysWhenRegionsWouldBeTooMany(t *testing.T) {
 // The scan of the image task: the small print in its corner is the place that
 // lost most.
 func TestLostDetailOfTheReceipt(t *testing.T) {
+	t.Parallel()
 	img := image.NewRGBA(image.Rect(0, 0, 4032, 3024))
 	draw.Draw(img, img.Bounds(), image.White, image.Point{}, draw.Src)
 	draw.Draw(img, image.Rect(300, 300, 2300, 520), image.Black, image.Point{}, draw.Src)
@@ -353,6 +369,7 @@ func TestLostDetailOfTheReceipt(t *testing.T) {
 // An image whose every part is fine detail is sent once: a place is sent
 // again only larger than the image shows it.
 func TestViewSendsNoCopyOfAnImageThatIsAllFineDetail(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "noise.png", encodePNG(t, noise(500, 400)))
 	limits := imageLimits{edge: 2576, pixels: 3_750_000}

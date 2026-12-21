@@ -151,9 +151,11 @@ func playAcross(t *testing.T, st store.Store, task reftasks.Task, options playOp
 // from it: instance a, instance b, and a new Runner of instance a (a reload).
 // All three must give the bytes the model got in the play.
 func TestSameRecordSameRequest(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, task := range reftasks.ReferenceTasks() {
 		t.Run(task.Name, func(t *testing.T) {
+			t.Parallel()
 			st := memStore()
 			id, sent := playAcross(t, st, task, playOptions{})
 			final, err := store.Open(ctx, st.Records, id)
@@ -229,6 +231,7 @@ func TestSameRecordSameRequest(t *testing.T) {
 //     compact (the Record holds no Compaction and no Segment), so no pair
 //     may change.
 func TestRequestOnlyGrowsAtItsEnd(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, withReasoning := range []bool{false, true} {
 		name := "plain"
@@ -237,6 +240,7 @@ func TestRequestOnlyGrowsAtItsEnd(t *testing.T) {
 		}
 		for _, task := range reftasks.ReferenceTasks() {
 			t.Run(name+"/"+task.Name, func(t *testing.T) {
+				t.Parallel()
 				st := memStore()
 				id, sent := playAcross(t, st, task, playOptions{reasoning: withReasoning})
 				final, err := store.Open(ctx, st.Records, id)
@@ -493,6 +497,7 @@ func TestToolSearchRequestOnlyGrowsAtItsEnd(t *testing.T) {
 //
 // A task without a catalog never changes its tool list, in either form.
 func TestWireRequestOnlyGrowsAtItsEnd(t *testing.T) {
+	t.Parallel()
 	wires := []struct {
 		api                     wireName
 		system, tools, messages string
@@ -503,50 +508,54 @@ func TestWireRequestOnlyGrowsAtItsEnd(t *testing.T) {
 		{apiGemini, "systemInstruction", "tools", "contents"},
 	}
 	for _, task := range reftasks.ReferenceTasks() {
-		_, sent := playAcross(t, memStore(), task, playOptions{})
-		requests := decodeRequests(t, sent)
-		for _, wireAPI := range wires {
-			for _, form := range []wire.DeferredForm{wire.DeferredFormNative, wire.DeferredFormList} {
-				if (wireAPI.api == apiChat || wireAPI.api == apiGemini) && form == wire.DeferredFormNative {
-					continue // Chat Completions and Gemini have no native form.
-				}
-				t.Run(task.Name+"/"+string(wireAPI.api)+"/"+string(form), func(t *testing.T) {
-					bodies, used := wireBodies(t, wireAPI.api, form, requests)
-					changed := 0
-					for n := 1; n < len(bodies); n++ {
-						prev, next := bodies[n-1], bodies[n]
-						pair := fmt.Sprintf("requests %d and %d", n, n+1)
-						if wireAPI.system != "" && !bytes.Equal(prev[wireAPI.system], next[wireAPI.system]) {
-							t.Errorf("%s: the instruction changed", pair)
-						}
-						loaded := len(loadsBetween(requests[n-1], requests[n])) > 0
-						same := bytes.Equal(prev[wireAPI.tools], next[wireAPI.tools])
-						switch {
-						case used == wire.DeferredFormNative && !same:
-							t.Errorf("%s: the tool list changed in the native form\nbefore: %s\n after: %s", pair, prev[wireAPI.tools], next[wireAPI.tools])
-						case used == wire.DeferredFormList && same == loaded:
-							t.Errorf("%s: the tool list unchanged = %t, but a Tool loaded = %t", pair, same, loaded)
-						}
-						if !same {
-							changed++
-							before, after := wireToolsOf(t, wireAPI.api, prev[wireAPI.tools]), wireToolsOf(t, wireAPI.api, next[wireAPI.tools])
-							for _, tool := range before {
-								if !slices.Contains(after, tool) {
-									t.Errorf("%s: a Tool left the list: %.100s", pair, tool)
+		t.Run(task.Name, func(t *testing.T) {
+			t.Parallel()
+			_, sent := playAcross(t, memStore(), task, playOptions{})
+			requests := decodeRequests(t, sent)
+			for _, wireAPI := range wires {
+				for _, form := range []wire.DeferredForm{wire.DeferredFormNative, wire.DeferredFormList} {
+					if (wireAPI.api == apiChat || wireAPI.api == apiGemini) && form == wire.DeferredFormNative {
+						continue // Chat Completions and Gemini have no native form.
+					}
+					t.Run(string(wireAPI.api)+"/"+string(form), func(t *testing.T) {
+						t.Parallel()
+						bodies, used := wireBodies(t, wireAPI.api, form, requests)
+						changed := 0
+						for n := 1; n < len(bodies); n++ {
+							prev, next := bodies[n-1], bodies[n]
+							pair := fmt.Sprintf("requests %d and %d", n, n+1)
+							if wireAPI.system != "" && !bytes.Equal(prev[wireAPI.system], next[wireAPI.system]) {
+								t.Errorf("%s: the instruction changed", pair)
+							}
+							loaded := len(loadsBetween(requests[n-1], requests[n])) > 0
+							same := bytes.Equal(prev[wireAPI.tools], next[wireAPI.tools])
+							switch {
+							case used == wire.DeferredFormNative && !same:
+								t.Errorf("%s: the tool list changed in the native form\nbefore: %s\n after: %s", pair, prev[wireAPI.tools], next[wireAPI.tools])
+							case used == wire.DeferredFormList && same == loaded:
+								t.Errorf("%s: the tool list unchanged = %t, but a Tool loaded = %t", pair, same, loaded)
+							}
+							if !same {
+								changed++
+								before, after := wireToolsOf(t, wireAPI.api, prev[wireAPI.tools]), wireToolsOf(t, wireAPI.api, next[wireAPI.tools])
+								for _, tool := range before {
+									if !slices.Contains(after, tool) {
+										t.Errorf("%s: a Tool left the list: %.100s", pair, tool)
+									}
 								}
 							}
+							before, after := elementsOf(t, prev[wireAPI.messages]), elementsOf(t, next[wireAPI.messages])
+							if len(after) < len(before) || !slices.Equal(before, after[:len(before)]) {
+								t.Errorf("%s: the Messages of the earlier request do not come first, byte for byte", pair)
+							}
 						}
-						before, after := elementsOf(t, prev[wireAPI.messages]), elementsOf(t, next[wireAPI.messages])
-						if len(after) < len(before) || !slices.Equal(before, after[:len(before)]) {
-							t.Errorf("%s: the Messages of the earlier request do not come first, byte for byte", pair)
+						if task.Name == reftasks.ToolSearchName && used == wire.DeferredFormList && changed == 0 {
+							t.Errorf("the list form never changed its tool list while Tools loaded")
 						}
-					}
-					if task.Name == reftasks.ToolSearchName && used == wire.DeferredFormList && changed == 0 {
-						t.Errorf("the list form never changed its tool list while Tools loaded")
-					}
-				})
+					})
+				}
 			}
-		}
+		})
 	}
 }
 

@@ -77,15 +77,6 @@ func (g grayImage) shrunk(width, height int) grayImage {
 	return out
 }
 
-// between returns the value of g between 4 of its values, each weighed by
-// how near it lies: the small image enlarged again, as a model sees it.
-func (g grayImage) between(col, row tap) float32 {
-	upper, lower := g.pix[row.lo*g.w:], g.pix[row.hi*g.w:]
-	top := upper[col.lo] + (upper[col.hi]-upper[col.lo])*float32(col.toward)
-	bottom := lower[col.lo] + (lower[col.hi]-lower[col.lo])*float32(col.toward)
-	return top + (bottom-top)*float32(row.toward)
-}
-
 // shrinking is an image and what is left of it when it is sent smaller.
 type shrinking struct {
 	full, small   grayImage
@@ -113,16 +104,29 @@ func (b blockSums) contrast() float64 {
 // sums adds up the pixels of s in r, each with what it lost: how far it is
 // from the small image enlarged again.
 func (s shrinking) sums(r image.Rectangle) blockSums {
-	var b blockSums
+	var sum, squares, lost float64
+	fullPix, fullW := s.full.pix, s.full.w
+	smallPix, smallW := s.small.pix, s.small.w
+	cols := s.columns[r.Min.X:r.Max.X]
 	for y := r.Min.Y; y < r.Max.Y; y++ {
-		for x := r.Min.X; x < r.Max.X; x++ {
-			v := float64(s.full.pix[y*s.full.w+x])
-			back := float64(s.small.between(s.columns[x], s.rows[y]))
-			b.sum, b.squares, b.lost = b.sum+v, b.squares+v*v, b.lost+(v-back)*(v-back)
+		fullRow := fullPix[y*fullW+r.Min.X : y*fullW+r.Max.X]
+		row := s.rows[y]
+		upper := smallPix[row.lo*smallW:]
+		lower := smallPix[row.hi*smallW:]
+		rowT := float32(row.toward)
+		for i, col := range cols {
+			colT := float32(col.toward)
+			top := upper[col.lo] + (upper[col.hi]-upper[col.lo])*colT
+			bottom := lower[col.lo] + (lower[col.hi]-lower[col.lo])*colT
+			back := float64(top + (bottom-top)*rowT)
+			v := float64(fullRow[i])
+			diff := v - back
+			sum += v
+			squares += v * v
+			lost += diff * diff
 		}
 	}
-	b.n = float64(r.Dx() * r.Dy())
-	return b
+	return blockSums{n: float64(r.Dx() * r.Dy()), sum: sum, squares: squares, lost: lost}
 }
 
 // blockGrid is the sums of each block of an image, row by row.

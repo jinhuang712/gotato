@@ -514,6 +514,7 @@ func taskRunner(t *testing.T, task reftasks.Task) (*httptest.Server, *host.Runne
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = runner.Close(context.Background()) })
 	server := httptest.NewServer(httpapi.New(runner))
 	t.Cleanup(server.Close)
 	return server, runner
@@ -600,8 +601,10 @@ func cutAndResume(t *testing.T, task reftasks.Task, k int, resume resumeStyle) (
 // was never cut read: the same stored Events, in the same order, numbered from
 // 1 with no gap and no repeat.
 func TestStreamCutAtEveryEventResumesEqualToAnUncutOne(t *testing.T) {
+	t.Parallel()
 	for _, task := range reftasks.ReferenceTasks() {
 		t.Run(task.Name, func(t *testing.T) {
+			t.Parallel()
 			calibration, _ := cutAndResume(t, task, 1, resumeByHeader)
 			total := len(calibration)
 			if total < 6 {
@@ -609,19 +612,22 @@ func TestStreamCutAtEveryEventResumesEqualToAnUncutOne(t *testing.T) {
 			}
 			t.Logf("%d Events, a cut after each", total)
 			for k := 1; k <= total; k++ {
-				resume := resumeByAfter
-				if k%2 == 0 {
-					resume = resumeByHeader
-				}
-				uncut, resumed := cutAndResume(t, task, k, resume)
-				for i, e := range uncut {
-					if e.number != uint64(i+1) {
-						t.Fatalf("cut after %d: the uncut stream has Event %d at place %d", k, e.number, i+1)
+				t.Run(strconv.Itoa(k), func(t *testing.T) {
+					t.Parallel()
+					resume := resumeByAfter
+					if k%2 == 0 {
+						resume = resumeByHeader
 					}
-				}
-				if got, want := normalized(resumed), normalized(uncut); !reflect.DeepEqual(got, want) {
-					t.Fatalf("cut after %d: the resumed stream differs from the uncut one (%d Events, uncut %d); first difference: %s", k, len(got), len(want), firstDifference(got, want))
-				}
+					uncut, resumed := cutAndResume(t, task, k, resume)
+					for i, e := range uncut {
+						if e.number != uint64(i+1) {
+							t.Fatalf("cut after %d: the uncut stream has Event %d at place %d", k, e.number, i+1)
+						}
+					}
+					if got, want := normalized(resumed), normalized(uncut); !reflect.DeepEqual(got, want) {
+						t.Fatalf("cut after %d: the resumed stream differs from the uncut one (%d Events, uncut %d); first difference: %s", k, len(got), len(want), firstDifference(got, want))
+					}
+				})
 			}
 		})
 	}

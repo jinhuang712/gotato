@@ -469,6 +469,7 @@ func openStream(t *testing.T, server *httptest.Server, path, body string) <-chan
 // its result, as always; and a Run the drain stops at its deadline ends its
 // stream with its result and then a reconnect frame.
 func TestDrainEndsStreamsInOrder(t *testing.T) {
+	t.Parallel()
 	gated := &drainGate{gate: make(chan struct{}), started: make(chan struct{}, 4)}
 	openGate := sync.OnceFunc(func() { close(gated.gate) })
 	t.Cleanup(openGate)
@@ -499,7 +500,7 @@ func TestDrainEndsStreamsInOrder(t *testing.T) {
 		t.Fatalf("readyz before the drain = %d %s", status, body)
 	}
 
-	drainCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	drainCtx, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
 	defer cancel()
 	drained := make(chan error, 1)
 	go func() { drained <- runner.Drain(drainCtx) }()

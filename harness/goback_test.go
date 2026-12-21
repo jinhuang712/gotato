@@ -3,6 +3,7 @@ package harness
 import (
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -100,21 +101,25 @@ func TestAPromptGoesOnFromAPartLeftBehind(t *testing.T) {
 // A message the person stopped at once, changed and sent again leaves nothing
 // of the first try: no message, and no notice of its stopped Run.
 func TestAMessageStoppedAndSentAgainLeavesNoTrace(t *testing.T) {
-	for range 20 {
-		model, release := blocked(testkit.Text("done"))
-		r := newRig(t, model, nil)
-		s := r.create(t.TempDir())
-		if status, code := r.prompt(s.ID, contract.Prompt{Text: "frist"}); status != http.StatusAccepted {
-			t.Fatalf("prompt = %d %s", status, code)
-		}
-		eventually(t, "the model call", func() bool { return model.Calls() == 1 })
-		r.stop(s.ID)
-		eventually(t, "the stopped run", func() bool { return r.runsEnded(s.ID, core.RunStatusCanceled) == 1 })
-		release()
-		r.completes(s.ID, contract.Prompt{Text: "first", Before: r.messageID(s.ID, "frist")}, 1)
-		holds(t, model, "first")
-		r.completes(s.ID, contract.Prompt{Text: "second"}, 2)
-		holds(t, model, "first", "second")
+	t.Parallel()
+	for i := range 20 {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			t.Parallel()
+			model, release := blocked(testkit.Text("done"))
+			r := newRig(t, model, nil)
+			s := r.create(t.TempDir())
+			if status, code := r.prompt(s.ID, contract.Prompt{Text: "frist"}); status != http.StatusAccepted {
+				t.Fatalf("prompt = %d %s", status, code)
+			}
+			eventually(t, "the model call", func() bool { return model.Calls() == 1 })
+			r.stop(s.ID)
+			eventually(t, "the stopped run", func() bool { return r.runsEnded(s.ID, core.RunStatusCanceled) == 1 })
+			release()
+			r.completes(s.ID, contract.Prompt{Text: "first", Before: r.messageID(s.ID, "frist")}, 1)
+			holds(t, model, "first")
+			r.completes(s.ID, contract.Prompt{Text: "second"}, 2)
+			holds(t, model, "first", "second")
+		})
 	}
 }
 

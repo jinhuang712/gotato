@@ -27,6 +27,7 @@ func taskReport(t *testing.T, report workload.Report, name string) workload.Task
 // with its fake model. It checks GOALS.md O9 (each Turn's Context matches
 // its inspection) and O8 (no failure caused by Gotato or the store).
 func TestReferenceWorkload(t *testing.T) {
+	t.Parallel()
 	report, err := workload.Run(context.Background(), workload.Config{}, reftasks.ReferenceTasks())
 	if err != nil {
 		t.Fatal(err)
@@ -75,6 +76,7 @@ func TestReferenceWorkload(t *testing.T) {
 }
 
 func TestWorkloadUnderLoad(t *testing.T) {
+	t.Parallel()
 	tasks := []reftasks.Task{reftasks.LookupTask(), reftasks.ConversationTask()}
 	report, err := workload.Run(context.Background(), workload.Config{Plays: 16, Concurrency: 8}, tasks)
 	if err != nil {
@@ -94,6 +96,7 @@ func TestWorkloadUnderLoad(t *testing.T) {
 }
 
 func TestWorkloadOnAFileStore(t *testing.T) {
+	t.Parallel()
 	st, err := store.NewFileStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

@@ -33,6 +33,7 @@ func toolIDs(set *gmcp.ToolSet, t *testing.T) []string {
 }
 
 func TestListChangedIsSeenWhenTheCacheIsKept(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []transportCase{{"in-memory", inMemory}, {"streamable-http", overHTTP}} {
 		t.Run(tc.name, func(t *testing.T) {
 			server := newServer()
@@ -88,6 +89,7 @@ func addLate(t *testing.T, server *sdk.Server, set *gmcp.ToolSet) {
 }
 
 func TestAFailedListingKeepsListChanged(t *testing.T) {
+	t.Parallel()
 	t.Run("canceled", func(t *testing.T) {
 		server := newServer()
 		set := newSet(t, inMemory(t, server), gmcp.WithListCache(time.Hour))
@@ -132,6 +134,7 @@ func TestAFailedListingKeepsListChanged(t *testing.T) {
 }
 
 func TestASlowOlderListingDoesNotReplaceANewerList(t *testing.T) {
+	t.Parallel()
 	server := newServer()
 	var hold atomic.Bool
 	var lists atomic.Int32
@@ -191,6 +194,7 @@ func TestASlowOlderListingDoesNotReplaceANewerList(t *testing.T) {
 }
 
 func TestANewConnectionRefreshesAKeptList(t *testing.T) {
+	t.Parallel()
 	server := newServer()
 	set := newSet(t, inMemory(t, server), gmcp.WithListCache(time.Hour))
 	tools, err := set.Tools(context.Background())
@@ -278,6 +282,7 @@ func TestACanceledContextEndsTheCall(t *testing.T) {
 }
 
 func TestAServerThatIsDownIsSkippedWithAWarning(t *testing.T) {
+	t.Parallel()
 	dead := httptest.NewServer(http.NotFoundHandler())
 	endpoint := dead.URL
 	dead.Close()
@@ -320,6 +325,7 @@ func TestAServerThatIsDownIsSkippedWithAWarning(t *testing.T) {
 // A full Run: the model searches for a tool of the MCP server, calls it, and
 // reads the result.
 func TestARunCallsAnMCPToolThroughSearch(t *testing.T) {
+	t.Parallel()
 	for _, tc := range allTransports {
 		t.Run(tc.name, func(t *testing.T) {
 			set := newSet(t, tc.make(t, newServer()))
@@ -437,6 +443,7 @@ func silentServer(t *testing.T) string {
 // ToolSet: the connect is bounded, a second caller waits only as long as its
 // own context, and Close does not wait for the connect.
 func TestASilentServerDoesNotStallTheToolSet(t *testing.T) {
+	t.Parallel()
 	set := newSet(t, gmcp.StreamableHTTP(silentServer(t)), gmcp.WithConnectTimeout(300*time.Millisecond))
 
 	first := make(chan error, 1)
@@ -474,6 +481,7 @@ func TestASilentServerDoesNotStallTheToolSet(t *testing.T) {
 
 // With no option the connect has a default bound.
 func TestTheDefaultConnectBoundEndsASilentConnect(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("waits for the default bound")
 	}
@@ -489,6 +497,7 @@ func TestTheDefaultConnectBoundEndsASilentConnect(t *testing.T) {
 // A server that restarts with other instructions does not change it, since a
 // changing description is a different prompt prefix between Turns.
 func TestTheDescriptionIsStableAcrossReconnects(t *testing.T) {
+	t.Parallel()
 	generation := func(n int) http.Handler {
 		server := sdk.NewServer(&sdk.Implementation{Name: "crm", Version: "1"}, &sdk.ServerOptions{Instructions: fmt.Sprintf("Version %d.", n)})
 		sdk.AddTool(server, &sdk.Tool{Name: "echo", InputSchema: map[string]any{"type": "object"}}, func(context.Context, *sdk.CallToolRequest, map[string]any) (*sdk.CallToolResult, any, error) {

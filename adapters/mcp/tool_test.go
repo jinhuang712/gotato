@@ -238,6 +238,7 @@ func askingServer() *sdk.Server {
 }
 
 func TestAToolThatAsksForInputEndsWithAFailedResult(t *testing.T) {
+	t.Parallel()
 	for _, tc := range allTransports {
 		for _, name := range []string{"elicit", "sample"} {
 			t.Run(tc.name+"/"+name, func(t *testing.T) {
@@ -270,6 +271,7 @@ func TestAToolThatAsksForInputEndsWithAFailedResult(t *testing.T) {
 }
 
 func TestProgressNotificationsAreForwarded(t *testing.T) {
+	t.Parallel()
 	for _, tc := range allTransports {
 		t.Run(tc.name, func(t *testing.T) {
 			set := newSet(t, askingTransport(t, tc))
@@ -325,6 +327,7 @@ func TestACallWithoutAProgressFunctionSendsNoToken(t *testing.T) {
 }
 
 func TestInstructionsDescribeTheToolSetUnlessTheTeamDid(t *testing.T) {
+	t.Parallel()
 	for _, tc := range allTransports {
 		t.Run(tc.name, func(t *testing.T) {
 			set := newSet(t, askingTransport(t, tc))
@@ -361,6 +364,7 @@ func askingTransport(t *testing.T, tc transportCase) gmcp.Transport {
 // the call, and carries nothing of the transport error (a URL, a host), which
 // stays the cause.
 func TestAFailedCallHasFixedPublicText(t *testing.T) {
+	t.Parallel()
 	server := newServer()
 	httpServer := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil))
 	set := newSet(t, gmcp.StreamableHTTP(httpServer.URL))

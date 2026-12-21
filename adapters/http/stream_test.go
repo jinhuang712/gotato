@@ -17,6 +17,7 @@ import (
 // streaming route as it does on the run route: the same status, the same
 // headers, and no stream. The stream starts once the Run is really starting.
 func TestRunStreamAnswersRefusalsAsRunDoes(t *testing.T) {
+	t.Parallel()
 	same := func(t *testing.T, in *instance, id string, wantStatus int) {
 		t.Helper()
 		var want *http.Response
@@ -48,6 +49,7 @@ func TestRunStreamAnswersRefusalsAsRunDoes(t *testing.T) {
 	}
 
 	t.Run("busy here", func(t *testing.T) {
+		t.Parallel()
 		g := newGate()
 		in := newInstance(t, memStore(), "a", g)
 		id, wait := running(t, in, g)
@@ -56,6 +58,7 @@ func TestRunStreamAnswersRefusalsAsRunDoes(t *testing.T) {
 		wait()
 	})
 	t.Run("held on another instance", func(t *testing.T) {
+		t.Parallel()
 		g := newGate()
 		store := memStore()
 		a := newInstance(t, store, "a", g)
