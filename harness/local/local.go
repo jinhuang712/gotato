@@ -108,9 +108,10 @@ func New(cfg Config) (*Local, error) {
 		Versions:   versionsWith(reg),
 		Describe:   describeWith(reg, outside),
 		FilesDir:   filepath.Join(cmp.Or(cfg.DataDir, temp), filesDir), DescribeFile: sandbox.DescribeFile,
-		Tasks:        taskSource{l.sandbox},
-		Workspaces:   named,
-		MCP:          l.mcp,
+		Tasks:            taskSource{l.sandbox},
+		Workspaces:       named,
+		ResolveWorkspace: localWorkspace,
+		MCP:              l.mcp,
 		Forget:       l.forget,
 		SweepScratch: l.sandbox.Sweep,
 	})
@@ -124,6 +125,28 @@ func New(cfg Config) (*Local, error) {
 // background task, and removes a temporary scratch directory.
 func (l *Local) Close(ctx context.Context) error {
 	return errors.Join(l.Harness.Close(ctx), l.mcp.Close(), l.sandbox.Close(), l.removeTemp())
+}
+
+// localWorkspace resolves a desk workspace to a cleaned, absolute existing
+// directory, defaulting to the user's home directory when empty.
+func localWorkspace(asked string) (string, error) {
+	if asked == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("local: find the home directory: %w", err)
+		}
+		asked = home
+	}
+	workspace, err := filepath.Abs(asked)
+	if err != nil {
+		return "", models.ErrorOf(models.CodeInvalidArgument, "local: workspace "+asked+" is not a path")
+	}
+	stat, err := os.Stat(workspace)
+	// [CONTRACT] a desk Session's tools work in a directory that exists.
+	if err != nil || !stat.IsDir() {
+		return "", models.ErrorOf(models.CodeInvalidArgument, "local: workspace "+workspace+" is not a directory")
+	}
+	return workspace, nil
 }
 
 // scratchRoot is where the Scratchpads live: under the data directory, or in

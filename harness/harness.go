@@ -88,6 +88,15 @@ type Config struct {
 	Tasks TaskSource
 	// Workspaces are the named Workspaces. Nil is none, and none can be made.
 	Workspaces Workspaces
+	// ResolveWorkspace resolves and validates the workspace named when a
+	// Session is created or forked. Nil accepts any workspace string as-is
+	// (including empty or logical identifiers) without touching the local
+	// filesystem.
+	ResolveWorkspace func(asked string) (string, error)
+	// Search handles GET RouteSearch when set (for example, backed by a
+	// database full-text index). Nil falls back to scanning the newest
+	// Sessions in memory.
+	Search func(ctx context.Context, q contract.SearchQuery) (contract.SearchResult, error)
 	// MCP are the MCP servers whose tools every Agent has. Nil is none, and
 	// none can be added.
 	MCP MCPServers

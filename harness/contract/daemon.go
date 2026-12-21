@@ -178,6 +178,8 @@ type SessionInfo struct {
 	// Last is how the last Run ended. It is nil before one has and while one
 	// goes.
 	Last *LastRun `json:"last,omitempty"`
+	// Metadata holds caller-supplied key/value pairs attached to the Session.
+	Metadata map[string]string `json:"metadata,omitempty"`
 }
 
 // LastRun is how one Run ended, and what it answered.
@@ -198,13 +200,16 @@ type LastRun struct {
 // SessionList is the answer of GET RouteSessions, most recently updated first.
 type SessionList struct {
 	Sessions []SessionInfo `json:"sessions"`
+	// Next is the opaque cursor for the next page, or empty after the last page.
+	Next string `json:"next,omitempty"`
 }
 
 // NewSession is the body of POST RouteSessions.
 type NewSession struct {
-	// Workspace is the directory the Session's tools work in: a folder, or the
-	// Dir of a named Workspace (WorkspaceInfo). Empty is the
-	// person's home directory.
+	// ID names the Session explicitly when non-empty. Empty generates one.
+	ID string `json:"id,omitempty"`
+	// Workspace is the workspace the Session works in: a folder or named
+	// Workspace on a desk, a logical identifier on a server, or empty.
 	Workspace string `json:"workspace,omitempty"`
 	// Parent is the Session this one was spawned by, if any.
 	Parent string `json:"parent,omitempty"`
@@ -212,6 +217,9 @@ type NewSession struct {
 	Model string `json:"model,omitempty"`
 	// Effort is the initial reasoning effort. Empty uses a default the model takes.
 	Effort string `json:"effort,omitempty"`
+	// Metadata holds caller-supplied key/value pairs attached to the Session
+	// on creation. Reserved runtime and harness keys are refused.
+	Metadata map[string]string `json:"metadata,omitempty"`
 }
 
 // Prompt is the body of POST RoutePrompt. An empty Model or Effort keeps what

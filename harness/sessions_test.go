@@ -4,8 +4,6 @@ import (
 	"bufio"
 	"context"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -16,30 +14,124 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// A new Session's workspace is an existing directory, cleaned and absolute;
-// empty is the home directory.
+// Without ResolveWorkspace, Harness accepts empty and logical workspaces
+// without touching the local filesystem; with ResolveWorkspace, it delegates
+// normalization and validation to the configured adapter.
 func TestNewSessionWorkspace(t *testing.T) {
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
-	dir := t.TempDir()
-	s := r.create(dir + "/./")
-	if s.Workspace != filepath.Clean(dir) {
-		t.Errorf("workspace = %q, want %q", s.Workspace, filepath.Clean(dir))
+	if got := r.create("").Workspace; got != "" {
+		t.Errorf("empty workspace = %q, want empty", got)
 	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		t.Fatal(err)
+	logical := r.create("lark:oc_chat_1")
+	if logical.Workspace != "lark:oc_chat_1" {
+		t.Errorf("logical workspace = %q, want lark:oc_chat_1", logical.Workspace)
 	}
-	if got := r.create("").Workspace; got != home {
-		t.Errorf("empty workspace = %q, want %q", got, home)
-	}
-	missing := filepath.Join(dir, "missing")
-	if status := r.do(http.MethodPost, contract.RouteSessions, contract.NewSession{Workspace: missing}, nil); status != http.StatusBadRequest {
-		t.Errorf("missing workspace = %d, want 400", status)
+	var forked contract.SessionInfo
+	if status := r.do(http.MethodPost, path(contract.RouteFork, logical.ID), contract.Fork{Workspace: "lark:oc_chat_2"}, &forked); status != http.StatusCreated || forked.Workspace != "lark:oc_chat_2" {
+		t.Fatalf("fork logical workspace = %d %+v, want 201 lark:oc_chat_2", status, forked)
 	}
 	var parent contract.SessionInfo
-	r.do(http.MethodPost, contract.RouteSessions, contract.NewSession{Workspace: dir, Parent: s.ID}, &parent)
-	if got := r.session(parent.ID); got.Parent != s.ID || got.Workspace != filepath.Clean(dir) {
-		t.Errorf("child = %+v, want parent %s", got, s.ID)
+	r.do(http.MethodPost, contract.RouteSessions, contract.NewSession{Workspace: "lark:oc_chat_1", Parent: logical.ID}, &parent)
+	if got := r.session(parent.ID); got.Parent != logical.ID || got.Workspace != "lark:oc_chat_1" {
+		t.Errorf("child = %+v, want parent %s", got, logical.ID)
+	}
+
+	resolved := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) {
+		cfg.ResolveWorkspace = func(asked string) (string, error) {
+			if asked == "bad" {
+				return "", models.ErrorOf(models.CodeInvalidArgument, "bad workspace")
+			}
+			if asked == "" {
+				return "default-ws", nil
+			}
+			return strings.TrimSuffix(asked, "/"), nil
+		}
+	})
+	if got := resolved.create("").Workspace; got != "default-ws" {
+		t.Errorf("resolved empty workspace = %q, want default-ws", got)
+	}
+	if got := resolved.create("proj/").Workspace; got != "proj" {
+		t.Errorf("resolved workspace = %q, want proj", got)
+	}
+	if status := resolved.do(http.MethodPost, contract.RouteSessions, contract.NewSession{Workspace: "bad"}, nil); status != http.StatusBadRequest {
+		t.Errorf("rejected workspace = %d, want 400", status)
+	}
+}
+
+// CreateSession accepts an explicit ID and caller metadata, rejects reserved
+// keys and duplicate IDs, and preserves caller metadata across Fork.
+func TestNewSessionIDAndMetadata(t *testing.T) {
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
+	req := contract.NewSession{
+		ID:        "lark-chat-42",
+		Workspace: "tenant-a",
+		Metadata:  map[string]string{"tenant_id": "t1", "chat_id": "oc_42"},
+	}
+	var created contract.SessionInfo
+	if status := r.do(http.MethodPost, contract.RouteSessions, req, &created); status != http.StatusCreated {
+		t.Fatalf("create = %d, want 201", status)
+	}
+	if created.ID != "lark-chat-42" || created.Metadata["tenant_id"] != "t1" || created.Metadata["chat_id"] != "oc_42" {
+		t.Fatalf("created = %+v", created)
+	}
+	if status := r.do(http.MethodPost, contract.RouteSessions, req, nil); status != http.StatusConflict {
+		t.Errorf("duplicate ID = %d, want 409", status)
+	}
+	if got := r.session(created.ID); got.Metadata["tenant_id"] != "t1" || got.Metadata["chat_id"] != "oc_42" {
+		t.Errorf("listed metadata = %+v", got.Metadata)
+	}
+	var forked contract.SessionInfo
+	if status := r.do(http.MethodPost, path(contract.RouteFork, created.ID), contract.Fork{}, &forked); status != http.StatusCreated {
+		t.Fatalf("fork = %d, want 201", status)
+	}
+	if forked.Metadata["tenant_id"] != "t1" || forked.Metadata["chat_id"] != "oc_42" {
+		t.Errorf("forked metadata = %+v, want caller metadata preserved", forked.Metadata)
+	}
+	for _, key := range []string{"gotato.agent", contract.SessionVersions, contract.SessionForked} {
+		bad := contract.NewSession{Metadata: map[string]string{key: "x"}}
+		if status := r.do(http.MethodPost, contract.RouteSessions, bad, nil); status != http.StatusBadRequest {
+			t.Errorf("reserved metadata key %q = %d, want 400", key, status)
+		}
+	}
+}
+
+// GET RouteSessions paginates with limit and cursor and rejects invalid limits.
+func TestListSessionsPagination(t *testing.T) {
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
+	for range 5 {
+		r.create("ws")
+	}
+	seen := map[string]bool{}
+	cursor := ""
+	pages := 0
+	for {
+		route := contract.RouteSessions + "?limit=2"
+		if cursor != "" {
+			route += "&cursor=" + cursor
+		}
+		var page contract.SessionList
+		if status := r.do(http.MethodGet, route, nil, &page); status != http.StatusOK {
+			t.Fatalf("page %d = %d, want 200", pages, status)
+		}
+		pages++
+		for _, s := range page.Sessions {
+			seen[s.ID] = true
+		}
+		if page.Next == "" {
+			break
+		}
+		cursor = page.Next
+		if pages > 10 {
+			t.Fatal("pagination did not terminate")
+		}
+	}
+	if len(seen) != 5 || pages < 3 {
+		t.Errorf("seen = %d sessions across %d pages, want 5 sessions across >=3 pages", len(seen), pages)
+	}
+	for _, bad := range []string{"0", "-1", "abc"} {
+		if status := r.do(http.MethodGet, contract.RouteSessions+"?limit="+bad, nil, nil); status != http.StatusBadRequest {
+			t.Errorf("limit=%s = %d, want 400", bad, status)
+		}
 	}
 }
 

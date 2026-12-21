@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -32,6 +33,25 @@ func (c *Client) Sessions(ctx context.Context) ([]contract.SessionInfo, error) {
 	var out contract.SessionList
 	err := c.call(ctx, http.MethodGet, contract.RouteSessions, nil, &out)
 	return out.Sessions, err
+}
+
+// SessionsPage returns one page of Sessions, most recently updated first.
+// Limit <= 0 uses the server default.
+func (c *Client) SessionsPage(ctx context.Context, limit int, cursor string) (contract.SessionList, error) {
+	query := url.Values{}
+	if limit > 0 {
+		query.Set("limit", strconv.Itoa(limit))
+	}
+	if cursor != "" {
+		query.Set("cursor", cursor)
+	}
+	path := contract.RouteSessions
+	if len(query) > 0 {
+		path += "?" + query.Encode()
+	}
+	var out contract.SessionList
+	err := c.call(ctx, http.MethodGet, path, nil, &out)
+	return out, err
 }
 
 // Search returns the Sessions whose title or conversation holds the text of

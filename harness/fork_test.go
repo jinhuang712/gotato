@@ -2,6 +2,7 @@ package harness
 
 import (
 	"net/http"
+	"os"
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
@@ -31,7 +32,16 @@ func (r *rig) fork(id, text string) contract.SessionInfo {
 func TestAForkIsAConversationOfItsOwn(t *testing.T) {
 	call := models.ToolCall{ID: "c1", ToolID: "touch", Arguments: []byte(`{}`)}
 	model := testkit.NewFakeModel(testkit.Text("one"), testkit.ToolCalls(call), testkit.Text("two"))
-	r := newRig(t, model, func(cfg *testConfig) { cfg.Tools = []models.Tool{testkit.NewFakeTool("touch", "touched")} })
+	r := newRig(t, model, func(cfg *testConfig) {
+		cfg.Tools = []models.Tool{testkit.NewFakeTool("touch", "touched")}
+		cfg.ResolveWorkspace = func(asked string) (string, error) {
+			stat, err := os.Stat(asked)
+			if err != nil || !stat.IsDir() {
+				return "", models.ErrorOf(models.CodeInvalidArgument, "workspace "+asked+" is not a directory")
+			}
+			return asked, nil
+		}
+	})
 	s := r.create(t.TempDir())
 	r.completes(s.ID, contract.Prompt{Text: "first"}, 1)
 	r.completes(s.ID, contract.Prompt{Text: "second"}, 2)
@@ -146,7 +156,16 @@ func TestAForkAtMidRunWithWorkspaceAndTitle(t *testing.T) {
 		testkit.ToolCalls(c2), testkit.Text("done two"),
 		testkit.Text("branched"),
 	)
-	r := newRig(t, model, func(cfg *testConfig) { cfg.Tools = []models.Tool{testkit.NewFakeTool("touch", "touched")} })
+	r := newRig(t, model, func(cfg *testConfig) {
+		cfg.Tools = []models.Tool{testkit.NewFakeTool("touch", "touched")}
+		cfg.ResolveWorkspace = func(asked string) (string, error) {
+			stat, err := os.Stat(asked)
+			if err != nil || !stat.IsDir() {
+				return "", models.ErrorOf(models.CodeInvalidArgument, "workspace "+asked+" is not a directory")
+			}
+			return asked, nil
+		}
+	})
 	s := r.create(t.TempDir())
 	r.completes(s.ID, contract.Prompt{Text: "first"}, 1)
 	r.completes(s.ID, contract.Prompt{Text: "second"}, 2)

@@ -263,3 +263,32 @@ func TestTheSentenceOfSeveralWords(t *testing.T) {
 		}
 	}
 }
+
+// Config.Search replaces the in-memory scan when provided, while keeping query
+// validation and error mapping in the harness.
+func TestCustomSearchAdapter(t *testing.T) {
+	var seen contract.SearchQuery
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), func(cfg *testConfig) {
+		cfg.Search = func(_ context.Context, q contract.SearchQuery) (contract.SearchResult, error) {
+			seen = q
+			if q.Text == "fail" {
+				return contract.SearchResult{}, models.ErrorOf(models.CodeStoreFailure, "index unavailable")
+			}
+			return contract.SearchResult{
+				Sessions: []contract.SessionFound{{
+					Session: contract.SessionInfo{ID: "s-db", Title: "From DB"},
+					Count:   1,
+				}},
+			}, nil
+		}
+	})
+	got := r.searchBy("invoice", contract.SaidByPerson, http.StatusOK)
+	if seen.Text != "invoice" || seen.By != contract.SaidByPerson {
+		t.Fatalf("seen query = %+v, want invoice/person", seen)
+	}
+	if len(got.Sessions) != 1 || got.Sessions[0].Session.ID != "s-db" {
+		t.Fatalf("result = %+v, want s-db", got)
+	}
+	r.searchBy("fail", "", http.StatusServiceUnavailable)
+	r.searchBy("invoice", "invalid", http.StatusBadRequest)
+}

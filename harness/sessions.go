@@ -6,9 +6,8 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
-	"os"
-	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -53,6 +52,8 @@ type facts struct {
 	mcpFrozen      bool
 	mcpInStore     bool
 	frozenMCPDirty bool
+	// meta holds caller-supplied metadata keys outside runtime and harness keys.
+	meta map[string]string
 }
 
 // filesOf is the folder of the kept files of the Session id.
@@ -80,7 +81,44 @@ func factsOf(metadata map[string]string, runs int) facts {
 		frozenMCP:  frozen,
 		mcpFrozen:  hasFrozen || runs > 0,
 		mcpInStore: hasFrozen,
+		meta:       callerMetadata(metadata),
 	}
+}
+
+// isHarnessKey reports whether key is owned internally by the harness.
+func isHarnessKey(key string) bool {
+	switch key {
+	case contract.SessionTitle, contract.SessionTitleBy, contract.SessionWorkspace, contract.SessionParent,
+		contract.SessionVersions, contract.SessionForked, contract.SessionFiles, contract.SessionMCPTools:
+		return true
+	}
+	return false
+}
+
+// isInternalHarnessKey reports whether key is internal state callers may not
+// set directly on creation.
+func isInternalHarnessKey(key string) bool {
+	switch key {
+	case contract.SessionTitleBy, contract.SessionVersions, contract.SessionForked, contract.SessionFiles, contract.SessionMCPTools:
+		return true
+	}
+	return false
+}
+
+// callerMetadata returns the non-reserved, non-harness metadata entries, or
+// nil when none exist.
+func callerMetadata(metadata map[string]string) map[string]string {
+	var out map[string]string
+	for k, v := range metadata {
+		if strings.HasPrefix(k, host.ReservedPrefix) || isHarnessKey(k) {
+			continue
+		}
+		if out == nil {
+			out = map[string]string{}
+		}
+		out[k] = v
+	}
+	return out
 }
 
 func (f facts) pendingMetadata() map[string]string {
@@ -165,6 +203,7 @@ func (h *Harness) infoOf(info record.Info, f facts) contract.SessionInfo {
 		Messages:  info.Messages,
 		Running:   h.isRunning(info.ID) || elsewhere.socket != "",
 		Last:      lastOf(info),
+		Metadata:  maps.Clone(f.meta),
 	}
 }
 
@@ -185,18 +224,40 @@ func (h *Harness) newest(ctx context.Context) ([]record.Info, error) {
 
 // listSessions answers GET RouteSessions.
 func (h *Harness) listSessions(w http.ResponseWriter, r *http.Request) {
-	h.look(r.Context())
-	infos, err := h.newest(r.Context())
+	query, err := parseListQuery(r)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	list := contract.SessionList{Sessions: make([]contract.SessionInfo, 0, len(infos))}
-	for _, info := range infos {
+	h.look(r.Context())
+	page, err := h.runner.Sessions(r.Context(), query)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	list := contract.SessionList{
+		Sessions: make([]contract.SessionInfo, 0, len(page.Infos)),
+		Next:     page.Next,
+	}
+	for _, info := range page.Infos {
 		f := h.remember(info.ID, factsOf(info.Metadata, info.Runs))
 		list.Sessions = append(list.Sessions, h.infoOf(info, f))
 	}
 	writeJSON(w, http.StatusOK, list)
+}
+
+func parseListQuery(r *http.Request) (store.ListQuery, error) {
+	query := store.ListQuery{Limit: listLimit, Cursor: r.URL.Query().Get("cursor")}
+	raw := r.URL.Query().Get("limit")
+	if raw == "" {
+		return query, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n <= 0 {
+		return store.ListQuery{}, models.ErrorOf(models.CodeInvalidArgument, "harness: limit must be a positive integer")
+	}
+	query.Limit = n
+	return query, nil
 }
 
 // filesInUse returns the folders of kept files that the stored Sessions use.
@@ -249,31 +310,23 @@ func (h *Harness) createSession(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &request) {
 		return
 	}
-	workspace, err := workspaceOf(request.Workspace)
+	workspace, err := h.resolveWorkspace(request.Workspace)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	metadata := map[string]string{contract.SessionWorkspace: workspace}
-	if request.Parent != "" {
-		metadata[contract.SessionParent] = request.Parent
+	metadata, err := createMetadata(request, workspace)
+	if err != nil {
+		writeError(w, err)
+		return
 	}
-	setup := h.setup()
-	chosen := setup.Default
-	if request.Model != "" || request.Effort != "" {
-		chosen.Model, chosen.Effort, err = h.choose(setup, facts{}, contract.Prompt{Model: request.Model, Effort: request.Effort})
-		// [CONTRACT] an explicit model or effort must be offered before the Session is created.
-		if err != nil {
-			writeError(w, err)
-			return
-		}
-	}
-	agent, err := h.ensureProfile(chosen.Model, chosen.Effort)
+	agent, err := h.initialAgent(request.Model, request.Effort)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
 	info, err := h.runner.CreateSession(r.Context(), host.CreateSessionRequest{
+		ID:       request.ID,
 		Agent:    agent,
 		Metadata: metadata,
 	})
@@ -286,26 +339,44 @@ func (h *Harness) createSession(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, h.infoOf(info, f))
 }
 
-// workspaceOf is the cleaned, absolute workspace a new Session names: an
-// existing directory, or the home directory when it names none.
-func workspaceOf(asked string) (string, error) {
-	if asked == "" {
-		home, err := os.UserHomeDir()
+func (h *Harness) initialAgent(model, effort string) (string, error) {
+	setup := h.setup()
+	chosen := setup.Default
+	if model != "" || effort != "" {
+		var err error
+		chosen.Model, chosen.Effort, err = h.choose(setup, facts{}, contract.Prompt{Model: model, Effort: effort})
+		// [CONTRACT] an explicit model or effort must be offered before the Session is created.
 		if err != nil {
-			return "", fmt.Errorf("harness: find the home directory: %w", err)
+			return "", err
 		}
-		asked = home
 	}
-	workspace, err := filepath.Abs(asked)
-	if err != nil {
-		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: workspace "+asked+" is not a path")
+	return h.ensureProfile(chosen.Model, chosen.Effort)
+}
+
+func createMetadata(request contract.NewSession, workspace string) (map[string]string, error) {
+	metadata := map[string]string{}
+	for k, v := range request.Metadata {
+		if isInternalHarnessKey(k) {
+			return nil, models.ErrorOf(models.CodeInvalidArgument, "harness: metadata key "+k+" is reserved")
+		}
+		metadata[k] = v
 	}
-	stat, err := os.Stat(workspace)
-	// [CONTRACT] a Session's tools work in a directory that exists.
-	if err != nil || !stat.IsDir() {
-		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: workspace "+workspace+" is not a directory")
+	if workspace != "" {
+		metadata[contract.SessionWorkspace] = workspace
 	}
-	return workspace, nil
+	if request.Parent != "" {
+		metadata[contract.SessionParent] = request.Parent
+	}
+	return metadata, nil
+}
+
+// resolveWorkspace resolves a requested workspace through Config.ResolveWorkspace,
+// or keeps it unchanged when no resolver is configured.
+func (h *Harness) resolveWorkspace(asked string) (string, error) {
+	if h.cfg.ResolveWorkspace == nil {
+		return asked, nil
+	}
+	return h.cfg.ResolveWorkspace(asked)
 }
 
 // forget drops the cached facts of a deleted Session.
@@ -321,109 +392,4 @@ func (h *Harness) forget(id string) {
 // isNotFound reports whether err says a Session does not exist.
 func isNotFound(err error) bool {
 	return errors.Is(err, record.ErrNotFound) || models.IsCode(err, models.CodeNotFound)
-}
-
-// storeTitle writes a pending title into the Session's metadata, including
-// during a Run. A refused write leaves the title pending for another attempt.
-func (h *Harness) storeTitle(id string) {
-	h.titleMu.Lock()
-	defer h.titleMu.Unlock()
-	h.mu.Lock()
-	f, ok := h.sessions[id]
-	var update map[string]string
-	if ok {
-		update = f.pendingMetadata()
-	}
-	h.mu.Unlock()
-	if update == nil {
-		return
-	}
-	if h.writeMetadata(id, update) != nil {
-		return
-	}
-	h.stored(id, update)
-}
-
-// storeTitlesLeft writes the titles that wait into the store, once the Runner
-// is closed and holds no Session.
-func (h *Harness) storeTitlesLeft(ctx context.Context) error {
-	h.titleMu.Lock()
-	defer h.titleMu.Unlock()
-	h.mu.Lock()
-	left := map[string]map[string]string{}
-	for id, f := range h.sessions {
-		if update := f.pendingMetadata(); update != nil {
-			left[id] = update
-		}
-	}
-	h.mu.Unlock()
-	var errs []error
-	for id, update := range left {
-		// [WORKAROUND] a draining Runner refuses metadata writes; remove this once it can save pending titles during shutdown.
-		err := h.takeOver(ctx, id, func(rec *record.Record) {
-			for _, key := range slices.Sorted(maps.Keys(update)) {
-				rec.Set(key, update[key])
-			}
-		})
-		if err == nil {
-			h.stored(id, update)
-		}
-		errs = append(errs, err)
-	}
-	return errors.Join(errs...)
-}
-
-// writeMetadata writes a title through the Runner, even if the watch was canceled.
-func (h *Harness) writeMetadata(id string, update map[string]string) error {
-	if err := h.runner.SetMetadata(context.WithoutCancel(h.ctx), id, update); err != nil {
-		return fmt.Errorf("harness: write the title of session %s: %w", id, err)
-	}
-	return nil
-}
-
-// stored notes that the title and frozen MCP specs of wrote are stored.
-func (h *Harness) stored(id string, wrote map[string]string) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	f, ok := h.sessions[id]
-	if !ok {
-		return
-	}
-	if raw, has := wrote[contract.SessionMCPTools]; has && marshalFrozenMCP(f.frozenMCP) == raw {
-		f.frozenMCPDirty = false
-		f.mcpInStore = true
-	}
-	title, hasTitle := wrote[contract.SessionTitle]
-	// [DATA-LOSS] a write of the Agent's title that ends after the person renamed to the same title leaves the person's to store, with who gave it.
-	if !hasTitle || f.reported != title || f.byPerson && wrote[contract.SessionTitleBy] != contract.TitleByPerson {
-		return
-	}
-	f.title, f.reported = title, ""
-}
-
-// rename answers POST RouteTitle: it shows and stores the person's title,
-// including during a Run.
-func (h *Harness) rename(w http.ResponseWriter, r *http.Request) {
-	var request contract.Rename
-	if !decode(w, r, &request) {
-		return
-	}
-	id, title := r.PathValue("id"), strings.TrimSpace(request.Title)
-	if title == "" {
-		writeError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: the title is blank"))
-		return
-	}
-	h.settle(r.Context(), id)
-	f, err := h.facts(r.Context(), id)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	f.byPerson, f.reported = true, title
-	h.mu.Lock()
-	h.sessions[id] = &f
-	h.mu.Unlock()
-	h.storeTitle(id)
-	h.hub.send(contract.NoticeSessions)
-	w.WriteHeader(http.StatusNoContent)
 }

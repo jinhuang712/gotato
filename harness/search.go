@@ -61,20 +61,37 @@ func (h *Harness) search(w http.ResponseWriter, r *http.Request) {
 		writeError(w, errSaidBy)
 		return
 	}
-	result := contract.SearchResult{Sessions: []contract.SessionFound{}}
 	if q.Text == "" {
-		writeJSON(w, http.StatusOK, result)
+		writeJSON(w, http.StatusOK, contract.SearchResult{Sessions: []contract.SessionFound{}})
 		return
 	}
-	infos, err := h.newest(r.Context())
+	result, err := h.runSearch(r.Context(), q)
 	if err != nil {
+		if r.Context().Err() != nil {
+			return
+		}
 		writeError(w, err)
 		return
 	}
-	texts := h.found.read(r.Context(), infos, h.textOf)
-	if r.Context().Err() != nil {
-		return
+	if result.Sessions == nil {
+		result.Sessions = []contract.SessionFound{}
 	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (h *Harness) runSearch(ctx context.Context, q contract.SearchQuery) (contract.SearchResult, error) {
+	if h.cfg.Search != nil {
+		return h.cfg.Search(ctx, q)
+	}
+	infos, err := h.newest(ctx)
+	if err != nil {
+		return contract.SearchResult{}, err
+	}
+	texts := h.found.read(ctx, infos, h.textOf)
+	if ctx.Err() != nil {
+		return contract.SearchResult{}, ctx.Err()
+	}
+	result := contract.SearchResult{Sessions: []contract.SessionFound{}}
 	for _, info := range infos {
 		session := h.infoOf(info, h.remember(info.ID, factsOf(info.Metadata, info.Runs)))
 		if found, ok := texts[info.ID].find(q, session.Title); ok {
@@ -82,7 +99,7 @@ func (h *Harness) search(w http.ResponseWriter, r *http.Request) {
 			result.Sessions = append(result.Sessions, found)
 		}
 	}
-	writeJSON(w, http.StatusOK, result)
+	return result, nil
 }
 
 // read returns the text of each Session of infos, read with textOf where the

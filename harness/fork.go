@@ -2,6 +2,7 @@ package harness
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -51,7 +52,7 @@ func (h *Harness) fork(w http.ResponseWriter, r *http.Request) {
 // The model of its next Run is told that what the tools changed after the cut
 // point stays changed.
 func (h *Harness) forkSession(ctx context.Context, id string, req contract.Fork) (record.Info, error) {
-	workspace, title, err := validateFork(req)
+	workspace, title, err := h.validateFork(req)
 	if err != nil {
 		return record.Info{}, err
 	}
@@ -91,7 +92,7 @@ func (h *Harness) forkSession(ctx context.Context, id string, req contract.Fork)
 	return info, nil
 }
 
-func validateFork(req contract.Fork) (workspace, title string, err error) {
+func (h *Harness) validateFork(req contract.Fork) (workspace, title string, err error) {
 	if req.Before != "" && req.At != 0 {
 		// [CONTRACT] a fork names at most one cut point: before or at.
 		return "", "", models.ErrorOf(models.CodeInvalidArgument, "harness: fork takes before or at, not both")
@@ -103,7 +104,7 @@ func validateFork(req contract.Fork) (workspace, title string, err error) {
 		}
 	}
 	if req.Workspace != "" {
-		workspace, err = workspaceOf(req.Workspace)
+		workspace, err = h.resolveWorkspace(req.Workspace)
 		if err != nil {
 			return "", "", err
 		}
@@ -113,11 +114,12 @@ func validateFork(req contract.Fork) (workspace, title string, err error) {
 
 func forkMetadata(f facts, id, workspace, title string) map[string]string {
 	metadata := map[string]string{}
+	maps.Copy(metadata, f.meta)
 	if title != "" {
 		metadata[contract.SessionTitle] = title
 		metadata[contract.SessionTitleBy] = contract.TitleByPerson
 	} else if shown := f.shownTitle(); shown != "" {
-		metadata = f.titleMetadata(strings.TrimSuffix(shown, forkTitle) + forkTitle)
+		maps.Copy(metadata, f.titleMetadata(strings.TrimSuffix(shown, forkTitle)+forkTitle))
 	}
 	if dir := orDefault(workspace, f.workspace); dir != "" {
 		metadata[contract.SessionWorkspace] = dir
