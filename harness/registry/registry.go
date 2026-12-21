@@ -12,10 +12,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"sync/atomic"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -254,6 +256,34 @@ func (r *Registry) ContextBuilder() core.ContextBuilder {
 		} else if built.SystemInstructions == "" && len(built.System) == 0 && len(snapshot.Messages) > 0 {
 			built.SystemInstructions = r.baseInstruction()
 		}
+		built.Messages = hoistOpeningWorkspaceContext(built.Messages)
 		return built, nil
 	})
+}
+
+// hoistOpeningWorkspaceContext moves an opening workspace_context notice ahead
+// of the Session's first user prompt so Sessions in the same workspace share a
+// byte-identical prefix through workspace rules before their prompts diverge.
+func hoistOpeningWorkspaceContext(msgs []models.Message) []models.Message {
+	if len(msgs) < 2 || !isOpeningPrompt(msgs[0]) {
+		return msgs
+	}
+	if msgs[1].Role != models.RoleNotice || msgs[1].Notice == nil || msgs[1].Notice.Kind != contract.NoticeWorkspaceContext {
+		return msgs
+	}
+	out := slices.Clone(msgs)
+	out[0], out[1] = out[1], out[0]
+	return out
+}
+
+func isOpeningPrompt(m models.Message) bool {
+	if m.Role != models.RoleUser {
+		return false
+	}
+	for _, p := range m.Parts {
+		if _, tagged := p.Metadata[core.MetaTag]; tagged {
+			return false
+		}
+	}
+	return true
 }

@@ -195,7 +195,7 @@ func TestARemovedWorkspaceKeepsItsConversation(t *testing.T) {
 	if !strings.Contains(afterTail, "were removed during this conversation") || !strings.Contains(afterTail, dirs[0]) {
 		t.Errorf("the second request's tail lacks the removed folder rule notice:\n%s", afterTail)
 	}
-	if len(requests[1].Messages) <= len(requests[0].Messages) || models.TextOf(requests[1].Messages[0]) != "first" {
+	if len(requests[1].Messages) <= len(requests[0].Messages) || models.TextOf(requests[1].Messages[1]) != "first" {
 		t.Errorf("the conversation did not go on from its history: %d messages after %d", len(requests[1].Messages), len(requests[0].Messages))
 	}
 	if list, err := s.client.Workspaces(context.Background()); err != nil || len(list.Workspaces) != 0 {

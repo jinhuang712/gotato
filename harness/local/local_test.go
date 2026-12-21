@@ -505,3 +505,46 @@ func TestStartupSweepsOrphanAndStaleScratchpads(t *testing.T) {
 		t.Errorf("fresh Scratchpad %s was removed: %v", keptDir, err)
 	}
 }
+
+func TestFreshSpawnSharesParentCacheKeyAndPrefix(t *testing.T) {
+	t.Parallel()
+	model := testkit.NewFakeModel(
+		testkit.ToolCalls(call(t, "sp1", contract.ToolSpawn, contract.SpawnArgs{Prompt: "fresh-worker"})),
+		testkit.Text("worker-done"),
+		testkit.Text("parent-done"),
+	)
+	cfg, workspace := desk(t, model)
+	write(t, filepath.Join(workspace, "AGENTS.md"), "Shared repository rules for prefix caching.\n")
+	s := start(t, cfg)
+	defer s.close()
+
+	parent, err := s.client.NewSession(context.Background(), contract.NewSession{Workspace: workspace})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	s.run(parent.ID, "delegate-work", model, 3)
+
+	seen := model.Requests()
+	if len(seen) != 3 {
+		t.Fatalf("model requests = %d, want 3 (parent turn 1, child turn 1, parent turn 2)", len(seen))
+	}
+	parentReq, childReq := seen[0], seen[1]
+	if parentReq.CacheKey == "" || childReq.CacheKey != parentReq.CacheKey {
+		t.Fatalf("CacheKey parent=%q child=%q, want identical non-empty key", parentReq.CacheKey, childReq.CacheKey)
+	}
+	if childReq.SystemInstructions != parentReq.SystemInstructions {
+		t.Fatalf("SystemInstructions diverged between parent and fresh child")
+	}
+	if asJSON(t, childReq.Tools) != asJSON(t, parentReq.Tools) {
+		t.Fatalf("Tools diverged between parent and fresh child")
+	}
+	if len(parentReq.Messages) < 2 || len(childReq.Messages) < 2 {
+		t.Fatalf("messages too short: parent=%d child=%d", len(parentReq.Messages), len(childReq.Messages))
+	}
+	if parentReq.Messages[0].Role != models.RoleNotice || !strings.Contains(models.TextOf(parentReq.Messages[0]), "Shared repository rules") {
+		t.Fatalf("parent Messages[0] = %+v, want hoisted workspace_context", parentReq.Messages[0])
+	}
+	if asJSON(t, childReq.Messages[0]) != asJSON(t, parentReq.Messages[0]) {
+		t.Fatalf("opening workspace_context differed:\nchild=%s\nparent=%s", asJSON(t, childReq.Messages[0]), asJSON(t, parentReq.Messages[0]))
+	}
+}

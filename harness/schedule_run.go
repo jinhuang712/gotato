@@ -76,10 +76,13 @@ func (h *Harness) runScheduled(entry scheduleEntry) {
 func (h *Harness) scheduledLaunch(entry scheduleEntry) spawnLaunch {
 	ctxMode := contract.SpawnContextFresh
 	caller := facts{workspace: entry.Workspace, model: entry.Model, effort: entry.Effort, spawnDepth: entry.SpawnDepth}
-	if entry.Context == contract.SpawnContextFork && entry.ParentSession != "" {
+	if entry.ParentSession != "" {
 		if parent, err := h.facts(h.ctx, entry.ParentSession); err == nil {
-			caller = parent
-			ctxMode = contract.SpawnContextFork
+			caller.cacheKey = parent.cacheKey
+			if entry.Context == contract.SpawnContextFork {
+				caller = parent
+				ctxMode = contract.SpawnContextFork
+			}
 		}
 	}
 	return spawnLaunch{

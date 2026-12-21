@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -166,5 +167,38 @@ func TestContextBuilderIsIdenticalAcrossWorkspaces(t *testing.T) {
 	}
 	if a, b := runIn(l1.workspace), runIn(l2.workspace); a != b {
 		t.Fatalf("SystemInstructions differed across workspaces:\n%s\n---\n%s", a, b)
+	}
+}
+
+func TestContextBuilderHoistsOpeningWorkspaceContext(t *testing.T) {
+	l := newLayout(t)
+	r := l.registry()
+	wsNotice := models.Message{
+		Role:   models.RoleNotice,
+		Notice: &models.NoticeInfo{Kind: contract.NoticeWorkspaceContext},
+		Parts:  []models.ContentPart{{Kind: models.ContentKindText, Text: "<workspace>\n" + l.workspace + "\n</workspace>"}},
+	}
+	built, err := r.ContextBuilder().Build(context.Background(), core.ContextSnapshot{
+		Messages: []models.Message{models.UserMessage("hello"), wsNotice},
+	})
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	if len(built.Messages) != 2 || built.Messages[0].Role != models.RoleNotice || models.TextOf(built.Messages[1]) != "hello" {
+		t.Fatalf("hoisted messages = %+v, want [workspace_context, user]", built.Messages)
+	}
+
+	seg := models.Message{
+		Role:  models.RoleUser,
+		Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "<segment>summary</segment>", Metadata: map[string]string{core.MetaTag: "segment"}}},
+	}
+	compacted, err := r.ContextBuilder().Build(context.Background(), core.ContextSnapshot{
+		Messages: []models.Message{seg, wsNotice},
+	})
+	if err != nil {
+		t.Fatalf("Build compacted: %v", err)
+	}
+	if compacted.Messages[0].Role != models.RoleUser || compacted.Messages[1].Role != models.RoleNotice {
+		t.Fatalf("compacted segment was reordered: %+v", compacted.Messages)
 	}
 }

@@ -65,6 +65,7 @@ type facts struct {
 	// meta holds caller-supplied metadata keys outside runtime and harness keys.
 	meta map[string]string
 	// orchestration metadata owned by the harness.
+	cacheKey     string
 	collabGroup  string
 	spawnMode    string
 	spawnDepth   int
@@ -123,6 +124,7 @@ func buildFacts(metadata map[string]string, runs int, createdAt time.Time, hasEn
 		rawMCP:       metadata[contract.SessionMCPTools],
 		mcpFrozen:    hasFrozen || hasEndedRun,
 		mcpInStore:   hasFrozen,
+		cacheKey:     metadata[cacheKeyKey],
 		collabGroup:  metadata[contract.SessionCollabGroup],
 		spawnMode:    metadata[contract.SessionSpawnMode],
 		spawnDepth:   depth,

@@ -29,6 +29,9 @@ const maxParallelTools = 8
 // agentKey is the metadata key the Runner keeps a Session's AgentProfile in.
 const agentKey = host.ReservedPrefix + "agent"
 
+// cacheKeyKey is the metadata key the Runner keeps an inherited prompt cache key in.
+const cacheKeyKey = host.ReservedPrefix + "cache_key"
+
 // profileSeparator joins a model and an effort into a profile name.
 const profileSeparator = "@"
 

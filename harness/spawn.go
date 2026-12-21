@@ -166,6 +166,10 @@ func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress mo
 	}
 }
 
+func effectiveCacheKey(f facts, id string) string {
+	return orDefault(f.cacheKey, host.CacheKey(id))
+}
+
 func (h *Harness) createSpawnedSession(ctx context.Context, req spawnLaunch) (record.Info, error) {
 	meta := map[string]string{
 		contract.SessionParent:      req.callerID,
@@ -189,7 +193,19 @@ func (h *Harness) createSpawnedSession(ctx context.Context, req spawnLaunch) (re
 	if err != nil {
 		return record.Info{}, err
 	}
-	info, err := h.runner.CreateSession(ctx, host.CreateSessionRequest{Agent: agent, Metadata: meta})
+	var cacheKey string
+	if req.callerID != "" {
+		// [CONTRACT] Share caller's prompt cache key and frozen MCP tools so fresh parallel children hit the warmed static prefix on Turn 1.
+		cacheKey = effectiveCacheKey(req.caller, req.callerID)
+		if frozen, isFrozen := h.mcpFrozenTools(req.callerID); isFrozen {
+			meta[contract.SessionMCPTools] = marshalFrozenMCP(frozen)
+		}
+	}
+	info, err := h.runner.CreateSession(ctx, host.CreateSessionRequest{
+		Agent:    agent,
+		CacheKey: cacheKey,
+		Metadata: meta,
+	})
 	if err != nil {
 		return record.Info{}, err
 	}
