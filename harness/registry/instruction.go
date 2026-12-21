@@ -43,10 +43,11 @@ const coreRulesList = `- Read a file before you change it, and change only what 
 - Keep temporary files in your Scratchpad. Use $GOTATO_SCRATCHPAD/script.py in shell commands and as a path for read, write or edit, with no leading slash. It goes away with the conversation.
 - User configuration lives in ~/.config/gotato/: models.json configures providers (providers.<id> with name, wire: anthropic-messages|openai-responses|openai-chat-completions|google-gemini, endpoint, key, env, models) and default/show/soft_ceiling_tokens; mcp.json configures MCP servers under mcpServers (command/args/env or url/headers, disabled, disabledTools). API keys belong in ~/.config/gotato/env or Settings — never ask the person to paste a key in the conversation.
 - After a change, prove it: run the test or the command that shows it works.
+- Batch independent read or search tool calls in parallel within a single turn.
 - Answer in the person's language, briefly, and give file paths where they help.`
 
 // subagentRulesList holds the harness's delegation rule when subagents are enabled.
-const subagentRulesList = `- When a task splits into multiple independent reads, searches, doc reviews, or subsystem investigations, prefer parallel spawn calls so each subagent returns concise findings without bloating the main context; pass output when you need a fixed format or "none" when only completion matters. For small local checks or sequential edits, work directly.`
+const subagentRulesList = `- When a task splits into multiple independent reads, searches, doc reviews, or subsystem investigations, prefer parallel spawn calls so each subagent returns concise findings without bloating the main context; synthesize their findings directly instead of re-reading the same files. Pass output when you need a fixed format or "none" when only completion matters, and a lower effort for simple lookups. For small local checks or sequential edits, work directly.`
 
 // rulesSection holds the harness's own rules.
 const rulesSection = "<rules>\n" + coreRulesList + "\n" + subagentRulesList + "\n</rules>"

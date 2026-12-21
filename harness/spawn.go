@@ -7,6 +7,7 @@ import (
 	"maps"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -126,6 +127,7 @@ type spawnLaunch struct {
 }
 
 func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress models.ToolProgressFunc) (models.ToolResult, error) {
+	startedAt := time.Now()
 	if !h.orch.acquireSpawnSlot() {
 		return failedToolResult(fmt.Sprintf("Maximum concurrent spawned sessions (%d) reached; wait for existing work to finish.", maxConcurrentSpawns)), nil
 	}
@@ -138,9 +140,11 @@ func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress mo
 		ctxMode: req.plan.ctxMode, mode: req.plan.mode, callerID: req.callerID,
 		output: req.plan.output, prompt: req.plan.prompt,
 	})
+	var stats *spawnStats
 	var onEvent func(core.Event)
-	if req.plan.mode == contract.SpawnModeWait && progress != nil {
-		onEvent = forwardSpawnProgress(progress)
+	if req.plan.mode == contract.SpawnModeWait {
+		stats = newSpawnStats(startedAt)
+		onEvent = spawnEventHook(stats, progress)
 	}
 	handle, err := h.startRunHandle(ctx, child.ID, contract.Prompt{
 		Text:   childPrompt,
@@ -156,13 +160,13 @@ func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress mo
 	}
 	switch req.plan.mode {
 	case contract.SpawnModeWait:
-		return h.awaitSpawn(ctx, child.ID, req.plan.output, handle)
+		return h.awaitSpawn(ctx, spawnWait{childID: child.ID, output: req.plan.output, handle: handle, stats: stats})
 	case contract.SpawnModeNotify:
 		h.watchNotifySpawn(child.ID, req.callerID, handle)
-		return spawnAsyncResult(child.ID, req.plan.mode, fmt.Sprintf("Started background session %s (will notify when done).", child.ID)), nil
+		return spawnAsyncResult(child.ID, req.plan.mode, millisSince(startedAt), fmt.Sprintf("Started background session %s (will notify when done).", child.ID)), nil
 	default:
 		h.watchDetachSpawn(handle)
-		return spawnAsyncResult(child.ID, req.plan.mode, fmt.Sprintf("Started independent session %s.", child.ID)), nil
+		return spawnAsyncResult(child.ID, req.plan.mode, millisSince(startedAt), fmt.Sprintf("Started independent session %s.", child.ID)), nil
 	}
 }
 
@@ -264,7 +268,7 @@ func buildSpawnPrompt(spec spawnPromptSpec) string {
 }
 
 func spawnDisciplineLine(mode, output string) string {
-	base := "Spawned session rules: Stay focused on the task below. Do not write narration or progress text between tool calls"
+	base := "Spawned session rules: Stay focused on the task below. Batch independent read/bash calls in parallel within one turn, use targeted searches instead of reading whole files, and stop as soon as you have the answer. Do not write narration or progress text between tool calls"
 	if isHelperMode(mode) {
 		base += ", and do not call update_session."
 	} else {
@@ -280,30 +284,39 @@ func spawnDisciplineLine(mode, output string) string {
 	}
 }
 
-func (h *Harness) awaitSpawn(ctx context.Context, childID, output string, handle *launchHandle) (models.ToolResult, error) {
+type spawnWait struct {
+	childID string
+	output  string
+	handle  *launchHandle
+	stats   *spawnStats
+}
+
+func (h *Harness) awaitSpawn(ctx context.Context, w spawnWait) (models.ToolResult, error) {
 	defer h.orch.releaseSpawnSlot()
 	meta := map[string]string{
-		contract.MetaSessionID: childID,
+		contract.MetaSessionID: w.childID,
 		contract.MetaSpawnMode: contract.SpawnModeWait,
 	}
 	select {
-	case outcome := <-handle.done:
-		return spawnWaitResult(childID, output, meta, outcome), nil
+	case outcome := <-w.handle.done:
+		w.stats.writeMetadata(meta)
+		return spawnWaitResult(w.childID, w.output, meta, outcome), nil
 	case <-ctx.Done():
+		w.stats.writeMetadata(meta)
 		// [LIVENESS] Return inside core's 500ms cancel grace with session_id intact and abort child on a detached context.
-		runID := handle.runID()
+		runID := w.handle.runID()
 		h.orch.wg.Go(func() {
 			abortCtx, cancel := context.WithTimeout(context.Background(), spawnCancelTimeout)
 			defer cancel()
 			if runID != "" {
-				_ = h.runner.AbortSession(abortCtx, childID, host.AbortRun(runID))
+				_ = h.runner.AbortSession(abortCtx, w.childID, host.AbortRun(runID))
 			} else {
-				_ = h.runner.AbortSession(abortCtx, childID)
+				_ = h.runner.AbortSession(abortCtx, w.childID)
 			}
 		})
 		return models.ToolResult{
 			Status:    models.ToolResultStatusCanceled,
-			SafeError: fmt.Sprintf("Spawned session %s was canceled.", childID),
+			SafeError: fmt.Sprintf("Spawned session %s was canceled.", w.childID),
 			Metadata:  meta,
 		}, nil
 	}
@@ -348,12 +361,13 @@ func spawnWaitResult(childID, output string, meta map[string]string, outcome run
 	}
 }
 
-func spawnAsyncResult(childID, mode, text string) models.ToolResult {
+func spawnAsyncResult(childID, mode string, latencyMS float64, text string) models.ToolResult {
 	return models.ToolResult{
 		Status: models.ToolResultStatusOK,
 		Metadata: map[string]string{
-			contract.MetaSessionID: childID,
-			contract.MetaSpawnMode: mode,
+			contract.MetaSessionID:      childID,
+			contract.MetaSpawnMode:      mode,
+			contract.MetaSpawnLatencyMS: formatLatencyMS(latencyMS),
 		},
 		Content: []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
 	}
