@@ -645,15 +645,29 @@ Independent `Speed` card in the right Overview sidebar showing output throughput
 
 - **Exploration prototype:** [card-speed.html](prototype/explorations/card-speed.html)
 
-**Proof**: Offscreen 2026-12-21. TestExpandedMeasurementScale and TestExpandedUsageFillsColumn check chart height and column alignment. TestOneTimerWhileCacheIsExpanded checks one countdown.
+**Expanded Speed, 2026-12-21.** The [approved prototype](prototype/screens/s4-speed.html) replays measurements from 67 replies. It records the design while native work continues. See *Pair speed and first token trends*.
 
-**Files** (1):
+| [Studies](prototype/explorations/speed.html) | What changed | Verdict |
+|---|---|---|
+| A | Switch between throughput and first token delay | The reader loses the other trend. |
+| B | Align two curves on one horizontal axis | Chosen with smooth curves, a time window and no reply detail panel. |
+| C | Show time spent waiting and generating for one reply | This gives one reply more space than the trends. |
+
+**Proof**: Offscreen 2026-12-21. TestExpandedMeasurementScale and TestExpandedUsageFillsColumn check chart height and column alignment. TestOneTimerWhileCacheIsExpanded checks one countdown. Speed design only, 2026-12-21. Playwright matched all three studies and the approved page to their originals at 1244 and 430 px. Checked linked readings, averages and medians, time windows, compaction gaps and reset from an empty range.
+
+**Files** (3):
 
 - [card-speed.html](<prototype/explorations/card-speed.html>) (exploration)
+- [speed.html](<prototype/explorations/speed.html>) (exploration)
+- [s4-speed.html](<prototype/screens/s4-speed.html>) (prototype)
 
 **Delivered by** (1):
 
 - 🟨 Inspection
+
+**Shaped by** (1):
+
+- Pair speed and first token trends
 
 **Draws** (2):
 

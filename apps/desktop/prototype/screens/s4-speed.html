@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Gotato · Speed · DeepSeek V4.1 Flash</title>
+<link rel="stylesheet" href="../assets/measurements.css">
+<style>
+
+:root{--speed:#487ed7;--delay:#319d89;--avg:#657488;--median:#84909b;--paper2:#f7f8f9;--quiet:#767981}
+.dark{--speed:#85aff8;--delay:#6bc9b2;--avg:#c5cad7;--median:#c1c5c8;--paper2:#292a2c;--quiet:#a3a6ab}
+[hidden]{display:none!important}
+.desktop{height:100dvh}.session.active:before{background:var(--quiet)}
+header .icon{width:17px;height:17px}header button{padding:7px}header .muted{margin-left:3px}
+header button:not(#collapse){color:var(--quiet)}
+main{width:min(878px,100% - 80px);margin:21px auto 20px}
+.controls,.title,.refs,.ref,.stats,.tag,.times,.gapTitle,.pauseItem,.windowBtn,.sub{display:flex;align-items:center}
+.controls,.title,.stats,.times,.gapTitle{justify-content:space-between}
+.controls{margin-bottom:28px;gap:14px}
+.controls .segment{background:var(--soft);border-radius:9px;padding:3px}
+.controls .segment button{padding:4px 13px;font-size:12px;line-height:18px}
+.controls .segment button.on{box-shadow:0 1px 3px #15192212,0 0 0 0.5px var(--line)}
+.windowBtn{gap:6px;font-size:12px;padding:6px 8px;color:var(--sub);margin-right:-8px}
+.windowBtn .icon{width:15px;height:15px;color:var(--sub)}
+.windowBtn .caret,.caret{width:13px;height:13px}
+.windowBtn[aria-expanded=true] .caret,.gapButton[aria-expanded=true] .caret{transform:rotate(180deg)}
+#period{margin:-17px 0 26px;padding:15px 18px 12px;border-radius:13px;background:var(--paper2)}
+#period .pair{flex-wrap:wrap}
+#period .segment button{padding:2px 13px}
+#brush{height:28px;margin:14px 0 5px;cursor:crosshair;touch-action:none;user-select:none}
+#brush svg{width:100%;height:100%;display:block}#brush .grip{fill:var(--paper);stroke:var(--speed)}
+#brush [data-handle]{cursor:ew-resize}
+.times{color:var(--quiet);font-size:11px}
+.title{align-items:center;gap:12px}
+.seriesTitle{display:flex;align-items:center;gap:8px}
+.seriesTitle .icon{width:17px;height:17px;color:var(--hue);stroke-width:1.65}
+.seriesTitle h2{font-weight:570;font-size:15px;letter-spacing:-.23px}
+.title small{font-size:12px;color:var(--quiet);font-weight:400;letter-spacing:0}
+.rate{--hue:var(--speed)}.delay{--hue:var(--delay)}
+.refs{gap:21px;padding-right:3px}
+.ref{gap:6px;font-size:12px;color:var(--quiet);padding:3px 4px}
+.ref svg{width:19px;height:10px;color:var(--sub)}
+.ref b{color:var(--ink);font-weight:540;min-width:33px;text-align:right}
+.ref.off{opacity:.48}.ref.off svg{opacity:.1}
+#charts section{margin:0}#charts section+section{margin-top:27px}
+.plot{margin-top:13px;cursor:crosshair;touch-action:pan-y}
+.plot svg{width:100%;overflow:visible}
+.plot text{font-variant-numeric:tabular-nums}
+
+
+
+
+.tag .icon{width:15px;height:15px}
+
+.tag small{font-size:12px;color:var(--sub)}
+
+
+
+button:disabled{opacity:.32;cursor:default}
+.stats{margin-top:28px;gap:15px}
+.stat .sub,.gapButton{font-size:12px;color:var(--quiet);gap:6px;margin-bottom:6px}
+.sub .icon,.gapButton .icon{width:14px;height:14px}
+.stat strong{font-size:19px;letter-spacing:-.46px;font-weight:550}
+.stat strong small{font-size:12px;color:var(--sub);font-weight:400;margin-left:4px;letter-spacing:0}
+.gapButton{display:flex;align-items:center;text-align:left;padding:2px 4px;margin:-2px -4px 4px}
+#pauses,#notes{margin:20px 0 0;background:var(--paper2);border-radius:12px;padding:14px 17px;font-size:12px;color:var(--sub)}
+#notes p+p{margin-top:7px}
+.pauseItem{width:100%;text-align:left;gap:15px;min-height:32px}
+.pauseItem .gapScale{background:var(--tint);height:4px;border-radius:4px;flex:1}
+.gapScale i{height:4px;background:var(--quiet);border-radius:4px;display:block}
+.pauseItem span:last-child{min-width:54px;text-align:right;font-weight:530;color:var(--ink)}
+.gapTitle{color:var(--ink);margin-bottom:8px}
+.gapTitle button{color:var(--sub)}
+#restore{display:block;width:260px;margin-left:auto;background:var(--paper2);border-radius:15px;padding:13px}
+#restore>svg{width:100%;margin:8px 0}
+#restore .pair{font-size:12px}
+@media(max-width:1110px){main{width:calc(100% - 58px)}.desktop{grid-template-columns:198px minmax(0,1fr)}}
+@media(max-width:975px){.desktop{grid-template-columns:1fr}aside{display:none}article{margin:7px}main{width:min(850px,100% - 58px)}}
+@media(max-height:760px){main{margin-top:10px}.controls{margin-bottom:21px}.stats{margin-top:22px}#charts section+section{margin-top:21px}}
+@media(max-width:730px){
+ .stats{display:grid;grid-template-columns:1fr 1fr;gap:20px 26px}
+
+
+ .tag{gap:4px}.tag small{font-size:11px}.title{gap:8px}.refs{gap:11px}
+ .stats{margin-top:23px}.refs .ref{padding:3px 1px}
+ .controls{margin-bottom:22px}
+}
+@media(max-width:560px){
+ article{margin:5px}header{height:46px;padding:0 11px 0 16px;gap:6px}header .muted{font-size:11px}header button{padding:5px}
+ main{width:calc(100% - 36px);margin-top:13px}
+ .controls{gap:6px;margin-bottom:25px}.controls .segment button{padding:3px 10px}
+ .windowBtn{gap:4px}.windowBtn .icon{width:14px;height:14px}
+ .title{gap:4px;flex-wrap:wrap}.seriesTitle{gap:6px}.seriesTitle h2{font-size:14px}
+ .seriesTitle .icon{width:16px;height:16px}.title small{font-size:11px}
+ .refs{gap:11px;padding-right:0}.ref{font-size:11px;gap:4px}.ref b{min-width:0}
+ .ref svg{width:14px}.tag{font-size:12px}
+ #charts section+section{margin-top:25px}.plot{margin-top:13px}
+
+ .stats{gap:18px 20px}.stat .sub,.gapButton{font-size:11px;margin-bottom:4px}.stat strong{font-size:18px}
+ .stat strong small{font-size:11px}
+ #period{padding:11px 13px}#period .segment button{padding:3px 9px}
+ .pauseItem{gap:10px;font-size:11px;padding:5px 3px}.dateExtra{display:none}
+}
+@media(max-width:405px){
+ .controls .segment button{padding:3px 8px}.ref svg{width:12px}.title{align-items:flex-start;flex-direction:column;gap:5px}
+ .refs{gap:15px}.ref{font-size:11px}.ref svg{width:17px}
+.tag{font-size:11.5px}.tag small{font-size:10.5px}
+ .stats{gap:15px 9px}.dateExtra{display:none}.windowBtn{font-size:11px}.stat .sub,.gapButton{gap:4px}
+}
+
+.title .latest{margin-left:5px;color:var(--ink);display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap}
+.latest strong{font-size:18px;font-weight:560;letter-spacing:-.55px}
+.latest small{font-size:12px;letter-spacing:0}
+.title .seriesTitle h2{color:var(--sub);font-size:14px;font-weight:510}
+
+.stats{margin-top:16px}
+section.stats{margin-bottom:0}
+#charts .plot{margin-top:9px}
+#charts section+section{margin-top:23px}
+#charts .title{min-height:29px}
+#notes{margin:-14px 0 19px}
+.refs .ref:hover{background:var(--tint)}
+@media(max-width:560px){
+ .title{flex-direction:column;align-items:stretch;gap:7px}
+ .latest strong{font-size:17px}
+ .title .seriesTitle h2{font-size:14px}
+ .title .latest{margin-left:auto}
+ .refs{gap:20px}.ref{font-size:12px}.ref b{font-size:12px}
+ .ref svg{width:18px}
+ .controls{margin-bottom:20px}
+
+ .summary{margin-top:13px}
+
+ .stats{gap:16px 14px}
+ #charts section+section{margin-top:19px}
+ #notes{margin-top:0}
+}
+@media(max-width:405px){
+ .stats{margin-top:10px}
+ .controls{margin-bottom:15px}
+ .title{gap:5px}
+}
+
+.stats{margin:27px 0 0}.title .latest{min-width:75px}.plot{cursor:crosshair}#charts section+section{margin-top:25px}#charts .plot{margin-top:12px} @media(max-width:560px){.stats{margin:23px 0 0}.title .latest{justify-content:flex-end}.controls{margin-bottom:21px}#charts section+section{margin-top:20px}}
+
+/* Preserve the two series headings and controls while the cursor is in a gap. */
+.title .latest{min-width:88px}
+.latest .absent{color:var(--quiet);font-size:16px;letter-spacing:0}
+#intervalNote{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
+#intervalNote .icon{width:14px;height:14px;color:var(--quiet)}
+#intervalNote small{font:inherit}
+#intervalNote .short{display:none}
+#emptyPlot{text-align:center;display:flex;align-items:center;justify-content:center;flex-direction:column;min-height:clamp(200px,44vh,460px);gap:8px}
+#emptyPlot .icon{width:25px;height:25px;margin-bottom:6px;color:var(--quiet)}
+#emptyPlot p{font-size:13px;color:var(--sub)}
+#emptyPlot button{margin-top:9px;background:var(--soft);padding:6px 13px}
+#emptyPlot button:hover{background:var(--tint)}
+#period .pair{gap:9px 16px}
+#period .grip{stroke-width:1}
+#charts .title .refs .ref{min-height:28px}
+#charts .title .refs .ref:focus-visible{outline-offset:1px}
+.refs .ref:hover .example{color:var(--ink)}
+#charts .title .refs .ref.off{opacity:.58}
+#charts .title .refs .ref.off svg{opacity:.28}
+#charts section+section{margin-top:21px}
+#charts .plot{margin-top:10px}
+.stats{margin:25px 0 0;align-items:flex-start}
+.gapButton{font-weight:400}
+.stat .sub,.stat .gapButton{line-height:17px}
+.stat strong{line-height:1.2}
+.seriesTitle h2{color:var(--ink)!important;font-weight:550!important}
+#period .segment{flex-shrink:0}
+@media(max-width:730px){
+ #intervalNote .long{display:none}#intervalNote .short{display:inline}
+ #intervalNote{gap:4px;font-size:11px}
+ .stats{row-gap:17px}
+ .windowBtn{flex-shrink:0}
+ .controls{gap:5px}
+}
+@media(max-width:560px){
+ .stats{margin-top:23px}
+ #charts .plot{margin-top:7px}
+ #charts .title{gap:4px}
+ #charts section+section{margin-top:20px}
+ .title .latest{min-width:0}
+ .stat strong{font-size:18px}
+ #intervalNote .icon{display:none}
+ .controls{position:relative}
+ #intervalNote{position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 2px);white-space:nowrap}
+ #intervalNote:not([hidden]){color:var(--sub);background:var(--paper);padding:0 5px}
+ .controls .segment button{padding-inline:8px}
+ #period{margin:-10px 0 20px}
+}
+@media(max-width:405px){
+ .windowBtn{font-size:11px}
+ .windowBtn .icon:not(.caret){display:none}
+ .controls .segment button{padding-inline:6px}
+ .stats{column-gap:10px}
+}
+</style>
+<div class="desktop">
+  <aside></aside>
+  <article>
+    <header></header>
+    <div class="scroll"><main></main></div>
+  </article>
+</div>
+<script src="../assets/speed.js"></script>
+<script>
+const {$, paths, icon} = window.speedStudy
+$('aside').innerHTML=`<div class="sideLink">${icon('new')} New conversation</div><div class="sideLink">${icon('search')} Search</div><div class="flex folder">${icon('folder','s')} gotato</div>
+ <div class="session active"><div>Long talk</div><small>Dec 14</small></div>
+ <div class="spacer"></div><div class="sideLink">${icon('settings')} Settings</div>`
+Object.assign(paths,{
+ speed:'M4 19a10 10 0 1 1 16 0M12 15l5-7M13.5 15a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
+ wave:'M2 13h5l3-9 4 16 3-10 2 3h3',
+ clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',
+ peak:'M2 18l7-12 4 7 3-5 6 10H2M6.7 10.4l2.2 1.8 2.4-1.8',
+ mean:'M3 7h7m3 0h8M3 12h18M3 17h9m4 0h5',
+ bars:'M4 19V11M9 19V5M14 19v-7M19 19V8',
+ prev:'M14 5l-7 7 7 7',
+ pin:'M14 3l7 7m-1-1-5 5v4l-1 1-9-9 1-1h4l5-5M9 15l-6 6',
+})
+
+// DeepSeek V4.1 Flash, 14 Dec 2026. Times and durations in microseconds.
+const record={
+  replies: [
+    {"n":1,"at":1797224776150495,"elapsed":15013695,"ttft":1559038,"out":1641},
+    {"n":2,"at":1797224791171664,"elapsed":23438156,"ttft":952947,"out":2608},
+    {"n":3,"at":1797224814614761,"elapsed":2690509,"ttft":1287069,"out":163},
+    {"n":4,"at":1797224817309002,"elapsed":9450735,"ttft":1108501,"out":1123},
+    {"n":5,"at":1797224826765882,"elapsed":5897000,"ttft":956198,"out":712},
+    {"n":6,"at":1797224832669950,"elapsed":5069695,"ttft":1075771,"out":623},
+    {"n":7,"at":1797224845642236,"elapsed":5310489,"ttft":1502246,"out":594},
+    {"n":8,"at":1797224850963670,"elapsed":4713050,"ttft":1033662,"out":577},
+    {"n":9,"at":1797224855680681,"elapsed":4987429,"ttft":1185738,"out":565},
+    {"n":10,"at":1797224860672979,"elapsed":4744414,"ttft":1536287,"out":556},
+    {"n":11,"at":1797224865420504,"elapsed":10190548,"ttft":986653,"out":1344},
+    {"n":12,"at":1797224875620953,"elapsed":4845940,"ttft":1526548,"out":570},
+    {"n":13,"at":1797224886291961,"elapsed":8833221,"ttft":1011156,"out":1103},
+    {"n":14,"at":1797224895130672,"elapsed":19569030,"ttft":1326421,"out":2216},
+    {"n":15,"at":1797224914702701,"elapsed":6139344,"ttft":1284116,"out":698},
+    {"n":16,"at":1797224920848138,"elapsed":6413050,"ttft":1144140,"out":746},
+    {"n":17,"at":1797224927265869,"elapsed":5835602,"ttft":1196744,"out":640},
+    {"n":18,"at":1797224940044955,"elapsed":8771930,"ttft":1261665,"out":954},
+    {"n":19,"at":1797224948822664,"elapsed":5467014,"ttft":1041078,"out":608},
+    {"n":20,"at":1797224954294712,"elapsed":4963272,"ttft":1101059,"out":580},
+    {"n":21,"at":1797224959263021,"elapsed":4936470,"ttft":1345391,"out":564},
+    {"n":22,"at":1797224964205184,"elapsed":4658660,"ttft":1240128,"out":563},
+    {"n":23,"at":1797224979962311,"elapsed":5513237,"ttft":1347425,"out":592},
+    {"n":24,"at":1797224985480901,"elapsed":5068663,"ttft":939904,"out":603},
+    {"n":25,"at":1797224990554880,"elapsed":5977542,"ttft":1156442,"out":662},
+    {"n":26,"at":1797224996535877,"elapsed":6744852,"ttft":1192395,"out":762},
+    {"n":27,"at":1797225003286220,"elapsed":4812256,"ttft":1228995,"out":534},
+    {"n":28,"at":1797225050470050,"elapsed":5777305,"ttft":1898906,"out":570},
+    {"n":29,"at":1797225056252093,"elapsed":4858386,"ttft":1295852,"out":558},
+    {"n":30,"at":1797225061116464,"elapsed":9352071,"ttft":1132001,"out":1091},
+    {"n":31,"at":1797225070473383,"elapsed":5176207,"ttft":1331419,"out":576},
+    {"n":32,"at":1797225075666612,"elapsed":5406734,"ttft":1119539,"out":600},
+    {"n":33,"at":1797225150945391,"elapsed":5722231,"ttft":1221311,"out":653},
+    {"n":34,"at":1797225156674514,"elapsed":5944415,"ttft":1465495,"out":659},
+    {"n":35,"at":1797225162649016,"elapsed":5072953,"ttft":1298738,"out":583},
+    {"n":36,"at":1797225167728270,"elapsed":8109657,"ttft":1646640,"out":956},
+    {"n":37,"at":1797225175844660,"elapsed":9250879,"ttft":1190859,"out":1136},
+    {"n":38,"at":1797225194313415,"elapsed":12540486,"ttft":1344077,"out":1607},
+    {"n":39,"at":1797225206859180,"elapsed":10182942,"ttft":1230961,"out":1394},
+    {"n":40,"at":1797225217047673,"elapsed":6066913,"ttft":1313857,"out":705},
+    {"n":41,"at":1797225276212318,"elapsed":6088393,"ttft":1379927,"out":698},
+    {"n":42,"at":1797225282306740,"elapsed":7288242,"ttft":1334091,"out":870},
+    {"n":43,"at":1797225289601545,"elapsed":6461397,"ttft":1156240,"out":733},
+    {"n":44,"at":1797225296068275,"elapsed":8948860,"ttft":1311092,"out":1103},
+    {"n":45,"at":1797225305023199,"elapsed":9593651,"ttft":1460345,"out":1209},
+    {"n":46,"at":1797225323520449,"elapsed":10781457,"ttft":2003133,"out":1075},
+    {"n":47,"at":1797225334307463,"elapsed":6284343,"ttft":1488029,"out":664},
+    {"n":48,"at":1797225340597068,"elapsed":5384669,"ttft":1320588,"out":614},
+    {"n":49,"at":1797225345987790,"elapsed":6491361,"ttft":1509537,"out":653},
+    {"n":50,"at":1797225416242697,"elapsed":6159779,"ttft":1453388,"out":688},
+    {"n":51,"at":1797225422407943,"elapsed":5778170,"ttft":1411253,"out":635},
+    {"n":52,"at":1797225428191139,"elapsed":8286820,"ttft":1176878,"out":1050},
+    {"n":53,"at":1797225436483969,"elapsed":5457844,"ttft":1201143,"out":624},
+    {"n":54,"at":1797225441945440,"elapsed":5269853,"ttft":1215724,"out":599},
+    {"n":55,"at":1797225528459990,"elapsed":5920876,"ttft":1420278,"out":592},
+    {"n":56,"at":1797225534408821,"elapsed":5834493,"ttft":1329576,"out":646},
+    {"n":57,"at":1797225540247923,"elapsed":5641108,"ttft":1468899,"out":606},
+    {"n":58,"at":1797225545893730,"elapsed":6350595,"ttft":1172193,"out":714},
+    {"n":59,"at":1797225552252666,"elapsed":5231766,"ttft":1194727,"out":612},
+    {"n":60,"at":1797225680901614,"elapsed":5261927,"ttft":1212164,"out":603},
+    {"n":61,"at":1797225686169538,"elapsed":7428201,"ttft":1166911,"out":708},
+    {"n":62,"at":1797225693601401,"elapsed":12543834,"ttft":1582889,"out":1322},
+    {"n":63,"at":1797225706155851,"elapsed":5468864,"ttft":1632302,"out":634},
+    {"n":64,"at":1797225711688766,"elapsed":7333634,"ttft":1737534,"out":723},
+    {"n":65,"at":1797225719070656,"elapsed":2270552,"ttft":1461685,"out":142},
+    {"n":66,"at":1797225721356366,"elapsed":2421190,"ttft":1694393,"out":144},
+    {"n":67,"at":1797225723791232,"elapsed":3626844,"ttft":1924176,"out":277}
+  ],
+  spans: [
+    {"Start":1797224837745134,"End":1797224845641967,"State":"done"},
+    {"Start":1797224880473099,"End":1797224886291727,"State":"done"},
+    {"Start":1797224933111178,"End":1797224933113477,"State":"failed"},
+    {"Start":1797224933117149,"End":1797224940044625,"State":"done"},
+    {"Start":1797224968869352,"End":1797224979961830,"State":"done"},
+    {"Start":1797225008100980,"End":1797225008102797,"State":"failed"},
+    {"Start":1797225008104699,"End":1797225016107071,"State":"done"},
+    {"Start":1797225016107084,"End":1797225050468681,"State":"done"},
+    {"Start":1797225081081653,"End":1797225089750416,"State":"done"},
+    {"Start":1797225089750428,"End":1797225150944904,"State":"done"},
+    {"Start":1797225185101502,"End":1797225194312972,"State":"done"},
+    {"Start":1797225223116551,"End":1797225223118224,"State":"failed"},
+    {"Start":1797225223120532,"End":1797225231263305,"State":"done"},
+    {"Start":1797225231263320,"End":1797225276211331,"State":"done"},
+    {"Start":1797225314618945,"End":1797225314620632,"State":"failed"},
+    {"Start":1797225314622499,"End":1797225323518870,"State":"done"},
+    {"Start":1797225352481817,"End":1797225352484195,"State":"failed"},
+    {"Start":1797225352486498,"End":1797225359811959,"State":"done"},
+    {"Start":1797225359811978,"End":1797225416241956,"State":"done"},
+    {"Start":1797225447218002,"End":1797225447220635,"State":"failed"},
+    {"Start":1797225447222557,"End":1797225454357285,"State":"done"},
+    {"Start":1797225454357311,"End":1797225528457707,"State":"done"},
+    {"Start":1797225557487785,"End":1797225557491854,"State":"failed"},
+    {"Start":1797225557496504,"End":1797225565330777,"State":"done"},
+    {"Start":1797225565330791,"End":1797225680899132,"State":"done"}
+  ]
+}
+Object.assign(paths,{
+ moon:'M20.3 14.1A8.7 8.7 0 0 1 9.9 3.7a8.7 8.7 0 1 0 10.4 10.4Z',
+ calendar:'M4 5h16v16H4zM8 3v5m8-5v5M4 10h16',
+ fold:'M4 12h16M7 4l5 5 5-5M7 20l5-5 5 5',
+ replies:'M4 4h16v12H9l-5 4zM8 8h8m-8 4h5',
+ range:'M5 5H3v14h2m14 0h2V5h-2M8 12h8m-3-3 3 3-3 3M11 9l-3 3 3 3',
+})
+const full=record.replies.map(r=>{
+ const decode=r.ttft>0&&r.elapsed>r.ttft?r.elapsed-r.ttft:r.elapsed
+ return {...r,decode,delay:r.ttft>0?r.ttft/1e6:null, rate:decode>0&&r.out>0?r.out*1e6/decode:null,end:r.at+r.elapsed}
+})
+const first=full[0].at,last=full.at(-1).end,duration=last-first
+const minute=60e6,second=1e6
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+const integer=v=>v.toLocaleString('en-US')
+const clock=(t,fine=true)=>new Date(t/1000+8*3600000).toISOString().slice(11,fine?19:16)
+const human=us=>{const n=Math.round(us/second);return n>=60?Math.floor(n/60)+'m '+String(n%60).padStart(2,'0')+'s':n+'s'}
+const sum=a=>a.reduce((n,v)=>n+v,0)
+const median=a=>{const s=a.toSorted((u,v)=>u-v),i=Math.floor(s.length/2);return s.length%2?s[i]:(s[i-1]+s[i])/2}
+const fmt=(key,v)=>v==null?'—':key==='rate'?v.toFixed(1):v.toFixed(2)
+const stat=(sym,title,v,unit='')=>`<div class="stat"><div class="sub">${icon(sym)}${title}</div><strong>${v}<small>${unit}</small></strong></div>`
+const gaps=[]
+for(let i=1;i<full.length;i++){
+ const a=full[i-1].end,b=full[i].at
+ const spans=record.spans.filter(s=>s.Start>=a&&s.End<=b)
+ if(!spans.length)continue
+ const done=spans.filter(s=>s.State==='done')
+ const gap={start:a,end:b,done:done.length,failed:spans.length-done.length}
+ full[i].gap=gap
+ gaps.push(gap)
+}
+function spark(x,h,ink){
+ const groups=[]
+ for(const r of full){
+   if(!groups.length||r.gap)groups.push([])
+   groups.at(-1).push([x(r.at),h-4-(r.rate-75)/135*(h-9)])
+ }
+ return groups.map(g=>{
+   const d=curve(g)
+   return `<path d="${d} V${h-4} H${g[0][0]} Z" fill="${ink}" opacity=".22"/><path d="${d}" fill="none" stroke="${ink}" stroke-linecap="round" stroke-width="1.5"/>`
+ }).join('')
+}
+let lo=first,hi=last,preset=0,visible=[],inRange=[],stats={},chosen=null,locked=false,closed=false
+const enabled={rate:{avg:true,med:true},delay:{avg:true,med:true}}
+const ruler={rate:{min:80,max:220,ticks:[80,120,160,200]},delay:{min:.6,max:2.4,ticks:[.6,1.2,1.8,2.4]}}
+const rightPad=9
+function summarize(){
+ visible=full.filter(r=>lo<=r.at&&r.at<=hi)
+ inRange=gaps.filter(g=>g.start<hi&&g.end>lo)
+ const speed=visible.filter(r=>r.rate!==null), delay=visible.map(r=>r.delay).filter(v=>v!==null)
+ const out=sum(speed.map(r=>r.out)),sec=sum(speed.map(r=>r.decode))/1e6
+ stats={
+    rate:{avg:speed.length?out/sec:null,med:speed.length?median(speed.map(r=>r.rate)):null},
+    delay:{avg:delay.length?sum(delay)/delay.length:null,med:delay.length?median(delay):null},
+    tokens:sum(visible.map(r=>r.out)), peak:speed.length?Math.max(...speed.map(r=>r.rate)):null
+ }
+}
+// Nonuniform sample spacing, with horizontal tangents at extrema.
+function curve(block){
+ const slopes=block.slice(1).map(([x,y],i)=>(y-block[i][1])/(x-block[i][0]))
+ const arms=block.map((_,i)=>{
+   const a=slopes[i-1],b=slopes[i]
+   if(i===0||i===slopes.length)return [1/3,(a??b??0)/3]
+   if(a*b<=0)return [.47,0]
+   return [1/3,2*a*b/(3*(a+b))]
+ })
+ let d='M'+block[0].join(' ')
+ for(let i=1;i<block.length;i++){
+   const [x,y]=block[i-1], [u,v]=block[i], step=u-x
+   const [a,b]=arms[i-1], [c,f]=arms[i]
+   d+=` C${x+a*step} ${y+b*step} ${u-c*step} ${v-f*step} ${u} ${v}`
+ }
+ return d
+}
+
+let byTime=false
+const interrupted=r=>r.gap && inRange.includes(r.gap)
+const clippedGap=g=>Math.min(hi,g.end)-Math.max(lo,g.start)
+function references(k){
+ return ['avg','med'].map(id=>{
+ const active=enabled[k][id],name=id==='avg'?'Average':'Median'
+ return `<button class="ref ${active?'':'off'}" data-key="${k}" data-ref="${id}" aria-pressed="${active}" title="Toggle ${name.toLowerCase()}">
+ <svg viewBox="0 0 19 10"><path d="M1 5h18" stroke="currentColor" stroke-dasharray="${id==='avg'?'5 4':'1 3.2'}" stroke-width="1.4" stroke-linecap="round"/></svg>
+ ${name}<b>${fmt(k,stats[k][id])}</b></button>`
+ }).join('')
+}
+function section(k){
+ const rate=k==='rate'
+ return `<section class="${k}"><div class="title"><div class="seriesTitle">${icon(rate?'wave':'clock')}<h2>${rate?'Output speed':'First token'}</h2><span class="latest"></span></div>
+ <div class="refs"></div></div><div class="plot"></div></section>`
+}
+function chart(k){
+ const el=$('.'+k+' .plot'),w=el.clientWidth,small=w<540,rate=k==='rate'
+ const reserve=innerWidth<=405?454:innerWidth<=560?444:innerWidth<=730?459:innerHeight<=760?352:366
+ const picker=$('#period').offsetHeight
+ const h=Math.round(clamp(innerHeight-reserve-picker,picker?226:286,575)*(rate?.535:.465))
+ const l=small?30:39,r=w-9,top=9,base=h-(rate?8:26),span=r-l
+ const n=visible.length,step=span/Math.max(1,n-1)
+ const px=t=>l+(t-lo)/(hi-lo)*span
+ const x=i=>byTime?px(visible[i].at):n===1?w/2:l+step*i
+ const {min,max,ticks}=rate?{min:60,max:210,ticks:[80,120,160,200]}:{min:.2,max:2.4,ticks:[.5,1,1.5,2]},y=v=>base-(base-top)*(v-min)/(max-min)
+ const axis=(pos,row,str,align='middle')=>`<text x="${pos}" y="${row}" text-anchor="${align}" font-size="11" fill="var(--quiet)">${str}</text>`
+ const grid=ticks.map(t=>axis(l-10,y(t)+3.6,rate?t:t.toFixed(1),'end')).join('')
+ let labels=''
+ if(!rate&&byTime){
+   const precise=hi-lo<=5*minute
+   const interval=[1,2,5,10,15,30,60,120,180,240,300,600].find(t=>t*second>=(hi-lo)/Math.max(2,Math.floor(span/(precise?78:64))))*second
+   for(let t=Math.ceil(lo/interval)*interval;t<=hi;t+=interval)labels+=axis(clamp(px(t),l,r-(precise?19:8)),h-3,clock(t,precise))
+ }else if(!rate&&n){
+   const spacing=[1,2,5,10,15,20,25,30].find(num=>step*num>=(small?57:80))||30
+   visible.forEach((v,i)=>{
+      if(i===0||i===n-1||(v.n%spacing===0&&step*i>42&&step*(n-1-i)>42))
+         labels+=axis(clamp(x(i),l,r-4),h-3,String(v.n))
+   })
+ }
+ const blocks=[]
+ let part=[]
+ visible.forEach((v,i)=>{
+   if((byTime&&interrupted(v))||v[k]===null){if(part.length)blocks.push(part);part=[]}
+   if(v[k]!==null)part.push([x(i),y(v[k])])
+ })
+ if(part.length)blocks.push(part)
+ const cuts=byTime?'':visible.map((v,i)=>{
+   if(!i||!interrupted(v))return ''
+   const center=(x(i)+x(i-1))/2,size=Math.min(5,step*.23)
+   return `<rect x="${center-size/2}" y="0" width="${size}" height="${h}" fill="black"/>`
+ }).join('')
+ const traces=blocks.map(pts=>{
+   if(pts.length===1)return `<circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="2.7" fill="var(--hue)"/>`
+   const d=curve(pts)
+   return `<path d="${d} V${base} H${pts[0][0]} Z" fill="url(#grad-${k})"/>
+    <path class="trace" d="${d}" stroke="var(--hue)" stroke-width="${small?1.8:2.25}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`
+ }).join('')
+ const refs=['avg','med'].map(id=>{
+   const avg=id==='avg',v=stats[k][id]
+   if(v==null||!enabled[k][id])return ''
+   return `<path data-line="${id}" d="M${l} ${y(v)} H${r}" stroke="var(--sub)" stroke-width="1.05" stroke-opacity="${avg?.41:.59}" stroke-linecap="round" stroke-dasharray="${avg?'6 5':'1 3.2'}"/>`
+ }).join('')
+ const gapBounds=g=>{
+   if(byTime)return [px(Math.max(lo,g.start)),px(Math.min(hi,g.end))]
+   const i=visible.findIndex(v=>v.gap===g)
+   return i>0?[x(i-1),x(i)]:n?[l,Math.min(l+step/2,r)]:[l,r]
+ }
+ const marks=byTime?inRange.map(g=>{
+    const [a,b]=gapBounds(g)
+    return b-a>=17?`<path d="M${(a+b)/2-4} ${base-2}l3-7m1 7 3-7" fill="none" stroke="var(--quiet)" stroke-width="1.3" opacity=".56" stroke-linecap="round"/>`:''
+ }).join(''):''
+ el.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${rate?'Output speed':'First token delay'} for ${n} replies">
+ <defs><linearGradient id="grad-${k}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--hue)" stop-opacity=".16"/><stop offset="1" stop-color="var(--hue)" stop-opacity="0"/></linearGradient><mask id="cuts-${k}" maskUnits="userSpaceOnUse" x="0" y="0" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="white"/>${cuts}</mask></defs>
+ ${grid}${labels}${marks}${refs}<g mask="url(#cuts-${k})">${traces}</g><g class="pin"></g></svg>`
+ el.mark=o=>{
+   let html=''
+   if(o&&o.start!==undefined){
+      const [a,b]=gapBounds(o)
+      html=`<rect x="${a}" y="${top}" width="${b-a}" height="${base-top}" rx="3" fill="var(--tint)"/>`
+
+   }else if(o){
+      const pos=x(visible.indexOf(o))
+      if(locked||o!==visible.at(-1))html=`<path d="M${pos} ${top}V${base}" stroke="var(--quiet)" opacity=".5" stroke-dasharray="3 4"/>`
+      if(o[k]!=null)html+=`<circle cx="${pos}" cy="${y(o[k])}" r="4.3" stroke="var(--paper)" stroke-width="1.9" fill="var(--hue)"/>`
+   }
+   el.querySelector('.pin').innerHTML=html
+   $('.'+k+' .latest').innerHTML=o?.[k]!=null?`<strong>${o[k].toFixed(rate?1:2)}</strong> <small>${rate?'tok/s':'s'}</small>`:`<strong class="absent" aria-label="No measurement">—</strong>`
+ }
+ function pick(e){
+   const xx=clamp(e.clientX-el.getBoundingClientRect().left,l,r)
+   if(byTime){
+     const t=lo+(xx-l)/span*(hi-lo)
+     const pause=inRange.find(g=>g.start<=t&&t<g.end)
+     if(pause)return pause
+     return visible.reduce((a,b)=>a===null||Math.abs(b.at-t)<Math.abs(a.at-t)?b:a,null)
+   }
+   if(!n)return inRange[0]||null
+   const i=(xx-l)/step,j=Math.ceil(i)
+   if(j<n&&j>0&&interrupted(visible[j])&&Math.abs(j-i-.5)<.24)return visible[j].gap
+   return visible[clamp(Math.round(i),0,n-1)]
+ }
+ el.onpointermove=e=>{if(e.pointerType!=='touch')select(pick(e),false)}
+ el.onclick=e=>{if(e.pointerType!=='mouse')select(pick(e),true)}
+}
+function release(){select(visible.at(-1)??inRange.at(-1)??null,false)}
+function select(obj,pin){
+ chosen=obj
+ locked=!!pin&&!!obj
+ const note=$('#intervalNote'),gap=obj?.start!==undefined
+ note.hidden=!gap||!visible.length||!$('#period').hidden
+ note.innerHTML=gap?`${icon('fold')}<span class="long">Compaction gap</span><span class="short">Compaction</span><small>· ${human(clippedGap(obj))}</small>`:''
+ document.querySelectorAll('.plot').forEach(el=>el.mark(obj))
+}
+function stepRequest(dir){
+ if(!visible.length)return
+ let i=visible.indexOf(chosen)
+ if(i===-1)i=visible.findIndex(r=>r.at>chosen?.end)
+ if(i===-1)i=visible.length
+ const change=chosen?.start!==undefined&&dir>0?0:dir
+ select(visible[clamp(i+change,0,visible.length-1)],true)
+}
+function brush(){
+ const el=$('#brush'),w=el.clientWidth,h=el.clientHeight
+ const x=t=>7+(w-14)*(t-first)/duration
+ const handle=(side,t)=>`<g data-handle="${side}" transform="translate(${x(t)} 0)"><rect x="-9" width="18" height="${h}" fill="transparent"/><rect class="grip" x="-5" y="2" width="10" height="${h-4}" rx="3.5"/><path d="M0 ${h/2-4} v8" stroke="var(--speed)" stroke-width="1.4" stroke-linecap="round"/></g>`
+ const ticks=`<defs><clipPath id="focusBrush"><rect x="${x(lo)}" y="0" width="${x(hi)-x(lo)}" height="${h}"/></clipPath></defs><g opacity=".42">${spark(x,h,'var(--quiet)')}</g><g clip-path="url(#focusBrush)">${spark(x,h,'var(--speed)')}</g>`
+ el.innerHTML=`<svg viewBox="0 0 ${w} ${h}">
+ <rect x="6" y="3" width="${w-12}" height="${h-6}" fill="var(--soft)" rx="4"/>
+ ${ticks}<rect class="pan" x="${x(lo)}" y="3" width="${x(hi)-x(lo)}" height="${h-6}" rx="3" stroke="var(--speed)" stroke-opacity=".42" fill="var(--speed)" fill-opacity=".065" style="cursor:${hi-lo>=duration?'crosshair':'grab'}"/>
+ ${handle('start',lo)}${handle('end',hi)}</svg>`
+}
+function setRange(a,b,windowKey=-1){
+ lo=clamp(Math.round(a),first,last);hi=clamp(Math.round(b),first,last);preset=windowKey
+ redraw()
+}
+function windowOf(mins){
+ setRange(mins===0?first:Math.max(first,last-mins*minute),last,mins)
+}
+function wireBrush(){
+ const el=$('#brush')
+ const point=e=>first+clamp((e.clientX-el.getBoundingClientRect().left-7)/(el.clientWidth-14),0,1)*duration
+ let drag=null
+ el.onpointerdown=e=>{
+   if(e.button!==0)return
+   const at=point(e)
+   const part=e.target.closest('[data-handle]')?.dataset.handle
+   drag={at,lo,hi,part:part||(!e.shiftKey&&hi-lo<duration&&lo<at&&at<hi?'move':'select')}
+   el.setPointerCapture(e.pointerId)
+ }
+ el.onpointermove=e=>{
+   if(!drag)return
+   const t=point(e),minSpan=30*second
+   if(drag.part==='start')setRange(Math.min(t,drag.hi-minSpan),drag.hi)
+   else if(drag.part==='end')setRange(drag.lo,Math.max(t,drag.lo+minSpan))
+   else if(drag.part==='move'){
+     const d=clamp(t-drag.at,first-drag.lo,last-drag.hi)
+     setRange(drag.lo+d,drag.hi+d)
+   }else if(Math.abs(t-drag.at)>=minSpan)setRange(Math.min(t,drag.at),Math.max(t,drag.at))
+ }
+ el.onpointerup=el.onlostpointercapture=el.onpointercancel=()=>{drag=null}
+ el.ondblclick=()=>windowOf(0)
+ el.onkeydown=e=>{
+    if(e.key==='Home'){windowOf(0);return}
+    if(!['ArrowLeft','ArrowRight'].includes(e.key))return
+    e.preventDefault();e.stopPropagation()
+    const delta=e.key==='ArrowLeft'?-15*second:15*second
+    if(e.shiftKey)setRange(clamp(lo+delta,first,hi-30*second),hi)
+    else{const d=clamp(delta,first-lo,last-hi);setRange(lo+d,hi+d)}
+ }
+}
+
+function showAxis(time){
+ byTime=time
+ for(const button of document.querySelectorAll('[data-mode]')){
+   const on=(button.dataset.mode==='time')===time
+   button.classList.toggle('on',on)
+   button.setAttribute('aria-pressed',on)
+ }
+ redraw()
+}
+function redraw(){
+ if(closed)return
+ summarize()
+ const old=chosen
+ $('#range').textContent=clock(lo)+' – '+clock(hi)
+ $('#whenLabel').textContent=preset===0?'Full session':preset<0?clock(lo)+' – '+clock(hi):'Last '+preset+' min'
+ $('#date').textContent='14 Dec 2026'
+ for(const btn of document.querySelectorAll('[data-window]')){
+   const active=Number(btn.dataset.window)===preset
+   btn.classList.toggle('on',active);btn.setAttribute('aria-pressed',active)
+ }
+ if(!$('#period').hidden)brush()
+ const empty=!visible.length
+ $('#charts').hidden=empty
+ $('.stats').hidden=empty
+ $('#emptyPlot').hidden=!empty
+ if(empty){
+   $('#emptyReason').textContent=inRange.some(g=>lo>=g.start&&hi<=g.end)?'The selected time falls within a compaction gap.':'Choose a wider time window.'
+   $('#intervalNote').hidden=true
+   $('#pauses').hidden=true
+   chosen=null
+   locked=false
+   return
+ }
+ for(const k of ['rate','delay']){
+   $('.'+k+' .refs').innerHTML=references(k)
+   chart(k)
+ }
+ if(locked&&(visible.includes(old)||(inRange.includes(old)&&byTime)))select(old,true)
+ else release()
+ const totalGap=sum(inRange.map(clippedGap))
+ $('.stats').innerHTML=stat('replies','Replies',integer(visible.length))+stat('peak','Peak speed',fmt('rate',stats.peak),'tok/s')+stat('output','Total output',integer(stats.tokens),'tokens')+
+ `<div class="stat"><button class="gapButton" id="gapButton" aria-expanded="${!$('#pauses').hidden}">${icon('fold')}Compaction gaps ${icon('chevron','caret')}</button><strong>${inRange.length}<small>${totalGap?'· '+human(totalGap):''}</small></strong></div>`
+ $('#gapButton').onclick=()=>panel('pauses')
+ if(!$('#pauses').hidden)drawPauses()
+}
+function drawPauses(){
+ const max=Math.max(1,...inRange.map(clippedGap))
+ $('#pauses').innerHTML=`<div class="gapTitle"><b>Between replies</b><button id="backPlot">Back to charts</button></div>`+
+  (inRange.length?inRange.map((g,i)=>`<button class="pauseItem" data-gap="${i}"><span>${clock(Math.max(lo,g.start))} – ${clock(Math.min(hi,g.end))}</span><span class="gapScale"><i style="width:${100*clippedGap(g)/max}%"></i></span><span>${human(clippedGap(g))}</span></button>`).join(''):'<p>No compaction gaps in this range.</p>')
+ $('#backPlot').onclick=()=>panel('pauses')
+ document.querySelectorAll('[data-gap]').forEach(b=>b.onclick=()=>{
+   const gap=inRange[Number(b.dataset.gap)]
+   if(!$('#period').hidden)panel('period')
+   panel('pauses')
+   showAxis(true);select(gap,true)
+ })
+}
+function panel(id){
+ const target=$('#'+id)
+ target.hidden=!target.hidden
+ if(id==='period'){
+   if(!target.hidden&&!$('#pauses').hidden)panel('pauses')
+   $('#rangeButton').setAttribute('aria-expanded',!target.hidden)
+   redraw()
+   $('.scroll').scrollTop=0
+ }else if(id==='pauses'){
+   $('#gapButton').setAttribute('aria-expanded',!target.hidden)
+   if(!target.hidden)drawPauses()
+   $('.scroll').scrollTop=target.hidden?0:$('.scroll').scrollHeight
+ }else{
+   $('#info').setAttribute('aria-expanded',!target.hidden)
+   $('.scroll').scrollTop=0
+ }
+}
+Object.assign(paths,{chevron:'M6 9l6 6 6-6'})
+function mount(){
+ $('main').innerHTML=`<div class="controls">
+  <div class="segment" aria-label="Horizontal axis"><button data-mode="replies" title="Equally spaced replies with breaks for compaction">By reply</button><button data-mode="time" title="Elapsed time including pauses">By time</button></div>
+  <span id="intervalNote" hidden></span>
+  <button id="rangeButton" class="windowBtn" aria-expanded="false">${icon('clock')}<span id="whenLabel"></span>${icon('chevron','caret')}</button></div>
+ <div id="period" hidden><div class="pair">
+ <div class="flex muted"><b id="date"></b><span id="range"></span></div>
+ <div class="segment" aria-label="Time window">${[1,5,10,0].map(m=>`<button data-window="${m}">${m?m+'m':'All'}</button>`).join('')}</div></div>
+ <div id="brush" tabindex="0" aria-label="Drag to select a time range. Arrow keys pan. Shift and arrow keys resize. Home resets." title="Drag across the track to zoom. Drag the handles to resize. Double-click to reset."></div>
+ <div class="times"><span>${clock(first)}</span><span>${clock(last)}</span></div></div>
+ <div id="notes" hidden><p>14 Dec 2026 · DeepSeek V4.1 Flash · UTC+8</p><p>By reply gives each reply equal space. By time shows the actual length of the pauses. A compaction gap spans the time between replies when compaction took place.</p><p>Output speed averages the total output over generation time. First token uses the arithmetic mean. Each median gives replies equal weight. The selected window includes replies that started within it.</p></div>
+ <div id="charts" tabindex="0" aria-label="Move the chart cursor with the arrow keys. Press Escape to reset.">${section('rate')}${section('delay')}</div>
+ <div id="emptyPlot" hidden>${icon('fold')}<h2>No samples in this range</h2><p id="emptyReason"></p><button id="resetRange">Show full session</button></div>
+ <section class="stats"></section><div id="pauses" hidden></div>`
+ $('#rangeButton').onclick=()=>panel('period')
+ $('#info').onclick=()=>panel('notes')
+ $('#info').setAttribute('aria-expanded',false)
+ wireBrush()
+ document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>showAxis(b.dataset.mode==='time'))
+ document.querySelectorAll('[data-window]').forEach(b=>b.onclick=()=>{windowOf(+b.dataset.window);panel('period')})
+ $('#resetRange').onclick=()=>{windowOf(0);if(!$('#period').hidden)panel('period')}
+ $('#charts').onclick=e=>{
+   const btn=e.target.closest('[data-ref]')
+   if(!btn)return
+   const {key,ref}=btn.dataset
+   enabled[key][ref]=!enabled[key][ref]
+   btn.classList.toggle('off',!enabled[key][ref]);btn.setAttribute('aria-pressed',enabled[key][ref])
+   chart(key);select(chosen,locked)
+ }
+ $('#charts').onpointerleave=()=>{if(!locked)release()}
+ showAxis(byTime)
+}
+function toggle(){
+ closed=!closed
+ $('header').hidden=closed
+ if(!closed){mount();return}
+ const xx=t=>5+218*(t-first)/duration
+ $('main').innerHTML=`<button id="restore" class="card"><div class="miniHead"><b>Speed</b>${icon('expand')}</div>
+ <svg viewBox="0 0 228 56">${spark(xx,56,'var(--speed)')}</svg>
+ <div class="pair">${fmt('rate',full.at(-1).rate)} tok/s <small>${fmt('delay',full.at(-1).delay)} s</small></div></button>`
+ $('#restore').onclick=toggle
+}
+$('header').innerHTML=`${icon('speed')}<h1>Speed</h1><span class="muted cut">DeepSeek V4.1 Flash</span><div class="spacer"></div>
+<button id="info" title="How it’s measured" aria-label="How it’s measured">${icon('info')}</button><button class="badge" id="theme" aria-label="Switch theme">${icon('moon')}</button><button id="collapse" aria-label="Collapse to card">${icon('collapse')}</button>`
+function theme(dark){document.documentElement.classList.toggle('dark',dark);$('#theme').innerHTML=icon(dark?'sun':'moon')}
+$('#theme').onclick=()=>theme(!document.documentElement.classList.contains('dark'))
+$('#collapse').onclick=toggle
+onkeydown=e=>{
+ if(e.key==='Escape'){if(!closed&&!$('#period').hidden)panel('period');else if(!closed&&!$('#pauses').hidden)panel('pauses');else if(!closed&&!$('#notes').hidden)panel('notes');else if(locked&&!closed)release();else toggle()}
+ if(!closed&&visible.length&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();stepRequest(e.key==='ArrowLeft'?-1:1)}
+}
+onresize=redraw
+theme(matchMedia('(prefers-color-scheme:dark)').matches)
+mount()
+</script></html>

@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gotato · Speed</title>
+<link rel="stylesheet" href="../assets/measurements.css">
+<style>
+:root{--speed:#4e83d1;--delay:#338f80;--shade:#7ea9e9;--delayShade:#58b9a4}
+.dark{--speed:#8db7f3;--delay:#64c5b3;--shade:#5995e7;--delayShade:#3ba68f}
+[hidden]{display:none!important}
+main{width:min(900px,100% - 70px);margin:22px auto 36px}
+.strip,.measure,.inline,.compare,.pick,.readout,.summary,.sample,.timings,.key{display:flex;align-items:center}
+.strip{justify-content:space-between;min-height:29px;gap:8px}
+.measure{gap:7px;font-size:14px;font-weight:560}
+.measure .icon{color:var(--speed);width:17px;height:17px}
+.latency .icon{color:var(--delay)}
+.inline{gap:6px}.muted,.subhead small{color:var(--quiet)}
+.topside{color:var(--quiet);font-size:12px;gap:12px}
+#graphs{outline:none}
+#graphs:focus-visible{outline:2px solid var(--blue);outline-offset:4px;border-radius:10px}
+.plot{margin:12px 0 0;touch-action:pan-y;cursor:crosshair}
+.plot svg{width:100%;overflow:visible}
+.plot text{font-family:inherit;font-variant-numeric:tabular-nums}
+#latency{margin-top:18px}
+.chartValue{font-size:15px;font-weight:550;color:var(--ink);letter-spacing:-.18px}
+.chartValue small{font-size:12px;font-weight:400;margin-left:4px}
+.statNumber{font-size:22px;font-weight:560;line-height:1.2;letter-spacing:-.6px}
+.statNumber small{font-size:12px;letter-spacing:0;font-weight:400;color:var(--sub);margin-left:4px}
+.statTitle{font-size:12px;color:var(--sub);margin-bottom:7px;display:flex;align-items:center;gap:6px}
+.statTitle svg{color:var(--quiet);width:14px;height:14px}
+.summary{justify-content:space-between;gap:24px;flex-wrap:wrap;margin:29px 0 0}
+.sample{background:var(--soft);margin-top:19px;padding:12px 14px;border-radius:12px;gap:10px;min-height:58px}
+.sample .icon{width:15px;height:15px}
+.request{display:flex;min-width:0;gap:8px;align-items:center;flex:1}
+.request .icon{color:var(--sub)}
+.subject{font-weight:500}
+.pick{gap:2px}.pick button{color:var(--sub);padding:6px}
+.pick button:disabled{opacity:.24;cursor:default}
+.pick button:disabled:hover{background:none}
+button.lock{padding:6px;display:flex;align-items:center;gap:5px;font-size:12px;color:var(--quiet)}
+button.lock.active{color:var(--blueText);background:var(--select)}
+.readout{gap:20px;color:var(--sub);font-size:12px}
+.metric{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.metric b{font-weight:530;color:var(--ink);font-size:13px}
+.smallstat{color:var(--sub)}
+#when{white-space:nowrap;font-size:12px;color:var(--quiet)}
+#focus{margin-top:23px}
+#focus .sample{padding:0;margin:0 0 13px;background:none;min-height:30px}
+#focus .metric{font-size:12px}
+#focus .subject{font-size:14px}
+.timings{gap:22px;justify-content:space-between;font-size:12px;margin-top:10px}
+.key{gap:6px;color:var(--sub)}
+.key i{display:block;width:9px;height:9px;border-radius:3px;background:var(--ink-color)}
+.key b{color:var(--ink);font-weight:530}
+.duration{display:flex;gap:2px;height:11px;overflow:hidden;border-radius:4px}
+.duration div{border-radius:3px}
+.totalDuration{font-weight:540;color:var(--ink);margin-left:auto}
+.summaryTitle{font-size:14px;font-weight:560;margin-top:33px;letter-spacing:-.12px}
+.summaryTitle + .summary{margin-top:15px}
+.delayLegend{display:flex;align-items:center;gap:7px}
+.delayLegend:before{content:'';display:inline-block;width:19px;border-bottom:1.5px dashed var(--quiet)}
+#home{display:grid;justify-content:end;gap:18px}
+.card{padding:13px 14px 12px;width:260px;max-width:100%;background:var(--soft);border-radius:13px;text-align:left}
+.card svg{display:block;width:100%;height:56px}
+.card .icon{width:16px;height:16px}
+.card .flex{font-size:12px}
+.card .pair{margin:6px 0;color:var(--sub)}
+.empty{margin:100px auto;text-align:center;color:var(--quiet);display:grid;justify-items:center;gap:9px}
+.empty .icon{width:30px;height:30px}
+.empty h2{color:var(--ink);font-size:16px}
+@media(max-width:1110px){.desktop{grid-template-columns:196px minmax(0,1fr)}main{width:calc(100% - 46px)}.summary{gap:15px}.readout{gap:12px}}
+@media(max-width:975px){.desktop{grid-template-columns:1fr}aside{display:none}article{margin-left:7px}main{width:min(900px,100% - 60px)}}
+@media(max-width:765px){
+ .sample{flex-wrap:wrap;gap:6px 10px;padding:12px}
+ .sample .request{order:1;flex-basis:100%}
+ .readout{flex:1;order:3;justify-content:flex-start;gap:14px}
+ .pick{order:4}#when{order:2}
+ .summary{display:grid;grid-template-columns:1fr 1fr;gap:20px 26px}
+ .statTitle{margin-bottom:4px}
+ .summaryTitle{margin-top:24px}
+ #focus .sample{gap:6px}
+ .timings{gap:8px;flex-wrap:wrap}
+}
+@media(max-width:560px){
+ nav{padding:7px 10px;gap:5px}nav b,header>.muted{display:none}
+ nav .segment button,.segment button{padding:2px 7px}
+ .desktop article{margin:5px}header{height:46px;padding:0 11px 0 16px}main{width:calc(100% - 36px);margin-top:12px}
+ .strip,.measure{gap:6px}.topside{gap:6px}#graphs .topside>small{display:none}
+ .chartValue{font-size:14px}.chartValue small{font-size:11px}
+ .sample .subject{font-size:12px}.sample{margin-top:16px}.sample .request{order:2;flex-basis:auto}
+ .sample .readout{order:4;flex-basis:100%;gap:14px;padding:4px 0 1px}
+ .sample #when{order:1}.pick{order:3}.pick button,button.lock{padding:4px}
+ .sample .metric{font-size:11px}.sample .metric b{font-size:12px}
+ .metric .icon{display:none}
+ .statNumber{font-size:19px}.statTitle{gap:5px}.statNumber small{font-size:11px}
+ .summary{gap:18px 20px;margin-top:23px}
+ .timings{font-size:11px;gap:9px}.totalDuration{margin:0}
+ .key{gap:4px}.key i{width:7px;height:7px}
+ #focus .sample .readout{padding-top:2px}#focus .subject{font-size:12px}
+ .hideNarrow{display:none}
+}
+@media(max-width:389px){.timings .totalDuration{flex-basis:100%}.summary{gap:18px 10px}.metric{gap:4px}.sample .readout{gap:10px}.delayLegend{display:none}}
+
+section{margin-bottom:0}
+#graphs #latency{margin-top:21px}
+.summaryTitle{margin-top:25px}
+.sample{margin-top:15px}
+#pinnedTiming{padding:13px 14px 0}
+#pinnedTiming .duration{height:7px}
+#pinnedTiming .timings{margin-top:7px}
+#graphs .plot{margin-top:10px}
+#focus{margin-top:18px}
+#focus .sample{margin-bottom:10px}
+@media(max-width:560px){
+ #pinnedTiming{padding:12px 0 0}
+ .summaryTitle{margin-top:22px}
+ #graphs #latency{margin-top:17px}
+ .strip .chartValue{white-space:nowrap}
+ .timings{font-size:11px}
+}
+</style>
+<nav>
+ <b>Gotato · Speed</b>
+ <div class="segment" id="choices"><button data-view="A">A · Focus</button><button data-view="B">B · Paired</button><button data-view="C">C · Timing</button></div>
+ <div class="spacer"></div>
+ <select id="state" aria-label="Example"><option value="normal">Session</option><option value="partial">Missing TTFT</option><option value="first">One reply</option><option value="empty">Empty</option></select>
+ <button id="theme" aria-label="Switch theme"></button>
+</nav>
+<div class="desktop">
+  <aside></aside>
+  <article>
+    <header></header>
+    <div class="scroll"><main></main></div>
+  </article>
+</div>
+<script src="../assets/speed.js"></script>
+<script>
+const {$, paths, icon} = window.speedStudy
+const sessionTitle='Keep drafts between chats'
+$('aside').innerHTML=`<div class="sideLink">${icon('new')}New conversation<span class="spacer"></span>${icon('filter')}</div>
+<div class="sideLink">${icon('search')} Search</div><div class="flex folder">${icon('folder','s')}gotato</div>
+<div class="session active"><div>${sessionTitle}</div><small>now</small><small class="running">Working</small></div>
+<div class="session"><div>Review MCP settings</div><small>12m</small></div>
+<div class="session"><div>Reconnect the session</div><small>2h</small></div>
+<div class="session"><div>Split the chat window</div><small>3h</small></div>
+<div class="spacer"></div><div class="sideLink">${icon('settings')} Settings</div>`
+
+// Synthetic session. Amounts are calculated from the same tokens for every view.
+// Columns are time, request trigger, label, cache read, ordinary input, cache write, output.
+const data=[
+ ['09:12','prompt','Keep the draft when switching conversations',0,1200,9800,514],
+ ['09:13','file','Read · window/draft.go',9800,1530,320,254],
+ ['09:14','file','Read · window/conversation.go',10120,3620,1820,622],
+ ['09:15','file','Read · window/composer.go',11940,5700,3810,1080],
+ ['09:16','command','rg -n "restoreDraft" apps/desktop',15750,1590,260,450],
+ ['09:17','edit','Edit · window/draft.go',16010,1870,1310,1842],
+ ['09:18','command','go test ./window -run TestDraft',17320,900,1480,300],
+ ['09:19','file','Read · window/standing_test.go',18800,1730,2660,932],
+ ['09:20','edit','Edit · window/draft_test.go',21460,820,510,1218],
+ ['09:21','command','go test -race ./window',21970,25040,4700,2630],
+ ['09:22','file','Read · window/session.go',32290,1330,1210,454],
+ ['09:23','edit','Edit · window/conversation.go',33500,2640,1530,1412],
+ ['09:24','command','go test -run TestDraftKeepsAttachment',35030,560,380,315],
+ ['09:25','prompt','Restore attachments together with the text',35410,1850,1610,1137],
+ ['09:26','mcp','GitHub · Review the draft persistence issue',37020,2850,3150,952],
+ ['09:27','web','Search · macOS text input restoration',40170,6310,2830,786],
+ ['09:28','file','Read · window/attached.go',43000,2460,3170,490],
+ ['09:29','edit','Edit · window/attached.go',46170,910,480,1230],
+ ['09:30','command','go test ./window -run TestAttachments',46650,1260,2240,585],
+ ['09:31','command','Run all desktop checks',48890,15890,3480,1840],
+ ['09:32','file','Read · window/composer_test.go',56240,1720,690,332],
+ ['09:33','edit','Edit · window/composer_test.go',56930,1240,2350,1380],
+ ['09:34','command','go test ./window -run TestRestoreDraft',59280,840,270,458],
+ ['09:35','prompt','Check that Escape keeps my draft',59550,310,170,906]
+]
+Object.assign(paths,{
+ speed:'M4 19a10 10 0 1 1 16 0M12 15l5-7M13.5 15a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
+ wave:'M2 13h5l3-9 4 16 3-10 2 3h3',
+ clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',
+ peak:'M2 18l7-12 4 7 3-5 6 10H2M6.7 10.4l2.2 1.8 2.4-1.8',
+ mean:'M3 7h7m3 0h8M3 12h18M3 17h9m4 0h5',
+ bars:'M4 19V11M9 19V5M14 19v-7M19 19V8',
+ prev:'M14 5l-7 7 7 7',
+ pin:'M14 3l7 7m-1-1-5 5v4l-1 1-9-9 1-1h4l5-5M9 15l-6 6',
+})
+// Same synthetic replies and output counts as the Cost review.
+const rates=[87,118,112,136,123,145,151,138,107,64,102,137,129,143,119,97,114,141,148,83,127,154,138,126]
+const latencies=[1240,582,660,491,608,351,420,540,760,2140,985,570,487,390,680,1100,819,535,336,1620,747,431,375,480]
+const $all=sel=>document.querySelectorAll(sel)
+const avg=a=>a.reduce((a,b)=>a+b,0)/a.length
+const integer=n=>n.toLocaleString('en-US')
+const seconds=n=>n<1000?n+' ms':(n/1000).toFixed(2)+' s'
+const color=s=>s==='rate'?'var(--speed)':'var(--delay)'
+const unit=s=>s==='rate'?'tok/s':'ms'
+const value=(r,s)=>s==='rate'?r.rate+' tok/s':r.delay==null?'—':seconds(r.delay)
+let series=[], active=0, locked=false, closed=false, view='B',metric='rate', meanRate=0, meanDelay=0
+function load(){
+ const state=$('#state').value
+ series=data.map(([time,source,name,...usage],i)=>({
+    time,source,name,i,rate:rates[i],delay:state==='partial'&&[4,5,12,20,23].includes(i)?null:latencies[i],output:usage.at(-1)
+ }))
+ if(state==='empty')series=[]
+ if(state==='first')series=series.slice(0,1)
+ active=Math.max(0,series.length-1);locked=false;closed=false
+ if(series.length){
+   const output=series.reduce((v,r)=>v+r.output,0)
+   const duration=series.reduce((v,r)=>v+r.output/r.rate,0)
+   meanRate=Math.round(output/duration)
+   meanDelay=Math.round(avg(series.map(r=>r.delay).filter(v=>v!=null)))
+ }
+ render()
+}
+function stat(sym,title,number,units=''){
+ return `<div><div class="statTitle">${icon(sym)}${title}</div><div class="statNumber">${number}<small>${units}</small></div></div>`
+}
+function stats(){
+ const peak=Math.max(...series.map(r=>r.rate))
+ const total=series.reduce((v,r)=>v+r.output,0)
+ return `<div class="summaryTitle">Session</div><section class="summary">
+   ${stat('mean','Average speed',meanRate,'tok/s')}
+   ${stat('peak','Peak speed',peak,'tok/s')}
+   ${stat('clock','Avg. first token',meanDelay,'ms')}
+   ${stat('output','Total output',integer(total),'tokens')}
+ </section>`
+}
+function track(s,heading,iconName,top){
+ const tabs=`<div class="segment"><button data-metric="rate" class="${metric==='rate'?'on':''}">Throughput</button><button data-metric="delay" class="${metric==='delay'?'on':''}">First token</button></div>`
+ const name=`<div class="measure">${icon(iconName)}${heading}</div>`
+ return `<section class="${s==='delay'?'latency':''}" id="${top?'first':'latency'}"><div class="strip">
+    ${view==='A'?tabs:name}
+    <div class="flex topside"><small>${top?(series.length===1?'1 reply':'Last '+series.length+' replies'):''}</small><div class="chartValue" id="value-${s}"></div></div>
+   </div>
+   <div class="plot" data-s="${s}"></div></section>`
+}
+function plotContents(){
+ if(view==='A')return track(metric,'','',true)
+ if(view==='C')return track('rate','Output speed','bars',true)
+ return track('rate','Output speed','wave',true)+track('delay','Time to first token','clock',false)
+}
+// The requests are equally spaced. Use one tangent per sample, flat at reversals.
+// Each Bézier handle stays between the two observed values.
+function trendPath(points){
+ if(!points.length)return ''
+ const dy=points.slice(1).map((p,i)=>p[1]-points[i][1])
+ const arms=points.map((p,i)=>{
+   const a=dy[i-1], b=dy[i]
+   if(i===0||i===dy.length)return [1/3,(a??b??0)/3]
+   if(a*b<=0)return [.48,0]
+   return [1/3,2*a*b/(3*(a+b))]
+ })
+ let path='M'+points[0].join(' ')
+ for(let i=1;i<points.length;i++){
+   const [x,y]=points[i-1], [endX,endY]=points[i], step=endX-x
+   const [left,rise]=arms[i-1], [right,fall]=arms[i]
+   path+=` C${x+left*step} ${y+rise} ${endX-right*step} ${endY-fall} ${endX} ${endY}`
+ }
+ return path
+}
+function chart(elt){
+ const s=elt.dataset.s,delay=s==='delay',bars=view==='C'
+ const w=elt.clientWidth, narrow=w<540, paired=view==='B'
+ const screen=$('.desktop').clientHeight
+ const canvas=Math.max(272,Math.min(490,screen-(narrow?490:432)))
+ const h=paired?Math.round(canvas*(delay?.42:.58)):bars?Math.max(218,Math.min(385,screen-(narrow?505:410))):Math.max(240,Math.min(457,screen-(narrow?451:395)))
+ const left=narrow?40:46, end=w-(narrow?6:9), start=13, footer=paired&&!delay?8:27
+ const base=h-footer,dy=base-start, limit=delay?2400:180, step=(end-left)/series.length
+ const xx=i=>left+(i+.5)*step, yy=v=>base-dy*v/limit
+ const hue=color(s), mean=delay?meanDelay:meanRate
+ const text=(x,y,label,align='start',ink='var(--quiet)')=>`<text x="${x}" y="${y}" font-size="11" text-anchor="${align}" fill="${ink}">${label}</text>`
+ const lines=paired||bars?3:6
+ const grid=Array.from({length:lines+1},(_,i)=>{
+   const val=limit*i/lines,y=yy(val)
+   const label=delay?(val===0?'0':(val/1000).toFixed(1)+' s'):val
+   return `<path d="M${left} ${y} H${end}" stroke="var(--line)" stroke-dasharray="${i?'3 4':'0'}"/>${text(left-10,y+4,label,'end')}`
+ }).join('')
+ const times=footer===8?'':series.filter(r=>series.length===1||r.i%(narrow?8:4)===0||r.i===series.length-1).map(r=>text(xx(r.i),h-3,r.time,narrow&&r.i===0&&series.length>1?'start':narrow&&r.i===series.length-1&&series.length>1?'end':'middle')).join('')
+ const point=(r,rad=3,fill=hue)=>`<circle cx="${xx(r.i)}" cy="${yy(r[s])}" r="${rad}" fill="${fill}" stroke="var(--paper)" stroke-width="1.7"/>`
+ const fillID='fill-'+s
+ function path(block){
+   if(block.length===1)return point(block[0],3)
+   const d=trendPath(block.map(r=>[xx(r.i),yy(r[s])]))
+   return `<path d="${d} V${base} H${xx(block[0].i)} Z" fill="url(#${fillID})"/>
+     <path class="trend" d="${d}" stroke="${hue}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`
+ }
+ let traces='', block=[]
+ for(const r of series){
+   if(r[s]!=null)block.push(r)
+   else if(block.length){traces+=path(block);block=[]}
+ }
+ if(block.length)traces+=path(block)
+ const bw=Math.min(40,step*.66)
+ const columns=series.map(r=>`<rect data-i="${r.i}" x="${xx(r.i)-bw/2}" y="${yy(r.rate)}" width="${bw}" height="${base-yy(r.rate)}" rx="3" fill="${hue}" opacity=".58"/>`).join('')
+ const meanLine=`<path d="M${left} ${yy(mean)} H${end}" stroke="var(--quiet)" stroke-width="1" stroke-dasharray="5 4" opacity=".65"/>`
+ elt.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${delay?'Time to first token':'Output tokens per second'} for ${series.length} replies">
+ <defs><linearGradient id="${fillID}" x1="0" y1="0" x2="0" y2="1">
+ <stop stop-color="${hue}" stop-opacity=".19"/><stop offset="1" stop-color="${hue}" stop-opacity=".015"/></linearGradient></defs>
+ ${grid}${times}${bars?columns+meanLine:traces}${paired||bars?'':meanLine}
+ <g class="marker"></g></svg>`
+ elt.mark=(r)=>{
+    const x=xx(r.i), v=r[s]
+    const line=`<path d="M${x} ${start} V${base}" stroke="var(--quiet)" stroke-dasharray="3 4" opacity=".8"/>`
+    elt.querySelector('.marker').innerHTML=bars?'':line+(v==null?'':point(r,4.6))
+    if(bars)elt.querySelectorAll('[data-i]').forEach(b=>b.style.opacity=+b.dataset.i===r.i?1:.55)
+    const label=value(r,s).split(' ')
+    $('#value-'+s).innerHTML=label[0]+(label[1]?`<small>${label[1]}</small>`:'')
+ }
+ const locate=e=>Math.max(0,Math.min(series.length-1,Math.floor((e.clientX-elt.getBoundingClientRect().left-left)/step)))
+ elt.onpointermove=e=>{if(!locked&&e.pointerType!=='touch')focusOn(locate(e),false)}
+ elt.onclick=e=>{const i=locate(e);if(locked&&active===i)release();else focusOn(i,true)}
+}
+function plotAll(){
+ if(!series.length||closed)return
+ $all('.plot').forEach(chart)
+ update()
+}
+function sample(){
+ return `<div class="sample">
+  <span id="when"></span>
+  <div class="request"></div>
+  <div class="readout"></div>
+  <div class="pick">
+   <button id="prev" title="Previous request" aria-label="Previous request">${icon('prev')}</button>
+   <button id="lock" class="lock" aria-label="Pin request">${icon('pin')}</button>
+   <button id="next" title="Next request" aria-label="Next request">${icon('right')}</button>
+  </div>
+ </div>`
+}
+function update(){
+ const r=series[active]
+ $all('.plot').forEach(el=>el.mark(r))
+ $('#when').textContent=r.time
+ $('.request').innerHTML=icon(r.source)+`<div class="subject cut" title="Request #${r.i+1} · ${r.name}">${r.name}</div>`
+ $('.readout').innerHTML=`<span class="metric">${icon('output')}<b>${integer(r.output)}</b> tokens</span>`
+ if(view==='A'){
+   const alt=metric==='delay'?'rate':'delay'
+   $('.readout').innerHTML=`<span class="metric">${alt==='rate'?'Speed':'First token'} <b>${value(r,alt)}</b></span>`+$('.readout').innerHTML
+ }
+ $('#lock').classList.toggle('active',locked)
+ $('#lock').title=locked?'Return to latest (Esc)':'Pin request'
+ $('#lock').setAttribute('aria-pressed',locked)
+ $('#prev').disabled=active===0;$('#next').disabled=active===series.length-1
+ if(view==='B')$('#pinnedTiming').hidden=!locked
+ if(view==='C'||(view==='B'&&locked)){
+   const first=r.delay, generation=r.output/r.rate, total=generation+first/1000
+   const segment=(hue,key,val)=>`<span class="key"><i style="--ink-color:${hue}"></i>${key}<b>${val}</b></span>`
+   $('#duration').innerHTML=first==null?'<small>First token time unavailable</small>':`<div class="duration"><div style="flex:${first/1000};background:var(--delayShade)"></div><div style="flex:${generation};background:var(--shade)"></div></div>
+    <div class="timings">${segment('var(--delayShade)','First token',seconds(first))}${segment('var(--shade)','Generating',generation.toFixed(2)+' s')}<span class="totalDuration">${total.toFixed(2)} s total</span></div>`
+ }
+ if(view!=='B'){
+    const m=metric==='delay'&&view==='A'?meanDelay+' ms':meanRate+' tok/s'
+    $('.delayLegend').textContent='Average '+m
+ }
+}
+function focusOn(i,pin){
+ active=Math.min(series.length-1,Math.max(0,i));locked=pin;update()
+}
+function release(){focusOn(series.length-1,false)}
+function card(){
+ const pts=series.map(r=>[5+r.i*218/Math.max(1,series.length-1),52-r.rate/180*47])
+ const latest=series.at(-1)
+ return `<div id="home"><button id="restore" class="card" title="Expand Speed">
+  <div class="pair"><b>Speed</b><div class="flex">${latest?value(latest,'rate'):''}${icon('expand')}</div></div>
+  <svg viewBox="0 0 228 56"><path d="${trendPath(pts)}" stroke="var(--speed)" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  ${latest?`<div class="pair"><small>First token</small>${value(latest,'delay')}</div>`:''}
+ </button></div>`
+}
+function render(){
+ const main=$('main')
+ $('header').hidden=closed
+ if(closed){main.innerHTML=card();$('#restore').onclick=()=>{closed=false;render()};return}
+ $('.scroll').scrollTop=0
+ if(!series.length){main.innerHTML=`<section class="empty">${icon('speed')}<h2>No completed replies yet</h2><p>Speed appears after the first measured reply.</p></section>`;return}
+ main.innerHTML=`<div id="graphs" tabindex="0" aria-label="Speed charts. Use arrow keys to select a reply, Escape to release it.">${plotContents()}</div>
+ ${view==='B'?'':'<div class="pair" style="margin-top:14px"><small class="delayLegend"></small></div>'}
+ ${view==='C'?'<div id="focus">'+sample()+'<div id="duration"></div></div>':sample()+(view==='B'?'<div id="pinnedTiming" hidden><div id="duration"></div></div>':'')}${stats()}`
+ $('#graphs').onpointerleave=()=>{if(!locked)release()}
+ $('#prev').onclick=()=>focusOn(active-1,true)
+ $('#next').onclick=()=>focusOn(active+1,true)
+ $('#lock').onclick=()=>{if(locked)release();else focusOn(active,true)}
+ $all('[data-metric]').forEach(el=>el.onclick=()=>{metric=el.dataset.metric;render()})
+ plotAll()
+}
+function switchView(){
+ view=/^[ABC]$/.test(location.hash.slice(1))?location.hash.slice(1):'B'
+ $all('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===view))
+ metric='rate';load()
+}
+$('header').innerHTML=`${icon('speed')}<h1>Speed</h1><span class="muted cut">${sessionTitle}</span><div class="spacer"></div><button id="collapse" aria-label="Collapse to card" title="Collapse to card">${icon('collapse')}</button>`
+$('#collapse').onclick=()=>{closed=true;render()}
+$all('[data-view]').forEach(el=>el.onclick=()=>{location.hash=el.dataset.view})
+function theme(dark){document.documentElement.classList.toggle('dark',dark);$('#theme').innerHTML=icon(dark?'sun':'moon')}
+$('#theme').onclick=()=>theme(!document.documentElement.classList.contains('dark'))
+$('#state').onchange=load
+onkeydown=e=>{
+ if(e.key==='Escape'){if(locked&&!closed&&series.length)release();else {closed=!closed;render()}}
+ if(e.target.tagName==='SELECT'||closed||!series.length)return
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();focusOn(active+(e.key==='ArrowLeft'?-1:1),true)}
+}
+onhashchange=switchView
+function fit(){document.documentElement.style.setProperty('--nav',$('nav').offsetHeight+'px');plotAll()}
+onresize=fit
+theme(matchMedia('(prefers-color-scheme:dark)').matches)
+switchView()
+fit()
+</script></html>
