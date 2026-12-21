@@ -17,7 +17,7 @@ UI and UX
 │   └── 🟨 2.5 OS menu bar — Native File, Edit, View, Session and Help commands follow the visible conversation and its Run. The macOS menu itself awaits the release check.  [menu-os-menu-bar]
 ├── 🟨 3 S3 Active Run and queues — A moving G beside live work, still tool icons, ProgressCard, QueueBar and interruption controls.  [screen-active-run]
 │   ├── 🟨 3.1 ToolCallLine and output drawer — Tool calls unfold to show their output. Their menu toggles the fold and copies input and available output. The viewer for the rest of a long result follows v0.1.0.  [part-tool-call-card]
-│   ├── 🟨 3.2 ProgressCard — A progress checklist over the composer or in Overview. The menu copies every step as Markdown.  [part-progress-view]
+│   ├── 🟨 3.2 ProgressCard — A checklist over the composer or in Overview. Expand to see the current step, upcoming work and completed steps.  [part-progress-view]
 │   ├── 🟨 3.3 QueueBar, RunControls and SendModeMenu — Stop stays on the right while a task runs. A draft adds Next step and its send menu on the left.  [part-queue-and-send-menu]
 │   ├── 🟨 3.4 State: Live activity — State machine for streaming text, reasoning, and active tool call indicators.  [state-live-activity]
 │   ├── 🟨 3.5 State: Steer and FollowUp queues — State machine for bounded Steer (0-8) and FollowUp (0-4) queues and drop reasons.  [state-queues]
@@ -407,11 +407,29 @@ Tool calls unfold to show their output. Their menu toggles the fold and copies i
 
 `part-progress-view` · 🟨 building · P1 · part
 
-A progress checklist over the composer or in Overview. The menu copies every step as Markdown.
+A checklist over the composer or in Overview. Expand to see the current step, upcoming work and completed steps.
 
-**Files** (1):
+On 2026-12-21 the maintainer approved [expanded Progress](prototype/screens/s4-progress.html) after comparing [three layouts](prototype/explorations/progress.html). The choice follows *Show the current step first in expanded Progress*. Native integration of the new layout remains open.
 
+| Progress study | Verdict |
+| --- | --- |
+| A, plan order | A long completed section pushes the active step down. |
+| B, current step first | Chosen. Show the current work and what comes next. Fold completed work on demand. |
+| C, progress ring beside the list | The summary separates the current activity from the step it describes. |
+
+Open the same view from the [one-line card above the composer](prototype/explorations/progress.html?from=composer#B). Keep the whole card clickable. Restore its size and placement, the draft and the reading position on collapse. The expanded header has only the collapse action.
+
+**Proof**: Progress design, 2026-12-21. Playwright compared the approved view, three studies, composer entry, blocked state and long plan to the originals at 1244 and 430 px. The composer check opens all seven steps, folds the completed three and restores the typed draft on Escape.
+
+**Files** (3):
+
+- [progress.html](<prototype/explorations/progress.html>) (exploration)
 - [progress-view.html](<prototype/parts/progress-view.html>) (prototype)
+- [s4-progress.html](<prototype/screens/s4-progress.html>) (prototype)
+
+**Shaped by** (1):
+
+- Show the current step first in expanded Progress
 
 **Draws** (1):
 

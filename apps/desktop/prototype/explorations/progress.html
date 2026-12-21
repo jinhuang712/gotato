@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Gotato · Progress</title>
+<link rel="stylesheet" href="../assets/measurements.css">
+<style>
+:root{--wait:#90949c;--muted:#787c83;--ok:#539375;--em:#3577d6;--blueSoft:#f2f6fe;--orange:#ae6919;--orangeSoft:#fcf6eb;--done:#737880;--bar:#e9ebef;--focus:#437ddb;--pad:clamp(24px,5.8vw,72px)}
+.dark{--wait:#979ba4;--muted:#a5a8b1;--ok:#7bc29d;--em:#84afff;--blueSoft:#262e3d;--orange:#e3b069;--orangeSoft:#393126;--done:#aaaeb7;--bar:#37393d;--focus:#75a7fb}
+html,body{height:100%;overflow:hidden}
+*{font-variant-numeric:tabular-nums}
+[hidden],.clean nav{display:none!important}
+nav{height:auto;min-height:49px;padding:8px 16px;gap:10px}
+nav .segment{background:var(--select);gap:1px;padding:3px}
+nav .sample{display:flex;align-items:center;gap:4px}
+nav .sample button{padding:5px}
+nav .sample button:disabled{opacity:.3;cursor:default}
+nav .sample button .icon{height:15px;width:15px}
+nav select{font-size:12px;padding:5px 7px;max-width:174px}
+nav b{margin:0 7px 0 0}
+.desktop{height:calc(100dvh - var(--nav,0px));}
+article{border-radius:16px}
+header{gap:9px;height:56px}
+header h1{font-size:15px;letter-spacing:-.17px;font-weight:590}
+header .brand{width:18px;height:18px;stroke-width:1.65}
+header .muted{margin-left:3px}
+header .shrink{color:var(--quiet)}
+aside{padding-top:37px}
+.session{align-items:center}
+.session.active:before{display:none}
+.session.active .sessionMark{position:absolute;left:6px;top:10px;width:14px;height:14px}
+.session.active small{font-weight:400}
+header button:hover,.groupBtn:hover{color:var(--ink)}
+section{margin:0}
+button{user-select:none;-webkit-tap-highlight-color:transparent;transition:color .14s,background .14s}
+button .icon{pointer-events:none}
+main{width:min(752px,100% - var(--pad)*2);margin:clamp(20px,4.9vh,58px) auto 36px}
+main.B{width:min(732px,100% - var(--pad)*2)}
+main.C{width:min(884px,100% - var(--pad)*1.55);margin-top:clamp(35px,7.5vh,92px)}
+h2{font-size:21px;line-height:1.31;letter-spacing:-.49px;font-weight:586}
+h3{margin:0;font-size:14px;font-weight:570;letter-spacing:-.1px}
+.statusText{font-size:13px;color:var(--sub);line-height:1.55;max-width:59ch;margin-top:7px;text-wrap:pretty}
+.meter{width:100%;display:flex;height:5px;gap:4px;margin:18px 0 0}
+.meter span{background:var(--bar);border-radius:3px;flex:1}
+.meter .past{background:var(--focus)}
+.settled .meter .past{background:var(--ok)}
+.count{font-size:13px;line-height:20px;color:var(--sub);white-space:nowrap;display:inline-flex;align-items:baseline;gap:4px}
+.count strong{font-weight:590;color:var(--ink)}
+.title,.endline,.progressTitle,.sectionTitle,.groupBtn,.stateTag,.step,.stepText,.jump,.statusLine,.runEnded,.miniline{display:flex;align-items:center;gap:8px}
+.title,.progressTitle,.sectionTitle,.endline,.miniline{justify-content:space-between}
+.progressTitle{gap:16px;align-items:baseline}
+.step{position:relative;align-items:flex-start;gap:14px;min-height:43px;padding:11px 0;font-size:15px;line-height:22px;letter-spacing:-.095px}
+.step>.marker{margin-top:2px}
+.marker{width:18px;height:18px;flex-shrink:0;display:inline-grid;place-items:center;color:var(--wait)}
+.marker svg{width:100%;height:100%}
+.marker.done{color:var(--done)}
+.marker.pending{color:var(--wait)}
+.marker.active{color:var(--em)}
+.marker.blocked{color:var(--orange)}
+.marker.last{color:var(--quiet)}
+.settled .marker.done{color:var(--ok)}
+.stepText{color:var(--ink);flex:1;min-width:0;align-items:baseline;flex-wrap:wrap;gap:5px 14px}
+.stepLabel{overflow-wrap:anywhere;text-wrap:pretty}
+.done .stepLabel{color:var(--done)}
+.step.done .stepText{font-weight:400}
+.settled .done .stepLabel{color:var(--sub)}
+.step.pending .stepLabel{color:var(--sub)}
+.step.active .stepLabel,.step.blocked .stepLabel{font-weight:565}
+.blocked .stateTag,.stateTag.blocked{color:var(--orange)}
+.stateTag{font-size:12.5px;font-weight:535;line-height:20px;color:var(--em);gap:7px;letter-spacing:0}
+.stateTag .marker{height:17px;width:17px}
+.stateTag.done{color:var(--ok)}
+.stateTag.last,.stateTag.pending{color:var(--sub)}
+.sectionTitle{min-height:24px}
+.sectionTitle h3,.groupBtn{font-size:13px;line-height:19px;color:var(--quiet);font-weight:510;display:inline-flex;gap:7px;align-items:center}
+.groupBtn{padding:5px 7px;margin:-5px -7px}
+.groupBtn .icon{width:14px;height:14px;stroke-width:1.6}
+.groupBtn[aria-expanded=true] .icon{transform:rotate(90deg)}
+.groupBtn span{font-weight:440;font-size:12px}
+.runEnded{font-size:12px;color:var(--sub)}
+.runEnded .icon{width:14px;height:14px}
+.note{font-size:13px;color:var(--sub);line-height:1.54}
+.A .steps{margin-top:22px}
+.A .tools{margin-top:19px;display:flex;align-items:center;justify-content:flex-end;min-height:22px}
+.A .tools .groupBtn{font-size:12px;gap:5px}
+.A .tools+.steps{margin-top:7px}
+.A .step{padding:14px 0;min-height:50px}
+.A .step.highlight{border-radius:13px;background:var(--blueSoft);margin:10px -17px;padding:17px;gap:14px}
+.A .step.highlight.blocked{background:var(--orangeSoft)}
+.A .step.highlight.stale{background:var(--soft)}
+.highlight .stepText{display:block}
+.highlight .stepLabel{flex:1}
+.highlight .stateTag{font-size:12px;white-space:nowrap}
+.highlight .stepLine{display:flex;align-items:baseline;gap:12px;justify-content:space-between}
+.highlight .statusText{margin-top:4px;max-width:100%}
+.A .done .stepLabel{text-decoration:line-through;text-decoration-thickness:1px;text-decoration-color:color-mix(in srgb,var(--quiet) 60%,transparent)}
+.A.settled .done .stepLabel{text-decoration:none}
+.B .meter{height:5px;margin-top:16px}
+.B .focusBlock{margin:29px 0 36px}
+.B .focusBlock h2{font-size:23px;font-weight:570;letter-spacing:-.58px;max-width:40ch;overflow-wrap:anywhere}
+.B .statusText{font-size:14px;line-height:22px;margin-top:8px;max-width:62ch}
+.B .step{padding:10px 0;min-height:42px}
+.B .sectionTitle{margin-bottom:7px}
+.B .sectionTitle h3{font-size:14px;color:var(--ink);font-weight:560}
+.B .doneGroup{margin-top:28px}
+.B .doneGroup .groupBtn{font-size:14px;color:var(--sub)}
+.B .doneGroup .groupBtn .icon{width:15px}
+.B .doneGroup .groupBtn:hover{color:var(--ink)}
+.B .pending .stepLabel{color:var(--ink)}
+.B .sectionTitle .muted{font-weight:420}
+.B .stateTag{font-size:13px;gap:8px}
+.B .stateTag .marker{width:18px;height:18px}
+.B .more{margin-top:20px}
+.C .columns{display:grid;grid-template-columns:minmax(186px,.72fr) minmax(0,1.5fr);gap:clamp(38px,5vw,74px);align-items:start}
+.C .ring{width:132px;height:132px;display:grid;place-items:center;position:relative}
+.C .ring svg,.C .ringValue{grid-area:1/1}
+.C .ring svg{width:100%;height:100%}
+.C .ringValue{display:flex;align-items:center;flex-direction:column;gap:3px}
+.C .ringValue b{font-size:26px;letter-spacing:-.8px;line-height:1.13;font-weight:570}
+.C .ringValue small{font-size:12px}
+.C .summary{position:sticky;top:24px}
+.C .summary .stateTag{margin:34px 0 10px;font-size:13px}
+.C .summary .statusText{font-size:14px;margin:0;line-height:1.6;color:var(--sub);max-width:32ch}
+.C .step{min-height:50px;padding:14px 0;gap:14px}
+.C .sectionTitle{margin-bottom:13px}
+.C .sectionTitle h2{font-size:18px;letter-spacing:-.36px}
+.C .groupBtn{font-size:12px}
+.C .stepText{display:block}
+.C .itemIndex{color:var(--quiet);font-size:12px;white-space:nowrap}
+.C .active .stepLabel,.C .blocked .stepLabel{color:var(--ink)}
+.C .step.highlight{background:var(--blueSoft);border-radius:12px;padding-inline:15px;margin:4px -15px}
+.C .step.highlight.blocked{background:var(--orangeSoft)}
+.C .step.highlight.stale{background:var(--soft)}
+.C .summary h2{font-size:18px;margin:20px 0 0}
+.C .stateTag+.statusText{margin-top:7px}
+.empty{display:flex;flex-direction:column;align-items:center;gap:9px;padding-top:23vh;color:var(--quiet)}
+.empty .icon{width:26px;height:26px}
+.empty h2{font-size:16px;color:var(--ink);margin-top:5px;letter-spacing:-.2px}
+.empty small{font-size:13px}
+@media(max-height:750px){
+ main{margin-top:16px}.B .focusBlock{margin:24px 0 26px}
+ .A .step{padding:11px 0;min-height:44px}
+ .B .step{padding:8px 0;min-height:38px}
+ .B .doneGroup{margin-top:18px}
+ .C .step{min-height:44px;padding-block:11px}
+}
+@media(max-width:1040px){
+ :root{--pad:48px}
+ .desktop{grid-template-columns:190px minmax(0,1fr)}
+ .C .columns{gap:38px;grid-template-columns:1fr 2fr}
+ .C .step{font-size:14px}
+ .C .sectionTitle h2{font-size:16px}
+ .C .summary .statusText{font-size:13px}
+}
+@media(max-width:956px){
+ .desktop{grid-template-columns:minmax(0,1fr)}aside{display:none}article{margin-left:7px}
+}
+@media(max-width:709px){
+ :root{--pad:33px}
+ .C .columns{display:block}
+ .C .summary{position:static;display:flex;gap:24px;align-items:center;margin-bottom:32px}
+ .C .ring{width:98px;height:98px;flex-shrink:0}
+ .C .ringValue b{font-size:21px}
+ .C .ringValue small{font-size:11px}
+ .C .summary .stateTag{margin:0 0 5px}
+ .C .summary .statusText{font-size:13px}
+ main.C{width:calc(100% - var(--pad)*2);margin-top:18px}
+ .C .summary h2{margin:0}
+ .A .step.highlight,.C .step.highlight{margin-inline:-11px;padding-inline:11px}
+}
+@media(max-width:560px){
+ :root{--pad:22px}
+ header{height:47px;padding:0 11px 0 16px;gap:7px}
+ header .muted{font-size:11px}
+ header h1{font-size:14px}
+ article{margin:5px;border-radius:14px}
+ main,main.B{margin:19px auto 25px}
+ .A .tools{margin-top:15px}
+ .progressTitle{gap:8px;align-items:center}
+ .progressTitle h2{font-size:17px;letter-spacing:-.36px}
+ .count{font-size:12px}
+ .statusText{font-size:13px}
+ .step,.A .step,.B .step,.C .step{gap:11px;font-size:14px;line-height:21px;min-height:39px;padding-block:10px}
+ .step>.marker{width:17px;height:17px}
+ .A .step.highlight,.C .step.highlight{margin-block:7px;padding-block:13px;gap:11px}
+ .highlight .stepLine{flex-direction:column-reverse;gap:2px}
+ .highlight .stateTag{font-size:12px}
+ .highlight .statusText{margin-top:6px}
+ .B .focusBlock{margin:23px 0 30px}
+ .B .focusBlock h2{font-size:20px;letter-spacing:-.43px}
+ .B .statusText{font-size:13px;line-height:20px;margin-top:7px}
+ .B .doneGroup{margin-top:23px}
+ .B .sectionTitle{margin-bottom:5px}
+ .B .doneGroup .groupBtn,.B .sectionTitle h3{font-size:13px}
+ .C .summary{gap:18px;margin-bottom:25px}
+ .C .sectionTitle{margin-bottom:10px}
+ .C .ring{width:91px;height:91px}
+ .C .ringValue b{font-size:19px}
+ .C .ringValue small{font-size:10.5px}
+ .C .sectionTitle h2{font-size:16px}
+ .C .groupBtn,.A .tools .groupBtn{font-size:11.5px}
+ .C .summary .stateTag{font-size:12px}
+ .meter{margin-top:15px}
+ nav{padding:7px 10px;min-height:42px;gap:6px}
+ nav b{display:none}
+ nav .segment button{padding:2px 9px}
+ nav select{max-width:128px}
+ nav .sample{gap:1px}
+ nav .sample button{padding:4px}
+}
+@media(max-width:380px){
+ :root{--pad:18px}
+ nav select{max-width:98px;padding:5px 4px}
+ .C .summary{gap:13px}
+ .C .sectionTitle h2{font-size:15px}
+ .progressTitle h2{font-size:16px}
+ .progressTitle .count{font-size:11px}
+}
+
+.steps{margin:0;padding:0;list-style:none}
+.sessionMark .marker{width:14px;height:14px}
+.alertText{display:flex;gap:7px;align-items:center;font-size:12px;color:var(--quiet);margin:0 0 18px}
+.alertText .icon{width:14px;height:14px}
+.chat{width:min(720px,100% - 56px);margin:0 auto;display:flex;flex-direction:column;min-height:100%;padding:30px 0 24px;font-size:14px}
+.chat .prompt{align-self:flex-end;background:var(--soft);border-radius:14px;padding:10px 15px;width:fit-content;max-width:84%;line-height:1.5}
+.chat .reply{margin:30px 0 45px;line-height:1.6}
+.chat .work{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--quiet);margin-top:18px}
+.card{padding:14px 16px;background:var(--soft);border-radius:14px;width:100%;white-space:normal;text-align:left;font-size:13px;transition:background .16s}
+.card .miniline{align-items:center;margin-bottom:10px}
+.card .miniline .icon{height:16px;width:16px;color:var(--sub)}
+.card .miniline .count{font-size:12px;color:var(--quiet)}
+.card .miniline b{font-size:13px}
+.card>div:last-child{display:flex;align-items:center;gap:8px;color:var(--sub)}
+.card:hover{background:var(--tint)}
+.composer{border-radius:19px;box-shadow:0 0 0 1px var(--line),0 4px 16px #191c2712;margin-top:13px;min-height:114px;padding:16px 17px 13px;display:flex;flex-direction:column;justify-content:space-between}
+.composer .flex{color:var(--sub);gap:11px;font-size:12px}
+.composer .send{color:var(--paper);background:var(--ink);border-radius:50%;padding:6px;width:28px;height:28px}
+@media(max-width:560px){.chat{width:calc(100% - 36px);font-size:13px}.card .miniline .count{font-size:11px}.card{padding:12px}}
+
+.dock{margin:-12px -14px -15px;padding:12px 14px 15px}
+.dock .composer{margin-top:8px;gap:10px}
+.composer textarea{width:100%;display:block;min-height:42px;max-height:145px;padding:0;resize:none;outline:none;background:none;border:0;font-family:inherit;color:inherit;font-size:14px;line-height:21px;box-sizing:border-box}
+.composer:focus-within{box-shadow:0 0 0 1px var(--select),0 4px 16px #191c2712}
+.card.compact{border-radius:10px;border:1px solid var(--line);background:var(--paper);height:28px;max-width:100%;width:fit-content;min-width:0;display:flex;align-items:center;gap:8px;padding:0 10px;white-space:nowrap;font-weight:400;line-height:18px;letter-spacing:-.04px}
+.card.compact .lead{color:var(--sub);width:16px;height:16px;flex-shrink:0}
+.card.compact .lead.blocked{color:var(--orange)}
+.card.compact .lead.finished{color:var(--ok)}
+.card.compact .shortStep{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.compact .shortCount{white-space:nowrap;color:var(--quiet);font-size:12px;flex:none;letter-spacing:0}
+.card.compact .jumpOut{opacity:0;transition:opacity .12s ease-out;color:var(--sub);height:14px;width:14px;stroke-width:1.6;flex:none}
+.card.compact:is(:hover,:focus-visible){background:var(--soft)}
+.card.compact:is(:hover,:focus-visible) .jumpOut{opacity:1}
+@media(hover:none),(pointer:coarse){.card.compact{height:34px}.card.compact .jumpOut{opacity:1}}
+@media(max-width:560px){.card.compact{gap:7px}.composer textarea{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.card.compact,.card.compact .jumpOut{transition:none}}
+</style>
+<nav aria-label="Prototype controls"></nav>
+<div class="desktop"><aside></aside><article><header></header><div class="scroll"><main></main></div></article></div>
+<script>
+
+const $=s=>document.querySelector(s)
+const glyph={
+ brand:'M4 6l1.6 1.6L9 4M12 6h9M4 12l1.6 1.6L9 10M12 12h9M4 18l1.6 1.6L9 16M12 18h9',
+ next:'M9 5l7 7-7 7',back:'M15 5l-7 7 7 7',
+ done:'M4.5 12.7 9.5 17.5 19.5 6.5',
+ active:'M21 12a9 9 0 1 1-9-9M12 9v6M9 12h6',
+ blocked:'M10.4 4.3a1.85 1.85 0 0 1 3.2 0l8 13.6a1.8 1.8 0 0 1-1.6 2.7H4a1.8 1.8 0 0 1-1.6-2.7zM12 9v5m0 3v.1',
+ shrink:'M3 21l7-7m-7 0h7v7M21 3l-7 7m0-7v7h7',expand:'M3 21l7-7m-7 0v7h7M21 3l-7 7m0-7h7v7',
+ new:'M12 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M17 3l4 4-10 10-5 1 1-5z',
+ search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6',folder:'M3 7V5h7l2 3h9v11H3z',
+ settings:'M10 3h4l.6 2.3 2.2.9 2.1-1.1 2 3.5-1.8 1.6v2.4l1.8 1.6-2 3.5-2.1-1.1-2.2.9L14 21h-4l-.6-2.5-2.2-.9-2.1 1.1-2-3.5 1.8-1.6v-2.4L3.1 8.6l2-3.5 2.1 1.1 2.2-.9zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ moon:'M20.3 14.1A8.7 8.7 0 0 1 9.9 3.7a8.7 8.7 0 1 0 10.4 10.4Z',sun:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+ pause:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9h6v6H9z',
+ plus:'M4 12h16M12 4v16',send:'M12 20V4M5 11l7-7 7 7',stop:'M6 6h12v12H6z',
+ rewind:'M4 11a8 8 0 1 1 1 5M4 5v6h6M12 8v4l3 2'
+}
+function icon(k,extra=''){return `<svg class="icon ${extra}" aria-hidden="true" viewBox="0 0 24 24"><path d="${glyph[k]}"/></svg>`}
+function marker(state){
+ let shape=''
+ if(state==='done')shape='<circle cx="10" cy="10" r="8.25" fill="currentColor" opacity=".12"/><path d="M5.9 10.15l2.7 2.7 5.7-6.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'
+ if(state==='pending')shape='<circle cx="10" cy="10" r="7.45" fill="none" stroke="currentColor" opacity=".7" stroke-width="1.35"/>'
+ if(state==='active'||state==='last')shape='<circle cx="10" cy="10" r="7.8" fill="none" stroke="currentColor" opacity=".22" stroke-width="1.75"/><path d="M10 2.2a7.8 7.8 0 1 1-7.5 10" stroke="currentColor" fill="none" stroke-width="1.85" stroke-linecap="round"/><circle cx="10" cy="10" r="3.3" fill="currentColor"/>'
+ if(state==='blocked')shape='<circle cx="10" cy="10" r="7.8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 5.7v5.1m0 3v.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>'
+ return `<span class="marker ${state}" aria-hidden="true"><svg viewBox="0 0 20 20">${shape}</svg></span>`
+}
+const task='Conversation drafts'
+const plan=[
+ 'Trace how the composer saves a draft',
+ 'Store text and attachments by conversation',
+ 'Save the draft before switching conversations',
+ 'Restore the draft when switching back',
+ 'Check Chinese input during a switch',
+ 'Test reopening a conversation after restart',
+ 'Run the Desktop checks'
+]
+const reports=[
+ 'Following the save path from the composer to local storage.',
+ 'Keeping each draft tied to its conversation ID.',
+ 'Saving the selection before the composer loses focus.',
+ 'Checking that the cursor returns to its previous position.',
+ 'Switching conversations with an uncommitted phrase in the input method.',
+ 'Reopening Desktop with two unfinished drafts.',
+ 'Running the window tests for draft recovery.'
+]
+const cases=[['live','In progress'],['blocked','Blocked'],['stopped','Run stopped'],['long','Long plan'],['complete','Completed'],['pending','Pending'],['empty','No steps']]
+let version='A',example='live',stage=3,folded=false,mini=false,info,rows,done,current,waiting,state,stale,finished
+const dark=()=>document.documentElement.classList.contains('dark')
+function update(){
+ let names=[...plan]
+ if(example==='long')names=[
+ 'Reproduce the draft loss in a clean workspace','Trace the conversation switch handler',
+ 'Identify which editor state survives a switch','Check how selected attachments are kept',
+ 'Read the current restore tests','Add a regression test for alternating between two drafts',
+ ...plan.slice(1,3),
+ 'Restore the draft, selected text and attachment order when returning to a conversation that already has an unfinished message',
+ ...plan.slice(4,6),
+ 'Check the empty draft after sending a message','Keep a second window from changing the active draft',
+ 'Restore the cursor after pasting a multiline message','Verify the result in a narrow window',
+ 'Compare the result with a cold launch','Run the Desktop checks']
+ const n=names.length
+ stage=Math.min(stage,n)
+ stale=example==='stopped';finished=example==='complete'||stage===n
+ current=finished||example==='pending'||example==='empty'?-1:stage
+ state=finished?'done':example==='blocked'?'blocked':example==='pending'?'pending':'active'
+ rows=example==='empty'?[]:names.map((name,i)=>({i,name,state:i<stage?'done':i===current?state:'pending'}))
+ done=rows.filter(x=>x.state==='done');waiting=rows.filter(x=>x.state==='pending')
+ info=example==='blocked'?'The Mac needs to be unlocked to test the input method.':example==='long'?'Checking the saved selection against the restored editor.':finished?'All the draft recovery checks passed.':example==='pending'?'':reports[stage]||''
+}
+function choose(s){
+ example=s;stage={live:3,blocked:4,stopped:3,long:8,complete:7,pending:0,empty:0}[s]
+ folded=false
+}
+function nav(){
+ const btn=(id,svg,title,disabled=false)=>`<button id="${id}" aria-label="${title}" title="${title}" ${disabled?'disabled':''}>${icon(svg)}</button>`
+ $('nav').innerHTML=`<b>Progress</b><div class="segment">${['A','B','C'].map(v=>`<button data-view="${v}" aria-pressed="${v===version}" class="${v===version?'on':''}">${v}</button>`).join('')}</div>
+ <div class="spacer"></div><div class="sample">${btn('back','back','Previous update',example==='empty'||example==='pending')}
+ <select id="sample" aria-label="Example state">${cases.map(([code,title])=>`<option value="${code}" ${code===example?'selected':''}>${title}</option>`).join('')}</select>
+ ${btn('next','next','Next update',example==='complete'||example==='empty')}</div>
+ ${btn('theme',dark()?'sun':'moon','Switch theme')}`
+ $('#sample').onchange=e=>{choose(e.target.value);render()}
+ document.documentElement.style.setProperty('--nav',$('nav').offsetHeight+'px')
+}
+function head(){
+ $('aside').innerHTML=`<div class="sideLink">${icon('new')}New conversation</div><div class="sideLink">${icon('search')}Search</div><div class="flex folder">${icon('folder','s')}gotato</div>
+ <div class="session active"><span class="sessionMark">${example==='live'||example==='long'?'<svg viewBox="0 0 16 16"><path d="M12 3a6.4 6.4 0 0 0-9 9m1 1a6.4 6.4 0 0 0 9-9" stroke="var(--quiet)" stroke-width="1.5" fill="none" stroke-linecap="round"/><circle cx="8" cy="8" r="3.3" fill="var(--em)"/></svg>':marker(stale?'last':state)}</span><div>${task}</div><small>Now</small></div><div class="spacer"></div><div class="sideLink">${icon('settings')}Settings</div>`
+ $('header').innerHTML=mini||!rows.length?`<h1>${task}</h1>`:`${icon('brand','brand')}<h1>Progress</h1>${version==='B'?'<span class="muted cut">'+task+'</span>':''}<div class="spacer"></div><button class="shrink" id="shrink" title="Return to conversation" aria-label="Collapse to card">${icon('shrink')}</button>`
+}
+function meter(){
+ return `<div class="meter" role="progressbar" aria-label="Steps completed" aria-valuemin="0" aria-valuenow="${done.length}" aria-valuemax="${rows.length}">${rows.map(p=>`<span class="${p.state==='done'?'past':''}"></span>`).join('')}</div>`
+}
+const count=()=>`<span class="count"><strong>${done.length} of ${rows.length}</strong> completed</span>`
+const label=()=>stale?'Last reported':({done:'Completed',blocked:'Blocked',active:'In progress',pending:'Pending'}[state])
+function tag(withMark=true){
+ const mood=stale?'last':state
+ return `<span class="stateTag ${mood}">${withMark?marker(mood):''}${label()}</span>`
+}
+function more(classic=false){
+ if(!done.length||finished)return ''
+ return `<button id="fold" aria-expanded="${!folded}" class="groupBtn">${classic?'Completed <span>'+done.length+'</span>':(folded?'Show completed':'Hide completed')} ${icon('next')}</button>`
+}
+function step(row){
+ const hot=row.i===current,detail=hot&&version==='A',mood=stale&&hot?'last':row.state
+ const name=`<span class="stepLabel">${row.name}</span>`
+ const text=detail?`<div class="stepLine">${name}${tag(false)}</div>${info?'<p class="statusText">'+info+'</p>':''}`:name
+ return `<li class="step ${row.state} ${hot?'highlight':''} ${hot&&stale?'stale':''}" data-id="${row.i}" aria-label="${row.name}, ${row.state==='active'?'in progress':row.state}">${marker(mood)}<div class="stepText">${text}</div></li>`
+}
+const list=(items,title)=>`<ol class="steps" aria-label="${title}">${items.map(step).join('')}</ol>`
+function chronological(){
+ const btn=more()
+ return `<div class="progressTitle"><h2>${task}</h2>${count()}</div>${meter()}${btn?'<div class="tools">'+btn+'</div>':''}${list(folded?rows.filter(p=>p.state!=='done'):rows,'All steps')}`
+}
+function focused(){
+ const title=finished?'All steps complete':current<0?task:rows[current].name
+ const currentStep=`<div class="focusBlock" ${current<0?'':'data-id="'+current+'"'}><h2>${title}</h2>${info?'<p class="statusText">'+info+'</p>':''}</div>`
+ const next=waiting.length?`<section class="upcoming"><div class="sectionTitle"><h3>Up next</h3></div>${list(waiting,'Up next')}</section>`:''
+ const past=done.length?`<section class="doneGroup"><div class="sectionTitle">${finished?'<h3>Completed</h3>':more(true)}</div>${folded?'':list(done,'Completed')}</section>`:''
+ return `<div class="title">${tag()}${count()}</div>${meter()}${currentStep}${next}${past}`
+}
+function radial(){
+ const n=rows.length,filled=100*done.length/n
+ return `<div class="ring" role="progressbar" aria-label="Steps completed" aria-valuenow="${done.length}" aria-valuemin="0" aria-valuemax="${n}">
+ <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="none" stroke="var(--bar)" stroke-width="6.5"/>
+ ${filled?`<circle cx="60" cy="60" r="54" fill="none" stroke="${finished?'var(--ok)':'var(--focus)'}" stroke-width="6.5" transform="rotate(-90 60 60)" pathLength="100" stroke-dasharray="${filled} 100" stroke-linecap="round"/>`:''}</svg>
+ <div class="ringValue"><b>${done.length} / ${n}</b><small>completed</small></div></div>`
+}
+function paired(){
+ return `<div class="columns"><section class="summary">${radial()}<div>${tag()}${info?'<p class="statusText">'+info+'</p>':''}</div></section>
+ <section class="plan"><div class="sectionTitle"><h2>${task}</h2>${more()}</div>${list(folded?rows.filter(p=>p.state!=='done'):rows,'All steps')}</section></div>`
+}
+
+let draft='Check the cursor position after pasting, too.',start=0,end=0,draftTop=0,readingTop=0
+function compactCard(){
+ const line=current<0?finished?'All steps complete':rows[0].name:rows[current].name
+ const mark=state==='blocked'?'blocked':finished?'done':'brand'
+ return `<button id="open" class="card compact" aria-label="Open Progress, ${done.length} of ${rows.length} completed" title="${line}">${icon(mark,'lead '+(finished?'finished':state))}<span class="shortStep">${line}</span><span class="shortCount">${done.length} / ${rows.length}</span>${icon('expand','jumpOut')}</button>`
+}
+function conversation(){
+ const inFlight=['live','long'].includes(example)
+ const preview=!rows.length?'':params.get('size')!=='large'?compactCard():`<button class="card" id="open" aria-label="Expand Progress"><div class="miniline"><b>Progress</b><div class="spacer"></div>${count()}${icon('expand')}</div><div>${marker(stale?'last':state)}${current<0?finished?'All steps complete':rows[0].name:rows[current].name}</div></button>`
+ return `<div class="prompt">Keep the text and attachments when I switch conversations.</div><div class="reply">${finished?'Drafts now restore the text, attachments and cursor position.':"I’ll check where the composer saves drafts and how it restores them."}
+ ${rows.length&&info?`<div class="work">${icon(stale?'pause':state==='blocked'?'blocked':'brand')}${stale?'Run stopped':info}</div>`:''}</div><div class="spacer"></div><div class="dock">${preview}
+ <div class="composer"><textarea id="draft" aria-label="Message" rows="2" spellcheck="false"></textarea><div class="flex">${icon('plus')}<div class="spacer"></div>DeepSeek V4.1 Flash ${icon(inFlight?'stop':'send','send')}</div></div></div>`
+}
+function render(keep=false){
+ const scroll=$('.scroll'),y=scroll.scrollTop
+ const old=$('#draft')
+ if(old){draft=old.value;start=old.selectionStart;end=old.selectionEnd;draftTop=old.scrollTop;readingTop=y}
+ update();nav();head()
+ const body=$('main')
+ body.className=mini||!rows.length?'chat':version+(finished?' settled':'')
+ body.innerHTML=mini||!rows.length?conversation():(stale?'<div class="alertText">'+icon('pause')+'Run stopped</div>':'')+({A:chronological,B:focused,C:paired}[version]())
+ const editor=$('#draft')
+ if(editor){
+   editor.value=draft;editor.setSelectionRange(start,end);editor.scrollTop=draftTop
+ }
+ scroll.scrollTop=editor?readingTop:keep?y:0
+ const highlight=$('.highlight')
+ if(!keep&&highlight){
+   const r=highlight.getBoundingClientRect(),area=scroll.getBoundingClientRect()
+   if(r.bottom>area.bottom-58) scroll.scrollTop=Math.round(r.top-area.top+.5*(r.height-area.height))
+ }
+}
+function swap(){
+ version=/^[ABC]$/.test(location.hash.slice(1))?location.hash.slice(1):'A'
+ render()
+}
+function theme(d){document.documentElement.classList.toggle('dark',d);nav()}
+function toggle(){
+ if(!rows.length)return
+ const keyboard=document.activeElement?.matches(':focus-visible')
+ mini=!mini;render()
+ if(keyboard)$(mini?'#open':'#shrink')?.focus({preventScroll:true})
+}
+function advance(delta){
+ if(example==='empty')return
+ if(example==='blocked'||example==='stopped'){if(delta<0)stage--;example='live'}
+ else if(example==='pending'){choose('live');stage=0}
+ else if(example==='long')choose('live')
+ else{
+  stage+=delta
+  if(stage<0)choose('pending')
+  else if(stage>=plan.length)choose('complete')
+  else example='live'
+ }
+ folded=false;render()
+}
+document.addEventListener('click',e=>{
+ const el=e.target.closest('button')
+ if(!el)return
+ if(el.dataset.view){location.hash=el.dataset.view;return}
+ switch(el.id){
+  case 'fold':folded=!folded;render(true);$('#fold')?.focus({preventScroll:true});break
+  case 'theme':theme(!dark());break
+  case 'next':advance(1);break
+  case 'back':advance(-1);break
+  case 'shrink':case 'open':toggle();break
+ }
+})
+onhashchange=swap
+onkeydown=e=>{if(e.key==='Escape'&&!mini)toggle()}
+onresize=()=>{document.documentElement.style.setProperty('--nav',$('nav').offsetHeight+'px')}
+const params=new URLSearchParams(location.search)
+mini=params.get("from")==="composer"
+document.documentElement.classList.toggle('clean',params.has('clean'))
+document.documentElement.classList.toggle('dark',params.has('dark')||matchMedia('(prefers-color-scheme:dark)').matches)
+choose(cases.some(([s])=>s===params.get('state'))?params.get('state'):'live')
+swap()
+</script></html>

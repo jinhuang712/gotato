@@ -12,13 +12,13 @@ The window and [UIUX.md](../specs/UIUX.md) are ahead of these pages since 2026-1
 <a id="desktop-prototype-readme-layout"></a>
 ## Layout
 
-32 pages sit in 4 folders, and `index.html` is their directory. Open `index.html` in a browser and follow a link.
+33 pages sit in 4 folders, and `index.html` is their directory. Open `index.html` in a browser and follow a link.
 
 ```text
 prototype/
 ├── index.html    the directory: one link per page
 ├── assets/       tokens.css (colors and sizes), app.css and views.css (components), proto.css and proto.js (the page around them)
-├── screens/      17 pages, including Changed files, Cost, Cache, Speed and the standalone request ledger
+├── screens/      18 pages, including Progress, Changed files, Cost, Cache, Speed and the standalone request ledger
 ├── parts/        5 pages, one component or group of components per page, in every state it has
 ├── menus/        3 pages: the OS menu bar, the popovers, the right-click menus
 └── states/       7 pages, one state machine per page
@@ -47,6 +47,7 @@ Each table lists the pages of one folder. A page is one of two kinds: a `wirefra
 | [screens/s2-conversation.html](screens/s2-conversation.html) | S2 Conversation shell | Messages, Markdown, selection and the composer | `CP5, CP7` | wireframe |
 | [screens/s3-active-run.html](screens/s3-active-run.html) | S3 Active Run and queues | The conversation while a Run is in flight | `CP8` | wireframe |
 | [screens/s4-workbench.html](screens/s4-workbench.html) | S4 Workbench with Overview | Sidebar, conversation and the Overview pane. [MCP card sizes and status icons](explorations/mcp-cards.html) · [Expanded card layouts](explorations/expanded-cards.html) | `CP9, CP10` | wireframe |
+| [screens/s4-progress.html](screens/s4-progress.html) | Progress | Current step, upcoming work and completed steps. [Three studies](explorations/progress.html) and [composer entry](explorations/progress.html?from=composer#B) | `CP8` | wireframe |
 | [screens/s4-changed-files.html](screens/s4-changed-files.html) | Changed files | Recorded edits and the working tree. [Comparison](explorations/changed-files.html) | `CP10` | wireframe |
 | [screens/s5-quick-session.html](screens/s5-quick-session.html) | S5 Quick Session launcher | A small isolated Session started in one step | `CP9` | wireframe |
 | [screens/s6-settings-models.html](screens/s6-settings-models.html) | S6 Settings: Models & Providers | Default model, endpoint, key source, quick list, price | `CP11` | direction |
