@@ -313,9 +313,10 @@ func spawnAsyncResult(childID, mode, text string) models.ToolResult {
 
 func (h *Harness) watchNotifySpawn(childID, parentID string, handle *launchHandle) {
 	h.orch.wg.Go(func() {
-		defer h.orch.releaseSpawnSlot()
 		select {
 		case outcome := <-handle.done:
+			// [LIVENESS] Release the spawn slot once the child Run exits instead of holding it across parent callback delivery.
+			h.orch.releaseSpawnSlot()
 			status := outcome.response.Result.Status
 			text := outcome.response.FinalText
 			if status == "" && outcome.err != nil {
@@ -324,6 +325,7 @@ func (h *Harness) watchNotifySpawn(childID, parentID string, handle *launchHandl
 			}
 			h.deliverNotify(childID, parentID, status, text)
 		case <-h.ctx.Done():
+			h.orch.releaseSpawnSlot()
 		}
 	})
 }

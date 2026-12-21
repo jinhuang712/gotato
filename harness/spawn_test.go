@@ -533,6 +533,12 @@ func TestSpawnGuardrailsCascadeDeleteAndPagination(t *testing.T) {
 	}
 	_ = s1
 
+	// Wait for the deleted helper's async watcher to release its spawn slot
+	// before asserting the full concurrent cap.
+	eventually(t, "deleted helper spawn slot released", func() bool {
+		return r.h.orch.activeSpawnSlots() == 0
+	})
+
 	// Fail-fast concurrent spawn cap rejects excess spawns.
 	for range maxConcurrentSpawns {
 		if !r.h.orch.acquireSpawnSlot() {

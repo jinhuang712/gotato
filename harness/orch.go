@@ -65,6 +65,12 @@ func (o *orchState) releaseSpawnSlot() {
 	o.mu.Unlock()
 }
 
+func (o *orchState) activeSpawnSlots() int {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.activeSpawns
+}
+
 func (o *orchState) takeAutoActivity(sessionID string) bool {
 	o.mu.Lock()
 	defer o.mu.Unlock()
