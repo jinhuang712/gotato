@@ -94,7 +94,7 @@ func (h *Harness) runSearch(ctx context.Context, q contract.SearchQuery) (contra
 		if ctx.Err() != nil {
 			return contract.SearchResult{}, ctx.Err()
 		}
-		f := h.viewFacts(info.ID, factsOf(info.Metadata, info.Runs, info.CreatedAt))
+		f := h.viewFacts(info.ID, factsOfInfo(info))
 		session := h.sessionInfo(ctx, info, f, nil)
 		if found, ok := texts[info.ID].find(q, session.Title); ok {
 			found.Session = session

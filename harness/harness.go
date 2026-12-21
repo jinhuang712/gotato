@@ -1,7 +1,7 @@
 // Package harness is the service a Daemon serves: it composes the runtime's
-// Runner on the file store, mounts the runtime's HTTP contract, and adds the
-// routes of the Daemon (contract.Route...), so that a Run started by a Client
-// goes on after the Client closes.
+// Runner over a local or injected Store, mounts the runtime's HTTP contract,
+// and adds the routes of the Daemon (contract.Route...), so that a Run started
+// by a Client goes on after the Client closes.
 package harness
 
 import (
@@ -61,8 +61,9 @@ type Config struct {
 	// StreamPoll sets how often an idle Session stream polls the Store for
 	// Events written by another Instance. Zero uses the runtime's default.
 	StreamPoll time.Duration
-	// Admitter optionally gates every Run admission before Harness transfers
-	// its pins. Nil allows all Runs.
+	// Admitter optionally gates every Harness-managed Run admission before
+	// Harness transfers its pins (evaluated outside the Runner's internal table
+	// lock). Nil allows all Runs.
 	Admitter host.Admitter
 	// Models are the models a Run can use and the person's choices of them.
 	// Nil is none, and then NewModel builds every model.
@@ -303,7 +304,7 @@ func newHarness(cfg Config) (*Harness, error) {
 		return nil, err
 	}
 	if h.attachments == nil {
-		h.attachments = localAttachmentStore{dir: cfg.FilesDir, describe: cfg.DescribeFile}
+		h.attachments = &localAttachmentStore{dir: cfg.FilesDir, describe: cfg.DescribeFile}
 	}
 	if cfg.Forward != nil && cfg.Forward.Allow != nil && cfg.Forward.Client == nil {
 		h.forwardTransport = newForwardTransport()

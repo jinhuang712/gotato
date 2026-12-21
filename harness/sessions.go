@@ -71,9 +71,11 @@ type facts struct {
 	spawnCall    string
 	notified     bool
 	humanStopped bool
-	// createdAt and runs identify the Record generation to avoid merging cached
-	// facts across a deleted and recreated Session with the same ID.
+	// createdAt, epoch, and runs identify the Record generation to avoid
+	// merging cached facts or launching prompts across a deleted and recreated
+	// Session with the same ID.
 	createdAt time.Time
+	epoch     string
 	runs      int
 }
 
@@ -83,8 +85,22 @@ func (f facts) filesOf(id string) string { return orDefault(f.files, id) }
 // shownTitle is the title the list shows.
 func (f facts) shownTitle() string { return orDefault(f.reported, f.title) }
 
-// factsOf reads the facts of a Session from its metadata, run count, and creation time.
-func factsOf(metadata map[string]string, runs int, createdAt time.Time) facts {
+// factsOfInfo reads the facts of a Session from its stored Info summary.
+func factsOfInfo(info record.Info) facts {
+	hasEndedRun := info.Runs > 1 || info.LastRun != nil
+	return buildFacts(info.Metadata, info.Runs, info.CreatedAt, hasEndedRun)
+}
+
+// factsOfDoc reads the facts of a Session from its Document snapshot.
+func factsOfDoc(doc record.Document) facts {
+	runs := len(doc.Runs)
+	hasEndedRun := runs > 1 || (runs == 1 && !doc.Runs[0].EndedAt.IsZero())
+	f := buildFacts(doc.Metadata, runs, doc.CreatedAt, hasEndedRun)
+	f.epoch = doc.RecordEpoch
+	return f
+}
+
+func buildFacts(metadata map[string]string, runs int, createdAt time.Time, hasEndedRun bool) facts {
 	model, effort := parseProfile(metadata[agentKey])
 	frozen, hasFrozen := parseFrozenMCP(metadata[contract.SessionMCPTools])
 	depth, _ := strconv.Atoi(metadata[contract.SessionSpawnDepth])
@@ -103,7 +119,7 @@ func factsOf(metadata map[string]string, runs int, createdAt time.Time) facts {
 		files:        metadata[contract.SessionFiles],
 		frozenMCP:    frozen,
 		rawMCP:       metadata[contract.SessionMCPTools],
-		mcpFrozen:    hasFrozen || runs > 0,
+		mcpFrozen:    hasFrozen || hasEndedRun,
 		mcpInStore:   hasFrozen,
 		collabGroup:  metadata[contract.SessionCollabGroup],
 		spawnMode:    metadata[contract.SessionSpawnMode],
@@ -180,7 +196,7 @@ func (h *Harness) refreshFacts(ctx context.Context, id string) (facts, error) {
 	if err != nil {
 		return facts{}, fmt.Errorf("harness: read session %s: %w", id, err)
 	}
-	return h.remember(id, factsOf(doc.Metadata, len(doc.Runs), doc.CreatedAt)), nil
+	return h.remember(id, factsOfDoc(doc)), nil
 }
 
 // sessionInfo builds SessionInfo including remote-writer Running status.
@@ -197,18 +213,13 @@ func (h *Harness) sessionInfo(ctx context.Context, info record.Info, f facts, li
 func (h *Harness) getSession(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	h.look(r.Context())
-	doc, err := h.runner.Record(r.Context(), id)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	rec, err := record.FromDocument(doc)
+	rec, err := h.openRecord(r.Context(), id)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
 	info := rec.Info()
-	f := h.viewFacts(id, factsOf(info.Metadata, info.Runs, info.CreatedAt))
+	f := h.viewFacts(id, factsOfInfo(info))
 	writeJSON(w, http.StatusOK, h.sessionInfo(r.Context(), info, f, nil))
 }
 
@@ -283,7 +294,7 @@ func (h *Harness) collectSessionPage(ctx context.Context, filter sessionPageFilt
 			return contract.SessionList{}, err
 		}
 		for _, info := range page.Infos {
-			f := h.viewFacts(info.ID, factsOf(info.Metadata, info.Runs, info.CreatedAt))
+			f := h.viewFacts(info.ID, factsOfInfo(info))
 			item := h.sessionInfo(ctx, info, f, liveCache)
 			if !filter.includeHelpers && item.IsHelper() {
 				continue
@@ -352,7 +363,7 @@ func (h *Harness) filesInUse(ctx context.Context) (map[string]bool, error) {
 	}
 	used := make(map[string]bool, len(infos))
 	for _, info := range infos {
-		used[factsOf(info.Metadata, info.Runs, info.CreatedAt).filesOf(info.ID)] = true
+		used[factsOfInfo(info).filesOf(info.ID)] = true
 	}
 	return used, nil
 }
@@ -410,7 +421,7 @@ func (h *Harness) createSession(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	f := h.resetFacts(info.ID, factsOf(info.Metadata, info.Runs, info.CreatedAt))
+	f := h.resetFacts(info.ID, factsOfInfo(info))
 	h.hub.send(contract.NoticeSessions)
 	writeJSON(w, http.StatusCreated, h.infoOf(info, f))
 }

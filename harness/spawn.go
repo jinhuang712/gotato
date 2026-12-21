@@ -158,7 +158,7 @@ func (h *Harness) createSpawnedSession(ctx context.Context, req spawnLaunch) (re
 	if err != nil {
 		return record.Info{}, err
 	}
-	h.resetFacts(info.ID, factsOf(info.Metadata, info.Runs, info.CreatedAt))
+	h.resetFacts(info.ID, factsOfInfo(info))
 	h.hub.send(contract.NoticeSessions)
 	return info, nil
 }
@@ -187,7 +187,7 @@ func (h *Harness) forkSpawnedSession(ctx context.Context, req spawnLaunch, meta 
 	if err != nil {
 		return record.Info{}, err
 	}
-	h.resetFacts(info.ID, factsOf(info.Metadata, info.Runs, info.CreatedAt))
+	h.resetFacts(info.ID, factsOfInfo(info))
 	h.hub.send(contract.NoticeSessions)
 	return info, nil
 }

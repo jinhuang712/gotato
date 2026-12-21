@@ -279,3 +279,111 @@ func TestParseProfileWithAtInModelID(t *testing.T) {
 		t.Fatal("factoryModels.Choose accepted effort containing @")
 	}
 }
+
+// GET /daemon/v1/sessions/{id} reports Running=true when another Instance is
+// executing Run 2+ of a Session that already has a completed Run 1.
+func TestGetSessionReportsRunningOnSecondRemoteRun(t *testing.T) {
+	mem := store.NewMemoryStore()
+	shared := store.Store{Records: splitRecords{records: mem, lister: mem}, Liveness: splitLiveness{liveness: mem}}
+	modelA, release2 := blocked(testkit.Text("run-2"))
+	defer release2()
+	podA := newRig(t, testkit.NewFakeModel(testkit.Text("run-1")), func(cfg *testConfig) {
+		cfg.DataDir, cfg.Store, cfg.Address = "", shared, "http://10.0.0.1:8080"
+	})
+	podB := newRig(t, testkit.NewFakeModel(testkit.Text("unused")), func(cfg *testConfig) {
+		cfg.DataDir, cfg.Store, cfg.Address = "", shared, "http://10.0.0.2:8080"
+	})
+	s := podA.create("ws")
+	podA.completes(s.ID, contract.Prompt{Text: "first"}, 1)
+
+	podC := newRig(t, modelA, func(cfg *testConfig) {
+		cfg.DataDir, cfg.Store, cfg.Address = "", shared, "http://10.0.0.3:8080"
+	})
+	if status, code := podC.prompt(s.ID, contract.Prompt{Text: "second"}); status != http.StatusAccepted {
+		t.Fatalf("run 2 prompt = %d %s", status, code)
+	}
+	eventually(t, "podB GET session reports Running=true", func() bool {
+		var got contract.SessionInfo
+		return podB.do(http.MethodGet, path(contract.RouteSession, s.ID), nil, &got) == http.StatusOK && got.Running
+	})
+}
+
+// A fresh factory-only Instance restores an effort-only stored profile (empty
+// model, non-empty effort) before serving /context or /compact.
+func TestEffortOnlyFactoryProfileRestoredOnFreshInstance(t *testing.T) {
+	mem := store.NewMemoryStore()
+	shared := store.Store{Records: splitRecords{records: mem, lister: mem}, Liveness: splitLiveness{liveness: mem}}
+	newPod := func() (*Harness, *httptest.Server) {
+		h, err := New(Config{
+			Store:    shared,
+			NewModel: func(string, string) (models.Model, error) { return testkit.NewFakeModel(testkit.Text("ok")), nil },
+		})
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+		t.Cleanup(func() { _ = h.Close(context.Background()) })
+		srv := httptest.NewServer(h.Handler())
+		t.Cleanup(srv.Close)
+		return h, srv
+	}
+	_, srv1 := newPod()
+	resp, err := srv1.Client().Post(srv1.URL+contract.RouteSessions, "application/json", strings.NewReader(`{"workspace":"ws","effort":"high"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var created contract.SessionInfo
+	_ = json.NewDecoder(resp.Body).Decode(&created)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusCreated || created.Effort != "high" {
+		t.Fatalf("create = %d %+v", resp.StatusCode, created)
+	}
+
+	_, srv2 := newPod()
+	ctxResp, err := srv2.Client().Get(srv2.URL + path(contract.RuntimeRouteContext, created.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = ctxResp.Body.Close()
+	if ctxResp.StatusCode != http.StatusOK {
+		t.Fatalf("fresh instance GET /context for effort-only profile = %d, want 200", ctxResp.StatusCode)
+	}
+}
+
+type recordingAdmitter struct {
+	mu    sync.Mutex
+	loads []host.Load
+}
+
+func (a *recordingAdmitter) Admit(_ context.Context, _ host.Admission, load host.Load) (func(), error) {
+	a.mu.Lock()
+	a.loads = append(a.loads, load)
+	a.mu.Unlock()
+	return func() {}, nil
+}
+
+// Config.Admitter receives live Runner ActiveSessions and WarmSessions counts.
+func TestAdmitterReceivesActiveAndWarmSessionLoad(t *testing.T) {
+	rec := &recordingAdmitter{}
+	h, err := New(Config{
+		NewModel: func(string, string) (models.Model, error) { return testkit.NewFakeModel(testkit.Text("ok")), nil },
+		Admitter: rec,
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	t.Cleanup(func() { _ = h.Close(context.Background()) })
+	r := &rig{t: t, h: h, server: httptest.NewServer(h.Handler())}
+	t.Cleanup(r.server.Close)
+
+	s1 := r.create("ws")
+	r.completes(s1.ID, contract.Prompt{Text: "warm up"}, 1)
+	eventually(t, "s1 idle and warm", func() bool { return !h.isAdmitted(s1.ID) && h.Runner().WarmSessions() >= 1 })
+
+	s2 := r.create("ws")
+	r.completes(s2.ID, contract.Prompt{Text: "check load"}, 1)
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	if len(rec.loads) < 2 || rec.loads[len(rec.loads)-1].WarmSessions < 1 {
+		t.Fatalf("recorded admitter loads = %+v, want WarmSessions >= 1 on second Run", rec.loads)
+	}
+}

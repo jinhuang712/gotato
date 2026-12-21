@@ -263,6 +263,64 @@ func TestMessageQueueMissRaceGuards(t *testing.T) {
 	}
 }
 
+// If a Session is deleted and recreated with the same ID while a prompt is in
+// plan() (for example uploading attachments), startRunTracked refuses before
+// pinning the old workspace or launching onto the replacement Session.
+func TestPromptAbortsWhenSessionReplacedDuringPlan(t *testing.T) {
+	wsOld, wsNew := t.TempDir(), t.TempDir()
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var pinnedWS atomic.Value
+	model := testkit.NewFakeModel(testkit.Text("should not run"))
+	r := newRig(t, model, func(cfg *testConfig) {
+		cfg.Attachments = funcAttachmentStore{
+			put: func(_ context.Context, _ string, _ []byte) (string, error) {
+				close(entered)
+				<-release
+				return "blob-old", nil
+			},
+		}
+		cfg.Pin = func(_ models.SessionID, ws string) (func(), error) {
+			pinnedWS.Store(ws)
+			return func() {}, nil
+		}
+	})
+	var created contract.SessionInfo
+	if status := r.do(http.MethodPost, contract.RouteSessions, contract.NewSession{ID: "reused", Workspace: wsOld}, &created); status != http.StatusCreated {
+		t.Fatalf("create old = %d", status)
+	}
+
+	promptDone := make(chan int, 1)
+	go func() {
+		status, _ := r.prompt("reused", contract.Prompt{
+			Text:        "old [File #1]",
+			Attachments: []contract.Attachment{{Label: "File #1", Data: []byte("bytes")}},
+		})
+		promptDone <- status
+	}()
+	<-entered
+
+	if status := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, "reused"), nil, nil); status != http.StatusOK {
+		close(release)
+		t.Fatalf("delete old = %d", status)
+	}
+	if status := r.do(http.MethodPost, contract.RouteSessions, contract.NewSession{ID: "reused", Workspace: wsNew}, &created); status != http.StatusCreated {
+		close(release)
+		t.Fatalf("recreate = %d", status)
+	}
+	close(release)
+
+	if status := <-promptDone; status != http.StatusConflict {
+		t.Fatalf("stale prompt status = %d, want 409 conflict", status)
+	}
+	if got := pinnedWS.Load(); got != nil {
+		t.Fatalf("stale prompt pinned workspace %v", got)
+	}
+	if len(model.Requests()) != 0 {
+		t.Fatalf("stale prompt reached model %d times", len(model.Requests()))
+	}
+}
+
 type funcAttachmentStore struct {
 	put func(ctx context.Context, folder string, data []byte) (string, error)
 }

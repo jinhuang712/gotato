@@ -42,7 +42,8 @@ func (g *admitGate) admit(ctx context.Context, runner *host.Runner, sessionID, a
 	g.mu.Lock()
 	load := host.Load{
 		ActiveRuns:     max(g.runs, runner.ActiveRuns()),
-		ActiveSessions: len(g.sessions),
+		ActiveSessions: max(len(g.sessions), runner.ActiveSessions()),
+		WarmSessions:   runner.WarmSessions(),
 	}
 	rel, err := callAdmitter(ctx, g.inner, host.Admission{SessionID: sessionID, Agent: agent}, load)
 	if err != nil {

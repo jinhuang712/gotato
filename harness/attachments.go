@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/fsname"
@@ -100,19 +101,53 @@ func (h *Harness) sweepFiles(ctx context.Context) {
 type localAttachmentStore struct {
 	dir      string
 	describe func(path string) string
+
+	mu      sync.Mutex
+	gen     uint64
+	touched map[string]uint64
 }
 
-var _ AttachmentStore = localAttachmentStore{}
+var _ AttachmentStore = (*localAttachmentStore)(nil)
 
-func (s localAttachmentStore) Put(_ context.Context, folder string, data []byte) (string, error) {
+func (s *localAttachmentStore) touchAndMkdir(name, dir string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.touched == nil {
+		s.touched = map[string]uint64{}
+	}
+	s.gen++
+	s.touched[name] = s.gen
+	return os.MkdirAll(dir, keptDirMode)
+}
+
+func (s *localAttachmentStore) snapshotFolders() ([]fs.DirEntry, uint64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	gen := s.gen
+	folders, err := os.ReadDir(s.dir)
+	return folders, gen, err
+}
+
+func (s *localAttachmentStore) removeFolderIfUntouched(name string, snapshotGen uint64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	// [DATA-LOSS] a Session recreated after the sweep snapshot wrote into this folder; leave it intact.
+	if s.touched[name] > snapshotGen {
+		return nil
+	}
+	return os.RemoveAll(filepath.Join(s.dir, name))
+}
+
+func (s *localAttachmentStore) Put(_ context.Context, folder string, data []byte) (string, error) {
 	if s.dir == "" {
 		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: this Daemon keeps no files")
 	}
 	if folder == "" || folder == "." || folder == ".." {
 		return "", models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("harness: invalid attachment folder %q", folder))
 	}
-	dir := filepath.Join(s.dir, fsname.Encode(folder))
-	if err := os.MkdirAll(dir, keptDirMode); err != nil {
+	encoded := fsname.Encode(folder)
+	dir := filepath.Join(s.dir, encoded)
+	if err := s.touchAndMkdir(encoded, dir); err != nil {
 		return "", fmt.Errorf("harness: keep a file of the message: %w", err)
 	}
 	sum := sha256.Sum256(data)
@@ -123,7 +158,7 @@ func (s localAttachmentStore) Put(_ context.Context, folder string, data []byte)
 	return path, nil
 }
 
-func (s localAttachmentStore) Describe(_ context.Context, path string) (string, error) {
+func (s *localAttachmentStore) Describe(_ context.Context, path string) (string, error) {
 	if !filepath.IsAbs(path) {
 		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: cannot attach relative path "+path)
 	}
@@ -140,12 +175,12 @@ func (s localAttachmentStore) Describe(_ context.Context, path string) (string, 
 	return s.describe(path), nil
 }
 
-func (s localAttachmentStore) Sweep(_ context.Context, active func() (map[string]bool, error)) error {
+func (s *localAttachmentStore) Sweep(_ context.Context, active func() (map[string]bool, error)) error {
 	if s.dir == "" {
 		return nil
 	}
-	// [DATA-LOSS] the folders are read before the Sessions: a folder made later may belong to a Session the list does not have.
-	folders, err := os.ReadDir(s.dir)
+	// [DATA-LOSS] the folders and touch generation are read before listing Sessions so a recreated Session's folder is never removed as an orphan.
+	folders, snapshotGen, err := s.snapshotFolders()
 	if err != nil || len(folders) == 0 {
 		return nil
 	}
@@ -154,19 +189,32 @@ func (s localAttachmentStore) Sweep(_ context.Context, active func() (map[string
 		// [DATA-LOSS] a list that is not whole would take a Session's files; the next deletion sweeps again.
 		return fmt.Errorf("list the sessions whose files are kept: %w", err)
 	}
-	encoded := make(map[string]bool, len(used))
-	for id := range used {
-		encoded[fsname.Encode(id)] = true
-	}
+	keep := attachmentKeepNames(used)
 	for _, folder := range folders {
-		if encoded[folder.Name()] {
+		if keep[folder.Name()] {
 			continue
 		}
-		if err := os.RemoveAll(filepath.Join(s.dir, folder.Name())); err != nil {
+		if err := s.removeFolderIfUntouched(folder.Name(), snapshotGen); err != nil {
 			log.Printf("harness: remove the files of a deleted session: %v", err)
 		}
 	}
 	return nil
+}
+
+// attachmentKeepNames preserves both fsname-encoded folders and pre-upgrade
+// single-segment raw folder names for active Sessions.
+func attachmentKeepNames(used map[string]bool) map[string]bool {
+	keep := make(map[string]bool, len(used)*2)
+	for id, ok := range used {
+		if !ok {
+			continue
+		}
+		keep[fsname.Encode(id)] = true
+		if id != "" && id != "." && id != ".." && !strings.ContainsAny(id, `/\`) {
+			keep[id] = true
+		}
+	}
+	return keep
 }
 
 // sweepScratch removes orphan Scratchpads of deleted Sessions and stale

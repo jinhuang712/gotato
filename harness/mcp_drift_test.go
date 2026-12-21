@@ -241,3 +241,67 @@ func TestFreezeSessionMCPIsFirstWriterWins(t *testing.T) {
 		t.Fatalf("late freeze overwrote winner: got %+v, want %+v", late, got1)
 	}
 }
+
+type gatedMCPSet struct {
+	name    string
+	tool    *mutableMCPTool
+	entered chan struct{}
+	release chan struct{}
+	once    sync.Once
+}
+
+func (s *gatedMCPSet) Spec() models.ToolSetSpec { return models.ToolSetSpec{Name: s.name} }
+
+func (s *gatedMCPSet) Tools(ctx context.Context) ([]models.Tool, error) {
+	s.once.Do(func() { close(s.entered) })
+	select {
+	case <-s.release:
+		return []models.Tool{s.tool}, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+type gatedMCPPool struct {
+	mutableMCPPool
+	gated *gatedMCPSet
+}
+
+func (p *gatedMCPPool) Current() ([]models.ToolSet, uint64) { return []models.ToolSet{p.gated}, 1 }
+func (p *gatedMCPPool) Pin() ([]models.ToolSet, uint64, func()) {
+	return []models.ToolSet{p.gated}, 1, func() {}
+}
+
+// A concurrent rejected POST /prompt during slow Turn 1 MCP discovery must not
+// mark the Session's MCP list frozen empty and drop the discovered tools.
+func TestConcurrentPromptDuringTurn1MCPDiscoveryDoesNotDropFrozenTools(t *testing.T) {
+	tool := &mutableMCPTool{spec: models.ToolSpec{
+		ID:          "lookup",
+		Name:        "lookup",
+		Effect:      models.ToolEffectRead,
+		InputSchema: json.RawMessage(`{"type":"object"}`),
+	}}
+	gated := &gatedMCPSet{name: "fix", tool: tool, entered: make(chan struct{}), release: make(chan struct{})}
+	base := mutableMCPPool{set: &mutableMCPSet{name: "fix", tool: tool}}
+	pool := &gatedMCPPool{mutableMCPPool: base, gated: gated}
+	model := testkit.NewFakeModel(testkit.Text("run 1 ok"))
+	r := newRig(t, model, func(c *testConfig) { c.MCP = pool })
+	s := r.create(t.TempDir())
+
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "run 1"}); status != http.StatusAccepted {
+		t.Fatalf("run 1 = %d %s", status, code)
+	}
+	<-gated.entered
+	// Concurrent prompt runs plan()->reread() while Run 1 is open (runs=1, LastRun=nil).
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "busy"}); status != http.StatusConflict || code != string(models.CodeBusy) {
+		close(gated.release)
+		t.Fatalf("concurrent prompt = %d %s, want 409 busy", status, code)
+	}
+	close(gated.release)
+	eventually(t, "run 1 done", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+
+	reqs := model.Requests()
+	if len(reqs) == 0 || !slices.ContainsFunc(reqs[0].Tools, func(ts models.ToolSpec) bool { return ts.ID == "fix.lookup" }) {
+		t.Fatalf("Turn 1 dropped discovered MCP tool after concurrent prompt: %+v", reqs)
+	}
+}

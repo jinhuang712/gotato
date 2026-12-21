@@ -106,10 +106,16 @@ func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Pro
 	return handle, nil
 }
 
-// prepareRunResources runs caller admission control with the request context
-// before workspace pinning or Record mutations (such as goBack), returning the
-// combined release callback on success or cleaning up on refusal.
+// prepareRunResources verifies the Session was not deleted or replaced between
+// plan and reservation, then runs caller admission control with the request
+// context before workspace pinning or Record mutations (such as goBack),
+// returning the combined release callback on success or cleaning up on refusal.
 func (h *Harness) prepareRunResources(ctx context.Context, id string, run plannedRun, tools mcpTools, hold func()) (func(), error) {
+	if err := h.verifyRunSession(ctx, id, run.facts.epoch); err != nil {
+		hold()
+		h.unreserve(id)
+		return nil, err
+	}
 	admitRelease, err := h.admit.admit(ctx, h.runner, id, run.agent)
 	if err != nil {
 		hold()
@@ -130,6 +136,27 @@ func (h *Harness) prepareRunResources(ctx context.Context, id string, run planne
 		hold()
 		admitRelease()
 	}, nil
+}
+
+// verifyRunSession checks under sessionLife that id still exists with the same
+// Record epoch seen during plan, preventing a prompt from launching onto a
+// deleted-and-recreated replacement Session with stale pinned workspace/facts.
+func (h *Harness) verifyRunSession(ctx context.Context, id, wantEpoch string) error {
+	unlock := h.sessionLife.lock(id)
+	defer unlock()
+	rec, err := h.openRecord(ctx, id)
+	if err != nil {
+		return err
+	}
+	if wantEpoch != "" && rec.RecordEpoch() != wantEpoch {
+		return &models.RuntimeError{
+			Code:      models.CodeInvalidState,
+			Message:   "harness: session was replaced before run admission",
+			NotRun:    true,
+			Retryable: true,
+		}
+	}
+	return nil
 }
 
 func (h *Harness) runUpdate(id string, run plannedRun, versions string) map[string]string {

@@ -104,7 +104,7 @@ func (h *Harness) mountSessionRoutes(mux *http.ServeMux) {
 func (h *Harness) withSessionProfile(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if id := r.PathValue("id"); id != "" {
-			if f, err := h.factsForMutation(r.Context(), id); err == nil && f.model != "" {
+			if f, err := h.factsForMutation(r.Context(), id); err == nil && (f.model != "" || f.effort != "") {
 				_, _ = h.ensureProfile(f.model, f.effort)
 			}
 		}
@@ -122,6 +122,11 @@ func (h *Harness) deleting(next http.Handler) http.Handler {
 			return
 		}
 		unlock := h.sessionLife.lock(id)
+		if h.isAdmitted(id) || h.isRunning(id) {
+			unlock()
+			writeError(w, host.ErrBusy)
+			return
+		}
 		h.beginLocalDelete(id)
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)

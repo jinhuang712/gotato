@@ -247,3 +247,68 @@ func TestCrashSettlementRunsThroughRunnerAndKeepsPersonTitle(t *testing.T) {
 		t.Fatalf("settlement claim instance = %q, want runner instance %q", lastClaim.Instance, r.h.Runner().Instance())
 	}
 }
+
+type hookLoadRecords struct {
+	store.Records
+	onLoad func(id string)
+}
+
+func (h *hookLoadRecords) Load(ctx context.Context, id string) (record.Loaded, error) {
+	loaded, err := h.Records.Load(ctx, id)
+	if err == nil && h.onLoad != nil {
+		h.onLoad(id)
+	}
+	return loaded, err
+}
+
+// A remote human rename that commits after syncSettledTitle loads a crashed
+// Session causes its CAS write to abort instead of overwriting the human title.
+func TestSyncSettledTitleRefusesToOverwriteConcurrentHumanRename(t *testing.T) {
+	mem := store.NewMemoryStore()
+	ctx := t.Context()
+	rec := record.New(record.WithID("race-title"), record.WithMetadata(map[string]string{contract.SessionWorkspace: "ws"}))
+	w, err := store.CreateWriter(ctx, mem, rec, "stopped")
+	if err != nil {
+		t.Fatal(err)
+	}
+	head := core.NewHeader("race-title", "run-1", 1)
+	call := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Agent Title"}`)}
+	res := models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "ok"}}}
+	rec.Emit(core.RunStarted{Header: head})
+	rec.Emit(core.ReplyEnded{Header: head, Message: models.Message{ID: "m1", RunID: "run-1", Role: models.RoleAssistant, ToolCalls: []models.ToolCall{call}}})
+	rec.Emit(core.ToolResultCommitted{Header: head, CallID: "c1", Status: models.ToolResultStatusOK,
+		Message: models.Message{ID: "m2", RunID: "run-1", Role: models.RoleToolResult, Parts: res.Content, ToolResult: &res}})
+	if err := w.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	var once sync.Once
+	hooked := &hookLoadRecords{Records: mem}
+	shared := store.Store{Records: splitRecords{records: hooked, lister: mem}, Liveness: splitLiveness{liveness: mem}}
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), func(cfg *testConfig) {
+		cfg.DataDir = ""
+		cfg.Store = shared
+	})
+	if settled, err := r.h.Runner().Settle(ctx, "race-title"); err != nil || !settled {
+		t.Fatalf("Settle = %v, %v", settled, err)
+	}
+	hooked.onLoad = func(id string) {
+		if id != "race-title" {
+			return
+		}
+		once.Do(func() {
+			// Simulate a remote Instance committing a human rename right after Load.
+			rw, openErr := store.OpenWriter(ctx, mem, id, "remote-pod")
+			if openErr == nil {
+				rw.Record().Set(contract.SessionTitle, "Human Title")
+				rw.Record().Set(contract.SessionTitleBy, contract.TitleByPerson)
+				_ = rw.Release(ctx)
+			}
+		})
+	}
+	r.h.syncSettledTitle(ctx, "race-title")
+	meta := r.metadata("race-title")
+	if meta[contract.SessionTitle] != "Human Title" || meta[contract.SessionTitleBy] != contract.TitleByPerson {
+		t.Fatalf("metadata after race = %v, want Human Title by person", meta)
+	}
+}

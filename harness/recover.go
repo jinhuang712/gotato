@@ -170,38 +170,48 @@ func (h *Harness) settleNow(ctx context.Context, id string) (bool, error) {
 
 // syncSettledTitle persists a title the Agent reported in a crashed Run that
 // Runner.Settle just ended, unless the person already named the Session.
+// It checks the exact Record snapshot inside store.OpenWriter so a concurrent
+// local or remote human rename can never be overwritten.
 func (h *Harness) syncSettledTitle(ctx context.Context, id string) {
 	// [DATA-LOSS] the title the Agent reported in the Run left running was kept in the stopped Daemon's memory alone, so it is stored from the Record's Messages.
 	persistCtx, cancel := detachedPersistContext(ctx)
 	defer cancel()
-	doc, err := h.runner.Record(persistCtx, id)
-	if err != nil {
-		return
-	}
-	reported, behind := titleBehind(doc)
-	if !behind {
-		return
-	}
 	unlock := h.titleLocks.lock(id)
 	defer unlock()
 	if f, ok := h.cached(id); ok && f.byPerson {
 		return
 	}
-	if err := h.runner.SetMetadata(persistCtx, id, map[string]string{contract.SessionTitle: reported}); err != nil {
+	var reported string
+	check := func(rec *record.Record) error {
+		title, behind := titleBehind(rec.Snapshot())
+		if !behind {
+			return errPendingSuperseded
+		}
+		reported = title
+		return nil
+	}
+	if err := h.takeOverDirect(persistCtx, id, check, func(rec *record.Record) {
+		rec.Set(contract.SessionTitle, reported)
+	}); err != nil {
 		return
 	}
 	h.retitled(id, reported)
 }
 
+// openRecord opens a Session's authoritative Record from the Store.
+func (h *Harness) openRecord(ctx context.Context, id string) (*record.Record, error) {
+	return store.Open(ctx, h.store.Records, id)
+}
+
 // reread reads the facts of a Session from the store again before a Run:
 // another Daemon may have run it since, on another model or under other rules.
 func (h *Harness) reread(ctx context.Context, id string) (facts, error) {
-	rec, err := store.Open(ctx, h.store.Records, id)
+	rec, err := h.openRecord(ctx, id)
 	if err != nil {
 		return facts{}, fmt.Errorf("harness: read session %s: %w", id, err)
 	}
-	info := rec.Info()
-	f := factsOf(info.Metadata, info.Runs, info.CreatedAt)
+	f := factsOfInfo(rec.Info())
+	f.epoch = rec.RecordEpoch()
 	f.stopped = lostStop(rec)
 	return h.remember(id, f), nil
 }
@@ -285,18 +295,11 @@ func (h *Harness) holderAlive(ctx context.Context, holder record.Claim) (bool, e
 	return state.Alive, nil
 }
 
-// takeOver claims the Session and lets it go for post-close metadata flushes
-// after the Runner has closed. It checks holder liveness (and extraCheck, if
-// any) on the exact Record loaded by store.OpenWriter so its conditional Append
-// can never claim or interrupt a live Run. change, when given, writes into the
-// Record in between.
-func (h *Harness) takeOver(ctx context.Context, id string, extraCheck func(*record.Record) error, change func(*record.Record)) error {
-	// [DATA-LOSS] a Client that goes away does not cut the write short, while still bounding store I/O.
-	persistCtx, cancel := detachedPersistContext(ctx)
-	defer cancel()
-	return h.takeOverDirect(persistCtx, id, extraCheck, change)
-}
-
+// takeOverBounded claims the Session and lets it go for CAS-guarded metadata
+// writes (post-close title flushes and settled title recovery) bounded by
+// persistTimeout. It checks holder liveness (and extraCheck, if any) on the
+// exact Record loaded by store.OpenWriter so its conditional Append can never
+// claim or interrupt a live Run or overwrite a newer human rename.
 func (h *Harness) takeOverBounded(ctx context.Context, id string, extraCheck func(*record.Record) error, change func(*record.Record)) error {
 	persistCtx, cancel := boundedPersistContext(ctx)
 	defer cancel()

@@ -118,7 +118,7 @@ func (h *Harness) storeOneTitleLeft(ctx context.Context, id string, pending pend
 	var filtered map[string]string
 	check := func(rec *record.Record) error {
 		info := rec.Info()
-		filtered = pending.filterFor(factsOf(info.Metadata, info.Runs, info.CreatedAt))
+		filtered = pending.filterFor(factsOfInfo(info))
 		if len(filtered) == 0 {
 			return errPendingSuperseded
 		}
@@ -176,6 +176,9 @@ func (h *Harness) retitled(id, title string) {
 	h.mu.Lock()
 	if f, ok := h.sessions[id]; ok {
 		f.title = title
+		if !f.byPerson && f.reported == title {
+			f.reported = ""
+		}
 	}
 	h.mu.Unlock()
 	h.hub.send(contract.NoticeSessions)
@@ -248,13 +251,32 @@ func (f facts) titleMetadata(title string) map[string]string {
 	return update
 }
 
+// mergeMode distinguishes merging cached facts while this Instance owns an
+// active Run/admission on the Session versus an idle read.
+type mergeMode uint8
+
+const (
+	mergeIdle mergeMode = iota
+	mergeActive
+)
+
+func (h *Harness) mergeModeLocked(id string) mergeMode {
+	if _, running := h.running[id]; running {
+		return mergeActive
+	}
+	if _, admitted := h.admissions[id]; admitted {
+		return mergeActive
+	}
+	return mergeIdle
+}
+
 // viewFacts overlays any pending local title/state onto stored facts for
 // read-only presentation (list, search, get) without mutating h.sessions.
 func (h *Harness) viewFacts(id string, stored facts) facts {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if old, ok := h.sessions[id]; ok && sameRecordGeneration(*old, stored) {
-		return mergeFacts(*old, stored)
+		return mergeFacts(*old, stored, h.mergeModeLocked(id))
 	}
 	return stored
 }
@@ -270,7 +292,7 @@ func (h *Harness) remember(id string, f facts) facts {
 			return f
 		}
 		if sameRecordGeneration(*old, f) {
-			f = mergeFacts(*old, f)
+			f = mergeFacts(*old, f, h.mergeModeLocked(id))
 		}
 	}
 	h.sessions[id] = &f
@@ -299,18 +321,25 @@ func (h *Harness) pruneSessionsLocked(keepID string) {
 	}
 }
 
-func mergeFacts(old, next facts) facts {
+func mergeFacts(old, next facts, mode mergeMode) facts {
 	if keepPendingTitle(old, next) {
 		next.reported = old.reported
 	}
 	next.byPerson = next.byPerson || old.byPerson
 	next.ran = next.ran || old.ran
+	if next.epoch == "" {
+		next.epoch = old.epoch
+	}
 	if old.frozenMCPDirty || (old.mcpFrozen && !next.mcpInStore) {
 		next.frozenMCP = slices.Clone(old.frozenMCP)
 		next.rawMCP = old.rawMCP
 		next.mcpFrozen = old.mcpFrozen
 		next.mcpInStore = old.mcpInStore
 		next.frozenMCPDirty = old.frozenMCPDirty
+	} else if mode == mergeActive && !old.mcpFrozen && !next.mcpInStore {
+		// [CONCURRENCY] never let a concurrent reread clobber pending Turn 1 MCP discovery on this Instance.
+		next.mcpFrozen = false
+		next.frozenMCP = nil
 	}
 	return next
 }
@@ -326,6 +355,9 @@ func keepPendingTitle(old, next facts) bool {
 }
 
 func sameRecordGeneration(old, next facts) bool {
+	if old.epoch != "" && next.epoch != "" && old.epoch != next.epoch {
+		return false
+	}
 	if !old.createdAt.IsZero() && !next.createdAt.IsZero() && !old.createdAt.Equal(next.createdAt) {
 		return false
 	}

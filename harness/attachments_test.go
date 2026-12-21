@@ -240,7 +240,7 @@ func TestCustomAttachmentStore(t *testing.T) {
 // custom Describe notes containing parentheses or newlines round-trip cleanly.
 func TestAttachmentFolderEncodingAndNoteSanitization(t *testing.T) {
 	dir := t.TempDir()
-	st := localAttachmentStore{dir: dir}
+	st := &localAttachmentStore{dir: dir}
 	ctx := t.Context()
 	pUpper, err := st.Put(ctx, "Project", pasted("upper"))
 	if err != nil {
@@ -268,5 +268,51 @@ func TestAttachmentFolderEncodingAndNoteSanitization(t *testing.T) {
 	text, files := contract.SplitAttachments(joined)
 	if text != "look [File #1]" || len(files) != 1 || files[0].Path != "s3://b/doc.pdf" || files[0].Note != "PDF [2 pages] second line" {
 		t.Fatalf("round-trip failed: text=%q files=%+v", text, files)
+	}
+}
+
+// Local attachment Sweep preserves pre-upgrade raw mixed-case folders for
+// active Sessions and never deletes a folder recreated via Put after Sweep's
+// directory snapshot.
+func TestLocalAttachmentSweepPreservesLegacyAndRecreatedFolders(t *testing.T) {
+	dir := t.TempDir()
+	st := &localAttachmentStore{dir: dir}
+	ctx := t.Context()
+
+	legacyFile := filepath.Join(dir, "LegacyProj", "old.png")
+	if err := os.MkdirAll(filepath.Dir(legacyFile), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacyFile, pasted("legacy"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Put(ctx, "Reused", pasted("before")); err != nil {
+		t.Fatal(err)
+	}
+	orphanPath, err := st.Put(ctx, "Deleted", pasted("orphan"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var recreatedPath string
+	err = st.Sweep(ctx, func() (map[string]bool, error) {
+		var putErr error
+		recreatedPath, putErr = st.Put(ctx, "Reused", pasted("after"))
+		if putErr != nil {
+			return nil, putErr
+		}
+		return map[string]bool{"LegacyProj": true}, nil
+	})
+	if err != nil {
+		t.Fatalf("Sweep: %v", err)
+	}
+	if _, err := os.Stat(legacyFile); err != nil {
+		t.Errorf("Sweep removed legacy raw folder file: %v", err)
+	}
+	if _, err := os.Stat(recreatedPath); err != nil {
+		t.Errorf("Sweep removed concurrently recreated attachment: %v", err)
+	}
+	if _, err := os.Stat(filepath.Dir(orphanPath)); !os.IsNotExist(err) {
+		t.Errorf("Sweep did not remove orphan attachment folder: %v", err)
 	}
 }
