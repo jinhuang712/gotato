@@ -14,6 +14,10 @@ func groupAttr() *syscall.SysProcAttr {
 	return &syscall.SysProcAttr{CreationFlags: syscall.CREATE_NEW_PROCESS_GROUP}
 }
 
+// waitGroupGone is a no-op on Windows, where cmd.Wait bounds the task lifecycle
+// and taskkill /T terminates the process tree.
+func waitGroupGone(int, <-chan struct{}) bool { return true }
+
 // stopGroup ends the process pid and every process it started, with the
 // system's taskkill, at once: Windows gives a console command no signal it
 // can end on cleanly. It returns once done is closed.

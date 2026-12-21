@@ -42,8 +42,9 @@ type Task struct {
 
 // task is a Task with the process behind it.
 type task struct {
-	info Task
-	done chan struct{}
+	info     Task
+	done     chan struct{}
+	stopOnce sync.Once
 }
 
 // startTask starts command in ws as a background task of session.
@@ -80,8 +81,13 @@ func (s *Sandbox) startTask(session models.SessionID, ws, command string) models
 	s.tasks = append(s.tasks, t)
 	go func() {
 		_ = cmd.Wait()
+		code := exitCode(cmd)
+		// [LIVENESS] keep the task alive while descendants still occupy its
+		// process group, so StopTask/Close can terminate them without risking
+		// signaling a reused PID after the group has emptied.
+		waitGroupGone(t.info.PID, nil)
 		s.mu.Lock()
-		t.info.Running, t.info.EndedAt, t.info.ExitCode = false, time.Now(), exitCode(cmd)
+		t.info.Running, t.info.EndedAt, t.info.ExitCode = false, time.Now(), code
 		s.mu.Unlock()
 		close(t.done)
 	}()
@@ -150,13 +156,23 @@ func (s *Sandbox) StopTask(id string) error {
 	return nil
 }
 
-// stop ends t's process group unless it already ended.
+// stop ends t's process group unless it already ended. Concurrent callers wait
+// for the single stop to finish, and once t.done closes no signal is ever sent
+// to the old PID again.
 func (t *task) stop() {
 	select {
 	case <-t.done:
+		return
 	default:
-		stopGroup(t.info.PID, t.done)
 	}
+	t.stopOnce.Do(func() {
+		select {
+		case <-t.done:
+		default:
+			stopGroup(t.info.PID, t.done)
+		}
+	})
+	<-t.done
 }
 
 // Close stops every background task and waits for them, and for the commands

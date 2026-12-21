@@ -7,6 +7,7 @@ import (
 	"errors"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 
@@ -91,4 +92,69 @@ func TestBackgroundTaskStopHintKillsChildProcessGroup(t *testing.T) {
 	wantStatus(t, stop, models.ToolResultStatusOK)
 	waitGone(t, child)
 	poll(t, "background task stops", func() bool { return s.Running() == 0 })
+}
+
+// A background task whose wrapper shell exits immediately stays running while
+// its spawned descendant occupies the process group, and StopTask kills it.
+func TestBackgroundTaskDetachedDescendantStops(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	r := call(t, s, contract.ToolBash, contract.BashArgs{
+		Command:    "sleep 60 >/dev/null 2>&1 & echo $! > child.pid",
+		Background: true,
+	})
+	wantStatus(t, r, models.ToolResultStatusOK)
+	id := r.Metadata[contract.MetaTaskID]
+	child := childPID(t, filepath.Join(ws, "child.pid"))
+	if s.Running() != 1 {
+		t.Fatalf("running = %d, want 1 while descendant lives", s.Running())
+	}
+	if err := s.StopTask(id); err != nil {
+		t.Fatalf("StopTask: %v", err)
+	}
+	waitGone(t, child)
+	if s.Running() != 0 {
+		t.Fatalf("running = %d, want 0 after StopTask", s.Running())
+	}
+}
+
+// A background task whose wrapper shell dies on SIGTERM while its descendant
+// ignores SIGTERM still escalates to SIGKILL and cleans up the descendant.
+func TestBackgroundTaskStubbornDescendantKilled(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	r := call(t, s, contract.ToolBash, contract.BashArgs{
+		Command:    "sh -c 'trap \"\" TERM; echo $$ > child.pid; while :; do sleep 0.1; done' & wait",
+		Background: true,
+	})
+	wantStatus(t, r, models.ToolResultStatusOK)
+	id := r.Metadata[contract.MetaTaskID]
+	child := childPID(t, filepath.Join(ws, "child.pid"))
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		if err := s.StopTask(id); err != nil {
+			t.Errorf("StopTask: %v", err)
+		}
+	})
+	wg.Go(func() {
+		if err := s.Close(); err != nil {
+			t.Errorf("Close: %v", err)
+		}
+	})
+	wg.Wait()
+	waitGone(t, child)
+	if s.Running() != 0 {
+		t.Fatalf("running = %d, want 0 after StopTask and Close", s.Running())
+	}
+}
+
+// A foreground timeout kills a descendant that ignores SIGTERM even if the
+// wrapper shell exits immediately on SIGTERM.
+func TestBashTimeoutKillsStubbornDescendant(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	r := call(t, s, contract.ToolBash, contract.BashArgs{
+		Command: "sh -c 'trap \"\" TERM; echo $$ > child.pid; while :; do sleep 0.1; done' & wait",
+		Timeout: 1,
+	})
+	wantStatus(t, r, models.ToolResultStatusFailed)
+	wantContains(t, r, "Timed out after 1 s.")
+	waitGone(t, childPID(t, filepath.Join(ws, "child.pid")))
 }
