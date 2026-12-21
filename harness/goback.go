@@ -121,33 +121,56 @@ type writingState struct {
 func (w *writingState) apply(event core.Event, with map[models.MessageID]writing) {
 	switch e := event.(type) {
 	case core.SessionCreated:
-		w.agent = e.Metadata[agentKey]
-		w.applied = e.Metadata[contract.SessionVersions]
-		w.staged = w.applied
-		w.pendingConfig = nil
+		w.applyCreated(e, with)
 	case core.NoticeQueued:
-		if slices.Contains(staleNotices, e.NoticeKind) {
-			if w.pendingConfig == nil {
-				w.pendingConfig = map[uint64]models.MessageID{}
-			}
-			w.pendingConfig[e.Number] = e.MessageID
-		}
+		w.queueNotice(e)
 	case core.MetadataChanged:
 		w.applyMetadata(e)
 	case core.NoticeCommitted:
 		w.commitNotice(e, with)
 	case core.MessageDropped:
-		if e.Source == core.MessageSourceNotice {
-			w.dropNotice(e.MessageID)
-		}
+		w.dropNotice(e)
 	case core.SessionRewound:
 		w.rewind(e, with)
+	default:
+		if id, ok := committedMessageID(event); ok {
+			with[id] = writing{agent: w.agent, versions: w.applied}
+		}
+	}
+}
+
+func (w *writingState) applyCreated(e core.SessionCreated, with map[models.MessageID]writing) {
+	w.agent = e.Metadata[agentKey]
+	w.applied = e.Metadata[contract.SessionVersions]
+	w.staged = w.applied
+	w.pendingConfig = nil
+	for _, m := range e.Messages {
+		if m.ID != "" {
+			with[m.ID] = writing{agent: w.agent, versions: w.applied}
+		}
+	}
+}
+
+func (w *writingState) queueNotice(e core.NoticeQueued) {
+	if !slices.Contains(staleNotices, e.NoticeKind) {
+		return
+	}
+	if w.pendingConfig == nil {
+		w.pendingConfig = map[uint64]models.MessageID{}
+	}
+	w.pendingConfig[e.Number] = e.MessageID
+}
+
+func committedMessageID(event core.Event) (models.MessageID, bool) {
+	switch e := event.(type) {
 	case core.MessageCommitted:
-		with[e.Message.ID] = writing{agent: w.agent, versions: w.applied}
+		return e.Message.ID, true
 	case core.ReplyEnded:
-		with[e.Message.ID] = writing{agent: w.agent, versions: w.applied}
+		return e.Message.ID, true
 	case core.ReplyCutOff:
-		with[e.Message.ID] = writing{agent: w.agent, versions: w.applied}
+		return e.Message.ID, true
+	default:
+		return "", false
 	}
 }
 
@@ -173,9 +196,12 @@ func (w *writingState) commitNotice(e core.NoticeCommitted, with map[models.Mess
 	with[e.Message.ID] = writing{agent: w.agent, versions: w.applied}
 }
 
-func (w *writingState) dropNotice(id models.MessageID) {
+func (w *writingState) dropNotice(e core.MessageDropped) {
+	if e.Source != core.MessageSourceNotice {
+		return
+	}
 	for seq, msgID := range w.pendingConfig {
-		if msgID == id {
+		if msgID == e.MessageID {
 			delete(w.pendingConfig, seq)
 		}
 	}

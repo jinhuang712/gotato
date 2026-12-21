@@ -21,6 +21,7 @@ import (
 // The live text fields are carried in memory only for append-only notices and
 // compaction rebases.
 type Versions struct {
+	Scope       string            `json:"scope,omitempty"`
 	Workspace   string            `json:"workspace,omitempty"`
 	Folders     string            `json:"folders,omitempty"`
 	ContextHash string            `json:"context_hash,omitempty"`
@@ -31,6 +32,7 @@ type Versions struct {
 
 	WorkspaceText   string                `json:"-"`
 	FoldersText     string                `json:"-"`
+	SkillsText      string                `json:"-"`
 	ContextText     string                `json:"-"`
 	RuleTexts       map[string]string     `json:"-"`
 	AtomicRuleItems map[string]rules.Rule `json:"-"`
@@ -101,7 +103,9 @@ func (h *Harness) recordTail(ctx context.Context, id string) []models.Message {
 
 func (h *Harness) pendingConfigLetters(id, given, encoded string, tail []models.Message, now Versions) []postoffice.Letter {
 	var letters []postoffice.Letter
-	needsContext := now.ContextText != "" && !hasWorkspaceContext(tail)
+	hasBaseline := hasFullWorkspaceBaseline(tail)
+	untrustedInherited := given == "" && len(tail) > 0 && lastWorkspaceContext(tail) != now.ContextText
+	needsContext := now.ContextText != "" && (!hasBaseline || untrustedInherited)
 	if needsContext {
 		letters = append(letters, postoffice.WorkspaceContext(id, now.ContextText))
 	}
@@ -131,31 +135,45 @@ func (h *Harness) lastVersions(id string) string {
 // rule content), newly added skills, and changed or removed loaded skills.
 func (h *Harness) configLetters(id string, tail []models.Message, before, now Versions) []postoffice.Letter {
 	var letters []postoffice.Letter
+	scopeChanged := before.Workspace != now.Workspace
 	if update := workspaceDelta(before, now); update != "" {
 		letters = append(letters, postoffice.WorkspaceContext(id, update))
 	}
 	letters = append(letters, ruleChangeLetters(id, before, now)...)
 	letters = append(letters, mcpChangeLetters(id, before.MCP, now.MCP)...)
+	if scopeChanged {
+		return append(letters, loadedSkillLetters(id, tail, before, now)...)
+	}
+	return append(letters, incrementalSkillLetters(id, tail, before, now)...)
+}
+
+func incrementalSkillLetters(id string, tail []models.Message, before, now Versions) []postoffice.Letter {
 	skills := changes(before.Skills, now.Skills)
 	if len(skills) == 0 {
-		return letters
+		return nil
 	}
 	loaded := loadedSkills(tail)
+	var letters []postoffice.Letter
 	for _, name := range slices.Sorted(maps.Keys(skills)) {
-		change := skills[name]
-		switch {
-		case change == postoffice.Added && loaded[name]:
-			// A loaded skill that is new was removed for a while and is back.
-			letters = append(letters, postoffice.SkillChanged(id, name, postoffice.Changed))
-		case change == postoffice.Added:
-			if desc := now.SkillDescs[name]; desc != "" {
-				letters = append(letters, postoffice.SkillAdded(id, name, desc))
-			}
-		case loaded[name]:
-			letters = append(letters, postoffice.SkillChanged(id, name, change))
+		if letter, ok := skillDeltaLetter(id, name, skills[name], loaded[name], now.SkillDescs[name]); ok {
+			letters = append(letters, letter)
 		}
 	}
 	return letters
+}
+
+func skillDeltaLetter(id, name string, change postoffice.Change, wasLoaded bool, desc string) (postoffice.Letter, bool) {
+	switch {
+	case change == postoffice.Added && wasLoaded:
+		// A loaded skill that is new was removed for a while and is back.
+		return postoffice.SkillChanged(id, name, postoffice.Changed), true
+	case change == postoffice.Added && desc != "":
+		return postoffice.SkillAdded(id, name, desc), true
+	case change != postoffice.Added && wasLoaded:
+		return postoffice.SkillChanged(id, name, change), true
+	default:
+		return postoffice.Letter{}, false
+	}
 }
 
 func ruleChangeLetters(id string, before, now Versions) []postoffice.Letter {
@@ -215,18 +233,32 @@ func mcpChangeLetters(id string, before, now map[string]string) []postoffice.Let
 }
 
 func workspaceDelta(before, now Versions) string {
+	scopeChanged := before.Workspace != now.Workspace
 	var parts []string
-	if before.Workspace != now.Workspace && now.WorkspaceText != "" {
+	if scopeChanged && now.WorkspaceText != "" {
 		parts = append(parts, now.WorkspaceText)
 	}
 	if before.Folders != now.Folders {
-		if now.FoldersText != "" {
-			parts = append(parts, now.FoldersText)
-		} else {
-			parts = append(parts, "<folder_instructions>\nNone.\n</folder_instructions>")
-		}
+		parts = append(parts, folderBlockOrNone(now.FoldersText))
+	}
+	if scopeChanged && !maps.Equal(before.Skills, now.Skills) {
+		parts = append(parts, skillsBlockOrNone(now.SkillsText))
 	}
 	return strings.Join(parts, "\n\n")
+}
+
+func folderBlockOrNone(foldersText string) string {
+	if foldersText != "" {
+		return foldersText
+	}
+	return "<folder_instructions>\nNone.\n</folder_instructions>"
+}
+
+func skillsBlockOrNone(skillsText string) string {
+	if skillsText != "" {
+		return skillsText
+	}
+	return "<skills>\nNone.\n</skills>"
 }
 
 // docTail returns the uncompacted tail Messages of doc after its Segments.
@@ -241,8 +273,18 @@ func docTail(doc record.Document) []models.Message {
 	return doc.Messages[prefix:]
 }
 
-func hasWorkspaceContext(messages []models.Message) bool {
-	return lastWorkspaceContext(messages) != ""
+// hasFullWorkspaceBaseline reports whether the active tail holds a
+// workspace_context notice carrying a <workspace> section rather than only a
+// partial folder delta.
+func hasFullWorkspaceBaseline(messages []models.Message) bool {
+	for _, m := range slices.Backward(messages) {
+		if m.Role == models.RoleNotice && m.Notice != nil && m.Notice.Kind == postoffice.NoticeWorkspaceContext {
+			if strings.Contains(models.TextOf(m), "<workspace>") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func lastWorkspaceContext(messages []models.Message) string {

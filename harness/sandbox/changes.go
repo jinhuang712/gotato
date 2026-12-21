@@ -212,6 +212,9 @@ func (s *Sandbox) walk(roots []string, mode snapshotMode) tracked {
 // trackRoots are the folders to walk for a command in ws: the workspace and
 // the folders bound to it, each once, and none that lies inside another.
 func (s *Sandbox) trackRoots(ws string) []string {
+	if strings.TrimSpace(ws) == "" {
+		return nil
+	}
 	all := []string{filepath.Clean(ws)}
 	if s.cfg.Folders != nil {
 		for _, dir := range s.cfg.Folders(ws) {
@@ -220,6 +223,10 @@ func (s *Sandbox) trackRoots(ws string) []string {
 			}
 		}
 	}
+	return dedupNestedRoots(all)
+}
+
+func dedupNestedRoots(all []string) []string {
 	var roots []string
 	for i, dir := range all {
 		inside := slices.ContainsFunc(all[:i], func(other string) bool { return within(other, dir) }) ||

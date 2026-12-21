@@ -77,7 +77,7 @@ func (r *Registry) currentFromSource(workspace string) (*Snapshot, error) {
 		r.recordWorkspace(workspace, entry)
 		return cur, nil
 	}
-	snap := buildFromData(workspace, base, stamp, data)
+	snap := buildFromData(workspace, base, r.cfg.DefaultWorkspace, stamp, data)
 	entry.current.Store(snap)
 	r.recordWorkspace(workspace, entry)
 	return snap, nil
@@ -101,7 +101,7 @@ func sourceStamp(workspace, baseInstruction string, data WorkspaceData) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func buildFromData(workspace, baseInstruction, stamp string, data WorkspaceData) *Snapshot {
+func buildFromData(workspace, baseInstruction, defaultWorkspace, stamp string, data WorkspaceData) *Snapshot {
 	snap := &Snapshot{
 		Workspace:     workspace,
 		Folders:       slices.Clone(data.Folders),
@@ -117,7 +117,15 @@ func buildFromData(workspace, baseInstruction, stamp string, data WorkspaceData)
 	snap.Problems = append(snap.Problems, probs...)
 	populateAtomicRules(snap, atomicRules)
 	addSourceSkills(snap, data.Skills)
-	finalizeSnapshot(snap, workspace, baseInstruction, data.Named, fileRules)
+	finalizeSnapshot(snap, baseInstruction, renderInput{
+		workspace:        workspace,
+		defaultWorkspace: defaultWorkspace,
+		named:            data.Named,
+		fileRules:        fileRules,
+		atomicRules:      snap.AtomicRules,
+		folders:          snap.Folders,
+		skills:           snap.Skills,
+	})
 	return snap
 }
 

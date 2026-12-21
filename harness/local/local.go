@@ -37,6 +37,10 @@ const scratchDir = "scratch"
 // data directory, or in the temporary scratch directory when there is none.
 const filesDir = "attachments"
 
+// defaultWorkspaceDir is the durable Gotato-owned workspace directory used by
+// unbound Sessions (never swept like Scratchpads).
+const defaultWorkspaceDir = "workspace"
+
 // Config is what a local harness is built from.
 type Config struct {
 	// DataDir holds the Sessions and their Scratchpads. Empty keeps the
@@ -81,12 +85,14 @@ func New(cfg Config) (*Local, error) {
 	}
 	l := &Local{temp: temp}
 	named := workspaces.New(workspaces.Config{GlobalDir: cfg.GlobalDir})
+	defaultWS := filepath.Join(cmp.Or(cfg.DataDir, temp), defaultWorkspaceDir)
 	// The tools ask the Harness for a Session's workspace on every call, and
 	// the Harness is built after them.
 	l.sandbox, err = sandbox.New(sandbox.Config{
-		ScratchDir: scratch,
-		Workspace:  func(session models.SessionID) (string, error) { return l.Workspace(session) },
-		Folders:    foldersWith(named),
+		ScratchDir:       scratch,
+		DefaultWorkspace: defaultWS,
+		Workspace:        func(session models.SessionID) (string, error) { return l.Workspace(session) },
+		Folders:          foldersWith(named),
 	})
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("local: start the sandbox: %w", err), l.removeTemp())
@@ -97,7 +103,7 @@ func New(cfg Config) (*Local, error) {
 		return nil, errors.Join(fmt.Errorf("local: start the web tools: %w", err), l.sandbox.Close(), l.removeTemp())
 	}
 	l.mcp = mcppool.New(mcppool.Config{Dir: cfg.GlobalDir})
-	reg := registry.New(registry.Config{GlobalDir: cfg.GlobalDir, Named: namedWith(named)})
+	reg := registry.New(registry.Config{GlobalDir: cfg.GlobalDir, Named: namedWith(named), DefaultWorkspace: defaultWS})
 	l.reg = reg
 	// update_session asks the Harness, built after it, who gave a Session's title.
 	byPerson := func(session models.SessionID) bool { return l.TitleByPerson(session) }
@@ -132,14 +138,10 @@ func (l *Local) Close(ctx context.Context) error {
 }
 
 // localWorkspace resolves a desk workspace to a cleaned, absolute existing
-// directory, defaulting to the user's home directory when empty.
+// directory, or preserves "" for an unbound Session.
 func localWorkspace(asked string) (string, error) {
 	if asked == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", fmt.Errorf("local: find the home directory: %w", err)
-		}
-		asked = home
+		return "", nil
 	}
 	workspace, err := filepath.Abs(asked)
 	if err != nil {
@@ -226,6 +228,7 @@ func versionsWith(reg *registry.Registry) func(models.SessionID) harness.Version
 			return harness.Versions{}
 		}
 		return harness.Versions{
+			Scope:           snap.Workspace,
 			Workspace:       snap.WorkspaceVersion,
 			Folders:         snap.FolderVersion,
 			ContextHash:     snap.Hash,
@@ -234,6 +237,7 @@ func versionsWith(reg *registry.Registry) func(models.SessionID) harness.Version
 			Skills:          snap.SkillVersions,
 			WorkspaceText:   snap.WorkspaceSection,
 			FoldersText:     snap.FoldersText,
+			SkillsText:      snap.SkillsText,
 			ContextText:     snap.WorkspaceContext,
 			RuleTexts:       snapshotRuleTexts(snap),
 			AtomicRuleItems: snapshotAtomicItems(snap),
@@ -270,13 +274,10 @@ func snapshotSkillDescs(snap *registry.Snapshot) map[string]string {
 	return out
 }
 
-// describeWith lists the rules and skills a new Run in a workspace would
-// carry, and what is wrong with the person's files.
+// describeWith lists the rules and skills a new Run in a workspace (or unbound
+// when empty) would carry, and what is wrong with the person's files.
 func describeWith(reg *registry.Registry, outside *web.Web) func(string) ([]contract.RuleInfo, []contract.SkillInfo, []string) {
 	return func(workspace string) ([]contract.RuleInfo, []contract.SkillInfo, []string) {
-		if workspace == "" {
-			return nil, nil, nil
-		}
 		snap, err := reg.Current(workspace)
 		if err != nil {
 			return nil, nil, []string{err.Error()}

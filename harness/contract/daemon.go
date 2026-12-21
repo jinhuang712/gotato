@@ -283,8 +283,11 @@ type Fork struct {
 	// refused while a Run goes.
 	At uint64 `json:"at,omitempty"`
 	// Workspace overrides the forked Session's working directory when non-empty.
-	// Empty keeps the original Session's workspace, so files stay shared.
+	// Empty keeps the original Session's workspace unless DetachWorkspace is true.
 	Workspace string `json:"workspace,omitempty"`
+	// DetachWorkspace starts the forked Session unbound (no folder or named
+	// Workspace) rather than inheriting the parent Session's workspace.
+	DetachWorkspace bool `json:"detach_workspace,omitempty"`
 	// Title sets a person-authored title for the forked Session when non-empty.
 	// Empty appends " (fork)" to the original Session's title.
 	Title string `json:"title,omitempty"`

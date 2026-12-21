@@ -56,6 +56,9 @@ type Snapshot struct {
 	// FoldersText is the rendered <folder_instructions>...</folder_instructions>
 	// block, or empty when no subfolder rules exist.
 	FoldersText string
+	// SkillsText is the rendered <skills>...</skills> block, or empty when no
+	// skills are available.
+	SkillsText string
 	// WorkspaceContext is the full append-only Session context snapshot
 	// (<workspace>, <instructions>, <folder_instructions>, and <skills>).
 	WorkspaceContext string

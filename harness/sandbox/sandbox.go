@@ -57,6 +57,10 @@ type Config struct {
 	// files the Agent keeps there. Required for the default local shell; may be
 	// empty when Executor is set or DisableShell is true.
 	ScratchDir string
+	// DefaultWorkspace is the durable Gotato-owned directory used when a
+	// Session is unbound (Workspace returns ""). Unlike ScratchDir, it persists
+	// across idle Set Aside and Daemon restarts.
+	DefaultWorkspace string
 	// Folders returns the folders, besides the workspace, whose changes a
 	// command names: the folders a named Workspace binds. It is asked at each
 	// command. Nil means none.
@@ -324,8 +328,11 @@ func (s *Sandbox) workspace(session models.SessionID) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("no workspace for Session %s: %w", session, err)
 	}
-	// [CONTRACT] a relative path is resolved against an absolute workspace only.
+	// [CONTRACT] a relative path is resolved against an absolute workspace only; unbound Sessions fall back to DefaultWorkspace when configured.
 	if ws == "" {
+		if s.cfg.DefaultWorkspace != "" {
+			return s.defaultWorkspaceDir()
+		}
 		return "", fmt.Errorf("no workspace for Session %s", session)
 	}
 	if s.cfg.Executor != nil {

@@ -61,7 +61,12 @@ func (h *Harness) forkSession(ctx context.Context, id string, req contract.Fork)
 	if err != nil {
 		return record.Info{}, err
 	}
-	metadata := forkMetadata(f, id, workspace, title)
+	metadata := forkMetadata(f, forkTarget{
+		id:        id,
+		workspace: workspace,
+		title:     title,
+		detach:    req.DetachWorkspace,
+	})
 	if f.noSubagents || req.NoSubagents {
 		metadata[contract.SessionNoSubagents] = "true"
 	}
@@ -106,6 +111,9 @@ func (h *Harness) validateFork(req contract.Fork) (workspace, title string, err 
 			return "", "", models.ErrorOf(models.CodeInvalidArgument, "harness: the title is blank")
 		}
 	}
+	if req.DetachWorkspace && req.Workspace != "" {
+		return "", "", models.ErrorOf(models.CodeInvalidArgument, "harness: fork cannot set both workspace and detach_workspace")
+	}
 	if req.Workspace != "" {
 		workspace, err = h.resolveWorkspace(req.Workspace)
 		if err != nil {
@@ -115,19 +123,26 @@ func (h *Harness) validateFork(req contract.Fork) (workspace, title string, err 
 	return workspace, title, nil
 }
 
-func forkMetadata(f facts, id, workspace, title string) map[string]string {
+type forkTarget struct {
+	id, workspace, title string
+	detach               bool
+}
+
+func forkMetadata(f facts, target forkTarget) map[string]string {
 	metadata := map[string]string{}
 	maps.Copy(metadata, f.meta)
-	if title != "" {
-		metadata[contract.SessionTitle] = title
+	if target.title != "" {
+		metadata[contract.SessionTitle] = target.title
 		metadata[contract.SessionTitleBy] = contract.TitleByPerson
 	} else if shown := f.shownTitle(); shown != "" {
 		maps.Copy(metadata, f.titleMetadata(strings.TrimSuffix(shown, forkTitle)+forkTitle))
 	}
-	if dir := orDefault(workspace, f.workspace); dir != "" {
+	if target.detach {
+		metadata[contract.SessionWorkspace] = ""
+	} else if dir := orDefault(target.workspace, f.workspace); dir != "" {
 		metadata[contract.SessionWorkspace] = dir
 	}
-	metadata[contract.SessionForked], metadata[contract.SessionFiles] = "true", f.filesOf(id)
+	metadata[contract.SessionForked], metadata[contract.SessionFiles] = "true", f.filesOf(target.id)
 	// [CONTRACT] A human-initiated fork starts as a clean top-level Session without inherited helper lineage or stop marks.
 	metadata[contract.SessionParent] = ""
 	metadata[contract.SessionCollabGroup] = ""

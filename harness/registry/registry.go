@@ -39,6 +39,9 @@ type Config struct {
 	// system instruction shared across all Sessions. Empty uses
 	// GlobalInstruction().
 	BaseInstruction string
+	// DefaultWorkspace is the durable Gotato-owned default working directory
+	// surfaced in the <workspace> block of unbound Sessions (workspace == "").
+	DefaultWorkspace string
 }
 
 const (
@@ -167,30 +170,62 @@ func (r *Registry) Current(workspace string) (*Snapshot, error) {
 	if r.cfg.Source != nil {
 		return r.currentFromSource(workspace)
 	}
+	if workspace == "" {
+		return r.currentUnbound(), nil
+	}
+	abs, err := resolveWorkspaceDir(workspace)
+	if err != nil {
+		return nil, err
+	}
+	return r.currentLocal(abs), nil
+}
+
+func resolveWorkspaceDir(workspace string) (string, error) {
 	abs, err := filepath.Abs(workspace)
 	if err != nil {
-		return nil, fmt.Errorf("registry: resolve workspace %q: %w", workspace, err)
+		return "", fmt.Errorf("registry: resolve workspace %q: %w", workspace, err)
 	}
 	info, err := os.Stat(abs)
 	if err != nil {
-		return nil, fmt.Errorf("registry: open workspace: %w", err)
+		return "", fmt.Errorf("registry: open workspace: %w", err)
 	}
 	// [CONTRACT] a workspace is a directory.
 	if !info.IsDir() {
-		return nil, fmt.Errorf("registry: workspace %s is not a directory", abs)
+		return "", fmt.Errorf("registry: workspace %s is not a directory", abs)
 	}
+	return abs, nil
+}
+
+func (r *Registry) currentUnbound() *Snapshot {
+	entry := r.entry("")
+	entry.build.Lock()
+	defer entry.build.Unlock()
+	sc := scanAll(r.cfg.GlobalDir, "", nil)
+	stamp := r.cfg.DefaultWorkspace + "\x00" + sc.stamp()
+	if cur := entry.current.Load(); cur != nil && cur.stamp == stamp {
+		r.recordWorkspace("", entry)
+		return cur
+	}
+	snap := build("", r.baseInstruction(), r.cfg.DefaultWorkspace, sc)
+	snap.stamp = stamp
+	entry.current.Store(snap)
+	r.recordWorkspace("", entry)
+	return snap
+}
+
+func (r *Registry) currentLocal(abs string) *Snapshot {
 	entry := r.entry(abs)
 	entry.build.Lock()
 	defer entry.build.Unlock()
 	sc := scanAll(r.cfg.GlobalDir, abs, r.named(abs))
 	if cur := entry.current.Load(); cur != nil && cur.stamp == sc.stamp() {
 		r.recordWorkspace(abs, entry)
-		return cur, nil
+		return cur
 	}
-	snap := build(abs, r.baseInstruction(), sc)
+	snap := build(abs, r.baseInstruction(), r.cfg.DefaultWorkspace, sc)
 	entry.current.Store(snap)
 	r.recordWorkspace(abs, entry)
-	return snap, nil
+	return snap
 }
 
 func (r *Registry) baseInstruction() string {

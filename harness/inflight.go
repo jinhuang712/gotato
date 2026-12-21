@@ -20,8 +20,10 @@ import (
 // runAdmission tracks an admitted Run and any follow-on Runs that inherit its
 // pins until the Runner releases the admission.
 type runAdmission struct {
-	launched bool
-	changed  chan struct{}
+	launched     bool
+	workspace    string
+	hasWorkspace bool
+	changed      chan struct{}
 }
 
 // isRunning reports whether a Run of the Session is in flight here.

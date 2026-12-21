@@ -86,19 +86,27 @@ func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Pro
 		hold()
 		return nil, err
 	}
-	release, err := h.prepareRunResources(ctx, id, run, tools, hold)
+	unlockScope, err := h.lockSessionScope(id)
 	if err != nil {
+		hold()
+		h.unreserve(id)
+		return nil, err
+	}
+	release, err := h.prepareRunResources(ctx, id, &run, tools, hold)
+	if err != nil {
+		unlockScope()
 		return nil, err
 	}
 	versions, err := h.noteBefore(ctx, id, run, tools.versions)
 	if err != nil {
+		unlockScope()
 		release()
 		h.unreserve(id)
 		return nil, err
 	}
 	update := h.runUpdate(id, run, versions)
 	request := host.RunRequest{SessionID: id, RequestID: p.RequestID, Agent: run.agent, Prompt: run.prompt.Text, Update: update}
-	handle, err := h.launchWith(request, release, onEvent)
+	handle, err := h.launchWith(request, release, unlockScope, onEvent)
 	if err != nil {
 		return nil, err
 	}
@@ -107,22 +115,26 @@ func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Pro
 }
 
 // prepareRunResources verifies the Session was not deleted or replaced between
-// plan and reservation, then runs caller admission control with the request
-// context before workspace pinning or Record mutations (such as goBack),
-// returning the combined release callback on success or cleaning up on refusal.
-func (h *Harness) prepareRunResources(ctx context.Context, id string, run plannedRun, tools mcpTools, hold func()) (func(), error) {
-	if err := h.verifyRunSession(ctx, id, run.facts.epoch); err != nil {
+// plan and reservation, reloads the authoritative workspace under the scope
+// lock so sandbox tools and registry snapshots share one Run scope, runs
+// caller admission control before workspace pinning or Record mutations, and
+// returns the combined release callback on success.
+func (h *Harness) prepareRunResources(ctx context.Context, id string, run *plannedRun, tools mcpTools, hold func()) (func(), error) {
+	ws, err := h.verifyRunSession(ctx, id, run.facts.epoch)
+	if err != nil {
 		hold()
 		h.unreserve(id)
 		return nil, err
 	}
+	run.facts.workspace = ws
+	h.setRunWorkspace(id, ws)
 	admitRelease, err := h.admit.admit(ctx, h.runner, id, run.agent)
 	if err != nil {
 		hold()
 		h.unreserve(id)
 		return nil, err
 	}
-	pinned, err := h.pin(id, run.facts.workspace)
+	pinned, err := h.pin(id, ws)
 	if err != nil {
 		admitRelease()
 		hold()
@@ -139,24 +151,24 @@ func (h *Harness) prepareRunResources(ctx context.Context, id string, run planne
 }
 
 // verifyRunSession checks under sessionLife that id still exists with the same
-// Record epoch seen during plan, preventing a prompt from launching onto a
-// deleted-and-recreated replacement Session with stale pinned workspace/facts.
-func (h *Harness) verifyRunSession(ctx context.Context, id, wantEpoch string) error {
+// Record epoch seen during plan and returns its authoritative workspace so a
+// concurrent scope assignment never splits instructions from sandbox paths.
+func (h *Harness) verifyRunSession(ctx context.Context, id, wantEpoch string) (string, error) {
 	unlock := h.sessionLife.lock(id)
 	defer unlock()
 	rec, err := h.openRecord(ctx, id)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if wantEpoch != "" && rec.RecordEpoch() != wantEpoch {
-		return &models.RuntimeError{
+		return "", &models.RuntimeError{
 			Code:      models.CodeInvalidState,
 			Message:   "harness: session was replaced before run admission",
 			NotRun:    true,
 			Retryable: true,
 		}
 	}
-	return nil
+	return rec.Info().Metadata[contract.SessionWorkspace], nil
 }
 
 func (h *Harness) runUpdate(id string, run plannedRun, versions string) map[string]string {
@@ -211,15 +223,16 @@ func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt, mode a
 // launch runs request in a goroutine under the Harness's context and waits for
 // its admission.
 func (h *Harness) launch(request host.RunRequest, release func()) error {
-	_, err := h.launchWith(request, release, nil)
+	_, err := h.launchWith(request, release, nil, nil)
 	return err
 }
 
 // launchWith runs request in a goroutine under the Harness's context, which no
 // request cancels, and waits for its admission. The Run counts as ended at its
 // run_ended, while the admission stays held until the Runner releases it after
-// any follow-on Runs settle.
-func (h *Harness) launchWith(request host.RunRequest, release func(), onEvent func(core.Event)) (*launchHandle, error) {
+// any follow-on Runs settle. unlockScope is released as soon as the Runner
+// claims the Session or refuses admission.
+func (h *Harness) launchWith(request host.RunRequest, release, unlockScope func(), onEvent func(core.Event)) (*launchHandle, error) {
 	h.markLaunched(request.SessionID)
 	finish := sync.OnceFunc(func() {
 		if release != nil {
@@ -229,13 +242,14 @@ func (h *Harness) launchWith(request host.RunRequest, release func(), onEvent fu
 		h.runs.Done()
 	})
 	task := &launchTask{
-		h:        h,
-		request:  request,
-		lease:    &runLease{release: finish, pin: h.mcpPin(request.SessionID)},
-		onEvent:  onEvent,
-		admitted: make(chan struct{}),
-		refused:  make(chan error, 1),
-		done:     make(chan runOutcome, 1),
+		h:           h,
+		request:     request,
+		lease:       &runLease{release: finish, pin: h.mcpPin(request.SessionID)},
+		unlockScope: unlockScope,
+		onEvent:     onEvent,
+		admitted:    make(chan struct{}),
+		refused:     make(chan error, 1),
+		done:        make(chan runOutcome, 1),
 	}
 	h.runs.Go(task.run)
 	select {
@@ -247,15 +261,16 @@ func (h *Harness) launchWith(request host.RunRequest, release func(), onEvent fu
 }
 
 type launchTask struct {
-	h        *Harness
-	request  host.RunRequest
-	lease    *runLease
-	onEvent  func(core.Event)
-	admitted chan struct{}
-	refused  chan error
-	done     chan runOutcome
-	once     sync.Once
-	started  atomic.Value
+	h           *Harness
+	request     host.RunRequest
+	lease       *runLease
+	unlockScope func()
+	onEvent     func(core.Event)
+	admitted    chan struct{}
+	refused     chan error
+	done        chan runOutcome
+	once        sync.Once
+	started     atomic.Value
 }
 
 func (l *launchTask) runID() models.RunID {
@@ -284,6 +299,9 @@ func (l *launchTask) handleEvent(event core.Event) error {
 func (l *launchTask) run() {
 	defer close(l.done)
 	defer func() {
+		if l.unlockScope != nil {
+			l.unlockScope()
+		}
 		// [LIVENESS] a refusal before admission leaves the launch responsible for releasing pins and admission state.
 		if rel, ok := l.lease.take(); ok {
 			rel()
@@ -293,6 +311,9 @@ func (l *launchTask) run() {
 	called := false
 	resp, err := l.h.runner.StreamRunAdmitted(runCtx, l.request, func() {
 		called = true
+		if l.unlockScope != nil {
+			l.unlockScope()
+		}
 		close(l.admitted)
 	}, l.handleEvent)
 	if called {

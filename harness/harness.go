@@ -210,6 +210,7 @@ type Harness struct {
 	// watch or request cleanup adds one, and Close waits once it is over.
 	letters        sync.WaitGroup
 	sessionLife    keyedLocker
+	scopeLocks     keyedLocker
 	deletedLocal   map[string]localDelete
 	fileSweeper    coalescer
 	scratchSweeper coalescer
@@ -441,8 +442,13 @@ func (h *Harness) TitleByPerson(session models.SessionID) bool {
 	return err == nil && f.byPerson
 }
 
-// Workspace is the directory a Session's tools work in.
+// Workspace is the directory a Session's tools work in. While a Run admission
+// is active, it returns the scope locked at admission so tools and registry
+// snapshots always see the same workspace.
 func (h *Harness) Workspace(session models.SessionID) (string, error) {
+	if pinned, ok := h.pinnedRunWorkspace(string(session)); ok {
+		return pinned, nil
+	}
 	f, err := h.facts(context.Background(), string(session))
 	if err != nil {
 		return "", err

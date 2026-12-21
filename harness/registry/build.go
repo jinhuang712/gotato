@@ -20,7 +20,7 @@ type ruleText struct {
 }
 
 // build reads the files a scan found and compiles them into a Snapshot.
-func build(workspace, baseInstruction string, sc *scan) *Snapshot {
+func build(workspace, baseInstruction, defaultWorkspace string, sc *scan) *Snapshot {
 	snap := &Snapshot{
 		Workspace: workspace, Folders: sc.folders,
 		ruleTexts: map[string]string{}, bodies: map[string]string{}, stamp: sc.stamp(),
@@ -46,23 +46,25 @@ func build(workspace, baseInstruction string, sc *scan) *Snapshot {
 	}
 	snap.addSkills(sc.skills)
 	populateAtomicRules(snap, sc.atomicRules)
-	finalizeSnapshot(snap, workspace, baseInstruction, sc.named, rules)
+	finalizeSnapshot(snap, baseInstruction, renderInput{
+		workspace:        workspace,
+		defaultWorkspace: defaultWorkspace,
+		named:            sc.named,
+		fileRules:        rules,
+		atomicRules:      snap.AtomicRules,
+		folders:          snap.Folders,
+		skills:           snap.Skills,
+	})
 	return snap
 }
 
-func finalizeSnapshot(snap *Snapshot, workspace, baseInstruction string, named *Named, fileRules []ruleText) {
+func finalizeSnapshot(snap *Snapshot, baseInstruction string, in renderInput) {
 	snap.Instruction = baseInstruction
-	out := render(renderInput{
-		workspace:   workspace,
-		named:       named,
-		fileRules:   fileRules,
-		atomicRules: snap.AtomicRules,
-		folders:     snap.Folders,
-		skills:      snap.Skills,
-	})
+	out := render(in)
 	snap.WorkspaceSection = out.wsSection
 	snap.AlwaysOnRulesText = out.alwaysOnText
 	snap.FoldersText = out.foldersText
+	snap.SkillsText = out.skillsText
 	snap.WorkspaceContext = out.wsContext
 	snap.Blocks = out.blocks
 	snap.WorkspaceVersion = versionOf(snap.WorkspaceSection)
