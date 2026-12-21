@@ -64,6 +64,7 @@ func TestSessionMessageFromStdin(t *testing.T) {
 
 func TestSessionEventsStopAtHeadOrLimit(t *testing.T) {
 	c := sessionServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
 		fmt.Fprint(w, "event: stream\ndata: {\"record_epoch\":\"e\",\"head\":2}\n\n")
 		if r.URL.Query().Get("after") == "" {
 			fmt.Fprint(w, "event: run_started\ndata: {\"kind\":\"run_started\",\"number\":1}\n\n")
@@ -182,6 +183,7 @@ func TestSessionHistoryListsRunsStepsAndRewound(t *testing.T) {
 		`event: message_committed`, `data: {"kind":"message_committed","number":14,"run_id":"r3","source":"prompt","message":{"id":"m3","role":"user","parts":[{"kind":"text","text":"better path"}]}}`, ``,
 	}, "\n") + "\n"
 	c := sessionServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
 		fmt.Fprint(w, streamBody)
 	})
 	out, err := sessionCommand(t.Context(), c, []string{"history", "s1"}, nil)
