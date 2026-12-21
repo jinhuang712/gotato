@@ -37,10 +37,10 @@ const pixelsPerToken = 750
 // viewDescription is the description of view that a model held to l reads:
 // what a call returns, the limit and the cost, then 2 calls on one photo with
 // what each sends, worked out as a call works it out.
-func viewDescription(l imageLimits, system string) string {
+func viewDescription(l imageLimits, system string, mode shellMode) string {
 	formats := "PNG, JPEG, GIF or WebP"
 	// The formats view converts are named only where it converts them.
-	if system == "darwin" {
+	if system == "darwin" && mode == shellEnabled {
 		formats += ", and HEIC, TIFF or BMP, which it converts itself"
 	}
 	example := func(args, what string, area image.Rectangle, factor int) string {
@@ -105,7 +105,7 @@ func (s *Sandbox) BlindView() models.Tool {
 // Spec describes view, with the limit of its model in the description.
 func (t viewTool) Spec() models.ToolSpec {
 	spec := cloneSpec(t.s.viewSpec)
-	spec.Description = viewDescription(t.limits, t.s.system)
+	spec.Description = viewDescription(t.limits, t.s.system, t.s.shellMode())
 	if t.blind {
 		spec.Description = blindViewDescription
 	}
@@ -202,7 +202,8 @@ func (v *viewing) run(path string) ([]shot, string) {
 // load reads and measures the image at path, converting a format a model
 // does not take.
 func (v *viewing) load(path string) string {
-	if failure := checkFile(path); failure != "" {
+	mode := v.t.s.shellMode()
+	if failure := checkFile(path, mode); failure != "" {
 		return failure
 	}
 	// The head tells what the file is, so a file that is no image, of any size, is not read whole.
@@ -215,6 +216,9 @@ func (v *viewing) load(path string) string {
 	case format.foreign:
 		return v.convert(path, format.name)
 	case format.mime == "":
+		if mode == shellDisabled {
+			return fmt.Sprintf("%s is not an image view shows: it shows PNG, JPEG, GIF and WebP.", path)
+		}
 		return fmt.Sprintf("%s is not an image view shows: it shows PNG, JPEG, GIF and WebP, and converts HEIC, TIFF and BMP. "+
 			"Inspect it with bash, for example: file %s", path, path)
 	}
@@ -229,13 +233,20 @@ func (v *viewing) load(path string) string {
 // convert turns the file at path, in the format name, into a JPEG with sips,
 // in the Session's Scratchpad, and reads that.
 func (v *viewing) convert(path, name string) string {
+	if v.t.s.cfg.DisableShell {
+		return fmt.Sprintf("%s is a %s image; only PNG, JPEG, GIF and WebP are supported without host image conversion.", path, name)
+	}
 	// [LIMITATION] only macOS ships a converter view can count on, so elsewhere the model is told how to convert.
 	if v.t.s.system != "darwin" {
 		base := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 		return fmt.Sprintf("%s is a %s image, and view converts one only on macOS. Convert it to JPEG or PNG first, "+
 			"for example with ImageMagick: magick %s \"$%s/%s.jpg\", then view that.", path, name, shellQuote(path), contract.ScratchpadEnv, base)
 	}
-	data, err := v.sips(path)
+	dir, err := v.t.s.MakeScratchpad(v.session)
+	if err != nil {
+		return fmt.Sprintf("%s is a %s image, and converting it to JPEG failed: %v.", path, name, err)
+	}
+	data, err := convertWithSips(v.ctx, dir, path)
 	if err != nil {
 		return fmt.Sprintf("%s is a %s image, and converting it to JPEG failed: %v.", path, name, err)
 	}
@@ -248,13 +259,9 @@ func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
-// sips converts the image at path to a JPEG in the Session's Scratchpad and
-// returns its bytes; the copy is removed once read.
-func (v *viewing) sips(path string) ([]byte, error) {
-	dir, err := v.t.s.MakeScratchpad(v.session)
-	if err != nil {
-		return nil, err
-	}
+// convertWithSips converts the image at path to a JPEG inside dir and returns
+// its bytes; the temporary copy is removed once read.
+func convertWithSips(ctx context.Context, dir, path string) ([]byte, error) {
 	f, err := os.CreateTemp(dir, "view-*.jpg")
 	if err != nil {
 		return nil, err
@@ -264,7 +271,7 @@ func (v *viewing) sips(path string) ([]byte, error) {
 	if err := f.Close(); err != nil {
 		return nil, err
 	}
-	cmd := exec.CommandContext(v.ctx, "sips", "-s", "format", "jpeg", path, "--out", out)
+	cmd := exec.CommandContext(ctx, "sips", "-s", "format", "jpeg", path, "--out", out)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return nil, fmt.Errorf("%w: %s", err, bytes.TrimSpace(output))
 	}
@@ -331,6 +338,10 @@ func (v *viewing) render(area image.Rectangle) ([]shot, string) {
 	p := v.pic
 	// [LIVENESS] decoding holds 4 bytes a pixel twice over, so a huge image would take the machine's memory.
 	if p.width*p.height > maxDecodePixels {
+		if v.t.s.cfg.DisableShell {
+			return nil, fmt.Sprintf("%s is %s pixels, more than the %d view decodes.",
+				v.args.Path, describeSize(p.width, p.height), maxDecodePixels)
+		}
 		return nil, fmt.Sprintf("%s is %s pixels, more than the %d view decodes. Shrink it with bash into $%s and view that.",
 			v.args.Path, describeSize(p.width, p.height), maxDecodePixels, contract.ScratchpadEnv)
 	}
@@ -350,7 +361,7 @@ func (v *viewing) render(area image.Rectangle) ([]shot, string) {
 	}
 	// [LIMITATION] the runtime drops a result whose Message passes its limit, and a JPEG below the lower quality reads worse than a smaller region.
 	if len(first.data) > v.t.limits.bytes {
-		return nil, describeTooManyBytes(v.args.Path, first, v.t.limits.bytes)
+		return nil, describeTooManyBytes(v.args.Path, first, v.t.limits.bytes, v.t.s.shellMode())
 	}
 	shots, lost := withDetail(img, first, v.t.limits)
 	if len(lost) == 0 {

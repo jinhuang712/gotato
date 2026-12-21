@@ -15,7 +15,7 @@ func TestOutputProgressBounds(t *testing.T) {
 	var pieces []string
 	o := newOutput(t.TempDir(), func(text string) { pieces = append(pieces, text) })
 	_, _ = o.Write([]byte("x" + strings.Repeat("é", progressPieceBytes)))
-	o.flush()
+	o.progress.flush()
 	for _, piece := range pieces {
 		if !utf8.ValidString(piece) || len(piece) > progressPieceBytes {
 			t.Fatalf("piece of %d bytes, valid %v", len(piece), utf8.ValidString(piece))
@@ -23,12 +23,12 @@ func TestOutputProgressBounds(t *testing.T) {
 	}
 	for range 2 * progressMaxPieces {
 		_, _ = o.Write([]byte("x\n"))
-		o.flush()
+		o.progress.flush()
 	}
 	if len(pieces) != progressMaxPieces {
 		t.Fatalf("%d pieces, want %d", len(pieces), progressMaxPieces)
 	}
-	if rest := o.takeRest(); rest != "" {
+	if rest := o.progress.takeRest(); rest != "" {
 		t.Fatalf("rest past the bounds = %q", rest)
 	}
 }

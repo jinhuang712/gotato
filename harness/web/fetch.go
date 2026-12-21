@@ -79,7 +79,10 @@ func (w *Web) read(ctx context.Context, session models.SessionID, address string
 		return "", "", err
 	}
 	if !d.isText() {
-		file, err := w.keep(session, "file-*"+d.extension(), d.body)
+		if !w.hasSpill() {
+			return fmt.Sprintf("%s\nIt is no text but a file of %s, %d bytes (not saved: no scratchpad configured).", d.url, d.kind, len(d.body)), "", nil
+		}
+		file, err := w.keep(ctx, session, "file-*"+d.extension(), d.body)
 		if err != nil {
 			return "", "", err
 		}
@@ -89,7 +92,7 @@ func (w *Web) read(ctx context.Context, session models.SessionID, address string
 	if err != nil {
 		return "", "", err
 	}
-	text, err = w.fit(session, text)
+	text, err = w.fit(ctx, session, text)
 	if err != nil {
 		return "", "", err
 	}
@@ -144,6 +147,9 @@ func (w *Web) download(ctx context.Context, target *url.URL) (download, error) {
 	}
 	// [LIVENESS] an endless answer would fill the memory every Session shares.
 	if len(body) > maxDownloadBytes {
+		if !w.hasSpill() {
+			return download{}, fmt.Errorf("it is larger than %d MB", maxDownloadMB)
+		}
 		return download{}, fmt.Errorf("it is larger than %d MB; download it with a command", maxDownloadMB)
 	}
 	d := download{url: response.Request.URL, header: response.Header.Get("Content-Type"), body: body, ok: response.StatusCode/100 == 2}
@@ -206,8 +212,11 @@ func (d download) extension() string {
 	return ""
 }
 
-// keep writes content to a new file in the Scratchpad of a Session.
-func (w *Web) keep(session models.SessionID, pattern string, content []byte) (string, error) {
+// keep writes content through Spill or to a new file in the Session's Scratchpad.
+func (w *Web) keep(ctx context.Context, session models.SessionID, pattern string, content []byte) (string, error) {
+	if w.cfg.Spill != nil {
+		return w.cfg.Spill(ctx, session, pattern, content)
+	}
 	dir, err := w.cfg.Scratchpad(session)
 	if err != nil {
 		return "", err
@@ -221,20 +230,25 @@ func (w *Web) keep(session models.SessionID, pattern string, content []byte) (st
 }
 
 // fit returns text whole within pageBytes, and else its first lines with a
-// line that says how to read on in the file that holds all of it.
-func (w *Web) fit(session models.SessionID, text string) (string, error) {
+// line that says how to read on in the file that holds all of it (or notes
+// that the rest was not saved when no spill sink is configured).
+func (w *Web) fit(ctx context.Context, session models.SessionID, text string) (string, error) {
 	if len(text) <= pageBytes {
 		return text, nil
-	}
-	file, err := w.keep(session, "page-*.md", []byte(text))
-	if err != nil {
-		return "", err
 	}
 	start := cut(text, pageBytes)
 	if end := strings.LastIndexByte(start, '\n'); end > 0 {
 		start = start[:end+1]
 	} else {
 		start += "\n"
+	}
+	if !w.hasSpill() {
+		return start + fmt.Sprintf("[Cut here: %d of %d characters. Full page not saved because no scratchpad is configured.]",
+			utf8.RuneCountInString(start), utf8.RuneCountInString(text)), nil
+	}
+	file, err := w.keep(ctx, session, "page-*.md", []byte(text))
+	if err != nil {
+		return "", err
 	}
 	next := strings.Count(start, "\n") + 1
 	if !strings.HasPrefix(text, start) {

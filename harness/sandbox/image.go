@@ -259,7 +259,11 @@ func encodeArea(part *image.RGBA, factor int, mime string, l imageLimits) (shot,
 
 // describeTooManyBytes says why s, the image of a call on path, is not sent:
 // it takes more than the budget bytes a result holds.
-func describeTooManyBytes(path string, s shot, budget int) string {
+func describeTooManyBytes(path string, s shot, budget int, mode shellMode) string {
+	if mode == shellDisabled {
+		return fmt.Sprintf("%s is %d bytes as sent at %s, even as a JPEG, over the %d a result holds. View a smaller region of it.",
+			path, len(s.data), describeSize(s.width, s.height), budget)
+	}
 	return fmt.Sprintf("%s is %d bytes as sent at %s, even as a JPEG, over the %d a result holds. "+
 		"View a smaller region of it, or shrink it with bash into $%s and view that.",
 		path, len(s.data), describeSize(s.width, s.height), budget, contract.ScratchpadEnv)

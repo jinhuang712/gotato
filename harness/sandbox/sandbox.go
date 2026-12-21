@@ -54,12 +54,21 @@ type Config struct {
 	Workspace func(session models.SessionID) (string, error)
 	// ScratchDir holds the Scratchpad of each Session, a folder named for the
 	// Session: the log of a background task, the whole of a cut output, and the
-	// files the Agent keeps there.
+	// files the Agent keeps there. Required for the default local shell; may be
+	// empty when Executor is set or DisableShell is true.
 	ScratchDir string
 	// Folders returns the folders, besides the workspace, whose changes a
 	// command names: the folders a named Workspace binds. It is asked at each
 	// command. Nil means none.
 	Folders func(workspace string) []string
+	// Executor runs shell commands for the bash tool. When nil, Sandbox runs
+	// commands through the local host shell unless DisableShell is true.
+	// An Executor may also implement BackgroundExecutor, OutputSpiller, and
+	// io.Closer.
+	Executor Executor
+	// DisableShell omits the bash tool from Tools(), disables host subprocess
+	// conversion in view, and removes bash-specific hints from tool errors.
+	DisableShell bool
 }
 
 // Sandbox serves the environment tools to every Session of a Daemon.
@@ -86,31 +95,57 @@ type Sandbox struct {
 	stopping sync.WaitGroup
 }
 
-// New returns a Sandbox for cfg. It creates cfg.ScratchDir when it is missing.
+// New returns a Sandbox for cfg. It creates cfg.ScratchDir when configured and
+// missing.
 func New(cfg Config) (*Sandbox, error) {
 	if cfg.Workspace == nil {
 		return nil, errors.New("sandbox: Config.Workspace is nil")
 	}
-	if cfg.ScratchDir == "" {
+	if cfg.ScratchDir == "" && cfg.Executor == nil && !cfg.DisableShell {
 		return nil, errors.New("sandbox: Config.ScratchDir is empty")
 	}
-	dir, err := filepath.Abs(cfg.ScratchDir)
-	if err != nil {
-		return nil, fmt.Errorf("sandbox: resolve the scratch directory: %w", err)
+	if cfg.ScratchDir != "" {
+		dir, err := filepath.Abs(cfg.ScratchDir)
+		if err != nil {
+			return nil, fmt.Errorf("sandbox: resolve the scratch directory: %w", err)
+		}
+		if err := os.MkdirAll(dir, scratchMode); err != nil {
+			return nil, fmt.Errorf("sandbox: create the scratch directory: %w", err)
+		}
+		cfg.ScratchDir = dir
 	}
-	if err := os.MkdirAll(dir, scratchMode); err != nil {
-		return nil, fmt.Errorf("sandbox: create the scratch directory: %w", err)
+	shell := ""
+	if cfg.Executor == nil && !cfg.DisableShell {
+		shell = findShell()
 	}
-	cfg.ScratchDir = dir
-	s := &Sandbox{cfg: cfg, shell: findShell(), trackLimit: trackLimit, system: runtime.GOOS}
+	s := &Sandbox{cfg: cfg, shell: shell, trackLimit: trackLimit, system: runtime.GOOS}
 	if err := s.buildSpecs(); err != nil {
 		return nil, err
 	}
 	return s, nil
 }
 
-// Tools returns read, write, edit and bash, in this order.
+// shellMode indicates whether the Sandbox exposes shell execution.
+type shellMode uint8
+
+const (
+	shellEnabled shellMode = iota
+	shellDisabled
+)
+
+func (s *Sandbox) shellMode() shellMode {
+	if s.cfg.DisableShell {
+		return shellDisabled
+	}
+	return shellEnabled
+}
+
+// Tools returns read, write, edit, and (unless DisableShell is true) bash, in
+// this order.
 func (s *Sandbox) Tools() []models.Tool {
+	if s.cfg.DisableShell {
+		return []models.Tool{readTool{s}, writeTool{s}, editTool{s}}
+	}
 	return []models.Tool{readTool{s}, writeTool{s}, editTool{s}, bashTool{s}}
 }
 
@@ -177,6 +212,9 @@ func findShell() string {
 // does not create it: the first command, background task or write that uses
 // it does.
 func (s *Sandbox) scratchpad(session models.SessionID) (string, error) {
+	if s.cfg.ScratchDir == "" {
+		return "", errors.New("sandbox: no scratch directory configured")
+	}
 	name := string(session)
 	// [SECURITY] a Session ID that is not one path element would name a folder outside the scratch directory.
 	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
@@ -211,10 +249,28 @@ func (s *Sandbox) MakeScratchpad(session models.SessionID) (string, error) {
 // Forget stops the background tasks of session, waits for them, and removes
 // its Scratchpad. A Session with neither is left as it is.
 func (s *Sandbox) Forget(session models.SessionID) error {
+	var errs []error
+	if bg, ok := s.cfg.Executor.(BackgroundExecutor); ok {
+		if err := bg.ForgetSession(session); err != nil {
+			errs = append(errs, err)
+		}
+	} else {
+		s.stopSessionTasks(session)
+	}
+	if s.cfg.ScratchDir == "" {
+		return errors.Join(errs...)
+	}
 	dir, err := s.scratchpad(session)
 	if err != nil {
-		return err
+		return errors.Join(append(errs, err)...)
 	}
+	if err := os.RemoveAll(dir); err != nil {
+		errs = append(errs, fmt.Errorf("sandbox: remove the Scratchpad of Session %s: %w", session, err))
+	}
+	return errors.Join(errs...)
+}
+
+func (s *Sandbox) stopSessionTasks(session models.SessionID) {
 	s.mu.Lock()
 	var mine []*task
 	s.tasks = slices.DeleteFunc(s.tasks, func(t *task) bool {
@@ -230,13 +286,11 @@ func (s *Sandbox) Forget(session models.SessionID) error {
 		wg.Go(t.stop)
 	}
 	wg.Wait()
-	if err := os.RemoveAll(dir); err != nil {
-		return fmt.Errorf("sandbox: remove the Scratchpad of Session %s: %w", session, err)
-	}
-	return nil
 }
 
-// workspace returns the cleaned absolute workspace of session.
+// workspace returns the workspace of session. For the built-in local backend it
+// is cleaned and made absolute; for a custom Executor it is returned verbatim so
+// remote paths and logical workspace identifiers stay intact.
 func (s *Sandbox) workspace(session models.SessionID) (string, error) {
 	ws, err := s.cfg.Workspace(session)
 	if err != nil {
@@ -245,6 +299,9 @@ func (s *Sandbox) workspace(session models.SessionID) (string, error) {
 	// [CONTRACT] a relative path is resolved against an absolute workspace only.
 	if ws == "" {
 		return "", fmt.Errorf("no workspace for Session %s", session)
+	}
+	if s.cfg.Executor != nil {
+		return ws, nil
 	}
 	return filepath.Abs(ws)
 }

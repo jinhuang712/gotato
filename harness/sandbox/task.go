@@ -3,7 +3,9 @@ package sandbox
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -116,6 +118,9 @@ func newTaskID() (string, error) {
 
 // Tasks returns every background task, newest first.
 func (s *Sandbox) Tasks() []Task {
+	if bg, ok := s.cfg.Executor.(BackgroundExecutor); ok {
+		return bg.Tasks()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	tasks := make([]Task, 0, len(s.tasks))
@@ -127,6 +132,9 @@ func (s *Sandbox) Tasks() []Task {
 
 // Running returns how many background tasks still run.
 func (s *Sandbox) Running() int {
+	if bg, ok := s.cfg.Executor.(BackgroundExecutor); ok {
+		return bg.Running()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	n := 0
@@ -141,6 +149,9 @@ func (s *Sandbox) Running() int {
 // StopTask stops the background task id and waits for it to end. A task that
 // already ended is left as it is.
 func (s *Sandbox) StopTask(id string) error {
+	if bg, ok := s.cfg.Executor.(BackgroundExecutor); ok {
+		return bg.StopTask(id)
+	}
 	s.mu.Lock()
 	var found *task
 	for _, t := range s.tasks {
@@ -176,7 +187,8 @@ func (t *task) stop() {
 }
 
 // Close stops every background task and waits for them, and for the commands
-// of canceled calls to end. The Sandbox starts no background task after it.
+// of canceled calls to end. If Executor implements io.Closer, Close closes it
+// too. The Sandbox starts no background task after it.
 func (s *Sandbox) Close() error {
 	s.mu.Lock()
 	s.closed = true
@@ -188,5 +200,8 @@ func (s *Sandbox) Close() error {
 	}
 	wg.Wait()
 	s.stopping.Wait()
+	if closer, ok := s.cfg.Executor.(io.Closer); ok {
+		return errors.Join(closer.Close())
+	}
 	return nil
 }

@@ -94,6 +94,9 @@ func listSavedOutputs(dir string) ([]savedOutputFile, int64) {
 // after reading the scratch directory so a Scratchpad created concurrently for
 // a new Session is never mistaken for an orphan.
 func (s *Sandbox) Sweep(existing func() (keep, active map[string]bool, err error), maxAge time.Duration) error {
+	if s.cfg.ScratchDir == "" {
+		return nil
+	}
 	// [DATA-LOSS] read scratch folders before listing Sessions so a newly created Session's folder is not treated as an orphan.
 	entries, err := os.ReadDir(s.cfg.ScratchDir)
 	if errors.Is(err, fs.ErrNotExist) || len(entries) == 0 {

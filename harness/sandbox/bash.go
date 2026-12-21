@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -51,7 +50,13 @@ func (t bashTool) Execute(ctx context.Context, use models.ToolUse, progress mode
 		return failedResult("The command is empty. Give a shell command to run.", nil), nil
 	}
 	if args.Background {
+		if t.s.cfg.Executor != nil {
+			return t.s.startBackgroundExecutor(use.SessionID, ws, args.Command), nil
+		}
 		return t.s.startTask(use.SessionID, ws, args.Command), nil
+	}
+	if t.s.cfg.Executor != nil {
+		return t.s.runExecutor(ctx, use.SessionID, ws, args, progress)
 	}
 	return t.s.run(ctx, use.SessionID, ws, args, progress)
 }
@@ -114,15 +119,7 @@ func (s *Sandbox) run(ctx context.Context, session models.SessionID, ws string, 
 		return failedResult(fmt.Sprintf("Timed out after %d s.\n%s", int(timeout/time.Second), out.text()), meta), nil
 	}
 	code := exitCode(cmd)
-	text := out.text()
-	if code != 0 {
-		if text != "" && !strings.HasSuffix(text, "\n") {
-			text += "\n"
-		}
-		text += fmt.Sprintf("[exit code %d]", code)
-	}
-	meta[contract.MetaExitCode] = strconv.Itoa(code)
-	return okResult(text, meta), nil
+	return formatExecOutput(out.text(), code, meta), nil
 }
 
 // printedSoFar is the result of a canceled command: its output, or no content

@@ -190,3 +190,75 @@ func TestAPageStatesItsTitleToTheClient(t *testing.T) {
 		}
 	}
 }
+
+// Web works with neither Scratchpad nor Spill (diskless mode): long pages are
+// truncated cleanly, non-text files report their type without saving, and
+// oversized responses omit command hints.
+func TestWebFetchWithoutScratchpadOrSpill(t *testing.T) {
+	r := &rig{t: t, hosts: map[string]http.HandlerFunc{}, keys: map[string]string{}}
+	w, err := New(Config{Transport: r})
+	if err != nil {
+		t.Fatalf("New without Scratchpad/Spill: %v", err)
+	}
+	r.web = w
+	for _, tool := range w.Tools() {
+		if tool.Spec().ID == contract.ToolWebFetch && strings.Contains(tool.Spec().Description, "Scratchpad") {
+			t.Errorf("diskless web_fetch description mentions Scratchpad: %q", tool.Spec().Description)
+		}
+	}
+
+	var long strings.Builder
+	for n := range 3000 {
+		fmt.Fprintf(&long, "line %d\n", n+1)
+	}
+	r.serve("text/plain", long.String())
+	text := r.call(contract.ToolWebFetch, page("https://example.org/long.txt"), models.ToolResultStatusOK)
+	wants(t, text, "Full page not saved because no scratchpad is configured.")
+	lacks(t, text, "Read on with read")
+
+	r.serve("application/pdf", "%PDF-1.7 \x00\x01")
+	pdf := r.call(contract.ToolWebFetch, page("https://example.org/doc.pdf"), models.ToolResultStatusOK)
+	wants(t, pdf, "application/pdf", "not saved: no scratchpad configured")
+
+	r.serve("text/plain", strings.Repeat("x", maxDownloadBytes+1))
+	huge := r.call(contract.ToolWebFetch, page("https://example.org/huge.txt"), models.ToolResultStatusFailed)
+	wants(t, huge, "larger than")
+	lacks(t, huge, "download it with a command")
+}
+
+// A custom Spill callback overrides local Scratchpad disk storage and returns
+// its own reference (such as $GOTATO_SCRATCHPAD/...) for long pages and binaries.
+func TestWebFetchCustomSpill(t *testing.T) {
+	r := &rig{t: t, hosts: map[string]http.HandlerFunc{}, keys: map[string]string{}}
+	spilled := map[string][]byte{}
+	w, err := New(Config{
+		Transport: r,
+		Spill: func(_ context.Context, _ models.SessionID, pattern string, content []byte) (string, error) {
+			name := strings.ReplaceAll(pattern, "*", "1")
+			spilled[name] = append([]byte(nil), content...)
+			return "$" + contract.ScratchpadEnv + "/" + name, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("New with Spill: %v", err)
+	}
+	r.web = w
+
+	var long strings.Builder
+	for n := range 3000 {
+		fmt.Fprintf(&long, "line %d\n", n+1)
+	}
+	r.serve("text/plain", long.String())
+	text := r.call(contract.ToolWebFetch, page("https://example.org/long.txt"), models.ToolResultStatusOK)
+	wants(t, text, "path $"+contract.ScratchpadEnv+"/page-1.md")
+	if string(spilled["page-1.md"]) != long.String() {
+		t.Fatalf("spilled page mismatch: len=%d", len(spilled["page-1.md"]))
+	}
+
+	r.serve("application/pdf", "%PDF-1.7 \x00\x01")
+	pdf := r.call(contract.ToolWebFetch, page("https://example.org/a.pdf"), models.ToolResultStatusOK)
+	wants(t, pdf, "saved as $"+contract.ScratchpadEnv+"/file-1.pdf")
+	if string(spilled["file-1.pdf"]) != "%PDF-1.7 \x00\x01" {
+		t.Fatalf("spilled pdf mismatch: %q", spilled["file-1.pdf"])
+	}
+}

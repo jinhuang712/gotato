@@ -3,6 +3,7 @@ package sandbox
 import (
 	"bytes"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"hash"
 	"os"
@@ -47,10 +48,10 @@ const (
 
 // output collects a command's stdout and stderr in arrival order. It keeps
 // the first and the last bytes for the result, all bytes in memory or in a
-// file up to maxSaved, and the bytes not yet reported as progress.
+// file up to maxSaved, and streams throttled progress through its tracker.
 type output struct {
 	dir      string
-	progress models.ToolProgressFunc
+	spill    outputSpillFunc
 	maxSaved int
 	maxDir   int
 
@@ -67,21 +68,23 @@ type output struct {
 	last   byte
 	err    error
 
-	pending []byte
-	pieces  int
-	sent    int
-	muted   bool
+	progress progressTracker
 }
 
 // newOutput returns an output that keeps a cut output in dir and reports
 // progress to progress, which may be nil.
 func newOutput(dir string, progress models.ToolProgressFunc) *output {
+	return newOutputWithSpill(dir, nil, progress)
+}
+
+func newOutputWithSpill(dir string, spill outputSpillFunc, progress models.ToolProgressFunc) *output {
 	return &output{
 		dir:      dir,
-		progress: progress,
+		spill:    spill,
 		maxSaved: maxSavedOutputBytes,
 		maxDir:   maxSessionOutputsBytes,
 		sum:      sha256.New(),
+		progress: progressTracker{report: progress},
 	}
 }
 
@@ -102,10 +105,7 @@ func (o *output) Write(p []byte) (int, error) {
 		o.tail = append(o.tail[:0], o.tail[extra:]...)
 	}
 	o.keep(p)
-	if o.progress != nil && !o.muted {
-		room := progressMaxBytes - o.sent - len(o.pending)
-		o.pending = append(o.pending, p[:max(0, min(room, len(p)))]...)
-	}
+	o.progress.append(p)
 	return len(p), nil
 }
 
@@ -161,6 +161,12 @@ func (o *output) writeToTemp(p []byte) {
 // create makes the temporary file a spilled output writes to before save
 // renames or deduplicates it, creating its folder when it is missing.
 func (o *output) create() (*os.File, error) {
+	if o.dir == "" {
+		if o.spill == nil {
+			return nil, errors.New("no scratchpad configured")
+		}
+		return os.CreateTemp("", ".gotato-output-*.tmp")
+	}
 	if err := os.MkdirAll(o.dir, scratchMode); err != nil {
 		return nil, err
 	}
@@ -305,7 +311,15 @@ func (o *output) save() (string, error) {
 		o.dropTemp()
 		return "", o.err
 	}
-	target := filepath.Join(o.dir, fmt.Sprintf("output-%x.log", o.sum.Sum(nil)[:outputNameBytes]))
+	name := fmt.Sprintf("output-%x.log", o.sum.Sum(nil)[:outputNameBytes])
+	if o.spill != nil {
+		return o.saveThroughSpill(name)
+	}
+	if o.dir == "" {
+		o.dropTemp()
+		return "", errors.New("no scratchpad configured")
+	}
+	target := filepath.Join(o.dir, name)
 	if hasMatchingFile(target, int64(o.saved)) {
 		o.dropTemp()
 		now := time.Now()
@@ -337,10 +351,54 @@ func (o *output) save() (string, error) {
 	return target, nil
 }
 
+func (o *output) saveThroughSpill(name string) (string, error) {
+	data := o.all
+	if o.file != nil {
+		temp := o.file.Name()
+		err := o.file.Close()
+		o.file = nil
+		defer func() { _ = os.Remove(temp) }()
+		if err != nil {
+			return "", err
+		}
+		data, err = os.ReadFile(temp)
+		if err != nil {
+			return "", err
+		}
+	}
+	return o.spill(name, data)
+}
+
 // startProgress reports pending output every progressInterval until the
 // returned function is called, which then reports what is left.
-func (o *output) startProgress() (stop func()) {
-	if o.progress == nil {
+func (o *output) startProgress() (stop func()) { return o.progress.start() }
+
+// progressTracker batches command output bytes and flushes UTF-8-aligned
+// progress reports within runtime piece and byte limits.
+type progressTracker struct {
+	report  models.ToolProgressFunc
+	mu      sync.Mutex
+	pending []byte
+	pieces  int
+	sent    int
+	muted   bool
+}
+
+func (p *progressTracker) append(chunk []byte) {
+	if p.report == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.muted {
+		return
+	}
+	room := progressMaxBytes - p.sent - len(p.pending)
+	p.pending = append(p.pending, chunk[:max(0, min(room, len(chunk)))]...)
+}
+
+func (p *progressTracker) start() (stop func()) {
+	if p.report == nil {
 		return func() {}
 	}
 	quit, finished := make(chan struct{}), make(chan struct{})
@@ -353,63 +411,57 @@ func (o *output) startProgress() (stop func()) {
 			case <-quit:
 				return
 			case <-ticker.C:
-				o.flush()
+				p.flush()
 			}
 		}
 	}()
 	return func() {
 		close(quit)
 		<-finished
-		o.flush()
-		if rest := o.takeRest(); rest != "" {
-			o.progress(rest)
+		p.flush()
+		if rest := p.takeRest(); rest != "" {
+			p.report(rest)
 		}
 	}
 }
 
-// flush reports the pending output in pieces of at most progressPieceBytes,
-// keeping a rune cut at the end for the next flush.
-func (o *output) flush() {
-	for _, piece := range o.takePieces() {
-		o.progress(piece)
+func (p *progressTracker) flush() {
+	for _, piece := range p.takePieces() {
+		p.report(piece)
 	}
 }
 
-// takePieces removes the pending output that fits the runtime's bounds and
-// returns it in pieces.
-func (o *output) takePieces() []string {
-	o.mu.Lock()
-	defer o.mu.Unlock()
+func (p *progressTracker) takePieces() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	var pieces []string
-	for len(o.pending) > 0 && o.pieces < progressMaxPieces {
-		n := runeEnd(o.pending[:min(len(o.pending), progressPieceBytes)])
+	for len(p.pending) > 0 && p.pieces < progressMaxPieces {
+		n := runeEnd(p.pending[:min(len(p.pending), progressPieceBytes)])
 		if n == 0 {
 			break
 		}
-		pieces = append(pieces, string(o.pending[:n]))
-		o.pending = o.pending[n:]
-		o.pieces++
-		o.sent += n
+		pieces = append(pieces, string(p.pending[:n]))
+		p.pending = p.pending[n:]
+		p.pieces++
+		p.sent += n
 	}
 	// [LIVENESS] past the runtime's bounds progress stops quietly and nothing more is held for it.
-	if o.pieces >= progressMaxPieces {
-		o.pending, o.muted = nil, true
+	if p.pieces >= progressMaxPieces {
+		p.pending, p.muted = nil, true
 	}
 	return pieces
 }
 
-// takeRest removes what flush left pending, a rune cut by the command's end,
-// and returns it when it fits the runtime's bounds.
-func (o *output) takeRest() string {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	rest := string(o.pending)
-	o.pending = nil
-	if rest == "" || o.pieces >= progressMaxPieces {
+func (p *progressTracker) takeRest() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	rest := string(p.pending)
+	p.pending = nil
+	if rest == "" || p.pieces >= progressMaxPieces {
 		return ""
 	}
-	o.pieces++
-	o.sent += len(rest)
+	p.pieces++
+	p.sent += len(rest)
 	return rest
 }
 
