@@ -96,6 +96,9 @@ func (h *Harness) forwardRemoteHTTP(w http.ResponseWriter, r *http.Request, addr
 		if resp != nil {
 			defer func() { _ = resp.Body.Close() }()
 			relayResponse(w, resp)
+			if r.Method == http.MethodDelete && resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusMultipleChoices {
+				h.forget(r.PathValue("id"))
+			}
 			if r.Method != http.MethodGet {
 				h.hub.send(contract.NoticeSessions)
 			}

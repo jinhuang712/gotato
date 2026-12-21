@@ -171,16 +171,52 @@ func (f facts) titleMetadata(title string) map[string]string {
 	return update
 }
 
+// viewFacts overlays any pending local title/state onto stored facts for
+// read-only presentation (list, search, get) without mutating h.sessions.
+func (h *Harness) viewFacts(id string, stored facts) facts {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if old, ok := h.sessions[id]; ok && sameRecordGeneration(*old, stored) {
+		return mergeFacts(*old, stored)
+	}
+	return stored
+}
+
 // remember caches the facts read from the store, keeping pending local state
-// only for the same Record generation.
+// only for the same Record generation and never overwriting a newer Record
+// with a stale read.
 func (h *Harness) remember(id string, f facts) facts {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if old, ok := h.sessions[id]; ok && sameRecordGeneration(*old, f) {
-		f = mergeFacts(*old, f)
+	if old, ok := h.sessions[id]; ok {
+		if !old.createdAt.IsZero() && !f.createdAt.IsZero() && f.createdAt.Before(old.createdAt) {
+			return f
+		}
+		if sameRecordGeneration(*old, f) {
+			f = mergeFacts(*old, f)
+		}
 	}
 	h.sessions[id] = &f
+	h.pruneSessionsLocked(id)
 	return f
+}
+
+func (h *Harness) pruneSessionsLocked(keepID string) {
+	if len(h.sessions) <= maxCachedSessions {
+		return
+	}
+	for id, f := range h.sessions {
+		if len(h.sessions) <= maxCachedSessions {
+			return
+		}
+		if id == keepID || f.reported != "" || f.frozenMCPDirty {
+			continue
+		}
+		if _, running := h.running[id]; running {
+			continue
+		}
+		delete(h.sessions, id)
+	}
 }
 
 func mergeFacts(old, next facts) facts {

@@ -70,7 +70,9 @@ func (h *Harness) settle(ctx context.Context, id string) {
 		// [FAILURE-CLASS] a Session that cannot be read now is settled on a later read.
 		return
 	case done:
-		h.settled[id] = true
+		if !h.multiInstance() {
+			h.settled[id] = true
+		}
 	case !h.waiting[id]:
 		h.waiting[id] = true
 		h.settles.Go(func() { h.settleLater(id) })
@@ -94,24 +96,35 @@ func (h *Harness) settleLater(id string) {
 	for {
 		select {
 		case <-h.ctx.Done():
-			h.settleMu.Lock()
-			delete(h.waiting, id)
-			h.settleMu.Unlock()
+			h.stopWaiting(id)
 			return
 		case <-ticker.C:
-		}
-		h.settleMu.Lock()
-		done, err := h.settleNow(h.ctx, id)
-		exit := done || errors.Is(err, record.ErrNotFound)
-		if exit {
-			h.settled[id] = done
-			delete(h.waiting, id)
-		}
-		h.settleMu.Unlock()
-		if exit {
-			return
+			if h.settleStep(id) {
+				return
+			}
 		}
 	}
+}
+
+func (h *Harness) stopWaiting(id string) {
+	h.settleMu.Lock()
+	delete(h.waiting, id)
+	h.settleMu.Unlock()
+}
+
+func (h *Harness) settleStep(id string) bool {
+	h.settleMu.Lock()
+	defer h.settleMu.Unlock()
+	done, err := h.settleNow(h.ctx, id)
+	exit := done || errors.Is(err, record.ErrNotFound)
+	if !exit {
+		return false
+	}
+	if done && !h.multiInstance() {
+		h.settled[id] = true
+	}
+	delete(h.waiting, id)
+	return true
 }
 
 // settleNow settles the Session if it needs it. It reports false, with no
@@ -241,6 +254,10 @@ type writerInfo struct {
 // activeWriter returns the live Instance that currently holds a Claim on id
 // elsewhere, or false when no other live Instance holds id.
 func (h *Harness) activeWriter(ctx context.Context, id string) (writerInfo, bool) {
+	return h.activeWriterCached(ctx, id, nil)
+}
+
+func (h *Harness) activeWriterCached(ctx context.Context, id string, cache map[string]store.InstanceState) (writerInfo, bool) {
 	rec, err := store.Open(ctx, h.store.Records, id)
 	if err != nil {
 		return writerInfo{}, false
@@ -249,11 +266,27 @@ func (h *Harness) activeWriter(ctx context.Context, id string) (writerInfo, bool
 	if !busy || holder.Instance == "" || holder.Instance == h.runner.Instance() {
 		return writerInfo{}, false
 	}
-	state, err := h.store.Liveness.Instance(ctx, holder.Instance)
-	if err != nil || !state.Alive {
+	state, ok := h.lookupInstanceState(ctx, holder.Instance, cache)
+	if !ok || !state.Alive {
 		return writerInfo{}, false
 	}
 	return writerInfo{instance: holder.Instance, address: state.Address}, true
+}
+
+func (h *Harness) lookupInstanceState(ctx context.Context, instance string, cache map[string]store.InstanceState) (store.InstanceState, bool) {
+	if cache != nil {
+		if state, ok := cache[instance]; ok {
+			return state, true
+		}
+	}
+	state, err := h.store.Liveness.Instance(ctx, instance)
+	if err != nil {
+		return store.InstanceState{}, false
+	}
+	if cache != nil {
+		cache[instance] = state
+	}
+	return state, true
 }
 
 // holderAlive reports whether the holder of a Session in use counts as

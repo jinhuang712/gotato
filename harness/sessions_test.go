@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -132,6 +134,81 @@ func TestReusedSessionIDResetsCachedFacts(t *testing.T) {
 	}
 	if second.Title != "" || r.h.TitleByPerson(models.SessionID(second.ID)) {
 		t.Fatalf("recreated session resurrected old state: info=%+v byPerson=%t", second, r.h.TitleByPerson(models.SessionID(second.ID)))
+	}
+}
+
+// GET RouteSession fetches one Session in O(1), returns 404 when missing, and
+// list/search reads stay read-only without poisoning execution workspace state.
+func TestGetSessionAndReadOnlyViewFacts(t *testing.T) {
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
+	var created contract.SessionInfo
+	req := contract.NewSession{ID: "direct-1", Workspace: "ws-new", Metadata: map[string]string{"chat": "oc_1"}}
+	if status := r.do(http.MethodPost, contract.RouteSessions, req, &created); status != http.StatusCreated {
+		t.Fatalf("create = %d", status)
+	}
+	var got contract.SessionInfo
+	if status := r.do(http.MethodGet, path(contract.RouteSession, created.ID), nil, &got); status != http.StatusOK {
+		t.Fatalf("GET RouteSession = %d, want 200", status)
+	}
+	if got.ID != "direct-1" || got.Workspace != "ws-new" || got.Metadata["chat"] != "oc_1" {
+		t.Fatalf("GET RouteSession = %+v", got)
+	}
+	if status := r.do(http.MethodGet, path(contract.RouteSession, "missing"), nil, nil); status != http.StatusNotFound {
+		t.Fatalf("GET missing session = %d, want 404", status)
+	}
+
+	// A stale read with an older createdAt must never overwrite the newer workspace.
+	older := facts{workspace: "ws-old", createdAt: created.CreatedAt.Add(-time.Minute)}
+	_ = r.h.remember(created.ID, older)
+	ws, err := r.h.Workspace(models.SessionID(created.ID))
+	if err != nil || ws != "ws-new" {
+		t.Fatalf("Workspace after stale remember = %q (%v), want ws-new", ws, err)
+	}
+
+	// Listing an uncached Session does not retain it in h.sessions.
+	r.h.forget(created.ID)
+	_ = r.list()
+	if _, ok := r.h.cached(created.ID); ok {
+		t.Fatal("listSessions populated execution cache h.sessions")
+	}
+
+	// Oversized limit is clamped to listLimit.
+	q, err := parseListQuery(httptest.NewRequest(http.MethodGet, contract.RouteSessions+"?limit=999999", nil))
+	if err != nil || q.Limit != listLimit {
+		t.Fatalf("clamped limit = %d (%v), want %d", q.Limit, err, listLimit)
+	}
+}
+
+// Deleting a Session and immediately recreating the same explicit ID serializes
+// cleanup so delayed watcher SessionDeleted events cannot destroy the replacement.
+func TestDeleteAndRecreateSameIDProtectsReplacement(t *testing.T) {
+	var forgets atomic.Int32
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), func(cfg *testConfig) {
+		cfg.Forget = func(models.SessionID) { forgets.Add(1) }
+	})
+	var first contract.SessionInfo
+	if status := r.do(http.MethodPost, contract.RouteSessions, contract.NewSession{ID: "rapid", Workspace: "ws-1"}, &first); status != http.StatusCreated {
+		t.Fatalf("create 1 = %d", status)
+	}
+	if status := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, first.ID), nil, nil); status != http.StatusOK {
+		t.Fatalf("delete = %d", status)
+	}
+	if got := forgets.Load(); got != 1 {
+		t.Fatalf("forgets right after HTTP DELETE = %d, want 1", got)
+	}
+	var second contract.SessionInfo
+	if status := r.do(http.MethodPost, contract.RouteSessions, contract.NewSession{ID: "rapid", Workspace: "ws-2"}, &second); status != http.StatusCreated {
+		t.Fatalf("create 2 = %d", status)
+	}
+	// Simulate another delayed deletion event arriving after recreation.
+	r.h.onSessionDeleted("rapid", first.CreatedAt)
+	r.h.letters.Wait()
+	ws, err := r.h.Workspace(models.SessionID("rapid"))
+	if err != nil || ws != "ws-2" {
+		t.Fatalf("replacement Workspace = %q (%v), want ws-2", ws, err)
+	}
+	if got := forgets.Load(); got != 1 {
+		t.Fatalf("delayed delete invoked Forget again: %d, want 1", got)
 	}
 }
 

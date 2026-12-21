@@ -194,8 +194,12 @@ type Harness struct {
 	titleMu sync.Mutex
 	// letters are the goroutines that hand the post office a letter the
 	// watch found, store a title, or clean up after a deleted Session. Only the
-	// watch adds one, and Close waits once it is over.
-	letters sync.WaitGroup
+	// watch or request cleanup adds one, and Close waits once it is over.
+	letters        sync.WaitGroup
+	sessionLife    keyedLocker
+	deletedLocal   map[string]int
+	fileSweeper    coalescer
+	scratchSweeper coalescer
 
 	// work is what the stored Sessions say of the person's work.
 	work workRead
@@ -252,24 +256,25 @@ func New(cfg Config) (*Harness, error) {
 // newHarness initializes a Harness struct and fills default adapters.
 func newHarness(cfg Config) (*Harness, error) {
 	h := &Harness{
-		cfg:         cfg,
-		models:      cfg.Models,
-		attachments: cfg.Attachments,
-		started:     time.Now(),
-		profiles:    profile.NewRegistry(nil),
-		sessions:    map[string]*facts{},
-		running:     map[string]models.RunID{},
-		ended:       map[string]chan struct{}{},
-		registered:  map[string]registeredProfile{},
-		mcpPins:     map[string]*mcpRunPin{},
-		signIns:     map[string]contract.SignIn{},
-		signInSeq:   map[string]int{},
-		signInDone:  map[string]int{},
-		settled:     map[string]bool{},
-		waiting:     map[string]bool{},
-		watched:     make(chan struct{}),
-		shutdown:    make(chan struct{}),
-		peers:       peers{streams: map[*openStream]struct{}{}},
+		cfg:          cfg,
+		models:       cfg.Models,
+		attachments:  cfg.Attachments,
+		started:      time.Now(),
+		profiles:     profile.NewRegistry(nil),
+		sessions:     map[string]*facts{},
+		running:      map[string]models.RunID{},
+		ended:        map[string]chan struct{}{},
+		registered:   map[string]registeredProfile{},
+		mcpPins:      map[string]*mcpRunPin{},
+		signIns:      map[string]contract.SignIn{},
+		signInSeq:    map[string]int{},
+		signInDone:   map[string]int{},
+		deletedLocal: map[string]int{},
+		settled:      map[string]bool{},
+		waiting:      map[string]bool{},
+		watched:      make(chan struct{}),
+		shutdown:     make(chan struct{}),
+		peers:        peers{streams: map[*openStream]struct{}{}},
 	}
 	if h.attachments == nil {
 		h.attachments = localAttachmentStore{dir: cfg.FilesDir, describe: cfg.DescribeFile}

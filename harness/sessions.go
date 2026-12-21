@@ -17,8 +17,17 @@ import (
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
-// listLimit is how many Sessions GET RouteSessions lists.
-const listLimit = 500
+const (
+	// listLimit is the default and maximum page size for GET RouteSessions.
+	listLimit = 500
+	// maxSweepSessions is the maximum Sessions enumerated in a single
+	// consistent page before local destructive sweeping aborts safely.
+	maxSweepSessions = 10_000
+	// maxCachedSessions bounds clean, idle entries retained in h.sessions.
+	maxCachedSessions = 4096
+)
+
+var errIncompleteSweep = errors.New("harness: too many sessions for a consistent single-page sweep")
 
 // facts is what the Harness keeps of a Session between reads of the store.
 type facts struct {
@@ -157,12 +166,45 @@ func (h *Harness) refreshFacts(ctx context.Context, id string) (facts, error) {
 }
 
 // sessionInfo builds SessionInfo including remote-writer Running status.
-func (h *Harness) sessionInfo(ctx context.Context, info record.Info, f facts) contract.SessionInfo {
+func (h *Harness) sessionInfo(ctx context.Context, info record.Info, f facts, liveCache map[string]store.InstanceState) contract.SessionInfo {
 	item := h.infoOf(info, f)
 	if !item.Running && h.multiInstance() && info.Runs > 0 && info.LastRun == nil {
-		_, item.Running = h.activeWriter(ctx, info.ID)
+		_, item.Running = h.activeWriterCached(ctx, info.ID, liveCache)
 	}
 	return item
+}
+
+// getSession answers GET RouteSession with a single Session's metadata and
+// current Running status without scanning all Sessions.
+func (h *Harness) getSession(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	h.look(r.Context())
+	doc, err := h.runner.Record(r.Context(), id)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	info := docInfo(doc)
+	f := h.viewFacts(id, factsOf(doc.Metadata, len(doc.Runs), doc.CreatedAt))
+	writeJSON(w, http.StatusOK, h.sessionInfo(r.Context(), info, f, nil))
+}
+
+func docInfo(doc record.Document) record.Info {
+	info := record.Info{
+		ID:        doc.ID,
+		ParentID:  doc.ParentID,
+		CreatedAt: doc.CreatedAt,
+		UpdatedAt: doc.UpdatedAt,
+		Messages:  len(doc.Messages),
+		Runs:      len(doc.Runs),
+		Usage:     doc.Usage,
+		Metadata:  doc.Metadata,
+	}
+	if n := len(doc.Runs); n > 0 && !doc.Runs[n-1].EndedAt.IsZero() {
+		last := doc.Runs[n-1]
+		info.LastRun = &last
+	}
+	return info
 }
 
 // infoOf is the list entry of a Session.
@@ -216,9 +258,10 @@ func (h *Harness) listSessions(w http.ResponseWriter, r *http.Request) {
 		Sessions: make([]contract.SessionInfo, 0, len(page.Infos)),
 		Next:     page.Next,
 	}
+	liveCache := map[string]store.InstanceState{}
 	for _, info := range page.Infos {
-		f := h.remember(info.ID, factsOf(info.Metadata, info.Runs, info.CreatedAt))
-		list.Sessions = append(list.Sessions, h.sessionInfo(r.Context(), info, f))
+		f := h.viewFacts(info.ID, factsOf(info.Metadata, info.Runs, info.CreatedAt))
+		list.Sessions = append(list.Sessions, h.sessionInfo(r.Context(), info, f, liveCache))
 	}
 	writeJSON(w, http.StatusOK, list)
 }
@@ -233,44 +276,47 @@ func parseListQuery(r *http.Request) (store.ListQuery, error) {
 	if err != nil || n <= 0 {
 		return store.ListQuery{}, models.ErrorOf(models.CodeInvalidArgument, "harness: limit must be a positive integer")
 	}
-	query.Limit = n
+	query.Limit = min(n, listLimit)
 	return query, nil
+}
+
+// allSessionsForSweep returns a single-page consistent snapshot of all stored
+// Sessions. When Next is non-empty, pagination could skip Sessions updated
+// mid-scan, so destructive local sweeping aborts instead of risking data loss.
+func (h *Harness) allSessionsForSweep(ctx context.Context) ([]record.Info, error) {
+	page, err := h.runner.Sessions(ctx, store.ListQuery{Limit: maxSweepSessions})
+	if err != nil {
+		return nil, err
+	}
+	if page.Next != "" {
+		return nil, errIncompleteSweep
+	}
+	return page.Infos, nil
 }
 
 // filesInUse returns the folders of kept files that the stored Sessions use.
 func (h *Harness) filesInUse(ctx context.Context) (map[string]bool, error) {
-	used := map[string]bool{}
-	for query := (store.ListQuery{Limit: listLimit}); ; {
-		page, err := h.runner.Sessions(ctx, query)
-		if err != nil {
-			return nil, err
-		}
-		for _, info := range page.Infos {
-			used[factsOf(info.Metadata, info.Runs, info.CreatedAt).filesOf(info.ID)] = true
-		}
-		if page.Next == "" {
-			return used, nil
-		}
-		query.Cursor = page.Next
+	infos, err := h.allSessionsForSweep(ctx)
+	if err != nil {
+		return nil, err
 	}
+	used := make(map[string]bool, len(infos))
+	for _, info := range infos {
+		used[factsOf(info.Metadata, info.Runs, info.CreatedAt).filesOf(info.ID)] = true
+	}
+	return used, nil
 }
 
 // scratchSessions returns all existing Session IDs and those with a Run in
 // flight, so Scratchpad sweeping removes only orphans or idle stale folders.
 func (h *Harness) scratchSessions(ctx context.Context) (keep, active map[string]bool, err error) {
-	keep = map[string]bool{}
-	for query := (store.ListQuery{Limit: listLimit}); ; {
-		page, err := h.runner.Sessions(ctx, query)
-		if err != nil {
-			return nil, nil, err
-		}
-		for _, info := range page.Infos {
-			keep[info.ID] = true
-		}
-		if page.Next == "" {
-			break
-		}
-		query.Cursor = page.Next
+	infos, err := h.allSessionsForSweep(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	keep = make(map[string]bool, len(infos))
+	for _, info := range infos {
+		keep[info.ID] = true
 	}
 	h.mu.Lock()
 	active = make(map[string]bool, len(h.running))
@@ -301,6 +347,9 @@ func (h *Harness) createSession(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, err)
 		return
+	}
+	if request.ID != "" {
+		defer h.sessionLife.lock(request.ID)()
 	}
 	info, err := h.runner.CreateSession(r.Context(), host.CreateSessionRequest{
 		ID:       request.ID,
@@ -358,6 +407,7 @@ func (h *Harness) resolveWorkspace(asked string) (string, error) {
 
 // forget drops the cached facts of a deleted Session.
 func (h *Harness) forget(id string) {
+	h.unsettle(id)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	delete(h.sessions, id)

@@ -34,7 +34,7 @@ func (h *Harness) Handler() http.Handler {
 	runtimeWithProfile := h.recovering(h.withSessionProfile(h.api))
 	mux.Handle("GET "+contract.RuntimeRouteHealth, runtime)
 	mux.Handle("GET "+contract.RuntimeRouteReady, runtime)
-	mux.Handle("DELETE "+contract.RuntimeRouteSession, h.whereItRuns(runtime))
+	mux.Handle("DELETE "+contract.RuntimeRouteSession, h.whereItRuns(h.deleting(runtime)))
 	mux.Handle("POST "+contract.RuntimeRouteAbort, h.whereItRuns(runtime))
 	mux.Handle("POST "+contract.RuntimeRouteCompact, h.whereItRuns(runtimeWithProfile))
 	mux.Handle("GET "+contract.RuntimeRouteContext, h.whereItRuns(runtimeWithProfile))
@@ -64,6 +64,7 @@ func (h *Harness) Handler() http.Handler {
 	mux.HandleFunc("POST "+contract.RouteCheckMCPServer, h.checkMCPServer)
 	mux.HandleFunc("GET "+contract.RouteSessions, h.listSessions)
 	mux.HandleFunc("POST "+contract.RouteSessions, h.createSession)
+	mux.Handle("GET "+contract.RouteSession, h.whereItRuns(http.HandlerFunc(h.getSession)))
 	mux.HandleFunc("GET "+contract.RouteSearch, h.search)
 	mux.Handle("POST "+contract.RoutePrompt, h.whereItRuns(http.HandlerFunc(h.prompt)))
 	mux.Handle("POST "+contract.RouteMessages, h.whereItRuns(http.HandlerFunc(h.message)))
@@ -89,6 +90,45 @@ func (h *Harness) withSessionProfile(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+// deleting serializes local HTTP session deletion cleanup with explicit ID
+// recreation so delayed watcher events never destroy a replacement Session.
+func (h *Harness) deleting(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+		if id == "" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		unlock := h.sessionLife.lock(id)
+		h.beginLocalDelete(id)
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(rec, r)
+		deleted := rec.status >= http.StatusOK && rec.status < http.StatusMultipleChoices
+		if deleted {
+			h.cleanupDeletedLocal(id)
+		} else {
+			h.cancelLocalDelete(id)
+		}
+		unlock()
+		if deleted {
+			h.scheduleSweeps()
+			h.hub.send(contract.NoticeSessions)
+		}
+	})
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *statusRecorder) WriteHeader(code int) {
+	r.status = code
+	r.ResponseWriter.WriteHeader(code)
+}
+
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
 // status answers GET RouteStatus.
 func (h *Harness) status(w http.ResponseWriter, _ *http.Request) {

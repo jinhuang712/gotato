@@ -35,6 +35,13 @@ func (c *Client) Sessions(ctx context.Context) ([]contract.SessionInfo, error) {
 	return out.Sessions, err
 }
 
+// Session returns one Session's metadata and status by ID.
+func (c *Client) Session(ctx context.Context, session string) (contract.SessionInfo, error) {
+	var out contract.SessionInfo
+	err := c.call(ctx, http.MethodGet, pathOf(contract.RouteSession, session), nil, &out)
+	return out, err
+}
+
 // SessionsPage returns one page of Sessions, most recently updated first.
 // Limit <= 0 uses the server default.
 func (c *Client) SessionsPage(ctx context.Context, limit int, cursor string) (contract.SessionList, error) {

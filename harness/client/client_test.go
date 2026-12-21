@@ -284,6 +284,9 @@ func TestRemoteClientHeadersHTTPClientAndStreamTimeout(t *testing.T) {
 		case contract.RouteSessions:
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, `{"sessions":[{"id":"s1"}],"next":"c2"}`)
+		case pathOf(contract.RouteSession, "s1"):
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"id":"s1","workspace":"ws"}`)
 		case contract.RouteEvents:
 			w.Header().Set("Content-Type", "text/event-stream")
 			// Wait past the RPC timeout to prove SSE streams do not inherit HTTPClient.Timeout.
@@ -313,6 +316,9 @@ func TestRemoteClientHeadersHTTPClientAndStreamTimeout(t *testing.T) {
 	page, err := c.SessionsPage(t.Context(), 10, "c1")
 	if err != nil || len(page.Sessions) != 1 || page.Next != "c2" {
 		t.Fatalf("SessionsPage = %+v, %v", page, err)
+	}
+	if one, err := c.Session(t.Context(), "s1"); err != nil || one.ID != "s1" {
+		t.Fatalf("Session = %+v, %v", one, err)
 	}
 	notices, err := c.Notices(t.Context())
 	if err != nil {

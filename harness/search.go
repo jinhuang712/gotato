@@ -1,11 +1,9 @@
 package harness
 
 import (
-	"cmp"
 	"context"
 	"maps"
 	"net/http"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -93,7 +91,11 @@ func (h *Harness) runSearch(ctx context.Context, q contract.SearchQuery) (contra
 	}
 	result := contract.SearchResult{Sessions: []contract.SessionFound{}}
 	for _, info := range infos {
-		session := h.sessionInfo(ctx, info, h.remember(info.ID, factsOf(info.Metadata, info.Runs, info.CreatedAt)))
+		if ctx.Err() != nil {
+			return contract.SearchResult{}, ctx.Err()
+		}
+		f := h.viewFacts(info.ID, factsOf(info.Metadata, info.Runs, info.CreatedAt))
+		session := h.sessionInfo(ctx, info, f, nil)
 		if found, ok := texts[info.ID].find(q, session.Title); ok {
 			found.Session = session
 			result.Sessions = append(result.Sessions, found)
@@ -110,6 +112,9 @@ func (c *searchCache) read(ctx context.Context, infos []record.Info, textOf func
 	defer c.mu.Unlock()
 	kept := make(map[string]sessionText, len(infos))
 	for _, info := range infos {
+		if ctx.Err() != nil {
+			break
+		}
 		held, ok := c.texts[info.ID]
 		if !ok || !held.updated.Equal(info.UpdatedAt) {
 			var err error
@@ -122,7 +127,8 @@ func (c *searchCache) read(ctx context.Context, infos []record.Info, textOf func
 	}
 	if ctx.Err() != nil {
 		// [LIVENESS] a search the Client gave up on keeps what it read, and forgets nothing it did not reach.
-		merged := maps.Clone(c.texts)
+		merged := make(map[string]sessionText, len(c.texts)+len(kept))
+		maps.Copy(merged, c.texts)
 		maps.Copy(merged, kept)
 		c.texts = merged
 		return kept
@@ -181,7 +187,7 @@ func (s sessionText) find(q contract.SearchQuery, title string) (contract.Sessio
 		}
 		found.Count += n
 		if len(found.Matches) < matchesListed {
-			found.Matches = append(found.Matches, contract.Match{Item: it.id, By: it.by, Text: bestSentence(it.text, lower, words)})
+			found.Matches = append(found.Matches, contract.Match{Item: it.id, By: it.by, Text: bestSentence(it.text, words)})
 		}
 	}
 	return found, len(words) > 0 && len(held) == len(words)
@@ -200,59 +206,54 @@ func countWords(held map[string]bool, lower string, words []string) int {
 	return n
 }
 
-// wordHit is where a word of a search stands in a text, in bytes of the
-// text, and the start of its sentence.
-type wordHit struct {
-	word               string
-	at, length, starts int
-}
-
-// bestSentence is the sentence of text, whose lower case is lower, that
-// holds the most of words, the first of those that hold as many, cut around
-// its first match. The words that hit one sentence give it once.
-func bestSentence(text, lower string, words []string) string {
-	hits := wordHits(text, lower, words)
-	best, bestWords := 0, 0
-	for i := 0; i < len(hits); {
-		j, seen := i, map[string]bool{}
-		for ; j < len(hits) && hits[j].starts == hits[i].starts; j++ {
-			seen[hits[j].word] = true
+// bestSentence is the sentence of text that holds the most distinct words of
+// words, the first of those that hold as many, cut around its earliest match.
+// Runs in linear time in len(text) without quadratic rune/boundary rescans.
+func bestSentence(text string, words []string) string {
+	var bestSent, bestLower string
+	bestWords, bestIdx := 0, 0
+	for start := 0; start < len(text); {
+		end := sentenceEnd(text, start)
+		sent := text[start:end]
+		lower := strings.ToLower(sent)
+		if n, idx := sentenceMatch(lower, words); n > bestWords {
+			bestSent, bestLower = sent, lower
+			bestWords, bestIdx = n, idx
 		}
-		if len(seen) > bestWords {
-			best, bestWords = i, len(seen)
-		}
-		i = j
+		start = nextSentenceStart(text, end)
 	}
-	return sentenceAround(text, hits[best].at, hits[best].length)
+	if bestWords == 0 {
+		return ""
+	}
+	return cutSentence(bestSent, matchAt(bestSent, bestLower, bestIdx))
 }
 
-// wordHits lists every place lower holds a word of words, in the order they
-// stand in text, each with the start of its sentence.
-func wordHits(text, lower string, words []string) []wordHit {
-	var hits []wordHit
+func sentenceMatch(lower string, words []string) (distinct, firstIdx int) {
+	firstIdx = -1
 	for _, w := range words {
-		for from := 0; ; {
-			i := strings.Index(lower[from:], w)
-			if i < 0 {
-				break
-			}
-			at, length := matchAt(text, lower, from+i, len(w))
-			hits = append(hits, wordHit{word: w, at: at, length: length, starts: sentenceStart(text, at)})
-			from += i + len(w)
+		idx := strings.Index(lower, w)
+		if idx < 0 {
+			continue
+		}
+		distinct++
+		if firstIdx < 0 || idx < firstIdx {
+			firstIdx = idx
 		}
 	}
-	slices.SortFunc(hits, func(a, b wordHit) int { return cmp.Compare(a.at, b.at) })
-	return hits
+	return distinct, firstIdx
 }
 
-// matchAt is where the n bytes at i of lower, the text in lower case, stand
-// in text, and how many bytes long they are there. Lower case changes the
-// bytes of some letters but never their number, so the match is found again
-// by counting letters.
-func matchAt(text, lower string, i, n int) (at, length int) {
-	start := byteOfRune(text, utf8.RuneCountInString(lower[:i]))
-	end := byteOfRune(text, utf8.RuneCountInString(lower[:i+n]))
-	return start, end - start
+func nextSentenceStart(text string, end int) int {
+	if end < len(text) && text[end] == '\n' {
+		return end + 1
+	}
+	return end
+}
+
+// matchAt maps a byte offset i in lower (the lowercase form of text) back to
+// its byte offset in text by counting runes.
+func matchAt(text, lower string, i int) int {
+	return byteOfRune(text, utf8.RuneCountInString(lower[:i]))
 }
 
 // byteOfRune is the byte where the n-th letter of text starts.
@@ -266,14 +267,11 @@ func byteOfRune(text string, n int) int {
 	return len(text)
 }
 
-// sentenceAround is the sentence of text that holds the length bytes at at:
-// from the end of the sentence or line before it to the end of its own, as
-// one line with no Markdown marks at its start, and cut around the match
-// with an ellipsis when it is longer than sentenceRunes.
-func sentenceAround(text string, at, length int) string {
-	start, end := sentenceStart(text, at), sentenceEnd(text, at+length)
-	runes := []rune(text[start:end])
-	match := utf8.RuneCountInString(text[start:at])
+// cutSentence formats one sentence as one line of plain words, cut around the
+// match at byte offset at with an ellipsis when longer than sentenceRunes.
+func cutSentence(sent string, at int) string {
+	runes := []rune(sent)
+	match := utf8.RuneCountInString(sent[:at])
 	if len(runes) > sentenceRunes {
 		from := max(0, match-leadRunes)
 		to := min(len(runes), from+sentenceRunes)
@@ -287,18 +285,6 @@ func sentenceAround(text string, at, length int) string {
 		return plainLine(cut)
 	}
 	return plainLine(string(runes))
-}
-
-// sentenceStart is where the sentence that holds the byte at starts.
-func sentenceStart(text string, at int) int {
-	for i := at; i > 0; {
-		r, size := utf8.DecodeLastRuneInString(text[:i])
-		if r == '\n' || endsSentence(r, text[i:]) {
-			return i
-		}
-		i -= size
-	}
-	return 0
 }
 
 // sentenceEnd is where the sentence that goes on at the byte from ends,

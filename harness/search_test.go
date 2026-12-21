@@ -292,3 +292,35 @@ func TestCustomSearchAdapter(t *testing.T) {
 	r.searchBy("fail", "", http.StatusServiceUnavailable)
 	r.searchBy("invoice", "invalid", http.StatusBadRequest)
 }
+
+// Canceling on a cold (nil) searchCache must not panic, and common single-rune
+// matches in a long repetitive text must run in linear time.
+func TestColdSearchCancelAndLinearLongMatch(t *testing.T) {
+	at := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	var cold searchCache
+	ctx, cancel := context.WithCancel(context.Background())
+	reads := 0
+	got := cold.read(ctx, []record.Info{{ID: "a", UpdatedAt: at}, {ID: "b", UpdatedAt: at}, {ID: "c", UpdatedAt: at}}, func(_ context.Context, info record.Info) (sessionText, error) {
+		reads++
+		if info.ID == "b" {
+			cancel()
+			return sessionText{}, errors.New("canceled")
+		}
+		return sessionText{updated: info.UpdatedAt}, nil
+	})
+	if reads != 2 || len(got) != 1 || len(cold.texts) != 1 {
+		t.Fatalf("cold cancel: reads=%d got=%d cached=%d, want 2, 1, 1", reads, len(got), len(cold.texts))
+	}
+
+	// Linear matching on 100k repetitions of a single-char match.
+	big := strings.Repeat("a ", 50_000) + "target."
+	start := time.Now()
+	s := sessionText{items: []itemText{{id: "i", text: big}}}
+	found, ok := s.find(contract.SearchQuery{Text: "a target"}, "")
+	if !ok || len(found.Matches) != 1 {
+		t.Fatalf("big search = %+v, %t", found, ok)
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("big search took %v (quadratic regression)", elapsed)
+	}
+}

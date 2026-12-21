@@ -228,16 +228,71 @@ func (h *Harness) observe(event core.Event) {
 			h.hub.send(contract.NoticeSessions)
 		}
 	case host.SessionDeleted:
-		delete(h.titles, id)
-		h.forget(id)
-		// [LIVENESS] the tasks are stopped beside the watch, which reads every Session and waits for no other Daemon.
-		h.letters.Go(func() { h.stopTasksOf(h.ctx, id) })
-		h.letters.Go(func() { h.sweepFiles(h.ctx) })
-		h.letters.Go(func() { h.sweepScratch(h.ctx) })
-		if h.cfg.Forget != nil {
-			h.cfg.Forget(models.SessionID(id))
-		}
+		h.onSessionDeleted(id, e.Time)
+	}
+}
+
+func (h *Harness) beginLocalDelete(id string) {
+	h.mu.Lock()
+	h.deletedLocal[id]++
+	h.mu.Unlock()
+}
+
+func (h *Harness) cancelLocalDelete(id string) {
+	h.mu.Lock()
+	if n := h.deletedLocal[id]; n <= 1 {
+		delete(h.deletedLocal, id)
+	} else {
+		h.deletedLocal[id] = n - 1
+	}
+	h.mu.Unlock()
+}
+
+func (h *Harness) cleanupDeletedLocal(id string) {
+	h.forget(id)
+	if h.cfg.Forget != nil {
+		h.cfg.Forget(models.SessionID(id))
+	}
+	h.letters.Go(func() { h.stopTasksOf(h.ctx, id) })
+}
+
+func (h *Harness) onSessionDeleted(id string, deletedAt time.Time) {
+	delete(h.titles, id)
+	if h.deletionAlreadyHandledOrSuperseded(id, deletedAt) {
 		h.hub.send(contract.NoticeSessions)
+		return
+	}
+	h.forget(id)
+	// [LIVENESS] run cleanup off the watch goroutine so slow subprocesses or stores never stall event delivery.
+	h.letters.Go(func() { h.stopTasksOf(h.ctx, id) })
+	if h.cfg.Forget != nil {
+		h.letters.Go(func() { h.cfg.Forget(models.SessionID(id)) })
+	}
+	h.scheduleSweeps()
+	h.hub.send(contract.NoticeSessions)
+}
+
+func (h *Harness) deletionAlreadyHandledOrSuperseded(id string, deletedAt time.Time) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if n := h.deletedLocal[id]; n > 0 {
+		if n == 1 {
+			delete(h.deletedLocal, id)
+		} else {
+			h.deletedLocal[id] = n - 1
+		}
+		return true
+	}
+	if f := h.sessions[id]; f != nil && !f.createdAt.IsZero() && !deletedAt.IsZero() && !f.createdAt.Before(deletedAt) {
+		return true
+	}
+	return false
+}
+
+func (h *Harness) scheduleSweeps() {
+	h.fileSweeper.trigger(&h.letters, func() { h.sweepFiles(h.ctx) })
+	if h.cfg.SweepScratch != nil {
+		h.scratchSweeper.trigger(&h.letters, func() { h.sweepScratch(h.ctx) })
 	}
 }
 
