@@ -147,11 +147,8 @@ type App struct {
 	// prefs are how the person likes the window to look.
 	prefs *ui.Signal[Prefs]
 	keys  map[string]binding
-	// contextShown says the Context view shows in place of the
-	// conversation.
-	contextShown *ui.Signal[bool]
-	// contextTarget identifies the expanded card and any selected timeline entry.
-	contextTarget inspectionTarget
+	// inspection holds the expanded card and any selected timeline entry.
+	inspection *ui.Signal[inspectionTarget]
 	// spaces is what the window knows of the named Workspaces, and the view
 	// that shows one in the conversation's place.
 	spaces spaceState
@@ -231,10 +228,10 @@ func New(cfg Config) *App {
 		pickedModel: ui.NewSignal(""), pickedEffort: ui.NewSignal(""),
 		modelOpen: ui.NewSignal(false), effortOpen: ui.NewSignal(false), sendOpen: ui.NewSignal(false),
 		settingsShown: ui.NewSignal(false), settingsPage: ui.NewSignal(0),
-		prefs:        ui.NewSignalFunc(prefs, nil),
-		keys:         prefs.activeKeys(),
-		contextShown: ui.NewSignal(false),
-		tasks:        ui.NewSignalFunc([]contract.TaskInfo(nil), nil), moreOpen: ui.NewSignal(false),
+		prefs:      ui.NewSignalFunc(prefs, nil),
+		keys:       prefs.activeKeys(),
+		inspection: ui.NewSignal(inspectionTarget{}),
+		tasks:      ui.NewSignalFunc([]contract.TaskInfo(nil), nil), moreOpen: ui.NewSignal(false),
 		spaces: newSpaceState(), search: newSearching(), lift: newLifting(), models: newModelsView(), mcp: newMCPView(), sizes: newCompactSizes(), rename: newRenaming(), hold: newOrderHold(), fit: newFitting(), find: newFinder(),
 	}
 }
@@ -267,13 +264,15 @@ func (a *App) View() {
 			a.searchKeys()
 			a.body()
 			ui.Show(a.settingsShown, a.settings)
-			ui.Show(a.showsContext, func() {
-				ui.DynamicOn(a.convID, func(id string) { a.contextView(a.convs[id]) })
+			ui.DynamicOn(a.inspection.Get, func(target inspectionTarget) {
+				if target.card != "" {
+					a.contextView(a.conv(), target)
+				}
 			})
 			ui.Show(a.showsWorkspace, a.workspaceView)
 			ui.Show(a.showsSearch, a.searchView)
 		})
-		ui.Show(a.overviewOpen, func() {
+		ui.Show(a.overviewMounted, func() {
 			ui.DynamicOn(a.convID, func(id string) { a.overview(a.convs[id]) })
 		})
 	})
@@ -452,7 +451,7 @@ func (a *App) ToggleOverview() { a.overviewShown.Set(!a.overviewShown.Peek()) }
 func (a *App) ToggleSettings() {
 	a.settingsShown.Set(!a.settingsShown.Peek())
 	if a.settingsShown.Peek() {
-		a.contextShown.Set(false)
+		a.collapseInspection()
 		a.closeWorkspace()
 		a.closeSearch()
 		a.reload()

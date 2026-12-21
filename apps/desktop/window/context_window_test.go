@@ -172,7 +172,7 @@ func TestContextFollowsConversation(t *testing.T) {
 	r.app.ToggleContext()
 	settle(r.tt)
 	r.app.NewConversation()
-	if r.app.contextShown.Peek() {
+	if r.app.inspection.Peek().card != "" {
 		t.Fatal("Context still armed after starting a conversation")
 	}
 }

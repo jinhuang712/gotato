@@ -61,7 +61,7 @@ func (a *App) showsSearch() bool { return a.search.shown.Get() }
 // what the menu's Search does.
 func (a *App) OpenSearch() {
 	a.settingsShown.Set(false)
-	a.contextShown.Set(false)
+	a.collapseInspection()
 	a.closeWorkspace()
 	a.search.shown.Set(true)
 	if a.search.field.Valid() {

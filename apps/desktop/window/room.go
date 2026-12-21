@@ -113,6 +113,12 @@ func (a *App) sideShown() bool {
 // overviewOpen reports whether the Overview pane shows.
 func (a *App) overviewOpen() bool { return a.overviewShown.Get() && a.pane() == paneBody }
 
+// Keep the source card in view on return from inspection, including MCP Settings.
+func (a *App) overviewMounted() bool {
+	pane := a.pane()
+	return a.overviewShown.Get() && (pane == paneBody || pane == paneContext || pane == paneSettings && a.settingsPage.Get() == pageMCP)
+}
+
 // folded reports whether a card stands as one line for want of room,
 // whatever size the person gave it.
 func (a *App) folded(c CardPref) bool { return c.Place == placeComposer && a.low() }

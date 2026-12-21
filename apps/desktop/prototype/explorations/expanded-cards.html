@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gotato · Expanded cards</title>
+<style>
+:root{font:13px/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;color-scheme:light;--base:#f4f4f5;--bg:white;--text:#1a1a1b;--low:#69696d;--quiet:#87878b;--green:#4b7041;--red:#a34a4f;--tint:#1a1a1b0e;--blue:#537da5}
+.dark{color-scheme:dark;--base:#141415;--bg:#1e1e1f;--text:#eee;--low:#b2b2b4;--quiet:#96969a;--tint:#ffffff0e;--green:#9cbf93;--red:#dc8d92;--blue:#86b3df}
+*{box-sizing:border-box}
+body{margin:0;background:var(--base);color:var(--text);font-variant-numeric:tabular-nums}
+main{max-width:1040px;margin:auto;padding:6px 14px 18px}
+nav,header,section,.row,.filters,.label,.title,.step,.buttons{display:flex;align-items:center;gap:10px}
+nav{padding:8px 4px;flex-wrap:wrap}nav b{margin-right:auto}
+button,select{color:inherit;background:none;font:inherit;cursor:pointer;padding:5px 9px;border:0;border-radius:7px}
+button:hover,button.selected,select{background:var(--tint)}
+aside{font-size:13px;color:var(--low);padding:14px 5px 8px}
+article{border-radius:16px;background:var(--bg);min-height:395px}
+header{height:53px;padding:0 22px;gap:9px}
+header span,.muted{color:var(--quiet)}header button{margin-left:auto;display:flex}
+svg{width:16px;height:16px;flex:none}
+.wrap{max-width:874px;margin:auto;padding:22px 34px 32px}
+section{margin-bottom:20px;color:var(--low);gap:8px}
+strong{font-size:24px;letter-spacing:-.5px;color:var(--text);font-weight:550}
+.row{min-height:40px;gap:10px}.row span{flex:1;color:var(--quiet);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.add{color:var(--green)}.remove{color:var(--red)}
+.row b{font-size:13px;font-weight:500;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row em{font-style:normal;text-align:right;min-width:35px}
+.filters{gap:6px;margin:0 -6px 12px;flex-wrap:wrap}
+.filters button{display:flex;align-items:center;gap:7px;min-height:32px}
+.filters small{font-size:12px;color:var(--low)}
+p{margin:0;color:var(--low)}
+.title{font-size:14px;font-weight:600;margin:6px 0 11px}
+.title small{font-size:12px;color:var(--quiet);margin-left:auto;font-weight:400}
+.B .grid{display:grid;grid-template-columns:178px 1fr;gap:44px;align-items:start}
+.B .filters{display:grid;gap:2px;margin:0}
+.B .filters small{margin-left:auto}
+.B .filters button{min-height:36px;text-align:left}
+.B .wrap{padding-inline:42px}
+details{margin:10px 0}summary{cursor:pointer;font-weight:550;padding-block:7px}
+summary span{float:right;color:var(--low);font-weight:400}
+.C .row{margin-left:18px;min-height:35px}
+.plot{width:100%;height:96px;color:var(--blue)}
+.metrics{display:grid;grid-template-columns:1.1fr 1fr;gap:38px}
+.B .metrics{grid-template-columns:1.6fr 1fr}.C .metrics{display:block}
+.step{min-height:40px}.step.done{color:var(--quiet);text-decoration:line-through}.step span{flex:1}
+.step.current{font-weight:550}
+@media(max-width:640px){.wrap,.B .wrap{padding:14px 20px 24px}.B .grid,.metrics,.B .metrics{display:block}.B .filters{display:flex;margin:0 -7px 12px}.B .filters button{gap:5px;padding:4px 6px}.row{gap:6px}.row em{min-width:26px}header span{display:none}.row b{max-width:50%}header{padding-inline:17px}}
+</style>
+<main>
+<nav><b>Gotato · Overview</b><select id="kind"><option>Changed files</option><option>Progress</option><option>Background</option><option>Files</option><option>Sources</option><option>Extensions</option><option>Speed</option><option>Cache</option><option>Cost</option></select><button id="tone">Light / dark</button><button id="empty">Empty</button></nav>
+<div id="desk"></div>
+</main>
+<script>
+const $=s=>document.querySelector(s)
+const icons={
+ 'Changed files':'M3 10.5 10.7 2.8q1.2-1.2 2.4 0t0 2.4L5.4 13 2 14z M9.5 4l2.5 2.5',
+ All:'M2 4h12M2 8h12M2 12h12',
+ New:'M3 2.5h10v11H3z M5.5 8h5M8 5.5v5',
+ Changed:'M3 2.5h10v11H3z M7 8a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
+ Deleted:'M3 2.5h10v11H3z M5.5 8h5',
+ Progress:'M1 4l1.5 1.5L5 2.8M7.5 4H15M1 10.5 2.5 12 5 9.5M7.5 11H15',
+ Speed:'M2.6 12a6 6 0 1 1 10.8 0M8 10l3-4',
+ shrink:'M2 6h4V2M6 6 2 2M14 10h-4v4m0-4 4 4',
+ done:'M2.5 8.5 6 12l7.5-8',
+ pending:'M2.5 8a5.5 5.5 0 1 0 11 0 5.5 5.5 0 1 0-11 0',
+ current:'M2.5 8a5.5 5.5 0 1 0 11 0 5.5 5.5 0 1 0-11 0M6.5 8a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0'
+}
+const svg=n=>'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" class="'+(['New','Running'].includes(n)?'add':['Deleted','Failed'].includes(n)?'remove':'')+'"><path d="'+icons[n]+'"/></svg>'
+const files=[['Changed','context.go','apps/desktop/window',46,18],['New','breakdown.go','apps/desktop/window',125,0],['Changed','timeline.go','harness/timeline',8,5],['Deleted','popover.go','apps/desktop/window',0,0],['Changed','state.go','harness/timeline',12,3],['New','state_test.go','harness/timeline',28,0]]
+Object.assign(icons,{
+ Files:'M1.5 4q0-1.5 1.5-1.5h3l2 2h5q1.5 0 1.5 1.5v6q0 1.5-1.5 1.5H3q-1.5 0-1.5-1.5Z',
+ Documents:'M3 2h6l4 4v8H3Z M9 2v4h4', Code:'M5.5 4 1.5 8l4 4M10.5 4l4 4-4 4', Images:'M2 2h12v12H2Z M2 11l4-4 4 4 2-2 2 2',
+ Background:'M2 4l4 4-4 4M8 12h6',Running:icons.current,Done:icons.done,Failed:'M8 2a6 6 0 1 0 .01 0M8 5v3M8 10.7v.1',
+ Sources:'M9 6a3 3 0 0 0-4 0L2 9a3 3 0 0 0 4 4l2-2M7 10a3 3 0 0 0 4 0l3-3a3 3 0 0 0-4-4L8 5',
+ Searches:'M10.6 10.6 14 14M6.5 2a4.5 4.5 0 1 0 .01 0',
+ 'Web pages':'M8 2a6 6 0 1 0 .01 0M2 8h12M8 2q-5 6 0 12 5-6 0-12',
+ Extensions:'M8 1.5l6 3.4v6.2l-6 3.4-6-3.4V5Z M2 5l6 3.5L14 5M8 8.5v6',
+ Skills:'M8 4C6 2 4 2 1.5 2.5v10C4 12 6 12 8 14c2-2 4-2 6.5-1.5v-10C12 2 10 2 8 4V14',
+ Cache:'M3 4v8c0 3 10 3 10 0V4C13 1 3 1 3 4c0 3 10 3 10 0M3 8c0 3 10 3 10 0',
+ Cost:'M8 1.5a6.5 6.5 0 1 0 .01 0M10 5c-3-2-6 2-2 3s1 5-2 3M8 3.5v1m0 7v1'
+})
+const data={
+ 'Changed files':['files',files],
+ Background:['tasks',[['Running','npm run dev','Running','12m 04s'],['Running','go test ./window','Running','3m 41s'],['Failed','go vet ./...','Exit 1','24s'],['Done','npm run build','Done','38s']]],
+ Files:['files',[['Code','app.go','apps/desktop/window'],['Code','timeline.go','harness/timeline'],['Images','report.png','docs/images'],['Documents','README.md','apps/desktop'],['Code','context.go','apps/desktop/window']]],
+ Sources:['sources',[['Web pages','Window layout','docs.example.org'],['Searches','macOS window title bar',''],['Web pages','Drawing paths','developer.apple.com'],['Searches','native layout guide',''],['Searches','sizing a split view','']]],
+ Extensions:['skills',[['Skills','code-review',''],['Skills','desktop-ui',''],['Skills','go-testing','']]]
+}
+const steps=['Trace the recorded request parts','Separate notices from messages','Check the six category totals','Review narrow and wide windows','Run the desktop checks']
+const cases={A:'一列 · 横向筛选',B:'两列 · 左侧分类，右侧清单',C:'分组 · 按类别展开'}
+const picked={A:'All',B:'All',C:'All'}
+let empty=false
+function row([k,n,p,u,d]){
+ if(typeof u!=='number')return '<div class="row">'+svg(k)+'<b>'+n+'</b><span>'+p+'</span>'+(u||'')+'</div>'
+ return '<div class="row">'+svg(k)+'<b>'+n+'</b><span>'+p+'</span><em class="add">'+(u?'+'+u:'')+'</em><em class="remove">'+(d?'−'+d:'')+'</em></div>'
+}
+function filesPage(v,kind){
+ const [unit,all]=data[kind]
+ const kinds=['All',...new Set(all.map(row=>row[0]))]
+ const items=k=>all.filter(r=>k==='All'||r[0]===k)
+ const filters=kinds.map(k=>'<button class="'+(picked[v]===k?'selected':'')+'" data-choice="'+v+'" data-kind="'+k+'">'+svg(k)+k+' <small>'+items(k).length+'</small></button>').join('')
+ const title='<section><strong>'+all.length+'</strong> '+unit+(kind==='Changed files'?'<span style="flex:1"></span><b class="add">+219</b><b class="remove">−26</b>':'')+'</section>'
+ if(kinds.length===2)return title+all.map(row).join('')
+ const rows=items(picked[v]).map(row).join('')
+ if(v==='C')return title+kinds.slice(1).map(k=>'<details open><summary>'+k+'<span>'+items(k).length+'</span></summary>'+items(k).map(row).join('')+'</details>').join('')
+ return title+'<div class="grid"><div class="filters">'+filters+'</div><div>'+rows+'</div></div>'
+}
+function progress(v){
+ const rows=steps.map((s,i)=>{const k=i<2?'done':i===2?'current':'pending';return '<div class="step '+k+'">'+svg(k)+'<span>'+s+'</span></div>'})
+ const now='<div><section><strong>2 / 5</strong> completed</section><p>In progress</p><h3>'+steps[2]+'</h3></div>'
+ if(v==='C')return '<section><strong>2 / 5</strong> completed</section><details><summary>Done · 2</summary>'+rows.slice(0,2).join('')+'</details>'+rows.slice(2).join('')
+ return '<div class="grid">'+(v==='B'?now:'<section><strong>2 / 5</strong> completed</section>')+'<div>'+rows.join('')+'</div></div>'
+}
+function measure(v,kind){
+ const ledger='<details><summary>Usage <span>8 requests</span></summary><p>2.3k input · 1.6k output · $0.184</p></details>'
+ const facts=rows=>rows.map(([key,value])=>'<div class="row"><span>'+key+'</span>'+value+'</div>').join('')
+ if(kind==='Cost')return '<section><strong>$0.184</strong></section><div class="metrics"><div><div class="title">By token type</div>'+facts([['Input','$0.134'],['Cached','$0.026'],['Output','$0.024']])+'</div><div><div class="title">By source</div>'+facts([['Conversation','$0.178'],['Files','$0.004'],['Web','$0.002']])+'</div></div>'+ledger
+ const chart='<svg viewBox="0 0 380 100" preserveAspectRatio="none" class="plot"><path stroke="currentColor" fill="none" stroke-width="2" d="M0 80Q25 29 48 43T96 37T144 27T192 47T240 44T288 25T336 20T380 9"/></svg>'
+ if(kind==='Cache')return '<section><strong>71%</strong> cache read</section><div class="metrics"><div><div class="title">Recent requests</div>'+chart.replace('</svg>','<path stroke="#c6a972" fill="none" stroke-width="2" d="M0 10Q25 70 48 45T96 60T144 74T192 53T240 58T288 78T336 83T380 87"/></svg>')+'</div><div>'+facts([['Read','87k'],['Written','33k'],['Misses','1'],['Saved','$0.212']])+'</div></div>'+ledger
+ const stats=[['Average','106 tok/s'],['Peak','132 tok/s'],['First token','600 ms'],['Output','1.6k']].map(([key,value])=>'<div class="row"><span>'+key+'</span>'+value+'</div>').join('')
+ return '<section><strong>125</strong>tok/s</section><div class="metrics"><div><div class="title">Recent replies <small>8 turns</small></div>'+chart+'</div><div>'+stats+'</div></div>'+ledger
+}
+function draw(){
+ const kind=$('#kind').value
+ const one=Object.keys(cases).includes(location.hash.slice(1))?location.hash.slice(1):''
+ $('#desk').innerHTML=Object.keys(cases).filter(v=>!one||one===v).map(v=>'<aside>'+v+'　'+cases[v]+'</aside><article class="'+v+'"><header>'+svg(kind)+'<b>'+kind+'</b><span>Split the chat window</span><button title="Collapse">'+svg('shrink')+'</button></header><div class="wrap">'+(empty?'<p>Nothing yet</p>':data[kind]?filesPage(v,kind):kind==='Progress'?progress(v):measure(v,kind))+'</div></article>').join('')
+}
+$('#kind').onchange=()=>{for(const key of Object.keys(picked))picked[key]='All';draw()}
+$('#tone').onclick=()=>document.documentElement.classList.toggle('dark')
+$('#empty').onclick=()=>{empty=!empty;draw()}
+$('#desk').onclick=e=>{
+ const b=e.target.closest('button')
+ if(!b)return
+ if(b.dataset.choice){picked[b.dataset.choice]=b.dataset.kind;draw()}
+ else {const box=b.closest('article').querySelector('.wrap');box.hidden=!box.hidden;b.closest('article').style.minHeight=box.hidden?'0px':''}
+}
+onhashchange=draw
+draw()
+</script></html>

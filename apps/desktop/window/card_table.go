@@ -171,26 +171,35 @@ func (a *App) oneLine(title string, tail func()) {
 	})
 }
 
-// placeGrid is the grid a large card is laid out in before it has a width: the
-// sidebar takes one column, and the composer three.
-func (a *App) placeGrid(card string) grid {
-	if a.prefs.Peek().card(card).Place == placeComposer {
-		return gridOf(tableThree)
+// A table uses the available width, with different type and spacing on the
+// compact card and in the inspection window.
+type gridLayout func(width float32) grid
+
+func (a *App) placeGrid(card string) gridLayout {
+	return func(width float32) grid {
+		if width == 0 && a.prefs.Peek().card(card).Place == placeComposer {
+			return gridOf(tableThree)
+		}
+		return gridOf(width)
 	}
-	return gridOf(0)
 }
 
-// wideBox builds the room under the title of a large card, and in it what build
-// makes for the grid that the room is as wide as: it makes it anew as the room
-// goes from one to three columns. Before the room is laid out it takes first.
-func (a *App) wideBox(first grid, build func(g grid)) {
+func inspectionGrid(width float32) grid {
+	g := grid{tableColumns, sizeUI, contextRowHeight, cardBarUnder}
+	if width > 0 && width < columnWidth {
+		return g.column()
+	}
+	return g
+}
+
+// In a single column the chart scales with the row height.
+func (g grid) chartHeight() float32 { return curveTall * g.tall / tableTall }
+
+// wideBox rebuilds a measurement only when its grid changes.
+func (a *App) wideBox(layout gridLayout, build func(g grid)) {
 	box := ui.Column().Style(s.NoShrink(true))
 	size := box.Size()
-	wide := ui.NewMemo(func() grid {
-		if w := size.Get().Width; w > 0 {
-			return gridOf(w)
-		}
-		return first
+	box.Children(func() {
+		ui.DynamicOn(func() grid { return layout(size.Get().Width) }, build)
 	})
-	box.Children(func() { ui.DynamicOn(wide.Get, build) })
 }

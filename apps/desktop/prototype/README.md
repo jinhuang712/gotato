@@ -46,7 +46,7 @@ Each table lists the pages of one folder. A page is one of two kinds: a `wirefra
 | [screens/s1-empty-session.html](screens/s1-empty-session.html) | S1 Empty session | The window before the first message | `CP5` | wireframe |
 | [screens/s2-conversation.html](screens/s2-conversation.html) | S2 Conversation shell | Messages, Markdown, selection and the composer | `CP5, CP7` | wireframe |
 | [screens/s3-active-run.html](screens/s3-active-run.html) | S3 Active Run and queues | The conversation while a Run is in flight | `CP8` | wireframe |
-| [screens/s4-workbench.html](screens/s4-workbench.html) | S4 Workbench with Overview | Sidebar, conversation and the Overview pane. [MCP card sizes and status icons](explorations/mcp-cards.html) | `CP9, CP10` | wireframe |
+| [screens/s4-workbench.html](screens/s4-workbench.html) | S4 Workbench with Overview | Sidebar, conversation and the Overview pane. [MCP card sizes and status icons](explorations/mcp-cards.html) · [Expanded card layouts](explorations/expanded-cards.html) | `CP9, CP10` | wireframe |
 | [screens/s5-quick-session.html](screens/s5-quick-session.html) | S5 Quick Session launcher | A small isolated Session started in one step | `CP9` | wireframe |
 | [screens/s6-settings-models.html](screens/s6-settings-models.html) | S6 Settings: Models & Providers | Default model, endpoint, key source, quick list, price | `CP11` | direction |
 | [screens/s6-settings-rules.html](screens/s6-settings-rules.html) | S6 Settings: Rules & Instructions | The Global, Workspace and Folder layers | `CP11` | direction |

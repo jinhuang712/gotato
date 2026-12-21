@@ -160,3 +160,15 @@ func TestANewRequestSetsTheTimerAgain(t *testing.T) {
 		t.Errorf("after the request the card says %q, with %d timers over %d", c.cardTexts("Cache card"), c.tt.Timers(), none)
 	}
 }
+
+func TestOneTimerWhileCacheIsExpanded(t *testing.T) {
+	c := newQuiet(t)
+	c.app.openInspection(inspectionTarget{card: cardCache})
+	settle(c.tt)
+	running := c.tt.Timers()
+	c.clock = 2 * time.Hour
+	c.moved()
+	if timers := running - c.tt.Timers(); timers != 1 {
+		t.Fatalf("expanded cache has %d countdown timers", timers)
+	}
+}

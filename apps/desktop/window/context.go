@@ -28,7 +28,7 @@ const (
 
 // showsContext reports whether an inspection is open over the conversation.
 func (a *App) showsContext() bool {
-	return a.contextShown.Get() && !a.settingsShown.Get() && a.conv() != nil
+	return a.inspection.Get().card != "" && !a.settingsShown.Get() && a.conv() != nil
 }
 
 const usageTarget = "usage"
@@ -43,20 +43,24 @@ func (a *App) openContextAt(item string) {
 }
 
 func (a *App) openInspection(target inspectionTarget) {
-	if a.convs[a.selected.Peek()] == nil || a.showsContext() {
+	if a.convs[a.selected.Peek()] == nil {
 		return
 	}
-	a.contextTarget = target
-	a.contextShown.Set(true)
+	a.inspection.Set(target)
 	a.settingsShown.Set(false)
 	a.closeWorkspace()
 	a.closeSearch()
 }
 
-// ToggleContext opens Context or returns from the expanded card.
+func (a *App) collapseInspection() {
+	a.inspection.Set(inspectionTarget{})
+}
+
+// ToggleContext opens Context from the conversation or another card.
+// Invoking it again returns to the conversation.
 func (a *App) ToggleContext() {
-	if a.showsContext() {
-		a.contextShown.Set(false)
+	if a.inspection.Peek().card == cardContext {
+		a.collapseInspection()
 		return
 	}
 	a.openContextAt("")
@@ -102,15 +106,14 @@ var (
 
 // contextView occupies the conversation and Overview. The conversation stays
 // mounted underneath, retaining its draft, selection and scroll position.
-func (a *App) contextView(cv *conversation) {
-	target := a.contextTarget
+func (a *App) contextView(cv *conversation, target inspectionTarget) {
 	preview := ui.NewSignal(false)
 	a.keys["escape"].bind(func() {
 		if preview.Peek() {
 			preview.Set(false)
 			return
 		}
-		a.contextShown.Set(false)
+		a.collapseInspection()
 	})
 	if _, known := a.sizeOf(a.model()); target.card == cardContext && !known && a.sizes.asks == 0 && a.cfg.Backend != nil {
 		a.readSizes(a.cfg.Backend.SoftCeilings)
@@ -187,7 +190,7 @@ func (a *App) inspectionHeader(preview *ui.Signal[bool], card string, cv *conver
 		case cardProgress:
 			a.iconButton("copy-progress", iconCopy, "Copy checklist").OnClick(func() { c.WriteClipboard(progressMarkdown(a.semantic().Steps)) })
 		}
-		a.iconButton("collapse-context", iconCollapse, "Collapse to card").OnClick(func() { a.contextShown.Set(false) })
+		a.iconButton("collapse-context", iconCollapse, "Collapse to card").OnClick(a.collapseInspection)
 	})
 }
 
@@ -199,10 +202,12 @@ func (a *App) expandedCard(cv *conversation, card string) {
 	details := a.face(cv, a.prefs.Peek().card(card)).details
 	switch card {
 	case cardCost, cardCache, cardSpeed:
-		a.inspectionPage(func() {
-			ui.Column().Style(s.Margin(0, 0, contextGap, 0)).Children(details)
-			contextHeading("Usage")
-			a.usageSection(cv)
+		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+			ui.Column().Style(inspectionColumn, s.MaxWidth(contextMaxWidth)).Children(func() {
+				ui.Column().Style(s.Margin(0, 0, contextGap, 0)).Children(details)
+				contextHeading("Usage")
+				a.usageSection(cv)
+			})
 		})
 	case cardProgress:
 		a.inspectionPage(details)
@@ -212,7 +217,7 @@ func (a *App) expandedCard(cv *conversation, card string) {
 	}
 }
 
-var inspectionColumn = s.Of(s.Width(s.Fill), s.MaxWidth(columnWidth), s.Margin(0, s.AutoMargin), s.Padding(2*padControl, contextPad, contextPad, contextPad), s.Gap(gapLoose))
+var inspectionColumn = s.Of(s.Width(s.Fill), s.MaxWidth(columnWidth), s.Margin(0, s.AutoMargin), s.Padding(contextGap, contextPad, contextPad, contextPad), s.Gap(gapLoose))
 
 func (a *App) inspectionPage(contents func()) {
 	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {

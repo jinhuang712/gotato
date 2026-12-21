@@ -164,7 +164,11 @@ Feature group: *Conversation*.
 
 Feature group: *Inspection*.
 
-Toggleable via `⌘I` or the header button. Shows live ledger for active Session:
+Toggleable via `⌘I` or the header button. An expanded list leads with a count. Use the card’s existing icons to label category totals. Preserve the order of the items and let additional rows scroll. Changed files shows the known additions and removals alongside the total. Progress shows the count completed and the full text of each step. A row menu in an expanded view offers only that row’s actions. Use the card itself to move or resize it.
+
+Cost, Cache and Speed use the width of the inspection window for summaries and for the numeric columns below. The chart and values scale independently of the card’s saved size. The ledger scrolls horizontally if its columns no longer fit.
+
+The active Session shows these cards.
 - **Context (`F5.1`–`F5.3`):** the `ContextCard`, the `CostCard`, the `CacheCard` and the `SpeedCard`, with direct access to `S7` from Context. The three measurement cards open their summary and Usage together. Context keeps the capacity breakdown, compaction and segments.
 - **Changed files:** the `FilesCard`. A view of what changed in a file is not built.
 - **Files, extensions and sources:** the three `UsedCard`s.
@@ -189,7 +193,7 @@ The sidebar and the `Overview` sliding over the conversation, with a backdrop, i
 <a id="desktop-spec-uiux-context-profile-s7"></a>
 ## Context Profile (`S7`)
 
-Click the Context card, choose `Open Context` in the conversation menu or press `⇧⌘I`. The [selected layout](../prototype/screens/s7-context-profile.html) covers the conversation and Overview, leaving the Session list in place. Use a 16 pt corner and a quiet 7 pt inset. Use whitespace between groups. Shrink with the inward arrows or Escape to return to the same draft and reading position.
+Click the Context card, choose `Open Context` in the conversation menu or press `⇧⌘I`. The [selected layout](../prototype/screens/s7-context-profile.html) covers the conversation and Overview, leaving the Session list in place. Use a 16 pt corner and a quiet 7 pt inset. Use whitespace between groups. Shrink with the inward arrows or Escape to return to the same draft, reading position and Overview scroll position. The Context shortcut switches to Context directly from another inspection. Pressing it from Context returns to the conversation.
 
 - **Capacity.** Use the latest recorded `context_built` estimate and the selected model window. Leave free space at the end of the bar. Mark the soft and hard thresholds when known. Keep each part’s color when its rank changes.
 - **Breakdown.** List nonempty parts in descending token order with a count and share. Count Notices separately from Conversation in the card, meter, Breakdown, Current and JSON report. Keep the total unchanged. The bar and list expand the same rows where the request records details. Notices have one aggregate estimate and no disclosure. Their details rank the named parts in that request. Compact now is available while idle. History shows the reason and before and after estimates, with a link from each compaction in the conversation.

@@ -155,3 +155,22 @@ func (a *App) counted(title string, n int) {
 func textWidth(text string, size float32) float32 {
 	return float32(math.Ceil(float64(ui.ShapeText(text, s.Of(s.FontSize(size), s.FontFeatures("tnum")), 0).Width)))
 }
+
+// inspectionCounts gives the full list the same numeric lead as Context.
+// The named counts can wrap without shortening a file type or task state.
+func (a *App) inspectionCounts(total, label string, kinds []tally, extra func()) {
+	ui.Column().Label(label).Style(s.NoShrink(true), s.Gap(cardBarUnder), s.Margin(0, 0, cardBarUnder, 0)).Children(func() {
+		measurementHeading(func() string { return total }, extra)
+		if len(kinds) != 0 {
+			ui.Row().Style(s.Wrap(true), s.Gap(totalApart)).Children(func() {
+				for _, k := range kinds {
+					ui.Row().Style(s.Gap(kindGap), s.NoShrink(true)).Children(func() {
+						a.mark(k.mark, k.ink, iconSize)
+						a.figures(capitalized(k.word), a.look.text2)
+						a.figures(fmt.Sprint(k.n), a.look.text).Style(stressed)
+					})
+				}
+			})
+		}
+	})
+}

@@ -540,11 +540,14 @@ The maintainer asked to extend the [Context comparison](prototype/explorations/c
 | B, narrow rail | Leaves less room for details. |
 | C, cover the conversation and Overview | Reuse the chosen [S7 Context Profile](#screen-context-profile) frame. Keep the conversation mounted and return with the inward arrows or Escape. |
 
-**Proof**: MCP only, 2026-12-20. TestMCPCardColumnAlignment checked both large placements. Five sizes rendered offscreen in light and dark with normal, single-failure, multiple-failure and long-name examples. Offscreen 2026-12-21. TestOverviewCardActionRoom, TestResizeProgressOverComposer and TestMeasurementCardDetails check the shared controls, expansion and Escape.
+The [interior comparison](prototype/explorations/expanded-cards.html) explores horizontal category filters, a side list of filters and collapsible groups. Those controls remain exploratory. The native window retains the existing reading order and shows category totals, with the wider measurement area and the return behavior described in *Expand Context across the conversation and Overview*.
 
-**Files** (7):
+**Proof**: MCP only, 2026-12-20. TestMCPCardColumnAlignment checked both large placements. Five sizes rendered offscreen in light and dark with normal, single-failure, multiple-failure and long-name examples. Offscreen 2026-12-21. TestOverviewCardActionRoom, TestResizeProgressOverComposer and TestMeasurementCardDetails check the shared controls, expansion and Escape. Offscreen 2026-12-21. TestOverviewCollapseKeepsSourceCardInView and TestOverviewReturnsFromMCPSettings cover both destinations.
+
+**Files** (8):
 
 - [context-window.html](<prototype/explorations/context-window.html>) (exploration)
+- [expanded-cards.html](<prototype/explorations/expanded-cards.html>) (exploration)
 - [mcp-cards.html](<prototype/explorations/mcp-cards.html>) (exploration)
 - [mcp-flat.html](<prototype/explorations/mcp-flat.html>) (exploration)
 - [mcp-servers.html](<prototype/explorations/mcp-servers.html>) (exploration)
@@ -618,6 +621,8 @@ Independent `Speed` card in the right Overview sidebar showing output throughput
 | C — Status/Composer pill only | Live pill without Overview breakdown or trend history | Rejected: hides historical turns, peak rate, and TTFT trend |
 
 - **Exploration prototype:** [card-speed.html](prototype/explorations/card-speed.html)
+
+**Proof**: Offscreen 2026-12-21. TestExpandedMeasurementScale and TestExpandedUsageFillsColumn check chart height and column alignment. TestOneTimerWhileCacheIsExpanded checks one countdown.
 
 **Files** (1):
 
@@ -952,7 +957,7 @@ Rank the parts and their bars by decreasing tokens. Notices stand alongside Conv
 
 [Selected window](prototype/screens/s7-context-profile.html) · [Comparison](prototype/explorations/context-window.html) · [Earlier preview study](prototype/explorations/context-messages.html)
 
-**Proof**: 2026-12-21, offscreen. TestContextWindow, TestContextCardOpensContext, TestContextReturnKeepsDraft, TestContextMeterAndCheckpoint and TestContextMergedSegment cover the layout and return paths. TestContextKeepsExpandedSegment, TestContextFollowsConversation and TestContextPreviewWaitsForHistory cover reflow, switching and replay. TestSnapshotContextWindow and TestSnapshotContextStacked draw both themes. TestContextMessagesAreLoadedOnlyOnDisclosure and TestContextPreviewWaitsForTheRunToFinish cover Preview. Offscreen 2026-12-21. TestNoticesStandAlone checks the independent Notices row, card, current tail and JSON totals.
+**Proof**: 2026-12-21, offscreen. TestContextWindow, TestContextCardOpensContext, TestContextReturnKeepsDraft, TestContextMeterAndCheckpoint and TestContextMergedSegment cover the layout and return paths. TestContextKeepsExpandedSegment, TestContextFollowsConversation and TestContextPreviewWaitsForHistory cover reflow, switching and replay. TestSnapshotContextWindow and TestSnapshotContextStacked draw both themes. TestContextMessagesAreLoadedOnlyOnDisclosure and TestContextPreviewWaitsForTheRunToFinish cover Preview. Offscreen 2026-12-21. TestNoticesStandAlone checks the independent Notices row, card, current tail and JSON totals. Offscreen 2026-12-21. TestContextShortcutFromExpandedCard covers switching from Files in one press and returning with Escape.
 
 **Files** (3):
 

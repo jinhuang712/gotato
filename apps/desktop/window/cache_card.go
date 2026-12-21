@@ -49,13 +49,13 @@ func (a *App) cacheCard(card CardPref) cardFace {
 	return cardFace{
 		title: cacheTitle,
 		body: func() {
-			a.followCountdown()
+			ui.Show(func() bool { return a.pane() == paneBody }, a.followCountdown)
 			a.cacheFace(card)
 		},
 		details: func() {
 			a.followCountdown()
 			measurementHeading(func() string { return shareText(a.usage.rate.Get()) }, func() { a.endsFigure(endsIcon) })
-			a.cacheWhole(gridOf(columnWidth))
+			a.cacheWhole(inspectionGrid)
 		},
 	}
 }
@@ -155,11 +155,11 @@ func (a *App) cacheFacts(g grid, over float32) {
 
 // cacheWhole builds the curves beneath the heading, along with the
 // three kinds and the facts, one under the other, or in three columns where the
-// room is wide. first says which before the room is laid out.
-func (a *App) cacheWhole(first grid) {
-	a.wideBox(first, func(g grid) {
+// room is wide.
+func (a *App) cacheWhole(layout gridLayout) {
+	a.wideBox(layout, func(g grid) {
 		if g.columns == 1 {
-			a.curveChart(curveTall).Style(s.Margin(curveOver, 0, 0, 0))
+			a.curveChart(g.chartHeight()).Style(s.Margin(curveOver, 0, 0, 0))
 			a.cacheKinds(g, curveOver)
 			a.cacheFacts(g, factOver)
 			return

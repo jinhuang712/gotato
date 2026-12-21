@@ -122,19 +122,30 @@ func (a *App) filesWhole() {
 	ui.DynamicOn(func() changeCount { return a.changes.Get().sum.total() }, func(all changeCount) {
 		ui.Row().Style(s.Height(cardHead), s.NoShrink(true), cardActive(s.Padding(0, cardIconSlot, 0, 0))).Children(func() {
 			a.counted(filesTitle, all.files)
-			ui.Spacer()
-			a.figures(all.up(), a.look.ok).Style(stressed)
-			if all.removed > 0 {
-				a.figures(all.down(), a.look.bad).Style(stressed, s.Margin(0, 0, 0, linesApart))
-			}
+			a.changeTotals(all)
 		})
 	})
 	a.rowsBox(cardChanged, func(columns func() int) { a.filesList(columns, filesShown) })
 }
 
+func (a *App) changeTotals(all changeCount) {
+	ui.Spacer()
+	ui.Row().Style(s.Gap(linesApart)).Children(func() {
+		if all.added > 0 {
+			a.figures(all.up(), a.look.ok).Style(stressed)
+		}
+		if all.removed > 0 {
+			a.figures(all.down(), a.look.bad).Style(stressed)
+		}
+	})
+}
+
 // filesDetails builds what a click on the card opens: the kinds of change in
 // words, which the icons stand for, and every file.
 func (a *App) filesDetails() {
-	a.labelOf(func() string { return a.changes.Get().sum.words() }).Style(s.SingleLine(false))
+	ui.DynamicOn(func() changeSum { return a.changes.Get().sum }, func(sum changeSum) {
+		total := sum.total()
+		a.inspectionCounts(plural(total.files, "file"), sum.words(), a.kindTallies(sum), func() { a.changeTotals(total) })
+	})
 	a.filesList(func() int { return 1 }, expandedList)
 }

@@ -39,12 +39,12 @@ func requestsOf(cv *conversation) *ui.Memo[[]timeline.TurnUsage] {
 	return ui.NewMemoFunc(func() []timeline.TurnUsage { return cv.state().Requests() }, slices.Equal[[]timeline.TurnUsage])
 }
 
-// measurementHeading leads the expanded card with its value and optional clock.
-func measurementHeading(value func() string, clock func()) {
+// measurementHeading leads an expanded card with its value and related figures.
+func measurementHeading(value func() string, extra func()) {
 	ui.Row().Style(s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
 		ui.Text(value).Style(s.FontSize(contextFigure), s.FontWeight(weightMedium), s.FontFeatures("tnum"))
-		if clock != nil {
-			clock()
+		if extra != nil {
+			extra()
 		}
 	})
 }
@@ -62,11 +62,14 @@ func (a *App) usageSection(cv *conversation) {
 // usageTable scrolls sideways if the pane is narrower than its columns.
 func (a *App) usageTable(requests ui.Reader[[]timeline.TurnUsage]) {
 	rows := ui.NewMemoFunc(func() []usageRow { return a.usageRows(requests.Get()) }, nil)
-	ui.ScrollView().Style(s.Overflow(s.ScrollX), s.Margin(gapTight, 0, 0, 0)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.MinWidth(func() float32 { return usageWidth(len(rows.Get()[0].cells)) })).
-			Children(func() {
-				ui.For(rows, func(r usageRow) string { return r.key }, a.usageLine)
-			})
+	scroll := ui.ScrollView().Style(s.Overflow(s.ScrollX), s.Margin(gapTight, 0, 0, 0))
+	size := scroll.Size()
+	scroll.Children(func() {
+		ui.Column().Style(s.Width(func() float32 {
+			return max(size.Get().Width, usageWidth(len(rows.Get()[0].cells)))
+		})).Children(func() {
+			ui.For(rows, func(r usageRow) string { return r.key }, a.usageLine)
+		})
 	})
 }
 
@@ -191,9 +194,9 @@ func usageNumbers(u models.Usage) []string {
 // rest right-aligned in columns of one width.
 func (a *App) usageLine(r usageRow) {
 	ui.Row().Key(r.key).Style(s.Height(usageRowHeight), s.Gap(gapTight), s.FontWeight(s.Weight(r.weight))).Children(func() {
-		ui.Text(r.cells[0]).Style(s.FontSize(sizeUI), s.FontFeatures("tnum"), s.TextColor(r.color), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		ui.Text(r.cells[0]).Style(s.FontSize(sizeUI), s.FontFeatures("tnum"), s.TextColor(r.color), s.SingleLine(true), s.Grow(1), s.Basis(usageRequestWidth), s.MinWidth(0))
 		for i, text := range r.cells[1:] {
-			a.cell(text, usageWidths[i], r.color)
+			a.cell(text, usageWidths[i], r.color).Style(s.Grow(1))
 		}
 	})
 }

@@ -295,7 +295,7 @@ func (a *App) short(path string) string {
 // first message.
 func (a *App) startNew() {
 	a.started.Update(func(n int) int { return n + 1 })
-	a.contextShown.Set(false)
+	a.collapseInspection()
 	a.selected.Set("")
 	a.settingsShown.Set(false)
 	a.closeWorkspace()

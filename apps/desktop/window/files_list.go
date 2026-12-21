@@ -34,7 +34,7 @@ func (a *App) fileCell(f timeline.FileChange) {
 	if f.Deleted {
 		ink, hover = a.look.muted, s.Of()
 	}
-	cell := a.rowCell("changed-"+f.Path, filepath.Base(f.Path)+", "+kindWords[changeKind(f)], hover)
+	cell := a.rowCell("changed-"+f.Path, filepath.Base(f.Path)+", "+kindWords[changeKind(f)], hover).Tooltip(f.Path)
 	if !f.Deleted {
 		cell.OnClick(func() { a.openFile(handed{Path: f.Path}) })
 	}
@@ -82,7 +82,7 @@ func (a *App) folderOf(path string) string {
 func (a *App) fileMenu(cell ui.Element, f timeline.FileChange) {
 	c := ui.Current()
 	a.cardRowMenu(cell, cardChanged, func(m *letterMenu) {
-		m.Item("Copy path", ui.KeyC).OnClick(func() { c.WriteClipboard(f.Path) })
+		m.Item("Copy path", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(f.Path) })
 		if a.cfg.Reveal != nil && !f.Deleted {
 			m.Item("Reveal in Finder", ui.KeyF).Icon(iconFolder).OnClick(func() { a.cfg.Reveal(f.Path) })
 		}

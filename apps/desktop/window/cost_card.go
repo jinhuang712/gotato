@@ -37,7 +37,7 @@ func (a *App) costCard(card CardPref) cardFace {
 			ui.DynamicOn(a.usage.cost.Get, func(c *costSummary) {
 				if c != nil {
 					measurementHeading(func() string { return money(c.Total) }, nil)
-					a.costWhole(c, gridOf(columnWidth))
+					a.costWhole(c, inspectionGrid)
 				}
 			})
 		},
@@ -72,9 +72,8 @@ func (a *App) totalFigure(total string) func() {
 
 // costWhole builds the bar of the three kinds of token and,
 // under it, the kinds and the sources, each with its share and its cost. Where
-// the room is wide, the rows stand in three columns, and first says how many
-// they stand in before the room is laid out.
-func (a *App) costWhole(c *costSummary, first grid) {
+// the room is wide, the rows stand in three columns.
+func (a *App) costWhole(c *costSummary, layout gridLayout) {
 	ui.Row().Style(s.Height(cardBar), s.Gap(partsGap), s.Margin(cardBarOver, 0, 0, 0), s.NoShrink(true)).Children(func() {
 		for i, kind := range c.Kinds {
 			if kind.Cost > 0 {
@@ -82,7 +81,7 @@ func (a *App) costWhole(c *costSummary, first grid) {
 			}
 		}
 	})
-	a.wideBox(first, func(g grid) {
+	a.wideBox(layout, func(g grid) {
 		kinds, sources := a.costRows(c)
 		t := g.look(kinds, sources)
 		a.table(t, g.firstOver, kinds)

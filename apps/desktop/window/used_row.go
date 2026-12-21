@@ -39,14 +39,16 @@ func (a *App) usedActOf(card string, it usedItem) usedAct {
 		return usedAct{
 			click: func() { a.openFile(handed{Path: it.Detail}) },
 			menu: func(m *letterMenu) {
-				m.Item("Copy path", ui.KeyC).OnClick(func() { c.WriteClipboard(it.Detail) })
+				m.Item("Copy path", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(it.Detail) })
 				if a.cfg.Reveal != nil {
 					m.Item("Reveal in Finder", ui.KeyF).Icon(iconFolder).OnClick(func() { a.cfg.Reveal(it.Detail) })
 				}
 			},
 		}
 	case cardExtensions:
-		return usedAct{menu: func(m *letterMenu) { m.Item("Copy name", ui.KeyC).OnClick(func() { c.WriteClipboard(it.Title) }) }}
+		return usedAct{menu: func(m *letterMenu) {
+			m.Item("Copy name", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(it.Title) })
+		}}
 	}
 	if it.Address == "" {
 		return usedAct{menu: func(m *letterMenu) {
@@ -57,7 +59,7 @@ func (a *App) usedActOf(card string, it usedItem) usedAct {
 		if webAddress(it.Address) {
 			m.Item("Open in browser", ui.KeyO).Icon(iconToolPage).OnClick(func() { a.openPage(it.Address) })
 		}
-		m.Item("Copy address", ui.KeyC).OnClick(func() { c.WriteClipboard(it.Address) })
+		m.Item("Copy address", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(it.Address) })
 	}}
 	if webAddress(it.Address) {
 		act.click = func() { a.openPage(it.Address) }
@@ -89,6 +91,14 @@ func (a *App) usedCell(card string, it usedItem) {
 	}
 	key := card + "-" + it.Kind + "-" + it.Title + "-" + it.Detail + "-" + it.Address
 	cell := a.rowCell(key, it.Title+", "+strings.ToLower(it.Kind), hover)
+	switch {
+	case card == cardFiles:
+		cell.Tooltip(it.Detail)
+	case it.Address != "":
+		cell.Tooltip(it.Address)
+	default:
+		cell.Tooltip(it.Title)
+	}
 	if act.click != nil {
 		cell.OnClick(act.click)
 	}

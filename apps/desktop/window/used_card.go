@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -121,7 +120,21 @@ func (a *App) listedList(card string, columns func() int, shown int) {
 // listedDetails builds what a click on the card opens: the kinds in words, which
 // the icons stand for, and every item.
 func (a *App) listedDetails(l usedList) {
-	a.labelOf(func() string { return a.usedWords(a.usage.listed(l.card).Get()) }).Style(s.SingleLine(false))
+	ui.DynamicOn(a.usage.listed(l.card).Get, func(u *usedCard) {
+		if u == nil {
+			a.label("Nothing yet")
+			return
+		}
+		unit := "file"
+		kinds := a.usedTallies(u)
+		switch l.card {
+		case cardExtensions:
+			unit, kinds = "skill", nil
+		case cardSources:
+			unit = "source"
+		}
+		a.inspectionCounts(plural(u.Total, unit), a.usedWords(u), kinds, nil)
+	})
 	a.listedList(l.card, func() int { return 1 }, expandedList)
 }
 

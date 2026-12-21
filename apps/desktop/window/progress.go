@@ -205,8 +205,8 @@ func (a *App) step(st timeline.Step) {
 // stepsWhole builds the details of the progress: every step with its whole
 // text, over as many lines as it takes.
 func (a *App) stepsWhole() {
-	a.labelOf(func() string { return a.progressNow().count() + " steps completed" })
-	ui.Column().Style(s.Gap(stepGap)).Children(func() {
+	measurementHeading(func() string { return a.progressNow().count() }, func() { a.label("completed").Style(s.TextColor(a.look.text2)) })
+	ui.Column().Style(s.Gap(2*stepGap), s.Margin(cardBarUnder, 0, 0, 0)).Children(func() {
 		ui.For(a.numberedSteps, func(n numberedStep) numberedStep { return n }, func(n numberedStep) {
 			look := a.stepLook(n.step)
 			ui.Row().Style(s.Gap(gapLoose), s.NoShrink(true), s.Align(s.Start)).Children(func() {

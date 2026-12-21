@@ -142,7 +142,9 @@ func (a *App) tasksList(columns func() int, shown int) {
 // tasksDetails builds what a click on the card opens: the states in words,
 // which the icons stand for, and every task.
 func (a *App) tasksDetails() {
-	a.labelOf(func() string { return sumOf(a.tasksHere.Get()).words() }).Style(s.SingleLine(false))
+	ui.DynamicOn(func() taskSum { return sumOf(a.tasksHere.Get()) }, func(sum taskSum) {
+		a.inspectionCounts(plural(sum.total(), "task"), sum.words(), a.taskTallies(sum), nil)
+	})
 	a.tasksList(func() int { return 1 }, expandedList)
 }
 
@@ -161,7 +163,7 @@ func (a *App) logOf(t contract.TaskInfo) string {
 // click offers the log, the command and what the card's own menu does.
 func (a *App) taskCell(t contract.TaskInfo) {
 	state, log := taskStateOf(t), a.logOf(t)
-	cell := a.rowCell("task-"+t.ID, t.Command+", "+taskWords[state], ground).Group()
+	cell := a.rowCell("task-"+t.ID, t.Command+", "+taskWords[state], ground).Group().Tooltip(t.Command)
 	if log != "" {
 		cell.OnClick(func() { a.cfg.OpenPath(log) })
 	}

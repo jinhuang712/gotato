@@ -148,7 +148,7 @@ func (a *App) OpenSession(id string) {
 
 // open shows the conversation of a Session and follows it.
 func (a *App) open(id string) {
-	a.contextShown.Set(false)
+	a.collapseInspection()
 	a.settingsShown.Set(false)
 	a.closeWorkspace()
 	a.closeSearch()
