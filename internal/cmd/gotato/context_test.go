@@ -12,6 +12,7 @@ import (
 // --min-tokens skips a stretch too short to compact and says so; --keep-messages 0
 // (the default) keeps the latest Run's Turns; --recap truncate asks for a Recap.
 func TestContextCompactMinTokensAndTheDefaultTail(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var created map[string]any
 	h.mustJSON(h.ok("session", "create", "--json"), &created)
@@ -64,6 +65,7 @@ func TestContextCompactMinTokensAndTheDefaultTail(t *testing.T) {
 // next call would send; the default writes none, and a model that does not
 // follow the five headings leaves the Segment without one.
 func TestContextCompactRecapModelIsAChoice(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	type answer struct {
 		Replaced   bool `json:"replaced"`
@@ -116,6 +118,7 @@ func TestContextCompactRecapModelIsAChoice(t *testing.T) {
 // the compaction that closed the last one merges the oldest and says so in
 // `merge`; the Context then opens with the merged Segment.
 func TestContextCompactMergesTheOldestSegmentsPastTheDefaultBudget(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var created map[string]any
 	h.mustJSON(h.ok("session", "create", "--model", "echo", "--json"), &created)

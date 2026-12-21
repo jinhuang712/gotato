@@ -67,6 +67,7 @@ func outsideRun(t *testing.T, h *harness, id, address string) func() {
 }
 
 func TestMessageForARunInAnotherProcessIsNotWriter(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var created struct {
 		ID string `json:"id"`
@@ -102,6 +103,7 @@ func TestMessageForARunInAnotherProcessIsNotWriter(t *testing.T) {
 }
 
 func TestMessageUsageAndErrors(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var created struct {
 		ID string `json:"id"`
@@ -125,6 +127,7 @@ func TestMessageUsageAndErrors(t *testing.T) {
 }
 
 func TestServeTakesTheAdvertiseAndForwardFlags(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	code, _, errOut := h.run("serve", "--addr", "127.0.0.1:0", "--timeout", "30ms", "--drain-timeout", "1ms", "--advertise", "http://127.0.0.1:0", "--forward", "--jsonl")
 	if code != ExitOK {
@@ -136,6 +139,7 @@ func TestServeTakesTheAdvertiseAndForwardFlags(t *testing.T) {
 // Session, and the next Run, from another process, puts it in after the
 // prompt.
 func TestNoticeWaitsForTheNextRunAndStartsNone(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var created struct {
 		ID string `json:"id"`
@@ -178,6 +182,7 @@ func TestNoticeWaitsForTheNextRunAndStartsNone(t *testing.T) {
 }
 
 func TestNoticeUsageAndErrors(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var created struct {
 		ID string `json:"id"`
@@ -203,6 +208,7 @@ func TestNoticeUsageAndErrors(t *testing.T) {
 // A Run going in another process takes its notice itself: from here the answer
 // is not_writer, with the writer's address.
 func TestNoticeForARunInAnotherProcessIsNotWriter(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var created struct {
 		ID string `json:"id"`

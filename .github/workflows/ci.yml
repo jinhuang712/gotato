@@ -80,18 +80,18 @@ jobs:
               adapters/http/go.mod
               go.sum
             run: go -C adapters/http test -race ./... -run '^TestStreamCutAtEveryEventResumesEqualToAnUncutOne$'
-          - name: adapters-http + bench/refservice
+          - name: adapters-http + bench + gotato-cli
             cache: |
               adapters/http/go.mod
               bench/refservice/go.mod
               go.sum
-            run: go -C adapters/http test -race ./... -skip '^TestStreamCutAtEveryEventResumesEqualToAnUncutOne$' && go -C bench/refservice test -race ./...
+            run: go -C adapters/http test -race ./... -skip '^TestStreamCutAtEveryEventResumesEqualToAnUncutOne$' && go -C bench/refservice test -race ./... && go -C internal/cmd/gotato test -race ./...
           - name: runtime-core
             cache: go.sum
             run: go list ./... | grep -vE '^github\.com/jinhuang712/gotato/(runtime/(host|record|store)|internal/(workload|cmd/gotato-workload))(/|$)' | xargs go test -race
-          - name: runtime-storage + gotato-cli
+          - name: runtime-storage
             cache: go.sum
-            run: go test -race ./runtime/record ./runtime/store/... ./internal/cmd/gotato-workload && go -C internal/cmd/gotato test -race ./...
+            run: go test -race ./runtime/record ./runtime/store/... ./internal/cmd/gotato-workload
           - name: runtime-host
             cache: go.sum
             run: go test -race ./runtime/host/...
@@ -109,7 +109,17 @@ jobs:
             run: go -C harness test -race . -run '^Test[^A-G]'
           - name: harness-cli
             cache: harness/go.sum
-            run: go -C harness test -race ./cli
+            run: |
+              cd harness
+              go test -race -c -o /tmp/cli.test ./cli
+              /tmp/cli.test -test.run '^Test[A-C]' & p1=$!
+              /tmp/cli.test -test.run '^Test[D-M]' & p2=$!
+              /tmp/cli.test -test.run '^Test[N-S]' & p3=$!
+              /tmp/cli.test -test.run '^Test[^A-S]' & p4=$!
+              s=0
+              for p in "$p1" "$p2" "$p3" "$p4"; do wait "$p" || s=1; done
+              rm -f /tmp/cli.test
+              exit "$s"
           - name: harness-pkgs
             cache: harness/go.sum
             run: cd harness && go list ./... | grep -vE '^github\.com/jinhuang712/gotato/harness(/cli)?$' | xargs go test -race -skip '^Test(LostDetail|View)'

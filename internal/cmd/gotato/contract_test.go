@@ -10,6 +10,7 @@ import (
 // The tests below pin the CLI contract details that the review found broken.
 
 func TestUsageErrorsKeepMachineOutput(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	code, out, errOut := h.run("run", "--json")
 	if code != ExitUsage {
@@ -29,6 +30,7 @@ func TestUsageErrorsKeepMachineOutput(t *testing.T) {
 }
 
 func TestSubcommandHelpExitsZero(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	code, out, _ := h.run("run", "--help")
 	if code != ExitOK || !strings.Contains(out, "Usage:") {
@@ -37,6 +39,7 @@ func TestSubcommandHelpExitsZero(t *testing.T) {
 }
 
 func TestServeRejectsInvalidFlags(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	if code, _, _ := h.run("serve", "--queue", "bogus"); code != ExitUsage {
 		t.Fatalf("serve --queue bogus exit = %d", code)
@@ -50,6 +53,7 @@ func TestServeRejectsInvalidFlags(t *testing.T) {
 }
 
 func TestForkNeverOverwritesASession(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var first, second runOutcome
 	h.mustJSON(h.ok("run", "--json", "first"), &first)
@@ -73,6 +77,7 @@ func TestForkNeverOverwritesASession(t *testing.T) {
 }
 
 func TestResumeAcceptsFlagsBeforeTheSessionID(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var first runOutcome
 	h.mustJSON(h.ok("run", "--json", "hello"), &first)
@@ -89,6 +94,7 @@ func TestResumeAcceptsFlagsBeforeTheSessionID(t *testing.T) {
 }
 
 func TestNoSaveLeavesNoSession(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var outcome runOutcome
 	h.mustJSON(h.ok("run", "--no-save", "--json", "hello"), &outcome)
@@ -103,6 +109,7 @@ func TestNoSaveLeavesNoSession(t *testing.T) {
 }
 
 func TestContextInspectOverridesTheSession(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var outcome runOutcome
 	h.mustJSON(h.ok("run", "--json", "hello"), &outcome)
@@ -120,6 +127,7 @@ func TestContextInspectOverridesTheSession(t *testing.T) {
 }
 
 func TestDoctorCheckNamesMatchTheContract(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var report doctorReport
 	h.mustJSON(h.ok("doctor", "--json"), &report)

@@ -17,6 +17,7 @@ import (
 )
 
 func TestDoctorJSON(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	out := h.ok("doctor", "--json")
 	var report doctorReport
@@ -27,6 +28,7 @@ func TestDoctorJSON(t *testing.T) {
 }
 
 func TestRunCreatesSessionAndPersists(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	out := h.ok("run", "--json", "hello")
 	var outcome runOutcome
@@ -61,6 +63,7 @@ func TestRunCreatesSessionAndPersists(t *testing.T) {
 }
 
 func TestDemoToolLoopAndEvents(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var created map[string]any
 	h.mustJSON(h.ok("session", "create", "--json"), &created)
@@ -96,6 +99,7 @@ func TestDemoToolLoopAndEvents(t *testing.T) {
 }
 
 func TestRunEventsJSONLStreamsThenResult(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	out := h.ok("run", "--events", "jsonl", "--model", "demo", "use-tool")
 	lines := strings.Split(strings.TrimSpace(out), "\n")
@@ -154,6 +158,7 @@ func checkInspectedParts(t *testing.T, h *harness, id string) {
 }
 
 func TestContextInspectBuildCompact(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var created map[string]any
 	h.mustJSON(h.ok("session", "create", "--json"), &created)
@@ -242,6 +247,7 @@ func TestContextInspectBuildCompact(t *testing.T) {
 }
 
 func TestAutoCompactViaCLI(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var created map[string]any
 	h.mustJSON(h.ok("session", "create", "--json", "--compact-ceiling", "20000"), &created)
@@ -266,6 +272,7 @@ func TestAutoCompactViaCLI(t *testing.T) {
 }
 
 func TestToolsActivationIsSessionState(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var listing toolListing
 	h.mustJSON(h.ok("tools", "list", "--json"), &listing)
@@ -310,6 +317,7 @@ func TestToolsActivationIsSessionState(t *testing.T) {
 }
 
 func TestToolsListReportsTheEffectCap(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	lookup := models.ToolWithEffect(testkit.NewFakeTool("lookup", "found"), models.ToolEffectRead)
 	push := testkit.NewFakeTool("push", "pushed") // declares no Effect, so it ranks as destructive
@@ -335,6 +343,7 @@ func TestToolsListReportsTheEffectCap(t *testing.T) {
 }
 
 func TestForkIsIndependent(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var first runOutcome
 	h.mustJSON(h.ok("run", "--json", "root"), &first)
@@ -352,6 +361,7 @@ func TestForkIsIndependent(t *testing.T) {
 }
 
 func TestExitCodes(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	cases := []struct {
 		args []string
@@ -393,6 +403,7 @@ func TestExitCodes(t *testing.T) {
 // A new ErrorCode must be given an exit code on purpose: this fails until
 // exitOfCode lists it.
 func TestEveryErrorCodeHasAnExplicitExitCode(t *testing.T) {
+	t.Parallel()
 	all := append(models.ErrorCodes(), host.ErrorCodes()...)
 	for _, code := range all {
 		if _, ok := exitOfCode[code]; !ok {
@@ -407,6 +418,7 @@ func TestEveryErrorCodeHasAnExplicitExitCode(t *testing.T) {
 // The error object of a failed command says what the runtime says: the code,
 // whether the command did not run, and whether running it again may succeed.
 func TestFailureJSONCarriesCodeNotRunAndRetryable(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	for _, tc := range []struct {
 		args []string
@@ -436,6 +448,7 @@ func TestFailureJSONCarriesCodeNotRunAndRetryable(t *testing.T) {
 }
 
 func TestVersionAndEmptyEventsJSON(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	code, out, _ := h.run("version", "--json")
 	if code != ExitOK {
@@ -469,6 +482,7 @@ func TestVersionAndEmptyEventsJSON(t *testing.T) {
 }
 
 func TestRunIncompleteExitCode(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	// A model that blocks until the run deadline cancels it makes the
 	// deadline_exceeded outcome deterministic: a fast model can otherwise
@@ -491,6 +505,7 @@ func TestRunIncompleteExitCode(t *testing.T) {
 }
 
 func TestStdinPrompt(t *testing.T) {
+	t.Parallel()
 	var stdout, stderr bytes.Buffer
 	home := t.TempDir()
 	code := Main([]string{"run", "--json", "-"}, strings.NewReader("from stdin"), &stdout, &stderr, func(key string) string {
@@ -511,6 +526,7 @@ func TestStdinPrompt(t *testing.T) {
 // TestUsageErrorsHonorMachineFlags covers --json appearing after the command
 // token or a bad subcommand flag, where ordinary flag parsing never reaches it.
 func TestUsageErrorsHonorMachineFlags(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	cases := [][]string{
 		{"bogus", "--json"},
@@ -534,6 +550,7 @@ func TestUsageErrorsHonorMachineFlags(t *testing.T) {
 // TestMachineFlagScanIgnoresValues guards against treating a flag value that
 // happens to equal "json"/"jsonl" as the machine-output flag.
 func TestMachineFlagScanIgnoresValues(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	code, out, _ := h.run("run", "--model", "json", "hi")
 	if code != ExitUsage {
@@ -545,6 +562,7 @@ func TestMachineFlagScanIgnoresValues(t *testing.T) {
 }
 
 func TestSessionDelete(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var created map[string]any
 	h.mustJSON(h.ok("session", "create", "--json"), &created)
@@ -563,6 +581,7 @@ func TestSessionDelete(t *testing.T) {
 // Runner it built when it ends, so the store does not keep a row for every
 // command that ever ran.
 func TestCommandsLeaveNoLivenessRow(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var outcome runOutcome
 	h.mustJSON(h.ok("run", "--json", "hello"), &outcome)
@@ -577,6 +596,7 @@ func TestCommandsLeaveNoLivenessRow(t *testing.T) {
 // TestServeHonorsTimeout verifies --timeout bounds the serve lifetime; without
 // it the command would block until a signal.
 func TestServeHonorsTimeout(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	done := make(chan int, 1)
 	go func() {
@@ -597,6 +617,7 @@ func TestServeHonorsTimeout(t *testing.T) {
 // parse: a TTL (a negative one keeps no Session in memory) and the switch that
 // turns the idle compaction off. A bad duration is a usage error.
 func TestServeTakesTheWarmSessionFlags(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	code, _, errOut := h.run("serve", "--addr", "127.0.0.1:0", "--timeout", "30ms", "--drain-timeout", "1ms", "--warm-ttl", "-1s", "--no-idle-compaction", "--jsonl")
 	if code != ExitOK {
@@ -611,6 +632,7 @@ func TestServeTakesTheWarmSessionFlags(t *testing.T) {
 // sequence, so the process boundary (stdout/stderr split, exit code) is
 // exercised too.
 func TestBinaryScenario(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("short mode")
 	}
@@ -659,6 +681,7 @@ func TestBinaryScenario(t *testing.T) {
 // switches the session to it as its first write, a later run without the flag
 // keeps it, and --no-save keeps it to that run only.
 func TestRunInstructionSelectsAnAgentUnlessNoSave(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var created runOutcome
 	h.mustJSON(h.ok("run", "--json", "hello"), &created)
@@ -694,6 +717,7 @@ func TestRunInstructionSelectsAnAgentUnlessNoSave(t *testing.T) {
 // the position of the Entry, and `events` shows tool_result_spilled with its
 // size and no body.
 func TestALargeToolResultIsSpilledAndShownAsAnEventWithoutItsBody(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var created map[string]any
 	h.mustJSON(h.ok("session", "create", "--json"), &created)
@@ -730,6 +754,7 @@ func TestALargeToolResultIsSpilledAndShownAsAnEventWithoutItsBody(t *testing.T) 
 }
 
 func TestContextInspectShowsTheCeiling(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	var created map[string]any
 	h.mustJSON(h.ok("session", "create", "--json"), &created)

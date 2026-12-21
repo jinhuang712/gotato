@@ -40,6 +40,7 @@ func defaultsOf(code models.ErrorCode) *models.RuntimeError {
 // HTTP status and exit code. This fails when a row and the code differ, when a
 // code has no row, or when a row names a code that does not exist.
 func TestRunbookErrorTableMatchesTheCode(t *testing.T) {
+	t.Parallel()
 	data, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "runtime", "RUNBOOK.md"))
 	if err != nil {
 		t.Fatal(err)
