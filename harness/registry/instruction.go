@@ -11,9 +11,8 @@ import (
 // preamble opens every instruction.
 const preamble = "You are Gotato, an agent that works on the person's computer through a small set of tools. You read and change files, run commands, and report back plainly."
 
-// toolsSection names the harness's tools.
-const toolsSection = `<tools>
-- read: read a file, with offset and limit for a large one
+// coreToolsList holds the harness's always-on tools.
+const coreToolsList = `- read: read a file, with offset and limit for a large one
 - write: create a file or replace all of its content
 - edit: replace exact pieces of text in a file
 - bash: run a shell command in the workspace; search with rg, fd or find; pass background=true for a server or a watcher
@@ -22,10 +21,17 @@ const toolsSection = `<tools>
 - update_session: say what the task is and where you are in it
 - load_skill: load the instructions of a skill listed below
 - mcp_search: list live MCP servers or inspect full schemas of MCP tools
-- call_tool: invoke an MCP tool by qualified name (server.tool) with JSON arguments
-- spawn: start a lightweight parallel session (inline wait by default, or background notify, independent detach, delayed after, or recurring every/cron) to read docs, locate code, pull logs, run external CLIs, or work in parallel without bloating this context
-- send: send a message to another session in the same collaboration group (steer, interrupt, or queue; notify_only or must_respond)
-</tools>`
+- call_tool: invoke an MCP tool by qualified name (server.tool) with JSON arguments`
+
+// subagentToolsList holds the harness's multi-agent orchestration tools.
+const subagentToolsList = `- spawn: start a lightweight parallel session (inline wait by default, or background notify, independent detach, delayed after, or recurring every/cron) to read docs, locate code, pull logs, run external CLIs, or work in parallel without bloating this context
+- send: send a message to another session in the same collaboration group (steer, interrupt, or queue; notify_only or must_respond)`
+
+// toolsSection names the harness's tools.
+const toolsSection = "<tools>\n" + coreToolsList + "\n" + subagentToolsList + "\n</tools>"
+
+// toolsSectionWithoutSubagents names the harness's tools when subagents are disabled.
+const toolsSectionWithoutSubagents = "<tools>\n" + coreToolsList + "\n</tools>"
 
 // rulesSection holds the harness's own rules.
 const rulesSection = `<rules>
@@ -67,6 +73,12 @@ func environmentSection() string {
 // Sessions, hot reloads, and compactions.
 func GlobalInstruction() string {
 	return strings.Join([]string{preamble, toolsSection, rulesSection, environmentSection()}, "\n\n")
+}
+
+// GlobalInstructionWithoutSubagents returns the static system instruction with
+// the spawn and send tool descriptions omitted.
+func GlobalInstructionWithoutSubagents() string {
+	return strings.Join([]string{preamble, toolsSectionWithoutSubagents, rulesSection, environmentSection()}, "\n\n")
 }
 
 // render compiles the static global instruction and the per-workspace session

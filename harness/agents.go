@@ -217,9 +217,9 @@ func (h *Harness) ensureProfile(model, effort string) (string, error) {
 
 // registerProfile installs the AgentProfile of name into the Runner's registry.
 func (h *Harness) registerProfile(name, model string, reg registeredProfile) error {
-	var sources []core.ToolSource
+	sources := []core.ToolSource{sessionOrchSource{h: h, tools: []models.Tool{h.spawnTool(), h.sendTool()}}}
 	if h.cfg.MCP != nil {
-		sources = []core.ToolSource{sessionMCPSource{h: h}}
+		sources = append(sources, sessionMCPSource{h: h})
 	}
 	err := h.profiles.RegisterAgentProfileInline(profile.AgentProfile{
 		Name:           name,
@@ -300,7 +300,6 @@ func (h *Harness) toolsFor(facts models.ModelFacts) []models.Tool {
 	if h.cfg.MCP != nil {
 		out = append(out, h.mcpSearchTool(), h.callToolTool())
 	}
-	out = append(out, h.spawnTool(), h.sendTool())
 	return out
 }
 

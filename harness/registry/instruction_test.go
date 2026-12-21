@@ -65,6 +65,24 @@ func TestTheInstructionIsTheSameOnASecondBuild(t *testing.T) {
 	}
 }
 
+func TestGlobalInstructionWithoutSubagentsOmitsSpawnAndSend(t *testing.T) {
+	full := GlobalInstruction()
+	trimmed := GlobalInstructionWithoutSubagents()
+	for _, want := range []string{"- spawn:", "- send:"} {
+		if !strings.Contains(full, want) {
+			t.Fatalf("GlobalInstruction missing %q", want)
+		}
+		if strings.Contains(trimmed, want) {
+			t.Errorf("GlobalInstructionWithoutSubagents still contains %q", want)
+		}
+	}
+	for _, keep := range []string{"- read:", "- bash:", "- call_tool:", "<rules>", "<environment>"} {
+		if !strings.Contains(trimmed, keep) {
+			t.Errorf("GlobalInstructionWithoutSubagents dropped %q", keep)
+		}
+	}
+}
+
 // rendered combines the global instruction and the per-workspace session
 // context, matching the golden layout of a plain folder.
 func rendered(snap *Snapshot) string {

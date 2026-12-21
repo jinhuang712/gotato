@@ -80,7 +80,7 @@ func (o options) preview(out io.Writer) error {
 		"dry_run": true, "directory": workspace, "model": o.model, "effort": o.effort,
 		"prompt_count": len(o.prompts), "attachments": o.attachments, "format": o.format,
 		"session_id": o.session, "continue": o.cont, "temporary": o.temporary, "fork": o.fork,
-		"at": o.at, "before": o.before, "title": o.title,
+		"no_subagents": o.noSubagents, "at": o.at, "before": o.before, "title": o.title,
 		"desktop": o.desktop, "timeout": o.timeout.String(), "output": o.output,
 	})
 }

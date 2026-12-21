@@ -23,11 +23,11 @@ func sessionFor(ctx context.Context, c *client.Client, workspace string, o optio
 		}
 	default:
 		var created contract.SessionInfo
-		created, err = c.NewSession(ctx, contract.NewSession{Workspace: workspace, Model: o.model, Effort: o.effort})
+		created, err = c.NewSession(ctx, contract.NewSession{Workspace: workspace, Model: o.model, Effort: o.effort, NoSubagents: o.noSubagents})
 		return created.ID, 0, err
 	}
 	if o.fork {
-		req := contract.Fork{Before: o.before, At: o.at, Title: o.title}
+		req := contract.Fork{Before: o.before, At: o.at, Title: o.title, NoSubagents: o.noSubagents}
 		if o.session != "" && o.dirSet {
 			req.Workspace = o.dir
 		}

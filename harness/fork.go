@@ -62,6 +62,9 @@ func (h *Harness) forkSession(ctx context.Context, id string, req contract.Fork)
 		return record.Info{}, err
 	}
 	metadata := forkMetadata(f, id, workspace, title)
+	if f.noSubagents || req.NoSubagents {
+		metadata[contract.SessionNoSubagents] = "true"
+	}
 	info, err := h.runner.Fork(ctx, host.ForkRequest{
 		SessionID:   id,
 		Before:      models.MessageID(req.Before),

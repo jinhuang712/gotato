@@ -42,12 +42,13 @@ func TestRunReadsBatchesAndValidatesCombinations(t *testing.T) {
 		{"--resume", "id", "--fork", "--before", ""}, {"--resume", "id", "--fork", "--cd", ""},
 		{"--resume", "id", "--fork", "--title", ""}, {"--cd", "", "hello"},
 		{"--resume", "id", "-C", dir}, {"--resume", "id", "--fork", "--title", "   "},
+		{"--resume", "id", "--no-subagents"}, {"--continue", "--no-subagents"},
 	} {
 		if _, err := parseOptions(args); err == nil {
 			t.Errorf("accepted %q", args)
 		}
 	}
-	got, err := parseOptions([]string{"--resume", "id", "--fork", "--at", "12", "-C", dir, "--title", "Branch A", "go"})
+	got, err := parseOptions([]string{"--resume", "id", "--fork", "--no-subagents", "--at", "12", "-C", dir, "--title", "Branch A", "go"})
 	if err != nil {
 		t.Fatalf("valid fork flags rejected: %v", err)
 	}
@@ -55,11 +56,65 @@ func TestRunReadsBatchesAndValidatesCombinations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.fork || got.at != 12 || !got.dirSet || got.dir != wantDir || got.title != "Branch A" {
+	if !got.fork || !got.noSubagents || got.at != 12 || !got.dirSet || got.dir != wantDir || got.title != "Branch A" {
 		t.Fatalf("parsed fork options = %+v", got)
 	}
 	prompts, err := promptsOf(options{promptsFile: "-"}, strings.NewReader(`["one","two"]`))
 	if err != nil || strings.Join(prompts, ",") != "one,two" {
 		t.Fatalf("got %q (%v)", prompts, err)
+	}
+}
+
+func TestRunNoSubagentsOmitsToolsAndInstructionLines(t *testing.T) {
+	req := new(requests)
+	fakeProvider(t, req.ServeHTTP)
+	dir := t.TempDir()
+
+	if _, _, err := invoke(t.Context(), "", "--temporary", "--no-subagents", "-C", dir, "-m", model, "hello without subagents"); err != nil {
+		t.Fatalf("no-subagents run: %v", err)
+	}
+	if _, _, err := invoke(t.Context(), "", "--temporary", "-C", dir, "-m", model, "hello with subagents"); err != nil {
+		t.Fatalf("default run: %v", err)
+	}
+	bodies := req.seen()
+	if len(bodies) != 2 {
+		t.Fatalf("recorded %d requests, want 2", len(bodies))
+	}
+	checkTools := func(body string) (toolNames []string, system string) {
+		t.Helper()
+		var payload struct {
+			System json.RawMessage `json:"system"`
+			Tools  []struct {
+				Name string `json:"name"`
+			} `json:"tools"`
+		}
+		if err := json.Unmarshal([]byte(body), &payload); err != nil {
+			t.Fatalf("unmarshal request: %v", err)
+		}
+		for _, tool := range payload.Tools {
+			toolNames = append(toolNames, tool.Name)
+		}
+		return toolNames, string(payload.System)
+	}
+	noSubTools, noSubSys := checkTools(bodies[0])
+	if strings.Contains(noSubSys, "- spawn:") || strings.Contains(noSubSys, "- send:") {
+		t.Errorf("no-subagents system instruction still mentions spawn/send: %s", noSubSys)
+	}
+	for _, name := range noSubTools {
+		if name == "spawn" || name == "send" {
+			t.Errorf("no-subagents request offered tool %q: %v", name, noSubTools)
+		}
+	}
+	subTools, subSys := checkTools(bodies[1])
+	if !strings.Contains(subSys, "- spawn:") || !strings.Contains(subSys, "- send:") {
+		t.Errorf("default system instruction missing spawn/send")
+	}
+	var hasSpawn, hasSend bool
+	for _, name := range subTools {
+		hasSpawn = hasSpawn || name == "spawn"
+		hasSend = hasSend || name == "send"
+	}
+	if !hasSpawn || !hasSend {
+		t.Errorf("default request missing spawn/send: %v", subTools)
 	}
 }

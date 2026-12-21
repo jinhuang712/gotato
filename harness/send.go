@@ -40,6 +40,9 @@ func (h *Harness) runSend(ctx context.Context, use models.ToolUse, _ models.Tool
 	if h.isDraining() {
 		return failedToolResult("Cannot send: the daemon is shutting down."), nil
 	}
+	if h.SubagentsDisabled(use.SessionID) {
+		return failedToolResult("Subagents are disabled for this session."), nil
+	}
 	var args contract.SendArgs
 	if err := json.Unmarshal(use.Arguments, &args); err != nil {
 		return failedToolResult("Invalid send arguments: " + err.Error()), nil

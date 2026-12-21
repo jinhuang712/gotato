@@ -140,7 +140,7 @@ func (m manual) index(h *helpText) {
 	if hasFlag(m.Options, "--desktop") {
 		h.row("window", "--desktop follows this session. Requires persistence.")
 	}
-	h.row("new", "--title TEXT for new or forked work. --temporary cannot resume.")
+	h.row("new", "--title TEXT for new/forked work. --temporary, --no-subagents.")
 	h.row("files", "-C DIR sets base. Repeat -f PATH for the first prompt.")
 	h.row("batch", "--prompt-file FILE or --prompts FILE (JSON array). - reads stdin.")
 	h.row("model", "-m PROVIDER/MODEL  --effort LEVEL  --timeout 30s")

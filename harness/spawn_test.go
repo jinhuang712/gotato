@@ -552,3 +552,92 @@ func TestSpawnGuardrailsCascadeDeleteAndPagination(t *testing.T) {
 		t.Fatalf("expected fail-fast slot rejection, got %+v err=%v", res, err)
 	}
 }
+
+func TestNoSubagentsSessionOmitsSpawnAndSendTools(t *testing.T) {
+	var mu sync.Mutex
+	seenTools := map[string][]string{}
+	r, _ := newFuncRig(t, func(_ context.Context, req models.ModelRequest) (testkit.Script, error) {
+		user := testkit.UserText(req)
+		key := ""
+		for _, candidate := range []string{"fork-no-sub", "no-sub", "with-sub"} {
+			if strings.Contains(user, candidate) {
+				key = candidate
+				break
+			}
+		}
+		mu.Lock()
+		if key != "" {
+			seenTools[key] = toolNames(req.Tools)
+		}
+		mu.Unlock()
+		return testkit.Text("ok"), nil
+	}, nil)
+
+	ws := t.TempDir()
+	var disabled contract.SessionInfo
+	if code := r.do(http.MethodPost, contract.RouteSessions, contract.NewSession{Workspace: ws, NoSubagents: true}, &disabled); code != http.StatusCreated {
+		t.Fatalf("create disabled session = %d", code)
+	}
+	if !disabled.NoSubagents {
+		t.Fatalf("SessionInfo.NoSubagents = false, want true: %+v", disabled)
+	}
+	enabled := r.create(ws)
+	if enabled.NoSubagents {
+		t.Fatalf("default SessionInfo.NoSubagents = true, want false: %+v", enabled)
+	}
+	if code := r.do(http.MethodPost, contract.RouteSessions, contract.NewSession{Metadata: map[string]string{contract.SessionNoSubagents: "true"}}, nil); code != http.StatusBadRequest {
+		t.Fatalf("create with reserved no_subagents key = %d, want 400", code)
+	}
+
+	if status, _ := r.prompt(disabled.ID, contract.Prompt{Text: "no-sub"}); status != http.StatusAccepted {
+		t.Fatalf("prompt disabled = %d", status)
+	}
+	if status, _ := r.prompt(enabled.ID, contract.Prompt{Text: "with-sub"}); status != http.StatusAccepted {
+		t.Fatalf("prompt enabled = %d", status)
+	}
+	eventually(t, "both runs done", func() bool {
+		return r.runsEnded(disabled.ID, core.RunStatusCompleted) == 1 && r.runsEnded(enabled.ID, core.RunStatusCompleted) == 1
+	})
+
+	var forked contract.SessionInfo
+	if code := r.do(http.MethodPost, path(contract.RouteFork, enabled.ID), contract.Fork{NoSubagents: true}, &forked); code != http.StatusCreated {
+		t.Fatalf("fork with no_subagents = %d", code)
+	}
+	if !forked.NoSubagents {
+		t.Fatalf("forked.NoSubagents = false, want true")
+	}
+	if status, _ := r.prompt(forked.ID, contract.Prompt{Text: "fork-no-sub"}); status != http.StatusAccepted {
+		t.Fatalf("prompt forked = %d", status)
+	}
+	eventually(t, "fork run done", func() bool { return r.runsEnded(forked.ID, core.RunStatusCompleted) == 2 })
+
+	mu.Lock()
+	defer mu.Unlock()
+	for _, key := range []string{"no-sub", "fork-no-sub"} {
+		tools, ok := seenTools[key]
+		if !ok {
+			t.Fatalf("did not observe model request for %s", key)
+		}
+		if slices.Contains(tools, contract.ToolSpawn) || slices.Contains(tools, contract.ToolSend) {
+			t.Errorf("%s offered subagent tools: %v", key, tools)
+		}
+	}
+	if !slices.Contains(seenTools["with-sub"], contract.ToolSpawn) || !slices.Contains(seenTools["with-sub"], contract.ToolSend) {
+		t.Errorf("with-sub missing subagent tools: %v", seenTools["with-sub"])
+	}
+
+	res, err := r.h.runSpawn(t.Context(), models.ToolUse{
+		SessionID: models.SessionID(disabled.ID),
+		Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "nope"}),
+	}, nil)
+	if err != nil || res.Status != models.ToolResultStatusFailed {
+		t.Fatalf("disabled runSpawn = (%+v, %v), want failed", res, err)
+	}
+	res, err = r.h.runSend(t.Context(), models.ToolUse{
+		SessionID: models.SessionID(disabled.ID),
+		Arguments: sendCallJSON(t, contract.SendArgs{To: enabled.ID, Message: "nope"}),
+	}, nil)
+	if err != nil || res.Status != models.ToolResultStatusFailed {
+		t.Fatalf("disabled runSend = (%+v, %v), want failed", res, err)
+	}
+}

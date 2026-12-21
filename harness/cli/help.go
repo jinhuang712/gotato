@@ -154,7 +154,7 @@ func (m *manual) prompt(cmd Command) {
 	m.Rules = map[string]any{
 		"exclusive":           exclusive,
 		"requires_any":        map[string][]string{"--fork": {"--continue", "--resume"}, "--at": {"--fork"}, "--before": {"--fork"}},
-		"new_or_fork_only":    []string{"--title"},
+		"new_or_fork_only":    []string{"--title", "--no-subagents"},
 		"resume_cd_needs":     "--fork",
 		"flags_before_prompt": true,
 	}

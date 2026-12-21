@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 
 	"github.com/jinhuang712/gotato/harness"
@@ -104,7 +105,7 @@ func New(cfg Config) (*Local, error) {
 		DataDir: cfg.DataDir, GlobalDir: cfg.GlobalDir, Version: cfg.Version, Socket: cfg.Socket, Instance: cfg.Instance, Peers: cfg.Peers,
 		Models:   account,
 		NewModel: cfg.NewModel,
-		Tools:    tools, ContextBuilder: reg.ContextBuilder(),
+		Tools:    tools, ContextBuilder: l.contextBuilder(reg.ContextBuilder()),
 		ModelTools: l.modelTools,
 		Pin:        pinWith(reg),
 		Versions:   versionsWith(reg),
@@ -170,6 +171,21 @@ func (l *Local) removeTemp() error {
 		return nil
 	}
 	return os.RemoveAll(l.temp)
+}
+
+// contextBuilder omits subagent tool descriptions from the static system
+// instruction for Sessions created with subagents disabled.
+func (l *Local) contextBuilder(base core.ContextBuilder) core.ContextBuilder {
+	return core.ContextBuilderFunc(func(ctx context.Context, snapshot core.ContextSnapshot) (core.ModelContext, error) {
+		built, err := base.Build(ctx, snapshot)
+		if err != nil {
+			return built, err
+		}
+		if l.Harness != nil && l.SubagentsDisabled(snapshot.SessionID) && built.SystemInstructions == registry.GlobalInstruction() {
+			built.SystemInstructions = registry.GlobalInstructionWithoutSubagents()
+		}
+		return built, nil
+	})
 }
 
 // modelTools gives every model the view tool: held to the largest image a

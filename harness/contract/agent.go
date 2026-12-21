@@ -46,6 +46,8 @@ const (
 	SessionNotified = "notified"
 	// SessionHumanStopped marks a Session whose Run was explicitly stopped by a Client abort.
 	SessionHumanStopped = "human_stopped"
+	// SessionNoSubagents disables spawn and send tools and removes them from the system instruction.
+	SessionNoSubagents = "no_subagents"
 )
 
 // Spawn modes.

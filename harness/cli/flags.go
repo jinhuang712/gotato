@@ -23,6 +23,7 @@ type options struct {
 	format, output                     string
 	json, cont, temporary              bool
 	fork, dryRun, desktop, literal     bool
+	noSubagents                        bool
 	dirSet, atSet, beforeSet, titleSet bool
 	session, title, dir, before        string
 	at                                 uint64
@@ -51,6 +52,7 @@ func (o *options) flags() *flag.FlagSet {
 	f.StringVar(&o.before, "before", "", "Fork before user message MSG (needs --fork)")
 	f.StringVar(&o.title, "title", "", "Name the new session or fork")
 	f.BoolVar(&o.temporary, "temporary", false, "Keep the session in this process only")
+	f.BoolVar(&o.noSubagents, "no-subagents", false, "Disable subagent tools (spawn and send) for a new or forked session")
 	f.DurationVar(&o.timeout, "timeout", 0, "Stop this invocation after a duration such as 30s or 5m")
 	f.StringVar(&o.format, "format", "text", "Output text, json (one result) or jsonl (event stream)")
 	f.BoolVar(&o.json, "json", false, "Stream one JSON object per event, equivalent to --format jsonl")
@@ -149,6 +151,8 @@ func (o options) check() error {
 		return fmt.Errorf("%w: --fork needs --continue or --resume", ErrUsage)
 	case o.session != "" && o.dirSet && !o.fork:
 		return fmt.Errorf("%w: a named session already has a workspace, omit --cd or add --fork", ErrUsage)
+	case o.noSubagents && !o.fork && (o.cont || o.session != ""):
+		return fmt.Errorf("%w: --no-subagents applies only to a new or forked session", ErrUsage)
 	}
 	if err := o.checkCutPoint(); err != nil {
 		return err

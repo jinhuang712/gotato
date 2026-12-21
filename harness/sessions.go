@@ -71,6 +71,7 @@ type facts struct {
 	spawnCall    string
 	notified     bool
 	humanStopped bool
+	noSubagents  bool
 	// createdAt, epoch, and runs identify the Record generation to avoid
 	// merging cached facts or launching prompts across a deleted and recreated
 	// Session with the same ID.
@@ -127,6 +128,7 @@ func buildFacts(metadata map[string]string, runs int, createdAt time.Time, hasEn
 		spawnCall:    metadata[contract.SessionSpawnCall],
 		notified:     metadata[contract.SessionNotified] == "true",
 		humanStopped: metadata[contract.SessionHumanStopped] == "true",
+		noSubagents:  metadata[contract.SessionNoSubagents] == "true",
 		meta:         callerMetadata(metadata),
 	}
 }
@@ -137,7 +139,8 @@ func isHarnessKey(key string) bool {
 	case contract.SessionTitle, contract.SessionTitleBy, contract.SessionWorkspace, contract.SessionParent,
 		contract.SessionVersions, contract.SessionForked, contract.SessionFiles, contract.SessionMCPTools,
 		contract.SessionCollabGroup, contract.SessionSpawnMode, contract.SessionSpawnDepth,
-		contract.SessionSpawnCall, contract.SessionNotified, contract.SessionHumanStopped:
+		contract.SessionSpawnCall, contract.SessionNotified, contract.SessionHumanStopped,
+		contract.SessionNoSubagents:
 		return true
 	}
 	return false
@@ -233,6 +236,7 @@ func (h *Harness) infoOf(info record.Info, f facts) contract.SessionInfo {
 		Parent:      f.parent,
 		SpawnMode:   f.spawnMode,
 		CollabGroup: f.collabGroup,
+		NoSubagents: f.noSubagents,
 		Model:       h.shownModel(f.model),
 		Effort:      f.effort,
 		CreatedAt:   info.CreatedAt,
@@ -453,6 +457,9 @@ func createMetadata(request contract.NewSession, workspace string) (map[string]s
 	}
 	if request.Parent != "" {
 		metadata[contract.SessionParent] = request.Parent
+	}
+	if request.NoSubagents {
+		metadata[contract.SessionNoSubagents] = "true"
 	}
 	return metadata, nil
 }

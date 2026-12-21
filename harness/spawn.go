@@ -20,6 +20,31 @@ const spawnDescription = "Start a lightweight parallel Session (a goroutine over
 	"Use mode='notify' for background work that reports back when done, mode='detach' for an independent top-level Session with no callback, " +
 	"context='fork' to inherit this Session's history and prompt cache, and after/every/cron for delayed or recurring schedules."
 
+// SubagentsDisabled reports whether subagent tools (spawn and send) are
+// disabled for a Session. A Session it cannot read reports false.
+func (h *Harness) SubagentsDisabled(session models.SessionID) bool {
+	if session == "" {
+		return false
+	}
+	f, err := h.facts(context.Background(), string(session))
+	return err == nil && f.noSubagents
+}
+
+// sessionOrchSource offers spawn and send to Sessions that have not disabled subagents.
+type sessionOrchSource struct {
+	h     *Harness
+	tools []models.Tool
+}
+
+var _ core.ToolSource = sessionOrchSource{}
+
+func (s sessionOrchSource) Tools(ctx context.Context) ([]models.Tool, error) {
+	if s.h.SubagentsDisabled(host.SessionIDFromContext(ctx)) {
+		return nil, nil
+	}
+	return s.tools, nil
+}
+
 // spawnTool builds the Harness's spawn tool.
 func (h *Harness) spawnTool() models.Tool {
 	schema, err := models.NewFuncTool(contract.ToolSpawn, spawnDescription,
@@ -36,6 +61,9 @@ func (h *Harness) spawnTool() models.Tool {
 func (h *Harness) runSpawn(ctx context.Context, use models.ToolUse, progress models.ToolProgressFunc) (models.ToolResult, error) {
 	if h.isDraining() {
 		return failedToolResult("Cannot spawn: the daemon is shutting down."), nil
+	}
+	if h.SubagentsDisabled(use.SessionID) {
+		return failedToolResult("Subagents are disabled for this session."), nil
 	}
 	var args contract.SpawnArgs
 	if err := json.Unmarshal(use.Arguments, &args); err != nil {
