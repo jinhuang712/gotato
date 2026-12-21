@@ -47,7 +47,7 @@ The immediate focus is **missing Desktop interactions**. Find highlights matches
 | [Models](docs/models/specs/model.md) | All four wire APIs, Gemini streaming and tool replay, and Responses phases passed on OpenCode Go; `models/v0.1.0` shipped on `6c6413f7`. | Ready for `v0.4.0`; direct Google and Anthropic credentials remain unqualified separately. |
 | [Eval](docs/harness/specs/eval.md) | Group the cross-screen checks for Run control, recovery and configuration with the daily scenarios. | Compare memory and idle CPU under the same conditions and play the 23 scenarios on the candidate. |
 
-**Release order.** The five libraries published an initial tested set on `6c6413f7` (Runtime `v0.3.9`; `models`, `adapters/http`, `adapters/mcp`, and `harness` `v0.1.0`). Small iterations bump the patch version (`Z`) on all five libraries together on one tested commit while Runtime iterates toward `v0.4.0`. Desktop `v0.1.0` can run acceptance in parallel and publishes after the library checks and Mac acceptance are complete. Delegated work, remote Sessions and other operating systems follow separately. The [release guide](CONTRIBUTING.md#contributing-cut-a-release) covers tagging and installation checks. The pmo dashboard shows the current evidence and open decisions.
+**Release order.** The five libraries published an initial tested set on `6c6413f7` (Runtime `v0.3.9`; `models`, `adapters/http`, `adapters/mcp`, and `harness` `v0.1.0`), with the next patch release (`v0.3.10` / `v0.1.1`) prepared on top for cloud-session ports, pluggable execution, `Runner.Settle`, and multi-agent orchestration. Small iterations bump the patch version (`Z`) on all five libraries together on one tested commit while Runtime iterates toward `v0.4.0`. Desktop `v0.1.0` can run acceptance in parallel and publishes after the library checks and Mac acceptance are complete. Delegated work, remote Sessions and other operating systems follow separately. The [release guide](CONTRIBUTING.md#contributing-cut-a-release) covers tagging and installation checks. The pmo dashboard shows the current evidence and open decisions.
 
 <a id="readme-what-we-commit-to"></a>
 ## What we commit to
@@ -69,10 +69,10 @@ A native window over the harness, for anyone who hands everyday work to an agent
 
 What turns a Session into one a person works in: its tools, its rules and skills, the person's providers and keys.
 
-- **The same in the cloud and at a desk.** It is a Go module with no window in it. One HTTP contract serves the desktop window and headless command on a local Daemon today, designed to host remote clients on a server next.
-- **A client owns no execution.** Everything an Agent needs runs inside the harness: tools, rules, skills, the sandbox, MCP connections, and (planned) multi-agent orchestration. A client shows a Session and sends input.
-- **Shared services.** Locally, decoupled logical services run in-process inside one Daemon: all Sessions share one sandbox, immutable configuration snapshots, and one pooled connection per MCP server (with shared multi-agent orchestration planned on top of flat Sessions).
-- **Where tools run can be replaced.** Tools run on this machine today behind clean boundaries so a cloud execution environment can sit under the same harness.
+- **The same in the cloud and at a desk.** It is a Go module with no window in it. One HTTP contract serves the desktop window and headless command on a local Daemon, and exposes environment-agnostic ports (injected stores, multi-instance HTTP forwarding, attachment/search/MCP/registry adapters) for server deployments.
+- **A client owns no execution.** Everything an Agent needs runs inside the harness: tools, rules, skills, the sandbox, MCP connections, and multi-agent orchestration (`spawn`, `send`, and schedules). A client shows a Session and sends input.
+- **Shared services.** Decoupled logical services run in-process inside one Daemon: all Sessions share one sandbox, immutable configuration snapshots, one pooled connection per MCP server, and flat-Session orchestration.
+- **Where tools run can be replaced.** `harness/sandbox` runs locally by default and accepts a pluggable `Executor` (with optional `BackgroundExecutor` and `OutputSpiller`) or `DisableShell` for zero-shell pods, while `harness/web` supports pluggable `Spill` or diskless mode.
 - **The runtime through its public API alone.** The harness holds no shortcut into the runtime, and it knows no model provider: what a provider is belongs to the model layer, and a person's keys and choices belong to the harness.
 
 <a id="readme-the-agent-runtime"></a>
