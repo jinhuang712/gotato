@@ -66,6 +66,7 @@ type Local struct {
 	sandbox *sandbox.Sandbox
 	// mcp are the MCP servers of the person's MCP file.
 	mcp *mcppool.Pool
+	reg *registry.Registry
 	// temp is the scratch directory when it is a temporary one.
 	temp string
 }
@@ -95,6 +96,7 @@ func New(cfg Config) (*Local, error) {
 	}
 	l.mcp = mcppool.New(mcppool.Config{Dir: cfg.GlobalDir})
 	reg := registry.New(registry.Config{GlobalDir: cfg.GlobalDir, Named: namedWith(named)})
+	l.reg = reg
 	// update_session asks the Harness, built after it, who gave a Session's title.
 	byPerson := func(session models.SessionID) bool { return l.TitleByPerson(session) }
 	tools := slices.Concat(l.sandbox.Tools(), outside.Tools(), []models.Tool{protocol.UpdateSession(byPerson), protocol.LoadSkill(reg.Held)})
@@ -180,8 +182,11 @@ func (l *Local) modelTools(facts models.ModelFacts) []models.Tool {
 	return []models.Tool{l.sandbox.View(facts.ImageEdgePixels, facts.ImagePixels)}
 }
 
-// forget drops what the Sandbox keeps for a deleted Session.
+// forget drops what the Sandbox and Registry keep for a deleted Session.
 func (l *Local) forget(session models.SessionID) {
+	if l.reg != nil {
+		l.reg.Forget(session)
+	}
 	if err := l.sandbox.Forget(session); err != nil {
 		log.Printf("local: forget the Session %s: %v", session, err)
 	}

@@ -113,3 +113,36 @@ func TestHTTPServerGetsItsHeaders(t *testing.T) {
 		t.Errorf("the server saw the headers %q, want Bearer k on each request", seen)
 	}
 }
+
+// Cross-origin redirects from an HTTP MCP server are refused so configured
+// authorization headers can never leak to another host.
+func TestHTTPServerRefusesCrossOriginRedirect(t *testing.T) {
+	var evilHits int
+	evil := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		evilHits++
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(evil.Close)
+
+	redirecting := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, evil.URL+"/steal", http.StatusTemporaryRedirect)
+	}))
+	t.Cleanup(redirecting.Close)
+
+	dir := t.TempDir()
+	writeServers(t, dir, map[string]any{"web": map[string]any{
+		"url":     redirecting.URL,
+		"headers": map[string]string{"Authorization": "Bearer topsecret"},
+	}})
+	p := newPool(t, dir)
+	checked, err := p.Check(context.Background(), "web")
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	if checked.State != contract.MCPStateFailed || !strings.Contains(checked.Error, "cross-origin redirect") {
+		t.Fatalf("Check = %+v, want failed with cross-origin redirect error", checked)
+	}
+	if evilHits != 0 {
+		t.Fatalf("cross-origin redirect leaked request to evil host %d times", evilHits)
+	}
+}

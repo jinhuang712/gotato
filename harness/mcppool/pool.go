@@ -166,10 +166,12 @@ func (p *Pool) Current() ([]models.ToolSet, uint64) {
 }
 
 func (p *Pool) sync() ([]models.ToolSet, uint64, error) {
+	p.writing.Lock()
 	file := p.load()
 	p.mu.Lock()
 	sets, version, closing := p.reconcileLocked(file)
 	p.mu.Unlock()
+	p.writing.Unlock()
 	closeAll(closing)
 	return sets, version, file.err
 }
@@ -179,11 +181,13 @@ func (p *Pool) sync() ([]models.ToolSet, uint64, error) {
 // Run until release, which may be called more than once. Release it once the
 // Run settles.
 func (p *Pool) Pin() (sets []models.ToolSet, version uint64, release func()) {
+	p.writing.Lock()
 	file := p.load()
 	p.mu.Lock()
 	sets, version, closing := p.reconcileLocked(file)
 	l := p.hold()
 	p.mu.Unlock()
+	p.writing.Unlock()
 	closeAll(closing)
 	return sets, version, func() { l.once.Do(func() { p.release(l) }) }
 }

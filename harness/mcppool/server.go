@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"slices"
@@ -334,7 +335,12 @@ func (p *Pool) newToolSet(def contract.MCPServer, description string) (*mcp.Tool
 	var transport mcp.Transport
 	switch kindOf(def) {
 	case contract.MCPKindHTTP:
-		transport = mcp.StreamableHTTP(def.URL, mcp.WithHTTPClient(&http.Client{Transport: headers{values: def.Headers}}))
+		baseURL, _ := url.Parse(def.URL)
+		client := &http.Client{
+			Transport:     headers{values: def.Headers},
+			CheckRedirect: sameOriginRedirect(baseURL),
+		}
+		transport = mcp.StreamableHTTP(def.URL, mcp.WithHTTPClient(client))
 	default:
 		env := make([]string, 0, len(def.Env))
 		for _, name := range slices.Sorted(maps.Keys(def.Env)) {
@@ -365,4 +371,29 @@ func (h headers) RoundTrip(r *http.Request) (*http.Response, error) {
 		r.Header.Set(name, value)
 	}
 	return http.DefaultTransport.RoundTrip(r)
+}
+
+const maxMCPRedirects = 10
+
+var defaultSchemePort = map[string]string{"http": "80", "https": "443"}
+
+func sameOriginRedirect(base *url.URL) func(*http.Request, []*http.Request) error {
+	baseOrigin := originKey(base)
+	return func(req *http.Request, via []*http.Request) error {
+		if len(via) >= maxMCPRedirects {
+			return errors.New("mcp: stopped after 10 redirects")
+		}
+		if baseOrigin == "" || originKey(req.URL) != baseOrigin {
+			return fmt.Errorf("mcp: refused cross-origin redirect to %s", req.URL.Host)
+		}
+		return nil
+	}
+}
+
+func originKey(u *url.URL) string {
+	if u == nil {
+		return ""
+	}
+	scheme := strings.ToLower(u.Scheme)
+	return scheme + "://" + strings.ToLower(u.Hostname()) + ":" + cmp.Or(u.Port(), defaultSchemePort[scheme])
 }

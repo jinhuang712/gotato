@@ -39,6 +39,13 @@ type Config struct {
 	BaseInstruction string
 }
 
+const (
+	// maxCachedWorkspaces bounds idle workspace Snapshots retained in memory.
+	maxCachedWorkspaces = 1024
+	// maxLastSnapshots bounds unpinned per-Session last Snapshots retained in memory.
+	maxLastSnapshots = 4096
+)
+
 // Registry hands out the Snapshot of each workspace and remembers which
 // Snapshot each Session's Run holds.
 type Registry struct {
@@ -84,6 +91,7 @@ func (r *Registry) Pin(session models.SessionID, workspace string) (snap *Snapsh
 	old := r.pins[session]
 	r.pins[session] = p
 	r.last[session] = snap
+	r.pruneLastLocked(session)
 	r.mu.Unlock()
 	if old != nil {
 		r.unpin(session, old)
@@ -113,6 +121,29 @@ func (r *Registry) Pinned(session models.SessionID) *Snapshot {
 		return p.snap
 	}
 	return nil
+}
+
+// Forget drops the last-held Snapshot cached for a deleted Session without
+// disturbing an active Run pin.
+func (r *Registry) Forget(session models.SessionID) {
+	r.mu.Lock()
+	delete(r.last, session)
+	r.mu.Unlock()
+}
+
+func (r *Registry) pruneLastLocked(keep models.SessionID) {
+	if len(r.last) <= maxLastSnapshots {
+		return
+	}
+	for id := range r.last {
+		if len(r.last) <= maxLastSnapshots {
+			return
+		}
+		if id == keep || r.pins[id] != nil {
+			continue
+		}
+		delete(r.last, id)
+	}
 }
 
 // Held is the snapshot a Session's Run holds or, with no pin, the one its
@@ -155,6 +186,7 @@ func (r *Registry) Current(workspace string) (*Snapshot, error) {
 	}
 	snap := build(abs, r.baseInstruction(), sc)
 	entry.current.Store(snap)
+	r.recordWorkspace(abs, entry)
 	return snap, nil
 }
 
@@ -174,6 +206,34 @@ func (r *Registry) entry(workspace string) *workspaceEntry {
 		r.workspaces[workspace] = entry
 	}
 	return entry
+}
+
+func (r *Registry) recordWorkspace(workspace string, entry *workspaceEntry) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.workspaces[workspace] = entry
+	if len(r.workspaces) <= maxCachedWorkspaces {
+		return
+	}
+	for ws, candidate := range r.workspaces {
+		if len(r.workspaces) <= maxCachedWorkspaces {
+			return
+		}
+		if ws == workspace {
+			continue
+		}
+		if cur := candidate.current.Load(); cur != nil && cur.Readers() == 0 {
+			delete(r.workspaces, ws)
+		}
+	}
+}
+
+func (r *Registry) dropEmptyWorkspace(workspace string, entry *workspaceEntry) {
+	r.mu.Lock()
+	if r.workspaces[workspace] == entry && entry.current.Load() == nil {
+		delete(r.workspaces, workspace)
+	}
+	r.mu.Unlock()
 }
 
 // ContextBuilder puts the static global instruction in front of every request

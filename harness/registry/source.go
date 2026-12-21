@@ -52,15 +52,18 @@ func (r *Registry) currentFromSource(workspace string) (*Snapshot, error) {
 	defer entry.build.Unlock()
 	data, err := r.cfg.Source.Load(workspace)
 	if err != nil {
+		r.dropEmptyWorkspace(workspace, entry)
 		return nil, fmt.Errorf("registry: load workspace %q: %w", workspace, err)
 	}
 	base := r.baseInstruction()
 	stamp := sourceStamp(workspace, base, data)
 	if cur := entry.current.Load(); cur != nil && cur.stamp == stamp {
+		r.recordWorkspace(workspace, entry)
 		return cur, nil
 	}
 	snap := buildFromData(workspace, base, stamp, data)
 	entry.current.Store(snap)
+	r.recordWorkspace(workspace, entry)
 	return snap, nil
 }
 

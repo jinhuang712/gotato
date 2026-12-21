@@ -165,3 +165,24 @@ func TestAToolToggleOnlyAffectsNewRuns(t *testing.T) {
 		t.Errorf("the server started %d times, want once", got)
 	}
 }
+
+// Null top-level JSON or null server entries fail cleanly with ErrInvalid
+// instead of panicking on nil map writes.
+func TestNullJSONFilesFailWithErrInvalid(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, contract.MCPFile)
+	if err := os.WriteFile(path, []byte("null\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p := newPool(t, dir)
+	if _, err := p.Put(contract.MCPServer{Name: "a", Command: "echo"}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("Put on null file = %v, want ErrInvalid", err)
+	}
+
+	if err := os.WriteFile(path, []byte(`{"mcpServers":{"a":null}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Change("a", contract.ChangeMCPServer{Tools: map[string]bool{"x": false}}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("Change on null server entry = %v, want ErrInvalid", err)
+	}
+}

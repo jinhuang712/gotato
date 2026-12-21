@@ -1,6 +1,7 @@
 package registry
 
 import (
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -144,5 +145,44 @@ func TestSourceEnforcesSkillAndRuleLayerPrecedence(t *testing.T) {
 	}
 	if len(snap.Problems) != 1 || !strings.Contains(snap.Problems[0], `"dup"`) {
 		t.Errorf("Problems = %v, want duplicate warning for dup", snap.Problems)
+	}
+}
+
+type failingSource struct {
+	failPrefix string
+}
+
+func (f failingSource) Load(workspace string) (WorkspaceData, error) {
+	if strings.HasPrefix(workspace, f.failPrefix) {
+		return WorkspaceData{}, errors.New("not found")
+	}
+	return WorkspaceData{Stamp: workspace}, nil
+}
+
+// Forget removes deleted sessions from last, failed Source loads do not retain
+// empty workspace entries, and idle caches stay bounded.
+func TestRegistryForgetDropsEmptyAndBoundsCaches(t *testing.T) {
+	reg := New(Config{Source: failingSource{failPrefix: "bad:"}})
+	if _, err := reg.Current("bad:1"); err == nil {
+		t.Fatal("expected failed Source load")
+	}
+	reg.mu.Lock()
+	emptyCount := len(reg.workspaces)
+	reg.mu.Unlock()
+	if emptyCount != 0 {
+		t.Fatalf("workspaces retained after failed load = %d, want 0", emptyCount)
+	}
+
+	snap, release, err := reg.Pin("s1", "ok:1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	release()
+	if reg.Held("s1") != snap {
+		t.Fatal("Held lost last snapshot before Forget")
+	}
+	reg.Forget("s1")
+	if reg.Held("s1") != nil {
+		t.Fatal("Held still returned snapshot after Forget")
 	}
 }

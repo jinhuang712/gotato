@@ -105,7 +105,7 @@ func (p *Pool) Change(name string, c contract.ChangeMCPServer) (contract.MCPServ
 // other key stays as it was.
 func withChange(name string, raw json.RawMessage, c contract.ChangeMCPServer) (json.RawMessage, error) {
 	var keys map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &keys); err != nil {
+	if err := json.Unmarshal(raw, &keys); err != nil || keys == nil {
 		return nil, fail(ErrInvalid, "the server %q of %s is not an object; fix it first", name, contract.MCPFile)
 	}
 	switch {
@@ -224,7 +224,10 @@ func (p *Pool) readForEdit() (doc, entries map[string]json.RawMessage, err error
 		return doc, entries, nil
 	}
 	// [DATA-LOSS] a file that does not parse is never written over, so the person's text is kept.
-	if err := json.Unmarshal(raw, &doc); err != nil {
+	if err := json.Unmarshal(raw, &doc); err != nil || doc == nil {
+		if err == nil {
+			err = errors.New("root value is null")
+		}
 		return nil, nil, fail(ErrInvalid, "%s does not parse; fix it first: %v", p.path, err)
 	}
 	if servers, ok := doc[keyServers]; ok {
