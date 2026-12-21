@@ -376,3 +376,50 @@ func TestSettleRefusals(t *testing.T) {
 		t.Fatalf("refused Settle calls performed %d appends, want 0", appends)
 	}
 }
+
+// If a Session is deleted and recreated remotely with the same ID and a
+// shorter crashed log, Settle must not trust a stale warm copy whose Writer
+// head is ahead of the replacement log.
+func TestSettleDetectsCrashedReplacementSessionDespiteWarmCopy(t *testing.T) {
+	ctx := context.Background()
+	st := memStore()
+	runner := newRunnerOn(t, st, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})
+
+	const id = "reused"
+	if _, err := runner.CreateSession(ctx, host.CreateSessionRequest{ID: id, Agent: "echo"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, msg := range []string{"turn one", "turn two", "turn three"} {
+		if _, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: msg}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if runner.WarmSessions() == 0 {
+		t.Fatal("expected warm copy before remote replacement")
+	}
+
+	// Simulate another Instance deleting the Session and recreating it with a
+	// shorter log whose first Run crashed.
+	if err := st.Records.Delete(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	head := core.NewHeader(id, "run-replacement", 1)
+	seedCrashed(t, st, crashedSeed{
+		id:       id,
+		instance: "dead-pod",
+		agent:    "echo",
+		events:   []core.Event{core.RunStarted{Header: head}},
+	})
+
+	settled, err := runner.Settle(ctx, id)
+	if err != nil || !settled {
+		t.Fatalf("Settle(reused) = (%v, %v), want (true, nil)", settled, err)
+	}
+	doc, err := runner.Record(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Runs) != 1 || doc.Runs[0].RunID != "run-replacement" || doc.Runs[0].Status != core.RunStatusFailed {
+		t.Fatalf("replacement Runs after Settle = %+v, want failed run-replacement", doc.Runs)
+	}
+}

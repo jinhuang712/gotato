@@ -54,11 +54,11 @@ func (r *Runner) Settle(ctx context.Context, sessionID string) (bool, error) {
 }
 
 // needsSettle checks read-only whether sessionID has an open Run that this
-// Instance may settle, without writing to Records or Liveness.
+// Instance may settle, without writing to Records or Liveness. It reads the
+// store directly rather than trusting warm Writer.Stale, because Stale ignores
+// Record epochs and could miss a deleted-and-recreated crashed Session with a
+// shorter log.
 func (r *Runner) needsSettle(ctx context.Context, sessionID string) (bool, error) {
-	if r.warmCurrent(ctx, sessionID) {
-		return false, nil
-	}
 	rec, err := store.Open(ctx, r.store.Records, sessionID)
 	if err != nil {
 		return false, storeFailureOf(ctx, err)
@@ -70,17 +70,6 @@ func (r *Runner) needsSettle(ctx context.Context, sessionID string) (bool, error
 		return false, err
 	}
 	return true, nil
-}
-
-// warmCurrent reports whether this Runner holds an up-to-date warm copy of
-// sessionID, which guarantees no other Instance left an open Run since.
-func (r *Runner) warmCurrent(ctx context.Context, sessionID string) bool {
-	entry := r.warm.Get(sessionID)
-	if entry == nil {
-		return false
-	}
-	stale, err := entry.Value.writer.Stale(ctx)
-	return err == nil && !stale
 }
 
 // checkLiveRemoteHolder returns not_writer when rec is held by another live
