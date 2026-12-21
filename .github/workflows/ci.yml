@@ -21,22 +21,20 @@ jobs:
       matrix:
         include:
           - name: core
-            modules: models . adapters/http adapters/mcp
             cache: |
               models/go.mod
               go.sum
               adapters/http/go.mod
               adapters/mcp/go.sum
-          - name: harness
-            modules: harness bench/refservice internal/cmd/gotato eval
-            cache: |
-              harness/go.sum
               bench/refservice/go.mod
               internal/cmd/gotato/go.sum
               eval/go.mod
-          - name: desktop
-            modules: apps/desktop
-            cache: apps/desktop/go.sum
+            run: scripts/check.sh --lint-only models . adapters/http adapters/mcp bench/refservice internal/cmd/gotato eval && go test ./internal/workload -run '^TestALongSessionStaysWithinItsWindow$'
+          - name: app
+            cache: |
+              harness/go.sum
+              apps/desktop/go.sum
+            run: scripts/check.sh --lint-only harness apps/desktop && go -C harness test ./sandbox -run '^Test(LostDetail|View)'
     steps:
       - uses: actions/checkout@v6.1.0
 
@@ -60,7 +58,7 @@ jobs:
             golangci-lint-${{ runner.os }}-${{ matrix.name }}-
 
       - name: check
-        run: scripts/check.sh --lint-only ${{ matrix.modules }}
+        run: ${{ matrix.run }}
 
   test:
     name: test / ${{ matrix.name }}
@@ -76,19 +74,22 @@ jobs:
             run: go -C models test -race ./... && go -C internal/cmd/gotato test -race ./...
           - name: runtime-core
             cache: go.sum
-            run: go list ./... | grep -vE '^github\.com/jinhuang712/gotato/(runtime/host|internal/workload)(/|$)' | xargs go test -race
+            run: go list ./... | grep -vE '^github\.com/jinhuang712/gotato/(runtime/(host|record|store)|internal/(workload|cmd/gotato-workload))(/|$)' | xargs go test -race
+          - name: runtime-storage
+            cache: go.sum
+            run: go test -race ./runtime/record ./runtime/store/... ./internal/cmd/gotato-workload
           - name: runtime-workload-a
             cache: go.sum
-            run: go test -race ./internal/workload -run '^TestWireRequestOnlyGrowsAtItsEndAcrossCompactions$' && go test ./internal/workload -run '^TestALongSessionStaysWithinItsWindow$'
+            run: go test -race ./internal/workload -run '^TestWireRequestOnlyGrowsAtItsEndAcrossCompactions$'
           - name: runtime-workload-b
             cache: go.sum
             run: go test -race ./internal/workload -skip '^Test(WireRequestOnlyGrowsAtItsEndAcrossCompactions|ALongSessionStaysWithinItsWindow)$'
           - name: runtime-host-a
             cache: go.sum
-            run: go test -race ./runtime/host -run '^Test[A-M]' && go list ./runtime/host/... | grep -v '^github\.com/jinhuang712/gotato/runtime/host$' | xargs go test -race
+            run: go test -race ./runtime/host -run '^Test[A-M]'
           - name: runtime-host-b
             cache: go.sum
-            run: go test -race ./runtime/host -run '^Test[^A-M]'
+            run: go test -race ./runtime/host -run '^Test[^A-M]' && go list ./runtime/host/... | grep -v '^github\.com/jinhuang712/gotato/runtime/host$' | xargs go test -race
           - name: adapters-http-cut
             cache: |
               adapters/http/go.mod
@@ -105,22 +106,25 @@ jobs:
             run: go -C adapters/mcp test -race ./...
           - name: harness-core-a
             cache: harness/go.sum
-            run: go -C harness test -race . -run '^TestA'
+            run: go -C harness test -race . -run '^TestA([A-R]|$)'
           - name: harness-core-b
             cache: harness/go.sum
-            run: go -C harness test -race . -run '^Test[B-M]'
+            run: go -C harness test -race . -run '^Test(A[^A-R]|[B-E])'
           - name: harness-core-c
             cache: harness/go.sum
-            run: go -C harness test -race . -run '^Test[^A-M]'
-          - name: harness-sandbox
+            run: go -C harness test -race . -run '^Test[F-O]'
+          - name: harness-core-d
             cache: harness/go.sum
-            run: go -C harness test -race ./sandbox -skip '^Test(LostDetail|View)' && go -C harness test ./sandbox -run '^Test(LostDetail|View)'
+            run: go -C harness test -race . -run '^Test[^A-O]'
           - name: harness-local
             cache: harness/go.sum
             run: go -C harness test -race ./local
+          - name: harness-cli
+            cache: harness/go.sum
+            run: go -C harness test -race ./cli
           - name: harness-pkgs
             cache: harness/go.sum
-            run: cd harness && go list ./... | grep -vE '^github\.com/jinhuang712/gotato/harness(/(sandbox|local))?$' | xargs go test -race
+            run: cd harness && go list ./... | grep -vE '^github\.com/jinhuang712/gotato/harness(/(local|cli))?$' | xargs go test -race -skip '^Test(LostDetail|View)'
           - name: eval
             cache: |
               eval/go.mod
