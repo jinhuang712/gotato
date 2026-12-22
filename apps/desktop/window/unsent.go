@@ -53,13 +53,13 @@ func (a *App) unsentText() string {
 	case len(here) == 0:
 		return ""
 	case len(here) > 1 && here[0].session == "" && a.selected.Get() != "":
-		return plural(len(here), "message") + " of new conversations were not sent"
+		return plural(len(here), "message") + " of new conversations were not sent."
 	case len(here) > 1:
-		return plural(len(here), "message") + " were not sent"
+		return plural(len(here), "message") + " were not sent."
 	case here[0].session == "" && a.selected.Get() != "":
-		return "The first message of a new conversation was not sent"
+		return "The first message of a new conversation was not sent."
 	}
-	return orDefault(here[0].why, failedToSend)
+	return orDefault(here[0].why, sentence(failedToSend))
 }
 
 // givenBack builds the line for the messages that were refused while the

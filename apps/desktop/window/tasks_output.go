@@ -1,8 +1,6 @@
 package window
 
 import (
-	"fmt"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -88,11 +86,11 @@ func keepOutput(list *ui.ListElement[outputRow, int], place *outputPlace, log *u
 	return at
 }
 
-// noOutput says over the lines of an output that there are none yet.
+// noOutput says over the lines of an output that there are none.
 func (v *tasksView) noOutput(key logKey) {
 	log := v.log(key)
 	ui.Show(func() bool { now := log.Get(); return now.read && len(now.rows) == 0 }, func() {
-		v.a.label("No output yet").Style(s.Position(s.Absolute), s.Top(outputPad), s.Left(outputInset), s.LineHeight(float32(outputPitch)/sizeCaption))
+		v.a.labelOf(func() string { return v.noneYet(key.id) }).Style(s.Position(s.Absolute), s.Top(outputPad), s.Left(outputInset), s.LineHeight(float32(outputPitch)/sizeCaption))
 	})
 }
 
@@ -128,8 +126,8 @@ func (v *tasksView) fullLog(id string) {
 	})
 }
 
-// facts builds the line under the name of a task: its state, its time, its PID
-// and its command.
+// facts builds the line under the name of a task: its state, its time and
+// its command.
 func (v *tasksView) facts(t contract.TaskInfo) {
 	a, state := v.a, taskStateOf(t)
 	ink := a.taskInks()[state]
@@ -142,10 +140,7 @@ func (v *tasksView) facts(t contract.TaskInfo) {
 			fact(func() string { return titled(taskWords[state]) }).Style(s.TextColor(ink))
 		})
 		fact(a.taskTime(t))
-		if t.PID > 0 {
-			fact(func() string { return fmt.Sprint("PID ", t.PID) })
-		}
-		fact(func() string { return t.Command }).Tooltip(t.Command).Style(s.MinWidth(0), s.Shrink(1), s.NoShrink(false))
+		fact(func() string { return t.Command }).Tooltip(t.Command).Style(s.Font("monospace"), s.FontSize(sizeCode), s.MinWidth(0), s.Shrink(1), s.NoShrink(false))
 	})
 }
 

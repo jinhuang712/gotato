@@ -33,7 +33,9 @@ func (r *cardRig) lit(row string) bool {
 		return [3]uint8{c.R, c.G, c.B}
 	}
 	ground := at(box.Y + 4)
-	return ground[2] > ground[0]
+	lit := lightColors.fill2.Over(lightColors.canvas)
+	ink := [3]uint8{lit.R, lit.G, lit.B}
+	return ground == ink
 }
 
 // inPane reports whether what is labeled stands whole under what stays in view.
@@ -182,9 +184,9 @@ func TestCostClickReveals(t *testing.T) {
 	const height = 760
 	r := costRig(t, costRecord, costTestWidth, height)
 	r.tt.ClickAt(r.costPoint("Per request chart", 3, 24))
-	r.saysAll("Reply #3 · 09:14:00 · "+pricedModel, "Read · /dev/gotato/window/conversation.go", "Per request $0.030")
+	r.saysAll("Reply #3 · 09:14:00 · "+pricedName, "Read · /dev/gotato/window/conversation.go", "Per request $0.030")
 	const row = "Request 3: Read · window/conversation.go"
-	if !r.inPane(row, height) || !r.inPane("Reply #3 · 09:14:00 · "+pricedModel, height) || !r.lit(row) {
+	if !r.inPane(row, height) || !r.inPane("Reply #3 · 09:14:00 · "+pricedName, height) || !r.lit(row) {
 		t.Errorf("the row stands at %v", r.mustFind(row))
 	}
 	if chart := r.mustFind("Per request chart"); chart.Y < contextHeaderHeight {
@@ -193,17 +195,17 @@ func TestCostClickReveals(t *testing.T) {
 	r.tt.MoveTo(r.costPoint("Per request chart", 20, 24))
 	r.saysAll("Per request $0.030")
 	r.click(row)
-	r.saysNone("Reply #3 · 09:14:00 · " + pricedModel)
+	r.saysNone("Reply #3 · 09:14:00 · " + pricedName)
 }
 
 // One request is unfolded at a time.
 func TestCostUnfoldsOne(t *testing.T) {
 	r := recordCostRig(t)
 	r.click("Request 24: Check that Escape keeps my draft")
-	r.saysAll("Reply #24 · 09:35:00 · "+pricedModel, "59,550 tokens")
+	r.saysAll("Reply #24 · 09:35:00 · "+pricedName, "59,550 tokens")
 	r.click("Request 23: go test ./window -run TestRestoreDraft")
-	r.saysAll("Reply #23 · 09:34:00 · " + pricedModel)
-	r.saysNone("Reply #24 · 09:35:00 · " + pricedModel)
+	r.saysAll("Reply #23 · 09:34:00 · " + pricedName)
+	r.saysNone("Reply #24 · 09:35:00 · " + pricedName)
 }
 
 // Peak leads to the request with the highest amount, whatever the length of the
@@ -212,7 +214,7 @@ func TestCostPeak(t *testing.T) {
 	r := recordCostRig(t)
 	for range 2 {
 		r.click("Peak request")
-		r.saysAll("Reply #10 · 09:21:00 · "+pricedModel, "Per request $0.139")
+		r.saysAll("Reply #10 · 09:21:00 · "+pricedName, "Per request $0.139")
 		if !r.inPane(peakRow, costTestHeight) {
 			t.Errorf("the peak stands at %v", r.mustFind(peakRow))
 		}
@@ -242,7 +244,7 @@ func TestCostSort(t *testing.T) {
 	}
 	r.click(peakRow)
 	r.click("Highest cost")
-	r.saysAll("Newest first", "Reply #10 · 09:21:00 · "+pricedModel)
+	r.saysAll("Newest first", "Reply #10 · 09:21:00 · "+pricedName)
 	if !r.inPane(peakRow, costTestHeight) {
 		t.Errorf("after the turn the request stands at %v", r.mustFind(peakRow))
 	}
@@ -265,7 +267,7 @@ func TestCostCompactions(t *testing.T) {
 	r.tt.MoveTo(r.costPoint("Per request chart", 19, 26))
 	r.saysAll("Per request $0.042")
 	r.click("Request 19: Compaction (failed)")
-	r.saysAll("Compaction · 09:28:40 · " + pricedModel)
+	r.saysAll("Compaction · 09:28:40 · " + pricedName)
 }
 
 // The arrows step the cursor from the last request, and Enter unfolds the one it
@@ -275,14 +277,14 @@ func TestCostKeys(t *testing.T) {
 	r.key(0, ui.KeyLeft)
 	r.saysAll("Cumulative · 09:34:00")
 	r.key(0, ui.KeyEnter)
-	r.saysAll("Reply #23 · 09:34:00 · " + pricedModel)
+	r.saysAll("Reply #23 · 09:34:00 · " + pricedName)
 	r.key(0, ui.KeyLeft)
 	r.saysAll("Cumulative · 09:33:00")
-	r.saysNone("Reply #23 · 09:34:00 · " + pricedModel)
+	r.saysNone("Reply #23 · 09:34:00 · " + pricedName)
 	r.key(0, ui.KeyRight)
 	r.key(0, ui.KeyEnter)
 	r.key(0, ui.KeyEnter)
-	r.saysNone("Reply #23 · 09:34:00 · " + pricedModel)
+	r.saysNone("Reply #23 · 09:34:00 · " + pricedName)
 }
 
 // Escape closes the notes, then lets the request go, and only then collapses the
@@ -291,7 +293,7 @@ func TestCostEscapeOrder(t *testing.T) {
 	r := recordCostRig(t)
 	r.click("How it’s measured")
 	r.click("Peak request")
-	detail := "Reply #10 · 09:21:00 · " + pricedModel
+	detail := "Reply #10 · 09:21:00 · " + pricedName
 	for _, step := range []struct {
 		gone string
 		open bool
@@ -312,7 +314,7 @@ func TestCostViewWithoutRates(t *testing.T) {
 	r := costRigOf(t, a, costTestWidth, costTestHeight)
 	r.saysAll("Price not known", "Tokens over time 929,819", "Total tokens", "773,300", "Peak · Run all desktop checks", "70,100", notKnown)
 	r.click("Peak request")
-	r.saysAll("Reply #20 · 09:31:00 · " + pricedModel + " · price not known")
+	r.saysAll("Reply #20 · 09:31:00 · " + pricedName + " · price not known")
 	r.click("Newest first")
 	r.saysAll("Most tokens")
 	for _, text := range r.tt.Texts() {
@@ -350,7 +352,7 @@ func TestCostOfOneRequest(t *testing.T) {
 	r := costRig(t, costRecord[:1], costTestWidth, costTestHeight)
 	r.saysAll("Cost over time $0.048", "Nothing saved yet", draftPrompt)
 	r.tt.ClickAt(r.costPoint("Per request chart", 1, 1))
-	r.saysAll("Reply #1 · 09:12:00 · "+pricedModel, "Per request $0.048")
+	r.saysAll("Reply #1 · 09:12:00 · "+pricedName, "Per request $0.048")
 }
 
 // A reply that ends while the view is open joins it, and leaves the unfolded
@@ -370,7 +372,7 @@ func TestCostFollowsReplies(t *testing.T) {
 		cv.live.Notify()
 		settle(r.tt)
 	}
-	r.saysAll("24", "Per request $0.139", "Reply #10 · 09:21:00 · "+pricedModel, money(a.usage.cost.Peek().Total))
+	r.saysAll("24", "Per request $0.139", "Reply #10 · 09:21:00 · "+pricedName, money(a.usage.cost.Peek().Total))
 	if _, on := r.tt.Find("Request 24: Check that Escape keeps my draft"); !on {
 		t.Error("the new reply has no row")
 	}

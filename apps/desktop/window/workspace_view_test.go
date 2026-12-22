@@ -79,7 +79,7 @@ func TestAnEmptyWorkspaceSaysWhatToDo(t *testing.T) {
 		}
 	}
 	texts := r.tt.Texts()
-	name, problem := slices.Index(texts, "Boat"), slices.Index(texts, "workspace.json: invalid character")
+	name, problem := slices.Index(texts, "Boat"), slices.Index(texts, "workspace.json: invalid character.")
 	if name < 0 || problem != name+2 || texts[name+1] != "Close" {
 		t.Errorf("the view shows %q, want the problem right after the name and its close button", texts)
 	}
@@ -179,7 +179,7 @@ func TestARefusedNameIsSaidBesideTheName(t *testing.T) {
 		t.Errorf("the prefix shows: %q", r.tt.Texts())
 	}
 	name, _ := r.tt.Find("Taxes")
-	why, _ := r.tt.Find("A Workspace of that name exists")
+	why, _ := r.tt.Find("A Workspace of that name exists.")
 	if why.Y < name.Y+name.H || why.Y > name.Y+name.H+40 {
 		t.Errorf("the reason is at %v, want it under the name at %v", why, name)
 	}

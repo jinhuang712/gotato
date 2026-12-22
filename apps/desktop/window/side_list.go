@@ -34,6 +34,9 @@ func (a *App) conversations() {
 	a.order.tick = tick
 	a.order.glide = func(m ui.Animation) { list.MoveAnimation(m) }
 	a.takeUnder(list.Element)
+	place := ui.NewScrollState()
+	list.TrackScroll(place)
+	fadeMore(list.Element, place, edgeFade)
 	a.fit.drawn = list.ContentHeight
 	a.followFit(list.Element, items, tick)
 	list.Style(style.Grow(1), style.MinHeight(0), style.Padding(0, sidePad), style.Gap(sideRowGap)).

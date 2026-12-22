@@ -458,7 +458,7 @@ const failedToSend = "The message was not sent"
 func notSent(err error) string {
 	for end, words := range refusedWhys {
 		if strings.HasSuffix(err.Error(), end) {
-			return failedToSend + ": " + words
+			return sentence(failedToSend + ": " + words)
 		}
 	}
 	return problemOf(failedToSend, err)

@@ -25,7 +25,7 @@ const (
 )
 
 // usageHeads are the heads of the usage table's columns, cost last.
-var usageHeads = []string{"Request", "Input", "Cache read", "Cache write", "Output", "First token", "Speed", "Cost"}
+var usageHeads = []string{"Request", "Input", "Cache hit", "Cache write", "Output", "First token", "tok/s", "Cost"}
 
 // The compact table keeps all the measures visible at the width of a
 // narrow conversation. Header tooltips retain the full names.
@@ -37,7 +37,7 @@ type usageLayout struct {
 
 var (
 	regularUsage = usageLayout{usageRequestWidth, gapTight, sizeUI, [7]float32{46, 72, 74, 46, 70, 50, 54}, usageHeads}
-	compactUsage = usageLayout{72, 4, sizeCaption, [7]float32{37, 37, 37, 37, 47, 48, 51}, []string{"Request", "Input", "Read", "Write", "Out", "First", "Speed", "Cost"}}
+	compactUsage = usageLayout{72, 4, sizeCaption, [7]float32{37, 37, 37, 37, 47, 48, 51}, []string{"Request", "Input", "Hit", "Write", "Out", "First", "tok/s", "Cost"}}
 )
 
 // weightRegular is the weight of a row that does not stand out.
@@ -171,7 +171,7 @@ func usageSpeed(rate float64) string {
 	if rate <= 0 {
 		return ""
 	}
-	return speedNumber(speedReading{Latest: rate}) + " t/s"
+	return speedNumber(speedReading{Latest: rate})
 }
 
 // costCells are the cost cell of each request and of the totals, and

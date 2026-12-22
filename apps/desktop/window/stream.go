@@ -389,7 +389,7 @@ func (a *App) runEnd(it *timeline.Item) {
 		text += "\n" + it.Error
 	}
 	ui.Row().Style(s.Gap(gapLoose), s.Align(s.Start), s.Padding(gapLoose, bubblePadX), s.Radius(radiusBlock), s.TextColor(a.look.bad), s.Background(a.look.badSoft)).Children(func() {
-		ui.Icon(iconAlert).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Start), s.Margin(noticeIconTop, 0, 0, 0))
+		ui.Icon(iconAlert).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Start))
 		ui.Text(text).Selectable().Style(s.FontSize(sizeUI), s.Grow(1), s.MinWidth(0))
 	})
 }

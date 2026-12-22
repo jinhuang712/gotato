@@ -18,6 +18,9 @@ import (
 // pricedModel is the model the priced sample answers as.
 const pricedModel = "claude-sonnet-5-5"
 
+// pricedName is how the window names pricedModel.
+const pricedName = "Sonnet 5.5"
+
 // sonnetRates are the rates the priced samples state for pricedModel.
 var sonnetRates = contract.Rates{Input: 3, CacheRead: 0.3, CacheWrite: 3.75, Output: 15}
 

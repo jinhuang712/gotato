@@ -252,7 +252,7 @@ func TestTheFullLog(t *testing.T) {
 	}
 	p.clicks("Full log")
 	p.waits("row 000100")
-	for _, want := range []string{"PID 14901", "npm run dev", "1m 28s", "Running", "Following", "Copy command", "Stop", "Output"} {
+	for _, want := range []string{"npm run dev", "1m 28s", "Running", "Following", "Copy command", "Stop", "Output"} {
 		if !p.shows(want) {
 			t.Errorf("the full log does not show %q: %q", want, p.tt.Texts())
 		}

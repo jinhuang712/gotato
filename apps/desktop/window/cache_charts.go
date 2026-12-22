@@ -33,7 +33,7 @@ const (
 
 // kindInk is the color of a kind of input in the stack.
 func (a *App) kindInk(kind int) s.Color {
-	return [3]s.Color{a.look.running, a.look.parts[5], a.look.parts[1]}[kind]
+	return a.look.parts[cacheInks[kind]]
 }
 
 // missInk is the color of the rings on the misses.

@@ -95,7 +95,7 @@ func TestExpandedProgressStates(t *testing.T) {
 		{"running", "dddippp", draftStatus, "In progress", draftSteps[3], false},
 		{"blocked", "ddddbpp", blockedWhy, "Blocked", draftSteps[4], false},
 		{"pending", "ppppppp", "", "Pending", "", false},
-		{"stopped", "dddippp", draftStatus, "Last reported", draftSteps[3], true},
+		{"stopped", "dddippp", draftStatus, "Stopped", draftSteps[3], true},
 		{"done", "ddddddd", finishStatus, "Completed", "All steps complete", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -109,8 +109,8 @@ func TestExpandedProgressStates(t *testing.T) {
 					t.Errorf("no %q in %q", want, k.tt.Texts())
 				}
 			}
-			if k.shows("Run stopped") != tc.stopped {
-				t.Errorf("stopped notice: %q", k.tt.Texts())
+			if k.shows("Stopped") != tc.stopped {
+				t.Errorf("stopped: %q", k.tt.Texts())
 			}
 			for _, label := range draftSteps[:len(tc.marks)] {
 				if n := k.standing(label); n != 1 {
@@ -220,7 +220,7 @@ func TestExpandedProgressDone(t *testing.T) {
 	k.inOrder(append([]string{"All steps complete", finishStatus}, draftSteps...)...)
 	// A plan that is done when its Run is stopped stays done.
 	k.stops()
-	if k.shows("Run stopped") || !k.shows("All steps complete") {
+	if k.shows("Stopped") || !k.shows("All steps complete") {
 		t.Errorf("done and stopped: %q", k.tt.Texts())
 	}
 }
@@ -230,9 +230,9 @@ func TestExpandedProgressDone(t *testing.T) {
 func TestExpandedProgressStopped(t *testing.T) {
 	k := planView(t, draftSteps, "dddippp", draftStatus)
 	k.stops()
-	k.inOrder("Run stopped", "Last reported", draftSteps[3], draftStatus, "Up next", draftSteps[4], "Completed steps", draftSteps[0])
+	k.inOrder("Stopped", draftSteps[3], draftStatus, "Up next", draftSteps[4], "Completed steps", draftSteps[0])
 	k.asks("Go on")
-	if k.shows("Run stopped") || !k.shows("In progress") {
+	if k.shows("Stopped") || !k.shows("In progress") {
 		t.Errorf("the next Run: %q", k.tt.Texts())
 	}
 }

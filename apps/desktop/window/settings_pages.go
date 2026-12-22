@@ -85,7 +85,7 @@ func (a *App) aboutRow(key, name string, value func(), actions ...rowAction) {
 	ui.Row().Key(key).Group().Style(style.MinHeight(settingRowHeight), style.Gap(gapLoose*2), style.Align(style.Center)).Children(func() {
 		ui.Text(name).Style(style.FontSize(sizeUI), style.Width(settingRowName), style.NoShrink(true), style.SingleLine(true))
 		ui.Row().Style(style.Grow(1), style.MinWidth(0)).Children(value)
-		a.rowActions(key, a.look.muted, actions)
+		a.rowActions(key, a.look.text2, actions)
 	})
 }
 

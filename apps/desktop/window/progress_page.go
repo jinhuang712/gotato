@@ -159,7 +159,7 @@ func (a *App) planLook(state planState) (*ui.SVG, s.Color, string) {
 	case planBlocked:
 		return iconAlert, a.look.warn, "Blocked"
 	case planStopped:
-		return iconNow, a.look.text2, "Last reported"
+		return iconStop, a.look.text2, "Stopped"
 	case planDone:
 		return iconDone, a.look.ok, "Completed"
 	default:
@@ -168,14 +168,8 @@ func (a *App) planLook(state planState) (*ui.SVG, s.Color, string) {
 }
 
 // planHead builds the first line: how the plan stands, and how many of its
-// steps are done. A stopped Run is said over it.
+// steps are done.
 func (a *App) planHead(report *ui.Memo[plan]) {
-	ui.Show(func() bool { return report.Get().state == planStopped }, func() {
-		ui.Row().Style(s.Gap(gapLoose), s.Margin(0, 0, contextGap/2, 0)).Children(func() {
-			a.mark(iconStop, a.look.muted, contextMarkSize)
-			a.label("Run stopped").Style(s.TextColor(a.look.text2))
-		})
-	})
 	ui.Row().Style(s.Gap(gapLoose)).Children(func() {
 		ui.DynamicOn(func() planState { return report.Get().state }, func(state planState) {
 			mark, ink, word := a.planLook(state)
@@ -228,8 +222,11 @@ func (a *App) planBar(report *ui.Memo[plan]) {
 	bar.Children(func() {
 		ui.DynamicOn(func() planSegments {
 			ink := a.look.running
-			if report.Get().state == planDone {
+			switch report.Get().state {
+			case planDone:
 				ink = a.look.ok
+			case planStopped:
+				ink = a.look.muted
 			}
 			return segmentsOf(a.semantic().Steps, ink, size.Get().Width)
 		}, a.segments)

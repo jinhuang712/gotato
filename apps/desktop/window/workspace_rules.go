@@ -157,7 +157,7 @@ func (a *App) rulesSaved(d *rulesDraft, text string, w contract.WorkspaceInfo, e
 	case client.IsCode(err, codeConflict):
 		d.conflict.Set(true)
 	default:
-		d.failed.Set("The rules were not saved: " + reasonOf(err))
+		d.failed.Set(sentence("The rules were not saved: " + reasonOf(err)))
 	}
 }
 
@@ -181,7 +181,7 @@ func (a *App) answerConflict(d *rulesDraft, answer rulesAnswer) {
 		list, err := a.cfg.Backend.Workspaces(a.ctx)
 		a.cfg.Post(func() {
 			if err != nil {
-				d.failed.Set("The rules could not be read: " + reasonOf(err))
+				d.failed.Set(sentence("The rules could not be read: " + reasonOf(err)))
 				return
 			}
 			a.settleConflict(d, list, answer)

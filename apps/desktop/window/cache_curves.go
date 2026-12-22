@@ -24,7 +24,7 @@ const (
 
 // cacheInks are the colors of the three kinds of input, as the index of
 // look.parts: read from the cache, written to it, and not cached.
-var cacheInks = [3]int{2, 1, 4}
+var cacheInks = [3]int{2, 5, 1}
 
 // of is the share of the input a Turn sent that is of the given kind.
 func (c cacheShares) of(kind int) float64 {

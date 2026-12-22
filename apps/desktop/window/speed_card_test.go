@@ -101,8 +101,8 @@ func TestARateIsWrittenTheSameWayAtEverySize(t *testing.T) {
 		if got := knownSpeed(c.rate); !c.live && got != c.unit {
 			t.Errorf("knownSpeed(%v) = %q, want %q", c.rate, got, c.unit)
 		}
-		if got := usageSpeed(c.rate); !c.live && got != c.number+" t/s" {
-			t.Errorf("usageSpeed(%v) = %q, want %q", c.rate, got, c.number+" t/s")
+		if got := usageSpeed(c.rate); !c.live && got != c.number {
+			t.Errorf("usageSpeed(%v) = %q, want %q", c.rate, got, c.number)
 		}
 	}
 }

@@ -156,7 +156,7 @@ func (a *App) fileMenu(cell ui.Element, f timeline.FileChange) {
 		if !a.showsContext() {
 			m.Item("View diff", ui.KeyD).Icon(iconToolEdit).OnClick(func() { a.openInspection(inspectionTarget{card: cardFiles, item: f.Path}) })
 		}
-		m.Item("Copy path", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(f.Path) })
+		m.Item("Copy path", ui.KeyC).OnClick(func() { c.WriteClipboard(f.Path) })
 		if a.cfg.Reveal != nil && !f.Deleted {
 			m.Item("Reveal in Finder", ui.KeyF).Icon(iconFolder).OnClick(func() { a.cfg.Reveal(f.Path) })
 		}

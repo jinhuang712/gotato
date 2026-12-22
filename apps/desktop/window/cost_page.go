@@ -88,15 +88,15 @@ func staysAt(layout ui.Reader[trendLayout], top func() float32) s.Attr {
 func (v *costView) unpriced() {
 	a := v.a
 	a.block().Key("unpriced").Style(s.NoShrink(true), s.Padding(gapLoose+2, trendNotePad), s.Margin(0, 0, contextPad-gapTight, 0)).Children(func() {
-		ui.Text(func() string { return unpricedText(v.series.Get().unpriced) }).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2))
+		ui.Text(func() string { return a.unpricedText(v.series.Get().unpriced) }).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2))
 	})
 }
 
-func unpricedText(models []string) string {
+func (a *App) unpricedText(models []string) string {
 	if len(models) == 0 {
 		return ""
 	}
-	name := orDefault(models[0], "a model that was not named")
+	name := orDefault(a.modelName(models[0]), "a model that was not named")
 	if more := len(models) - 1; more > 0 {
 		name = fmt.Sprintf("%s and %s", name, plural(more, "other model"))
 	}

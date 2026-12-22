@@ -35,14 +35,14 @@ func TestSnapshotSpeed(t *testing.T) {
 			r.click("By time")
 			r.tt.MoveTo(r.gapPoint(11))
 		}},
-		{"window", speedSnapWidth, click("Time window: Full session")},
+		{"window", speedSnapWidth, click("Time window: All replies")},
 		{"range", speedSnapWidth, func(r *cardRig) {
-			r.click("Time window: Full session")
+			r.click("Time window: All replies")
 			r.tt.Drag(r.track(0.3), r.track(0.6))
 		}},
 		{"gaps", speedSnapWidth, click("Compaction gaps")},
 		{"empty", speedSnapWidth, func(r *cardRig) {
-			r.click("Time window: Full session")
+			r.click("Time window: All replies")
 			r.tt.Drag(r.track(0.83), r.track(0.89))
 		}},
 		{"notes", speedSnapWidth, click("How it’s measured")},
@@ -51,7 +51,7 @@ func TestSnapshotSpeed(t *testing.T) {
 			r.click("By time")
 			r.tt.MoveTo(r.gapPoint(11))
 		}},
-		{"narrow-window", speedSnapNarrow, click("Time window: Full session")},
+		{"narrow-window", speedSnapNarrow, click("Time window: All replies")},
 	} {
 		a, _ := usageAppWith(t, speedEvents(speedRecord))
 		view := func() {

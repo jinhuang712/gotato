@@ -25,7 +25,7 @@ const (
 // rulesAsk is the way from the Rules page to the Agent, and rulesDraftText what
 // it writes in a new conversation's composer.
 const (
-	rulesAsk       = "Add or change a rule with agent"
+	rulesAsk       = "Add or change a rule with the agent"
 	rulesDraftText = "Help me add, change or remove a rule with gotato rules. Ask me first what it should say and where it should hold: in every project, or in one folder."
 )
 

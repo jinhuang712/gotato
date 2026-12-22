@@ -53,8 +53,8 @@ func refusedContext(t *testing.T) (*rig, *conversation) {
 func TestContextViewShowsARefusedCompaction(t *testing.T) {
 	r, _ := refusedContext(t)
 	head, _ := r.tt.Find("Compact now")
-	why, found := r.tt.Find("The conversation could not be compacted: " + compactRefusal)
-	limit, _ := r.tt.Find("Soft limit")
+	why, found := r.tt.Find("The conversation could not be compacted: " + compactRefusal + ".")
+	limit, _ := r.tt.Find("Hard limit")
 	if !found || why.Y < head.Y+head.H || why.Y+why.H > limit.Y {
 		t.Errorf("the refusal stands at %v, the button at %v, the limit at %v", why, head, limit)
 	}

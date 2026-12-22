@@ -354,8 +354,8 @@ func TestSnapshotFirstStart(t *testing.T) {
 // and any other follows "The sign-in failed".
 func TestAFailedSignInSaysSignInOnce(t *testing.T) {
 	for in, want := range map[string]string{
-		withReason(signInFailed, declined):        "The ChatGPT sign-in was declined",
-		withReason(signInFailed, "access_denied"): "The sign-in failed: access_denied",
+		withReason(signInFailed, declined):        "The ChatGPT sign-in was declined.",
+		withReason(signInFailed, "access_denied"): "The sign-in failed: access_denied.",
 		"Your browser could not be opened.":       "Your browser could not be opened.",
 		signInFailed:                              signInFailed,
 	} {

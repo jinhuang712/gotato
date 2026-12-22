@@ -60,7 +60,7 @@ func TestSpeedWindowLabels(t *testing.T) {
 		window speedWindow
 		want   string
 	}{
-		{speedWindow{}, "Full session"}, {speedWindow{minutes: 5}, "Last 5 min"},
+		{speedWindow{}, "All replies"}, {speedWindow{minutes: 5}, "Last 5 min"},
 		{speedWindow{customWindow, timeRange{lo, hi}}, "07:06:16 – 07:09:16"},
 		{speedWindow{customWindow, timeRange{lo, hi.Add(24 * time.Hour)}}, "Dec 14, 07:06 – Dec 15, 07:09"},
 	} {

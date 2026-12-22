@@ -18,11 +18,12 @@ const (
 	blockFoot = 10
 	// queueRow is the height of one queued message.
 	queueRow = 26
-	// noticeIconTop lowers a 14pt icon to align with the first line of text
-	// in a multi-line tip, banner, or failure block, and noticePillIcon is the
-	// size of the icon inside centered pills and compaction dividers.
-	noticeIconTop  = 2
+	// noticePillIcon is the size of the icon inside centered pills and
+	// compaction dividers.
 	noticePillIcon = 12
+	// noticePadY is the room over and under a line of text over the composer,
+	// which makes it as high as one with a button.
+	noticePadY = 13
 )
 
 // dockBlocks builds what sits over the composer: a banner when something is
@@ -61,13 +62,13 @@ func (a *App) banner() {
 // lineBlock builds a bannerLine as a block with its icon, while it has a text.
 func (a *App) lineBlock(line *ui.Memo[bannerLine]) {
 	ui.Show(func() bool { return line.Get().text != "" }, func() {
-		ui.Row().Style(s.Gap(gapLoose), s.Align(s.Start), s.Padding(gapLoose, blockPad), s.Radius(radiusControl), s.TextColor(a.look.text2), s.Background(a.look.fill),
+		ui.Row().Style(s.Gap(gapLoose), s.Align(s.Start), s.Padding(noticePadY, blockPad), s.Radius(radiusBlock), s.TextColor(a.look.text2), s.Background(a.look.fill),
 			s.When(func() bool { return line.Get().bad }, s.TextColor(a.look.bad), s.Background(a.look.badSoft))).
 			Children(func() {
 				ui.Show(func() bool { return line.Get().bad }, func() {
-					ui.Icon(iconAlert).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Start), s.Margin(noticeIconTop, 0, 0, 0))
+					ui.Icon(iconAlert).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Start))
 				}, func() {
-					ui.Icon(iconReconnect).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Start), s.Margin(noticeIconTop, 0, 0, 0))
+					ui.Icon(iconReconnect).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Start))
 				})
 				ui.Text(func() string { return line.Get().text }).Selectable().Style(s.FontSize(sizeCaption), s.Grow(1), s.MinWidth(0))
 			})

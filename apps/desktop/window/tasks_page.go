@@ -265,10 +265,18 @@ func (v *tasksView) message(id string) func() string {
 	return func() string {
 		now := log.Get()
 		if now.latest == "" && now.problem == "" && now.read {
-			return "No output yet"
+			return v.noneYet(id)
 		}
 		return cmp.Or(now.problem, now.latest)
 	}
+}
+
+// noneYet says that a task has no output, yet while it runs.
+func (v *tasksView) noneYet(id string) string {
+	if t, ok := v.task(id); ok && !t.Running {
+		return "No output"
+	}
+	return "No output yet"
 }
 
 // standing builds Stop of a task that runs, and how any other ended.

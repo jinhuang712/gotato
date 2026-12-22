@@ -62,11 +62,11 @@ func (a *App) spaceTop(id string, info *ui.Memo[contract.WorkspaceInfo]) {
 				ui.Show(a.spaces.edit.naming, func() { a.renameSpaceField(id) }, func() { a.spaceName(info) })
 				a.failLine(partName)
 			})
-			a.iconButton("close-workspace", iconClose, "Close").OnClick(a.closeWorkspace)
+			a.closeSpaceButton().OnClick(a.closeWorkspace)
 		})
 		ui.Dynamic(func() {
 			for _, p := range info.Get().Problems {
-				ui.Text(p).Style(s.FontSize(sizeUI), s.TextColor(a.look.warn))
+				ui.Text(sentence(p)).Style(s.FontSize(sizeUI), s.TextColor(a.look.warn))
 			}
 		})
 		ui.Row().Style(s.Margin(gapTight, 0, 0, -padControl)).Children(func() {
@@ -77,11 +77,17 @@ func (a *App) spaceTop(id string, info *ui.Memo[contract.WorkspaceInfo]) {
 	})
 }
 
+// closeSpaceButton builds the button that closes the view, centered on the
+// name.
+func (a *App) closeSpaceButton() ui.Element {
+	return a.iconButton("close-workspace", iconClose, "Close").Style(s.Margin((spaceNameHeight-controlHeight)/2, 0, 0, 0))
+}
+
 // failLine builds the reason the Daemon gave for refusing a change of part,
 // while it stands.
 func (a *App) failLine(part string) {
 	ui.Show(func() bool { return a.spaces.edit.failedAt(part) != "" }, func() {
-		ui.Text(func() string { return a.spaces.edit.failedAt(part) }).Style(s.FontSize(sizeUI), s.TextColor(a.look.bad))
+		ui.Text(func() string { return sentence(a.spaces.edit.failedAt(part)) }).Style(s.FontSize(sizeUI), s.TextColor(a.look.bad))
 	})
 }
 
@@ -226,7 +232,7 @@ func (a *App) deleteSection(id string) {
 	ui.Column().Style(s.Gap(gapTight)).Children(func() {
 		ui.Show(e.confirm, func() {
 			ui.Row().Style(s.Gap(gapLoose), s.Align(s.Center), s.Margin(0, 0, 0, -padControl)).Children(func() {
-				ui.Text("Its folders and conversations stay.").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.Padding(0, 0, 0, padControl))
+				ui.Text("Delete this Workspace? Its folders and conversations stay.").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.Padding(0, 0, 0, padControl))
 				a.textButton("delete-yes", "Delete", nil, nil).Style(s.TextColor(a.look.bad)).OnClick(func() { a.deleteSpace(id) })
 				a.textButton("delete-no", "Cancel", nil, nil).OnClick(func() { e.confirm.Set(false) })
 			})
@@ -270,7 +276,7 @@ func (a *App) newSpaceBody() {
 	ui.Column().Style(s.Gap(gapTight)).Children(func() {
 		ui.Row().Style(s.Gap(gapLoose), s.Align(s.Start)).Children(func() {
 			a.nameField(func(string) { a.createSpace() }, a.closeWorkspace, func(string) {}).Style(s.Grow(1))
-			a.iconButton("close-workspace", iconClose, "Close").OnClick(a.closeWorkspace)
+			a.closeSpaceButton().OnClick(a.closeWorkspace)
 		})
 	})
 	a.foldersSection(a.draftSource())

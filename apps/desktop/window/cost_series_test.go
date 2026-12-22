@@ -202,10 +202,10 @@ func TestCostWithoutRates(t *testing.T) {
 	if first, second := priceText(series.at(1)), priceText(series.at(2)); first != "$0.002" || second != notKnown {
 		t.Errorf("the requests cost %s and %s", first, second)
 	}
-	if text := unpricedText(series.unpriced); !strings.Contains(text, "p/bare") || strings.Contains(text, "p/alpha") {
+	if text := a.unpricedText(series.unpriced); !strings.Contains(text, "no rates for bare.") || strings.Contains(text, "alpha") {
 		t.Errorf("the view says %q", text)
 	}
-	if text := unpricedText([]string{"", "x", "y"}); !strings.Contains(text, "a model that was not named and 2 other models") {
+	if text := a.unpricedText([]string{"", "x", "y"}); !strings.Contains(text, "a model that was not named and 2 other models") {
 		t.Errorf("the view says %q", text)
 	}
 	if none := a.costSeriesOf([]timeline.TurnUsage{{Number: 1}}); len(none.requests) != 0 || none.total != 0 || len(newCostPlot(none).columns(500)) != 0 {

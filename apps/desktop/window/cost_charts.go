@@ -178,7 +178,7 @@ func (v *costView) legendPart(p costPane, entry legendEntry) {
 
 func (v *costView) paintSums(p *ui.Painter, r, box ui.Rect) {
 	plot := v.plot.Peek()
-	v.a.paintValues(p, r, plot.sums.Ticks(costSumTicks))
+	v.a.paintValues(p, r, amountTicks(plot.sums, costSumTicks))
 	plot.curve.paint(p, r, v.a.look.running, trendWidth(box.W))
 	for kind, curve := range plot.contents {
 		if curve != nil {
@@ -210,7 +210,7 @@ func (v *costView) paintSumCursor(p *ui.Painter, r ui.Rect) {
 
 func (v *costView) paintBars(p *ui.Painter, r, box ui.Rect) {
 	plot := v.plot.Peek()
-	v.a.paintValues(p, r, plot.bars.Ticks(costBarTicks))
+	v.a.paintValues(p, r, amountTicks(plot.bars, costBarTicks))
 	v.a.paintAxis(p, r, box, plot.labels(r.W, v.a.zone()))
 	for _, place := range plot.columns(r.W) {
 		v.paintBar(p, r, place)

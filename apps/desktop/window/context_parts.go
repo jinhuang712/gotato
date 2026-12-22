@@ -26,7 +26,7 @@ const (
 
 // partNames name the parts of a request as the person reads them, in the
 // order of look.parts.
-var partNames = [partCount]string{"Instruction", "Tools", "Summaries", "Conversation", "Tool results", "Notices"}
+var partNames = [partCount]string{"Instructions", "Tools", "Summaries", "Conversation", "Tool results", "Notices"}
 
 // partTokens are the tokens of the parts of the last request.
 func partTokens(ctx timeline.Context) [partCount]int {

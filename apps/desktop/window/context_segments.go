@@ -35,8 +35,7 @@ func (a *App) compactionPanel(cv *conversation, limits ui.Reader[contextLimits],
 		})
 		a.lineBlock(ui.NewMemo(func() bannerLine { return bannerLine{cv.refusedCompaction.Get(), true} }))
 		ui.DynamicOn(limits.Get, func(l contextLimits) {
-			a.threshold(contextSoft, "Soft limit", "After a run", l.soft)
-			a.threshold(contextHard, "Hard limit", "Before a model call", l.hard)
+			a.limitRows(l)
 		})
 		ui.DynamicOn(cv.historyRevision, func(_ uint64) {
 			items := compactionItems(cv.state())
@@ -54,6 +53,15 @@ func (a *App) compactionPanel(cv *conversation, limits ui.Reader[contextLimits],
 			})
 		})
 	})
+}
+
+// limitRows builds the sizes past which the conversation is compacted. A model
+// with no size of its own has the hard one alone.
+func (a *App) limitRows(l contextLimits) {
+	if l.soft.known || l.soft.tokens > 0 {
+		a.threshold(contextSoft, "Soft limit", "After a task", l.soft)
+	}
+	a.threshold(contextHard, "Hard limit", "Before a model call", l.hard)
 }
 
 func (a *App) threshold(mark *ui.SVG, title, when string, limit contextThreshold) {
@@ -176,24 +184,36 @@ func (a *App) activeSegments(h *contextHistory, budget ui.Reader[int], rows *ins
 	for _, id := range h.active {
 		a.segmentRow(h, id, rows)
 	}
+}
+
+// noSegments says that nothing stands under the heading.
+func (a *App) noSegments(h *contextHistory) {
 	if len(h.active) == 0 {
 		a.label("No segments yet").Style(s.Margin(gapTight, 0))
 	}
 }
 
+// retainedTail builds the messages that the last compaction kept as they were.
+func (a *App) retainedTail(h *contextHistory) {
+	if len(h.active) == 0 && h.retained == 0 {
+		a.noSegments(h)
+		return
+	}
+	ui.Row().Style(s.Height(contextRowHeight), s.Gap(contextRowGap)).Children(func() {
+		a.mark(iconNow, a.look.parts[partConversation], contextMarkSize)
+		inspectionName("Current")
+		a.label(plural(h.retained, "message") + " retained")
+	})
+}
+
 func (a *App) currentTail(h *contextHistory, c timeline.Context, rows *inspectionRows) {
 	if h.checkpoint {
-		if len(h.active) > 0 || h.retained > 0 {
-			ui.Row().Style(s.Height(contextRowHeight), s.Gap(contextRowGap)).Children(func() {
-				a.mark(iconNow, a.look.parts[partConversation], contextMarkSize)
-				inspectionName("Current")
-				a.label(plural(h.retained, "message") + " retained")
-			})
-		}
+		a.retainedTail(h)
 		return
 	}
 
 	if c.TotalTokens == 0 {
+		a.noSegments(h)
 		return
 	}
 	open := rows.row("current")

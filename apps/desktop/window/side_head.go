@@ -41,8 +41,8 @@ func (a *App) sideHead(it sideItem) {
 }
 
 // headName builds the name of a group in its header.
-func (a *App) headName(name string) {
-	ui.Text(name).Style(style.FontSize(sizeCaption), style.FontWeight(style.Weight(weightMedium)), style.TextColor(a.look.muted),
+func (a *App) headName(name string) ui.Element {
+	return ui.Text(name).Style(style.FontSize(sizeCaption), style.FontWeight(style.Weight(weightMedium)), style.TextColor(a.look.muted),
 		style.SingleLine(true), style.MinWidth(0))
 }
 

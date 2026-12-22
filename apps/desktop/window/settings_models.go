@@ -304,9 +304,17 @@ func (a *App) change(failed, about string, do func(ctx context.Context) error, a
 func problemOf(failed string, err error) string {
 	var e *client.Error
 	if !errors.As(err, &e) || e.Message == "" {
-		return failed
+		return sentence(failed)
 	}
 	return withReason(failed, e.Message)
+}
+
+// sentence is a text that ends as a sentence does.
+func sentence(text string) string {
+	if text == "" || strings.ContainsAny(text[len(text)-1:], ".!?") || strings.HasSuffix(text, "…") {
+		return text
+	}
+	return text + "."
 }
 
 // withReason is what could not be done with the last part of the Daemon's
@@ -315,7 +323,7 @@ func withReason(failed, reason string) string {
 	if i := strings.LastIndex(reason, ": "); i >= 0 {
 		reason = reason[i+2:]
 	}
-	return failed + ": " + reason
+	return sentence(failed + ": " + reason)
 }
 
 // refreshCatalog fetches the catalog again on the Daemon.

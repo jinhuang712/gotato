@@ -138,7 +138,7 @@ func (a *App) foundEntry(f contract.SessionFound, text string) {
 	if len(f.Matches) > 0 {
 		first = f.Matches[0].Item
 	}
-	ui.Column().Key("found-"+f.Session.ID).Style(s.Padding(gapLoose, 0, gapTight, 0), s.BorderWidth(1, 0, 0, 0), s.BorderColor(a.look.line)).Children(func() {
+	ui.Column().Key("found-" + f.Session.ID).Style(s.Padding(gapLoose, 0, gapTight, 0)).Children(func() {
 		ui.ButtonBase().Key("found-title").Label(titleOf(f.Session)).
 			Style(s.Align(s.Start), s.Gap(gapLoose), s.Padding(gapTight, padControl), s.Radius(radiusControl), s.Justify(s.Start), ground).
 			OnClick(func() { a.openFound(f.Session.ID, first) }).

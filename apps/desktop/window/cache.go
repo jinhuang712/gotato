@@ -138,7 +138,7 @@ func cacheKinds(u models.Usage) [3]cacheKind {
 	if cached := u.CacheReadTokens + u.CacheWriteTokens; u.InputTokens > cached {
 		fresh = u.InputTokens - cached
 	}
-	kinds := [3]cacheKind{{Name: "Cache read", Tokens: u.CacheReadTokens}, {Name: "Cache write", Tokens: u.CacheWriteTokens}, {Name: "Not cached", Tokens: fresh}}
+	kinds := [3]cacheKind{{Name: kindNames[kindRead], Tokens: u.CacheReadTokens}, {Name: kindNames[kindWrite], Tokens: u.CacheWriteTokens}, {Name: kindNames[kindFresh], Tokens: fresh}}
 	for i := range kinds {
 		kinds[i].Share = shareOf(kinds[i].Tokens, u.InputTokens)
 	}

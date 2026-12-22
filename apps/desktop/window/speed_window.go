@@ -43,7 +43,7 @@ func (w speedWindow) label(zone *time.Location) string {
 	case w.minutes > 0:
 		return fmt.Sprintf("Last %d min", w.minutes)
 	}
-	return "Full session"
+	return "All replies"
 }
 
 const (

@@ -70,7 +70,7 @@ func TestCacheKindsAndCurve(t *testing.T) {
 			t.Errorf("kind %d = %+v, want %d tokens", i, got.Kinds[i], want)
 		}
 	}
-	if got.Kinds[0].Name != "Cache read" || got.Kinds[1].Name != "Cache write" || got.Kinds[2].Name != "Not cached" {
+	if got.Kinds[0].Name != "Cache hit" || got.Kinds[1].Name != "Cache write" || got.Kinds[2].Name != "Not cached" {
 		t.Errorf("kinds = %+v", got.Kinds)
 	}
 	if len(got.Curve) != 24 {

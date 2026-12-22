@@ -75,7 +75,7 @@ func (v *speedView) gapNote(l trendLayout) {
 	name := "Compaction gap"
 	row := ui.Row().Key("gap-note").Style(s.Gap(gapTight), s.NoShrink(true))
 	if l.stacked {
-		row.Style(s.Position(s.Absolute), s.Top(segmentHeight+gapLoose), s.Left(0))
+		row.Style(s.Position(s.Absolute), s.Top(segmentHeight+gapLoose+gapTight), s.Left(0))
 	}
 	row.Children(func() {
 		a.mark(iconCompaction, a.look.text2, trendFigureIcon)
@@ -96,7 +96,7 @@ func (v *speedView) notesPanel() { v.a.trendNotes(speedNotes) }
 func (v *speedView) emptyRange() {
 	a := v.a
 	a.trendNothing(iconCompaction, "No samples in this range", func() string { return v.shown.Get().emptyReason() }, func() {
-		a.textButton("speed-full", "Show full session", nil, nil).Style(s.Background(a.look.fill), s.Margin(gapLoose, 0, 0, 0)).OnClick(func() {
+		a.textButton("speed-full", "Show all replies", nil, nil).Style(s.Background(a.look.fill), s.Margin(gapLoose, 0, 0, 0)).OnClick(func() {
 			v.window.Set(speedWindow{})
 			v.period.Set(false)
 		})

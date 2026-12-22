@@ -45,7 +45,7 @@ func (a *App) rowMenu(row ui.Element, id string) {
 			m.Item("Pin", ui.KeyP).Icon(iconPin).OnClick(func() { a.setPin(id, true) })
 		}
 		m.Item("Fork", ui.KeyF).Icon(iconFork).DisabledWhen(running).OnClick(func() { a.forkWhole(id) })
-		m.Item("Copy Session ID", ui.KeyC).OnClick(func() { c.WriteClipboard(id) })
+		m.Item("Copy Session ID", ui.KeyI).OnClick(func() { c.WriteClipboard(id) })
 		m.Separator()
 		m.Item("Delete", ui.KeyD).Danger(menuTrash).DisabledWhen(running).OnClick(func() { a.remove(id) })
 	})

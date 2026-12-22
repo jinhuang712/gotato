@@ -11,7 +11,7 @@ import (
 // whyUnknown is what the view says of a miss whose reason is not known.
 const whyUnknown = "Cause unknown"
 
-// kindNames name the kinds of input in the view.
+// kindNames name the kinds of input.
 var kindNames = [3]string{"Cache hit", "Cache write", "Not cached"}
 
 // cacheView is the state of the expanded Cache view, which starts anew each time

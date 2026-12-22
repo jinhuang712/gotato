@@ -238,7 +238,7 @@ func TestContextUsageCountsCanceledAndFailedCompactions(t *testing.T) {
 	assertCompactionUsage(t, a, rows[3], "Compaction (canceled)", requests[1].Usage)
 	assertCompactionUsage(t, a, rows[2], "Compaction (failed)", requests[2].Usage)
 	wantedCost := money(timeline.Cost(want, sonnetRates))
-	total := []string{"Total", thousands(int(want.InputTokens)), "0", "0", thousands(int(want.OutputTokens)), "", "66 t/s", wantedCost}
+	total := []string{"Total", thousands(int(want.InputTokens)), "0", "0", thousands(int(want.OutputTokens)), "", "66", wantedCost}
 	if !slices.Equal(rows[5].cells, total) || !r.shows(wantedCost) {
 		t.Errorf("total usage = %+v, want %v", rows[5].cells, total)
 	}
@@ -253,7 +253,7 @@ func TestContextUsageCountsCanceledAndFailedCompactions(t *testing.T) {
 
 func assertUsageColumns(t *testing.T, r *cardRig, rows []usageRow) {
 	t.Helper()
-	want := []string{"Request", "Input", "Cache read", "Cache write", "Output", "First token", "Speed", "Cost"}
+	want := []string{"Request", "Input", "Cache hit", "Cache write", "Output", "First token", "tok/s", "Cost"}
 	if !slices.Equal(rows[0].cells, want) || regularUsage.width(len(want)) > columnWidth-2*contextPad {
 		t.Fatalf("usage heading or total width: %v, %vpt", rows[0].cells, regularUsage.width(len(want)))
 	}
@@ -266,7 +266,7 @@ func assertUsageColumns(t *testing.T, r *cardRig, rows []usageRow) {
 	if last.X+last.W-first.X > contextMaxWidth-2*contextPad || first.Y != last.Y {
 		t.Errorf("usage headings stand at %v and %v", first, last)
 	}
-	for _, label := range []string{"Speed", "Compaction (canceled)", "Compaction (failed)", "64 t/s", "68 t/s", "66 t/s"} {
+	for _, label := range []string{"tok/s", "Compaction (canceled)", "Compaction (failed)", "64", "68", "66"} {
 		if !r.shows(label) {
 			t.Errorf("%q is missing from %q", label, r.tt.Texts())
 		}

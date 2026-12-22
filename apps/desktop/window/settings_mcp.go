@@ -127,7 +127,7 @@ func (a *App) changeConnection(ctx context.Context, server contract.MCPServerInf
 }
 
 const (
-	mcpAsk        = "Set up with agent"
+	mcpAsk        = "Set up with the agent"
 	mcpRowHeight  = 58
 	mcpDot        = 6
 	mcpPowerWidth = 72
@@ -288,7 +288,7 @@ func (a *App) pageProblems(failed []*ui.Signal[string], inFiles func() []string)
 		ui.Show(func() bool { return problem.Get() != "" }, func() { ui.Text(problem.Get).Style(bad) })
 	}
 	ui.For(inFiles, func(problem string) string { return problem }, func(problem string) {
-		ui.Text(problem).Style(bad)
+		ui.Text(sentence(problem)).Style(bad)
 	})
 }
 

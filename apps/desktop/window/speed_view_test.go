@@ -106,7 +106,7 @@ func TestSpeedGapShowsItsLength(t *testing.T) {
 // A choice of the time window closes the panel and moves every figure with it.
 func TestSpeedPresetWindow(t *testing.T) {
 	r := recordRig(t)
-	r.click("Time window: Full session")
+	r.click("Time window: All replies")
 	r.click("5m")
 	want := recordSeries(t).within(speedWindow{minutes: 5})
 	for _, text := range []string{"Last 5 min", grouped(len(want.replies())), grouped(int(want.output)), metricText(speedRate, want.average[speedRate]), metricText(speedDelay, want.median[speedDelay])} {
@@ -133,7 +133,7 @@ func (r *cardRig) openWindow() string {
 // keys, and a double click or Home gives the whole session back.
 func TestSpeedTrack(t *testing.T) {
 	r := recordRig(t)
-	r.click("Time window: Full session")
+	r.click("Time window: All replies")
 	shown := func() timeRange {
 		r.t.Helper()
 		settle(r.tt)
@@ -164,13 +164,13 @@ func TestSpeedTrack(t *testing.T) {
 		t.Errorf("Shift and the right arrow made %v of %v", after, before)
 	}
 	r.key(0, ui.KeyHome)
-	if r.openWindow() != "Full session" {
+	if r.openWindow() != "All replies" {
 		t.Errorf("Home shows %q", r.openWindow())
 	}
 	r.tt.Drag(r.track(0.3), r.track(0.6))
 	r.tt.ClickCount(r.track(0.45), 2)
 	settle(r.tt)
-	if r.openWindow() != "Full session" {
+	if r.openWindow() != "All replies" {
 		t.Errorf("a double click shows %q", r.openWindow())
 	}
 }
@@ -178,7 +178,7 @@ func TestSpeedTrack(t *testing.T) {
 // A range with no replies says why, and gives the session back.
 func TestSpeedEmptyRange(t *testing.T) {
 	r := recordRig(t)
-	r.click("Time window: Full session")
+	r.click("Time window: All replies")
 	r.tt.Drag(r.track(0.83), r.track(0.89))
 	settle(r.tt)
 	if !r.shows("No samples in this range") || !r.shows("The selected time falls within a compaction gap.") || r.shows("Peak speed") {
@@ -186,9 +186,9 @@ func TestSpeedEmptyRange(t *testing.T) {
 	}
 	r.key(0, ui.KeyEscape)
 	r.key(0, ui.KeyLeft)
-	r.click("Show full session")
+	r.click("Show all replies")
 	r.reads("162.7", "1.92")
-	if r.openWindow() != "Full session" {
+	if r.openWindow() != "All replies" {
 		t.Errorf("the window is %q", r.openWindow())
 	}
 }
@@ -239,7 +239,7 @@ func TestSpeedEscapeOrder(t *testing.T) {
 	r := recordRig(t)
 	r.click("How it’s measured")
 	r.tt.ClickAt(r.sample(speedRate, 22))
-	r.click("Time window: Full session")
+	r.click("Time window: All replies")
 	settle(r.tt)
 	for _, step := range []struct {
 		gone string
@@ -273,7 +273,7 @@ func TestSpeedWithoutTimes(t *testing.T) {
 	a.openInspection(inspectionTarget{card: cardSpeed})
 	settle(r.tt)
 	_ = r.tt.Click("By time")
-	_ = r.tt.Click("Time window: Full session")
+	_ = r.tt.Click("Time window: All replies")
 	settle(r.tt)
 	if r.tt.Checked("By time") || r.shows("Time range") || !r.shows("67") {
 		t.Errorf("the view shows %q", r.tt.Texts())
@@ -364,7 +364,7 @@ func TestSpeedFitsTheWindow(t *testing.T) {
 			r.tt.Resize(width, height)
 			settle(r.tt)
 			var last ui.Rect
-			for _, name := range []string{"By reply", "Time window: Full session", "Output speed chart", "First token chart", "Median Output speed", "Compaction gaps", "Total output"} {
+			for _, name := range []string{"By reply", "Time window: All replies", "Output speed chart", "First token chart", "Median Output speed", "Compaction gaps", "Total output"} {
 				last = r.mustFind(name)
 				if last.X < 0 || last.X+last.W > width {
 					t.Errorf("%s at %vx%v stands at %v", name, width, height, last)

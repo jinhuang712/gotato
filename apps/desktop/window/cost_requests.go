@@ -37,7 +37,7 @@ type requestCells struct {
 }
 
 // litRow is the ground of the row under the cursor, with the pointer on it too.
-var litRow = s.Of(s.Background(colors.runningSoft), s.Hover(s.Background(colors.runningSoft)))
+var litRow = s.Of(s.Background(colors.fill2), s.Hover(s.Background(colors.fill2)))
 
 // ledger builds the requests under their heading, which stays in view under the
 // bars. kept is how high the bars that stay are.
@@ -161,12 +161,6 @@ func (v *costView) request(place int, l trendLayout) {
 		at, held := v.cursor.at()
 		return held && at == place
 	})
-	strong := func() s.Color {
-		if lit.Get() {
-			return a.look.running
-		}
-		return a.look.text
-	}
 	ink := a.look.text
 	if read().turn.Failed {
 		ink = a.look.warn
@@ -193,7 +187,7 @@ func (v *costView) request(place int, l trendLayout) {
 		input:  count(costRequest.input),
 		output: count(func(r costRequest) uint64 { return r.tokens[tokenOutput] }),
 		amount: func() {
-			a.figuresOf(func() string { return priceText(read()) }, a.look.text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.TextColor(strong))
+			a.figuresOf(func() string { return priceText(read()) }, a.look.text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium))
 		},
 		end: func() {
 			ui.Show(open.Get, func() { a.mark(iconDown, a.look.muted, trendFigureIcon) }, func() { a.mark(iconRight, a.look.muted, trendFigureIcon) })
@@ -256,7 +250,7 @@ func (v *costView) identity(r costRequest) string {
 	}
 	text += " · " + v.clock(r)
 	if r.turn.Model != "" {
-		text += " · " + r.turn.Model
+		text += " · " + v.a.modelName(r.turn.Model)
 	}
 	if !r.priced {
 		text += " · price not known"

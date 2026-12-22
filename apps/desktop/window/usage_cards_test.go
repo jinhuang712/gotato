@@ -167,7 +167,7 @@ func TestUsageCardsSizes(t *testing.T) {
 	rate := shareText(r.app.usage.rate.Peek())
 	cases := map[string]says{
 		cardCost:       {[]string{"Cost", total}, []string{"Output", "Input", "Cached"}, nil, []string{"Conversation", "Images", "Files", "Web"}},
-		cardCache:      {[]string{"Cache", rate, "42m"}, []string{"Cache read", "Cache write", "Not cached"}, nil, []string{"Misses", "Last miss", "Saved"}},
+		cardCache:      {[]string{"Cache", rate, "42m"}, []string{"Cache hit", "Cache write", "Not cached"}, nil, []string{"Misses", "Last miss", "Saved"}},
 		cardSpeed:      {[]string{"Speed"}, []string{"Latest", "Average"}, []string{"First token"}, []string{"Peak", "Average first token", "Output"}},
 		cardFiles:      {[]string{"Files"}, []string{"+42", "\u2212118"}, nil, []string{"chat.go", "shot.png", "cards.go", "costs.csv", "~/notes"}},
 		cardExtensions: {[]string{"Extensions"}, nil, []string{"Skills"}, []string{"notes", "docs", "invoice-check", "spreadsheet", "Skill"}},

@@ -48,7 +48,7 @@ func notMoved(err error) string {
 	if client.IsCode(err, string(models.CodeBusy)) {
 		return "The folder did not change, since a task runs. Pick it again once the task ends."
 	}
-	return "The folder did not change. " + reasonOf(err)
+	return "The folder did not change. " + sentence(reasonOf(err))
 }
 
 // placeSession shows a conversation in dir, in the header and in the sidebar.

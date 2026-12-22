@@ -51,5 +51,5 @@ func TestThePageOfTheBackgroundTasks(t *testing.T) {
 		t.Errorf("the page of an ended task shows %q", v.tt.Texts())
 	}
 	v.press("Full log")
-	v.until("PID ", "line 1", "line 3")
+	v.until("Copy command", "line 1", "line 3")
 }

@@ -164,7 +164,7 @@ func TestTheMCPPageSaysWhatIsWrongInTheFile(t *testing.T) {
 	list := mcpSample()
 	list.Problems = []string{`mcp.json: "old" has neither a command nor a url`}
 	r := mcpRig(t, list)
-	if !r.tt.HasExactText(list.Problems[0]) || !r.tt.HasExactText("github") {
+	if !r.tt.HasExactText(list.Problems[0]+".") || !r.tt.HasExactText("github") {
 		t.Errorf("the page shows %q", r.tt.Texts())
 	}
 }

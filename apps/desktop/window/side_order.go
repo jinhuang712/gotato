@@ -190,7 +190,7 @@ func (a *App) aloft() {
 		ui.Overlay(func() {
 			ui.Column().IgnoreInput(true).Style(style.Position(style.Absolute), style.Left(o.box.X), style.Width(o.box.W), style.MaxHeight(liftedMost), style.Overflow(style.Clip),
 				style.Gap(sideRowGap), style.Radius(radiusControl), style.Background(a.look.raised),
-				style.When(func() bool { return !o.landing.Get() }, liftShadow), style.Enter(style.Shadow(style.BoxShadow{})),
+				style.When(func() bool { return !o.landing.Get() }, floatShadow), style.Enter(style.Shadow(style.BoxShadow{})),
 				ui.Animate(&ui.Transition{Animation: foldMotion, Shadow: true}),
 				style.Dynamic(func() style.Attr { return style.Top(a.aloftAt() - headTopFirst) })).
 				Children(a.aloftLines)

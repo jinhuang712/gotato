@@ -33,6 +33,17 @@ const (
 	wholeMoney  = 10
 )
 
+// amountTicks are the amounts an axis names: about count, and at least two over
+// zero, so that the height of the curve can be read.
+func amountTicks(scale chart.Linear, count int) []chart.Tick {
+	const least, most = 3, 6
+	ticks := scale.Ticks(count)
+	for more := count + 1; len(ticks) < least && more <= most; more++ {
+		ticks = scale.Ticks(more)
+	}
+	return ticks
+}
+
 // costPlot is what the series draws on the shared axis.
 type costPlot struct {
 	*costSeries
