@@ -63,6 +63,9 @@ type conversation struct {
 	down *ui.Signal[bool]
 	// problem is what the last message could not do, shown over the composer.
 	problem *ui.Signal[string]
+	// refusedCompaction is why the Daemon refused the last compaction the
+	// person asked for, shown in the compaction panel of the Context view.
+	refusedCompaction *ui.Signal[string]
 	// stopAsked is the Run the person asked to stop, which is asked once.
 	stopAsked models.RunID
 	// lastSent is closed once the Daemon answered the last message the person
@@ -89,7 +92,7 @@ type feed struct {
 func newConversation(id string, stop context.CancelFunc) *conversation {
 	return &conversation{
 		id: id, stop: stop, live: ui.NewSignal(timeline.New()), read: ui.NewSignal(true), open: ui.NewSet[string](), place: ui.NewScrollState(), atEnd: true, stands: newStanding(), version: ui.NewSignal(models.MessageID("")), found: ui.NewSignal(foundRow{}),
-		held: map[string]bool{}, down: ui.NewSignal(false), problem: ui.NewSignal(""),
+		held: map[string]bool{}, down: ui.NewSignal(false), problem: ui.NewSignal(""), refusedCompaction: ui.NewSignal(""),
 	}
 }
 
@@ -252,7 +255,9 @@ func (cv *conversation) drain(f *feed) {
 	}
 	for _, e := range events {
 		cv.applyEvent(state, e)
-		ran = ran || !anew && e.Kind() == core.EventKindRunStarted
+	}
+	if !anew {
+		ran = cv.happened(events)
 	}
 	// [CONCURRENCY] Publishing an empty timeline first would trigger a preview during an active Run.
 	if anew {
@@ -266,6 +271,21 @@ func (cv *conversation) drain(f *feed) {
 		cv.live.Notify()
 	}
 	cv.read.Set(true)
+}
+
+// happened follows what Events that are not a replay say beside the timeline: a
+// compaction that ended takes the refusal of an earlier one away. It reports
+// whether a Run started.
+func (cv *conversation) happened(events []core.Event) (ran bool) {
+	for _, e := range events {
+		switch e.Kind() {
+		case core.EventKindRunStarted:
+			ran = true
+		case core.EventKindCompactionEnded:
+			cv.clearRefusedCompaction()
+		}
+	}
+	return ran
 }
 
 func (cv *conversation) applyEvent(state *timeline.State, e core.Event) {

@@ -33,6 +33,7 @@ func (a *App) compactionPanel(cv *conversation, limits ui.Reader[contextLimits],
 				a.textButton("compact-context", "Compact now", iconCompaction, nil).Style(s.Margin(0, -padControl, 0, 0)).OnClick(func() { a.compact(cv) })
 			})
 		})
+		a.lineBlock(ui.NewMemo(func() bannerLine { return bannerLine{cv.refusedCompaction.Get(), true} }))
 		ui.DynamicOn(limits.Get, func(l contextLimits) {
 			a.threshold(contextSoft, "Soft limit", "After a run", l.soft)
 			a.threshold(contextHard, "Hard limit", "Before a model call", l.hard)

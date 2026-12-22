@@ -247,14 +247,31 @@ func compactionItems(state *timeline.State) []*timeline.Item {
 	return out
 }
 
-// compact compacts the conversation's history now.
+// compact compacts the conversation's history now. A refusal shows over the
+// composer, and in the compaction panel while the Context view covers that.
 func (a *App) compact(cv *conversation) {
 	if a.cfg.Backend == nil || cv == nil {
 		return
 	}
+	cv.clearRefusedCompaction()
 	go func() {
-		if err := a.cfg.Backend.Compact(a.ctx, cv.id); err != nil {
-			a.cfg.Post(func() { cv.problem.Set(err.Error()) })
-		}
+		err := a.cfg.Backend.Compact(a.ctx, cv.id)
+		a.cfg.Post(func() {
+			if err != nil {
+				cv.problem.Set(err.Error())
+				cv.refusedCompaction.Set(err.Error())
+				return
+			}
+			cv.clearRefusedCompaction()
+		})
 	}()
+}
+
+// clearRefusedCompaction takes the refusal of a compaction out of the Context
+// view and from over the composer. Another problem stays over the composer.
+func (cv *conversation) clearRefusedCompaction() {
+	if cv.problem.Peek() == cv.refusedCompaction.Peek() {
+		cv.problem.Set("")
+	}
+	cv.refusedCompaction.Set("")
 }

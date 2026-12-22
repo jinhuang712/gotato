@@ -51,7 +51,11 @@ type bannerLine struct {
 // banner builds the bannerLine over the composer while there is one. It
 // blocks nothing.
 func (a *App) banner() {
-	line := ui.NewMemo(func() bannerLine { return a.bannerText(a.conv()) })
+	a.lineBlock(ui.NewMemo(func() bannerLine { return a.bannerText(a.conv()) }))
+}
+
+// lineBlock builds a bannerLine as a block with its icon, while it has a text.
+func (a *App) lineBlock(line *ui.Memo[bannerLine]) {
 	ui.Show(func() bool { return line.Get().text != "" }, func() {
 		ui.Row().Style(s.Gap(gapLoose), s.Align(s.Start), s.Padding(gapLoose, blockPad), s.Radius(radiusControl), s.TextColor(a.look.text2), s.Background(a.look.fill),
 			s.When(func() bool { return line.Get().bad }, s.TextColor(a.look.bad), s.Background(a.look.badSoft))).

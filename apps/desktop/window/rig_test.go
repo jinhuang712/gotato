@@ -43,9 +43,11 @@ type fakeDaemon struct {
 	forks     []contract.Fork
 	listed    []contract.SessionInfo
 	// found answers every search, and searched holds what each looked for.
-	found         []contract.SessionFound
-	searched      []contract.SearchQuery
-	compacts      int
+	found    []contract.SessionFound
+	searched []contract.SearchQuery
+	compacts int
+	// compactErr, when a test sets it, is how the Daemon refuses a compaction.
+	compactErr    error
 	inspected     []string
 	contextReport record.Report
 	contextErr    error
@@ -165,7 +167,7 @@ func (d *fakeDaemon) Compact(context.Context, string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.compacts++
-	return nil
+	return d.compactErr
 }
 
 func (d *fakeDaemon) Context(_ context.Context, session string) (record.Report, error) {
