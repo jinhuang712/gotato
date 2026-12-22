@@ -184,7 +184,7 @@ func (a *App) keepRename(text string) {
 	a.sessions.Set(sessions)
 	go func() {
 		if err := a.cfg.Backend.Rename(a.ctx, id, title); err != nil {
-			a.cfg.Post(func() { a.problem.Set(err.Error()) })
+			a.cfg.Post(func() { a.problem.Set(problemOf("The conversation could not be renamed", err)) })
 		}
 	}()
 }
@@ -199,7 +199,7 @@ func (a *App) remove(id string) {
 		err := a.cfg.Backend.Delete(a.ctx, id)
 		a.cfg.Post(func() {
 			if err != nil {
-				a.problem.Set(err.Error())
+				a.problem.Set(problemOf("The conversation could not be deleted", err))
 				return
 			}
 			if cv := a.convs[id]; cv != nil {

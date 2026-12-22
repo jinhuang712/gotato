@@ -1,6 +1,8 @@
 package window
 
 import (
+	"slices"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -88,27 +90,25 @@ func (a *App) bannerText(cv *conversation) bannerLine {
 	return bannerLine{}
 }
 
-// lastDropped is the last queued message of the open conversation that was
-// dropped, if any. A binding that calls it follows the conversation's
+// droppedHere is the queued messages of the open conversation that were dropped, in
+// the order they were sent. A binding that calls it follows the conversation's
 // Events.
-func (a *App) lastDropped() (timeline.Queued, bool) {
-	cv := a.conv()
-	if cv == nil {
-		return timeline.Queued{}, false
+func (a *App) droppedHere() []timeline.Queued {
+	if cv := a.conv(); cv != nil {
+		return cv.dropped()
 	}
-	lost := cv.dropped()
-	if len(lost) == 0 {
-		return timeline.Queued{}, false
-	}
-	return lost[len(lost)-1], true
+	return nil
 }
 
 // dropped is the messages of the conversation that were dropped, less those
-// the person put away. A binding that calls it follows the conversation's
-// Events.
+// the person put away and those that were refused as they were sent, since the
+// sender got them back with the reason. A binding that calls it follows the
+// conversation's Events.
 func (cv *conversation) dropped() []timeline.Queued {
 	lost := cv.state().Dropped()
-	return lost[min(cv.dismissed, len(lost)):]
+	return slices.DeleteFunc(lost[min(cv.dismissed, len(lost)):], func(q timeline.Queued) bool {
+		return q.Text == "" && len(q.Files) == 0 && (q.Why == "queue_full" || q.Why == "too_large")
+	})
 }
 
 // clearDropped puts the dropped messages of the open conversation away.
@@ -123,55 +123,59 @@ func (a *App) clearDropped() {
 // reason the runtime gives, which the person never sees.
 var droppedWhys = map[string]string{
 	"run_ended":      "the task ended first",
-	"commit_failed":  "it could not be saved",
+	"commit_failed":  "saving failed",
 	"draining":       "the app was shutting down",
-	"writer_failed":  "it could not be saved",
+	"writer_failed":  "saving failed",
 	"writer_gone":    "the conversation lost its connection",
 	"queue_full":     "too many messages were waiting",
-	"too_large":      "it was too long",
+	"too_large":      "the text was too long",
 	"run_failed":     "the task failed",
 	"session_closed": "the conversation was closed",
-	"rewound":        "you went back before it",
-	"forked":         "the copy starts without it",
-	"withdrawn":      "you took it back",
+	"rewound":        "you went back to an earlier message",
+	"forked":         "a copy starts with an empty queue",
 }
 
-// droppedText says that a queued message was not sent, and why when the reason
-// is one the window knows.
-func droppedText(why string) string {
-	const lead = "A queued message was not sent"
-	if words, ok := droppedWhys[why]; ok {
+// droppedText says how many queued messages were not sent, and why when all
+// have one reason and the window knows it.
+func droppedText(lost []timeline.Queued) string {
+	if len(lost) == 0 {
+		return ""
+	}
+	lead := "A queued message was not sent"
+	if len(lost) > 1 {
+		lead = plural(len(lost), "queued message") + " were not sent"
+	}
+	why := lost[0].Why
+	if words, ok := droppedWhys[why]; ok && !slices.ContainsFunc(lost, func(q timeline.Queued) bool { return q.Why != why }) {
 		return lead + ": " + words + "."
 	}
 	return lead + "."
 }
 
-// dropped builds a line for the last queued message that was dropped, with
-// why, and puts its text back into the composer on demand.
+// dropped builds a line for the queued messages that were dropped, with why,
+// and puts their text back into the composer on demand.
 func (a *App) dropped() {
-	shown := func() bool { _, ok := a.lastDropped(); return ok }
-	ui.Show(shown, func() {
+	ui.Show(func() bool { return len(a.droppedHere()) > 0 }, func() {
 		ui.Row().Style(s.Gap(gapLoose), s.Padding(gapTight, gapTight, gapTight, blockPad), s.Radius(radiusBlock), s.Background(a.look.fill)).Children(func() {
-			why := func() string {
-				last, _ := a.lastDropped()
-				return droppedText(last.Why)
-			}
 			a.mark(iconDropped, a.look.text2, toolIconSize)
-			ui.Text(why).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-			ui.Show(func() bool { last, _ := a.lastDropped(); return last.Text != "" }, func() {
-				a.textButton("restore", "Restore draft", nil, nil).OnClick(func() {
-					cv := a.conv()
-					if cv == nil {
-						return
-					}
-					if lost := cv.dropped(); len(lost) > 0 {
-						last := lost[len(lost)-1]
-						a.takeUp(last.Text, last.Files)
-					}
-					a.clearDropped()
-				})
+			ui.Text(func() string { return droppedText(a.droppedHere()) }).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+			ui.Show(func() bool {
+				return slices.ContainsFunc(a.droppedHere(), func(q timeline.Queued) bool { return q.Text != "" })
+			}, func() {
+				a.textButton("restore", "Restore draft", nil, nil).OnClick(a.restoreLost)
 			})
 			a.iconButton("dismiss-dropped", iconClose, "Dismiss").OnClick(a.clearDropped)
 		})
 	})
+}
+
+// restoreLost puts every message that was dropped back into the composer, in
+// the order they were sent, over what the person is typing.
+func (a *App) restoreLost() {
+	for _, message := range slices.Backward(a.droppedHere()) {
+		if message.Text != "" {
+			a.takeUp(message.Text, message.Files)
+		}
+	}
+	a.clearDropped()
 }

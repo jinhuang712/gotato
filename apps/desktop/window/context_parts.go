@@ -258,8 +258,9 @@ func (a *App) compact(cv *conversation) {
 		err := a.cfg.Backend.Compact(a.ctx, cv.id)
 		a.cfg.Post(func() {
 			if err != nil {
-				cv.problem.Set(err.Error())
-				cv.refusedCompaction.Set(err.Error())
+				problem := problemOf("The conversation could not be compacted", err)
+				cv.problem.Set(problem)
+				cv.refusedCompaction.Set(problem)
 				return
 			}
 			cv.clearRefusedCompaction()

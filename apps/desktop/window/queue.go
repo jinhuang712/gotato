@@ -122,7 +122,7 @@ func (a *App) withdraw(id models.MessageID, then func(text string)) {
 			case client.IsCode(err, string(models.CodeInvalidState)):
 				// The Agent took the message first, and the conversation shows it.
 			default:
-				cv.problem.Set(err.Error())
+				cv.problem.Set(problemOf("The message could not be taken back", err))
 			}
 		})
 	}()

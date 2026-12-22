@@ -188,7 +188,7 @@ func (a *App) stopTask(id string) {
 		err := a.cfg.Backend.StopTask(a.ctx, id)
 		a.cfg.Post(func() {
 			if err != nil {
-				a.problem.Set(err.Error())
+				a.problem.Set(problemOf("The background task could not be stopped", err))
 			}
 			a.reloadTasks()
 		})

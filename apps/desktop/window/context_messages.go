@@ -93,7 +93,7 @@ func (a *App) messageList(result *requestMessages, retry func()) {
 		a.label("Loading")
 	case result.err != nil:
 		ui.Row().Style(s.Gap(gapTight)).Children(func() {
-			ui.Text(result.err.Error()).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.Grow(1), s.MinWidth(0))
+			ui.Text(problemOf("The next request could not be read", result.err)).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.Grow(1), s.MinWidth(0))
 			a.textButton("retry-context-messages", "Retry", nil, nil).OnClick(retry)
 		})
 	case len(result.rows) == 0:

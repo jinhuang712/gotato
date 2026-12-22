@@ -228,5 +228,5 @@ func (a *App) unfollowed(cv *conversation, err error) {
 		return
 	}
 	cv.down.Set(true)
-	cv.problem.Set(err.Error())
+	cv.problem.Set(problemOf("The conversation could not be read", err))
 }

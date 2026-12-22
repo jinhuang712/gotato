@@ -17,13 +17,13 @@ UI and UX
 │   ├── 🟨 2.5 OS menu bar — Native File, Edit, View, Session and Help commands follow the visible conversation and its Run. The macOS menu itself awaits the release check.  [menu-os-menu-bar]
 │   ├── ✅ 2.6 Rules in the conversation — The rules at the end of a reply's line of work with their list, the line over a message sent from another folder, and the card of a suggested rule.  [part-rules]
 │   └── ✅ 2.7 The folder of a conversation — The folder under the title, and the panel that picks another.  [part-folder-of-a-conversation]
-├── 🟨 3 S3 Active Run and queues — A moving G beside live work, still tool icons, ProgressCard, QueueBar and interruption controls.  [screen-active-run]
-│   ├── 🟨 3.1 ToolCallLine and output drawer — Tool calls unfold to show their output. Their menu toggles the fold and copies input and available output. The viewer for the rest of a long result follows v0.1.0.  [part-tool-call-card]
-│   ├── 🟨 3.2 ProgressCard — Expand the current step and checklist, then review earlier plans from this conversation.  [part-progress-view]
-│   ├── 🟨 3.3 QueueBar, RunControls and SendModeMenu — Stop stays on the right while a task runs. A draft adds Next step and its send menu on the left.  [part-queue-and-send-menu]
-│   ├── 🟨 3.4 State: Live activity — State machine for streaming text, reasoning, and active tool call indicators.  [state-live-activity]
-│   ├── 🟨 3.5 State: Steer and FollowUp queues — State machine for bounded Steer (0-8) and FollowUp (0-4) queues and drop reasons.  [state-queues]
-│   ├── 🟨 3.6 State: Progress reconciliation — State machine reconciling objective lifecycle facts against Agent-reported steps.  [state-progress-reconciliation]
+├── ✅ 3 S3 Active Run and queues — A moving G beside live work, still tool icons, ProgressCard, QueueBar and interruption controls.  [screen-active-run]
+│   ├── ✅ 3.1 ToolCallLine and output drawer — Tool calls unfold to show their output. Their menu toggles the fold and copies input and available output. The viewer for the rest of a long result follows v0.1.0.  [part-tool-call-card]
+│   ├── ✅ 3.2 ProgressCard — Expand the current step and checklist, then review earlier plans from this conversation.  [part-progress-view]
+│   ├── ✅ 3.3 QueueBar, RunControls and SendModeMenu — Stop stays on the right while a task runs. A draft adds Next step and its send menu on the left.  [part-queue-and-send-menu]
+│   ├── ✅ 3.4 State: Live activity — State machine for streaming text, reasoning, and active tool call indicators.  [state-live-activity]
+│   ├── ✅ 3.5 State: Steer and FollowUp queues — State machine for bounded Steer (0-8) and FollowUp (0-4) queues and drop reasons.  [state-queues]
+│   ├── ✅ 3.6 State: Progress reconciliation — State machine reconciling objective lifecycle facts against Agent-reported steps.  [state-progress-reconciliation]
 │   └── 🟨 3.7 State: Composer and sub-agent — State machine for attachment handling, edits/rewinds, forks, and sub-agent navigation.  [state-composer-and-sub-agent]
 ├── 🟨 4 S4 Full 3-pane workbench — Three-pane workbench: grouped/pinned Session sidebar, centered conversation stream, and draggable Overview cards.  [screen-workbench]
 │   ├── ✅ 4.1 Speed card (tok/s and TTFT) — Independent Speed overview card showing latest/average/peak tok/s, sparkline, and TTFT.  [part-speed-card]
@@ -121,13 +121,13 @@ Centered reading column with streaming Markdown, the model's thoughts and tool c
 
 - ⬜ Launch a quick isolated Session for a side question
 - 🟨 First start: connect a model and send the first prompt
-- 🟨 Everyday coding: attach files, steer, interrupt, or rewind a Run
+- ✅ Everyday coding: attach files, steer, interrupt, or rewind a Run
 - 🟨 Many tasks at once: organize folders, switch Workspaces, and search history
 
 **Leads to** (6):
 
 - ✅ [S1 Empty session](#screen-empty-session) (new-chat)
-- 🟨 [S3 Active Run and queues](#screen-active-run) (send)
+- ✅ [S3 Active Run and queues](#screen-active-run) (send)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (overview)
 - 💭 [S5 Quick Session launcher](#screen-quick-session) (quick-launch)
 - 🟨 [S6 Settings and config pages](#screen-settings) (settings)
@@ -136,7 +136,7 @@ Centered reading column with streaming Markdown, the model's thoughts and tool c
 **Reached from** (6):
 
 - ✅ [S1 Empty session](#screen-empty-session) (send)
-- 🟨 [S3 Active Run and queues](#screen-active-run) (settle)
+- ✅ [S3 Active Run and queues](#screen-active-run) (settle)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (collapse)
 - 💭 [S5 Quick Session launcher](#screen-quick-session) (open-full)
 - 🟨 [S6 Settings and config pages](#screen-settings) (close)
@@ -144,8 +144,8 @@ Centered reading column with streaming Markdown, the model's thoughts and tool c
 
 **Uses** (2):
 
-- 🟨 [ToolCallLine and output drawer](#part-tool-call-card)
-- 🟨 [QueueBar, RunControls and SendModeMenu](#part-queue-and-send-menu)
+- ✅ [ToolCallLine and output drawer](#part-tool-call-card)
+- ✅ [QueueBar, RunControls and SendModeMenu](#part-queue-and-send-menu)
 
 <a id="part-composer"></a>
 ### 2.1 ComposerInput
@@ -182,12 +182,12 @@ The maintainer chose B for long drafts on 2026-12-20. Open [the selected state](
 
 **Covered by** (1):
 
-- 🟨 Everyday coding: attach files, steer, interrupt, or rewind a Run
+- ✅ Everyday coding: attach files, steer, interrupt, or rewind a Run
 
 **Used in** (3):
 
 - ✅ [S1 Empty session](#screen-empty-session)
-- 🟨 [S3 Active Run and queues](#screen-active-run)
+- ✅ [S3 Active Run and queues](#screen-active-run)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench)
 
 <a id="part-stream-notices"></a>
@@ -233,7 +233,7 @@ Implemented in `apps/desktop/window/{icons,compact_size,dock,signin,stream,queue
 
 **Used in** (2):
 
-- 🟨 [S3 Active Run and queues](#screen-active-run)
+- ✅ [S3 Active Run and queues](#screen-active-run)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench)
 
 <a id="menu-context-menus"></a>
@@ -304,7 +304,7 @@ The conversation header follows the [selected menu design](prototype/exploration
 **Used in** (3):
 
 - ✅ [S1 Empty session](#screen-empty-session)
-- 🟨 [S3 Active Run and queues](#screen-active-run)
+- ✅ [S3 Active Run and queues](#screen-active-run)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench)
 
 <a id="menu-os-menu-bar"></a>
@@ -396,9 +396,11 @@ To show the folder in Finder now takes two clicks where it took one. The states 
 <a id="screen-active-run"></a>
 ## 3 S3 Active Run and queues
 
-`screen-active-run` · 🟨 building · P1 · screen
+`screen-active-run` · ✅ verified · P1 · screen
 
 A moving G beside live work, still tool icons, ProgressCard, QueueBar and interruption controls.
+
+**Proof**: 2026-12-22, offscreen. The window suite passed with -race, 829 tests and 4 skipped, and the four tests of a Run in flight passed against a real Daemon.
 
 **Files** (1):
 
@@ -406,23 +408,23 @@ A moving G beside live work, still tool icons, ProgressCard, QueueBar and interr
 
 **Delivered by** (1):
 
-- ⬜ Run control
+- ✅ Run control
 
 **Draws** (7):
 
 - ✅ Tool calls
-- 🟨 Control a Run in flight
-- 🟨 Steer
-- 🟨 Interrupt
-- 🟨 Stop
-- 🟨 FollowUp (Queue)
+- ✅ Control a Run in flight
+- ✅ Steer
+- ✅ Interrupt
+- ✅ Stop
+- ✅ FollowUp (Queue)
 - ✅ Live progress
 
 **Covered by** (3):
 
 - 🟨 Close or upgrade the window mid-Run and reattach without losing state
 - 🟨 First start: connect a model and send the first prompt
-- 🟨 Everyday coding: attach files, steer, interrupt, or rewind a Run
+- ✅ Everyday coding: attach files, steer, interrupt, or rewind a Run
 
 **Leads to** (3):
 
@@ -444,9 +446,11 @@ A moving G beside live work, still tool icons, ProgressCard, QueueBar and interr
 <a id="part-tool-call-card"></a>
 ### 3.1 ToolCallLine and output drawer
 
-`part-tool-call-card` · 🟨 building · P1 · part
+`part-tool-call-card` · ✅ verified · P1 · part
 
 Tool calls unfold to show their output. Their menu toggles the fold and copies input and available output. The viewer for the rest of a long result follows v0.1.0.
+
+**Proof**: 2026-12-22, offscreen. The window suite passed with -race: TestARunningToolLineKeepsStill, TestAClickOnAToolPathOpensTheFile, TestTheMenuOfAToolLineOpensItsFile, TestEveryToolHasItsOwnIcon. TestATaskFromTheWindowToTheFilesAndBack runs real tools through the Daemon.
 
 **Files** (1):
 
@@ -458,7 +462,7 @@ Tool calls unfold to show their output. Their menu toggles the fold and copies i
 
 **Covered by** (1):
 
-- 🟨 Everyday coding: attach files, steer, interrupt, or rewind a Run
+- ✅ Everyday coding: attach files, steer, interrupt, or rewind a Run
 
 **Used in** (2):
 
@@ -468,11 +472,11 @@ Tool calls unfold to show their output. Their menu toggles the fold and copies i
 <a id="part-progress-view"></a>
 ### 3.2 ProgressCard
 
-`part-progress-view` · 🟨 building · P1 · part
+`part-progress-view` · ✅ verified · P1 · part
 
 Expand the current step and checklist, then review earlier plans from this conversation.
 
-On 2026-12-21 the maintainer approved [expanded Progress](prototype/screens/s4-progress.html) after comparing [three layouts](prototype/explorations/progress.html). The choice follows *Show the current step first in expanded Progress*. Native integration of the new layout remains open.
+On 2026-12-21 the maintainer approved [expanded Progress](prototype/screens/s4-progress.html) after comparing [three layouts](prototype/explorations/progress.html). The choice follows *Show the current step first in expanded Progress*.
 
 | Progress study | Verdict |
 | --- | --- |
@@ -490,9 +494,9 @@ On 2026-12-21 the maintainer chose A + C for [plan history](prototype/exploratio
 | [B, side list](prototype/explorations/progress.html#rail) | A permanent second list takes room from the current work. |
 | [C, History](prototype/explorations/progress.html#history) | Show all opens the full dated history. Current returns to the same reading position. |
 
-The prototype uses sample plans. The timeline keeps accepted step reports. Native integration still needs a way to identify which reports belong to the same plan.
+The prototype uses sample plans. In the window, the timeline keeps the earlier plans of the conversation.
 
-**Proof**: Progress design, 2026-12-21. Playwright compared the approved view, three studies, composer entry, blocked state and long plan to the originals at 1244 and 430 px. The composer check opens all seven steps, folds the completed three and restores the typed draft on Escape. Plan history design, 2026-12-21. Playwright matched 20 renders at 1244 and 430 px. At 1244, 966 and 410 px the combined prototype kept the draft and reading position, showed three recent plans and all five in History, and kept the selected record open during an update. Verified first plan and cleared plan states.
+**Proof**: 2026-12-22, offscreen. The window suite passed with -race: TestProgressCardSizes, TestProgressLineOpensAnywhere, TestExpandedProgressStates, TestExpandedProgressStopped, TestEarlierPlansUnderThePlan, TestProgressHistory, TestTheHistoryKeepsThePlace.
 
 **Files** (3):
 
@@ -511,7 +515,7 @@ The prototype uses sample plans. The timeline keeps accepted step reports. Nativ
 
 **Covered by** (1):
 
-- 🟨 Everyday coding: attach files, steer, interrupt, or rewind a Run
+- ✅ Everyday coding: attach files, steer, interrupt, or rewind a Run
 
 **Used in** (1):
 
@@ -520,7 +524,7 @@ The prototype uses sample plans. The timeline keeps accepted step reports. Nativ
 <a id="part-queue-and-send-menu"></a>
 ### 3.3 QueueBar, RunControls and SendModeMenu
 
-`part-queue-and-send-menu` · 🟨 building · P1 · part
+`part-queue-and-send-menu` · ✅ verified · P1 · part
 
 Stop stays on the right while a task runs. A draft adds Next step and its send menu on the left.
 
@@ -532,7 +536,7 @@ The maintainer chose B on 2026-12-20. Compare the same draft in the three layout
 | B · Next step | Chosen | The label says when the message arrives and Stop stays in place. |
 | C · Three actions | Passed over | The extra row takes space from the conversation. |
 
-**Proof**: 2026-12-20, offscreen. TestStopStaysPutWhileTyping checked the position at 1000, 390 and 320 points. TestNextStepAndItsMenu exercised the main action and all three menu choices. TestTabMovesThroughTheComposer checked focus order. TestNextStepLeavesRoomForThePlanModel checked a narrow footer.
+**Proof**: 2026-12-22, offscreen window against a real Daemon with a played model, three times with -race. The four tests of a Run in flight drive the queue, Edit, Remove, Stop and Restore draft. Offscreen, TestStopStaysPutWhileTyping, TestNextStepAndItsMenu, TestTabMovesThroughTheComposer, TestNextStepLeavesRoomForThePlanModel and TestEveryDroppedMessageComesBack.
 
 **Files** (2):
 
@@ -541,12 +545,12 @@ The maintainer chose B on 2026-12-20. Compare the same draft in the three layout
 
 **Draws** (2):
 
-- 🟨 Control a Run in flight
-- 🟨 FollowUp (Queue)
+- ✅ Control a Run in flight
+- ✅ FollowUp (Queue)
 
 **Covered by** (1):
 
-- 🟨 Everyday coding: attach files, steer, interrupt, or rewind a Run
+- ✅ Everyday coding: attach files, steer, interrupt, or rewind a Run
 
 **Used in** (1):
 
@@ -555,9 +559,11 @@ The maintainer chose B on 2026-12-20. Compare the same draft in the three layout
 <a id="state-live-activity"></a>
 ### 3.4 State: Live activity
 
-`state-live-activity` · 🟨 building · P2 · state
+`state-live-activity` · ✅ verified · P2 · state
 
 State machine for streaming text, reasoning, and active tool call indicators.
+
+**Proof**: 2026-12-22, offscreen with -race: TestTheWorkSitsUnderWorkingAndFoldsToWorked, TestTheLiveLinePulsesWithoutMakingElements, TestARunningToolLineKeepsStill. TestAnInterruptKeepsWhatWasDone shows the cut reply of a real Run.
 
 **Files** (1):
 
@@ -566,9 +572,11 @@ State machine for streaming text, reasoning, and active tool call indicators.
 <a id="state-queues"></a>
 ### 3.5 State: Steer and FollowUp queues
 
-`state-queues` · 🟨 building · P2 · state
+`state-queues` · ✅ verified · P2 · state
 
 State machine for bounded Steer (0-8) and FollowUp (0-4) queues and drop reasons.
+
+**Proof**: 2026-12-22, offscreen window against a real Daemon with a played model, three times with -race. Compared with the stored Events. TestAPersonKeepsTheQueueInOrder and TestAFullQueueGivesTheMessageBack go through queued, full, committed, dropped and withdrawn.
 
 **Files** (1):
 
@@ -577,9 +585,11 @@ State machine for bounded Steer (0-8) and FollowUp (0-4) queues and drop reasons
 <a id="state-progress-reconciliation"></a>
 ### 3.6 State: Progress reconciliation
 
-`state-progress-reconciliation` · 🟨 building · P2 · state
+`state-progress-reconciliation` · ✅ verified · P2 · state
 
 State machine reconciling objective lifecycle facts against Agent-reported steps.
+
+**Proof**: 2026-12-22, offscreen with -race: TestExpandedProgressStates, TestExpandedProgressStopped and TestAClearedPlanKeepsItsHistory show that a Run that ends changes no step.
 
 **Files** (1):
 
@@ -730,7 +740,7 @@ On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-ba
 
 - ✅ [S1 Empty session](#screen-empty-session) (open-sidebar)
 - ✅ [S2 Conversation shell](#screen-conversation) (overview)
-- 🟨 [S3 Active Run and queues](#screen-active-run) (overview)
+- ✅ [S3 Active Run and queues](#screen-active-run) (overview)
 - 🟨 [S6 Settings and config pages](#screen-settings) (close)
 - ✅ [S7 Context Profile](#screen-context-profile) (close)
 
@@ -741,8 +751,8 @@ On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-ba
 - 🟨 [Right-click menus](#menu-context-menus)
 - ✅ [Inline popovers](#menu-popovers)
 - 🟨 [OS menu bar](#menu-os-menu-bar)
-- 🟨 [ToolCallLine and output drawer](#part-tool-call-card)
-- 🟨 [ProgressCard](#part-progress-view)
+- ✅ [ToolCallLine and output drawer](#part-tool-call-card)
+- ✅ [ProgressCard](#part-progress-view)
 
 <a id="part-speed-card"></a>
 ### 4.1 Speed card (tok/s and TTFT)
@@ -860,7 +870,7 @@ Lightweight Command-K launcher for an isolated side Session (post-v0.1.0).
 **Leads to** (2):
 
 - ✅ [S2 Conversation shell](#screen-conversation) (open-full)
-- 🟨 [S3 Active Run and queues](#screen-active-run) (send)
+- ✅ [S3 Active Run and queues](#screen-active-run) (send)
 
 **Reached from** (3):
 
@@ -1180,7 +1190,7 @@ The maintainer specified the [standalone Usage view](prototype/screens/s7-usage.
 **Reached from** (3):
 
 - ✅ [S2 Conversation shell](#screen-conversation) (inspect)
-- 🟨 [S3 Active Run and queues](#screen-active-run) (inspect)
+- ✅ [S3 Active Run and queues](#screen-active-run) (inspect)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (open-context)
 
 <!-- pmo-doc: 0.2.3 -->

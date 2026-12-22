@@ -164,7 +164,7 @@ func TestARefusedMessageReturnsToTheComposer(t *testing.T) {
 	r := newRig(t)
 	r.daemon.refuse = errRefused
 	r.say("hello", 0)
-	r.until("the refusal shows", func() bool { return r.shows(errRefused.Error()) })
+	r.until("the refusal shows", func() bool { return r.shows(errRefused.Message) })
 	if r.app.draft.Peek() != "hello" {
 		t.Errorf("the composer holds %q", r.app.draft.Peek())
 	}

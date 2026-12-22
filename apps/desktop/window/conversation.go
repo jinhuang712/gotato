@@ -360,7 +360,7 @@ func (a *App) begin(workspace string, p contract.Prompt) {
 		a.cfg.Post(func() {
 			delete(a.handing.sent, strings.TrimSpace(p.Text))
 			a.draft.Set(a.adopt(p.Text, p.Attachments))
-			a.problem.Set(err.Error())
+			a.problem.Set(notSent(err))
 		})
 		return
 	}
@@ -431,11 +431,30 @@ func (a *App) sent(id, text string, files []contract.Attachment, err error) {
 	}
 }
 
+// refusedWhys are the words for a message over a limit, by the end of the
+// runtime's message.
+// [WORKAROUND] the error has one code for both limits; it goes once the error names the limit.
+var refusedWhys = map[string]string{
+	"buffer is full":                    "too many messages are waiting",
+	"is over the maximum Message bytes": "the text is too long",
+}
+
+// notSent says that a message was not sent, and why.
+func notSent(err error) string {
+	const failed = "The message was not sent"
+	for end, words := range refusedWhys {
+		if strings.HasSuffix(err.Error(), end) {
+			return failed + ": " + words
+		}
+	}
+	return problemOf(failed, err)
+}
+
 // refused says over the composer why the Daemon refused a message.
 func (a *App) refused(cv *conversation, text string, err error) {
 	delete(a.handing.sent, strings.TrimSpace(text))
 	cv.stands.sending = false
-	cv.problem.Set(err.Error())
+	cv.problem.Set(notSent(err))
 	if a.unconnected() && client.IsCode(err, contract.CodeNoKey) {
 		// The line over the composer already says what to do.
 		cv.problem.Set("")
@@ -458,7 +477,7 @@ func (a *App) abort() {
 	go func() {
 		if err := a.cfg.Backend.Abort(a.ctx, cv.id); err != nil {
 			a.cfg.Post(func() {
-				cv.problem.Set(err.Error())
+				cv.problem.Set(problemOf("The task could not be stopped", err))
 				// The stop did not reach the Run, so the next press asks again.
 				cv.stopAsked = ""
 			})

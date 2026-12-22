@@ -3,7 +3,6 @@ package window
 import (
 	"cmp"
 	"context"
-	"errors"
 	"slices"
 	"strings"
 	"sync"
@@ -14,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/jinhuang712/gotato/core"
 
+	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/runtime/record"
 )
@@ -425,4 +425,4 @@ func (r *rig) past(want string) bool {
 }
 
 // errRefused is what the fake Daemon refuses a message with.
-var errRefused = errors.New("the Session is busy")
+var errRefused = &client.Error{Message: "the Session is busy"}

@@ -2,7 +2,6 @@ package window
 
 import (
 	"encoding/json"
-	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 
+	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
@@ -132,7 +132,7 @@ func TestContextPreviewReleasesConversation(t *testing.T) {
 
 func TestContextMessagesCacheByHeadAndRetry(t *testing.T) {
 	r, cv := openMessageInspection(t)
-	r.inspectionReply(models.ModelRequest{}, errors.New("Please try again"))
+	r.inspectionReply(models.ModelRequest{}, &client.Error{Message: "Please try again"})
 	r.clickMessageControl(messagesTitle)
 	r.until("the loading error", func() bool { return r.shows("Please try again") })
 	r.inspectionReply(models.ModelRequest{SystemInstructions: "First inspection"}, nil)

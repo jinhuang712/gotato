@@ -38,5 +38,5 @@ func TestAWholeForkThatCannotBe(t *testing.T) {
 	r.daemon.refuse = errRefused
 	rightClicked(t, r.tt, "A task")
 	r.tt.Key(0, ui.KeyF)
-	r.until("the refusal shows", func() bool { return r.shows(errRefused.Error()) })
+	r.until("the refusal shows", func() bool { return r.shows(errRefused.Message) })
 }

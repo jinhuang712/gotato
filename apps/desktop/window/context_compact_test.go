@@ -1,11 +1,11 @@
 package window
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -40,7 +40,7 @@ func refusedContext(t *testing.T) (*rig, *conversation) {
 	t.Helper()
 	r := newRig(t)
 	cv := r.openPriced()
-	r.refuseCompaction(errors.New(compactRefusal))
+	r.refuseCompaction(&client.Error{Message: compactRefusal})
 	r.app.ToggleContext()
 	settle(r.tt)
 	r.pressCompact()
@@ -53,7 +53,7 @@ func refusedContext(t *testing.T) (*rig, *conversation) {
 func TestContextViewShowsARefusedCompaction(t *testing.T) {
 	r, _ := refusedContext(t)
 	head, _ := r.tt.Find("Compact now")
-	why, found := r.tt.Find(compactRefusal)
+	why, found := r.tt.Find("The conversation could not be compacted: " + compactRefusal)
 	limit, _ := r.tt.Find("Soft limit")
 	if !found || why.Y < head.Y+head.H || why.Y+why.H > limit.Y {
 		t.Errorf("the refusal stands at %v, the button at %v, the limit at %v", why, head, limit)
@@ -118,7 +118,7 @@ func TestARefusedCompactionStaysWithItsConversation(t *testing.T) {
 func TestARefusedCompactionFromTheMoreMenu(t *testing.T) {
 	r := newRig(t)
 	cv := r.openPriced()
-	r.refuseCompaction(errors.New(compactRefusal))
+	r.refuseCompaction(&client.Error{Message: compactRefusal})
 	if err := r.tt.Click("More"); err != nil {
 		t.Fatal(err)
 	}

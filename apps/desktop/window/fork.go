@@ -44,7 +44,7 @@ func (a *App) fork(id, before string, problem *ui.Signal[string], then func()) {
 		a.cfg.Post(func() {
 			a.forking = false
 			if err != nil {
-				problem.Set(err.Error())
+				problem.Set(problemOf("The conversation could not be forked", err))
 				return
 			}
 			list := a.sessions.Peek()

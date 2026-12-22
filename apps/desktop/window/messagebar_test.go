@@ -193,7 +193,7 @@ func TestARefusedEditKeepsItsPlace(t *testing.T) {
 	r.daemon.refuse = errRefused
 	r.act("first question", "Edit")
 	r.tt.Key(0, ui.KeyEnter)
-	r.until("the refusal shows", func() bool { return r.shows(errRefused.Error()) })
+	r.until("the refusal shows", func() bool { return r.shows(errRefused.Message) })
 	if got := r.app.draft.Peek(); got != "first question" || r.app.back.Peek().before != "u-first question" {
 		t.Errorf("the composer holds %q, with the pick %+v", got, r.app.back.Peek())
 	}
@@ -295,7 +295,7 @@ func TestARefusedForkSaysWhy(t *testing.T) {
 	r := c.r
 	r.daemon.refuse = errRefused
 	r.act("first question", "Fork from here")
-	r.until("the refusal shows", func() bool { return r.shows(errRefused.Error()) })
+	r.until("the refusal shows", func() bool { return r.shows(errRefused.Message) })
 	if got := r.app.selected.Peek(); got != "s1" {
 		t.Errorf("the window opened %q", got)
 	}

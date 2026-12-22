@@ -34,7 +34,7 @@ type playedModel chan modelCall
 
 // build returns the model of one model ID and effort, as the Daemon asks.
 func (p playedModel) build(model, effort string) (models.Model, error) {
-	return testkit.NewFuncModel(func(ctx context.Context, r models.ModelRequest) (testkit.Script, error) {
+	return unendedModel{testkit.NewFuncModel(func(ctx context.Context, r models.ModelRequest) (testkit.Script, error) {
 		call := modelCall{r, model, effort, make(chan testkit.Script, 1)}
 		select {
 		case p <- call:
@@ -47,7 +47,7 @@ func (p playedModel) build(model, effort string) (models.Model, error) {
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
-	}), nil
+	})}, nil
 }
 
 // day is a window on a Daemon whose model the test plays.

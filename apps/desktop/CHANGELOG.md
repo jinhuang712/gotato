@@ -18,7 +18,7 @@ A window (`gotato-desktop`) shows the list of conversations and the one that is 
 
 The composer opens up when your message reaches a ninth line, including wrapped lines. It shrinks back at four. Use the corner arrows to pick a size for this message. The composer waits for your input method to finish before changing size. Resizing the window keeps consecutive keystrokes together for Undo.
 
-While a task runs, Stop stays at the right edge of the composer. Typing adds `Next step` to its left. Click it to send at the next step, or use its arrow menu to wait until the task ends or interrupt it. The shortcuts stay the same. When a resize hides the effort menu or the task ends with the send menu open, the composer gets the keyboard back and keeps your draft.
+While a task runs, Stop stays at the right edge of the composer. Typing adds `Next step` to its left. Click it to send at the next step, or use its arrow menu to wait until the task ends or interrupt it. The shortcuts stay the same. A message over the limit of the queue comes back into the composer, and the line over it says that too many messages are waiting. When a task ends with messages still queued, the line says how many were not sent, and `Restore draft` brings back all of them in their order; before, it brought back the last one and dropped the others. When a resize hides the effort menu or the task ends with the send menu open, the composer gets the keyboard back and keeps your draft.
 
 A message takes images, files and folders: paste them, drop them on the conversation, or pick them with the `+` button or Command+O. Each stands in the text where the caret was, as an icon and a name such as `Image 1`, and as a small picture over it; deleting one deletes the other. Once sent, images show over the message in their own shape and a document as its first page, and a click opens them. Edit and Fork bring them back. Undo after picking several files restores the text they replaced. The composer opens smoothly for the first file, the files beside one you remove close the gap, and the message fades in as it is sent.
 
@@ -34,7 +34,7 @@ Motion answers what the person does: a fold opens and closes over a fifth of a s
 
 Under a reply that was cut off, by a Stop, an interrupt or a failure of the stream, the conversation shows the line the model is told after it: that the reply stops there, and why.
 
-A Run that failed shows, under its cause, what its error said, such as a provider's answer to a request it refused. Before, it showed the cause alone.
+A Run that failed shows, under its cause, what its error said, such as a provider's answer to a request it refused. Before, it showed the cause alone. A message, stop, rename, delete, fork or compaction that fails says so in a sentence with its reason, without the codes of the program.
 
 Right-click a tool call to expand or collapse it, copy its original input or copy its output. The Progress card copies all steps as a Markdown checklist. Right-click a reply to open the conversation’s usage table. A compaction’s menu jumps to its token counts in Context and can copy the recap without unfolding it.
 
