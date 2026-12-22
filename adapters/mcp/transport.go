@@ -126,7 +126,7 @@ func (s *ToolSet) makeConnect(ctx context.Context, attempt *connectAttempt) (*sd
 	}
 	if attempt.err == nil {
 		s.session, s.pid = attempt.session, attempt.pid
-		s.gen.Add(1)
+		s.cache.gen.Add(1)
 	}
 	s.connMu.Unlock()
 	close(attempt.done)
