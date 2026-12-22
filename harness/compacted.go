@@ -178,21 +178,13 @@ func closedAfter(segments []core.Segment, told int) []core.Segment {
 // Session has told the model of, or found in the Record when it began. It
 // reports false when no Run is admitted.
 func (h *Harness) toldSegment(id string) (number int, admitted bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if admit := h.admissions[id]; admit != nil {
-		return admit.toldSegment, true
-	}
-	return 0, false
+	admitted = h.ledger.withAdmission(id, func(admit *runAdmission) { number = admit.toldSegment })
+	return number, admitted
 }
 
 // tellSegment sets what toldSegment returns. It goes with the admission.
 func (h *Harness) tellSegment(id string, number int) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if admit := h.admissions[id]; admit != nil {
-		admit.toldSegment = number
-	}
+	h.ledger.withAdmission(id, func(admit *runAdmission) { admit.toldSegment = number })
 }
 
 // noteClosed keeps a Segment that closed between two Runs for the next Run's
@@ -203,24 +195,7 @@ func (h *Harness) noteClosed(id string, segment core.Segment) {
 	if len(segment.Merged) > 0 || segment.Source.FromNumber == 0 {
 		return
 	}
-	h.mu.Lock()
-	if h.running[id] == "" {
-		if h.closed == nil {
-			h.closed = map[string][]core.Segment{}
-		}
-		h.closed[id] = append(h.closed[id], segment)
-	}
-	h.mu.Unlock()
-}
-
-// takeClosed returns the Segments kept for the Session's next Run, and keeps
-// them no longer.
-func (h *Harness) takeClosed(id string) []core.Segment {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	closed := h.closed[id]
-	delete(h.closed, id)
-	return closed
+	h.ledger.keepClosed(id, segment)
 }
 
 // sendClosed signals a change without repeating the file list kept in

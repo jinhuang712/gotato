@@ -75,9 +75,7 @@ func (h *Harness) deleteDependentHelpers(ctx context.Context, parentID string) {
 }
 
 func (h *Harness) waitEnded(ctx context.Context, id string) {
-	h.mu.Lock()
-	ended := h.ended[id]
-	h.mu.Unlock()
+	ended := h.ledger.endOf(id)
 	if ended == nil {
 		return
 	}

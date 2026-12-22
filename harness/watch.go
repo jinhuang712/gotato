@@ -88,13 +88,7 @@ func (h *Harness) observe(event core.Event) {
 func (h *Harness) reconcileSkipped() {
 	clear(h.titles)
 	h.localDeletes.dropFinished()
-	h.mu.Lock()
-	for id := range h.running {
-		if _, admitted := h.admissions[id]; !admitted {
-			h.clearRun(id)
-		}
-	}
-	h.mu.Unlock()
+	h.ledger.clearUnadmitted()
 	h.hub.send(contract.NoticeSessions)
 }
 
@@ -123,7 +117,7 @@ func (h *Harness) noteStop(ended core.RunEnded) {
 	if !stopped {
 		return
 	}
-	done, claimed := h.claimStop(string(ended.SessionID), ended.RunID)
+	done, claimed := h.ledger.claimStop(string(ended.SessionID), ended.RunID)
 	if !claimed {
 		return
 	}

@@ -217,9 +217,9 @@ func TestAProviderOfOtherToolsShowsNothingOfMCP(t *testing.T) {
 
 // pinnedSessions counts the Sessions whose Run holds servers.
 func (r *rig) pinnedSessions() int {
-	r.h.mu.Lock()
-	defer r.h.mu.Unlock()
-	return len(r.h.mcpPins)
+	r.h.ledger.mu.Lock()
+	defer r.h.ledger.mu.Unlock()
+	return len(r.h.ledger.mcpPins)
 }
 
 // A mounted provider with no server on is read once at an admission, and the Run

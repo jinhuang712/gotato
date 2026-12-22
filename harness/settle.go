@@ -24,7 +24,7 @@ const sessionsPrefix = "/v1/sessions/"
 
 // settler remembers which Sessions were settled and which wait for their last
 // holder to lapse, and runs the background work that Close waits for.
-// [CONCURRENCY] mu is a leaf: no other lock is taken while it is held. The lock of one Session (lock) is not: Harness.settle holds it across the store I/O, and takes titleLocks and then Harness.mu under it. So the order is sessionLife, lock, titleLocks, Harness.mu, and nobody takes one with a later one held.
+// [CONCURRENCY] mu is a leaf: no other lock is taken while it is held. The lock of one Session (lock) is not: Harness.settle holds it across the store I/O, and takes titleLocks and then runLedger.mu under it. So the order is sessionLife, lock, titleLocks, runLedger.mu, and nobody takes one with a later one held.
 type settler struct {
 	// sessions serializes the settling of each Session.
 	sessions keyedLocker

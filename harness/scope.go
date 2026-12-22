@@ -145,22 +145,13 @@ func (h *Harness) readSessionInfo(ctx context.Context, id string) (contract.Sess
 // setRunWorkspace pins workspace onto the active Run admission for id so
 // sandbox tools and registry snapshots always resolve the exact same scope.
 func (h *Harness) setRunWorkspace(id, workspace string) {
-	h.mu.Lock()
-	if admit := h.admissions[id]; admit != nil {
-		admit.workspace = workspace
-		admit.hasWorkspace = true
-	}
-	h.mu.Unlock()
+	h.ledger.withAdmission(id, func(admit *runAdmission) { admit.workspace, admit.hasWorkspace = workspace, true })
 	// [CONCURRENCY] apart from the pin, which its Run reads first; no switch of the workspace comes in between, since the Run holds the Session's scope lock.
 	h.setCachedWorkspace(id, workspace)
 }
 
 // pinnedRunWorkspace returns the workspace locked by id's active Run admission.
-func (h *Harness) pinnedRunWorkspace(id string) (string, bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if admit := h.admissions[id]; admit != nil && admit.hasWorkspace {
-		return admit.workspace, true
-	}
-	return "", false
+func (h *Harness) pinnedRunWorkspace(id string) (workspace string, pinned bool) {
+	h.ledger.withAdmission(id, func(admit *runAdmission) { workspace, pinned = admit.workspace, admit.hasWorkspace })
+	return workspace, pinned
 }

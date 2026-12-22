@@ -184,9 +184,9 @@ func TestALateRunEventKeepsTheRunInFlight(t *testing.T) {
 	t.Parallel()
 	h := newRig(t, testkit.NewFakeModel(), nil).h
 	running := func() models.RunID {
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		run, ok := h.running["s"]
+		h.ledger.mu.Lock()
+		defer h.ledger.mu.Unlock()
+		run, ok := h.ledger.running["s"]
 		if !ok {
 			return "-"
 		}
@@ -197,7 +197,7 @@ func TestALateRunEventKeepsTheRunInFlight(t *testing.T) {
 		do   func()
 		want models.RunID
 	}{
-		{"a launch reserves", func() { _ = h.reserve("s"); t.Cleanup(h.runs.Done) }, ""},
+		{"a launch reserves", func() { _ = h.reserve("s"); t.Cleanup(h.ledger.wg.Done) }, ""},
 		{"the watch reads run_ended of an older Run", func() { h.runEnded("s", "r0") }, ""},
 		{"the watch reads run_started", func() { h.runStarted("s", "r1") }, "r1"},
 		{"the launch reads run_started", func() { h.runStarted("s", "r1") }, "r1"},
@@ -323,10 +323,10 @@ func TestEventsSkippedReconcilesStuckRunning(t *testing.T) {
 	}
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
 	s := r.create("ws")
-	r.h.mu.Lock()
-	r.h.running[s.ID] = "dropped-run"
-	r.h.ended[s.ID] = make(chan struct{})
-	r.h.mu.Unlock()
+	r.h.ledger.mu.Lock()
+	r.h.ledger.running[s.ID] = "dropped-run"
+	r.h.ledger.ended[s.ID] = make(chan struct{})
+	r.h.ledger.mu.Unlock()
 
 	r.h.observe(core.EventsSkipped{Skipped: 42})
 	if r.h.isRunning(s.ID) {

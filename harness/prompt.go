@@ -68,37 +68,38 @@ func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Pro
 	if err := h.reserveOrWait(ctx, id); err != nil {
 		return nil, err
 	}
+	var held runResources
+	defer func() {
+		// [LIVENESS] every way out before launchWith owns the Run gives the reservation back here, last, or the Session would stay busy for good.
+		if held.rollback() {
+			h.unreserve(id)
+		}
+	}()
 	unlockScope, err := h.lockSessionScopeForRun(ctx, id)
 	if err != nil {
-		h.unreserve(id)
 		return nil, err
 	}
+	held.add(unlockScope)
 	release, err := h.prepareRunResources(ctx, id, &run)
 	if err != nil {
-		unlockScope()
 		return nil, err
 	}
 	// [CONCURRENCY] hold cross-Daemon scope ownership for the full runLease lifetime (including queued follow-ons).
-	fullRelease := func() {
-		release()
-		h.clearStoreScopeLease(id)
-		unlockScope()
-	}
+	held.add(func() { h.clearStoreScopeLease(id) })
+	held.add(release)
 	if run.rememberSlash {
 		text, attached := contract.SplitAttachments(run.prompt.Text)
 		run.prompt.Text = contract.JoinAttachments(rememberMessage(text, run.rememberNote, run.facts.workspace), attached)
 	}
 	versions, err := h.noteBefore(ctx, id, run)
 	if err != nil {
-		fullRelease()
-		h.unreserve(id)
 		return nil, err
 	}
 	// The facts were read before noteBefore, so a Segment that closed since, as when a compaction in the background ends now, is the Run's to tell of.
 	h.tellSegment(id, run.facts.segment)
 	update := h.runUpdate(id, run, versions)
 	request := host.RunRequest{SessionID: id, RequestID: p.RequestID, Agent: run.agent, Prompt: run.prompt.Text, Update: update}
-	handle, err := h.launchWith(request, fullRelease, onEvent)
+	handle, err := h.launchWith(request, held.handOver(), onEvent)
 	if err != nil {
 		return nil, err
 	}
@@ -111,42 +112,37 @@ func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Pro
 // lock so versions, model, and workspace stay consistent across
 // Daemons, pins whether the Run has remember, runs caller admission control
 // before workspace and MCP pinning or Record mutations, and returns the
-// combined release callback on success.
+// combined release callback on success. On failure it holds nothing; the
+// reservation stays the caller's.
 func (h *Harness) prepareRunResources(ctx context.Context, id string, run *plannedRun) (release func(), err error) {
 	fresh, err := h.verifyRunSession(ctx, id, run.facts.epoch)
 	if err != nil {
-		h.unreserve(id)
 		return nil, err
 	}
 	if err := h.reconcilePlannedAgent(run, fresh); err != nil {
-		h.unreserve(id)
 		return nil, err
 	}
 	run.facts = fresh
 	h.setRunWorkspace(id, fresh.workspace)
 	// [DATA-LOSS] a /remember that this Run cannot carry out is refused before noteBefore takes the Session back.
 	if on := h.pinRemember(id); run.rememberSlash && !on {
-		h.unreserve(id)
 		return nil, errRememberDisabled
 	}
+	var pins runResources
+	defer pins.rollback()
 	admitRelease, err := h.admit.admit(ctx, h.runner, id, run.agent)
 	if err != nil {
-		h.unreserve(id)
 		return nil, err
 	}
+	pins.add(admitRelease)
 	pinned, err := h.pin(id, fresh.workspace)
 	if err != nil {
-		admitRelease()
-		h.unreserve(id)
 		return nil, err
 	}
+	pins.add(pinned)
 	// The MCP servers are pinned last, so a refused Run reads no MCP file, and before the Run starts, so none it may use closes under it.
-	unpinMCP := h.pinMCP(id)
-	return func() {
-		unpinMCP()
-		pinned()
-		admitRelease()
-	}, nil
+	pins.add(h.pinMCP(id))
+	return pins.handOver(), nil
 }
 
 func (h *Harness) reconcilePlannedAgent(run *plannedRun, fresh facts) error {

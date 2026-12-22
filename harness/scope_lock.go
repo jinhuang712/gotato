@@ -24,7 +24,7 @@ const (
 // queued follow-on) or concurrent scope mutation is active in this Daemon or a
 // peer Daemon sharing DataDir.
 func (h *Harness) tryLockSessionScope(id string) (func(), error) {
-	unlockMem, ok := h.tryClaimScopeMem(id)
+	unlockMem, ok := h.ledger.tryClaimScope(id)
 	if !ok {
 		return nil, host.ErrBusy
 	}
@@ -68,7 +68,7 @@ func (h *Harness) lockSessionScopeForRun(ctx context.Context, id string) (func()
 }
 
 func (h *Harness) tryAcquireRunScope(ctx context.Context, id string) (func(), bool, error) {
-	unlockMem, err := h.waitClaimScopeMem(ctx, id)
+	unlockMem, err := h.ledger.waitClaimScope(ctx, id)
 	if err != nil {
 		return nil, false, err
 	}
@@ -85,55 +85,6 @@ func (h *Harness) tryAcquireRunScope(ctx context.Context, id string) (func(), bo
 		_ = f.Close()
 		unlockMem()
 	}), true, nil
-}
-
-func (h *Harness) tryClaimScopeMem(id string) (func(), bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if _, running := h.running[id]; running {
-		return nil, false
-	}
-	if _, admitted := h.admissions[id]; admitted {
-		return nil, false
-	}
-	if _, busy := h.scopeBusy[id]; busy {
-		return nil, false
-	}
-	return h.claimScopeMemLocked(id), true
-}
-
-func (h *Harness) waitClaimScopeMem(ctx context.Context, id string) (func(), error) {
-	for {
-		h.mu.Lock()
-		ch, busy := h.scopeBusy[id]
-		if !busy {
-			unlock := h.claimScopeMemLocked(id)
-			h.mu.Unlock()
-			return unlock, nil
-		}
-		h.mu.Unlock()
-		select {
-		case <-ch:
-		case <-ctx.Done():
-			return nil, fmt.Errorf("harness: wait for scope mutation: %w", ctx.Err())
-		}
-	}
-}
-
-func (h *Harness) claimScopeMemLocked(id string) func() {
-	if h.scopeBusy == nil {
-		h.scopeBusy = map[string]chan struct{}{}
-	}
-	ch := make(chan struct{})
-	h.scopeBusy[id] = ch
-	return sync.OnceFunc(func() {
-		h.mu.Lock()
-		if h.scopeBusy[id] == ch {
-			delete(h.scopeBusy, id)
-		}
-		h.mu.Unlock()
-		close(ch)
-	})
 }
 
 func (h *Harness) tryAcquireScopeFile(id string) (*os.File, bool, error) {

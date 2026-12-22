@@ -16,7 +16,7 @@ const maxCachedSessions = 4096
 
 // factsCache holds the facts of the Sessions this Instance read, ran or
 // changed.
-// [CONCURRENCY] mu is a leaf: no other lock is taken, and no store is read or written, while it is held. No method is called with Harness.mu held, and Harness.mu is not taken in one, so neither lock is ever held inside the other.
+// [CONCURRENCY] mu is a leaf: no other lock is taken, and no store is read or written, while it is held. No method is called with runLedger.mu held, and runLedger.mu is not taken in one, so neither lock is ever held inside the other.
 type factsCache struct {
 	mu    sync.Mutex
 	items map[string]*cachedFacts
@@ -258,8 +258,8 @@ func (h *Harness) pruneSessions(keepID string) {
 // [CONCURRENCY] the cache and the Runs are looked at under one lock at a time, the cache first: what is put while the Runs are looked at is newer than upTo and stays. A Run marked after that look makes the snapshot stale.
 func (h *Harness) pruneSnapshot() pruneSnapshot {
 	upTo := h.sessions.lastPut()
-	inFlight, gen := h.inFlightIDs()
-	return pruneSnapshot{upTo: upTo, inFlight: inFlight, stale: func() bool { return h.runGen.Load() != gen }}
+	inFlight, gen := h.ledger.inFlightIDs()
+	return pruneSnapshot{upTo: upTo, inFlight: inFlight, stale: func() bool { return h.ledger.runGen.Load() != gen }}
 }
 
 // resetFacts replaces any cached state for a freshly created Record, ensuring
@@ -267,7 +267,7 @@ func (h *Harness) pruneSnapshot() pruneSnapshot {
 // [CONCURRENCY] the facts come last, so whoever reads those of the new Record finds no mark of a Run of the old one.
 func (h *Harness) resetFacts(id string, f facts) facts {
 	h.settler.unsettle(id)
-	h.forgetRuns(id)
+	h.ledger.forget(id)
 	h.sessions.reset(id, f)
 	return f
 }
@@ -277,14 +277,5 @@ func (h *Harness) resetFacts(id string, f facts) facts {
 func (h *Harness) forget(id string) {
 	h.settler.unsettle(id)
 	h.sessions.delete(id)
-	h.forgetRuns(id)
-}
-
-// forgetRuns drops what is kept of the Session's past Runs.
-func (h *Harness) forgetRuns(id string) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	delete(h.lastEnded, id)
-	delete(h.stops, id)
-	delete(h.closed, id)
+	h.ledger.forget(id)
 }

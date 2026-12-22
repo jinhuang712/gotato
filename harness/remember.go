@@ -72,11 +72,7 @@ func (h *Harness) rememberEnabled() bool {
 // and returns it. Turning it on or off counts at the next Run.
 func (h *Harness) pinRemember(id string) bool {
 	on := h.rememberEnabled()
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if admit := h.admissions[id]; admit != nil {
-		admit.remember, admit.hasRemember = on, true
-	}
+	h.ledger.withAdmission(id, func(admit *runAdmission) { admit.remember, admit.hasRemember = on, true })
 	return on
 }
 
@@ -84,32 +80,34 @@ func (h *Harness) pinRemember(id string) bool {
 // Run that holds the pin, and reports whether that changed it. A Run keeps the
 // pin it has.
 func (h *Harness) repinRemember(id string, run models.RunID) (changed bool) {
-	admit := h.followsRemember(id, run)
-	if admit == nil {
+	followed := h.followsRemember(id, run)
+	if followed == nil {
 		return false
 	}
 	on := h.rememberEnabled()
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	changed = admit.remember != on
-	admit.remember, admit.rememberRun = on, run
+	h.ledger.withAdmission(id, func(admit *runAdmission) {
+		// The feature was read with no lock held, so this may be the admission of a later Run.
+		if admit == followed {
+			changed = admit.remember != on
+			admit.remember, admit.rememberRun = on, run
+		}
+	})
 	return changed
 }
 
 // followsRemember returns the admission of the Session when its pin belongs to
 // a Run before run. A pin that no Run has yet becomes that of run.
-func (h *Harness) followsRemember(id string, run models.RunID) *runAdmission {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	admit := h.admissions[id]
-	if admit == nil || !admit.hasRemember || run == "" || admit.rememberRun == run {
-		return nil
-	}
-	if admit.rememberRun == "" {
-		admit.rememberRun = run
-		return nil
-	}
-	return admit
+func (h *Harness) followsRemember(id string, run models.RunID) (followed *runAdmission) {
+	h.ledger.withAdmission(id, func(admit *runAdmission) {
+		switch {
+		case !admit.hasRemember, run == "", admit.rememberRun == run:
+		case admit.rememberRun == "":
+			admit.rememberRun = run
+		default:
+			followed = admit
+		}
+	})
+	return followed
 }
 
 // rememberOffered reports whether the Session has the remember tool: as its Run
@@ -122,12 +120,8 @@ func (h *Harness) rememberOffered(id string) bool {
 }
 
 func (h *Harness) pinnedRemember(id string) (on, pinned bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if admit := h.admissions[id]; admit != nil {
-		return admit.remember, admit.hasRemember
-	}
-	return false, false
+	h.ledger.withAdmission(id, func(admit *runAdmission) { on, pinned = admit.remember, admit.hasRemember })
+	return on, pinned
 }
 
 // queuedRemember reports whether the Run in flight of the Session can carry out

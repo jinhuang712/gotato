@@ -193,9 +193,9 @@ func TestARunThatFollowsIsHeldByASecondPause(t *testing.T) {
 	p.open("near")
 	eventually(t, "the next Run", func() bool {
 		runs := p.runsOf(near)
-		p.h.mu.Lock()
-		defer p.h.mu.Unlock()
-		return len(runs) == 2 && p.h.running[near] == runs[1]
+		p.h.ledger.mu.Lock()
+		defer p.h.ledger.mu.Unlock()
+		return len(runs) == 2 && p.h.ledger.running[near] == runs[1]
 	})
 	p.parks(near)
 	p.open("next")
@@ -226,7 +226,7 @@ func TestALateRunEventKeepsTheRunToPause(t *testing.T) {
 	if err := h.reserve("s"); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(h.runs.Done)
+	t.Cleanup(h.ledger.wg.Done)
 	for _, step := range []struct {
 		what string
 		do   func()

@@ -2,6 +2,7 @@ package harness
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -40,6 +41,40 @@ type launchHandle struct {
 	runID func() models.RunID
 }
 
+// runResources are what a Run acquired before its launch, such as its scope lock
+// and its pins, each with what lets go of it.
+type runResources struct {
+	releases   []func()
+	handedOver bool
+}
+
+// add keeps the release of what was acquired last.
+func (r *runResources) add(release func()) { r.releases = append(r.releases, release) }
+
+// release lets go of everything, the last acquired first.
+func (r *runResources) release() {
+	for _, release := range slices.Backward(r.releases) {
+		release()
+	}
+}
+
+// handOver returns the release for a new owner to call. rollback does nothing
+// from then on.
+func (r *runResources) handOver() (release func()) {
+	r.handedOver = true
+	return r.release
+}
+
+// rollback releases everything unless handOver gave it away, and reports whether
+// it did. It is for a defer, so an error or a panic leaves nothing held.
+func (r *runResources) rollback() bool {
+	if r.handedOver {
+		return false
+	}
+	r.release()
+	return true
+}
+
 // launch runs request in a goroutine under the Harness's context and waits for
 // its admission.
 func (h *Harness) launch(request host.RunRequest, release func()) error {
@@ -51,6 +86,8 @@ func (h *Harness) launch(request host.RunRequest, release func()) error {
 // request cancels, and waits for its admission. The Run counts as ended at its
 // run_ended, while the admission (and its scope ownership) stays held until the
 // Runner releases it after any follow-on Runs settle.
+// It owns release and the reservation of the Session from the call on, and lets
+// go of both once: also when it fails, as the Runner refused the Run.
 func (h *Harness) launchWith(request host.RunRequest, release func(), onEvent func(core.Event)) (*launchHandle, error) {
 	h.markLaunched(request.SessionID)
 	finish := sync.OnceFunc(func() {
@@ -58,7 +95,7 @@ func (h *Harness) launchWith(request host.RunRequest, release func(), onEvent fu
 			release()
 		}
 		h.clearAdmission(request.SessionID)
-		h.runs.Done()
+		h.ledger.done()
 	})
 	task := &launchTask{
 		h:        h,
@@ -69,7 +106,7 @@ func (h *Harness) launchWith(request host.RunRequest, release func(), onEvent fu
 		refused:  make(chan error, 1),
 		done:     make(chan runOutcome, 1),
 	}
-	h.runs.Go(task.run)
+	h.ledger.goRun(task.run)
 	select {
 	case <-task.admitted:
 		return &launchHandle{done: task.done, runID: task.runID}, nil

@@ -14,7 +14,6 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
-	"github.com/jinhuang712/gotato/models"
 )
 
 // fillFacts puts n Sessions in the cache that nothing may evict, since each has
@@ -198,7 +197,7 @@ func TestFactsCachePruneIsCalledOffByANewRun(t *testing.T) {
 			if err := h.reserve("s"); err != nil {
 				t.Fatal(err)
 			}
-			t.Cleanup(h.runs.Done)
+			t.Cleanup(h.ledger.wg.Done)
 		},
 		"the watch sees a Run that nobody reserved": func(_ *testing.T, h *Harness) { h.runStarted("s", "r1") },
 	} {
@@ -245,7 +244,7 @@ func TestFactsCachePruneLosesNoRenameDuringAnAdmission(t *testing.T) {
 			if err := h.reserve(id); err != nil {
 				t.Fatal(err)
 			}
-			t.Cleanup(h.runs.Done)
+			t.Cleanup(h.ledger.wg.Done)
 			rec, err := h.openRecord(t.Context(), id)
 			if err != nil {
 				t.Fatal(err)
@@ -284,16 +283,16 @@ func TestFactsCachePruneLosesNoRenameDuringAnAdmission(t *testing.T) {
 // changes while it waits for these stays.
 func TestFactsCachePruneNotesTheFactsBeforeTheRuns(t *testing.T) {
 	t.Parallel()
-	h := &Harness{sessions: newFactsCache()}
+	h := &Harness{sessions: newFactsCache(), ledger: newRunLedger()}
 	ids := []string{"idle", "renamed"}
 	for _, id := range ids {
 		h.sessions.reset(id, facts{title: "stored"})
 	}
 	fillFacts(&h.sessions, maxCachedSessions)
-	h.mu.Lock()
+	h.ledger.mu.Lock()
 	over := untilItWaits(t, func() { h.pruneSessions("") })
 	h.sessions.update("renamed", func(f *facts) { f.byPerson = true })
-	h.mu.Unlock()
+	h.ledger.mu.Unlock()
 	<-over
 	holdsFacts(t, &h.sessions, ids, "renamed")
 }
@@ -302,11 +301,9 @@ func TestFactsCachePruneNotesTheFactsBeforeTheRuns(t *testing.T) {
 // flight or admitted here.
 func TestFactsCacheKeepsTheRunsInFlight(t *testing.T) {
 	t.Parallel()
-	h := &Harness{
-		sessions:   newFactsCache(),
-		running:    map[string]models.RunID{"running": "r1"},
-		admissions: map[string]*runAdmission{"admitted": {}},
-	}
+	h := &Harness{sessions: newFactsCache(), ledger: newRunLedger()}
+	h.ledger.running["running"] = "r1"
+	h.ledger.admissions["admitted"] = &runAdmission{}
 	ids := []string{"idle", "running", "admitted", "new"}
 	for _, id := range ids[:3] {
 		h.remember(id, facts{title: "stored"})
@@ -374,19 +371,16 @@ func TestFactsCacheAndRunStateAreLockedApart(t *testing.T) {
 			name  string
 			locks func(h *Harness) (busy, free *sync.Mutex)
 		}{
-			{"the facts are busy", func(h *Harness) (busy, free *sync.Mutex) { return &h.sessions.mu, &h.mu }},
-			{"the Runs are busy", func(h *Harness) (busy, free *sync.Mutex) { return &h.mu, &h.sessions.mu }},
+			{"the facts are busy", func(h *Harness) (busy, free *sync.Mutex) { return &h.sessions.mu, &h.ledger.mu }},
+			{"the Runs are busy", func(h *Harness) (busy, free *sync.Mutex) { return &h.ledger.mu, &h.sessions.mu }},
 		} {
 			t.Run(what+"/"+c.name, func(t *testing.T) {
 				t.Parallel()
-				h := &Harness{
-					sessions:   newFactsCache(),
-					running:    map[string]models.RunID{"s": "r1"},
-					admissions: map[string]*runAdmission{"s": {}},
-					mcpPins:    map[string]*mcpRunPin{},
-				}
+				h := &Harness{sessions: newFactsCache(), ledger: newRunLedger()}
+				h.ledger.running["s"] = "r1"
+				h.ledger.admissions["s"] = &runAdmission{}
 				h.sessions.reset("s", facts{})
-				h.setMCPPin("s", onePin{})
+				h.ledger.setMCPPin("s", onePin{})
 				busy, free := c.locks(h)
 				waitsWithout(t, busy, free, func() { step(h) })
 			})

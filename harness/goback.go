@@ -231,33 +231,15 @@ type stopLetter struct {
 	done chan struct{}
 }
 
-// claimStop claims the letter of a Run's stop. It reports false when it was
-// claimed before; the caller that claims it closes done.
-func (h *Harness) claimStop(id string, run models.RunID) (done chan struct{}, claimed bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if letter, ok := h.stops[id]; ok && letter.run == run {
-		return letter.done, false
-	}
-	if h.stops == nil {
-		h.stops = map[string]stopLetter{}
-	}
-	done = make(chan struct{})
-	h.stops[id] = stopLetter{run: run, done: done}
-	return done, true
-}
-
 // closeStop makes sure that no letter about the Session's last Run comes
 // later: it waits for one on its way, and claims one the watch has not found.
 // [CONCURRENCY] the watch may read a Run's end after the Session went back past that Run, and the letter would tell of a Run the model cannot see.
 func (h *Harness) closeStop(ctx context.Context, id string) error {
-	h.mu.Lock()
-	last := h.lastEnded[id]
-	h.mu.Unlock()
+	last := h.ledger.lastEndedOf(id)
 	if last == "" {
 		return nil
 	}
-	done, claimed := h.claimStop(id, last)
+	done, claimed := h.ledger.claimStop(id, last)
 	if claimed {
 		close(done)
 		return nil

@@ -191,34 +191,13 @@ type Harness struct {
 	streamCtx    context.Context
 	streamCancel context.CancelFunc
 
-	mu sync.Mutex
-	// running holds each Session with a Run in flight here, with the ID of
-	// that Run: empty while a Run the Harness launched has not started.
-	// admissions tracks ownership of an admitted Run and any follow-on Runs
-	// until the Runner releases the admission.
-	// lastEnded is the ID of the last Run of each Session that ended, made
-	// at the first.
-	running    map[string]models.RunID
-	admissions map[string]*runAdmission
-	lastEnded  map[string]models.RunID
-	// runGen counts the entries added to running and admissions.
-	// [CONCURRENCY] it is added to with mu held, in the step that adds the entry, and read without mu, so that prune learns of a new Run while it holds the lock of the cache.
-	runGen atomic.Uint64
-	// stops holds the letter of each Session's last Run that was stopped or
-	// gone back past, made at the first.
-	stops map[string]stopLetter
-	// closed holds the Segments of each Session that closed with no Run in
-	// flight, for the letters of its next Run, made at the first.
-	closed   map[string][]core.Segment
-	ended    map[string]chan struct{}
-	mcpPins  map[string]*mcpRunPin
-	draining bool
-	runs     sync.WaitGroup
-	watched  chan struct{}
+	// ledger marks the Runs in flight here, and keeps what goes with them.
+	ledger  runLedger
+	watched chan struct{}
 
 	// sessions, signIns, registered, keySeen, localDeletes and settler are apart
-	// from mu: each guards itself.
-	// [CONCURRENCY] the mu of each is a leaf that never takes this mu, and none of them is called with this mu held. Only the lock of one Session in settler is held while this mu is taken, never the other way round.
+	// from ledger: each guards itself.
+	// [CONCURRENCY] the mu of each is a leaf that never takes ledger.mu, and none of them is called with ledger.mu held. Only the lock of one Session in settler is held while ledger.mu is taken, never the other way round.
 
 	// sessions caches the facts of the Sessions.
 	sessions factsCache
@@ -247,7 +226,6 @@ type Harness struct {
 	// watch or request cleanup adds one, and Close waits once it is over.
 	letters        sync.WaitGroup
 	sessionLife    keyedLocker
-	scopeBusy      map[string]chan struct{}
 	fileSweeper    coalescer
 	scratchSweeper coalescer
 
@@ -317,11 +295,8 @@ func newHarness(cfg Config) (*Harness, error) {
 		started:      time.Now(),
 		profiles:     profile.NewRegistry(nil),
 		sessions:     newFactsCache(),
-		running:      map[string]models.RunID{},
-		admissions:   map[string]*runAdmission{},
-		ended:        map[string]chan struct{}{},
+		ledger:       newRunLedger(),
 		registered:   newProfileBook(),
-		mcpPins:      map[string]*mcpRunPin{},
 		signIns:      newSignInBook(),
 		localDeletes: newLocalDeletes(),
 		settler:      newSettler(),

@@ -210,13 +210,7 @@ func (h *Harness) scratchSessions(ctx context.Context) (keep, active map[string]
 	for _, info := range infos {
 		keep[info.ID] = true
 	}
-	h.mu.Lock()
-	active = make(map[string]bool, len(h.running))
-	for id := range h.running {
-		active[id] = true
-	}
-	h.mu.Unlock()
-	return keep, active, nil
+	return keep, h.ledger.runningIDs(), nil
 }
 
 // isNotFound reports whether err says a Session does not exist.

@@ -89,7 +89,7 @@ func (h *Harness) choose(s setup, f facts, p contract.Prompt) (model, effort str
 // first takes the Session back when the Prompt says to which message. It
 // returns the Versions to keep with the Run, as noteConfigChange does.
 func (h *Harness) noteBefore(ctx context.Context, id string, run plannedRun) (versions string, err error) {
-	closed := h.takeClosed(id)
+	closed := h.ledger.takeClosed(id)
 	given, err := h.prepareBeforeConfig(ctx, id, run, closed)
 	if err != nil {
 		return "", err
@@ -119,9 +119,7 @@ func (h *Harness) prepareBeforeConfig(ctx context.Context, id string, run planne
 // the Run did not write, because it stopped first. A Run that ended here is
 // the watch's to tell. The caller holds the Session's reservation.
 func (h *Harness) noteLostStop(ctx context.Context, id string, f facts) {
-	h.mu.Lock()
-	here := h.lastEnded[id]
-	h.mu.Unlock()
+	here := h.ledger.lastEndedOf(id)
 	if f.stopped == "" || f.stopped == here {
 		return
 	}

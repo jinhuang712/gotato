@@ -213,7 +213,7 @@ func TestLaunchReleasesPinsWhenRunnerRefusesBeforeAdmission(t *testing.T) {
 	if !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("launch without a prompt = %v, want invalid_argument", err)
 	}
-	r.h.runs.Wait()
+	r.h.ledger.wg.Wait()
 	if count := releases.Load(); count != 1 {
 		t.Fatalf("released %d times, want once", count)
 	}
@@ -240,11 +240,11 @@ func TestMessageQueueMissRaceGuards(t *testing.T) {
 	})
 	s := r.create("ws")
 
-	// Simulate the race where h.running still marks a Run that already exited Runner.
-	r.h.mu.Lock()
-	r.h.running[s.ID] = "ended-run"
-	r.h.ended[s.ID] = make(chan struct{})
-	r.h.mu.Unlock()
+	// Simulate the race where ledger.running still marks a Run that already exited Runner.
+	r.h.ledger.mu.Lock()
+	r.h.ledger.running[s.ID] = "ended-run"
+	r.h.ledger.ended[s.ID] = make(chan struct{})
+	r.h.ledger.mu.Unlock()
 
 	if status := r.do(http.MethodPost, path(contract.RouteMessages, s.ID), contract.Message{Kind: "bogus", Text: "hi"}, nil); status != http.StatusBadRequest {
 		t.Fatalf("unknown kind while running = %d, want 400", status)

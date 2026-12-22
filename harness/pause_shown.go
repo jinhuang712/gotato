@@ -2,7 +2,6 @@ package harness
 
 import (
 	"context"
-	"maps"
 	"slices"
 	"time"
 
@@ -22,11 +21,8 @@ func (h *Harness) pauseOf(ctx context.Context, id string) string {
 	if held, _ := h.pauses.holding(id); !held {
 		return ""
 	}
-	h.mu.Lock()
-	run := h.running[id]
-	h.mu.Unlock()
 	// [LIVENESS] the Runner would wait for a Run that is still to start, and the list with it.
-	if run == "" {
+	if h.ledger.runOf(id) == "" {
 		return contract.PausePausing
 	}
 	if state, err := h.runner.PauseState(ctx, id); err == nil && state.Waiting {
@@ -63,9 +59,7 @@ func (h *Harness) watchPausing() {
 
 // pausingIDs lists the Sessions whose held Run does not wait yet, sorted.
 func (h *Harness) pausingIDs() []string {
-	h.mu.Lock()
-	ids := slices.Collect(maps.Keys(h.admissions))
-	h.mu.Unlock()
+	ids := h.ledger.admittedIDs()
 	slices.Sort(ids)
 	return slices.DeleteFunc(ids, func(id string) bool { return h.pauseOf(h.ctx, id) != contract.PausePausing })
 }

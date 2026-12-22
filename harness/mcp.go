@@ -95,7 +95,7 @@ func (h *Harness) pinMCP(id string) (release func()) {
 	if held == nil {
 		return func() {}
 	}
-	drop := h.setMCPPin(id, held)
+	drop := h.ledger.setMCPPin(id, held)
 	return func() {
 		drop()
 		held.Release()
