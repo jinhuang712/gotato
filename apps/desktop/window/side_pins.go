@@ -6,9 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/style"
-	"github.com/egoist/mygo/ui"
-
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -97,57 +94,6 @@ func (l listing) pinnedLines(pins []contract.SessionInfo) []sideItem {
 	return lines
 }
 
-// heldOrder is the order the list keeps while the pointer moves over it: the
-// pinned conversations as they stand, and when every conversation last
-// changed. A card that a change sends elsewhere then never slides out from
-// under a click.
-type heldOrder struct {
-	pinned []string
-	clock  map[string]time.Time
-}
-
-// holdRest is how long a pointer at rest still holds the list. A pointer
-// parked on the sidebar while the person types holds nothing.
-const holdRest = 1500 * time.Millisecond
-
-// orderHold keeps the list's order still while the pointer moves over it,
-// until the pointer leaves or rests.
-type orderHold struct {
-	held   *ui.Signal[*heldOrder]
-	cancel func()
-}
-
-// newOrderHold returns a hold that holds nothing.
-func newOrderHold() orderHold {
-	return orderHold{held: ui.NewSignal[*heldOrder](nil), cancel: func() {}}
-}
-
-// holdOrder is called as the pointer moves over the list: it keeps the order
-// on screen, and lets it go once the pointer has rested for holdRest.
-func (a *App) holdOrder(c *ui.Context, shown []sideItem) {
-	if a.hold.held.Peek() == nil {
-		h := &heldOrder{clock: map[string]time.Time{}}
-		for _, it := range shown {
-			if it.kind == itemRow && it.pinned {
-				h.pinned = append(h.pinned, it.row.ID)
-			}
-		}
-		for _, s := range a.sessions.Peek() {
-			h.clock[s.ID] = s.UpdatedAt
-		}
-		a.hold.held.Set(h)
-	}
-	a.hold.cancel()
-	a.hold.cancel = c.After(holdRest, a.releaseOrder)
-}
-
-// releaseOrder lets the list take the order its conversations now have.
-func (a *App) releaseOrder() {
-	a.hold.cancel()
-	a.hold.cancel = func() {}
-	a.hold.held.Set(nil)
-}
-
 // isPinned reports whether the person pinned a conversation.
 func (a *App) isPinned(id string) bool {
 	_, ok := a.prefs.Peek().Pinned[id]
@@ -185,104 +131,4 @@ func (a *App) togglePinned() {
 	p := a.prefs.Peek()
 	p.PinnedFolded = !p.PinnedFolded
 	a.setPrefs(p)
-}
-
-// reveal unfolds what hides a conversation in the list as it is grouped:
-// Pinned for a pinned one, and for any other its folder or its day.
-func (a *App) reveal(id string) {
-	s, ok := a.session(id)
-	if !ok {
-		return
-	}
-	p := a.prefs.Peek()
-	if open := p.unfolded(s, a.cfg.Now()); !samePlaces(p, open) {
-		a.setPrefs(open)
-	}
-}
-
-// unfolded is the Prefs with the group open that holds a Session, as the
-// list is grouped.
-func (p Prefs) unfolded(s contract.SessionInfo, now time.Time) Prefs {
-	if _, pinned := p.Pinned[s.ID]; pinned {
-		p.PinnedFolded = false
-		return p
-	}
-	switch viewGroup.value(p) {
-	case groupFolder:
-		if slices.Contains(p.Folded, s.Workspace) {
-			p.Folded = toggled(p.Folded, s.Workspace)
-		}
-	case groupDate:
-		if at := dayBucket(p.listedAt(s), now); dayFolded(p.Days, at) {
-			p.Days = daysWith(p.Days, dayIDs[at], false)
-		}
-	}
-	return p
-}
-
-// listedAt is the time the list places a Session by, among the days: when it
-// was made while the list is sorted so, else when it last changed.
-func (p Prefs) listedAt(s contract.SessionInfo) time.Time {
-	if viewSort.value(p) == sortCreated {
-		return createdOf(s)
-	}
-	return s.UpdatedAt
-}
-
-// daysWith is days with the date group id folded or not. It leaves days as
-// it is.
-func daysWith(days map[string]bool, id string, folded bool) map[string]bool {
-	out := maps.Clone(days)
-	if out == nil {
-		out = map[string]bool{}
-	}
-	out[id] = folded
-	return out
-}
-
-// samePlaces reports whether two Prefs fold the same groups.
-func samePlaces(a, b Prefs) bool {
-	return a.PinnedFolded == b.PinnedFolded && slices.Equal(a.Folded, b.Folded) && maps.Equal(a.Days, b.Days)
-}
-
-// toggleDay folds a date group, or unfolds it.
-func (a *App) toggleDay(id string) {
-	at := slices.Index(dayIDs[:], id)
-	if at < 0 {
-		return
-	}
-	p := a.prefs.Peek()
-	p.Days = daysWith(p.Days, id, !dayFolded(p.Days, at))
-	a.setPrefs(p)
-}
-
-// foldHead builds the header of a group that is the window's own, Pinned or
-// a day: a button that folds and unfolds it, with svg before its name when
-// it has one. Folded, it shows a chevron and what goes on in the group.
-func (a *App) foldHead(it sideItem, top float32, svg *ui.SVG, toggle func()) {
-	label := "Fold " + it.name
-	if it.folded {
-		label = "Unfold " + it.name
-	}
-	head := ui.ButtonBase().Key(it.key).Label(label).
-		Style(style.Height(headHeight), style.Margin(top, 0, 0, 0), style.Padding(0, rowPad), style.Radius(radiusControl), style.NoShrink(true),
-			style.TextColor(a.look.muted), ground)
-	if it.folded {
-		head.Tooltip(it.tally.words())
-	}
-	head.Children(func() {
-		ui.Row().Style(style.Width(style.Fill), style.Gap(headGap)).Children(func() {
-			if svg != nil {
-				ui.Icon(svg).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true))
-			}
-			a.headName(it.name)
-			if !it.folded {
-				return
-			}
-			ui.Icon(iconRight).Style(style.Width(chevronSize), style.Height(chevronSize), style.NoShrink(true))
-			ui.Spacer()
-			a.foldedEnd(it)
-		})
-	})
-	head.OnClick(toggle)
 }
