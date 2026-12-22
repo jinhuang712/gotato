@@ -163,3 +163,44 @@ const (
 	caretWidth = 2
 	caretGap   = 3
 )
+
+// greetingStyle is how the line a new conversation opens with is set: the
+// one large text of the window, heavy, and set tight.
+var greetingStyle = s.Of(s.FontSize(greetingSize), s.FontWeight(s.Weight(greetingWeight)), s.LetterSpacing(greetingTracking))
+
+// start builds the top of a new conversation: one line, right over the
+// composer, a little over the middle of the pane. Nothing else is on it.
+func (a *App) start() {
+	ui.Box().Style(s.Grow(1))
+	ui.Row().Style(s.NoShrink(true), s.Justify(s.Center), s.Padding(0, dockPad, startGap, dockPad)).Children(func() {
+		ui.DynamicOn(a.started.Get, func(int) { a.typed(a.greetings.draw()) })
+	})
+}
+
+// startHeight is the height the top of a new conversation takes before the
+// free room is shared out, and 0 in a conversation. A binding that calls it
+// follows which conversation is open.
+func (a *App) startHeight() float32 {
+	if a.conv() != nil {
+		return 0
+	}
+	return ui.ShapeText(greetings[0], greetingStyle, 0).Height + startGap
+}
+
+// startGap is the room between the line a new conversation opens with and
+// the composer, and startBelow how much more of the pane's free room is
+// under the composer than over the line.
+const (
+	startGap   = 22
+	startBelow = 1.5
+)
+
+// The line a new conversation opens with is the one large text of the
+// window: heavy, and set tight.
+const (
+	greetingWeight   = 600
+	greetingTracking = -0.45
+)
+
+// greetingSize is the size of the line a new conversation opens with.
+const greetingSize = 22

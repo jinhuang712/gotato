@@ -1,0 +1,161 @@
+package window
+
+import (
+	"context"
+	"sync"
+
+	"github.com/jinhuang712/gotato/core"
+
+	"github.com/jinhuang712/gotato/harness/timeline"
+)
+
+// feed is what one follow of a conversation read and the UI thread has not
+// taken yet. The goroutine that reads the Daemon fills it.
+type feed struct {
+	mu    sync.Mutex
+	inbox []core.Event
+	// waiting says the UI thread is asked to take the inbox.
+	waiting bool
+	// reading says the inbox is still a history being read, which shows only
+	// once it is whole, and anew that it starts a Record from its first Event.
+	reading, anew bool
+}
+
+// follow starts to read the conversation's Events, until its stop is called.
+// They reach the UI thread in batches, so that a burst of deltas redraws
+// once, and the history in one batch, so that a long conversation opens whole.
+func (a *App) follow(cv *conversation) {
+	ctx, stop := context.WithCancel(a.ctx)
+	f := &feed{reading: true, anew: true}
+	cv.stop, cv.feed = stop, f
+	cv.read.Set(false)
+	// post runs fn on the UI thread unless the conversation was let go since.
+	post := func(fn func()) {
+		a.cfg.Post(func() {
+			if cv.feed == f {
+				fn()
+			}
+		})
+	}
+	deliver := func(change func()) {
+		if f.deliver(change) {
+			post(func() {
+				cv.drain(f)
+				a.letGo(cv.id)
+			})
+		}
+	}
+	go func() {
+		err := a.cfg.Backend.Watch(ctx, cv.id, Watcher{
+			Apply:    func(e core.Event) { deliver(func() { f.inbox = append(f.inbox, e) }) },
+			CaughtUp: func() { deliver(func() { f.reading = false }) },
+			Reset:    func() { deliver(func() { f.inbox, f.reading, f.anew = nil, true, true }) },
+			Link: func(up bool) {
+				post(func() { cv.down.Set(!up) })
+				if !up {
+					// What came of the history shows while the Daemon is away.
+					deliver(func() { f.reading = false })
+				}
+			},
+		})
+		if err != nil && ctx.Err() == nil {
+			post(func() { a.unfollowed(cv, err) })
+		}
+	}()
+}
+
+// deliver changes the feed and reports whether to ask the UI thread to take
+// it: once, however many changes come before it does, and not while the
+// history is being read.
+func (f *feed) deliver(change func()) (ask bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	change()
+	ask = !f.waiting && !f.reading
+	f.waiting = f.waiting || ask
+	return ask
+}
+
+// take empties the feed. ok is false while the history is being read, and
+// nothing is taken then.
+func (f *feed) take() (events []core.Event, anew, ok bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.waiting = false
+	if f.reading {
+		return nil, false, false
+	}
+	events, anew = f.inbox, f.anew
+	f.inbox, f.anew = nil, false
+	return events, anew, true
+}
+
+// freshTimeline drops the inspection and reply counts tied to the old history.
+// The caller publishes the new timeline once any replay is complete.
+func (cv *conversation) freshTimeline() *timeline.State {
+	cv.replyOutput = replyOutput{}
+	cv.history = contextHistory{revision: cv.history.revision + 1}
+	cv.contextMessages = nil
+	cv.budget = segmentBudget{}
+	return timeline.New()
+}
+
+// drain folds what the feed holds into the state, on the UI thread, and
+// tells what shows the state that it changed.
+func (cv *conversation) drain(f *feed) {
+	events, anew, ok := f.take()
+	if !ok {
+		return
+	}
+	state, ran := cv.live.Peek(), false
+	if anew {
+		state = cv.freshTimeline()
+	}
+	for _, e := range events {
+		cv.applyEvent(state, e)
+	}
+	if !anew {
+		ran = cv.happened(events)
+	}
+	// [CONCURRENCY] Publishing an empty timeline first would trigger a preview during an active Run.
+	if anew {
+		cv.live.Set(state)
+	}
+	if ran || state.Run().Running {
+		// The conversation goes on as it stands, wherever its message was sent.
+		cv.version.Set("")
+	}
+	if !anew && len(events) > 0 {
+		cv.live.Notify()
+	}
+	cv.read.Set(true)
+}
+
+// happened follows what Events that are not a replay say beside the timeline: a
+// compaction that ended takes the refusal of an earlier one away. It reports
+// whether a Run started.
+func (cv *conversation) happened(events []core.Event) (ran bool) {
+	for _, e := range events {
+		switch e.Kind() {
+		case core.EventKindRunStarted:
+			ran = true
+		case core.EventKindCompactionEnded:
+			cv.clearRefusedCompaction()
+		}
+	}
+	return ran
+}
+
+func (cv *conversation) applyEvent(state *timeline.State, e core.Event) {
+	head := state.Head()
+	changed := state.Apply(e)
+	// SegmentClosed advances the head without changing the visible timeline.
+	if state.Head() != head || e.Head().Number == 0 {
+		cv.history.apply(e)
+	}
+	if changed {
+		if reply, ok := e.(core.ReplyEnded); ok {
+			cv.replyOutput = replyOutput{reply.RunID, reply.Turn, reply.Message.Usage.OutputTokens}
+		}
+	}
+}
