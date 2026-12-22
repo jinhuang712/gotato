@@ -1,6 +1,8 @@
 package window
 
 import (
+	"cmp"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -125,6 +127,8 @@ func (a *App) chartView(cv *conversation, card string) chartView {
 		return a.newSpeedView()
 	case cardProgress:
 		return a.newProgressView()
+	case cardTasks:
+		return a.newTasksView(cv)
 	}
 	return nil
 }
@@ -203,7 +207,8 @@ func (a *App) inspectionHeader(preview *ui.Signal[bool], card string, cv *conver
 		}, func() {
 			title, mark := "Usage", usageMark
 			if card != usageTarget {
-				title, mark = a.face(cv, a.prefs.Peek().card(card)).title, cardIcon(card)
+				face := a.face(cv, a.prefs.Peek().card(card))
+				title, mark = cmp.Or(face.pageTitle, face.title), cardIcon(card)
 			}
 			a.mark(mark, a.look.text, contextMarkSize+1)
 			contextHeading(title)

@@ -32,7 +32,8 @@ func (a *App) taskTallies(now taskSum) []tally { return now.tallies(a.taskInks()
 // in the large one every task. A click opens the tasks in a column.
 func (a *App) tasksCard(card CardPref) cardFace {
 	return cardFace{
-		title: tasksTitle,
+		title:     tasksTitle,
+		pageTitle: tasksPageTitle,
 		body: func() {
 			switch card.Size {
 			case cardLarge:
@@ -43,7 +44,6 @@ func (a *App) tasksCard(card CardPref) cardFace {
 				ui.DynamicOn(func() taskSum { return sumOf(a.tasksHere.Get()) }, func(now taskSum) { a.tasksSmall(card, now) })
 			}
 		},
-		details: a.tasksDetails,
 	}
 }
 
@@ -130,22 +130,13 @@ func (a *App) tasksWhole() {
 	ui.DynamicOn(func() int { return len(a.tasksHere.Get()) }, func(n int) {
 		ui.Row().Style(s.Height(cardHead), s.NoShrink(true)).Children(func() { a.counted(tasksTitle, n) })
 	})
-	a.rowsBox(cardTasks, func(columns func() int) { a.tasksList(columns, filesShown) })
+	a.rowsBox(cardTasks, a.tasksList)
 }
 
-// tasksList builds every task of the conversation, at most shown of them in
+// tasksList builds every task of the conversation, at most filesShown of them in
 // view.
-func (a *App) tasksList(columns func() int, shown int) {
-	rowList(a.tasksHere.Get, fitted(columns, func() int { return len(a.tasksHere.Get()) }), shown, a.taskCell)
-}
-
-// tasksDetails builds what a click on the card opens: the states in words,
-// which the icons stand for, and every task.
-func (a *App) tasksDetails() {
-	ui.DynamicOn(func() taskSum { return sumOf(a.tasksHere.Get()) }, func(sum taskSum) {
-		a.inspectionCounts(plural(sum.total(), "task"), sum.words(), a.taskTallies(sum), nil)
-	})
-	a.tasksList(func() int { return 1 }, expandedList)
+func (a *App) tasksList(columns func() int) {
+	rowList(a.tasksHere.Get, fitted(columns, func() int { return len(a.tasksHere.Get()) }), filesShown, a.taskCell)
 }
 
 // logOf is the path of the log of a task that the window can open, and "" for

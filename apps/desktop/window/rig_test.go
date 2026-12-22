@@ -81,6 +81,8 @@ type fakeDaemon struct {
 	spaces fakeSpaces
 	// mcp are the MCP servers the fake keeps.
 	mcp fakeMCP
+	// logs are the outputs of the background tasks the fake keeps.
+	logs fakeLogs
 	// rules are the changes of rules an Agent suggested to the fake.
 	rules fakeRules
 	// moves are the changes of folder the fake was asked for.
@@ -193,7 +195,7 @@ func (d *fakeDaemon) Helpers(context.Context, string) ([]contract.Helper, error)
 func (d *fakeDaemon) Tasks(context.Context) ([]contract.TaskInfo, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return append([]contract.TaskInfo(nil), d.tasks...), nil
+	return append([]contract.TaskInfo{}, d.tasks...), nil
 }
 
 func (d *fakeDaemon) StopTask(_ context.Context, id string) error {
@@ -296,10 +298,10 @@ func newRigView(t *testing.T, listed []contract.SessionInfo, spaces []contract.W
 	t.Cleanup(r.app.Close)
 	r.tt = ui.NewTesterWith(func() { view(r.app) }, rigWidth, rigHeight, ui.TesterOptions{Dark: true})
 	r.app.Start()
-	// The list is nil until it arrives: one that came later, also an empty
+	// A list is nil until it arrives: one that came later, also an empty
 	// one, would replace what a test set.
 	r.until("the catalog and the lists load", func() bool {
-		return r.app.loaded.Peek() && r.app.sessions.Peek() != nil && (len(spaces) == 0 || r.app.spaces.heard)
+		return r.app.loaded.Peek() && r.app.sessions.Peek() != nil && r.app.tasks.Peek() != nil && (len(spaces) == 0 || r.app.spaces.heard)
 	})
 	return r
 }

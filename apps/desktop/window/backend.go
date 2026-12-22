@@ -105,6 +105,9 @@ type Backend interface {
 	Tasks(ctx context.Context) ([]contract.TaskInfo, error)
 	// StopTask stops a background task.
 	StopTask(ctx context.Context, id string) error
+	// TaskOutput reads what a background task wrote, from a byte on or, with a
+	// negative from, from as far back from its end.
+	TaskOutput(ctx context.Context, id string, from int64, limit int) (contract.TaskOutput, error)
 	// Watch follows a conversation until ctx ends: it calls Apply for every
 	// Event in order from the start of the Record, CaughtUp once the Events
 	// the Record held as it connected were all applied, Reset when the Record

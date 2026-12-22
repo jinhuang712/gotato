@@ -39,18 +39,18 @@ func runningTasks(n int) []contract.TaskInfo {
 	return out
 }
 
-// tasksView is the conversation with the sidebar open, in which the window can
+// tasksCardView is the conversation with the sidebar open, in which the window can
 // open a path, and the paths it was asked to open.
-type tasksView struct {
+type tasksCardView struct {
 	*cardRig
 	opened []string
 }
 
 // tasksRig is the conversation with the sidebar open, the Daemon listing the
 // given tasks. The other cards are small and over the composer.
-func tasksRig(t *testing.T, tasks ...contract.TaskInfo) *tasksView {
+func tasksRig(t *testing.T, tasks ...contract.TaskInfo) *tasksCardView {
 	t.Helper()
-	r := &tasksView{cardRig: newCardRig(t)}
+	r := &tasksCardView{cardRig: newCardRig(t)}
 	r.app.cfg.OpenPath = func(path string) { r.opened = append(r.opened, path) }
 	for _, name := range []string{cardContext, cardProgress, cardFiles} {
 		r.app.setCard(CardPref{Name: name, Place: placeComposer, Size: cardSmall})
@@ -169,7 +169,7 @@ func TestTasksCardLine(t *testing.T) {
 	}
 }
 
-// A click on the card opens the states in words, and every task.
+// A click on the card opens the page of the background tasks.
 func TestTasksCardDetails(t *testing.T) {
 	r := tasksRig(t, workTasks...)
 	r.putTasks(placeSidebar, cardSmall)
@@ -177,7 +177,7 @@ func TestTasksCardDetails(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(r.tt)
-	for _, want := range []string{"Collapse to card", "2 running, 1 done, 1 failed", "npm run dev", "npm test", "rsync -a photos backup"} {
+	for _, want := range []string{"Collapse to card", tasksPageTitle, "npm run dev", "npm test", "rsync -a photos backup"} {
 		if !r.shows(want) {
 			t.Errorf("the details do not say %q: %q", want, r.tt.Texts())
 		}
@@ -197,7 +197,7 @@ func TestAClickOnATask(t *testing.T) {
 	if want := []string{"/tmp/t1.log", "/tmp/t4.log"}; !reflect.DeepEqual(r.opened, want) {
 		t.Errorf("opened %q, want %q", r.opened, want)
 	}
-	if r.shows("2 running, 1 done, 1 failed") {
+	if r.shows(tasksPageTitle) {
 		t.Error("the details opened")
 	}
 }
@@ -214,7 +214,7 @@ func TestATaskWithNoWayToOpenItsLog(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(r.tt)
-	if r.shows("2 running, 1 done, 1 failed") {
+	if r.shows(tasksPageTitle) {
 		t.Error("the details opened")
 	}
 }

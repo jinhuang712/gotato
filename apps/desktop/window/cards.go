@@ -163,11 +163,13 @@ func cardPad(card CardPref) s.Attr {
 	return s.Padding(cardPadY, cardPadX)
 }
 
-// cardFace shares its title between the card and its expanded view.
+// cardFace shares its title between the card and its expanded view, which
+// pageTitle names when it has another one.
 type cardFace struct {
-	title   string
-	body    func()
-	details func()
+	title     string
+	pageTitle string
+	body      func()
+	details   func()
 }
 
 // face is what a card of the open conversation is made of.
