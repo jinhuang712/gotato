@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -39,6 +40,8 @@ const suggestSwitch = "suggest"
 type keptRules struct {
 	list    *ui.Signal[contract.AtomicRuleList]
 	suggest *ui.Signal[bool]
+	// flawed is what is wrong in the file that says whether the Agent may.
+	flawed *ui.Signal[[]string]
 	// busy holds the switches whose change the Daemon has not answered.
 	busy               *ui.Signal[map[string]bool]
 	problem, loadError *ui.Signal[string]
@@ -49,6 +52,7 @@ func newKeptRules() keptRules {
 	return keptRules{
 		list:      ui.NewSignalFunc(contract.AtomicRuleList{}, nil),
 		suggest:   ui.NewSignal(false),
+		flawed:    ui.NewSignalFunc([]string(nil), nil),
 		busy:      ui.NewSignalFunc(map[string]bool{}, nil),
 		problem:   ui.NewSignal(""),
 		loadError: ui.NewSignal(""),
@@ -74,6 +78,13 @@ func (k *keptRules) mark(path string, on bool) {
 		}
 	}
 	k.list.Notify()
+}
+
+// none reports whether the Daemon listed the rules and there is none. A file that
+// is broken may be one, and the page says so already.
+func (k *keptRules) none() bool {
+	list := k.list.Get()
+	return list.Rules != nil && len(list.Rules) == 0 && len(list.Problems) == 0
 }
 
 // refreshRules reads the rules again while the Rules page or the view of a
@@ -112,6 +123,7 @@ func (a *App) reloadRules() {
 			k.loadError.Set("")
 			k.list.Set(list)
 			k.suggest.Set(features.Flags.Remember)
+			k.flawed.Set(features.Problems)
 		})
 	}()
 }
@@ -169,7 +181,7 @@ func (a *App) turn(key string, do func(context.Context) error, undo func(), hold
 func (a *App) rulesPage() {
 	k := &a.rules
 	a.pageTitle(pageRules)
-	a.pageProblems([]*ui.Signal[string]{k.loadError, k.problem}, func() []string { return k.list.Get().Problems })
+	a.pageProblems([]*ui.Signal[string]{k.loadError, k.problem}, a.rulesProblems)
 	ui.Column().Style(s.Margin(settingsRowInset, 0, 0, 0), s.Gap(settingsGroupGap)).Children(func() {
 		a.plainBlock("rules-settings", func() {
 			a.suggestRow()
@@ -178,7 +190,7 @@ func (a *App) rulesPage() {
 				a.draft.Set(rulesDraftText)
 			})
 		})
-		ui.Show(func() bool { list := k.list.Get().Rules; return list != nil && len(list) == 0 }, func() {
+		ui.Show(k.none, func() {
 			a.settingsBlock("no-rules", func() {
 				ui.Row().Style(s.Height(askRowHeight), s.Align(s.Center)).Children(func() {
 					ui.Text("No rules yet").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2))
@@ -187,6 +199,37 @@ func (a *App) rulesPage() {
 		})
 		ui.For(func() []string { return rulePlaces(k.list.Get().Rules) }, func(dir string) string { return dir }, a.placeRules)
 	})
+}
+
+// rulesProblems are what is wrong in the files the page shows, each once.
+func (a *App) rulesProblems() []string {
+	var lines []string
+	for _, problem := range slices.Concat(a.rules.flawed.Get(), a.rules.list.Get().Problems) {
+		if line := a.shortIn(fileProblem(problem)); !slices.Contains(lines, line) {
+			lines = append(lines, line)
+		}
+	}
+	return lines
+}
+
+// fileProblem is a problem of a file as the Daemon lists it, without the names
+// of its own errors, and with the file named once, before what is wrong with it.
+func fileProblem(problem string) string {
+	parts := slices.DeleteFunc(strings.Split(problem, ": "), func(part string) bool { return part == "rules" || part == "invalid" })
+	if len(parts) == 0 {
+		return problem
+	}
+	text := strings.Join(parts, ": ")
+	return text[strings.LastIndex(text, parts[0]):]
+}
+
+// shortIn is text with each path in it as short writes it.
+func (a *App) shortIn(text string) string {
+	words := strings.Split(text, " ")
+	for i, word := range words {
+		words[i] = a.short(word)
+	}
+	return strings.Join(words, " ")
 }
 
 // suggestRow builds the switch that lets the Agent suggest rules.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -21,6 +22,9 @@ const (
 	// rulesMaxLines is the most lines the field grows to before it scrolls.
 	rulesMaxLines = 40
 )
+
+// rulesFolder is where a place keeps its rules, a file each.
+const rulesFolder = ".gotato/rules"
 
 // codeConflict is the code of the Daemon's refusal of a change of the rules
 // that started from a text the file no longer holds.
@@ -235,7 +239,8 @@ func (a *App) rulesSection(id string, info *ui.Memo[contract.WorkspaceInfo]) {
 // spaceRules builds the rules that are a file each: the Workspace's own, and
 // then those of each folder it binds under the folder's name. Their rows are
 // those of the Rules page with no ground, which here marks what is typed in, and
-// stand at the edges of the view.
+// stand at the edges of the view. The files of a place that are broken are named
+// over its rules.
 func (a *App) spaceRules(info *ui.Memo[contract.WorkspaceInfo]) {
 	places := func() []string { return a.ruledPlaces(info.Get()) }
 	some := func() bool { return len(places()) > 0 || a.rules.loadError.Get() != "" }
@@ -246,6 +251,7 @@ func (a *App) spaceRules(info *ui.Memo[contract.WorkspaceInfo]) {
 				if dir != info.Peek().Dir {
 					a.ruledFolder(dir)
 				}
+				a.brokenRules(dir)
 				a.ruleRows(dir)
 			})
 		})
@@ -260,15 +266,58 @@ func (a *App) ruledFolder(dir string) {
 	})
 }
 
-// ruledPlaces are the places of the Workspace w that have rules: its own
-// directory and the folders it binds.
+// brokenRules builds what is wrong in the rule files of the place dir, in red,
+// and tells the folder of each to a pointer that rests on it.
+func (a *App) brokenRules(dir string) {
+	broken := func() []string { return brokenIn(a.rules.list.Get().Problems, dir) }
+	ui.For(broken, func(problem string) string { return problem }, func(problem string) {
+		full := fileProblem(problem)
+		ui.Text(brokenLine(full, dir)).Tooltip(a.shortIn(full)).
+			Style(s.FontSize(sizeCaption), s.LineHeight(ruleLeading), s.TextColor(a.look.bad), s.MaxLines(keptRuleLines), s.Padding(gapTight/2, rowEnd, gapTight/2, rowStart))
+	})
+}
+
+// brokenLine is a problem of the place dir as it stands under the name of that
+// place: a file goes by its name alone, and the place itself by none.
+func brokenLine(problem, dir string) string {
+	if reason, whole := strings.CutPrefix(problem, dir+": "); whole {
+		return sentence("The rules could not be read: " + reason)
+	}
+	return sentence(strings.ReplaceAll(strings.ReplaceAll(problem, filepath.Join(dir, rulesFolder)+"/", ""), dir+"/", ""))
+}
+
+// brokenIn are the problems that name the rule files of the place dir, the folder
+// they are in, or dir itself as one that cannot be read, each once.
+func brokenIn(problems []string, dir string) []string {
+	var in []string
+	for _, problem := range problems {
+		// [IMPORTANT] The colon ends the name: a folder inside dir, or one whose
+		// name only starts the same, is another place.
+		ofPlace := strings.HasPrefix(problem, dir+": ") || namesPath(problem, filepath.Join(dir, filepath.Dir(rulesFolder)))
+		if ofPlace && !slices.Contains(in, problem) {
+			in = append(in, problem)
+		}
+	}
+	return in
+}
+
+// namesPath reports whether text names path or something in it, and not another
+// path that has the same letters in it.
+func namesPath(text, path string) bool {
+	before, after, found := strings.Cut(text, path)
+	return found && (before == "" || strings.HasSuffix(before, " ")) && (after == "" || strings.ContainsAny(after[:1], "/: "))
+}
+
+// ruledPlaces are the places of the Workspace w that have rules, or files of
+// rules that are broken: its own directory and the folders it binds.
 func (a *App) ruledPlaces(w contract.WorkspaceInfo) []string {
 	places := []string{w.Dir}
 	for _, f := range w.Folders {
 		places = append(places, a.expand(f.Path))
 	}
-	ruled := rulePlaces(a.rules.list.Get().Rules)
-	return slices.DeleteFunc(places, func(dir string) bool { return !slices.Contains(ruled, dir) })
+	list := a.rules.list.Get()
+	ruled := rulePlaces(list.Rules)
+	return slices.DeleteFunc(places, func(dir string) bool { return !slices.Contains(ruled, dir) && len(brokenIn(list.Problems, dir)) == 0 })
 }
 
 // rulesNote builds what stands under the rules: the conflict with its two

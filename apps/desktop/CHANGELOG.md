@@ -100,6 +100,8 @@ Settings shows past which size the conversations of each model are compacted, in
 
 Settings → Models now shows each provider's logo in place of the first-letter tile whenever one is bundled, falling back to the first letter of its name when none exists.
 
+Settings → Rules now hides `No rules yet` while broken rule files are listed, surfaces `experimental.json` problems once, and shortens home paths in error lines. The Workspace view now lists broken or unreadable rule files and bound folders under their owning place with full paths in tooltips. The suggested rule card now explains metadata-only updates (keeping the summary visible inside its scroll area and following Workspace renames), surfaces non-default preference or priority attributes, and shows the `Settings changed` waiting note when approving a rule during an active task. Reply rules wrap long path lists across two lines so the folder name stays visible.
+
 ---
 
 <a id="desktop-changelog-inspection"></a>

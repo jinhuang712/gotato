@@ -26,6 +26,16 @@ const (
 	suggestedMax = 240
 )
 
+// The heights of a line of the card, in sizes of its letters: of the rule, and
+// of the smaller text under it.
+const (
+	suggestedLeading = 1.5
+	underRuleLeading = 1.45
+)
+
+// underRule are the letters of the smaller text around the rule.
+var underRule = s.Of(s.FontSize(sizeUI), s.LineHeight(underRuleLeading))
+
 // ruleCard builds the card over the composer that asks about the rules the
 // Agent suggests, one at a time, while any waits in the open conversation. All
 // there is to press is on its last line, which stays where it is as the card
@@ -61,36 +71,91 @@ var suggestedKinds = map[string]string{
 	contract.ProposalActionDisable: "Turn off a rule",
 }
 
-// suggestedWords builds what a suggestion says: the rule as its file will hold
-// it, under what it was, the Agent's reason, and what the last answer could
-// not do.
+// suggestedWords builds what a suggestion says: the rule, what it sets beside the
+// rule's text, the Agent's reason, and what the last answer could not do.
 func (a *App) suggestedWords(p suggestion) {
-	was, say := p.Was, strings.TrimSpace(p.Body)
+	ui.Column().Style(s.Gap(gapTight), s.Padding(gapLoose+2, gapLoose, gapLoose*2-2, 0)).Children(func() {
+		scrolling(suggestedMax, func() { a.suggestedText(p) })
+		if weight := p.weight(); weight != "" && !p.sameText() {
+			ui.Text(weight).Style(underRule, s.TextColor(a.look.muted))
+		}
+		if p.Reason != "" {
+			ui.Text(p.Reason).Style(underRule, s.TextColor(a.look.text2), s.MaxLines(ruleLines))
+		}
+		ui.Show(func() bool { return a.suggested.problem.Get() != "" }, func() {
+			ui.Text(a.suggested.problem).Selectable().Style(underRule, s.TextColor(a.look.bad))
+		})
+	})
+}
+
+// suggestedText builds the rule as its file will hold it, under what it was. A
+// text that stays is no news: it is quieter than one that is, and stands under
+// what changes around it, which a long rule would push out of sight.
+func (a *App) suggestedText(p suggestion) {
+	was, say := strings.TrimSpace(p.Was), strings.TrimSpace(p.Body)
+	look := s.Of(s.TextColor(a.look.text), s.FontWeight(s.Weight(weightMedium)))
 	switch {
 	case p.Action == contract.ProposalActionDisable:
 		was, say = say, ""
-	case strings.TrimSpace(was) == say:
-		was = ""
+	case p.sameText():
+		was, look = "", s.Of(s.TextColor(a.look.text2))
 	}
-	ui.Column().Style(s.Gap(gapTight), s.Padding(gapLoose+2, gapLoose, gapLoose*2-2, 0)).Children(func() {
-		scrolling(suggestedMax, func() {
-			ui.Column().Style(s.Gap(gapTight)).Children(func() {
-				rule := s.Of(s.FontSize(sizeBody), s.LineHeight(1.5))
-				if was != "" {
-					ui.Text(strings.TrimSpace(was)).Style(rule, s.TextColor(a.look.muted), s.Strikethrough(true))
-				}
-				if say != "" {
-					ui.Text(say).Selectable().Style(rule, s.TextColor(a.look.text), s.FontWeight(s.Weight(weightMedium)))
-				}
-			})
-		})
-		if p.Reason != "" {
-			ui.Text(p.Reason).Style(s.FontSize(sizeUI), s.LineHeight(1.45), s.TextColor(a.look.text2), s.MaxLines(ruleLines))
+	rule := s.Of(s.FontSize(sizeBody), s.LineHeight(suggestedLeading))
+	ui.Column().Style(s.Gap(gapTight)).Children(func() {
+		if p.sameText() {
+			ui.Text(func() string { return a.aroundText(p) }).Selectable().Style(underRule, s.TextColor(a.look.text))
 		}
-		ui.Show(func() bool { return a.suggested.problem.Get() != "" }, func() {
-			ui.Text(a.suggested.problem).Selectable().Style(s.FontSize(sizeUI), s.LineHeight(1.45), s.TextColor(a.look.bad))
-		})
+		if was != "" {
+			ui.Text(was).Style(rule, s.TextColor(a.look.muted), s.Strikethrough(true))
+		}
+		if say != "" {
+			ui.Text(say).Selectable().Style(rule, look)
+		}
 	})
+}
+
+// sameText reports whether a suggestion changes a rule and leaves its text as it
+// is.
+func (p suggestion) sameText() bool {
+	return p.Action == contract.ProposalActionUpdate && strings.TrimSpace(p.Was) == strings.TrimSpace(p.Body)
+}
+
+// The priorities of a rule that are not the normal one, in words.
+var rulePriorities = map[string]string{"high": "high priority", "low": "low priority"}
+
+// weight says how much a suggested rule counts, and nothing when that is as much
+// as most do or the rule is turned off.
+func (p suggestion) weight() string {
+	priority := rulePriorities[p.Priority]
+	switch {
+	case p.Action == contract.ProposalActionDisable:
+		return ""
+	case p.Required:
+		return capitalized(priority)
+	case priority == "":
+		return "A preference, not a must"
+	}
+	return "A preference with " + priority
+}
+
+// aroundText says all that a suggestion with the text of its rule sets beside it,
+// also what most rules have: the change is in there, and a suggestion does not
+// tell what the rule had before. A binding that calls it follows the names of the
+// Workspaces.
+func (a *App) aroundText(p suggestion) string {
+	kind := "a preference"
+	if p.Required {
+		kind = "a must"
+	}
+	says := "The text stays the same. The rule will be " + kind + " with " + orDefault(rulePriorities[p.Priority], "normal priority") +
+		", for " + a.reach(p.Scope, p.Paths, p.Workspace) + "."
+	if p.Enabled != nil && !*p.Enabled {
+		says += " It stays off."
+	}
+	if p.Description != "" {
+		says += " Its description will be “" + strings.TrimSuffix(p.Description, ".") + "”."
+	}
+	return says
 }
 
 // suggestionPager builds the way to the other suggestions, and which one this

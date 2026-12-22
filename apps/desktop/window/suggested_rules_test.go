@@ -2,12 +2,15 @@ package window
 
 import (
 	"context"
+	"image"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -22,9 +25,11 @@ type fakeRules struct {
 	// refuses every answer with, when set.
 	answers []string
 	refuse  string
-	// kept are the rules of every place, and turned what the person switched.
-	kept   []contract.AtomicRuleInfo
-	turned []string
+	// kept are the rules of every place, broken what is wrong in their files and
+	// flawed in the one of the feature, and turned what the person switched.
+	kept           []contract.AtomicRuleInfo
+	broken, flawed []string
+	turned         []string
 	// told is what the window follows the notices with.
 	told atomic.Pointer[func(contract.Notice)]
 }
@@ -32,7 +37,7 @@ type fakeRules struct {
 func (d *fakeDaemon) Experimental(context.Context) (contract.ExperimentalState, error) {
 	d.rules.mu.Lock()
 	defer d.rules.mu.Unlock()
-	return contract.ExperimentalState{Flags: contract.ExperimentalFlags{Remember: !d.rules.off}}, nil
+	return contract.ExperimentalState{Flags: contract.ExperimentalFlags{Remember: !d.rules.off}, Problems: d.rules.flawed}, nil
 }
 
 func (d *fakeDaemon) RuleProposals(_ context.Context, status string) (contract.RuleProposalList, error) {
@@ -88,20 +93,20 @@ func suggestions() []contract.RuleProposal {
 	at := func(minute int) time.Time { return fixedNow.Add(time.Duration(minute) * time.Minute) }
 	return []contract.RuleProposal{
 		{ID: "off", SessionID: "s1", Status: contract.ProposalStatusPending, Action: contract.ProposalActionDisable, Scope: contract.RuleScopeWorkspace, Workspace: "/work/alpha",
-			Body: "Keep every reply under 40 words.", Reason: "You asked for longer explanations twice.", CreatedAt: at(3)},
+			Required: true, Priority: "normal", Body: "Keep every reply under 40 words.", Reason: "You asked for longer explanations twice.", CreatedAt: at(3)},
 		{ID: "change", SessionID: "s1", Status: contract.ProposalStatusPending, Action: contract.ProposalActionUpdate, Scope: contract.RuleScopeWorkspace, Workspace: "/work/beta", Paths: []string{"**/*.py"},
-			Was: "The owner is team-b.", Body: "The owner is platform-team.", Reason: "You said the owner is platform-team from now on.", CreatedAt: at(2)},
+			Required: true, Priority: "normal", Was: "The owner is team-b.", Body: "The owner is platform-team.", Reason: "You said the owner is platform-team from now on.", CreatedAt: at(2)},
 		{ID: "new", SessionID: "s1", Status: contract.ProposalStatusPending, Action: contract.ProposalActionCreate, Scope: contract.RuleScopeGlobal,
-			Body: "Never use emoji in replies.", Reason: "You said: no emoji in your replies, whatever the project.", CreatedAt: at(1)},
+			Required: true, Priority: "normal", Body: "Never use emoji in replies.", Reason: "You said: no emoji in your replies, whatever the project.", CreatedAt: at(1)},
 		{ID: "elsewhere", SessionID: "s2", Status: contract.ProposalStatusPending, Action: contract.ProposalActionCreate, Scope: contract.RuleScopeGlobal, Body: "Of another conversation.", CreatedAt: at(0)},
 	}
 }
 
-// newSuggestRig opens the conversation "s1" with three suggestions, on a clock
-// the test moves.
-func newSuggestRig(t *testing.T) (r *rig, rest func()) {
+// newSuggestRig opens the conversation "s1" with three suggestions and the given
+// Workspaces, on a clock the test moves.
+func newSuggestRig(t *testing.T, spaces ...contract.WorkspaceInfo) (r *rig, rest func()) {
 	t.Helper()
-	r = newRig(t)
+	r = newRigSpaces(t, nil, spaces)
 	now := fixedNow
 	r.app.cfg.Now = func() time.Time { return now }
 	r.endRun(r.running())
@@ -219,4 +224,175 @@ func TestNoSuggestionShowsWithTheFeatureOff(t *testing.T) {
 	r.daemon.rules.mu.Unlock()
 	(*r.daemon.rules.told.Load())(contract.Notice{Kind: contract.NoticeExperimental})
 	r.until("the card leaves", func() bool { return !r.shows("Approve") })
+}
+
+// aroundOnly is a change of a rule that leaves its text as it is.
+func aroundOnly() contract.RuleProposal {
+	return contract.RuleProposal{ID: "around", SessionID: "s1", Status: contract.ProposalStatusPending, Action: contract.ProposalActionUpdate, Scope: contract.RuleScopeWorkspace, Workspace: "/work/beta",
+		Paths: []string{"**/*.py"}, Priority: "high", Was: "The owner is team-b.\n", Body: "The owner is team-b.", Description: "Who owns a file.",
+		Reason: "You said the owner matters most in Python files.", CreatedAt: fixedNow}
+}
+
+// longAround is such a change with more globs, description and text than the card
+// has room for.
+func longAround() contract.RuleProposal {
+	p := aroundOnly()
+	p.Paths = nil
+	for _, part := range []string{"billing", "accounts", "reports", "exports", "imports", "receipts", "refunds", "payouts"} {
+		p.Paths = append(p.Paths, "services/"+part+"/internal/**/*_handler.go", "services/"+part+"/migrations/*.sql")
+	}
+	p.Description = strings.TrimSpace(strings.Repeat("Who owns a file and who answers for it when it breaks. ", 4))
+	p.Body = strings.TrimSpace(strings.Repeat("Name the owner of each file you change, and ask that team before you move it.\n", 8))
+	p.Was = p.Body
+	return p
+}
+
+// A suggestion says how much its rule counts when that is not as much as most
+// do, and a change that leaves the text says all that is around it.
+func TestWhatASuggestionSetsBesideTheText(t *testing.T) {
+	a := sampleApp()
+	for _, c := range []struct {
+		required       bool
+		priority, want string
+	}{
+		{true, "normal", ""}, {true, "", ""}, {true, "high", "High priority"}, {true, "low", "Low priority"},
+		{false, "normal", "A preference, not a must"}, {false, "high", "A preference with high priority"}, {false, "low", "A preference with low priority"},
+	} {
+		p := contract.RuleProposal{Action: contract.ProposalActionCreate, Required: c.required, Priority: c.priority, Description: "Said nowhere."}
+		if got := (suggestion{RuleProposal: p}).weight(); got != c.want {
+			t.Errorf("a rule that is a must (%v) with priority %q says %q, want %q", c.required, c.priority, got, c.want)
+		}
+		p.Action = contract.ProposalActionDisable
+		if got := (suggestion{RuleProposal: p}).weight(); got != "" {
+			t.Errorf("a rule to turn off says %q", got)
+		}
+	}
+	around := suggestion{RuleProposal: aroundOnly()}
+	if want := "The text stays the same. The rule will be a preference with high priority, for Python files in beta. Its description will be “Who owns a file”."; !around.sameText() || a.aroundText(around) != want {
+		t.Errorf("a change around the text says %q, want %q", a.aroundText(around), want)
+	}
+	around.Required, around.Priority, around.Description, around.Paths = true, "normal", "", nil
+	if want := "The text stays the same. The rule will be a must with normal priority, for everything in beta."; a.aroundText(around) != want {
+		t.Errorf("a change to what most rules have says %q, want %q", a.aroundText(around), want)
+	}
+	on, off := true, false
+	around.Enabled, around.Description = &on, "Who owns a file."
+	if got := a.aroundText(around); strings.Contains(got, "off") {
+		t.Errorf("a change of a rule that is on says %q", got)
+	}
+	around.Enabled = &off
+	if want := "The text stays the same. The rule will be a must with normal priority, for everything in beta. It stays off. Its description will be “Who owns a file”."; a.aroundText(around) != want {
+		t.Errorf("a change of a rule that is off says %q, want %q", a.aroundText(around), want)
+	}
+}
+
+// What a suggestion says of its place follows the name of the Workspace while the
+// card shows.
+func TestSuggestedChangeFollowsTheNameOfItsWorkspace(t *testing.T) {
+	r, _ := newSuggestRig(t, taxesSpace())
+	p := aroundOnly()
+	p.Workspace = taxesDir
+	r.suggest(p)
+	r.until("the change shows", func() bool { return r.shows("for Python files in Taxes.") })
+	renamed := taxesSpace()
+	renamed.Name = "Taxes 2026"
+	r.app.replaceSpace(renamed)
+	settle(r.tt)
+	if !r.shows("For Python files in Taxes 2026\n") || !r.shows("for Python files in Taxes 2026.") {
+		t.Errorf("after the new name the card shows %q", r.tt.Texts())
+	}
+}
+
+// However long a suggestion is, what it says scrolls and its answers stay in the
+// window.
+func TestSuggestedChangeWithLongWordsKeepsItsAnswersInSight(t *testing.T) {
+	r, _ := newSuggestRig(t)
+	short, _ := r.tt.Find("Approve")
+	kind, _ := r.tt.Find("New rule")
+	most := short.Y - kind.Y + suggestedMax
+	r.suggest(longAround())
+	r.until("the change shows", func() bool { return r.shows("The text stays the same.") })
+	if long, ok := r.tt.Find("Approve"); !ok || long != short {
+		t.Errorf("Approve moved from %v to %v", short, long)
+	}
+	kind, _ = r.tt.Find("Change a rule")
+	if high := short.Y - kind.Y; high > most {
+		t.Errorf("the card is %.0f high over its answers, want at most %.0f", high, most)
+	}
+}
+
+// An approved rule is noted in the tasks under way that are given the rules of
+// its place, and a dismissed or refused one in none.
+func TestAnApprovedRuleIsNotedWhereItCounts(t *testing.T) {
+	r, rest := newSuggestRig(t, contract.WorkspaceInfo{ID: "w", Dir: "/spaces/w", Folders: []contract.WorkspaceFolder{{Path: "/work/beta"}, {Path: "~/alpha"}}})
+	at := map[string]*conversation{}
+	for name, dir := range map[string]string{"beta": "/work/beta", "inner": "/work/beta/api", "space": "/spaces/w", "none": ""} {
+		at[name] = runningIn(r.app, name, dir, "m")
+	}
+	wantNoted := func(when string, want ...string) {
+		t.Helper()
+		for name, cv := range at {
+			if noted(cv) != slices.Contains(want, name) {
+				t.Errorf("%s: the task in %s is told: %v", when, name, noted(cv))
+			}
+		}
+	}
+	list := suggestions()
+	r.suggest(list[1], list[2])
+	r.until("two are left", func() bool { return r.shows("1 of 2") })
+	r.press("Next")
+	r.until("the change shows", func() bool { return r.shows("The owner is platform-team.") })
+	rest()
+	r.press("Approve")
+	r.until("the other one shows", func() bool { return r.shows("Never use emoji in replies.") })
+	wantNoted("a rule of beta", "beta", "space")
+
+	r.daemon.rules.mu.Lock()
+	r.daemon.rules.refuse = "the disk is full"
+	r.daemon.rules.mu.Unlock()
+	rest()
+	r.press("Approve")
+	r.until("the reason shows", func() bool { return r.shows("The rule could not be saved: the disk is full") })
+	wantNoted("a refused rule", "beta", "space")
+	r.daemon.rules.mu.Lock()
+	r.daemon.rules.refuse = ""
+	r.daemon.rules.mu.Unlock()
+	r.press("Approve")
+	r.until("the card leaves", func() bool { return !r.shows("Approve") })
+	wantNoted("a rule of every project", "beta", "inner", "space", "none")
+	if r.app.givenRulesOf(at["space"], "/Users/sam/alpha") == false || r.app.givenRulesOf(at["none"], "") {
+		t.Error("a folder under the home folder is not found in its Workspace, or no folder has rules")
+	}
+}
+
+// The card: a new rule as most are and one that is not, a change of the text and
+// one around it, a rule to turn off, one of three, and an answer that failed.
+func TestSnapshotSuggestedRuleCard(t *testing.T) {
+	list := suggestions()
+	off, change, added := list[0], list[1], list[2]
+	soft := added
+	soft.Required, soft.Priority = false, "low"
+	size := image.Pt(snapWidth, snapHeight)
+	draw := func(name string, size image.Point, problem string, shown ...contract.RuleProposal) {
+		t.Helper()
+		a, _ := sampleConversation(t, nil)
+		a.suggested.list.Set(shown)
+		snapEach(t, "suggested-rule-"+name, size, a.View, func(tt *ui.Tester) {
+			tt.Frame()
+			a.suggested.problem.Set(problem)
+		})
+	}
+	draw("new", size, "", added)
+	draw("soft", size, "", soft)
+	draw("change", size, "", change)
+	draw("around", size, "", aroundOnly())
+	draw("around-narrow", image.Pt(640, 480), "", aroundOnly())
+	stays := aroundOnly()
+	stays.Enabled = new(bool)
+	draw("around-off", size, "", stays)
+	draw("around-long", size, "", longAround())
+	draw("around-long-narrow", image.Pt(640, 480), "", longAround())
+	draw("off", size, "", off)
+	draw("pager", size, "", added, change, off)
+	draw("problem", size, "The rule could not be saved: the rule changed since.", change)
 }

@@ -2,11 +2,14 @@ package window
 
 import (
 	"fmt"
+	"image"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -173,4 +176,68 @@ func TestWhereAConversationWorksInWords(t *testing.T) {
 			t.Errorf("moved to %+v = %q, want %q", to, got, want)
 		}
 	}
+}
+
+// replyRulesSample are the rules of a reply with each thing that can become of
+// one, in a folder with their files.
+func replyRulesSample(t *testing.T) []timeline.Rule {
+	t.Helper()
+	alpha, beta := filepath.Join(t.TempDir(), "alpha"), filepath.Join(t.TempDir(), "beta")
+	rule := func(folder, slug string, state timeline.RuleState, text string, paths ...string) timeline.Rule {
+		_, path := ruleIn(t, folder, slug, "", text)
+		return timeline.Rule{Slug: slug, Layer: contract.RuleScopeWorkspace, Path: path, Text: text, State: state, Paths: paths}
+	}
+	file := filepath.Join(beta, "AGENTS.md")
+	const instructions = "# How we work\n\nBuild with make.\n\nRun the tests before a commit, and say which of them failed.\n\nKeep the change log."
+	list := []timeline.Rule{
+		rule(beta, "push", timeline.RuleHeld, "Ask before every `git push`."),
+		{Layer: contract.RuleScopeWorkspace, Path: file, Text: instructions},
+		rule(beta, "receipts", timeline.RuleNew, "Keep the first name of each receipt when you move it, and write the new one beside it in the list of the month.\n\n- The list is a table with the date, both names and the amount.\n- Sort it by date, with the newest on top, and add the sum of the month under it.", "docs/**", "receipts/2026/**/*.pdf", "receipts/archive/**/*.pdf"),
+		rule(beta, "owner", timeline.RuleChanged, "Every `*.py` file names its **owner**.", "**/*.py"),
+		rule(alpha, "short", timeline.RuleLeft, "Keep every reply short."),
+		rule(beta, "emoji", timeline.RuleDropped, "Never use emoji in replies."),
+	}
+	if err := os.WriteFile(file, []byte(instructions), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return list
+}
+
+// The rules of a reply: the button of a reply with the rules of the one before
+// it and of one with others, and its list, which scrolls once it is long.
+func TestSnapshotReplyRules(t *testing.T) {
+	all := replyRulesSample(t)
+	draw := func(name string, size image.Point, rules []timeline.Rule, press func(tt *ui.Tester)) {
+		t.Helper()
+		a, cv := sampleConversation(t, nil)
+		a.cfg.OpenPath = func(string) {}
+		for _, it := range cv.live.Peek().Items() {
+			it.Rules = rules
+		}
+		snapEach(t, "reply-rules-"+name, size, a.View, func(tt *ui.Tester) {
+			settle(tt)
+			press(tt)
+		})
+	}
+	click := func(label string) func(tt *ui.Tester) {
+		return func(tt *ui.Tester) {
+			if err := tt.Click(label); err != nil {
+				t.Fatalf("%v: %q", err, tt.Texts())
+			}
+			settle(tt)
+		}
+	}
+	size := image.Pt(snapWidth, snapHeight)
+	draw("held", size, all[:2], nothing)
+	draw("changed", size, all, nothing)
+	draw("held-open", size, all[:2], click("2 rules"))
+	draw("open", size, all, click("Rules changed"))
+	draw("gone-open", size, all[3:], click("Rules changed"))
+	draw("open-hover", size, all, func(tt *ui.Tester) {
+		click("Rules changed")(tt)
+		if err := tt.Hover("Every *.py file names its owner."); err != nil {
+			t.Fatal(err)
+		}
+	})
+	draw("open-narrow", image.Pt(640, snapHeight), all, click("Rules changed"))
 }

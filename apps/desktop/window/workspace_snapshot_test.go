@@ -123,8 +123,8 @@ func openedSpace() *App {
 }
 
 // The Workspace view: full, empty, with a conflict, with the second step of
-// Delete, with a refusal beside the name, and with rules of its own and of a
-// folder.
+// Delete, with a refusal beside the name, with rules of its own and of a
+// folder, and with files of rules that are broken.
 func TestSnapshotWorkspaceView(t *testing.T) {
 	size := image.Pt(spaceSnapWidth, spaceSnapHeight)
 	snapSpaceView(t, "ws-view", size, openedSpace(), nothing)
@@ -155,6 +155,18 @@ func TestSnapshotWorkspaceView(t *testing.T) {
 	months := contract.AtomicRuleInfo{Slug: "months", Layer: contract.RuleScopeWorkspace, Source: "/Users/sam/Receipts", Path: "/Users/sam/Receipts/.gotato/rules/months.md", Body: "Put each receipt in the folder of its month.", Paths: []string{"**/*.pdf"}, Enabled: true}
 	a.rules.list.Set(contract.AtomicRuleList{Rules: append(keptSample(), months)})
 	snapSpaceView(t, "ws-view-rules", size, a, nothing)
+	broken := []string{
+		taxesDir + "/.gotato/rules/letters.md: rules: invalid: unclosed frontmatter",
+		"/Users/sam/Receipts/.gotato/rules/names-of-the-receipts.md: rules: invalid: unknown frontmatter key \"prioritty\" at frontmatter line 3, expected one of description, required, priority, enabled and paths",
+		"rules: invalid: /Users/sam/Downloads/.gotato must not be a symlink",
+		"/Volumes/Backup/Scans: open /Volumes/Backup/Scans: permission denied",
+	}
+	a = openedSpace()
+	a.rules.list.Set(contract.AtomicRuleList{Rules: append(keptSample(), months), Problems: broken})
+	snapSpaceView(t, "ws-view-rules-broken", size, a, nothing)
+	a = openedSpace()
+	a.rules.list.Set(contract.AtomicRuleList{Rules: []contract.AtomicRuleInfo{}, Problems: broken})
+	snapSpaceView(t, "ws-view-rules-broken-only", size, a, nothing)
 }
 
 // Making a Workspace: the draft with a folder and a name typed, and empty.

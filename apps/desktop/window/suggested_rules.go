@@ -133,12 +133,28 @@ func (a *App) followSuggestion() {
 	})
 }
 
-// approveSuggestion writes the suggestion shown to its rule's file.
+// approveSuggestion writes the suggestion shown to its rule's file, which the
+// tasks under way go on without.
 func (a *App) approveSuggestion() {
 	a.answerSuggestion("The rule could not be saved", func(ctx context.Context, id string) error {
 		_, err := a.cfg.Backend.ApproveRuleProposal(ctx, id, contract.ApproveProposal{})
 		return err
+	}, func(p suggestion) {
+		a.settingsChanged(func(cv *conversation) bool {
+			return p.Scope == contract.RuleScopeGlobal || a.givenRulesOf(cv, p.Workspace)
+		})
 	})
+}
+
+// givenRulesOf reports whether a conversation is given the rules of folder: it
+// works in that very folder, or in a named Workspace that has it.
+func (a *App) givenRulesOf(cv *conversation, folder string) bool {
+	info, _ := a.session(cv.id)
+	if info.Workspace == "" || folder == "" {
+		return false
+	}
+	space, _ := a.spaceByDir(info.Workspace)
+	return info.Workspace == folder || slices.ContainsFunc(space.Folders, func(f contract.WorkspaceFolder) bool { return a.expand(f.Path) == folder })
 }
 
 // dismissSuggestion puts the suggestion shown away.
@@ -146,12 +162,13 @@ func (a *App) dismissSuggestion() {
 	a.answerSuggestion("The suggestion could not be dismissed", func(ctx context.Context, id string) error {
 		_, err := a.cfg.Backend.DismissRuleProposal(ctx, id)
 		return err
-	})
+	}, func(suggestion) {})
 }
 
 // answerSuggestion gives the Daemon an answer to the suggestion shown, whose
-// place the next one takes, or says what failed.
-func (a *App) answerSuggestion(failed string, answer func(ctx context.Context, id string) error) {
+// place the next one takes, or says what failed. taken follows an answer the
+// Daemon took.
+func (a *App) answerSuggestion(failed string, answer func(ctx context.Context, id string) error, taken func(suggestion)) {
 	now := ui.Untrack(a.suggestionNow)
 	// [IMPORTANT] the next suggestion comes under the pointer, so the second click of a double click would answer one nobody has read.
 	if now.ID == "" || a.suggested.answering || a.cfg.Now().Sub(a.suggested.shownAt) < suggestionRest {
@@ -169,6 +186,7 @@ func (a *App) answerSuggestion(failed string, answer func(ctx context.Context, i
 			} else {
 				a.suggested.at.Set(suggestionPlace{session: now.SessionID, at: now.at})
 				a.suggested.list.Set(slices.DeleteFunc(slices.Clone(a.suggested.list.Peek()), func(p contract.RuleProposal) bool { return p.ID == now.ID }))
+				taken(now)
 			}
 			a.reloadSuggested()
 		})

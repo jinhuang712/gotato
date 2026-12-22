@@ -18,7 +18,7 @@ import (
 func (d *fakeDaemon) RulesEverywhere(context.Context) (contract.AtomicRuleList, error) {
 	d.rules.mu.Lock()
 	defer d.rules.mu.Unlock()
-	return contract.AtomicRuleList{Rules: append([]contract.AtomicRuleInfo{}, d.rules.kept...)}, nil
+	return contract.AtomicRuleList{Rules: append([]contract.AtomicRuleInfo{}, d.rules.kept...), Problems: d.rules.broken}, nil
 }
 
 func (d *fakeDaemon) SetRuleEnabled(_ context.Context, slug string, c contract.SetRuleEnabled) (contract.AtomicRuleInfo, error) {
@@ -229,15 +229,75 @@ func (r *rig) turn(name string) {
 	r.tt.Frame()
 }
 
+// brokenSample is a broken rule file of every project, one of a folder and the
+// folder of another that is a link, as the Daemon lists them.
+func brokenSample() []string {
+	return []string{
+		"/Users/sam/.config/gotato/rules/tone.md: rules: invalid: unclosed frontmatter",
+		workAlpha + "/.gotato/rules/deploy.md: rules: invalid: " + workAlpha + "/.gotato/rules/deploy.md exceeds 65536 bytes",
+		"rules: invalid: /Users/sam/old/.gotato must not be a symlink",
+	}
+}
+
+const flawedFeature = "/Users/sam/.config/gotato/experimental.json: invalid JSON object"
+
+// The page names each broken file once with what is wrong with it, that of the
+// feature too, and says of no place that it has no rules while one is broken.
+func TestTheRulesPageNamesBrokenFiles(t *testing.T) {
+	r := rulesRig(t, nil)
+	r.until("a page with no rule says so", func() bool { return r.shows("No rules yet") })
+	r.daemon.rules.mu.Lock()
+	r.daemon.rules.flawed = []string{flawedFeature}
+	r.daemon.rules.mu.Unlock()
+	r.app.reloadRules()
+	r.until("the broken feature shows", func() bool { return r.shows("~/.config/gotato/experimental.json: invalid JSON object.") })
+	if !r.shows("No rules yet") {
+		t.Errorf("a page with no rule shows %q", r.tt.Texts())
+	}
+	r.daemon.rules.mu.Lock()
+	r.daemon.rules.broken = append(brokenSample(), flawedFeature)
+	r.daemon.rules.mu.Unlock()
+	r.app.reloadRules()
+	r.until("the broken rules show", func() bool { return r.shows("~/.config/gotato/rules/tone.md: unclosed frontmatter.") })
+	for _, want := range []string{"~/work/alpha/.gotato/rules/deploy.md exceeds 65536 bytes.", "~/old/.gotato must not be a symlink."} {
+		if !slices.Contains(r.tt.Texts(), want) {
+			t.Errorf("the page does not show %q: %q", want, r.tt.Texts())
+		}
+	}
+	if all := strings.Join(r.tt.Texts(), "\n"); strings.Count(all, "experimental.json") != 1 || strings.Contains(all, "No rules yet") {
+		t.Errorf("the page shows %q", all)
+	}
+}
+
+func TestAProblemOfAFileInWords(t *testing.T) {
+	for problem, want := range map[string]string{
+		"/a/.gotato/rules/x.md: rules: invalid: unclosed frontmatter":                      "/a/.gotato/rules/x.md: unclosed frontmatter",
+		"/a/.gotato/rules/x.md: symlinked rule files are not allowed":                      "/a/.gotato/rules/x.md: symlinked rule files are not allowed",
+		"/a/.gotato/rules/x.md: rules: open /a/.gotato/rules/x.md: permission denied":      "/a/.gotato/rules/x.md: permission denied",
+		"/a/.gotato/rules/x.md: rules: invalid: /a/.gotato/rules/x.md exceeds 65536 bytes": "/a/.gotato/rules/x.md exceeds 65536 bytes",
+		"/a/.gotato/rules: permission denied":                                              "/a/.gotato/rules: permission denied",
+		"rules: invalid: /a/.gotato must not be a symlink":                                 "/a/.gotato must not be a symlink",
+	} {
+		if got := fileProblem(problem); got != want {
+			t.Errorf("%q = %q, want %q", problem, got, want)
+		}
+	}
+}
+
 func TestSnapshotRules(t *testing.T) {
-	page := func(kept []contract.AtomicRuleInfo) *App {
+	page := func(kept []contract.AtomicRuleInfo, broken ...string) *App {
 		a := settingsApp(pageRules, new([]string), new([]string))
 		a.spaces.list.Set(contract.WorkspaceList{Workspaces: []contract.WorkspaceInfo{taxesSpace()}})
 		a.rules.suggest.Set(true)
-		a.rules.list.Set(contract.AtomicRuleList{Rules: append([]contract.AtomicRuleInfo{}, kept...)})
+		a.rules.list.Set(contract.AtomicRuleList{Rules: append([]contract.AtomicRuleInfo{}, kept...), Problems: broken})
 		return a
 	}
 	snap(t, "settings-rules-listed", snapWidth, 860, page(keptSample()).View)
 	snap(t, "settings-rules-narrow", 640, 480, page(keptSample()).View)
 	snap(t, "settings-rules-empty", snapWidth, snapHeight, page(nil).View)
+	snap(t, "settings-rules-broken", snapWidth, 860, page(keptSample(), brokenSample()...).View)
+	snap(t, "settings-rules-broken-narrow", 640, 480, page(keptSample(), brokenSample()...).View)
+	flawed := page(nil, brokenSample()...)
+	flawed.rules.flawed.Set([]string{flawedFeature})
+	snap(t, "settings-rules-broken-only", snapWidth, snapHeight, flawed.View)
 }

@@ -329,3 +329,69 @@ func TestTheViewListsTheRulesOfTheWorkspaceAndItsFolders(t *testing.T) {
 		t.Error("an old refusal shows in a view opened anew")
 	}
 }
+
+// The view names the broken rule files of the Workspace and of its folders,
+// each under its place, also when that has no rule that can be read, and those
+// of no other place.
+func TestTheViewNamesTheBrokenRuleFilesOfItsPlaces(t *testing.T) {
+	r := spaceView(t, "taxes")
+	r.daemon.rules.mu.Lock()
+	r.daemon.rules.broken = append(brokenSample(),
+		taxesDir+"/.gotato/rules/euros.md: rules: invalid: unclosed frontmatter",
+		"/Users/sam/Receipts/.gotato/rules/months.md: symlinked rule files are not allowed",
+		"rules: invalid: /Users/sam/Downloads/.gotato must not be a symlink",
+		"/Volumes/x/Users/sam/Receipts/.gotato/rules/far.md: rules: invalid: unclosed frontmatter",
+		"/Volumes/Backup/Scans: open /Volumes/Backup/Scans: permission denied",
+		"/Volumes/Backup/Scans/old: open /Volumes/Backup/Scans/old: input/output error")
+	r.daemon.rules.mu.Unlock()
+	r.app.noticed(contract.Notice{Kind: contract.NoticeRules})
+	r.until("the broken files show", func() bool { return r.shows("euros.md: unclosed frontmatter.") })
+	want := "euros.md: unclosed frontmatter.\nReceipts\nmonths.md: symlinked rule files are not allowed.\nDownloads\n.gotato must not be a symlink.\nScans\nThe rules could not be read: permission denied.\nSkills"
+	if !r.shows(want) {
+		t.Errorf("the view shows %q, want %q", r.tt.Texts(), want)
+	}
+	for _, other := range []string{"tone.md", "deploy.md", "far.md", "/old/", "input/output error"} {
+		if r.shows(other) {
+			t.Errorf("the view names %s, which is of another place", other)
+		}
+	}
+}
+
+func TestAProblemNamesAPath(t *testing.T) {
+	const path = "/work/a/.gotato"
+	for text, want := range map[string]bool{
+		"/work/a/.gotato/rules/x.md: unclosed frontmatter": true,
+		"rules: invalid: /work/a/.gotato must not be":      true,
+		"/work/a/.gotato: permission denied":               true,
+		"/work/a/b/.gotato/rules/x.md: unclosed":           false,
+		"/old/work/a/.gotato/rules/x.md: unclosed":         false,
+		"/work/a/.gotato-old/rules/x.md: unclosed":         false,
+	} {
+		if got := namesPath(text, path); got != want {
+			t.Errorf("%q names the folder: %v, want %v", text, got, want)
+		}
+	}
+}
+
+// A folder that cannot be read is a problem of its place, and not of the one it is
+// in or of one whose name starts the same.
+func TestAProblemNamesAPathThatCannotBeRead(t *testing.T) {
+	const dir = "/work/a"
+	for problem, want := range map[string]bool{
+		"/work/a: open /work/a: permission denied":              true,
+		"/work/a/.gotato/rules/x.md: rules: invalid: unclosed":  true,
+		"/work/a/sub: open /work/a/sub: permission denied":      false,
+		"/work/a b: open /work/a b: permission denied":          false,
+		"/work/a-old: open /work/a-old: permission denied":      false,
+		"/old/work/a: open /old/work/a: permission denied":      false,
+		"/work/a/sub/.gotato/rules/x.md: rules: invalid: wrong": false,
+	} {
+		if got := len(brokenIn([]string{problem, problem}, dir)); got != 0 != want || got > 1 {
+			t.Errorf("%q counts %d times for the place, want it there: %v", problem, got, want)
+		}
+	}
+	full := fileProblem("/work/a: open /work/a: permission denied")
+	if got := brokenLine(full, dir); full != "/work/a: permission denied" || got != "The rules could not be read: permission denied." {
+		t.Errorf("the line says %q, and the pointer %q", got, full)
+	}
+}

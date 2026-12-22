@@ -17,13 +17,14 @@ import (
 var iconRule = icon(`<path d="M12.5 8.2V3.5a1 1 0 0 0-1-1h-7a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3.2"/><path d="M6 5.6h4M6 8.2h2.4"/><path d="m9.4 11.9 1.5 1.5 2.7-3.2"/>`)
 
 // The sizes of the list of a reply's rules, in points, and the most lines a
-// rule and a whole file of instructions take in it.
+// rule, a whole file of instructions and where one holds take in it.
 const (
 	rulesGap   = 4
 	rulesWidth = 440
 	rulesTall  = 360
 	ruleLines  = 3
 	fileLines  = 2
+	holdLines  = 2
 )
 
 // ruleLeading is the height of a line of a rule's text, in sizes of its letters.
@@ -78,9 +79,9 @@ func ruleKey(r timeline.Rule) string {
 // click opens its file.
 func (a *App) ruleRow(r timeline.Rule, open *ui.Signal[bool]) {
 	gone := r.State == timeline.RuleDropped || r.State == timeline.RuleLeft
-	ink := a.look.text
+	ink, under := a.look.text, a.look.text2
 	if gone {
-		ink = a.look.muted
+		ink, under = a.look.muted, a.look.muted
 	}
 	most := ruleLines
 	if r.Slug == "" {
@@ -97,7 +98,7 @@ func (a *App) ruleRow(r timeline.Rule, open *ui.Signal[bool]) {
 	row.Key("rule-"+r.Path+"#"+r.Slug).Group().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(gapLoose, gapLoose+2), s.Radius(radiusPick), s.Gap(gapLoose+2), s.Align(s.Start)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Text(says).Style(s.FontSize(sizeUI), s.LineHeight(ruleLeading), s.MaxLines(most), s.TextColor(ink), s.Strikethrough(gone))
-			ui.Text(holds).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true))
+			ui.Text(holds).Style(s.FontSize(sizeCaption), s.TextColor(under), s.MaxLines(holdLines))
 		})
 		if word := ruleNews[r.State]; word != "" {
 			ui.Text(word).Style(s.FontSize(sizeCaption), s.FontWeight(s.Weight(weightMedium)), s.TextColor(a.look.text), s.NoShrink(true), s.Margin(1, 0, 0, 0))
