@@ -260,11 +260,9 @@ func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt, mode a
 // Agent reported, or the first line of the first prompt when the Session has
 // none. It is empty, and never nil, when there is none to write.
 func (h *Harness) titleUpdate(id, text string) map[string]string {
-	h.mu.Lock()
-	defer h.mu.Unlock()
 	out := map[string]string{}
-	f := h.sessions[id]
-	if f == nil {
+	f, ok := h.sessions.get(id)
+	if !ok {
 		return out
 	}
 	switch {

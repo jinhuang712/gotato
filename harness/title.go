@@ -63,13 +63,8 @@ func (p pendingUpdate) keepTitleFor(stored facts) bool {
 func (h *Harness) storeTitle(id string) {
 	unlock := h.titleLocks.lock(id)
 	defer unlock()
-	h.mu.Lock()
-	f, ok := h.sessions[id]
-	var update map[string]string
-	if ok {
-		update = f.pendingMetadata()
-	}
-	h.mu.Unlock()
+	f, _ := h.sessions.get(id)
+	update := f.pendingMetadata()
 	if update == nil {
 		return
 	}
@@ -83,27 +78,10 @@ func (h *Harness) storeTitle(id string) {
 // is closed and holds no Session.
 func (h *Harness) storeTitlesLeft(ctx context.Context) error {
 	var errs []error
-	for id, pending := range h.pendingTitles() {
+	for id, pending := range h.sessions.pendingTitles() {
 		errs = append(errs, h.storeOneTitleLeft(ctx, id, pending))
 	}
 	return errors.Join(errs...)
-}
-
-func (h *Harness) pendingTitles() map[string]pendingUpdate {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	left := map[string]pendingUpdate{}
-	for id, f := range h.sessions {
-		if update := f.pendingMetadata(); update != nil {
-			left[id] = pendingUpdate{
-				update:    update,
-				createdAt: f.createdAt,
-				baseTitle: f.title,
-				byPerson:  f.byPerson,
-			}
-		}
-	}
-	return left
 }
 
 func (h *Harness) storeOneTitleLeft(ctx context.Context, id string, pending pendingUpdate) error {
@@ -147,30 +125,24 @@ func (h *Harness) writeMetadata(id string, update map[string]string) error {
 
 // stored notes that the title of wrote is stored.
 func (h *Harness) stored(id string, wrote map[string]string) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	f, ok := h.sessions[id]
-	if !ok {
-		return
-	}
 	title, hasTitle := wrote[contract.SessionTitle]
-	// [DATA-LOSS] a write of the Agent's title that ends after the person renamed to the same title leaves the person's to store, with who gave it.
-	if !hasTitle || f.reported != title || f.byPerson && wrote[contract.SessionTitleBy] != contract.TitleByPerson {
-		return
-	}
-	f.title, f.reported = title, ""
+	h.sessions.update(id, func(f *facts) {
+		// [DATA-LOSS] a write of the Agent's title that ends after the person renamed to the same title leaves the person's to store, with who gave it.
+		if !hasTitle || f.reported != title || f.byPerson && wrote[contract.SessionTitleBy] != contract.TitleByPerson {
+			return
+		}
+		f.title, f.reported = title, ""
+	})
 }
 
 // retitled notes the title a settling stored, and tells the Clients.
 func (h *Harness) retitled(id, title string) {
-	h.mu.Lock()
-	if f, ok := h.sessions[id]; ok {
+	h.sessions.update(id, func(f *facts) {
 		f.title = title
 		if !f.byPerson && f.reported == title {
 			f.reported = ""
 		}
-	}
-	h.mu.Unlock()
+	})
 	h.hub.send(contract.NoticeSessions)
 }
 
@@ -209,11 +181,7 @@ func (h *Harness) applyPersonTitle(id, title string) error {
 	if err := h.writeMetadata(id, update); err != nil {
 		return err
 	}
-	h.mu.Lock()
-	if f, ok := h.sessions[id]; ok {
-		f.byPerson, f.title, f.reported = true, title, ""
-	}
-	h.mu.Unlock()
+	h.sessions.update(id, func(f *facts) { f.byPerson, f.title, f.reported = true, title, "" })
 	return nil
 }
 
@@ -293,14 +261,13 @@ func titleBehind(doc record.Document) (string, bool) {
 // report shows and schedules a write of the Agent's title, unless the person
 // gave the title.
 func (h *Harness) report(id, title string) {
-	h.mu.Lock()
-	f, ok := h.sessions[id]
-	ok = ok && !f.byPerson
-	if ok {
-		f.reported = title
-	}
-	h.mu.Unlock()
-	if ok {
+	shown := false
+	h.sessions.update(id, func(f *facts) {
+		if !f.byPerson {
+			f.reported, shown = title, true
+		}
+	})
+	if shown {
 		h.hub.send(contract.NoticeSessions)
 		// [LIVENESS] the watch keeps reading while the title waits for the Writer.
 		h.letters.Go(func() { h.storeTitle(id) })

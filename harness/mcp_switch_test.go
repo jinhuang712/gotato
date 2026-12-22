@@ -159,9 +159,7 @@ func TestTheSwitchOfAServerIsKept(t *testing.T) {
 	if got := r.session(s.ID); got.Metadata[contract.SessionMCPOff] != "" || !slices.Equal(got.MCPOff, []string{"fix"}) {
 		t.Errorf("the Session is listed with %v off and the metadata %v", got.MCPOff, got.Metadata)
 	}
-	r.h.mu.Lock()
-	delete(r.h.sessions, s.ID)
-	r.h.mu.Unlock()
+	r.h.sessions.delete(s.ID)
 	if !r.serversFor(s.ID)["fix"].Off {
 		t.Error("the switch is not in the store")
 	}
@@ -399,7 +397,7 @@ func TestADetachedScheduleKeepsTheSwitchesOfAnotherDaemon(t *testing.T) {
 			t.Fatalf("switching %s in the other Daemon = %d", name, status)
 		}
 	}
-	if f, ok := r.h.cached(parent); !ok || !slices.Equal(f.mcpOff, []string{"fix"}) {
+	if f, ok := r.h.sessions.get(parent); !ok || !slices.Equal(f.mcpOff, []string{"fix"}) {
 		t.Fatalf("this Daemon holds %q off (%v), want the old fix", f.mcpOff, ok)
 	}
 	r.deletes(parent)
@@ -427,7 +425,7 @@ func TestADetachedScheduleOfALostSessionKeepsWhatWasOffAtFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, "the Daemon to forget the Session", func() bool {
-		_, ok := r.h.cached(parent)
+		_, ok := r.h.sessions.get(parent)
 		return !ok
 	})
 	if status := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, parent), nil, nil); status != http.StatusNotFound {

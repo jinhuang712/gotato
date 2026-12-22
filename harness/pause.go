@@ -221,8 +221,9 @@ func (h *Harness) addHeld(name string, ids ...string) {
 }
 
 // isDetached reports whether the Session is known here as one that was detached.
+// [CONCURRENCY] addHeld asks with pauses.mu held, so that no detach ends between its two looks. The mu of the cache is a leaf and may be taken then, and Harness.mu is not held.
 func (h *Harness) isDetached(id string) bool {
-	f, ok := h.cached(id)
+	f, ok := h.sessions.get(id)
 	return ok && f.spawnMode == contract.SpawnModeDetach
 }
 

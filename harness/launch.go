@@ -162,11 +162,7 @@ func (h *Harness) pin(id, workspace string) (func(), error) {
 
 // admitted remembers what an admitted Run changed, and tells the Clients.
 func (h *Harness) admitted(id, model, effort string, update map[string]string) {
-	h.mu.Lock()
-	if f := h.sessions[id]; f != nil {
-		applyAdmittedUpdate(f, model, effort, update)
-	}
-	h.mu.Unlock()
+	h.sessions.update(id, func(f *facts) { applyAdmittedUpdate(f, model, effort, update) })
 	h.hub.send(contract.NoticeSessions)
 }
 

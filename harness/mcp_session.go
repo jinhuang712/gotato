@@ -63,33 +63,36 @@ func (h *Harness) setMCPPin(id string, held ToolPin) func() {
 // reports whether there were any.
 func (h *Harness) listPinnedMCP(ctx context.Context, id string) (servers []ToolServer, asked bool, err error) {
 	h.mu.Lock()
-	pin, off := h.mcpPins[id], h.mcpOffLocked(id)
+	pin := h.mcpPins[id]
 	h.mu.Unlock()
 	if pin == nil {
 		return nil, false, nil
 	}
 	// Only the Run that holds pin writes it, and this is that Run.
-	names := pin.unlisted(off)
+	names := pin.unlisted(h.mcpOff(id))
 	found := listMCP(ctx, pin.held, names)
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
 	}
+	// [CONCURRENCY] read again, since a server may be switched off while they are asked, and before mu, which is not held with the cache's.
+	off := h.mcpOff(id)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for i, name := range names {
 		pin.servers[name] = found[i]
 	}
-	return pin.listed(h.mcpOffLocked(id)), len(names) > 0, nil
+	return pin.listed(off), len(names) > 0, nil
 }
 
 // mcpServersOf are the servers of the Session's Run that are on for it, and none when no Run goes,
 // so looking at a Session starts no server. A Run that has not listed its servers
 // has none yet: its first Turn does, so no admission waits for one to answer.
 func (h *Harness) mcpServersOf(id string) []ToolServer {
+	off := h.mcpOff(id)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if pin := h.mcpPins[id]; pin != nil {
-		return pin.listed(h.mcpOffLocked(id))
+		return pin.listed(off)
 	}
 	return nil
 }

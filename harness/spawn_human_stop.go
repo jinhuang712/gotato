@@ -44,11 +44,7 @@ func (h *Harness) abortSession(w http.ResponseWriter, r *http.Request) {
 		h.orch.markHumanStopped(id)
 		// [LIVENESS] The Run that would reply ends here, so its askers do not sit out the timeout.
 		h.orch.waits.abandon(id, "that session was stopped by the user")
-		h.mu.Lock()
-		if f := h.sessions[id]; f != nil {
-			f.humanStopped = true
-		}
-		h.mu.Unlock()
+		h.sessions.update(id, func(f *facts) { f.humanStopped = true })
 		_ = h.runner.SetMetadata(r.Context(), id, map[string]string{contract.SessionHumanStopped: "true"})
 	}
 	h.recovering(h.api).ServeHTTP(w, r)
@@ -71,18 +67,14 @@ func (h *Harness) clearHumanTurnState(ctx context.Context, id string) {
 	}
 }
 
-func (h *Harness) resetCachedHumanTurn(id string) bool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	cached := h.sessions[id]
-	if cached == nil {
-		return false
-	}
-	wasStopped := cached.humanStopped
-	cached.humanStopped = false
-	if cached.spawnMode == contract.SpawnModeDetach && cached.spawnDepth > 0 {
-		cached.spawnDepth = 0
-	}
+func (h *Harness) resetCachedHumanTurn(id string) (wasStopped bool) {
+	h.sessions.update(id, func(cached *facts) {
+		wasStopped = cached.humanStopped
+		cached.humanStopped = false
+		if cached.spawnMode == contract.SpawnModeDetach && cached.spawnDepth > 0 {
+			cached.spawnDepth = 0
+		}
+	})
 	return wasStopped
 }
 

@@ -129,11 +129,7 @@ func (h *Harness) clearStoreScopeLease(id string) {
 }
 
 func (h *Harness) setCachedWorkspace(id, target string) {
-	h.mu.Lock()
-	if f := h.sessions[id]; f != nil {
-		f.workspace = target
-	}
-	h.mu.Unlock()
+	h.sessions.update(id, func(f *facts) { f.workspace = target })
 }
 
 func (h *Harness) readSessionInfo(ctx context.Context, id string) (contract.SessionInfo, error) {
@@ -142,7 +138,7 @@ func (h *Harness) readSessionInfo(ctx context.Context, id string) (contract.Sess
 		return contract.SessionInfo{}, err
 	}
 	info := rec.Info()
-	f := h.viewFacts(id, factsOfInfo(info))
+	f := h.sessions.view(id, factsOfInfo(info))
 	return h.sessionInfo(ctx, info, f, nil), nil
 }
 
@@ -154,10 +150,9 @@ func (h *Harness) setRunWorkspace(id, workspace string) {
 		admit.workspace = workspace
 		admit.hasWorkspace = true
 	}
-	if f := h.sessions[id]; f != nil {
-		f.workspace = workspace
-	}
 	h.mu.Unlock()
+	// [CONCURRENCY] apart from the pin, which its Run reads first; no switch of the workspace comes in between, since the Run holds the Session's scope lock.
+	h.setCachedWorkspace(id, workspace)
 }
 
 // pinnedRunWorkspace returns the workspace locked by id's active Run admission.

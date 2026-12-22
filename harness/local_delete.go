@@ -160,12 +160,8 @@ func (h *Harness) deletionAlreadyHandledOrSuperseded(id string, deletedAt time.T
 	if h.localDeletes.takeEvent(id) {
 		return true
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if f := h.sessions[id]; f != nil && !f.createdAt.IsZero() && !deletedAt.IsZero() && !f.createdAt.Before(deletedAt) {
-		return true
-	}
-	return false
+	f, ok := h.sessions.get(id)
+	return ok && !f.createdAt.IsZero() && !deletedAt.IsZero() && !f.createdAt.Before(deletedAt)
 }
 
 func (h *Harness) scheduleSweeps() {

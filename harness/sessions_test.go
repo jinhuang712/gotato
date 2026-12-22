@@ -127,9 +127,7 @@ func TestReusedSessionIDResetsCachedFacts(t *testing.T) {
 		t.Fatalf("delete = %d", status)
 	}
 	// Simulate another instance having cached stale facts before local recreation.
-	r.h.mu.Lock()
-	r.h.sessions[first.ID] = &facts{title: "Old Person Title", byPerson: true, ran: true, runs: 1}
-	r.h.mu.Unlock()
+	r.h.sessions.reset(first.ID, facts{title: "Old Person Title", byPerson: true, ran: true, runs: 1})
 
 	var second contract.SessionInfo
 	if status := r.do(http.MethodPost, contract.RouteSessions, contract.NewSession{ID: "reuse-me", Workspace: "ws-2"}, &second); status != http.StatusCreated {
@@ -172,7 +170,7 @@ func TestGetSessionAndReadOnlyViewFacts(t *testing.T) {
 	// Listing an uncached Session does not retain it in h.sessions.
 	r.h.forget(created.ID)
 	_ = r.list()
-	if _, ok := r.h.cached(created.ID); ok {
+	if _, ok := r.h.sessions.get(created.ID); ok {
 		t.Fatal("listSessions populated execution cache h.sessions")
 	}
 

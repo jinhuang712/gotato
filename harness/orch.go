@@ -121,11 +121,7 @@ func (h *Harness) ensureCollabGroup(ctx context.Context, callerID string) (strin
 	if err := h.runner.SetMetadata(ctx, callerID, map[string]string{contract.SessionCollabGroup: group}); err != nil {
 		return "", facts{}, err
 	}
-	h.mu.Lock()
-	if cached := h.sessions[callerID]; cached != nil {
-		cached.collabGroup = group
-	}
-	h.mu.Unlock()
+	h.sessions.update(callerID, func(cached *facts) { cached.collabGroup = group })
 	f.collabGroup = group
 	return group, f, nil
 }

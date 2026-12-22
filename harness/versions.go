@@ -173,12 +173,8 @@ func fillDeltaPlan(plan *configPlan, in deltaInput) {
 
 // lastVersions are the encoded Versions of the Session's last Run, or none.
 func (h *Harness) lastVersions(id string) string {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if f := h.sessions[id]; f != nil {
-		return f.versions
-	}
-	return ""
+	f, _ := h.sessions.get(id)
+	return f.versions
 }
 
 func incrementalSkillLetters(id string, tail []models.Message, before, now Versions) []postoffice.Letter {

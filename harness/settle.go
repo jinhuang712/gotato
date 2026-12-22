@@ -204,7 +204,7 @@ func (h *Harness) syncSettledTitle(ctx context.Context, id string) {
 	defer cancel()
 	unlock := h.titleLocks.lock(id)
 	defer unlock()
-	if f, ok := h.cached(id); ok && f.byPerson {
+	if f, ok := h.sessions.get(id); ok && f.byPerson {
 		return
 	}
 	var reported string

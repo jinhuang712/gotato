@@ -215,9 +215,10 @@ func (h *Harness) noteFork(ctx context.Context, id, model, text string) (given s
 // nameAfter gives the Session the first line of text for its title, unless the
 // person gave it one.
 func (h *Harness) nameAfter(id, text string) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if f := h.sessions[id]; f != nil && !f.byPerson {
-		f.reported = firstLine(text)
-	}
+	title := firstLine(text)
+	h.sessions.update(id, func(f *facts) {
+		if !f.byPerson {
+			f.reported = title
+		}
+	})
 }

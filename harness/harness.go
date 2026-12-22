@@ -191,8 +191,7 @@ type Harness struct {
 	streamCtx    context.Context
 	streamCancel context.CancelFunc
 
-	mu       sync.Mutex
-	sessions map[string]*facts
+	mu sync.Mutex
 	// running holds each Session with a Run in flight here, with the ID of
 	// that Run: empty while a Run the Harness launched has not started.
 	// admissions tracks ownership of an admitted Run and any follow-on Runs
@@ -202,6 +201,9 @@ type Harness struct {
 	running    map[string]models.RunID
 	admissions map[string]*runAdmission
 	lastEnded  map[string]models.RunID
+	// runGen counts the entries added to running and admissions.
+	// [CONCURRENCY] it is added to with mu held, in the step that adds the entry, and read without mu, so that prune learns of a new Run while it holds the lock of the cache.
+	runGen atomic.Uint64
 	// stops holds the letter of each Session's last Run that was stopped or
 	// gone back past, made at the first.
 	stops map[string]stopLetter
@@ -214,10 +216,12 @@ type Harness struct {
 	runs     sync.WaitGroup
 	watched  chan struct{}
 
-	// signIns, registered, keySeen, localDeletes and settler are apart from mu:
-	// each guards itself.
+	// sessions, signIns, registered, keySeen, localDeletes and settler are apart
+	// from mu: each guards itself.
 	// [CONCURRENCY] the mu of each is a leaf that never takes this mu, and none of them is called with this mu held. Only the lock of one Session in settler is held while this mu is taken, never the other way round.
 
+	// sessions caches the facts of the Sessions.
+	sessions factsCache
 	// signIns are the sign-ins of the providers.
 	signIns signInBook
 	// registered are the profiles as they were last registered in profiles.
@@ -312,7 +316,7 @@ func newHarness(cfg Config) (*Harness, error) {
 		admit:        newAdmitGate(cfg.Admitter),
 		started:      time.Now(),
 		profiles:     profile.NewRegistry(nil),
-		sessions:     map[string]*facts{},
+		sessions:     newFactsCache(),
 		running:      map[string]models.RunID{},
 		admissions:   map[string]*runAdmission{},
 		ended:        map[string]chan struct{}{},

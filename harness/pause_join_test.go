@@ -48,9 +48,7 @@ func TestARunThatMayBeUnderAPauseCallsNoModel(t *testing.T) {
 	eventually(t, "the report", func() bool { return p.session(main).Helpers == 0 })
 	p.pause(main)
 	records.read(downFor(main))
-	p.h.mu.Lock()
-	delete(p.h.sessions, main)
-	p.h.mu.Unlock()
+	p.h.sessions.delete(main)
 	if _, err := p.client.Send(t.Context(), idle, contract.Message{Text: "work woken"}); err != nil {
 		t.Fatal(err)
 	}

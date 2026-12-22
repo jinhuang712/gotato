@@ -363,7 +363,7 @@ func TestAGivenReportIsCachedAsGiven(t *testing.T) {
 	}
 	d.h.forget(child.ID)
 	d.h.deliverNotify(child.ID, parent, core.RunStatusCompleted, "done")
-	if f, _ := d.h.cached(child.ID); !f.notified {
+	if f, _ := d.h.sessions.get(child.ID); !f.notified {
 		t.Error("the report is not cached as given")
 	}
 	if got := d.callbacks(parent); !slices.Equal(got, []string{child.ID}) {

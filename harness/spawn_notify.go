@@ -90,16 +90,12 @@ func (h *Harness) reporterFacts(childID string) facts {
 	if err != nil {
 		return known
 	}
-	return h.viewFacts(childID, factsOfDoc(doc))
+	return h.sessions.view(childID, factsOfDoc(doc))
 }
 
 func (h *Harness) markNotified(childID string) {
 	_ = h.runner.SetMetadata(context.WithoutCancel(h.ctx), childID, map[string]string{contract.SessionNotified: "true"})
-	h.mu.Lock()
-	if f := h.sessions[childID]; f != nil {
-		f.notified = true
-	}
-	h.mu.Unlock()
+	h.sessions.update(childID, func(f *facts) { f.notified = true })
 }
 
 // deliverToSession enqueues text into a live Run via QueueOnly, or starts a

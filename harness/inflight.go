@@ -60,11 +60,26 @@ func (h *Harness) runningHere() []contract.RunningSession {
 	return running
 }
 
-// titlesInFlight is runningHere without the pauses, which mu is not held for.
+// inFlightIDs are the Sessions with a Run in flight or admitted here, and the
+// runGen they were read at: none was added for as long as it stays the same.
+func (h *Harness) inFlightIDs() (active map[string]bool, gen uint64) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	active = make(map[string]bool, len(h.running)+len(h.admissions))
+	for id := range h.running {
+		active[id] = true
+	}
+	for id := range h.admissions {
+		active[id] = true
+	}
+	return active, h.runGen.Load()
+}
+
+// titlesInFlight is runningHere without the pauses. mu is held for neither
+// these nor the titles.
 // [CONCURRENCY] a stopped Run counts, since another Daemon that starts the Session's next Run before the letter is written would write it too.
 func (h *Harness) titlesInFlight() []contract.RunningSession {
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	ids := slices.Collect(maps.Keys(h.running))
 	ids = append(ids, slices.Collect(maps.Keys(h.admissions))...)
 	for id, letter := range h.stops {
@@ -74,14 +89,12 @@ func (h *Harness) titlesInFlight() []contract.RunningSession {
 			ids = append(ids, id)
 		}
 	}
+	h.mu.Unlock()
 	slices.Sort(ids)
 	var running []contract.RunningSession
 	for _, id := range slices.Compact(ids) {
-		session := contract.RunningSession{ID: id}
-		if f := h.sessions[id]; f != nil {
-			session.Title = f.shownTitle()
-		}
-		running = append(running, session)
+		f, _ := h.sessions.get(id)
+		running = append(running, contract.RunningSession{ID: id, Title: f.shownTitle()})
 	}
 	return running
 }
@@ -99,6 +112,7 @@ func (h *Harness) reserve(id string) error {
 	if _, busy := h.inFlightLocked(id); busy {
 		return host.ErrBusy
 	}
+	h.runGen.Add(1)
 	h.admissions[id] = &runAdmission{changed: make(chan struct{})}
 	h.running[id] = ""
 	h.ended[id] = make(chan struct{})
@@ -235,6 +249,7 @@ func (h *Harness) runStarted(id string, run models.RunID) {
 		h.mu.Unlock()
 		return
 	case !ok:
+		h.runGen.Add(1)
 		h.ended[id] = make(chan struct{})
 	}
 	h.running[id] = run

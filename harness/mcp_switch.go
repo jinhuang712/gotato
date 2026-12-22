@@ -25,13 +25,11 @@ func splitServers(kept string) []string {
 	return strings.Split(kept, ",")
 }
 
-// mcpOffLocked are the servers that are off for a Session. The caller holds mu;
-// the facts of a Session stay for as long as its Run goes.
-func (h *Harness) mcpOffLocked(id string) []string {
-	if f := h.sessions[id]; f != nil {
-		return f.mcpOff
-	}
-	return nil
+// mcpOff are the servers that are off for a Session, as cached: the facts of a
+// Session stay for as long as its Run goes. No caller holds mu.
+func (h *Harness) mcpOff(id string) []string {
+	f, _ := h.sessions.get(id)
+	return f.mcpOff
 }
 
 // sessionMCPServers answers GET RouteSessionMCPServers.
@@ -88,11 +86,7 @@ func (h *Harness) switchMCPServer(ctx context.Context, id string, request contra
 	if err := h.writeMetadata(id, map[string]string{contract.SessionMCPOff: joinServers(off)}); err != nil {
 		return nil, err
 	}
-	h.mu.Lock()
-	if f := h.sessions[id]; f != nil {
-		f.mcpOff = off
-	}
-	h.mu.Unlock()
+	h.sessions.update(id, func(f *facts) { f.mcpOff = off })
 	return off, nil
 }
 

@@ -53,11 +53,12 @@ func (h *Harness) goBack(ctx context.Context, id, model string, p contract.Promp
 // title is still the first line of before, the message now takes the place
 // of. A title the person gave or the Agent reported stays.
 func (h *Harness) retitle(id, before, now string) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if f := h.sessions[id]; f != nil && !f.byPerson && f.reported == "" && f.title == firstLine(before) {
-		f.reported = firstLine(now)
-	}
+	was, title := firstLine(before), firstLine(now)
+	h.sessions.update(id, func(f *facts) {
+		if !f.byPerson && f.reported == "" && f.title == was {
+			f.reported = title
+		}
+	})
 }
 
 // sentAs returns the Event that committed a message the person sent.

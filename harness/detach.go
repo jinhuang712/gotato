@@ -30,11 +30,7 @@ func (h *Harness) detachHelper(ctx context.Context, parentID, childID string) er
 	if err := h.writeMetadata(childID, map[string]string{contract.SessionSpawnMode: contract.SpawnModeDetach}); err != nil {
 		return err
 	}
-	h.mu.Lock()
-	if f := h.sessions[childID]; f != nil {
-		f.spawnMode = contract.SpawnModeDetach
-	}
-	h.mu.Unlock()
+	h.sessions.update(childID, func(f *facts) { f.spawnMode = contract.SpawnModeDetach })
 	h.orch.dropReport(parentID, childID)
 	h.hub.send(contract.NoticeSessions)
 	return nil

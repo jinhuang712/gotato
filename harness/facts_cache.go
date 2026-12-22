@@ -3,6 +3,7 @@ package harness
 import (
 	"context"
 	"fmt"
+	"sync"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/postoffice"
@@ -10,24 +11,172 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
-// maxCachedSessions bounds clean, idle entries retained in h.sessions.
+// maxCachedSessions bounds clean, idle entries retained in a factsCache.
 const maxCachedSessions = 4096
 
-// cached returns a copy of the facts the cache holds of a Session.
-// [CONCURRENCY] the copy is taken under mu, since a launch writes the facts while a tool of its Run reads them.
-func (h *Harness) cached(id string) (f facts, ok bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	held, ok := h.sessions[id]
-	if !ok {
+// factsCache holds the facts of the Sessions this Instance read, ran or
+// changed.
+// [CONCURRENCY] mu is a leaf: no other lock is taken, and no store is read or written, while it is held. No method is called with Harness.mu held, and Harness.mu is not taken in one, so neither lock is ever held inside the other.
+type factsCache struct {
+	mu    sync.Mutex
+	items map[string]*cachedFacts
+	// puts numbers what remember, reset and update put here, in order.
+	puts uint64
+}
+
+// cachedFacts are the facts of one Session, with the number of the last put
+// that named it.
+type cachedFacts struct {
+	facts
+	put uint64
+}
+
+func newFactsCache() factsCache {
+	return factsCache{items: map[string]*cachedFacts{}}
+}
+
+// get returns a copy of the facts held of a Session.
+// [CONCURRENCY] the copy is taken under mu, since a launch writes the facts while a tool of its Run reads them. The slice and the map in it are shared, and nobody writes in them.
+func (c *factsCache) get(id string) (f facts, ok bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	held := c.items[id]
+	if held == nil {
 		return facts{}, false
 	}
-	return *held, true
+	return held.facts, true
+}
+
+// view overlays any pending local title/state onto stored facts for
+// read-only presentation (list, search, get) without changing the cache.
+func (c *factsCache) view(id string, stored facts) facts {
+	if old, ok := c.get(id); ok && sameRecordGeneration(old, stored) {
+		return mergeFacts(old, stored)
+	}
+	return stored
+}
+
+// update changes the facts held of a Session with change, and does nothing for
+// a Session that has none.
+// [CONCURRENCY] change runs under mu: it takes no lock, reads and writes no store, and keeps no pointer to the facts.
+func (c *factsCache) update(id string, change func(*facts)) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if held := c.items[id]; held != nil {
+		change(&held.facts)
+		c.numberLocked(held)
+	}
+}
+
+// remember holds the facts read from the store, keeping pending local state
+// only for the same Record generation and never overwriting a newer Record
+// with a stale read. It reports whether the cache is over its bound since, and
+// is to be pruned.
+func (c *factsCache) remember(id string, f facts) (merged facts, over bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if old := c.items[id]; old != nil {
+		if !old.createdAt.IsZero() && !f.createdAt.IsZero() && f.createdAt.Before(old.createdAt) {
+			// [CONCURRENCY] what is held counts as put anew, since the read may be that of a Run just admitted, whose facts prune must keep.
+			c.numberLocked(old)
+			return f, false
+		}
+		if sameRecordGeneration(old.facts, f) {
+			f = mergeFacts(old.facts, f)
+		}
+	}
+	c.putLocked(id, f)
+	return f, len(c.items) > maxCachedSessions
+}
+
+// reset replaces whatever is held of a Session with f.
+func (c *factsCache) reset(id string, f facts) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.putLocked(id, f)
+}
+
+// putLocked holds f for the Session under the next number. The caller holds mu.
+func (c *factsCache) putLocked(id string, f facts) {
+	held := &cachedFacts{facts: f}
+	c.numberLocked(held)
+	c.items[id] = held
+}
+
+// numberLocked gives held the next number. The caller holds mu.
+func (c *factsCache) numberLocked(held *cachedFacts) {
+	c.puts++
+	held.put = c.puts
+}
+
+// delete drops the facts of a Session.
+func (c *factsCache) delete(id string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.items, id)
+}
+
+// lastPut is the number of the newest facts put here, for prune.
+func (c *factsCache) lastPut() uint64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.puts
+}
+
+// pruneSnapshot is what prune goes by, taken before it.
+type pruneSnapshot struct {
+	// upTo is the number of the newest facts then: later ones stay.
+	upTo uint64
+	// inFlight are the Sessions with a Run in flight, whose facts stay.
+	inFlight map[string]bool
+	// stale reports whether a Run came that inFlight does not name. Nil is none.
+	// [CONCURRENCY] prune calls it under mu, so it takes no lock.
+	stale func() bool
+}
+
+// prune drops facts until the cache is within its bound. It keeps those of
+// keepID, those with a title yet to be stored, and those that seen says stay. It
+// drops none once seen is stale: the cache stays over its bound until the next
+// remember, which has it pruned anew.
+func (c *factsCache) prune(keepID string, seen pruneSnapshot) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	// [CONCURRENCY] looked at under mu, so a Run that comes later finds the facts as if this prune were over before it.
+	if seen.stale != nil && seen.stale() {
+		return
+	}
+	for id, held := range c.items {
+		if len(c.items) <= maxCachedSessions {
+			return
+		}
+		if id == keepID || held.reported != "" || held.put > seen.upTo || seen.inFlight[id] {
+			continue
+		}
+		delete(c.items, id)
+	}
+}
+
+// pendingTitles returns, by Session, the titles that no write has stored yet.
+func (c *factsCache) pendingTitles() map[string]pendingUpdate {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	left := map[string]pendingUpdate{}
+	for id, held := range c.items {
+		if update := held.pendingMetadata(); update != nil {
+			left[id] = pendingUpdate{
+				update:    update,
+				createdAt: held.createdAt,
+				baseTitle: held.title,
+				byPerson:  held.byPerson,
+			}
+		}
+	}
+	return left
 }
 
 // facts returns the facts of a Session, from the cache or the store.
 func (h *Harness) facts(ctx context.Context, id string) (facts, error) {
-	if f, ok := h.cached(id); ok {
+	if f, ok := h.sessions.get(id); ok {
 		return f, nil
 	}
 	return h.refreshFacts(ctx, id)
@@ -89,76 +238,52 @@ func lostStop(rec *record.Record) models.RunID {
 	return runs[len(runs)-1].RunID
 }
 
-// viewFacts overlays any pending local title/state onto stored facts for
-// read-only presentation (list, search, get) without mutating h.sessions.
-func (h *Harness) viewFacts(id string, stored facts) facts {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if old, ok := h.sessions[id]; ok && sameRecordGeneration(*old, stored) {
-		return mergeFacts(*old, stored)
-	}
-	return stored
-}
-
-// remember caches the facts read from the store, keeping pending local state
-// only for the same Record generation and never overwriting a newer Record
-// with a stale read.
+// remember caches the facts read from the store, as factsCache.remember says,
+// and prunes the cache when that brings it over its bound.
 func (h *Harness) remember(id string, f facts) facts {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if old, ok := h.sessions[id]; ok {
-		if !old.createdAt.IsZero() && !f.createdAt.IsZero() && f.createdAt.Before(old.createdAt) {
-			return f
-		}
-		if sameRecordGeneration(*old, f) {
-			f = mergeFacts(*old, f)
-		}
+	f, over := h.sessions.remember(id, f)
+	if over {
+		h.pruneSessions(id)
 	}
-	h.sessions[id] = &f
-	h.pruneSessionsLocked(id)
 	return f
 }
 
-func (h *Harness) pruneSessionsLocked(keepID string) {
-	if len(h.sessions) <= maxCachedSessions {
-		return
-	}
-	for id, f := range h.sessions {
-		if len(h.sessions) <= maxCachedSessions {
-			return
-		}
-		if id == keepID || f.reported != "" {
-			continue
-		}
-		if _, running := h.running[id]; running {
-			continue
-		}
-		if _, admitted := h.admissions[id]; admitted {
-			continue
-		}
-		delete(h.sessions, id)
-	}
+// pruneSessions brings the cache within its bound again, and keeps the facts of
+// keepID and of every Session with a Run in flight here.
+func (h *Harness) pruneSessions(keepID string) {
+	h.sessions.prune(keepID, h.pruneSnapshot())
+}
+
+// pruneSnapshot says what a prune of the cache may drop as things are now.
+// [CONCURRENCY] the cache and the Runs are looked at under one lock at a time, the cache first: what is put while the Runs are looked at is newer than upTo and stays. A Run marked after that look makes the snapshot stale.
+func (h *Harness) pruneSnapshot() pruneSnapshot {
+	upTo := h.sessions.lastPut()
+	inFlight, gen := h.inFlightIDs()
+	return pruneSnapshot{upTo: upTo, inFlight: inFlight, stale: func() bool { return h.runGen.Load() != gen }}
 }
 
 // resetFacts replaces any cached state for a freshly created Record, ensuring
 // reusing a deleted Session ID never resurrects prior facts.
+// [CONCURRENCY] the facts come last, so whoever reads those of the new Record finds no mark of a Run of the old one.
 func (h *Harness) resetFacts(id string, f facts) facts {
 	h.settler.unsettle(id)
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	delete(h.lastEnded, id)
-	delete(h.stops, id)
-	delete(h.closed, id)
-	h.sessions[id] = &f
+	h.forgetRuns(id)
+	h.sessions.reset(id, f)
 	return f
 }
 
 // forget drops the cached facts of a deleted Session.
+// [CONCURRENCY] a delete served here holds sessionLife, so no Session is made under the ID meanwhile. The watch and a forwarded delete do not, and a forget of theirs that comes after resetFacts drops both the facts and the marks of the Runs of the new Record. The facts go first, so one that resetFacts overtakes takes only the marks.
 func (h *Harness) forget(id string) {
 	h.settler.unsettle(id)
+	h.sessions.delete(id)
+	h.forgetRuns(id)
+}
+
+// forgetRuns drops what is kept of the Session's past Runs.
+func (h *Harness) forgetRuns(id string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	delete(h.sessions, id)
 	delete(h.lastEnded, id)
 	delete(h.stops, id)
 	delete(h.closed, id)

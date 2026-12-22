@@ -131,19 +131,20 @@ func TestATitleReportedDuringARunIsStoredImmediately(t *testing.T) {
 // gave it.
 func TestTheAgentsWriteOfATitleLeavesThePersonsToStore(t *testing.T) {
 	t.Parallel()
-	h := &Harness{sessions: map[string]*facts{"s": {reported: "Fix login", byPerson: true}}}
+	h := &Harness{sessions: newFactsCache()}
+	h.sessions.reset("s", facts{reported: "Fix login", byPerson: true})
 	h.stored("s", map[string]string{contract.SessionTitle: "Fix login"})
-	if f, _ := h.cached("s"); f.reported != "Fix login" {
+	if f, _ := h.sessions.get("s"); f.reported != "Fix login" {
 		t.Errorf("the person's title waits as %q after the Agent's write of it, want %q", f.reported, "Fix login")
 	}
 	h.stored("s", map[string]string{contract.SessionTitle: "Fix login", contract.SessionTitleBy: contract.TitleByPerson})
-	if f, _ := h.cached("s"); f.reported != "" || f.title != "Fix login" {
+	if f, _ := h.sessions.get("s"); f.reported != "" || f.title != "Fix login" {
 		t.Errorf("after the person's write the facts are %+v, want the title stored", f)
 	}
 
 	// A concurrent refresh seeing the matching agent-authored title must keep
 	// the person's pending rename until the store records TitleByPerson.
-	h.sessions["s2"] = &facts{title: "Fix login", reported: "Fix login", byPerson: true}
+	h.sessions.reset("s2", facts{title: "Fix login", reported: "Fix login", byPerson: true})
 	afterAgent := h.remember("s2", facts{title: "Fix login", byPerson: false})
 	if afterAgent.reported != "Fix login" || !afterAgent.byPerson {
 		t.Errorf("remember dropped pending person rename: %+v", afterAgent)
@@ -324,10 +325,10 @@ func TestStoreTitlesLeftSkipsSupersededAndRecreatedRecords(t *testing.T) {
 	if status := r.rename(s.ID, "Person kept"); status != http.StatusNoContent {
 		t.Fatalf("rename = %d", status)
 	}
-	r.h.mu.Lock()
-	r.h.sessions[s.ID].reported = "Stale agent title"
-	r.h.sessions[s.ID].byPerson = false
-	r.h.mu.Unlock()
+	if _, ok := r.h.sessions.get(s.ID); !ok {
+		t.Fatal("the renamed Session has no cached facts to change")
+	}
+	r.h.sessions.update(s.ID, func(f *facts) { f.reported, f.byPerson = "Stale agent title", false })
 	if err := r.h.storeTitlesLeft(t.Context()); err != nil {
 		t.Fatalf("storeTitlesLeft: %v", err)
 	}
