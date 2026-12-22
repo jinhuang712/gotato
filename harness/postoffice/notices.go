@@ -115,7 +115,7 @@ var table = []Row{
 	},
 	{
 		Kind: NoticeRulesActivated, Writer: WriterHarness,
-		When: "a file tool reads, writes, edits, or views a path matching one or more path-scoped rules not yet active in the Context",
+		When: "a file tool reads, writes, edits, or views, or a command changes, a path matching one or more path-scoped rules not yet active in the Context",
 	},
 	{
 		Kind: NoticeSkillChanged, Writer: WriterHarness,

@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
@@ -68,6 +69,25 @@ func TestRecentAccessedPathsFromEventsSurvivesQueuedSteer(t *testing.T) {
 	events = append(events, core.RunStarted{Header: core.NewHeader("s1", "r2", 1)}, core.MessageCommitted{Message: models.Message{ID: "u2", Role: models.RoleUser}})
 	if got := recentAccessedPathsFromEvents(events, tail); len(got) != 0 {
 		t.Fatalf("after new RunStarted = %q, want empty", got)
+	}
+}
+
+func TestToolResultPathsNamesWhatACommandChanged(t *testing.T) {
+	t.Parallel()
+	changed := `[{"path":"/ws/a.go"},{"path":"/ws/gone.go","deleted":true},{"path":""},{"path":"/ws/b.go","created":true}]`
+	for _, c := range []struct {
+		name string
+		res  models.ToolResult
+		want []string
+	}{
+		{"a command", models.ToolResult{Status: models.ToolResultStatusOK, Metadata: map[string]string{contract.MetaChanged: changed}}, []string{"/ws/a.go", "/ws/b.go"}},
+		{"a command that failed", models.ToolResult{Status: models.ToolResultStatusFailed, Metadata: map[string]string{contract.MetaChanged: changed}}, []string{"/ws/a.go", "/ws/b.go"}},
+		{"a list that cannot be read", models.ToolResult{Status: models.ToolResultStatusOK, Metadata: map[string]string{contract.MetaChanged: "{"}}, nil},
+		{"a file tool that failed", models.ToolResult{Status: models.ToolResultStatusFailed, Metadata: map[string]string{contract.MetaPath: "/ws/a.go"}}, nil},
+	} {
+		if got := toolResultPaths(models.Message{Role: models.RoleToolResult, ToolResult: &c.res}); !slices.Equal(got, c.want) {
+			t.Errorf("%s: paths %q, want %q", c.name, got, c.want)
+		}
 	}
 }
 

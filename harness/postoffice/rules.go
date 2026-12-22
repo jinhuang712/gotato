@@ -87,7 +87,7 @@ func appendAtomicRuleChange(b *strings.Builder, a AtomicRuleChange) {
 }
 
 // RulesActivated builds the append-only notice injecting newly matched
-// path-scoped atomic rules triggered by recent file tool accesses.
+// path-scoped atomic rules triggered by the files recent tool calls touched.
 func RulesActivated(sessionID string, paths []string, matched []rules.Rule) Letter {
 	ordered := slices.Clone(matched)
 	rules.Sort(ordered)

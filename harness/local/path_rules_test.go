@@ -92,6 +92,40 @@ func TestPathScopedRulesActivateDedupAndPreservePrefix(t *testing.T) {
 	}
 }
 
+// A shell command that writes a matching file activates its rule as a file
+// tool does, also when the command then fails; one that only reads does not.
+func TestPathScopedRulesActivateOnFilesACommandChanged(t *testing.T) {
+	t.Parallel()
+	model := testkit.NewFakeModel(
+		testkit.ToolCalls(call(t, "c1", contract.ToolBash, contract.BashArgs{Command: "cat pkg/foo.go"})),
+		testkit.ToolCalls(call(t, "c2", contract.ToolBash, contract.BashArgs{Command: "echo 'package pkg' > pkg/bar.go; exit 3"})),
+		testkit.ToolCalls(call(t, "c3", contract.ToolBash, contract.BashArgs{Command: "echo '// more' >> pkg/bar.go"})),
+		testkit.Text("done"),
+	)
+	cfg, ws := desk(t, model)
+	wsRules := filepath.Join(ws, ".gotato", "rules")
+	for _, dir := range []string{wsRules, filepath.Join(ws, "pkg")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, filepath.Join(ws, "pkg", "foo.go"), "package pkg\n")
+	write(t, filepath.Join(wsRules, "go-style.md"), "---\npaths:\n  - \"**/*.go\"\n---\nKeep Go files formatted.\n")
+
+	s := start(t, cfg)
+	defer s.close()
+	session, err := s.client.NewSession(context.Background(), contract.NewSession{Workspace: ws})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	s.run(session.ID, "work on go files", model, 4)
+	for i, want := range []int{0, 0, 1, 1} {
+		if n := countNoticesContaining(model.Requests()[i], "<system:rules_activated>", "Keep Go files formatted."); n != want {
+			t.Errorf("request %d holds the rule %d times, want %d", i+1, n, want)
+		}
+	}
+}
+
 func TestPathScopedRulesCompactionAndScopeSwitchAndScratchpad(t *testing.T) {
 	t.Parallel()
 	model := testkit.NewFakeModel(

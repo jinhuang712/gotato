@@ -2,6 +2,7 @@ package harness
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 
 	"github.com/jinhuang712/gotato/core"
@@ -72,7 +73,7 @@ func (h *Harness) matchUnactivatedPathRules(session models.SessionID, paths []st
 }
 
 // recentAccessedPathsFromEvents collects deduplicated file paths touched by
-// successful file tools in the latest tool batch of the current Run/Turn,
+// file tools and commands in the latest tool batch of the current Run/Turn,
 // staying robust across queued same-Run steer messages while never matching
 // historical file accesses from earlier Turns or Runs.
 func recentAccessedPathsFromEvents(events []core.Event, tail []models.Message) []string {
@@ -84,8 +85,8 @@ func recentAccessedPathsFromEvents(events []core.Event, tail []models.Message) [
 	for _, ev := range slices.Backward(events) {
 		switch e := ev.(type) {
 		case core.ToolResultCommitted:
-			if p, ok := tailToolResultPath(e.Message, inTail); ok {
-				rev = append(rev, p)
+			if e.Message.ID == "" || inTail[e.Message.ID] {
+				rev = appendBackward(rev, toolResultPaths(e.Message))
 			}
 		case core.RunStarted, core.ReplyEnded, core.ReplyCutOff, core.SessionRewound:
 			return uniqueChronological(rev)
@@ -104,15 +105,8 @@ func tailMessageIndex(tail []models.Message) map[models.MessageID]bool {
 	return inTail
 }
 
-func tailToolResultPath(m models.Message, inTail map[models.MessageID]bool) (string, bool) {
-	if m.ID != "" && !inTail[m.ID] {
-		return "", false
-	}
-	return toolResultFilePath(m)
-}
-
-// recentAccessedPaths collects deduplicated file paths touched by successful
-// file tools in the most recent tool batch at the end of tail. It stops at the
+// recentAccessedPaths collects deduplicated file paths touched by file tools
+// and commands in the most recent tool batch at the end of tail. It stops at the
 // preceding assistant or user message so newly added globs never retroactively
 // match historical file accesses.
 func recentAccessedPaths(tail []models.Message) []string {
@@ -122,9 +116,7 @@ func recentAccessedPaths(tail []models.Message) []string {
 		case models.RoleNotice:
 			continue
 		case models.RoleToolResult:
-			if p, ok := toolResultFilePath(m); ok {
-				rev = append(rev, p)
-			}
+			rev = appendBackward(rev, toolResultPaths(m))
 		default:
 			return uniqueChronological(rev)
 		}
@@ -132,17 +124,38 @@ func recentAccessedPaths(tail []models.Message) []string {
 	return uniqueChronological(rev)
 }
 
-func toolResultFilePath(m models.Message) (string, bool) {
+// toolResultPaths returns the file a successful file tool read or changed, and
+// the files a command created or changed. A command that failed may have
+// changed files before it did, so its status does not matter.
+// [LIMITATION] a command says what it changed and not what it read, so a file only read through the shell activates no rule.
+func toolResultPaths(m models.Message) []string {
 	res := m.ToolResult
-	if res == nil || res.Status != models.ToolResultStatusOK {
-		return "", false
-	}
 	// [CONTRACT] Scratchpad reads/writes are ephemeral harness internals and never trigger path-scoped rules.
-	if res.Metadata[contract.MetaScratchpad] == "true" {
-		return "", false
+	if res == nil || res.Metadata[contract.MetaScratchpad] == "true" {
+		return nil
 	}
-	p := res.Metadata[contract.MetaPath]
-	return p, p != ""
+	var out []string
+	if p := res.Metadata[contract.MetaPath]; p != "" && res.Status == models.ToolResultStatusOK {
+		out = append(out, p)
+	}
+	var changed []contract.ChangedFile
+	if raw := res.Metadata[contract.MetaChanged]; raw != "" {
+		_ = json.Unmarshal([]byte(raw), &changed)
+	}
+	for _, f := range changed {
+		if f.Path != "" && !f.Deleted {
+			out = append(out, f.Path)
+		}
+	}
+	return out
+}
+
+// appendBackward appends paths to rev last first, since rev is read backward.
+func appendBackward(rev, paths []string) []string {
+	for _, p := range slices.Backward(paths) {
+		rev = append(rev, p)
+	}
+	return rev
 }
 
 func uniqueChronological(rev []string) []string {
