@@ -74,51 +74,6 @@ func findFrontMatter(lines []string) (fences frontMatter, ok bool, err error) {
 
 func isFence(line string) bool { return strings.TrimSpace(line) == frontMatterFence }
 
-// withEnabled returns a document that Parse accepts with its enabled field set,
-// and every other byte as it is: the byte order mark, the line endings, the
-// comments, the order of the keys and the body.
-func withEnabled(content string, enabled bool) (string, error) {
-	text, marked := strings.CutPrefix(content, utf8BOM)
-	lines := strings.SplitAfter(text, "\n")
-	fences, ok, err := findFrontMatter(lines)
-	if err != nil {
-		return "", err
-	}
-	field := enabledKey + ": " + strconv.FormatBool(enabled)
-	if ok {
-		setEnabledLine(lines, fences, field, enabled)
-	} else {
-		end := lineEnding(lines[0])
-		lines[0] = frontMatterFence + end + field + end + frontMatterFence + end + end + lines[0]
-	}
-	if marked {
-		lines[0] = utf8BOM + lines[0]
-	}
-	return strings.Join(lines, ""), nil
-}
-
-// setEnabledLine writes the value into the enabled line of the frontmatter, or
-// field as a line of its own before the closing fence when there is none.
-func setEnabledLine(lines []string, fences frontMatter, field string, enabled bool) {
-	for i := fences.start + 1; i < fences.end; i++ {
-		key, rest, _ := strings.Cut(lines[i], ":")
-		if strings.TrimSpace(key) != enabledKey {
-			continue
-		}
-		old := stripInlineComment(strings.TrimSpace(rest))
-		lines[i] = key + ":" + strings.Replace(rest, old, strconv.FormatBool(enabled), 1)
-		return
-	}
-	lines[fences.end] = field + lineEnding(lines[fences.start]) + lines[fences.end]
-}
-
-func lineEnding(line string) string {
-	if strings.HasSuffix(line, "\r\n") {
-		return "\r\n"
-	}
-	return "\n"
-}
-
 // parseFrontMatter parses the supported frontmatter subset strictly so unknown
 // fields, malformed lists, or invalid path globs fail rather than silently
 // degrading a scoped rule into an unconditional one. lines are those of the
@@ -211,95 +166,6 @@ func setPriority(val string, r *Rule) error {
 	return nil
 }
 
-func parsePathsField(val string, lines []string, start int) ([]string, int, error) {
-	var (
-		raw []string
-		idx = start
-		err error
-	)
-	if val != "" {
-		raw, err = parseFlowList(val)
-	} else {
-		raw, idx, err = parseBlockList(lines, start)
-	}
-	if err != nil {
-		return nil, idx, fmt.Errorf("%w: paths: %v", ErrInvalid, err)
-	}
-	out, err := validatePathGlobs(raw)
-	if err != nil {
-		return nil, idx, err
-	}
-	return out, idx, nil
-}
-
-func parseBlockList(lines []string, start int) ([]string, int, error) {
-	var raw []string
-	idx := start
-	for j := start + 1; j < len(lines); j++ {
-		trimmed := strings.TrimSpace(lines[j])
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			idx = j
-			continue
-		}
-		if !strings.HasPrefix(trimmed, "-") {
-			break
-		}
-		item, err := parseBlockListItem(trimmed, j+1)
-		if err != nil {
-			return nil, j, err
-		}
-		raw = append(raw, item)
-		idx = j
-	}
-	if len(raw) == 0 {
-		return nil, idx, fmt.Errorf("expected at least one path glob item (use paths: [] for always-on)")
-	}
-	return raw, idx, nil
-}
-
-func parseBlockListItem(trimmed string, lineNo int) (string, error) {
-	rest := strings.TrimPrefix(trimmed, "-")
-	if rest != "" && rest[0] != ' ' && rest[0] != '\t' {
-		return "", fmt.Errorf("item at frontmatter line %d must follow '- '", lineNo)
-	}
-	return parseScalarString(stripInlineComment(strings.TrimSpace(rest)))
-}
-
-func validatePathGlobs(raw []string) ([]string, error) {
-	// [CONTRACT] invalid or empty-element path globs never degrade into an unconditional always-on rule.
-	out := make([]string, 0, len(raw))
-	for _, pat := range raw {
-		if err := ValidateGlob(pat); err != nil {
-			return nil, fmt.Errorf("%w: paths: %v", ErrInvalid, err)
-		}
-		out = append(out, pat)
-	}
-	return out, nil
-}
-
-func parseFlowList(val string) ([]string, error) {
-	if !strings.HasPrefix(val, "[") || !strings.HasSuffix(val, "]") {
-		return nil, fmt.Errorf("must be a YAML list")
-	}
-	inner := strings.TrimSpace(val[1 : len(val)-1])
-	if inner == "" {
-		return nil, nil
-	}
-	tokens, err := splitFlowItems(inner)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]string, 0, len(tokens))
-	for _, tok := range tokens {
-		s, err := parseScalarString(tok)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, s)
-	}
-	return out, nil
-}
-
 type quoteState struct {
 	quote   byte
 	escaped bool
@@ -323,36 +189,6 @@ func (q *quoteState) step(ch byte) {
 	if ch == '"' || ch == '\'' {
 		q.quote = ch
 	}
-}
-
-func splitFlowItems(inner string) ([]string, error) {
-	var (
-		out []string
-		cur strings.Builder
-		qs  quoteState
-	)
-	for i := 0; i < len(inner); i++ {
-		ch := inner[i]
-		if qs.quote == 0 && ch == ',' {
-			tok := strings.TrimSpace(cur.String())
-			if tok == "" {
-				return nil, fmt.Errorf("empty item in paths list")
-			}
-			out = append(out, tok)
-			cur.Reset()
-			continue
-		}
-		qs.step(ch)
-		cur.WriteByte(ch)
-	}
-	if qs.quote != 0 {
-		return nil, fmt.Errorf("unterminated quote in paths list")
-	}
-	last := strings.TrimSpace(cur.String())
-	if last == "" {
-		return nil, fmt.Errorf("empty item in paths list")
-	}
-	return append(out, last), nil
 }
 
 func parseScalarString(val string) (string, error) {
@@ -397,49 +233,4 @@ func stripInlineComment(val string) string {
 		qs.step(ch)
 	}
 	return val
-}
-
-// Format renders r as a deterministic Markdown rule file with YAML frontmatter.
-func Format(r Rule) (string, error) {
-	if err := validateForFormat(&r); err != nil {
-		return "", err
-	}
-	var b strings.Builder
-	b.WriteString("---\n")
-	if desc := strings.TrimSpace(r.Description); desc != "" {
-		b.WriteString("description: " + strconv.Quote(desc) + "\n")
-	}
-	b.WriteString("required: " + strconv.FormatBool(r.Required) + "\n")
-	b.WriteString("priority: " + string(r.Priority) + "\n")
-	b.WriteString("enabled: " + strconv.FormatBool(r.Enabled) + "\n")
-	if len(r.Paths) > 0 {
-		b.WriteString("paths:\n")
-		for _, pat := range r.Paths {
-			b.WriteString("  - " + strconv.Quote(pat) + "\n")
-		}
-	}
-	b.WriteString("---\n")
-	if body := strings.TrimRight(strings.ReplaceAll(r.Body, "\r\n", "\n"), "\n"); body != "" {
-		b.WriteString(body + "\n")
-	}
-	return b.String(), nil
-}
-
-func validateForFormat(r *Rule) error {
-	if r.Slug != "" {
-		if err := ValidSlug(r.Slug); err != nil {
-			return err
-		}
-	}
-	if r.Priority == "" {
-		r.Priority = PriorityNormal
-	}
-	if !ValidatePriority(r.Priority) {
-		return fmt.Errorf("%w: priority %q must be high, normal, or low", ErrInvalid, r.Priority)
-	}
-	if strings.ContainsAny(r.Description, "\r\n") {
-		return fmt.Errorf("%w: description must be a single line", ErrInvalid)
-	}
-	_, err := validatePathGlobs(r.Paths)
-	return err
 }
