@@ -44,40 +44,6 @@ const (
 // settingsPages are the names of the pages of the Settings view, in order.
 var settingsPages = []string{"Models", "MCP servers", "Rules", "Appearance", "Keymap", "About"}
 
-// The sizes of the sections of a page, in points.
-const (
-	// settingsSectionGap is the room between two sections of a page.
-	settingsSectionGap = 40
-	// settingsHeadGap is the room under a section's head, over the inset of
-	// its first row, and settingsHeadLead the room over the first head,
-	// under the page's title.
-	settingsHeadGap  = 4
-	settingsHeadLead = 14
-)
-
-// settingsSection is a part of a page of Settings: its icon and name over
-// the groups body builds. A section with no name has no head, as one that
-// is the whole of its page and would repeat its title.
-type settingsSection struct {
-	key  string
-	icon *ui.SVG
-	name string
-	body func()
-}
-
-// sectionsOf are the sections of page, an index of settingsPages. The
-// Models page has none: its providers and models are its own.
-func (a *App) sectionsOf(page int) []settingsSection {
-	switch page {
-	case pageAppearance:
-		return []settingsSection{{key: "appearance", body: a.appearancePage}}
-	case pageKeymap:
-		return []settingsSection{{key: "keymap", body: a.shortcutsPage}}
-	default:
-		return []settingsSection{{key: "about", body: a.aboutPage}}
-	}
-}
-
 // settings builds the Settings view: the page that is open, in a column
 // over the whole width beside the sidebar, which lists the pages. Escape
 // goes back to the conversation.
@@ -130,7 +96,7 @@ func (a *App) settingsPageView(page int) {
 			a.modelsPage()
 			return
 		}
-		a.sections(page)
+		a.plainPage(page)
 	})
 }
 
@@ -140,30 +106,18 @@ func (a *App) settingsScroll(body func()) {
 	})
 }
 
-// sections builds the sections of page, an index of settingsPages, one
-// under the other. The first head stands settingsHeadLead lower.
-func (a *App) sections(page int) ui.Element {
-	return ui.Column().Style(s.Gap(settingsSectionGap)).Children(func() {
-		for i, sec := range a.sectionsOf(page) {
-			// A page with no head opens on a block, whose edge, not its first
-			// row's text, keeps settingsTitleGap under the title.
-			first := i == 0 && sec.name == ""
-			ui.Column().Key(sec.key).Style(s.When(func() bool { return first }, s.Margin(settingsRowInset, 0, 0, 0))).Children(func() {
-				if sec.name != "" {
-					a.sectionHead(sec).Style(s.When(func() bool { return i == 0 }, s.Margin(settingsHeadLead, 0, 0, 0)))
-				}
-				ui.Column().Style(s.Gap(settingsGroupGap)).Children(sec.body)
-			})
-		}
-	})
-}
-
-// sectionHead builds the head of a section: its icon and its name.
-func (a *App) sectionHead(sec settingsSection) ui.Element {
-	return ui.Row().Style(s.Gap(gapTight), s.Align(s.Center), s.Padding(0, 0, settingsHeadGap, 0)).Children(func() {
-		ui.Icon(sec.icon).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(a.look.text2))
-		ui.Text(sec.name).Style(s.FontSize(sizeUI), s.FontWeight(s.Weight(weightMedium)), s.SingleLine(true))
-	})
+// plainPage builds a page that is one list of blocks. One that opens on a
+// block, whose edge and not its first row's text keeps settingsTitleGap under
+// the title, stands settingsRowInset lower than one that opens on a heading.
+func (a *App) plainPage(page int) ui.Element {
+	body, over := a.aboutPage, float32(settingsRowInset)
+	switch page {
+	case pageAppearance:
+		body = a.appearancePage
+	case pageKeymap:
+		body, over = a.shortcutsPage, 0
+	}
+	return ui.Column().Key(settingsPages[page]).Style(s.Gap(settingsGroupGap), s.Margin(over, 0, 0, 0)).Children(body)
 }
 
 // settingsColumn shapes the column a page is drawn in, centered as the
