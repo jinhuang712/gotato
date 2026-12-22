@@ -279,7 +279,7 @@ Other proposals include a quick Session (`⌘K`), opening the configuration fold
 4. **Overview cards** use the rounded inspection window described in `S7`. MCP servers opens the servers of the conversation.
 5. **`SendModeMenu` (active Run split button):** `Send at the next step ↩` (a `Steer`) · `Send when the task ends ⌘↩` (a `FollowUp`) · `Interrupt and send ⌥.`.
 6. **`ReplyRules` list:** `440pt` wide and at most `360pt` high, where it scrolls and fades toward its end. The rules that are new or changed come first, with that word at their end, then the ones that went on holding, then the ones that hold no more, struck through. Each says its text and where it holds. A click on a rule opens its file in the app the system picks.
-7. **`SessionHeader ⋯` menu:** Rename · Fork · Copy as Markdown · Copy Session ID · Export as Markdown… (when a save dialog is available) · Open Context · Compact now · Delete. Fork copies the entire Session. Fork, Compact now and Delete are disabled while either the list or the conversation reports a Run. Revealing the stored Session still needs a location the Client can open.
+7. **`SessionHeader ⋯` menu:** Rename · Fork · Copy as Markdown · Copy Session ID · Export as Markdown… (when a save dialog is available) · Open Context · Compact now · Delete. Fork copies the entire Session. Fork, Compact now and Delete are disabled while either the list or the conversation reports a Run.
 
 <a id="desktop-spec-uiux-right-click-context"></a>
 ### Right-Click Context Menus (9 Surfaces)
@@ -293,7 +293,7 @@ Other proposals include a quick Session (`⌘K`), opening the configuration fold
 | **3. `AssistantMarkdown`** | Copy (selection or whole reply) · Copy as Markdown · Quote in the composer · Open usage (the conversation’s usage table, once it has a request). Code blocks have their own copy button. |
 | **4. `ToolCallLine`** | Expand or Collapse · Copy command or Copy path · Copy input (original arguments) · Copy output (including errors) · Open an image or Reveal in Finder for a file. Only available actions appear. A long result copies the portion shown. Its full viewer follows v0.1.0. |
 | **5. `QueueBar` line** | Edit · Remove (until the Run takes it) |
-| **6. `CompactionDivider`** | Open in Context (the matching row in the current history) · Copy recap (when present, even while folded). Selecting the covered message range still needs a way to locate both ends. |
+| **6. `CompactionDivider`** | Open in Context (the matching row in the current history) · Copy recap (when present, even while folded). |
 | **7. `ProgressCard`** | Copy checklist (all steps in Markdown, including those outside the card) · Size and placement as in 9. Jump to the active sub-agent follows sub-agent support. |
 | **8. `ComposerInput`** | The system's own menu of a text field: Cut · Copy · Paste, which takes files and images too (`F1.3.3`) |
 | **9. `OverviewSidebar`** | **A card:** Small, Medium (in the sidebar), Large · Move over the composer / Move to the sidebar · **Files:** Copy Path, View Diff, Reveal in Finder, Quote into Composer · **Extensions:** Copy name · **Sources:** Open in browser, Copy address; for a search, Copy · **Sub-agents:** Open Session, Interrupt, Stop · **Background tasks:** Open log, Copy command, Stop, then what the card has |

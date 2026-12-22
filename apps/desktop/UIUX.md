@@ -251,7 +251,7 @@ The maintainer chose B in the [menu comparison](prototype/explorations/menu-icon
 | B, selected actions | Chosen. A 14-point column holds the key actions and selection dots. Rows without an icon keep the same text inset. |
 | C, stronger contrast | Keep B’s spacing and smaller icons. In the follow-up comparison, the maintainer chose red icons and labels with gray shortcuts for destructive actions. Disabled rows return to gray. |
 
-**Proof**: Offscreen on 2026-12-22. TestEveryMenuHasOneLetterForEachEntry holds what each menu offers, and a test chooses each entry and checks what it did: the last ones, of a message, a reply, a tool line, a card, a file, a task and a Workspace, in menu_actions_test.go. TestMenuIconColumn and TestMenuDangerColor hold the look. The two entries that need the harness are apart, in conversation-menu-targets. No lit screen.
+**Proof**: Offscreen on 2026-12-22. TestEveryMenuHasOneLetterForEachEntry holds what each menu offers, and a test chooses each entry and checks what it did: the last ones, of a message, a reply, a tool line, a card, a file, a task and a Workspace, in menu_actions_test.go. TestMenuIconColumn and TestMenuDangerColor hold the look. No lit screen.
 
 **Files** (2):
 
@@ -260,7 +260,7 @@ The maintainer chose B in the [menu comparison](prototype/explorations/menu-icon
 
 **Delivered by** (1):
 
-- ⬜ Sessions and search
+- ✅ Sessions and search
 
 **Draws** (2):
 
@@ -703,7 +703,7 @@ On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-ba
 
 **Delivered by** (1):
 
-- ⬜ Sessions and search
+- ✅ Sessions and search
 
 **Shaped by** (4):
 
