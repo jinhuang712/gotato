@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -122,10 +123,10 @@ func (a *App) replyMenu(md ui.Element, cv *conversation, it *timeline.Item) {
 	c := ui.Current()
 	a.contextMenu(md, func(m *letterMenu) {
 		selected := selectedText(md.SelectedTexts())
-		m.Item("Copy", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(orDefault(selected, plainText(it.Text))) })
+		m.Item("Copy", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(cmp.Or(selected, plainText(it.Text))) })
 		m.Item("Copy as Markdown", ui.KeyM).OnClick(func() { c.WriteClipboard(it.Text) })
 		m.Separator()
-		m.Item("Quote in the composer", ui.KeyQ).Icon(menuQuote).OnClick(func() { a.quote(orDefault(selected, it.Text)) })
+		m.Item("Quote in the composer", ui.KeyQ).Icon(menuQuote).OnClick(func() { a.quote(cmp.Or(selected, it.Text)) })
 		if len(cv.live.Peek().Requests()) > 0 {
 			m.Item("Open usage", ui.KeyO).Icon(usageMark).OnClick(func() { a.openInspection(inspectionTarget{card: usageTarget}) })
 		}
@@ -208,12 +209,4 @@ func (a *App) toolFileItem(m *letterMenu, cv *conversation, t *timeline.ToolCall
 	case !pictured && a.cfg.Reveal != nil:
 		m.Item("Reveal in Finder", ui.KeyF).Icon(iconFolder).OnClick(open)
 	}
-}
-
-// orDefault is value, or fallback when value is empty.
-func orDefault(value, fallback string) string {
-	if value == "" {
-		return fallback
-	}
-	return value
 }

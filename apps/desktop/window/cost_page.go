@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"fmt"
 
 	"github.com/egoist/mygo/ui"
@@ -96,7 +97,7 @@ func (a *App) unpricedText(models []string) string {
 	if len(models) == 0 {
 		return ""
 	}
-	name := orDefault(a.modelName(models[0]), "a model that was not named")
+	name := cmp.Or(a.modelName(models[0]), "a model that was not named")
 	if more := len(models) - 1; more > 0 {
 		name = fmt.Sprintf("%s and %s", name, plural(more, "other model"))
 	}

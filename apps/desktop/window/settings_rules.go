@@ -139,7 +139,7 @@ func (a *App) turnRule(r contract.AtomicRuleInfo, on bool) {
 		_, err := a.cfg.Backend.SetRuleEnabled(ctx, r.Slug, change)
 		return err
 	}, func() { a.rules.mark(r.Path, !on) }, func(cv *conversation) bool {
-		return change.Workspace == "" || a.worksIn(cv, change.Workspace)
+		return change.Workspace == "" || a.givenRulesOf(cv, change.Workspace)
 	})
 }
 

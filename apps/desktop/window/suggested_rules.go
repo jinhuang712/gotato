@@ -146,17 +146,6 @@ func (a *App) approveSuggestion() {
 	})
 }
 
-// givenRulesOf reports whether a conversation is given the rules of folder: it
-// works in that very folder, or in a named Workspace that has it.
-func (a *App) givenRulesOf(cv *conversation, folder string) bool {
-	info, _ := a.session(cv.id)
-	if info.Workspace == "" || folder == "" {
-		return false
-	}
-	space, _ := a.spaceByDir(info.Workspace)
-	return info.Workspace == folder || slices.ContainsFunc(space.Folders, func(f contract.WorkspaceFolder) bool { return a.expand(f.Path) == folder })
-}
-
 // dismissSuggestion puts the suggestion shown away.
 func (a *App) dismissSuggestion() {
 	a.answerSuggestion("The suggestion could not be dismissed", func(ctx context.Context, id string) error {

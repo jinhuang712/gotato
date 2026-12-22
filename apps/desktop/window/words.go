@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
@@ -95,29 +97,6 @@ func queueNote(source string) string {
 	}
 }
 
-// The counts a number of tokens is written in past them.
-const (
-	thousand = 1000
-	million  = 1000 * thousand
-)
-
-// thousands writes a count of tokens in a few characters: 820, 4.1k, 38k,
-// 1M.
-func thousands(n int) string {
-	switch {
-	case n < thousand:
-		return fmt.Sprintf("%d", n)
-	case n < 10*thousand:
-		return fmt.Sprintf("%.1fk", float64(n)/thousand)
-	case n < million:
-		return fmt.Sprintf("%dk", n/thousand)
-	case n%million == 0:
-		return fmt.Sprintf("%dM", n/million)
-	default:
-		return fmt.Sprintf("%.1fM", float64(n)/million)
-	}
-}
-
 // timeBase splits a duration into hours, minutes and seconds, and hoursInDay
 // the hours into days.
 const (
@@ -162,4 +141,13 @@ func brief(path string) string {
 		return path
 	}
 	return "\u2026/" + strings.Join(names[len(names)-briefKeep:], "/")
+}
+
+// capitalized is text with its first letter in upper case.
+func capitalized(text string) string {
+	r, size := utf8.DecodeRuneInString(text)
+	if size == 0 {
+		return text
+	}
+	return string(unicode.ToUpper(r)) + text[size:]
 }

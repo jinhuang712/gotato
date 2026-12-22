@@ -221,7 +221,7 @@ func partDetails(parts []core.ContextPart, index int) []requestPart {
 			name = "Tool call · " + name
 		}
 		if group == index && p.Tokens > 0 {
-			out = append(out, requestPart{orDefault(name, breakdownNames[index]), p.Tokens})
+			out = append(out, requestPart{cmp.Or(name, breakdownNames[index]), p.Tokens})
 		}
 	}
 	slices.SortStableFunc(out, func(a, b requestPart) int { return cmp.Compare(b.tokens, a.tokens) })

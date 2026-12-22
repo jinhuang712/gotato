@@ -1,8 +1,6 @@
 package window
 
 import (
-	"strconv"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -13,8 +11,6 @@ const (
 	trendFigureIcon = 14
 	trendFigureHead = 20
 	trendTrack      = -0.4
-	// groupDigits is how many digits stand between two commas.
-	groupDigits = 3
 )
 
 // trendFigures builds the figures under the charts in one row, or in pairs. Each
@@ -64,13 +60,4 @@ func (a *App) trendFigureButton(mark *ui.SVG, name string, open *ui.Signal[bool]
 			a.trendFigureName(mark, name)
 			a.openChevron(open)
 		})
-}
-
-// grouped writes a count with a comma between its thousands: 52,927.
-func grouped(n int) string {
-	text := strconv.Itoa(n)
-	for i := len(text) - groupDigits; i > 0; i -= groupDigits {
-		text = text[:i] + "," + text[i:]
-	}
-	return text
 }

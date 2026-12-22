@@ -1,6 +1,8 @@
 package window
 
 import (
+	"cmp"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -68,7 +70,7 @@ func (a *App) folder() string {
 	if w, ok := a.spaceByDir(dir); ok {
 		return w.Name
 	}
-	return orDefault(brief(a.short(dir)), noFolder)
+	return cmp.Or(brief(a.short(dir)), noFolder)
 }
 
 // headerIcon is the size of the Workspace's icon in the line under the title,

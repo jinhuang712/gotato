@@ -5,6 +5,7 @@
 package window
 
 import (
+	"cmp"
 	"context"
 	"image"
 	"time"
@@ -229,7 +230,7 @@ func New(cfg Config) *App {
 		cfg.Workspace = cfg.Home
 	}
 	if err := addMarksFont(); err != nil {
-		cfg.Problem = orDefault(cfg.Problem, err.Error())
+		cfg.Problem = cmp.Or(cfg.Problem, err.Error())
 	}
 	prefs := loadPrefs(cfg.PrefsPath)
 	ctx, stop := context.WithCancel(context.Background())

@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -147,7 +148,7 @@ func (a *App) aroundText(p suggestion) string {
 	if p.Required {
 		kind = "a must"
 	}
-	says := "The text stays the same. The rule will be " + kind + " with " + orDefault(rulePriorities[p.Priority], "normal priority") +
+	says := "The text stays the same. The rule will be " + kind + " with " + cmp.Or(rulePriorities[p.Priority], "normal priority") +
 		", for " + a.reach(p.Scope, p.Paths, p.Workspace) + "."
 	if p.Enabled != nil && !*p.Enabled {
 		says += " It stays off."

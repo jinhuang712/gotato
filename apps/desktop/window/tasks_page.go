@@ -292,12 +292,9 @@ func (v *tasksView) standing(t contract.TaskInfo) {
 	}
 	ui.Row().Style(s.Gap(gapTight), s.NoShrink(true)).Children(func() {
 		a.mark(taskIcons[state], ink, iconSize)
-		ui.Text(titled(taskWords[state])).Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true))
+		ui.Text(capitalized(taskWords[state])).Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true))
 	})
 }
-
-// titled is a word with a capital.
-func titled(word string) string { return strings.ToUpper(word[:1]) + word[1:] }
 
 // stop builds Stop, whose text ends where that of the other states does.
 func (v *tasksView) stop(id string) {

@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"slices"
 
 	"github.com/egoist/mygo/ui"
@@ -59,7 +60,7 @@ func (a *App) unsentText() string {
 	case here[0].session == "" && a.selected.Get() != "":
 		return "The first message of a new conversation was not sent."
 	}
-	return orDefault(here[0].why, sentence(failedToSend))
+	return cmp.Or(here[0].why, sentence(failedToSend))
 }
 
 // givenBack builds the line for the messages that were refused while the

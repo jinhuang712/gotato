@@ -1,13 +1,12 @@
 package window
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -267,7 +266,7 @@ func (a *App) askForMCP() {
 // mcpFile is the path of the file the servers are listed in: the one the
 // Daemon names, else the one in the configuration folder.
 func (a *App) mcpFile() string {
-	return orDefault(a.mcp.list.Peek().Path, filepath.Join(a.globalDir(), contract.MCPFile))
+	return cmp.Or(a.mcp.list.Peek().Path, filepath.Join(a.globalDir(), contract.MCPFile))
 }
 
 // mcpDraft is what asking the Agent writes in a new conversation's composer.
@@ -295,14 +294,5 @@ func (a *App) pageProblems(failed []*ui.Signal[string], inFiles func() []string)
 // mcpFailure is why a server failed, without its own name before it, and with
 // a capital.
 func mcpFailure(server contract.MCPServerInfo) string {
-	return capitalized(orDefault(strings.TrimPrefix(server.Error, "mcp "+server.Name+": "), "Could not connect"))
-}
-
-// capitalized is text with its first letter in upper case.
-func capitalized(text string) string {
-	r, size := utf8.DecodeRuneInString(text)
-	if size == 0 {
-		return text
-	}
-	return string(unicode.ToUpper(r)) + text[size:]
+	return capitalized(cmp.Or(strings.TrimPrefix(server.Error, "mcp "+server.Name+": "), "Could not connect"))
 }

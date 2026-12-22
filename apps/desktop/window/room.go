@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"math"
 	"slices"
 
@@ -209,7 +210,7 @@ func (a *App) squeezedCards() []string {
 		talls = append(talls, a.cardSize(c, wide).Height+overviewGap)
 		tall += talls[len(talls)-1]
 	}
-	last := orDefault(a.lift.name.Get(), a.lift.kept.Get())
+	last := cmp.Or(a.lift.name.Get(), a.lift.kept.Get())
 	var out []string
 	for i, name := range slices.Backward(open) {
 		if tall > free && name != last {

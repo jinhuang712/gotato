@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 	"time"
@@ -105,7 +106,7 @@ func (v *cacheView) moment() string {
 }
 
 // missText is the reason of a miss, or that it is not known.
-func missText(r cacheReply) string { return orDefault(r.why, whyUnknown) }
+func missText(r cacheReply) string { return cmp.Or(r.why, whyUnknown) }
 
 // clock writes when a reply started, with the day when the replies of the range
 // started on more than one.

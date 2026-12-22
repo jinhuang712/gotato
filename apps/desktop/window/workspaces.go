@@ -1,15 +1,12 @@
 package window
 
 import (
-	"errors"
 	"path/filepath"
 	"slices"
 	"strings"
-	"unicode"
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -212,21 +209,6 @@ const (
 	layerGlobal    = "global"
 	layerWorkspace = "workspace"
 )
-
-// reasonOf is the Daemon's reason for a refusal, as it says it without its
-// prefix, and with a capital.
-func reasonOf(err error) string {
-	text := err.Error()
-	var e *client.Error
-	if errors.As(err, &e) && e.Message != "" {
-		text = e.Message
-	}
-	text = strings.TrimPrefix(text, "workspaces: ")
-	for i, r := range text {
-		return string(unicode.ToUpper(r)) + text[i+len(string(r)):]
-	}
-	return text
-}
 
 // spaceFail is the last change of the view the Daemon refused, and the part
 // of the view it was a change of, which says its reason beside it.

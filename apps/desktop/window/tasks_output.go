@@ -137,7 +137,7 @@ func (v *tasksView) facts(t contract.TaskInfo) {
 	ui.Row().Style(s.Gap(2*gapLoose), s.NoShrink(true), s.Margin(-gapTight, 0, gapLoose, 0)).Children(func() {
 		ui.Row().Style(s.Gap(gapTight), s.NoShrink(true)).Children(func() {
 			a.mark(taskIcons[state], ink, iconSize)
-			fact(func() string { return titled(taskWords[state]) }).Style(s.TextColor(ink))
+			fact(func() string { return capitalized(taskWords[state]) }).Style(s.TextColor(ink))
 		})
 		fact(a.taskTime(t))
 		fact(func() string { return t.Command }).Tooltip(t.Command).Style(s.Font("monospace"), s.FontSize(sizeCode), s.MinWidth(0), s.Shrink(1), s.NoShrink(false))

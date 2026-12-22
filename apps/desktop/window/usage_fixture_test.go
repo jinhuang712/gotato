@@ -182,6 +182,18 @@ func usageClocked(events []core.Event) []core.Event {
 		case core.ReplyEnded:
 			e.Time = start.Add(usageReply)
 			out[i] = e
+		case core.CompactionEnded:
+			// The request that writes a Recap has no Events of its own: it
+			// starts as what came before it ends, and takes as long as a reply.
+			start = start.Add(usageReply)
+			e.Time = start.Add(usageReply)
+			if e.Compaction != nil {
+				kept := *e.Compaction
+				kept.ElapsedMS = float64(usageReply.Milliseconds())
+				kept.RecapElapsedMS = kept.ElapsedMS
+				e.Compaction = &kept
+			}
+			out[i] = e
 		default:
 			out[i] = e
 		}

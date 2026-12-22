@@ -1,6 +1,11 @@
 package window
 
-import "github.com/jinhuang712/gotato/harness/timeline"
+import (
+	"slices"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
+)
 
 // settingsNote is the notice at the end of a conversation whose task began
 // before a change of the settings it runs with.
@@ -17,6 +22,18 @@ func (a *App) settingsChanged(holds func(cv *conversation) bool) {
 	}
 }
 
+// givenRulesOf reports whether a conversation is given the rules of folder: it
+// works in that very folder, or in a named Workspace that binds it. A folder
+// under another is not given the rules of the one over it.
+func (a *App) givenRulesOf(cv *conversation, folder string) bool {
+	info, _ := a.session(cv.id)
+	if info.Workspace == "" || folder == "" {
+		return false
+	}
+	space, _ := a.spaceByDir(info.Workspace)
+	return info.Workspace == folder || slices.ContainsFunc(space.Folders, func(f contract.WorkspaceFolder) bool { return a.expand(f.Path) == folder })
+}
+
 // everyConversation is the reach of a change that concerns all of them.
 func everyConversation(*conversation) bool { return true }
 
@@ -27,11 +44,4 @@ func (cv *conversation) withSettingsNote(rows []streamRow, run timeline.Run) []s
 		return rows
 	}
 	return append(rows, streamRow{item: settingsNote})
-}
-
-// worksIn reports whether a conversation loads the rules of folder: it works in
-// that very folder, or in a named Workspace that binds it. A folder under
-// another does not load the rules of the one over it.
-func (a *App) worksIn(cv *conversation, folder string) bool {
-	return a.givenRulesOf(cv, folder)
 }

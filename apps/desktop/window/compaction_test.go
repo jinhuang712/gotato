@@ -158,9 +158,7 @@ func (r *rig) openCompacted() *conversation {
 	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	events := compactedEvents(r.t)
-	for _, e := range events {
-		r.daemon.events <- e
-	}
+	r.hand(events)
 	cv := r.app.convs["s1"]
 	head := events[len(events)-1].Head().Number
 	r.until("the compactions arrive", func() bool { return cv.live.Peek().Head() == head })

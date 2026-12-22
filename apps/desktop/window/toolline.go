@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -348,7 +349,7 @@ func (a *App) toolBody(cv *conversation, it *timeline.Item) {
 	}
 	a.outputBlock(func() string {
 		cv.state()
-		return orDefault(toolOutput(it), "No output")
+		return cmp.Or(toolOutput(it), "No output")
 	})
 	ui.Show(func() bool {
 		cv.state()

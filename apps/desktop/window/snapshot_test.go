@@ -108,6 +108,7 @@ var sampleEfforts = []string{"low", "medium", "high", "xhigh", "max"}
 // would list them.
 func sampleApp() *App {
 	a := New(Config{Post: func(fn func()) { fn() }, Home: "/Users/sam", Now: func() time.Time { return fixedNow }})
+	dealInOrder(a)
 	a.workspace.Set("/Users/sam/dev/gotato")
 	a.status.Set(contract.Status{PID: 4127})
 	a.catalog.Set(contract.Catalog{

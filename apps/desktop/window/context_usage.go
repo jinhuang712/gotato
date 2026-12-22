@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -252,7 +253,7 @@ func usageIdentity(t timeline.TurnUsage, name string) (title, tip string) {
 		}
 		return tool, toolTip
 	}
-	label := orDefault(t.Model, "Model request")
+	label := cmp.Or(t.Model, "Model request")
 	return label, label
 }
 
@@ -299,7 +300,7 @@ func (a *App) usageLine(r usageRow, l usageLayout) {
 			ui.Text(r.title).Style(s.SingleLine(true), s.FontSize(sizeUI), s.TextColor(r.color), s.Grow(1), s.MinWidth(0)).Tooltip(r.tip)
 			a.label(r.stamp).Style(s.NoShrink(true), s.FontFeatures("tnum"))
 		})
-		a.usageCells(r, l, func() { a.label(orDefault(r.ref, "Recap")).Style(s.FontFeatures("tnum")) })
+		a.usageCells(r, l, func() { a.label(cmp.Or(r.ref, "Recap")).Style(s.FontFeatures("tnum")) })
 		return
 	}
 	a.usageCells(r, l, func() {

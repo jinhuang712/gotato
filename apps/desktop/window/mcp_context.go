@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
-	"strconv"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -86,11 +85,13 @@ func (a *App) mcpContext() {
 	})
 }
 
+// mcpTokenLabel writes an estimate in full, which keeps neighboring ones
+// distinct even when both round to 1k.
 func mcpTokenLabel(total int) string {
 	if total == 1 {
 		return "≈ 1 token"
 	}
-	return "≈ " + mcpDigits(total) + " tokens"
+	return "≈ " + grouped(total) + " tokens"
 }
 
 func (a *App) mcpTotal(usage mcpEstimate, window int) {
@@ -125,7 +126,7 @@ func (a *App) mcpBreakdown(title string, rows []mcpSize) {
 			ui.Row().Key(row.name).Style(s.Height(mcpUsageRow), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
 				ui.Text(row.name).Tooltip(row.name).Style(s.SingleLine(true), s.FontSize(sizeUI), s.Width(0), s.Grow(1), s.MinWidth(0)).TruncateMiddle()
 				ui.Box().Style(s.Width(0), s.Grow(1)).Children(func() { a.mcpBar(row.tokens, rows[0].tokens) })
-				a.figures(mcpDigits(row.tokens), a.look.text).Style(s.Width(mcpColumn), s.TextAlign(s.End), s.FontSize(sizeUI))
+				a.figures(grouped(row.tokens), a.look.text).Style(s.Width(mcpColumn), s.TextAlign(s.End), s.FontSize(sizeUI))
 			})
 		}
 	})
@@ -144,14 +145,4 @@ func mcpShare(share float64) string {
 		return "<0.1%"
 	}
 	return fmt.Sprintf("%.1f%%", share*percent)
-}
-
-// mcpDigits keeps neighboring estimates distinct even when both round to 1k.
-func mcpDigits(n int) string {
-	digits := strconv.Itoa(n)
-	const group = 3
-	for i := len(digits) - group; i > 0; i -= group {
-		digits = digits[:i] + "," + digits[i:]
-	}
-	return digits
 }

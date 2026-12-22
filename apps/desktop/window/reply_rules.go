@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"slices"
@@ -164,7 +165,7 @@ func (a *App) reach(layer string, paths []string, folder string) string {
 	files := filesOf(paths)
 	switch {
 	case layer != contract.RuleScopeGlobal:
-		return orDefault(files, "everything") + " in " + a.placeNameOf(folder)
+		return cmp.Or(files, "everything") + " in " + a.placeNameOf(folder)
 	case files == "":
 		return "every project"
 	}

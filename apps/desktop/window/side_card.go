@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"fmt"
 	"strconv"
 	"strings"
@@ -209,7 +210,7 @@ func failureText(run contract.LastRun) string {
 	if core.RunStatus(run.Status) == core.RunStatusDeadlineExceeded {
 		return "Ran out of time."
 	}
-	return orDefault(failures[run.Error], "Something went wrong.")
+	return cmp.Or(failures[run.Error], "Something went wrong.")
 }
 
 // cardTextMost is how much of a text a card reads, in bytes: more than its two

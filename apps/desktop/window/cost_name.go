@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -41,14 +42,14 @@ func costNameOf(items []*timeline.Item, r costRequest) requestName {
 	default:
 		name.title, name.mark = triggerUnknown, iconUnknown
 	}
-	name.full = orDefault(name.full, name.title)
+	name.full = cmp.Or(name.full, name.title)
 	return name
 }
 
 // toolTrigger names the tool call before a request, looking in the conversation
 // for what it was done to when the request does not say.
 func toolTrigger(items []*timeline.Item, r costRequest) (title, full string) {
-	return triggerOf(r.turn.Origin, orDefault(r.turn.Origin.Subject, calledWith(items, r)))
+	return triggerOf(r.turn.Origin, cmp.Or(r.turn.Origin.Subject, calledWith(items, r)))
 }
 
 // triggerOf names the tool call before a request with its subject, what it was

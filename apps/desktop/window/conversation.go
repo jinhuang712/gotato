@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"context"
 	"strings"
 	"sync"
@@ -423,7 +424,7 @@ func (a *App) queue(cv *conversation, m contract.Message) {
 	sent, err := a.cfg.Backend.Send(a.ctx, cv.id, m)
 	a.cfg.Post(func() {
 		if err == nil && sent.Queued {
-			cv.live.Peek().NoteQueued(models.MessageID(sent.MessageID), orDefault(sent.Text, m.Text))
+			cv.live.Peek().NoteQueued(models.MessageID(sent.MessageID), cmp.Or(sent.Text, m.Text))
 			cv.live.Notify()
 		}
 		a.sent(cv.id, m.Text, m.Attachments, err)

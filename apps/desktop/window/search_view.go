@@ -117,18 +117,6 @@ var noneSaid = map[string]string{
 	contract.SaidByAgent:  "The Agent said “%s” in no conversation.",
 }
 
-// plural writes n things, with "es" after a word that ends in "ch" or
-// "ss".
-func plural(n int, word string) string {
-	if n == 1 {
-		return "1 " + word
-	}
-	if end := word[len(word)-2:]; end == "ch" || end == "ss" {
-		return fmt.Sprintf("%d %ses", n, word)
-	}
-	return fmt.Sprintf("%d %ss", n, word)
-}
-
 // foundEntry builds one conversation found: its title, which opens it at its
 // first match, its age and its place, and the sentences that hold text,
 // each after the icon of who said it, and each of which opens the

@@ -1,8 +1,12 @@
 package window
 
 import (
+	"errors"
+	"fmt"
 	"testing"
 	"time"
+
+	"github.com/jinhuang712/gotato/harness/client"
 )
 
 // A short path is written whole, and a long one by its last two names.
@@ -39,6 +43,44 @@ func TestSeconds(t *testing.T) {
 	} {
 		if got := seconds(d); got != want {
 			t.Errorf("seconds(%v) = %q, want %q", d, got, want)
+		}
+	}
+}
+
+// A text takes a capital by its first letter, of any alphabet, and nothing
+// else in it changes.
+func TestCapitalized(t *testing.T) {
+	for in, want := range map[string]string{
+		"": "", "a": "A", "running": "Running", "Done": "Done", "élan vital": "Élan vital", "ßa": "ßa", "3 files": "3 files", "文件": "文件", " spaced": " spaced", "\xffraw": "\uFFFDraw",
+	} {
+		if got := capitalized(in); got != want {
+			t.Errorf("capitalized(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// A count in full has a comma between its thousands.
+func TestGrouped(t *testing.T) {
+	for n, want := range map[int]string{0: "0", 999: "999", 1000: "1,000", 52927: "52,927", 1234567: "1,234,567"} {
+		if got := grouped(n); got != want {
+			t.Errorf("grouped(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
+// The reason of a refusal is the Daemon's message, or the error's own text
+// when it gave none, without the prefix of a Workspace and with a capital.
+func TestReasonOf(t *testing.T) {
+	for want, err := range map[string]error{
+		"The name is taken":   &client.Error{Message: "workspaces: the name is taken"},
+		"No such folder":      fmt.Errorf("client: %w", &client.Error{Message: "no such folder"}),
+		"The daemon is gone":  errors.New("the daemon is gone"),
+		"Élan is not a name":  errors.New("workspaces: élan is not a name"),
+		"":                    errors.New("workspaces: "),
+		"Says workspaces: so": errors.New("says workspaces: so"),
+	} {
+		if got := reasonOf(err); got != want {
+			t.Errorf("reasonOf(%q) = %q, want %q", err, got, want)
 		}
 	}
 }

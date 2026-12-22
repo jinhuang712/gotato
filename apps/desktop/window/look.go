@@ -3,9 +3,9 @@ package window
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	// The sizes every view draws with, in points.
 )
 
+// The sizes every view draws with, in points.
 const (
 	// radiusControl rounds a button, a row and a small block.
 	radiusControl = 10

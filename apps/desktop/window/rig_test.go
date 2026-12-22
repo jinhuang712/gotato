@@ -309,6 +309,7 @@ func newRigView(t *testing.T, listed []contract.SessionInfo, spaces []contract.W
 	r := &rig{t: t, daemon: &fakeDaemon{keySet: true, events: make(chan core.Event, 64), listed: listed}, posts: make(chan func(), 256)}
 	r.daemon.spaces.list = spaces
 	r.app = New(Config{Backend: r.daemon, Post: func(fn func()) { r.posts <- fn }, Home: "/Users/sam"})
+	dealInOrder(r.app)
 	t.Cleanup(r.app.Close)
 	r.tt = ui.NewTesterWith(func() { view(r.app) }, rigWidth, rigHeight, ui.TesterOptions{Dark: true})
 	r.app.Start()
@@ -318,6 +319,16 @@ func newRigView(t *testing.T, listed []contract.SessionInfo, spaces []contract.W
 		return r.app.loaded.Peek() && r.app.sessions.Peek() != nil && r.app.tasks.Peek() != nil && (len(spaces) == 0 || r.app.spaces.heard)
 	})
 	return r
+}
+
+// dealInOrder gives the App the greetings in the order they are listed, where
+// the person's window shuffles them, so that a snapshot draws the same pixels
+// on every run.
+func dealInOrder(a *App) {
+	a.greetings.left = make([]int, len(greetings))
+	for i := range a.greetings.left {
+		a.greetings.left[i] = i
+	}
 }
 
 // until runs what the App posted, as the window would on its own thread,
@@ -372,6 +383,26 @@ func (r *rig) feed(e core.Event) {
 	// A frame after what was posted already shows the Event.
 	if !framed {
 		r.tt.Frame()
+	}
+}
+
+// hand sends Events as the Daemon sends what a conversation holds, and returns
+// once the window has them all and before it has run what it posted for them.
+// Where a list comes to rest hangs on which Events share a frame, which would
+// else be up to the scheduler.
+func (r *rig) hand(events []core.Event) {
+	r.t.Helper()
+	want := r.daemon.handed.Load() + int64(len(events))
+	timeout := time.After(rigWait)
+	for _, e := range events {
+		r.daemon.events <- e
+	}
+	for r.daemon.handed.Load() < want {
+		select {
+		case <-time.After(rigPoll):
+		case <-timeout:
+			r.t.Fatalf("waited for %d Events to reach the window", len(events))
+		}
 	}
 }
 
