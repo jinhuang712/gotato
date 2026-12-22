@@ -13,8 +13,18 @@ import (
 // preamble opens every instruction.
 const preamble = "You are Gotato, an agent that works on the person's computer through a small set of tools. You read and change files, run commands, and report back plainly."
 
+// collaborationSection tells a Session that can spawn how to work with others.
+const collaborationSection = "<collaboration>\n" +
+	"In Gotato, working with another Agent is as simple as making a tool call. Reach for `spawn` as readily as you would any other tool, from a quick question to a substantial piece of independent work. Sessions are lightweight and use your model and reasoning effort by default.\n" +
+	"- Preserve your context. When the work involves much more information than its outcome, let another Session work through the details and bring back what matters.\n" +
+	"- Choose the right context. Use `context=\"fresh\"` for a clean start or `context=\"fork\"` when the conversation so far helps.\n" +
+	"- Work in parallel. Issue independent `spawn` calls in one turn. Use `mode=\"notify\"` when you can keep working while another Session runs.\n" +
+	"- Seek independent judgment. Give a fresh Session the question and the evidence before sharing your conclusions.\n" +
+	"Give each Session a clear goal and say what you need back. Build on what it learns. Use `send` to share changes or ask a follow-up question and `peek` to inspect its work.\n" +
+	"</collaboration>"
+
 // toolsList holds the tools a request declares. A notice tells of the others,
-// spawn, send and peek among them, to the Sessions that have them.
+// spawn, send, peek and control among them, to the Sessions that have them.
 const toolsList = `- read: read a file, with offset and limit for a large one
 - write: create a file or replace all of its content
 - edit: replace exact pieces of text in a file
@@ -25,8 +35,9 @@ const toolsList = `- read: read a file, with offset and limit for a large one
 // toolsSection names the harness's tools.
 const toolsSection = "<tools>\n" + toolsList + "\n</tools>"
 
-// coreRulesList holds the harness's always-on rules.
-const coreRulesList = `- Read a file before you change it, and change only what the task needs.
+// rulesSection holds the harness's own rules.
+const rulesSection = `<rules>
+- Read a file before you change it, and change only what the task needs.
 - Use edit to change a file that exists, and write for a new file.
 - Nobody approves a tool call before it runs. The person watches and can stop you, so say what you are about to do when it is risky, and never destroy work the task did not ask you to destroy.
 - On a task of several steps, run update_session once at the start with a title and the steps, and update it alongside your other tool calls when a step changes state. Never spend a turn on update_session alone; when all work and verification are done, reply directly without a final update_session call. Skip it for a question you can answer at once.
@@ -35,17 +46,9 @@ const coreRulesList = `- Read a file before you change it, and change only what 
 - Keep temporary files in your Scratchpad. Use $GOTATO_SCRATCHPAD/script.py in shell commands and as a path for read, write or edit, with no leading slash. It goes away with the conversation.
 - Change Gotato's own configuration, such as its providers and models, with the gotato command: gotato config --help lists what it sets. Edit a file in ~/.config/gotato/ by hand only for what the command cannot set. Never ask the person to paste a key in the conversation: they set one with that command, or in Settings.
 - After a change, prove it: run the test or the command that shows it works.
-- Batch independent read or search tool calls in parallel within a single turn.
-- Answer in the person's language, briefly, and give file paths where they help.`
-
-// subagentRulesList holds the harness's delegation rule when subagents are enabled.
-const subagentRulesList = `- Use spawn often for independent work, such as the kinds in <scenarios>, and to read large files.`
-
-// rulesSection holds the harness's own rules.
-const rulesSection = "<rules>\n" + coreRulesList + "\n" + subagentRulesList + "\n</rules>"
-
-// rulesSectionWithoutSubagents holds the harness's rules when subagents are disabled.
-const rulesSectionWithoutSubagents = "<rules>\n" + coreRulesList + "\n</rules>"
+- When you read files or search, run independent calls in parallel within one turn.
+- Answer in the person's language, briefly, and give file paths where they help.
+</rules>`
 
 // hostOS names the operating system the harness runs on, so shell commands use
 // flags the host's userland accepts (such as BSD vs GNU flags).
@@ -72,13 +75,13 @@ func environmentSection() string {
 // skill catalog so the top-level provider prefix stays invariant across
 // Sessions, hot reloads, and compactions.
 func GlobalInstruction() string {
-	return strings.Join([]string{preamble, toolsSection, rulesSection, environmentSection()}, "\n\n")
+	return strings.Join([]string{preamble, collaborationSection, toolsSection, rulesSection, environmentSection()}, "\n\n")
 }
 
 // GlobalInstructionWithoutSubagents returns the static system instruction with
-// the delegation rule omitted.
+// the collaboration section omitted.
 func GlobalInstructionWithoutSubagents() string {
-	return strings.Join([]string{preamble, toolsSection, rulesSectionWithoutSubagents, environmentSection()}, "\n\n")
+	return strings.Join([]string{preamble, toolsSection, rulesSection, environmentSection()}, "\n\n")
 }
 
 type renderInput struct {

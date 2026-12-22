@@ -51,13 +51,15 @@ var commonCommands = []operation{
 
 var sessionCommands = []operation{
 	{"session list", "session list [--limit N] [--dir DIR] [--search TEXT]", "Find sessions by folder or search text.", "read", "sessions", "--dir . --limit 5", "Read sessions[].id. Inspect with session show or session events. Use --resume ID for an idle session, session message ID to steer active work."},
-	{"session show", "session show ID", "Inspect one session and preview its last reply.", "read", "id running last?", "\"$id\"", "The reply preview can be shorter than the original answer."},
+	{"session show", "session show ID", "Inspect one session and preview its last reply.", "read", "id running pause? last?", "\"$id\"", "pause is pausing or paused while a run is held, and running stays true. The reply preview can be shorter than the original answer."},
 	{"session history", "session history ID [--limit N]", "List runs and entry numbers for forking.", "read", "session_id record_epoch head runs", "\"$id\"", "Use runs[].before_seq, end_seq or steps[].seq with session fork --at, or runs[].message_id with --before."},
 	{"session events", "session events ID [--after N] [--limit N]", "Read a page of stored events.", "read", "record_epoch head events", "\"$id\" --limit 20", "Page with events[-1].number as --after. Check record_epoch. Stop at head or an empty page. No live follow."},
 	{"session context", "session context ID", "Inspect the context for the next model turn.", "read", "session_id approx_tokens request", "\"$id\"", "The next request can include private text. It may differ from earlier requests."},
 	{"session message", "session message ID [--kind steer|follow_up|interrupt] [TEXT...]", "Send an instruction to a session.", "send", "queued message_id? text?", "\"$id\" --kind steer 'Focus on tests'", "Put --kind before text. Steer at next turn (default), follow_up after the run, interrupt now. Idle: steer and follow_up start a run. Interrupt requires active work. A queued message can be withdrawn by message_id."},
 	{"session withdraw", "session withdraw ID MESSAGE_ID", "Take back a queued message.", "withdraw", "text", "\"$id\" \"$message\"", "Only pending instructions can be withdrawn. Use the message_id from session message."},
 	{"session stop", "session stop ID", "Request a stop for the current run.", "stop", "id", "\"$id\"", "Tools may already have changed files. Check session show before continuing."},
+	{"session pause", "session pause ID", "Pause the current run and the helpers it depends on.", "pause", "id", "\"$id\"", "Work in flight can finish first. Check pause in session show. Go on with session resume, or end the run with session stop."},
+	{"session resume", "session resume ID", "Let a paused run go on where it is.", "resume", "id", "\"$id\"", "Lifts only the pause from session pause. Sends no prompt and starts no run. Check session show. For a new prompt use gotato --resume ID."},
 	{"session fork", "session fork ID [--at SEQ|--before MSG] [--cd DIR] [--title TEXT]", "Copy history into a separate session.", "create", "id workspace title", "\"$id\" --at 10", "Use session history ID to find SEQ or MSG. --at cuts mid-Run too. Pass --cd DIR to set the forked session's workspace."},
 	{"session rename", "session rename ID TITLE", "Change the title of a session.", "edit", "id", "\"$id\" 'API review'", "The session ID stays the same."},
 	{"session workspace", "session workspace ID (--cd DIR | --detach)", "Assign, switch, or detach a session's workspace between runs.", "edit", "id workspace", "\"$id\" --cd .", "Refused while a run is active. Next run delivers scope deltas without breaking cache prefixes."},
@@ -89,7 +91,7 @@ func (op operation) arguments() []argument {
 		return []argument{required("ID"), required("MESSAGE_ID")}
 	case "session rename":
 		return []argument{required("ID"), required("TITLE")}
-	case "session show", "session history", "session events", "session context", "session fork", "session stop", "session open", "session workspace", "task stop":
+	case "session show", "session history", "session events", "session context", "session fork", "session stop", "session pause", "session resume", "session open", "session workspace", "task stop":
 		return []argument{required("ID")}
 	case "rules show", "rules set", "rules enable", "rules disable", "rules delete":
 		return []argument{required("SLUG")}

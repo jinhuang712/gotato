@@ -86,6 +86,19 @@ func (c *Client) Prompt(ctx context.Context, session string, p contract.Prompt) 
 	return c.call(ctx, http.MethodPost, pathOf(contract.RoutePrompt, session), p, nil)
 }
 
+// Pause asks the Session's Run, and the helpers it depends on, to pause. It
+// returns once the pause is accepted: work in flight can finish first, and
+// SessionInfo.Pause says how far the pause is.
+func (c *Client) Pause(ctx context.Context, session string) error {
+	return c.call(ctx, http.MethodPost, pathOf(contract.RoutePause, session), nil, nil)
+}
+
+// Resume lifts the pause Pause made, so the same Run goes on. It sends no
+// prompt and starts no Run.
+func (c *Client) Resume(ctx context.Context, session string) error {
+	return c.call(ctx, http.MethodPost, pathOf(contract.RouteResume, session), nil, nil)
+}
+
 // Send sends a message to the Session: into the queue of a Run in flight, or
 // as the start of a Run of its own.
 func (c *Client) Send(ctx context.Context, session string, m contract.Message) (contract.Sent, error) {

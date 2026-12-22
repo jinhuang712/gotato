@@ -116,6 +116,10 @@ func TestCallsSendTheirMethodPathAndBody(t *testing.T) {
 		{"send", `{"message_id":"m1","queued":true}`, func(c *Client) (any, error) {
 			return c.Send(ctx, "s", contract.Message{Kind: contract.MessageSteer, Text: "x"})
 		}, "POST", "/daemon/v1/sessions/s/messages", `{"kind":"steer","text":"x"}`, contract.Sent{MessageID: "m1", Queued: true}},
+		{"pause", ``, func(c *Client) (any, error) { return nil, c.Pause(ctx, "s/1") },
+			"POST", "/daemon/v1/sessions/s%2F1/pause", "", nil},
+		{"resume", ``, func(c *Client) (any, error) { return nil, c.Resume(ctx, "s/1") },
+			"POST", "/daemon/v1/sessions/s%2F1/resume", "", nil},
 		{"rename", ``, func(c *Client) (any, error) { return nil, c.Rename(ctx, "s", "A title") },
 			"POST", "/daemon/v1/sessions/s/title", `{"title":"A title"}`, nil},
 		{"fork", `{"id":"b","title":"T (fork)"}`, func(c *Client) (any, error) { return c.Fork(ctx, "s", contract.Fork{Before: "m1"}) },

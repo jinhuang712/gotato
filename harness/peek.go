@@ -15,9 +15,8 @@ import (
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
-const peekDescription = "Read what another Session in the same collaboration group has said and done, without messaging or waking it. " +
-	"Returns JSON with entries oldest first: the latest ones, or those before or after a sequence. " +
-	"follow waits for something new, and an empty page then means there was nothing yet."
+const peekDescription = "Read another Session's messages, tool calls and results in your collaboration group without waking it. " +
+	"Use `follow=true` to wait for new activity."
 
 // peekFollowWait is the longest a follow waits for something new.
 const peekFollowWait = 30 * time.Second

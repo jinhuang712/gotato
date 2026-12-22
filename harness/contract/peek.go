@@ -14,11 +14,11 @@ const (
 // PeekArgs are the arguments of ToolPeek.
 type PeekArgs struct {
 	ToolCallRecapArgs
-	SessionID string  `json:"session_id" description:"Session to read, within the current collaboration group"`
-	Limit     int     `json:"limit,omitempty" description:"Default: 10, at most 50. Most entries to return; fewer entries show more of each long text"`
-	Before    *uint64 `json:"before,omitempty" description:"Return the latest entries older than this sequence: the before of an earlier page. Not with after or follow"`
-	After     *uint64 `json:"after,omitempty" description:"Return the earliest entries newer than this sequence: the after of an earlier page. Not with before"`
-	Follow    bool    `json:"follow,omitempty" description:"Wait up to 30 seconds for an entry newer than after, or newer than now when after is left out. Returns at once when there is one"`
+	SessionID string  `json:"session_id" description:"Session to read, in your collaboration group"`
+	Limit     int     `json:"limit,omitempty" description:"Default: 10, at most 50. Entries to return, oldest first; fewer show more of each long text"`
+	Before    *uint64 `json:"before,omitempty" description:"Read the latest entries older than this sequence, the before of an earlier page. Not with after or follow"`
+	After     *uint64 `json:"after,omitempty" description:"Read the earliest entries newer than this sequence, the after of an earlier page. Not with before"`
+	Follow    bool    `json:"follow,omitempty" description:"Wait up to 30s for an entry newer than after, or than now without after. Returns at once when there is one; an empty page means none came"`
 }
 
 // The roles of a PeekEntry.

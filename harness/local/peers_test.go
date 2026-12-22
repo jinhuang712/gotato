@@ -118,6 +118,19 @@ func (s *seen) text() string {
 	return text.String()
 }
 
+// starts counts the Runs seen so far.
+func (s *seen) starts() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	count := 0
+	for _, event := range s.events {
+		if _, ok := event.(core.RunStarted); ok {
+			count++
+		}
+	}
+	return count
+}
+
 // ends are how the Runs seen so far ended.
 func (s *seen) ends() []core.RunStatus {
 	s.mu.Lock()

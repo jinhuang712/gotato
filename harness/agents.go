@@ -221,7 +221,7 @@ func (h *Harness) registerProfile(name, model string, reg registeredProfile) err
 		ModelName:      model,
 		Tools:          h.toolsFor(reg.facts),
 		PickSources:    []core.ToolSource{offeredSource{h: h}},
-		Extensions:     append(extensionsFor(reg.facts), segmentNoticePreparer{h: h}, offerPreparer{h: h}, pathRulePreparer{h: h}),
+		Extensions:     append(extensionsFor(reg.facts), holdPreparer{h: h}, segmentNoticePreparer{h: h}, offerPreparer{h: h}, pathRulePreparer{h: h}),
 		ContextBuilder: h.cfg.ContextBuilder,
 		Compact: compaction.Compactor{
 			CompactPolicy: compaction.CompactPolicy{SoftCeilingTokens: reg.softCeiling},

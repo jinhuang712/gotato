@@ -9,7 +9,7 @@ import (
 func TestEmptyLayersGiveTheFixedInstruction(t *testing.T) {
 	l := newLayout(t)
 	snap := current(t, l.registry(), l.workspace)
-	wantGlobal := preamble + "\n\n" + toolsSection + "\n\n" + rulesSection + "\n\n" + environmentSection()
+	wantGlobal := preamble + "\n\n" + collaborationSection + "\n\n" + toolsSection + "\n\n" + rulesSection + "\n\n" + environmentSection()
 	wantWorkspace := "<workspace>\n" + l.workspace + "\n</workspace>"
 	if snap.Instruction != wantGlobal || snap.WorkspaceContext != wantWorkspace || len(snap.Blocks) != 0 {
 		t.Errorf("instruction =\n%s\nworkspace =\n%s\nwant\n%s\n---\n%s", snap.Instruction, snap.WorkspaceContext, wantGlobal, wantWorkspace)
@@ -62,19 +62,27 @@ func TestTheInstructionIsTheSameOnASecondBuild(t *testing.T) {
 	}
 }
 
-// Neither instruction lists spawn, send and peek with the tools a request
-// declares: a notice defines them. Only the delegation rule tells the two apart.
-func TestGlobalInstructionWithoutSubagentsOmitsTheDelegationRule(t *testing.T) {
+// Neither instruction lists spawn, send, peek and control with the tools a
+// request declares: a notice defines them. Only how to collaborate tells the two
+// apart.
+func TestGlobalInstructionWithoutSubagentsOmitsCollaboration(t *testing.T) {
 	full := GlobalInstruction()
 	trimmed := GlobalInstructionWithoutSubagents()
-	if got := strings.Replace(full, "\n"+subagentRulesList, "", 1); got != trimmed || full == trimmed {
-		t.Errorf("without its delegation rule the instruction is\n%s\nwant\n%s", got, trimmed)
+	if got := strings.Replace(full, collaborationSection+"\n\n", "", 1); got != trimmed || full == trimmed {
+		t.Errorf("without its collaboration section the instruction is\n%s\nwant\n%s", got, trimmed)
 	}
-	if !strings.Contains(full, "Use spawn often") || strings.Contains(trimmed, "spawn") {
-		t.Errorf("the delegation rule is not in the full instruction alone:\n%s\n---\n%s", full, trimmed)
+	for _, part := range []string{"<collaboration>", "`spawn`", "`send`", "`peek`"} {
+		if !strings.Contains(full, part) {
+			t.Errorf("GlobalInstruction omits %q", part)
+		}
+	}
+	for _, word := range []string{"spawn", "send", "peek", "control", "collaborat"} {
+		if strings.Contains(trimmed, word) {
+			t.Errorf("GlobalInstructionWithoutSubagents still speaks of %q:\n%s", word, trimmed)
+		}
 	}
 	for name, instruction := range map[string]string{"full": full, "trimmed": trimmed} {
-		for _, listed := range []string{"- spawn:", "- send:", "- peek:"} {
+		for _, listed := range []string{"- spawn:", "- send:", "- peek:", "- control:"} {
 			if strings.Contains(instruction, listed) {
 				t.Errorf("the %s instruction lists %q as a declared tool", name, listed)
 			}
@@ -84,9 +92,6 @@ func TestGlobalInstructionWithoutSubagentsOmitsTheDelegationRule(t *testing.T) {
 				t.Errorf("the %s instruction dropped %q", name, keep)
 			}
 		}
-	}
-	if strings.Contains(trimmed, "collaboration group") {
-		t.Error("GlobalInstructionWithoutSubagents still speaks of collaboration groups")
 	}
 }
 

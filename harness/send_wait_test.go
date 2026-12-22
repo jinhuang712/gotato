@@ -711,7 +711,4 @@ func TestSendToolOffersWaitAndReplyTo(t *testing.T) {
 			t.Errorf("%s is required", name)
 		}
 	}
-	if limit := fmt.Sprintf("%.0fs", sendWaitTimeout.Seconds()); !strings.Contains(spec.Description, limit) {
-		t.Errorf("description %q does not state the limit of %s", spec.Description, limit)
-	}
 }

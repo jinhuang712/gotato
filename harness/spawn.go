@@ -17,10 +17,11 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
-const spawnDescription = "Spawn another Session to work on a prompt. It runs on your model and effort unless you name others. Several calls in one turn run in parallel."
+const spawnDescription = "Start another Session to work on a task. With just a `prompt`, you get its reply and Session ID. " +
+	"Calls in one turn run in parallel. You can also run it in the background, schedule it, or let it work independently."
 
-// SubagentsDisabled reports whether subagent tools (spawn, send and peek) are
-// disabled for a Session. A Session it cannot read reports false.
+// SubagentsDisabled reports whether subagent tools (spawn, send, peek and
+// control) are disabled for a Session. A Session it cannot read reports false.
 func (h *Harness) SubagentsDisabled(session models.SessionID) bool {
 	if session == "" {
 		return false
@@ -29,14 +30,14 @@ func (h *Harness) SubagentsDisabled(session models.SessionID) bool {
 	return err == nil && f.noSubagents
 }
 
-// subagentTools are spawn, send and peek, for a Session that has not disabled
-// subagents. They run behind call as the rest of Gotato's own tools do.
+// subagentTools are spawn, send, peek and control, for a Session that has not
+// disabled subagents. They run behind call as the rest of Gotato's own tools do.
 // [CONTRACT] a Session that disabled subagents gets none of them, so no notice tells of them and neither pick nor call reaches them.
 func (h *Harness) subagentTools(id models.SessionID) []models.Tool {
 	if h.SubagentsDisabled(id) {
 		return nil
 	}
-	return []models.Tool{h.spawnTool(), h.sendTool(), h.peekTool()}
+	return []models.Tool{h.spawnTool(), h.sendTool(), h.peekTool(), h.controlTool()}
 }
 
 // spawnTool builds the Harness's spawn tool.
@@ -338,9 +339,11 @@ func spawnAsyncResult(childID, mode string, latencyMS float64, text string) mode
 
 func (h *Harness) watchNotifySpawn(childID, parentID, hint string, handle *launchHandle) {
 	// [CONCURRENCY] counted before the spawn call returns and until the report is admitted, so a Client never sees the parent idle with a report on its way.
-	h.orch.expectReport(parentID)
+	h.orch.expectReport(parentID, childID)
+	h.orch.beginDelivery(parentID, childID)
 	h.orch.wg.Go(func() {
-		defer h.orch.settleReport(parentID)
+		defer h.orch.endDelivery(parentID, childID)
+		defer h.orch.settleReport(parentID, childID)
 		select {
 		case outcome := <-handle.done:
 			// [LIVENESS] Release the spawn slot once the child Run exits instead of holding it across parent callback delivery.

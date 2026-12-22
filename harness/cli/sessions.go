@@ -11,7 +11,6 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/models"
 )
 
 func sessionCommand(ctx context.Context, c *client.Client, args []string, in io.Reader) (any, error) {
@@ -98,10 +97,14 @@ func sessionAction(ctx context.Context, c *client.Client, action, id string, arg
 		switch action {
 		case "stop":
 			return ack, c.Abort(ctx, id)
+		case "pause":
+			return ack, c.Pause(ctx, id)
+		case "resume":
+			return ack, c.Resume(ctx, id)
 		case "context":
 			return c.Context(ctx, id)
 		case "show":
-			return showSession(ctx, c, id)
+			return c.Session(ctx, id)
 		}
 	case 1:
 		switch action {
@@ -154,19 +157,6 @@ func parseSessionFlags(flags *flag.FlagSet, args []string) error {
 		return fmt.Errorf("%w: unexpected argument %q", ErrUsage, flags.Arg(0))
 	}
 	return nil
-}
-
-func showSession(ctx context.Context, c *client.Client, id string) (any, error) {
-	rows, err := c.Sessions(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, row := range rows {
-		if row.ID == id {
-			return row, nil
-		}
-	}
-	return nil, &client.Error{Code: string(models.CodeNotFound), Message: "no session " + id, NotRun: true}
 }
 
 func listSessions(ctx context.Context, c *client.Client, args []string) (any, error) {

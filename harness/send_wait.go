@@ -14,7 +14,7 @@ import (
 )
 
 // sendWaitTimeout bounds how long a send in wait mode holds its caller once
-// the message is delivered. sendDescription states it to the model.
+// the message is delivered. SendArgs.Mode states it to the model.
 const sendWaitTimeout = 60 * time.Second
 
 // sendWait is one send call that waits for its reply.
@@ -76,6 +76,14 @@ func (s *sendWaits) endSpawn(child string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.spawns, child)
+}
+
+// awaitsSpawn reports whether a spawn call waits for child.
+func (s *sendWaits) awaitsSpawn(child string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, awaited := s.spawns[child]
+	return awaited
 }
 
 // waitsForLocked reports whether from is to, or waits for it directly or

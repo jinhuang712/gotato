@@ -12,9 +12,11 @@ const (
 	ToolSpawn = "spawn"
 	// ToolSend delivers a message to another Session in the same collaboration group.
 	ToolSend = "send"
+	// ToolControl pauses, resumes, terminates or detaches a helper the Session started.
+	ToolControl = "control"
 )
 
-// ToolResult metadata keys emitted by spawn and send.
+// ToolResult metadata keys emitted by spawn, send and control.
 const (
 	// MetaSessionID names the Session created or targeted by a spawn call.
 	MetaSessionID = "session_id"
@@ -22,7 +24,7 @@ const (
 	MetaSpawnMode = "spawn_mode"
 	// MetaScheduleID names the schedule created by a delayed or recurring spawn call.
 	MetaScheduleID = "schedule_id"
-	// MetaTarget names the recipient Session of a send call.
+	// MetaTarget names the Session a send or control call is about.
 	MetaTarget = "target"
 	// MetaDelivery names how a send call was delivered (steer, interrupt, queue).
 	MetaDelivery = "delivery"
@@ -66,7 +68,7 @@ const (
 	SessionNotified = "notified"
 	// SessionHumanStopped marks a Session whose Run was explicitly stopped by a Client abort.
 	SessionHumanStopped = "human_stopped"
-	// SessionNoSubagents disables the spawn, send and peek tools and removes them from the system instruction.
+	// SessionNoSubagents disables the spawn, send, peek and control tools and removes them from the system instruction.
 	SessionNoSubagents = "no_subagents"
 	// SessionMCPOff names the MCP servers a person turned off for a Session, separated by commas.
 	SessionMCPOff = "mcp_off"
@@ -114,17 +116,17 @@ const (
 // SpawnArgs are the arguments of ToolSpawn.
 type SpawnArgs struct {
 	ToolCallRecapArgs
-	Prompt    string `json:"prompt" description:"Clear task instructions and expected output for the spawned Session"`
-	Scenario  string `json:"scenario,omitempty" description:"Optional kind of work, a name from <scenarios>. Its preset fills context, model and effort where you leave them out"`
-	Mode      string `json:"mode,omitempty" enum:"wait,notify,detach" description:"Default: wait (or notify when after/every/cron is set). wait runs inline and returns the reply; notify runs in the background and reports back when done; detach creates an independent top-level Session with no callback"`
-	Context   string `json:"context,omitempty" enum:"fresh,fork" description:"Default: fresh. fresh starts a Session that knows only the prompt; fork starts one from this conversation, with its history and prompt cache"`
-	After     string `json:"after,omitempty" description:"Optional one-shot delay before running (e.g. '10m', '2h'); 0 tokens while waiting"`
-	Every     string `json:"every,omitempty" description:"Optional recurring interval (e.g. '30m', '6h'); mutually exclusive with after and cron"`
-	Cron      string `json:"cron,omitempty" description:"Optional 5-field cron expression in local time (e.g. '0 9 * * *'); mutually exclusive with after and every"`
-	Model     string `json:"model,omitempty" description:"Optional model as provider/model; defaults to the scenario's, else your own"`
-	Effort    string `json:"effort,omitempty" description:"Optional reasoning effort the model takes; defaults to the scenario's, else your own"`
-	Workspace string `json:"workspace,omitempty" description:"Optional workspace directory override; defaults to the caller's workspace"`
-	Output    string `json:"output,omitempty" description:"Optional reply constraint: omit for one concise final reply; pass 'none' to suppress the reply body and report completion status only; or specify a required output format (e.g. 'JSON: {path, line}' or 'one line: PASS|FAIL')"`
+	Prompt    string `json:"prompt" description:"The task, and what you need back"`
+	Scenario  string `json:"scenario,omitempty" description:"Kind of work, a name from <scenarios>. Its preset fills the context, model and effort you leave out"`
+	Mode      string `json:"mode,omitempty" enum:"wait,notify,detach" description:"Default: wait, or notify when scheduled, which excludes wait. wait returns the reply; notify runs in the background and reports back when done; detach starts an independent Session that does not report back"`
+	Context   string `json:"context,omitempty" enum:"fresh,fork" description:"Default: the scenario's, else fresh. fresh knows only the prompt; fork starts from this conversation, with its history and prompt cache"`
+	After     string `json:"after,omitempty" description:"Run once after this delay (e.g. '10m', '2h'). Not with every or cron"`
+	Every     string `json:"every,omitempty" description:"Run at this interval (e.g. '30m', '6h'). Not with after or cron"`
+	Cron      string `json:"cron,omitempty" description:"Run on this 5-field cron expression in local time (e.g. '0 9 * * *'). Not with after or every"`
+	Model     string `json:"model,omitempty" description:"Model as provider/model. Default: the scenario's, else your own"`
+	Effort    string `json:"effort,omitempty" description:"Reasoning effort the model takes. Default: the scenario's, else your own"`
+	Workspace string `json:"workspace,omitempty" description:"Workspace directory. Default: your own"`
+	Output    string `json:"output,omitempty" description:"Default: one concise final reply. 'none' reports only the completion status; anything else is the format the reply must take (e.g. 'JSON: {path, line}' or 'one line: PASS|FAIL')"`
 }
 
 // Scenario is a kind of work a Session is spawned for, and what that Session
@@ -161,12 +163,31 @@ type ScenarioList struct {
 // SendArgs are the arguments of ToolSend.
 type SendArgs struct {
 	ToolCallRecapArgs
-	To       string `json:"to" description:"Target session_id within the current collaboration group"`
-	Message  string `json:"message" description:"Message to deliver to the target Session"`
-	Delivery string `json:"delivery,omitempty" enum:"steer,interrupt,queue" description:"Default: steer. steer enters at the next Turn boundary; interrupt cuts an in-flight model call; queue waits until the current Run settles"`
-	Mode     string `json:"mode,omitempty" enum:"async,wait" description:"Default: async. async returns once delivered; wait returns the target's reply as this call's result, and implies must_respond"`
-	Expect   string `json:"expect,omitempty" enum:"notify_only,must_respond" description:"Default: notify_only. notify_only tells the recipient no reply is needed; must_respond tells the recipient to reply back via send"`
+	To       string `json:"to" description:"Session ID of the recipient, in your collaboration group"`
+	Message  string `json:"message" description:"Message to deliver"`
+	Delivery string `json:"delivery,omitempty" enum:"steer,interrupt,queue" description:"How it enters a running Session. Default: steer. steer enters at the next Turn boundary; interrupt cuts the current model call; queue waits until the current Run settles"`
+	Mode     string `json:"mode,omitempty" enum:"async,wait" description:"Default: async. async returns once delivered; wait returns the reply as this call's result, waiting up to 60s, and implies must_respond"`
+	Expect   string `json:"expect,omitempty" enum:"notify_only,must_respond" description:"Default: notify_only, or must_respond with mode wait, which excludes notify_only. notify_only says no reply is needed; must_respond asks for one, which in mode async reaches you later through send"`
 	ReplyTo  string `json:"reply_to,omitempty" description:"Only to answer a message that names a reply_to: copy it exactly. Omit mode, delivery and expect"`
+}
+
+// The actions of ToolControl.
+const (
+	// ControlPause stops the helper's Run at its next safe point.
+	ControlPause = "pause"
+	// ControlResume lets a Run that ControlPause paused go on.
+	ControlResume = "resume"
+	// ControlTerminate ends the helper's Run and keeps its Session.
+	ControlTerminate = "terminate"
+	// ControlDetach makes the helper an independent Session.
+	ControlDetach = "detach"
+)
+
+// ControlArgs are the arguments of ToolControl.
+type ControlArgs struct {
+	ToolCallRecapArgs
+	SessionID string `json:"session_id" description:"Session ID of a wait or notify helper you started"`
+	Action    string `json:"action" enum:"pause,resume,terminate,detach" description:"pause lets work in flight finish and then holds the Session until you resume it or your own work ends; resume lets it go on; terminate ends its current work and keeps its history, so a later send can start it again; detach makes it independent, and it does not report back"`
 }
 
 // AgentEnvelopeKind identifies harness-framed inter-session messages.

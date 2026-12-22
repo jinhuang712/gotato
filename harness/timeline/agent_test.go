@@ -61,6 +61,19 @@ func TestTimelinePeekSummaryNamesTheSession(t *testing.T) {
 	}
 }
 
+func TestTimelineControlSummaryNamesTheActionAndTheSession(t *testing.T) {
+	q := newSeq()
+	control := call(t, "c-control", contract.ToolControl, contract.ControlArgs{SessionID: "sess-2", Action: contract.ControlPause})
+	s := fold([]core.Event{
+		core.RunStarted{Header: q.stored()},
+		core.ReplyEnded{Header: q.stored(), Message: replyMsg("m1", "", "", control)},
+	})
+	items := s.Items()
+	if len(items) != 1 || items[0].Tool == nil || items[0].Tool.Summary != "pause sess-2" {
+		t.Errorf("items = %+v, want one pause of sess-2", items)
+	}
+}
+
 func TestTimelineParsesAgentEnvelopes(t *testing.T) {
 	q := newSeq()
 	msgText := contract.FormatAgentMessage("peer-1", contract.SendExpectMustRespond, "ping")

@@ -294,36 +294,17 @@ func (op operation) output() map[string]any {
 }
 
 func (m *manual) describeIO(path string) {
+	if strings.HasPrefix(path, "session ") {
+		m.describeSessionIO(path)
+		return
+	}
 	switch path {
-	case "session list":
-		m.IO["id_field"] = "sessions[].id"
-		m.IO["next_argv"] = []string{"session", "history", "ID"}
-	case "session history":
-		m.IO["follow"] = false
-		m.IO["next_argv"] = []string{"session", "fork", "ID", "--at", "SEQ"}
-	case "session fork":
-		m.Rules = map[string]any{"exclusive": [][]string{{"--at", "--before"}}}
-	case "session workspace":
-		m.Rules = map[string]any{
-			"exclusive":    [][]string{{"--cd", "--detach"}},
-			"required_one": [][]string{{"--cd", "--detach"}},
-		}
 	case "rules list":
 		m.Rules = map[string]any{"exclusive": [][]string{{"--dir", "--everywhere"}}}
 	case "rules set":
 		m.IO["stdin"] = "Markdown rule body if --body is omitted or -"
 	case "config experimental":
 		m.IO["effect"] = map[string]string{"get": "read", "set": "edit"}
-	case "session events":
-		m.IO["follow"] = false
-		m.IO["cursor"] = "events[-1].number"
-		m.IO["cursor_epoch"] = "record_epoch"
-		m.IO["next_argv"] = []string{"session", "events", "ID", "--after", "LAST_NUMBER"}
-	case "session message":
-		m.IO["stdin"] = "text if omitted or -"
-		m.IO["active"] = map[string]string{"steer": "next_turn", "follow_up": "after_run", "interrupt": "interrupt_now"}
-		m.IO["idle"] = map[string]string{"steer": "start", "follow_up": "start", "interrupt": "reject"}
-		m.IO["withdraw_argv"] = []string{"session", "withdraw", "ID", "MESSAGE_ID"}
 	case "config set", "config reset":
 		m.IO["verify_argv"] = []string{"config", "get", "KEY"}
 		m.IO["apply"] = "next_launch"
@@ -340,6 +321,36 @@ func (m *manual) describeIO(path string) {
 			m.Options = []switchHelp{{Name: "--suggest", Type: "boolean", Description: "Estimate thresholds from prior compactions"}}
 			m.Rules = map[string]any{"exclusive": [][]string{{"--suggest", "MODEL TOKENS"}}}
 		}
+	}
+}
+
+func (m *manual) describeSessionIO(path string) {
+	switch path {
+	case "session list":
+		m.IO["id_field"] = "sessions[].id"
+		m.IO["next_argv"] = []string{"session", "history", "ID"}
+	case "session history":
+		m.IO["follow"] = false
+		m.IO["next_argv"] = []string{"session", "fork", "ID", "--at", "SEQ"}
+	case "session fork":
+		m.Rules = map[string]any{"exclusive": [][]string{{"--at", "--before"}}}
+	case "session workspace":
+		m.Rules = map[string]any{
+			"exclusive":    [][]string{{"--cd", "--detach"}},
+			"required_one": [][]string{{"--cd", "--detach"}},
+		}
+	case "session events":
+		m.IO["follow"] = false
+		m.IO["cursor"] = "events[-1].number"
+		m.IO["cursor_epoch"] = "record_epoch"
+		m.IO["next_argv"] = []string{"session", "events", "ID", "--after", "LAST_NUMBER"}
+	case "session message":
+		m.IO["stdin"] = "text if omitted or -"
+		m.IO["active"] = map[string]string{"steer": "next_turn", "follow_up": "after_run", "interrupt": "interrupt_now"}
+		m.IO["idle"] = map[string]string{"steer": "start", "follow_up": "start", "interrupt": "reject"}
+		m.IO["withdraw_argv"] = []string{"session", "withdraw", "ID", "MESSAGE_ID"}
+	case "session pause", "session resume":
+		m.IO["verify_argv"] = []string{"session", "show", "ID"}
 	}
 }
 

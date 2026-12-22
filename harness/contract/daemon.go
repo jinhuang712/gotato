@@ -35,6 +35,15 @@ const (
 	// 409 invalid_state when it does not wait any more. An Interrupt cannot be
 	// taken back.
 	RouteMessage = "/daemon/v1/sessions/{id}/messages/{message}"
+	// RoutePause answers POST, which has no body, with 204 once the pause of the
+	// Run of the Session {id} is accepted: a person's pause, which holds the
+	// helpers the Run depends on too. Work in flight can finish first, and
+	// SessionInfo.Pause says how far the pause is.
+	RoutePause = "/daemon/v1/sessions/{id}/pause"
+	// RouteResume answers POST, which has no body, with 204 once the pause
+	// RoutePause made is lifted, and no other. The same Run goes on: there is no
+	// new prompt or Run, and nothing is rewound.
+	RouteResume = "/daemon/v1/sessions/{id}/resume"
 	// RouteTitle answers POST (Rename) with 204 once the title the person
 	// gave is kept. The Agent's later reports do not replace it.
 	RouteTitle = "/daemon/v1/sessions/{id}/title"
@@ -125,8 +134,8 @@ const (
 
 // The kinds of a Notice on RouteEvents.
 const (
-	// NoticeSessions says the list of Sessions, or a title or a running mark
-	// in it, changed.
+	// NoticeSessions says the list of Sessions, or a title, a running mark or
+	// a pause in it, changed.
 	NoticeSessions = "sessions"
 	// NoticeTasks says a background task started or ended.
 	NoticeTasks = "tasks"
@@ -174,6 +183,10 @@ type Status struct {
 	Leases    Leases    `json:"leases"`
 	// Running are the Sessions with a Run in flight in this Daemon.
 	Running []RunningSession `json:"running,omitempty"`
+	// Paused are the IDs of those of Running that a person paused with the helpers
+	// they depend on, sorted. A helper of one that starts in another Daemon waits
+	// too.
+	Paused []string `json:"paused,omitempty"`
 	// Extensions are the optional parts this Daemon was built with, such as
 	// ExtensionMCP. A Daemon with none answers an empty list.
 	Extensions []string `json:"extensions"`
@@ -185,6 +198,8 @@ type RunningSession struct {
 	// Title is the title the list shows: one given or reported during the Run
 	// is stored as the Run ends.
 	Title string `json:"title,omitempty"`
+	// Pause is SessionInfo.Pause of the Session.
+	Pause string `json:"pause,omitempty"`
 }
 
 // Leases counts what keeps the Daemon alive. It ends once all are 0 for a
@@ -195,6 +210,15 @@ type Leases struct {
 	Tasks     int `json:"tasks"`
 	Schedules int `json:"schedules,omitempty"`
 }
+
+// The states of SessionInfo.Pause.
+const (
+	// PausePausing is a Run that is asked to pause while work in flight
+	// finishes.
+	PausePausing = "pausing"
+	// PausePaused is a Run that does nothing until it is resumed.
+	PausePaused = "paused"
+)
 
 // SessionInfo is one Session in the list.
 type SessionInfo struct {
@@ -213,6 +237,11 @@ type SessionInfo struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	Messages  int       `json:"messages"`
 	Running   bool      `json:"running"`
+	// Pause is PausePausing or PausePaused while the Run is held, and empty
+	// otherwise. Running stays true, since the Run has not ended. It tells of the
+	// Runs of this Daemon and of the others on the same desk; one on a remote
+	// Instance, reached by HTTP forwarding, shows as Running alone.
+	Pause string `json:"pause,omitempty"`
 	// Helpers counts the background helpers this Session started whose report
 	// has not reached it yet.
 	Helpers int `json:"helpers,omitempty"`
@@ -293,7 +322,7 @@ type NewSession struct {
 	Model string `json:"model,omitempty"`
 	// Effort is the initial reasoning effort. Empty uses a default the model takes.
 	Effort string `json:"effort,omitempty"`
-	// NoSubagents disables the spawn, send and peek tools for this Session.
+	// NoSubagents disables the spawn, send, peek and control tools for this Session.
 	NoSubagents bool `json:"no_subagents,omitempty"`
 	// Metadata holds caller-supplied key/value pairs attached to the Session
 	// on creation. Reserved runtime and harness keys are refused.
@@ -355,7 +384,7 @@ type Fork struct {
 	// Title sets a person-authored title for the forked Session when non-empty.
 	// Empty appends " (fork)" to the original Session's title.
 	Title string `json:"title,omitempty"`
-	// NoSubagents disables the spawn, send and peek tools for the forked Session.
+	// NoSubagents disables the spawn, send, peek and control tools for the forked Session.
 	NoSubagents bool `json:"no_subagents,omitempty"`
 }
 

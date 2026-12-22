@@ -163,6 +163,11 @@ func mergeFacts(old, next facts) facts {
 	}
 	next.byPerson = next.byPerson || old.byPerson
 	next.ran = next.ran || old.ran
+	// [CONCURRENCY] a helper reports once and is detached for good, so a read from before either does not take it back.
+	next.notified = next.notified || old.notified
+	if old.spawnMode == contract.SpawnModeDetach {
+		next.spawnMode = old.spawnMode
+	}
 	if next.epoch == "" {
 		next.epoch = old.epoch
 	}

@@ -11,10 +11,9 @@ import (
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
-const sendDescription = "Send a message to another Session in the same collaboration group. " +
-	"mode chooses async (default, return immediately) or wait (return its reply as this call's result, for up to 60s). " +
-	"delivery chooses how it enters a running target: steer (default, next turn boundary), interrupt (cut current model call), or queue (after current run settles). " +
-	"expect chooses notify_only (default, one-way) or must_respond (asks recipient to reply via send)."
+const sendDescription = "Send a message to another Session in your collaboration group. " +
+	"Share new information, redirect ongoing work, ask a follow-up question, or give further instructions. " +
+	"Use `mode=\"wait\"` to receive its reply directly. Otherwise delivery is asynchronous."
 
 // sendTool builds the Harness's cross-session send tool.
 func (h *Harness) sendTool() models.Tool {

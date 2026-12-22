@@ -38,10 +38,10 @@ func definitionsOf(request models.ModelRequest, tool string) int {
 }
 
 // subagentTools are the tools that a Session without subagents has none of.
-var subagentTools = []string{contract.ToolSpawn, contract.ToolSend, contract.ToolPeek}
+var subagentTools = []string{contract.ToolSpawn, contract.ToolSend, contract.ToolPeek, contract.ToolControl}
 
-// spawn, send and peek run through call under their own names. No request
-// declares them: a parent and the child it spawns are told of all three by the
+// spawn, send, peek and control run through call under their own names. No request
+// declares them: a parent and the child it spawns are told of all four by the
 // same notice, and open with the same tools and instruction, byte for byte.
 func TestSpawnAndSendRunThroughCall(t *testing.T) {
 	t.Parallel()
@@ -56,6 +56,8 @@ func TestSpawnAndSendRunThroughCall(t *testing.T) {
 			return testkit.ToolCalls(through(t, "sd1", contract.ToolSend, contract.SendArgs{To: child.Load().(string), Message: "more-work"})), nil
 		case asked && strings.Contains(user, "look at it"):
 			return testkit.ToolCalls(through(t, "pk1", contract.ToolPeek, contract.PeekArgs{SessionID: child.Load().(string)})), nil
+		case asked && strings.Contains(user, "let it go"):
+			return testkit.ToolCalls(through(t, "ct1", contract.ToolControl, contract.ControlArgs{SessionID: child.Load().(string), Action: contract.ControlDetach})), nil
 		case strings.Contains(user, "child-work"):
 			return testkit.Text("child done"), nil
 		}
@@ -96,6 +98,14 @@ func TestSpawnAndSendRunThroughCall(t *testing.T) {
 	if got := r.runsEnded(childID, core.RunStatusCompleted); got != 2 || r.h.isRunning(childID) {
 		t.Errorf("after the peek the child had %d Runs, want the 2 it had", got)
 	}
+	r.completes(parent.ID, contract.Prompt{Text: "let it go"}, 4)
+	freed, text := r.findToolResult(parent.ID, "ct1")
+	if freed == nil || freed.Status != models.ToolResultStatusOK || !freed.Executed || freed.Metadata[contract.MetaTarget] != childID {
+		t.Fatalf("control through call = %+v, %q, want it done to %s", freed, text, childID)
+	}
+	if mode := r.session(childID).SpawnMode; mode != contract.SpawnModeDetach {
+		t.Errorf("the child is in mode %q after control detached it", mode)
+	}
 
 	var started []string
 	for _, event := range r.storedOf(parent.ID) {
@@ -118,7 +128,7 @@ func TestSpawnAndSendRunThroughCall(t *testing.T) {
 		if got := slices.Sorted(maps.Keys(told(request))); !slices.Equal(got, slices.Sorted(slices.Values(subagentTools))) {
 			t.Errorf("%s is told of the tools %q, want %q", what, got, subagentTools)
 		}
-		for _, tool := range []models.Tool{r.h.spawnTool(), r.h.sendTool(), r.h.peekTool()} {
+		for _, tool := range r.h.subagentTools(models.SessionID(parent.ID)) {
 			spec := tool.Spec()
 			if told(request)[spec.ID] != core.ToolDefinition(spec) || definitionsOf(request, spec.ID) != 1 {
 				t.Errorf("%s defines %s %d times, as %q", what, spec.ID, definitionsOf(request, spec.ID), told(request)[spec.ID])
@@ -128,8 +138,8 @@ func TestSpawnAndSendRunThroughCall(t *testing.T) {
 			ofParent = append(ofParent, request)
 		}
 	}
-	if len(ofParent) != 6 {
-		t.Fatalf("the parent sent %d requests, want 6", len(ofParent))
+	if len(ofParent) != 8 {
+		t.Fatalf("the parent sent %d requests, want 8", len(ofParent))
 	}
 	for i, next := range ofParent[1:] {
 		checkGrows(t, fmt.Sprintf("request %d of the parent", i+2), ofParent[i], next)
@@ -175,15 +185,16 @@ func TestAWaitingSendRunsThroughCall(t *testing.T) {
 	}
 }
 
-// pick finds spawn, send and peek by name and by what they do, and answers with
+// pick finds spawn, send, peek and control by name and by what they do, and answers with
 // the definitions the notice gave.
 func TestPickFindsSpawnAndSend(t *testing.T) {
 	t.Parallel()
 	model := testkit.NewFakeModel(testkit.ToolCalls(
-		mcpCall(t, "named", models.PickToolName, map[string]string{"query": "spawn send peek"}),
+		mcpCall(t, "named", models.PickToolName, map[string]string{"query": strings.Join(subagentTools, " ")}),
 		mcpCall(t, "described", models.PickToolName, map[string]string{"query": "start another session"}),
 		mcpCall(t, "peek", models.PickToolName, map[string]string{"query": "peek"}),
 		mcpCall(t, "read", models.PickToolName, map[string]string{"query": readPeerQuery}),
+		mcpCall(t, "control", models.PickToolName, map[string]string{"query": "pause or terminate a helper"}),
 	), testkit.Text("done"))
 	r := newRig(t, model, nil)
 	s := r.create(t.TempDir())
@@ -195,14 +206,17 @@ func TestPickFindsSpawnAndSend(t *testing.T) {
 			t.Fatalf("the notice does not define %s", tool)
 		}
 	}
-	if got, want := toolResultText(last, "named"), offered[contract.ToolSpawn]+"\n"+offered[contract.ToolSend]+"\n"+offered[contract.ToolPeek]; got != want {
-		t.Errorf("pick of the three names =\n%s\nwant\n%s", got, want)
+	if got, want := toolResultText(last, "named"), strings.Join([]string{offered[contract.ToolSpawn], offered[contract.ToolSend], offered[contract.ToolPeek], offered[contract.ToolControl]}, "\n"); got != want {
+		t.Errorf("pick of the four names =\n%s\nwant\n%s", got, want)
 	}
 	if got := toolResultText(last, "peek"); got != offered[contract.ToolPeek] {
 		t.Errorf("pick of peek =\n%s\nwant its definition alone", got)
 	}
 	if got := toolResultText(last, "read"); !strings.HasPrefix(got, offered[contract.ToolPeek]) {
 		t.Errorf("pick of what peek does =\n%s\nwant its definition first", got)
+	}
+	if got := toolResultText(last, "control"); !strings.HasPrefix(got, offered[contract.ToolControl]) {
+		t.Errorf("pick of what control does =\n%s\nwant its definition first", got)
 	}
 	if got := toolResultText(last, "described"); !strings.Contains(got, offered[contract.ToolSpawn]) {
 		t.Errorf("pick of what spawn does =\n%s\nwant its definition", got)
@@ -213,7 +227,7 @@ func TestPickFindsSpawnAndSend(t *testing.T) {
 const readPeerQuery = "read what another session has said"
 
 // A Session with subagents disabled, whether new, a fork of one that had them or
-// a fork of one that had not, has none of the three tools to find or to run, by
+// a fork of one that had not, has none of the four tools to find or to run, by
 // call or by name. It declares the same tools as any other, and only the fork
 // that was told of them is told they went.
 func TestASessionWithoutSubagentsReachesNeitherTool(t *testing.T) {
@@ -229,16 +243,20 @@ func TestASessionWithoutSubagentsReachesNeitherTool(t *testing.T) {
 		spawn := contract.SpawnArgs{Prompt: "nope"}
 		send := contract.SendArgs{To: peer.Load().(string), Message: "nope"}
 		peek := contract.PeekArgs{SessionID: peer.Load().(string)}
+		control := contract.ControlArgs{SessionID: peer.Load().(string), Action: contract.ControlDetach}
 		return testkit.ToolCalls(
-			mcpCall(t, id("find"), models.PickToolName, map[string]string{"query": "spawn send peek"}),
+			mcpCall(t, id("find"), models.PickToolName, map[string]string{"query": strings.Join(subagentTools, " ")}),
 			mcpCall(t, id("find-peek"), models.PickToolName, map[string]string{"query": "peek"}),
+			mcpCall(t, id("find-control"), models.PickToolName, map[string]string{"query": "control"}),
 			mcpCall(t, id("find-read"), models.PickToolName, map[string]string{"query": readPeerQuery}),
 			through(t, id("call-spawn"), contract.ToolSpawn, spawn),
 			through(t, id("call-send"), contract.ToolSend, send),
 			through(t, id("call-peek"), contract.ToolPeek, peek),
+			through(t, id("call-control"), contract.ToolControl, control),
 			mcpCall(t, id("name-spawn"), contract.ToolSpawn, spawn),
 			mcpCall(t, id("name-send"), contract.ToolSend, send),
 			mcpCall(t, id("name-peek"), contract.ToolPeek, peek),
+			mcpCall(t, id("name-control"), contract.ToolControl, control),
 		), nil
 	}, nil)
 	enabled := r.create(t.TempDir())
@@ -253,7 +271,7 @@ func TestASessionWithoutSubagentsReachesNeitherTool(t *testing.T) {
 	r.completes(enabled.ID, contract.Prompt{Text: "hello"}, 1)
 	with := lastOfAll(model)
 
-	const went = "no longer: peek, send, spawn"
+	const went = "no longer: control, peek, send, spawn"
 	reachesNone := func(name, id, mark string, runs, gone int) {
 		t.Helper()
 		if got := r.h.subagentTools(models.SessionID(id)); got != nil {
@@ -267,7 +285,7 @@ func TestASessionWithoutSubagentsReachesNeitherTool(t *testing.T) {
 		if got := told(last); len(got) != 0 || offerNotices(last, went) != gone {
 			t.Errorf("%s is told of %v and %d times that they went, want nothing and %d", name, got, offerNotices(last, went), gone)
 		}
-		for call, query := range map[string]string{"find-": "spawn send peek", "find-peek-": "peek"} {
+		for call, query := range map[string]string{"find-": strings.Join(subagentTools, " "), "find-peek-": "peek", "find-control-": "control"} {
 			if got := toolResultText(last, models.ToolCallID(call+mark)); got != "Nothing matches: "+query+"." {
 				t.Errorf("%s: pick of %q = %q, want nothing", name, query, got)
 			}
@@ -304,7 +322,7 @@ func TestASessionWithoutSubagentsReachesNeitherTool(t *testing.T) {
 	}
 }
 
-// A compaction closes the notice that defined spawn, send and peek. The next
+// A compaction closes the notice that defined spawn, send, peek and control. The next
 // request defines each once more, nowhere twice, and call still runs them.
 func TestACompactionDefinesSpawnAndSendOnce(t *testing.T) {
 	t.Parallel()

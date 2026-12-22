@@ -251,6 +251,9 @@ type Harness struct {
 	orch  orchState
 	clock func() time.Time
 
+	// pauses holds which Runs are paused, and by whom.
+	pauses pauses
+
 	// settleLocks serializes per-Session settlement I/O; settleMu guards only
 	// the in-memory settled and waiting maps; settles tracks background settle
 	// retries and peer polling.
@@ -324,6 +327,7 @@ func newHarness(cfg Config) (*Harness, error) {
 		shutdown:     make(chan struct{}),
 		peers:        peers{streams: map[*openStream]struct{}{}},
 		orch:         newOrchState(),
+		pauses:       newPauses(),
 	}
 	if err := h.admit.validate(); err != nil {
 		return nil, err

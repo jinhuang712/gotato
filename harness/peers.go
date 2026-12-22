@@ -61,10 +61,14 @@ type peers struct {
 }
 
 // peerRun is a Session that runs in another Daemon: the Daemon's socket, and
-// the title it shows. The zero value is none.
+// the title and the pause it shows. The zero value is none.
 type peerRun struct {
 	socket string
 	title  string
+	pause  string
+	// byPerson says a person paused it with the helpers it depends on
+	// (contract.Status.Paused).
+	byPerson bool
 }
 
 // openStream is a Session's stream open for a Client: where it is read, a
@@ -130,7 +134,10 @@ func (h *Harness) askPeers(ctx context.Context, before map[string]peerRun) (at m
 		case err == nil && status.DataDir == h.cfg.DataDir:
 			tasks += status.Leases.Tasks
 			for _, session := range status.Running {
-				at[session.ID] = peerRun{socket: socket, title: session.Title}
+				at[session.ID] = peerRun{
+					socket: socket, title: session.Title, pause: session.Pause,
+					byPerson: slices.Contains(status.Paused, session.ID),
+				}
 			}
 		case err != nil && !isGone(err):
 			// [LIVENESS] a Daemon that is slow once keeps its Sessions, so their streams do not move back and forth.
@@ -309,34 +316,44 @@ func ask(ctx context.Context, socket, method, path string, out any) error {
 	// [LIVENESS] a Daemon that does not answer holds a look for askTimeout at most; a Client that goes away does not make it look gone.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), askTimeout)
 	defer cancel()
+	_, err := exchange(ctx, socket, method, path, out)
+	return err
+}
+
+// exchange is ask for as long as ctx lets it, and returns the header of the
+// answer too.
+func exchange(ctx context.Context, socket, method, path string, out any) (http.Header, error) {
 	request, err := http.NewRequestWithContext(ctx, method, peerURL+path, nil)
 	if err != nil {
-		return fmt.Errorf("harness: ask the Daemon on %s: %w", socket, err)
+		return nil, fmt.Errorf("harness: ask the Daemon on %s: %w", socket, err)
 	}
 	request.Header.Set(httpapi.ForwardedHeader, "true")
 	response, err := peerClient(socket).Do(request)
 	if err != nil {
-		return fmt.Errorf("harness: ask the Daemon on %s: %w", socket, err)
+		return nil, fmt.Errorf("harness: ask the Daemon on %s: %w", socket, err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode/100 != 2 {
-		return peerError(socket, response)
+		return nil, peerError(socket, response)
 	}
 	if out == nil {
-		return nil
+		return response.Header, nil
 	}
 	if err := json.NewDecoder(response.Body).Decode(out); err != nil {
-		return fmt.Errorf("harness: read the answer of the Daemon on %s: %w", socket, err)
+		return nil, fmt.Errorf("harness: read the answer of the Daemon on %s: %w", socket, err)
 	}
-	return nil
+	return response.Header, nil
 }
 
 // peerError is the error that the Daemon on socket answered, with its code when
-// it gave one.
+// it gave one. It is errNoRoute from an older one that has no such route.
 func peerError(socket string, response *http.Response) error {
 	var body errorBody
 	if json.NewDecoder(io.LimitReader(response.Body, maxBody)).Decode(&body) != nil || body.Code == "" {
 		return fmt.Errorf("harness: the Daemon on %s answered %s", socket, response.Status)
+	}
+	if body.Message == errNoRoute.Error() {
+		return fmt.Errorf("harness: the Daemon on %s answered: %w", socket, errNoRoute)
 	}
 	err := models.ErrorOf(models.ErrorCode(body.Code), body.Message)
 	err.NotRun, err.Retryable = body.NotRun, body.Retryable

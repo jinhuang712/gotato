@@ -49,8 +49,17 @@ func (h *Harness) isAdmitted(id string) bool {
 
 // runningHere lists the Sessions with a Run in flight here, sorted. A Run that
 // was stopped counts until its letter is written.
-// [CONCURRENCY] another Daemon that starts the Session's next Run before that would write the letter too.
 func (h *Harness) runningHere() []contract.RunningSession {
+	running := h.titlesInFlight()
+	for i := range running {
+		running[i].Pause = h.pauseOf(h.ctx, running[i].ID)
+	}
+	return running
+}
+
+// titlesInFlight is runningHere without the pauses, which mu is not held for.
+// [CONCURRENCY] a stopped Run counts, since another Daemon that starts the Session's next Run before the letter is written would write it too.
+func (h *Harness) titlesInFlight() []contract.RunningSession {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	ids := slices.Collect(maps.Keys(h.running))
@@ -171,16 +180,26 @@ func (h *Harness) markLaunched(id string) {
 // clearAdmission releases the Session's admission reservation and clears any
 // orphaned running state whose run_ended event was skipped, then notifies waiters.
 func (h *Harness) clearAdmission(id string) {
-	h.mu.Lock()
-	_, wasRunning := h.running[id]
-	if wasRunning {
-		h.clearRun(id)
-	}
-	cleared := h.clearAdmissionLocked(id)
-	h.mu.Unlock()
-	if cleared || wasRunning {
+	over, inFlight := h.endAdmission(id)
+	h.leavePauses(id, over)
+	if inFlight {
 		h.hub.send(contract.NoticeSessions)
 	}
+}
+
+// endAdmission takes back the reservation of the Session and any mark of its
+// Run, and reports whether there was one. It names the pauses that are over with
+// it, for leavePauses.
+// [CONCURRENCY] all in one step, or the pause of a Run admitted in between would end with the Run before it. pauses.mu comes before mu, as in addHeld.
+func (h *Harness) endAdmission(id string) (over []string, inFlight bool) {
+	h.pauses.mu.Lock()
+	defer h.pauses.mu.Unlock()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	_, running := h.running[id]
+	h.clearRun(id)
+	admitted := h.clearAdmissionLocked(id)
+	return h.pauses.leaveLocked(id), running || admitted
 }
 
 func (h *Harness) clearAdmissionLocked(id string) bool {
@@ -194,10 +213,8 @@ func (h *Harness) clearAdmissionLocked(id string) bool {
 
 // unreserve gives back a reservation that no launch took over.
 func (h *Harness) unreserve(id string) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.clearRun(id)
-	h.clearAdmissionLocked(id)
+	over, _ := h.endAdmission(id)
+	h.leavePauses(id, over)
 	// [LIVENESS] the reservation counted an admission that will not run, and Close would wait for it.
 	h.runs.Done()
 }
@@ -218,6 +235,7 @@ func (h *Harness) runStarted(id string, run models.RunID) {
 		h.ended[id] = make(chan struct{})
 	}
 	h.running[id] = run
+	before := h.lastEnded[id]
 	if admit := h.admissions[id]; admit != nil {
 		admit.launched = true
 		if admit.rememberRun == "" {
@@ -227,6 +245,7 @@ func (h *Harness) runStarted(id string, run models.RunID) {
 		admit.changed = make(chan struct{})
 	}
 	h.mu.Unlock()
+	h.noteStarted(id, before, run)
 	h.moveStreams()
 	h.hub.send(contract.NoticeSessions)
 }

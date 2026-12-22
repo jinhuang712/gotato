@@ -33,40 +33,50 @@ type orchState struct {
 	mu           sync.Mutex
 	activeSpawns int
 	autoActivity map[string]int
-	notifying    map[string]bool
 	humanStopped map[string]bool
-	// reports counts, by parent Session, the background helpers whose report is
-	// still on its way.
-	reports map[string]int
+	// reports counts what still has a report on its way: the watch of a
+	// background helper's Run, and a delivery.
+	reports map[report]int
+	// deliveries are the reports that may still be delivered. Each says whether
+	// the helper was detached since, which is known here also once the helper is
+	// deleted and its facts with it.
+	deliveries map[report]*delivery
+	// reporting lets one delivery or detach of a helper go at a time.
+	reporting keyedLocker
 	// waits holds the sends whose caller waits for the reply.
 	waits *sendWaits
 	sched *scheduler
 	wg    sync.WaitGroup
 }
 
+// report names a background helper's report by who gets it and who writes it.
+type report struct{ parent, child string }
+
 func newOrchState() orchState {
 	return orchState{
 		autoActivity: map[string]int{},
-		notifying:    map[string]bool{},
 		humanStopped: map[string]bool{},
-		reports:      map[string]int{},
+		reports:      map[report]int{},
+		deliveries:   map[report]*delivery{},
 		waits:        newSendWaits(),
 	}
 }
 
-// expectReport counts one more report on its way to the Session parentID.
-func (o *orchState) expectReport(parentID string) {
+// expectReport counts one more report of childID on its way to the Session
+// parentID.
+func (o *orchState) expectReport(parentID, childID string) {
 	o.mu.Lock()
-	o.reports[parentID]++
+	o.reports[report{parentID, childID}]++
 	o.mu.Unlock()
 }
 
-// settleReport takes back one expectReport.
-func (o *orchState) settleReport(parentID string) {
+// settleReport takes back one expectReport, unless dropReport took back all.
+func (o *orchState) settleReport(parentID, childID string) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if o.reports[parentID]--; o.reports[parentID] <= 0 {
-		delete(o.reports, parentID)
+	key := report{parentID, childID}
+	if o.reports[key]--; o.reports[key] <= 0 {
+		delete(o.reports, key)
 	}
 }
 
@@ -74,7 +84,13 @@ func (o *orchState) settleReport(parentID string) {
 func (o *orchState) pendingReports(id string) int {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	return o.reports[id]
+	n := 0
+	for key, count := range o.reports {
+		if key.parent == id {
+			n += count
+		}
+	}
+	return n
 }
 
 func (o *orchState) acquireSpawnSlot() bool {
@@ -138,30 +154,10 @@ func (o *orchState) isHumanStoppedMem(id string) bool {
 	return stopped
 }
 
-func (o *orchState) claimNotifyDelivery(childID, parentID string) bool {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	if o.notifying[childID] {
-		return false
-	}
-	o.notifying[childID] = true
-	// [CONCURRENCY] claimed and counted in one step, so the report stays counted when another delivery of it gives up first.
-	o.reports[parentID]++
-	return true
-}
-
-func (o *orchState) releaseNotifyDelivery(childID, parentID string) {
-	o.mu.Lock()
-	delete(o.notifying, childID)
-	o.mu.Unlock()
-	o.settleReport(parentID)
-}
-
 func (o *orchState) forget(id string) {
 	o.mu.Lock()
 	delete(o.autoActivity, id)
 	delete(o.humanStopped, id)
-	delete(o.notifying, id)
 	o.mu.Unlock()
 	o.waits.abandon(id, "that session was deleted")
 }
@@ -321,19 +317,25 @@ func isHelperMode(mode string) bool {
 // deliverNotify delivers a completed notify child's result to its parent and
 // marks the child notified so derived recovery never redelivers it.
 func (h *Harness) deliverNotify(childID, parentID string, status core.RunStatus, replyText string) {
-	if parentID == "" || h.isDraining() || !h.orch.claimNotifyDelivery(childID, parentID) {
+	if parentID == "" || h.isDraining() {
 		return
 	}
-	defer h.orch.releaseNotifyDelivery(childID, parentID)
-	childFacts, factsErr := h.facts(h.ctx, childID)
-	if factsErr == nil && childFacts.notified {
+	h.orch.beginDelivery(parentID, childID)
+	defer h.orch.endDelivery(parentID, childID)
+	// [CONCURRENCY] the watch of the Run and a reconciliation both find it ended, so the second waits and sees what the first stored.
+	defer h.orch.reporting.lock(childID)()
+	child := h.reporterFacts(childID)
+	if child.notified || h.isDetachedFrom(parentID, childID, child) {
 		return
 	}
+	// [CONCURRENCY] counted only now, so a detached helper is not counted again while its Run's end is looked at.
+	h.orch.expectReport(parentID, childID)
+	defer h.orch.settleReport(parentID, childID)
 	if h.isHumanStopped(h.ctx, parentID) || !h.orch.takeAutoActivity(parentID) {
 		return
 	}
 	body := trimCallbackBody(replyText)
-	if status == core.RunStatusCompleted && factsErr == nil && childFacts.spawnOutput == contract.SpawnOutputNone {
+	if status == core.RunStatusCompleted && child.spawnOutput == contract.SpawnOutputNone {
 		body = "completed"
 	}
 	framed := contract.FormatSpawnCallback(childID, string(status), body)
@@ -344,6 +346,22 @@ func (h *Harness) deliverNotify(childID, parentID string, status core.RunStatus,
 		return
 	}
 	h.markNotified(childID)
+}
+
+// reporterFacts are the facts of a helper that is about to report, as stored.
+// They are those cached when its Record cannot be read, and none when it is
+// gone: its parent still waits to hear that it ended.
+func (h *Harness) reporterFacts(childID string) facts {
+	// [CONTRACT] cached first, so markNotified has facts to mark should its write to the store fail.
+	known, err := h.facts(h.ctx, childID)
+	if err != nil {
+		return facts{}
+	}
+	doc, err := h.runner.Record(h.ctx, childID)
+	if err != nil {
+		return known
+	}
+	return h.viewFacts(childID, factsOfDoc(doc))
 }
 
 func (h *Harness) markNotified(childID string) {

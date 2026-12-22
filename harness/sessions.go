@@ -67,11 +67,15 @@ func (h *Harness) refreshFacts(ctx context.Context, id string) (facts, error) {
 	return h.remember(id, factsOfDoc(doc)), nil
 }
 
-// sessionInfo builds SessionInfo including remote-writer Running status.
+// sessionInfo builds SessionInfo including remote-writer Running status, and
+// the pause of a Run that goes here or in another Daemon.
 func (h *Harness) sessionInfo(ctx context.Context, info record.Info, f facts, liveCache map[string]store.InstanceState) contract.SessionInfo {
 	item := h.infoOf(info, f)
 	if !item.Running && h.multiInstance() && info.Runs > 0 && info.LastRun == nil {
 		_, item.Running = h.activeWriterCached(ctx, info.ID, liveCache)
+	}
+	if item.Running {
+		item.Pause = orDefault(h.pauseOf(ctx, info.ID), h.runElsewhere(info.ID).pause)
 	}
 	return item
 }

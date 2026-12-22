@@ -4,9 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -88,7 +91,7 @@ func TestSessionEventsStopAtHeadOrLimit(t *testing.T) {
 
 func TestInvalidSessionCommand(t *testing.T) {
 	for _, args := range []string{
-		"", "stop", "stop id extra", "rename id", "fork id x", "fork id --at 0",
+		"", "stop", "stop id extra", "pause", "pause id extra", "pause --json", "resume", "resume id prompt", "rename id", "fork id x", "fork id --at 0",
 		"fork id --at 5 --before m1", "fork id --title \"   \"", "history id --limit -1",
 		"message id --kind no", "list --limit -1", "events id --after -2", "events id --limit 0",
 	} {
@@ -125,10 +128,87 @@ func TestSessionWithdraw(t *testing.T) {
 	}
 }
 
-func TestSessionShow(t *testing.T) {
+func TestSessionPauseAndResumeSendOneBodilessRequest(t *testing.T) {
+	for _, action := range []string{"pause", "resume"} {
+		t.Run(action, func(t *testing.T) {
+			var seen []string
+			c := sessionServer(t, func(w http.ResponseWriter, r *http.Request) {
+				body, err := io.ReadAll(r.Body)
+				if err != nil || len(body) > 0 {
+					t.Errorf("body = %q, %v", body, err)
+				}
+				seen = append(seen, r.Method+" "+r.URL.Path)
+				w.WriteHeader(http.StatusNoContent)
+			})
+			out, err := sessionCommand(t.Context(), c, []string{action, "a"}, strings.NewReader("not a prompt"))
+			if err != nil || !reflect.DeepEqual(out, map[string]string{"id": "a"}) {
+				t.Fatalf("%s = %+v, %v", action, out, err)
+			}
+			if want := []string{"POST /daemon/v1/sessions/a/" + action}; !slices.Equal(seen, want) {
+				t.Fatalf("requests = %q, want %q", seen, want)
+			}
+		})
+	}
+}
+
+func TestSessionPauseAndResumeReportARefusal(t *testing.T) {
 	c := sessionServer(t, func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprint(w, `{"sessions":[{"id":"a"},{"id":"b","last":{"reply":"preview"}}]}`)
+		w.WriteHeader(http.StatusConflict)
+		fmt.Fprint(w, `{"code":"invalid_state","message":"no Run is in flight","not_run":true}`)
 	})
+	for _, action := range []string{"pause", "resume"} {
+		var out strings.Builder
+		value, err := sessionCommand(t.Context(), c, []string{action, "a"}, nil)
+		if err = writeResult(&out, value, err); !client.IsCode(err, "invalid_state") || exitCode(err) != 1 || out.Len() > 0 {
+			t.Errorf("%s: stdout %q, error %v", action, out.String(), err)
+		}
+	}
+}
+
+// oneByOne serves each of sessions by its ID. The list answers with none of them,
+// as the list of a Daemon leaves helpers out.
+func oneByOne(t *testing.T, sessions map[string]string) *client.Client {
+	t.Helper()
+	return sessionServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == contract.RouteSessions {
+			fmt.Fprint(w, `{"sessions":[]}`)
+			return
+		}
+		session, ok := sessions[strings.TrimPrefix(r.URL.Path, contract.RouteSessions+"/")]
+		if r.Method != http.MethodGet || !ok {
+			w.WriteHeader(http.StatusNotFound)
+			session = `{"code":"not_found","message":"no such session"}`
+		}
+		fmt.Fprint(w, session)
+	})
+}
+
+func TestSessionShowReportsPauseOfARunningSession(t *testing.T) {
+	c := oneByOne(t, map[string]string{
+		"going":   `{"id":"going","running":true}`,
+		"pausing": `{"id":"pausing","running":true,"pause":"pausing"}`,
+		"paused":  `{"id":"paused","running":true,"pause":"paused"}`,
+		"helper":  `{"id":"helper","parent":"going","spawn_mode":"notify","running":true,"pause":"paused"}`,
+	})
+	for id, want := range map[string]any{"going": nil, "pausing": "pausing", "paused": "paused", "helper": "paused"} {
+		var out strings.Builder
+		value, err := sessionCommand(t.Context(), c, []string{"show", id}, nil)
+		if err := writeResult(&out, value, err); err != nil {
+			t.Fatal(err)
+		}
+		var got map[string]any
+		if err := json.Unmarshal([]byte(out.String()), &got); err != nil {
+			t.Fatal(err)
+		}
+		pause, present := got["pause"]
+		if got["id"] != id || got["running"] != true || pause != want || present != (want != nil) {
+			t.Errorf("show %s = %s", id, out.String())
+		}
+	}
+}
+
+func TestSessionShow(t *testing.T) {
+	c := oneByOne(t, map[string]string{"b": `{"id":"b","last":{"reply":"preview"}}`})
 	out, err := sessionCommand(t.Context(), c, []string{"show", "b"}, nil)
 	session, ok := out.(contract.SessionInfo)
 	if err != nil || !ok || session.Last == nil || session.Last.Reply != "preview" {

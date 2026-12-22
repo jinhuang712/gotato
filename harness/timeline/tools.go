@@ -222,6 +222,7 @@ func summary(toolID string, args []byte) string {
 		Body    string   `json:"body"`
 		ID      string   `json:"id"`
 		Session string   `json:"session_id"`
+		Action  string   `json:"action"`
 	}
 	if json.Unmarshal(args, &a) != nil {
 		return ""
@@ -248,8 +249,8 @@ func summary(toolID string, args []byte) string {
 			return firstLine(a.To + ": " + a.Message)
 		}
 		return firstLine(a.Message)
-	case contract.ToolPeek:
-		return firstLine(a.Session)
+	case contract.ToolPeek, contract.ToolControl:
+		return firstLine(strings.TrimSpace(a.Action + " " + a.Session))
 	case contract.ToolRemember:
 		return firstLine(cmp.Or(strings.TrimSpace(a.Body), a.ID))
 	}

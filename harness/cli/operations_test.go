@@ -3,6 +3,8 @@ package cli
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -36,6 +38,30 @@ func TestManagementOutputContracts(t *testing.T) {
 	settings := cmd.manual("config set")
 	if settings.IO["atomic"] != true || !reflect.DeepEqual(settings.IO["verify_argv"], []string{"config", "get", "KEY"}) {
 		t.Errorf("edit: %v", settings.IO)
+	}
+}
+
+func TestPauseAndResumeAreDiscoverable(t *testing.T) {
+	cmd := Command{}
+	for _, action := range []string{"pause", "resume"} {
+		m := cmd.manual("session " + action)
+		if len(m.Commands) != 1 || m.Usage != "gotato session "+action+" ID" || len(m.Options) != 0 {
+			t.Fatalf("%s: %+v", action, m)
+		}
+		if want := []argument{{Name: "ID", Type: "string", Count: "1"}}; !reflect.DeepEqual(m.Arguments, want) {
+			t.Errorf("%s arguments: %+v", action, m.Arguments)
+		}
+		if m.IO["effect"] != action || m.IO["stdin"] != "none" || !reflect.DeepEqual(m.IO["verify_argv"], []string{"session", "show", "ID"}) {
+			t.Errorf("%s: %v", action, m.IO)
+		}
+	}
+	if note := cmd.manual("session resume").Notes; !strings.Contains(note, "gotato --resume ID") {
+		t.Errorf("resume does not point a new prompt to --resume: %q", note)
+	}
+	stdout, ok := cmd.manual("session show").IO["stdout"].(map[string]any)
+	optional, _ := stdout["optional"].([]string)
+	if !ok || !slices.Contains(optional, "pause") {
+		t.Errorf("session show output: %v", stdout)
 	}
 }
 
