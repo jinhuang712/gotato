@@ -162,7 +162,9 @@ type ToolSet struct {
 
 	connMu  sync.Mutex
 	session *sdk.ClientSession
-	closed  bool
+	// pid is the process of session, 0 when it has none here.
+	pid    int
+	closed bool
 	// connecting is the connect in flight, shared by the callers that wait for
 	// it; nil when none is.
 	connecting *connectAttempt
@@ -379,8 +381,9 @@ func collectTools(ctx context.Context, session *sdk.ClientSession) ([]*sdk.Tool,
 }
 
 // dial makes one connection, bounded by the connect timeout. timedOut says the
-// bound ended it, which is the server's doing and not the caller's.
-func (s *ToolSet) dial(ctx context.Context) (session *sdk.ClientSession, timedOut bool, err error) {
+// bound ended it, which is the server's doing and not the caller's. pid is the
+// process it started, 0 when it started none.
+func (s *ToolSet) dial(ctx context.Context) (session *sdk.ClientSession, pid int, timedOut bool, err error) {
 	// The connection is shared by every caller and outlives the one that
 	// made it, and the SDK keeps the context of Connect for the requests it
 	// sends later on its own (the standalone stream, the DELETE on close). So
@@ -405,8 +408,9 @@ func (s *ToolSet) dial(ctx context.Context) (session *sdk.ClientSession, timedOu
 	}
 	// [LIVENESS] the buffered channel lets a connect that finishes after the wait ended deliver and be closed, not leak.
 	out := make(chan dialed, 1)
+	transport := s.transport()
 	go func() {
-		session, err := s.client.Connect(dialCtx, s.transport(), nil)
+		session, err := s.client.Connect(dialCtx, transport, nil)
 		out <- dialed{session, err}
 	}()
 	select {
@@ -422,7 +426,7 @@ func (s *ToolSet) dial(ctx context.Context) (session *sdk.ClientSession, timedOu
 	}
 	if err != nil {
 		timedOut = ctx.Err() == nil && dialCtx.Err() != nil
-		return nil, timedOut, fmt.Errorf("mcp %s: connect: %w", s.name, err)
+		return nil, 0, timedOut, fmt.Errorf("mcp %s: connect: %w", s.name, err)
 	}
 	if init := session.InitializeResult(); init != nil {
 		// The first connect's instructions are kept: the description is part of
@@ -431,7 +435,28 @@ func (s *ToolSet) dial(ctx context.Context) (session *sdk.ClientSession, timedOu
 		instructions := init.Instructions
 		s.instructions.CompareAndSwap(nil, &instructions)
 	}
-	return session, false, nil
+	return session, pidOf(transport), false, nil
+}
+
+// pidOf is the process that a connected transport started, 0 when it started
+// none.
+func pidOf(transport sdk.Transport) int {
+	if command, ok := transport.(*sdk.CommandTransport); ok && command.Command.Process != nil {
+		return command.Command.Process.Pid
+	}
+	return 0
+}
+
+// PID is the process of the server while a stdio transport is connected to it,
+// and 0 otherwise. A launcher such as npx does the server's work in a child of
+// this process.
+func (s *ToolSet) PID() int {
+	s.connMu.Lock()
+	defer s.connMu.Unlock()
+	if s.session == nil {
+		return 0
+	}
+	return s.pid
 }
 
 // gone reports whether err says the session cannot be used again: its

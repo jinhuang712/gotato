@@ -1,11 +1,17 @@
 package mcppool
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"testing"
 	"time"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // A server's process is counted with all it started, so one begun through a
@@ -22,6 +28,38 @@ func TestAProcessIsCountedWithItsChildren(t *testing.T) {
 	}
 	if gone := processOf(rows, 99); gone != nil {
 		t.Errorf("a process that is gone = %+v", gone)
+	}
+}
+
+// A stdio server has numbers while it runs, and none before its start, after
+// its stop, or over HTTP.
+func TestProcessesOfTheServers(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no ps")
+	}
+	t.Parallel()
+	remote := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return echoServer("far") }, nil))
+	t.Cleanup(remote.Close)
+	dir := t.TempDir()
+	writeServers(t, dir, map[string]any{"near": stdio("near", filepath.Join(dir, "log")), "far": map[string]any{"url": remote.URL}})
+	p := newPool(t, dir)
+	if got := p.Processes(t.Context()); len(got) != 0 {
+		t.Fatalf("before a start = %+v", got)
+	}
+	for _, name := range []string{"near", "far"} {
+		if info, err := p.Check(t.Context(), name); err != nil || info.State != contract.MCPStateConnected {
+			t.Fatalf("%s = %+v (%v)", name, info, err)
+		}
+	}
+	got := p.Processes(t.Context())
+	if near := got["near"]; len(got) != 1 || near.PID == 0 || near.PID == os.Getpid() || near.MemoryBytes <= 0 {
+		t.Fatalf("while running = %+v, want near alone", got)
+	}
+	if err := p.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if got := p.Processes(t.Context()); len(got) != 0 {
+		t.Errorf("after the stop = %+v", got)
 	}
 }
 

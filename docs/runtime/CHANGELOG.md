@@ -103,6 +103,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 ### Go
 
 - Breaking: Every module needs Go 1.27.4; the root module and `adapter/http` needed Go 1.24, and `adapter/mcp` Go 1.25.
+- Added: `ToolSet.PID` of `adapters/mcp` gives the process of a server reached over stdio while it is connected, and 0 for any other, so a program can measure it.
 
 <a id="runtime-changelog-monorepo"></a>
 ### Monorepo

@@ -117,11 +117,14 @@ func overHTTP(t *testing.T, server *sdk.Server) gmcp.Transport {
 }
 
 func overStdio(*testing.T, *sdk.Server) gmcp.Transport {
-	return gmcp.StdioCommand(func() *exec.Cmd {
-		cmd := exec.Command(os.Args[0])
-		cmd.Env = append(os.Environ(), serverEnv+"=1")
-		return cmd
-	})
+	return gmcp.StdioCommand(serverCommand)
+}
+
+// serverCommand runs the test binary as the server.
+func serverCommand() *exec.Cmd {
+	cmd := exec.Command(os.Args[0])
+	cmd.Env = append(os.Environ(), serverEnv+"=1")
+	return cmd
 }
 
 var allTransports = []transportCase{{"in-memory", inMemory}, {"streamable-http", overHTTP}, {"stdio", overStdio}}

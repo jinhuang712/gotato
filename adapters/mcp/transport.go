@@ -56,6 +56,7 @@ func StdioCommand(newCmd func() *exec.Cmd) Transport {
 type connectAttempt struct {
 	done     chan struct{}
 	session  *sdk.ClientSession
+	pid      int
 	err      error
 	timedOut bool
 }
@@ -114,7 +115,7 @@ func (s *ToolSet) waitConnect(ctx context.Context, attempt *connectAttempt) (ses
 // makeConnect makes the connect this caller started, outside the lock, then
 // keeps its session under the lock and wakes the callers that wait for it.
 func (s *ToolSet) makeConnect(ctx context.Context, attempt *connectAttempt) (*sdk.ClientSession, error) {
-	attempt.session, attempt.timedOut, attempt.err = s.dial(ctx)
+	attempt.session, attempt.pid, attempt.timedOut, attempt.err = s.dial(ctx)
 
 	s.connMu.Lock()
 	s.connecting = nil
@@ -124,7 +125,7 @@ func (s *ToolSet) makeConnect(ctx context.Context, attempt *connectAttempt) (*sd
 		attempt.session, attempt.err = nil, fmt.Errorf("mcp %s: ToolSet is closed", s.name)
 	}
 	if attempt.err == nil {
-		s.session = attempt.session
+		s.session, s.pid = attempt.session, attempt.pid
 		s.gen.Add(1)
 	}
 	s.connMu.Unlock()

@@ -12,6 +12,38 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
+// Processes says what the process of each running server uses now, by the
+// server's name. A server that is stopped, or on another machine, has none.
+// Every Session shares one process a server, so the numbers are of them all.
+func (p *Pool) Processes(ctx context.Context) map[string]contract.MCPProcess {
+	pids := p.pids()
+	if len(pids) == 0 {
+		return nil
+	}
+	rows, out := processRows(ctx), map[string]contract.MCPProcess{}
+	for name, pid := range pids {
+		if process := processOf(rows, pid); process != nil {
+			out[name] = *process
+		}
+	}
+	return out
+}
+
+func (p *Pool) pids() map[string]int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	pids := map[string]int{}
+	for name, s := range p.live {
+		if s.set == nil {
+			continue
+		}
+		if pid := s.set.PID(); pid != 0 {
+			pids[name] = pid
+		}
+	}
+	return pids
+}
+
 // processRow is one process as ps lists it.
 type processRow struct {
 	pid, parent int
