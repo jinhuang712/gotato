@@ -107,6 +107,16 @@ type MCPServerInfo struct {
 	Tokens int `json:"tokens"`
 }
 
+// MCPProcess is what the process of a stdio server takes of the machine the
+// Daemon runs on, with all it started, as the system's ps gives it. Every
+// Session shares the process.
+type MCPProcess struct {
+	PID         int   `json:"pid"`
+	MemoryBytes int64 `json:"memory_bytes"`
+	// CPUPercent is a share of one core, so work on several can pass 100.
+	CPUPercent float64 `json:"cpu_percent"`
+}
+
 // MCPTool is one tool of an MCP server.
 type MCPTool struct {
 	Name string `json:"name"`
