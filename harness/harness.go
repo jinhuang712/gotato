@@ -235,6 +235,8 @@ type Harness struct {
 
 	// work is what the stored Sessions say of the person's work.
 	work workRead
+	// helped is what the stored Sessions of helpers say they used.
+	helped helperRead
 	// found is what searches read of the Sessions.
 	found searchCache
 

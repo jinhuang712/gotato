@@ -41,6 +41,9 @@ const (
 	// RouteFork answers POST (Fork) with the SessionInfo of a new Session that
 	// holds a copy of this one's history. Either can then be deleted.
 	RouteFork = "/daemon/v1/sessions/{id}/fork"
+	// RouteHelpers answers GET with a HelperList: the helpers the Session {id}
+	// spawned, with what each used.
+	RouteHelpers = "/daemon/v1/sessions/{id}/helpers"
 	// RouteTasks answers GET with a TaskList.
 	RouteTasks = "/daemon/v1/tasks"
 	// RouteStopTask answers POST by stopping the background task {id}.
@@ -198,6 +201,35 @@ type SessionInfo struct {
 // hidden from top-level conversation lists.
 func (s SessionInfo) IsHelper() bool {
 	return s.SpawnMode == SpawnModeWait || s.SpawnMode == SpawnModeNotify
+}
+
+// HelperList is the answer of GET RouteHelpers, the oldest first: the helpers
+// a Session spawned (IsHelper) and those they spawned. A detached Session is a
+// conversation of its own and is not among them.
+type HelperList struct {
+	Helpers []Helper `json:"helpers"`
+}
+
+// Helper is one helper and what it has used, so far while it runs.
+type Helper struct {
+	SessionInfo
+	// Usage is by model, since a helper can run on another model than its
+	// caller. It holds the requests of compactions too.
+	Usage []ModelUsage `json:"usage,omitempty"`
+}
+
+// ModelUsage is what the requests to one model used together.
+type ModelUsage struct {
+	Model            string `json:"model"`
+	Requests         int    `json:"requests"`
+	InputTokens      uint64 `json:"input_tokens"`
+	OutputTokens     uint64 `json:"output_tokens"`
+	CacheReadTokens  uint64 `json:"cache_read_tokens,omitempty"`
+	CacheWriteTokens uint64 `json:"cache_write_tokens,omitempty"`
+	// Cost is in US dollars at the prices of the Catalog, each request at the
+	// tier of its own size. Priced is false when the model has no known price.
+	Cost   float64 `json:"cost,omitempty"`
+	Priced bool    `json:"priced,omitempty"`
 }
 
 // LastRun is how one Run ended, and what it answered.

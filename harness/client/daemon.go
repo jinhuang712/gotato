@@ -119,6 +119,14 @@ func (c *Client) Tasks(ctx context.Context) ([]contract.TaskInfo, error) {
 	return out.Tasks, err
 }
 
+// Helpers returns the helpers the Session spawned, the oldest first, with what
+// each used.
+func (c *Client) Helpers(ctx context.Context, session string) ([]contract.Helper, error) {
+	var out contract.HelperList
+	err := c.call(ctx, http.MethodGet, pathOf(contract.RouteHelpers, session), nil, &out)
+	return out.Helpers, err
+}
+
 // StopTask stops the background task id.
 func (c *Client) StopTask(ctx context.Context, id string) error {
 	return c.call(ctx, http.MethodPost, pathOf(contract.RouteStopTask, id), nil, nil)
