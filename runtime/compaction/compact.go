@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
@@ -374,108 +373,6 @@ func (call compactCall) mergeAfterClose(ctx context.Context, store SegmentStore,
 func skippedResult(store SegmentStore, all []models.Message, reason CompactReason) Result {
 	tokens := estimateTokens(all)
 	return Result{SessionID: store.ID(), Reason: reason, MessagesBefore: len(all), MessagesAfter: len(all), TokensBefore: tokens, TokensAfter: tokens}
-}
-
-// recapSkippedOverflow is the Compaction.RecapError of a compaction that ran
-// because the provider refused a request as too long, and whose Recap needs the
-// Context: that request would be refused again, so the writer is not asked.
-const recapSkippedOverflow = "skipped_overflow"
-
-// recapEmpty is the Compaction.RecapError of a writer that returned no text.
-const recapEmpty = "empty_recap"
-
-// recapOutcome is what writeRecap found: the writer's name and the text,
-// "none" and empty when there is no Recap, the usage of the model call if one
-// was made, and failure, the reason a Recap that was asked for is missing
-// (empty when there is no writer). failureText holds any public error message.
-type recapOutcome struct {
-	name, text, failure, failureText string
-	suggestedBudgetTokens            int
-	usage                            *models.Usage
-	// cacheKey is the key of the Context the Recap was asked after.
-	cacheKey  string
-	elapsedMS float64
-}
-
-// recapCause names a Recap writer's failure for Compaction.RecapError: its
-// code, or model_failure for an error that has none.
-func recapCause(err error) string {
-	var runtime *models.RuntimeError
-	var overflow interface{ ContextOverflow() bool }
-	switch {
-	case errors.As(err, &runtime) && runtime != nil:
-		return string(runtime.Code)
-	case errors.As(err, &overflow) && overflow.ContextOverflow():
-		return string(models.CodeContextOverflow)
-	case errors.Is(err, context.DeadlineExceeded):
-		return string(models.CodeDeadlineExceeded)
-	case errors.Is(err, context.Canceled):
-		return string(models.CodeCanceled)
-	}
-	return string(models.CodeModelFailure)
-}
-
-// writeRecap asks the Recap writer for the Recap of the closed Messages. A
-// Recap that fails costs the Segment its Recap, not the compaction, and the
-// outcome says why; only a canceled ctx is an error, after a
-// compaction_failed Event.
-func writeRecap(ctx context.Context, store SegmentStore, call compactCall, closed []models.Message, why core.CompactionWhy) (recapOutcome, error) {
-	out := recapOutcome{name: "none"}
-	if call.Recap == nil {
-		return out, nil
-	}
-	recapStart := time.Now()
-	request := RecapRequest{Segment: store.NextSegment(), Closed: cloneAll(closed), From: stretchStart(closed, store.Position), Location: call.Location}
-	if why != core.CompactionWhyOverflow {
-		request.SegmentBudgetTokens = call.adviceLimit()
-	}
-	built, contextErr := recapContext(ctx, call.context)
-	request.Context = built
-	if built != nil {
-		out.cacheKey = built.CacheKey
-	}
-	var message models.Message
-	var writeErr error
-	if contextErr == nil {
-		message, writeErr = guardedCall2(ctx, call.Recap.WriteRecap, request)
-	}
-	out.elapsedMS = elapsedMillis(recapStart)
-	out.usage = usagePtr(message.Usage)
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return recapOutcome{}, failCompaction(store, why, ctxErr, out.usage, call.started)
-	}
-	text := strings.TrimSpace(models.TextOf(message))
-	switch {
-	case contextErr != nil:
-		out.failure = recapCause(contextErr)
-		out.failureText = errorText(contextErr)
-	case errors.Is(writeErr, ErrNoRecapContext) && why == core.CompactionWhyOverflow:
-		out.failure = recapSkippedOverflow
-	case writeErr != nil:
-		out.failure = recapCause(writeErr)
-		out.failureText = errorText(writeErr)
-	case text == "":
-		out.failure = recapEmpty
-	default:
-		out.name, out.text = call.Recap.Name(), text
-		out.suggestedBudgetTokens = historyBudget(message, request.SegmentBudgetTokens)
-	}
-	return out, nil
-}
-
-func recapContext(ctx context.Context, build func(context.Context) (models.ModelRequest, error)) (*models.ModelRequest, error) {
-	if build == nil {
-		return nil, nil
-	}
-	request, err := guardedCall(ctx, build)
-	return &request, err
-}
-
-func usagePtr(u models.Usage) *models.Usage {
-	if u == (models.Usage{}) {
-		return nil
-	}
-	return &u
 }
 
 // keptTail copies the Messages the Context keeps whole after a compaction.

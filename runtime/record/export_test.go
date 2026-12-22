@@ -45,11 +45,11 @@ func TakePending(r *Record) []Entry {
 func ChangeContextInPlace(r *Record, number int) (segmentText string, ok bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if len(r.messages) == 0 || len(r.closed[number].Messages) == 0 {
+	if len(r.messages) == 0 || len(r.segments.closed[number].Messages) == 0 {
 		return "", false
 	}
 	r.messages[0].Parts[0].Text = "changed in place"
-	return models.TextOf(r.closed[number].Messages[0]), true
+	return models.TextOf(r.segments.closed[number].Messages[0]), true
 }
 
 // DefaultEventLimit is the number of Events a Record keeps in memory.
@@ -62,7 +62,7 @@ func WithEventLimit(limit int) Option {
 		if limit == 0 {
 			limit = defaultEventLimit
 		}
-		s.eventLimit = limit
+		s.window.limit = limit
 	}
 }
 

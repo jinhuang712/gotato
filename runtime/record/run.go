@@ -13,6 +13,30 @@ import (
 // lastReplyBytes is how much of a reply the listing view holds.
 const lastReplyBytes = 1000
 
+// runTotals is the Run records of a Record and what they add up to. The
+// Record's lock guards it.
+type runTotals struct {
+	// runs are the Runs the Record has read or run. baseRuns counts the Runs
+	// of a Record loaded from its last Checkpoint whose Run records are before
+	// it and were not read.
+	runs     []RunInfo
+	baseRuns int
+	// running is the Run that started and has not ended.
+	running models.RunID
+	usage   models.Usage
+	// lastRunEnd is when the last Run that ended did; a Checkpoint keeps it,
+	// so a Record loaded from it knows it too.
+	lastRunEnd time.Time
+	// ended is the Run that ended at lastRunEnd, and endedReply the start of
+	// the last text of it, for the listing view. No Checkpoint keeps them, so
+	// a Record loaded from one takes them from its Header.
+	ended      RunInfo
+	endedReply string
+}
+
+// count is how many Runs the Record has had, read or not.
+func (t *runTotals) count() int { return t.baseRuns + len(t.runs) }
+
 func runStarted(e core.RunStarted) RunInfo {
 	return RunInfo{RunID: e.RunID, Status: core.RunStatusRunning, StartedAt: e.Time.UTC(), RequestID: e.RequestID}
 }
@@ -28,7 +52,7 @@ func runEnded(e core.RunEnded) RunInfo {
 func (s *Record) Runs() []RunInfo {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return slices.Clone(s.runs)
+	return slices.Clone(s.totals.runs)
 }
 
 // runningID returns the ID of the Run that started and never ended, or empty
@@ -36,7 +60,7 @@ func (s *Record) Runs() []RunInfo {
 func (s *Record) runningID() models.RunID {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.running
+	return s.totals.running
 }
 
 // LastRunEnd returns when the last Run that ended did: the Session's last busy
@@ -45,48 +69,48 @@ func (s *Record) runningID() models.RunID {
 func (s *Record) LastRunEnd() time.Time {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.lastRunEnd
+	return s.totals.lastRunEnd
 }
 
 // endRun finalizes the Run record with run's RunID, or adds run when there is
 // none, and adds its usage to the Record's. The caller holds the lock.
 func (s *Record) endRun(run RunInfo) {
 	found := false
-	for i, old := range slices.Backward(s.runs) {
+	for i, old := range slices.Backward(s.totals.runs) {
 		if old.RunID != run.RunID {
 			continue
 		}
 		run.StartedAt = old.StartedAt
 		run.RequestID = old.RequestID
-		s.runs[i] = run
+		s.totals.runs[i] = run
 		found = true
 		break
 	}
 	if !found {
 		// A Run whose start was not read started before the Checkpoint the
 		// Record was loaded from, which counts it already.
-		s.baseRuns--
-		s.runs = append(s.runs, run)
+		s.totals.baseRuns--
+		s.totals.runs = append(s.totals.runs, run)
 	}
-	if s.running == run.RunID {
-		s.running = ""
+	if s.totals.running == run.RunID {
+		s.totals.running = ""
 	}
 	s.noteEnd(run)
-	s.usage.InputTokens += run.Usage.InputTokens
-	s.usage.OutputTokens += run.Usage.OutputTokens
-	s.usage.TotalTokens += run.Usage.TotalTokens
-	s.usage.CacheReadTokens += run.Usage.CacheReadTokens
-	s.usage.CacheWriteTokens += run.Usage.CacheWriteTokens
+	s.totals.usage.InputTokens += run.Usage.InputTokens
+	s.totals.usage.OutputTokens += run.Usage.OutputTokens
+	s.totals.usage.TotalTokens += run.Usage.TotalTokens
+	s.totals.usage.CacheReadTokens += run.Usage.CacheReadTokens
+	s.totals.usage.CacheWriteTokens += run.Usage.CacheWriteTokens
 }
 
 // noteEnd notes run as the last that ended, unless a later one is. The caller
 // holds the lock.
 func (s *Record) noteEnd(run RunInfo) {
-	if !run.EndedAt.After(s.lastRunEnd) {
+	if !run.EndedAt.After(s.totals.lastRunEnd) {
 		return
 	}
-	s.lastRunEnd = run.EndedAt
-	s.ended, s.endedReply = run, ""
+	s.totals.lastRunEnd = run.EndedAt
+	s.totals.ended, s.totals.endedReply = run, ""
 	for _, message := range slices.Backward(s.messages) {
 		if message.Role != models.RoleAssistant {
 			continue
@@ -95,7 +119,7 @@ func (s *Record) noteEnd(run RunInfo) {
 			return
 		}
 		if reply := strings.TrimSpace(models.TextOf(message)); reply != "" {
-			s.endedReply = strings.TrimSpace(reply[:text.Cut(reply, lastReplyBytes)])
+			s.totals.endedReply = strings.TrimSpace(reply[:text.Cut(reply, lastReplyBytes)])
 			return
 		}
 	}
@@ -124,5 +148,5 @@ func (s *Record) interruptRunLocked(runID models.RunID) {
 func (s *Record) Usage() models.Usage {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.usage
+	return s.totals.usage
 }

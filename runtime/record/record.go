@@ -12,101 +12,43 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// replyPart is the text and reasoning a streaming reply produced, collected
-// while a log is read.
-type replyPart struct {
-	RunID     models.RunID
-	MessageID models.MessageID
-	Text      string
-	Reasoning string
-}
-
 // Record is what the Store keeps of a Session: what happened in it. It is safe
 // for concurrent use; the live core.Session that runs against it must still
 // be the only writer of Messages during a Run.
 type Record struct {
-	mu       sync.RWMutex
+	// mu guards every field below it but spilled, which has a lock of its own.
+	// [CONCURRENCY] it is one lock for all the groups: a write changes several of them in one step, and a reader between two of them would see half of it.
+	mu sync.RWMutex
+
+	// What the Record is. The ID, the parent and the time it was created are set
+	// before the Record is shared and never change after that.
 	id       string
 	parentID string
+	// parentSeq is the parent's head when this Record was forked from it.
+	parentSeq uint64
 	// epoch is the Record's identity as a log (see RecordEpoch).
 	epoch     string
 	createdAt time.Time
 	updatedAt time.Time
-	messages  []models.Message
-	runs      []RunInfo
-	// events is the window of stored Events the Record keeps in memory, in a
-	// ring once it is full: eventHead is the position of the oldest Event.
-	events      []core.Event
-	eventHead   int
-	usage       models.Usage
+	now       func() time.Time
+
+	// What the Session holds now.
+	messages    []models.Message
 	compactions []core.Compaction
 	metadata    map[string]string
-	eventLimit  int
-	now         func() time.Time
-
-	// closed holds every Segment the Record has seen closed, by number, and
-	// used the numbers of those the Context starts with, in order: the
-	// first Messages of messages are their rendered Messages. maxSegment is
-	// the highest number seen.
-	closed     map[int]core.Segment
-	used       []int
-	maxSegment int
-	// positions says where each Message since the last Checkpoint was
-	// committed.
-	positions map[models.MessageID]core.MessagePosition
-
-	// parentSeq is the parent's head when this Record was forked from it.
-	parentSeq uint64
-	// copied are the Entries of another Record that a clone's log starts with,
-	// until its first write takes them.
-	copied []Entry
-	// head is the Seq of the last Entry the store holds, and last the number
-	// of the last Event numbered, stored or not. logging turns on once the
-	// Record is stored; from then on every change queues its Event in
-	// pending, until a write takes it.
-	head    uint64
-	last    uint64
-	logging bool
-	pending []core.Event
-	// instance names the Instance whose writes this Record's Entries are,
-	// and claim the Record's writer as its facts last named it.
-	instance string
-	claim    Claim
-	// running is the Run that started and has not ended. baseRuns counts
-	// the Runs of a Record loaded from its last Checkpoint whose Run records
-	// are before it and were not read.
-	running models.RunID
-	busy    bool
 	// notices are the notices queued and neither committed nor dropped; a
 	// Checkpoint keeps them, so a Record loaded from it knows them too.
 	notices []core.PendingNotice
-	// queued are the user messages queued (message_queued) and neither
-	// committed nor dropped in the facts read since the last Checkpoint, for
-	// the Writer that takes the Record over to drop (takeOver).
-	queued []core.MessageQueued
-	// lastRunEnd is when the last Run that ended did; a Checkpoint keeps it,
-	// so a Record loaded from it knows it too.
-	lastRunEnd time.Time
-	// ended is the Run that ended at lastRunEnd, and endedReply the start of
-	// the last text of it, for the listing view. No Checkpoint keeps them, so
-	// a Record loaded from one takes them from its Header.
-	ended      RunInfo
-	endedReply string
-	baseRuns   int
-	// started and openParts hold, while a log is read, the Tool calls that
-	// started (scoped to their assistant message index) and the replies that
-	// were streaming, for repair.
-	started     map[startedCall]bool
-	lastToolIdx int
-	openParts   []replyPart
-	// retainRead says Events read from a log are kept in the window.
-	retainRead bool
+
+	segments segmentBook
+	totals   runTotals
+	window   eventWindow
+	log      logState
+	replay   replayState
+
 	// spilled caches the bodies of spilled results this live Record wrote or
 	// read, by the Entry's position; see spilled.go.
 	spilled spillCache
-	// cutOff holds the Cut-off replies that reading a log made out of the
-	// parts of replies whose Messages never arrived.
-	cutOff []models.Message
 }
 
 // Option configures New.
@@ -128,7 +70,7 @@ func WithMessages(messages ...models.Message) Option {
 
 // New creates an empty Record.
 func New(options ...Option) *Record {
-	s := &Record{eventLimit: defaultEventLimit, now: time.Now, retainRead: true, closed: map[int]core.Segment{}, positions: map[models.MessageID]core.MessagePosition{}}
+	s := &Record{now: time.Now, segments: newSegmentBook(), window: eventWindow{limit: defaultEventLimit}, replay: replayState{retainRead: true}}
 	for _, option := range options {
 		if option != nil {
 			option(s)
@@ -190,7 +132,7 @@ func (s *Record) Append(message models.Message) error {
 // and reads back its Events, and spills. It is durable only once it is stored, which is when its log is on.
 func (s *Record) Capabilities() core.Capabilities {
 	s.mu.RLock()
-	durable := s.logging
+	durable := s.log.on
 	s.mu.RUnlock()
 	return core.Capabilities{ID: s.id, Journal: s, Durable: durable, Spill: true, Events: s}
 }
@@ -209,50 +151,16 @@ func (s *Record) PendingNotices() []core.PendingNotice {
 	return slices.Clone(s.notices)
 }
 
-// foldQueued applies what a message Event says about the messages queued and
-// not yet resolved. The caller holds the lock.
-func (s *Record) foldQueued(event core.Event) {
-	switch e := event.(type) {
-	case core.MessageQueued:
-		s.queued = append(s.queued, e)
-	case core.MessageCommitted:
-		s.queued = slices.DeleteFunc(s.queued, func(q core.MessageQueued) bool { return q.MessageID == e.Message.ID })
-	case core.MessageDropped:
-		s.queued = slices.DeleteFunc(s.queued, func(q core.MessageQueued) bool { return q.MessageID == e.MessageID })
-	}
-}
-
 // dropQueued ends the messages that a Writer that stopped left queued: each
 // gets a message_dropped, so the Record never keeps a message that was accepted
 // and is resolved by nothing. The caller holds the lock.
 func (s *Record) dropQueued(why string) {
-	for _, queued := range s.queued {
+	for _, queued := range s.replay.queued {
 		header := s.header()
 		header.RunID = queued.RunID
 		s.emit(core.MessageDropped{Header: header, MessageID: queued.MessageID, Source: queued.Source, Why: why})
 	}
-	s.queued = nil
-}
-
-// foldNotice applies what a notice Event says about the pending notices. The
-// caller holds the lock.
-func (s *Record) foldNotice(event core.Event) {
-	switch e := event.(type) {
-	case core.NoticeQueued:
-		// Only a service's notice is durable. Gotato's own, such as time_away,
-		// is worked out afresh at each Run start, so keeping one would only
-		// risk a stale or a duplicate.
-		if e.Source != models.NoticeSourceService {
-			return
-		}
-		s.notices = append(s.notices, core.PendingNotice{MessageID: e.MessageID, Kind: e.NoticeKind, Source: e.Source, Text: e.Text, Number: e.Number})
-	case core.NoticeCommitted:
-		s.notices = slices.DeleteFunc(s.notices, func(p core.PendingNotice) bool { return p.Number == e.Queued && e.Queued != 0 })
-	case core.MessageDropped:
-		if e.Source == core.MessageSourceNotice {
-			s.notices = slices.DeleteFunc(s.notices, func(p core.PendingNotice) bool { return p.MessageID == e.MessageID })
-		}
-	}
+	s.replay.queued = nil
 }
 
 // Compactions returns the compaction history.
@@ -381,12 +289,12 @@ func Fork(parent *Record, options ...Option) *Record {
 	child.parentSeq = parentSeq
 	child.messages = forkedSpills(doc.Messages, doc.ID, doc.RecordEpoch)
 	parent.mu.RLock()
-	midRun := parent.running != ""
+	midRun := parent.totals.running != ""
 	parent.mu.RUnlock()
 	if midRun {
 		child.messages = forkedRepairs(child.messages)
 	}
-	child.usage = doc.Usage
+	child.totals.usage = doc.Usage
 	child.compactions = doc.Compactions
 	child.inheritSegments(doc.ID, doc.RecordEpoch, doc.Segments, parent.maxSegmentNumber(), parent.positionTimes())
 	if len(child.metadata) == 0 {

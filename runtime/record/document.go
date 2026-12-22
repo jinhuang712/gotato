@@ -74,13 +74,13 @@ func (s *Record) Snapshot() Document {
 		CreatedAt:     s.createdAt,
 		UpdatedAt:     s.updatedAt,
 		Messages:      cloneMessages(s.messages),
-		Runs:          slices.Clone(s.runs),
-		Events:        slices.Clone(s.retainedEvents()),
-		Usage:         s.usage,
+		Runs:          slices.Clone(s.totals.runs),
+		Events:        slices.Clone(s.window.retained()),
+		Usage:         s.totals.usage,
 		Compactions:   slices.Clone(s.compactions),
 		Metadata:      maps.Clone(s.metadata),
 		Segments:      s.segmentsLocked(),
-		Seq:           s.head,
+		Seq:           s.log.head,
 	}
 }
 
@@ -104,27 +104,24 @@ func FromDocument(doc Document) (*Record, error) {
 		parentID:    doc.ParentID,
 		createdAt:   doc.CreatedAt,
 		updatedAt:   doc.UpdatedAt,
+		now:         time.Now,
 		messages:    cloneMessages(doc.Messages),
-		runs:        slices.Clone(doc.Runs),
-		usage:       doc.Usage,
 		compactions: slices.Clone(doc.Compactions),
 		metadata:    maps.Clone(doc.Metadata),
-		eventLimit:  defaultEventLimit,
-		closed:      map[int]core.Segment{},
-		positions:   map[models.MessageID]core.MessagePosition{},
-		now:         time.Now,
-		retainRead:  true,
+		segments:    newSegmentBook(),
+		totals:      runTotals{runs: slices.Clone(doc.Runs), usage: doc.Usage},
+		window:      eventWindow{limit: defaultEventLimit},
+		replay:      replayState{retainRead: true},
 	}
-	for _, run := range s.runs {
+	for _, run := range s.totals.runs {
 		s.noteEnd(run)
 	}
 	for _, segment := range doc.Segments {
-		s.closed[segment.Number] = segment.Clone()
-		s.used = append(s.used, segment.Number)
-		s.maxSegment = max(s.maxSegment, segment.Number)
+		s.segments.add(segment.Clone())
+		s.segments.used = append(s.segments.used, segment.Number)
 	}
 	for _, event := range doc.Events {
-		s.retain(event)
+		s.window.retain(event)
 	}
 	if s.metadata == nil {
 		s.metadata = map[string]string{}

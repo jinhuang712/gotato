@@ -45,17 +45,17 @@ func (s *Record) rewind(entries []Entry, before, after models.MessageID, drop []
 			s.emit(core.MessageDropped{Header: s.header(), MessageID: notice.MessageID, Source: core.MessageSourceNotice, Why: whyRewound})
 		}
 	}
-	s.messages, s.used, s.positions = then.messages, then.used, then.positions
-	s.notices, s.lastRunEnd = notices, then.lastRunEnd
-	s.ended, s.endedReply = then.ended, then.endedReply
-	tail := cloneMessages(s.messages[min(s.prefixLen(), len(s.messages)):])
+	s.messages, s.segments.used, s.segments.positions = then.messages, then.segments.used, then.segments.positions
+	s.notices, s.totals.lastRunEnd = notices, then.totals.lastRunEnd
+	s.totals.ended, s.totals.endedReply = then.totals.ended, then.totals.endedReply
+	tail := cloneMessages(s.messages[min(s.segments.prefixLen(), len(s.messages)):])
 	s.touch()
 	rewound := core.SessionRewound{
-		Header: s.header(), Instance: s.claim.Instance, Epoch: s.claim.Epoch, Before: before, After: after, Kept: kept,
-		Messages: tail, Segments: slices.Clone(s.used), Tail: tailPositions(tail, s.positions),
-		Notices: slices.Clone(s.notices), LastRunEnd: s.lastRunEnd,
+		Header: s.header(), Instance: s.log.claim.Instance, Epoch: s.log.claim.Epoch, Before: before, After: after, Kept: kept,
+		Messages: tail, Segments: slices.Clone(s.segments.used), Tail: tailPositions(tail, s.segments.positions),
+		Notices: slices.Clone(s.notices), LastRunEnd: s.totals.lastRunEnd,
 		Metadata: maps.Clone(s.metadata), History: slices.Clone(s.compactions),
-		Runs: s.baseRuns + len(s.runs), Usage: s.usage,
+		Runs: s.totals.count(), Usage: s.totals.usage,
 	}
 	s.emit(rewound)
 	return rewound, nil
@@ -74,8 +74,8 @@ func (s *Record) foldRewound(e core.SessionRewound) {
 	if e.Instance != "" {
 		// The writer that holds the Session writes its Checkpoint, so the
 		// Session is busy until a session_released after it says otherwise.
-		s.claim = Claim{Instance: e.Instance, Epoch: e.Epoch}
-		s.busy = true
+		s.log.claim = Claim{Instance: e.Instance, Epoch: e.Epoch}
+		s.log.busy = true
 	}
 }
 

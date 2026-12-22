@@ -20,16 +20,16 @@ func (s *Record) infoLocked() Info {
 		CreatedAt: s.createdAt,
 		UpdatedAt: s.updatedAt,
 		Messages:  len(s.messages),
-		Runs:      s.baseRuns + len(s.runs),
-		Usage:     s.usage,
+		Runs:      s.totals.count(),
+		Usage:     s.totals.usage,
 		Metadata:  maps.Clone(s.metadata),
 	}
 	// A clone holds the Runs of the Session it was copied from, which ended
 	// before it was made.
-	own := !s.ended.EndedAt.IsZero() && !s.ended.EndedAt.Before(s.createdAt)
-	if own && s.running == "" && s.ended.EndedAt.Equal(s.lastRunEnd) {
-		run := s.ended
-		info.LastRun, info.LastReply = &run, s.endedReply
+	own := !s.totals.ended.EndedAt.IsZero() && !s.totals.ended.EndedAt.Before(s.createdAt)
+	if own && s.totals.running == "" && s.totals.ended.EndedAt.Equal(s.totals.lastRunEnd) {
+		run := s.totals.ended
+		info.LastRun, info.LastReply = &run, s.totals.endedReply
 	}
 	return info
 }

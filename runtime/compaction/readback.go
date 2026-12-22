@@ -20,6 +20,9 @@ const (
 	DefaultPageBytes = 32 << 10
 	// minPageBytes is the least a page may hold.
 	minPageBytes = 256
+	// decimalBase is the base page numbers are written in, so 9, 99 and 999 are
+	// the most pages a number of one, two and three digits counts.
+	decimalBase = 10
 )
 
 // ReadBack is the default core.ReadBack: it offers the two tools that read
@@ -114,7 +117,7 @@ func (r ReadBack) paginate(f frame, split func(most int) []string) (frame, [][]s
 	limit := r.PageBytes()
 	f = f.within(limit)
 	// The numbers in a frame take room too, and more of them the more pages there are.
-	for most := 9; ; most = most*10 + 9 {
+	for most := decimalBase - 1; ; most = most*decimalBase + decimalBase - 1 {
 		room := f.room(limit, most)
 		if pages := text.Paginate(split(room-len("\n")), room); len(pages) <= most {
 			return f, pages

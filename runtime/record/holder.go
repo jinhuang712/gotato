@@ -21,7 +21,7 @@ type Claim struct {
 func (s *Record) Claim() Claim {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.claim
+	return s.log.claim
 }
 
 // claimFor makes instance the Record's writer, as a fact. A new Claim takes
@@ -29,13 +29,13 @@ func (s *Record) Claim() Claim {
 func (s *Record) claimFor(instance string, why core.ClaimWhy) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	from := s.claim.Instance
-	if from != instance || s.claim.Epoch == 0 {
-		s.claim = Claim{Instance: instance, Epoch: s.claim.Epoch + 1}
+	from := s.log.claim.Instance
+	if from != instance || s.log.claim.Epoch == 0 {
+		s.log.claim = Claim{Instance: instance, Epoch: s.log.claim.Epoch + 1}
 	}
-	s.instance = instance
+	s.log.instance = instance
 	s.touch()
-	s.emit(core.SessionClaimed{Header: s.header(), Instance: instance, Epoch: s.claim.Epoch, Why: why, From: from})
+	s.emit(core.SessionClaimed{Header: s.header(), Instance: instance, Epoch: s.log.claim.Epoch, Why: why, From: from})
 }
 
 // Holder reports who holds the Record: the Claim it was last written under,
@@ -45,7 +45,7 @@ func (s *Record) claimFor(instance string, why core.ClaimWhy) {
 func (s *Record) Holder() (claim Claim, busy bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.claim, s.busy || s.running != ""
+	return s.log.claim, s.log.busy || s.totals.running != ""
 }
 
 // RecordEpoch returns the Record's identity as a log: chosen when the Record

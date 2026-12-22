@@ -13,54 +13,69 @@ import (
 // store keeps every Event.
 const defaultEventLimit = 1000
 
+// eventWindow is the window of stored Events a Record keeps in memory, in a
+// ring once it is full. The Record's lock guards it.
+type eventWindow struct {
+	events []core.Event
+	// head is the position of the oldest Event in events.
+	head int
+	// limit is the most Events the window keeps; a negative one keeps none.
+	limit int
+}
+
+// retain keeps one Event in the bounded window.
+func (w *eventWindow) retain(event core.Event) {
+	if w.limit < 0 {
+		return
+	}
+	if len(w.events) < w.limit {
+		w.events = append(w.events, event)
+		return
+	}
+	if len(w.events) > w.limit {
+		// A loaded document held more Events than the limit; normalize.
+		w.events = slices.Clone(w.events[len(w.events)-w.limit:])
+		w.head = 0
+	}
+	w.events[w.head] = event
+	w.head = (w.head + 1) % w.limit
+}
+
+// retained returns the retained Events in insertion order. When the ring
+// buffer has wrapped it returns a fresh slice; otherwise it aliases w.events
+// and must only be read under the lock.
+func (w *eventWindow) retained() []core.Event {
+	if w.head == 0 || w.head >= len(w.events) {
+		return w.events
+	}
+	out := make([]core.Event, 0, len(w.events))
+	out = append(out, w.events[w.head:]...)
+	out = append(out, w.events[:w.head]...)
+	return out
+}
+
+// clear forgets the Events of the window.
+func (w *eventWindow) clear() {
+	w.events, w.head = nil, 0
+}
+
 // Events returns the stored Events the Record keeps in memory, in order: the
 // last defaultEventLimit of them. Events are values; do not modify what they
 // point to.
 func (s *Record) Events() []core.Event {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return slices.Clone(s.retainedEvents())
-}
-
-// retain keeps one Event in the bounded window. The caller holds the lock.
-func (s *Record) retain(event core.Event) {
-	if s.eventLimit < 0 {
-		return
-	}
-	if len(s.events) < s.eventLimit {
-		s.events = append(s.events, event)
-		return
-	}
-	if len(s.events) > s.eventLimit {
-		// A loaded document held more Events than the limit; normalize.
-		s.events = slices.Clone(s.events[len(s.events)-s.eventLimit:])
-		s.eventHead = 0
-	}
-	s.events[s.eventHead] = event
-	s.eventHead = (s.eventHead + 1) % s.eventLimit
-}
-
-// retainedEvents returns the retained Events in insertion order. When the ring
-// buffer has wrapped it returns a fresh slice; otherwise it aliases s.events
-// and must only be read under the lock.
-func (s *Record) retainedEvents() []core.Event {
-	if s.eventHead == 0 || s.eventHead >= len(s.events) {
-		return s.events
-	}
-	out := make([]core.Event, 0, len(s.events))
-	out = append(out, s.events[s.eventHead:]...)
-	out = append(out, s.events[:s.eventHead]...)
-	return out
+	return slices.Clone(s.window.retained())
 }
 
 // number gives event the next number, keeps it in the window, and queues it
 // as an Entry once the Record is stored. The caller holds the lock.
 func (s *Record) number(event core.Event) core.Event {
-	s.last++
-	event = withNumber(event, s.last)
-	s.retain(withoutBody(event))
-	if s.logging {
-		s.pending = append(s.pending, event)
+	s.log.last++
+	event = withNumber(event, s.log.last)
+	s.window.retain(withoutBody(event))
+	if s.log.on {
+		s.log.pending = append(s.log.pending, event)
 	}
 	s.touch()
 	return event
@@ -69,7 +84,7 @@ func (s *Record) number(event core.Event) core.Event {
 // emit queues an Event of the Record's own, such as a metadata change, for the
 // next write, once the Record is stored. The caller holds the lock.
 func (s *Record) emit(event core.Event) {
-	if !s.logging {
+	if !s.log.on {
 		return
 	}
 	s.number(event)
@@ -83,22 +98,6 @@ func (s *Record) Emit(event core.Event) {
 	s.emit(withSession(event, models.SessionID(s.id)))
 }
 
-// foldLive applies a live Event to Runs, usage, notices or metadata. The Transcript has already put Messages in the Record.
-// The caller holds the lock.
-func (s *Record) foldLive(event core.Event) {
-	switch e := event.(type) {
-	case core.RunStarted:
-		s.runs = append(s.runs, runStarted(e))
-		s.running = e.RunID
-	case core.RunEnded:
-		s.endRun(runEnded(e))
-	case core.NoticeQueued, core.NoticeCommitted, core.MessageDropped:
-		s.foldNotice(e)
-	case core.MetadataChanged:
-		s.applyMetadataLocked(e.Key, e.Value)
-	}
-}
-
 // EventsAfter implements core.EventSource from the Events the Record keeps
 // in memory. It fails with core.ErrEventsLost when the window no longer
 // reaches back to after, as a Record that is not stored cannot read them again;
@@ -106,8 +105,8 @@ func (s *Record) foldLive(event core.Event) {
 func (s *Record) EventsAfter(_ context.Context, after uint64, _ int) ([]core.Event, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	window := s.retainedEvents()
-	if (len(window) == 0 && s.last > after) || (len(window) > 0 && window[0].Head().Number > after+1) {
+	window := s.window.retained()
+	if (len(window) == 0 && s.log.last > after) || (len(window) > 0 && window[0].Head().Number > after+1) {
 		return nil, core.ErrEventsLost
 	}
 	var out []core.Event
@@ -135,7 +134,7 @@ func (s *Record) Write(_ context.Context, events []core.Event) ([]core.Event, er
 		out = append(out, written)
 		s.keepSpilled(written)
 		s.foldLive(written)
-		s.indexMessage(written, written.Head().Time)
+		s.segments.indexMessage(written, written.Head().Time)
 	}
 	return out, nil
 }

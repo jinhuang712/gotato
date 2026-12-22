@@ -21,13 +21,13 @@ import (
 // is busy until release.
 func (s *Record) startWriting(instance string) {
 	s.mu.Lock()
-	s.instance = instance
-	cloned := len(s.copied) > 0
+	s.log.instance = instance
+	cloned := len(s.log.copied) > 0
 	if cloned {
 		// The copied Claims are part of its log, so its own takes the next Epoch.
-		s.claim = Claim{Epoch: s.claim.Epoch}
+		s.log.claim = Claim{Epoch: s.log.claim.Epoch}
 	} else {
-		s.claim = Claim{}
+		s.log.claim = Claim{}
 	}
 	s.mu.Unlock()
 	if !cloned {
@@ -36,7 +36,7 @@ func (s *Record) startWriting(instance string) {
 	s.claimFor(instance, core.ClaimWhyNewSession)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.busy = true
+	s.log.busy = true
 }
 
 // attach makes the Record instance's, with its log on, and returns who held
@@ -45,9 +45,9 @@ func (s *Record) startWriting(instance string) {
 func (s *Record) attach(instance string) (holder Claim, busy bool, running models.RunID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.instance = instance
-	s.logging = true
-	return s.claim, s.busy || s.running != "", s.running
+	s.log.instance = instance
+	s.log.on = true
+	return s.log.claim, s.log.busy || s.totals.running != "", s.totals.running
 }
 
 // takeOver claims the Record for instance, and settles what the last writer
@@ -61,16 +61,16 @@ func (s *Record) attach(instance string) (holder Claim, busy bool, running model
 // two writes lands, and the other sees a conflict before it calls the model.
 func (s *Record) takeOver(instance string, why core.ClaimWhy, running models.RunID) {
 	s.mu.Lock()
-	s.busy = true
+	s.log.busy = true
 	s.mu.Unlock()
 	s.claimFor(instance, why)
 	// A reply that was streaming when the last writer stopped is kept as the
 	// Cut-off reply it had reached, as a fact, so every later load has it.
 	s.mu.Lock()
-	for _, message := range s.cutOff {
+	for _, message := range s.replay.cutOff {
 		s.tellCutOff(message)
 	}
-	s.cutOff = nil
+	s.replay.cutOff = nil
 	s.mu.Unlock()
 	if running != "" {
 		// A message the dead writer accepted as queued, and did not commit,
@@ -87,7 +87,7 @@ func (s *Record) takeOver(instance string, why core.ClaimWhy, running models.Run
 // sent a Cut-off reply only with that notice (core.ForModel). The caller holds
 // the lock.
 func (s *Record) tellCutOff(cut models.Message) {
-	if !s.logging {
+	if !s.log.on {
 		return
 	}
 	const cause = "interrupted"
@@ -108,8 +108,8 @@ func (s *Record) tellCutOff(cut models.Message) {
 // that released the Record and kept it in memory (a warm copy) does it.
 func (s *Record) reclaim() {
 	s.mu.Lock()
-	s.busy = true
-	instance := s.instance
+	s.log.busy = true
+	instance := s.log.instance
 	s.mu.Unlock()
 	s.claimFor(instance, core.ClaimWhyIdle)
 }
@@ -120,9 +120,9 @@ func (s *Record) reclaim() {
 func (s *Record) release() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.busy {
-		s.busy = false
-		s.emit(core.SessionReleased{Header: s.header(), Instance: s.claim.Instance, Epoch: s.claim.Epoch})
+	if s.log.busy {
+		s.log.busy = false
+		s.emit(core.SessionReleased{Header: s.header(), Instance: s.log.claim.Instance, Epoch: s.log.claim.Epoch})
 	}
 }
 
@@ -136,7 +136,7 @@ func view(entries []Entry) (*Record, error) {
 		return nil, err
 	}
 	r.mu.Lock()
-	r.logging = false
+	r.log.on = false
 	r.mu.Unlock()
 	return r, nil
 }
@@ -154,8 +154,8 @@ func fromLoaded(loaded Loaded) (*Record, error) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.head = loaded.Seq
-	r.last = loaded.Seq
+	r.log.head = loaded.Seq
+	r.log.last = loaded.Seq
 	// A load that starts at a compaction_ended Checkpoint has not read
 	// session_created: what it held comes from the Header.
 	if r.createdAt.IsZero() {
@@ -167,10 +167,10 @@ func fromLoaded(loaded Loaded) (*Record, error) {
 	if r.epoch == "" {
 		r.epoch = loaded.Header.Epoch
 	}
-	if last := loaded.Header.Info.LastRun; last != nil && last.EndedAt.Equal(r.lastRunEnd) {
-		r.ended, r.endedReply = *last, loaded.Header.Info.LastReply
+	if last := loaded.Header.Info.LastRun; last != nil && last.EndedAt.Equal(r.totals.lastRunEnd) {
+		r.totals.ended, r.totals.endedReply = *last, loaded.Header.Info.LastReply
 	}
-	r.logging = false
-	r.retainRead = true
+	r.log.on = false
+	r.replay.retainRead = true
 	return r, nil
 }

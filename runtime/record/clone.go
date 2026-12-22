@@ -100,7 +100,7 @@ func clone(entries []Entry, id string, drop []string) (*Record, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.running != "" {
+	if s.totals.running != "" {
 		// [DATA-LOSS] the Run may be going on elsewhere, so the copy can say neither that it ended nor what its tool calls did.
 		return nil, models.ErrorOf(models.CodeBusy, "record: a Run of the Session has not ended")
 	}
@@ -148,16 +148,16 @@ func prepareClone(entries []Entry, id string) (*Record, []Entry, error) {
 }
 
 func (s *Record) finishCloneLocked(copied []Entry, drop []string) {
-	s.copied, s.head = copied, 0
+	s.log.copied, s.log.head = copied, 0
 	s.dropQueued("forked")
-	if s.running != "" {
+	if s.totals.running != "" {
 		// [DATA-LOSS] a streaming reply cut by a mid-Run fork is stored as a Cut-off reply with its notice so later loads and models read it consistently.
-		for _, message := range s.cutOff {
+		for _, message := range s.replay.cutOff {
 			s.tellCutOff(message)
 		}
-		s.cutOff = nil
-		s.commitForkedRepairsLocked(s.running)
-		s.interruptRunLocked(s.running)
+		s.replay.cutOff = nil
+		s.commitForkedRepairsLocked(s.totals.running)
+		s.interruptRunLocked(s.totals.running)
 	}
 	s.notices = slices.DeleteFunc(s.notices, func(n core.PendingNotice) bool {
 		dropped := slices.Contains(drop, n.Kind)
@@ -208,14 +208,14 @@ func forkedRepairMessage(m models.Message, runID models.RunID) models.Message {
 // were published. Both are empty once the clone is written, and for any other
 // Record. The caller holds the lock.
 func (s *Record) copiedLog() ([]Entry, []core.Event, error) {
-	if len(s.copied) == 0 {
+	if len(s.log.copied) == 0 {
 		return nil, nil, nil
 	}
-	created, err := s.copied[0].Event(models.SessionID(s.id))
+	created, err := s.log.copied[0].Event(models.SessionID(s.id))
 	if err != nil {
 		return nil, nil, err
 	}
-	return s.copied, []core.Event{created}, nil
+	return s.log.copied, []core.Event{created}, nil
 }
 
 // dataIn returns the JSON of a stored Event with id as its Session, and every
