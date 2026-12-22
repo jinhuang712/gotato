@@ -27,7 +27,7 @@ func sessionFor(ctx context.Context, c *client.Client, workspace string, o optio
 		return created.ID, 0, err
 	}
 	if o.fork {
-		req := contract.Fork{Before: o.before, At: o.at, Title: o.title, NoSubagents: o.noSubagents}
+		req := contract.Fork{Before: o.before, At: o.at, Title: o.title, NoSubagents: o.noSubagents, DetachWorkspace: o.unbound}
 		if o.session != "" && o.dirSet {
 			req.Workspace = o.dir
 		}

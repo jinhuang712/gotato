@@ -19,8 +19,18 @@ import (
 const maxServiceInputBytes = 1 << 20
 
 func serviceConfig(ctx context.Context, c *client.Client, args []string, in io.Reader, out io.Writer) error {
+	if len(args) == 0 {
+		return fmt.Errorf("%w: expected a models, providers, mcp, or experimental command", ErrUsage)
+	}
+	if args[0] == "experimental" {
+		result, err := configureExperimental(ctx, c, args[1:])
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(out).Encode(result)
+	}
 	if len(args) < 2 {
-		return fmt.Errorf("%w: expected a models, providers, or mcp command", ErrUsage)
+		return fmt.Errorf("%w: expected a models, providers, mcp, or experimental command", ErrUsage)
 	}
 	var result any
 	var err error
@@ -35,7 +45,7 @@ func serviceConfig(ctx context.Context, c *client.Client, args []string, in io.R
 	case "mcp":
 		result, err = configureMCP(ctx, c, args[1:], in)
 	default:
-		return fmt.Errorf("%w: expected a models, providers, or mcp command", ErrUsage)
+		return fmt.Errorf("%w: expected a models, providers, mcp, or experimental command", ErrUsage)
 	}
 	if err != nil {
 		return err

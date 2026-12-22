@@ -178,6 +178,8 @@ func management(ctx context.Context, c *client.Client, args []string, in io.Read
 		return sessionCommand(ctx, c, args[1:], in)
 	case "workspace":
 		return workspaceCommand(ctx, c, args[1:])
+	case "rules":
+		return rulesCommand(ctx, c, args[1:], in)
 	case "status":
 		if len(args) == 1 {
 			return c.Status(ctx)

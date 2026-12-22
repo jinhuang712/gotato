@@ -23,9 +23,10 @@ type options struct {
 	format, output                     string
 	json, cont, temporary              bool
 	fork, dryRun, desktop, literal     bool
-	noSubagents                        bool
+	noSubagents, unbound               bool
 	dirSet, atSet, beforeSet, titleSet bool
 	session, title, dir, before        string
+	workspace                          string
 	at                                 uint64
 	timeout                            time.Duration
 	files, words, prompts              []string
@@ -52,6 +53,7 @@ func (o *options) flags() *flag.FlagSet {
 	f.StringVar(&o.before, "before", "", "Fork before user message MSG (needs --fork)")
 	f.StringVar(&o.title, "title", "", "Name the new session or fork")
 	f.BoolVar(&o.temporary, "temporary", false, "Keep the session in this process only")
+	f.BoolVar(&o.unbound, "unbound", false, "Start a new or forked session with no bound folder or Workspace")
 	f.BoolVar(&o.noSubagents, "no-subagents", false, "Disable subagent tools (spawn and send) for a new or forked session")
 	f.DurationVar(&o.timeout, "timeout", 0, "Stop this invocation after a duration such as 30s or 5m")
 	f.StringVar(&o.format, "format", "text", "Output text, json (one result) or jsonl (event stream)")
@@ -140,6 +142,22 @@ func parseOptions(args []string) (options, error) {
 }
 
 func (o options) check() error {
+	if err := o.checkTarget(); err != nil {
+		return err
+	}
+	if err := o.checkScope(); err != nil {
+		return err
+	}
+	if err := o.checkCutPoint(); err != nil {
+		return err
+	}
+	if err := o.checkTitle(); err != nil {
+		return err
+	}
+	return o.checkIO()
+}
+
+func (o options) checkTarget() error {
 	switch {
 	case o.desktop && o.temporary:
 		return fmt.Errorf("%w: --desktop requires a persistent session", ErrUsage)
@@ -149,18 +167,22 @@ func (o options) check() error {
 		return fmt.Errorf("%w: --temporary keeps no conversation to resume", ErrUsage)
 	case o.fork && !o.cont && o.session == "":
 		return fmt.Errorf("%w: --fork needs --continue or --resume", ErrUsage)
+	}
+	return nil
+}
+
+func (o options) checkScope() error {
+	switch {
 	case o.session != "" && o.dirSet && !o.fork:
 		return fmt.Errorf("%w: a named session already has a workspace, omit --cd or add --fork", ErrUsage)
+	case o.unbound && o.dirSet:
+		return fmt.Errorf("%w: choose --unbound or --cd, not both", ErrUsage)
+	case o.unbound && !o.fork && (o.cont || o.session != ""):
+		return fmt.Errorf("%w: --unbound applies only to a new or forked session", ErrUsage)
 	case o.noSubagents && !o.fork && (o.cont || o.session != ""):
 		return fmt.Errorf("%w: --no-subagents applies only to a new or forked session", ErrUsage)
 	}
-	if err := o.checkCutPoint(); err != nil {
-		return err
-	}
-	if err := o.checkTitle(); err != nil {
-		return err
-	}
-	return o.checkIO()
+	return nil
 }
 
 func (o options) checkCutPoint() error {
@@ -277,6 +299,9 @@ func (o *options) resolvePaths() error {
 		return err
 	}
 	o.dir = dir
+	if !o.unbound {
+		o.workspace = dir
+	}
 	for _, path := range []*string{&o.output, &o.promptFile, &o.promptsFile} {
 		if *path != "" && *path != "-" && !filepath.IsAbs(*path) {
 			*path = filepath.Join(dir, *path)

@@ -69,7 +69,7 @@ func (cmd Command) run(ctx context.Context, args []string, stdin io.Reader, out,
 }
 
 func (o options) preview(out io.Writer) error {
-	workspace := o.dir
+	workspace := o.workspace
 	if o.session != "" && (!o.fork || !o.dirSet) {
 		workspace = ""
 	}
@@ -77,7 +77,7 @@ func (o options) preview(out io.Writer) error {
 		o.format = "jsonl"
 	}
 	return json.NewEncoder(out).Encode(map[string]any{
-		"dry_run": true, "directory": workspace, "model": o.model, "effort": o.effort,
+		"dry_run": true, "directory": workspace, "unbound": o.unbound, "model": o.model, "effort": o.effort,
 		"prompt_count": len(o.prompts), "attachments": o.attachments, "format": o.format,
 		"session_id": o.session, "continue": o.cont, "temporary": o.temporary, "fork": o.fork,
 		"no_subagents": o.noSubagents, "at": o.at, "before": o.before, "title": o.title,
@@ -93,8 +93,8 @@ func (cmd Command) converse(ctx context.Context, home string, o options, out, no
 		return err
 	}
 	defer func() { err = errors.Join(err, closeHarness()) }()
-	cmd.sayProblems(ctx, c, o.dir, notes)
-	session, after, err := sessionFor(ctx, c, o.dir, o)
+	cmd.sayProblems(ctx, c, o.workspace, notes)
+	session, after, err := sessionFor(ctx, c, o.workspace, o)
 	if err != nil {
 		return err
 	}

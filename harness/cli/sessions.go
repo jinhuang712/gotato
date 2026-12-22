@@ -32,6 +32,8 @@ func sessionCommand(ctx context.Context, c *client.Client, args []string, in io.
 		return sessionMessage(ctx, c, id, rest, in)
 	case "fork":
 		return sessionFork(ctx, c, id, rest)
+	case "workspace":
+		return sessionWorkspace(ctx, c, id, rest)
 	default:
 		return sessionAction(ctx, c, action, id, rest)
 	}

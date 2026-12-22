@@ -24,7 +24,7 @@ func TestHelpWidthsAndForms(t *testing.T) {
 			if strings.Contains(root, "gotato run ") || !strings.Contains(root, "--resume") || strings.Contains(root, "--desktop") != bundled || limit == 80 && strings.Count(root, "\n") > 23 {
 				t.Fatalf("root help:\n%s", root)
 			}
-			for _, topic := range append([]operation{{}, {Path: "session"}, {Path: "config"}, {Path: "config models"}, {Path: "config providers"}, {Path: "config mcp"}, {Path: "task"}, {Path: "workspace"}}, cmd.operations()...) {
+			for _, topic := range append([]operation{{}, {Path: "session"}, {Path: "rules"}, {Path: "rules proposals"}, {Path: "config"}, {Path: "config models"}, {Path: "config providers"}, {Path: "config mcp"}, {Path: "task"}, {Path: "workspace"}}, cmd.operations()...) {
 				args := strings.Fields(topic.Path)
 				text := exec(append(args, "--help")...)
 				if other := exec(append([]string{"help"}, args...)...); other != text {

@@ -65,7 +65,10 @@ func managementPath(word string) bool {
 
 func isGroup(args []string) bool {
 	if len(args) == 1 {
-		return slices.Contains([]string{"session", "config", "workspace", "task"}, args[0])
+		return slices.Contains([]string{"session", "config", "workspace", "task", "rules"}, args[0])
+	}
+	if len(args) == 2 && args[0] == "rules" && args[1] == "proposals" {
+		return true
 	}
 	return len(args) == 2 && args[0] == "config" && slices.Contains([]string{"models", "mcp", "providers"}, args[1])
 }
@@ -145,7 +148,7 @@ func (m *manual) prompt(cmd Command) {
 	m.Arguments = []argument{{Name: "PROMPT", Type: "text", Count: "*"}}
 	m.Notes = "Put flags before text. Use -- for literal commands or options. With no prompt, read stdin. Resume idle sessions by ID. Steer active sessions with session message."
 	m.Options = cmd.describeFlags(new(options).flags())
-	exclusive := [][]string{{"--resume", "--continue"}, {"--before", "--at"}, {"--temporary", "--resume"}, {"--temporary", "--continue"}, {"PROMPT", "--prompt-file", "--prompts"}, {"--json", "--format=json"}}
+	exclusive := [][]string{{"--resume", "--continue"}, {"--before", "--at"}, {"--unbound", "--cd"}, {"--temporary", "--resume"}, {"--temporary", "--continue"}, {"PROMPT", "--prompt-file", "--prompts"}, {"--json", "--format=json"}}
 	m.Examples = []string{"gotato --format json 'Review this folder'", `gotato --resume "$id" "Continue"`, "gotato session list --dir ."}
 	if cmd.OpenDesktop != nil {
 		exclusive = append(exclusive, []string{"--desktop", "--temporary"})
@@ -154,7 +157,7 @@ func (m *manual) prompt(cmd Command) {
 	m.Rules = map[string]any{
 		"exclusive":           exclusive,
 		"requires_any":        map[string][]string{"--fork": {"--continue", "--resume"}, "--at": {"--fork"}, "--before": {"--fork"}},
-		"new_or_fork_only":    []string{"--title", "--no-subagents"},
+		"new_or_fork_only":    []string{"--title", "--unbound", "--no-subagents"},
 		"resume_cd_needs":     "--fork",
 		"flags_before_prompt": true,
 	}
@@ -193,7 +196,7 @@ func describeFlag(f *flag.FlagSet, v *flag.Flag) switchHelp {
 		item.Choices = outputFormats
 	case "kind":
 		item.Choices = messageKinds
-	case "file":
+	case "file", "path":
 		item.Repeatable = true
 	case "at":
 		minimum := 1
@@ -235,7 +238,15 @@ func (m *manual) leaf(cmd Command, op operation) {
 	m.Examples = []string{strings.TrimSpace("gotato " + op.Path + " " + op.example)}
 	m.Arguments = op.arguments()
 	if action, ok := strings.CutPrefix(op.Path, "session "); ok {
-		m.Options = cmd.describeFlags(new(sessionOperands).flags(action))
+		if action == "workspace" {
+			m.Options = cmd.describeFlags(new(scopeFlags).flagSet())
+		} else {
+			m.Options = cmd.describeFlags(new(sessionOperands).flags(action))
+		}
+	} else if action, ok := strings.CutPrefix(op.Path, "rules proposals "); ok {
+		m.Options = cmd.describeFlags(new(proposalFlags).flagSet(action))
+	} else if action, ok := strings.CutPrefix(op.Path, "rules "); ok {
+		m.Options = cmd.describeFlags(new(ruleFlags).setFlags(action))
 	}
 	output := op.output()
 	prefs := strings.TrimPrefix(op.Path, "config ")
@@ -288,6 +299,12 @@ func (m *manual) describeIO(path string) {
 		m.IO["next_argv"] = []string{"session", "fork", "ID", "--at", "SEQ"}
 	case "session fork":
 		m.Rules = map[string]any{"exclusive": [][]string{{"--at", "--before"}}}
+	case "session workspace":
+		m.Rules = map[string]any{"exclusive": [][]string{{"--cd", "--detach"}}}
+	case "rules set":
+		m.IO["stdin"] = "Markdown rule body if --body is omitted or -"
+	case "config experimental":
+		m.IO["effect"] = map[string]string{"get": "read", "set": "edit"}
 	case "session events":
 		m.IO["follow"] = false
 		m.IO["cursor"] = "events[-1].number"

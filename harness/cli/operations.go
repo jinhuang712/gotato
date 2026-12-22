@@ -34,6 +34,16 @@ var commonCommands = []operation{
 	{"config mcp off", "config mcp off SERVER", "Disable a server and keep its settings.", "edit", "name state", "notes", "A run in progress keeps its tools."},
 	{"config mcp check", "config mcp check SERVER", "Test a server connection.", "connect", "name state", "notes", "May start a server or contact its URL. A failed connection exits 1."},
 	{"config mcp tool", "config mcp tool on|off SERVER TOOL", "Enable or disable one server tool.", "edit", "name state", "off notes search", "Get exact names from config mcp list. Existing runs keep their tools."},
+	{"config experimental", "config experimental [get | set FLAG VALUE]", "Read or toggle experimental Daemon features.", "conditional", "flags problems?", "set remember true", "Omit arguments or pass get to read. Pass set remember true|false to toggle /remember and the remember tool."},
+	{"rules list", "rules list [--dir DIR]", "List Gotato atomic rules across global and optional workspace layers.", "read", "rules workspace? problems?", "--dir .", "Global rules always appear; pass --dir to include a folder or named Workspace."},
+	{"rules show", "rules show SLUG [--scope global|workspace] [--dir DIR]", "Inspect one Gotato atomic rule and its revision.", "read", "key slug layer required priority enabled body revision", "no-emoji", "Defaults to workspace scope when --dir is given, otherwise global."},
+	{"rules set", "rules set SLUG [--scope global|workspace] [--dir DIR] [--body TEXT]", "Create or update one Gotato atomic rule.", "edit", "key slug layer required priority enabled revision", "no-emoji --body 'Do not use emoji.'", "Reads Markdown body from stdin when --body is omitted or -."},
+	{"rules enable", "rules enable SLUG [--scope global|workspace] [--dir DIR]", "Enable an existing Gotato atomic rule.", "edit", "key slug enabled revision", "no-emoji", "Takes effect on the next Run of any matching session."},
+	{"rules disable", "rules disable SLUG [--scope global|workspace] [--dir DIR]", "Disable an existing Gotato atomic rule without deleting it.", "edit", "key slug enabled revision", "no-emoji", "Takes effect on the next Run of any matching session."},
+	{"rules delete", "rules delete SLUG [--scope global|workspace] [--dir DIR] [--revision REV]", "Delete a Gotato atomic rule file.", "remove", "ok", "no-emoji", "Pass --revision for optimistic concurrency checking."},
+	{"rules proposals list", "rules proposals list [--status pending|approved|dismissed|all]", "List queued rule proposals from the remember tool.", "read", "proposals problems?", "--status pending", "Defaults to pending proposals awaiting approval."},
+	{"rules proposals approve", "rules proposals approve ID [--body TEXT] [--priority LEVEL]", "Approve a pending rule proposal and write the rule file.", "edit", "proposal rule", "\"$id\"", "Optional flags override fields before writing. Returns conflict if the file changed on disk."},
+	{"rules proposals dismiss", "rules proposals dismiss ID", "Dismiss a pending rule proposal without changing rule files.", "edit", "id status", "\"$id\"", "Get proposal IDs from rules proposals list."},
 }
 
 var sessionCommands = []operation{
@@ -47,6 +57,7 @@ var sessionCommands = []operation{
 	{"session stop", "session stop ID", "Request a stop for the current run.", "stop", "id", "\"$id\"", "Tools may already have changed files. Check session show before continuing."},
 	{"session fork", "session fork ID [--at SEQ|--before MSG] [--cd DIR] [--title TEXT]", "Copy history into a separate session.", "create", "id workspace title", "\"$id\" --at 10", "Use session history ID to find SEQ or MSG. --at cuts mid-Run too. Pass --cd DIR to set the forked session's workspace."},
 	{"session rename", "session rename ID TITLE", "Change the title of a session.", "edit", "id", "\"$id\" 'API review'", "The session ID stays the same."},
+	{"session workspace", "session workspace ID [--cd DIR | --detach]", "Assign, switch, or detach a session's workspace between runs.", "edit", "id workspace", "\"$id\" --cd .", "Refused while a run is active. Next run delivers scope deltas without breaking cache prefixes."},
 }
 
 var preferenceCommands = []operation{
@@ -75,8 +86,14 @@ func (op operation) arguments() []argument {
 		return []argument{required("ID"), required("MESSAGE_ID")}
 	case "session rename":
 		return []argument{required("ID"), required("TITLE")}
-	case "session show", "session history", "session events", "session context", "session fork", "session stop", "session open", "task stop":
+	case "session show", "session history", "session events", "session context", "session fork", "session stop", "session open", "session workspace", "task stop":
 		return []argument{required("ID")}
+	case "rules show", "rules set", "rules enable", "rules disable", "rules delete":
+		return []argument{required("SLUG")}
+	case "rules proposals approve", "rules proposals dismiss":
+		return []argument{required("ID")}
+	case "config experimental":
+		return []argument{optional("ACTION"), optional("FLAG"), optional("VALUE")}
 	case "config get":
 		return []argument{required("KEY")}
 	case "config reset":
