@@ -31,6 +31,10 @@ type branches struct {
 	sent   map[*Item][]*Item
 }
 
+func newBranches() branches {
+	return branches{made: map[*Item]uint64{}, parent: map[*Item]*Item{}, sent: map[*Item][]*Item{}}
+}
+
 // report is one report of the Agent, at the Event number: what it said, and
 // all the Agent had reported by then.
 type report struct {
@@ -107,7 +111,7 @@ func lastStart(items []*Item) int {
 func (s *State) sessionRewound(e core.SessionRewound) bool {
 	s.past.rewinds = append(s.past.rewinds, rewind{kept: e.Kept, number: e.Number})
 	s.items, s.semantic, s.plans = s.stoodAt(now)
-	s.wentBack()
+	s.rules.wentBack(&s.past, s.items)
 	return true
 }
 

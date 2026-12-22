@@ -33,7 +33,7 @@ type FileEdit struct {
 // FileEdits returns the changes recorded for a Ledger path in call order,
 // including those left behind by a rewind. It never reads the working file.
 func (s *State) FileEdits(path string) []FileEdit {
-	if _, ok := s.changed[path]; !ok {
+	if _, ok := s.files.changed[path]; !ok {
 		return nil
 	}
 	var h fileHistory

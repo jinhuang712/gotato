@@ -1,9 +1,7 @@
 package timeline
 
 import (
-	"html"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -70,81 +68,100 @@ type given struct {
 	place *Place
 }
 
+// ruleWatch follows what the model is given beside the conversation, and what
+// of it changed since the reply before.
+type ruleWatch struct {
+	// given is what the model was last given.
+	given given
+	// asked is the person's last message. shown says the model made an Item
+	// since, and repliedBefore that it made one before that message.
+	asked                *Item
+	shown, repliedBefore bool
+}
+
 // byModel notes that the model made item, and what it was given for it.
-func (s *State) byModel(item *Item) {
-	item.Rules = s.given.rules
-	s.shown = true
+func (w *ruleWatch) byModel(item *Item) {
+	item.Rules = w.given.rules
+	w.shown = true
 }
 
 // ruleNotice folds in a notice that gives the model its rules or says where
 // it works. It reports whether kind is of one.
 func (s *State) ruleNotice(kind, text string) bool {
-	next := given{number: s.head, rules: slices.Clone(s.given.rules), out: slices.Clone(s.given.out), place: s.given.place}
+	if !s.rules.notice(kind, text, s.head) {
+		return false
+	}
+	s.past.given = append(s.past.given, s.rules.given)
+	return true
+}
+
+// notice folds in the notice of the Event number, as ruleNotice says.
+func (w *ruleWatch) notice(kind, text string, number uint64) bool {
+	next := given{number: number, rules: slices.Clone(w.given.rules), out: slices.Clone(w.given.out), place: w.given.place}
 	switch kind {
 	case contract.NoticeWorkspaceContext:
-		s.moveTo(&next, text)
+		w.moveTo(&next, text)
 		if !strings.HasPrefix(text, "<workspace_delta>") {
-			s.giveAll(&next, rulesIn(text))
+			w.giveAll(&next, rulesIn(text))
 		}
 	case contract.NoticeRulesActivated:
-		s.give(&next, rulesIn(text))
+		w.give(&next, rulesIn(text))
 	case contract.NoticeRulesChanged:
 		for _, key := range contract.RemovedRuleKeys(text) {
-			s.drop(&next, next.withKey(key))
+			w.drop(&next, next.withKey(key))
 		}
 		for _, path := range filesRemoved(text) {
-			s.drop(&next, next.withPath(path))
+			w.drop(&next, next.withPath(path))
 		}
-		s.give(&next, rulesIn(text))
+		w.give(&next, rulesIn(text))
 	default:
 		return false
 	}
-	s.given = next
-	s.past.given = append(s.past.given, next)
+	w.given = next
 	return true
 }
 
 // moveTo notes the place text names, on the person's last message when it is
 // another than before.
-func (s *State) moveTo(g *given, text string) {
+func (w *ruleWatch) moveTo(g *given, text string) {
 	place := placeIn(text)
 	if place == nil {
 		return
 	}
-	if g.place != nil && g.place.Folder != place.Folder && s.asked != nil {
-		s.asked.Moved = place
+	if g.place != nil && g.place.Folder != place.Folder && w.asked != nil {
+		w.asked.Moved = place
 	}
 	g.place = place
 }
 
 // giveAll gives rules, which are all that always hold now: another that did is
 // dropped.
-func (s *State) giveAll(g *given, rules []Rule) {
+func (w *ruleWatch) giveAll(g *given, rules []Rule) {
 	for i, old := range slices.Backward(g.rules) {
 		if len(old.Paths) == 0 && !slices.ContainsFunc(rules, old.same) {
-			s.drop(g, i)
+			w.drop(g, i)
 		}
 	}
-	s.give(g, rules)
+	w.give(g, rules)
 }
 
 // give adds rules, or puts them in the place of what they were before.
-func (s *State) give(g *given, rules []Rule) {
+func (w *ruleWatch) give(g *given, rules []Rule) {
 	for _, r := range rules {
-		r.at = s.head
+		r.at = g.number
 		if r.Layer == "" {
 			r.Layer = layerOf(r.Path, g.place)
 		}
 		if i := slices.IndexFunc(g.rules, r.same); i >= 0 {
-			r.State = s.since(g.rules[i], r)
+			r.State = w.since(g.rules[i], r)
 			g.rules[i] = r
 			continue
 		}
 		switch i := slices.IndexFunc(g.out, r.same); {
 		case i >= 0:
-			r.State = s.since(g.out[i], r)
+			r.State = w.since(g.out[i], r)
 			g.out = slices.Delete(g.out, i, i+1)
-		case s.repliedBefore:
+		case w.repliedBefore:
 			r.State = RuleNew
 		}
 		g.rules = append(g.rules, r)
@@ -152,9 +169,9 @@ func (s *State) give(g *given, rules []Rule) {
 }
 
 // since says what became of old, which reads as r now.
-func (s *State) since(old, r Rule) RuleState {
+func (w *ruleWatch) since(old, r Rule) RuleState {
 	switch {
-	case !s.repliedBefore:
+	case !w.repliedBefore:
 		return RuleHeld
 	case old.State == RuleNew:
 		return RuleNew
@@ -168,15 +185,15 @@ func (s *State) since(old, r Rule) RuleState {
 
 // drop takes back the rule at i, if there is one. It stays among the rules for
 // the next reply, unless no reply was given it.
-func (s *State) drop(g *given, i int) {
+func (w *ruleWatch) drop(g *given, i int) {
 	if i < 0 {
 		return
 	}
 	r := &g.rules[i]
 	switch {
-	case !s.repliedBefore || r.State == RuleNew:
+	case !w.repliedBefore || r.State == RuleNew:
 		g.rules = slices.Delete(g.rules, i, i+1)
-	case s.asked != nil && s.asked.Moved != nil && r.Layer != contract.RuleScopeGlobal:
+	case w.asked != nil && w.asked.Moved != nil && r.Layer != contract.RuleScopeGlobal:
 		r.State = RuleLeft
 	default:
 		r.State = RuleDropped
@@ -185,56 +202,55 @@ func (s *State) drop(g *given, i int) {
 
 // askedAnew starts what follows a message of the person: what the reply before
 // it was given is new no more, and what that reply lost is gone.
-func (s *State) askedAnew(message *Item) {
-	s.asked = message
-	if !s.shown {
+func (w *ruleWatch) askedAnew(message *Item) {
+	w.asked = message
+	if !w.shown {
 		return
 	}
-	s.shown, s.repliedBefore = false, true
+	w.shown, w.repliedBefore = false, true
 	var rules []Rule
-	for _, r := range s.given.rules {
+	for _, r := range w.given.rules {
 		switch {
 		case r.State == RuleDropped || r.State == RuleLeft:
 			continue
 		case r.closed:
 			r.State, r.closed = RuleHeld, false
-			s.given.out = append(slices.Clone(s.given.out), r)
+			w.given.out = append(slices.Clone(w.given.out), r)
 			continue
 		}
 		r.State = RuleHeld
 		rules = append(rules, r)
 	}
-	s.given.rules = rules
+	w.given.rules = rules
 }
 
 // segmentClosed marks the rules for some files whose notice the Segment took
 // out of the Context: the harness gives each again as a Tool call touches such
 // a file, while it gives the rules that always hold again at once.
-func (s *State) segmentClosed(segment core.Segment) {
-	s.closed = segment
+func (w *ruleWatch) segmentClosed(segment core.Segment) {
 	if len(segment.Merged) > 0 {
 		return
 	}
-	s.given.rules = slices.Clone(s.given.rules)
-	for i, r := range s.given.rules {
+	w.given.rules = slices.Clone(w.given.rules)
+	for i, r := range w.given.rules {
 		if len(r.Paths) > 0 && r.at <= segment.Source.ToNumber {
-			s.given.rules[i].closed = true
+			w.given.rules[i].closed = true
 		}
 	}
 }
 
 // wentBack takes back what the model was given after the point the Session
-// went back to.
-func (s *State) wentBack() {
-	s.given = given{}
-	for _, g := range s.past.given {
-		if s.past.holds(g.number, now) {
-			s.given = g
+// went back to, where items is the conversation as it stands there.
+func (w *ruleWatch) wentBack(past *branches, items []*Item) {
+	w.given = given{}
+	for _, g := range past.given {
+		if past.holds(g.number, now) {
+			w.given = g
 		}
 	}
-	s.asked = nil
-	s.repliedBefore = false
-	s.shown = slices.ContainsFunc(s.items, func(it *Item) bool {
+	w.asked = nil
+	w.repliedBefore = false
+	w.shown = slices.ContainsFunc(items, func(it *Item) bool {
 		return it.Kind == ItemReply || it.Kind == ItemThinking || it.Kind == ItemTool
 	})
 }
@@ -280,97 +296,4 @@ func layerOf(path string, place *Place) string {
 		return contract.RuleScopeWorkspace
 	}
 	return contract.RuleScopeGlobal
-}
-
-var (
-	// blockOpen is the line a rule or a file of instructions starts with. A
-	// text of one line ends on it too.
-	blockOpen = regexp.MustCompile(`^<(instructions|rule)((?: [a-z]+="[^"]*")+)>(.*)$`)
-	blockAttr = regexp.MustCompile(` ([a-z]+)="([^"]*)"`)
-	// fileRemoved is the line of a file of instructions that was removed, alone
-	// in its notice or in a list.
-	fileRemoved = regexp.MustCompile(`^(?:The rules in (.+) were removed during this conversation\..*|- The rules in (.+) were removed and no longer apply\.)$`)
-)
-
-// rulesIn returns the rules a notice gives, in its order.
-func rulesIn(text string) []Rule {
-	var rules []Rule
-	eachBlock(text, func(r Rule) { rules = append(rules, r) }, func(string) {})
-	return rules
-}
-
-// filesRemoved returns the files of instructions a notice says were removed.
-func filesRemoved(text string) []string {
-	var paths []string
-	eachBlock(text, func(Rule) {}, func(line string) {
-		if m := fileRemoved.FindStringSubmatch(line); m != nil {
-			paths = append(paths, m[1]+m[2])
-		}
-	})
-	return paths
-}
-
-// eachBlock calls rule for every rule and file of instructions in text, and
-// other for every line outside them.
-func eachBlock(text string, rule func(Rule), other func(line string)) {
-	lines := strings.Split(text, "\n")
-	for i := 0; i < len(lines); i++ {
-		m := blockOpen.FindStringSubmatch(lines[i])
-		if m == nil {
-			other(lines[i])
-			continue
-		}
-		end := "</" + m[1] + ">"
-		body, whole := strings.CutSuffix(m[3], end)
-		if !whole {
-			n := slices.Index(lines[i+1:], end)
-			if m[3] != "" || n < 0 {
-				other(lines[i])
-				continue
-			}
-			body = strings.Join(lines[i+1:i+1+n], "\n")
-			i += n + 1
-		}
-		rule(ruleOf(m[2], body))
-	}
-}
-
-// ruleOf is the Rule of a block's attributes and its text.
-func ruleOf(attrs, body string) Rule {
-	r := Rule{Text: strings.TrimSpace(body)}
-	for _, m := range blockAttr.FindAllStringSubmatch(attrs, -1) {
-		switch value := html.UnescapeString(m[2]); m[1] {
-		case "id":
-			r.Slug = value
-		case "layer":
-			r.Layer = value
-		case "path":
-			r.Path = value
-		case "paths":
-			r.Paths = strings.Split(value, ",")
-		}
-	}
-	return r
-}
-
-// placeIn is the place a notice of the workspace context names, or nil when it
-// names none.
-func placeIn(text string) *Place {
-	text = strings.TrimPrefix(text, "<workspace_delta>\n")
-	text, ok := strings.CutPrefix(text, "<workspace>\n")
-	if !ok {
-		return nil
-	}
-	text, _, _ = strings.Cut(text, "\n</workspace>")
-	first, rest, _ := strings.Cut(html.UnescapeString(text), "\n")
-	name, named := strings.CutPrefix(first, "Workspace: ")
-	switch {
-	case named:
-		_, dir, _ := strings.Cut(rest, "Commands start in ")
-		dir, _, _ = strings.Cut(dir, ", so name files")
-		return &Place{Folder: dir, Name: name}
-	case strings.HasPrefix(first, "Unbound conversation"):
-		return &Place{}
-	}
-	return &Place{Folder: first}
 }

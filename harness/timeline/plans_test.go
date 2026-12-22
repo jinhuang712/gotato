@@ -142,7 +142,10 @@ func TestARefusedReportIsNoPlan(t *testing.T) {
 	p := newPlanner(t)
 	p.lists("a:done")
 	p.lists("b:done")
-	refused := p.events[len(p.events)-1].(core.ToolResultCommitted)
+	refused, ok := p.events[len(p.events)-1].(core.ToolResultCommitted)
+	if !ok {
+		t.Fatalf("the last Event is %T, not a tool result", p.events[len(p.events)-1])
+	}
 	refused.Status = models.ToolResultStatusFailed
 	p.events[len(p.events)-1] = refused
 	p.wantPlans()
@@ -204,7 +207,10 @@ func TestACompactionAndAForkRepeatNoPlan(t *testing.T) {
 	p.wantPlans(want...)
 
 	// The fork's log is the parent's with a session_created of its own.
-	created := p.events[0].(core.SessionCreated)
+	created, ok := p.events[0].(core.SessionCreated)
+	if !ok {
+		t.Fatalf("the first Event is %T, not session_created", p.events[0])
+	}
 	created.ForkedFrom = &core.ForkedFrom{SessionID: "s0", Number: p.q.number}
 	p.events[0] = created
 	p.wantPlans(want...)
