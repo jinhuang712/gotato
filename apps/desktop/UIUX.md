@@ -354,7 +354,7 @@ The panel of the rules has the corners of the window's other panels. The cases t
 
 **Delivered by** (1):
 
-- 🟨 Instructions & Scopes
+- ✅ Instructions & Scopes
 
 **Shaped by** (1):
 
@@ -385,7 +385,7 @@ To show the folder in Finder now takes two clicks where it took one. The states 
 
 **Delivered by** (1):
 
-- 🟨 Instructions & Scopes
+- ✅ Instructions & Scopes
 
 **Draws** (1):
 
@@ -1078,7 +1078,7 @@ An earlier page of 2026-12 listed the `AGENTS.md` files. It was dropped on 2026-
 
 **Delivered by** (1):
 
-- 🟨 Instructions & Scopes
+- ✅ Instructions & Scopes
 
 **Draws** (1):
 
