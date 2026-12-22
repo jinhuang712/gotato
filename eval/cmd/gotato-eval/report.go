@@ -89,6 +89,7 @@ var columns = []column{
 	{"subagent_turns", "SUB TURNS", plain, func(m metrics.Result) *float64 { return number(m.SubagentTurns) }},
 	{"subagent_cost_usd", "SUB COST", cost, func(m metrics.Result) *float64 { return m.SubagentCostUSD }},
 	{"spawn_latency_ms", "SPAWN MS", oneDecimal, func(m metrics.Result) *float64 { return m.SpawnLatencyMS }},
+	{"bytes_after_spawn", "BYTES AFTER SPAWN", rounded, func(m metrics.Result) *float64 { return optionalNumber(m.BytesAfterSpawn) }},
 }
 
 // reading is one named value of a trial.

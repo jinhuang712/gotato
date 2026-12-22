@@ -70,3 +70,25 @@ func TestSubagentMetricsAndCostPricing(t *testing.T) {
 		t.Fatalf("absent subagent/context readings populated on empty trace: %+v", empty)
 	}
 }
+
+// Only what the main session reads after the first answer counts: not what it
+// read before, not the answers, and not a spawn that was refused.
+func TestBytesAfterSpawn(t *testing.T) {
+	read := func(n int) trace.Call { return trace.Call{Tool: "read", Status: trace.StatusOK, ResultBytes: &n} }
+	refused := trace.Call{Tool: "spawn", Status: trace.StatusFailed, Executed: new(false)}
+	answered := trace.Call{Tool: "spawn", Status: trace.StatusOK, ResultBytes: new(900), Subagent: &trace.SubagentUsage{Mode: "wait"}}
+	for _, tc := range []struct {
+		name  string
+		calls []trace.Call
+		want  *int
+	}{
+		{"never delegated", []trace.Call{read(10), refused, read(20)}, nil},
+		{"read nothing again", []trace.Call{read(10), answered, answered}, new(0)},
+		{"read again", []trace.Call{read(10), answered, read(20), answered, read(30)}, new(50)},
+	} {
+		got := BytesAfterSpawn(tc.calls)
+		if (got == nil) != (tc.want == nil) || got != nil && *got != *tc.want {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

@@ -85,6 +85,9 @@ type Result struct {
 	SubagentTurns   int      `json:"subagent_turns,omitempty"`
 	SubagentCostUSD *float64 `json:"subagent_cost_usd,omitempty"`
 	SpawnLatencyMS  *float64 `json:"spawn_latency_ms,omitempty"`
+	// BytesAfterSpawn is what the main session still read once a sub-agent had
+	// answered; see BytesAfterSpawn.
+	BytesAfterSpawn *int `json:"bytes_after_spawn,omitempty"`
 	// Counts are the task's counts, by name.
 	Counts map[string]int `json:"counts,omitempty"`
 }
@@ -120,6 +123,7 @@ func Of(tr trace.Trace, pass bool, counts []task.Count) Result {
 		SubagentTurns:      subTurns,
 		SubagentCostUSD:    SubagentCost(tr),
 		SpawnLatencyMS:     SpawnLatencyMS(tr.Calls),
+		BytesAfterSpawn:    BytesAfterSpawn(tr.Calls),
 		Counts:             Counts(tr.Calls, counts),
 	}
 }

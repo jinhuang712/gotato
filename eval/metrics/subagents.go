@@ -1,6 +1,8 @@
 package metrics
 
 import (
+	"slices"
+
 	"github.com/jinhuang712/gotato/eval/trace"
 	"github.com/jinhuang712/gotato/models/catalog"
 )
@@ -39,6 +41,25 @@ func Subagents(calls []trace.Call) (spawns, turns int) {
 		}
 	}
 	return spawns, turns
+}
+
+// BytesAfterSpawn is how many bytes of Tool Results the main session took in
+// after its first sub-agent answered, those of further spawns left out. It is
+// what delegating did not save, absent when no sub-agent answered.
+func BytesAfterSpawn(calls []trace.Call) *int {
+	first := slices.IndexFunc(calls, func(c trace.Call) bool {
+		return c.Tool == spawnToolID && c.Status == trace.StatusOK && c.Subagent != nil
+	})
+	if first < 0 {
+		return nil
+	}
+	total := 0
+	for _, c := range calls[first+1:] {
+		if c.Tool != spawnToolID && c.ResultBytes != nil {
+			total += *c.ResultBytes
+		}
+	}
+	return &total
 }
 
 // SpawnLatencyMS is the median D2.L4 spawn latency in milliseconds across
