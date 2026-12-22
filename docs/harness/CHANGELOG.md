@@ -92,7 +92,7 @@ A request now declares only tools that never come or go: `bash`, `read`, `edit`,
 
 A conversation of an earlier version goes on as it is. Its first request after the upgrade is read by the provider anew, once.
 
-`spawn` takes an optional `scenario`, the name of a kind of work: `advising`, `code-review`, `investigation`, `plan-review`, `reading` or `search`, or one a person adds. `models.json` presets the context, model and effort of each under `scenarios`, `GET` and `POST /daemon/v1/scenarios` read and change them, and the model is told which there are. It is also told that a spawned conversation does the work as well as the one that spawns it, and to hand it long reading. `harness.Models` has two more methods, `Scenarios` and `SetScenario`, which an implementation of it must add.
+`spawn` takes an optional `scenario`, the name of a kind of work: `advising`, `code-review`, `investigation`, `plan-review`, `reading` or `search`, or one a person adds. `models.json` presets the context, model and effort of each under `scenarios`, `GET` and `POST /daemon/v1/scenarios` read and change them, and the model is told which there are. A spawn in the background that fails now says why, as one that is waited for does. `harness.Models` has two more methods, `Scenarios` and `SetScenario`, which an implementation of it must add.
 
 What the model reads of `spawn` is short now: the tool starts another conversation to work on a prompt, and its arguments say the rest. A spawned conversation is told that it cannot spawn another.
 

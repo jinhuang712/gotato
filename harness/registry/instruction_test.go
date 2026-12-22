@@ -65,7 +65,7 @@ func TestTheInstructionIsTheSameOnASecondBuild(t *testing.T) {
 func TestGlobalInstructionWithoutSubagentsOmitsSpawnAndSend(t *testing.T) {
 	full := GlobalInstruction()
 	trimmed := GlobalInstructionWithoutSubagents()
-	for _, want := range []string{"- spawn:", "- send:", "Use spawn often", "Give long reading to spawned sessions"} {
+	for _, want := range []string{"- spawn:", "- send:", "Use spawn often"} {
 		if !strings.Contains(full, want) {
 			t.Fatalf("GlobalInstruction missing %q", want)
 		}
