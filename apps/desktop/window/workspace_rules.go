@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -28,62 +28,62 @@ const rulesFolder = ".gotato/rules"
 // line that says why they are not saved, when something is wrong. The rules
 // are saved while the person types, as the field loses the focus and as the
 // view closes.
-func (a *App) rulesSection(id string, info *ui.Memo[contract.WorkspaceInfo]) {
-	w, _ := a.spaceByID(id)
-	d := a.draftOf(w)
+func (s *spaceState) rulesSection(id string, info *ui.Memo[contract.WorkspaceInfo]) {
+	w, _ := s.byID(id)
+	d := s.draftOf(w)
 	d.clock = ui.Current()
-	ui.OnCleanup(func() { a.saveRules(d) })
-	a.section("Rules", func() {
-		ui.Column().Style(s.Gap(gapTight)).Children(func() {
+	ui.OnCleanup(func() { s.saveRules(d) })
+	s.a.section("Rules", func() {
+		ui.Column().Style(style.Gap(gapTight)).Children(func() {
 			ui.TextAreaBase(d.text).Lines(rulesLines, rulesMaxLines).Placeholder("What should every conversation here know or do?").
-				OnChange(func() { a.rulesTyped(d) }).OnFocusLeave(func() { a.saveRules(d) }).
+				OnChange(func() { s.rulesTyped(d) }).OnFocusLeave(func() { s.saveRules(d) }).
 				Key("rules").Label("Rules").
-				Style(s.FontSize(sizeUI), s.LineHeight(lineHeight), s.Padding(composerPadFoot, padControl+2), s.Radius(radiusControl), s.Background(a.look.fill),
-					s.PlaceholderColor(a.look.muted), s.Width(s.Fill))
-			a.rulesNote(d)
+				Style(style.FontSize(sizeUI), style.LineHeight(lineHeight), style.Padding(composerPadFoot, padControl+2), style.Radius(radiusControl), style.Background(s.a.look.fill),
+					style.PlaceholderColor(s.a.look.muted), style.Width(style.Fill))
+			s.rulesNote(d)
 		})
-		a.spaceRules(info)
+		s.fileRules(info)
 	})
 }
 
-// spaceRules builds the rules that are a file each: the Workspace's own, and
+// fileRules builds the rules that are a file each: the Workspace's own, and
 // then those of each folder it binds under the folder's name. Their rows are
 // those of the Rules page with no ground, which here marks what is typed in, and
 // stand at the edges of the view. The files of a place that are broken are named
 // over its rules.
-func (a *App) spaceRules(info *ui.Memo[contract.WorkspaceInfo]) {
-	places := func() []string { return a.ruledPlaces(info.Get()) }
-	some := func() bool { return len(places()) > 0 || a.rules.loadError.Get() != "" }
-	ui.Column().Style(s.Margin(0, -rowEnd, 0, -rowStart), s.When(some, s.Margin(gapTight, -rowEnd, 0, -rowStart)), s.Gap(gapLoose)).Children(func() {
-		a.pageProblems([]*ui.Signal[string]{a.rules.loadError, a.rules.problem}, func() []string { return nil })
+func (s *spaceState) fileRules(info *ui.Memo[contract.WorkspaceInfo]) {
+	places := func() []string { return s.ruledPlaces(info.Get()) }
+	some := func() bool { return len(places()) > 0 || s.a.rules.loadError.Get() != "" }
+	ui.Column().Style(style.Margin(0, -rowEnd, 0, -rowStart), style.When(some, style.Margin(gapTight, -rowEnd, 0, -rowStart)), style.Gap(gapLoose)).Children(func() {
+		s.a.pageProblems([]*ui.Signal[string]{s.a.rules.loadError, s.a.rules.problem}, func() []string { return nil })
 		ui.For(places, func(dir string) string { return dir }, func(dir string) {
 			ui.Column().Key("rules-of-" + dir).Children(func() {
 				if dir != info.Peek().Dir {
-					a.ruledFolder(dir)
+					s.ruledFolder(dir)
 				}
-				a.brokenRules(dir)
-				a.rules.ruleRows(dir)
+				s.brokenRules(dir)
+				s.a.rules.ruleRows(dir)
 			})
 		})
 	})
 }
 
 // ruledFolder builds the name of the folder dir over its rules.
-func (a *App) ruledFolder(dir string) {
-	ui.Row().Style(s.Height(cardRow), s.Padding(0, rowEnd, 0, rowStart), s.Gap(gapLoose), s.Align(s.Center), s.TextColor(a.look.text2)).Children(func() {
-		ui.Icon(iconFolder).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true))
-		ui.Text(filepath.Base(dir)).Tooltip(a.short(dir)).Style(s.FontSize(sizeUI), s.SingleLine(true))
+func (s *spaceState) ruledFolder(dir string) {
+	ui.Row().Style(style.Height(cardRow), style.Padding(0, rowEnd, 0, rowStart), style.Gap(gapLoose), style.Align(style.Center), style.TextColor(s.a.look.text2)).Children(func() {
+		ui.Icon(iconFolder).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true))
+		ui.Text(filepath.Base(dir)).Tooltip(s.a.short(dir)).Style(style.FontSize(sizeUI), style.SingleLine(true))
 	})
 }
 
 // brokenRules builds what is wrong in the rule files of the place dir, in red,
 // and tells the folder of each to a pointer that rests on it.
-func (a *App) brokenRules(dir string) {
-	broken := func() []string { return brokenIn(a.rules.list.Get().Problems, dir) }
+func (s *spaceState) brokenRules(dir string) {
+	broken := func() []string { return brokenIn(s.a.rules.list.Get().Problems, dir) }
 	ui.For(broken, func(problem string) string { return problem }, func(problem string) {
 		full := fileProblem(problem)
-		ui.Text(brokenLine(full, dir)).Tooltip(a.rules.shortIn(full)).
-			Style(s.FontSize(sizeCaption), s.LineHeight(ruleLeading), s.TextColor(a.look.bad), s.MaxLines(keptRuleLines), s.Padding(gapTight/2, rowEnd, gapTight/2, rowStart))
+		ui.Text(brokenLine(full, dir)).Tooltip(s.a.rules.shortIn(full)).
+			Style(style.FontSize(sizeCaption), style.LineHeight(ruleLeading), style.TextColor(s.a.look.bad), style.MaxLines(keptRuleLines), style.Padding(gapTight/2, rowEnd, gapTight/2, rowStart))
 	})
 }
 
@@ -120,27 +120,27 @@ func namesPath(text, path string) bool {
 
 // ruledPlaces are the places of the Workspace w that have rules, or files of
 // rules that are broken: its own directory and the folders it binds.
-func (a *App) ruledPlaces(w contract.WorkspaceInfo) []string {
+func (s *spaceState) ruledPlaces(w contract.WorkspaceInfo) []string {
 	places := []string{w.Dir}
 	for _, f := range w.Folders {
-		places = append(places, a.expand(f.Path))
+		places = append(places, s.expand(f.Path))
 	}
-	list := a.rules.list.Get()
+	list := s.a.rules.list.Get()
 	ruled := rulePlaces(list.Rules)
 	return slices.DeleteFunc(places, func(dir string) bool { return !slices.Contains(ruled, dir) && len(brokenIn(list.Problems, dir)) == 0 })
 }
 
 // rulesNote builds what stands under the rules: the conflict with its two
 // answers, or the reason a save failed.
-func (a *App) rulesNote(d *rulesDraft) {
+func (s *spaceState) rulesNote(d *rulesDraft) {
 	ui.Show(d.conflict.Get, func() {
-		ui.Row().Style(s.Gap(gapTight), s.Align(s.Center)).Children(func() {
-			ui.Text("The rules were changed meanwhile.").Style(s.FontSize(sizeUI), s.TextColor(a.look.warn), s.SingleLine(true))
-			a.textButton("use-new", "Use the new text", nil, nil).OnClick(func() { a.answerConflict(d, useFile) })
-			a.textButton("keep-mine", "Keep mine", nil, nil).OnClick(func() { a.answerConflict(d, keepMine) })
+		ui.Row().Style(style.Gap(gapTight), style.Align(style.Center)).Children(func() {
+			ui.Text("The rules were changed meanwhile.").Style(style.FontSize(sizeUI), style.TextColor(s.a.look.warn), style.SingleLine(true))
+			s.a.textButton("use-new", "Use the new text", nil, nil).OnClick(func() { s.answerConflict(d, useFile) })
+			s.a.textButton("keep-mine", "Keep mine", nil, nil).OnClick(func() { s.answerConflict(d, keepMine) })
 		})
 	})
 	ui.Show(func() bool { return d.failed.Get() != "" }, func() {
-		ui.Text(d.failed).Style(s.FontSize(sizeUI), s.TextColor(a.look.bad))
+		ui.Text(d.failed).Style(style.FontSize(sizeUI), style.TextColor(s.a.look.bad))
 	})
 }

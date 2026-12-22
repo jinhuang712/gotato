@@ -33,7 +33,7 @@ func (a *App) spaceHead(it sideItem, top float32) {
 
 // spaceShows reports whether the view of a Workspace shows.
 func (a *App) spaceShows(id string) func() bool {
-	return func() bool { return a.showsWorkspace() && a.spaces.target.Get().id == id }
+	return func() bool { return a.spaces.shows() && a.spaces.target.Get().id == id }
 }
 
 // spaceLink builds the button over a Workspace's header, which opens its
@@ -55,7 +55,7 @@ func (a *App) spaceLink(it sideItem) {
 			}
 		})
 	})
-	link.OnClick(func() { a.openWorkspace(it.space) })
+	link.OnClick(func() { a.spaces.open(it.space) })
 	a.spaceMenu(link, it)
 }
 
@@ -81,17 +81,17 @@ func (a *App) spaceChevron(it sideItem) {
 func (a *App) spaceMenu(head ui.Element, it sideItem) {
 	a.contextMenu(head, func(m *letterMenu) {
 		m.Item("New conversation here", ui.KeyN).Icon(iconCompose).OnClick(func() { a.startNewIn(it.path) })
-		m.Item("Open", ui.KeyO).Icon(menuLaunch).OnClick(func() { a.openWorkspace(it.space) })
+		m.Item("Open", ui.KeyO).Icon(menuLaunch).OnClick(func() { a.spaces.open(it.space) })
 		m.Item("Rename", ui.KeyR).Icon(iconEdit).OnClick(func() {
-			a.openWorkspace(it.space)
-			if w, ok := a.spaceByID(it.space); ok {
-				a.startSpaceRename(w)
+			a.spaces.open(it.space)
+			if w, ok := a.spaces.byID(it.space); ok {
+				a.spaces.startRename(w)
 			}
 		})
 		a.order.resetItem(m)
 		m.Separator()
 		m.Item("Delete", ui.KeyD).Danger(menuTrash).OnClick(func() {
-			a.openWorkspace(it.space)
+			a.spaces.open(it.space)
 			a.spaces.edit.confirm.Set(true)
 		})
 	})

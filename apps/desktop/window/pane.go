@@ -22,7 +22,7 @@ func (a *App) pane() pane {
 	switch {
 	case a.settingsShown.Get():
 		return paneSettings
-	case a.showsWorkspace():
+	case a.spaces.shows():
 		return paneWorkspace
 	case a.search.shows():
 		return paneSearch
@@ -47,7 +47,7 @@ func (a *App) showOnly(keep pane) {
 		a.settingsShown.Set(false)
 	}
 	if keep != paneWorkspace {
-		a.closeWorkspace()
+		a.spaces.close()
 	}
 	if keep != paneSearch {
 		a.search.close()

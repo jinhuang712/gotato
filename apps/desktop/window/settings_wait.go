@@ -30,8 +30,8 @@ func (a *App) givenRulesOf(cv *conversation, folder string) bool {
 	if info.Workspace == "" || folder == "" {
 		return false
 	}
-	space, _ := a.spaceByDir(info.Workspace)
-	return info.Workspace == folder || slices.ContainsFunc(space.Folders, func(f contract.WorkspaceFolder) bool { return a.expand(f.Path) == folder })
+	space, _ := a.spaces.byDir(info.Workspace)
+	return info.Workspace == folder || slices.ContainsFunc(space.Folders, func(f contract.WorkspaceFolder) bool { return a.spaces.expand(f.Path) == folder })
 }
 
 // everyConversation is the reach of a change that concerns all of them.

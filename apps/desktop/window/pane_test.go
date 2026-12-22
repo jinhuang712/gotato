@@ -114,8 +114,8 @@ var paneWays = []paneWay{
 	{"New conversation", paneBody, (*App).startNew},
 	{"Settings", paneSettings, (*App).ToggleSettings},
 	{"Context", paneContext, func(a *App) { a.openContextAt("") }},
-	{"a Workspace", paneWorkspace, func(a *App) { a.openWorkspace("taxes") }},
-	{"a new Workspace", paneWorkspace, (*App).openNewWorkspace},
+	{"a Workspace", paneWorkspace, func(a *App) { a.spaces.open("taxes") }},
+	{"a new Workspace", paneWorkspace, func(a *App) { a.spaces.openNew() }},
 	{"Search", paneSearch, (*App).OpenSearch},
 }
 
@@ -229,7 +229,7 @@ func TestNewConversationLeavesACoveredResultNew(t *testing.T) {
 		open         func(a *App)
 	}{
 		{"Settings", rulesAsk, paneSettings, func(a *App) { a.settingsPage.Set(pageRules); a.ToggleSettings() }},
-		{"a Workspace", "New conversation", paneWorkspace, (*App).openNewWorkspace},
+		{"a Workspace", "New conversation", paneWorkspace, func(a *App) { a.spaces.openNew() }},
 		{"Search", "New conversation", paneSearch, (*App).OpenSearch},
 	} {
 		for name, start := range ways {
@@ -270,10 +270,10 @@ func TestNewConversationLeavesACoveredResultNew(t *testing.T) {
 func TestAWorkspaceViewOpensAfresh(t *testing.T) {
 	r := spaceSide(t)
 	for name, again := range map[string]func(){
-		"another Workspace":  func() { r.app.openWorkspace("garden") },
-		"by way of Settings": func() { r.app.ToggleSettings(); r.app.openWorkspace("taxes") },
+		"another Workspace":  func() { r.app.spaces.open("garden") },
+		"by way of Settings": func() { r.app.ToggleSettings(); r.app.spaces.open("taxes") },
 	} {
-		r.app.openWorkspace("taxes")
+		r.app.spaces.open("taxes")
 		r.app.spaces.edit.naming.Set(true)
 		r.app.spaces.edit.confirm.Set(true)
 		again()

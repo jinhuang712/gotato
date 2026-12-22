@@ -30,7 +30,7 @@ func (a *App) View() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Background(a.look.canvas)).Children(func() {
 			a.header(bar)
 			a.contextKeys()
-			a.workspaceKeys()
+			a.spaces.keys()
 			a.search.keys()
 			a.body()
 			ui.Show(a.settingsShown, a.settings)
@@ -39,7 +39,7 @@ func (a *App) View() {
 					a.contextView(a.conv(), target)
 				}
 			})
-			ui.Show(a.showsWorkspace, a.workspaceView)
+			ui.Show(a.spaces.shows, a.spaces.view)
 			ui.Show(a.search.shows, a.search.view)
 		})
 		ui.Show(a.overviewMounted, func() {

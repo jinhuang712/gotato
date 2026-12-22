@@ -116,8 +116,8 @@ func TestSnapshotSidebarWithWorkspaces(t *testing.T) {
 func openedSpace() *App {
 	a := spaceSnapApp(Prefs{Folded: []string{"/Users/sam/.config/gotato/workspaces/passport"}})
 	a.spaces.skills.Set(snapSkills())
-	w, _ := a.spaceByID("taxes")
-	a.draftOf(w)
+	w, _ := a.spaces.byID("taxes")
+	a.spaces.draftOf(w)
 	a.spaces.target.Set(wsTarget{id: "taxes"})
 	return a
 }
@@ -140,9 +140,9 @@ func TestSnapshotWorkspaceView(t *testing.T) {
 	a.spaces.edit.confirm.Set(true)
 	snapSpaceView(t, "ws-view-delete", size, a, nothing)
 	a = openedSpace()
-	w, _ := a.spaceByID("taxes")
+	w, _ := a.spaces.byID("taxes")
 	w.Problems = []string{"The folder list could not be read: invalid character"}
-	a.replaceSpace(w)
+	a.spaces.replace(w)
 	a.spaces.edit.failed.Set(spaceFail{partName, "A Workspace of that name exists"})
 	snapSpaceView(t, "ws-view-problems", size, a, nothing)
 	a = openedSpace()
@@ -174,11 +174,11 @@ func TestSnapshotMakingAWorkspace(t *testing.T) {
 	size := image.Pt(spaceSnapWidth, spaceSnapHeight/2)
 	a := spaceSnapApp(Prefs{})
 	a.workspace.Set("/Users/sam/Receipts")
-	a.openNewWorkspace()
+	a.spaces.openNew()
 	snapSpaceView(t, "ws-new", size, a, nothing)
 	a = spaceSnapApp(Prefs{})
 	a.workspace.Set("/Users/sam/Receipts")
-	a.openNewWorkspace()
+	a.spaces.openNew()
 	a.spaces.edit.name.Set("Taxes 2026")
 	snapSpaceView(t, "ws-new-typed", size, a, nothing)
 }

@@ -205,7 +205,7 @@ func TestMakingAWorkspace(t *testing.T) {
 	if !r.shows("Rules") || !r.shows("Delete Workspace") {
 		t.Errorf("the view of the new Workspace shows %q", r.tt.Texts())
 	}
-	if w, _ := r.app.spaceByID("passport"); r.app.workspace.Peek() != w.Dir {
+	if w, _ := r.app.spaces.byID("passport"); r.app.workspace.Peek() != w.Dir {
 		t.Errorf("the next conversation works in %q, want the new Workspace", r.app.workspace.Peek())
 	}
 }
@@ -215,7 +215,7 @@ func TestMakingAWorkspace(t *testing.T) {
 // view drops the draft.
 func TestTheDraftOfAWorkspace(t *testing.T) {
 	r := pickRig(t)
-	r.app.openNewWorkspace()
+	r.app.spaces.openNew()
 	settle(r.tt)
 	if r.shows("No folders yet") == false {
 		t.Errorf("the draft with the home folder picked shows %q", r.tt.Texts())
@@ -223,11 +223,11 @@ func TestTheDraftOfAWorkspace(t *testing.T) {
 	r.tt.Type("Dropped")
 	r.tt.Key(0, ui.KeyEscape)
 	settle(r.tt)
-	if r.app.showsWorkspace() || len(r.daemon.spaces.madeList()) != 0 {
-		t.Fatalf("Escape left the view or wrote: %v %+v", r.app.showsWorkspace(), r.daemon.spaces.madeList())
+	if r.app.spaces.shows() || len(r.daemon.spaces.madeList()) != 0 {
+		t.Fatalf("Escape left the view or wrote: %v %+v", r.app.spaces.shows(), r.daemon.spaces.madeList())
 	}
 	r.app.workspace.Set(taxesDir)
-	r.app.openNewWorkspace()
+	r.app.spaces.openNew()
 	settle(r.tt)
 	if !r.shows("No folders yet") || r.shows("Dropped") {
 		t.Errorf("a new draft shows %q", r.tt.Texts())
@@ -243,7 +243,7 @@ func TestTheDraftOfAWorkspace(t *testing.T) {
 func TestARefusedCreateIsSaid(t *testing.T) {
 	r := pickRig(t)
 	r.daemon.spaces.set(func(f *fakeSpaces) { f.refuse = "a Workspace of that name exists" })
-	r.app.openNewWorkspace()
+	r.app.spaces.openNew()
 	settle(r.tt)
 	r.tt.Type("Boat")
 	r.tt.Key(0, ui.KeyEnter)

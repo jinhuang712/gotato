@@ -2,52 +2,52 @@ package window
 
 import "github.com/jinhuang712/gotato/harness/contract"
 
-// showsWorkspace says the Workspace view shows. A binding that calls it
+// shows says the Workspace view shows. A binding that calls it
 // follows the choice.
-func (a *App) showsWorkspace() bool { return a.spaces.target.Get() != (wsTarget{}) }
+func (s *spaceState) shows() bool { return s.target.Get() != (wsTarget{}) }
 
-// openWorkspace shows the view of the named Workspace id in the place of the
+// open shows the view of the named Workspace id in the place of the
 // conversation.
-func (a *App) openWorkspace(id string) {
-	a.showSpace(wsTarget{id: id}, nil)
-	a.loadSpaceSkills()
-	a.rules.problem.Set("")
-	a.rules.refreshRules()
+func (s *spaceState) open(id string) {
+	s.show(wsTarget{id: id}, nil)
+	s.loadSkills()
+	s.a.rules.problem.Set("")
+	s.a.rules.refreshRules()
 }
 
-// openNewWorkspace shows the view of a Workspace that is yet to be made,
+// openNew shows the view of a Workspace that is yet to be made,
 // with the folder the conversation works in, unless that is the home folder or
 // another Workspace.
-func (a *App) openNewWorkspace() {
+func (s *spaceState) openNew() {
 	var folders []string
-	dir := a.workspaceOf(a.conv())
-	if _, named := a.spaceByDir(dir); dir != "" && dir != a.cfg.Home && !named {
+	dir := s.a.workspaceOf(s.a.conv())
+	if _, named := s.byDir(dir); dir != "" && dir != s.a.cfg.Home && !named {
 		folders = []string{dir}
 	}
-	a.showSpace(wsTarget{draft: true}, folders)
+	s.show(wsTarget{draft: true}, folders)
 }
 
-// closeWorkspace closes the Workspace view.
-func (a *App) closeWorkspace() { a.spaces.target.Set(wsTarget{}) }
+// close closes the Workspace view.
+func (s *spaceState) close() { s.target.Set(wsTarget{}) }
 
-// changeSpace sends a change of a Workspace. The list takes the Workspace the
+// change sends a change of a Workspace. The list takes the Workspace the
 // Daemon answers with, and a refusal is said beside part.
-func (a *App) changeSpace(id string, change contract.ChangeWorkspace, part string) {
-	if a.cfg.Backend == nil {
+func (s *spaceState) change(id string, change contract.ChangeWorkspace, part string) {
+	if s.a.cfg.Backend == nil {
 		return
 	}
-	a.spaces.edit.failed.Set(spaceFail{})
+	s.edit.failed.Set(spaceFail{})
 	go func() {
-		w, err := a.cfg.Backend.ChangeWorkspace(a.ctx, id, change)
-		a.cfg.Post(func() {
+		w, err := s.a.cfg.Backend.ChangeWorkspace(s.a.ctx, id, change)
+		s.a.cfg.Post(func() {
 			if err != nil {
-				a.spaces.edit.failed.Set(spaceFail{part, reasonOf(err)})
+				s.edit.failed.Set(spaceFail{part, reasonOf(err)})
 				return
 			}
-			a.replaceSpace(w)
+			s.replace(w)
 			if change.Folders != nil {
-				a.loadSpaceSkills()
-				a.rules.refreshRules()
+				s.loadSkills()
+				s.a.rules.refreshRules()
 			}
 		})
 	}()

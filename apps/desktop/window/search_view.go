@@ -175,21 +175,9 @@ func (s *searching) entryIcon(svg *ui.SVG, ink style.Color) {
 func (s *searching) entryPlace(info contract.SessionInfo) {
 	dir := info.Workspace
 	ui.Row().Style(style.Gap(gapTight), style.Align(style.Center), style.TextColor(s.a.look.muted)).Children(func() {
-		ui.Icon(s.a.placeIcon(dir)).Style(style.Width(placeIconSize), style.Height(placeIconSize), style.NoShrink(true))
-		ui.Text(s.a.placeNameOf(dir)).Style(style.FontSize(sizeCaption), style.SingleLine(true), style.MinWidth(0))
+		ui.Icon(s.a.spaces.placeIcon(dir)).Style(style.Width(placeIconSize), style.Height(placeIconSize), style.NoShrink(true))
+		ui.Text(s.a.spaces.placeNameOf(dir)).Style(style.FontSize(sizeCaption), style.SingleLine(true), style.MinWidth(0))
 	})
-}
-
-// placeIcon is the icon of a named Workspace when dir is one, of a folder, or
-// of none when dir is "".
-func (a *App) placeIcon(dir string) *ui.SVG {
-	if dir == "" {
-		return iconNoFolder
-	}
-	if _, ok := a.spaceByDir(dir); ok {
-		return iconWorkspace
-	}
-	return iconFolder
 }
 
 // saidIcon is the icon of who said a text a search found: the person's, and

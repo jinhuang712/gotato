@@ -135,7 +135,7 @@ func ruleWords(text string) string {
 
 // ruleHolds says where a rule holds, or that it holds no more.
 func (a *App) ruleHolds(r timeline.Rule) string {
-	place := a.placeNameOf(ruleFolder(r))
+	place := a.spaces.placeNameOf(ruleFolder(r))
 	switch {
 	case r.State == timeline.RuleLeft:
 		return "Left behind in " + place
@@ -165,7 +165,7 @@ func (a *App) reach(layer string, paths []string, folder string) string {
 	files := filesOf(paths)
 	switch {
 	case layer != contract.RuleScopeGlobal:
-		return cmp.Or(files, "everything") + " in " + a.placeNameOf(folder)
+		return cmp.Or(files, "everything") + " in " + a.spaces.placeNameOf(folder)
 	case files == "":
 		return "every project"
 	}
@@ -211,7 +211,7 @@ func (a *App) movedLine(cv *conversation, it *timeline.Item) {
 			return
 		}
 		ui.Row().Key("moved").Style(s.Justify(s.End), s.Gap(gapTight-1), s.Padding(0, gapTight/2, gapLoose, 0), s.TextColor(a.look.text2)).Children(func() {
-			ui.Icon(a.placeIcon(it.Moved.Folder)).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true))
+			ui.Icon(a.spaces.placeIcon(it.Moved.Folder)).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true))
 			ui.Text(words).Style(s.FontSize(sizeCaption), s.SingleLine(true), s.MinWidth(0))
 		})
 	})

@@ -36,11 +36,11 @@ type rulesDraft struct {
 
 // draftOf returns the draft of a Workspace's rules, made from the file's
 // text the first time.
-func (a *App) draftOf(w contract.WorkspaceInfo) *rulesDraft {
-	d := a.spaces.rules[w.ID]
+func (s *spaceState) draftOf(w contract.WorkspaceInfo) *rulesDraft {
+	d := s.rules[w.ID]
 	if d == nil {
 		d = &rulesDraft{id: w.ID, text: ui.NewSignal(w.Rules), saved: w.Rules, conflict: ui.NewSignal(false), failed: ui.NewSignal("")}
-		a.spaces.rules[w.ID] = d
+		s.rules[w.ID] = d
 	}
 	return d
 }
@@ -63,14 +63,14 @@ func (d *rulesDraft) read(file string) {
 
 // rulesTyped arms the pause that ends in a save: the rules are saved once the
 // person stopped typing for rulesPause.
-func (a *App) rulesTyped(d *rulesDraft) {
+func (s *spaceState) rulesTyped(d *rulesDraft) {
 	d.cancelPause()
 	if d.conflict.Peek() || d.clock == nil {
 		return
 	}
 	d.stop = d.clock.After(rulesPause, func() {
 		d.stop = nil
-		a.saveRules(d)
+		s.saveRules(d)
 	})
 }
 
@@ -85,17 +85,17 @@ func (d *rulesDraft) cancelPause() {
 // saveRules sends the rules to the Daemon, from the text the last save left
 // in the file. One save goes at a time, and none while a conflict waits for
 // the person's answer.
-func (a *App) saveRules(d *rulesDraft) {
+func (s *spaceState) saveRules(d *rulesDraft) {
 	d.cancelPause()
 	text := d.text.Peek()
-	if d.saving || d.conflict.Peek() || text == d.saved || a.cfg.Backend == nil {
+	if d.saving || d.conflict.Peek() || text == d.saved || s.a.cfg.Backend == nil {
 		return
 	}
 	d.saving, d.sent = true, text
 	change := contract.ChangeWorkspace{Rules: &contract.ChangeRules{From: d.saved, Text: text}}
 	go func() {
-		w, err := a.cfg.Backend.ChangeWorkspace(a.ctx, d.id, change)
-		a.cfg.Post(func() { a.rulesSaved(d, text, w, err) })
+		w, err := s.a.cfg.Backend.ChangeWorkspace(s.a.ctx, d.id, change)
+		s.a.cfg.Post(func() { s.rulesSaved(d, text, w, err) })
 	}()
 }
 
@@ -105,24 +105,24 @@ const closeWait = 2 * time.Second
 
 // keepRules saves the rules of every Workspace that the pause or a save under
 // way has not saved yet, and waits for it, as the window closes.
-func (a *App) keepRules() {
-	if a.cfg.Backend == nil {
+func (s *spaceState) keepRules() {
+	if s.a.cfg.Backend == nil {
 		return
 	}
 	// [LIVENESS] a Daemon that does not answer cannot keep the window from closing.
-	ctx, cancel := context.WithTimeout(a.ctx, closeWait)
+	ctx, cancel := context.WithTimeout(s.a.ctx, closeWait)
 	defer cancel()
-	for _, d := range a.spaces.rules {
+	for _, d := range s.rules {
 		d.cancelPause()
 		if !d.dirty() || d.conflict.Peek() {
 			continue
 		}
 		change := &contract.ChangeRules{From: d.saved, Text: d.text.Peek()}
-		_, err := a.cfg.Backend.ChangeWorkspace(ctx, d.id, contract.ChangeWorkspace{Rules: change})
+		_, err := s.a.cfg.Backend.ChangeWorkspace(ctx, d.id, contract.ChangeWorkspace{Rules: change})
 		if d.saving && client.IsCode(err, codeConflict) {
 			// The save under way reached the file first.
 			change.From = d.sent
-			_, err = a.cfg.Backend.ChangeWorkspace(ctx, d.id, contract.ChangeWorkspace{Rules: change})
+			_, err = s.a.cfg.Backend.ChangeWorkspace(ctx, d.id, contract.ChangeWorkspace{Rules: change})
 		}
 		if err == nil {
 			d.saved = change.Text
@@ -132,15 +132,15 @@ func (a *App) keepRules() {
 
 // rulesSaved takes the Daemon's answer to a save of text. A save of rules
 // that typing went on past follows at once when no pause waits to send them.
-func (a *App) rulesSaved(d *rulesDraft, text string, w contract.WorkspaceInfo, err error) {
+func (s *spaceState) rulesSaved(d *rulesDraft, text string, w contract.WorkspaceInfo, err error) {
 	d.saving = false
 	switch {
 	case err == nil:
 		d.saved = text
 		d.failed.Set("")
-		a.replaceSpace(w)
+		s.replace(w)
 		if d.dirty() && d.stop == nil {
-			a.saveRules(d)
+			s.saveRules(d)
 		}
 	case client.IsCode(err, codeConflict):
 		d.conflict.Set(true)
@@ -161,27 +161,27 @@ const (
 
 // answerConflict ends a conflict of the rules. The file's text is read again
 // first, since the Agent may have changed it once more.
-func (a *App) answerConflict(d *rulesDraft, answer rulesAnswer) {
-	if a.cfg.Backend == nil {
+func (s *spaceState) answerConflict(d *rulesDraft, answer rulesAnswer) {
+	if s.a.cfg.Backend == nil {
 		return
 	}
 	go func() {
-		list, err := a.cfg.Backend.Workspaces(a.ctx)
-		a.cfg.Post(func() {
+		list, err := s.a.cfg.Backend.Workspaces(s.a.ctx)
+		s.a.cfg.Post(func() {
 			if err != nil {
 				d.failed.Set(sentence("The rules could not be read: " + reasonOf(err)))
 				return
 			}
-			a.settleConflict(d, list, answer)
+			s.settleConflict(d, list, answer)
 		})
 	}()
 }
 
 // settleConflict applies the person's answer to a conflict, given the list
 // the Daemon gave after it.
-func (a *App) settleConflict(d *rulesDraft, list contract.WorkspaceList, answer rulesAnswer) {
-	a.spaces.gen++
-	a.setSpaces(list)
+func (s *spaceState) settleConflict(d *rulesDraft, list contract.WorkspaceList, answer rulesAnswer) {
+	s.gen++
+	s.set(list)
 	file := ""
 	for _, w := range list.Workspaces {
 		if w.ID == d.id {
@@ -195,5 +195,5 @@ func (a *App) settleConflict(d *rulesDraft, list contract.WorkspaceList, answer 
 		d.text.Set(file)
 		return
 	}
-	a.saveRules(d)
+	s.saveRules(d)
 }

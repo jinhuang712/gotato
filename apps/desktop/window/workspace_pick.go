@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"slices"
 
-	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -35,60 +35,60 @@ const placeTip = "Where this conversation works"
 // placeButton builds the button that names where a new conversation works:
 // the icon and the name of the Workspace, or the folder, and the panel that
 // picks another.
-func (a *App) placeButton() {
+func (s *spaceState) placeButton() {
 	b := ui.ButtonBase().Key("workspace").Tooltip(placeTip).
-		Style(s.Height(controlHeight), s.Padding(0, padControl, 0, padControl), s.Radius(radiusControl), s.FontSize(sizeCaption), s.TextColor(a.look.muted),
-			s.When(a.spaces.pickOpen, s.Background(a.look.fill)), ground)
+		Style(style.Height(controlHeight), style.Padding(0, padControl, 0, padControl), style.Radius(radiusControl), style.FontSize(sizeCaption), style.TextColor(s.a.look.muted),
+			style.When(s.pickOpen, style.Background(s.a.look.fill)), ground)
 	b.Children(func() {
-		ui.Row().Style(s.Gap(gapTight)).Children(func() {
-			ui.DynamicOn(func() *ui.SVG { return a.placeIcon(a.workspaceOf(a.conv())) }, func(svg *ui.SVG) {
-				ui.Icon(svg).Style(s.Width(iconSize), s.Height(iconSize))
+		ui.Row().Style(style.Gap(gapTight)).Children(func() {
+			ui.DynamicOn(func() *ui.SVG { return s.placeIcon(s.a.workspaceOf(s.a.conv())) }, func(svg *ui.SVG) {
+				ui.Icon(svg).Style(style.Width(iconSize), style.Height(iconSize))
 			})
-			ui.Text(a.folder).Style(s.SingleLine(true))
+			ui.Text(s.a.folder).Style(style.SingleLine(true))
 		})
 	})
-	a.placePanel(b, ui.SideTop)
+	s.placePanel(b, ui.SideTop)
 }
 
 // placePanel opens the panel that picks where the conversation works at a
 // side of its button b, by a click on it.
-func (a *App) placePanel(b ui.Element, side ui.Side) {
-	closeWithButton(a.spaces.pickOpen)
-	b.OnClick(func() { a.spaces.pickOpen.Set(!a.spaces.pickOpen.Peek()) })
-	a.popover(b, a.spaces.pickOpen, func(panel ui.Element) {
-		a.floating(panel, radiusPanel).Style(s.Margin(panelGap, 0), s.Padding(panelPad), s.Width(placeWidth), panelMotion).FocusGroup(ui.Vertical)
-		ui.Dynamic(a.placeRows)
-	}, ui.Placement{Side: side, Align: s.Start, Offset: placeGap})
+func (s *spaceState) placePanel(b ui.Element, side ui.Side) {
+	closeWithButton(s.pickOpen)
+	b.OnClick(func() { s.pickOpen.Set(!s.pickOpen.Peek()) })
+	s.a.popover(b, s.pickOpen, func(panel ui.Element) {
+		s.a.floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(placeWidth), panelMotion).FocusGroup(ui.Vertical)
+		ui.Dynamic(s.placeRows)
+	}, ui.Placement{Side: side, Align: style.Start, Offset: placeGap})
 }
 
 // inSpace says the place a conversation works in is a named Workspace. A
 // binding that calls it follows the choice.
-func (a *App) inSpace() bool {
-	_, ok := a.spaceByDir(a.workspaceOf(a.conv()))
+func (s *spaceState) inSpace() bool {
+	_, ok := s.byDir(s.a.workspaceOf(s.a.conv()))
 	return ok
 }
 
 // places are the rows of the panel: the named Workspaces, and the last plain
 // folders that conversations worked in, with the folder picked before them
 // when it is not one of them, and no folder after them.
-func (a *App) places() (spaces, folders []pickRow) {
-	for _, w := range a.spaces.list.Get().Workspaces {
+func (s *spaceState) places() (spaces, folders []pickRow) {
+	for _, w := range s.list.Get().Workspaces {
 		spaces = append(spaces, pickRow{dir: w.Dir, label: w.Name, icon: iconWorkspace})
 	}
-	picked := a.workspaceOf(a.conv())
+	picked := s.a.workspaceOf(s.a.conv())
 	dirs := []string{}
-	for _, info := range a.sessions.Get() {
+	for _, info := range s.a.sessions.Get() {
 		dir := info.Workspace
-		if _, named := a.spaceByDir(dir); dir != "" && !named && !slices.Contains(dirs, dir) {
+		if _, named := s.byDir(dir); dir != "" && !named && !slices.Contains(dirs, dir) {
 			dirs = append(dirs, dir)
 		}
 	}
 	dirs = dirs[:min(len(dirs), placeRecent)]
-	if _, named := a.spaceByDir(picked); !named && picked != "" && !slices.Contains(dirs, picked) {
+	if _, named := s.byDir(picked); !named && picked != "" && !slices.Contains(dirs, picked) {
 		dirs = append([]string{picked}, dirs...)
 	}
 	for _, dir := range dirs {
-		folders = append(folders, pickRow{dir: dir, label: folderBase(dir, a.cfg.Home), note: a.short(dir), icon: iconFolder})
+		folders = append(folders, pickRow{dir: dir, label: folderBase(dir, s.a.cfg.Home), note: s.a.short(dir), icon: iconFolder})
 	}
 	return spaces, append(folders, pickRow{label: noFolder, icon: iconNoFolder})
 }
@@ -97,60 +97,60 @@ func (a *App) places() (spaces, folders []pickRow) {
 // two ways to make a choice of one's own, and the way to the place in use,
 // each group under a line. The row of the place in use takes the focus as the
 // panel opens. No place is offered while a Run goes, which keeps its folder.
-func (a *App) placeRows() {
-	spaces, folders := a.places()
-	picked := a.workspaceOf(a.conv())
-	ui.Show(a.running, func() {
-		ui.Text("The folder can change once the task ends.").Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.Padding(gapTight, menuPad))
+func (s *spaceState) placeRows() {
+	spaces, folders := s.places()
+	picked := s.a.workspaceOf(s.a.conv())
+	ui.Show(s.a.running, func() {
+		ui.Text("The folder can change once the task ends.").Style(style.FontSize(sizeCaption), style.TextColor(s.a.look.muted), style.Padding(gapTight, menuPad))
 	})
 	all := append(slices.Clone(spaces), folders...)
 	focus := slices.IndexFunc(all, func(p pickRow) bool { return p.dir == picked })
 	for i, p := range all {
 		if i == len(spaces) && i > 0 {
-			a.panelRule()
+			s.a.panelRule()
 		}
 		p.picked = p.dir == picked
-		row := a.placeRow("place-"+p.dir, p)
+		row := s.placeRow("place-"+p.dir, p)
 		if i == max(focus, 0) {
 			row.AutoFocus()
 		}
-		row.Disabled(a.running).OnClick(func() { a.pickPlace(p.dir) })
+		row.Disabled(s.a.running).OnClick(func() { s.pickPlace(p.dir) })
 	}
-	a.panelRule()
-	a.placeActions()
-	a.placeVisit(picked)
+	s.a.panelRule()
+	s.placeActions()
+	s.placeVisit(picked)
 }
 
 // placeActions builds the two ways to choose a place of one's own: a folder,
 // with the system's dialog, and a new Workspace.
-func (a *App) placeActions() {
-	if a.cfg.PickFolder != nil {
-		a.placeRow("choose-folder", pickRow{label: "Choose folder…", icon: iconFolder}).Disabled(a.running).OnClick(func() {
-			a.spaces.pickOpen.Set(false)
-			a.pickWorkspace()
+func (s *spaceState) placeActions() {
+	if s.a.cfg.PickFolder != nil {
+		s.placeRow("choose-folder", pickRow{label: "Choose folder…", icon: iconFolder}).Disabled(s.a.running).OnClick(func() {
+			s.pickOpen.Set(false)
+			s.pickFolder()
 		})
 	}
-	a.placeRow("new-workspace", pickRow{label: "New Workspace…", icon: iconWorkspace}).Disabled(a.running).OnClick(func() {
-		a.spaces.pickOpen.Set(false)
-		a.openNewWorkspace()
+	s.placeRow("new-workspace", pickRow{label: "New Workspace…", icon: iconWorkspace}).Disabled(s.a.running).OnClick(func() {
+		s.pickOpen.Set(false)
+		s.openNew()
 	})
 }
 
 // placeVisit builds the way to the place in use: the view of a Workspace, or
 // a folder in Finder. No folder has none.
-func (a *App) placeVisit(dir string) {
+func (s *spaceState) placeVisit(dir string) {
 	row := pickRow{label: "Reveal in Finder", icon: menuLaunch}
 	// [SECURITY] opening a folder that is an app would run it, so the folder is shown and not opened.
-	visit := a.cfg.Reveal
-	if w, ok := a.spaceByDir(dir); ok {
-		row, visit = pickRow{label: "Open Workspace", icon: iconWorkspace}, func(string) { a.openWorkspace(w.ID) }
+	visit := s.a.cfg.Reveal
+	if w, ok := s.byDir(dir); ok {
+		row, visit = pickRow{label: "Open Workspace", icon: iconWorkspace}, func(string) { s.open(w.ID) }
 	}
 	if dir == "" || visit == nil {
 		return
 	}
-	a.panelRule()
-	a.placeRow("visit", row).OnClick(func() {
-		a.spaces.pickOpen.Set(false)
+	s.a.panelRule()
+	s.placeRow("visit", row).OnClick(func() {
+		s.pickOpen.Set(false)
 		visit(dir)
 	})
 }
@@ -158,36 +158,36 @@ func (a *App) placeVisit(dir string) {
 // placeRow builds one row of the panel: an icon, a name, the path in the
 // muted color when the place has one, and a check mark at the end while it
 // is the place in use.
-func (a *App) placeRow(key string, p pickRow) ui.Element {
-	return ui.ButtonBase().Key(key).Style(s.Height(menuRow), s.Padding(0, menuPad, 0, menuPad), s.Radius(radiusPick), s.FontSize(sizeUI), s.TextColor(a.look.text), s.Disabled(s.Opacity(alphaMuted)), rowGround).FocusRing(false).
+func (s *spaceState) placeRow(key string, p pickRow) ui.Element {
+	return ui.ButtonBase().Key(key).Style(style.Height(menuRow), style.Padding(0, menuPad, 0, menuPad), style.Radius(radiusPick), style.FontSize(sizeUI), style.TextColor(s.a.look.text), style.Disabled(style.Opacity(alphaMuted)), rowGround).FocusRing(false).
 		Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose), s.Align(s.Center)).Children(func() {
-				ui.Icon(p.icon).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true), s.TextColor(a.look.text2))
-				ui.Text(p.label).Style(s.SingleLine(true), s.MinWidth(0), s.MaxWidth(placeName))
+			ui.Row().Style(style.Width(style.Fill), style.Gap(gapLoose), style.Align(style.Center)).Children(func() {
+				ui.Icon(p.icon).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true), style.TextColor(s.a.look.text2))
+				ui.Text(p.label).Style(style.SingleLine(true), style.MinWidth(0), style.MaxWidth(placeName))
 				if p.note != "" {
-					ui.Text(p.note).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true), s.Grow(1), s.MinWidth(0)).TruncateMiddle()
+					ui.Text(p.note).Style(style.FontSize(sizeCaption), style.TextColor(s.a.look.muted), style.SingleLine(true), style.Grow(1), style.MinWidth(0)).TruncateMiddle()
 				} else {
 					ui.Spacer()
 				}
 				if p.picked {
-					ui.Icon(iconCheck).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true), s.TextColor(a.look.text2))
+					ui.Icon(iconCheck).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true), style.TextColor(s.a.look.text2))
 				}
 			})
 		})
 }
 
 // pickPlace makes the conversation work in dir, and closes the panel.
-func (a *App) pickPlace(dir string) {
-	a.spaces.pickOpen.Set(false)
-	a.workIn(a.conv(), dir)
+func (s *spaceState) pickPlace(dir string) {
+	s.pickOpen.Set(false)
+	s.workIn(s.a.conv(), dir)
 }
 
 // folderIn is the bound folder of a Workspace that holds dir, written in
 // full: the deepest, when several do. It is false when none does.
-func (a *App) folderIn(w contract.WorkspaceInfo, dir string) (string, bool) {
+func (s *spaceState) folderIn(w contract.WorkspaceInfo, dir string) (string, bool) {
 	root := ""
 	for _, f := range w.Folders {
-		folder := a.expand(f.Path)
+		folder := s.expand(f.Path)
 		if rel, err := filepath.Rel(folder, dir); err == nil && filepath.IsLocal(rel) && len(folder) > len(root) {
 			root = folder
 		}

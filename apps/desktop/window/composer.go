@@ -58,7 +58,7 @@ func (a *App) folderPicker() {
 	box.Children(func() {
 		ui.Show(func() bool { return a.conv() == nil }, func() {
 			ui.Row().Children(func() {
-				a.placeButton()
+				a.spaces.placeButton()
 			})
 		})
 	})
@@ -69,7 +69,7 @@ func (a *App) folderPicker() {
 func (a *App) focusAfterPanels() {
 	ui.Watch(a.composerPanelOpen, func(open, was bool) {
 		// A pick that opens the Workspace view leaves the focus to its field.
-		if was && !open && !a.showsWorkspace() {
+		if was && !open && !a.spaces.shows() {
 			a.focusComposer()
 		}
 	})

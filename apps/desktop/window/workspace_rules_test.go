@@ -83,7 +83,7 @@ func TestRulesAreSavedAsTheFieldIsLeftAndTheViewCloses(t *testing.T) {
 	if c := got[1].change.Rules; c == nil || c.From != "Be brief." || c.Text != "Be brief and kind." {
 		t.Fatalf("closing the view sent %+v", got[1].change)
 	}
-	if r.app.showsWorkspace() {
+	if r.app.spaces.shows() {
 		t.Error("the view stayed open")
 	}
 }
@@ -176,7 +176,7 @@ func TestALeftConflictKeepsTheTypedText(t *testing.T) {
 	r.tt.Key(0, ui.KeyEscape)
 	r.wantSent(1)
 	r.pump("the conflict is known", func() bool { return r.app.spaces.rules["taxes"].conflict.Peek() })
-	r.app.openWorkspace("taxes")
+	r.app.spaces.open("taxes")
 	r.until("the view shows", func() bool { return r.shows("Rules") })
 	r.wantRules("reopened", "Mine.")
 	if !r.shows("The rules were changed meanwhile.") {
@@ -184,7 +184,7 @@ func TestALeftConflictKeepsTheTypedText(t *testing.T) {
 	}
 	// A list read again does not take the text either.
 	reads := r.daemon.spaces.readCount()
-	r.app.reloadWorkspaces()
+	r.app.spaces.reload()
 	r.pump("the list is read", func() bool { return r.daemon.spaces.readCount() > reads })
 	settle(r.tt)
 	r.wantRules("after the list", "Mine.")
@@ -226,12 +226,12 @@ func TestClosingTheWindowKeepsTheRules(t *testing.T) {
 func TestTheAgentsChangeOfTheRules(t *testing.T) {
 	r := spaceView(t, "taxes")
 	r.daemon.spaces.setRules("taxes", "The Agent wrote this.")
-	r.app.reloadWorkspaces()
+	r.app.spaces.reload()
 	r.until("the field takes it", func() bool { return r.rulesArea().Value == "The Agent wrote this." })
 
 	r.typeRules("Typed, not saved.")
 	r.daemon.spaces.setRules("taxes", "The Agent wrote that.")
-	r.app.reloadWorkspaces()
+	r.app.spaces.reload()
 	reads := r.daemon.spaces.readCount()
 	r.pump("the list is read", func() bool { return r.daemon.spaces.readCount() > reads })
 	settle(r.tt)
@@ -326,8 +326,8 @@ func TestTheViewListsTheRulesOfTheWorkspaceAndItsFolders(t *testing.T) {
 	}
 	r.clickBeside("~/Receipts", "Remove")
 	r.until("the rules of the folder go", func() bool { return !r.shows(theirs) && r.shows(own) })
-	r.app.closeWorkspace()
-	r.app.openWorkspace("taxes")
+	r.app.spaces.close()
+	r.app.spaces.open("taxes")
 	r.until("the view is there again", func() bool { return r.shows(own) })
 	if r.shows("The change could not be saved: the disk is full") {
 		t.Error("an old refusal shows in a view opened anew")

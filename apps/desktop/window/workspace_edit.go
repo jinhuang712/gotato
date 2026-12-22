@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -64,99 +64,99 @@ func (e *spaceEdit) failedAt(part string) string {
 
 // failLine builds the reason the Daemon gave for refusing a change of part,
 // while it stands.
-func (a *App) failLine(part string) {
-	ui.Show(func() bool { return a.spaces.edit.failedAt(part) != "" }, func() {
-		ui.Text(func() string { return sentence(a.spaces.edit.failedAt(part)) }).Style(s.FontSize(sizeUI), s.TextColor(a.look.bad))
+func (s *spaceState) failLine(part string) {
+	ui.Show(func() bool { return s.edit.failedAt(part) != "" }, func() {
+		ui.Text(func() string { return sentence(s.edit.failedAt(part)) }).Style(style.FontSize(sizeUI), style.TextColor(s.a.look.bad))
 	})
 }
 
 // deleteSection builds the way to delete the Workspace: a quiet button, and
 // in its place, once clicked, what a delete leaves and the two buttons that
 // answer it.
-func (a *App) deleteSection(id string) {
-	e := &a.spaces.edit
-	ui.Column().Style(s.Gap(gapTight)).Children(func() {
+func (s *spaceState) deleteSection(id string) {
+	e := &s.edit
+	ui.Column().Style(style.Gap(gapTight)).Children(func() {
 		ui.Show(e.confirm, func() {
-			ui.Row().Style(s.Gap(gapLoose), s.Align(s.Center), s.Margin(0, 0, 0, -padControl)).Children(func() {
-				ui.Text("Delete this Workspace? Its folders and conversations stay.").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.Padding(0, 0, 0, padControl))
-				a.textButton("delete-yes", "Delete", nil, nil).Style(s.TextColor(a.look.bad)).OnClick(func() { a.deleteSpace(id) })
-				a.textButton("delete-no", "Cancel", nil, nil).OnClick(func() { e.confirm.Set(false) })
+			ui.Row().Style(style.Gap(gapLoose), style.Align(style.Center), style.Margin(0, 0, 0, -padControl)).Children(func() {
+				ui.Text("Delete this Workspace? Its folders and conversations stay.").Style(style.FontSize(sizeUI), style.TextColor(s.a.look.text2), style.Padding(0, 0, 0, padControl))
+				s.a.textButton("delete-yes", "Delete", nil, nil).Style(style.TextColor(s.a.look.bad)).OnClick(func() { s.delete(id) })
+				s.a.textButton("delete-no", "Cancel", nil, nil).OnClick(func() { e.confirm.Set(false) })
 			})
 		}, func() {
-			ui.Row().Style(s.Margin(0, 0, 0, -padControl)).Children(func() {
-				a.textButton("delete", "Delete Workspace", nil, nil).Style(s.TextColor(a.look.muted)).OnClick(func() { e.confirm.Set(true) })
+			ui.Row().Style(style.Margin(0, 0, 0, -padControl)).Children(func() {
+				s.a.textButton("delete", "Delete Workspace", nil, nil).Style(style.TextColor(s.a.look.muted)).OnClick(func() { e.confirm.Set(true) })
 			})
 		})
-		a.failLine(partDelete)
+		s.failLine(partDelete)
 	})
 }
 
-// deleteSpace ends the Workspace and closes its view. Its folders and its
+// delete ends the Workspace and closes its view. Its folders and its
 // conversations stay.
-func (a *App) deleteSpace(id string) {
-	if a.cfg.Backend == nil {
+func (s *spaceState) delete(id string) {
+	if s.a.cfg.Backend == nil {
 		return
 	}
-	a.spaces.edit.failed.Set(spaceFail{})
+	s.edit.failed.Set(spaceFail{})
 	go func() {
-		err := a.cfg.Backend.RemoveWorkspace(a.ctx, id)
-		a.cfg.Post(func() {
+		err := s.a.cfg.Backend.RemoveWorkspace(s.a.ctx, id)
+		s.a.cfg.Post(func() {
 			if err != nil {
-				a.spaces.edit.failed.Set(spaceFail{partDelete, reasonOf(err)})
+				s.edit.failed.Set(spaceFail{partDelete, reasonOf(err)})
 				return
 			}
-			a.closeWorkspace()
-			a.dropSpace(id)
-			a.reloadWorkspaces()
-			a.reloadSessions()
+			s.close()
+			s.drop(id)
+			s.reload()
+			s.a.reloadSessions()
 		})
 	}()
 }
 
-// newSpaceBody builds the view of a Workspace that is yet to be made: its
+// newBody builds the view of a Workspace that is yet to be made: its
 // name, empty, the folders it will bind, and Create. Nothing is written
 // until Create.
-func (a *App) newSpaceBody() {
-	e := &a.spaces.edit
+func (s *spaceState) newBody() {
+	e := &s.edit
 	blank := func() bool { return strings.TrimSpace(e.name.Get()) == "" }
-	ui.Column().Style(s.Gap(gapTight)).Children(func() {
-		ui.Row().Style(s.Gap(gapLoose), s.Align(s.Start)).Children(func() {
-			a.nameField(func(string) { a.createSpace() }, a.closeWorkspace, func(string) {}).Style(s.Grow(1))
-			a.closeSpaceButton().OnClick(a.closeWorkspace)
+	ui.Column().Style(style.Gap(gapTight)).Children(func() {
+		ui.Row().Style(style.Gap(gapLoose), style.Align(style.Start)).Children(func() {
+			s.nameField(func(string) { s.create() }, s.close, func(string) {}).Style(style.Grow(1))
+			s.closeButton().OnClick(s.close)
 		})
 	})
-	a.foldersSection(a.draftSource())
-	ui.Column().Style(s.Gap(gapTight)).Children(func() {
+	s.foldersSection(s.draftSource())
+	ui.Column().Style(style.Gap(gapTight)).Children(func() {
 		ui.Row().Children(func() {
-			a.solid(a.textButton("create", "Create", nil, nil)).Disabled(blank).OnClick(a.createSpace)
+			s.a.solid(s.a.textButton("create", "Create", nil, nil)).Disabled(blank).OnClick(s.create)
 		})
-		a.failLine(partCreate)
+		s.failLine(partCreate)
 	})
 }
 
-// createSpace makes the Workspace the draft describes, shows its view, and
+// create makes the Workspace the draft describes, shows its view, and
 // makes it the place the conversation works in, or the next one when none is
 // open.
-func (a *App) createSpace() {
-	e := &a.spaces.edit
+func (s *spaceState) create() {
+	e := &s.edit
 	name := strings.TrimSpace(e.name.Peek())
-	if name == "" || a.spaces.making || a.cfg.Backend == nil {
+	if name == "" || s.making || s.a.cfg.Backend == nil {
 		return
 	}
-	a.spaces.making = true
+	s.making = true
 	e.failed.Set(spaceFail{})
-	body, cv := contract.NewWorkspace{Name: name, Folders: slices.Clone(e.folders.Peek())}, a.conv()
+	body, cv := contract.NewWorkspace{Name: name, Folders: slices.Clone(e.folders.Peek())}, s.a.conv()
 	go func() {
-		w, err := a.cfg.Backend.NewWorkspace(a.ctx, body)
-		a.cfg.Post(func() {
-			a.spaces.making = false
+		w, err := s.a.cfg.Backend.NewWorkspace(s.a.ctx, body)
+		s.a.cfg.Post(func() {
+			s.making = false
 			if err != nil {
 				e.failed.Set(spaceFail{partCreate, reasonOf(err)})
 				return
 			}
-			a.replaceSpace(w)
-			a.workIn(cv, w.Dir)
-			a.openWorkspace(w.ID)
+			s.replace(w)
+			s.workIn(cv, w.Dir)
+			s.open(w.ID)
 		})
 	}()
 }

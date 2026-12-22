@@ -134,7 +134,7 @@ func TestTheChevronFoldsAndTheNameOpens(t *testing.T) {
 	if !slices.Contains(r.app.prefs.Peek().Folded, taxesDir) {
 		t.Errorf("the folded groups are %q", r.app.prefs.Peek().Folded)
 	}
-	if r.app.showsWorkspace() {
+	if r.app.spaces.shows() {
 		t.Error("the chevron opened the view")
 	}
 	if err := r.tt.Click("Unfold"); err != nil {
@@ -166,10 +166,10 @@ func TestTheMenuOfAWorkspace(t *testing.T) {
 	settle(r.tt)
 	r.tt.Type("Taxes 2026")
 	r.tt.Key(0, ui.KeyEnter)
-	r.until("the new name shows", func() bool { w, _ := r.app.spaceByID("taxes"); return w.Name == "Taxes 2026" })
+	r.until("the new name shows", func() bool { w, _ := r.app.spaces.byID("taxes"); return w.Name == "Taxes 2026" })
 	rightClicked(t, r.tt, "Boat").Key(0, ui.KeyD)
 	settle(r.tt)
-	if _, ok := r.app.spaceByID("boat"); !ok || !r.shows("Its folders and conversations stay.") {
+	if _, ok := r.app.spaces.byID("boat"); !ok || !r.shows("Its folders and conversations stay.") {
 		t.Errorf("Delete of the menu shows %q, with the Workspace there: %v", r.tt.Texts(), ok)
 	}
 }

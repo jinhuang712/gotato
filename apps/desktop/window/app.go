@@ -261,7 +261,7 @@ func (a *App) initViews() {
 	a.settingsShown = ui.NewSignal(false)
 	a.settingsPage = ui.NewSignal(0)
 	a.inspection = ui.NewSignal(inspectionTarget{})
-	a.spaces = newSpaceState()
+	a.spaces = newSpaceState(a)
 	a.search = newSearching(a)
 	a.models = newModelsView(a)
 	a.mcp = newMCPView(a)
@@ -282,7 +282,7 @@ func (a *App) initViews() {
 // Daemon. The Runs go on there. It is called once the window handles no more
 // input.
 func (a *App) Close() {
-	a.keepRules()
+	a.spaces.keepRules()
 	a.stop()
 }
 

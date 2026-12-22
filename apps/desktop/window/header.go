@@ -56,20 +56,20 @@ func (a *App) headerFolder() {
 		s.When(a.spaces.pickOpen, s.Background(a.look.fill)), ground)
 	b.Children(func() {
 		ui.Row().Style(s.Gap(headerIconGap), s.Align(s.Center)).Children(func() {
-			ui.Show(a.inSpace, func() {
+			ui.Show(a.spaces.inSpace, func() {
 				ui.Icon(iconWorkspace).Style(s.Width(headerIcon), s.Height(headerIcon), s.NoShrink(true))
 			})
 			ui.Text(a.folder).Style(s.SingleLine(true), s.MinWidth(0))
 		})
 	})
-	a.placePanel(b, ui.SideBottom)
+	a.spaces.placePanel(b, ui.SideBottom)
 }
 
 // folder writes the folder of the open conversation, or of a new one: the
 // name of its Workspace, when it works in one.
 func (a *App) folder() string {
 	dir := a.workspaceOf(a.conv())
-	if w, ok := a.spaceByDir(dir); ok {
+	if w, ok := a.spaces.byDir(dir); ok {
 		return w.Name
 	}
 	return cmp.Or(brief(a.short(dir)), noFolder)
@@ -96,7 +96,7 @@ func (a *App) title() string {
 	if a.settingsShown.Get() {
 		return ""
 	}
-	if a.showsWorkspace() {
+	if a.spaces.shows() {
 		return "Workspace"
 	}
 	if a.search.shows() {

@@ -19,6 +19,7 @@ type wsTarget struct {
 // spaceState is what the window knows of the named Workspaces: the list the
 // Daemon gave, the view that shows one, and what the person typed into it.
 type spaceState struct {
+	a *App
 	// list is the Daemon's list, by name. heard says the Daemon answered at
 	// least once, and gen counts the changes the window made to the list
 	// itself, so that an answer that was asked for before one is dropped.
@@ -42,8 +43,9 @@ type spaceState struct {
 }
 
 // newSpaceState returns the state of a window that knows no Workspace.
-func newSpaceState() spaceState {
+func newSpaceState(a *App) spaceState {
 	return spaceState{
+		a:      a,
 		list:   ui.NewSignalFunc(contract.WorkspaceList{}, nil),
 		target: ui.NewSignal(wsTarget{}),
 		skills: ui.NewSignalFunc([]contract.SkillInfo(nil), slices.Equal[[]contract.SkillInfo]),
@@ -51,43 +53,43 @@ func newSpaceState() spaceState {
 	}
 }
 
-// reloadWorkspaces asks the Daemon for its list of named Workspaces. A Daemon
+// reload asks the Daemon for its list of named Workspaces. A Daemon
 // that cannot answer leaves the list as it is.
-func (a *App) reloadWorkspaces() {
-	gen := a.spaces.gen
+func (s *spaceState) reload() {
+	gen := s.gen
 	go func() {
-		list, err := a.cfg.Backend.Workspaces(a.ctx)
-		a.cfg.Post(func() {
-			if err == nil && gen == a.spaces.gen {
-				a.setSpaces(list)
-				a.loadSpaceSkills()
-				a.rules.refreshRules()
+		list, err := s.a.cfg.Backend.Workspaces(s.a.ctx)
+		s.a.cfg.Post(func() {
+			if err == nil && gen == s.gen {
+				s.set(list)
+				s.loadSkills()
+				s.a.rules.refreshRules()
 			}
 		})
 	}()
 }
 
-// setSpaces takes the list of Workspaces the Daemon gave. The rules of each
+// set takes the list of Workspaces the Daemon gave. The rules of each
 // follow the file unless the person has typed what is not saved, and the
 // view of a Workspace that is gone closes.
-func (a *App) setSpaces(list contract.WorkspaceList) {
-	a.spaces.heard = true
-	a.spaces.list.Set(list)
+func (s *spaceState) set(list contract.WorkspaceList) {
+	s.heard = true
+	s.list.Set(list)
 	for _, w := range list.Workspaces {
-		if d := a.spaces.rules[w.ID]; d != nil {
+		if d := s.rules[w.ID]; d != nil {
 			d.read(w.Rules)
 		}
 	}
-	t := a.spaces.target.Peek()
-	if _, ok := a.spaceByID(t.id); t.id != "" && !ok {
-		a.closeWorkspace()
+	t := s.target.Peek()
+	if _, ok := s.byID(t.id); t.id != "" && !ok {
+		s.close()
 	}
 }
 
-// replaceSpace puts a Workspace the Daemon answered with in the list, in
+// replace puts a Workspace the Daemon answered with in the list, in
 // place of the one of its ID, or by its name when the list had none.
-func (a *App) replaceSpace(w contract.WorkspaceInfo) {
-	list := a.spaces.list.Peek()
+func (s *spaceState) replace(w contract.WorkspaceInfo) {
+	list := s.list.Peek()
 	list.Workspaces = slices.Clone(list.Workspaces)
 	if i := slices.IndexFunc(list.Workspaces, func(o contract.WorkspaceInfo) bool { return o.ID == w.ID }); i >= 0 {
 		list.Workspaces[i] = w
@@ -97,23 +99,23 @@ func (a *App) replaceSpace(w contract.WorkspaceInfo) {
 			return strings.Compare(strings.ToLower(x.Name), strings.ToLower(y.Name))
 		})
 	}
-	a.spaces.gen++
-	a.setSpaces(list)
+	s.gen++
+	s.set(list)
 }
 
-// dropSpace takes a Workspace out of the list.
-func (a *App) dropSpace(id string) {
-	list := a.spaces.list.Peek()
+// drop takes a Workspace out of the list.
+func (s *spaceState) drop(id string) {
+	list := s.list.Peek()
 	list.Workspaces = slices.DeleteFunc(slices.Clone(list.Workspaces), func(w contract.WorkspaceInfo) bool { return w.ID == id })
-	a.spaces.gen++
-	delete(a.spaces.rules, id)
-	a.setSpaces(list)
+	s.gen++
+	delete(s.rules, id)
+	s.set(list)
 }
 
-// spaceByID finds a named Workspace by its ID. A binding that calls it
+// byID finds a named Workspace by its ID. A binding that calls it
 // follows the list.
-func (a *App) spaceByID(id string) (contract.WorkspaceInfo, bool) {
-	for _, w := range a.spaces.list.Get().Workspaces {
+func (s *spaceState) byID(id string) (contract.WorkspaceInfo, bool) {
+	for _, w := range s.list.Get().Workspaces {
 		if w.ID == id {
 			return w, true
 		}
@@ -121,13 +123,13 @@ func (a *App) spaceByID(id string) (contract.WorkspaceInfo, bool) {
 	return contract.WorkspaceInfo{}, false
 }
 
-// spaceByDir finds the named Workspace whose directory is dir. A binding that
+// byDir finds the named Workspace whose directory is dir. A binding that
 // calls it follows the list.
-func (a *App) spaceByDir(dir string) (contract.WorkspaceInfo, bool) {
+func (s *spaceState) byDir(dir string) (contract.WorkspaceInfo, bool) {
 	if dir == "" {
 		return contract.WorkspaceInfo{}, false
 	}
-	for _, w := range a.spaces.list.Get().Workspaces {
+	for _, w := range s.list.Get().Workspaces {
 		if w.Dir == dir {
 			return w, true
 		}
@@ -135,29 +137,29 @@ func (a *App) spaceByDir(dir string) (contract.WorkspaceInfo, bool) {
 	return contract.WorkspaceInfo{}, false
 }
 
-// showSpace opens the Workspace view on target with nothing else showing in
+// show opens the Workspace view on target with nothing else showing in
 // the conversation's place, and with what the person did in an earlier view
 // forgotten.
-func (a *App) showSpace(target wsTarget, folders []string) {
-	a.showOnly(paneWorkspace)
-	a.spaces.edit.reset(folders)
-	a.spaces.skills.Set(nil)
-	a.spaces.target.Set(target)
+func (s *spaceState) show(target wsTarget, folders []string) {
+	s.a.showOnly(paneWorkspace)
+	s.edit.reset(folders)
+	s.skills.Set(nil)
+	s.target.Set(target)
 }
 
-// loadSpaceSkills asks for the skills of the shown Workspace and of its
+// loadSkills asks for the skills of the shown Workspace and of its
 // folders, without the global ones.
-func (a *App) loadSpaceSkills() {
-	t := a.spaces.target.Peek()
-	w, ok := a.spaceByID(t.id)
-	if !ok || a.cfg.Backend == nil {
+func (s *spaceState) loadSkills() {
+	t := s.target.Peek()
+	w, ok := s.byID(t.id)
+	if !ok || s.a.cfg.Backend == nil {
 		return
 	}
 	go func() {
-		catalog, err := a.cfg.Backend.Catalog(a.ctx, w.Dir)
-		a.cfg.Post(func() {
-			if err == nil && a.spaces.target.Peek() == t {
-				a.spaces.skills.Set(slices.DeleteFunc(slices.Clone(catalog.Skills), func(s contract.SkillInfo) bool { return s.Layer == layerGlobal }))
+		catalog, err := s.a.cfg.Backend.Catalog(s.a.ctx, w.Dir)
+		s.a.cfg.Post(func() {
+			if err == nil && s.target.Peek() == t {
+				s.skills.Set(slices.DeleteFunc(slices.Clone(catalog.Skills), func(sk contract.SkillInfo) bool { return sk.Layer == layerGlobal }))
 			}
 		})
 	}()

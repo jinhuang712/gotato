@@ -145,7 +145,7 @@ func (k *keptRules) headOf(dir string) placeHead {
 	if dir == "" {
 		return placeHead{icon: iconEverywhere, name: "Every project"}
 	}
-	return placeHead{k.a.placeIcon(dir), k.a.placeNameOf(dir), k.nearOf(dir)}
+	return placeHead{k.a.spaces.placeIcon(dir), k.a.spaces.placeNameOf(dir), k.nearOf(dir)}
 }
 
 // placeRules builds the rules of the place dir under its name.
@@ -172,12 +172,12 @@ func (k *keptRules) ruleRows(dir string) {
 // place with rules has the same name, and "" otherwise.
 func (k *keptRules) nearOf(dir string) string {
 	a := k.a
-	if _, named := a.spaceByDir(dir); named {
+	if _, named := a.spaces.byDir(dir); named {
 		return ""
 	}
 	var groups []*folderGroup
 	for _, place := range rulePlaces(k.list.Get().Rules) {
-		if _, named := a.spaceByDir(place); !named {
+		if _, named := a.spaces.byDir(place); !named {
 			groups = append(groups, &folderGroup{dir: place})
 		}
 	}

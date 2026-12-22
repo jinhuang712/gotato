@@ -108,7 +108,7 @@ func (s *searching) pills() {
 		s.pill(searchPill{key: "place", name: "Where", icon: iconFolder, fill: s.placeItems,
 			label: func() string {
 				if f().placed {
-					return s.a.placeNameOf(f().place)
+					return s.a.spaces.placeNameOf(f().place)
 				}
 				return "All places"
 			}, set: func() bool { return f().placed }})
@@ -216,7 +216,7 @@ func (s *searching) placeItems(m *letterMenu) {
 		places = append(places, foundPlace{dir: f.place})
 	}
 	for _, p := range places {
-		name := s.a.placeNameOf(p.dir)
+		name := s.a.spaces.placeNameOf(p.dir)
 		key, ok := freeLetter(name, used)
 		if !ok {
 			// [LIMITATION] a menu holds 26 entries, one to a letter: the places with the fewest conversations found are left out.
@@ -224,13 +224,4 @@ func (s *searching) placeItems(m *letterMenu) {
 		}
 		m.Item(name, key).Radio(f.placed && f.place == p.dir).Note(strconv.Itoa(p.count)).OnClick(func() { s.setFilter(func(f *searchFilter) { f.placed, f.place = true, p.dir }) })
 	}
-}
-
-// placeNameOf is the name of the named Workspace whose folder is dir, or of
-// the folder, or noFolder for none.
-func (a *App) placeNameOf(dir string) string {
-	if w, ok := a.spaceByDir(dir); ok {
-		return w.Name
-	}
-	return folderBase(dir, a.cfg.Home)
 }

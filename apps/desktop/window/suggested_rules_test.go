@@ -296,7 +296,7 @@ func TestSuggestedChangeFollowsTheNameOfItsWorkspace(t *testing.T) {
 	r.until("the change shows", func() bool { return r.shows("for Python files in Taxes.") })
 	renamed := taxesSpace()
 	renamed.Name = "Taxes 2026"
-	r.app.replaceSpace(renamed)
+	r.app.spaces.replace(renamed)
 	settle(r.tt)
 	if !r.shows("For Python files in Taxes 2026\n") || !r.shows("for Python files in Taxes 2026.") {
 		t.Errorf("after the new name the card shows %q", r.tt.Texts())

@@ -51,7 +51,7 @@ func (a *App) reload() {
 		})
 	}()
 	a.reloadSessions()
-	a.reloadWorkspaces()
+	a.spaces.reload()
 	a.reloadTasks()
 	a.mcp.reloadMCP()
 	a.suggested.reloadSuggested()
@@ -124,9 +124,9 @@ func (a *App) noticed(n contract.Notice) {
 			a.mcp.reloadMCP()
 		}
 		a.reloadSessions()
-		a.reloadWorkspaces()
+		a.spaces.reload()
 	case contract.NoticeWorkspaces:
-		a.reloadWorkspaces()
+		a.spaces.reload()
 	case contract.NoticeCatalog:
 		a.reload()
 	case contract.NoticeTasks:

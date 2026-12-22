@@ -62,8 +62,8 @@ func (a *App) fileReview(cv *conversation, target string) {
 
 func (a *App) reviewFile(cv *conversation, path string) {
 	root := a.workspaceOf(cv)
-	if w, ok := a.spaceByDir(root); ok {
-		root, _ = a.folderIn(w, filepath.Dir(path))
+	if w, ok := a.spaces.byDir(root); ok {
+		root, _ = a.spaces.folderIn(w, filepath.Dir(path))
 	}
 	local := ui.NewSignal(false)
 	ui.Row().Style(s.NoShrink(true), s.Gap(gapTight)).Children(func() {

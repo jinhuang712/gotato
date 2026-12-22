@@ -118,7 +118,7 @@ func TestAPlaceFollowsTheNameOfItsWorkspace(t *testing.T) {
 		spaces []contract.WorkspaceInfo
 		want   string
 	}{{[]contract.WorkspaceInfo{named}, "Taxes 2026"}, {nil, "taxes"}} {
-		r.app.setSpaces(contract.WorkspaceList{Workspaces: c.spaces})
+		r.app.spaces.set(contract.WorkspaceList{Workspaces: c.spaces})
 		r.tt.Frame()
 		if !r.shows(c.want) {
 			t.Errorf("the page does not show %q: %q", c.want, r.tt.Texts())

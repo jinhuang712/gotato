@@ -28,7 +28,7 @@ func spaceView(t *testing.T, id string) *rig {
 	r.app.ToggleSidebar()
 	r.tt.Resize(rigWidth, spaceHeight)
 	settle(r.tt)
-	r.app.openWorkspace(id)
+	r.app.spaces.open(id)
 	r.until("the view and its skills show", func() bool { return r.shows("Folders") && (id != "taxes" || r.shows("Sort receipts")) })
 	return r
 }
@@ -70,8 +70,8 @@ func TestAnEmptyWorkspaceSaysWhatToDo(t *testing.T) {
 	r := spaceSide(t)
 	r.app.ToggleSidebar()
 	r.daemon.spaces.set(func(f *fakeSpaces) { f.list[0].Problems = []string{"workspace.json: invalid character"} })
-	r.app.reloadWorkspaces()
-	r.app.openWorkspace("boat")
+	r.app.spaces.reload()
+	r.app.spaces.open("boat")
 	r.until("the view shows", func() bool { return r.shows("Folders") && r.shows("workspace.json: invalid character") })
 	for _, want := range []string{"No folders yet. Add the ones this work is in.", "No skills yet. Ask for one in a conversation here."} {
 		if !r.shows(want) {
@@ -97,13 +97,13 @@ func TestEveryWayOutClosesTheWorkspaceView(t *testing.T) {
 		"a conversation":   func(r *rig) { r.app.open("s2") },
 		"New conversation": func(r *rig) { r.app.NewConversation() },
 		"Settings":         func(r *rig) { r.app.ToggleSettings() },
-		"Context":          func(r *rig) { r.app.open("s2"); r.app.openWorkspace("taxes"); r.app.ToggleContext() },
+		"Context":          func(r *rig) { r.app.open("s2"); r.app.spaces.open("taxes"); r.app.ToggleContext() },
 	}
 	for name, way := range ways {
 		r := spaceView(t, "taxes")
 		way(r)
 		settle(r.tt)
-		if r.app.showsWorkspace() {
+		if r.app.spaces.shows() {
 			t.Errorf("%s left the view open", name)
 		}
 	}
@@ -113,8 +113,8 @@ func TestEveryWayOutClosesTheWorkspaceView(t *testing.T) {
 func TestAWorkspaceThatIsGoneClosesItsView(t *testing.T) {
 	r := spaceView(t, "taxes")
 	r.daemon.spaces.set(func(f *fakeSpaces) { f.list = f.list[:2] })
-	r.app.reloadWorkspaces()
-	r.until("the view closes", func() bool { return !r.app.showsWorkspace() })
+	r.app.spaces.reload()
+	r.until("the view closes", func() bool { return !r.app.spaces.shows() })
 }
 
 // The New conversation button starts a conversation that works in the
@@ -125,8 +125,8 @@ func TestNewConversationInTheWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(r.tt)
-	if r.app.showsWorkspace() || r.app.workspace.Peek() != taxesDir {
-		t.Errorf("the view shows %v and the new conversation works in %q", r.app.showsWorkspace(), r.app.workspace.Peek())
+	if r.app.spaces.shows() || r.app.workspace.Peek() != taxesDir {
+		t.Errorf("the view shows %v and the new conversation works in %q", r.app.spaces.shows(), r.app.workspace.Peek())
 	}
 }
 
@@ -146,7 +146,7 @@ func TestRenamingAWorkspace(t *testing.T) {
 		settle(r.tt)
 	}
 	edit("Taxes", "Income tax", func() { r.tt.Key(0, ui.KeyEscape) })
-	if got := r.daemon.spaces.sent(); len(got) != 0 || !r.app.showsWorkspace() || !r.shows("Taxes") {
+	if got := r.daemon.spaces.sent(); len(got) != 0 || !r.app.spaces.shows() || !r.shows("Taxes") {
 		t.Fatalf("Escape sent %v and left %q", got, r.tt.Texts())
 	}
 	edit("Taxes", "   ", func() { r.tt.Key(0, ui.KeyEnter) })
@@ -212,11 +212,11 @@ func TestRevealAFolderAndRemoveTheLast(t *testing.T) {
 	r.daemon.spaces.set(func(f *fakeSpaces) {
 		f.list[2].Folders = []contract.WorkspaceFolder{{Path: "~/Receipts"}, {Path: "/Volumes/Backup/Scans", Missing: true}}
 	})
-	r.app.reloadWorkspaces()
+	r.app.spaces.reload()
 	r.until("the list loads", func() bool { return len(r.app.spaces.list.Peek().Workspaces[2].Folders) == 2 })
 	var shown []string
 	r.app.cfg.Reveal = func(path string) { shown = append(shown, path) }
-	r.app.openWorkspace("taxes")
+	r.app.spaces.open("taxes")
 	r.until("the view shows", func() bool { return r.shows("Folders") })
 	if _, ok := r.tt.Find("Reveal in Finder"); !ok {
 		t.Fatalf("no row offers Reveal in Finder: %q", r.tt.Texts())
@@ -284,7 +284,7 @@ func TestDeletingAWorkspaceTakesTwoSteps(t *testing.T) {
 	if err := r.tt.Click("Delete"); err != nil {
 		t.Fatal(err)
 	}
-	r.until("the view closes", func() bool { return !r.app.showsWorkspace() })
+	r.until("the view closes", func() bool { return !r.app.spaces.shows() })
 	if got := r.daemon.spaces.removedList(); !slices.Equal(got, []string{"taxes"}) {
 		t.Errorf("removed %q", got)
 	}
@@ -307,7 +307,7 @@ func TestARefusedDeleteIsSaid(t *testing.T) {
 	settle(r.tt)
 	_ = r.tt.Click("Delete")
 	r.until("the reason shows", func() bool { return r.shows("The Workspace is in use") })
-	if !r.app.showsWorkspace() {
+	if !r.app.spaces.shows() {
 		t.Error("the view closed")
 	}
 }
