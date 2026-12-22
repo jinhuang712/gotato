@@ -161,6 +161,46 @@ func TestTipsAndNoticesRenderWithIcons(t *testing.T) {
 	}
 }
 
+// A reply that an interrupt cut off keeps what it said, and under it stands the
+// line the model is told, before the message that interrupted it.
+func TestACutOffReplySaysWhyItStops(t *testing.T) {
+	const said, why = "I will split the file", "The reply above was cut off here due to user interrupt."
+	a := sampleApp()
+	cv := newConversation("s1", func() {})
+	var n uint64
+	head := func() core.Header {
+		n++
+		h := core.NewHeader("s1", "run-1", 1)
+		h.Number, h.Time = n, fixedNow.Add(time.Duration(n)*time.Second)
+		return h
+	}
+	text := func(s string) []models.ContentPart {
+		return []models.ContentPart{{Kind: models.ContentKindText, Text: s}}
+	}
+	for _, e := range []core.Event{
+		core.RunStarted{Header: head()},
+		core.MessageCommitted{Header: head(), Message: models.UserMessage("Split it"), Source: core.MessageSourcePrompt},
+		core.ReplyStarted{Header: head(), MessageID: "a1"},
+		core.ReplyCutOff{Header: head(), Message: models.Message{ID: "a1", Role: models.RoleAssistant, Parts: text(said)}},
+		core.NoticeCommitted{Header: head(), Message: models.Message{ID: "n1", Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: core.NoticeReplyCutOff}, Parts: text(why)}},
+		core.MessageCommitted{Header: head(), Message: models.UserMessage("Stop, rename it"), Source: core.MessageSourceInterrupt},
+	} {
+		cv.live.Peek().Apply(e)
+	}
+	a.convs["s1"] = cv
+	a.selected.Set("s1")
+	tt := ui.NewTester(a.View, snapWidth, snapHeight)
+	settle(tt)
+	at := -1
+	for _, want := range []string{said, why, "Stop, rename it"} {
+		next := slices.Index(tt.Texts(), want)
+		if next <= at {
+			t.Fatalf("%q does not follow what comes before it: %q", want, tt.Texts())
+		}
+		at = next
+	}
+}
+
 // Snapshots the four notice and tip surfaces in light and dark appearance.
 func TestSnapshotNoticeIcons(t *testing.T) {
 	a := sampleApp()

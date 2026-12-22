@@ -11,7 +11,7 @@ UI and UX
 ├── ✅ 1 S1 Empty session — Empty conversation starter with rotating prompt line, centered floating Composer, and PlacePicker.  [screen-empty-session]
 ├── ✅ 2 S2 Conversation shell — Centered reading column with streaming Markdown, the model's thoughts and tool calls as lines of work, selection/copy, Outline, and floating Composer.  [screen-conversation]
 │   ├── ✅ 2.1 ComposerInput — IME-safe composer with an expandable draft, attachments, model and effort selectors, and Run controls.  [part-composer]
-│   ├── 🟨 2.2 Stream notices — Inline thinking lines, cut-off reply notices, asynchronous pills, compaction dividers, and terminal run notices.  [part-stream-notices]
+│   ├── ✅ 2.2 Stream notices — Inline thinking lines, cut-off reply notices, asynchronous pills, compaction dividers, and terminal run notices.  [part-stream-notices]
 │   ├── 🟨 2.3 Right-click menus — Single-key actions on rows, messages, tool calls, queues, compactions, cards and settings. Replies open Usage. Compactions link to their token counts.  [menu-context-menus]
 │   ├── ✅ 2.4 Inline popovers — Inline popovers for the conversation header, models, efforts, send mode, folder and workspace picker.  [menu-popovers]
 │   └── 🟨 2.5 OS menu bar — Native File, Edit, View, Session and Help commands follow the visible conversation and its Run. The macOS menu itself awaits the release check.  [menu-os-menu-bar]
@@ -191,7 +191,7 @@ The maintainer chose B for long drafts on 2026-12-20. Open [the selected state](
 <a id="part-stream-notices"></a>
 ### 2.2 Stream notices
 
-`part-stream-notices` · 🟨 building · P1 · part
+`part-stream-notices` · ✅ verified · P1 · part
 
 Inline thinking lines, cut-off reply notices, asynchronous pills, compaction dividers, and terminal run notices.
 
@@ -204,6 +204,8 @@ Explored icon treatments for tips, banners, stream notices, compaction dividers,
 | C (solid badges / minimal text-only) | Filled circles on dock/banners; text-only stream pills & dividers | Not chosen — solid badges too loud; monochrome bare strokes stay lighter |
 
 Implemented in `apps/desktop/window/{icons,compact_size,dock,signin,stream,queue}.go` and verified in `apps/desktop/window/notice_icons_test.go`.
+
+**Proof**: Offscreen 2026-12-22. TestTipsAndNoticesRenderWithIcons, TestNoticeIconsParseAndChoose, TestACutOffReplySaysWhyItStops, TestAThoughtAloneStandsAsItsOwnLine, TestACompactionUnfoldsWhatItKept and TestAFailedRunShowsWhatTheProviderAnswered passed. TestSnapshotNoticeIcons draws both themes. No person has checked them on a lit screen.
 
 **Files** (2):
 
@@ -375,7 +377,7 @@ A moving G beside live work, still tool icons, ProgressCard, QueueBar and interr
 **Uses** (3):
 
 - ✅ [ComposerInput](#part-composer)
-- 🟨 [Stream notices](#part-stream-notices)
+- ✅ [Stream notices](#part-stream-notices)
 - ✅ [Inline popovers](#menu-popovers)
 
 <a id="part-tool-call-card"></a>
@@ -674,7 +676,7 @@ On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-ba
 **Uses** (7):
 
 - ✅ [ComposerInput](#part-composer)
-- 🟨 [Stream notices](#part-stream-notices)
+- ✅ [Stream notices](#part-stream-notices)
 - 🟨 [Right-click menus](#menu-context-menus)
 - ✅ [Inline popovers](#menu-popovers)
 - 🟨 [OS menu bar](#menu-os-menu-bar)
