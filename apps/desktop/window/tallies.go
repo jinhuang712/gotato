@@ -161,7 +161,8 @@ func textWidth(text string, size float32) float32 {
 func (a *App) inspectionCounts(total, label string, kinds []tally, extra func()) {
 	ui.Column().Label(label).Style(s.NoShrink(true), s.Gap(cardBarUnder), s.Margin(0, 0, cardBarUnder, 0)).Children(func() {
 		measurementHeading(func() string { return total }, extra)
-		if len(kinds) != 0 {
+		// With files of one kind, the total and the heading of the list say it.
+		if len(kinds) > 1 {
 			ui.Row().Style(s.Wrap(true), s.Gap(totalApart)).Children(func() {
 				for _, k := range kinds {
 					ui.Row().Style(s.Gap(kindGap), s.NoShrink(true)).Children(func() {

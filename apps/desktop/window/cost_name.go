@@ -45,11 +45,15 @@ func costNameOf(items []*timeline.Item, r costRequest) requestName {
 	return name
 }
 
-// toolTrigger names the tool call before a request with what it was done to, and
-// counts the calls that ran beside it. A command stands for itself.
+// toolTrigger names the tool call before a request, looking in the conversation
+// for what it was done to when the request does not say.
 func toolTrigger(items []*timeline.Item, r costRequest) (title, full string) {
-	origin := r.turn.Origin
-	subject := orDefault(origin.Subject, calledWith(items, r))
+	return triggerOf(r.turn.Origin, orDefault(r.turn.Origin.Subject, calledWith(items, r)))
+}
+
+// triggerOf names the tool call before a request with its subject, what it was
+// done to, and counts the calls that ran beside it. A command stands for itself.
+func triggerOf(origin timeline.RequestOrigin, subject string) (title, full string) {
 	title, full = toolName(origin.ToolID), toolName(origin.ToolID)
 	switch {
 	case subject == "":

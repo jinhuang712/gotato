@@ -10,6 +10,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -134,5 +135,33 @@ func TestAPageFadesWhereItGoesOn(t *testing.T) {
 	over, under = tt.Image().RGBAAt(50, 1), tt.Image().RGBAAt(50, 198)
 	if over.R < 150 || under.R > 40 {
 		t.Errorf("at the foot the ends are %v and %v", over, under)
+	}
+}
+
+// With files of one kind the page of the files says their number once over the
+// list, and with more it counts each kind.
+func TestFilesOfOneKindAreCountedOnce(t *testing.T) {
+	one := []tally{{iconAlert, s.Color{}, 6, "read"}}
+	for _, kinds := range [][]tally{one, append(one, tally{iconAlert, s.Color{}, 2, "changed"})} {
+		tt := ui.NewTester(func() { costApp().inspectionCounts("8 files", "", kinds, func() {}) }, 400, 200)
+		settle(tt)
+		if _, shown := tt.Find("Read"); shown != (len(kinds) > 1) {
+			t.Errorf("with %d kinds the counts show %v", len(kinds), shown)
+		}
+	}
+}
+
+// A request has one name on the page of the usage and on that of the cost.
+func TestARequestHasOneNameOnEveryPage(t *testing.T) {
+	for _, origin := range []timeline.RequestOrigin{
+		{ToolID: "read", ToolResults: 1, Subject: "/work/window/chat.go"},
+		{ToolID: contract.ToolBash, ToolResults: 1, Subject: "go test -race ./window"},
+		{ToolID: "web_search", ToolResults: 3, Subject: "macOS text input"},
+	} {
+		turn := timeline.TurnUsage{Number: 2, Origin: origin}
+		usage, _ := usageIdentity(turn, "")
+		if cost := costNameOf(nil, costRequest{turn: turn}).title; usage != cost {
+			t.Errorf("the request is %q in the usage and %q in the cost", usage, cost)
+		}
 	}
 }

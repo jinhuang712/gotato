@@ -409,3 +409,32 @@ func TestSnapshotTasksPage(t *testing.T) {
 		})
 	}
 }
+
+// The full log fades at its top once lines are scrolled past it, as a page
+// does, and is not cut by a hard line.
+func TestAFullLogFadesWhereItGoesOn(t *testing.T) {
+	p := newPageView(t, pageTasks[:2]...)
+	p.daemon.logs.set("dev", strings.Repeat(strings.Repeat("█", 12)+"\n", 200)+"the last row\n", false)
+	p.clicks("Start dev server, running")
+	p.clicks("Full log")
+	p.waits("the last row")
+	var box ui.Rect
+	for _, n := range p.tt.Access().Nodes {
+		if r := n.Bounds; n.Label == "Output" && float32(r.H) > box.H {
+			box = ui.Rect{X: float32(r.X), Y: float32(r.Y), W: float32(r.W), H: float32(r.H)}
+		}
+	}
+	// ink is how far the text stands out from its ground over one row from y.
+	img, x := p.tt.Image(), int(box.X+outputInset)+20
+	ground := int(img.RGBAAt(x, int(box.Y)-4).R)
+	ink := func(y float32) int {
+		most := 0
+		for dy := range int(outputPitch) {
+			most = max(most, int(img.RGBAAt(x, int(y)+dy).R)-ground, ground-int(img.RGBAAt(x, int(y)+dy).R))
+		}
+		return most
+	}
+	if top, middle := ink(box.Y-outputPitch+4), ink(box.Y+box.H/2); middle < 100 || top == 0 || top > middle/2 {
+		t.Errorf("the log at %v stands out by %d at its top and %d in its middle", box, top, middle)
+	}
+}

@@ -72,7 +72,7 @@ func TestRequestLabelUsesToolPurposeAndSegment(t *testing.T) {
 		ToolID: "bash", Recap: "Run the window tests", ToolResults: 2,
 	}}
 	title, tip := usageIdentity(turn, "7")
-	if title != "Run the window tests" || !strings.Contains(tip, "bash +1") {
+	if title != "Run the window tests" || !strings.Contains(tip, "Bash +1") {
 		t.Errorf("tool request = %q %q", title, tip)
 	}
 	turn = timeline.TurnUsage{Origin: timeline.RequestOrigin{Segment: 3}}

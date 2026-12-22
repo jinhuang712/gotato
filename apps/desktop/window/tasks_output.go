@@ -157,6 +157,7 @@ func (v *tasksView) panel(task *ui.Memo[contract.TaskInfo]) {
 		})
 		list = v.output(key, &v.fullPlace)
 		list.Style(s.Grow(1), s.MinHeight(0), s.Margin(0, 0, outputPad, 0))
+		fadeMore(list.Element, list.at, edgeFade)
 		head.Children(func() {
 			a.mark(iconToolBash, a.look.text2, iconSize)
 			ui.Text("Output").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.SingleLine(true))

@@ -2,7 +2,6 @@ package window
 
 import (
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -239,18 +238,19 @@ func usageIdentity(t timeline.TurnUsage, name string) (title, tip string) {
 		}
 		return name, name
 	}
-	tool := toolInput(origin)
+	tool, toolTip := toolInput(origin)
 	if prompt := messagePreview(origin.Prompt); prompt != "" {
-		return prompt, strings.TrimSpace(prompt + "\n" + tool)
+		return prompt, strings.TrimSpace(prompt + "\n" + toolTip)
 	}
 	if recap := messagePreview(origin.Recap); recap != "" {
-		return recap, recap + "\n" + tool
+		return recap, recap + "\n" + toolTip
 	}
 	if tool != "" {
 		if origin.Subject == "" && origin.ToolID != "" {
 			tool = "Tool result · " + tool
+			toolTip = tool
 		}
-		return tool, tool
+		return tool, toolTip
 	}
 	label := orDefault(t.Model, "Model request")
 	return label, label
@@ -272,21 +272,18 @@ func usageGlyph(t timeline.TurnUsage) *ui.SVG {
 	}
 }
 
-func toolInput(origin timeline.RequestOrigin) string {
-	if origin.ToolResults == 0 {
-		return ""
+// toolInput names the tool results a request was sent with, in one line and in
+// full, as the page of the cost names them.
+func toolInput(origin timeline.RequestOrigin) (title, full string) {
+	switch {
+	case origin.ToolResults == 0:
+		return "", ""
+	case origin.ToolID == "":
+		title = plural(origin.ToolResults, "tool result")
+		return title, title
+	default:
+		return triggerOf(origin, origin.Subject)
 	}
-	if origin.ToolID == "" {
-		return plural(origin.ToolResults, "tool result")
-	}
-	name := origin.ToolID
-	if origin.Subject != "" {
-		name += " · " + filepath.Base(origin.Subject)
-	}
-	if origin.ToolResults > 1 {
-		name += fmt.Sprintf(" +%d", origin.ToolResults-1)
-	}
-	return name
 }
 
 // Keep the same numeric columns on a narrow window. The title uses
