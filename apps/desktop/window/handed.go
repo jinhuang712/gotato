@@ -1,0 +1,127 @@
+package window
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+)
+
+// handed is a file the person hands over, with the key its picture is kept
+// under. alone says it is the only file of a message that was sent, which
+// needs no number.
+type handed struct {
+	contract.Attachment
+	key   string
+	alone bool
+}
+
+// name is the file's name, which a pasted one has none of.
+func (f handed) name() string {
+	name := filepath.Base(f.Path)
+	if f.Path == "" || strings.HasPrefix(name, contract.PastedName) {
+		return "pasted"
+	}
+	return name
+}
+
+// number is the number of the file's label.
+func (f handed) number() string {
+	_, number, _ := strings.Cut(f.Label, "#")
+	return number
+}
+
+// handing is the files of the composer. The draft's text says which of them
+// the next message carries: those whose chip it holds. So deleting a chip
+// takes its file out, and undoing that puts it back.
+type handing struct {
+	// files are the files the draft may name, by label.
+	files *ui.Signal[map[string]handed]
+	// over says files are dragged over the window, and lit is the label of the
+	// file under the pointer, whose chip shows.
+	over *ui.Signal[bool]
+	lit  *ui.Signal[string]
+	// sent are the files of the messages sent from here that do not show in
+	// the conversation yet, by the message's text without the space around it.
+	sent map[string][]handed
+}
+
+func newHanding() handing {
+	return handing{files: ui.NewSignalFunc(map[string]handed{}, nil), over: ui.NewSignal(false), lit: ui.NewSignal(""), sent: map[string][]handed{}}
+}
+
+// keyOf is the key of a file's picture: the hash of a file with no path, and
+// otherwise the path with the time of its last change, so that a file saved
+// again shows as it is now.
+func keyOf(f contract.Attachment) string {
+	if f.Path == "" {
+		sum := sha256.Sum256(f.Data)
+		return hex.EncodeToString(sum[:])
+	}
+	info, err := os.Stat(f.Path)
+	if err != nil {
+		return f.Path
+	}
+	return f.Path + "@" + info.ModTime().String()
+}
+
+// namedIn returns the files of files that text names, each once, in order.
+func namedIn(text string, files map[string]handed) []handed {
+	var out []handed
+	for _, c := range chipsIn(text, files) {
+		if !slices.ContainsFunc(out, func(f handed) bool { return f.Label == c.file.Label }) {
+			out = append(out, c.file)
+		}
+	}
+	return out
+}
+
+// carried returns the files that the composer's text names.
+func (a *App) carried(text string) []contract.Attachment {
+	var out []contract.Attachment
+	for _, f := range namedIn(text, a.handing.files.Peek()) {
+		out = append(out, f.Attachment)
+	}
+	return out
+}
+
+// arrival is how a message comes into the conversation: one with files that
+// was just sent from here fades in, as its files leave the composer, and any
+// other is there. A pasted image, which has a path only once it was sent,
+// keeps the picture it had.
+func (a *App) arrival(text string, files []handed) s.Attr {
+	text = strings.TrimSpace(text)
+	before, ok := a.handing.sent[text]
+	if !ok {
+		return s.Attr{}
+	}
+	delete(a.handing.sent, text)
+	for i, f := range files {
+		if i < len(before) {
+			a.thumbs.rename(before[i].key, f.key)
+		}
+	}
+	shown := ui.NewAnimated(0, fadeMotion)
+	shown.Set(1)
+	return ui.LiveOpacity(shown)
+}
+
+// dropSent lets go of the files that neither the draft nor the one an Edit
+// put aside names, once a message was taken.
+func (a *App) dropSent() {
+	known := a.handing.files.Peek()
+	kept := map[string]handed{}
+	for _, f := range namedIn(a.draft.Peek()+"\n"+a.back.Peek().kept, known) {
+		kept[f.Label] = f
+	}
+	if len(kept) != len(known) {
+		a.handing.files.Set(kept)
+	}
+}

@@ -1,8 +1,6 @@
 package window
 
 import (
-	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -10,7 +8,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
 // The sizes of the files in the composer and in a message, in points.
@@ -205,124 +202,4 @@ func (a *App) badge(f handed) {
 	}
 	ui.Row().Style(s.Position(s.Absolute), s.Left(tileInset), s.Bottom(tileInset), s.Height(badgeSize), s.MinWidth(badgeSize), s.Padding(0, tileInset),
 		s.Radius(badgeSize/2), s.Justify(s.Center), s.Background(onPicture), s.TextColor(onPictureText)).Children(func() { a.numberOf(f) })
-}
-
-// dropHint says, while files are dragged over the window, that letting go
-// attaches them: a small pill on the composer's upper edge and a thin ring
-// around it. What the composer holds stays in view, and nothing moves.
-func (a *App) dropHint() {
-	ui.Show(a.handing.over, func() {
-		ui.Box().Key("drop-ring").Style(filling, s.Radius(radiusComposer), s.Shadow(s.BoxShadow{Spread: dropRing, Color: a.look.muted, Inset: true}), dropMotion)
-		ui.Row().Key("drop-hint").Style(s.Position(s.Absolute), s.Top(-dropPill/2), s.Left(0), s.Width(s.Fill), s.Justify(s.Center), pillUp).Children(func() {
-			ui.Row().Style(s.Height(dropPill), s.Padding(0, dropPad), s.Radius(dropPill/2), s.Background(a.look.solid), s.TextColor(a.look.onSolid)).Children(func() {
-				ui.Text("Drop to attach").Style(s.FontSize(sizeCaption), s.FontWeight(s.Weight(weightMedium)), s.SingleLine(true))
-			})
-		})
-	})
-}
-
-// dropRing is the width of the ring around the composer while files are
-// dragged over the window, dropPill the height of the pill on it, and dropPad
-// the room at each end of the pill.
-const (
-	dropRing = 1
-	dropPill = 22
-	dropPad  = 10
-)
-
-// dropMotion is how the ring of the drop hint comes, and pillUp how its pill
-// comes and goes, which rises a little onto the ring. The ring leaves at once:
-// one on its way out would keep its height while a drop opens the composer.
-var (
-	dropMotion = s.Of(s.Enter(s.Opacity(0)), ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true}))
-	pillUp     = s.Of(s.Enter(s.Opacity(0), s.Y(dropRise)), s.Exit(s.Opacity(0), s.Y(dropRise)), ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true, Pose: true}))
-)
-
-// dropRise is how far the pill rises, in points.
-const dropRise = 4
-
-// handedOf are the files of a message that was sent.
-func handedOf(it *timeline.Item) []handed {
-	out := make([]handed, len(it.Files))
-	for i, f := range it.Files {
-		out[i] = handed{Attachment: f, key: keyOf(f), alone: len(it.Files) == 1}
-	}
-	return out
-}
-
-// sentFiles builds the files of a message over its text.
-func (a *App) sentFiles(files []handed) {
-	if len(files) == 0 {
-		return
-	}
-	ui.Row().Label("Attached files").Style(s.Wrap(true), s.Justify(s.End), s.Align(s.End), s.Gap(tileGap), s.MaxWidth(bubbleWidth), s.Padding(0, 0, gapTight, 0)).Children(func() {
-		for _, f := range files {
-			a.sentFile(f)
-		}
-	})
-}
-
-// sentFile builds one file of a message: an image in its own shape, a
-// document as its first page, and any other file as a line.
-func (a *App) sentFile(f handed) {
-	height := float32(shotHeight)
-	if f.alone {
-		height = shotAlone
-	}
-	switch {
-	case !a.pictured(f):
-		a.fileLine(f)
-	case strings.HasPrefix(f.Label, contract.AttachedImage):
-		a.shot(f, height*shapeOf(f.Note), height, a.badge)
-	default:
-		a.shot(f, shotHeight*pageShape, shotHeight, a.pageFoot)
-	}
-}
-
-// shot builds the picture of a sent file, with what over lays on it. Its size
-// is known from the message, so nothing moves as the picture arrives.
-func (a *App) shot(f handed, width, height float32, over func(handed)) {
-	picture := a.thumb(f)
-	a.opens(f).Key("shot-"+f.Label).Style(s.Width(min(width, bubbleWidth)), s.Height(height), s.Radius(radiusShot), s.Background(a.look.fill)).Children(func() {
-		ui.Show(func() bool { return picture.Get() != nil }, func() { a.picture(picture, radiusShot) })
-		over(f)
-	})
-}
-
-// pageFoot puts a document's name at the foot of its first page.
-func (a *App) pageFoot(f handed) {
-	ui.Row().Style(s.Position(s.Absolute), s.Left(0), s.Bottom(0), s.Width(s.Fill), s.Height(pageName), s.Padding(0, gapLoose), s.Gap(tileInset), s.Background(paper), s.TextColor(paperText)).Children(func() {
-		a.numberOf(f)
-		ui.Text(f.name()).Style(s.FontSize(sizeBadge), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-	})
-}
-
-// fileLine builds a sent file with no picture: its icon, its name and its
-// size.
-func (a *App) fileLine(f handed) {
-	a.opens(f).Key("shot-"+f.Label).Style(s.Height(controlHeight+gapLoose), s.Padding(0, blockPad), s.Radius(radiusShot), s.Background(a.look.fill2), s.MaxWidth(bubbleWidth)).Children(func() {
-		ui.Row().Style(s.Gap(gapLoose), s.MinWidth(0), s.TextColor(a.look.text2)).Children(func() {
-			a.fileIcon(f)
-			a.numberOf(f)
-			ui.Text(f.name()).Style(s.FontSize(sizeUI), s.TextColor(a.look.text), s.SingleLine(true), s.MinWidth(0))
-			if _, size, ok := strings.Cut(f.Note, ", "); ok {
-				ui.Text(size).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true), s.NoShrink(true))
-			}
-		})
-	})
-}
-
-// noteSize finds the size of an image in what the Daemon says of it.
-var noteSize = regexp.MustCompile(`(\d+)×(\d+)`)
-
-// shapeOf is the width to the height that an image shows at, from the size in
-// its note, or a square for one with no size.
-func shapeOf(note string) float32 {
-	m := noteSize.FindStringSubmatch(note)
-	if m == nil {
-		return 1
-	}
-	width, _ := strconv.Atoi(m[1])
-	height, _ := strconv.Atoi(m[2])
-	return min(max(float32(width)/float32(max(1, height)), shotNarrow), shotWide)
 }

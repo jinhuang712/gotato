@@ -1,0 +1,52 @@
+package window
+
+import (
+	"slices"
+
+	"github.com/egoist/mygo/ui"
+)
+
+// cutChip deletes one chip from the draft, and one space with it when it
+// stands between two, or at the start before one. It returns how many runes
+// it deleted.
+func (a *App) cutChip(c chipAt) int {
+	text := []rune(a.draft.Peek())
+	end := c.end
+	if end < len(text) && text[end] == ' ' && (c.start == 0 || isSpace(text[c.start-1])) {
+		end++
+	}
+	a.composer.ReplaceText(c.start, end, "")
+	return end - c.start
+}
+
+// chipKey has the caret treat a chip as one character: an arrow passes it,
+// and Backspace and Delete take it out. It reports whether it took the key.
+func (a *App) chipKey(k ui.TextKey) bool {
+	switch k.Key {
+	case ui.KeyBackspace, ui.KeyDelete, ui.KeyLeft, ui.KeyRight:
+	default:
+		return false
+	}
+	start, end := a.composer.TextSelection()
+	if start != end || (k.Mods != 0 && k.Mods != ui.Alt) {
+		return false
+	}
+	return slices.ContainsFunc(chipsIn(k.Text(), a.handing.files.Peek()), func(c chipAt) bool { return a.keyAtChip(k.Key, start, c) })
+}
+
+// keyAtChip does what key does to the chip c with the caret beside it or in
+// it, and reports whether it did anything.
+func (a *App) keyAtChip(key ui.Key, caret int, c chipAt) bool {
+	before, after := c.start < caret && caret <= c.end, c.start <= caret && caret < c.end
+	switch {
+	case before && key == ui.KeyBackspace, after && key == ui.KeyDelete:
+		a.cutChip(c)
+	case before && key == ui.KeyLeft:
+		a.composer.SetTextSelection(c.start, c.start)
+	case after && key == ui.KeyRight:
+		a.composer.SetTextSelection(c.end, c.end)
+	default:
+		return false
+	}
+	return true
+}

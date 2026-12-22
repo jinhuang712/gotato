@@ -1,9 +1,6 @@
 package window
 
 import (
-	"slices"
-	"time"
-
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -75,103 +72,10 @@ func (a *App) modelButton(showProvider func() bool) {
 	})
 }
 
-// modelTip keeps the provider and plan available when the footer narrows.
-func (a *App) modelTip() string {
-	provider, name := a.modelLabel()
-	if a.onPlan() {
-		return name + " · " + lineOnPlan
-	}
-	if provider != "" {
-		return provider + " / " + name
-	}
-	return name
-}
-
 // footerButton is a button of the composer's footer whose ground stays while
 // the panel open says shows.
 func footerButton(key string, open *ui.Signal[bool]) ui.Element {
 	return ui.ButtonBase().Key(key).Style(style.Height(controlHeight), style.Padding(0, padControl, 0, padControl), style.Radius(radiusControl), style.FontSize(sizeUI), style.When(open, style.Background(colors.fill)), ground)
-}
-
-// effortWidth is the width of the menu of the efforts, in points.
-const effortWidth = 170
-
-// effortButton builds the control that names the effort of the next Run, and
-// the menu that changes it. The menu lists only the efforts the model takes.
-// A model that takes one effort shows it as words alone, since there is
-// nothing to choose, and one that takes none shows nothing.
-func (a *App) effortButton() {
-	ui.Show(func() bool { return len(a.modelEfforts()) > 1 }, a.effortMenuButton, func() {
-		ui.Show(func() bool { return len(a.modelEfforts()) == 1 }, a.effortWords)
-	})
-}
-
-// effortMenuButton builds the button of the efforts and its menu.
-func (a *App) effortMenuButton() {
-	closeWithButton(a.effortOpen)
-	b := footerButton("effort", a.effortOpen).Style(footerMotion).Tooltip("Effort")
-	b.Children(a.effortLabel)
-	b.OnClick(func() {
-		a.effortOpen.Set(!a.effortOpen.Peek())
-	})
-	a.popover(b, a.effortOpen, func(panel ui.Element) {
-		a.floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(effortWidth), panelMotion).
-			FocusGroup(ui.Vertical)
-		ui.For(a.modelEfforts, func(e string) string { return e }, a.effortRow)
-	})
-}
-
-// effortWords names the one effort a model takes where its button would
-// stand, with no ground under the pointer.
-func (a *App) effortWords() {
-	ui.Box().Key("effort-words").Style(style.Height(controlHeight), style.Padding(0, padControl, 0, padControl), style.FontSize(sizeUI), style.Justify(style.Center), footerMotion).
-		Tooltip("Effort").Children(a.effortLabel)
-}
-
-// effortLabel is the effort of the next Run, as a word, muted and leaning a
-// little, so that it reads apart from the model's name beside it.
-func (a *App) effortLabel() {
-	ui.Text(func() string { return effortName(a.effort()) }).Style(style.TextColor(a.look.muted), style.Skew(effortLean, 0), style.SingleLine(true))
-}
-
-// effortLean is how far the effort's word leans to the right, in degrees.
-// The font's italic leans further than the maintainer wanted.
-const effortLean = -4
-
-// footerMotion is how a control of the composer's footer comes and goes, as a
-// model that takes efforts or none is picked: it fades, also with less
-// motion asked for. It does not slide as the model's name before it takes
-// another width, since the name takes it at once and a control sliding
-// after it would cross it. footerSlide adds the slide to what stands after
-// the effort, which moves into the room the effort leaves.
-var (
-	footerMotion = style.Of(
-		style.Enter(style.Opacity(0)),
-		style.Exit(style.Opacity(0)),
-		ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true, ExitDuration: footerLeaves}),
-	)
-	footerSlide = style.Of(
-		style.Enter(style.Opacity(0)),
-		style.Exit(style.Opacity(0)),
-		ui.Animate(&ui.Transition{Animation: foldMotion, Opacity: true, Position: true, ExitDuration: footerLeaves}),
-	)
-)
-
-// footerLeaves is how long a control of the footer takes to fade away.
-const footerLeaves = 120 * time.Millisecond
-
-// effortRow builds the row of one effort, which takes the focus as the menu
-// opens while it is the effort in use. Picking it closes the menu.
-func (a *App) effortRow(effort string) {
-	inUse := func() bool { return a.effort() == effort }
-	row := a.menuRow("effort-"+effort, effortName(effort), inUse)
-	if ui.Untrack(inUse) {
-		row.AutoFocus()
-	}
-	row.OnClick(func() {
-		a.pickedEffort.Set(effort)
-		a.effortOpen.Set(false)
-	})
 }
 
 // modelEntry is one row of the selector: a model, and the name of its
@@ -236,62 +140,3 @@ func providersOffered(offered []contract.ModelInfo) int {
 
 // menuPad is the room left and right of a row of a panel.
 const menuPad = 10
-
-// model is the model the next Run uses: the one picked here, else the one
-// the conversation used last, else the Daemon's default.
-func (a *App) model() string {
-	if picked := a.pickedModel.Get(); picked != "" {
-		return picked
-	}
-	if s, ok := a.session(a.selected.Get()); ok && s.Model != "" {
-		return s.Model
-	}
-	return a.catalog.Get().DefaultModel
-}
-
-// effort is the effort the next Run uses, chosen as model is, among the
-// efforts the model takes: none when it takes none.
-func (a *App) effort() string {
-	want := a.catalog.Get().DefaultEffort
-	if picked := a.pickedEffort.Get(); picked != "" {
-		want = picked
-	} else if s, ok := a.session(a.selected.Get()); ok && s.Effort != "" {
-		want = s.Effort
-	}
-	return effortAmong(a.modelEfforts(), want)
-}
-
-// modelEfforts are the efforts the model of the next Run takes.
-func (a *App) modelEfforts() []string {
-	m, _ := a.modelInfo(a.model())
-	return m.Efforts
-}
-
-// preferredEffort is the effort a model is given when the one wanted is not
-// one it takes.
-const preferredEffort = "high"
-
-// effortAmong is want when efforts holds it, else high, else the least, and
-// none when there are none.
-func effortAmong(efforts []string, want string) string {
-	switch {
-	case len(efforts) == 0:
-		return ""
-	case slices.Contains(efforts, want):
-		return want
-	case slices.Contains(efforts, preferredEffort):
-		return preferredEffort
-	default:
-		return efforts[0]
-	}
-}
-
-// modelLabel names the model of the next Run and its provider, as the person
-// reads them; the provider is empty when the catalog does not know it.
-func (a *App) modelLabel() (provider, name string) {
-	if a.model() == "" {
-		return "", "No model"
-	}
-	m, _ := a.modelInfo(a.model())
-	return m.Provider, a.modelName(a.model())
-}
