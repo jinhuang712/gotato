@@ -53,6 +53,10 @@ func (h *Harness) applySessionWorkspace(ctx context.Context, id, target string) 
 	if h.isDraining() {
 		return contract.SessionInfo{}, host.ErrDraining
 	}
+	// [CONCURRENCY] a Client sees run_ended before the Run's locks are released, so a change sent then waits and is not refused.
+	if err := h.waitForEnding(ctx, id); err != nil {
+		return contract.SessionInfo{}, err
+	}
 	unlockScope, err := h.tryLockSessionScope(id)
 	if err != nil {
 		return contract.SessionInfo{}, err

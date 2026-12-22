@@ -205,7 +205,7 @@ func TestLaunchReleasesPinsWhenRunnerRefusesBeforeAdmission(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(), nil)
 	s := r.create(t.TempDir())
-	if _, err := r.h.reserve(s.ID); err != nil {
+	if err := r.h.reserve(s.ID); err != nil {
 		t.Fatal(err)
 	}
 	var releases atomic.Int32

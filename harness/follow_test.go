@@ -197,7 +197,7 @@ func TestALateRunEventKeepsTheRunInFlight(t *testing.T) {
 		do   func()
 		want models.RunID
 	}{
-		{"a launch reserves", func() { _, _ = h.reserve("s"); t.Cleanup(h.runs.Done) }, ""},
+		{"a launch reserves", func() { _ = h.reserve("s"); t.Cleanup(h.runs.Done) }, ""},
 		{"the watch reads run_ended of an older Run", func() { h.runEnded("s", "r0") }, ""},
 		{"the watch reads run_started", func() { h.runStarted("s", "r1") }, "r1"},
 		{"the launch reads run_started", func() { h.runStarted("s", "r1") }, "r1"},

@@ -86,6 +86,27 @@ func validatePaths(paths []string) ([]string, error) {
 	return out, nil
 }
 
+// proposedPaths validates the globs a model proposed. A glob that matches every
+// file says that the rule holds everywhere, so the rule is always on: as a
+// path-scoped rule it would stay out of a conversation that touches no file.
+func proposedPaths(paths []string) ([]string, error) {
+	out, err := validatePaths(paths)
+	if err != nil {
+		return nil, err
+	}
+	for _, pat := range out {
+		if pat == "*" || pat == "**" || pat == "**/*" {
+			return nil, nil
+		}
+	}
+	return out, nil
+}
+
+// sameRule reports whether two proposals change the same rule file.
+func sameRule(a, b contract.RuleProposal) bool {
+	return a.Scope == b.Scope && a.Slug == b.Slug && (a.Scope == contract.RuleScopeGlobal || a.Workspace == b.Workspace)
+}
+
 func samePendingProposal(a, b contract.RuleProposal) bool {
 	return a.Status == contract.ProposalStatusPending &&
 		a.Scope == b.Scope &&
@@ -202,7 +223,7 @@ func fillCreateProposal(ruleStore *rules.Store, base contract.RuleProposal, args
 	if err != nil {
 		return contract.RuleProposal{}, err
 	}
-	paths, err := validatePaths(args.Paths)
+	paths, err := proposedPaths(args.Paths)
 	if err != nil {
 		return contract.RuleProposal{}, err
 	}
@@ -243,7 +264,7 @@ func fillUpdateProposal(ruleStore *rules.Store, base contract.RuleProposal, args
 	}
 	paths := slices.Clone(cur.Paths)
 	if args.Paths != nil {
-		paths, err = validatePaths(args.Paths)
+		paths, err = proposedPaths(args.Paths)
 		if err != nil {
 			return contract.RuleProposal{}, err
 		}

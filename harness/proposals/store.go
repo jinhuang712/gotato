@@ -97,7 +97,8 @@ func (s *Store) Get(id string) (contract.RuleProposal, error) {
 }
 
 // Enqueue validates req, checks current rule state on disk to capture its
-// revision, deduplicates identical pending proposals, and persists the item.
+// revision, deduplicates identical pending proposals, dismisses an older
+// pending proposal for the same rule, and persists the item.
 func (s *Store) Enqueue(req EnqueueRequest) (contract.RuleProposal, bool, error) {
 	candidate, err := buildProposalCandidate(s.rules, s.globalDir, req)
 	if err != nil {
@@ -123,6 +124,14 @@ func (s *Store) enqueueLocked(candidate contract.RuleProposal) (contract.RulePro
 	for _, existing := range entries {
 		if samePendingProposal(existing.RuleProposal, candidate) {
 			return cloneProposal(existing.RuleProposal), true, nil
+		}
+	}
+	// Two pending proposals hold the same revision of one rule, so approving either leaves the other in conflict for good.
+	for i := range entries {
+		if entries[i].Status == contract.ProposalStatusPending && sameRule(entries[i].RuleProposal, candidate) {
+			entries[i].Commit = nil
+			entries[i].Status = contract.ProposalStatusDismissed
+			entries[i].UpdatedAt = candidate.CreatedAt
 		}
 	}
 	entries = append(entries, queueEntry{RuleProposal: candidate})

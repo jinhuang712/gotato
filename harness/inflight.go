@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"net/http"
 	"slices"
 	"sync/atomic"
 
@@ -71,31 +70,23 @@ func (h *Harness) runningHere() []contract.RunningSession {
 }
 
 // reserve marks a Run admission for the Session as in flight, or refuses it.
-// When busy with an already-launched admission, it returns a channel closed
-// when that admission changes state or releases.
-func (h *Harness) reserve(id string) (wait <-chan struct{}, err error) {
+func (h *Harness) reserve(id string) error {
 	if h.runner.Draining() {
-		return nil, host.ErrDraining
+		return host.ErrDraining
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.draining {
-		return nil, host.ErrDraining
+		return host.ErrDraining
 	}
-	if admit, ok := h.admissions[id]; ok {
-		if admit.launched {
-			return admit.changed, host.ErrBusy
-		}
-		return nil, host.ErrBusy
-	}
-	if _, running := h.running[id]; running {
-		return h.ended[id], host.ErrBusy
+	if _, busy := h.inFlightLocked(id); busy {
+		return host.ErrBusy
 	}
 	h.admissions[id] = &runAdmission{changed: make(chan struct{})}
 	h.running[id] = ""
 	h.ended[id] = make(chan struct{})
 	h.runs.Add(1)
-	return nil, nil
+	return nil
 }
 
 // reserveOrWait reserves a Run of the Session. When the active Run has already
@@ -103,9 +94,42 @@ func (h *Harness) reserve(id string) (wait <-chan struct{}, err error) {
 // follow-on Run instead of spuriously returning busy.
 func (h *Harness) reserveOrWait(ctx context.Context, id string) error {
 	for {
-		wait, err := h.reserve(id)
-		if !errors.Is(err, host.ErrBusy) || wait == nil || !h.lastRunEnded(ctx, id) {
+		if err := h.reserve(id); !errors.Is(err, host.ErrBusy) {
 			return err
+		}
+		if err := h.waitForEnding(ctx, id); err != nil {
+			return err
+		}
+	}
+}
+
+// inFlightLocked reports whether a Run of the Session is in flight here, with
+// a channel closed when it changes state or releases. The channel is nil for a
+// reservation that has not launched yet; the caller holds mu.
+func (h *Harness) inFlightLocked(id string) (wait <-chan struct{}, busy bool) {
+	if admit, ok := h.admissions[id]; ok {
+		if admit.launched {
+			return admit.changed, true
+		}
+		return nil, true
+	}
+	_, running := h.running[id]
+	return h.ended[id], running
+}
+
+// waitForEnding returns once no Run of the Session is in flight here. It
+// waits for a Run that has already stored its run_ended and refuses any other
+// with host.ErrBusy.
+func (h *Harness) waitForEnding(ctx context.Context, id string) error {
+	for {
+		h.mu.Lock()
+		wait, busy := h.inFlightLocked(id)
+		h.mu.Unlock()
+		if !busy {
+			return nil
+		}
+		if wait == nil || !h.lastRunEnded(ctx, id) {
+			return host.ErrBusy
 		}
 		select {
 		case <-wait:
@@ -266,118 +290,4 @@ func (runAdmitter) Admit(ctx context.Context, _ host.Admission, _ host.Load) (fu
 		}
 	}
 	return nil, nil
-}
-
-// message answers POST RouteMessages.
-func (h *Harness) message(w http.ResponseWriter, r *http.Request) {
-	var request contract.Message
-	if !decodeMessage(w, r, &request) {
-		return
-	}
-	if err := validateMessage(request); err != nil {
-		writeError(w, err)
-		return
-	}
-	id := r.PathValue("id")
-	h.clearHumanTurnState(r.Context(), id)
-	if h.isRunning(id) || h.isAdmitted(id) {
-		sent, err := h.queueOrStart(r.Context(), id, request)
-		if err != nil {
-			writeError(w, err)
-			return
-		}
-		writeJSON(w, http.StatusAccepted, sent)
-		return
-	}
-	if request.Kind == contract.MessageInterrupt {
-		writeError(w, host.ErrNoRun)
-		return
-	}
-	if err := h.startRun(r.Context(), id, contract.Prompt{Text: request.Text, Attachments: request.Attachments}); err != nil {
-		writeError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusAccepted, contract.Sent{Queued: false})
-}
-
-func validateMessage(m contract.Message) error {
-	switch m.Kind {
-	case "", contract.MessageSteer, contract.MessageFollowUp, contract.MessageInterrupt:
-		return nil
-	default:
-		return models.ErrorOf(models.CodeInvalidArgument, "harness: unknown message kind "+m.Kind)
-	}
-}
-
-// queueOrStart queues m into the Run in flight without permitting Runner.Send
-// to start an unmanaged fallback Run. If the Run ends before Send queues m,
-// interrupts fail with host.ErrNoRun and steer/follow-up messages start a
-// managed Run reusing the already-attached text.
-func (h *Harness) queueOrStart(ctx context.Context, id string, m contract.Message) (contract.Sent, error) {
-	queuedBody, err := h.resolveQueuedMessageBody(ctx, id, m.Text)
-	if err != nil {
-		return contract.Sent{}, err
-	}
-	f, err := h.facts(ctx, id)
-	if err != nil {
-		return contract.Sent{}, err
-	}
-	attached, err := h.prepareAttachments(ctx, id, f, m.Attachments)
-	if err != nil {
-		return contract.Sent{}, err
-	}
-	text := contract.JoinAttachments(queuedBody, attached)
-	sendCtx := context.WithValue(ctx, queueOnlyKey{}, true)
-	result, err := h.runner.Send(sendCtx, host.MessageRequest{SessionID: id, Kind: host.MessageKind(m.Kind), Text: text})
-	if err == nil {
-		return contract.Sent{MessageID: result.MessageID, Queued: result.Queued, Text: text}, nil
-	}
-	if !errors.Is(err, errQueueMissed) {
-		return contract.Sent{}, err
-	}
-	if m.Kind == contract.MessageInterrupt {
-		return contract.Sent{}, host.ErrNoRun
-	}
-	fallbackText := contract.JoinAttachments(m.Text, attached)
-	if err := h.startRunWith(ctx, id, contract.Prompt{Text: fallbackText}, attachAlreadyDone); err != nil {
-		return contract.Sent{}, err
-	}
-	return contract.Sent{Queued: false}, nil
-}
-
-func (h *Harness) resolveQueuedMessageBody(ctx context.Context, id, text string) (string, error) {
-	note, isRem := parseRememberSlash(text)
-	if !isRem {
-		return text, nil
-	}
-	if err := h.validateQueuedRemember(id); err != nil {
-		return "", err
-	}
-	ws, ok := h.pinnedRunWorkspace(id)
-	if !ok {
-		if f, err := h.facts(ctx, id); err == nil {
-			ws = f.workspace
-		}
-	}
-	return formatRememberPrompt(note, ws), nil
-}
-
-func (h *Harness) validateQueuedRemember(id string) error {
-	if !h.rememberEnabled() {
-		return models.ErrorOf(models.CodeInvalidArgument, "harness: /remember is disabled; enable experimental.remember first")
-	}
-	if h.rememberFrozenState(id) != rememberStateOn {
-		return errRememberUnavailableUntilCompacted()
-	}
-	return nil
-}
-
-// withdraw answers DELETE RouteMessage.
-func (h *Harness) withdraw(w http.ResponseWriter, r *http.Request) {
-	message, err := h.runner.Withdraw(r.Context(), r.PathValue("id"), r.PathValue("message"))
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, contract.Withdrawn{Text: models.TextOf(message)})
 }

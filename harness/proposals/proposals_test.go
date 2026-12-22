@@ -2,6 +2,7 @@ package proposals
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -288,5 +289,78 @@ func TestProposalDedupRevisionDeleteConflictAndCrashRecovery(t *testing.T) {
 	got, err := s.Get(pCrash.ID)
 	if err != nil || got.Status != contract.ProposalStatusApproved || got.Slug != "renamed-slug" {
 		t.Fatalf("reconciled proposal = %+v, err=%v", got, err)
+	}
+}
+
+// A rule the model proposes for every file is a rule for the whole
+// conversation, so it is always on and does not wait for a file to be touched.
+// The person's own globs stay as they wrote them.
+func TestAProposalForEveryFileIsAlwaysOn(t *testing.T) {
+	t.Parallel()
+	s := New(t.TempDir(), t.TempDir(), rules.NewStore())
+	for slug, c := range map[string]struct{ paths, want []string }{
+		"every-file":    {paths: []string{"**/*"}},
+		"every-file-2":  {paths: []string{"**"}},
+		"some-and-all":  {paths: []string{"**/*.go", "*"}},
+		"some-files":    {paths: []string{"**/*.go"}, want: []string{"**/*.go"}},
+		"a-folder-only": {paths: []string{"docs/**"}, want: []string{"docs/**"}},
+	} {
+		p, _, err := s.Enqueue(EnqueueRequest{SessionID: "s1", Args: contract.RememberArgs{
+			Action: contract.ProposalActionCreate, ID: slug, Scope: contract.RuleScopeGlobal, Body: "Rule " + slug + ".", Paths: c.paths,
+		}})
+		if err != nil || !slices.Equal(p.Paths, c.want) {
+			t.Errorf("%s: paths %q, err %v; want %q", slug, p.Paths, err, c.want)
+		}
+		if slug != "every-file" {
+			continue
+		}
+		own := []string{"**/*"}
+		if got, err := s.Approve(p.ID, contract.ApproveProposal{Paths: &own}); err != nil || !slices.Equal(got.Rule.Paths, own) {
+			t.Errorf("the person's paths became %q, err %v; want %q", got.Rule.Paths, err, own)
+		}
+	}
+}
+
+// A second proposal for the same rule takes the place of the first, which
+// could no longer be approved once the other was. The first stays readable as
+// dismissed, and a proposal for another rule or another workspace is left alone.
+func TestANewerProposalForARuleReplacesTheOlder(t *testing.T) {
+	t.Parallel()
+	s := New(t.TempDir(), t.TempDir(), rules.NewStore())
+	propose := func(ws, scope, slug, body string) contract.RuleProposal {
+		t.Helper()
+		p, dedup, err := s.Enqueue(EnqueueRequest{SessionID: "s1", Workspace: ws, Args: contract.RememberArgs{
+			Action: contract.ProposalActionCreate, ID: slug, Scope: scope, Body: body,
+		}})
+		if err != nil || dedup {
+			t.Fatalf("Enqueue %s: dedup=%v err=%v", slug, dedup, err)
+		}
+		return p
+	}
+	wsA, wsB := t.TempDir(), t.TempDir()
+	old := propose(wsA, contract.RuleScopeWorkspace, "owner", "First wording.")
+	other := propose(wsA, contract.RuleScopeWorkspace, "tests", "Another rule.")
+	elsewhere := propose(wsB, contract.RuleScopeWorkspace, "owner", "Another workspace.")
+	oldGlobal := propose(wsA, contract.RuleScopeGlobal, "owner", "Global, first wording.")
+	newer := propose(wsA, contract.RuleScopeWorkspace, "owner", "Second wording.")
+	newerGlobal := propose(wsB, contract.RuleScopeGlobal, "owner", "Global, second wording.")
+
+	for _, c := range []struct {
+		p    contract.RuleProposal
+		want string
+	}{
+		{old, contract.ProposalStatusDismissed},
+		{oldGlobal, contract.ProposalStatusDismissed},
+		{other, contract.ProposalStatusPending},
+		{elsewhere, contract.ProposalStatusPending},
+		{newer, contract.ProposalStatusPending},
+		{newerGlobal, contract.ProposalStatusPending},
+	} {
+		if got, err := s.Get(c.p.ID); err != nil || got.Status != c.want {
+			t.Errorf("%q is %s, err %v; want %s", c.p.Body, got.Status, err, c.want)
+		}
+	}
+	if got, err := s.Approve(newer.ID, contract.ApproveProposal{}); err != nil || got.Rule.Body != "Second wording." {
+		t.Errorf("Approve = %+v, %v", got, err)
 	}
 }

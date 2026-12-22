@@ -9,6 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
 )
 
 func TestSetSessionWorkspaceValidationAndBusyGuard(t *testing.T) {
@@ -95,5 +96,38 @@ func TestForkDetachWorkspaceCreatesUnboundFork(t *testing.T) {
 	}
 	if code := r.do(http.MethodPost, "/daemon/v1/sessions/"+created.ID+"/fork", contract.Fork{Workspace: ws, DetachWorkspace: true}, nil); code != http.StatusBadRequest {
 		t.Fatalf("fork both status = %d, want 400", code)
+	}
+}
+
+// A Client that saw a Run end may change the Session's workspace at once: the
+// change waits for what the Harness still releases, and is not refused.
+func TestSetSessionWorkspaceWaitsForARunThatEnded(t *testing.T) {
+	t.Parallel()
+	ending, letGo := make(chan struct{}), make(chan struct{})
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) {
+		cfg.Admitter = funcAdmitter(func(context.Context, host.Admission, host.Load) (func(), error) {
+			return func() {
+				close(ending)
+				<-letGo
+			}, nil
+		})
+	})
+	created := r.create(t.TempDir())
+	if status, code := r.prompt(created.ID, contract.Prompt{Text: "go"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d %s", status, code)
+	}
+	select {
+	case <-ending:
+	case <-time.After(waitFor):
+		t.Fatal("timed out waiting for the Run to end")
+	}
+	time.AfterFunc(20*time.Millisecond, func() { close(letGo) })
+	target := t.TempDir()
+	var updated contract.SessionInfo
+	if code := r.do(http.MethodPost, "/daemon/v1/sessions/"+created.ID+"/workspace", contract.SetSessionWorkspace{Workspace: target}, &updated); code != http.StatusOK {
+		t.Fatalf("switch right after the Run ended = %d, want 200", code)
+	}
+	if updated.Workspace != target {
+		t.Fatalf("workspace = %q, want %q", updated.Workspace, target)
 	}
 }
