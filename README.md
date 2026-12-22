@@ -37,13 +37,13 @@ What we stand for:
 
 Gotato lets a Go service run an agent and keep its conversation across restarts. You can use the model layer alone, embed the runtime, or use the harness through a command or a native window. The first desktop release targets a full day of work on macOS, from a first message to reopening the same conversation the next day.
 
-The immediate focus is **missing Desktop interactions**. Find highlights matches inside long replies. Overview shows shared MCP connections and opens their settings. The unified Gotato CLI has its own joint checkpoint. The CLI and Desktop must follow and control the same conversation through one harness. Check each change as it lands and run the broader workflows together in Eval. Give the integrated window a final polish before the macOS release checks.
+The immediate focus is **missing Desktop interactions**. Find highlights matches inside long replies. Each card of the Overview opens a page that explains its figure, and a conversation can turn off an MCP server for itself. Run control comes next. The unified Gotato CLI has its own joint checkpoint. The CLI and Desktop must follow and control the same conversation through one harness. Check each change as it lands and run the broader workflows together in Eval. Give the integrated window a final polish before the macOS release checks.
 
 | Area | Work that can proceed now | What the release needs |
 |---|---|---|
-| [Desktop](apps/desktop/README.md) | Resolve the local storage location and covered message range needed by the remaining conversation shortcuts. | The maintainer checks input, clipboard, menus and motion on an unlocked Mac. |
+| [Desktop](apps/desktop/README.md) | Drive Run control against the Daemon, then finish Settings, sessions and search. | The maintainer checks input, clipboard, menus and motion on an unlocked Mac. |
 | [Harness](docs/harness/README.md) | Shared MCP connections, the unified CLI, and agent discovery are verified; `harness/v0.1.1` shipped on `12d18fd8`. | Maintainer review of the rewritten positioning documents to sign off Headless harness MVP and Context growth in long Sessions. |
-| [Runtime](docs/runtime/README.md) | Crash replay, 2,000-Turn workloads, and live Recap checks are verified; `v0.3.10` shipped on `12d18fd8`. | Expose the active segment budget in inspection and recheck breaking changes and footprint before tagging `v0.4.0`. |
+| [Runtime](docs/runtime/README.md) | Crash replay, 2,000-Turn workloads, and live Recap checks are verified; `v0.3.10` shipped on `12d18fd8`. | Recheck breaking changes and footprint before tagging `v0.4.0`. |
 | [Models](docs/models/specs/model.md) | All four wire APIs, Gemini streaming and tool replay, and Responses phases passed on OpenCode Go; `models/v0.1.1` shipped on `12d18fd8`. | Ready for `v0.4.0`; direct Google and Anthropic credentials remain unqualified separately. |
 | [Eval](docs/harness/specs/eval.md) | Group the cross-screen checks for Run control, recovery and configuration with the daily scenarios. | Compare memory and idle CPU under the same conditions and play the 23 scenarios on the candidate. |
 
@@ -166,4 +166,4 @@ The repository holds nine Go modules, each on the newest stable Go. The first fi
 
 Gotato is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.3 -->

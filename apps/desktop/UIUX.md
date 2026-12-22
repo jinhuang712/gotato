@@ -38,7 +38,7 @@ UI and UX
 │   ├── ✅ 6.5 Settings: Rules — The switch of suggested rules and the way to the Agent, over the rules of every project, of each named Workspace and of each folder.  [screen-settings-rules]
 │   ├── 🚫 6.6 Settings: Daemon (superseded direction) — Early Daemon developer stats page exploration, superseded when About replaced Advanced/Daemon stats.  [screen-settings-daemon]
 │   └── 🟨 6.7 State: RCU config reload — State machine for zero-restart RCU snapshot swaps applied cleanly on next Run.  [state-config-reload]
-└── 🟨 7 S7 Context Profile — Open the Context card across the conversation and Overview. Rank the last request by size beside the active segments. Shrink it back to the card.  [screen-context-profile]
+└── ✅ 7 S7 Context Profile — Open the Context card across the conversation and Overview. Rank the last request by size beside the active segments. Shrink it back to the card.  [screen-context-profile]
 ```
 
 ---
@@ -131,7 +131,7 @@ Centered reading column with streaming Markdown, the model's thoughts and tool c
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (overview)
 - 💭 [S5 Quick Session launcher](#screen-quick-session) (quick-launch)
 - 🟨 [S6 Settings and config pages](#screen-settings) (settings)
-- 🟨 [S7 Context Profile](#screen-context-profile) (inspect)
+- ✅ [S7 Context Profile](#screen-context-profile) (inspect)
 
 **Reached from** (6):
 
@@ -140,7 +140,7 @@ Centered reading column with streaming Markdown, the model's thoughts and tool c
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (collapse)
 - 💭 [S5 Quick Session launcher](#screen-quick-session) (open-full)
 - 🟨 [S6 Settings and config pages](#screen-settings) (close)
-- 🟨 [S7 Context Profile](#screen-context-profile) (close)
+- ✅ [S7 Context Profile](#screen-context-profile) (close)
 
 **Uses** (2):
 
@@ -216,7 +216,7 @@ Implemented in `apps/desktop/window/{icons,compact_size,dock,signin,stream,queue
 
 **Delivered by** (1):
 
-- 🟨 Inspection
+- ✅ Inspection
 
 **Shaped by** (1):
 
@@ -229,7 +229,7 @@ Implemented in `apps/desktop/window/{icons,compact_size,dock,signin,stream,queue
 
 **Covered by** (1):
 
-- 🟨 Inspect what the model sees: context parts, compactions, cost, cache, and speed
+- ✅ Inspect what the model sees: context parts, compactions, cost, cache, and speed
 
 **Used in** (2):
 
@@ -428,7 +428,7 @@ A moving G beside live work, still tool icons, ProgressCard, QueueBar and interr
 
 - ✅ [S2 Conversation shell](#screen-conversation) (settle)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (overview)
-- 🟨 [S7 Context Profile](#screen-context-profile) (inspect)
+- ✅ [S7 Context Profile](#screen-context-profile) (inspect)
 
 **Reached from** (2):
 
@@ -707,14 +707,14 @@ On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-ba
 - ✅ Session list
 - 🟨 Workspaces in the window
 - 🟨 Search in the window
-- 🟨 Usage and cost
-- 🟨 Session overview and progress
+- ✅ Usage and cost
+- ✅ Session overview and progress
 
 **Covered by** (5):
 
 - 🟨 Close or upgrade the window mid-Run and reattach without losing state
 - ⬜ Launch a quick isolated Session for a side question
-- 🟨 Inspect what the model sees: context parts, compactions, cost, cache, and speed
+- ✅ Inspect what the model sees: context parts, compactions, cost, cache, and speed
 - 🟨 Connect MCP servers and tweak appearance without restarting active Runs
 - 🟨 Many tasks at once: organize folders, switch Workspaces, and search history
 
@@ -724,7 +724,7 @@ On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-ba
 - ✅ [S2 Conversation shell](#screen-conversation) (collapse)
 - 💭 [S5 Quick Session launcher](#screen-quick-session) (quick-launch)
 - 🟨 [S6 Settings and config pages](#screen-settings) (settings)
-- 🟨 [S7 Context Profile](#screen-context-profile) (open-context)
+- ✅ [S7 Context Profile](#screen-context-profile) (open-context)
 
 **Reached from** (5):
 
@@ -732,7 +732,7 @@ On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-ba
 - ✅ [S2 Conversation shell](#screen-conversation) (overview)
 - 🟨 [S3 Active Run and queues](#screen-active-run) (overview)
 - 🟨 [S6 Settings and config pages](#screen-settings) (close)
-- 🟨 [S7 Context Profile](#screen-context-profile) (close)
+- ✅ [S7 Context Profile](#screen-context-profile) (close)
 
 **Uses** (7):
 
@@ -779,7 +779,7 @@ Independent `Speed` card in the right Overview sidebar showing output throughput
 
 **Delivered by** (1):
 
-- 🟨 Inspection
+- ✅ Inspection
 
 **Shaped by** (1):
 
@@ -787,12 +787,12 @@ Independent `Speed` card in the right Overview sidebar showing output throughput
 
 **Draws** (2):
 
-- 🟨 Usage and cost
-- 🟨 Session overview and progress
+- ✅ Usage and cost
+- ✅ Session overview and progress
 
 **Covered by** (1):
 
-- 🟨 Inspect what the model sees: context parts, compactions, cost, cache, and speed
+- ✅ Inspect what the model sees: context parts, compactions, cost, cache, and speed
 
 <a id="state-client-daemon"></a>
 ### 4.2 State: Client-Daemon lifecycle
@@ -1125,7 +1125,7 @@ State machine for zero-restart RCU snapshot swaps applied cleanly on next Run.
 <a id="screen-context-profile"></a>
 ## 7 S7 Context Profile
 
-`screen-context-profile` · 🟨 building · P1 · screen
+`screen-context-profile` · ✅ verified · P1 · screen
 
 Open the Context card across the conversation and Overview. Rank the last request by size beside the active segments. Shrink it back to the card.
 
@@ -1161,16 +1161,16 @@ The maintainer specified the [standalone Usage view](prototype/screens/s7-usage.
 
 **Delivered by** (1):
 
-- 🟨 Inspection
+- ✅ Inspection
 
 **Draws** (2):
 
-- 🟨 What a request holds
+- ✅ What a request holds
 - ✅ Compactions
 
 **Covered by** (1):
 
-- 🟨 Inspect what the model sees: context parts, compactions, cost, cache, and speed
+- ✅ Inspect what the model sees: context parts, compactions, cost, cache, and speed
 
 **Leads to** (2):
 

@@ -175,3 +175,14 @@ func TestTheToolsAreOneListByTheirContext(t *testing.T) {
 		t.Errorf("the first tool = %+v", first)
 	}
 }
+
+func TestTheAverageOfTheCalls(t *testing.T) {
+	for want, use := range map[string]mcpUse{
+		"": {calls: 2}, "<0.1 s avg": {ended: 2, took: 80 * time.Millisecond}, "0.1 s avg": {ended: 1, took: 60 * time.Millisecond},
+		"12.0 s avg": {ended: 2, took: 24 * time.Second}, "2m 05s avg": {ended: 1, took: 125 * time.Second},
+	} {
+		if got := use.averageText(); got != want {
+			t.Errorf("%d calls in %s average %q, want %q", use.ended, use.took, got, want)
+		}
+	}
+}

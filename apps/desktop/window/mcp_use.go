@@ -138,13 +138,19 @@ func tokensText(n int) string {
 	return contextNumber(n) + " tokens"
 }
 
+// shownTenth is the smallest time an average is written in.
+const shownTenth = 100 * time.Millisecond
+
 // averageText is the average time of the calls that ended.
 func (u mcpUse) averageText() string {
 	if u.ended == 0 {
 		return ""
 	}
 	mean := u.took / time.Duration(u.ended)
-	if mean < time.Minute {
+	switch {
+	case mean < shownTenth/2:
+		return "<0.1 s avg"
+	case mean < time.Minute:
 		return fmt.Sprintf("%.1f s avg", mean.Seconds())
 	}
 	return seconds(mean) + " avg"

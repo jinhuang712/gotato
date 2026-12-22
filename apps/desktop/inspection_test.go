@@ -422,6 +422,7 @@ func TestInspectionShowsWhatTheModelGot(t *testing.T) {
 	v.checkPreview("after the compaction", names, bodies, requests[len(requests)-1])
 	v.openContext()
 	v.checkContext("after the compaction")
+	v.checkBudget()
 	v.closeContext()
 
 	model.forget()
@@ -449,6 +450,56 @@ func TestInspectionShowsWhatTheModelGot(t *testing.T) {
 	v.tt.Key(0, ui.KeyEscape)
 	v.untilGone("Hit rate")
 	v.checkCost()
+	v.app.ToggleOverview()
+	v.tt.Key(0, ui.KeyEscape)
+	v.untilGone("By pricing")
+	v.checkFiles()
+}
+
+// checkBudget compares the budget of the segments in the open Context view with
+// the Daemon's, and what they hold with the Event.
+func (v *inspected) checkBudget() {
+	v.t.Helper()
+	sessions, err := v.c.Sessions(v.t.Context())
+	if err != nil {
+		v.t.Fatal(err)
+	}
+	report, err := v.c.Context(v.t.Context(), sessions[0].ID)
+	if err != nil || report.SegmentBudgetTokens == 0 {
+		v.t.Fatalf("the Daemon gives the budget %d (%v)", report.SegmentBudgetTokens, err)
+	}
+	held := 0
+	for _, part := range lastOf[core.ContextBuilt](v.t, v.events()).Parts {
+		if part.Kind == core.ContextPartKindSegment {
+			held += part.Tokens
+		}
+	}
+	short := func(n int) string {
+		if n < 1000 {
+			return fmt.Sprint(n)
+		}
+		return strings.TrimSuffix(fmt.Sprintf("%.1f", float64(n)/1000), ".0") + "k"
+	}
+	v.until("Segment budget " + short(held) + " / " + short(report.SegmentBudgetTokens))
+}
+
+// checkFiles opens the Files view from its card. The one file the Agent read,
+// twice, stands in it once.
+func (v *inspected) checkFiles() {
+	v.t.Helper()
+	v.app.ToggleOverview()
+	v.tt.Frame()
+	v.openCardOf("Files card")
+	v.until("1 file", "Read", "notes.txt")
+	rows := 0
+	for _, text := range v.tt.Texts() {
+		if text == "notes.txt" {
+			rows++
+		}
+	}
+	if rows != 1 {
+		v.t.Errorf("a file read twice stands in %d rows: %q", rows, v.tt.Texts())
+	}
 }
 
 // rates are the prices of the model, as the Daemon gives them.

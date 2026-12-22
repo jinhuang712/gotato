@@ -42,6 +42,8 @@ A reply that was cut off, by a Stop, by a message that interrupts, or by a failu
 
 A notice reaches a model that takes a system message in the middle of a conversation as one, where it follows a prompt or a Tool Result: the notice of a stopped Run and of a change of model among them, on 8 of Anthropic's models. A notice that follows a reply, and every notice to another model, is text in the user turn, as before.
 
+`GET /daemon/v1/tasks/{id}/output` (`Client.TaskOutput`) reads what a background task wrote, from any byte on or from its end, at most 256 KiB at a time, also of a task in another Daemon. It never splits a character, and says whether the task still runs and how it ended. Before, a Client had only the path of the log. A log that was removed answers `output_gone`, and a remote `Executor` that does not implement `TaskOutputReader` answers `output_unavailable`. Breaking for a Go program that implements `harness.TaskSource`: it must add `TaskOutput`.
+
 A Client is told that the background tasks changed also when one starts as another ends. Before, only a change in how many ran was told, so such a task did not show until the next change.
 
 `POST /daemon/v1/sessions` accepts optional `model` and `effort` fields (validated against connected providers and passed by `gotato`), so `session_created` records the requested model profile immediately instead of the ambient default.
