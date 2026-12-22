@@ -33,14 +33,6 @@ func (a *App) costCard(card CardPref) cardFace {
 	return cardFace{
 		title: costTitle,
 		body:  func() { ui.DynamicOn(a.usage.cost.Get, func(c *costSummary) { a.costFace(card, c) }) },
-		details: func() {
-			ui.DynamicOn(a.usage.cost.Get, func(c *costSummary) {
-				if c != nil {
-					measurementHeading(func() string { return money(c.Total) }, nil)
-					a.costWhole(c, inspectionGrid)
-				}
-			})
-		},
 	}
 }
 

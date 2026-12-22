@@ -171,8 +171,8 @@ func (a *App) oneLine(title string, tail func()) {
 	})
 }
 
-// A table uses the available width, with different type and spacing on the
-// compact card and in the inspection window.
+// A table uses the available width, with the type and the spacing of the card it
+// is on.
 type gridLayout func(width float32) grid
 
 func (a *App) placeGrid(card string) gridLayout {
@@ -182,14 +182,6 @@ func (a *App) placeGrid(card string) gridLayout {
 		}
 		return gridOf(width)
 	}
-}
-
-func inspectionGrid(width float32) grid {
-	g := grid{tableColumns, sizeUI, contextRowHeight, cardBarUnder}
-	if width > 0 && width < columnWidth {
-		return g.column()
-	}
-	return g
 }
 
 // In a single column the chart scales with the row height.

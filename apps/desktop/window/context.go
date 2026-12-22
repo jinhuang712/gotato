@@ -115,8 +115,10 @@ type chartView interface {
 }
 
 // chartView is the view with charts of a card, nil for a card without one.
-func (a *App) chartView(card string) chartView {
+func (a *App) chartView(cv *conversation, card string) chartView {
 	switch card {
+	case cardCost:
+		return a.newCostView(cv)
 	case cardCache:
 		return a.newCacheView()
 	case cardSpeed:
@@ -129,7 +131,7 @@ func (a *App) chartView(card string) chartView {
 // mounted underneath, retaining its draft, selection and scroll position.
 func (a *App) contextView(cv *conversation, target inspectionTarget) {
 	preview := ui.NewSignal(false)
-	charts := a.chartView(target.card)
+	charts := a.chartView(cv, target.card)
 	a.keys["escape"].bind(func() {
 		if preview.Peek() {
 			preview.Set(false)
@@ -229,8 +231,6 @@ func (a *App) expandedCard(cv *conversation, card string) {
 	}
 	details := a.face(cv, a.prefs.Peek().card(card)).details
 	switch card {
-	case cardCost:
-		a.wideInspection(details)
 	case cardProgress:
 		a.inspectionPage(details)
 	case cardChanged:

@@ -67,9 +67,10 @@ func TestUsedCardDetails(t *testing.T) {
 	}
 }
 
-// The request ledger is exclusive to Open usage on a reply.
+// The request ledger is exclusive to Open usage on a reply. The expanded Cost has
+// its own list of requests, with a column of that name.
 func TestMeasurementCardDetails(t *testing.T) {
-	for _, c := range []struct{ name, says string }{{cardCost, "Web"}, {cardCache, "Total input"}, {cardSpeed, "Peak speed"}} {
+	for _, c := range []struct{ name, says string }{{cardCost, "Cost over time"}, {cardCache, "Total input"}, {cardSpeed, "Peak speed"}} {
 		for _, place := range cardPlaces {
 			r := usageRig(t)
 			r.putCard(c.name, place, cardSmall)
@@ -81,7 +82,7 @@ func TestMeasurementCardDetails(t *testing.T) {
 				t.Fatalf("%v: %q", err, r.tt.Texts())
 			}
 			settle(r.tt)
-			if !r.shows(c.says) || r.shows("Usage") || r.shows("Request") || r.shows("Total") || r.shows("Breakdown") || r.shows(label) {
+			if !r.shows(c.says) || r.shows("Usage") || (c.name != cardCost && r.shows("Request")) || r.shows("Total") || r.shows("Breakdown") || r.shows(label) {
 				t.Errorf("%s, %s: expanded measurement shows %q", label, place, r.tt.Texts())
 			}
 			r.tt.Key(0, ui.KeyEscape)
