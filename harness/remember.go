@@ -19,17 +19,16 @@ import (
 const (
 	rememberStateOn  = "on"
 	rememberStateOff = "off"
-	rememberSlashCmd = "/remember"
 )
 
 // parseRememberSlash reports whether text invokes the /remember slash command
 // and returns the optional trailing user note.
 func parseRememberSlash(text string) (note string, ok bool) {
 	trimmed := strings.TrimSpace(text)
-	if !strings.HasPrefix(trimmed, rememberSlashCmd) {
+	if !strings.HasPrefix(trimmed, contract.RememberCommand) {
 		return "", false
 	}
-	rest := trimmed[len(rememberSlashCmd):]
+	rest := trimmed[len(contract.RememberCommand):]
 	if rest == "" {
 		return "", true
 	}
@@ -40,11 +39,17 @@ func parseRememberSlash(text string) (note string, ok bool) {
 	return strings.TrimSpace(rest), true
 }
 
-func formatRememberPrompt(note, workspace string) string {
+// rememberMessage returns the message of text, a /remember with its note, as
+// the model reads it: the person's words, then what they ask of it.
+func rememberMessage(text, note, workspace string) string {
+	return contract.JoinRemember(text, rememberInstructions(note, workspace))
+}
+
+func rememberInstructions(note, workspace string) string {
 	var b strings.Builder
 	b.WriteString("The user invoked /remember to distill durable Gotato behavioral rules from this conversation.\n")
 	if note != "" {
-		fmt.Fprintf(&b, "User note: %s\n", note)
+		b.WriteString("The words after /remember say what the user wants kept.\n")
 	}
 	if workspace == "" {
 		b.WriteString("This conversation is unbound (no bound workspace), so use scope=\"global\" for any proposed rule.\n")

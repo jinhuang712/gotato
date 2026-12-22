@@ -30,14 +30,14 @@ func TestParseRememberSlash(t *testing.T) {
 	}
 }
 
-func TestFormatRememberPromptReflectsWorkspaceBinding(t *testing.T) {
+func TestRememberInstructionsReflectWorkspaceBinding(t *testing.T) {
 	t.Parallel()
-	unbound := formatRememberPrompt("avoid emoji", "")
-	if !strings.Contains(unbound, `scope="global"`) || !strings.Contains(unbound, "avoid emoji") {
+	unbound := rememberInstructions("avoid emoji", "")
+	if !strings.Contains(unbound, `scope="global"`) || !strings.Contains(unbound, "after /remember") {
 		t.Fatalf("unbound prompt missing expected guidance:\n%s", unbound)
 	}
-	bound := formatRememberPrompt("", "/tmp/repo")
-	if !strings.Contains(bound, "/tmp/repo") || !strings.Contains(bound, `scope="workspace"`) {
+	bound := rememberInstructions("", "/tmp/repo")
+	if !strings.Contains(bound, "/tmp/repo") || !strings.Contains(bound, `scope="workspace"`) || strings.Contains(bound, "after /remember") {
 		t.Fatalf("bound prompt missing expected guidance:\n%s", bound)
 	}
 }

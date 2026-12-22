@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -307,6 +309,12 @@ func TestRememberAttachmentsReEnableAndQueuedMessages(t *testing.T) {
 	if !hasAnyText(req1, notePath) || !hasAnyText(req1, "distill durable Gotato behavioral rules") {
 		t.Fatalf("/remember lost attachment or expansion: %+v", req1.Messages)
 	}
+	if got := s2.said(sess2.ID); !slices.Equal(got, []string{"/remember distill this"}) {
+		t.Fatalf("the conversation shows %q, not what the person typed", got)
+	}
+	if got := s2.titleOf(sess2.ID); got != "/remember distill this" {
+		t.Fatalf("the title is %q", got)
+	}
 
 	off := false
 	if _, err := s2.client.SetExperimental(ctx, contract.SetExperimental{Remember: &off}); err != nil {
@@ -363,14 +371,47 @@ func TestRememberAttachmentsReEnableAndQueuedMessages(t *testing.T) {
 	if _, err := s3.client.SetExperimental(ctx, contract.SetExperimental{Remember: &on}); err != nil {
 		t.Fatalf("re-enable: %v", err)
 	}
-	if _, err := s3.client.Send(ctx, sess3.ID, contract.Message{Kind: contract.MessageFollowUp, Text: "/remember queued note"}); err != nil {
+	sent, err := s3.client.Send(ctx, sess3.ID, contract.Message{Kind: contract.MessageFollowUp, Text: "/remember queued note"})
+	if err != nil {
 		t.Fatalf("Send /remember: %v", err)
+	}
+	if waits, _ := contract.SplitAttachments(sent.Text); waits != "/remember queued note" {
+		t.Fatalf("the queue shows %q, not what the person typed", waits)
 	}
 	close(release)
 	eventually(t, "queued /remember settled", func() bool { return s3.local.Leases().Runs == 0 })
 	if !hasAnyText(lastQueued, "distill durable Gotato behavioral rules") || !hasAnyText(lastQueued, "queued note") {
 		t.Fatalf("queued /remember was not expanded: %+v", lastQueued.Messages)
 	}
+	if got := s3.said(sess3.ID); !slices.Equal(got, []string{"hold", "/remember queued note"}) {
+		t.Fatalf("the conversation shows %q, not what the person typed", got)
+	}
+}
+
+// said are the person's messages as a Client shows them.
+func (s *served) said(session string) []string {
+	s.t.Helper()
+	var out []string
+	for _, item := range s.shown(session).Items() {
+		if item.Kind == timeline.ItemUser {
+			out = append(out, item.Text)
+		}
+	}
+	return out
+}
+
+func (s *served) titleOf(session string) string {
+	s.t.Helper()
+	list, err := s.client.Sessions(context.Background())
+	if err != nil {
+		s.t.Fatalf("Sessions: %v", err)
+	}
+	for _, info := range list {
+		if info.ID == session {
+			return info.Title
+		}
+	}
+	return ""
 }
 
 func hasTool(req models.ModelRequest, id string) bool {

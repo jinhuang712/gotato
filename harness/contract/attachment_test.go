@@ -2,6 +2,7 @@ package contract
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -26,6 +27,32 @@ func TestAttachmentsAreReadBackFromAMessage(t *testing.T) {
 		}
 		if got, read := SplitAttachments(text); got != text || read != nil {
 			t.Errorf("%q was read as %q with %+v", text, got, read)
+		}
+	}
+}
+
+// A /remember is read back as the person wrote it, with its files and without
+// what it tells the model, and a text that only looks like one stays whole.
+func TestARememberIsReadBackAsThePersonWroteIt(t *testing.T) {
+	files := []Attachment{{Label: "File #1", Path: "/tmp/notes.txt", Note: "file, 3 bytes"}}
+	for _, text := range []string{"/remember", "/remember never use emoji", "/remember what [File #1] says\n\nand keep it short"} {
+		for _, with := range [][]Attachment{nil, files} {
+			message := JoinAttachments(JoinRemember(text, "Call the tool.\nThen stop."), with)
+			if !strings.Contains(message, "Call the tool.\nThen stop.") {
+				t.Errorf("%q does not tell the model what to do", message)
+			}
+			if got, read := SplitAttachments(message); got != text || !reflect.DeepEqual(read, with) {
+				t.Errorf("%q came back as %q with %+v", message, got, read)
+			}
+		}
+	}
+	for _, text := range []string{
+		"Explain\n\n<remember_instructions>\nx\n</remember_instructions>",
+		"/remember this\n\n<remember_instructions>\nx",
+		"/remember this\n</remember_instructions>",
+	} {
+		if got, _ := SplitAttachments(text); got != text {
+			t.Errorf("%q was cut to %q", text, got)
 		}
 	}
 }

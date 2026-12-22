@@ -104,7 +104,7 @@ func (h *Harness) resolveQueuedMessageBody(ctx context.Context, id, text string)
 			ws = f.workspace
 		}
 	}
-	return formatRememberPrompt(note, ws), nil
+	return rememberMessage(text, note, ws), nil
 }
 
 func (h *Harness) validateQueuedRemember(id string) error {

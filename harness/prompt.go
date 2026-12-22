@@ -85,8 +85,8 @@ func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Pro
 		unlockScope()
 	}
 	if run.rememberSlash {
-		_, attached := contract.SplitAttachments(run.prompt.Text)
-		run.prompt.Text = contract.JoinAttachments(formatRememberPrompt(run.rememberNote, run.facts.workspace), attached)
+		text, attached := contract.SplitAttachments(run.prompt.Text)
+		run.prompt.Text = contract.JoinAttachments(rememberMessage(text, run.rememberNote, run.facts.workspace), attached)
 	}
 	versions, err := h.noteBefore(ctx, id, run, mcpVersions)
 	if err != nil {

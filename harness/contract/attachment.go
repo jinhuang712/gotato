@@ -83,8 +83,9 @@ func JoinAttachments(text string, files []Attachment) string {
 	return b.String()
 }
 
-// SplitAttachments returns the text of a message and the files it ends with,
-// the inverse of JoinAttachments. A message that ends with none is all text.
+// SplitAttachments returns the text of a message as the person wrote it and
+// the files it ends with, the inverse of JoinAttachments and of JoinRemember.
+// A message that ends with no file is all text.
 func SplitAttachments(message string) (text string, files []Attachment) {
 	lines := strings.Split(message, "\n")
 	first := len(lines)
@@ -97,8 +98,8 @@ func SplitAttachments(message string) (text string, files []Attachment) {
 		first--
 	}
 	if len(files) == 0 || first == 0 || lines[first-1] != "" {
-		return message, nil
+		return withoutRemember(message), nil
 	}
 	slices.Reverse(files)
-	return strings.Join(lines[:first-1], "\n"), files
+	return withoutRemember(strings.Join(lines[:first-1], "\n")), files
 }
