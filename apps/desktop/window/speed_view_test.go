@@ -380,3 +380,14 @@ func TestSpeedFitsTheWindow(t *testing.T) {
 		}
 	}
 }
+
+// The notes come into view also when the page is scrolled down.
+func TestSpeedNotesScrollIntoView(t *testing.T) {
+	r := speedRig(t, speedRecord, speedTestWidth, 420)
+	r.tt.Scroll(ui.Point{X: 800, Y: 250}, 0, 2000)
+	settle(r.tt)
+	r.click("How it’s measured")
+	if box := r.mustFind(speedNotes[0]); box.Y < contextHeaderHeight || box.Y+box.H > 420 {
+		t.Errorf("the notes stand at %v", box)
+	}
+}

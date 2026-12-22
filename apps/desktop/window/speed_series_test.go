@@ -120,3 +120,10 @@ func TestSpeedSeriesWithoutTimes(t *testing.T) {
 		t.Errorf("%d replies, %d gaps of %v, want the whole session", len(shown.replies()), len(shown.pauses()), shown.paused)
 	}
 }
+
+// A clock that was set back leaves the conversation without a time axis.
+func TestSpeedSeriesWithTimesThatRunBack(t *testing.T) {
+	if speedSeriesOf([]timeline.TurnUsage{speedTurn(1, 100, 5, 1, 50), speedTurn(2, 40, 5, 1, 50)}).timed {
+		t.Error("the series has a time axis")
+	}
+}

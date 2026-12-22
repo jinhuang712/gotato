@@ -118,11 +118,12 @@ func (v *speedView) notesButton() {
 
 // notesPanel builds the notes on how the view measures.
 func (v *speedView) notesPanel() {
-	v.a.block().Key("speed-notes").Style(s.NoShrink(true), s.Padding(speedNotePad), s.Gap(gapTight), s.Margin(0, 0, contextPad-gapTight, 0)).Children(func() {
+	notes := v.a.block().Key("speed-notes").Style(s.NoShrink(true), s.Padding(speedNotePad), s.Gap(gapTight), s.Margin(0, 0, contextPad-gapTight, 0)).Children(func() {
 		for _, note := range speedNotes {
 			ui.Text(note).Style(s.FontSize(sizeCaption), s.TextColor(v.a.look.text2))
 		}
 	})
+	notes.ScrollIntoView(ui.ScrollIntoViewOptions{})
 }
 
 // emptyRange stands in place of the charts of a window with no replies.

@@ -71,7 +71,7 @@ func replied(t timeline.TurnUsage) bool { return t.ReplyElapsed > 0 || t.Usage.O
 func (s *speedSeries) add(t timeline.TurnUsage) {
 	sample := speedSample{turn: t, at: t.StartedAt, end: t.StartedAt.Add(t.ReplyElapsed), value: speedValuesOf(t), gap: -1}
 	n := len(s.samples)
-	// Times that run back, as after a change of the clock, make no axis.
+	// [CONTRACT] an axis needs times in order, and a change of the clock can run them back.
 	s.timed = s.timed && !t.StartedAt.IsZero() && (n == 0 || !sample.at.Before(s.samples[n-1].end))
 	if t.Compacted && n > 0 {
 		sample.gap = len(s.gaps)
