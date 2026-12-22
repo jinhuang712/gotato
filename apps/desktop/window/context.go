@@ -104,7 +104,7 @@ var (
 	contextBack = icon(`<path d="M10 3 5 8l5 5"/>`)
 )
 
-// chartView is an expanded card made of charts, with its own state.
+// chartView is an expanded card with its own state, as those made of charts.
 type chartView interface {
 	// page builds the view under the header, and notesButton its button there.
 	page()
@@ -114,7 +114,7 @@ type chartView interface {
 	dismiss() bool
 }
 
-// chartView is the view with charts of a card, nil for a card without one.
+// chartView is the view of a card that has its own state, nil for another card.
 func (a *App) chartView(cv *conversation, card string) chartView {
 	switch card {
 	case cardCost:
@@ -123,6 +123,8 @@ func (a *App) chartView(cv *conversation, card string) chartView {
 		return a.newCacheView()
 	case cardSpeed:
 		return a.newSpeedView()
+	case cardProgress:
+		return a.newProgressView()
 	}
 	return nil
 }
@@ -231,8 +233,6 @@ func (a *App) expandedCard(cv *conversation, card string) {
 	}
 	details := a.face(cv, a.prefs.Peek().card(card)).details
 	switch card {
-	case cardProgress:
-		a.inspectionPage(details)
 	case cardMCP:
 		details()
 	case cardFiles:

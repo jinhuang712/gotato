@@ -112,7 +112,7 @@ func fitLine(cards []CardPref, sizes []ui.Size, room float32) {
 const stepLeast = 120
 
 // speaks reports whether a card has something to say of the open
-// conversation: the progress once the Agent reported a step, the files once it
+// conversation: the progress once the Agent reported a plan, the files once it
 // changed or read one, the tasks once the Daemon lists one, the cost once it is
 // known, the cache once a request used it, the speed once a reply is timed,
 // and the extensions and sources once the conversation used one.
@@ -121,7 +121,7 @@ func (a *App) speaks(name string) bool {
 	case a.conv() == nil:
 		return false
 	case name == cardProgress:
-		return len(a.semantic().Steps) > 0
+		return len(a.semantic().Steps) > 0 || a.planCleared()
 	case name == cardFiles:
 		return a.changes.Get().sum.total().files > 0
 	case name == cardMCP:

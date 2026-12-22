@@ -384,9 +384,8 @@ func (a *App) openCard(name string) {
 // are off while it stands as one line for want of room, and the way to the
 // other place.
 func (a *App) cardMenu(m *letterMenu, card CardPref) {
-	if card.Name == cardProgress {
+	if steps := a.semantic().Steps; card.Name == cardProgress && len(steps) > 0 {
 		c := ui.Current()
-		steps := a.semantic().Steps
 		m.Item("Copy checklist", ui.KeyC).Icon(menuChecklist).OnClick(func() { c.WriteClipboard(progressMarkdown(steps)) })
 		m.Separator()
 	}

@@ -126,11 +126,16 @@ const segmentHeight = menuRow - 4
 // while chosen says so; the thumb slides to it from the one chosen before in
 // the same control.
 func (a *App) segment(seg ui.Element, control, name string, chosen func() bool) {
+	a.segmentOf(seg, control, chosen, func() { ui.Text(name).Style(style.SingleLine(true)) })
+}
+
+// segmentOf is segment with what build makes in place of a name.
+func (a *App) segmentOf(seg ui.Element, control string, chosen func() bool, build func()) {
 	seg.Style(style.Width(0), style.Grow(1), style.MaxLines(1), style.Height(segmentHeight), style.Radius(radiusPick), style.Align(style.Center), style.Justify(style.Center),
 		style.FontSize(sizeCaption), style.TextColor(a.look.text2), style.Checked(style.TextColor(a.look.text), underWays)).
 		Children(func() {
 			ui.Show(chosen, a.segmentThumb(control))
-			ui.Text(name).Style(style.SingleLine(true))
+			build()
 		})
 }
 

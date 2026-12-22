@@ -29,7 +29,7 @@ func (cv *conversation) shown() timeline.Branch {
 			return branch
 		}
 	}
-	return timeline.Branch{Items: st.Items(), Semantic: st.Semantic()}
+	return timeline.Branch{Items: st.Items(), Semantic: st.Semantic(), EarlierPlans: st.EarlierPlans()}
 }
 
 // elsewhere reports whether the person looks at a version that is not the

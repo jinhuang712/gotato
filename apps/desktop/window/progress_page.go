@@ -135,13 +135,11 @@ func (p plan) completed() []numberedStep {
 	return p.where(func(n numberedStep) bool { return n.step.State == timeline.StepDone })
 }
 
-// progressPage builds the expanded progress: how the plan stands, the step
-// under way, the steps to come and those done. Each step stands once, with its
-// whole text.
-func (a *App) progressPage() {
-	report := ui.NewMemoFunc(a.plan, samePlan)
+// planPage builds the present plan: how it stands, the step under way, the steps
+// to come and those done. Each step stands once, with its whole text.
+func (a *App) planPage(report *ui.Memo[plan]) ui.Element {
 	unfolded := ui.NewSignal(true)
-	ui.Column().Style(s.NoShrink(true)).Children(func() {
+	return ui.Column().Style(s.NoShrink(true)).Children(func() {
 		ui.Show(func() bool { return len(report.Get().steps) > 0 }, func() {
 			a.planHead(report)
 			a.planBar(report)
@@ -201,11 +199,25 @@ func segmented(width float32, steps int) bool {
 	return width == 0 || width >= float32(steps*(progressSegment+progressBarGap)-progressBarGap)
 }
 
-// planSegments is what the bar draws: a letter a step, "1" for a done one.
+// planSegments is what a bar draws: a letter a step, "1" for a done one, which
+// is drawn in ink.
 type planSegments struct {
-	steps   string
-	settled bool
-	whole   bool
+	steps string
+	ink   s.Color
+	whole bool
+}
+
+// segmentsOf is the bar of steps in a width.
+func segmentsOf(steps []timeline.Step, ink s.Color, width float32) planSegments {
+	var letters strings.Builder
+	for _, st := range steps {
+		if st.State == timeline.StepDone {
+			letters.WriteByte('1')
+		} else {
+			letters.WriteByte('0')
+		}
+	}
+	return planSegments{letters.String(), ink, !segmented(width, len(steps))}
 }
 
 // planBar builds the bar of the steps done: a segment a step, or one plain bar
@@ -215,32 +227,23 @@ func (a *App) planBar(report *ui.Memo[plan]) {
 	size := bar.Size()
 	bar.Children(func() {
 		ui.DynamicOn(func() planSegments {
-			p := report.Get()
-			var steps strings.Builder
-			for _, n := range p.steps {
-				if n.step.State == timeline.StepDone {
-					steps.WriteByte('1')
-				} else {
-					steps.WriteByte('0')
-				}
+			ink := a.look.running
+			if report.Get().state == planDone {
+				ink = a.look.ok
 			}
-			return planSegments{steps.String(), p.state == planDone, !segmented(size.Get().Width, len(p.steps))}
+			return segmentsOf(a.semantic().Steps, ink, size.Get().Width)
 		}, a.segments)
 	})
 }
 
 func (a *App) segments(bar planSegments) {
-	filled := a.look.running
-	if bar.settled {
-		filled = a.look.ok
-	}
 	piece := func(share int, ink s.Color) ui.Element {
 		return ui.Box().Style(s.Height(s.Fill), s.Basis(0), s.Grow(float32(share)), s.Background(ink))
 	}
 	if bar.whole {
 		done := strings.Count(bar.steps, "1")
 		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(partsRound), s.Overflow(s.Clip)).Children(func() {
-			piece(done, filled)
+			piece(done, bar.ink)
 			piece(len(bar.steps)-done, a.look.fill2)
 		})
 		return
@@ -249,7 +252,7 @@ func (a *App) segments(bar planSegments) {
 		for _, step := range bar.steps {
 			ink := a.look.fill2
 			if step == '1' {
-				ink = filled
+				ink = bar.ink
 			}
 			piece(1, ink).Style(s.Radius(partsRound))
 		}

@@ -21,6 +21,8 @@ type talk struct {
 	number uint64
 	calls  int
 	texts  int
+	// at, when a test sets it, is when the next Events happen.
+	at time.Time
 }
 
 // newTalk opens an empty conversation in a short window.
@@ -38,6 +40,9 @@ func (k *talk) head() core.Header {
 	k.number++
 	h := core.NewHeader("s1", models.RunID(fmt.Sprint("run-", k.run)), 1)
 	h.Number = k.number
+	if !k.at.IsZero() {
+		h.Time = k.at
+	}
 	return h
 }
 

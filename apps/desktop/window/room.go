@@ -119,6 +119,9 @@ func (a *App) overviewMounted() bool {
 	return a.overviewShown.Get() && (pane == paneBody || pane == paneContext || pane == paneSettings && a.settingsPage.Get() == pageMCP)
 }
 
-// folded reports whether a card stands as one line for want of room,
-// whatever size the person gave it.
-func (a *App) folded(c CardPref) bool { return c.Place == placeComposer && a.low() }
+// folded reports whether a card stands at its small size, whatever size the
+// person gave it: over the composer for want of room, and the progress for want
+// of a plan.
+func (a *App) folded(c CardPref) bool {
+	return c.Place == placeComposer && a.low() || c.Name == cardProgress && a.planCleared()
+}

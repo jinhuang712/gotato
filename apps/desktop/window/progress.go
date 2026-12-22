@@ -90,9 +90,16 @@ func (n progressNow) count() string { return fmt.Sprintf("%d / %d", n.done, n.of
 // every step. A click opens the steps with their whole text.
 func (a *App) progressCard(card CardPref) cardFace {
 	return cardFace{
-		title:   "Progress",
-		body:    func() { a.progressFace(card) },
-		details: a.progressPage,
+		title: "Progress",
+		body: func() {
+			ui.DynamicOn(a.planCleared, func(cleared bool) {
+				if cleared {
+					a.clearedFace(card)
+					return
+				}
+				a.progressFace(card)
+			})
+		},
 	}
 }
 
@@ -108,8 +115,44 @@ func (a *App) progressBody(c CardPref) float32 {
 
 // progressLine is the width of what the small card over the composer says.
 func (a *App) progressLine() float32 {
+	if a.planCleared() {
+		return textWidth(a.earlierCount(), sizeUI)
+	}
 	now := a.progressNow()
 	return textWidth(now.step.Label, sizeUI) + gapLoose + textWidth(now.count(), sizeCaption)
+}
+
+// planCleared reports whether no plan stands in the open conversation and
+// earlier ones remain. Its card then is the way to them.
+func (a *App) planCleared() bool {
+	cv := a.conv()
+	if cv == nil {
+		return false
+	}
+	shown := cv.shown()
+	return len(shown.Semantic.Steps) == 0 && len(shown.EarlierPlans) > 0
+}
+
+// earlierPlans are the plans before the present one, the newest first.
+func (a *App) earlierPlans() []timeline.Plan {
+	if cv := a.conv(); cv != nil {
+		return cv.shown().EarlierPlans
+	}
+	return nil
+}
+
+// earlierCount says how many earlier plans there are.
+func (a *App) earlierCount() string { return plural(len(a.earlierPlans()), "earlier plan") }
+
+// clearedFace builds what the card shows while no plan stands, which is small.
+func (a *App) clearedFace(card CardPref) {
+	if card.Place == placeComposer {
+		ui.Row().Style(s.Height(s.Fill)).Children(func() {
+			ui.Text(a.earlierCount).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.SingleLine(true))
+		})
+		return
+	}
+	ui.DynamicOn(func() int { return len(a.earlierPlans()) }, func(n int) { a.cardFigure("Progress", fmt.Sprint(n), "earlier", a.look.text) })
 }
 
 // progressFace builds what the card of the progress shows at its size. Over
