@@ -1,0 +1,45 @@
+package window
+
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/timeline"
+)
+
+// thinking builds the model's reasoning as one line that unfolds:
+// "Thinking" while it arrives, and how long it took once the reply follows.
+// place builds the line it is given where the line stands.
+func (a *App) thinking(cv *conversation, it *timeline.Item, place func(line func())) {
+	open := func() bool { return cv.open.Has(it.ID) }
+	a.fold(folding{key: it.ID, open: open, cv: cv}, func(*ui.Animated) {
+		place(func() {
+			line := ui.ButtonBase().Key("fold-"+it.ID).Style(s.AlignSelf(s.Start), s.Height(toolRow), s.FontSize(sizeUI), s.TextColor(a.look.text2), s.When(open, s.TextColor(a.look.text)), s.Hover(s.TextColor(a.look.text)))
+			line.Children(func() {
+				ui.Text(func() string {
+					cv.state()
+					return thoughtLabel(it)
+				}).Style(s.SingleLine(true))
+			})
+			line.OnClick(func() {
+				cv.toggle(it.ID)
+			})
+		})
+	}, func() {
+		ui.Text(func() string {
+			cv.state()
+			return it.Text
+		}).Selectable().Style(s.FontSize(sizeUI), s.LineHeight(lineHeight), s.TextColor(a.look.text2), s.Padding(gapLoose, toolPad), s.Radius(radiusBlock), s.Background(a.look.fill))
+	})
+}
+
+// thoughtLabel is the line of the model's reasoning.
+func thoughtLabel(it *timeline.Item) string {
+	if it.Streaming {
+		return "Thinking"
+	}
+	if took := seconds(it.Elapsed); took != "" {
+		return "Thought for " + took
+	}
+	return "Thought"
+}
