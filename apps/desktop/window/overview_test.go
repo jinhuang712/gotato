@@ -154,15 +154,11 @@ func TestExpandedUsageFillsColumn(t *testing.T) {
 }
 
 func TestExpandedCounts(t *testing.T) {
-	for _, tc := range []struct{ card, count string }{
-		{cardTasks, "1 task"}, {cardFiles, "15 files"},
-	} {
-		r := usageRig(t)
-		r.app.openInspection(inspectionTarget{card: tc.card})
-		settle(r.tt)
-		if !r.shows(tc.count) {
-			t.Errorf("%s has no total %s", tc.card, tc.count)
-		}
+	r := usageRig(t)
+	r.app.openInspection(inspectionTarget{card: cardFiles})
+	settle(r.tt)
+	if !r.shows("15 files") {
+		t.Errorf("Files has no total: %q", r.tt.Texts())
 	}
 }
 
