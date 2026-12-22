@@ -91,9 +91,10 @@ func isRebasedNotice(kind string) bool {
 }
 
 // segmentNoticePreparer runs immediately after AutoCompactor in PrepareTurn so
-// any Segment closed during this Turn gets its segment_closed notice and a
-// mechanically rebased workspace_context notice queued and committed before the
-// next model request is built.
+// any Segment closed since the Run's admission last told of one gets its
+// segment_closed notice and a mechanically rebased workspace_context notice
+// queued and committed before the next model request is built. It compares
+// Segment numbers, which only grow, so no Event written meanwhile hides one.
 type segmentNoticePreparer struct{ h *Harness }
 
 var (
@@ -108,22 +109,24 @@ func (p segmentNoticePreparer) PrepareTurn(ctx context.Context, pending core.Pen
 	if !ok || holder == nil {
 		return core.TurnPrepared{}, nil
 	}
-	segments, compacted := closedThisTurn(holder.Record().Events())
-	if !compacted {
+	id, rec := string(pending.SessionID), holder.Record()
+	told, admitted := p.h.toldSegment(id)
+	last := rec.NextSegment() - 1
+	if !admitted || last <= told {
 		return core.TurnPrepared{}, nil
 	}
 	if err := flushBeforeNotice(ctx, pending); err != nil {
 		return core.TurnPrepared{}, err
 	}
-	id := string(pending.SessionID)
+	p.h.tellSegment(id, last)
 	sent := false
-	for _, seg := range segments {
+	for _, seg := range closedAfter(rec.Segments(), told) {
 		// [LIMITATION] a letter that cannot be written is lost: the Recap and read_result still lead to the same facts.
 		if p.h.sendClosed(ctx, id, seg) == nil {
 			sent = true
 		}
 	}
-	if p.h.rebaseWorkspaceContext(ctx, id, holder.Record().Tail()) {
+	if p.h.rebaseWorkspaceContext(ctx, id, rec.Tail()) {
 		sent = true
 	}
 	return core.TurnPrepared{Changed: sent}, nil
@@ -149,25 +152,47 @@ func flushBeforeNotice(ctx context.Context, pending core.PendingTurn) error {
 	return nil
 }
 
-// closedThisTurn returns any non-merged Segments appended at the tail of
-// events by AutoCompactor during this PrepareTurn, in chronological order, and
-// whether any Segment (closed or merged) was written.
-func closedThisTurn(events []core.Event) (segments []core.Segment, compacted bool) {
-	for _, event := range slices.Backward(events) {
-		switch e := event.(type) {
-		case core.SegmentClosed:
-			compacted = true
-			if len(e.Segment.Merged) == 0 && e.Segment.Source.FromNumber > 0 {
-				segments = append(segments, e.Segment)
-			}
-		case core.CompactionStarted, core.CompactionEnded, core.CompactionFailed, core.ExtensionFailed, core.MetadataChanged:
-		default:
-			slices.Reverse(segments)
-			return segments, compacted
+// closedAfter returns the Segments a compaction closed after the one numbered
+// told, oldest first. segments are the Record's own, whose merged Segment names
+// the ones it took in, so a Segment that was closed and merged at once is found
+// too. The merged Segment itself closed over nothing and is not returned.
+func closedAfter(segments []core.Segment, told int) []core.Segment {
+	var closed []core.Segment
+	add := func(number int, source core.SegmentSource) {
+		if number > told && source.FromNumber > 0 {
+			closed = append(closed, core.Segment{Number: number, Source: source})
 		}
 	}
-	slices.Reverse(segments)
-	return segments, compacted
+	for _, segment := range segments {
+		if len(segment.Merged) == 0 {
+			add(segment.Number, segment.Source)
+		}
+		for _, merged := range segment.Merged {
+			add(merged.Number, merged.Source)
+		}
+	}
+	return closed
+}
+
+// toldSegment returns the number of the last Segment the Run admission of the
+// Session has told the model of, or found in the Record when it began. It
+// reports false when no Run is admitted.
+func (h *Harness) toldSegment(id string) (number int, admitted bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if admit := h.admissions[id]; admit != nil {
+		return admit.toldSegment, true
+	}
+	return 0, false
+}
+
+// tellSegment sets what toldSegment returns. It goes with the admission.
+func (h *Harness) tellSegment(id string, number int) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if admit := h.admissions[id]; admit != nil {
+		admit.toldSegment = number
+	}
 }
 
 // noteClosed keeps a Segment that closed between two Runs for the next Run's
@@ -199,7 +224,8 @@ func (h *Harness) takeClosed(id string) []core.Segment {
 }
 
 // sendClosed signals a change without repeating the file list kept in
-// the Segment. Skills and running tasks remain transient notices.
+// the Segment. Skills and running tasks remain transient notices. A Segment
+// that has its letter gets no second one.
 func (h *Harness) sendClosed(ctx context.Context, id string, segment core.Segment) error {
 	events, err := h.runner.Events(ctx, id)
 	if err != nil {
@@ -212,10 +238,21 @@ func (h *Harness) sendClosed(ctx context.Context, id string, segment core.Segmen
 		}
 	}
 	letter, ok := postoffice.SegmentClosed(id, segment.Number, done.Ledger(), h.runningTasks(id))
-	if !ok {
+	// [CONCURRENCY] the watch may keep for the next Run a Segment that this one tells of, when it reads the close late or a compaction runs as the Run is admitted.
+	if !ok || hasClosedLetter(events, letter) {
 		return nil
 	}
 	return h.office.Send(ctx, letter)
+}
+
+// hasClosedLetter reports whether events hold a letter of the Segment that
+// letter names in its first sentence. The rest says what ran at the time.
+func hasClosedLetter(events []core.Event, letter postoffice.Letter) bool {
+	segment, _, _ := strings.Cut(letter.Text, ".")
+	return slices.ContainsFunc(events, func(event core.Event) bool {
+		queued, ok := event.(core.NoticeQueued)
+		return ok && queued.NoticeKind == letter.Kind && strings.HasPrefix(queued.Text, segment+".")
+	})
 }
 
 // runningTasks lists the background tasks of the Session id that run now.

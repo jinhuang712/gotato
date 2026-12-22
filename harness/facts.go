@@ -31,6 +31,9 @@ type facts struct {
 	stopped models.RunID
 	// versions are the encoded Versions of the Session's last Run.
 	versions string
+	// segment is the number of the last Segment the Record closed, also one
+	// the Session went back past. A Session's Info does not say it.
+	segment int
 	// forked says the Session was forked and had no Run since, so its
 	// metadata does not say what wrote the Messages above.
 	forked bool

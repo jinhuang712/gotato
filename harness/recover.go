@@ -218,6 +218,7 @@ func factsOfRecord(rec *record.Record) facts {
 	f := factsOfInfo(rec.Info())
 	f.epoch = rec.RecordEpoch()
 	f.stopped = lostStop(rec)
+	f.segment = rec.NextSegment() - 1
 	return f
 }
 

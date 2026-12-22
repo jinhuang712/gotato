@@ -94,6 +94,8 @@ func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Pro
 		h.unreserve(id)
 		return nil, err
 	}
+	// The facts were read before noteBefore, so a Segment that closed since, as when a compaction in the background ends now, is the Run's to tell of.
+	h.tellSegment(id, run.facts.segment)
 	update := h.runUpdate(id, run, versions)
 	request := host.RunRequest{SessionID: id, RequestID: p.RequestID, Agent: run.agent, Prompt: run.prompt.Text, Update: update}
 	handle, err := h.launchWith(request, fullRelease, onEvent)
