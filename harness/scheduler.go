@@ -3,8 +3,6 @@ package harness
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
-	"os"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -15,12 +13,9 @@ import (
 )
 
 const (
-	schedulesFile       = "schedules.json"
 	minScheduleInterval = time.Second
 	maxAfterDelay       = 30 * 24 * time.Hour
 	scheduleIDBytes     = 4
-	scheduleDirPerm     = 0o700
-	scheduleFilePerm    = 0o600
 )
 
 var errNoSchedule = models.ErrorOf(models.CodeNotFound, "harness: no such schedule")
@@ -336,72 +331,6 @@ func earlierTime(earliest time.Time, item *scheduleEntry) time.Time {
 		return item.NextRunAt
 	}
 	return earliest
-}
-
-func loadScheduleFile(path string, now time.Time) map[string]*scheduleEntry {
-	items := map[string]*scheduleEntry{}
-	if path == "" {
-		return items
-	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return items
-	}
-	var saved []*scheduleEntry
-	if json.Unmarshal(raw, &saved) != nil {
-		return items
-	}
-	changed := false
-	for _, item := range saved {
-		if item == nil || item.ID == "" {
-			continue
-		}
-		if recoverScheduleEntry(item, now) {
-			changed = true
-		}
-		items[item.ID] = item
-	}
-	if changed {
-		_ = saveScheduleFile(path, items)
-	}
-	return items
-}
-
-func recoverScheduleEntry(item *scheduleEntry, now time.Time) bool {
-	if !item.Enabled || item.NextRunAt.IsZero() || item.NextRunAt.After(now) {
-		return false
-	}
-	// [DATA-LOSS] Never blindly replay missed one-shot schedules after downtime; advance recurring schedules to next future tick.
-	if item.Kind == contract.ScheduleKindOnce {
-		item.Enabled = false
-		item.LastStatus = contract.CauseInterrupted
-		item.NextRunAt = time.Time{}
-		return true
-	}
-	advanceSchedule(item, now)
-	return true
-}
-
-func saveScheduleFile(path string, items map[string]*scheduleEntry) error {
-	if path == "" {
-		return nil
-	}
-	list := make([]*scheduleEntry, 0, len(items))
-	for _, item := range items {
-		list = append(list, item)
-	}
-	raw, err := json.MarshalIndent(list, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), scheduleDirPerm); err != nil {
-		return err
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, raw, scheduleFilePerm); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
 }
 
 func newScheduleID() (string, error) {

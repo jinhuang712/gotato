@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -226,6 +227,49 @@ func TestSpawnScheduleValidationRejectsInvalidArgs(t *testing.T) {
 		if err != nil || res.Status != models.ToolResultStatusFailed || !strings.Contains(res.SafeError, tc.want) {
 			t.Errorf("args %+v: got %+v err=%v, want failure containing %q", tc.args, res, err, tc.want)
 		}
+	}
+}
+
+// A save writes through a temporary file of its own: what another writer has
+// under the name saves once shared stays as it is and is in no one's way.
+func TestScheduleFileSaveSharesNoTemporaryFile(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "data")
+	path := filepath.Join(dir, schedulesFile)
+	items := func(id string) map[string]*scheduleEntry {
+		return map[string]*scheduleEntry{id: {ScheduleInfo: contract.ScheduleInfo{ID: id}}}
+	}
+	if err := saveScheduleFile(path, items("sched-first")); err != nil {
+		t.Fatalf("save into a missing directory: %v", err)
+	}
+	other := path + ".tmp"
+	if err := os.WriteFile(other, []byte("half"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveScheduleFile(path, items("sched-second")); err != nil {
+		t.Fatal(err)
+	}
+	if raw, err := os.ReadFile(other); err != nil || string(raw) != "half" {
+		t.Errorf("the other writer's file holds %q, err=%v, want it untouched", raw, err)
+	}
+	if stored := loadScheduleFile(path, time.Now()); len(stored) != 1 || stored["sched-second"] == nil {
+		t.Errorf("the file holds %+v, want sched-second alone", stored)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" {
+		if got := info.Mode().Perm(); got != scheduleFilePerm {
+			t.Errorf("the file has mode %o, want %o", got, scheduleFilePerm)
+		}
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 {
+		t.Errorf("the directory holds %v, want the file and the other writer's alone", entries)
 	}
 }
 
