@@ -264,11 +264,16 @@ func (h *Harness) ensureCollabGroup(ctx context.Context, callerID string) (strin
 
 // deleteSession intercepts DELETE RuntimeRouteSession so dependent wait/notify
 // helpers and schedules owned by id are aborted and removed before id itself,
-// while independent detach peers stay untouched.
+// while independent detach peers stay untouched. Detached schedules of id stay
+// too, with the MCP servers that are off for id now.
 func (h *Harness) deleteSession(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if h.orch.sched != nil {
 		h.orch.sched.cancelForParent(id)
+		// [DATA-LOSS] kept before id is deleted, from the store since another Daemon may have switched a server; a Session that cannot be read leaves its schedules the servers they have.
+		if f, err := h.factsForMutation(r.Context(), id); err == nil {
+			h.orch.sched.keepMCPOff(id, f.mcpOff)
+		}
 	}
 	h.deleteDependentHelpers(r.Context(), id)
 	h.recovering(h.api).ServeHTTP(w, r)

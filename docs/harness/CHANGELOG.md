@@ -77,6 +77,8 @@ Toggling `/remember` now stays pinned for the duration of an active Run (refresh
 
 Breaking Go API change. The optional adapter in `harness/cmd/mcp` replaces `harness.MCPServers` and `harness/mcppool`. Pass a `ToolProvider` in `harness.Config` or `local.Config` in place of `Config.MCP` or automatic local setup. `local.ServeDaemon` takes the provider between the directories and the log. The standalone and Desktop commands mount the adapter through `cli.Command.NewToolProvider`. The harness module and its tests no longer depend on the MCP SDK.
 
+A detached schedule now keeps its parent conversation's disabled MCP servers after the parent is deleted, including across Daemon restarts.
+
 An MCP server can be off for one conversation. `POST /daemon/v1/sessions/{id}/mcp-servers` (`Client.SetSessionMCPServer`) turns it off or on, at the next Turn of a Run in flight, and leaves `mcp.json` and every other conversation as they are. `SessionInfo.MCPOff` names those that are off. `GET` (`Client.SessionMCPServers`) lists the servers as the conversation has them, with about how many tokens the definitions its model was told of take, by tool, and the memory and CPU of the process of a server that runs on this machine. Every conversation shares that process, so the numbers are of them all.
 
 Changing which tools an MCP server offers now takes effect on the next Run. A Run in flight used to lose or gain tools if it listed them again. Both Runs share the same connection.

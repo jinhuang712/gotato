@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
@@ -251,4 +252,201 @@ func TestAScheduledSessionHasTheSwitchOfItsParent(t *testing.T) {
 			}
 		}
 	}
+}
+
+// scheduleRig is a Daemon with a clock of its own and the MCP servers fix, more
+// and late, whose data another one can take over.
+type scheduleRig struct {
+	*rig
+	clk     *fakeClock
+	dir     string
+	servers map[string]*fakeServer
+}
+
+func newScheduleRig(t *testing.T, dir string, clk *fakeClock) *scheduleRig {
+	t.Helper()
+	servers := map[string]*fakeServer{"fix": newFakeServer(echoTool{}), "more": newFakeServer(echoTool{}), "late": newFakeServer(echoTool{})}
+	model := testkit.NewFuncModel(func(_ context.Context, req models.ModelRequest) (testkit.Script, error) {
+		for _, from := range []string{contract.SpawnContextFresh, contract.SpawnContextFork} {
+			if strings.Contains(testkit.UserText(req), "plan "+from) && len(testkit.ToolResults(req)) == 0 {
+				return testkit.ToolCalls(spawnOf(t, "c1", contract.SpawnArgs{Prompt: "tick", Every: "5m", Mode: contract.SpawnModeDetach, Context: from})), nil
+			}
+		}
+		return testkit.Text("done"), nil
+	})
+	r, _ := mcpRig(t, servers, func(c *testConfig) {
+		withModel(model)(c)
+		c.DataDir = dir
+	})
+	r.h.setClock(clk.now)
+	return &scheduleRig{rig: r, clk: clk, dir: dir, servers: servers}
+}
+
+// planned makes a Session with off off that schedules a detached Session every
+// five minutes, and returns its ID.
+func (r *scheduleRig) planned(from string, off ...string) string {
+	r.t.Helper()
+	id := r.create(r.t.TempDir()).ID
+	for _, name := range off {
+		r.switchServer(id, name, true)
+	}
+	r.completes(id, contract.Prompt{Text: "plan " + from}, 1)
+	return id
+}
+
+// schedule is the one schedule there is.
+func (r *scheduleRig) schedule() contract.ScheduleInfo {
+	r.t.Helper()
+	list := r.h.orch.sched.list()
+	if len(list) != 1 {
+		r.t.Fatalf("the schedules are %+v, want one", list)
+	}
+	return list[0]
+}
+
+// keptOff is what the file holds as off for the one schedule there is.
+func (r *scheduleRig) keptOff() []string {
+	r.t.Helper()
+	entry := loadScheduleFile(r.h.orch.sched.path, r.clk.now())[r.schedule().ID]
+	if entry == nil {
+		r.t.Fatal("the schedule is not in the file")
+	}
+	return entry.MCPOff
+}
+
+// firesWithout lets the schedule fire once, and checks that what it starts has
+// the servers of off, and no other, off and that none of them was started.
+func (r *scheduleRig) firesWithout(when string, off ...string) {
+	r.t.Helper()
+	before := map[string]int32{}
+	for name, server := range r.servers {
+		before[name] = server.lists.Load()
+	}
+	last := r.schedule()
+	r.clk.set(r.clk.now().Add(6 * time.Minute))
+	r.h.orch.sched.poke()
+	eventually(r.t, "the schedule to fire "+when, func() bool {
+		now := r.schedule()
+		return now.RunCount == last.RunCount+1 && now.LastSessionID != last.LastSessionID && intervalFiringEnded(r.h.orch.sched)
+	})
+	child := r.schedule().LastSessionID
+	if got := r.session(child).MCPOff; !slices.Equal(got, off) {
+		r.t.Errorf("%s: %q are off for the scheduled Session, want %q", when, got, off)
+	}
+	for name, server := range r.servers {
+		if started, want := server.lists.Load() > before[name], !slices.Contains(off, name); started != want {
+			r.t.Errorf("%s: the server %s was started = %v, want %v", when, name, started, want)
+		}
+	}
+}
+
+func (r *scheduleRig) deletes(id string) {
+	r.t.Helper()
+	if status := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, id), nil, nil); status != http.StatusOK {
+		r.t.Fatalf("delete = %d, want 200", status)
+	}
+}
+
+// A detached schedule follows the switches of the Session that made it while
+// that Session is there, and keeps the last of them once it is deleted, for the
+// next Daemon too.
+func TestADetachedScheduleKeepsTheSwitchesOfADeletedSession(t *testing.T) {
+	t.Parallel()
+	for _, from := range []string{contract.SpawnContextFresh, contract.SpawnContextFork} {
+		t.Run(from, func(t *testing.T) {
+			t.Parallel()
+			r := newScheduleRig(t, t.TempDir(), &fakeClock{cur: time.Now()})
+			parent := r.planned(from, "fix")
+			r.firesWithout("as it was made", "fix")
+			r.switchServer(parent, "fix", false)
+			r.switchServer(parent, "more", true)
+			r.firesWithout("after a switch", "more")
+			r.switchServer(parent, "late", true)
+			r.deletes(parent)
+			if got := r.keptOff(); !slices.Equal(got, []string{"late", "more"}) {
+				t.Errorf("the file keeps %q off, want late and more", got)
+			}
+			r.firesWithout("after the delete", "late", "more")
+			if err := r.h.Close(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			next := newScheduleRig(t, r.dir, r.clk)
+			next.firesWithout("in the next Daemon", "late", "more")
+		})
+	}
+}
+
+// Servers that were turned on again before the delete are on after it.
+func TestADetachedScheduleKeepsThatNoServerIsOff(t *testing.T) {
+	t.Parallel()
+	r := newScheduleRig(t, t.TempDir(), &fakeClock{cur: time.Now()})
+	parent := r.planned(contract.SpawnContextFresh, "fix")
+	r.switchServer(parent, "fix", false)
+	r.deletes(parent)
+	r.firesWithout("after the delete")
+}
+
+// A delete keeps the switches another Daemon on the same data made, which this
+// one has not read yet.
+func TestADetachedScheduleKeepsTheSwitchesOfAnotherDaemon(t *testing.T) {
+	t.Parallel()
+	dir, clk := t.TempDir(), &fakeClock{cur: time.Now()}
+	// The other Daemon starts before there is a schedule, so it fires none.
+	r, other := newScheduleRig(t, dir, clk), newScheduleRig(t, dir, clk)
+	parent := r.planned(contract.SpawnContextFresh, "fix")
+	for name, off := range map[string]bool{"fix": false, "more": true} {
+		if status, _ := other.switchServer(parent, name, off); status != http.StatusOK {
+			t.Fatalf("switching %s in the other Daemon = %d", name, status)
+		}
+	}
+	if f, ok := r.h.cached(parent); !ok || !slices.Equal(f.mcpOff, []string{"fix"}) {
+		t.Fatalf("this Daemon holds %q off (%v), want the old fix", f.mcpOff, ok)
+	}
+	r.deletes(parent)
+	if got := r.keptOff(); !slices.Equal(got, []string{"more"}) {
+		t.Errorf("the file keeps %q off, want more", got)
+	}
+	r.firesWithout("after the delete", "more")
+}
+
+// A Session that goes without the Daemon's delete, or whose delete is canceled
+// or finds nothing, leaves its schedule the servers that were off when it was
+// made.
+func TestADetachedScheduleOfALostSessionKeepsWhatWasOffAtFirst(t *testing.T) {
+	t.Parallel()
+	r := newScheduleRig(t, t.TempDir(), &fakeClock{cur: time.Now()})
+	parent := r.planned(contract.SpawnContextFresh, "fix")
+	r.switchServer(parent, "more", true)
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	answersCanceled(t, r.serveDelete(canceled, parent))
+	if got := r.keptOff(); !slices.Equal(got, []string{"fix"}) {
+		t.Errorf("after a canceled delete the file keeps %q off, want fix", got)
+	}
+	if err := r.h.Runner().DeleteSession(t.Context(), parent); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the Daemon to forget the Session", func() bool {
+		_, ok := r.h.cached(parent)
+		return !ok
+	})
+	if status := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, parent), nil, nil); status != http.StatusNotFound {
+		t.Errorf("delete of a Session that is gone = %d, want 404", status)
+	}
+	r.firesWithout("after the Session went", "fix")
+}
+
+// A schedule an earlier version wrote names no servers: it loads, and fires with
+// every server once its Session is gone.
+func TestAScheduleWithoutKeptSwitchesFires(t *testing.T) {
+	t.Parallel()
+	dir, clk := t.TempDir(), &fakeClock{cur: time.Now()}
+	writeFile(t, dir, schedulesFile, `[{"id":"sched-old","kind":"interval","expr":"5m","prompt":"tick","mode":"detach","context":"fresh",
+		"parent_session":"gone","model":"anthropic/claude-opus-5-5","effort":"low","created_at":"2026-01-02T03:04:05Z",
+		"next_run_at":"`+clk.now().Add(5*time.Minute).Format(time.RFC3339)+`","run_count":0,"enabled":true,"collab_group":"g"}]`)
+	r := newScheduleRig(t, dir, clk)
+	if got := r.keptOff(); got != nil {
+		t.Errorf("the schedule has %q off, want none", got)
+	}
+	r.firesWithout("written by an earlier version")
 }

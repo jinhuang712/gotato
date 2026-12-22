@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -29,6 +30,7 @@ func (h *Harness) scheduleSpawn(req spawnLaunch) (models.ToolResult, error) {
 		ScheduleInfo: spec,
 		CollabGroup:  req.group,
 		SpawnDepth:   req.caller.spawnDepth,
+		MCPOff:       slices.Clone(req.caller.mcpOff),
 	})
 	if err != nil {
 		return failedToolResult("Cannot create schedule: " + err.Error()), nil
@@ -74,7 +76,10 @@ func (h *Harness) runScheduled(entry scheduleEntry) {
 
 func (h *Harness) scheduledLaunch(entry scheduleEntry) spawnLaunch {
 	ctxMode := contract.SpawnContextFresh
-	caller := facts{workspace: entry.Workspace, model: entry.Model, effort: entry.Effort, spawnDepth: entry.SpawnDepth}
+	caller := facts{
+		workspace: entry.Workspace, model: entry.Model, effort: entry.Effort,
+		spawnDepth: entry.SpawnDepth, mcpOff: slices.Clone(entry.MCPOff),
+	}
 	if entry.ParentSession != "" {
 		if parent, err := h.facts(h.ctx, entry.ParentSession); err == nil {
 			caller.cacheKey, caller.mcpOff = parent.cacheKey, parent.mcpOff
@@ -82,6 +87,9 @@ func (h *Harness) scheduledLaunch(entry scheduleEntry) spawnLaunch {
 				caller = parent
 				ctxMode = contract.SpawnContextFork
 			}
+		} else if h.orch.sched != nil {
+			// [CONCURRENCY] a delete after entry was copied gave the schedule the parent's last switches before the parent went.
+			caller.mcpOff = h.orch.sched.keptMCPOff(entry)
 		}
 	}
 	return spawnLaunch{

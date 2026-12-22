@@ -29,7 +29,11 @@ type scheduleEntry struct {
 	contract.ScheduleInfo
 	CollabGroup string `json:"collab_group,omitempty"`
 	SpawnDepth  int    `json:"spawn_depth,omitempty"`
-	running     bool
+	// MCPOff names the MCP servers that were off for the parent Session when it
+	// made the schedule, or when it was deleted. A firing reads them once the
+	// parent is gone.
+	MCPOff  []string `json:"mcp_off,omitempty"`
+	running bool
 }
 
 type scheduler struct {
@@ -151,6 +155,35 @@ func (s *scheduler) cancelForParent(parentID string) {
 		s.poke()
 		s.h.hub.send(contract.NoticeSchedules)
 	}
+}
+
+// keepMCPOff gives the schedules that outlive the Session parentID the MCP
+// servers that are off for it. No Client sees them, so it sends no notice.
+func (s *scheduler) keepMCPOff(parentID string, off []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	changed := false
+	for _, item := range s.items {
+		if item.ParentSession != parentID || item.Mode == contract.SpawnModeNotify || slices.Equal(item.MCPOff, off) {
+			continue
+		}
+		item.MCPOff = slices.Clone(off)
+		changed = true
+	}
+	if changed {
+		_ = saveScheduleFile(s.path, s.items)
+	}
+}
+
+// keptMCPOff is what the schedule that entry is a copy of has as off now, or
+// what entry has when that schedule is gone.
+func (s *scheduler) keptMCPOff(entry scheduleEntry) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if item := s.items[entry.ID]; item != nil {
+		return slices.Clone(item.MCPOff)
+	}
+	return slices.Clone(entry.MCPOff)
 }
 
 func (s *scheduler) loop() {

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -225,5 +226,79 @@ func TestSpawnScheduleValidationRejectsInvalidArgs(t *testing.T) {
 		if err != nil || res.Status != models.ToolResultStatusFailed || !strings.Contains(res.SafeError, tc.want) {
 			t.Errorf("args %+v: got %+v err=%v, want failure containing %q", tc.args, res, err, tc.want)
 		}
+	}
+}
+
+// What a delete keeps goes to the detached schedules of that Session alone, and
+// the file is written only when one of them changes.
+func TestKeepMCPOffWritesOnlyWhatChanges(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, testkit.NewFakeModel(), nil)
+	s := r.h.orch.sched
+	add := func(parent, mode string) string {
+		t.Helper()
+		info, err := s.add(&scheduleEntry{
+			ParentSession: parent, Mode: mode, Kind: contract.ScheduleKindOnce, NextRunAt: time.Now().Add(time.Hour), MCPOff: []string{"fix"},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info.ID
+	}
+	detached, notify, other := add("p", contract.SpawnModeDetach), add("p", contract.SpawnModeNotify), add("q", contract.SpawnModeDetach)
+	if err := os.Remove(s.path); err != nil {
+		t.Fatal(err)
+	}
+	s.keepMCPOff("p", []string{"fix"})
+	s.keepMCPOff("none", []string{"more"})
+	if _, err := os.Stat(s.path); !os.IsNotExist(err) {
+		t.Errorf("the file was written with nothing changed: %v", err)
+	}
+	off := []string{"late", "more"}
+	s.keepMCPOff("p", off)
+	off[0] = "edited"
+	s.mu.Lock()
+	held := slices.Clone(s.items[detached].MCPOff)
+	s.mu.Unlock()
+	stored := loadScheduleFile(s.path, time.Now())
+	for id, want := range map[string][]string{detached: {"late", "more"}, notify: {"fix"}, other: {"fix"}} {
+		if entry := stored[id]; entry == nil || !slices.Equal(entry.MCPOff, want) {
+			t.Errorf("the file holds %+v, want %q off", entry, want)
+		}
+	}
+	if !slices.Equal(held, []string{"late", "more"}) {
+		t.Errorf("the schedule has %q off, want late and more", held)
+	}
+}
+
+// A firing whose Session is deleted after the schedule was copied for it has the
+// servers the delete kept, and those of its copy once the schedule is gone too.
+func TestAFiringCopiedBeforeTheDeleteHasWhatTheDeleteKept(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, testkit.NewFakeModel(), nil)
+	s := r.h.orch.sched
+	info, err := s.add(&scheduleEntry{
+		ParentSession: "gone", Mode: contract.SpawnModeDetach, Kind: contract.ScheduleKindOnce, NextRunAt: time.Now().Add(time.Hour), MCPOff: []string{"fix"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	copied := *s.items[info.ID]
+	s.mu.Unlock()
+	s.keepMCPOff("gone", []string{"late", "more"})
+	for range 2 {
+		off := r.h.scheduledLaunch(copied).caller.mcpOff
+		if !slices.Equal(off, []string{"late", "more"}) {
+			t.Fatalf("the firing has %q off, want late and more", off)
+		}
+		// The next launch does not see an edit of what this one was given.
+		off[0] = "edited"
+	}
+	if err := s.cancel(info.ID); err != nil {
+		t.Fatal(err)
+	}
+	if off := r.h.scheduledLaunch(copied).caller.mcpOff; !slices.Equal(off, []string{"fix"}) {
+		t.Errorf("with the schedule gone the firing has %q off, want fix", off)
 	}
 }
