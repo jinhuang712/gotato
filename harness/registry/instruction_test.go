@@ -28,7 +28,6 @@ func TestInstructionDocumentsUserConfigurationFiles(t *testing.T) {
 	for _, want := range []string{
 		"~/.config/gotato/",
 		"gotato config --help",
-		"gotato config providers key set PROVIDER",
 		"Settings",
 		"<environment>\nOS: ",
 		"without a final update_session call",

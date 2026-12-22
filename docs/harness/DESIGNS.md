@@ -218,7 +218,7 @@ Legacy guideline: `7`.
 
 `configuration-goes-through-the-command`
 
-A person, a script and the Agent change Gotato's configuration with `gotato config`, and the Daemon writes the files. The command checks a change before it is written, such as a model nobody offers, keeps what else the person wrote, and tells every Client. What the Agent reads names the command and not the shape of a file.
+A person, a script and the Agent change Gotato's configuration with `gotato config`, and the Daemon writes the files. The command checks a change before it is written, such as a model nobody offers, keeps what else the person wrote, and tells every Client. What the Agent reads names the command, and neither its flags nor the shape of a file: those stand in the help of the command, which the Agent reads when it needs them.
 
 The files stay plain and open to an editor, for what the command cannot set yet. A new setting comes with its command.
 

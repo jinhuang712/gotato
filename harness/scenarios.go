@@ -91,7 +91,7 @@ func (h *Harness) applyScenario(args *contract.SpawnArgs) (presetModel bool, err
 }
 
 // renderScenarios is the block that tells the model which scenarios there are,
-// what each presets, and where that is set.
+// what each presets, and the command whose help says how to change them.
 func renderScenarios(scenarios map[string]contract.Scenario) string {
 	var b strings.Builder
 	b.WriteString("<scenarios>\nKinds of work to spawn a session for. Name one in spawn's scenario:")
@@ -105,7 +105,7 @@ func renderScenarios(scenarios map[string]contract.Scenario) string {
 			b.WriteString(": " + strings.Join(strings.Fields(s.Description), " "))
 		}
 	}
-	b.WriteString("\nA scenario runs on your model and effort unless it presets others. Run gotato config scenarios set NAME [--model provider/model] [--effort EFFORT] [--context fresh|fork] [--description TEXT] to change what one presets or to add one, and gotato config scenarios remove NAME to take one away. The next spawn uses it.\n</scenarios>")
+	b.WriteString("\nA scenario runs on your model and effort unless it presets others. gotato config scenarios --help shows how to change or add one.\n</scenarios>")
 	return b.String()
 }
 

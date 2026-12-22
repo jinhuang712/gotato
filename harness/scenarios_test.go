@@ -128,7 +128,7 @@ func TestTheModelIsToldOfTheScenarios(t *testing.T) {
 	}
 	s := r.create(t.TempDir())
 	first := told(s.ID)
-	if strings.Count(first, "<scenarios>") != 1 || !strings.Contains(first, "- code-review: review a change for mistakes") || !strings.Contains(first, "gotato config scenarios set") {
+	if strings.Count(first, "<scenarios>") != 1 || !strings.Contains(first, "- code-review: review a change for mistakes") || !strings.Contains(first, "gotato config scenarios --help") {
 		t.Fatalf("the first Run is told:\n%s", first)
 	}
 	if again := told(s.ID); strings.Count(again, "<scenarios>") != 1 {

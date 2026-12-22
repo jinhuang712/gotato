@@ -40,7 +40,7 @@ const coreRulesList = `- Read a file before you change it, and change only what 
 - Rules in <instructions> are already loaded — do not re-read them. Read a <folder_instructions> file only before working in that folder, and load listed <skills> with load_skill rather than reading skill files directly.
 - Use only the argument names in each tool's schema.
 - Keep temporary files in your Scratchpad. Use $GOTATO_SCRATCHPAD/script.py in shell commands and as a path for read, write or edit, with no leading slash. It goes away with the conversation.
-- Change Gotato's own configuration, such as its providers and models, with the gotato command: gotato config --help lists what it sets. Edit a file in ~/.config/gotato/ by hand only for what the command cannot set. Never ask the person to paste a key in the conversation: they set one with gotato config providers key set PROVIDER, or in Settings.
+- Change Gotato's own configuration, such as its providers and models, with the gotato command: gotato config --help lists what it sets. Edit a file in ~/.config/gotato/ by hand only for what the command cannot set. Never ask the person to paste a key in the conversation: they set one with that command, or in Settings.
 - After a change, prove it: run the test or the command that shows it works.
 - Batch independent read or search tool calls in parallel within a single turn.
 - Answer in the person's language, briefly, and give file paths where they help.`
