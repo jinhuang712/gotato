@@ -30,7 +30,7 @@ The harness has 18 terms of its own:
   - Not: temp folder · task directory.
 - **Service Registry**: The RCU snapshot catalog (`atomic.Pointer`) managing active skills, rules, and MCP definitions with per-Run reference counting and Connection Draining.
 - **Shared Sandbox**: The harness execution service owning workspace file boundaries, `read`/`write`/`edit`/`bash` execution, background tasks, and resource/changed-file ledgers across Sessions.
-- **Shared Orchestration**: The harness service coordinating `host.Runner`, multi-agent spawning, cross-session messaging, and completion wakeups via Gotato `Notice` over flat Runtime Sessions.
+- **Shared Orchestration**: The harness service coordinating `host.Runner`, multi-agent spawning, cross-session messaging, and the reports of background helpers as user messages the harness frames, over flat Runtime Sessions.
 - **Sub-agent**: An ordinary `core.Session` spawned for a delegated task with clean isolated Context and lineage stored in `Session.Metadata` (never a Runtime type).
   - Not: ChildAgent · WorkerAgent.
 - **Lifecycle**: Code-derived objective Session state (`created` · `idle` · `running` · `draining` · `set_aside` · `deleted`, paired with `last_run_outcome`).
@@ -43,4 +43,4 @@ The harness has 18 terms of its own:
 - **Baseline**: A product the harness or the app is measured against in `/eval/`, with the number recorded by the evaluation runner.
   - Not: competitor.
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.2 -->

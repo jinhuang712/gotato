@@ -117,6 +117,8 @@ The bundled CLI can use `--desktop` with a new or resumed prompt. Both clients o
 
 Prompt input accepts arguments, pipes, files, attachments and batches. Preview with `--dry-run`. `--format json` produces one result and `--json` produces event lines. Inspect runs and entry numbers with `gotato session history ID`, and fork from mid-session or mid-Run points with `--at SEQ` or `--before MSG` (plus `--cd DIR` and `--title TEXT`) through either `gotato session fork` or one-step `gotato --resume ID --fork`. Pass `--no-subagents` on a new or forked session (or `NoSubagents: true` on `POST /daemon/v1/sessions` / `POST /daemon/v1/sessions/{id}/fork`) to omit `spawn` and `send` from both `request.Tools` and the static system instruction without affecting other sessions on the same Daemon. See the [CLI guide](README.md#harness-readme-run) for exits and diagnostics.
 
+The command waits for the background helpers its conversation started with `spawn` and `mode="notify"`, and prints the Runs their reports lead to; the next prompt of a batch waits as well. Before, it exited at the end of the first Run and the reports were lost. `SessionInfo` has `helpers`, the count of reports still on their way to a conversation. A detached conversation and a schedule are not waited for.
+
 A Run that does not complete says why: the event that ends it carries what its error said, as `error`, and the command's own error repeats it, so a request a provider refused shows the provider's answer. Before, both gave the code `model_failure` alone.
 
 ---

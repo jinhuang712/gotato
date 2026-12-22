@@ -35,8 +35,11 @@ type orchState struct {
 	autoActivity map[string]int
 	notifying    map[string]bool
 	humanStopped map[string]bool
-	sched        *scheduler
-	wg           sync.WaitGroup
+	// reports counts, by parent Session, the background helpers whose report is
+	// still on its way.
+	reports map[string]int
+	sched   *scheduler
+	wg      sync.WaitGroup
 }
 
 func newOrchState() orchState {
@@ -44,7 +47,31 @@ func newOrchState() orchState {
 		autoActivity: map[string]int{},
 		notifying:    map[string]bool{},
 		humanStopped: map[string]bool{},
+		reports:      map[string]int{},
 	}
+}
+
+// expectReport counts one more report on its way to the Session parentID.
+func (o *orchState) expectReport(parentID string) {
+	o.mu.Lock()
+	o.reports[parentID]++
+	o.mu.Unlock()
+}
+
+// settleReport takes back one expectReport.
+func (o *orchState) settleReport(parentID string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.reports[parentID]--; o.reports[parentID] <= 0 {
+		delete(o.reports, parentID)
+	}
+}
+
+// pendingReports is how many reports are on their way to the Session.
+func (o *orchState) pendingReports(id string) int {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.reports[id]
 }
 
 func (o *orchState) acquireSpawnSlot() bool {
@@ -108,20 +135,23 @@ func (o *orchState) isHumanStoppedMem(id string) bool {
 	return stopped
 }
 
-func (o *orchState) claimNotifyDelivery(childID string) bool {
+func (o *orchState) claimNotifyDelivery(childID, parentID string) bool {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.notifying[childID] {
 		return false
 	}
 	o.notifying[childID] = true
+	// [CONCURRENCY] claimed and counted in one step, so the report stays counted when another delivery of it gives up first.
+	o.reports[parentID]++
 	return true
 }
 
-func (o *orchState) releaseNotifyDelivery(childID string) {
+func (o *orchState) releaseNotifyDelivery(childID, parentID string) {
 	o.mu.Lock()
 	delete(o.notifying, childID)
 	o.mu.Unlock()
+	o.settleReport(parentID)
 }
 
 func (o *orchState) forget(id string) {
@@ -280,10 +310,10 @@ func isHelperMode(mode string) bool {
 // deliverNotify delivers a completed notify child's result to its parent and
 // marks the child notified so derived recovery never redelivers it.
 func (h *Harness) deliverNotify(childID, parentID string, status core.RunStatus, replyText string) {
-	if parentID == "" || h.isDraining() || !h.orch.claimNotifyDelivery(childID) {
+	if parentID == "" || h.isDraining() || !h.orch.claimNotifyDelivery(childID, parentID) {
 		return
 	}
-	defer h.orch.releaseNotifyDelivery(childID)
+	defer h.orch.releaseNotifyDelivery(childID, parentID)
 	childFacts, factsErr := h.facts(h.ctx, childID)
 	if factsErr == nil && childFacts.notified {
 		return

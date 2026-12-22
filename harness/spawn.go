@@ -380,7 +380,10 @@ func spawnAsyncResult(childID, mode string, latencyMS float64, text string) mode
 }
 
 func (h *Harness) watchNotifySpawn(childID, parentID string, handle *launchHandle) {
+	// [CONCURRENCY] counted before the spawn call returns and until the report is admitted, so a Client never sees the parent idle with a report on its way.
+	h.orch.expectReport(parentID)
 	h.orch.wg.Go(func() {
+		defer h.orch.settleReport(parentID)
 		select {
 		case outcome := <-handle.done:
 			// [LIVENESS] Release the spawn slot once the child Run exits instead of holding it across parent callback delivery.

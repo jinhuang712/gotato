@@ -35,9 +35,10 @@ type conversation struct {
 }
 
 // follow watches the Session, sends the first prompt once the watch is
-// attached and each next one once the Run before it completed, and prints
-// the Runs until the last ends or one does not complete. Control+C, a
-// canceled ctx, stops the Run in flight and ends follow with errInterrupted.
+// attached and each next one once the Run before it completed and the
+// background helpers it started have reported (settle), and prints the Runs
+// until the last ends or one does not complete. Control+C, a canceled ctx,
+// stops the Run in flight and ends follow with errInterrupted.
 func follow(ctx context.Context, c *client.Client, session string, conv conversation) error {
 	// The watch outlives the interrupt: it must see the end of the Run that the interrupt stops.
 	watchCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
@@ -71,6 +72,9 @@ func follow(ctx context.Context, c *client.Client, session string, conv conversa
 		request := contract.Prompt{RequestID: p.expect(), Text: text, Model: conv.model, Effort: conv.effort, Attachments: conv.attachments}
 		conv.attachments = nil
 		if err := prompt(ctx, c, session, request, p); err != nil {
+			return err
+		}
+		if err := p.settle(ctx, c, session); err != nil {
 			return err
 		}
 	}
@@ -158,6 +162,7 @@ type printer struct {
 	current models.RunID
 	done    bool
 	failed  error
+	helpers helperRuns
 }
 
 // expect sets the correlation ID before submission, since a short reply
@@ -170,14 +175,22 @@ func (p *printer) expect() string {
 }
 
 // belongs runs on the watch goroutine with mu held. Session-level events
-// such as creation and claims have no Run ID and remain in the event log.
+// such as creation and claims have no Run ID and remain in the event log
+// until the last prompt's Run ends.
 func (p *printer) belongs(e core.Event) bool {
-	if start, ok := e.(core.RunStarted); ok && start.RequestID == p.request && p.request != "" {
-		p.current = start.RunID
-		p.request = ""
+	if start, ok := e.(core.RunStarted); ok {
+		switch {
+		case p.request != "" && start.RequestID == p.request:
+			p.current, p.request = start.RunID, ""
+		case p.helpers.started && start.RequestID == "":
+			p.current, p.helpers.running = start.RunID, true
+		}
 	}
 	id := e.Head().RunID
-	return id == "" || id == p.current
+	if id == "" {
+		return p.runs > 0 || p.current != ""
+	}
+	return id == p.current
 }
 
 // apply prints one Event, and nothing of the Session's past or after the last
@@ -185,6 +198,7 @@ func (p *printer) belongs(e core.Event) bool {
 func (p *printer) apply(e core.Event) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.helpers.see(e)
 	// [DATA-LOSS] the watch replays the Session from its start, and a Run of an earlier command must not count as one of this.
 	if p.done || (e.Class() == core.EventClassStored && e.Head().Number <= p.after) {
 		return
@@ -199,12 +213,23 @@ func (p *printer) apply(e core.Event) {
 		p.mark.clear()
 	}
 	p.failed = errors.Join(p.failed, p.render.render(e))
+	p.helpers.note(e)
 	if ended {
-		p.current = ""
-		p.runs--
-		p.done = p.runs == 0 || end.Status != core.RunStatusCompleted
-		p.ended <- end
+		p.end(end)
 	}
+}
+
+// end takes the end of the Run being printed. The caller holds mu.
+func (p *printer) end(end core.RunEnded) {
+	p.current = ""
+	p.done = end.Status != core.RunStatusCompleted
+	if p.helpers.running {
+		p.helpers.running, p.helpers.last = false, &end
+		return
+	}
+	p.runs--
+	p.done = p.done || (p.runs == 0 && !p.helpers.started)
+	p.ended <- end
 }
 
 // state reports the first time the watch is attached.

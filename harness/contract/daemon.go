@@ -181,6 +181,9 @@ type SessionInfo struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 	Messages    int       `json:"messages"`
 	Running     bool      `json:"running"`
+	// Helpers counts the background helpers this Session started whose report
+	// has not reached it yet.
+	Helpers int `json:"helpers,omitempty"`
 	// Last is how the last Run ended. It is nil before one has and while one
 	// goes.
 	Last *LastRun `json:"last,omitempty"`
