@@ -59,7 +59,7 @@ func SpawnLatencyMS(calls []trace.Call) *float64 {
 }
 
 // SubagentCost is the cost in US dollars of the synchronous spawned sessions
-// recorded on tr.Calls at tr.Env.Rates. It is absent when the trace has no
+// recorded on tr.Calls, each at its own rates or else at tr.Env.Rates. It is absent when the trace has no
 // rates or no spawn call reports child token usage.
 func SubagentCost(tr trace.Trace) *float64 {
 	if tr.Env.Rates == nil {
@@ -70,7 +70,11 @@ func SubagentCost(tr trace.Trace) *float64 {
 		if !hasSubagentUsage(c.Subagent) {
 			continue
 		}
-		total += subagentCallCost(c.Subagent, *tr.Env.Rates)
+		rates := *tr.Env.Rates
+		if c.Subagent.Rates != nil {
+			rates = *c.Subagent.Rates
+		}
+		total += subagentCallCost(c.Subagent, rates)
 		seen = true
 	}
 	if !seen {

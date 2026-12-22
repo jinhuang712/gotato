@@ -12,6 +12,7 @@ type validatedSpawn struct {
 	prompt    string
 	mode      string
 	ctxMode   string
+	model     string
 	effort    string
 	workspace string
 	output    string
@@ -43,7 +44,7 @@ func (h *Harness) validateSpawn(args contract.SpawnArgs) (validatedSpawn, string
 	}
 	return validatedSpawn{
 		prompt: prompt, mode: mode, ctxMode: ctxMode,
-		effort: strings.TrimSpace(args.Effort), workspace: strings.TrimSpace(args.Workspace),
+		model: strings.TrimSpace(args.Model), effort: strings.TrimSpace(args.Effort), workspace: strings.TrimSpace(args.Workspace),
 		output: output, schedKind: schedKind, schedExpr: schedExpr, nextRun: nextRun,
 	}, ""
 }

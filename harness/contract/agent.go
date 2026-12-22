@@ -30,6 +30,8 @@ const (
 	MetaExpect = "expect"
 	// MetaRunStatus records how a synchronous spawned Run ended.
 	MetaRunStatus = "run_status"
+	// MetaChildModel names the model a spawned Session runs on.
+	MetaChildModel = "child_model"
 	// MetaSpawnLatencyMS records milliseconds from spawn execution start to child Run start or admission.
 	MetaSpawnLatencyMS = "spawn_latency_ms"
 	// MetaChildTurns records how many model requests a synchronous spawned Session ran.
@@ -106,7 +108,8 @@ type SpawnArgs struct {
 	After     string `json:"after,omitempty" description:"Optional one-shot delay before running (e.g. '10m', '2h'); 0 tokens while waiting"`
 	Every     string `json:"every,omitempty" description:"Optional recurring interval (e.g. '30m', '6h'); mutually exclusive with after and cron"`
 	Cron      string `json:"cron,omitempty" description:"Optional 5-field cron expression in local time (e.g. '0 9 * * *'); mutually exclusive with after and every"`
-	Effort    string `json:"effort,omitempty" description:"Optional reasoning effort override supported by the model (e.g. pass a lower effort like 'low' for simple file or log lookups)"`
+	Model     string `json:"model,omitempty" description:"Optional model as provider/model; defaults to your own"`
+	Effort    string `json:"effort,omitempty" description:"Optional reasoning effort the model takes; defaults to your own (e.g. a lower one like 'low' for simple file or log lookups)"`
 	Workspace string `json:"workspace,omitempty" description:"Optional workspace directory override; defaults to the caller's workspace"`
 	Output    string `json:"output,omitempty" description:"Optional reply constraint: omit for one concise final reply; pass 'none' to suppress the reply body and report completion status only; or specify a required output format (e.g. 'JSON: {path, line}' or 'one line: PASS|FAIL')"`
 }

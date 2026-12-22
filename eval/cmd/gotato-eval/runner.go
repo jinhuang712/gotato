@@ -15,6 +15,7 @@ import (
 	"github.com/jinhuang712/gotato/eval/metrics"
 	"github.com/jinhuang712/gotato/eval/task"
 	"github.com/jinhuang712/gotato/eval/trace"
+	"github.com/jinhuang712/gotato/models/catalog"
 )
 
 // trialsFile is the file of a run that holds one JSON line per trial.
@@ -176,7 +177,18 @@ func (r *runner) play(ctx context.Context, t task.Task, workspace, outDir string
 	agent := orDefault(tr.Env.Agent, r.adapter.Name())
 	tr.Env = r.env
 	tr.Env.Date, tr.Env.Agent, tr.Env.Model, tr.Env.Effort = date, agent, r.model, r.effort
+	priceSubagents(tr.Calls, r.model, catalog.Embedded())
 	return tr, nil
+}
+
+// priceSubagents gives each sub-agent that ran on another model than the
+// trial's the rates of its own.
+func priceSubagents(calls []trace.Call, model string, cat catalog.Catalog) {
+	for _, c := range calls {
+		if s := c.Subagent; s != nil && s.Model != "" && s.Model != model {
+			s.Rates = ratesOrNone(cat, s.Model)
+		}
+	}
 }
 
 // check runs the task's check.sh in the workspace, with the Agent's last

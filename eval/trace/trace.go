@@ -156,17 +156,21 @@ type Call struct {
 // metadata, so D2.L4 (spawn latency) and D3.C1 (total cost including
 // sub-agents) are computed from the trace without extra model tokens.
 type SubagentUsage struct {
-	SessionID        string   `json:"session_id,omitempty"`
-	Mode             string   `json:"mode,omitempty"`
-	Status           string   `json:"status,omitempty"`
-	SpawnLatencyMS   *float64 `json:"spawn_latency_ms,omitempty"`
-	Turns            int      `json:"turns,omitempty"`
-	ToolCalls        int      `json:"tool_calls,omitempty"`
-	InputTokens      uint64   `json:"input_tokens,omitempty"`
-	OutputTokens     uint64   `json:"output_tokens,omitempty"`
-	CacheReadTokens  uint64   `json:"cache_read_tokens,omitempty"`
-	CacheWriteTokens uint64   `json:"cache_write_tokens,omitempty"`
-	PeakInputTokens  uint64   `json:"peak_input_tokens,omitempty"`
+	SessionID string `json:"session_id,omitempty"`
+	Mode      string `json:"mode,omitempty"`
+	// Model is the model the spawned Session ran on, and Rates its prices when
+	// it is not the trial's.
+	Model            string         `json:"model,omitempty"`
+	Rates            *catalog.Rates `json:"rates,omitempty"`
+	Status           string         `json:"status,omitempty"`
+	SpawnLatencyMS   *float64       `json:"spawn_latency_ms,omitempty"`
+	Turns            int            `json:"turns,omitempty"`
+	ToolCalls        int            `json:"tool_calls,omitempty"`
+	InputTokens      uint64         `json:"input_tokens,omitempty"`
+	OutputTokens     uint64         `json:"output_tokens,omitempty"`
+	CacheReadTokens  uint64         `json:"cache_read_tokens,omitempty"`
+	CacheWriteTokens uint64         `json:"cache_write_tokens,omitempty"`
+	PeakInputTokens  uint64         `json:"peak_input_tokens,omitempty"`
 }
 
 // Refused reports whether the call is known to have been turned away before

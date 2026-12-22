@@ -23,6 +23,7 @@ const (
 	toolSpawn            = "spawn"
 	metaSessionID        = "session_id"
 	metaSpawnMode        = "spawn_mode"
+	metaChildModel       = "child_model"
 	metaRunStatus        = "run_status"
 	metaSpawnLatencyMS   = "spawn_latency_ms"
 	metaChildTurns       = "child_turns"
@@ -299,6 +300,7 @@ func parseSubagentUsage(meta map[string]string) *trace.SubagentUsage {
 	u := trace.SubagentUsage{
 		SessionID:        meta[metaSessionID],
 		Mode:             meta[metaSpawnMode],
+		Model:            meta[metaChildModel],
 		Status:           meta[metaRunStatus],
 		Turns:            parseMetaInt(meta[metaChildTurns]),
 		ToolCalls:        parseMetaInt(meta[metaChildToolCalls]),

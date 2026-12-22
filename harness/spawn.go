@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -16,7 +17,7 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
-const spawnDescription = "Start a lightweight parallel Session (a goroutine over shared tools) to handle a task cleanly without bloating this context. " +
+const spawnDescription = "Hand a task to another Session. You decide what it runs on: your own model and effort unless you name others, with your tools and workspace. It has a context of its own, so what it reads does not fill yours. " +
 	"Default mode='wait' runs inline and returns the answer (multiple spawn calls in one turn run concurrently). " +
 	"Use mode='notify' for background work that reports back when done, mode='detach' for an independent top-level Session with no callback, " +
 	"context='fork' to inherit this Session's history and prompt cache, after/every/cron for delayed or recurring schedules, " +
@@ -101,9 +102,9 @@ func (h *Harness) runSpawn(ctx context.Context, use models.ToolUse, progress mod
 func (h *Harness) resolveSpawnRuntime(caller facts, plan validatedSpawn) (model, effort, workspace, errMsg string) {
 	setup := h.setup()
 	var err error
-	model, effort, err = h.choose(setup, caller, contract.Prompt{Effort: plan.effort})
+	model, effort, err = h.choose(setup, caller, contract.Prompt{Model: plan.model, Effort: plan.effort})
 	if err != nil {
-		return "", "", "", err.Error()
+		return "", "", "", err.Error() + ". " + offeredModels(cmp.Or(caller.model, setup.Default.Model), setup.Models)
 	}
 	workspace = caller.workspace
 	if plan.workspace != "" {
@@ -113,6 +114,19 @@ func (h *Harness) resolveSpawnRuntime(caller facts, plan validatedSpawn) (model,
 		}
 	}
 	return model, effort, workspace, ""
+}
+
+// offeredModels says after a refusal what a spawn can run on: the caller's own
+// model first, since that one is known to answer, then the others offered.
+func offeredModels(own string, models []contract.ModelInfo) string {
+	names := make([]string, len(models))
+	for i, m := range models {
+		names[i] = m.ID
+		if len(m.Efforts) > 0 {
+			names[i] += " (effort " + strings.Join(m.Efforts, ", ") + ")"
+		}
+	}
+	return "Nothing was started. Leave model out to run on your own, " + own + ". The others offered, not checked to answer: " + strings.Join(names, "; ") + "."
 }
 
 type spawnLaunch struct {
@@ -160,7 +174,7 @@ func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress mo
 	}
 	switch req.plan.mode {
 	case contract.SpawnModeWait:
-		return h.awaitSpawn(ctx, spawnWait{childID: child.ID, output: req.plan.output, handle: handle, stats: stats})
+		return h.awaitSpawn(ctx, spawnWait{childID: child.ID, model: req.model, output: req.plan.output, handle: handle, stats: stats})
 	case contract.SpawnModeNotify:
 		h.watchNotifySpawn(child.ID, req.callerID, handle)
 		return spawnAsyncResult(child.ID, req.plan.mode, millisSince(startedAt), fmt.Sprintf("Started background session %s (will notify when done).", child.ID)), nil
@@ -288,6 +302,7 @@ func spawnDisciplineLine(mode, output string) string {
 
 type spawnWait struct {
 	childID string
+	model   string
 	output  string
 	handle  *launchHandle
 	stats   *spawnStats
@@ -296,8 +311,9 @@ type spawnWait struct {
 func (h *Harness) awaitSpawn(ctx context.Context, w spawnWait) (models.ToolResult, error) {
 	defer h.orch.releaseSpawnSlot()
 	meta := map[string]string{
-		contract.MetaSessionID: w.childID,
-		contract.MetaSpawnMode: contract.SpawnModeWait,
+		contract.MetaSessionID:  w.childID,
+		contract.MetaSpawnMode:  contract.SpawnModeWait,
+		contract.MetaChildModel: w.model,
 	}
 	select {
 	case outcome := <-w.handle.done:

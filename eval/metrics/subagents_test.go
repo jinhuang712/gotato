@@ -61,6 +61,11 @@ func TestSubagentMetricsAndCostPricing(t *testing.T) {
 	if got.CostUSD == nil || math.Abs(*got.CostUSD-wantTotal) > 1e-12 {
 		t.Fatalf("CostUSD = %v, want %v", got.CostUSD, wantTotal)
 	}
+	// A sub-agent on another model costs what that model does: 2000*2 + 100*10 = 5000 / 1e6.
+	tr.Calls[1].Subagent.Rates = &catalog.Rates{Input: 2, Output: 10}
+	if own := SubagentCost(tr); own == nil || math.Abs(*own-(6550.0+5000.0)/1e6) > 1e-12 {
+		t.Fatalf("SubagentCost with a model of its own = %v, want %v", own, (6550.0+5000.0)/1e6)
+	}
 	if empty := Of(trace.Trace{Env: trace.Env{Rates: rates}}, true, nil); empty.PeakContextTokens != nil || empty.SubagentCostUSD != nil || empty.SpawnLatencyMS != nil {
 		t.Fatalf("absent subagent/context readings populated on empty trace: %+v", empty)
 	}

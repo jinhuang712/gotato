@@ -778,3 +778,36 @@ func TestSpawnOutputNoneStillSurfacesFailure(t *testing.T) {
 		t.Errorf("failed output='none' = (%+v, %q), want failure message", failTR, failText)
 	}
 }
+
+// The caller names the model and the effort of a spawned Session, and keeps
+// its own by naming none. A model that is not offered starts nothing, and the
+// refusal says which are.
+func TestTheCallerDecidesTheModelOfASpawn(t *testing.T) {
+	t.Parallel()
+	r, _ := newFuncRig(t, func(_ context.Context, _ models.ModelRequest) (testkit.Script, error) {
+		return testkit.Text("done"), nil
+	}, nil)
+	parent := r.create(t.TempDir())
+	spawn := func(args contract.SpawnArgs) models.ToolResult {
+		t.Helper()
+		res, err := r.h.runSpawn(t.Context(), models.ToolUse{SessionID: models.SessionID(parent.ID), Arguments: spawnCallJSON(t, args)}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	for _, tc := range []struct{ named, want string }{{"", "anthropic/claude-haiku-5-5"}, {"anthropic/claude-sonnet-5-5", "anthropic/claude-sonnet-5-5"}} {
+		res := spawn(contract.SpawnArgs{Prompt: "x", Model: tc.named})
+		if res.Status != models.ToolResultStatusOK || res.Metadata[contract.MetaChildModel] != tc.want {
+			t.Errorf("model %q: %+v, want it on %s", tc.named, res, tc.want)
+		}
+	}
+	before := len(r.listAll().Sessions)
+	res := spawn(contract.SpawnArgs{Prompt: "x", Model: "nobody/nothing"})
+	if res.Status != models.ToolResultStatusFailed || !strings.Contains(res.SafeError, "anthropic/claude-sonnet-5-5") || !strings.Contains(res.SafeError, "Leave model out to run on your own, anthropic/claude-haiku-5-5") {
+		t.Errorf("a model that is not offered: %+v", res)
+	}
+	if after := len(r.listAll().Sessions); after != before {
+		t.Errorf("%d Sessions after the refusal, want %d", after, before)
+	}
+}
