@@ -174,9 +174,7 @@ func (a *App) openNewWorkspace() {
 // the conversation's place, and with what the person did in an earlier view
 // forgotten.
 func (a *App) showSpace(target wsTarget, folders []string) {
-	a.settingsShown.Set(false)
-	a.collapseInspection()
-	a.closeSearch()
+	a.showOnly(paneWorkspace)
 	a.spaces.edit.reset(folders)
 	a.spaces.skills.Set(nil)
 	a.spaces.target.Set(target)

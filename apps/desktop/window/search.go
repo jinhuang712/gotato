@@ -60,9 +60,7 @@ func (a *App) showsSearch() bool { return a.search.shown.Get() }
 // text it held, which it looks for again since conversations change. It is
 // what the menu's Search does.
 func (a *App) OpenSearch() {
-	a.settingsShown.Set(false)
-	a.collapseInspection()
-	a.closeWorkspace()
+	a.showOnly(paneSearch)
 	a.search.shown.Set(true)
 	if a.search.field.Valid() {
 		a.search.field.Focus()

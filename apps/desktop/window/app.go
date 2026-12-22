@@ -206,22 +206,6 @@ const (
 	linkRetrying
 )
 
-// pane is what shows under the header.
-type pane int
-
-const (
-	// paneBody is the conversation with the dock under it.
-	paneBody pane = iota
-	// paneSettings is the Settings view.
-	paneSettings
-	// paneContext is the Context view.
-	paneContext
-	// paneWorkspace is the view of a named Workspace.
-	paneWorkspace
-	// paneSearch is the search of every conversation.
-	paneSearch
-)
-
 // New returns an App with nothing loaded yet.
 func New(cfg Config) *App {
 	if cfg.Now == nil {
@@ -235,25 +219,64 @@ func New(cfg Config) *App {
 	}
 	prefs := loadPrefs(cfg.PrefsPath)
 	ctx, stop := context.WithCancel(context.Background())
-	return &App{
-		cfg: cfg, look: colors, ctx: ctx, stop: stop, convs: map[string]*conversation{}, followed: ui.NewSignal(0),
-		started: ui.NewSignal(0), loaded: ui.NewSignal(false), problem: ui.NewSignal(cfg.Problem), unsent: ui.NewSignalFunc[[]unsent](nil, nil),
-		sessions: ui.NewSignalFunc([]contract.SessionInfo(nil), nil), selected: ui.NewSignal(""),
-		catalog: ui.NewSignalFunc(contract.Catalog{}, nil), status: ui.NewSignalFunc(contract.Status{}, nil),
-		link: ui.NewSignal(linkUp), startFailed: ui.NewSignal(false),
-		sidebarHidden: ui.NewSignal(false), overviewShown: ui.NewSignal(false), sideNarrow: ui.NewSignal(false),
-		draft: ui.NewSignal(""), workspace: ui.NewSignal(cfg.Workspace),
-		back:    ui.NewSignal(goingBack{}),
-		handing: newHanding(), thumbs: newThumbs(),
-		pickedModel: ui.NewSignal(""), pickedEffort: ui.NewSignal(""),
-		modelOpen: ui.NewSignal(false), effortOpen: ui.NewSignal(false), sendOpen: ui.NewSignal(false),
-		settingsShown: ui.NewSignal(false), settingsPage: ui.NewSignal(0),
-		prefs:      ui.NewSignalFunc(prefs, nil),
-		keys:       prefs.activeKeys(),
-		inspection: ui.NewSignal(inspectionTarget{}),
-		tasks:      ui.NewSignalFunc([]contract.TaskInfo(nil), nil), moreOpen: ui.NewSignal(false),
-		spaces: newSpaceState(), search: newSearching(), lift: newLifting(), models: newModelsView(), mcp: newMCPView(), rules: newKeptRules(), sizes: newCompactSizes(), suggested: newSuggestedRules(), rename: newRenaming(), hold: newOrderHold(), order: newOrdering(), fit: newFitting(), find: newFinder(),
+	a := &App{
+		cfg:           cfg,
+		look:          colors,
+		ctx:           ctx,
+		stop:          stop,
+		convs:         map[string]*conversation{},
+		followed:      ui.NewSignal(0),
+		loaded:        ui.NewSignal(false),
+		problem:       ui.NewSignal(cfg.Problem),
+		unsent:        ui.NewSignalFunc[[]unsent](nil, nil),
+		sessions:      ui.NewSignalFunc([]contract.SessionInfo(nil), nil),
+		selected:      ui.NewSignal(""),
+		catalog:       ui.NewSignalFunc(contract.Catalog{}, nil),
+		status:        ui.NewSignalFunc(contract.Status{}, nil),
+		link:          ui.NewSignal(linkUp),
+		startFailed:   ui.NewSignal(false),
+		tasks:         ui.NewSignalFunc([]contract.TaskInfo(nil), nil),
+		sidebarHidden: ui.NewSignal(false),
+		overviewShown: ui.NewSignal(false),
+		sideNarrow:    ui.NewSignal(false),
+		started:       ui.NewSignal(0),
+		draft:         ui.NewSignal(""),
+		workspace:     ui.NewSignal(cfg.Workspace),
+		back:          ui.NewSignal(goingBack{}),
+		pickedModel:   ui.NewSignal(""),
+		pickedEffort:  ui.NewSignal(""),
+		prefs:         ui.NewSignalFunc(prefs, nil),
+		keys:          prefs.activeKeys(),
 	}
+	a.initViews()
+	return a
+}
+
+// initViews gives a new App the state of its views: every menu and every pane
+// in the conversation's place closed, and nothing typed, dragged or read.
+func (a *App) initViews() {
+	a.modelOpen = ui.NewSignal(false)
+	a.effortOpen = ui.NewSignal(false)
+	a.sendOpen = ui.NewSignal(false)
+	a.moreOpen = ui.NewSignal(false)
+	a.settingsShown = ui.NewSignal(false)
+	a.settingsPage = ui.NewSignal(0)
+	a.inspection = ui.NewSignal(inspectionTarget{})
+	a.spaces = newSpaceState()
+	a.search = newSearching()
+	a.models = newModelsView(a)
+	a.mcp = newMCPView(a)
+	a.sizes = newCompactSizes()
+	a.rules = newKeptRules(a)
+	a.suggested = newSuggestedRules(a)
+	a.handing = newHanding()
+	a.thumbs = newThumbs()
+	a.lift = newLifting()
+	a.rename = newRenaming()
+	a.hold = newOrderHold()
+	a.order = newOrdering()
+	a.fit = newFitting()
+	a.find = newFinder()
 }
 
 // Close saves the rules the person typed last and ends every call to the
@@ -317,22 +340,6 @@ func (a *App) View() {
 
 // windowWidth is how wide the window is.
 func (a *App) windowWidth() float32 { return a.root.LayoutBounds().W }
-
-// pane says what shows under the header. A binding that calls it follows
-// the choice.
-func (a *App) pane() pane {
-	switch {
-	case a.settingsShown.Get():
-		return paneSettings
-	case a.showsWorkspace():
-		return paneWorkspace
-	case a.showsSearch():
-		return paneSearch
-	case a.showsContext():
-		return paneContext
-	}
-	return paneBody
-}
 
 // session finds a Session of the list by its ID.
 func (a *App) session(id string) (contract.SessionInfo, bool) {
@@ -469,9 +476,7 @@ func (a *App) ToggleOverview() {
 func (a *App) ToggleSettings() {
 	a.settingsShown.Set(!a.settingsShown.Peek())
 	if a.settingsShown.Peek() {
-		a.collapseInspection()
-		a.closeWorkspace()
-		a.closeSearch()
+		a.showOnly(paneSettings)
 		a.reload()
 	}
 }

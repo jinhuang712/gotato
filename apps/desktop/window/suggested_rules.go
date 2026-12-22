@@ -17,6 +17,8 @@ const suggestionRest = 500 * time.Millisecond
 // suggestedRules is the changes of rules that Agents suggest and that wait for
 // the person's answer, as the Daemon last listed them.
 type suggestedRules struct {
+	// a is the App the suggestions are shown in.
+	a *App
 	// list is oldest first, and asks counts the questions for it, so that an
 	// answer an older one brings late changes nothing.
 	list *ui.Signal[[]contract.RuleProposal]
@@ -38,8 +40,13 @@ type suggestionPlace struct {
 	at          int
 }
 
-func newSuggestedRules() suggestedRules {
-	return suggestedRules{list: ui.NewSignalFunc([]contract.RuleProposal(nil), nil), at: ui.NewSignal(suggestionPlace{}), problem: ui.NewSignal("")}
+func newSuggestedRules(a *App) suggestedRules {
+	return suggestedRules{
+		a:       a,
+		list:    ui.NewSignalFunc([]contract.RuleProposal(nil), nil),
+		at:      ui.NewSignal(suggestionPlace{}),
+		problem: ui.NewSignal(""),
+	}
 }
 
 // reloadSuggested asks the Daemon for the suggestions that wait.

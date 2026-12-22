@@ -287,11 +287,11 @@ func (a *App) short(path string) string {
 func (a *App) startNew() {
 	a.started.Update(func(n int) int { return n + 1 })
 	a.problem.Set("")
+	// [IMPORTANT] the conversation is let go before the pane over it closes: were it
+	// to show for a moment, followSeen would keep a result nobody saw as looked at.
 	a.collapseInspection()
 	a.selected.Set("")
-	a.settingsShown.Set(false)
-	a.closeWorkspace()
-	a.closeSearch()
+	a.showOnly(paneBody)
 	a.pickedModel.Set("")
 	a.pickedEffort.Set("")
 	a.focusComposer()

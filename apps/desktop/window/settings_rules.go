@@ -38,6 +38,8 @@ const suggestSwitch = "suggest"
 // whether the Agent may suggest more. The list has no Rules, not even an empty
 // slice, until the Daemon listed them once.
 type keptRules struct {
+	// a is the App the rules are shown in.
+	a       *App
 	list    *ui.Signal[contract.AtomicRuleList]
 	suggest *ui.Signal[bool]
 	// flawed is what is wrong in the file that says whether the Agent may.
@@ -48,8 +50,9 @@ type keptRules struct {
 	reading            uint64
 }
 
-func newKeptRules() keptRules {
+func newKeptRules(a *App) keptRules {
 	return keptRules{
+		a:         a,
 		list:      ui.NewSignalFunc(contract.AtomicRuleList{}, nil),
 		suggest:   ui.NewSignal(false),
 		flawed:    ui.NewSignalFunc([]string(nil), nil),

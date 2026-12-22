@@ -49,9 +49,7 @@ func (a *App) openInspection(target inspectionTarget) {
 		return
 	}
 	a.inspection.Set(target)
-	a.settingsShown.Set(false)
-	a.closeWorkspace()
-	a.closeSearch()
+	a.showOnly(paneContext)
 }
 
 func (a *App) collapseInspection() {

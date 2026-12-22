@@ -42,6 +42,8 @@ const (
 // provider, the key and the searches being typed, and the last call that
 // failed. What the page shows of it is held in signals.
 type modelsView struct {
+	// a is the App the page belongs to.
+	a *App
 	// held is the models of each connected provider, by its ID, loading the
 	// providers whose models are being asked for, and again those of them to
 	// ask for once more if that fails. open says the page shows, so that
@@ -74,9 +76,10 @@ type modelsView struct {
 	problemAt *ui.Signal[string]
 }
 
-// newModelsView returns the state of a Models page that holds no models.
-func newModelsView() modelsView {
+// newModelsView returns the state of a's Models page, which holds no models.
+func newModelsView(a *App) modelsView {
 	return modelsView{
+		a:       a,
 		held:    ui.NewSignalFunc(map[string]contract.ProviderModels{}, nil),
 		loading: map[string]bool{}, again: map[string]bool{},
 		keyOpen: ui.NewSignal(""), keyDraft: ui.NewSignal(""),

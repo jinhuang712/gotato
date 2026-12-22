@@ -16,6 +16,8 @@ import (
 
 // mcpView shares the Daemon's last listing between Overview and Settings.
 type mcpView struct {
+	// a is the App the view belongs to.
+	a                  *App
 	list               *ui.Signal[contract.MCPServerList]
 	usage              *ui.Signal[bool]
 	by                 *ui.Signal[int]
@@ -26,8 +28,9 @@ type mcpView struct {
 	changed *ui.Signal[uint64]
 }
 
-func newMCPView() mcpView {
+func newMCPView(a *App) mcpView {
 	return mcpView{
+		a:         a,
 		list:      ui.NewSignalFunc(contract.MCPServerList{}, nil),
 		usage:     ui.NewSignal(false),
 		by:        ui.NewSignal(0),
