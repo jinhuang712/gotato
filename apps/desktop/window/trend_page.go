@@ -13,6 +13,9 @@ const (
 	// trendPaired is the width under which the figures stand in pairs.
 	trendPaired = 620
 	trendRowGap = 14
+	// trendLow is the height of the pane under which nothing in it stays in view
+	// while the rest scrolls.
+	trendLow = 480
 	// trendFiguresOver is the room over the figures.
 	trendFiguresOver = 25
 	trendNotePad     = 15
@@ -29,8 +32,9 @@ const (
 )
 
 // trendLayout is how a narrow view arranges its parts: what stands beside the
-// name of a chart stacked under it, and the figures in pairs.
-type trendLayout struct{ stacked, paired bool }
+// name of a chart stacked under it, and the figures in pairs. low says the pane
+// has no height to keep a part in view while the rest scrolls.
+type trendLayout struct{ stacked, paired, low bool }
 
 // trendPage builds a view with charts, as high as the pane or higher, which
 // scrolls. The headings stack under the width stacked. main builds the charts,
@@ -43,7 +47,7 @@ func trendPage(key string, stacked float32, main func(layout ui.Reader[trendLayo
 		size := charts.Size()
 		layout := ui.NewMemo(func() trendLayout {
 			width := size.Get().Width - 2*contextPad
-			return trendLayout{stacked: width < stacked, paired: width < trendPaired}
+			return trendLayout{stacked: width < stacked, paired: width < trendPaired, low: pane.Get().Height < trendLow}
 		})
 		charts.Children(func() { main(layout) })
 		under(charts)
@@ -79,7 +83,8 @@ func (a *App) trendNothing(mark *ui.SVG, title string, why func() string, more f
 }
 
 // trendTitle is the name of a chart and its reading. A reading of nothing takes
-// no room but least, and a note stands after it.
+// no room but least, and a note stands after it, which gives way to what stands
+// at the right when it cuts.
 type trendTitle struct {
 	mark       *ui.SVG
 	ink        s.Color
@@ -87,6 +92,7 @@ type trendTitle struct {
 	read       func() string
 	least      float32
 	note       func() string
+	cuts       bool
 }
 
 // trendHeading builds the title of a chart and what stands at its right, which
@@ -112,14 +118,17 @@ func (a *App) trendTitle(t trendTitle, l trendLayout) {
 	contextHeading(t.name)
 	note := func() {
 		if t.note != nil {
-			a.figuresOf(t.note, a.look.text2)
+			text := a.figuresOf(t.note, a.look.text2)
+			if t.cuts {
+				text.Style(s.NoShrink(false), s.Shrink(1), s.MinWidth(0))
+			}
 		}
 	}
 	if l.stacked {
 		note()
 		ui.Spacer()
 	}
-	ui.Row().Style(s.Align(s.Baseline), s.Gap(gapTight-2), s.Margin(0, 0, 0, gapTight), s.When(func() bool { return !l.stacked }, s.MinWidth(t.least))).Children(func() {
+	ui.Row().Style(s.Align(s.Baseline), s.Gap(gapTight-2), s.Margin(0, 0, 0, gapTight), s.NoShrink(t.cuts), s.When(func() bool { return !l.stacked }, s.MinWidth(t.least))).Children(func() {
 		ui.Text(t.read).Label(func() string { return strings.TrimSpace(t.name + " " + t.read()) }).
 			Style(s.FontSize(trendReadSize), s.FontWeight(weightMedium), s.TextColor(func() s.Color {
 				if t.read() == notKnown {

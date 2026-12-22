@@ -53,6 +53,17 @@ const (
 
 func sameDay(x, y time.Time) bool { return x.Format(time.DateOnly) == y.Format(time.DateOnly) }
 
+// clockWithin writes the time at, with its day when first and last are on two.
+func clockWithin(at, first, last time.Time, zone *time.Location) string {
+	switch {
+	case at.IsZero():
+		return notKnown
+	case sameDay(first.In(zone), last.In(zone)):
+		return at.In(zone).Format(clockLayout)
+	}
+	return at.In(zone).Format(dayLayout + ", 15:04")
+}
+
 // clocksText writes when a range starts and ends, with the days when it spans
 // more than one.
 func clocksText(r timeRange, zone *time.Location) string {

@@ -110,14 +110,7 @@ func missText(r cacheReply) string { return orDefault(r.why, whyUnknown) }
 // clock writes when a reply started, with the day when the replies of the range
 // started on more than one.
 func (s *cacheShown) clock(r cacheReply, zone *time.Location) string {
-	at := func(r cacheReply) time.Time { return r.turn.StartedAt.In(zone) }
-	switch {
-	case r.turn.StartedAt.IsZero():
-		return notKnown
-	case sameDay(at(s.replies[0]), at(s.replies[len(s.replies)-1])):
-		return at(r).Format(clockLayout)
-	}
-	return at(r).Format(dayLayout + ", 15:04")
+	return clockWithin(r.turn.StartedAt, s.replies[0].turn.StartedAt, s.replies[len(s.replies)-1].turn.StartedAt, zone)
 }
 
 // spoken says the cursor to assistive technology.
