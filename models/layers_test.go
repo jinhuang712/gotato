@@ -29,6 +29,7 @@ var fileLayer = map[string]int{
 	"reply.go":       layerMechanism,
 	"extensions.go":  layerExtensions,
 	"toolfunc.go":    layerMechanism,
+	"toolschema.go":  layerMechanism,
 }
 
 // knownBackEdges lists the uses that point up, as "user -> used" with the

@@ -3,7 +3,6 @@ package wire
 import (
 	"encoding/json"
 	"fmt"
-	"sort"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -21,71 +20,6 @@ type responsesDecoder struct {
 
 func newResponsesDecoder(names map[string]string) *responsesDecoder {
 	return &responsesDecoder{nameMap: names, calls: make(map[int]*responsesCall), texts: responsesTexts{}}
-}
-
-type responsesCall struct {
-	id        string
-	callID    string
-	name      string
-	arguments string
-	// argumentsDone records that the arguments arrived whole, through
-	// response.function_call_arguments.done or response.output_item.done.
-	argumentsDone bool
-	// opened and emitted record that the call's ToolCallOpened and ToolCall
-	// events were queued.
-	opened, emitted bool
-}
-
-type responsesOutputItem struct {
-	Type             string `json:"type"`
-	ID               string `json:"id"`
-	CallID           string `json:"call_id"`
-	Name             string `json:"name"`
-	Arguments        string `json:"arguments"`
-	Phase            string `json:"phase,omitempty"`
-	EncryptedContent string `json:"encrypted_content,omitempty"`
-	Summary          []struct {
-		Type string `json:"type"`
-		Text string `json:"text"`
-	} `json:"summary,omitempty"`
-	Content []struct {
-		Type string `json:"type"`
-		Text string `json:"text"`
-	} `json:"content,omitempty"`
-}
-
-type responsesResponse struct {
-	ID                string `json:"id"`
-	Status            string `json:"status"`
-	Model             string `json:"model,omitempty"`
-	IncompleteDetails *struct {
-		Reason string `json:"reason"`
-	} `json:"incomplete_details,omitempty"`
-	Usage *struct {
-		InputTokens        uint64 `json:"input_tokens"`
-		OutputTokens       uint64 `json:"output_tokens"`
-		TotalTokens        uint64 `json:"total_tokens"`
-		InputTokensDetails *struct {
-			CachedTokens     uint64 `json:"cached_tokens"`
-			CacheWriteTokens uint64 `json:"cache_write_tokens"`
-		} `json:"input_tokens_details,omitempty"`
-	} `json:"usage,omitempty"`
-	Output []responsesOutputItem `json:"output,omitempty"`
-	Error  *struct {
-		Code    string `json:"code"`
-		Message string `json:"message"`
-	} `json:"error,omitempty"`
-}
-
-type responsesEvent struct {
-	Type        string               `json:"type"`
-	OutputIndex int                  `json:"output_index"`
-	Delta       string               `json:"delta"`
-	Arguments   string               `json:"arguments"`
-	Item        *responsesOutputItem `json:"item,omitempty"`
-	Response    *responsesResponse   `json:"response,omitempty"`
-	Code        string               `json:"code,omitempty"`
-	Message     string               `json:"message,omitempty"`
 }
 
 // Decode reads one event. A body that ends before a response.completed,
@@ -157,91 +91,6 @@ func (s *responsesDecoder) processResponsesOutput(event responsesEvent, raw []by
 	}
 }
 
-// The phases the provider names a message item by.
-const (
-	responsesCommentary  = "commentary"
-	responsesFinalAnswer = "final_answer"
-)
-
-// responsesPhase is the phase an item's name of it means, or empty for an item
-// that names none, or one this wire does not know.
-func responsesPhase(name string) models.TextPhase {
-	switch name {
-	case responsesCommentary:
-		return models.TextPhaseCommentary
-	case responsesFinalAnswer:
-		return models.TextPhaseAnswer
-	}
-	return ""
-}
-
-// responsesTexts are the message items of one reply by output index, as far
-// as they streamed.
-type responsesTexts map[int]responsesMessageState
-
-// responsesMessageState is what is known of a message item before it is
-// finished: the phase it named as it began, and that some of its text came.
-type responsesMessageState struct {
-	phase    models.TextPhase
-	streamed bool
-}
-
-// open notes the phase an item names as it begins.
-func (t responsesTexts) open(index int, item responsesOutputItem) {
-	t[index] = responsesMessageState{phase: responsesPhase(item.Phase)}
-}
-
-// delta is the event of a piece of an item's text.
-func (t responsesTexts) delta(event responsesEvent) []models.ModelEvent {
-	if event.Delta == "" {
-		return nil
-	}
-	state := t[event.OutputIndex]
-	state.streamed = true
-	t[event.OutputIndex] = state
-	return []models.ModelEvent{{Kind: models.ModelEventKindTextDelta, Text: event.Delta, Phase: state.phase}}
-}
-
-// finish is what a finished message item adds to what streamed of it: its text
-// when none streamed, or its phase when the item named none as it began.
-func (t responsesTexts) finish(index int, item responsesOutputItem) []models.ModelEvent {
-	phase := responsesPhase(item.Phase)
-	if t[index].streamed {
-		if phase == "" || t[index].phase != "" {
-			return nil
-		}
-		return []models.ModelEvent{{Kind: models.ModelEventKindTextDelta, Phase: phase}}
-	}
-	var out []models.ModelEvent
-	for _, content := range item.Content {
-		if content.Type == "output_text" && content.Text != "" {
-			out = append(out, models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: content.Text, Phase: phase})
-		}
-	}
-	return out
-}
-
-// openResponsesCall queues the ToolCallOpened of the call at an output index,
-// once its name and its call_id are known.
-func (s *responsesDecoder) openResponsesCall(index int) {
-	call := s.calls[index]
-	if call == nil || call.opened || call.name == "" || call.callID == "" {
-		return
-	}
-	call.opened = true
-	s.queue = append(s.queue, toolCallOpened(s.nameMap, call.callID, call.name))
-}
-
-// responsesCallAt returns the call at an output index, starting one if there is none.
-func (s *responsesDecoder) responsesCallAt(index int) *responsesCall {
-	call := s.calls[index]
-	if call == nil {
-		call = &responsesCall{}
-		s.calls[index] = call
-	}
-	return call
-}
-
 // responsesFailure returns the message and the code of a response.failed event.
 func responsesFailure(event responsesEvent) (message, code string) {
 	message = event.Message
@@ -279,29 +128,6 @@ func responsesItemRaw(event []byte) []byte {
 	return append([]byte(nil), envelope.Item...)
 }
 
-func (s *responsesDecoder) ensureResponsesCall(index int, item *responsesOutputItem) {
-	if item.Type != "function_call" {
-		return
-	}
-	call := s.calls[index]
-	if call == nil {
-		call = &responsesCall{}
-		s.calls[index] = call
-	}
-	if item.ID != "" {
-		call.id = item.ID
-	}
-	if item.CallID != "" {
-		call.callID = item.CallID
-	}
-	if item.Name != "" {
-		call.name = item.Name
-	}
-	if item.Arguments != "" {
-		call.arguments = item.Arguments
-	}
-}
-
 func (s *responsesDecoder) finishResponsesItem(index int, item responsesOutputItem, raw []byte) {
 	if item.Type == "reasoning" {
 		s.queueResponsesReasoning(item, raw)
@@ -331,38 +157,6 @@ func (s *responsesDecoder) queueResponsesReasoning(item responsesOutputItem, raw
 	s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindReasoningDone, ReasoningArtifact: artifact})
 }
 
-// emitResponsesCall queues a call's ToolCall event. It returns false when the
-// call cannot be delivered because it has no name or no call_id yet.
-func (s *responsesDecoder) emitResponsesCall(index int) bool {
-	call := s.calls[index]
-	if call == nil || call.emitted {
-		return true
-	}
-	name := call.name
-	if original, ok := s.nameMap[name]; ok {
-		name = original
-	}
-	// Validate before marking emitted: a call that cannot be delivered must
-	// not make finishResponsesResponse report StopReasonToolCalls.
-	if name == "" || call.callID == "" {
-		return false
-	}
-	call.emitted = true
-	arguments := call.arguments
-	if arguments == "" {
-		arguments = "{}"
-	}
-	// The call ID is the one the Session and its Tool Result use. The
-	// provider's item ID is adapter-owned, so it travels as the Signature.
-	toolCall := &models.ToolCall{ID: models.ToolCallID(call.callID), ToolID: name, Arguments: []byte(arguments)}
-	if call.id != "" {
-		toolCall.Signature = []byte(call.id)
-	}
-	// [LIMITATION] a tool call's arguments are emitted whole once complete, never as partial JSON, because the Session runs a call only on complete arguments.
-	s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindToolCall, ToolCall: toolCall})
-	return true
-}
-
 func (s *responsesDecoder) finishResponsesResponse(response *responsesResponse) {
 	if response == nil {
 		s.finishWithError(fmt.Errorf("model: Responses completion has no response"))
@@ -384,30 +178,6 @@ func (s *responsesDecoder) finishResponsesResponse(response *responsesResponse) 
 	s.finished = true
 }
 
-// emitResponsesCalls queues the calls not yet delivered, in output order. It
-// fails the stream and returns false at a call it cannot deliver.
-func (s *responsesDecoder) emitResponsesCalls(stop models.StopReason) bool {
-	indices := make([]int, 0, len(s.calls))
-	for index := range s.calls {
-		indices = append(indices, index)
-	}
-	sort.Ints(indices)
-	for _, index := range indices {
-		// A call that the output limit cut off has incomplete arguments, so
-		// it is not delivered.
-		if stop == models.StopReasonMaxTokens && !s.calls[index].argumentsDone {
-			continue
-		}
-		if !s.emitResponsesCall(index) {
-			// The model asked for a tool the stream cannot name. Ending
-			// the Turn as a final answer would hide that.
-			s.finishWithError(protocolFailure("Responses function call at output index %d has no name or call_id", index))
-			return false
-		}
-	}
-	return true
-}
-
 // queueResponsesUsage queues the response's usage, when it has one, and
 // returns it.
 func (s *responsesDecoder) queueResponsesUsage(response *responsesResponse) models.Usage {
@@ -425,19 +195,6 @@ func (s *responsesDecoder) queueResponsesUsage(response *responsesResponse) mode
 		s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindUsage, Usage: usage})
 	}
 	return usage
-}
-
-// toolCallsStop is the stop of a response with its calls delivered.
-func (s *responsesDecoder) toolCallsStop(stop models.StopReason) models.StopReason {
-	// Delivered calls make the stop StopReasonToolCalls, unless the output limit
-	// cut the response off: StopReasonMaxTokens stays, so the agent learns it.
-	for _, call := range s.calls {
-		if call.emitted && stop != models.StopReasonMaxTokens {
-			stop = models.StopReasonToolCalls
-			break
-		}
-	}
-	return stop
 }
 
 // responsesStopReason maps a response's status; ok is false for one it does

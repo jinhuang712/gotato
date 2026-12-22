@@ -17,7 +17,7 @@
 //   - model.go: ModelRequest, ModelEvent, ModelConfig, ModelFacts, Sampling
 //     and the cache anchors; window.go: Window; retry.go: ModelRetry.
 //   - tool.go: ToolSpec, ToolEffect, ToolUse; toolfunc.go: a Tool from a Go
-//     function.
+//     function; toolschema.go: the InputSchema of its input type.
 //   - errors.go: RuntimeError and its codes, held there by
 //     TestErrorsAreDeclaredInOneFile.
 //   - extensions.go: Model, ModelStream, Tool and ToolSet, held there by

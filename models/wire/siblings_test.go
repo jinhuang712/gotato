@@ -24,6 +24,8 @@ func protocolOf(file string) string {
 		return "responses"
 	case strings.HasPrefix(file, "anthropic"):
 		return "anthropic"
+	case strings.HasPrefix(file, "gemini"):
+		return "gemini"
 	}
 	return ""
 }
@@ -42,8 +44,8 @@ func (emptyImporter) Import(p string) (*types.Package, error) {
 	return pkg, nil
 }
 
-// TestProtocolSiblings enforces that the chat, responses and anthropic files
-// never use each other's declarations.
+// TestProtocolSiblings enforces that the chat, responses, anthropic and gemini
+// files never use each other's declarations.
 func TestProtocolSiblings(t *testing.T) {
 	fset := token.NewFileSet()
 	paths, err := filepath.Glob("*.go")

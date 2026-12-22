@@ -28,53 +28,6 @@ func newGeminiDecoder(names map[string]string) *geminiDecoder {
 	return &geminiDecoder{nameMap: names}
 }
 
-type geminiResponseChunk struct {
-	Candidates     []geminiCandidate     `json:"candidates"`
-	UsageMetadata  *geminiUsageMetadata  `json:"usageMetadata"`
-	ModelVersion   string                `json:"modelVersion"`
-	PromptFeedback *geminiPromptFeedback `json:"promptFeedback"`
-	Error          *geminiStreamError    `json:"error"`
-}
-
-type geminiCandidate struct {
-	Content struct {
-		Parts []geminiResponsePart `json:"parts"`
-	} `json:"content"`
-	FinishReason string `json:"finishReason"`
-}
-
-type geminiResponsePart struct {
-	Thought          bool                `json:"thought"`
-	Text             string              `json:"text"`
-	FunctionCall     *geminiResponseCall `json:"functionCall"`
-	ThoughtSignature string              `json:"thoughtSignature"`
-}
-
-type geminiResponseCall struct {
-	ID   string          `json:"id"`
-	Name string          `json:"name"`
-	Args json.RawMessage `json:"args"`
-}
-
-type geminiUsageMetadata struct {
-	PromptTokenCount        uint64 `json:"promptTokenCount"`
-	CachedContentTokenCount uint64 `json:"cachedContentTokenCount"`
-	CandidatesTokenCount    uint64 `json:"candidatesTokenCount"`
-	ThoughtsTokenCount      uint64 `json:"thoughtsTokenCount"`
-	TotalTokenCount         uint64 `json:"totalTokenCount"`
-}
-
-type geminiPromptFeedback struct {
-	BlockReason        string `json:"blockReason"`
-	BlockReasonMessage string `json:"blockReasonMessage"`
-}
-
-type geminiStreamError struct {
-	Message string          `json:"message"`
-	Code    json.RawMessage `json:"code"`
-	Status  string          `json:"status"`
-}
-
 // Decode reads one chunk. A stream that ends with no finishReason is handed back
 // to the stream loop as an interruption so a cut stream restarts.
 func (s *geminiDecoder) Decode(event SSEEvent) ([]models.ModelEvent, bool, error) {
