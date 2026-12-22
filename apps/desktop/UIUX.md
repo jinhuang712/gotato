@@ -221,7 +221,7 @@ Implemented in `apps/desktop/window/{icons,compact_size,dock,signin,stream,queue
 **Draws** (2):
 
 - ✅ Streaming replies
-- 🟨 Compactions
+- ✅ Compactions
 
 **Covered by** (1):
 
@@ -1078,7 +1078,7 @@ The maintainer specified the [standalone Usage view](prototype/screens/s7-usage.
 **Draws** (2):
 
 - 🟨 What a request holds
-- 🟨 Compactions
+- ✅ Compactions
 
 **Covered by** (1):
 
@@ -1095,4 +1095,4 @@ The maintainer specified the [standalone Usage view](prototype/screens/s7-usage.
 - 🟨 [S3 Active Run and queues](#screen-active-run) (inspect)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (open-context)
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.2 -->
