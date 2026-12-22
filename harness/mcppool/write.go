@@ -43,26 +43,16 @@ func (p *Pool) Put(s contract.MCPServer) (contract.MCPServerInfo, error) {
 		return contract.MCPServerInfo{}, fail(ErrInvalid, "the server %q: %v", s.Name, err)
 	}
 	if p.store != nil {
-		p.writing.Lock()
-		err := p.store.Put(cloneServer(s))
-		p.writing.Unlock()
-		if err != nil {
-			return contract.MCPServerInfo{}, err
-		}
-		return p.infoOf(s.Name)
+		return p.change(s.Name, func() error { return p.store.Put(cloneServer(s)) })
 	}
-	err := p.edit(func(entries map[string]json.RawMessage) error {
+	return p.change(s.Name, p.edit(func(entries map[string]json.RawMessage) error {
 		raw, err := json.Marshal(fileEntry{Command: s.Command, Args: s.Args, Env: s.Env, URL: s.URL, Headers: s.Headers, Disabled: s.Disabled, DisabledTools: s.DisabledTools})
 		if err != nil {
 			return fmt.Errorf("mcp: encode the server %s: %w", s.Name, err)
 		}
 		entries[s.Name] = raw
 		return nil
-	})
-	if err != nil {
-		return contract.MCPServerInfo{}, err
-	}
-	return p.infoOf(s.Name)
+	}))
 }
 
 // Change changes the parts of a server that c gives, and keeps every other key
@@ -74,15 +64,9 @@ func (p *Pool) Change(name string, c contract.ChangeMCPServer) (contract.MCPServ
 			v := *c.Disabled
 			cloned.Disabled = &v
 		}
-		p.writing.Lock()
-		err := p.store.Change(name, cloned)
-		p.writing.Unlock()
-		if err != nil {
-			return contract.MCPServerInfo{}, err
-		}
-		return p.infoOf(name)
+		return p.change(name, func() error { return p.store.Change(name, cloned) })
 	}
-	err := p.edit(func(entries map[string]json.RawMessage) error {
+	return p.change(name, p.edit(func(entries map[string]json.RawMessage) error {
 		raw, ok := entries[name]
 		if !ok {
 			return fail(ErrNotFound, "no server %q in %s", name, contract.MCPFile)
@@ -93,11 +77,7 @@ func (p *Pool) Change(name string, c contract.ChangeMCPServer) (contract.MCPServ
 		}
 		entries[name] = changed
 		return nil
-	})
-	if err != nil {
-		return contract.MCPServerInfo{}, err
-	}
-	return p.infoOf(name)
+	}))
 }
 
 // withChange is the entry raw of a server with the parts c gives changed:
@@ -159,38 +139,31 @@ func turnTools(keys map[string]json.RawMessage, turn map[string]bool) error {
 
 // Remove takes a server out. It closes once no Run holds it.
 func (p *Pool) Remove(name string) error {
-	if p.store != nil {
-		p.writing.Lock()
-		err := p.store.Remove(name)
-		p.writing.Unlock()
-		if err != nil {
-			return err
-		}
-		p.Current()
-		return nil
+	remove := func() error { return p.store.Remove(name) }
+	if p.store == nil {
+		remove = p.edit(func(entries map[string]json.RawMessage) error {
+			if _, ok := entries[name]; !ok {
+				return fail(ErrNotFound, "no server %q in %s", name, contract.MCPFile)
+			}
+			delete(entries, name)
+			return nil
+		})
 	}
-	err := p.edit(func(entries map[string]json.RawMessage) error {
-		if _, ok := entries[name]; !ok {
-			return fail(ErrNotFound, "no server %q in %s", name, contract.MCPFile)
-		}
-		delete(entries, name)
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	p.Current()
-	return nil
+	return p.sync(remove, func(error) {})
 }
 
-// edit reads the file, lets change change its servers, and writes it whole,
-// indented. The keys it does not change stay as the person wrote them.
-func (p *Pool) edit(change func(entries map[string]json.RawMessage) error) error {
+// edit is the write of a sync that lets change change the servers of the file.
+func (p *Pool) edit(change func(entries map[string]json.RawMessage) error) (write func() error) {
+	return func() error { return p.rewrite(change) }
+}
+
+// rewrite reads the file, lets change change its servers, and writes it whole,
+// indented. The keys it does not change stay as the person wrote them. The
+// caller holds writing.
+func (p *Pool) rewrite(change func(entries map[string]json.RawMessage) error) error {
 	if p.path == "" {
 		return ErrNoDir
 	}
-	p.writing.Lock()
-	defer p.writing.Unlock()
 	doc, entries, err := p.readForEdit()
 	if err != nil {
 		return err

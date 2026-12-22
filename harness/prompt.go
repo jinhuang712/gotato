@@ -61,24 +61,19 @@ func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Pro
 	if h.isDraining() {
 		return nil, host.ErrDraining
 	}
-	// The MCP servers are pinned before the Run starts so none it may use closes under it.
-	tools, hold := h.pinMCP()
 	run, err := h.plan(ctx, id, p, mode)
 	if err != nil {
-		hold()
 		return nil, err
 	}
 	if err := h.reserveOrWait(ctx, id); err != nil {
-		hold()
 		return nil, err
 	}
 	unlockScope, err := h.lockSessionScopeForRun(ctx, id)
 	if err != nil {
-		hold()
 		h.unreserve(id)
 		return nil, err
 	}
-	release, err := h.prepareRunResources(ctx, id, &run, tools, hold)
+	mcpVersions, release, err := h.prepareRunResources(ctx, id, &run)
 	if err != nil {
 		unlockScope()
 		return nil, err
@@ -93,7 +88,7 @@ func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Pro
 		_, attached := contract.SplitAttachments(run.prompt.Text)
 		run.prompt.Text = contract.JoinAttachments(formatRememberPrompt(run.rememberNote, run.facts.workspace), attached)
 	}
-	versions, err := h.noteBefore(ctx, id, run, tools.versions)
+	versions, err := h.noteBefore(ctx, id, run, mcpVersions)
 	if err != nil {
 		fullRelease()
 		h.unreserve(id)
@@ -112,37 +107,36 @@ func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Pro
 // prepareRunResources verifies the Session was not deleted or replaced between
 // plan and reservation, reloads all authoritative Session facts under the scope
 // lock so versions, frozen tools, model, and workspace stay consistent across
-// Daemons, runs caller admission control before workspace pinning or Record
-// mutations, and returns the combined release callback on success.
-func (h *Harness) prepareRunResources(ctx context.Context, id string, run *plannedRun, tools mcpTools, hold func()) (func(), error) {
+// Daemons, runs caller admission control before workspace and MCP pinning or
+// Record mutations, and returns the versions of the pinned MCP servers and the
+// combined release callback on success.
+func (h *Harness) prepareRunResources(ctx context.Context, id string, run *plannedRun) (mcpVersions map[string]string, release func(), err error) {
 	fresh, err := h.verifyRunSession(ctx, id, run.facts.epoch)
 	if err != nil {
-		hold()
 		h.unreserve(id)
-		return nil, err
+		return nil, nil, err
 	}
 	if err := h.reconcilePlannedAgent(run, fresh); err != nil {
-		hold()
 		h.unreserve(id)
-		return nil, err
+		return nil, nil, err
 	}
 	run.facts = fresh
 	h.setRunWorkspace(id, fresh.workspace)
 	admitRelease, err := h.admit.admit(ctx, h.runner, id, run.agent)
 	if err != nil {
-		hold()
 		h.unreserve(id)
-		return nil, err
+		return nil, nil, err
 	}
 	pinned, err := h.pin(id, fresh.workspace)
 	if err != nil {
 		admitRelease()
-		hold()
 		h.unreserve(id)
-		return nil, err
+		return nil, nil, err
 	}
+	// The MCP servers are pinned last, so a refused Run reads no MCP file, and before the Run starts, so none it may use closes under it.
+	tools, hold := h.pinMCP()
 	clearMCP := h.setMCPPin(id, tools)
-	return func() {
+	return tools.versions, func() {
 		clearMCP()
 		pinned()
 		hold()

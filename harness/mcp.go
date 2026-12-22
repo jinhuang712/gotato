@@ -11,12 +11,13 @@ import (
 // MCPServers is where the Harness finds the MCP servers whose tools every
 // Agent has, and changes them. A Run holds them from its admission to its end.
 type MCPServers interface {
-	// Current is the ToolSets a new Run gets, in a stable order, and a
-	// version that changes whenever they do.
-	Current() (sets []models.ToolSet, version uint64)
-	// Pin is Current for a Run being admitted: it also keeps every server the
-	// Run may use from stopping or closing until release.
-	Pin() (sets []models.ToolSet, version uint64, release func())
+	// Current is the ToolSets a new Run gets, in a stable order.
+	Current() (sets []models.ToolSet)
+	// Pin is Current for a Run being admitted. versions has a short text for
+	// each of the sets, by name, that changes with what the set gives, read
+	// together with the sets. Pin also keeps those servers from stopping or
+	// closing until release.
+	Pin() (sets []models.ToolSet, versions map[string]string, release func())
 	// List is every server by name, with how each stands, and what is wrong
 	// in the file that names them.
 	List() contract.MCPServerList
@@ -34,11 +35,10 @@ type MCPServers interface {
 // errNoMCP refuses a change when the Harness has no MCP servers.
 var errNoMCP = models.ErrorOf(models.CodeInvalidArgument, "harness: this Daemon keeps no MCP servers, since it has no configuration directory to keep them in")
 
-// mcpTools are the live MCP ToolSets pinned for a Run, their pool version, and
-// the snapshot versions matching the pinned server set.
+// mcpTools are the live MCP ToolSets pinned for a Run, and their versions by
+// name.
 type mcpTools struct {
 	sets     []models.ToolSet
-	version  uint64
 	versions map[string]string
 }
 
@@ -48,8 +48,8 @@ func (h *Harness) pinMCP() (mcpTools, func()) {
 	if h.cfg.MCP == nil {
 		return mcpTools{}, func() {}
 	}
-	sets, version, release := h.cfg.MCP.Pin()
-	return mcpTools{sets: sets, version: version, versions: h.mcpVersionsFor(sets)}, release
+	sets, versions, release := h.cfg.MCP.Pin()
+	return mcpTools{sets: sets, versions: versions}, release
 }
 
 // listMCPServers answers GET RouteMCPServers.

@@ -106,7 +106,7 @@ func TestWritesKeepTheRestOfTheFile(t *testing.T) {
 // A Pool with no directory names no server and refuses every change.
 func TestNoDirectory(t *testing.T) {
 	p := newPool(t, "")
-	if sets, _ := p.Current(); len(sets) != 0 {
+	if sets := p.Current(); len(sets) != 0 {
 		t.Errorf("%d ToolSets", len(sets))
 	}
 	if _, err := p.Put(contract.MCPServer{Name: "x", Command: "c"}); !errors.Is(err, ErrNoDir) {
@@ -136,8 +136,8 @@ func TestAToolToggleOnlyAffectsNewRuns(t *testing.T) {
 	}
 	offRun, offVersion, releaseOff := p.Pin()
 	defer releaseOff()
-	if offVersion == version {
-		t.Error("disabling a tool did not advance the pool version")
+	if offVersion["a"] == version["a"] {
+		t.Error("turning a tool off did not change the server's version")
 	}
 	mustEcho(t, named(t, first, "a"), "still on")
 	tools, err := named(t, offRun, "a").Tools(t.Context())
@@ -154,8 +154,8 @@ func TestAToolToggleOnlyAffectsNewRuns(t *testing.T) {
 	}
 	last, onVersion, releaseLast := p.Pin()
 	defer releaseLast()
-	if onVersion == offVersion {
-		t.Error("enabling a tool did not advance the pool version")
+	if onVersion["a"] != version["a"] {
+		t.Error("turning the tool on again did not bring the server's version back")
 	}
 	mustEcho(t, named(t, last, "a"), "two")
 	if tools, err := named(t, offRun, "a").Tools(t.Context()); err != nil || len(tools) != 0 {

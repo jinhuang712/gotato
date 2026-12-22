@@ -3,8 +3,6 @@ package harness
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -81,12 +79,11 @@ func sameFrozenMCP(a, b []frozenMCPTool) bool {
 // always resolves live MCP tools.
 type mcpRunPin struct {
 	sets        []models.ToolSet
-	version     uint64
 	skippedInit atomic.Bool
 }
 
 func (h *Harness) setMCPPin(id string, tools mcpTools) func() {
-	pin := &mcpRunPin{sets: tools.sets, version: tools.version}
+	pin := &mcpRunPin{sets: tools.sets}
 	h.mu.Lock()
 	h.mcpPins[id] = pin
 	h.mu.Unlock()
@@ -115,65 +112,7 @@ func (h *Harness) liveMCPSets(id string) []models.ToolSet {
 	if h.cfg.MCP == nil {
 		return nil
 	}
-	sets, _ := h.cfg.MCP.Current()
-	return sets
-}
-
-// mcpVersionsFor returns a deterministic version map for the exact pinned MCP
-// ToolSets without making network connections.
-func (h *Harness) mcpVersionsFor(sets []models.ToolSet) map[string]string {
-	if h.cfg.MCP == nil || len(sets) == 0 {
-		return nil
-	}
-	pinned := make(map[string]models.ToolSet, len(sets))
-	for _, set := range sets {
-		pinned[set.Spec().Name] = set
-	}
-	return pinnedMCPVersions(pinned, h.cfg.MCP.List().Servers)
-}
-
-func pinnedMCPVersions(pinned map[string]models.ToolSet, servers []contract.MCPServerInfo) map[string]string {
-	versions := make(map[string]string, len(pinned))
-	for _, srv := range servers {
-		if srv.Disabled {
-			continue
-		}
-		if _, ok := pinned[srv.Name]; ok {
-			versions[srv.Name] = mcpServerVersion(srv)
-		}
-	}
-	for name, set := range pinned {
-		if _, ok := versions[name]; !ok {
-			versions[name] = fallbackMCPVersion(set.Spec())
-		}
-	}
-	return versions
-}
-
-func fallbackMCPVersion(spec models.ToolSetSpec) string {
-	sum := sha256.Sum256([]byte(spec.Name + "\x00" + spec.Description))
-	return hex.EncodeToString(sum[:6])
-}
-
-func mcpServerVersion(srv contract.MCPServerInfo) string {
-	var disabled []string
-	for _, t := range srv.Tools {
-		if t.Disabled {
-			disabled = append(disabled, t.Name)
-		}
-	}
-	slices.Sort(disabled)
-	raw, _ := json.Marshal(struct {
-		Kind     contract.MCPKind
-		Command  string
-		Args     []string
-		URL      string
-		Env      []string
-		Headers  []string
-		Disabled []string
-	}{srv.Kind, srv.Command, srv.Args, srv.URL, srv.EnvNames, srv.HeaderNames, disabled})
-	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:6])
+	return h.cfg.MCP.Current()
 }
 
 // sessionMCPSource supplies each Session's frozen upfront active MCP tools

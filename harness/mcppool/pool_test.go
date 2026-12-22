@@ -249,8 +249,8 @@ func TestChangedServerCountsAtTheNextRun(t *testing.T) {
 	after, changed, releaseAfter := p.Pin()
 	defer releaseAfter()
 	releaseOff()
-	if changed == version {
-		t.Error("the version did not change with the definition")
+	if changed["fix"] != version["fix"] {
+		t.Error("the version, which a Session stores, tells of a changed value of env")
 	}
 	if got := mustEcho(t, named(t, after, "fix"), "y"); got != "echo: y (new)" {
 		t.Errorf("the next Run's echo = %q, want the new definition's", got)
@@ -271,27 +271,25 @@ func TestChangedServerCountsAtTheNextRun(t *testing.T) {
 	}
 }
 
-// A server added while a Run is in flight is held by that Run too, since the
-// Run may build its Session from the Agent the next admission registered: it
-// is not closed under the Run when it is removed again.
-func TestServerAddedDuringARunIsHeldByIt(t *testing.T) {
+// A Run holds the servers it was given and no other: one added while it is in
+// flight closes as soon as it is removed again.
+func TestServerAddedDuringARunIsNotHeldByIt(t *testing.T) {
 	dir, log := t.TempDir(), filepath.Join(t.TempDir(), "log")
 	writeServers(t, dir, map[string]any{})
 	p := newPool(t, dir)
 	_, release := admit(p)
+	defer release()
 	writeServers(t, dir, map[string]any{"late": stdio("late", log)})
-	sets, _ := p.Current()
-	late := named(t, sets, "late")
+	late := named(t, p.Current(), "late")
 	mustEcho(t, late, "1")
 	writeServers(t, dir, map[string]any{})
-	if sets, _ := p.Current(); len(sets) != 0 {
+	if sets := p.Current(); len(sets) != 0 {
 		t.Errorf("a removed server is still given: %d ToolSets", len(sets))
 	}
-	if got := mustEcho(t, late, "2"); got != "echo: 2 (late)" {
-		t.Errorf("echo = %q", got)
-	}
-	release()
 	eventually(t, "the removed server's exit", func() bool { return lines(t, log, "exit") == 1 })
+	if _, err := echo(late, "2"); err == nil {
+		t.Error("a removed server that no Run holds still answered")
+	}
 }
 
 // A server whose definition did not change keeps its process when another
@@ -355,7 +353,7 @@ func TestDisabledServerGivesNoTools(t *testing.T) {
 	entry["disabled"] = true
 	writeServers(t, dir, map[string]any{"off": entry})
 	p := newPool(t, dir)
-	if sets, _ := p.Current(); len(sets) != 0 {
+	if sets := p.Current(); len(sets) != 0 {
 		t.Errorf("a disabled server gave %d ToolSets", len(sets))
 	}
 	if got := info(t, p, "off"); got.State != contract.MCPStateOff || !got.Disabled {
@@ -541,8 +539,8 @@ func TestPoolWithCustomStore(t *testing.T) {
 		t.Fatalf("List = %+v, want empty Path and 1 server", list)
 	}
 	sets, v1, release := p.Pin()
-	if len(sets) != 1 || v1 == 0 {
-		t.Fatalf("Pin = %d sets, v=%d", len(sets), v1)
+	if len(sets) != 1 || v1["remote"] == "" {
+		t.Fatalf("Pin = %d sets, versions %v", len(sets), v1)
 	}
 	tools, err := sets[0].Tools(t.Context())
 	if err != nil || len(tools) != 1 || tools[0].Spec().ID != "echo" {
@@ -554,9 +552,8 @@ func TestPoolWithCustomStore(t *testing.T) {
 	if _, err := p.Change("remote", contract.ChangeMCPServer{Disabled: &disabled}); err != nil {
 		t.Fatalf("Change = %v", err)
 	}
-	sets2, v2 := p.Current()
-	if len(sets2) != 0 || v2 <= v1 {
-		t.Fatalf("after disable: %d sets, v=%d (was %d)", len(sets2), v2, v1)
+	if off := p.Current(); len(off) != 0 {
+		t.Fatalf("after disable: %d sets", len(off))
 	}
 	if err := p.Remove("remote"); err != nil {
 		t.Fatalf("Remove = %v", err)
@@ -657,18 +654,17 @@ func TestPoolStoreLoadFailurePreservesLiveServersAndSanitizesError(t *testing.T)
 	if _, err := p.Put(contract.MCPServer{Name: "remote", URL: srv.URL}); err != nil {
 		t.Fatal(err)
 	}
-	setsBefore, vBefore := p.Current()
-	if len(setsBefore) != 1 {
-		t.Fatalf("setsBefore = %d, want 1", len(setsBefore))
+	before := p.Current()
+	if len(before) != 1 {
+		t.Fatalf("before the outage: %d sets, want 1", len(before))
 	}
 
 	st.mu.Lock()
 	st.loadErr = errors.New("postgres://admin:topsecret@db.internal:5432 refused")
 	st.mu.Unlock()
 
-	setsDuring, vDuring := p.Current()
-	if len(setsDuring) != 1 || vDuring != vBefore {
-		t.Fatalf("outage retired live servers: %d sets v=%d (was v=%d)", len(setsDuring), vDuring, vBefore)
+	if during := p.Current(); !slices.Equal(during, before) {
+		t.Fatalf("the outage changed the live servers: %d sets, was %d", len(during), len(before))
 	}
 	list := p.List()
 	if len(list.Servers) != 1 || len(list.Problems) != 1 || list.Problems[0] != "mcp store is unavailable" {

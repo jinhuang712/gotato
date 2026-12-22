@@ -76,10 +76,10 @@ func (p *mutableMCPPool) Change(string, contract.ChangeMCPServer) (contract.MCPS
 	return contract.MCPServerInfo{}, nil
 }
 
-func (p *mutableMCPPool) Remove(string) error                 { return nil }
-func (p *mutableMCPPool) Current() ([]models.ToolSet, uint64) { return []models.ToolSet{p.set}, 1 }
-func (p *mutableMCPPool) Pin() ([]models.ToolSet, uint64, func()) {
-	return []models.ToolSet{p.set}, 1, func() {}
+func (p *mutableMCPPool) Remove(string) error       { return nil }
+func (p *mutableMCPPool) Current() []models.ToolSet { return []models.ToolSet{p.set} }
+func (p *mutableMCPPool) Pin() ([]models.ToolSet, map[string]string, func()) {
+	return []models.ToolSet{p.set}, map[string]string{p.set.name: "1"}, func() {}
 }
 
 // When a live MCP tool escalates its Effect after Turn 1 freeze, direct
@@ -270,9 +270,9 @@ type gatedMCPPool struct {
 	gated *gatedMCPSet
 }
 
-func (p *gatedMCPPool) Current() ([]models.ToolSet, uint64) { return []models.ToolSet{p.gated}, 1 }
-func (p *gatedMCPPool) Pin() ([]models.ToolSet, uint64, func()) {
-	return []models.ToolSet{p.gated}, 1, func() {}
+func (p *gatedMCPPool) Current() []models.ToolSet { return []models.ToolSet{p.gated} }
+func (p *gatedMCPPool) Pin() ([]models.ToolSet, map[string]string, func()) {
+	return []models.ToolSet{p.gated}, map[string]string{p.gated.name: "1"}, func() {}
 }
 
 // A concurrent rejected POST /prompt during slow Turn 1 MCP discovery must not
