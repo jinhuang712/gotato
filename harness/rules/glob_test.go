@@ -51,4 +51,62 @@ func TestMatchPathRespectsLayerBoundaries(t *testing.T) {
 	if !MatchPath(globalRule, "", "/tmp/scratch/foo_test.go") {
 		t.Fatal("expected global rule to match when unbound")
 	}
+
+	// Global single-segment glob must NOT fall back to basename for files inside a workspace.
+	topGo := Rule{
+		Slug: "top-go", Layer: LayerGlobal, Source: "/global",
+		Required: true, Priority: PriorityNormal, Enabled: true,
+		Paths: []string{"*.go"}, Body: "Top-level Go only",
+	}
+	if !MatchPath(topGo, "/repo", "/repo/main.go") {
+		t.Fatal("expected *.go to match top-level /repo/main.go")
+	}
+	if MatchPath(topGo, "/repo", "/repo/sub/main.go") {
+		t.Fatal("*.go must not fall back to basename for nested workspace file /repo/sub/main.go")
+	}
+	if !MatchPath(topGo, "/repo", "/tmp/outside/main.go") {
+		t.Fatal("expected *.go to match outside-workspace path via basename fallback")
+	}
+}
+
+func TestMatchPathInRootsForNamedWorkspaceBoundFolders(t *testing.T) {
+	roots := []string{"/repoA", "/repoB"}
+	wsRule := Rule{
+		Slug: "go-src", Layer: LayerWorkspace, Source: "/cfg/workspaces/myws",
+		Required: true, Priority: PriorityNormal, Enabled: true,
+		Paths: []string{"src/**/*.go"}, Body: "Workspace rule",
+	}
+	if !MatchPathInRoots(wsRule, roots, "/repoA/src/app/main.go") {
+		t.Fatal("expected named Workspace rule to match file in bound root /repoA")
+	}
+	if !MatchPathInRoots(wsRule, roots, "/repoB/src/pkg/util.go") {
+		t.Fatal("expected named Workspace rule to match file in bound root /repoB")
+	}
+	if MatchPathInRoots(wsRule, roots, "/other/src/app/main.go") {
+		t.Fatal("named Workspace rule must not match file outside bound roots")
+	}
+
+	folderRule := Rule{
+		Slug: "a-only", Layer: LayerFolder, Source: "/repoA",
+		Required: true, Priority: PriorityNormal, Enabled: true,
+		Paths: []string{"src/**/*.go"}, Body: "Folder A rule",
+	}
+	if !MatchPathInRoots(folderRule, roots, "/repoA/src/app/main.go") {
+		t.Fatal("expected folder rule to match its own root")
+	}
+	if MatchPathInRoots(folderRule, roots, "/repoB/src/app/main.go") {
+		t.Fatal("folder rule must not match sibling bound root")
+	}
+
+	globalTop := Rule{
+		Slug: "top-go", Layer: LayerGlobal, Source: "/global",
+		Required: true, Priority: PriorityNormal, Enabled: true,
+		Paths: []string{"*.go"}, Body: "Global top-level",
+	}
+	if MatchPathInRoots(globalTop, roots, "/repoA/sub/main.go") {
+		t.Fatal("global *.go must not match nested file in bound root")
+	}
+	if !MatchPathInRoots(globalTop, roots, "/repoB/main.go") {
+		t.Fatal("expected global *.go to match top-level file in bound root")
+	}
 }

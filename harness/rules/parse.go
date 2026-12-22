@@ -184,6 +184,9 @@ func parseBlockList(lines []string, start int) ([]string, int, error) {
 		raw = append(raw, item)
 		idx = j
 	}
+	if len(raw) == 0 {
+		return nil, idx, fmt.Errorf("expected at least one path glob item (use paths: [] for always-on)")
+	}
 	return raw, idx, nil
 }
 

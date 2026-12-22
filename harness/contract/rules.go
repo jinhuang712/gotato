@@ -146,6 +146,7 @@ type RuleProposal struct {
 	Description      string    `json:"description,omitempty"`
 	Required         bool      `json:"required"`
 	Priority         string    `json:"priority"`
+	Enabled          *bool     `json:"enabled,omitempty"`
 	Paths            []string  `json:"paths,omitempty"`
 	Body             string    `json:"body,omitempty"`
 	Reason           string    `json:"reason,omitempty"`

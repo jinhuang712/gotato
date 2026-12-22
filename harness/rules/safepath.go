@@ -1,8 +1,11 @@
 package rules
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -20,6 +23,7 @@ const (
 	lockFileName = ".rules.lock"
 	dirMode      = 0o755
 	fileMode     = 0o644
+	tempRandSize = 8
 	// maxRuleFileBytes bounds a single atomic rule file read during scan/store operations.
 	maxRuleFileBytes = 256 << 10
 )
@@ -46,43 +50,110 @@ func dirParts(layer Layer) []string {
 	return []string{WorkspaceParentDir, WorkspaceSubdir}
 }
 
-// inspectRulesDir validates each path component below absRoot without creating
-// missing directories.
-func inspectRulesDir(layer Layer, absRoot string) (string, bool, error) {
+// openExistingRulesRoot opens a confined os.Root anchored at the rules directory
+// below absRoot without creating missing directories, rejecting symlinked components.
+func openExistingRulesRoot(layer Layer, absRoot string) (*os.Root, string, bool, error) {
 	if !ValidateLayer(layer) {
-		return "", false, fmt.Errorf("%w: unsupported layer %q", ErrInvalid, layer)
+		return nil, "", false, fmt.Errorf("%w: unsupported layer %q", ErrInvalid, layer)
 	}
-	cur := absRoot
-	for _, part := range dirParts(layer) {
-		cur = filepath.Join(cur, part)
-		exists, err := checkDirComponent(cur)
-		if err != nil {
-			return "", false, err
-		}
-		if !exists {
-			return cur, false, nil
-		}
+	cur, err := os.OpenRoot(absRoot)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, "", false, nil
 	}
-	return cur, true, nil
+	if err != nil {
+		return nil, "", false, fmt.Errorf("%s: %w", absRoot, err)
+	}
+	return walkExistingRoot(cur, absRoot, dirParts(layer))
 }
 
-// ensureRulesDir creates missing rule directories while rejecting symlinked
-// components along the way.
-func ensureRulesDir(layer Layer, absRoot string) (string, error) {
+func walkExistingRoot(cur *os.Root, absRoot string, parts []string) (*os.Root, string, bool, error) {
+	display := absRoot
+	for _, part := range parts {
+		display = filepath.Join(display, part)
+		next, ok, err := stepExistingDir(cur, part, display)
+		_ = cur.Close()
+		if err != nil || !ok {
+			return nil, display, false, err
+		}
+		cur = next
+	}
+	return cur, display, true, nil
+}
+
+func stepExistingDir(parent *os.Root, part, display string) (*os.Root, bool, error) {
+	// [SECURITY] reject symlinked .gotato or rules components and verify the opened directory identity to prevent TOCTOU escapes.
+	info, err := parent.Lstat(part)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("%s: %w", display, err)
+	}
+	if err := validateDirInfo(display, info); err != nil {
+		return nil, false, err
+	}
+	return openVerifiedSubdir(parent, part, display, info)
+}
+
+// ensureRulesRoot creates missing rule directories under absRoot and returns a
+// confined os.Root anchored at the final rules directory.
+func ensureRulesRoot(layer Layer, absRoot string) (*os.Root, string, error) {
 	if !ValidateLayer(layer) {
-		return "", fmt.Errorf("%w: unsupported layer %q", ErrInvalid, layer)
+		return nil, "", fmt.Errorf("%w: unsupported layer %q", ErrInvalid, layer)
 	}
 	if err := ensureRootExists(layer, absRoot); err != nil {
-		return "", err
+		return nil, "", err
 	}
-	cur := absRoot
+	cur, err := os.OpenRoot(absRoot)
+	if err != nil {
+		return nil, "", fmt.Errorf("rules: open %s: %w", absRoot, err)
+	}
+	display := absRoot
 	for _, part := range dirParts(layer) {
-		cur = filepath.Join(cur, part)
-		if err := ensureDirComponent(cur); err != nil {
-			return "", err
+		display = filepath.Join(display, part)
+		next, err := stepEnsureDir(cur, part, display)
+		_ = cur.Close()
+		if err != nil {
+			return nil, "", err
 		}
+		cur = next
 	}
-	return cur, nil
+	return cur, display, nil
+}
+
+func stepEnsureDir(parent *os.Root, part, display string) (*os.Root, error) {
+	info, err := parent.Lstat(part)
+	if errors.Is(err, fs.ErrNotExist) {
+		if mkErr := parent.Mkdir(part, dirMode); mkErr != nil && !errors.Is(mkErr, fs.ErrExist) {
+			return nil, fmt.Errorf("rules: create %s: %w", display, mkErr)
+		}
+		info, err = parent.Lstat(part)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", display, err)
+	}
+	if err := validateDirInfo(display, info); err != nil {
+		return nil, err
+	}
+	next, _, err := openVerifiedSubdir(parent, part, display, info)
+	return next, err
+}
+
+func openVerifiedSubdir(parent *os.Root, part, display string, lstatInfo fs.FileInfo) (*os.Root, bool, error) {
+	next, err := parent.OpenRoot(part)
+	if err != nil {
+		return nil, false, fmt.Errorf("%s: %w", display, err)
+	}
+	opened, err := next.Stat(".")
+	if err != nil {
+		_ = next.Close()
+		return nil, false, fmt.Errorf("%s: %w", display, err)
+	}
+	if !os.SameFile(lstatInfo, opened) {
+		_ = next.Close()
+		return nil, false, fmt.Errorf("%w: %s changed concurrently during open", ErrInvalid, display)
+	}
+	return next, true, nil
 }
 
 func ensureRootExists(layer Layer, absRoot string) error {
@@ -102,33 +173,6 @@ func ensureRootExists(layer Layer, absRoot string) error {
 	return nil
 }
 
-func checkDirComponent(dir string) (bool, error) {
-	// [SECURITY] reject symlinked .gotato or rules directories to prevent reading or writing outside the scope root.
-	info, err := os.Lstat(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("%s: %w", dir, err)
-	}
-	return true, validateDirInfo(dir, info)
-}
-
-func ensureDirComponent(dir string) error {
-	exists, err := checkDirComponent(dir)
-	if err != nil {
-		return err
-	}
-	if exists {
-		return nil
-	}
-	if err := os.Mkdir(dir, dirMode); err != nil && !errors.Is(err, fs.ErrExist) {
-		return fmt.Errorf("rules: create %s: %w", dir, err)
-	}
-	_, err = checkDirComponent(dir)
-	return err
-}
-
 func validateDirInfo(dir string, info fs.FileInfo) error {
 	if info.Mode()&os.ModeSymlink != 0 {
 		return fmt.Errorf("%w: %s must not be a symlink", ErrInvalid, dir)
@@ -139,58 +183,97 @@ func validateDirInfo(dir string, info fs.FileInfo) error {
 	return nil
 }
 
-func readRegularRuleFile(path string) ([]byte, error) {
-	info, err := checkRegularExists(path)
+func openRegularRuleFile(root *os.Root, name, displayPath string) (*os.File, fs.FileInfo, error) {
+	// [SECURITY] open relative to the pinned os.Root with O_NOFOLLOW and verify file identity on the opened descriptor.
+	linfo, err := root.Lstat(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("rules: stat %s: %w", displayPath, err)
+	}
+	if err := validateRegularFile(displayPath, linfo); err != nil {
+		return nil, nil, err
+	}
+	f, err := root.OpenFile(name, os.O_RDONLY|oNoFollow, 0)
+	if err != nil {
+		return nil, nil, classifyOpenRuleErr(displayPath, err)
+	}
+	fi, err := f.Stat()
+	if err != nil {
+		_ = f.Close()
+		return nil, nil, fmt.Errorf("rules: stat %s: %w", displayPath, err)
+	}
+	if !fi.Mode().IsRegular() || !os.SameFile(linfo, fi) {
+		_ = f.Close()
+		return nil, nil, fmt.Errorf("%w: %s changed concurrently or is not a regular file", ErrInvalid, displayPath)
+	}
+	return f, fi, nil
+}
+
+func classifyOpenRuleErr(displayPath string, err error) error {
+	if errors.Is(err, fs.ErrNotExist) {
+		return ErrNotFound
+	}
+	if isSymlinkOpenErr(err) {
+		return fmt.Errorf("%w: %s must not be a symlink", ErrInvalid, displayPath)
+	}
+	return fmt.Errorf("rules: open %s: %w", displayPath, err)
+}
+
+func readRegularRuleFile(root *os.Root, name, displayPath string) ([]byte, error) {
+	f, fi, err := openRegularRuleFile(root, name, displayPath)
 	if err != nil {
 		return nil, err
 	}
-	if info.Size() > maxRuleFileBytes {
-		return nil, fmt.Errorf("%w: %s exceeds %d bytes", ErrInvalid, path, maxRuleFileBytes)
+	defer func() { _ = f.Close() }()
+	if fi.Size() > maxRuleFileBytes {
+		return nil, fmt.Errorf("%w: %s exceeds %d bytes", ErrInvalid, displayPath, maxRuleFileBytes)
 	}
-	data, err := os.ReadFile(path)
+	data, err := io.ReadAll(io.LimitReader(f, maxRuleFileBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("rules: read %s: %w", path, err)
+		return nil, fmt.Errorf("rules: read %s: %w", displayPath, err)
+	}
+	if len(data) > maxRuleFileBytes {
+		return nil, fmt.Errorf("%w: %s exceeds %d bytes", ErrInvalid, displayPath, maxRuleFileBytes)
 	}
 	return data, nil
 }
 
-func checkRegularExists(path string) (fs.FileInfo, error) {
-	info, err := os.Lstat(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, fmt.Errorf("rules: stat %s: %w", path, err)
-	}
-	// [SECURITY] never read, overwrite, or delete through a symlinked rule file.
-	if info.Mode()&os.ModeSymlink != 0 {
-		return nil, fmt.Errorf("%w: %s must not be a symlink", ErrInvalid, path)
-	}
-	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("%w: %s is not a regular file", ErrInvalid, path)
-	}
-	return info, nil
-}
-
-func checkTargetRevision(path string, expected *string) error {
-	info, err := os.Lstat(path)
-	if errors.Is(err, fs.ErrNotExist) {
+func checkTargetRevisionRoot(root *os.Root, name, displayPath string, expected *string) error {
+	f, _, err := openRegularRuleFile(root, name, displayPath)
+	if errors.Is(err, ErrNotFound) {
 		if expected != nil && *expected != "" {
 			return fmt.Errorf("%w: rule no longer exists", ErrConflict)
 		}
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("rules: stat %s: %w", path, err)
-	}
-	if err := validateRegularFile(path, info); err != nil {
 		return err
 	}
-	return compareExpectedRevision(path, expected)
+	defer func() { _ = f.Close() }()
+	return compareExpectedRevisionFile(f, displayPath, expected)
+}
+
+func compareExpectedRevisionFile(f *os.File, displayPath string, expected *string) error {
+	if expected == nil {
+		return nil
+	}
+	if *expected == "" {
+		return fmt.Errorf("%w: rule already exists", ErrConflict)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxRuleFileBytes+1))
+	if err != nil {
+		return fmt.Errorf("rules: read %s: %w", displayPath, err)
+	}
+	if len(data) > maxRuleFileBytes || RawRevision(data) != *expected {
+		return fmt.Errorf("%w: rule changed concurrently", ErrConflict)
+	}
+	return nil
 }
 
 func validateRegularFile(path string, info fs.FileInfo) error {
-	// [SECURITY] never write through a symlinked rule file.
+	// [SECURITY] never read, write, or delete through a symlinked rule file.
 	if info.Mode()&os.ModeSymlink != 0 {
 		return fmt.Errorf("%w: %s must not be a symlink", ErrInvalid, path)
 	}
@@ -200,38 +283,49 @@ func validateRegularFile(path string, info fs.FileInfo) error {
 	return nil
 }
 
-func compareExpectedRevision(path string, expected *string) error {
-	if expected == nil {
-		return nil
+func openLockFileRoot(root *os.Root, displayPath string) (*os.File, error) {
+	// [SECURITY] open .rules.lock inside the confined root with O_NOFOLLOW so an attacker cannot redirect locking through a symlink.
+	if info, err := root.Lstat(lockFileName); err == nil {
+		if err := validateRegularFile(displayPath, info); err != nil {
+			return nil, err
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("rules: stat lock %s: %w", displayPath, err)
 	}
-	if *expected == "" {
-		return fmt.Errorf("%w: rule already exists", ErrConflict)
-	}
-	data, err := os.ReadFile(path)
+	f, err := root.OpenFile(lockFileName, os.O_CREATE|os.O_RDWR|oNoFollow, fileMode)
 	if err != nil {
-		return fmt.Errorf("rules: read %s: %w", path, err)
+		if isSymlinkOpenErr(err) {
+			return nil, fmt.Errorf("%w: %s must not be a symlink", ErrInvalid, displayPath)
+		}
+		return nil, fmt.Errorf("rules: open lock %s: %w", displayPath, err)
 	}
-	if RawRevision(data) != *expected {
-		return fmt.Errorf("%w: rule changed concurrently", ErrConflict)
+	fi, err := f.Stat()
+	if err != nil || !fi.Mode().IsRegular() {
+		_ = f.Close()
+		return nil, fmt.Errorf("%w: lock %s is not a regular file", ErrInvalid, displayPath)
 	}
-	return nil
+	return f, nil
 }
 
-func writeAtomic(path string, data []byte) error {
-	temp, err := os.CreateTemp(filepath.Dir(path), ".rule-*.tmp")
-	if err != nil {
-		return fmt.Errorf("rules: create temp for %s: %w", path, err)
+func writeAtomicRoot(root *os.Root, name, displayPath string, data []byte) error {
+	var suffix [tempRandSize]byte
+	if _, err := rand.Read(suffix[:]); err != nil {
+		return fmt.Errorf("rules: temp name for %s: %w", displayPath, err)
 	}
-	tempPath := temp.Name()
+	tempName := ".rule-" + hex.EncodeToString(suffix[:]) + ".tmp"
+	temp, err := root.OpenFile(tempName, os.O_CREATE|os.O_EXCL|os.O_WRONLY|oNoFollow, fileMode)
+	if err != nil {
+		return fmt.Errorf("rules: create temp for %s: %w", displayPath, err)
+	}
 	_, writeErr := temp.Write(data)
 	err = errors.Join(writeErr, temp.Chmod(fileMode), temp.Sync(), temp.Close())
 	if err != nil {
-		_ = os.Remove(tempPath)
-		return fmt.Errorf("rules: write %s: %w", path, err)
+		_ = root.Remove(tempName)
+		return fmt.Errorf("rules: write %s: %w", displayPath, err)
 	}
-	if err := os.Rename(tempPath, path); err != nil {
-		_ = os.Remove(tempPath)
-		return fmt.Errorf("rules: rename %s: %w", path, err)
+	if err := root.Rename(tempName, name); err != nil {
+		_ = root.Remove(tempName)
+		return fmt.Errorf("rules: rename %s: %w", displayPath, err)
 	}
 	return nil
 }

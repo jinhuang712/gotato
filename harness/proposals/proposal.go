@@ -95,8 +95,28 @@ func samePendingProposal(a, b contract.RuleProposal) bool {
 		a.Description == b.Description &&
 		a.Required == b.Required &&
 		a.Priority == b.Priority &&
+		boolPtrEqual(a.Enabled, b.Enabled) &&
 		slices.Equal(a.Paths, b.Paths) &&
-		a.Body == b.Body
+		a.Body == b.Body &&
+		strPtrEqual(a.ExpectedRevision, b.ExpectedRevision)
+}
+
+func boolPtrEqual(a, b *bool) bool {
+	if a == nil || b == nil {
+		return proposalEnabledVal(a) == proposalEnabledVal(b)
+	}
+	return *a == *b
+}
+
+func proposalEnabledVal(v *bool) bool {
+	return v == nil || *v
+}
+
+func strPtrEqual(a, b *string) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
 
 func newProposalID() string {
@@ -142,9 +162,9 @@ func buildProposalCandidate(ruleStore *rules.Store, globalDir string, req Enqueu
 
 func fillProposalFromDisk(ruleStore *rules.Store, req EnqueueRequest, layer rules.Layer, rootDir, slug string) (contract.RuleProposal, error) {
 	now := time.Now().UTC()
-	ws := ""
-	if req.Args.Scope == contract.RuleScopeWorkspace {
-		ws = rootDir
+	ws := req.Workspace
+	if strings.TrimSpace(ws) == "" {
+		ws = ""
 	}
 	base := contract.RuleProposal{
 		ID:        newProposalID(),
@@ -191,9 +211,11 @@ func fillCreateProposal(ruleStore *rules.Store, base contract.RuleProposal, args
 		reqFlag = *args.Required
 	}
 	missing := ""
+	enabled := true
 	base.Description = strings.TrimSpace(args.Description)
 	base.Required = reqFlag
 	base.Priority = string(priority)
+	base.Enabled = &enabled
 	base.Paths = paths
 	base.Body = body
 	base.ExpectedRevision = &missing
@@ -234,9 +256,11 @@ func fillUpdateProposal(ruleStore *rules.Store, base contract.RuleProposal, args
 	if strings.TrimSpace(args.Description) != "" {
 		desc = strings.TrimSpace(args.Description)
 	}
+	enabled := cur.Enabled
 	base.Description = desc
 	base.Required = reqFlag
 	base.Priority = string(priority)
+	base.Enabled = &enabled
 	base.Paths = paths
 	base.Body = body
 	base.ExpectedRevision = &rev
@@ -254,9 +278,11 @@ func fillDisableProposal(ruleStore *rules.Store, base contract.RuleProposal, lay
 	if !cur.Enabled {
 		return contract.RuleProposal{}, fmt.Errorf("%w: rule %q in %s is already disabled", ErrConflict, base.Slug, base.Scope)
 	}
+	disabled := false
 	base.Description = cur.Description
 	base.Required = cur.Required
 	base.Priority = string(cur.Priority)
+	base.Enabled = &disabled
 	base.Paths = slices.Clone(cur.Paths)
 	base.Body = cur.Body
 	base.ExpectedRevision = &rev

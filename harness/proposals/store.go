@@ -23,8 +23,20 @@ const (
 	maxStoredItems = 500
 )
 
+// approvalCommit records the intended final proposal state on disk before the
+// target rule file is mutated so a crash between rule commit and queue save
+// reconciles deterministically without duplicate writes or bogus dismissals.
+type approvalCommit struct {
+	Target contract.RuleProposal `json:"target"`
+}
+
+type queueEntry struct {
+	contract.RuleProposal
+	Commit *approvalCommit `json:"commit,omitempty"`
+}
+
 type queueDocument struct {
-	Proposals []contract.RuleProposal `json:"proposals"`
+	Proposals []queueEntry `json:"proposals"`
 }
 
 // Store persists rule proposals under <DataDir>/rule_proposals.json (or in
@@ -34,7 +46,7 @@ type Store struct {
 	globalDir string
 	rules     *rules.Store
 	mu        sync.Mutex
-	mem       []contract.RuleProposal
+	mem       []queueEntry
 }
 
 // New returns a Store persisting to dataDir and writing approved rules via ruleStore.
@@ -47,45 +59,41 @@ func New(dataDir, globalDir string, ruleStore *rules.Store) *Store {
 
 // List returns stored proposals newest first, optionally filtered by status.
 func (s *Store) List(status string) (contract.RuleProposalList, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	unlock, err := s.lock()
-	if err != nil {
-		return contract.RuleProposalList{}, err
-	}
-	defer unlock()
-
-	items, probs := s.readLocked()
-	out := make([]contract.RuleProposal, 0, len(items))
-	for _, p := range items {
-		if status != "" && p.Status != status {
-			continue
+	var res contract.RuleProposalList
+	err := s.withLock(func() error {
+		entries, probs := s.readLocked()
+		s.reconcileEntriesLocked(entries)
+		out := make([]contract.RuleProposal, 0, len(entries))
+		for _, entry := range entries {
+			if status != "" && entry.Status != status {
+				continue
+			}
+			out = append(out, cloneProposal(entry.RuleProposal))
 		}
-		out = append(out, cloneProposal(p))
-	}
-	slices.SortFunc(out, func(a, b contract.RuleProposal) int {
-		return b.CreatedAt.Compare(a.CreatedAt)
+		slices.SortFunc(out, func(a, b contract.RuleProposal) int {
+			return b.CreatedAt.Compare(a.CreatedAt)
+		})
+		res = contract.RuleProposalList{Proposals: out, Problems: probs}
+		return nil
 	})
-	return contract.RuleProposalList{Proposals: out, Problems: probs}, nil
+	return res, err
 }
 
 // Get returns a single proposal by ID or ErrNotFound.
 func (s *Store) Get(id string) (contract.RuleProposal, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	unlock, err := s.lock()
-	if err != nil {
-		return contract.RuleProposal{}, err
-	}
-	defer unlock()
-
-	items, _ := s.readLocked()
-	for _, p := range items {
-		if p.ID == id {
-			return cloneProposal(p), nil
+	var out contract.RuleProposal
+	err := s.withLock(func() error {
+		entries, idx, err := s.loadEntryLocked(id)
+		if err != nil {
+			return err
 		}
-	}
-	return contract.RuleProposal{}, ErrNotFound
+		if s.reconcileEntryLocked(&entries[idx]) {
+			_ = s.writeLocked(entries)
+		}
+		out = cloneProposal(entries[idx].RuleProposal)
+		return nil
+	})
+	return out, err
 }
 
 // Enqueue validates req, checks current rule state on disk to capture its
@@ -95,57 +103,86 @@ func (s *Store) Enqueue(req EnqueueRequest) (contract.RuleProposal, bool, error)
 	if err != nil {
 		return contract.RuleProposal{}, false, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	unlock, err := s.lock()
-	if err != nil {
-		return contract.RuleProposal{}, false, err
-	}
-	defer unlock()
+	var (
+		out   contract.RuleProposal
+		dedup bool
+	)
+	err = s.withLock(func() error {
+		out, dedup, err = s.enqueueLocked(candidate)
+		return err
+	})
+	return out, dedup, err
+}
 
-	items, probs := s.readLocked()
-	if len(probs) > 0 && len(items) == 0 {
+func (s *Store) enqueueLocked(candidate contract.RuleProposal) (contract.RuleProposal, bool, error) {
+	entries, probs := s.readLocked()
+	if len(probs) > 0 && len(entries) == 0 {
 		return contract.RuleProposal{}, false, fmt.Errorf("proposals: cannot write corrupt queue: %s", probs[0])
 	}
-	for _, existing := range items {
-		if samePendingProposal(existing, candidate) {
-			return cloneProposal(existing), true, nil
+	s.reconcileEntriesLocked(entries)
+	for _, existing := range entries {
+		if samePendingProposal(existing.RuleProposal, candidate) {
+			return cloneProposal(existing.RuleProposal), true, nil
 		}
 	}
-	items = append(items, candidate)
-	if len(items) > maxStoredItems {
-		items = trimOldSettled(items, maxStoredItems)
+	entries = append(entries, queueEntry{RuleProposal: candidate})
+	if len(entries) > maxStoredItems {
+		entries = trimOldSettled(entries, maxStoredItems)
 	}
-	if err := s.writeLocked(items); err != nil {
+	if err := s.writeLocked(entries); err != nil {
 		return contract.RuleProposal{}, false, err
 	}
 	return cloneProposal(candidate), false, nil
 }
 
-// Dismiss marks a pending proposal as dismissed.
+// Dismiss marks a pending proposal as dismissed. If an interrupted approval
+// already committed the target rule file on disk, Dismiss reconciles the
+// proposal to approved and returns ErrConflict instead of dismissing it.
 func (s *Store) Dismiss(id string) (contract.RuleProposal, error) {
+	var out contract.RuleProposal
+	err := s.withLock(func() error {
+		entries, idx, err := s.loadEntryLocked(id)
+		if err != nil {
+			return err
+		}
+		if s.reconcileEntryLocked(&entries[idx]) {
+			if err := s.writeLocked(entries); err != nil {
+				return err
+			}
+		}
+		if entries[idx].Status != contract.ProposalStatusPending {
+			return fmt.Errorf("%w: proposal %s is already %s", ErrConflict, id, entries[idx].Status)
+		}
+		entries[idx].Commit = nil
+		entries[idx].Status = contract.ProposalStatusDismissed
+		entries[idx].UpdatedAt = time.Now().UTC()
+		if err := s.writeLocked(entries); err != nil {
+			return err
+		}
+		out = cloneProposal(entries[idx].RuleProposal)
+		return nil
+	})
+	return out, err
+}
+
+func (s *Store) withLock(fn func() error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	unlock, err := s.lock()
 	if err != nil {
-		return contract.RuleProposal{}, err
+		return err
 	}
 	defer unlock()
+	return fn()
+}
 
-	items, _ := s.readLocked()
-	idx := findProposalIndex(items, id)
+func (s *Store) loadEntryLocked(id string) ([]queueEntry, int, error) {
+	entries, _ := s.readLocked()
+	idx := findEntryIndex(entries, id)
 	if idx < 0 {
-		return contract.RuleProposal{}, ErrNotFound
+		return nil, -1, ErrNotFound
 	}
-	if items[idx].Status != contract.ProposalStatusPending {
-		return contract.RuleProposal{}, fmt.Errorf("%w: proposal %s is already %s", ErrConflict, id, items[idx].Status)
-	}
-	items[idx].Status = contract.ProposalStatusDismissed
-	items[idx].UpdatedAt = time.Now().UTC()
-	if err := s.writeLocked(items); err != nil {
-		return contract.RuleProposal{}, err
-	}
-	return cloneProposal(items[idx]), nil
+	return entries, idx, nil
 }
 
 func (s *Store) lock() (func(), error) {
@@ -162,9 +199,9 @@ func (s *Store) queuePath() string {
 	return filepath.Join(s.dataDir, queueFileName)
 }
 
-func (s *Store) readLocked() ([]contract.RuleProposal, []string) {
+func (s *Store) readLocked() ([]queueEntry, []string) {
 	if s.dataDir == "" {
-		return slices.Clone(s.mem), nil
+		return cloneEntries(s.mem), nil
 	}
 	path := s.queuePath()
 	data, err := os.ReadFile(path)
@@ -181,12 +218,12 @@ func (s *Store) readLocked() ([]contract.RuleProposal, []string) {
 	return doc.Proposals, nil
 }
 
-func (s *Store) writeLocked(items []contract.RuleProposal) error {
+func (s *Store) writeLocked(entries []queueEntry) error {
 	if s.dataDir == "" {
-		s.mem = slices.Clone(items)
+		s.mem = cloneEntries(entries)
 		return nil
 	}
-	encoded, err := json.MarshalIndent(queueDocument{Proposals: items}, "", "  ")
+	encoded, err := json.MarshalIndent(queueDocument{Proposals: entries}, "", "  ")
 	if err != nil {
 		return fmt.Errorf("proposals: marshal queue: %w", err)
 	}
@@ -197,17 +234,41 @@ func (s *Store) writeLocked(items []contract.RuleProposal) error {
 	return nil
 }
 
-func findProposalIndex(items []contract.RuleProposal, id string) int {
-	for i := range items {
-		if items[i].ID == id {
+func findEntryIndex(entries []queueEntry, id string) int {
+	for i := range entries {
+		if entries[i].ID == id {
 			return i
 		}
 	}
 	return -1
 }
 
+func cloneEntries(entries []queueEntry) []queueEntry {
+	if entries == nil {
+		return nil
+	}
+	out := make([]queueEntry, len(entries))
+	for i, e := range entries {
+		out[i] = cloneEntry(e)
+	}
+	return out
+}
+
+func cloneEntry(e queueEntry) queueEntry {
+	e.RuleProposal = cloneProposal(e.RuleProposal)
+	if e.Commit != nil {
+		cp := cloneProposal(e.Commit.Target)
+		e.Commit = &approvalCommit{Target: cp}
+	}
+	return e
+}
+
 func cloneProposal(p contract.RuleProposal) contract.RuleProposal {
 	p.Paths = slices.Clone(p.Paths)
+	if p.Enabled != nil {
+		v := *p.Enabled
+		p.Enabled = &v
+	}
 	if p.ExpectedRevision != nil {
 		rev := *p.ExpectedRevision
 		p.ExpectedRevision = &rev
@@ -215,13 +276,13 @@ func cloneProposal(p contract.RuleProposal) contract.RuleProposal {
 	return p
 }
 
-func trimOldSettled(items []contract.RuleProposal, limit int) []contract.RuleProposal {
-	var pending, settled []contract.RuleProposal
-	for _, p := range items {
-		if p.Status == contract.ProposalStatusPending {
-			pending = append(pending, p)
+func trimOldSettled(entries []queueEntry, limit int) []queueEntry {
+	var pending, settled []queueEntry
+	for _, e := range entries {
+		if e.Status == contract.ProposalStatusPending {
+			pending = append(pending, e)
 		} else {
-			settled = append(settled, p)
+			settled = append(settled, e)
 		}
 	}
 	keepSettled := max(limit-len(pending), 0)

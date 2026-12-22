@@ -150,3 +150,143 @@ func TestApproveIsCrashIdempotentAndSupportsDisable(t *testing.T) {
 		t.Fatalf("Approve disable = %+v, err=%v", res, err)
 	}
 }
+
+func TestProposalOverridesAndRevisionProtection(t *testing.T) {
+	t.Parallel()
+	dataDir, globalDir, wsDir := t.TempDir(), t.TempDir(), t.TempDir()
+	ruleStore := rules.NewStore()
+	s := New(dataDir, globalDir, ruleStore)
+
+	// M3: Global create proposal from a bound Session preserves Workspace so
+	// approving with --scope workspace writes to the originating workspace.
+	pGlobal, _, err := s.Enqueue(EnqueueRequest{
+		SessionID: "s1", Workspace: wsDir,
+		Args: contract.RememberArgs{
+			Action: contract.ProposalActionCreate, ID: "local-pref",
+			Scope: contract.RuleScopeGlobal, Body: "Use local test helper.",
+		},
+	})
+	if err != nil {
+		t.Fatalf("Enqueue global from bound session: %v", err)
+	}
+	retargeted, err := s.Approve(pGlobal.ID, contract.ApproveProposal{Scope: contract.RuleScopeWorkspace})
+	if err != nil || retargeted.Rule.Layer != string(rules.LayerWorkspace) || retargeted.Rule.Source != wsDir {
+		t.Fatalf("retarget create to workspace = %+v, err=%v", retargeted, err)
+	}
+
+	// M4: Updating a disabled rule preserves Enabled=false.
+	if _, err := ruleStore.SetEnabled(rules.LayerWorkspace, wsDir, "local-pref", false, nil); err != nil {
+		t.Fatalf("disable rule: %v", err)
+	}
+	updDisabled, _, err := s.Enqueue(EnqueueRequest{
+		SessionID: "s1", Workspace: wsDir,
+		Args: contract.RememberArgs{
+			Action: contract.ProposalActionUpdate, ID: "local-pref",
+			Scope: contract.RuleScopeWorkspace, Body: "Updated while disabled.",
+		},
+	})
+	if err != nil {
+		t.Fatalf("Enqueue update disabled: %v", err)
+	}
+	// H5: Retargeting an update proposal must fail with ErrInvalid, never clobbering another slug/scope.
+	if _, err := s.Approve(updDisabled.ID, contract.ApproveProposal{Slug: "other-slug"}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("retarget update slug err = %v, want ErrInvalid", err)
+	}
+	if _, err := s.Approve(updDisabled.ID, contract.ApproveProposal{Scope: contract.RuleScopeGlobal}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("retarget update scope err = %v, want ErrInvalid", err)
+	}
+	approvedUpd, err := s.Approve(updDisabled.ID, contract.ApproveProposal{})
+	if err != nil || approvedUpd.Rule.Enabled {
+		t.Fatalf("Approve update on disabled rule = %+v (want Enabled=false), err=%v", approvedUpd, err)
+	}
+}
+
+func TestProposalDedupRevisionDeleteConflictAndCrashRecovery(t *testing.T) {
+	t.Parallel()
+	dataDir, globalDir, wsDir := t.TempDir(), t.TempDir(), t.TempDir()
+	ruleStore := rules.NewStore()
+	s := New(dataDir, globalDir, ruleStore)
+
+	if _, err := ruleStore.Save(rules.SaveRequest{
+		Layer: rules.LayerWorkspace, RootDir: wsDir, Slug: "local-pref",
+		Rule: rules.Rule{Required: true, Priority: rules.PriorityNormal, Enabled: true, Body: "Initial."},
+	}); err != nil {
+		t.Fatalf("seed rule: %v", err)
+	}
+	// M2: Deduplication must include expected revision, and deleting before disable returns ErrConflict.
+	u1, _, err := s.Enqueue(EnqueueRequest{
+		SessionID: "s1", Workspace: wsDir,
+		Args: contract.RememberArgs{
+			Action: contract.ProposalActionUpdate, ID: "local-pref",
+			Scope: contract.RuleScopeWorkspace, Body: "Fresh body.",
+		},
+	})
+	if err != nil {
+		t.Fatalf("Enqueue u1: %v", err)
+	}
+	if _, err := ruleStore.Save(rules.SaveRequest{
+		Layer: rules.LayerWorkspace, RootDir: wsDir, Slug: "local-pref",
+		Rule: rules.Rule{Required: true, Priority: rules.PriorityNormal, Enabled: true, Body: "Concurrent edit."},
+	}); err != nil {
+		t.Fatalf("concurrent save: %v", err)
+	}
+	u2, dedup, err := s.Enqueue(EnqueueRequest{
+		SessionID: "s1", Workspace: wsDir,
+		Args: contract.RememberArgs{
+			Action: contract.ProposalActionUpdate, ID: "local-pref",
+			Scope: contract.RuleScopeWorkspace, Body: "Fresh body.",
+		},
+	})
+	if err != nil || dedup || u2.ID == u1.ID {
+		t.Fatalf("expected fresh proposal after disk revision change: u1=%s u2=%s dedup=%v err=%v", u1.ID, u2.ID, dedup, err)
+	}
+	dis, _, err := s.Enqueue(EnqueueRequest{
+		SessionID: "s1", Workspace: wsDir,
+		Args: contract.RememberArgs{
+			Action: contract.ProposalActionDisable, ID: "local-pref",
+			Scope: contract.RuleScopeWorkspace,
+		},
+	})
+	if err != nil {
+		t.Fatalf("Enqueue disable: %v", err)
+	}
+	if err := ruleStore.Delete(rules.LayerWorkspace, wsDir, "local-pref", nil); err != nil {
+		t.Fatalf("Delete rule: %v", err)
+	}
+	if _, err := s.Approve(dis.ID, contract.ApproveProposal{}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("Approve disable on deleted rule err = %v, want ErrConflict", err)
+	}
+
+	// M1: Interrupted approval with overridden slug reconciles on retry and blocks Dismiss.
+	pCrash, _, err := s.Enqueue(EnqueueRequest{
+		SessionID: "s1", Workspace: wsDir,
+		Args: contract.RememberArgs{
+			Action: contract.ProposalActionCreate, ID: "orig-slug",
+			Scope: contract.RuleScopeGlobal, Body: "Crash test rule.",
+		},
+	})
+	if err != nil {
+		t.Fatalf("Enqueue crash proposal: %v", err)
+	}
+	entries, _ := s.readLocked()
+	idx := findEntryIndex(entries, pCrash.ID)
+	committedTarget := cloneProposal(entries[idx].RuleProposal)
+	committedTarget.Slug = "renamed-slug"
+	entries[idx].Commit = &approvalCommit{Target: committedTarget}
+	if err := s.writeLocked(entries); err != nil {
+		t.Fatalf("write WAL entry: %v", err)
+	}
+	if _, err := ruleStore.Save(rules.SaveRequest{
+		Layer: rules.LayerGlobal, RootDir: globalDir, Slug: "renamed-slug",
+		Rule: rules.Rule{Required: true, Priority: rules.PriorityNormal, Enabled: true, Body: "Crash test rule."},
+	}); err != nil {
+		t.Fatalf("write committed rule: %v", err)
+	}
+	if _, err := s.Dismiss(pCrash.ID); !errors.Is(err, ErrConflict) {
+		t.Fatalf("Dismiss after rule commit err = %v, want ErrConflict", err)
+	}
+	got, err := s.Get(pCrash.ID)
+	if err != nil || got.Status != contract.ProposalStatusApproved || got.Slug != "renamed-slug" {
+		t.Fatalf("reconciled proposal = %+v, err=%v", got, err)
+	}
+}

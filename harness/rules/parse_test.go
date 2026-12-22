@@ -93,6 +93,7 @@ func TestParseRejectsInvalidFrontmatterAndNeverDegradesPaths(t *testing.T) {
 		{"invalid glob parent traversal", "---\npaths:\n  - \"../secret/**\"\n---\nbody"},
 		{"invalid glob double star partial", "---\npaths: [\"foo**bar\"]\n---\nbody"},
 		{"non-list paths", "---\npaths: \"*.go\"\n---\nbody"},
+		{"empty block paths", "---\npaths:\n---\nbody"},
 		{"unterminated quote in paths", "---\npaths: [\"*.go]\n---\nbody"},
 	}
 	for _, tc := range cases {
@@ -102,6 +103,11 @@ func TestParseRejectsInvalidFrontmatterAndNeverDegradesPaths(t *testing.T) {
 				t.Fatalf("Parse(%s) err = %v, want ErrInvalid", tc.name, err)
 			}
 		})
+	}
+	// Explicit empty flow list remains accepted as always-on.
+	r, err := Parse("---\npaths: []\n---\nAlways on.\n")
+	if err != nil || r.IsPathScoped() {
+		t.Fatalf("explicit paths: [] got rule=%+v err=%v", r, err)
 	}
 }
 

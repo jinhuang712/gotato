@@ -70,20 +70,48 @@ func MatchAny(patterns []string, relPath string) bool {
 // path inside scopeRoot when available, or against the cleaned path and
 // basename when unbound or outside scopeRoot.
 func MatchPath(r Rule, scopeRoot, targetPath string) bool {
+	var roots []string
+	if scopeRoot != "" {
+		roots = []string{scopeRoot}
+	}
+	return MatchPathInRoots(r, roots, targetPath)
+}
+
+// MatchPathInRoots reports whether r's path globs match targetPath against
+// workRoots (a plain workspace root or a named Workspace's bound folder roots).
+// Folder rules remain confined to their own r.Source root; workspace rules
+// match relative to any applicable work root (or r.Source when workRoots is
+// empty); global rules match relative to workRoots when targetPath lies inside
+// one, falling back to cleaned path and basename only when unbound or outside.
+func MatchPathInRoots(r Rule, workRoots []string, targetPath string) bool {
 	if !r.Active() || !r.IsPathScoped() || strings.TrimSpace(targetPath) == "" {
 		return false
 	}
-	if r.Layer == LayerGlobal {
-		return matchGlobalPath(r, scopeRoot, targetPath)
+	switch r.Layer {
+	case LayerGlobal:
+		return matchGlobalPath(r, workRoots, targetPath)
+	case LayerFolder:
+		return matchFolderPath(r, workRoots, targetPath)
+	default:
+		return matchWorkspacePath(r, workRoots, targetPath)
 	}
-	return matchScopedPath(r, scopeRoot, targetPath)
 }
 
-func matchGlobalPath(r Rule, scopeRoot, targetPath string) bool {
-	if scopeRoot != "" {
-		if rel, ok := relWithin(scopeRoot, targetPath); ok && MatchAny(r.Paths, rel) {
-			return true
+func matchGlobalPath(r Rule, workRoots []string, targetPath string) bool {
+	inAnyRoot := false
+	for _, root := range workRoots {
+		if root == "" {
+			continue
 		}
+		if rel, ok := relWithin(root, targetPath); ok {
+			inAnyRoot = true
+			if MatchAny(r.Paths, rel) {
+				return true
+			}
+		}
+	}
+	if inAnyRoot {
+		return false
 	}
 	cleaned := cleanSlash(targetPath)
 	if MatchAny(r.Paths, cleaned) {
@@ -93,10 +121,25 @@ func matchGlobalPath(r Rule, scopeRoot, targetPath string) bool {
 	return base != "" && base != "." && base != "/" && MatchAny(r.Paths, base)
 }
 
-func matchScopedPath(r Rule, scopeRoot, targetPath string) bool {
-	root := scopeRoot
-	if root == "" {
-		root = r.Source
+func matchWorkspacePath(r Rule, workRoots []string, targetPath string) bool {
+	if len(workRoots) == 0 && r.Source != "" {
+		workRoots = []string{r.Source}
+	}
+	for _, root := range workRoots {
+		if root == "" {
+			continue
+		}
+		if rel, ok := relWithin(root, targetPath); ok && MatchAny(r.Paths, rel) {
+			return true
+		}
+	}
+	return false
+}
+
+func matchFolderPath(r Rule, workRoots []string, targetPath string) bool {
+	root := r.Source
+	if root == "" && len(workRoots) > 0 {
+		root = workRoots[0]
 	}
 	if root == "" {
 		return false

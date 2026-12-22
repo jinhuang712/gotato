@@ -100,6 +100,51 @@ func TestScanDirAndStoreRejectSymlinkEscapes(t *testing.T) {
 	}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("Save into symlinked dir err = %v, want ErrInvalid", err)
 	}
+
+	// Symlinked .rules.lock must also be rejected without following the symlink.
+	ws3 := t.TempDir()
+	ws3Rules := filepath.Join(ws3, ".gotato", "rules")
+	if err := os.MkdirAll(ws3Rules, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	outsideLock := filepath.Join(outside, "pwned.lock")
+	if err := os.Symlink(outsideLock, filepath.Join(ws3Rules, lockFileName)); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	if _, err := store.Save(SaveRequest{
+		Layer: LayerWorkspace, RootDir: ws3, Slug: "ok",
+		Rule: Rule{Required: true, Priority: PriorityNormal, Enabled: true, Body: "x"},
+	}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("Save with symlinked lock err = %v, want ErrInvalid", err)
+	}
+	if _, err := os.Stat(outsideLock); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("symlinked lock created outside target: err=%v", err)
+	}
+}
+
+func TestStoreSetEnabledChecksSizeLimitAndDeletedConflict(t *testing.T) {
+	root := t.TempDir()
+	store := NewStore()
+	rulesDir := filepath.Join(root, GlobalSubdir)
+	if err := os.MkdirAll(rulesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	nearMax := strings.Repeat("a", maxRuleFileBytes-5)
+	if err := os.WriteFile(filepath.Join(rulesDir, "huge.md"), []byte(nearMax), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetEnabled(LayerGlobal, root, "huge", false, nil); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("SetEnabled over size limit err = %v, want ErrInvalid", err)
+	}
+
+	// Checked SetEnabled or Delete against a missing rule returns ErrConflict, not ErrNotFound.
+	stale := "deadbeef"
+	if _, err := store.SetEnabled(LayerGlobal, root, "gone", false, &stale); !errors.Is(err, ErrConflict) {
+		t.Fatalf("checked SetEnabled missing err = %v, want ErrConflict", err)
+	}
+	if err := store.Delete(LayerGlobal, root, "gone", &stale); !errors.Is(err, ErrConflict) {
+		t.Fatalf("checked Delete missing err = %v, want ErrConflict", err)
+	}
 }
 
 func TestStoreConcurrentCreatesSerializeWithSingleWinner(t *testing.T) {
