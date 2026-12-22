@@ -3,14 +3,12 @@ package harness
 import (
 	"context"
 	"errors"
-	"fmt"
 	"maps"
 	"net/http"
 	"strconv"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
@@ -21,51 +19,9 @@ const (
 	// maxSweepSessions is the maximum Sessions enumerated in a single
 	// consistent page before local destructive sweeping aborts safely.
 	maxSweepSessions = 10_000
-	// maxCachedSessions bounds clean, idle entries retained in h.sessions.
-	maxCachedSessions = 4096
 )
 
 var errIncompleteSweep = errors.New("harness: too many sessions for a consistent single-page sweep")
-
-// cached returns a copy of the facts the cache holds of a Session.
-// [CONCURRENCY] the copy is taken under mu, since a launch writes the facts while a tool of its Run reads them.
-func (h *Harness) cached(id string) (f facts, ok bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	held, ok := h.sessions[id]
-	if !ok {
-		return facts{}, false
-	}
-	return *held, true
-}
-
-// facts returns the facts of a Session, from the cache or the store.
-func (h *Harness) facts(ctx context.Context, id string) (facts, error) {
-	if f, ok := h.cached(id); ok {
-		return f, nil
-	}
-	return h.refreshFacts(ctx, id)
-}
-
-// factsForMutation returns fresh facts from the store when this Instance does
-// not hold an active Run on id and another Daemon may share the store or
-// DataDir, preventing stale cache entries from overwriting peer mutations.
-func (h *Harness) factsForMutation(ctx context.Context, id string) (facts, error) {
-	if (h.multiInstance() || h.cfg.DataDir != "") && !h.isRunning(id) {
-		return h.refreshFacts(ctx, id)
-	}
-	return h.facts(ctx, id)
-}
-
-// refreshFacts reads a Session's current facts from the store and updates the
-// cache, so multi-instance mutations are never overwritten by stale memory.
-func (h *Harness) refreshFacts(ctx context.Context, id string) (facts, error) {
-	doc, err := h.runner.Record(ctx, id)
-	if err != nil {
-		return facts{}, fmt.Errorf("harness: read session %s: %w", id, err)
-	}
-	return h.remember(id, factsOfDoc(doc)), nil
-}
 
 // sessionInfo builds SessionInfo including remote-writer Running status, and
 // the pause of a Run that goes here or in another Daemon.
@@ -261,98 +217,6 @@ func (h *Harness) scratchSessions(ctx context.Context) (keep, active map[string]
 	}
 	h.mu.Unlock()
 	return keep, active, nil
-}
-
-// createSession answers POST RouteSessions.
-func (h *Harness) createSession(w http.ResponseWriter, r *http.Request) {
-	var request contract.NewSession
-	if !decode(w, r, &request) {
-		return
-	}
-	workspace, err := h.resolveWorkspace(request.Workspace)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	metadata, err := createMetadata(request, workspace)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	agent, err := h.initialAgent(request.Model, request.Effort)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	if request.ID != "" {
-		defer h.sessionLife.lock(request.ID)()
-	}
-	info, err := h.runner.CreateSession(r.Context(), host.CreateSessionRequest{
-		ID:       request.ID,
-		Agent:    agent,
-		Metadata: metadata,
-	})
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	f := h.resetFacts(info.ID, factsOfInfo(info))
-	h.hub.send(contract.NoticeSessions)
-	writeJSON(w, http.StatusCreated, h.infoOf(info, f))
-}
-
-func (h *Harness) initialAgent(model, effort string) (string, error) {
-	setup := h.setup()
-	chosen := setup.Default
-	if model != "" || effort != "" {
-		var err error
-		chosen.Model, chosen.Effort, err = h.choose(setup, facts{}, contract.Prompt{Model: model, Effort: effort})
-		// [CONTRACT] an explicit model or effort must be offered before the Session is created.
-		if err != nil {
-			return "", err
-		}
-	}
-	return h.ensureProfile(chosen.Model, chosen.Effort)
-}
-
-func createMetadata(request contract.NewSession, workspace string) (map[string]string, error) {
-	metadata := map[string]string{}
-	for k, v := range request.Metadata {
-		if isHarnessKey(k) {
-			return nil, models.ErrorOf(models.CodeInvalidArgument, "harness: metadata key "+k+" is reserved")
-		}
-		metadata[k] = v
-	}
-	if workspace != "" {
-		metadata[contract.SessionWorkspace] = workspace
-	}
-	if request.Parent != "" {
-		metadata[contract.SessionParent] = request.Parent
-	}
-	if request.NoSubagents {
-		metadata[contract.SessionNoSubagents] = "true"
-	}
-	return metadata, nil
-}
-
-// resolveWorkspace resolves a requested workspace through Config.ResolveWorkspace,
-// or keeps it unchanged when no resolver is configured.
-func (h *Harness) resolveWorkspace(asked string) (string, error) {
-	if h.cfg.ResolveWorkspace == nil {
-		return asked, nil
-	}
-	return h.cfg.ResolveWorkspace(asked)
-}
-
-// forget drops the cached facts of a deleted Session.
-func (h *Harness) forget(id string) {
-	h.unsettle(id)
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	delete(h.sessions, id)
-	delete(h.lastEnded, id)
-	delete(h.stops, id)
-	delete(h.closed, id)
 }
 
 // isNotFound reports whether err says a Session does not exist.
