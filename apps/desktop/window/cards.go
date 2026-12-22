@@ -372,14 +372,17 @@ func (a *App) cardButton(card ui.Reader[CardPref]) {
 		s.When(func() bool { return a.onRow.Get() == "" }, ground))
 	b.Children(func() { ui.DynamicOn(func() CardPref { return lookOf(card.Get()) }, a.cardInside) })
 	a.contextMenu(b, func(m *letterMenu) { a.cardMenu(m, card.Peek()) })
-	b.OnClick(func() {
-		if now.Name == cardMCP {
-			a.settingsPage.Set(pageMCP)
-			a.ToggleSettings()
-			return
-		}
-		a.openInspection(inspectionTarget{card: now.Name})
-	})
+	b.OnClick(func() { a.openCard(now.Name) })
+}
+
+// openCard opens what a click on a card leads to.
+func (a *App) openCard(name string) {
+	if name == cardMCP {
+		a.settingsPage.Set(pageMCP)
+		a.ToggleSettings()
+		return
+	}
+	a.openInspection(inspectionTarget{card: name})
 }
 
 // cardMenu fills the menu of a card: the sizes it has where it stands, which

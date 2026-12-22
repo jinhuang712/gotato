@@ -28,6 +28,8 @@ const (
 	// cornerSize is the resize target and cornerInset the space around its mark.
 	cornerSize  = 18
 	cornerInset = 2.5
+	// cornerSlop is how far a press on the grip moves and is still a click.
+	cornerSlop = 3
 )
 
 // heldCard is a card on the pointer, by its name.
@@ -308,6 +310,9 @@ func (a *App) cornerDrag(card ui.Reader[CardPref], held *ui.Signal[bool]) func(u
 		if ev.Kind == ui.PointerPress {
 			press, initial = ev.Window, now.Size
 		}
+		if clickedLine(ev, press, now) {
+			a.openCard(now.Name)
+		}
 		if ev.Kind != ui.PointerMove || a.folded(now) {
 			return
 		}
@@ -318,6 +323,13 @@ func (a *App) cornerDrag(card ui.Reader[CardPref], held *ui.Signal[bool]) func(u
 		}
 		a.sizeTo(now.Name, ev.Window)
 	}
+}
+
+// clickedLine reports whether the grip of a one-line card over the composer was
+// clicked and not dragged: the card is one button, its grip included.
+func clickedLine(ev ui.PointerEvent, press ui.Point, card CardPref) bool {
+	line := card.Size == cardSmall && card.Place == placeComposer
+	return line && ev.Kind == ui.PointerRelease && ev.Button == 0 && apart(press, ev.Window) < cornerSlop*cornerSlop
 }
 
 // The bottom edge stays by the composer. Pulling one grip's length

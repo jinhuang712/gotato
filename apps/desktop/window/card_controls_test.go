@@ -63,3 +63,28 @@ func TestResizeProgressOverComposer(t *testing.T) {
 		}
 	}
 }
+
+// One click anywhere on the one-line card over the composer opens the view.
+func TestProgressLineOpensAnywhere(t *testing.T) {
+	r := newCardRig(t)
+	r.putCard(cardProgress, placeComposer, cardSmall)
+	box := r.cardBox("Progress card")
+	const in = 3
+	for _, at := range []ui.Point{
+		{X: box.X + in, Y: box.Y + in},
+		{X: box.X + smallPad + iconSize/2, Y: box.Y + box.H/2},
+		{X: box.X + box.W/2, Y: box.Y + box.H/2},
+		{X: box.X + box.W - smallPad - cornerSize, Y: box.Y + box.H/2},
+		{X: box.X + box.W - cornerSize/2, Y: box.Y + in},
+		{X: box.X + box.W - in, Y: box.Y + box.H - in},
+		{X: box.X + in, Y: box.Y + box.H - in},
+	} {
+		r.tt.ClickAt(at)
+		settle(r.tt)
+		if got := r.app.inspection.Peek().card; got != cardProgress {
+			t.Errorf("a click at %v of %v opened %q", at, box, got)
+		}
+		r.app.collapseInspection()
+		settle(r.tt)
+	}
+}
