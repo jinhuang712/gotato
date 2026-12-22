@@ -122,7 +122,7 @@ Centered reading column with streaming Markdown, the model's thoughts and tool c
 - ⬜ Launch a quick isolated Session for a side question
 - ✅ First start: connect a model and send the first prompt
 - ✅ Everyday coding: attach files, steer, interrupt, or rewind a Run
-- 🟨 Many tasks at once: organize folders, switch Workspaces, and search history
+- ✅ Many tasks at once: organize folders, switch Workspaces, and search history
 
 **Leads to** (6):
 
@@ -269,7 +269,7 @@ The maintainer chose B in the [menu comparison](prototype/explorations/menu-icon
 
 **Covered by** (1):
 
-- 🟨 Many tasks at once: organize folders, switch Workspaces, and search history
+- ✅ Many tasks at once: organize folders, switch Workspaces, and search history
 
 **Used in** (2):
 
@@ -715,8 +715,8 @@ On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-ba
 **Draws** (5):
 
 - ✅ Session list
-- 🟨 Workspaces in the window
-- 🟨 Search in the window
+- ✅ Workspaces in the window
+- ✅ Search in the window
 - ✅ Usage and cost
 - ✅ Session overview and progress
 
@@ -726,7 +726,7 @@ On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-ba
 - ⬜ Launch a quick isolated Session for a side question
 - ✅ Inspect what the model sees: context parts, compactions, cost, cache, and speed
 - ✅ Connect MCP servers and tweak appearance without restarting active Runs
-- 🟨 Many tasks at once: organize folders, switch Workspaces, and search history
+- ✅ Many tasks at once: organize folders, switch Workspaces, and search history
 
 **Leads to** (5):
 

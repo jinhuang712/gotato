@@ -145,11 +145,13 @@ func (a *App) runSearch() {
 // openFound opens a conversation the search found, at the message or reply
 // item when one is given: the conversation's find field then holds the text,
 // looks for each of its words apart as the search did, and goes to that
-// item's match once the conversation is read.
+// item's match once the conversation is read. With no item, the find field
+// closes, since what it held was looked for elsewhere.
 func (a *App) openFound(id, item string) {
 	text := a.search.found.Peek().text
 	a.open(id)
 	if item == "" {
+		a.closeFind()
 		return
 	}
 	a.find.target.Set(findTarget{session: id, item: item})
@@ -161,8 +163,14 @@ func (a *App) openFound(id, item string) {
 
 // openFirst opens what the search found first: the first match of the first
 // conversation, or the conversation alone when only its title holds the
-// text.
+// text. While the view still shows what an earlier text found, it looks for
+// the text of the field at once and opens nothing.
 func (a *App) openFirst() {
+	found := a.search.found.Peek()
+	if found.text != strings.TrimSpace(a.search.text.Peek()) || found.by != a.search.by.Peek() {
+		a.runSearch()
+		return
+	}
 	shown := a.foundShown()
 	if len(shown) == 0 {
 		return

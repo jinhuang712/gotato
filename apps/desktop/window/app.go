@@ -243,8 +243,13 @@ func New(cfg Config) *App {
 	}
 }
 
-// Close ends every call to the Daemon. The Runs go on there.
-func (a *App) Close() { a.stop() }
+// Close saves the rules the person typed last and ends every call to the
+// Daemon. The Runs go on there. It is called once the window handles no more
+// input.
+func (a *App) Close() {
+	a.keepRules()
+	a.stop()
+}
 
 // View builds the window: the sidebar, the conversation with its header, and
 // the Overview pane. It runs once, as the window opens; what it made follows

@@ -127,7 +127,7 @@ func (d *fakeDaemon) Rename(_ context.Context, session, title string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.renamed = append(d.renamed, session+": "+title)
-	return nil
+	return d.refuse
 }
 
 func (d *fakeDaemon) Fork(_ context.Context, session string, f contract.Fork) (contract.SessionInfo, error) {

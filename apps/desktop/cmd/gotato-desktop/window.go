@@ -80,7 +80,8 @@ func runWindow(session string) error {
 		cfg.Backend = window.NewRemote(daemon)
 	}
 	app = window.New(cfg)
-	defer app.Close()
+	// Run does not return when the system ends the person's session.
+	mygo.App.OnQuit(app.Close)
 	return mygo.App.Run()
 }
 

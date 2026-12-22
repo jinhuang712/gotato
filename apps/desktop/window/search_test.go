@@ -150,6 +150,31 @@ func TestASearchOpensAConversationAtItsMatch(t *testing.T) {
 	}
 }
 
+// Enter opens nothing that an earlier text found: it looks for the text of
+// the field at once, and the next Enter opens what that found.
+func TestEnterOpensOnlyWhatTheTextFound(t *testing.T) {
+	r := newRigListing(t, sampleList)
+	r.daemon.found = []contract.SessionFound{{Session: sampleList[0]}}
+	r.app.OpenSearch()
+	r.tt.Frame()
+	r.tt.Type("task")
+	r.tt.Advance(searchPause)
+	r.until("the search answers", func() bool { return r.shows("1 conversation, 0 matches") })
+	r.daemon.mu.Lock()
+	r.daemon.found = nil
+	r.daemon.mu.Unlock()
+	r.tt.Type("xyz")
+	r.tt.Key(0, ui.KeyEnter)
+	r.tt.Frame()
+	if got := r.app.selected.Peek(); got != "" || !r.app.showsSearch() {
+		t.Errorf("Enter opened %q, which an earlier text found", got)
+	}
+	r.until("the search looks at once", func() bool { return r.shows("No conversation holds “taskxyz”.") })
+	if got := r.daemon.asked(); !slices.Equal(got, []string{"task", "taskxyz"}) {
+		t.Errorf("the Daemon was asked %q", got)
+	}
+}
+
 // Enter opens what was found first, a conversation found by its title alone
 // opens with no find, and a search that finds nothing says so.
 func TestASearchOpensWhatItFoundFirst(t *testing.T) {

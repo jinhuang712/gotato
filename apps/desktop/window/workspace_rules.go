@@ -1,6 +1,7 @@
 package window
 
 import (
+	"context"
 	"path/filepath"
 	"slices"
 	"time"
@@ -32,9 +33,10 @@ type rulesDraft struct {
 	id    string
 	text  *ui.Signal[string]
 	saved string
-	// saving says a save is on its way, and stop cancels the pause that
-	// ends in a save, when one runs.
+	// saving says a save of the text sent is on its way, and stop cancels the
+	// pause that ends in a save, when one runs.
 	saving bool
+	sent   string
 	stop   func()
 	// clock runs the pause.
 	clock *ui.Context
@@ -101,12 +103,43 @@ func (a *App) saveRules(d *rulesDraft) {
 	if d.saving || d.conflict.Peek() || text == d.saved || a.cfg.Backend == nil {
 		return
 	}
-	d.saving = true
+	d.saving, d.sent = true, text
 	change := contract.ChangeWorkspace{Rules: &contract.ChangeRules{From: d.saved, Text: text}}
 	go func() {
 		w, err := a.cfg.Backend.ChangeWorkspace(a.ctx, d.id, change)
 		a.cfg.Post(func() { a.rulesSaved(d, text, w, err) })
 	}()
+}
+
+// closeWait is the longest that closing the window waits for the Daemon to
+// save the rules.
+const closeWait = 2 * time.Second
+
+// keepRules saves the rules of every Workspace that the pause or a save under
+// way has not saved yet, and waits for it, as the window closes.
+func (a *App) keepRules() {
+	if a.cfg.Backend == nil {
+		return
+	}
+	// [LIVENESS] a Daemon that does not answer cannot keep the window from closing.
+	ctx, cancel := context.WithTimeout(a.ctx, closeWait)
+	defer cancel()
+	for _, d := range a.spaces.rules {
+		d.cancelPause()
+		if !d.dirty() || d.conflict.Peek() {
+			continue
+		}
+		change := &contract.ChangeRules{From: d.saved, Text: d.text.Peek()}
+		_, err := a.cfg.Backend.ChangeWorkspace(ctx, d.id, contract.ChangeWorkspace{Rules: change})
+		if d.saving && client.IsCode(err, codeConflict) {
+			// The save under way reached the file first.
+			change.From = d.sent
+			_, err = a.cfg.Backend.ChangeWorkspace(ctx, d.id, contract.ChangeWorkspace{Rules: change})
+		}
+		if err == nil {
+			d.saved = change.Text
+		}
+	}
 }
 
 // rulesSaved takes the Daemon's answer to a save of text. A save of rules

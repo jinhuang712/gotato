@@ -262,6 +262,34 @@ func TestOnlyThePersonSizesTheProgress(t *testing.T) {
 	}
 }
 
+// A title the Daemon refuses goes back to the stored one, and the window says
+// why. A later title that it takes stays.
+func TestARefusedTitleGoesBack(t *testing.T) {
+	r := newRigListing(t, []contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.daemon.mu.Lock()
+	r.daemon.refuse = &client.Error{Code: "busy", Message: "the Session is busy"}
+	r.daemon.mu.Unlock()
+	rename := func(to string) {
+		t.Helper()
+		r.choose("A task", "Rename")
+		r.tt.Key(ui.Cmd, ui.KeyA)
+		r.tt.Type(to)
+		r.tt.Key(0, ui.KeyEnter)
+		r.tt.Frame()
+	}
+	rename("Login bug")
+	r.until("the refusal shows", func() bool { return r.shows("The conversation could not be renamed") })
+	r.until("the stored title is back", func() bool { return r.tt.HasExactText("A task") && !r.tt.HasExactText("Login bug") })
+	r.daemon.mu.Lock()
+	r.daemon.refuse = nil
+	r.daemon.mu.Unlock()
+	rename("Login page")
+	r.until("the next title reaches the Daemon", func() bool { return r.daemon.count(func() int { return len(r.daemon.renamed) }) == 2 })
+	if !r.tt.HasExactText("Login page") {
+		t.Errorf("the row shows %q", r.tt.Texts())
+	}
+}
+
 // The menu of a conversation's row deletes it at the Daemon, and the window
 // goes back to a new conversation when it was the open one.
 func TestTheRowMenuDeletesAConversation(t *testing.T) {

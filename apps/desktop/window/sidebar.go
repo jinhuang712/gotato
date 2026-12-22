@@ -167,7 +167,7 @@ func (a *App) selectFresh(field *ui.TextInputElement) {
 }
 
 // keepRename ends the edit of a title and sends the title to the Daemon.
-// The list shows it at once.
+// The list shows it at once, and the stored one again when the Daemon refuses.
 func (a *App) keepRename(text string) {
 	id, title := a.rename.target.Peek().id, strings.TrimSpace(text)
 	a.rename.target.Set(renameTarget{})
@@ -184,7 +184,10 @@ func (a *App) keepRename(text string) {
 	a.sessions.Set(sessions)
 	go func() {
 		if err := a.cfg.Backend.Rename(a.ctx, id, title); err != nil {
-			a.cfg.Post(func() { a.problem.Set(problemOf("The conversation could not be renamed", err)) })
+			a.cfg.Post(func() {
+				a.problem.Set(problemOf("The conversation could not be renamed", err))
+				a.reloadSessions()
+			})
 		}
 	}()
 }

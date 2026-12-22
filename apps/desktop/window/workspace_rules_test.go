@@ -190,6 +190,37 @@ func TestALeftConflictKeepsTheTypedText(t *testing.T) {
 	r.wantRules("after the list", "Mine.")
 }
 
+// The window closes while a save is under way and the person typed on. What
+// they typed last is in the file, whichever save reaches it first, and the
+// Agent's text of the meantime is not written over.
+func TestClosingTheWindowKeepsTheRules(t *testing.T) {
+	r := spaceView(t, "taxes")
+	gate := make(chan struct{})
+	r.daemon.spaces.set(func(f *fakeSpaces) { f.gate = gate })
+	r.typeRules("Mine.")
+	r.tt.Advance(rulesPause)
+	r.wantSent(1)
+	r.tt.Type(" More.")
+	go func() {
+		for len(r.daemon.spaces.sent()) < 2 {
+			time.Sleep(time.Millisecond)
+		}
+		close(gate)
+	}()
+	r.app.Close()
+	if got := r.daemon.spaces.rulesOf("taxes"); got != "Mine. More." {
+		t.Errorf("the file holds %q", got)
+	}
+
+	r = spaceView(t, "taxes")
+	r.typeRules("Mine.")
+	r.daemon.spaces.setRules("taxes", "The Agent wrote this.")
+	r.app.Close()
+	if got := r.daemon.spaces.rulesOf("taxes"); got != "The Agent wrote this." {
+		t.Errorf("closing wrote %q over the Agent's text", got)
+	}
+}
+
 // A change of the file by the Agent shows in the field when the person typed
 // nothing that is not saved, and is left out of it when they did.
 func TestTheAgentsChangeOfTheRules(t *testing.T) {
