@@ -1,0 +1,153 @@
+package sandbox
+
+import (
+	"encoding/json"
+	"fmt"
+	"image"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+)
+
+// The photo and the region the examples of view's description are worked on.
+// They are of no image a task holds, so a model that copies an example lands
+// on nothing.
+const (
+	exampleWidth, exampleHeight = 6000, 4000
+	exampleLeft, exampleTop     = 75, 80
+)
+
+// exampleRegion is the region of the description's second example: the
+// lower right corner of the photo.
+var exampleRegion = contract.ViewRegion{Left: exampleLeft, Top: exampleTop, Right: percent, Bottom: percent}
+
+// megapixel is the pixels in a megapixel.
+const megapixel = 1_000_000
+
+// pixelsPerToken is the pixels of an image a token stands for, in the
+// estimate the description gives a model.
+const pixelsPerToken = 750
+
+// viewDescription is the description of view that a model held to l reads:
+// what a call returns, the limit and the cost, then 2 calls on one photo with
+// what each sends, worked out as a call works it out.
+func viewDescription(l imageLimits, system string, mode shellMode) string {
+	formats := "PNG, JPEG, GIF or WebP"
+	// The formats view converts are named only where it converts them.
+	if system == "darwin" && mode == shellEnabled {
+		formats += ", and HEIC, TIFF or BMP, which it converts itself"
+	}
+	example := func(args, what string, area image.Rectangle, factor int) string {
+		width, height := l.fit(area.Dx(), area.Dy())
+		if factor > 1 {
+			width, height = area.Dx()*factor, area.Dy()*factor
+		}
+		return "\n  {\"path\": \"photo.jpg\"" + args + "}\n  -> " + what + ", " + describeSent(area.Dx(), width, height)
+	}
+	whole := image.Rect(0, 0, exampleWidth, exampleHeight)
+	part := pixelsOf(exampleRegion, exampleWidth, exampleHeight)
+	return "Shows you an image file: " + formats + ". Start with the path alone, whatever the size of the file: " +
+		"view works out how to send it so that you can read it, and nothing needs checking or cutting first.\n\n" +
+		"Returns  The file's format and its size in pixels, then the image, upright, with a line before each image sent: its size, its scale in pixels sent per pixel of the file, and the sum that turns a point of it into percent of the file, for a region.\n" +
+		"  Fits your limit: sent as it is, and a small region enlarged.\n" +
+		"  Too large: sent shrunk.\n" +
+		"  Fine detail, such as small print: the few places that hold it follow, enlarged.\n" +
+		fmt.Sprintf("  Fine detail lost all over a shrunk image: sent in up to %d parts at scale 1 instead, or, when it takes more, the calls that read it are listed.\n", maxSentParts) +
+		"  To see a part larger, view a smaller region: nothing else is needed to enlarge it.\n" +
+		fmt.Sprintf("Limit    %d pixels on the longer edge, and %g megapixels.\n", l.edge, float64(l.pixels)/megapixel) +
+		fmt.Sprintf("Cost     About width×height/%d tokens, at the size sent: at most %d an image, and %d a call.\n\n",
+			pixelsPerToken, l.pixels/pixelsPerToken, maxSentParts*l.pixels/pixelsPerToken) +
+		fmt.Sprintf("Examples, on a photo of %s pixels:", describeSize(exampleWidth, exampleHeight)) +
+		example("", "the whole image", whole, 1) +
+		example(`, "region": `+regionJSON(exampleRegion), "the region", part, regionFactor(part, l))
+}
+
+// regionJSON is r as a call writes it.
+func regionJSON(r contract.ViewRegion) string {
+	return fmt.Sprintf(`{"left": %g, "top": %g, "right": %g, "bottom": %g}`, r.Left, r.Top, r.Right, r.Bottom)
+}
+
+// The description and the answer of view for a model that takes no images.
+const (
+	blindViewDescription = "Tells you what an image file is: its format and its size in pixels. " +
+		"This model takes no images, so view shows you none: tell the person that you cannot see it."
+	blindNotShown = "Not shown: this model takes no images. Tell the person that you cannot see it."
+)
+
+// call is the call without inspect, as the JSON a call takes.
+func (v *viewing) call() string {
+	name, _ := json.Marshal(v.args.Path)
+	if v.args.Region == nil {
+		return fmt.Sprintf(`{"path": %s}`, name)
+	}
+	return fmt.Sprintf(`{"path": %s, "region": %s}`, name, regionJSON(*v.args.Region))
+}
+
+// describe is the text of a result, a piece for each image of shots: the
+// picture, then each image sent with the size and scale it was sent at, and
+// the regions to view when the shrinking lost detail all over it and its
+// parts were not sent.
+func (v *viewing) describe(shots []shot) []string {
+	head := v.describePicture()
+	what, part := "the whole image", "fine detail of image 1: "
+	if v.args.Region != nil {
+		what = "the region"
+	}
+	if v.inParts {
+		part = "part "
+		head += fmt.Sprintf("\nShrinking loses fine detail all over %s, so it is sent in %d parts.", what, len(shots))
+	}
+	lines := make([]string, len(shots))
+	for i, s := range shots {
+		label := what
+		// A model that views several regions at once tells them apart, and places what it sees, by where each lies.
+		if v.args.Region != nil {
+			label += " " + tenthsOf(s.area, v.pic.width, v.pic.height).describe()
+		}
+		if s.detail {
+			label = part + tenthsOf(s.area, v.pic.width, v.pic.height).describe()
+		}
+		lines[i] = fmt.Sprintf("Image %d, %s, %s.", i+1, label, describeSent(s.area.Dx(), s.width, s.height)) +
+			describePoint(s, v.pic.width, v.pic.height)
+	}
+	lines[0] = head + "\n" + lines[0]
+	if v.lostMost {
+		lines[len(lines)-1] += describeLostMost(v.args.Path, v.regions)
+	}
+	return lines
+}
+
+// describePoint says where a point of s, an image sent of a width×height
+// file, lies in percent of the file, as a sum a model fills in: a model places
+// a point in the pixels of the image it sees, and works the percent of a
+// region out wrong from a part's edges.
+func describePoint(s shot, width, height int) string {
+	if width <= 0 || height <= 0 || s.area.Empty() {
+		return ""
+	}
+	axis := func(name, letter string, start, span, sent, whole int) string {
+		from := ""
+		if start > 0 {
+			from = fmt.Sprintf("%.4g+", float64(start)*percent/float64(whole))
+		}
+		return fmt.Sprintf("%s=%s%s/%.4g", name, from, letter, float64(sent)*float64(whole)/float64(span)/percent)
+	}
+	return fmt.Sprintf(" A point x, y pixels into it is at %s %s percent of the file.",
+		axis("left", "x", s.area.Min.X, s.area.Dx(), s.width, width), axis("top", "y", s.area.Min.Y, s.area.Dy(), s.height, height))
+}
+
+// describePicture is the first line of a result: the path as given, the
+// format, and the upright size.
+func (v *viewing) describePicture() string {
+	p := v.pic
+	line := v.args.Path + ": " + p.format.name
+	if p.from != "" {
+		line += " converted from " + p.from
+	}
+	if p.width > 0 {
+		line += ", " + describeSize(p.width, p.height) + " pixels"
+	}
+	if p.turn != orientationUpright {
+		line += fmt.Sprintf(", turned upright by its EXIF orientation %d", p.turn)
+	}
+	return line + "."
+}

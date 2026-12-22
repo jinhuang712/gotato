@@ -87,46 +87,6 @@ func listSavedOutputs(dir string) ([]savedOutputFile, int64) {
 	return files, total
 }
 
-func (s *Sandbox) mkdirScratch(dir string) error {
-	s.scratchMu.Lock()
-	defer s.scratchMu.Unlock()
-	s.touchScratchLocked(filepath.Base(dir))
-	return os.MkdirAll(dir, scratchMode)
-}
-
-func (s *Sandbox) removeScratch(dir string) error {
-	s.scratchMu.Lock()
-	defer s.scratchMu.Unlock()
-	delete(s.scratchTouched, filepath.Base(dir))
-	return os.RemoveAll(dir)
-}
-
-func (s *Sandbox) touchScratchLocked(name string) {
-	if s.scratchTouched == nil {
-		s.scratchTouched = map[string]uint64{}
-	}
-	s.scratchGen++
-	s.scratchTouched[name] = s.scratchGen
-}
-
-func (s *Sandbox) snapshotScratchEntries() ([]fs.DirEntry, uint64, error) {
-	s.scratchMu.Lock()
-	defer s.scratchMu.Unlock()
-	gen := s.scratchGen
-	entries, err := os.ReadDir(s.cfg.ScratchDir)
-	return entries, gen, err
-}
-
-func (s *Sandbox) removeScratchIfUntouched(dir, name string, snapshotGen uint64) error {
-	s.scratchMu.Lock()
-	defer s.scratchMu.Unlock()
-	// [DATA-LOSS] a Session recreated after the sweep snapshot touched this folder; leave it intact.
-	if s.scratchTouched[name] > snapshotGen {
-		return nil
-	}
-	return os.RemoveAll(dir)
-}
-
 // Sweep removes Scratchpad folders that are no longer needed: folders whose
 // Session is absent from keep (orphans left after a deletion) and folders
 // untouched for longer than maxAge. A folder whose Session is active (in
@@ -138,7 +98,7 @@ func (s *Sandbox) Sweep(existing func() (keep, active map[string]bool, err error
 		return nil
 	}
 	// [DATA-LOSS] read scratch folders and generation before listing Sessions so a newly created Session's folder is not treated as an orphan.
-	entries, snapshotGen, err := s.snapshotScratchEntries()
+	entries, snapshotGen, err := s.scratch.snapshot(s.cfg.ScratchDir)
 	if errors.Is(err, fs.ErrNotExist) || len(entries) == 0 {
 		return nil
 	}
@@ -168,7 +128,7 @@ func (s *Sandbox) sweepEntries(entries []fs.DirEntry, snapshotGen uint64, keep, 
 		}
 		dir := filepath.Join(s.cfg.ScratchDir, name)
 		if shouldSweepScratch(dir, name, keepNames, maxAge, now) {
-			if rmErr := s.removeScratchIfUntouched(dir, name, snapshotGen); rmErr != nil {
+			if rmErr := s.scratch.removeIfUntouched(dir, name, snapshotGen); rmErr != nil {
 				errs = append(errs, fmt.Errorf("sandbox: remove scratchpad %s: %w", name, rmErr))
 			}
 		}
@@ -239,13 +199,7 @@ func (s *Sandbox) runningTaskSessions() map[string]bool {
 			}
 		}
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, t := range s.tasks {
-		if t.info.Running {
-			active[string(t.info.Session)] = true
-		}
-	}
+	s.tasks.addRunningSessions(active)
 	return active
 }
 

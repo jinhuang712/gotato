@@ -17,9 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -95,21 +93,11 @@ type Sandbox struct {
 	// now returns the current time for Scratchpad age checks; nil is time.Now.
 	now func() time.Time
 
-	mu     sync.Mutex
-	tasks  []*task
-	closed bool
-	// starting tracks in-flight BackgroundExecutor starts so Close waits before closing Executor.
-	starting sync.WaitGroup
-	// stopping counts the groups of canceled commands that are being ended.
-	// It grows only under mu and before closed is set.
-	stopping sync.WaitGroup
-
-	// scratchMu serializes local Scratchpad creation, Forget, and Sweep removals
-	// and tracks per-folder touch generations so Sweep never deletes a recreated
-	// Session's Scratchpad created after the sweep directory snapshot.
-	scratchMu      sync.Mutex
-	scratchGen     uint64
-	scratchTouched map[string]uint64
+	// tasks holds the background tasks and what Close waits for. Its lock is
+	// taken before that of scratch, never after.
+	tasks taskTable
+	// scratch guards the Scratchpad folders.
+	scratch scratchBook
 }
 
 // New returns a Sandbox for cfg. It creates cfg.ScratchDir when configured and
@@ -279,7 +267,7 @@ func (s *Sandbox) MakeScratchpad(session models.SessionID) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return dir, s.mkdirScratch(dir)
+	return dir, s.scratch.create(dir)
 }
 
 // Forget stops the background tasks of session, waits for them, and removes
@@ -291,7 +279,7 @@ func (s *Sandbox) Forget(session models.SessionID) error {
 			return err
 		}
 	} else {
-		s.stopSessionTasks(session)
+		s.tasks.forget(session)
 	}
 	if s.cfg.ScratchDir == "" {
 		return nil
@@ -300,28 +288,10 @@ func (s *Sandbox) Forget(session models.SessionID) error {
 	if err != nil {
 		return err
 	}
-	if err := s.removeScratch(dir); err != nil {
+	if err := s.scratch.remove(dir); err != nil {
 		return fmt.Errorf("sandbox: remove the Scratchpad of Session %s: %w", session, err)
 	}
 	return nil
-}
-
-func (s *Sandbox) stopSessionTasks(session models.SessionID) {
-	s.mu.Lock()
-	var mine []*task
-	s.tasks = slices.DeleteFunc(s.tasks, func(t *task) bool {
-		if t.info.Session != session {
-			return false
-		}
-		mine = append(mine, t)
-		return true
-	})
-	s.mu.Unlock()
-	var wg sync.WaitGroup
-	for _, t := range mine {
-		wg.Go(t.stop)
-	}
-	wg.Wait()
 }
 
 // workspace returns the workspace of session. For the built-in local backend it

@@ -150,27 +150,11 @@ func (s *Sandbox) waitCommand(ctx context.Context, cmd *exec.Cmd, timeout time.D
 	case <-done:
 		return ""
 	case <-ctx.Done():
-		s.stopInBackground(cmd.Process.Pid, done)
+		s.tasks.stopInBackground(cmd.Process.Pid, done)
 		return stopCanceled
 	case <-timer.C:
 		stopGroup(cmd.Process.Pid, done)
 		return stopTimeout
-	}
-}
-
-// stopInBackground ends the process group pid leads without waiting for it,
-// because a command that ignores SIGTERM outlasts the time the runtime waits
-// for a canceled call. Close waits for it.
-func (s *Sandbox) stopInBackground(pid int, done <-chan struct{}) {
-	s.mu.Lock()
-	closed := s.closed
-	if !closed {
-		s.stopping.Go(func() { stopGroup(pid, done) })
-	}
-	s.mu.Unlock()
-	// [LIVENESS] a closed Sandbox no longer waits for a group, so the call ends it itself.
-	if closed {
-		stopGroup(pid, done)
 	}
 }
 

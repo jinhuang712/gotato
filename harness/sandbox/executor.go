@@ -142,17 +142,11 @@ func (s *Sandbox) runExecutor(ctx context.Context, session models.SessionID, ws 
 
 // startBackgroundExecutor delegates a background bash call to a custom Executor.
 func (s *Sandbox) startBackgroundExecutor(session models.SessionID, ws, command string) models.ToolResult {
-	s.mu.Lock()
-	closed := s.closed
-	if !closed {
-		s.starting.Add(1)
-	}
-	s.mu.Unlock()
 	// [LIVENESS] a closed Sandbox starts no task that nothing would stop.
-	if closed {
-		return failedResult("Background tasks are not available: the sandbox is closed.", nil)
+	if !s.tasks.beginStart() {
+		return failedResult(tasksClosed, nil)
 	}
-	defer s.starting.Done()
+	defer s.tasks.starting.Done()
 	bg, ok := s.cfg.Executor.(BackgroundExecutor)
 	if !ok {
 		return failedResult("Background tasks are not supported by this execution backend.", nil)

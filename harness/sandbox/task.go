@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -51,60 +51,53 @@ type task struct {
 	stopOnce sync.Once
 }
 
+// tasksClosed is the answer of a call that asks for a background task once the
+// Sandbox is closed.
+const tasksClosed = "Background tasks are not available: the sandbox is closed."
+
 // startTask starts command in ws as a background task of session.
 func (s *Sandbox) startTask(session models.SessionID, ws, command string) models.ToolResult {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	// [LIVENESS] a closed Sandbox starts no task that nothing would stop.
-	if s.closed {
-		return failedResult("Background tasks are not available: the sandbox is closed.", nil)
+	t, failure := s.tasks.start(func() (*task, *exec.Cmd, string) { return s.launchTask(session, ws, command) })
+	if failure != "" {
+		return failedResult(failure, nil)
 	}
+	id, log, pid := t.info.ID, t.info.Log, strconv.Itoa(t.info.PID)
+	text := fmt.Sprintf("Started background task %s (pid %s). Output: %s. Stop it with: %s", id, pid, log, stopHint(s.system, pid))
+	return okResult(text, map[string]string{contract.MetaTaskID: id, contract.MetaPID: pid, contract.MetaLog: log})
+}
+
+// launchTask starts command in ws with its output going to a log in the
+// Scratchpad of session, and returns the task and its running command, or why
+// it did not start.
+func (s *Sandbox) launchTask(session models.SessionID, ws, command string) (t *task, cmd *exec.Cmd, failure string) {
 	id, err := newTaskID()
 	if err != nil {
-		return failedResult(fmt.Sprintf("Cannot start the background task: %v.", err), nil)
+		return nil, nil, fmt.Sprintf("Cannot start the background task: %v.", err)
 	}
 	scratch, err := s.MakeScratchpad(session)
 	if err != nil {
-		return failedResult(fmt.Sprintf("Cannot create the task log: %v.", err), nil)
+		return nil, nil, fmt.Sprintf("Cannot create the task log: %v.", err)
 	}
 	log := filepath.Join(scratch, id+".log")
 	f, err := os.Create(log)
 	if err != nil {
-		return failedResult(fmt.Sprintf("Cannot create the task log: %v.", err), nil)
+		return nil, nil, fmt.Sprintf("Cannot create the task log: %v.", err)
 	}
-	cmd := s.command(ws, scratch, command)
+	cmd = s.command(ws, scratch, command)
 	cmd.Stdout, cmd.Stderr = f, f
 	err = cmd.Start()
 	_ = f.Close()
 	if err != nil {
-		return failedResult(fmt.Sprintf("Cannot start the background task: %v.", err), nil)
+		return nil, nil, fmt.Sprintf("Cannot start the background task: %v.", err)
 	}
-	t := &task{
+	return &task{
 		cmdDone: make(chan struct{}),
 		abandon: make(chan struct{}),
 		done:    make(chan struct{}),
 		info: Task{
 			ID: id, Session: session, Command: command, PID: cmd.Process.Pid, Log: log, StartedAt: time.Now(), Running: true,
 		},
-	}
-	s.tasks = append(s.tasks, t)
-	go func() {
-		_ = cmd.Wait()
-		code := exitCode(cmd)
-		close(t.cmdDone)
-		// [LIVENESS] keep the task alive while descendants still occupy its
-		// process group, so StopTask/Close can terminate them without risking
-		// signaling a reused PID after the group has emptied, unless stop
-		// abandons an unkillable group past the SIGKILL drain deadline.
-		waitGroupGone(t.info.PID, t.abandon)
-		s.mu.Lock()
-		t.info.Running, t.info.EndedAt, t.info.ExitCode = false, time.Now(), code
-		s.mu.Unlock()
-		close(t.done)
-	}()
-	pid := strconv.Itoa(t.info.PID)
-	text := fmt.Sprintf("Started background task %s (pid %s). Output: %s. Stop it with: %s", id, pid, log, stopHint(s.system, pid))
-	return okResult(text, map[string]string{contract.MetaTaskID: id, contract.MetaPID: pid, contract.MetaLog: log})
+	}, cmd, ""
 }
 
 // stopHint returns the shell command that stops the background task's whole
@@ -130,13 +123,7 @@ func (s *Sandbox) Tasks() []Task {
 	if bg, ok := s.cfg.Executor.(BackgroundExecutor); ok {
 		return bg.Tasks()
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	tasks := make([]Task, 0, len(s.tasks))
-	for _, t := range slices.Backward(s.tasks) {
-		tasks = append(tasks, t.info)
-	}
-	return tasks
+	return s.tasks.all()
 }
 
 // Running returns how many background tasks still run.
@@ -144,15 +131,7 @@ func (s *Sandbox) Running() int {
 	if bg, ok := s.cfg.Executor.(BackgroundExecutor); ok {
 		return bg.Running()
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	n := 0
-	for _, t := range s.tasks {
-		if t.info.Running {
-			n++
-		}
-	}
-	return n
+	return s.tasks.running()
 }
 
 // StopTask stops the background task id and waits for it to end. A task that
@@ -161,14 +140,7 @@ func (s *Sandbox) StopTask(id string) error {
 	if bg, ok := s.cfg.Executor.(BackgroundExecutor); ok {
 		return bg.StopTask(id)
 	}
-	s.mu.Lock()
-	var found *task
-	for _, t := range s.tasks {
-		if t.info.ID == id {
-			found = t
-		}
-	}
-	s.mu.Unlock()
+	found := s.tasks.find(id)
 	if found == nil {
 		return fmt.Errorf("%w: %s", errUnknownTask, id)
 	}
@@ -207,17 +179,7 @@ func (t *task) stop() {
 // of canceled calls to end. If Executor implements io.Closer, Close closes it
 // too. The Sandbox starts no background task after it.
 func (s *Sandbox) Close() error {
-	s.mu.Lock()
-	s.closed = true
-	tasks := slices.Clone(s.tasks)
-	s.mu.Unlock()
-	var wg sync.WaitGroup
-	for _, t := range tasks {
-		wg.Go(t.stop)
-	}
-	wg.Wait()
-	s.starting.Wait()
-	s.stopping.Wait()
+	s.tasks.close()
 	if closer, ok := s.cfg.Executor.(io.Closer); ok {
 		return errors.Join(closer.Close())
 	}
