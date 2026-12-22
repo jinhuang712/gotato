@@ -61,6 +61,13 @@ type State struct {
 
 	// closed is the last Segment closed, until its compaction ends.
 	closed core.Segment
+
+	// given is what the model was last given beside the conversation.
+	given given
+	// asked is the person's last message. shown says the model made an Item
+	// since, and repliedBefore that it made one before that message.
+	asked                *Item
+	shown, repliedBefore bool
 }
 
 // New returns an empty State.
@@ -170,7 +177,7 @@ func (s *State) applySession(e core.Event) bool {
 		s.compactionAt = time.Time{}
 		return true
 	case core.SegmentClosed:
-		s.closed = e.Segment
+		s.segmentClosed(e.Segment)
 		return false
 	case core.CompactionEnded:
 		return s.compactionEnded(e)
@@ -337,14 +344,13 @@ func recapRecordOf(e core.CompactionEnded) recapRecord {
 }
 
 func (s *State) noticeCommitted(e core.NoticeCommitted) bool {
-	if e.Message.Notice != nil && e.Message.Notice.Kind == contract.NoticeWorkspaceContext {
-		return false
-	}
-	item := &Item{Kind: ItemNotice, At: e.Time, Text: models.TextOf(e.Message)}
+	kind, text := "", models.TextOf(e.Message)
 	if e.Message.Notice != nil {
-		item.NoticeKind = e.Message.Notice.Kind
+		kind = e.Message.Notice.Kind
 	}
-	s.add(item, "notice:"+keyOf(string(e.Message.ID), e.Number))
+	if !s.ruleNotice(kind, text) {
+		s.add(&Item{Kind: ItemNotice, At: e.Time, Text: text, NoticeKind: kind}, "notice:"+keyOf(string(e.Message.ID), e.Number))
+	}
 	return true
 }
 

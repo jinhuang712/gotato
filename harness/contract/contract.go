@@ -43,7 +43,7 @@ const ScratchpadEnv = "GOTATO_SCRATCHPAD"
 
 // NoticeWorkspaceContext is the kind of the append-only Session notice that
 // carries a Session's workspace binding, rules, folder instructions, and skill
-// catalog. Clients omit it from chat bubbles so the conversation stays clean.
+// catalog. A Client shows the rules and the place it gives, and not its text.
 const NoticeWorkspaceContext = "workspace_context"
 
 // The keys of the facts a tool result carries in its Metadata. Code writes

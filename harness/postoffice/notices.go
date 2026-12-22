@@ -38,8 +38,8 @@ const sessionRewoundText = "The conversation went back to this point, and what f
 // file, and a skill.
 const (
 	NoticeWorkspaceContext = contract.NoticeWorkspaceContext
-	NoticeRulesChanged     = "rules_changed"
-	NoticeRulesActivated   = "rules_activated"
+	NoticeRulesChanged     = contract.NoticeRulesChanged
+	NoticeRulesActivated   = contract.NoticeRulesActivated
 	NoticeSkillChanged     = "skill_changed"
 	NoticeMCPChanged       = "mcp_changed"
 	NoticeToolDisabled     = "tool_disabled"

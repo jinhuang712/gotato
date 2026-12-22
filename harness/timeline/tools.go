@@ -39,6 +39,7 @@ func (s *State) toolCalled(c models.ToolCall, at time.Time) {
 		State:   ToolPending,
 	}}
 	s.tools[c.ID] = s.add(item, "tool:"+string(c.ID))
+	s.byModel(item)
 	s.unended[c.ID] = true
 }
 
@@ -216,6 +217,8 @@ func summary(toolID string, args []byte) string {
 		Prompt  string   `json:"prompt"`
 		To      string   `json:"to"`
 		Message string   `json:"message"`
+		Body    string   `json:"body"`
+		ID      string   `json:"id"`
 	}
 	if json.Unmarshal(args, &a) != nil {
 		return ""
@@ -242,6 +245,8 @@ func summary(toolID string, args []byte) string {
 			return firstLine(a.To + ": " + a.Message)
 		}
 		return firstLine(a.Message)
+	case contract.ToolRemember:
+		return firstLine(cmp.Or(strings.TrimSpace(a.Body), a.ID))
 	}
 	return ""
 }

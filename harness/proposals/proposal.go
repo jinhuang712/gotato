@@ -283,7 +283,7 @@ func fillUpdateProposal(ruleStore *rules.Store, base contract.RuleProposal, args
 	base.Priority = string(priority)
 	base.Enabled = &enabled
 	base.Paths = paths
-	base.Body = body
+	base.Body, base.Was = body, cur.Body
 	base.ExpectedRevision = &rev
 	return base, nil
 }

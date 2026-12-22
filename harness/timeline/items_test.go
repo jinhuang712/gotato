@@ -254,6 +254,8 @@ func TestToolSummaries(t *testing.T) {
 		{contract.ToolMCPSearch, contract.MCPSearchArgs{Server: "ops"}, "ops"},
 		{contract.ToolMCPSearch, contract.MCPSearchArgs{Query: "incident"}, "incident"},
 		{contract.ToolCallTool, contract.CallToolArgs{Tool: "ops.status"}, "ops.status"},
+		{contract.ToolRemember, contract.RememberArgs{ID: "owner", Body: "Write the owner first.\nAlways."}, "Write the owner first."},
+		{contract.ToolRemember, contract.RememberArgs{ID: "owner", Action: contract.ProposalActionDisable}, "owner"},
 		{"other", map[string]string{"path": "x"}, ""},
 	}
 	for _, c := range cases {

@@ -122,6 +122,8 @@ Three more facts hold for every notice.
 - **Sources.** A notice says who wrote it: `gotato` for the runtime's own, `service` for a service's, an extension's and, today, the harness's.
 - **Cause.** A notice can name the Event that caused it. Today the runtime fills that for `continue` and `reply_cut_off`, and a service cannot.
 
+The notices `workspace_context`, `rules_changed` and `rules_activated` say what the model is given, and a Client reads them as facts and not as text: `harness/timeline` folds them into the rules of each reply and into the place a message moved the conversation to.
+
 The notice of a cut reply goes into the Transcript right after the reply, and the model is sent the reply only with it, so a model never reads half a reply with nothing that says why it is half. The table gives its text by what cut the reply.
 
 | What cut the reply | Text |
@@ -181,4 +183,4 @@ A test of the package `harness/postoffice` holds this page to the code, so a cha
 
 It does not read the column of what reaches the model, the texts of `time_away` and `segment_closed`, which are built from what happened, or the four texts of `reply_cut_off` and the seven other fixed texts of a Tool Result, which the code keeps to itself; those are kept true by hand.
 
-<!-- pmo-doc: 0.2.2 -->
+<!-- pmo-doc: 0.2.3 -->

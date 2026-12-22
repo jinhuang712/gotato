@@ -136,19 +136,22 @@ type RememberArgs struct {
 
 // RuleProposal is one queued rule change awaiting human approval.
 type RuleProposal struct {
-	ID               string    `json:"id"`
-	SessionID        string    `json:"session_id,omitempty"`
-	Workspace        string    `json:"workspace,omitempty"`
-	Scope            string    `json:"scope"`
-	Slug             string    `json:"slug"`
-	Action           string    `json:"action"`
-	Status           string    `json:"status"`
-	Description      string    `json:"description,omitempty"`
-	Required         bool      `json:"required"`
-	Priority         string    `json:"priority"`
-	Enabled          *bool     `json:"enabled,omitempty"`
-	Paths            []string  `json:"paths,omitempty"`
-	Body             string    `json:"body,omitempty"`
+	ID          string   `json:"id"`
+	SessionID   string   `json:"session_id,omitempty"`
+	Workspace   string   `json:"workspace,omitempty"`
+	Scope       string   `json:"scope"`
+	Slug        string   `json:"slug"`
+	Action      string   `json:"action"`
+	Status      string   `json:"status"`
+	Description string   `json:"description,omitempty"`
+	Required    bool     `json:"required"`
+	Priority    string   `json:"priority"`
+	Enabled     *bool    `json:"enabled,omitempty"`
+	Paths       []string `json:"paths,omitempty"`
+	Body        string   `json:"body,omitempty"`
+	// Was is the Body of the rule that an update puts Body in the place of, as
+	// it read at ExpectedRevision.
+	Was              string    `json:"was,omitempty"`
 	Reason           string    `json:"reason,omitempty"`
 	ExpectedRevision *string   `json:"expected_revision,omitempty"`
 	CreatedAt        time.Time `json:"created_at"`

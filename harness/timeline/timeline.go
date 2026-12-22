@@ -78,6 +78,12 @@ type Item struct {
 	Model string
 	// Tool is the call of a tool Item.
 	Tool *ToolCall
+	// Rules are the rules the model was given when it made a thinking, reply
+	// or tool Item, with those it was given no more. No Item changes its own.
+	Rules []Rule
+	// Moved is where the Session works from a user Item on, when that is
+	// another place than before.
+	Moved *Place
 	// NoticeKind is the kind of a notice Item.
 	NoticeKind string
 	// Compaction is what a compaction Item replaced.

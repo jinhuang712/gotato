@@ -82,6 +82,9 @@ func TestStoreEnqueueDedupApproveAndConflictDetection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Enqueue update: %v", err)
 	}
+	if upd.Was != editedBody || upd.Body != "Proposal update body." {
+		t.Fatalf("an update says %q was %q, want the text of the file, %q", upd.Body, upd.Was, editedBody)
+	}
 	if _, err := ruleStore.Save(rules.SaveRequest{
 		Layer:   rules.LayerGlobal,
 		RootDir: globalDir,

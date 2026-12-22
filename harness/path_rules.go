@@ -191,11 +191,11 @@ func applyPathRuleNotice(active map[string]bool, m models.Message) {
 	}
 	switch m.Notice.Kind {
 	case postoffice.NoticeRulesActivated:
-		for _, k := range postoffice.ActivatedRuleKeys(models.TextOf(m)) {
+		for _, k := range contract.ActivatedRuleKeys(models.TextOf(m)) {
 			active[k] = true
 		}
 	case postoffice.NoticeRulesChanged:
-		for _, k := range postoffice.RemovedRuleKeys(models.TextOf(m)) {
+		for _, k := range contract.RemovedRuleKeys(models.TextOf(m)) {
 			delete(active, k)
 		}
 	}

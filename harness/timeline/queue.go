@@ -60,6 +60,7 @@ func (s *State) messageCommitted(e core.MessageCommitted) bool {
 		s.past.starts(item, s.items)
 	}
 	s.add(item, "user:"+keyOf(string(e.Message.ID), e.Number))
+	s.askedAnew(item)
 	return true
 }
 

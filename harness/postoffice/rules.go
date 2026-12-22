@@ -2,18 +2,13 @@ package postoffice
 
 import (
 	"fmt"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/rules"
-)
-
-const (
-	activatedTagPrefix = `<activated_rules keys="`
-	removedTagPrefix   = `<removed_rules keys="`
 )
 
 // FileRuleChange describes one AGENTS.md / CLAUDE.md rule file change.
@@ -38,7 +33,7 @@ func AtomicRuleChanged(sessionID string, ch AtomicRuleChange) Letter {
 	if ch.Change == Removed {
 		text += " That rule no longer applies."
 		if ch.Key != "" {
-			text += "\n" + removedKeysLine([]string{ch.Key})
+			text += "\n" + contract.RemovedRules([]string{ch.Key})
 		}
 	} else {
 		text += "\n" + rules.RenderOne(ch.Rule)
@@ -55,7 +50,7 @@ func RulesBatchChanged(sessionID string, files []FileRuleChange, atomic []Atomic
 	b.WriteString("Multiple rules were updated during this conversation. The replies above were given the earlier rules, which said something else.")
 	if removed := removedAtomicKeys(sortedAtomic); len(removed) > 0 {
 		b.WriteByte('\n')
-		b.WriteString(removedKeysLine(removed))
+		b.WriteString(contract.RemovedRules(removed))
 	}
 	for _, f := range sortedFileChanges(files) {
 		appendFileRuleChange(&b, f)
@@ -103,7 +98,7 @@ func RulesActivated(sessionID string, paths []string, matched []rules.Rule) Lett
 	}
 	var b strings.Builder
 	// [SECURITY] emit the trusted machine-readable key header on line 1 before any filesystem paths or rule bodies.
-	fmt.Fprintf(&b, "%s%s\">\n", activatedTagPrefix, encodeKeys(keys))
+	b.WriteString(contract.ActivatedRules(keys) + "\n")
 	fmt.Fprintf(&b, "Path-scoped rules activated for %s:", strings.Join(safePaths, ", "))
 	for _, r := range ordered {
 		b.WriteByte('\n')
@@ -111,20 +106,6 @@ func RulesActivated(sessionID string, paths []string, matched []rules.Rule) Lett
 	}
 	b.WriteString("\n</activated_rules>")
 	return Letter{SessionID: sessionID, Kind: NoticeRulesActivated, Text: b.String()}
-}
-
-// ActivatedRuleKeys returns the canonical rule keys recorded in the trusted
-// first header line of a rules_activated notice.
-func ActivatedRuleKeys(text string) []string {
-	line, _, _ := strings.Cut(text, "\n")
-	return decodeTagLineKeys(line, activatedTagPrefix, `">`)
-}
-
-// RemovedRuleKeys returns the canonical rule keys recorded in the trusted
-// header line of a rules_changed notice. It inspects only the header line
-// before rule bodies so rule content cannot spoof removals.
-func RemovedRuleKeys(text string) []string {
-	return decodeSecondLineKeys(text, removedTagPrefix, `" />`)
 }
 
 func removedAtomicKeys(sorted []AtomicRuleChange) []string {
@@ -135,46 +116,6 @@ func removedAtomicKeys(sorted []AtomicRuleChange) []string {
 		}
 	}
 	return keys
-}
-
-func removedKeysLine(keys []string) string {
-	return fmt.Sprintf(`%s%s" />`, removedTagPrefix, encodeKeys(keys))
-}
-
-func encodeKeys(keys []string) string {
-	parts := make([]string, len(keys))
-	for i, k := range keys {
-		parts[i] = url.QueryEscape(k)
-	}
-	return strings.Join(parts, ",")
-}
-
-func decodeSecondLineKeys(text, prefix, suffix string) []string {
-	// [SECURITY] inspect only line 2 (the harness header before any rule body) so rule text cannot forge removal keys.
-	_, rest, ok := strings.Cut(text, "\n")
-	if !ok {
-		return nil
-	}
-	line, _, _ := strings.Cut(rest, "\n")
-	return decodeTagLineKeys(line, prefix, suffix)
-}
-
-func decodeTagLineKeys(line, prefix, suffix string) []string {
-	if !strings.HasPrefix(line, prefix) || !strings.HasSuffix(line, suffix) {
-		return nil
-	}
-	raw := line[len(prefix) : len(line)-len(suffix)]
-	if raw == "" {
-		return nil
-	}
-	parts := strings.Split(raw, ",")
-	out := make([]string, 0, len(parts))
-	for _, p := range parts {
-		if key, err := url.QueryUnescape(p); err == nil && key != "" {
-			out = append(out, key)
-		}
-	}
-	return out
 }
 
 func sanitizeInlineDisplay(s string) string {

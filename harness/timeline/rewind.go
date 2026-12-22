@@ -17,6 +17,9 @@ type branches struct {
 	made  map[*Item]uint64
 	// reports are the Agent's reports as they were after each, in order.
 	reports []report
+	// given is what the model was given beside the conversation after each
+	// notice of it, in order.
+	given []given
 	// rewinds are the times the Session went back, in order.
 	rewinds []rewind
 	// parent is the message that started the Run before the one a message
@@ -86,6 +89,7 @@ func lastStart(items []*Item) int {
 func (s *State) sessionRewound(e core.SessionRewound) bool {
 	s.past.rewinds = append(s.past.rewinds, rewind{kept: e.Kept, number: e.Number})
 	s.items, s.semantic = s.stoodAt(now)
+	s.wentBack()
 	return true
 }
 

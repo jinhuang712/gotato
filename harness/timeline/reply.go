@@ -300,6 +300,7 @@ func (s *State) thinkingItem(r *reply, at time.Time) *Item {
 		}
 		item := &Item{Kind: ItemThinking, At: r.at(at)}
 		r.thinking = s.insertBefore(item, "thinking:"+string(r.id), first)
+		s.byModel(item)
 	}
 	return r.thinking
 }
@@ -311,6 +312,7 @@ func (s *State) addPiece(r *reply, given models.TextPhase, at time.Time) {
 		r.pieces[n-1].item.Streaming = false
 	}
 	item := s.add(&Item{Kind: ItemReply, At: r.at(at), Phase: r.phaseOf(given), Labeled: given != ""}, "reply:"+string(r.id))
+	s.byModel(item)
 	r.pieces = append(r.pieces, piece{item: item, given: given})
 }
 
