@@ -37,8 +37,10 @@ func (a *App) header(bar ui.Reader[ui.TitleBar]) {
 // in, and under it the folder the conversation works in.
 func (a *App) headerTitle() {
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Align(s.Start)).Children(func() {
-		ui.Show(func() bool { return a.renaming(a.selected.Get(), true) && !a.settingsShown.Get() }, func() {
-			a.renameField().Style(s.FontWeight(s.Weight(weightMedium)), s.LineHeight(titleLine), s.Width(s.Fill))
+		ui.Show(func() bool {
+			return a.rename.on(renameTarget{id: a.selected.Get(), inHeader: true}) && !a.settingsShown.Get()
+		}, func() {
+			a.rename.field().Style(s.FontWeight(s.Weight(weightMedium)), s.LineHeight(titleLine), s.Width(s.Fill))
 		}, func() {
 			ui.Text(a.title).Style(s.FontSize(sizeUI), s.FontWeight(s.Weight(weightMedium)), s.LineHeight(titleLine), s.SingleLine(true), s.MaxWidth(s.Fill))
 		})

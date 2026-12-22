@@ -58,7 +58,7 @@ func TestSnapshotCards(t *testing.T) {
 			snapSide(t, "conv-"+size.value+"-"+g.value, cardApp(t, Prefs{SideSize: size.value, SideGroup: g.value}), nothing)
 		}
 		renamed := cardApp(t, Prefs{SideSize: size.value})
-		snapSide(t, "conv-"+size.value+"-rename", renamed, func(*ui.Tester) { renamed.startRename("a2", false) })
+		snapSide(t, "conv-"+size.value+"-rename", renamed, func(*ui.Tester) { renamed.rename.start(renameTarget{id: "a2"}) })
 	}
 	pins := map[string]time.Time{"a1": fixedNow, "a2": fixedNow, "a5": fixedNow, "a9": fixedNow}
 	for _, size := range sideSizes {

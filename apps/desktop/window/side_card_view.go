@@ -60,7 +60,7 @@ func (a *App) sideCardOf(it sideItem, tick *ui.Signal[int]) sideCard {
 	id := it.row.ID
 	return sideCard{id: id, tick: tick, facts: ui.NewMemo(func() cardFacts {
 		c := a.cardSourceOf(it, tick)
-		return c.facts(c.sizeIn(a.folds().of(it)))
+		return c.facts(c.sizeIn(a.fit.folds().of(it)))
 	})}
 }
 
@@ -151,7 +151,7 @@ func (a *App) sideField(c sideCard) {
 		ui.Row().Style(style.Height(renameTall), style.NoShrink(true), style.Padding(0, rowPad), style.Gap(headGap), style.Margin(0, 0, -renameOver-underGap, 0)).Children(func() {
 			a.sideMark(c)
 			field := ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Padding(0, renameSide), style.Margin(0, -renameSide))
-			a.floating(field, renameRound).Children(func() { a.renameField().Style(style.Grow(1)) })
+			a.floating(field, renameRound).Children(func() { a.rename.field().Style(style.Grow(1)) })
 		})
 		ui.Column().Style(style.Padding(0, rowPad)).Children(func() { a.sideUnder(c) })
 	})
@@ -217,7 +217,7 @@ func (a *App) sideUnder(c sideCard) {
 // sideLine builds the line at a place under a card's title, with what stands at
 // its end. ink is the color of the card's state.
 func (a *App) sideLine(at int, line cardLine, ink style.Color) {
-	over, look := a.lineOver(line.kind), a.lineLook(line.kind, ink)
+	over, look := lineOver(line.kind), a.fit.lineLook(line.kind, ink)
 	ui.Row().Key(at).Style(style.Margin(over, 0, 0, rowIndent), style.Gap(gapTight), style.NoShrink(true)).Children(func() {
 		ui.Text(line.text).Style(look, style.LineHeight(lineTall), style.Grow(1), style.MinWidth(0))
 		if line.end != "" {

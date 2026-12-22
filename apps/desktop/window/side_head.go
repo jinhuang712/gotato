@@ -45,7 +45,7 @@ func (a *App) sideHead(it sideItem) {
 // the folder while the pointer or the keyboard is on the header.
 func (a *App) folderHead(it sideItem, top float32) {
 	bar := ui.Row().Key(it.key).Group().Style(style.Height(headHeight), style.Margin(top, 0, 0, 0), style.NoShrink(true))
-	a.dragHead(bar, it)
+	a.order.dragHead(bar, it)
 	bar.Children(func() {
 		head := ui.ButtonBase().Key("fold").Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Padding(0, rowPad),
 			style.Radius(radiusControl), style.TextColor(a.look.muted), ground)
@@ -112,7 +112,7 @@ func (a *App) headMenu(head ui.Element, dir string) {
 		if a.cfg.Reveal != nil {
 			m.Reveal(func() { a.cfg.Reveal(dir) }).Disabled(dir == "")
 		}
-		a.resetItem(m)
+		a.order.resetItem(m)
 	})
 }
 

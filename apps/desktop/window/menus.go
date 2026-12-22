@@ -34,7 +34,7 @@ const (
 func (a *App) headerMenu(cv *conversation) {
 	more := a.buttonMenu(a.moreOpen, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(m *letterMenu) {
 		running := a.menuRunning(cv.id)
-		m.Item("Rename", ui.KeyR).Icon(iconEdit).OnClick(func() { a.startRename(cv.id, true) })
+		m.Item("Rename", ui.KeyR).Icon(iconEdit).OnClick(func() { a.rename.start(renameTarget{id: cv.id, inHeader: true}) })
 		m.Item("Fork", ui.KeyF).Icon(iconFork).DisabledWhen(running).OnClick(func() { a.forkWhole(cv.id) })
 		m.Separator()
 		a.shareItems(m, cv)

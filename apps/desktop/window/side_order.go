@@ -16,6 +16,7 @@ const liftedMost = 320
 // ordering is the drag of a group by its header to another place among the
 // groups of its kind.
 type ordering struct {
+	a *App
 	// up is the group on the pointer, or on its way down as landing says, or
 	// nil.
 	up      *ui.Signal[*heldGroup]
@@ -45,24 +46,25 @@ type ordering struct {
 	glide func(ui.Animation)
 }
 
-func newOrdering() ordering {
-	return ordering{up: ui.NewSignalFunc[*heldGroup](nil, nil), landing: ui.NewSignal(false), tried: ui.NewSignalFunc[[]string](nil, nil),
+// newOrdering returns a drag of no group.
+func newOrdering(a *App) ordering {
+	return ordering{a: a, up: ui.NewSignalFunc[*heldGroup](nil, nil), landing: ui.NewSignal(false), tried: ui.NewSignalFunc[[]string](nil, nil),
 		at: ui.NewSignal(float32(0)), heads: map[string]ui.Element{}, shown: func() []sideItem { return nil }}
 }
 
-// sideOrder is the order the person gave the folders, or the one a drag
-// shows. A binding that calls it follows both.
-func (a *App) sideOrder() []string {
-	if tried := a.order.tried.Get(); tried != nil {
+// dirs is the order the person gave the folders, or the one a drag shows. A
+// binding that calls it follows both.
+func (o *ordering) dirs() []string {
+	if tried := o.tried.Get(); tried != nil {
 		return tried
 	}
-	return a.prefs.Get().SideOrder
+	return o.a.prefs.Get().SideOrder
 }
 
 // lifted reports whether a line of the list belongs to the group on the
 // pointer. A binding that calls it follows the drag.
-func (a *App) lifted(it sideItem) bool {
-	up := a.order.up.Get()
+func (o *ordering) lifted(it sideItem) bool {
+	up := o.up.Get()
 	return up != nil && it.dragged() && it.path == string(*up)
 }
 
@@ -74,61 +76,61 @@ func (it sideItem) dragged() bool {
 // dragHead lets a group be dragged by its header to another place. The group
 // goes with the pointer while the list keeps room for it where it would go.
 // Let go beside the list, it goes there too, and Escape takes it back.
-func (a *App) dragHead(head ui.Element, it sideItem) {
+func (o *ordering) dragHead(head ui.Element, it sideItem) {
 	if it.aloft {
 		return
 	}
 	// The toolkit draws a copy of what is dragged under the pointer: it is
 	// clear, since the window draws the whole group itself.
-	head.Style(style.When(func() bool { return a.lifted(it) }, style.Opacity(0)))
+	head.Style(style.When(func() bool { return o.lifted(it) }, style.Opacity(0)))
 	head.DragFrom(func() any { return heldGroup(it.path) }).
-		OnDragMissed(func(ui.Point) { a.keepOrder() }).
+		OnDragMissed(func(ui.Point) { o.keep() }).
 		OnDragging(func(on bool) {
 			if on {
-				a.liftGroup(it.path, head.LayoutBounds())
+				o.liftGroup(it.path, head.LayoutBounds())
 			} else {
-				a.landGroup()
+				o.landGroup()
 			}
 		})
 }
 
 // takeGroups lets a line of the list, whose element is el, take the group
 // dragged over it.
-func (a *App) takeGroups(el ui.Element, it sideItem) {
+func (o *ordering) takeGroups(el ui.Element, it sideItem) {
 	if it.kind == itemFolder || it.kind == itemWorkspace {
-		a.order.heads[it.path] = el
+		o.heads[it.path] = el
 		ui.OnCleanup(func() {
-			if a.order.heads[it.path] == el {
-				delete(a.order.heads, it.path)
+			if o.heads[it.path] == el {
+				delete(o.heads, it.path)
 			}
 		})
 	}
-	el.Style(style.When(func() bool { return a.lifted(it) }, style.Opacity(0)))
+	el.Style(style.When(func() bool { return o.lifted(it) }, style.Opacity(0)))
 	el.OnDragMove(func(g heldGroup, at ui.Point) {
-		a.carryGroup(at)
-		a.passOver(string(g), it.key, at.Y-el.LayoutBounds().Y)
-	}).OnDrop(func(heldGroup, ui.Point) { a.keepOrder() })
+		o.carryGroup(at)
+		o.passOver(string(g), it.key, at.Y-el.LayoutBounds().Y)
+	}).OnDrop(func(heldGroup, ui.Point) { o.keep() })
 }
 
 // takeUnder lets the list take the group dragged under its last line, where
 // it goes last.
-func (a *App) takeUnder(list ui.Element) {
+func (o *ordering) takeUnder(list ui.Element) {
 	list.OnDragMove(func(g heldGroup, at ui.Point) {
-		a.carryGroup(at)
-		a.passOver(string(g), "", 0)
-	}).OnDrop(func(heldGroup, ui.Point) { a.keepOrder() })
+		o.carryGroup(at)
+		o.passOver(string(g), "", 0)
+	}).OnDrop(func(heldGroup, ui.Point) { o.keep() })
 }
 
 // takeBeside lets the window take the group dragged beside the list, which
 // stays where the list last showed it.
-func (a *App) takeBeside(window ui.Element) {
-	window.OnDragMove(func(_ heldGroup, at ui.Point) { a.carryGroup(at) }).
-		OnDrop(func(heldGroup, ui.Point) { a.keepOrder() })
+func (o *ordering) takeBeside(window ui.Element) {
+	window.OnDragMove(func(_ heldGroup, at ui.Point) { o.carryGroup(at) }).
+		OnDrop(func(heldGroup, ui.Point) { o.keep() })
 }
 
 // liftGroup picks up the group of a folder by its header, which stands at box.
-func (a *App) liftGroup(dir string, box ui.Rect) {
-	o, up := &a.order, heldGroup(dir)
+func (o *ordering) liftGroup(dir string, box ui.Rect) {
+	up := heldGroup(dir)
 	o.box, o.gripped, o.last = box, false, nil
 	o.glide(foldMotion)
 	o.at.Set(box.Y)
@@ -138,8 +140,7 @@ func (a *App) liftGroup(dir string, box ui.Rect) {
 }
 
 // carryGroup moves the group with the pointer.
-func (a *App) carryGroup(at ui.Point) {
-	o := &a.order
+func (o *ordering) carryGroup(at ui.Point) {
 	if !o.gripped {
 		o.gripped, o.grip = true, at.Y-o.box.Y
 	}
@@ -148,8 +149,7 @@ func (a *App) carryGroup(at ui.Point) {
 
 // landGroup sends the group on the pointer to its place in the list: the one
 // before the drag, unless a drop keeps the new one.
-func (a *App) landGroup() {
-	o := &a.order
+func (o *ordering) landGroup() {
 	o.last, o.left = o.tried.Peek(), o.at.Peek()
 	o.tried.Set(nil)
 	o.way.Jump(0)
@@ -159,8 +159,7 @@ func (a *App) landGroup() {
 
 // aloftAt is how far down the window the header of the group on the pointer
 // stands.
-func (a *App) aloftAt() float32 {
-	o := &a.order
+func (o *ordering) aloftAt() float32 {
 	if !o.landing.Get() {
 		return o.at.Get()
 	}
@@ -174,8 +173,7 @@ func (a *App) aloftAt() float32 {
 }
 
 // aloft builds the group on the pointer, over the window.
-func (a *App) aloft() {
-	o := &a.order
+func (o *ordering) aloft() {
 	o.way = ui.NewAnimated(1, cardMotion)
 	ui.Watch(func() bool { return o.landing.Get() && o.way.Settled() }, func(down, _ bool) {
 		if down {
@@ -189,28 +187,28 @@ func (a *App) aloft() {
 	ui.Show(func() bool { return o.up.Get() != nil }, func() {
 		ui.Overlay(func() {
 			ui.Column().IgnoreInput(true).Style(style.Position(style.Absolute), style.Left(o.box.X), style.Width(o.box.W), style.MaxHeight(liftedMost), style.Overflow(style.Clip),
-				style.Gap(sideRowGap), style.Radius(radiusControl), style.Background(a.look.raised),
+				style.Gap(sideRowGap), style.Radius(radiusControl), style.Background(o.a.look.raised),
 				style.When(func() bool { return !o.landing.Get() }, floatShadow), style.Enter(style.Shadow(style.BoxShadow{})),
 				ui.Animate(&ui.Transition{Animation: foldMotion, Shadow: true}),
-				style.Dynamic(func() style.Attr { return style.Top(a.aloftAt() - headTopFirst) })).
-				Children(a.aloftLines)
+				style.Dynamic(func() style.Attr { return style.Top(o.aloftAt() - headTopFirst) })).
+				Children(o.aloftLines)
 		})
 	})
 }
 
 // aloftLines builds the lines of the group on the pointer, as many as show.
-func (a *App) aloftLines() {
+func (o *ordering) aloftLines() {
 	tall := float32(0)
-	for _, it := range a.order.shown() {
+	for _, it := range o.shown() {
 		if tall > liftedMost {
 			return
 		}
-		if !ui.Untrack(func() bool { return a.lifted(it) }) {
+		if !ui.Untrack(func() bool { return o.lifted(it) }) {
 			continue
 		}
-		tall += a.order.tall(it)
+		tall += o.tall(it)
 		it.aloft, it.first = true, it.kind != itemRow
-		a.sideRow(it, a.order.tick)
+		o.a.sideRow(it, o.tick)
 	}
 }
 
@@ -247,8 +245,8 @@ func (o *ordering) spans(key string) (groups []groupSpan, line float32) {
 // passOver shows the group of dir where it would go with the pointer y points
 // below the top of the line key: after each group of its kind whose middle is
 // above the pointer. Workspaces stay over the folders.
-func (a *App) passOver(dir, key string, y float32) {
-	groups, line := a.order.spans(key)
+func (o *ordering) passOver(dir, key string, y float32) {
+	groups, line := o.spans(key)
 	from := slices.IndexFunc(groups, func(g groupSpan) bool { return g.dir == dir })
 	if from < 0 {
 		return
@@ -268,18 +266,18 @@ func (a *App) passOver(dir, key string, y float32) {
 	if to == from {
 		return
 	}
-	a.order.tried.Set(slices.Insert(order, to, dir))
+	o.tried.Set(slices.Insert(order, to, dir))
 }
 
-// keepOrder keeps the order a group was let go in. The folders the list does
-// not show keep their places.
-func (a *App) keepOrder() {
-	if a.order.last == nil {
+// keep keeps the order a group was let go in. The folders the list does not
+// show keep their places.
+func (o *ordering) keep() {
+	if o.last == nil {
 		return
 	}
-	p := a.prefs.Peek()
-	p.SideOrder = reordered(p.SideOrder, a.order.last)
-	a.setPrefs(p)
+	p := o.a.prefs.Peek()
+	p.SideOrder = reordered(p.SideOrder, o.last)
+	o.a.setPrefs(p)
 }
 
 // reordered is the order before with the folders of shown in the order of
@@ -298,13 +296,13 @@ func reordered(before, shown []string) []string {
 
 // resetItem adds the entry that gives the order of the groups back to the
 // view, while the person has one of their own.
-func (a *App) resetItem(m *letterMenu) {
-	if len(a.prefs.Peek().SideOrder) == 0 {
+func (o *ordering) resetItem(m *letterMenu) {
+	if len(o.a.prefs.Peek().SideOrder) == 0 {
 		return
 	}
 	m.Item("Reset order", ui.KeyE).OnClick(func() {
-		p := a.prefs.Peek()
+		p := o.a.prefs.Peek()
 		p.SideOrder = nil
-		a.setPrefs(p)
+		o.a.setPrefs(p)
 	})
 }

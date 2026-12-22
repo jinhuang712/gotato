@@ -327,7 +327,7 @@ func TestSideRowsWorkInEveryGrouping(t *testing.T) {
 		r.view(g.label)
 		r.closePanel()
 		r.choose("Apple", "Rename")
-		if !r.app.renaming("s3", false) {
+		if !r.app.rename.on(renameTarget{id: "s3"}) {
 			t.Fatalf("%s: no field shows: %q", g.label, r.tt.Texts())
 		}
 		r.tt.Key(ui.Cmd, ui.KeyA)

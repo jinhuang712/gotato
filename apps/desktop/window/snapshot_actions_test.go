@@ -19,7 +19,7 @@ func TestSnapshotHeaderMenu(t *testing.T) {
 
 func TestSnapshotRenaming(t *testing.T) {
 	a, _ := sampleConversation(t, nil)
-	a.startRename("s3", false)
+	a.rename.start(renameTarget{id: "s3"})
 	snap(t, "renaming", snapWidth, snapHeight, a.View)
 }
 

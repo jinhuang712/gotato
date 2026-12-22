@@ -75,7 +75,7 @@ func (a *App) inConversation() bool {
 func (a *App) sessionMenu() *mygo.MenuItem {
 	idle := ui.NewMemo(func() bool { return a.inConversation() && !a.sessionRunning(a.convID()) })
 	return &mygo.MenuItem{Label: "Session", Submenu: []*mygo.MenuItem{
-		a.barItem("Rename Title", "", a.inConversation, func() { a.startRename(a.convID(), true) }),
+		a.barItem("Rename Title", "", a.inConversation, func() { a.rename.start(renameTarget{id: a.convID(), inHeader: true}) }),
 		a.barItem("Fork Session", "", idle.Get, func() { a.forkWhole(a.convID()) }),
 		mygo.Separator(),
 		a.barItem("Stop Run", "stop", func() bool { return a.inBody() && a.running() }, a.abort),

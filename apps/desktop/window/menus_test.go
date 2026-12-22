@@ -104,7 +104,7 @@ func TestTheHeaderMenu(t *testing.T) {
 	open("Compact now")
 	r.until("the compaction reaches the Daemon", func() bool { return r.daemon.count(func() int { return r.daemon.compacts }) == 1 })
 	open("Rename")
-	if !r.app.renaming("s1", true) {
+	if !r.app.rename.on(renameTarget{id: "s1", inHeader: true}) {
 		t.Errorf("the header shows no field")
 	}
 	r.tt.Key(0, ui.KeyEscape)

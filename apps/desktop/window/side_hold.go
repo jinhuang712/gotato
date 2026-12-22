@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // heldOrder is the order the list keeps while the pointer moves over it: the
@@ -31,28 +33,29 @@ func newOrderHold() orderHold {
 	return orderHold{held: ui.NewSignal[*heldOrder](nil), cancel: func() {}}
 }
 
-// holdOrder is called as the pointer moves over the list: it keeps the order
-// on screen, and lets it go once the pointer has rested for holdRest.
-func (a *App) holdOrder(c *ui.Context, shown []sideItem) {
-	if a.hold.held.Peek() == nil {
-		h := &heldOrder{clock: map[string]time.Time{}}
+// keep is called as the pointer moves over the list: it keeps the order on
+// screen, of the lines shown and the Sessions they come from, and lets it go
+// once the pointer has rested for holdRest.
+func (h *orderHold) keep(c *ui.Context, shown []sideItem, sessions []contract.SessionInfo) {
+	if h.held.Peek() == nil {
+		order := &heldOrder{clock: map[string]time.Time{}}
 		for _, it := range shown {
 			if it.kind == itemRow && it.pinned {
-				h.pinned = append(h.pinned, it.row.ID)
+				order.pinned = append(order.pinned, it.row.ID)
 			}
 		}
-		for _, s := range a.sessions.Peek() {
-			h.clock[s.ID] = s.UpdatedAt
+		for _, s := range sessions {
+			order.clock[s.ID] = s.UpdatedAt
 		}
-		a.hold.held.Set(h)
+		h.held.Set(order)
 	}
-	a.hold.cancel()
-	a.hold.cancel = c.After(holdRest, a.releaseOrder)
+	h.cancel()
+	h.cancel = c.After(holdRest, h.release)
 }
 
-// releaseOrder lets the list take the order its conversations now have.
-func (a *App) releaseOrder() {
-	a.hold.cancel()
-	a.hold.cancel = func() {}
-	a.hold.held.Set(nil)
+// release lets the list take the order its conversations now have.
+func (h *orderHold) release() {
+	h.cancel()
+	h.cancel = func() {}
+	h.held.Set(nil)
 }

@@ -23,8 +23,8 @@ func (a *App) View() {
 	a.followTasks()
 	a.followUsage()
 	a.lifts()
-	a.aloft()
-	a.takeBeside(window)
+	a.order.aloft()
+	a.order.takeBeside(window)
 	window.Children(func() {
 		a.sidePane(bar)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Background(a.look.canvas)).Children(func() {

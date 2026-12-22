@@ -24,7 +24,7 @@ func (a *App) spaceHead(it sideItem, top float32) {
 	open := a.spaceShows(it.space)
 	bar := ui.Row().Key(it.key).Group().Style(style.Height(headHeight), style.Margin(top, 0, 0, 0), style.NoShrink(true), style.Radius(radiusControl), style.Align(style.Center),
 		style.When(open, style.Background(a.look.fill2)))
-	a.dragHead(bar, it)
+	a.order.dragHead(bar, it)
 	bar.Children(func() {
 		a.spaceLink(it)
 		a.newHere(it.path)
@@ -88,7 +88,7 @@ func (a *App) spaceMenu(head ui.Element, it sideItem) {
 				a.startSpaceRename(w)
 			}
 		})
-		a.resetItem(m)
+		a.order.resetItem(m)
 		m.Separator()
 		m.Item("Delete", ui.KeyD).Danger(menuTrash).OnClick(func() {
 			a.openWorkspace(it.space)

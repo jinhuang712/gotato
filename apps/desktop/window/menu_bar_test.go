@@ -47,7 +47,7 @@ func TestMenuBarSession(t *testing.T) {
 	}
 	r.sampled()
 	r.pickBar(bar["Rename Title"])
-	if !r.app.renaming("s1", true) {
+	if !r.app.rename.on(renameTarget{id: "s1", inHeader: true}) {
 		t.Fatal("header did not enter rename mode")
 	}
 	r.tt.Key(0, ui.KeyEscape)

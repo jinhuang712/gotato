@@ -28,7 +28,7 @@ func (a *App) sideRow(it sideItem, tick *ui.Signal[int]) {
 func (a *App) conversationRow(it sideItem, tick *ui.Signal[int]) {
 	c := a.sideCardOf(it, tick)
 	a.sideGround(c, func() {
-		ui.Show(func() bool { return a.renaming(c.id, false) }, func() { a.sideField(c) }, func() { a.sideButton(c) })
+		ui.Show(func() bool { return a.rename.on(renameTarget{id: c.id}) }, func() { a.sideField(c) }, func() { a.sideButton(c) })
 	})
 }
 
@@ -38,7 +38,7 @@ func (a *App) rowMenu(row ui.Element, id string) {
 	c := ui.Current()
 	a.contextMenu(row, func(m *letterMenu) {
 		running := a.menuRunning(id)
-		m.Item("Rename", ui.KeyR).Icon(iconEdit).OnClick(func() { a.startRename(id, false) })
+		m.Item("Rename", ui.KeyR).Icon(iconEdit).OnClick(func() { a.rename.start(renameTarget{id: id}) })
 		if a.isPinned(id) {
 			m.Item("Unpin", ui.KeyU).Icon(iconPin).OnClick(func() { a.setPin(id, false) })
 		} else {

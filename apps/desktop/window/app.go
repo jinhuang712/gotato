@@ -271,10 +271,10 @@ func (a *App) initViews() {
 	a.handing = newHanding()
 	a.thumbs = newThumbs()
 	a.lift = newLifting()
-	a.rename = newRenaming()
+	a.rename = newRenaming(a)
 	a.hold = newOrderHold()
-	a.order = newOrdering()
-	a.fit = newFitting()
+	a.order = newOrdering(a)
+	a.fit = newFitting(a)
 	a.find = newFinder()
 }
 
