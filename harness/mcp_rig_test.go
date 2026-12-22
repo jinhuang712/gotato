@@ -161,6 +161,9 @@ func (p *mutableMCPPool) Change(string, contract.ChangeMCPServer) (contract.MCPS
 }
 
 func (p *mutableMCPPool) Remove(string) error { return nil }
+
+func (p *mutableMCPPool) Processes(context.Context) map[string]contract.MCPProcess { return nil }
+
 func (p *mutableMCPPool) Pin() ([]models.ToolSet, func()) {
 	return []models.ToolSet{p.set}, func() {}
 }

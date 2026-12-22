@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -59,5 +60,23 @@ func TestToolsOfferedAppendsOnlyWhatDiffers(t *testing.T) {
 	}
 	if told := ToldOffers(history); !maps.Equal(told, map[string]string{"web_search": search.Line}) {
 		t.Errorf("at the end the model knows %v", told)
+	}
+}
+
+// The size of an offer counts every line that told of it, those of one that
+// went too, and the notices that wait.
+func TestOfferSizes(t *testing.T) {
+	t.Parallel()
+	const one, two = `{"name":"fix.echo"}`, `{"name":"fix.echo","description":"new"}`
+	notice := func(kind, text string) models.Message { return noticeOf(Letter{Kind: kind, Text: text}) }
+	messages := []models.Message{
+		notice(NoticeToolsOffered, externalToolsText+"\n"+one+"\n- big has 90 tools"),
+		notice("other", `{"name":"no.tool"}`),
+		notice(NoticeToolsOffered, changedToolsText+"\n"+two+"\n"+goneToolsText+"big.*"),
+	}
+	pending := []core.PendingNotice{{Kind: NoticeToolsOffered, Text: `{"name":"late.echo"}`}, {Kind: "other", Text: `{"name":"no.tool"}`}}
+	want := map[string]int{"fix.echo": len(one+"\n") + len(two+"\n"), "big.*": len("- big has 90 tools"), "late.echo": len(`{"name":"late.echo"}`)}
+	if got := OfferSizes(messages, pending); !maps.Equal(got, want) {
+		t.Errorf("the sizes are %v, want %v", got, want)
 	}
 }

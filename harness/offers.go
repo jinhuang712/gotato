@@ -65,13 +65,13 @@ func (p offerPreparer) PrepareTurn(ctx context.Context, pending core.PendingTurn
 		return core.TurnPrepared{}, nil
 	}
 	id, rec := string(pending.SessionID), holder.Record()
-	servers, first, err := p.h.listPinnedMCP(ctx, id)
+	servers, asked, err := p.h.listPinnedMCP(ctx, id)
 	if err != nil {
 		return core.TurnPrepared{}, err
 	}
 	// The Loop read the tools of this Turn before the Run listed its servers, and
 	// reads them again when a preparer reports a change.
-	prepared := core.TurnPrepared{Changed: first && len(servers) > 0}
+	prepared := core.TurnPrepared{Changed: asked && len(servers) > 0}
 	told := postoffice.ToldOffers(rec.Tail())
 	letters := offerLetters(id, told, internalOffers(p.h.internalTools()), externalOffers(servers, told))
 	if len(letters) == 0 {

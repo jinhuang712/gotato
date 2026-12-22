@@ -105,6 +105,8 @@ func (h *Harness) mountSessionRoutes(mux *http.ServeMux) {
 	mux.Handle("POST "+contract.RouteSessionWorkspace, h.whereItRuns(http.HandlerFunc(h.setSessionWorkspace)))
 	mux.Handle("POST "+contract.RouteFork, h.whereItRuns(http.HandlerFunc(h.fork)))
 	mux.HandleFunc("GET "+contract.RouteHelpers, h.helpers)
+	mux.Handle("GET "+contract.RouteSessionMCPServers, h.whereItRuns(http.HandlerFunc(h.sessionMCPServers)))
+	mux.Handle("POST "+contract.RouteSessionMCPServers, h.whereItRuns(http.HandlerFunc(h.setSessionMCPServer)))
 	mux.HandleFunc("GET "+contract.RouteTasks, h.tasks)
 	mux.HandleFunc("POST "+contract.RouteStopTask, h.stopTask)
 	mux.HandleFunc("GET "+contract.RouteSchedules, h.listSchedulesRoute)

@@ -66,6 +66,8 @@ const (
 	SessionHumanStopped = "human_stopped"
 	// SessionNoSubagents disables spawn and send tools and removes them from the system instruction.
 	SessionNoSubagents = "no_subagents"
+	// SessionMCPOff names the MCP servers a person turned off for a Session, separated by commas.
+	SessionMCPOff = "mcp_off"
 	// SessionSpawnOutput records the output suppression mode of a spawned Session (e.g. "none").
 	SessionSpawnOutput = "spawn_output"
 )

@@ -48,6 +48,8 @@ type facts struct {
 	notified     bool
 	humanStopped bool
 	noSubagents  bool
+	// mcpOff names the MCP servers that are off for this Session.
+	mcpOff []string
 	// createdAt, epoch, and runs identify the Record generation to avoid
 	// merging cached facts or launching prompts across a deleted and recreated
 	// Session with the same ID.
@@ -110,6 +112,7 @@ func buildFacts(in factsInput) facts {
 		notified:     metadata[contract.SessionNotified] == "true",
 		humanStopped: metadata[contract.SessionHumanStopped] == "true",
 		noSubagents:  metadata[contract.SessionNoSubagents] == "true",
+		mcpOff:       splitServers(metadata[contract.SessionMCPOff]),
 		meta:         callerMetadata(metadata),
 	}
 }
@@ -130,7 +133,7 @@ func isHarnessKey(key string) bool {
 		retiredMCPTools, retiredRememberTool,
 		contract.SessionCollabGroup, contract.SessionSpawnMode, contract.SessionSpawnDepth,
 		contract.SessionSpawnCall, contract.SessionSpawnOutput, contract.SessionNotified,
-		contract.SessionHumanStopped, contract.SessionNoSubagents:
+		contract.SessionHumanStopped, contract.SessionNoSubagents, contract.SessionMCPOff:
 		return true
 	}
 	return false

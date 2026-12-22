@@ -2,6 +2,7 @@ package window
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -61,6 +62,39 @@ func TestMCPCardTracksEnabledToolsAndResizes(t *testing.T) {
 		if !r.shows(test.want) {
 			t.Errorf("%v missing %q in %q", test, test.want, r.tt.Texts())
 		}
+	}
+}
+
+// A server that is off for the open conversation is off on its card, and in no
+// other conversation's.
+func TestMCPCardFollowsTheSwitchOfItsConversation(t *testing.T) {
+	r := newCardRig(t)
+	r.app.mcp.list.Set(mcpSample())
+	r.app.setCard(CardPref{cardMCP, placeSidebar, cardLarge})
+	settle(r.tt)
+	if !r.shows("1/3") || !r.shows("Connected") {
+		t.Fatalf("the card shows %q", r.tt.Texts())
+	}
+	switched := func(id string, off ...string) {
+		sessions := slices.Clone(r.app.sessions.Peek())
+		for i := range sessions {
+			if sessions[i].ID == id {
+				sessions[i].MCPOff = off
+			}
+		}
+		r.app.sessions.Set(sessions)
+		settle(r.tt)
+	}
+	switched(r.app.convID(), "github")
+	if !r.shows("0/3") || r.shows("Connected") {
+		t.Errorf("with github off here the card shows %q", r.tt.Texts())
+	}
+	if r.app.mcp.list.Peek().Servers[0].State != contract.MCPStateConnected {
+		t.Error("the switch of a conversation changed the shared list")
+	}
+	switched(r.app.convID())
+	if !r.shows("1/3") {
+		t.Errorf("with github on again the card shows %q", r.tt.Texts())
 	}
 }
 

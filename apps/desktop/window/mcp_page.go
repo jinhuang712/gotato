@@ -46,9 +46,11 @@ type mcpSession struct {
 	tab     *ui.Signal[int]
 	problem *ui.Signal[string]
 	// reading numbers the reads and the changes, so that the answer of an
-	// older one does not replace a newer.
-	reading uint64
-	width   func() float32
+	// older one does not replace a newer. changing counts the changes that have
+	// no answer yet: no read starts meanwhile, since each answers with the list.
+	reading  uint64
+	changing int
+	width    func() float32
 }
 
 func (a *App) mcpSessionPage(cv *conversation) {
@@ -97,6 +99,9 @@ func (v *mcpSession) follow() {
 }
 
 func (v *mcpSession) read(ctx context.Context) {
+	if v.changing > 0 {
+		return
+	}
 	v.ask(ctx, "Could not load the MCP servers", func() ([]contract.SessionMCPServer, error) {
 		return v.a.cfg.Backend.SessionMCPServers(ctx, v.cv.id)
 	})
@@ -114,7 +119,9 @@ func (v *mcpSession) turn(name string, on bool) {
 	before := v.list.Peek()
 	v.list.Set(servers)
 	ctx := v.a.ctx
+	v.changing++
 	v.ask(ctx, "The server could not be changed", func() ([]contract.SessionMCPServer, error) {
+		defer v.a.cfg.Post(func() { v.changing-- })
 		answer, err := v.a.cfg.Backend.SetSessionMCPServer(ctx, v.cv.id, contract.SetSessionMCPServer{Name: name, Off: !on})
 		if err != nil {
 			return before, err

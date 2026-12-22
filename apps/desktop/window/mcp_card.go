@@ -2,6 +2,7 @@ package window
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 
 	s "github.com/egoist/mygo/style"
@@ -15,7 +16,24 @@ var (
 	mcpOffIcon   = icon(`<path d="M8 2.1v5.4M4.6 4.1a5.3 5.3 0 1 0 6.8 0"/>`)
 )
 
-// The card reports the shared connections, independent of the open Session.
+// mcpHere is the MCP servers as the open conversation has them: one that is off
+// for it alone is off here too.
+func (a *App) mcpHere() contract.MCPServerList {
+	list := a.mcp.list.Get()
+	info, _ := a.session(a.convID())
+	if len(info.MCPOff) == 0 {
+		return list
+	}
+	list.Servers = slices.Clone(list.Servers)
+	for i := range list.Servers {
+		if slices.Contains(info.MCPOff, list.Servers[i].Name) {
+			list.Servers[i].State = contract.MCPStateOff
+		}
+	}
+	return list
+}
+
+// mcpSummary counts the servers and the tools a conversation has.
 type mcpSummary struct {
 	connected, total, tools, failed int
 	failure                         string
@@ -57,7 +75,7 @@ func (a *App) mcpTally(m mcpSummary) tally {
 // mcpLineWidth includes the MCP label, the connection ratio
 // and one tally of enabled tools or failed connections.
 func (a *App) mcpLineWidth() float32 {
-	m := mcpSummaryOf(a.mcp.list.Get())
+	m := mcpSummaryOf(a.mcpHere())
 	t := a.mcpTally(m)
 	return iconSize + kindGap + 2*kindApart + textWidth("MCP", sizeCaption) + textWidth(m.ratio(), sizeCaption) + textWidth(strconv.Itoa(t.n), sizeCaption)
 }
@@ -82,7 +100,7 @@ func (a *App) mcpCardHeight(card CardPref) float32 {
 
 func (a *App) mcpCard(card CardPref) {
 	ui.Dynamic(func() {
-		list := a.mcp.list.Get()
+		list := a.mcpHere()
 		summary := mcpSummaryOf(list)
 		switch card.Size {
 		case cardSmall:

@@ -162,6 +162,8 @@ func forkMetadata(f facts, target forkTarget) map[string]string {
 	metadata[contract.SessionNotified] = ""
 	metadata[contract.SessionHumanStopped] = ""
 	metadata[scopeLeaseKey] = ""
+	// [CONTRACT] a historical fork has the servers that are off now, not those that were off then.
+	metadata[contract.SessionMCPOff] = joinServers(f.mcpOff)
 	return metadata
 }
 

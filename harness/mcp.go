@@ -26,6 +26,8 @@ type MCPServers interface {
 	// Check connects the server of a name and lists its tools now, and
 	// answers how it stands.
 	Check(ctx context.Context, name string) (contract.MCPServerInfo, error)
+	// Processes is what the process of each running server uses, by name.
+	Processes(ctx context.Context) map[string]contract.MCPProcess
 }
 
 // errNoMCP refuses a change when the Harness has no MCP servers.

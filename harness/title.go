@@ -134,13 +134,13 @@ func (h *Harness) storeOneTitleLeft(ctx context.Context, id string, pending pend
 	return err
 }
 
-// writeMetadata writes a title through the Runner, even if the watch was
+// writeMetadata writes metadata through the Runner, even if the watch was
 // canceled, while bounding the store write by persistTimeout.
 func (h *Harness) writeMetadata(id string, update map[string]string) error {
 	ctx, cancel := detachedPersistContext(h.ctx)
 	defer cancel()
 	if err := h.runner.SetMetadata(ctx, id, update); err != nil {
-		return fmt.Errorf("harness: write the title of session %s: %w", id, err)
+		return fmt.Errorf("harness: write the metadata of session %s: %w", id, err)
 	}
 	return nil
 }

@@ -21,16 +21,41 @@ type mcpServer struct {
 // under the same admission. mu of the Harness guards it.
 type mcpRunPin struct {
 	sets []models.ToolSet
-	// servers is what the Run's first Turn listed, and listed says it did: a
-	// Run holds one list, and what changes on a server counts at the next.
-	servers []mcpServer
-	listed  bool
+	// servers is what each server listed at the first Turn that had it on, by
+	// name, with no tools for one that failed. A Run holds one list of a server,
+	// and what changes on it counts at the next.
+	servers map[string]mcpServer
+}
+
+// listed are the servers that are on and have tools, in the order of the sets.
+func (p *mcpRunPin) listed(off []string) []mcpServer {
+	var out []mcpServer
+	for _, set := range p.sets {
+		name := set.Spec().Name
+		if server := p.servers[name]; len(server.tools) > 0 && !slices.Contains(off, name) {
+			out = append(out, server)
+		}
+	}
+	return out
+}
+
+// unlisted are the sets of the servers that are on and were not listed yet. One
+// that is off is not asked, so it is not started for this Session.
+func (p *mcpRunPin) unlisted(off []string) []models.ToolSet {
+	var out []models.ToolSet
+	for _, set := range p.sets {
+		name := set.Spec().Name
+		if _, asked := p.servers[name]; !asked && !slices.Contains(off, name) {
+			out = append(out, set)
+		}
+	}
+	return out
 }
 
 // setMCPPin gives the Run about to start the servers of sets, and returns their
 // release.
 func (h *Harness) setMCPPin(id string, sets []models.ToolSet) func() {
-	pin := &mcpRunPin{sets: sets}
+	pin := &mcpRunPin{sets: sets, servers: map[string]mcpServer{}}
 	h.mu.Lock()
 	h.mcpPins[id] = pin
 	h.mu.Unlock()
@@ -43,43 +68,44 @@ func (h *Harness) setMCPPin(id string, sets []models.ToolSet) func() {
 	}
 }
 
-// listPinnedMCP are the servers of the Session's Run. The first call in a Run
-// lists them, and reports that it did.
-func (h *Harness) listPinnedMCP(ctx context.Context, id string) (servers []mcpServer, first bool, err error) {
+// listPinnedMCP are the servers of the Session's Run that are on for it. It
+// lists those it has not yet, all of them at the first call in a Run, and
+// reports whether there were any.
+func (h *Harness) listPinnedMCP(ctx context.Context, id string) (servers []mcpServer, asked bool, err error) {
 	h.mu.Lock()
-	pin := h.mcpPins[id]
-	if pin == nil || pin.listed {
-		defer h.mu.Unlock()
-		if pin == nil {
-			return nil, false, nil
-		}
-		return pin.servers, false, nil
-	}
+	pin, off := h.mcpPins[id], h.mcpOffLocked(id)
 	h.mu.Unlock()
-	servers = listMCP(ctx, pin.sets)
+	if pin == nil {
+		return nil, false, nil
+	}
+	// Only the Run that holds pin writes it, and this is that Run.
+	sets := pin.unlisted(off)
+	found := listMCP(ctx, sets)
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	pin.servers, pin.listed = servers, true
-	return servers, true, nil
+	for i, set := range sets {
+		pin.servers[set.Spec().Name] = found[i]
+	}
+	return pin.listed(h.mcpOffLocked(id)), len(sets) > 0, nil
 }
 
-// mcpServersOf are the servers of the Session's Run, and none when no Run goes,
+// mcpServersOf are the servers of the Session's Run that are on for it, and none when no Run goes,
 // so looking at a Session starts no server. A Run that has not listed its servers
 // has none yet: its first Turn does, so no admission waits for one to answer.
 func (h *Harness) mcpServersOf(id string) []mcpServer {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if pin := h.mcpPins[id]; pin != nil {
-		return pin.servers
+		return pin.listed(h.mcpOffLocked(id))
 	}
 	return nil
 }
 
-// listMCP asks every server of sets for its tools at once. One that fails is
-// left out, so no broken server fails a Run.
+// listMCP asks every server of sets for its tools at once, and answers in their
+// order. One that fails has none, so no broken server fails a Run.
 func listMCP(ctx context.Context, sets []models.ToolSet) []mcpServer {
 	listed := make([]mcpServer, len(sets))
 	var wg sync.WaitGroup
@@ -94,7 +120,7 @@ func listMCP(ctx context.Context, sets []models.ToolSet) []mcpServer {
 		})
 	}
 	wg.Wait()
-	return slices.DeleteFunc(listed, func(s mcpServer) bool { return len(s.tools) == 0 })
+	return listed
 }
 
 // qualified names tools for the server they are of, in the order of the names.

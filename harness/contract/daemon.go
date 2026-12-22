@@ -174,19 +174,21 @@ type Leases struct {
 
 // SessionInfo is one Session in the list.
 type SessionInfo struct {
-	ID          string    `json:"id"`
-	Title       string    `json:"title"`
-	Workspace   string    `json:"workspace"`
-	Parent      string    `json:"parent,omitempty"`
-	SpawnMode   string    `json:"spawn_mode,omitempty"`
-	CollabGroup string    `json:"collab_group,omitempty"`
-	NoSubagents bool      `json:"no_subagents,omitempty"`
-	Model       string    `json:"model,omitempty"`
-	Effort      string    `json:"effort,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
-	Messages    int       `json:"messages"`
-	Running     bool      `json:"running"`
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Workspace   string `json:"workspace"`
+	Parent      string `json:"parent,omitempty"`
+	SpawnMode   string `json:"spawn_mode,omitempty"`
+	CollabGroup string `json:"collab_group,omitempty"`
+	NoSubagents bool   `json:"no_subagents,omitempty"`
+	// MCPOff names the MCP servers that are off for this Session alone.
+	MCPOff    []string  `json:"mcp_off,omitempty"`
+	Model     string    `json:"model,omitempty"`
+	Effort    string    `json:"effort,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Messages  int       `json:"messages"`
+	Running   bool      `json:"running"`
 	// Helpers counts the background helpers this Session started whose report
 	// has not reached it yet.
 	Helpers int `json:"helpers,omitempty"`

@@ -191,6 +191,9 @@ func (h *Harness) createSpawnedSession(ctx context.Context, req spawnLaunch) (re
 		contract.SessionSpawnMode:   req.plan.mode,
 		contract.SessionSpawnDepth:  strconv.Itoa(req.caller.spawnDepth + 1),
 	}
+	if len(req.caller.mcpOff) > 0 {
+		meta[contract.SessionMCPOff] = joinServers(req.caller.mcpOff)
+	}
 	if req.callID != "" {
 		meta[contract.SessionSpawnCall] = req.callID
 	}

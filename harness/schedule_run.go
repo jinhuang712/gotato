@@ -77,7 +77,7 @@ func (h *Harness) scheduledLaunch(entry scheduleEntry) spawnLaunch {
 	caller := facts{workspace: entry.Workspace, model: entry.Model, effort: entry.Effort, spawnDepth: entry.SpawnDepth}
 	if entry.ParentSession != "" {
 		if parent, err := h.facts(h.ctx, entry.ParentSession); err == nil {
-			caller.cacheKey = parent.cacheKey
+			caller.cacheKey, caller.mcpOff = parent.cacheKey, parent.mcpOff
 			if entry.Context == contract.SpawnContextFork {
 				caller = parent
 				ctxMode = contract.SpawnContextFork

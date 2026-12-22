@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -101,11 +102,40 @@ func openingOf(scope OfferScope, known bool) string {
 func ToldOffers(messages []models.Message) map[string]string {
 	told := map[string]string{}
 	for _, message := range messages {
-		if message.Role == models.RoleNotice && message.Notice != nil && message.Notice.Kind == NoticeToolsOffered {
+		if tellsOfTools(message) {
 			readOffers(told, models.TextOf(message))
 		}
 	}
 	return told
+}
+
+// OfferSizes is how many bytes the lines that tell of each offer take of a
+// Context, by the offer's name, those of offers that went since too: the lines
+// stay where they are. pending are the notices that wait for the next request.
+func OfferSizes(messages []models.Message, pending []core.PendingNotice) map[string]int {
+	sizes := map[string]int{}
+	add := func(text string) {
+		for line := range strings.Lines(text) {
+			if name := offerOf(strings.TrimRight(line, "\n")); name != "" {
+				sizes[name] += len(line)
+			}
+		}
+	}
+	for _, message := range messages {
+		if tellsOfTools(message) {
+			add(models.TextOf(message))
+		}
+	}
+	for _, notice := range pending {
+		if notice.Kind == NoticeToolsOffered {
+			add(notice.Text)
+		}
+	}
+	return sizes
+}
+
+func tellsOfTools(message models.Message) bool {
+	return message.Role == models.RoleNotice && message.Notice != nil && message.Notice.Kind == NoticeToolsOffered
 }
 
 func readOffers(told map[string]string, text string) {
@@ -122,15 +152,23 @@ func readOffer(told map[string]string, line string) {
 		}
 		return
 	}
+	if name := offerOf(line); name != "" {
+		told[name] = line
+	}
+}
+
+// offerOf is the name of the offer a line of a notice tells of, and empty for
+// any other line.
+func offerOf(line string) string {
 	if group, ok := strings.CutPrefix(line, "- "); ok {
 		name, _, _ := strings.Cut(group, " ")
-		told[name+GroupMark] = line
-		return
+		return name + GroupMark
 	}
 	var definition struct {
 		Name string `json:"name"`
 	}
-	if strings.HasPrefix(line, "{") && json.Unmarshal([]byte(line), &definition) == nil && definition.Name != "" {
-		told[definition.Name] = line
+	if strings.HasPrefix(line, "{") && json.Unmarshal([]byte(line), &definition) == nil {
+		return definition.Name
 	}
+	return ""
 }
