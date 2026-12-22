@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/fsname"
 )
 
 // The modes of the file and of the directory the writers make: the person's
@@ -223,18 +224,8 @@ func writeWhole(path string, data []byte) error {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return fmt.Errorf("mcp: make %s: %w", dir, err)
 	}
-	temp, err := os.CreateTemp(dir, filepath.Base(path)+".*")
-	if err != nil {
-		return fmt.Errorf("mcp: write %s: %w", path, err)
-	}
-	_, err = temp.Write(data)
-	err = errors.Join(err, temp.Chmod(fileMode), temp.Close())
-	if err == nil {
-		err = os.Rename(temp.Name(), path)
-	}
-	if err != nil {
-		// [DATA-LOSS] a half-written file never stays beside the person's own.
-		_ = os.Remove(temp.Name())
+	// [DATA-LOSS] a half-written file never stays beside the person's own.
+	if err := fsname.WriteFileAtomic(path, data, fileMode); err != nil {
 		return fmt.Errorf("mcp: write %s: %w", path, err)
 	}
 	return nil

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/filelock"
 	"github.com/jinhuang712/gotato/harness/internal/fsname"
 	"github.com/jinhuang712/gotato/harness/rules"
 )
@@ -201,7 +202,11 @@ func (s *Store) lock() (func(), error) {
 	if err := os.MkdirAll(s.dataDir, queueDirMode); err != nil {
 		return nil, fmt.Errorf("proposals: create data dir: %w", err)
 	}
-	return lockQueueFile(filepath.Join(s.dataDir, lockFileName))
+	unlock, err := filelock.Acquire(filepath.Join(s.dataDir, lockFileName), queueFileMode)
+	if err != nil {
+		return nil, fmt.Errorf("proposals: %w", err)
+	}
+	return unlock, nil
 }
 
 func (s *Store) queuePath() string {

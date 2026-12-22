@@ -2,10 +2,16 @@ package proposals
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/filelock"
 	"github.com/jinhuang712/gotato/harness/rules"
 )
 
@@ -365,5 +371,58 @@ func TestANewerProposalForARuleReplacesTheOlder(t *testing.T) {
 	}
 	if got, err := s.Approve(newer.ID, contract.ApproveProposal{}); err != nil || got.Rule.Body != "Second wording." {
 		t.Errorf("Approve = %+v, %v", got, err)
+	}
+}
+
+// A peer Daemon that holds .rule_proposals.lock keeps the queue waiting until
+// it lets go.
+func TestStoreWaitsForThePeerThatHoldsTheLock(t *testing.T) {
+	t.Parallel()
+	dataDir := t.TempDir()
+	release, err := filelock.Acquire(filepath.Join(dataDir, ".rule_proposals.lock"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := New(dataDir, t.TempDir(), nil).List("")
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		release()
+		t.Fatalf("List returned %v while a peer held the lock", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	release()
+	if err := <-done; err != nil {
+		t.Errorf("List after the release: %v", err)
+	}
+}
+
+func TestStoreMakesAPrivateLockFileAndNamesTheOneItCannotOpen(t *testing.T) {
+	t.Parallel()
+	dataDir := filepath.Join(t.TempDir(), "made")
+	if _, err := New(dataDir, t.TempDir(), nil).List(""); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]os.FileMode{dataDir: 0o700, filepath.Join(dataDir, ".rule_proposals.lock"): 0o600} {
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if runtime.GOOS != "windows" && info.Mode().Perm() != want {
+			t.Errorf("mode of %s = %v, want %v", path, info.Mode().Perm(), want)
+		}
+	}
+
+	blocked := t.TempDir()
+	lock := filepath.Join(blocked, ".rule_proposals.lock")
+	if err := os.Mkdir(lock, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_, err := New(blocked, t.TempDir(), nil).List("")
+	if err == nil || !strings.HasPrefix(err.Error(), "proposals: open lock: open "+lock) {
+		t.Errorf("List with a directory for a lock file = %v", err)
 	}
 }

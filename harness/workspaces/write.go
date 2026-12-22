@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/fsname"
 )
 
 const (
@@ -250,17 +251,8 @@ func writeDocument(dir string, doc document) error {
 // writeWhole writes data to a temporary file beside path and renames it over
 // path, so the file is whole or as it was.
 func writeWhole(path string, data []byte) error {
-	temp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*")
-	if err != nil {
+	if err := fsname.WriteFileAtomic(path, data, fileMode); err != nil {
 		return fmt.Errorf("workspaces: write %s: %w", path, err)
-	}
-	_, err = temp.Write(data)
-	err = errors.Join(err, temp.Chmod(fileMode), temp.Close())
-	if err == nil {
-		err = os.Rename(temp.Name(), path)
-	}
-	if err != nil {
-		return errors.Join(fmt.Errorf("workspaces: write %s: %w", path, err), os.Remove(temp.Name()))
 	}
 	return nil
 }

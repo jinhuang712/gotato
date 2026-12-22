@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/jinhuang712/gotato/harness/internal/filelock"
 )
 
 func TestStoreCRUDRevisionAndSymlinkProtection(t *testing.T) {
@@ -349,5 +351,35 @@ func TestStoreSetEnabledToTheSameStateWritesNothing(t *testing.T) {
 	}
 	if !os.SameFile(before, after) || !after.ModTime().Equal(old) || contentOf(t, path) != written {
 		t.Errorf("the file was written: %v, then %v", before.ModTime(), after.ModTime())
+	}
+}
+
+// A peer Daemon that holds .rules.lock keeps a Save waiting until it lets go.
+func TestStoreSaveWaitsForThePeerThatHoldsTheLock(t *testing.T) {
+	root, path := ruleOnDisk(t, "Old.\n", 0o644)
+	release, err := filelock.Acquire(filepath.Join(filepath.Dir(path), ".rules.lock"), 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := NewStore().Save(SaveRequest{
+			Layer: LayerGlobal, RootDir: root, Slug: "own",
+			Rule: Rule{Required: true, Priority: PriorityNormal, Enabled: true, Body: "New."},
+		})
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		release()
+		t.Fatalf("Save returned %v while a peer held the lock", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	if got := contentOf(t, path); got != "Old.\n" {
+		t.Errorf("the rule became %q while a peer held the lock", got)
+	}
+	release()
+	if err := <-done; err != nil || !strings.Contains(contentOf(t, path), "New.") {
+		t.Errorf("Save after the release: %v, the rule is %q", err, contentOf(t, path))
 	}
 }

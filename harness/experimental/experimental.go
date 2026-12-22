@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/filelock"
 	"github.com/jinhuang712/gotato/harness/internal/fsname"
 )
 
@@ -64,9 +65,9 @@ func (s *Store) Set(patch contract.SetExperimental) (contract.ExperimentalState,
 	if err := os.MkdirAll(s.dir, configDirMode); err != nil {
 		return contract.ExperimentalState{}, fmt.Errorf("experimental: create dir: %w", err)
 	}
-	unlock, err := lockFile(filepath.Join(s.dir, lockFileName))
+	unlock, err := filelock.Acquire(filepath.Join(s.dir, lockFileName), configFileMode)
 	if err != nil {
-		return contract.ExperimentalState{}, err
+		return contract.ExperimentalState{}, fmt.Errorf("experimental: %w", err)
 	}
 	defer unlock()
 

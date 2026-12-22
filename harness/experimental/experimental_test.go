@@ -3,10 +3,13 @@ package experimental
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/filelock"
 )
 
 func TestStoreDefaultsPersistenceAndUnknownKeys(t *testing.T) {
@@ -69,5 +72,58 @@ func TestStoreReportsCorruptFileAndSupportsInMemoryMode(t *testing.T) {
 	}
 	if _, err := mem.Set(contract.SetExperimental{Remember: &on}); err != nil || !mem.EnabledRemember() {
 		t.Fatalf("in-memory Set(true) failed: err=%v enabled=%v", err, mem.EnabledRemember())
+	}
+}
+
+// A peer Daemon that holds .experimental.lock keeps a Set waiting until it
+// lets go.
+func TestSetWaitsForThePeerThatHoldsTheLock(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	lock := filepath.Join(dir, ".experimental.lock")
+	release, err := filelock.Acquire(lock, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	on, done := true, make(chan error, 1)
+	go func() {
+		_, err := New(dir).Set(contract.SetExperimental{Remember: &on})
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		release()
+		t.Fatalf("Set returned %v while a peer held the lock", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	release()
+	if err := <-done; err != nil || !New(dir).EnabledRemember() {
+		t.Errorf("Set after the release: %v", err)
+	}
+}
+
+func TestSetMakesAPrivateLockFileAndNamesTheOneItCannotOpen(t *testing.T) {
+	t.Parallel()
+	dir, on := filepath.Join(t.TempDir(), "made"), true
+	lock := filepath.Join(dir, ".experimental.lock")
+	if _, err := New(dir).Set(contract.SetExperimental{Remember: &on}); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(lock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Errorf("lock file mode = %v, want 0600", info.Mode().Perm())
+	}
+
+	blocked := t.TempDir()
+	lock = filepath.Join(blocked, ".experimental.lock")
+	if err := os.Mkdir(lock, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_, err = New(blocked).Set(contract.SetExperimental{Remember: &on})
+	if err == nil || !strings.HasPrefix(err.Error(), "experimental: open lock: open "+lock) {
+		t.Errorf("Set with a directory for a lock file = %v", err)
 	}
 }

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"github.com/jinhuang712/gotato/harness/internal/filelock"
 )
 
 // SaveRequest specifies an atomic create or update of one rule file.
@@ -296,13 +298,13 @@ func (s *Store) lockRoot(dirKey string, root *os.Root) (func(), error) {
 		local.Unlock()
 		return nil, err
 	}
-	if err := flockExclusive(f); err != nil {
+	if err := filelock.Lock(f); err != nil {
 		_ = f.Close()
 		local.Unlock()
 		return nil, fmt.Errorf("rules: lock %s: %w", lockPath, err)
 	}
 	return func() {
-		_ = flockUnlock(f)
+		_ = filelock.Unlock(f)
 		_ = f.Close()
 		local.Unlock()
 	}, nil

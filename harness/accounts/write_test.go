@@ -5,7 +5,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -160,4 +162,45 @@ func ids(models []contract.ModelInfo) []string {
 		out[i] = m.ID
 	}
 	return out
+}
+
+// A write leaves the file whole with its mode, whatever the old one's was, or
+// names the file and leaves no temporary file beside it.
+func TestWriteWholeReplacesTheFileOrLeavesNothing(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "file.json")
+	if err := os.WriteFile(path, []byte("a longer old text"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeWhole(path, []byte("new"), keyFileMode); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != "new" {
+		t.Errorf("file = %q, %v", got, err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Errorf("file mode = %v, want 0600", info.Mode().Perm())
+	}
+
+	// A directory that holds something is never renamed over.
+	taken := filepath.Join(dir, "taken")
+	if err := os.MkdirAll(filepath.Join(taken, "child"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeWhole(taken, []byte("new"), keyFileMode); err == nil || !strings.HasPrefix(err.Error(), "provider: write "+taken+": ") {
+		t.Errorf("writeWhole over a directory = %v", err)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 2 {
+		t.Errorf("the directory holds %v, want the file and the directory alone", entries)
+	}
+
+	// A parent that is a file cannot be made a directory.
+	parent := filepath.Join(path, "sub")
+	if err := writeWhole(filepath.Join(parent, "x"), nil, keyFileMode); err == nil || !strings.HasPrefix(err.Error(), "provider: make "+parent+": ") {
+		t.Errorf("writeWhole under a file = %v", err)
+	}
 }
