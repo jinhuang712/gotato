@@ -17,11 +17,7 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
-const spawnDescription = "Hand a task to another Session. You decide what it runs on: your own model and effort unless you name others, with your tools and workspace. It has a context of its own, so what it reads does not fill yours. " +
-	"Default mode='wait' runs inline and returns the answer (multiple spawn calls in one turn run concurrently). " +
-	"Use mode='notify' for background work that reports back when done, mode='detach' for an independent top-level Session with no callback, " +
-	"context='fork' to inherit this Session's history and prompt cache, after/every/cron for delayed or recurring schedules, " +
-	"and optional output ('none' for completion status only, or an exact format specification; omit for one concise final reply)."
+const spawnDescription = "Spawn another Session to work on a prompt. Several calls in one turn run in parallel."
 
 // SubagentsDisabled reports whether subagent tools (spawn and send) are
 // disabled for a Session. A Session it cannot read reports false.
@@ -284,7 +280,7 @@ func buildSpawnPrompt(spec spawnPromptSpec) string {
 }
 
 func spawnDisciplineLine(mode, output string) string {
-	base := "Spawned session rules: Stay focused on the task below. Batch independent read/bash calls in parallel within one turn, use targeted searches instead of reading whole files, and stop as soon as you have the answer. Do not write narration or progress text between tool calls"
+	base := "Spawned session rules: Stay focused on the task below. Batch independent read/bash calls in parallel within one turn, use targeted searches instead of reading whole files, and stop as soon as you have the answer. You cannot spawn another session during this task. Do not write narration or progress text between tool calls"
 	if isHelperMode(mode) {
 		base += ", and do not call update_session."
 	} else {

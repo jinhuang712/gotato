@@ -23,7 +23,7 @@ const coreToolsList = `- read: read a file, with offset and limit for a large on
 - load_skill: load the instructions of a skill listed below`
 
 // subagentToolsList holds the harness's multi-agent orchestration tools.
-const subagentToolsList = `- spawn: start a lightweight parallel session (inline wait by default, or background notify, independent detach, delayed after, or recurring every/cron; optional output format or "none" for completion-only) to read docs, locate code, pull logs, run external CLIs, or work in parallel without bloating this context
+const subagentToolsList = `- spawn: spawn another session to work on a prompt
 - send: send a message to another session in the same collaboration group (steer, interrupt, or queue; notify_only or must_respond)`
 
 // toolsSection names the harness's tools.
@@ -46,7 +46,7 @@ const coreRulesList = `- Read a file before you change it, and change only what 
 - Answer in the person's language, briefly, and give file paths where they help.`
 
 // subagentRulesList holds the harness's delegation rule when subagents are enabled.
-const subagentRulesList = `- When a task splits into multiple independent reads, searches, doc reviews, or subsystem investigations, prefer parallel spawn calls so each subagent returns concise findings without bloating the main context; synthesize their findings directly instead of re-reading the same files. Pass output when you need a fixed format or "none" when only completion matters, and a lower effort for simple lookups. For small local checks or sequential edits, work directly.`
+const subagentRulesList = `- Use spawn often for independent work, especially when a long read yields a short answer.`
 
 // rulesSection holds the harness's own rules.
 const rulesSection = "<rules>\n" + coreRulesList + "\n" + subagentRulesList + "\n</rules>"
