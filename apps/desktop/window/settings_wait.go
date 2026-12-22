@@ -1,11 +1,6 @@
 package window
 
-import (
-	"path/filepath"
-	"strings"
-
-	"github.com/jinhuang712/gotato/harness/timeline"
-)
+import "github.com/jinhuang712/gotato/harness/timeline"
 
 // settingsNote is the notice at the end of a conversation whose task began
 // before a change of the settings it runs with.
@@ -34,16 +29,9 @@ func (cv *conversation) withSettingsNote(rows []streamRow, run timeline.Run) []s
 	return append(rows, streamRow{item: settingsNote})
 }
 
-// worksIn reports whether a conversation works in folder, under it, or in a
-// named Workspace that has it.
+// worksIn reports whether a conversation loads the rules of folder: it works in
+// that very folder, or in a named Workspace that binds it. A folder under
+// another does not load the rules of the one over it.
 func (a *App) worksIn(cv *conversation, folder string) bool {
-	info, _ := a.session(cv.id)
-	space, _ := a.spaceByDir(info.Workspace)
-	for _, f := range space.Folders {
-		if rest, home := strings.CutPrefix(f.Path, "~/"); f.Path == folder || home && filepath.Join(a.cfg.Home, rest) == folder {
-			return true
-		}
-	}
-	rel, err := filepath.Rel(folder, info.Workspace)
-	return info.Workspace != "" && err == nil && filepath.IsLocal(rel)
+	return a.givenRulesOf(cv, folder)
 }

@@ -39,41 +39,48 @@ func TestAChangeOfSettingsIsNotedWhereItCounts(t *testing.T) {
 		dir   string
 		holds bool
 	}{
-		"folder": {"/work/shop", true}, "inner": {"/work/shop/api", true}, "space": {"/spaces/w", true},
+		"folder": {"/work/shop", true}, "inner": {"/work/shop/api", false}, "space": {"/spaces/w", true},
 		"beside": {"/work/shopping", false}, "over": {"/work", false}, "none": {"", false},
 	} {
 		if got := a.worksIn(runningIn(a, name, c.dir, "m"), "/work/shop"); got != c.holds {
 			t.Errorf("a conversation in %q works in the folder: %v", c.dir, got)
 		}
 	}
-	if !a.worksIn(a.convs["space"], "/home/sam/shop") {
-		t.Error("a folder under the home folder is not found in its Workspace")
+	for folder, holds := range map[string]bool{"/home/sam/shop": true, "/spaces/w": true, "/home/sam": false, "/home/sam/shop/api": false, "/work": false, "/spaces": false} {
+		if got := a.worksIn(a.convs["space"], folder); got != holds {
+			t.Errorf("a conversation in the Workspace works in %q: %v", folder, got)
+		}
 	}
 
 	shop := func(cv *conversation) bool { return a.worksIn(cv, "/work/shop") }
 	atRest := newConversation("rest", func() {})
 	a.convs["rest"] = atRest
 	a.settingsChanged(shop)
-	if !noted(a.convs["inner"]) || noted(a.convs["beside"]) || noted(atRest) {
-		t.Error("the note stands in the wrong conversations")
-	}
-	a.settingsChanged(everyConversation)
-	if !noted(a.convs["beside"]) || noted(atRest) {
-		t.Error("a change that concerns every task is not noted in each")
+	for name, cv := range a.convs {
+		if want := name == "folder" || name == "space"; noted(cv) != want {
+			t.Errorf("a rule of the folder is noted in %q: %v", name, noted(cv))
+		}
 	}
 
-	inner := a.convs["inner"]
-	end := core.NewHeader("inner", "run-inner", 1)
+	folder := a.convs["folder"]
+	end := core.NewHeader("folder", "run-folder", 1)
 	end.Number = 2
-	inner.live.Peek().Apply(core.RunEnded{Header: end, Status: core.RunStatusCompleted})
-	if noted(inner) {
+	folder.live.Peek().Apply(core.RunEnded{Header: end, Status: core.RunStatusCompleted})
+	if noted(folder) {
 		t.Error("the note stays after the task")
 	}
-	next := core.NewHeader("inner", "run-next", 1)
+	next := core.NewHeader("folder", "run-next", 1)
 	next.Number = 3
-	inner.live.Peek().Apply(core.RunStarted{Header: next})
-	if noted(inner) {
+	folder.live.Peek().Apply(core.RunStarted{Header: next})
+	if noted(folder) {
 		t.Error("the note stands in the next task, which has the new settings")
+	}
+
+	a.settingsChanged(everyConversation)
+	for name, cv := range a.convs {
+		if want := name != "rest"; noted(cv) != want {
+			t.Errorf("a change that concerns every task is noted in %q: %v", name, noted(cv))
+		}
 	}
 }
 
@@ -81,14 +88,14 @@ func TestAChangeOfSettingsIsNotedWhereItCounts(t *testing.T) {
 func TestThePagesThatLeaveTheNote(t *testing.T) {
 	t.Run("a rule", func(t *testing.T) {
 		r := rulesRig(t, keptSample())
-		all, alpha := runningIn(r.app, "all", "/elsewhere", "m"), runningIn(r.app, "alpha", workAlpha, "m")
+		all, alpha, inner := runningIn(r.app, "all", "/elsewhere", "m"), runningIn(r.app, "alpha", workAlpha, "m"), runningIn(r.app, "inner", workAlpha+"/api", "m")
 		r.turn("Write SQL in lower case.")
 		r.until("the rule's folder is told", func() bool { return noted(alpha) })
-		if noted(all) {
-			t.Error("a rule of one folder is noted in another")
+		if noted(all) || noted(inner) {
+			t.Error("a rule of one folder is noted in another, or in one under it")
 		}
 		r.turn("Ask before every git push.")
-		r.until("every task is told", func() bool { return noted(all) })
+		r.until("every task is told", func() bool { return noted(all) && noted(inner) })
 	})
 	t.Run("an MCP server", func(t *testing.T) {
 		r := mcpRig(t, mcpSample())
