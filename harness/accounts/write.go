@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
@@ -30,6 +31,7 @@ const (
 	keyShow         = "show"
 	keyProviders    = "providers"
 	keySoftCeilings = "soft_ceiling_tokens"
+	keyScenarios    = "scenarios"
 )
 
 // variableName is what a variable of the key file looks like.
@@ -158,22 +160,69 @@ func (s Setup) SetSoftCeiling(dir string, c contract.SetSoftCeiling) error {
 	if !ok {
 		return fmt.Errorf("%w: no provider has the model %s", ErrInvalid, c.Model)
 	}
-	return editSettings(dir, func(doc map[string]json.RawMessage) error {
-		stated := map[string]int{}
-		if raw, ok := doc[keySoftCeilings]; ok {
-			if err := json.Unmarshal(raw, &stated); err != nil {
-				return fmt.Errorf("%w: %s of %s does not parse: %v", ErrInvalid, keySoftCeilings, contract.ModelsFile, err)
-			}
-		}
+	return editNamed(dir, keySoftCeilings, func(stated map[string]int) {
 		stated[found.ID] = c.Tokens
 		if c.Tokens == 0 {
 			delete(stated, found.ID)
 		}
-		if len(stated) == 0 {
-			delete(doc, keySoftCeilings)
+	})
+}
+
+// SetScenario puts a scenario in place of the one of its name in the models
+// file of dir, and keeps the others; one that states nothing is taken away,
+// and the key with the last one.
+func (s Setup) SetScenario(dir string, c contract.NamedScenario) error {
+	stated := c.Scenario
+	if err := s.checkScenario(c.Name, &stated); err != nil {
+		return err
+	}
+	return editNamed(dir, keyScenarios, func(all map[string]any) {
+		all[c.Name] = stated
+		if stated == (contract.Scenario{}) {
+			delete(all, c.Name)
+		}
+	})
+}
+
+// checkScenario refuses a scenario no spawn could use, and gives its model the
+// whole ID.
+func (s Setup) checkScenario(name string, c *contract.Scenario) error {
+	if name == "" || strings.ContainsFunc(name, unicode.IsSpace) {
+		return fmt.Errorf("%w: a scenario's name is one word", ErrInvalid)
+	}
+	if c.Context != "" && c.Context != contract.SpawnContextFresh && c.Context != contract.SpawnContextFork {
+		return fmt.Errorf("%w: a scenario's context is %s or %s", ErrInvalid, contract.SpawnContextFresh, contract.SpawnContextFork)
+	}
+	if c.Model == "" {
+		return nil
+	}
+	found, ok := s.Find(c.Model)
+	if !ok {
+		return fmt.Errorf("%w: no provider has the model %s", ErrInvalid, c.Model)
+	}
+	if c.Effort != "" && !found.Takes(c.Effort) {
+		return fmt.Errorf("%w: the model %s does not take the effort %s", ErrInvalid, found.ID, c.Effort)
+	}
+	c.Model = found.ID
+	return nil
+}
+
+// editNamed changes the values a key of the models file of dir holds by name,
+// and drops the key with the last of them.
+func editNamed[V any](dir, key string, change func(named map[string]V)) error {
+	return editSettings(dir, func(doc map[string]json.RawMessage) error {
+		named := map[string]V{}
+		if raw, ok := doc[key]; ok {
+			if err := json.Unmarshal(raw, &named); err != nil {
+				return fmt.Errorf("%w: %s of %s does not parse: %v", ErrInvalid, key, contract.ModelsFile, err)
+			}
+		}
+		change(named)
+		if len(named) == 0 {
+			delete(doc, key)
 			return nil
 		}
-		return putJSON(doc, keySoftCeilings, stated)
+		return putJSON(doc, key, named)
 	})
 }
 

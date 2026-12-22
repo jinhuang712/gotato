@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 func (cmd Command) operations() []operation {
@@ -247,6 +249,8 @@ func (m *manual) leaf(cmd Command, op operation) {
 		m.Options = cmd.describeFlags(new(proposalFlags).flagSet(action))
 	} else if action, ok := strings.CutPrefix(op.Path, "rules "); ok {
 		m.Options = cmd.describeFlags(new(ruleFlags).setFlags(action))
+	} else if op.Path == "config scenarios set" {
+		m.Options = cmd.describeFlags(scenarioFlags(new(contract.Scenario)))
 	}
 	output := op.output()
 	prefs := strings.TrimPrefix(op.Path, "config ")

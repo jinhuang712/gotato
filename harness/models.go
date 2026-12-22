@@ -35,6 +35,9 @@ type Models interface {
 	// Scenarios are what the person states of the kinds of work a Session is
 	// spawned for, by name.
 	Scenarios() map[string]contract.Scenario
+	// SetScenario puts a scenario in place of the person's of its name, and
+	// takes that away when it states nothing.
+	SetScenario(s contract.NamedScenario) error
 	// Refresh fetches the catalog of providers again.
 	Refresh(ctx context.Context) error
 	// SetKey writes the key of a variable, and RemoveKey removes it.
@@ -87,6 +90,8 @@ func (factoryModels) SoftCeiling(string) int { return 0 }
 func (factoryModels) SetSoftCeiling(contract.SetSoftCeiling) error { return errNoModels }
 
 func (factoryModels) Scenarios() map[string]contract.Scenario { return nil }
+
+func (factoryModels) SetScenario(contract.NamedScenario) error { return errNoModels }
 
 func (factoryModels) Refresh(context.Context) error { return errNoModels }
 

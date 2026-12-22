@@ -3,6 +3,8 @@ package harness
 import (
 	"context"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -144,5 +146,61 @@ func TestTheModelIsToldOfTheScenarios(t *testing.T) {
 	}
 	if got := told(plain.ID); strings.Contains(got, "<scenarios>") {
 		t.Errorf("a Session without sub-agents is told of scenarios:\n%s", got)
+	}
+}
+
+// A person changes the scenarios over the route the command calls, and the
+// models file keeps what else they wrote.
+func TestScenariosAreSetOverTheRoute(t *testing.T) {
+	t.Parallel()
+	r, dir, spawn := scenarioRig(t, `{"default": {"model": "`+haiku+`"}}`)
+	set := func(s contract.NamedScenario, want int) {
+		t.Helper()
+		if status, answer := r.raw(http.MethodPost, contract.RouteScenarios, s); status != want {
+			t.Errorf("set %+v = %d %s, want %d", s, status, answer, want)
+		}
+	}
+	list := func() string {
+		t.Helper()
+		var got contract.ScenarioList
+		if status := r.do(http.MethodGet, contract.RouteScenarios, nil, &got); status != http.StatusOK {
+			t.Fatalf("list = %d", status)
+		}
+		var lines []string
+		for _, s := range got.Scenarios {
+			line := s.Name + ":" + s.Model + "@" + s.Effort
+			if s.Disabled {
+				line += " off"
+			}
+			lines = append(lines, line)
+		}
+		return strings.Join(lines, " ")
+	}
+	set(contract.NamedScenario{Name: "code-review", Model: sonnet, Effort: "high"}, http.StatusNoContent)
+	set(contract.NamedScenario{Name: "translate", Description: "put a text into another language"}, http.StatusNoContent)
+	set(contract.NamedScenario{Name: "search", Disabled: true}, http.StatusNoContent)
+	if got, want := list(), "advising:@ code-review:"+sonnet+"@high investigation:@ plan-review:@ search:@ off translate:@"; got != want {
+		t.Errorf("scenarios = %s\nwant %s", got, want)
+	}
+	if res := spawn(contract.SpawnArgs{Scenario: "code-review"}); res.Metadata[contract.MetaChildModel] != sonnet {
+		t.Errorf("the next spawn: %+v, want it on %s", res, sonnet)
+	}
+
+	for _, bad := range []contract.NamedScenario{
+		{Name: "", Effort: "high"},
+		{Name: "two words", Effort: "high"},
+		{Name: "search", Context: "bogus"},
+		{Name: "search", Model: "nobody/nothing"},
+		{Name: "search", Model: sonnet, Effort: "bogus"},
+	} {
+		set(bad, http.StatusBadRequest)
+	}
+
+	for _, name := range []string{"code-review", "translate", "search"} {
+		set(contract.NamedScenario{Name: name}, http.StatusNoContent)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, contract.ModelsFile))
+	if err != nil || strings.Contains(string(raw), "scenarios") || !strings.Contains(string(raw), haiku) {
+		t.Errorf("after all are cleared the file is %s (%v)", raw, err)
 	}
 }

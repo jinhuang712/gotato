@@ -34,6 +34,9 @@ var commonCommands = []operation{
 	{"config mcp off", "config mcp off SERVER", "Disable a server and keep its settings.", "edit", "name state", "notes", "A run in progress keeps its tools."},
 	{"config mcp check", "config mcp check SERVER", "Test a server connection.", "connect", "name state", "notes", "May start a server or contact its URL. A failed connection exits 1."},
 	{"config mcp tool", "config mcp tool on|off SERVER TOOL", "Enable or disable one server tool.", "edit", "name state", "off notes search", "Get exact names from config mcp list. Existing runs keep their tools."},
+	{"config scenarios list", "config scenarios list", "Inspect the kinds of work a session is spawned for.", "read", "scenarios", "", "Without a preset, a scenario runs on the model and effort of the session that spawns it."},
+	{"config scenarios set", "config scenarios set NAME [flags]", "Preset the context, model and effort of a scenario, or add one.", "edit", "ok", "code-review --model \"$model\" --effort high", "Replaces the whole preset. Without flags the preset is cleared. The next spawn uses it."},
+	{"config scenarios remove", "config scenarios remove NAME", "Take a scenario away.", "remove", "ok", "translate", "A built-in scenario is disabled. Use config scenarios set to bring it back."},
 	{"config experimental", "config experimental [get | set FLAG VALUE]", "Read or toggle experimental Daemon features.", "conditional", "flags problems?", "set remember true", "Omit arguments or pass get to read. Pass set remember true|false to toggle /remember and the remember tool."},
 	{"rules list", "rules list [--dir DIR]", "List Gotato atomic rules across global and optional workspace layers.", "read", "rules workspace? problems?", "--dir .", "Global rules always appear; pass --dir to include a folder or named Workspace."},
 	{"rules show", "rules show SLUG [--scope global|workspace] [--dir DIR]", "Inspect one Gotato atomic rule and its revision.", "read", "key slug layer required priority enabled body revision", "no-emoji", "Defaults to workspace scope when --dir is given, otherwise global."},
@@ -92,6 +95,8 @@ func (op operation) arguments() []argument {
 		return []argument{required("SLUG")}
 	case "rules proposals approve", "rules proposals dismiss":
 		return []argument{required("ID")}
+	case "config scenarios set", "config scenarios remove":
+		return []argument{required("NAME")}
 	case "config experimental":
 		return []argument{optional("ACTION"), optional("FLAG"), optional("VALUE")}
 	case "config get":

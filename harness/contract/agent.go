@@ -130,6 +130,22 @@ type Scenario struct {
 	Disabled bool `json:"disabled,omitempty"`
 }
 
+// NamedScenario is one scenario of the ScenarioList, and the body of POST
+// RouteScenarios, which puts it in place of the person's of that name. A body
+// that states nothing but the name takes the person's away.
+type NamedScenario struct {
+	Name string `json:"name"`
+	// BuiltIn is true for a scenario the harness names itself.
+	BuiltIn bool `json:"built_in,omitempty"`
+	Scenario
+}
+
+// ScenarioList is the answer of GET RouteScenarios: every scenario by name,
+// the disabled ones included.
+type ScenarioList struct {
+	Scenarios []NamedScenario `json:"scenarios"`
+}
+
 // SendArgs are the arguments of ToolSend.
 type SendArgs struct {
 	ToolCallRecapArgs

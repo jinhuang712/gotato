@@ -70,6 +70,8 @@ func (h *Harness) mountConfigRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+contract.RouteDefaultModel, h.setDefault)
 	mux.HandleFunc("GET "+contract.RouteSoftCeilings, h.softCeilings)
 	mux.HandleFunc("POST "+contract.RouteSoftCeilings, h.setSoftCeiling)
+	mux.HandleFunc("GET "+contract.RouteScenarios, h.listScenarios)
+	mux.HandleFunc("POST "+contract.RouteScenarios, h.setScenario)
 	mux.HandleFunc("GET "+contract.RouteWorkspaces, h.listWorkspaces)
 	mux.HandleFunc("POST "+contract.RouteWorkspaces, h.createWorkspace)
 	mux.HandleFunc("POST "+contract.RouteWorkspace, h.changeWorkspace)

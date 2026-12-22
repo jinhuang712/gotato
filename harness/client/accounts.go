@@ -68,6 +68,20 @@ func (c *Client) ShowModel(ctx context.Context, m contract.ShowModel) error {
 	return c.call(ctx, http.MethodPost, contract.RouteShowModel, m, nil)
 }
 
+// Scenarios returns the kinds of work a Session is spawned for, and what each
+// presets.
+func (c *Client) Scenarios(ctx context.Context) (contract.ScenarioList, error) {
+	var out contract.ScenarioList
+	err := c.call(ctx, http.MethodGet, contract.RouteScenarios, nil, &out)
+	return out, err
+}
+
+// SetScenario puts a scenario in place of the person's of its name, and takes
+// that away when it states nothing.
+func (c *Client) SetScenario(ctx context.Context, s contract.NamedScenario) error {
+	return c.call(ctx, http.MethodPost, contract.RouteScenarios, s, nil)
+}
+
 // SoftCeilings returns the sizes past which conversations are compacted, by
 // model.
 func (c *Client) SoftCeilings(ctx context.Context) (contract.SoftCeilings, error) {

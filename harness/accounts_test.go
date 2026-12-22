@@ -272,8 +272,9 @@ func (m *memoryModels) SetSoftCeiling(s contract.SetSoftCeiling) error {
 	m.ceiling = s.Tokens
 	return nil
 }
-func (m *memoryModels) Scenarios() map[string]contract.Scenario { return nil }
-func (m *memoryModels) Refresh(context.Context) error           { return nil }
+func (m *memoryModels) Scenarios() map[string]contract.Scenario  { return nil }
+func (m *memoryModels) SetScenario(contract.NamedScenario) error { return nil }
+func (m *memoryModels) Refresh(context.Context) error            { return nil }
 func (m *memoryModels) SetKey(_, value string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

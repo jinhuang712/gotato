@@ -20,7 +20,7 @@ const maxServiceInputBytes = 1 << 20
 
 func serviceConfig(ctx context.Context, c *client.Client, args []string, in io.Reader, out io.Writer) error {
 	if len(args) == 0 {
-		return fmt.Errorf("%w: expected a models, providers, mcp, or experimental command", ErrUsage)
+		return fmt.Errorf("%w: expected a models, providers, mcp, scenarios, or experimental command", ErrUsage)
 	}
 	if args[0] == "experimental" {
 		result, err := configureExperimental(ctx, c, args[1:])
@@ -30,7 +30,7 @@ func serviceConfig(ctx context.Context, c *client.Client, args []string, in io.R
 		return json.NewEncoder(out).Encode(result)
 	}
 	if len(args) < 2 {
-		return fmt.Errorf("%w: expected a models, providers, mcp, or experimental command", ErrUsage)
+		return fmt.Errorf("%w: expected a models, providers, mcp, scenarios, or experimental command", ErrUsage)
 	}
 	var result any
 	var err error
@@ -44,8 +44,10 @@ func serviceConfig(ctx context.Context, c *client.Client, args []string, in io.R
 		result, err = configureProviders(ctx, c, args[1:], in)
 	case "mcp":
 		result, err = configureMCP(ctx, c, args[1:], in)
+	case "scenarios":
+		result, err = configureScenarios(ctx, c, args[1:])
 	default:
-		return fmt.Errorf("%w: expected a models, providers, mcp, or experimental command", ErrUsage)
+		return fmt.Errorf("%w: expected a models, providers, mcp, scenarios, or experimental command", ErrUsage)
 	}
 	if err != nil {
 		return err

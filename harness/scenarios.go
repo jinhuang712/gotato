@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"maps"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -23,9 +24,16 @@ var builtInScenarios = map[string]string{
 	"search":        "find files, code or facts spread over many places",
 }
 
-// scenarios are the built-in scenarios with the person's put over them by
-// name, without the ones the person disabled.
+// scenarios are the scenarios a spawn can name.
 func (h *Harness) scenarios() map[string]contract.Scenario {
+	all := h.allScenarios()
+	maps.DeleteFunc(all, func(_ string, s contract.Scenario) bool { return s.Disabled })
+	return all
+}
+
+// allScenarios are the built-in scenarios with the person's put over them by
+// name, the disabled ones included.
+func (h *Harness) allScenarios() map[string]contract.Scenario {
 	merged := make(map[string]contract.Scenario, len(builtInScenarios))
 	for name, description := range builtInScenarios {
 		merged[name] = contract.Scenario{Description: description}
@@ -34,8 +42,26 @@ func (h *Harness) scenarios() map[string]contract.Scenario {
 		stated.Description = cmp.Or(stated.Description, merged[name].Description)
 		merged[name] = stated
 	}
-	maps.DeleteFunc(merged, func(_ string, s contract.Scenario) bool { return s.Disabled })
 	return merged
+}
+
+// listScenarios answers GET RouteScenarios.
+func (h *Harness) listScenarios(w http.ResponseWriter, _ *http.Request) {
+	all, answer := h.allScenarios(), contract.ScenarioList{Scenarios: []contract.NamedScenario{}}
+	for _, name := range slices.Sorted(maps.Keys(all)) {
+		_, builtIn := builtInScenarios[name]
+		answer.Scenarios = append(answer.Scenarios, contract.NamedScenario{Name: name, BuiltIn: builtIn, Scenario: all[name]})
+	}
+	writeJSON(w, http.StatusOK, answer)
+}
+
+// setScenario answers POST RouteScenarios.
+func (h *Harness) setScenario(w http.ResponseWriter, r *http.Request) {
+	var body contract.NamedScenario
+	if !decode(w, r, &body) {
+		return
+	}
+	h.changed(w, h.models.SetScenario(body))
 }
 
 // applyScenario fills the arguments a spawn leaves out from the scenario it

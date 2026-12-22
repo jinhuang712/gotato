@@ -74,6 +74,9 @@ const (
 	// have served the person better, from their stored Sessions. It answers POST
 	// (SetSoftCeiling) with 204 once the size is written to ModelsFile.
 	RouteSoftCeilings = "/daemon/v1/models/soft-ceilings"
+	// RouteScenarios answers GET with the ScenarioList, and POST
+	// (NamedScenario) with 204 once the scenario is written to ModelsFile.
+	RouteScenarios = "/daemon/v1/scenarios"
 	// RouteWorkspaces answers GET with a WorkspaceList of the named
 	// Workspaces, problems included, and POST (NewWorkspace) with the
 	// WorkspaceInfo of the one it made. A Daemon with no configuration

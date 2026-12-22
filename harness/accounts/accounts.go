@@ -166,6 +166,15 @@ func (a *Accounts) SetSoftCeiling(s contract.SetSoftCeiling) error {
 // work a Session is spawned for, by name.
 func (a *Accounts) Scenarios() map[string]contract.Scenario { return a.read().scenarios }
 
+// SetScenario puts a scenario in place of the person's of its name in the
+// models file, and takes that away when it states nothing.
+func (a *Accounts) SetScenario(s contract.NamedScenario) error {
+	if a.cfg.Dir == "" {
+		return errNoDir
+	}
+	return failureOf(a.read(providerOf(s.Model)).SetScenario(a.cfg.Dir, s))
+}
+
 // Refresh fetches the catalog of providers again and makes it the one in
 // use; on a failure the catalog in use stays as it was.
 func (a *Accounts) Refresh(ctx context.Context) error {
