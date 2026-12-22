@@ -16,8 +16,9 @@ import (
 
 // A person changes Settings while a task runs: the theme, an MCP server, the
 // default model, and a shortcut with the gotato command. The task goes on with
-// the model and the server it started with. The next one has the new
-// ones, and a window opened later keeps the look and the shortcut.
+// the model and the server it started with, and the conversation says so while
+// it goes. The next one has the new ones, and a window opened later keeps the
+// look and the shortcut.
 func TestSettingsChangeWhileATaskRuns(t *testing.T) {
 	d, again := newDay(t)
 	file := `{"mcpServers": {"vault": {"url": "` + vaultServer(t) + `"}}}`
@@ -44,7 +45,7 @@ func TestSettingsChangeWhileATaskRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.tt.Key(0, ui.KeyEscape)
-	d.until("Run the checks", "Stop")
+	d.until("Run the checks", "Stop", "Settings changed. They take effect after this task.")
 
 	d.write("go", "")
 	second := d.asked()
@@ -58,6 +59,7 @@ func TestSettingsChangeWhileATaskRuns(t *testing.T) {
 	third.reply <- testkit.Text("The checks passed.")
 	d.until("The checks passed.")
 	d.over()
+	d.untilGone("Settings changed.")
 
 	d.say("And now?", 0, ui.KeyEnter)
 	next := d.asked()

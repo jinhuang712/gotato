@@ -30,14 +30,14 @@ UI and UX
 │   ├── 🟨 4.2 State: Client-Daemon lifecycle — State machine for local Daemon auto-spawn, SSE reattach, upgrade drain, and idle exit.  [state-client-daemon]
 │   └── 🟨 4.3 State: Session lifecycle and Set Aside — State machine for Session residency, automatic Set Aside, and lazy disk reload.  [state-session-lifecycle]
 ├── 💭 5 S5 Quick Session launcher — Lightweight Command-K launcher for an isolated side Session (post-v0.1.0).  [screen-quick-session]
-├── 🟨 6 S6 Settings and config pages — Two-column Settings replacing sidebar and center pane across Models, MCP servers, Rules, Appearance, Keymap, and About.  [screen-settings]
+├── ✅ 6 S6 Settings and config pages — Two-column Settings replacing sidebar and center pane across Models, MCP servers, Rules, Appearance, Keymap, and About.  [screen-settings]
 │   ├── ✅ 6.1 Settings: Models and providers — Providers and models page with catalog discovery, API key/sign-in setup, compaction thresholds, and defaults.  [screen-settings-models]
 │   ├── ✅ 6.2 Settings: MCP servers — Two-line server rows with an always-visible Turn off or Turn on button. The second group shows the context estimate and offers Agent setup.  [screen-settings-mcp]
 │   ├── ✅ 6.3 Settings: Appearance and keymap — Theme, zoom, text and code controls, tool detail and the active Composer and Window bindings.  [screen-settings-appearance]
 │   ├── ⬜ 6.4 Settings: Skills (v0.1.+) — Skills settings page deferred post-v0.1.0 with Harness v0.4.+ extension host.  [screen-settings-skills]
 │   ├── ✅ 6.5 Settings: Rules — The switch of suggested rules and the way to the Agent, over the rules of every project, of each named Workspace and of each folder.  [screen-settings-rules]
 │   ├── 🚫 6.6 Settings: Daemon (superseded direction) — Early Daemon developer stats page exploration, superseded when About replaced Advanced/Daemon stats.  [screen-settings-daemon]
-│   └── 🟨 6.7 State: RCU config reload — State machine for zero-restart RCU snapshot swaps applied cleanly on next Run.  [state-config-reload]
+│   └── ✅ 6.7 State: RCU config reload — State machine for zero-restart RCU snapshot swaps applied cleanly on next Run.  [state-config-reload]
 └── ✅ 7 S7 Context Profile — Open the Context card across the conversation and Overview. Rank the last request by size beside the active segments. Shrink it back to the card.  [screen-context-profile]
 ```
 
@@ -74,13 +74,13 @@ Empty conversation starter with rotating prompt line, centered floating Composer
 - ✅ [S2 Conversation shell](#screen-conversation) (send)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (open-sidebar)
 - 💭 [S5 Quick Session launcher](#screen-quick-session) (quick-launch)
-- 🟨 [S6 Settings and config pages](#screen-settings) (settings)
+- ✅ [S6 Settings and config pages](#screen-settings) (settings)
 
 **Reached from** (3):
 
 - ✅ [S2 Conversation shell](#screen-conversation) (new-chat)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (new-chat)
-- 🟨 [S6 Settings and config pages](#screen-settings) (close)
+- ✅ [S6 Settings and config pages](#screen-settings) (close)
 
 **Uses** (3):
 
@@ -130,7 +130,7 @@ Centered reading column with streaming Markdown, the model's thoughts and tool c
 - ✅ [S3 Active Run and queues](#screen-active-run) (send)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (overview)
 - 💭 [S5 Quick Session launcher](#screen-quick-session) (quick-launch)
-- 🟨 [S6 Settings and config pages](#screen-settings) (settings)
+- ✅ [S6 Settings and config pages](#screen-settings) (settings)
 - ✅ [S7 Context Profile](#screen-context-profile) (inspect)
 
 **Reached from** (6):
@@ -139,7 +139,7 @@ Centered reading column with streaming Markdown, the model's thoughts and tool c
 - ✅ [S3 Active Run and queues](#screen-active-run) (settle)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (collapse)
 - 💭 [S5 Quick Session launcher](#screen-quick-session) (open-full)
-- 🟨 [S6 Settings and config pages](#screen-settings) (close)
+- ✅ [S6 Settings and config pages](#screen-settings) (close)
 - ✅ [S7 Context Profile](#screen-context-profile) (close)
 
 **Uses** (2):
@@ -274,7 +274,7 @@ The maintainer chose B in the [menu comparison](prototype/explorations/menu-icon
 **Used in** (2):
 
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench)
-- 🟨 [S6 Settings and config pages](#screen-settings)
+- ✅ [S6 Settings and config pages](#screen-settings)
 
 <a id="menu-popovers"></a>
 ### 2.4 Inline popovers
@@ -330,7 +330,7 @@ The [native menu bar](specs/UIUX.md#desktop-spec-uiux-os-top-menu-bar) reuses th
 
 - ✅ [S1 Empty session](#screen-empty-session)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench)
-- 🟨 [S6 Settings and config pages](#screen-settings)
+- ✅ [S6 Settings and config pages](#screen-settings)
 
 <a id="part-rules"></a>
 ### 2.6 Rules in the conversation
@@ -733,7 +733,7 @@ On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-ba
 - ✅ [S1 Empty session](#screen-empty-session) (new-chat)
 - ✅ [S2 Conversation shell](#screen-conversation) (collapse)
 - 💭 [S5 Quick Session launcher](#screen-quick-session) (quick-launch)
-- 🟨 [S6 Settings and config pages](#screen-settings) (settings)
+- ✅ [S6 Settings and config pages](#screen-settings) (settings)
 - ✅ [S7 Context Profile](#screen-context-profile) (open-context)
 
 **Reached from** (5):
@@ -741,7 +741,7 @@ On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-ba
 - ✅ [S1 Empty session](#screen-empty-session) (open-sidebar)
 - ✅ [S2 Conversation shell](#screen-conversation) (overview)
 - ✅ [S3 Active Run and queues](#screen-active-run) (overview)
-- 🟨 [S6 Settings and config pages](#screen-settings) (close)
+- ✅ [S6 Settings and config pages](#screen-settings) (close)
 - ✅ [S7 Context Profile](#screen-context-profile) (close)
 
 **Uses** (7):
@@ -883,7 +883,7 @@ Lightweight Command-K launcher for an isolated side Session (post-v0.1.0).
 <a id="screen-settings"></a>
 ## 6 S6 Settings and config pages
 
-`screen-settings` · 🟨 building · P1 · screen
+`screen-settings` · ✅ verified · P1 · screen
 
 Two-column Settings replacing sidebar and center pane across Models, MCP servers, Rules, Appearance, Keymap, and About.
 
@@ -899,6 +899,8 @@ The [first grid comparison](prototype/explorations/app-logo.html) established th
 
 The idle mark and the motion share *Gotato app icon and brand mark: 5x5 Grid G*.
 
+**Proof**: 2026-12-22, offscreen. The six pages of v0.1.0 are verified, each by its own item, and were drawn in both themes on 2026-12-22. The page Skills comes after v0.1.0.
+
 **Files** (3):
 
 - [app-logo.html](<prototype/explorations/app-logo.html>) (exploration)
@@ -907,7 +909,7 @@ The idle mark and the motion share *Gotato app icon and brand mark: 5x5 Grid G*.
 
 **Delivered by** (1):
 
-- ⬜ Settings
+- ✅ Settings
 
 **Draws** (2):
 
@@ -993,7 +995,7 @@ The prototype opens on C. The two breakdowns sort the estimated size of enabled 
 
 **Delivered by** (1):
 
-- ⬜ Settings
+- ✅ Settings
 
 **Blocks** (1):
 
@@ -1114,9 +1116,11 @@ Early `S6` exploration for a Daemon & Storage settings page. Superseded on 2026-
 <a id="state-config-reload"></a>
 ### 6.7 State: RCU config reload
 
-`state-config-reload` · 🟨 building · P2 · state
+`state-config-reload` · ✅ verified · P2 · state
 
 State machine for zero-restart RCU snapshot swaps applied cleanly on next Run.
+
+**Proof**: 2026-12-22, offscreen. TestSettingsChangeWhileATaskRuns, against a real Daemon: the task keeps its MCP server and model after both changed, its conversation says so until it ends, and the next one has the new settings. TestAChangeOfSettingsIsNotedWhereItCounts and TestThePagesThatLeaveTheNote check which conversations are told.
 
 **Files** (1):
 
@@ -1124,11 +1128,11 @@ State machine for zero-restart RCU snapshot swaps applied cleanly on next Run.
 
 **Delivered by** (1):
 
-- ⬜ Settings
+- ✅ Settings
 
 **Blocked by** (1):
 
-- 💭 Whether the window says that a changed setting counts from the next message
+- ✅ Whether the window says that a changed setting counts from the next message
 
 **Draws** (1):
 

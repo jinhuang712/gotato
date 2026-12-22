@@ -34,7 +34,8 @@ const (
 func (a *App) stream(cv *conversation) {
 	cv.theme = a.markdownTheme()
 	index := ui.NewMemoFunc(func() streamIndex {
-		return indexRows(streamRows(cv.shown().Items, cv.state().Run()))
+		run := cv.state().Run()
+		return indexRows(cv.withSettingsNote(streamRows(cv.shown().Items, run), run))
 	}, nil)
 	replies := replyIndex{}
 	hits := ui.NewMemoFunc(func() []findHit {

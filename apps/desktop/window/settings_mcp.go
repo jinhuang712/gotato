@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -85,18 +86,23 @@ func (a *App) mcpAction(server contract.MCPServerInfo, target contract.MCPState)
 			if problem != "" {
 				v.problem.Set(problem)
 			}
-			// The reply can be the last good snapshot when the next read fails.
-			servers := v.list.Peek().Servers
-			for i, s := range servers {
-				if s.Name == info.Name {
-					servers[i] = info
-					v.list.Notify()
-					break
-				}
+			if info.Name != "" && info.Disabled != server.Disabled {
+				a.settingsChanged(everyConversation)
 			}
+			v.keep(info)
 			a.reloadMCP()
 		})
 	}()
+}
+
+// keep puts info in the place of the server of its name in the list. The
+// reply of a change can be the last good listing when the next read fails.
+func (v *mcpView) keep(info contract.MCPServerInfo) {
+	servers := v.list.Peek().Servers
+	if i := slices.IndexFunc(servers, func(s contract.MCPServerInfo) bool { return s.Name == info.Name }); i >= 0 {
+		servers[i] = info
+		v.list.Notify()
+	}
 }
 
 func (a *App) changeConnection(ctx context.Context, server contract.MCPServerInfo, target contract.MCPState) (contract.MCPServerInfo, string) {

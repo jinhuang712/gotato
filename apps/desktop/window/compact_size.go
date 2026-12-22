@@ -94,6 +94,10 @@ func (a *App) setSize(model string, tokens int) {
 				a.sizes.problem.Set(problemOf("The size could not be changed", err))
 				return
 			}
+			a.settingsChanged(func(cv *conversation) bool {
+				info, ok := a.session(cv.id)
+				return ok && info.Model == model
+			})
 			a.loadSizes()
 		})
 	}()

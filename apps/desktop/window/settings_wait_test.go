@@ -1,0 +1,137 @@
+package window
+
+import (
+	"testing"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/models"
+)
+
+// runningIn adds a conversation of the ID id to a, in the folder dir and on
+// model, whose Run goes.
+func runningIn(a *App, id, dir, model string) *conversation {
+	cv := newConversation(id, func() {})
+	head := core.NewHeader(models.SessionID(id), models.RunID("run-"+id), 1)
+	head.Number = 1
+	cv.live.Peek().Apply(core.RunStarted{Header: head})
+	a.convs[id] = cv
+	a.sessions.Set(append(a.sessions.Peek(), contract.SessionInfo{ID: id, Workspace: dir, Model: model}))
+	return cv
+}
+
+// noted reports whether a conversation ends with the note of changed settings.
+func noted(cv *conversation) bool {
+	run := cv.live.Peek().Run()
+	rows := cv.withSettingsNote(streamRows(cv.live.Peek().Items(), run), run)
+	return len(rows) > 0 && rows[len(rows)-1].item == settingsNote
+}
+
+// A change of the settings shows in the conversations whose task runs with
+// them, and in no other, until the task ends.
+func TestAChangeOfSettingsIsNotedWhereItCounts(t *testing.T) {
+	a := New(Config{Home: "/home/sam"})
+	t.Cleanup(a.Close)
+	a.sessions.Set(nil)
+	a.spaces.list.Set(contract.WorkspaceList{Workspaces: []contract.WorkspaceInfo{{ID: "w", Dir: "/spaces/w", Folders: []contract.WorkspaceFolder{{Path: "~/shop"}, {Path: "/work/shop"}}}}})
+	for name, c := range map[string]struct {
+		dir   string
+		holds bool
+	}{
+		"folder": {"/work/shop", true}, "inner": {"/work/shop/api", true}, "space": {"/spaces/w", true},
+		"beside": {"/work/shopping", false}, "over": {"/work", false}, "none": {"", false},
+	} {
+		if got := a.worksIn(runningIn(a, name, c.dir, "m"), "/work/shop"); got != c.holds {
+			t.Errorf("a conversation in %q works in the folder: %v", c.dir, got)
+		}
+	}
+	if !a.worksIn(a.convs["space"], "/home/sam/shop") {
+		t.Error("a folder under the home folder is not found in its Workspace")
+	}
+
+	shop := func(cv *conversation) bool { return a.worksIn(cv, "/work/shop") }
+	atRest := newConversation("rest", func() {})
+	a.convs["rest"] = atRest
+	a.settingsChanged(shop)
+	if !noted(a.convs["inner"]) || noted(a.convs["beside"]) || noted(atRest) {
+		t.Error("the note stands in the wrong conversations")
+	}
+	a.settingsChanged(everyConversation)
+	if !noted(a.convs["beside"]) || noted(atRest) {
+		t.Error("a change that concerns every task is not noted in each")
+	}
+
+	inner := a.convs["inner"]
+	end := core.NewHeader("inner", "run-inner", 1)
+	end.Number = 2
+	inner.live.Peek().Apply(core.RunEnded{Header: end, Status: core.RunStatusCompleted})
+	if noted(inner) {
+		t.Error("the note stays after the task")
+	}
+	next := core.NewHeader("inner", "run-next", 1)
+	next.Number = 3
+	inner.live.Peek().Apply(core.RunStarted{Header: next})
+	if noted(inner) {
+		t.Error("the note stands in the next task, which has the new settings")
+	}
+}
+
+// Each page of Settings that changes what a task runs with leaves the note.
+func TestThePagesThatLeaveTheNote(t *testing.T) {
+	t.Run("a rule", func(t *testing.T) {
+		r := rulesRig(t, keptSample())
+		all, alpha := runningIn(r.app, "all", "/elsewhere", "m"), runningIn(r.app, "alpha", workAlpha, "m")
+		r.turn("Write SQL in lower case.")
+		r.until("the rule's folder is told", func() bool { return noted(alpha) })
+		if noted(all) {
+			t.Error("a rule of one folder is noted in another")
+		}
+		r.turn("Ask before every git push.")
+		r.until("every task is told", func() bool { return noted(all) })
+	})
+	t.Run("an MCP server", func(t *testing.T) {
+		r := mcpRig(t, mcpSample())
+		cv := runningIn(r.app, "s9", "", "m")
+		if err := r.tt.Click("Turn off"); err != nil {
+			t.Fatal(err)
+		}
+		r.until("the task is told", func() bool { return noted(cv) })
+	})
+	t.Run("a size to compact at", func(t *testing.T) {
+		r := newRig(t)
+		same, other := runningIn(r.app, "s8", "", "anthropic/claude-haiku-5-5"), runningIn(r.app, "s9", "", "other/model")
+		r.app.setSize("anthropic/claude-haiku-5-5", 300_000)
+		r.until("the task on the model is told", func() bool { return noted(same) })
+		if noted(other) {
+			t.Error("the size of one model is noted for another")
+		}
+	})
+	t.Run("a refused change", func(t *testing.T) {
+		r := mcpRig(t, mcpSample())
+		cv := runningIn(r.app, "s9", "", "m")
+		r.daemon.mcp.mu.Lock()
+		r.daemon.mcp.refuse = "the file does not parse"
+		r.daemon.mcp.mu.Unlock()
+		if err := r.tt.Click("Turn off"); err != nil {
+			t.Fatal(err)
+		}
+		r.until("the refusal shows", func() bool { return r.shows("the file does not parse") })
+		if noted(cv) {
+			t.Error("a refused change is noted")
+		}
+	})
+}
+
+// The note is one of the conversation's own notices, at its end.
+func TestSnapshotSettingsNote(t *testing.T) {
+	a, cv := sampleConversation(t, func(e core.Event) bool {
+		s, ok := e.(core.ToolStarted)
+		return ok && string(s.CallID) == "c2"
+	})
+	a.settingsChanged(everyConversation)
+	if cv.live.Peek().Run() == (timeline.Run{}) || !noted(cv) {
+		t.Fatal("the sample's task is not told")
+	}
+	snap(t, "settings-note", snapWidth, snapHeight, a.View)
+}

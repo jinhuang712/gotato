@@ -126,7 +126,9 @@ func (a *App) turnRule(r contract.AtomicRuleInfo, on bool) {
 	a.turn(r.Path, func(ctx context.Context) error {
 		_, err := a.cfg.Backend.SetRuleEnabled(ctx, r.Slug, change)
 		return err
-	}, func() { a.rules.mark(r.Path, !on) })
+	}, func() { a.rules.mark(r.Path, !on) }, func(cv *conversation) bool {
+		return change.Workspace == "" || a.worksIn(cv, change.Workspace)
+	})
 }
 
 // turnSuggest lets the Agent suggest rules, or not.
@@ -135,12 +137,13 @@ func (a *App) turnSuggest(on bool) {
 	a.turn(suggestSwitch, func(ctx context.Context) error {
 		_, err := a.cfg.Backend.SetExperimental(ctx, contract.SetExperimental{Remember: &on})
 		return err
-	}, func() { a.rules.suggest.Set(!on) })
+	}, func() { a.rules.suggest.Set(!on) }, everyConversation)
 }
 
-// turn sends the change of the switch of a key, which shows already. When the
-// Daemon refuses it, undo turns the switch back and the page says why.
-func (a *App) turn(key string, do func(context.Context) error, undo func()) {
+// turn sends the change of the switch of a key, which shows already, and
+// concerns the conversations for which holds is true. When the Daemon refuses
+// it, undo turns the switch back and the page says why.
+func (a *App) turn(key string, do func(context.Context) error, undo func(), holds func(*conversation) bool) {
 	k := &a.rules
 	k.problem.Set("")
 	k.busy.Peek()[key] = true
@@ -153,6 +156,8 @@ func (a *App) turn(key string, do func(context.Context) error, undo func()) {
 			if err != nil {
 				undo()
 				k.problem.Set(problemOf("The change could not be saved", err))
+			} else {
+				a.settingsChanged(holds)
 			}
 			a.reloadRules()
 		})

@@ -73,6 +73,9 @@ type conversation struct {
 	// refusedCompaction is why the Daemon refused the last compaction the
 	// person asked for, shown in the compaction panel of the Context view.
 	refusedCompaction *ui.Signal[string]
+	// oldSettings is the Run in flight that goes on with the settings from
+	// before a change, and empty while there is none.
+	oldSettings *ui.Signal[models.RunID]
 	// stopAsked is the Run the person asked to stop, which is asked once.
 	stopAsked models.RunID
 	// lastSent is closed once the Daemon answered the last message the person
@@ -99,7 +102,7 @@ type feed struct {
 func newConversation(id string, stop context.CancelFunc) *conversation {
 	return &conversation{
 		id: id, stop: stop, live: ui.NewSignal(timeline.New()), read: ui.NewSignal(true), open: ui.NewSet[string](), place: ui.NewScrollState(), atEnd: true, stands: newStanding(), version: ui.NewSignal(models.MessageID("")), found: ui.NewSignal(foundRow{}),
-		held: map[string]bool{}, down: ui.NewSignal(false), problem: ui.NewSignal(""), refusedCompaction: ui.NewSignal(""), helpers: ui.NewSignal(helperCost{}),
+		held: map[string]bool{}, down: ui.NewSignal(false), problem: ui.NewSignal(""), refusedCompaction: ui.NewSignal(""), oldSettings: ui.NewSignal(models.RunID("")), helpers: ui.NewSignal(helperCost{}),
 	}
 }
 
