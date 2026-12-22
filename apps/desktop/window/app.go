@@ -25,6 +25,9 @@ type Config struct {
 	Post func(fn func())
 	// SetRunning tells the Dock whether any Session is running. Nil disables it.
 	SetRunning func(bool)
+	// SetMinSize sets the smallest size of the window, in points, as MinSize
+	// changes with the zoom. Nil leaves it.
+	SetMinSize func(width, height int)
 	// Home is the person's home directory, which a path is shown relative to.
 	Home string
 	// Workspace is the folder a new conversation works in until the person
@@ -76,6 +79,9 @@ type App struct {
 	// call that belongs to no conversation could not do.
 	loaded  *ui.Signal[bool]
 	problem *ui.Signal[string]
+	// unsent are the messages the Daemon refused while the person was
+	// elsewhere, in the order they were sent.
+	unsent *ui.Signal[[]unsent]
 
 	// sessions is the Daemon's list, most recently updated first, and
 	// selected the ID of the open one ("" before the first message of a new
@@ -226,7 +232,7 @@ func New(cfg Config) *App {
 	ctx, stop := context.WithCancel(context.Background())
 	return &App{
 		cfg: cfg, look: colors, ctx: ctx, stop: stop, convs: map[string]*conversation{}, followed: ui.NewSignal(0),
-		started: ui.NewSignal(0), loaded: ui.NewSignal(false), problem: ui.NewSignal(cfg.Problem),
+		started: ui.NewSignal(0), loaded: ui.NewSignal(false), problem: ui.NewSignal(cfg.Problem), unsent: ui.NewSignalFunc[[]unsent](nil, nil),
 		sessions: ui.NewSignalFunc([]contract.SessionInfo(nil), nil), selected: ui.NewSignal(""),
 		catalog: ui.NewSignalFunc(contract.Catalog{}, nil), status: ui.NewSignalFunc(contract.Status{}, nil),
 		link: ui.NewSignal(linkUp), startFailed: ui.NewSignal(false),

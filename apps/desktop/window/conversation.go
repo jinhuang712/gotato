@@ -156,7 +156,10 @@ func (a *App) focusComposer() {
 // OpenSession brings the Session requested by the CLI into view, even if
 // the window was inspecting Context. Call it on the UI thread.
 func (a *App) OpenSession(id string) {
+	// What went wrong before the window opened is not read yet.
+	problem := a.problem.Peek()
 	a.open(id)
+	a.problem.Set(problem)
 }
 
 // open shows the conversation of a Session and follows it.
@@ -165,9 +168,16 @@ func (a *App) open(id string) {
 	a.settingsShown.Set(false)
 	a.closeWorkspace()
 	a.closeSearch()
+	a.focusComposer()
+	a.choose(id)
+}
+
+// choose makes a conversation the one the window shows, under Settings or
+// whatever else is in its place, and follows it.
+func (a *App) choose(id string) {
+	a.problem.Set("")
 	a.pickedModel.Set("")
 	a.pickedEffort.Set("")
-	a.focusComposer()
 	if a.cfg.Backend != nil {
 		a.followNow(id)
 	}
@@ -328,6 +338,7 @@ func (a *App) submit(kind, text string) {
 	if a.cfg.Backend == nil || strings.TrimSpace(text) == "" {
 		return
 	}
+	a.problem.Set("")
 	cv := a.conv()
 	files, shown := a.carried(text), namedIn(text, a.handing.files.Peek())
 	text = said(text)
@@ -347,7 +358,7 @@ func (a *App) submit(kind, text string) {
 		return
 	}
 	if cv == nil {
-		go a.begin(a.workspace.Peek(), prompt)
+		go a.begin(a.workspace.Peek(), prompt, a.started.Peek())
 		return
 	}
 	cv.stands.sending = true
@@ -355,15 +366,14 @@ func (a *App) submit(kind, text string) {
 	cv.inOrder(func() { a.prompt(cv, kind, prompt) })
 }
 
-// begin creates a Session in workspace and starts its first Run. It runs off
-// the UI thread.
-func (a *App) begin(workspace string, p contract.Prompt) {
+// begin creates a Session in workspace and starts its first Run. started is
+// the new conversation the message was sent in. It runs off the UI thread.
+func (a *App) begin(workspace string, p contract.Prompt, started int) {
 	info, err := a.cfg.Backend.NewSession(a.ctx, contract.NewSession{Workspace: workspace})
 	if err != nil {
 		a.cfg.Post(func() {
 			delete(a.handing.sent, strings.TrimSpace(p.Text))
-			a.draft.Set(a.adopt(p.Text, p.Attachments))
-			a.problem.Set(notSent(err))
+			a.giveBack(unsent{text: p.Text, files: p.Attachments, why: notSent(err)})
 		})
 		return
 	}
@@ -371,8 +381,11 @@ func (a *App) begin(workspace string, p contract.Prompt) {
 	defer close(answered)
 	a.cfg.Post(func() {
 		a.sessions.Set(append([]contract.SessionInfo{info}, a.sessions.Peek()...))
-		a.open(info.ID)
+		a.followNow(info.ID)
 		a.convs[info.ID].lastSent = answered
+		if a.selected.Peek() == "" && a.started.Peek() == started {
+			a.choose(info.ID)
+		}
 	})
 	err = a.cfg.Backend.Prompt(a.ctx, info.ID, p)
 	a.cfg.Post(func() { a.sent(info.ID, p.Text, p.Attachments, err) })
@@ -417,8 +430,7 @@ func (a *App) queue(cv *conversation, m contract.Message) {
 	})
 }
 
-// sent records how a message went: a refused one goes back into the composer,
-// files and all, over what the person typed since, with the reason over it.
+// sent records how a message went: a refused one goes back to the person.
 func (a *App) sent(id, text string, files []contract.Attachment, err error) {
 	cv := a.convs[id]
 	switch {
@@ -427,10 +439,7 @@ func (a *App) sent(id, text string, files []contract.Attachment, err error) {
 		cv.problem.Set("")
 		a.dropSent()
 	default:
-		a.refused(cv, text, err)
-		if a.selected.Peek() == id {
-			a.takeUp(text, files)
-		}
+		a.giveBack(unsent{session: id, text: text, files: files, why: a.refused(cv, text, err)})
 	}
 }
 
@@ -442,26 +451,28 @@ var refusedWhys = map[string]string{
 	"is over the maximum Message bytes": "the text is too long",
 }
 
+// failedToSend says that a message was not sent.
+const failedToSend = "The message was not sent"
+
 // notSent says that a message was not sent, and why.
 func notSent(err error) string {
-	const failed = "The message was not sent"
 	for end, words := range refusedWhys {
 		if strings.HasSuffix(err.Error(), end) {
-			return failed + ": " + words
+			return failedToSend + ": " + words
 		}
 	}
-	return problemOf(failed, err)
+	return problemOf(failedToSend, err)
 }
 
-// refused says over the composer why the Daemon refused a message.
-func (a *App) refused(cv *conversation, text string, err error) {
+// refused takes note that the Daemon refused a message, and returns why, or
+// "" when the line over the composer already says what to do.
+func (a *App) refused(cv *conversation, text string, err error) string {
 	delete(a.handing.sent, strings.TrimSpace(text))
 	cv.stands.sending = false
-	cv.problem.Set(notSent(err))
 	if a.unconnected() && client.IsCode(err, contract.CodeNoKey) {
-		// The line over the composer already says what to do.
-		cv.problem.Set("")
+		return ""
 	}
+	return notSent(err)
 }
 
 // abort stops the Run in flight of the open conversation. One stop of a Run

@@ -66,6 +66,9 @@ type fakeDaemon struct {
 	// goes. A message is queued for that Run.
 	busy   error
 	keySet bool
+	// slow, when a test sets it, holds back how the Daemon answers a new
+	// conversation or a message, until the test gives the answer.
+	slow   chan error
 	events chan core.Event
 	// records are the Events each conversation was sent, which it is sent
 	// again when it is opened again.
@@ -120,7 +123,18 @@ func (d *fakeDaemon) NewSession(_ context.Context, s contract.NewSession) (contr
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.created = append(d.created, s)
-	return contract.SessionInfo{ID: "s1", Workspace: s.Workspace}, nil
+	return contract.SessionInfo{ID: "s1", Workspace: s.Workspace}, d.answer()
+}
+
+// answer waits for the answer that a test holds back. The caller holds mu.
+func (d *fakeDaemon) answer() error {
+	slow := d.slow
+	if slow == nil {
+		return nil
+	}
+	d.mu.Unlock()
+	defer d.mu.Lock()
+	return <-slow
 }
 
 func (d *fakeDaemon) Rename(_ context.Context, session, title string) error {
@@ -148,14 +162,14 @@ func (d *fakeDaemon) Prompt(_ context.Context, _ string, p contract.Prompt) erro
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.prompts = append(d.prompts, p)
-	return cmp.Or(d.busy, d.refuse)
+	return cmp.Or(d.answer(), d.busy, d.refuse)
 }
 
 func (d *fakeDaemon) Send(_ context.Context, _ string, m contract.Message) (contract.Sent, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.messages = append(d.messages, m)
-	return contract.Sent{MessageID: "q1", Queued: true}, d.refuse
+	return contract.Sent{MessageID: "q1", Queued: true}, cmp.Or(d.answer(), d.refuse)
 }
 
 func (d *fakeDaemon) Withdraw(_ context.Context, _, message string) (contract.Withdrawn, error) {

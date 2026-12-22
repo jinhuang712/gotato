@@ -1,6 +1,7 @@
 package window
 
 import (
+	"math"
 	"slices"
 
 	"github.com/egoist/mygo/ui"
@@ -19,6 +20,9 @@ const (
 	// roomLeast is the narrowest the conversation gets between both side
 	// panes, which leaves room for Stop. With less, one pane shows at a time.
 	roomLeast = 320
+	// roomStop is the narrowest the conversation gets beside the Overview
+	// alone, in the smallest window: Stop is still in reach.
+	roomStop = 210
 	// roomLow is the height under which the cards over the composer
 	// stand as one line, so that the conversation keeps room to be read.
 	roomLow = 600
@@ -39,11 +43,30 @@ func zoomNext(z float32, way int) float32 {
 	return z
 }
 
+// minWidth and minHeight are the smallest the window gets, in points.
+const (
+	minWidth  = 640
+	minHeight = 480
+)
+
+// MinSize is the smallest size of the window at the zoom the person chose,
+// which leaves room for Stop beside the Overview.
+func (a *App) MinSize() (width, height int) {
+	zoom := float64(a.prefs.Peek().Zoom)
+	return max(minWidth, int(math.Ceil(zoom*(overviewWidth+1+roomStop)))), minHeight
+}
+
 // followRoom zooms the window as the person chose, takes the keys that
 // zoom it, and reads the room its content has.
 func (a *App) followRoom() {
 	c := ui.Current()
-	ui.Effect(func() { c.SetZoom(a.prefs.Get().Zoom) })
+	zoom := ui.NewMemo(func() float32 { return a.prefs.Get().Zoom })
+	ui.Effect(func() { c.SetZoom(zoom.Get()) })
+	ui.Watch(zoom.Get, func(float32, float32) {
+		if a.cfg.SetMinSize != nil {
+			a.cfg.SetMinSize(a.MinSize())
+		}
+	})
 	a.keys["zoom_in"].bind(a.ZoomIn)
 	a.keys["zoom_out"].bind(a.ZoomOut)
 	a.keys["actual_size"].bind(a.ActualSize)

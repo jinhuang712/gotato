@@ -1,0 +1,92 @@
+package window
+
+import (
+	"slices"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+)
+
+// unsent is a message that the Daemon refused, with why. session is the
+// conversation it was for, and "" says a new one, which was not made.
+type unsent struct {
+	session, text, why string
+	files              []contract.Attachment
+}
+
+// giveBack gives a refused message back to the person: into the composer,
+// files and all, over what they typed since, with the reason over it. While
+// they are in another conversation it waits in a line of its own.
+func (a *App) giveBack(m unsent) {
+	if a.selected.Peek() != m.session {
+		// [DATA-LOSS] the composer holds what the person types for another conversation.
+		a.unsent.Update(func(all []unsent) []unsent { return append(slices.Clone(all), m) })
+		return
+	}
+	problem := a.problem
+	if cv := a.convs[m.session]; cv != nil {
+		problem = cv.problem
+	}
+	problem.Set(m.why)
+	a.takeUp(m.text, m.files)
+}
+
+// unsentHere is the refused messages that the window shows: those of the open
+// conversation, or else those of new ones, which have no other place. A
+// binding that calls it follows both.
+func (a *App) unsentHere() []unsent {
+	all, open := a.unsent.Get(), a.selected.Get()
+	of := func(session string) []unsent {
+		return slices.DeleteFunc(slices.Clone(all), func(m unsent) bool { return m.session != session })
+	}
+	if here := of(open); len(here) > 0 {
+		return here
+	}
+	return of("")
+}
+
+// unsentText says how many messages were refused, and why when it is one.
+func (a *App) unsentText() string {
+	here := a.unsentHere()
+	switch {
+	case len(here) == 0:
+		return ""
+	case len(here) > 1 && here[0].session == "" && a.selected.Get() != "":
+		return plural(len(here), "message") + " of new conversations were not sent"
+	case len(here) > 1:
+		return plural(len(here), "message") + " were not sent"
+	case here[0].session == "" && a.selected.Get() != "":
+		return "The first message of a new conversation was not sent"
+	}
+	return orDefault(here[0].why, failedToSend)
+}
+
+// givenBack builds the line for the messages that were refused while the
+// person was elsewhere.
+func (a *App) givenBack() {
+	ui.Show(func() bool { return len(a.unsentHere()) > 0 }, func() {
+		a.lostLine("unsent", a.unsentText, func() bool { return true }, a.restoreUnsent, func() { a.dismissUnsent() })
+	})
+}
+
+// restoreUnsent puts the refused messages back into the composer, in the
+// order they were sent, over what the person is typing.
+func (a *App) restoreUnsent() {
+	back := a.dismissUnsent()
+	if len(back) > 0 && back[0].session != a.selected.Peek() {
+		a.startNew()
+	}
+	for _, m := range slices.Backward(back) {
+		a.takeUp(m.text, m.files)
+	}
+}
+
+// dismissUnsent puts the refused messages that show away, and returns them.
+func (a *App) dismissUnsent() []unsent {
+	here := ui.Untrack(a.unsentHere)
+	if len(here) > 0 {
+		a.unsent.Set(slices.DeleteFunc(slices.Clone(a.unsent.Peek()), func(m unsent) bool { return m.session == here[0].session }))
+	}
+	return here
+}

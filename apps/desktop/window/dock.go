@@ -33,6 +33,7 @@ func (a *App) dockBlocks() {
 	a.banner()
 	a.connectLine()
 	a.dropped()
+	a.givenBack()
 	a.sizeHint()
 	a.ruleCard()
 	a.cardsIn(placeComposer)
@@ -156,16 +157,23 @@ func droppedText(lost []timeline.Queued) string {
 // and puts their text back into the composer on demand.
 func (a *App) dropped() {
 	ui.Show(func() bool { return len(a.droppedHere()) > 0 }, func() {
-		ui.Row().Style(s.Gap(gapLoose), s.Padding(gapTight, gapTight, gapTight, blockPad), s.Radius(radiusBlock), s.Background(a.look.fill)).Children(func() {
-			a.mark(iconDropped, a.look.text2, toolIconSize)
-			ui.Text(func() string { return droppedText(a.droppedHere()) }).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-			ui.Show(func() bool {
-				return slices.ContainsFunc(a.droppedHere(), func(q timeline.Queued) bool { return q.Text != "" })
-			}, func() {
-				a.textButton("restore", "Restore draft", nil, nil).OnClick(a.restoreLost)
-			})
-			a.iconButton("dismiss-dropped", iconClose, "Dismiss").OnClick(a.clearDropped)
+		a.lostLine("dropped", func() string { return droppedText(a.droppedHere()) }, func() bool {
+			return slices.ContainsFunc(a.droppedHere(), func(q timeline.Queued) bool { return q.Text != "" })
+		}, a.restoreLost, a.clearDropped)
+	})
+}
+
+// lostLine builds a line that says which messages did not reach the Agent,
+// with a button that restores them, while there is a text to restore, and one
+// that dismisses them. key names its buttons.
+func (a *App) lostLine(key string, text func() string, restorable func() bool, restore, dismiss func()) {
+	ui.Row().Style(s.Gap(gapLoose), s.Padding(gapTight, gapTight, gapTight, blockPad), s.Radius(radiusBlock), s.Background(a.look.fill)).Children(func() {
+		a.mark(iconDropped, a.look.text2, toolIconSize)
+		ui.Text(text).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		ui.Show(restorable, func() {
+			a.textButton("restore-"+key, "Restore draft", nil, nil).OnClick(restore)
 		})
+		a.iconButton("dismiss-"+key, iconClose, "Dismiss").OnClick(dismiss)
 	})
 }
 

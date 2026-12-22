@@ -151,6 +151,40 @@ func TestSettingsMakeRoom(t *testing.T) {
 	}
 }
 
+// The smallest window grows with the zoom, so that Stop stays in reach beside
+// the Overview at every zoom.
+func TestStopIsInReachAtEveryZoom(t *testing.T) {
+	a, _ := sampleConversation(t, func(e core.Event) bool {
+		s, ok := e.(core.ToolStarted)
+		return ok && string(s.CallID) == "c2"
+	})
+	var width, height int
+	a.cfg.SetMinSize = func(w, h int) { width, height = w, h }
+	tt := ui.NewTester(a.View, minWidth, minHeight)
+	a.ToggleOverview()
+	for _, zoom := range []float32{0.8, 1.25, 1.5, 1.75, 2, 1} {
+		a.zoomTo(zoom)
+		settle(tt)
+		if w, h := a.MinSize(); width != w || height != h {
+			t.Fatalf("at %v the window is told %d by %d, want %d by %d", zoom, width, height, w, h)
+		}
+		tt.Resize(float32(width), float32(height))
+		settle(tt)
+		if _, ok := tt.Find("Context card"); !ok {
+			t.Errorf("at %v the Overview does not show", zoom)
+		}
+		stop, ok := tt.AccessNamed("Stop")
+		// The bounds are in points of the window, and the panes in zoomed ones.
+		right := (a.windowWidth() - overviewWidth) * zoom
+		if b := stop.Bounds; !ok || b.X < 0 || b.X+b.W > right || b.Y+b.H > float32(height) {
+			t.Errorf("at %v Stop stands at %+v, past %v", zoom, b, right)
+		}
+	}
+	if width != minWidth {
+		t.Errorf("at its own size the window gets no smaller than %d", width)
+	}
+}
+
 // While a task runs, Stop stays in the window and no pane covers it, whichever
 // side panes the person opens and in whichever order. Where both do not fit,
 // the one asked for last shows, and the other is back once it goes.

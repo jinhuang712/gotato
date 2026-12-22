@@ -17,12 +17,9 @@ import (
 )
 
 const (
-	// windowWidth and windowHeight are the size the window opens at, and
-	// windowMinWidth and windowMinHeight the smallest it gets, in points.
-	windowWidth     = 1180
-	windowHeight    = 780
-	windowMinWidth  = 640
-	windowMinHeight = 480
+	// windowWidth and windowHeight are the size the window opens at, in points.
+	windowWidth  = 1180
+	windowHeight = 780
 	// prefsFile holds the window preferences in the data folder.
 	prefsFile = "window.json"
 	// keyFile is the name of the key file in the configuration folder, and
@@ -65,6 +62,7 @@ func runWindow(session string) error {
 		Home:       home,
 		SetRunning: prepareDockMotion(),
 		Post:       func(fn func()) { win.Update(fn) },
+		SetMinSize: func(width, height int) { win.SetMinimumSize(width, height) },
 		PickFolder: func(from string) (string, bool) { return pickFolder(win, from) },
 		PickFiles:  func(from string) []string { return pickFiles(win, from) },
 		Preview:    preview,
@@ -86,9 +84,10 @@ func runWindow(session string) error {
 }
 
 func newWindow(app *window.App) *mygo.Window {
+	least, low := app.MinSize()
 	return mygo.NewWindow(mygo.WindowOptions{
 		Title: "Gotato", Width: windowWidth, Height: windowHeight,
-		MinWidth: windowMinWidth, MinHeight: windowMinHeight,
+		MinWidth: least, MinHeight: low,
 		TitleBarStyle: mygo.TitleBarHiddenInset,
 		Content: ui.View(func() {
 			app.View()

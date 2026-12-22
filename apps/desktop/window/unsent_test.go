@@ -1,0 +1,160 @@
+package window
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+)
+
+// slowRig is a window in a new conversation, whose Daemon answers when the
+// test says so.
+func slowRig(t *testing.T) *rig {
+	r := newRig(t)
+	r.daemon.slow = make(chan error)
+	r.app.sessions.Set([]contract.SessionInfo{{ID: "s2", Title: "Another task"}})
+	r.app.startNew()
+	settle(r.tt)
+	return r
+}
+
+// made has the Daemon make the new conversation and take its first message.
+func (r *rig) made() {
+	r.t.Helper()
+	r.daemon.slow <- nil
+	r.daemon.slow <- nil
+	r.until("the conversation is made", func() bool { return r.app.convs["s1"] != nil })
+}
+
+// The first message of a new conversation takes its time. What the person
+// typed or opened meanwhile stays.
+func TestASlowFirstMessage(t *testing.T) {
+	t.Run("made while the person types on", func(t *testing.T) {
+		r := slowRig(t)
+		r.say("first", 0)
+		r.tt.Type("second")
+		r.made()
+		if r.app.selected.Peek() != "s1" || r.app.draft.Peek() != "second" {
+			t.Errorf("the window shows %q, and the composer holds %q", r.app.selected.Peek(), r.app.draft.Peek())
+		}
+	})
+	t.Run("made while the person reads another", func(t *testing.T) {
+		r := slowRig(t)
+		r.say("first", 0)
+		r.app.open("s2")
+		r.made()
+		if got := r.app.selected.Peek(); got != "s2" {
+			t.Errorf("the window went to %q", got)
+		}
+	})
+	t.Run("made while the person starts another", func(t *testing.T) {
+		r := slowRig(t)
+		r.say("first", 0)
+		r.app.startNew()
+		r.made()
+		if got := r.app.selected.Peek(); got != "" {
+			t.Errorf("the window went to %q", got)
+		}
+	})
+	t.Run("made while the person is in Settings", func(t *testing.T) {
+		r := slowRig(t)
+		r.say("first", 0)
+		r.app.ToggleSettings()
+		r.made()
+		if !r.app.settingsShown.Peek() {
+			t.Error("Settings closed")
+		}
+		r.app.ToggleSettings()
+		if got := r.app.selected.Peek(); got != "s1" {
+			t.Errorf("behind Settings the window shows %q", got)
+		}
+	})
+	t.Run("refused while the person types on", func(t *testing.T) {
+		r := slowRig(t)
+		r.say("first", 0)
+		r.tt.Type("second")
+		r.daemon.slow <- errRefused
+		r.until("the refusal shows", func() bool { return r.shows(errRefused.Message) })
+		if got := r.app.draft.Peek(); got != "first\n\nsecond" {
+			t.Errorf("the composer holds %q", got)
+		}
+	})
+}
+
+// A new conversation that the Daemon did not make has no place in the list,
+// so the window offers its message wherever the person is.
+func TestAFirstMessageRefusedWhileElsewhere(t *testing.T) {
+	r := slowRig(t)
+	r.say("first", 0)
+	r.app.open("s2")
+	r.tt.Type("for another task")
+	r.daemon.slow <- errRefused
+	r.until("the refusal shows", func() bool { return r.shows("The first message of a new conversation was not sent") })
+	if got := r.app.draft.Peek(); got != "for another task" {
+		t.Errorf("the composer holds %q", got)
+	}
+	r.clickNamed("Restore draft")
+	settle(r.tt)
+	if r.app.selected.Peek() != "" || r.app.draft.Peek() != "first\n\nfor another task" {
+		t.Errorf("the window shows %q, and the composer holds %q", r.app.selected.Peek(), r.app.draft.Peek())
+	}
+	if r.shows("not sent") {
+		t.Error("the line stays after the message came back")
+	}
+}
+
+// Messages refused while the person is in another conversation wait in their
+// own, files and all, and leave alone what the person types.
+func TestAMessageRefusedWhileElsewhere(t *testing.T) {
+	r := slowRig(t)
+	r.running()
+	r.pasteImage(pngOf(t, 4, 4, teal))
+	r.tt.Type("look at this")
+	r.say("", 0)
+	r.say("and then this", 0)
+	r.app.open("s2")
+	r.tt.Type("for another task")
+	r.daemon.slow <- errRefused
+	r.daemon.slow <- errRefused
+	r.until("both are refused", func() bool { return len(r.app.unsent.Peek()) == 2 })
+	if got := r.app.draft.Peek(); got != "for another task" {
+		t.Errorf("the composer holds %q", got)
+	}
+	if r.shows("not sent") {
+		t.Errorf("another conversation shows %q", r.tt.Texts())
+	}
+	r.app.open("s1")
+	r.until("the conversation says so", func() bool { return r.shows("2 messages were not sent") })
+	r.clickNamed("Restore draft")
+	settle(r.tt)
+	if got, want := said(r.app.draft.Peek()), "[Image #1]look at this\n\nand then this\n\nfor another task"; got != want {
+		t.Errorf("the composer holds %q, want %q", got, want)
+	}
+	if got := r.tiles(); !slices.Equal(got, []string{"Image #1"}) {
+		t.Errorf("the composer shows %q", got)
+	}
+	if r.shows("not sent") {
+		t.Error("the line stays after the messages came back")
+	}
+}
+
+// What could not be done is said until the person goes on.
+func TestAProblemGoesAsThePersonGoesOn(t *testing.T) {
+	for name, goOn := range map[string]func(*rig){
+		"another conversation": func(r *rig) { r.app.open("s2") },
+		"a new conversation":   func(r *rig) { r.app.startNew() },
+		"a message":            func(r *rig) { r.say("go on", 0) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t)
+			r.running()
+			r.app.problem.Set("The conversation could not be renamed.")
+			settle(r.tt)
+			if !r.shows("could not be renamed") {
+				t.Fatal("the problem does not show")
+			}
+			goOn(r)
+			r.until("the problem goes", func() bool { return !r.shows("could not be renamed") })
+		})
+	}
+}
