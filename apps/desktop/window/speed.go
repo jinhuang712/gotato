@@ -130,8 +130,11 @@ func (a *App) followSpeed() {
 		}
 		return replyOutput{}
 	})
+	u.replies = ui.NewMemoFunc(func() []timeline.TurnUsage {
+		return withReplyOutput(u.requests.Get(), reply.Get())
+	}, slices.Equal[[]timeline.TurnUsage])
 	settled := ui.NewMemoFunc(func() *speedSummary {
-		sum, _ := speedOf(withReplyOutput(u.requests.Get(), reply.Get()), timeline.LiveSpeed{})
+		sum, _ := speedOf(u.replies.Get(), timeline.LiveSpeed{})
 		return &sum
 	}, samePtr[speedSummary])
 	live := ui.NewMemo(func() timeline.LiveSpeed {

@@ -108,24 +108,33 @@ var (
 // mounted underneath, retaining its draft, selection and scroll position.
 func (a *App) contextView(cv *conversation, target inspectionTarget) {
 	preview := ui.NewSignal(false)
+	var speed *speedView
+	if target.card == cardSpeed {
+		speed = a.newSpeedView()
+	}
 	a.keys["escape"].bind(func() {
 		if preview.Peek() {
 			preview.Set(false)
 			return
 		}
-		a.collapseInspection()
+		if speed == nil || !speed.dismiss() {
+			a.collapseInspection()
+		}
 	})
 	if _, known := a.sizeOf(a.model()); target.card == cardContext && !known && a.sizes.asks == 0 && a.cfg.Backend != nil {
 		a.readSizes(a.cfg.Backend.SoftCeilings)
 	}
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(contextInset), s.Background(a.look.fill)).Children(func() {
 		ui.Column().Key("context-window").Style(contextMotion, s.Grow(1), s.MinHeight(0), s.Background(a.look.canvas), s.Radius(radiusComposer), s.Overflow(s.Clip)).Children(func() {
-			a.inspectionHeader(preview, target.card, cv)
-			if target.card == cardContext {
+			a.inspectionHeader(preview, target.card, cv, speed)
+			switch target.card {
+			case cardContext:
 				a.contextProfile(cv, preview, target.item)
-				return
+			case cardSpeed:
+				speed.page()
+			default:
+				a.expandedCard(cv, target.card)
 			}
-			a.expandedCard(cv, target.card)
 		})
 	})
 }
@@ -157,7 +166,7 @@ func (a *App) contextProfile(cv *conversation, preview *ui.Signal[bool], target 
 	})
 }
 
-func (a *App) inspectionHeader(preview *ui.Signal[bool], card string, cv *conversation) {
+func (a *App) inspectionHeader(preview *ui.Signal[bool], card string, cv *conversation, speed *speedView) {
 	c := ui.Current()
 	bar := c.TitleBar()
 	ui.Row().DragWindow().Style(s.Height(contextHeaderHeight), s.NoShrink(true), s.Gap(gapLoose), s.Dynamic(func() s.Attr {
@@ -184,6 +193,9 @@ func (a *App) inspectionHeader(preview *ui.Signal[bool], card string, cv *conver
 				a.textButton("context-messages", "Preview", contextEye, nil).Label(messagesTitle).Tooltip(messagesTitle).OnClick(func() { preview.Set(true) })
 			})
 		}
+		if speed != nil {
+			speed.notesButton()
+		}
 		switch card {
 		case cardContext, usageTarget, cardCost, cardCache, cardSpeed:
 			a.iconButton("copy-context", iconCopy, "Copy report as JSON").OnClick(func() { c.WriteClipboard(a.contextJSON(cv)) })
@@ -201,7 +213,7 @@ func (a *App) expandedCard(cv *conversation, card string) {
 	}
 	details := a.face(cv, a.prefs.Peek().card(card)).details
 	switch card {
-	case cardCost, cardCache, cardSpeed:
+	case cardCost, cardCache:
 		a.wideInspection(details)
 	case cardProgress:
 		a.inspectionPage(details)
