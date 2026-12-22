@@ -131,7 +131,7 @@ type RememberArgs struct {
 	Priority    string   `json:"priority,omitempty" enum:"high,normal,low" description:"Default: normal. Relative precedence within the same required group"`
 	Paths       []string `json:"paths,omitempty" description:"Optional glob patterns (e.g. '**/*.go'); omit for always-on rules"`
 	Body        string   `json:"body,omitempty" description:"Markdown instruction body (required for create and update)"`
-	Reason      string   `json:"reason,omitempty" description:"Brief explanation of why this rule is being proposed"`
+	Reason      string   `json:"reason,omitempty" description:"One short sentence to the user, as 'you', on why you suggest this rule"`
 }
 
 // RuleProposal is one queued rule change awaiting human approval.
