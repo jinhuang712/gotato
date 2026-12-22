@@ -12,7 +12,7 @@ import (
 // under which the controls and the legend go under the names of the charts.
 const (
 	cacheStacked  = 690
-	cacheEndOver  = 22
+	cacheEndUnder = 22
 	cacheEndApart = 28
 )
 
@@ -51,9 +51,9 @@ func (v *cacheView) main(layout ui.Reader[trendLayout]) {
 			return "No reply in this conversation reported reading from the cache or writing to it."
 		}, nil)
 	}, func() {
+		v.ending()
 		v.charts(layout)
 		ui.DynamicOn(func() cacheFigures { return cacheFigures{layout.Get(), v.series.Get().writes} }, v.figures)
-		v.ending()
 	})
 }
 
@@ -126,13 +126,13 @@ func (v *cacheView) figures(f cacheFigures) {
 	})
 }
 
-// ending builds the line that says when the cache ends and what it saved on the
-// requests of the range, each while it is known.
+// ending builds the first line, which says when the cache ends and what it saved
+// on the requests of the range, each while it is known.
 func (v *cacheView) ending() {
 	a := v.a
 	saved := ui.NewMemo(func() string { return a.savedText(v.shown.Get().requests) })
 	ui.Show(func() bool { return a.usage.ends.Get().Known || saved.Get() != "" }, func() {
-		ui.Row().Key("ending").Style(s.Wrap(true), s.Gap(cacheEndApart), s.GapY(gapTight), s.NoShrink(true), s.Margin(cacheEndOver, 0, 0, 0)).Children(func() {
+		ui.Row().Key("ending").Style(s.Wrap(true), s.Gap(cacheEndApart), s.GapY(gapTight), s.NoShrink(true), s.Margin(0, 0, cacheEndUnder, 0)).Children(func() {
 			ui.DynamicOn(a.usage.ends.Get, a.endsLine)
 			ui.DynamicOn(saved.Get, a.savedLine)
 		})

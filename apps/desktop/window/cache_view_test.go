@@ -44,6 +44,9 @@ func (r *cardRig) saysNone(texts ...string) {
 func TestCacheViewOpens(t *testing.T) {
 	r := recordCacheRig(t)
 	r.saysAll("Hit rate 81.2%", "7 misses", "All 67 replies", "Total input", "874,054", "Cache hit", "710,144", "Not cached", "163,910", "Cache misses", "7", "Cache expires in", "42m", "Saved")
+	if line, rate := r.mustFind("Cache expires in"), r.mustFind("Hit rate 81.2%"); line.Y+line.H > rate.Y {
+		t.Errorf("the line of the cache stands at %v, under the hit rate at %v", line, rate)
+	}
 	r.saysNone("Cache write", "Nothing saved yet")
 	written := cacheRig(t, writtenInputs(), speedTestWidth, speedTestHeight)
 	written.saysAll("Hit rate 81.2%", "Cache write", "710,144")
@@ -139,6 +142,8 @@ func TestCacheRings(t *testing.T) {
 // brings them into view.
 func TestCacheMissList(t *testing.T) {
 	r := cacheRig(t, recordInputs(), speedTestWidth, 560)
+	r.tt.Scroll(ui.Point{X: 800, Y: 300}, 0, 2000)
+	settle(r.tt)
 	r.click("Cache misses")
 	r.saysAll("Back to charts", "Compacted", "88.9%", "26.3%")
 	if newest, oldest := r.mustFind("Miss 07:21:20"), r.mustFind("Miss 07:07:25"); newest.Y >= oldest.Y {
