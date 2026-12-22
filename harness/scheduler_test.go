@@ -36,6 +36,20 @@ func (c *fakeClock) set(t time.Time) {
 	c.mu.Unlock()
 }
 
+// intervalFiringEnded reports whether an interval schedule completed a Run and can
+// fire again. The outcome is recorded before the firing ends, and a tick
+// between the two is skipped as an overlap.
+func intervalFiringEnded(s *scheduler) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, item := range s.items {
+		if item.Kind == contract.ScheduleKindInterval && !item.running && item.LastStatus == string(core.RunStatusCompleted) {
+			return true
+		}
+	}
+	return false
+}
+
 func TestSchedulerAfterEveryCronAndRoutes(t *testing.T) {
 	t.Parallel()
 	clk := &fakeClock{cur: time.Date(2026, 6, 15, 8, 50, 0, 0, time.UTC)}
@@ -95,12 +109,7 @@ func TestSchedulerAfterEveryCronAndRoutes(t *testing.T) {
 		if everyRuns.Load() != 1 {
 			return false
 		}
-		for _, sc := range r.h.orch.sched.list() {
-			if sc.Kind == contract.ScheduleKindInterval && sc.LastStatus == string(core.RunStatusCompleted) {
-				return true
-			}
-		}
-		return false
+		return intervalFiringEnded(r.h.orch.sched)
 	})
 	if onceRuns.Load() != 0 || cronRuns.Load() != 0 {
 		t.Fatalf("unexpected early fire at +6m: once=%d cron=%d", onceRuns.Load(), cronRuns.Load())
