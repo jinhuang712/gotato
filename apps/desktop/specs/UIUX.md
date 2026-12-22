@@ -174,7 +174,7 @@ Cost, Cache and Speed each show their own summary across the inspection window. 
 
 **Cost.** In the [approved layout](../prototype/screens/s4-cost.html), lead with pricing and estimated content shares. Divide input into cache hits, cache writes and the remaining uncached tokens. Show output separately. Expand Tool results for file reads, commands, web and MCP. Count each child within its parent.
 
-Align cumulative spend and per-request charges in time, with a separate scale for each. Keep the columns visible while scrolling through requests. A hover on either side highlights the matching request without moving the list. Click to select it and open its charges. Escape clears the selection before it returns to the card. Default to newest first. Sorting by cost preserves the selected request and chart order.
+Align cumulative spend and per-request charges in time, with a separate scale for each. Under the cumulative total, draw the running sum of each content in the color of its bar, so a person sees which one grows with the total. The compactions' line is dashed. Keep the columns visible while scrolling through requests. A hover on either side highlights the matching request without moving the list. Click to select it and open its charges. Escape clears the selection before it returns to the card. Default to newest first. Sorting by cost preserves the selected request and chart order.
 
 **Cache.** The [approved layout](../prototype/screens/s4-cache.html) aligns hit rate above stacked input tokens for the same replies. Place uncached input at zero, reported writes in the middle and cache reads on top. The outer edge is total input. A shared cursor reveals the rate, total and token counts. When the provider omits writes, show only reads and the remainder.
 
@@ -344,4 +344,4 @@ The table lists defaults and planned shortcuts. `gotato config get keymap` lists
 - **Sizes of `S1` and `S2`:** the sidebar is `236pt` wide, the header `44pt` high, and the reading column at most `660pt`, with `24pt` at least on both sides. In `S1` the opening line stands `22pt` over the Composer, and the free room under them is `1.5` times that over them, so they look centered under the header. In `S2` the person's message stands at the right, at most `510pt` wide with corners of `18pt`, so that what was asked and what was answered are told apart without a name or a picture; a reply takes the whole column with no ground. The Composer's corners are `16pt`, those of a block `14pt`, and those of what opens from a click, a menu, a list to pick from or the details of a card, `7pt`, with `4pt` on a row of it.
 - **Performance (`GOALS.md`):** Smooth streaming (`M5`) and 1,000-message virtualized scrolling (`M6`) verified under `MYGO_FRAME_STATS` (`Tier 0`) against *Checks and measures of the window*.
 
-<!-- pmo-doc: 0.2.2 -->
+<!-- pmo-doc: 0.2.3 -->
