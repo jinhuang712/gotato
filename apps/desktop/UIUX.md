@@ -933,6 +933,10 @@ The prototype opens on C. The two breakdowns sort the estimated size of enabled 
 - 🟨 Settings view
 - ✅ MCP servers
 
+**Relates** (1):
+
+- ⬜ Desktop on-demand MCP loading and zero footprint when unused
+
 **Covered by** (1):
 
 - 🟨 Connect MCP servers and tweak appearance without restarting active Runs
