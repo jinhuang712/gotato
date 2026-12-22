@@ -24,7 +24,7 @@ UI and UX
 │   ├── 🟨 3.6 State: Progress reconciliation — State machine reconciling objective lifecycle facts against Agent-reported steps.  [state-progress-reconciliation]
 │   └── 🟨 3.7 State: Composer and sub-agent — State machine for attachment handling, edits/rewinds, forks, and sub-agent navigation.  [state-composer-and-sub-agent]
 ├── 🟨 4 S4 Full 3-pane workbench — Three-pane workbench: grouped/pinned Session sidebar, centered conversation stream, and draggable Overview cards.  [screen-workbench]
-│   ├── 🟨 4.1 Speed card (tok/s and TTFT) — Independent Speed overview card showing latest/average/peak tok/s, sparkline, and TTFT.  [part-speed-card]
+│   ├── ✅ 4.1 Speed card (tok/s and TTFT) — Independent Speed overview card showing latest/average/peak tok/s, sparkline, and TTFT.  [part-speed-card]
 │   ├── 🟨 4.2 State: Client-Daemon lifecycle — State machine for local Daemon auto-spawn, SSE reattach, upgrade drain, and idle exit.  [state-client-daemon]
 │   └── 🟨 4.3 State: Session lifecycle and Set Aside — State machine for Session residency, automatic Set Aside, and lazy disk reload.  [state-session-lifecycle]
 ├── 💭 5 S5 Quick Session launcher — Lightweight Command-K launcher for an isolated side Session (post-v0.1.0).  [screen-quick-session]
@@ -684,7 +684,7 @@ On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-ba
 <a id="part-speed-card"></a>
 ### 4.1 Speed card (tok/s and TTFT)
 
-`part-speed-card` · 🟨 building · P1 · part
+`part-speed-card` · ✅ verified · P1 · part
 
 Independent Speed overview card showing latest/average/peak tok/s, sparkline, and TTFT.
 
@@ -698,7 +698,7 @@ Independent `Speed` card in the right Overview sidebar showing output throughput
 
 - **Exploration prototype:** [card-speed.html](prototype/explorations/card-speed.html)
 
-**Expanded Speed, 2026-12-21.** The [approved prototype](prototype/screens/s4-speed.html) replays measurements from 67 replies. It records the design while native work continues. See *Pair speed and first token trends*.
+**Expanded Speed, 2026-12-21.** The [approved prototype](prototype/screens/s4-speed.html) replays measurements from 67 replies. The window draws this view with its own soft colors. See *Pair speed and first token trends*.
 
 | [Studies](prototype/explorations/speed.html) | What changed | Verdict |
 |---|---|---|
@@ -706,7 +706,7 @@ Independent `Speed` card in the right Overview sidebar showing output throughput
 | B | Align two curves on one horizontal axis | Chosen with smooth curves, a time window and no reply detail panel. |
 | C | Show time spent waiting and generating for one reply | This gives one reply more space than the trends. |
 
-**Proof**: Offscreen 2026-12-21. TestExpandedMeasurementScale and TestExpandedUsageFillsColumn check chart height and column alignment. TestOneTimerWhileCacheIsExpanded checks one countdown. Speed design only, 2026-12-21. Playwright matched all three studies and the approved page to their originals at 1244 and 430 px. Checked linked readings, averages and medians, time windows, compaction gaps and reset from an empty range.
+**Proof**: Offscreen 2026-12-22. TestExpandedUsageFillsColumn and TestExpandedMeasurementScale passed with the approved expanded view in the window. The card is unchanged. No person has used it on a lit screen.
 
 **Files** (3):
 

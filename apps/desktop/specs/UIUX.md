@@ -180,7 +180,7 @@ Align cumulative spend and per-request charges in time, with a separate scale fo
 
 Use the whole reply history or the last 24, 12 or 5 replies. Divide total reads by total input in the selected window. Highlight misses using the card’s reuse rule. The miss count opens events newest first. Selecting an event marks both charts. Show savings and lifetime only when known.
 
-**Speed.** The [approved layout](../prototype/screens/s4-speed.html) pairs output speed with first token delay. The two charts share a cursor and a time window. Show the latest readings until the person points at a sample. Update both headings in place. Do not open a reply detail panel.
+**Speed.** The [approved layout](../prototype/screens/s4-speed.html) pairs output speed with first token delay. The two charts share a cursor and a time window. Show the latest readings until the person points at a sample. A click pins the cursor there, and a second click or Escape releases it. Each vertical axis fits the samples in the selected window. Update both headings in place. Do not open a reply detail panel.
 
 Space replies evenly by default. Switch to elapsed time to see the duration of compaction gaps. Leave the curves broken at those gaps and show the interval when selected. Offer the full session, the last 1, 5 or 10 minutes and a custom range. If the range has no samples, offer to restore the full session.
 
@@ -344,4 +344,4 @@ The table lists defaults and planned shortcuts. `gotato config get keymap` lists
 - **Sizes of `S1` and `S2`:** the sidebar is `236pt` wide, the header `44pt` high, and the reading column at most `660pt`, with `24pt` at least on both sides. In `S1` the opening line stands `22pt` over the Composer, and the free room under them is `1.5` times that over them, so they look centered under the header. In `S2` the person's message stands at the right, at most `510pt` wide with corners of `18pt`, so that what was asked and what was answered are told apart without a name or a picture; a reply takes the whole column with no ground. The Composer's corners are `16pt`, those of a block `14pt`, and those of what opens from a click, a menu, a list to pick from or the details of a card, `7pt`, with `4pt` on a row of it.
 - **Performance (`GOALS.md`):** Smooth streaming (`M5`) and 1,000-message virtualized scrolling (`M6`) verified under `MYGO_FRAME_STATS` (`Tier 0`) against *Checks and measures of the window*.
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.2 -->

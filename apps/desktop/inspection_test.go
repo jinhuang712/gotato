@@ -433,4 +433,27 @@ func TestInspectionShowsWhatTheModelGot(t *testing.T) {
 	v.click("Toggle sidebar")
 	v.untilGone("New conversation")
 	v.checkLedger(answerTo(requests[len(requests)-1]))
+	v.tt.Key(0, ui.KeyEscape)
+	v.untilGone("Compaction · Segment #1")
+	v.checkSpeed(used)
+}
+
+// checkSpeed opens the Speed view from its card. It counts each reply once and
+// no compaction, adds up what the replies wrote, and has a gap where the
+// compaction took place.
+func (v *inspected) checkSpeed(used []models.Usage) {
+	v.t.Helper()
+	v.app.ToggleOverview()
+	v.press("Speed")
+	v.until("Output speed", "Total output")
+	var output uint64
+	for _, u := range used {
+		output += u.OutputTokens
+	}
+	texts := strings.Join(v.tt.Texts(), "\n")
+	for _, want := range []string{fmt.Sprintf("Replies\n%d\n", len(used)), fmt.Sprintf("Total output\n%d,%03d\n", output/1000, output%1000), "Compaction gaps\n1\n"} {
+		if !strings.Contains(texts, want) {
+			v.t.Errorf("the Speed view does not say %q: %q", want, v.tt.Texts())
+		}
+	}
 }
