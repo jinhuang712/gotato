@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 	"syscall"
@@ -77,6 +78,9 @@ func (s *Sandbox) command(ws, scratch, line string) *exec.Cmd {
 	cmd.Dir = ws
 	// [CONTRACT] Environ, not os.Environ, so that PWD names the workspace and not the Daemon's own folder.
 	cmd.Env = append(cmd.Environ(), contract.ScratchpadEnv+"="+scratch)
+	if s.cfg.CommandDir != "" {
+		cmd.Env = append(cmd.Env, "PATH="+os.Getenv("PATH")+string(os.PathListSeparator)+s.cfg.CommandDir)
+	}
 	cmd.SysProcAttr = groupAttr()
 	return cmd
 }

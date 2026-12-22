@@ -12,7 +12,8 @@ Designs
 ├── 4 Everything is a shared service  [everything-is-a-shared-service]
 ├── 5 Code tracks facts, the Agent reports intent  [code-tracks-facts-the-agent-reports]
 ├── 6 Memory follows idle time and leases, not manual cleanup  [memory-follows-idle-time-and-leases-not]
-└── 7 Gotato Runtime through its public API only  [gotato-runtime-through-its-public-api]
+├── 7 Gotato Runtime through its public API only  [gotato-runtime-through-its-public-api]
+└── 8 Configuration goes through the gotato command  [configuration-goes-through-the-command]
 ```
 
 ---
@@ -210,4 +211,22 @@ Legacy guideline: `7`.
 
 - Public API of the runtime only
 
-<!-- pmo-doc: 0.2.2 -->
+---
+
+<a id="configuration-goes-through-the-command"></a>
+## 8 Configuration goes through the gotato command
+
+`configuration-goes-through-the-command`
+
+A person, a script and the Agent change Gotato's configuration with `gotato config`, and the Daemon writes the files. The command checks a change before it is written, such as a model nobody offers, keeps what else the person wrote, and tells every Client. What the Agent reads names the command and not the shape of a file.
+
+The files stay plain and open to an editor, for what the command cannot set yet. A new setting comes with its command.
+
+It costs a command for each setting, and the Agent has to find the command: a program beside the Daemon's own is on the PATH of its shell.
+
+**Ask:** Does this text or this feature tell someone to edit a file for something the command could set?
+
+- **Decisions:** *Use one gotato command for work and configuration* one command for work and configuration.
+- **How it works:** [configuration.md](specs/configuration.md).
+
+<!-- pmo-doc: 0.2.3 -->

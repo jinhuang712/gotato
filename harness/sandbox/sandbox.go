@@ -73,6 +73,10 @@ type Config struct {
 	// DisableShell omits the bash tool from Tools(), disables host subprocess
 	// conversion in view, and removes bash-specific hints from tool errors.
 	DisableShell bool
+	// CommandDir is a folder a command finds programs in after those of its
+	// PATH, so a program the person has of the same name comes first. Empty
+	// adds none.
+	CommandDir string
 }
 
 // Sandbox serves the environment tools to every Session of a Daemon.

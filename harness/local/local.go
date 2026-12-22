@@ -79,6 +79,21 @@ type Local struct {
 	temp string
 }
 
+// commandDir is the folder of the running program when it holds the gotato
+// command, as the app does, so the Agent finds the command there. It is empty
+// when it does not.
+func commandDir() string {
+	self, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	dir := filepath.Dir(self)
+	if _, err := os.Stat(filepath.Join(dir, "gotato")); err != nil {
+		return ""
+	}
+	return dir
+}
+
 // New assembles the harness's services.
 func New(cfg Config) (*Local, error) {
 	scratch, base, temp, err := scratchRoot(cfg.DataDir)
@@ -95,6 +110,7 @@ func New(cfg Config) (*Local, error) {
 		DefaultWorkspace: defaultWS,
 		Workspace:        func(session models.SessionID) (string, error) { return l.Workspace(session) },
 		Folders:          foldersWith(named),
+		CommandDir:       commandDir(),
 	})
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("local: start the sandbox: %w", err), l.removeTemp())

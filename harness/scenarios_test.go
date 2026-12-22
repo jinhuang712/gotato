@@ -128,7 +128,7 @@ func TestTheModelIsToldOfTheScenarios(t *testing.T) {
 	}
 	s := r.create(t.TempDir())
 	first := told(s.ID)
-	if strings.Count(first, "<scenarios>") != 1 || !strings.Contains(first, "- code-review: review a change for mistakes") || !strings.Contains(first, "models.json") {
+	if strings.Count(first, "<scenarios>") != 1 || !strings.Contains(first, "- code-review: review a change for mistakes") || !strings.Contains(first, "gotato config scenarios set") {
 		t.Fatalf("the first Run is told:\n%s", first)
 	}
 	if again := told(s.ID); strings.Count(again, "<scenarios>") != 1 {
@@ -181,6 +181,11 @@ func TestScenariosAreSetOverTheRoute(t *testing.T) {
 	set(contract.NamedScenario{Name: "search", Disabled: true}, http.StatusNoContent)
 	if got, want := list(), "advising:@ code-review:"+sonnet+"@high investigation:@ plan-review:@ search:@ off translate:@"; got != want {
 		t.Errorf("scenarios = %s\nwant %s", got, want)
+	}
+	// The command sends back the description it listed, and the file keeps only what is the person's.
+	set(contract.NamedScenario{Name: "advising", Description: builtInScenarios["advising"]}, http.StatusNoContent)
+	if raw, err := os.ReadFile(filepath.Join(dir, contract.ModelsFile)); err != nil || strings.Contains(string(raw), "advising") {
+		t.Errorf("the file holds a scenario nobody changed: %s (%v)", raw, err)
 	}
 	if res := spawn(contract.SpawnArgs{Scenario: "code-review"}); res.Metadata[contract.MetaChildModel] != sonnet {
 		t.Errorf("the next spawn: %+v, want it on %s", res, sonnet)

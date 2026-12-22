@@ -72,7 +72,7 @@ func isGroup(args []string) bool {
 	if len(args) == 2 && args[0] == "rules" && args[1] == "proposals" {
 		return true
 	}
-	return len(args) == 2 && args[0] == "config" && slices.Contains([]string{"models", "mcp", "providers"}, args[1])
+	return len(args) == 2 && args[0] == "config" && slices.Contains([]string{"models", "mcp", "providers", "scenarios"}, args[1])
 }
 
 func (cmd Command) isTopic(args []string) bool {
@@ -250,7 +250,7 @@ func (m *manual) leaf(cmd Command, op operation) {
 	} else if action, ok := strings.CutPrefix(op.Path, "rules "); ok {
 		m.Options = cmd.describeFlags(new(ruleFlags).setFlags(action))
 	} else if op.Path == "config scenarios set" {
-		m.Options = cmd.describeFlags(scenarioFlags(new(contract.Scenario)))
+		m.Options = cmd.describeFlags(scenarioFlags(new(contract.NamedScenario)))
 	}
 	output := op.output()
 	prefs := strings.TrimPrefix(op.Path, "config ")

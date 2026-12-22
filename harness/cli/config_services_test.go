@@ -49,8 +49,6 @@ func TestServiceConfigUsesDaemonRoutes(t *testing.T) {
 		{command: "models soft-ceiling p/model 0", method: "POST", path: contract.RouteSoftCeilings, body: `{"model":"p/model","tokens":0}`},
 		{command: "models soft-ceiling p/model -1", method: "POST", path: contract.RouteSoftCeilings, body: `{"model":"p/model","tokens":-1}`},
 		{command: "scenarios list", method: "GET", path: contract.RouteScenarios, response: scenariosJSON, output: scenariosJSON},
-		{command: "scenarios set code-review --model p/model --effort high --context fork", method: "POST", path: contract.RouteScenarios, body: `{"name":"code-review","context":"fork","model":"p/model","effort":"high"}`},
-		{command: "scenarios set code-review", method: "POST", path: contract.RouteScenarios, body: `{"name":"code-review"}`},
 		{command: "providers list", method: "GET", path: contract.RouteCatalog, response: catalogJSON, output: `{"providers":[{"id":"p","name":"P","connected":true}]}`},
 		{command: "providers add p", method: "POST", path: contract.RouteProviders, body: `{"id":"p"}`, response: `{"id":"p","name":"P","connected":true}`, output: `{"id":"p","name":"P","connected":true}`},
 		{
@@ -124,7 +122,6 @@ func TestServiceConfigRejectsInvalidInputWithoutEchoingIt(t *testing.T) {
 		{"mcp put", strings.Repeat(" ", maxServiceInputBytes) + "{}"},
 		{"mcp tool toggle demo example", ""},
 		{"scenarios set", ""},
-		{"scenarios set code-review --bogus fake-secret", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.command, func(t *testing.T) {

@@ -8,6 +8,7 @@ The harness takes a person's keys, model choices, MCP servers, web search servic
 ## TL;DR
 
 - User configuration on a desk lives in `~/.config/gotato/` (`env`, `chatgpt.json`, `models.json`, `mcp.json`, `web.json`, `experimental.json`, `workspaces/`, `AGENTS.md`, `rules/`, `skills/`).
+- `gotato config` changes the files, for a person, a script and the Agent alike, and `gotato config --help` lists what it sets. An editor is for what it cannot set.
 - Daemon state (records, attachments, Unix sockets, durable default `workspace/`, `rule_proposals.json`, `window.json`) lives in `~/.gotato/`.
 - Top-level `SystemInstructions` stays globally static across Sessions; `<workspace>`, `<instructions>`, `<user_rules>`, `<folder_instructions>`, `<skills>`, and `<scenarios>` enter once on Run 1 as an append-only `<system:workspace_context>` notice, active MCP tools and the experimental `remember` tool freeze per Session on Turn 1, mid-session edits and scope changes append tail notices (`workspace_context`, `rules_changed`, `rules_activated`, `skill_changed`, `mcp_changed`, `tool_disabled`, `tool_enabled`) without mutating the prompt or tool prefix, and compaction mechanically rebases workspace context and frozen tools.
 

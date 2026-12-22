@@ -61,6 +61,10 @@ func (h *Harness) setScenario(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
+	// A Client sends back the description it listed, which is not the person's own.
+	if body.Description == builtInScenarios[body.Name] {
+		body.Description = ""
+	}
 	h.changed(w, h.models.SetScenario(body))
 }
 
@@ -101,7 +105,7 @@ func renderScenarios(scenarios map[string]contract.Scenario) string {
 			b.WriteString(": " + strings.Join(strings.Fields(s.Description), " "))
 		}
 	}
-	b.WriteString("\nA scenario runs on your model and effort unless it presets others. Presets are in ~/.config/gotato/models.json under scenarios.<name>: context (fresh or fork), model (provider/model), effort, description, disabled. Edit them there to run a scenario on another model or effort, or to add one; the next spawn uses them.\n</scenarios>")
+	b.WriteString("\nA scenario runs on your model and effort unless it presets others. Run gotato config scenarios set NAME [--model provider/model] [--effort EFFORT] [--context fresh|fork] [--description TEXT] to change what one presets or to add one, and gotato config scenarios remove NAME to take one away. The next spawn uses it.\n</scenarios>")
 	return b.String()
 }
 

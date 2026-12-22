@@ -27,12 +27,8 @@ func TestInstructionDocumentsUserConfigurationFiles(t *testing.T) {
 	snap := current(t, l.registry(), l.workspace)
 	for _, want := range []string{
 		"~/.config/gotato/",
-		"models.json",
-		"anthropic-messages",
-		"openai-responses",
-		"openai-chat-completions",
-		"google-gemini",
-		"~/.config/gotato/env",
+		"gotato config --help",
+		"gotato config providers key set PROVIDER",
 		"Settings",
 		"<environment>\nOS: ",
 		"without a final update_session call",

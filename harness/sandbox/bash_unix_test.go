@@ -5,6 +5,7 @@ package sandbox
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -157,4 +158,25 @@ func TestBashTimeoutKillsStubbornDescendant(t *testing.T) {
 	wantStatus(t, r, models.ToolResultStatusFailed)
 	wantContains(t, r, "Timed out after 1 s.")
 	waitGone(t, childPID(t, filepath.Join(ws, "child.pid")))
+}
+
+// A command finds the programs of CommandDir, and the person's own of the same
+// name first.
+func TestBashFindsTheCommandDir(t *testing.T) {
+	theirs, ours := t.TempDir(), t.TempDir()
+	for file, says := range map[string]string{
+		filepath.Join(ours, "gotato-test-only"): "ours", filepath.Join(ours, "gotato-test-both"): "ours",
+		filepath.Join(theirs, "gotato-test-both"): "theirs",
+	} {
+		if err := os.WriteFile(file, []byte("#!/bin/sh\necho "+says+"\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", theirs+string(os.PathListSeparator)+os.Getenv("PATH"))
+	s, _ := newTestSandbox(t)
+	s.cfg.CommandDir = ours
+	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "gotato-test-only; gotato-test-both"})
+	if got := textOf(r); got != "ours\ntheirs\n" {
+		t.Fatalf("text = %q", got)
+	}
 }
