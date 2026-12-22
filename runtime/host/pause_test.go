@@ -1151,7 +1151,13 @@ func TestAPauseBetweenTwoRunsHoldsTheOneThatGoesNext(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			f := newFailing(t, errProviderDown, 0, func(cfg *host.Config) { cfg.Bounds.Queue = host.QueuePolicyWait })
-			hold := newHold()
+			hold, other := newHold(), newHold()
+			f.onCall = func(call int) error {
+				if call == 2 {
+					other.hook()
+				}
+				return nil
+			}
 			set(f.Runner, hold.hook)
 			sub, err := f.SubscribeInstance(ctx)
 			if err != nil {
@@ -1182,6 +1188,7 @@ func TestAPauseBetweenTwoRunsHoldsTheOneThatGoesNext(t *testing.T) {
 			time.Sleep(20 * time.Millisecond)
 			close(hold.proceed)
 			state := <-paused
+			close(other.proceed)
 			if _, err := f.ResumeSession(ctx, f.id, state.RunID, "user"); err != nil {
 				t.Fatal(err)
 			}
