@@ -12,8 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// mcpToolTotals counts the enabled definitions in a listing. The separate
-// server token estimate describes a catalog entry, not a tool definition.
+// mcpToolTotals counts the enabled definitions in a listing.
 func mcpToolTotals(server contract.MCPServerInfo) (count, tokens int) {
 	for _, tool := range server.Tools {
 		if !tool.Disabled {

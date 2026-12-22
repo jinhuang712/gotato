@@ -28,9 +28,6 @@ var staleNotices = []string{
 	postoffice.NoticeRulesChanged,
 	postoffice.NoticeRulesActivated,
 	postoffice.NoticeSkillChanged,
-	postoffice.NoticeMCPChanged,
-	postoffice.NoticeToolDisabled,
-	postoffice.NoticeToolEnabled,
 }
 
 // fork answers POST RouteFork.
@@ -155,10 +152,6 @@ func forkMetadata(f facts, target forkTarget) map[string]string {
 		metadata[contract.SessionWorkspace] = f.workspace
 	}
 	metadata[contract.SessionForked], metadata[contract.SessionFiles] = "true", f.filesOf(target.id)
-	// [CONTRACT] only flush an unstored local remember freeze on whole-history clones; historical forks preserve the freeze at the cut point.
-	if !target.historical && f.rememberDirty && f.rememberFrozen != "" {
-		metadata[contract.SessionRememberTool] = f.rememberFrozen
-	}
 	// [CONTRACT] A human-initiated fork starts as a clean top-level Session without inherited helper lineage or stop marks.
 	metadata[contract.SessionParent] = ""
 	metadata[contract.SessionCollabGroup] = ""
@@ -206,8 +199,6 @@ func (h *Harness) noteFork(ctx context.Context, id, model, text string) (given s
 		return "", err
 	}
 	if len(doc.Messages) == 0 {
-		h.resetMCPFreeze(id)
-		h.resetRememberFreeze(id)
 		h.nameAfter(id, text)
 	}
 	wrote, given := writtenAbove(doc.Messages, events)

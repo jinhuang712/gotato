@@ -5,6 +5,8 @@
 // harness, the headless command and the window all read the same names.
 package contract
 
+import "strings"
+
 // CauseInterrupted is the cause the runtime ends a Run with when the Instance
 // that ran it stopped. A call of such a Run that was running has no result:
 // it was interrupted, and nothing says whether it took effect.
@@ -29,13 +31,33 @@ const (
 	ToolWebFetch = "web_fetch"
 	// ToolUpdateSession reports the Agent's semantic state.
 	ToolUpdateSession = "update_session"
-	// ToolLoadSkill loads the body of a skill.
+	// ToolLoadSkill is how a Client is shown a call that loads a skill
+	// (SkillOf). It was a tool of its own, and earlier conversations hold calls
+	// of it.
 	ToolLoadSkill = "load_skill"
-	// ToolMCPSearch lists live MCP servers and inspects full tool schemas without mutating the tool prefix.
+	// ToolMCPSearch and ToolCallTool are tools that earlier conversations hold
+	// calls of. pick and call took their place.
 	ToolMCPSearch = "mcp_search"
-	// ToolCallTool invokes a live MCP tool by qualified name (server.tool) with JSON arguments.
-	ToolCallTool = "call_tool"
+	ToolCallTool  = "call_tool"
 )
+
+// SkillGroup opens the name of the tool that loads a skill. No MCP server may
+// take it for a name.
+const SkillGroup = "skill"
+
+// SkillTool names the tool that loads the skill name.
+func SkillTool(name string) string { return SkillGroup + "." + name }
+
+// SkillOf reads the ID of a tool call: the skill it loads, and ok when it loads
+// one.
+func SkillOf(toolID string) (name string, ok bool) {
+	return strings.CutPrefix(toolID, SkillGroup+".")
+}
+
+// NoticeToolsOffered is the kind of the notice that gives a model the tools it
+// runs with call. It is about the model's tools and not the conversation, so a
+// Client shows no Item for it.
+const NoticeToolsOffered = "tools_offered"
 
 // ScratchpadEnv names the environment variable that holds the path of the
 // calling Session's Scratchpad in every command the shell tool runs.
@@ -111,10 +133,6 @@ const (
 	// carried, when that is another Session's: the one it was forked from.
 	// Without it the folder is named for the Session.
 	SessionFiles = "files"
-	// SessionMCPTools stores, as JSON, what the requests of a Session hold of
-	// MCP servers until compaction rebases it: the tool specs, or that there is
-	// none.
-	SessionMCPTools = "mcp_tools"
 )
 
 // ToolCallRecapArgs is the argument every built-in tool takes for a tool call
@@ -189,27 +207,6 @@ type WebSearchArgs struct {
 type WebFetchArgs struct {
 	ToolCallRecapArgs
 	URL string `json:"url" description:"The http or https address to read"`
-}
-
-// LoadSkillArgs are the arguments of ToolLoadSkill.
-type LoadSkillArgs struct {
-	ToolCallRecapArgs
-	Name string `json:"name" description:"Name of the skill, as the list of skills gives it"`
-}
-
-// MCPSearchArgs are the arguments of ToolMCPSearch.
-type MCPSearchArgs struct {
-	ToolCallRecapArgs
-	Server string   `json:"server,omitempty" description:"MCP server name to inspect all tools and schemas of"`
-	Names  []string `json:"names,omitempty" description:"Qualified MCP tool names (server.tool) whose full parameter schemas to return"`
-	Query  string   `json:"query,omitempty" description:"Substring to match against MCP tool names and descriptions"`
-}
-
-// CallToolArgs are the arguments of ToolCallTool.
-type CallToolArgs struct {
-	ToolCallRecapArgs
-	Tool      string         `json:"tool" description:"Qualified MCP tool name in server.tool form"`
-	Arguments map[string]any `json:"arguments,omitempty" description:"JSON object of arguments to pass to the MCP tool"`
 }
 
 // StepState is where one step of the Agent's Progress stands.

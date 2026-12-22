@@ -28,6 +28,9 @@ The harness has 18 terms of its own:
 - **Scratchpad**: The folder of one Session on the machine its tools run on, removed when the Session is deleted. It holds the log of a background task, the whole of an output the shell cut, and the temporary files the Agent keeps there. The Agent names it `$GOTATO_SCRATCHPAD`.
   - In code: `sandbox.Config.ScratchDir`, `Sandbox.Forget`, `contract.ScratchpadEnv`; on a desk `~/.gotato/scratch/<Session ID>`.
   - Not: temp folder · task directory.
+- **Native tool**: A tool that is part of Gotato, is never turned off, and stands in every request: `bash`, `read`, `edit`, `write`, `view`, `pick` and `call`.
+- **Internal tool**: A tool that is part of Gotato and can be turned off, such as `web_search` or `remember`. The model runs it with `call`.
+- **External tool**: A tool a person adds: a tool of an MCP server, a skill, or a tool of an extension. The model runs it with `call`, and finds it with `pick`.
 - **Service Registry**: The RCU snapshot catalog (`atomic.Pointer`) managing active skills, rules, and MCP definitions with per-Run reference counting and Connection Draining.
 - **Shared Sandbox**: The harness execution service owning workspace file boundaries, `read`/`write`/`edit`/`bash` execution, background tasks, and resource/changed-file ledgers across Sessions.
 - **Shared Orchestration**: The harness service coordinating `host.Runner`, multi-agent spawning, cross-session messaging, and the reports of background helpers as user messages the harness frames, over flat Runtime Sessions.
@@ -43,4 +46,4 @@ The harness has 18 terms of its own:
 - **Baseline**: A product the harness or the app is measured against in `/eval/`, with the number recorded by the evaluation runner.
   - Not: competitor.
 
-<!-- pmo-doc: 0.2.2 -->
+<!-- pmo-doc: 0.2.3 -->

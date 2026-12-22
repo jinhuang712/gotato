@@ -5,6 +5,7 @@
 package metrics
 
 import (
+	"cmp"
 	"encoding/json"
 	"path/filepath"
 	"regexp"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/jinhuang712/gotato/eval/task"
 	"github.com/jinhuang712/gotato/eval/trace"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // Result is the readings of one trial.
@@ -234,7 +236,8 @@ func forget(seen map[fileArgs]bool, path string) {
 
 // ToolErrors counts failed calls and those followed by a success of the
 // same tool in a later model reply. Without request numbers only call order
-// is known. Calls through call_tool still require a matching destination.
+// is known. A call that no tool could be read from is of the tool it names,
+// when it names one.
 func ToolErrors(calls []trace.Call) (errs, recovered int) {
 	type success struct {
 		request   int
@@ -261,24 +264,32 @@ func ToolErrors(calls []trace.Call) (errs, recovered int) {
 	return errs, recovered
 }
 
+// retiredCallTool ran the tools of MCP servers in runs of earlier versions,
+// whose traces keep it as the tool of the call.
+const retiredCallTool = "call_tool"
+
 type toolTarget struct {
 	name, destination string
 }
 
 func targetOf(c trace.Call) (toolTarget, bool) {
 	key := toolTarget{name: c.Tool}
-	if c.Tool != "call_tool" {
+	if c.Tool != models.CallToolName && c.Tool != retiredCallTool {
 		return key, true
 	}
-	// [CONTRACT] a stripped call has no arguments to identify the MCP tool.
+	// [CONTRACT] a stripped call has no arguments to name the tool.
 	var args struct {
 		Tool string `json:"tool"`
 	}
 	if json.Unmarshal([]byte(c.Arguments), &args) != nil {
 		return key, false
 	}
-	key.destination = strings.TrimSpace(args.Tool)
-	return key, key.destination != ""
+	named := strings.TrimSpace(args.Tool)
+	if c.Tool == models.CallToolName {
+		return toolTarget{name: cmp.Or(named, c.Tool)}, named != ""
+	}
+	key.destination = named
+	return key, named != ""
 }
 
 // CacheHitRate is the cache-read tokens over the input tokens, summed over

@@ -2,7 +2,6 @@ package postoffice
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -41,9 +40,6 @@ const (
 	NoticeRulesChanged     = contract.NoticeRulesChanged
 	NoticeRulesActivated   = contract.NoticeRulesActivated
 	NoticeSkillChanged     = "skill_changed"
-	NoticeMCPChanged       = "mcp_changed"
-	NoticeToolDisabled     = "tool_disabled"
-	NoticeToolEnabled      = "tool_enabled"
 )
 
 // Change is what happened to a rule file or a skill between two Runs.
@@ -122,16 +118,8 @@ var table = []Row{
 		When: "a new skill was added, or a skill whose text the Context holds was changed or removed since the Session's last Run",
 	},
 	{
-		Kind: NoticeMCPChanged, Writer: WriterHarness,
-		When: "an MCP server was added, changed or removed since the Session's last Run",
-	},
-	{
-		Kind: NoticeToolDisabled, Writer: WriterHarness,
-		When: "an experimental tool frozen into this Session was disabled between Runs",
-	},
-	{
-		Kind: NoticeToolEnabled, Writer: WriterHarness,
-		When: "an experimental tool frozen into this Session was re-enabled between Runs",
+		Kind: NoticeToolsOffered, Writer: WriterHarness,
+		When: "the tools the model runs with call are not the ones the Context tells it of: at the first Turn, after a compaction, and when a tool came, went or changed",
 	},
 	{
 		Kind: NoticeRunStopped, Writer: WriterHarness, Event: core.EventKindRunEnded,
@@ -215,7 +203,11 @@ func RulesChanged(sessionID, path string, change Change, content string) Letter 
 // available on disk between Runs, without modifying the earlier prefix.
 func SkillAdded(sessionID, name, description string) Letter {
 	return Letter{SessionID: sessionID, Kind: NoticeSkillChanged,
-		Text: "The skill " + name + " is now available: " + description + ". Load it with load_skill if needed."}
+		Text: "The skill " + name + " is now available: " + description + ". " + howToLoad(name)}
+}
+
+func howToLoad(skill string) string {
+	return "Load it before you follow it, with call and no arguments, as " + contract.SkillTool(skill) + "."
 }
 
 // SkillChanged builds the letter that tells the model of the Run about to
@@ -260,7 +252,7 @@ func singleSkillLetter(sessionID string, item SkillChange) Letter {
 
 func appendSkillBullet(b *strings.Builder, item SkillChange) {
 	if item.Change == Added && !item.WasLoaded {
-		fmt.Fprintf(b, "\n- The skill %s is now available: %s. Load it with load_skill if needed.", item.Name, item.Description)
+		fmt.Fprintf(b, "\n- The skill %s is now available: %s. %s", item.Name, item.Description, howToLoad(item.Name))
 		return
 	}
 	fmt.Fprintf(b, "\n- The skill %s was %s after you loaded it, so its text above is out of date.", item.Name, loadedSkillChange(item.Change))
@@ -271,73 +263,6 @@ func loadedSkillChange(ch Change) Change {
 		return Changed
 	}
 	return ch
-}
-
-// MCPReach is how a model comes to the tools of an MCP server that was added or
-// changed while its conversation goes, in the words the model reads.
-type MCPReach string
-
-const (
-	// MCPThroughFixedTools is for a conversation that has mcp_search and
-	// call_tool.
-	MCPThroughFixedTools MCPReach = "Use mcp_search to inspect its tools and schemas, and call_tool to invoke them."
-	// MCPAfterCompaction is for a conversation that began with no server, and
-	// so has neither: its tools stay as they are until a compaction.
-	MCPAfterCompaction MCPReach = "This conversation cannot use its tools until it is compacted; a new conversation can."
-)
-
-// MCPChanged builds the letter that tells the model an MCP server was added,
-// changed, or removed between Runs without mutating the request's tool list.
-func MCPChanged(sessionID, server string, change Change, reach MCPReach) Letter {
-	if change == Removed {
-		return Letter{SessionID: sessionID, Kind: NoticeMCPChanged,
-			Text: "MCP server " + server + " was removed during this conversation; its tools are no longer available."}
-	}
-	return Letter{SessionID: sessionID, Kind: NoticeMCPChanged,
-		Text: "MCP server " + server + " was " + string(change) + " during this conversation. " + string(reach)}
-}
-
-// MCPChangeLetters builds the minimal deterministic mcp_changed letters: a
-// single server change keeps its dedicated wording, while two or more batch
-// into one letter so large MCP changes never exhaust the pending notice queue.
-func MCPChangeLetters(sessionID string, diff map[string]Change, reach MCPReach) []Letter {
-	if len(diff) == 0 {
-		return nil
-	}
-	names := slices.Sorted(maps.Keys(diff))
-	if len(names) == 1 {
-		return []Letter{MCPChanged(sessionID, names[0], diff[names[0]], reach)}
-	}
-	var b strings.Builder
-	b.WriteString("Multiple MCP servers changed during this conversation:")
-	for _, server := range names {
-		if diff[server] == Removed {
-			fmt.Fprintf(&b, "\n- MCP server %s was removed; its tools are no longer available.", server)
-			continue
-		}
-		fmt.Fprintf(&b, "\n- MCP server %s was %s. %s", server, diff[server], reach)
-	}
-	return []Letter{{SessionID: sessionID, Kind: NoticeMCPChanged, Text: b.String()}}
-}
-
-// ToolDisabled builds the append-only notice informing the model that an
-// experimental tool whose schema stays frozen in the Session was disabled.
-func ToolDisabled(sessionID, toolName string) Letter {
-	return Letter{
-		SessionID: sessionID,
-		Kind:      NoticeToolDisabled,
-		Text:      "The experimental tool " + toolName + " was disabled during this conversation and is no longer available.",
-	}
-}
-
-// ToolEnabled builds the append-only notice informing the model that an
-// experimental tool previously tombstoned in this Session was re-enabled.
-func ToolEnabled(sessionID, toolName string) Letter {
-	return Letter{
-		SessionID: sessionID,
-		Kind:      NoticeToolEnabled,
-		Text:      "The experimental tool " + toolName + " was re-enabled during this conversation and is available again.",
-	}
 }
 
 // RunStopped builds the letter that tells the model of a Session's next Run

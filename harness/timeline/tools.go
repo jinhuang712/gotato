@@ -38,6 +38,9 @@ func (s *State) toolCalled(c models.ToolCall, at time.Time) {
 		Summary: s.handedAs(summary(c.ToolID, c.Arguments)),
 		State:   ToolPending,
 	}}
+	if skill, ok := contract.SkillOf(c.ToolID); ok {
+		item.Tool.ToolID, item.Tool.Summary = contract.ToolLoadSkill, skill
+	}
 	s.tools[c.ID] = s.add(item, "tool:"+string(c.ID))
 	s.byModel(item)
 	s.unended[c.ID] = true

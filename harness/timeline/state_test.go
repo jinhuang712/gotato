@@ -178,8 +178,8 @@ func TestLedger(t *testing.T) {
 		call(t, "c4", contract.ToolEdit, contract.EditArgs{Path: "a.go"}),
 		call(t, "c5", contract.ToolRead, contract.ReadArgs{Path: "a.go"}),
 		call(t, "c6", contract.ToolBash, contract.BashArgs{Command: "npm run dev", Background: true}),
-		call(t, "c7", contract.ToolLoadSkill, contract.LoadSkillArgs{Name: "go"}),
-		call(t, "c8", contract.ToolLoadSkill, contract.LoadSkillArgs{Name: "go"}),
+		call(t, "c7", contract.ToolLoadSkill, map[string]string{"name": "go"}),
+		call(t, "c8", contract.ToolLoadSkill, map[string]string{"name": "go"}),
 		call(t, "c9", contract.ToolEdit, contract.EditArgs{Path: "c.go"}),
 		call(t, "c10", contract.ToolBash, contract.BashArgs{Command: "gofmt -w a.go; rm b.go; touch d.go"}),
 		call(t, "c11", contract.ToolView, contract.ViewArgs{Path: "e.png"}),
@@ -261,7 +261,7 @@ func TestLedgerNamesTheMCPServersUsed(t *testing.T) {
 	for i, id := range ids {
 		calls[i] = call(t, models.ToolCallID(fmt.Sprintf("c%d", i)), id, map[string]string{})
 	}
-	calls[len(ids)] = call(t, "c-proxy", contract.ToolCallTool, contract.CallToolArgs{Tool: "ops.status"})
+	calls[len(ids)] = call(t, "c-proxy", contract.ToolCallTool, map[string]string{"tool": "ops.status"})
 	events := []core.Event{core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", calls...)}}
 	for i, id := range ids {
 		status := models.ToolResultStatusOK

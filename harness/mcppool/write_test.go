@@ -106,7 +106,7 @@ func TestWritesKeepTheRestOfTheFile(t *testing.T) {
 // A Pool with no directory names no server and refuses every change.
 func TestNoDirectory(t *testing.T) {
 	p := newPool(t, "")
-	if sets := p.Current(); len(sets) != 0 {
+	if sets := current(p); len(sets) != 0 {
 		t.Errorf("%d ToolSets", len(sets))
 	}
 	if _, err := p.Put(contract.MCPServer{Name: "x", Command: "c"}); !errors.Is(err, ErrNoDir) {
@@ -122,7 +122,7 @@ func TestAToolToggleOnlyAffectsNewRuns(t *testing.T) {
 	dir, log := t.TempDir(), filepath.Join(t.TempDir(), "log")
 	writeServers(t, dir, map[string]any{"a": stdio("a", log)})
 	p := newPool(t, dir)
-	first, version, releaseFirst := p.Pin()
+	first, releaseFirst := p.Pin()
 	defer releaseFirst()
 	mustEcho(t, named(t, first, "a"), "one")
 
@@ -134,11 +134,8 @@ func TestAToolToggleOnlyAffectsNewRuns(t *testing.T) {
 	if err := json.Unmarshal(readWritten(t, filepath.Join(dir, contract.MCPFile)).Servers["a"]["disabledTools"], &off); err != nil || !slices.Equal(off, []string{"echo", "gone"}) {
 		t.Errorf("the file holds disabledTools %q (%v)", off, err)
 	}
-	offRun, offVersion, releaseOff := p.Pin()
+	offRun, releaseOff := p.Pin()
 	defer releaseOff()
-	if offVersion["a"] == version["a"] {
-		t.Error("turning a tool off did not change the server's version")
-	}
 	mustEcho(t, named(t, first, "a"), "still on")
 	tools, err := named(t, offRun, "a").Tools(t.Context())
 	if err != nil || len(tools) != 0 {
@@ -152,11 +149,8 @@ func TestAToolToggleOnlyAffectsNewRuns(t *testing.T) {
 	if _, kept := readWritten(t, filepath.Join(dir, contract.MCPFile)).Servers["a"]["disabledTools"]; kept {
 		t.Errorf("the file keeps an empty disabledTools")
 	}
-	last, onVersion, releaseLast := p.Pin()
+	last, releaseLast := p.Pin()
 	defer releaseLast()
-	if onVersion["a"] != version["a"] {
-		t.Error("turning the tool on again did not bring the server's version back")
-	}
 	mustEcho(t, named(t, last, "a"), "two")
 	if tools, err := named(t, offRun, "a").Tools(t.Context()); err != nil || len(tools) != 0 {
 		t.Errorf("the Run that started with echo off now sees %d tools (%v)", len(tools), err)

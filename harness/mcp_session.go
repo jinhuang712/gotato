@@ -1,120 +1,87 @@
 package harness
 
 import (
-	"bytes"
+	"cmp"
 	"context"
-	"encoding/json"
-	"fmt"
-	"reflect"
 	"slices"
-	"sort"
+	"strings"
 	"sync"
 
-	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/runtime/host"
 )
 
-// mcpRunPin holds the live MCP ToolSets pinned for a Session's in-flight Run
-// (and any follow-on Runs under the same admission), and the MCP prefix of its
-// requests, which mu of the Harness guards.
-type mcpRunPin struct {
-	sets   []models.ToolSet
-	prefix string
+// mcpServer is one MCP server as a Run holds it: its tools under their
+// qualified names, "<server>.<tool>".
+type mcpServer struct {
+	name, description string
+	tools             []models.Tool
 }
 
-func (h *Harness) setMCPPin(id string, tools mcpTools, prefix string) func() {
-	pin := &mcpRunPin{sets: tools.sets, prefix: prefix}
+// mcpRunPin holds the MCP servers of a Session's Run, and of any follow-on Run
+// under the same admission. mu of the Harness guards it.
+type mcpRunPin struct {
+	sets []models.ToolSet
+	// servers is what the Run's first Turn listed, and listed says it did: a
+	// Run holds one list, and what changes on a server counts at the next.
+	servers []mcpServer
+	listed  bool
+}
+
+// setMCPPin gives the Run about to start the servers of sets, and returns their
+// release.
+func (h *Harness) setMCPPin(id string, sets []models.ToolSet) func() {
+	pin := &mcpRunPin{sets: sets}
 	h.mu.Lock()
 	h.mcpPins[id] = pin
 	h.mu.Unlock()
 	return func() {
 		h.mu.Lock()
 		defer h.mu.Unlock()
-		if h.mcpPins[id] != pin {
-			return
-		}
-		delete(h.mcpPins, id)
-		if f := h.sessions[id]; f != nil {
-			f.mcp = pin.prefix
+		if h.mcpPins[id] == pin {
+			delete(h.mcpPins, id)
 		}
 	}
 }
 
-func (h *Harness) mcpPin(id string) *mcpRunPin {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.mcpPins[id]
-}
-
-func (h *Harness) liveMCPSets(id string) []models.ToolSet {
+// listPinnedMCP are the servers of the Session's Run. The first call in a Run
+// lists them, and reports that it did.
+func (h *Harness) listPinnedMCP(ctx context.Context, id string) (servers []mcpServer, first bool, err error) {
 	h.mu.Lock()
 	pin := h.mcpPins[id]
+	if pin == nil || pin.listed {
+		defer h.mu.Unlock()
+		if pin == nil {
+			return nil, false, nil
+		}
+		return pin.servers, false, nil
+	}
 	h.mu.Unlock()
-	if pin != nil {
-		return pin.sets
+	servers = listMCP(ctx, pin.sets)
+	if err := ctx.Err(); err != nil {
+		return nil, false, err
 	}
-	if h.cfg.MCP == nil {
-		return nil
-	}
-	return h.cfg.MCP.Current()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	pin.servers, pin.listed = servers, true
+	return servers, true, nil
 }
 
-// sessionMCPSource supplies each Session's tools of MCP servers: the two fixed
-// ones and the servers' own as they were when the Session froze them, or none
-// when no server was on.
-type sessionMCPSource struct{ h *Harness }
-
-var _ core.ToolSource = sessionMCPSource{}
-
-func (s sessionMCPSource) Tools(ctx context.Context) ([]models.Tool, error) {
-	id := string(host.SessionIDFromContext(ctx))
-	if id == "" || s.h.cfg.MCP == nil {
-		return nil, nil
+// mcpServersOf are the servers of the Session's Run, and none when no Run goes,
+// so looking at a Session starts no server. A Run that has not listed its servers
+// has none yet: its first Turn does, so no admission waits for one to answer.
+func (h *Harness) mcpServersOf(id string) []mcpServer {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if pin := h.mcpPins[id]; pin != nil {
+		return pin.servers
 	}
-	prefix := s.h.mcpPrefix(id)
-	if prefix != mcpNotFrozen {
-		return s.h.mcpTools(prefix), nil
-	}
-	if s.h.mcpPin(id) != nil {
-		// The Run lists them in mcpPreparer, right before its first request.
-		return nil, nil
-	}
-	// [CONTRACT] a look at a Session before its first message shows the servers of now and freezes nothing.
-	return s.h.mcpTools(resolveMCP(ctx, s.h.liveMCPSets(id)).encode()), ctx.Err()
+	return nil
 }
 
-// mcpTools are the tools of an MCP prefix. They are read from its encoded form
-// at every Turn, so the first sends the same bytes as one after a restart.
-func (h *Harness) mcpTools(prefix string) []models.Tool {
-	var frozen frozenMCP
-	if json.Unmarshal([]byte(prefix), &frozen) != nil {
-		return nil
-	}
-	if !frozen.Proxies {
-		return nil
-	}
-	out := []models.Tool{h.mcpSearchTool(), h.callToolTool()}
-	for _, f := range frozen.Tools {
-		out = append(out, &frozenTool{h: h, spec: f.spec()})
-	}
-	return out
-}
-
-// resolveMCP is what a Session freezes of the servers of sets now.
-func resolveMCP(ctx context.Context, sets []models.ToolSet) frozenMCP {
-	return frozenMCP{Proxies: len(sets) > 0, Tools: resolveMCPTools(ctx, sets)}
-}
-
-// resolveMCPTools resolves every ToolSet in sets concurrently into sorted
-// qualified frozenMCPTool specs. A failing ToolSet is skipped so no broken
-// server fails a Run.
-func resolveMCPTools(ctx context.Context, sets []models.ToolSet) []frozenMCPTool {
-	if len(sets) == 0 {
-		return nil
-	}
-	perSet := make([][]frozenMCPTool, len(sets))
+// listMCP asks every server of sets for its tools at once. One that fails is
+// left out, so no broken server fails a Run.
+func listMCP(ctx context.Context, sets []models.ToolSet) []mcpServer {
+	listed := make([]mcpServer, len(sets))
 	var wg sync.WaitGroup
 	for i, set := range sets {
 		wg.Go(func() {
@@ -122,137 +89,45 @@ func resolveMCPTools(ctx context.Context, sets []models.ToolSet) []frozenMCPTool
 			if err != nil {
 				return
 			}
-			prefix := set.Spec().Name + "."
-			entries := make([]frozenMCPTool, 0, len(tools))
-			for _, t := range tools {
-				spec := t.Spec()
-				entries = append(entries, frozenMCPTool{
-					ID:          prefix + spec.ID,
-					Description: spec.Description,
-					InputSchema: slices.Clone(spec.InputSchema),
-					Effect:      spec.Effect,
-					Sequential:  spec.Sequential,
-				})
-			}
-			perSet[i] = entries
+			spec := set.Spec()
+			listed[i] = mcpServer{name: spec.Name, description: spec.Description, tools: qualified(spec.Name, tools)}
 		})
 	}
 	wg.Wait()
-	var out []frozenMCPTool
-	for _, entries := range perSet {
-		out = append(out, entries...)
+	return slices.DeleteFunc(listed, func(s mcpServer) bool { return len(s.tools) == 0 })
+}
+
+// qualified names tools for the server they are of, in the order of the names.
+func qualified(server string, tools []models.Tool) []models.Tool {
+	named := make([]mcpTool, len(tools))
+	for i, tool := range tools {
+		spec := tool.Spec()
+		id := server + "." + spec.ID
+		named[i] = mcpTool{inner: tool, own: spec.ID, spec: spec}
+		named[i].spec.ID, named[i].spec.Name = id, id
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	slices.SortFunc(named, func(a, b mcpTool) int { return cmp.Compare(a.spec.ID, b.spec.ID) })
+	out := make([]models.Tool, len(named))
+	for i, tool := range named {
+		out[i] = tool
+	}
 	return out
 }
 
-type frozenTool struct {
-	h    *Harness
-	spec models.ToolSpec
+// mcpTool is a tool of an MCP server under its qualified name.
+type mcpTool struct {
+	inner models.Tool
+	own   string
+	spec  models.ToolSpec
 }
 
-func (t *frozenTool) Spec() models.ToolSpec { return t.spec }
+func (t mcpTool) Spec() models.ToolSpec { return t.spec }
 
-func (t *frozenTool) Execute(ctx context.Context, use models.ToolUse, progress models.ToolProgressFunc) (models.ToolResult, error) {
-	use.ToolID = t.spec.ID
-	spec := t.spec
-	return t.h.executeMCPTool(ctx, use, &spec, progress)
-}
-
-func (h *Harness) executeMCPTool(ctx context.Context, use models.ToolUse, frozen *models.ToolSpec, progress models.ToolProgressFunc) (models.ToolResult, error) {
-	serverName, toolName, ok := contract.MCPToolOf(use.ToolID)
-	if !ok {
-		return failedToolResult("MCP tool name must have server.tool form: " + use.ToolID), nil
-	}
-	target := findToolSet(h.liveMCPSets(string(use.SessionID)), serverName)
-	if target == nil {
-		return failedToolResult("MCP server " + serverName + " is not available (it may have been removed or disabled)."), nil
-	}
-	tools, err := target.Tools(ctx)
-	if err != nil {
-		return failedToolResult(fmt.Sprintf("MCP server %s failed: %v", serverName, err)), nil
-	}
-	candidate := findMCPTool(tools, toolName)
-	if candidate == nil {
-		return failedToolResult("MCP tool " + use.ToolID + " is not offered by server " + serverName + "."), nil
-	}
-	// [SECURITY] refuse executing a frozen tool whose live effect or input schema drifted, without re-freezing mid-Run.
-	if frozen != nil {
-		if reason := frozenDriftReason(*frozen, candidate.Spec()); reason != "" {
-			return failedToolResult(reason), nil
-		}
-	}
-	args := use.Arguments
-	if len(args) == 0 {
-		args = json.RawMessage(`{}`)
-	}
-	inner := models.ToolUse{SessionID: use.SessionID, CallID: use.CallID, ToolID: toolName, Arguments: args}
-	return candidate.Execute(ctx, inner, progress)
-}
-
-func findMCPTool(tools []models.Tool, name string) models.Tool {
-	for _, candidate := range tools {
-		if candidate.Spec().ID == name {
-			return candidate
-		}
-	}
-	return nil
-}
-
-// frozenDriftReason reports why live can no longer safely execute under frozen,
-// or empty when effective effect and input schema still match.
-func frozenDriftReason(frozen, live models.ToolSpec) string {
-	wantEffect := effectiveToolEffect(frozen.Effect)
-	gotEffect := effectiveToolEffect(live.Effect)
-	if wantEffect != gotEffect {
-		return fmt.Sprintf("MCP tool %s changed its effect from %s to %s since this Session started; use mcp_search and call_tool, or compact the Session to refresh frozen tools.", frozen.ID, wantEffect, gotEffect)
-	}
-	if !equalJSONSchema(frozen.InputSchema, live.InputSchema) {
-		return fmt.Sprintf("MCP tool %s changed its input schema since this Session started; use mcp_search to inspect the updated schema and call_tool to invoke it, or compact the Session to refresh frozen tools.", frozen.ID)
-	}
-	return ""
-}
-
-// effectiveToolEffect normalizes unspecified or unknown effects to destructive,
-// matching models.ToolEffect's fail-closed ranking.
-func effectiveToolEffect(e models.ToolEffect) models.ToolEffect {
-	switch e {
-	case models.ToolEffectRead, models.ToolEffectWriteLocal, models.ToolEffectWriteExternal:
-		return e
-	default:
-		return models.ToolEffectDestructive
-	}
-}
-
-// equalJSONSchema compares two JSON schemas semantically so key-order or
-// whitespace differences across reconnects or restarts do not trigger drift.
-func equalJSONSchema(a, b []byte) bool {
-	a, b = bytes.TrimSpace(a), bytes.TrimSpace(b)
-	if bytes.Equal(a, b) {
-		return true
-	}
-	if len(a) == 0 || len(b) == 0 {
-		return false
-	}
-	var va, vb any
-	if err := json.Unmarshal(a, &va); err != nil {
-		return false
-	}
-	if err := json.Unmarshal(b, &vb); err != nil {
-		return false
-	}
-	return reflect.DeepEqual(va, vb)
-}
-
-func findToolSet(sets []models.ToolSet, name string) models.ToolSet {
-	for _, set := range sets {
-		if set.Spec().Name == name {
-			return set
-		}
-	}
-	return nil
+func (t mcpTool) Execute(ctx context.Context, use models.ToolUse, progress models.ToolProgressFunc) (models.ToolResult, error) {
+	use.ToolID = t.own
+	return t.inner.Execute(ctx, use, progress)
 }
 
 func failedToolResult(msg string) models.ToolResult {
-	return models.ToolResult{Status: models.ToolResultStatusFailed, SafeError: msg}
+	return models.ToolResult{Status: models.ToolResultStatusFailed, SafeError: strings.TrimSpace(msg)}
 }

@@ -15,7 +15,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-func TestRememberDisabledHasZeroSchemaTokensAndRejectsSlashCommand(t *testing.T) {
+func TestRememberCostsNothingWhileOffAndCountsAtTheNextRunOnceOn(t *testing.T) {
 	t.Parallel()
 	model := testkit.NewFakeModel(testkit.Text("hello"), testkit.Text("after enable"))
 	cfg, ws := desk(t, model)
@@ -36,34 +36,32 @@ func TestRememberDisabledHasZeroSchemaTokensAndRejectsSlashCommand(t *testing.T)
 		t.Fatal("expected /remember to fail when experimental.remember is disabled")
 	}
 
-	// Normal Turn 1 freezes remember=off -> 0 schema tokens for remember.
 	s.run(session.ID, "hi", model, 1)
 	req1, _ := model.LastRequest()
-	if hasTool(req1, contract.ToolRemember) {
-		t.Fatal("remember tool leaked when experimental.remember is disabled")
+	if hasAnyText(req1, `"name":"remember"`) {
+		t.Fatal("the model was told of remember while it is off")
 	}
 
-	// Enabling experimental.remember mid-Session preserves append-only prefix (no remember tool added until compaction).
+	// Turned on in the middle of a Session, it is told of at the end of the next request, and /remember works.
 	on := true
 	if _, err := s.client.SetExperimental(context.Background(), contract.SetExperimental{Remember: &on}); err != nil {
 		t.Fatalf("SetExperimental(true): %v", err)
 	}
-	// /remember on this frozen-off Session is cleanly refused until compaction.
-	if err := s.client.Prompt(context.Background(), session.ID, contract.Prompt{Text: "/remember"}); err == nil {
-		t.Fatal("expected /remember on frozen-off Session to fail before compaction")
-	}
-	s.run(session.ID, "second", model, 2)
+	s.run(session.ID, "/remember no emoji", model, 2)
 	req2, _ := model.LastRequest()
+	if n := countNoticesContaining(req2, "<system:tools_offered>", `"name":"remember"`); n != 1 {
+		t.Fatalf("the model was told %d times of remember once it is on, want once", n)
+	}
 	if got, want := asJSON(t, req2.Tools), asJSON(t, req1.Tools); got != want {
 		t.Fatalf("enabling experimental.remember mid-Session mutated Tools prefix")
 	}
 }
 
-func TestRememberFlowTombstoneHotReloadAndCompactionRebase(t *testing.T) {
+func TestRememberProposesARuleAndGoesWhenTurnedOff(t *testing.T) {
 	t.Parallel()
 	model := testkit.NewFakeModel(
 		// Run 1: /remember calls remember tool (non-blocking), then replies.
-		testkit.ToolCalls(call(t, "rem-1", contract.ToolRemember, contract.RememberArgs{
+		testkit.ToolCalls(through(t, "rem-1", contract.ToolRemember, contract.RememberArgs{
 			Action:      contract.ProposalActionCreate,
 			ID:          "no-emoji",
 			Scope:       contract.RuleScopeGlobal,
@@ -75,8 +73,8 @@ func TestRememberFlowTombstoneHotReloadAndCompactionRebase(t *testing.T) {
 		testkit.Text("Queued your rule proposal."),
 		// Run 2 (after approval + restart): receives rules_changed hot reload for approved rule.
 		testkit.Text("Got the approved rule."),
-		// Run 3 (after disabling experimental.remember mid-Session): schema stays frozen as tombstone, tool call fails gracefully, tool_disabled notice delivered.
-		testkit.ToolCalls(call(t, "rem-2", contract.ToolRemember, contract.RememberArgs{
+		// Run 3 (after disabling experimental.remember mid-Session): the model is told that it went, and a call of it fails.
+		testkit.ToolCalls(through(t, "rem-2", contract.ToolRemember, contract.RememberArgs{
 			Action: contract.ProposalActionCreate,
 			ID:     "blocked-rule",
 			Scope:  contract.RuleScopeGlobal,
@@ -85,7 +83,7 @@ func TestRememberFlowTombstoneHotReloadAndCompactionRebase(t *testing.T) {
 		testkit.Text("Understood, remember is disabled."),
 		// Compaction recap response.
 		testkit.Text("recap"),
-		// Run 4 (after compaction while disabled): remember schema is rebased out of Tools!
+		// Run 4 (after a compaction while disabled): remember is not defined again.
 		testkit.Text("clean post-compaction"),
 	)
 	cfg, ws := desk(t, model)
@@ -103,13 +101,13 @@ func TestRememberFlowTombstoneHotReloadAndCompactionRebase(t *testing.T) {
 	// Run 1: /remember works immediately and queues non-blocking proposal.
 	s.run(session.ID, "/remember never use emoji", model, 2)
 	req1, _ := model.LastRequest()
-	if !hasTool(req1, contract.ToolRemember) {
-		t.Fatal("remember tool missing when experimental.remember is enabled")
+	if !hasAnyText(req1, `"name":"remember"`) {
+		t.Fatal("the model was not told of remember while it is on")
 	}
 	tools1 := asJSON(t, req1.Tools)
 	sys1 := req1.SystemInstructions
 
-	// Restart Daemon: proposal and Session's frozen remember=on both persist!
+	// Restart the Daemon: the proposal persists.
 	s.close()
 	s = start(t, cfg)
 	defer func() { s.close() }()
@@ -133,8 +131,8 @@ func TestRememberFlowTombstoneHotReloadAndCompactionRebase(t *testing.T) {
 		t.Fatalf("approved rule did not hot-reload on Run 2: %+v", req2.Messages)
 	}
 
-	// Disable experimental.remember mid-Session: /remember rejected immediately,
-	// frozen schema stays byte-identical as tombstone, tool_disabled notice emitted.
+	// Disable experimental.remember mid-Session: /remember is rejected at once,
+	// and the next Run tells the model that the tool went.
 	off := false
 	if _, err := s.client.SetExperimental(context.Background(), contract.SetExperimental{Remember: &off}); err != nil {
 		t.Fatalf("SetExperimental(false): %v", err)
@@ -145,23 +143,22 @@ func TestRememberFlowTombstoneHotReloadAndCompactionRebase(t *testing.T) {
 	s.run(session.ID, "try remember", model, 5)
 	req3, _ := model.LastRequest()
 	if req3.SystemInstructions != sys1 || asJSON(t, req3.Tools) != tools1 {
-		t.Fatal("mid-Session disable mutated frozen Tools prefix (cache break)")
+		t.Fatal("mid-Session disable mutated the tools or the instruction (cache break)")
 	}
-	if n := countNoticesContaining(req3, "<system:tool_disabled>", "remember"); n != 1 {
-		t.Fatalf("mid-Session disable missing tool_disabled notice: %+v", req3.Messages)
+	if n := countNoticesContaining(req3, "<system:tools_offered>", "no longer: remember"); n != 1 {
+		t.Fatalf("the model was told %d times that remember went, want once: %+v", n, req3.Messages)
 	}
-	if !hasFailedToolResult(req3, "disabled") {
-		t.Fatalf("tombstone remember call did not return disabled failure: %+v", req3.Messages)
+	if !hasFailedToolResult(req3, "remember") {
+		t.Fatalf("a call of remember while it is off did not fail: %+v", req3.Messages)
 	}
 
-	// Compact while disabled -> next Run rebases remember schema OUT of Tools!
 	if err := s.client.Compact(context.Background(), session.ID); err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
 	s.run(session.ID, "post compact", model, 7)
 	req4, _ := model.LastRequest()
-	if hasTool(req4, contract.ToolRemember) {
-		t.Fatal("remember tool remained in Tools after compaction while disabled")
+	if hasAnyText(req4, `"name":"remember"`) {
+		t.Fatalf("the model is told of remember again after a compaction while it is off:\n%s", allMessageText(req4))
 	}
 }
 
@@ -236,13 +233,12 @@ func TestRulesHTTPRoutesCRUDAndConflict(t *testing.T) {
 	}
 }
 
-// TestRememberRejectBeforeDoesNotRewind verifies H1: a rejected /remember with
-// Before pointing to a later message does not durably rewind history, while
-// rewinding to before the first message resets the freeze and succeeds.
+// A /remember refused because the feature is off takes the Session back to no
+// earlier message; once it is on, the same prompt does and is answered.
 func TestRememberRejectBeforeDoesNotRewind(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	m1 := testkit.NewFakeModel(testkit.Text("r1"), testkit.Text("r2"), testkit.Text("r3-after-rewind-to-empty"))
+	m1 := testkit.NewFakeModel(testkit.Text("r1"), testkit.Text("r2"), testkit.Text("r3-after-going-back"))
 	cfg1, ws1 := desk(t, m1)
 	s1 := start(t, cfg1)
 	defer s1.close()
@@ -254,10 +250,6 @@ func TestRememberRejectBeforeDoesNotRewind(t *testing.T) {
 	s1.run(sess1.ID, "first message", m1, 1)
 	s1.run(sess1.ID, "second message", m1, 2)
 
-	on := true
-	if _, err := s1.client.SetExperimental(ctx, contract.SetExperimental{Remember: &on}); err != nil {
-		t.Fatalf("SetExperimental(true): %v", err)
-	}
 	doc, err := s1.local.Runner().Record(ctx, sess1.ID)
 	if err != nil {
 		t.Fatalf("Record: %v", err)
@@ -267,18 +259,21 @@ func TestRememberRejectBeforeDoesNotRewind(t *testing.T) {
 		t.Fatalf("user messages = %v, want 2", userIDs)
 	}
 	if err := s1.client.Prompt(ctx, sess1.ID, contract.Prompt{Text: "/remember keep short", Before: string(userIDs[1])}); err == nil {
-		t.Fatal("expected /remember with Before=run2 to fail on frozen-off Session")
+		t.Fatal("expected /remember to fail while the feature is off")
 	}
 	// History must remain intact (2 user messages, not rewound to 1!).
 	afterDoc, err := s1.local.Runner().Record(ctx, sess1.ID)
 	if err != nil || len(userMessageIDs(afterDoc.Messages)) != 2 {
 		t.Fatalf("rejected /remember permanently rewound history: %+v, err=%v", userMessageIDs(afterDoc.Messages), err)
 	}
-	// Rewinding to before the very first message legitimately resets the freeze and succeeds.
-	s1.prompt(sess1.ID, contract.Prompt{Text: "/remember keep short", Before: string(userIDs[0])}, m1, 3)
+	on := true
+	if _, err := s1.client.SetExperimental(ctx, contract.SetExperimental{Remember: &on}); err != nil {
+		t.Fatalf("SetExperimental(true): %v", err)
+	}
+	s1.prompt(sess1.ID, contract.Prompt{Text: "/remember keep short", Before: string(userIDs[1])}, m1, 3)
 	reqRewound, _ := m1.LastRequest()
-	if !hasTool(reqRewound, contract.ToolRemember) {
-		t.Fatal("rewinding to empty did not re-enable remember tool")
+	if !hasAnyText(reqRewound, `"name":"remember"`) || hasAnyText(reqRewound, "second message") {
+		t.Fatal("/remember in place of the second message was not given the tool, or kept the message")
 	}
 }
 
@@ -326,8 +321,8 @@ func TestRememberAttachmentsReEnableAndQueuedMessages(t *testing.T) {
 	}
 	s2.run(sess2.ID, "after re-enable", m2, 3)
 	req3, _ := m2.LastRequest()
-	if n := countNoticesContaining(req3, "<system:tool_enabled>", "remember"); n != 1 {
-		t.Fatalf("re-enabling remember mid-Session missing tool_enabled notice:\n%+v", req3.Messages)
+	if n := countNoticesContaining(req3, "<system:tools_offered>", `"name":"remember"`); n != 2 {
+		t.Fatalf("the model was told of remember %d times, want at the first Run and once it is on again:\n%+v", n, req3.Messages)
 	}
 
 	// M10: Queued /remember via POST /messages while a Run is active respects enablement and expands.
@@ -412,15 +407,6 @@ func (s *served) titleOf(session string) string {
 		}
 	}
 	return ""
-}
-
-func hasTool(req models.ModelRequest, id string) bool {
-	for _, spec := range req.Tools {
-		if spec.ID == id {
-			return true
-		}
-	}
-	return false
 }
 
 func hasFailedToolResult(req models.ModelRequest, sub string) bool {

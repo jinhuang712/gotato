@@ -16,7 +16,7 @@ func TestGlobalLayerAlone(t *testing.T) {
 	if !strings.Contains(rendered(snap), block) {
 		t.Errorf("instruction lacks %q:\n%s", block, rendered(snap))
 	}
-	skills := "<skills>\nLoad a skill with load_skill before you follow it:\n- deploy: Ship it\n</skills>"
+	skills := "<skills>\nLoad a skill before you follow it: run it with call, by its name and with no arguments.\n- skill.deploy: Ship it\n</skills>"
 	if !strings.HasSuffix(rendered(snap), skills) {
 		t.Errorf("instruction does not end with %q:\n%s", skills, rendered(snap))
 	}
@@ -100,7 +100,7 @@ func TestSkillsMergeSortAndSkip(t *testing.T) {
 	if err != nil || body != "workspace body\n" {
 		t.Errorf("SkillBody(review) = %q, %v, want the workspace body", body, err)
 	}
-	if !strings.Contains(rendered(snap), "- review: Workspace review\n") {
+	if !strings.Contains(rendered(snap), "- skill.review: Workspace review\n") {
 		t.Errorf("instruction lacks the workspace review:\n%s", rendered(snap))
 	}
 	if _, ok := snap.Skill("silent"); ok {

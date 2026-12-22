@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/adapters/mcp"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -113,31 +114,14 @@ func (v *toolSet) Tools(ctx context.Context) ([]models.Tool, error) {
 	return out, nil
 }
 
-// listedTokens is about how much of a model's context a server takes before
-// a tool of it is loaded: its entry in the catalog of tools, which holds its
-// name, its description and the IDs of the tools that are on. A server with
-// no tool on has no entry.
-func listedTokens(name, description string, ids []string) int {
-	if len(ids) == 0 {
-		return 0
-	}
-	entry := "\n" + name
-	if description = strings.TrimSpace(description); description != "" {
-		entry += " — " + description
-	}
-	entry += "\n  " + strings.Join(ids, ", ") + "\n"
-	return (len(entry) + bytesPerToken - 1) / bytesPerToken
-}
-
 // bytesPerToken is the bytes the runtime counts as one token of a request.
 const bytesPerToken = 4
 
-// tokensOf is about how much of a model's context a tool of the server takes
-// once it is loaded: its ID with the server's name, its description and its
-// input schema, as the runtime counts the tools of a request.
+// tokensOf is about how much of a model's context a tool of the server takes:
+// its definition, under its ID with the server's name.
 func (s *server) tokensOf(spec models.ToolSpec) int {
-	size := len(s.def.Name) + len(".") + len(spec.ID) + len(spec.Description) + len(spec.InputSchema)
-	return (size + bytesPerToken - 1) / bytesPerToken
+	spec.ID = s.def.Name + "." + spec.ID
+	return (len(core.ToolDefinition(spec)) + bytesPerToken - 1) / bytesPerToken
 }
 
 // list lists set's tools and keeps what it found.

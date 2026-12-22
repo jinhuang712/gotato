@@ -40,16 +40,15 @@ func vault(t *testing.T) string {
 }
 
 // The Client adds an MCP server to the person's file, checks it, and the next
-// Run of a Session has its tool directly from Turn 1; turned off, an existing
-// Session keeps its frozen tool list (to preserve the prompt prefix) while a
-// brand-new Session omits it, and removed, it leaves the list.
+// Run of a Session has its tool; turned off, the model is told that it went and
+// a new Session hears nothing of it, and removed, it leaves the list.
 func TestTheClientManagesTheMCPServersOfEveryRun(t *testing.T) {
 	t.Parallel()
 	url := vault(t)
 	model := testkit.NewFakeModel(
-		testkit.ToolCalls(call(t, "call-1", "vault.word", map[string]any{})),
+		testkit.ToolCalls(through(t, "call-1", "vault.word", map[string]any{})),
 		testkit.Text("done"),
-		testkit.Text("still frozen"),
+		testkit.Text("it went"),
 		testkit.Text("fresh without vault"),
 	)
 	cfg, workspace := desk(t, model)
@@ -79,15 +78,18 @@ func TestTheClientManagesTheMCPServersOfEveryRun(t *testing.T) {
 	}
 	s.run(session.ID, "again", model, 3)
 	if asJSON(t, model.Requests()[2].Tools) != asJSON(t, model.Requests()[0].Tools) {
-		t.Errorf("existing Session mutated tools[] after MCP server turned off")
+		t.Errorf("turning the server off changed the tools of the request")
+	}
+	if countNoticesContaining(model.Requests()[2], "<system:tools_offered>", "no longer: vault.word") != 1 {
+		t.Errorf("the model was not told that the tool went")
 	}
 	fresh, err := s.client.NewSession(ctx, contract.NewSession{Workspace: workspace})
 	if err != nil {
 		t.Fatalf("NewSession fresh: %v", err)
 	}
 	s.run(fresh.ID, "fresh", model, 4)
-	if got := asJSON(t, model.Requests()[3].Tools); strings.Contains(got, "vault") {
-		t.Errorf("a server turned off still reached a new Session's tools: %s", got)
+	if hasAnyText(model.Requests()[3], "vault") {
+		t.Errorf("a new Session is told of a server that is off")
 	}
 	if err := s.client.RemoveMCPServer(ctx, "vault"); err != nil {
 		t.Fatalf("RemoveMCPServer: %v", err)

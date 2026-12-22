@@ -37,11 +37,6 @@ const ExperimentalFile = "experimental.json"
 // ToolRemember is the ID of the experimental non-blocking rule proposal tool.
 const ToolRemember = "remember"
 
-// SessionRememberTool records whether ToolRemember was frozen "on" or "off" for
-// a Session at Turn 1 (or rebased at compaction) so toggling experimental.remember
-// mid-Session never mutates the active tool schema prefix.
-const SessionRememberTool = "remember_tool"
-
 // Rule scopes and proposal actions/statuses.
 const (
 	RuleScopeGlobal    = "global"

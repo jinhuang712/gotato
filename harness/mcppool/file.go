@@ -2,8 +2,6 @@ package mcppool
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -176,6 +174,8 @@ func checkName(name string) error {
 		return errors.New("the name is blank")
 	case len(name) > maxNameBytes:
 		return fmt.Errorf("the name is longer than %d characters", maxNameBytes)
+	case name == contract.SkillGroup:
+		return errors.New("the name is taken: it is that of the skills")
 	case !serverName.MatchString(name):
 		return errors.New("the name may hold only letters, digits, '_' and '-'")
 	}
@@ -229,28 +229,6 @@ func kindOf(s contract.MCPServer) contract.MCPKind {
 func same(a, b contract.MCPServer) bool {
 	return a.Name == b.Name && a.Command == b.Command && slices.Equal(a.Args, b.Args) && maps.Equal(a.Env, b.Env) &&
 		a.URL == b.URL && maps.Equal(a.Headers, b.Headers) && a.Disabled == b.Disabled
-}
-
-// versionBytes is how much of a version's hash is kept: enough to tell two
-// definitions of one server apart.
-const versionBytes = 6
-
-// versionOf is a short text that changes with what a Run is given of a server:
-// its definition and the tools turned off. A Session keeps it, to tell its
-// model of a change.
-func versionOf(def contract.MCPServer, disabledTools []string) string {
-	// [SECURITY] the names of env and headers count and their values do not, since a Session stores the version.
-	raw, _ := json.Marshal(struct {
-		Kind     contract.MCPKind
-		Command  string
-		Args     []string
-		URL      string
-		Env      []string
-		Headers  []string
-		Disabled []string
-	}{kindOf(def), def.Command, def.Args, def.URL, slices.Sorted(maps.Keys(def.Env)), slices.Sorted(maps.Keys(def.Headers)), slices.Sorted(slices.Values(disabledTools))})
-	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:versionBytes])
 }
 
 var (

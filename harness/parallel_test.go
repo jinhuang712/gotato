@@ -123,24 +123,21 @@ func TestHarnessRunsNonSequentialToolsInParallel(t *testing.T) {
 	}
 }
 
-func TestFrozenMCPPreservesSequentialFlag(t *testing.T) {
+func TestAnMCPToolKeepsItsEffectAndOrder(t *testing.T) {
 	t.Parallel()
-	in := frozenMCP{Proxies: true, Tools: []frozenMCPTool{
-		{ID: "srv.read", Effect: models.ToolEffectRead, Sequential: false},
-		{ID: "srv.write", Effect: models.ToolEffectWriteExternal, Sequential: true},
-	}}
-	var got frozenMCP
-	if err := json.Unmarshal([]byte(factsInput{metadata: map[string]string{contract.SessionMCPTools: in.encode()}}.mcpPrefix()), &got); err != nil || !got.Proxies || len(got.Tools) != 2 {
-		t.Fatalf("the stored prefix reads back as %+v, %v", got, err)
+	tools := qualified("srv", []models.Tool{
+		&mutableMCPTool{spec: models.ToolSpec{ID: "write", Effect: models.ToolEffectWriteExternal, Sequential: true}},
+		&mutableMCPTool{spec: models.ToolSpec{ID: "read", Name: "Read it", Effect: models.ToolEffectRead}},
+	})
+	read, write := tools[0].Spec(), tools[1].Spec()
+	if read.ID != "srv.read" || read.Name != "srv.read" || read.Sequential || read.Effect != models.ToolEffectRead {
+		t.Errorf("read = %+v", read)
 	}
-	if got.Tools[0].spec().Sequential || !got.Tools[1].spec().Sequential {
-		t.Fatalf("sequential flags = [%v, %v], want [false, true]", got.Tools[0].spec().Sequential, got.Tools[1].spec().Sequential)
+	if write.ID != "srv.write" || !write.Sequential || write.Effect != models.ToolEffectWriteExternal {
+		t.Errorf("write = %+v", write)
 	}
-	if got.encode() != in.encode() {
-		t.Fatal("the frozen tools encode to other bytes after a round trip")
-	}
-	got.Tools[1].Sequential = false
-	if got.encode() == in.encode() {
-		t.Fatal("the encoded form ignores a Sequential change")
-	}
+}
+
+func okToolResult(text string) models.ToolResult {
+	return models.ToolResult{Status: models.ToolResultStatusOK, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: text}}}
 }

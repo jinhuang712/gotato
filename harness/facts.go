@@ -36,13 +36,6 @@ type facts struct {
 	forked bool
 	// files is the folder of the Session's kept files, when it is not its own.
 	files string
-	// mcp is the MCP prefix of the Session's requests.
-	mcp string
-	// rememberFrozen holds "on" or "off" once Turn 1 (or compaction) freezes
-	// ToolRemember exposure for the Session so mid-Session toggles stay append-only.
-	rememberFrozen string
-	rawRemember    string
-	rememberDirty  bool
 	// meta holds caller-supplied metadata keys outside runtime and harness keys.
 	meta map[string]string
 	// orchestration metadata owned by the harness.
@@ -70,31 +63,23 @@ func (f facts) filesOf(id string) string { return orDefault(f.files, id) }
 func (f facts) shownTitle() string { return orDefault(f.reported, f.title) }
 
 type factsInput struct {
-	metadata    map[string]string
-	runs        int
-	createdAt   time.Time
-	hasEndedRun bool
+	metadata  map[string]string
+	runs      int
+	createdAt time.Time
 }
 
 // factsOfInfo reads the facts of a Session from its stored Info summary.
 func factsOfInfo(info record.Info) facts {
 	return buildFacts(factsInput{
-		metadata:    info.Metadata,
-		runs:        info.Runs,
-		createdAt:   info.CreatedAt,
-		hasEndedRun: info.Runs > 1 || info.LastRun != nil,
+		metadata:  info.Metadata,
+		runs:      info.Runs,
+		createdAt: info.CreatedAt,
 	})
 }
 
 // factsOfDoc reads the facts of a Session from its Document snapshot.
 func factsOfDoc(doc record.Document) facts {
-	runs := len(doc.Runs)
-	f := buildFacts(factsInput{
-		metadata:    doc.Metadata,
-		runs:        runs,
-		createdAt:   doc.CreatedAt,
-		hasEndedRun: runs > 1 || (runs == 1 && !doc.Runs[0].EndedAt.IsZero()),
-	})
+	f := buildFacts(factsInput{metadata: doc.Metadata, runs: len(doc.Runs), createdAt: doc.CreatedAt})
 	f.epoch = doc.RecordEpoch
 	return f
 }
@@ -102,47 +87,47 @@ func factsOfDoc(doc record.Document) facts {
 func buildFacts(in factsInput) facts {
 	metadata := in.metadata
 	model, effort := parseProfile(metadata[agentKey])
-	rawRem := metadata[contract.SessionRememberTool]
-	remFrozen := rawRem
-	if remFrozen == "" && in.hasEndedRun {
-		remFrozen = rememberStateOff
-	}
 	depth, _ := strconv.Atoi(metadata[contract.SessionSpawnDepth])
 	return facts{
-		ran:            in.runs > 0,
-		runs:           in.runs,
-		createdAt:      in.createdAt,
-		workspace:      metadata[contract.SessionWorkspace],
-		title:          metadata[contract.SessionTitle],
-		parent:         metadata[contract.SessionParent],
-		model:          model,
-		effort:         effort,
-		byPerson:       metadata[contract.SessionTitleBy] == contract.TitleByPerson,
-		versions:       metadata[contract.SessionVersions],
-		forked:         metadata[contract.SessionForked] != "",
-		files:          metadata[contract.SessionFiles],
-		mcp:            in.mcpPrefix(),
-		rememberFrozen: remFrozen,
-		rawRemember:    rawRem,
-		cacheKey:       metadata[cacheKeyKey],
-		collabGroup:    metadata[contract.SessionCollabGroup],
-		spawnMode:      metadata[contract.SessionSpawnMode],
-		spawnDepth:     depth,
-		spawnCall:      metadata[contract.SessionSpawnCall],
-		spawnOutput:    metadata[contract.SessionSpawnOutput],
-		notified:       metadata[contract.SessionNotified] == "true",
-		humanStopped:   metadata[contract.SessionHumanStopped] == "true",
-		noSubagents:    metadata[contract.SessionNoSubagents] == "true",
-		meta:           callerMetadata(metadata),
+		ran:          in.runs > 0,
+		runs:         in.runs,
+		createdAt:    in.createdAt,
+		workspace:    metadata[contract.SessionWorkspace],
+		title:        metadata[contract.SessionTitle],
+		parent:       metadata[contract.SessionParent],
+		model:        model,
+		effort:       effort,
+		byPerson:     metadata[contract.SessionTitleBy] == contract.TitleByPerson,
+		versions:     metadata[contract.SessionVersions],
+		forked:       metadata[contract.SessionForked] != "",
+		files:        metadata[contract.SessionFiles],
+		cacheKey:     metadata[cacheKeyKey],
+		collabGroup:  metadata[contract.SessionCollabGroup],
+		spawnMode:    metadata[contract.SessionSpawnMode],
+		spawnDepth:   depth,
+		spawnCall:    metadata[contract.SessionSpawnCall],
+		spawnOutput:  metadata[contract.SessionSpawnOutput],
+		notified:     metadata[contract.SessionNotified] == "true",
+		humanStopped: metadata[contract.SessionHumanStopped] == "true",
+		noSubagents:  metadata[contract.SessionNoSubagents] == "true",
+		meta:         callerMetadata(metadata),
 	}
 }
+
+// The keys in which earlier versions kept the tools a Session had frozen. No
+// code reads them.
+// [CONTRACT] a stored Session may hold them, and they are not a caller's metadata.
+const (
+	retiredMCPTools     = "mcp_tools"
+	retiredRememberTool = "remember_tool"
+)
 
 // isHarnessKey reports whether key is owned internally by the harness.
 func isHarnessKey(key string) bool {
 	switch key {
 	case contract.SessionTitle, contract.SessionTitleBy, contract.SessionWorkspace, contract.SessionParent,
-		contract.SessionVersions, contract.SessionForked, contract.SessionFiles, contract.SessionMCPTools,
-		contract.SessionRememberTool, scopeLeaseKey,
+		contract.SessionVersions, contract.SessionForked, contract.SessionFiles, scopeLeaseKey,
+		retiredMCPTools, retiredRememberTool,
 		contract.SessionCollabGroup, contract.SessionSpawnMode, contract.SessionSpawnDepth,
 		contract.SessionSpawnCall, contract.SessionSpawnOutput, contract.SessionNotified,
 		contract.SessionHumanStopped, contract.SessionNoSubagents:
@@ -178,16 +163,7 @@ func mergeFacts(old, next facts) facts {
 	if next.epoch == "" {
 		next.epoch = old.epoch
 	}
-	mergeFrozenRemember(old, &next)
 	return next
-}
-
-func mergeFrozenRemember(old facts, next *facts) {
-	if old.rememberDirty || (old.rememberFrozen != "" && next.rawRemember == "") {
-		next.rememberFrozen = old.rememberFrozen
-		next.rawRemember = old.rawRemember
-		next.rememberDirty = old.rememberDirty
-	}
 }
 
 func keepPendingTitle(old, next facts) bool {

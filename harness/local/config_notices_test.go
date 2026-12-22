@@ -19,6 +19,12 @@ func skillText(name, body string) string {
 	return "---\nname: " + name + "\ndescription: The " + name + " skill.\n---\n" + body + "\n"
 }
 
+// through is a call the model makes with call.
+func through(t *testing.T, id models.ToolCallID, tool string, arguments any) models.ToolCall {
+	t.Helper()
+	return call(t, id, models.CallToolName, map[string]any{"tool": tool, "arguments": arguments})
+}
+
 // configNotices returns the notices of a changed configuration in a request.
 func configNotices(request models.ModelRequest) []string {
 	var out []string
@@ -37,7 +43,7 @@ func configNotices(request models.ModelRequest) []string {
 func TestAChangedRuleOrLoadedSkillIsToldOnce(t *testing.T) {
 	t.Parallel()
 	model := testkit.NewFakeModel(
-		testkit.ToolCalls(call(t, "call-1", contract.ToolLoadSkill, contract.LoadSkillArgs{Name: "note"})),
+		testkit.ToolCalls(through(t, "call-1", contract.SkillTool("note"), nil)),
 		testkit.Text("one"), testkit.Text("two"), testkit.Text("three"), testkit.Text("four"), testkit.Text("five"),
 	)
 	cfg, workspace := desk(t, model)
@@ -94,7 +100,7 @@ func TestAChangedRuleOrLoadedSkillIsToldOnce(t *testing.T) {
 func TestGoingBackTellsAChangeLeftBehind(t *testing.T) {
 	t.Parallel()
 	model := testkit.NewFakeModel(
-		testkit.ToolCalls(call(t, "call-1", contract.ToolLoadSkill, contract.LoadSkillArgs{Name: "note"})),
+		testkit.ToolCalls(through(t, "call-1", contract.SkillTool("note"), nil)),
 		testkit.Text("one"), testkit.Text("two"), testkit.Text("three"), testkit.Text("four"), testkit.Text("five"), testkit.Text("six"), testkit.Text("seven"),
 	)
 	cfg, workspace := desk(t, model)

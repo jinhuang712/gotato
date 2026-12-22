@@ -291,16 +291,13 @@ func TestTheAgentIsToldATitleThePersonGaveStays(t *testing.T) {
 	}
 }
 
-// Shutdown pending metadata flush skips recreated Records, preserves remote
-// person renames, and refuses to overwrite the frozen tool of a newer Run.
+// Shutdown pending metadata flush skips recreated Records and preserves remote
+// person renames.
 func TestStoreTitlesLeftSkipsSupersededAndRecreatedRecords(t *testing.T) {
 	t.Parallel()
 	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	pending := pendingUpdate{
-		update: map[string]string{
-			contract.SessionTitle:        "Agent guess",
-			contract.SessionRememberTool: rememberStateOff,
-		},
+		update:    map[string]string{contract.SessionTitle: "Agent guess"},
 		createdAt: t0,
 		baseTitle: "Initial",
 	}
@@ -308,13 +305,16 @@ func TestStoreTitlesLeftSkipsSupersededAndRecreatedRecords(t *testing.T) {
 	if got := pending.filterFor(facts{createdAt: t0.Add(time.Second)}); got != nil {
 		t.Fatalf("recreated record filter = %v, want nil", got)
 	}
-	// Remote person rename drops agent title, keeps the tool's update when its base still matches (even if stored.runs advanced during Run 1).
-	got := pending.filterFor(facts{createdAt: t0, runs: 1, title: "Human title", byPerson: true})
-	if _, hasTitle := got[contract.SessionTitle]; hasTitle || got[contract.SessionRememberTool] == "" {
-		t.Fatalf("remote person rename filter = %v, want the tool only", got)
+	// A Run that went on with the same title keeps the update.
+	if got := pending.filterFor(facts{createdAt: t0, runs: 1, title: "Initial"}); got[contract.SessionTitle] != "Agent guess" {
+		t.Fatalf("same title filter = %v, want the Agent's title", got)
 	}
-	// Newer remote title and newer remote tool drop both updates.
-	if got := pending.filterFor(facts{createdAt: t0, runs: 2, title: "Newer agent", rawRemember: rememberStateOn}); got != nil {
+	// Remote person rename drops the Agent's title.
+	if got := pending.filterFor(facts{createdAt: t0, runs: 1, title: "Human title", byPerson: true}); got != nil {
+		t.Fatalf("remote person rename filter = %v, want nil", got)
+	}
+	// So does a newer remote title.
+	if got := pending.filterFor(facts{createdAt: t0, runs: 2, title: "Newer agent"}); got != nil {
 		t.Fatalf("superseded remote filter = %v, want nil", got)
 	}
 

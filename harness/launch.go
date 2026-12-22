@@ -158,10 +158,6 @@ func applyAdmittedUpdate(f *facts, model, effort string, update map[string]strin
 	if versions, ok := update[contract.SessionVersions]; ok {
 		f.versions = versions
 	}
-	if raw, ok := update[contract.SessionRememberTool]; ok && f.rememberFrozen == raw {
-		f.rememberDirty = false
-		f.rawRemember = raw
-	}
 	if title, ok := update[contract.SessionTitle]; ok {
 		f.title = title
 		if f.reported == title {

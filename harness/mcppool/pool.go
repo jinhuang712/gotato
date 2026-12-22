@@ -147,25 +147,16 @@ func (p *Pool) load() parsed {
 	return out
 }
 
-// Current compares the file and returns the ToolSets a new Run gets, sorted
-// by name. A server whose definition changed or left is retired. It holds
-// nothing: a Run is admitted with Pin.
-func (p *Pool) Current() (sets []models.ToolSet) {
-	_ = p.sync(nil, func(error) { sets = toolSetsOf(p.liveLocked()) })
-	return sets
-}
-
-// Pin is Current for a Run being admitted, with a version of each server it
-// returns, by name, which changes with the server's definition, the values of
-// env and headers aside, and with the tools turned off. It also holds those
-// servers, so none stops or closes under the Run until release, which may be
+// Pin compares the file and returns the ToolSets of a Run being admitted, sorted
+// by name. A server whose definition changed or left is retired. It holds the
+// others, so none stops or closes under the Run until release, which may be
 // called more than once. Release it once the Run settles.
-func (p *Pool) Pin() (sets []models.ToolSet, versions map[string]string, release func()) {
+func (p *Pool) Pin() (sets []models.ToolSet, release func()) {
 	_ = p.sync(nil, func(error) {
 		live := p.liveLocked()
-		sets, versions, release = toolSetsOf(live), versionsOf(live), p.hold(live)
+		sets, release = toolSetsOf(live), p.hold(live)
 	})
-	return sets, versions, release
+	return sets, release
 }
 
 // sync brings the servers in line with the definitions as they are kept now,
@@ -229,14 +220,6 @@ func toolSetsOf(live []*toolSet) []models.ToolSet {
 		sets[i] = s
 	}
 	return sets
-}
-
-func versionsOf(live []*toolSet) map[string]string {
-	versions := make(map[string]string, len(live))
-	for _, s := range live {
-		versions[s.def.Name] = versionOf(s.def, s.disabled)
-	}
-	return versions
 }
 
 // closeAll closes each ToolSet of sets that is there.
@@ -352,15 +335,11 @@ func (p *Pool) info(def contract.MCPServer, s *toolSet) contract.MCPServerInfo {
 	if s != nil {
 		out.State, out.Error, out.Tools = s.state, s.errText, slices.Clone(s.known)
 	}
-	var on []string
 	for i := range out.Tools {
 		out.Tools[i].Disabled = slices.Contains(def.DisabledTools, out.Tools[i].Name)
 		if !out.Tools[i].Disabled {
-			on = append(on, def.Name+"."+out.Tools[i].Name)
+			out.Tokens += out.Tools[i].Tokens
 		}
-	}
-	if s != nil {
-		out.Tokens = listedTokens(def.Name, s.description, on)
 	}
 	return out
 }

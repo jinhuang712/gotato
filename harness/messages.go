@@ -95,8 +95,8 @@ func (h *Harness) resolveQueuedMessageBody(ctx context.Context, id, text string)
 	if !isRem {
 		return text, nil
 	}
-	if err := h.validateQueuedRemember(id); err != nil {
-		return "", err
+	if !h.rememberEnabled() {
+		return "", errRememberDisabled
 	}
 	ws, ok := h.pinnedRunWorkspace(id)
 	if !ok {
@@ -105,16 +105,6 @@ func (h *Harness) resolveQueuedMessageBody(ctx context.Context, id, text string)
 		}
 	}
 	return rememberMessage(text, note, ws), nil
-}
-
-func (h *Harness) validateQueuedRemember(id string) error {
-	if !h.rememberEnabled() {
-		return models.ErrorOf(models.CodeInvalidArgument, "harness: /remember is disabled; enable experimental.remember first")
-	}
-	if h.rememberFrozenState(id) != rememberStateOn {
-		return errRememberUnavailableUntilCompacted()
-	}
-	return nil
 }
 
 // withdraw answers DELETE RouteMessage.

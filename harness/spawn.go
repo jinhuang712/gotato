@@ -209,12 +209,8 @@ func (h *Harness) createSpawnedSession(ctx context.Context, req spawnLaunch) (re
 	}
 	var cacheKey string
 	if req.callerID != "" {
-		// [CONTRACT] Share caller's prompt cache key and frozen tool state so fresh parallel children hit the warmed static prefix on Turn 1.
+		// [CONTRACT] Share caller's prompt cache key so fresh parallel children hit the warmed static prefix on Turn 1.
 		cacheKey = effectiveCacheKey(req.caller, req.callerID)
-		h.inheritMCP(req.callerID, meta)
-		if rem := h.rememberFrozenState(req.callerID); rem != "" {
-			meta[contract.SessionRememberTool] = rem
-		}
 	}
 	info, err := h.runner.CreateSession(ctx, host.CreateSessionRequest{
 		Agent:    agent,
@@ -230,13 +226,9 @@ func (h *Harness) createSpawnedSession(ctx context.Context, req spawnLaunch) (re
 }
 
 func (h *Harness) forkSpawnedSession(ctx context.Context, req spawnLaunch, meta map[string]string) (record.Info, error) {
-	// [CONTRACT] Preserve caller attachment folder and in-memory frozen MCP list for prompt cache alignment.
+	// [CONTRACT] Preserve the caller's attachment folder, which the messages above name.
 	meta[contract.SessionFiles] = req.caller.filesOf(req.callerID)
 	meta[contract.SessionForked] = "true"
-	h.inheritMCP(req.callerID, meta)
-	if rem := h.rememberFrozenState(req.callerID); rem != "" {
-		meta[contract.SessionRememberTool] = rem
-	}
 	forkReq := host.ForkRequest{
 		SessionID: req.callerID,
 		Clone:     req.plan.mode == contract.SpawnModeDetach,

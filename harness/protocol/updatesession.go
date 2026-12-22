@@ -1,6 +1,6 @@
 // Package protocol holds the harness's protocol tools: update_session, through
-// which an Agent reports its semantic state, and load_skill, which reads a
-// skill from the snapshot the calling Session's Run pinned. Neither touches
+// which an Agent reports its semantic state, remember, which proposes a rule,
+// and one for each skill, which gives the skill's text. None touches
 // the workspace.
 package protocol
 

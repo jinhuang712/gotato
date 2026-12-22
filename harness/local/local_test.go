@@ -80,8 +80,8 @@ func TestARequestAfterARestartExtendsTheOneBeforeIt(t *testing.T) {
 // Messages: the Agent rewrites AGENTS.md and adds a skill in Run 1, Run 1's
 // second Turn keeps the initial workspace_context unchanged, and Run 2 keeps
 // SystemInstructions and Run 1's Messages byte-identical while appending the
-// new rule content and new skill notice at the tail (and load_skill reads the
-// newly added skill immediately).
+// new rule content and new skill notice at the tail (and call loads the newly
+// added skill immediately).
 func TestARuleChangedDuringARunCountsAtTheNextRun(t *testing.T) {
 	t.Parallel()
 	const newRule, newSkill = "Write every note in French.", "translate"
@@ -92,7 +92,7 @@ func TestARuleChangedDuringARunCountsAtTheNextRun(t *testing.T) {
 			call(t, "call-2", contract.ToolWrite, contract.WriteArgs{Path: filepath.Join(".gotato", "skills", newSkill, "SKILL.md"), Content: skill}),
 		),
 		testkit.Text("changed"),
-		testkit.ToolCalls(call(t, "call-3", contract.ToolLoadSkill, contract.LoadSkillArgs{Name: newSkill})),
+		testkit.ToolCalls(through(t, "call-3", contract.SkillTool(newSkill), nil)),
 		testkit.Text("seen"),
 	)
 	cfg, workspace := desk(t, model)
@@ -136,7 +136,7 @@ func TestARuleChangedDuringARunCountsAtTheNextRun(t *testing.T) {
 		t.Errorf("the next Run's tail notices lack the new skill:\n%s", tailText)
 	}
 	if !strings.Contains(allMessageText(afterLoad), "Translate it.") {
-		t.Errorf("load_skill did not return the hot-reloaded skill body:\n%s", allMessageText(afterLoad))
+		t.Errorf("call did not return the hot-reloaded skill body:\n%s", allMessageText(afterLoad))
 	}
 }
 

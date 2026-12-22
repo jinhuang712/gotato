@@ -144,12 +144,13 @@ func (l *Local) harnessConfig(cfg Config, d harnessDeps) harness.Config {
 	rulesSvc, propsSvc, expSvc := newRuleServices(cfg, d.reg)
 	// update_session asks the Harness, built after it, who gave a Session's title.
 	byPerson := func(session models.SessionID) bool { return l.TitleByPerson(session) }
-	tools := slices.Concat(l.sandbox.Tools(), d.outside.Tools(), []models.Tool{protocol.UpdateSession(byPerson), protocol.LoadSkill(d.reg.Held)})
 	return harness.Config{
 		DataDir: cfg.DataDir, GlobalDir: cfg.GlobalDir, Version: cfg.Version, Socket: cfg.Socket, Instance: cfg.Instance, Peers: cfg.Peers,
 		Models:           d.account,
 		NewModel:         cfg.NewModel,
-		Tools:            tools,
+		Tools:            l.sandbox.Tools(),
+		InternalTools:    append(d.outside.Tools(), protocol.UpdateSession(byPerson)),
+		SessionTools:     func(session models.SessionID) []models.Tool { return protocol.Skills(d.reg.Held(session)) },
 		ContextBuilder:   l.contextBuilder(d.reg.ContextBuilder()),
 		ModelTools:       l.modelTools,
 		Pin:              pinWith(d.reg),

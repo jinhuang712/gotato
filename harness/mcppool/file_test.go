@@ -47,7 +47,7 @@ func TestProblemsOfTheFile(t *testing.T) {
 	if list.Path != filepath.Join(dir, contract.MCPFile) {
 		t.Errorf("path = %q", list.Path)
 	}
-	if sets := p.Current(); len(sets) != 3 {
+	if sets := current(p); len(sets) != 3 {
 		t.Errorf("%d ToolSets, want 3", len(sets))
 	}
 
@@ -132,7 +132,7 @@ func TestCredentialsInPublicServerFields(t *testing.T) {
 			if s := list.Servers[0]; s.URL != tc.url || !slices.Equal(s.Args, tc.args) {
 				t.Fatal("the warning changed the server's URL or arguments")
 			}
-			if sets := p.Current(); len(sets) != 1 {
+			if sets := current(p); len(sets) != 1 {
 				t.Fatalf("got %d live ToolSets, want 1", len(sets))
 			}
 			for _, warning := range list.Problems {

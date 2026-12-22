@@ -349,6 +349,7 @@ func TestThePageQuotesTheTextsAsTheyAre(t *testing.T) {
 	if !ok {
 		t.Fatal("a Session that went back past a tool call built no letter")
 	}
+	offered := offeredTexts()
 	for name, text := range map[string]string{
 		"the notice session_rewound":                       rewound.Text,
 		"the notice run_stopped":                           stopped.Text,
@@ -358,11 +359,29 @@ func TestThePageQuotesTheTextsAsTheyAre(t *testing.T) {
 		"the notice rules_changed":                         postoffice.RulesChanged("s1", "*the path*", "*added, changed or removed*", "").Text,
 		"the notice skill_changed":                         postoffice.SkillChanged("s1", "*the name*", "*changed or removed*").Text,
 		"the notice skill_changed (added)":                 postoffice.SkillAdded("s1", "*the name*", "*the description*").Text,
-		"the notice mcp_changed":                           postoffice.MCPChanged("s1", "*the server*", "*added or changed*", postoffice.MCPThroughFixedTools).Text,
-		"the notice mcp_changed (out of reach)":            postoffice.MCPChanged("s1", "*the server*", "*added or changed*", postoffice.MCPAfterCompaction).Text,
-		"the notice mcp_changed (removed)":                 postoffice.MCPChanged("s1", "*the server*", postoffice.Removed, postoffice.MCPThroughFixedTools).Text,
+		"the notice tools_offered (Gotato's own)":          offered[0],
+		"the notice tools_offered (MCP servers)":           offered[1],
+		"the notice tools_offered (changed)":               offered[2],
+		"the notice tools_offered (gone)":                  offered[3],
 		"the result of a call that an Instance's stop cut": record.StoppedToolResult,
 	} {
 		says(t, "the page, of "+name+",", page, `"`+text+`"`)
+	}
+}
+
+// offeredTexts are the words of a tools_offered notice before its definitions:
+// of Gotato's own tools, of MCP tools, of a change, and of a tool that went.
+func offeredTexts() [4]string {
+	first := func(scope postoffice.OfferScope, told map[string]string, now ...postoffice.Offer) string {
+		letter, _ := postoffice.ToolsOffered("s1", scope, told, now)
+		line, _, _ := strings.Cut(letter.Text, "\n")
+		return line
+	}
+	const old, mcp = "web_search", "*server*.*tool*"
+	return [4]string{
+		first(postoffice.InternalOffers, nil, postoffice.Offer{Name: old, Line: "{}"}),
+		first(postoffice.ExternalOffers, nil, postoffice.Offer{Name: mcp, Line: "{}"}),
+		first(postoffice.InternalOffers, map[string]string{old: "{}"}, postoffice.Offer{Name: old, Line: `{"new":1}`}),
+		first(postoffice.ExternalOffers, map[string]string{mcp: "{}"}),
 	}
 }

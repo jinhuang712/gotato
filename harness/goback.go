@@ -32,10 +32,6 @@ func (h *Harness) goBack(ctx context.Context, id, model string, p contract.Promp
 	if err != nil {
 		return "", err
 	}
-	if len(rewound.Messages) == 0 {
-		h.resetMCPFreeze(id)
-		h.resetRememberFreeze(id)
-	}
 	if rewound.Before != "" {
 		h.retitle(id, models.TextOf(sentAs(events, rewound.Before).Message), p.Text)
 	}

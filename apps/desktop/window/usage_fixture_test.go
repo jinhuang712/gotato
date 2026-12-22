@@ -114,7 +114,7 @@ func usageScripts(t *testing.T, reads []string) []testkit.Script {
 		calls = append(calls, call(t, "v"+string(rune('a'+i)), contract.ToolView, contract.ViewArgs{Path: path}))
 	}
 	for i, name := range usageSkills {
-		calls = append(calls, call(t, "s"+string(rune('a'+i)), contract.ToolLoadSkill, contract.LoadSkillArgs{Name: name}))
+		calls = append(calls, call(t, "s"+string(rune('a'+i)), contract.ToolLoadSkill, map[string]string{"name": name}))
 	}
 	for i, words := range usageSearches {
 		calls = append(calls, call(t, "q"+string(rune('a'+i)), contract.ToolWebSearch, contract.WebSearchArgs{Query: words}))

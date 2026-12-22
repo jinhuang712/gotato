@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 
@@ -63,9 +64,9 @@ func TestNoServerOnKeepsNothing(t *testing.T) {
 			dir := t.TempDir()
 			write(dir)
 			p := newPool(t, dir)
-			sets, versions, release := p.Pin()
-			if len(sets) != 0 || len(versions) != 0 || len(p.live) != 0 || len(p.open) != 0 {
-				t.Errorf("Pin = %d ToolSets, versions %v; the Pool keeps %d live and %d open servers, want none", len(sets), versions, len(p.live), len(p.open))
+			sets, release := p.Pin()
+			if len(sets) != 0 || len(p.live) != 0 || len(p.open) != 0 {
+				t.Errorf("Pin = %d ToolSets; the Pool keeps %d live and %d open servers, want none", len(sets), len(p.live), len(p.open))
 			}
 			release()
 		})
@@ -98,8 +99,8 @@ func TestTheLastServerLeavesNothingBehind(t *testing.T) {
 	}
 }
 
-// A Run is given the version of the very definition it holds, however the
-// servers change while it is admitted.
+// A Run is given a definition with the tools turned off in that very one,
+// however the servers change while it is admitted.
 func TestPinIsOneSnapshotWhileServersChange(t *testing.T) {
 	dir := t.TempDir()
 	p := newPool(t, dir)
@@ -108,7 +109,7 @@ func TestPinIsOneSnapshotWhileServersChange(t *testing.T) {
 			t.Errorf("Put: %v", err)
 		}
 	}
-	put("one")
+	put("one", "x")
 	const rounds = 200
 	var changing sync.WaitGroup
 	changing.Go(func() {
@@ -121,14 +122,11 @@ func TestPinIsOneSnapshotWhileServersChange(t *testing.T) {
 		}
 	})
 	for range rounds {
-		sets, versions, release := p.Pin()
-		if len(sets) != len(versions) {
-			t.Errorf("%d ToolSets with the versions %v", len(sets), versions)
-		}
+		sets, release := p.Pin()
 		for _, set := range sets {
 			held := set.(*toolSet)
-			if want := versionOf(held.def, held.disabled); versions[held.def.Name] != want {
-				t.Errorf("the version %q of %q, want %q", versions[held.def.Name], held.def.Command, want)
+			if (held.def.Command == "one") != slices.Equal(held.disabled, []string{"x"}) {
+				t.Errorf("a Run holds %q with the tools %q turned off", held.def.Command, held.disabled)
 			}
 		}
 		release()
@@ -136,24 +134,5 @@ func TestPinIsOneSnapshotWhileServersChange(t *testing.T) {
 	changing.Wait()
 	if len(p.open) != 0 {
 		t.Errorf("the Pool keeps %d open servers after the last left, want none", len(p.open))
-	}
-}
-
-// A version stays the same from one build to the next: a Session keeps it, and
-// another would tell every Session with a server of a change that never was.
-// The value of a header or of env is no part of it.
-func TestVersionsStayTheSame(t *testing.T) {
-	for _, tc := range []struct {
-		def  contract.MCPServer
-		off  []string
-		want string
-	}{
-		{contract.MCPServer{Name: "web", URL: "http://127.0.0.1:1/mcp", Headers: map[string]string{"Authorization": "one"}}, nil, "a3d0d4c73f8f"},
-		{contract.MCPServer{Name: "web", URL: "http://127.0.0.1:1/mcp", Headers: map[string]string{"Authorization": "two"}}, nil, "a3d0d4c73f8f"},
-		{contract.MCPServer{Name: "run", Command: "serve", Args: []string{"-v"}, Env: map[string]string{"B": "", "A": ""}}, []string{"y", "x"}, "1194332921b4"},
-	} {
-		if got := versionOf(tc.def, tc.off); got != tc.want {
-			t.Errorf("the version of %s = %s, want %s", tc.def.Name, got, tc.want)
-		}
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/rules"
 )
 
@@ -17,10 +18,8 @@ const coreToolsList = `- read: read a file, with offset and limit for a large on
 - write: create a file or replace all of its content
 - edit: replace exact pieces of text in a file
 - bash: run a shell command in the workspace; search with rg, fd or find; pass background=true for a server or a watcher
-- web_search: search the web
-- web_fetch: read a web page
-- update_session: say what the task is and where you are in it
-- load_skill: load the instructions of a skill listed below`
+- pick: find a tool that is not in this list, and read its definition
+- call: run a tool that is not in this list, by its name: one a notice defines, a skill, or one you found with pick`
 
 // subagentToolsList holds the harness's multi-agent orchestration tools.
 const subagentToolsList = `- spawn: spawn another session to work on a prompt
@@ -36,8 +35,8 @@ const toolsSectionWithoutSubagents = "<tools>\n" + coreToolsList + "\n</tools>"
 const coreRulesList = `- Read a file before you change it, and change only what the task needs.
 - Use edit to change a file that exists, and write for a new file.
 - Nobody approves a tool call before it runs. The person watches and can stop you, so say what you are about to do when it is risky, and never destroy work the task did not ask you to destroy.
-- On a task of several steps, call update_session once at the start with a title and the steps, and update it alongside your other tool calls when a step changes state. Never spend a turn on update_session alone; when all work and verification are done, reply directly without a final update_session call. Skip it for a question you can answer at once.
-- Rules in <instructions> are already loaded — do not re-read them. Read a <folder_instructions> file only before working in that folder, and load listed <skills> with load_skill rather than reading skill files directly.
+- On a task of several steps, run update_session once at the start with a title and the steps, and update it alongside your other tool calls when a step changes state. Never spend a turn on update_session alone; when all work and verification are done, reply directly without a final update_session call. Skip it for a question you can answer at once.
+- Rules in <instructions> are already loaded — do not re-read them. Read a <folder_instructions> file only before working in that folder, and load listed <skills> with call rather than reading skill files directly.
 - Use only the argument names in each tool's schema.
 - Keep temporary files in your Scratchpad. Use $GOTATO_SCRATCHPAD/script.py in shell commands and as a path for read, write or edit, with no leading slash. It goes away with the conversation.
 - Change Gotato's own configuration, such as its providers and models, with the gotato command: gotato config --help lists what it sets. Edit a file in ~/.config/gotato/ by hand only for what the command cannot set. Never ask the person to paste a key in the conversation: they set one with that command, or in Settings.
@@ -165,9 +164,9 @@ func renderFolderLines(folders []string) string {
 
 func renderSkillLines(skills []Skill) string {
 	var b strings.Builder
-	b.WriteString("Load a skill with load_skill before you follow it:")
+	b.WriteString("Load a skill before you follow it: run it with call, by its name and with no arguments.")
 	for _, skill := range skills {
-		b.WriteString("\n- " + skill.Name + ": " + skill.Description)
+		b.WriteString("\n- " + contract.SkillTool(skill.Name) + ": " + skill.Description)
 	}
 	return b.String()
 }

@@ -317,7 +317,8 @@ type PendingTurn struct {
 
 // TurnPrepared is the result of PrepareTurn.
 type TurnPrepared struct {
-	// Changed says the preparer rewrote the Transcript, so the Loop builds
-	// the request again before it calls the Model.
+	// Changed says the preparer rewrote the Transcript, or changed what a
+	// ToolSource supplies, so the Loop reads the Tools and builds the request
+	// again before it calls the Model.
 	Changed bool
 }

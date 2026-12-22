@@ -101,10 +101,9 @@ type MCPServerInfo struct {
 	// Tools are the tools the server listed at its last connect, by the name
 	// the server gives them; empty before it ever connected.
 	Tools []MCPTool `json:"tools,omitempty"`
-	// Tokens is about how much of a model's context the server takes in
-	// every Session, before an Agent loads a tool of it: its line in the
-	// catalog of tools, which names it and the tools that are on. It is 0
-	// for a server that gives no tool.
+	// Tokens is about how much of a model's context the definitions of the
+	// server's tools take together, without those that are off. The model is
+	// told of a server with many tools by one line, and then takes less.
 	Tokens int `json:"tokens"`
 }
 
@@ -115,9 +114,8 @@ type MCPTool struct {
 	Description string `json:"description,omitempty"`
 	// Disabled says the tool is turned off: no Agent is given it.
 	Disabled bool `json:"disabled,omitempty"`
-	// Tokens is about how much of a model's context the tool takes once an
-	// Agent loads it: its ID, its description and its input schema, counted
-	// as the runtime counts the tools of a request.
+	// Tokens is about how much of a model's context the tool's definition
+	// takes: its ID, its description and its input schema.
 	Tokens int `json:"tokens"`
 }
 
@@ -145,11 +143,10 @@ type ChangeMCPServer struct {
 // MCPToolOf reads the ID of a tool call: the MCP server and the tool of that
 // server, and ok when the ID is one of an MCP server's tools. The ID of such a
 // tool is "<server>.<tool>", and a server's name holds no dot; the Daemon's
-// own tools have no dot. A provider is shown the ID with the dot replaced, and
-// its calls come back under the ID.
+// own tools have no dot, apart from those that load a skill (SkillOf).
 func MCPToolOf(toolID string) (server, tool string, ok bool) {
 	server, tool, ok = strings.Cut(toolID, ".")
-	if !ok || server == "" || tool == "" {
+	if !ok || server == "" || tool == "" || server == SkillGroup {
 		return "", "", false
 	}
 	return server, tool, true

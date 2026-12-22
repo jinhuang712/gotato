@@ -193,7 +193,7 @@ func TestCloudZeroShellPodIntegration(t *testing.T) {
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(
 			mcpCall(t, "c1", contract.ToolWebFetch, contract.WebFetchArgs{URL: pageSrv.URL}),
-			mcpCall(t, "c2", "crm.lookup", map[string]any{"q": "acct-1"}),
+			through(t, "c2", "crm.lookup", map[string]any{"q": "acct-1"}),
 		),
 		testkit.Text("cloud reply"),
 	)
@@ -326,8 +326,8 @@ func waitSessionCompleted(t *testing.T, cli *client.Client, id string, minMessag
 
 // A multi-pod remote-execution Harness combines an opaque remote Executor
 // (with OutputSpiller and BackgroundExecutor), Runner.Settle crash recovery
-// across pods, and frozen MCP execution drift refusal on a second pod.
-func TestCloudRemoteExecutorSettleAndMCPDriftIntegration(t *testing.T) {
+// across pods, and an MCP tool whose effect changed between the Runs of two pods.
+func TestCloudRemoteExecutorSettleAndMCPChangeIntegration(t *testing.T) {
 	t.Parallel()
 	var mcpCalls atomic.Int32
 	mcpHTTP, mcpSrv := newCloudMCPServer(t, true, &mcpCalls)
@@ -339,30 +339,27 @@ func TestCloudRemoteExecutorSettleAndMCPDriftIntegration(t *testing.T) {
 			mcpCall(t, "b1", contract.ToolBash, contract.BashArgs{Command: "seq 2200"}),
 			mcpCall(t, "b2", contract.ToolBash, contract.BashArgs{Command: "serve", Background: true}),
 			mcpCall(t, "r1", contract.ToolRead, contract.ReadArgs{Path: "README.md"}),
-			mcpCall(t, "m1", "crm.lookup", map[string]any{"q": "ok"}),
+			through(t, "m1", "crm.lookup", map[string]any{"q": "ok"}),
 		),
 		testkit.Text("pod-a done"),
 	)
 	_, cliA := newRemoteCloudPod(t, shared, mcpHTTP.URL, &cloudRemoteExec{}, modelA)
 	sess := runRemotePodA(t, cliA, modelA)
 
-	// Escalate live MCP tool effect to destructive, then run Turn 2 on a fresh
-	// second pod sharing the same Store: frozen MCP must refuse execution.
+	// The server says its tool now changes things. A second pod that shares the
+	// Store lists the server at its own Run and calls the tool as it is there.
 	setCloudMCPTool(mcpSrv, false, &mcpCalls)
 	modelB := testkit.NewFakeModel(
-		testkit.ToolCalls(mcpCall(t, "m2", "crm.lookup", map[string]any{"q": "drifted"})),
+		testkit.ToolCalls(through(t, "m2", "crm.lookup", map[string]any{"q": "changed"})),
 		testkit.Text("pod-b done"),
 	)
 	_, cliB := newRemoteCloudPod(t, shared, mcpHTTP.URL, &cloudRemoteExec{}, modelB)
-	if err := cliB.Prompt(t.Context(), sess.ID, contract.Prompt{Text: "call drifted mcp"}); err != nil {
+	if err := cliB.Prompt(t.Context(), sess.ID, contract.Prompt{Text: "call the changed tool"}); err != nil {
 		t.Fatalf("Prompt podB: %v", err)
 	}
 	waitSessionCompleted(t, cliB, sess.ID, 4)
-	if !strings.Contains(toolResultError(modelB.Requests()[1], "m2"), "changed its effect") {
-		t.Errorf("podB drifted MCP result = %q, want effect drift refusal", toolResultError(modelB.Requests()[1], "m2"))
-	}
-	if mcpCalls.Load() != 1 {
-		t.Errorf("total live MCP executions = %d, want 1 (podA only)", mcpCalls.Load())
+	if got := toolResultText(modelB.Requests()[1], "m2"); got != `mcp-ok:{"q":"changed"}` || mcpCalls.Load() != 2 {
+		t.Errorf("podB's call answered %q after %d executions, want its own after 2", got, mcpCalls.Load())
 	}
 	verifyDeadPodSettlement(t, shared, cliB)
 }

@@ -23,11 +23,10 @@ var errPendingSuperseded = errors.New("harness: pending metadata superseded")
 // pendingUpdate captures cached metadata waiting to be flushed along with the
 // Record generation and baseline title it was derived from.
 type pendingUpdate struct {
-	update       map[string]string
-	createdAt    time.Time
-	baseTitle    string
-	baseRemember string
-	byPerson     bool
+	update    map[string]string
+	createdAt time.Time
+	baseTitle string
+	byPerson  bool
 }
 
 func (p pendingUpdate) filterFor(stored facts) map[string]string {
@@ -38,9 +37,6 @@ func (p pendingUpdate) filterFor(stored facts) map[string]string {
 	if !p.keepTitleFor(stored) {
 		delete(out, contract.SessionTitle)
 		delete(out, contract.SessionTitleBy)
-	}
-	if stored.rawRemember != p.baseRemember {
-		delete(out, contract.SessionRememberTool)
 	}
 	if len(out) == 0 {
 		return nil
@@ -100,11 +96,10 @@ func (h *Harness) pendingTitles() map[string]pendingUpdate {
 	for id, f := range h.sessions {
 		if update := f.pendingMetadata(); update != nil {
 			left[id] = pendingUpdate{
-				update:       update,
-				createdAt:    f.createdAt,
-				baseTitle:    f.title,
-				baseRemember: f.rawRemember,
-				byPerson:     f.byPerson,
+				update:    update,
+				createdAt: f.createdAt,
+				baseTitle: f.title,
+				byPerson:  f.byPerson,
 			}
 		}
 	}
@@ -150,17 +145,13 @@ func (h *Harness) writeMetadata(id string, update map[string]string) error {
 	return nil
 }
 
-// stored notes that the title and the frozen tool of wrote are stored.
+// stored notes that the title of wrote is stored.
 func (h *Harness) stored(id string, wrote map[string]string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	f, ok := h.sessions[id]
 	if !ok {
 		return
-	}
-	if raw, has := wrote[contract.SessionRememberTool]; has && f.rememberFrozen == raw {
-		f.rememberDirty = false
-		f.rawRemember = raw
 	}
 	title, hasTitle := wrote[contract.SessionTitle]
 	// [DATA-LOSS] a write of the Agent's title that ends after the person renamed to the same title leaves the person's to store, with who gave it.
@@ -227,17 +218,10 @@ func (h *Harness) applyPersonTitle(id, title string) error {
 }
 
 func (f facts) pendingMetadata() map[string]string {
-	var update map[string]string
-	if f.reported != "" {
-		update = f.titleMetadata(f.reported)
+	if f.reported == "" {
+		return nil
 	}
-	if f.rememberDirty && f.rememberFrozen != "" {
-		if update == nil {
-			update = map[string]string{}
-		}
-		update[contract.SessionRememberTool] = f.rememberFrozen
-	}
-	return update
+	return f.titleMetadata(f.reported)
 }
 
 // titleMetadata is the metadata that stores title: with who gave it, when
@@ -288,7 +272,7 @@ func (h *Harness) pruneSessionsLocked(keepID string) {
 		if len(h.sessions) <= maxCachedSessions {
 			return
 		}
-		if id == keepID || f.reported != "" || f.rememberDirty {
+		if id == keepID || f.reported != "" {
 			continue
 		}
 		if _, running := h.running[id]; running {

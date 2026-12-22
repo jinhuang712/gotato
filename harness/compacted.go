@@ -84,7 +84,7 @@ func nonPrinting(r rune) bool { return !strconv.IsPrint(r) }
 func isRebasedNotice(kind string) bool {
 	switch kind {
 	case postoffice.NoticeWorkspaceContext, postoffice.NoticeRulesChanged, postoffice.NoticeRulesActivated,
-		postoffice.NoticeSkillChanged, postoffice.NoticeMCPChanged, postoffice.NoticeToolDisabled, postoffice.NoticeToolEnabled:
+		postoffice.NoticeSkillChanged, postoffice.NoticeToolsOffered:
 		return true
 	}
 	return false
@@ -124,9 +124,6 @@ func (p segmentNoticePreparer) PrepareTurn(ctx context.Context, pending core.Pen
 		}
 	}
 	if p.h.rebaseWorkspaceContext(ctx, id, holder.Record().Tail()) {
-		sent = true
-	}
-	if p.h.rebaseRememberTool(id) {
 		sent = true
 	}
 	return core.TurnPrepared{Changed: sent}, nil
@@ -191,12 +188,6 @@ func (h *Harness) noteClosed(id string, segment core.Segment) {
 	h.mu.Unlock()
 }
 
-func (h *Harness) hasPendingClosed(id string) bool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return len(h.closed[id]) > 0
-}
-
 // takeClosed returns the Segments kept for the Session's next Run, and keeps
 // them no longer.
 func (h *Harness) takeClosed(id string) []core.Segment {
@@ -207,7 +198,7 @@ func (h *Harness) takeClosed(id string) []core.Segment {
 	return closed
 }
 
-// sendClosed signals a change without repeating the file list frozen into
+// sendClosed signals a change without repeating the file list kept in
 // the Segment. Skills and running tasks remain transient notices.
 func (h *Harness) sendClosed(ctx context.Context, id string, segment core.Segment) error {
 	events, err := h.runner.Events(ctx, id)

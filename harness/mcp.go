@@ -11,13 +11,9 @@ import (
 // MCPServers is where the Harness finds the MCP servers whose tools every
 // Agent has, and changes them. A Run holds them from its admission to its end.
 type MCPServers interface {
-	// Current is the ToolSets a new Run gets, in a stable order.
-	Current() (sets []models.ToolSet)
-	// Pin is Current for a Run being admitted. versions has a short text for
-	// each of the sets, by name, that changes with what the set gives, read
-	// together with the sets. Pin also keeps those servers from stopping or
-	// closing until release.
-	Pin() (sets []models.ToolSet, versions map[string]string, release func())
+	// Pin is the ToolSets of a Run being admitted, in a stable order, and keeps
+	// those servers from stopping or closing until release.
+	Pin() (sets []models.ToolSet, release func())
 	// List is every server by name, with how each stands, and what is wrong
 	// in the file that names them.
 	List() contract.MCPServerList
@@ -35,21 +31,13 @@ type MCPServers interface {
 // errNoMCP refuses a change when the Harness has no MCP servers.
 var errNoMCP = models.ErrorOf(models.CodeInvalidArgument, "harness: this Daemon keeps no MCP servers, since it has no configuration directory to keep them in")
 
-// mcpTools are the live MCP ToolSets pinned for a Run, and their versions by
-// name.
-type mcpTools struct {
-	sets     []models.ToolSet
-	versions map[string]string
-}
-
 // pinMCP pins the MCP servers for a Run being admitted, and returns them with
 // the release of the pin; with no servers it pins nothing.
-func (h *Harness) pinMCP() (mcpTools, func()) {
+func (h *Harness) pinMCP() ([]models.ToolSet, func()) {
 	if h.cfg.MCP == nil {
-		return mcpTools{}, func() {}
+		return nil, func() {}
 	}
-	sets, versions, release := h.cfg.MCP.Pin()
-	return mcpTools{sets: sets, versions: versions}, release
+	return h.cfg.MCP.Pin()
 }
 
 // listMCPServers answers GET RouteMCPServers.

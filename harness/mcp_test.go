@@ -123,15 +123,15 @@ func toolResultText(r models.ModelRequest, id models.ToolCallID) string {
 	return ""
 }
 
-// The model of two Sessions sees an MCP server's tool upfront from Turn 1,
-// calls it directly, and reads its result; the two share one session with the
+// The model of two Sessions is told of an MCP server's tool at the first Turn,
+// runs it with call, and reads its result; the two share one session with the
 // server.
 func TestAnMCPToolReachesEverySession(t *testing.T) {
 	t.Parallel()
 	echo := newMCPEcho(t)
 	scripts := func(id models.ToolCallID) []testkit.Script {
 		return []testkit.Script{
-			testkit.ToolCalls(mcpCall(t, id, "fix.echo", map[string]string{"text": string(id)})),
+			testkit.ToolCalls(through(t, id, "fix.echo", map[string]string{"text": string(id)})),
 			testkit.Text("done"),
 		}
 	}
@@ -144,9 +144,8 @@ func TestAnMCPToolReachesEverySession(t *testing.T) {
 		}
 		eventually(t, "the Run of "+string(id), func() bool { return r.runsEnded(session.ID, core.RunStatusCompleted) == 1 })
 		requests := model.Requests()
-		turn1Tools := requests[2*i].Tools
-		if !slices.ContainsFunc(turn1Tools, func(spec models.ToolSpec) bool { return spec.ID == "fix.echo" }) {
-			t.Errorf("Turn 1 of %s lacks fix.echo in request.Tools", id)
+		if got := serverTools(requests[2*i]); !slices.Equal(got, []string{"fix.echo"}) {
+			t.Errorf("Turn 1 of %s tells of the tools %q, want fix.echo", id, got)
 		}
 		if got := toolResultText(requests[2*i+1], id); got != "echo: "+string(id) {
 			t.Errorf("the model read %q of the call %s, want the tool's result", got, id)
@@ -236,7 +235,7 @@ func TestEvalMCPServerAnswersViaPool(t *testing.T) {
 			t.Errorf("unexpected vault tool: %+v", tool)
 		}
 	}
-	sets, _, release := pool.Pin()
+	sets, release := pool.Pin()
 	defer release()
 	if len(sets) != 1 || sets[0].Spec().Name != "vault" {
 		t.Fatalf("pool pinned %v, want the vault", sets)
@@ -274,7 +273,7 @@ func TestFollowOnRunHoldsPinnedMCPServers(t *testing.T) {
 	echo := newMCPEcho(t)
 	call := mcpCall(t, "echo", "fix.echo", map[string]string{"text": "follow-on"})
 	g := newGates(refuse(), func() (testkit.Script, error) { return testkit.ToolCalls(call), nil },
-		answer("done"), answer("frozen"), answer("no MCP"))
+		answer("done"), answer("told"), answer("no MCP"))
 	g.open(1)
 	g.open(3)
 	g.open(4)
@@ -332,13 +331,15 @@ func TestFollowOnRunHoldsPinnedMCPServers(t *testing.T) {
 		t.Error("the workspace pin remained after the follow-on Run ended")
 	}
 	eventually(t, "the follow-on Run to leave the Harness", func() bool { return !r.h.isRunning(s.ID) })
+	if len(r.h.mcpServersOf(s.ID)) != 0 {
+		t.Error("the Harness keeps the servers of a Run that ended")
+	}
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "continue same session"}); status != http.StatusAccepted {
 		t.Fatalf("third prompt = %d %s", status, code)
 	}
 	eventually(t, "the third Run to complete", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 2 })
-	// Existing Session keeps its frozen tool list unchanged until compaction.
-	if !slices.ContainsFunc(model.Requests()[3].Tools, func(spec models.ToolSpec) bool { return spec.ID == "fix.echo" }) {
-		t.Error("the existing Session dropped fix.echo before compaction")
+	if last := model.Requests()[3]; offerNotices(last, "no longer: fix.echo") != 1 || len(serverTools(last)) != 0 {
+		t.Error("the next Run does not say that fix.echo went")
 	}
 	// A brand-new Session created after removal omits fix.echo.
 	fresh := r.create(t.TempDir())
@@ -346,9 +347,7 @@ func TestFollowOnRunHoldsPinnedMCPServers(t *testing.T) {
 		t.Fatalf("fresh prompt = %d %s", status, code)
 	}
 	eventually(t, "the fresh Run to complete", func() bool { return r.runsEnded(fresh.ID, core.RunStatusCompleted) == 1 })
-	if tools := model.Requests()[4].Tools; slices.ContainsFunc(tools, func(spec models.ToolSpec) bool {
-		return strings.HasPrefix(spec.ID, "fix.") || strings.Contains(spec.Description, "fix.echo")
-	}) {
+	if offerNotices(model.Requests()[4], "fix.echo") != 0 {
 		t.Error("the fresh Session still offered fix.echo")
 	}
 	var started []models.RunID

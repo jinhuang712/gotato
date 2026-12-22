@@ -100,13 +100,14 @@ func (m *scriptedModel) Stream(ctx context.Context, req models.ModelRequest) (mo
 }
 
 type stubTool struct {
-	id   string
-	body string
-	meta map[string]string
+	id    string
+	body  string
+	about string
+	meta  map[string]string
 }
 
 func (t stubTool) Spec() models.ToolSpec {
-	return models.ToolSpec{ID: t.id, Description: "stub", InputSchema: json.RawMessage(`{"type":"object"}`)}
+	return models.ToolSpec{ID: t.id, Description: "stub" + t.about, InputSchema: json.RawMessage(`{"type":"object"}`)}
 }
 
 func (t stubTool) Execute(context.Context, models.ToolUse, models.ToolProgressFunc) (models.ToolResult, error) {
@@ -286,12 +287,12 @@ func TestCompactionRebasesWorkspaceContextAndStripsStaleSnapshot(t *testing.T) {
 	}
 }
 
-// The tools of MCP servers are frozen anew between a compaction and the letters
-// that tell of it, and the write of them does not hide it.
+// A write of metadata between a compaction and the letters that tell of it does
+// not hide it.
 func TestAMetadataWriteHidesNoCompaction(t *testing.T) {
 	t.Parallel()
 	closed := core.SegmentClosed{Segment: core.Segment{Number: 1, Source: core.SegmentSource{FromNumber: 1, ToNumber: 4}}}
-	segments, compacted := closedThisTurn([]core.Event{core.RunStarted{}, closed, core.CompactionEnded{}, core.MetadataChanged{Key: contract.SessionMCPTools}})
+	segments, compacted := closedThisTurn([]core.Event{core.RunStarted{}, closed, core.CompactionEnded{}, core.MetadataChanged{Key: contract.SessionTitle}})
 	if !compacted || len(segments) != 1 {
 		t.Errorf("closedThisTurn = %d Segments, %v, want the one closed", len(segments), compacted)
 	}

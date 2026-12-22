@@ -24,17 +24,15 @@ const workspaceDeltaOpen = "<workspace_delta>"
 // The live text fields are carried in memory only for append-only notices and
 // compaction rebases.
 type Versions struct {
-	Scope            string            `json:"scope,omitempty"`
-	Workspace        string            `json:"workspace,omitempty"`
-	Folders          string            `json:"folders,omitempty"`
-	ContextHash      string            `json:"context_hash,omitempty"`
-	Rules            map[string]string `json:"rules,omitempty"`
-	AtomicRules      map[string]string `json:"atomic_rules,omitempty"`
-	PathRules        map[string]string `json:"path_rules,omitempty"`
-	Skills           map[string]string `json:"skills,omitempty"`
-	Scenarios        string            `json:"scenarios,omitempty"`
-	MCP              map[string]string `json:"mcp,omitempty"`
-	RememberDisabled bool              `json:"remember_disabled,omitempty"`
+	Scope       string            `json:"scope,omitempty"`
+	Workspace   string            `json:"workspace,omitempty"`
+	Folders     string            `json:"folders,omitempty"`
+	ContextHash string            `json:"context_hash,omitempty"`
+	Rules       map[string]string `json:"rules,omitempty"`
+	AtomicRules map[string]string `json:"atomic_rules,omitempty"`
+	PathRules   map[string]string `json:"path_rules,omitempty"`
+	Skills      map[string]string `json:"skills,omitempty"`
+	Scenarios   string            `json:"scenarios,omitempty"`
 
 	WorkspaceText   string                `json:"-"`
 	FoldersText     string                `json:"-"`
@@ -50,7 +48,6 @@ type Versions struct {
 type configPlan struct {
 	required []postoffice.Letter
 	skills   []postoffice.Letter
-	mcp      []postoffice.Letter
 	hasPrior bool
 	before   Versions
 }
@@ -58,30 +55,27 @@ type configPlan struct {
 // noteConfigChange emits the Session's initial or rebased workspace_context
 // notice when the active Context tail holds no complete baseline, or
 // append-only delta notices when workspace bindings, folder instructions, rule
-// files, atomic rules, skills, experimental tools, or MCP servers changed since
-// given. Required notices are delivered before optional ones, already-pending
-// identical notices are deduplicated on retry, and required version advances
-// commit even if optional skill/MCP delivery fails.
-func (h *Harness) noteConfigChange(ctx context.Context, id, given string, mcpVersions map[string]string) (string, error) {
-	if h.cfg.Versions == nil && h.cfg.MCP == nil && h.cfg.Experimental == nil {
+// files, atomic rules or skills changed since given. Required notices are
+// delivered before optional ones, already-pending identical notices are
+// deduplicated on retry, and required version advances commit even if the
+// delivery of a skill's fails.
+func (h *Harness) noteConfigChange(ctx context.Context, id, given string) (string, error) {
+	if h.cfg.Versions == nil {
 		return "", nil
 	}
-	now := h.currentVersions(id, mcpVersions)
+	now := h.contextVersions(id)
 	encoded, err := json.Marshal(now)
 	if err != nil {
 		return "", nil
 	}
 	tail, pending := h.recordTailAndPending(ctx, id)
-	plan := h.planConfigLetters(id, given, string(encoded), tail, now)
+	plan := planConfigLetters(id, given, string(encoded), tail, now)
 	if err := h.sendRequiredLetters(ctx, pending, plan.required); err != nil {
 		return "", err
 	}
 	committed := now
 	if !h.sendOptionalLetters(ctx, pending, plan.skills) && plan.hasPrior {
 		committed.Skills = plan.before.Skills
-	}
-	if !h.sendOptionalLetters(ctx, pending, plan.mcp) && plan.hasPrior {
-		committed.MCP = plan.before.MCP
 	}
 	finalEncoded, err := json.Marshal(committed)
 	if err != nil || string(finalEncoded) == h.lastVersions(id) {
@@ -101,19 +95,12 @@ func (h *Harness) recordTailAndPending(ctx context.Context, id string) ([]models
 	return docTail(doc), nil
 }
 
-func (h *Harness) currentVersions(id string, mcpVersions map[string]string) Versions {
-	now := h.contextVersions(id)
-	now.MCP = mcpVersions
-	now.RememberDisabled = h.isRememberTombstoned(id)
-	return now
-}
-
 func (h *Harness) sendRequiredLetters(ctx context.Context, pending []core.PendingNotice, letters []postoffice.Letter) error {
 	for _, letter := range letters {
 		if hasPendingLetter(pending, letter) {
 			continue
 		}
-		// [DATA-LOSS] fail admission if required workspace context, rules, or tool availability notices cannot be delivered.
+		// [DATA-LOSS] fail admission if required workspace context or rules cannot be delivered.
 		if err := h.office.Send(ctx, letter); err != nil {
 			return err
 		}
@@ -142,7 +129,7 @@ func hasPendingLetter(pending []core.PendingNotice, letter postoffice.Letter) bo
 	return false
 }
 
-func (h *Harness) planConfigLetters(id, given, encoded string, tail []models.Message, now Versions) configPlan {
+func planConfigLetters(id, given, encoded string, tail []models.Message, now Versions) configPlan {
 	var plan configPlan
 	hasBaseline := hasFullWorkspaceBaseline(tail)
 	untrustedInherited := given == "" && len(tail) > 0 && lastFullWorkspaceContext(tail) != now.ContextText
@@ -155,45 +142,33 @@ func (h *Harness) planConfigLetters(id, given, encoded string, tail []models.Mes
 		return plan
 	}
 	plan.hasPrior, plan.before = true, before
-	rememberFrozen := h.rememberFrozenState(id)
 	if needsContext {
 		plan.required = append(plan.required, rebasedPathRuleLetters(id, tail, before, now)...)
-		plan.required = append(plan.required, toolDisabledLetters(id, before, now)...)
 		plan.skills = loadedSkillLetters(id, tail, before, now)
-		plan.mcp = postoffice.MCPChangeLetters(id, changes(before.MCP, now.MCP), h.mcpReach(id))
 		return plan
 	}
-	h.fillDeltaPlan(&plan, deltaInput{
-		id:             id,
-		tail:           tail,
-		before:         before,
-		now:            now,
-		rememberFrozen: rememberFrozen,
-	})
+	fillDeltaPlan(&plan, deltaInput{id: id, tail: tail, before: before, now: now})
 	return plan
 }
 
 type deltaInput struct {
-	id             string
-	tail           []models.Message
-	before         Versions
-	now            Versions
-	rememberFrozen string
+	id     string
+	tail   []models.Message
+	before Versions
+	now    Versions
 }
 
-func (h *Harness) fillDeltaPlan(plan *configPlan, in deltaInput) {
+func fillDeltaPlan(plan *configPlan, in deltaInput) {
 	scopeChanged := in.before.Workspace != in.now.Workspace
 	if update := workspaceDelta(in.before, in.now); update != "" {
 		plan.required = append(plan.required, postoffice.WorkspaceContext(in.id, update))
 	}
 	plan.required = append(plan.required, ruleChangeLetters(in.id, in.tail, in.before, in.now)...)
-	plan.required = append(plan.required, toolAvailabilityDeltaLetters(in.id, in.before, in.now, in.rememberFrozen)...)
 	if scopeChanged {
 		plan.skills = loadedSkillLetters(in.id, in.tail, in.before, in.now)
 	} else {
 		plan.skills = incrementalSkillLetters(in.id, in.tail, in.before, in.now)
 	}
-	plan.mcp = postoffice.MCPChangeLetters(in.id, changes(in.before.MCP, in.now.MCP), h.mcpReach(in.id))
 }
 
 // lastVersions are the encoded Versions of the Session's last Run, or none.
@@ -314,23 +289,6 @@ func loadedSkillLetters(id string, tail []models.Message, before, now Versions) 
 		items = append(items, postoffice.SkillChange{Name: name, Change: skills[name], WasLoaded: true})
 	}
 	return postoffice.SkillChangeLetters(id, items)
-}
-
-func toolDisabledLetters(id string, before, now Versions) []postoffice.Letter {
-	if !before.RememberDisabled && now.RememberDisabled {
-		return []postoffice.Letter{postoffice.ToolDisabled(id, contract.ToolRemember)}
-	}
-	return nil
-}
-
-func toolAvailabilityDeltaLetters(id string, before, now Versions, rememberFrozen string) []postoffice.Letter {
-	if letters := toolDisabledLetters(id, before, now); len(letters) > 0 {
-		return letters
-	}
-	if before.RememberDisabled && !now.RememberDisabled && rememberFrozen == rememberStateOn {
-		return []postoffice.Letter{postoffice.ToolEnabled(id, contract.ToolRemember)}
-	}
-	return nil
 }
 
 func workspaceDelta(before, now Versions) string {

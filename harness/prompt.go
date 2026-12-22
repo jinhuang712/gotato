@@ -73,7 +73,7 @@ func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Pro
 		h.unreserve(id)
 		return nil, err
 	}
-	mcpVersions, release, err := h.prepareRunResources(ctx, id, &run)
+	release, err := h.prepareRunResources(ctx, id, &run)
 	if err != nil {
 		unlockScope()
 		return nil, err
@@ -88,7 +88,7 @@ func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Pro
 		text, attached := contract.SplitAttachments(run.prompt.Text)
 		run.prompt.Text = contract.JoinAttachments(rememberMessage(text, run.rememberNote, run.facts.workspace), attached)
 	}
-	versions, err := h.noteBefore(ctx, id, run, mcpVersions)
+	versions, err := h.noteBefore(ctx, id, run)
 	if err != nil {
 		fullRelease()
 		h.unreserve(id)
@@ -106,37 +106,36 @@ func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Pro
 
 // prepareRunResources verifies the Session was not deleted or replaced between
 // plan and reservation, reloads all authoritative Session facts under the scope
-// lock so versions, frozen tools, model, and workspace stay consistent across
+// lock so versions, model, and workspace stay consistent across
 // Daemons, runs caller admission control before workspace and MCP pinning or
-// Record mutations, and returns the versions of the pinned MCP servers and the
-// combined release callback on success.
-func (h *Harness) prepareRunResources(ctx context.Context, id string, run *plannedRun) (mcpVersions map[string]string, release func(), err error) {
+// Record mutations, and returns the combined release callback on success.
+func (h *Harness) prepareRunResources(ctx context.Context, id string, run *plannedRun) (release func(), err error) {
 	fresh, err := h.verifyRunSession(ctx, id, run.facts.epoch)
 	if err != nil {
 		h.unreserve(id)
-		return nil, nil, err
+		return nil, err
 	}
 	if err := h.reconcilePlannedAgent(run, fresh); err != nil {
 		h.unreserve(id)
-		return nil, nil, err
+		return nil, err
 	}
 	run.facts = fresh
 	h.setRunWorkspace(id, fresh.workspace)
 	admitRelease, err := h.admit.admit(ctx, h.runner, id, run.agent)
 	if err != nil {
 		h.unreserve(id)
-		return nil, nil, err
+		return nil, err
 	}
 	pinned, err := h.pin(id, fresh.workspace)
 	if err != nil {
 		admitRelease()
 		h.unreserve(id)
-		return nil, nil, err
+		return nil, err
 	}
 	// The MCP servers are pinned last, so a refused Run reads no MCP file, and before the Run starts, so none it may use closes under it.
-	tools, hold := h.pinMCP()
-	clearMCP := h.setMCPPin(id, tools, fresh.mcp)
-	return tools.versions, func() {
+	servers, hold := h.pinMCP()
+	clearMCP := h.setMCPPin(id, servers)
+	return func() {
 		clearMCP()
 		pinned()
 		hold()
@@ -165,7 +164,7 @@ func (h *Harness) reconcilePlannedAgent(run *plannedRun, fresh facts) error {
 
 // verifyRunSession checks under sessionLife that id still exists with the same
 // Record epoch seen during plan and refreshes all authoritative Session facts
-// (workspace, versions, model, frozen tools) from the Store under the scope lock.
+// (workspace, versions, model) from the Store under the scope lock.
 func (h *Harness) verifyRunSession(ctx context.Context, id, wantEpoch string) (facts, error) {
 	unlock := h.sessionLife.lock(id)
 	defer unlock()
@@ -181,15 +180,7 @@ func (h *Harness) verifyRunSession(ctx context.Context, id, wantEpoch string) (f
 			Retryable: true,
 		}
 	}
-	f := factsOfRecord(rec)
-	compacted, err := h.compactedSinceLastRun(ctx, rec)
-	if err != nil {
-		return facts{}, err
-	}
-	if compacted {
-		f.mcp = mcpNotFrozen
-	}
-	return h.remember(id, f), nil
+	return h.remember(id, factsOfRecord(rec)), nil
 }
 
 func (h *Harness) runUpdate(id string, run plannedRun, versions string) map[string]string {
@@ -224,7 +215,7 @@ func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt, mode a
 	rawText, _ := contract.SplitAttachments(p.Text)
 	remNote, remSlash := parseRememberSlash(rawText)
 	if remSlash && !h.rememberEnabled() {
-		return plannedRun{}, models.ErrorOf(models.CodeInvalidArgument, "harness: /remember is disabled; enable experimental.remember first")
+		return plannedRun{}, errRememberDisabled
 	}
 	setup := h.setup()
 	if !h.keySet(setup) {
@@ -275,13 +266,6 @@ func (h *Harness) titleUpdate(id, text string) map[string]string {
 		out = f.titleMetadata(f.reported)
 	case f.title == "" && f.reported == "":
 		out[contract.SessionTitle] = firstLine(text)
-	}
-	if pin := h.mcpPins[id]; pin != nil && pin.prefix == mcpNotFrozen {
-		pin.prefix = firstPrefix(pin.sets)
-		out[contract.SessionMCPTools] = pin.prefix
-	}
-	if f.rememberDirty && f.rememberFrozen != "" {
-		out[contract.SessionRememberTool] = f.rememberFrozen
 	}
 	return out
 }

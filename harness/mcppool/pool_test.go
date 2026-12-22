@@ -60,6 +60,12 @@ func note(line string) {
 	_ = f.Close()
 }
 
+// current is what a Run would be given now, held by nothing.
+func current(p *Pool) (sets []models.ToolSet) {
+	_ = p.sync(nil, func(error) { sets = toolSetsOf(p.liveLocked()) })
+	return sets
+}
+
 // echoServer is an MCP server with one tool, echo, that answers with its text
 // and tag.
 func echoServer(tag string) *sdk.Server {
@@ -128,7 +134,7 @@ func newPool(t *testing.T, dir string) *Pool {
 // admit is a Run's admission: it returns the ToolSets it pinned and the
 // release of the pin.
 func admit(p *Pool) ([]models.ToolSet, func()) {
-	sets, _, release := p.Pin()
+	sets, release := p.Pin()
 	return sets, release
 }
 
@@ -236,22 +242,19 @@ func TestChangedServerCountsAtTheNextRun(t *testing.T) {
 	old["disabledTools"] = []string{"echo"}
 	writeServers(t, dir, map[string]any{"fix": old})
 	p := newPool(t, dir)
-	off, _, releaseOff := p.Pin()
+	off, releaseOff := p.Pin()
 	if tools, err := named(t, off, "fix").Tools(t.Context()); err != nil || len(tools) != 0 {
 		t.Fatalf("initial tools = %v, %v, want none", tools, err)
 	}
 	delete(old, "disabledTools")
 	writeServers(t, dir, map[string]any{"fix": old})
-	before, version, release := p.Pin()
+	before, release := p.Pin()
 	mustEcho(t, named(t, before, "fix"), "x")
 
 	writeServers(t, dir, map[string]any{"fix": stdio("new", newLog)})
-	after, changed, releaseAfter := p.Pin()
+	after, releaseAfter := p.Pin()
 	defer releaseAfter()
 	releaseOff()
-	if changed["fix"] != version["fix"] {
-		t.Error("the version, which a Session stores, tells of a changed value of env")
-	}
 	if got := mustEcho(t, named(t, after, "fix"), "y"); got != "echo: y (new)" {
 		t.Errorf("the next Run's echo = %q, want the new definition's", got)
 	}
@@ -280,10 +283,10 @@ func TestServerAddedDuringARunIsNotHeldByIt(t *testing.T) {
 	_, release := admit(p)
 	defer release()
 	writeServers(t, dir, map[string]any{"late": stdio("late", log)})
-	late := named(t, p.Current(), "late")
+	late := named(t, current(p), "late")
 	mustEcho(t, late, "1")
 	writeServers(t, dir, map[string]any{})
-	if sets := p.Current(); len(sets) != 0 {
+	if sets := current(p); len(sets) != 0 {
 		t.Errorf("a removed server is still given: %d ToolSets", len(sets))
 	}
 	eventually(t, "the removed server's exit", func() bool { return lines(t, log, "exit") == 1 })
@@ -353,7 +356,7 @@ func TestDisabledServerGivesNoTools(t *testing.T) {
 	entry["disabled"] = true
 	writeServers(t, dir, map[string]any{"off": entry})
 	p := newPool(t, dir)
-	if sets := p.Current(); len(sets) != 0 {
+	if sets := current(p); len(sets) != 0 {
 		t.Errorf("a disabled server gave %d ToolSets", len(sets))
 	}
 	if got := info(t, p, "off"); got.State != contract.MCPStateOff || !got.Disabled {
@@ -397,7 +400,8 @@ func TestIdleServerStopsAndStartsAgain(t *testing.T) {
 // TestDiscoveryKeepsServerDescription checks the first discovery and an idle restart.
 func TestDiscoveryKeepsServerDescription(t *testing.T) {
 	const description = "Echo any text, with a suffix."
-	wantTokens := listedTokens("fix", description, []string{"fix.echo"})
+	echoed := models.ToolSpec{ID: "fix.echo", Description: "Echo the text.\nMore words.", InputSchema: json.RawMessage(`{"properties":{"text":{"type":"string"}},"type":"object"}`)}
+	wantTokens := (len(core.ToolDefinition(echoed)) + bytesPerToken - 1) / bytesPerToken
 	for _, discovery := range []string{"Tools", "Check"} {
 		t.Run(discovery, func(t *testing.T) {
 			var upstream atomic.Pointer[sdk.Server]
@@ -538,9 +542,9 @@ func TestPoolWithCustomStore(t *testing.T) {
 	if list := p.List(); list.Path != "" || len(list.Servers) != 1 {
 		t.Fatalf("List = %+v, want empty Path and 1 server", list)
 	}
-	sets, v1, release := p.Pin()
-	if len(sets) != 1 || v1["remote"] == "" {
-		t.Fatalf("Pin = %d sets, versions %v", len(sets), v1)
+	sets, release := p.Pin()
+	if len(sets) != 1 {
+		t.Fatalf("Pin = %d sets, want 1", len(sets))
 	}
 	tools, err := sets[0].Tools(t.Context())
 	if err != nil || len(tools) != 1 || tools[0].Spec().ID != "echo" {
@@ -552,7 +556,7 @@ func TestPoolWithCustomStore(t *testing.T) {
 	if _, err := p.Change("remote", contract.ChangeMCPServer{Disabled: &disabled}); err != nil {
 		t.Fatalf("Change = %v", err)
 	}
-	if off := p.Current(); len(off) != 0 {
+	if off := current(p); len(off) != 0 {
 		t.Fatalf("after disable: %d sets", len(off))
 	}
 	if err := p.Remove("remote"); err != nil {
@@ -622,7 +626,7 @@ func TestPoolStoreSnapshotIsolationUnderRace(t *testing.T) {
 	if _, err := p.Put(contract.MCPServer{Name: "remote", URL: srv.URL, DisabledTools: []string{"other"}}); err != nil {
 		t.Fatal(err)
 	}
-	pinned, _, release := p.Pin()
+	pinned, release := p.Pin()
 	defer release()
 
 	var wg sync.WaitGroup
@@ -654,7 +658,7 @@ func TestPoolStoreLoadFailurePreservesLiveServersAndSanitizesError(t *testing.T)
 	if _, err := p.Put(contract.MCPServer{Name: "remote", URL: srv.URL}); err != nil {
 		t.Fatal(err)
 	}
-	before := p.Current()
+	before := current(p)
 	if len(before) != 1 {
 		t.Fatalf("before the outage: %d sets, want 1", len(before))
 	}
@@ -663,7 +667,7 @@ func TestPoolStoreLoadFailurePreservesLiveServersAndSanitizesError(t *testing.T)
 	st.loadErr = errors.New("postgres://admin:topsecret@db.internal:5432 refused")
 	st.mu.Unlock()
 
-	if during := p.Current(); !slices.Equal(during, before) {
+	if during := current(p); !slices.Equal(during, before) {
 		t.Fatalf("the outage changed the live servers: %d sets, was %d", len(during), len(before))
 	}
 	list := p.List()

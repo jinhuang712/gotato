@@ -53,7 +53,7 @@ The table shows the harness as a service and the two places it is meant to run, 
 | `harness/registry` | Rules and skills compiled into snapshots that a Run pins |
 | `harness/mcppool` | The MCP servers of the person's `mcp.json`, one ToolSet each through `adapters/mcp`, shared by every Session: read when a Run is admitted, held by the Run, started on first use and stopped when idle |
 | `harness/workspaces` | The files of the named Workspaces: their names, folders and rules, read and changed |
-| `harness/protocol` | The protocol tools `update_session` and `load_skill` |
+| `harness/protocol` | The protocol tools: `update_session`, `remember`, and one for each skill that loads it |
 | `harness/postoffice` | The notices a model is sent: the table of every kind with what triggers it, the text of each kind the harness writes, and the Office that hands one to the runtime as written |
 | `harness/accounts` | One person's keys and choices: the key file and the choices file, read and written, which models are shown and which is the default. It gives the harness its models, on the providers of the module `models` |
 | `harness/softceiling` | The size to compact at that best balances cost and compactions for the person's own work, worked out from the Events of their Sessions: what a compaction makes the model read again, and a replay of the requests at each size (*A suggested size to compact at*) |
@@ -117,4 +117,4 @@ The steps describe the Daemon on a desk, the one deployment built so far.
 - **Boundary tests (`harness/boundary_test.go`, `boundary_test.go`):** AST-level import checks run under `go test` on every CI run.
 - **Daemon, RCU, and harness tests (the module `harness`: `cli/*_test.go` and its packages):** Tested against temporary workspace directories, fake/fault models, SSE `after_seq` reconnects, two Daemons side by side, and `SIGKILL` record recovery (`Tier 0` checks).
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.3 -->

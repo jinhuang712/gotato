@@ -72,8 +72,15 @@ type Config struct {
 	// NewModel builds the model of a model ID and an effort. Nil builds it
 	// with Models.
 	NewModel func(model, effort string) (models.Model, error)
-	// Tools are the tools of every Agent.
+	// Tools are the native tools of every Agent: every request declares them.
 	Tools []models.Tool
+	// InternalTools are Gotato's own tools beside the native ones. The model
+	// runs them with call, from the definitions a notice gives it.
+	InternalTools []models.Tool
+	// SessionTools returns what one Session runs with call beside them: its
+	// skills. The model is told of them in the Session's workspace context. Nil
+	// is none.
+	SessionTools func(session models.SessionID) []models.Tool
 	// ModelTools returns the tools an Agent on a model of facts has besides
 	// Tools, such as one that shows it images. Nil is none.
 	ModelTools func(facts models.ModelFacts) []models.Tool

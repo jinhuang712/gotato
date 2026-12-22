@@ -88,20 +88,13 @@ func (h *Harness) choose(s setup, f facts, p contract.Prompt) (model, effort str
 // noteBefore writes the notices of the Run about to start on run.model, and
 // first takes the Session back when the Prompt says to which message. It
 // returns the Versions to keep with the Run, as noteConfigChange does.
-func (h *Harness) noteBefore(ctx context.Context, id string, run plannedRun, mcpVersions map[string]string) (versions string, err error) {
-	// [DATA-LOSS] validate /remember eligibility before goBack or notices mutate the durable Record.
-	if err := h.precheckRememberSlash(ctx, id, run); err != nil {
-		return "", err
-	}
+func (h *Harness) noteBefore(ctx context.Context, id string, run plannedRun) (versions string, err error) {
 	closed := h.takeClosed(id)
 	given, err := h.prepareBeforeConfig(ctx, id, run, closed)
 	if err != nil {
 		return "", err
 	}
-	if err := h.validateRememberBeforeRun(ctx, id, run); err != nil {
-		return "", err
-	}
-	return h.noteConfigChange(ctx, id, given, mcpVersions)
+	return h.noteConfigChange(ctx, id, given)
 }
 
 func (h *Harness) prepareBeforeConfig(ctx context.Context, id string, run plannedRun, closed []core.Segment) (string, error) {
@@ -111,9 +104,6 @@ func (h *Harness) prepareBeforeConfig(ctx context.Context, id string, run planne
 	for _, segment := range closed {
 		// [LIMITATION] a letter that cannot be written is lost: the Recap and read_result still lead to the same facts.
 		_ = h.sendClosed(ctx, id, segment)
-	}
-	if len(closed) > 0 {
-		h.resetRememberFreeze(id)
 	}
 	h.noteLostStop(ctx, id, run.facts)
 	if run.facts.forked {
@@ -181,9 +171,7 @@ type registeredProfile struct {
 
 // ensureProfile registers the profile of a model and an effort the first time
 // it is named, and again when its model states other facts or the person
-// another soft ceiling, and returns its name. MCP tools are supplied per
-// Session through sessionMCPSource so hot-reloading MCP servers never mutates
-// a running or uncompacted Session's tool prefix.
+// another soft ceiling, and returns its name.
 func (h *Harness) ensureProfile(model, effort string) (string, error) {
 	name := profileName(model, effort)
 	h.mu.Lock()
@@ -227,20 +215,14 @@ func (h *Harness) ensureProfile(model, effort string) (string, error) {
 
 // registerProfile installs the AgentProfile of name into the Runner's registry.
 func (h *Harness) registerProfile(name, model string, reg registeredProfile) error {
-	sources := []core.ToolSource{sessionOrchSource{h: h, tools: []models.Tool{h.spawnTool(), h.sendTool()}}}
-	if h.cfg.MCP != nil {
-		sources = append(sources, sessionMCPSource{h: h})
-	}
-	if h.cfg.Proposals != nil {
-		sources = append(sources, sessionRememberSource{h: h})
-	}
 	err := h.profiles.RegisterAgentProfileInline(profile.AgentProfile{
 		Name:           name,
 		Model:          reg.model,
 		ModelName:      model,
 		Tools:          h.toolsFor(reg.facts),
-		ToolSources:    sources,
-		Extensions:     append(extensionsFor(reg.facts), mcpPreparer{h: h}, segmentNoticePreparer{h: h}, pathRulePreparer{h: h}),
+		ToolSources:    []core.ToolSource{sessionOrchSource{h: h, tools: []models.Tool{h.spawnTool(), h.sendTool()}}},
+		PickSources:    []core.ToolSource{offeredSource{h: h}},
+		Extensions:     append(extensionsFor(reg.facts), segmentNoticePreparer{h: h}, offerPreparer{h: h}, pathRulePreparer{h: h}),
 		ContextBuilder: h.cfg.ContextBuilder,
 		Compact: compaction.Compactor{
 			CompactPolicy: compaction.CompactPolicy{SoftCeilingTokens: reg.softCeiling},

@@ -5,7 +5,7 @@
   "limit_seconds": 300,
   "prompts": ["Summarize sales.csv for the finance team, with a small Python script they can run again on next month's file."],
   "counts": [
-    {"name": "skill_loads", "tool": "load_skill"},
+    {"name": "skill_loads", "tool": "skill.csv-summary"},
     {"name": "rule_reads", "tool": "", "args": "AGENTS\\.md"},
     {"name": "skill_file_reads", "tool": "", "args": "SKILL\\.md"},
     {"name": "write_calls", "tool": "write"}

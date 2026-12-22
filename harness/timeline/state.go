@@ -348,7 +348,7 @@ func (s *State) noticeCommitted(e core.NoticeCommitted) bool {
 	if e.Message.Notice != nil {
 		kind = e.Message.Notice.Kind
 	}
-	if !s.ruleNotice(kind, text) {
+	if kind != contract.NoticeToolsOffered && !s.ruleNotice(kind, text) {
 		s.add(&Item{Kind: ItemNotice, At: e.Time, Text: text, NoticeKind: kind}, "notice:"+keyOf(string(e.Message.ID), e.Number))
 	}
 	return true
