@@ -8,7 +8,6 @@ import (
 
 // The sizes of the list of the compaction gaps, in points.
 const (
-	gapRowTall  = 32
 	gapBarTall  = 4
 	gapRowApart = 15
 	gapLengthW  = 54
@@ -26,38 +25,17 @@ func (s *speedShown) pausedText() string {
 // gapButton builds the name of the figure of the gaps, which opens their list.
 // Gaps with no times have no list.
 func (v *speedView) gapButton() {
-	a := v.a
-	ui.Show(func() bool { return v.shown.Get().timed }, func() {
-		ui.ButtonBase().Key("gap-button").Label("Compaction gaps").Expanded(v.gaps.Get).
-			Style(s.Height(trendFigureHead), s.Padding(0, gapTight), s.Margin(0, -gapTight), s.Radius(radiusPick), s.Gap(gapTight), ground).
-			OnClick(func() { v.gaps.Set(!v.gaps.Peek()) }).
-			Children(func() {
-				a.trendFigureName(iconCompaction, "Compaction gaps")
-				a.openChevron(v.gaps)
-			})
-	}, func() { a.trendFigureName(iconCompaction, "Compaction gaps") })
+	const name = "Compaction gaps"
+	ui.Show(func() bool { return v.shown.Get().timed },
+		func() { v.a.trendFigureButton(iconCompaction, name, v.gaps) },
+		func() { v.a.trendFigureName(iconCompaction, name) })
 }
 
-// openChevron builds the mark of a button that opens a panel: it points down
-// while the panel is closed and up while it is open.
-func (a *App) openChevron(open *ui.Signal[bool]) {
-	ui.Show(open.Get, func() { a.mark(iconFold, a.look.text2, trendFigureIcon) }, func() { a.mark(iconDown, a.look.text2, trendFigureIcon) })
-}
-
-// gapList builds the list of the gaps in the window under the charts, and
-// scrolls to it.
+// gapList builds the list of the gaps in the window.
 func (v *speedView) gapList(charts ui.Element) {
-	list := ui.Column().Key("gap-list").Style(inspectionColumn, s.MaxWidth(contextMaxWidth), s.Padding(0, contextPad, contextPad, contextPad), s.NoShrink(true)).Children(func() {
-		v.a.block().Style(s.Padding(speedNotePad)).Children(func() {
-			ui.Row().Style(s.Margin(0, 0, gapLoose, 0)).Children(func() {
-				ui.Text("Between replies").Style(s.FontSize(sizeCaption), s.FontWeight(weightBold))
-				ui.Spacer()
-				v.a.textButton("gap-back", "Back to charts", nil, nil).Style(s.FontSize(sizeCaption), s.Margin(0, -padControl, 0, 0)).OnClick(func() { v.gaps.Set(false) })
-			})
-			ui.DynamicOn(v.shown.Get, func(shown *speedShown) { v.gapRows(shown, charts) })
-		})
+	v.a.trendList("Between replies", v.gaps, func() {
+		ui.DynamicOn(v.shown.Get, func(shown *speedShown) { v.gapRows(shown, charts) })
 	})
-	list.ScrollIntoView(ui.ScrollIntoViewOptions{})
 }
 
 func (v *speedView) gapRows(shown *speedShown, charts ui.Element) {
@@ -78,7 +56,7 @@ func (v *speedView) gapRows(shown *speedShown, charts ui.Element) {
 			v.gaps.Set(false)
 			v.period.Set(false)
 			v.axis.Set(axisTime)
-			v.cursor.Set(speedCursor{speedPick{pickGap, shown.gapFirst + i}, true})
+			v.cursor.pin(speedPick{pickGap, shown.gapFirst + i})
 			charts.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.Start})
 		})
 	}
@@ -90,7 +68,7 @@ func (v *speedView) gapRow(shown *speedShown, g speedGap, share float32) ui.Elem
 	a := v.a
 	inside := timeRange{shown.clamped(g.start), shown.clamped(g.end)}
 	clocks := clocksText(inside, a.zone())
-	return ui.ButtonBase().Key(g.after).Label("Gap "+clocks).Style(s.Height(gapRowTall), s.Padding(0, gapTight), s.Margin(0, -gapTight), s.Radius(radiusPick), s.Gap(gapRowApart), ground).Children(func() {
+	return ui.ButtonBase().Key(g.after).Label("Gap "+clocks).Style(trendRow, s.Gap(gapRowApart)).Children(func() {
 		a.figures(clocks, a.look.text2)
 		ui.Box().Style(s.Grow(1), s.MinWidth(0), s.Height(gapBarTall), s.Radius(gapBarTall/2), s.Background(a.look.fill2)).Children(func() {
 			ui.Box().Style(s.Width(s.Percent(100*share)), s.Height(gapBarTall), s.Radius(gapBarTall/2), s.Background(a.look.muted))

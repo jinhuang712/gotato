@@ -32,3 +32,64 @@ func (a *App) paintCursorDot(p *ui.Painter, x, y float32, ink s.Color) {
 func (a *App) paintCursorSpan(p *ui.Painter, r ui.Rect, left, right float32) {
 	p.Fill(ui.Rect{X: left, Y: r.Y, W: right - left, H: r.H}, a.look.fill2, cursorOn)
 }
+
+// trendPin is a place on the charts of one axis. A pinned one stays as the
+// pointer moves on.
+type trendPin[P comparable] struct {
+	at     P
+	pinned bool
+}
+
+// trendPointer is what the pointer or the arrow keys chose on the charts of one
+// axis, its zero value while they chose nothing.
+type trendPointer[P comparable] struct {
+	now *ui.Signal[trendPin[P]]
+	// holds reports whether the charts show a place.
+	holds func(P) bool
+}
+
+func newTrendPointer[P comparable](holds func(P) bool) *trendPointer[P] {
+	return &trendPointer[P]{ui.NewSignal(trendPin[P]{}), holds}
+}
+
+// at is the place chosen, and whether the charts show it.
+func (c *trendPointer[P]) at() (P, bool) {
+	at := c.now.Get().at
+	return at, c.holds(at)
+}
+
+// pinned reports whether the cursor stays on something the charts show.
+func (c *trendPointer[P]) pinned() bool { return c.now.Get().pinned && c.holds(c.now.Get().at) }
+
+// move moves a cursor that is not pinned.
+func (c *trendPointer[P]) move(at P) {
+	if !ui.Untrack(c.pinned) {
+		c.now.Set(trendPin[P]{at: at})
+	}
+}
+
+// leave takes a cursor that is not pinned off the charts.
+func (c *trendPointer[P]) leave() {
+	var none P
+	c.move(none)
+}
+
+// press leaves the cursor where a click put it. A second click there lets it go.
+func (c *trendPointer[P]) press(at P) {
+	next := trendPin[P]{at, true}
+	if c.now.Peek() == next {
+		next.pinned = false
+	}
+	c.now.Set(next)
+}
+
+func (c *trendPointer[P]) pin(at P) { c.now.Set(trendPin[P]{at, true}) }
+
+// release lets a pinned cursor go, and reports false when there is none.
+func (c *trendPointer[P]) release() bool {
+	if !ui.Untrack(c.pinned) {
+		return false
+	}
+	c.now.Set(trendPin[P]{})
+	return true
+}

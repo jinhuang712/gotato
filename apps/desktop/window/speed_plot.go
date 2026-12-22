@@ -49,10 +49,9 @@ type speedPlot struct {
 func newSpeedPlot(shown *speedShown, axis int) *speedPlot {
 	plot := &speedPlot{speedShown: shown, byTime: axis == axisTime && shown.timed}
 	replies := shown.replies()
-	plot.xs = make([]float32, len(replies))
-	for i, r := range replies {
-		plot.xs[i] = plot.reply(i)
-		if plot.byTime {
+	plot.xs = evenly(len(replies))
+	if plot.byTime {
+		for i, r := range replies {
 			plot.xs[i] = plot.time(r.at)
 		}
 	}
@@ -61,11 +60,6 @@ func newSpeedPlot(shown *speedShown, axis int) *speedPlot {
 		plot.curve[m] = plot.trend(m)
 	}
 	return plot
-}
-
-// reply is where reply i of the window stands when they are spaced evenly.
-func (p *speedPlot) reply(i int) float32 {
-	return chart.NewLinear(0, float64(len(p.xs)-1)).At(float64(i))
 }
 
 func (p *speedPlot) time(t time.Time) float32 { return chart.NewTime(p.from, p.to).At(t) }

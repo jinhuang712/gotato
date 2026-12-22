@@ -111,7 +111,7 @@ func (r *cardRig) click(name string) {
 func (r *cardRig) chartArea(m speedMetric) ui.Rect {
 	r.t.Helper()
 	c := r.app.speedCharts()[m]
-	return speedArea(r.mustFind(c.title+" chart"), c)
+	return trendArea(r.mustFind(c.title+" chart"), c.foot)
 }
 
 // plotted is a window of the record as the view draws it on an axis.

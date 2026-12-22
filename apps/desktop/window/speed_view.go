@@ -13,13 +13,6 @@ const (
 	axisTime
 )
 
-// speedCursor is what the pointer or the arrow keys chose. A pinned one stays
-// as the pointer moves on.
-type speedCursor struct {
-	speedPick
-	pinned bool
-}
-
 // speedLines says which reference lines of a chart show.
 type speedLines struct{ average, median *ui.Signal[bool] }
 
@@ -29,7 +22,7 @@ type speedView struct {
 	a      *App
 	axis   *ui.Signal[int]
 	window *ui.Signal[speedWindow]
-	cursor *ui.Signal[speedCursor]
+	cursor *trendPointer[speedPick]
 	lines  [speedMetrics]speedLines
 	// period, gaps and notes say which panels are open.
 	period, gaps, notes *ui.Signal[bool]
@@ -42,7 +35,7 @@ type speedView struct {
 
 func (a *App) newSpeedView() *speedView {
 	v := &speedView{
-		a: a, axis: ui.NewSignal(axisReply), window: ui.NewSignal(speedWindow{}), cursor: ui.NewSignal(speedCursor{}),
+		a: a, axis: ui.NewSignal(axisReply), window: ui.NewSignal(speedWindow{}),
 		period: ui.NewSignal(false), gaps: ui.NewSignal(false), notes: ui.NewSignal(false),
 	}
 	for m := range v.lines {
@@ -51,8 +44,9 @@ func (a *App) newSpeedView() *speedView {
 	v.series = ui.NewMemo(func() *speedSeries { return speedSeriesOf(a.usage.replies.Get()) })
 	v.shown = ui.NewMemo(func() *speedShown { return v.series.Get().within(v.window.Get()) })
 	v.plot = ui.NewMemo(func() *speedPlot { return newSpeedPlot(v.shown.Get(), v.axis.Get()) })
+	v.cursor = newTrendPointer(func(at speedPick) bool { return v.plot.Get().holds(at) })
 	v.pick = ui.NewMemo(func() speedPick {
-		if at := v.cursor.Get().speedPick; v.plot.Get().holds(at) {
+		if at, held := v.cursor.at(); held {
 			return at
 		}
 		return v.plot.Get().latest()
@@ -60,34 +54,12 @@ func (a *App) newSpeedView() *speedView {
 	return v
 }
 
-// pinned reports whether the cursor stays on something the window shows.
-func (v *speedView) pinned() bool {
-	at := v.cursor.Get()
-	return at.pinned && v.plot.Get().holds(at.speedPick)
-}
-
-// point moves a cursor that is not pinned.
-func (v *speedView) point(at speedPick) {
-	if !ui.Untrack(v.pinned) {
-		v.cursor.Set(speedCursor{speedPick: at})
-	}
-}
-
-// pin leaves the cursor where a click put it. A second click there lets it go.
-func (v *speedView) pin(at speedPick) {
-	next := speedCursor{at, true}
-	if v.cursor.Peek() == next {
-		next.pinned = false
-	}
-	v.cursor.Set(next)
-}
-
 // step moves the cursor by one reply and pins it.
 func (v *speedView) step(by int) {
 	if v.empty() {
 		return
 	}
-	v.cursor.Set(speedCursor{v.plot.Peek().step(v.pick.Peek(), by), true})
+	v.cursor.pin(v.plot.Peek().step(v.pick.Peek(), by))
 }
 
 // empty reports whether no reply started in the window.
@@ -106,10 +78,8 @@ func (v *speedView) dismiss() bool {
 		v.gaps.Set(false)
 	case v.notes.Peek():
 		v.notes.Set(false)
-	case ui.Untrack(v.pinned):
-		v.cursor.Set(speedCursor{})
 	default:
-		return false
+		return v.cursor.release()
 	}
 	return true
 }

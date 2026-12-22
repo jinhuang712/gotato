@@ -17,6 +17,18 @@ const (
 	groupDigits = 3
 )
 
+// trendFigures builds the figures under the charts in one row, or in pairs. Each
+// takes the style build is given.
+func trendFigures(l trendLayout, build func(each s.Attr)) {
+	row := ui.Row().Key("figures").Style(s.Align(s.Start), s.Justify(s.SpaceBetween), s.NoShrink(true), s.Margin(trendFiguresOver, 0, 0, 0))
+	each := s.Of()
+	if l.paired {
+		row.Style(s.Wrap(true), s.GapY(trendRowGap))
+		each = s.Width(s.Percent(100 / 2))
+	}
+	row.Children(func() { build(each) })
+}
+
 // trendFigure builds one figure under a chart: head builds its name, and under
 // it stand the value and its unit.
 func (a *App) trendFigure(head func(), value, unit func() string) ui.Element {
@@ -35,6 +47,18 @@ func (a *App) trendFigureName(mark *ui.SVG, name string) {
 		a.mark(mark, a.look.text2, trendFigureIcon)
 		a.figures(name, a.look.text2)
 	})
+}
+
+// trendFigureButton builds the name of a figure as the button that opens its
+// list.
+func (a *App) trendFigureButton(mark *ui.SVG, name string, open *ui.Signal[bool]) {
+	ui.ButtonBase().Key(name).Label(name).Expanded(open.Get).
+		Style(s.Height(trendFigureHead), s.Padding(0, gapTight), s.Margin(0, -gapTight), s.Radius(radiusPick), s.Gap(gapTight), ground).
+		OnClick(func() { open.Set(!open.Peek()) }).
+		Children(func() {
+			a.trendFigureName(mark, name)
+			a.openChevron(open)
+		})
 }
 
 // grouped writes a count with a comma between its thousands: 52,927.

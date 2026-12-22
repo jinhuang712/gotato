@@ -16,17 +16,12 @@ const periodWay = 42
 func (v *speedView) periodButton(timed func() bool) {
 	a := v.a
 	name := func() string { return v.window.Get().label(a.zone()) }
-	ui.ButtonBase().Key("speed-period").Label(func() string { return "Time window: " + name() }).Expanded(v.period.Get).Disabled(func() bool { return !timed() }).
-		Style(s.Height(controlHeight), s.NoShrink(true), s.Padding(0, padControl), s.Margin(0, -padControl, 0, 0), s.Radius(radiusControl), s.Gap(gapTight), ground).
+	button := ui.ButtonBase().Key("speed-period").Label(func() string { return "Time window: " + name() }).Expanded(v.period.Get).Disabled(func() bool { return !timed() }).
 		OnClick(func() {
 			v.period.Set(!v.period.Peek())
 			v.gaps.Set(false)
-		}).
-		Children(func() {
-			a.mark(clockIcon, a.look.text2, iconSize)
-			a.figuresOf(name, a.look.text2)
-			a.openChevron(v.period)
 		})
+	a.trendChoice(button, name, v.period)
 }
 
 // periodPanel builds the panel of the time window: its dates and clock times,
@@ -35,7 +30,7 @@ func (v *speedView) periodPanel() {
 	a := v.a
 	dates := func() string { return datesText(v.shown.Get().in(a.zone())) }
 	clocks := func() string { return v.shown.Get().clocks(a.zone()) }
-	a.block().Key("speed-period-panel").Style(s.NoShrink(true), s.Padding(speedNotePad), s.Margin(-gapLoose, 0, contextPad-gapTight, 0)).Children(func() {
+	a.block().Key("speed-period-panel").Style(s.NoShrink(true), s.Padding(trendNotePad), s.Margin(-gapLoose, 0, contextPad-gapTight, 0)).Children(func() {
 		ui.Row().Style(s.Wrap(true), s.Gap(gapLoose), s.Justify(s.SpaceBetween)).Children(func() {
 			ui.Row().Style(s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
 				a.figuresOf(dates, a.look.text).Style(s.FontWeight(weightBold))
