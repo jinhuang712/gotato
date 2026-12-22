@@ -32,7 +32,8 @@ func TestEveryHostCallIsSetByTheCore(t *testing.T) {
 	t.Parallel()
 	for name, call := range map[string]any{
 		"WithFeed": hostlink.WithFeed, "WithRunStart": hostlink.WithRunStart, "WithQueueHandoff": hostlink.WithQueueHandoff,
-		"WithRequestID": hostlink.WithRequestID, "WithDeferToolSets": hostlink.WithDeferToolSets, "TakeQueued": hostlink.TakeQueued, "Requeue": hostlink.Requeue,
+		"WithRequestID": hostlink.WithRequestID, "WithDeferToolSets": hostlink.WithDeferToolSets,
+		"TakeQueued": hostlink.TakeQueued, "TakePause": hostlink.TakePause, "SeedPause": hostlink.SeedPause, "Requeue": hostlink.Requeue,
 		"DropQueued": hostlink.DropQueued, "Withdraw": hostlink.Withdraw, "PromptQueued": hostlink.PromptQueued, "Published": hostlink.Published, "FeedLast": hostlink.FeedLast,
 		"NewFeed": hostlink.NewFeed, "NewInstanceFeed": hostlink.NewInstanceFeed, "MirrorTo": hostlink.MirrorTo,
 		"SetLabel": hostlink.SetLabel, "Publish": hostlink.Publish, "PublishLabeled": hostlink.PublishLabeled,

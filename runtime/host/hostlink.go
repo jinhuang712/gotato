@@ -12,6 +12,11 @@ import (
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
+// heldKeys are the keys that hold a paused Run, each with the Runs before it
+// that the key held already. The host carries them from one Run to the next, and
+// releases one that a resume finds on the way.
+type heldKeys = map[string]map[models.RunID]struct{}
+
 // The calls the core keeps for the host of its Sessions (decision 048). The core
 // hands them over through internal/hostlink as untyped values; their types are
 // asserted here, once, when the package is loaded, so a drift between the core
@@ -25,6 +30,8 @@ var (
 	withDeferToolSets = hostlink.WithDeferToolSets.(func() core.SessionOption)
 
 	takeQueued   = hostlink.TakeQueued.(func(*core.Session) []core.Queued)
+	takePause    = hostlink.TakePause.(func(*core.Session) heldKeys)
+	seedPause    = hostlink.SeedPause.(func(*core.Session, heldKeys))
 	requeue      = hostlink.Requeue.(func(*core.Session, []core.Queued) []core.Queued)
 	dropQueued   = hostlink.DropQueued.(func(*core.Session, []core.Queued, string))
 	withdraw     = hostlink.Withdraw.(func(*core.Session, models.MessageID) (models.Message, error))

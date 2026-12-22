@@ -403,7 +403,7 @@ func (a *Session) planCall(runID models.RunID, turn models.TurnNumber, sourceInd
 // stages, each its own call so that each can be read, and fails alone: what the
 // extensions make of it (afterToolUse), what is spilled (spillResult), its
 // Message in the history (commitResultMessage), its Events (stageResult) and
-// their write (flushResult). It returns the result as it was committed.
+// their write (flushDone). It returns the result as it was committed.
 func (st *runState) commitResult(turn models.TurnNumber, index int, call models.ToolCall, outcome models.ToolResult) (models.ToolResult, *models.RuntimeError) {
 	result, err := st.afterToolUse(outcome)
 	if err != nil {
@@ -418,7 +418,7 @@ func (st *runState) commitResult(turn models.TurnNumber, index int, call models.
 	}
 	st.batch.next = index + 1
 	st.stageResult(turn, call, message, result)
-	if err := st.flushResult(); err != nil {
+	if err := st.flushDone(); err != nil {
 		return models.ToolResult{}, err
 	}
 	return result, nil
@@ -468,9 +468,9 @@ func (st *runState) stageResult(turn models.TurnNumber, call models.ToolCall, me
 	st.a.stage(ToolResultCommitted{Header: st.header(turn), Message: message.Clone(), CallID: call.ID, Status: result.Status})
 }
 
-// flushResult writes the Events of the result. It is committed in memory
-// already, so a canceled Run still stores it.
-func (st *runState) flushResult() *models.RuntimeError {
+// flushDone writes the staged Events of what is done already, such as a result
+// committed in memory, so a canceled Run still stores them.
+func (st *runState) flushDone() *models.RuntimeError {
 	flushCtx, cancel := finalContext(st.runCtx)
 	defer cancel()
 	return st.a.flush(flushCtx)

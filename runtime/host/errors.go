@@ -65,9 +65,12 @@ var (
 	// from the first Event.
 	ErrCannotResume = errorOf(CodeCannotResume, "host: the stream cannot resume from that position")
 
-	// ErrNoRun is returned by AbortSession, Withdraw, and Send with QueueOnly
-	// when no Run is going on the Session, here or on the Instance that writes
-	// it: there is nothing to stop, no message waits, and no Run is started.
+	// ErrNoRun is returned by AbortSession, PauseSession, ResumeSession,
+	// PauseState, Withdraw, and Send with QueueOnly when no Run is going on the
+	// Session, here or on the Instance that writes it: there is nothing to stop
+	// or to pause, no message waits, and no Run is started. A call that names a
+	// Run gets it too when another Run is going and not that one, and so does a
+	// PauseSession of a closed Runner, which pauses nothing more.
 	ErrNoRun = models.ErrorOf(models.CodeInvalidState, "host: session has no active run")
 )
 

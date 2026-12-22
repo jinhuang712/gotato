@@ -649,3 +649,19 @@ func (m *testModel) lastRequest() models.ModelRequest {
 	defer m.mu.Unlock()
 	return m.last
 }
+
+// countingPre is a PreToolUse that allows every call and counts them.
+type countingPre struct{ calls atomic.Int32 }
+
+func (p *countingPre) Before(context.Context, models.ToolUse) (PreToolDecision, error) {
+	p.calls.Add(1)
+	return PreToolDecision{}, nil
+}
+
+// hookPreparer is a TurnPreparer that calls onPrepare, which says whether it
+// changed the Transcript.
+type hookPreparer struct{ onPrepare func(PendingTurn) bool }
+
+func (p *hookPreparer) PrepareTurn(_ context.Context, pending PendingTurn) (TurnPrepared, error) {
+	return TurnPrepared{Changed: p.onPrepare(pending)}, nil
+}

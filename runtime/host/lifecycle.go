@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/models"
@@ -203,23 +204,15 @@ func (r *Runner) AbortSession(ctx context.Context, sessionID string, opts ...Abo
 // only, and nothing when it is not going here.
 func (r *Runner) abortSession(sessionID string, runID models.RunID) bool {
 	waiting := r.runs.Of(sessionID)
-	var chosen *runHandle
-	for _, handle := range waiting {
-		handle.mu.Lock()
-		// A settled Run is over: naming it is "already stopped", and it
-		// is not the Run that follows.
-		started, named := handle.runID != "" && !handle.settled, handle.runID == runID
-		handle.mu.Unlock()
-		if started && (runID == "" || named) {
-			chosen = handle
-			break
-		}
+	if runID != "" {
+		return slices.ContainsFunc(waiting, func(handle *runHandle) bool { return handle.stopRun(runID) })
 	}
-	if chosen == nil && runID == "" && len(waiting) > 0 {
-		chosen = waiting[0]
-	}
-	if chosen == nil {
+	if len(waiting) == 0 {
 		return false
+	}
+	chosen := waiting[0]
+	if i := slices.IndexFunc(waiting, (*runHandle).going); i >= 0 {
+		chosen = waiting[i]
 	}
 	chosen.stop()
 	return true

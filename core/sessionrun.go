@@ -39,6 +39,13 @@ type sessionRun struct {
 	stop context.CancelFunc
 	// callCancel cancels the model call in flight, which an Interrupt triggers.
 	callCancel context.CancelFunc
+	// pause holds the Run at its safe points while it is paused (Pause).
+	pause pauseGate
+	// initialPause are the keys the next Run starts held by (seedPause), and
+	// leftPause those a Run that keeps its queues left, for the host to take with
+	// them (takePause).
+	initialPause heldKeys
+	leftPause    heldKeys
 	// inRun says a Run is in flight, for a caller that must not take mu.
 	inRun atomic.Bool
 	// aborts counts the AbortRequested writes in flight, so a Run's RunEnded is

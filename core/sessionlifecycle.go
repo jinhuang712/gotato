@@ -75,7 +75,8 @@ func (a *Session) admissionError(operation string) error {
 }
 
 // Close stops the Session: it takes no new Run, lets the one in flight finish
-// (Abort ends it sooner), and drops the messages still queued. It returns when
+// (Abort ends it sooner), and drops the messages still queued. A paused Run
+// ends as canceled where it waits, or would next. Close returns when
 // the Session's goroutine is done, or ctx.Err() if ctx ends first, and it is
 // safe to call more than once.
 func (a *Session) Close(ctx context.Context) error {
@@ -167,6 +168,8 @@ func (a *Session) replyIdle(cmd sessionCommand, resp promptResponse) {
 
 func (a *Session) finishClose() {
 	a.dropLeftoverControl()
+	// The keys a Run left go with the messages it left.
+	a.takePause()
 	a.life.setStatus(SessionStatusClosed)
 	if a.events.ownFeed {
 		// A Session that owns its Feed says it left, and ends its streams.

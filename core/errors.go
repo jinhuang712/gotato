@@ -18,6 +18,12 @@ func runtimeError(code models.ErrorCode, operation, message string, cause error)
 	return e
 }
 
+// notInFlight is the error of an operation on a Run that is not in flight: it
+// is over, or it was never the Session's.
+func notInFlight(operation string) *models.RuntimeError {
+	return runtimeError(models.CodeInvalidState, operation, "the Run is not in flight", nil)
+}
+
 func codeForContext(err error) models.ErrorCode {
 	if errors.Is(err, context.DeadlineExceeded) {
 		return models.CodeDeadlineExceeded

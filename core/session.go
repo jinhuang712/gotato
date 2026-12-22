@@ -176,7 +176,8 @@ func (a *Session) initEvents(cfg *sessionConfig, caps Capabilities) {
 }
 
 // Session is a live Session: one conversation running one Agent. Prompt,
-// Continue, Steer, Interrupt, FollowUp and Abort drive its Loop; Subscribe
+// Continue, Steer, Interrupt, FollowUp and Abort drive its Loop; Pause and
+// Resume hold its Run and let it go on; Subscribe
 // and SubscribeRun stream its Events; Status and Done report its life; Tools
 // and InspectContext show what its next Turn would send.
 //

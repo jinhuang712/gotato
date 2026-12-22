@@ -74,11 +74,20 @@ func notRunIfLapsed(err error) error { return heartbeat.NotRunIfLapsed(err) }
 // Close removes this Runner's Liveness row, so other Instances take its
 // Sessions over at once instead of waiting for the row to expire, and the
 // store keeps nothing of this Instance. Call it after Drain. A closed Runner
-// writes nothing more, so its row never comes back. Closing twice is a no-op.
+// writes nothing more, so its row never comes back. A Run still going fails on
+// its next write, and a paused one is stopped. Closing twice is a no-op.
 func (r *Runner) Close(ctx context.Context) error {
 	// The Instance's stream ends: its subscribers read what is queued, and
 	// then io.EOF.
 	defer r.feeds.instance.Close()
+	// [LIVENESS] a paused Run makes no write that would fail, so it would wait for a resume that never comes; pauseMu drains any pause or resume in flight before closed takes effect and stopPaused scans.
+	r.pauseMu.Lock()
+	r.closed.Store(true)
+	r.pauseMu.Unlock()
+	if r.hooks.closing != nil {
+		r.hooks.closing()
+	}
+	r.stopPaused()
 	// Warm Sessions hold no Claim, so letting them go writes nothing.
 	r.warm.Close()
 	r.dropAllWarm("closed")

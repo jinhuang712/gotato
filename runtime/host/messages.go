@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"reflect"
 	"strings"
 
 	"github.com/jinhuang712/gotato/models"
@@ -148,17 +149,11 @@ func (r *Runner) Withdraw(ctx context.Context, sessionID, messageID string) (mod
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	handle, err := r.liveRun(ctx, sessionID)
+	handle, err := r.runHere(ctx, sessionID)
 	if err != nil {
 		return models.Message{}, err
 	}
-	if handle != nil {
-		return handle.withdraw(models.MessageID(messageID))
-	}
-	if err := r.checkWriter(ctx, sessionID); err != nil {
-		return models.Message{}, err
-	}
-	return models.Message{}, ErrNoRun
+	return handle.withdraw(models.MessageID(messageID))
 }
 
 // validate reports why a message cannot be sent, as an invalid_argument error.
@@ -222,40 +217,50 @@ func (r *Runner) queueOnce(ctx context.Context, request MessageRequest, message 
 // reports whether it took it. When the live Session has no Run to take it any
 // more, it waits for the live Session to change and reports no error.
 func sendToRun(ctx context.Context, handle *runHandle, request MessageRequest, message models.Message) (bool, error) {
+	// [LIVENESS] the change to wait for is the next one from before the message is offered: one that comes right after the refusal would else be missed, and the wait last until the end of a paused Run.
+	changed := handle.nextLiveChange()
 	err := handle.send(ctx, request.Kind, message)
 	switch {
 	case err == nil:
 		return true, nil
 	case !gone(err):
 		return false, err
+	case !handle.hasLive():
+		return false, nil
 	}
-	// The live Session refuses the message while it is still
-	// attached, such as an Interrupt after the Run settled: wait for
-	// it to be withdrawn instead of asking again at once.
-	if err := handle.awaitLiveChange(ctx); err != nil {
-		return false, err
-	}
-	return false, nil
+	// The live Session refuses the message while it is still attached, such as an
+	// Interrupt after the Run settled or before it begins: wait for that to change
+	// instead of asking again at once.
+	return false, handle.awaitChange(ctx, changed)
 }
 
 // endingRun waits for a Run of the Session on this Instance that no longer
-// takes messages, until it has released the Session, bounded by ctx. It
-// reports whether there was one.
+// takes messages, until it has released the Session or a Run takes messages
+// again, bounded by ctx. It reports whether there was one.
 func (r *Runner) endingRun(ctx context.Context, sessionID string) (bool, error) {
 	handles := r.runs.Of(sessionID)
-	for _, handle := range handles {
-		if handle.hasLive() {
-			// A Run that takes messages again, such as the one that follows.
-			return true, nil
-		}
-		select {
-		case <-handle.over:
-			return true, nil
-		case <-ctx.Done():
-			return false, ctx.Err()
-		}
+	if len(handles) == 0 {
+		return false, nil
 	}
-	return false, nil
+	var changes []<-chan struct{}
+	for _, handle := range handles {
+		// [LIVENESS] the Run that follows on this handle takes messages before the handle is over, which a paused one is not until its resume.
+		changes = append(changes, handle.over, handle.nextLiveChan())
+	}
+	return true, awaitAny(ctx, changes)
+}
+
+// awaitAny blocks until one of changes closes, or ctx ends. A nil channel never
+// closes.
+func awaitAny(ctx context.Context, changes []<-chan struct{}) error {
+	cases := make([]reflect.SelectCase, 0, len(changes)+1)
+	for _, change := range append(changes, ctx.Done()) {
+		cases = append(cases, reflect.SelectCase{Dir: reflect.SelectRecv, Chan: reflect.ValueOf(change)})
+	}
+	if chosen, _, _ := reflect.Select(cases); chosen == len(changes) {
+		return ctx.Err()
+	}
+	return nil
 }
 
 // gone reports a live Session that has no Run to take a message any more.
@@ -283,29 +288,52 @@ func (r *Runner) liveRun(ctx context.Context, sessionID string) (*runHandle, err
 	if err := r.reachStore(ctx, sessionID); err != nil {
 		return nil, err
 	}
-	return handle, nil
+	if handle.hasLive() {
+		return handle, nil
+	}
+	// The Run ended during the read, and another may be going.
+	return r.findLiveRun(ctx, sessionID)
 }
 
+// runHere is liveRun for a call that needs a Run: with none going here it
+// answers not_writer when another live Instance has one, and ErrNoRun when no
+// Instance has.
+func (r *Runner) runHere(ctx context.Context, sessionID string) (*runHandle, error) {
+	handle, err := r.liveRun(ctx, sessionID)
+	if err != nil || handle != nil {
+		return handle, err
+	}
+	if err := r.checkWriter(ctx, sessionID); err != nil {
+		return nil, err
+	}
+	return nil, ErrNoRun
+}
+
+// findLiveRun returns the Run of the Session here that has a live Session, or
+// waits for the first to have one. It returns nil when none is to come.
 func (r *Runner) findLiveRun(ctx context.Context, sessionID string) (*runHandle, error) {
-	handles := r.runs.Of(sessionID)
+	for {
+		live, coming := liveOrComing(r.runs.Of(sessionID))
+		if live != nil || len(coming) == 0 {
+			return live, nil
+		}
+		// The Runs that wait for the Session take it in turn, and the one that is
+		// first here may be the last to: a Run that follows another waits behind
+		// those that waited before it.
+		if err := awaitAny(ctx, coming); err != nil {
+			return nil, err
+		}
+	}
+}
+
+func liveOrComing(handles []*runHandle) (live *runHandle, coming []<-chan struct{}) {
 	for _, handle := range handles {
 		if handle.hasLive() {
 			return handle, nil
 		}
-	}
-	// A Run that was admitted but has not built its live Session yet is the
-	// one that holds the Session lock, or waits for it; the message waits for
-	// the first of them, which ends when its Run does.
-	if len(handles) == 0 {
-		return nil, nil
-	}
-	select {
-	case <-handles[0].readyChan():
-		if handles[0].hasLive() {
-			return handles[0], nil
+		if next := handle.nextLiveChan(); next != nil {
+			coming = append(coming, next)
 		}
-	case <-ctx.Done():
-		return nil, ctx.Err()
 	}
-	return nil, nil
+	return nil, coming
 }

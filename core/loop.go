@@ -66,6 +66,7 @@ func (st *runState) end(turn models.TurnNumber, result RunResult, extra func(*Ru
 	a.run.mu.Lock()
 	a.run.ending = true
 	a.run.keeps = a.keepsQueued(result.Status)
+	a.run.endPause()
 	a.run.mu.Unlock()
 	if !a.run.keeps {
 		a.discardControl(st.runID, turn)
@@ -152,19 +153,37 @@ func (st *runState) callModel(turn models.TurnNumber, runStart int) (assistant m
 	if assembleErr != nil {
 		return models.Message{}, models.Usage{}, nil, assembleErr
 	}
+	// A paused Run waits before the preparation, which may act, and again
+	// before the call, when the pause came during the preparation.
+	if failure = holdCall(st, turn, &current); failure != nil {
+		return models.Message{}, models.Usage{}, nil, failure
+	}
 	// The Model is called here, once, and once more when it refuses the
 	// request as too long before any output and a TurnPreparer shortened it.
 	if _, failure = st.prepareCall(turn, runStart, &current, nil); failure != nil {
 		return models.Message{}, models.Usage{}, nil, failure
 	}
-	assistant, usage, modelErr, failure = st.callOnce(turn, &current)
+	if failure = holdCall(st, turn, &current); failure != nil {
+		return models.Message{}, models.Usage{}, nil, failure
+	}
+	assistant, usage, modelErr, failure = st.callOnce(turn, &current, nil)
 	// A refusal before any output is the one failure a shorter request
 	// can mend, once per Turn.
 	if failure != nil || !refusedBeforeOutput(modelErr, assistant) {
 		return assistant, usage, modelErr, failure
 	}
-	refused := modelErr
-	changed, failure := st.prepareCall(turn, runStart, &current, refused)
+	return retryRefusedCall(st, turn, runStart, &current, modelErr)
+}
+
+// retryRefusedCall gives TurnPreparers one chance to shorten a request refused
+// as too long before any output, and calls the Model again if they changed it.
+func retryRefusedCall(st *runState, turn models.TurnNumber, runStart int, current *turnBuild, refused *models.RuntimeError) (models.Message, models.Usage, *models.RuntimeError, *models.RuntimeError) {
+	// [DATA-LOSS] a Run that waits here takes no message yet: with no retry to read it, the Run would end with it unanswered.
+	held, failure := holdRun(st)
+	if failure != nil {
+		return models.Message{}, models.Usage{}, nil, failure
+	}
+	changed, failure := st.prepareCall(turn, runStart, current, refused)
 	if failure != nil {
 		return models.Message{}, models.Usage{}, nil, failure
 	}
@@ -172,10 +191,15 @@ func (st *runState) callModel(turn models.TurnNumber, runStart int) (assistant m
 		// Nothing shortened the request: the refusal stands.
 		return models.Message{}, models.Usage{}, refused, nil
 	}
-	// [CONTRACT] record the refusal before retrying the shortened request so
-	// the provider's error stays visible in the Record.
-	st.a.stage(ModelRetried{Header: st.header(turn), Attempt: 1, Error: refused.Message})
-	return st.callOnce(turn, &current)
+	if held {
+		failure = refreshHeldCall(st, turn, current)
+	} else {
+		failure = holdCall(st, turn, current)
+	}
+	if failure != nil {
+		return models.Message{}, models.Usage{}, nil, failure
+	}
+	return st.callOnce(turn, current, refused)
 }
 
 // refusedBeforeOutput reports whether modelErr refused the request as too long
@@ -213,10 +237,16 @@ func (st *runState) prepareCall(turn models.TurnNumber, runStart int, current *t
 	return true, nil
 }
 
-// callOnce writes the model call of current and calls the Model once. A
-// non-nil failure is an error of the Run itself; modelErr is the Model's.
-func (st *runState) callOnce(turn models.TurnNumber, current *turnBuild) (assistant models.Message, usage models.Usage, modelErr *models.RuntimeError, failure *models.RuntimeError) {
+// callOnce writes the model call of current and calls the Model once: the
+// caller has passed the pause (holdCall). The retries and the backoff of the
+// Model are inside that one call. refused is the refusal this call retries, if
+// any. A non-nil failure is an error of the Run itself; modelErr is the Model's.
+func (st *runState) callOnce(turn models.TurnNumber, current *turnBuild, refused *models.RuntimeError) (assistant models.Message, usage models.Usage, modelErr *models.RuntimeError, failure *models.RuntimeError) {
 	a := st.a
+	if refused != nil {
+		// [CONTRACT] the refusal is stored with the call that retries it: the provider's error stays visible, and no retry is recorded that is not made.
+		a.stage(ModelRetried{Header: st.header(turn), Attempt: 1, Error: refused.Message})
+	}
 	contextBuilt := current.contextBuilt(st.header(turn))
 	// The model call is written before the Model is called, so a writer
 	// that can no longer write stops here, and the store's time stays out
@@ -264,11 +294,7 @@ func (a *Session) executeRun(ctx context.Context, prompt *models.Message, source
 			return st.fail(err)
 		}
 	}
-	for turn := models.TurnNumber(1); ; turn++ {
-		if more, result, err := st.runTurn(turn, runStart); !more {
-			return result, err
-		}
-	}
+	return st.runTurns(runStart)
 }
 
 // beginRun registers a new Run, whose Abort is cancel, and returns its ID and
@@ -285,6 +311,9 @@ func (a *Session) beginRun(cancel context.CancelFunc) (models.RunID, func(), *mo
 	a.run.abortAsked = false
 	a.run.keeps = false
 	a.run.stop = cancel
+	// The keys are there before the host hears of the Run: a resume finds them.
+	a.run.pause = newPauseGate(a.run.initialPause)
+	a.run.initialPause, a.run.leftPause = nil, nil
 	a.run.mu.Unlock()
 	a.run.inRun.Store(true)
 	var failure *models.RuntimeError
@@ -303,6 +332,7 @@ func (a *Session) beginRun(cancel context.CancelFunc) (models.RunID, func(), *mo
 			a.run.id = ""
 			a.run.turn = 0
 			a.run.stop = nil
+			a.run.pause = pauseGate{}
 		}
 		a.run.mu.Unlock()
 	}, failure

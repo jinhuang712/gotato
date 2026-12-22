@@ -14,6 +14,14 @@ func (r *Runner) SetBeforeDetach(fn func()) { r.hooks.beforeDetach = fn }
 // messages and before it releases its Session.
 func (r *Runner) SetBeforeRelease(fn func()) { r.hooks.beforeRelease = fn }
 
+// SetBeforePause sets the hook that runs when PauseSession or ResumeSession is
+// about to change a pause, and has seen that the Runner is open.
+func (r *Runner) SetBeforePause(fn func()) { r.hooks.beforePause = fn }
+
+// SetClosing sets the hook that holds Close once the Runner is closed and before
+// it looks for paused Runs.
+func (r *Runner) SetClosing(fn func()) { r.hooks.closing = fn }
+
 // Clock and Timer are the time a Runner waits by, which a test advances itself.
 type (
 	Clock = clock.Clock

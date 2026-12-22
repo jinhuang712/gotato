@@ -176,6 +176,7 @@ func (st *runState) serveLocked(ctx, runCtx context.Context) error {
 	}
 	var result core.RunResult
 	result, st.runErr = st.promptWithDeadline(ctx, spec, live)
+	st.handle.markSettled()
 	st.dropUntakenFollow(live, result)
 	st.detach(runCtx, live)
 	if r.hooks.beforeRelease != nil {
@@ -208,6 +209,10 @@ func (st *runState) startRun(ctx, runCtx context.Context, spec profile.AgentProf
 	onRunStart := withRunStart(func(runID models.RunID) {
 		st.track.set(runID)
 		handle.attachRunID(runID)
+		if handle.paused() && r.closed.Load() {
+			// [LIVENESS] Close looks for paused Runs once, and may have done so before this one held its keys.
+			handle.stop()
+		}
 		handle.abortIfStopped()
 	})
 	live, auto, err := r.buildSession(runCtx, spec, s, buildConfig{writer: st.writer}, onRunStart, withFeed(st.feed), withQueueHandoff(), withRequestID(st.request.RequestID), withDeferToolSets())

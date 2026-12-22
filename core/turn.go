@@ -18,6 +18,19 @@ type turnRun struct {
 	reasoning uint64 // bytes of reasoning in the reply
 }
 
+// runTurns runs the Turns of the Run until it has ended. A paused Run waits
+// between two of them, after the last one that ended.
+func (st *runState) runTurns(runStart int) (RunResult, error) {
+	for turn := models.TurnNumber(1); ; turn++ {
+		if _, failure := holdBoundary(st, turn-1); failure != nil {
+			return st.fail(failure)
+		}
+		if more, result, err := st.runTurn(turn, runStart); !more {
+			return result, err
+		}
+	}
+}
+
 // turnEnded is the TurnEnded Event of the Turn, which stopped for stop.
 func (t *turnRun) turnEnded(st *runState, stop models.StopReason) TurnEnded {
 	return TurnEnded{
@@ -139,20 +152,20 @@ func (t *turnRun) endToolTurn(st *runState) (bool, RunResult, error) {
 	}
 	// Safe boundary between Turns: Steer applies, FollowUp waits for
 	// settlement.
-	if _, controlErr := t.boundary(st); controlErr != nil {
+	if _, controlErr := st.boundary(turn); controlErr != nil {
 		return st.failTurn(controlErr)
 	}
 	return true, RunResult{}, nil
 }
 
-// boundary is the safe boundary after a Turn when the Run goes on: Steer
+// boundary is the safe boundary of Turn turn when the Run goes on: Steer
 // applies. Cancellation is checked first so a queued continuation is never
 // committed to a Run that is already ending.
-func (t *turnRun) boundary(st *runState) (bool, *models.RuntimeError) {
+func (st *runState) boundary(turn models.TurnNumber) (bool, *models.RuntimeError) {
 	if err := contextFailure(st.runCtx, "continuation"); err != nil {
 		return false, err
 	}
-	return st.a.consumeControl(st.runCtx, st.runID, t.turn, st.a.queue.takeBetweenTurns())
+	return st.a.consumeControl(st.runCtx, st.runID, turn, st.a.queue.takeBetweenTurns())
 }
 
 // settlementBoundary is boundary when the Run is settling: Steer and FollowUp
@@ -170,6 +183,10 @@ func (t *turnRun) settlementBoundary(st *runState) (bool, *models.RuntimeError) 
 // non-nil failure is an error of the Run.
 func (t *turnRun) runToolBatch(st *runState) (toolOutcomes []ToolOutcome, settledResults []models.ToolResult, failure *models.RuntimeError) {
 	a := st.a
+	// A paused Run stops before the Pre chain, which may act or ask the user.
+	if _, failure = holdRun(st); failure != nil {
+		return nil, nil, failure
+	}
 	// Preflight is source ordered: resolve, validate, and run the Pre
 	// chain before any executor starts.
 	plans, planErr := a.preflightTools(st.runCtx, st.runID, t.turn, t.assistant.ToolCalls, &st.toolCalls)
@@ -219,10 +236,13 @@ func (t *turnRun) settleBlocked(st *runState, plans []toolPlan) map[int]models.T
 	return outcomes
 }
 
-// runGroup runs one group of the calls of plans and adds what they came to
-// to outcomes.
+// runGroup runs one group of the calls of plans, once the Run is not paused,
+// and adds what they came to to outcomes.
 func (t *turnRun) runGroup(st *runState, plans []toolPlan, group []int, outcomes map[int]models.ToolResult) *models.RuntimeError {
 	a, runCtx, hd, turn := st.a, st.runCtx, st.header, t.turn
+	if _, err := holdRun(st); err != nil {
+		return err
+	}
 	// The calls are written before they run, so a crash during them
 	// leaves calls that are known to have started.
 	for _, index := range group {

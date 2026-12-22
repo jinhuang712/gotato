@@ -64,7 +64,7 @@
 //     with sessionConfig), sessionlifecycle.go (Abort, Close, the command
 //     loop), loop.go and turn.go (the Turn loop), reply.go (reading the Model's reply),
 //     request.go (the Model's request), history.go and eventwrite.go (what a
-//     Turn writes), sessionrun.go (the Run in flight), hostlink.go (the calls
+//     Turn writes), sessionrun.go (the Run in flight), pause.go (Pause, Resume), hostlink.go (the calls
 //     the core hands to its host, see internal/hostlink), queue.go (Steer, FollowUp), notice.go (Notice), inspect.go
 //     (InspectContext), spill.go (a long result kept out of the Context), and
 //     for Tools toolregistry.go and toolcatalog.go (the Session's catalog), toolsource.go and

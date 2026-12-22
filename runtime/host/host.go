@@ -39,6 +39,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jinhuang712/gotato/models"
@@ -274,6 +276,13 @@ type Runner struct {
 	toolSetTimeout time.Duration
 	drainTimeout   time.Duration
 
+	// pauseMu serializes PauseSession and ResumeSession against Close setting
+	// closed, so neither can slip past stopPaused once Close has begun.
+	// Lock order: h.liveMu, h.mu, pauseMu, live.run.mu.
+	pauseMu sync.RWMutex
+	// closed says Close was called: no Run is paused or resumed from then on.
+	closed atomic.Bool
+
 	// clock is the one clock of the Runner: every time it reads or waits for.
 	clock clock.Clock
 	// hooks are what the tests of this package set (export_test.go).
@@ -286,6 +295,12 @@ type testHooks struct {
 	// beforeDetach runs when a Run has settled and its live Session still
 	// takes messages.
 	beforeDetach func()
+	// beforePause runs when PauseSession or ResumeSession is about to change a
+	// pause, and has seen that the Runner is open.
+	beforePause func()
+	// closing runs when Close has closed the Runner, and has not looked for paused
+	// Runs yet.
+	closing func()
 	// onSendRetry runs each time Send goes round its loop again.
 	onSendRetry func()
 	// beforeRelease runs when a Run no longer takes messages and still holds

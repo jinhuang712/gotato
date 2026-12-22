@@ -53,6 +53,15 @@ var (
 	// TakeQueued is func(*core.Session) []core.Queued: it removes and
 	// returns the messages that wait in a Session's queues, without an Event.
 	TakeQueued any
+	// TakePause is func(*core.Session) map[string]map[models.RunID]struct{}:
+	// it removes and returns the keys that still held a Run as it left its
+	// queues for the host, each with the Runs it held, or those of SeedPause
+	// when no Run began.
+	TakePause any
+	// SeedPause is func(*core.Session, map[string]map[models.RunID]struct{}):
+	// the Session's next Run starts paused under the keys that TakePause
+	// returned from another Session.
+	SeedPause any
 	// Requeue is func(*core.Session, []core.Queued) []core.Queued: it
 	// puts messages taken from another Session into this one's queues and
 	// returns those that did not fit.

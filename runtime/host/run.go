@@ -248,7 +248,7 @@ func (r *Runner) runWith(ctx context.Context, request RunRequest, stream *runStr
 	request.task = task
 	runCtx, cancelRun := context.WithCancel(ctx)
 	defer cancelRun()
-	handle := &runHandle{sessionID: request.SessionID, cancel: cancelRun, ready: make(chan struct{}), wait: wait, over: make(chan struct{})}
+	handle := newRunHandle(request.SessionID, cancelRun, wait)
 	// The Run registers as it is admitted, in one step, so the limits count it
 	// at once and Drain and AbortSession reach it even while it is still
 	// loading its Session.

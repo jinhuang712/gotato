@@ -9,7 +9,8 @@ import (
 
 // followOn is a Run that follows another with the messages it left: the first
 // is the new Run's prompt, with the ID it was queued under, and the rest wait
-// in its queues, in order.
+// in its queues, in order. The keys that still held the settled Run wait on the
+// handle (runHandle.nextPause).
 type followOn struct {
 	first core.Queued
 	rest  []core.Queued
@@ -60,12 +61,10 @@ func (r *Runner) followOn(ctx context.Context, handle *runHandle, next []core.Qu
 }
 
 // rearm makes the handle the admitted Run's again for the Run that follows: no
-// RunID yet and no way to stop it yet, and the stop of the settled Run cleared.
+// RunID yet, not begun and no way to stop it yet, and the stop of the settled Run cleared.
 func (r *Runner) rearm(handle *runHandle, cancel context.CancelFunc) {
 	handle.mu.Lock()
-	handle.runID, handle.abort, handle.cancel = "", nil, cancel
-	// A stop that reached the settled Run is over with it; one that came after
-	// the Run settled is for this one.
-	handle.stopped, handle.stopNext, handle.settled = handle.stopNext, false, false
+	handle.rearmLocked(cancel)
+	handle.begun, handle.begunClosed = make(chan struct{}), false
 	handle.mu.Unlock()
 }
