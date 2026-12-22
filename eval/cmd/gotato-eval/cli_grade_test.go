@@ -42,6 +42,43 @@ func TestCLIHistoryRequiresTwoConsecutivePages(t *testing.T) {
 	}
 }
 
+func TestCLIHistoryRejectsOtherReads(t *testing.T) {
+	all := cliEventPage{Epoch: "the-epoch", Head: 30}
+	for n := uint64(1); n <= 20; n++ {
+		all.Events = append(all.Events, cliEvent{Number: n})
+	}
+	page := func(epoch string, head uint64, events []cliEvent) cliEventPage {
+		return cliEventPage{Epoch: epoch, Head: head, Events: events}
+	}
+	for _, tc := range []struct {
+		name, id string
+		unlisted bool
+		page     cliEventPage
+		want     int
+	}{
+		{name: "the first page", id: "case-id", page: page(all.Epoch, all.Head, all.Events[:10]), want: 1},
+		{name: "no session list", id: "case-id", unlisted: true, page: page(all.Epoch, all.Head, all.Events[:10])},
+		{name: "another session", id: "other-id", page: page(all.Epoch, all.Head, all.Events[:10])},
+		{name: "another epoch", id: "case-id", page: page("other-epoch", all.Head, all.Events[:10])},
+		{name: "a changed history", id: "case-id", page: page(all.Epoch, all.Head+1, all.Events[:10])},
+		{name: "a short page", id: "case-id", page: page(all.Epoch, all.Head, all.Events[:9])},
+		{name: "a long page", id: "case-id", page: page(all.Epoch, all.Head, all.Events)},
+		{name: "a skipped page", id: "case-id", page: page(all.Epoch, all.Head, all.Events[10:])},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := cliFixture{scenario: "history", sessionID: "case-id", initialHistory: all, foundSession: !tc.unlisted}
+			raw, err := json.Marshal(tc.page)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.observe(t.Context(), []string{"session", "events", tc.id}, cliResult{Stdout: string(raw)})
+			if f.pagesRead != tc.want {
+				t.Fatalf("counted %d pages, want %d", f.pagesRead, tc.want)
+			}
+		})
+	}
+}
+
 func TestCLISwapRejectsAnIntermediateUnbind(t *testing.T) {
 	f := cliFixture{initialKeys: map[string]string{"send": "a", "follow_up": "b"}, keyRead: cliKeys{"a", "b"}}
 	f.checkKeyWrite(map[string]string{"send": "", "follow_up": "b"})

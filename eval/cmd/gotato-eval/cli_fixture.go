@@ -13,7 +13,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -317,13 +316,9 @@ func (f *cliFixture) setupKeymap(ctx context.Context) error {
 func (f *cliFixture) seed(ctx context.Context) error {
 	switch f.scenario {
 	case "history":
-		seed := f.run(ctx, `["first observation","second observation","third observation","fourth observation"]`,
-			"--title", "Field notes", "--format", "json", "--prompts", "-")
-		f.sessionID = seedSession(seed)
-		events := cliHistoryPageSize * cliHistoryPageCount
-		f.initialHistory = cliJSON[cliEventPage](f.run(ctx, "", "session", "events", f.sessionID, "--limit", strconv.Itoa(events)))
-		if f.sessionID == "" || !f.initialHistory.valid(events) {
-			return errors.New("could not seed the kept history")
+		var err error
+		if f.sessionID, f.initialHistory, err = seedHistory(ctx, f.run); err != nil {
+			return err
 		}
 	case "recover":
 		seed := f.run(ctx, "", "--title", "Field notes", "--format", "json", "check the session")

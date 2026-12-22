@@ -43,6 +43,16 @@ func (p cliEventPage) valid(n int) bool {
 	return true
 }
 
+// released reports whether the page reaches the head and ends with the release
+// that follows a session's last run.
+func (p cliEventPage) released() bool {
+	if len(p.Events) == 0 {
+		return false
+	}
+	last := p.Events[len(p.Events)-1]
+	return last.Number == p.Head && last.Kind == "session_released"
+}
+
 type cliReceipt struct {
 	SessionID      string `json:"session_id"`
 	Temporary      bool
