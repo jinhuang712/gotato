@@ -97,7 +97,7 @@ func (a *App) editMenu() *mygo.MenuItem {
 		a.barItem("Paste as Quoted Context", "", func() bool {
 			return a.inBody() && a.composer != nil && !a.composer.Composing()
 		}, a.pasteQuote),
-		a.barItem("Find in Conversation", "find", a.inConversation, a.openFind),
+		a.barItem("Find in Conversation", "find", a.inConversation, a.find.show),
 	}}
 	if runtime.GOOS == "darwin" {
 		edit.Submenu = append(edit.Submenu, mygo.Separator(), &mygo.MenuItem{

@@ -31,7 +31,7 @@ func (a *App) View() {
 			a.header(bar)
 			a.contextKeys()
 			a.workspaceKeys()
-			a.searchKeys()
+			a.search.keys()
 			a.body()
 			ui.Show(a.settingsShown, a.settings)
 			ui.DynamicOn(a.inspection.Get, func(target inspectionTarget) {
@@ -40,7 +40,7 @@ func (a *App) View() {
 				}
 			})
 			ui.Show(a.showsWorkspace, a.workspaceView)
-			ui.Show(a.showsSearch, a.searchView)
+			ui.Show(a.search.shows, a.search.view)
 		})
 		ui.Show(a.overviewMounted, func() {
 			ui.DynamicOn(a.convID, func(id string) { a.overview(a.convs[id]) })
@@ -91,7 +91,7 @@ func (a *App) body() {
 func (a *App) shortcuts() {
 	ui.Show(func() bool { return a.pane() == paneBody && a.conv() != nil }, func() {
 		a.keys["jump_to_end"].bind(func() { a.conv().scrollToEnd() })
-		a.keys["find"].bind(a.openFind)
+		a.keys["find"].bind(a.find.show)
 	})
 	ui.Show(func() bool { return a.goesBack() && a.unpaneled() }, func() { a.keys["escape"].bind(a.stayHere) })
 	ui.Show(a.stoppable, func() {

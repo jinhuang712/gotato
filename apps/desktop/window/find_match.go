@@ -187,31 +187,31 @@ func markedRow(ix streamIndex, hits []findHit, at int) string {
 	return ix.rows[hit.row].key()
 }
 
-// moveFind moves the current match by step, and brings it into view.
-func (a *App) moveFind(step int) {
-	a.find.at.Set(a.find.at.Peek() + step)
-	a.find.moves.Set(a.find.moves.Peek() + 1)
+// move moves the current match by step, and brings it into view.
+func (f *finder) move(step int) {
+	f.at.Set(f.at.Peek() + step)
+	f.moves.Set(f.moves.Peek() + 1)
 }
 
-// findFollow brings the current match into view each time it moves: it
+// follow brings the current match into view each time it moves: it
 // opens the fold that holds it and scrolls to its row. A conversation that
 // opens while the field is open stays where it opens, unless a move waits
 // that no view has shown yet.
-func (a *App) findFollow(cv *conversation, index *ui.Memo[streamIndex], hits *ui.Memo[[]findHit]) {
-	ui.Watch(func() int { return targetHit(hits.Get(), a.find.target.Get(), cv.id) }, func(at, _ int) {
+func (f *finder) follow(cv *conversation, index *ui.Memo[streamIndex], hits *ui.Memo[[]findHit]) {
+	ui.Watch(func() int { return targetHit(hits.Get(), f.target.Get(), cv.id) }, func(at, _ int) {
 		if at < 0 {
 			return
 		}
-		a.find.target.Set(findTarget{})
-		a.find.at.Set(at)
-		a.find.moves.Set(a.find.moves.Peek() + 1)
+		f.target.Set(findTarget{})
+		f.at.Set(at)
+		f.moves.Set(f.moves.Peek() + 1)
 	})
-	ui.Watch(a.find.moves.Get, func(moves, _ int) {
-		if moves == a.find.shown {
+	ui.Watch(f.moves.Get, func(moves, _ int) {
+		if moves == f.shown {
 			return
 		}
-		a.find.shown = moves
-		hit, ok := currentHit(hits.Peek(), a.find.at.Peek())
+		f.shown = moves
+		hit, ok := currentHit(hits.Peek(), f.at.Peek())
 		if !ok {
 			cv.found.Set(foundRow{move: moves})
 			return

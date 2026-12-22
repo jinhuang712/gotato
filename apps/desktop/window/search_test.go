@@ -85,7 +85,7 @@ func TestTheButtonsOfASearch(t *testing.T) {
 	r.daemon.mu.Unlock()
 	r.clickNamed("Sort by")
 	r.clickNamed("Most matches")
-	if got := idsOf(r.app.foundShown()); !slices.Equal(got, []string{"s1", "s2"}) {
+	if got := idsOf(r.app.search.foundShown()); !slices.Equal(got, []string{"s1", "s2"}) {
 		t.Errorf("most matches first lists %q", got)
 	}
 	r.clickNamed("Where")
@@ -95,7 +95,7 @@ func TestTheButtonsOfASearch(t *testing.T) {
 	r.tt.Key(0, ui.KeyL)
 	r.tt.Frame()
 	r.until("the place filters", func() bool { return r.shows("the filters hide 1 more") })
-	if got := idsOf(r.app.foundShown()); !slices.Equal(got, []string{"s2"}) {
+	if got := idsOf(r.app.search.foundShown()); !slices.Equal(got, []string{"s2"}) {
 		t.Errorf("%s lists %q", place, got)
 	}
 	for _, label := range []string{"Most matches", "Agent", place} {
@@ -166,7 +166,7 @@ func TestEnterOpensOnlyWhatTheTextFound(t *testing.T) {
 	r.tt.Type("xyz")
 	r.tt.Key(0, ui.KeyEnter)
 	r.tt.Frame()
-	if got := r.app.selected.Peek(); got != "" || !r.app.showsSearch() {
+	if got := r.app.selected.Peek(); got != "" || !r.app.search.shows() {
 		t.Errorf("Enter opened %q, which an earlier text found", got)
 	}
 	r.until("the search looks at once", func() bool { return r.shows("No conversation holds “taskxyz”.") })

@@ -71,10 +71,10 @@ func (a *App) stream(cv *conversation) {
 	a.keepPlace(cv)
 	a.stand(cv, index)
 	fadeEdges(cv.list.Element)
-	a.findFollow(cv, index, hits)
+	a.find.follow(cv, index, hits)
 	a.pills(cv)
 	a.outline(cv, index, height)
-	a.findBar(hits)
+	a.find.bar(hits)
 }
 
 // keepPlace starts the stream's list where the conversation was left, and

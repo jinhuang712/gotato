@@ -3,7 +3,7 @@ package window
 import (
 	"fmt"
 
-	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -28,60 +28,60 @@ const (
 // than a title.
 const markWeight = weightMedium + 100
 
-// searchView builds the search in the conversation's place, in its column:
+// view builds the search in the conversation's place, in its column:
 // the field, the buttons that sort and filter what was found, a line that
 // says what was found, and each conversation found with the sentences that
 // hold the text.
-func (a *App) searchView() {
-	a.search.clock = ui.Current()
-	ui.OnCleanup(a.search.wait)
+func (s *searching) view() {
+	s.clock = ui.Current()
+	ui.OnCleanup(s.wait)
 	pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(columnWidth), s.Margin(0, s.AutoMargin), s.Padding(gapLoose, contextPad, contextPad, contextPad), s.Gap(searchGap)).Children(func() {
-			ui.Row().Style(s.Gap(gapLoose)).Children(func() {
-				a.searchField()
-				a.iconButton("close-search", iconClose, "Close").OnClick(a.closeSearch)
+		ui.Column().Style(style.Width(style.Fill), style.MaxWidth(columnWidth), style.Margin(0, style.AutoMargin), style.Padding(gapLoose, contextPad, contextPad, contextPad), style.Gap(searchGap)).Children(func() {
+			ui.Row().Style(style.Gap(gapLoose)).Children(func() {
+				s.textField()
+				s.a.iconButton("close-search", iconClose, "Close").OnClick(s.close)
 			})
-			a.searchPills()
-			a.searchSummary()
+			s.pills()
+			s.summary()
 			ui.Dynamic(func() {
-				text := a.search.found.Get().text
-				for _, f := range a.foundShown() {
-					a.foundEntry(f, text)
+				text := s.found.Get().text
+				for _, f := range s.foundShown() {
+					s.entry(f, text)
 				}
 			})
 		})
 	})
 }
 
-// searchField builds the field the person types the text in. Enter opens
+// textField builds the field the person types the text in. Enter opens
 // what was found first.
-func (a *App) searchField() {
-	ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Height(searchFieldHeight), s.Padding(0, padControl), s.Gap(gapLoose), s.Radius(radiusControl), s.Background(a.look.fill), s.TextColor(a.look.text2)).Children(func() {
-		ui.Icon(iconSearch).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true))
-		ui.TextInputBase(a.search.text).Placeholder("Search the conversations").
+func (s *searching) textField() {
+	ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Height(searchFieldHeight), style.Padding(0, padControl), style.Gap(gapLoose), style.Radius(radiusControl), style.Background(s.a.look.fill), style.TextColor(s.a.look.text2)).Children(func() {
+		ui.Icon(iconSearch).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true))
+		ui.TextInputBase(s.text).Placeholder("Search the conversations").
 			OnTextKey(func(k ui.TextKey) bool {
 				if k.Key == ui.KeyEnter && k.Mods == 0 {
-					a.openFirst()
+					s.openFirst()
 					return true
 				}
 				return false
 			}).
-			OnChange(a.searchTyped).
-			Key("search-field").Label("Search").Ref(&a.search.field).AutoFocus().
-			Style(s.Grow(1), s.MinWidth(0), s.FontSize(sizeUI), s.TextColor(a.look.text), s.PlaceholderColor(a.look.muted))
+			OnChange(s.typed).
+			Key("search-field").Label("Search").Ref(&s.field).AutoFocus().
+			Style(style.Grow(1), style.MinWidth(0), style.FontSize(sizeUI), style.TextColor(s.a.look.text), style.PlaceholderColor(s.a.look.muted))
 	})
 }
 
-// searchSummary builds the quiet line under the field: how much a search
+// summary builds the quiet line under the field: how much a search
 // found, or why it could not look, and nothing before one is made, since the
 // field's placeholder says what it looks in.
-func (a *App) searchSummary() {
-	ui.Text(func() string { return summaryOf(a.search.found.Get(), a.foundShown(), len(a.foundListed())) }).
-		Style(s.FontSize(sizeCaption), s.Padding(0, padControl), s.TextColor(func() s.Color {
-			if a.search.found.Get().failed != "" {
-				return a.look.bad
+func (s *searching) summary() {
+	ui.Text(func() string { return summaryOf(s.found.Get(), s.foundShown(), len(s.foundListed())) }).
+		Style(style.FontSize(sizeCaption), style.Padding(0, padControl), style.TextColor(func() style.Color {
+			if s.found.Get().failed != "" {
+				return s.a.look.bad
 			}
-			return a.look.muted
+			return s.a.look.muted
 		}))
 }
 
@@ -117,66 +117,66 @@ var noneSaid = map[string]string{
 	contract.SaidByAgent:  "The Agent said “%s” in no conversation.",
 }
 
-// foundEntry builds one conversation found: its title, which opens it at its
+// entry builds one conversation found: its title, which opens it at its
 // first match, its age and its place, and the sentences that hold text,
 // each after the icon of who said it, and each of which opens the
 // conversation there.
-func (a *App) foundEntry(f contract.SessionFound, text string) {
+func (s *searching) entry(f contract.SessionFound, text string) {
 	first := ""
 	if len(f.Matches) > 0 {
 		first = f.Matches[0].Item
 	}
-	ui.Column().Key("found-" + f.Session.ID).Style(s.Padding(gapLoose, 0, gapTight, 0)).Children(func() {
+	ui.Column().Key("found-" + f.Session.ID).Style(style.Padding(gapLoose, 0, gapTight, 0)).Children(func() {
 		ui.ButtonBase().Key("found-title").Label(titleOf(f.Session)).
-			Style(s.Align(s.Start), s.Gap(gapLoose), s.Padding(gapTight, padControl), s.Radius(radiusControl), s.Justify(s.Start), ground).
-			OnClick(func() { a.openFound(f.Session.ID, first) }).
+			Style(style.Align(style.Start), style.Gap(gapLoose), style.Padding(gapTight, padControl), style.Radius(radiusControl), style.Justify(style.Start), ground).
+			OnClick(func() { s.openFound(f.Session.ID, first) }).
 			Children(func() {
-				a.foundIcon(iconChat, a.look.text2)
-				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-					ui.Row().Style(s.Gap(gapLoose)).Children(func() {
-						a.marked(titleOf(f.Session), text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-						ui.Text(age(a.cfg.Now().Sub(f.Session.UpdatedAt))).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.NoShrink(true), s.FontFeatures("tnum"))
+				s.entryIcon(iconChat, s.a.look.text2)
+				ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+					ui.Row().Style(style.Gap(gapLoose)).Children(func() {
+						s.marked(titleOf(f.Session), text).Style(style.FontSize(sizeUI), style.FontWeight(weightMedium), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
+						ui.Text(age(s.a.cfg.Now().Sub(f.Session.UpdatedAt))).Style(style.FontSize(sizeCaption), style.TextColor(s.a.look.muted), style.NoShrink(true), style.FontFeatures("tnum"))
 					})
-					a.foundPlace(f.Session)
+					s.entryPlace(f.Session)
 				})
 			})
 		for _, m := range f.Matches {
 			ui.ButtonBase().Key("found-"+m.Item).Label(m.Text).
-				Style(s.Align(s.Start), s.Gap(gapLoose), s.Padding(gapTight, padControl), s.Radius(radiusControl), s.Justify(s.Start), ground).
-				OnClick(func() { a.openFound(f.Session.ID, m.Item) }).
+				Style(style.Align(style.Start), style.Gap(gapLoose), style.Padding(gapTight, padControl), style.Radius(radiusControl), style.Justify(style.Start), ground).
+				OnClick(func() { s.openFound(f.Session.ID, m.Item) }).
 				Children(func() {
-					a.foundIcon(saidIcon(m.By), a.look.muted)
-					a.marked(m.Text, text).Style(s.Grow(1), s.MinWidth(0), s.FontSize(sizeUI), s.TextColor(a.look.text2), s.MaxLines(2))
+					s.entryIcon(saidIcon(m.By), s.a.look.muted)
+					s.marked(m.Text, text).Style(style.Grow(1), style.MinWidth(0), style.FontSize(sizeUI), style.TextColor(s.a.look.text2), style.MaxLines(2))
 				})
 		}
 		if more := f.Count - len(f.Matches); more > 0 && len(f.Matches) > 0 {
-			ui.Row().Style(s.Gap(gapTight), s.Align(s.Center), s.Padding(0, padControl, 0, padControl+iconSize+gapLoose), s.TextColor(a.look.muted)).Children(func() {
-				ui.Icon(iconPlus).Style(s.Width(placeIconSize-1), s.Height(placeIconSize-1), s.NoShrink(true))
-				ui.Text(fmt.Sprintf("%d more", more)).Style(s.FontSize(sizeCaption))
+			ui.Row().Style(style.Gap(gapTight), style.Align(style.Center), style.Padding(0, padControl, 0, padControl+iconSize+gapLoose), style.TextColor(s.a.look.muted)).Children(func() {
+				ui.Icon(iconPlus).Style(style.Width(placeIconSize-1), style.Height(placeIconSize-1), style.NoShrink(true))
+				ui.Text(fmt.Sprintf("%d more", more)).Style(style.FontSize(sizeCaption))
 			})
 		}
 	})
 }
 
-// foundIcon builds the icon at the start of a row of what was found, in ink,
+// entryIcon builds the icon at the start of a row of what was found, in ink,
 // lined up with the first line of the row's text, or with svg nil the room of
 // one, so that the text of every row starts at one place.
-func (a *App) foundIcon(svg *ui.SVG, ink s.Color) {
-	slot := s.Of(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true), s.AlignSelf(s.Start), s.Margin(1, 0, 0, 0))
+func (s *searching) entryIcon(svg *ui.SVG, ink style.Color) {
+	slot := style.Of(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true), style.AlignSelf(style.Start), style.Margin(1, 0, 0, 0))
 	if svg == nil {
 		ui.Box().Style(slot)
 		return
 	}
-	ui.Icon(svg).Style(slot, s.TextColor(ink))
+	ui.Icon(svg).Style(slot, style.TextColor(ink))
 }
 
-// foundPlace builds the line under a title: the icon and the name of the
+// entryPlace builds the line under a title: the icon and the name of the
 // Workspace or the folder the conversation works in.
-func (a *App) foundPlace(info contract.SessionInfo) {
+func (s *searching) entryPlace(info contract.SessionInfo) {
 	dir := info.Workspace
-	ui.Row().Style(s.Gap(gapTight), s.Align(s.Center), s.TextColor(a.look.muted)).Children(func() {
-		ui.Icon(a.placeIcon(dir)).Style(s.Width(placeIconSize), s.Height(placeIconSize), s.NoShrink(true))
-		ui.Text(a.placeNameOf(dir)).Style(s.FontSize(sizeCaption), s.SingleLine(true), s.MinWidth(0))
+	ui.Row().Style(style.Gap(gapTight), style.Align(style.Center), style.TextColor(s.a.look.muted)).Children(func() {
+		ui.Icon(s.a.placeIcon(dir)).Style(style.Width(placeIconSize), style.Height(placeIconSize), style.NoShrink(true))
+		ui.Text(s.a.placeNameOf(dir)).Style(style.FontSize(sizeCaption), style.SingleLine(true), style.MinWidth(0))
 	})
 }
 
@@ -204,13 +204,13 @@ func saidIcon(by string) *ui.SVG {
 
 // marked builds text with each place that holds a word of find marked: in the text's
 // own color, a little heavier, on the ground of a selected row.
-func (a *App) marked(text, find string) ui.Element {
+func (s *searching) marked(text, find string) ui.Element {
 	runs := markedRuns(text, contract.SearchWords(find)...)
 	spans := make([]ui.Span, len(runs))
 	for i, r := range runs {
 		spans[i] = ui.Span{Text: r.text}
 		if r.marked {
-			spans[i].Style = s.Of(s.TextColor(a.look.text), s.FontWeight(markWeight), s.Background(a.look.fill2), s.Radius(markRadius), s.Padding(0, markPad))
+			spans[i].Style = style.Of(style.TextColor(s.a.look.text), style.FontWeight(markWeight), style.Background(s.a.look.fill2), style.Radius(markRadius), style.Padding(0, markPad))
 		}
 	}
 	return ui.Spans(spans)

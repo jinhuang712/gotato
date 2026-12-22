@@ -6,6 +6,7 @@ import "github.com/egoist/mygo/ui"
 // looks for, and which match is current, counted from the first and
 // wrapping around both ends.
 type finder struct {
+	a     *App
 	open  *ui.Signal[bool]
 	query *ui.Signal[string]
 	// words says the field looks for each word of its text apart, as the
@@ -31,25 +32,25 @@ type findTarget struct {
 }
 
 // newFinder returns a find field that is closed.
-func newFinder() finder {
-	return finder{open: ui.NewSignal(false), query: ui.NewSignal(""), words: ui.NewSignal(false), at: ui.NewSignal(0), moves: ui.NewSignal(0), target: ui.NewSignal(findTarget{})}
+func newFinder(a *App) finder {
+	return finder{a: a, open: ui.NewSignal(false), query: ui.NewSignal(""), words: ui.NewSignal(false), at: ui.NewSignal(0), moves: ui.NewSignal(0), target: ui.NewSignal(findTarget{})}
 }
 
-// openFind shows the find field and gives it the focus.
-func (a *App) openFind() {
-	a.find.open.Set(true)
-	a.moveFind(0)
-	if a.find.field.Valid() {
-		a.find.field.Focus()
+// show shows the find field and gives it the focus.
+func (f *finder) show() {
+	f.open.Set(true)
+	f.move(0)
+	if f.field.Valid() {
+		f.field.Focus()
 	}
 }
 
-// closeFind hides the find field and gives the composer the focus.
-func (a *App) closeFind() {
-	a.find.open.Set(false)
-	a.find.query.Set("")
-	a.find.words.Set(false)
-	a.find.at.Set(0)
-	a.find.target.Set(findTarget{})
-	a.focusComposer()
+// close hides the find field and gives the composer the focus.
+func (f *finder) close() {
+	f.open.Set(false)
+	f.query.Set("")
+	f.words.Set(false)
+	f.at.Set(0)
+	f.target.Set(findTarget{})
+	f.a.focusComposer()
 }

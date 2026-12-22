@@ -262,7 +262,7 @@ func (a *App) initViews() {
 	a.settingsPage = ui.NewSignal(0)
 	a.inspection = ui.NewSignal(inspectionTarget{})
 	a.spaces = newSpaceState()
-	a.search = newSearching()
+	a.search = newSearching(a)
 	a.models = newModelsView(a)
 	a.mcp = newMCPView(a)
 	a.sizes = newCompactSizes()
@@ -275,7 +275,7 @@ func (a *App) initViews() {
 	a.hold = newOrderHold()
 	a.order = newOrdering(a)
 	a.fit = newFitting(a)
-	a.find = newFinder()
+	a.find = newFinder(a)
 }
 
 // Close saves the rules the person typed last and ends every call to the

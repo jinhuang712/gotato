@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -93,22 +93,22 @@ func freeLetter(name string, used map[ui.Key]bool) (ui.Key, bool) {
 	return 0, false
 }
 
-// searchPills builds the row of buttons under the field. Each opens the menu
+// pills builds the row of buttons under the field. Each opens the menu
 // of one way to sort or filter what was found, and says what it is set to; one
 // set otherwise than at first is filled.
-func (a *App) searchPills() {
-	f := func() searchFilter { return a.search.filter.Get() }
-	ui.Row().Style(s.Gap(gapTight), s.Padding(gapTight, 0, 0, 0)).Children(func() {
-		a.searchPill(searchPill{key: "sort", name: "Sort by", icon: iconSort, fill: a.sortItems,
+func (s *searching) pills() {
+	f := func() searchFilter { return s.filter.Get() }
+	ui.Row().Style(style.Gap(gapTight), style.Padding(gapTight, 0, 0, 0)).Children(func() {
+		s.pill(searchPill{key: "sort", name: "Sort by", icon: iconSort, fill: s.sortItems,
 			label: func() string { return sortNames[f().sort] }, set: func() bool { return f().sort != sortRecent }})
-		a.searchPill(searchPill{key: "time", name: "Updated", icon: clockIcon, fill: a.withinItems,
+		s.pill(searchPill{key: "time", name: "Updated", icon: clockIcon, fill: s.withinItems,
 			label: func() string { return withinNames[f().within] }, set: func() bool { return f().within != 0 }})
-		a.searchPill(searchPill{key: "by", name: "Said by", icon: iconYou, fill: a.byItems,
-			label: func() string { return byNames[a.search.by.Get()] }, set: func() bool { return a.search.by.Get() != "" }})
-		a.searchPill(searchPill{key: "place", name: "Where", icon: iconFolder, fill: a.placeItems,
+		s.pill(searchPill{key: "by", name: "Said by", icon: iconYou, fill: s.byItems,
+			label: func() string { return byNames[s.by.Get()] }, set: func() bool { return s.by.Get() != "" }})
+		s.pill(searchPill{key: "place", name: "Where", icon: iconFolder, fill: s.placeItems,
 			label: func() string {
 				if f().placed {
-					return a.placeNameOf(f().place)
+					return s.a.placeNameOf(f().place)
 				}
 				return "All places"
 			}, set: func() bool { return f().placed }})
@@ -143,62 +143,62 @@ var (
 
 // pillSet is a button whose choice is not the first: filled, in the text's
 // color.
-var pillSet = s.Of(s.Background(colors.fill2), s.TextColor(colors.text), s.BorderColor(s.Transparent))
+var pillSet = style.Of(style.Background(colors.fill2), style.TextColor(colors.text), style.BorderColor(style.Transparent))
 
-// searchPill builds one button of the row: its icon, its label and a
+// pill builds one button of the row: its icon, its label and a
 // chevron, named for a screen reader as what it sets.
-func (a *App) searchPill(p searchPill) {
+func (s *searching) pill(p searchPill) {
 	open := ui.NewSignal(false)
-	a.buttonMenu(open, ui.Placement{Align: s.Start, Offset: menuPlaceGap}, p.fill).Key("search-"+p.key).Label(p.name).
-		Style(s.Height(controlHeight), s.Padding(0, padControl, 0, pillLead), s.Gap(gapTight), s.Radius(radiusControl), s.FontSize(sizeUI),
-			s.TextColor(a.look.text2), s.BorderWidth(1), s.BorderColor(a.look.line2), ground, s.When(p.set, pillSet)).
+	s.a.buttonMenu(open, ui.Placement{Align: style.Start, Offset: menuPlaceGap}, p.fill).Key("search-"+p.key).Label(p.name).
+		Style(style.Height(controlHeight), style.Padding(0, padControl, 0, pillLead), style.Gap(gapTight), style.Radius(radiusControl), style.FontSize(sizeUI),
+			style.TextColor(s.a.look.text2), style.BorderWidth(1), style.BorderColor(s.a.look.line2), ground, style.When(p.set, pillSet)).
 		Children(func() {
-			ui.Icon(p.icon).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true))
-			ui.Text(p.label).Style(s.SingleLine(true))
-			ui.Icon(iconDown).Style(s.Width(pillChevron), s.Height(pillChevron), s.TextColor(a.look.muted), s.NoShrink(true))
+			ui.Icon(p.icon).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true))
+			ui.Text(p.label).Style(style.SingleLine(true))
+			ui.Icon(iconDown).Style(style.Width(pillChevron), style.Height(pillChevron), style.TextColor(s.a.look.muted), style.NoShrink(true))
 		})
 }
 
 // setFilter changes the filter of the view.
-func (a *App) setFilter(change func(f *searchFilter)) {
-	f := a.search.filter.Peek()
+func (s *searching) setFilter(change func(f *searchFilter)) {
+	f := s.filter.Peek()
 	change(&f)
-	a.search.filter.Set(f)
+	s.filter.Set(f)
 }
 
 // sortItems are the entries of the menu of Sort by.
-func (a *App) sortItems(m *letterMenu) {
-	now := a.search.filter.Peek().sort
+func (s *searching) sortItems(m *letterMenu) {
+	now := s.filter.Peek().sort
 	for _, c := range []struct {
 		value string
 		key   ui.Key
 	}{{sortRecent, ui.KeyR}, {sortMatches, ui.KeyM}, {sortCreated, ui.KeyC}} {
-		m.Item(sortNames[c.value], c.key).Radio(now == c.value).OnClick(func() { a.setFilter(func(f *searchFilter) { f.sort = c.value }) })
+		m.Item(sortNames[c.value], c.key).Radio(now == c.value).OnClick(func() { s.setFilter(func(f *searchFilter) { f.sort = c.value }) })
 	}
 }
 
 // withinItems are the entries of the menu of Updated.
-func (a *App) withinItems(m *letterMenu) {
-	now := a.search.filter.Peek().within
+func (s *searching) withinItems(m *letterMenu) {
+	now := s.filter.Peek().within
 	for _, c := range []struct {
 		days int
 		key  ui.Key
 	}{{0, ui.KeyA}, {weekDays, ui.KeyW}, {monthDays, ui.KeyM}} {
-		m.Item(withinNames[c.days], c.key).Radio(now == c.days).OnClick(func() { a.setFilter(func(f *searchFilter) { f.within = c.days }) })
+		m.Item(withinNames[c.days], c.key).Radio(now == c.days).OnClick(func() { s.setFilter(func(f *searchFilter) { f.within = c.days }) })
 	}
 }
 
 // byItems are the entries of the menu of Said by, each of which asks the
 // Daemon again.
-func (a *App) byItems(m *letterMenu) {
-	now := a.search.by.Peek()
+func (s *searching) byItems(m *letterMenu) {
+	now := s.by.Peek()
 	for _, c := range []struct {
 		by  string
 		key ui.Key
 	}{{"", ui.KeyN}, {contract.SaidByPerson, ui.KeyY}, {contract.SaidByAgent, ui.KeyA}} {
 		m.Item(byNames[c.by], c.key).Radio(now == c.by).OnClick(func() {
-			a.search.by.Set(c.by)
-			a.runSearch()
+			s.by.Set(c.by)
+			s.run()
 		})
 	}
 }
@@ -206,23 +206,23 @@ func (a *App) byItems(m *letterMenu) {
 // placeItems are the entries of the menu of Where: All places, then each
 // folder and Workspace that conversations found in the time chosen work in,
 // with how many. The place chosen stays an entry when none of them is in it.
-func (a *App) placeItems(m *letterMenu) {
-	f := a.search.filter.Peek()
+func (s *searching) placeItems(m *letterMenu) {
+	f := s.filter.Peek()
 	used := map[ui.Key]bool{ui.KeyA: true}
-	m.Item("All places", ui.KeyA).Radio(!f.placed).OnClick(func() { a.setFilter(func(f *searchFilter) { f.placed, f.place = false, "" }) })
-	listed := slices.DeleteFunc(a.foundListed(), func(x contract.SessionFound) bool { return !f.timely(x.Session, a.cfg.Now()) })
+	m.Item("All places", ui.KeyA).Radio(!f.placed).OnClick(func() { s.setFilter(func(f *searchFilter) { f.placed, f.place = false, "" }) })
+	listed := slices.DeleteFunc(s.foundListed(), func(x contract.SessionFound) bool { return !f.timely(x.Session, s.a.cfg.Now()) })
 	places := placesOf(listed)
 	if f.placed && !slices.ContainsFunc(places, func(p foundPlace) bool { return p.dir == f.place }) {
 		places = append(places, foundPlace{dir: f.place})
 	}
 	for _, p := range places {
-		name := a.placeNameOf(p.dir)
+		name := s.a.placeNameOf(p.dir)
 		key, ok := freeLetter(name, used)
 		if !ok {
 			// [LIMITATION] a menu holds 26 entries, one to a letter: the places with the fewest conversations found are left out.
 			break
 		}
-		m.Item(name, key).Radio(f.placed && f.place == p.dir).Note(strconv.Itoa(p.count)).OnClick(func() { a.setFilter(func(f *searchFilter) { f.placed, f.place = true, p.dir }) })
+		m.Item(name, key).Radio(f.placed && f.place == p.dir).Note(strconv.Itoa(p.count)).OnClick(func() { s.setFilter(func(f *searchFilter) { f.placed, f.place = true, p.dir }) })
 	}
 }
 

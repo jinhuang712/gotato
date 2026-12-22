@@ -154,7 +154,7 @@ func TestFindOpensASourceOnlySearchResult(t *testing.T) {
 	item := cv.live.Peek().Items()[1].ID
 	k.exchange("Anything else?", strings.Repeat("More text.\n\n", 48))
 	k.app.search.found.Set(searchFound{text: "reference"})
-	k.app.openFound("s1", item)
+	k.app.search.openFound("s1", item)
 	k.rest()
 	if !k.seen("Guide") || k.app.find.target.Peek().item != "" {
 		t.Fatal("the link destination did not lead back to its reply")

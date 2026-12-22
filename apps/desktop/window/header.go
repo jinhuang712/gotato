@@ -99,7 +99,7 @@ func (a *App) title() string {
 	if a.showsWorkspace() {
 		return "Workspace"
 	}
-	if a.showsSearch() {
+	if a.search.shows() {
 		return "Search"
 	}
 	if s, ok := a.session(a.selected.Get()); ok {

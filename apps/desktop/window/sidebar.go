@@ -36,7 +36,7 @@ func (a *App) sidebar(bar ui.Reader[ui.TitleBar]) {
 					a.sideAction("new", iconCompose, "New conversation").Style(style.Grow(1), style.MinWidth(0)).OnClick(a.startNew)
 					a.viewButton()
 				})
-				a.sideAction("search", iconSearch, "Search").Style(style.When(a.showsSearch, sideOn)).OnClick(a.OpenSearch)
+				a.sideAction("search", iconSearch, "Search").Style(style.When(a.search.shows, sideOn)).OnClick(a.OpenSearch)
 			})
 			a.conversations()
 			a.sideFoot()

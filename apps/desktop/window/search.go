@@ -20,6 +20,7 @@ const searchPause = 200 * time.Millisecond
 // while a conversation found is open, so that the view shows it again on the
 // way back.
 type searching struct {
+	a      *App
 	shown  *ui.Signal[bool]
 	text   *ui.Signal[string]
 	by     *ui.Signal[string]
@@ -45,50 +46,54 @@ type searchFound struct {
 }
 
 // newSearching returns a search of nothing, with its view closed.
-func newSearching() searching {
-	return searching{shown: ui.NewSignal(false), text: ui.NewSignal(""), by: ui.NewSignal(""),
+func newSearching(a *App) searching {
+	return searching{a: a, shown: ui.NewSignal(false), text: ui.NewSignal(""), by: ui.NewSignal(""),
 		found: ui.NewSignalFunc(searchFound{}, nil), filter: ui.NewSignal(newSearchFilter())}
 }
 
-// showsSearch says the search view shows. A binding that calls it follows
+// shows says the search view shows. A binding that calls it follows
 // the choice.
-func (a *App) showsSearch() bool { return a.search.shown.Get() }
+func (s *searching) shows() bool { return s.shown.Get() }
 
 // OpenSearch shows the search view in the conversation's place, with the
 // text it held, which it looks for again since conversations change. It is
 // what the menu's Search does.
-func (a *App) OpenSearch() {
-	a.showOnly(paneSearch)
-	a.search.shown.Set(true)
-	if a.search.field.Valid() {
-		a.search.field.Focus()
+func (a *App) OpenSearch() { a.search.open() }
+
+// open shows the search view alone, gives its field the focus, and looks for
+// the text it held again.
+func (s *searching) open() {
+	s.a.showOnly(paneSearch)
+	s.shown.Set(true)
+	if s.field.Valid() {
+		s.field.Focus()
 	}
-	a.runSearch()
+	s.run()
 }
 
-// closeSearch closes the search view, and keeps its text.
-func (a *App) closeSearch() { a.search.shown.Set(false) }
+// close closes the search view, and keeps its text.
+func (s *searching) close() { s.shown.Set(false) }
 
-// searchKeys takes the keys of the search: Shift+Command+F opens it, and
+// keys takes the keys of the search: Shift+Command+F opens it, and
 // Escape closes it while it shows.
-func (a *App) searchKeys() {
-	a.keys["search"].bind(a.OpenSearch)
-	ui.Show(a.showsSearch, func() {
-		a.keys["escape"].bind(a.closeSearch)
+func (s *searching) keys() {
+	s.a.keys["search"].bind(s.open)
+	ui.Show(s.shows, func() {
+		s.a.keys["escape"].bind(s.close)
 	})
 }
 
-// searchTyped asks for the text once the person stops typing, and forgets
+// typed asks for the text once the person stops typing, and forgets
 // what was found for a field that was emptied.
-func (a *App) searchTyped() {
-	a.search.wait()
-	if strings.TrimSpace(a.search.text.Peek()) == "" {
-		a.search.drop()
-		a.search.found.Set(searchFound{})
+func (s *searching) typed() {
+	s.wait()
+	if strings.TrimSpace(s.text.Peek()) == "" {
+		s.drop()
+		s.found.Set(searchFound{})
 		return
 	}
-	if a.search.clock != nil {
-		a.search.stop = a.search.clock.After(searchPause, a.runSearch)
+	if s.clock != nil {
+		s.stop = s.clock.After(searchPause, s.run)
 	}
 }
 
@@ -109,31 +114,31 @@ func (s *searching) drop() {
 	}
 }
 
-// runSearch asks the Daemon for the text of the field, said by the one
+// run asks the Daemon for the text of the field, said by the one
 // chosen. What was found before stays until the answer comes.
-func (a *App) runSearch() {
-	a.search.wait()
-	text, by := strings.TrimSpace(a.search.text.Peek()), a.search.by.Peek()
-	if text == "" || a.cfg.Backend == nil {
+func (s *searching) run() {
+	s.wait()
+	text, by := strings.TrimSpace(s.text.Peek()), s.by.Peek()
+	if text == "" || s.a.cfg.Backend == nil {
 		return
 	}
-	a.search.drop()
-	asked := a.search.asked
-	ctx, cancel := context.WithCancel(a.ctx)
-	a.search.cancel = cancel
+	s.drop()
+	asked := s.asked
+	ctx, cancel := context.WithCancel(s.a.ctx)
+	s.cancel = cancel
 	go func() {
-		result, err := a.cfg.Backend.Search(ctx, contract.SearchQuery{Text: text, By: by})
-		a.cfg.Post(func() {
-			if asked != a.search.asked {
+		result, err := s.a.cfg.Backend.Search(ctx, contract.SearchQuery{Text: text, By: by})
+		s.a.cfg.Post(func() {
+			if asked != s.asked {
 				return
 			}
-			a.search.cancel = nil
+			s.cancel = nil
 			cancel()
 			found := searchFound{text: text, by: by, sessions: result.Sessions}
 			if err != nil {
 				found = searchFound{text: text, by: by, failed: reasonOf(err)}
 			}
-			a.search.found.Set(found)
+			s.found.Set(found)
 		})
 	}()
 }
@@ -143,11 +148,12 @@ func (a *App) runSearch() {
 // looks for each of its words apart as the search did, and goes to that
 // item's match once the conversation is read. With no item, the find field
 // closes, since what it held was looked for elsewhere.
-func (a *App) openFound(id, item string) {
-	text := a.search.found.Peek().text
+func (s *searching) openFound(id, item string) {
+	a := s.a
+	text := s.found.Peek().text
 	a.open(id)
 	if item == "" {
-		a.closeFind()
+		a.find.close()
 		return
 	}
 	a.find.target.Set(findTarget{session: id, item: item})
@@ -161,13 +167,13 @@ func (a *App) openFound(id, item string) {
 // conversation, or the conversation alone when only its title holds the
 // text. While the view still shows what an earlier text found, it looks for
 // the text of the field at once and opens nothing.
-func (a *App) openFirst() {
-	found := a.search.found.Peek()
-	if found.text != strings.TrimSpace(a.search.text.Peek()) || found.by != a.search.by.Peek() {
-		a.runSearch()
+func (s *searching) openFirst() {
+	found := s.found.Peek()
+	if found.text != strings.TrimSpace(s.text.Peek()) || found.by != s.by.Peek() {
+		s.run()
 		return
 	}
-	shown := a.foundShown()
+	shown := s.foundShown()
 	if len(shown) == 0 {
 		return
 	}
@@ -175,24 +181,24 @@ func (a *App) openFirst() {
 	if m := shown[0].Matches; len(m) > 0 {
 		item = m[0].Item
 	}
-	a.openFound(shown[0].Session.ID, item)
+	s.openFound(shown[0].Session.ID, item)
 }
 
 // foundShown is what the view lists: the conversations found that the list
 // still holds, each with the list's facts of it, which are newer. A binding
 // that calls it follows both.
-func (a *App) foundShown() []contract.SessionFound {
-	return a.search.filter.Get().apply(a.foundListed(), a.cfg.Now())
+func (s *searching) foundShown() []contract.SessionFound {
+	return s.filter.Get().apply(s.foundListed(), s.a.cfg.Now())
 }
 
 // foundListed is what the Daemon found that the list still holds, each with
 // the list's facts of it, before the view sorts and filters it.
-func (a *App) foundListed() []contract.SessionFound {
-	found := a.search.found.Get().sessions
+func (s *searching) foundListed() []contract.SessionFound {
+	found := s.found.Get().sessions
 	shown := make([]contract.SessionFound, 0, len(found))
 	for _, f := range found {
-		if s, ok := a.session(f.Session.ID); ok {
-			f.Session = s
+		if info, ok := s.a.session(f.Session.ID); ok {
+			f.Session = info
 			shown = append(shown, f)
 		}
 	}

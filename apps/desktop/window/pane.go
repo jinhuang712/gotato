@@ -24,7 +24,7 @@ func (a *App) pane() pane {
 		return paneSettings
 	case a.showsWorkspace():
 		return paneWorkspace
-	case a.showsSearch():
+	case a.search.shows():
 		return paneSearch
 	case a.showsContext():
 		return paneContext
@@ -50,6 +50,6 @@ func (a *App) showOnly(keep pane) {
 		a.closeWorkspace()
 	}
 	if keep != paneSearch {
-		a.closeSearch()
+		a.search.close()
 	}
 }
