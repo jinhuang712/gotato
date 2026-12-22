@@ -83,8 +83,7 @@ func (s *Record) Emit(event core.Event) {
 	s.emit(withSession(event, models.SessionID(s.id)))
 }
 
-// foldLive applies a live Event to Runs, usage, loaded Tools, notices or
-// metadata. The Transcript has already put Messages in the Record.
+// foldLive applies a live Event to Runs, usage, notices or metadata. The Transcript has already put Messages in the Record.
 // The caller holds the lock.
 func (s *Record) foldLive(event core.Event) {
 	switch e := event.(type) {
@@ -93,10 +92,6 @@ func (s *Record) foldLive(event core.Event) {
 		s.running = e.RunID
 	case core.RunEnded:
 		s.endRun(runEnded(e))
-	case core.ToolLoaded:
-		s.load(e.ToolID)
-	case core.ToolUnloaded:
-		s.unload(e.ToolID)
 	case core.NoticeQueued, core.NoticeCommitted, core.MessageDropped:
 		s.foldNotice(e)
 	case core.MetadataChanged:

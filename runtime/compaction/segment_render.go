@@ -108,21 +108,6 @@ func refPartOf(number int, id models.MessageID) []models.ContentPart {
 	return []models.ContentPart{taggedPart(core.TagSegment, numberAttr(number), "ref "+ref.Message(string(id)).String())}
 }
 
-// toolsCalled lists the loaded Tools (qualified IDs) the Messages call, in the
-// order they were loaded.
-func toolsCalled(messages []models.Message, loaded []string) []string {
-	var out []string
-	for _, id := range loaded {
-		for _, message := range messages {
-			if slices.ContainsFunc(message.ToolCalls, func(call models.ToolCall) bool { return call.ToolID == id }) {
-				out = append(out, id)
-				break
-			}
-		}
-	}
-	return out
-}
-
 // cutArgs returns a call's arguments as compact JSON on one line, cut at
 // limit characters.
 func cutArgs(arguments []byte, limit int) string {

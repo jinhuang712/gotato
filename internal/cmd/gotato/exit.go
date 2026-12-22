@@ -72,7 +72,6 @@ var exitOfCode = map[models.ErrorCode]int{
 	models.CodeToolResolutionFailure: ExitError,
 	models.CodeToolArgumentFailure:   ExitError,
 	models.CodeToolExecutionFailure:  ExitError,
-	models.CodeToolNotLoaded:         ExitError,
 	models.CodeExtensionFailure:      ExitError,
 	models.CodeLimitExceeded:         ExitError,
 	models.CodeCanceled:              ExitError,

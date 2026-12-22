@@ -1,11 +1,5 @@
 package models
 
-// SearchToolName is the local name of the built-in Tool the Model loads Tools
-// with. Its description is the catalog. It is visible while any ToolSet is
-// installed with WithToolSet or WithFoldedToolSet, even when that ToolSet is
-// unavailable now or holds no Tool the Session may load.
-const SearchToolName = "search_tools"
-
 // ToolSpec describes a Tool to the Model and to the Session. ID is the Tool's
 // unique name; InputSchema is the JSON Schema its arguments are checked against
 // before Execute runs. A Sequential Tool never runs beside another Tool of the

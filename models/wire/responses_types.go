@@ -1,7 +1,6 @@
 package wire
 
 import (
-	"bytes"
 	"encoding/json"
 )
 
@@ -45,58 +44,6 @@ type responsesTool struct {
 	Description string          `json:"description,omitempty"`
 	Parameters  json.RawMessage `json:"parameters"`
 	Strict      bool            `json:"strict"`
-	// DeferLoading keeps the function out of the Model's context until a
-	// tool_search_output returns it (the native form of deferred tools).
-	DeferLoading bool `json:"defer_loading,omitempty"`
-}
-
-// responsesToolSearch is the client-executed tool search the native form
-// replaces the search function with.
-type responsesToolSearch struct {
-	Type        string          `json:"type"`
-	Execution   string          `json:"execution"`
-	Description string          `json:"description,omitempty"`
-	Parameters  json.RawMessage `json:"parameters"`
-}
-
-// responsesToolSearchCall and responsesToolSearchOutput replay a call to the
-// search tool and its result in the native form.
-type responsesToolSearchCall struct {
-	Type      string          `json:"type"`
-	Execution string          `json:"execution"`
-	CallID    string          `json:"call_id"`
-	Status    string          `json:"status"`
-	Arguments json.RawMessage `json:"arguments"`
-}
-
-type responsesToolSearchOutput struct {
-	Type      string          `json:"type"`
-	Execution string          `json:"execution"`
-	CallID    string          `json:"call_id"`
-	Status    string          `json:"status"`
-	Tools     []responsesTool `json:"tools"`
-}
-
-// responsesArguments is the arguments of an output item: a JSON string for a
-// function_call, a JSON object for a tool_search_call. Either way it holds the
-// arguments as JSON text.
-type responsesArguments string
-
-func (a *responsesArguments) UnmarshalJSON(data []byte) error {
-	trimmed := bytes.TrimSpace(data)
-	if len(trimmed) > 0 && trimmed[0] == '"' {
-		var text string
-		if err := json.Unmarshal(trimmed, &text); err != nil {
-			return err
-		}
-		*a = responsesArguments(text)
-		return nil
-	}
-	if bytes.Equal(trimmed, []byte("null")) {
-		return nil
-	}
-	*a = responsesArguments(trimmed)
-	return nil
 }
 
 type responsesMessage struct {

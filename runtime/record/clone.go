@@ -32,8 +32,8 @@ func entriesBefore(entries []Entry, before models.MessageID) ([]Entry, error) {
 }
 
 // entriesAt returns the entries up to and including Entry at, extending past
-// atomic companion Entries (inherited Segments of session_created, ToolLoaded
-// after ToolResultCommitted, and the reply_cut_off notice after ReplyCutOff).
+// atomic companion Entries (inherited Segments of session_created, and the
+// reply_cut_off notice after ReplyCutOff).
 func entriesAt(entries []Entry, at uint64) ([]Entry, error) {
 	if len(entries) == 0 {
 		return nil, models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: Entry %d is past the Session's head 0", at))
@@ -50,8 +50,8 @@ func entriesAt(entries []Entry, at uint64) ([]Entry, error) {
 }
 
 // includeCompanions advances cut past Entries written atomically with
-// entries[cut-1] so cutting there keeps checkpoint Segments, loaded Tools, and
-// Cut-off notices intact.
+// entries[cut-1] so cutting there keeps checkpoint Segments and Cut-off
+// notices intact.
 func includeCompanions(entries []Entry, cut int) int {
 	if cut <= 0 || cut >= len(entries) {
 		return cut
@@ -60,8 +60,6 @@ func includeCompanions(entries []Entry, cut int) int {
 	switch last.Kind {
 	case core.EventKindSessionCreated, core.EventKindSegmentClosed:
 		return advanceKinds(entries, cut, core.EventKindSegmentClosed)
-	case core.EventKindToolResultCommitted:
-		return advanceKinds(entries, cut, core.EventKindToolLoaded)
 	case core.EventKindReplyCutOff:
 		if isCutOffNoticeEntry(entries[cut], last.Seq) {
 			return cut + 1

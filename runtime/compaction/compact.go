@@ -134,9 +134,7 @@ type Result struct {
 // (AutoCompact runs it at the sanctioned point).
 //
 // The kept tail starts at a Turn boundary, so a tool call is never separated
-// from its result (see Compactor). The loaded Tools the Segment called and
-// the kept tail calls stay loaded; the others are unloaded, each with a
-// tool_unloaded Event (why: compaction).
+// from its result (see Compactor).
 //
 // A Recap that fails leaves the Segment without one (Compaction.Recap is
 // "none" and Compaction.RecapError says why; the usage of a model call that
@@ -215,9 +213,8 @@ func (c compactCall) cutOf(store SegmentStore, stretch []models.Message) (int, e
 
 // segmentOf asks the Builder for Segment info.Number and makes it the frame's:
 // it checks what the Builder returned (checkSegment), appends the Recap
-// escaped, and stamps the number, the times, the source, the Message IDs and the
-// loaded Tools the Segment called.
-func (c compactCall) segmentOf(closed []models.Message, info SegmentInfo, loaded []string) (core.Segment, error) {
+// escaped, and stamps the number, the times, the source and the Message IDs.
+func (c compactCall) segmentOf(closed []models.Message, info SegmentInfo) (core.Segment, error) {
 	builder := c.builder()
 	built, err := callPart("Builder", func() (core.Segment, error) { return builder.Build(cloneAll(closed), info) })
 	if err != nil {
@@ -243,7 +240,6 @@ func (c compactCall) segmentOf(closed []models.Message, info SegmentInfo, loaded
 	return core.Segment{
 		Number: info.Number, From: info.From, To: info.To, Source: source,
 		Messages: messages, ToolCalls: slices.Clone(built.ToolCalls), Recap: info.Recap,
-		LoadedTools: toolsCalled(closed, loaded),
 	}, nil
 }
 
@@ -300,7 +296,6 @@ func (call compactCall) closeStretch(ctx context.Context, store SegmentStore, al
 func (call *compactCall) closeSegment(store SegmentStore, all, stretch []models.Message, cut int, recap recapOutcome) (Result, int, error) {
 	closed := stretch[:cut]
 	tail := call.keptTail(stretch[cut:])
-	loaded := store.LoadedTools()
 	rate := savedTokenRate(store, stretch)
 	budget := atRate(cmp.Or(recap.suggestedBudgetTokens, call.effectiveBudget()), rate)
 	info := SegmentInfo{Number: store.NextSegment(), Location: call.location(), Recap: recap.text, BudgetTokens: max(budget/segmentBudgetDivisor, 1), Position: store.Position}
@@ -308,15 +303,13 @@ func (call *compactCall) closeSegment(store SegmentStore, all, stretch []models.
 		info.Get = metadata.Get
 	}
 	info.From, info.To, _ = stamps(closed, store.Position)
-	segment, err := call.segmentOf(closed, info, loaded)
+	segment, err := call.segmentOf(closed, info)
 	if err != nil {
 		return Result{}, 0, failCompaction(store, call.why, err, recap.usage, call.started)
 	}
-	kept := keptTools(loaded, segment.LoadedTools, tail)
-
 	after := slices.Concat(all[:len(all)-len(stretch)], segment.Messages, tail)
 	rec := call.closedCompaction(closed, all, after, recap, segment.Number)
-	rec.TokenRate, rec.LoadedTools = rate, kept
+	rec.TokenRate = rate
 	rec.TokensBefore, rec.TokensAfter = scaleTokens(rec.TokensBefore, rate), scaleTokens(rec.TokensAfter, rate)
 	rec.ElapsedMS = elapsedMillis(call.started)
 	if _, err := callStore("SegmentStore.CloseSegment", func() (core.Segment, error) {
@@ -324,7 +317,6 @@ func (call *compactCall) closeSegment(store SegmentStore, all, stretch []models.
 	}); err != nil {
 		return Result{}, 0, failCompaction(store, call.why, err, recap.usage, call.started)
 	}
-	emitUnloaded(store, loaded, kept)
 	call.cacheKey = cmp.Or(call.cacheKey, recap.cacheKey)
 	return Result{
 		SessionID: store.ID(), Replaced: true, Compaction: &rec,
@@ -361,15 +353,6 @@ func (call compactCall) closedCompaction(closed, all, after []models.Message, re
 // segmentBudgetDivisor gives one Segment half the Segments' budget, so that a
 // merge, which brings the Segments under half of it, leaves the newest whole.
 const segmentBudgetDivisor = 2
-
-// emitUnloaded emits a tool_unloaded Event for each loaded Tool not kept.
-func emitUnloaded(store SegmentStore, loaded, kept []string) {
-	for _, id := range loaded {
-		if !slices.Contains(kept, id) {
-			store.Emit(core.ToolUnloaded{Header: sessionHeader(store), ToolID: id, Why: core.ToolUnloadedWhyCompaction})
-		}
-	}
-}
 
 // mergeAfterClose merges the oldest Segments, in a Checkpoint of their own,
 // if the Segment just closed took them past budget. A merge that fails
@@ -508,20 +491,6 @@ func (call compactCall) keptTail(messages []models.Message) []models.Message {
 		tail = append(tail, message)
 	}
 	return tail
-}
-
-// keptTools returns the loaded Tools the closed Segment called or the kept
-// tail calls, in the order they were loaded. A Tool of a ToolSet the Agent
-// installed active is not among the Record's, and stays visible whatever this
-// returns.
-func keptTools(loaded, used []string, tail []models.Message) []string {
-	out := []string{}
-	for _, id := range loaded {
-		if slices.Contains(used, id) || len(toolsCalled(tail, []string{id})) > 0 {
-			out = append(out, id)
-		}
-	}
-	return out
 }
 
 // withoutReasoning returns message without its reasoning Parts.

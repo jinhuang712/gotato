@@ -124,8 +124,8 @@ func toolResultText(r models.ModelRequest, id models.ToolCallID) string {
 }
 
 // The model of two Sessions sees an MCP server's tool upfront from Turn 1,
-// calls it directly without search_tools, and reads its result; the two share
-// one session with the server.
+// calls it directly, and reads its result; the two share one session with the
+// server.
 func TestAnMCPToolReachesEverySession(t *testing.T) {
 	t.Parallel()
 	echo := newMCPEcho(t)
@@ -147,9 +147,6 @@ func TestAnMCPToolReachesEverySession(t *testing.T) {
 		turn1Tools := requests[2*i].Tools
 		if !slices.ContainsFunc(turn1Tools, func(spec models.ToolSpec) bool { return spec.ID == "fix.echo" }) {
 			t.Errorf("Turn 1 of %s lacks fix.echo in request.Tools", id)
-		}
-		if slices.ContainsFunc(turn1Tools, func(spec models.ToolSpec) bool { return spec.ID == models.SearchToolName }) {
-			t.Errorf("Turn 1 of %s unexpectedly includes legacy search_tools", id)
 		}
 		if got := toolResultText(requests[2*i+1], id); got != "echo: "+string(id) {
 			t.Errorf("the model read %q of the call %s, want the tool's result", got, id)

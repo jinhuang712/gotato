@@ -286,9 +286,9 @@ func (w *Writer) setPublisher(publish func(core.Event)) {
 
 // Capabilities implements core.Transcript: a Writer is a durable Journal over
 // its Record, stores every Entry (so the body of a spilled result can be read
-// back), catches a subscriber up from the store and restores the loaded Tools.
+// back) and catches a subscriber up from the store.
 func (w *Writer) Capabilities() core.Capabilities {
-	return core.Capabilities{ID: w.rec.ID(), Journal: w, Durable: true, Spill: true, Events: w, Loaded: w}
+	return core.Capabilities{ID: w.rec.ID(), Journal: w, Durable: true, Spill: true, Events: w}
 }
 
 // Record returns the Record the Writer writes.
@@ -299,9 +299,6 @@ func (w *Writer) ID() string { return w.rec.ID() }
 
 // Len implements core.Transcript.
 func (w *Writer) Len() int { return w.rec.Len() }
-
-// LoadedTools implements core.LoadedToolSource over the Record.
-func (w *Writer) LoadedTools() []string { return w.rec.LoadedTools() }
 
 // Messages implements core.Transcript.
 func (w *Writer) Messages() []models.Message { return w.rec.Messages() }
@@ -484,5 +481,4 @@ func classifyStore(err error, notRun bool) error {
 // Writer implements these Extensions, which the compiler checks here.
 var _ core.EventSource = (*Writer)(nil)
 var _ core.Journal = (*Writer)(nil)
-var _ core.LoadedToolSource = (*Writer)(nil)
 var _ core.Transcript = (*Writer)(nil)

@@ -22,8 +22,7 @@ const whyRewound = "rewound"
 // rewind takes the Record back to where it stood before the Run that the user
 // Message before started, or after the one that after started, and appends
 // the session_rewound Checkpoint that holds it. entries are the Record's whole
-// log. The Context, the loaded Tools and the notices that waited are as they
-// were then; the metadata, the usage and the count of Runs stay as they are. A
+// log. The Context and the notices that waited are as they were then; the metadata, the usage and the count of Runs stay as they are. A
 // notice that waits now and is not among those of then is dropped with a
 // message_dropped Event, and so is one whose kind is in drop.
 //
@@ -47,14 +46,14 @@ func (s *Record) rewind(entries []Entry, before, after models.MessageID, drop []
 		}
 	}
 	s.messages, s.used, s.positions = then.messages, then.used, then.positions
-	s.loaded, s.notices, s.lastRunEnd = then.loaded, notices, then.lastRunEnd
+	s.notices, s.lastRunEnd = notices, then.lastRunEnd
 	s.ended, s.endedReply = then.ended, then.endedReply
 	tail := cloneMessages(s.messages[min(s.prefixLen(), len(s.messages)):])
 	s.touch()
 	rewound := core.SessionRewound{
 		Header: s.header(), Instance: s.claim.Instance, Epoch: s.claim.Epoch, Before: before, After: after, Kept: kept,
 		Messages: tail, Segments: slices.Clone(s.used), Tail: tailPositions(tail, s.positions),
-		LoadedTools: slices.Clone(s.loaded), Notices: slices.Clone(s.notices), LastRunEnd: s.lastRunEnd,
+		Notices: slices.Clone(s.notices), LastRunEnd: s.lastRunEnd,
 		Metadata: maps.Clone(s.metadata), History: slices.Clone(s.compactions),
 		Runs: s.baseRuns + len(s.runs), Usage: s.usage,
 	}
@@ -69,7 +68,7 @@ func (s *Record) foldRewound(e core.SessionRewound) {
 		// A load that starts at this Checkpoint has not read session_created.
 		s.id = string(e.SessionID)
 	}
-	s.restore(checkpointState{messages: e.Messages, metadata: e.Metadata, compactions: e.History, loaded: e.LoadedTools, segments: e.Segments, tail: e.Tail})
+	s.restore(checkpointState{messages: e.Messages, metadata: e.Metadata, compactions: e.History, segments: e.Segments, tail: e.Tail})
 	s.restoreTotals(e.Runs, e.Usage, e.LastRunEnd)
 	s.notices = slices.Clone(e.Notices)
 	if e.Instance != "" {

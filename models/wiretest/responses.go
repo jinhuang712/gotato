@@ -24,11 +24,9 @@ type responsesRequest struct {
 	Include         []string        `json:"include"`
 	MaxOutputTokens int             `json:"max_output_tokens"`
 	Tools           []struct {
-		Type         string         `json:"type"`
-		Name         string         `json:"name"`
-		Parameters   map[string]any `json:"parameters"`
-		DeferLoading bool           `json:"defer_loading"`
-		Execution    string         `json:"execution"`
+		Type       string         `json:"type"`
+		Name       string         `json:"name"`
+		Parameters map[string]any `json:"parameters"`
 	} `json:"tools"`
 
 	items []map[string]any
@@ -56,10 +54,10 @@ func (r responsesWire) parse(_ *Server, body []byte, h http.Header) (*parsed, *a
 	var raw map[string]any
 	_ = json.Unmarshal(body, &raw)
 	p := &parsed{model: req.Model, stream: req.Stream, maxOutput: req.MaxOutputTokens, store: req.Store, include: req.Include, header: h, raw: raw, responses: &req, body: body}
-	p.loaded = map[string]bool{}
-	deferredTools, e := readResponsesTools(p, &req)
-	if e != nil {
-		return nil, e
+	for _, t := range req.Tools {
+		if t.Type == "function" && t.Name != "" {
+			p.tools = append(p.tools, toolDef{name: t.Name, schema: t.Parameters})
+		}
 	}
 	var text string
 	if json.Unmarshal(req.Input, &text) == nil {
@@ -69,8 +67,7 @@ func (r responsesWire) parse(_ *Server, body []byte, h http.Header) (*parsed, *a
 	if err := json.Unmarshal(req.Input, &req.items); err != nil {
 		return nil, openAIErr(http.StatusBadRequest, "Invalid type for 'input': expected one of a string or array of input items.", "input", "invalid_type")
 	}
-	rd := &responsesItems{p: p, deferred: deferredTools,
-		calls: map[string]bool{}, outputs: map[string]bool{}, searchCalls: map[string]bool{}, searchOutputs: map[string]bool{}}
+	rd := &responsesItems{p: p, calls: map[string]bool{}, outputs: map[string]bool{}}
 	for i, it := range req.items {
 		if e := rd.item(i, it); e != nil {
 			return nil, e
@@ -82,35 +79,13 @@ func (r responsesWire) parse(_ *Server, body []byte, h http.Header) (*parsed, *a
 	return p, nil
 }
 
-// readResponsesTools records the request's tools and its tool_search tool,
-// and returns the deferred functions by name.
-func readResponsesTools(p *parsed, req *responsesRequest) (map[string]bool, *apiError) {
-	deferredTools := map[string]bool{}
-	for i, t := range req.Tools {
-		switch {
-		case t.Type == "function" && t.Name != "":
-			p.tools = append(p.tools, toolDef{name: t.Name, schema: t.Parameters, deferred: t.DeferLoading})
-			if t.DeferLoading {
-				deferredTools[t.Name] = true
-			}
-		case t.Type == "tool_search":
-			if t.Execution != "client" {
-				return nil, openAIErr(http.StatusBadRequest, "Unsupported tool_search execution: this fake serves \"client\" only.", fmt.Sprintf("tools[%d].execution", i), "")
-			}
-			p.searchName, p.nativeSearch = "tool_search", true
-		}
-	}
-	return deferredTools, nil
-}
-
 // responsesItems reads the input items of a Responses request into events,
 // and pairs each call with its output.
 type responsesItems struct {
-	p        *parsed
-	deferred map[string]bool
-	// calls, outputs, searchCalls and searchOutputs hold the call_ids seen.
-	calls, outputs, searchCalls, searchOutputs map[string]bool
-	seenOther                                  bool
+	p *parsed
+	// calls and outputs hold the call_ids seen.
+	calls, outputs map[string]bool
+	seenOther      bool
 }
 
 // itemKind returns an item's type, "message" for an item with a role and no
@@ -139,10 +114,6 @@ func (r *responsesItems) item(i int, it map[string]any) *apiError {
 		case "user":
 			r.p.events = append(r.p.events, event{text: responsesText(it["content"])})
 		}
-	case "tool_search_call":
-		e = r.searchCall(i, it)
-	case "tool_search_output":
-		e = r.searchOutput(i, it)
 	case "function_call":
 		id, _ := it["call_id"].(string)
 		r.calls[id] = true
@@ -151,43 +122,6 @@ func (r *responsesItems) item(i int, it map[string]any) *apiError {
 	}
 	r.seenOther = true
 	return e
-}
-
-// searchCall reads the tool_search_call item i.
-func (r *responsesItems) searchCall(i int, it map[string]any) *apiError {
-	id, _ := it["call_id"].(string)
-	if !r.p.nativeSearch {
-		return openAIErr(http.StatusBadRequest, "Item of type 'tool_search_call' was provided but no 'tool_search' tool is available.", "input", "")
-	}
-	if it["execution"] != "client" {
-		return openAIErr(http.StatusBadRequest, "Invalid value: 'tool_search_call' needs execution \"client\".", fmt.Sprintf("input[%d].execution", i), "")
-	}
-	if _, ok := it["arguments"].(map[string]any); !ok {
-		return openAIErr(http.StatusBadRequest, "Invalid type for 'tool_search_call.arguments': expected an object.", fmt.Sprintf("input[%d].arguments", i), "invalid_type")
-	}
-	r.searchCalls[id] = true
-	return nil
-}
-
-// searchOutput reads the tool_search_output item i, and loads the functions
-// it names.
-func (r *responsesItems) searchOutput(i int, it map[string]any) *apiError {
-	id, _ := it["call_id"].(string)
-	if !r.searchCalls[id] {
-		return openAIErr(http.StatusBadRequest, "No tool search call found for tool search output with call_id "+id+".", "input", "")
-	}
-	r.searchOutputs[id] = true
-	loaded, _ := it["tools"].([]any)
-	for _, l := range loaded {
-		tool, _ := l.(map[string]any)
-		name, _ := tool["name"].(string)
-		if tool["type"] != "function" || !r.deferred[name] {
-			return openAIErr(http.StatusBadRequest, fmt.Sprintf("Tool '%s' in the tool search output is not a function declared with defer_loading in 'tools'.", name), fmt.Sprintf("input[%d].tools", i), "")
-		}
-		r.p.loaded[name] = true
-	}
-	r.p.events = append(r.p.events, event{toolResult: true, search: true})
-	return nil
 }
 
 // callOutput reads a function_call_output item.
@@ -202,16 +136,11 @@ func (r *responsesItems) callOutput(it map[string]any) *apiError {
 	return nil
 }
 
-// unanswered refuses a function call or a tool search call with no output.
+// unanswered refuses a function call with no output.
 func (r *responsesItems) unanswered() *apiError {
 	for id := range r.calls {
 		if !r.outputs[id] {
 			return openAIErr(http.StatusBadRequest, "No tool output found for function call "+id+".", "input", "")
-		}
-	}
-	for id := range r.searchCalls {
-		if !r.searchOutputs[id] {
-			return openAIErr(http.StatusBadRequest, "No tool search output found for tool search call "+id+".", "input", "")
 		}
 	}
 	return nil

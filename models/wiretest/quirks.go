@@ -13,7 +13,7 @@ var directive = regexp.MustCompile(`\[quirk:([A-Za-z0-9-]*)(?:=([^\]]*))?\]`)
 
 var knownQuirks = map[string]bool{
 	"overflow": true, "overflow-midstream": true, "cut-after-text": true, "cut-in-args": true,
-	"cached": true, "reasoning": true, "delay": true, "load": true,
+	"cached": true, "reasoning": true, "delay": true,
 }
 
 // quirks are the quirks of one request.

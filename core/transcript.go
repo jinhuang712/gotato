@@ -21,9 +21,6 @@ func (c Capabilities) check() error {
 	if c.Events == nil {
 		missing = append(missing, "Events")
 	}
-	if c.Loaded == nil {
-		missing = append(missing, "Loaded")
-	}
 	if len(missing) == 0 {
 		return nil
 	}

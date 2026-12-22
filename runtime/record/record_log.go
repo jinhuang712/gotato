@@ -33,7 +33,6 @@ func (s *Record) startLog() {
 		Messages:    tail,
 		Metadata:    maps.Clone(s.metadata),
 		Compactions: slices.Clone(s.compactions),
-		LoadedTools: slices.Clone(s.loaded),
 		Segments:    slices.Clone(s.used),
 		Tail:        tailPositions(tail, s.positions),
 		Runs:        s.baseRuns + len(s.runs),
@@ -218,14 +217,14 @@ func (s *Record) foldCheckpoint(event core.Event) bool {
 		if e.ForkedFrom != nil {
 			s.parentID, s.parentSeq = string(e.ForkedFrom.SessionID), e.ForkedFrom.Number
 		}
-		s.restore(checkpointState{messages: e.Messages, metadata: e.Metadata, compactions: e.Compactions, loaded: e.LoadedTools, segments: e.Segments, tail: e.Tail})
+		s.restore(checkpointState{messages: e.Messages, metadata: e.Metadata, compactions: e.Compactions, segments: e.Segments, tail: e.Tail})
 		s.restoreTotals(e.Runs, e.Usage, e.LastRunEnd)
 	case core.CompactionEnded:
 		if s.id == "" {
 			// A load that starts at this Checkpoint has not read session_created.
 			s.id = string(e.SessionID)
 		}
-		s.restore(checkpointState{messages: e.Messages, metadata: e.Metadata, compactions: e.History, loaded: e.LoadedTools, segments: e.Segments, tail: e.Tail})
+		s.restore(checkpointState{messages: e.Messages, metadata: e.Metadata, compactions: e.History, segments: e.Segments, tail: e.Tail})
 		s.restoreTotals(e.Runs, e.Usage, e.LastRunEnd)
 		s.notices = slices.Clone(e.Notices)
 		s.running = e.Running
@@ -284,10 +283,6 @@ func (s *Record) foldRun(event core.Event) bool {
 			s.started = map[startedCall]bool{}
 		}
 		s.started[startedCall{msgIdx: s.lastToolIdx, call: e.CallID}] = true
-	case core.ToolLoaded:
-		s.load(e.ToolID)
-	case core.ToolUnloaded:
-		s.unload(e.ToolID)
 	case core.RunStarted:
 		s.runs = append(s.runs, runStarted(e))
 		s.running = e.RunID
@@ -324,7 +319,6 @@ type checkpointState struct {
 	messages    []models.Message
 	metadata    map[string]string
 	compactions []core.Compaction
-	loaded      []string
 	segments    []int
 	tail        []core.MessagePosition
 }
@@ -338,7 +332,6 @@ func (s *Record) restore(state checkpointState) {
 		s.metadata = map[string]string{}
 	}
 	s.compactions = state.compactions
-	s.loaded = slices.Clone(state.loaded)
 	s.startContext(state.segments, state.tail)
 	s.started = nil
 	s.lastToolIdx = lastToolCallIndex(s.messages)

@@ -11,16 +11,16 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/internal/testkit"
 
 	"github.com/jinhuang712/gotato/runtime/profile"
 )
 
-// The tool_search task (GOALS.md O3 and O2 on a Session whose Tools load
-// and unload): the Agent offers one base Tool and three ToolSets, a dozen
-// catalog Tools in all. The Model finds them with search_tools.
+// The tool_search task (GOALS.md O3 and O2 on a Session with Tools its
+// requests do not declare): the Agent offers one base Tool and three ToolSets,
+// a dozen catalog Tools in all. The Model finds them with pick and runs them
+// with call.
 const (
 	// ToolSearchName is the task's name in reports.
 	ToolSearchName = "tool_search"
@@ -33,7 +33,7 @@ const (
 
 // toolSearchInstruction is the instruction of the tool_search task.
 const toolSearchInstruction = "You answer questions about orders, shipping and stock. Use orders.lookup to find an order's status. " +
-	"Other tools are in the catalog of search_tools: load the ones you need, then call them. Answer in one short sentence."
+	"Other tools are behind pick and call: find the ones you need with pick, then run them with call. Answer in one short sentence."
 
 // toolSearchTool is one catalog Tool of the task: its local ID, its
 // description, its Effect and the string arguments it reads.
@@ -148,13 +148,13 @@ func ToolSearchToolSets() []profile.ToolSet {
 	}
 }
 
-// How the Model reaches a Tool it does not see yet.
+// How the Model reaches a Tool.
 const (
-	reachBase     = "base"     // visible always
-	reachName     = "name"     // search_tools by name
-	reachQuery    = "query"    // search_tools by a query
-	reachExpand   = "expand"   // list the folded ToolSet, then load by name
-	reachCareless = "careless" // call it unloaded, read "loaded now", call again
+	reachBase   = "base"   // in the request's Tool list
+	reachName   = "name"   // pick its name, then call
+	reachQuery  = "query"  // pick a query, then call
+	reachGroup  = "group"  // pick the folded ToolSet's name, pick its name, then call
+	reachDirect = "direct" // call it by its own name, though the request does not declare it
 )
 
 type toolSearchNeed struct {
@@ -189,10 +189,10 @@ var toolSearchPlans = map[string]toolSearchPlan{
 		{tool: "carrier.quote", args: `{"city":"Lyon","kg":"1"}`, reach: reachQuery, query: "shipping parcel"},
 	}},
 	toolSearchPrompts[2]: {keyword: "12", needs: []toolSearchNeed{
-		{tool: "warehouse.stock", args: `{"sku":"TEA-1"}`, reach: reachExpand},
+		{tool: "warehouse.stock", args: `{"sku":"TEA-1"}`, reach: reachGroup},
 	}},
 	toolSearchPrompts[3]: {keyword: "H-8-TEA-1-2", needs: []toolSearchNeed{
-		{tool: "warehouse.reserve", args: `{"order":"8","sku":"TEA-1","units":"2"}`, reach: reachCareless},
+		{tool: "warehouse.reserve", args: `{"order":"8","sku":"TEA-1","units":"2"}`, reach: reachDirect},
 	}},
 	toolSearchPrompts[4]: {keyword: "ADDR-8-73", needs: []toolSearchNeed{
 		{tool: "shop.address", args: `{"order":"8","address":"5 Rue Lenoir"}`, reach: reachName},
@@ -204,11 +204,12 @@ var toolSearchPlans = map[string]toolSearchPlan{
 }
 
 // ToolSearchTask is the tool_search task: seven prompts on one Session, in
-// which the Model loads Tools by name, by a query, and by listing a folded
-// ToolSet, calls a Tool it did not load and calls it again once it is loaded,
-// and uses a Tool it loaded in an earlier Run. A Session that compacts between
-// two Runs unloads some of them, and the Model loads them again when it needs
-// them: it reads from the request which Tools it has.
+// which the Model finds Tools by name, by a query, and by the name of a folded
+// ToolSet, runs them with call, calls a Tool the request does not declare by
+// its own name, and uses a definition it read in an earlier Run. A Session
+// that compacts between two Runs closes some of those definitions, and the
+// Model picks them again when it needs them: it reads from the request which
+// Tools and definitions it has.
 func ToolSearchTask() Task {
 	return Task{
 		Name:        ToolSearchName,
@@ -237,8 +238,8 @@ func ToolSearchTask() Task {
 	}
 }
 
-// toolSearchModel plays the task from the request alone: the Tools it sees
-// say what is loaded, the Messages of the Run say what it has done.
+// toolSearchModel plays the task from the request alone: the Tools and the
+// Messages say what it knows, the Messages of the Run say what it has done.
 type toolSearchModel struct{}
 
 // Stream implements models.Model.
@@ -263,6 +264,7 @@ func playToolSearch(request models.ModelRequest) testkit.Script {
 		results: map[models.ToolCallID]models.ToolResult{},
 		visible: map[string]bool{},
 		n:       len(request.Messages) + 1,
+		history: request.Messages,
 	}
 	run.read(results, request.Tools)
 	var facts []string
@@ -280,12 +282,14 @@ func playToolSearch(request models.ModelRequest) testkit.Script {
 }
 
 // toolSearchRun is what the Model reads from one request: the Run's calls
-// and their results, the Tools it sees, and the number of its next call.
+// and their results, the Tools it sees, the number of its next call and all the
+// Messages.
 type toolSearchRun struct {
 	calls   map[models.ToolCallID]models.ToolCall
 	results map[models.ToolCallID]models.ToolResult
 	visible map[string]bool
 	n       int
+	history []models.Message
 }
 
 // sinceLastPrompt returns what the Run has done so far: the calls after the
@@ -310,21 +314,32 @@ func (r toolSearchRun) read(results []models.ToolResult, tools []models.ToolSpec
 }
 
 // reach returns the next step toward a need the Run has not met: call the
-// Tool when it is visible, or search for it the way the need says.
+// Tool by its name when the request declares it, run it with call when the
+// Model has its definition, or pick it the way the need says.
 func (r toolSearchRun) reach(need toolSearchNeed) testkit.Script {
-	if r.visible[need.tool] {
+	if r.visible[need.tool] || need.reach == reachDirect {
 		return r.call(need.tool, need.args)
+	}
+	if r.defined(need.tool) {
+		return r.call(models.CallToolName, `{"tool":"`+need.tool+`","arguments":`+need.args+`}`)
 	}
 	set, _, _ := strings.Cut(need.tool, ".")
 	switch {
-	case need.reach == reachCareless && !r.tried(need.tool):
-		return r.call(need.tool, need.args)
-	case need.reach == reachQuery && !r.searched("queries", need.query):
-		return r.search("queries", []string{need.query})
-	case need.reach == reachExpand && !r.searched("toolset", set):
-		return r.search("toolset", set)
+	case need.reach == reachQuery && !r.picked(need.query):
+		return r.pick(need.query)
+	case need.reach == reachGroup && !r.picked(set):
+		return r.pick(set)
 	}
-	return r.search("names", []string{need.tool})
+	return r.pick(need.tool)
+}
+
+// defined reports whether a Message of the request holds the definition of
+// tool, as pick returns it.
+func (r toolSearchRun) defined(tool string) bool {
+	start := `{"name":"` + tool + `",`
+	return slices.ContainsFunc(r.history, func(m models.Message) bool {
+		return m.ToolResult != nil && strings.Contains(resultText(*m.ToolResult)+models.TextOf(m), start)
+	})
 }
 
 // succeeded returns the text of a call of tool that succeeded in the Run.
@@ -337,24 +352,10 @@ func (r toolSearchRun) succeeded(tool string) (string, bool) {
 	return "", false
 }
 
-// searched reports whether the Run called search_tools with value in key.
-func (r toolSearchRun) searched(key, value string) bool {
+// picked reports whether the Run picked query.
+func (r toolSearchRun) picked(query string) bool {
 	for _, call := range r.calls {
-		if call.ToolID != models.SearchToolName {
-			continue
-		}
-		var in map[string]json.RawMessage
-		if json.Unmarshal(call.Arguments, &in) == nil && strings.Contains(string(in[key]), value) {
-			return true
-		}
-	}
-	return false
-}
-
-// tried reports whether the Run called tool.
-func (r toolSearchRun) tried(tool string) bool {
-	for _, call := range r.calls {
-		if call.ToolID == tool {
+		if call.ToolID == models.PickToolName && string(call.Arguments) == pickArguments(query) {
 			return true
 		}
 	}
@@ -366,10 +367,15 @@ func (r toolSearchRun) call(tool, arguments string) testkit.Script {
 	return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID("call-" + strconv.Itoa(r.n)), ToolID: tool, Arguments: []byte(arguments)})
 }
 
-// search returns the Script that calls search_tools with key set to value.
-func (r toolSearchRun) search(key string, value any) testkit.Script {
-	encoded, _ := json.Marshal(map[string]any{key: value})
-	return r.call(models.SearchToolName, string(encoded))
+// pick returns the Script that picks query.
+func (r toolSearchRun) pick(query string) testkit.Script {
+	return r.call(models.PickToolName, pickArguments(query))
+}
+
+// pickArguments are the arguments of pick for query.
+func pickArguments(query string) string {
+	encoded, _ := json.Marshal(map[string]string{"query": query})
+	return string(encoded)
 }
 
 // summarize turns a JSON result of string fields into "key=value" pairs in key
@@ -389,24 +395,4 @@ func summarize(text string) string {
 		pairs[i] = key + "=" + fields[key]
 	}
 	return strings.Join(pairs, " ")
-}
-
-// WithLoadedToolsOf is a record.Option for a Record made from messages alone:
-// it sets as loaded the catalog Tools the Tool Results among them list, in
-// order, which is what a Session that played them holds as long as it did not
-// compact. A Record built with record.WithMessages starts with no loaded
-// Tools, so a check that copies a Session's history to a new Record adds this.
-func WithLoadedToolsOf(messages []models.Message) record.Option {
-	var ids []string
-	for _, message := range messages {
-		if message.ToolResult == nil {
-			continue
-		}
-		for _, id := range message.ToolResult.LoadedTools {
-			if !slices.Contains(ids, id) {
-				ids = append(ids, id)
-			}
-		}
-	}
-	return func(r *record.Record) { r.SetLoadedTools(ids) }
 }

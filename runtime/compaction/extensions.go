@@ -43,14 +43,12 @@ type SegmentStore interface {
 	// Position says where and when a Message was committed since the last
 	// Checkpoint; ok is false for one it has no position for.
 	Position(models.MessageID) (core.MessagePosition, bool)
-	// LoadedTools returns the qualified IDs of the Tools the model loaded.
-	LoadedTools() []string
 	// Emit publishes an Event about the Session (compaction_started and the
 	// rest).
 	Emit(core.Event)
 	// CloseSegment closes segment and, in the same batch, writes the
 	// Checkpoint whose Context is every Segment the Context holds, then
-	// segment, then tail. The loaded Tools it keeps are compaction.LoadedTools.
+	// segment, then tail.
 	CloseSegment(why core.CompactionWhy, segment core.Segment, tail []models.Message, compaction *core.Compaction) (core.Segment, error)
 	// MergeSegments closes merged, which stands for the Segments it names in
 	// Merged, and in the same batch writes the Checkpoint whose Context is
@@ -149,7 +147,7 @@ type SegmentInfo struct {
 
 // Builder renders the closed Messages as a Segment: the Messages the Context
 // holds in their place and the line of each tool call. The frame stamps
-// Number, From, To, Source and Merged, the Message IDs and the loaded Tools,
+// Number, From, To, Source and Merged and the Message IDs,
 // appends the Recap, and refuses a Segment that breaks the rules of 034 and
 // 043: a tagged Part whose text holds a tag, a ref (the form of package ref)
 // that names nothing the Segment closes, or a Message that is not a plain user

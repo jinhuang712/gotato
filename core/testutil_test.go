@@ -45,8 +45,8 @@ type journalTranscript struct {
 	hold      chan struct{}
 	holdKinds map[EventKind]bool
 	writing   chan struct{}
-	// durable makes the Transcript declare a durable Journal, with the Events
-	// and Loaded Tools a store has (both empty here).
+	// durable makes the Transcript declare a durable Journal, with the Events a
+	// store has (empty here).
 	durable bool
 }
 
@@ -55,13 +55,10 @@ func (j *journalTranscript) EventsAfter(context.Context, uint64, int) ([]Event, 
 	return nil, nil
 }
 
-// LoadedTools lists no loaded Tool.
-func (j *journalTranscript) LoadedTools() []string { return nil }
-
 // Capabilities declares the Journal: the one that writes, not the embedded one.
 func (j *journalTranscript) Capabilities() Capabilities {
 	if j.durable {
-		return Capabilities{Journal: j, Durable: true, Events: j, Loaded: j}
+		return Capabilities{Journal: j, Durable: true, Events: j}
 	}
 	return Capabilities{Journal: j}
 }
@@ -459,7 +456,7 @@ func ordersSet() (*describedSet, map[string]*docTool) {
 func searchCall(id string, arguments map[string]any) []models.ModelEvent {
 	encoded, _ := json.Marshal(arguments)
 	return []models.ModelEvent{
-		{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: models.ToolCallID(id), ToolID: models.SearchToolName, Arguments: encoded}},
+		{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: models.ToolCallID(id), ToolID: models.PickToolName, Arguments: encoded}},
 		{Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls},
 	}
 }

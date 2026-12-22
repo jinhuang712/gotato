@@ -12,7 +12,7 @@ import (
 )
 
 // planRequest is a request that would carry every field a ChatGPT plan
-// refuses: tools, deferred tools, an output cap, a temperature and a cache
+// refuses: tools, an output cap, a temperature and a cache
 // retention, with instructions and a notice.
 func planRequest() models.ModelRequest {
 	temperature := 0.5
@@ -20,7 +20,6 @@ func planRequest() models.ModelRequest {
 		SystemInstructions: "be brief",
 		Messages:           []models.Message{models.UserMessage("hi"), {Role: models.RoleNotice, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "a notice"}}}},
 		Tools:              []models.ToolSpec{{ID: "demo.echo", InputSchema: []byte(`{"type":"object"}`)}},
-		UnloadedTools:      []models.ToolSpec{{ID: "demo.later", InputSchema: []byte(`{"type":"object"}`)}},
 		Sampling:           models.Sampling{MaxTokens: 1000, Temperature: &temperature},
 	}
 }
@@ -68,11 +67,11 @@ func TestAChatGPTPlanRequestCarriesOnlyWhatThePlanTakes(t *testing.T) {
 	head, _ := input[0].(map[string]any)
 	tools, _ := head["tools"].([]any)
 	if head["type"] != "additional_tools" || len(tools) != 1 {
-		t.Fatalf("the first input item = %v, want additional_tools with the tool of Tools alone (the list form)", head)
+		t.Fatalf("the first input item = %v, want additional_tools with the one tool", head)
 	}
 	for _, tool := range tools {
 		if tool.(map[string]any)["type"] != "function" {
-			t.Errorf("a tool = %v, want a function (the plan takes no tool_search)", tool)
+			t.Errorf("a tool = %v, want a function", tool)
 		}
 	}
 	for _, item := range input {
@@ -85,7 +84,7 @@ func TestAChatGPTPlanRequestCarriesOnlyWhatThePlanTakes(t *testing.T) {
 // Without ChatGPTPlan the same request keeps its top-level tools and its
 // sampling fields.
 func TestAResponsesRequestWithoutThePlanIsUnchanged(t *testing.T) {
-	body, _, err := encodeResponsesRequest(modelOf(models.ModelFacts{}), planRequest(), true)
+	body, _, err := encodeResponsesRequest(modelOf(models.ModelFacts{}), planRequest())
 	if err != nil {
 		t.Fatal(err)
 	}

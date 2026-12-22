@@ -199,7 +199,7 @@ func (panicStopper) Stop(context.Context, core.TurnSnapshot) (core.StopDecision,
 	panic(privateText)
 }
 
-// searchResultText runs a Session whose Model calls the search Tool and
+// searchResultText runs a Session whose Model calls pick and
 // returns the text of the failed Tool Result the Model reads.
 func searchResultText(t *testing.T, searcher core.ToolSearcher) string {
 	t.Helper()
@@ -208,7 +208,7 @@ func searchResultText(t *testing.T, searcher core.ToolSearcher) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model := testkit.NewFakeModel(testkit.ToolCalls(models.ToolCall{ID: "search-call", ToolID: models.SearchToolName, Arguments: []byte(`{"queries":["lookup"]}`)}), testkit.Text("done"))
+	model := testkit.NewFakeModel(testkit.ToolCalls(models.ToolCall{ID: "search-call", ToolID: models.PickToolName, Arguments: []byte(`{"query":"lookup"}`)}), testkit.Text("done"))
 	s, err := core.NewSession(ctx, core.WithModel(model), core.WithToolSet(fixedSet{tool}), core.WithToolSearcher(searcher))
 	if err != nil {
 		t.Fatal(err)
@@ -326,19 +326,12 @@ func (t *hostileTranscript) Capabilities() core.Capabilities {
 	if t.panics == "Capabilities" && t.calls > 1 {
 		panic("boom-durable")
 	}
-	return core.Capabilities{Journal: t, Durable: true, Events: t, Loaded: t}
+	return core.Capabilities{Journal: t, Durable: true, Events: t}
 }
 
 // EventsAfter has nothing to read: the Session's Subscription does not need it here.
 func (t *hostileTranscript) EventsAfter(context.Context, uint64, int) ([]core.Event, error) {
 	return nil, nil
-}
-
-func (t *hostileTranscript) LoadedTools() []string {
-	if t.panics == "LoadedTools" {
-		panic("boom-loaded")
-	}
-	return nil
 }
 
 // A panic in the Transcript's Len, Messages or Durable, or in a host's
@@ -380,16 +373,6 @@ func TestPanicInAHostReadFailsTheRun(t *testing.T) {
 				t.Fatalf("status = %s", result.Status)
 			}
 		})
-	}
-}
-
-// A panic in LoadedTools fails the Session's construction, with a code.
-func TestPanicInLoadedToolsFailsNewSession(t *testing.T) {
-	t.Parallel()
-	_, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}),
-		core.WithTranscript(&hostileTranscript{holdJournal: newHoldJournal(nil), panics: "LoadedTools"}))
-	if !models.IsCode(err, models.CodeInternalInvariant) {
-		t.Fatalf("err = %v", err)
 	}
 }
 

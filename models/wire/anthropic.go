@@ -35,16 +35,6 @@ type AnthropicMessages struct {
 	// Version is the anthropic-version header. Empty is 2023-06-01. A version
 	// a Connection's Headers already name is kept when Version is empty.
 	Version string
-	// Deferred is how the tools a Session loads one by one from its catalog
-	// are shown: DeferredFormNative (the default) or DeferredFormList.
-	Deferred DeferredForm
-}
-
-// Validate refuses a Deferred form that is neither native nor list. New calls
-// it.
-func (w AnthropicMessages) Validate() error {
-	_, err := w.Deferred.native()
-	return err
 }
 
 // Encode implements API. The model's facts steer four things: with
@@ -62,11 +52,7 @@ func (w AnthropicMessages) Validate() error {
 // request that sets a reasoning summary. The CacheKey goes in the Connection's
 // CacheKeyHeader only.
 func (w AnthropicMessages) Encode(call Call) (*Request, error) {
-	native, err := w.Deferred.native()
-	if err != nil {
-		return nil, err
-	}
-	body, names, err := encodeAnthropicRequest(call.Model, call.Request, native)
+	body, names, err := encodeAnthropicRequest(call.Model, call.Request)
 	if err != nil {
 		return nil, err
 	}
@@ -158,15 +144,12 @@ type anthropicTool struct {
 	Description  string          `json:"description,omitempty"`
 	InputSchema  json.RawMessage `json:"input_schema"`
 	CacheControl anthropicBlock  `json:"cache_control,omitempty"`
-	// DeferLoading keeps the tool out of the Model's context until a
-	// tool_reference block names it (the native form of deferred tools).
-	DeferLoading bool `json:"defer_loading,omitempty"`
 }
 
 // blockRef locates the last content block a models Message produced.
 type blockRef struct{ message, block int }
 
-func encodeAnthropicRequest(model models.ModelConfig, request models.ModelRequest, native bool) ([]byte, map[string]string, error) {
+func encodeAnthropicRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, map[string]string, error) {
 	if err := refuseReasoningSummary("Anthropic Messages", request.Sampling); err != nil {
 		return nil, nil, err
 	}
@@ -175,20 +158,11 @@ func encodeAnthropicRequest(model models.ModelConfig, request models.ModelReques
 		return nil, nil, err
 	}
 	payload := newAnthropicPayload(model, request)
-	// Deferred tools, per
-	// https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool :
-	// every tool goes in the tools array on every request, and the ones with
-	// defer_loading true reach the Model's context only when a tool_reference
-	// block names them. Search is our own client-side tool, which answers with
-	// tool_reference blocks ("Custom tool search implementation"). The deferred
-	// tools come last, so the cache_control marker sits on a tool that is not
-	// deferred, as the API requires.
-	layout := newDeferredLayout(request, deferredMode(native))
-	if payload.Tools, err = anthropicTools(orderedTools(layout, request), names); err != nil {
+	if payload.Tools, err = anthropicTools(request.Tools, names); err != nil {
 		return nil, nil, err
 	}
 	ends := make([]blockRef, len(request.Messages))
-	if err := payload.encodeMessages(ends, request.Messages, names, layout, model.Facts); err != nil {
+	if err := payload.encodeMessages(ends, request.Messages, names, model.Facts); err != nil {
 		return nil, nil, err
 	}
 	breakpoints := request.CacheBreakpoints
@@ -247,11 +221,10 @@ func anthropicThinkingOf(facts models.ModelFacts) *anthropicThinking {
 	return thinking
 }
 
-// anthropicTools encodes the tools in the order they are sent.
-func anthropicTools(ordered []layoutTool, names map[string]string) ([]anthropicTool, error) {
+// anthropicTools encodes the tools in the order given.
+func anthropicTools(specs []models.ToolSpec, names map[string]string) ([]anthropicTool, error) {
 	var tools []anthropicTool
-	for _, entry := range ordered {
-		spec := entry.spec
+	for _, spec := range specs {
 		name, err := assignFunctionName(names, spec.ID)
 		if err != nil {
 			return nil, err
@@ -260,7 +233,7 @@ func anthropicTools(ordered []layoutTool, names map[string]string) ([]anthropicT
 		if err != nil {
 			return nil, err
 		}
-		tools = append(tools, anthropicTool{Name: name, Description: spec.Description, InputSchema: schema, DeferLoading: entry.deferred})
+		tools = append(tools, anthropicTool{Name: name, Description: spec.Description, InputSchema: schema})
 	}
 	return tools, nil
 }
@@ -405,11 +378,7 @@ func placeAnthropicCacheMarker(payload *anthropicRequest, t anthropicCacheTarget
 	case models.CacheAnchorAfterSystem:
 		payload.System[len(payload.System)-1]["cache_control"] = marker
 	case models.CacheAnchorAfterTools:
-		end := len(payload.Tools) - 1
-		for end > 0 && payload.Tools[end].DeferLoading {
-			end--
-		}
-		payload.Tools[end].CacheControl = marker
+		payload.Tools[len(payload.Tools)-1].CacheControl = marker
 	case models.CacheAnchorAfterMessage:
 		payload.Messages[t.ref.message].Content[t.ref.block]["cache_control"] = marker
 	}

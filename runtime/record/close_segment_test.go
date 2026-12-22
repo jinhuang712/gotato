@@ -95,51 +95,24 @@ func TestCloseSegmentListsTheContextsSegmentsItself(t *testing.T) {
 	}
 }
 
-// The loaded Tools a compaction keeps are set by the same step that writes the
-// Checkpoint, so the Checkpoint holds them; a compaction with none recorded
-// leaves them as they are, and a refused call changes nothing.
-func TestCloseSegmentSetsTheLoadedToolsFromTheCompaction(t *testing.T) {
+// A refused CloseSegment changes nothing: a Segment number already closed and a
+// merged Segment are not closed, and no Compaction is recorded for them.
+func TestARefusedCloseSegmentChangesNothing(t *testing.T) {
 	t.Parallel()
-	rec := record.New(record.WithID("loaded"))
+	rec := record.New(record.WithID("refused"))
 	record.StartLog(rec)
-	rec.SetLoadedTools([]string{"files.read", "files.write", "crm.find"})
-
-	if _, err := rec.CloseSegment(core.CompactionWhyOnDemand, rendered(0, "one", "r1"), nil, nil); err != nil {
+	if _, err := rec.CloseSegment(core.CompactionWhyOnDemand, rendered(0, "one", "r1"), nil, &core.Compaction{Segment: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if got := rec.LoadedTools(); !reflect.DeepEqual(got, []string{"files.read", "files.write", "crm.find"}) {
-		t.Fatalf("a close with no compaction changed the loaded Tools: %v", got)
-	}
+	segments, compactions := rec.Segments(), rec.Compactions()
 
-	kept := []string{"crm.find"}
-	if _, err := rec.CloseSegment(core.CompactionWhyOnDemand, rendered(0, "two", "r2"), nil, &core.Compaction{LoadedTools: kept}); err != nil {
-		t.Fatal(err)
-	}
-	if got := rec.LoadedTools(); !reflect.DeepEqual(got, kept) {
-		t.Fatalf("loaded Tools = %v, want %v", got, kept)
-	}
-	if got := checkpointOf(t, rec).LoadedTools; !reflect.DeepEqual(got, kept) {
-		t.Fatalf("the Checkpoint holds %v, want %v", got, kept)
-	}
-
-	// A refused call leaves the loaded Tools alone.
-	rec.SetLoadedTools([]string{"a", "b"})
-	taken := rendered(1, "again", "r")
-	if _, err := rec.CloseSegment(core.CompactionWhyOnDemand, taken, nil, &core.Compaction{LoadedTools: nil}); err == nil {
+	if _, err := rec.CloseSegment(core.CompactionWhyOnDemand, rendered(1, "again", "r"), nil, &core.Compaction{Segment: 1}); err == nil {
 		t.Fatal("a Segment number already closed was accepted")
 	}
-	if _, err := rec.CloseSegment(core.CompactionWhyOnDemand, mergedOf(1, 2), nil, &core.Compaction{LoadedTools: nil}); err == nil {
+	if _, err := rec.CloseSegment(core.CompactionWhyOnDemand, mergedOf(1, 2), nil, &core.Compaction{Segment: 2}); err == nil {
 		t.Fatal("a merged Segment was accepted")
 	}
-	if got := rec.LoadedTools(); !reflect.DeepEqual(got, []string{"a", "b"}) {
-		t.Fatalf("a refused close changed the loaded Tools: %v", got)
-	}
-
-	// A compaction that keeps none unloads them all.
-	if _, err := rec.CloseSegment(core.CompactionWhyOnDemand, rendered(0, "three", "r3"), nil, &core.Compaction{}); err != nil {
-		t.Fatal(err)
-	}
-	if got := rec.LoadedTools(); len(got) != 0 {
-		t.Fatalf("loaded Tools = %v, want none", got)
+	if !reflect.DeepEqual(rec.Segments(), segments) || !reflect.DeepEqual(rec.Compactions(), compactions) {
+		t.Fatalf("a refused close changed the Record: %+v, %+v", rec.Segments(), rec.Compactions())
 	}
 }

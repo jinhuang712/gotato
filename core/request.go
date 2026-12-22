@@ -28,13 +28,6 @@ import (
 //   - PrefixHash covers system + tools + every Message but the last: two
 //     consecutive Turns with the same PrefixHash present an identical cacheable
 //     prefix to the provider.
-//
-// The hash covers what the arguments hold. A Session whose Tools include a
-// catalog adds the lists of loaded and unloaded Tools to the request after
-// this call (ModelRequest.LoadedTools, UnloadedTools), and its PrefixHash,
-// the one in ContextBuilt and in ContextInspection, covers them too, so it
-// differs from this one for such a Session. Without a catalog the two are the
-// same. To compare with a Session, use its own inspection (Session.InspectContext).
 func assembleRequest(built ModelContext, tools []models.ToolSpec) (models.ModelRequest, string) {
 	sorted := cloneToolSpecs(tools)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].ID < sorted[j].ID })
@@ -42,9 +35,8 @@ func assembleRequest(built ModelContext, tools []models.ToolSpec) (models.ModelR
 }
 
 // assembleRequestOrdered lays out one ModelRequest keeping tools in the exact
-// order given (base tools sorted by ID, then dynamic ToolSource tools, then
-// loaded catalog tools in load order) so loading a tool never shifts the
-// prefix of earlier tool definitions.
+// order given (base tools sorted by ID, then dynamic ToolSource tools) so a
+// Tool of a ToolSource never shifts the definitions of the base tools.
 func assembleRequestOrdered(built ModelContext, tools []models.ToolSpec) (models.ModelRequest, string) {
 	messages := ForModel(built.Messages)
 	system := built.renderSystem()
@@ -130,10 +122,9 @@ func messageForModel(message models.Message) models.Message {
 // needs, with its text escaped as ForModel says.
 func toolResultForModel(source *models.ToolResult) *models.ToolResult {
 	return &models.ToolResult{
-		CallID:      source.CallID,
-		Status:      source.Status,
-		SafeError:   text.EscapeTags(source.SafeError),
-		LoadedTools: slices.Clone(source.LoadedTools),
+		CallID:    source.CallID,
+		Status:    source.Status,
+		SafeError: text.EscapeTags(source.SafeError),
 	}
 }
 
@@ -159,12 +150,6 @@ func prefixHash(request models.ModelRequest) string {
 		h.Write(encoded)
 	}
 	h.Write([]byte{0})
-	if len(request.LoadedTools) > 0 || len(request.UnloadedTools) > 0 {
-		if encoded, err := json.Marshal([]any{request.LoadedTools, request.UnloadedTools}); err == nil {
-			h.Write(encoded)
-		}
-		h.Write([]byte{0})
-	}
 	if len(request.Messages) > 1 {
 		if encoded, err := json.Marshal(request.Messages[:len(request.Messages)-1]); err == nil {
 			h.Write(encoded)
@@ -217,7 +202,6 @@ func (a *Session) assembleTurn(ctx context.Context, snapshot ContextSnapshot) (M
 		built.Messages = transformed
 	}
 	request, _ := assembleRequestOrdered(built, a.tools.registry.visibleSpecs())
-	request.LoadedTools, request.UnloadedTools = a.tools.registry.catalogView()
 	prefix := prefixHash(request)
 	request.Sampling = a.def.sampling
 	request.CacheKey = a.def.cacheKey

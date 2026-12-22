@@ -361,9 +361,8 @@ func TestAForkAtUnansweredToolCallsRepairsOnLoad(t *testing.T) {
 	}
 }
 
-// Cutting at ToolResultCommitted keeps companion ToolLoaded entries, cutting at
-// ReplyCutOff keeps its reply_cut_off notice, and cutting at Entry 1 of a
-// compacted by-reference fork keeps its inherited SegmentClosed entries.
+// Cutting at ReplyCutOff keeps its reply_cut_off notice, and cutting at Entry 1
+// of a compacted by-reference fork keeps its inherited SegmentClosed entries.
 func TestAForkAtKeepsAtomicCompanionEntries(t *testing.T) {
 	t.Parallel()
 	rig := newRewindRig(t, noWarm)
@@ -379,13 +378,12 @@ func TestAForkAtKeepsAtomicCompanionEntries(t *testing.T) {
 	h := core.NewHeader(models.SessionID(created.ID), "run-c", 1)
 	cutMsg := models.Message{ID: "a-cut", RunID: "run-c", Role: models.RoleAssistant, StopReason: models.StopReasonCutOff, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "half"}}}
 	cutNotice := models.Message{ID: "n-cut", RunID: "run-c", Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: core.NoticeReplyCutOff, Source: models.NoticeSourceGotato}, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "The reply above was cut off here."}}}
-	resMsg := models.Message{ID: "tr1", RunID: "run-c", Role: models.RoleToolResult, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "Loaded files.read"}}, ToolResult: &models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK}}
+	resMsg := models.Message{ID: "tr1", RunID: "run-c", Role: models.RoleToolResult, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "files.read"}}, ToolResult: &models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK}}
 	written, err := writer.Write(ctx, []core.Event{
 		core.RunStarted{Header: h},
 		core.MessageCommitted{Header: h, Message: models.Message{ID: "u1", RunID: "run-c", Role: models.RoleUser, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "find"}}}, Source: core.MessageSourcePrompt},
-		core.ReplyEnded{Header: h, Message: models.Message{ID: "a1", RunID: "run-c", Role: models.RoleAssistant, ToolCalls: []models.ToolCall{{ID: "c1", ToolID: "search_tools"}}}},
+		core.ReplyEnded{Header: h, Message: models.Message{ID: "a1", RunID: "run-c", Role: models.RoleAssistant, ToolCalls: []models.ToolCall{{ID: "c1", ToolID: models.PickToolName}}}},
 		core.ToolResultCommitted{Header: h, Message: resMsg, CallID: "c1", Status: models.ToolResultStatusOK},
-		core.ToolLoaded{Header: h, ToolID: "files.read", Why: core.ToolLoadedWhyNames},
 		core.ReplyCutOff{Header: h, Message: cutMsg, Cause: models.CodeModelFailure},
 	})
 	if err != nil {
@@ -401,15 +399,6 @@ func TestAForkAtKeepsAtomicCompanionEntries(t *testing.T) {
 	}
 	if err := writer.Release(ctx); err != nil {
 		t.Fatal(err)
-	}
-
-	toolResSeq := written[3].Head().Number
-	atTool, err := rig.runner.Fork(ctx, host.ForkRequest{SessionID: created.ID, At: toolResSeq, Clone: true})
-	if err != nil {
-		t.Fatalf("fork at tool result: %v", err)
-	}
-	if loaded := viewOf(t, rig.st, atTool.ID).LoadedTools(); !slices.Equal(loaded, []string{"files.read"}) {
-		t.Fatalf("fork at tool result loaded tools = %v, want [files.read]", loaded)
 	}
 
 	atCut, err := rig.runner.Fork(ctx, host.ForkRequest{SessionID: created.ID, At: cutSeq, Clone: true})

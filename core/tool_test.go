@@ -195,7 +195,10 @@ func TestEffectCapKeepsAToolOfAToolSetOutOfTheIndex(t *testing.T) {
 	push := testkit.NewFakeTool("push", "pushed")
 	set := opsToolSet{tools: []models.Tool{models.ToolWithEffect(lookup, models.ToolEffectRead), models.ToolWithEffect(push, models.ToolEffectWriteExternal)}}
 	model := testkit.NewFakeModel(
-		testkit.ToolCalls(models.ToolCall{ID: "a", ToolID: models.SearchToolName, Arguments: []byte(`{"names":["ops.lookup","ops.push"],"queries":["push"]}`)}),
+		testkit.ToolCalls(
+			models.ToolCall{ID: "name", ToolID: models.PickToolName, Arguments: []byte(`{"query":"ops.lookup"}`)},
+			models.ToolCall{ID: "hidden", ToolID: models.PickToolName, Arguments: []byte(`{"query":"ops.push"}`)},
+			models.ToolCall{ID: "words", ToolID: models.PickToolName, Arguments: []byte(`{"query":"push"}`)}),
 		testkit.ToolCalls(models.ToolCall{ID: "b", ToolID: "ops.lookup", Arguments: []byte(`{}`)},
 			models.ToolCall{ID: "c", ToolID: "ops.push", Arguments: []byte(`{}`)}),
 		testkit.Text("done"),
@@ -212,25 +215,25 @@ func TestEffectCapKeepsAToolOfAToolSetOutOfTheIndex(t *testing.T) {
 	if len(requests) != 3 {
 		t.Fatalf("model calls = %d, want 3", len(requests))
 	}
-	// The search tool declares read, so even the lowest cap keeps it.
-	if got := specIDs(requests[0].Tools); !slices.Equal(got, []string{models.SearchToolName}) {
-		t.Fatalf("first request tools = %v, want only the search tool", got)
+	// pick and call declare read, so even the lowest cap keeps them.
+	want := []string{models.CallToolName, models.PickToolName}
+	if got := specIDs(requests[0].Tools); !slices.Equal(got, want) {
+		t.Fatalf("first request tools = %v, want %v", got, want)
 	}
-	catalog := requests[0].Tools[0].Description
+	catalog := requests[0].Tools[1].Description
 	if !strings.Contains(catalog, "ops.lookup") || strings.Contains(catalog, "ops.push") {
 		t.Fatalf("the catalog = %q, want ops.lookup and not ops.push", catalog)
 	}
-	// The cap comes first: the tool is not found by name or by query, and is not loaded.
+	// The cap comes first: the tool is not found by name or by query.
 	results := testkit.ToolResults(requests[1])
-	if len(results) != 1 {
-		t.Fatalf("search results = %v, want one", results)
+	if len(results) != 3 {
+		t.Fatalf("pick results = %v, want three", results)
 	}
-	text := results[0]
-	if !strings.Contains(text, "Loaded: ops.lookup.") || !strings.Contains(text, "Not found: ops.push.") || !strings.Contains(text, "No tool matches: push") {
-		t.Fatalf("search result = %q", text)
+	if !strings.HasPrefix(results[0], `{"name":"ops.lookup"`) || strings.Contains(results[1], `"name":"ops.push"`) || results[2] != "Nothing matches: push." {
+		t.Fatalf("pick results = %q", results)
 	}
-	if got := specIDs(requests[1].Tools); !slices.Equal(got, []string{models.SearchToolName, "ops.lookup"}) {
-		t.Fatalf("tools after the load = %v, want [search_tools ops.lookup]", got)
+	if got := specIDs(requests[1].Tools); !slices.Equal(got, want) {
+		t.Fatalf("tools after the picks = %v, want %v", got, want)
 	}
 	if lookup.Calls() != 1 || push.Calls() != 0 {
 		t.Fatalf("calls: lookup %d, push %d; want 1, 0", lookup.Calls(), push.Calls())

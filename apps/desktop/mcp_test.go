@@ -11,7 +11,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/jinhuang712/gotato/internal/testkit"
-	"github.com/jinhuang712/gotato/models"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -62,8 +61,7 @@ func TestThePersonTurnsAnMCPServerOnAndTheAgentCallsItsTool(t *testing.T) {
 	url := vaultServer(t)
 	d := newDesk(t)
 	model := testkit.NewFakeModel(
-		testkit.ToolCalls(toolCall(t, "c1", models.SearchToolName, map[string]any{"names": []string{"vault.word"}})),
-		testkit.ToolCalls(toolCall(t, "c2", "vault.word", map[string]any{})),
+		testkit.ToolCalls(toolCall(t, "c1", "vault.word", map[string]any{})),
 		testkit.Text("The vault answered."),
 	)
 	c, stop := startDaemon(t, d, model)

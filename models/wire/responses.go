@@ -30,27 +30,17 @@ type Responses struct {
 	// cache key. Empty is "prompt_cache_key", the API's own; "none" sends no
 	// field. It must not name a field the request already sends.
 	CacheKeyField string
-	// Deferred is how the tools a Session loads one by one from its catalog
-	// are shown: DeferredFormNative (the default) or DeferredFormList. Native
-	// keeps the tool list of the request the same while tools load, so the
-	// prompt cache survives a load.
-	Deferred DeferredForm
 	// ChatGPTPlan shapes each request as ChatGPT plan usage (Sign in with
 	// ChatGPT) takes it: the tools go in an additional_tools input item in
-	// place of the top-level list, deferred tools take the list form (the
-	// plan takes no tool_search), and max_output_tokens, temperature and
+	// place of the top-level list, and max_output_tokens, temperature and
 	// prompt_cache_options are left out. Instructions go in instructions as
 	// always, and store is false and stream true as on every request.
 	ChatGPTPlan bool
 }
 
 // Validate refuses a CacheKeyField that names a field the request already
-// sends, which the cache key would silently replace, and a Deferred form that
-// is neither native nor list. New calls it.
+// sends, which the cache key would silently replace. New calls it.
 func (w Responses) Validate() error {
-	if _, err := w.Deferred.native(); err != nil {
-		return err
-	}
 	return checkCacheKeyField(w.cacheKeyField(), reflect.TypeFor[responsesRequest](), responsesReservedFields)
 }
 
@@ -71,11 +61,7 @@ func (w Responses) cacheKeyField() string {
 // prompt_cache_options. A retention of anything else sends no such field. It sends Sampling's Temperature,
 // MaxTokens, ReasoningEffort and ReasoningSummary.
 func (w Responses) Encode(call Call) (*Request, error) {
-	native, err := w.Deferred.native()
-	if err != nil {
-		return nil, err
-	}
-	payload, names, err := responsesPayload(call.Model, call.Request, native && !w.ChatGPTPlan)
+	payload, names, err := responsesPayload(call.Model, call.Request)
 	if err != nil {
 		return nil, err
 	}
@@ -91,8 +77,8 @@ func (w Responses) Encode(call Call) (*Request, error) {
 
 // encodeResponsesRequest is the JSON body of a call, with the names its
 // functions are sent by.
-func encodeResponsesRequest(model models.ModelConfig, request models.ModelRequest, native bool) ([]byte, map[string]string, error) {
-	payload, names, err := responsesPayload(model, request, native)
+func encodeResponsesRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, map[string]string, error) {
+	payload, names, err := responsesPayload(model, request)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -111,25 +97,17 @@ func marshalResponses(payload *responsesRequest) ([]byte, error) {
 
 // responsesPayload is the request of a call, with the names its functions
 // are sent by.
-func responsesPayload(model models.ModelConfig, request models.ModelRequest, native bool) (*responsesRequest, map[string]string, error) {
+func responsesPayload(model models.ModelConfig, request models.ModelRequest) (*responsesRequest, map[string]string, error) {
 	names, err := functionNames(request)
 	if err != nil {
 		return nil, nil, err
 	}
-	layout := newDeferredLayout(request, deferredMode(native))
-	input, err := responsesInput(model, request.Messages, names, layout)
+	input, err := responsesInput(model, request.Messages, names)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	// Deferred tools, per https://developers.openai.com/api/docs/guides/tools-tool-search
-	// (client-executed tool search): a tool_search entry with execution
-	// "client" stands for our search function, the other tools are functions,
-	// and the catalog's go in with defer_loading true. The Model's search shows
-	// as a tool_search_call item, and our answer as a tool_search_output item
-	// that lists the functions it loads; a loaded function is injected at the
-	// end of the context, so the tool list stays the same.
-	tools, err := responsesTools(orderedTools(layout, request), names, layout)
+	tools, err := responsesTools(request.Tools, names)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -151,11 +129,11 @@ func responsesPayload(model models.ModelConfig, request models.ModelRequest, nat
 }
 
 // responsesInput converts the history into the request's input items.
-func responsesInput(model models.ModelConfig, messages []models.Message, names map[string]string, layout *deferredLayout) ([]any, error) {
+func responsesInput(model models.ModelConfig, messages []models.Message, names map[string]string) ([]any, error) {
 	input := make([]any, 0, len(messages)*responsesItemsPerMessage)
 	start := roundStart(messages)
 	for i, message := range messages {
-		items, err := convertResponsesMessage(message, names, keepsReasoning(model.Facts.RoundReasoning, i, start), layout)
+		items, err := convertResponsesMessage(message, names, keepsReasoning(model.Facts.RoundReasoning, i, start))
 		if err != nil {
 			return nil, err
 		}
@@ -198,36 +176,21 @@ func setOriginalDetail(part any) {
 	}
 }
 
-// responsesTools encodes the tools in the order they are sent, the search
-// tool as a client-executed tool_search when the native form is on.
-func responsesTools(ordered []layoutTool, names map[string]string, layout *deferredLayout) ([]any, error) {
-	tools := make([]any, 0, len(ordered))
-	for _, entry := range ordered {
-		tool, err := responsesFunctionTool(names, entry)
+// responsesTools encodes the tools as functions, in the order given.
+func responsesTools(specs []models.ToolSpec, names map[string]string) ([]any, error) {
+	tools := make([]any, 0, len(specs))
+	for _, spec := range specs {
+		name, err := assignFunctionName(names, spec.ID)
 		if err != nil {
 			return nil, err
 		}
-		if layout != nil && isSearchToolID(entry.spec.ID) {
-			tools = append(tools, responsesToolSearch{Type: "tool_search", Execution: "client", Description: tool.Description, Parameters: tool.Parameters})
-			continue
+		parameters, err := toolSchema(spec, `{"type":"object"}`)
+		if err != nil {
+			return nil, err
 		}
-		tools = append(tools, tool)
+		tools = append(tools, responsesTool{Type: "function", Name: name, Description: spec.Description, Parameters: parameters})
 	}
 	return tools, nil
-}
-
-// responsesFunctionTool encodes one tool as a function, deferred when the
-// layout defers it.
-func responsesFunctionTool(names map[string]string, entry layoutTool) (responsesTool, error) {
-	name, err := assignFunctionName(names, entry.spec.ID)
-	if err != nil {
-		return responsesTool{}, err
-	}
-	parameters, err := toolSchema(entry.spec, `{"type":"object"}`)
-	if err != nil {
-		return responsesTool{}, err
-	}
-	return responsesTool{Type: "function", Name: name, Description: entry.spec.Description, Parameters: parameters, DeferLoading: entry.deferred}, nil
 }
 
 // applyResponsesSampling sets the request's sampling fields, and asks for the
@@ -265,11 +228,7 @@ func (p *responsesRequest) forPlan() {
 
 // convertResponsesMessage turns one Message into the Responses input items it
 // stands for: none, one or several.
-func convertResponsesMessage(message models.Message, names map[string]string, replay reasoningReplay, native ...*deferredLayout) ([]any, error) {
-	var layout *deferredLayout
-	if len(native) > 0 {
-		layout = native[0]
-	}
+func convertResponsesMessage(message models.Message, names map[string]string, replay reasoningReplay) ([]any, error) {
 	switch message.Role {
 	case models.RoleUser, models.RoleNotice:
 		// A notice (F4.4) is tagged text in a user item.
@@ -282,9 +241,9 @@ func convertResponsesMessage(message models.Message, names map[string]string, re
 		}
 		return []any{responsesMessage{Role: "user", Content: content}}, nil
 	case models.RoleAssistant:
-		return responsesAssistantItems(message, names, replay, layout)
+		return responsesAssistantItems(message, names, replay)
 	case models.RoleToolResult:
-		return responsesToolResultItems(message, names, layout)
+		return responsesToolResultItems(message)
 	default:
 		return nil, fmt.Errorf("model: unsupported Message role %q", message.Role)
 	}
@@ -292,13 +251,13 @@ func convertResponsesMessage(message models.Message, names map[string]string, re
 
 // responsesAssistantItems is an assistant Message as output messages,
 // reasoning items and function calls, in that order.
-func responsesAssistantItems(message models.Message, names map[string]string, replay reasoningReplay, layout *deferredLayout) ([]any, error) {
+func responsesAssistantItems(message models.Message, names map[string]string, replay reasoningReplay) ([]any, error) {
 	items := make([]any, 0, len(message.Parts)+len(message.ToolCalls))
 	items, err := appendResponsesAssistantParts(items, message.Parts, replay)
 	if err != nil {
 		return nil, err
 	}
-	return appendResponsesCalls(items, message.ToolCalls, names, replay, layout)
+	return appendResponsesCalls(items, message.ToolCalls, names, replay)
 }
 
 // appendResponsesAssistantParts adds the Parts of an assistant Message as
@@ -356,16 +315,13 @@ func (t *responsesText) flush(items []any) []any {
 }
 
 // appendResponsesCalls adds the Tool Calls of an assistant Message as
-// function calls, and calls to the search tool as tool_search_call items.
-func appendResponsesCalls(items []any, calls []models.ToolCall, names map[string]string, replay reasoningReplay, layout *deferredLayout) ([]any, error) {
+// function calls.
+func appendResponsesCalls(items []any, calls []models.ToolCall, names map[string]string, replay reasoningReplay) ([]any, error) {
 	for _, call := range calls {
-		name, err := assignFunctionName(names, call.ToolID)
+		toolID, _ := call.Written()
+		name, err := assignFunctionName(names, toolID)
 		if err != nil {
 			return nil, err
-		}
-		if layout != nil && layout.searchCalls[string(call.ID)] {
-			items = append(items, responsesSearchCallItem(call))
-			continue
 		}
 		item := responsesFunctionCallItem(call, name)
 		// A call whose reasoning item is left out goes without its item
@@ -402,16 +358,10 @@ func appendResponsesAssistantPart(items []any, text *responsesText, part models.
 	return items, nil
 }
 
-// responsesSearchCallItem replays a call to the search tool as a tool_search_call.
-func responsesSearchCallItem(call models.ToolCall) responsesToolSearchCall {
-	arguments := string(replayArguments(call.Arguments))
-	callID, _ := splitResponsesCallID(string(call.ID))
-	return responsesToolSearchCall{Type: "tool_search_call", Execution: "client", CallID: callID, Status: "completed", Arguments: json.RawMessage(arguments)}
-}
-
 // responsesFunctionCallItem replays a call as a function_call with its item ID.
 func responsesFunctionCallItem(call models.ToolCall, name string) responsesFunctionCall {
-	arguments := string(replayArguments(call.Arguments))
+	_, written := call.Written()
+	arguments := string(replayArguments(written))
 	callID, itemID := splitResponsesCallID(string(call.ID))
 	// A JSON object is the chat API's extra_content, not an item ID.
 	if len(call.Signature) > 0 && !isJSONObject(call.Signature) {
@@ -420,23 +370,14 @@ func responsesFunctionCallItem(call models.ToolCall, name string) responsesFunct
 	return responsesFunctionCall{Type: "function_call", ID: itemID, CallID: callID, Name: name, Arguments: arguments}
 }
 
-// responsesToolResultItems is a tool result as a function_call_output, or, for
-// the result of a client-side tool search, as a tool_search_output that lists
-// the Tools it loaded.
-func responsesToolResultItems(message models.Message, names map[string]string, layout *deferredLayout) ([]any, error) {
+// responsesToolResultItems is a tool result as a function_call_output.
+func responsesToolResultItems(message models.Message) ([]any, error) {
 	callID := ""
 	if message.ToolResult != nil {
 		callID, _ = splitResponsesCallID(string(message.ToolResult.CallID))
 	}
 	if callID == "" {
 		return nil, fmt.Errorf("model: Tool result has no Call ID")
-	}
-	if layout != nil && layout.searchCalls[string(message.ToolResult.CallID)] {
-		loaded, err := responsesLoadedTools(message.ToolResult, names, layout)
-		if err != nil {
-			return nil, err
-		}
-		return []any{responsesToolSearchOutput{Type: "tool_search_output", Execution: "client", CallID: callID, Status: "completed", Tools: loaded}}, nil
 	}
 	return []any{responsesFunctionOutput{Type: "function_call_output", CallID: callID, Output: responsesToolOutput(message)}}, nil
 }
@@ -458,25 +399,6 @@ func responsesToolOutput(message models.Message) any {
 		}
 	}
 	return output
-}
-
-// responsesLoadedTools lists, as deferred function Tools, the Tools a tool
-// search result references.
-func responsesLoadedTools(result *models.ToolResult, names map[string]string, layout *deferredLayout) ([]responsesTool, error) {
-	loaded := []responsesTool{}
-	for _, id := range layout.references(result) {
-		for _, entry := range layout.tools {
-			if entry.spec.ID != id {
-				continue
-			}
-			tool, err := responsesFunctionTool(names, layoutTool{spec: entry.spec, deferred: true})
-			if err != nil {
-				return nil, err
-			}
-			loaded = append(loaded, tool)
-		}
-	}
-	return loaded, nil
 }
 
 func responsesInputContent(parts []models.ContentPart) ([]any, error) {

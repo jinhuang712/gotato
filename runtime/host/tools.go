@@ -9,140 +9,10 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
-
-// sessionTools is the ToolSource a live Session sees: its Agent's
-// static Tools and ToolSources within its MaxEffect, minus the ones the
-// Session deactivated. It is re-read at every Turn boundary like any
-// ToolSource. It is one source to the Session: a Tool ID that two of its
-// parts both supply fails it whole, as any bad Tool does, and neither Tool is
-// kept in place of the other.
-type sessionTools struct {
-	spec    profile.AgentProfile
-	session *record.Record
-}
-
-// readBack is the core.ReadBack of a live Session of the AgentProfile spec:
-// the profile's own when it sets one, else the default compaction.ReadBack over
-// the Runner's store, so the Messages a Segment closed and the body of a
-// spilled result are read back from the Record or from the store, in the zone
-// of the Segments' times.
-func (r *Runner) readBack(spec profile.AgentProfile, rec *record.Record) core.ReadBack {
-	if spec.ReadBack != nil {
-		return spec.ReadBack
-	}
-	return agentReadBack{
-		Originals: compaction.OriginalsOf(rec, r.store.Records), Location: spec.Compact.Location,
-		hasTools: len(spec.Tools) > 0 || len(spec.ToolSources) > 0 || len(spec.ToolSets) > 0,
-	}
-}
-
-// agentReadBack offers read_result and read_segment from the start to a Session
-// whose Agent has a tool, its own, a ToolSource's or a ToolSet's, so the tool
-// list does not change on the first spill or the first compaction. An Agent
-// with no tools gets them once a Segment exists.
-type agentReadBack struct {
-	compaction.ReadBack
-	hasTools bool
-}
-
-// Tools implements core.ToolSource.
-func (a agentReadBack) Tools(ctx context.Context) ([]models.Tool, error) {
-	if !a.hasTools && !a.hasSegments() {
-		return nil, nil
-	}
-	return a.ReadBack.Tools(ctx)
-}
-
-func (a agentReadBack) hasSegments() bool {
-	lister, ok := a.Originals.(interface{ Segments() []core.Segment })
-	return ok && len(lister.Segments()) > 0
-}
-
-type sessionIDKey struct{}
-
-// SessionIDFromContext returns the SessionID that a Runner's ToolSource call
-// is resolving tools for, or "" outside a Session context (such as an Agent's
-// default tool listing).
-func SessionIDFromContext(ctx context.Context) models.SessionID {
-	id, _ := ctx.Value(sessionIDKey{}).(models.SessionID)
-	return id
-}
-
-func (t *sessionTools) Tools(ctx context.Context) ([]models.Tool, error) {
-	if t.session != nil {
-		ctx = context.WithValue(ctx, sessionIDKey{}, models.SessionID(t.session.ID()))
-	}
-	tools, err := t.offer(nil, t.spec.Tools)
-	if err != nil {
-		return nil, err
-	}
-	for _, source := range t.spec.ToolSources {
-		supplied, err := source.Tools(ctx)
-		if err != nil {
-			return nil, err
-		}
-		tools, err = t.offer(tools, supplied)
-		if err != nil {
-			return nil, err
-		}
-	}
-	sort.Slice(tools, func(i, j int) bool { return tools[i].id < tools[j].id })
-	out := make([]models.Tool, len(tools))
-	for i, o := range tools {
-		out[i] = o.tool
-	}
-	return out, nil
-}
-
-// offeredTool is a Tool the Session is offered, with its ID.
-type offeredTool struct {
-	tool models.Tool
-	id   string
-}
-
-// offer appends to tools the Tools of list that are within the Agent's
-// MaxEffect and active for the Session.
-func (t *sessionTools) offer(tools []offeredTool, list []models.Tool) ([]offeredTool, error) {
-	for _, tool := range list {
-		spec, err := specOf(tool)
-		if err != nil {
-			return nil, err
-		}
-		if t.allowed(spec) && t.active(spec.ID) {
-			tools = append(tools, offeredTool{tool, spec.ID})
-		}
-	}
-	return tools, nil
-}
-
-// specOf reads a Tool's Spec, and a panic in it is an extension failure.
-// [LIVENESS] a Tool of the Agent that panics in Spec fails the call that lists it, as it fails a Session's, and does not reach net/http's recover.
-func specOf(tool models.Tool) (spec models.ToolSpec, err error) {
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			err = models.ErrorOf(models.CodeExtensionFailure, "host: a Tool's Spec panicked")
-		}
-	}()
-	return tool.Spec(), nil
-}
-
-// allowed reports whether a Tool is within the Agent's MaxEffect.
-func (t *sessionTools) allowed(spec models.ToolSpec) bool {
-	return t.spec.MaxEffect == models.ToolEffectUnspecified || spec.Effect.Within(t.spec.MaxEffect)
-}
-
-func (t *sessionTools) active(id string) bool {
-	if t.session == nil {
-		return true
-	}
-	value, _ := t.session.Get(metaToolPrefix + id)
-	return value != "inactive"
-}
 
 // Tools describes the Tool surface of an Agent as a Session sees it.
 // sessionID may be empty for the Agent's default surface. A Tool above the
@@ -187,9 +57,8 @@ func (r *Runner) openForTools(ctx context.Context, agent, sessionID string) (*re
 // agentToolEntries lists the Tools the AgentProfile offers, as a Session sees
 // them, and refuses a Tool ID that two parts of the AgentProfile supply.
 func agentToolEntries(ctx context.Context, spec profile.AgentProfile, filter *sessionTools) ([]ToolEntry, error) {
-	all := &sessionTools{spec: spec}
 	entries := make([]ToolEntry, 0)
-	offered, err := all.Tools(ctx)
+	offered, err := (&sessionTools{spec: spec}).all(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -209,8 +78,8 @@ func agentToolEntries(ctx context.Context, spec profile.AgentProfile, filter *se
 
 // addLiveToolEntries adds what the live Session of a Record holds to entries.
 func (r *Runner) addLiveToolEntries(ctx context.Context, spec profile.AgentProfile, s *record.Record, filter *sessionTools, entries []ToolEntry) ([]ToolEntry, error) {
-	// The live Session says what the Agent's ToolSets hold: every tool of every ToolSet, loaded or not,
-	// switched off or not, and search_tools, whose description is the catalog.
+	// The live Session says what the Agent's ToolSets hold: every tool of every ToolSet, switched off
+	// or not, and pick and call, the description of pick being the catalog.
 	toolCtx, cancel := r.toolSetContext(ctx)
 	defer cancel()
 	live, _, err := r.buildSession(toolCtx, spec, s, buildConfig{})
@@ -223,7 +92,12 @@ func (r *Runner) addLiveToolEntries(ctx context.Context, spec profile.AgentProfi
 	}
 	defer func() { _ = live.Close(context.Background()) }()
 	entries = append(entries, toolSetEntries(live, filter)...)
-	for _, offered := range live.Tools() {
+	// The live Session declares no Tool of the PickSources, so those it is offered are asked for here.
+	picked, err := pickedToolSpecs(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+	for _, offered := range append(live.Tools(), picked...) {
 		if !slices.ContainsFunc(entries, func(e ToolEntry) bool { return e.Spec.ID == offered.ID }) {
 			entries = append(entries, ToolEntry{Spec: offered, Active: true})
 		}
@@ -232,9 +106,25 @@ func (r *Runner) addLiveToolEntries(ctx context.Context, spec profile.AgentProfi
 	return entries, nil
 }
 
+// pickedToolSpecs are the specs of the Tools behind call that the Session of t
+// is offered.
+func pickedToolSpecs(ctx context.Context, t *sessionTools) ([]models.ToolSpec, error) {
+	offered, err := pickedTools{t}.Tools(ctx)
+	if err != nil {
+		return nil, err
+	}
+	specs := make([]models.ToolSpec, len(offered))
+	for i, tool := range offered {
+		if specs[i], err = specOf(tool); err != nil {
+			return nil, err
+		}
+	}
+	return specs, nil
+}
+
 // toolSetEntries lists the tools of a live Session's ToolSets, with whether
-// each is loaded and whether the Session switched it off. A ToolSet that is
-// unavailable now is one entry of its own.
+// the Session switched each off. A ToolSet that is unavailable now is one
+// entry of its own.
 func toolSetEntries(live *core.Session, filter *sessionTools) []ToolEntry {
 	var entries []ToolEntry
 	for _, set := range live.ToolSets() {
@@ -242,8 +132,8 @@ func toolSetEntries(live *core.Session, filter *sessionTools) []ToolEntry {
 			entries = append(entries, ToolEntry{Spec: models.ToolSpec{ID: set.Name, Name: set.Name, Description: set.Description}, Active: true, ToolSet: set.Name, Unavailable: true})
 			continue
 		}
-		for _, tool := range set.Tools {
-			entries = append(entries, ToolEntry{Spec: tool.Spec, Active: filter.active(tool.Spec.ID), ToolSet: set.Name, Loaded: tool.Loaded})
+		for _, spec := range set.Tools {
+			entries = append(entries, ToolEntry{Spec: spec, Active: filter.active(spec.ID), ToolSet: set.Name})
 		}
 	}
 	return entries
@@ -282,8 +172,8 @@ func (r *Runner) SetToolActive(ctx context.Context, sessionID, toolID string, ac
 }
 
 // lookupTool finds toolID among the Agent's own Tools, then among its
-// ToolSets' tools. It returns the tool's spec, and an entry with its ToolSet
-// and whether it is loaded; an unknown tool is an error.
+// ToolSets' tools. It returns the tool's spec, and an entry with its ToolSet;
+// an unknown tool is an error.
 func (r *Runner) lookupTool(ctx context.Context, spec profile.AgentProfile, read *record.Record, toolID string) (*models.ToolSpec, ToolEntry, error) {
 	var result ToolEntry
 	found, err := findAgentTool(ctx, spec, toolID)
@@ -291,7 +181,7 @@ func (r *Runner) lookupTool(ctx context.Context, spec profile.AgentProfile, read
 		return nil, ToolEntry{}, err
 	}
 	if found == nil {
-		found, result.ToolSet, result.Loaded, err = r.findSetTool(ctx, spec, read, toolID)
+		found, result.ToolSet, err = r.findSetTool(ctx, spec, read, toolID)
 		if err != nil {
 			return nil, ToolEntry{}, err
 		}
@@ -306,7 +196,7 @@ func (r *Runner) lookupTool(ctx context.Context, spec profile.AgentProfile, read
 // findAgentTool looks for toolID among the Tools the Agent offers, nil when
 // none has it.
 func findAgentTool(ctx context.Context, spec profile.AgentProfile, toolID string) (*models.ToolSpec, error) {
-	offered, err := (&sessionTools{spec: spec}).Tools(ctx)
+	offered, err := (&sessionTools{spec: spec}).all(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -368,17 +258,17 @@ func toolSetsTimeout(cause error) error {
 
 // findSetTool looks for toolID among the tools of the Agent's ToolSets, which
 // a live Session resolves. It reports the tool's spec (nil when no ToolSet
-// holds it), its ToolSet and whether it is loaded. A name inside an
-// unavailable ToolSet is an error that says so.
-func (r *Runner) findSetTool(ctx context.Context, spec profile.AgentProfile, s *record.Record, toolID string) (*models.ToolSpec, string, bool, error) {
+// holds it) and its ToolSet. A name inside an unavailable ToolSet is an error
+// that says so.
+func (r *Runner) findSetTool(ctx context.Context, spec profile.AgentProfile, s *record.Record, toolID string) (*models.ToolSpec, string, error) {
 	toolCtx, cancel := r.toolSetContext(ctx)
 	defer cancel()
 	live, _, err := r.buildSession(toolCtx, spec, s, buildConfig{})
 	if err != nil {
 		if r.toolSetsTimedOut(ctx, err) {
-			return nil, "", false, toolSetsTimeout(err)
+			return nil, "", toolSetsTimeout(err)
 		}
-		return nil, "", false, err
+		return nil, "", err
 	}
 	defer func() { _ = live.Close(context.Background()) }()
 	return setToolOf(live.ToolSets(), toolID)
@@ -386,17 +276,16 @@ func (r *Runner) findSetTool(ctx context.Context, spec profile.AgentProfile, s *
 
 // setToolOf looks for toolID among the tools of sets, as findSetTool reports
 // it.
-func setToolOf(sets []core.ToolSetStatus, toolID string) (*models.ToolSpec, string, bool, error) {
+func setToolOf(sets []core.ToolSetStatus, toolID string) (*models.ToolSpec, string, error) {
 	for _, set := range sets {
 		if set.Unavailable && strings.HasPrefix(toolID, set.Name+".") {
-			return nil, "", false, models.ErrorOf(models.CodeInvalidArgument, "host: tool set "+set.Name+" is unavailable now; "+toolID+" cannot be checked")
+			return nil, "", models.ErrorOf(models.CodeInvalidArgument, "host: tool set "+set.Name+" is unavailable now; "+toolID+" cannot be checked")
 		}
-		for _, tool := range set.Tools {
-			if tool.Spec.ID == toolID {
-				found := tool.Spec
-				return &found, set.Name, tool.Loaded, nil
+		for _, found := range set.Tools {
+			if found.ID == toolID {
+				return &found, set.Name, nil
 			}
 		}
 	}
-	return nil, "", false, nil
+	return nil, "", nil
 }

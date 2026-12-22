@@ -72,11 +72,12 @@ func anthropicToolResultBlock(message models.Message) anthropicBlock {
 // appendAnthropicToolUses appends a tool_use block for each Tool Call.
 func appendAnthropicToolUses(blocks []anthropicBlock, calls []models.ToolCall, names map[string]string) ([]anthropicBlock, error) {
 	for _, call := range calls {
-		name, err := assignFunctionName(names, call.ToolID)
+		toolID, arguments := call.Written()
+		name, err := assignFunctionName(names, toolID)
 		if err != nil {
 			return nil, err
 		}
-		blocks = append(blocks, anthropicBlock{"type": "tool_use", "id": string(call.ID), "name": name, "input": json.RawMessage(replayArguments(call.Arguments))})
+		blocks = append(blocks, anthropicBlock{"type": "tool_use", "id": string(call.ID), "name": name, "input": json.RawMessage(replayArguments(arguments))})
 	}
 	return blocks, nil
 }
@@ -113,8 +114,8 @@ const anthropicSystemRole = "system"
 // encodeMessages adds the Messages to the request and records in ends where
 // the last block of each one ended up; a Message with no blocks gets message
 // -1. A notice goes as a system message where noticesAsSystem says so.
-func (p *anthropicRequest) encodeMessages(ends []blockRef, messages []models.Message, names map[string]string, layout *deferredLayout, facts models.ModelFacts) error {
-	roles, sent, err := sentMessages(messages, names, layout, facts)
+func (p *anthropicRequest) encodeMessages(ends []blockRef, messages []models.Message, names map[string]string, facts models.ModelFacts) error {
+	roles, sent, err := sentMessages(messages, names, facts)
 	if err != nil {
 		return err
 	}
@@ -129,15 +130,12 @@ func (p *anthropicRequest) encodeMessages(ends []blockRef, messages []models.Mes
 }
 
 // sentMessages returns the role and the blocks each Message is sent as.
-func sentMessages(messages []models.Message, names map[string]string, layout *deferredLayout, facts models.ModelFacts) ([]string, [][]anthropicBlock, error) {
+func sentMessages(messages []models.Message, names map[string]string, facts models.ModelFacts) ([]string, [][]anthropicBlock, error) {
 	start := roundStart(messages)
 	roles, sent := make([]string, len(messages)), make([][]anthropicBlock, len(messages))
 	for i, message := range messages {
 		role, blocks, err := anthropicBlocks(message, names, keepsReasoning(facts.RoundReasoning, i, start))
 		if err != nil {
-			return nil, nil, err
-		}
-		if err := addToolReferences(blocks, layout.references(message.ToolResult), names); err != nil {
 			return nil, nil, err
 		}
 		roles[i], sent[i] = role, blocks
@@ -212,28 +210,6 @@ func textAlone(sent [][]anthropicBlock, run []int) bool {
 		}
 	}
 	return true
-}
-
-// addToolReferences replaces the content of a single tool_result block with
-// its content as blocks followed by a tool_reference block for each tool in
-// refs.
-func addToolReferences(blocks []anthropicBlock, refs []string, names map[string]string) error {
-	if len(refs) == 0 || len(blocks) != 1 {
-		return nil
-	}
-	content, isBlocks := blocks[0]["content"].([]anthropicBlock)
-	if !isBlocks {
-		content = []anthropicBlock{{"type": "text", "text": blocks[0]["content"]}}
-	}
-	for _, id := range refs {
-		name, err := assignFunctionName(names, id)
-		if err != nil {
-			return err
-		}
-		content = append(content, anthropicBlock{"type": "tool_reference", "tool_name": name})
-	}
-	blocks[0]["content"] = content
-	return nil
 }
 
 // appendBlocks adds blocks to the request's messages and returns where the

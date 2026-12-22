@@ -22,7 +22,7 @@ func (orders) Spec() models.ToolSetSpec {
 func (o orders) Tools(context.Context) ([]models.Tool, error) { return []models.Tool{o.lookup}, nil }
 
 // shopper is a Model written here, in a few lines, that plays one script: it
-// loads orders.lookup with search_tools, calls it, and answers. It keeps the
+// finds orders.lookup with pick, runs it with call, and answers. It keeps the
 // IDs of the tools each request offered. A real Model decides this itself.
 type shopper struct{ offered *[][]string }
 
@@ -42,8 +42,8 @@ func (m shopper) Stream(_ context.Context, request models.ModelRequest) (models.
 		}
 	}
 	script := [][]models.ModelEvent{
-		call(models.SearchToolName, `{"names":["orders.lookup"]}`),
-		call("orders.lookup", `{"number":7}`),
+		call(models.PickToolName, `{"query":"orders.lookup"}`),
+		call(models.CallToolName, `{"tool":"orders.lookup","arguments":{"number":7}}`),
 		{
 			{Kind: models.ModelEventKindTextDelta, Text: "Order 7 has shipped."},
 			{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn},
@@ -66,9 +66,10 @@ func (s *shopStream) Recv(context.Context) (models.ModelEvent, error) {
 func (*shopStream) Close() error { return nil }
 
 // A ToolSet is installed by WithToolSet, and its Tools are not sent to the
-// Model up front. The Model sees only the built-in tool search_tools, whose
-// description lists what is available, and loads the Tools it needs by name or
-// by a query. A Session with many Tools thus keeps its requests small.
+// Model. The Model sees pick, whose description lists what is available, and
+// call: it finds the Tools it needs by name or by a query and runs them. A
+// Session with many Tools thus keeps its requests small, and its Tool list
+// stays the same.
 func ExampleWithToolSet() {
 	ctx := context.Background()
 	lookup, err := models.NewFuncTool("lookup", "Looks up an order by number.",
@@ -96,8 +97,8 @@ func ExampleWithToolSet() {
 	}
 	fmt.Println(models.TextOf(*result.FinalMessage))
 	// Output:
-	// request 1 offered [search_tools]
-	// request 2 offered [orders.lookup search_tools]
-	// request 3 offered [orders.lookup search_tools]
+	// request 1 offered [call pick]
+	// request 2 offered [call pick]
+	// request 3 offered [call pick]
 	// Order 7 has shipped.
 }

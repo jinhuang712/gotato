@@ -41,7 +41,6 @@ func (f faultyStore) MergeSegments(why core.CompactionWhy, merged core.Segment, 
 func conversation(t *testing.T) *record.Record {
 	t.Helper()
 	rec := record.New(record.WithID("faulty"))
-	rec.SetLoadedTools([]string{"files.read"})
 	for i, text := range []string{"u1", "a1", "u2", "a2"} {
 		m := models.UserMessage(text)
 		if i%2 == 1 {
@@ -60,7 +59,7 @@ func conversation(t *testing.T) *record.Record {
 }
 
 // A compaction whose write fails is dropped: an Event says so, the error
-// reaches an on-demand caller, and the Record, ToolSets included, is as it was.
+// reaches an on-demand caller, and the Record is as it was.
 func TestACompactionWhoseWriteFailsIsDropped(t *testing.T) {
 	t.Parallel()
 	rec := conversation(t)
@@ -68,8 +67,8 @@ func TestACompactionWhoseWriteFailsIsDropped(t *testing.T) {
 	if !models.IsCode(err, models.CodeStoreFailure) {
 		t.Fatalf("err = %v", err)
 	}
-	if rec.Len() != 4 || len(rec.Segments()) != 0 || len(rec.Compactions()) != 0 || len(rec.LoadedTools()) != 1 {
-		t.Fatalf("the dropped compaction changed the Record: %d Messages, %d Segments, loaded Tools %v", rec.Len(), len(rec.Segments()), rec.LoadedTools())
+	if rec.Len() != 4 || len(rec.Segments()) != 0 || len(rec.Compactions()) != 0 {
+		t.Fatalf("the dropped compaction changed the Record: %d Messages, %d Segments, %d Compactions", rec.Len(), len(rec.Segments()), len(rec.Compactions()))
 	}
 	var kinds []core.EventKind
 	var failed core.CompactionFailed

@@ -45,47 +45,12 @@
 //	delay=D                    wait D (a Go duration) before the reply, and
 //	                           stop when the client goes away
 //
-//	load=<tool ID>             play the native form of deferred tools: the
-//	                           model calls the search tool for the tool, calls
-//	                           the tool once it is loaded, and answers "tool
-//	                           said: <result>" (see Deferred tools)
-//
 // Without a directive the fake also refuses as the provider does a request
 // whose estimated size (one token per four bytes of the body) is past its
 // window (WithWindow), a request whose max output tokens are past its limit
 // (WithMaxOutput, a refusal that is not an overflow), a malformed tool loop,
 // and, for Anthropic, a mid-conversation system message that breaks its
 // placement rules.
-//
-// # Deferred tools
-//
-// The fake plays the native form of deferred tools on the two wire APIs that
-// have one, from the documented shapes of each:
-//
-//   - Anthropic Messages: a tool with defer_loading true is in the tools array
-//     but not in the model's context until a tool_result holds a tool_reference
-//     block that names it. At least one tool must be non-deferred, and a
-//     deferred tool takes no cache_control. A tool_reference to a tool that is
-//     not deferred, or not in the list, is a 400.
-//   - OpenAI Responses: a tool of type tool_search with execution "client"
-//     stands for the client's search. The model's search is a tool_search_call
-//     item with the arguments as an object, and the client answers with a
-//     tool_search_output item with the same call_id and the functions it loads,
-//     each one declared in tools with defer_loading true. A call without its
-//     output, or an output that loads a function not declared deferred, is a 400.
-//
-// A directive [quirk:load=shop.invoice] in the last user text makes the model
-// load that tool: it calls the search tool (a tool named search_tools, or
-// ending in _search_tools, on Anthropic; the tool_search tool on Responses)
-// with {"names":["shop.invoice"]}, and once the tool is loaded it calls it, with
-// "from-tool" for the first string property of its schema, in alphabetical
-// order. The tool's name on the wire is its ID with every character outside
-// [A-Za-z0-9_-] replaced by "_". A tool already loaded is called without a
-// search; a search that does not load the tool ends the reply with "fake: <name>
-// is not loaded". The fake plays the documented shape. It is not a real
-// provider, and it does not decide what a provider would do with a tool list it
-// did not expect. Chat Completions has no native form, and "load" is not played
-// there.
 //
 // # Recording
 //

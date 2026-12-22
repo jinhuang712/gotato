@@ -163,7 +163,7 @@ func closedThisTurn(events []core.Event) (segments []core.Segment, compacted boo
 			if len(e.Segment.Merged) == 0 && e.Segment.Source.FromNumber > 0 {
 				segments = append(segments, e.Segment)
 			}
-		case core.CompactionStarted, core.CompactionEnded, core.CompactionFailed, core.ToolUnloaded, core.ExtensionFailed, core.MetadataChanged:
+		case core.CompactionStarted, core.CompactionEnded, core.CompactionFailed, core.ExtensionFailed, core.MetadataChanged:
 		default:
 			slices.Reverse(segments)
 			return segments, compacted

@@ -46,7 +46,7 @@ The live Session is one package and one goroutine, built from parts that each do
    events   the Journal, what is staged, the numbers, the Feed                                  events.mu
    history  the Transcript and its encoded size; a result too large for a Message is replaced   no lock
             by one that says why
-   tools    the registry of installed and loaded Tools                                         tools.mu
+   tools    the registry of installed Tools                                                    tools.mu
    queue    the messages that wait for a Run (Steer, FollowUp, Interrupt, notice)               its own lock
    host     what the host set: the Run-start call, the hand-off of leftovers, the request ID    no lock
 ```
@@ -222,7 +222,7 @@ The Record keeps the facts; the live Session keeps only what is cheap to rebuild
  ┌─────────────────────────────┐      ┌──────────────────────────────────┐
  │ Messages, Tool calls started│      │ Status: created idle busy        │
  │ Runs, usage, every Event    │      │         closing closed           │
- │ loaded Tools, metadata      │      │ Steer / FollowUp / Notice queues │
+ │ metadata                    │      │ Steer / FollowUp / Notice queues │
  │ Claims, Checkpoints         │      │ Subscriptions and their Feed     │
  └─────────────────────────────┘      └──────────────────────────────────┘
         a crash:   a Step in flight is lost;  a queued message is lost
@@ -236,4 +236,4 @@ The Session takes one Run at a time: a second Prompt gets `busy` at once. `Close
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [The store is the only truth](../DESIGNS.md#the-store-is-the-only-truth), [A failure stays local](../DESIGNS.md#a-failure-stays-local), [A Session can be stopped and seen](../DESIGNS.md#a-session-can-be-stopped-and-seen) and [Each layer does one job, and each default can be replaced](../DESIGNS.md#each-layer-does-one-job-and-each-default), *Runs*, *Sessions* and *Extensions*, and decisions *An Agent is a definition, and a Session is the live unit*, *`gotato.Session` is the live unit, and `session.Record` is what the store keeps*, *Steer lands at a Turn boundary, Interrupt and Stop at once, and a late message starts a new Run*, *A Session is a goroutine over its Record, cheap to drop and rebuild*, *Every step is written as it happens, as facts and a log*, *A limit guards a real failure, and sizes follow the model's window*, *A value a layer owns is set only through that layer, and any other way is refused* and *The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API*.
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.2.3 -->

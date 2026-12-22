@@ -82,7 +82,7 @@ On every Turn the core builds the request from the Session's Transcript, in an o
 <a id="runtime-spec-architecture-tools"></a>
 ## Tools
 
-The core resolves the tools a Session may offer, keeps the catalog the model loads them from, checks each call and commits its result. A large result is spilled to the Record and read in pages.
+The core resolves the tools a Session may offer, keeps the catalog the model finds the others in, checks each call and commits its result. A large result is spilled to the Record and read in pages.
 
 - Folder: `core/`.
 - Spec: [tools.md](tools.md).
@@ -207,4 +207,4 @@ The live Session is built again for each Run. Dropping it loses only a queued me
 - `apps/desktop/` is Gotato Desktop, the native window over the harness, a module of its own that nothing imports (`apps/desktop/boundary_test.go`).
 - `bench/refservice/` is the smallest service one would write around Gotato, used to measure the footprint.
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.3 -->

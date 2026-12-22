@@ -141,7 +141,7 @@ func decodeCompact(p *AgentProfile, c *CompactDoc) error {
 func EncodeAgentProfile(p AgentProfile) ([]byte, error) {
 	c := p.Compact
 	parts := c.Trigger != nil || c.Cut != nil || c.Builder != nil || c.Recap != nil || c.Merge != nil || c.WindowTokens != 0
-	if len(p.ToolSources) > 0 || len(p.Extensions) > 0 || p.ToolSearcher != nil || p.ContextBuilder != nil || p.ReadBack != nil || parts {
+	if len(p.ToolSources) > 0 || len(p.PickSources) > 0 || len(p.Extensions) > 0 || p.ToolSearcher != nil || p.ContextBuilder != nil || p.ReadBack != nil || parts {
 		return nil, fmt.Errorf("%w: AgentProfile %q", ErrNotData, p.Name)
 	}
 	d := AgentProfileDoc{Name: p.Name, Instruction: p.Instruction, Model: p.ModelName, MaxEffect: string(p.MaxEffect), Sampling: p.Sampling, Limits: p.Limits}

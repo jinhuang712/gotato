@@ -17,6 +17,7 @@ type sessionConfig struct {
 	toolSets       []toolSetConfig
 	deferToolSets  bool
 	toolSources    []ToolSource
+	pickSources    []ToolSource
 	readBack       ReadBack
 	toolFilter     func(string) bool
 	toolSearcher   ToolSearcher
@@ -174,8 +175,8 @@ func WithCacheKey(key string) SessionOption {
 }
 
 // WithMaxEffect caps the Effect of the Tools the Session offers. A Tool above
-// the cap, including one in a ToolSet, is never in the catalog, never found by
-// a search, never loaded and never shown to the Model, and a call to it fails
+// the cap, including one in a ToolSet, is never found by pick, never run by
+// call and never shown to the Model, and a call to it fails
 // with a result that says the Tool exists but this Session does not allow it. A Tool that declares no Effect ranks as
 // ToolEffectDestructive, so any lower cap hides it. ToolEffectUnspecified means
 // no cap, which is the default.
@@ -194,7 +195,7 @@ func WithMaxEffect(effect models.ToolEffect) SessionOption {
 
 // WithTools adds Tools the Model can call from the first Turn. It fails with
 // CodeInvalidArgument when a Tool is nil. Tools from a ToolSet or a ToolSource
-// are added by their own options. A Tool's ID and Name cannot be search_tools
+// are added by their own options. A Tool's ID and Name cannot be pick or call,
 // or start with the name of an installed ToolSet and a dot: that namespace is
 // the ToolSet's, and NewSession refuses the Tool with CodeInvalidArgument.
 func WithTools(tools ...models.Tool) SessionOption {
@@ -289,20 +290,21 @@ func (s *extensionSet) install(extension any) bool {
 }
 
 // WithToolSet installs a ToolSet whose catalog entry lists its description and
-// all its Tool names. The Model loads the Tools it needs with search_tools.
+// all its Tool names. The Model finds the Tools it needs with pick and runs
+// them with call.
 func WithToolSet(set models.ToolSet) SessionOption {
 	return withToolSet(set, modeListed)
 }
 
 // WithFoldedToolSet installs a ToolSet whose catalog entry shows only its
-// description and a count of its Tools. The Model lists them with the toolset
-// parameter of search_tools, then loads by name.
+// description and a count of its Tools. The Model lists them by giving pick the
+// ToolSet's name.
 func WithFoldedToolSet(set models.ToolSet) SessionOption {
 	return withToolSet(set, modeFolded)
 }
 
 // WithActiveToolSet installs a ToolSet whose Tools are visible always, as if
-// they were base Tools. They are never in the catalog and never unloaded.
+// they were base Tools. They are never in the catalog.
 func WithActiveToolSet(set models.ToolSet) SessionOption {
 	return withToolSet(set, modeActive)
 }
@@ -319,12 +321,12 @@ func withToolSet(set models.ToolSet, mode installMode) SessionOption {
 
 // WithToolFilter has the Session ask keep for the qualified ID of every Tool of
 // a ToolSet before it indexes, lists or offers it. A Tool keep refuses is never
-// in the catalog, never found by a search and never loaded, so a Session can
-// switch a Tool off and the Model cannot search its way past it. keep is asked
-// when the Tools are resolved, with no lock held: at NewSession, at the start
-// of every Run, and at every Turn of a Session with a ToolSource. It must be
-// quick and safe to call from several goroutines. A keep that panics fails
-// NewSession or the Run with CodeExtensionFailure.
+// found by pick and never run by call, so a Session can switch a Tool off and
+// the Model cannot search its way past it. keep is asked when the Tools are
+// resolved, with no lock held: at NewSession, at the start of every Run, and at
+// every Turn of a Session with a ToolSource. It must be quick and safe to call
+// from several goroutines. A keep that panics fails NewSession or the Run with
+// CodeExtensionFailure.
 func WithToolFilter(keep func(toolID string) bool) SessionOption {
 	return func(c *sessionConfig) error {
 		if err := c.once("WithToolFilter"); err != nil {
@@ -341,11 +343,11 @@ func WithToolFilter(keep func(toolID string) bool) SessionOption {
 // A Transcript declares what it can do in Capabilities (the ID the Session
 // takes, a Journal that stores and numbers Events, whether they are durable,
 // whether a large Tool Result is spilled, an EventSource a Subscription
-// catches up from, and a LoadedToolSource that restores loaded Tools). A
+// catches up from). A
 // wrapper that embeds the concrete type forwards it; any other writes the
 // declaration in code, so one that forgets a capability says so. NewSession
-// refuses a Transcript that declares Durable without a Journal, Events and
-// Loaded. A Session whose Transcript has no Journal stores nothing and numbers
+// refuses a Transcript that declares Durable without a Journal and Events. A
+// Session whose Transcript has no Journal stores nothing and numbers
 // its Events in memory (host.Runner does this on purpose for a Run that is
 // not saved).
 func WithTranscript(transcript Transcript) SessionOption {

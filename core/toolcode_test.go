@@ -18,7 +18,7 @@ func (claimingCodeTool) Spec() models.ToolSpec {
 }
 
 func (claimingCodeTool) Execute(context.Context, models.ToolUse, models.ToolProgressFunc) (models.ToolResult, error) {
-	return models.ToolResult{Code: models.CodeToolNotLoaded, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "ok"}}}, nil
+	return models.ToolResult{Code: models.CodeToolExecutionFailure, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "ok"}}}, nil
 }
 
 // codeFailingTool returns an error a Tool made.
@@ -54,7 +54,6 @@ func TestAFailedToolResultCarriesItsCode(t *testing.T) {
 		script []models.ModelEvent
 		want   models.ErrorCode
 	}{
-		{"a call to a tool that was not loaded", callTool("c1", "orders.refund"), models.CodeToolNotLoaded},
 		{"a call to an unknown tool", callTool("c1", "nothing"), models.CodeToolResolutionFailure},
 		{"a Tool that returns an error", callTool("c1", "fail"), models.CodeToolExecutionFailure},
 		{"a Tool that returns a RuntimeError", callTool("c1", "failrt"), models.CodeDeadlineExceeded},

@@ -8,41 +8,51 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// The tool_search task loads Tools every way search_tools allows and calls one
-// before it is loaded.
-func TestToolSearchLoadsToolsEveryWay(t *testing.T) {
+// The tool_search task reaches Tools every way there is: by the Tool list, by
+// pick of a name, a query and a group, and by a call of an undeclared Tool's
+// own name. A step is what the Model wrote; a call through call also says the
+// Tool that ran.
+func TestToolSearchReachesToolsEveryWay(t *testing.T) {
 	s, answers := play(t, reftasks.ToolSearchTask())
 	var steps []string
 	failed := 0
 	for _, message := range s.Messages() {
 		for _, call := range message.ToolCalls {
-			step := call.ToolID
-			if call.ToolID == models.SearchToolName {
-				step += string(call.Arguments)
-			}
-			steps = append(steps, step)
+			steps = append(steps, stepOf(call))
 		}
 		if message.ToolResult != nil && message.ToolResult.Status != models.ToolResultStatusOK {
 			failed++
 		}
 	}
 	want := []string{
-		"orders.lookup", `search_tools{"names":["shop.invoice"]}`, "shop.invoice",
-		`search_tools{"queries":["shipping parcel"]}`, "carrier.quote",
-		`search_tools{"toolset":"warehouse"}`, `search_tools{"names":["warehouse.stock"]}`, "warehouse.stock",
-		"warehouse.reserve", "warehouse.reserve",
-		`search_tools{"names":["shop.address"]}`, "shop.address",
-		"carrier.track",
+		"orders.lookup", `pick{"query":"shop.invoice"}`, "call shop.invoice",
+		`pick{"query":"shipping parcel"}`, "call carrier.quote",
+		`pick{"query":"warehouse"}`, `pick{"query":"warehouse.stock"}`, "call warehouse.stock",
+		"warehouse.reserve",
+		`pick{"query":"shop.address"}`, "call shop.address",
+		"call carrier.track",
 	}
 	if got := strings.Join(steps, "\n"); got != strings.Join(want, "\n") {
 		t.Fatalf("steps:\n%s\nwant:\n%s", got, strings.Join(want, "\n"))
 	}
-	if failed != 1 {
-		t.Fatalf("%d failed Tool Results, want the one call to a Tool that was not loaded", failed)
+	if failed != 0 {
+		t.Fatalf("%d failed Tool Results, want none", failed)
 	}
 	if err := reftasks.ToolSearchTask().Check(answers); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// stepOf says what the Model wrote for one call.
+func stepOf(call models.ToolCall) string {
+	written, arguments := call.Written()
+	switch written {
+	case models.PickToolName:
+		return written + string(arguments)
+	case models.CallToolName:
+		return written + " " + call.ToolID
+	}
+	return written
 }
 
 // A real model needs facts it can report in ordinary prose. Echoing user

@@ -144,17 +144,17 @@ func stripCacheControl(v any) any {
 	return v
 }
 
-// plantRecord stores a Record of the task's Agent that holds messages, with the
-// Tools they loaded and, when cacheKey is not empty, that cache key, as another
-// process or an earlier version would have left it, and returns its ID. It
-// writes through the store: the Runner's own calls refuse the keys it sets.
+// plantRecord stores a Record of the task's Agent that holds messages and, when
+// cacheKey is not empty, that cache key, as another process or an earlier
+// version would have left it, and returns its ID. It writes through the store:
+// the Runner's own calls refuse the keys it sets.
 func plantRecord(t *testing.T, st store.Store, agent, cacheKey string, messages []models.Message) string {
 	t.Helper()
 	metadata := map[string]string{host.ReservedPrefix + "agent": agent}
 	if cacheKey != "" {
 		metadata[host.ReservedPrefix+"cache_key"] = cacheKey
 	}
-	rec := record.New(record.WithMetadata(metadata), record.WithMessages(messages...), reftasks.WithLoadedToolsOf(messages))
+	rec := record.New(record.WithMetadata(metadata), record.WithMessages(messages...))
 	if _, err := store.CreateWriter(context.Background(), st.Records, rec, "planter", store.WithIdle()); err != nil {
 		t.Fatal(err)
 	}

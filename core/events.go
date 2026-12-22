@@ -171,8 +171,6 @@ type Compaction struct {
 	RecapElapsedMS float64 `json:"recap_elapsed_ms,omitempty"`
 	// RecapUsage is what the model call that wrote the Recap used.
 	RecapUsage *models.Usage `json:"recap_usage,omitempty"`
-	// LoadedTools are the loaded Tools the compaction kept loaded.
-	LoadedTools []string `json:"loaded_tools,omitempty"`
 }
 
 // ForkedFrom names the Session a new Session was forked from, and the
@@ -409,49 +407,6 @@ func withoutBody(event Event) Event {
 	return event
 }
 
-// ToolLoadedWhy says why a Tool was loaded.
-type ToolLoadedWhy string
-
-// Why a Tool is loaded.
-const (
-	// ToolLoadedWhyNames means search_tools was given the Tool's name.
-	ToolLoadedWhyNames ToolLoadedWhy = "names"
-	// ToolLoadedWhyQuery means a search of search_tools found the Tool among its
-	// top matches.
-	ToolLoadedWhyQuery ToolLoadedWhy = "query"
-	// ToolLoadedWhyCall means the model called a catalog Tool it had not loaded.
-	ToolLoadedWhyCall ToolLoadedWhy = "call"
-)
-
-// ToolLoaded is published when a catalog Tool is loaded, so the model is
-// offered it. It is a fact of the Session: later Runs on any instance, forks
-// and Checkpoints keep the Tool loaded until a compaction unloads it.
-type ToolLoaded struct {
-	Header
-	// Tool is the Tool's qualified ID, "<toolset>.<tool>".
-	ToolID string        `json:"tool_id"`
-	Why    ToolLoadedWhy `json:"why"`
-}
-
-// ToolUnloadedWhy says why a Tool was unloaded.
-type ToolUnloadedWhy string
-
-// ToolUnloadedWhyCompaction means a compaction closed a Segment that did not
-// call the Tool, and the kept tail does not call it either.
-const ToolUnloadedWhyCompaction ToolUnloadedWhy = "compaction"
-
-// ToolUnloadedWhyGone means the Tool's ToolSet answered at the start of a Run
-// and no longer carries the Tool.
-const ToolUnloadedWhyGone ToolUnloadedWhy = "gone"
-
-// ToolUnloaded is published when a loaded Tool is no longer offered. It is a
-// fact of the Session, like ToolLoaded.
-type ToolUnloaded struct {
-	Header
-	ToolID string          `json:"tool_id"`
-	Why    ToolUnloadedWhy `json:"why"`
-}
-
 // ---- Messages into a Session ------------------------------------------------
 
 // MessageQueued is published when a Steer, FollowUp or Interrupt waits for its
@@ -560,9 +515,6 @@ type SessionCreated struct {
 	Metadata    map[string]string `json:"metadata,omitempty"`
 	// Compactions is the compaction history a fork inherits.
 	Compactions []Compaction `json:"compactions,omitempty"`
-	// LoadedTools are the Tools the model had loaded, in the order it did, which a
-	// fork inherits.
-	LoadedTools []string `json:"loaded_tools,omitempty"`
 	// Segments are the numbers of the Segments the Context starts with, in
 	// order, before Messages: a fork inherits them. Their SegmentClosed
 	// Events follow this one.
@@ -617,9 +569,6 @@ type CompactionEnded struct {
 	History    []Compaction      `json:"history,omitempty"`
 	Messages   []models.Message  `json:"messages"`
 	Metadata   map[string]string `json:"metadata,omitempty"`
-	// LoadedTools are the Tools the model had loaded, in the order it did, as a
-	// Checkpoint keeps them.
-	LoadedTools []string `json:"loaded_tools,omitempty"`
 	// Segments are the numbers of the Segments the Context starts with, in
 	// order. A load resolves each to the Messages its SegmentClosed Event
 	// stored, so the Checkpoint does not copy them.
@@ -658,16 +607,15 @@ type SessionRewound struct {
 	After  models.MessageID `json:"after,omitempty"`
 	// Kept is the number of the last Event that is still part of the history.
 	Kept uint64 `json:"kept"`
-	// Messages, Segments, Tail, LoadedTools, Notices and LastRunEnd are as
-	// they were at Kept: the Messages the model is sent, after the Segments;
-	// where they were committed; the Tools the model had loaded; the notices
-	// that waited for the Run left behind; and when the Run before it ended.
-	Messages    []models.Message  `json:"messages,omitempty"`
-	Segments    []int             `json:"segments,omitempty"`
-	Tail        []MessagePosition `json:"tail,omitempty"`
-	LoadedTools []string          `json:"loaded_tools,omitempty"`
-	Notices     []PendingNotice   `json:"notices,omitempty"`
-	LastRunEnd  time.Time         `json:"last_run_end,omitzero"`
+	// Messages, Segments, Tail, Notices and LastRunEnd are as they were at
+	// Kept: the Messages the model is sent, after the Segments; where they were
+	// committed; the notices that waited for the Run left behind; and when the
+	// Run before it ended.
+	Messages   []models.Message  `json:"messages,omitempty"`
+	Segments   []int             `json:"segments,omitempty"`
+	Tail       []MessagePosition `json:"tail,omitempty"`
+	Notices    []PendingNotice   `json:"notices,omitempty"`
+	LastRunEnd time.Time         `json:"last_run_end,omitzero"`
 	// Metadata, History, Runs and Usage are as they are now, with what was
 	// left behind counted: it happened, and it was paid for.
 	Metadata map[string]string `json:"metadata,omitempty"`

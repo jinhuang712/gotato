@@ -98,7 +98,7 @@ func TestResponsesStreamNormalizesTextReasoningAndUsage(t *testing.T) {
 
 func TestResponsesReplaysReasoningArtifact(t *testing.T) {
 	artifact := []byte(`{"type":"reasoning","id":"rs_1","encrypted_content":"opaque"}`)
-	body, _, err := encodeResponsesRequest(gptTestModel, models.ModelRequest{Messages: []models.Message{{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindReasoning, Signature: artifact}}}, models.UserMessage("next")}}, true)
+	body, _, err := encodeResponsesRequest(gptTestModel, models.ModelRequest{Messages: []models.Message{{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindReasoning, Signature: artifact}}}, models.UserMessage("next")}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestResponsesReplaysToolCallItemID(t *testing.T) {
 				models.UserMessage("go"),
 				{Role: models.RoleAssistant, ToolCalls: []models.ToolCall{tc.call}},
 				{Role: models.RoleToolResult, ToolResult: &result},
-			}}, true)
+			}})
 			if err != nil {
 				t.Fatal(err)
 			}

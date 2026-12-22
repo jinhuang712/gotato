@@ -42,8 +42,6 @@ var storedLayers = map[core.EventKind]Layer{
 	core.EventKindToolResultCommitted: LayerFact,
 	core.EventKindToolStarted:         LayerFact,
 	core.EventKindMetadataChanged:     LayerFact,
-	core.EventKindToolLoaded:          LayerFact,
-	core.EventKindToolUnloaded:        LayerFact,
 	// facts: the Runs, the queue and the writer
 	core.EventKindRunStarted:      LayerFact,
 	core.EventKindRunEnded:        LayerFact,

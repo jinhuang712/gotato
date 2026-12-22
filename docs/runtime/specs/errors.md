@@ -114,7 +114,6 @@ The table summarizes what happens, whether side effects occurred, and whether re
 | a compaction inside a Run cannot be written | Run ends `store_failure` | yes | Run fails |
 | a Recap fails | Segment keeps a line for each tool call in its place | next compaction | Segment closes with fallback |
 | a tool fails or is called wrong | Run goes on | model may try again | failed Tool Result returned to model |
-| a tool the model had not loaded | call did not run | model calls again | loaded for next Turn |
 | a tool set is down | Run goes on without it | next Run | Run continues without that ToolSet |
 | a stream is cut after output | reply is asked for again | within the retries | cut reply kept on log, retried |
 | the writer dies | step in flight is lost | another instance continues | next instance recovers and settles |
@@ -161,4 +160,4 @@ The rule has one door: an error is public only if its maker says so by implement
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guideline [A failure stays local](../DESIGNS.md#a-failure-stays-local), *Runs* and *Status codes and errors*, and decisions *The runtime sets whether an error ran and whether a retry may succeed*, *When the hash missed, the answer names the writer*, *A limit guards a real failure, and sizes follow the model's window* and *The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API*.
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.2.3 -->

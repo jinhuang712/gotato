@@ -50,8 +50,6 @@ func TestNewRefusesSettingsThatCannotWork(t *testing.T) {
 		{"negative backoff with retries off", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, statedModel(), []Option{WithRetry(Retry{Backoff: -time.Second})}, "Retry"},
 		{"chat cache key field the request sends", ChatCompletions{CacheKeyField: "messages"}, Connection{Endpoint: newTestEndpoint}, statedModel(), nil, "already sends"},
 		{"responses cache key field the request sends", Responses{CacheKeyField: "input"}, Connection{Endpoint: newTestEndpoint}, statedModel(), nil, "already sends"},
-		{"responses bad deferred form", Responses{Deferred: "sideways"}, Connection{Endpoint: newTestEndpoint}, statedModel(), nil, "Deferred"},
-		{"anthropic bad deferred form", AnthropicMessages{Deferred: "sideways"}, Connection{Endpoint: newTestEndpoint}, statedModel(), nil, "Deferred"},
 	} {
 		client, err := New(tc.wire, tc.conn, tc.model, tc.opts...)
 		if err == nil {
@@ -85,7 +83,7 @@ func TestNewAcceptsTheMinimumAndTheDefaultsAreWhatTheDocsSay(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Valid cache key fields, and "none", are accepted.
-	for _, wire := range []API{ChatCompletions{CacheKeyField: "prompt_cache_key"}, ChatCompletions{CacheKeyField: "none"}, Responses{CacheKeyField: "none"}, Responses{CacheKeyField: "session_hint"}, Responses{Deferred: DeferredFormList}, AnthropicMessages{Deferred: DeferredFormList}} {
+	for _, wire := range []API{ChatCompletions{CacheKeyField: "prompt_cache_key"}, ChatCompletions{CacheKeyField: "none"}, Responses{CacheKeyField: "none"}, Responses{CacheKeyField: "session_hint"}} {
 		if _, err := New(wire, Connection{Endpoint: newTestEndpoint}, statedModel()); err != nil {
 			t.Errorf("%+v: %v", wire, err)
 		}

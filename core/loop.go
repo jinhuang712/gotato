@@ -202,9 +202,6 @@ func (st *runState) prepareCall(turn models.TurnNumber, runStart int, current *t
 	if err := a.commitQueuedNotices(st.runCtx, st.runID, turn); err != nil {
 		return false, err
 	}
-	if err := a.syncLoadedTools(); err != nil {
-		return false, asRuntimeError(err)
-	}
 	if err := a.refreshToolsInRun(st.runCtx); err != nil {
 		return false, err
 	}

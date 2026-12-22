@@ -119,7 +119,7 @@ func (r *assistantReader) read(modelCtx context.Context, stream models.ModelStre
 			return r.broken(err)
 		}
 	}
-	assistant := r.reply.Message()
+	assistant := openCalls(r.reply.Message())
 	return assistant, assistant.Usage, nil
 }
 
@@ -127,7 +127,7 @@ func (r *assistantReader) read(modelCtx context.Context, stream models.ModelStre
 // is kept as a cut-off reply, so what the Model said is not lost.
 func (r *assistantReader) broken(err *models.RuntimeError) (models.Message, models.Usage, *models.RuntimeError) {
 	usage := r.reply.Message().Usage
-	partial := r.reply.CutOff()
+	partial := openCalls(r.reply.CutOff())
 	partial.Usage = usage
 	return partial, usage, err
 }

@@ -10,6 +10,8 @@ What changed in the model layer, from the user's side, newest first. An entry is
 <a id="models-changelog-model"></a>
 ### Model
 
+- Breaking: The deferred forms of a provider are gone: `wire.DeferredForm`, the `Deferred` field of `wire.Responses` and `wire.AnthropicMessages`, `ModelRequest.LoadedTools` and `UnloadedTools`, `ToolResult.LoadedTools` and `models.CodeToolNotLoaded`. A program that wants more tools than a request declares gives the model their definitions as text and the tool `call`, on every wire alike.
+- Added: `ToolCall.Envelope` keeps what a model wrote around a call it made through the tool `call`, and `ToolCall.Written` gives the call as the model wrote it, which every wire sends back.
 - Fixed: A provider that refuses payment with HTTP 402 now stops the call even if its message mentions a rate limit. The bridge used to retry the same unpaid request.
 
 - Fixed: `wire.ChatCompletions` reads `delta.reasoning` as a fallback when `delta.reasoning_content` is absent (preferring `reasoning_content` without duplicating when both appear), so compatible gateways emitting `delta.reasoning` stream reasoning deltas cleanly.
@@ -33,4 +35,4 @@ What changed in the model layer, from the user's side, newest first. An entry is
 - Added: `models.ModelFacts.PriceTierTokens` states the prompt size past which a provider charges a higher rate, and `models/provider` fills it from the catalog's rates.
 - Changed: The Anthropic Messages wire sends `Sampling.ReasoningEffort` as `output_config.effort`, where it refused a request that set it as `not_supported`.
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.3 -->

@@ -39,7 +39,7 @@ One table in the code says which kinds are Facts, so a new kind that is forgotte
 | `run_started`, `run_ended` | `abort_requested` |
 | `message_committed`, `notice_committed`, `message_queued`, `notice_queued`, `message_dropped` | `message_rejected` |
 | `reply_ended`, `reply_cut_off`, `reply_part_kept` | `context_built`, `reply_started`, `model_retried` |
-| `tool_started`, `tool_result_committed`, `tool_loaded`, `tool_unloaded` | `tool_ended`, `tool_result_spilled` |
+| `tool_started`, `tool_result_committed` | `tool_ended`, `tool_result_spilled` |
 | `metadata_changed`, `segment_closed`, `compaction_ended` and `session_rewound` (each a Checkpoint) | `compaction_started`, `compaction_failed`, `extension_failed` |
 
 A kind is a Fact when a rebuild that missed it would build another Session (*Every Entry a rebuild reads is a fact*). Log entries only tell what happened, for people and telemetry. Splitting them keeps a load cheap, because its cost follows the state of the Session and not how chatty its Runs were.
@@ -136,4 +136,4 @@ The body is written before the Message, so a crash between the two leaves a Log 
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [The store is the only truth](../DESIGNS.md#the-store-is-the-only-truth), [No instance is special](../DESIGNS.md#no-instance-is-special) and [A Session has one writer at a time](../DESIGNS.md#a-session-has-one-writer-at-a-time), *Store*, *Go back in a Session*, *A task Session keeps its spec* and *Large results*, and decisions *The store is the truth, and memory is a cache*, *The Record is an append-only log*, *Every step is written as it happens, as facts and a log*, *Every Entry is an Event, and the Record is the Session's Event log*, *A large Tool Result is spilled into the Record, and read in pages*, *An Agent profile and a task spec are registered inline or from a store*, *Each package is one layer, named for its job* and *Every Entry a rebuild reads is a fact*.
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.3 -->

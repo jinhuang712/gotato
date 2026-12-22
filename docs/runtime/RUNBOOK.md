@@ -95,7 +95,6 @@ This is the one table of every error code. "By cause" means the place that makes
 | `tool_resolution_failure` | no | no | 500 | 1 | the core, from a ToolSet | check the ToolSet |
 | `tool_argument_failure` | no | no | 500 | 1 | the core | the model sent bad arguments |
 | `tool_execution_failure` | no | no | 500 | 1 | the core, from a Tool | read the Tool's message |
-| `tool_not_loaded` | no | no | 500 | 1 | the core | the model called a catalog Tool before it was loaded; it is loaded now. It is the `code` of a failed Tool Result and never ends a Run |
 | `extension_failure` | no | no | 500 | 1 | the core, from a hook | check the extension |
 | `limit_exceeded` | by cause | by cause | 429 | 1 | `host` (`Limits{MaxActiveRuns}` or the service's own `Admitter`, not run and retryable; a full notice queue, not retryable); the core (a limit of a Run or a queue); `record` | when marked, retry on another instance; otherwise read the message |
 | `canceled` | no | no | 408 | 1 | the core, `host` | the caller left; as a Run's result it answers 200 |
@@ -155,3 +154,5 @@ Your team owns who is on call and how they are paged. Gotato gives you what to w
 - **Page on:** `/readyz` at 503 for longer than a deploy takes, a rise in `store_failure`, and `overloaded` from every instance.
 - **Look at:** Runs and Sessions in flight (`Runner.ActiveRuns`, `ActiveSessions`), `Runner.Draining` and `Runner.Lapsed`, and the instance Events of `Runner.SubscribeInstance` (`run_rejected`, `session_fenced`, `liveness_lapsed`, `store_write_failed`), which only Go code can read: forward them to your own logs.
 - **Escalate** to the maintainers when a code is `internal_invariant` or `model_protocol_failure`, or when a Record looks wrong. Send the Session's Events and the code.
+
+<!-- pmo-doc: 0.2.3 -->

@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/core/ref"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
@@ -272,9 +271,7 @@ func TestRequestOnlyGrowsAtItsEnd(t *testing.T) {
 					if prev.SystemInstructions != next.SystemInstructions {
 						t.Errorf("%s: system instruction changed", pair)
 					}
-					if hasCatalog(prev) || hasCatalog(next) {
-						checkToolLoading(t, pair, prev, next)
-					} else if !bytes.Equal(jsonOf(t, prev.Tools), jsonOf(t, next.Tools)) {
+					if !bytes.Equal(jsonOf(t, prev.Tools), jsonOf(t, next.Tools)) {
 						t.Errorf("%s: Tools changed", pair)
 					}
 					if !bytes.Equal(jsonOf(t, prev.Sampling), jsonOf(t, next.Sampling)) || prev.CacheKey != next.CacheKey {
@@ -300,82 +297,9 @@ func TestRequestOnlyGrowsAtItsEnd(t *testing.T) {
 	}
 }
 
-// This file checks O3 and O2 on the tool_search task, a Session whose Tools
-// load and unload (GOALS.md → O3 → Tools that load).
-
-// hasCatalog says the request is a Session's with a catalog of loadable Tools.
-func hasCatalog(request models.ModelRequest) bool {
-	return len(request.LoadedTools) > 0 || len(request.UnloadedTools) > 0
-}
-
-// catalogOf returns, by ID, the JSON of every catalog Tool of a request,
-// loaded or not.
-func catalogOf(t *testing.T, request models.ModelRequest) map[string]string {
-	t.Helper()
-	out := map[string]string{}
-	for _, spec := range request.Tools {
-		if slices.Contains(request.LoadedTools, spec.ID) {
-			out[spec.ID] = string(jsonOf(t, spec))
-		}
-	}
-	for _, spec := range request.UnloadedTools {
-		out[spec.ID] = string(jsonOf(t, spec))
-	}
-	return out
-}
-
-// loadsBetween returns the IDs the Tool Results of the Messages next adds to
-// prev list as loaded.
-func loadsBetween(prev, next models.ModelRequest) []string {
-	var ids []string
-	for _, message := range next.Messages[min(len(prev.Messages), len(next.Messages)):] {
-		if message.ToolResult != nil {
-			for _, id := range message.ToolResult.LoadedTools {
-				if !slices.Contains(prev.LoadedTools, id) && !slices.Contains(ids, id) {
-					ids = append(ids, id)
-				}
-			}
-		}
-	}
-	slices.Sort(ids)
-	return ids
-}
-
-// checkToolLoading checks the tools of two consecutive requests of a Session
-// that does not compact between them. What the Model can reach is the same:
-// every catalog Tool, loaded or not, has the same spec in both. The Tools that
-// are not in the catalog are the same. What differs is which catalog Tools are
-// loaded, and the loaded ones of the later request are the earlier ones and
-// those the Tool Results added between the two request list as loaded, no more.
-func checkToolLoading(t *testing.T, pair string, prev, next models.ModelRequest) {
-	t.Helper()
-	if before, after := catalogOf(t, prev), catalogOf(t, next); fmt.Sprint(before) != fmt.Sprint(after) {
-		t.Errorf("%s: the catalog changed\nbefore: %v\n after: %v", pair, before, after)
-	}
-	plain := func(request models.ModelRequest) []string {
-		var out []string
-		for _, spec := range request.Tools {
-			if !slices.Contains(request.LoadedTools, spec.ID) {
-				out = append(out, string(jsonOf(t, spec)))
-			}
-		}
-		return out
-	}
-	if !slices.Equal(plain(prev), plain(next)) {
-		t.Errorf("%s: a Tool outside the catalog changed", pair)
-	}
-	want := append(slices.Clone(prev.LoadedTools), loadsBetween(prev, next)...)
-	slices.Sort(want)
-	got := slices.Clone(next.LoadedTools)
-	slices.Sort(got)
-	if !slices.Equal(got, want) {
-		t.Errorf("%s: loaded Tools %v, want the earlier ones and the new loads: %v", pair, got, want)
-	}
-}
-
-// wireBodies encodes every request with the model bridge for one wire API and
-// deferred form, as the model bridge would send it, and returns the JSON bodies and the form the Client used.
-func wireBodies(t *testing.T, api wireName, form wire.DeferredForm, requests []models.ModelRequest) ([]map[string]json.RawMessage, wire.DeferredForm) {
+// wireBodies encodes every request with the model bridge for one wire API, as
+// the model bridge would send it, and returns the JSON bodies.
+func wireBodies(t *testing.T, api wireName, requests []models.ModelRequest) []map[string]json.RawMessage {
 	t.Helper()
 	var mu sync.Mutex
 	var bodies []map[string]json.RawMessage
@@ -389,19 +313,17 @@ func wireBodies(t *testing.T, api wireName, form wire.DeferredForm, requests []m
 		w.Header().Set("Content-Type", "text/event-stream")
 	}))
 	defer server.Close()
-	// Chat Completions has only the list form.
 	var wireAPI wire.API
 	path := "/v1/chat/completions"
-	used := form
 	switch api {
 	case apiAnthropic:
-		wireAPI, path = wire.AnthropicMessages{Deferred: form}, "/v1/messages"
+		wireAPI, path = wire.AnthropicMessages{}, "/v1/messages"
 	case apiResponses:
-		wireAPI, path = wire.Responses{Deferred: form}, "/v1/responses"
+		wireAPI, path = wire.Responses{}, "/v1/responses"
 	case apiGemini:
-		wireAPI, path, used = wire.Gemini{}, "/v1beta/models/m:streamGenerateContent?alt=sse", wire.DeferredFormList
+		wireAPI, path = wire.Gemini{}, "/v1beta/models/m:streamGenerateContent?alt=sse"
 	default:
-		wireAPI, used = wire.ChatCompletions{}, wire.DeferredFormList
+		wireAPI = wire.ChatCompletions{}
 	}
 	client, err := wire.New(wireAPI, wire.Connection{Endpoint: server.URL + path, APIKey: "k"}, models.ModelConfig{Name: "m", Facts: models.ModelFacts{Window: models.WindowUnknown()}})
 	if err != nil {
@@ -419,7 +341,7 @@ func wireBodies(t *testing.T, api wireName, form wire.DeferredForm, requests []m
 	if len(bodies) != len(requests) {
 		t.Fatalf("%d bodies for %d requests", len(bodies), len(requests))
 	}
-	return bodies, used
+	return bodies
 }
 
 // elementsOf decodes a JSON array into its elements, without cache_control.
@@ -436,72 +358,17 @@ func elementsOf(t *testing.T, raw json.RawMessage) []string {
 	return out
 }
 
-// wireToolsOf decodes the tools array into tool entries, unwrapping Gemini's
-// functionDeclarations wrapper.
-func wireToolsOf(t *testing.T, api wireName, raw json.RawMessage) []string {
-	t.Helper()
-	if len(raw) == 0 {
-		return nil
-	}
-	if api != apiGemini {
-		return elementsOf(t, raw)
-	}
-	var wrappers []struct {
-		FunctionDeclarations []json.RawMessage `json:"functionDeclarations"`
-	}
-	if err := json.Unmarshal(raw, &wrappers); err != nil {
-		t.Fatal(err)
-	}
-	if len(wrappers) == 0 {
-		return nil
-	}
-	out := make([]string, len(wrappers[0].FunctionDeclarations))
-	for i, decl := range wrappers[0].FunctionDeclarations {
-		out[i] = string(decl)
-	}
-	return out
-}
-
-// TestToolSearchRequestOnlyGrowsAtItsEnd checks the tool loading part of
-// GOALS.md O3 as the core builds the requests. The tool_search task is played
-// as several Runs across instances and reloads. In every pair of consecutive
-// requests the catalog is the same, and the loaded Tools are the earlier ones
-// and those the Tool Results between the two list as loaded (checkToolLoading).
-func TestToolSearchRequestOnlyGrowsAtItsEnd(t *testing.T) {
-	_, sent := playAcross(t, memStore(), reftasks.ToolSearchTask(), playOptions{})
-	requests := decodeRequests(t, sent)
-	loads := 0
-	for n := 1; n < len(requests); n++ {
-		checkToolLoading(t, fmt.Sprintf("requests %d and %d", n, n+1), requests[n-1], requests[n])
-		if len(loadsBetween(requests[n-1], requests[n])) > 0 {
-			loads++
-		}
-	}
-	if loads < 5 {
-		t.Fatalf("only %d pairs with a load", loads)
-	}
-	t.Logf("%d request pairs, %d of them across a load", len(requests)-1, loads)
-}
-
 // TestWireRequestOnlyGrowsAtItsEnd checks O3 on the bytes the model bridge
-// encodes, for every reference task, on each wire API and each form of deferred
-// tools. Each task is played as in TestRequestOnlyGrowsAtItsEnd, and the
-// model bridge encodes its requests. Between two consecutive requests of a pair:
+// encodes, for every reference task, on each wire API. Each task is played as
+// in TestRequestOnlyGrowsAtItsEnd, and the model bridge encodes its requests.
+// Between two consecutive requests of a pair:
 //
-//   - the instruction keeps its bytes;
+//   - the instruction and the tool list keep their bytes;
 //   - the Messages of the earlier request come first in the later one, byte for
-//     byte, but for the cache marks, which move to the end by design;
-//   - in the native form of deferred tools the tool list keeps its bytes. In
-//     the list form (the form of openai-chat-completions) it changes in exactly
-//     the pairs where a Tool loaded, and only by adding Tools.
-//
-// A task without a catalog never changes its tool list, in either form.
+//     byte, but for the cache marks, which move to the end by design.
 func TestWireRequestOnlyGrowsAtItsEnd(t *testing.T) {
 	t.Parallel()
-	wires := []struct {
-		api                     wireName
-		system, tools, messages string
-	}{
+	wires := []wireFields{
 		{apiAnthropic, "system", "tools", "messages"},
 		{apiResponses, "instructions", "tools", "input"},
 		{apiChat, "", "tools", "messages"},
@@ -512,70 +379,50 @@ func TestWireRequestOnlyGrowsAtItsEnd(t *testing.T) {
 			t.Parallel()
 			_, sent := playAcross(t, memStore(), task, playOptions{})
 			requests := decodeRequests(t, sent)
-			for _, wireAPI := range wires {
-				for _, form := range []wire.DeferredForm{wire.DeferredFormNative, wire.DeferredFormList} {
-					if (wireAPI.api == apiChat || wireAPI.api == apiGemini) && form == wire.DeferredFormNative {
-						continue // Chat Completions and Gemini have no native form.
-					}
-					t.Run(string(wireAPI.api)+"/"+string(form), func(t *testing.T) {
-						t.Parallel()
-						bodies, used := wireBodies(t, wireAPI.api, form, requests)
-						changed := 0
-						for n := 1; n < len(bodies); n++ {
-							prev, next := bodies[n-1], bodies[n]
-							pair := fmt.Sprintf("requests %d and %d", n, n+1)
-							if wireAPI.system != "" && !bytes.Equal(prev[wireAPI.system], next[wireAPI.system]) {
-								t.Errorf("%s: the instruction changed", pair)
-							}
-							loaded := len(loadsBetween(requests[n-1], requests[n])) > 0
-							same := bytes.Equal(prev[wireAPI.tools], next[wireAPI.tools])
-							switch {
-							case used == wire.DeferredFormNative && !same:
-								t.Errorf("%s: the tool list changed in the native form\nbefore: %s\n after: %s", pair, prev[wireAPI.tools], next[wireAPI.tools])
-							case used == wire.DeferredFormList && same == loaded:
-								t.Errorf("%s: the tool list unchanged = %t, but a Tool loaded = %t", pair, same, loaded)
-							}
-							if !same {
-								changed++
-								before, after := wireToolsOf(t, wireAPI.api, prev[wireAPI.tools]), wireToolsOf(t, wireAPI.api, next[wireAPI.tools])
-								for _, tool := range before {
-									if !slices.Contains(after, tool) {
-										t.Errorf("%s: a Tool left the list: %.100s", pair, tool)
-									}
-								}
-							}
-							before, after := elementsOf(t, prev[wireAPI.messages]), elementsOf(t, next[wireAPI.messages])
-							if len(after) < len(before) || !slices.Equal(before, after[:len(before)]) {
-								t.Errorf("%s: the Messages of the earlier request do not come first, byte for byte", pair)
-							}
-						}
-						if task.Name == reftasks.ToolSearchName && used == wire.DeferredFormList && changed == 0 {
-							t.Errorf("the list form never changed its tool list while Tools loaded")
-						}
-					})
-				}
+			for _, fields := range wires {
+				t.Run(string(fields.api), func(t *testing.T) {
+					t.Parallel()
+					checkBodiesGrow(t, fields, wireBodies(t, fields.api, requests))
+				})
 			}
 		})
 	}
 }
 
-// compactingToolSearch plays the tool_search task with an explicit compaction
-// after Run 5, and returns the Session's ID, the store and the requests.
-func compactingToolSearch(t *testing.T) (store.Store, string, []models.ModelRequest) {
-	t.Helper()
-	st := memStore()
-	id, sent := playAcross(t, st, reftasks.ToolSearchTask(), playOptions{compactAfter: 5})
-	return st, id, decodeRequests(t, sent)
+// wireFields names, for one wire API, the fields of a request body that hold
+// the instruction (empty when it is a Message), the tool list and the Messages.
+type wireFields struct {
+	api                     wireName
+	system, tools, messages string
 }
 
-// TestToolSearchRequestAcrossACompaction checks the other half of O3 for
-// Tools that load: when the Session compacts, some of its Tools unload, and
-// that is the one pair where the loaded Tools may lose some. Every other pair
-// follows checkToolLoading. At the compaction the catalog is the same, the
-// loaded Tools are fewer, and the Segment's read_segment may join the Tools.
-func TestToolSearchRequestAcrossACompaction(t *testing.T) {
+// checkBodiesGrow checks each pair of consecutive request bodies.
+func checkBodiesGrow(t *testing.T, fields wireFields, bodies []map[string]json.RawMessage) {
+	t.Helper()
+	for n := 1; n < len(bodies); n++ {
+		prev, next := bodies[n-1], bodies[n]
+		pair := fmt.Sprintf("requests %d and %d", n, n+1)
+		if fields.system != "" && !bytes.Equal(prev[fields.system], next[fields.system]) {
+			t.Errorf("%s: the instruction changed", pair)
+		}
+		if !bytes.Equal(prev[fields.tools], next[fields.tools]) {
+			t.Errorf("%s: the tool list changed\nbefore: %s\n after: %s", pair, prev[fields.tools], next[fields.tools])
+		}
+		before, after := elementsOf(t, prev[fields.messages]), elementsOf(t, next[fields.messages])
+		if len(after) < len(before) || !slices.Equal(before, after[:len(before)]) {
+			t.Errorf("%s: the Messages of the earlier request do not come first, byte for byte", pair)
+		}
+	}
+}
+
+// TestToolListHoldsAcrossACompaction checks O3 on the tool_search task with an
+// explicit compaction after Run 5: the compaction is the one pair where the
+// earlier Messages do not come first, and the tool list keeps its bytes there
+// as in every other pair.
+func TestToolListHoldsAcrossACompaction(t *testing.T) {
 	ctx := context.Background()
-	st, id, requests := compactingToolSearch(t)
+	st := memStore()
+	id, sent := playAcross(t, st, reftasks.ToolSearchTask(), playOptions{compactAfter: 5})
 	final, err := store.Open(ctx, st.Records, id)
 	if err != nil {
 		t.Fatal(err)
@@ -583,64 +430,36 @@ func TestToolSearchRequestAcrossACompaction(t *testing.T) {
 	if len(final.Compactions()) != 1 {
 		t.Fatalf("%d compactions, want 1", len(final.Compactions()))
 	}
-	events, err := store.StoredEvents(ctx, st.Records, id, 0, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var unloaded []string
-	for _, event := range events {
-		if e, ok := event.(core.ToolUnloaded); ok {
-			if e.Why != core.ToolUnloadedWhyCompaction {
-				t.Errorf("%s unloaded for %q, want the compaction", e.ToolID, e.Why)
-			}
-			unloaded = append(unloaded, e.ToolID)
-		}
-	}
-	if len(unloaded) == 0 {
-		t.Fatal("the compaction unloaded nothing")
-	}
-	breaks := 0
+	requests := decodeRequests(t, sent)
+	rewritten := 0
 	for n := 1; n < len(requests); n++ {
 		prev, next := requests[n-1], requests[n]
 		pair := fmt.Sprintf("requests %d and %d", n, n+1)
-		if len(next.LoadedTools) >= len(prev.LoadedTools) && !slices.ContainsFunc(prev.LoadedTools, func(id string) bool { return !slices.Contains(next.LoadedTools, id) }) {
-			checkToolLoading(t, pair, prev, next)
-			continue
+		if !bytes.Equal(jsonOf(t, prev.Tools), jsonOf(t, next.Tools)) {
+			t.Errorf("%s: Tools changed", pair)
 		}
-		breaks++
-		for _, id := range unloaded {
-			if slices.Contains(next.LoadedTools, id) {
-				t.Errorf("%s: %s is still loaded after the compaction unloaded it", pair, id)
-			}
-		}
-		withoutSegment := func(request models.ModelRequest) map[string]string {
-			catalog := catalogOf(t, request)
-			delete(catalog, ref.ReadSegment)
-			return catalog
-		}
-		if before, after := withoutSegment(prev), withoutSegment(next); fmt.Sprint(before) != fmt.Sprint(after) {
-			t.Errorf("%s: the catalog changed at the compaction", pair)
+		if len(next.Messages) < len(prev.Messages) || !bytes.Equal(jsonOf(t, prev.Messages), jsonOf(t, next.Messages[:len(prev.Messages)])) {
+			rewritten++
 		}
 	}
-	if breaks != 1 {
-		t.Fatalf("%d pairs lose a loaded Tool, want the one at the compaction", breaks)
+	if rewritten != 1 {
+		t.Fatalf("%d pairs rewrite earlier Messages, want the one at the compaction", rewritten)
 	}
-	t.Logf("compaction unloaded %v", unloaded)
 }
 
-// TestSameRecordSameRequestAcrossLoadsAndUnloads checks O2 on the tool_search
+// TestSameRecordSameRequestAcrossACompaction checks O2 on the tool_search
 // task, with a compaction after Run 5. At the end of every Run, the Session is
 // inspected by the instance that ran it, by the other instance, and by a new
-// Runner after a reload; the three build the same request. The Runs load Tools
-// by name, by query and by listing a folded ToolSet, and the compaction unloads
-// some, and every Run begins by resolving the ToolSets again.
-func TestSameRecordSameRequestAcrossLoadsAndUnloads(t *testing.T) {
+// Runner after a reload; the three build the same request. The Runs find Tools
+// by name, by query and by listing a folded ToolSet, and every Run begins by
+// resolving the ToolSets again.
+func TestSameRecordSameRequestAcrossACompaction(t *testing.T) {
 	ctx := context.Background()
 	task := reftasks.ToolSearchTask()
-	store := memStore()
-	compared, loadedAtRun := 0, []int{}
+	st := memStore()
+	compared := 0
 	stages := []string{"a", "a", "b", "a"}
-	runner := taskRunner(t, store, task, "a")
+	runner := taskRunner(t, st, task, "a")
 	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: task.Name})
 	if err != nil {
 		t.Fatal(err)
@@ -650,7 +469,7 @@ func TestSameRecordSameRequestAcrossLoadsAndUnloads(t *testing.T) {
 			if err := runner.Close(ctx); err != nil {
 				t.Fatal(err)
 			}
-			runner = taskRunner(t, store, task, stages[i%len(stages)])
+			runner = taskRunner(t, st, task, stages[i%len(stages)])
 		}
 		if result, err := runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: prompt}); err != nil || result.Result.Status != core.RunStatusCompleted {
 			t.Fatalf("Run %d: %v (%s)", i+1, err, result.Result.Status)
@@ -660,34 +479,34 @@ func TestSameRecordSameRequestAcrossLoadsAndUnloads(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		live, err := runner.Inspect(ctx, s.ID, host.InspectConfig{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		want := jsonOf(t, live.Request)
-		loadedAtRun = append(loadedAtRun, len(live.Request.LoadedTools))
-		for name, view := range map[string]*host.Runner{
-			"the other instance":      taskRunner(t, store, task, "other"),
-			"a new Runner (a reload)": taskRunner(t, store, task, runner.Instance()),
-		} {
-			report, err := view.Inspect(ctx, s.ID, host.InspectConfig{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := jsonOf(t, report.Request); !bytes.Equal(got, want) {
-				t.Fatalf("Run %d: %s builds another request\n got: %.300s\nwant: %.300s", i+1, name, got, want)
-			}
-		}
+		checkViewsAgree(t, st, task, runner, s.ID)
 		compared++
 	}
 	if compared != len(task.Prompts) {
 		t.Fatalf("compared %d Runs of %d", compared, len(task.Prompts))
 	}
-	// Run 5 loads shop.address and the compaction after it unloads
-	// carrier.track, which Run 2 loaded and no Run called, so the count does
-	// not grow at Run 5; Run 6 loads carrier.track again.
-	if loadedAtRun[4] != loadedAtRun[3] || loadedAtRun[5] != loadedAtRun[4]+1 {
-		t.Errorf("loaded Tools at the end of each Run: %v; want the compaction to unload one, and Run 6 to load it again", loadedAtRun)
+}
+
+// checkViewsAgree inspects the Session id on runner, on another instance and on
+// a new Runner of the same instance, and fails when they build other requests.
+func checkViewsAgree(t *testing.T, st store.Store, task reftasks.Task, runner *host.Runner, id string) {
+	t.Helper()
+	ctx := context.Background()
+	live, err := runner.Inspect(ctx, id, host.InspectConfig{})
+	if err != nil {
+		t.Fatal(err)
 	}
-	t.Logf("loaded Tools at the end of each Run: %v", loadedAtRun)
+	want := jsonOf(t, live.Request)
+	for name, view := range map[string]*host.Runner{
+		"the other instance":      taskRunner(t, st, task, "other"),
+		"a new Runner (a reload)": taskRunner(t, st, task, runner.Instance()),
+	} {
+		report, err := view.Inspect(ctx, id, host.InspectConfig{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := jsonOf(t, report.Request); !bytes.Equal(got, want) {
+			t.Fatalf("%s builds another request after %d Messages\n got: %.300s\nwant: %.300s", name, len(live.Request.Messages), got, want)
+		}
+	}
 }

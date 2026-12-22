@@ -31,10 +31,8 @@ var chatReservedFields = []string{"tool_choice", "parallel_tool_calls", "max_com
 
 // Encode implements API. The model's facts steer one thing: with
 // RoundReasoning the reasoning of an earlier Round is left out of the history.
-// The Chat Completions API has no native form of deferred tools, so a Session
-// with a catalog gets the tools loaded so far, and the list grows when one
-// loads. It sends Sampling.Temperature and MaxTokens, and refuses a request
-// that sets a reasoning effort or summary, which it cannot carry.
+// It sends Sampling.Temperature and MaxTokens, and refuses a request that sets a
+// reasoning effort or summary, which it cannot carry.
 func (w ChatCompletions) Encode(call Call) (*Request, error) {
 	body, names, err := encodeChatRequest(call.Model, call.Request)
 	if err != nil {
@@ -219,11 +217,12 @@ func checkChatParts(parts []models.ContentPart) error {
 func chatToolCalls(calls []models.ToolCall, names map[string]string) ([]chatToolCall, error) {
 	var out []chatToolCall
 	for _, call := range calls {
-		name, err := assignFunctionName(names, call.ToolID)
+		toolID, arguments := call.Written()
+		name, err := assignFunctionName(names, toolID)
 		if err != nil {
 			return nil, err
 		}
-		wire := chatToolCall{ID: string(call.ID), Type: "function", Function: chatFunctionCall{Name: name, Arguments: string(replayArguments(call.Arguments))}}
+		wire := chatToolCall{ID: string(call.ID), Type: "function", Function: chatFunctionCall{Name: name, Arguments: string(replayArguments(arguments))}}
 		// The call's extra_content goes back as it came. Another wire API's
 		// artifact, such as a Responses item ID, is not an object.
 		if isJSONObject(call.Signature) {

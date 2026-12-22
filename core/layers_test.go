@@ -51,6 +51,7 @@ var fileLayer = map[string]int{
 	"toolset.go":      layerMechanism,
 	"transcript.go":   layerMechanism,
 	// Session and Loop
+	"callthrough.go":      layerSession,
 	"estimate.go":         layerSession,
 	"eventwrite.go":       layerSession,
 	"hostlink.go":         layerSession,
@@ -58,6 +59,7 @@ var fileLayer = map[string]int{
 	"inspect.go":          layerSession,
 	"loop.go":             layerSession,
 	"notice.go":           layerSession,
+	"pick.go":             layerSession,
 	"queue.go":            layerSession,
 	"reply.go":            layerSession,
 	"request.go":          layerSession,
@@ -70,7 +72,6 @@ var fileLayer = map[string]int{
 	"toolbatch.go":        layerSession,
 	"toolrefresh.go":      layerSession,
 	"toolregistry.go":     layerSession,
-	"toolsearch.go":       layerSession,
 	"toolsource.go":       layerSession,
 	"toolworker.go":       layerSession,
 	"turn.go":             layerSession,

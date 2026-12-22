@@ -251,7 +251,7 @@ The package `testkit` is `internal/testkit`: every module of this repository imp
 | a pre-populated Session Record | `testkit.NewRecord("q", "a", ...)` |
 | a provider's wire API and its quirks over HTTP: a refusal as too long (before output and mid-stream), a cut stream, cached tokens, a reasoning replay, a mid-conversation `system` or `developer` message, a slow reply | `wiretest.New()` in `models/wiretest` behind `httptest.NewServer`; quirks by `[quirk:name]` in the last user text; `g.Requests()` records every request; in the module `models`, `go run ./wiretest/cmd/fakemodel` serves it on a port |
 | the echo and demo models used by the CLI and the reference service | `testkit.EchoModel`, `testkit.DemoModel`, `testkit.DemoEchoTool()` |
-| the reference workload's tasks, with their fake models and checks | `reftasks.ReferenceTasks()` in `internal/reftasks`; `reftasks.ToolSearchTask()` is the one whose tools load, with `Task.Options` for its ToolSets and `reftasks.WithLoadedToolsOf` to copy a history with its loads; `reftasks.LongSession(reftasks.LongSessionConfig{Turns, PerRun, ResultBytes, Window, Recap})` builds a Session that compacts and merges, and `LongSessionTask()` is the 2,000-Turn task of the long-Session goal (`O4` in `pmo`), played only when named |
+| the reference workload's tasks, with their fake models and checks | `reftasks.ReferenceTasks()` in `internal/reftasks`; `reftasks.ToolSearchTask()` is the one whose tools are behind `call`, with `Task.Options` for its ToolSets; `reftasks.LongSession(reftasks.LongSessionConfig{Turns, PerRun, ResultBytes, Window, Recap})` builds a Session that compacts and merges, and `LongSessionTask()` is the 2,000-Turn task of the long-Session goal (`O4` in `pmo`), played only when named |
 | play tasks through a Runner and measure them (Runtime `eval` items in `pmo`) | `workload.Run` in `internal/workload`; `go run ./internal/cmd/gotato-workload` prints the report |
 
 <a id="agents-cli-scenario-loop"></a>
@@ -365,4 +365,4 @@ A breaking change to the public Go API, the HTTP contract or the event kinds mus
 2. Run `scripts/check.sh` on the modules you touched, and see it pass.
 3. Run `pmo check` and `pmo render --check`, and verify that `project.pmo` and all updated docs (`CHANGELOG.md`, `DESIGNS.md`, `README.md`, `specs/`) are committed together.
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.3 -->

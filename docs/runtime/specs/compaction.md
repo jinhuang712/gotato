@@ -58,8 +58,7 @@ Steps run top to bottom, and only step 5 writes.
      │   ◀── Recap, or an error ── │                      │
      │ 4 the Builder builds the Segment                   │
      │ 5 segment_closed + Checkpoint ── one batch ──────▶ │  ◀ the only write
-     │ 6 tool_unloaded, one per tool not kept             │
-     │ 7 merge, if the Segments pass their budget         │
+     │ 6 merge, if the Segments pass their budget         │
 ```
 
 The model writes the Recap and may suggest a budget in the same reply. The Runtime checks the suggestion before building the Segment. A failed Recap leaves the mechanical budget in force. The Segment and the Checkpoint go in one batch, so either both exist or neither does. With the default `SegmentStore`, the Record, the batch is queued and the Writer writes it at the next Step of the Turn.
@@ -83,7 +82,7 @@ The table lists the parts a team can replace. A nil part is its default.
 
 | Part | Answers | Default |
 |---|---|---|
-| `SegmentStore` | where the Segments, the tail and the loaded Tools live, and how a batch is written | `*record.Record` |
+| `SegmentStore` | where the Segments and the tail live, and how a batch is written | `*record.Record` |
 | `Trigger` | is a compaction due, and why | `CeilingTrigger` |
 | `Cutter` | where the tail starts | `TailBudget` |
 | `Builder` | the words of the Segment | `CodeSegments` |
@@ -245,9 +244,9 @@ On demand, a call that does nothing says why: `below_min_tokens`, or `nothing_to
 A crash leaves no half-compaction: the Context is what the last Checkpoint lists.
 
 ```text
- step         1 cut   2 started   3 Recap   4 build   5 write    6 unload   7 merge
- a crash      nothing  an Event    nothing   nothing   all or     the Event  Segments
- here leaves           only                            none       is lost    unmerged
+ step         1 cut   2 started   3 Recap   4 build   5 write    6 merge
+ a crash      nothing  an Event    nothing   nothing   all or     Segments
+ here leaves           only                            none       unmerged
 ┌─────────────────┬──────────────────────────────────────────────────────────┐
 │ Recap fails     │ the Segment is kept without a Recap (recap_error, text)  │
 │ write refused   │ the Store keeps nothing of the batch; the Writer stops   │
@@ -269,4 +268,4 @@ The ceiling is a hard line and not a cost knob; the soft ceiling is the line for
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [A request only grows at its end](../DESIGNS.md#a-request-only-grows-at-its-end) and [The Context is a bounded view](../DESIGNS.md#the-context-is-a-bounded-view), *Compaction*, and decisions *Compaction closes what came since the last Checkpoint into a Segment, and never rewrites a Segment*, *Code builds a Segment, and the Agent's own model writes only the Recap*, *A Segment is written once, and a Checkpoint points to it*, *A limit guards a real failure, and sizes follow the model's window*, *Compaction moves content out of the Context and never makes it unreadable*, *Compaction and read-back are a fixed frame that keeps the guarantees, around parts a user can replace*, *Past the soft ceiling, a Session compacts when its Run ends* and *The estimate sizes what the model reads, and the provider's count sizes the rest*.
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.3 -->

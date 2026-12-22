@@ -2,7 +2,6 @@ package host_test
 
 import (
 	"context"
-	"encoding/json"
 	"reflect"
 	"slices"
 	"sync"
@@ -94,7 +93,7 @@ func TestAnAgentsCapHidesTheToolsOfItsToolSets(t *testing.T) {
 	}
 }
 
-// A ToolSet installed listed or folded is behind search_tools, and one installed
+// A ToolSet installed listed or folded is behind pick and call, and one installed
 // active is visible always.
 func TestToolSetModesSetHowTheModelSeesATool(t *testing.T) {
 	t.Parallel()
@@ -110,8 +109,8 @@ func TestToolSetModesSetHowTheModelSeesATool(t *testing.T) {
 		if got := slices.Contains(ids, "files.read"); got != visible {
 			t.Errorf("mode %q: files.read offered = %v, want %v (%v)", mode, got, visible, ids)
 		}
-		if !visible && !slices.Contains(ids, models.SearchToolName) {
-			t.Errorf("mode %q: search_tools is not offered: %v", mode, ids)
+		if !visible && (!slices.Contains(ids, models.PickToolName) || !slices.Contains(ids, models.CallToolName)) {
+			t.Errorf("mode %q: pick and call are not offered: %v", mode, ids)
 		}
 	}
 }
@@ -137,9 +136,8 @@ func (s *recordingSearcher) Search(_ context.Context, query string, tools []mode
 // builds, each through the Runner's own option.
 func TestAnAgentsSamplingExtensionsAndSearcherReachItsSession(t *testing.T) {
 	t.Parallel()
-	arguments, _ := json.Marshal(map[string][]string{"queries": {"read the file"}})
 	model := testkit.NewFakeModel(
-		testkit.ToolCalls(models.ToolCall{ID: "q1", ToolID: models.SearchToolName, Arguments: arguments}),
+		testkit.ToolCalls(models.ToolCall{ID: "q1", ToolID: models.PickToolName, Arguments: []byte(`{"query":"read the file"}`)}),
 		testkit.Text("done"),
 	)
 	searcher := &recordingSearcher{}

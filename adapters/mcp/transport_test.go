@@ -140,8 +140,8 @@ func TestARunsToolCallCarriesTheTokenOfItsUser(t *testing.T) {
 	set := newSet(t, gmcp.StreamableHTTP(httpServer.URL, gmcp.WithHTTPClient(client)))
 	for _, user := range []string{"alice", "bob", "alice"} {
 		model := testkit.NewFakeModel(
-			testkit.ToolCalls(models.ToolCall{ID: "s1", ToolID: models.SearchToolName, Arguments: []byte(`{"queries":["echo"]}`)}),
-			testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: "crm.echo", Arguments: []byte(`{"text":"hi"}`)}),
+			testkit.ToolCalls(models.ToolCall{ID: "s1", ToolID: models.PickToolName, Arguments: []byte(`{"query":"echo"}`)}),
+			testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: models.CallToolName, Arguments: []byte(`{"tool":"crm.echo","arguments":{"text":"hi"}}`)}),
 			testkit.Text("done"),
 		)
 		session, err := core.NewSession(context.Background(), core.WithModel(model), core.WithFoldedToolSet(set), core.WithMaxEffect(models.ToolEffectRead))

@@ -1,7 +1,6 @@
 package wiretest
 
 import (
-	"encoding/json"
 	"slices"
 )
 
@@ -16,17 +15,14 @@ func (responsesWire) stream(s *sseWriter, p *parsed, pl *plan, _ *quirks) {
 	if pl.reasoning != "" {
 		r.reasoning()
 	}
-	switch {
-	case pl.call == nil:
-		if !r.message() {
-			return
-		}
-	case pl.call.search:
-		r.searchCall(tag)
-	default:
-		if !r.functionCall(tag) {
-			return
-		}
+	var whole bool
+	if pl.call == nil {
+		whole = r.message()
+	} else {
+		whole = r.functionCall(tag)
+	}
+	if !whole {
+		return
 	}
 	completed := r.response("completed", r.output)
 	completed["usage"] = r.usage()
@@ -122,21 +118,6 @@ func (r *responsesStream) message() bool {
 	r.ev("response.output_item.done", map[string]any{"output_index": index, "item": item})
 	r.output = append(r.output, item)
 	return true
-}
-
-// searchCall writes the model's search: a tool_search_call item, whose
-// arguments are an object and which streams no argument deltas.
-func (r *responsesStream) searchCall(tag string) {
-	pl, index := r.pl, r.index
-	id := "tsc_" + tag
-	callID := "call_" + pl.id
-	var args map[string]any
-	_ = json.Unmarshal([]byte(pl.call.args), &args)
-	item := map[string]any{"id": id, "type": "tool_search_call", "status": "in_progress", "call_id": callID, "execution": "client", "arguments": args}
-	r.ev("response.output_item.added", map[string]any{"output_index": index, "item": item})
-	done := map[string]any{"id": id, "type": "tool_search_call", "status": "completed", "call_id": callID, "execution": "client", "arguments": args}
-	r.ev("response.output_item.done", map[string]any{"output_index": index, "item": done})
-	r.output = append(r.output, done)
 }
 
 // functionCall writes the function_call item, and reports false when a

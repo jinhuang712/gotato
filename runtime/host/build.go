@@ -51,21 +51,17 @@ func (r *Runner) buildSession(ctx context.Context, spec profile.AgentProfile, s 
 		options = append(options, core.WithExtension(extension))
 	}
 	for _, set := range spec.ToolSets {
-		switch set.Mode {
-		case profile.ToolSetFolded:
-			options = append(options, core.WithFoldedToolSet(set.Set))
-		case profile.ToolSetActive:
-			options = append(options, core.WithActiveToolSet(set.Set))
-		default:
-			options = append(options, core.WithToolSet(set.Set))
-		}
+		options = append(options, toolSetOption(set))
 	}
 	if spec.ToolSearcher != nil {
 		options = append(options, core.WithToolSearcher(spec.ToolSearcher))
 	}
 	source := &sessionTools{spec: spec, session: s}
+	if len(spec.PickSources) > 0 {
+		options = append(options, core.WithPickSource(pickedTools{source}))
+	}
 	options = append(options, core.WithToolSource(source), core.WithReadBack(r.readBack(spec, s)),
-		// A Tool switched off for the Session is never in the catalog, found or loaded.
+		// A Tool switched off for the Session is never found by pick nor run by call.
 		core.WithToolFilter(source.active))
 	if spec.MaxEffect != models.ToolEffectUnspecified {
 		options = append(options, core.WithMaxEffect(spec.MaxEffect))
@@ -79,6 +75,18 @@ func (r *Runner) buildSession(ctx context.Context, spec profile.AgentProfile, s 
 		return nil, nil, err
 	}
 	return agent, auto, nil
+}
+
+// toolSetOption installs set on a live Session the way its mode says.
+func toolSetOption(set profile.ToolSet) core.SessionOption {
+	switch set.Mode {
+	case profile.ToolSetFolded:
+		return core.WithFoldedToolSet(set.Set)
+	case profile.ToolSetActive:
+		return core.WithActiveToolSet(set.Set)
+	default:
+		return core.WithToolSet(set.Set)
+	}
 }
 
 // sessionTranscript is the Transcript of a live Session over s: the writer
@@ -114,13 +122,11 @@ func (u unjournaled) Messages() []models.Message { return u.rec.Messages() }
 
 func (u unjournaled) Append(m models.Message) error { return u.rec.Append(m) }
 
-func (u unjournaled) LoadedTools() []string { return u.rec.LoadedTools() }
-
-// Capabilities says what a Run that is not saved has: the Record's ID and
-// loaded Tools, and no Journal, no Events and no spill, so the live Session
-// numbers its Events in memory and stores none.
+// Capabilities says what a Run that is not saved has: the Record's ID, and no
+// Journal, no Events and no spill, so the live Session numbers its Events in
+// memory and stores none.
 func (u unjournaled) Capabilities() core.Capabilities {
-	return core.Capabilities{ID: u.rec.ID(), Loaded: u}
+	return core.Capabilities{ID: u.rec.ID()}
 }
 
 // CacheKey is the ModelRequest.CacheKey the Runner gives every Turn of a

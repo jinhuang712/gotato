@@ -64,9 +64,9 @@ type Tool interface {
 }
 
 // ToolSet is a named group of Tools from one source, such as an MCP server. It
-// is a grouping, not the unit of loading: the Model loads its Tools one by one
-// with search_tools, unless the ToolSet is installed active. Resolution must
-// be deterministic, and a failure must not partially register the returned
+// is a grouping, not the unit of use: the Model finds its Tools one by one
+// with pick and runs them with call, unless the ToolSet is installed active.
+// Resolution must be deterministic, and a failure must not partially register the returned
 // collection: a ToolSet whose Tools fails, or that returns one bad Tool (see
 // Tool), is unavailable as a whole. A Tool's ID in the Session is
 // "<set>.<tool>".

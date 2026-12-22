@@ -60,12 +60,11 @@ type file struct {
 	APIKey   string            `yaml:"api_key"`
 	Headers  map[string]string `yaml:"headers"`
 
-	// CacheKeyHeader is Connection's field of the same name; CacheKeyField,
-	// AnthropicVersion and DeferredTools are the wire's own options.
-	CacheKeyHeader   string            `yaml:"cache_key_header"`
-	CacheKeyField    string            `yaml:"cache_key_field"`
-	AnthropicVersion string            `yaml:"anthropic_version"`
-	DeferredTools    wire.DeferredForm `yaml:"deferred_tools"`
+	// CacheKeyHeader is Connection's field of the same name; CacheKeyField and
+	// AnthropicVersion are the wire's own options.
+	CacheKeyHeader   string `yaml:"cache_key_header"`
+	CacheKeyField    string `yaml:"cache_key_field"`
+	AnthropicVersion string `yaml:"anthropic_version"`
 
 	// Model is the model's name, and the rest is what the model is: its
 	// facts (Window is a number or "unknown", and must be stated) and its
@@ -257,9 +256,6 @@ func (in file) chatWire() (wire.API, error) {
 	if in.AnthropicVersion != "" {
 		return nil, fmt.Errorf("anthropic_version applies to %s only", APIAnthropicMessages)
 	}
-	if in.DeferredTools != "" && in.DeferredTools != wire.DeferredFormList {
-		return nil, fmt.Errorf("deferred_tools %q: %s has only the list form", in.DeferredTools, APIChatCompletions)
-	}
 	return wire.ChatCompletions{CacheKeyField: in.CacheKeyField}, nil
 }
 
@@ -267,14 +263,14 @@ func (in file) responsesWire() (wire.API, error) {
 	if in.AnthropicVersion != "" {
 		return nil, fmt.Errorf("anthropic_version applies to %s only", APIAnthropicMessages)
 	}
-	return wire.Responses{CacheKeyField: in.CacheKeyField, Deferred: in.DeferredTools}, nil
+	return wire.Responses{CacheKeyField: in.CacheKeyField}, nil
 }
 
 func (in file) anthropicWire() (wire.API, error) {
 	if in.CacheKeyField != "" {
 		return nil, fmt.Errorf("cache_key_field is not supported by %s, which caches by cache_control", APIAnthropicMessages)
 	}
-	return wire.AnthropicMessages{Version: in.AnthropicVersion, Deferred: in.DeferredTools}, nil
+	return wire.AnthropicMessages{Version: in.AnthropicVersion}, nil
 }
 
 func (in file) geminiWire() (wire.API, error) {
@@ -283,9 +279,6 @@ func (in file) geminiWire() (wire.API, error) {
 	}
 	if in.CacheKeyField != "" {
 		return nil, fmt.Errorf("cache_key_field is not supported by %s", APIGemini)
-	}
-	if in.DeferredTools != "" && in.DeferredTools != wire.DeferredFormList {
-		return nil, fmt.Errorf("deferred_tools %q: %s has only the list form", in.DeferredTools, APIGemini)
 	}
 	return wire.Gemini{}, nil
 }

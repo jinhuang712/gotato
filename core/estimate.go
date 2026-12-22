@@ -211,9 +211,11 @@ func imageTokens(data []byte) int {
 	return max(1, config.Width*config.Height/pixelsPerImageToken)
 }
 
-// callBytes is the bytes of a Tool call: its ID, its Tool and its arguments.
+// callBytes is the bytes of a Tool call: its ID, its Tool and its arguments, as
+// the Model wrote them.
 func callBytes(call models.ToolCall) int {
-	return len(call.ID) + len(call.ToolID) + len(call.Arguments)
+	toolID, arguments := call.Written()
+	return len(call.ID) + len(toolID) + len(arguments)
 }
 
 // messagesBytes is the bytes the model reads of messages, those cut off

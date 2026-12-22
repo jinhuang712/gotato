@@ -114,7 +114,7 @@ func (c contextInspector) check(ctx context.Context, final *record.Record, build
 			mismatch(fmt.Sprintf("a Turn was built from %d messages, but the Session holds %d", b.messages, len(messages)))
 			continue
 		}
-		s := record.New(record.WithMetadata(final.Metadata()), record.WithMessages(messages[:b.messages]...), reftasks.WithLoadedToolsOf(messages[:b.messages]))
+		s := record.New(record.WithMetadata(final.Metadata()), record.WithMessages(messages[:b.messages]...))
 		if _, err := store.CreateWriter(ctx, c.store.Records, s, c.runner.Instance()); err != nil {
 			mismatch("saving the Transcript to inspect: " + err.Error())
 			continue

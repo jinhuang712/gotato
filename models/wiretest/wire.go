@@ -38,14 +38,7 @@ type parsed struct {
 	maxOutput int
 	tools     []toolDef
 	events    []event
-	// loaded holds the deferred tools the conversation loaded, by name.
-	loaded map[string]bool
-	// searchName is the name of the search tool, or "" when the request has
-	// none; nativeSearch says it is the Responses tool_search tool, which
-	// the model calls with a tool_search_call item.
-	searchName   string
-	nativeSearch bool
-	midSystem    []int
+	midSystem []int
 	// store and include are the Responses API's fields of those names.
 	store   *bool
 	include []string
@@ -63,41 +56,13 @@ type parsed struct {
 type toolDef struct {
 	name   string
 	schema map[string]any
-	// deferred is a tool the model does not see until it is loaded
-	// (defer_loading).
-	deferred bool
 }
 
 // event is one step of the conversation as the model reads it: a text the
 // user wrote, or a Tool Result.
 type event struct {
 	toolResult bool
-	// search says the Tool Result answers the search tool.
-	search bool
-	text   string
-}
-
-// visibleTools are the tools the model can call: those that are not deferred,
-// and the deferred ones a tool_reference or a tool_search_output loaded.
-func (p *parsed) visibleTools() []toolDef {
-	var out []toolDef
-	for _, t := range p.tools {
-		if !t.deferred || p.loaded[t.name] {
-			out = append(out, t)
-		}
-	}
-	return out
-}
-
-// wireName is a tool ID as the model bridge names it for a provider: every
-// character outside [A-Za-z0-9_-] becomes "_".
-func wireName(id string) string {
-	return strings.Map(func(r rune) rune {
-		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-' {
-			return r
-		}
-		return '_'
-	}, id)
+	text       string
 }
 
 // systemTags are the tags Gotato writes into a conversation; a text that

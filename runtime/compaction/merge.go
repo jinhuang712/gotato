@@ -248,7 +248,6 @@ func (m merging) commit(result MergeResult, segments []core.Segment, count int, 
 		TokenRate:         rate,
 		ElapsedMS:         elapsedMillis(m.started),
 		RecapElapsedMS:    m.recapElapsedMS,
-		LoadedTools:       store.LoadedTools(),
 	}
 	numbers := make([]int, count)
 	for i, segment := range replaced {
@@ -351,8 +350,7 @@ func buildMerged(number int, segments []core.Segment, recap string, loc *time.Lo
 	return merged
 }
 
-// absorbSegment adds segment to merged: its range, its times and the loaded
-// Tools it called.
+// absorbSegment adds segment to merged: its range and its times.
 func absorbSegment(merged *core.Segment, segment core.Segment) {
 	if len(segment.Merged) > 0 {
 		merged.Merged = append(merged.Merged, segment.Merged...)
@@ -364,10 +362,5 @@ func absorbSegment(merged *core.Segment, segment core.Segment) {
 	}
 	if segment.To.After(merged.To) {
 		merged.To = segment.To
-	}
-	for _, id := range segment.LoadedTools {
-		if !slices.Contains(merged.LoadedTools, id) {
-			merged.LoadedTools = append(merged.LoadedTools, id)
-		}
 	}
 }

@@ -229,7 +229,8 @@ func appendGeminiThoughtPart(parts []geminiPart, signature []byte) []geminiPart 
 func appendGeminiToolCalls(parts []geminiPart, calls []models.ToolCall, names map[string]string, callNames map[models.ToolCallID]string) ([]geminiPart, error) {
 	hasSig := anyGeminiCallSignature(calls)
 	for i, call := range calls {
-		name, err := assignFunctionName(names, call.ToolID)
+		toolID, arguments := call.Written()
+		name, err := assignFunctionName(names, toolID)
 		if err != nil {
 			return nil, err
 		}
@@ -242,7 +243,7 @@ func appendGeminiToolCalls(parts []geminiPart, calls []models.ToolCall, names ma
 			FunctionCall: &geminiFunctionCall{
 				ID:   geminiCallID(call.ID),
 				Name: name,
-				Args: json.RawMessage(replayArguments(call.Arguments)),
+				Args: json.RawMessage(replayArguments(arguments)),
 			},
 			ThoughtSignature: sig,
 		})

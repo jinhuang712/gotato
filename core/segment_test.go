@@ -20,7 +20,7 @@ func TestSegmentClosedRoundTrips(t *testing.T) {
 		ToolCalls: []core.ToolCallLine{
 			{At: at, ToolID: "logs.query", Args: `{"a":1}`, Status: models.ToolResultStatusOK, Count: 2},
 		},
-		Recap: "## What happened\n- x", LoadedTools: []string{"logs.tail"},
+		Recap: "## What happened\n- x",
 	}
 	event := core.SegmentClosed{Time: at, SessionID: "s1", Number: 9, Segment: segment}
 	data, err := core.MarshalEvent(event)
@@ -41,11 +41,11 @@ func TestSegmentClosedRoundTrips(t *testing.T) {
 
 func TestSegmentCloneSharesNothing(t *testing.T) {
 	t.Parallel()
-	segment := core.Segment{Messages: []models.Message{models.UserMessage("a")}, LoadedTools: []string{"x"}, ToolCalls: []core.ToolCallLine{{ToolID: "t"}}}
+	segment := core.Segment{Messages: []models.Message{models.UserMessage("a")}, ToolCalls: []core.ToolCallLine{{ToolID: "t"}}}
 	clone := segment.Clone()
 	clone.Messages[0].Parts[0].Text = "b"
-	clone.LoadedTools[0], clone.ToolCalls[0].ToolID = "y", "u"
-	if models.TextOf(segment.Messages[0]) != "a" || segment.LoadedTools[0] != "x" || segment.ToolCalls[0].ToolID != "t" {
+	clone.ToolCalls[0].ToolID = "u"
+	if models.TextOf(segment.Messages[0]) != "a" || segment.ToolCalls[0].ToolID != "t" {
 		t.Fatal("a clone shares memory with its Segment")
 	}
 }

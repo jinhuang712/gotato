@@ -133,12 +133,12 @@ func TestAnInvalidToolFromASourceLeavesTheToolsAsTheyWere(t *testing.T) {
 	set, _ := ordersSet()
 	source := &dynamicSource{tools: []models.Tool{&docTool{id: "notes", effect: models.ToolEffectRead}}}
 	model := &recordingModel{scripts: [][]models.ModelEvent{
-		searchCall("s", map[string]any{"names": []string{"orders.lookup"}}),
+		pickFor("s", "orders.lookup"),
 		finalScript("one"),
 		finalScript("two"),
 	}}
 	agent := newSearchSession(t, model, WithToolSet(set), WithToolSource(source))
-	runCollecting(t, agent, "one")
+	play(t, agent, "one")
 	snapshot := func() string {
 		encoded, err := json.Marshal(map[string]any{"tools": agent.Tools(), "toolsets": agent.ToolSets()})
 		if err != nil {
@@ -147,7 +147,7 @@ func TestAnInvalidToolFromASourceLeavesTheToolsAsTheyWere(t *testing.T) {
 		return string(encoded)
 	}
 	before := snapshot()
-	for _, bad := range []models.Tool{&docTool{id: ""}, &docTool{id: models.SearchToolName}, &docTool{id: "orders.lookup"}} {
+	for _, bad := range []models.Tool{&docTool{id: ""}, &docTool{id: models.PickToolName}, &docTool{id: "orders.lookup"}} {
 		source.set(&docTool{id: "notes", effect: models.ToolEffectRead}, &docTool{id: "extra"}, bad)
 		if _, err := agent.InspectContext(context.Background()); err == nil {
 			t.Fatalf("InspectContext took the invalid Tool %q", bad.Spec().ID)
@@ -156,12 +156,12 @@ func TestAnInvalidToolFromASourceLeavesTheToolsAsTheyWere(t *testing.T) {
 			t.Fatalf("an invalid Tool %q changed the Session:\n%s\n%s", bad.Spec().ID, before, after)
 		}
 	}
-	runCollecting(t, agent, "two")
+	play(t, agent, "two")
 	if after := snapshot(); after != before {
 		t.Fatalf("a Run with an invalid Tool changed the Session:\n%s\n%s", before, after)
 	}
-	if got := descriptionOf(model, 2, models.SearchToolName); got != descriptionOf(model, 0, models.SearchToolName) {
-		t.Fatalf("the catalog changed:\n%q\n%q", descriptionOf(model, 0, models.SearchToolName), got)
+	if got := descriptionOf(model, 2, models.PickToolName); got != descriptionOf(model, 0, models.PickToolName) {
+		t.Fatalf("the catalog changed:\n%q\n%q", descriptionOf(model, 0, models.PickToolName), got)
 	}
 }
 

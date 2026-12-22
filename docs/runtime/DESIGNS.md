@@ -62,18 +62,18 @@ Legacy guideline: `1`.
 
 `a-request-only-grows-at-its-end`
 
-At scale, what the model reads costs more than what the service holds ([PHILOSOPHY.md → 4](PHILOSOPHY.md#4-where-is-agent-as-a-service-going)). A provider serves the part of a request it has seen from its prompt cache at a fraction of the price, while every byte of it is the same. So what never changes comes first, what grows comes last, and a change Gotato makes itself is told at the end and not rewritten at the top. The same Record giving the same bytes is not enough: a rule that reordered the tools at every load would make the provider read everything after them at full price. A few decisions change bytes already sent, on purpose and at a known moment, and each says why the cost is worth it.
+At scale, what the model reads costs more than what the service holds ([PHILOSOPHY.md → 4](PHILOSOPHY.md#4-where-is-agent-as-a-service-going)). A provider serves the part of a request it has seen from its prompt cache at a fraction of the price, while every byte of it is the same. So what never changes comes first, what grows comes last, and a change Gotato makes itself is told at the end and not rewritten at the top. The same Record giving the same bytes is not enough: a rule that reordered the tools at every change would make the provider read everything after them at full price. A few decisions change bytes already sent, on purpose and at a known moment, and each says why the cost is worth it.
 
 It costs freedom to tidy: old content stays where it is, and every correction is a new entry at the end.
 
 **Ask:** does this change any byte the provider has already been sent?
 
-- **Decisions:** *The request is laid out for the provider's cache, and a change is appended* the request is laid out for the cache; *A notice is a Message of its own kind, kept in the Record* notices; *Reasoning goes back for the current Round where the provider allows it* reasoning for the current Round; *A Tool is the unit of loading, found through a catalog* tools load from a catalog; *A Segment is written once, and a Checkpoint points to it* a Segment is written once; *Compaction closes what came since the last Checkpoint into a Segment, and never rewrites a Segment* compaction closes a Segment; *The gateway is four layers a team can replace, over one core description of the model* a model bridge in layers; *Compaction and read-back are a fixed frame that keeps the guarantees, around parts a user can replace* compaction as a frame with parts.
+- **Decisions:** *The request is laid out for the provider's cache, and a change is appended* the request is laid out for the cache; *A notice is a Message of its own kind, kept in the Record* notices; *Reasoning goes back for the current Round where the provider allows it* reasoning for the current Round; *A Tool is the unit of loading, found through a catalog* tools are found through a catalog; *Declare the native tools, and reach every other tool through pick and call* a definition is appended and the tool list stays; *A Segment is written once, and a Checkpoint points to it* a Segment is written once; *Compaction closes what came since the last Checkpoint into a Segment, and never rewrites a Segment* compaction closes a Segment; *The gateway is four layers a team can replace, over one core description of the model* a model bridge in layers; *Compaction and read-back are a fixed frame that keeps the guarantees, around parts a user can replace* compaction as a frame with parts.
 - **How it works:** [the Context](specs/context.md), [tools](specs/tools.md), [the Model Extension](../models/specs/model.md).
 
 Legacy guideline: `2`.
 
-**Shaped by** (9):
+**Shaped by** (10):
 
 - The request is laid out for the provider's cache, and a change is appended
 - Reasoning goes back for the current Round where the provider allows it
@@ -84,6 +84,7 @@ Legacy guideline: `2`.
 - The gateway is four layers a team can replace, over one core description of the model
 - Compaction and read-back are a fixed frame that keeps the guarantees, around parts a user can replace
 - Runtime context is strictly append-only and rebases prefix only on compaction
+- Declare the native tools, and reach every other tool through pick and call
 
 ---
 
@@ -364,4 +365,4 @@ Legacy guideline: `12`.
 - Gotato is a light library, tested with fake models, with a versioned contract
 - The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.3 -->

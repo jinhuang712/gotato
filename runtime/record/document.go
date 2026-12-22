@@ -29,8 +29,6 @@ type Document struct {
 	Usage       models.Usage      `json:"usage"`
 	Compactions []core.Compaction `json:"compactions,omitempty"`
 	Metadata    map[string]string `json:"metadata,omitempty"`
-	// LoadedTools are the Tools the model loaded (Record.LoadedTools).
-	LoadedTools []string `json:"loaded_tools,omitempty"`
 	// Segments are the Segments the Messages start with (Record.Segments);
 	// their rendered Messages are the first of Messages.
 	Segments []core.Segment `json:"segments,omitempty"`
@@ -81,7 +79,6 @@ func (s *Record) Snapshot() Document {
 		Usage:         s.usage,
 		Compactions:   slices.Clone(s.compactions),
 		Metadata:      maps.Clone(s.metadata),
-		LoadedTools:   slices.Clone(s.loaded),
 		Segments:      s.segmentsLocked(),
 		Seq:           s.head,
 	}
@@ -112,7 +109,6 @@ func FromDocument(doc Document) (*Record, error) {
 		usage:       doc.Usage,
 		compactions: slices.Clone(doc.Compactions),
 		metadata:    maps.Clone(doc.Metadata),
-		loaded:      slices.Clone(doc.LoadedTools),
 		eventLimit:  defaultEventLimit,
 		closed:      map[int]core.Segment{},
 		positions:   map[models.MessageID]core.MessagePosition{},

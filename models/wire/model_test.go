@@ -33,7 +33,7 @@ func TestACallsSignatureStaysWithItsWireAPI(t *testing.T) {
 	if strings.Contains(string(chat), "extra_content") || strings.Contains(string(chat), "fc_1") {
 		t.Errorf("a Responses item ID went out on the chat API:\n%s", chat)
 	}
-	responses, _, err := encodeResponsesRequest(modelOf(models.ModelFacts{}), request(`{"google":{"thought_signature":"sig-A"}}`), true)
+	responses, _, err := encodeResponsesRequest(modelOf(models.ModelFacts{}), request(`{"google":{"thought_signature":"sig-A"}}`))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -35,14 +35,14 @@ type ToolSetMode string
 // The ways a ToolSet is installed.
 const (
 	// ToolSetListed: the catalog lists the ToolSet's description and all its
-	// Tool names, and the Model loads the Tools it needs with search_tools.
+	// Tool names, and the Model finds the Tools it needs with pick and runs
+	// them with call.
 	ToolSetListed ToolSetMode = "listed"
 	// ToolSetFolded: the catalog shows only the description and a count; the
-	// Model lists the Tools with the toolset parameter of search_tools, then
-	// loads by name.
+	// Model lists the Tools by giving pick the ToolSet's name.
 	ToolSetFolded ToolSetMode = "folded"
 	// ToolSetActive: every Tool is visible always, as if it were a base Tool,
-	// never in the catalog and never unloaded.
+	// never in the catalog.
 	ToolSetActive ToolSetMode = "active"
 )
 
@@ -73,13 +73,15 @@ type ToolSet struct {
 // Sharing a Model client between profiles and Runs is expected; nothing here is
 // mutable Run state.
 //
-// Three fields give a profile its Tools; each has one job:
+// Four fields give a profile its Tools; each has one job:
 //   - Tools: Go Tools (models.NewFuncTool and the like), fixed for the
 //     profile's life.
 //   - ToolSets: a models.ToolSet, such as an MCP server's, and how the Model
-//     sees it (listed, always visible, or folded behind search_tools).
+//     sees it (listed or folded behind pick, or always visible).
 //   - ToolSources: Tools that change between Turns, asked again at the
 //     start of each Turn. A ToolSet is not a ToolSources entry.
+//   - PickSources: Tools that change between Turns and that no request
+//     declares. The Model finds them with pick and runs them with call.
 //
 // A profile read from a store has the fields that are data: Name, Instruction,
 // ModelName and Model, Tools and ToolSets chosen from the Catalog, MaxEffect,
@@ -102,7 +104,9 @@ type AgentProfile struct {
 	// the Session: a Tool ID that two of them supply fails it whole, as any
 	// bad Tool does (models.Tool). A ToolSet goes in ToolSets instead.
 	ToolSources []core.ToolSource
-	// ToolSearcher replaces the built-in search of search_tools
+	// PickSources supply Tools behind call (core.WithPickSource).
+	PickSources []core.ToolSource
+	// ToolSearcher replaces the built-in search of pick
 	// (core.ToolSearcher). Nil keeps the built-in one.
 	ToolSearcher core.ToolSearcher
 	// MaxEffect is the highest Effect a Tool of this profile may have. A Tool

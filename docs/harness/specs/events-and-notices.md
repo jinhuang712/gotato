@@ -7,8 +7,8 @@ Every kind of Event the runtime publishes, every kind of notice a model is sent,
 <a id="harness-spec-events-and-notices-tl-dr"></a>
 ## TL;DR
 
-- An **Event** records something that happened, for the readers outside the model: a Client, a service, the Record. There are 48 kinds.
-- 33 of them are stored, and they are every kind of line a Record holds: 21 facts, which a rebuild of the Session reads, and 12 log entries, which it does not. 4 are deltas, which are only sent, and 11 belong to an Instance and to no Record.
+- An **Event** records something that happened, for the readers outside the model: a Client, a service, the Record. There are 46 kinds.
+- 31 of them are stored, and they are every kind of line a Record holds: 19 facts, which a rebuild of the Session reads, and 12 log entries, which it does not. 4 are deltas, which are only sent, and 11 belong to an Instance and to no Record.
 - A **notice** is a message to the model that says what the user did not say (*Notices*). An Event triggers it, or a condition that became true with no Event of its own. Once sent, a notice is itself in the Record, as Events of its own.
 - The model is sent Messages, Segments, the definitions of tools and the system text, and never an Event as such. So an Event reaches the model only through one of those, and most reach it not at all.
 - 13 kinds of notice are built. The harness holds the rule of which notices exist and sends 10; the runtime gives the notice and sends 3 of its own.
@@ -36,7 +36,7 @@ The [Segment budget](../../runtime/specs/compaction.md#runtime-spec-compaction-w
 <a id="harness-spec-events-and-notices-stored"></a>
 ## Stored Events that are facts
 
-A rebuild of a Session reads these 21 kinds. The table says when each is published and what of it reaches the model.
+A rebuild of a Session reads these 19 kinds. The table says when each is published and what of it reaches the model.
 
 | Kind | Published when | What reaches the model |
 |---|---|---|
@@ -56,11 +56,9 @@ A rebuild of a Session reads these 21 kinds. The table says when each is publish
 | `reply_part_kept` | a part of a reply under way is stored | nothing |
 | `tool_started` | a tool call begins | nothing of its own; a call left open when its Instance stopped is answered at the next Run by a fixed text |
 | `tool_result_committed` | a Tool Result enters the Transcript | the result |
-| `tool_loaded` | a tool's definition is loaded | the definition, among the request's tools |
-| `tool_unloaded` | a tool's definition is unloaded | the definition is gone; a later call of the tool is answered by a fixed text |
 | `segment_closed` | history is closed into a Segment | the Segment, including a bounded list of files changed in it. The notice signals changes and names the skills and background tasks |
 | `compaction_ended` | a compaction finishes; a load can start here | nothing of its own |
-| `session_rewound` | the Session goes back to before an earlier message, or to the end of a part it left; a load can start here | the Messages, the Segments and the loaded tools of that time, and none that came after; when a tool was called since, the notice `session_rewound` |
+| `session_rewound` | the Session goes back to before an earlier message, or to the end of a part it left; a load can start here | the Messages and the Segments of that time, and none that came after; when a tool was called since, the notice `session_rewound` |
 
 <a id="harness-spec-events-and-notices-stored-2"></a>
 ## Stored Events that are log entries

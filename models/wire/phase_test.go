@@ -62,7 +62,7 @@ func TestAnthropicAsksForNotesAndReadsThemAsCommentary(t *testing.T) {
 		`"thinking":{"type":"adaptive","block_binding":{"prefix_mismatch_behavior":"drop_block"},"display":"updates"}`: facts,
 		`"thinking":{"type":"adaptive","display":"updates"}`:                                                           {ProgressNotes: true},
 	} {
-		body, _, err := encodeAnthropicRequest(modelOf(facts), hello(), true)
+		body, _, err := encodeAnthropicRequest(modelOf(facts), hello())
 		if err != nil || !strings.Contains(string(body), want) {
 			t.Errorf("request = %s (%v), want %s", body, err, want)
 		}

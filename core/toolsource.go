@@ -23,8 +23,8 @@ func WithToolSource(source ToolSource) SessionOption {
 
 // Tools reports the Tools the Session exposes to its Model, as a snapshot
 // sorted by ID. While the Session is idle it is the set its next Turn offers;
-// during a Run it reflects the set of the most recent Turn and the Tools loaded
-// since, each from the moment the Tool Result that loads it commits.
+// during a Run it is the set of the most recent Turn. A Tool behind call is not
+// among them; ToolSets lists those of a ToolSet.
 func (a *Session) Tools() []models.ToolSpec {
 	a.tools.mu.Lock()
 	defer a.tools.mu.Unlock()
@@ -41,16 +41,7 @@ type ToolSetStatus struct {
 	// holds no Tools.
 	Unavailable bool `json:"unavailable,omitempty"`
 	// Tools are the ToolSet's Tools in ID order, under their qualified IDs.
-	Tools []ToolSetTool `json:"tools,omitempty"`
-}
-
-// ToolSetTool is one Tool of an installed ToolSet.
-type ToolSetTool struct {
-	Spec models.ToolSpec `json:"spec"`
-	// Loaded is true when the Tool is loaded (a fact of the Transcript) or its
-	// ToolSet is installed active. A Tool the filter refuses is still Loaded;
-	// it is just not offered.
-	Loaded bool `json:"loaded"`
+	Tools []models.ToolSpec `json:"tools,omitempty"`
 }
 
 // ToolSets reports every installed ToolSet as the last resolution left it, in
@@ -63,17 +54,22 @@ func (a *Session) ToolSets() []ToolSetStatus {
 	return a.tools.registry.toolSetStatus()
 }
 
-func (r *toolRegistry) hasSources() bool { return len(r.sources) > 0 }
+func (r *toolRegistry) hasSources() bool { return len(r.sources)+len(r.pickSources) > 0 }
+
+// suppliedTools is what the ToolSources of a Session supplied: the Tools its
+// requests declare, and the Tools behind call.
+type suppliedTools struct{ declared, reached []toolEntry }
 
 // collectSources asks every ToolSource for its Tools and takes them in. A
 // failure, a panic or a bad Tool of any ToolSource fails them all together, as
 // one source. It asks them concurrently without holding a lock: a ToolSource
 // may be slow. The Tools keep the order of the ToolSources.
-func (r *toolRegistry) collectSources(ctx context.Context) ([]toolEntry, error) {
-	supplied := make([][]models.Tool, len(r.sources))
-	failures := make([]error, len(r.sources))
+func (r *toolRegistry) collectSources(ctx context.Context) (suppliedTools, error) {
+	sources := slices.Concat(r.sources, r.pickSources)
+	supplied := make([][]models.Tool, len(sources))
+	failures := make([]error, len(sources))
 	var wg sync.WaitGroup
-	for i, source := range r.sources {
+	for i, source := range sources {
 		wg.Go(func() {
 			failures[i] = callHost("ToolSource", func() (failure error) {
 				supplied[i], failure = source.Tools(ctx)
@@ -87,22 +83,27 @@ func (r *toolRegistry) collectSources(ctx context.Context) ([]toolEntry, error) 
 			continue
 		}
 		if failure := contextFailure(ctx, "ToolSource"); failure != nil {
-			return nil, failure
+			return suppliedTools{}, failure
 		}
-		return nil, runtimeError(models.CodeToolResolutionFailure, "ToolSource", PublicText(sourceErr, "ToolSource failed"), sourceErr)
+		return suppliedTools{}, runtimeError(models.CodeToolResolutionFailure, "ToolSource", PublicText(sourceErr, "ToolSource failed"), sourceErr)
 	}
-	return intake("ToolSource", slices.Concat(supplied...), r.rootTools, r.rootName)
+	declared, err := intake("ToolSource", slices.Concat(supplied[:len(r.sources)]...), r.rootTools, r.rootName)
+	if err != nil {
+		return suppliedTools{}, err
+	}
+	reached, err := intake("WithPickSource", slices.Concat(supplied[len(r.sources):]...), slices.Concat(r.rootTools, declared), r.rootName)
+	return suppliedTools{declared: declared, reached: reached}, err
 }
 
 // rootName refuses a name a Tool of the root surface (WithTools, a ToolSource)
-// cannot take, by its ID or its Name: search_tools, or a name under the
+// cannot take, by its ID or its Name: pick or call, or a name under the
 // namespace of an installed ToolSet. A dotted name of your own, outside every
 // namespace, is allowed.
 // [CONTRACT] a name the Model calls resolves to one Tool: a root Tool can neither collide with a ToolSet's Tool nor capture a call meant for it.
 func (r *toolRegistry) rootName(spec models.ToolSpec) error {
 	for _, name := range []string{spec.ID, spec.Name} {
-		if name == models.SearchToolName {
-			return runtimeError(models.CodeInvalidArgument, "Tool", "Tool name "+models.SearchToolName+" is reserved", nil)
+		if name == models.PickToolName || name == models.CallToolName {
+			return runtimeError(models.CodeInvalidArgument, "Tool", "Tool name "+name+" is reserved", nil)
 		}
 		for _, state := range r.sets {
 			if strings.HasPrefix(name, state.spec.Name+".") {
@@ -115,9 +116,9 @@ func (r *toolRegistry) rootName(spec models.ToolSpec) error {
 
 // refreshSources swaps in the Tools collectSources took in and the filter's
 // answer kept, and rebuilds visibility.
-func (r *toolRegistry) refreshSources(entries []toolEntry, kept map[string]bool) {
+func (r *toolRegistry) refreshSources(supplied suppliedTools, kept map[string]bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.sourceTools, r.kept = entries, kept
+	r.sourceTools, r.pickTools, r.kept = supplied.declared, supplied.reached, kept
 	r.rebuild()
 }

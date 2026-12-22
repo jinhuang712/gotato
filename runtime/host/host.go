@@ -94,14 +94,13 @@ const (
 
 // ToolEntry describes one Tool of an Agent as seen by a Session.
 //
-// A Tool of a ToolSet carries the ToolSet's name and whether it is loaded
-// (Loaded; Active says whether the Session switched it off). A ToolSet that failed its last resolution is one
+// A Tool of a ToolSet carries the ToolSet's name; Active says whether the
+// Session switched it off. A ToolSet that failed its last resolution is one
 // entry with the ToolSet's name as Spec.ID and Unavailable set.
 type ToolEntry struct {
 	Spec        models.ToolSpec `json:"spec"`
 	Active      bool            `json:"active"`
 	ToolSet     string          `json:"toolset,omitempty"`
-	Loaded      bool            `json:"loaded,omitempty"`
 	Unavailable bool            `json:"unavailable,omitempty"`
 }
 

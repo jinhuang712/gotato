@@ -26,7 +26,7 @@ const (
 // Transcript when the Transcript declares one (Capabilities.ID, as a
 // record.Record does), and generates one otherwise. A single-valued option
 // given twice fails with invalid_argument, naming it, and so does a Transcript
-// that declares Durable without a Journal, Events and Loaded. Close it when it is no longer needed.
+// that declares Durable without a Journal and Events. Close it when it is no longer needed.
 //
 // ctx covers the work NewSession does before the Session exists: resolving
 // the ToolSets installed active and the ones the Session's earlier Runs
@@ -61,7 +61,7 @@ func NewSession(ctx context.Context, options ...SessionOption) (*Session, error)
 	if err != nil {
 		return nil, err
 	}
-	registry, err := newToolRegistry(ctx, &cfg, caps)
+	registry, err := newToolRegistry(ctx, &cfg)
 	if err != nil {
 		return nil, err
 	}

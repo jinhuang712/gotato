@@ -17,17 +17,18 @@ const (
 // fileLayer gives the layer of every non-test file. A new file fails
 // TestFileLayers until it is listed here.
 var fileLayer = map[string]int{
-	"doc.go":        layerValues,
-	"clone.go":      layerValues,
-	"errors.go":     layerValues,
-	"model.go":      layerValues,
-	"retry.go":      layerValues,
-	"tool.go":       layerValues,
-	"types.go":      layerValues,
-	"window.go":     layerValues,
-	"reply.go":      layerMechanism,
-	"extensions.go": layerExtensions,
-	"toolfunc.go":   layerMechanism,
+	"doc.go":         layerValues,
+	"callthrough.go": layerValues,
+	"clone.go":       layerValues,
+	"errors.go":      layerValues,
+	"model.go":       layerValues,
+	"retry.go":       layerValues,
+	"tool.go":        layerValues,
+	"types.go":       layerValues,
+	"window.go":      layerValues,
+	"reply.go":       layerMechanism,
+	"extensions.go":  layerExtensions,
+	"toolfunc.go":    layerMechanism,
 }
 
 // knownBackEdges lists the uses that point up, as "user -> used" with the

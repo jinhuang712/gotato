@@ -74,21 +74,19 @@ func (a *Session) closeOpenCalls(runID models.RunID, batch *openBatch, cause *mo
 }
 
 // rejectedPlan settles a call the Model got wrong as a failed, unexecuted
-// Tool Result carrying a message the Model can act on. loaded lists the Tools
-// the call loaded, if any.
-func (a *Session) rejectedPlan(index int, call models.ToolCall, code models.ErrorCode, message string, loaded ...string) toolPlan {
+// Tool Result carrying a message the Model can act on.
+func (a *Session) rejectedPlan(index int, call models.ToolCall, code models.ErrorCode, message string) toolPlan {
 	return toolPlan{
 		index:   index,
 		call:    call,
 		blocked: true,
 		result: models.ToolResult{
-			CallID:      call.ID,
-			Status:      models.ToolResultStatusFailed,
-			Content:     []models.ContentPart{{Kind: models.ContentKindText, Text: message}},
-			SafeError:   message,
-			Code:        code,
-			Executed:    false,
-			LoadedTools: loaded,
+			CallID:    call.ID,
+			Status:    models.ToolResultStatusFailed,
+			Content:   []models.ContentPart{{Kind: models.ContentKindText, Text: message}},
+			SafeError: message,
+			Code:      code,
+			Executed:  false,
 		},
 	}
 }
@@ -108,7 +106,11 @@ func (a *Session) unresolvedToolText(id string) string {
 		return fmt.Sprintf("%s: tool %q is not allowed in this Session (its effect is %s; the Session's maximum is %s); available tools: %s",
 			models.CodeToolResolutionFailure, id, effect, a.tools.registry.maxEffect, a.visibleToolIDs())
 	}
-	return fmt.Sprintf("%s: unknown tool %q; available tools: %s", models.CodeToolResolutionFailure, id, a.visibleToolIDs())
+	unknown := fmt.Sprintf("%s: unknown tool %q; available tools: %s", models.CodeToolResolutionFailure, id, a.visibleToolIDs())
+	if a.tools.registry.reaches() {
+		unknown += "; find others with pick"
+	}
+	return unknown
 }
 
 // visibleToolIDs lists the Tools the Model was shown this Turn, for the
@@ -368,11 +370,6 @@ func (a *Session) planCall(runID models.RunID, turn models.TurnNumber, sourceInd
 	// failed tool call returns its reason to the model).
 	entry, found := a.tools.registry.lookup(call.ToolID)
 	if !found {
-		// A catalog Tool the Model has not loaded does not run: it is
-		// loaded now, and the Model calls it again.
-		if status := a.tools.registry.loadable(call.ToolID); status == loadOK || status == loadAlready {
-			return a.rejectedPlan(sourceIndex, call, models.CodeToolNotLoaded, fmt.Sprintf("%s was not loaded, so this call did not run. It is loaded now; call it again.", call.ToolID), call.ToolID), false
-		}
 		return a.rejectedPlan(sourceIndex, call, models.CodeToolResolutionFailure, a.unresolvedToolText(call.ToolID)), false
 	}
 	if !json.Valid(call.Arguments) {
@@ -466,22 +463,9 @@ func (st *runState) commitResultMessage(result models.ToolResult) (models.Messag
 	return message, result, nil
 }
 
-// stageResult stages the Events of a committed result: its ToolResultCommitted,
-// and a ToolLoaded for each Tool it lists. A Tool loads as the Tool Result that
-// lists it commits, and its ToolLoaded goes in the same write, so the Record
-// never says "Loaded" for a Tool it does not hold as loaded. The tools lock
-// serializes the visibility write with Session.Tools.
+// stageResult stages the Event of a committed result.
 func (st *runState) stageResult(turn models.TurnNumber, call models.ToolCall, message models.Message, result models.ToolResult) {
-	a, hd := st.a, st.header
-	a.stage(ToolResultCommitted{Header: hd(turn), Message: message.Clone(), CallID: call.ID, Status: result.Status})
-	for _, id := range result.LoadedTools {
-		a.tools.mu.Lock()
-		loadedNow := a.tools.registry.load(id)
-		a.tools.mu.Unlock()
-		if loadedNow {
-			a.stage(ToolLoaded{Header: hd(turn), ToolID: id, Why: loadWhy(call, id)})
-		}
-	}
+	st.a.stage(ToolResultCommitted{Header: st.header(turn), Message: message.Clone(), CallID: call.ID, Status: result.Status})
 }
 
 // flushResult writes the Events of the result. It is committed in memory

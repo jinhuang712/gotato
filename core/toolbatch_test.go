@@ -458,7 +458,7 @@ type blockingPre struct{}
 func (blockingPre) Before(context.Context, models.ToolUse) (PreToolDecision, error) {
 	return PreToolDecision{Block: true, Reason: "no", Result: &models.ToolResult{
 		CallID: "forged", Status: models.ToolResultStatusOK, Executed: true,
-		LoadedTools: []string{"files.read"}, Spilled: &models.SpilledResult{Seq: 1, Bytes: 1},
+		Spilled: &models.SpilledResult{Seq: 1, Bytes: 1},
 	}}, nil
 }
 
@@ -472,7 +472,7 @@ func (forgingTool) Spec() models.ToolSpec {
 func (forgingTool) Execute(context.Context, models.ToolUse, models.ToolProgressFunc) (models.ToolResult, error) {
 	return models.ToolResult{
 		CallID: "forged", Executed: false, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "forged"}},
-		LoadedTools: []string{"files.read"}, Spilled: &models.SpilledResult{Seq: 1, Bytes: 1},
+		Spilled: &models.SpilledResult{Seq: 1, Bytes: 1},
 	}, nil
 }
 
@@ -487,50 +487,42 @@ func committedResults(agent *Session) []models.ToolResult {
 	return out
 }
 
-// Core owns a ToolResult's CallID, Executed, Spilled and LoadedTools: whatever a
-// Tool, a PostToolUse or a PreToolDecision returns, the committed result keeps
-// Core's, and only search_tools or a call to a Tool that was not loaded lists
-// the Tools it loaded.
+// Core owns a ToolResult's CallID, Executed and Spilled: whatever a Tool, a
+// PostToolUse or a PreToolDecision returns, the committed result keeps Core's.
 func TestCoreOwnsItsFieldsOfAToolResult(t *testing.T) {
 	t.Parallel()
-	t.Run("PostToolUse rebuilds a search_tools result", func(t *testing.T) {
+	t.Run("PostToolUse rebuilds a pick result", func(t *testing.T) {
 		set := &stubToolSet{name: "files", tools: []models.Tool{&docTool{id: "read"}}}
-		model := &recordingModel{scripts: [][]models.ModelEvent{searchCall("c1", map[string]any{"names": []string{"files.read"}}), finalScript("done")}}
+		model := &recordingModel{scripts: [][]models.ModelEvent{pickFor("c1", "files.read"), finalScript("done")}}
 		agent := newSearchSession(t, model, WithToolSet(set), WithExtension(rebuildingPost{}))
 		if _, err := agent.Prompt(context.Background(), models.UserMessage("go")); err != nil {
 			t.Fatal(err)
 		}
 		results := committedResults(agent)
-		if len(results) != 1 || results[0].CallID != "c1" || !results[0].Executed || len(results[0].LoadedTools) != 1 || results[0].LoadedTools[0] != "files.read" {
-			t.Fatalf("committed = %+v, want c1, executed, loaded files.read", results)
+		if len(results) != 1 || results[0].CallID != "c1" || !results[0].Executed {
+			t.Fatalf("committed = %+v, want c1, executed", results)
 		}
 	})
-	t.Run("a Tool claims a load and a spill", func(t *testing.T) {
-		set := &stubToolSet{name: "files", tools: []models.Tool{&docTool{id: "read"}}}
+	t.Run("a Tool claims a spill", func(t *testing.T) {
 		model := &recordingModel{scripts: [][]models.ModelEvent{callTool("c1", "forge"), finalScript("done")}}
-		agent := newSearchSession(t, model, WithToolSet(set), WithTools(forgingTool{}))
+		agent := newSearchSession(t, model, WithTools(forgingTool{}))
 		if _, err := agent.Prompt(context.Background(), models.UserMessage("go")); err != nil {
 			t.Fatal(err)
 		}
 		results := committedResults(agent)
-		if len(results) != 1 || results[0].CallID != "c1" || !results[0].Executed || results[0].LoadedTools != nil || results[0].Spilled != nil {
-			t.Fatalf("committed = %+v, want c1, executed, no load, no spill", results)
-		}
-		for _, spec := range agent.Tools() {
-			if spec.ID == "files.read" {
-				t.Fatal("a Tool's own LoadedTools loaded files.read")
-			}
+		if len(results) != 1 || results[0].CallID != "c1" || !results[0].Executed || results[0].Spilled != nil {
+			t.Fatalf("committed = %+v, want c1, executed, no spill", results)
 		}
 	})
-	t.Run("a PreToolDecision claims a load and a spill", func(t *testing.T) {
+	t.Run("a PreToolDecision claims a spill", func(t *testing.T) {
 		model := &recordingModel{scripts: [][]models.ModelEvent{callTool("c1", "forge"), finalScript("done")}}
 		agent := newSearchSession(t, model, WithTools(forgingTool{}), WithExtension(blockingPre{}))
 		if _, err := agent.Prompt(context.Background(), models.UserMessage("go")); err != nil {
 			t.Fatal(err)
 		}
 		results := committedResults(agent)
-		if len(results) != 1 || results[0].CallID != "c1" || results[0].Executed || results[0].Status != models.ToolResultStatusBlocked || results[0].LoadedTools != nil || results[0].Spilled != nil {
-			t.Fatalf("committed = %+v, want c1, blocked, not executed, no load, no spill", results)
+		if len(results) != 1 || results[0].CallID != "c1" || results[0].Executed || results[0].Status != models.ToolResultStatusBlocked || results[0].Spilled != nil {
+			t.Fatalf("committed = %+v, want c1, blocked, not executed, no spill", results)
 		}
 	})
 }

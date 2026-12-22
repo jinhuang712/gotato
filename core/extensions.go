@@ -30,12 +30,12 @@ type ToolSource interface {
 	Tools(ctx context.Context) ([]models.Tool, error)
 }
 
-// ToolSearcher ranks the Tools a Session may still load against a query. A team
+// ToolSearcher ranks the Tools behind call against a query of pick. A team
 // plugs in its own search, such as one over embeddings, with WithToolSearcher.
 // Gotato hands it one query and the specs of those Tools (the ID of each is
-// its qualified ID, and none is above the Effect cap, switched off or loaded
-// already), and loads the first three IDs it returns and lists the next five.
-// An ID that is not among tools is ignored.
+// its qualified ID, and none is above the Effect cap or switched off). The
+// definitions of the first three IDs it returns are what pick answers with, and
+// the next five are listed by name. An ID that is not among tools is ignored.
 // [EXTENSION] a team plugs in its own search; the built-in BM25 is the default.
 type ToolSearcher interface {
 	Search(ctx context.Context, query string, tools []models.ToolSpec) ([]string, error)
@@ -116,16 +116,6 @@ type EventSource interface {
 	EventsAfter(ctx context.Context, after uint64, limit int) ([]Event, error)
 }
 
-// LoadedToolSource is what a Transcript declares in Capabilities.Loaded: the
-// qualified IDs of the catalog Tools the Model loaded in earlier Runs of the
-// Session, in the order it loaded them, with a compaction's unloads applied.
-// NewSession loads those Tools again, so every instance that loads the Session
-// from the same Record offers the same Tools; a record.Record implements it. An ID that no
-// installed ToolSet carries any more stays unloaded.
-type LoadedToolSource interface {
-	LoadedTools() []string
-}
-
 // ReadBack makes the originals Gotato moved out of the Context readable
 // again: a ToolSource that offers the tools that read a spilled Tool Result
 // and a closed Segment back, and the one owner of the page size.
@@ -175,9 +165,9 @@ type ContextSnapshot struct {
 // memory, keeps none, and commits a large Tool Result whole.
 //
 // A Session over a Transcript that keeps its Events needs the parts that go with
-// them, so NewSession refuses a Capabilities that sets Durable without Journal,
-// Events and Loaded: a Session that stores must be able to number, read back and
-// restore what it stores.
+// them, so NewSession refuses a Capabilities that sets Durable without Journal
+// and Events: a Session that stores must be able to number and read back what
+// it stores.
 type Capabilities struct {
 	// ID is the Session's ID when not empty, as a record.Record's is; the
 	// Session generates one otherwise.
@@ -197,8 +187,6 @@ type Capabilities struct {
 	Spill bool
 	// Events lets a Subscription that fell behind catch up from the Record.
 	Events EventSource
-	// Loaded restores the Tools a Run loaded.
-	Loaded LoadedToolSource
 }
 
 // ContextBlock is one tagged piece of prompt content. It renders as
@@ -232,8 +220,7 @@ type PreToolDecision struct {
 	Block  bool
 	Reason string
 	// Result optionally replaces the blocked outcome. Core forces its
-	// identity, status, and Executed truth, and clears its Spilled and
-	// LoadedTools.
+	// identity, status, and Executed truth, and clears its Spilled.
 	Result *models.ToolResult
 }
 
@@ -264,7 +251,7 @@ type PreToolUse interface {
 
 // PostToolUse runs in reverse installation order over executed, blocked,
 // failed, and canceled outcomes. Whatever it returns, Core keeps the fields it
-// owns as they were: CallID, Executed, Spilled and LoadedTools.
+// owns as they were: CallID, Executed and Spilled.
 type PostToolUse interface {
 	After(context.Context, models.ToolResult) (models.ToolResult, error)
 }

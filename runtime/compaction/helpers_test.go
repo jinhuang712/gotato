@@ -99,13 +99,6 @@ func (f *fixture) calls(run, text string, minute int, statuses map[string]models
 	}
 }
 
-func (f *fixture) load(id string) {
-	f.t.Helper()
-	if _, err := f.writer.Write(f.ctx, []core.Event{core.ToolLoaded{Time: f.base, ToolID: id, Why: core.ToolLoadedWhyNames}}); err != nil {
-		f.t.Fatal(err)
-	}
-}
-
 // reload opens the Record as another instance would, from the store.
 func (f *fixture) reload() *record.Record {
 	f.t.Helper()

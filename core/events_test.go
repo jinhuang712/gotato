@@ -170,9 +170,9 @@ func TestReasoningDeltaIsSentNotStored(t *testing.T) {
 }
 
 // TestEventFieldsAreWrittenOneWay pins the JSON keys that name the same thing
-// the same way on every Event: a Tool is tool_id, loaded Tools are
-// loaded_tools, a duration is a number with its fraction, and a notice's label
-// does not take the key the Event's kind has.
+// the same way on every Event: a Tool is tool_id, a duration is a
+// number with its fraction, and a notice's label does not take the key the
+// Event's kind has.
 func TestEventFieldsAreWrittenOneWay(t *testing.T) {
 	t.Parallel()
 	events := []struct {
@@ -180,16 +180,12 @@ func TestEventFieldsAreWrittenOneWay(t *testing.T) {
 		want  map[string]any
 		gone  []string
 	}{
-		{ToolLoaded{ToolID: "crm.get"}, map[string]any{"kind": "tool_loaded", "tool_id": "crm.get"}, []string{"tool"}},
-		{ToolUnloaded{ToolID: "crm.get"}, map[string]any{"kind": "tool_unloaded", "tool_id": "crm.get"}, []string{"tool"}},
 		{NoticeQueued{NoticeKind: "order_update"}, map[string]any{"kind": "notice_queued", "notice_kind": "order_update"}, []string{"label"}},
 		{ToolEnded{}, map[string]any{"tool_id": ""}, nil},
 		{ToolResultSpilled{}, map[string]any{"tool_id": ""}, nil},
 		{TurnEnded{ElapsedMS: 1.25}, map[string]any{"elapsed_ms": 1.25}, nil},
 		{RunEnded{ElapsedMS: 2.5}, map[string]any{"elapsed_ms": 2.5}, nil},
 		{ModelRetried{WaitMS: 0.5}, map[string]any{"wait_ms": 0.5}, nil},
-		{SessionCreated{LoadedTools: []string{"a.b"}}, map[string]any{"loaded_tools": []any{"a.b"}}, []string{"tools"}},
-		{CompactionEnded{LoadedTools: []string{"a.b"}}, map[string]any{"loaded_tools": []any{"a.b"}}, []string{"tools"}},
 		{CompactionFailed{ElapsedMS: 12.5}, map[string]any{"elapsed_ms": 12.5}, nil},
 	}
 	for _, c := range events {

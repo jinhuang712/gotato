@@ -45,10 +45,8 @@ func (a anthropicWire) parse(_ *Server, body []byte, h http.Header) (*parsed, *a
 		return nil, e
 	}
 	p := &parsed{model: req.Model, stream: req.Stream, maxOutput: *req.MaxTokens, header: h, raw: raw, anthropic: &req, body: body}
-	p.loaded = map[string]bool{}
-	deferredTools, e := a.readTools(p, req.Tools)
-	if e != nil {
-		return nil, e
+	for _, t := range req.Tools {
+		p.tools = append(p.tools, toolDef{name: t.Name, schema: t.InputSchema})
 	}
 	if e := a.decodeBlocks(&req); e != nil {
 		return nil, e
@@ -59,10 +57,7 @@ func (a anthropicWire) parse(_ *Server, body []byte, h http.Header) (*parsed, *a
 	if e := a.checkMidSystem(p, &req); e != nil {
 		return nil, e
 	}
-	r := &anthropicEvents{p: p, deferred: deferredTools, useNames: map[string]string{}}
-	if e := r.readEvents(&req); e != nil {
-		return nil, e
-	}
+	readAnthropicEvents(p, &req)
 	return p, nil
 }
 
@@ -82,31 +77,6 @@ func (a anthropicWire) checkRequest(req *anthropicRequest, h http.Header) *apiEr
 		return a.invalid("thinking.block_binding: Extra inputs are not permitted")
 	}
 	return nil
-}
-
-// readTools records the request's tools and its search tool, and returns the
-// deferred ones by name. It refuses a deferred tool with cache_control, and a
-// list whose tools are all deferred.
-func (a anthropicWire) readTools(p *parsed, tools []anthropicTool) (map[string]bool, *apiError) {
-	deferredTools, plainTools := map[string]bool{}, 0
-	for i, t := range tools {
-		p.tools = append(p.tools, toolDef{name: t.Name, schema: t.InputSchema, deferred: t.DeferLoading})
-		if t.DeferLoading {
-			deferredTools[t.Name] = true
-			if t.CacheControl != nil {
-				return nil, a.invalid(fmt.Sprintf("tools.%d.cache_control: a tool with defer_loading true cannot take cache_control", i))
-			}
-			continue
-		}
-		plainTools++
-		if t.Name == "search_tools" || strings.HasSuffix(t.Name, "_search_tools") {
-			p.searchName = t.Name
-		}
-	}
-	if len(deferredTools) > 0 && plainTools == 0 {
-		return nil, a.invalid("tools: at least one tool must be non-deferred (defer_loading true is set on every tool)")
-	}
-	return deferredTools, nil
 }
 
 // decodeBlocks checks each message's role and decodes its content blocks.
@@ -241,70 +211,23 @@ func (a anthropicWire) checkSystemAt(req *anthropicRequest, i int) *apiError {
 	return nil
 }
 
-// anthropicEvents reads the conversation's events from the blocks of an
-// Anthropic request.
-type anthropicEvents struct {
-	p        *parsed
-	deferred map[string]bool
-	// useNames holds the tool name of each tool_use, by id.
-	useNames map[string]string
-}
-
-// readEvents reads the events of every message that is not a system message.
-func (r *anthropicEvents) readEvents(req *anthropicRequest) *apiError {
+// readAnthropicEvents reads the events of every message that is not a system
+// message.
+func readAnthropicEvents(p *parsed, req *anthropicRequest) {
 	for i, m := range req.Messages {
 		if m.Role == "system" {
 			continue
 		}
-		for j, b := range req.blocks[i] {
-			if e := r.block(i, j, m.Role, b); e != nil {
-				return e
+		for _, b := range req.blocks[i] {
+			switch {
+			case b["type"] == "text" && m.Role == "user":
+				text, _ := b["text"].(string)
+				p.events = append(p.events, event{text: text})
+			case b["type"] == "tool_result":
+				p.events = append(p.events, event{toolResult: true, text: toolResultText(b["content"])})
 			}
 		}
 	}
-	return nil
-}
-
-// block reads block j of message i.
-func (r *anthropicEvents) block(i, j int, role string, b map[string]any) *apiError {
-	switch b["type"] {
-	case "text":
-		if role == "user" {
-			text, _ := b["text"].(string)
-			r.p.events = append(r.p.events, event{text: text})
-		}
-	case "tool_use":
-		id, _ := b["id"].(string)
-		name, _ := b["name"].(string)
-		r.useNames[id] = name
-	case "tool_reference":
-		return anthropicWire{}.invalid(fmt.Sprintf("messages.%d.content.%d: a tool_reference block belongs in the content of a tool_result", i, j))
-	case "tool_result":
-		return r.toolResult(i, j, b)
-	}
-	return nil
-}
-
-// toolResult reads the tool_result block j of message i, and loads the
-// deferred tools its tool_reference blocks name.
-func (r *anthropicEvents) toolResult(i, j int, b map[string]any) *apiError {
-	id, _ := b["tool_use_id"].(string)
-	ev := event{toolResult: true, text: toolResultText(b["content"]), search: r.p.searchName != "" && r.useNames[id] == r.p.searchName}
-	content, _ := b["content"].([]any)
-	for _, c := range content {
-		ref, _ := c.(map[string]any)
-		if ref["type"] != "tool_reference" {
-			continue
-		}
-		name, _ := ref["tool_name"].(string)
-		if !r.deferred[name] {
-			return anthropicWire{}.invalid(fmt.Sprintf("messages.%d.content.%d: tool reference '%s' is not a deferred tool in the tools list", i, j, name))
-		}
-		r.p.loaded[name] = true
-		ev.search = true
-	}
-	r.p.events = append(r.p.events, ev)
-	return nil
 }
 
 func toolResultText(content any) string {

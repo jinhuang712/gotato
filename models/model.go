@@ -10,16 +10,6 @@ type ModelRequest struct {
 	SystemInstructions string     `json:"system_instructions,omitempty"`
 	Messages           []Message  `json:"messages"`
 	Tools              []ToolSpec `json:"tools,omitempty"`
-	// LoadedTools are the IDs of the catalog Tools in Tools that the Model
-	// loaded, and UnloadedTools are the specs of the catalog Tools it can
-	// still load, both in ID order. A Session with a catalog sets them on
-	// every request. An adapter that cannot defer tools natively ignores
-	// both and sends Tools, which grows when a Tool loads. One that can
-	// sends every catalog Tool as deferred in a fixed order, so the tool
-	// list stays the same while Tools load, and shows a load as a
-	// reference in the Tool Result that loaded it (ToolResult.LoadedTools).
-	LoadedTools   []string   `json:"loaded_tools,omitempty"`
-	UnloadedTools []ToolSpec `json:"unloaded_tools,omitempty"`
 	// Sampling is the sampling and reasoning hints of this call: the Model's
 	// own defaults (ModelConfig.Sampling) overridden field by field by the
 	// Session's WithSampling. A wire API maps the fields its provider takes.

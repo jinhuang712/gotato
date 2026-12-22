@@ -184,7 +184,7 @@ func TestResponsesEncoderInventsNoInstructionOrVerbosity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, _, err := encodeResponsesRequest(client.Config(), models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}}, true)
+	body, _, err := encodeResponsesRequest(client.Config(), models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,5 +261,19 @@ func TestReasoningSettingsAreSentOrRefused(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A Tool whose InputSchema is not JSON is refused by every encoder, and is not
+// sent with a substitute schema.
+func TestAToolWithAnInvalidSchemaIsRefused(t *testing.T) {
+	request := models.ModelRequest{
+		Messages: []models.Message{models.UserMessage("hi")},
+		Tools:    []models.ToolSpec{{ID: "orders.lookup", InputSchema: []byte(`{not json`)}},
+	}
+	for api, encode := range wireEncoders {
+		if _, _, err := encode(modelOf(models.ModelFacts{}), request); err == nil || !strings.Contains(err.Error(), "invalid InputSchema") {
+			t.Errorf("%s: err = %v, want an invalid InputSchema refusal", api, err)
+		}
 	}
 }

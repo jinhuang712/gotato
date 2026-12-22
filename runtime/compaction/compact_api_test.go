@@ -166,7 +166,7 @@ func TestSegmentBytesAreStableAndEveryInstanceBuildsTheSameRequest(t *testing.T)
 	if got, _ := json.Marshal(loaded.Segments()[0].Messages); string(got) != string(first) {
 		t.Fatalf("Segment 1 after a reload:\n%s", got)
 	}
-	if !slices.Equal(loaded.Compactions()[0].LoadedTools, f.rec.Compactions()[0].LoadedTools) || len(loaded.Compactions()) != 2 {
+	if len(loaded.Compactions()) != 2 {
 		t.Fatalf("compactions after a reload = %+v", loaded.Compactions())
 	}
 }
@@ -266,43 +266,6 @@ func TestACompactionWhoseTailCoversTheStretchClosesNothing(t *testing.T) {
 	}
 	if encoded, _ := json.Marshal(result); strings.Contains(string(encoded), `"compaction"`) {
 		t.Fatalf("an empty compaction record leaked into JSON: %s", encoded)
-	}
-}
-
-func TestToolsTheSegmentAndTheTailCalledStayLoaded(t *testing.T) {
-	t.Parallel()
-	f := newFixture(t)
-	for _, id := range []string{"files.read", "mail.send", "db.query", "idle.x"} {
-		f.load(id)
-	}
-	f.user("r1", "go", 1)
-	f.calls("r1", "", 2, nil, `c1 files.read {}`)
-	f.calls("r1", "", 3, nil, `c2 mail.send {}`)
-	f.reply("r1", "done", 4)
-	f.user("r2", "next", 5)
-	f.calls("r2", "", 6, nil, `c3 db.query {}`)
-	f.reply("r2", "ok", 7)
-	result := mustCompact(t, f.rec, compaction.Compactor{}, compaction.CompactConfig{})
-	want := []string{"files.read", "mail.send", "db.query"}
-	if !slices.Equal(result.Compaction.LoadedTools, want) || !slices.Equal(f.rec.LoadedTools(), want) {
-		t.Fatalf("kept Tools = %v / %v, want %v (idle.x is unloaded)", result.Compaction.LoadedTools, f.rec.LoadedTools(), want)
-	}
-	if got := f.rec.Segments()[0].LoadedTools; !slices.Equal(got, []string{"files.read", "mail.send"}) {
-		t.Errorf("Segment Tools = %v", got)
-	}
-	// The unload is a fact of the Record, with its reason.
-	var unloaded []core.ToolUnloaded
-	for _, event := range f.rec.Events() {
-		if e, ok := event.(core.ToolUnloaded); ok {
-			unloaded = append(unloaded, e)
-		}
-	}
-	if len(unloaded) != 1 || unloaded[0].ToolID != "idle.x" || unloaded[0].Why != core.ToolUnloadedWhyCompaction {
-		t.Errorf("tool_unloaded = %+v, want idle.x for compaction", unloaded)
-	}
-	// Every instance that loads the Record offers the same Tools.
-	if got := f.reload().LoadedTools(); !slices.Equal(got, want) {
-		t.Errorf("Tools after a load = %v", got)
 	}
 }
 

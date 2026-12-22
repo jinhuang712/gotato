@@ -28,10 +28,10 @@ func (t *declaredTranscript) Append(m models.Message) error {
 // A wrapper over a Transcript that is not a Journal in its own right.
 type hidingWrapper struct{ core.Transcript }
 
-// A Transcript that declares Durable must declare the Journal, the Events and the
-// Loaded Tools a store needs; one that does not is refused at NewSession, naming
+// A Transcript that declares Durable must declare the Journal and the Events a
+// store needs; one that does not is refused at NewSession, naming
 // what it lacks, not found out weeks later as a Session that stores less.
-func TestNewSessionRefusesDurableWithoutJournalEventsAndLoaded(t *testing.T) {
+func TestNewSessionRefusesDurableWithoutJournalAndEvents(t *testing.T) {
 	t.Parallel()
 	rec := record.New()
 	cases := []struct {
@@ -39,10 +39,9 @@ func TestNewSessionRefusesDurableWithoutJournalEventsAndLoaded(t *testing.T) {
 		caps    core.Capabilities
 		missing string
 	}{
-		{"nothing", core.Capabilities{Durable: true}, "Journal, Events, Loaded"},
-		{"no Journal", core.Capabilities{Durable: true, Events: rec, Loaded: rec}, "Journal"},
-		{"no Events", core.Capabilities{Durable: true, Journal: rec, Loaded: rec}, "Events"},
-		{"no Loaded", core.Capabilities{Durable: true, Journal: rec, Events: rec}, "Loaded"},
+		{"nothing", core.Capabilities{Durable: true}, "Journal, Events"},
+		{"no Journal", core.Capabilities{Durable: true, Events: rec}, "Journal"},
+		{"no Events", core.Capabilities{Durable: true, Journal: rec}, "Events"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -41,10 +41,8 @@ type Record struct {
 	usage       models.Usage
 	compactions []core.Compaction
 	metadata    map[string]string
-	// loaded are the Tools the model loaded, in the order it did.
-	loaded     []string
-	eventLimit int
-	now        func() time.Time
+	eventLimit  int
+	now         func() time.Time
 
 	// closed holds every Segment the Record has seen closed, by number, and
 	// used the numbers of those the Context starts with, in order: the
@@ -189,49 +187,17 @@ func (s *Record) Append(message models.Message) error {
 }
 
 // Capabilities implements core.Transcript: a Record is a Journal that keeps
-// and reads back its Events and the loaded Tools, and spills. It is durable
-// only once it is stored, which is when its log is on.
+// and reads back its Events, and spills. It is durable only once it is stored, which is when its log is on.
 func (s *Record) Capabilities() core.Capabilities {
 	s.mu.RLock()
 	durable := s.logging
 	s.mu.RUnlock()
-	return core.Capabilities{ID: s.id, Journal: s, Durable: durable, Spill: true, Events: s, Loaded: s}
+	return core.Capabilities{ID: s.id, Journal: s, Durable: durable, Spill: true, Events: s}
 }
 
 // header is the Header of an Event the Record itself produces.
 func (s *Record) header() core.Header {
 	return core.NewHeader(models.SessionID(s.id), "", 0)
-}
-
-// load adds a Tool to the loaded ones. The caller holds the lock.
-func (s *Record) load(id string) {
-	if !slices.Contains(s.loaded, id) {
-		s.loaded = append(s.loaded, id)
-	}
-}
-
-// unload removes a Tool from the loaded ones. The caller holds the lock.
-func (s *Record) unload(id string) {
-	s.loaded = slices.DeleteFunc(s.loaded, func(have string) bool { return have == id })
-}
-
-// LoadedTools returns the qualified IDs of the catalog Tools the model loaded
-// in the Session, in the order it did. A Session offers them again in later
-// Runs on any instance, a fork inherits them, and a Checkpoint keeps them.
-func (s *Record) LoadedTools() []string {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return slices.Clone(s.loaded)
-}
-
-// SetLoadedTools replaces the Tools the Record holds as loaded with ids, in
-// that order, and records no Event: a compaction narrows them just before the
-// Checkpoint that keeps them, and emits a ToolUnloaded for each it drops. It
-// runs only on the Session goroutine, between Turns.
-func (s *Record) SetLoadedTools(ids []string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.loaded = slices.Clone(ids)
 }
 
 // PendingNotices returns the notices that were queued and neither committed
@@ -396,8 +362,8 @@ func forkedSpills(messages []models.Message, parentID, parentEpoch string) []mod
 
 // Fork creates the Record of a new Session from the current state of parent.
 // The fork has its own ID, records the parent ID and the point of the
-// parent's log it branches at, copies Messages, Segments, Usage, Compactions,
-// loaded Tools and Metadata (unless options set the Metadata), and starts with
+// parent's log it branches at, copies Messages, Segments, Usage, Compactions
+// and Metadata (unless options set the Metadata), and starts with
 // empty Run and Event records. It is a state
 // operation: no relationship between Sessions is implied.
 //
@@ -422,7 +388,6 @@ func Fork(parent *Record, options ...Option) *Record {
 	}
 	child.usage = doc.Usage
 	child.compactions = doc.Compactions
-	child.loaded = doc.LoadedTools
 	child.inheritSegments(doc.ID, doc.RecordEpoch, doc.Segments, parent.maxSegmentNumber(), parent.positionTimes())
 	if len(child.metadata) == 0 {
 		child.metadata = doc.Metadata
@@ -437,5 +402,4 @@ func Fork(parent *Record, options ...Option) *Record {
 // Record implements these Extensions, which the compiler checks here.
 var _ core.EventSource = (*Record)(nil)
 var _ core.Journal = (*Record)(nil)
-var _ core.LoadedToolSource = (*Record)(nil)
 var _ core.Transcript = (*Record)(nil)

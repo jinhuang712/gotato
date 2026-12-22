@@ -313,7 +313,7 @@ func TestAServerThatIsDownIsSkippedWithAWarning(t *testing.T) {
 	request := model.Requests()[0]
 	var search models.ToolSpec
 	for _, spec := range request.Tools {
-		if spec.ID == models.SearchToolName {
+		if spec.ID == models.PickToolName {
 			search = spec
 		}
 	}
@@ -330,8 +330,8 @@ func TestARunCallsAnMCPToolThroughSearch(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			set := newSet(t, tc.make(t, newServer()))
 			model := testkit.NewFakeModel(
-				testkit.ToolCalls(models.ToolCall{ID: "s1", ToolID: models.SearchToolName, Arguments: []byte(`{"queries":["look up an order"]}`)}),
-				testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: "crm.get_order", Arguments: []byte(`{"id":"1"}`)}),
+				testkit.ToolCalls(models.ToolCall{ID: "s1", ToolID: models.PickToolName, Arguments: []byte(`{"query":"look up an order"}`)}),
+				testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: models.CallToolName, Arguments: []byte(`{"tool":"crm.get_order","arguments":{"id":"1"}}`)}),
 				testkit.Text("the order is 1"),
 			)
 			session, err := core.NewSession(context.Background(), core.WithModel(model), core.WithFoldedToolSet(set), core.WithMaxEffect(models.ToolEffectRead))
@@ -350,17 +350,19 @@ func TestARunCallsAnMCPToolThroughSearch(t *testing.T) {
 			if len(requests) != 3 {
 				t.Fatalf("model calls = %d", len(requests))
 			}
-			var offered []string
-			for _, spec := range requests[1].Tools {
-				offered = append(offered, spec.ID)
+			var found string
+			for _, message := range requests[1].Messages {
+				if message.ToolResult != nil && message.ToolResult.CallID == "s1" {
+					found = models.TextOf(message)
+				}
 			}
-			if !slices.Contains(offered, "crm.get_order") {
-				t.Fatalf("the loaded tool is not offered: %v", offered)
+			if !strings.Contains(found, `"name":"crm.get_order"`) {
+				t.Fatalf("pick did not return the tool: %s", found)
 			}
 			// The Effect cap hides what annotations make write or destructive.
 			for _, hidden := range []string{"crm.send_mail", "crm.delete_all", "crm.bare"} {
-				if slices.Contains(offered, hidden) {
-					t.Fatalf("%s is offered under a read cap", hidden)
+				if strings.Contains(found, hidden) {
+					t.Fatalf("pick finds %s under a read cap: %s", hidden, found)
 				}
 			}
 			var output string
@@ -563,7 +565,7 @@ func TestABadEntryInTheToolListLosesOnlyThatEntry(t *testing.T) {
 	if _, err := s.Prompt(context.Background(), models.UserMessage("hi")); err != nil {
 		t.Fatal(err)
 	}
-	// With a good tool in the catalog the model is offered search_tools; a
+	// With a good tool in the catalog the model is offered pick and call; a
 	// ToolSet the core refused leaves it nothing.
 	request, _ := model.LastRequest()
 	if len(request.Tools) == 0 {

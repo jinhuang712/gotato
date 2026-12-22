@@ -57,7 +57,7 @@ type Task struct {
 
 // ReferenceTasks returns the reference workload: a short lookup, a 10-Turn
 // conversation, a tool error and its recovery, a support case the model works
-// through in several Turns, a Session whose Tools load and unload, and a lookup in Sessions that already hold 10,
+// through in several Turns, a Session with Tools behind pick and call, and a lookup in Sessions that already hold 10,
 // 100 and 1,000 messages.
 func ReferenceTasks() []Task {
 	tasks := []Task{

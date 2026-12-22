@@ -39,13 +39,12 @@ func TestFailedToolSetResolutionDoesNotFailNewSession(t *testing.T) {
 	_ = agent.Close(context.Background())
 }
 
-func TestDeferredToolSetsResolveDuringPromptAndRestoreLoadedTools(t *testing.T) {
+func TestDeferredToolSetsResolveDuringPrompt(t *testing.T) {
 	t.Parallel()
 	tool := &docTool{id: "read"}
 	set := &stubToolSet{name: "files", tools: []models.Tool{tool}}
 	model := &recordingModel{scripts: [][]models.ModelEvent{parallelCallScript("files.read"), finalScript("done")}}
-	agent := newSearchSession(t, model, withDeferToolSets(), WithToolSet(set),
-		WithTranscript(&loadedNames{names: []string{"files.read"}}))
+	agent := newSearchSession(t, model, withDeferToolSets(), WithToolSet(set))
 	if set.calls != 0 {
 		t.Fatalf("NewSession resolved the ToolSet %d times, want 0", set.calls)
 	}
@@ -53,7 +52,7 @@ func TestDeferredToolSetsResolveDuringPromptAndRestoreLoadedTools(t *testing.T) 
 		t.Fatal(err)
 	}
 	if set.calls != 1 || tool.runs.Load() != 1 {
-		t.Fatalf("Prompt resolved the ToolSet %d times and called the restored Tool %d times, want 1 each", set.calls, tool.runs.Load())
+		t.Fatalf("Prompt resolved the ToolSet %d times and called the Tool %d times, want 1 each", set.calls, tool.runs.Load())
 	}
 }
 
@@ -90,15 +89,15 @@ func TestLazyToolSetDescriptionStaysStable(t *testing.T) {
 			}
 			model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("first"), finalScript("second")}}
 			agent := newSearchSession(t, model, append(tc.options, WithToolSet(set))...)
-			runCollecting(t, agent, "first")
-			first := descriptionOf(model, 0, models.SearchToolName)
+			play(t, agent, "first")
+			first := descriptionOf(model, 0, models.PickToolName)
 			if !strings.Contains(first, "files — "+firstDescription+"\n") {
 				t.Errorf("first Run's catalog = %q, want the description %q", first, firstDescription)
 			}
 
 			set.describe = func() string { return "A new description after reconnect" }
-			runCollecting(t, agent, "second")
-			if got := descriptionOf(model, 1, models.SearchToolName); got != first {
+			play(t, agent, "second")
+			if got := descriptionOf(model, 1, models.PickToolName); got != first {
 				t.Errorf("second Run's catalog = %q, want %q", got, first)
 			}
 			if got := agent.ToolSets()[0].Description; got != firstDescription {
@@ -118,7 +117,7 @@ func TestToolSetDescriptionPanicFailsResolution(t *testing.T) {
 	}
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}
 	agent := newSearchSession(t, model, withDeferToolSets(), WithToolSet(set))
-	runCollecting(t, agent, "first")
+	play(t, agent, "first")
 	status := agent.ToolSets()[0]
 	if !status.Unavailable || len(status.Tools) != 0 {
 		t.Errorf("ToolSet status = %+v, want unavailable with no Tools", status)
@@ -592,7 +591,7 @@ func TestParallelResolutionKeepsTheCatalogBytesTheSame(t *testing.T) {
 		b.arm()
 		runEvents(t, agent, fmt.Sprintf("run %d", i))
 	}
-	want := descriptionOf(model, 0, models.SearchToolName)
+	want := descriptionOf(model, 0, models.PickToolName)
 	last := -1
 	for i := range n {
 		at := strings.Index(want, fmt.Sprintf("srv%02d — ", i))
@@ -602,7 +601,7 @@ func TestParallelResolutionKeepsTheCatalogBytesTheSame(t *testing.T) {
 		last = at
 	}
 	for i := 1; i < runs; i++ {
-		if got := descriptionOf(model, i, models.SearchToolName); got != want {
+		if got := descriptionOf(model, i, models.PickToolName); got != want {
 			t.Fatalf("Run %d changed the catalog:\n%s\n---\n%s", i, want, got)
 		}
 	}
@@ -620,7 +619,7 @@ func TestAPanicInOneToolSetLeavesTheOthersResolved(t *testing.T) {
 	if got := unavailableStages(runEvents(t, agent, "one")); !slices.Equal(got, []string{"toolset:srv01"}) {
 		t.Fatalf("warnings = %v, want only srv01", got)
 	}
-	description := descriptionOf(model, 0, models.SearchToolName)
+	description := descriptionOf(model, 0, models.PickToolName)
 	if !strings.Contains(description, "srv00.act") || !strings.Contains(description, "srv02.act") {
 		t.Fatalf("the other ToolSets are missing:\n%s", description)
 	}
@@ -742,7 +741,7 @@ func TestToolSpecIsReadWhenTheToolIsResolved(t *testing.T) {
 	set := &stubToolSet{name: "files", tools: []models.Tool{listed}}
 	model := &recordingModel{scripts: [][]models.ModelEvent{
 		callTool("c1", "root"), finalScript("one"),
-		searchCall("c2", map[string]any{"names": []string{"files.read"}}), finalScript("two"),
+		pickFor("c2", "files.read"), finalScript("two"),
 	}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTools(root), WithToolSet(set))
 	if err != nil {
@@ -770,87 +769,6 @@ func TestARootToolWhoseSpecPanicsFailsNewSession(t *testing.T) {
 	_, err := NewSession(context.Background(), WithModel(&testModel{}), WithTools(panicSpecTool{}))
 	if !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("err = %v, want invalid_argument", err)
-	}
-}
-
-// aliasTool is a Tool whose ID and Name differ.
-type aliasTool struct{ id, name string }
-
-func (t aliasTool) Spec() models.ToolSpec {
-	return models.ToolSpec{ID: t.id, Name: t.name, Effect: models.ToolEffectRead}
-}
-
-func (t aliasTool) Execute(context.Context, models.ToolUse, models.ToolProgressFunc) (models.ToolResult, error) {
-	return models.ToolResult{Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "ran " + t.id}}}, nil
-}
-
-// A root Tool cannot take a name of the catalog: its ID or Name under an
-// installed ToolSet's namespace, or search_tools. NewSession refuses it.
-func TestARootToolCannotTakeANameOfTheCatalog(t *testing.T) {
-	t.Parallel()
-	for name, root := range map[string]models.Tool{
-		"ID in a namespace":   aliasTool{id: "files.read"},
-		"Name in a namespace": aliasTool{id: "local_read", name: "files.read"},
-		"ID search_tools":     aliasTool{id: models.SearchToolName},
-		"Name search_tools":   aliasTool{id: "find", name: models.SearchToolName},
-	} {
-		t.Run(name, func(t *testing.T) {
-			set := &stubToolSet{name: "files", tools: []models.Tool{&docTool{id: "read"}}}
-			_, err := NewSession(context.Background(), WithModel(&testModel{}), WithTools(root), WithToolSet(set))
-			if !models.IsCode(err, models.CodeInvalidArgument) {
-				t.Fatalf("err = %v, want invalid_argument", err)
-			}
-		})
-	}
-	// A dotted ID outside every namespace is a name of your own.
-	set := &stubToolSet{name: "files", tools: []models.Tool{&docTool{id: "read"}}}
-	agent, err := NewSession(context.Background(), WithModel(&testModel{}), WithTools(aliasTool{id: "payments.get_batch"}), WithToolSet(set))
-	if err != nil {
-		t.Fatalf("a dotted ID of your own: %v", err)
-	}
-	_ = agent.Close(context.Background())
-}
-
-// A ToolSource that supplies a name of the catalog keeps its last set, and
-// the Runs go on: an active ToolSet that grows the same name later does not
-// collide with it.
-func TestAToolSourceCannotTakeANameOfTheCatalog(t *testing.T) {
-	t.Parallel()
-	for name, taken := range map[string]models.Tool{
-		"namespace":    aliasTool{id: "files.read"},
-		"search_tools": aliasTool{id: models.SearchToolName},
-	} {
-		t.Run(name, func(t *testing.T) {
-			active := &flakySet{name: "files", tools: []models.Tool{&docTool{id: "write"}}}
-			listed := &flakySet{name: "docs", tools: []models.Tool{&docTool{id: "find"}}}
-			source := &dynamicSource{}
-			model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("one"), finalScript("two"), finalScript("three")}}
-			agent, err := NewSession(context.Background(), WithModel(model), WithToolSource(source), WithActiveToolSet(active), WithToolSet(listed))
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer func() { _ = agent.Close(context.Background()) }()
-			source.set(taken)
-			var stages []string
-			for _, event := range runEvents(t, agent, "one") {
-				if e, ok := event.(ExtensionFailed); ok {
-					stages = append(stages, e.Stage+"/"+string(e.Code))
-				}
-			}
-			if !slices.Equal(stages, []string{"toolsource/invalid_argument"}) {
-				t.Fatalf("warnings = %v, want the ToolSource refused", stages)
-			}
-			active.set([]models.Tool{&docTool{id: "write"}, &docTool{id: "read"}}, nil)
-			for _, text := range []string{"two", "three"} {
-				if _, err := agent.Prompt(context.Background(), models.UserMessage(text)); err != nil {
-					t.Fatalf("Run %q: %v", text, err)
-				}
-			}
-			ids := specIDs(agent.Tools())
-			if !slices.Equal(ids, []string{"files.read", "files.write", models.SearchToolName}) {
-				t.Fatalf("Tools = %v", ids)
-			}
-		})
 	}
 }
 

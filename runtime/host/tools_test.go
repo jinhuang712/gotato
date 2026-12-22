@@ -6,82 +6,16 @@ import (
 	"errors"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
-
-// shrinkingToolSet answers with the tools it is told to.
-type shrinkingToolSet struct {
-	mu    sync.Mutex
-	names []string
-}
-
-func (s *shrinkingToolSet) Spec() models.ToolSetSpec { return models.ToolSetSpec{Name: "files"} }
-
-func (s *shrinkingToolSet) Tools(context.Context) ([]models.Tool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	var tools []models.Tool
-	for _, name := range s.names {
-		tools = append(tools, testkit.NewFakeTool(name, "contents"))
-	}
-	return tools, nil
-}
-
-// A loaded Tool that its ToolSet no longer carries is unloaded by a stored
-// Event, so a second instance reads the same loaded Tools from the Record
-// whatever its own ToolSet answers.
-func TestAGoneToolIsUnloadedInTheRecordForEveryInstance(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	st := memStore()
-	set := &shrinkingToolSet{names: []string{"read"}}
-	model := testkit.NewFakeModel(loadFiles(), testkit.Text("opened"), testkit.Text("second"))
-	runner, err := host.New(host.Config{
-		Store:    st,
-		Profiles: registry(t, profile.AgentProfile{Name: "a", Model: model, ToolSets: []profile.ToolSet{{Set: set}}}), DefaultAgent: "a",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	first, err := runner.Run(ctx, host.RunRequest{Prompt: "open the files"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	rec, err := store.Open(ctx, st.Records, first.SessionID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := rec.LoadedTools(); !slices.Equal(got, []string{"files.read"}) {
-		t.Fatalf("loaded after Run 1 = %v", got)
-	}
-
-	set.mu.Lock()
-	set.names = []string{"stat"}
-	set.mu.Unlock()
-	if _, err := runner.Run(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "again"}); err != nil {
-		t.Fatal(err)
-	}
-	if ids := toolIDsOf(model.Requests()[2]); slices.Contains(ids, "files.read") {
-		t.Fatalf("a gone tool is still offered: %v", ids)
-	}
-	rec, err = store.Open(ctx, st.Records, first.SessionID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := rec.LoadedTools(); len(got) != 0 {
-		t.Fatalf("the Record still holds %v as loaded", got)
-	}
-}
 
 // hangingToolSet never answers until its context ends.
 type hangingToolSet struct{}
@@ -155,11 +89,6 @@ func TestSetToolActiveDoesNotWaitForAHangingToolSet(t *testing.T) {
 	}
 }
 
-func loadFiles() testkit.Script {
-	arguments, _ := json.Marshal(map[string][]string{"names": {"files.read"}})
-	return testkit.ToolCalls(models.ToolCall{ID: "load-1", ToolID: models.SearchToolName, Arguments: arguments})
-}
-
 func toolSetRunner(t *testing.T, st store.Store, model models.Model) *host.Runner {
 	t.Helper()
 	runner, err := host.New(host.Config{
@@ -172,89 +101,38 @@ func toolSetRunner(t *testing.T, st store.Store, model models.Model) *host.Runne
 	return runner
 }
 
-// TestLoadedToolStaysLoadedInLaterRuns is an exit test of tool search: a
-// tool the model loads in one Run is in the first request of the
-// next Run, also through another Runner on the same store, and through a
-// fork and a compaction.
-func TestLoadedToolStaysLoadedInLaterRuns(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	st := memStore()
-	model := testkit.NewFakeModel(loadFiles(), testkit.Text("opened"), testkit.Text("second"),
-		testkit.ToolCalls(models.ToolCall{ID: "read-1", ToolID: "files.read", Arguments: []byte(`{}`)}), testkit.Text("third"), testkit.Text("fourth"))
-	runner := toolSetRunner(t, st, model)
-
-	first, err := runner.Run(ctx, host.RunRequest{Prompt: "open the files"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	requests := model.Requests()
-	if slices.Contains(toolIDsOf(requests[0]), "files.read") || !slices.Contains(toolIDsOf(requests[0]), models.SearchToolName) {
-		t.Fatalf("Run 1 first request tools = %v", toolIDsOf(requests[0]))
-	}
-	if !slices.Contains(toolIDsOf(requests[1]), "files.read") {
-		t.Fatalf("Run 1 second request tools = %v", toolIDsOf(requests[1]))
-	}
-
-	// Run 2, same Runner.
-	if _, err := runner.Run(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "again"}); err != nil {
-		t.Fatal(err)
-	}
-	requests = model.Requests()
-	run2 := toolIDsOf(requests[2])
-	if !slices.Contains(run2, "files.read") || !slices.Contains(run2, models.SearchToolName) {
-		t.Fatalf("Run 2 first request tools = %v", run2)
-	}
-
-	// Run 3, a second Runner (another process) on the same store.
-	other := toolSetRunner(t, st, model)
-	if _, err := other.Run(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "third"}); err != nil {
-		t.Fatal(err)
-	}
-	requests = model.Requests()
-	if !slices.Contains(toolIDsOf(requests[3]), "files.read") {
-		t.Fatalf("Run 3 first request tools = %v", toolIDsOf(requests[3]))
-	}
-
-	// A compaction writes a Checkpoint that keeps the load of a tool
-	// the closed Segment called (Run 3 called files.read).
-	if _, err := other.Compact(ctx, first.SessionID, compaction.CompactConfig{KeepMessages: 2}); err != nil {
-		t.Fatal(err)
-	}
-	// A fork starts with it too.
-	fork, err := other.Fork(ctx, host.ForkRequest{SessionID: first.SessionID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := viewOf(t, st, fork.ID).LoadedTools(); !slices.Equal(got, []string{"files.read"}) {
-		t.Fatalf("fork LoadedTools = %v", got)
-	}
-	if _, err := other.Run(ctx, host.RunRequest{SessionID: fork.ID, Prompt: "in the fork"}); err != nil {
-		t.Fatal(err)
-	}
-	requests = model.Requests()
-	if !slices.Contains(toolIDsOf(requests[5]), "files.read") {
-		t.Fatalf("the fork's first request tools = %v", toolIDsOf(requests[5]))
-	}
-	reopened, err := store.Open(ctx, st.Records, first.SessionID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := reopened.LoadedTools(); !slices.Equal(got, []string{"files.read"}) {
-		t.Fatalf("after a compaction LoadedTools = %v", got)
-	}
+// pickOf is a reply that picks query.
+func pickOf(query string) testkit.Script {
+	arguments, _ := json.Marshal(map[string]string{"query": query})
+	return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID("pick-" + query), ToolID: models.PickToolName, Arguments: arguments})
 }
 
-// TestAToolSwitchedOffForASessionIsNeverInTheCatalogOrLoaded: the Session's
-// switch (SetToolActive, stored as gotato.tool.<id>) wins over loading, for a
-// tool of a ToolSet too. It is the only way to set it: a client's metadata
-// cannot (TestAReservedKeyIsRefused...).
-func TestAToolSwitchedOffForASessionIsNeverInTheCatalogOrLoaded(t *testing.T) {
+// callOf is a reply that runs tool through call, with no arguments.
+func callOf(tool string) testkit.Script {
+	arguments, _ := json.Marshal(map[string]any{"tool": tool, "arguments": map[string]string{}})
+	return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID("call-" + tool), ToolID: models.CallToolName, Arguments: arguments})
+}
+
+// resultsOf are the Tool Results a request holds, by call ID.
+func resultsOf(request models.ModelRequest) map[models.ToolCallID]models.Message {
+	results := map[models.ToolCallID]models.Message{}
+	for _, message := range request.Messages {
+		if message.ToolResult != nil {
+			results[message.ToolResult.CallID] = message
+		}
+	}
+	return results
+}
+
+// TestAToolSwitchedOffForASessionIsNeitherPickedNorCalled: the Session's switch
+// (SetToolActive, stored as gotato.tool.<id>) holds for a tool of a ToolSet
+// too. It is the only way to set it: a client's metadata cannot
+// (TestAReservedKeyIsRefused...).
+func TestAToolSwitchedOffForASessionIsNeitherPickedNorCalled(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	model := testkit.NewFakeModel(loadFiles(), testkit.Text("done"))
-	st := memStore()
-	runner := toolSetRunner(t, st, model)
+	model := testkit.NewFakeModel(pickOf("files.read"), callOf("files.read"), testkit.Text("done"))
+	runner := toolSetRunner(t, memStore(), model)
 	created, err := runner.CreateSession(ctx, host.CreateSessionRequest{})
 	if err != nil {
 		t.Fatal(err)
@@ -262,22 +140,66 @@ func TestAToolSwitchedOffForASessionIsNeverInTheCatalogOrLoaded(t *testing.T) {
 	if _, err := runner.SetToolActive(ctx, created.ID, "files.read", false); err != nil {
 		t.Fatal(err)
 	}
-	result, err := runner.Run(ctx, host.RunRequest{SessionID: created.ID, Prompt: "open the files"})
+	if _, err := runner.Run(ctx, host.RunRequest{SessionID: created.ID, Prompt: "open the files"}); err != nil {
+		t.Fatal(err)
+	}
+	assertOffTool(t, model.Requests(), "files.read")
+}
+
+// assertOffTool checks the requests of a Run that picked and then called tool,
+// which is switched off: pick and call stay, pick finds nothing and the call
+// fails.
+func assertOffTool(t *testing.T, requests []models.ModelRequest, tool string) {
+	t.Helper()
+	if len(requests) != 3 {
+		t.Fatalf("%d requests, want 3", len(requests))
+	}
+	ids := toolIDsOf(requests[0])
+	if slices.Contains(ids, tool) || !slices.Contains(ids, models.PickToolName) || !slices.Contains(ids, models.CallToolName) {
+		t.Fatalf("tools = %v, want pick and call and no %s", ids, tool)
+	}
+	results := resultsOf(requests[2])
+	picked := results[models.ToolCallID("pick-"+tool)]
+	if got := models.TextOf(picked); got != "Nothing matches: "+tool+"." {
+		t.Errorf("pick of %s = %q", tool, got)
+	}
+	called, ok := results[models.ToolCallID("call-"+tool)]
+	if !ok || called.ToolResult.Status == models.ToolResultStatusOK || called.ToolResult.Executed {
+		t.Errorf("call of %s = %+v, want a failure that ran nothing", tool, called.ToolResult)
+	}
+}
+
+// The Tools of an Agent's PickSources are listed and switched by ID as those of
+// its ToolSources are, and a switched-off one is neither found nor run.
+func TestAToolOfAPickSourceIsListedAndSwitchedByID(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	send := testkit.NewFakeTool("send", "sent")
+	model := testkit.NewFakeModel(pickOf("send"), callOf("send"), testkit.Text("done"))
+	runner, _ := newRunner(t, profile.AgentProfile{Name: "a", Model: model, PickSources: []core.ToolSource{toolList{send}}})
+	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "a"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	requests := model.Requests()
-	// Nothing in the ToolSet may load, yet the search tool stays offered
-	// while a catalog ToolSet is installed.
-	if got := toolIDsOf(requests[0]); slices.Contains(got, "files.read") || !slices.Contains(got, models.SearchToolName) {
-		t.Fatalf("tools = %v, want search_tools and no files.read", got)
+	for _, id := range []string{"", s.ID} {
+		entries, err := runner.Tools(ctx, "a", id)
+		if entry, ok := entryOf(entries, "send"); err != nil || !ok || !entry.Active {
+			t.Fatalf("Tools(%q) = %+v, %v; want send, active", id, entries, err)
+		}
 	}
-	rec, err := store.View(ctx, st.Records, result.SessionID)
-	if err != nil {
+	if entry, err := runner.SetToolActive(ctx, s.ID, "send", false); err != nil || entry.Active || entry.Spec.ID != "send" {
+		t.Fatalf("SetToolActive off = %+v, %v", entry, err)
+	}
+	entries, err := runner.Tools(ctx, "a", s.ID)
+	if entry, ok := entryOf(entries, "send"); err != nil || !ok || entry.Active {
+		t.Fatalf("Tools after the switch = %+v, %v; want send, switched off", entries, err)
+	}
+	if _, err := runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "send it"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := rec.LoadedTools(); len(got) != 0 {
-		t.Fatalf("LoadedTools = %v", got)
+	assertOffTool(t, model.Requests(), "send")
+	if send.Calls() != 0 {
+		t.Errorf("send ran %d times", send.Calls())
 	}
 }
 
@@ -311,17 +233,14 @@ func entryOf(entries []host.ToolEntry, id string) (host.ToolEntry, bool) {
 }
 
 // A Session's tools can be listed and switched by ID for the tools of a
-// ToolSet too: the listing says which are loaded and which are switched off,
+// ToolSet too: the listing says which are switched off,
 // the switch is the metadata fact every instance reads, and a ToolSet that is
 // down is shown as unavailable.
 func TestAToolOfAToolSetIsListedAndSwitchedByID(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := memStore()
-	arguments := `{"names":["files.write"]}`
-	model := testkit.NewFakeModel(
-		testkit.ToolCalls(models.ToolCall{ID: "load-1", ToolID: models.SearchToolName, Arguments: []byte(arguments)}),
-		testkit.Text("loaded"))
+	model := testkit.NewFakeModel(pickOf("files.write"), testkit.Text("picked"))
 	agent := profile.AgentProfile{Name: "a", Model: model, ToolSets: []profile.ToolSet{{Set: twoToolSet{}}, {Set: downToolSet{}}}}
 	runner, err := host.New(host.Config{Store: st, Profiles: registry(t, agent), DefaultAgent: agent.Name})
 	if err != nil {
@@ -333,15 +252,15 @@ func TestAToolOfAToolSetIsListedAndSwitchedByID(t *testing.T) {
 	}
 	id := s.ID
 
-	// Before anything: both tools are listed, unloaded and on; crm is unavailable.
+	// Before anything: both tools are listed and on; crm is unavailable.
 	entries, err := runner.Tools(ctx, "", id)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"files.read", "files.write"} {
 		entry, ok := entryOf(entries, want)
-		if !ok || entry.ToolSet != "files" || entry.Loaded || !entry.Active {
-			t.Fatalf("%s = %+v, %v; want a files tool, unloaded and active", want, entry, ok)
+		if !ok || entry.ToolSet != "files" || !entry.Active {
+			t.Fatalf("%s = %+v, %v; want an active files tool", want, entry, ok)
 		}
 	}
 	if entry, _ := entryOf(entries, "files.write"); entry.Spec.Effect != models.ToolEffectWriteLocal {
@@ -350,8 +269,10 @@ func TestAToolOfAToolSetIsListedAndSwitchedByID(t *testing.T) {
 	if crm, ok := entryOf(entries, "crm"); !ok || !crm.Unavailable {
 		t.Fatalf("crm = %+v, %v; want unavailable", crm, ok)
 	}
-	if _, ok := entryOf(entries, models.SearchToolName); !ok {
-		t.Fatal("search_tools is not listed")
+	for _, want := range []string{models.PickToolName, models.CallToolName} {
+		if _, ok := entryOf(entries, want); !ok {
+			t.Fatalf("%s is not listed", want)
+		}
 	}
 
 	// Switch a ToolSet tool off by its ID.
@@ -376,13 +297,13 @@ func TestAToolOfAToolSetIsListedAndSwitchedByID(t *testing.T) {
 		t.Fatalf("crm.lookup error = %v, want it to say unavailable", err)
 	}
 
-	// A Run loads files.write; the catalog the model read leaves files.read out.
+	// A Run picks files.write; the catalog the model read leaves files.read out.
 	if _, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "go"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, request := range model.Requests() {
 		for _, spec := range request.Tools {
-			if spec.ID == models.SearchToolName && strings.Contains(spec.Description, "files.read") {
+			if spec.ID == models.PickToolName && strings.Contains(spec.Description, "files.read") {
 				t.Fatalf("the catalog lists the switched-off files.read: %s", spec.Description)
 			}
 		}
@@ -399,7 +320,7 @@ func TestAToolOfAToolSetIsListedAndSwitchedByID(t *testing.T) {
 	}
 	read, _ := entryOf(entries, "files.read")
 	write, _ := entryOf(entries, "files.write")
-	if read.Active || read.Loaded || !write.Active || !write.Loaded {
+	if read.Active || !write.Active {
 		t.Fatalf("after the Run: read = %+v, write = %+v", read, write)
 	}
 

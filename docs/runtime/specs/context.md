@@ -131,11 +131,11 @@ A piece is sized by the bytes the model reads of it, once: the text, a Tool call
 
 A team that wants retrieval, a window or any other choice of what the model sees writes its own `ContextBuilder` and sets it on the Agent. It writes nothing back, so it cannot lose history, and the next Turn builds again from the same Record.
 
-An inspection builds the request the next Turn would send, through steps 1 to 5 above, and returns it without calling the model. It runs the extensions and tool sources, which must therefore have no side effects, and it cannot know a tool the model will load later in that Run. During a Run it is refused as `busy`, since the Transcript is changing under it.
+An inspection builds the request the next Turn would send, through steps 1 to 5 above, and returns it without calling the model. It runs the extensions and tool sources, which must therefore have no side effects. During a Run it is refused as `busy`, since the Transcript is changing under it.
 
 <a id="runtime-spec-context-see-also"></a>
 ## See also
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [A request only grows at its end](../DESIGNS.md#a-request-only-grows-at-its-end) and [The Context is a bounded view](../DESIGNS.md#the-context-is-a-bounded-view), *Context* and *Large results*, and decisions *The estimate sizes what the model reads, and the provider's count sizes the rest*, *The request is laid out for the provider's cache, and a change is appended*, *The Context is a value built every Turn, which a team can replace and inspect*, *Reasoning goes back for the current Round where the provider allows it*, *A notice is a Message of its own kind, kept in the Record*, *A Segment is written once, and a Checkpoint points to it*, *A large Tool Result is spilled into the Record, and read in pages* and *Compaction and read-back are a fixed frame that keeps the guarantees, around parts a user can replace*.
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.2.3 -->

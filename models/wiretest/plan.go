@@ -28,9 +28,6 @@ type plan struct {
 type toolCall struct {
 	name string
 	args string
-	// search says the call is the model's search, a tool_search_call item on
-	// Responses.
-	search bool
 }
 
 func (g *Server) answer(p *parsed, text string, q *quirks, tokens int) *plan {
@@ -40,22 +37,17 @@ func (g *Server) answer(p *parsed, text string, q *quirks, tokens int) *plan {
 		pl.cached = min(pl.cached, tokens)
 	}
 	last := p.lastUser()
-	result, hasResult, searched := "", false, false
+	result, hasResult := "", false
 	for i := last + 1; i < len(p.events); i++ {
-		if p.events[i].toolResult && p.events[i].search {
-			searched = true
-		} else if p.events[i].toolResult {
+		if p.events[i].toolResult {
 			result, hasResult = p.events[i].text, true
 		}
 	}
-	visible := p.visibleTools()
 	switch {
 	case hasResult:
 		pl.text = "tool said: " + result
-	case q.has("load"):
-		pl.load(p, visible, q.byName["load"], searched)
-	case text == "use-tool" && len(visible) > 0:
-		pl.call = &toolCall{name: visible[0].name, args: argsFor(visible[0])}
+	case text == "use-tool" && len(p.tools) > 0:
+		pl.call = &toolCall{name: p.tools[0].name, args: argsFor(p.tools[0])}
 	default:
 		pl.text = "fake: " + text
 	}
@@ -67,27 +59,6 @@ func (g *Server) answer(p *parsed, text string, q *quirks, tokens int) *plan {
 		pl.output += len(pl.call.args)/bytesPerToken + 1
 	}
 	return pl
-}
-
-// load plays the load directive: call the tool when it is visible, search for
-// it when it is not, and say so when a search did not load it.
-func (pl *plan) load(p *parsed, visible []toolDef, id string, searched bool) {
-	name := wireName(id)
-	for _, t := range visible {
-		if t.name == name {
-			pl.call = &toolCall{name: name, args: argsFor(t)}
-			return
-		}
-	}
-	switch {
-	case searched:
-		pl.text = "fake: " + name + " is not loaded"
-	case p.searchName == "":
-		pl.text = "fake: no search tool to load " + name
-	default:
-		args, _ := json.Marshal(map[string][]string{"names": {id}})
-		pl.call = &toolCall{name: p.searchName, args: string(args), search: p.nativeSearch}
-	}
 }
 
 // argsFor returns arguments for a call of t: its first string property, by

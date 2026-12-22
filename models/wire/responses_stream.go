@@ -37,13 +37,13 @@ type responsesCall struct {
 }
 
 type responsesOutputItem struct {
-	Type             string             `json:"type"`
-	ID               string             `json:"id"`
-	CallID           string             `json:"call_id"`
-	Name             string             `json:"name"`
-	Arguments        responsesArguments `json:"arguments"`
-	Phase            string             `json:"phase,omitempty"`
-	EncryptedContent string             `json:"encrypted_content,omitempty"`
+	Type             string `json:"type"`
+	ID               string `json:"id"`
+	CallID           string `json:"call_id"`
+	Name             string `json:"name"`
+	Arguments        string `json:"arguments"`
+	Phase            string `json:"phase,omitempty"`
+	EncryptedContent string `json:"encrypted_content,omitempty"`
 	Summary          []struct {
 		Type string `json:"type"`
 		Text string `json:"text"`
@@ -280,7 +280,7 @@ func responsesItemRaw(event []byte) []byte {
 }
 
 func (s *responsesDecoder) ensureResponsesCall(index int, item *responsesOutputItem) {
-	if item.Type != "function_call" && item.Type != "tool_search_call" {
+	if item.Type != "function_call" {
 		return
 	}
 	call := s.calls[index]
@@ -297,12 +297,8 @@ func (s *responsesDecoder) ensureResponsesCall(index int, item *responsesOutputI
 	if item.Name != "" {
 		call.name = item.Name
 	}
-	if item.Type == "tool_search_call" {
-		// The Model's search is a call to our search tool.
-		call.name = s.searchToolName()
-	}
 	if item.Arguments != "" {
-		call.arguments = string(item.Arguments)
+		call.arguments = item.Arguments
 	}
 }
 
@@ -315,7 +311,7 @@ func (s *responsesDecoder) finishResponsesItem(index int, item responsesOutputIt
 		s.queue = append(s.queue, s.texts.finish(index, item)...)
 		return
 	}
-	if item.Type != "function_call" && item.Type != "tool_search_call" {
+	if item.Type != "function_call" {
 		return
 	}
 	s.ensureResponsesCall(index, &item)
@@ -333,16 +329,6 @@ func (s *responsesDecoder) queueResponsesReasoning(item responsesOutputItem, raw
 		artifact = append([]byte(nil), raw...)
 	}
 	s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindReasoningDone, ReasoningArtifact: artifact})
-}
-
-// searchToolName is the provider name the search tool was sent under.
-func (s *responsesDecoder) searchToolName() string {
-	for name, id := range s.nameMap {
-		if isSearchToolID(id) {
-			return name
-		}
-	}
-	return models.SearchToolName
 }
 
 // emitResponsesCall queues a call's ToolCall event. It returns false when the

@@ -39,10 +39,8 @@ type anthropicMsg struct {
 }
 
 type anthropicTool struct {
-	Name         string         `json:"name"`
-	InputSchema  map[string]any `json:"input_schema"`
-	DeferLoading bool           `json:"defer_loading"`
-	CacheControl map[string]any `json:"cache_control"`
+	Name        string         `json:"name"`
+	InputSchema map[string]any `json:"input_schema"`
 }
 
 func (anthropicWire) api() string { return APIAnthropic }

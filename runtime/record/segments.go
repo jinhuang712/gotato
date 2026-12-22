@@ -169,12 +169,9 @@ func (s *Record) checkpointSegments(why core.CompactionWhy, numbers []int, tail 
 // are queued under one lock, so no write holds the Segment without the
 // Checkpoint that lists it.
 //
-// When compaction is not nil, the Tools it lists as loaded
-// (Compaction.LoadedTools) become the Record's loaded Tools before the
-// Checkpoint is queued, so the Checkpoint keeps them, and are recorded with
-// the compaction; a compaction that narrows the loaded Tools needs no other
-// call. When it returns an error, nothing was closed, checkpointed or changed.
-// It must not run while a Run is using the Record.
+// When compaction is not nil, it is recorded in the Checkpoint. When it returns
+// an error, nothing was closed, checkpointed or changed. It must not run while a
+// Run is using the Record.
 func (s *Record) CloseSegment(why core.CompactionWhy, segment core.Segment, tail []models.Message, compaction *core.Compaction) (core.Segment, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -195,9 +192,6 @@ func (s *Record) CloseSegment(why core.CompactionWhy, segment core.Segment, tail
 	closed, err := s.closeSegmentLocked(segment)
 	if err != nil {
 		return core.Segment{}, err
-	}
-	if compaction != nil {
-		s.loaded = slices.Clone(compaction.LoadedTools)
 	}
 	if err := s.checkpointSegmentsLocked(why, numbers, tail, compaction); err != nil {
 		return core.Segment{}, err
@@ -337,8 +331,8 @@ func (s *Record) checkpointLocked(why core.CompactionWhy, tail []models.Message,
 	s.emit(core.CompactionEnded{
 		Header: s.header(), Instance: s.claim.Instance, Epoch: s.claim.Epoch, Why: why, Compaction: compaction, History: slices.Clone(s.compactions),
 		Messages: cloneMessages(tail), Segments: slices.Clone(s.used), Tail: kept,
-		Metadata: maps.Clone(s.metadata), LoadedTools: slices.Clone(s.loaded),
-		Runs: s.baseRuns + len(s.runs), Usage: s.usage, LastRunEnd: s.lastRunEnd, Running: s.running, Notices: slices.Clone(s.notices),
+		Metadata: maps.Clone(s.metadata),
+		Runs:     s.baseRuns + len(s.runs), Usage: s.usage, LastRunEnd: s.lastRunEnd, Running: s.running, Notices: slices.Clone(s.notices),
 	})
 }
 

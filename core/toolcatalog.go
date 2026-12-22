@@ -2,7 +2,6 @@ package core
 
 import (
 	"fmt"
-	"slices"
 	"sort"
 	"strings"
 
@@ -10,19 +9,12 @@ import (
 )
 
 // toolCatalog is the catalog side of a toolRegistry: the installed ToolSets,
-// the Tools they resolved, which of them are loaded, and the Effect cap and
-// filter that hide a Tool.
+// the Tools they resolved, and the Effect cap and filter that hide a Tool.
 type toolCatalog struct {
 	sets      []*toolSetState
 	catalog   []catalogTool
 	byCatalog map[string]*catalogTool
-	// loaded are the qualified IDs of the loaded catalog Tools, in load order.
-	loaded []string
-	// parked are the loaded Tools of a ToolSet that is unavailable now. They
-	// are not offered, and they come back when the ToolSet does. Only a
-	// Transcript that declares no Loaded needs them; a Record remembers.
-	parked []string
-	filter func(string) bool
+	filter    func(string) bool
 	// kept is the filter's answer for every catalog Tool ID, asked outside
 	// the locks when the catalog or the root surface is resolved (screen).
 	kept map[string]bool
@@ -39,10 +31,9 @@ func (c *toolCatalog) setStatus(state *toolSetState) ToolSetStatus {
 		if entry.set != state || c.hidden(entry.spec) {
 			continue
 		}
-		loaded := (state.mode == modeActive || slices.Contains(c.loaded, entry.id))
-		status.Tools = append(status.Tools, ToolSetTool{Spec: cloneToolSpec(entry.spec), Loaded: loaded})
+		status.Tools = append(status.Tools, cloneToolSpec(entry.spec))
 	}
-	sort.Slice(status.Tools, func(i, j int) bool { return status.Tools[i].Spec.ID < status.Tools[j].Spec.ID })
+	sort.Slice(status.Tools, func(i, j int) bool { return status.Tools[i].ID < status.Tools[j].ID })
 	return status
 }
 
@@ -149,27 +140,6 @@ func (c *toolCatalog) install(results []setResult) {
 	}
 }
 
-// settle sorts the loaded Tools ids against the catalog: parked are those of
-// a ToolSet that is unavailable now, and report names the Tools that are gone
-// and the ToolSets that are unavailable.
-func (c *toolCatalog) settle(ids []string) (report setReport, parked []string) {
-	for _, id := range ids {
-		name, _, _ := strings.Cut(id, ".")
-		state := c.setNamed(name)
-		if state == nil || state.mode == modeActive {
-			continue
-		}
-		switch {
-		case state.failure != nil:
-			addUnique(&parked, id)
-		case c.byCatalog[id] == nil:
-			addUnique(&report.gone, id)
-		}
-	}
-	report.unavailable = c.unavailableNames()
-	return report, parked
-}
-
 // unavailableNames lists the names of the ToolSets that did not resolve, in
 // install order.
 func (c *toolCatalog) unavailableNames() []string {
@@ -191,40 +161,22 @@ func (c *toolCatalog) setNamed(name string) *toolSetState {
 	return nil
 }
 
-// known keeps the IDs that name a catalog Tool the Model can load: one that an
-// installed ToolSet carries and that is not installed active.
-func (c *toolCatalog) known(ids []string) []string {
-	var out []string
-	for _, id := range ids {
-		entry, ok := c.byCatalog[id]
-		if !ok || entry.set.mode == modeActive || slices.Contains(out, id) {
-			continue
-		}
-		out = append(out, id)
-	}
-	return out
-}
-
 // hidden reports whether the Effect cap keeps a Tool from the Model.
 func (c *toolCatalog) hidden(spec models.ToolSpec) bool {
 	return c.maxEffect != models.ToolEffectUnspecified && !spec.Effect.Within(c.maxEffect)
 }
 
-// indexable reports whether the Model may find and load a catalog Tool: the
+// indexable reports whether the Model may find and run a catalog Tool: the
 // Effect cap and the filter decide. No static Tool holds a catalog Tool's ID,
 // since none may take a name under a ToolSet's namespace (rootName).
 func (c *toolCatalog) indexable(entry *catalogTool) bool {
 	return !c.hidden(entry.spec) && !c.refused(entry.id)
 }
 
-// catalogVisible reports whether a catalog Tool is offered: every Tool of an
-// active ToolSet that the cap and the filter let through, and a loaded Tool
-// the Model may find.
+// catalogVisible reports whether a request declares a catalog Tool: every Tool
+// of an active ToolSet that the cap and the filter let through.
 func (c *toolCatalog) catalogVisible(entry *catalogTool) bool {
-	if entry.set.mode == modeActive {
-		return !c.hidden(entry.spec) && !c.refused(entry.id)
-	}
-	return c.indexable(entry) && slices.Contains(c.loaded, entry.id)
+	return entry.set.mode == modeActive && c.indexable(entry)
 }
 
 func qualify(namespace, local string) string {
@@ -245,12 +197,12 @@ func (c *toolCatalog) unavailableSetLocked(id string) string {
 	return ""
 }
 
-// catalogText is the description of search_tools: each catalog ToolSet by what
-// its install mode shows. It lists a loaded Tool like any other, so the text
-// does not change while Tools load. The caller holds mu or is constructing.
+// catalogText is the description of pick: what it does, and each catalog
+// ToolSet by what its install mode shows. The caller holds mu or is
+// constructing.
 func (c *toolCatalog) catalogText() string {
 	var b strings.Builder
-	b.WriteString("Load tools before you call them. Pass names to load tools exactly, queries to search, or toolset to list a folded ToolSet.\n")
+	b.WriteString(pickText)
 	for _, state := range c.sets {
 		if state.mode == modeActive {
 			continue
@@ -264,7 +216,7 @@ func (c *toolCatalog) catalogText() string {
 		}
 		writeCatalogEntry(&b, state, ids)
 	}
-	return b.String()
+	return strings.TrimSpace(b.String())
 }
 
 // writeCatalogEntry writes the catalog entry of a ToolSet that is not active,
@@ -275,21 +227,20 @@ func writeCatalogEntry(b *strings.Builder, state *toolSetState, ids []string) {
 		return
 	}
 	description := strings.TrimSpace(state.spec.Description)
-	b.WriteString("\n")
+	b.WriteString("\n\n")
 	b.WriteString(state.spec.Name)
 	if description != "" {
 		b.WriteString(" — ")
 		b.WriteString(description)
 	}
 	if unavailable {
-		b.WriteString(" (unavailable now; no tools)\n")
+		b.WriteString(" (unavailable now; no tools)")
 		return
 	}
 	if state.mode == modeFolded {
-		fmt.Fprintf(b, " (%d tools; pass toolset=%q to list them)\n", len(ids), state.spec.Name)
+		fmt.Fprintf(b, " (%d tools; query %q to list them)", len(ids), state.spec.Name)
 		return
 	}
 	b.WriteString("\n  ")
 	b.WriteString(strings.Join(ids, ", "))
-	b.WriteString("\n")
 }

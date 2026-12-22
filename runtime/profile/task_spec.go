@@ -164,7 +164,7 @@ func (t TaskSpec) apply(p AgentProfile) AgentProfile {
 	}
 	if t.Tools != nil {
 		p.Tools = slices.DeleteFunc(slices.Clone(p.Tools), func(tool models.Tool) bool { return !slices.Contains(t.Tools, tool.Spec().ID) })
-		p.ToolSources = nil
+		p.ToolSources, p.PickSources = nil, nil
 	}
 	if t.ToolSets != nil {
 		p.ToolSets = slices.DeleteFunc(slices.Clone(p.ToolSets), func(set ToolSet) bool { return !slices.Contains(t.ToolSets, set.Set.Spec().Name) })

@@ -2,7 +2,6 @@ package models
 
 import (
 	"maps"
-	"slices"
 	"strings"
 )
 
@@ -183,6 +182,10 @@ type ToolCall struct {
 	// the call sets it and reads it back on replay. Core carries it across
 	// runtime operations but never interprets it, and ID stays the call ID.
 	Signature []byte `json:"signature,omitempty"`
+	// Envelope is set for a call the Model made through CallToolName: ToolID and
+	// Arguments are those of the Tool that runs, and Written gives the call as
+	// the Model wrote it.
+	Envelope CallEnvelope `json:"envelope,omitzero"`
 }
 
 // ToolResultStatus says how a Tool call ended.
@@ -213,8 +216,7 @@ type ToolResult struct {
 	SafeError string `json:"safe_error,omitempty"`
 	// Code says why a call failed without running or while running, so a
 	// subscriber need not read SafeError: tool_resolution_failure,
-	// tool_argument_failure, tool_not_loaded, tool_execution_failure or
-	// deadline_exceeded. Core owns it: it is set where Core settles a failed
+	// tool_argument_failure, tool_execution_failure or deadline_exceeded. Core owns it: it is set where Core settles a failed
 	// call and cleared on any result a Tool, a PostToolUse or a
 	// PreToolDecision produces. A Result written before this field existed has
 	// none, and a blocked call has none (its Status says so).
@@ -229,22 +231,14 @@ type ToolResult struct {
 	// hold a preview and a ref, and the full text is the Entry
 	// at Spilled.Seq of the Record (see SpilledResult).
 	Spilled *SpilledResult `json:"spilled,omitempty"`
-	// Loaded lists the qualified IDs of the catalog Tools this result loaded
-	// (search_tools, or a call to a Tool that was not loaded). Core owns it:
-	// it is cleared on the result of any other Tool, and a PostToolUse or a
-	// PreToolDecision cannot change it. A Model that
-	// defers tools natively shows each to the Model as a reference at this
-	// place of the history, and a Model that does not ignores the field.
-	LoadedTools []string `json:"loaded_tools,omitempty"`
 }
 
-// Clone returns a deep copy of r: its Content, Metadata, LoadedTools and
-// Spilled are not shared with r.
+// Clone returns a deep copy of r: its Content, Metadata and Spilled are not
+// shared with r.
 func (r ToolResult) Clone() ToolResult {
 	out := r
 	out.Content = cloneParts(r.Content)
 	out.Metadata = maps.Clone(r.Metadata)
-	out.LoadedTools = slices.Clone(r.LoadedTools)
 	if r.Spilled != nil {
 		spilled := *r.Spilled
 		out.Spilled = &spilled

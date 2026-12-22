@@ -70,8 +70,7 @@ func TestContextPreviewToolDefinitions(t *testing.T) {
 				{ID: "read", Description: "Read a file.", InputSchema: []byte(`{"type":"object"}`)},
 				{ID: "notes.find", Description: "Search notes."},
 			},
-			UnloadedTools: []models.ToolSpec{{ID: "notes.archive"}},
-			Messages:      []models.Message{models.UserMessage("Summarize my notes.")},
+			Messages: []models.Message{models.UserMessage("Summarize my notes.")},
 		},
 	}, nil)
 	r.clickMessageControl(messagesTitle)
@@ -80,11 +79,11 @@ func TestContextPreviewToolDefinitions(t *testing.T) {
 		t.Fatalf("collapsed preview: %q", r.tt.Texts())
 	}
 	r.clickMessageControl("Tools 2 definitions")
-	if !r.shows("Read a file.") || !r.shows(`{"type":"object"}`) || !r.shows("Search notes.") || r.shows("notes.archive") {
+	if !r.shows("Read a file.") || !r.shows(`{"type":"object"}`) || !r.shows("Search notes.") {
 		t.Fatalf("expanded preview: %q", r.tt.Texts())
 	}
 	r.clickMessageControl("Copy Tools 2 definitions")
-	if got := r.tt.Clipboard(); !strings.Contains(got, `{"type":"object"}`) || !strings.Contains(got, "notes.find") || strings.Contains(got, "notes.archive") {
+	if got := r.tt.Clipboard(); !strings.Contains(got, `{"type":"object"}`) || !strings.Contains(got, "notes.find") {
 		t.Fatalf("copied tool definitions: %q", got)
 	}
 }

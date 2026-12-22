@@ -26,7 +26,6 @@ import (
 type fakeStore struct {
 	segments    []core.Segment
 	tail        []models.Message
-	loaded      []string
 	positions   map[models.MessageID]core.MessagePosition
 	events      []core.Event
 	compactions []core.Compaction
@@ -51,7 +50,6 @@ func newFakeStore(messages ...models.Message) *fakeStore {
 func (f *fakeStore) ID() string               { return "fake" }
 func (f *fakeStore) Tail() []models.Message   { return compaction.CloneAll(f.tail) }
 func (f *fakeStore) NextSegment() int         { return f.maxSegment + 1 }
-func (f *fakeStore) LoadedTools() []string    { return slices.Clone(f.loaded) }
 func (f *fakeStore) Emit(event core.Event)    { f.events = append(f.events, event) }
 func (f *fakeStore) Segments() []core.Segment { return compaction.CloneSegments(f.segments) }
 func (f *fakeStore) Position(id models.MessageID) (core.MessagePosition, bool) {
@@ -68,7 +66,6 @@ func (f *fakeStore) CloseSegment(_ core.CompactionWhy, segment core.Segment, tai
 	f.segments = append(f.segments, segment.Clone())
 	f.tail = compaction.CloneAll(tail)
 	if done != nil {
-		f.loaded = slices.Clone(done.LoadedTools)
 		f.compactions = append(f.compactions, *done)
 	}
 	return segment, nil
@@ -167,7 +164,6 @@ func compactFake(store *fakeStore, c compaction.Compactor) (compaction.Result, e
 func TestAnyStoreCompactsInOneBatchAndTheFrameStampsTheSegment(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore(frameMessages()...)
-	store.loaded = []string{"files.read", "crm.find"}
 	// The Builder returns what it likes in the fields the frame owns.
 	builder := buildFunc(func(closed []models.Message, info compaction.SegmentInfo) (core.Segment, error) {
 		built, err := compaction.CodeSegments{}.Build(closed, info)
@@ -203,12 +199,7 @@ func TestAnyStoreCompactsInOneBatchAndTheFrameStampsTheSegment(t *testing.T) {
 	if want := frameMessages()[4:]; len(store.tail) != 2 || store.tail[0].ID != want[0].ID || store.tail[1].ID != want[1].ID {
 		t.Fatalf("tail = %+v", store.tail)
 	}
-	// The Segment called payments.get_batch, which was not loaded; the loaded
-	// Tools that nobody called are unloaded, each with its Event.
-	if len(store.loaded) != 0 {
-		t.Errorf("loaded Tools after = %v", store.loaded)
-	}
-	want := []core.EventKind{core.EventKindCompactionStarted, core.EventKindToolUnloaded, core.EventKindToolUnloaded}
+	want := []core.EventKind{core.EventKindCompactionStarted}
 	if got := store.kinds(); !slices.Equal(got, want) {
 		t.Errorf("Events = %v, want %v", got, want)
 	}

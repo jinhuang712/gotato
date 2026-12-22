@@ -110,11 +110,6 @@ window: 200000
 # The anthropic-version header. Default: 2023-06-01 (anthropic-messages only).
 # anthropic_version: 2023-06-01
 
-# How the tools a Session loads from a catalog reach the provider: native or
-# list. Default: native on openai-responses and anthropic-messages;
-# openai-chat-completions and google-gemini have only list.
-# deferred_tools: list
-
 # Your own wording, or codes, for "the request was too long": added to the
 # built-in list. A 400 or 413 whose message, code or type contains one
 # (any case) is reported as context_overflow. Default: none. This wraps

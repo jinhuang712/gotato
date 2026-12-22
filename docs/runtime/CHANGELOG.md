@@ -44,7 +44,18 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Breaking: A reply cut off after some text is sent to the model as far as it got, followed by a notice of the reserved kind `reply_cut_off` that says why it stops there: an Interrupt or an Abort, a stream error, a deadline, or no cause; before, a Cut-off reply was never sent to a model, so the next request held the prompt alone. A reply whose stream is sent again gets no notice and is still not sent, and neither is one a Record kept before this change.
 - Changed: The estimate counts an image by its pixels, width times height over 750 tokens, or 1,600 tokens when its size cannot be read; it counted its bytes, a 500 KB screenshot as 125,000 tokens.
 - Breaking: `context_built` and the inspection's Report carry the request part by part, as `parts`, each a `core.ContextPart` of a kind, a name and tokens; they carried five numbers, `estimate_system_tokens`, `estimate_tool_defs_tokens`, `estimate_segments_tokens`, `estimate_history_tokens` and `estimate_tool_results_tokens`, and `core.ContextEstimate` is gone.
-- Fixed: Dynamic `ToolSource` tools and catalog tools loaded via `search_tools` append after the sorted static base tools in load order instead of re-sorting the full tool list, preserving provider prompt-cache prefixes.
+- Breaking: A Tool of a listed or folded ToolSet never enters the tool list of a request, so finding one no longer costs a prompt cache on any Wire API: the model finds it with `pick`, which returns its definition as text, and runs it with `call`; it loaded it with `search_tools`, which is gone, and then called it by its name.
+
+  | Before | Now |
+  |---|---|
+  | `search_tools(names, queries, toolset)` | `pick(query)`: an exact name, the name of a ToolSet, or words |
+  | `models.SearchToolName` | `models.PickToolName`, `models.CallToolName`; both names are reserved |
+  | the Events `tool_loaded` and `tool_unloaded`, `Record.LoadedTools`, `SetLoadedTools`, `Capabilities.Loaded`, `core.LoadedToolSource` | gone, since nothing is loaded; a Record that holds such an Event is refused as `not_supported` |
+  | the code `tool_not_loaded` | gone: a Tool behind `call` that is called by its own name runs |
+  | `Loaded` in `host.ToolEntry` and `core.ToolSetTool` | gone; `core.ToolSetStatus.Tools` lists each `models.ToolSpec` |
+
+- Added: `core.WithPickSource` and `AgentProfile.PickSources` install Tools that are behind `call` and may come, go and change between Turns with no change to the tool list of a request; `core.ToolDefinition` writes a definition the way `pick` does, for a program that tells the model of them.
+- Fixed: Dynamic `ToolSource` tools append after the sorted static base tools instead of re-sorting the full tool list, preserving provider prompt-cache prefixes.
 - Added: The parts tell apart each tagged Context block of the instruction, each Tool or ToolSet, each Segment, and the calls and results of each Tool, and `ContextPartKind.Group` says whether a part is fixed, mergeable or closable.
 - Added: The Report gives `compact_soft_ceiling_tokens` and `window_tokens` beside `compact_ceiling_tokens`.
 - Fixed: The estimate of a request counts the bytes the model reads, once; it counted a Tool Result's text twice, a reasoning signature and the JSON around each Message, and a user message a Segment kept word for word as history.
@@ -346,7 +357,6 @@ Gotato runs no tests against real providers: a fake gateway plays one, built fro
 
 - **The wire APIs**: `openai-chat-completions`, `openai-responses` and `anthropic-messages` are tested on request bytes and against the fake gateway, whose quirks follow the documented shapes, not a provider's live answers.
 - **The wording of a refusal as too long**: the wordings are the ones the providers are reported to return, and a team adds another with `overflow_phrases`.
-- **Native tool search**: how a provider expands a `tool_reference`, and whether it takes a `cache_control` mark on a tool list that ends in deferred tools.
 - **Runtime notices**: whether a provider answers a user turn that holds only a notice.
 - **Compaction**: how a model reads a `<tool_calls>` block between a user message and the reply, what a provider needs of the reasoning in a tail kept mid-Run, whether the Segments are read from the cache, and how long a model-written Recap takes.
 - **The Recap's quality**: no gateway has run the payments check, so the model-written Recap is off by default.
@@ -354,4 +364,4 @@ Gotato runs no tests against real providers: a fake gateway plays one, built fro
 - **MCP servers**: the tests use the MCP SDK's own server, and no other server was tried.
 - **Time to a first agent**: not measured, since it needs developers new to Gotato.
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.3 -->

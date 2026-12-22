@@ -165,8 +165,8 @@ func (t *turnRun) settlementBoundary(st *runState) (bool, *models.RuntimeError) 
 }
 
 // runToolBatch runs the Tool calls of the Turn's reply: it checks them in
-// source order, runs them in groups, commits their results in source order
-// and commits the Tools they loaded. It returns what the calls came to. A
+// source order, runs them in groups and commits their results in source
+// order. It returns what the calls came to. A
 // non-nil failure is an error of the Run.
 func (t *turnRun) runToolBatch(st *runState) (toolOutcomes []ToolOutcome, settledResults []models.ToolResult, failure *models.RuntimeError) {
 	a := st.a

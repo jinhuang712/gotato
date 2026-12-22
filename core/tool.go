@@ -2,7 +2,6 @@ package core
 
 import (
 	"errors"
-	"slices"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -34,11 +33,9 @@ func PublicText(err error, fallback string) string {
 }
 
 // ownResult returns produced with the fields of a ToolResult that Core owns
-// taken from owned: CallID, Code, Executed, Spilled and LoadedTools. A Tool, a
-// PostToolUse or a PreToolDecision writes the rest of a result. Only Core's own
-// results list the Tools they loaded: search_tools, and the refusal of a call
-// to a Tool that was not loaded; the caller passes their LoadedTools in owned.
-// [DATA-LOSS] host code could name another call, say a call ran when it did not, point read_result at another Entry, or load a Tool.
+// taken from owned: CallID, Code, Executed and Spilled. A Tool, a PostToolUse
+// or a PreToolDecision writes the rest of a result.
+// [DATA-LOSS] host code could name another call, say a call ran when it did not, or point read_result at another Entry.
 func ownResult(produced, owned models.ToolResult) models.ToolResult {
 	produced.CallID = owned.CallID
 	produced.Executed = owned.Executed
@@ -48,6 +45,5 @@ func ownResult(produced, owned models.ToolResult) models.ToolResult {
 		spilled := *owned.Spilled
 		produced.Spilled = &spilled
 	}
-	produced.LoadedTools = slices.Clone(owned.LoadedTools)
 	return produced
 }

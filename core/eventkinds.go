@@ -24,8 +24,6 @@ const (
 	EventKindToolProgress        EventKind = "tool_progress"
 	EventKindToolResultCommitted EventKind = "tool_result_committed"
 	EventKindToolResultSpilled   EventKind = "tool_result_spilled"
-	EventKindToolLoaded          EventKind = "tool_loaded"
-	EventKindToolUnloaded        EventKind = "tool_unloaded"
 	EventKindMessageQueued       EventKind = "message_queued"
 	EventKindMessageCommitted    EventKind = "message_committed"
 	EventKindMessageDropped      EventKind = "message_dropped"
@@ -261,30 +259,6 @@ func (ToolResultSpilled) Class() EventClass { return EventClassStored }
 func (e ToolResultSpilled) MarshalJSON() ([]byte, error) {
 	type plain ToolResultSpilled
 	return marshalKind(EventKindToolResultSpilled, plain(e))
-}
-
-// Kind implements Event.
-func (ToolLoaded) Kind() EventKind { return EventKindToolLoaded }
-
-// Class implements Event.
-func (ToolLoaded) Class() EventClass { return EventClassStored }
-
-// MarshalJSON writes the Event as one flat object whose kind names its type.
-func (e ToolLoaded) MarshalJSON() ([]byte, error) {
-	type plain ToolLoaded
-	return marshalKind(EventKindToolLoaded, plain(e))
-}
-
-// Kind implements Event.
-func (ToolUnloaded) Kind() EventKind { return EventKindToolUnloaded }
-
-// Class implements Event.
-func (ToolUnloaded) Class() EventClass { return EventClassStored }
-
-// MarshalJSON writes the Event as one flat object whose kind names its type.
-func (e ToolUnloaded) MarshalJSON() ([]byte, error) {
-	type plain ToolUnloaded
-	return marshalKind(EventKindToolUnloaded, plain(e))
 }
 
 // Kind implements Event.
@@ -535,8 +509,6 @@ var eventDecoders = map[EventKind]func([]byte) (Event, error){
 	EventKindToolProgress:        decodeAs[ToolProgress],
 	EventKindToolResultCommitted: decodeAs[ToolResultCommitted],
 	EventKindToolResultSpilled:   decodeAs[ToolResultSpilled],
-	EventKindToolLoaded:          decodeAs[ToolLoaded],
-	EventKindToolUnloaded:        decodeAs[ToolUnloaded],
 	EventKindMessageQueued:       decodeAs[MessageQueued],
 	EventKindMessageCommitted:    decodeAs[MessageCommitted],
 	EventKindMessageDropped:      decodeAs[MessageDropped],

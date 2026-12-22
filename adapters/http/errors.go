@@ -68,7 +68,6 @@ var statusOfCode = map[models.ErrorCode]int{
 	models.CodeToolResolutionFailure: http.StatusInternalServerError,
 	models.CodeToolArgumentFailure:   http.StatusInternalServerError,
 	models.CodeToolExecutionFailure:  http.StatusInternalServerError,
-	models.CodeToolNotLoaded:         http.StatusInternalServerError,
 	models.CodeExtensionFailure:      http.StatusInternalServerError,
 	models.CodeInternalInvariant:     http.StatusInternalServerError,
 }

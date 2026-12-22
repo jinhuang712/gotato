@@ -243,15 +243,14 @@ func cacheControls(t *testing.T, body string) []map[string]any {
 	return found
 }
 
-// wireEncoders encode a request as each wire does by default (native deferred
-// tools where the wire has them).
+// wireEncoders encode a request as each wire does by default.
 var wireEncoders = map[apiKind]func(models.ModelConfig, models.ModelRequest) ([]byte, map[string]string, error){
 	APIChatCompletions: encodeChatRequest,
 	APIResponses: func(model models.ModelConfig, request models.ModelRequest) ([]byte, map[string]string, error) {
-		return encodeResponsesRequest(model, request, true)
+		return encodeResponsesRequest(model, request)
 	},
 	APIAnthropicMessages: func(model models.ModelConfig, request models.ModelRequest) ([]byte, map[string]string, error) {
-		return encodeAnthropicRequest(model, request, true)
+		return encodeAnthropicRequest(model, request)
 	},
 	APIGemini: encodeGeminiRequest,
 }

@@ -17,7 +17,7 @@ import (
 var hostInterfaces = []string{
 	"Tool", "ToolSet", "ToolSource", "Transcript", "Journal", "Model", "ModelStream",
 	"ContextTransformer", "MessageConverter", "PreToolUse", "PostToolUse", "TurnStopper",
-	"AdvisoryExtension", "TurnPreparer", "LoadedToolSource",
+	"AdvisoryExtension", "TurnPreparer",
 	"ToolSearcher", "ContextBuilder", "EventSource", "PublicError",
 }
 

@@ -249,11 +249,6 @@ func (gitToolSet) Tools(context.Context) ([]models.Tool, error) {
 	return []models.Tool{testkit.NewFakeTool("log", "commits")}, nil
 }
 
-func load(id string) testkit.Script {
-	arguments, _ := json.Marshal(map[string][]string{"names": {id}})
-	return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID("load-" + id), ToolID: models.SearchToolName, Arguments: arguments})
-}
-
 func segmentRunner(t *testing.T, st store.Store, model models.Model) *host.Runner {
 	t.Helper()
 	runner, err := host.New(host.Config{
@@ -291,11 +286,11 @@ func TestReadSegmentIsOfferedAndEveryInstanceOffersTheSameTools(t *testing.T) {
 	st := memStore()
 	readCall := testkit.ToolCalls(models.ToolCall{ID: "read-1", ToolID: "read_segment", Arguments: []byte(`{"segment":1}`)})
 	model := testkit.NewFakeModel(
-		load("files.read"), testkit.ToolCalls(models.ToolCall{ID: "files-1", ToolID: "files.read", Arguments: []byte(`{}`)}), testkit.Text("opened"), // Run 1
+		pickOf("files.read"), callOf("files.read"), testkit.Text("opened"), // Run 1
 		testkit.Text("second"),              // Run 2
 		readCall, testkit.Text("I read it"), // Run 3
-		testkit.Text("fourth"),                     // Run 4
-		load("git.log"), testkit.Text("git is on"), // Run 5, after the merge
+		testkit.Text("fourth"),                          // Run 4
+		pickOf("git.log"), testkit.Text("git is there"), // Run 5, after the merge
 	)
 	runner := segmentRunner(t, st, model)
 
@@ -319,8 +314,8 @@ func TestReadSegmentIsOfferedAndEveryInstanceOffersTheSameTools(t *testing.T) {
 	if !slices.Equal(beforeTools, tools) {
 		t.Fatalf("tools changed across first compaction: before %v, after %v", beforeTools, tools)
 	}
-	if !slices.Contains(tools, "read_segment") || !slices.Contains(tools, "files.read") {
-		t.Fatalf("tools after the first Segment = %v, want read_segment and the tool the Segment called", tools)
+	if !slices.Contains(tools, "read_segment") {
+		t.Fatalf("tools after the first Segment = %v, want read_segment", tools)
 	}
 	if entries, err := runner.Tools(ctx, "a", id); err != nil || !slices.ContainsFunc(entries, func(e host.ToolEntry) bool { return e.Spec.ID == "read_segment" && e.Active }) {
 		t.Fatalf("Runner.Tools of the Session = %+v, %v", entries, err)
@@ -343,7 +338,7 @@ func TestReadSegmentIsOfferedAndEveryInstanceOffersTheSameTools(t *testing.T) {
 			read = models.TextOf(message)
 		}
 	}
-	for _, want := range []string{"[user] open the files", "[call " + models.SearchToolName + "]", "[assistant] opened", "End of segment 1."} {
+	for _, want := range []string{"[user] open the files", "[call " + models.PickToolName + "]", "[call files.read]", "[assistant] opened", "End of segment 1."} {
 		if !strings.Contains(read, want) {
 			t.Errorf("read_segment(1) lacks %q:\n%s", want, read)
 		}
@@ -371,27 +366,15 @@ func TestReadSegmentIsOfferedAndEveryInstanceOffersTheSameTools(t *testing.T) {
 	if gotRequest != wantRequest || !slices.Equal(gotTools, wantTools) || !slices.Contains(gotTools, "read_segment") {
 		t.Fatalf("another instance builds another request after the merge:\n got %s\nwant %s", gotRequest, wantRequest)
 	}
-	viewed, err := store.View(ctx, st.Records, id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	wantSets := slices.Clone(viewed.LoadedTools())
-
-	// Between two Checkpoints: the model loads a tool after the merge.
+	// Between two Checkpoints: the model picks a tool after the merge.
 	if _, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "show the history"}); err != nil {
 		t.Fatal(err)
 	}
 	later := segmentRunner(t, st, testkit.NewFakeModel())
 	wantRequest, wantTools = inspectJSON(t, runner, id)
 	gotRequest, gotTools = inspectJSON(t, later, id)
-	if gotRequest != wantRequest || !slices.Equal(gotTools, wantTools) || !slices.Contains(gotTools, "git.log") {
+	if gotRequest != wantRequest || !slices.Equal(gotTools, wantTools) || !slices.Equal(gotTools, beforeTools) || !strings.Contains(gotRequest, "pick-git.log") {
 		t.Fatalf("another instance builds another request between two Checkpoints:\n got %s\nwant %s", gotRequest, wantRequest)
-	}
-	if viewed, err = store.View(ctx, st.Records, id); err != nil {
-		t.Fatal(err)
-	}
-	if got := viewed.LoadedTools(); !slices.Equal(got, append(wantSets, "git.log")) {
-		t.Fatalf("tools between two Checkpoints = %v, want %v and git.log", got, wantSets)
 	}
 }
 

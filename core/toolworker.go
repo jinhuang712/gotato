@@ -69,11 +69,7 @@ func (a *Session) toolCallResult(ctx context.Context, plan toolPlan, executed to
 	case executed.err != nil:
 		return models.ToolResult{CallID: plan.call.ID, Status: models.ToolResultStatusFailed, SafeError: toolErrorText(executed.err), Code: toolErrorCode(executed.err), Executed: true}
 	}
-	owned := models.ToolResult{CallID: plan.call.ID, Executed: true}
-	if _, builtin := plan.tool.(*searchTool); builtin {
-		owned.LoadedTools = executed.result.LoadedTools
-	}
-	result := ownResult(executed.result, owned)
+	result := ownResult(executed.result, models.ToolResult{CallID: plan.call.ID, Executed: true})
 	if result.Status == "" {
 		result.Status = models.ToolResultStatusOK
 	}

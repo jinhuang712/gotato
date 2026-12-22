@@ -19,9 +19,9 @@ type toolView struct {
 	Sequential  bool            `json:"sequential,omitempty"`
 	Effect      string          `json:"effect,omitempty"`
 	Active      bool            `json:"active"`
-	// ToolSet names the ToolSet of a tool that comes from one; Loaded says
-	// whether the model has loaded it; Unavailable marks a ToolSet that did
-	// not resolve (its entry has the ToolSet's name as id).
+	// ToolSet names the ToolSet of a tool that comes from one; Unavailable
+	// marks a ToolSet that did not resolve (its entry has the ToolSet's name as
+	// id).
 	ToolSet     string `json:"toolset,omitempty"`
 	Loaded      bool   `json:"loaded,omitempty"`
 	Unavailable bool   `json:"unavailable,omitempty"`
@@ -29,7 +29,7 @@ type toolView struct {
 
 func viewOf(entry host.ToolEntry) toolView {
 	view := toolView{ID: entry.Spec.ID, Name: entry.Spec.Name, Description: entry.Spec.Description, Sequential: entry.Spec.Sequential,
-		Effect: string(entry.Spec.Effect), Active: entry.Active, ToolSet: entry.ToolSet, Loaded: entry.Loaded, Unavailable: entry.Unavailable}
+		Effect: string(entry.Spec.Effect), Active: entry.Active, ToolSet: entry.ToolSet, Unavailable: entry.Unavailable}
 	if json.Valid(entry.Spec.InputSchema) {
 		view.InputSchema = json.RawMessage(entry.Spec.InputSchema)
 	}

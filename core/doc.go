@@ -47,7 +47,7 @@
 //  2. The Extensions: the interfaces a team implements to extend Gotato, and
 //     the values they are given. extensions.go holds them all. Most replace a
 //     default (ToolSource, ToolSearcher, ContextBuilder, Transcript, Journal,
-//     EventSource, LoadedToolSource, ReadBack), and six
+//     EventSource, ReadBack), and six
 //     wrap the Loop at a fixed stage (TurnPreparer, ContextTransformer,
 //     MessageConverter, PreToolUse, PostToolUse, TurnStopper).
 //     TestExtensionsAreDeclaredInOneFile (extensions_test.go) fails when an
@@ -68,8 +68,9 @@
 //     the core hands to its host, see internal/hostlink), queue.go (Steer, FollowUp), notice.go (Notice), inspect.go
 //     (InspectContext), spill.go (a long result kept out of the Context), and
 //     for Tools toolregistry.go and toolcatalog.go (the Session's catalog), toolsource.go and
-//     toolrefresh.go (Tools that change between Turns), toolsearch.go (loading
-//     Tools on demand) and toolbatch.go and toolworker.go (parallel calls).
+//     toolrefresh.go (Tools that change between Turns), pick.go and
+//     callthrough.go (finding and running the Tools a request does not declare)
+//     and toolbatch.go and toolworker.go (parallel calls).
 //
 // A SessionOption is declared in sessionoptions.go even when it configures a
 // part of layer 3, because it names sessionConfig, which belongs to layer 4.
