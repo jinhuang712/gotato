@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -32,7 +33,7 @@ func parseRememberSlash(text string) (note string, ok bool) {
 	if rest == "" {
 		return "", true
 	}
-	r := rune(rest[0])
+	r, _ := utf8.DecodeRuneInString(rest)
 	if !unicode.IsSpace(r) {
 		return "", false
 	}
@@ -170,6 +171,77 @@ func (h *Harness) proposeRemember(_ context.Context, session models.SessionID, a
 	return fmt.Sprintf("Queued rule proposal %s (%s %s rule %q) for user approval without blocking this session.", prop.ID, prop.Action, prop.Scope, prop.Slug), nil
 }
 
+// precheckRememberSlash rejects an ineligible /remember Run BEFORE goBack or
+// notice writes can durably mutate the Session Record.
+func (h *Harness) precheckRememberSlash(ctx context.Context, id string, run plannedRun) error {
+	if !run.rememberSlash {
+		return nil
+	}
+	if !h.rememberEnabled() {
+		return models.ErrorOf(models.CodeInvalidArgument, "harness: /remember is disabled; enable experimental.remember first")
+	}
+	if h.rememberFrozenState(id) != rememberStateOff {
+		return nil
+	}
+	if h.willResetRememberFreeze(ctx, id, run) {
+		return nil
+	}
+	return errRememberUnavailableUntilCompacted()
+}
+
+func (h *Harness) willResetRememberFreeze(ctx context.Context, id string, run plannedRun) bool {
+	if run.prompt.After != "" {
+		return false
+	}
+	if run.prompt.Before != "" {
+		events, err := h.runner.Events(ctx, id)
+		if err != nil {
+			return true // defer to goBack for canonical error without premature rejection
+		}
+		empty, found := rewindLeavesEmptyHistory(events, models.MessageID(run.prompt.Before))
+		return !found || empty
+	}
+	if h.hasPendingClosed(id) || h.compactedWithoutBaseline(ctx, id) {
+		return true
+	}
+	if run.facts.forked {
+		if doc, err := h.runner.Record(ctx, id); err == nil && len(doc.Messages) == 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func rewindLeavesEmptyHistory(events []core.Event, before models.MessageID) (empty, found bool) {
+	msgCount := 0
+	runStartCount := 0
+	firstInRun := false
+	for _, ev := range events {
+		switch e := ev.(type) {
+		case core.SessionCreated:
+			msgCount = len(e.Messages)
+		case core.SessionRewound:
+			msgCount = len(e.Messages) + len(e.Segments)
+		case core.RunStarted:
+			runStartCount = msgCount
+			firstInRun = true
+		case core.MessageCommitted:
+			if firstInRun && e.Message.ID == before {
+				return runStartCount == 0, true
+			}
+			firstInRun = false
+			msgCount++
+		case core.ReplyEnded, core.ReplyCutOff, core.NoticeCommitted, core.ToolResultCommitted:
+			msgCount++
+		}
+	}
+	return false, false
+}
+
+func errRememberUnavailableUntilCompacted() error {
+	return models.ErrorOf(models.CodeInvalidArgument, "harness: /remember is unavailable in this session until it is compacted because the session started while experimental.remember was disabled")
+}
+
 func (h *Harness) validateRememberBeforeRun(ctx context.Context, id string, run plannedRun) error {
 	if h.compactedWithoutBaseline(ctx, id) {
 		h.resetRememberFreeze(id)
@@ -182,7 +254,7 @@ func (h *Harness) validateRememberBeforeRun(ctx context.Context, id string, run 
 		return models.ErrorOf(models.CodeInvalidArgument, "harness: /remember is disabled; enable experimental.remember first")
 	}
 	if state != rememberStateOn {
-		return models.ErrorOf(models.CodeInvalidArgument, "harness: /remember is unavailable in this session until it is compacted because the session started while experimental.remember was disabled")
+		return errRememberUnavailableUntilCompacted()
 	}
 	return nil
 }

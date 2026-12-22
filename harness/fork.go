@@ -30,6 +30,7 @@ var staleNotices = []string{
 	postoffice.NoticeSkillChanged,
 	postoffice.NoticeMCPChanged,
 	postoffice.NoticeToolDisabled,
+	postoffice.NoticeToolEnabled,
 }
 
 // fork answers POST RouteFork.
@@ -64,10 +65,11 @@ func (h *Harness) forkSession(ctx context.Context, id string, req contract.Fork)
 		return record.Info{}, err
 	}
 	metadata := forkMetadata(f, forkTarget{
-		id:        id,
-		workspace: workspace,
-		title:     title,
-		detach:    req.DetachWorkspace,
+		id:         id,
+		workspace:  workspace,
+		title:      title,
+		detach:     req.DetachWorkspace,
+		historical: req.Before != "" || req.At != 0,
 	})
 	if f.noSubagents || req.NoSubagents {
 		metadata[contract.SessionNoSubagents] = "true"
@@ -83,23 +85,27 @@ func (h *Harness) forkSession(ctx context.Context, id string, req contract.Fork)
 	if err != nil || (req.Before == "" && req.At == 0) {
 		return info, err
 	}
-	events, err := h.runner.Events(ctx, id)
+	h.sendForkRewoundNotice(ctx, id, info.ID, req)
+	return info, nil
+}
+
+func (h *Harness) sendForkRewoundNotice(ctx context.Context, parentID, childID string, req contract.Fork) {
+	events, err := h.runner.Events(ctx, parentID)
 	if err != nil {
 		// [LIMITATION] a failure reading parent events after the fork exists leaves the rewound notice unsent.
-		return info, nil
+		return
 	}
 	kept := req.At
 	if req.Before != "" {
 		kept = sentAs(events, models.MessageID(req.Before)).Number
 	}
 	if kept == 0 {
-		return info, nil
+		return
 	}
-	if letter, changed := postoffice.SessionRewound(info.ID, kept, waitingAt(events, kept), events); changed {
+	if letter, changed := postoffice.SessionRewound(childID, kept, waitingAt(events, kept), events); changed {
 		// [LIMITATION] a letter the runtime refuses is dropped: the fork exists already.
 		_ = h.office.Send(ctx, letter)
 	}
-	return info, nil
 }
 
 func (h *Harness) validateFork(req contract.Fork) (workspace, title string, err error) {
@@ -127,7 +133,7 @@ func (h *Harness) validateFork(req contract.Fork) (workspace, title string, err 
 
 type forkTarget struct {
 	id, workspace, title string
-	detach               bool
+	detach, historical   bool
 }
 
 func forkMetadata(f facts, target forkTarget) map[string]string {
@@ -139,13 +145,18 @@ func forkMetadata(f facts, target forkTarget) map[string]string {
 	} else if shown := f.shownTitle(); shown != "" {
 		maps.Copy(metadata, f.titleMetadata(strings.TrimSuffix(shown, forkTitle)+forkTitle))
 	}
-	if target.detach {
+	switch {
+	case target.detach:
 		metadata[contract.SessionWorkspace] = ""
-	} else if dir := orDefault(target.workspace, f.workspace); dir != "" {
-		metadata[contract.SessionWorkspace] = dir
+	case target.workspace != "":
+		metadata[contract.SessionWorkspace] = target.workspace
+	case target.historical:
+		// [CONTRACT] historical forks inherit the parent's current binding (including empty when detached) rather than an obsolete pre-detach workspace.
+		metadata[contract.SessionWorkspace] = f.workspace
 	}
 	metadata[contract.SessionForked], metadata[contract.SessionFiles] = "true", f.filesOf(target.id)
-	if f.rememberFrozen != "" {
+	// [CONTRACT] only flush an unstored local remember freeze on whole-history clones; historical forks preserve the freeze at the cut point.
+	if !target.historical && f.rememberDirty && f.rememberFrozen != "" {
 		metadata[contract.SessionRememberTool] = f.rememberFrozen
 	}
 	// [CONTRACT] A human-initiated fork starts as a clean top-level Session without inherited helper lineage or stop marks.
@@ -157,6 +168,7 @@ func forkMetadata(f facts, target forkTarget) map[string]string {
 	metadata[contract.SessionSpawnOutput] = ""
 	metadata[contract.SessionNotified] = ""
 	metadata[contract.SessionHumanStopped] = ""
+	metadata[scopeLeaseKey] = ""
 	return metadata
 }
 

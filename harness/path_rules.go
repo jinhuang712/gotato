@@ -31,8 +31,9 @@ func (p pathRulePreparer) PrepareTurn(ctx context.Context, pending core.PendingT
 	if !ok || holder == nil {
 		return core.TurnPrepared{}, nil
 	}
-	tail := holder.Record().Tail()
-	paths := recentAccessedPaths(tail)
+	rec := holder.Record()
+	tail := rec.Tail()
+	paths := recentAccessedPathsFromEvents(rec.Events(), tail)
 	if len(paths) == 0 {
 		return core.TurnPrepared{}, nil
 	}
@@ -68,6 +69,46 @@ func (h *Harness) matchUnactivatedPathRules(session models.SessionID, paths []st
 	}
 	rules.Sort(matched)
 	return matched, triggered
+}
+
+// recentAccessedPathsFromEvents collects deduplicated file paths touched by
+// successful file tools in the latest tool batch of the current Run/Turn,
+// staying robust across queued same-Run steer messages while never matching
+// historical file accesses from earlier Turns or Runs.
+func recentAccessedPathsFromEvents(events []core.Event, tail []models.Message) []string {
+	if len(events) == 0 {
+		return recentAccessedPaths(tail)
+	}
+	inTail := tailMessageIndex(tail)
+	var rev []string
+	for _, ev := range slices.Backward(events) {
+		switch e := ev.(type) {
+		case core.ToolResultCommitted:
+			if p, ok := tailToolResultPath(e.Message, inTail); ok {
+				rev = append(rev, p)
+			}
+		case core.RunStarted, core.ReplyEnded, core.ReplyCutOff, core.SessionRewound:
+			return uniqueChronological(rev)
+		}
+	}
+	return uniqueChronological(rev)
+}
+
+func tailMessageIndex(tail []models.Message) map[models.MessageID]bool {
+	inTail := make(map[models.MessageID]bool, len(tail))
+	for _, m := range tail {
+		if m.ID != "" {
+			inTail[m.ID] = true
+		}
+	}
+	return inTail
+}
+
+func tailToolResultPath(m models.Message, inTail map[models.MessageID]bool) (string, bool) {
+	if m.ID != "" && !inTail[m.ID] {
+		return "", false
+	}
+	return toolResultFilePath(m)
 }
 
 // recentAccessedPaths collects deduplicated file paths touched by successful

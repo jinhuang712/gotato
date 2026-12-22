@@ -225,3 +225,200 @@ func TestEmptyDataDirUnboundWorkspaceSurvivesScratchpadSweep(t *testing.T) {
 		t.Fatalf("unbound workspace file was swept after deleting another Session: %+v", req.Messages)
 	}
 }
+
+// TestManualCompactionAfterScopeSwitchRestoresRequiredGlobalRule verifies H2:
+// compacting away Run 1's full baseline while retaining Run 2's workspace delta
+// forces Run 3 to re-emit the complete baseline including unchanged global rules.
+func TestManualCompactionAfterScopeSwitchRestoresRequiredGlobalRule(t *testing.T) {
+	t.Parallel()
+	model := testkit.NewFakeModel(
+		testkit.Text("run 1 in A"),
+		testkit.Text("run 2 in B"),
+		testkit.Text("compaction recap"),
+		testkit.Text("run 3 in B"),
+	)
+	cfg, wsA := desk(t, model)
+	wsB := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(cfg.GlobalDir, "rules"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(cfg.GlobalDir, "rules", "no-emoji.md"), "---\nrequired: true\npriority: high\n---\nNever emit emoji.\n")
+
+	s := start(t, cfg)
+	defer s.close()
+	session, err := s.client.NewSession(context.Background(), contract.NewSession{Workspace: wsA})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	s.run(session.ID, "first in A", model, 1)
+
+	if _, err := s.client.SetSessionWorkspace(context.Background(), session.ID, contract.SetSessionWorkspace{Workspace: wsB}); err != nil {
+		t.Fatalf("SetSessionWorkspace B: %v", err)
+	}
+	s.run(session.ID, "second in B", model, 2)
+
+	if err := s.client.Compact(context.Background(), session.ID); err != nil {
+		t.Fatalf("Compact: %v", err)
+	}
+	s.run(session.ID, "third in B", model, 4)
+
+	req3, _ := model.LastRequest()
+	if !hasNoticeText(req3, "Never emit emoji.") {
+		t.Fatalf("Run 3 after compacting away baseline lost global required rule:\n%+v", req3.Messages)
+	}
+	if !hasNoticeText(req3, wsB) {
+		t.Fatalf("Run 3 after compacting away baseline lost workspace B context:\n%+v", req3.Messages)
+	}
+}
+
+// TestRunAdmissionRefreshesStaleVersionsAndForkAcrossTwoDaemons verifies H4 & M5:
+// a peer Daemon's workspace switches and runs invalidate stale cached versions
+// and parent workspace facts on another local Daemon sharing DataDir.
+func TestRunAdmissionRefreshesStaleVersionsAndForkAcrossTwoDaemons(t *testing.T) {
+	t.Parallel()
+	model := testkit.NewFakeModel(
+		testkit.Text("run 1 in X on d1"),
+		testkit.Text("run 2 in Y on d2"),
+		testkit.Text("run 3 back in X on d1"),
+	)
+	cfg, wsX := desk(t, model)
+	wsY := t.TempDir()
+	for _, dir := range []string{filepath.Join(wsX, ".gotato", "rules"), filepath.Join(wsY, ".gotato", "rules")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, filepath.Join(wsX, ".gotato", "rules", "rx.md"), "Rule X.\n")
+	write(t, filepath.Join(wsY, ".gotato", "rules", "ry.md"), "Rule Y.\n")
+
+	d1 := start(t, cfg)
+	defer d1.close()
+	d2 := start(t, cfg)
+	defer d2.close()
+
+	ctx := context.Background()
+	session, err := d1.client.NewSession(ctx, contract.NewSession{Workspace: wsX})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	// Run 1 on d1 caches versions=V_X.
+	d1.run(session.ID, "start in X", model, 1)
+
+	// d2 switches to Y, runs in Y (advancing stored versions=V_Y), then switches back to X.
+	if _, err := d2.client.SetSessionWorkspace(ctx, session.ID, contract.SetSessionWorkspace{Workspace: wsY}); err != nil {
+		t.Fatalf("d2 switch Y: %v", err)
+	}
+	d2.run(session.ID, "work in Y", model, 2)
+	if _, err := d2.client.SetSessionWorkspace(ctx, session.ID, contract.SetSessionWorkspace{Workspace: wsX}); err != nil {
+		t.Fatalf("d2 switch X: %v", err)
+	}
+
+	// d1 runs next prompt: must refresh versions=V_Y under scope lock and emit delta back to X!
+	d1.run(session.ID, "back in X", model, 3)
+	req3, _ := model.LastRequest()
+	if !hasNoticeText(req3, "Rule X.") || !hasNoticeText(req3, wsX) {
+		t.Fatalf("d1 suppressed Y->X correction using stale cached versions:\n%+v", req3.Messages)
+	}
+
+	// M5: d2 detaches the Session; d1 (which cached wsX) forks historically -> must stay detached, not resurrect wsX!
+	if _, err := d2.client.SetSessionWorkspace(ctx, session.ID, contract.SetSessionWorkspace{Detach: true}); err != nil {
+		t.Fatalf("d2 detach: %v", err)
+	}
+	wholeFork, err := d1.client.Fork(ctx, session.ID, contract.Fork{})
+	if err != nil || wholeFork.Workspace != "" {
+		t.Fatalf("d1 whole fork after d2 detach = %+v, err=%v (want empty workspace)", wholeFork, err)
+	}
+	doc, err := d1.local.Runner().Record(ctx, session.ID)
+	if err != nil {
+		t.Fatalf("Record: %v", err)
+	}
+	userIDs := userMessageIDs(doc.Messages)
+	if len(userIDs) < 2 {
+		t.Fatalf("user messages = %v, want at least 2", userIDs)
+	}
+	histFork, err := d1.client.Fork(ctx, session.ID, contract.Fork{Before: string(userIDs[1])})
+	if err != nil || histFork.Workspace != "" {
+		t.Fatalf("d1 historical fork after d2 detach = %+v, err=%v (want empty workspace)", histFork, err)
+	}
+}
+
+func userMessageIDs(msgs []models.Message) []models.MessageID {
+	var ids []models.MessageID
+	for _, m := range msgs {
+		if m.Role == models.RoleUser && m.ID != "" {
+			ids = append(ids, m.ID)
+		}
+	}
+	return ids
+}
+
+// TestTwoDaemonFollowOnHoldsScopeLock verifies H3: cross-Daemon scope ownership
+// stays held through queued follow-on Runs so a peer Daemon receives 409 busy
+// instead of mutating workspace mid-follow-on.
+func TestTwoDaemonFollowOnHoldsScopeLock(t *testing.T) {
+	t.Parallel()
+	run1Started := make(chan struct{})
+	releaseRun1 := make(chan struct{})
+	run2Started := make(chan struct{})
+	releaseRun2 := make(chan struct{})
+	calls := 0
+	var callMu sync.Mutex
+	fnModel := testkit.NewFuncModel(func(_ context.Context, _ models.ModelRequest) (testkit.Script, error) {
+		callMu.Lock()
+		calls++
+		n := calls
+		callMu.Unlock()
+		if n == 1 {
+			close(run1Started)
+			<-releaseRun1
+			return testkit.Text("run1-done"), nil
+		}
+		close(run2Started)
+		<-releaseRun2
+		return testkit.Text("run2-done"), nil
+	})
+	cfg, wsA := desk(t, testkit.NewFakeModel())
+	cfg.NewModel = func(string, string) (models.Model, error) { return fnModel, nil }
+	wsB := t.TempDir()
+
+	d1 := start(t, cfg)
+	defer d1.close()
+	d2 := start(t, cfg)
+	defer d2.close()
+
+	ctx := context.Background()
+	session, err := d1.client.NewSession(ctx, contract.NewSession{Workspace: wsA})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	if err := d1.client.Prompt(ctx, session.ID, contract.Prompt{Text: "first"}); err != nil {
+		t.Fatalf("Prompt: %v", err)
+	}
+	<-run1Started
+	if _, err := d1.client.Send(ctx, session.ID, contract.Message{Kind: contract.MessageFollowUp, Text: "follow-on"}); err != nil {
+		t.Fatalf("Send follow_up: %v", err)
+	}
+	// Peer Daemon must see 409 busy during Run 1.
+	assertBusyScopeChange(t, d2.client, session.ID, wsB)
+	close(releaseRun1)
+	<-run2Started
+	// Peer Daemon must still see 409 busy during follow-on Run 2.
+	assertBusyScopeChange(t, d2.client, session.ID, wsB)
+	close(releaseRun2)
+	eventually(t, "follow-on settled", func() bool { return d1.local.Leases().Runs == 0 })
+
+	// Once the entire runLease ends, peer Daemon can switch workspace cleanly.
+	updated, err := d2.client.SetSessionWorkspace(ctx, session.ID, contract.SetSessionWorkspace{Workspace: wsB})
+	if err != nil || updated.Workspace != wsB {
+		t.Fatalf("post-lease SetSessionWorkspace = %+v, err=%v", updated, err)
+	}
+}
+
+func assertBusyScopeChange(t *testing.T, c *client.Client, sessionID, ws string) {
+	t.Helper()
+	_, err := c.SetSessionWorkspace(context.Background(), sessionID, contract.SetSessionWorkspace{Workspace: ws})
+	var ce *client.Error
+	if !errors.As(err, &ce) || ce.Status != 409 {
+		t.Fatalf("peer SetSessionWorkspace err = %v, want 409 busy", err)
+	}
+}

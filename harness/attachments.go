@@ -55,27 +55,35 @@ var keptEndings = map[string]string{
 // file the request carried is persisted via the AttachmentStore, and each gets
 // its reference and note.
 func (h *Harness) attach(ctx context.Context, id string, f facts, text string, files []contract.Attachment) (string, error) {
+	out, err := h.prepareAttachments(ctx, id, f, files)
+	if err != nil {
+		return "", err
+	}
+	return contract.JoinAttachments(text, out), nil
+}
+
+func (h *Harness) prepareAttachments(ctx context.Context, id string, f facts, files []contract.Attachment) ([]contract.Attachment, error) {
 	out := make([]contract.Attachment, 0, len(files))
 	for _, file := range files {
 		if len(file.Data) > 0 {
 			kept, err := h.attachments.Put(ctx, f.filesOf(id), file.Data)
 			if err != nil {
-				return "", err
+				return nil, err
 			}
 			file.Path, file.Data = kept, nil
 		}
 		// [CONTRACT] a path of two lines, an empty ref, or a label of another form could not be read back from the message.
 		if !file.Valid() || strings.TrimSpace(file.Path) == "" {
-			return "", models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("harness: cannot attach %q at %q", file.Label, file.Path))
+			return nil, models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("harness: cannot attach %q at %q", file.Label, file.Path))
 		}
 		note, err := h.attachments.Describe(ctx, file.Path)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		file.Note = sanitizeAttachmentNote(note)
 		out = append(out, file)
 	}
-	return contract.JoinAttachments(text, out), nil
+	return out, nil
 }
 
 // sanitizeAttachmentNote makes a custom AttachmentStore's description safe for

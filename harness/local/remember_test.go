@@ -216,6 +216,145 @@ func TestRulesHTTPRoutesCRUDAndConflict(t *testing.T) {
 	}
 }
 
+// TestRememberRejectBeforeDoesNotRewind verifies H1: a rejected /remember with
+// Before pointing to a later message does not durably rewind history, while
+// rewinding to before the first message resets the freeze and succeeds.
+func TestRememberRejectBeforeDoesNotRewind(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	m1 := testkit.NewFakeModel(testkit.Text("r1"), testkit.Text("r2"), testkit.Text("r3-after-rewind-to-empty"))
+	cfg1, ws1 := desk(t, m1)
+	s1 := start(t, cfg1)
+	defer s1.close()
+
+	sess1, err := s1.client.NewSession(ctx, contract.NewSession{Workspace: ws1})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	s1.run(sess1.ID, "first message", m1, 1)
+	s1.run(sess1.ID, "second message", m1, 2)
+
+	on := true
+	if _, err := s1.client.SetExperimental(ctx, contract.SetExperimental{Remember: &on}); err != nil {
+		t.Fatalf("SetExperimental(true): %v", err)
+	}
+	doc, err := s1.local.Runner().Record(ctx, sess1.ID)
+	if err != nil {
+		t.Fatalf("Record: %v", err)
+	}
+	userIDs := userMessageIDs(doc.Messages)
+	if len(userIDs) != 2 {
+		t.Fatalf("user messages = %v, want 2", userIDs)
+	}
+	if err := s1.client.Prompt(ctx, sess1.ID, contract.Prompt{Text: "/remember keep short", Before: string(userIDs[1])}); err == nil {
+		t.Fatal("expected /remember with Before=run2 to fail on frozen-off Session")
+	}
+	// History must remain intact (2 user messages, not rewound to 1!).
+	afterDoc, err := s1.local.Runner().Record(ctx, sess1.ID)
+	if err != nil || len(userMessageIDs(afterDoc.Messages)) != 2 {
+		t.Fatalf("rejected /remember permanently rewound history: %+v, err=%v", userMessageIDs(afterDoc.Messages), err)
+	}
+	// Rewinding to before the very first message legitimately resets the freeze and succeeds.
+	s1.prompt(sess1.ID, contract.Prompt{Text: "/remember keep short", Before: string(userIDs[0])}, m1, 3)
+	reqRewound, _ := m1.LastRequest()
+	if !hasTool(reqRewound, contract.ToolRemember) {
+		t.Fatal("rewinding to empty did not re-enable remember tool")
+	}
+}
+
+// TestRememberAttachmentsReEnableAndQueuedMessages verifies M10 and M11.
+func TestRememberAttachmentsReEnableAndQueuedMessages(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	m2 := testkit.NewFakeModel(testkit.Text("ok1"), testkit.Text("ok2"), testkit.Text("ok3"))
+	cfg2, ws2 := desk(t, m2)
+	s2 := start(t, cfg2)
+	defer s2.close()
+
+	on := true
+	if _, err := s2.client.SetExperimental(ctx, contract.SetExperimental{Remember: &on}); err != nil {
+		t.Fatalf("SetExperimental(true): %v", err)
+	}
+	sess2, err := s2.client.NewSession(ctx, contract.NewSession{Workspace: ws2})
+	if err != nil {
+		t.Fatalf("NewSession 2: %v", err)
+	}
+	notePath := ws2 + "/notes.txt"
+	write(t, notePath, "sample note\n")
+	s2.prompt(sess2.ID, contract.Prompt{
+		Text:        "/remember distill this",
+		Attachments: []contract.Attachment{{Label: "File #1", Path: notePath}},
+	}, m2, 1)
+	req1, _ := m2.LastRequest()
+	if !hasAnyText(req1, notePath) || !hasAnyText(req1, "distill durable Gotato behavioral rules") {
+		t.Fatalf("/remember lost attachment or expansion: %+v", req1.Messages)
+	}
+
+	off := false
+	if _, err := s2.client.SetExperimental(ctx, contract.SetExperimental{Remember: &off}); err != nil {
+		t.Fatalf("SetExperimental(false): %v", err)
+	}
+	s2.run(sess2.ID, "while disabled", m2, 2)
+	if _, err := s2.client.SetExperimental(ctx, contract.SetExperimental{Remember: &on}); err != nil {
+		t.Fatalf("SetExperimental(true again): %v", err)
+	}
+	s2.run(sess2.ID, "after re-enable", m2, 3)
+	req3, _ := m2.LastRequest()
+	if n := countNoticesContaining(req3, "<system:tool_enabled>", "remember"); n != 1 {
+		t.Fatalf("re-enabling remember mid-Session missing tool_enabled notice:\n%+v", req3.Messages)
+	}
+
+	// M10: Queued /remember via POST /messages while a Run is active respects enablement and expands.
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var lastQueued models.ModelRequest
+	calls := 0
+	fnModel := testkit.NewFuncModel(func(_ context.Context, req models.ModelRequest) (testkit.Script, error) {
+		calls++
+		if calls == 1 {
+			close(started)
+			<-release
+			return testkit.Text("first done"), nil
+		}
+		lastQueued = req
+		return testkit.Text("second done"), nil
+	})
+	cfg3, ws3 := desk(t, testkit.NewFakeModel())
+	cfg3.NewModel = func(string, string) (models.Model, error) { return fnModel, nil }
+	s3 := start(t, cfg3)
+	defer s3.close()
+	if _, err := s3.client.SetExperimental(ctx, contract.SetExperimental{Remember: &on}); err != nil {
+		t.Fatalf("SetExperimental: %v", err)
+	}
+	sess3, err := s3.client.NewSession(ctx, contract.NewSession{Workspace: ws3})
+	if err != nil {
+		t.Fatalf("NewSession 3: %v", err)
+	}
+	if err := s3.client.Prompt(ctx, sess3.ID, contract.Prompt{Text: "hold"}); err != nil {
+		t.Fatalf("Prompt hold: %v", err)
+	}
+	<-started
+	// Disabled mid-run: queued /remember must be rejected immediately.
+	if _, err := s3.client.SetExperimental(ctx, contract.SetExperimental{Remember: &off}); err != nil {
+		t.Fatalf("disable: %v", err)
+	}
+	if _, err := s3.client.Send(ctx, sess3.ID, contract.Message{Kind: contract.MessageFollowUp, Text: "/remember blocked"}); err == nil {
+		t.Fatal("expected queued /remember while disabled to fail")
+	}
+	// Re-enabled: queued /remember expands cleanly for follow-up.
+	if _, err := s3.client.SetExperimental(ctx, contract.SetExperimental{Remember: &on}); err != nil {
+		t.Fatalf("re-enable: %v", err)
+	}
+	if _, err := s3.client.Send(ctx, sess3.ID, contract.Message{Kind: contract.MessageFollowUp, Text: "/remember queued note"}); err != nil {
+		t.Fatalf("Send /remember: %v", err)
+	}
+	close(release)
+	eventually(t, "queued /remember settled", func() bool { return s3.local.Leases().Runs == 0 })
+	if !hasAnyText(lastQueued, "distill durable Gotato behavioral rules") || !hasAnyText(lastQueued, "queued note") {
+		t.Fatalf("queued /remember was not expanded: %+v", lastQueued.Messages)
+	}
+}
+
 func hasTool(req models.ModelRequest, id string) bool {
 	for _, spec := range req.Tools {
 		if spec.ID == id {

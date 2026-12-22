@@ -153,7 +153,7 @@ func isHarnessKey(key string) bool {
 	switch key {
 	case contract.SessionTitle, contract.SessionTitleBy, contract.SessionWorkspace, contract.SessionParent,
 		contract.SessionVersions, contract.SessionForked, contract.SessionFiles, contract.SessionMCPTools,
-		contract.SessionRememberTool,
+		contract.SessionRememberTool, scopeLeaseKey,
 		contract.SessionCollabGroup, contract.SessionSpawnMode, contract.SessionSpawnDepth,
 		contract.SessionSpawnCall, contract.SessionSpawnOutput, contract.SessionNotified,
 		contract.SessionHumanStopped, contract.SessionNoSubagents:

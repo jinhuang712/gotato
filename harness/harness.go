@@ -221,7 +221,7 @@ type Harness struct {
 	// watch or request cleanup adds one, and Close waits once it is over.
 	letters        sync.WaitGroup
 	sessionLife    keyedLocker
-	scopeLocks     keyedLocker
+	scopeBusy      map[string]chan struct{}
 	deletedLocal   map[string]localDelete
 	fileSweeper    coalescer
 	scratchSweeper coalescer

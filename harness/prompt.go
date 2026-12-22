@@ -4,8 +4,6 @@ import (
 	"context"
 	"net/http"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"unicode"
 
 	"github.com/jinhuang712/gotato/core"
@@ -26,18 +24,6 @@ const (
 	attachFromPrompt attachMode = iota
 	attachAlreadyDone
 )
-
-// runOutcome is the settled outcome of one launched Run.
-type runOutcome struct {
-	response host.RunResponse
-	err      error
-}
-
-// launchHandle tracks one admitted Run's completion and RunID.
-type launchHandle struct {
-	done  <-chan runOutcome
-	runID func() models.RunID
-}
 
 // prompt answers POST RoutePrompt.
 func (h *Harness) prompt(w http.ResponseWriter, r *http.Request) {
@@ -86,7 +72,7 @@ func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Pro
 		hold()
 		return nil, err
 	}
-	unlockScope, err := h.lockSessionScope(id)
+	unlockScope, err := h.lockSessionScopeForRun(ctx, id)
 	if err != nil {
 		hold()
 		h.unreserve(id)
@@ -97,19 +83,25 @@ func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Pro
 		unlockScope()
 		return nil, err
 	}
+	// [CONCURRENCY] hold cross-Daemon scope ownership for the full runLease lifetime (including queued follow-ons).
+	fullRelease := func() {
+		release()
+		h.clearStoreScopeLease(id)
+		unlockScope()
+	}
 	if run.rememberSlash {
-		run.prompt.Text = formatRememberPrompt(run.rememberNote, run.facts.workspace)
+		_, attached := contract.SplitAttachments(run.prompt.Text)
+		run.prompt.Text = contract.JoinAttachments(formatRememberPrompt(run.rememberNote, run.facts.workspace), attached)
 	}
 	versions, err := h.noteBefore(ctx, id, run, tools.versions)
 	if err != nil {
-		unlockScope()
-		release()
+		fullRelease()
 		h.unreserve(id)
 		return nil, err
 	}
 	update := h.runUpdate(id, run, versions)
 	request := host.RunRequest{SessionID: id, RequestID: p.RequestID, Agent: run.agent, Prompt: run.prompt.Text, Update: update}
-	handle, err := h.launchWith(request, release, unlockScope, onEvent)
+	handle, err := h.launchWith(request, fullRelease, onEvent)
 	if err != nil {
 		return nil, err
 	}
@@ -118,26 +110,31 @@ func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Pro
 }
 
 // prepareRunResources verifies the Session was not deleted or replaced between
-// plan and reservation, reloads the authoritative workspace under the scope
-// lock so sandbox tools and registry snapshots share one Run scope, runs
-// caller admission control before workspace pinning or Record mutations, and
-// returns the combined release callback on success.
+// plan and reservation, reloads all authoritative Session facts under the scope
+// lock so versions, frozen tools, model, and workspace stay consistent across
+// Daemons, runs caller admission control before workspace pinning or Record
+// mutations, and returns the combined release callback on success.
 func (h *Harness) prepareRunResources(ctx context.Context, id string, run *plannedRun, tools mcpTools, hold func()) (func(), error) {
-	ws, err := h.verifyRunSession(ctx, id, run.facts.epoch)
+	fresh, err := h.verifyRunSession(ctx, id, run.facts.epoch)
 	if err != nil {
 		hold()
 		h.unreserve(id)
 		return nil, err
 	}
-	run.facts.workspace = ws
-	h.setRunWorkspace(id, ws)
+	if err := h.reconcilePlannedAgent(run, fresh); err != nil {
+		hold()
+		h.unreserve(id)
+		return nil, err
+	}
+	run.facts = fresh
+	h.setRunWorkspace(id, fresh.workspace)
 	admitRelease, err := h.admit.admit(ctx, h.runner, id, run.agent)
 	if err != nil {
 		hold()
 		h.unreserve(id)
 		return nil, err
 	}
-	pinned, err := h.pin(id, ws)
+	pinned, err := h.pin(id, fresh.workspace)
 	if err != nil {
 		admitRelease()
 		hold()
@@ -153,25 +150,47 @@ func (h *Harness) prepareRunResources(ctx context.Context, id string, run *plann
 	}, nil
 }
 
+func (h *Harness) reconcilePlannedAgent(run *plannedRun, fresh facts) error {
+	if fresh.model == run.facts.model && fresh.effort == run.facts.effort {
+		return nil
+	}
+	if run.prompt.Model != "" && run.prompt.Effort != "" {
+		return nil
+	}
+	model, effort, err := h.choose(h.setup(), fresh, run.prompt)
+	if err != nil {
+		return err
+	}
+	agent, err := h.ensureProfile(model, effort)
+	if err != nil {
+		return err
+	}
+	run.model, run.effort, run.agent = model, effort, agent
+	return nil
+}
+
 // verifyRunSession checks under sessionLife that id still exists with the same
-// Record epoch seen during plan and returns its authoritative workspace so a
-// concurrent scope assignment never splits instructions from sandbox paths.
-func (h *Harness) verifyRunSession(ctx context.Context, id, wantEpoch string) (string, error) {
+// Record epoch seen during plan and refreshes all authoritative Session facts
+// (workspace, versions, model, frozen tools) from the Store under the scope lock.
+func (h *Harness) verifyRunSession(ctx context.Context, id, wantEpoch string) (facts, error) {
 	unlock := h.sessionLife.lock(id)
 	defer unlock()
 	rec, err := h.openRecord(ctx, id)
 	if err != nil {
-		return "", err
+		return facts{}, err
 	}
 	if wantEpoch != "" && rec.RecordEpoch() != wantEpoch {
-		return "", &models.RuntimeError{
+		return facts{}, &models.RuntimeError{
 			Code:      models.CodeInvalidState,
 			Message:   "harness: session was replaced before run admission",
 			NotRun:    true,
 			Retryable: true,
 		}
 	}
-	return rec.Info().Metadata[contract.SessionWorkspace], nil
+	f := factsOfInfo(rec.Info())
+	f.epoch = rec.RecordEpoch()
+	f.stopped = lostStop(rec)
+	return h.remember(id, f), nil
 }
 
 func (h *Harness) runUpdate(id string, run plannedRun, versions string) map[string]string {
@@ -181,6 +200,9 @@ func (h *Harness) runUpdate(id string, run plannedRun, versions string) map[stri
 	}
 	if run.facts.forked {
 		update[contract.SessionForked] = ""
+	}
+	if h.usesStoreScopeLease() {
+		update[scopeLeaseKey] = h.runner.Instance()
 	}
 	return update
 }
@@ -200,7 +222,8 @@ func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt, mode a
 	if strings.TrimSpace(p.Text) == "" {
 		return plannedRun{}, models.ErrorOf(models.CodeInvalidArgument, "harness: the prompt is blank")
 	}
-	remNote, remSlash := parseRememberSlash(p.Text)
+	rawText, _ := contract.SplitAttachments(p.Text)
+	remNote, remSlash := parseRememberSlash(rawText)
 	if remSlash && !h.rememberEnabled() {
 		return plannedRun{}, models.ErrorOf(models.CodeInvalidArgument, "harness: /remember is disabled; enable experimental.remember first")
 	}
@@ -235,135 +258,6 @@ func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt, mode a
 		rememberSlash: remSlash,
 		rememberNote:  remNote,
 	}, nil
-}
-
-// launch runs request in a goroutine under the Harness's context and waits for
-// its admission.
-func (h *Harness) launch(request host.RunRequest, release func()) error {
-	_, err := h.launchWith(request, release, nil, nil)
-	return err
-}
-
-// launchWith runs request in a goroutine under the Harness's context, which no
-// request cancels, and waits for its admission. The Run counts as ended at its
-// run_ended, while the admission stays held until the Runner releases it after
-// any follow-on Runs settle. unlockScope is released as soon as the Runner
-// claims the Session or refuses admission.
-func (h *Harness) launchWith(request host.RunRequest, release, unlockScope func(), onEvent func(core.Event)) (*launchHandle, error) {
-	h.markLaunched(request.SessionID)
-	finish := sync.OnceFunc(func() {
-		if release != nil {
-			release()
-		}
-		h.clearAdmission(request.SessionID)
-		h.runs.Done()
-	})
-	task := &launchTask{
-		h:           h,
-		request:     request,
-		lease:       &runLease{release: finish, pin: h.mcpPin(request.SessionID)},
-		unlockScope: unlockScope,
-		onEvent:     onEvent,
-		admitted:    make(chan struct{}),
-		refused:     make(chan error, 1),
-		done:        make(chan runOutcome, 1),
-	}
-	h.runs.Go(task.run)
-	select {
-	case <-task.admitted:
-		return &launchHandle{done: task.done, runID: task.runID}, nil
-	case err := <-task.refused:
-		return nil, err
-	}
-}
-
-type launchTask struct {
-	h           *Harness
-	request     host.RunRequest
-	lease       *runLease
-	unlockScope func()
-	onEvent     func(core.Event)
-	admitted    chan struct{}
-	refused     chan error
-	done        chan runOutcome
-	once        sync.Once
-	started     atomic.Value
-}
-
-func (l *launchTask) runID() models.RunID {
-	id, _ := l.started.Load().(models.RunID)
-	return id
-}
-
-func (l *launchTask) end(run models.RunID) {
-	l.once.Do(func() { l.h.runEnded(l.request.SessionID, run) })
-}
-
-func (l *launchTask) handleEvent(event core.Event) error {
-	switch e := event.(type) {
-	case core.RunStarted:
-		l.started.Store(e.RunID)
-		l.h.runStarted(l.request.SessionID, e.RunID)
-	case core.RunEnded:
-		l.end(e.RunID)
-	}
-	if l.onEvent != nil {
-		l.onEvent(event)
-	}
-	return nil
-}
-
-func (l *launchTask) run() {
-	defer close(l.done)
-	defer func() {
-		if l.unlockScope != nil {
-			l.unlockScope()
-		}
-		// [LIVENESS] a refusal before admission leaves the launch responsible for releasing pins and admission state.
-		if rel, ok := l.lease.take(); ok {
-			rel()
-		}
-	}()
-	runCtx := context.WithValue(l.h.ctx, runLeaseKey{}, l.lease)
-	called := false
-	resp, err := l.h.runner.StreamRunAdmitted(runCtx, l.request, func() {
-		called = true
-		if l.unlockScope != nil {
-			l.unlockScope()
-		}
-		close(l.admitted)
-	}, l.handleEvent)
-	if called {
-		l.h.storeTitle(l.request.SessionID)
-		l.done <- runOutcome{response: resp, err: err}
-	}
-	l.end(l.runID())
-	if !called {
-		l.refused <- orDefaultError(err, errNotRun)
-	}
-}
-
-// orDefaultError is err, or fallback when err is nil.
-func orDefaultError(err, fallback error) error {
-	if err == nil {
-		return fallback
-	}
-	return err
-}
-
-// pin calls Config.Pin, and returns a release to call once.
-func (h *Harness) pin(id, workspace string) (func(), error) {
-	if h.cfg.Pin == nil {
-		return func() {}, nil
-	}
-	release, err := h.cfg.Pin(models.SessionID(id), workspace)
-	if err != nil {
-		return nil, err
-	}
-	if release == nil {
-		return func() {}, nil
-	}
-	return release, nil
 }
 
 // titleUpdate is the title a Run writes into the metadata first: the one the
@@ -414,36 +308,4 @@ func firstLine(message string) string {
 		kept = strings.TrimRightFunc(kept[:i], unicode.IsSpace)
 	}
 	return kept + titleMore
-}
-
-// admitted remembers what an admitted Run changed, and tells the Clients.
-func (h *Harness) admitted(id, model, effort string, update map[string]string) {
-	h.mu.Lock()
-	if f := h.sessions[id]; f != nil {
-		applyAdmittedUpdate(f, model, effort, update)
-	}
-	h.mu.Unlock()
-	h.hub.send(contract.NoticeSessions)
-}
-
-func applyAdmittedUpdate(f *facts, model, effort string, update map[string]string) {
-	f.model, f.effort, f.ran, f.forked = model, effort, true, false
-	if versions, ok := update[contract.SessionVersions]; ok {
-		f.versions = versions
-	}
-	if raw, ok := update[contract.SessionMCPTools]; ok && marshalFrozenMCP(f.frozenMCP) == raw {
-		f.frozenMCPDirty = false
-		f.mcpInStore = true
-		f.rawMCP = raw
-	}
-	if raw, ok := update[contract.SessionRememberTool]; ok && f.rememberFrozen == raw {
-		f.rememberDirty = false
-		f.rawRemember = raw
-	}
-	if title, ok := update[contract.SessionTitle]; ok {
-		f.title = title
-		if f.reported == title {
-			f.reported = ""
-		}
-	}
 }

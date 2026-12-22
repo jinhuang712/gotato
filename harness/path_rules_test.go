@@ -3,6 +3,7 @@ package harness
 import (
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/harness/rules"
@@ -32,6 +33,41 @@ func TestRecentAccessedPathsOnlyReadsLatestToolBatch(t *testing.T) {
 	tail = append(tail, models.Message{Role: models.RoleUser})
 	if got := recentAccessedPaths(tail); len(got) != 0 {
 		t.Fatalf("after user message, recentAccessedPaths = %q, want empty", got)
+	}
+}
+
+func TestRecentAccessedPathsFromEventsSurvivesQueuedSteer(t *testing.T) {
+	t.Parallel()
+	resA := okPathResult("/ws/a.go")
+	resA.ID = "tr-1"
+	resOld := okPathResult("/ws/old.go")
+	resOld.ID = "tr-old"
+	tail := []models.Message{
+		{ID: "u1", Role: models.RoleUser},
+		{ID: "a1", Role: models.RoleAssistant},
+		resOld,
+		{ID: "a2", Role: models.RoleAssistant},
+		resA,
+		{ID: "u-steer", Role: models.RoleUser},
+	}
+	events := []core.Event{
+		core.RunStarted{Header: core.NewHeader("s1", "r1", 1)},
+		core.MessageCommitted{Message: tail[0]},
+		core.ReplyEnded{Message: tail[1]},
+		core.ToolResultCommitted{Message: resOld},
+		core.ReplyEnded{Message: tail[3]},
+		core.ToolResultCommitted{Message: resA},
+		// M8: queued steer committed after tool result before next PrepareTurn.
+		core.MessageCommitted{Message: tail[5]},
+	}
+	got := recentAccessedPathsFromEvents(events, tail)
+	if len(got) != 1 || got[0] != "/ws/a.go" {
+		t.Fatalf("recentAccessedPathsFromEvents with steer = %q, want [/ws/a.go]", got)
+	}
+	// Starting a fresh Run excludes the prior Run's tool batch.
+	events = append(events, core.RunStarted{Header: core.NewHeader("s1", "r2", 1)}, core.MessageCommitted{Message: models.Message{ID: "u2", Role: models.RoleUser}})
+	if got := recentAccessedPathsFromEvents(events, tail); len(got) != 0 {
+		t.Fatalf("after new RunStarted = %q, want empty", got)
 	}
 }
 

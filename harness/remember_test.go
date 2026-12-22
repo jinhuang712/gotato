@@ -16,6 +16,8 @@ func TestParseRememberSlash(t *testing.T) {
 		{"  /remember  ", true, ""},
 		{"/remember never use emoji", true, "never use emoji"},
 		{"/remember\nkeep replies short", true, "keep replies short"},
+		{"/remember\u3000不要用emoji", true, "不要用emoji"},
+		{"/remember\u00a0plain text", true, "plain text"},
 		{"/remembering something", false, ""},
 		{"/remember-me", false, ""},
 		{"please /remember this", false, ""},

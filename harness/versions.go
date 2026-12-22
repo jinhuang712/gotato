@@ -7,12 +7,15 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/harness/rules"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 )
+
+const workspaceDeltaOpen = "<workspace_delta>"
 
 // Versions are the workspace binding, folder instructions, rule files (by
 // path), active always-on atomic rules (by key), and skills (by name) that a
@@ -42,12 +45,21 @@ type Versions struct {
 	SkillDescs      map[string]string     `json:"-"`
 }
 
+type configPlan struct {
+	required []postoffice.Letter
+	skills   []postoffice.Letter
+	mcp      []postoffice.Letter
+	hasPrior bool
+	before   Versions
+}
+
 // noteConfigChange emits the Session's initial or rebased workspace_context
-// notice when the active Context tail holds none, or append-only delta notices
-// when workspace bindings, folder instructions, rule files, atomic rules,
-// skills, or MCP servers changed since given. It returns the Versions to keep
-// with the Run, or an error if delivering required workspace or rule notices
-// fails. The caller holds the Session's reservation.
+// notice when the active Context tail holds no complete baseline, or
+// append-only delta notices when workspace bindings, folder instructions, rule
+// files, atomic rules, skills, experimental tools, or MCP servers changed since
+// given. Required notices are delivered before optional ones, already-pending
+// identical notices are deduplicated on retry, and required version advances
+// commit even if optional skill/MCP delivery fails.
 func (h *Harness) noteConfigChange(ctx context.Context, id, given string, mcpVersions map[string]string) (string, error) {
 	if h.cfg.Versions == nil && h.cfg.MCP == nil && h.cfg.Experimental == nil {
 		return "", nil
@@ -57,16 +69,34 @@ func (h *Harness) noteConfigChange(ctx context.Context, id, given string, mcpVer
 	if err != nil {
 		return "", nil
 	}
-	tail := h.recordTail(ctx, id)
-	letters := h.pendingConfigLetters(id, given, string(encoded), tail, now)
-	allSent, err := h.sendConfigLetters(ctx, letters)
-	if err != nil {
+	tail, pending := h.recordTailAndPending(ctx, id)
+	plan := h.planConfigLetters(id, given, string(encoded), tail, now)
+	if err := h.sendRequiredLetters(ctx, pending, plan.required); err != nil {
 		return "", err
 	}
-	if !allSent || string(encoded) == h.lastVersions(id) {
+	committed := now
+	if !h.sendOptionalLetters(ctx, pending, plan.skills) && plan.hasPrior {
+		committed.Skills = plan.before.Skills
+	}
+	if !h.sendOptionalLetters(ctx, pending, plan.mcp) && plan.hasPrior {
+		committed.MCP = plan.before.MCP
+	}
+	finalEncoded, err := json.Marshal(committed)
+	if err != nil || string(finalEncoded) == h.lastVersions(id) {
 		return "", nil
 	}
-	return string(encoded), nil
+	return string(finalEncoded), nil
+}
+
+func (h *Harness) recordTailAndPending(ctx context.Context, id string) ([]models.Message, []core.PendingNotice) {
+	if rec, err := h.openRecord(ctx, id); err == nil {
+		return rec.Tail(), rec.PendingNotices()
+	}
+	doc, err := h.runner.Record(ctx, id)
+	if err != nil {
+		return nil, nil
+	}
+	return docTail(doc), nil
 }
 
 func (h *Harness) currentVersions(id string, mcpVersions map[string]string) Versions {
@@ -79,51 +109,92 @@ func (h *Harness) currentVersions(id string, mcpVersions map[string]string) Vers
 	return now
 }
 
-func (h *Harness) sendConfigLetters(ctx context.Context, letters []postoffice.Letter) (bool, error) {
-	allSent := true
+func (h *Harness) sendRequiredLetters(ctx context.Context, pending []core.PendingNotice, letters []postoffice.Letter) error {
 	for _, letter := range letters {
+		if hasPendingLetter(pending, letter) {
+			continue
+		}
+		// [DATA-LOSS] fail admission if required workspace context, rules, or tool availability notices cannot be delivered.
 		if err := h.office.Send(ctx, letter); err != nil {
-			// [DATA-LOSS] fail admission if required workspace context or rules cannot be delivered to the model.
-			if isRequiredConfigNotice(letter.Kind) {
-				return false, err
-			}
-			allSent = false
+			return err
 		}
 	}
-	return allSent, nil
+	return nil
 }
 
-func isRequiredConfigNotice(kind string) bool {
-	return kind == postoffice.NoticeWorkspaceContext || kind == postoffice.NoticeRulesChanged || kind == postoffice.NoticeToolDisabled
-}
-
-func (h *Harness) recordTail(ctx context.Context, id string) []models.Message {
-	doc, err := h.runner.Record(ctx, id)
-	if err != nil {
-		return nil
+func (h *Harness) sendOptionalLetters(ctx context.Context, pending []core.PendingNotice, letters []postoffice.Letter) bool {
+	for _, letter := range letters {
+		if hasPendingLetter(pending, letter) {
+			continue
+		}
+		if err := h.office.Send(ctx, letter); err != nil {
+			return false
+		}
 	}
-	return docTail(doc)
+	return true
 }
 
-func (h *Harness) pendingConfigLetters(id, given, encoded string, tail []models.Message, now Versions) []postoffice.Letter {
-	var letters []postoffice.Letter
+func hasPendingLetter(pending []core.PendingNotice, letter postoffice.Letter) bool {
+	for _, n := range pending {
+		if n.Kind == letter.Kind && n.Text == letter.Text {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *Harness) planConfigLetters(id, given, encoded string, tail []models.Message, now Versions) configPlan {
+	var plan configPlan
 	hasBaseline := hasFullWorkspaceBaseline(tail)
-	untrustedInherited := given == "" && len(tail) > 0 && lastWorkspaceContext(tail) != now.ContextText
+	untrustedInherited := given == "" && len(tail) > 0 && lastFullWorkspaceContext(tail) != now.ContextText
 	needsContext := now.ContextText != "" && (!hasBaseline || untrustedInherited)
 	if needsContext {
-		letters = append(letters, postoffice.WorkspaceContext(id, now.ContextText))
+		plan.required = append(plan.required, postoffice.WorkspaceContext(id, now.ContextText))
 	}
 	var before Versions
 	if given == "" || given == encoded || json.Unmarshal([]byte(given), &before) != nil {
-		return letters
+		return plan
 	}
+	plan.hasPrior, plan.before = true, before
+	rememberFrozen := h.rememberFrozenState(id)
 	if needsContext {
-		letters = append(letters, rebasedPathRuleLetters(id, tail, before, now)...)
-		letters = append(letters, loadedSkillLetters(id, tail, before, now)...)
-		letters = append(letters, mcpChangeLetters(id, before.MCP, now.MCP)...)
-		return append(letters, toolDisabledLetters(id, before, now)...)
+		plan.required = append(plan.required, rebasedPathRuleLetters(id, tail, before, now)...)
+		plan.required = append(plan.required, toolDisabledLetters(id, before, now)...)
+		plan.skills = loadedSkillLetters(id, tail, before, now)
+		plan.mcp = postoffice.MCPChangeLetters(id, changes(before.MCP, now.MCP))
+		return plan
 	}
-	return append(letters, h.configLetters(id, tail, before, now)...)
+	h.fillDeltaPlan(&plan, deltaInput{
+		id:             id,
+		tail:           tail,
+		before:         before,
+		now:            now,
+		rememberFrozen: rememberFrozen,
+	})
+	return plan
+}
+
+type deltaInput struct {
+	id             string
+	tail           []models.Message
+	before         Versions
+	now            Versions
+	rememberFrozen string
+}
+
+func (h *Harness) fillDeltaPlan(plan *configPlan, in deltaInput) {
+	scopeChanged := in.before.Workspace != in.now.Workspace
+	if update := workspaceDelta(in.before, in.now); update != "" {
+		plan.required = append(plan.required, postoffice.WorkspaceContext(in.id, update))
+	}
+	plan.required = append(plan.required, ruleChangeLetters(in.id, in.tail, in.before, in.now)...)
+	plan.required = append(plan.required, toolAvailabilityDeltaLetters(in.id, in.before, in.now, in.rememberFrozen)...)
+	if scopeChanged {
+		plan.skills = loadedSkillLetters(in.id, in.tail, in.before, in.now)
+	} else {
+		plan.skills = incrementalSkillLetters(in.id, in.tail, in.before, in.now)
+	}
+	plan.mcp = postoffice.MCPChangeLetters(in.id, changes(in.before.MCP, in.now.MCP))
 }
 
 // lastVersions are the encoded Versions of the Session's last Run, or none.
@@ -136,51 +207,26 @@ func (h *Harness) lastVersions(id string) string {
 	return ""
 }
 
-// configLetters are the append-only delta letters for what changed from before
-// to now: workspace or folder-instruction changes, rule file edits (with new
-// rule content), newly added skills, and changed or removed loaded skills.
-func (h *Harness) configLetters(id string, tail []models.Message, before, now Versions) []postoffice.Letter {
-	var letters []postoffice.Letter
-	scopeChanged := before.Workspace != now.Workspace
-	if update := workspaceDelta(before, now); update != "" {
-		letters = append(letters, postoffice.WorkspaceContext(id, update))
-	}
-	letters = append(letters, ruleChangeLetters(id, tail, before, now)...)
-	letters = append(letters, mcpChangeLetters(id, before.MCP, now.MCP)...)
-	letters = append(letters, toolDisabledLetters(id, before, now)...)
-	if scopeChanged {
-		return append(letters, loadedSkillLetters(id, tail, before, now)...)
-	}
-	return append(letters, incrementalSkillLetters(id, tail, before, now)...)
-}
-
 func incrementalSkillLetters(id string, tail []models.Message, before, now Versions) []postoffice.Letter {
 	skills := changes(before.Skills, now.Skills)
 	if len(skills) == 0 {
 		return nil
 	}
 	loaded := loadedSkills(tail)
-	var letters []postoffice.Letter
+	var items []postoffice.SkillChange
 	for _, name := range slices.Sorted(maps.Keys(skills)) {
-		if letter, ok := skillDeltaLetter(id, name, skills[name], loaded[name], now.SkillDescs[name]); ok {
-			letters = append(letters, letter)
+		ch := skills[name]
+		wasLoaded := loaded[name]
+		desc := now.SkillDescs[name]
+		if ch == postoffice.Added && !wasLoaded && desc == "" {
+			continue
 		}
+		if ch != postoffice.Added && !wasLoaded {
+			continue
+		}
+		items = append(items, postoffice.SkillChange{Name: name, Change: ch, Description: desc, WasLoaded: wasLoaded})
 	}
-	return letters
-}
-
-func skillDeltaLetter(id, name string, change postoffice.Change, wasLoaded bool, desc string) (postoffice.Letter, bool) {
-	switch {
-	case change == postoffice.Added && wasLoaded:
-		// A loaded skill that is new was removed for a while and is back.
-		return postoffice.SkillChanged(id, name, postoffice.Changed), true
-	case change == postoffice.Added && desc != "":
-		return postoffice.SkillAdded(id, name, desc), true
-	case change != postoffice.Added && wasLoaded:
-		return postoffice.SkillChanged(id, name, change), true
-	default:
-		return postoffice.Letter{}, false
-	}
+	return postoffice.SkillChangeLetters(id, items)
 }
 
 func ruleChangeLetters(id string, tail []models.Message, before, now Versions) []postoffice.Letter {
@@ -261,35 +307,29 @@ func loadedSkillLetters(id string, tail []models.Message, before, now Versions) 
 		return nil
 	}
 	loaded := loadedSkills(tail)
-	var letters []postoffice.Letter
+	var items []postoffice.SkillChange
 	for _, name := range slices.Sorted(maps.Keys(skills)) {
 		if !loaded[name] {
 			continue
 		}
-		change := skills[name]
-		if change == postoffice.Added {
-			change = postoffice.Changed
-		}
-		letters = append(letters, postoffice.SkillChanged(id, name, change))
+		items = append(items, postoffice.SkillChange{Name: name, Change: skills[name], WasLoaded: true})
 	}
-	return letters
-}
-
-func mcpChangeLetters(id string, before, now map[string]string) []postoffice.Letter {
-	diff := changes(before, now)
-	if len(diff) == 0 {
-		return nil
-	}
-	letters := make([]postoffice.Letter, 0, len(diff))
-	for _, server := range slices.Sorted(maps.Keys(diff)) {
-		letters = append(letters, postoffice.MCPChanged(id, server, diff[server]))
-	}
-	return letters
+	return postoffice.SkillChangeLetters(id, items)
 }
 
 func toolDisabledLetters(id string, before, now Versions) []postoffice.Letter {
 	if !before.RememberDisabled && now.RememberDisabled {
 		return []postoffice.Letter{postoffice.ToolDisabled(id, contract.ToolRemember)}
+	}
+	return nil
+}
+
+func toolAvailabilityDeltaLetters(id string, before, now Versions, rememberFrozen string) []postoffice.Letter {
+	if letters := toolDisabledLetters(id, before, now); len(letters) > 0 {
+		return letters
+	}
+	if before.RememberDisabled && !now.RememberDisabled && rememberFrozen == rememberStateOn {
+		return []postoffice.Letter{postoffice.ToolEnabled(id, contract.ToolRemember)}
 	}
 	return nil
 }
@@ -306,7 +346,11 @@ func workspaceDelta(before, now Versions) string {
 	if scopeChanged && !maps.Equal(before.Skills, now.Skills) {
 		parts = append(parts, skillsBlockOrNone(now.SkillsText))
 	}
-	return strings.Join(parts, "\n\n")
+	if len(parts) == 0 {
+		return ""
+	}
+	// [CONTRACT] tag incremental deltas explicitly so compaction never mistakes a retained delta for a complete baseline.
+	return workspaceDeltaOpen + "\n" + strings.Join(parts, "\n\n") + "\n</workspace_delta>"
 }
 
 func folderBlockOrNone(foldersText string) string {
@@ -335,24 +379,22 @@ func docTail(doc record.Document) []models.Message {
 	return doc.Messages[prefix:]
 }
 
-// hasFullWorkspaceBaseline reports whether the active tail holds a
-// workspace_context notice carrying a <workspace> section rather than only a
-// partial folder delta.
-func hasFullWorkspaceBaseline(messages []models.Message) bool {
-	for _, m := range slices.Backward(messages) {
-		if m.Role == models.RoleNotice && m.Notice != nil && m.Notice.Kind == postoffice.NoticeWorkspaceContext {
-			if strings.Contains(models.TextOf(m), "<workspace>") {
-				return true
-			}
-		}
-	}
-	return false
+func isFullWorkspaceBaseline(text string) bool {
+	return strings.Contains(text, "<workspace>") && !strings.HasPrefix(text, workspaceDeltaOpen)
 }
 
-func lastWorkspaceContext(messages []models.Message) string {
+// hasFullWorkspaceBaseline reports whether the active tail holds a complete
+// workspace_context baseline rather than only incremental deltas.
+func hasFullWorkspaceBaseline(messages []models.Message) bool {
+	return lastFullWorkspaceContext(messages) != ""
+}
+
+func lastFullWorkspaceContext(messages []models.Message) string {
 	for _, m := range slices.Backward(messages) {
 		if m.Role == models.RoleNotice && m.Notice != nil && m.Notice.Kind == postoffice.NoticeWorkspaceContext {
-			return models.TextOf(m)
+			if text := models.TextOf(m); isFullWorkspaceBaseline(text) {
+				return text
+			}
 		}
 	}
 	return ""

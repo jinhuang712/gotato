@@ -83,7 +83,8 @@ func nonPrinting(r rune) bool { return !strconv.IsPrint(r) }
 
 func isRebasedNotice(kind string) bool {
 	switch kind {
-	case postoffice.NoticeWorkspaceContext, postoffice.NoticeRulesChanged, postoffice.NoticeRulesActivated, postoffice.NoticeSkillChanged, postoffice.NoticeMCPChanged, postoffice.NoticeToolDisabled:
+	case postoffice.NoticeWorkspaceContext, postoffice.NoticeRulesChanged, postoffice.NoticeRulesActivated,
+		postoffice.NoticeSkillChanged, postoffice.NoticeMCPChanged, postoffice.NoticeToolDisabled, postoffice.NoticeToolEnabled:
 		return true
 	}
 	return false
@@ -139,7 +140,7 @@ func (h *Harness) rebaseWorkspaceContext(ctx context.Context, id string, tail []
 		return false
 	}
 	now := h.cfg.Versions(models.SessionID(id))
-	if now.ContextText == "" || lastWorkspaceContext(tail) == now.ContextText {
+	if now.ContextText == "" || lastFullWorkspaceContext(tail) == now.ContextText {
 		return false
 	}
 	return h.office.Send(ctx, postoffice.WorkspaceContext(id, now.ContextText)) == nil
@@ -194,6 +195,12 @@ func (h *Harness) noteClosed(id string, segment core.Segment) {
 		h.closed[id] = append(h.closed[id], segment)
 	}
 	h.mu.Unlock()
+}
+
+func (h *Harness) hasPendingClosed(id string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.closed[id]) > 0
 }
 
 // takeClosed returns the Segments kept for the Session's next Run, and keeps

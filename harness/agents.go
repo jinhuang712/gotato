@@ -89,6 +89,10 @@ func (h *Harness) choose(s setup, f facts, p contract.Prompt) (model, effort str
 // first takes the Session back when the Prompt says to which message. It
 // returns the Versions to keep with the Run, as noteConfigChange does.
 func (h *Harness) noteBefore(ctx context.Context, id string, run plannedRun, mcpVersions map[string]string) (versions string, err error) {
+	// [DATA-LOSS] validate /remember eligibility before goBack or notices mutate the durable Record.
+	if err := h.precheckRememberSlash(ctx, id, run); err != nil {
+		return "", err
+	}
 	closed := h.takeClosed(id)
 	given, err := h.prepareBeforeConfig(ctx, id, run, closed)
 	if err != nil {

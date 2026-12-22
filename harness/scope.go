@@ -2,24 +2,17 @@ package harness
 
 import (
 	"context"
-	"fmt"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
-	"sync"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/internal/fsname"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
-const (
-	scopeLockDir      = "locks"
-	scopeLockDirMode  = 0o700
-	scopeLockFileMode = 0o600
-)
+// scopeLeaseKey tracks the Instance holding an active Run/follow-on lease
+// when multi-instance Daemons share a Store without a shared local DataDir.
+const scopeLeaseKey = "scope_lease"
 
 // setSessionWorkspace answers POST RouteSessionWorkspace, assigning, switching,
 // or detaching a Session's bound folder or named Workspace between Runs.
@@ -42,25 +35,25 @@ func (h *Harness) setSessionWorkspace(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Harness) validateScopeChange(req contract.SetSessionWorkspace) (string, error) {
-	ws := strings.TrimSpace(req.Workspace)
+	blank := strings.TrimSpace(req.Workspace) == ""
 	// [CONTRACT] an empty body must never accidentally detach a Session's workspace.
-	if req.Detach && ws != "" {
+	if req.Detach && !blank {
 		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: workspace and detach cannot both be set")
 	}
-	if !req.Detach && ws == "" {
+	if !req.Detach && blank {
 		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: workspace is required unless detach is true")
 	}
 	if req.Detach {
 		return "", nil
 	}
-	return h.resolveWorkspace(ws)
+	return h.resolveWorkspace(req.Workspace)
 }
 
 func (h *Harness) applySessionWorkspace(ctx context.Context, id, target string) (contract.SessionInfo, error) {
 	if h.isDraining() {
 		return contract.SessionInfo{}, host.ErrDraining
 	}
-	unlockScope, err := h.lockSessionScope(id)
+	unlockScope, err := h.tryLockSessionScope(id)
 	if err != nil {
 		return contract.SessionInfo{}, err
 	}
@@ -70,17 +63,65 @@ func (h *Harness) applySessionWorkspace(ctx context.Context, id, target string) 
 	if h.isRunning(id) || h.isAdmitted(id) {
 		return contract.SessionInfo{}, host.ErrBusy
 	}
+	if err := h.checkRemoteScopeBusy(ctx, id); err != nil {
+		return contract.SessionInfo{}, err
+	}
 	h.settle(ctx, id)
 	if _, err := h.factsForMutation(ctx, id); err != nil {
 		return contract.SessionInfo{}, err
 	}
+	update := map[string]string{contract.SessionWorkspace: target}
+	if h.usesStoreScopeLease() {
+		update[scopeLeaseKey] = ""
+	}
 	// [DATA-LOSS] preserve SessionVersions until the next Run computes and commits the scope transition delta.
-	if err := h.writeMetadata(id, map[string]string{contract.SessionWorkspace: target}); err != nil {
+	if err := h.writeMetadata(id, update); err != nil {
 		return contract.SessionInfo{}, err
 	}
 	h.setCachedWorkspace(id, target)
 	h.hub.send(contract.NoticeSessions)
 	return h.readSessionInfo(ctx, id)
+}
+
+func (h *Harness) usesStoreScopeLease() bool {
+	return h.multiInstance() && h.cfg.DataDir == ""
+}
+
+func (h *Harness) checkRemoteScopeBusy(ctx context.Context, id string) error {
+	if !h.multiInstance() {
+		return nil
+	}
+	if _, active := h.activeWriter(ctx, id); active {
+		return host.ErrBusy
+	}
+	if !h.usesStoreScopeLease() {
+		return nil
+	}
+	rec, err := h.openRecord(ctx, id)
+	if err != nil {
+		return err
+	}
+	owner := rec.Info().Metadata[scopeLeaseKey]
+	if owner == "" || owner == h.runner.Instance() {
+		return nil
+	}
+	if state, err := h.lookupInstanceState(ctx, owner, nil); err == nil && state.Alive {
+		return host.ErrBusy
+	}
+	return nil
+}
+
+func (h *Harness) clearStoreScopeLease(id string) {
+	if !h.usesStoreScopeLease() {
+		return
+	}
+	ctx, cancel := detachedPersistContext(h.ctx)
+	defer cancel()
+	rec, err := h.openRecord(ctx, id)
+	if err != nil || rec.Info().Metadata[scopeLeaseKey] != h.runner.Instance() {
+		return
+	}
+	_ = h.writeMetadata(id, map[string]string{scopeLeaseKey: ""})
 }
 
 func (h *Harness) setCachedWorkspace(id, target string) {
@@ -123,35 +164,4 @@ func (h *Harness) pinnedRunWorkspace(id string) (string, bool) {
 		return admit.workspace, true
 	}
 	return "", false
-}
-
-// lockSessionScope serializes scope mutations and Run admission across both
-// goroutines in this Daemon and peer local Daemons sharing DataDir.
-func (h *Harness) lockSessionScope(id string) (func(), error) {
-	unlockMem := h.scopeLocks.lock(id)
-	if h.cfg.DataDir == "" {
-		return sync.OnceFunc(unlockMem), nil
-	}
-	dir := filepath.Join(h.cfg.DataDir, scopeLockDir)
-	if err := os.MkdirAll(dir, scopeLockDirMode); err != nil {
-		unlockMem()
-		return nil, fmt.Errorf("harness: create scope lock dir: %w", err)
-	}
-	path := filepath.Join(dir, "scope-"+fsname.Encode(id)+".lock")
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, scopeLockFileMode)
-	if err != nil {
-		unlockMem()
-		return nil, fmt.Errorf("harness: open scope lock: %w", err)
-	}
-	// [CONCURRENCY] OS flock covers the pre-Claim window across local peer Daemons sharing DataDir.
-	if err := flockSessionLock(f); err != nil {
-		_ = f.Close()
-		unlockMem()
-		return nil, fmt.Errorf("harness: acquire scope lock: %w", err)
-	}
-	return sync.OnceFunc(func() {
-		_ = funlockSessionLock(f)
-		_ = f.Close()
-		unlockMem()
-	}), nil
 }

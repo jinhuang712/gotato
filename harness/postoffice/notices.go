@@ -2,6 +2,7 @@ package postoffice
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -42,6 +43,7 @@ const (
 	NoticeSkillChanged     = "skill_changed"
 	NoticeMCPChanged       = "mcp_changed"
 	NoticeToolDisabled     = "tool_disabled"
+	NoticeToolEnabled      = "tool_enabled"
 )
 
 // Change is what happened to a rule file or a skill between two Runs.
@@ -126,6 +128,10 @@ var table = []Row{
 	{
 		Kind: NoticeToolDisabled, Writer: WriterHarness,
 		When: "an experimental tool frozen into this Session was disabled between Runs",
+	},
+	{
+		Kind: NoticeToolEnabled, Writer: WriterHarness,
+		When: "an experimental tool frozen into this Session was re-enabled between Runs",
 	},
 	{
 		Kind: NoticeRunStopped, Writer: WriterHarness, Event: core.EventKindRunEnded,
@@ -219,6 +225,54 @@ func SkillChanged(sessionID, name string, change Change) Letter {
 		Text: "The skill " + name + " was " + string(change) + " after you loaded it, so its text above is out of date."}
 }
 
+// SkillChange describes one skill addition, update, or removal for batching.
+type SkillChange struct {
+	Name        string
+	Change      Change
+	Description string
+	WasLoaded   bool
+}
+
+// SkillChangeLetters builds the minimal deterministic skill_changed letters:
+// a single change keeps its dedicated wording, while two or more changes batch
+// into one letter to stay within the pending notice queue budget.
+func SkillChangeLetters(sessionID string, items []SkillChange) []Letter {
+	if len(items) == 0 {
+		return nil
+	}
+	if len(items) == 1 {
+		return []Letter{singleSkillLetter(sessionID, items[0])}
+	}
+	var b strings.Builder
+	b.WriteString("Multiple skills changed during this conversation:")
+	for _, item := range items {
+		appendSkillBullet(&b, item)
+	}
+	return []Letter{{SessionID: sessionID, Kind: NoticeSkillChanged, Text: b.String()}}
+}
+
+func singleSkillLetter(sessionID string, item SkillChange) Letter {
+	if item.Change == Added && !item.WasLoaded {
+		return SkillAdded(sessionID, item.Name, item.Description)
+	}
+	return SkillChanged(sessionID, item.Name, loadedSkillChange(item.Change))
+}
+
+func appendSkillBullet(b *strings.Builder, item SkillChange) {
+	if item.Change == Added && !item.WasLoaded {
+		fmt.Fprintf(b, "\n- The skill %s is now available: %s. Load it with load_skill if needed.", item.Name, item.Description)
+		return
+	}
+	fmt.Fprintf(b, "\n- The skill %s was %s after you loaded it, so its text above is out of date.", item.Name, loadedSkillChange(item.Change))
+}
+
+func loadedSkillChange(ch Change) Change {
+	if ch == Added {
+		return Changed
+	}
+	return ch
+}
+
 // MCPChanged builds the letter that tells the model an MCP server was added,
 // changed, or removed between Runs without mutating the request's tool list.
 func MCPChanged(sessionID, server string, change Change) Letter {
@@ -230,6 +284,29 @@ func MCPChanged(sessionID, server string, change Change) Letter {
 		Text: "MCP server " + server + " was " + string(change) + " during this conversation. Use mcp_search to inspect its tools and schemas, and call_tool to invoke them."}
 }
 
+// MCPChangeLetters builds the minimal deterministic mcp_changed letters: a
+// single server change keeps its dedicated wording, while two or more batch
+// into one letter so large MCP changes never exhaust the pending notice queue.
+func MCPChangeLetters(sessionID string, diff map[string]Change) []Letter {
+	if len(diff) == 0 {
+		return nil
+	}
+	names := slices.Sorted(maps.Keys(diff))
+	if len(names) == 1 {
+		return []Letter{MCPChanged(sessionID, names[0], diff[names[0]])}
+	}
+	var b strings.Builder
+	b.WriteString("Multiple MCP servers changed during this conversation:")
+	for _, server := range names {
+		if diff[server] == Removed {
+			fmt.Fprintf(&b, "\n- MCP server %s was removed; its tools are no longer available.", server)
+			continue
+		}
+		fmt.Fprintf(&b, "\n- MCP server %s was %s. Use mcp_search to inspect its tools and schemas, and call_tool to invoke them.", server, diff[server])
+	}
+	return []Letter{{SessionID: sessionID, Kind: NoticeMCPChanged, Text: b.String()}}
+}
+
 // ToolDisabled builds the append-only notice informing the model that an
 // experimental tool whose schema stays frozen in the Session was disabled.
 func ToolDisabled(sessionID, toolName string) Letter {
@@ -237,6 +314,16 @@ func ToolDisabled(sessionID, toolName string) Letter {
 		SessionID: sessionID,
 		Kind:      NoticeToolDisabled,
 		Text:      "The experimental tool " + toolName + " was disabled during this conversation and is no longer available.",
+	}
+}
+
+// ToolEnabled builds the append-only notice informing the model that an
+// experimental tool previously tombstoned in this Session was re-enabled.
+func ToolEnabled(sessionID, toolName string) Letter {
+	return Letter{
+		SessionID: sessionID,
+		Kind:      NoticeToolEnabled,
+		Text:      "The experimental tool " + toolName + " was re-enabled during this conversation and is available again.",
 	}
 }
 
