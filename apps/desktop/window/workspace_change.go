@@ -12,7 +12,7 @@ func (a *App) openWorkspace(id string) {
 	a.showSpace(wsTarget{id: id}, nil)
 	a.loadSpaceSkills()
 	a.rules.problem.Set("")
-	a.refreshRules()
+	a.rules.refreshRules()
 }
 
 // openNewWorkspace shows the view of a Workspace that is yet to be made,
@@ -47,7 +47,7 @@ func (a *App) changeSpace(id string, change contract.ChangeWorkspace, part strin
 			a.replaceSpace(w)
 			if change.Folders != nil {
 				a.loadSpaceSkills()
-				a.refreshRules()
+				a.rules.refreshRules()
 			}
 		})
 	}()

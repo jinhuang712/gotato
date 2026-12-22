@@ -64,7 +64,7 @@ func (a *App) modelLabel() (provider, name string) {
 // modelTip keeps the provider and plan available when the footer narrows.
 func (a *App) modelTip() string {
 	provider, name := a.modelLabel()
-	if a.onPlan() {
+	if a.models.onPlan() {
 		return name + " · " + lineOnPlan
 	}
 	if provider != "" {

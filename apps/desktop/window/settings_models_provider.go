@@ -53,17 +53,18 @@ func providerID(p contract.ProviderInfo) string { return p.ID }
 // providersPart builds the providers: those connected or named in the models
 // file, then the popular ones to connect, a search of the catalog, and the
 // way to ask the Agent for the rest.
-func (a *App) providersPart() {
+func (m *modelsView) providersPart() {
+	a := m.a
 	ui.Column().Key("providers").Style(s.Gap(partHeadGap)).Children(func() {
 		a.partHeadRow(iconKey, "Providers", func() {})
-		ui.Show(func() bool { return len(a.listedProviders()) > 0 }, func() {
-			a.plainBlock("listed", func() { ui.For(a.listedProviders, providerID, a.providerRow) })
+		ui.Show(func() bool { return len(m.listedProviders()) > 0 }, func() {
+			a.plainBlock("listed", func() { ui.For(m.listedProviders, providerID, m.providerRow) })
 		})
-		ui.Show(func() bool { return len(a.popularProviders()) > 0 }, func() { a.partLabel("Popular") })
+		ui.Show(func() bool { return len(m.popularProviders()) > 0 }, func() { a.partLabel("Popular") })
 		a.plainBlock("to-connect", func() {
-			ui.For(a.popularProviders, providerID, a.providerRow)
-			a.findRow()
-			a.askButton("ask", iconCompose, "Something else? Ask the agent", a.askTheAgent)
+			ui.For(m.popularProviders, providerID, m.providerRow)
+			m.findRow()
+			a.askButton("ask", iconCompose, "Something else? Ask the agent", m.askTheAgent)
 		})
 	})
 }
@@ -71,8 +72,8 @@ func (a *App) providersPart() {
 // popularProviders are the providers of popularIDs that the catalog has and
 // the person has neither connected nor named. A binding that calls it
 // follows the catalog.
-func (a *App) popularProviders() []contract.ProviderInfo {
-	providers := a.catalog.Get().Providers
+func (m *modelsView) popularProviders() []contract.ProviderInfo {
+	providers := m.a.catalog.Get().Providers
 	var out []contract.ProviderInfo
 	for _, id := range popularIDs {
 		i := slices.IndexFunc(providers, func(p contract.ProviderInfo) bool { return p.ID == id })
@@ -87,13 +88,13 @@ func (a *App) popularProviders() []contract.ProviderInfo {
 // page lists nowhere else and whose name or ID holds the search; none while
 // nothing is typed. A binding that calls it follows the catalog and the
 // search.
-func (a *App) foundProviders() []contract.ProviderInfo {
-	query := strings.ToLower(strings.TrimSpace(a.models.find.Get()))
+func (m *modelsView) foundProviders() []contract.ProviderInfo {
+	query := strings.ToLower(strings.TrimSpace(m.find.Get()))
 	if query == "" {
 		return nil
 	}
 	var out []contract.ProviderInfo
-	for _, p := range a.catalog.Get().Providers {
+	for _, p := range m.a.catalog.Get().Providers {
 		if p.Connected || p.Added || slices.Contains(popularIDs, p.ID) {
 			continue
 		}
@@ -110,26 +111,26 @@ func (a *App) foundProviders() []contract.ProviderInfo {
 // providerRow builds one provider: its mark, its name and a note, and at its
 // end its menu once connected, else what connects it. Its key field opens
 // under it.
-func (a *App) providerRow(p contract.ProviderInfo) {
-	m := &a.models
+func (m *modelsView) providerRow(p contract.ProviderInfo) {
 	ui.Column().Key("provider-" + p.ID).Children(func() {
 		ui.Row().Style(s.MinHeight(providerRowHeight), s.Padding(providerPad, rowEnd, providerPad, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
-			a.providerMark(p.ID, p.Name, providerMarkSize)
+			m.a.providerMark(p.ID, p.Name, providerMarkSize)
 			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
 				ui.Text(p.Name).Style(s.FontSize(sizeUI), s.SingleLine(true), s.NoShrink(true))
-				a.providerNote(p)
+				m.providerNote(p)
 			})
-			ui.Show(func() bool { return m.keyOpen.Get() != p.ID }, func() { a.providerEnd(p) })
+			ui.Show(func() bool { return m.keyOpen.Get() != p.ID }, func() { m.providerEnd(p) })
 		})
-		ui.Show(func() bool { return m.keyOpen.Get() == p.ID }, func() { a.keyField(p) })
+		ui.Show(func() bool { return m.keyOpen.Get() == p.ID }, func() { m.keyField(p) })
 	})
 }
 
 // providerNote builds the words beside a provider's name, in red with an
 // icon before them when they say what went wrong.
-func (a *App) providerNote(p contract.ProviderInfo) {
-	words := func() string { w, _ := a.noteOf(p); return w }
-	bad := func() bool { _, b := a.noteOf(p); return b }
+func (m *modelsView) providerNote(p contract.ProviderInfo) {
+	a := m.a
+	words := func() string { w, _ := m.noteOf(p); return w }
+	bad := func() bool { _, b := m.noteOf(p); return b }
 	ui.Row().Style(s.Gap(noteGap), s.Align(s.Center), s.MinWidth(0)).Children(func() {
 		ui.Show(bad, func() {
 			ui.Icon(iconAlert).Style(s.Width(noteIcon), s.Height(noteIcon), s.NoShrink(true), s.TextColor(a.look.bad))
@@ -141,8 +142,7 @@ func (a *App) providerNote(p contract.ProviderInfo) {
 // noteOf is what a provider's row says beside its name, and whether it says
 // what went wrong: the page's last problem with it, how its sign-in stands,
 // how it connects, or why to pick it. A binding that calls it follows them.
-func (a *App) noteOf(p contract.ProviderInfo) (string, bool) {
-	m := &a.models
+func (m *modelsView) noteOf(p contract.ProviderInfo) (string, bool) {
 	if m.problemAt.Get() == p.ID && m.problem.Get() != "" {
 		return m.problem.Get(), true
 	}
@@ -167,21 +167,21 @@ func (a *App) noteOf(p contract.ProviderInfo) (string, bool) {
 
 // providerEnd builds the end of a provider's row: its menu once it is
 // connected, the sign-in of the ChatGPT plan, or Add key.
-func (a *App) providerEnd(p contract.ProviderInfo) {
+func (m *modelsView) providerEnd(p contract.ProviderInfo) {
 	switch {
 	case p.Connected:
-		a.providerMenu(p)
+		m.providerMenu(p)
 	case p.ID == contract.ProviderChatGPT:
-		a.connectButton("sign-in", a.signInLabel).OnClick(a.signIn)
+		m.a.connectButton("sign-in", m.signInLabel).OnClick(m.startSignIn)
 	default:
-		a.connectButton("add-key-"+p.ID, func() string { return "Add key" }).OnClick(func() { a.openKey(p.ID) })
+		m.a.connectButton("add-key-"+p.ID, func() string { return "Add key" }).OnClick(func() { m.openKey(p.ID) })
 	}
 }
 
 // signInLabel is the word of the sign-in's button: Sign in, or another try
 // of one that waits or failed. A binding that calls it follows the sign-in.
-func (a *App) signInLabel() string {
-	switch a.models.signIn.state.Get() {
+func (m *modelsView) signInLabel() string {
+	switch m.signIn.state.Get() {
 	case contract.SignInPending:
 		return "Start again"
 	case contract.SignInFailed:
@@ -192,16 +192,17 @@ func (a *App) signInLabel() string {
 
 // providerMenu builds the menu of a connected provider: a sign-in again for
 // the ChatGPT plan, and for one of a key, a change of it and its removal.
-func (a *App) providerMenu(p contract.ProviderInfo) {
+func (m *modelsView) providerMenu(p contract.ProviderInfo) {
+	a := m.a
 	open := ui.NewSignal(false)
-	more := a.buttonMenu(open, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(m *letterMenu) {
+	more := a.buttonMenu(open, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(menu *letterMenu) {
 		if p.ID == contract.ProviderChatGPT {
-			m.Item("Sign in again", ui.KeyS).OnClick(a.signIn)
+			menu.Item("Sign in again", ui.KeyS).OnClick(m.startSignIn)
 			return
 		}
-		m.Item("Change key", ui.KeyC).Icon(iconKey).OnClick(func() { a.openKey(p.ID) })
-		m.Item("Remove key", ui.KeyR).Danger(menuTrash).OnClick(func() {
-			a.change("The key could not be removed", p.ID, func(ctx context.Context) error { return a.cfg.Backend.RemoveKey(ctx, p.ID) })
+		menu.Item("Change key", ui.KeyC).Icon(iconKey).OnClick(func() { m.openKey(p.ID) })
+		menu.Item("Remove key", ui.KeyR).Danger(menuTrash).OnClick(func() {
+			m.change("The key could not be removed", p.ID, func(ctx context.Context) error { return a.cfg.Backend.RemoveKey(ctx, p.ID) })
 		})
 	})
 	a.iconButtonIn(more.Key("menu-"+p.ID), iconMore, p.Name+" menu", controlHeight, iconSize).Style(s.NoShrink(true), s.Dynamic(func() s.Attr {
@@ -213,8 +214,7 @@ func (a *App) providerMenu(p contract.ProviderInfo) {
 }
 
 // openKey opens the key field of a provider, empty.
-func (a *App) openKey(id string) {
-	m := &a.models
+func (m *modelsView) openKey(id string) {
 	m.keyDraft.Set("")
 	m.keyOpen.Set(id)
 	m.fail("", "")
@@ -224,8 +224,8 @@ func (a *App) openKey(id string) {
 // name, with Add, or Save for a key that replaces one, and Cancel. Saving
 // hands the key to the Daemon and empties the field; the key is never shown
 // again.
-func (a *App) keyField(p contract.ProviderInfo) {
-	m := &a.models
+func (m *modelsView) keyField(p contract.ProviderInfo) {
+	a := m.a
 	closeKey := func() {
 		m.keyDraft.Set("")
 		m.keyOpen.Set("")
@@ -236,7 +236,7 @@ func (a *App) keyField(p contract.ProviderInfo) {
 		if value == "" {
 			return
 		}
-		a.change("The key could not be saved", p.ID, func(ctx context.Context) error { return a.cfg.Backend.SetKey(ctx, p.ID, value) })
+		m.change("The key could not be saved", p.ID, func(ctx context.Context) error { return a.cfg.Backend.SetKey(ctx, p.ID, value) })
 	}
 	verb := "Add"
 	if p.Connected {
@@ -253,8 +253,8 @@ func (a *App) keyField(p contract.ProviderInfo) {
 
 // findRow builds Find another provider, which opens a search of the
 // catalog's providers, each found one listed under it as a popular one is.
-func (a *App) findRow() {
-	m := &a.models
+func (m *modelsView) findRow() {
+	a := m.a
 	ui.Show(m.finding, func() {
 		ui.Row().Key("find").Style(s.Height(askRowHeight), s.Padding(0, rowEnd, 0, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
 			a.askIcon(iconSearch)
@@ -264,7 +264,7 @@ func (a *App) findRow() {
 				m.find.Set("")
 			})
 		})
-		ui.For(a.foundProviders, providerID, a.providerRow)
+		ui.For(m.foundProviders, providerID, m.providerRow)
 	}, func() {
 		a.askButton("find-open", iconSearch, "Find another provider", func() { m.finding.Set(true) })
 	})
@@ -272,9 +272,9 @@ func (a *App) findRow() {
 
 // askTheAgent opens a new conversation whose composer asks the Agent to
 // connect a provider or model in the models file.
-func (a *App) askTheAgent() {
-	a.startNew()
-	a.draft.Set(modelsDraft(a.modelsFile()))
+func (m *modelsView) askTheAgent() {
+	m.a.startNew()
+	m.a.draft.Set(modelsDraft(m.modelsFile()))
 }
 
 // withProvider is providers with info in place of the provider of its ID,

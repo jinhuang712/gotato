@@ -110,54 +110,53 @@ func (m *modelsView) leave() {
 
 // modelsPage builds the Models page: the providers, those connected and
 // those to connect, over the models of the connected ones.
-func (a *App) modelsPage() {
-	m := &a.models
+func (m *modelsView) modelsPage() {
 	m.open = true
 	ui.OnCleanup(m.leave)
-	a.followModels()
+	m.followModels()
 	// The sizes are asked for as the page opens, and again as suggestions are turned on or off.
-	ui.Watch(func() bool { return a.prefs.Get().SuggestSize }, func(_, _ bool) { a.loadSizes() })
+	ui.Watch(func() bool { return m.a.prefs.Get().SuggestSize }, func(_, _ bool) { m.a.loadSizes() })
 	ui.Column().Key("models").Children(func() {
-		a.followSignIn()
-		a.pageProblem()
-		a.providersPart()
-		a.modelsPart()
+		m.followSignIn()
+		m.pageProblem()
+		m.providersPart()
+		m.modelsPart()
 	})
 }
 
 // pageProblem builds what the last call of the page could not do, when it
 // was about no provider.
-func (a *App) pageProblem() {
-	m := &a.models
+func (m *modelsView) pageProblem() {
 	problems := func() string {
 		if m.problemAt.Get() == "" && m.problem.Get() != "" {
 			return m.problem.Get()
 		}
-		return a.sizes.problem.Get()
+		return m.a.sizes.problem.Get()
 	}
 	ui.Show(func() bool { return problems() != "" }, func() {
-		ui.Text(problems).Style(s.FontSize(sizeCaption), s.TextColor(a.look.bad), s.MaxLines(2), s.Padding(0, rowEnd, gapLoose, rowStart))
+		ui.Text(problems).Style(s.FontSize(sizeCaption), s.TextColor(m.a.look.bad), s.MaxLines(2), s.Padding(0, rowEnd, gapLoose, rowStart))
 	})
 }
 
 // modelsMenu builds the page's menu, at the end of its title: whether a size
 // is suggested, the files the page writes, and a refresh of the catalog.
-func (a *App) modelsMenu() {
-	more := a.buttonMenu(a.models.menuOpen, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(m *letterMenu) {
-		m.Item("Suggest sizes", ui.KeyS).Radio(a.prefs.Peek().SuggestSize).Note(a.suggestShort()).OnClick(func() {
+func (m *modelsView) modelsMenu() {
+	a := m.a
+	more := a.buttonMenu(m.menuOpen, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(menu *letterMenu) {
+		menu.Item("Suggest sizes", ui.KeyS).Radio(a.prefs.Peek().SuggestSize).Note(a.suggestShort()).OnClick(func() {
 			p := a.prefs.Peek()
 			p.SuggestSize = !p.SuggestSize
 			a.setPrefs(p)
 		})
-		m.Separator()
+		menu.Separator()
 		if a.cfg.OpenPath != nil {
-			m.Item("Open models.json", ui.KeyM).OnClick(func() { a.cfg.OpenPath(a.modelsFile()) })
-			m.Item("Open key file", ui.KeyK).OnClick(func() { a.cfg.OpenPath(a.keyFile()) })
+			menu.Item("Open models.json", ui.KeyM).OnClick(func() { a.cfg.OpenPath(m.modelsFile()) })
+			menu.Item("Open key file", ui.KeyK).OnClick(func() { a.cfg.OpenPath(m.keyFile()) })
 		}
-		m.Item("Refresh catalog", ui.KeyR).Icon(iconReconnect).OnClick(a.refreshCatalog)
+		menu.Item("Refresh catalog", ui.KeyR).Icon(iconReconnect).OnClick(m.refreshCatalog)
 	})
 	a.iconButtonIn(more.Key("models-menu"), iconMore, "More", controlHeight, iconSize).Style(s.NoShrink(true), s.Dynamic(func() s.Attr {
-		if a.models.menuOpen.Get() {
+		if m.menuOpen.Get() {
 			return moreShown
 		}
 		return s.Attr{}

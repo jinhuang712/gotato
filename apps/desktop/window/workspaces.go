@@ -61,7 +61,7 @@ func (a *App) reloadWorkspaces() {
 			if err == nil && gen == a.spaces.gen {
 				a.setSpaces(list)
 				a.loadSpaceSkills()
-				a.refreshRules()
+				a.rules.refreshRules()
 			}
 		})
 	}()

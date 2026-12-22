@@ -76,24 +76,24 @@ func (a *App) settingsPageView(page int) {
 	if page == pageMCP {
 		ui.OnCleanup(func() { a.mcp.usage.Set(false) })
 		ui.DynamicOn(a.mcp.usage.Get, func(usage bool) {
-			a.reloadMCP()
+			a.mcp.reloadMCP()
 			if usage {
-				a.settingsScroll(a.mcpContext)
+				a.settingsScroll(a.mcp.mcpContext)
 			} else {
-				a.settingsScroll(a.mcpPage)
+				a.settingsScroll(a.mcp.mcpPage)
 			}
 		})
 		return
 	}
 	if page == pageRules {
-		a.reloadRules()
-		a.settingsScroll(a.rulesPage)
+		a.rules.reloadRules()
+		a.settingsScroll(a.rules.rulesPage)
 		return
 	}
 	a.settingsScroll(func() {
 		a.pageTitle(page)
 		if page == pageModels {
-			a.modelsPage()
+			a.models.modelsPage()
 			return
 		}
 		a.plainPage(page)
@@ -122,7 +122,7 @@ func (a *App) pageTitle(page int) {
 	ui.Row().Style(s.Align(s.Center), s.Height(controlHeight), s.Margin(0, 0, settingsTitleGap-settingsRowInset, 0)).Children(func() {
 		ui.Text(settingsPages[page]).Style(s.FontSize(pageTitle), s.FontWeight(s.Weight(weightMedium)), s.Grow(1))
 		if page == pageModels {
-			ui.Row().Style(s.Margin(0, rowEnd, 0, 0)).Children(a.modelsMenu)
+			ui.Row().Style(s.Margin(0, rowEnd, 0, 0)).Children(a.models.modelsMenu)
 		}
 	})
 }

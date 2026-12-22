@@ -268,21 +268,21 @@ func TestWhatASuggestionSetsBesideTheText(t *testing.T) {
 		}
 	}
 	around := suggestion{RuleProposal: aroundOnly()}
-	if want := "The text stays the same. The rule will be a preference with high priority, for Python files in beta. Its description will be “Who owns a file”."; !around.sameText() || a.aroundText(around) != want {
-		t.Errorf("a change around the text says %q, want %q", a.aroundText(around), want)
+	if want := "The text stays the same. The rule will be a preference with high priority, for Python files in beta. Its description will be “Who owns a file”."; !around.sameText() || a.suggested.aroundText(around) != want {
+		t.Errorf("a change around the text says %q, want %q", a.suggested.aroundText(around), want)
 	}
 	around.Required, around.Priority, around.Description, around.Paths = true, "normal", "", nil
-	if want := "The text stays the same. The rule will be a must with normal priority, for everything in beta."; a.aroundText(around) != want {
-		t.Errorf("a change to what most rules have says %q, want %q", a.aroundText(around), want)
+	if want := "The text stays the same. The rule will be a must with normal priority, for everything in beta."; a.suggested.aroundText(around) != want {
+		t.Errorf("a change to what most rules have says %q, want %q", a.suggested.aroundText(around), want)
 	}
 	on, off := true, false
 	around.Enabled, around.Description = &on, "Who owns a file."
-	if got := a.aroundText(around); strings.Contains(got, "off") {
+	if got := a.suggested.aroundText(around); strings.Contains(got, "off") {
 		t.Errorf("a change of a rule that is on says %q", got)
 	}
 	around.Enabled = &off
-	if want := "The text stays the same. The rule will be a must with normal priority, for everything in beta. It stays off. Its description will be “Who owns a file”."; a.aroundText(around) != want {
-		t.Errorf("a change of a rule that is off says %q, want %q", a.aroundText(around), want)
+	if want := "The text stays the same. The rule will be a must with normal priority, for everything in beta. It stays off. Its description will be “Who owns a file”."; a.suggested.aroundText(around) != want {
+		t.Errorf("a change of a rule that is off says %q, want %q", a.suggested.aroundText(around), want)
 	}
 }
 

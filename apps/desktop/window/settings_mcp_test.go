@@ -304,10 +304,10 @@ func TestMCPRefreshKeepsTheNewerListing(t *testing.T) {
 	posts := make(chan func(), 2)
 	a := New(Config{Backend: d, Post: func(f func()) { posts <- f }})
 	defer a.Close()
-	a.reloadMCP()
+	a.mcp.reloadMCP()
 	old := <-posts
 	d.mcp.list = mcpSample()
-	a.reloadMCP()
+	a.mcp.reloadMCP()
 	fresh := <-posts
 	fresh()
 	old()

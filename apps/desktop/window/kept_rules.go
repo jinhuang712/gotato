@@ -71,20 +71,21 @@ func (k *keptRules) none() bool {
 
 // refreshRules reads the rules again while the Rules page or the view of a
 // Workspace shows them.
-func (a *App) refreshRules() {
+func (k *keptRules) refreshRules() {
+	a := k.a
 	page := a.settingsShown.Peek() && a.settingsPage.Peek() == pageRules
 	if page || a.spaces.target.Peek().id != "" {
-		a.reloadRules()
+		k.reloadRules()
 	}
 }
 
 // reloadRules reads the rules of every place, and whether the Agent may
 // suggest more.
-func (a *App) reloadRules() {
+func (k *keptRules) reloadRules() {
+	a := k.a
 	if a.cfg.Backend == nil {
 		return
 	}
-	k := &a.rules
 	k.reading++
 	read := k.reading
 	go func() {
@@ -111,34 +112,34 @@ func (a *App) reloadRules() {
 }
 
 // turnRule turns the rule r on or off in its file.
-func (a *App) turnRule(r contract.AtomicRuleInfo, on bool) {
+func (k *keptRules) turnRule(r contract.AtomicRuleInfo, on bool) {
 	change := contract.SetRuleEnabled{Scope: r.Layer, Enabled: &on}
 	if r.Layer != contract.RuleScopeGlobal {
 		change.Workspace = r.Source
 	}
-	a.rules.mark(r.Path, on)
-	a.turn(r.Path, func(ctx context.Context) error {
-		_, err := a.cfg.Backend.SetRuleEnabled(ctx, r.Slug, change)
+	k.mark(r.Path, on)
+	k.turn(r.Path, func(ctx context.Context) error {
+		_, err := k.a.cfg.Backend.SetRuleEnabled(ctx, r.Slug, change)
 		return err
-	}, func() { a.rules.mark(r.Path, !on) }, func(cv *conversation) bool {
-		return change.Workspace == "" || a.givenRulesOf(cv, change.Workspace)
+	}, func() { k.mark(r.Path, !on) }, func(cv *conversation) bool {
+		return change.Workspace == "" || k.a.givenRulesOf(cv, change.Workspace)
 	})
 }
 
 // turnSuggest lets the Agent suggest rules, or not.
-func (a *App) turnSuggest(on bool) {
-	a.rules.suggest.Set(on)
-	a.turn(suggestSwitch, func(ctx context.Context) error {
-		_, err := a.cfg.Backend.SetExperimental(ctx, contract.SetExperimental{Remember: &on})
+func (k *keptRules) turnSuggest(on bool) {
+	k.suggest.Set(on)
+	k.turn(suggestSwitch, func(ctx context.Context) error {
+		_, err := k.a.cfg.Backend.SetExperimental(ctx, contract.SetExperimental{Remember: &on})
 		return err
-	}, func() { a.rules.suggest.Set(!on) }, everyConversation)
+	}, func() { k.suggest.Set(!on) }, everyConversation)
 }
 
 // turn sends the change of the switch of a key, which shows already, and
 // concerns the conversations for which holds is true. When the Daemon refuses
 // it, undo turns the switch back and the page says why.
-func (a *App) turn(key string, do func(context.Context) error, undo func(), holds func(*conversation) bool) {
-	k := &a.rules
+func (k *keptRules) turn(key string, do func(context.Context) error, undo func(), holds func(*conversation) bool) {
+	a := k.a
 	k.problem.Set("")
 	k.busy.Peek()[key] = true
 	k.busy.Notify()
@@ -153,7 +154,7 @@ func (a *App) turn(key string, do func(context.Context) error, undo func(), hold
 			} else {
 				a.settingsChanged(holds)
 			}
-			a.reloadRules()
+			k.reloadRules()
 		})
 	}()
 }

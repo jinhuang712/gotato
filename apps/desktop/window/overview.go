@@ -19,7 +19,7 @@ const (
 // conversation, with no token spent on it, in cards. A card shows once it has
 // something to say.
 func (a *App) overview(cv *conversation) {
-	a.reloadMCP()
+	a.mcp.reloadMCP()
 	ui.ScrollView().Hidden(func() bool { return a.pane() != paneBody || a.overviewYields() }).Style(s.Width(overviewWidth), s.NoShrink(true), s.Background(a.look.chrome)).Children(func() {
 		ui.Column().Style(s.Padding(headerHeight, overviewPad, overviewPad, overviewPad), s.Gap(overviewGap)).Children(func() {
 			if cv == nil {

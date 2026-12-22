@@ -24,17 +24,17 @@ func (m *modelsView) hold(id string, models contract.ProviderModels) {
 
 // keyFile is the file the providers' keys are set in. A binding that calls
 // it follows the Daemon's status.
-func (a *App) keyFile() string { return filepath.Join(a.globalDir(), contract.KeyFile) }
+func (m *modelsView) keyFile() string { return filepath.Join(m.a.globalDir(), contract.KeyFile) }
 
 // modelsFile is the file the default and the models offered are set in. A
 // binding that calls it follows the Daemon's status.
-func (a *App) modelsFile() string { return filepath.Join(a.globalDir(), contract.ModelsFile) }
+func (m *modelsView) modelsFile() string { return filepath.Join(m.a.globalDir(), contract.ModelsFile) }
 
 // listedProviders are the providers the person connected or named in the
 // models file, connected first. A binding that calls it follows the catalog.
-func (a *App) listedProviders() []contract.ProviderInfo {
+func (m *modelsView) listedProviders() []contract.ProviderInfo {
 	var connected, added []contract.ProviderInfo
-	for _, p := range a.catalog.Get().Providers {
+	for _, p := range m.a.catalog.Get().Providers {
 		switch {
 		case p.Connected:
 			connected = append(connected, p)
@@ -55,14 +55,13 @@ type missing struct {
 // followModels asks for the models of each connected provider the page does
 // not hold, as the page opens, as one connects, and once the Daemon answers
 // again after models could not be read.
-func (a *App) followModels() {
-	m := &a.models
-	ui.Watch(a.missingModels, func(v, before missing) {
+func (m *modelsView) followModels() {
+	ui.Watch(m.missingModels, func(v, before missing) {
 		for id := range strings.SplitSeq(v.ids, "\n") {
 			switch {
 			case id == "":
 			case !m.loading[id]:
-				a.loadProvider(id)
+				m.loadProvider(id)
 			case v.up && !before.up:
 				// [LIVENESS] a request sent while the Daemon was away may still fail, and nothing else asks again.
 				m.again[id] = true
@@ -73,23 +72,23 @@ func (a *App) followModels() {
 
 // missingModels reads what followModels follows. A binding that calls it
 // follows the catalog, the models held and the link to the Daemon.
-func (a *App) missingModels() missing {
-	held := a.models.held.Get()
+func (m *modelsView) missingModels() missing {
+	held := m.held.Get()
 	var ids []string
-	for _, p := range a.listedProviders() {
+	for _, p := range m.listedProviders() {
 		if _, ok := held[p.ID]; p.Connected && !ok {
 			ids = append(ids, p.ID)
 		}
 	}
-	return missing{up: a.link.Get() == linkUp, ids: strings.Join(ids, "\n")}
+	return missing{up: m.a.link.Get() == linkUp, ids: strings.Join(ids, "\n")}
 }
 
 // loadProvider asks the Daemon for a provider's models.
-func (a *App) loadProvider(id string) {
+func (m *modelsView) loadProvider(id string) {
+	a := m.a
 	if a.cfg.Backend == nil {
 		return
 	}
-	m := &a.models
 	m.loading[id] = true
 	go func() {
 		models, err := a.cfg.Backend.Provider(a.ctx, id)
@@ -100,7 +99,7 @@ func (a *App) loadProvider(id string) {
 			switch {
 			case !m.open:
 			case err != nil && again:
-				a.loadProvider(id)
+				m.loadProvider(id)
 			case err != nil:
 				m.fail("", problemOf("The models could not be read", err))
 			default:
@@ -118,11 +117,11 @@ func (a *App) loadProvider(id string) {
 // provider about, when it is not "", let go so that they are read again,
 // and each of after runs; when it failed, the page says what could not be
 // done, beside about.
-func (a *App) change(failed, about string, do func(ctx context.Context) error, after ...func()) {
+func (m *modelsView) change(failed, about string, do func(ctx context.Context) error, after ...func()) {
+	a := m.a
 	if a.cfg.Backend == nil {
 		return
 	}
-	m := &a.models
 	m.fail("", "")
 	go func() {
 		err := do(a.ctx)
@@ -143,10 +142,10 @@ func (a *App) change(failed, about string, do func(ctx context.Context) error, a
 }
 
 // refreshCatalog fetches the catalog again on the Daemon.
-func (a *App) refreshCatalog() {
-	workspace := a.workspace.Peek()
-	a.change("The catalog could not be refreshed", "", func(ctx context.Context) error {
-		_, err := a.cfg.Backend.RefreshCatalog(ctx, workspace)
+func (m *modelsView) refreshCatalog() {
+	workspace := m.a.workspace.Peek()
+	m.change("The catalog could not be refreshed", "", func(ctx context.Context) error {
+		_, err := m.a.cfg.Backend.RefreshCatalog(ctx, workspace)
 		return err
 	})
 }

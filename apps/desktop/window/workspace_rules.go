@@ -62,7 +62,7 @@ func (a *App) spaceRules(info *ui.Memo[contract.WorkspaceInfo]) {
 					a.ruledFolder(dir)
 				}
 				a.brokenRules(dir)
-				a.ruleRows(dir)
+				a.rules.ruleRows(dir)
 			})
 		})
 	})
@@ -82,7 +82,7 @@ func (a *App) brokenRules(dir string) {
 	broken := func() []string { return brokenIn(a.rules.list.Get().Problems, dir) }
 	ui.For(broken, func(problem string) string { return problem }, func(problem string) {
 		full := fileProblem(problem)
-		ui.Text(brokenLine(full, dir)).Tooltip(a.shortIn(full)).
+		ui.Text(brokenLine(full, dir)).Tooltip(a.rules.shortIn(full)).
 			Style(s.FontSize(sizeCaption), s.LineHeight(ruleLeading), s.TextColor(a.look.bad), s.MaxLines(keptRuleLines), s.Padding(gapTight/2, rowEnd, gapTight/2, rowStart))
 	})
 }

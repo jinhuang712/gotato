@@ -336,7 +336,7 @@ func TestSnapshotFirstStart(t *testing.T) {
 		a.loaded.Set(true)
 		a.openModels()
 		if connected {
-			a.models.hold(contract.ProviderChatGPT, contract.ProviderModels{Provider: a.chatGPT(), Models: d.models[contract.ProviderChatGPT], DefaultModel: d.catalog.DefaultModel})
+			a.models.hold(contract.ProviderChatGPT, contract.ProviderModels{Provider: a.models.chatGPT(), Models: d.models[contract.ProviderChatGPT], DefaultModel: d.catalog.DefaultModel})
 		}
 		set(a)
 		snap(t, "first-"+name, snapWidth, snapHeight, a.View)
@@ -345,7 +345,7 @@ func TestSnapshotFirstStart(t *testing.T) {
 	shot("start", false, func(*App) {})
 	shot("composer", false, func(a *App) { a.settingsShown.Set(false) })
 	shot("waiting", false, func(a *App) { v(a).state.Set(contract.SignInPending) })
-	shot("failed", false, func(a *App) { a.signInFailed(withReason(signInFailed, declined)) })
+	shot("failed", false, func(a *App) { a.models.signInFailed(withReason(signInFailed, declined)) })
 	shot("signed-in", true, func(a *App) { v(a).state.Set(contract.SignInConnected) })
 	shot("plan", true, func(a *App) { a.settingsShown.Set(false) })
 }

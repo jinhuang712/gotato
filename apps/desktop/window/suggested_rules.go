@@ -50,15 +50,15 @@ func newSuggestedRules(a *App) suggestedRules {
 }
 
 // reloadSuggested asks the Daemon for the suggestions that wait.
-func (a *App) reloadSuggested() {
-	a.suggested.asks++
-	ask := a.suggested.asks
+func (r *suggestedRules) reloadSuggested() {
+	r.asks++
+	ask := r.asks
 	go func() {
-		list, err := a.waitingRules()
-		a.cfg.Post(func() {
+		list, err := r.waitingRules()
+		r.a.cfg.Post(func() {
 			// [LIMITATION] suggestions that could not be read stay as they were, and are asked for again with the next notice: nobody waits for them.
-			if err == nil && ask == a.suggested.asks {
-				a.setSuggested(list)
+			if err == nil && ask == r.asks {
+				r.setSuggested(list)
 			}
 		})
 	}()
@@ -66,7 +66,8 @@ func (a *App) reloadSuggested() {
 
 // waitingRules reads the suggestions that wait, oldest first, and none while
 // the person has the feature turned off.
-func (a *App) waitingRules() ([]contract.RuleProposal, error) {
+func (r *suggestedRules) waitingRules() ([]contract.RuleProposal, error) {
+	a := r.a
 	features, err := a.cfg.Backend.Experimental(a.ctx)
 	if err != nil || !features.Flags.Remember {
 		return nil, err
@@ -78,13 +79,13 @@ func (a *App) waitingRules() ([]contract.RuleProposal, error) {
 
 // setSuggested takes the suggestions that wait. The card keeps the one it
 // shows, wherever that stands now.
-func (a *App) setSuggested(list []contract.RuleProposal) {
-	place := a.suggested.at.Peek()
+func (r *suggestedRules) setSuggested(list []contract.RuleProposal) {
+	place := r.at.Peek()
 	if i := slices.IndexFunc(suggestedIn(list, place.session), func(p contract.RuleProposal) bool { return p.ID == place.id }); i >= 0 {
 		place.at = i
-		a.suggested.at.Set(place)
+		r.at.Set(place)
 	}
-	a.suggested.list.Set(list)
+	r.list.Set(list)
 }
 
 // suggestedIn are the suggestions of list that came from a conversation.
@@ -108,9 +109,9 @@ type suggestion struct {
 // suggestionNow is the suggestion the card shows: the one the person turned
 // to, or the one that came to its place once it was answered. It has no ID
 // while none waits. A binding that calls it follows the suggestions.
-func (a *App) suggestionNow() suggestion {
-	session := a.selected.Get()
-	list, place := suggestedIn(a.suggested.list.Get(), session), a.suggested.at.Get()
+func (r *suggestedRules) suggestionNow() suggestion {
+	session := r.a.selected.Get()
+	list, place := suggestedIn(r.list.Get(), session), r.at.Get()
 	if len(list) == 0 {
 		return suggestion{}
 	}
@@ -123,27 +124,28 @@ func (a *App) suggestionNow() suggestion {
 }
 
 // turnSuggestion shows the suggestion by places after the one shown.
-func (a *App) turnSuggestion(by int) {
-	now := ui.Untrack(a.suggestionNow)
-	list := suggestedIn(a.suggested.list.Peek(), now.SessionID)
+func (r *suggestedRules) turnSuggestion(by int) {
+	now := ui.Untrack(r.suggestionNow)
+	list := suggestedIn(r.list.Peek(), now.SessionID)
 	if to := now.at + by; to >= 0 && to < len(list) {
-		a.suggested.at.Set(suggestionPlace{session: now.SessionID, id: list[to].ID, at: to})
+		r.at.Set(suggestionPlace{session: now.SessionID, id: list[to].ID, at: to})
 	}
 }
 
 // followSuggestion notes when the card comes to show another suggestion, which
 // ends what is said of the one before it.
-func (a *App) followSuggestion() {
-	ui.Watch(func() string { return a.suggestionNow().ID }, func(_, _ string) {
-		a.suggested.shownAt = a.cfg.Now()
-		a.suggested.problem.Set("")
+func (r *suggestedRules) followSuggestion() {
+	ui.Watch(func() string { return r.suggestionNow().ID }, func(_, _ string) {
+		r.shownAt = r.a.cfg.Now()
+		r.problem.Set("")
 	})
 }
 
 // approveSuggestion writes the suggestion shown to its rule's file, which the
 // tasks under way go on without.
-func (a *App) approveSuggestion() {
-	a.answerSuggestion("The rule could not be saved", func(ctx context.Context, id string) error {
+func (r *suggestedRules) approveSuggestion() {
+	a := r.a
+	r.answerSuggestion("The rule could not be saved", func(ctx context.Context, id string) error {
 		_, err := a.cfg.Backend.ApproveRuleProposal(ctx, id, contract.ApproveProposal{})
 		return err
 	}, func(p suggestion) {
@@ -154,9 +156,9 @@ func (a *App) approveSuggestion() {
 }
 
 // dismissSuggestion puts the suggestion shown away.
-func (a *App) dismissSuggestion() {
-	a.answerSuggestion("The suggestion could not be dismissed", func(ctx context.Context, id string) error {
-		_, err := a.cfg.Backend.DismissRuleProposal(ctx, id)
+func (r *suggestedRules) dismissSuggestion() {
+	r.answerSuggestion("The suggestion could not be dismissed", func(ctx context.Context, id string) error {
+		_, err := r.a.cfg.Backend.DismissRuleProposal(ctx, id)
 		return err
 	}, func(suggestion) {})
 }
@@ -164,27 +166,28 @@ func (a *App) dismissSuggestion() {
 // answerSuggestion gives the Daemon an answer to the suggestion shown, whose
 // place the next one takes, or says what failed. taken follows an answer the
 // Daemon took.
-func (a *App) answerSuggestion(failed string, answer func(ctx context.Context, id string) error, taken func(suggestion)) {
-	now := ui.Untrack(a.suggestionNow)
+func (r *suggestedRules) answerSuggestion(failed string, answer func(ctx context.Context, id string) error, taken func(suggestion)) {
+	a := r.a
+	now := ui.Untrack(r.suggestionNow)
 	// [IMPORTANT] the next suggestion comes under the pointer, so the second click of a double click would answer one nobody has read.
-	if now.ID == "" || a.suggested.answering || a.cfg.Now().Sub(a.suggested.shownAt) < suggestionRest {
+	if now.ID == "" || r.answering || a.cfg.Now().Sub(r.shownAt) < suggestionRest {
 		return
 	}
-	a.suggested.answering = true
-	a.suggested.problem.Set("")
+	r.answering = true
+	r.problem.Set("")
 	a.focusComposer()
 	go func() {
 		err := answer(a.ctx, now.ID)
 		a.cfg.Post(func() {
-			a.suggested.answering = false
+			r.answering = false
 			if err != nil {
-				a.suggested.problem.Set(problemOf(failed, err))
+				r.problem.Set(problemOf(failed, err))
 			} else {
-				a.suggested.at.Set(suggestionPlace{session: now.SessionID, at: now.at})
-				a.suggested.list.Set(slices.DeleteFunc(slices.Clone(a.suggested.list.Peek()), func(p contract.RuleProposal) bool { return p.ID == now.ID }))
+				r.at.Set(suggestionPlace{session: now.SessionID, at: now.at})
+				r.list.Set(slices.DeleteFunc(slices.Clone(r.list.Peek()), func(p contract.RuleProposal) bool { return p.ID == now.ID }))
 				taken(now)
 			}
-			a.reloadSuggested()
+			r.reloadSuggested()
 		})
 	}()
 }

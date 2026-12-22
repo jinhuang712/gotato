@@ -31,13 +31,13 @@ const (
 
 // rulesPage builds the Rules page: what the Agent may do about rules, and then
 // the rules of each place that has some.
-func (a *App) rulesPage() {
-	k := &a.rules
+func (k *keptRules) rulesPage() {
+	a := k.a
 	a.pageTitle(pageRules)
-	a.pageProblems([]*ui.Signal[string]{k.loadError, k.problem}, a.rulesProblems)
+	a.pageProblems([]*ui.Signal[string]{k.loadError, k.problem}, k.rulesProblems)
 	ui.Column().Style(s.Margin(settingsRowInset, 0, 0, 0), s.Gap(settingsGroupGap)).Children(func() {
 		a.plainBlock("rules-settings", func() {
-			a.suggestRow()
+			k.suggestRow()
 			a.askButton("rules-ask", iconCompose, rulesAsk, func() {
 				a.startNew()
 				a.draft.Set(rulesDraftText)
@@ -50,15 +50,15 @@ func (a *App) rulesPage() {
 				})
 			})
 		})
-		ui.For(func() []string { return rulePlaces(k.list.Get().Rules) }, func(dir string) string { return dir }, a.placeRules)
+		ui.For(func() []string { return rulePlaces(k.list.Get().Rules) }, func(dir string) string { return dir }, k.placeRules)
 	})
 }
 
 // rulesProblems are what is wrong in the files the page shows, each once.
-func (a *App) rulesProblems() []string {
+func (k *keptRules) rulesProblems() []string {
 	var lines []string
-	for _, problem := range slices.Concat(a.rules.flawed.Get(), a.rules.list.Get().Problems) {
-		if line := a.shortIn(fileProblem(problem)); !slices.Contains(lines, line) {
+	for _, problem := range slices.Concat(k.flawed.Get(), k.list.Get().Problems) {
+		if line := k.shortIn(fileProblem(problem)); !slices.Contains(lines, line) {
 			lines = append(lines, line)
 		}
 	}
@@ -77,16 +77,17 @@ func fileProblem(problem string) string {
 }
 
 // shortIn is text with each path in it as short writes it.
-func (a *App) shortIn(text string) string {
+func (k *keptRules) shortIn(text string) string {
 	words := strings.Split(text, " ")
 	for i, word := range words {
-		words[i] = a.short(word)
+		words[i] = k.a.short(word)
 	}
 	return strings.Join(words, " ")
 }
 
 // suggestRow builds the switch that lets the Agent suggest rules.
-func (a *App) suggestRow() {
+func (k *keptRules) suggestRow() {
+	a := k.a
 	ui.Row().Style(s.Padding(gapLoose, rowEnd, gapLoose, rowStart), s.Gap(rowGap), s.Align(s.Center), s.TextColor(a.look.text2)).Children(func() {
 		a.askIcon(iconChat)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
@@ -96,13 +97,13 @@ func (a *App) suggestRow() {
 			})
 			ui.Text("/remember turns what you said into rules, and each waits for your approval").Style(s.FontSize(sizeCaption))
 		})
-		a.turnSwitch(suggestSwitch, "Suggest rules", a.rules.suggest.Get, a.turnSuggest)
+		k.turnSwitch(suggestSwitch, "Suggest rules", k.suggest.Get, k.turnSuggest)
 	})
 }
 
 // turnSwitch builds the switch of a key: it follows is, gives a turn of it to
 // turn, and takes no other until the Daemon answered.
-func (a *App) turnSwitch(key, label string, is func() bool, turn func(on bool)) {
+func (k *keptRules) turnSwitch(key, label string, is func() bool, turn func(on bool)) {
 	on := ui.NewSignal(ui.Untrack(is))
 	ui.Watch(is, func(v, _ bool) { on.Set(v) })
 	ui.Watch(on.Get, func(v, _ bool) {
@@ -110,7 +111,7 @@ func (a *App) turnSwitch(key, label string, is func() bool, turn func(on bool)) 
 			turn(v)
 		}
 	})
-	a.onOff("turn-"+key, on, label).Disabled(func() bool { return a.rules.busy.Get()[key] })
+	k.a.onOff("turn-"+key, on, label).Disabled(func() bool { return k.busy.Get()[key] })
 }
 
 // rulePlaces are the places of rules, each once and in the order of its first
@@ -140,40 +141,42 @@ type placeHead struct {
 
 // headOf is the head of the place dir. A binding that calls it follows the
 // Workspaces and the places.
-func (a *App) headOf(dir string) placeHead {
+func (k *keptRules) headOf(dir string) placeHead {
 	if dir == "" {
 		return placeHead{icon: iconEverywhere, name: "Every project"}
 	}
-	return placeHead{a.placeIcon(dir), a.placeNameOf(dir), a.nearOf(dir)}
+	return placeHead{k.a.placeIcon(dir), k.a.placeNameOf(dir), k.nearOf(dir)}
 }
 
 // placeRules builds the rules of the place dir under its name.
-func (a *App) placeRules(dir string) {
+func (k *keptRules) placeRules(dir string) {
+	a := k.a
 	ui.Column().Style(s.Gap(partHeadGap)).Children(func() {
-		ui.DynamicOn(func() placeHead { return a.headOf(dir) }, func(h placeHead) {
+		ui.DynamicOn(func() placeHead { return k.headOf(dir) }, func(h placeHead) {
 			a.partHeadRow(h.icon, h.name, func() {
 				if h.near != "" {
 					ui.Text("in "+h.near).Tooltip(dir).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true))
 				}
 			})
 		})
-		a.plainBlock("rules-of-"+dir, func() { a.ruleRows(dir) })
+		a.plainBlock("rules-of-"+dir, func() { k.ruleRows(dir) })
 	})
 }
 
 // ruleRows builds the rules of the place dir, a row each.
-func (a *App) ruleRows(dir string) {
-	ui.For(func() []string { return ruleFiles(a.rules.list.Get().Rules, dir) }, func(path string) string { return path }, a.keptRule)
+func (k *keptRules) ruleRows(dir string) {
+	ui.For(func() []string { return ruleFiles(k.list.Get().Rules, dir) }, func(path string) string { return path }, k.keptRule)
 }
 
 // nearOf is the name of the folder that holds the place dir, when another
 // place with rules has the same name, and "" otherwise.
-func (a *App) nearOf(dir string) string {
+func (k *keptRules) nearOf(dir string) string {
+	a := k.a
 	if _, named := a.spaceByDir(dir); named {
 		return ""
 	}
 	var groups []*folderGroup
-	for _, place := range rulePlaces(a.rules.list.Get().Rules) {
+	for _, place := range rulePlaces(k.list.Get().Rules) {
 		if _, named := a.spaceByDir(place); !named {
 			groups = append(groups, &folderGroup{dir: place})
 		}
@@ -194,8 +197,9 @@ func ruleFiles(list []contract.AtomicRuleInfo, dir string) []string {
 
 // keptRule builds the row of the rule whose file is at path: what it says and
 // for which files, which a click opens, and its switch.
-func (a *App) keptRule(path string) {
-	rule := func() contract.AtomicRuleInfo { return a.rules.at(path) }
+func (k *keptRules) keptRule(path string) {
+	a := k.a
+	rule := func() contract.AtomicRuleInfo { return k.at(path) }
 	says := func() string { return ruleWords(rule().Body) }
 	files := func() string { return capitalized(filesOf(rule().Paths)) }
 	off := func() bool { return !rule().Enabled }
@@ -216,6 +220,6 @@ func (a *App) keptRule(path string) {
 				ui.Icon(menuLaunch).Style(s.Width(iconSize-2), s.Height(iconSize-2), s.NoShrink(true), s.TextColor(a.look.text2), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)))
 			}
 		})
-		a.turnSwitch(path, ui.Untrack(says), func() bool { return rule().Enabled }, func(on bool) { a.turnRule(a.rules.at(path), on) })
+		k.turnSwitch(path, ui.Untrack(says), func() bool { return rule().Enabled }, func(on bool) { k.turnRule(k.at(path), on) })
 	})
 }

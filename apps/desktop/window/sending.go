@@ -157,7 +157,7 @@ func notSent(err error) string {
 func (a *App) refused(cv *conversation, text string, err error) string {
 	delete(a.handing.sent, strings.TrimSpace(text))
 	cv.stands.sending = false
-	if a.unconnected() && client.IsCode(err, contract.CodeNoKey) {
+	if a.models.unconnected() && client.IsCode(err, contract.CodeNoKey) {
 		return ""
 	}
 	return notSent(err)

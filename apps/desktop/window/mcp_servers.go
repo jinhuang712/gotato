@@ -15,13 +15,13 @@ import (
 
 // mcpAction is the only write from Settings. Retry and starting an idle
 // server just check the connection, leaving the file untouched.
-func (a *App) mcpAction(server contract.MCPServerInfo, target contract.MCPState) {
-	v := &a.mcp
+func (v *mcpView) mcpAction(server contract.MCPServerInfo, target contract.MCPState) {
+	a := v.a
 	v.problem.Set("")
 	v.busy.Peek()[server.Name] = target
 	v.busy.Notify()
 	go func() {
-		info, problem := a.changeConnection(a.ctx, server, target)
+		info, problem := v.changeConnection(a.ctx, server, target)
 		a.cfg.Post(func() {
 			delete(v.busy.Peek(), server.Name)
 			v.busy.Notify()
@@ -32,7 +32,7 @@ func (a *App) mcpAction(server contract.MCPServerInfo, target contract.MCPState)
 				a.settingsChanged(everyConversation)
 			}
 			v.keep(info)
-			a.reloadMCP()
+			v.reloadMCP()
 		})
 	}()
 }
@@ -47,11 +47,11 @@ func (v *mcpView) keep(info contract.MCPServerInfo) {
 	}
 }
 
-func (a *App) changeConnection(ctx context.Context, server contract.MCPServerInfo, target contract.MCPState) (contract.MCPServerInfo, string) {
+func (v *mcpView) changeConnection(ctx context.Context, server contract.MCPServerInfo, target contract.MCPState) (contract.MCPServerInfo, string) {
 	var saved contract.MCPServerInfo
 	off := target == contract.MCPStateOff
 	if off || server.Disabled {
-		info, err := a.cfg.Backend.ChangeMCPServer(ctx, server.Name, contract.ChangeMCPServer{Disabled: &off})
+		info, err := v.a.cfg.Backend.ChangeMCPServer(ctx, server.Name, contract.ChangeMCPServer{Disabled: &off})
 		if err != nil {
 			return saved, problemOf("The server could not be changed", err)
 		}
@@ -60,7 +60,7 @@ func (a *App) changeConnection(ctx context.Context, server contract.MCPServerInf
 		}
 		saved = info
 	}
-	info, err := a.cfg.Backend.CheckMCPServer(ctx, server.Name)
+	info, err := v.a.cfg.Backend.CheckMCPServer(ctx, server.Name)
 	// [FAILURE-CLASS] enabling the server may already have succeeded.
 	if err != nil {
 		return saved, problemOf("Could not connect to "+server.Name, err)
@@ -70,7 +70,8 @@ func (a *App) changeConnection(ctx context.Context, server contract.MCPServerInf
 
 // mcpRow keeps the second line for the enabled count or the reason there
 // is no live count. The connection control stays in the same place.
-func (a *App) mcpRow(server contract.MCPServerInfo) {
+func (v *mcpView) mcpRow(server contract.MCPServerInfo) {
+	a := v.a
 	ui.Row().Key(server.Name).Style(s.Height(mcpRowHeight), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(noteGap)).Children(func() {
 			ui.Text(server.Name).Tooltip(server.Name).Style(s.FontSize(sizeUI), s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()
@@ -83,7 +84,7 @@ func (a *App) mcpRow(server contract.MCPServerInfo) {
 			}
 			a.figures(mcpSubtitle(server), a.look.text2)
 		})
-		a.mcpConnection(server)
+		v.mcpConnection(server)
 	})
 }
 
@@ -110,8 +111,9 @@ func mcpSubtitle(server contract.MCPServerInfo) string {
 
 // mcpConnection keeps power in the same place in every state. Connected
 // is just a status. Starting or retrying an enabled server leaves the file alone.
-func (a *App) mcpConnection(server contract.MCPServerInfo) {
-	pending := func() contract.MCPState { return a.mcp.busy.Get()[server.Name] }
+func (v *mcpView) mcpConnection(server contract.MCPServerInfo) {
+	a := v.a
+	pending := func() contract.MCPState { return v.busy.Get()[server.Name] }
 	busy := func() bool { return pending() != "" }
 	switch server.State {
 	case contract.MCPStateConnected:
@@ -120,7 +122,7 @@ func (a *App) mcpConnection(server contract.MCPServerInfo) {
 			a.figures("Connected", a.look.text2)
 		})
 	case contract.MCPStateFailed, contract.MCPStateIdle:
-		a.mcpCheckButton(server, busy)
+		v.mcpCheckButton(server, busy)
 	}
 
 	action, target := "Turn off", contract.MCPStateOff
@@ -137,21 +139,21 @@ func (a *App) mcpConnection(server contract.MCPServerInfo) {
 		return action
 	}).Label(action+" "+server.Name).Disabled(busy).
 		Style(s.MinWidth(mcpPowerWidth), s.Align(s.Center), s.Justify(s.Center), s.TextColor(a.look.text)).
-		OnClick(func() { a.mcpAction(server, target) })
+		OnClick(func() { v.mcpAction(server, target) })
 }
 
-func (a *App) mcpCheckButton(server contract.MCPServerInfo, busy func() bool) {
+func (v *mcpView) mcpCheckButton(server contract.MCPServerInfo, busy func() bool) {
 	action, hint := "Connect", "Not connected"
 	if server.State == contract.MCPStateFailed {
 		action, hint = "Retry", mcpFailure(server)
 	}
-	a.textButtonOf("check-"+server.Name, func() string {
-		if a.mcp.busy.Get()[server.Name] == contract.MCPStateConnected {
+	v.a.textButtonOf("check-"+server.Name, func() string {
+		if v.busy.Get()[server.Name] == contract.MCPStateConnected {
 			return "Connecting…"
 		}
 		return action
 	}, nil, nil).Label(action + " " + server.Name).Tooltip(hint).Disabled(busy).
-		OnClick(func() { a.mcpAction(server, contract.MCPStateConnected) })
+		OnClick(func() { v.mcpAction(server, contract.MCPStateConnected) })
 }
 
 // mcpFailure is why a server failed, without its own name before it, and with

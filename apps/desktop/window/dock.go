@@ -32,11 +32,11 @@ const (
 // something to show, in the open conversation.
 func (a *App) dockBlocks() {
 	a.banner()
-	a.connectLine()
+	a.models.connectLine()
 	a.dropped()
 	a.givenBack()
 	a.sizeHint()
-	a.ruleCard()
+	a.suggested.ruleCard()
 	a.cardsIn(placeComposer)
 	a.queueBlock()
 }

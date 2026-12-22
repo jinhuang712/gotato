@@ -24,7 +24,7 @@ var costBounds = [costSteps - 1]float64{1, 5, 10}
 
 // cost builds what a model costs as one to four $, the exact rates in its
 // tooltip; nothing when its rates are not known.
-func (a *App) cost(r *contract.Rates) {
+func (m *modelsView) cost(r *contract.Rates) {
 	if r == nil {
 		return
 	}
@@ -32,9 +32,9 @@ func (a *App) cost(r *contract.Rates) {
 	tip := fmt.Sprintf("%s in, %s out, per million tokens", dollars(r.Input), dollars(r.Output))
 	ui.Row().Label(tip).Tooltip(tip).Children(func() {
 		for i := range costSteps {
-			ink := a.look.text2
+			ink := m.a.look.text2
 			if i >= n {
-				ink = a.look.line2
+				ink = m.a.look.line2
 			}
 			ui.Text("$").Style(s.FontSize(sizeCaption), s.TextColor(ink), s.SingleLine(true))
 		}

@@ -66,7 +66,7 @@ func (v *signInView) leave() {
 
 // unconnected reports whether the catalog arrived and no provider is
 // connected. A binding that calls it follows the catalog.
-func (a *App) unconnected() bool { return a.loaded.Get() && !a.catalog.Get().KeySet }
+func (m *modelsView) unconnected() bool { return m.a.loaded.Get() && !m.a.catalog.Get().KeySet }
 
 // openModels shows the Models page of Settings.
 func (a *App) openModels() {
@@ -76,8 +76,9 @@ func (a *App) openModels() {
 
 // connectLine builds the line over the composer that leads to the Models
 // page while the Daemon answers and no provider is connected.
-func (a *App) connectLine() {
-	ui.Show(func() bool { return a.unconnected() && a.link.Get() == linkUp }, func() {
+func (m *modelsView) connectLine() {
+	a := m.a
+	ui.Show(func() bool { return m.unconnected() && a.link.Get() == linkUp }, func() {
 		ui.ButtonBase().Key("connect").OnClick(a.openModels).
 			Style(s.Padding(noticePadY, blockPad), s.Radius(radiusBlock), s.TextColor(a.look.text2), s.Background(a.look.fill), s.Hover(s.Background(a.look.fill2))).
 			Children(func() {
@@ -91,14 +92,14 @@ func (a *App) connectLine() {
 
 // onPlan reports whether the model of the next Run is one of the person's
 // ChatGPT plan, and the plan is connected.
-func (a *App) onPlan() bool {
-	return providerIn(a.model()) == contract.ProviderChatGPT && a.chatGPT().Connected
+func (m *modelsView) onPlan() bool {
+	return providerIn(m.a.model()) == contract.ProviderChatGPT && m.chatGPT().Connected
 }
 
 // chatGPT is the catalog's entry of the ChatGPT plan. A binding that calls
 // it follows the catalog.
-func (a *App) chatGPT() contract.ProviderInfo {
-	providers := a.catalog.Get().Providers
+func (m *modelsView) chatGPT() contract.ProviderInfo {
+	providers := m.a.catalog.Get().Providers
 	i := slices.IndexFunc(providers, func(p contract.ProviderInfo) bool { return p.ID == contract.ProviderChatGPT })
 	if i < 0 {
 		return contract.ProviderInfo{ID: contract.ProviderChatGPT}
@@ -108,16 +109,17 @@ func (a *App) chatGPT() contract.ProviderInfo {
 
 // planLabel builds the words by the model selector while the model is one
 // of the person's ChatGPT plan.
-func (a *App) planLabel() {
-	ui.Show(a.onPlan, func() { a.label(lineOnPlan).Style(s.MinWidth(0), s.Padding(0, gapTight, 0, 0), footerSlide) })
+func (m *modelsView) planLabel() {
+	ui.Show(m.onPlan, func() { m.a.label(lineOnPlan).Style(s.MinWidth(0), s.Padding(0, gapTight, 0, 0), footerSlide) })
 }
 
-// signIn starts a sign-in with ChatGPT.
-func (a *App) signIn() {
+// startSignIn starts a sign-in with ChatGPT.
+func (m *modelsView) startSignIn() {
+	a := m.a
 	if a.cfg.Backend == nil {
 		return
 	}
-	v := &a.models.signIn
+	v := &m.signIn
 	v.attempt++
 	attempt := v.attempt
 	v.state.Set(signInStarting)
@@ -128,29 +130,29 @@ func (a *App) signIn() {
 			switch {
 			case attempt != v.attempt:
 			case err != nil:
-				a.signInFailed(problemOf(signInFailed, err))
+				m.signInFailed(problemOf(signInFailed, err))
 			default:
 				v.state.Set(contract.SignInPending)
-				a.openSignIn(window, started.URL)
+				m.openSignIn(window, started.URL)
 			}
 		})
 	}()
 }
 
 // openSignIn opens the address of the sign-in in the person's browser.
-func (a *App) openSignIn(window *ui.Context, url string) {
-	attempt := a.models.signIn.attempt
+func (m *modelsView) openSignIn(window *ui.Context, url string) {
+	attempt := m.signIn.attempt
 	window.OpenURLThen(url, func(err error) {
-		if err != nil && attempt == a.models.signIn.attempt {
-			a.signInFailed("Your browser could not be opened.")
+		if err != nil && attempt == m.signIn.attempt {
+			m.signInFailed("Your browser could not be opened.")
 		}
 	})
 }
 
 // signInFailed shows a sign-in that failed, with why.
-func (a *App) signInFailed(why string) {
-	a.models.signIn.failed.Set(saidOnce(why))
-	a.models.signIn.state.Set(contract.SignInFailed)
+func (m *modelsView) signInFailed(why string) {
+	m.signIn.failed.Set(saidOnce(why))
+	m.signIn.state.Set(contract.SignInFailed)
 }
 
 // saidOnce is a failed sign-in's text with "sign-in" in it once: a reason that
@@ -167,62 +169,63 @@ func saidOnce(text string) string {
 // started and after each answer, while it waits for the browser and the
 // page shows, and forgets how one ended as the page closes. The plan's row
 // says how it stands; nothing over the providers says it again.
-func (a *App) followSignIn() {
-	v := &a.models.signIn
+func (m *modelsView) followSignIn() {
+	v := &m.signIn
 	ui.OnCleanup(v.leave)
 	ui.Effect(func() {
 		v.asked.Get()
 		if v.state.Get() == contract.SignInPending {
-			ui.OnCleanup(ui.Current().After(signInPoll, a.askSignIn))
+			ui.OnCleanup(ui.Current().After(signInPoll, m.askSignIn))
 		}
 	})
 }
 
 // askSignIn asks the Daemon once how the sign-in stands.
-func (a *App) askSignIn() {
+func (m *modelsView) askSignIn() {
+	a := m.a
 	// [LIVENESS] a window that closed does not go on asking a Daemon its calls no longer reach.
 	if a.ctx.Err() != nil {
 		return
 	}
-	attempt := a.models.signIn.attempt
+	attempt := m.signIn.attempt
 	go func() {
 		now, err := a.cfg.Backend.SignInState(a.ctx, contract.ProviderChatGPT)
 		a.cfg.Post(func() {
-			if attempt == a.models.signIn.attempt {
-				a.signInAnswered(now, err)
+			if attempt == m.signIn.attempt {
+				m.signInAnswered(now, err)
 			}
 		})
 	}()
 }
 
 // signInAnswered takes the Daemon's answer about the sign-in.
-func (a *App) signInAnswered(now contract.SignIn, err error) {
-	v := &a.models.signIn
+func (m *modelsView) signInAnswered(now contract.SignIn, err error) {
+	v := &m.signIn
 	var refused *client.Error
 	switch {
 	case errors.As(err, &refused):
-		a.signInFailed(problemOf(signInFailed, err))
+		m.signInFailed(problemOf(signInFailed, err))
 	case err != nil || now.State == contract.SignInPending:
 		// A Daemon that does not answer is asked again, as one that waits is.
 		v.asked.Set(v.asked.Peek() + 1)
 	case now.State == contract.SignInConnected:
 		v.state.Set(contract.SignInConnected)
-		a.planConnected()
+		m.planConnected()
 	default:
-		a.signInFailed(withReason(signInFailed, now.Message))
+		m.signInFailed(withReason(signInFailed, now.Message))
 	}
 }
 
 // planConnected lists the plan with the connected providers once the
 // sign-in connected it, and reads the catalog again, whose change brings
 // its models.
-func (a *App) planConnected() {
-	plan := ui.Untrack(a.chatGPT)
+func (m *modelsView) planConnected() {
+	plan := ui.Untrack(m.chatGPT)
 	plan.Connected = true
-	a.catalog.Update(func(c contract.Catalog) contract.Catalog {
+	m.a.catalog.Update(func(c contract.Catalog) contract.Catalog {
 		c.Providers = withProvider(c.Providers, plan)
 		return c
 	})
-	a.models.hold(contract.ProviderChatGPT, contract.ProviderModels{})
-	a.reload()
+	m.hold(contract.ProviderChatGPT, contract.ProviderModels{})
+	m.a.reload()
 }

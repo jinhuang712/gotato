@@ -145,7 +145,7 @@ func (a *App) composerCard(dock ui.Reader[ui.Size]) {
 			}
 			a.modelButton(showProvider)
 			ui.Show(func() bool { return !a.running() || size.Get().Width > hideEffortAt }, a.effortButton)
-			ui.Show(showProvider, a.planLabel)
+			ui.Show(showProvider, a.models.planLabel)
 			ui.Spacer()
 			a.runControls(size)
 		})

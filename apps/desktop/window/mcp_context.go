@@ -61,8 +61,8 @@ const (
 )
 
 // mcpContext replaces the list so even long tool names have their own space.
-func (a *App) mcpContext() {
-	v := &a.mcp
+func (v *mcpView) mcpContext() {
+	a := v.a
 	ui.Row().Style(s.Height(controlHeight), s.Align(s.Center), s.Gap(gapLoose), s.Margin(0, 0, settingsTitleGap, 0)).Children(func() {
 		a.iconButton("mcp-back", iconLeft, "Back to MCP servers").OnClick(func() { v.usage.Set(false) })
 		ui.Text("MCP context").Style(s.FontSize(pageTitle), stressed, s.Grow(1))
@@ -73,14 +73,14 @@ func (a *App) mcpContext() {
 			}
 		})
 	})
-	a.mcpProblems()
+	v.mcpProblems()
 	ui.Dynamic(func() {
 		usage := estimateMCP(v.list.Get())
-		a.mcpTotal(usage, a.windowTokens())
+		v.mcpTotal(usage, a.windowTokens())
 		if v.by.Get() == mcpByTool {
-			a.mcpBreakdown("Tool", usage.tools)
+			v.mcpBreakdown("Tool", usage.tools)
 		} else {
-			a.mcpBreakdown("Server", usage.servers)
+			v.mcpBreakdown("Server", usage.servers)
 		}
 	})
 }
@@ -94,7 +94,8 @@ func mcpTokenLabel(total int) string {
 	return "≈ " + grouped(total) + " tokens"
 }
 
-func (a *App) mcpTotal(usage mcpEstimate, window int) {
+func (v *mcpView) mcpTotal(usage mcpEstimate, window int) {
+	a := v.a
 	a.block().Style(s.Padding(rowStart), s.Gap(rowGap), s.NoShrink(true)).Children(func() {
 		ui.Row().Style(s.Gap(rowGap), s.Align(s.Baseline)).Children(func() {
 			ui.Text("Enabled tool definitions").Style(s.FontSize(sizeUI), s.Grow(1), s.MinWidth(0))
@@ -105,14 +106,15 @@ func (a *App) mcpTotal(usage mcpEstimate, window int) {
 			}
 		})
 		if window > 0 {
-			a.mcpBar(usage.total, window)
+			v.mcpBar(usage.total, window)
 		}
 	})
 	note := fmt.Sprintf("%s on %s. Existing conversations may use a different set.", plural(len(usage.tools), "tool"), plural(len(usage.servers), "connected server"))
 	ui.Text(note).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.Margin(gapLoose, rowEnd, settingsGroupGap, rowStart))
 }
 
-func (a *App) mcpBreakdown(title string, rows []mcpSize) {
+func (v *mcpView) mcpBreakdown(title string, rows []mcpSize) {
+	a := v.a
 	if len(rows) == 0 {
 		return
 	}
@@ -125,16 +127,16 @@ func (a *App) mcpBreakdown(title string, rows []mcpSize) {
 		for _, row := range rows {
 			ui.Row().Key(row.name).Style(s.Height(mcpUsageRow), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
 				ui.Text(row.name).Tooltip(row.name).Style(s.SingleLine(true), s.FontSize(sizeUI), s.Width(0), s.Grow(1), s.MinWidth(0)).TruncateMiddle()
-				ui.Box().Style(s.Width(0), s.Grow(1)).Children(func() { a.mcpBar(row.tokens, rows[0].tokens) })
+				ui.Box().Style(s.Width(0), s.Grow(1)).Children(func() { v.mcpBar(row.tokens, rows[0].tokens) })
 				a.figures(grouped(row.tokens), a.look.text).Style(s.Width(mcpColumn), s.TextAlign(s.End), s.FontSize(sizeUI))
 			})
 		}
 	})
 }
 
-func (a *App) mcpBar(value, full int) {
-	ui.Row().Style(s.Height(mcpBarHeight), s.Width(s.Fill), s.Background(a.look.fill2), s.Radius(partsRound)).Children(func() {
-		ui.Box().Style(s.Height(s.Fill), s.Grow(float32(value)), s.Background(a.look.parts[1]), s.Radius(partsRound))
+func (v *mcpView) mcpBar(value, full int) {
+	ui.Row().Style(s.Height(mcpBarHeight), s.Width(s.Fill), s.Background(v.a.look.fill2), s.Radius(partsRound)).Children(func() {
+		ui.Box().Style(s.Height(s.Fill), s.Grow(float32(value)), s.Background(v.a.look.parts[1]), s.Radius(partsRound))
 		ui.Box().Style(s.Grow(float32(max(0, full-value))))
 	})
 }

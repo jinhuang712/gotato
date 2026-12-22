@@ -53,8 +53,8 @@ func (a *App) reload() {
 	a.reloadSessions()
 	a.reloadWorkspaces()
 	a.reloadTasks()
-	a.reloadMCP()
-	a.reloadSuggested()
+	a.mcp.reloadMCP()
+	a.suggested.reloadSuggested()
 }
 
 // reloadSessions asks the Daemon for its list of Sessions.
@@ -120,8 +120,8 @@ func (a *App) noticed(n contract.Notice) {
 	switch n.Kind {
 	case contract.NoticeSessions:
 		// Admitting a Run can start an idle server or discover a file edit.
-		if a.mcpVisible() {
-			a.reloadMCP()
+		if a.mcp.mcpVisible() {
+			a.mcp.reloadMCP()
 		}
 		a.reloadSessions()
 		a.reloadWorkspaces()
@@ -133,9 +133,9 @@ func (a *App) noticed(n contract.Notice) {
 		a.reloadTasks()
 	case contract.NoticeMCPServers:
 		a.mcp.changed.Set(a.mcp.changed.Peek() + 1)
-		a.reloadMCP()
+		a.mcp.reloadMCP()
 	case contract.NoticeRules, contract.NoticeRuleProposals, contract.NoticeExperimental:
-		a.refreshRules()
-		a.reloadSuggested()
+		a.rules.refreshRules()
+		a.suggested.reloadSuggested()
 	}
 }

@@ -249,7 +249,7 @@ func TestTheRulesPageNamesBrokenFiles(t *testing.T) {
 	r.daemon.rules.mu.Lock()
 	r.daemon.rules.flawed = []string{flawedFeature}
 	r.daemon.rules.mu.Unlock()
-	r.app.reloadRules()
+	r.app.rules.reloadRules()
 	r.until("the broken feature shows", func() bool { return r.shows("~/.config/gotato/experimental.json: invalid JSON object.") })
 	if !r.shows("No rules yet") {
 		t.Errorf("a page with no rule shows %q", r.tt.Texts())
@@ -257,7 +257,7 @@ func TestTheRulesPageNamesBrokenFiles(t *testing.T) {
 	r.daemon.rules.mu.Lock()
 	r.daemon.rules.broken = append(brokenSample(), flawedFeature)
 	r.daemon.rules.mu.Unlock()
-	r.app.reloadRules()
+	r.app.rules.reloadRules()
 	r.until("the broken rules show", func() bool { return r.shows("~/.config/gotato/rules/tone.md: unclosed frontmatter.") })
 	for _, want := range []string{"~/work/alpha/.gotato/rules/deploy.md exceeds 65536 bytes.", "~/old/.gotato must not be a symlink."} {
 		if !slices.Contains(r.tt.Texts(), want) {
