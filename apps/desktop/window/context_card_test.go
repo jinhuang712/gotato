@@ -39,7 +39,7 @@ func newCardRig(t *testing.T) *cardRig {
 
 // put gives the card of the Context a place and a size.
 func (r *cardRig) put(place, size string) {
-	r.app.setCard(CardPref{Name: cardContext, Place: place, Size: size})
+	r.app.cards.setCard(CardPref{Name: cardContext, Place: place, Size: size})
 	settle(r.tt)
 }
 
@@ -239,7 +239,7 @@ func TestSnapshotContextCards(t *testing.T) {
 		for _, size := range cardSizes[place] {
 			a, _ := pricedApp(t)
 			a.overviewShown.Set(true)
-			a.setCard(CardPref{Name: cardContext, Place: place, Size: size})
+			a.cards.setCard(CardPref{Name: cardContext, Place: place, Size: size})
 			snap(t, "card-"+place+"-"+size, snapWidth+overviewWidth, snapHeight, a.View)
 			snapEach(t, "card-"+place+"-"+size+"-hover", image.Pt(snapWidth+overviewWidth, snapHeight), a.View, func(tt *ui.Tester) {
 				if err := tt.Hover("Context card"); err != nil {

@@ -99,7 +99,7 @@ func buildLine[T any](l rowLine[T], cell func(T)) {
 // rowsBox builds the room under the title of a large card, and in it the list
 // that list builds, which is given how many columns the room holds: two over
 // the composer and one in the sidebar.
-func (a *App) rowsBox(card string, list func(columns func() int)) {
+func (v *cardsView) rowsBox(card string, list func(columns func() int)) {
 	box := ui.Column().Style(s.Margin(filesOver, 0, 0, 0), s.NoShrink(true))
 	size := box.Size()
 	columns := ui.NewMemo(func() int {
@@ -108,7 +108,7 @@ func (a *App) rowsBox(card string, list func(columns func() int)) {
 		}
 		// Not laid out yet: the sidebar has room for one, and the composer for
 		// two.
-		if a.prefs.Get().card(card).Place == placeComposer {
+		if v.a.prefs.Get().card(card).Place == placeComposer {
 			return maxColumns
 		}
 		return 1
@@ -118,27 +118,27 @@ func (a *App) rowsBox(card string, list func(columns func() int)) {
 
 // In the expanded view only the row is present. Card size and placement
 // belong to the card itself.
-func (a *App) cardRowMenu(cell ui.Element, card string, items func(m *letterMenu)) {
-	a.contextMenu(cell, func(m *letterMenu) {
+func (v *cardsView) cardRowMenu(cell ui.Element, card string, items func(m *letterMenu)) {
+	v.a.contextMenu(cell, func(m *letterMenu) {
 		items(m)
-		if !a.showsContext() {
+		if !v.a.showsContext() {
 			m.Separator()
-			a.cardMenu(m, a.prefs.Peek().card(card))
+			v.cardMenu(m, v.a.prefs.Peek().card(card))
 		}
 	})
 }
 
 // followRow keeps onRow at key while the pointer is on the cell of a row, until
 // it leaves or the cell does.
-func (a *App) followRow(cell ui.Element, key string) {
+func (v *cardsView) followRow(cell ui.Element, key string) {
 	left := func() {
-		if a.onRow.Peek() == key {
-			a.onRow.Set("")
+		if v.a.onRow.Peek() == key {
+			v.a.onRow.Set("")
 		}
 	}
 	cell.OnHover(func(in bool) {
 		if in {
-			a.onRow.Set(key)
+			v.a.onRow.Set(key)
 			return
 		}
 		left()

@@ -81,9 +81,9 @@ func cardSizeScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 	r := newCardRig(t)
 	r.putBoth(placeComposer, cardSmall)
 	return r.tt, ui.Rect{X: 340, Y: snapHeight - 340, W: 740, H: 340}, func(roll func(int)) {
-		r.app.setCard(CardPref{Name: cardContext, Place: placeComposer, Size: cardLarge})
+		r.app.cards.setCard(CardPref{Name: cardContext, Place: placeComposer, Size: cardLarge})
 		roll(50)
-		r.app.setCard(CardPref{Name: cardContext, Place: placeComposer, Size: cardSmall})
+		r.app.cards.setCard(CardPref{Name: cardContext, Place: placeComposer, Size: cardSmall})
 	}
 }
 

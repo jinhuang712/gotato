@@ -40,7 +40,7 @@ func cardActive(attr s.Attr) s.Attr {
 
 // cardControls marks the card's drag and click actions. The entire card
 // remains the target for both.
-func (a *App) cardControls(card CardPref) {
+func (v *cardsView) cardControls(card CardPref) {
 	left, right, top := float32(cardPadX), float32(cardPadX), float32(cardPadY)+(cardHead-iconSize)/2
 	if card.Size == cardSmall {
 		if card.Place == placeComposer {
@@ -50,7 +50,7 @@ func (a *App) cardControls(card CardPref) {
 			right = gapTight
 		}
 	}
-	mark := s.Of(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true), s.TextColor(a.look.text2))
+	mark := s.Of(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true), s.TextColor(v.a.look.text2))
 	ui.Box().Style(mark, s.Position(s.Absolute), s.Left(left), s.Top(top), s.Cursor(s.CursorGrab)).Children(func() {
 		ui.Icon(cardIcon(card.Name)).Style(mark, cardActive(s.Opacity(0)))
 		ui.Icon(cardDots).Style(mark, s.Position(s.Absolute), cardHint)

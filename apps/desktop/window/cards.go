@@ -7,47 +7,56 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+// cardsView is the deck of cards beside the conversation and over the
+// composer: where each stands, how large it is, and what it shows.
+type cardsView struct {
+	// a is the App the cards belong to.
+	a *App
+}
+
+func newCardsView(a *App) cardsView { return cardsView{a: a} }
+
 // setCard keeps where the person put a card and the size they gave it. A
 // card that goes to the sidebar opens it, so that the card stays in view.
-func (a *App) setCard(card CardPref) {
-	p := a.prefs.Peek()
+func (v *cardsView) setCard(card CardPref) {
+	p := v.a.prefs.Peek()
 	before := p.card(card.Name)
 	p.Cards = p.layout()
 	p.Cards[slices.IndexFunc(p.Cards, named(card.Name))] = card
-	a.lift.kept.Set(card.Name)
-	a.setPrefs(p)
+	v.a.lift.kept.Set(card.Name)
+	v.a.setPrefs(p)
 	if card.Place == placeSidebar && before.Place != placeSidebar {
-		a.openOverview()
+		v.a.room.openOverview()
 	}
 }
 
 // cardsIn builds the cards of a place, each where it stands. The place is as
 // high as they are and the gap under them, and takes no room when it has none.
-func (a *App) cardsIn(place string) {
+func (v *cardsView) cardsIn(place string) {
 	field := ui.Box().Key("cards-"+place).Style(s.NoShrink(true), s.Margin(0, 0, -overviewGap, 0))
-	a.lift.fields[place] = field
+	v.a.lift.fields[place] = field
 	size := field.Size()
 	spots := ui.NewMemoFunc(func() []cardSpot {
 		room := size.Get().Width
 		if room == 0 {
 			room = columnWidth
 		}
-		return a.spots(place, a.arranged(), room)
+		return v.spots(place, v.a.lift.arranged(), room)
 	}, slices.Equal)
 	var moved func()
 	if place == placeComposer {
-		moved = a.composerMoved
+		moved = v.a.composerMoved
 	}
-	a.growsTo(field, func() float32 { return heightOf(spots.Get()) }, moved)
+	v.growsTo(field, func() float32 { return heightOf(spots.Get()) }, moved)
 	field.Children(func() {
 		type standing struct{ conv, name string }
 		ui.For(func() []standing {
 			var out []standing
 			for _, spot := range spots.Get() {
-				out = append(out, standing{a.convID(), spot.card.Name})
+				out = append(out, standing{v.a.convID(), spot.card.Name})
 			}
 			return out
-		}, func(c standing) standing { return c }, func(c standing) { a.cardCell(c.name, spots) })
+		}, func(c standing) standing { return c }, func(c standing) { v.cardCell(c.name, spots) })
 	})
 }
 
@@ -64,7 +73,7 @@ func heightOf(spots []cardSpot) float32 {
 // growsTo gives a place its height, which moves as its cards do and jumps as
 // another conversation opens. moved, when there is one, is told of each frame
 // the height moves in, and not of a jump.
-func (a *App) growsTo(field ui.Element, tall func() float32, moved func()) {
+func (v *cardsView) growsTo(field ui.Element, tall func() float32, moved func()) {
 	type grown struct {
 		conv string
 		read bool
@@ -73,15 +82,15 @@ func (a *App) growsTo(field ui.Element, tall func() float32, moved func()) {
 	height := ui.NewAnimated(tall(), sizeMotion)
 	moves := false
 	ui.Watch(func() grown {
-		cv := a.conv()
-		return grown{a.convID(), cv != nil && cv.read.Get(), tall()}
+		cv := v.a.conv()
+		return grown{v.a.convID(), cv != nil && cv.read.Get(), tall()}
 	}, func(is, was grown) {
 		moves = is.conv == was.conv && was.read
 		if !moves {
 			height.Jump(is.tall)
 			return
 		}
-		if a.lift.name.Peek() != "" {
+		if v.a.lift.name.Peek() != "" {
 			height.Animate(is.tall, cardMotion)
 			return
 		}
@@ -106,9 +115,9 @@ type cardMatch struct{ conv, name string }
 // click the menu of its size and its place, a drag takes it elsewhere, and its
 // corner resizes it. It has the window's ground, so that a card passes over
 // another and not through it.
-func (a *App) cardCell(name string, spots ui.Reader[[]cardSpot]) {
+func (v *cardsView) cardCell(name string, spots ui.Reader[[]cardSpot]) {
 	spot := lastSpot(name, spots)
-	cell := ui.Box().Key("cell-"+name).Group().Style(s.Position(s.Absolute), cardEdge, s.Overflow(s.Clip), s.Background(a.look.canvas), s.Enter(s.Opacity(0)),
+	cell := ui.Box().Key("cell-"+name).Group().Style(s.Position(s.Absolute), cardEdge, s.Overflow(s.Clip), s.Background(v.a.look.canvas), s.Enter(s.Opacity(0)),
 		s.Dynamic(func() s.Attr {
 			at := spot.Get()
 			wide := s.Width(at.box.W)
@@ -116,21 +125,21 @@ func (a *App) cardCell(name string, spots ui.Reader[[]cardSpot]) {
 				wide = s.Width(s.Fill)
 			}
 			return s.Of(s.Left(at.box.X), s.Top(at.box.Y), wide, s.Height(at.box.H))
-		}), s.Dynamic(a.cardMoves(name)))
-	a.lift.cells[name] = cell
+		}), s.Dynamic(v.cardMoves(name)))
+	v.a.lift.cells[name] = cell
 	cell.Children(func() {
 		// The toolkit draws a copy of what is dragged under the pointer, which
 		// is this box: it is clear while the window draws the card itself.
-		inside := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.When(func() bool { return a.lift.name.Get() == name }, s.Opacity(0)))
+		inside := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.When(func() bool { return v.a.lift.name.Get() == name }, s.Opacity(0)))
 		inside.OnDragging(func(on bool) {
 			if !on {
-				a.endDrag(name)
+				v.a.lift.endDrag(name)
 			}
 		})
-		inside.DragFrom(func() any { return a.pickUp(name) }).Children(func() {
+		inside.DragFrom(func() any { return v.a.lift.pickUp(name) }).Children(func() {
 			card := ui.NewMemo(func() CardPref { return spot.Get().card })
-			a.cardButton(card)
-			ui.Show(func() bool { return !a.smallOnly(card.Get()) }, func() { a.cardCorner(card) })
+			v.cardButton(card)
+			ui.Show(func() bool { return !v.a.room.smallOnly(card.Get()) }, func() { v.a.lift.cardCorner(card) })
 		})
 	})
 }
@@ -150,13 +159,13 @@ func lastSpot(name string, spots ui.Reader[[]cardSpot]) ui.Reader[cardSpot] {
 // cardMoves is how a card moves: it flies from one place to the other, makes
 // room for a dragged one, and while it is dragged its spot, filled faintly,
 // fades in where it is.
-func (a *App) cardMoves(name string) func() s.Attr {
-	match := cardMatch{a.convID(), name}
+func (v *cardsView) cardMoves(name string) func() s.Attr {
+	match := cardMatch{v.a.convID(), name}
 	flies := ui.Animate(&ui.Transition{Animation: sizeMotion, Position: true, Size: true, Match: match})
 	yields := ui.Animate(&ui.Transition{Animation: cardMotion, Position: true, Size: true, Match: match})
-	stays := s.Of(ui.Animate(&ui.Transition{Animation: cardMotion, Position: true, Size: true, Opacity: true}), s.Background(a.look.fill), s.BorderColor(s.Transparent))
+	stays := s.Of(ui.Animate(&ui.Transition{Animation: cardMotion, Position: true, Size: true, Opacity: true}), s.Background(v.a.look.fill), s.BorderColor(s.Transparent))
 	return func() s.Attr {
-		switch a.lift.name.Get() {
+		switch v.a.lift.name.Get() {
 		case "":
 			return flies
 		case name:
@@ -168,39 +177,39 @@ func (a *App) cardMoves(name string) func() s.Attr {
 }
 
 // cardButton builds what a card shows and what opens from it.
-func (a *App) cardButton(card ui.Reader[CardPref]) {
+func (v *cardsView) cardButton(card ui.Reader[CardPref]) {
 	now := card.Peek()
-	face := a.face(a.conv(), now)
+	face := v.face(v.a.conv(), now)
 	b := ui.ButtonBase().Key("card-"+now.Name).Label(face.title+" card").Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(radiusControl),
-		s.When(func() bool { return a.onRow.Get() == "" }, ground))
-	b.Children(func() { ui.DynamicOn(func() CardPref { return lookOf(card.Get()) }, a.cardInside) })
-	a.contextMenu(b, func(m *letterMenu) { a.cardMenu(m, card.Peek()) })
-	b.OnClick(func() { a.openCard(now.Name) })
+		s.When(func() bool { return v.a.onRow.Get() == "" }, ground))
+	b.Children(func() { ui.DynamicOn(func() CardPref { return lookOf(card.Get()) }, v.cardInside) })
+	v.a.contextMenu(b, func(m *letterMenu) { v.cardMenu(m, card.Peek()) })
+	b.OnClick(func() { v.openCard(now.Name) })
 }
 
 // openCard opens what a click on a card leads to.
-func (a *App) openCard(name string) {
-	a.openInspection(inspectionTarget{card: name})
+func (v *cardsView) openCard(name string) {
+	v.a.openInspection(inspectionTarget{card: name})
 }
 
 // cardMenu fills the menu of a card: the sizes it has where it stands, which
 // are off while it stands as one line for want of room, and the way to the
 // other place.
-func (a *App) cardMenu(m *letterMenu, card CardPref) {
-	if steps := a.semantic().Steps; card.Name == cardProgress && len(steps) > 0 {
+func (v *cardsView) cardMenu(m *letterMenu, card CardPref) {
+	if steps := v.a.semantic().Steps; card.Name == cardProgress && len(steps) > 0 {
 		c := ui.Current()
 		m.Item("Copy checklist", ui.KeyC).Icon(menuChecklist).OnClick(func() { c.WriteClipboard(progressMarkdown(steps)) })
 		m.Separator()
 	}
 	for _, size := range cardSizes[card.Place] {
-		m.Item(sizeNames[size], sizeKeys[size]).Radio(card.Size == size).Disabled(a.smallOnly(card)).OnClick(func() {
-			a.setCard(CardPref{Name: card.Name, Place: card.Place, Size: size})
+		m.Item(sizeNames[size], sizeKeys[size]).Radio(card.Size == size).Disabled(v.a.room.smallOnly(card)).OnClick(func() {
+			v.setCard(CardPref{Name: card.Name, Place: card.Place, Size: size})
 		})
 	}
 	m.Separator()
 	if card.Place == placeComposer {
-		m.Item("Move to the sidebar", ui.KeyV).Icon(iconOverview).OnClick(func() { a.setCard(a.prefs.Peek().card(card.Name).in(placeSidebar)) })
+		m.Item("Move to the sidebar", ui.KeyV).Icon(iconOverview).OnClick(func() { v.setCard(v.a.prefs.Peek().card(card.Name).in(placeSidebar)) })
 	} else {
-		m.Item("Move over the composer", ui.KeyV).OnClick(func() { a.setCard(card.in(placeComposer)) })
+		m.Item("Move over the composer", ui.KeyV).OnClick(func() { v.setCard(card.in(placeComposer)) })
 	}
 }

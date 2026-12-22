@@ -55,12 +55,12 @@ const (
 
 // fullInk is the color of how full the context is: calm, amber when it is
 // nearly full and red when it is about to be compacted.
-func (a *App) fullInk(used float32, calm s.Color) s.Color {
+func (v *cardsView) fullInk(used float32, calm s.Color) s.Color {
 	switch {
 	case used >= contextFull:
-		return a.look.bad
+		return v.a.look.bad
 	case used >= contextWarn:
-		return a.look.warn
+		return v.a.look.warn
 	default:
 		return calm
 	}
@@ -77,30 +77,30 @@ func (n contextNow) figure() (figure, of string) {
 
 // contextBody is the height of what a medium or large card of the Context
 // shows under its title.
-func (a *App) contextBody(c CardPref) float32 {
+func (v *cardsView) contextBody(c CardPref) float32 {
 	body := float32(cardBarOver + cardBar)
-	if held := len(heldParts(a.conv().state().Context())); c.Size == cardLarge && held > 0 {
+	if held := len(heldParts(v.a.conv().state().Context())); c.Size == cardLarge && held > 0 {
 		body += cardBarUnder + float32((held+1)/2)*cardPart
 	}
 	return body
 }
 
 // contextWidth is the width of what the small card over the composer says.
-func (a *App) contextWidth() float32 {
-	figure, of := contextNow{a.conv().state().Context(), a.picker.windowTokens()}.figure()
+func (v *cardsView) contextWidth() float32 {
+	figure, of := contextNow{v.a.conv().state().Context(), v.a.picker.windowTokens()}.figure()
 	return textWidth("Context", sizeCaption) + gapLoose + textWidth(figure+" "+of, sizeCaption)
 }
 
 // contextCard is the card of the model's Context: how full it is, from
 // the medium size on a bar of what the last request held, and in the large
 // one each part with its tokens.
-func (a *App) contextCard(cv *conversation, card CardPref) cardFace {
+func (v *cardsView) contextCard(cv *conversation, card CardPref) cardFace {
 	return cardFace{
 		title: "Context",
 		body: func() {
 			ctx := contextOf(cv)
-			ui.DynamicOn(func() contextNow { return contextNow{ctx.Get(), a.picker.windowTokens()} }, func(now contextNow) {
-				a.contextFace(card, now)
+			ui.DynamicOn(func() contextNow { return contextNow{ctx.Get(), v.a.picker.windowTokens()} }, func(now contextNow) {
+				v.contextFace(card, now)
 			})
 		},
 	}
@@ -108,14 +108,14 @@ func (a *App) contextCard(cv *conversation, card CardPref) cardFace {
 
 // contextFace builds the card at each size. The dots and arrows mark the
 // card's existing drag and click actions.
-func (a *App) contextFace(card CardPref, now contextNow) {
+func (v *cardsView) contextFace(card CardPref, now contextNow) {
 	figure, of := now.figure()
-	ink := a.fullInk(now.share(), a.look.text)
+	ink := v.fullInk(now.share(), v.a.look.text)
 	if card.Size == cardSmall && card.Place == placeSidebar {
-		a.cardFigure("Context", figure, of, ink)
+		v.a.cardFigure("Context", figure, of, ink)
 		return
 	}
-	head := ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(gapTight), s.TextColor(a.look.text2))
+	head := ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(gapTight), s.TextColor(v.a.look.text2))
 	if card.Size == cardSmall {
 		head.Style(s.Margin((controlHeight-2-cardHead)/2, 0, 0, 0))
 	} else {
@@ -123,15 +123,15 @@ func (a *App) contextFace(card CardPref, now contextNow) {
 	}
 	head.Children(func() {
 		ui.Text("Context").Style(s.FontSize(sizeCaption), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-		ui.Spans([]ui.Span{{Text: figure, Style: s.TextColor(ink)}, {Text: " " + of, Style: s.TextColor(a.look.muted)}}).
+		ui.Spans([]ui.Span{{Text: figure, Style: s.TextColor(ink)}, {Text: " " + of, Style: s.TextColor(v.a.look.muted)}}).
 			Style(s.FontSize(sizeCaption), s.SingleLine(true), s.FontFeatures("tnum"))
 	})
 	if card.Size == cardSmall {
 		return
 	}
-	bar := a.partsBar(now.ctx, cardBar).Style(s.Margin(cardBarOver, 0, 0, 0))
+	bar := v.a.partsBar(now.ctx, cardBar).Style(s.Margin(cardBarOver, 0, 0, 0))
 	if card.Size == cardLarge && now.ctx.TotalTokens > 0 {
-		a.partsGrid(now.ctx)
+		v.partsGrid(now.ctx)
 	} else {
 		clearGrip := s.Margin(cardBarOver, gapLoose, 0, 0)
 		bar.Style(cardActive(clearGrip))
@@ -153,7 +153,7 @@ func heldParts(ctx timeline.Context) []int {
 
 // partsGrid builds the parts the request holds in two columns, each with its
 // mark, its name and its tokens.
-func (a *App) partsGrid(ctx timeline.Context) {
+func (v *cardsView) partsGrid(ctx timeline.Context) {
 	tokens, held := partTokens(ctx), heldParts(ctx)
 	if len(held) == 0 {
 		return
@@ -161,9 +161,9 @@ func (a *App) partsGrid(ctx timeline.Context) {
 	ui.Column().Style(s.Margin(cardBarUnder, 0, 0, 0), s.MaxWidth(partsWidth)).Children(func() {
 		for at := 0; at < len(held); at += 2 {
 			ui.Row().Style(s.Height(cardPart), s.Gap(cardPartGap)).Children(func() {
-				a.partCell(held[at], tokens[held[at]])
+				v.partCell(held[at], tokens[held[at]])
 				if at+1 < len(held) {
-					a.partCell(held[at+1], tokens[held[at+1]])
+					v.partCell(held[at+1], tokens[held[at+1]])
 				} else {
 					ui.Spacer().Style(s.Basis(0))
 				}
@@ -173,10 +173,10 @@ func (a *App) partsGrid(ctx timeline.Context) {
 }
 
 // partCell builds one part of the request in half a line of the card.
-func (a *App) partCell(i, tokens int) {
+func (v *cardsView) partCell(i, tokens int) {
 	ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(cardPartMark)).Children(func() {
-		a.partMark(i)
-		ui.Text(partNames[i]).Style(s.FontSize(sizeCardPart), s.LetterSpacing(-0.2), s.TextColor(a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		v.a.partMark(i)
+		ui.Text(partNames[i]).Style(s.FontSize(sizeCardPart), s.LetterSpacing(-0.2), s.TextColor(v.a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		ui.Text(contextNumber(tokens)).Style(s.FontSize(sizeCardPart), s.SingleLine(true), s.FontFeatures("tnum"))
 	})
 }

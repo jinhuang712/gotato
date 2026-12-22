@@ -27,7 +27,7 @@ func edgeOf(t *testing.T, tt *ui.Tester, label string) ui.Rect {
 // putBoth gives every card a place and a size.
 func (r *cardRig) putBoth(place, size string) {
 	for _, name := range cardNames {
-		r.app.setCard(CardPref{Name: name, Place: place, Size: size})
+		r.app.cards.setCard(CardPref{Name: name, Place: place, Size: size})
 	}
 	settle(r.tt)
 }
@@ -109,7 +109,7 @@ func TestALongStepGivesWay(t *testing.T) {
 	k.asks("A long task")
 	k.worksOn(strings.Repeat("a step with a lot to say ", 20))
 	for _, name := range []string{cardContext, cardProgress} {
-		k.app.setCard(CardPref{Name: name, Place: placeComposer, Size: cardSmall})
+		k.app.cards.setCard(CardPref{Name: name, Place: placeComposer, Size: cardSmall})
 	}
 	k.rest()
 	context, progress := edgeOf(t, k.tt, "Context card"), edgeOf(t, k.tt, "Progress card")
@@ -129,7 +129,7 @@ func TestSnapshotProgressCards(t *testing.T) {
 			a, _ := pricedApp(t)
 			a.overviewShown.Set(true)
 			for _, name := range cardNames {
-				a.setCard(CardPref{Name: name, Place: place, Size: size})
+				a.cards.setCard(CardPref{Name: name, Place: place, Size: size})
 			}
 			snapCard(t, a, "cards-"+place+"-"+size, "Progress card")
 		}

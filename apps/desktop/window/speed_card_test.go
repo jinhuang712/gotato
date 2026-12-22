@@ -13,7 +13,7 @@ import (
 func TestSpeedCardSettlesWithoutPricingOrCache(t *testing.T) {
 	r := newRig(t)
 	cv := r.running()
-	r.app.setCard(CardPref{Name: cardSpeed, Place: placeComposer, Size: cardSmall})
+	r.app.cards.setCard(CardPref{Name: cardSpeed, Place: placeComposer, Size: cardSmall})
 	at := time.Unix(100, 0)
 	head := func(after time.Duration) core.Header {
 		return core.Header{SessionID: "s1", RunID: "run-1", Turn: 1, Number: cv.live.Peek().Head() + 1, Time: at.Add(after)}

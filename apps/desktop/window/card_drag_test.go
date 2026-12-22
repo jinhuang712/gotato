@@ -225,7 +225,7 @@ func TestResizeACard(t *testing.T) {
 			from := ui.Point{X: card.X + card.W - cornerSize/2, Y: card.Y + card.H - cornerSize/2}
 			cards := r.app.prefs.Peek().layout()
 			cards[0].Size = size
-			to := r.app.cornerAt(cards, cards[0])
+			to := r.app.lift.cornerAt(cards, cards[0])
 			if place == placeComposer {
 				to = from
 				delta := float32(2 * cornerSize)

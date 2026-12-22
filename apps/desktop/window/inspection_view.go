@@ -83,7 +83,7 @@ func (a *App) inspectionHeader(card string, cv *conversation, view chartView) {
 	title := func() { a.inspectionTitle(card, cv) }
 	ui.Row().DragWindow().Style(s.Height(contextHeaderHeight), s.NoShrink(true), s.Gap(gapLoose), s.Dynamic(func() s.Attr {
 		left := float32(contextPad - gapTight)
-		if !a.sideShown() {
+		if !a.room.sideShown() {
 			left += bar.Get().Left
 		}
 		return s.Padding(0, contextPad/2, 0, left)
@@ -113,7 +113,7 @@ func (a *App) inspectionHeader(card string, cv *conversation, view chartView) {
 func (a *App) inspectionTitle(card string, cv *conversation) {
 	title, mark := "Usage", usageMark
 	if card != usageTarget {
-		face := a.face(cv, a.prefs.Peek().card(card))
+		face := a.cards.face(cv, a.prefs.Peek().card(card))
 		title, mark = cmp.Or(face.pageTitle, face.title), cardIcon(card)
 	}
 	a.mark(mark, a.look.text, contextMarkSize+1)
@@ -126,7 +126,7 @@ func (a *App) expandedCard(cv *conversation, card string) {
 		a.wideInspection(func() { a.usageSection(cv) })
 		return
 	}
-	details := a.face(cv, a.prefs.Peek().card(card)).details
+	details := a.cards.face(cv, a.prefs.Peek().card(card)).details
 	switch card {
 	case cardMCP:
 		details()

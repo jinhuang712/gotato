@@ -57,7 +57,7 @@ func TestMCPCardTracksEnabledToolsAndResizes(t *testing.T) {
 	for _, test := range []struct{ place, size, want string }{
 		{placeSidebar, cardLarge, "github"}, {placeSidebar, cardSmall, "2 tools"}, {placeComposer, cardSmall, "1/2"},
 	} {
-		r.app.setCard(CardPref{cardMCP, test.place, test.size})
+		r.app.cards.setCard(CardPref{cardMCP, test.place, test.size})
 		settle(r.tt)
 		if !r.shows(test.want) {
 			t.Errorf("%v missing %q in %q", test, test.want, r.tt.Texts())
@@ -70,7 +70,7 @@ func TestMCPCardTracksEnabledToolsAndResizes(t *testing.T) {
 func TestMCPCardFollowsTheSwitchOfItsConversation(t *testing.T) {
 	r := newCardRig(t)
 	r.app.mcp.list.Set(mcpSample())
-	r.app.setCard(CardPref{cardMCP, placeSidebar, cardLarge})
+	r.app.cards.setCard(CardPref{cardMCP, placeSidebar, cardLarge})
 	settle(r.tt)
 	if !r.shows("1/3") || !r.shows("Connected") {
 		t.Fatalf("the card shows %q", r.tt.Texts())
@@ -113,7 +113,7 @@ func TestMCPCardColumnAlignment(t *testing.T) {
 				contract.MCPServerInfo{Name: "vault", State: contract.MCPStateConnected, Tools: make([]contract.MCPTool, 12)},
 				contract.MCPServerInfo{Name: "calendar", State: contract.MCPStateIdle})
 			r.app.mcp.list.Set(list)
-			r.app.setCard(CardPref{cardMCP, place, cardLarge})
+			r.app.cards.setCard(CardPref{cardMCP, place, cardLarge})
 			settle(r.tt)
 			title, state, tools := r.mustFind("MCP servers"), r.mustFind("3/6"), r.mustFind("Tools")
 			for _, text := range []string{"Connected", "Off", "Failed", "Idle"} {
@@ -144,7 +144,7 @@ func TestMCPCompactCardsCountFailures(t *testing.T) {
 	if !r.shows("2 servers failed") {
 		t.Fatalf("medium card hides the second failure: %q", r.tt.Texts())
 	}
-	r.app.setCard(CardPref{cardMCP, placeSidebar, cardSmall})
+	r.app.cards.setCard(CardPref{cardMCP, placeSidebar, cardSmall})
 	settle(r.tt)
 	if !r.shows("2 failed") {
 		t.Fatalf("failed connections are hidden: %q", r.tt.Texts())

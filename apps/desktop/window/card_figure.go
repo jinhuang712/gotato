@@ -50,36 +50,36 @@ type cardFace struct {
 }
 
 // face is what a card of the open conversation is made of.
-func (a *App) face(cv *conversation, card CardPref) cardFace {
+func (v *cardsView) face(cv *conversation, card CardPref) cardFace {
 	switch card.Name {
 	case cardProgress:
-		return a.progressCard(card)
+		return v.a.progressCard(card)
 	case cardFiles:
-		return a.filesCard(card)
+		return v.a.filesCard(card)
 	case cardTasks:
-		return a.tasksCard(card)
+		return v.a.tasksCard(card)
 	case cardMCP:
-		return cardFace{title: "MCP servers", body: func() { a.mcpCard(card) }, details: func() { a.mcpSessionPage(cv) }}
+		return cardFace{title: "MCP servers", body: func() { v.a.mcpCard(card) }, details: func() { v.a.mcpSessionPage(cv) }}
 	case cardCost:
-		return a.costCard(card)
+		return v.costCard(card)
 	case cardCache:
-		return a.cacheCard(card)
+		return v.cacheCard(card)
 	case cardSpeed:
-		return a.speedCard(card)
+		return v.speedCard(card)
 	case cardExtensions, cardSources:
-		return a.listedCard(card)
+		return v.a.listedCard(card)
 	default:
-		return a.contextCard(cv, card)
+		return v.contextCard(cv, card)
 	}
 }
 
 // cardInside builds what a card of the open conversation shows, inside its
 // edge.
-func (a *App) cardInside(card CardPref) {
+func (v *cardsView) cardInside(card CardPref) {
 	ui.Column().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(s.Fill), s.Height(s.Fill), cardPad(card), cardFades).Children(func() {
-		if cv := a.conv(); cv != nil {
-			a.face(cv, card).body()
-			a.cardControls(card)
+		if cv := v.a.conv(); cv != nil {
+			v.face(cv, card).body()
+			v.cardControls(card)
 		}
 	})
 }

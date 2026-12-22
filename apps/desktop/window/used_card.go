@@ -56,7 +56,7 @@ func (a *App) listedFace(card CardPref, l usedList, u *usedCard) {
 		a.table(mediumGrid.look(rows), filesOver, rows)
 	case card.Size == cardLarge:
 		a.headLine(l.title, a.totalFigure(fmt.Sprint(u.Total)))
-		a.rowsBox(l.card, func(columns func() int) { a.listedList(l.card, columns) })
+		a.cards.rowsBox(l.card, func(columns func() int) { a.listedList(l.card, columns) })
 	case card.Place == placeComposer:
 		a.lineFace(l.title, tallies)
 	default:

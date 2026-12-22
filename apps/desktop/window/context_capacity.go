@@ -65,7 +65,7 @@ func (p *contextPage) capacityHeadline(n, window int) {
 		ui.Text(unit).Style(s.FontSize(contextHeadingSize), s.TextColor(a.look.text2))
 		ui.Spacer()
 		if window > 0 {
-			ui.Text(shareText(float64(n)/float64(window))).Style(s.FontSize(contextShare), s.FontWeight(weightMedium), s.TextColor(a.fullInk(float32(n)/float32(window), a.look.text)))
+			ui.Text(shareText(float64(n)/float64(window))).Style(s.FontSize(contextShare), s.FontWeight(weightMedium), s.TextColor(a.cards.fullInk(float32(n)/float32(window), a.look.text)))
 		}
 	})
 }

@@ -91,9 +91,9 @@ func (g grid) look(tables ...[]tableRow) tableLook {
 // is on.
 type gridLayout func(width float32) grid
 
-func (a *App) placeGrid(card string) gridLayout {
+func (v *cardsView) placeGrid(card string) gridLayout {
 	return func(width float32) grid {
-		if width == 0 && a.prefs.Peek().card(card).Place == placeComposer {
+		if width == 0 && v.a.prefs.Peek().card(card).Place == placeComposer {
 			return gridOf(tableThree)
 		}
 		return gridOf(width)

@@ -37,7 +37,7 @@ func (a *App) dockBlocks() {
 	a.givenBack()
 	a.sizeHint()
 	a.suggested.ruleCard()
-	a.cardsIn(placeComposer)
+	a.cards.cardsIn(placeComposer)
 	a.queueBlock()
 }
 

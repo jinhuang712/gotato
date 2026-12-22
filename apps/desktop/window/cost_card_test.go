@@ -60,7 +60,7 @@ func TestTheCostCardHoldsEverySource(t *testing.T) {
 			}
 		}
 	}
-	if got := r.app.costBody(CardPref{Name: cardCost, Place: placeSidebar, Size: cardLarge}, overviewWidth-2*overviewPad); got != cardBarOver+cardBar+8+3*tableTall+8+float32(len(sum.Sources))*tableTall {
+	if got := r.app.cards.costBody(CardPref{Name: cardCost, Place: placeSidebar, Size: cardLarge}, overviewWidth-2*overviewPad); got != cardBarOver+cardBar+8+3*tableTall+8+float32(len(sum.Sources))*tableTall {
 		t.Errorf("the body of the large card in the sidebar is %v high", got)
 	}
 }

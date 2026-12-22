@@ -41,7 +41,7 @@ func rigOf(t *testing.T, a *App) *cardRig {
 
 // putCard gives a card a place and a size.
 func (r *cardRig) putCard(name, place, size string) {
-	r.app.setCard(CardPref{Name: name, Place: place, Size: size})
+	r.app.cards.setCard(CardPref{Name: name, Place: place, Size: size})
 	settle(r.tt)
 }
 

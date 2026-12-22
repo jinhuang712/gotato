@@ -79,7 +79,7 @@ func filesRig(t *testing.T, files ...timeline.FileChange) (*cardRig, *talk) {
 	k.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Workspace: workFolder}})
 	k.tt.Resize(snapWidth+overviewWidth, snapHeight)
 	for _, name := range []string{cardContext, cardProgress} {
-		k.app.setCard(CardPref{Name: name, Place: placeComposer, Size: cardSmall})
+		k.app.cards.setCard(CardPref{Name: name, Place: placeComposer, Size: cardSmall})
 	}
 	k.app.overviewShown.Set(true)
 	k.asks("Sort the invoices")
@@ -89,7 +89,7 @@ func filesRig(t *testing.T, files ...timeline.FileChange) (*cardRig, *talk) {
 
 // putFiles gives the card of the files a place and a size.
 func (r *cardRig) putFiles(place, size string) {
-	r.app.setCard(CardPref{Name: cardFiles, Place: place, Size: size})
+	r.app.cards.setCard(CardPref{Name: cardFiles, Place: place, Size: size})
 	settle(r.tt)
 }
 

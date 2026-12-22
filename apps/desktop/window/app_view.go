@@ -12,7 +12,7 @@ import (
 // the App's signals.
 func (a *App) View() {
 	a.followTheme()
-	a.followRoom()
+	a.room.followRoom()
 	a.followSizes()
 	a.followRunning()
 	a.followSeen()
@@ -22,7 +22,7 @@ func (a *App) View() {
 	a.followChanges()
 	a.followTasks()
 	a.followUsage()
-	a.lifts()
+	a.lift.lifts()
 	a.order.aloft()
 	a.order.takeBeside(window)
 	window.Children(func() {
@@ -42,7 +42,7 @@ func (a *App) View() {
 			ui.Show(a.spaces.shows, a.spaces.view)
 			ui.Show(a.search.shows, a.search.view)
 		})
-		ui.Show(a.overviewMounted, func() {
+		ui.Show(a.room.overviewMounted, func() {
 			ui.DynamicOn(a.convID, func(id string) { a.overview(a.convs[id]) })
 		})
 	})
@@ -121,7 +121,7 @@ func (a *App) composerPanelOpen() bool {
 // ToggleSidebar shows or hides the sidebar. While the window is too
 // narrow for it, the choice lasts until the window has room again.
 func (a *App) ToggleSidebar() {
-	if ui.Untrack(a.narrow) {
+	if ui.Untrack(a.room.narrow) {
 		a.sideNarrow.Set(!a.sideNarrow.Peek())
 		return
 	}
@@ -130,11 +130,11 @@ func (a *App) ToggleSidebar() {
 
 // ToggleOverview shows or hides the Overview pane.
 func (a *App) ToggleOverview() {
-	if ui.Untrack(a.overviewSeen) {
+	if ui.Untrack(a.room.overviewSeen) {
 		a.overviewShown.Set(false)
 		return
 	}
-	a.openOverview()
+	a.room.openOverview()
 }
 
 // ToggleSettings shows the Settings view, or goes back to the conversation.

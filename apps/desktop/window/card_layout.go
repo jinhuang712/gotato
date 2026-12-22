@@ -48,10 +48,10 @@ func spotsOf(cards []CardPref, sizes []ui.Size, room float32) []cardSpot {
 // spots lays the cards out that stand in a place of the given width. Over the
 // composer the small ones stand in one line, under the others. A binding that
 // calls it follows what the cards say.
-func (a *App) spots(place string, cards []CardPref, room float32) []cardSpot {
-	held := slices.DeleteFunc(slices.Clone(cards), func(c CardPref) bool { return c.Place != place || !a.speaks(c.Name) })
+func (v *cardsView) spots(place string, cards []CardPref, room float32) []cardSpot {
+	held := slices.DeleteFunc(slices.Clone(cards), func(c CardPref) bool { return c.Place != place || !v.speaks(c.Name) })
 	for i, c := range held {
-		if a.folded(c) {
+		if v.a.room.folded(c) {
 			held[i].Size = cardSmall
 		}
 	}
@@ -60,7 +60,7 @@ func (a *App) spots(place string, cards []CardPref, room float32) []cardSpot {
 	}
 	sizes := make([]ui.Size, len(held))
 	for i, c := range held {
-		sizes[i] = a.cardSize(c, room)
+		sizes[i] = v.cardSize(c, room)
 	}
 	if place == placeComposer {
 		fitLine(held, sizes, room)
@@ -116,32 +116,32 @@ const stepLeast = 120
 // changed or read one, the tasks once the Daemon lists one, the cost once it is
 // known, the cache once a request used it, the speed once a reply is timed,
 // and the extensions and sources once the conversation used one.
-func (a *App) speaks(name string) bool {
+func (v *cardsView) speaks(name string) bool {
 	switch {
-	case a.conv() == nil:
+	case v.a.conv() == nil:
 		return false
 	case name == cardProgress:
-		return len(a.semantic().Steps) > 0 || a.planCleared()
+		return len(v.a.semantic().Steps) > 0 || v.a.planCleared()
 	case name == cardFiles:
-		return a.changes.Get().sum.total().files > 0
+		return v.a.changes.Get().sum.total().files > 0
 	case name == cardMCP:
-		return len(a.mcp.list.Get().Servers) > 0
+		return len(v.a.mcp.list.Get().Servers) > 0
 	case name == cardTasks:
-		return len(a.tasksHere.Get()) > 0
+		return len(v.a.tasksHere.Get()) > 0
 	case slices.Contains(usageCards, name):
-		return a.usage.holds(name)
+		return v.a.usage.holds(name)
 	default:
 		return true
 	}
 }
 
 // cardSize is how large a card is in a place of the given width.
-func (a *App) cardSize(c CardPref, room float32) ui.Size {
+func (v *cardsView) cardSize(c CardPref, room float32) ui.Size {
 	switch {
 	case c.Size != cardSmall:
-		return ui.Size{Width: room, Height: 2 + 2*cardPadY + cardHead + a.cardBody(c, room)}
+		return ui.Size{Width: room, Height: 2 + 2*cardPadY + cardHead + v.cardBody(c, room)}
 	case c.Place == placeComposer:
-		return ui.Size{Width: 2 + 2*smallPad + cardLineExtra + a.lineWidth(c.Name), Height: controlHeight}
+		return ui.Size{Width: 2 + 2*smallPad + cardLineExtra + v.lineWidth(c.Name), Height: controlHeight}
 	default:
 		return ui.Size{Width: cardHalf, Height: cardLow}
 	}
@@ -149,63 +149,63 @@ func (a *App) cardSize(c CardPref, room float32) ui.Size {
 
 // cardBody is the height of what a medium or large card of the given width
 // shows under its title.
-func (a *App) cardBody(c CardPref, wide float32) float32 {
+func (v *cardsView) cardBody(c CardPref, wide float32) float32 {
 	switch c.Name {
 	case cardProgress:
-		return a.progressBody(c)
+		return v.a.progressBody(c)
 	case cardFiles:
-		return a.filesBody(c, wide)
+		return v.a.filesBody(c, wide)
 	case cardMCP:
-		return a.mcpCardHeight(c)
+		return v.a.mcpCardHeight(c)
 	case cardTasks:
-		return a.tasksBody(c, wide)
+		return v.a.tasksBody(c, wide)
 	case cardCost:
-		return a.costBody(c, wide)
+		return v.costBody(c, wide)
 	case cardCache:
-		return a.cacheBody(c, wide)
+		return v.cacheBody(c, wide)
 	case cardSpeed:
 		return speedBody(c, wide)
 	case cardExtensions, cardSources:
-		return a.listedBody(c, wide)
+		return v.a.listedBody(c, wide)
 	default:
-		return a.contextBody(c)
+		return v.contextBody(c)
 	}
 }
 
 // lineWidth is the width of what a small card over the composer says.
-func (a *App) lineWidth(name string) float32 {
+func (v *cardsView) lineWidth(name string) float32 {
 	switch name {
 	case cardProgress:
-		return a.progressLine()
+		return v.a.progressLine()
 	case cardFiles:
-		return a.filesLine()
+		return v.a.filesLine()
 	case cardMCP:
-		return a.mcpLineWidth()
+		return v.a.mcpLineWidth()
 	case cardTasks:
-		return a.tasksLine()
+		return v.a.tasksLine()
 	case cardCost:
-		return a.costWidth()
+		return v.costWidth()
 	case cardCache:
-		return a.cacheWidth()
+		return v.cacheWidth()
 	case cardSpeed:
-		return a.speedWidth()
+		return v.speedWidth()
 	case cardExtensions, cardSources:
-		return a.listedWidth(name)
+		return v.a.listedWidth(name)
 	default:
-		return a.contextWidth()
+		return v.contextWidth()
 	}
 }
 
 // arrange is the cards with one of them put where, of all the spots it could
 // have in its place, its own is nearest to center, which counts from the
 // corner of the place.
-func (a *App) arrange(cards []CardPref, card CardPref, room float32, center ui.Point) []CardPref {
+func (v *cardsView) arrange(cards []CardPref, card CardPref, room float32, center ui.Point) []CardPref {
 	others := slices.DeleteFunc(slices.Clone(cards), named(card.Name))
 	var best []CardPref
 	var least float32
 	for i := range len(others) + 1 {
 		tried := slices.Insert(slices.Clone(others), i, card)
-		spot, ok := spotOf(a.spots(card.Place, tried, room), card.Name)
+		spot, ok := spotOf(v.spots(card.Place, tried, room), card.Name)
 		if !ok {
 			continue
 		}

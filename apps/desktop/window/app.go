@@ -103,16 +103,18 @@ type App struct {
 
 	// sidebarHidden and overviewShown say which side panes the person
 	// chose to show, and sideNarrow whether they asked for the sidebar
-	// while the window is too narrow for it (narrow).
+	// while the window is too narrow for it (roomView.narrow).
 	sidebarHidden *ui.Signal[bool]
 	overviewShown *ui.Signal[bool]
 	sideNarrow    *ui.Signal[bool]
-	// room is the size of the window's content, which a zoom makes smaller.
-	room ui.Reader[ui.Size]
+	// room is the room the window's content has, and what shows in it.
+	room roomView
 
-	// root is the whole window, and lift the card the person drags over it.
-	root ui.Element
-	lift lifting
+	// root is the whole window, lift the card the person drags over it, and
+	// cards the deck the cards stand in.
+	root  ui.Element
+	lift  lifting
+	cards cardsView
 	// changes is what the open conversation changed.
 	changes *ui.Memo[changes]
 	// tasksHere are the background tasks of the open conversation, in the order
@@ -276,7 +278,9 @@ func (a *App) initViews() {
 	a.picker = newModelPicker(a)
 	a.compose = newComposerView(a)
 	a.thumbs = newThumbs()
-	a.lift = newLifting()
+	a.lift = newLifting(a)
+	a.cards = newCardsView(a)
+	a.room = newRoomView(a)
 	a.rename = newRenaming(a)
 	a.hold = newOrderHold()
 	a.order = newOrdering(a)

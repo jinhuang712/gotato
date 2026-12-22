@@ -37,7 +37,7 @@ func TestTheKeysZoomTheWindow(t *testing.T) {
 		if got := r.app.prefs.Peek().Zoom; got != want {
 			t.Errorf("the zoom is %v, want %v", got, want)
 		}
-		if got, wide := r.app.room.Peek().Width, rigWidth/want; got < wide-1 || got > wide+1 {
+		if got, wide := r.app.room.size.Peek().Width, rigWidth/want; got < wide-1 || got > wide+1 {
 			t.Errorf("the content is %v wide, want %v", got, wide)
 		}
 	}
@@ -74,19 +74,19 @@ func TestTheSidebarMakesRoom(t *testing.T) {
 		}
 	}
 	side(true, "at the window's size")
-	r.app.zoomTo(1.5)
+	r.app.room.zoomTo(1.5)
 	side(false, "zoomed in")
 	r.app.ToggleSidebar()
 	side(true, "asked for while zoomed in")
-	r.app.zoomTo(1)
+	r.app.room.zoomTo(1)
 	side(true, "back at the window's size")
 	r.app.ToggleOverview()
 	side(false, "beside the Overview")
 	r.app.ToggleOverview()
 	side(true, "once the Overview closes")
 	r.app.ToggleSidebar()
-	r.app.zoomTo(1.5)
-	r.app.zoomTo(1)
+	r.app.room.zoomTo(1.5)
+	r.app.room.zoomTo(1)
 	side(false, "hidden by the person, after a zoom")
 }
 
@@ -145,7 +145,7 @@ func TestLargeCardsLeaveRoomForTheComposer(t *testing.T) {
 	last := p.Cards[slices.IndexFunc(p.Cards, named(cardCost))]
 	r.tt.Resize(snapWidth, 780)
 	settle(r.tt)
-	if !r.app.isSqueezed(last.Name) {
+	if !r.app.room.isSqueezed(last.Name) {
 		t.Fatal("the card is open already")
 	}
 	if err := r.tt.RightClick("Cost card"); err != nil {
@@ -153,7 +153,7 @@ func TestLargeCardsLeaveRoomForTheComposer(t *testing.T) {
 	}
 	r.tt.Key(0, sizeKeys[cardLarge])
 	inView("with a card made large", 780)
-	if r.app.isSqueezed(last.Name) {
+	if r.app.room.isSqueezed(last.Name) {
 		t.Error("the card that was made large does not open")
 	}
 	r.tt.Resize(snapWidth, 2400)
@@ -215,7 +215,7 @@ func TestStopIsInReachAtEveryZoom(t *testing.T) {
 	tt := ui.NewTester(a.View, minWidth, minHeight)
 	a.ToggleOverview()
 	for _, zoom := range []float32{0.8, 1.25, 1.5, 1.75, 2, 1} {
-		a.zoomTo(zoom)
+		a.room.zoomTo(zoom)
 		settle(tt)
 		if w, h := a.MinSize(); width != w || height != h {
 			t.Fatalf("at %v the window is told %d by %d, want %d by %d", zoom, width, height, w, h)

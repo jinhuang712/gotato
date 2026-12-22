@@ -130,7 +130,7 @@ func (a *App) tasksWhole() {
 	ui.DynamicOn(func() int { return len(a.tasksHere.Get()) }, func(n int) {
 		ui.Row().Style(s.Height(cardHead), s.NoShrink(true)).Children(func() { a.counted(tasksTitle, n) })
 	})
-	a.rowsBox(cardTasks, a.tasksList)
+	a.cards.rowsBox(cardTasks, a.tasksList)
 }
 
 // tasksList builds every task of the conversation, at most filesShown of them in
@@ -166,7 +166,7 @@ func (a *App) taskCell(t contract.TaskInfo) {
 		}
 	})
 	a.taskMenu(cell, t, log)
-	a.followRow(cell, "task-"+t.ID)
+	a.cards.followRow(cell, "task-"+t.ID)
 }
 
 // stopButton builds Stop of a running task, which shows while the pointer or the
@@ -182,7 +182,7 @@ func (a *App) stopButton(id string) {
 // command, Stop while it runs, and then what the card's menu offers.
 func (a *App) taskMenu(cell ui.Element, t contract.TaskInfo, log string) {
 	c := ui.Current()
-	a.cardRowMenu(cell, cardTasks, func(m *letterMenu) {
+	a.cards.cardRowMenu(cell, cardTasks, func(m *letterMenu) {
 		if log != "" {
 			m.Item("Open log", ui.KeyO).Icon(iconToolRead).OnClick(func() { a.cfg.OpenPath(log) })
 		}

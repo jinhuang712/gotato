@@ -49,7 +49,7 @@ func (a *App) sidebar(bar ui.Reader[ui.TitleBar]) {
 // its width inside, so nothing in it wraps anew as it moves.
 func (a *App) sidePane(bar ui.Reader[ui.TitleBar]) {
 	w := ui.AnimateTo(func() float32 {
-		if !a.sideShown() {
+		if !a.room.sideShown() {
 			return 0
 		}
 		return sidebarWidth + 1

@@ -128,7 +128,7 @@ func (a *App) filesWhole() {
 			a.changeTotals(all)
 		})
 	})
-	a.rowsBox(cardFiles, a.filesList)
+	a.cards.rowsBox(cardFiles, a.filesList)
 }
 
 func (a *App) changeTotals(all changeCount) {

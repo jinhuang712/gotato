@@ -45,57 +45,57 @@ var cacheFactMarks = [factRows]*ui.SVG{
 // how long it still lasts. From the medium size on it says how the input split,
 // and in the large one the curves of the last Turns and the misses. A click
 // opens the Cache view.
-func (a *App) cacheCard(card CardPref) cardFace {
+func (v *cardsView) cacheCard(card CardPref) cardFace {
 	return cardFace{
 		title: cacheTitle,
 		body: func() {
-			ui.Show(func() bool { return a.pane() == paneBody }, a.followCountdown)
-			a.cacheFace(card)
+			ui.Show(func() bool { return v.a.pane() == paneBody }, v.a.followCountdown)
+			v.cacheFace(card)
 		},
 	}
 }
 
 // cacheFace builds what the card of the cache shows at its size.
-func (a *App) cacheFace(card CardPref) {
+func (v *cardsView) cacheFace(card CardPref) {
 	switch {
 	case card.Size == cardMedium:
-		a.cacheHead(endsIcon)
-		a.cacheKinds(mediumGrid, filesOver)
+		v.cacheHead(endsIcon)
+		v.cacheKinds(mediumGrid, filesOver)
 	case card.Size == cardLarge:
-		a.cacheHead(endsIcon)
-		a.cacheWhole(a.placeGrid(cardCache))
+		v.cacheHead(endsIcon)
+		v.cacheWhole(v.placeGrid(cardCache))
 	case card.Place == placeComposer:
-		a.oneLine(cacheTitle, func() {
-			a.rateFigure()
-			a.endsFigure(endsIcon)
+		v.a.oneLine(cacheTitle, func() {
+			v.rateFigure()
+			v.endsFigure(endsIcon)
 		})
 	default:
-		ui.DynamicOn(a.usage.rate.Get, func(rate float64) { a.cardFigure(cacheTitle, shareText(rate), "", a.look.text) })
-		ui.Row().Style(s.Height(cardHead), s.NoShrink(true)).Children(func() { a.endsFigure(endsSmall) })
+		ui.DynamicOn(v.a.usage.rate.Get, func(rate float64) { v.a.cardFigure(cacheTitle, shareText(rate), "", v.a.look.text) })
+		ui.Row().Style(s.Height(cardHead), s.NoShrink(true)).Children(func() { v.endsFigure(endsSmall) })
 	}
 }
 
 // rateFigure builds the share of the input the cache read.
-func (a *App) rateFigure() ui.Element {
-	return a.figuresOf(func() string { return shareText(a.usage.rate.Get()) }, a.look.text)
+func (v *cardsView) rateFigure() ui.Element {
+	return v.a.figuresOf(func() string { return shareText(v.a.usage.rate.Get()) }, v.a.look.text)
 }
 
 // endsFigure builds how long the cache still lasts, as a clock and the time in
 // the secondary color, or the warning color while the end is near, or that a
 // compaction ended it, after the mark of a compaction. It builds nothing while
 // the time is not known.
-func (a *App) endsFigure(size float32) {
-	ui.DynamicOn(a.usage.ends.Get, func(e cacheEnd) {
+func (v *cardsView) endsFigure(size float32) {
+	ui.DynamicOn(v.a.usage.ends.Get, func(e cacheEnd) {
 		if !e.Known {
 			return
 		}
-		ink := a.look.text2
+		ink := v.a.look.text2
 		if e.Near {
-			ink = a.look.warn
+			ink = v.a.look.warn
 		}
 		ui.Row().Style(s.Gap(endsGap), s.NoShrink(true)).Children(func() {
-			a.mark(endsMark(e), ink, size)
-			a.figures(e.Text, ink)
+			v.a.mark(endsMark(e), ink, size)
+			v.a.figures(e.Text, ink)
 		})
 	})
 }
@@ -111,68 +111,68 @@ func endsMark(e cacheEnd) *ui.SVG {
 
 // cacheHead builds the first line of a card of the cache: its title, and at its
 // end the time the cache lasts and the rate.
-func (a *App) cacheHead(size float32) {
-	a.headLine(cacheTitle, func() {
-		a.endsFigure(size)
-		a.rateFigure().Style(stressed)
+func (v *cardsView) cacheHead(size float32) {
+	v.a.headLine(cacheTitle, func() {
+		v.endsFigure(size)
+		v.rateFigure().Style(stressed)
 	})
 }
 
 // cacheKinds builds the three kinds of the input, one to a line with their share
 // and their tokens, over room as high as over.
-func (a *App) cacheKinds(g grid, over float32) {
-	ui.DynamicOn(a.usage.kinds.Get, func(kinds [3]cacheKind) {
+func (v *cardsView) cacheKinds(g grid, over float32) {
+	ui.DynamicOn(v.a.usage.kinds.Get, func(kinds [3]cacheKind) {
 		rows := make([]tableRow, len(kinds))
 		for i, k := range kinds {
-			rows[i] = tableRow{mark: a.swatch(cacheInks[i]), name: k.Name, share: shareText(k.Share), value: thousands(int(k.Tokens))}
+			rows[i] = tableRow{mark: v.a.swatch(cacheInks[i]), name: k.Name, share: shareText(k.Share), value: thousands(int(k.Tokens))}
 		}
-		a.table(g.look(rows), over, rows)
+		v.a.table(g.look(rows), over, rows)
 	})
 }
 
 // cacheFacts builds what the cache did besides the kinds, one to a line: the
 // Turns that missed, why the last one did, and what the cache saved. A reason
 // that is not known and a cost that is not known are left out.
-func (a *App) cacheFacts(g grid, over float32) {
-	ui.DynamicOn(a.usage.facts.Get, func(f cacheFact) {
+func (v *cardsView) cacheFacts(g grid, over float32) {
+	ui.DynamicOn(v.a.usage.facts.Get, func(f cacheFact) {
 		rows := []tableRow{
-			{mark: a.glyph(cacheFactMarks[0]), name: "Misses", value: fmt.Sprint(f.Misses)},
+			{mark: v.a.glyph(cacheFactMarks[0]), name: "Misses", value: fmt.Sprint(f.Misses)},
 		}
 		if f.Why != "" {
-			rows = append(rows, tableRow{mark: a.glyph(cacheFactMarks[1]), name: "Last miss", value: f.Why})
+			rows = append(rows, tableRow{mark: v.a.glyph(cacheFactMarks[1]), name: "Last miss", value: f.Why})
 		}
 		if f.Saved != "" {
-			rows = append(rows, tableRow{mark: a.glyph(cacheFactMarks[2]), name: "Saved", value: f.Saved})
+			rows = append(rows, tableRow{mark: v.a.glyph(cacheFactMarks[2]), name: "Saved", value: f.Saved})
 		}
-		a.table(g.look(rows), over, rows)
+		v.a.table(g.look(rows), over, rows)
 	})
 }
 
 // cacheWhole builds the curves beneath the heading, along with the
 // three kinds and the facts, one under the other, or in three columns where the
 // room is wide.
-func (a *App) cacheWhole(layout gridLayout) {
-	a.wideBox(layout, func(g grid) {
+func (v *cardsView) cacheWhole(layout gridLayout) {
+	v.a.wideBox(layout, func(g grid) {
 		if g.columns == 1 {
-			a.curveChart(g.chartHeight()).Style(s.Margin(curveOver, 0, 0, 0))
-			a.cacheKinds(g, curveOver)
-			a.cacheFacts(g, factOver)
+			v.a.curveChart(g.chartHeight()).Style(s.Margin(curveOver, 0, 0, 0))
+			v.cacheKinds(g, curveOver)
+			v.cacheFacts(g, factOver)
 			return
 		}
 		ui.Row().Style(s.Margin(curveSide, 0, 0, 0), s.Gap(fileApart), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-			a.curveChart(factRows*g.tall-curveSide).Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
-			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() { a.cacheKinds(g.column(), 0) })
+			v.a.curveChart(factRows*g.tall-curveSide).Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
+			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() { v.cacheKinds(g.column(), 0) })
 			// The facts start level with the kinds, and not in the middle, for
 			// they are fewer lines while a reason or a cost is left out.
-			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.AlignSelf(s.Start)).Children(func() { a.cacheFacts(g.column(), 0) })
+			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.AlignSelf(s.Start)).Children(func() { v.cacheFacts(g.column(), 0) })
 		})
 	})
 }
 
 // cacheBody is the height of what a medium or large card of the cache of the
 // given width shows under its title.
-func (a *App) cacheBody(c CardPref, wide float32) float32 {
-	sum := a.usage.cache.Get()
+func (v *cardsView) cacheBody(c CardPref, wide float32) float32 {
+	sum := v.a.usage.cache.Get()
 	if sum == nil {
 		return 0
 	}
@@ -194,8 +194,8 @@ func (a *App) cacheBody(c CardPref, wide float32) float32 {
 }
 
 // cacheWidth is the width of what the small card over the composer says.
-func (a *App) cacheWidth() float32 {
-	sum := a.usage.cache.Get()
+func (v *cardsView) cacheWidth() float32 {
+	sum := v.a.usage.cache.Get()
 	if sum == nil {
 		return 0
 	}

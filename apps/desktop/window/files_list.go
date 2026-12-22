@@ -115,7 +115,7 @@ func (a *App) fileCell(f timeline.FileChange, selected *ui.Signal[string]) {
 		a.fileLines(linesOf(f))
 	})
 	a.fileMenu(cell, f)
-	a.followRow(cell, f.Path)
+	a.cards.followRow(cell, f.Path)
 }
 
 // fileLines builds the lines added to a file and those removed from it.
@@ -152,7 +152,7 @@ func (a *App) folderOf(path string) string {
 // there, and then what the card's menu offers.
 func (a *App) fileMenu(cell ui.Element, f timeline.FileChange) {
 	c := ui.Current()
-	a.cardRowMenu(cell, cardFiles, func(m *letterMenu) {
+	a.cards.cardRowMenu(cell, cardFiles, func(m *letterMenu) {
 		if !a.showsContext() {
 			m.Item("View diff", ui.KeyD).Icon(iconToolEdit).OnClick(func() { a.openInspection(inspectionTarget{card: cardFiles, item: f.Path}) })
 		}

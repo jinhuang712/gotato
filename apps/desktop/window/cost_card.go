@@ -29,55 +29,55 @@ var mediumGrid = grid{1, sizeCaption, kindRow, filesOver}
 // costCard is the card of what the conversation cost: the total small, the
 // three kinds of token from the medium size on, and in the large one the
 // sources of the cost too. A click opens the cost summary.
-func (a *App) costCard(card CardPref) cardFace {
+func (v *cardsView) costCard(card CardPref) cardFace {
 	return cardFace{
 		title: costTitle,
-		body:  func() { ui.DynamicOn(a.usage.cost.Get, func(c *costSummary) { a.costFace(card, c) }) },
+		body:  func() { ui.DynamicOn(v.a.usage.cost.Get, func(c *costSummary) { v.costFace(card, c) }) },
 	}
 }
 
 // costFace builds what the card of the cost shows at its size.
-func (a *App) costFace(card CardPref, c *costSummary) {
+func (v *cardsView) costFace(card CardPref, c *costSummary) {
 	if c == nil {
 		return
 	}
 	total := money(c.Total)
 	switch {
 	case card.Size == cardMedium:
-		kinds, _ := a.costRows(c)
-		a.headLine(costTitle, a.totalFigure(total))
-		a.table(mediumGrid.look(kinds), filesOver, kinds)
+		kinds, _ := v.costRows(c)
+		v.a.headLine(costTitle, v.a.totalFigure(total))
+		v.a.table(mediumGrid.look(kinds), filesOver, kinds)
 	case card.Size == cardLarge:
-		a.headLine(costTitle, a.totalFigure(total))
-		a.costWhole(c, a.placeGrid(cardCost))
+		v.a.headLine(costTitle, v.a.totalFigure(total))
+		v.costWhole(c, v.placeGrid(cardCost))
 	case card.Place == placeComposer:
-		a.oneLine(costTitle, func() { a.figures(total, a.look.text) })
+		v.a.oneLine(costTitle, func() { v.a.figures(total, v.a.look.text) })
 	default:
-		a.cardFigure(costTitle, total, "", a.look.text)
+		v.a.cardFigure(costTitle, total, "", v.a.look.text)
 	}
 }
 
 // costWhole builds the bar of the three kinds of token and,
 // under it, the kinds and the sources, each with its share and its cost. Where
 // the room is wide, the rows stand in three columns.
-func (a *App) costWhole(c *costSummary, layout gridLayout) {
+func (v *cardsView) costWhole(c *costSummary, layout gridLayout) {
 	ui.Row().Style(s.Height(cardBar), s.Gap(partsGap), s.Margin(cardBarOver, 0, 0, 0), s.NoShrink(true)).Children(func() {
 		for i, kind := range c.Kinds {
 			if kind.Cost > 0 {
-				ui.Box().Style(s.Height(s.Fill), s.Grow(float32(kind.Cost)), s.Basis(0), s.Radius(partsRound), s.Background(a.look.parts[costInks[i]]))
+				ui.Box().Style(s.Height(s.Fill), s.Grow(float32(kind.Cost)), s.Basis(0), s.Radius(partsRound), s.Background(v.a.look.parts[costInks[i]]))
 			}
 		}
 	})
-	a.wideBox(layout, func(g grid) {
-		kinds, sources := a.costRows(c)
+	v.a.wideBox(layout, func(g grid) {
+		kinds, sources := v.costRows(c)
 		t := g.look(kinds, sources)
-		a.table(t, g.firstOver, kinds)
-		a.table(t, tableOver, sources)
+		v.a.table(t, g.firstOver, kinds)
+		v.a.table(t, tableOver, sources)
 	})
 }
 
 // costRows are the lines of the kinds of token of a cost, and of its sources.
-func (a *App) costRows(c *costSummary) (kinds, sources []tableRow) {
+func (v *cardsView) costRows(c *costSummary) (kinds, sources []tableRow) {
 	row := func(mark func(), part costShare) tableRow {
 		share := 0.0
 		if c.Total > 0 {
@@ -86,18 +86,18 @@ func (a *App) costRows(c *costSummary) (kinds, sources []tableRow) {
 		return tableRow{mark: mark, name: part.Name, share: shareText(share), value: money(part.Cost)}
 	}
 	for i, part := range c.Kinds {
-		kinds = append(kinds, row(a.swatch(costInks[i]), part))
+		kinds = append(kinds, row(v.a.swatch(costInks[i]), part))
 	}
 	for _, part := range c.Sources {
-		sources = append(sources, row(a.glyph(costSourceMarks[slices.Index(costSourceNames[:], part.Name)]), part))
+		sources = append(sources, row(v.a.glyph(costSourceMarks[slices.Index(costSourceNames[:], part.Name)]), part))
 	}
 	return kinds, sources
 }
 
 // costBody is the height of what a medium or large card of the cost of the given
 // width shows under its title.
-func (a *App) costBody(c CardPref, wide float32) float32 {
-	sum := a.usage.cost.Get()
+func (v *cardsView) costBody(c CardPref, wide float32) float32 {
+	sum := v.a.usage.cost.Get()
 	if sum == nil {
 		return 0
 	}
@@ -109,8 +109,8 @@ func (a *App) costBody(c CardPref, wide float32) float32 {
 }
 
 // costWidth is the width of what the small card over the composer says.
-func (a *App) costWidth() float32 {
-	sum := a.usage.cost.Get()
+func (v *cardsView) costWidth() float32 {
+	sum := v.a.usage.cost.Get()
 	if sum == nil {
 		return 0
 	}

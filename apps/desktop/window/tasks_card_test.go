@@ -53,7 +53,7 @@ func tasksRig(t *testing.T, tasks ...contract.TaskInfo) *tasksCardView {
 	r := &tasksCardView{cardRig: newCardRig(t)}
 	r.app.cfg.OpenPath = func(path string) { r.opened = append(r.opened, path) }
 	for _, name := range []string{cardContext, cardProgress, cardFiles} {
-		r.app.setCard(CardPref{Name: name, Place: placeComposer, Size: cardSmall})
+		r.app.cards.setCard(CardPref{Name: name, Place: placeComposer, Size: cardSmall})
 	}
 	r.app.tasks.Set(tasks)
 	settle(r.tt)
@@ -62,7 +62,7 @@ func tasksRig(t *testing.T, tasks ...contract.TaskInfo) *tasksCardView {
 
 // putTasks gives the card of the tasks a place and a size.
 func (r *cardRig) putTasks(place, size string) {
-	r.app.setCard(CardPref{Name: cardTasks, Place: place, Size: size})
+	r.app.cards.setCard(CardPref{Name: cardTasks, Place: place, Size: size})
 	settle(r.tt)
 }
 
@@ -232,7 +232,7 @@ func TestStopOnATask(t *testing.T) {
 	r.until("the tasks load", func() bool { return len(r.app.tasks.Peek()) == 1 })
 	r.openPriced()
 	r.app.overviewShown.Set(true)
-	r.app.setCard(CardPref{Name: cardTasks, Place: placeSidebar, Size: cardLarge})
+	r.app.cards.setCard(CardPref{Name: cardTasks, Place: placeSidebar, Size: cardLarge})
 	settle(r.tt)
 	row, ok := r.tt.Find("sleep 60, running")
 	if !ok {

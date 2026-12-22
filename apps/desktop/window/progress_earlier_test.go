@@ -250,7 +250,7 @@ func TestAnOpenPlanStaysInPlace(t *testing.T) {
 func TestAClearedPlanKeepsItsHistory(t *testing.T) {
 	for place, says := range map[string]string{placeComposer: "2 earlier plans", placeSidebar: "earlier"} {
 		k := earlierView(t, leftPlans[:1], "dddippp")
-		k.app.setCard(CardPref{Name: cardProgress, Place: place, Size: cardLarge})
+		k.app.cards.setCard(CardPref{Name: cardProgress, Place: place, Size: cardLarge})
 		k.app.collapseInspection()
 		k.plans(nil, "", "")
 		settle(k.tt)
@@ -269,7 +269,7 @@ func TestAClearedPlanKeepsItsHistory(t *testing.T) {
 	}
 	k := newTalk(t)
 	k.plans(nil, "", "")
-	if k.app.speaks(cardProgress) {
+	if k.app.cards.speaks(cardProgress) {
 		t.Error("the card shows with no plan at all")
 	}
 }
@@ -367,7 +367,7 @@ func TestSnapshotExpandedProgressHistory(t *testing.T) {
 	for place, name := range map[string]string{placeComposer: "composer", placeSidebar: "sidebar"} {
 		k := earlierView(t, leftPlans, "")
 		k.app.collapseInspection()
-		k.app.setCard(CardPref{Name: cardProgress, Place: place, Size: cardLarge})
+		k.app.cards.setCard(CardPref{Name: cardProgress, Place: place, Size: cardLarge})
 		snapEach(t, "progress-cleared-card-"+name, at, k.app.View, settle)
 	}
 }

@@ -26,7 +26,7 @@ func mcpSessionRig(t *testing.T) *rig {
 	for _, e := range serverEvents(serverCalls(), serverParts()) {
 		r.feed(e)
 	}
-	r.app.openCard(cardMCP)
+	r.app.cards.openCard(cardMCP)
 	r.until("the servers of the conversation", func() bool { return r.shows("github") && r.shows("12.8k tokens") })
 	return r
 }

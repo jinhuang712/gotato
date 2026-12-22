@@ -131,7 +131,7 @@ func (a *App) usedButton(card string, it usedItem, inside func()) ui.Element {
 		cell.OnClick(act.click)
 	}
 	cell.Children(inside)
-	a.cardRowMenu(cell, card, act.menu)
-	a.followRow(cell, key)
+	a.cards.cardRowMenu(cell, card, act.menu)
+	a.cards.followRow(cell, key)
 	return cell
 }
