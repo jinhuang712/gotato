@@ -80,6 +80,8 @@ type fakeDaemon struct {
 	mcp fakeMCP
 	// rules are the changes of rules an Agent suggested to the fake.
 	rules fakeRules
+	// moves are the changes of folder the fake was asked for.
+	moves fakeMoves
 }
 
 func (d *fakeDaemon) Status(context.Context) (contract.Status, error) {

@@ -185,16 +185,19 @@ func (a *App) foundIcon(svg *ui.SVG, ink s.Color) {
 // foundPlace builds the line under a title: the icon and the name of the
 // Workspace or the folder the conversation works in.
 func (a *App) foundPlace(info contract.SessionInfo) {
-	dir := folderOf(info, a.cfg.Home)
+	dir := info.Workspace
 	ui.Row().Style(s.Gap(gapTight), s.Align(s.Center), s.TextColor(a.look.muted)).Children(func() {
 		ui.Icon(a.placeIcon(dir)).Style(s.Width(placeIconSize), s.Height(placeIconSize), s.NoShrink(true))
 		ui.Text(a.placeNameOf(dir)).Style(s.FontSize(sizeCaption), s.SingleLine(true), s.MinWidth(0))
 	})
 }
 
-// placeIcon is the icon of a named Workspace when dir is one, or of a
-// folder.
+// placeIcon is the icon of a named Workspace when dir is one, of a folder, or
+// of none when dir is "".
 func (a *App) placeIcon(dir string) *ui.SVG {
+	if dir == "" {
+		return iconNoFolder
+	}
 	if _, ok := a.spaceByDir(dir); ok {
 		return iconWorkspace
 	}

@@ -8,7 +8,8 @@ import (
 )
 
 // A new conversation picks its folder under the composer. Once there is a
-// conversation its folder stands under its title, and a click shows it.
+// conversation its folder stands under its title, and its panel shows it in
+// Finder.
 func TestTheFolderStandsUnderTheTitle(t *testing.T) {
 	r := newRigListing(t, []contract.SessionInfo{{ID: "s1", Title: "Sort the invoices", Workspace: "/Users/sam/invoices"}})
 	var shown []string
@@ -28,11 +29,12 @@ func TestTheFolderStandsUnderTheTitle(t *testing.T) {
 	if !ok || folder.X != title.X || folder.Y < title.Y+title.H || folder.Y+folder.H > headerHeight {
 		t.Errorf("the folder is at %v, %v, want it in the header under the title at %v", folder, ok, title)
 	}
-	if err := r.tt.Click("~/invoices"); err != nil {
-		t.Fatal(err)
-	}
+	r.press("~/invoices")
+	settle(r.tt)
+	r.press("Reveal in Finder")
+	settle(r.tt)
 	if want := []string{"/Users/sam/invoices"}; !slices.Equal(shown, want) {
-		t.Errorf("a click showed %q, want %q", shown, want)
+		t.Errorf("Finder showed %q, want %q", shown, want)
 	}
 
 	r.app.ToggleContext()

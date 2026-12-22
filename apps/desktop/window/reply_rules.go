@@ -206,7 +206,7 @@ func (a *App) movedLine(cv *conversation, it *timeline.Item) {
 			return
 		}
 		ui.Row().Key("moved").Style(s.Justify(s.End), s.Gap(gapTight-1), s.Padding(0, gapTight/2, gapLoose, 0), s.TextColor(a.look.text2)).Children(func() {
-			ui.Icon(iconFolder).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true))
+			ui.Icon(a.placeIcon(it.Moved.Folder)).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true))
 			ui.Text(words).Style(s.FontSize(sizeCaption), s.SingleLine(true), s.MinWidth(0))
 		})
 	})

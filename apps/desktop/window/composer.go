@@ -99,10 +99,11 @@ func (a *App) underDock() {
 }
 
 // workspaceOf is the folder a conversation works in: its Session's, or the
-// one a new conversation will get. A binding that calls it follows both.
+// one a new conversation will get. It is "" for none. A binding that calls it
+// follows both.
 func (a *App) workspaceOf(cv *conversation) string {
 	if cv != nil {
-		if info, ok := a.session(cv.id); ok && info.Workspace != "" {
+		if info, ok := a.session(cv.id); ok {
 			return info.Workspace
 		}
 	}

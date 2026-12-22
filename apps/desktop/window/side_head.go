@@ -68,7 +68,7 @@ func (a *App) folderHead(it sideItem, top float32) {
 // group shows a chevron after them, and its foldedEnd.
 func (a *App) folderLine(it sideItem) {
 	ui.Row().Style(style.Width(style.Fill), style.Gap(headGap)).Children(func() {
-		ui.Icon(iconFolder).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true))
+		ui.Icon(a.placeIcon(it.path)).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true))
 		a.headName(it.name)
 		if it.near != "" {
 			ui.Text(it.near).Style(style.FontSize(sizeCaption), style.TextColor(a.look.muted.Alpha(nearAlpha)), style.SingleLine(true), style.NoShrink(true), style.MaxWidth(nearWidth))
@@ -119,16 +119,11 @@ func (a *App) headMenu(head ui.Element, dir string) {
 	})
 }
 
-// startNewIn opens an empty conversation with the folder dir picked.
+// startNewIn opens an empty conversation with the folder dir picked, or no
+// folder when dir is "".
 func (a *App) startNewIn(dir string) {
 	a.startNew()
-	if dir == "" || dir == a.workspace.Peek() {
-		return
-	}
-	a.workspace.Set(dir)
-	if a.cfg.Backend != nil {
-		a.reload()
-	}
+	a.workIn(nil, dir)
 }
 
 // toggleFold folds the group of a folder, or unfolds it.

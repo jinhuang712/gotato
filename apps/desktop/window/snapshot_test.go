@@ -125,12 +125,12 @@ func sampleApp() *App {
 			{ID: "deepseek/deepseek-flash", Name: "DeepSeek Flash", Provider: "DeepSeek", WindowTokens: 64000},
 		},
 	})
-	ago := func(d time.Duration) time.Time { return fixedNow.Add(-d) }
+	ago, dir := func(d time.Duration) time.Time { return fixedNow.Add(-d) }, a.workspace.Peek()
 	a.sessions.Set([]contract.SessionInfo{
-		{ID: "s1", Title: "Split the chat window", UpdatedAt: ago(0), Running: true},
-		{ID: "s2", Title: "Fix Enter while the input method composes", UpdatedAt: ago(12 * time.Minute)},
-		{ID: "s3", Title: "Measure the reference service's memory", UpdatedAt: ago(2 * time.Hour)},
-		{ID: "s4", Title: "Explain the race flag", UpdatedAt: ago(3 * day)},
+		{ID: "s1", Title: "Split the chat window", Workspace: dir, UpdatedAt: ago(0), Running: true},
+		{ID: "s2", Title: "Fix Enter while the input method composes", Workspace: dir, UpdatedAt: ago(12 * time.Minute)},
+		{ID: "s3", Title: "Measure the reference service's memory", Workspace: dir, UpdatedAt: ago(2 * time.Hour)},
+		{ID: "s4", Title: "Explain the race flag", Workspace: dir, UpdatedAt: ago(3 * day)},
 	})
 	return a
 }

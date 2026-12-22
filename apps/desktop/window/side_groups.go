@@ -220,15 +220,6 @@ func createdOf(s contract.SessionInfo) time.Time {
 	return s.CreatedAt
 }
 
-// folderOf is the folder a Session works in: a Session with none works in
-// the person's home.
-func folderOf(s contract.SessionInfo, home string) string {
-	if s.Workspace == "" {
-		return home
-	}
-	return s.Workspace
-}
-
 // folderGroup is the conversations of one folder, with the times its place
 // among the groups follows.
 type folderGroup struct {
@@ -279,7 +270,7 @@ func (l listing) collect(list []contract.SessionInfo) []*folderGroup {
 	var groups []*folderGroup
 	at := map[string]*folderGroup{}
 	for _, s := range list {
-		dir := folderOf(s, l.home)
+		dir := s.Workspace
 		g := at[dir]
 		if g == nil {
 			g = &folderGroup{dir: dir}
@@ -383,10 +374,17 @@ func folderNames(groups []*folderGroup, home string) map[string]folderName {
 	return names
 }
 
-// folderBase is the last name of a folder's path, and "Home" for the
-// person's home folder, or for none.
+// noFolder is how the window calls the place of a conversation that works in
+// no folder of the person.
+const noFolder = "No folder"
+
+// folderBase is the last name of a folder's path, "Home" for the person's home
+// folder, and noFolder for none.
 func folderBase(dir, home string) string {
-	if dir == "" || dir == home {
+	switch dir {
+	case "":
+		return noFolder
+	case home:
 		return "Home"
 	}
 	return filepath.Base(dir)
@@ -408,7 +406,7 @@ func (l listing) placeOf(s contract.SessionInfo) string {
 	if w, ok := l.spaceAt(s.Workspace); ok {
 		return w.Name
 	}
-	return folderBase(folderOf(s, l.home), l.home)
+	return folderBase(s.Workspace, l.home)
 }
 
 // toggled is folded with dir in it when it was not, and without it when it

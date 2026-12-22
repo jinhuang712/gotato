@@ -282,7 +282,8 @@ func (a *App) newSpaceBody() {
 }
 
 // createSpace makes the Workspace the draft describes, shows its view, and
-// makes it the place the next conversation works in.
+// makes it the place the conversation works in, or the next one when none is
+// open.
 func (a *App) createSpace() {
 	e := &a.spaces.edit
 	name := strings.TrimSpace(e.name.Peek())
@@ -291,7 +292,7 @@ func (a *App) createSpace() {
 	}
 	a.spaces.making = true
 	e.failed.Set(spaceFail{})
-	body := contract.NewWorkspace{Name: name, Folders: slices.Clone(e.folders.Peek())}
+	body, cv := contract.NewWorkspace{Name: name, Folders: slices.Clone(e.folders.Peek())}, a.conv()
 	go func() {
 		w, err := a.cfg.Backend.NewWorkspace(a.ctx, body)
 		a.cfg.Post(func() {
@@ -301,7 +302,7 @@ func (a *App) createSpace() {
 				return
 			}
 			a.replaceSpace(w)
-			a.pickPlace(w.Dir)
+			a.workIn(cv, w.Dir)
 			a.openWorkspace(w.ID)
 		})
 	}()

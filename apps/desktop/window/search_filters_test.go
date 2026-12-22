@@ -47,19 +47,19 @@ func TestTheFilterOfASearch(t *testing.T) {
 		{searchFilter{sort: sortCreated}, []string{"b", "c", "a", "d"}},
 		{searchFilter{sort: sortRecent, within: weekDays}, []string{"a", "b"}},
 		{searchFilter{sort: sortRecent, within: monthDays}, []string{"a", "b", "c"}},
-		{searchFilter{sort: sortRecent, place: "/home"}, []string{"c"}},
-		{searchFilter{sort: sortMatches, within: monthDays, place: "/tax"}, []string{"b", "a"}},
+		{searchFilter{sort: sortRecent, placed: true}, []string{"c"}},
+		{searchFilter{sort: sortMatches, within: monthDays, placed: true, place: "/tax"}, []string{"b", "a"}},
 	}
 	for _, c := range cases {
-		if got := idsOf(c.filter.apply(found, filterNow, "/home")); !slices.Equal(got, c.want) {
+		if got := idsOf(c.filter.apply(found, filterNow)); !slices.Equal(got, c.want) {
 			t.Errorf("%+v keeps %q, want %q", c.filter, got, c.want)
 		}
 	}
 	if got := idsOf(found); !slices.Equal(got, []string{"a", "b", "c", "d"}) {
 		t.Errorf("the filter changed what was found: %q", got)
 	}
-	places := placesOf(found, "/home")
-	if want := []foundPlace{{"/tax", 3}, {"/home", 1}}; !slices.Equal(places, want) {
+	places := placesOf(found)
+	if want := []foundPlace{{"/tax", 3}, {"", 1}}; !slices.Equal(places, want) {
 		t.Errorf("the places are %+v, want %+v", places, want)
 	}
 }

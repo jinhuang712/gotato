@@ -89,7 +89,7 @@ func TestTheButtonsOfASearch(t *testing.T) {
 		t.Errorf("most matches first lists %q", got)
 	}
 	r.clickNamed("Where")
-	place := r.app.placeNameOf(folderOf(other.Session, r.app.cfg.Home))
+	place := r.app.placeNameOf(other.Session.Workspace)
 	// The sidebar names the folder too, so the place is chosen by its letter:
 	// the first of its name, since All places holds A.
 	r.tt.Key(0, ui.KeyL)

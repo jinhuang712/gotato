@@ -157,7 +157,7 @@ type openIn struct{ id, dir, group string }
 func (a *App) unfoldOpen() {
 	ui.Watch(func() openIn {
 		s, _ := a.session(a.selected.Get())
-		return openIn{s.ID, folderOf(s, a.cfg.Home), viewGroup.value(a.prefs.Get())}
+		return openIn{s.ID, s.Workspace, viewGroup.value(a.prefs.Get())}
 	}, func(in, _ openIn) {
 		if in.id != "" {
 			a.reveal(in.id)

@@ -195,22 +195,22 @@ func (a *App) reveal(id string) {
 		return
 	}
 	p := a.prefs.Peek()
-	if open := p.unfolded(s, a.cfg.Home, a.cfg.Now()); !samePlaces(p, open) {
+	if open := p.unfolded(s, a.cfg.Now()); !samePlaces(p, open) {
 		a.setPrefs(open)
 	}
 }
 
 // unfolded is the Prefs with the group open that holds a Session, as the
 // list is grouped.
-func (p Prefs) unfolded(s contract.SessionInfo, home string, now time.Time) Prefs {
+func (p Prefs) unfolded(s contract.SessionInfo, now time.Time) Prefs {
 	if _, pinned := p.Pinned[s.ID]; pinned {
 		p.PinnedFolded = false
 		return p
 	}
 	switch viewGroup.value(p) {
 	case groupFolder:
-		if dir := folderOf(s, home); slices.Contains(p.Folded, dir) {
-			p.Folded = toggled(p.Folded, dir)
+		if slices.Contains(p.Folded, s.Workspace) {
+			p.Folded = toggled(p.Folded, s.Workspace)
 		}
 	case groupDate:
 		if at := dayBucket(p.listedAt(s), now); dayFolded(p.Days, at) {

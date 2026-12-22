@@ -19,12 +19,13 @@ import (
 const sortMatches = "matches"
 
 // searchFilter is how the search view sorts and filters the conversations
-// found: by what, updated within how many days (0 for any time), and in
-// which folder or Workspace ("" for all). Who said the text is the
-// Daemon's to filter, as it lists only the first matches.
+// found: by what, updated within how many days (0 for any time), and, once
+// placed, in which folder or Workspace alone ("" for no folder). Who said the
+// text is the Daemon's to filter, as it lists only the first matches.
 type searchFilter struct {
 	sort   string
 	within int
+	placed bool
 	place  string
 }
 
@@ -38,9 +39,9 @@ func (f searchFilter) timely(info contract.SessionInfo, now time.Time) bool {
 }
 
 // apply is what of found the filter keeps, in its order.
-func (f searchFilter) apply(found []contract.SessionFound, now time.Time, home string) []contract.SessionFound {
+func (f searchFilter) apply(found []contract.SessionFound, now time.Time) []contract.SessionFound {
 	kept := slices.DeleteFunc(slices.Clone(found), func(x contract.SessionFound) bool {
-		return !f.timely(x.Session, now) || f.place != "" && folderOf(x.Session, home) != f.place
+		return !f.timely(x.Session, now) || f.placed && x.Session.Workspace != f.place
 	})
 	slices.SortStableFunc(kept, func(x, y contract.SessionFound) int {
 		switch f.sort {
@@ -63,10 +64,10 @@ type foundPlace struct {
 
 // placesOf lists the folders and Workspaces the conversations of found work
 // in, those with the most first, then by their folder.
-func placesOf(found []contract.SessionFound, home string) []foundPlace {
+func placesOf(found []contract.SessionFound) []foundPlace {
 	counts := map[string]int{}
 	for _, x := range found {
-		counts[folderOf(x.Session, home)]++
+		counts[x.Session.Workspace]++
 	}
 	places := make([]foundPlace, 0, len(counts))
 	for dir, n := range counts {
@@ -106,11 +107,11 @@ func (a *App) searchPills() {
 			label: func() string { return byNames[a.search.by.Get()] }, set: func() bool { return a.search.by.Get() != "" }})
 		a.searchPill(searchPill{key: "place", name: "Where", icon: iconFolder, fill: a.placeItems,
 			label: func() string {
-				if dir := f().place; dir != "" {
-					return a.placeNameOf(dir)
+				if f().placed {
+					return a.placeNameOf(f().place)
 				}
 				return "All places"
-			}, set: func() bool { return f().place != "" }})
+			}, set: func() bool { return f().placed }})
 	})
 }
 
@@ -208,10 +209,10 @@ func (a *App) byItems(m *letterMenu) {
 func (a *App) placeItems(m *letterMenu) {
 	f := a.search.filter.Peek()
 	used := map[ui.Key]bool{ui.KeyA: true}
-	m.Item("All places", ui.KeyA).Radio(f.place == "").OnClick(func() { a.setFilter(func(f *searchFilter) { f.place = "" }) })
+	m.Item("All places", ui.KeyA).Radio(!f.placed).OnClick(func() { a.setFilter(func(f *searchFilter) { f.placed, f.place = false, "" }) })
 	listed := slices.DeleteFunc(a.foundListed(), func(x contract.SessionFound) bool { return !f.timely(x.Session, a.cfg.Now()) })
-	places := placesOf(listed, a.cfg.Home)
-	if f.place != "" && !slices.ContainsFunc(places, func(p foundPlace) bool { return p.dir == f.place }) {
+	places := placesOf(listed)
+	if f.placed && !slices.ContainsFunc(places, func(p foundPlace) bool { return p.dir == f.place }) {
 		places = append(places, foundPlace{dir: f.place})
 	}
 	for _, p := range places {
@@ -221,12 +222,12 @@ func (a *App) placeItems(m *letterMenu) {
 			// [LIMITATION] a menu holds 26 entries, one to a letter: the places with the fewest conversations found are left out.
 			break
 		}
-		m.Item(name, key).Radio(f.place == p.dir).Note(strconv.Itoa(p.count)).OnClick(func() { a.setFilter(func(f *searchFilter) { f.place = p.dir }) })
+		m.Item(name, key).Radio(f.placed && f.place == p.dir).Note(strconv.Itoa(p.count)).OnClick(func() { a.setFilter(func(f *searchFilter) { f.placed, f.place = true, p.dir }) })
 	}
 }
 
 // placeNameOf is the name of the named Workspace whose folder is dir, or of
-// the folder.
+// the folder, or noFolder for none.
 func (a *App) placeNameOf(dir string) string {
 	if w, ok := a.spaceByDir(dir); ok {
 		return w.Name

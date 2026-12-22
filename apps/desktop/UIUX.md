@@ -15,7 +15,8 @@ UI and UX
 │   ├── 🟨 2.3 Right-click menus — Single-key actions on rows, messages, tool calls, queues, compactions, cards and settings. Replies open Usage. Compactions link to their token counts.  [menu-context-menus]
 │   ├── ✅ 2.4 Inline popovers — Inline popovers for the conversation header, models, efforts, send mode, folder and workspace picker.  [menu-popovers]
 │   ├── 🟨 2.5 OS menu bar — Native File, Edit, View, Session and Help commands follow the visible conversation and its Run. The macOS menu itself awaits the release check.  [menu-os-menu-bar]
-│   └── ✅ 2.6 Rules in the conversation — The rules at the end of a reply's line of work with their list, the line over a message sent from another folder, and the card of a suggested rule.  [part-rules]
+│   ├── ✅ 2.6 Rules in the conversation — The rules at the end of a reply's line of work with their list, the line over a message sent from another folder, and the card of a suggested rule.  [part-rules]
+│   └── ✅ 2.7 The folder of a conversation — The folder under the title, and the panel that picks another.  [part-folder-of-a-conversation]
 ├── 🟨 3 S3 Active Run and queues — A moving G beside live work, still tool icons, ProgressCard, QueueBar and interruption controls.  [screen-active-run]
 │   ├── 🟨 3.1 ToolCallLine and output drawer — Tool calls unfold to show their output. Their menu toggles the fold and copies input and available output. The viewer for the rest of a long result follows v0.1.0.  [part-tool-call-card]
 │   ├── 🟨 3.2 ProgressCard — Expand the current step and checklist, then review earlier plans from this conversation.  [part-progress-view]
@@ -362,6 +363,33 @@ The panel of the rules has the corners of the window's other panels. The cases t
 **Draws** (1):
 
 - ✅ Rules in the conversation
+
+<a id="part-folder-of-a-conversation"></a>
+### 2.7 The folder of a conversation
+
+`part-folder-of-a-conversation` · ✅ verified · P2 · part
+
+The folder under the title, and the panel that picks another.
+
+Drawn as renders of the real window on one recorded conversation, in Light and Dark, with the same panel at each place.
+
+| Option | Treatment | Verdict |
+|---|---|---|
+| Under the title | A click on the folder's name opens the panel | **Chosen**: the name stands there already, and nothing is added |
+| Under the composer | The button of a new conversation stays | Not chosen: it takes `24pt` from the conversation for something seldom done |
+| In the composer | A button beside the model and the effort | Not chosen: one more thing in the row the person reads with every message |
+
+To show the folder in Finder now takes two clicks where it took one. The states drawn are the panel at rest, while a task runs, with no folder, with a named Workspace, and for a new conversation.
+
+**Proof**: Renders of the offscreen window on 2026-12-22, in Light and Dark, match the option chosen. Nobody has checked a lit screen.
+
+**Delivered by** (1):
+
+- 🟨 Instructions & Scopes
+
+**Draws** (1):
+
+- ✅ Change the folder of a conversation
 
 ---
 

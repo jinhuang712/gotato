@@ -41,7 +41,7 @@ type spaceState struct {
 	// making says a Workspace is being made, which the Daemon has not
 	// answered.
 	making bool
-	// pickOpen says the panel that picks the place of a new conversation shows.
+	// pickOpen says the panel that picks where the conversation works shows.
 	pickOpen *ui.Signal[bool]
 }
 
@@ -159,11 +159,11 @@ func (a *App) openWorkspace(id string) {
 }
 
 // openNewWorkspace shows the view of a Workspace that is yet to be made,
-// with the folder a new conversation was to work in, unless that is the home
-// folder or another Workspace.
+// with the folder the conversation works in, unless that is the home folder or
+// another Workspace.
 func (a *App) openNewWorkspace() {
 	var folders []string
-	dir := a.workspace.Peek()
+	dir := a.workspaceOf(a.conv())
 	if _, named := a.spaceByDir(dir); dir != "" && dir != a.cfg.Home && !named {
 		folders = []string{dir}
 	}

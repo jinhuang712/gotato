@@ -49,6 +49,9 @@ type Backend interface {
 	NewSession(ctx context.Context, s contract.NewSession) (contract.SessionInfo, error)
 	// Rename gives a conversation the title the person chose.
 	Rename(ctx context.Context, session, title string) error
+	// SetSessionWorkspace makes a conversation work in another folder or named
+	// Workspace, or in none, from its next Run on.
+	SetSessionWorkspace(ctx context.Context, session string, w contract.SetSessionWorkspace) (contract.SessionInfo, error)
 	// Fork makes a second conversation from a copy of the first one's history.
 	Fork(ctx context.Context, session string, f contract.Fork) (contract.SessionInfo, error)
 	// Delete removes a conversation.

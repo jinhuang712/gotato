@@ -137,22 +137,3 @@ func (a *App) noticed(n contract.Notice) {
 		a.reloadSuggested()
 	}
 }
-
-// pickWorkspace lets the person choose the folder a new conversation works
-// in. A conversation that has a Session keeps the folder it was made with.
-func (a *App) pickWorkspace() {
-	if a.cfg.PickFolder == nil || a.conv() != nil {
-		return
-	}
-	from := a.workspace.Peek()
-	go func() {
-		dir, ok := a.cfg.PickFolder(from)
-		if !ok {
-			return
-		}
-		a.cfg.Post(func() {
-			a.workspace.Set(dir)
-			a.reload()
-		})
-	}()
-}

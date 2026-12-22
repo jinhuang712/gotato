@@ -33,13 +33,13 @@ func (r *rig) openPicker(button string) {
 }
 
 // The panel lists the named Workspaces, the plain folders that
-// conversations worked in with their paths, and the two ways to choose one's
-// own; the button names the Workspace once one is picked.
+// conversations worked in with their paths, no folder, and the two ways to
+// choose one's own; the button names the Workspace once one is picked.
 func TestThePickerListsWorkspacesAndFolders(t *testing.T) {
 	r := pickRig(t)
 	r.openPicker("~")
 	texts := r.tt.Texts()
-	want := []string{"Boat", "Garden", "Taxes", "Home", "~", "beta", "~/beta", "alpha", "~/alpha", "Choose folder…", "New Workspace…"}
+	want := []string{"Boat", "Garden", "Taxes", "Home", "~", "beta", "~/beta", "alpha", "~/alpha", noFolder, "Choose folder…", "New Workspace…"}
 	at := slices.Index(texts, "Boat")
 	if at < 0 || !slices.Equal(texts[at:], want) {
 		t.Fatalf("the panel shows %q, want %q", texts, want)
@@ -254,8 +254,7 @@ func TestARefusedCreateIsSaid(t *testing.T) {
 }
 
 // The line under the title of a conversation in a Workspace shows its icon and
-// its name, and a click opens the Workspace view. One in a plain folder keeps
-// its path, which shows in Finder.
+// its name, and the panel it opens has the way to the Workspace view.
 func TestTheHeaderLineOfAWorkspace(t *testing.T) {
 	r := spaceSide(t)
 	r.app.open("t1")
@@ -269,10 +268,8 @@ func TestTheHeaderLineOfAWorkspace(t *testing.T) {
 	if r.shows("~/.config/gotato/workspaces/taxes") || r.shows(taxesDir) {
 		t.Errorf("the line shows the directory of the Workspace: %q", r.tt.Texts())
 	}
-	if err := r.tt.Click("Taxes"); err != nil {
-		t.Fatal(err)
-	}
-	settle(r.tt)
+	r.press("Taxes")
+	r.press("Open Workspace")
 	if got := r.app.spaces.target.Peek(); got != (wsTarget{id: "taxes"}) {
 		t.Errorf("a click opened %+v", got)
 	}

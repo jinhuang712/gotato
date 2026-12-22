@@ -44,11 +44,12 @@ func (a *App) headerTitle() {
 	})
 }
 
-// headerFolder builds the folder of the open conversation, which no longer
-// changes. A click shows it in Finder.
+// headerFolder builds the folder of the open conversation. A click opens the
+// panel that picks another.
 func (a *App) headerFolder() {
-	b := ui.ButtonBase().Key("folder").Tooltip("The folder this conversation works in")
-	b.Style(s.FontSize(sizeFolder), s.LineHeight(titleLine), s.TextColor(a.look.muted), s.MaxWidth(s.Fill), s.Hover(s.TextColor(a.look.text2)))
+	b := ui.ButtonBase().Key("folder").Tooltip(placeTip)
+	b.Style(s.FontSize(sizeFolder), s.LineHeight(titleLine), s.TextColor(a.look.muted), s.MaxWidth(s.Fill), s.Radius(radiusControl), s.Padding(1, gapTight), s.Margin(0, 0, 0, -gapTight),
+		s.When(a.spaces.pickOpen, s.Background(a.look.fill)), ground)
 	b.Children(func() {
 		ui.Row().Style(s.Gap(headerIconGap), s.Align(s.Center)).Children(func() {
 			ui.Show(a.inSpace, func() {
@@ -57,17 +58,7 @@ func (a *App) headerFolder() {
 			ui.Text(a.folder).Style(s.SingleLine(true), s.MinWidth(0))
 		})
 	})
-	b.OnClick(func() {
-		dir := a.workspaceOf(a.conv())
-		if w, ok := a.spaceByDir(dir); ok {
-			a.openWorkspace(w.ID)
-			return
-		}
-		// [SECURITY] opening a folder that is an app would run it, so the folder is shown and not opened.
-		if a.cfg.Reveal != nil {
-			a.cfg.Reveal(dir)
-		}
-	})
+	a.placePanel(b, ui.SideBottom)
 }
 
 // folder writes the folder of the open conversation, or of a new one: the
@@ -77,7 +68,7 @@ func (a *App) folder() string {
 	if w, ok := a.spaceByDir(dir); ok {
 		return w.Name
 	}
-	return brief(a.short(dir))
+	return orDefault(brief(a.short(dir)), noFolder)
 }
 
 // headerIcon is the size of the Workspace's icon in the line under the title,
