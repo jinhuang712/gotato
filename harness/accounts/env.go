@@ -28,6 +28,9 @@ type Settings struct {
 	// a Run ends, by "<provider>/<model>". A model it does not name keeps the
 	// runtime's, and a negative size turns it off.
 	SoftCeilingTokens map[string]int `json:"soft_ceiling_tokens,omitempty"`
+	// Scenarios are what a Session spawned for a kind of work uses, by the
+	// name of the kind.
+	Scenarios map[string]contract.Scenario `json:"scenarios,omitempty"`
 }
 
 // Choice is a model and an effort.

@@ -103,15 +103,31 @@ const (
 type SpawnArgs struct {
 	ToolCallRecapArgs
 	Prompt    string `json:"prompt" description:"Clear task instructions and expected output for the spawned Session"`
+	Scenario  string `json:"scenario,omitempty" description:"Optional kind of work, a name from <scenarios>. Its preset fills context, model and effort where you leave them out"`
 	Mode      string `json:"mode,omitempty" enum:"wait,notify,detach" description:"Default: wait (or notify when after/every/cron is set). wait runs inline and returns the reply; notify runs in the background and reports back when done; detach creates an independent top-level Session with no callback"`
 	Context   string `json:"context,omitempty" enum:"fresh,fork" description:"Default: fresh. fresh starts a Session that knows only the prompt; fork starts one from this conversation, with its history and prompt cache"`
 	After     string `json:"after,omitempty" description:"Optional one-shot delay before running (e.g. '10m', '2h'); 0 tokens while waiting"`
 	Every     string `json:"every,omitempty" description:"Optional recurring interval (e.g. '30m', '6h'); mutually exclusive with after and cron"`
 	Cron      string `json:"cron,omitempty" description:"Optional 5-field cron expression in local time (e.g. '0 9 * * *'); mutually exclusive with after and every"`
-	Model     string `json:"model,omitempty" description:"Optional model as provider/model; defaults to your own"`
-	Effort    string `json:"effort,omitempty" description:"Optional reasoning effort the model takes; defaults to your own"`
+	Model     string `json:"model,omitempty" description:"Optional model as provider/model; defaults to the scenario's, else your own"`
+	Effort    string `json:"effort,omitempty" description:"Optional reasoning effort the model takes; defaults to the scenario's, else your own"`
 	Workspace string `json:"workspace,omitempty" description:"Optional workspace directory override; defaults to the caller's workspace"`
 	Output    string `json:"output,omitempty" description:"Optional reply constraint: omit for one concise final reply; pass 'none' to suppress the reply body and report completion status only; or specify a required output format (e.g. 'JSON: {path, line}' or 'one line: PASS|FAIL')"`
+}
+
+// Scenario is a kind of work a Session is spawned for, and what that Session
+// uses where the spawn leaves it out. ModelsFile holds the person's, by name.
+type Scenario struct {
+	// Description says when the scenario fits, in one line.
+	Description string `json:"description,omitempty"`
+	// Context is SpawnContextFresh or SpawnContextFork. Empty is fresh.
+	Context string `json:"context,omitempty"`
+	// Model is "<provider>/<model>" and Effort one it takes. Empty are the
+	// caller's.
+	Model  string `json:"model,omitempty"`
+	Effort string `json:"effort,omitempty"`
+	// Disabled takes the scenario away, a built-in one too.
+	Disabled bool `json:"disabled,omitempty"`
 }
 
 // SendArgs are the arguments of ToolSend.

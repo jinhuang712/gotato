@@ -46,7 +46,7 @@ const coreRulesList = `- Read a file before you change it, and change only what 
 - Answer in the person's language, briefly, and give file paths where they help.`
 
 // subagentRulesList holds the harness's delegation rule when subagents are enabled.
-const subagentRulesList = `- Use spawn often for independent work, especially when a long read yields a short answer.`
+const subagentRulesList = `- Use spawn often for independent work, such as the kinds in <scenarios>.`
 
 // rulesSection holds the harness's own rules.
 const rulesSection = "<rules>\n" + coreRulesList + "\n" + subagentRulesList + "\n</rules>"

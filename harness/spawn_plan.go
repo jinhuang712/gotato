@@ -9,22 +9,28 @@ import (
 )
 
 type validatedSpawn struct {
-	prompt    string
-	mode      string
-	ctxMode   string
-	model     string
-	effort    string
-	workspace string
-	output    string
-	schedKind string
-	schedExpr string
-	nextRun   time.Time
+	prompt  string
+	mode    string
+	ctxMode string
+	model   string
+	effort  string
+	// presetModel is the scenario's model, which the caller did not name.
+	presetModel bool
+	workspace   string
+	output      string
+	schedKind   string
+	schedExpr   string
+	nextRun     time.Time
 }
 
 func (h *Harness) validateSpawn(args contract.SpawnArgs) (validatedSpawn, string) {
 	prompt := strings.TrimSpace(args.Prompt)
 	if prompt == "" {
 		return validatedSpawn{}, "prompt is required."
+	}
+	presetModel, errMsg := h.applyScenario(&args)
+	if errMsg != "" {
+		return validatedSpawn{}, errMsg
 	}
 	schedKind, schedExpr, nextRun, errMsg := h.validateSpawnSchedule(args)
 	if errMsg != "" {
@@ -45,7 +51,8 @@ func (h *Harness) validateSpawn(args contract.SpawnArgs) (validatedSpawn, string
 	return validatedSpawn{
 		prompt: prompt, mode: mode, ctxMode: ctxMode,
 		model: strings.TrimSpace(args.Model), effort: strings.TrimSpace(args.Effort), workspace: strings.TrimSpace(args.Workspace),
-		output: output, schedKind: schedKind, schedExpr: schedExpr, nextRun: nextRun,
+		presetModel: presetModel,
+		output:      output, schedKind: schedKind, schedExpr: schedExpr, nextRun: nextRun,
 	}, ""
 }
 

@@ -32,6 +32,9 @@ type Models interface {
 	// SetSoftCeiling states the soft ceiling of a model; 0 takes the person's
 	// away.
 	SetSoftCeiling(s contract.SetSoftCeiling) error
+	// Scenarios are what the person states of the kinds of work a Session is
+	// spawned for, by name.
+	Scenarios() map[string]contract.Scenario
 	// Refresh fetches the catalog of providers again.
 	Refresh(ctx context.Context) error
 	// SetKey writes the key of a variable, and RemoveKey removes it.
@@ -82,6 +85,8 @@ func (factoryModels) Model(string, string) models.Model { return nil }
 func (factoryModels) SoftCeiling(string) int { return 0 }
 
 func (factoryModels) SetSoftCeiling(contract.SetSoftCeiling) error { return errNoModels }
+
+func (factoryModels) Scenarios() map[string]contract.Scenario { return nil }
 
 func (factoryModels) Refresh(context.Context) error { return errNoModels }
 

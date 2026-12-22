@@ -32,12 +32,14 @@ type Versions struct {
 	AtomicRules      map[string]string `json:"atomic_rules,omitempty"`
 	PathRules        map[string]string `json:"path_rules,omitempty"`
 	Skills           map[string]string `json:"skills,omitempty"`
+	Scenarios        string            `json:"scenarios,omitempty"`
 	MCP              map[string]string `json:"mcp,omitempty"`
 	RememberDisabled bool              `json:"remember_disabled,omitempty"`
 
 	WorkspaceText   string                `json:"-"`
 	FoldersText     string                `json:"-"`
 	SkillsText      string                `json:"-"`
+	ScenariosText   string                `json:"-"`
 	ContextText     string                `json:"-"`
 	RuleTexts       map[string]string     `json:"-"`
 	AtomicRuleItems map[string]rules.Rule `json:"-"`
@@ -100,10 +102,7 @@ func (h *Harness) recordTailAndPending(ctx context.Context, id string) ([]models
 }
 
 func (h *Harness) currentVersions(id string, mcpVersions map[string]string) Versions {
-	var now Versions
-	if h.cfg.Versions != nil {
-		now = h.cfg.Versions(models.SessionID(id))
-	}
+	now := h.contextVersions(id)
 	now.MCP = mcpVersions
 	now.RememberDisabled = h.isRememberTombstoned(id)
 	return now
@@ -345,6 +344,9 @@ func workspaceDelta(before, now Versions) string {
 	}
 	if scopeChanged && !maps.Equal(before.Skills, now.Skills) {
 		parts = append(parts, skillsBlockOrNone(now.SkillsText))
+	}
+	if before.Scenarios != now.Scenarios && now.ScenariosText != "" {
+		parts = append(parts, now.ScenariosText)
 	}
 	if len(parts) == 0 {
 		return ""

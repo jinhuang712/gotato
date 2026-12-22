@@ -1,0 +1,115 @@
+package harness
+
+import (
+	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
+)
+
+// builtInScenarios are the kinds of work a Session is spawned for that the
+// harness names itself. They preset nothing, so each runs on the caller's
+// model and effort until the person's models file says otherwise.
+var builtInScenarios = map[string]string{
+	"advising":      "get a second opinion on a hard decision",
+	"code-review":   "review a change for mistakes",
+	"investigation": "find the cause of a problem",
+	"plan-review":   "check a plan before it is carried out",
+	"search":        "find files, code or facts spread over many places",
+}
+
+// scenarios are the built-in scenarios with the person's put over them by
+// name, without the ones the person disabled.
+func (h *Harness) scenarios() map[string]contract.Scenario {
+	merged := make(map[string]contract.Scenario, len(builtInScenarios))
+	for name, description := range builtInScenarios {
+		merged[name] = contract.Scenario{Description: description}
+	}
+	for name, stated := range h.models.Scenarios() {
+		stated.Description = cmp.Or(stated.Description, merged[name].Description)
+		merged[name] = stated
+	}
+	maps.DeleteFunc(merged, func(_ string, s contract.Scenario) bool { return s.Disabled })
+	return merged
+}
+
+// applyScenario fills the arguments a spawn leaves out from the scenario it
+// names, and reports whether the model is the scenario's. What the call states
+// wins, and a call that names a model takes no effort from the scenario, since
+// that effort was chosen for another model.
+func (h *Harness) applyScenario(args *contract.SpawnArgs) (presetModel bool, errMsg string) {
+	name := strings.TrimSpace(args.Scenario)
+	if name == "" {
+		return false, ""
+	}
+	known := h.scenarios()
+	s, ok := known[name]
+	if !ok {
+		return false, "There is no scenario " + name + ". Nothing was started. Leave scenario out, or name one of: " + strings.Join(slices.Sorted(maps.Keys(known)), ", ") + "."
+	}
+	args.Context = cmp.Or(args.Context, s.Context)
+	if args.Model != "" {
+		return false, ""
+	}
+	args.Model, args.Effort = s.Model, cmp.Or(args.Effort, s.Effort)
+	return s.Model != "", ""
+}
+
+// renderScenarios is the block that tells the model which scenarios there are,
+// what each presets, and where that is set.
+func renderScenarios(scenarios map[string]contract.Scenario) string {
+	var b strings.Builder
+	b.WriteString("<scenarios>\nKinds of work to spawn a session for. Name one in spawn's scenario:")
+	for _, name := range slices.Sorted(maps.Keys(scenarios)) {
+		s := scenarios[name]
+		b.WriteString("\n- " + name)
+		if preset := presetOf(s); preset != "" {
+			b.WriteString(" (" + preset + ")")
+		}
+		if s.Description != "" {
+			b.WriteString(": " + strings.Join(strings.Fields(s.Description), " "))
+		}
+	}
+	b.WriteString("\nA scenario runs on your model and effort unless it presets others. Presets are in ~/.config/gotato/models.json under scenarios.<name>: context (fresh or fork), model (provider/model), effort, description, disabled. Edit them there to run a scenario on another model or effort, or to add one; the next spawn uses them.\n</scenarios>")
+	return b.String()
+}
+
+// presetOf names what a scenario presets, or nothing.
+func presetOf(s contract.Scenario) string {
+	var parts []string
+	if s.Context != "" {
+		parts = append(parts, s.Context)
+	}
+	if s.Model != "" {
+		parts = append(parts, s.Model)
+	}
+	if s.Effort != "" {
+		parts = append(parts, "effort "+s.Effort)
+	}
+	return strings.Join(parts, ", ")
+}
+
+// contextVersions are the Versions of a Session's pinned configuration, with
+// the scenarios added for a Session that can spawn.
+func (h *Harness) contextVersions(id string) Versions {
+	if h.cfg.Versions == nil {
+		return Versions{}
+	}
+	now := h.cfg.Versions(models.SessionID(id))
+	if now.ContextText == "" || h.SubagentsDisabled(models.SessionID(id)) {
+		return now
+	}
+	now.ScenariosText = renderScenarios(h.scenarios())
+	sum := sha256.Sum256([]byte(now.ScenariosText))
+	now.Scenarios = hex.EncodeToString(sum[:scenarioVersionBytes])
+	now.ContextText += "\n" + now.ScenariosText
+	return now
+}
+
+// scenarioVersionBytes is how much of the block's SHA-256 its version keeps.
+const scenarioVersionBytes = 6

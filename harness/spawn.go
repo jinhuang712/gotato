@@ -122,7 +122,7 @@ func offeredModels(own string, models []contract.ModelInfo) string {
 			names[i] += " (effort " + strings.Join(m.Efforts, ", ") + ")"
 		}
 	}
-	return "Nothing was started. Leave model out to run on your own, " + own + ". The others offered, not checked to answer: " + strings.Join(names, "; ") + "."
+	return "Nothing was started. Set model to your own, " + own + ", or to another one offered, not checked to answer: " + strings.Join(names, "; ") + "."
 }
 
 type spawnLaunch struct {
@@ -170,7 +170,7 @@ func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress mo
 	}
 	switch req.plan.mode {
 	case contract.SpawnModeWait:
-		return h.awaitSpawn(ctx, spawnWait{childID: child.ID, model: req.model, output: req.plan.output, handle: handle, stats: stats})
+		return h.awaitSpawn(ctx, spawnWait{childID: child.ID, model: req.model, presetModel: req.plan.presetModel, output: req.plan.output, handle: handle, stats: stats})
 	case contract.SpawnModeNotify:
 		h.watchNotifySpawn(child.ID, req.callerID, handle)
 		return spawnAsyncResult(child.ID, req.plan.mode, millisSince(startedAt), fmt.Sprintf("Started background session %s (will notify when done).", child.ID)), nil
@@ -259,49 +259,14 @@ func (h *Harness) forkSpawnedSession(ctx context.Context, req spawnLaunch, meta 
 	return info, nil
 }
 
-type spawnPromptSpec struct {
-	ctxMode  string
-	mode     string
-	callerID string
-	output   string
-	prompt   string
-}
-
-func buildSpawnPrompt(spec spawnPromptSpec) string {
-	var prefix []string
-	if spec.ctxMode == contract.SpawnContextFork {
-		prefix = append(prefix, "Note: You are a forked session split off mid-turn from an active conversation. Any interrupted or unfinished tool call immediately above belongs to the parent session — do not re-run it; focus only on the task below.")
-	}
-	if spec.mode != contract.SpawnModeWait && spec.callerID != "" {
-		prefix = append(prefix, fmt.Sprintf("Origin session: %s (you can communicate with it using send if needed).", spec.callerID))
-	}
-	prefix = append(prefix, spawnDisciplineLine(spec.mode, spec.output))
-	return strings.Join(prefix, "\n") + "\n\n" + spec.prompt
-}
-
-func spawnDisciplineLine(mode, output string) string {
-	base := "Spawned session rules: Stay focused on the task below. Batch independent read/bash calls in parallel within one turn, use targeted searches instead of reading whole files, and stop as soon as you have the answer. You cannot spawn another session during this task. Do not write narration or progress text between tool calls"
-	if isHelperMode(mode) {
-		base += ", and do not call update_session."
-	} else {
-		base += "."
-	}
-	switch output {
-	case contract.SpawnOutputNone:
-		return base + " Do not write a summary or reply body; finish silently once done (if a token is required to finish, reply only OK)."
-	case "":
-		return base + " Emit one concise final reply at the very end with exact facts, paths, and symbols — no preamble, no filler, and no restating the prompt."
-	default:
-		return base + " Emit only one final reply strictly matching this required format with no extra prose: " + output
-	}
-}
-
 type spawnWait struct {
 	childID string
 	model   string
-	output  string
-	handle  *launchHandle
-	stats   *spawnStats
+	// presetModel is set when model is a scenario's.
+	presetModel bool
+	output      string
+	handle      *launchHandle
+	stats       *spawnStats
 }
 
 func (h *Harness) awaitSpawn(ctx context.Context, w spawnWait) (models.ToolResult, error) {
@@ -314,7 +279,11 @@ func (h *Harness) awaitSpawn(ctx context.Context, w spawnWait) (models.ToolResul
 	select {
 	case outcome := <-w.handle.done:
 		w.stats.writeMetadata(meta)
-		return spawnWaitResult(w.childID, w.output, meta, outcome), nil
+		result := spawnWaitResult(w.childID, w.output, meta, outcome)
+		if w.presetModel && result.Status == models.ToolResultStatusFailed {
+			result.SafeError += "\nIt ran on " + w.model + ", which the scenario presets. Set model and effort yourself to run it on others."
+		}
+		return result, nil
 	case <-ctx.Done():
 		w.stats.writeMetadata(meta)
 		// [LIVENESS] Return inside core's 500ms cancel grace with session_id intact and abort child on a detached context.

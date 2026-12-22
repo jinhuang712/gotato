@@ -804,7 +804,7 @@ func TestTheCallerDecidesTheModelOfASpawn(t *testing.T) {
 	}
 	before := len(r.listAll().Sessions)
 	res := spawn(contract.SpawnArgs{Prompt: "x", Model: "nobody/nothing"})
-	if res.Status != models.ToolResultStatusFailed || !strings.Contains(res.SafeError, "anthropic/claude-sonnet-5-5") || !strings.Contains(res.SafeError, "Leave model out to run on your own, anthropic/claude-haiku-5-5") {
+	if res.Status != models.ToolResultStatusFailed || !strings.Contains(res.SafeError, "anthropic/claude-sonnet-5-5") || !strings.Contains(res.SafeError, "Set model to your own, anthropic/claude-haiku-5-5") {
 		t.Errorf("a model that is not offered: %+v", res)
 	}
 	if after := len(r.listAll().Sessions); after != before {

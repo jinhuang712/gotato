@@ -133,10 +133,7 @@ func (p segmentNoticePreparer) PrepareTurn(ctx context.Context, pending core.Pen
 }
 
 func (h *Harness) rebaseWorkspaceContext(ctx context.Context, id string, tail []models.Message) bool {
-	if h.cfg.Versions == nil {
-		return false
-	}
-	now := h.cfg.Versions(models.SessionID(id))
+	now := h.contextVersions(id)
 	if now.ContextText == "" || lastFullWorkspaceContext(tail) == now.ContextText {
 		return false
 	}

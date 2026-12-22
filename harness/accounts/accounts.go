@@ -162,6 +162,10 @@ func (a *Accounts) SetSoftCeiling(s contract.SetSoftCeiling) error {
 	return failureOf(a.read(providerOf(s.Model)).SetSoftCeiling(a.cfg.Dir, s))
 }
 
+// Scenarios are what the person states in the models file of the kinds of
+// work a Session is spawned for, by name.
+func (a *Accounts) Scenarios() map[string]contract.Scenario { return a.read().scenarios }
+
 // Refresh fetches the catalog of providers again and makes it the one in
 // use; on a failure the catalog in use stays as it was.
 func (a *Accounts) Refresh(ctx context.Context) error {

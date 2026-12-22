@@ -9,7 +9,7 @@ The harness takes a person's keys, model choices, MCP servers, web search servic
 
 - User configuration on a desk lives in `~/.config/gotato/` (`env`, `chatgpt.json`, `models.json`, `mcp.json`, `web.json`, `experimental.json`, `workspaces/`, `AGENTS.md`, `rules/`, `skills/`).
 - Daemon state (records, attachments, Unix sockets, durable default `workspace/`, `rule_proposals.json`, `window.json`) lives in `~/.gotato/`.
-- Top-level `SystemInstructions` stays globally static across Sessions; `<workspace>`, `<instructions>`, `<user_rules>`, `<folder_instructions>`, and `<skills>` enter once on Run 1 as an append-only `<system:workspace_context>` notice, active MCP tools and the experimental `remember` tool freeze per Session on Turn 1, mid-session edits and scope changes append tail notices (`workspace_context`, `rules_changed`, `rules_activated`, `skill_changed`, `mcp_changed`, `tool_disabled`, `tool_enabled`) without mutating the prompt or tool prefix, and compaction mechanically rebases workspace context and frozen tools.
+- Top-level `SystemInstructions` stays globally static across Sessions; `<workspace>`, `<instructions>`, `<user_rules>`, `<folder_instructions>`, `<skills>`, and `<scenarios>` enter once on Run 1 as an append-only `<system:workspace_context>` notice, active MCP tools and the experimental `remember` tool freeze per Session on Turn 1, mid-session edits and scope changes append tail notices (`workspace_context`, `rules_changed`, `rules_activated`, `skill_changed`, `mcp_changed`, `tool_disabled`, `tool_enabled`) without mutating the prompt or tool prefix, and compaction mechanically rebases workspace context and frozen tools.
 
 <a id="harness-spec-configuration-keys-and"></a>
 ## Keys and ChatGPT sign-in
@@ -29,6 +29,10 @@ A person with a ChatGPT Plus or Pro plan and no API key signs in with ChatGPT in
 | | `show` | the models the selector offers; none offers the 4 newest of each connected provider |
 | | `providers` | the providers, by ID |
 | | `soft_ceiling_tokens` | the size past which a conversation is compacted when a Run ends, by `<provider>/<model>`; a model it does not name has the start of its price tier, or 400,000, and a negative size turns it off |
+| | `scenarios` | the kinds of work a Session is spawned for, by name; the harness names `advising`, `code-review`, `investigation`, `plan-review` and `search` itself, which preset nothing |
+| a scenario | `description` | when it fits, in one line |
+| | `context`, `model`, `effort` | what the spawned Session uses where the call leaves it out: `fresh` or `fork`, `<provider>/<model>`, and an effort. Without them it runs on the model and effort of the Session that spawns it. An effort goes with the scenario's model, so a call that names another model does not take it |
+| | `disabled` | `true` takes the scenario away, a built-in one too |
 | a provider | `name` | its name |
 | | `wire` | `anthropic-messages`, `openai-responses`, `openai-chat-completions` or `google-gemini` |
 | | `endpoint` | the complete URL its requests are posted to |
@@ -90,4 +94,4 @@ A Session may also start unbound (`workspace == ""`), loading only the Global la
 - [Architecture](ARCHITECTURE.md) — `CatalogSnapshot`, RCU reload, and package ownership
 - [Events and notices](events-and-notices.md) — `workspace_context`, `model_changed`, `rules_changed`, `rules_activated`, `skill_changed`, `mcp_changed`, `tool_disabled`, and `tool_enabled` notices
 
-<!-- pmo-doc: 0.2.2 -->
+<!-- pmo-doc: 0.2.3 -->

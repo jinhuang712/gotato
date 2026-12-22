@@ -44,6 +44,7 @@ type Setup struct {
 	Default      Choice
 	show         []string
 	softCeilings map[string]int
+	scenarios    map[string]contract.Scenario
 	problems     []string
 }
 
@@ -86,7 +87,7 @@ func readSetup(src catalog.Source, dir string, getenv func(string) string, api s
 		s.reach = append(s.reach, a)
 	}
 	s.problems = append(s.problems, unknownWires(settings)...)
-	s.show, s.softCeilings = settings.Show, settings.SoftCeilingTokens
+	s.show, s.softCeilings, s.scenarios = settings.Show, settings.SoftCeilingTokens, settings.Scenarios
 	s.Default = s.defaultOf(settings.Default)
 	return s
 }
