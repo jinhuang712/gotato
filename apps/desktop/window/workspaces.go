@@ -1,7 +1,6 @@
 package window
 
 import (
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -136,40 +135,6 @@ func (a *App) spaceByDir(dir string) (contract.WorkspaceInfo, bool) {
 	return contract.WorkspaceInfo{}, false
 }
 
-// expand writes a path of a Workspace's folder in full: "~/" is the home
-// folder.
-func (a *App) expand(path string) string {
-	if rest, ok := strings.CutPrefix(path, "~/"); ok {
-		return filepath.Join(a.cfg.Home, rest)
-	}
-	return path
-}
-
-// showsWorkspace says the Workspace view shows. A binding that calls it
-// follows the choice.
-func (a *App) showsWorkspace() bool { return a.spaces.target.Get() != (wsTarget{}) }
-
-// openWorkspace shows the view of the named Workspace id in the place of the
-// conversation.
-func (a *App) openWorkspace(id string) {
-	a.showSpace(wsTarget{id: id}, nil)
-	a.loadSpaceSkills()
-	a.rules.problem.Set("")
-	a.refreshRules()
-}
-
-// openNewWorkspace shows the view of a Workspace that is yet to be made,
-// with the folder the conversation works in, unless that is the home folder or
-// another Workspace.
-func (a *App) openNewWorkspace() {
-	var folders []string
-	dir := a.workspaceOf(a.conv())
-	if _, named := a.spaceByDir(dir); dir != "" && dir != a.cfg.Home && !named {
-		folders = []string{dir}
-	}
-	a.showSpace(wsTarget{draft: true}, folders)
-}
-
 // showSpace opens the Workspace view on target with nothing else showing in
 // the conversation's place, and with what the person did in an earlier view
 // forgotten.
@@ -179,9 +144,6 @@ func (a *App) showSpace(target wsTarget, folders []string) {
 	a.spaces.skills.Set(nil)
 	a.spaces.target.Set(target)
 }
-
-// closeWorkspace closes the Workspace view.
-func (a *App) closeWorkspace() { a.spaces.target.Set(wsTarget{}) }
 
 // loadSpaceSkills asks for the skills of the shown Workspace and of its
 // folders, without the global ones.
@@ -207,55 +169,3 @@ const (
 	layerGlobal    = "global"
 	layerWorkspace = "workspace"
 )
-
-// spaceFail is the last change of the view the Daemon refused, and the part
-// of the view it was a change of, which says its reason beside it.
-type spaceFail struct{ part, text string }
-
-// The parts of the Workspace view a refusal is said beside.
-const (
-	partName    = "name"
-	partFolders = "folders"
-	partDelete  = "delete"
-	partCreate  = "create"
-)
-
-// spaceEdit is what the person is doing in the view: the name they edit, the
-// folders of a Workspace not yet made, whether Delete waits for its second
-// step, and the last refusal. A view takes it as it opens.
-type spaceEdit struct {
-	naming  *ui.Signal[bool]
-	name    *ui.Signal[string]
-	fresh   bool
-	folders *ui.Signal[[]string]
-	confirm *ui.Signal[bool]
-	failed  *ui.Signal[spaceFail]
-}
-
-// newSpaceEdit returns the state of a view with nothing in it.
-func newSpaceEdit() spaceEdit {
-	return spaceEdit{
-		naming: ui.NewSignal(false), name: ui.NewSignal(""),
-		folders: ui.NewSignalFunc([]string(nil), slices.Equal[[]string]),
-		confirm: ui.NewSignal(false), failed: ui.NewSignal(spaceFail{}),
-	}
-}
-
-// reset empties the state for a view that opens, with folders in the list of
-// a Workspace not yet made.
-func (e *spaceEdit) reset(folders []string) {
-	e.naming.Set(false)
-	e.name.Set("")
-	e.fresh = false
-	e.folders.Set(folders)
-	e.confirm.Set(false)
-	e.failed.Set(spaceFail{})
-}
-
-// failedAt is what the Daemon refused of part, or "".
-func (e *spaceEdit) failedAt(part string) string {
-	if f := e.failed.Get(); f.part == part {
-		return f.text
-	}
-	return ""
-}
