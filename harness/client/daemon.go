@@ -147,6 +147,21 @@ func (c *Client) StopTask(ctx context.Context, id string) error {
 	return c.call(ctx, http.MethodPost, pathOf(contract.RouteStopTask, id), nil, nil)
 }
 
+// TaskOutput returns what the background task id wrote, from the byte from on,
+// or from as far back from the end as a negative from says. The answer covers
+// at most limit bytes, or contract.MaxTaskOutput with limit 0; the output goes
+// on at its Next. It fails with contract.CodeOutputGone when the log was
+// removed.
+func (c *Client) TaskOutput(ctx context.Context, id string, from int64, limit int) (contract.TaskOutput, error) {
+	query := url.Values{"from": {strconv.FormatInt(from, 10)}}
+	if limit != 0 {
+		query.Set("max", strconv.Itoa(limit))
+	}
+	var out contract.TaskOutput
+	err := c.call(ctx, http.MethodGet, pathOf(contract.RouteTaskOutput, id)+"?"+query.Encode(), nil, &out)
+	return out, err
+}
+
 // Schedules returns the active and recorded schedules, newest first.
 func (c *Client) Schedules(ctx context.Context) ([]contract.ScheduleInfo, error) {
 	var out contract.ScheduleList

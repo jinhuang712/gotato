@@ -351,6 +351,8 @@ type fakeTasks struct {
 	mu      sync.Mutex
 	running int
 	total   int
+	// output answers TaskOutput; with none there is no task.
+	output func(id string, from int64, limit int) (contract.TaskOutput, error)
 }
 
 // put sets how many tasks run and how many there are in all.
@@ -373,6 +375,13 @@ func (f *fakeTasks) Tasks() []contract.TaskInfo {
 }
 
 func (f *fakeTasks) StopTask(string) error { return errNoTask }
+
+func (f *fakeTasks) TaskOutput(_ context.Context, id string, from int64, limit int) (contract.TaskOutput, error) {
+	if f.output == nil {
+		return contract.TaskOutput{}, errNoTask
+	}
+	return f.output(id, from, limit)
+}
 
 func (f *fakeTasks) Running() int {
 	f.mu.Lock()

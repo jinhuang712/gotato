@@ -79,6 +79,25 @@ type BackgroundExecutor interface {
 	ForgetSession(session models.SessionID) error
 }
 
+// TaskOutputReader is an optional interface a BackgroundExecutor may implement
+// so a Client can read what a task wrote. ReadTaskOutput returns at most limit
+// bytes from the byte from on; a negative from counts back from the end and
+// stops at the start. It fails with an error that wraps fs.ErrNotExist when the
+// output is gone.
+type TaskOutputReader interface {
+	ReadTaskOutput(ctx context.Context, id string, from int64, limit int) (TaskBytes, error)
+}
+
+// TaskBytes is a piece of a background task's output.
+type TaskBytes struct {
+	// Data are the bytes from the offset From on.
+	Data []byte
+	// From is the offset of the first byte of Data.
+	From int64
+	// Size is how many bytes the task wrote so far.
+	Size int64
+}
+
 // OutputSpiller is an optional interface an Executor may implement so oversized
 // bash outputs are saved on the same filesystem where the Executor runs.
 // Name is a content-addressed filename such as "output-<hash>.log".

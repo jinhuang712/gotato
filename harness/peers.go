@@ -19,6 +19,7 @@ import (
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
 )
 
 const (
@@ -260,6 +261,26 @@ func (h *Harness) stopTaskElsewhere(ctx context.Context, id string) bool {
 	})
 }
 
+// taskOutputElsewhere reads the output of a background task of another Daemon,
+// which path asks for. It fails with errNoTask when none has the task.
+func (h *Harness) taskOutputElsewhere(ctx context.Context, path string) (contract.TaskOutput, error) {
+	var failed error = errNoTask
+	if h.cfg.Peers == nil {
+		return contract.TaskOutput{}, failed
+	}
+	for _, socket := range h.cfg.Peers() {
+		var out contract.TaskOutput
+		err := ask(ctx, socket, http.MethodGet, path, &out)
+		if err == nil {
+			return out, nil
+		}
+		if !isGone(err) && !isNotFound(err) {
+			failed = err
+		}
+	}
+	return contract.TaskOutput{}, failed
+}
+
 // stopTasksOf stops the background tasks that a deleted Session left in other
 // Daemons, which would keep those alive with nothing to show for it.
 func (h *Harness) stopTasksOf(ctx context.Context, session string) {
@@ -299,7 +320,7 @@ func ask(ctx context.Context, socket, method, path string, out any) error {
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode/100 != 2 {
-		return fmt.Errorf("harness: the Daemon on %s answered %s", socket, response.Status)
+		return peerError(socket, response)
 	}
 	if out == nil {
 		return nil
@@ -308,6 +329,18 @@ func ask(ctx context.Context, socket, method, path string, out any) error {
 		return fmt.Errorf("harness: read the answer of the Daemon on %s: %w", socket, err)
 	}
 	return nil
+}
+
+// peerError is the error that the Daemon on socket answered, with its code when
+// it gave one.
+func peerError(socket string, response *http.Response) error {
+	var body errorBody
+	if json.NewDecoder(io.LimitReader(response.Body, maxBody)).Decode(&body) != nil || body.Code == "" {
+		return fmt.Errorf("harness: the Daemon on %s answered %s", socket, response.Status)
+	}
+	err := models.ErrorOf(models.ErrorCode(body.Code), body.Message)
+	err.NotRun, err.Retryable = body.NotRun, body.Retryable
+	return fmt.Errorf("harness: the Daemon on %s answered: %w", socket, err)
 }
 
 // forward sends the request to the Daemon on socket and passes its answer on

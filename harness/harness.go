@@ -151,6 +151,9 @@ type TaskSource interface {
 	Tasks() []contract.TaskInfo
 	// StopTask stops a task, or fails when there is none of that ID.
 	StopTask(id string) error
+	// TaskOutput reads what a task wrote, as contract.RouteTaskOutput says, or
+	// fails with not_found when there is none of that ID.
+	TaskOutput(ctx context.Context, id string, from int64, limit int) (contract.TaskOutput, error)
 	// Running counts the tasks still running.
 	Running() int
 }

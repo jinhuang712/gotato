@@ -2,7 +2,6 @@ package sandbox
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -188,5 +187,5 @@ func exitCode(cmd *exec.Cmd) int {
 	return state.ExitCode()
 }
 
-// errUnknownTask is returned by StopTask for an ID the Sandbox never started.
-var errUnknownTask = errors.New("sandbox: unknown task")
+// errUnknownTask is returned for the ID of a task the Sandbox never started.
+var errUnknownTask = models.ErrorOf(models.CodeNotFound, "sandbox: unknown task")

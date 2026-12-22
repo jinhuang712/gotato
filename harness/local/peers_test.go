@@ -223,7 +223,7 @@ func TestAClientFollowsARunOfAnotherDaemon(t *testing.T) {
 func TestATaskOfAnotherDaemonIsListedAndStopped(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	sleep := contract.BashArgs{Command: "sleep 60", Background: true}
+	sleep := contract.BashArgs{Command: "printf output; sleep 60", Background: true}
 	older := testkit.NewFakeModel(
 		testkit.ToolCalls(call(t, "call-1", contract.ToolBash, sleep), call(t, "call-2", contract.ToolBash, sleep)),
 		testkit.Text("started"),
@@ -237,6 +237,19 @@ func TestATaskOfAnotherDaemonIsListedAndStopped(t *testing.T) {
 	tasks, err := second.client.Tasks(ctx)
 	if err != nil || len(tasks) != 2 || !tasks[0].Running || !tasks[1].Running {
 		t.Fatalf("the tasks through the other Daemon: %+v, %v, want two that run", tasks, err)
+	}
+	eventually(t, "the output through the other Daemon", func() bool {
+		out, err := second.client.TaskOutput(ctx, tasks[0].ID, -4, 0)
+		return err == nil && out == contract.TaskOutput{Text: "tput", From: 2, Next: 6, Size: 6, Running: true}
+	})
+	if _, err := second.client.TaskOutput(ctx, "task-none", 0, 0); !client.IsCode(err, string(models.CodeNotFound)) {
+		t.Errorf("the output of a task nobody has: %v, want not_found", err)
+	}
+	if err := os.Remove(tasks[1].Log); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := second.client.TaskOutput(ctx, tasks[1].ID, 0, 0); !client.IsCode(err, contract.CodeOutputGone) {
+		t.Errorf("output that is gone in the other Daemon: %v, want %s", err, contract.CodeOutputGone)
 	}
 	if err := second.client.StopTask(ctx, tasks[0].ID); err != nil {
 		t.Fatalf("StopTask: %v", err)

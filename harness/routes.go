@@ -20,7 +20,7 @@ import (
 // maxBody is the largest request body the Daemon's routes read.
 const maxBody = 1 << 20
 
-// errNoTask answers a stop of a task that does not exist.
+// errNoTask answers a request for a task that does not exist.
 var errNoTask = models.ErrorOf(models.CodeNotFound, "harness: no such task")
 
 // errNoRoute answers a path no route of the Daemon serves.
@@ -109,6 +109,7 @@ func (h *Harness) mountSessionRoutes(mux *http.ServeMux) {
 	mux.Handle("POST "+contract.RouteSessionMCPServers, h.whereItRuns(http.HandlerFunc(h.setSessionMCPServer)))
 	mux.HandleFunc("GET "+contract.RouteTasks, h.tasks)
 	mux.HandleFunc("POST "+contract.RouteStopTask, h.stopTask)
+	mux.HandleFunc("GET "+contract.RouteTaskOutput, h.taskOutput)
 	mux.HandleFunc("GET "+contract.RouteSchedules, h.listSchedulesRoute)
 	mux.HandleFunc("DELETE "+contract.RouteSchedule, h.deleteScheduleRoute)
 	mux.HandleFunc("POST "+contract.RouteShutdown, h.shutdownRequested)
@@ -268,14 +269,21 @@ type errorBody struct {
 	Writer    string `json:"writer,omitempty"`
 }
 
+// daemonStatus is the status of an error whose code the runtime does not have.
+var daemonStatus = map[string]int{
+	contract.CodeNoKey:             http.StatusBadRequest,
+	contract.CodeOutputGone:        http.StatusGone,
+	contract.CodeOutputUnavailable: http.StatusNotImplemented,
+}
+
 // writeError answers with err, with the status the runtime gives its code.
 func writeError(w http.ResponseWriter, err error) {
 	body := errorBody{Message: err.Error(), NotRun: models.NotRun(err), Retryable: models.Retryable(err)}
 	status := httpapi.StatusFor(err)
 	if runtimeErr, ok := errors.AsType[*models.RuntimeError](err); ok {
 		body.Code = string(runtimeErr.Code)
-		if body.Code == contract.CodeNoKey {
-			status = http.StatusBadRequest
+		if own, ok := daemonStatus[body.Code]; ok {
+			status = own
 		}
 		writeRetryAfter(w, runtimeErr)
 	}

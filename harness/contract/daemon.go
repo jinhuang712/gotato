@@ -48,6 +48,14 @@ const (
 	RouteTasks = "/daemon/v1/tasks"
 	// RouteStopTask answers POST by stopping the background task {id}.
 	RouteStopTask = "/daemon/v1/tasks/{id}/stop"
+	// RouteTaskOutput answers GET with a TaskOutput: what the background task
+	// {id} wrote. The query "from" is a byte offset, which counts back from
+	// the end when it is negative, and "max" the most bytes to answer, at
+	// least 4. With neither, the answer starts at the start and holds
+	// MaxTaskOutput bytes, which a larger max does not raise. It answers 404
+	// not_found for a task that does not exist, 410 CodeOutputGone and 501
+	// CodeOutputUnavailable.
+	RouteTaskOutput = "/daemon/v1/tasks/{id}/output"
 	// RouteShutdown answers POST by draining the Daemon and ending it.
 	RouteShutdown = "/daemon/v1/shutdown"
 	// RouteProviders answers POST (NewProvider) with the ProviderInfo of the
@@ -140,6 +148,18 @@ const WhyMoved = "moved"
 // CodeNoKey is the code of the error a Prompt gets when no provider has a
 // key.
 const CodeNoKey = "no_api_key"
+
+const (
+	// CodeOutputGone is the code of the error for the output of a task whose
+	// log was removed.
+	CodeOutputGone = "output_gone"
+	// CodeOutputUnavailable is the code of the error for the output of a task
+	// whose execution backend does not give it.
+	CodeOutputUnavailable = "output_unavailable"
+)
+
+// MaxTaskOutput is the most bytes of a task's output one TaskOutput covers.
+const MaxTaskOutput = 256 << 10
 
 // Status is what the Daemon says about itself.
 type Status struct {
@@ -628,6 +648,22 @@ type TaskInfo struct {
 // TaskList is the answer of GET RouteTasks, newest first.
 type TaskList struct {
 	Tasks []TaskInfo `json:"tasks"`
+}
+
+// TaskOutput is a piece of what a background task wrote. It never splits a
+// rune, and a byte that is not UTF-8 is U+FFFD in Text.
+type TaskOutput struct {
+	Text string `json:"text"`
+	// From and Next are the range of bytes that Text stands for. The output
+	// goes on at Next.
+	From int64 `json:"from"`
+	Next int64 `json:"next"`
+	// Size is how many bytes the task wrote so far.
+	Size int64 `json:"size"`
+	// Running is true until the task ends, and ExitCode is its exit code then.
+	// The output of a task that ended is whole.
+	Running  bool `json:"running"`
+	ExitCode int  `json:"exit_code"`
 }
 
 // Notice is one event of RouteEvents: its Kind is the event's name.
