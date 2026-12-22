@@ -3,8 +3,10 @@ package timeline
 import (
 	"math"
 	"slices"
+	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -29,10 +31,26 @@ type branches struct {
 	sent   map[*Item][]*Item
 }
 
-// report is what the Agent had reported at the Event number.
+// report is one report of the Agent, at the Event number: what it said, and
+// all the Agent had reported by then.
 type report struct {
 	number   uint64
+	at       time.Time
+	update   contract.SessionUpdate
 	semantic Semantic
+}
+
+// reported folds in one report the tool accepted.
+func (s *State) reported(u contract.SessionUpdate, at time.Time) {
+	s.semantic.update(u)
+	r := report{number: s.head, at: at, update: u, semantic: s.semantic}
+	s.past.reports = append(s.past.reports, r)
+	s.plans.take(r)
+}
+
+// reportsAt are the reports of the conversation as it stood at the Event at.
+func (b *branches) reportsAt(at uint64) []report {
+	return slices.DeleteFunc(slices.Clone(b.reports), func(r report) bool { return !b.holds(r.number, at) })
 }
 
 // rewind is one time the Session went back, at the Event number: the Events
@@ -88,24 +106,22 @@ func lastStart(items []*Item) int {
 // the Runs left behind used and changed still counts, since it happened.
 func (s *State) sessionRewound(e core.SessionRewound) bool {
 	s.past.rewinds = append(s.past.rewinds, rewind{kept: e.Kept, number: e.Number})
-	s.items, s.semantic = s.stoodAt(now)
+	s.items, s.semantic, s.plans = s.stoodAt(now)
 	s.wentBack()
 	return true
 }
 
 // stoodAt returns the conversation as it stood at the Event at, and what the
-// Agent had reported by then. The title is the one of now.
-func (s *State) stoodAt(at uint64) ([]*Item, Semantic) {
+// Agent had reported and planned by then. The title is the one of now.
+func (s *State) stoodAt(at uint64) ([]*Item, Semantic, plans) {
 	items := slices.DeleteFunc(slices.Clone(s.past.items), func(item *Item) bool { return !s.past.holds(s.past.made[item], at) })
-	then := Semantic{}
-	for _, r := range s.past.reports {
-		if s.past.holds(r.number, at) {
-			then = r.semantic
-		}
+	reports, then := s.past.reportsAt(at), Semantic{}
+	if last := len(reports) - 1; last >= 0 {
+		then = reports[last].semantic
 	}
 	semantic := s.semantic
 	semantic.Status, semantic.Steps = then.Status, slices.Clone(then.Steps)
-	return items, semantic
+	return items, semantic, plansOf(reports)
 }
 
 // Versions returns the messages that were sent in one another's place, message
@@ -123,6 +139,9 @@ func (s *State) Versions(message *Item) []*Item {
 type Branch struct {
 	Items    []*Item
 	Semantic Semantic
+	// EarlierPlans are the plans before the one in Semantic, as the State has
+	// them.
+	EarlierPlans []Plan
 	// Last started the last Run of the Branch: a Prompt goes on with the
 	// Branch after it.
 	Last models.MessageID
@@ -146,6 +165,6 @@ func (s *State) BranchOf(id models.MessageID) (Branch, bool) {
 	if i := slices.IndexFunc(s.past.rewinds, func(r rewind) bool { return r.number > s.past.made[last] }); i >= 0 {
 		end = s.past.rewinds[i].number - 1
 	}
-	items, semantic := s.stoodAt(end)
-	return Branch{Items: items, Semantic: semantic, Last: last.Message}, true
+	items, semantic, plans := s.stoodAt(end)
+	return Branch{Items: items, Semantic: semantic, EarlierPlans: plans.earlier, Last: last.Message}, true
 }

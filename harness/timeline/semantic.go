@@ -32,9 +32,12 @@ type Semantic struct {
 }
 
 // Done returns the number of steps in state done.
-func (m Semantic) Done() int {
+func (m Semantic) Done() int { return stepsDone(m.Steps) }
+
+// stepsDone is the number of steps in state done.
+func stepsDone(steps []Step) int {
 	n := 0
-	for _, step := range m.Steps {
+	for _, step := range steps {
 		if step.State == StepDone {
 			n++
 		}
@@ -42,14 +45,19 @@ func (m Semantic) Done() int {
 	return n
 }
 
-// update folds the arguments of one update_session call the tool accepted
-// in: an empty list of steps clears them, and no list keeps them. Arguments
-// that do not parse change nothing.
-func (m *Semantic) update(args []byte) {
+// updateOf reads the arguments of one update_session call. Arguments that do
+// not parse say nothing.
+func updateOf(args []byte) contract.SessionUpdate {
 	var u contract.SessionUpdate
 	if json.Unmarshal(args, &u) != nil {
-		return
+		return contract.SessionUpdate{}
 	}
+	return u
+}
+
+// update folds in what one update_session call reported: an empty list of
+// steps clears them, and no list keeps them.
+func (m *Semantic) update(u contract.SessionUpdate) {
 	if u.Title != "" {
 		m.Title = u.Title
 	}

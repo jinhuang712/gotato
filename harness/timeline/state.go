@@ -36,6 +36,7 @@ type State struct {
 	compacting   bool
 	compactionAt time.Time
 	semantic     Semantic
+	plans        plans
 
 	queue   []Queued
 	dropped []Queued
