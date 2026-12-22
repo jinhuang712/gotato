@@ -62,7 +62,7 @@ func TestTheComposerKeepsTheFocus(t *testing.T) {
 // openModels opens the model panel with a click on its button.
 func (r *rig) openModels() {
 	r.t.Helper()
-	_, label := r.app.modelLabel()
+	_, label := r.app.picker.modelLabel()
 	if err := r.tt.Click(label); err != nil {
 		r.t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func (r *rig) openModels() {
 // openEfforts opens the menu of the efforts with a click on its button.
 func (r *rig) openEfforts() {
 	r.t.Helper()
-	if err := r.tt.Click(effortName(r.app.effort())); err != nil {
+	if err := r.tt.Click(effortName(r.app.picker.effort())); err != nil {
 		r.t.Fatal(err)
 	}
 	r.tt.Advance(ended)

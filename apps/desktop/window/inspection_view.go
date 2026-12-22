@@ -62,7 +62,7 @@ func (a *App) contextView(cv *conversation, target inspectionTarget) {
 			a.collapseInspection()
 		}
 	})
-	if _, known := a.sizeOf(a.model()); target.card == cardContext && !known && a.sizes.asks == 0 && a.cfg.Backend != nil {
+	if _, known := a.sizeOf(a.picker.model()); target.card == cardContext && !known && a.sizes.asks == 0 && a.cfg.Backend != nil {
 		a.readSizes(a.cfg.Backend.SoftCeilings)
 	}
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(contextInset), s.Background(a.look.fill)).Children(func() {

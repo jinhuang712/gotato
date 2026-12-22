@@ -71,7 +71,7 @@ func (a *App) body() {
 	a.shortcuts()
 	basis := ui.AnimateTo(a.startHeight, foldMotion)
 	ui.Column().Hidden(func() bool { return a.pane() != paneBody }).Style(s.Grow(1), s.MinHeight(0)).
-		OnFileDrop(a.handPaths).OnFileDragOver(a.handing.over.Set).Children(func() {
+		OnFileDrop(a.handing.handPaths).OnFileDragOver(a.handing.over.Set).Children(func() {
 		ui.Column().Key("over-dock").Style(s.Grow(1), s.MinHeight(0), s.Basis(func() s.Length { return s.Px(basis.Get()) })).Children(func() {
 			ui.DynamicOn(a.convID, func(id string) {
 				if cv := a.convs[id]; cv != nil {
@@ -81,8 +81,8 @@ func (a *App) body() {
 				a.start()
 			})
 		})
-		a.dock()
-		a.underDock()
+		a.compose.dock()
+		a.compose.underDock()
 	})
 }
 

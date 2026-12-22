@@ -109,11 +109,11 @@ func (a *App) setSize(model string, tokens int) {
 // all of these.
 func (a *App) hintedSize() (contract.SoftCeiling, bool) {
 	prefs := a.prefs.Get()
-	if a.conv() == nil || a.running() || !prefs.SuggestSize || slices.Contains(prefs.SizesPutAway, a.model()) {
+	if a.conv() == nil || a.running() || !prefs.SuggestSize || slices.Contains(prefs.SizesPutAway, a.picker.model()) {
 		return contract.SoftCeiling{}, false
 	}
 	for _, size := range a.sizes.now.Get().Models {
-		if size.Model == a.model() && size.Suggested != nil {
+		if size.Model == a.picker.model() && size.Suggested != nil {
 			return size, true
 		}
 	}

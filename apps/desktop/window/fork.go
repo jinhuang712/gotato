@@ -19,7 +19,7 @@ var iconFork = icon(`<circle cx="4.5" cy="3.5" r="1.5"/><circle cx="11.5" cy="3.
 func (a *App) forkFrom(cv *conversation, it *timeline.Item) {
 	a.fork(cv.id, string(it.Message), cv.problem, func() {
 		if strings.TrimSpace(a.draft.Peek()) == "" {
-			a.write(a.adopt(it.Text, it.Files))
+			a.write(a.handing.adopt(it.Text, it.Files))
 		}
 	})
 }

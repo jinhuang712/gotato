@@ -87,7 +87,7 @@ func (a *App) contextBody(c CardPref) float32 {
 
 // contextWidth is the width of what the small card over the composer says.
 func (a *App) contextWidth() float32 {
-	figure, of := contextNow{a.conv().state().Context(), a.windowTokens()}.figure()
+	figure, of := contextNow{a.conv().state().Context(), a.picker.windowTokens()}.figure()
 	return textWidth("Context", sizeCaption) + gapLoose + textWidth(figure+" "+of, sizeCaption)
 }
 
@@ -99,7 +99,7 @@ func (a *App) contextCard(cv *conversation, card CardPref) cardFace {
 		title: "Context",
 		body: func() {
 			ctx := contextOf(cv)
-			ui.DynamicOn(func() contextNow { return contextNow{ctx.Get(), a.windowTokens()} }, func(now contextNow) {
+			ui.DynamicOn(func() contextNow { return contextNow{ctx.Get(), a.picker.windowTokens()} }, func(now contextNow) {
 				a.contextFace(card, now)
 			})
 		},

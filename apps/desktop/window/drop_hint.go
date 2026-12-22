@@ -8,11 +8,11 @@ import (
 // dropHint says, while files are dragged over the window, that letting go
 // attaches them: a small pill on the composer's upper edge and a thin ring
 // around it. What the composer holds stays in view, and nothing moves.
-func (a *App) dropHint() {
-	ui.Show(a.handing.over, func() {
-		ui.Box().Key("drop-ring").Style(filling, s.Radius(radiusComposer), s.Shadow(s.BoxShadow{Spread: dropRing, Color: a.look.muted, Inset: true}), dropMotion)
+func (h *handing) dropHint() {
+	ui.Show(h.over, func() {
+		ui.Box().Key("drop-ring").Style(filling, s.Radius(radiusComposer), s.Shadow(s.BoxShadow{Spread: dropRing, Color: h.a.look.muted, Inset: true}), dropMotion)
 		ui.Row().Key("drop-hint").Style(s.Position(s.Absolute), s.Top(-dropPill/2), s.Left(0), s.Width(s.Fill), s.Justify(s.Center), pillUp).Children(func() {
-			ui.Row().Style(s.Height(dropPill), s.Padding(0, dropPad), s.Radius(dropPill/2), s.Background(a.look.solid), s.TextColor(a.look.onSolid)).Children(func() {
+			ui.Row().Style(s.Height(dropPill), s.Padding(0, dropPad), s.Radius(dropPill/2), s.Background(h.a.look.solid), s.TextColor(h.a.look.onSolid)).Children(func() {
 				ui.Text("Drop to attach").Style(s.FontSize(sizeCaption), s.FontWeight(s.Weight(weightMedium)), s.SingleLine(true))
 			})
 		})

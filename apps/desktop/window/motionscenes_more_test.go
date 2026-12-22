@@ -144,7 +144,7 @@ func attachFadeScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 // which closes the panel and takes the effort away.
 func selectorPanelScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 	r := newRig(t)
-	_, label := r.app.modelLabel()
+	_, label := r.app.picker.modelLabel()
 	return r.tt, composerCut, func(roll func(int)) {
 		if err := r.tt.Click(label); err != nil {
 			t.Fatal(err)

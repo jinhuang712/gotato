@@ -37,7 +37,7 @@ func (a *App) editMessage(it *timeline.Item) {
 	}
 	a.stayHere()
 	a.back.Set(goingBack{key: it.ID, before: it.Message, edits: true, kept: a.draft.Peek()})
-	a.write(a.adopt(it.Text, it.Files))
+	a.write(a.handing.adopt(it.Text, it.Files))
 }
 
 // rewindTo picks an earlier message as the point to go back to: the next
@@ -82,7 +82,7 @@ func (a *App) promptBack(cv *conversation, p contract.Prompt, back goingBack) {
 	a.cfg.Post(func() {
 		if err != nil && a.selected.Peek() == cv.id && !ui.Untrack(a.goesBack) && a.draft.Peek() == back.kept {
 			cv.problem.Set(a.refused(cv, p.Text, err))
-			a.write(a.adopt(p.Text, p.Attachments))
+			a.write(a.handing.adopt(p.Text, p.Attachments))
 			a.back.Set(back)
 			return
 		}

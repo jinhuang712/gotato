@@ -76,7 +76,7 @@ func (v *mcpView) mcpContext() {
 	v.mcpProblems()
 	ui.Dynamic(func() {
 		usage := estimateMCP(v.list.Get())
-		v.mcpTotal(usage, a.windowTokens())
+		v.mcpTotal(usage, a.picker.windowTokens())
 		if v.by.Get() == mcpByTool {
 			v.mcpBreakdown("Tool", usage.tools)
 		} else {

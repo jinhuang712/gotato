@@ -143,6 +143,6 @@ func TestTheMenuSaysWhatASuggestionNeeds(t *testing.T) {
 
 func TestSnapshotSuggestedSize(t *testing.T) {
 	a, _ := sampleConversation(t, nil)
-	a.sizes.now.Set(suggestedFor(a.model()))
+	a.sizes.now.Set(suggestedFor(a.picker.model()))
 	snap(t, "suggested-size", snapWidth, snapHeight, a.View)
 }

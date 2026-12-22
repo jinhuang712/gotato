@@ -31,21 +31,21 @@ func kindOf(path string) string {
 }
 
 // handPaths hands over the files at paths.
-func (a *App) handPaths(paths []string) {
+func (h *handing) handPaths(paths []string) {
 	files := make([]contract.Attachment, len(paths))
 	for i, path := range paths {
 		files[i] = contract.Attachment{Label: kindOf(path), Path: path}
 	}
-	a.hand(files)
+	h.hand(files)
 }
 
 // hand puts the chips of files where the caret is. The Label of each file is
 // its kind, and gets the next number of the conversation.
-func (a *App) hand(files []contract.Attachment) {
-	if len(files) == 0 || a.composer == nil {
+func (h *handing) hand(files []contract.Attachment) {
+	if len(files) == 0 || h.a.composer == nil {
 		return
 	}
-	known, next := maps.Clone(a.handing.files.Peek()), a.lastNumber()
+	known, next := maps.Clone(h.files.Peek()), h.lastNumber()
 	chips := make([]string, len(files))
 	for i, f := range files {
 		next++
@@ -53,9 +53,9 @@ func (a *App) hand(files []contract.Attachment) {
 		file := handed{Attachment: f, key: keyOf(f)}
 		known[f.Label], chips[i] = file, file.chip()
 	}
-	a.handing.files.Set(known)
-	text := []rune(a.draft.Peek())
-	start, end := a.composer.TextSelection()
+	h.files.Set(known)
+	text := []rune(h.a.draft.Peek())
+	start, end := h.a.composer.TextSelection()
 	start, end = min(start, len(text)), min(end, len(text))
 	put := strings.Join(chips, " ")
 	if start > 0 && needsSpace(text[start-1]) && !strings.ContainsRune("([{\"'", text[start-1]) {
@@ -64,8 +64,8 @@ func (a *App) hand(files []contract.Attachment) {
 	if end < len(text) && (unicode.IsLetter(text[end]) || unicode.IsDigit(text[end])) && needsSpace(text[end]) {
 		put += " "
 	}
-	a.composer.ReplaceText(start, end, put)
-	a.focusComposer()
+	h.a.composer.ReplaceText(start, end, put)
+	h.a.focusComposer()
 }
 
 // firstWide is the first of the scripts that are written with no space
@@ -80,12 +80,12 @@ func isSpace(r rune) bool { return unicode.IsSpace(r) && r != chipEdge }
 
 // lastNumber is the highest number a file of the open conversation has: in
 // its messages, its queue and the draft.
-func (a *App) lastNumber() int {
+func (h *handing) lastNumber() int {
 	last := 0
-	for _, f := range a.handing.files.Peek() {
+	for _, f := range h.files.Peek() {
 		last = max(last, numberIn(f.Label))
 	}
-	if cv := ui.Untrack(a.conv); cv != nil {
+	if cv := ui.Untrack(h.a.conv); cv != nil {
 		for _, f := range cv.files() {
 			last = max(last, numberIn(f.Label))
 		}
@@ -116,8 +116,8 @@ func (cv *conversation) files() []contract.Attachment {
 // adopt takes the files of a message for the draft, and returns the message's
 // text as the composer holds it. A file whose label the draft gave another
 // file gets the next number, in the text too.
-func (a *App) adopt(text string, files []contract.Attachment) string {
-	known, next := maps.Clone(a.handing.files.Peek()), a.lastNumber()
+func (h *handing) adopt(text string, files []contract.Attachment) string {
+	known, next := maps.Clone(h.files.Peek()), h.lastNumber()
 	named := map[string]handed{}
 	for _, f := range files {
 		f.Note = ""
@@ -130,34 +130,34 @@ func (a *App) adopt(text string, files []contract.Attachment) string {
 		}
 		known[file.Label], named[f.Label] = file, file
 	}
-	a.handing.files.Set(known)
+	h.files.Set(known)
 	return written(text, named)
 }
 
 // unhand takes a file out of the draft: each of its chips, with the space
 // that would be left over. The caret stays beside the words it was at.
-func (a *App) unhand(label string) {
-	_, caret := a.composer.TextSelection()
-	for _, c := range slices.Backward(chipsIn(a.draft.Peek(), a.handing.files.Peek())) {
+func (h *handing) unhand(label string) {
+	_, caret := h.a.composer.TextSelection()
+	for _, c := range slices.Backward(chipsIn(h.a.draft.Peek(), h.files.Peek())) {
 		if c.file.Label != label {
 			continue
 		}
-		if cut := a.cutChip(c); caret > c.start {
+		if cut := h.cutChip(c); caret > c.start {
 			caret = max(c.start, caret-cut)
 		}
 	}
-	a.composer.SetTextSelection(caret, caret)
-	a.focusComposer()
+	h.a.composer.SetTextSelection(caret, caret)
+	h.a.focusComposer()
 }
 
 // pasteInto returns what a paste into the composer does: it hands over the
 // files copied in Finder, or an image copied with no text, and leaves any
 // other paste to the composer. An app that copies text often puts a picture
 // of it on the clipboard too.
-func (a *App) pasteInto(clipboard ui.Clipboard) func(text string) bool {
+func (h *handing) pasteInto(clipboard ui.Clipboard) func(text string) bool {
 	return func(text string) bool {
 		if paths, err := clipboard.Data(transfer.FileList).Files(); err == nil && len(paths) > 0 {
-			a.handPaths(paths)
+			h.handPaths(paths)
 			return true
 		}
 		if text != "" {
@@ -167,19 +167,23 @@ func (a *App) pasteInto(clipboard ui.Clipboard) func(text string) bool {
 		if err != nil || len(data) == 0 {
 			return false
 		}
-		a.hand([]contract.Attachment{{Label: contract.AttachedImage, Data: data}})
+		h.hand([]contract.Attachment{{Label: contract.AttachedImage, Data: data}})
 		return true
 	}
 }
 
 // AttachFiles lets the person pick files to hand over. It is what the menu's
 // Attach Files does.
-func (a *App) AttachFiles() {
-	if a.cfg.PickFiles == nil || a.pane() != paneBody {
+func (a *App) AttachFiles() { a.handing.pickFiles() }
+
+// pickFiles asks the person for files while the conversation shows, and hands
+// over those they pick.
+func (h *handing) pickFiles() {
+	if h.a.cfg.PickFiles == nil || h.a.pane() != paneBody {
 		return
 	}
 	go func() {
-		paths := a.cfg.PickFiles(a.cfg.Home)
-		a.cfg.Post(func() { a.handPaths(paths) })
+		paths := h.a.cfg.PickFiles(h.a.cfg.Home)
+		h.a.cfg.Post(func() { h.handPaths(paths) })
 	}()
 }

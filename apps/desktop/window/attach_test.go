@@ -195,7 +195,7 @@ func TestAChipWithoutItsEdgesNamesItsFile(t *testing.T) {
 	chip := strings.Trim(r.app.draft.Peek(), string(chipEdge))
 	r.paste(transfer.New(transfer.NewItem(transfer.Bytes(transfer.Text, []byte(chip)))))
 	r.wantDraft("[Image #1][Image #1]")
-	if files := r.app.carried(chip); len(files) != 1 {
+	if files := r.app.handing.carried(chip); len(files) != 1 {
 		t.Errorf("the pasted chip names %d files", len(files))
 	}
 }
@@ -317,9 +317,9 @@ func TestARefusedMessageKeepsItsFiles(t *testing.T) {
 		t.Errorf("the composer shows %q", got)
 	}
 	text := r.app.draft.Peek()
-	files := r.app.carried(text)
+	files := r.app.handing.carried(text)
 	r.app.draft.Set("")
-	r.app.dropSent()
+	r.app.handing.dropSent()
 	r.app.sent("s1", said(text), files, errRefused)
 	if got := r.tiles(); !slices.Equal(got, []string{"Image #1"}) {
 		t.Errorf("after another message the composer shows %q", got)
@@ -409,11 +409,11 @@ func TestASentMessageShowsItsFiles(t *testing.T) {
 	}
 	settle(r.tt)
 	r.wantDraft("Does [Image #3] match [File #2]?")
-	if files := r.app.carried(r.app.draft.Peek()); len(files) != 2 || files[0].Path != shot || files[1].Path != script {
+	if files := r.app.handing.carried(r.app.draft.Peek()); len(files) != 2 || files[0].Path != shot || files[1].Path != script {
 		t.Errorf("the edited message carries %+v", files)
 	}
 	r.app.stayHere()
-	if files := r.app.carried(r.app.draft.Peek()); len(files) != 1 || files[0].Path != "" {
+	if files := r.app.handing.carried(r.app.draft.Peek()); len(files) != 1 || files[0].Path != "" {
 		t.Errorf("the draft that was put aside carries %+v", files)
 	}
 }

@@ -36,7 +36,7 @@ const (
 
 // partsBar and the full meter keep the same scale, category colors and order.
 func (a *App) partsBar(ctx timeline.Context, height float32) ui.Element {
-	return a.contextMeter(ctx, a.windowTokens(), height, nil)
+	return a.contextMeter(ctx, a.picker.windowTokens(), height, nil)
 }
 
 // percent turns a share into a percentage, and half is half of one.

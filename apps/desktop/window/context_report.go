@@ -67,7 +67,7 @@ func (a *App) contextJSON(cv *conversation) string {
 	state := cv.live.Peek()
 	var r contextReport
 	r.Context.Context = state.Context()
-	r.Context.WindowTokens = a.windowTokens()
+	r.Context.WindowTokens = a.picker.windowTokens()
 	r.Turns = state.Turns()
 	requests := state.Requests()
 	r.Totals = timeline.Sum(requests)

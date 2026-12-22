@@ -37,7 +37,7 @@ func (a *App) usedActOf(card string, it usedItem) usedAct {
 	switch card {
 	case cardFiles:
 		return usedAct{
-			click: func() { a.openFile(handed{Path: it.Detail}) },
+			click: func() { a.handing.openFile(handed{Path: it.Detail}) },
 			menu: func(m *letterMenu) {
 				m.Item("Copy path", ui.KeyC).OnClick(func() { c.WriteClipboard(it.Detail) })
 				if a.cfg.Reveal != nil {

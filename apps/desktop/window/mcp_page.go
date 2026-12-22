@@ -73,7 +73,7 @@ func (v *mcpSession) head() {
 			ui.Text("tokens").Style(quiet)
 			ui.Spacer()
 			ui.Text(func() string {
-				window := a.windowTokens()
+				window := a.picker.windowTokens()
 				if window <= 0 {
 					return ""
 				}

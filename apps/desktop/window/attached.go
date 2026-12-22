@@ -73,8 +73,8 @@ const (
 // and closes the composer as the first file comes and the last one leaves. It
 // stays made while it is closed, since a tile moves only in a row that showed
 // before it.
-func (a *App) handedStrip() {
-	files := ui.NewMemoFunc(func() []handed { return namedIn(a.draft.Get(), a.handing.files.Get()) }, nil)
+func (h *handing) handedStrip() {
+	files := ui.NewMemoFunc(func() []handed { return namedIn(h.a.draft.Get(), h.files.Get()) }, nil)
 	several := func() bool { return len(files.Get()) > 1 }
 	open := ui.AnimateTo(func() float32 {
 		if len(files.Get()) == 0 {
@@ -84,7 +84,7 @@ func (a *App) handedStrip() {
 	}, foldMotion)
 	ui.Row().Key("handed").Style(s.Align(s.Start), s.Gap(tileGap), s.Margin(-tileOver, 0, 0, 0), s.Padding(tileOver, padControl, 0, padControl), s.Overflow(s.ScrollX), s.NoShrink(true),
 		s.Height(func() float32 { return tileOver + open.Get()*(tileSize+gapLoose) })).Children(func() {
-		ui.For(files.Get, func(f handed) string { return f.Label }, func(f handed) { a.tile(f, several) })
+		ui.For(files.Get, func(f handed) string { return f.Label }, func(f handed) { h.tile(f, several) })
 	})
 }
 
@@ -92,47 +92,47 @@ func (a *App) handedStrip() {
 // It shows its number while there are several, to tell which chip is which.
 // A pointer that moves on it lights its chip; one at rest, under which the tile
 // slid, points at nothing.
-func (a *App) tile(f handed, several func() bool) {
+func (h *handing) tile(f handed, several func() bool) {
 	ui.Box().Key("tile-"+f.Label).Group().Style(s.NoShrink(true), tileMotion).
-		OnPointerMove(func(_, _ float32) { a.handing.lit.Set(f.Label) }).
+		OnPointerMove(func(_, _ float32) { h.lit.Set(f.Label) }).
 		OnHover(func(in bool) {
-			if !in && a.handing.lit.Peek() == f.Label {
-				a.handing.lit.Set("")
+			if !in && h.lit.Peek() == f.Label {
+				h.lit.Set("")
 			}
 		}).Children(func() {
-		a.opens(f).Style(s.Width(tileSize), s.Height(tileSize), s.Radius(radiusControl)).Children(func() {
-			picture := a.thumb(f)
+		h.opens(f).Style(s.Width(tileSize), s.Height(tileSize), s.Radius(radiusControl)).Children(func() {
+			picture := h.a.thumb(f)
 			ui.Show(func() bool { return picture.Get() != nil }, func() {
-				a.picture(picture, radiusControl)
-				ui.Show(several, func() { a.badge(f) })
-			}, func() { a.namedTile(f, several) })
+				h.picture(picture, radiusControl)
+				ui.Show(several, func() { h.badge(f) })
+			}, func() { h.namedTile(f, several) })
 		})
 		ui.ButtonBase().Key("unhand-"+f.Label).Label("Remove "+f.Plain()).
 			Style(s.Position(s.Absolute), s.Top(tileInset), s.Right(tileInset), s.Width(tileClose), s.Height(tileClose), s.Radius(tileClose/2),
 				s.Align(s.Center), s.Justify(s.Center), s.Background(onPicture), s.TextColor(onPictureText),
 				s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).
 			Children(func() { ui.Icon(iconClose).Style(s.Width(tileCloseIcon), s.Height(tileCloseIcon)) }).
-			OnClick(func() { a.unhand(f.Label) })
+			OnClick(func() { h.unhand(f.Label) })
 	})
 }
 
 // namedTile fills a tile with the file's name, for a file with no picture. One
 // whose picture is being made shows its ground alone at first, since most
 // pictures are there before a name could be read.
-func (a *App) namedTile(f handed, several func() bool) {
+func (h *handing) namedTile(f handed, several func() bool) {
 	named := ui.NewAnimated(1, ui.Animation{Duration: fadeTime, Delay: nameWait, NonMotion: true})
-	if a.pictured(f) {
+	if h.a.pictured(f) {
 		named.Jump(0)
 		named.Set(1)
 	}
-	ui.Box().Style(filling, s.Background(a.look.fill2))
+	ui.Box().Style(filling, s.Background(h.a.look.fill2))
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(tilePad), s.Align(s.Start), ui.LiveOpacity(named)).Children(func() {
-		ui.Row().Style(s.Gap(tileInset), s.TextColor(a.look.text2)).Children(func() {
-			a.fileIcon(f)
-			ui.Show(several, func() { a.numberOf(f) })
+		ui.Row().Style(s.Gap(tileInset), s.TextColor(h.a.look.text2)).Children(func() {
+			h.fileIcon(f)
+			ui.Show(several, func() { h.numberOf(f) })
 		})
 		ui.Spacer()
-		ui.Text(f.name()).Style(s.FontSize(sizeTile), s.LineHeight(tileLine), s.MaxLines(2), s.TextColor(a.look.text))
+		ui.Text(f.name()).Style(s.FontSize(sizeTile), s.LineHeight(tileLine), s.MaxLines(2), s.TextColor(h.a.look.text))
 	})
 }
 
@@ -140,7 +140,7 @@ func (a *App) namedTile(f handed, several func() bool) {
 const nameWait = 400 * time.Millisecond
 
 // fileIcon builds the icon of a file with no picture.
-func (a *App) fileIcon(f handed) {
+func (h *handing) fileIcon(f handed) {
 	mark := iconFile
 	if strings.HasPrefix(f.Label, contract.AttachedFolder) {
 		mark = iconFolder
@@ -150,7 +150,7 @@ func (a *App) fileIcon(f handed) {
 
 // numberOf builds a file's number, the one its chip in the text has, unless
 // the file is alone.
-func (a *App) numberOf(f handed) {
+func (h *handing) numberOf(f handed) {
 	if f.alone {
 		return
 	}
@@ -160,21 +160,21 @@ func (a *App) numberOf(f handed) {
 // opens builds the button that a file shows as. A press opens an image or a
 // document in the app the system picks for it, and shows any other file in
 // Finder; a right click offers its path.
-func (a *App) opens(f handed) ui.Element {
+func (h *handing) opens(f handed) ui.Element {
 	b := ui.ButtonBase().Label(f.Plain() + ", " + f.name()).Tooltip(f.name()).Style(s.Overflow(s.Clip))
 	if f.Path == "" {
 		return b
 	}
-	a.pathMenu(b, f.Path)
-	return b.OnClick(func() { a.openFile(f) })
+	h.a.pathMenu(b, f.Path)
+	return b.OnClick(func() { h.openFile(f) })
 }
 
 // openFile opens a file the person handed over.
-func (a *App) openFile(f handed) {
-	open := a.cfg.Reveal
+func (h *handing) openFile(f handed) {
+	open := h.a.cfg.Reveal
 	// [SECURITY] opening a script or an app would run it, so only what the system shows is opened.
-	if a.pictured(f) {
-		open = a.cfg.OpenPath
+	if h.a.pictured(f) {
+		open = h.a.cfg.OpenPath
 	}
 	if open != nil && f.Path != "" {
 		open(f.Path)
@@ -184,9 +184,9 @@ func (a *App) openFile(f handed) {
 // picture fills its parent, rounded by radius, with a file's picture, cut at
 // its end when its shape is another. A hairline over it keeps a white page
 // apart from a white window.
-func (a *App) picture(of *ui.Signal[ui.ImageSource], radius float32) {
+func (h *handing) picture(of *ui.Signal[ui.ImageSource], radius float32) {
 	ui.Image(of).Fit(ui.Cover).ObjectPosition(0, 0).Style(filling, pictureMotion)
-	ui.Box().Style(filling, s.ZIndex(1), s.Radius(radius), s.Shadow(s.BoxShadow{Spread: hairline, Color: a.look.line2, Inset: true}))
+	ui.Box().Style(filling, s.ZIndex(1), s.Radius(radius), s.Shadow(s.BoxShadow{Spread: hairline, Color: h.a.look.line2, Inset: true}))
 }
 
 // pictureMotion fades in a picture that was made after its place showed.
@@ -196,10 +196,10 @@ var pictureMotion = s.Of(s.Enter(s.Opacity(0)), ui.Animate(&ui.Transition{Animat
 var filling = s.Of(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Width(s.Fill), s.Height(s.Fill))
 
 // badge puts a file's number on its picture, unless the file is alone.
-func (a *App) badge(f handed) {
+func (h *handing) badge(f handed) {
 	if f.alone {
 		return
 	}
 	ui.Row().Style(s.Position(s.Absolute), s.Left(tileInset), s.Bottom(tileInset), s.Height(badgeSize), s.MinWidth(badgeSize), s.Padding(0, tileInset),
-		s.Radius(badgeSize/2), s.Justify(s.Center), s.Background(onPicture), s.TextColor(onPictureText)).Children(func() { a.numberOf(f) })
+		s.Radius(badgeSize/2), s.Justify(s.Center), s.Background(onPicture), s.TextColor(onPictureText)).Children(func() { h.numberOf(f) })
 }

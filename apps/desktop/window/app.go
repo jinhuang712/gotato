@@ -150,6 +150,10 @@ type App struct {
 	effortOpen   *ui.Signal[bool]
 	// sendOpen says whether the menu of ways to send shows.
 	sendOpen *ui.Signal[bool]
+	// picker is the choice of the model and the effort, and compose the
+	// composer with its controls.
+	picker  modelPicker
+	compose composerView
 	// settingsShown says the Settings view shows in place of the
 	// conversation, and settingsPage which of its pages is open.
 	settingsShown *ui.Signal[bool]
@@ -268,7 +272,9 @@ func (a *App) initViews() {
 	a.sizes = newCompactSizes()
 	a.rules = newKeptRules(a)
 	a.suggested = newSuggestedRules(a)
-	a.handing = newHanding()
+	a.handing = newHanding(a)
+	a.picker = newModelPicker(a)
+	a.compose = newComposerView(a)
 	a.thumbs = newThumbs()
 	a.lift = newLifting()
 	a.rename = newRenaming(a)

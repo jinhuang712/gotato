@@ -42,6 +42,8 @@ func (f handed) number() string {
 // the next message carries: those whose chip it holds. So deleting a chip
 // takes its file out, and undoing that puts it back.
 type handing struct {
+	// a is the App the files are handed over in.
+	a *App
 	// files are the files the draft may name, by label.
 	files *ui.Signal[map[string]handed]
 	// over says files are dragged over the window, and lit is the label of the
@@ -53,8 +55,8 @@ type handing struct {
 	sent map[string][]handed
 }
 
-func newHanding() handing {
-	return handing{files: ui.NewSignalFunc(map[string]handed{}, nil), over: ui.NewSignal(false), lit: ui.NewSignal(""), sent: map[string][]handed{}}
+func newHanding(a *App) handing {
+	return handing{a: a, files: ui.NewSignalFunc(map[string]handed{}, nil), over: ui.NewSignal(false), lit: ui.NewSignal(""), sent: map[string][]handed{}}
 }
 
 // keyOf is the key of a file's picture: the hash of a file with no path, and
@@ -84,9 +86,9 @@ func namedIn(text string, files map[string]handed) []handed {
 }
 
 // carried returns the files that the composer's text names.
-func (a *App) carried(text string) []contract.Attachment {
+func (h *handing) carried(text string) []contract.Attachment {
 	var out []contract.Attachment
-	for _, f := range namedIn(text, a.handing.files.Peek()) {
+	for _, f := range namedIn(text, h.files.Peek()) {
 		out = append(out, f.Attachment)
 	}
 	return out
@@ -96,16 +98,16 @@ func (a *App) carried(text string) []contract.Attachment {
 // was just sent from here fades in, as its files leave the composer, and any
 // other is there. A pasted image, which has a path only once it was sent,
 // keeps the picture it had.
-func (a *App) arrival(text string, files []handed) s.Attr {
+func (h *handing) arrival(text string, files []handed) s.Attr {
 	text = strings.TrimSpace(text)
-	before, ok := a.handing.sent[text]
+	before, ok := h.sent[text]
 	if !ok {
 		return s.Attr{}
 	}
-	delete(a.handing.sent, text)
+	delete(h.sent, text)
 	for i, f := range files {
 		if i < len(before) {
-			a.thumbs.rename(before[i].key, f.key)
+			h.a.thumbs.rename(before[i].key, f.key)
 		}
 	}
 	shown := ui.NewAnimated(0, fadeMotion)
@@ -115,13 +117,13 @@ func (a *App) arrival(text string, files []handed) s.Attr {
 
 // dropSent lets go of the files that neither the draft nor the one an Edit
 // put aside names, once a message was taken.
-func (a *App) dropSent() {
-	known := a.handing.files.Peek()
+func (h *handing) dropSent() {
+	known := h.files.Peek()
 	kept := map[string]handed{}
-	for _, f := range namedIn(a.draft.Peek()+"\n"+a.back.Peek().kept, known) {
+	for _, f := range namedIn(h.a.draft.Peek()+"\n"+h.a.back.Peek().kept, known) {
 		kept[f.Label] = f
 	}
 	if len(kept) != len(known) {
-		a.handing.files.Set(kept)
+		h.files.Set(kept)
 	}
 }

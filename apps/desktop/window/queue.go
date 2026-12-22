@@ -135,7 +135,7 @@ func (a *App) withdraw(id models.MessageID, then func(text string)) {
 // takeUp puts a message that was not sent in the composer, over what the
 // person is typing.
 func (a *App) takeUp(text string, files []contract.Attachment) {
-	text = a.adopt(text, files)
+	text = a.handing.adopt(text, files)
 	if typed := a.draft.Peek(); strings.TrimSpace(typed) != "" {
 		text += "\n\n" + typed
 	}

@@ -101,7 +101,7 @@ func TestAQueuedMessageComesBackWithItsFiles(t *testing.T) {
 	k.daemon.back = contract.JoinAttachments("read [File #1]", []contract.Attachment{file})
 	k.pressOn("q1", "Edit")
 	k.until("the file is in the composer", func() bool {
-		got := k.app.carried(k.app.draft.Peek())
+		got := k.app.handing.carried(k.app.draft.Peek())
 		return len(got) == 1 && got[0].Path == file.Path
 	})
 }

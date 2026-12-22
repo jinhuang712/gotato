@@ -107,7 +107,7 @@ func (a *App) fileCell(f timeline.FileChange, selected *ui.Signal[string]) {
 		cell.Style(s.When(func() bool { return selected.Get() == f.Path }, s.Background(a.look.fill2)))
 		cell.OnClick(func() { selected.Set(f.Path) })
 	} else if !f.Deleted {
-		cell.OnClick(func() { a.openFile(handed{Path: f.Path}) })
+		cell.OnClick(func() { a.handing.openFile(handed{Path: f.Path}) })
 	}
 	cell.Children(func() {
 		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { a.kindMark(changeKind(f), iconSize) })

@@ -14,38 +14,38 @@ const effortWidth = 170
 // the menu that changes it. The menu lists only the efforts the model takes.
 // A model that takes one effort shows it as words alone, since there is
 // nothing to choose, and one that takes none shows nothing.
-func (a *App) effortButton() {
-	ui.Show(func() bool { return len(a.modelEfforts()) > 1 }, a.effortMenuButton, func() {
-		ui.Show(func() bool { return len(a.modelEfforts()) == 1 }, a.effortWords)
+func (p *modelPicker) effortButton() {
+	ui.Show(func() bool { return len(p.modelEfforts()) > 1 }, p.effortMenuButton, func() {
+		ui.Show(func() bool { return len(p.modelEfforts()) == 1 }, p.effortWords)
 	})
 }
 
 // effortMenuButton builds the button of the efforts and its menu.
-func (a *App) effortMenuButton() {
-	closeWithButton(a.effortOpen)
-	b := footerButton("effort", a.effortOpen).Style(footerMotion).Tooltip("Effort")
-	b.Children(a.effortLabel)
+func (p *modelPicker) effortMenuButton() {
+	closeWithButton(p.a.effortOpen)
+	b := footerButton("effort", p.a.effortOpen).Style(footerMotion).Tooltip("Effort")
+	b.Children(p.effortLabel)
 	b.OnClick(func() {
-		a.effortOpen.Set(!a.effortOpen.Peek())
+		p.a.effortOpen.Set(!p.a.effortOpen.Peek())
 	})
-	a.popover(b, a.effortOpen, func(panel ui.Element) {
-		a.floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(effortWidth), panelMotion).
+	p.a.popover(b, p.a.effortOpen, func(panel ui.Element) {
+		p.a.floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(effortWidth), panelMotion).
 			FocusGroup(ui.Vertical)
-		ui.For(a.modelEfforts, func(e string) string { return e }, a.effortRow)
+		ui.For(p.modelEfforts, func(e string) string { return e }, p.effortRow)
 	})
 }
 
 // effortWords names the one effort a model takes where its button would
 // stand, with no ground under the pointer.
-func (a *App) effortWords() {
+func (p *modelPicker) effortWords() {
 	ui.Box().Key("effort-words").Style(style.Height(controlHeight), style.Padding(0, padControl, 0, padControl), style.FontSize(sizeUI), style.Justify(style.Center), footerMotion).
-		Tooltip("Effort").Children(a.effortLabel)
+		Tooltip("Effort").Children(p.effortLabel)
 }
 
 // effortLabel is the effort of the next Run, as a word, muted and leaning a
 // little, so that it reads apart from the model's name beside it.
-func (a *App) effortLabel() {
-	ui.Text(func() string { return effortName(a.effort()) }).Style(style.TextColor(a.look.muted), style.Skew(effortLean, 0), style.SingleLine(true))
+func (p *modelPicker) effortLabel() {
+	ui.Text(func() string { return effortName(p.effort()) }).Style(style.TextColor(p.a.look.muted), style.Skew(effortLean, 0), style.SingleLine(true))
 }
 
 // effortLean is how far the effort's word leans to the right, in degrees.
@@ -76,14 +76,14 @@ const footerLeaves = 120 * time.Millisecond
 
 // effortRow builds the row of one effort, which takes the focus as the menu
 // opens while it is the effort in use. Picking it closes the menu.
-func (a *App) effortRow(effort string) {
-	inUse := func() bool { return a.effort() == effort }
-	row := a.menuRow("effort-"+effort, effortName(effort), inUse)
+func (p *modelPicker) effortRow(effort string) {
+	inUse := func() bool { return p.effort() == effort }
+	row := p.a.menuRow("effort-"+effort, effortName(effort), inUse)
 	if ui.Untrack(inUse) {
 		row.AutoFocus()
 	}
 	row.OnClick(func() {
-		a.pickedEffort.Set(effort)
-		a.effortOpen.Set(false)
+		p.a.pickedEffort.Set(effort)
+		p.a.effortOpen.Set(false)
 	})
 }

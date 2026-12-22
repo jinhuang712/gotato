@@ -11,17 +11,17 @@ import (
 
 // runControls keeps Stop at the right edge throughout a Run. A draft
 // adds the ways to send on its left without moving the stop target.
-func (a *App) runControls(size ui.Reader[ui.Size]) {
-	empty := func() bool { return strings.TrimSpace(a.draft.Get()) == "" }
+func (c *composerView) runControls(size ui.Reader[ui.Size]) {
+	empty := func() bool { return strings.TrimSpace(c.a.draft.Get()) == "" }
 	typed := func() bool { return !empty() }
-	ui.Show(a.running, func() {
+	ui.Show(c.a.running, func() {
 		ui.Row().Style(s.NoShrink(true), s.Gap(gapLoose+2)).Children(func() {
-			ui.Show(typed, func() { a.nextStepButton(size) })
-			a.round("stop", iconStop, "Stop").OnClick(a.abort)
+			ui.Show(typed, func() { c.nextStepButton(size) })
+			c.a.round("stop", iconStop, "Stop").OnClick(c.a.abort)
 		})
 	}, func() {
-		a.round("send", iconUp, "Send").Disabled(empty).Style(s.When(typed, solidLook)).OnClick(func() {
-			a.send(contract.MessageSteer)
+		c.a.round("send", iconUp, "Send").Disabled(empty).Style(s.When(typed, solidLook)).OnClick(func() {
+			c.a.send(contract.MessageSteer)
 		})
 	})
 }
@@ -36,43 +36,43 @@ var sendAction = s.Of(s.TextColor(colors.onSolid), s.Hover(s.Opacity(sendHover))
 
 // nextStepButton names when Enter takes effect. The chevron opens the
 // menu without sending the message.
-func (a *App) nextStepButton(size ui.Reader[ui.Size]) {
-	ui.Row().Style(s.Radius(sendSize/2), s.Background(a.look.solid)).Children(func() {
+func (c *composerView) nextStepButton(size ui.Reader[ui.Size]) {
+	ui.Row().Style(s.Radius(sendSize/2), s.Background(c.a.look.solid)).Children(func() {
 		const dividerAlpha = 0.28
 		const label = "Send at the next step"
 		ui.ButtonBase().Key("send").Label(label).Tooltip(label).
 			Style(s.Height(sendSize), s.Padding(0, padControl, 0, padControl+gapTight/2), sendAction).
-			OnClick(func() { a.send(contract.MessageSteer) }).Children(func() {
+			OnClick(func() { c.a.send(contract.MessageSteer) }).Children(func() {
 			ui.Row().Style(s.Gap(gapTight)).Children(func() {
 				ui.Show(func() bool { return size.Get().Width > hideSendArrowAt }, func() {
-					a.mark(iconUp, a.look.onSolid, iconSize)
+					c.a.mark(iconUp, c.a.look.onSolid, iconSize)
 				})
 				ui.Text("Next step").Style(s.FontSize(sizeUI), s.FontWeight(s.Weight(weightMedium)), s.SingleLine(true))
 			})
 		})
-		ui.Box().Style(s.Width(1), s.Height(iconSize), s.Background(a.look.onSolid.Alpha(dividerAlpha)))
-		a.sendMenu()
+		ui.Box().Style(s.Width(1), s.Height(iconSize), s.Background(c.a.look.onSolid.Alpha(dividerAlpha)))
+		c.sendMenu()
 	})
 }
 
 // sendMenu builds the menu of the ways to send a message while a Run goes.
 // Its first way takes the focus as the menu shows.
-func (a *App) sendMenu() {
-	closeWithButton(a.sendOpen)
-	b := a.iconButtonOf("send-mode", iconDown, "Ways to send", sendSize, iconSize-2).
-		Style(sendAction, s.When(a.sendOpen, s.Background(a.look.onSolid.Alpha(alphaLineStrong)))).
-		OnClick(func() { a.sendOpen.Set(!a.sendOpen.Peek()) })
-	a.popover(b, a.sendOpen, func(panel ui.Element) {
-		a.floating(panel, radiusPanel).Style(s.Margin(panelGap, 0), s.Padding(panelPad), s.Width(sendMenuWidth), panelMotion).
+func (c *composerView) sendMenu() {
+	closeWithButton(c.a.sendOpen)
+	b := c.a.iconButtonOf("send-mode", iconDown, "Ways to send", sendSize, iconSize-2).
+		Style(sendAction, s.When(c.a.sendOpen, s.Background(c.a.look.onSolid.Alpha(alphaLineStrong)))).
+		OnClick(func() { c.a.sendOpen.Set(!c.a.sendOpen.Peek()) })
+	c.a.popover(b, c.a.sendOpen, func(panel ui.Element) {
+		c.a.floating(panel, radiusPanel).Style(s.Margin(panelGap, 0), s.Padding(panelPad), s.Width(sendMenuWidth), panelMotion).
 			FocusGroup(ui.Vertical)
 		for i, way := range sendWays {
-			line := a.menuLine("way-"+way.kind, way.label, strings.Join(a.keys[way.action].caps(), ""))
+			line := c.a.menuLine("way-"+way.kind, way.label, strings.Join(c.a.keys[way.action].caps(), ""))
 			if i == 0 {
 				line.AutoFocus()
 			}
 			line.OnClick(func() {
-				a.sendOpen.Set(false)
-				a.send(way.kind)
+				c.a.sendOpen.Set(false)
+				c.a.send(way.kind)
 			})
 		}
 	})

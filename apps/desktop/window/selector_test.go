@@ -54,8 +54,8 @@ func TestTheEffortMenuListsTheModelsOwnEfforts(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.tt.Advance(ended)
-	if r.app.effortOpen.Peek() || r.app.effort() != "low" {
-		t.Errorf("picking Low left the menu open %v with %q", r.app.effortOpen.Peek(), r.app.effort())
+	if r.app.effortOpen.Peek() || r.app.picker.effort() != "low" {
+		t.Errorf("picking Low left the menu open %v with %q", r.app.effortOpen.Peek(), r.app.picker.effort())
 	}
 	r.openModels()
 	if err := r.tt.Click("model-b"); err != nil {
@@ -117,7 +117,7 @@ func TestThePanelGroupsByProvider(t *testing.T) {
 // no provider of it.
 func TestTheButtonNamesTheProvider(t *testing.T) {
 	r := newRig(t)
-	if p, name := r.app.modelLabel(); p != "" || name != "model-a" {
+	if p, name := r.app.picker.modelLabel(); p != "" || name != "model-a" {
 		t.Errorf("label = %q %q, want model-a with no provider", p, name)
 	}
 	if r.shows("/") {

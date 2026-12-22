@@ -65,6 +65,6 @@ func (a *App) toolFile(cv *conversation, t *timeline.ToolCall) string {
 // handed over: a picture, and any other file in the Finder.
 func (a *App) openToolFile(cv *conversation, t *timeline.ToolCall) {
 	if path := a.toolFile(cv, t); path != "" {
-		a.openFile(handed{Path: path})
+		a.handing.openFile(handed{Path: path})
 	}
 }

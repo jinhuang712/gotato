@@ -143,14 +143,14 @@ func (a *App) item(cv *conversation, it *timeline.Item) {
 // text to show, and its menu opens on the files.
 func (a *App) userBubble(cv *conversation, it *timeline.Item) {
 	files := handedOf(it)
-	message := ui.Column().Style(s.Align(s.End), s.MinWidth(0), a.arrival(it.Text, files))
+	message := ui.Column().Style(s.Align(s.End), s.MinWidth(0), a.handing.arrival(it.Text, files))
 	message.Children(func() {
-		a.sentFiles(files)
+		a.handing.sentFiles(files)
 		if len(files) > 0 && onlyMarks(it.Text) {
 			a.userMenu(message, cv, it)
 			return
 		}
-		bubble := a.bubbleText(cv, it, files).Style(s.FontSize(a.bodySize), s.LineHeight(lineHeight), s.Padding(bubblePadY, bubblePadX), s.Radius(radiusBubble), s.Background(a.look.fill2), s.MaxWidth(bubbleWidth))
+		bubble := a.handing.bubbleText(cv, it, files).Style(s.FontSize(a.bodySize), s.LineHeight(lineHeight), s.Padding(bubblePadY, bubblePadX), s.Radius(radiusBubble), s.Background(a.look.fill2), s.MaxWidth(bubbleWidth))
 		a.userMenu(bubble, cv, it)
 	})
 }

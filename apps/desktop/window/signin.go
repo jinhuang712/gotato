@@ -93,7 +93,7 @@ func (m *modelsView) connectLine() {
 // onPlan reports whether the model of the next Run is one of the person's
 // ChatGPT plan, and the plan is connected.
 func (m *modelsView) onPlan() bool {
-	return providerIn(m.a.model()) == contract.ProviderChatGPT && m.chatGPT().Connected
+	return providerIn(m.a.picker.model()) == contract.ProviderChatGPT && m.chatGPT().Connected
 }
 
 // chatGPT is the catalog's entry of the ChatGPT plan. A binding that calls

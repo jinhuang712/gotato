@@ -28,12 +28,12 @@ func (a *App) submit(kind, text string) {
 	}
 	a.problem.Set("")
 	cv := a.conv()
-	files, shown := a.carried(text), namedIn(text, a.handing.files.Peek())
+	files, shown := a.handing.carried(text), namedIn(text, a.handing.files.Peek())
 	text = said(text)
 	if len(files) > 0 {
 		a.handing.sent[strings.TrimSpace(text)] = shown
 	}
-	prompt := contract.Prompt{Text: text, Model: a.model(), Effort: a.effort(), Attachments: files}
+	prompt := contract.Prompt{Text: text, Model: a.picker.model(), Effort: a.picker.effort(), Attachments: files}
 	if back := a.back.Peek(); cv != nil && back.key != "" {
 		a.stayHere()
 		cv.stands.sending = true
@@ -125,7 +125,7 @@ func (a *App) sent(id, text string, files []contract.Attachment, err error) {
 	case cv == nil:
 	case err == nil:
 		cv.problem.Set("")
-		a.dropSent()
+		a.handing.dropSent()
 	default:
 		a.giveBack(unsent{session: id, text: text, files: files, why: a.refused(cv, text, err)})
 	}

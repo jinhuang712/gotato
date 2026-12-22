@@ -30,16 +30,25 @@ const (
 	hideEffortAt    = 318
 )
 
+// composerView is the dock under the conversation: the composer, the controls
+// of a message and the folder picker of a new conversation.
+type composerView struct {
+	// a is the App the composer belongs to.
+	a *App
+}
+
+func newComposerView(a *App) composerView { return composerView{a: a} }
+
 // dock builds what stays under the conversation, in the reading column: the
 // blocks over the composer, the composer, and under it the folder picker of a
 // new conversation. It is made once and follows the open conversation.
-func (a *App) dock() {
+func (c *composerView) dock() {
 	dock := ui.Row().Style(s.NoShrink(true), s.Justify(s.Center), s.Padding(0, dockPad, dockFoot, dockPad))
 	dock.Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MaxWidth(columnWidth), s.Gap(gapLoose)).Children(func() {
-			a.dockBlocks()
-			a.composerCard(dock.Size())
-			a.folderPicker()
+			c.a.dockBlocks()
+			c.composerCard(dock.Size())
+			c.folderPicker()
 		})
 	})
 }
@@ -47,18 +56,18 @@ func (a *App) dock() {
 // folderPicker builds the button that picks the folder of a new conversation.
 // As the conversation starts it closes to dockMore, which carries the composer
 // down with the rest of the dock, and the folder stands in the header.
-func (a *App) folderPicker() {
+func (c *composerView) folderPicker() {
 	shown := ui.AnimateTo(func() float32 {
-		if a.conv() == nil {
+		if c.a.conv() == nil {
 			return 1
 		}
 		return 0
 	}, foldMotion)
 	box := ui.Box().Style(s.NoShrink(true), s.Padding(0, composerPadSide-padControl), s.Height(func() float32 { return dockMore + (controlHeight-dockMore)*shown.Get() }), s.Opacity(shown.Get))
 	box.Children(func() {
-		ui.Show(func() bool { return a.conv() == nil }, func() {
+		ui.Show(func() bool { return c.a.conv() == nil }, func() {
 			ui.Row().Children(func() {
-				a.spaces.placeButton()
+				c.a.spaces.placeButton()
 			})
 		})
 	})
@@ -66,11 +75,11 @@ func (a *App) folderPicker() {
 
 // focusAfterPanels gives the focus back to the composer as a panel of the
 // composer closes, however it closed: a pick, a click outside or Escape.
-func (a *App) focusAfterPanels() {
-	ui.Watch(a.composerPanelOpen, func(open, was bool) {
+func (c *composerView) focusAfterPanels() {
+	ui.Watch(c.a.composerPanelOpen, func(open, was bool) {
 		// A pick that opens the Workspace view leaves the focus to its field.
-		if was && !open && !a.spaces.shows() {
-			a.focusComposer()
+		if was && !open && !c.a.spaces.shows() {
+			c.a.focusComposer()
 		}
 	})
 }
@@ -84,9 +93,9 @@ func closeWithButton(open *ui.Signal[bool]) {
 // the pane's free room than over the composer, so that the composer sits a
 // little over the middle, and none in a conversation. The room grows and
 // shrinks as one turns into the other, which carries the composer.
-func (a *App) underDock() {
+func (c *composerView) underDock() {
 	room := ui.AnimateTo(func() float32 {
-		if a.conv() == nil {
+		if c.a.conv() == nil {
 			return startBelow
 		}
 		return 0
@@ -108,11 +117,11 @@ func (a *App) workspaceOf(cv *conversation) string {
 
 // composerHint is the composer's placeholder: what the next message does in
 // the open conversation.
-func (a *App) composerHint() string {
+func (c *composerView) composerHint() string {
 	switch {
-	case a.running():
+	case c.a.running():
 		return "Add a message"
-	case a.conv() != nil:
+	case c.a.conv() != nil:
 		return "Reply"
 	}
 	return "Describe a task"
@@ -127,50 +136,38 @@ func (a *App) running() bool {
 
 // composerCard builds the composer: the text the person types and, under
 // it, the controls of a message.
-func (a *App) composerCard(dock ui.Reader[ui.Size]) {
+func (c *composerView) composerCard(dock ui.Reader[ui.Size]) {
 	card := ui.Column().Style(s.Padding(composerPadTop, composerPadSide-padControl, composerPadFoot, composerPadSide-padControl), s.Gap(gapLoose))
-	a.floating(card, radiusComposer)
-	a.focusAfterPanels()
+	c.a.floating(card, radiusComposer)
+	c.focusAfterPanels()
 	size := card.Size()
 	card.Children(func() {
-		ui.Show(a.goesBack, a.backLine)
+		ui.Show(c.a.goesBack, c.a.backLine)
 		ui.Column().Key("draft").Children(func() {
-			a.handedStrip()
-			ui.Row().Style(s.Align(s.Start)).Children(func() { a.draftField(dock, size) })
+			c.a.handing.handedStrip()
+			ui.Row().Style(s.Align(s.Start)).Children(func() { c.draftField(dock, size) })
 		})
-		showProvider := func() bool { return !a.running() || size.Get().Width > hideProviderAt }
+		showProvider := func() bool { return !c.a.running() || size.Get().Width > hideProviderAt }
 		ui.Row().Style(s.Gap(gapTight / 2)).Children(func() {
-			if a.cfg.PickFiles != nil {
-				a.iconButton("attach", iconAttach, "Attach files").OnClick(a.AttachFiles)
+			if c.a.cfg.PickFiles != nil {
+				c.a.iconButton("attach", iconAttach, "Attach files").OnClick(c.a.AttachFiles)
 			}
-			a.modelButton(showProvider)
-			ui.Show(func() bool { return !a.running() || size.Get().Width > hideEffortAt }, a.effortButton)
-			ui.Show(showProvider, a.models.planLabel)
+			c.a.picker.modelButton(showProvider)
+			ui.Show(func() bool { return !c.a.running() || size.Get().Width > hideEffortAt }, c.a.picker.effortButton)
+			ui.Show(showProvider, c.a.models.planLabel)
 			ui.Spacer()
-			a.runControls(size)
+			c.runControls(size)
 		})
-		a.dropHint()
+		c.a.handing.dropHint()
 	})
 }
 
 // draftField keeps the same editor, selection and undo history at both sizes.
-func (a *App) draftField(dock, card ui.Reader[ui.Size]) {
-	a.composer = ui.TextAreaBase(a.draft).Lines(1, composerLines).Placeholder(a.composerHint).OnTextKey(a.chipKey).
-		OnPaste(a.pasteInto(ui.Current().Clipboard())).TextRanges(a.draftChips)
-	a.composer.Key("composer").Style(chipFont, s.FontSize(sizeBody), s.LineHeight(composerLine), s.Padding(0, padControl), s.Grow(1), s.MinWidth(0)).AutoFocus()
-	a.composer.OnKey(a.composerKey)
-	expanded := a.draftToggle()
-	a.sizeDraft(dock, card, expanded)
-}
-
-// windowTokens is the size of the context window of the model in use, or 0
-// when the catalog does not say. A binding that calls it follows the
-// catalog and the model.
-func (a *App) windowTokens() int {
-	for _, m := range a.catalog.Get().Models {
-		if m.ID == a.model() {
-			return m.WindowTokens
-		}
-	}
-	return 0
+func (c *composerView) draftField(dock, card ui.Reader[ui.Size]) {
+	c.a.composer = ui.TextAreaBase(c.a.draft).Lines(1, composerLines).Placeholder(c.composerHint).OnTextKey(c.a.handing.chipKey).
+		OnPaste(c.a.handing.pasteInto(ui.Current().Clipboard())).TextRanges(c.a.handing.draftChips)
+	c.a.composer.Key("composer").Style(chipFont, s.FontSize(sizeBody), s.LineHeight(composerLine), s.Padding(0, padControl), s.Grow(1), s.MinWidth(0)).AutoFocus()
+	c.a.composer.OnKey(c.composerKey)
+	expanded := c.a.draftToggle()
+	c.a.sizeDraft(dock, card, expanded)
 }
