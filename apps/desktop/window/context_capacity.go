@@ -30,30 +30,32 @@ const (
 
 // The harness supplies model-specific soft limits. Its hard limit follows
 // the runtime's window policy. Card warning colors are independent of both.
-func (a *App) contextLimits() contextLimits {
+func (p *contextPage) contextLimits() contextLimits {
+	a := p.a
 	soft, known := a.sizeOf(a.model())
 	window := a.windowTokens()
 	policy := compaction.CompactPolicy{WindowTokens: window}
 	return contextLimits{window, contextThreshold{soft.Tokens, known}, contextThreshold{policy.EffectiveCeilingTokens(), window > 0}}
 }
 
-func (a *App) capacity(ctx ui.Reader[timeline.Context], limits ui.Reader[contextLimits], rows *inspectionRows) {
+func (p *contextPage) capacity() {
 	type reading struct {
 		limits contextLimits
 		ctx    timeline.Context
 	}
-	ui.DynamicOn(func() reading { return reading{limits.Get(), ctx.Get()} }, func(m reading) {
+	ui.DynamicOn(func() reading { return reading{p.limits.Get(), p.ctx.Get()} }, func(m reading) {
 		n, l := m.ctx.TotalTokens, m.limits
 		ui.Column().Style(s.Gap(cardPadY)).Children(func() {
-			a.capacityHeadline(n, l.window)
-			a.capacityBar(m.ctx, l, rows)
-			a.capacityLegend(n, l)
+			p.capacityHeadline(n, l.window)
+			p.capacityBar(m.ctx, l)
+			p.capacityLegend(n, l)
 
 		})
 	})
 }
 
-func (a *App) capacityHeadline(n, window int) {
+func (p *contextPage) capacityHeadline(n, window int) {
+	a := p.a
 	ui.Row().Style(s.Gap(gapTight)).Children(func() {
 		ui.Text(contextNumber(n)).Style(s.FontSize(contextFigure), s.FontWeight(weightMedium), s.FontFeatures("tnum"))
 		unit := "tokens"
@@ -68,9 +70,10 @@ func (a *App) capacityHeadline(n, window int) {
 	})
 }
 
-func (a *App) capacityBar(ctx timeline.Context, l contextLimits, rows *inspectionRows) {
+func (p *contextPage) capacityBar(ctx timeline.Context, l contextLimits) {
+	a := p.a
 	ui.Box().Style(s.Height(contextBar)).Children(func() {
-		a.contextMeter(ctx, l.window, contextBar, rows).Style(s.Width(s.Fill))
+		a.contextMeter(ctx, l.window, contextBar, p.rows).Style(s.Width(s.Fill))
 		for _, v := range []int{l.soft.tokens, l.hard.tokens} {
 			if v > 0 && v < l.window {
 				ui.Box().IgnoreInput(true).Style(s.Position(s.Absolute), s.Left(s.Percent(100*float32(v)/float32(l.window))), s.Top(-contextTickOver), s.Height(contextBar+2*contextTickOver), s.Width(contextTickWidth), s.Radius(1), s.Background(a.look.muted))
@@ -81,7 +84,8 @@ func (a *App) capacityBar(ctx timeline.Context, l contextLimits, rows *inspectio
 
 // capacityLegend builds the line under the bar: the room that is left, and the
 // name of each limit under its tick.
-func (a *App) capacityLegend(n int, l contextLimits) {
+func (p *contextPage) capacityLegend(n int, l contextLimits) {
+	a := p.a
 	left := "Window size unavailable"
 	if l.window > 0 {
 		left = contextNumber(max(0, l.window-n)) + " available"

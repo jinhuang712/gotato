@@ -104,9 +104,6 @@ func (v *tasksView) dismiss() bool {
 	return true
 }
 
-// notesButton builds nothing: the page has no notes.
-func (v *tasksView) notesButton() {}
-
 // read follows the outputs that show, until the page closes.
 func (v *tasksView) read() {
 	if v.a.cfg.Backend == nil {

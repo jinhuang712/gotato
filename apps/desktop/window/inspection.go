@@ -40,10 +40,6 @@ func (a *App) ToggleContext() {
 	a.openContextAt("")
 }
 
-func (a *App) inspectionBusy(cv *conversation) bool {
-	return a.sessionRunning(cv.id) || cv.history.compacting
-}
-
 func (a *App) contextKeys() {
 	a.keys["context"].bind(a.ToggleContext)
 }

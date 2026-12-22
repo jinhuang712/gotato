@@ -70,8 +70,6 @@ func (a *App) followDay() ui.Reader[time.Time] {
 
 func (v *progressView) inHistory() bool { return v.part.Get() == progressHistory }
 
-func (v *progressView) notesButton() {}
-
 // dismiss closes the open plan, and then the history.
 func (v *progressView) dismiss() bool {
 	part := v.part.Peek()

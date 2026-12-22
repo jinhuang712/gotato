@@ -94,25 +94,27 @@ func partDetails(parts []core.ContextPart, index int) []requestPart {
 	return out
 }
 
-func (a *App) breakdown(cv *conversation, ctx ui.Reader[timeline.Context], rows *inspectionRows) {
+func (p *contextPage) breakdown() {
+	a, cv := p.a, p.cv
 	ui.Column().Children(func() {
 		contextHead("Breakdown", func() {
 			ui.Show(func() bool { return cv.state().Context().TotalTokens > 0 }, func() { a.label("Last request") })
 		})
 		ui.DynamicOn(cv.historyRevision, func(_ uint64) {
-			c := ctx.Get()
+			c := p.ctx.Get()
 			if c.TotalTokens == 0 {
 				a.label("No request recorded")
 				return
 			}
 			for _, i := range heldParts(c) {
-				a.breakdownRow(cv.history.parts, c, rows, i)
+				p.breakdownRow(cv.history.parts, c, i)
 			}
 		})
 	})
 }
 
-func (a *App) breakdownRow(parts []core.ContextPart, c timeline.Context, rows *inspectionRows, i int) {
+func (p *contextPage) breakdownRow(parts []core.ContextPart, c timeline.Context, i int) {
+	a := p.a
 	label, tokens := breakdownNames[i], partTokens(c)[i]
 	line := func() {
 		a.mark(breakdownMarks[i], a.look.parts[i], contextMarkSize)
@@ -126,7 +128,7 @@ func (a *App) breakdownRow(parts []core.ContextPart, c timeline.Context, rows *i
 			Tooltip(fmt.Sprintf("%s · %d tokens", label, tokens)).Children(line)
 		return
 	}
-	a.inspectionRow("breakdown-"+strconv.Itoa(i), label, rows.row(label), line, func() {
+	a.inspectionRow("breakdown-"+strconv.Itoa(i), label, p.rows.row(label), line, func() {
 		for _, part := range partDetails(parts, i) {
 			ui.Row().Style(s.Height(cardRow), s.Gap(gapLoose)).Children(func() {
 				inspectionName(part.name).Tooltip(part.name)

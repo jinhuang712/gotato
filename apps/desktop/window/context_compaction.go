@@ -18,18 +18,17 @@ var (
 	contextMerge = icon(`<circle cx="4" cy="3.1" r="1.5"/><circle cx="4" cy="12.8" r="1.5"/><circle cx="12" cy="3.1" r="1.5"/><path d="M4 4.8v6.4M12 4.8C12 10 4 6.3 4 11"/>`)
 )
 
-func (a *App) compactionPanel(cv *conversation, limits ui.Reader[contextLimits], rows *inspectionRows) {
-	open := rows.row("history")
+func (p *contextPage) compactionPanel() {
+	a, cv := p.a, p.cv
+	open := p.rows.row("history")
 	ui.Column().Children(func() {
 		contextHead("Compaction", func() {
-			ui.Show(func() bool { return cv.read.Get() && !a.inspectionBusy(cv) && cv.state().Context().TotalTokens > 0 }, func() {
+			ui.Show(func() bool { return cv.read.Get() && !p.busy() && cv.state().Context().TotalTokens > 0 }, func() {
 				a.textButton("compact-context", "Compact now", iconCompaction, nil).Style(s.Margin(0, -padControl, 0, 0)).OnClick(func() { a.compact(cv) })
 			})
 		})
 		a.lineBlock(ui.NewMemo(func() bannerLine { return bannerLine{cv.refusedCompaction.Get(), true} }))
-		ui.DynamicOn(limits.Get, func(l contextLimits) {
-			a.limitRows(l)
-		})
+		ui.DynamicOn(p.limits.Get, p.limitRows)
 		ui.DynamicOn(cv.historyRevision, func(_ uint64) {
 			items := compactionItems(cv.state())
 			if len(items) == 0 {
@@ -41,7 +40,7 @@ func (a *App) compactionPanel(cv *conversation, limits ui.Reader[contextLimits],
 				a.label(plural(len(items), "event")).Style(s.TextColor(a.look.text2))
 			}, func() {
 				for _, it := range slices.Backward(items) {
-					a.historyItem(it, cv.history.reasons[it.Compaction], rows)
+					p.historyItem(it, cv.history.reasons[it.Compaction])
 				}
 			})
 		})
@@ -50,14 +49,15 @@ func (a *App) compactionPanel(cv *conversation, limits ui.Reader[contextLimits],
 
 // limitRows builds the sizes past which the conversation is compacted. A model
 // with no size of its own has the hard one alone.
-func (a *App) limitRows(l contextLimits) {
+func (p *contextPage) limitRows(l contextLimits) {
 	if l.soft.known || l.soft.tokens > 0 {
-		a.threshold(contextSoft, "Soft limit", "After a task", l.soft)
+		p.threshold(contextSoft, "Soft limit", "After a task", l.soft)
 	}
-	a.threshold(contextHard, "Hard limit", "Before a model call", l.hard)
+	p.threshold(contextHard, "Hard limit", "Before a model call", l.hard)
 }
 
-func (a *App) threshold(mark *ui.SVG, title, when string, limit contextThreshold) {
+func (p *contextPage) threshold(mark *ui.SVG, title, when string, limit contextThreshold) {
+	a := p.a
 	n, known := limit.tokens, limit.known
 	value := contextNumber(n)
 	if n <= 0 {
@@ -96,7 +96,8 @@ func compactionReason(why core.CompactionWhy) string {
 	return "Compaction"
 }
 
-func (a *App) historyItem(it *timeline.Item, why core.CompactionWhy, rows *inspectionRows) {
+func (p *contextPage) historyItem(it *timeline.Item, why core.CompactionWhy) {
+	a, rows := p.a, p.rows
 	cp := it.Compaction
 	counts := fmt.Sprintf("%s before, %s after", thousands(cp.TokensBefore), thousands(cp.TokensAfter))
 	open := rows.row(it.ID)
@@ -122,11 +123,12 @@ func (a *App) historyItem(it *timeline.Item, why core.CompactionWhy, rows *inspe
 		if cp.SuggestedBudgetTokens > 0 {
 			a.label("Suggested budget · " + contextNumber(cp.SuggestedBudgetTokens))
 		}
-		a.recapText(it.Text)
+		p.recapText(it.Text)
 	})
 }
 
-func (a *App) recapText(body string) {
+func (p *contextPage) recapText(body string) {
+	a := p.a
 	if body == "" {
 		a.label("No recap recorded")
 		return

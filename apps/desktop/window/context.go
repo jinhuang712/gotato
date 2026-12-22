@@ -26,54 +26,106 @@ const (
 	contextColumnGap    = 46
 )
 
+var (
+	contextEye  = icon(`<path d="M1.4 8C3 5 5.2 3.2 8 3.2S13 5 14.6 8C13 11 10.8 12.8 8 12.8S3 11 1.4 8z"/><circle cx="8" cy="8" r="2.1"/>`)
+	contextBack = icon(`<path d="M10 3 5 8l5 5"/>`)
+)
+
 // contextOf is the Context of the conversation's last request. What reads
 // it runs again only when the Context changes, not on every Event.
 func contextOf(cv *conversation) *ui.Memo[timeline.Context] {
 	return ui.NewMemo(func() timeline.Context { return cv.state().Context() })
 }
 
-func (a *App) contextProfile(cv *conversation, preview *ui.Signal[bool], target string) {
-	ui.Show(preview.Get, func() {
-		a.inspectionPage(func() {
-			ui.Show(cv.read.Get, func() {
-				ui.Show(func() bool { return a.inspectionBusy(cv) }, func() {
-					a.label("Preview available when the task finishes.")
-				}, func() { a.followMessages(cv) })
-			}, func() { a.label("Loading conversation") })
-		})
+// contextPage is the state of the expanded Context, which starts anew each time
+// the view opens.
+type contextPage struct {
+	a  *App
+	cv *conversation
+	// preview says that the next request shows in place of the page.
+	preview *ui.Signal[bool]
+	ctx     *ui.Memo[timeline.Context]
+	limits  *ui.Memo[contextLimits]
+	rows    *inspectionRows
+}
+
+// newContextPage opens the page on a compaction of its history, or at its top
+// when item is "".
+func (a *App) newContextPage(cv *conversation, item string) *contextPage {
+	p := &contextPage{
+		a: a, cv: cv, preview: ui.NewSignal(false), ctx: contextOf(cv),
+		rows: &inspectionRows{open: make(map[string]*ui.Signal[bool]), target: item},
+	}
+	p.limits = ui.NewMemo(p.contextLimits)
+	if item != "" {
+		p.rows.row("history").Set(true)
+		p.rows.row(item).Set(true)
+	}
+	return p
+}
+
+// busy reports whether the history is changing, so that it can be neither
+// previewed nor compacted.
+func (p *contextPage) busy() bool {
+	return p.a.sessionRunning(p.cv.id) || p.cv.history.compacting
+}
+
+// dismiss goes from the preview back to the page.
+func (p *contextPage) dismiss() bool {
+	if !p.preview.Peek() {
+		return false
+	}
+	p.preview.Set(false)
+	return true
+}
+
+func (p *contextPage) heading(title func()) {
+	ui.Show(p.preview.Get, func() {
+		p.a.textButton("context-back", messagesTitle, contextBack, nil).Label(messagesTitle).OnClick(func() { p.preview.Set(false) })
+	}, title)
+}
+
+func (p *contextPage) previewButton() {
+	ui.Show(func() bool { return !p.preview.Get() }, func() {
+		p.a.textButton("context-messages", "Preview", contextEye, nil).Label(messagesTitle).Tooltip(messagesTitle).OnClick(func() { p.preview.Set(true) })
 	})
-	pagePane(ui.ScrollView().Hidden(preview.Get), ui.NewScrollState()).Children(func() {
+}
+
+// page builds the preview while it is open, over the page itself, which stays
+// made and keeps its scroll place.
+func (p *contextPage) page() {
+	ui.Show(p.preview.Get, func() { p.a.inspectionPage(p.nextRequest) })
+	pagePane(ui.ScrollView().Hidden(p.preview.Get), ui.NewScrollState()).Children(func() {
 		panel := ui.Column().Style(s.Width(s.Fill), s.MaxWidth(contextMaxWidth), s.Margin(0, s.AutoMargin), s.Padding(contextGap, contextPad, contextPad, contextPad), s.Gap(contextGap))
 		width := panel.Size()
 		panel.Children(func() {
-			ctx := contextOf(cv)
-			limits := ui.NewMemo(a.contextLimits)
-			rows := &inspectionRows{open: make(map[string]*ui.Signal[bool]), target: target}
-			if target != "" {
-				rows.row("history").Set(true)
-				rows.row(target).Set(true)
-			}
-			a.capacity(ctx, limits, rows)
-			a.contextColumns(cv, ctx, limits, rows, func() bool { return width.Get().Width >= contextColumns })
+			p.capacity()
+			p.columns(func() bool { return width.Get().Width >= contextColumns })
 		})
 	})
 }
 
-func (a *App) contextColumns(cv *conversation, ctx ui.Reader[timeline.Context], limits ui.Reader[contextLimits], rows *inspectionRows, wide func() bool) {
+// nextRequest builds the preview once the history is read and settled.
+func (p *contextPage) nextRequest() {
+	ui.Show(p.cv.read.Get, func() {
+		ui.Show(p.busy, func() {
+			p.a.label("Preview available when the task finishes.")
+		}, p.followMessages)
+	}, func() { p.a.label("Loading conversation") })
+}
+
+func (p *contextPage) columns(wide func() bool) {
 	ui.DynamicOn(wide, func(columns bool) {
-		left := func() { a.breakdown(cv, ctx, rows) }
-		below := func() { a.compactionPanel(cv, limits, rows) }
-		right := func() { a.segmentPanel(cv, ctx, rows) }
 		if !columns {
-			left()
-			right()
-			below()
+			p.breakdown()
+			p.segmentPanel()
+			p.compactionPanel()
 			return
 		}
 		col := s.Of(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(contextGap))
 		ui.Row().Style(s.Gap(contextColumnGap), s.Align(s.Start)).Children(func() {
-			ui.Column().Style(col).Children(func() { left(); below() })
-			ui.Column().Style(col).Children(right)
+			ui.Column().Style(col).Children(func() { p.breakdown(); p.compactionPanel() })
+			ui.Column().Style(col).Children(p.segmentPanel)
 		})
 	})
 }

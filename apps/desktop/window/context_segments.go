@@ -41,38 +41,39 @@ func segmentTitle(recap string) string {
 	return "Segment"
 }
 
-func (a *App) segmentPanel(cv *conversation, ctx ui.Reader[timeline.Context], rows *inspectionRows) {
-	budget := a.followBudget(cv)
+func (p *contextPage) segmentPanel() {
+	budget := p.followBudget()
 	ui.Column().Children(func() {
-		ui.DynamicOn(cv.historyRevision, func(_ uint64) {
-			a.activeSegments(&cv.history, budget, rows)
-			a.currentTail(&cv.history, ctx.Get(), rows)
+		ui.DynamicOn(p.cv.historyRevision, func(_ uint64) {
+			p.activeSegments(budget)
+			p.currentTail(p.ctx.Get())
 		})
 	})
 }
 
-func (a *App) activeSegments(h *contextHistory, budget ui.Reader[int], rows *inspectionRows) {
-	used := 0
+func (p *contextPage) activeSegments(budget ui.Reader[int]) {
+	h, used := &p.cv.history, 0
 	for _, id := range h.active {
 		used += h.segments[id].Tokens
 	}
-	contextHead("Segments", func() { a.segmentsHeld(used, budget) })
+	contextHead("Segments", func() { p.segmentsHeld(used, budget) })
 	for _, id := range h.active {
-		a.segmentRow(h, id, rows)
+		p.segmentRow(id)
 	}
 }
 
 // noSegments says that nothing stands under the heading.
-func (a *App) noSegments(h *contextHistory) {
-	if len(h.active) == 0 {
-		a.label("No segments yet").Style(s.Margin(gapTight, 0))
+func (p *contextPage) noSegments() {
+	if len(p.cv.history.active) == 0 {
+		p.a.label("No segments yet").Style(s.Margin(gapTight, 0))
 	}
 }
 
 // retainedTail builds the messages that the last compaction kept as they were.
-func (a *App) retainedTail(h *contextHistory) {
+func (p *contextPage) retainedTail() {
+	a, h := p.a, &p.cv.history
 	if len(h.active) == 0 && h.retained == 0 {
-		a.noSegments(h)
+		p.noSegments()
 		return
 	}
 	ui.Row().Style(s.Height(contextRowHeight), s.Gap(contextRowGap)).Children(func() {
@@ -82,17 +83,18 @@ func (a *App) retainedTail(h *contextHistory) {
 	})
 }
 
-func (a *App) currentTail(h *contextHistory, c timeline.Context, rows *inspectionRows) {
-	if h.checkpoint {
-		a.retainedTail(h)
+func (p *contextPage) currentTail(c timeline.Context) {
+	a := p.a
+	if p.cv.history.checkpoint {
+		p.retainedTail()
 		return
 	}
 
 	if c.TotalTokens == 0 {
-		a.noSegments(h)
+		p.noSegments()
 		return
 	}
-	open := rows.row("current")
+	open := p.rows.row("current")
 	a.inspectionRow("context-current", "Current", open, func() {
 		a.mark(iconNow, a.look.parts[partConversation], contextMarkSize)
 		inspectionName("Current")
@@ -112,7 +114,8 @@ func (a *App) currentTail(h *contextHistory, c timeline.Context, rows *inspectio
 	})
 }
 
-func (a *App) segmentRow(h *contextHistory, id int, rows *inspectionRows) {
+func (p *contextPage) segmentRow(id int) {
+	a, h, rows := p.a, &p.cv.history, p.rows
 	seg := h.segments[id]
 	number := "#" + strconv.Itoa(id)
 	open := rows.row(number)
@@ -135,7 +138,7 @@ func (a *App) segmentRow(h *contextHistory, id int, rows *inspectionRows) {
 		if span := segmentRange(seg.From, seg.To); span != "" {
 			a.label(span)
 		}
-		a.recapText(seg.Recap)
+		p.recapText(seg.Recap)
 		for _, m := range seg.Merged {
 			original := h.segments[m.Number]
 			name := "Original #" + strconv.Itoa(m.Number)
@@ -146,7 +149,7 @@ func (a *App) segmentRow(h *contextHistory, id int, rows *inspectionRows) {
 				inspectionName(segmentTitle(original.Recap))
 				a.label(segmentRange(m.From, m.To)).Style(s.MinWidth(0))
 			})
-			ui.Show(show.Get, func() { a.recapText(original.Recap) })
+			ui.Show(show.Get, func() { p.recapText(original.Recap) })
 		}
 	})
 }

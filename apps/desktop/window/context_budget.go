@@ -39,7 +39,8 @@ func (m budgetMoment) covers(at budgetMoment) bool {
 // followBudget reads the segment budget while the Context page is open, only
 // for a conversation that has segments. The last one known stands until the
 // next arrives, and when that fails.
-func (a *App) followBudget(cv *conversation) ui.Reader[int] {
+func (p *contextPage) followBudget() ui.Reader[int] {
+	a, cv := p.a, p.cv
 	shown := ui.NewSignal(cv.budget.tokens)
 	cancel := func() {}
 	ui.OnCleanup(func() { cancel() })
@@ -58,12 +59,13 @@ func (a *App) followBudget(cv *conversation) ui.Reader[int] {
 		cancel()
 		ctx, stop := context.WithCancel(a.ctx)
 		cancel = stop
-		go a.readBudget(ctx, cv, at, shown)
+		go p.readBudget(ctx, at, shown)
 	})
 	return shown
 }
 
-func (a *App) readBudget(ctx context.Context, cv *conversation, at budgetMoment, shown *ui.Signal[int]) {
+func (p *contextPage) readBudget(ctx context.Context, at budgetMoment, shown *ui.Signal[int]) {
+	a, cv := p.a, p.cv
 	report, err := a.cfg.Backend.Context(ctx, cv.id)
 	if err != nil {
 		return
@@ -80,7 +82,8 @@ func (a *App) readBudget(ctx context.Context, cv *conversation, at budgetMoment,
 
 // segmentsHeld shows what the active segments hold, beside their budget once
 // it is known.
-func (a *App) segmentsHeld(used int, budget ui.Reader[int]) {
+func (p *contextPage) segmentsHeld(used int, budget ui.Reader[int]) {
+	a := p.a
 	if used == 0 {
 		return
 	}

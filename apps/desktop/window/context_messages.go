@@ -41,7 +41,8 @@ type requestMessages struct {
 
 // followMessages lives only while an idle conversation's preview is open.
 // A Run can change the history on every event. Inspect once it settles.
-func (a *App) followMessages(cv *conversation) {
+func (p *contextPage) followMessages() {
+	cv := p.cv
 	result := ui.NewSignal[*requestMessages](nil)
 	cancel := func() {}
 	ui.OnCleanup(func() { cancel() })
@@ -52,17 +53,18 @@ func (a *App) followMessages(cv *conversation) {
 			return
 		}
 		result.Set(nil)
-		ctx, stop := context.WithCancel(a.ctx)
+		ctx, stop := context.WithCancel(p.a.ctx)
 		cancel = stop
-		go a.loadMessages(ctx, cv, at, result)
+		go p.loadMessages(ctx, at, result)
 	}
 	ui.Watch(func() messagesHead { return messagesAt(cv.state()) }, func(at, _ messagesHead) { load(at) })
 	ui.DynamicOn(result.Get, func(r *requestMessages) {
-		a.messageList(r, func() { load(messagesAt(cv.live.Peek())) })
+		p.messageList(r, func() { load(messagesAt(cv.live.Peek())) })
 	})
 }
 
-func (a *App) loadMessages(ctx context.Context, cv *conversation, at messagesHead, shown *ui.Signal[*requestMessages]) {
+func (p *contextPage) loadMessages(ctx context.Context, at messagesHead, shown *ui.Signal[*requestMessages]) {
+	a, cv := p.a, p.cv
 	result := &requestMessages{at: at}
 	if a.cfg.Backend == nil {
 		result.err = errors.New("the Daemon is unavailable")
@@ -86,7 +88,8 @@ func (a *App) loadMessages(ctx context.Context, cv *conversation, at messagesHea
 	})
 }
 
-func (a *App) messageList(result *requestMessages, retry func()) {
+func (p *contextPage) messageList(result *requestMessages, retry func()) {
+	a := p.a
 	switch {
 	case result == nil:
 		a.label("Loading")
@@ -103,20 +106,20 @@ func (a *App) messageList(result *requestMessages, retry func()) {
 				a.label("This preview shows the request before compaction.")
 			}
 			for _, m := range result.rows {
-				a.contextMessageRow(m)
+				p.contextMessageRow(m)
 			}
 		})
 	}
 }
 
-func (a *App) contextMessageRow(m contextMessage) {
-	c := ui.Current()
+func (p *contextPage) contextMessageRow(m contextMessage) {
+	a, c := p.a, ui.Current()
 	open := ui.NewSignal(false)
 	a.block().Style(s.Radius(radiusControl), s.Padding(gapTight), s.Gap(gapTight)).Children(func() {
 		ui.Row().Style(s.Align(s.Start), s.Gap(gapTight)).Children(func() {
 			a.messageToggle("message-"+m.index, m.role+" "+m.index, open).
 				Style(s.Direction(s.Vertical), s.Align(s.Stretch), s.Grow(1), s.MinWidth(0), s.Padding(0, gapTight, gapTight, gapTight)).Children(func() {
-				a.contextMessageHead(m, open)
+				p.contextMessageHead(m, open)
 				ui.Show(func() bool { return !open.Get() }, func() {
 					a.label(m.preview).Style(s.TextColor(a.look.text2))
 				})
@@ -130,7 +133,8 @@ func (a *App) contextMessageRow(m contextMessage) {
 	})
 }
 
-func (a *App) contextMessageHead(m contextMessage, open *ui.Signal[bool]) {
+func (p *contextPage) contextMessageHead(m contextMessage, open *ui.Signal[bool]) {
+	a := p.a
 	ui.Row().Style(s.Height(controlHeight), s.Gap(gapTight)).Children(func() {
 		a.messageChevron(open)
 		a.figures(m.role, a.look.text2).Style(s.Padding(1, gapTight), s.Radius(radiusPick), s.Background(a.look.fill2))
