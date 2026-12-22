@@ -91,7 +91,7 @@ func TestProgressCardDetails(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(r.tt)
-	if !r.shows("Read chat.go") || !r.shows("Copy checklist") || r.shows("Progress card") {
+	if !r.shows("Read chat.go") || !r.shows("Collapse to card") || r.shows("Progress card") {
 		t.Fatalf("expanded checklist: %q", r.tt.Texts())
 	}
 	if err := r.tt.Click("Collapse to card"); err != nil {

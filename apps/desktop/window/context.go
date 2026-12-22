@@ -199,8 +199,6 @@ func (a *App) inspectionHeader(preview *ui.Signal[bool], card string, cv *conver
 		switch card {
 		case cardContext, usageTarget, cardCost, cardCache, cardSpeed:
 			a.iconButton("copy-context", iconCopy, "Copy report as JSON").OnClick(func() { c.WriteClipboard(a.contextJSON(cv)) })
-		case cardProgress:
-			a.iconButton("copy-progress", iconCopy, "Copy checklist").OnClick(func() { c.WriteClipboard(progressMarkdown(a.semantic().Steps)) })
 		}
 		a.iconButton("collapse-context", iconCollapse, "Collapse to card").OnClick(a.collapseInspection)
 	})

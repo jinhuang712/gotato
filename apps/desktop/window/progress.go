@@ -17,8 +17,7 @@ const (
 	stepsOver = 4
 	// stepsShown is the most steps a card shows at once.
 	stepsShown = 6
-	// stepGap separates expanded steps. stepLine is their text line height.
-	stepGap  = 6
+	// stepLine is the line height of an expanded step.
 	stepLine = 1.4
 )
 
@@ -93,7 +92,7 @@ func (a *App) progressCard(card CardPref) cardFace {
 	return cardFace{
 		title:   "Progress",
 		body:    func() { a.progressFace(card) },
-		details: a.stepsWhole,
+		details: a.progressPage,
 	}
 }
 
@@ -199,20 +198,5 @@ func (a *App) step(st timeline.Step) {
 	ui.Row().Style(s.Height(stepRow), s.Gap(gapLoose)).Children(func() {
 		ui.Icon(look.mark).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(look.ink))
 		ui.Text(st.Label).Style(s.FontSize(sizeUI), s.TextColor(look.ink), s.SingleLine(true), s.Grow(1), s.MinWidth(0), look.stress)
-	})
-}
-
-// stepsWhole builds the details of the progress: every step with its whole
-// text, over as many lines as it takes.
-func (a *App) stepsWhole() {
-	measurementHeading(func() string { return a.progressNow().count() }, func() { a.label("completed").Style(s.TextColor(a.look.text2)) })
-	ui.Column().Style(s.Gap(2*stepGap), s.Margin(cardBarUnder, 0, 0, 0)).Children(func() {
-		ui.For(a.numberedSteps, func(n numberedStep) numberedStep { return n }, func(n numberedStep) {
-			look := a.stepLook(n.step)
-			ui.Row().Style(s.Gap(gapLoose), s.NoShrink(true), s.Align(s.Start)).Children(func() {
-				ui.Icon(look.mark).Style(s.Width(iconSize), s.Height(sizeUI*stepLine), s.NoShrink(true), s.TextColor(look.ink))
-				ui.Text(n.step.Label).Style(s.FontSize(sizeUI), s.LineHeight(stepLine), s.TextColor(look.ink), s.Grow(1), s.MinWidth(0), look.stress)
-			})
-		})
 	})
 }

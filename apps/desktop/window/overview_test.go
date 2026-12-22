@@ -112,15 +112,15 @@ func TestInspectionRowActionsStayWithItem(t *testing.T) {
 	}
 }
 
-func TestExpandedProgressCopiesWholeChecklist(t *testing.T) {
+func TestExpandedProgressHeaderOnlyCollapses(t *testing.T) {
 	r := usageRig(t)
 	r.app.openInspection(inspectionTarget{card: cardProgress})
 	settle(r.tt)
-	if err := r.tt.Click("Copy checklist"); err != nil {
-		t.Fatal(err)
+	if _, ok := r.tt.Find("Copy checklist"); ok {
+		t.Errorf("the header copies: %q", r.tt.Texts())
 	}
-	if got, want := r.tt.Clipboard(), progressMarkdown(r.app.semantic().Steps); got == "" || got != want {
-		t.Errorf("got %q, want %q", got, want)
+	if err := r.tt.Click("Collapse to card"); err != nil {
+		t.Fatal(err)
 	}
 }
 
