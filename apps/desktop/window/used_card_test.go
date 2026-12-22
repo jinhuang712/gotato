@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image/color"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -18,12 +17,13 @@ type usedView struct {
 }
 
 // usedRig is the usage conversation with the card of the given name large in the
-// sidebar.
+// sidebar, and the files small unless they are that card.
 func usedRig(t *testing.T, card string) *usedView {
 	t.Helper()
 	r := &usedView{cardRig: usageRig(t)}
 	r.app.cfg.OpenPath = func(path string) { r.opened = append(r.opened, path) }
 	r.app.cfg.Reveal = func(path string) { r.revealed = append(r.revealed, path) }
+	r.putCard(cardFiles, placeSidebar, cardSmall)
 	r.putCard(card, placeSidebar, cardLarge)
 	return r
 }
@@ -107,45 +107,6 @@ func TestMeasurementCardDetails(t *testing.T) {
 	}
 }
 
-// five kinds of file, each with a count of two digits, are in a conversation that
-// reads them.
-func fiveKinds() []string {
-	var reads []string
-	for ending, n := range map[string]int{"txt": 10, "csv": 11, "png": 11, "go": 13, "bin": 14} {
-		for i := range n {
-			reads = append(reads, fmt.Sprintf("/Users/sam/dev/gotato/data/f%d.%s", i, ending))
-		}
-	}
-	slices.Sort(reads)
-	return reads
-}
-
-// A small card with more kinds than it has room for shows the three largest,
-// and the larger sizes the rest. The icons of the kinds it shows fit inside it.
-func TestFiveKindsOfTwoDigitsFitTheSmallCard(t *testing.T) {
-	a, _ := usageAppOf(t, fiveKinds())
-	r := rigOf(t, a)
-	card, texts := r.cardBox("Files card"), r.cardTexts("Files card")
-	for _, want := range []string{"60", "12", "13", "14"} {
-		if !slices.Contains(texts, want) {
-			t.Errorf("the small card shows %q, want %q", texts, want)
-		}
-	}
-	for _, unwanted := range []string{"10", "11"} {
-		if slices.Contains(texts, unwanted) {
-			t.Errorf("the small card shows the count %s of a small kind: %q", unwanted, texts)
-		}
-	}
-	last := r.mustFind("14")
-	if right := card.X + card.W - 1 - cardPadX; last.X+last.W > right {
-		t.Errorf("the last count ends at %v, past the card's inside at %v", last.X+last.W, right)
-	}
-	r.putCard(cardFiles, placeSidebar, cardMedium)
-	if got := strings.Join(r.cardTexts("Files card"), " "); !strings.Contains(got, "Documents") || !strings.Contains(got, "Spreadsheets") {
-		t.Errorf("the medium card shows %q, want every kind", got)
-	}
-}
-
 // smallFits keeps every kind where they fit, and the three largest, in their
 // order, where they do not.
 func TestSmallFits(t *testing.T) {
@@ -178,13 +139,13 @@ func TestSmallFits(t *testing.T) {
 	}
 }
 
-// The wide cards stand over the composer in a line of one: the title and the
-// icons with counts of every kind.
+// A card over the composer stands in one line: the title and the icons with
+// counts of every kind.
 func TestTheLineOfAUsedCardHoldsEveryKind(t *testing.T) {
 	r := usageRig(t)
-	r.putCard(cardFiles, placeComposer, cardSmall)
-	texts := r.cardTexts("Files card")
-	for _, want := range []string{"Files", "3", "2", "1", "6"} {
+	r.putCard(cardSources, placeComposer, cardSmall)
+	texts := r.cardTexts("Sources card")
+	for _, want := range []string{"Sources", "3", "5"} {
 		if !slices.Contains(texts, want) {
 			t.Errorf("the line says %q, want %q", texts, want)
 		}

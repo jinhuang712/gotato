@@ -19,20 +19,15 @@ type usedList struct {
 
 // usedListOf is the usedList of the card of the given name.
 func usedListOf(card string) usedList {
-	switch card {
-	case cardFiles:
-		return usedList{card, "Files"}
-	case cardExtensions:
+	if card == cardExtensions {
 		return usedList{card, "Extensions"}
-	default:
-		return usedList{card, "Sources"}
 	}
+	return usedList{card, "Sources"}
 }
 
-// listedCard is a card of what the conversation used, files, extensions or
-// sources: how many, and the kinds with icons small, a line to a kind from the
-// medium size on, and in the large one every item. A click opens the kinds in
-// words and the items.
+// listedCard is a card of what the conversation used, extensions or sources: how
+// many, and the kinds with icons small, a line to a kind from the medium size
+// on, and in the large one every item. A click opens the items in groups.
 func (a *App) listedCard(card CardPref) cardFace {
 	l := usedListOf(card.Name)
 	return cardFace{
@@ -61,7 +56,7 @@ func (a *App) listedFace(card CardPref, l usedList, u *usedCard) {
 		a.table(mediumGrid.look(rows), filesOver, rows)
 	case card.Size == cardLarge:
 		a.headLine(l.title, a.totalFigure(fmt.Sprint(u.Total)))
-		a.rowsBox(l.card, func(columns func() int) { a.listedList(l.card, columns, filesShown) })
+		a.rowsBox(l.card, func(columns func() int) { a.listedList(l.card, columns) })
 	case card.Place == placeComposer:
 		a.lineFace(l.title, tallies)
 	default:
@@ -106,15 +101,14 @@ func tallyRun(tallies []tally, gap, apart float32) float32 {
 	return wide
 }
 
-// listedList builds every item the conversation used of a card, at most shown of
-// them in view.
-func (a *App) listedList(card string, columns func() int, shown int) {
-	rowList(a, func() ([]usedItem, int) {
+// listedList builds the items of a large card, a few of them in view.
+func (a *App) listedList(card string, columns func() int) {
+	rowList(func() []usedItem {
 		if u := a.usage.listed(card).Get(); u != nil {
-			return u.Items, 0
+			return u.Items
 		}
-		return nil, 0
-	}, columns, shown, func(it usedItem) { a.usedCell(card, it) })
+		return nil
+	}, columns, filesShown, func(it usedItem) { a.usedCell(card, it) })
 }
 
 // listedDetails builds what a click on the card opens: every item, a line each,

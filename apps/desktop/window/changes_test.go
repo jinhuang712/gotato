@@ -17,19 +17,23 @@ import (
 )
 
 // The files are counted by what happened to them, with their lines: a file
-// that only a command changed has none, and those of a deleted file are gone.
+// that only a command changed has none, and those of a deleted file are gone. A
+// file that was read and changed counts once, as changed.
 func TestChangesOf(t *testing.T) {
-	now := changesOf(timeline.Ledger{ChangedMore: 4, Changed: []timeline.FileChange{
+	now := changesOf(timeline.Ledger{ChangedMore: 4, Read: []string{"b", "r", "a", "q"}, Changed: []timeline.FileChange{
 		{Path: "a", Added: 24, Removed: 3}, {Path: "b"}, {Path: "c", Added: 86, Created: true}, {Path: "d", Added: 9, Created: true, Deleted: true},
 	}})
-	want := changeSum{kinds: [kindCount]changeCount{{1, 86, 0}, {2, 24, 3}, {1, 0, 0}}, more: 4}
+	want := changeSum{kinds: [kindCount]changeCount{{1, 86, 0}, {2, 24, 3}, {1, 0, 0}, {2, 0, 0}}, more: 4}
 	if now.sum != want {
 		t.Errorf("the changes sum up to %+v, want %+v", now.sum, want)
 	}
-	if got, want := now.sum.total(), (changeCount{8, 110, 3}); got != want {
+	if got, want := now.sum.total(), (changeCount{10, 110, 3}); got != want {
 		t.Errorf("the total is %+v, want %+v", got, want)
 	}
-	if got, want := now.sum.words(), "1 new, 2 changed, 1 deleted"; got != want {
+	if got := now.sum.changed(); got != 8 {
+		t.Errorf("%d files changed, want 8", got)
+	}
+	if got, want := now.sum.words(), "1 new, 2 changed, 1 deleted, 2 read"; got != want {
 		t.Errorf("the changes read %q, want %q", got, want)
 	}
 }
@@ -110,9 +114,19 @@ func TestTheWindowShowsWhatACommandChanged(t *testing.T) {
 	if tt.HasExactText("+0") || tt.HasExactText("\u22120") {
 		t.Errorf("the card counts lines of a command: %q", tt.Texts())
 	}
-	if got, want := edgeOf(t, tt, "Changed files card").H, float32(2+2*cardPadY+cardHead+filesOver+filesShown*fileRow-filesTrim); got != want {
+	if got, want := edgeOf(t, tt, "Files card").H, float32(2+2*cardPadY+cardHead+filesOver+filesShown*fileRow-filesTrim); got != want {
 		t.Errorf("the card is %v high, want %v", got, want)
 	}
+}
+
+// The page counts and mentions the files the command only counted, at the end of
+// those that changed.
+func TestThePageCountsWhatACommandDidNotName(t *testing.T) {
+	r := rigOf(t, changedApp(t))
+	r.app.openInspection(inspectionTarget{card: cardFiles})
+	r.saysAll("137 files", "Changed", "137", "file001.go")
+	r.tt.Scroll(r.mustFind("file001.go, changed").Center(), 0, sampleNamed*reviewRow)
+	r.saysAll("file100.go", "37 more")
 }
 
 func TestSnapshotChangedFiles(t *testing.T) {

@@ -112,17 +112,17 @@ func fitLine(cards []CardPref, sizes []ui.Size, room float32) {
 const stepLeast = 120
 
 // speaks reports whether a card has something to say of the open
-// conversation: the progress once the Agent reported a step, the changed files
-// once there is one, the tasks once the Daemon lists one, the cost once it is
+// conversation: the progress once the Agent reported a step, the files once it
+// changed or read one, the tasks once the Daemon lists one, the cost once it is
 // known, the cache once a request used it, the speed once a reply is timed,
-// and the files, extensions and sources once the conversation used one.
+// and the extensions and sources once the conversation used one.
 func (a *App) speaks(name string) bool {
 	switch {
 	case a.conv() == nil:
 		return false
 	case name == cardProgress:
 		return len(a.semantic().Steps) > 0
-	case name == cardChanged:
+	case name == cardFiles:
 		return a.changes.Get().sum.total().files > 0
 	case name == cardMCP:
 		return len(a.mcp.list.Get().Servers) > 0
@@ -153,7 +153,7 @@ func (a *App) cardBody(c CardPref, wide float32) float32 {
 	switch c.Name {
 	case cardProgress:
 		return a.progressBody(c)
-	case cardChanged:
+	case cardFiles:
 		return a.filesBody(c, wide)
 	case cardMCP:
 		return a.mcpCardHeight(c)
@@ -165,7 +165,7 @@ func (a *App) cardBody(c CardPref, wide float32) float32 {
 		return a.cacheBody(c, wide)
 	case cardSpeed:
 		return speedBody(c, wide)
-	case cardFiles, cardExtensions, cardSources:
+	case cardExtensions, cardSources:
 		return a.listedBody(c, wide)
 	default:
 		return a.contextBody(c)
@@ -177,7 +177,7 @@ func (a *App) lineWidth(name string) float32 {
 	switch name {
 	case cardProgress:
 		return a.progressLine()
-	case cardChanged:
+	case cardFiles:
 		return a.filesLine()
 	case cardMCP:
 		return a.mcpLineWidth()
@@ -189,7 +189,7 @@ func (a *App) lineWidth(name string) float32 {
 		return a.cacheWidth()
 	case cardSpeed:
 		return a.speedWidth()
-	case cardFiles, cardExtensions, cardSources:
+	case cardExtensions, cardSources:
 		return a.listedWidth(name)
 	default:
 		return a.contextWidth()

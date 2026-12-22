@@ -20,12 +20,11 @@ var (
 	cardIcons = map[string]*ui.SVG{
 		cardContext:    menuLayers,
 		cardProgress:   menuChecklist,
-		cardChanged:    iconToolEdit,
+		cardFiles:      iconFolder,
 		cardTasks:      iconToolBash,
 		cardCost:       icon(`<circle cx="8" cy="8" r="5.6"/><path d="M9.8 6.3C9.5 5.6 8.8 5.3 8 5.3c-1 0-1.8.5-1.8 1.3 0 1.9 3.7.9 3.7 2.8 0 .8-.8 1.3-1.9 1.3-.9 0-1.6-.4-1.9-1.1M8 4.2v1.1M8 10.7v1.1"/>`),
 		cardCache:      icon(`<ellipse cx="8" cy="4.5" rx="5.2" ry="2.2"/><path d="M2.8 4.5v7c0 3 10.4 3 10.4 0v-7M2.8 8c0 3 10.4 3 10.4 0"/>`),
 		cardSpeed:      icon(`<path d="M3 12a6 6 0 1 1 10 0M8 10l3-4"/><circle cx="8" cy="10" r=".8"/>`),
-		cardFiles:      iconFolder,
 		cardExtensions: iconModels,
 		cardSources:    icon(`<path d="M9.2 6.8a3.2 3.2 0 0 0-4.5 0L2.9 8.6a3.2 3.2 0 1 0 4.5 4.5l1.4-1.4M6.8 9.2a3.2 3.2 0 0 0 4.5 0l1.8-1.8a3.2 3.2 0 0 0-4.5-4.5L7.2 4.3"/>`),
 		cardMCP:        iconToolOther,
@@ -48,7 +47,7 @@ func (a *App) cardControls(card CardPref) {
 		if card.Place == placeComposer {
 			left, right, top = smallPad, cornerSize, (controlHeight-2-iconSize)/2
 		} else {
-			// Leave room for the longest title, “Changed files”, in half a row.
+			// Leave room for the longest title in half a row.
 			right = gapTight
 		}
 	}

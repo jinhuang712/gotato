@@ -16,7 +16,7 @@ func TestOverviewCollapseKeepsSourceCardInView(t *testing.T) {
 	if box, ok := r.tt.Find(label); ok && box.Y < height {
 		t.Fatalf("source card starts in view at %v", box)
 	}
-	r.tt.Scroll(ui.Point{X: snapWidth + overviewWidth/2, Y: height / 2}, 0, height)
+	r.tt.Scroll(ui.Point{X: snapWidth + overviewWidth/2, Y: height / 2}, 0, height+cardLow)
 	settle(r.tt)
 	before := r.mustFind(label)
 	if err := r.tt.Click(label); err != nil {
@@ -72,18 +72,18 @@ func TestOverviewReturnsFromMCPServers(t *testing.T) {
 
 func TestContextShortcutFromExpandedCard(t *testing.T) {
 	r := usageRig(t)
-	if err := r.tt.Click("Files card"); err != nil {
+	if err := r.tt.Click("Sources card"); err != nil {
 		t.Fatal(err)
 	}
 	settle(r.tt)
 	r.tt.Key(ui.Cmd|ui.Shift, ui.KeyI)
 	settle(r.tt)
-	if !r.shows("Breakdown") || r.shows("Files card") {
+	if !r.shows("Breakdown") || r.shows("Sources card") {
 		t.Fatal("the Context shortcut should open Context in one press from an expanded card")
 	}
 	r.tt.Key(0, ui.KeyEscape)
 	settle(r.tt)
-	if !r.shows("Files card") || r.shows("Collapse to card") {
+	if !r.shows("Sources card") || r.shows("Collapse to card") {
 		t.Fatal("Escape should return to the conversation")
 	}
 }
@@ -155,7 +155,7 @@ func TestExpandedUsageFillsColumn(t *testing.T) {
 
 func TestExpandedCounts(t *testing.T) {
 	for _, tc := range []struct{ card, count string }{
-		{cardTasks, "1 task"}, {cardChanged, "1 file"},
+		{cardTasks, "1 task"}, {cardFiles, "15 files"},
 	} {
 		r := usageRig(t)
 		r.app.openInspection(inspectionTarget{card: tc.card})

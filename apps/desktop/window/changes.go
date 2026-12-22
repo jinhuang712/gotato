@@ -9,16 +9,18 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// The kinds of change a file had, in the order a card lists them.
+// The kinds of what happened to a file, in the order a card lists them: the
+// kinds of change, and a file that was only read.
 const (
 	kindNew = iota
 	kindChanged
 	kindDeleted
+	kindOnlyRead
 	kindCount
 )
 
-// kindWords name the kinds of change.
-var kindWords = [kindCount]string{"new", "changed", "deleted"}
+// kindWords name the kinds.
+var kindWords = [kindCount]string{"new", "changed", "deleted", "read"}
 
 // changeKind is the kind of change a file had.
 func changeKind(f timeline.FileChange) int {
@@ -65,14 +67,14 @@ func (c changeCount) down() string {
 	return "−" + thousands(c.removed)
 }
 
-// changeSum is what a conversation changed in numbers: each kind of change,
-// and the files a command counted and did not name, whose kind is not known.
+// changeSum is what a conversation changed and read in numbers: each kind, and
+// the files a command counted and did not name, whose kind is not known.
 type changeSum struct {
 	kinds [kindCount]changeCount
 	more  int
 }
 
-// held are the kinds of change that a file had.
+// held are the kinds that hold a file.
 func (c changeSum) held() []int {
 	var held []int
 	for kind, n := range c.kinds {
@@ -92,8 +94,10 @@ func (c changeSum) total() changeCount {
 	return all
 }
 
-// tallies counts each kind of change that a file had, in the color inks gives
-// it.
+// changed counts the changed files, and those not named.
+func (c changeSum) changed() int { return c.total().files - c.kinds[kindOnlyRead].files }
+
+// tallies counts each kind that holds a file, in the color inks gives it.
 func (c changeSum) tallies(inks [kindCount]s.Color) []tally {
 	var out []tally
 	for _, kind := range c.held() {
@@ -102,18 +106,22 @@ func (c changeSum) tallies(inks [kindCount]s.Color) []tally {
 	return out
 }
 
-// words says every kind of change, "2 new, 1 deleted".
+// words says every kind that holds a file, "2 new, 1 deleted, 5 read".
 func (c changeSum) words() string { return wordsOf(c.tallies([kindCount]s.Color{})) }
 
-// changes are the files a conversation changed, and their numbers.
+// changes are the files a conversation changed, those it only read, latest read
+// first, and their numbers.
 type changes struct {
 	files []timeline.FileChange
+	reads []usedItem
 	sum   changeSum
 }
 
-// changesOf counts the changed files of a ledger.
+// changesOf counts the files of a ledger. A file that was read and changed
+// counts as changed alone.
 func changesOf(l timeline.Ledger) changes {
-	out := changes{files: l.Changed, sum: changeSum{more: l.ChangedMore}}
+	out := changes{files: l.Changed, reads: readFiles(l), sum: changeSum{more: l.ChangedMore}}
+	out.sum.kinds[kindOnlyRead].files = len(out.reads)
 	for _, f := range l.Changed {
 		n := &out.sum.kinds[changeKind(f)]
 		*n = n.plus(linesOf(f))
@@ -121,7 +129,7 @@ func changesOf(l timeline.Ledger) changes {
 	return out
 }
 
-// followChanges keeps what the open conversation changed, so that the cards
+// followChanges keeps what the open conversation changed and read, so that the cards
 // read it again as a file changes and not on every Event.
 func (a *App) followChanges() {
 	a.onRow = ui.NewSignal("")
@@ -131,5 +139,7 @@ func (a *App) followChanges() {
 			return changes{}
 		}
 		return changesOf(cv.state().Ledger())
-	}, func(x, y changes) bool { return x.sum == y.sum && slices.Equal(x.files, y.files) })
+	}, func(x, y changes) bool {
+		return x.sum == y.sum && slices.Equal(x.files, y.files) && slices.Equal(x.reads, y.reads)
+	})
 }

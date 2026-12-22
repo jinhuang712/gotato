@@ -117,8 +117,8 @@ func TestContextCardMenu(t *testing.T) {
 	r := newCardRig(t)
 	r.pick("Medium")
 	r.pick("Move over the composer")
-	want := []CardPref{{cardContext, placeComposer, cardSmall}, {cardProgress, placeComposer, cardLarge}, {cardChanged, placeSidebar, cardLarge}, {cardTasks, placeSidebar, cardLarge},
-		{cardCost, placeSidebar, cardSmall}, {cardCache, placeSidebar, cardSmall}, {cardSpeed, placeSidebar, cardSmall}, {cardFiles, placeSidebar, cardSmall}, {cardExtensions, placeSidebar, cardSmall}, {cardSources, placeSidebar, cardSmall}, {cardMCP, placeSidebar, cardMedium}}
+	want := []CardPref{{cardContext, placeComposer, cardSmall}, {cardProgress, placeComposer, cardLarge}, {cardFiles, placeSidebar, cardLarge}, {cardTasks, placeSidebar, cardLarge},
+		{cardCost, placeSidebar, cardSmall}, {cardCache, placeSidebar, cardSmall}, {cardSpeed, placeSidebar, cardSmall}, {cardExtensions, placeSidebar, cardSmall}, {cardSources, placeSidebar, cardSmall}, {cardMCP, placeSidebar, cardMedium}}
 	if got := loadPrefs(r.app.cfg.PrefsPath).Cards; !reflect.DeepEqual(got, want) {
 		t.Fatalf("kept %+v, want %+v", got, want)
 	}

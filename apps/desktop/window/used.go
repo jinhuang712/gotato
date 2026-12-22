@@ -23,7 +23,7 @@ type usedItem struct {
 	Title, Detail, Kind, Address string
 }
 
-// usedCard is what the Files, Extensions and Sources cards show: the count of
+// usedCard is what the Extensions and Sources cards show: the count of
 // what the conversation used, the kinds that hold something with their counts,
 // and the items, latest used first. A card with no items, whose Total is 0, is
 // not shown.
@@ -33,7 +33,7 @@ type usedCard struct {
 	Items []usedItem
 }
 
-// The kinds of file, in the order the Files card lists them.
+// The kinds of file, each with an icon of its own.
 const (
 	fileDocuments = "Documents"
 	fileSheets    = "Spreadsheets"
@@ -42,7 +42,7 @@ const (
 	fileOther     = "Other"
 )
 
-// fileKindNames are the kinds of file in the order the card lists them.
+// fileKindNames are the kinds of file, in the order an ending is looked up.
 var fileKindNames = []string{fileDocuments, fileSheets, fileImages, fileCode, fileOther}
 
 // fileKindEndings are the endings of each kind of file but images, whose
@@ -82,13 +82,20 @@ func fileKindOf(path string) string {
 	return fileOther
 }
 
-// usedFiles is the Files card: the files a conversation read, in kinds.
-func usedFiles(l timeline.Ledger) usedCard {
-	items := make([]usedItem, len(l.Read))
-	for i, path := range l.Read {
-		items[len(items)-1-i] = usedItem{Title: filepath.Base(path), Detail: path, Kind: fileKindOf(path)}
+// readFiles are the files a conversation read and did not change, the latest
+// first.
+func readFiles(l timeline.Ledger) []usedItem {
+	changed := make(map[string]bool, len(l.Changed))
+	for _, f := range l.Changed {
+		changed[f.Path] = true
 	}
-	return usedCardOf(items, fileKindNames)
+	var out []usedItem
+	for _, path := range slices.Backward(l.Read) {
+		if !changed[path] {
+			out = append(out, usedItem{Title: filepath.Base(path), Detail: path, Kind: fileKindOf(path)})
+		}
+	}
+	return out
 }
 
 // The kinds of the Extensions card.

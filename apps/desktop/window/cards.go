@@ -39,28 +39,28 @@ var (
 )
 
 // The cards: the model's Context, the Agent's progress, the files the
-// conversation changed, its background tasks, what it cost, how the prompt
-// cache did, how fast the model replied, the files, extensions and sources it used, and the shared MCP servers.
+// conversation changed or read, its background tasks, what it cost, how the
+// prompt cache did, how fast the model replied, the extensions and sources it
+// used, and the shared MCP servers.
 const (
 	cardContext    = "context"
 	cardProgress   = "progress"
-	cardChanged    = "changed"
+	cardFiles      = "files"
 	cardTasks      = "tasks"
 	cardCost       = "cost"
 	cardCache      = "cache"
 	cardSpeed      = "speed"
-	cardFiles      = "files"
 	cardExtensions = "extensions"
 	cardSources    = "sources"
 	cardMCP        = "mcp"
 )
 
 // cardNames are the cards, in the order they stand in.
-var cardNames = []string{cardContext, cardProgress, cardChanged, cardTasks, cardCost, cardCache, cardSpeed, cardFiles, cardExtensions, cardSources, cardMCP}
+var cardNames = []string{cardContext, cardProgress, cardFiles, cardTasks, cardCost, cardCache, cardSpeed, cardExtensions, cardSources, cardMCP}
 
 // usageCards are the cards of what the conversation cost and used. They start
 // small, so that they stand two to a row.
-var usageCards = []string{cardCost, cardCache, cardSpeed, cardFiles, cardExtensions, cardSources}
+var usageCards = []string{cardCost, cardCache, cardSpeed, cardExtensions, cardSources}
 
 // The measures of a card, in points.
 const (
@@ -175,7 +175,7 @@ func (a *App) face(cv *conversation, card CardPref) cardFace {
 	switch card.Name {
 	case cardProgress:
 		return a.progressCard(card)
-	case cardChanged:
+	case cardFiles:
 		return a.filesCard(card)
 	case cardTasks:
 		return a.tasksCard(card)
@@ -187,7 +187,7 @@ func (a *App) face(cv *conversation, card CardPref) cardFace {
 		return a.cacheCard(card)
 	case cardSpeed:
 		return a.speedCard(card)
-	case cardFiles, cardExtensions, cardSources:
+	case cardExtensions, cardSources:
 		return a.listedCard(card)
 	default:
 		return a.contextCard(cv, card)

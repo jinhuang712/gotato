@@ -59,7 +59,7 @@ func TestUsageCardsStartSmall(t *testing.T) {
 	if cost.W != cardHalf || cost.H != cardLow || cache.Y != cost.Y || cache.X != cost.X+cost.W+overviewGap {
 		t.Errorf("the cards stand at %v and %v", cost, cache)
 	}
-	for _, name := range []string{cardContext, cardChanged, cardTasks} {
+	for _, name := range []string{cardContext, cardFiles, cardTasks} {
 		if got := r.app.prefs.Peek().card(name); got.Size != cardLarge {
 			t.Errorf("%s starts as %+v, and the older cards keep their size", name, got)
 		}
@@ -69,7 +69,7 @@ func TestUsageCardsStartSmall(t *testing.T) {
 // A layout saved before these cards existed loads, and gets the small usage cards
 // and the medium MCP card after the cards it holds.
 func TestAnOlderLayoutGetsTheNewCards(t *testing.T) {
-	old := []CardPref{{cardContext, placeComposer, cardSmall}, {cardProgress, placeComposer, cardLarge}, {cardChanged, placeSidebar, cardMedium}, {cardTasks, placeSidebar, cardLarge}}
+	old := []CardPref{{cardContext, placeComposer, cardSmall}, {cardProgress, placeComposer, cardLarge}, {cardFiles, placeSidebar, cardMedium}, {cardTasks, placeSidebar, cardLarge}}
 	raw, err := json.Marshal(map[string]any{"cards": old})
 	if err != nil {
 		t.Fatal(err)
@@ -95,6 +95,24 @@ func TestAnOlderLayoutGetsTheNewCards(t *testing.T) {
 		if _, ok := r.tt.Find(label); !ok {
 			t.Errorf("the older layout shows no %s: %q", label, r.tt.Texts())
 		}
+	}
+}
+
+// A saved layout that names a card the window does not know loads without it.
+func TestALayoutWithAnUnknownCard(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "window.json")
+	raw := `{"cards":[{"name":"changed","place":"sidebar","size":"large"},{"name":"files","place":"composer","size":"small"}]}`
+	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := usageApp(t)
+	a.prefs.Set(loadPrefs(path))
+	if got, want := a.prefs.Peek().Cards, []CardPref{{cardFiles, placeComposer, cardSmall}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("the saved cards are %+v, want %+v", got, want)
+	}
+	r := rigOf(t, a)
+	if card := r.cardBox("Files card"); card.H != controlHeight || r.shows("Changed files card") {
+		t.Errorf("the Files card stands at %v: %q", card, r.tt.Texts())
 	}
 }
 
@@ -151,7 +169,7 @@ func TestUsageCardsSizes(t *testing.T) {
 		cardCost:       {[]string{"Cost", total}, []string{"Output", "Input", "Cached"}, nil, []string{"Conversation", "Images", "Files", "Web"}},
 		cardCache:      {[]string{"Cache", rate, "42m"}, []string{"Cache read", "Cache write", "Not cached"}, nil, []string{"Misses", "Last miss", "Saved"}},
 		cardSpeed:      {[]string{"Speed"}, []string{"Latest", "Average"}, []string{"First token"}, []string{"Peak", "Average first token", "Output"}},
-		cardFiles:      {[]string{"Files"}, nil, []string{"Documents", "Spreadsheets", "Images", "Code", "Other"}, []string{"shot.png", "cards.go", "costs.csv", "gotato/cmd"}},
+		cardFiles:      {[]string{"Files"}, []string{"+42", "\u2212118"}, nil, []string{"chat.go", "shot.png", "cards.go", "costs.csv", "~/notes"}},
 		cardExtensions: {[]string{"Extensions"}, nil, []string{"Skills"}, []string{"notes", "docs", "invoice-check", "spreadsheet", "Skill"}},
 		cardSources:    {[]string{"Sources"}, nil, []string{"Web pages", "Searches"}, []string{"Old files", "help.example.com/faq", "Invoice rules", "tax codes", "Search"}},
 	}
@@ -199,7 +217,7 @@ func TestUsageCardsAreAsHighAsTheirLines(t *testing.T) {
 		{cardCost, "Cost card", "Cached", "Web", 14, 14.5},
 		{cardCache, "Cache card", "Not cached", "Saved", 14, 14.5},
 		{cardSpeed, "Speed card", "First token", "Output", 14, 14.5},
-		{cardFiles, "Files card", "Other", "gotato/cmd", 14, 12},
+		{cardFiles, "Files card", "14", "~/notes", 12, 12},
 		{cardExtensions, "Extensions card", "Skills", "spreadsheet", 14, 26},
 		{cardSources, "Sources card", "Searches", "vat rates", 14, 26},
 	} {
@@ -224,7 +242,7 @@ func TestUsageCardsAreAsHighAsTheirLines(t *testing.T) {
 }
 
 // cardLabels are the labels of every card.
-var cardLabels = []string{"Context card", "Progress card", "Changed files card", "Background card", "Cost card", "Cache card", "Speed card", "Files card", "Extensions card", "Sources card"}
+var cardLabels = []string{"Context card", "Progress card", "Background card", "Cost card", "Cache card", "Speed card", "Files card", "Extensions card", "Sources card"}
 
 // cardTexts are the texts a card shows, which stand in the tree between its
 // label and the label of the card after it.
@@ -267,7 +285,7 @@ func TestUsageCardsLine(t *testing.T) {
 		cardCache: func() string { return r.app.usage.ends.Peek().Text },
 		cardSpeed: func() string { return firstToken(r.app.usage.speed.Peek().FirstToken) },
 		// The last kinds of what the conversation used have counts of their own.
-		cardFiles:      func() string { return "6" },
+		cardFiles:      func() string { return "14" },
 		cardExtensions: func() string { return "4" },
 		cardSources:    func() string { return "5" },
 	} {
@@ -282,6 +300,7 @@ func TestUsageCardsLine(t *testing.T) {
 // The menu of a card is the one every card has, at its sizes and its places.
 func TestUsageCardsHaveTheCardMenu(t *testing.T) {
 	r := usageRig(t)
+	r.putCard(cardFiles, placeSidebar, cardSmall)
 	for name, label := range usageLabels {
 		if err := r.tt.RightClick(label); err != nil {
 			t.Fatalf("%s: %v", name, err)
@@ -295,11 +314,11 @@ func TestUsageCardsHaveTheCardMenu(t *testing.T) {
 	}
 }
 
-// The six small cards stand in three complete rows after the others.
+// The five small cards stand two to a row after the others.
 func TestDefaultOverviewCardRows(t *testing.T) {
 	r := usageRig(t)
 	var boxes []ui.Rect
-	for _, label := range []string{"Context card", "Changed files card", "Background card", "Cost card", "Cache card", "Speed card", "Files card", "Extensions card", "Sources card"} {
+	for _, label := range []string{"Context card", "Files card", "Background card", "Cost card", "Cache card", "Speed card", "Extensions card", "Sources card"} {
 		boxes = append(boxes, r.cardBox(label))
 	}
 	for i, box := range boxes[3:] {
@@ -342,7 +361,8 @@ func TestSnapshotUsageCards(t *testing.T) {
 // height in a row.
 func TestSmallCardFiguresStandUnderTheirTitles(t *testing.T) {
 	r := usageRig(t)
-	figures := map[string]string{"Cost": money(r.app.usage.cost.Peek().Total), "Cache": shareText(r.app.usage.rate.Peek()), "Files": "14", "Sources": "8"}
+	r.putCard(cardFiles, placeSidebar, cardSmall)
+	figures := map[string]string{"Cost": money(r.app.usage.cost.Peek().Total), "Cache": shareText(r.app.usage.rate.Peek()), "Files": "15", "Sources": "8"}
 	var under float32 = -1
 	for title, figure := range figures {
 		head, ok := r.tt.Find(title)

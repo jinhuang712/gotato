@@ -1,7 +1,6 @@
 package window
 
 import (
-	"fmt"
 	"slices"
 
 	s "github.com/egoist/mygo/style"
@@ -45,53 +44,40 @@ func filesHeight(rows, columns, shown int) float32 {
 	return fileRow * float32((min(rows, shown)+columns-1)/columns)
 }
 
-// rowLine is one line of a list of rows: held rows in columns, or how many more
-// a card counted than it named.
+// rowLine is one line of a list of rows: held rows in columns.
 type rowLine[T any] struct {
 	at      int
 	rows    [maxColumns]T
 	held    int
 	columns int
-	more    int
 }
 
-// lineup lays rows out in lines of so many columns, and after them a line that
-// says how many more there are.
-func lineup[T any](rows []T, more, columns int) []rowLine[T] {
+// lineup lays rows out in lines of so many columns.
+func lineup[T any](rows []T, columns int) []rowLine[T] {
 	var out []rowLine[T]
 	for part := range slices.Chunk(rows, columns) {
 		line := rowLine[T]{at: len(out), held: len(part), columns: columns}
 		copy(line.rows[:], part)
 		out = append(out, line)
 	}
-	if more > 0 {
-		out = append(out, rowLine[T]{at: len(out), more: more})
-	}
 	return out
 }
 
-// rowList builds the rows source reads, with how many more there are than it
-// names, at most shown of them in view. More scroll, and fade toward an end
-// with more. cell builds one row.
-func rowList[T any](a *App, source func() ([]T, int), columns func() int, shown int, cell func(T)) {
-	lines := func() []rowLine[T] {
-		rows, more := source()
-		return lineup(rows, more, columns())
-	}
+// rowList builds the rows source reads, at most shown of them in view. More
+// scroll, and fade toward an end with more. cell builds one row.
+func rowList[T any](source func() []T, columns func() int, shown int, cell func(T)) {
+	lines := func() []rowLine[T] { return lineup(source(), columns()) }
 	pitch := float32(fileRow)
 	if shown == expandedList {
 		pitch += gapLoose
 	}
-	list := ui.List(lines, func(l rowLine[T]) int { return l.at }, func(l rowLine[T], _ ui.ListRow) { buildLine(a, l, cell) }).RowHeight(pitch)
+	list := ui.List(lines, func(l rowLine[T]) int { return l.at }, func(l rowLine[T], _ ui.ListRow) { buildLine(l, cell) }).RowHeight(pitch)
 	list.RowStyle(s.Width(s.Fill))
 	list.Style(s.Margin(0, -filePad))
 	if shown == expandedList {
 		list.Style(s.Grow(1), s.MinHeight(0))
 	} else {
-		list.Style(s.NoShrink(true), s.Height(func() float32 {
-			rows, _ := source()
-			return filesHeight(len(rows), columns(), shown)
-		}))
+		list.Style(s.NoShrink(true), s.Height(func() float32 { return filesHeight(len(source()), columns(), shown) }))
 	}
 	place := ui.NewScrollState()
 	list.TrackScroll(place)
@@ -99,12 +85,8 @@ func rowList[T any](a *App, source func() ([]T, int), columns func() int, shown 
 }
 
 // buildLine builds one line of a list of rows.
-func buildLine[T any](a *App, l rowLine[T], cell func(T)) {
+func buildLine[T any](l rowLine[T], cell func(T)) {
 	ui.Row().Style(s.Height(fileRow), s.Gap(fileApart-2*filePad)).Children(func() {
-		if l.more > 0 {
-			a.labelOf(func() string { return fmt.Sprintf("%d more", l.more) }).Style(s.Padding(0, filePad))
-			return
-		}
 		for _, row := range l.rows[:l.held] {
 			cell(row)
 		}

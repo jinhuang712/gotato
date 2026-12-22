@@ -52,7 +52,7 @@ func tasksRig(t *testing.T, tasks ...contract.TaskInfo) *tasksView {
 	t.Helper()
 	r := &tasksView{cardRig: newCardRig(t)}
 	r.app.cfg.OpenPath = func(path string) { r.opened = append(r.opened, path) }
-	for _, name := range []string{cardContext, cardProgress, cardChanged} {
+	for _, name := range []string{cardContext, cardProgress, cardFiles} {
 		r.app.setCard(CardPref{Name: name, Place: placeComposer, Size: cardSmall})
 	}
 	r.app.tasks.Set(tasks)

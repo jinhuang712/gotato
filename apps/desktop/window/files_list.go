@@ -1,6 +1,7 @@
 package window
 
 import (
+	"fmt"
 	"path/filepath"
 
 	s "github.com/egoist/mygo/style"
@@ -9,13 +10,79 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// filesList builds every file the conversation changed, at most shown of them
-// in view.
-func (a *App) filesList(columns func() int, shown int, selected *ui.Signal[string]) {
-	rowList(a, func() ([]timeline.FileChange, int) {
-		now := a.changes.Get()
-		return now.files, now.sum.more
-	}, fitted(columns, func() int { return len(a.changes.Get().files) }), shown, func(f timeline.FileChange) { a.fileCell(f, selected) })
+// fileItem is one row of the files: a file that changed, or how many more
+// changed than are named, or a file that was only read.
+type fileItem struct {
+	change timeline.FileChange
+	more   int
+	read   usedItem
+}
+
+// key names a row among the files.
+func (it fileItem) key() string {
+	switch {
+	case it.more > 0:
+		return "more"
+	case it.change.Path != "":
+		return it.change.Path
+	default:
+		return it.read.key()
+	}
+}
+
+// changedRows are the rows of the changed files, with those not named last.
+func (c changes) changedRows() []fileItem {
+	var out []fileItem
+	for _, f := range c.files {
+		out = append(out, fileItem{change: f})
+	}
+	if c.sum.more > 0 {
+		out = append(out, fileItem{more: c.sum.more})
+	}
+	return out
+}
+
+// readRows are the rows of the files that were only read.
+func (c changes) readRows() []fileItem {
+	out := make([]fileItem, len(c.reads))
+	for i, it := range c.reads {
+		out[i] = fileItem{read: it}
+	}
+	return out
+}
+
+// rows are the changed files and then those only read.
+func (c changes) rows() []fileItem { return append(c.changedRows(), c.readRows()...) }
+
+// groups are the rows of the files as the page lists them.
+func (c changes) groups() []rowGroup[fileItem] {
+	return []rowGroup[fileItem]{{"Changed", c.sum.changed(), c.changedRows()}, {"Read", len(c.reads), c.readRows()}}
+}
+
+// filesList builds the files of the large card, a few of them in view.
+func (a *App) filesList(columns func() int) {
+	rows := func() []fileItem { return a.changes.Get().rows() }
+	rowList(rows, fitted(columns, func() int { return len(rows()) }), filesShown, func(it fileItem) {
+		a.fileRowCell(it, func(f timeline.FileChange) { a.fileCell(f, nil) }, func(it usedItem) { a.usedCell(cardFiles, it) })
+	})
+}
+
+// filesPage builds the files of the page in groups, with change and read the
+// cells of a file that changed and of one that was only read.
+func (a *App) filesPage(change func(timeline.FileChange), read func(usedItem)) {
+	groupList(a, func() []rowGroup[fileItem] { return a.changes.Get().groups() }, fileItem.key, func(it fileItem) { a.fileRowCell(it, change, read) })
+}
+
+// fileRowCell builds one row of the files with the cell of its kind.
+func (a *App) fileRowCell(it fileItem, change func(timeline.FileChange), read func(usedItem)) {
+	switch {
+	case it.more > 0:
+		a.label(fmt.Sprintf("%d more", it.more)).Style(s.Padding(0, filePad), s.Grow(1), s.Basis(0))
+	case it.change.Path != "":
+		change(it.change)
+	default:
+		read(it.read)
+	}
 }
 
 // fitted limits columns to the number of rows there are, so that a list with
@@ -85,9 +152,9 @@ func (a *App) folderOf(path string) string {
 // there, and then what the card's menu offers.
 func (a *App) fileMenu(cell ui.Element, f timeline.FileChange) {
 	c := ui.Current()
-	a.cardRowMenu(cell, cardChanged, func(m *letterMenu) {
+	a.cardRowMenu(cell, cardFiles, func(m *letterMenu) {
 		if !a.showsContext() {
-			m.Item("View diff", ui.KeyD).Icon(iconToolEdit).OnClick(func() { a.openInspection(inspectionTarget{card: cardChanged, item: f.Path}) })
+			m.Item("View diff", ui.KeyD).Icon(iconToolEdit).OnClick(func() { a.openInspection(inspectionTarget{card: cardFiles, item: f.Path}) })
 		}
 		m.Item("Copy path", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(f.Path) })
 		if a.cfg.Reveal != nil && !f.Deleted {

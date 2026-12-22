@@ -39,22 +39,18 @@ func TestFileKindOf(t *testing.T) {
 	}
 }
 
-// The Files card counts the files by kind in the card's order, leaves out a
-// kind with none, and lists the latest read first.
-func TestUsedFiles(t *testing.T) {
-	got := usedFiles(timeline.Ledger{Read: []string{"/w/a.go", "/w/b.pdf", "/w/c.go", "/w/d.png", "/w/README"}})
-	if got.Total != 5 {
-		t.Errorf("total = %d", got.Total)
-	}
-	if want := []usedKind{{"Documents", 1}, {"Images", 1}, {"Code", 2}, {"Other", 1}}; !slices.Equal(got.Kinds, want) {
-		t.Errorf("kinds = %+v, want %+v", got.Kinds, want)
-	}
+// The files a conversation read stand latest first, each with its kind, and
+// without one it changed too.
+func TestReadFiles(t *testing.T) {
+	got := readFiles(timeline.Ledger{
+		Read:    []string{"/w/a.go", "/w/b.pdf", "/w/c.go", "/w/d.png", "/w/README"},
+		Changed: []timeline.FileChange{{Path: "/w/c.go", Added: 1}, {Path: "/w/new.go", Created: true}},
+	})
 	want := []usedItem{
-		{"README", "/w/README", "Other", ""}, {"d.png", "/w/d.png", "Images", ""}, {"c.go", "/w/c.go", "Code", ""},
-		{"b.pdf", "/w/b.pdf", "Documents", ""}, {"a.go", "/w/a.go", "Code", ""},
+		{"README", "/w/README", "Other", ""}, {"d.png", "/w/d.png", "Images", ""}, {"b.pdf", "/w/b.pdf", "Documents", ""}, {"a.go", "/w/a.go", "Code", ""},
 	}
-	if !slices.Equal(got.Items, want) {
-		t.Errorf("items = %+v, want %+v", got.Items, want)
+	if !slices.Equal(got, want) {
+		t.Errorf("the files read are %+v, want %+v", got, want)
 	}
 }
 
@@ -100,7 +96,7 @@ func TestUsedSources(t *testing.T) {
 // of nothing, so it is not shown.
 func TestUsedCardsWithNothing(t *testing.T) {
 	for name, card := range map[string]usedCard{
-		"files": usedFiles(timeline.Ledger{}), "extensions": usedExtensions(timeline.Ledger{}), "sources": usedSources(timeline.Ledger{}),
+		"extensions": usedExtensions(timeline.Ledger{}), "sources": usedSources(timeline.Ledger{}),
 	} {
 		if card.Total != 0 || len(card.Kinds) != 0 || len(card.Items) != 0 {
 			t.Errorf("%s: %+v", name, card)

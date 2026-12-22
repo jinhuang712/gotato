@@ -49,6 +49,16 @@ func (k *talk) changes(files ...timeline.FileChange) {
 	k.rest()
 }
 
+// reads has the Agent read files of the folder, by their names.
+func (k *talk) reads(names ...string) {
+	k.t.Helper()
+	for _, name := range names {
+		path := workFolder + "/" + name
+		k.changeCall(contract.ToolRead, contract.ReadArgs{Path: path}, map[string]string{contract.MetaPath: path})
+	}
+	k.rest()
+}
+
 func (k *talk) changeCall(tool string, args any, meta map[string]string) {
 	k.t.Helper()
 	k.calls++
@@ -77,9 +87,9 @@ func filesRig(t *testing.T, files ...timeline.FileChange) (*cardRig, *talk) {
 	return &cardRig{t, k.app, k.tt}, k
 }
 
-// putFiles gives the card of the changed files a place and a size.
+// putFiles gives the card of the files a place and a size.
 func (r *cardRig) putFiles(place, size string) {
-	r.app.setCard(CardPref{Name: cardChanged, Place: place, Size: size})
+	r.app.setCard(CardPref{Name: cardFiles, Place: place, Size: size})
 	settle(r.tt)
 }
 
@@ -88,7 +98,7 @@ func (r *cardRig) putFiles(place, size string) {
 // each file when large.
 func TestFilesCardSizes(t *testing.T) {
 	r, k := filesRig(t)
-	if _, ok := r.tt.Find("Changed files card"); ok {
+	if _, ok := r.tt.Find("Files card"); ok {
 		t.Error("the card shows before a file changed")
 	}
 	k.changes(workFiles...)
@@ -121,7 +131,7 @@ func TestFilesCardLine(t *testing.T) {
 	}
 	r, _ := filesRig(t, changed...)
 	r.putFiles(placeComposer, cardSmall)
-	card := r.cardBox("Changed files card")
+	card := r.cardBox("Files card")
 	last, ok := r.tt.Find(strconv.Itoa(files))
 	if spare := card.X + card.W - last.X - last.W; !ok || card.H != controlHeight || spare < smallPad || spare > smallPad+3 {
 		t.Errorf("the card %v has %v after its count %v, want about %v", card, spare, last, smallPad)
@@ -139,7 +149,7 @@ func TestFilesCardColumns(t *testing.T) {
 		if beside := first.Y == second.Y; beside != (c.columns == 2) {
 			t.Errorf("%s: the first two files stand at %v and %v", place, first, second)
 		}
-		if got, want := r.cardBox("Changed files card").H, 2+2*cardPadY+cardHead+filesOver+c.rows*fileRow-filesTrim; got != want {
+		if got, want := r.cardBox("Files card").H, 2+2*cardPadY+cardHead+filesOver+c.rows*fileRow-filesTrim; got != want {
 			t.Errorf("%s: the card is %v high, want %v", place, got, want)
 		}
 	}
@@ -150,7 +160,7 @@ func TestFilesCardTotal(t *testing.T) {
 	r, _ := filesRig(t, workFiles[3], workFiles[3])
 	for _, size := range []string{cardMedium, cardLarge} {
 		r.putFiles(placeSidebar, size)
-		card := r.cardBox("Changed files card")
+		card := r.cardBox("Files card")
 		total, ok := r.tt.Find("+172")
 		if spare := card.X + card.W - total.X - total.W; !ok || spare < cardPadX || spare > cardPadX+2 {
 			t.Errorf("%s: the card %v has %v after its total %v, want about %v", size, card, spare, total, cardPadX)
@@ -211,7 +221,7 @@ func TestThePointerOnAChangedFile(t *testing.T) {
 func TestFilesCardDetails(t *testing.T) {
 	r, _ := filesRig(t, workFiles...)
 	r.putFiles(placeSidebar, cardSmall)
-	if err := r.tt.Click("Changed files card"); err != nil {
+	if err := r.tt.Click("Files card"); err != nil {
 		t.Fatal(err)
 	}
 	settle(r.tt)
@@ -235,7 +245,7 @@ func TestDragTheCardByAFile(t *testing.T) {
 	}
 	r.tt.Release(overTalk)
 	settle(r.tt)
-	if got, want := r.app.prefs.Peek().card(cardChanged), (CardPref{cardChanged, placeComposer, cardLarge}); got != want {
+	if got, want := r.app.prefs.Peek().card(cardFiles), (CardPref{cardFiles, placeComposer, cardLarge}); got != want {
 		t.Errorf("the card is %+v, want %+v", got, want)
 	}
 }
@@ -276,12 +286,82 @@ func TestFolderOf(t *testing.T) {
 	}
 }
 
+// numbered are so many files of a folder, "1.go" on.
+func numbered(folder string, n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = fmt.Sprintf("%s/%d.go", folder, i+1)
+	}
+	return out
+}
+
+// The card comes with the first file read, and a file that is changed too
+// counts once, as changed.
+func TestAFileReadAndChangedCountsOnce(t *testing.T) {
+	r, k := filesRig(t)
+	k.reads("chat.go", "README.md")
+	r.putFiles(placeSidebar, cardSmall)
+	if got, want := r.cardTexts("Files card"), []string{filesTitle, "2", "2"}; !slices.Equal(got, want) {
+		t.Errorf("the card of two files read says %q, want %q", got, want)
+	}
+	k.changes(timeline.FileChange{Path: workFolder + "/chat.go", Added: 8, Removed: 2})
+	if got, want := r.cardTexts("Files card"), []string{filesTitle, "2", "1", "1"}; !slices.Equal(got, want) {
+		t.Errorf("the card of one file changed and one read says %q, want %q", got, want)
+	}
+	r.putFiles(placeSidebar, cardLarge)
+	if changed, read := r.mustFind("chat.go, changed"), r.mustFind("README.md, documents"); changed.Y >= read.Y || r.shows("chat.go, code") {
+		t.Errorf("the changed file stands at %v and the read one at %v: %q", changed, read, r.tt.Texts())
+	}
+}
+
+// The medium card has a row for the files read, after those of the changes and
+// with no lines.
+func TestTheMediumCardListsReadsLast(t *testing.T) {
+	r, k := filesRig(t, workFiles...)
+	k.reads("a.md", "b.md", "c.md", "d.md", "e.md", "f.md", "g.md")
+	r.putFiles(placeSidebar, cardMedium)
+	if got, want := r.cardTexts("Files card"), []string{filesTitle, "12", "2", "2", "1", "7", "+110", "+86", "+24", "", "", "\u22123", "", "\u22123", "", ""}; !slices.Equal(got, want) {
+		t.Errorf("the card says %q, want %q", got, want)
+	}
+}
+
+// A small card with more kinds than it has room for shows the three largest,
+// inside its edge.
+func TestFourKindsOfTwoDigitsFitTheSmallCard(t *testing.T) {
+	r, k := filesRig(t)
+	var files []timeline.FileChange
+	for i, n := range []int{12, 11, 13} {
+		for _, name := range numbered(kindWords[i], n) {
+			files = append(files, timeline.FileChange{Path: workFolder + "/" + name, Created: i == kindNew, Deleted: i == kindDeleted})
+		}
+	}
+	k.changes(files...)
+	k.reads(numbered("read", 14)...)
+	r.putFiles(placeSidebar, cardSmall)
+	if got, want := r.cardTexts("Files card"), []string{filesTitle, "50", "12", "13", "14"}; !slices.Equal(got, want) {
+		t.Errorf("the small card says %q, want %q", got, want)
+	}
+	card, last := r.cardBox("Files card"), r.mustFind("14")
+	if right := card.X + card.W - 1 - cardPadX; last.X+last.W > right {
+		t.Errorf("the last count ends at %v, past the card's inside at %v", last.X+last.W, right)
+	}
+}
+
+// The large card shows a few of the files, and the others scroll.
+func TestTheLargeCardShowsAFewFiles(t *testing.T) {
+	r := usedRig(t, cardFiles)
+	if !r.inView("chat.go, changed", "ideas.md, documents", filesShown) || r.inView("chat.go, changed", "main.go, code", filesShown) {
+		t.Errorf("the large card does not show %d files", filesShown)
+	}
+}
+
 func TestSnapshotFilesCard(t *testing.T) {
 	for _, place := range cardPlaces {
 		for _, size := range cardSizes[place] {
-			r, _ := filesRig(t, workFiles...)
+			r, k := filesRig(t, workFiles...)
+			k.reads("README.md", "invoice.csv", "chart.png", "tools/match_test.py", "report/draft.md")
 			r.putFiles(place, size)
-			snapCard(t, r.app, "files-"+place+"-"+size, "Changed files card")
+			snapCard(t, r.app, "files-"+place+"-"+size, "Files card")
 		}
 	}
 }
@@ -292,7 +372,7 @@ func TestSnapshotFilesCard(t *testing.T) {
 func TestALoneFileTakesTheWholeWidth(t *testing.T) {
 	r, _ := filesRig(t, workFiles[1])
 	r.putFiles(placeComposer, cardLarge)
-	card, cell := r.cardBox("Changed files card"), r.mustFind("summary.md, changed")
+	card, cell := r.cardBox("Files card"), r.mustFind("summary.md, changed")
 	if inner := card.W - 2 - 2*cardPadX; cell.W < inner {
 		t.Errorf("the row is %v wide in a card with %v inside, want all of it", cell.W, inner)
 	}

@@ -136,7 +136,7 @@ func (a *App) tasksWhole() {
 // tasksList builds every task of the conversation, at most shown of them in
 // view.
 func (a *App) tasksList(columns func() int, shown int) {
-	rowList(a, func() ([]contract.TaskInfo, int) { return a.tasksHere.Get(), 0 }, fitted(columns, func() int { return len(a.tasksHere.Get()) }), shown, a.taskCell)
+	rowList(a.tasksHere.Get, fitted(columns, func() int { return len(a.tasksHere.Get()) }), shown, a.taskCell)
 }
 
 // tasksDetails builds what a click on the card opens: the states in words,

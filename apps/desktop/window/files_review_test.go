@@ -21,7 +21,7 @@ func TestFileReview(t *testing.T) {
 	k.changeCall(contract.ToolWrite, contract.WriteArgs{Path: second, Content: "package doc\n"}, map[string]string{contract.MetaPath: second, contract.MetaAdded: "1", contract.MetaCreated: "true"})
 	k.rest()
 	r.putFiles(placeSidebar, cardSmall)
-	k.click("Changed files card")
+	k.click("Files card")
 	if !r.shows("old text") || !r.shows("new text") || r.shows("package doc") {
 		t.Fatalf("first recorded edit: %q", r.tt.Texts())
 	}
@@ -75,7 +75,7 @@ func TestFileReviewWorkingTree(t *testing.T) {
 	writeVersion(t, root, "task.txt", "working copy\n")
 	r, k := filesRig(t, timeline.FileChange{Path: path})
 	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Workspace: root}})
-	r.app.openInspection(inspectionTarget{card: cardChanged})
+	r.app.openInspection(inspectionTarget{card: cardFiles})
 	k.rest()
 	if !r.shows("No recorded diff for this change") || r.shows("working copy") {
 		t.Fatal(r.tt.Texts())
@@ -93,7 +93,7 @@ func TestFileReviewWorkingTree(t *testing.T) {
 
 func TestFirstChangeWhileReviewing(t *testing.T) {
 	r, k := filesRig(t)
-	r.app.openInspection(inspectionTarget{card: cardChanged})
+	r.app.openInspection(inspectionTarget{card: cardFiles})
 	k.rest()
 	const path = workFolder + "/hello.txt"
 	k.changeCall(contract.ToolWrite, contract.WriteArgs{Path: path, Content: "hello"}, map[string]string{contract.MetaPath: path, contract.MetaAdded: "1", contract.MetaCreated: "true"})
@@ -101,4 +101,76 @@ func TestFirstChangeWhileReviewing(t *testing.T) {
 	if !r.shows("hello") || r.shows("No files changed") {
 		t.Fatal(r.tt.Texts())
 	}
+}
+
+// reviewed is a conversation that changed and read files, with their page open.
+func reviewed(t *testing.T) (*cardRig, *talk) {
+	t.Helper()
+	r, k := filesRig(t)
+	k.reads("notes/ideas.md", "layout.go", "main.go")
+	k.changeCall(contract.ToolEdit, contract.EditArgs{Path: workFolder + "/main.go", OldText: "old text", NewText: "new text"}, map[string]string{contract.MetaPath: workFolder + "/main.go", contract.MetaAdded: "1", contract.MetaRemoved: "1"})
+	k.rest()
+	r.app.openInspection(inspectionTarget{card: cardFiles})
+	settle(r.tt)
+	return r, k
+}
+
+// The page leads with the counts of every kind, and lists the changed files over
+// those only read. A read file opens and leaves the diff as it is.
+func TestTheFilesPageHasTwoGroups(t *testing.T) {
+	r, k := reviewed(t)
+	var opened []string
+	r.app.cfg.Reveal = func(path string) { opened = append(opened, path) }
+	r.saysAll("3 files", "1 changed, 2 read", "+1", "new text")
+	main, layout, ideas := r.mustFind("main.go, changed"), r.mustFind("layout.go, code"), r.mustFind("ideas.md, documents")
+	if main.Y >= layout.Y || layout.Y >= ideas.Y || layout.H != pageRow {
+		t.Errorf("the files stand at %v, %v and %v", main, layout, ideas)
+	}
+	k.click("layout.go, code")
+	if len(opened) != 1 || opened[0] != workFolder+"/layout.go" || !r.shows("new text") {
+		t.Errorf("a click on a read file opened %q and left %q", opened, r.tt.Texts())
+	}
+	if err := r.tt.RightClick("layout.go, code"); err != nil {
+		t.Fatal(err)
+	}
+	k.rest()
+	r.saysAll("Copy path", "Reveal in Finder")
+	r.saysNone("View diff", "Medium")
+}
+
+// The files stand above the diff in a narrow window.
+func TestTheFilesPageInANarrowWindow(t *testing.T) {
+	r, k := reviewed(t)
+	r.tt.Resize(760, 650)
+	k.rest()
+	if file, diff := r.mustFind("layout.go, code"), r.mustFind("Compare with HEAD"); file.Y+file.H > diff.Y {
+		t.Errorf("the file %v does not stand above the diff %v", file, diff)
+	}
+}
+
+// While no file changed the page lists the files read in one column, each with
+// its folder, and takes its two columns with the first change.
+func TestTheFilesPageOfReadsAlone(t *testing.T) {
+	r, k := filesRig(t)
+	k.reads("notes/ideas.md", "layout.go")
+	r.app.openInspection(inspectionTarget{card: cardFiles})
+	settle(r.tt)
+	r.saysAll("2 files", "2 read", "work/notes")
+	r.saysNone("Changed", "No files changed", "Compare with HEAD")
+	row, folder := r.mustFind("ideas.md, documents"), r.mustFind("work/notes")
+	if row.W != columnWidth-2*contextPad+2*filePad || folder.X+folder.W != row.X+row.W-filePad {
+		t.Errorf("the row %v does not fill the page or end with its folder %v", row, folder)
+	}
+	k.changeCall(contract.ToolWrite, contract.WriteArgs{Path: workFolder + "/hello.txt", Content: "hello"}, map[string]string{contract.MetaPath: workFolder + "/hello.txt", contract.MetaAdded: "1", contract.MetaCreated: "true"})
+	k.rest()
+	r.saysAll("3 files", "Changed", "hello.txt, new", "hello", "Compare with HEAD", "ideas.md, documents")
+	r.saysNone("work/notes")
+}
+
+// The page of files that were only changed has no heading for those read.
+func TestTheFilesPageOfChangesAlone(t *testing.T) {
+	r, _ := filesRig(t, workFiles...)
+	r.app.openInspection(inspectionTarget{card: cardFiles})
+	r.saysAll("5 files", "Changed")
+	r.saysNone("Read")
 }

@@ -32,8 +32,8 @@ type usage struct {
 	rate  *ui.Memo[float64]
 	// speedCurve follows completed replies independently of the live estimate.
 	speedCurve *ui.Memo[[]speedPoint]
-	// files, extensions and sources are what the conversation used.
-	files, extensions, sources *ui.Memo[*usedCard]
+	// extensions and sources are what the conversation used.
+	extensions, sources *ui.Memo[*usedCard]
 	// tick moves on as the countdown of the cache changes its text.
 	tick *ui.Signal[int]
 }
@@ -51,10 +51,9 @@ func samePtr[T any](x, y *T) bool {
 	return x == y || (x != nil && y != nil && reflect.DeepEqual(*x, *y))
 }
 
-// sameLedger reports whether two ledgers hold the same files read, skills and
-// sources, which the cards of what the conversation used show.
+// sameLedger reports whether two ledgers hold the same skills and sources, which the cards of what the conversation used show.
 func sameLedger(x, y timeline.Ledger) bool {
-	return slices.Equal(x.Read, y.Read) && slices.Equal(x.Skills, y.Skills) && slices.Equal(x.Sources, y.Sources)
+	return slices.Equal(x.Skills, y.Skills) && slices.Equal(x.Sources, y.Sources)
 }
 
 // followUsage keeps what the open conversation cost and used, so that the cards
@@ -83,7 +82,6 @@ func (a *App) followUsage() {
 		}
 		return timeline.Ledger{}
 	}, sameLedger)
-	u.files = usedMemo(ledger, usedFiles)
 	u.extensions = usedMemo(ledger, usedExtensions)
 	u.sources = usedMemo(ledger, usedSources)
 }
@@ -157,14 +155,10 @@ func (u *usage) holds(name string) bool {
 
 // listed is what the conversation used, of the card of the given name.
 func (u *usage) listed(name string) *ui.Memo[*usedCard] {
-	switch name {
-	case cardFiles:
-		return u.files
-	case cardExtensions:
+	if name == cardExtensions {
 		return u.extensions
-	default:
-		return u.sources
 	}
+	return u.sources
 }
 
 // followCountdown sets one timer for the next change of the cache's countdown,

@@ -24,7 +24,7 @@ func TestAClickOnAUsedFile(t *testing.T) {
 	if want := []string{"/Users/sam/dev/gotato/docs/shot.png"}; !slices.Equal(r.opened, want) {
 		t.Errorf("opened: %q, want %q", r.opened, want)
 	}
-	if r.shows("Documents 3, Spreadsheets 2, Images 1, Code 2, Other 6") {
+	if r.shows("Collapse to card") {
 		t.Error("the details opened")
 	}
 }
@@ -72,8 +72,8 @@ func TestASkillTakesNoClick(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(r.tt)
-	if len(r.opened)+len(r.revealed)+len(r.tt.OpenedURLs()) != 0 || r.shows("Skills 4") {
-		t.Errorf("a click on a skill opened %q %q %q, and the details show: %v", r.opened, r.revealed, r.tt.OpenedURLs(), r.shows("Skills 4"))
+	if len(r.opened)+len(r.revealed)+len(r.tt.OpenedURLs()) != 0 || r.shows("Collapse to card") {
+		t.Errorf("a click on a skill opened %q %q %q, and the details show: %v", r.opened, r.revealed, r.tt.OpenedURLs(), r.shows("Collapse to card"))
 	}
 	if err := r.tt.RightClick("invoice-check, skills"); err != nil {
 		t.Fatal(err)

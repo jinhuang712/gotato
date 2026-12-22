@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"context"
 	"path/filepath"
 	"slices"
@@ -13,8 +14,11 @@ import (
 )
 
 const (
+	// reviewPickerWidth is the width of the files beside the diff, and
+	// reviewPickerRows how many changed files show above it, each in reviewRow.
 	reviewPickerWidth = 236
 	reviewPickerRows  = 3
+	reviewRow         = fileRow + gapLoose
 	reviewTimeout     = 5 * time.Second
 )
 
@@ -33,35 +37,25 @@ func reviewStart(state *timeline.State, files []timeline.FileChange) string {
 	return ""
 }
 
+// fileReview builds the files beside the diff of the selected one, which is
+// target, or without it the first with a recorded edit. In a narrow window the
+// files stand above the diff.
 func (a *App) fileReview(cv *conversation, target string) {
-	selected := ui.NewSignal(target)
-	ui.Watch(func() bool { return len(a.changes.Get().files) > 0 }, func(available, _ bool) {
-		if available && selected.Peek() == "" {
-			selected.Set(reviewStart(cv.live.Peek(), a.changes.Peek().files))
-		}
-	})
+	selected := ui.NewSignal(cmp.Or(target, reviewStart(cv.live.Peek(), a.changes.Peek().files)))
 	box := ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Gap(gapLoose))
 	size := box.Size()
 	wide := func() bool { return size.Get().Width >= contextColumns }
 	box.Style(s.When(wide, s.Direction(s.Horizontal), s.Gap(fileApart), s.Align(s.Stretch)))
 	box.Children(func() {
-		ui.Column().Style(s.NoShrink(true), s.MinHeight(0), s.When(wide, s.Width(reviewPickerWidth)), s.Height(func() s.Length {
-			if wide() {
-				return s.Fill
-			}
-			n := len(a.changes.Get().files)
-			return s.Length(min(n, reviewPickerRows) * (fileRow + gapLoose))
-		})).Children(func() {
-			a.filesList(func() int { return 1 }, expandedList, selected)
+		picker := ui.Column().Style(s.NoShrink(true), s.MinHeight(0), s.Padding(0, filePad), s.When(wide, s.Width(reviewPickerWidth)))
+		picker.Style(s.When(func() bool { return !wide() }, s.MaxHeight(reviewPickerRows*reviewRow+controlHeight+gapTight)))
+		picker.Children(func() {
+			a.filesPage(func(f timeline.FileChange) {
+				ui.Row().Style(s.Height(reviewRow), s.Grow(1)).Children(func() { a.fileCell(f, selected) })
+			}, func(it usedItem) { a.usedLine(cardFiles, it, nil) })
 		})
 		ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.MinHeight(0), s.Gap(gapTight)).Children(func() {
-			ui.DynamicOn(selected.Get, func(path string) {
-				if path == "" {
-					a.label("No files changed")
-					return
-				}
-				a.reviewFile(cv, path)
-			})
+			ui.DynamicOn(selected.Get, func(path string) { a.reviewFile(cv, path) })
 		})
 	})
 }
