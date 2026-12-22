@@ -4,7 +4,6 @@ import (
 	"slices"
 	"time"
 
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/timeline"
@@ -98,7 +97,7 @@ func (v *progressView) page() {
 // place of.
 func scrolled(pane ui.Element, build func(place *ui.ScrollState, width func() float32)) {
 	place := ui.NewScrollState()
-	pane.TrackScroll(place).Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+	pagePane(pane, place).Children(func() {
 		column := ui.Column().Style(inspectionColumn)
 		size := column.Size()
 		column.Children(func() { build(place, func() float32 { return size.Get().Width }) })

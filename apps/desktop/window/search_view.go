@@ -35,7 +35,7 @@ const markWeight = weightMedium + 100
 func (a *App) searchView() {
 	a.search.clock = ui.Current()
 	ui.OnCleanup(a.search.wait)
-	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+	pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(columnWidth), s.Margin(0, s.AutoMargin), s.Padding(gapLoose, contextPad, contextPad, contextPad), s.Gap(searchGap)).Children(func() {
 			ui.Row().Style(s.Gap(gapLoose)).Children(func() {
 				a.searchField()

@@ -179,7 +179,11 @@ func (a *App) rulesPage() {
 			})
 		})
 		ui.Show(func() bool { list := k.list.Get().Rules; return list != nil && len(list) == 0 }, func() {
-			ui.Row().Style(s.Padding(0, rowStart)).Children(func() { a.hint("No rules yet") })
+			a.settingsBlock("no-rules", func() {
+				ui.Row().Style(s.Height(askRowHeight), s.Align(s.Center)).Children(func() {
+					ui.Text("No rules yet").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2))
+				})
+			})
 		})
 		ui.For(func() []string { return rulePlaces(k.list.Get().Rules) }, func(dir string) string { return dir }, a.placeRules)
 	})

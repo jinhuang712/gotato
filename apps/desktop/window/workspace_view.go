@@ -27,7 +27,7 @@ func (a *App) workspaceKeys() {
 // anew as it shows another Workspace.
 func (a *App) workspaceView() {
 	ui.DynamicOn(a.spaces.target.Get, func(t wsTarget) {
-		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+		pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.MaxWidth(columnWidth), s.Margin(0, s.AutoMargin), s.Padding(gapLoose, contextPad, contextPad, contextPad), s.Gap(contextGap)).Children(func() {
 				if t.draft {
 					a.newSpaceBody()

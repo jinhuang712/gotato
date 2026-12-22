@@ -38,7 +38,8 @@ const (
 	historyWay = 98
 )
 
-// iconHalted is a plan that was left before its end.
+// iconHalted is a plan that was left before its end, or a task that was
+// stopped.
 var iconHalted = icon(`<circle cx="8" cy="8" r="5.6"/><rect x="6" y="6" width="4" height="4" rx=".8"/>`)
 
 // earlierState is how an earlier plan was left.
@@ -55,11 +56,7 @@ func earlierState(steps []timeline.Step) planState {
 
 // earlierLook is the mark, the color and the word of how a plan was left.
 func (a *App) earlierLook(p timeline.Plan) (*ui.SVG, s.Color, string) {
-	state := earlierState(p.Steps)
-	if state == planStopped {
-		return iconHalted, a.look.text2, "Stopped"
-	}
-	return a.planLook(state)
+	return a.planLook(earlierState(p.Steps))
 }
 
 // dayText names the day of a time as seen from now: Today, Yesterday, or its

@@ -175,7 +175,7 @@ func (a *App) contextProfile(cv *conversation, preview *ui.Signal[bool], target 
 			}, func() { a.label("Loading conversation") })
 		})
 	})
-	ui.ScrollView().Hidden(preview.Get).Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+	pagePane(ui.ScrollView().Hidden(preview.Get), ui.NewScrollState()).Children(func() {
 		panel := ui.Column().Style(s.Width(s.Fill), s.MaxWidth(contextMaxWidth), s.Margin(0, s.AutoMargin), s.Padding(contextGap, contextPad, contextPad, contextPad), s.Gap(contextGap))
 		width := panel.Size()
 		panel.Children(func() {
@@ -249,7 +249,7 @@ func (a *App) expandedCard(cv *conversation, card string) {
 }
 
 func (a *App) wideInspection(contents func()) {
-	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+	pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {
 		ui.Column().Style(inspectionColumn, s.MaxWidth(contextMaxWidth)).Children(contents)
 	})
 }
@@ -257,7 +257,7 @@ func (a *App) wideInspection(contents func()) {
 var inspectionColumn = s.Of(s.Width(s.Fill), s.MaxWidth(columnWidth), s.Margin(0, s.AutoMargin), s.Padding(contextGap, contextPad, contextPad, contextPad), s.Gap(gapLoose))
 
 func (a *App) inspectionPage(contents func()) {
-	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+	pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {
 		ui.Column().Style(inspectionColumn).Children(contents)
 	})
 }

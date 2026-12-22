@@ -1,7 +1,11 @@
 package window
 
 import (
+	"slices"
 	"testing"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/client"
@@ -78,5 +82,57 @@ func TestSentence(t *testing.T) {
 		if got := sentence(in); got != want {
 			t.Errorf("sentence(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// The name of a limit stands under its tick, and gives way to the end of the
+// bar, to the other limit and to the room that is left.
+func TestTheLimitsStandUnderTheirTicks(t *testing.T) {
+	soft, hard := limitTick{wide: 50, share: 0.5}, limitTick{wide: 50, share: 0.8}
+	for _, c := range []struct {
+		why   string
+		ticks []limitTick
+		want  []float32
+	}{
+		{"room for both", []limitTick{soft, hard}, []float32{475, 775}},
+		{"a limit at the end", []limitTick{{wide: 50, share: 1}}, []float32{950}},
+		{"two limits side by side", []limitTick{{wide: 50, share: 0.79}, hard}, []float32{709, 775}},
+		{"a limit under what is left", []limitTick{{wide: 50, share: 0.05}, {wide: 50, share: 0.1}}, []float32{100, 166}},
+	} {
+		if got := tickSpots(c.ticks, 100, 1000); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.why, got, c.want)
+		}
+	}
+}
+
+// What was stopped has one mark, a plan and a task alike, and what a tool gave
+// back one icon on the Context and the Cost page.
+func TestOneMarkForOneThing(t *testing.T) {
+	if mark, _, _ := costApp().planLook(planStopped); taskIcons[taskStopped] != mark {
+		t.Error("a stopped plan and a stopped task have two marks")
+	}
+	if contentMarks[contentResults] != breakdownMarks[partResults] {
+		t.Error("the tool results have two icons")
+	}
+}
+
+// A page fades toward an end with more past it, and stays clear at an end that
+// is in view.
+func TestAPageFadesWhereItGoesOn(t *testing.T) {
+	var place *ui.ScrollState
+	tt := ui.NewTester(func() {
+		place = ui.NewScrollState()
+		pagePane(ui.ScrollView().Style(s.Background(s.Hex("#000000"))), place).Children(func() { ui.Box().Style(s.Height(600), s.NoShrink(true)) })
+	}, 100, 200)
+	settle(tt)
+	over, under := tt.Image().RGBAAt(50, 1), tt.Image().RGBAAt(50, 198)
+	if over.R > 40 || under.R < 150 {
+		t.Errorf("at the top the ends are %v and %v", over, under)
+	}
+	place.ScrollTo(0, 400)
+	settle(tt)
+	over, under = tt.Image().RGBAAt(50, 1), tt.Image().RGBAAt(50, 198)
+	if over.R < 150 || under.R > 40 {
+		t.Errorf("at the foot the ends are %v and %v", over, under)
 	}
 }

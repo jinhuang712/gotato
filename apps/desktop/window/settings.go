@@ -135,7 +135,7 @@ func (a *App) settingsPageView(page int) {
 }
 
 func (a *App) settingsScroll(body func()) {
-	ui.ScrollView().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+	pagePane(ui.ScrollView(), ui.NewScrollState()).Style(s.MinWidth(0)).Children(func() {
 		a.settingsColumn(ui.Column()).Children(body)
 	})
 }

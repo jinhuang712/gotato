@@ -63,7 +63,7 @@ func (a *App) mcpSessionPage(cv *conversation) {
 		return mcpUsesOf(v.list.Get(), cv.history.parts, cv.state().Items())
 	}, nil)
 	v.follow()
-	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+	pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {
 		page := ui.Column().Style(inspectionColumn, s.Gap(0))
 		size := page.Size()
 		v.width = func() float32 { return size.Get().Width - 2*contextPad }

@@ -159,7 +159,7 @@ func (a *App) planLook(state planState) (*ui.SVG, s.Color, string) {
 	case planBlocked:
 		return iconAlert, a.look.warn, "Blocked"
 	case planStopped:
-		return iconStop, a.look.text2, "Stopped"
+		return iconHalted, a.look.text2, "Stopped"
 	case planDone:
 		return iconDone, a.look.ok, "Completed"
 	default:
@@ -288,6 +288,7 @@ func (a *App) planBlockedSteps(report *ui.Memo[plan]) {
 	steps := func() []numberedStep { return report.Get().blocked() }
 	ui.Show(func() bool { return len(steps()) > 0 }, func() {
 		ui.Column().Style(s.Margin(progressSectionOver, 0, 0, 0)).Children(func() {
+			ui.Show(func() bool { return report.Get().state != planBlocked }, func() { contextHead("Blocked", nil) })
 			a.planRows(steps, iconAlert, a.look.warn, a.look.text)
 		})
 	})

@@ -20,8 +20,10 @@ const (
 	// cardPart is the height of a line of two parts, cardPartGap the room
 	// between the two, and cardMark the room between a mark and its name.
 	cardPart    = 20
-	cardPartGap = 10
+	cardPartGap = 16
 	cardMark    = 3
+	// cardPartMark is the room between the mark of a part and its name.
+	cardPartMark = 6
 	// partsWidth is the most width the parts take: what a card in the sidebar
 	// has inside it, so that over the composer a part's name and its tokens
 	// stay beside each other and do not stand across the card.
@@ -172,7 +174,7 @@ func (a *App) partsGrid(ctx timeline.Context) {
 
 // partCell builds one part of the request in half a line of the card.
 func (a *App) partCell(i, tokens int) {
-	ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(cardMark)).Children(func() {
+	ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(cardPartMark)).Children(func() {
 		a.partMark(i)
 		ui.Text(partNames[i]).Style(s.FontSize(sizeCardPart), s.LetterSpacing(-0.2), s.TextColor(a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		ui.Text(contextNumber(tokens)).Style(s.FontSize(sizeCardPart), s.SingleLine(true), s.FontFeatures("tnum"))

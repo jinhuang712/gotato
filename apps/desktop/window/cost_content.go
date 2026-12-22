@@ -25,7 +25,7 @@ var contentNames = [contentKinds]string{"Tool results", "Output", "History", "In
 var iconInstructions = icon(`<rect x="3" y="2.3" width="10" height="11.4" rx="1.6"/><path d="M5.8 5.4h4.4M5.8 8h4.4M5.8 10.6h2.4"/>`)
 
 // contentMarks are the icons of the kinds of content.
-var contentMarks = [contentKinds]*ui.SVG{iconToolOther, iconOutput, iconChat, iconInstructions, iconCompaction, iconYou}
+var contentMarks = [contentKinds]*ui.SVG{iconToolBash, iconOutput, iconChat, iconInstructions, iconCompaction, iconYou}
 
 // costContent is one kind of content of the requests and what it comes to. tools
 // are the tools that make up the results, each of them of that kind.

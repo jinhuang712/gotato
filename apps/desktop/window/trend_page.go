@@ -40,7 +40,7 @@ type trendLayout struct{ stacked, paired, low bool }
 // scrolls. The headings stack under the width stacked. main builds the charts,
 // and under builds what stands below them, given their element.
 func trendPage(key string, stacked float32, main func(layout ui.Reader[trendLayout]), under func(charts ui.Element)) {
-	scroll := ui.ScrollView().Key(key).Style(s.Grow(1), s.MinHeight(0))
+	scroll := pagePane(ui.ScrollView().Key(key), ui.NewScrollState())
 	pane := scroll.Size()
 	scroll.Children(func() {
 		charts := ui.Column().Style(inspectionColumn, s.MaxWidth(contextMaxWidth), s.NoShrink(true), s.Gap(0), s.MinHeight(func() float32 { return pane.Get().Height }))

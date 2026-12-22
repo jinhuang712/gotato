@@ -129,6 +129,14 @@ func fadeMore(list ui.Element, place *ui.ScrollState, reach float32) {
 	}, func(e, _ ends) { maskEnds(list, e.height, reach, e.over, e.under) })
 }
 
+// pagePane gives a pane that scrolls a page its place, the room its row or
+// column has left, and the fade toward an end with more past it.
+func pagePane(pane ui.Element, place *ui.ScrollState) ui.Element {
+	pane.TrackScroll(place).Style(s.Grow(1), s.MinHeight(0))
+	fadeMore(pane, place, edgeFade)
+	return pane
+}
+
 // scrolling builds a view of what fn builds that scrolls once it is taller
 // than most, and fades toward an end with more past it.
 func scrolling(most float32, fn func()) ui.Element {

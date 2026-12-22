@@ -29,7 +29,7 @@ const taskRing = `<circle cx="8" cy="8" r="5.7"/>`
 var taskIcons = [taskStates]*ui.SVG{
 	icon(taskRing + `<path d="M6.8 5.8v4.4L10.3 8z" fill="currentColor" stroke-width="0.8"/>`),
 	icon(taskRing + `<path d="m5.7 8.2 1.6 1.6 3-3.4"/>`),
-	icon(taskRing + `<rect x="6.3" y="6.3" width="3.4" height="3.4" rx="0.7" fill="currentColor" stroke="none"/>`),
+	iconHalted,
 	icon(taskRing + `<path d="M8 5.2v3.4M8 10.7v.1"/>`),
 }
 

@@ -124,20 +124,67 @@ func (a *App) capacityBar(ctx timeline.Context, l contextLimits, rows *inspectio
 	})
 }
 
+// capacityLegend builds the line under the bar: the room that is left, and the
+// name of each limit under its tick.
 func (a *App) capacityLegend(n int, l contextLimits) {
-	ui.Row().Style(s.Gap(2 * gapLoose)).Children(func() {
-		left := "Window size unavailable"
-		if l.window > 0 {
-			left = contextNumber(max(0, l.window-n)) + " available"
-		}
+	left := "Window size unavailable"
+	if l.window > 0 {
+		left = contextNumber(max(0, l.window-n)) + " available"
+	}
+	ticks, free := l.ticks(), textWidth(left, sizeCaption)+2*gapLoose
+	row := ui.Row()
+	size := row.Size()
+	row.Children(func() {
 		a.label(left).Style(s.Grow(1), s.MinWidth(0), s.TextColor(a.look.text2))
-		if l.soft.tokens > 0 {
-			a.label("Soft " + contextNumber(l.soft.tokens)).Style(s.TextColor(a.look.text2))
-		}
-		if l.hard.tokens > 0 {
-			a.label("Hard " + contextNumber(l.hard.tokens)).Style(s.TextColor(a.look.text2))
+		for i, tick := range ticks {
+			a.label(tick.name).Style(s.TextColor(a.look.text2), s.Position(s.Absolute), s.Top(0), s.Dynamic(func() s.Attr {
+				return s.Left(tickSpots(ticks, free, size.Get().Width)[i])
+			}))
 		}
 	})
+}
+
+// limitTick is a limit as the bar shows it: its name, how wide that is, and
+// its share of the window.
+type limitTick struct {
+	name        string
+	wide, share float32
+}
+
+func (l contextLimits) ticks() []limitTick {
+	var out []limitTick
+	for _, limit := range []struct {
+		name   string
+		tokens int
+	}{{"Soft ", l.soft.tokens}, {"Hard ", l.hard.tokens}} {
+		if limit.tokens <= 0 {
+			continue
+		}
+		share := float32(1)
+		if l.window > 0 {
+			share = min(1, float32(limit.tokens)/float32(l.window))
+		}
+		name := limit.name + contextNumber(limit.tokens)
+		out = append(out, limitTick{name, textWidth(name, sizeCaption), share})
+	}
+	return out
+}
+
+// tickSpots is where the names of the limits start: each centered under its
+// tick, and moved as far as it takes to stand between from and width and to
+// clear the others.
+func tickSpots(ticks []limitTick, from, width float32) []float32 {
+	out := make([]float32, len(ticks))
+	end := width
+	for i, tick := range slices.Backward(ticks) {
+		out[i] = min(tick.share*width-tick.wide/2, end-tick.wide)
+		end = out[i] - 2*gapLoose
+	}
+	for i, tick := range ticks {
+		out[i] = max(out[i], from)
+		from = out[i] + tick.wide + 2*gapLoose
+	}
+	return out
 }
 
 type requestPart struct {

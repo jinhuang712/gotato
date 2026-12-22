@@ -194,7 +194,7 @@ func (v *tasksView) page() {
 
 // list builds the tasks in two groups, those that run and those that ended.
 func (v *tasksView) list() {
-	ui.ScrollView().TrackScroll(v.place).Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+	pagePane(ui.ScrollView(), v.place).Children(func() {
 		ui.Column().Style(inspectionColumn, s.MaxWidth(tasksWidth), s.Gap(contextGap)).Children(func() {
 			v.group("Running", true)
 			v.group("Finished", false)
