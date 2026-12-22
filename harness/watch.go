@@ -87,12 +87,8 @@ func (h *Harness) observe(event core.Event) {
 // a Session permanently wedged as running.
 func (h *Harness) reconcileSkipped() {
 	clear(h.titles)
+	h.localDeletes.dropFinished()
 	h.mu.Lock()
-	for id, d := range h.deletedLocal {
-		if d.active == 0 {
-			delete(h.deletedLocal, id)
-		}
-	}
 	for id := range h.running {
 		if _, admitted := h.admissions[id]; !admitted {
 			h.clearRun(id)

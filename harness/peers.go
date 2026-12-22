@@ -76,7 +76,7 @@ func (h *Harness) look(ctx context.Context) {
 	p.mu.Unlock()
 	for id, run := range before {
 		if at[id].socket != run.socket {
-			h.unsettle(id)
+			h.settler.unsettle(id)
 		}
 	}
 	// Every look moves them, also one that changed nothing: a stream may have opened by the look before.

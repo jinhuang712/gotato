@@ -109,7 +109,7 @@ func TestEnsureProfileUsesLowestEffortForSegmentMerges(t *testing.T) {
 	if len(built) != 2 || built[0] != opus+"@high" || built[1] != opus+"@low" {
 		t.Fatalf("built = %v, want [%s@high %s@low]", built, opus, opus)
 	}
-	if reg := r.h.registered[highName]; reg.mergeEffort != "low" || reg.mergeModel == nil {
+	if reg, ok := r.h.registered.lookup(highName); !ok || reg.mergeEffort != "low" || reg.mergeModel == nil {
 		t.Fatalf("high profile merge = (%q, %v), want low non-nil", reg.mergeEffort, reg.mergeModel)
 	}
 
@@ -121,7 +121,7 @@ func TestEnsureProfileUsesLowestEffortForSegmentMerges(t *testing.T) {
 	if len(built) != 1 || built[0] != opus+"@low" {
 		t.Fatalf("built = %v, want [%s@low] only", built, opus)
 	}
-	if reg := r.h.registered[lowName]; reg.mergeEffort != "" || reg.mergeModel != nil {
+	if reg, ok := r.h.registered.lookup(lowName); !ok || reg.mergeEffort != "" || reg.mergeModel != nil {
 		t.Fatalf("low profile merge = (%q, %v), want empty nil", reg.mergeEffort, reg.mergeModel)
 	}
 }

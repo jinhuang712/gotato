@@ -143,7 +143,7 @@ func (h *Harness) pruneSessionsLocked(keepID string) {
 // resetFacts replaces any cached state for a freshly created Record, ensuring
 // reusing a deleted Session ID never resurrects prior facts.
 func (h *Harness) resetFacts(id string, f facts) facts {
-	h.unsettle(id)
+	h.settler.unsettle(id)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	delete(h.lastEnded, id)
@@ -155,7 +155,7 @@ func (h *Harness) resetFacts(id string, f facts) facts {
 
 // forget drops the cached facts of a deleted Session.
 func (h *Harness) forget(id string) {
-	h.unsettle(id)
+	h.settler.unsettle(id)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	delete(h.sessions, id)

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
@@ -206,20 +207,30 @@ type Harness struct {
 	stops map[string]stopLetter
 	// closed holds the Segments of each Session that closed with no Run in
 	// flight, for the letters of its next Run, made at the first.
-	closed     map[string][]core.Segment
-	ended      map[string]chan struct{}
-	registered map[string]registeredProfile
-	mcpPins    map[string]*mcpRunPin
-	keySeen    bool
-	draining   bool
-	// signIns holds the last sign-in of each provider, signInSeq the number
-	// of the newest, so an older one that ends later changes nothing, and
-	// signInDone the number of the last that ended.
-	signIns    map[string]contract.SignIn
-	signInSeq  map[string]int
-	signInDone map[string]int
-	runs       sync.WaitGroup
-	watched    chan struct{}
+	closed   map[string][]core.Segment
+	ended    map[string]chan struct{}
+	mcpPins  map[string]*mcpRunPin
+	draining bool
+	runs     sync.WaitGroup
+	watched  chan struct{}
+
+	// signIns, registered, keySeen, localDeletes and settler are apart from mu:
+	// each guards itself.
+	// [CONCURRENCY] the mu of each is a leaf that never takes this mu, and none of them is called with this mu held. Only the lock of one Session in settler is held while this mu is taken, never the other way round.
+
+	// signIns are the sign-ins of the providers.
+	signIns signInBook
+	// registered are the profiles as they were last registered in profiles.
+	registered profileBook
+	// keySeen says whether the last look found a key (keySet).
+	keySeen atomic.Bool
+	// localDeletes are the deletes served here whose event the watch has yet
+	// to see.
+	localDeletes localDeletes
+	// settler remembers which Sessions were settled, and runs the settle
+	// retries and the peer polling.
+	settler settler
+
 	// titles holds, by Session and call, the titles of the update_session
 	// calls that have no result yet. Only the watch reads and writes it.
 	titles map[string]titleCalls
@@ -233,7 +244,6 @@ type Harness struct {
 	letters        sync.WaitGroup
 	sessionLife    keyedLocker
 	scopeBusy      map[string]chan struct{}
-	deletedLocal   map[string]localDelete
 	fileSweeper    coalescer
 	scratchSweeper coalescer
 
@@ -254,15 +264,6 @@ type Harness struct {
 	// pauses holds which Runs are paused, and by whom.
 	pauses pauses
 
-	// settleLocks serializes per-Session settlement I/O; settleMu guards only
-	// the in-memory settled and waiting maps; settles tracks background settle
-	// retries and peer polling.
-	settleLocks keyedLocker
-	settleMu    sync.Mutex
-	settled     map[string]bool
-	waiting     map[string]bool
-	settles     sync.WaitGroup
-
 	shutdownOnce sync.Once
 	shutdown     chan struct{}
 	closeOnce    sync.Once
@@ -276,7 +277,7 @@ func New(cfg Config) (*Harness, error) {
 		return nil, err
 	}
 	setup := h.setup()
-	h.keySeen = cfg.NewModel != nil || setup.KeySet
+	h.keySeen.Store(cfg.NewModel != nil || setup.KeySet)
 	if err := h.openStore(); err != nil {
 		return nil, err
 	}
@@ -315,14 +316,11 @@ func newHarness(cfg Config) (*Harness, error) {
 		running:      map[string]models.RunID{},
 		admissions:   map[string]*runAdmission{},
 		ended:        map[string]chan struct{}{},
-		registered:   map[string]registeredProfile{},
+		registered:   newProfileBook(),
 		mcpPins:      map[string]*mcpRunPin{},
-		signIns:      map[string]contract.SignIn{},
-		signInSeq:    map[string]int{},
-		signInDone:   map[string]int{},
-		deletedLocal: map[string]localDelete{},
-		settled:      map[string]bool{},
-		waiting:      map[string]bool{},
+		signIns:      newSignInBook(),
+		localDeletes: newLocalDeletes(),
+		settler:      newSettler(),
 		watched:      make(chan struct{}),
 		shutdown:     make(chan struct{}),
 		peers:        peers{streams: map[*openStream]struct{}{}},
@@ -351,10 +349,10 @@ func newHarness(cfg Config) (*Harness, error) {
 // startBackground starts the Harness's background housekeeping tasks.
 func (h *Harness) startBackground() {
 	if h.cfg.Peers != nil {
-		h.settles.Go(h.lookAround)
+		h.settler.runBackground(h.lookAround)
 	}
 	if h.cfg.SweepScratch != nil {
-		h.settles.Go(func() { h.sweepScratch(h.ctx) })
+		h.settler.runBackground(func() { h.sweepScratch(h.ctx) })
 	}
 	if h.orch.sched != nil {
 		h.orch.sched.start()

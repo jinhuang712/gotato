@@ -157,26 +157,12 @@ func (h *Harness) shownModel(model string) string {
 	return model
 }
 
-// registeredProfile is a profile as it was last registered: its model, the
-// lower-effort model it uses for segment merges when one exists, the facts the
-// model stated then, which chose its tools and Extensions, and the soft ceiling
-// the person stated for it.
-type registeredProfile struct {
-	model       models.Model
-	mergeModel  models.Model
-	mergeEffort string
-	facts       models.ModelFacts
-	softCeiling int
-}
-
 // ensureProfile registers the profile of a model and an effort the first time
 // it is named, and again when its model states other facts or the person
 // another soft ceiling, and returns its name.
 func (h *Harness) ensureProfile(model, effort string) (string, error) {
 	name := profileName(model, effort)
-	h.mu.Lock()
-	known, ok := h.registered[name]
-	h.mu.Unlock()
+	known, ok := h.registered.lookup(name)
 	if !ok {
 		built, err := h.buildModel(model, effort)
 		if err != nil {
@@ -191,35 +177,32 @@ func (h *Harness) ensureProfile(model, effort string) (string, error) {
 		prev = &known
 	}
 	mergeEffort, mergeModel := h.resolveMergeModel(model, effort, prev)
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if now, ok := h.registered[name]; ok {
-		if now.facts == facts && now.softCeiling == softCeiling && now.mergeEffort == mergeEffort {
-			return name, nil
-		}
-		known.model = now.model
-		if now.mergeEffort == mergeEffort {
-			mergeModel = now.mergeModel
-		}
-	}
 	next := registeredProfile{
 		model: known.model, mergeModel: mergeModel, mergeEffort: mergeEffort,
 		facts: facts, softCeiling: softCeiling,
 	}
-	if err := h.registerProfile(name, model, next); err != nil {
+	if now, ok := h.registered.lookup(name); ok && now.upToDate(next) {
+		return name, nil
+	}
+	// [CONCURRENCY] Config.ModelTools is the caller's code and may call the Harness, so no lock is held here. Two callers may both ask it; register keeps one.
+	tools := h.toolsFor(facts)
+	if err := h.registered.register(name, next, func(reg registeredProfile) error {
+		return h.registerProfile(name, model, reg, tools)
+	}); err != nil {
 		return "", err
 	}
-	h.registered[name] = next
 	return name, nil
 }
 
-// registerProfile installs the AgentProfile of name into the Runner's registry.
-func (h *Harness) registerProfile(name, model string, reg registeredProfile) error {
+// registerProfile installs the AgentProfile of name into the Runner's registry,
+// with the tools toolsFor gave for the facts of reg. It runs under the lock of
+// the profileBook, so it calls nothing of Config.
+func (h *Harness) registerProfile(name, model string, reg registeredProfile, tools []models.Tool) error {
 	err := h.profiles.RegisterAgentProfileInline(profile.AgentProfile{
 		Name:           name,
 		Model:          reg.model,
 		ModelName:      model,
-		Tools:          h.toolsFor(reg.facts),
+		Tools:          tools,
 		PickSources:    []core.ToolSource{offeredSource{h: h}},
 		Extensions:     append(extensionsFor(reg.facts), holdPreparer{h: h}, segmentNoticePreparer{h: h}, offerPreparer{h: h}, pathRulePreparer{h: h}),
 		ContextBuilder: h.cfg.ContextBuilder,
@@ -307,11 +290,8 @@ func (h *Harness) buildModel(model, effort string) (models.Model, error) {
 // misses one that was there, it tells every Client the catalog changed.
 func (h *Harness) keySet(s setup) bool {
 	set := h.cfg.NewModel != nil || s.KeySet
-	h.mu.Lock()
-	changed := set != h.keySeen
-	h.keySeen = set
-	h.mu.Unlock()
-	if changed {
+	// [CONCURRENCY] one swap reads and sets it, so of two requests that find the same change one tells the Clients.
+	if h.keySeen.Swap(set) != set {
 		h.hub.send(contract.NoticeCatalog)
 	}
 	return set

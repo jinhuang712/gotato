@@ -55,7 +55,7 @@ func (h *Harness) Close(ctx context.Context) error {
 		drainDone := h.stopRunnerRuns()
 		<-h.watched
 		h.letters.Wait()
-		h.settles.Wait()
+		h.settler.waitBackground()
 		waitErr := h.waitRuns(ctx)
 		h.orch.wg.Wait()
 		if waitErr == nil {

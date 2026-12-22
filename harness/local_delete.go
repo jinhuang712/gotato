@@ -1,7 +1,9 @@
 package harness
 
 import (
+	"maps"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -15,6 +17,78 @@ import (
 type localDelete struct {
 	active  int
 	pending int
+}
+
+// localDeletes holds the localDelete of each Session ID that has one.
+// [CONCURRENCY] mu is a leaf: no other lock is taken and nothing is called while it is held.
+type localDeletes struct {
+	mu   sync.Mutex
+	byID map[string]localDelete
+}
+
+func newLocalDeletes() localDeletes {
+	return localDeletes{byID: map[string]localDelete{}}
+}
+
+// begin counts a DELETE of the Session that is about to be served, and the
+// SessionDeleted event it will bring.
+func (l *localDeletes) begin(id string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	d := l.byID[id]
+	d.active++
+	d.pending++
+	l.putLocked(id, d)
+}
+
+// finish ends a DELETE that deleted the Session. Its event may still come.
+func (l *localDeletes) finish(id string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	d := l.byID[id]
+	d.active = max(d.active-1, 0)
+	l.putLocked(id, d)
+}
+
+// cancel ends a DELETE that was refused, which brings no event.
+func (l *localDeletes) cancel(id string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	d := l.byID[id]
+	d.active, d.pending = max(d.active-1, 0), max(d.pending-1, 0)
+	l.putLocked(id, d)
+}
+
+// takeEvent reports whether a SessionDeleted event of the Session is that of a
+// local DELETE, and counts it as seen.
+func (l *localDeletes) takeEvent(id string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	d := l.byID[id]
+	if d.pending == 0 {
+		return false
+	}
+	d.pending--
+	l.putLocked(id, d)
+	return true
+}
+
+// dropFinished stops waiting for the events of the DELETEs that are over, once
+// the watch skipped events and theirs may be among them.
+func (l *localDeletes) dropFinished() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	maps.DeleteFunc(l.byID, func(_ string, d localDelete) bool { return d.active == 0 })
+}
+
+// putLocked keeps d for the Session, or nothing once d counts nothing. The
+// caller holds mu.
+func (l *localDeletes) putLocked(id string, d localDelete) {
+	if d == (localDelete{}) {
+		delete(l.byID, id)
+		return
+	}
+	l.byID[id] = d
 }
 
 // deleting serializes local HTTP session deletion cleanup with explicit ID
@@ -49,15 +123,15 @@ func (h *Harness) serveLocalDelete(w http.ResponseWriter, r *http.Request, id st
 		writeError(w, host.ErrBusy)
 		return false
 	}
-	h.beginLocalDelete(id)
+	h.localDeletes.begin(id)
 	rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 	next.ServeHTTP(rec, r)
 	if rec.status >= http.StatusOK && rec.status < http.StatusMultipleChoices {
 		h.cleanupDeletedLocal(id)
-		h.finishLocalDelete(id)
+		h.localDeletes.finish(id)
 		return true
 	}
-	h.cancelLocalDelete(id)
+	h.localDeletes.cancel(id)
 	return false
 }
 
@@ -73,46 +147,6 @@ func (r *statusRecorder) WriteHeader(code int) {
 
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
-func (h *Harness) beginLocalDelete(id string) {
-	h.mu.Lock()
-	d := h.deletedLocal[id]
-	d.active++
-	d.pending++
-	h.deletedLocal[id] = d
-	h.mu.Unlock()
-}
-
-func (h *Harness) finishLocalDelete(id string) {
-	h.mu.Lock()
-	d := h.deletedLocal[id]
-	if d.active > 0 {
-		d.active--
-	}
-	if d.active == 0 && d.pending == 0 {
-		delete(h.deletedLocal, id)
-	} else {
-		h.deletedLocal[id] = d
-	}
-	h.mu.Unlock()
-}
-
-func (h *Harness) cancelLocalDelete(id string) {
-	h.mu.Lock()
-	d := h.deletedLocal[id]
-	if d.active > 0 {
-		d.active--
-	}
-	if d.pending > 0 {
-		d.pending--
-	}
-	if d.active == 0 && d.pending == 0 {
-		delete(h.deletedLocal, id)
-	} else {
-		h.deletedLocal[id] = d
-	}
-	h.mu.Unlock()
-}
-
 func (h *Harness) cleanupDeletedLocal(id string) {
 	h.forget(id)
 	h.orch.forget(id)
@@ -123,17 +157,11 @@ func (h *Harness) cleanupDeletedLocal(id string) {
 }
 
 func (h *Harness) deletionAlreadyHandledOrSuperseded(id string, deletedAt time.Time) bool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if d := h.deletedLocal[id]; d.pending > 0 {
-		d.pending--
-		if d.active == 0 && d.pending == 0 {
-			delete(h.deletedLocal, id)
-		} else {
-			h.deletedLocal[id] = d
-		}
+	if h.localDeletes.takeEvent(id) {
 		return true
 	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	if f := h.sessions[id]; f != nil && !f.createdAt.IsZero() && !deletedAt.IsZero() && !f.createdAt.Before(deletedAt) {
 		return true
 	}
