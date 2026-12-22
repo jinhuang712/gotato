@@ -23,7 +23,7 @@ const toolsShown = 8
 const (
 	contentResults      = "Tool results"
 	contentOutput       = "Output"
-	contentConversation = "Conversation"
+	contentMessages     = "Messages"
 	contentInstructions = "Instructions"
 	contentCompaction   = compactionRow
 )
@@ -32,14 +32,15 @@ var iconInstructions = icon(`<rect x="3" y="2.3" width="10" height="11.4" rx="1.
 
 // costSplit shares the requests out by what they carried.
 type costSplit struct {
-	output, conversation, instructions, compaction float64
-	tools                                          map[string]float64
+	output, messages, instructions, compaction float64
+	tools                                      map[string]float64
 }
 
 // add shares out one request. That of a compaction is the compaction's whole.
 // The input of any other goes by the estimated size of its parts. What no size
-// tells apart, the history and the person's messages, is the conversation, and
-// so is all the input of a request with no recorded sizes.
+// tells apart, the history and the person's messages, is the messages, and so is
+// all the input of a request with no recorded sizes. The card's Conversation is
+// another amount, with the output and some tools in it, so the names differ.
 func (c *costSplit) add(r costRequest) {
 	if r.turn.Number == 0 {
 		c.compaction += r.amount
@@ -63,7 +64,7 @@ func (c *costSplit) add(r costRequest) {
 		}
 	}
 	c.output += r.amounts[tokenOutput]
-	c.conversation += rest
+	c.messages += rest
 }
 
 // contents are the rows of the split, the highest first. A compaction has one
@@ -71,7 +72,7 @@ func (c *costSplit) add(r costRequest) {
 func (c *costSplit) contents() []costContent {
 	rows := []costContent{
 		{name: contentOutput, mark: iconOutput, amount: c.output},
-		{name: contentConversation, mark: iconChat, amount: c.conversation},
+		{name: contentMessages, mark: iconChat, amount: c.messages},
 		{name: contentInstructions, mark: iconInstructions, amount: c.instructions},
 	}
 	if tools := c.toolRows(); len(tools) > 0 {

@@ -103,7 +103,7 @@ func TestCostContents(t *testing.T) {
 		"outweighing": {[]timeline.TurnUsage{turnOf(1, "p/alpha", small, heavy)}, 1, 0, 0, (2500*3 + 1000*0.3 + 500*3.75) / 1e6, []string{"Read", "View"}},
 	} {
 		series := a.costSeriesOf(c.ledger)
-		got := []float64{series.content(contentResults), series.content(contentInstructions), series.content(contentConversation), series.content(contentOutput)}
+		got := []float64{series.content(contentResults), series.content(contentInstructions), series.content(contentMessages), series.content(contentOutput)}
 		want := []float64{c.tools * c.of, c.instructions * c.of, c.conversation * c.of, series.amounts[tokenOutput]}
 		if !slices.EqualFunc(got, want, sameCost) {
 			t.Errorf("%s: the contents are %v, want %v", name, got, want)

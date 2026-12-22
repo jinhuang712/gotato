@@ -15,7 +15,7 @@ const costStacked = 780
 // costNotes say how the view measures.
 var costNotes = []string{
 	"Every amount counts all requests that reported tokens, those of compactions included, at the rates of the model that answered. A request is named by what triggered it: your message, or the tool call before it.",
-	"By content is an estimate. The input of a request is shared out by the estimated size of its parts. Conversation holds the history and your messages together, and all the input of a request with no recorded sizes.",
+	"By content is an estimate. The input of a request is shared out by the estimated size of its parts. Messages holds the history and what you wrote, and all the input of a request with no recorded sizes.",
 	"When a chart has more requests than it has room for, those side by side share one bar, which shows the highest of them.",
 }
 

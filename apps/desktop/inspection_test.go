@@ -24,6 +24,9 @@ import (
 // inspectHeight is a window so high that nothing the test reads is out of view.
 const inspectHeight = 6000
 
+// pricedModel is the model that says it answered, one of the built-in catalog.
+const pricedModel = "claude-haiku-5-5"
+
 // recapAsk starts the message that asks a model for a Recap.
 const recapAsk = "Write a recap of"
 
@@ -40,7 +43,7 @@ type cachedModel struct {
 func newCachedModel(t *testing.T) *cachedModel {
 	m := &cachedModel{}
 	m.FuncModel = testkit.NewFuncModel(func(_ context.Context, request models.ModelRequest) (testkit.Script, error) {
-		usage := models.ModelEvent{Kind: models.ModelEventKindUsage, Usage: m.uses(t, request)}
+		usage := models.ModelEvent{Kind: models.ModelEventKindUsage, Usage: m.uses(t, request), Model: pricedModel}
 		return append(testkit.Script{usage}, noteReply(t, request)...), nil
 	})
 	return m
@@ -440,6 +443,59 @@ func TestInspectionShowsWhatTheModelGot(t *testing.T) {
 	v.tt.Key(0, ui.KeyEscape)
 	v.untilGone("Output speed")
 	v.checkCache()
+	v.app.ToggleOverview()
+	v.tt.Key(0, ui.KeyEscape)
+	v.tt.Key(0, ui.KeyEscape)
+	v.untilGone("Hit rate")
+	v.checkCost()
+}
+
+// rates are the prices of the model, as the Daemon gives them.
+func (v *inspected) rates() contract.Rates {
+	v.t.Helper()
+	provider, err := v.c.Provider(v.t.Context(), "anthropic")
+	if err != nil {
+		v.t.Fatal(err)
+	}
+	for _, m := range provider.Models {
+		if strings.HasSuffix(m.ID, pricedModel) && m.Rates != nil {
+			return *m.Rates
+		}
+	}
+	v.t.Fatalf("the Daemon has no rates for %s", pricedModel)
+	return contract.Rates{}
+}
+
+// checkCost opens the Cost view from its card. It counts the tokens and the
+// price of every request, the ones for a Recap included, and names each request
+// by what triggered it.
+func (v *inspected) checkCost() {
+	v.t.Helper()
+	v.app.ToggleOverview()
+	v.press("Cost")
+	v.until("By pricing", "Per request")
+	total, rates := v.model.total(), v.rates()
+	fresh := total.InputTokens - total.CacheReadTokens - total.CacheWriteTokens
+	const perMillion = 1e6
+	whole := 0.0
+	texts := strings.Join(v.tt.Texts(), "\n")
+	for _, kind := range []struct {
+		name   string
+		tokens uint64
+		rate   float64
+	}{{"Cache hit", total.CacheReadTokens, rates.CacheRead}, {"Not cached", fresh, rates.Input}, {"Cache write", total.CacheWriteTokens, rates.CacheWrite}, {"Output", total.OutputTokens, rates.Output}} {
+		cost := float64(kind.tokens) * kind.rate / perMillion
+		whole += cost
+		if want := kind.name + "\n" + withCommas(kind.tokens) + " tokens\n"; !strings.Contains(texts, want) {
+			v.t.Errorf("the Cost view does not say %q: %q", want, v.tt.Texts())
+		}
+	}
+	for _, want := range []string{fmt.Sprintf("$%.3f\nTotal cost\n", whole), fmt.Sprintf("Requests\n%d\n", v.model.Calls()), "And now?", "Read · ", "Compaction · Segment #1"} {
+		if !strings.Contains(texts, want) {
+			v.t.Errorf("the Cost view does not say %q: %q", want, v.tt.Texts())
+		}
+	}
+	v.t.Log(texts)
 }
 
 // checkCache opens the Cache view from its card. Its totals are those of every

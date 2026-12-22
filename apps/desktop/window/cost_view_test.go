@@ -46,7 +46,7 @@ func (r *cardRig) inPane(name string, height float32) bool {
 func TestCostViewOpens(t *testing.T) {
 	r := recordCostRig(t)
 	r.saysAll("By pricing", "By content", money(r.app.usage.cost.Peek().Total), "Total cost", "$2.05 saved", "Cache hit", "773,300 tokens", "Not cached", "Cache write", "Output",
-		"Tool results", "Conversation", "Instructions", "Estimated", "Cost over time $1.00", "Cumulative", "Peak · "+raceCommand, "Newest first", "24", "Check that Escape keeps my draft", "60,030", "$0.033")
+		"Tool results", "Messages", "Instructions", "Estimated", "Cost over time $1.00", "Cumulative", "Peak · "+raceCommand, "Newest first", "24", "Check that Escape keeps my draft", "60,030", "$0.033")
 	r.saysNone("Compaction", "Price not known", "Cache miss", "History")
 }
 
