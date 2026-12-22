@@ -134,28 +134,34 @@ func (h *Harness) deleting(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		unlock := h.sessionLife.lock(id)
-		if h.isAdmitted(id) || h.isRunning(id) {
-			unlock()
-			writeError(w, host.ErrBusy)
+		// [CONCURRENCY] a Client sees run_ended before the Run's admission is released, so a delete sent then waits and is not refused.
+		if err := h.waitForEnding(r.Context(), id); err != nil {
+			writeError(w, err)
 			return
 		}
-		h.beginLocalDelete(id)
-		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
-		next.ServeHTTP(rec, r)
-		deleted := rec.status >= http.StatusOK && rec.status < http.StatusMultipleChoices
-		if deleted {
-			h.cleanupDeletedLocal(id)
-			h.finishLocalDelete(id)
-		} else {
-			h.cancelLocalDelete(id)
-		}
-		unlock()
-		if deleted {
+		if h.serveLocalDelete(w, r, id, next) {
 			h.scheduleSweeps()
 			h.hub.send(contract.NoticeSessions)
 		}
 	})
+}
+
+func (h *Harness) serveLocalDelete(w http.ResponseWriter, r *http.Request, id string, next http.Handler) bool {
+	defer h.sessionLife.lock(id)()
+	if h.isAdmitted(id) || h.isRunning(id) {
+		writeError(w, host.ErrBusy)
+		return false
+	}
+	h.beginLocalDelete(id)
+	rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+	next.ServeHTTP(rec, r)
+	if rec.status >= http.StatusOK && rec.status < http.StatusMultipleChoices {
+		h.cleanupDeletedLocal(id)
+		h.finishLocalDelete(id)
+		return true
+	}
+	h.cancelLocalDelete(id)
+	return false
 }
 
 type statusRecorder struct {

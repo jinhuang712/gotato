@@ -2,17 +2,21 @@ package harness
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
 )
 
 // Status, Catalog and the task routes answer from the Config.
@@ -289,4 +293,122 @@ func TestSessionDeleteMatchAndGetSessionLastReply(t *testing.T) {
 	if got.Last == nil || got.Last.Reply != "final reply text" || got.Last.Status != string(core.RunStatusCompleted) {
 		t.Fatalf("GET session Last = %+v, want completed reply %q", got.Last, "final reply text")
 	}
+}
+
+// A Client that saw a Run end may delete the Session at once: the delete waits
+// for what the Harness still releases, and is not refused as busy.
+func TestDeleteWaitsForARunThatEnded(t *testing.T) {
+	t.Parallel()
+	ending, letGo := make(chan struct{}), make(chan struct{})
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) {
+		cfg.Admitter = funcAdmitter(func(context.Context, host.Admission, host.Load) (func(), error) {
+			return func() {
+				close(ending)
+				<-letGo
+			}, nil
+		})
+	})
+	created := r.create(t.TempDir())
+	if status, code := r.prompt(created.ID, contract.Prompt{Text: "go"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d %s", status, code)
+	}
+	select {
+	case <-ending:
+	case <-time.After(waitFor):
+		t.Fatal("timed out waiting for the Run to end")
+	}
+	time.AfterFunc(20*time.Millisecond, func() { close(letGo) })
+	if code := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, created.ID), nil, nil); code != http.StatusOK {
+		t.Fatalf("delete right after the Run ended = %d, want 200", code)
+	}
+	if code := r.do(http.MethodGet, path(contract.RouteSession, created.ID), nil, nil); code != http.StatusNotFound {
+		t.Fatalf("GET deleted session = %d, want 404", code)
+	}
+}
+
+// Deleting a Session while a Run (or follow-on Run) is still active is refused
+// as busy, and canceling a delete while it waits for an ending Run aborts the
+// wait without deleting the Session.
+func TestDeleteRefusesActiveRunAndStopsOnCancel(t *testing.T) {
+	t.Parallel()
+	t.Run("active run", func(t *testing.T) {
+		t.Parallel()
+		g := newGates(answer("done"))
+		r := newRig(t, nil, withModel(g.model()))
+		s := r.create(t.TempDir())
+		if status, code := r.prompt(s.ID, contract.Prompt{Text: "hold"}); status != http.StatusAccepted {
+			t.Fatalf("prompt = %d %s", status, code)
+		}
+		eventually(t, "the model call", func() bool { return g.count() == 1 })
+		var body errorBody
+		if code := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, s.ID), nil, &body); code != http.StatusConflict || body.Code != string(models.CodeBusy) {
+			t.Fatalf("delete during active Run = %d %+v, want 409 busy", code, body)
+		}
+		g.open(0)
+		eventually(t, "run settled", func() bool { return !r.h.isRunning(s.ID) && !r.h.isAdmitted(s.ID) })
+	})
+
+	t.Run("follow-on run", func(t *testing.T) {
+		t.Parallel()
+		g := newGates(refuse(), answer("follow-done"))
+		r := newRig(t, nil, withModel(g.model()))
+		s := r.create(t.TempDir())
+		if status, code := r.prompt(s.ID, contract.Prompt{Text: "p1"}); status != http.StatusAccepted {
+			t.Fatalf("prompt = %d %s", status, code)
+		}
+		eventually(t, "first call", func() bool { return g.count() == 1 })
+		if status, sent := r.send(s.ID, contract.MessageFollowUp, "f1"); status != http.StatusAccepted || !sent.Queued {
+			t.Fatalf("follow-up = %d %+v", status, sent)
+		}
+		g.open(0)
+		eventually(t, "follow-on call", func() bool { return g.count() == 2 })
+		var body errorBody
+		if code := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, s.ID), nil, &body); code != http.StatusConflict || body.Code != string(models.CodeBusy) {
+			t.Fatalf("delete during follow-on Run = %d %+v, want 409 busy", code, body)
+		}
+		g.open(1)
+		eventually(t, "follow-on settled", func() bool { return !r.h.isRunning(s.ID) && !r.h.isAdmitted(s.ID) })
+	})
+
+	t.Run("canceled while waiting", func(t *testing.T) {
+		t.Parallel()
+		ending, letGo := make(chan struct{}), make(chan struct{})
+		release := sync.OnceFunc(func() { close(letGo) })
+		t.Cleanup(release)
+		r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) {
+			cfg.Admitter = funcAdmitter(func(context.Context, host.Admission, host.Load) (func(), error) {
+				return func() {
+					close(ending)
+					<-letGo
+				}, nil
+			})
+		})
+		s := r.create(t.TempDir())
+		if status, code := r.prompt(s.ID, contract.Prompt{Text: "go"}); status != http.StatusAccepted {
+			t.Fatalf("prompt = %d %s", status, code)
+		}
+		select {
+		case <-ending:
+		case <-time.After(waitFor):
+			t.Fatal("timed out waiting for the Run to end")
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+		defer cancel()
+		req, err := http.NewRequestWithContext(ctx, http.MethodDelete, r.server.URL+path(contract.RuntimeRouteSession, s.ID), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := r.server.Client().Do(req)
+		if resp != nil {
+			_ = resp.Body.Close()
+		}
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("canceled delete err = %v, want context.DeadlineExceeded", err)
+		}
+		release()
+		eventually(t, "admission released", func() bool { return !r.h.isRunning(s.ID) && !r.h.isAdmitted(s.ID) })
+		if code := r.do(http.MethodGet, path(contract.RouteSession, s.ID), nil, nil); code != http.StatusOK {
+			t.Fatalf("GET session after canceled delete = %d, want 200", code)
+		}
+	})
 }
