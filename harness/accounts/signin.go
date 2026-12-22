@@ -301,23 +301,41 @@ type modelList struct {
 
 // listModels is the models the plan offers the account, in its order.
 func (p *plan) listModels(ctx context.Context, access string) ([]planModel, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.cfg.API+"/models", nil)
+	list, err := p.fetchModelList(ctx, access)
 	if err != nil {
 		return nil, err
+	}
+	out := list.offered()
+	if len(out) == 0 {
+		return nil, errors.New("accounts: the ChatGPT plan offers no model to this account")
+	}
+	return out, nil
+}
+
+// fetchModelList asks the plan's models route for its answer.
+func (p *plan) fetchModelList(ctx context.Context, access string) (modelList, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.cfg.API+"/models", nil)
+	if err != nil {
+		return modelList{}, err
 	}
 	req.Header.Set("Authorization", "Bearer "+access)
 	resp, err := chatGPTHTTP.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("accounts: list the ChatGPT plan's models: %w", err)
+		return modelList{}, fmt.Errorf("accounts: list the ChatGPT plan's models: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, answerBytes))
 	var list modelList
 	if err != nil || resp.StatusCode != http.StatusOK || json.Unmarshal(raw, &list) != nil {
-		return nil, fmt.Errorf("accounts: the ChatGPT plan's models could not be listed (%d)", resp.StatusCode)
+		return modelList{}, fmt.Errorf("accounts: the ChatGPT plan's models could not be listed (%d)", resp.StatusCode)
 	}
+	return list, nil
+}
+
+// offered is the models of the answer that a picker offers, in its order.
+func (l modelList) offered() []planModel {
 	var out []planModel
-	for _, m := range list.Models {
+	for _, m := range l.Models {
 		if m.Slug == "" || (m.Visibility != "" && m.Visibility != listedVisibility) {
 			continue
 		}
@@ -327,8 +345,5 @@ func (p *plan) listModels(ctx context.Context, access string) ([]planModel, erro
 		}
 		out = append(out, pm)
 	}
-	if len(out) == 0 {
-		return nil, errors.New("accounts: the ChatGPT plan offers no model to this account")
-	}
-	return out, nil
+	return out
 }

@@ -28,29 +28,43 @@ func (r *Runner) resolveTask(ctx context.Context, name string, value *profile.Ta
 	if name == "" && value == nil {
 		return nil, nil
 	}
-	switch {
-	case name != "" && value != nil:
-		return nil, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: Task and TaskSpec are exclusive: a request names a registered TaskSpec or carries one"))
-	case agent != "":
-		return nil, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: a Session of a TaskSpec runs the TaskSpec's own AgentProfile, so it takes no Agent"))
+	if err := checkTaskRequest(name, value, agent); err != nil {
+		return nil, err
 	}
-	var spec profile.TaskSpec
-	if value != nil {
-		spec = *value
-	} else {
-		var err error
-		if spec, err = r.profiles.TaskSpec(ctx, name); err != nil {
-			if errors.Is(err, profile.ErrNotRegistered) {
-				return nil, ErrUnknownTask
-			}
-			return nil, profileError(err)
-		}
+	spec, err := r.taskSpecOf(ctx, name, value)
+	if err != nil {
+		return nil, err
 	}
 	snapshot, err := encodeTaskSpec(spec)
 	if err != nil {
 		return nil, profileError(err)
 	}
 	return &taskRun{spec: spec, snapshot: string(snapshot)}, nil
+}
+
+// checkTaskRequest refuses a request for a TaskSpec that both names and carries
+// one, or that names an Agent besides.
+func checkTaskRequest(name string, value *profile.TaskSpec, agent string) error {
+	switch {
+	case name != "" && value != nil:
+		return notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: Task and TaskSpec are exclusive: a request names a registered TaskSpec or carries one"))
+	case agent != "":
+		return notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: a Session of a TaskSpec runs the TaskSpec's own AgentProfile, so it takes no Agent"))
+	}
+	return nil
+}
+
+// taskSpecOf is the TaskSpec a request carries, or else the one registered under
+// name. A name nothing is registered under is ErrUnknownTask.
+func (r *Runner) taskSpecOf(ctx context.Context, name string, value *profile.TaskSpec) (profile.TaskSpec, error) {
+	if value != nil {
+		return *value, nil
+	}
+	spec, err := r.profiles.TaskSpec(ctx, name)
+	if errors.Is(err, profile.ErrNotRegistered) {
+		return profile.TaskSpec{}, ErrUnknownTask
+	}
+	return spec, profileError(err)
 }
 
 // resolveNarrowed is the AgentProfile of a TaskSpec as it runs it, checked.

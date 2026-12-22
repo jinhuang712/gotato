@@ -61,5 +61,9 @@ func withHeader(event Event, edit func(*Header)) Event {
 	header := event.Head()
 	edit(&header)
 	copied.FieldByName("Header").Set(reflect.ValueOf(header))
-	return copied.Interface().(Event)
+	out, ok := reflect.TypeAssert[Event](copied)
+	if !ok {
+		return event
+	}
+	return out
 }

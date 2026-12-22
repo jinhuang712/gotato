@@ -24,6 +24,14 @@ const (
 	rememberGone    = "no longer: " + contract.ToolRemember
 )
 
+// rememberState is the remember feature as a Client sets it.
+type rememberState bool
+
+const (
+	rememberOff rememberState = false
+	rememberOn  rememberState = true
+)
+
 // rememberRig is a rig with the remember feature, whose model waits in its
 // first call until open is called.
 type rememberRig struct {
@@ -34,9 +42,9 @@ type rememberRig struct {
 	open  func()
 }
 
-// newRememberRig starts a Run with the feature on or off, and returns once its
-// first model call waits. replies answer the calls in order.
-func newRememberRig(t *testing.T, on bool, replies ...func() (testkit.Script, error)) *rememberRig {
+// newRememberRig starts a Run with the feature as state says, and returns once
+// its first model call waits. replies answer the calls in order.
+func newRememberRig(t *testing.T, state rememberState, replies ...func() (testkit.Script, error)) *rememberRig {
 	t.Helper()
 	gate, called := make(chan struct{}), make(chan struct{})
 	var calls atomic.Int32
@@ -62,7 +70,7 @@ func newRememberRig(t *testing.T, on bool, replies ...func() (testkit.Script, er
 		cfg.Proposals, cfg.Experimental = r.queue, experimental.New(global)
 	})
 	t.Cleanup(r.open)
-	r.turn(on)
+	r.turn(state)
 	r.id = r.create(t.TempDir()).ID
 	if status, code := r.prompt(r.id, contract.Prompt{Text: "p1"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
@@ -75,12 +83,13 @@ func newRememberRig(t *testing.T, on bool, replies ...func() (testkit.Script, er
 	return r
 }
 
-// turn turns the feature on or off, as a Client does.
-func (r *rememberRig) turn(on bool) {
+// turn turns the feature to state, as a Client does.
+func (r *rememberRig) turn(state rememberState) {
 	r.t.Helper()
-	var state contract.ExperimentalState
-	if code := r.do(http.MethodPost, contract.RouteExperimental, contract.SetExperimental{Remember: &on}, &state); code != http.StatusOK || state.Flags.Remember != on {
-		r.t.Fatalf("turn remember to %t = %d %+v", on, code, state)
+	on := bool(state)
+	var got contract.ExperimentalState
+	if code := r.do(http.MethodPost, contract.RouteExperimental, contract.SetExperimental{Remember: &on}, &got); code != http.StatusOK || got.Flags.Remember != on {
+		r.t.Fatalf("turn remember to %t = %d %+v", on, code, got)
 	}
 }
 
@@ -125,14 +134,28 @@ func proposes(t *testing.T, slug string) func() (testkit.Script, error) {
 	}
 }
 
-// ranRemember checks what became of the calls of proposes in the request that
-// holds their results.
-func ranRemember(t *testing.T, request models.ModelRequest, slug string, want bool) {
+// rememberOutcome is what became of the calls of proposes in the request that
+// holds their results: whether pick found remember, and whether it ran.
+func rememberOutcome(request models.ModelRequest, slug string) (found, ran bool) {
+	found = strings.Contains(toolResultText(request, models.ToolCallID("pick-"+slug)), rememberDefined)
+	ran = strings.HasPrefix(toolResultText(request, models.ToolCallID("call-"+slug)), "Queued rule proposal")
+	return found, ran
+}
+
+// assertRememberRan checks that the calls of proposes found remember and ran it.
+func assertRememberRan(t *testing.T, request models.ModelRequest, slug string) {
 	t.Helper()
-	found := strings.Contains(toolResultText(request, models.ToolCallID("pick-"+slug)), rememberDefined)
-	ran := strings.HasPrefix(toolResultText(request, models.ToolCallID("call-"+slug)), "Queued rule proposal")
-	if found != want || ran != want {
-		t.Errorf("%s: pick found remember = %t and it ran = %t, want both %t (%s)", slug, found, ran, want, toolResultError(request, models.ToolCallID("call-"+slug)))
+	if found, ran := rememberOutcome(request, slug); !found || !ran {
+		t.Errorf("%s: pick found remember = %t and it ran = %t, want both true (%s)", slug, found, ran, toolResultError(request, models.ToolCallID("call-"+slug)))
+	}
+}
+
+// assertRememberBlocked checks that the calls of proposes neither found remember
+// nor ran it.
+func assertRememberBlocked(t *testing.T, request models.ModelRequest, slug string) {
+	t.Helper()
+	if found, ran := rememberOutcome(request, slug); found || ran {
+		t.Errorf("%s: pick found remember = %t and it ran = %t, want both false (%s)", slug, found, ran, toolResultError(request, models.ToolCallID("call-"+slug)))
 	}
 }
 
@@ -151,18 +174,18 @@ func TestRememberTurnedOffCountsAtTheNextRun(t *testing.T) {
 	pick := func() (testkit.Script, error) {
 		return testkit.ToolCalls(mcpCall(t, "look", models.PickToolName, map[string]string{"query": contract.ToolRemember})), nil
 	}
-	r := newRememberRig(t, true, pick, proposes(t, "kept"), answer("one"), proposes(t, "late"), answer("two"))
-	r.turn(false)
+	r := newRememberRig(t, rememberOn, pick, proposes(t, "kept"), answer("one"), proposes(t, "late"), answer("two"))
+	r.turn(rememberOff)
 	r.open()
 	requests := r.settled(3)
 	offersRemember(t, "the second Turn", requests[1], 1, 0)
-	ranRemember(t, requests[2], "kept", true)
+	assertRememberRan(t, requests[2], "kept")
 	r.proposed("kept")
 
 	r.completes(r.id, contract.Prompt{Text: "p2"}, 2)
 	requests = r.settled(5)
 	offersRemember(t, "the next Run", requests[3], 1, 1)
-	ranRemember(t, requests[4], "late", false)
+	assertRememberBlocked(t, requests[4], "late")
 	r.proposed("kept")
 	checkGrows(t, "the next Run", requests[2], requests[3])
 }
@@ -171,8 +194,8 @@ func TestRememberTurnedOffCountsAtTheNextRun(t *testing.T) {
 // /remember cannot be sent to; the next Run is told of it and can run it.
 func TestRememberTurnedOnCountsAtTheNextRun(t *testing.T) {
 	t.Parallel()
-	r := newRememberRig(t, false, proposes(t, "early"), proposes(t, "early-too"), answer("one"), proposes(t, "now"), answer("two"))
-	r.turn(true)
+	r := newRememberRig(t, rememberOff, proposes(t, "early"), proposes(t, "early-too"), answer("one"), proposes(t, "now"), answer("two"))
+	r.turn(rememberOn)
 	for _, kind := range []string{contract.MessageSteer, contract.MessageFollowUp, contract.MessageInterrupt} {
 		var refusal errorBody
 		if code := r.do(http.MethodPost, path(contract.RouteMessages, r.id), contract.Message{Kind: kind, Text: "/remember this"}, &refusal); code != http.StatusBadRequest || refusal.Message != errRememberNextRun.Error() {
@@ -187,14 +210,14 @@ func TestRememberTurnedOnCountsAtTheNextRun(t *testing.T) {
 			t.Errorf("request %d holds the /remember that was refused", i+1)
 		}
 	}
-	ranRemember(t, requests[1], "early", false)
-	ranRemember(t, requests[2], "early-too", false)
+	assertRememberBlocked(t, requests[1], "early")
+	assertRememberBlocked(t, requests[2], "early-too")
 	r.proposed()
 
 	r.completes(r.id, contract.Prompt{Text: "/remember this"}, 2)
 	requests = r.settled(5)
 	offersRemember(t, "the next Run", requests[3], 1, 0)
-	ranRemember(t, requests[4], "now", true)
+	assertRememberRan(t, requests[4], "now")
 	r.proposed("now")
 }
 
@@ -202,27 +225,28 @@ func TestRememberTurnedOnCountsAtTheNextRun(t *testing.T) {
 // as the feature is when it starts, in its first Turn.
 func TestRememberCountsAtAFollowOnRun(t *testing.T) {
 	t.Parallel()
-	for name, on := range map[string]bool{"turned on": true, "turned off": false} {
+	for name, state := range map[string]rememberState{"turned on": rememberOn, "turned off": rememberOff} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			r := newRememberRig(t, !on, refuse(), proposes(t, "followed"), answer("done"))
+			r := newRememberRig(t, !state, refuse(), proposes(t, "followed"), answer("done"))
 			if status, sent := r.send(r.id, contract.MessageFollowUp, "f1"); status != http.StatusAccepted || !sent.Queued {
 				t.Fatalf("follow-up = %d %+v", status, sent)
 			}
-			r.turn(on)
+			r.turn(state)
 			r.open()
 			requests := r.settled(3)
 			if !strings.Contains(testkit.UserText(requests[1]), "f1") {
 				t.Fatalf("the second request does not follow with the queued message: %q", testkit.UserText(requests[1]))
 			}
-			if on {
+			if state == rememberOn {
 				offersRemember(t, "the follow-on Run", requests[1], 1, 0)
 				r.proposed("followed")
+				assertRememberRan(t, requests[2], "followed")
 			} else {
 				offersRemember(t, "the follow-on Run", requests[1], 1, 1)
 				r.proposed()
+				assertRememberBlocked(t, requests[2], "followed")
 			}
-			ranRemember(t, requests[2], "followed", on)
 		})
 	}
 }
