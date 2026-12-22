@@ -123,7 +123,7 @@ func lightLook() *look {
 	// Small text needs a darker shade than the grounds, which it would gray.
 	l.running, l.ok, l.bad = s.Hex("#4b6889"), s.Hex("#4b7041"), s.Hex("#a34a4f")
 	l.parts = [...]s.Color{s.Hex("#516191"), s.Hex("#c6a972"), s.Hex("#58a391"), s.Hex("#89b0df"), s.Hex("#9f657b"), s.Hex("#9078bf")}
-	l.contents = [...]s.Color{l.parts[partResults], l.parts[partConversation], s.Hex("#cf7f56"), s.Hex("#4f5a2a"), s.Hex("#a8a8a8")}
+	l.contents = [...]s.Color{l.parts[partResults], l.parts[partConversation], s.Hex("#cf7f56"), s.Hex("#4f5a2a"), s.Hex("#a8a8a8"), s.Hex("#5448a8")}
 	l.shadow = s.RGBA(0, 0, 0, shadowLight)
 	return l
 }
@@ -138,7 +138,7 @@ func darkLook() *look {
 	l.found, l.foundNow = l.warn.Alpha(alphaFoundDark), l.warn.Alpha(alphaFoundNowDark)
 	l.states(s.Hex("#96b4d9"), s.Hex("#9cbf93"), s.Hex("#dc8d92"), alphaStateDark)
 	l.parts = [...]s.Color{s.Hex("#596697"), s.Hex("#b49660"), s.Hex("#297460"), s.Hex("#6c93c0"), s.Hex("#b0748a"), s.Hex("#b39adb")}
-	l.contents = [...]s.Color{l.parts[partResults], l.parts[partConversation], s.Hex("#e8a681"), s.Hex("#6f7a35"), s.Hex("#a0a0a0")}
+	l.contents = [...]s.Color{l.parts[partResults], l.parts[partConversation], s.Hex("#e8a681"), s.Hex("#6f7a35"), s.Hex("#a0a0a0"), s.Hex("#7466bd")}
 	l.shadow = s.RGBA(0, 0, 0, shadowDark)
 	return l
 }

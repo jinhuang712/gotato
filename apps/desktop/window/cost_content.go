@@ -11,20 +11,21 @@ import (
 const (
 	contentResults = iota
 	contentOutput
-	contentMessages
+	contentHistory
 	contentInstructions
 	contentCompaction
+	contentUser
 	contentKinds
 )
 
 // contentNames name the kinds of content as the person reads them. The card's
-// Conversation is not Messages: it has the output and some tools in it.
-var contentNames = [contentKinds]string{"Tool results", "Output", "Messages", "Instructions", compactionRow}
+// Conversation is not History: it has the output and some tools in it.
+var contentNames = [contentKinds]string{"Tool results", "Output", "History", "Instructions", compactionRow, "User input"}
 
 var iconInstructions = icon(`<rect x="3" y="2.3" width="10" height="11.4" rx="1.6"/><path d="M5.8 5.4h4.4M5.8 8h4.4M5.8 10.6h2.4"/>`)
 
 // contentMarks are the icons of the kinds of content.
-var contentMarks = [contentKinds]*ui.SVG{iconToolOther, iconOutput, iconChat, iconInstructions, iconCompaction}
+var contentMarks = [contentKinds]*ui.SVG{iconToolOther, iconOutput, iconChat, iconInstructions, iconCompaction, iconYou}
 
 // costContent is one kind of content of the requests and what it comes to. tools
 // are the tools that make up the results, each of them of that kind.
@@ -46,9 +47,11 @@ type costSplit struct {
 }
 
 // add shares out one request. That of a compaction is the compaction's whole.
-// The input of any other goes by the estimated size of its parts. What no size
-// tells apart, the history and the person's messages, is the messages, and so is
-// all the input of a request with no recorded sizes.
+// The input of any other goes by the estimated size of its parts. The rest
+// is the history: the replies, their reasoning and tool calls, the segments and
+// the notices. A request recorded without the size of the person's messages has
+// zero there, which cannot be told from none, so all of them count as history;
+// and so does all the input of a request with no recorded sizes.
 func (c *costSplit) add(r costRequest) {
 	if r.turn.Number == 0 {
 		c.contents[contentCompaction] += r.amount
@@ -72,19 +75,21 @@ func (c *costSplit) add(r costRequest) {
 			c.tools[result.Tool] += part
 			c.contents[contentResults] += part
 		}
+		c.contents[contentUser] += take(sizes.User)
 	}
 	c.contents[contentOutput] += r.amounts[tokenOutput]
-	c.contents[contentMessages] += rest
+	c.contents[contentHistory] += rest
 }
 
 // rows are the contents of the split, the highest first. A compaction has one
-// when there was one, and the tools when there were results.
+// when there was one, the person's messages when their size is known, and the
+// tools when there were results.
 func (c *costSplit) rows() []costContent {
 	var rows []costContent
 	for kind, amount := range c.contents {
 		row := costContent{kind: kind, name: contentNames[kind], mark: contentMarks[kind], amount: amount}
 		switch {
-		case kind == contentCompaction && amount == 0, kind == contentResults && len(c.tools) == 0:
+		case (kind == contentCompaction || kind == contentUser) && amount == 0, kind == contentResults && len(c.tools) == 0:
 			continue
 		case kind == contentResults:
 			row.tools = c.toolRows()

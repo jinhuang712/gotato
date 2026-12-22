@@ -152,15 +152,22 @@ func (step costStep) usage() models.Usage {
 	return models.Usage{InputTokens: step.hit + step.fresh + step.write, CacheReadTokens: step.hit, CacheWriteTokens: step.write, OutputTokens: step.out}
 }
 
+// costSaid is the size of a message of the person.
+const costSaid = 600
+
 // costSizes are the parts of the last request of steps: a setup, a result of
-// each tool called so far, and a history that grows.
+// each tool called so far, the messages and a history that grows.
 func costSizes(steps []costStep) []core.ContextPart {
 	parts := []core.ContextPart{{Kind: core.ContextPartKindInstruction, Tokens: 2200}, {Kind: core.ContextPartKindTools, Tokens: 2000}}
 	for i, step := range steps[max(len(steps)-30, 0):] {
 		if step.tool != "" {
 			parts = append(parts, core.ContextPart{Kind: core.ContextPartKindToolResult, Name: step.tool, Tokens: 1100 + 150*i})
 		}
-		parts = append(parts, core.ContextPart{Kind: core.ContextPartKindReply, Tokens: 800})
+		said := 0
+		if step.tool == "" {
+			said = costSaid
+		}
+		parts = append(parts, core.ContextPart{Kind: core.ContextPartKindUser, Tokens: said}, core.ContextPart{Kind: core.ContextPartKindReply, Tokens: 800 - said})
 	}
 	return parts
 }

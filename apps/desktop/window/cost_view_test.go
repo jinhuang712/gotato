@@ -47,8 +47,8 @@ func (r *cardRig) inPane(name string, height float32) bool {
 func TestCostViewOpens(t *testing.T) {
 	r := recordCostRig(t)
 	r.saysAll("By pricing", "By content", money(r.app.usage.cost.Peek().Total), "Total cost", "$2.05 saved", "Cache hit", "773,300 tokens", "Not cached", "Cache write", "Output",
-		"Tool results", "Messages", "Instructions", "Estimated", "Cost over time $1.00", "Cumulative", "Peak · "+raceCommand, "Newest first", "24", "Check that Escape keeps my draft", "60,030", "$0.033")
-	r.saysNone("Compaction", "Price not known", "Cache miss", "History")
+		"Tool results", "User input", "History", "Instructions", "Estimated", "Cost over time $1.00", "Cumulative", "Peak · "+raceCommand, "Newest first", "24", "Check that Escape keeps my draft", "60,030", "$0.033")
+	r.saysNone("Compaction", "Price not known", "Cache miss", "Messages")
 }
 
 // A conversation that wrote nothing to the cache has no such kind.
@@ -89,6 +89,28 @@ func TestCostCursor(t *testing.T) {
 	}
 }
 
+// The legend of all contents stays in the column at every width, with the amounts
+// that the cursor adds to it.
+func TestCostLegendFits(t *testing.T) {
+	r := costRig(t, compactedRecord(), costTestWidth, costTestHeight)
+	for width := float32(rigWidth); width <= costTestWidth; width += 20 {
+		r.tt.Resize(width, costTestHeight)
+		settle(r.tt)
+		r.tt.MoveTo(r.costPoint("Cumulative chart", 10, 26))
+		settle(r.tt)
+		chart := r.mustFind("Cumulative chart")
+		for _, info := range r.tt.AccessAll() {
+			box := info.Bounds
+			if info.Name != "User input" && info.Value != "User input" {
+				continue
+			}
+			if box.X+box.W+gapTight+costLegend > chart.X+chart.W+1 {
+				t.Errorf("at %v the legend ends at %v, the chart at %v", width, box.X+box.W+costLegend, chart.X+chart.W)
+			}
+		}
+	}
+}
+
 // inked reports whether a chart shows a color, given as red, green and blue, near
 // a height, a fraction of its curve, at request i of n.
 func (r *cardRig) inked(name string, i, n int, height float32, want [3]int) bool {
@@ -110,7 +132,7 @@ func (r *cardRig) inked(name string, i, n int, height float32, want [3]int) bool
 // Under the total runs a line for every content, in the color of its bar, and the
 // one of the compactions only when there was one.
 func TestCostContentLines(t *testing.T) {
-	inks := [contentKinds][3]int{{0x9f, 0x65, 0x7b}, {0x89, 0xb0, 0xdf}, {0xcf, 0x7f, 0x56}, {0x4f, 0x5a, 0x2a}, {0xa8, 0xa8, 0xa8}}
+	inks := [contentKinds][3]int{{0x9f, 0x65, 0x7b}, {0x89, 0xb0, 0xdf}, {0xcf, 0x7f, 0x56}, {0x4f, 0x5a, 0x2a}, {0xa8, 0xa8, 0xa8}, {0x54, 0x48, 0xa8}}
 	for name, steps := range map[string][]costStep{"record": costRecord, "compacted": compactedRecord()} {
 		r := costRig(t, steps, costTestWidth, costTestHeight)
 		r.tt.SetScale(1)

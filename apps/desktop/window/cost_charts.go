@@ -123,8 +123,10 @@ func (v *costView) legend(p costPane) {
 	v.legendRow(p, entries)
 }
 
-// contentLegend names the lines under the total, over their chart.
+// contentLegend names the lines under the total, over their chart. All kinds
+// together are too long for one line of a stacked view.
 func (v *costView) contentLegend(p costPane, kinds []int) {
+	p.paired = p.paired || p.stacked && len(kinds) == contentKinds
 	var entries []legendEntry
 	for _, kind := range kinds {
 		entries = append(entries, legendEntry{contentNames[kind], v.a.look.contents[kind], func(r costRequest) float64 { return r.contents[kind] }})

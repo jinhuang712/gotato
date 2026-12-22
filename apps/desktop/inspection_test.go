@@ -467,8 +467,8 @@ func (v *inspected) rates() contract.Rates {
 }
 
 // checkCost opens the Cost view from its card. It counts the tokens and the
-// price of every request, the ones for a Recap included, and names each request
-// by what triggered it.
+// price of every request, the ones for a Recap included, names each request by
+// what triggered it, and has the person's messages apart from the history.
 func (v *inspected) checkCost() {
 	v.t.Helper()
 	v.app.ToggleOverview()
@@ -490,7 +490,7 @@ func (v *inspected) checkCost() {
 			v.t.Errorf("the Cost view does not say %q: %q", want, v.tt.Texts())
 		}
 	}
-	for _, want := range []string{fmt.Sprintf("$%.3f\nTotal cost\n", whole), fmt.Sprintf("Requests\n%d\n", v.model.Calls()), "And now?", "Read · ", "Compaction · Segment #1"} {
+	for _, want := range []string{fmt.Sprintf("$%.3f\nTotal cost\n", whole), fmt.Sprintf("Requests\n%d\n", v.model.Calls()), "And now?", "Read · ", "Compaction · Segment #1", "User input", "History"} {
 		if !strings.Contains(texts, want) {
 			v.t.Errorf("the Cost view does not say %q: %q", want, v.tt.Texts())
 		}

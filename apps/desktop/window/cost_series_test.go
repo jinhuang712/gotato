@@ -118,20 +118,24 @@ func TestCostContents(t *testing.T) {
 	sized := results(1000, "read", 300, "bash", 100, "read", 100)
 	sized.Setup = 200
 	heavy := results(1000, "read", 900, "view", 900)
+	heavy.User = 100
+	said := results(1000, "read", 500)
+	said.Setup, said.User = 200, 120
 	for name, c := range map[string]struct {
-		ledger                            []timeline.TurnUsage
-		tools, instructions, conversation float64
-		of                                float64
-		listed                            []string
+		ledger                             []timeline.TurnUsage
+		tools, instructions, history, user float64
+		of                                 float64
+		listed                             []string
 	}{
-		"sizes":       {[]timeline.TurnUsage{turnOf(1, "p/alpha", small, sized)}, 0.5, 0.2, 0.3, (2500*3 + 1000*0.3 + 500*3.75) / 1e6, []string{"Read", "Bash"}},
-		"no sizes":    {[]timeline.TurnUsage{turnOf(1, "p/alpha", small, nil)}, 0, 0, 1, (2500*3 + 1000*0.3 + 500*3.75) / 1e6, nil},
-		"price tier":  {[]timeline.TurnUsage{turnOf(1, "p/beta", large, sized)}, 0.5, 0.2, 0.3, (1900*2 + 7000*0.2 + 100*2.5) / 1e6, []string{"Read", "Bash"}},
-		"outweighing": {[]timeline.TurnUsage{turnOf(1, "p/alpha", small, heavy)}, 1, 0, 0, (2500*3 + 1000*0.3 + 500*3.75) / 1e6, []string{"Read", "View"}},
+		"sizes":       {[]timeline.TurnUsage{turnOf(1, "p/alpha", small, sized)}, 0.5, 0.2, 0.3, 0, (2500*3 + 1000*0.3 + 500*3.75) / 1e6, []string{"Read", "Bash"}},
+		"user input":  {[]timeline.TurnUsage{turnOf(1, "p/alpha", small, said)}, 0.5, 0.2, 0.18, 0.12, (2500*3 + 1000*0.3 + 500*3.75) / 1e6, []string{"Read"}},
+		"no sizes":    {[]timeline.TurnUsage{turnOf(1, "p/alpha", small, nil)}, 0, 0, 1, 0, (2500*3 + 1000*0.3 + 500*3.75) / 1e6, nil},
+		"price tier":  {[]timeline.TurnUsage{turnOf(1, "p/beta", large, sized)}, 0.5, 0.2, 0.3, 0, (1900*2 + 7000*0.2 + 100*2.5) / 1e6, []string{"Read", "Bash"}},
+		"outweighing": {[]timeline.TurnUsage{turnOf(1, "p/alpha", small, heavy)}, 1, 0, 0, 0, (2500*3 + 1000*0.3 + 500*3.75) / 1e6, []string{"Read", "View"}},
 	} {
 		series := a.costSeriesOf(c.ledger)
-		got := []float64{series.content(contentResults), series.content(contentInstructions), series.content(contentMessages), series.content(contentOutput)}
-		want := []float64{c.tools * c.of, c.instructions * c.of, c.conversation * c.of, series.amounts[tokenOutput]}
+		got := []float64{series.content(contentResults), series.content(contentInstructions), series.content(contentHistory), series.content(contentUser), series.content(contentOutput)}
+		want := []float64{c.tools * c.of, c.instructions * c.of, c.history * c.of, c.user * c.of, series.amounts[tokenOutput]}
 		if !slices.EqualFunc(got, want, sameCost) {
 			t.Errorf("%s: the contents are %v, want %v", name, got, want)
 		}
@@ -143,6 +147,31 @@ func TestCostContents(t *testing.T) {
 		}
 		if !slices.Equal(listed, c.listed) {
 			t.Errorf("%s: the tools are %v, want %v", name, listed, c.listed)
+		}
+	}
+}
+
+// The person's messages and the history come to what they do as one content, at
+// every request and to the cent.
+func TestCostUserInputAndHistoryAddUp(t *testing.T) {
+	a, cv := costViewApp(t, compactedRecord())
+	ledger := cv.state().Requests()
+	parted := a.costSeriesOf(ledger)
+	whole := slices.Clone(ledger)
+	for i, turn := range whole {
+		if turn.Request != nil {
+			sizes := *turn.Request
+			sizes.User = 0
+			whole[i].Request = &sizes
+		}
+	}
+	joined := a.costSeriesOf(whole)
+	if joined.content(contentUser) != 0 || parted.content(contentUser) == 0 || parted.total != joined.total {
+		t.Fatalf("user input %v and %v, totals %v and %v", parted.content(contentUser), joined.content(contentUser), parted.total, joined.total)
+	}
+	for i, r := range parted.requests {
+		if both, one := r.contents[contentUser]+r.contents[contentHistory], joined.requests[i].contents[contentHistory]; !sameCost(both, one) || money(both) != money(one) {
+			t.Errorf("at request %d the two come to %v, and as one to %v", i+1, both, one)
 		}
 	}
 }
