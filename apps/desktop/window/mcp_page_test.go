@@ -48,7 +48,10 @@ func TestTheMCPCardOpensTheServersOfTheConversation(t *testing.T) {
 	r.until("figma off", func() bool {
 		return r.shows("Off · 3 of") || strings.Count(strings.Join(r.tt.Texts(), "\n"), "Off · 3 tools") == 2
 	})
-	if changes, _ := r.daemon.mcp.sent(); !slices.Equal(changes, []string{"s1: figma off"}) {
+	// The window shows the change before the Daemon is asked for it.
+	var changes []string
+	r.until("the Daemon is asked", func() bool { changes, _ = r.daemon.mcp.sent(); return len(changes) > 0 })
+	if !slices.Equal(changes, []string{"s1: figma off"}) {
 		t.Errorf("changes = %q, want this conversation's alone", changes)
 	}
 	// What it left in the context still counts.
