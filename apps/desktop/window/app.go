@@ -163,6 +163,8 @@ type App struct {
 	mcp mcpView
 	// sizes is past which size conversations are compacted.
 	sizes compactSizes
+	// suggested are the changes of rules the Agent suggests.
+	suggested suggestedRules
 	// tasks are the Daemon's background tasks, newest first.
 	tasks *ui.Signal[[]contract.TaskInfo]
 	// rename is the title the person edits, moreOpen says whether the
@@ -235,7 +237,7 @@ func New(cfg Config) *App {
 		keys:       prefs.activeKeys(),
 		inspection: ui.NewSignal(inspectionTarget{}),
 		tasks:      ui.NewSignalFunc([]contract.TaskInfo(nil), nil), moreOpen: ui.NewSignal(false),
-		spaces: newSpaceState(), search: newSearching(), lift: newLifting(), models: newModelsView(), mcp: newMCPView(), sizes: newCompactSizes(), rename: newRenaming(), hold: newOrderHold(), fit: newFitting(), find: newFinder(),
+		spaces: newSpaceState(), search: newSearching(), lift: newLifting(), models: newModelsView(), mcp: newMCPView(), sizes: newCompactSizes(), suggested: newSuggestedRules(), rename: newRenaming(), hold: newOrderHold(), fit: newFitting(), find: newFinder(),
 	}
 }
 

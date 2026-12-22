@@ -54,6 +54,7 @@ func (a *App) reload() {
 	a.reloadWorkspaces()
 	a.reloadTasks()
 	a.reloadMCP()
+	a.reloadSuggested()
 }
 
 // reloadSessions asks the Daemon for its list of Sessions.
@@ -132,6 +133,8 @@ func (a *App) noticed(n contract.Notice) {
 		a.reloadTasks()
 	case contract.NoticeMCPServers:
 		a.reloadMCP()
+	case contract.NoticeRuleProposals, contract.NoticeExperimental:
+		a.reloadSuggested()
 	}
 }
 

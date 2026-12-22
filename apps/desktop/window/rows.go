@@ -9,7 +9,7 @@ import (
 )
 
 // streamRow is one row of the stream: something the person or the model
-// said, or a run of work.
+// said, a run of work, or rules alone.
 type streamRow struct {
 	// item is what was said. Nil for a run of work.
 	item *timeline.Item
@@ -21,8 +21,13 @@ type streamRow struct {
 	until time.Time
 	// live says the work is going on.
 	live bool
-	// parted says a line parts the work from the reply under it.
+	// parted says a line parts the row from the reply under it.
 	parted bool
+	// rules are what the model was given to keep to for the answer the work
+	// led to. A row of rules alone, over an answer that took no work, names
+	// that answer in over.
+	rules []timeline.Rule
+	over  string
 }
 
 // workingKey names the row of a Run that has started and done nothing yet.
@@ -35,6 +40,8 @@ func (r streamRow) key() string {
 		return r.item.ID
 	case len(r.work) > 0:
 		return "work-" + r.work[0].ID
+	case r.over != "":
+		return "rules-" + r.over
 	default:
 		return workingKey
 	}
@@ -44,9 +51,9 @@ func (r streamRow) key() string {
 func (r streamRow) asks() bool { return r.item != nil && r.item.Kind == timeline.ItemUser }
 
 // folds reports whether a run of work folds to the line that says how long
-// it took. A thought alone is such a line already.
+// it took. A thought alone is such a line already, and so are rules alone.
 func (r streamRow) folds() bool {
-	return r.item == nil && (r.live || len(r.work) != 1 || r.work[0].Kind != timeline.ItemThinking)
+	return r.item == nil && r.over == "" && (r.live || len(r.work) != 1 || r.work[0].Kind != timeline.ItemThinking)
 }
 
 // streamRows groups a conversation's items into rows, so that what a Run
@@ -72,7 +79,7 @@ func streamRows(items []*timeline.Item, run timeline.Run) []streamRow {
 	if run.Running && waits(rows) {
 		rows = append(rows, streamRow{live: true})
 	}
-	return rows
+	return withRules(rows)
 }
 
 // stands reports whether an item is always a row of its own: a message of the

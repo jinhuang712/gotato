@@ -8,7 +8,8 @@ import (
 
 // The icons of the tools. They are drawn as the icons of icons.go are, and
 // each stands for one action: a command run, a file read, written or edited,
-// an image looked at, the web searched, a page of it read, a skill loaded.
+// an image looked at, the web searched, a page of it read, a skill loaded. A
+// suggested rule has the icon of a rule.
 var (
 	iconToolBash  = icon(`<path d="m2.8 4.2 3.8 3.8-3.8 3.8M8.2 12h5"/>`)
 	iconToolRead  = icon(`<path d="M4.5 2.5h5l3 3v7a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/><path d="M9.5 2.5v3h3M6 8.5h4M6 11h4"/>`)
@@ -32,4 +33,5 @@ var toolIcons = map[string]*ui.SVG{
 	contract.ToolWebSearch: iconToolWeb,
 	contract.ToolWebFetch:  iconToolPage,
 	contract.ToolLoadSkill: iconToolSkill,
+	contract.ToolRemember:  iconRule,
 }

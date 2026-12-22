@@ -252,6 +252,7 @@ var toolVerbs = map[string][2]string{
 	contract.ToolWebSearch: {"Searched the web for", "Searching the web for"},
 	contract.ToolWebFetch:  {"Read", "Reading"},
 	contract.ToolLoadSkill: {"Loaded skill", "Loading skill"},
+	contract.ToolRemember:  {"Suggested a rule", "Suggesting a rule"},
 }
 
 // toolVerb is the word a tool call's line starts with: for a tool with no

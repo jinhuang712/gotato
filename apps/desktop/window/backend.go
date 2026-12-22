@@ -73,6 +73,14 @@ type Backend interface {
 	MCPServers(ctx context.Context) (contract.MCPServerList, error)
 	ChangeMCPServer(ctx context.Context, name string, c contract.ChangeMCPServer) (contract.MCPServerInfo, error)
 	CheckMCPServer(ctx context.Context, name string) (contract.MCPServerInfo, error)
+	// Experimental says which experimental features are on.
+	Experimental(ctx context.Context) (contract.ExperimentalState, error)
+	// RuleProposals lists the changes of rules the Agent suggested that stand
+	// at a status, ApproveRuleProposal writes one to its rule's file, and
+	// DismissRuleProposal puts one away.
+	RuleProposals(ctx context.Context, status string) (contract.RuleProposalList, error)
+	ApproveRuleProposal(ctx context.Context, id string, edits contract.ApproveProposal) (contract.ApprovedProposal, error)
+	DismissRuleProposal(ctx context.Context, id string) (contract.RuleProposal, error)
 	// Context reports the request the conversation would send next.
 	Context(ctx context.Context, session string) (record.Report, error)
 	// Compact compacts a conversation's history now.

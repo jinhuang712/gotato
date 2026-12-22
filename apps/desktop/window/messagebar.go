@@ -34,10 +34,12 @@ func (r streamRow) hasBar() bool {
 	return r.item != nil && (r.item.Kind == timeline.ItemUser || r.item.Kind == timeline.ItemReply)
 }
 
-// userMessage builds the person's message with its bar: its time, Copy, and
+// userMessage builds the person's message, under where the conversation works
+// from there on when that is another place, with its bar: its time, Copy, and
 // for a message that started a Run, Edit, Rewind and Fork. The arrows between
 // its versions stand beside the bar.
 func (a *App) userMessage(cv *conversation, it *timeline.Item) {
+	a.movedLine(cv, it)
 	ui.Row().Children(func() {
 		ui.Spacer()
 		ui.Column().Group().Style(s.Align(s.End), s.MinWidth(0)).Children(func() {

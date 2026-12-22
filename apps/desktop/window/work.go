@@ -17,14 +17,16 @@ const workGap = 2
 // shows under it. Once it is over that line says how long it took and the
 // work folds under it, at every detail level, and a click unfolds its
 // lines; a thought alone shows as its own line. The lines fold away as the
-// work ends, rather than vanish. A hairline parts the work from the reply
-// under it.
+// work ends, rather than vanish. The rules the reply was given stand at the
+// other end of that line. A hairline parts the work from the reply under it.
 func (a *App) work(cv *conversation, key string, row func() streamRow) {
 	ui.Show(func() bool { return row().folds() }, func() {
 		a.workFold(cv, key, row)
 	}, func() {
-		if lines := ui.Untrack(row).work; len(lines) > 0 {
-			a.item(cv, lines[0])
+		if ui.Untrack(row).over != "" {
+			a.besideRules(row, func() {})
+		} else if lines := ui.Untrack(row).work; len(lines) > 0 {
+			a.thought(cv, lines[0], row)
 		}
 	})
 	ui.Show(func() bool { return row().parted }, func() {
@@ -41,7 +43,9 @@ func (a *App) workFold(cv *conversation, key string, row func() streamRow) {
 	rolls := func() bool { return live() && a.detail() == detailBrief && !cv.open.Has(key) }
 	open := func() bool { return (live() && !rolls()) || cv.open.Has(key) }
 	a.fold(folding{key: key, open: open, cv: cv}, func(shown *ui.Animated) {
-		ui.Show(live, func() { a.workingLine(cv, key, shown) }, func() { a.workedLine(cv, key, row, shown) })
+		ui.Show(live, func() { a.workingLine(cv, key, shown) }, func() {
+			a.besideRules(row, func() { a.workedLine(cv, key, row, shown) })
+		})
 		a.briefLine(cv, key, row)
 	}, func() {
 		ui.Column().Style(style.Gap(workGap)).Children(func() {

@@ -14,7 +14,8 @@ UI and UX
 │   ├── ✅ 2.2 Stream notices — Inline thinking lines, cut-off reply notices, asynchronous pills, compaction dividers, and terminal run notices.  [part-stream-notices]
 │   ├── 🟨 2.3 Right-click menus — Single-key actions on rows, messages, tool calls, queues, compactions, cards and settings. Replies open Usage. Compactions link to their token counts.  [menu-context-menus]
 │   ├── ✅ 2.4 Inline popovers — Inline popovers for the conversation header, models, efforts, send mode, folder and workspace picker.  [menu-popovers]
-│   └── 🟨 2.5 OS menu bar — Native File, Edit, View, Session and Help commands follow the visible conversation and its Run. The macOS menu itself awaits the release check.  [menu-os-menu-bar]
+│   ├── 🟨 2.5 OS menu bar — Native File, Edit, View, Session and Help commands follow the visible conversation and its Run. The macOS menu itself awaits the release check.  [menu-os-menu-bar]
+│   └── ✅ 2.6 Rules in the conversation — The rules at the end of a reply's line of work with their list, the line over a message sent from another folder, and the card of a suggested rule.  [part-rules]
 ├── 🟨 3 S3 Active Run and queues — A moving G beside live work, still tool icons, ProgressCard, QueueBar and interruption controls.  [screen-active-run]
 │   ├── 🟨 3.1 ToolCallLine and output drawer — Tool calls unfold to show their output. Their menu toggles the fold and copies input and available output. The viewer for the rest of a long result follows v0.1.0.  [part-tool-call-card]
 │   ├── 🟨 3.2 ProgressCard — Expand the current step and checklist, then review earlier plans from this conversation.  [part-progress-view]
@@ -329,6 +330,38 @@ The [native menu bar](specs/UIUX.md#desktop-spec-uiux-os-top-menu-bar) reuses th
 - ✅ [S1 Empty session](#screen-empty-session)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench)
 - 🟨 [S6 Settings and config pages](#screen-settings)
+
+<a id="part-rules"></a>
+### 2.6 Rules in the conversation
+
+`part-rules` · ✅ verified · P2 · part
+
+The rules at the end of a reply's line of work with their list, the line over a message sent from another folder, and the card of a suggested rule.
+
+Drawn as renders of the real window on one recorded conversation, in Light and Dark, over four rounds.
+
+| Option | Treatment | Verdict |
+|---|---|---|
+| Better words in the pills and the look of a tool call | The notices stay in the stream with an icon and a sentence | Not chosen: the maintainer found them ugly |
+| Rules on the reply | `1 rule` at the end of the line of work, with a list that opens under it | **Chosen** |
+| Rules as lines | A sentence with a bar at its left in the stream, dashed while it waits and struck once it is gone | Not chosen: a change of folder with several rules pushed the messages apart |
+| Card for a suggestion | Over the composer, one at a time with arrows, `Dismiss` and `Approve` | **Chosen**, as the maintainer asked for it |
+
+The panel of the rules has the corners of the window's other panels. The cases that come seldom were drawn too: a rule of many lines, which scrolls and fades toward its end, a list of ten rules, an answer with no work, and a window `520pt` wide.
+
+**Proof**: Renders of the offscreen window on 2026-12-22, in Light and Dark, match the option chosen, with the seldom cases beside them. Nobody has checked a lit screen.
+
+**Delivered by** (1):
+
+- 🟨 Instructions & Scopes
+
+**Shaped by** (1):
+
+- The rules of a reply belong to it
+
+**Draws** (1):
+
+- ✅ Rules in the conversation
 
 ---
 
@@ -1097,4 +1130,4 @@ The maintainer specified the [standalone Usage view](prototype/screens/s7-usage.
 - 🟨 [S3 Active Run and queues](#screen-active-run) (inspect)
 - 🟨 [S4 Full 3-pane workbench](#screen-workbench) (open-context)
 
-<!-- pmo-doc: 0.2.2 -->
+<!-- pmo-doc: 0.2.3 -->

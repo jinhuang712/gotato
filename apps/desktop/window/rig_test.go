@@ -78,6 +78,8 @@ type fakeDaemon struct {
 	spaces fakeSpaces
 	// mcp are the MCP servers the fake keeps.
 	mcp fakeMCP
+	// rules are the changes of rules an Agent suggested to the fake.
+	rules fakeRules
 }
 
 func (d *fakeDaemon) Status(context.Context) (contract.Status, error) {
@@ -227,7 +229,8 @@ func (d *fakeDaemon) Watch(ctx context.Context, id string, w Watcher) error {
 	}
 }
 
-func (d *fakeDaemon) Notices(ctx context.Context, _ func(contract.Notice)) error {
+func (d *fakeDaemon) Notices(ctx context.Context, fn func(contract.Notice)) error {
+	d.rules.told.Store(&fn)
 	<-ctx.Done()
 	return nil
 }

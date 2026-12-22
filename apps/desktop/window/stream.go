@@ -128,6 +128,16 @@ func fadeMore(list ui.Element, place *ui.ScrollState, reach float32) {
 	}, func(e, _ ends) { maskEnds(list, e.height, reach, e.over, e.under) })
 }
 
+// scrolling builds a view of what fn builds that scrolls once it is taller
+// than most, and fades toward an end with more past it.
+func scrolling(most float32, fn func()) ui.Element {
+	place := ui.NewScrollState()
+	view := ui.ScrollView().Style(s.MaxHeight(most)).Children(fn)
+	view.TrackScroll(place)
+	fadeMore(view, place, edgeFade)
+	return view
+}
+
 // maskEnds fades a list of the given height over reach at both ends: at 1
 // nothing is left at the very edge, and at 0 nothing fades.
 func maskEnds(list ui.Element, height, reach, over, under float32) {
@@ -192,7 +202,7 @@ func (a *App) item(cv *conversation, it *timeline.Item) {
 	case timeline.ItemUser:
 		a.userMessage(cv, it)
 	case timeline.ItemThinking:
-		a.thinking(cv, it)
+		a.thinking(cv, it, func(line func()) { line() })
 	case timeline.ItemReply:
 		a.replyMessage(cv, it)
 	case timeline.ItemTool:
@@ -225,18 +235,21 @@ func (a *App) userBubble(cv *conversation, it *timeline.Item) {
 
 // thinking builds the model's reasoning as one line that unfolds:
 // "Thinking" while it arrives, and how long it took once the reply follows.
-func (a *App) thinking(cv *conversation, it *timeline.Item) {
+// place builds the line it is given where the line stands.
+func (a *App) thinking(cv *conversation, it *timeline.Item, place func(line func())) {
 	open := func() bool { return cv.open.Has(it.ID) }
 	a.fold(folding{key: it.ID, open: open, cv: cv}, func(*ui.Animated) {
-		line := ui.ButtonBase().Key("fold-"+it.ID).Style(s.AlignSelf(s.Start), s.Height(toolRow), s.FontSize(sizeUI), s.TextColor(a.look.text2), s.When(open, s.TextColor(a.look.text)), s.Hover(s.TextColor(a.look.text)))
-		line.Children(func() {
-			ui.Text(func() string {
-				cv.state()
-				return thoughtLabel(it)
-			}).Style(s.SingleLine(true))
-		})
-		line.OnClick(func() {
-			cv.toggle(it.ID)
+		place(func() {
+			line := ui.ButtonBase().Key("fold-"+it.ID).Style(s.AlignSelf(s.Start), s.Height(toolRow), s.FontSize(sizeUI), s.TextColor(a.look.text2), s.When(open, s.TextColor(a.look.text)), s.Hover(s.TextColor(a.look.text)))
+			line.Children(func() {
+				ui.Text(func() string {
+					cv.state()
+					return thoughtLabel(it)
+				}).Style(s.SingleLine(true))
+			})
+			line.OnClick(func() {
+				cv.toggle(it.ID)
+			})
 		})
 	}, func() {
 		ui.Text(func() string {
