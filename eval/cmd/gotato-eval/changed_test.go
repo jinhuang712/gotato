@@ -33,6 +33,8 @@ func TestChooseByTheFilesTouched(t *testing.T) {
 		{name: "the spawn tool", files: []string{"harness/spawn.go"}, suites: []string{"delegation"}},
 		{name: "the instruction", files: []string{"harness/registry/instruction.go"}, suites: []string{"smoke", "configuration"}},
 		{name: "a protocol tool", files: []string{"harness/protocol/updatesession.go"}, suites: []string{"smoke"}},
+		{name: "the rule files", files: []string{"harness/rules/order.go"}, suites: []string{"configuration"}},
+		{name: "a rule for some paths", files: []string{"harness/path_rules.go", "harness/postoffice/rules.go"}, suites: []string{"configuration"}},
 		{name: "the Context", files: []string{"core/context.go", "runtime/compaction/compact_cut.go"}, suites: []string{"context"}},
 		{name: "a task", files: []string{"eval/tasks/sort-downloads/check.py", "eval/tasks/sort-downloads/files/a.txt"}, tasks: []string{"sort-downloads"}},
 	}

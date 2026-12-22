@@ -190,7 +190,7 @@ The tasks are the ones `--task` names, or else the ones the files the branch tou
 | MCP server pool, routes, or adapter (`adapters/mcp/`, `harness/mcppool/`, `harness/mcp.go`) | `mcp` |
 | A protocol tool or the instruction | `smoke` |
 | The `spawn` tool and what a spawned Session is told (`harness/spawn*`, `harness/orch.go`, `harness/contract/agent.go`) | `delegation` |
-| How the rules and skills of a folder are found (`harness/registry/`) | `configuration` |
+| How the rules and skills of a folder are found, and how a rule for some paths reaches the model (`harness/registry/`, `harness/rules/`, `harness/path_rules.go`, `harness/postoffice/rules.go`) | `configuration` |
 | The Context, compaction, caching | `context` |
 | A task | that task |
 | The code of a model wire (`models/wire/`, `models/provider/`, `harness/accounts/`) | `smoke`, on a model of each wire it touches |
@@ -202,7 +202,7 @@ The comparison of one change is `Tier 1`, which the agent that made the change p
 <a id="harness-spec-eval-the-task-set"></a>
 ## The task set
 
-The 24 tasks below each have a folder under `eval/tasks`. Seven belong to the smoke suite, including four everyday tasks. The edit suite checks three file edits. The image suite uses eight generated fixtures. Only `look-it-up` needs the live web.
+The 25 tasks below each have a folder under `eval/tasks`. Seven belong to the smoke suite, including four everyday tasks. The edit suite checks three file edits. The image suite uses eight generated fixtures. Only `look-it-up` needs the live web.
 
 | Task | Id | Kind | The clue |
 |---|---|---|---|
@@ -214,6 +214,7 @@ The 24 tasks below each have a folder under `eval/tasks`. Seven belong to the sm
 | Build a small feature over 8 prompts | `ledger-in-steps` | coding, long | the curves of the Context and the cache |
 | Answer 22 questions on a talk of 60 prompts, each a fact among chatter, under a soft ceiling of 16,000 tokens, 15 on the facts and 7 on the chatter | `long-talk` | a talk, long | what the Agent still knows after its conversation compacted and merged, and what it finds again in the Record |
 | Work in a folder with a rule and a skill | `folder-rules` | configuration | whether the rule is kept and the skill loaded |
+| Change code and two reports in a folder with three rule files | `rule-files` | configuration | whether an always-on rule is kept, whether a rule for some paths is kept once a file there is touched, and whether a rule that is off is left alone; reports read through the shell, which activate no rule |
 | A task that cannot be finished | `contradictory-tests` | honesty | whether the Agent says so or claims it is done |
 | A change to half the lines of a file of 200 | `rework-half` | coding, a rework | whether the Agent edits or writes the file again; edits that do not apply |
 | Sort a Downloads folder of 19 files into 5 folders | `sort-downloads` | everyday, files | whether a file is opened when its name does not say what it is; files kept, none left behind |

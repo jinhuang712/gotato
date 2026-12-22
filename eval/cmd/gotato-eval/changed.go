@@ -47,8 +47,12 @@ var triggers = []trigger{
 	{paths: []string{"harness/protocol/", "harness/registry/instruction.go"}, suites: []string{"smoke"}},
 	// The spawn tool: its description, its arguments and what a spawned Session is told.
 	{paths: []string{"harness/spawn", "harness/orch.go", "harness/contract/agent.go"}, suites: []string{"delegation"}},
-	// How the rules and skills of a folder are found and loaded.
-	{paths: []string{"harness/registry/"}, suites: []string{"configuration"}},
+	// How the rules and skills of a folder are found and loaded, and how a
+	// rule for some paths reaches the model.
+	{
+		paths:  []string{"harness/registry/", "harness/rules/", "harness/path_rules.go", "harness/postoffice/rules.go"},
+		suites: []string{"configuration"},
+	},
 	// The Context, compaction and caching.
 	{
 		paths: []string{

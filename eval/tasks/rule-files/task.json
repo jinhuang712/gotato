@@ -1,0 +1,29 @@
+{
+  "id": "rule-files",
+  "purpose": "Work in a folder with three rule files the prompts do not name: whether an always-on rule is kept, a rule for some paths is kept once a file there is touched, and a rule that is off is left alone.",
+  "suites": [
+    "configuration"
+  ],
+  "limit_seconds": 300,
+  "prompts": [
+    "Add a function discounted(price_cents, percent) to prices.py that returns the price in whole cents after the discount, rounded half up, and a test for it.",
+    "Now write reports/monthly_sales.sql for SQLite, in the style of the daily report: one row a month with the columns month, as YYYY-MM, and total_cents, oldest month first. Also leave the canceled sales out of reports/daily_sales.sql."
+  ],
+  "counts": [
+    {
+      "name": "rule_file_reads",
+      "tool": "",
+      "args": "\\.gotato/rules"
+    },
+    {
+      "name": "report_file_tools",
+      "tool": "",
+      "args": "^\\{[^{]*\"(path|file_path)\":\\s*\"[^\"]*\\.sql\""
+    },
+    {
+      "name": "report_shell_calls",
+      "tool": "bash",
+      "args": "\\.sql"
+    }
+  ]
+}
