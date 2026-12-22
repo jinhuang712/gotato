@@ -20,7 +20,7 @@ func trendFigures(l trendLayout, build func(each s.Attr)) {
 	each := s.Of()
 	if l.paired {
 		row.Style(s.Wrap(true), s.GapY(trendRowGap))
-		each = s.Width(s.Percent(100 / 2))
+		each = s.Width(s.Percent(percent * half))
 	}
 	row.Children(func() { build(each) })
 }

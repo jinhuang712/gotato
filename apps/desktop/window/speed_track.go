@@ -22,6 +22,10 @@ const (
 	trackQuiet  = 0.6
 	trackWash   = 0.09
 	trackRing   = 0.45
+	// trackCurveIn is the room between the bed of the track and its curve, and
+	// trackGripIn that between the track and a handle, over and under each.
+	trackCurveIn = 1
+	trackGripIn  = 2
 	// trackStep is how far an arrow key moves or resizes the range.
 	trackStep = 15 * time.Second
 )
@@ -114,7 +118,7 @@ func (v *speedView) trackKey(e ui.KeyEvent) bool {
 func (v *speedView) paintTrack(p *ui.Painter, r ui.Rect, whole *speedPlot) {
 	look, held := v.a.look, v.shown.Peek().timeRange
 	bed := ui.Rect{X: r.X, Y: r.Y + trackInset, W: r.W, H: r.H - 2*trackInset}
-	curve := ui.Rect{X: r.X, Y: r.Y + trackInset + 1, W: r.W, H: r.H - 2*trackInset - 2}
+	curve := ui.Rect{X: r.X, Y: r.Y + trackInset + trackCurveIn, W: r.W, H: r.H - 2*trackInset - 2*trackCurveIn}
 	from, to := chart.X(r, whole.time(held.from)), chart.X(r, whole.time(held.to))
 	p.Fill(bed, look.fill, radiusPick)
 	line := whole.curve[speedRate]
@@ -128,7 +132,7 @@ func (v *speedView) paintTrack(p *ui.Painter, r ui.Rect, whole *speedPlot) {
 }
 
 func (v *speedView) paintGrip(p *ui.Painter, r ui.Rect, x float32) {
-	grip := ui.Rect{X: x - trackGrip/2, Y: r.Y + 2, W: trackGrip, H: r.H - 4}
+	grip := ui.Rect{X: x - trackGrip/2, Y: r.Y + trackGripIn, W: trackGrip, H: r.H - 2*trackGripIn}
 	p.Fill(grip, v.a.look.canvas, trackRound)
 	p.Border(grip, v.a.look.running, 1, trackRound)
 	middle := r.Y + r.H/2

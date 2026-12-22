@@ -12,6 +12,15 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
+// The sizes of the block of the messages that wait, in points.
+const (
+	// queueTrim is how much less its first line and the room under its last
+	// one take than those of the other blocks of the dock.
+	queueTrim = 4
+	// queueApart is the room between the text of a message and its end.
+	queueApart = gapLoose + 2
+)
+
 // queued is the messages that wait for the Run of the open conversation. A
 // binding that calls it follows the conversation's Events.
 func (a *App) queued() []timeline.Queued {
@@ -25,8 +34,8 @@ func (a *App) queued() []timeline.Queued {
 // one line of text, in a block of their own on the composer.
 func (a *App) queueBlock() {
 	ui.Show(func() bool { return len(a.queued()) > 0 }, func() {
-		a.block().Style(s.Padding(0, blockPad, blockFoot-4, blockPad)).Children(func() {
-			ui.Row().Style(s.Height(blockHead-4), s.Gap(gapTight)).Children(func() {
+		a.block().Style(s.Padding(0, blockPad, blockFoot-queueTrim, blockPad)).Children(func() {
+			ui.Row().Style(s.Height(blockHead-queueTrim), s.Gap(gapTight)).Children(func() {
 				a.mark(iconQueue, a.look.text2, toolIconSize)
 				ui.Text("Queued").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2))
 			})
@@ -46,7 +55,7 @@ func (a *App) queueLine(m timeline.Queued) {
 	if text == "" {
 		text = "A message sent from another window"
 	}
-	line := ui.Row().Group().Style(s.Height(queueRow), s.Gap(gapLoose+2))
+	line := ui.Row().Group().Style(s.Height(queueRow), s.Gap(queueApart))
 	line.Children(func() {
 		ui.Text(text).Style(s.FontSize(sizeUI), s.TextColor(a.look.text), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		a.queueEnd(m)

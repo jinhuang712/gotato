@@ -6,6 +6,15 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
+// The date groups, by their index in dayNames and dayIDs.
+const (
+	dayToday = iota
+	dayYesterday
+	dayWeek
+	dayMonth
+	dayOlder
+)
+
 // The headers of the date groups, from the newest day to the oldest, and
 // how many days back each reaches.
 var dayNames = [...]string{"Today", "Yesterday", "Last 7 days", "Last 30 days", "Older"}
@@ -37,15 +46,15 @@ const (
 func dayBucket(t, now time.Time) int {
 	switch d := daysAgo(t, now); {
 	case d <= 0:
-		return 0
+		return dayToday
 	case d == 1:
-		return 1
+		return dayYesterday
 	case d <= weekDays:
-		return 2
+		return dayWeek
 	case d <= monthDays:
-		return 3
+		return dayMonth
 	}
-	return 4
+	return dayOlder
 }
 
 // daysAgo counts the calendar days from the day t falls on to the day of

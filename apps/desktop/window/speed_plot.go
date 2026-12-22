@@ -30,6 +30,8 @@ const (
 	speedOver  = 0.15
 	speedUnder = 0.6
 	speedTicks = 4
+	// speedShort is the top from which an axis writes its values in thousands.
+	speedShort = 10 * thousand
 	// gapReach is how far from the middle between two replies, as a share of
 	// the way between them, the pointer is on the gap in place of a reply.
 	gapReach = 0.24
@@ -78,7 +80,7 @@ func speedScale(replies []speedSample, m speedMetric) chart.Linear {
 		height = hi / 2
 	}
 	scale := chart.NewLinear(max(0, lo-speedUnder*height), hi+speedOver*height)
-	if scale.Hi >= 10*thousand {
+	if scale.Hi >= speedShort {
 		scale.Format = func(v float64) string { return thousands(int(v)) }
 	}
 	return scale
@@ -173,7 +175,7 @@ func (p *speedPlot) gapAt(f float32) int {
 		return -1
 	}
 	middle := (f - p.xs[i-1]) / (p.xs[i] - p.xs[i-1])
-	if math.Abs(float64(middle)-0.5) >= gapReach {
+	if math.Abs(float64(middle)-half) >= gapReach {
 		return -1
 	}
 	return p.replies()[i].gap

@@ -23,9 +23,11 @@ const (
 	contentStroke = 1.6
 	// peakMost is the widest the name of the peak gets.
 	peakMost = 230
-	// costBarGap is the room between two parts of a bar, and barRound its corners.
-	costBarGap = 0.6
-	barRound   = 1.5
+	// costBarGap is the room between two parts of a bar, and barRound its
+	// corners, which take no more than barRoundShare of the bar's width.
+	costBarGap    = 0.6
+	barRound      = 1.5
+	barRoundShare = 0.25
 	// barVeil is how much the ground covers the bars beside the cursor's.
 	barVeil = 0.62
 	// failedDot is the mark over the bar of a failed compaction, and failedOver
@@ -147,7 +149,7 @@ func (v *costView) legendRow(p costPane, entries []legendEntry) {
 	}
 	if p.paired {
 		row.Style(s.Grow(1), s.Wrap(true), s.Gap(0), s.Padding(0, 0, gapTight, gapTight))
-		each = s.Of(s.Width(s.Percent(100/2)), s.Height(trendFigureHead))
+		each = s.Of(s.Width(s.Percent(percent*half)), s.Height(trendFigureHead))
 	}
 	row.Children(func() {
 		for i, entry := range entries {
@@ -227,7 +229,7 @@ func (v *costView) paintBar(p *ui.Painter, r ui.Rect, place int) {
 		level += amount
 		top := chart.Y(r, plot.bars.At(level))
 		if tall := y - top; tall > 0 {
-			p.Fill(ui.Rect{X: column.X, Y: top, W: column.W, H: max(tall-costBarGap, tall*half)}, v.a.tokenInk(kind), min(barRound, column.W/4))
+			p.Fill(ui.Rect{X: column.X, Y: top, W: column.W, H: max(tall-costBarGap, tall*half)}, v.a.tokenInk(kind), min(barRound, column.W*barRoundShare))
 		}
 		y = top
 	}

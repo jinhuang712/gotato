@@ -9,8 +9,15 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// workGap is the room between two lines of work.
-const workGap = 2
+// The sizes of a run of work, in points.
+const (
+	// workGap is the room between two lines of work.
+	workGap = 2
+	// partedTall is how thick the hairline between the work and the reply
+	// under it is, and partedOver the room over it.
+	partedTall = 1
+	partedOver = 2 * workGap
+)
 
 // work builds the run of work of the row key, which row reads as it is now.
 // While it goes, a line at the top says the Run goes on and every line
@@ -30,7 +37,7 @@ func (a *App) work(cv *conversation, key string, row func() streamRow) {
 		}
 	})
 	ui.Show(func() bool { return row().parted }, func() {
-		ui.Box().Key("parted").Style(style.Height(1), style.Margin(workGap*2, 0, 0, 0), style.Background(a.look.line))
+		ui.Box().Key("parted").Style(style.Height(partedTall), style.Margin(partedOver, 0, 0, 0), style.Background(a.look.line))
 	})
 }
 

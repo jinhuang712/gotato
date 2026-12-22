@@ -25,12 +25,14 @@ const (
 
 // The field a card's title is edited in, in points: it stands around the title
 // where the title was, reaches renameOver into the room under it, and is
-// renameSide wider at each end.
+// renameSide wider at each end. renameRound rounds its corners, a little less
+// than those of the card around it.
 const (
-	renameTall = 26
-	renameSide = 6
-	renameTop  = rowPadY + (titleTall-renameTall)/2
-	renameOver = renameTop + renameTall - rowPadY - titleTall - underGap
+	renameTall  = 26
+	renameSide  = 6
+	renameTop   = rowPadY + (titleTall-renameTall)/2
+	renameOver  = renameTop + renameTall - rowPadY - titleTall - underGap
+	renameRound = radiusControl - 2
 )
 
 // The grounds of a card. cardOpen is the card of the open conversation, which
@@ -149,7 +151,7 @@ func (a *App) sideField(c sideCard) {
 		ui.Row().Style(style.Height(renameTall), style.NoShrink(true), style.Padding(0, rowPad), style.Gap(headGap), style.Margin(0, 0, -renameOver-underGap, 0)).Children(func() {
 			a.sideMark(c)
 			field := ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Padding(0, renameSide), style.Margin(0, -renameSide))
-			a.floating(field, radiusControl-2).Children(func() { a.renameField().Style(style.Grow(1)) })
+			a.floating(field, renameRound).Children(func() { a.renameField().Style(style.Grow(1)) })
 		})
 		ui.Column().Style(style.Padding(0, rowPad)).Children(func() { a.sideUnder(c) })
 	})

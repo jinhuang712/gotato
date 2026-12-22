@@ -39,6 +39,15 @@ const (
 	chipEdge = '\u200a'
 )
 
+// The groups of chipForm by their number, which said writes as $2 and $3: the
+// whole chip, what the box holds, the kind and the number.
+const (
+	chipWhole = iota
+	chipBox
+	chipKind
+	chipNumber
+)
+
 // chipForm finds the chips in a text. Its groups are what the box holds, the
 // kind and the number. A chip the person selected and pasted may have lost an
 // edge.
@@ -74,12 +83,19 @@ type chipAt struct {
 func chipsIn(text string, files map[string]handed) []chipAt {
 	var out []chipAt
 	for _, at := range chipForm.FindAllStringSubmatchIndex(text, -1) {
-		f, ok := files[text[at[4]:at[5]]+" #"+text[at[6]:at[7]]]
+		// The bytes of a group go from at[2*group] up to at[2*group+1].
+		words := func(group int) string { return text[at[2*group]:at[2*group+1]] }
+		f, ok := files[words(chipKind)+" #"+words(chipNumber)]
 		if !ok {
 			continue
 		}
-		rune := func(i int) int { return utf8.RuneCountInString(text[:at[i]]) }
-		out = append(out, chipAt{start: rune(0), end: rune(1), left: rune(2), right: rune(3), file: f})
+		runes := func(group int) (from, to int) {
+			return utf8.RuneCountInString(text[:at[2*group]]), utf8.RuneCountInString(text[:at[2*group+1]])
+		}
+		c := chipAt{file: f}
+		c.start, c.end = runes(chipWhole)
+		c.left, c.right = runes(chipBox)
+		out = append(out, c)
 	}
 	return out
 }

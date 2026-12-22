@@ -28,6 +28,8 @@ const (
 	// detailPaired that in a narrow view, where the kinds of token are in pairs.
 	detailRoom   = 126
 	detailPaired = 176
+	// detailLines is the most lines the name of a request takes there.
+	detailLines = 2
 )
 
 // requestCells are the columns of a row. One that is nil is not there.
@@ -226,14 +228,14 @@ func (v *costView) detail(r costRequest, l trendLayout) {
 	a := v.a
 	a.block().Style(s.Radius(radiusControl), s.Padding(cardPadY+gapTight/2, trendNotePad), s.Margin(gapTight/2, -gapTight, gapLoose, -gapTight), s.Gap(gapLoose)).Children(func() {
 		ui.Column().Children(func() {
-			ui.Text(v.name(r).full).Style(s.FontSize(sizeUI), s.MaxLines(2))
+			ui.Text(v.name(r).full).Style(s.FontSize(sizeUI), s.MaxLines(detailLines))
 			a.figures(v.identity(r), a.look.muted).Style(s.NoShrink(false), s.Shrink(1), s.MinWidth(0))
 		})
 		ui.Row().Style(s.Wrap(true), s.GapY(gapLoose), s.Align(s.Start)).Children(func() {
 			kinds := v.series.Peek().kinds()
-			share := s.Width(s.Percent(100 / float32(len(kinds))))
+			share := s.Width(s.Percent(percent / float32(len(kinds))))
 			if l.paired {
-				share = s.Width(s.Percent(100 / 2))
+				share = s.Width(s.Percent(percent * half))
 			}
 			for _, kind := range kinds {
 				ui.Column().Key(kind).Style(share).Children(func() { v.detailKind(r, kind) })
