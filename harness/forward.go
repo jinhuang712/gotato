@@ -166,11 +166,12 @@ func isRemoteMutation(r *http.Request) bool {
 	return r.Method != http.MethodGet && !strings.HasSuffix(r.URL.Path, "/fork")
 }
 
-// needsWriterResponse reports whether a Harness-owned mutating route must
-// answer 409 not_writer directly when another live Instance holds the Session
-// and HTTP forwarding is disabled or disallowed.
+// needsWriterResponse reports whether a mutating route on which the Harness
+// changes something of its own must answer 409 not_writer directly when another
+// live Instance holds the Session and HTTP forwarding is disabled or disallowed.
 func needsWriterResponse(r *http.Request) bool {
-	return isRemoteMutation(r) && strings.HasPrefix(r.URL.Path, "/daemon/v1/")
+	// [DATA-LOSS] deleting a Session is a runtime route, but the Harness removes the schedules and helpers of the Session before the runtime can refuse.
+	return isSessionDelete(r) || isRemoteMutation(r) && strings.HasPrefix(r.URL.Path, "/daemon/v1/")
 }
 
 // writeNotWriter writes a 409 not_writer response matching adapters/http headers.

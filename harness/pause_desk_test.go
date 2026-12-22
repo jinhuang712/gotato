@@ -536,11 +536,14 @@ func TestPauseDeskDoesNotAdvertiseBeforeCommitAndPreservesLaterHolds(t *testing.
 	// renewing and failing a repeat pause does not lift the remote root's pause.
 	p4, peers4 := newDeskRig(t, pausedAlready, isBroken)
 	rem := p4.create(t.TempDir()).ID
-	peers4[0].at(rem)
-	peers4[0].pauses(rem)
 	p4.helpedBy(peers4[1], rem)
 	near := p4.helper(rem, contract.SpawnModeNotify, "work near")
 	p4.calling("near")
+	eventually(t, "near alone to be at work", func() bool { return slices.Equal(p4.h.workingUnder(t.Context(), rem), []string{near}) })
+	// [CONCURRENCY] the remote pause is told of only now: a helper that starts once a background look has seen it joins it, and never comes to its model call.
+	peers4[0].at(rem)
+	peers4[0].pauses(rem)
+	p4.h.look(t.Context())
 	name := personHold(rem)
 	if _, err := p4.h.pause(t.Context(), name, rem, ""); err != nil {
 		t.Fatal(err)
@@ -548,6 +551,9 @@ func TestPauseDeskDoesNotAdvertiseBeforeCommitAndPreservesLaterHolds(t *testing.
 	p4.h.pauses.mu.Lock()
 	p4.h.pauses.leaveLocked(near)
 	p4.h.pauses.mu.Unlock()
+	if !p4.h.pauses.isClosing(name) {
+		t.Fatal("the local hold is not closing once its last helper left")
+	}
 	if err := p4.client.Pause(t.Context(), rem); !client.IsCode(err, string(models.CodeStoreFailure)) {
 		t.Fatalf("repeat pause = %v, want store failure", err)
 	}
