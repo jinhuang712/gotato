@@ -24,6 +24,15 @@ func (c *Client) Rules(ctx context.Context, workspace string) (contract.AtomicRu
 	return out, err
 }
 
+// RulesEverywhere lists the global atomic rules, and those of every named
+// Workspace, of the folders it binds, and of every folder a listed Session
+// works in.
+func (c *Client) RulesEverywhere(ctx context.Context) (contract.AtomicRuleList, error) {
+	var out contract.AtomicRuleList
+	err := c.call(ctx, http.MethodGet, contract.RouteRules+"?everywhere=true", nil, &out)
+	return out, err
+}
+
 // Rule fetches one atomic rule by scope, optional workspace, and slug.
 func (c *Client) Rule(ctx context.Context, scope, workspace, slug string) (contract.AtomicRuleInfo, error) {
 	q := url.Values{}

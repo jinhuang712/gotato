@@ -42,6 +42,10 @@ func TestRulesCommandsRouteToDaemon(t *testing.T) {
 		t.Fatalf("list hit %s %s?%s", gotMethod, gotPath, gotQuery)
 	}
 
+	if _, err := rulesCommand(ctx, c, []string{"list", "--everywhere"}, nil); err != nil || gotPath != contract.RouteRules || gotQuery != "everywhere=true" {
+		t.Fatalf("list --everywhere hit %s?%s, %v", gotPath, gotQuery, err)
+	}
+
 	if _, err := rulesCommand(ctx, c, []string{"set", "no-emoji", "--priority", "high", "--path", "**/*.go"}, strings.NewReader("No emoji.\n")); err != nil {
 		t.Fatalf("rules set: %v", err)
 	}
@@ -85,6 +89,7 @@ func TestRulesCommandsRouteToDaemon(t *testing.T) {
 		{"delete", "no-emoji", "--dir", ""},
 		{"show", "no-emoji", "--dir", ""},
 		{"list", "--dir", ""},
+		{"list", "--dir", ws, "--everywhere"},
 	} {
 		if _, err := rulesCommand(ctx, c, bad, nil); !errors.Is(err, ErrUsage) {
 			t.Fatalf("rules %v err = %v, want ErrUsage", bad, err)

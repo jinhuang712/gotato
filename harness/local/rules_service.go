@@ -9,6 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/proposals"
 	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/harness/rules"
+	"github.com/jinhuang712/gotato/harness/workspaces"
 )
 
 // localRules adapts rules.Store and registry.Registry to harness.RulesService.
@@ -16,6 +17,7 @@ type localRules struct {
 	globalDir string
 	store     *rules.Store
 	reg       *registry.Registry
+	named     *workspaces.Store
 }
 
 func (r *localRules) List(workspace string) contract.AtomicRuleList {
@@ -32,6 +34,38 @@ func (r *localRules) List(workspace string) contract.AtomicRuleList {
 		Rules:     items,
 		Problems:  slices.Clone(snap.Problems),
 	}
+}
+
+// Everywhere reads the folders themselves, without a Snapshot of each: no
+// Session runs with what it lists.
+func (r *localRules) Everywhere(folders []string) contract.AtomicRuleList {
+	list := contract.AtomicRuleList{Rules: []contract.AtomicRuleInfo{}}
+	read := func(layer rules.Layer, dir string) {
+		found, problems := rules.ScanDir(layer, dir)
+		for _, rule := range found {
+			list.Rules = append(list.Rules, proposals.RuleInfo(rule))
+		}
+		list.Problems = append(list.Problems, problems...)
+	}
+	read(rules.LayerGlobal, r.globalDir)
+	var places []string
+	spaces, _ := r.named.Scan()
+	for _, w := range spaces {
+		places = append(places, w.Dir)
+	}
+	for _, w := range spaces {
+		for _, f := range w.Folders {
+			places = append(places, f.Dir)
+		}
+	}
+	seen := map[string]bool{}
+	for _, dir := range slices.Concat(places, folders) {
+		if !seen[dir] {
+			seen[dir] = true
+			read(rules.LayerWorkspace, dir)
+		}
+	}
+	return list
 }
 
 func (r *localRules) Get(scope, workspace, slug string) (contract.AtomicRuleInfo, error) {

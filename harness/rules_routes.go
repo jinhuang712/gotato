@@ -1,8 +1,10 @@
 package harness
 
 import (
+	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -14,6 +16,9 @@ import (
 // workspace layers.
 type RulesService interface {
 	List(workspace string) contract.AtomicRuleList
+	// Everywhere lists the global rules, then those of every named Workspace
+	// and of the folders it binds, then those of folders.
+	Everywhere(folders []string) contract.AtomicRuleList
 	Get(scope, workspace, slug string) (contract.AtomicRuleInfo, error)
 	Save(req contract.SaveRule) (contract.AtomicRuleInfo, error)
 	SetEnabled(slug string, req contract.SetRuleEnabled) (contract.AtomicRuleInfo, error)
@@ -27,12 +32,37 @@ func (h *Harness) listRules(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, contract.AtomicRuleList{Rules: []contract.AtomicRuleInfo{}})
 		return
 	}
+	if r.URL.Query().Get("everywhere") == "true" {
+		folders, err := h.sessionFolders(r.Context())
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, h.cfg.Rules.Everywhere(folders))
+		return
+	}
 	ws, err := h.optionalWorkspaceQuery(r)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, h.cfg.Rules.List(ws))
+}
+
+// sessionFolders are the folders the newest Sessions work in, each once, that
+// of the Session updated last first.
+func (h *Harness) sessionFolders(ctx context.Context) ([]string, error) {
+	infos, err := h.newest(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var folders []string
+	for _, info := range infos {
+		if dir := h.viewFacts(info.ID, factsOfInfo(info)).workspace; dir != "" && !slices.Contains(folders, dir) {
+			folders = append(folders, dir)
+		}
+	}
+	return folders, nil
 }
 
 func (h *Harness) getRule(w http.ResponseWriter, r *http.Request) {

@@ -37,7 +37,7 @@ func rulesCommand(ctx context.Context, c *client.Client, args []string, in io.Re
 
 type ruleFlags struct {
 	scope, dir, desc, priority, body, revision string
-	required, enabled                          bool
+	required, enabled, everywhere              bool
 	paths                                      []string
 }
 
@@ -47,6 +47,7 @@ func (f *ruleFlags) setFlags(name string) *flag.FlagSet {
 	switch name {
 	case "list":
 		fs.StringVar(&f.dir, "dir", "", "optional workspace directory")
+		fs.BoolVar(&f.everywhere, "everywhere", false, "rules of every Workspace and of every folder a session works in")
 	case "show", "enable", "disable":
 		fs.StringVar(&f.scope, "scope", "", "rule scope: global or workspace")
 		fs.StringVar(&f.dir, "dir", "", "workspace directory (implies workspace scope)")
@@ -84,6 +85,12 @@ func rulesList(ctx context.Context, c *client.Client, args []string) (any, error
 	ws, err := optionalDirFlag(fs, f.dir)
 	if err != nil {
 		return nil, err
+	}
+	if f.everywhere {
+		if ws != "" {
+			return nil, fmt.Errorf("%w: --everywhere takes no --dir", ErrUsage)
+		}
+		return c.RulesEverywhere(ctx)
 	}
 	return c.Rules(ctx, ws)
 }

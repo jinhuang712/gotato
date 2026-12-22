@@ -4,8 +4,10 @@ import "time"
 
 // Routes for atomic rules, rule proposals, and experimental feature toggles.
 const (
-	// RouteRules answers GET with AtomicRuleList (global + optional ?workspace=...)
-	// and POST (SaveRule) with the saved AtomicRuleInfo.
+	// RouteRules answers GET with AtomicRuleList (global + optional ?workspace=...,
+	// or with ?everywhere=true those of every named Workspace, of the folders it
+	// binds, and of every folder a listed Session works in) and POST (SaveRule)
+	// with the saved AtomicRuleInfo.
 	RouteRules = "/daemon/v1/rules"
 	// RouteRule answers GET with AtomicRuleInfo, POST (SetRuleEnabled) with the
 	// updated AtomicRuleInfo, and DELETE with 204.
@@ -70,9 +72,10 @@ type SetExperimental struct {
 
 // AtomicRuleInfo is one Gotato-specific atomic behavioral rule file.
 type AtomicRuleInfo struct {
-	Key         string   `json:"key"`
-	Slug        string   `json:"slug"`
-	Layer       string   `json:"layer"`
+	Key   string `json:"key"`
+	Slug  string `json:"slug"`
+	Layer string `json:"layer"`
+	// Source is the folder the rule belongs to, and Path is its file.
 	Source      string   `json:"source"`
 	Path        string   `json:"path"`
 	Description string   `json:"description,omitempty"`

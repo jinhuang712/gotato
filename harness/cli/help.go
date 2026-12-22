@@ -308,6 +308,8 @@ func (m *manual) describeIO(path string) {
 			"exclusive":    [][]string{{"--cd", "--detach"}},
 			"required_one": [][]string{{"--cd", "--detach"}},
 		}
+	case "rules list":
+		m.Rules = map[string]any{"exclusive": [][]string{{"--dir", "--everywhere"}}}
 	case "rules set":
 		m.IO["stdin"] = "Markdown rule body if --body is omitted or -"
 	case "config experimental":

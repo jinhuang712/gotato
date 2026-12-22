@@ -141,7 +141,7 @@ type harnessDeps struct {
 }
 
 func (l *Local) harnessConfig(cfg Config, d harnessDeps) harness.Config {
-	rulesSvc, propsSvc, expSvc := newRuleServices(cfg, d.reg)
+	rulesSvc, propsSvc, expSvc := newRuleServices(cfg, d)
 	// update_session asks the Harness, built after it, who gave a Session's title.
 	byPerson := func(session models.SessionID) bool { return l.TitleByPerson(session) }
 	return harness.Config{
@@ -171,11 +171,11 @@ func (l *Local) harnessConfig(cfg Config, d harnessDeps) harness.Config {
 	}
 }
 
-func newRuleServices(cfg Config, reg *registry.Registry) (harness.RulesService, harness.ProposalService, harness.ExperimentalService) {
+func newRuleServices(cfg Config, d harnessDeps) (harness.RulesService, harness.ProposalService, harness.ExperimentalService) {
 	ruleStore := rules.NewStore()
 	expStore := experimental.New(cfg.GlobalDir)
 	propStore := proposals.New(cfg.DataDir, cfg.GlobalDir, ruleStore)
-	return &localRules{globalDir: cfg.GlobalDir, store: ruleStore, reg: reg}, propStore, expStore
+	return &localRules{globalDir: cfg.GlobalDir, store: ruleStore, reg: d.reg, named: d.named}, propStore, expStore
 }
 
 // Close closes the Harness, then the MCP servers it held, stops every
