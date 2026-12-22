@@ -50,7 +50,9 @@ func (a *App) headName(name string) {
 // unfolds the group, and over its end a plus that starts a conversation in
 // the folder while the pointer or the keyboard is on the header.
 func (a *App) folderHead(it sideItem, top float32) {
-	ui.Row().Key(it.key).Group().Style(style.Height(headHeight), style.Margin(top, 0, 0, 0), style.NoShrink(true)).Children(func() {
+	bar := ui.Row().Key(it.key).Group().Style(style.Height(headHeight), style.Margin(top, 0, 0, 0), style.NoShrink(true))
+	a.dragHead(bar, it)
+	bar.Children(func() {
 		head := ui.ButtonBase().Key("fold").Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Padding(0, rowPad),
 			style.Radius(radiusControl), style.TextColor(a.look.muted), ground)
 		if it.path != "" {
@@ -116,6 +118,7 @@ func (a *App) headMenu(head ui.Element, dir string) {
 		if a.cfg.Reveal != nil {
 			m.Item("Reveal in Finder", ui.KeyF).Icon(iconFolder).Disabled(dir == "").OnClick(func() { a.cfg.Reveal(dir) })
 		}
+		a.resetItem(m)
 	})
 }
 

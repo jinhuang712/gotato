@@ -174,6 +174,8 @@ type App struct {
 	rename renaming
 	// hold keeps the order of the sidebar's list while the pointer moves over it.
 	hold orderHold
+	// order is the drag of a group of the sidebar to another place.
+	order ordering
 	// fit is the sidebar's shrink to fit.
 	fit      fitting
 	moreOpen *ui.Signal[bool]
@@ -239,7 +241,7 @@ func New(cfg Config) *App {
 		keys:       prefs.activeKeys(),
 		inspection: ui.NewSignal(inspectionTarget{}),
 		tasks:      ui.NewSignalFunc([]contract.TaskInfo(nil), nil), moreOpen: ui.NewSignal(false),
-		spaces: newSpaceState(), search: newSearching(), lift: newLifting(), models: newModelsView(), mcp: newMCPView(), rules: newKeptRules(), sizes: newCompactSizes(), suggested: newSuggestedRules(), rename: newRenaming(), hold: newOrderHold(), fit: newFitting(), find: newFinder(),
+		spaces: newSpaceState(), search: newSearching(), lift: newLifting(), models: newModelsView(), mcp: newMCPView(), rules: newKeptRules(), sizes: newCompactSizes(), suggested: newSuggestedRules(), rename: newRenaming(), hold: newOrderHold(), order: newOrdering(), fit: newFitting(), find: newFinder(),
 	}
 }
 
@@ -267,6 +269,8 @@ func (a *App) View() {
 	a.followTasks()
 	a.followUsage()
 	a.lifts()
+	a.aloft()
+	a.takeBeside(window)
 	window.Children(func() {
 		a.sidePane(bar)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Background(a.look.canvas)).Children(func() {

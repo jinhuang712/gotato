@@ -96,6 +96,10 @@ type sideItem struct {
 	day    string
 	// count is the number of the hidden for an itemMore.
 	count int
+	// grouped says the conversation stands in the group of the folder path.
+	grouped bool
+	// aloft says the line is drawn on the pointer, with its group.
+	aloft bool
 	// first says the header is the list's first line, which has less room
 	// over it.
 	first bool
@@ -111,6 +115,8 @@ type listing struct {
 	home string
 	// folded holds the folders whose group is folded.
 	folded map[string]bool
+	// order are the folders the person put in an order of their own.
+	order []string
 	// seen says which results the person looked at.
 	seen Prefs
 	// spaces are the named Workspaces, whose groups come before the folders'.
@@ -232,8 +238,9 @@ type folderGroup struct {
 
 // byFolder makes one group of the Sessions of each folder. The groups follow
 // the sort: the latest activity in them, the newest conversation in them, or
-// the folder's name. The groups of named Workspaces come first, and a
-// Workspace with no conversation after them, which the filter hides.
+// the folder's name; those the person dragged come before them, in the order
+// they were given. The groups of named Workspaces come first, and a Workspace
+// with no conversation after them, which the filter hides.
 func (l listing) byFolder(list []contract.SessionInfo) []sideItem {
 	var named, plain []*folderGroup
 	for _, g := range l.collect(list) {
@@ -243,6 +250,7 @@ func (l listing) byFolder(list []contract.SessionInfo) []sideItem {
 			plain = append(plain, g)
 		}
 	}
+	named = append(named, l.emptySpaces(named)...)
 	names := folderNames(plain, l.home)
 	for _, g := range named {
 		w, _ := l.spaceAt(g.dir)
@@ -253,10 +261,6 @@ func (l listing) byFolder(list []contract.SessionInfo) []sideItem {
 	var items []sideItem
 	for _, g := range named {
 		items = append(items, l.groupLines(g, itemWorkspace, names[g.dir])...)
-	}
-	for _, g := range l.emptySpaces(named) {
-		w, _ := l.spaceAt(g.dir)
-		items = append(items, l.groupLines(g, itemWorkspace, folderName{name: w.Name})...)
 	}
 	for _, g := range plain {
 		items = append(items, l.groupLines(g, itemFolder, names[g.dir])...)
@@ -284,9 +288,23 @@ func (l listing) collect(list []contract.SessionInfo) []*folderGroup {
 	return groups
 }
 
-// sortGroups orders groups as the sort says, naming each by names.
+// sortGroups orders groups: those the person dragged as they were given, and
+// the others after them as the sort says, naming each by names, with those of
+// no conversation last.
 func (l listing) sortGroups(groups []*folderGroup, names map[string]folderName) {
+	place := func(g *folderGroup) int {
+		if i := slices.Index(l.order, g.dir); i >= 0 {
+			return i
+		}
+		if len(g.rows) == 0 {
+			return len(l.order) + 1
+		}
+		return len(l.order)
+	}
 	slices.SortStableFunc(groups, func(a, b *folderGroup) int {
+		if c := place(a) - place(b); c != 0 {
+			return c
+		}
 		switch l.sort {
 		case sortCreated:
 			return b.newest.Compare(a.newest)
@@ -347,7 +365,7 @@ func (l listing) groupLines(g *folderGroup, kind itemKind, n folderName) []sideI
 	}
 	lines := []sideItem{head}
 	for _, s := range g.rows {
-		lines = append(lines, sideItem{kind: itemRow, key: s.ID, row: s})
+		lines = append(lines, sideItem{kind: itemRow, key: s.ID, row: s, path: g.dir, grouped: true})
 	}
 	return lines
 }

@@ -23,9 +23,17 @@ func (a *App) conversations() {
 	a.unfoldOpen()
 	items := ui.NewMemoFunc(func() []sideItem { return placed(a.sideLines(tick)) }, sameSideItems)
 	c := ui.Current()
-	list := ui.List(items, func(it sideItem) string { return it.key }, func(it sideItem, _ ui.ListRow) {
+	list := ui.List(items, func(it sideItem) string { return it.key }, func(it sideItem, r ui.ListRow) {
+		a.takeGroups(r.Element(), it)
 		a.sideRow(it, tick)
 	})
+	a.order.shown = items.Peek
+	a.order.tall = func(it sideItem) float32 {
+		return ui.Untrack(func() float32 { return a.rowTall(c, it, a.folds().others, tick) + sideRowGap })
+	}
+	a.order.tick = tick
+	a.order.glide = func(m ui.Animation) { list.MoveAnimation(m) }
+	a.takeUnder(list.Element)
 	a.fit.drawn = list.ContentHeight
 	a.followFit(list.Element, items, tick)
 	list.Style(style.Grow(1), style.MinHeight(0), style.Padding(0, sidePad), style.Gap(sideRowGap)).
@@ -67,6 +75,7 @@ type sideItemSnapshot struct {
 	key, sub         string
 	pinned           bool
 	path, name, near string
+	grouped          bool
 	space            string
 	folded           bool
 	tally            stateTally
@@ -92,7 +101,7 @@ func sameSideItem(a, b sideItem) bool {
 func sideItemOf(it sideItem) sideItemSnapshot {
 	return sideItemSnapshot{
 		kind: it.kind, key: it.key, sub: it.sub, pinned: it.pinned,
-		path: it.path, name: it.name, near: it.near, space: it.space,
+		path: it.path, name: it.name, near: it.near, space: it.space, grouped: it.grouped,
 		folded: it.folded, tally: it.tally, day: it.day, count: it.count, first: it.first,
 		id: it.row.ID, title: it.row.Title, ws: it.row.Workspace,
 		parent: it.row.Parent, model: it.row.Model, effort: it.row.Effort,
@@ -108,7 +117,7 @@ func sideItemOf(it sideItem) sideItemSnapshot {
 func (a *App) sideLines(tick *ui.Signal[int]) []sideItem {
 	tick.Get()
 	p := a.prefs.Get()
-	l := listing{group: viewGroup.value(p), sort: viewSort.value(p), show: viewShow.value(p), now: a.cfg.Now(), home: a.cfg.Home, folded: foldedSet(p.Folded), seen: p, spaces: a.spaces.list.Get().Workspaces,
+	l := listing{group: viewGroup.value(p), sort: viewSort.value(p), show: viewShow.value(p), now: a.cfg.Now(), home: a.cfg.Home, folded: foldedSet(p.Folded), order: a.sideOrder(), seen: p, spaces: a.spaces.list.Get().Workspaces,
 		days: p.Days, pinned: p.Pinned, pinnedFolded: p.PinnedFolded, hold: a.hold.held.Get()}
 	if l.show != showAll {
 		l.keep = a.selected.Get()

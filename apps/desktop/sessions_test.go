@@ -388,3 +388,42 @@ func TestAPersonArrangesTheWindow(t *testing.T) {
 	d.pressed("Sort the photos", ui.KeyU)
 	d.untilGone("Pinned")
 }
+
+// A person drags a folder of the sidebar under another. It stays there as a
+// conversation in the other folder goes on, and in a window opened later.
+func TestAPersonOrdersTheFolders(t *testing.T) {
+	d, again := newDay(t)
+	trip, home := d.folder("trip", map[string]string{"plan.txt": "Rome"}), filepath.Base(d.workspace)
+	if _, err := d.client.NewSession(t.Context(), contract.NewSession{Workspace: trip}); err != nil {
+		t.Fatal(err)
+	}
+	d.answered("Look around", "One note.")
+	d.click("New conversation")
+	d.answered("Plan the trip", "Two days.")
+	d.moves(home, "trip")
+	d.until("/trip")
+	d.inOrder("by activity", "trip", "Plan the trip", home, "Look around")
+
+	head, _ := d.tt.Find("trip")
+	under, _ := d.tt.Find("Look around")
+	at := head.Center()
+	d.tt.MoveTo(at)
+	d.tt.Press(at, 0)
+	for _, y := range []float32{at.Y + 12, (at.Y + under.Y) / 2, under.Y, under.Y + under.H} {
+		d.tt.MoveTo(ui.Point{X: at.X, Y: y})
+		d.tt.Advance(time.Second)
+	}
+	d.tt.Release(ui.Point{X: at.X, Y: under.Y + under.H})
+	d.tt.Advance(time.Second)
+	d.inOrder("dragged", home, "Look around", "trip", "Plan the trip")
+	d.click("Look around")
+	d.click("Plan the trip")
+	d.say("And then?", 0, ui.KeyEnter)
+	d.asked().reply <- testkit.Text("Then home.")
+	d.until("Then home.")
+	d.over()
+	d.app.Close()
+	d.view = again()
+	d.until("Look around", "Plan the trip")
+	d.inOrder("in a new window", home, "Look around", "trip", "Plan the trip")
+}

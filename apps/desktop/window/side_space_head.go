@@ -22,8 +22,10 @@ const (
 // conversation's row.
 func (a *App) spaceHead(it sideItem, top float32) {
 	open := func() bool { return a.showsWorkspace() && a.spaces.target.Get().id == it.space }
-	ui.Row().Key(it.key).Group().Style(style.Height(headHeight), style.Margin(top, 0, 0, 0), style.NoShrink(true), style.Radius(radiusControl), style.Align(style.Center),
-		style.When(open, style.Background(a.look.fill2))).Children(func() {
+	bar := ui.Row().Key(it.key).Group().Style(style.Height(headHeight), style.Margin(top, 0, 0, 0), style.NoShrink(true), style.Radius(radiusControl), style.Align(style.Center),
+		style.When(open, style.Background(a.look.fill2)))
+	a.dragHead(bar, it)
+	bar.Children(func() {
 		a.spaceLink(it)
 		a.newHere(it.path)
 	})
@@ -81,6 +83,7 @@ func (a *App) spaceMenu(head ui.Element, it sideItem) {
 				a.startSpaceRename(w)
 			}
 		})
+		a.resetItem(m)
 		m.Separator()
 		m.Item("Delete", ui.KeyD).Danger(menuTrash).OnClick(func() {
 			a.openWorkspace(it.space)

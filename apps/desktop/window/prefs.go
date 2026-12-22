@@ -43,6 +43,10 @@ type Prefs struct {
 	SideSort  string `json:"side_sort"`
 	SideShow  string `json:"side_show"`
 	SideSize  string `json:"side_size"`
+	// SideOrder are the folders in the order the person dragged their groups
+	// to. The group of any other comes after these. The slice is replaced and
+	// never changed.
+	SideOrder []string `json:"side_order,omitempty"`
 	// Folded are the folders whose group the sidebar shows folded.
 	Folded []string `json:"folded,omitempty"`
 	// Days are the date groups the person folded or unfolded, by their ID
