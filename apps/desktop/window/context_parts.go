@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
@@ -43,12 +42,6 @@ const (
 // partsBar and the full meter keep the same scale, category colors and order.
 func (a *App) partsBar(ctx timeline.Context, height float32) ui.Element {
 	return a.contextMeter(ctx, a.windowTokens(), height, nil)
-}
-
-// partMark builds the mark of part i of a request: a small square in its
-// color.
-func (a *App) partMark(i int) {
-	ui.Box().Style(s.Width(swatchSize), s.Height(swatchSize), s.NoShrink(true), s.Radius(partsRound), s.Background(a.look.parts[i]))
 }
 
 // modelNamed finds the catalog's model a reply names that passes want: the

@@ -54,8 +54,8 @@ func (v *speedView) periodPanel() {
 func (v *speedView) presets() {
 	at := func() int { return slices.Index(speedPresets, v.window.Get().minutes) }
 	chosen := ui.NewSignal(ui.Untrack(at))
-	seg := ui.SegmentedBase(chosen)
-	seg.Group.Label("Time window").KeepFocus().Style(s.Width(float32(len(speedPresets)*periodWay)), s.NoShrink(true), s.Padding(2), s.Radius(radiusPick+2), s.Background(v.a.look.fill)).Children(func() {
+	seg := v.a.segmentFrame(chosen)
+	seg.Group.Label("Time window").KeepFocus().Style(s.Width(float32(len(speedPresets)*periodWay)), s.NoShrink(true)).Children(func() {
 		for i, name := range speedPresetNames {
 			v.a.segment(seg.Segment().Label(name), "speed-period", name, func() bool { return chosen.Get() == i })
 		}

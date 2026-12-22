@@ -110,16 +110,6 @@ func (a *App) messageList(result *requestMessages, retry func()) {
 	}
 }
 
-func (a *App) messageToggle(key, label string, open *ui.Signal[bool]) ui.Element {
-	return ui.ButtonBase().Key(key).Label(label).Expanded(open).
-		Style(s.Justify(s.Start), s.Gap(gapTight), s.Radius(radiusControl), s.Cursor(s.CursorPointer), ground).
-		OnClick(func() { open.Set(!open.Peek()) })
-}
-
-func (a *App) messageChevron(open *ui.Signal[bool]) {
-	ui.Show(open.Get, func() { a.mark(iconDown, a.look.muted, iconSize) }, func() { a.mark(iconRight, a.look.muted, iconSize) })
-}
-
 func (a *App) contextMessageRow(m contextMessage) {
 	c := ui.Current()
 	open := ui.NewSignal(false)

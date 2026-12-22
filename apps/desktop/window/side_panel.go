@@ -97,8 +97,8 @@ func (a *App) viewField(v viewSetting) {
 	chosen := ui.NewSignal(max(0, at))
 	ui.Column().Key(v.title).Style(style.Gap(viewFields)).Children(func() {
 		a.label(v.title)
-		seg := ui.SegmentedBase(chosen)
-		seg.Group.Style(style.Width(style.Fill), style.Padding(2), style.Radius(radiusPick+2), style.Background(a.look.fill)).Label(v.title).Children(func() {
+		seg := a.segmentFrame(chosen)
+		seg.Group.Style(style.Width(style.Fill)).Label(v.title).Children(func() {
 			for i, c := range v.choices {
 				a.segment(seg.Segment(), v.title, c.label, func() bool { return chosen.Get() == i })
 			}
@@ -117,47 +117,3 @@ func (a *App) fitField() {
 	})
 	ui.Watch(on.Get, func(v, _ bool) { a.setFit(v) })
 }
-
-// segmentHeight is the height of one choice of a segmented control, in
-// points: a row of a panel less the control's padding, 2 points a side.
-const segmentHeight = menuRow - 4
-
-// segment builds one choice of a segmented control, which holds the thumb
-// while chosen says so; the thumb slides to it from the one chosen before in
-// the same control.
-func (a *App) segment(seg ui.Element, control, name string, chosen func() bool) {
-	a.segmentOf(seg, control, chosen, func() { ui.Text(name).Style(style.SingleLine(true)) })
-}
-
-// segmentOf is segment with what build makes in place of a name.
-func (a *App) segmentOf(seg ui.Element, control string, chosen func() bool, build func()) {
-	seg.Style(style.Width(0), style.Grow(1), style.MaxLines(1), style.Height(segmentHeight), style.Radius(radiusPick), style.Align(style.Center), style.Justify(style.Center),
-		style.FontSize(sizeCaption), style.TextColor(a.look.text2), style.Checked(style.TextColor(a.look.text), underWays)).
-		Children(func() {
-			ui.Show(chosen, a.segmentThumb(control))
-			build()
-		})
-}
-
-// segmentThumb returns the builder of the thumb of a segmented control,
-// under the choice that holds it.
-func (a *App) segmentThumb(control string) func() {
-	return func() {
-		ui.Box().Key("thumb").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(radiusPick), style.Background(a.look.raised),
-			style.Shadow(style.BoxShadow{Spread: hairline, Color: a.look.line2}), style.ZIndex(-1), thumbMotion(control))
-	}
-}
-
-// underWays paints the choice that holds the thumb under the others, so the
-// thumb passes under their names as it slides to it.
-var underWays = style.ZIndex(-1)
-
-// thumbMotion slides the thumb of a segmented control from the choice it
-// left to the one chosen.
-func thumbMotion(control string) style.Attr {
-	return ui.Animate(&ui.Transition{Match: segmentThumb{control}, Animation: foldMotion, Position: true, Size: true, Colors: true, Shadow: true})
-}
-
-// segmentThumb is the identity a thumb keeps as it slides: one of its own
-// for each control, as the toolkit keeps where one identity showed last.
-type segmentThumb struct{ control string }

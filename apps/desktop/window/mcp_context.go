@@ -66,8 +66,8 @@ func (a *App) mcpContext() {
 	ui.Row().Style(s.Height(controlHeight), s.Align(s.Center), s.Gap(gapLoose), s.Margin(0, 0, settingsTitleGap, 0)).Children(func() {
 		a.iconButton("mcp-back", iconLeft, "Back to MCP servers").OnClick(func() { v.usage.Set(false) })
 		ui.Text("MCP context").Style(s.FontSize(pageTitle), stressed, s.Grow(1))
-		seg := ui.SegmentedBase(v.by)
-		seg.Group.Style(s.Width(mcpSegmentWidth), s.Padding(2), s.Radius(radiusPick+2), s.Background(a.look.fill)).Label("Group by").Children(func() {
+		seg := a.segmentFrame(v.by)
+		seg.Group.Style(s.Width(mcpSegmentWidth)).Label("Group by").Children(func() {
 			for i, name := range []string{"By server", "By tool"} {
 				a.segment(seg.Segment(), "mcp-by", name, func() bool { return v.by.Get() == i })
 			}

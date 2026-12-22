@@ -65,8 +65,9 @@ type Config struct {
 // open, and which panes show. What a view shows is held in signals, which
 // the view follows; they are read and written on the UI thread only.
 type App struct {
-	cfg  Config
-	look *look
+	// kit builds the parts of the views, in the look every view draws with.
+	kit
+	cfg Config
 	// ctx ends when the window closes, and with it every call to the Daemon.
 	ctx  context.Context
 	stop context.CancelFunc
@@ -332,21 +333,6 @@ func (a *App) pane() pane {
 	}
 	return paneBody
 }
-
-// divider builds the hairline between two panes. The panes share one
-// ground, so the line alone parts them.
-func (a *App) divider() {
-	ui.Box().Style(s.Width(1), s.NoShrink(true), s.Background(a.look.canvas)).Children(func() {
-		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(a.look.line))
-	})
-}
-
-// foldMotion is how a fold, and what moves with one, goes to its place, and
-// fadeMotion how what only fades does.
-var (
-	foldMotion = ui.Animation{Duration: foldTime, Ease: ui.EaseOut}
-	fadeMotion = ui.Animation{Duration: fadeTime, Ease: ui.EaseOut, NonMotion: true}
-)
 
 // session finds a Session of the list by its ID.
 func (a *App) session(id string) (contract.SessionInfo, bool) {

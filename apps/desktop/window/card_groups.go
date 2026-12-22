@@ -1,8 +1,6 @@
 package window
 
 import (
-	"fmt"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -72,12 +70,4 @@ func groupList[T comparable](a *App, groups func() []rowGroup[T], key func(T) st
 	place := ui.NewScrollState()
 	list.TrackScroll(place)
 	fadeMore(list.Element, place, fileRow)
-}
-
-// rowsHead builds the heading of a group, with so much room over it: its name,
-// and its count at the end.
-func (a *App) rowsHead(name string, count int, over float32) {
-	ui.Column().Style(s.Padding(over, filePad, 0, filePad)).Children(func() {
-		contextHead(name, func() { a.figures(fmt.Sprint(count), a.look.muted) })
-	})
 }

@@ -57,8 +57,8 @@ func (v *progressView) history(place *ui.ScrollState, width func() float32) {
 func (v *progressView) historyBar() {
 	a := v.a
 	ui.Row().Style(s.NoShrink(true), s.Gap(gapLoose)).Children(func() {
-		seg := ui.SegmentedBase(v.part)
-		seg.Group.Label("Plans").Style(s.Width(progressParts*historyWay), s.NoShrink(true), s.Padding(2), s.Radius(radiusPick+2), s.Background(a.look.fill)).Children(func() {
+		seg := a.segmentFrame(v.part)
+		seg.Group.Label("Plans").Style(s.Width(progressParts*historyWay), s.NoShrink(true)).Children(func() {
 			a.segment(seg.Segment().Label("Current"), "progress", "Current", func() bool { return v.part.Get() == progressCurrent })
 			a.segmentOf(seg.Segment().Label("History"), "progress", v.inHistory, func() {
 				ui.Row().Style(s.Gap(gapTight)).Children(func() {

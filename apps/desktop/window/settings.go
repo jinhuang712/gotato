@@ -100,12 +100,6 @@ func (a *App) settingsPageView(page int) {
 	})
 }
 
-func (a *App) settingsScroll(body func()) {
-	pagePane(ui.ScrollView(), ui.NewScrollState()).Style(s.MinWidth(0)).Children(func() {
-		a.settingsColumn(ui.Column()).Children(body)
-	})
-}
-
 // plainPage builds a page that is one list of blocks. One that opens on a
 // block, whose edge and not its first row's text keeps settingsTitleGap under
 // the title, stands settingsRowInset lower than one that opens on a heading.
@@ -118,12 +112,6 @@ func (a *App) plainPage(page int) ui.Element {
 		body, over = a.shortcutsPage, 0
 	}
 	return ui.Column().Key(settingsPages[page]).Style(s.Gap(settingsGroupGap), s.Margin(over, 0, 0, 0)).Children(body)
-}
-
-// settingsColumn shapes the column a page is drawn in, centered as the
-// conversation's.
-func (a *App) settingsColumn(col ui.Element) ui.Element {
-	return col.Style(s.Width(s.Fill), s.MaxWidth(columnWidth+2*settingsPad), s.Margin(0, s.AutoMargin), s.Padding(sidePad, settingsPad, settingsPad, settingsPad))
 }
 
 // pageTitle builds the title of page, an index of settingsPages, with the
@@ -144,12 +132,6 @@ func (a *App) pageTitle(page int) {
 // keep settingsTitleGap between them.
 const settingsRowInset = settingRowPad
 
-// rowAction is a quiet button at the end of a row.
-type rowAction struct {
-	label string
-	do    func()
-}
-
 // openAction and revealAction open a path, and show it in Finder. Each is
 // absent when the window was given no way to do it.
 func (a *App) openAction(label, path string) []rowAction {
@@ -164,84 +146,6 @@ func (a *App) revealAction(path string) []rowAction {
 		return nil
 	}
 	return []rowAction{{"Reveal in Finder", func() { a.cfg.Reveal(path) }}}
-}
-
-// settingsBlock builds rows of a page of Settings that belong together in a
-// filled block, as Models holds its own: no line parts two rows, and room
-// parts the blocks.
-func (a *App) settingsBlock(key string, rows func()) {
-	a.block().Key(key).Style(s.NoShrink(true), s.Padding(blockInset, rowEnd, blockInset, rowStart)).Children(rows)
-}
-
-// settingsAction aligns full-row actions on the Models and MCP pages.
-func (a *App) settingsAction(key string, svg *ui.SVG, label string, do, end func()) {
-	ui.ButtonBase().Key(key).Label(label).OnClick(do).
-		Style(s.TextColor(a.look.text2), s.Hover(s.TextColor(a.look.text))).
-		Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Height(askRowHeight), s.Padding(0, rowEnd, 0, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
-				a.askIcon(svg)
-				ui.Text(label).Style(s.FontSize(sizeUI), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-				if end != nil {
-					end()
-				}
-			})
-		})
-}
-
-// settingRow builds one row of a group: its name on the left, what body
-// builds on the right, and at its end what end builds. The name and the first
-// line of the value share a baseline.
-func (a *App) settingRow(key, name string, body, end func()) ui.Element {
-	return ui.Row().Key(key).Group().
-		Style(s.MinHeight(settingRowHeight), s.Padding(settingRowPad, 0, settingRowPad, 0), s.Gap(gapLoose*2), s.Align(s.Baseline)).
-		Children(func() {
-			ui.Text(name).Style(s.FontSize(sizeUI), s.Width(settingRowName), s.NoShrink(true), s.MaxLines(2))
-			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(gapLoose)).Children(body)
-			end()
-		})
-}
-
-// hoverActions builds the actions at the end of a row of a group, drawn only
-// while the pointer or the keyboard is on the row.
-func (a *App) hoverActions(key string, actions []rowAction) {
-	ui.Row().Style(s.NoShrink(true), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).Children(func() {
-		a.rowActions(key, a.look.text2, actions)
-	})
-}
-
-// rowActions builds the actions at the end of a row as quiet text buttons,
-// drawn in quiet until the pointer is on one, or on the row of a
-// settingRow they end.
-func (a *App) rowActions(key string, quiet s.Color, actions []rowAction) {
-	if len(actions) == 0 {
-		return
-	}
-	ui.Row().Style(s.NoShrink(true), s.Gap(2), s.Margin(0, -padControl, 0, 0)).Children(func() {
-		for _, act := range actions {
-			a.textButton(key+"/"+act.label, act.label, nil, nil).
-				Style(s.TextColor(quiet), s.GroupHover(s.TextColor(a.look.text2)), s.Hover(s.TextColor(a.look.text2))).
-				OnClick(func() {
-					act.do()
-				})
-		}
-	})
-}
-
-// controlRow builds a row whose value is a control, which is centered on
-// the row's name and keeps its width: where the row is narrow, the name
-// takes two lines first.
-func (a *App) controlRow(key, name string, control func()) {
-	ui.Row().Key(key).Group().
-		Style(s.MinHeight(settingRowHeight), s.Padding(settingRowPad, 0, settingRowPad, 0), s.Gap(gapLoose*2), s.Align(s.Center)).
-		Children(func() {
-			ui.Text(name).Style(s.FontSize(sizeUI), s.Grow(1), s.MinWidth(settingRowNameLeast), s.MaxLines(2))
-			ui.Row().Style(s.NoShrink(true)).Children(control)
-		})
-}
-
-// value builds a row's value as plain text, which wraps.
-func (a *App) value(text string) ui.Element {
-	return ui.Text(text).Selectable().Style(s.FontSize(sizeUI), s.LineHeight(lineHeight), s.Grow(1), s.MinWidth(0))
 }
 
 // pathValue builds a path in the code face, on one line, cut in its middle

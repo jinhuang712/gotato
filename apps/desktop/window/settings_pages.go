@@ -78,17 +78,6 @@ func (a *App) aboutPage() {
 	})
 }
 
-// aboutRow builds a row of About: its name, its value on one line, and its
-// actions, each centered on the row, so a row with a button and one without
-// hold their text at one height.
-func (a *App) aboutRow(key, name string, value func(), actions ...rowAction) {
-	ui.Row().Key(key).Group().Style(style.MinHeight(settingRowHeight), style.Gap(gapLoose*2), style.Align(style.Center)).Children(func() {
-		ui.Text(name).Style(style.FontSize(sizeUI), style.Width(settingRowName), style.NoShrink(true), style.SingleLine(true))
-		ui.Row().Style(style.Grow(1), style.MinWidth(0)).Children(value)
-		a.rowActions(key, a.look.text2, actions)
-	})
-}
-
 // dataPath is a folder under dir, the Daemon's data folder, or "" while the
 // Daemon has not said where that is.
 func dataPath(dir, name string) string {

@@ -92,14 +92,6 @@ func workedLabel(r streamRow) string {
 	return "Worked"
 }
 
-// foldChevron builds the chevron of a line that work folds to, which turns
-// as far as shown says the lines are open.
-func foldChevron(shown *ui.Animated) {
-	ui.Icon(iconRight).Style(style.Width(iconSize-4), style.Height(iconSize-4), ui.LivePose(func() style.Transform {
-		return style.Transform{Rotate: quarterTurn * shown.Get()}
-	}))
-}
-
 // workingLine builds the line over live work. At the brief level it carries
 // the chevron of the line the work folds to once it is over, and a click
 // unfolds every line of the work or folds them back to one.
@@ -158,7 +150,3 @@ func (a *App) ticking(since func() time.Time) func() string {
 	ui.OnCleanup(func() { cancel() })
 	return func() string { return seconds(now.Get().Sub(since())) }
 }
-
-// quarterTurn is how far a chevron turns as what it folds opens, in
-// degrees.
-const quarterTurn = 90

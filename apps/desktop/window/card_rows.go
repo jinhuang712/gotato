@@ -116,23 +116,6 @@ func (a *App) rowsBox(card string, list func(columns func() int)) {
 	box.Children(func() { list(columns.Get) })
 }
 
-// rowCell builds the button of one row of a card, with the ground the pointer
-// fills it with: hover, or none for a row that does nothing. key names it
-// among its siblings and label to a screen reader.
-func (a *App) rowCell(key, label string, hover s.Attr) ui.Element {
-	cell := ui.ButtonBase().Key(key).Label(label)
-	return cell.Style(s.Height(fileRow), s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(gapLoose), s.Padding(0, filePad), s.Radius(radiusControl-cardPadX/2), s.Align(s.Start), s.Justify(s.Start), hover)
-}
-
-// rowText builds the name of a row in the color ink, and under it the text sub
-// reads, with more as its look.
-func (a *App) rowText(name string, ink s.Color, sub func() string, more s.Attr) {
-	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Padding(fileTop, 0, 0, 0)).Children(func() {
-		ui.Text(name).Style(s.FontSize(sizeUI), s.LineHeight(fileLine), s.TextColor(ink), s.SingleLine(true)).TruncateMiddle()
-		ui.Text(sub).Style(s.FontSize(sizeFolder), s.LineHeight(folderLine), s.TextColor(a.look.muted), s.SingleLine(true), more).TruncateMiddle()
-	})
-}
-
 // In the expanded view only the row is present. Card size and placement
 // belong to the card itself.
 func (a *App) cardRowMenu(cell ui.Element, card string, items func(m *letterMenu)) {

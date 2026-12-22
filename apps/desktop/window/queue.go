@@ -101,11 +101,6 @@ func (a *App) removeQueued(id models.MessageID) {
 	a.withdraw(id, func(string) {})
 }
 
-// queueButton builds one of the buttons of a queued message.
-func (a *App) queueButton(key string, svg *ui.SVG, label string) ui.Element {
-	return a.iconButtonOf(key, svg, label, barHeight, stepIcon).Style(s.Width(barHeight), s.Radius(radiusControl-2), s.TextColor(a.look.muted), s.Hover(s.TextColor(a.look.text2)))
-}
-
 // withdraw takes a queued message of the open conversation back, and hands
 // its text to then.
 func (a *App) withdraw(id models.MessageID, then func(text string)) {

@@ -106,64 +106,6 @@ func (a *App) keepPlace(cv *conversation) {
 // and no fade that would lag behind the stream.
 var shownAsItComes = markdown.Reveal{Unit: markdown.AtOnce, Fade: -1}
 
-// edgeFade is how far, in points, the text fades as it scrolls under the
-// header and behind the dock.
-const edgeFade = 16
-
-// fadeEdges fades a list's text out over edgeFade at its top and bottom
-// edges, so that nothing is cut by a hard line, and fits the fade to the
-// list's height as it changes.
-func fadeEdges(list ui.Element) {
-	size := list.Size()
-	ui.Watch(func() float32 { return size.Get().Height }, func(h, _ float32) { maskEnds(list, h, edgeFade, 1, 1) })
-}
-
-// fadeMore fades a list out over reach toward an end with more past it. An
-// end that is in view stays clear, and the fade comes as the list scrolls
-// away from it.
-func fadeMore(list ui.Element, place *ui.ScrollState, reach float32) {
-	type ends struct{ height, over, under float32 }
-	size := list.Size()
-	ui.Watch(func() ends {
-		return ends{size.Get().Height, min(place.Y()/reach, 1), min((place.MaxY()-place.Y())/reach, 1)}
-	}, func(e, _ ends) { maskEnds(list, e.height, reach, e.over, e.under) })
-}
-
-// pagePane gives a pane that scrolls a page its place, the room its row or
-// column has left, and the fade toward an end with more past it.
-func pagePane(pane ui.Element, place *ui.ScrollState) ui.Element {
-	pane.TrackScroll(place).Style(s.Grow(1), s.MinHeight(0))
-	fadeMore(pane, place, edgeFade)
-	return pane
-}
-
-// scrolling builds a view of what fn builds that scrolls once it is taller
-// than most, and fades toward an end with more past it.
-func scrolling(most float32, fn func()) ui.Element {
-	place := ui.NewScrollState()
-	view := ui.ScrollView().Style(s.MaxHeight(most)).Children(fn)
-	view.TrackScroll(place)
-	fadeMore(view, place, edgeFade)
-	return view
-}
-
-// maskEnds fades a list of the given height over reach at both ends: at 1
-// nothing is left at the very edge, and at 0 nothing fades.
-func maskEnds(list ui.Element, height, reach, over, under float32) {
-	if height <= 2*reach {
-		list.Mask()
-		return
-	}
-	solid := s.RGB(0, 0, 0)
-	at := reach / height
-	list.Mask(ui.Mask{Image: ui.LinearGradient{Angle: straightDown, Stops: []ui.GradientStop{
-		{Color: solid.Alpha(1 - over)}, {Color: solid, At: at}, {Color: solid, At: 1 - at}, {Color: solid.Alpha(1 - under), At: 1},
-	}}})
-}
-
-// straightDown is the angle of a gradient from top to bottom, in degrees.
-const straightDown = 180
-
 // pills builds what floats over the composer, side by side: the way back from
 // another version, and the way to the end of the conversation.
 func (a *App) pills(cv *conversation) {
@@ -183,27 +125,6 @@ func (a *App) pills(cv *conversation) {
 		})
 	})
 }
-
-// pill builds one of the pills.
-func (a *App) pill(key, label string, svg *ui.SVG) ui.Element {
-	pill := ui.ButtonBase().Key(key).Label(label).Style(s.Height(controlHeight), s.Padding(0, padControl+3, 0, padControl+3), s.Radius(controlHeight/2), s.Margin(-(controlHeight+gapLoose), 0, 0, 0), s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.Gap(gapTight), pillMotion)
-	a.floating(pill, controlHeight/2)
-	return pill.Children(func() {
-		ui.Icon(svg).Style(s.Width(iconSize-3), s.Height(iconSize-3))
-		ui.Text(label).Style(s.SingleLine(true))
-	})
-}
-
-// pillMotion is how a pill comes and goes: it fades,
-// rising a little as it comes.
-var pillMotion = s.Of(
-	s.Enter(s.Opacity(0), s.Y(pillRise)),
-	s.Exit(s.Opacity(0), s.Y(pillRise)),
-	ui.Animate(&ui.Transition{Animation: foldMotion, Opacity: true, Pose: true}),
-)
-
-// pillRise is how far the pill rises as it comes, in points.
-const pillRise = 6
 
 // item builds one item of the conversation by its kind.
 func (a *App) item(cv *conversation, it *timeline.Item) {
@@ -358,30 +279,6 @@ func (a *App) notice(it *timeline.Item) {
 			ui.Text(it.Text).Style(s.FontSize(sizeCaption), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 		})
 	})
-}
-
-// rule builds a line across the column with a caption in its middle, which
-// it returns.
-func (a *App) rule(text string) ui.Element {
-	return a.ruleWith(nil, text)
-}
-
-// ruleWith builds a line across the column with an optional icon before its
-// caption, returning the caption element so callers can restyle it.
-func (a *App) ruleWith(glyph *ui.SVG, text string) (caption ui.Element) {
-	ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose+gapTight)).Children(func() {
-		ui.Box().Style(s.Height(1), s.Grow(1), s.Background(a.look.line))
-		if glyph == nil {
-			caption = a.label(text)
-		} else {
-			caption = ui.Row().Style(s.Gap(gapTight-1), s.TextColor(a.look.muted), s.NoShrink(true)).Children(func() {
-				ui.Icon(glyph).Style(s.Width(noticePillIcon), s.Height(noticePillIcon), s.NoShrink(true))
-				ui.Text(text).Style(s.FontSize(sizeCaption), s.SingleLine(true))
-			})
-		}
-		ui.Box().Style(s.Height(1), s.Grow(1), s.Background(a.look.line))
-	})
-	return caption
 }
 
 // runEnd builds what is said when a Run did not complete: a quiet line for

@@ -279,18 +279,6 @@ func (a *App) mcpProblems() {
 	a.pageProblems([]*ui.Signal[string]{v.loadError, v.problem}, func() []string { return v.list.Get().Problems })
 }
 
-// pageProblems builds what the last calls of a page could not do, and what is
-// wrong in its files, in red.
-func (a *App) pageProblems(failed []*ui.Signal[string], inFiles func() []string) {
-	bad := s.Of(s.FontSize(sizeCaption), s.TextColor(a.look.bad), s.MaxLines(2), s.Padding(0, rowEnd, gapLoose, rowStart))
-	for _, problem := range failed {
-		ui.Show(func() bool { return problem.Get() != "" }, func() { ui.Text(problem.Get).Style(bad) })
-	}
-	ui.For(inFiles, func(problem string) string { return problem }, func(problem string) {
-		ui.Text(sentence(problem)).Style(bad)
-	})
-}
-
 // mcpFailure is why a server failed, without its own name before it, and with
 // a capital.
 func mcpFailure(server contract.MCPServerInfo) string {

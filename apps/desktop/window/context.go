@@ -82,20 +82,6 @@ func contextOf(cv *conversation) *ui.Memo[timeline.Context] {
 	return ui.NewMemo(func() timeline.Context { return cv.state().Context() })
 }
 
-// factLine builds one line of the facts of the Context, which shows while
-// text says something.
-func (a *App) factLine(text func() string) {
-	line := ui.NewMemo(text)
-	ui.Show(func() bool { return line.Get() != "" }, func() {
-		ui.Text(line).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.SingleLine(true))
-	})
-}
-
-// cell builds one right-aligned number of a fixed width.
-func (a *App) cell(text string, width float32, color s.Color) ui.Element {
-	return ui.Text(text).Style(s.Width(width), s.NoShrink(true), s.TextAlign(s.End), s.FontSize(sizeUI), s.FontFeatures("tnum"), s.TextColor(color), s.SingleLine(true))
-}
-
 var (
 	contextMotion = s.Of(
 		s.Enter(s.X(contextReveal), s.Opacity(contextFromOpacity)),
@@ -248,34 +234,6 @@ func (a *App) expandedCard(cv *conversation, card string) {
 	}
 }
 
-func (a *App) wideInspection(contents func()) {
-	pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {
-		ui.Column().Style(inspectionColumn, s.MaxWidth(contextMaxWidth)).Children(contents)
-	})
-}
-
-var inspectionColumn = s.Of(s.Width(s.Fill), s.MaxWidth(columnWidth), s.Margin(0, s.AutoMargin), s.Padding(contextGap, contextPad, contextPad, contextPad), s.Gap(gapLoose))
-
-func (a *App) inspectionPage(contents func()) {
-	pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {
-		ui.Column().Style(inspectionColumn).Children(contents)
-	})
-}
-
-func contextHeading(title string) {
-	ui.Text(title).Style(s.FontSize(contextHeadingSize), s.FontWeight(weightBold), s.SingleLine(true), s.NoShrink(true))
-}
-
-func contextHead(title string, right func()) {
-	ui.Row().Style(s.Height(controlHeight), s.Margin(0, 0, gapTight, 0)).Children(func() {
-		contextHeading(title)
-		ui.Spacer()
-		if right != nil {
-			right()
-		}
-	})
-}
-
 func (a *App) contextColumns(cv *conversation, ctx ui.Reader[timeline.Context], limits ui.Reader[contextLimits], rows *inspectionRows, wide func() bool) {
 	ui.DynamicOn(wide, func(columns bool) {
 		left := func() { a.breakdown(cv, ctx, rows) }
@@ -307,21 +265,4 @@ func (r *inspectionRows) row(key string) *ui.Signal[bool] {
 		r.open[key] = ui.NewSignal(false)
 	}
 	return r.open[key]
-}
-
-// inspectionRow keeps the chevron and numeric columns in place when open.
-func (a *App) inspectionRow(key, title string, open *ui.Signal[bool], line, body func()) ui.Element {
-	row := a.messageToggle(key, title, open).Style(s.Height(contextRowHeight), s.Padding(0, contextInset), s.Margin(0, -contextInset), s.Gap(contextRowGap))
-	row.Children(func() {
-		line()
-		a.messageChevron(open)
-	})
-	ui.Show(open.Get, func() {
-		a.block().Style(s.Radius(radiusControl), s.Padding(cardPadY, cardPadX), s.Margin(gapTight/2, 0, contextInset, 0), s.Gap(gapTight)).Children(body)
-	})
-	return row
-}
-
-func inspectionName(name string) ui.Element {
-	return ui.Text(name).Style(s.Grow(1), s.MinWidth(0), s.FontSize(sizeUI), s.SingleLine(true))
 }

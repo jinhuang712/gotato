@@ -1,12 +1,5 @@
 package window
 
-import (
-	"slices"
-
-	s "github.com/egoist/mygo/style"
-	"github.com/egoist/mygo/ui"
-)
-
 // The measures of the tables of the cost and the cache, in points.
 const (
 	// tableGap is the room between a mark, a name and the figures after it,
@@ -94,83 +87,6 @@ func (g grid) look(tables ...[]tableRow) tableLook {
 	return t
 }
 
-// table builds rows in lines of as many columns as the table has, with over
-// above them. A column of figures is as wide as the widest, and a name is
-// never cut, so that what a column says is whole.
-func (a *App) table(t tableLook, over float32, rows []tableRow) {
-	if len(rows) == 0 {
-		return
-	}
-	ui.Column().Style(s.Margin(over, 0, 0, 0), s.NoShrink(true)).Children(func() {
-		for part := range slices.Chunk(rows, t.columns) {
-			ui.Row().Style(s.Height(t.tall), s.Gap(fileApart), s.NoShrink(true)).Children(func() {
-				for _, r := range part {
-					a.tableCell(t, r)
-				}
-				for range t.columns - len(part) {
-					ui.Spacer().Style(s.Basis(0))
-				}
-			})
-		}
-	})
-}
-
-// tableCell builds one row of a table.
-func (a *App) tableCell(t tableLook, r tableRow) {
-	ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(tableGap)).Children(func() {
-		if r.mark != nil {
-			r.mark()
-		}
-		ui.Text(r.name).Style(s.FontSize(t.size), s.TextColor(a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(textWidth(r.name, t.size)))
-		a.tableFigure(r.share, t.share, t.size, a.look.muted)
-		a.tableFigure(r.value, t.value, t.size, a.look.text)
-	})
-}
-
-// tableFigure builds one figure of a row in a column wide points wide, with its
-// end in line with the others'. A table with no such column leaves it out.
-func (a *App) tableFigure(text string, wide, size float32, ink s.Color) {
-	if wide == 0 {
-		return
-	}
-	a.figures(text, ink).Style(s.FontSize(size), s.Width(wide), s.TextAlign(s.End))
-}
-
-// swatch builds the mark of a row that stands for a part of a bar, a square in
-// the color look.parts has at i.
-func (a *App) swatch(i int) func() {
-	return func() {
-		ui.Row().Style(s.Width(tableMark), s.Justify(s.Center), s.NoShrink(true)).Children(func() { a.partMark(i) })
-	}
-}
-
-// glyph builds the mark of a row that stands for a thing, an icon in the
-// secondary color.
-func (a *App) glyph(svg *ui.SVG) func() {
-	return func() {
-		ui.Icon(svg).Style(s.Width(tableMark), s.Height(tableMark), s.NoShrink(true), s.TextColor(a.look.text2))
-	}
-}
-
-// headLine builds the first line of a card: its title, and at its end what tail
-// builds.
-func (a *App) headLine(title string, tail func()) {
-	ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(kindApart), cardHeading).Children(func() {
-		a.figures(title, a.look.text2)
-		ui.Spacer()
-		tail()
-	})
-}
-
-// oneLine builds what a small card over the composer shows: its title, and what
-// tail builds after it, in one line.
-func (a *App) oneLine(title string, tail func()) {
-	ui.Row().Style(s.Height(s.Fill), s.Gap(gapLoose)).Children(func() {
-		a.figures(title, a.look.text2).Style(s.Grow(1))
-		tail()
-	})
-}
-
 // A table uses the available width, with the type and the spacing of the card it
 // is on.
 type gridLayout func(width float32) grid
@@ -186,12 +102,3 @@ func (a *App) placeGrid(card string) gridLayout {
 
 // In a single column the chart scales with the row height.
 func (g grid) chartHeight() float32 { return curveTall * g.tall / tableTall }
-
-// wideBox rebuilds a measurement only when its grid changes.
-func (a *App) wideBox(layout gridLayout, build func(g grid)) {
-	box := ui.Column().Style(s.NoShrink(true))
-	size := box.Size()
-	box.Children(func() {
-		ui.DynamicOn(func() grid { return layout(size.Get().Width) }, build)
-	})
-}

@@ -219,11 +219,6 @@ func (a *App) skillHome(sk contract.SkillInfo, w contract.WorkspaceInfo) string 
 	return "Workspace"
 }
 
-// hint builds a quiet line of what a section holds when it holds nothing.
-func (a *App) hint(text string) {
-	ui.Text(text).Style(s.FontSize(sizeUI), s.TextColor(a.look.muted), s.Padding(gapTight, 0))
-}
-
 // deleteSection builds the way to delete the Workspace: a quiet button, and
 // in its place, once clicked, what a delete leaves and the two buttons that
 // answer it.

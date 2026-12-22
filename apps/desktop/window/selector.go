@@ -174,29 +174,6 @@ func (a *App) effortRow(effort string) {
 	})
 }
 
-// panelMotion is how a panel opens from its button and closes back into
-// it: it fades in as it comes a little way out of the button, and fades
-// out the way it came, a little faster.
-var panelMotion = style.Of(
-	ui.Animate(&ui.Transition{
-		Animation:    ui.Animation{Duration: panelTime, Ease: ui.EaseOut},
-		ExitDuration: panelExitTime,
-		Flip:         true,
-		Colors:       true, Opacity: true, Radius: true, Shadow: true, Pose: true, Position: true, Size: true,
-	}),
-	style.Enter(style.Opacity(0), style.Y(-panelRise), style.Scale(panelScale)),
-	style.Exit(style.Opacity(0), style.Y(-panelRise), style.Scale(panelScale)),
-)
-
-// How a panel opens: over panelTime, from panelRise points nearer its
-// button and at panelScale of its size; it closes over panelExitTime.
-const (
-	panelTime     = 160 * time.Millisecond
-	panelExitTime = 110 * time.Millisecond
-	panelRise     = 6
-	panelScale    = 0.98
-)
-
 // modelEntry is one row of the selector: a model, and the name of its
 // provider when the row opens the provider's group. after says the group
 // comes after the models of another provider.
@@ -248,13 +225,6 @@ func (a *App) modelRows() {
 	})
 }
 
-// providerLabel names a provider over its models, with over points of room
-// over the name: a group after the models of another provider stands apart
-// from them.
-func (a *App) providerLabel(name string, over float32) {
-	a.label(name).Key("provider-" + name).Style(style.Padding(over, menuPad, panelPad/2, menuPad))
-}
-
 // providersOffered counts the providers of the models offered.
 func providersOffered(offered []contract.ModelInfo) int {
 	seen := map[string]bool{}
@@ -266,22 +236,6 @@ func providersOffered(offered []contract.ModelInfo) int {
 
 // menuPad is the room left and right of a row of a panel.
 const menuPad = 10
-
-// menuRow builds one row of a panel: a label, with a check mark at its end
-// while marked, when marked is given.
-func (a *App) menuRow(key, label string, marked func() bool) ui.Element {
-	return ui.ButtonBase().Key(key).Style(style.Height(menuRow), style.Padding(0, menuPad, 0, menuPad), style.Radius(radiusPick), style.FontSize(sizeUI), style.TextColor(a.look.text), rowGround).FocusRing(false).
-		Children(func() {
-			ui.Row().Style(style.Width(style.Fill), style.Gap(gapLoose)).Children(func() {
-				ui.Text(label).Style(style.SingleLine(true), style.Grow(1), style.MinWidth(0))
-				if marked != nil {
-					ui.Show(marked, func() {
-						ui.Icon(iconCheck).Style(style.Width(iconSize), style.Height(iconSize), style.TextColor(a.look.text2))
-					})
-				}
-			})
-		})
-}
 
 // model is the model the next Run uses: the one picked here, else the one
 // the conversation used last, else the Daemon's default.

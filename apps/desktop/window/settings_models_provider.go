@@ -178,12 +178,6 @@ func (a *App) providerEnd(p contract.ProviderInfo) {
 	}
 }
 
-// connectButton builds the button that connects a provider, on a ground of
-// its own.
-func (a *App) connectButton(key string, label func() string) ui.Element {
-	return a.textButtonOf(key, label, nil, nil).Style(s.NoShrink(true), s.Background(a.look.fill2))
-}
-
 // signInLabel is the word of the sign-in's button: Sign in, or another try
 // of one that waits or failed. A binding that calls it follows the sign-in.
 func (a *App) signInLabel() string {
@@ -273,18 +267,6 @@ func (a *App) findRow() {
 		ui.For(a.foundProviders, providerID, a.providerRow)
 	}, func() {
 		a.askButton("find-open", iconSearch, "Find another provider", func() { m.finding.Set(true) })
-	})
-}
-
-// askButton is a Settings action without a trailing value.
-func (a *App) askButton(key string, svg *ui.SVG, label string, do func()) {
-	a.settingsAction(key, svg, label, do, nil)
-}
-
-// askIcon builds an icon in the room of a provider's mark.
-func (a *App) askIcon(svg *ui.SVG) {
-	ui.Box().Style(s.Width(providerMarkSize), s.Height(providerMarkSize), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-		ui.Icon(svg).Style(s.Width(iconSize), s.Height(iconSize))
 	})
 }
 

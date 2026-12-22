@@ -168,15 +168,3 @@ func (a *App) savedLine(saved string) {
 		a.factWords(cardIcon(cardCost), "Saved", saved, a.look.text2, a.look.text)
 	}
 }
-
-// factWords builds one fact of a quiet line: its icon, its words, and its value
-// in the color strong.
-func (a *App) factWords(mark *ui.SVG, words, value string, ink, strong s.Color) {
-	ui.Row().Style(s.Gap(gapTight), s.NoShrink(true)).Children(func() {
-		a.mark(mark, ink, trendFigureIcon)
-		a.figures(words, ink)
-		if value != "" {
-			a.figures(value, strong).Style(s.FontWeight(weightMedium))
-		}
-	})
-}

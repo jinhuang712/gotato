@@ -207,6 +207,6 @@ func (a *App) toolFileItem(m *letterMenu, cv *conversation, t *timeline.ToolCall
 	case pictured && a.cfg.OpenPath != nil:
 		m.Item("Open", ui.KeyO).Icon(menuLaunch).OnClick(open)
 	case !pictured && a.cfg.Reveal != nil:
-		m.Item("Reveal in Finder", ui.KeyF).Icon(iconFolder).OnClick(open)
+		m.Reveal(open)
 	}
 }

@@ -41,7 +41,7 @@ func (a *App) usedActOf(card string, it usedItem) usedAct {
 			menu: func(m *letterMenu) {
 				m.Item("Copy path", ui.KeyC).OnClick(func() { c.WriteClipboard(it.Detail) })
 				if a.cfg.Reveal != nil {
-					m.Item("Reveal in Finder", ui.KeyF).Icon(iconFolder).OnClick(func() { a.cfg.Reveal(it.Detail) })
+					m.Reveal(func() { a.cfg.Reveal(it.Detail) })
 				}
 			},
 		}

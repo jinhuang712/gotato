@@ -196,22 +196,6 @@ func (a *App) runControls(size ui.Reader[ui.Size]) {
 	})
 }
 
-// round builds a round button with one icon, in the quiet look of a
-// secondary action.
-func (a *App) round(key string, svg *ui.SVG, label string) ui.Element {
-	return ui.ButtonBase().Key(key).Label(label).Tooltip(label).
-		Style(s.Width(sendSize), s.Height(sendSize), s.Radius(sendSize/2), s.Align(s.Center), s.Justify(s.Center), s.Background(a.look.fill2), s.TextColor(a.look.text2)).
-		Children(func() { ui.Icon(svg).Style(s.Width(iconSize), s.Height(iconSize)) })
-}
-
-// solidLook is the look of the primary action.
-var solidLook = s.Of(s.Background(colors.solid), s.TextColor(colors.onSolid))
-
-// solid gives a button the look of the primary action.
-func (a *App) solid(b ui.Element) ui.Element {
-	return b.Style(solidLook)
-}
-
 // Each half of the split button responds to the pointer independently.
 const (
 	sendHover   = 0.8
@@ -262,18 +246,6 @@ func (a *App) sendMenu() {
 			})
 		}
 	})
-}
-
-// menuLine builds one row of a menu: a label, and a muted note at its end.
-func (a *App) menuLine(key, label, note string) ui.Element {
-	return ui.ButtonBase().Key(key).FocusRing(false).
-		Style(s.Height(menuRow), s.Padding(0, menuPad, 0, menuPad), s.Radius(radiusPick), s.FontSize(sizeUI), s.TextColor(a.look.text), rowGround).
-		Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose)).Children(func() {
-				ui.Text(label).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-				ui.Text(note).Style(s.SingleLine(true), s.TextColor(a.look.muted), s.FontSize(sizeCaption))
-			})
-		})
 }
 
 // composerKey handles the configured keys before the text area, including

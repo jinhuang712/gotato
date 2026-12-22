@@ -68,18 +68,6 @@ func (a *App) sidePane(bar ui.Reader[ui.TitleBar]) {
 		})
 }
 
-// sideAction builds one action row of the sidebar: an icon and a label.
-func (a *App) sideAction(key string, svg *ui.SVG, label string) ui.Element {
-	return ui.ButtonBase().Key("side-"+key).
-		Style(style.Height(rowHeight), style.Padding(0, rowPad, 0, rowPad), style.Radius(radiusControl), style.TextColor(a.look.text2), style.FontSize(sizeUI), ground).
-		Children(func() {
-			ui.Row().Style(style.Width(style.Fill), style.Gap(gapLoose)).Children(func() {
-				ui.Icon(svg).Style(style.Width(iconSize), style.Height(iconSize))
-				ui.Text(label).Style(style.SingleLine(true))
-			})
-		})
-}
-
 // renaming is a conversation whose title the person edits: in its row of
 // the sidebar, or in the header. target says which, and draft holds the
 // title as the field edits it.

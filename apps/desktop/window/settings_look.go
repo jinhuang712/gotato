@@ -7,17 +7,6 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// The sizes of a keycap, in points.
-const (
-	// capHeight is the height of a keycap and its least width, capPad the
-	// room beside a longer label, and capGap the room between two caps.
-	capHeight = 22
-	capPad    = 6
-	capGap    = 4
-	// capRadius rounds a keycap.
-	capRadius = 5
-)
-
 // appearancePage builds the person's choices of the window's look, each a
 // row of the page whose ways are marks with their names, applied and kept
 // at once.
@@ -33,76 +22,6 @@ func (a *App) appearancePage() {
 		a.lookChoice("detail", "Tool calls", lookWays{[]string{"Brief", "Default", "Verbose"}, a.prefIs(details, detail), a.prefTo(details, detail),
 			iconMark(iconDetailBrief, iconDetailDefault, iconDetailVerbose)})
 	})
-}
-
-// lookWays are the ways one choice of the window's look can go: their
-// names, whether the way at an index is the one chosen, how to choose it,
-// and the mark, an icon or a letter, that stands beside its name.
-type lookWays struct {
-	labels []string
-	chosen func(i int) bool
-	pick   func(i int)
-	mark   func(i int)
-}
-
-// The sizes of a segmented control of marks, in points: the height of a
-// way, and the width of the whole control, which is the same on every row so
-// that their edges line up.
-const (
-	markSegmentHeight = 28
-	markControlWidth  = 288
-)
-
-// lookChoice builds one choice of how the window looks as a row of its
-// page: its name on the left, and on the right its ways as a segmented
-// control whose thumb slides to the way chosen. The ways share its width evenly.
-func (a *App) lookChoice(key, name string, ways lookWays) {
-	a.controlRow(key, name, func() {
-		chosen := followWay(ways)
-		seg := ui.SegmentedBase(chosen)
-		seg.Group.Key(key+"-ways").Style(style.Width(markControlWidth), style.Padding(2), style.Radius(radiusPick+2), style.Background(a.look.fill)).Children(func() {
-			for i, label := range ways.labels {
-				a.markSegment(seg.Segment(), key, label, func() bool { return chosen.Get() == i }, func() { ways.mark(i) })
-			}
-		})
-	})
-}
-
-// chosenWay is the index of the way chosen, the first when none is.
-func (w lookWays) chosenWay() int {
-	for i := range w.labels {
-		if w.chosen(i) {
-			return i
-		}
-	}
-	return 0
-}
-
-// followWay returns the index of the way chosen as a signal a segmented
-// control moves, which follows the preference and sets it.
-func followWay(ways lookWays) *ui.Signal[int] {
-	chosen := ui.NewSignal(ui.Untrack(ways.chosenWay))
-	ui.Watch(ways.chosenWay, func(v, _ int) { chosen.Set(v) })
-	ui.Watch(chosen.Get, func(v, _ int) {
-		if !ways.chosen(v) {
-			ways.pick(v)
-		}
-	})
-	return chosen
-}
-
-// markSegment builds one way of a segmented control of marks: its mark
-// and its name, over the thumb while on says so.
-func (a *App) markSegment(way ui.Element, control, label string, on func() bool, mark func()) {
-	way.Label(label).Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Height(markSegmentHeight), style.Radius(radiusPick), style.Align(style.Center), style.Justify(style.Center),
-		style.FontSize(sizeUI), style.TextColor(a.look.text2), style.Checked(style.TextColor(a.look.text), underWays)).
-		Children(func() {
-			ui.Show(on, a.segmentThumb(control))
-			ui.Row().Style(style.Gap(gapTight), style.Align(style.Center)).Children(func() {
-				mark()
-				ui.Text(label).Style(style.SingleLine(true))
-			})
-		})
 }
 
 // iconMark builds a way's mark from an icon.
@@ -191,15 +110,4 @@ func (a *App) shortcutsPage() {
 			})
 		})
 	}
-}
-
-// keycaps builds the keys of a shortcut as small filled caps.
-func (a *App) keycaps(keys []string) {
-	ui.Row().Style(style.NoShrink(true), style.Gap(capGap)).Children(func() {
-		for _, k := range keys {
-			ui.Box().Style(style.Height(capHeight), style.MinWidth(capHeight), style.Padding(0, capPad, 0, capPad), style.Align(style.Center), style.Justify(style.Center), style.Radius(capRadius), style.Background(a.look.fill2)).Children(func() {
-				ui.Text(k).Style(style.FontSize(sizeCaption), style.TextColor(a.look.text2), style.SingleLine(true))
-			})
-		}
-	})
 }

@@ -40,12 +40,6 @@ func (a *App) sideHead(it sideItem) {
 	}
 }
 
-// headName builds the name of a group in its header.
-func (a *App) headName(name string) ui.Element {
-	return ui.Text(name).Style(style.FontSize(sizeCaption), style.FontWeight(style.Weight(weightMedium)), style.TextColor(a.look.muted),
-		style.SingleLine(true), style.MinWidth(0))
-}
-
 // folderHead builds the header of a folder's group: a button that folds and
 // unfolds the group, and over its end a plus that starts a conversation in
 // the folder while the pointer or the keyboard is on the header.
@@ -116,7 +110,7 @@ func (a *App) headMenu(head ui.Element, dir string) {
 		m.Item("New conversation here", ui.KeyN).Icon(iconCompose).OnClick(func() { a.startNewIn(dir) })
 		m.Item("Copy path", ui.KeyC).Disabled(dir == "").OnClick(func() { c.WriteClipboard(dir) })
 		if a.cfg.Reveal != nil {
-			m.Item("Reveal in Finder", ui.KeyF).Icon(iconFolder).Disabled(dir == "").OnClick(func() { a.cfg.Reveal(dir) })
+			m.Reveal(func() { a.cfg.Reveal(dir) }).Disabled(dir == "")
 		}
 		a.resetItem(m)
 	})

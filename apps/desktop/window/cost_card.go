@@ -57,11 +57,6 @@ func (a *App) costFace(card CardPref, c *costSummary) {
 	}
 }
 
-// totalFigure builds the total of a card at the end of its title.
-func (a *App) totalFigure(total string) func() {
-	return func() { a.figures(total, a.look.text).Style(stressed) }
-}
-
 // costWhole builds the bar of the three kinds of token and,
 // under it, the kinds and the sources, each with its share and its cost. Where
 // the room is wide, the rows stand in three columns.

@@ -246,8 +246,8 @@ func (v *mcpSession) tabs() {
 	a := v.a
 	name := func(text string) { a.cell(text, mcpUseColumn, a.look.muted).Style(s.FontSize(sizeCaption)) }
 	ui.Row().Style(s.Height(controlHeight), s.Margin(0, 0, 2*gapLoose, 0), s.NoShrink(true)).Children(func() {
-		seg := ui.SegmentedBase(v.tab)
-		seg.Group.Style(s.Width(mcpSegmentWidth), s.Padding(2), s.Radius(radiusPick+2), s.Background(a.look.fill)).Label("Show").Children(func() {
+		seg := a.segmentFrame(v.tab)
+		seg.Group.Style(s.Width(mcpSegmentWidth)).Label("Show").Children(func() {
 			for i, title := range []string{"Servers", "Tools"} {
 				a.segment(seg.Segment(), "mcp-tab", title, func() bool { return v.tab.Get() == i })
 			}

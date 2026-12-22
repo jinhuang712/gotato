@@ -121,11 +121,6 @@ func (a *App) placeRows() {
 	a.placeVisit(picked)
 }
 
-// panelRule builds the line between two groups of a panel's rows.
-func (a *App) panelRule() {
-	ui.Box().Style(s.Height(1), s.Margin(panelPad, 0), s.Background(a.look.line))
-}
-
 // placeActions builds the two ways to choose a place of one's own: a folder,
 // with the system's dialog, and a new Workspace.
 func (a *App) placeActions() {

@@ -25,39 +25,7 @@ func trendFigures(l trendLayout, build func(each s.Attr)) {
 	row.Children(func() { build(each) })
 }
 
-// trendFigure builds one figure under a chart: head builds its name, and under
-// it stand the value and its unit.
-func (a *App) trendFigure(head func(), value, unit func() string) ui.Element {
-	return ui.Column().Style(s.NoShrink(true), s.MinWidth(0)).Children(func() {
-		ui.Row().Style(s.Height(trendFigureHead)).Children(head)
-		ui.Row().Style(s.Align(s.Baseline), s.Gap(gapTight-2)).Children(func() {
-			ui.Text(value).Style(s.FontSize(trendFigureSize), s.FontWeight(weightMedium), s.LetterSpacing(trendTrack), s.FontFeatures("tnum"), s.SingleLine(true))
-			a.figuresOf(unit, a.look.text2)
-		})
-	})
-}
-
-// trendFigureName builds the name of a figure after its icon.
-func (a *App) trendFigureName(mark *ui.SVG, name string) {
-	ui.Row().Style(s.Gap(gapTight)).Children(func() {
-		a.mark(mark, a.look.text2, trendFigureIcon)
-		a.figures(name, a.look.text2)
-	})
-}
-
 // trendDot builds the round mark of a part of a chart in its color.
 func trendDot(ink s.Color) {
 	ui.Box().Style(s.Width(swatchSize), s.Height(swatchSize), s.Radius(swatchSize/2), s.NoShrink(true), s.Background(ink))
-}
-
-// trendFigureButton builds the name of a figure as the button that opens its
-// list.
-func (a *App) trendFigureButton(mark *ui.SVG, name string, open *ui.Signal[bool]) {
-	ui.ButtonBase().Key(name).Label(name).Expanded(open.Get).
-		Style(s.Height(trendFigureHead), s.Padding(0, gapTight), s.Margin(0, -gapTight), s.Radius(radiusPick), s.Gap(gapTight), ground).
-		OnClick(func() { open.Set(!open.Peek()) }).
-		Children(func() {
-			a.trendFigureName(mark, name)
-			a.openChevron(open)
-		})
 }

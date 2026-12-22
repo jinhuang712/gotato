@@ -76,6 +76,12 @@ func (m *letterMenu) Item(label string, key ui.Key) *letterItem {
 	return it
 }
 
+// Reveal adds the entry that shows a file or a folder in Finder, which show
+// does.
+func (m *letterMenu) Reveal(show func()) *letterItem {
+	return m.Item("Reveal in Finder", ui.KeyF).Icon(iconFolder).OnClick(show)
+}
+
 // Separator adds a line between two groups of entries.
 func (m *letterMenu) Separator() {
 	m.items = append(m.items, &letterItem{line: true})

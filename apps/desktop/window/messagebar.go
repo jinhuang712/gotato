@@ -114,8 +114,3 @@ func (a *App) barAction(key string, svg *ui.SVG, label string) ui.Element {
 		return label
 	})
 }
-
-// barButton builds an iconButton of the bar's height.
-func (a *App) barButton(key string, svg *ui.SVG, label string) ui.Element {
-	return a.iconButton(key, svg, label).Style(s.Width(barHeight), s.Height(barHeight), s.Radius(radiusControl-2))
-}

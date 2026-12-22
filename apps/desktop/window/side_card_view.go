@@ -23,13 +23,6 @@ const (
 	textLines  = 2
 )
 
-// The sizes of the completion and failure marks, in points.
-const (
-	tickRound = 13
-	tickSize  = 12
-	failSize  = 7
-)
-
 // The field a card's title is edited in, in points: it stands around the title
 // where the title was, reaches renameOver into the room under it, and is
 // renameSide wider at each end.
@@ -39,9 +32,6 @@ const (
 	renameTop  = rowPadY + (titleTall-renameTall)/2
 	renameOver = renameTop + renameTall - rowPadY - titleTall - underGap
 )
-
-// iconTick is the tick in the mark of a result that is new.
-var iconTick = icon(`<path d="m4.6 8.3 2.3 2.3 4.5-4.9"/>`)
 
 // The grounds of a card. cardOpen is the card of the open conversation, which
 // has the gray of a selected row in place of its state's color. overOpen and
@@ -128,19 +118,6 @@ func (a *App) stateGround(state cardState) style.Color {
 // noGround is the ground of an idle card.
 var noGround = style.RGBA(0, 0, 0, 0)
 
-// stateInk is the color of a card's state, and of muted text for an idle card.
-func (a *App) stateInk(state cardState) style.Color {
-	switch state {
-	case cardRunning:
-		return a.look.running
-	case cardDone:
-		return a.look.ok
-	case cardFailed:
-		return a.look.bad
-	}
-	return a.look.muted
-}
-
 // sideButton builds a card as the person reads it: a button that opens the
 // conversation.
 func (a *App) sideButton(c sideCard) {
@@ -184,26 +161,6 @@ func (a *App) sideMark(c sideCard) {
 	ui.Box().Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 		ui.DynamicOn(func() cardState { return c.facts.Get().state }, a.stateMark)
 	})
-}
-
-// stateMark builds the mark of a state: moving arcs, a tick or a dot,
-// each with the state's word, so that color alone never tells it. An idle card
-// has none.
-func (a *App) stateMark(state cardState) {
-	ink, mark := a.stateInk(state), ui.Element{}
-	switch state {
-	case cardRunning:
-		mark = twinMark.element(headIcon)
-	case cardDone:
-		mark = ui.Box().Style(style.Width(tickRound), style.Height(tickRound), style.Radius(tickRound/2.0), style.Background(ink), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-			ui.Icon(iconTick).Style(style.Width(tickSize), style.Height(tickSize), style.TextColor(a.look.chrome))
-		})
-	case cardFailed:
-		mark = ui.Box().Style(style.Width(failSize), style.Height(failSize), style.Radius(failSize/2.0), style.Background(ink))
-	default:
-		return
-	}
-	mark.Label(cardWords[state])
 }
 
 // sideTitle builds a card's title, which is stronger while the card has

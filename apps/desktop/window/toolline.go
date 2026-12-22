@@ -362,15 +362,6 @@ func (a *App) toolBody(cv *conversation, it *timeline.Item) {
 	})
 }
 
-// outputBlock builds a filled block of text in the code font that follows
-// what text reads, can be selected, and scrolls once it is taller than
-// toolBodyMax.
-func (a *App) outputBlock(text func() string) {
-	ui.ScrollView().Style(s.MaxHeight(toolBodyMax), s.Radius(radiusBlock), s.Background(a.look.fill)).Children(func() {
-		ui.Text(text).Selectable().Style(s.Font("monospace"), s.FontSize(sizeCode), s.LineHeight(lineHeight), s.TextColor(a.look.text2), s.Padding(gapLoose+2, toolPad))
-	})
-}
-
 // spillNote is the quiet line under a result cut for being too long: how
 // much the whole result was, when it says.
 func spillNote(text string) string {

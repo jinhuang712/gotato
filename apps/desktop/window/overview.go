@@ -31,17 +31,6 @@ func (a *App) overview(cv *conversation) {
 	})
 }
 
-// section builds one section of a page: a title and its lines under it. It
-// has no ground and no edge.
-func (a *App) section(title string, lines func()) ui.Element {
-	return ui.Column().Children(func() {
-		ui.Row().Style(s.Height(cardRow + 4)).Children(func() {
-			ui.Text(title).Style(s.FontSize(sizeUI), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-		})
-		lines()
-	})
-}
-
 // pathMenu gives a row of a file the menu a right click opens: copy its
 // path, and show it in Finder when the window can.
 func (a *App) pathMenu(row ui.Element, path string) {
@@ -49,7 +38,7 @@ func (a *App) pathMenu(row ui.Element, path string) {
 	a.contextMenu(row, func(m *letterMenu) {
 		m.Item("Copy path", ui.KeyC).OnClick(func() { c.WriteClipboard(path) })
 		if a.cfg.Reveal != nil {
-			m.Item("Reveal in Finder", ui.KeyF).Icon(iconFolder).OnClick(func() { a.cfg.Reveal(path) })
+			m.Reveal(func() { a.cfg.Reveal(path) })
 		}
 	})
 }
