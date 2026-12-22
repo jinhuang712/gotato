@@ -76,6 +76,10 @@ type Backend interface {
 	MCPServers(ctx context.Context) (contract.MCPServerList, error)
 	ChangeMCPServer(ctx context.Context, name string, c contract.ChangeMCPServer) (contract.MCPServerInfo, error)
 	CheckMCPServer(ctx context.Context, name string) (contract.MCPServerInfo, error)
+	// SessionMCPServers lists the MCP servers as one conversation has them, and
+	// SetSessionMCPServer turns one off or on for it alone.
+	SessionMCPServers(ctx context.Context, session string) ([]contract.SessionMCPServer, error)
+	SetSessionMCPServer(ctx context.Context, session string, set contract.SetSessionMCPServer) ([]contract.SessionMCPServer, error)
 	// RulesEverywhere lists the rules of every place, and SetRuleEnabled turns
 	// one on or off in its file.
 	RulesEverywhere(ctx context.Context) (contract.AtomicRuleList, error)

@@ -23,6 +23,10 @@ type fakeMCP struct {
 	// refuse is the reason the fake refuses every change with, when set.
 	refuse            string
 	checkErr, listErr error
+	// session is the servers as the open conversation has them, and reads
+	// counts how often it was asked for.
+	session []contract.SessionMCPServer
+	reads   int
 }
 
 // at is the place of a server in the list, or -1. The caller holds mu.
@@ -340,4 +344,39 @@ func TestMCPConnectKeepsSavedStateWhenCheckFails(t *testing.T) {
 	f.mu.Unlock()
 	r.app.noticed(contract.Notice{Kind: contract.NoticeMCPServers})
 	r.until("listing recovered", func() bool { return !r.shows("Could not load MCP servers") })
+}
+
+func (d *fakeDaemon) SessionMCPServers(context.Context, string) ([]contract.SessionMCPServer, error) {
+	f := &d.mcp
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.reads++
+	if f.session == nil {
+		f.session = []contract.SessionMCPServer{}
+		for _, server := range f.list.Servers {
+			f.session = append(f.session, contract.SessionMCPServer{MCPServerInfo: server})
+		}
+	}
+	return slices.Clone(f.session), f.listErr
+}
+
+func (d *fakeDaemon) SetSessionMCPServer(_ context.Context, session string, set contract.SetSessionMCPServer) ([]contract.SessionMCPServer, error) {
+	f := &d.mcp
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.refuse != "" {
+		return nil, &client.Error{Code: string(models.CodeInvalidArgument), Message: "harness: " + f.refuse}
+	}
+	word := " on"
+	if set.Off {
+		word = " off"
+	}
+	f.changes = append(f.changes, session+": "+set.Name+word)
+	f.session = slices.Clone(f.session)
+	for i := range f.session {
+		if f.session[i].Name == set.Name {
+			f.session[i].Off = set.Off
+		}
+	}
+	return slices.Clone(f.session), nil
 }

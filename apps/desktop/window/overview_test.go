@@ -38,7 +38,7 @@ func TestOverviewCollapseKeepsSourceCardInView(t *testing.T) {
 	}
 }
 
-func TestOverviewReturnsFromMCPSettings(t *testing.T) {
+func TestOverviewReturnsFromMCPServers(t *testing.T) {
 	r := newRig(t)
 	r.daemon.mcp.mu.Lock()
 	r.daemon.mcp.list = mcpPictured()
@@ -56,14 +56,17 @@ func TestOverviewReturnsFromMCPSettings(t *testing.T) {
 	if err := r.tt.Click(label); err != nil {
 		t.Fatal(err)
 	}
-	settle(r.tt)
-	if !r.shows("Context usage") || r.shows(label) {
-		t.Fatalf("expected MCP settings: %q", r.tt.Texts())
+	r.untilShows("Manage in Settings")
+	if r.shows(label) {
+		t.Fatalf("expected the servers of the conversation: %q", r.tt.Texts())
 	}
+	r.tt.Scroll(ui.Point{X: snapWidth / 2, Y: height / 2}, 0, height*2)
+	settle(r.tt)
+	r.click("Manage in Settings", func() bool { return r.shows("Context usage") })
 	r.tt.Key(0, ui.KeyEscape)
 	settle(r.tt)
 	if after := edgeOf(t, r.tt, label); after.Y != before.Y {
-		t.Fatalf("MCP after Settings at %v, want %v", after, before)
+		t.Fatalf("MCP after its servers and Settings at %v, want %v", after, before)
 	}
 }
 

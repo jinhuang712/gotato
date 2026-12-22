@@ -180,7 +180,7 @@ func (a *App) face(cv *conversation, card CardPref) cardFace {
 	case cardTasks:
 		return a.tasksCard(card)
 	case cardMCP:
-		return cardFace{title: "MCP servers", body: func() { a.mcpCard(card) }}
+		return cardFace{title: "MCP servers", body: func() { a.mcpCard(card) }, details: func() { a.mcpSessionPage(cv) }}
 	case cardCost:
 		return a.costCard(card)
 	case cardCache:
@@ -377,11 +377,6 @@ func (a *App) cardButton(card ui.Reader[CardPref]) {
 
 // openCard opens what a click on a card leads to.
 func (a *App) openCard(name string) {
-	if name == cardMCP {
-		a.settingsPage.Set(pageMCP)
-		a.ToggleSettings()
-		return
-	}
 	a.openInspection(inspectionTarget{card: name})
 }
 

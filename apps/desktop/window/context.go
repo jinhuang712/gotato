@@ -233,6 +233,8 @@ func (a *App) expandedCard(cv *conversation, card string) {
 	switch card {
 	case cardProgress:
 		a.inspectionPage(details)
+	case cardMCP:
+		details()
 	case cardChanged:
 		ui.Column().Style(inspectionColumn, s.MaxWidth(contextMaxWidth), s.Grow(1), s.MinHeight(0)).Children(details)
 	default:

@@ -35,6 +35,9 @@ type conversation struct {
 	contextMessages *requestMessages
 	// budget is the segment budget the Context view read last.
 	budget segmentBudget
+	// servers is the MCP servers as the conversation had them when their page
+	// was last open.
+	servers []contract.SessionMCPServer
 	// read says the history was read, and the conversation can show.
 	read *ui.Signal[bool]
 

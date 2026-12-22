@@ -119,6 +119,21 @@ func (c *Client) Tasks(ctx context.Context) ([]contract.TaskInfo, error) {
 	return out.Tasks, err
 }
 
+// SessionMCPServers returns the MCP servers as the Session has them, by name.
+func (c *Client) SessionMCPServers(ctx context.Context, session string) ([]contract.SessionMCPServer, error) {
+	var out contract.SessionMCPServerList
+	err := c.call(ctx, http.MethodGet, pathOf(contract.RouteSessionMCPServers, session), nil, &out)
+	return out.Servers, err
+}
+
+// SetSessionMCPServer turns an MCP server off or on for the Session alone, and
+// returns the servers as it then has them.
+func (c *Client) SetSessionMCPServer(ctx context.Context, session string, set contract.SetSessionMCPServer) ([]contract.SessionMCPServer, error) {
+	var out contract.SessionMCPServerList
+	err := c.call(ctx, http.MethodPost, pathOf(contract.RouteSessionMCPServers, session), set, &out)
+	return out.Servers, err
+}
+
 // Helpers returns the helpers the Session spawned, the oldest first, with what
 // each used.
 func (c *Client) Helpers(ctx context.Context, session string) ([]contract.Helper, error) {

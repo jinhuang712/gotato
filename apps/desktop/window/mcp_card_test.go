@@ -17,7 +17,9 @@ func TestMCPCardIcons(t *testing.T) {
 	}
 }
 
-func TestMCPOverviewOpensSettingsWithoutRetry(t *testing.T) {
+// The card opens the servers of the conversation, which leads to Settings, and
+// neither offers a retry or touches a connection.
+func TestMCPOverviewLeadsToSettingsWithoutRetry(t *testing.T) {
 	r := newRig(t)
 	r.app.overviewShown.Set(true)
 	r.running()
@@ -32,7 +34,11 @@ func TestMCPOverviewOpensSettingsWithoutRetry(t *testing.T) {
 	if r.shows("Retry") {
 		t.Fatal("Overview offers Retry")
 	}
-	r.click("MCP servers card", func() bool { return r.tt.HasExactText("Retry") && r.shows("Context usage") })
+	r.click("MCP servers card", func() bool { return r.shows("Connection failed") && r.shows("Manage in Settings") })
+	if r.shows("Retry") {
+		t.Fatal("the servers of a conversation offer Retry")
+	}
+	r.click("Manage in Settings", func() bool { return r.tt.HasExactText("Retry") && r.shows("Context usage") })
 	if changes, checked := r.daemon.mcp.sent(); len(changes)+len(checked) != 0 {
 		t.Fatal("opening Settings touched the connection")
 	}

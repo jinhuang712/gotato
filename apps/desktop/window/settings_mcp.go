@@ -22,6 +22,8 @@ type mcpView struct {
 	busy               *ui.Signal[map[string]contract.MCPState]
 	problem, loadError *ui.Signal[string]
 	reading            uint64
+	// changed counts the notices of a change of the servers.
+	changed *ui.Signal[uint64]
 }
 
 func newMCPView() mcpView {
@@ -32,6 +34,7 @@ func newMCPView() mcpView {
 		busy:      ui.NewSignalFunc(map[string]contract.MCPState{}, nil),
 		problem:   ui.NewSignal(""),
 		loadError: ui.NewSignal(""),
+		changed:   ui.NewSignal(uint64(0)),
 	}
 }
 
