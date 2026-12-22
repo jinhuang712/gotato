@@ -3,6 +3,7 @@ package rules
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -120,6 +121,66 @@ func TestValidSlug(t *testing.T) {
 	for _, bad := range []string{"", ".", "..", ".hidden", "../escape", "a/b", "a\\b", "foo.md", "-leading", "has space", "bad\x00"} {
 		if err := ValidSlug(bad); !errors.Is(err, ErrInvalid) {
 			t.Errorf("ValidSlug(%q) = %v, want ErrInvalid", bad, err)
+		}
+	}
+}
+
+// A byte order mark or blank lines before the frontmatter hide none of it, so a
+// rule that is off or for some files is never always on by them.
+func TestParseReadsFrontmatterAfterAMarkOrBlankLines(t *testing.T) {
+	const doc = "---\nenabled: false\npaths: [\"**/*.go\"]\n---\nUse gofmt.\n"
+	for name, content := range map[string]string{
+		"mark":                   utf8BOM + doc,
+		"blank line":             "\n" + doc,
+		"blank lines of spaces":  "  \n\t\n" + doc,
+		"mark, then blank lines": utf8BOM + "\r\n\r\n" + strings.ReplaceAll(doc, "\n", "\r\n"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, err := Parse(content)
+			if err != nil {
+				t.Fatalf("Parse: %v", err)
+			}
+			if r.Enabled || !slices.Equal(r.Paths, []string{"**/*.go"}) || r.Body != "Use gofmt." {
+				t.Errorf("rule = %+v, want it off, for Go files, with its body alone", r)
+			}
+			if r.Bytes != int64(len(content)) || r.Revision != RawRevision([]byte(content)) {
+				t.Errorf("bytes = %d and revision = %s, want those of the file as it is", r.Bytes, r.Revision)
+			}
+		})
+	}
+}
+
+// An error names the line of the file, with the blank ones before the
+// frontmatter counted.
+func TestParseNamesTheLineOfTheFile(t *testing.T) {
+	for name, tc := range map[string]struct{ content, want string }{
+		"first line":              {"---\nrequired\n---\nbody", "frontmatter line 2"},
+		"after blank lines":       {"\n\n---\nenabled: false\nrequired\n---\nbody", "frontmatter line 5"},
+		"stray item":              {utf8BOM + "\n---\n- x\n---\nbody", "frontmatter line 3"},
+		"item of a list of paths": {"\n---\npaths:\n  - \"*.go\"\n  -*.md\n---\nbody", "frontmatter line 5"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := Parse(tc.content); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("err = %v, want ErrInvalid at %s", err, tc.want)
+			}
+		})
+	}
+	for _, content := range []string{"\n---\nenabled: false\nbody", utf8BOM + "---\nbody", "\n---"} {
+		if _, err := Parse(content); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "unclosed frontmatter") {
+			t.Errorf("Parse(%q) err = %v, want ErrInvalid for unclosed frontmatter", content, err)
+		}
+	}
+}
+
+func TestParseBareMarkdownDropsTheMark(t *testing.T) {
+	for content, want := range map[string]string{
+		utf8BOM + "Never use emoji.\n":           "Never use emoji.",
+		utf8BOM + "Title\n---\nenabled: false\n": "Title\n---\nenabled: false",
+		utf8BOM:                                  "",
+	} {
+		r, err := Parse(content)
+		if err != nil || r.Body != want || !r.Enabled || r.IsPathScoped() {
+			t.Errorf("Parse(%q) = %+v, %v, want the body %q, always on", content, r, err, want)
 		}
 	}
 }

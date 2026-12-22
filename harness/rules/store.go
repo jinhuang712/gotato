@@ -83,10 +83,11 @@ func (s *Store) Save(req SaveRequest) (Rule, error) {
 
 	fileName := req.Slug + ".md"
 	path := filepath.Join(dir, fileName)
-	if err := checkTargetRevisionRoot(root, fileName, path, req.ExpectedRevision); err != nil {
+	mode, err := checkTargetRevisionRoot(root, fileName, path, req.ExpectedRevision)
+	if err != nil {
 		return Rule{}, err
 	}
-	if err := writeAtomicRoot(root, fileName, path, []byte(formatted)); err != nil {
+	if err := writeAtomicRoot(root, fileName, path, []byte(formatted), mode); err != nil {
 		return Rule{}, err
 	}
 	return parseSaved(formatted, req.Layer, absRoot, path, req.Slug)
@@ -115,7 +116,9 @@ func (s *Store) Delete(layer Layer, rootDir, slug string, expectedRevision *stri
 	return deleteLocked(root, slug+".md", filepath.Join(dir, slug+".md"), expectedRevision)
 }
 
-// SetEnabled toggles the enabled field of an existing rule atomically.
+// SetEnabled toggles the enabled field of an existing rule atomically. It
+// changes no other byte of the file and keeps its permissions, and a rule that
+// is in that state already is not written.
 func (s *Store) SetEnabled(layer Layer, rootDir, slug string, enabled bool, expectedRevision *string) (Rule, error) {
 	absRoot, err := validateLookupArgs(layer, rootDir, slug)
 	if err != nil {
@@ -233,7 +236,7 @@ type enabledTarget struct {
 }
 
 func setEnabledLocked(t enabledTarget) (Rule, error) {
-	data, err := readRegularRuleFile(t.root, t.fileName, t.path)
+	data, mode, err := readRuleFileAndMode(t.root, t.fileName, t.path)
 	if errors.Is(err, ErrNotFound) {
 		return Rule{}, missingRuleErr(t.expectedRevision)
 	}
@@ -247,19 +250,38 @@ func setEnabledLocked(t enabledTarget) (Rule, error) {
 	if err != nil {
 		return Rule{}, err
 	}
-	parsed.Enabled = t.enabled
-	parsed.Slug = t.slug
-	formatted, err := Format(parsed)
+	if parsed.Enabled == t.enabled {
+		return attachRuleMeta(parsed, t.layer, t.absRoot, t.path, t.slug), nil
+	}
+	content, saved, err := t.patch(string(data))
 	if err != nil {
 		return Rule{}, err
 	}
-	if len(formatted) > maxRuleFileBytes {
-		return Rule{}, fmt.Errorf("%w: rule exceeds %d bytes", ErrInvalid, maxRuleFileBytes)
-	}
-	if err := writeAtomicRoot(t.root, t.fileName, t.path, []byte(formatted)); err != nil {
+	if err := writeAtomicRoot(t.root, t.fileName, t.path, []byte(content), mode); err != nil {
 		return Rule{}, err
 	}
-	return parseSaved(formatted, t.layer, t.absRoot, t.path, t.slug)
+	return saved, nil
+}
+
+// patch returns the file of t with the state it asks for, and the rule that
+// file reads as.
+func (t enabledTarget) patch(data string) (string, Rule, error) {
+	content, err := withEnabled(data, t.enabled)
+	if err != nil {
+		return "", Rule{}, err
+	}
+	if len(content) > maxRuleFileBytes {
+		return "", Rule{}, fmt.Errorf("%w: rule exceeds %d bytes", ErrInvalid, maxRuleFileBytes)
+	}
+	saved, err := parseSaved(content, t.layer, t.absRoot, t.path, t.slug)
+	if err != nil {
+		return "", Rule{}, err
+	}
+	// [DATA-LOSS] an edit that does not read back as asked never replaces the person's file.
+	if saved.Enabled != t.enabled {
+		return "", Rule{}, fmt.Errorf("%w: cannot set enabled of rule %q to %t", ErrInvalid, t.slug, t.enabled)
+	}
+	return content, saved, nil
 }
 
 // lockRoot acquires both an in-process mutex and an OS file lock inside root so

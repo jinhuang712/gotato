@@ -2,17 +2,25 @@ package rules
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
 
-const frontMatterFence = "---"
+const (
+	frontMatterFence = "---"
+	// utf8BOM is the byte order mark that some editors write first in a file.
+	utf8BOM    = "\uFEFF"
+	enabledKey = "enabled"
+)
 
 // Parse parses a Gotato atomic rule Markdown document with optional strict
 // YAML frontmatter. Bare Markdown without frontmatter receives default values:
-// Required=true, Priority=PriorityNormal, Enabled=true, Paths=nil.
+// Required=true, Priority=PriorityNormal, Enabled=true, Paths=nil. A leading
+// byte order mark is no part of the document, and blank lines may come before
+// the frontmatter. Bytes and Revision are those of content as it is.
 func Parse(content string) (Rule, error) {
-	normalized := strings.ReplaceAll(content, "\r\n", "\n")
+	normalized := strings.ReplaceAll(strings.TrimPrefix(content, utf8BOM), "\r\n", "\n")
 	r := Rule{
 		Required: true,
 		Priority: PriorityNormal,
@@ -31,39 +39,98 @@ func Parse(content string) (Rule, error) {
 
 func splitAndParseFrontMatter(normalized string, r *Rule) (string, error) {
 	lines := strings.Split(normalized, "\n")
-	if len(lines) == 0 || strings.TrimSpace(lines[0]) != frontMatterFence {
-		return normalized, nil
-	}
-	end := findClosingFence(lines[1:])
-	if end < 0 {
-		return "", fmt.Errorf("%w: unclosed frontmatter", ErrInvalid)
-	}
-	if err := parseFrontMatter(lines[1:end+1], r); err != nil {
+	fences, ok, err := findFrontMatter(lines)
+	if err != nil {
 		return "", err
 	}
-	return strings.TrimLeft(strings.Join(lines[end+2:], "\n"), "\n"), nil
+	if !ok {
+		return strings.TrimLeft(normalized, "\n"), nil
+	}
+	if err := parseFrontMatter(lines[:fences.end], fences.start+1, r); err != nil {
+		return "", err
+	}
+	return strings.TrimLeft(strings.Join(lines[fences.end+1:], "\n"), "\n"), nil
 }
 
-func findClosingFence(lines []string) int {
-	for i, line := range lines {
-		if strings.TrimSpace(line) == frontMatterFence {
-			return i
-		}
+// frontMatter is where the two fences of a document's frontmatter are, as
+// indexes of its lines.
+type frontMatter struct{ start, end int }
+
+// findFrontMatter returns the frontmatter of a document with no byte order
+// mark, split in lines with or without their endings. ok is false for bare
+// Markdown, whose first line that is not blank is no fence.
+func findFrontMatter(lines []string) (fences frontMatter, ok bool, err error) {
+	start := slices.IndexFunc(lines, func(line string) bool { return strings.TrimSpace(line) != "" })
+	if start < 0 || !isFence(lines[start]) {
+		return frontMatter{}, false, nil
 	}
-	return -1
+	length := slices.IndexFunc(lines[start+1:], isFence)
+	// [CONTRACT] frontmatter that is never closed is an error, so no rule loses its fields and is always on.
+	if length < 0 {
+		return frontMatter{}, false, fmt.Errorf("%w: unclosed frontmatter", ErrInvalid)
+	}
+	return frontMatter{start: start, end: start + 1 + length}, true, nil
+}
+
+func isFence(line string) bool { return strings.TrimSpace(line) == frontMatterFence }
+
+// withEnabled returns a document that Parse accepts with its enabled field set,
+// and every other byte as it is: the byte order mark, the line endings, the
+// comments, the order of the keys and the body.
+func withEnabled(content string, enabled bool) (string, error) {
+	text, marked := strings.CutPrefix(content, utf8BOM)
+	lines := strings.SplitAfter(text, "\n")
+	fences, ok, err := findFrontMatter(lines)
+	if err != nil {
+		return "", err
+	}
+	field := enabledKey + ": " + strconv.FormatBool(enabled)
+	if ok {
+		setEnabledLine(lines, fences, field, enabled)
+	} else {
+		end := lineEnding(lines[0])
+		lines[0] = frontMatterFence + end + field + end + frontMatterFence + end + end + lines[0]
+	}
+	if marked {
+		lines[0] = utf8BOM + lines[0]
+	}
+	return strings.Join(lines, ""), nil
+}
+
+// setEnabledLine writes the value into the enabled line of the frontmatter, or
+// field as a line of its own before the closing fence when there is none.
+func setEnabledLine(lines []string, fences frontMatter, field string, enabled bool) {
+	for i := fences.start + 1; i < fences.end; i++ {
+		key, rest, _ := strings.Cut(lines[i], ":")
+		if strings.TrimSpace(key) != enabledKey {
+			continue
+		}
+		old := stripInlineComment(strings.TrimSpace(rest))
+		lines[i] = key + ":" + strings.Replace(rest, old, strconv.FormatBool(enabled), 1)
+		return
+	}
+	lines[fences.end] = field + lineEnding(lines[fences.start]) + lines[fences.end]
+}
+
+func lineEnding(line string) string {
+	if strings.HasSuffix(line, "\r\n") {
+		return "\r\n"
+	}
+	return "\n"
 }
 
 // parseFrontMatter parses the supported frontmatter subset strictly so unknown
 // fields, malformed lists, or invalid path globs fail rather than silently
-// degrading a scoped rule into an unconditional one.
-func parseFrontMatter(lines []string, r *Rule) error {
+// degrading a scoped rule into an unconditional one. lines are those of the
+// document up to the closing fence, and the fields begin at start.
+func parseFrontMatter(lines []string, start int, r *Rule) error {
 	seen := map[string]bool{}
-	for i := 0; i < len(lines); i++ {
+	for i := start; i < len(lines); i++ {
 		trimmed := strings.TrimSpace(lines[i])
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
 		}
-		key, val, err := splitFrontMatterLine(trimmed, i+2)
+		key, val, err := splitFrontMatterLine(trimmed, i+1)
 		if err != nil {
 			return err
 		}
@@ -97,8 +164,8 @@ func applyFrontMatterField(key, val string, lines []string, idx int, r *Rule) (i
 		return idx, setDescription(val, r)
 	case "required":
 		return idx, setBoolField("required", val, &r.Required)
-	case "enabled":
-		return idx, setBoolField("enabled", val, &r.Enabled)
+	case enabledKey:
+		return idx, setBoolField(enabledKey, val, &r.Enabled)
 	case "priority":
 		return idx, setPriority(val, r)
 	case "paths":
@@ -177,7 +244,7 @@ func parseBlockList(lines []string, start int) ([]string, int, error) {
 		if !strings.HasPrefix(trimmed, "-") {
 			break
 		}
-		item, err := parseBlockListItem(trimmed, j+2)
+		item, err := parseBlockListItem(trimmed, j+1)
 		if err != nil {
 			return nil, j, err
 		}

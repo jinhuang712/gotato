@@ -23,6 +23,7 @@ const (
 	lockFileName = ".rules.lock"
 	dirMode      = 0o755
 	fileMode     = 0o644
+	tempFileMode = 0o600
 	tempRandSize = 8
 	// maxRuleFileBytes bounds a single atomic rule file read during scan/store operations.
 	maxRuleFileBytes = 256 << 10
@@ -222,37 +223,45 @@ func classifyOpenRuleErr(displayPath string, err error) error {
 }
 
 func readRegularRuleFile(root *os.Root, name, displayPath string) ([]byte, error) {
+	data, _, err := readRuleFileAndMode(root, name, displayPath)
+	return data, err
+}
+
+// readRuleFileAndMode reads a rule file and the permissions it has.
+func readRuleFileAndMode(root *os.Root, name, displayPath string) ([]byte, fs.FileMode, error) {
 	f, fi, err := openRegularRuleFile(root, name, displayPath)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer func() { _ = f.Close() }()
 	if fi.Size() > maxRuleFileBytes {
-		return nil, fmt.Errorf("%w: %s exceeds %d bytes", ErrInvalid, displayPath, maxRuleFileBytes)
+		return nil, 0, fmt.Errorf("%w: %s exceeds %d bytes", ErrInvalid, displayPath, maxRuleFileBytes)
 	}
 	data, err := io.ReadAll(io.LimitReader(f, maxRuleFileBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("rules: read %s: %w", displayPath, err)
+		return nil, 0, fmt.Errorf("rules: read %s: %w", displayPath, err)
 	}
 	if len(data) > maxRuleFileBytes {
-		return nil, fmt.Errorf("%w: %s exceeds %d bytes", ErrInvalid, displayPath, maxRuleFileBytes)
+		return nil, 0, fmt.Errorf("%w: %s exceeds %d bytes", ErrInvalid, displayPath, maxRuleFileBytes)
 	}
-	return data, nil
+	return data, fi.Mode().Perm(), nil
 }
 
-func checkTargetRevisionRoot(root *os.Root, name, displayPath string, expected *string) error {
-	f, _, err := openRegularRuleFile(root, name, displayPath)
+// checkTargetRevisionRoot checks the file a Save replaces against expected, and
+// returns the permissions to write it with: its own, or fileMode for a new one.
+func checkTargetRevisionRoot(root *os.Root, name, displayPath string, expected *string) (fs.FileMode, error) {
+	f, fi, err := openRegularRuleFile(root, name, displayPath)
 	if errors.Is(err, ErrNotFound) {
 		if expected != nil && *expected != "" {
-			return fmt.Errorf("%w: rule no longer exists", ErrConflict)
+			return 0, fmt.Errorf("%w: rule no longer exists", ErrConflict)
 		}
-		return nil
+		return fileMode, nil
 	}
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer func() { _ = f.Close() }()
-	return compareExpectedRevisionFile(f, displayPath, expected)
+	return fi.Mode().Perm(), compareExpectedRevisionFile(f, displayPath, expected)
 }
 
 func compareExpectedRevisionFile(f *os.File, displayPath string, expected *string) error {
@@ -307,18 +316,21 @@ func openLockFileRoot(root *os.Root, displayPath string) (*os.File, error) {
 	return f, nil
 }
 
-func writeAtomicRoot(root *os.Root, name, displayPath string, data []byte) error {
+// writeAtomicRoot replaces the rule file name with data, with the permissions
+// mode, in one rename.
+func writeAtomicRoot(root *os.Root, name, displayPath string, data []byte, mode fs.FileMode) error {
 	var suffix [tempRandSize]byte
 	if _, err := rand.Read(suffix[:]); err != nil {
 		return fmt.Errorf("rules: temp name for %s: %w", displayPath, err)
 	}
 	tempName := ".rule-" + hex.EncodeToString(suffix[:]) + ".tmp"
-	temp, err := root.OpenFile(tempName, os.O_CREATE|os.O_EXCL|os.O_WRONLY|oNoFollow, fileMode)
+	// [SECURITY] the temp file is the owner's alone until it is written, so nobody else reads a private rule on its way.
+	temp, err := root.OpenFile(tempName, os.O_CREATE|os.O_EXCL|os.O_WRONLY|oNoFollow, tempFileMode)
 	if err != nil {
 		return fmt.Errorf("rules: create temp for %s: %w", displayPath, err)
 	}
 	_, writeErr := temp.Write(data)
-	err = errors.Join(writeErr, temp.Chmod(fileMode), temp.Sync(), temp.Close())
+	err = errors.Join(writeErr, temp.Chmod(mode), temp.Sync(), temp.Close())
 	if err != nil {
 		_ = root.Remove(tempName)
 		return fmt.Errorf("rules: write %s: %w", displayPath, err)
