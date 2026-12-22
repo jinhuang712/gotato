@@ -315,6 +315,9 @@ func spawnWaitResult(childID, output string, meta map[string]string, outcome run
 		text = fmt.Sprintf("Completed (session %s).", childID)
 	} else if text == "" {
 		text = fmt.Sprintf("(session %s completed with no text reply)", childID)
+	} else if output == "" {
+		// [CONTRACT] The caller reads only this text, so it names the Session a send can follow up on; a reply in a required format stays as written.
+		text = fmt.Sprintf("[spawn session=%s]\n%s", childID, text)
 	}
 	return models.ToolResult{
 		Status:   models.ToolResultStatusOK,

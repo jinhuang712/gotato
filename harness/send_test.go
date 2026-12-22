@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -155,6 +157,68 @@ func TestSendSteerInterruptQueueAndMustRespond(t *testing.T) {
 	eventually(t, "parent and peer idle after reply", func() bool {
 		return !r.h.isRunning(parent.ID) && !r.h.isRunning(peerID) && r.h.Runner().ActiveRuns() == 0
 	})
+}
+
+// A caller follows up on a helper it waited for, knowing it only by the text of
+// the spawn result. The helper still has its context, so it answers with a
+// detail its report left out.
+func TestSendFollowsUpOnAWaitSpawnByItsResultText(t *testing.T) {
+	t.Parallel()
+	const detail = "retry-budget-7"
+	spawnResult := regexp.MustCompile(`^\[spawn session=([^\s\]]+)\]\nhelper-report$`)
+	probe := testkit.NewFakeTool("helper_probe", detail)
+	replies := make(chan contract.AgentEnvelope, 1)
+	unaddressed := make(chan string, 1)
+	call := func(id models.ToolCallID, tool string, args any) (testkit.Script, error) {
+		raw, err := json.Marshal(args)
+		return testkit.ToolCalls(models.ToolCall{ID: id, ToolID: tool, Arguments: raw}), err
+	}
+	r, _ := newFuncRig(t, func(_ context.Context, req models.ModelRequest) (testkit.Script, error) {
+		results := testkit.ToolResults(req)
+		envelope, framed := contract.ParseAgentEnvelope(lastUserText(req))
+		isParent := strings.Contains(testkit.UserText(req), "ask-helper")
+		switch {
+		case isParent && framed:
+			replies <- envelope
+			return testkit.Text("parent-done"), nil
+		case isParent && len(results) == 0:
+			return call("sp", contract.ToolSpawn, contract.SpawnArgs{Prompt: "helper-task"})
+		case isParent && len(results) == 1:
+			match := spawnResult.FindStringSubmatch(results[0])
+			if match == nil {
+				unaddressed <- results[0]
+				return testkit.Text("parent-gave-up"), nil
+			}
+			return call("ask", contract.ToolSend, contract.SendArgs{To: match[1], Message: "what did the probe say?", Expect: contract.SendExpectMustRespond})
+		case isParent:
+			return testkit.Text("parent-waiting"), nil
+		case lastIsToolResult(req):
+			return testkit.Text("helper-report"), nil
+		case framed:
+			return call("reply", contract.ToolSend, contract.SendArgs{To: envelope.From, Message: "probe said " + strings.Join(results, "|")})
+		default:
+			return call("probe", "helper_probe", struct{}{})
+		}
+	}, func(c *testConfig) { c.Tools = []models.Tool{probe} })
+
+	parent := r.create(t.TempDir())
+	if status, code := r.prompt(parent.ID, contract.Prompt{Text: "ask-helper"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d %s", status, code)
+	}
+	select {
+	case text := <-unaddressed:
+		t.Fatalf("spawn result = %q, want the line [spawn session=<id>] and then the report", text)
+	case reply := <-replies:
+		// One use of the probe: the helper answered from its context, and is the Session that reported.
+		uses := probe.Uses()
+		if len(uses) != 1 || reply.From != string(uses[0].SessionID) || reply.Body != "probe said "+detail {
+			t.Errorf("reply = %+v, probe uses = %+v, want %q from the one Session that probed", reply, uses, detail)
+		}
+	case <-time.After(waitFor):
+		_, sent := r.findToolResult(parent.ID, "ask")
+		t.Fatalf("no reply from the helper; the follow-up send answered %q", sent)
+	}
+	eventually(t, "runs settled", func() bool { return r.h.Runner().ActiveRuns() == 0 })
 }
 
 func lastIsToolResult(req models.ModelRequest) bool {

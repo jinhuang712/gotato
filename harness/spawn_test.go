@@ -70,6 +70,19 @@ func (r *rig) findToolResult(sessionID string, callID models.ToolCallID) (*model
 	return nil, ""
 }
 
+// wantSpawnReport fails the test unless the spawn call answered with the
+// Session of its metadata on the first line, and then exactly report.
+func (r *rig) wantSpawnReport(sessionID string, callID models.ToolCallID, report string) {
+	r.t.Helper()
+	tr, text := r.findToolResult(sessionID, callID)
+	if tr == nil || tr.Status != models.ToolResultStatusOK || tr.Metadata[contract.MetaSessionID] == "" {
+		r.t.Fatalf("spawn %s = %+v text=%q, want an OK result with a session_id", callID, tr, text)
+	}
+	if want := "[spawn session=" + tr.Metadata[contract.MetaSessionID] + "]\n" + report; text != want {
+		r.t.Errorf("spawn %s = %q, want %q", callID, text, want)
+	}
+}
+
 func TestSpawnWaitParallelAndProgress(t *testing.T) {
 	t.Parallel()
 	var inFlight, peak atomic.Int32
@@ -317,10 +330,7 @@ func TestSpawnDetachForkSurvivesParentDeleteAndHumanResetsDepth(t *testing.T) {
 		t.Fatalf("human prompt on detached = %d %s", status, code)
 	}
 	eventually(t, "detached human turn done", func() bool { return r.runsEnded(childID, core.RunStatusCompleted) == 2 })
-	subRes, subText := r.findToolResult(childID, "sub-after-human")
-	if subRes == nil || subRes.Status != models.ToolResultStatusOK || subText != "grand-ok" {
-		t.Fatalf("detached spawn after human reset = %+v text=%q", subRes, subText)
-	}
+	r.wantSpawnReport(childID, "sub-after-human", "grand-ok")
 }
 
 func TestSpawnNotifyWakesIdleParentOnce(t *testing.T) {
@@ -726,10 +736,7 @@ func TestSpawnOutputModesAndDiscipline(t *testing.T) {
 	if strings.Contains(noneText, "VERBOSE_SECRET_MUST_NOT_REACH_PARENT") || !strings.HasPrefix(noneText, "Completed (session ") {
 		t.Errorf("output='none' wait result = %q, want completion status only", noneText)
 	}
-	_, defText := r.findToolResult(parent.ID, "m-def")
-	if defText != "concise-answer" {
-		t.Errorf("default result = %q, want concise-answer", defText)
-	}
+	r.wantSpawnReport(parent.ID, "m-def", "concise-answer")
 	if strings.Contains(callbackText, "BG_VERBOSE_MUST_NOT_REACH_PARENT") || !strings.HasSuffix(strings.TrimSpace(callbackText), "completed") {
 		t.Errorf("notify output='none' leaked body: %q", callbackText)
 	}

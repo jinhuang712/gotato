@@ -100,6 +100,8 @@ A conversation of an earlier version goes on as it is. Its first request after t
 
 `spawn` takes an optional `scenario`, the name of a kind of work: `advising`, `code-review`, `investigation`, `plan-review`, `reading` or `search`, or one a person adds. `models.json` presets the context, model and effort of each under `scenarios`, `GET` and `POST /daemon/v1/scenarios` read and change them, and the model is told which there are. A spawn in the background that fails now says why, as one that is waited for does. `harness.Models` has two more methods, `Scenarios` and `SetScenario`, which an implementation of it must add.
 
+A default `spawn` in `wait` mode now puts `[spawn session=<id>]` above the reply. The caller can use that ID with `send` to ask the same Session a follow-up question. Before, only the stored metadata identified the Session. An explicit `output` format still returns the reply alone.
+
 What the model reads of `spawn` is short now: the tool starts another conversation to work on a prompt, and its arguments say the rest. A spawned conversation is told that it cannot spawn another.
 
 `spawn` takes an optional `model`, as `provider/model`, beside `effort`. The caller decides both, and a spawned conversation runs on the caller's own when it names none. A model that is not offered starts nothing, and the refusal lists the models and efforts that can be named. The result's metadata has `child_model`.
