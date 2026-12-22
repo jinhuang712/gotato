@@ -58,7 +58,7 @@ The table shows the harness as a service and the two places it is meant to run, 
 | `harness/accounts` | One person's keys and choices: the key file and the choices file, read and written, which models are shown and which is the default. It gives the harness its models, on the providers of the module `models` |
 | `harness/softceiling` | The size to compact at that best balances cost and compactions for the person's own work, worked out from the Events of their Sessions: what a compaction makes the model read again, and a replay of the requests at each size (*A suggested size to compact at*) |
 
-The Orchestration Service implements `spawn`, `send`, `peek` and the Daemon Scheduler inside `harness/`. Desktop views follow separately. The standalone command and Desktop pass `mcp.NewToolProvider` to `cli.Command` for the Daemon and temporary Runs. An embedding program can leave `ToolProvider` nil. Then it reads no MCP configuration and starts no servers. A mounted provider can discover the first enabled server on the next admission. The Daemon reports mounted capabilities in `Status.Extensions`.
+The Orchestration Service implements `spawn`, `send`, `peek`, `control` and the Daemon Scheduler inside `harness/`. Desktop views follow separately. The standalone command and Desktop pass `mcp.NewToolProvider` to `cli.Command` for the Daemon and temporary Runs. An embedding program can leave `ToolProvider` nil. Then it reads no MCP configuration and starts no servers. A mounted provider can discover the first enabled server on the next admission. The Daemon reports mounted capabilities in `Status.Extensions`.
 
 <a id="harness-spec-architecture-import"></a>
 ## Import boundaries
@@ -80,7 +80,7 @@ Two constraints from [DESIGNS.md](../DESIGNS.md) and the layers of the repositor
 | Layer / Service | Location | Owns | Must not own |
 |---|---|---|---|
 | **Entry points** | `cmd/gotato-desktop/`, `harness/cmd/gotato/` | Client startup, Daemon self-spawn (`os.Executable()` with `Setsid: true` when no Daemon socket answers), `daemon` mode, the command's flags, text and JSONL output | Business logic, tool loops, state machines |
-| **Session & Orchestration Service** | `harness/` | `host.Runner` admission, multi-agent `spawn`/`send`/`peek`, collaboration groups and orchestration metadata (`Session.Metadata`), harness-framed completion callbacks and peer envelopes, persisted `after`/`every`/`cron` Scheduler, Objective State Machine, the Agent's Semantic State as reported, lease manager | `window/` or MyGo imports; UI layout state; Runtime internal shortcuts |
+| **Session & Orchestration Service** | `harness/` | `host.Runner` admission, multi-agent `spawn`/`send`/`peek`/`control`, collaboration groups and orchestration metadata (`Session.Metadata`), harness-framed completion callbacks and peer envelopes, persisted `after`/`every`/`cron` Scheduler, Objective State Machine, the Agent's Semantic State as reported, lease manager | `window/` or MyGo imports; UI layout state; Runtime internal shortcuts |
 | **Service Registry and optional MCP adapter** | `harness/registry`, `harness/cmd/mcp` | Workspace snapshots, per-Run tool selection, shared connections and their release | Direct UI updates or changes to an in-flight Run's prefix |
 | **Shared Sandbox / Execution Service** | `harness/` | Shared workspace execution for minimal env tools (`read`, `write`, `edit`, `bash`) and `view`, background tasks, changed-file & read-file ledger | Dedicated `search` tool; per-tool approval prompts |
 | **Store Service & Model Gateway** | `harness/`, `harness/accounts` | File store (later SQLite if needed), `Liveness`, `Claim`/`Epoch`, `adapters/http` SSE transport, a person's keys and choices over the providers of `models` | UI-specific state; custom runtime forks; knowledge of a provider |
@@ -108,8 +108,27 @@ The steps describe the Daemon on a desk, the one deployment built so far.
 2. **Objective code state vs Agent semantic state (`006`):**
    - **Code State Machine (0 token cost, always authoritative):** `Lifecycle` (`created`, `idle`, `running`, `draining`, `set_aside`, `deleted` + `last_run_outcome`), live `Activity` (`idle`, `compacting`, `waiting_model`, `streaming_reply`, `running_tool`, `waiting_subagents`), `Changed files` / `Files` / `Skills` / `MCP servers` / `Sub-agents` / `Background tasks`, and exact `tokens`/`cost`/`latency` telemetry.
    - **Agent Semantic State (`update_session`):** Optional unified tool reporting `Title`, `Status`, and `Progress` (`steps: [{label, state: pending|in_progress|done|blocked}]` with percentages computed by code). Trivial turns skip it; a report counts once the tool accepted it, and code changes none of it when Runs stop or fail. The harness writes the Title to Session metadata during the Run. The Record and Session stream carry that write as `metadata_changed`.
-3. **Multi-agent orchestration (`006`, *Sub-agents as lightweight tool calls (spawn, send, peek and the scheduler)*):** `spawn` creates ordinary `core.Session` instances. Membership and lineage live in `Session.Metadata`. Within a collaboration group, `send` delivers messages and `peek` reads committed history. The Daemon matches a waiting `send` to a single explicit reply and returns it as the tool result. Spawned Sessions start either fresh or forked from the caller's history and prompt cache (`wait`, `notify`, `detach`, or scheduled via `after`/`every`/`cron`), and inter-session messages and completion callbacks enter as harness-framed user envelopes (`timeline.Item.Agent`).
+3. **Multi-agent orchestration (`006`, *Sub-agents as lightweight tool calls*):** `spawn` creates ordinary `core.Session` instances. Membership and lineage live in `Session.Metadata`. Within a collaboration group, `send` delivers messages and `peek` reads committed history. Only the caller that owns a helper can use `control` on it. The Daemon matches a waiting `send` to a single explicit reply and returns it as the tool result. Spawned Sessions start either fresh or forked from the caller's history and prompt cache (`wait`, `notify`, `detach`, or scheduled via `after`/`every`/`cron`), and inter-session messages and completion callbacks enter as harness-framed user envelopes (`timeline.Item.Agent`).
 4. **Crash recovery boundary (`006`):** A planned stop drains to Safe Points, and an upgrade leaves a Run to finish. Unexpected `SIGKILL` or power loss leaves an uncommitted mid-tool boundary: on recovery, code ends the Run as interrupted and stores no result for a dangling `ToolCallStarted`; the runtime answers it at the next load, noting unknown external side effects, and recovery judgment goes back to the model rather than to a blind automatic tool replay (*An interrupted call is left to the model, and the harness writes no result for it*).
+
+<a id="harness-spec-session-control"></a>
+## Control a Session and its helpers
+
+The Daemon applies the [Run state machine](../../runtime/specs/session.md#runtime-spec-session-pause) to each Session. When a person pauses the main Session, the Daemon also pauses dependent work across the desk's Daemons. Each Run can reach its next safe point at a different time.
+
+```text
+ Session                 Before       User pauses       User resumes
+ Main                    running  ──▶ paused        ──▶ running
+ ├─ Helper A             running  ──▶ paused        ──▶ running
+ └─ Helper B             paused   ──▶ paused        ──▶ paused
+ Independent (detach)    running  ──▶ running       ──▶ running
+```
+
+A resume lifts only the pause that the caller placed. In this example B had its own pause before the person paused the main Session. An Agent cannot lift a person's pause. While paused, a Session can still receive a queued message through `send` and a peer can read its history with `peek`. Neither operation resumes the Loop.
+
+A Client calls `POST /daemon/v1/sessions/{id}/pause` or `POST /daemon/v1/sessions/{id}/resume` without a body. A 204 acknowledges the request. A running Session's `pause` field says `pausing` while work finishes and `paused` once the Loop waits; it is absent when no pause applies. Across local desk Daemons, pause and resume fan out to peer Daemons (`RunningSession.Pause` and `Status.Paused` keep pause state visible and let newly woken helpers on peer Daemons join active person pauses).
+
+The `control(session_id, action)` tool runs behind `pick`/`call` alongside `spawn`, `send` and `peek`, and acts on the caller's own dependent Session. The actions are `pause`, `resume`, `terminate` and `detach`. Termination uses Abort and keeps the Session. Detach keeps its ID, history and collaboration group, stops future completion reports to the parent and makes the Session independent of parent deletion. An inline helper still awaited by its caller must finish first. A fork that needs the parent's stored Segments or large results stays attached. To give that work a copy of its history from the start, use `spawn(context="fork", mode="detach", …)`.
 
 <a id="harness-spec-architecture-testing"></a>
 ## Testing architecture

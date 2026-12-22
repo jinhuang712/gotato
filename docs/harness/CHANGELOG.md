@@ -12,6 +12,8 @@
 <a id="harness-changelog-sessions-and-the"></a>
 ### Sessions and the Daemon
 
+`Client.Pause` and `Client.Resume` hold and release work through the Daemon, fanning out across local desk Daemons (`Status.Paused` and `RunningSession.Pause`). `SessionInfo.Pause` distinguishes `pausing` from `paused` while `Running` stays true.
+
 A Run outlives an upgrade: the upgraded program starts a Daemon of its own for new and idle conversations, and the old Daemon finishes the Runs it has and then ends. Through either Daemon a Client sees and drives the Runs of the other, after an upgrade as when the window and `gotato` are used side by side: the list shows them as running, a reply arrives as it is written, a message and a Stop reach the Run, and background tasks are listed and stopped. Before, a conversation that ran in another Daemon looked idle, and a prompt for it was refused as busy. The Daemon's status lists the conversations it runs as `running`, and a conversation's stream that has to move ends with a `reconnect` event whose `why` is `moved`.
 
 `timeline.State.FileEdits` reads a changed path’s successful edits from recorded calls. It distinguishes new files, excerpts, consecutive full writes and changes with no recorded comparison. No extra file contents are saved.
@@ -97,7 +99,7 @@ Every built-in tool takes an optional `tool_call_recap`: a few words with no pun
 
 Before, a region was 4 numbers in the image's pixels (`{"x": 3000, "y": 2400, "width": 1000, "height": 600}`), and `tiles` and `zoom` were arguments; now a region is 4 edges in percent (`{"left": 75, "top": 80, "right": 100, "bottom": 100}`), `tiles` and `zoom` are gone, and `view` cuts and enlarges by itself.
 
-The default local tool list contains only `bash`, `read`, `edit`, `write`, `view`, `pick` and `call`. The model now uses `call` for `spawn`, `send`, `peek`, `read_result` and `read_segment`, which used to be declared separately. It also uses `call` for `update_session`, the web tools, `remember`, skills and MCP tools. The model can use a definition it has already seen or look one up with `pick`. Changes append a notice while the tool list stays fixed.
+The default local tool list contains only `bash`, `read`, `edit`, `write`, `view`, `pick` and `call`. The model now uses `call` for `spawn`, `send`, `peek`, `control`, `read_result` and `read_segment`, which used to be declared separately. It also uses `call` for `update_session`, the web tools, `remember`, skills and MCP tools. The model can use a definition it has already seen or look one up with `pick`. Changes append a notice while the tool list stays fixed.
 
 - before, a request declared the tools of the MCP servers a conversation started with, `mcp_search`, `call_tool`, `load_skill` and `remember`; now it declares none of them, and the notices `mcp_changed`, `tool_disabled` and `tool_enabled` are gone;
 - before, a tool of an MCP server whose effect or schema had changed since the conversation began was refused; now each Run lists its servers anew, and a call reaches the tool as that Run listed it;
@@ -108,13 +110,15 @@ A conversation of an earlier version goes on as it is. Its first request after t
 
 `spawn` takes an optional `scenario`, the name of a kind of work: `advising`, `code-review`, `investigation`, `plan-review`, `reading` or `search`, or one a person adds. `models.json` presets the context, model and effort of each under `scenarios`, `GET` and `POST /daemon/v1/scenarios` read and change them, and the model is told which there are. A spawn in the background that fails now says why, as one that is waited for does. `harness.Models` has two more methods, `Scenarios` and `SetScenario`, which an implementation of it must add.
 
+`control` lets the caller pause, resume, terminate or detach its own helper. A pause keeps the Run alive. Termination ends the Run and keeps the Session. A detached Session becomes independent.
+
 `send` returns on delivery unless the caller requests `mode="wait"`. A waiting call takes one reply from the target, matched by `reply_to`, for up to 60 seconds. The reply becomes the tool result. It does not also start a Run in the caller. Canceling the wait leaves the delivered message with the target. An asynchronous `send` with `expect="must_respond"` still requests a separate message.
 
 `peek` reads a peer's committed messages, replies, tool calls and results without waking it. Both tools require membership in the same collaboration group. A page defaults to the last 10 entries. Use `before` for older entries and `after` for newer ones. With `follow=true` the call waits up to 30 seconds for a new entry after that cursor, or from the current end when the caller gives no cursor. Even an empty page returns a cursor for the next call.
 
 A default `spawn` in `wait` mode now puts `[spawn session=<id>]` above the reply. The caller can use that ID with `send` to ask the same Session a follow-up question. Before, only the stored metadata identified the Session. An explicit `output` format still returns the reply alone.
 
-What the model reads of `spawn` is short now: the tool starts another conversation to work on a prompt, and its arguments say the rest. A spawned conversation is told that it cannot spawn another.
+With sub-agents enabled, the `<collaboration>` instruction describes how to use separate Sessions for focused context, parallel work and independent judgment, leaving the choice of task to the Agent. The tool definitions behind `pick`/`call` explain how to start with a prompt, redirect ongoing work, read results and control helpers. A spawned conversation is told that it cannot spawn another.
 
 `spawn` takes an optional `model`, as `provider/model`, beside `effort`. The caller decides both, and a spawned conversation runs on the caller's own when it names none. A model that is not offered starts nothing, and the refusal lists the models and efforts that can be named. The result's metadata has `child_model`.
 
@@ -148,7 +152,9 @@ An interactive text prompt shows a small moving G on the terminal while waiting 
 
 The bundled CLI can use `--desktop` with a new or resumed prompt. Both clients observe one Run. A distinct `request_id` associates submitted prompts with their events. Session filtering and `--continue` match a folder even when Desktop opened it through a symbolic link.
 
-Prompt input accepts arguments, pipes, files, attachments and batches. Preview with `--dry-run`. `--format json` produces one result and `--json` produces event lines. Inspect runs and entry numbers with `gotato session history ID`, and fork from mid-session or mid-Run points with `--at SEQ` or `--before MSG` (plus `--cd DIR` and `--title TEXT`) through either `gotato session fork` or one-step `gotato --resume ID --fork`. Pass `--no-subagents` on a new or forked session (or `NoSubagents: true` on `POST /daemon/v1/sessions` / `POST /daemon/v1/sessions/{id}/fork`) to omit `spawn`, `send` and `peek` from `request.Tools` and remove delegation guidance without affecting other sessions on the same Daemon. See the [CLI guide](README.md#harness-readme-run) for exits and diagnostics.
+`gotato session pause ID` asks a live Run and its helpers to pause. `gotato session resume ID` releases that pause. `--resume ID` still sends a new prompt to an idle Session. `gotato session show ID` now reads a single Session directly (`GET /daemon/v1/sessions/{id}`) so it also inspects helpers and reports `pause`.
+
+Prompt input accepts arguments, pipes, files, attachments and batches. Preview with `--dry-run`. `--format json` produces one result and `--json` produces event lines. Inspect runs and entry numbers with `gotato session history ID`, and fork from mid-session or mid-Run points with `--at SEQ` or `--before MSG` (plus `--cd DIR` and `--title TEXT`) through either `gotato session fork` or one-step `gotato --resume ID --fork`. Pass `--no-subagents` on a new or forked session (or `NoSubagents: true` on `POST /daemon/v1/sessions` / `POST /daemon/v1/sessions/{id}/fork`) to disable `spawn`, `send`, `peek` and `control` (omitting them from `tools_offered`, `pick` and `call`) and remove `<collaboration>` guidance without affecting other sessions on the same Daemon. See the [CLI guide](README.md#harness-readme-run) for exits and diagnostics.
 
 `gotato config scenarios list`, `set NAME` and `remove NAME` read and change what a conversation spawned for a kind of work runs on. `set` keeps what its flags do not name.
 

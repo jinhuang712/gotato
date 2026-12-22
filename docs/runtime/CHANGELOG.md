@@ -115,6 +115,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 <a id="runtime-changelog-runs"></a>
 ### Runs
 
+- Added: `Session.Pause`, `Resume` and `PauseState`, also available through `Runner.PauseSession`, `ResumeSession` and `PauseState`, let a caller hold a Run between calls (carrying active keys across automatic follow-on Runs and preserving queued Steers on unretried context overflow) and continue it without adding a Message.
 - Fixed: `core` tracks the journal's open turn in `Session.openSpan` as `turn_started` and `turn_ended` are written (restoring the prior turn on a failed write), so concurrent `writeEvents` calls such as `metadata_changed` cannot be stamped with a staged next turn before `turn_started` is numbered.
 - Changed: `core` tool argument schema validation rejects undeclared properties in deterministic sorted key order and lists the schema's allowed property names in the error message.
 - Fixed: `core` refreshes an empty `ToolSetSpec.Description` right after a lazy `ToolSet` resolves its Tools on its first Run and freezes it thereafter, so lazy ToolSets (such as MCP servers) carry their description from Turn 1 of the first Run without changing the tool catalog prefix on the second Run.

@@ -157,9 +157,11 @@ A message for a Run goes to the Writer; an Instance that is not the Writer says 
    │ ◀──────────────────────────── A's answer, relayed ────────────────────│
 ```
 
-`not_writer` is the answer for a Steer, a FollowUp, an Interrupt, a Notice, an Abort, a delete or a `Runner.SetMetadata` call, because each takes effect in the Writer's own process. It says Not run, so the caller can send it again. Forwarding goes only to an address the team allows, never follows a redirect, and never forwards a request that was forwarded already. A new Run on a Session another Instance is running waits for the Writer up to a bound, then gets `busy` with `retry_after_ms`.
+`not_writer` is the answer for a Steer, a FollowUp, an Interrupt, a Notice, a Pause, Resume, PauseState query, Abort, delete or a `Runner.SetMetadata` call, because each takes effect in the Writer's own process. It says Not run, so the caller can send it again. Forwarding goes only to an address the team allows, never follows a redirect, and never forwards a request that was forwarded already. A new Run on a Session another Instance is running waits for the Writer up to a bound, then gets `busy` with `retry_after_ms`.
 
 On the Writer's Instance, `Runner.SetMetadata` stores and publishes each changed key as `metadata_changed`. During a saved Run the Event carries the open Run and Turn. An empty value deletes the key. Between Runs the Runner claims and releases the Session for the write. If a local Run is unsaved or releasing the Session, the call waits for the Session lock.
+
+For a live Run, `Runner.PauseSession(ctx, sessionID, runID, key)`, `Runner.ResumeSession(ctx, sessionID, runID, key)` and `Runner.PauseState(ctx, sessionID)` expose [the Loop's pause state](session.md#runtime-spec-session-pause). Active keys carry onto an automatic follow-on Run started for queued messages and can be lifted with either the original or follow-on Run ID. The Writer keeps the Claim and the Run's place in admission. With no Run in flight these calls return `ErrNoRun`. An Abort, Close or the deadline of a Drain can still stop a paused Run.
 
 <a id="runtime-spec-host-bounded-writes"></a>
 ## Bounded writes
@@ -171,4 +173,4 @@ A write of the Writer has a bound of its own, so a Run's last write outlives a c
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [The store is the only truth](../DESIGNS.md#the-store-is-the-only-truth), [Stay inside the boundary](../DESIGNS.md#stay-inside-the-boundary), [No instance is special](../DESIGNS.md#no-instance-is-special) and [A Session has one writer at a time](../DESIGNS.md#a-session-has-one-writer-at-a-time), *Many instances*, and decisions *The store is the truth, and memory is a cache*, *One writer per Session, by a claim with an epoch*, *No Session is bound to an instance, and many instances behave like one*, *Correctness is Gotato's, routing is the infrastructure's*, *Instances coordinate through the store's conditional writes, with one liveness row each*, *A warm copy is a cache with a head check, not a lock*, *When the hash missed, the answer names the writer* and *The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API*.
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.3 -->

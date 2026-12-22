@@ -109,6 +109,35 @@ Each arrow to the Store is a Step, and a Step is written before the next one beg
 
 The model call is written before it is made, so a Writer that has lost its Claim stops at step 2, before it spends a model call. Results commit in the order the model asked for them, even when the Tools ran in parallel. A crash loses at most the Step in flight: a Tool call that started has an unknown outcome, a reply cut off mid-stream is kept as a Cut-off reply with a notice that it was cut, and the next Instance ends the Run as `failed` with the cause `interrupted`.
 
+<a id="runtime-spec-session-pause"></a>
+## Pause and resume a Run
+
+Pause lets the caller inspect a live Run and then continue it without adding a Message. The diagram shows one Session. Everything inside the box belongs to the same Run.
+
+```text
+                          Idle
+              new Run       │ ▲     completion, failure,
+                            │ │     deadline or Abort
+         ┌──────────────────┼─┴────────────────────┐
+         │                  ▼                      │
+         │     ┌──────── Running ◀─────────┐       │
+         │     │                           │       │
+         │   Pause                       Resume    │
+         │     │                           │       │
+         │     ▼                           │       │
+         │  Pausing ── next safe point ─▶ Paused   │
+         └─────────────────────────────────────────┘
+```
+
+- **Pausing** lets a model call or group of Tools already in flight finish. A final answer can still complete the Run.
+- **Paused** holds the Loop before it starts another model call or group of Tools. Messages can wait in the queue. Only a resume can let work proceed.
+- **Resume** continues from that point with the same Run ID. The model sees no extra prompt or notice, and completed calls stay completed.
+- **Abort** can end the Run from any state in the box. The Session keeps its committed history. The next request starts a new Run.
+
+A pause belongs to the live Run and stays in force across an automatic follow-on Run started for messages the Run left queued. Its deadline still applies. If its Writer dies, ordinary interruption recovery applies. The [harness](../../harness/specs/ARCHITECTURE.md#harness-spec-session-control) decides which other Sessions a person can pause with it.
+
+Use `Session.Pause(runID, key)` and pass the returned Run ID (or the follow-on Run ID once carried) and the same key to `Session.Resume`. With an empty ID, Pause takes the Run in flight. Repeating a key has no additional effect. Each key holds the Run independently. `Session.PauseState()` reports the Run ID, keys and whether the Loop is waiting. A retry inside an in-flight provider call keeps its backoff and retry budget; on context overflow without a shortening retry, a queued Steer stays for the follow-on Run rather than being left unanswered.
+
 <a id="runtime-spec-session-how-a-run-ends"></a>
 ## How a Run ends
 
