@@ -41,11 +41,14 @@ func (k *kit) wideInspection(contents func()) {
 	})
 }
 
+// sectionHeadHeight is the height of a page section title row, in points.
+const sectionHeadHeight = cardRow + 4
+
 // section builds one section of a page: a title and its lines under it. It
 // has no ground and no edge.
 func (k *kit) section(title string, lines func()) ui.Element {
 	return ui.Column().Children(func() {
-		ui.Row().Style(s.Height(cardRow + 4)).Children(func() {
+		ui.Row().Style(s.Height(sectionHeadHeight)).Children(func() {
 			ui.Text(title).Style(s.FontSize(sizeUI), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		})
 		lines()

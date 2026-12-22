@@ -73,10 +73,13 @@ func (k *kit) fold(f folding, head func(shown *ui.Animated), body func()) {
 	})
 }
 
+// foldChevronSize is the size of a fold chevron icon, in points.
+const foldChevronSize = iconSize - 4
+
 // foldChevron builds the chevron of a line that work folds to, which turns
 // as far as shown says the lines are open.
 func foldChevron(shown *ui.Animated) {
-	ui.Icon(iconRight).Style(s.Width(iconSize-4), s.Height(iconSize-4), ui.LivePose(func() s.Transform {
+	ui.Icon(iconRight).Style(s.Width(foldChevronSize), s.Height(foldChevronSize), ui.LivePose(func() s.Transform {
 		return s.Transform{Rotate: quarterTurn * shown.Get()}
 	}))
 }
@@ -119,11 +122,13 @@ var pillMotion = s.Of(
 // pillRise is how far the pill rises as it comes, in points.
 const pillRise = 6
 
-// The sizes of the completion and failure marks, in points.
+// The sizes and corner radii of the completion and failure marks, in points.
 const (
-	tickRound = 13
-	tickSize  = 12
-	failSize  = 7
+	tickRound  = 13
+	tickRadius = tickRound / 2.0
+	tickSize   = 12
+	failSize   = 7
+	failRadius = failSize / 2.0
 )
 
 // iconTick is the tick in the mark of a result that is new.
@@ -138,11 +143,11 @@ func (k *kit) stateMark(state cardState) {
 	case cardRunning:
 		mark = twinMark.element(headIcon)
 	case cardDone:
-		mark = ui.Box().Style(s.Width(tickRound), s.Height(tickRound), s.Radius(tickRound/2.0), s.Background(ink), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+		mark = ui.Box().Style(s.Width(tickRound), s.Height(tickRound), s.Radius(tickRadius), s.Background(ink), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			ui.Icon(iconTick).Style(s.Width(tickSize), s.Height(tickSize), s.TextColor(k.look.chrome))
 		})
 	case cardFailed:
-		mark = ui.Box().Style(s.Width(failSize), s.Height(failSize), s.Radius(failSize/2.0), s.Background(ink))
+		mark = ui.Box().Style(s.Width(failSize), s.Height(failSize), s.Radius(failRadius), s.Background(ink))
 	default:
 		return
 	}

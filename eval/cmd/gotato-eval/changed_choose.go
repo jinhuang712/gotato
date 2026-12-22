@@ -39,7 +39,7 @@ var triggers = []trigger{
 	// harness/mcppool is where an older tree keeps the pool.
 	{paths: []string{"adapters/mcp/", "harness/cmd/", "harness/mcppool/", "harness/mcp.go"}, suites: []string{"mcp"}},
 	// The protocol tools and the instruction.
-	{paths: []string{"harness/protocol/", "harness/registry/instruction.go"}, suites: []string{"smoke"}},
+	{paths: []string{"harness/protocol/", "harness/registry/instruction.go", "harness/registry/render.go"}, suites: []string{"smoke"}},
 	// The spawn tool: its description, its arguments and what a spawned Session is told.
 	{paths: []string{"harness/spawn", "harness/orch.go", "harness/contract/agent.go"}, suites: []string{"delegation"}},
 	// How the rules and skills of a folder are found and loaded, and how a

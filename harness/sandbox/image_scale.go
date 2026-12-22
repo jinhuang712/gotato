@@ -9,11 +9,14 @@ type tap struct {
 	toward float64
 }
 
+// pixelCenter is the offset from a pixel's leading edge to its center.
+const pixelCenter = 0.5
+
 // taps places m target pixels over n source pixels, from first.
 func taps(first, n, m int) []tap {
 	out := make([]tap, m)
 	for i := range out {
-		at := min(max((float64(i)+0.5)*float64(n)/float64(m)-0.5, 0), float64(n-1))
+		at := min(max((float64(i)+pixelCenter)*float64(n)/float64(m)-pixelCenter, 0), float64(n-1))
 		lo := int(at)
 		out[i] = tap{lo: first + lo, hi: first + min(lo+1, n-1), toward: at - float64(lo)}
 	}
