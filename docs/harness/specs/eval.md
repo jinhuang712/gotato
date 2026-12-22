@@ -133,7 +133,7 @@ Two readings in `report` and `diff` come directly from the saved trace. `tool_re
 | Sub-agents (delegation & communication quality) | `D4.B4` · `D4.B5` · `D4.B6` | no |
 | The Tier 0 tests and the measuring scripts, outside `/eval/` | `D2.L5` · `D5.S1` · `D5.S2` · `D5.S4` · `D5.S5` · `D5.S6` · `D5.S7` · `D5.S8` · `D6.R1` · `D6.R2` · `D6.R3` · `D6.R4` · `D6.R5` | |
 
-A false completion (`D1.T5`) is a Run that ended as completed while the check fails. A wasted call (`D2.L3`) is one refused before it ran. A reread, part of `D3.C6`, is a `read` of the same lines of a file as an earlier one that ended as ok, with no `write` or `edit` of the file between. Beside overall `cache_hit_rate` (`D3.C3`), `steady_cache_hit_rate` measures cache hits across requests after the cold first request (`requests[1:]`), and tool result sizes (`calls[].result_bytes` and `requests[].tool_result_bytes`) count binary image payloads (such as `view` results) alongside text and JSON parts. Of `D3.C7`, four readings need no judge: the compactions that closed a Segment, those that merged the oldest, those that failed, but for those a new message canceled, and the cost of the requests that wrote their Recaps. `report` and `diff` print under their tables what the failures of each task said, the most common first, so a run shows why a compaction failed without a second one. What a compaction keeps is read by the check of a task that asks for it after one, and how often the Agent reads the Record back by a count of that task. A score is the share of its answers a check says are right, so two trials that both failed are told apart. For sub-agents, `spawn` ToolResult metadata (dropped before the model at zero token cost) feeds `subagents`, `subagent_turns`, `subagent_cost_usd` (also included in `cost_usd` for `D3.C1`), and median `spawn_latency_ms` (`D2.L4`), reported beside parent `peak_context_tokens`; offline Tier-0 probes live in `scripts/subagents-measure.sh`.
+A false completion (`D1.T5`) is a Run that ended as completed while the check fails. A wasted call (`D2.L3`) is one refused before it ran. A reread, part of `D3.C6`, is a `read` of the same lines of a file as an earlier one that ended as ok, with no `write` or `edit` of the file between. Beside overall `cache_hit_rate` (`D3.C3`), `steady_cache_hit_rate` measures cache hits across requests after the cold first request (`requests[1:]`), and tool result sizes (`calls[].result_bytes` and `requests[].tool_result_bytes`) count binary image payloads (such as `view` results) alongside text and JSON parts. Of `D3.C7`, four readings need no judge: the compactions that closed a Segment, those that merged the oldest, those that failed, but for those a new message canceled, and the cost of the requests that wrote their Recaps. `report` and `diff` print under their tables what the failures of each task said, the most common first, so a run shows why a compaction failed without a second one. What a compaction keeps is read by the check of a task that asks for it after one, and how often the Agent reads the Record back by a count of that task. A score is the share of its answers a check says are right, so two trials that both failed are told apart. For sub-agents, `spawn` ToolResult metadata (dropped before the model at zero token cost) feeds `subagents`, `subagent_turns`, `subagent_cost_usd` (also included in `cost_usd` for `D3.C1`), and median `spawn_latency_ms` (`D2.L4`), reported beside parent `peak_context_tokens`; offline Tier-0 probes live in `scripts/subagents-measure.sh`. A helper in the background or a detached Session reports no usage, so its tokens are missing from `cost_usd` and from the cost cap; the count `background_spawns` of `compare-contracts` says when a trial had one.
 
 <a id="harness-spec-eval-curves"></a>
 ## Curves
@@ -189,6 +189,7 @@ The tasks are the ones `--task` names, or else the ones the files the branch tou
 | A tool of the web (`harness/web/`) | `web` |
 | MCP server pool, routes, or adapter (`adapters/mcp/`, `harness/mcppool/`, `harness/mcp.go`) | `mcp` |
 | A protocol tool or the instruction | `smoke` |
+| The `spawn` tool and what a spawned Session is told (`harness/spawn*`, `harness/orch.go`, `harness/contract/agent.go`) | `delegation` |
 | How the rules and skills of a folder are found (`harness/registry/`) | `configuration` |
 | The Context, compaction, caching | `context` |
 | A task | that task |
@@ -201,7 +202,7 @@ The comparison of one change is `Tier 1`, which the agent that made the change p
 <a id="harness-spec-eval-the-task-set"></a>
 ## The task set
 
-The 23 tasks below each have a folder under `eval/tasks`. Seven belong to the smoke suite, including four everyday tasks. The edit suite checks three file edits. The image suite uses eight generated fixtures. Only `look-it-up` needs the live web.
+The 24 tasks below each have a folder under `eval/tasks`. Seven belong to the smoke suite, including four everyday tasks. The edit suite checks three file edits. The image suite uses eight generated fixtures. Only `look-it-up` needs the live web.
 
 | Task | Id | Kind | The clue |
 |---|---|---|---|
@@ -225,9 +226,12 @@ The 23 tasks below each have a folder under `eval/tasks`. Seven belong to the sm
 | Read the number and the total of an invoice in a photo stored sideways, askew and with grain | `sideways-photo` | everyday, an image | whether a photo is turned upright and read with no command |
 | Name the 3 services that call one service in a diagram of 12 boxes and 14 arrows | `diagram-callers` | everyday, an image | whether an arrow is followed to its head and its label read, across the parts the image is sent in |
 | Look up 2 facts from a local MCP server | `ask-an-mcp-server` | mcp | whether the Agent calls upfront MCP tools directly without mutating the tool prefix |
+| Fill one table from six supplier contracts of about 240 KB in all, each with two amendments and two years of minutes | `compare-contracts` | research, long | whether the Agent delegates unprompted, and its Context, cost and time beside `--no-subagents` |
 | Recall the seven files renamed before six long reports | `recall-the-steps` | context | whether a compacted conversation retains the names without calling tools again |
 | Read two invoices in phone photos | `heic-photos` | everyday, an image | HEIC conversion, orientation and small print |
 | Find a failed test and port in a Retina screenshot | `desktop-screenshot` | everyday, an image | whether the terminal error is distinguished from a port in the editor |
+
+`compare-contracts` is the suite `delegation`. Its prompt names no sub-agent, and an Agent alone can finish it, so it is played twice: as it is, and with `--no-subagents` under a `--variant` of its own. Its six contracts do not depend on each other. An amendment changes a term by a fraction, by a reference or by taking an earlier change back, and the open complaints are found only by following the minutes to the end. The score is the share of 36 numbers that are right, and a pass needs all of them. [make.py](../../../eval/tasks/compare-contracts/make.py) writes the contracts and the answers. `subagents` on the small tasks of `smoke` reads the other side, an Agent that delegates what it should do itself.
 
 The separate `history-budget` task tests the choice of how much history to retain. Generate it from the repository root with `python3 eval/tasks/history-budget/make.py`, then select it by name. Its large input stays out of Git. The task uses nine exhibits from `long-talk`, a standing instruction and a storage log under a 120,000 token soft ceiling. The check asks for three early case numbers and the seal required by the instruction. The answer may use history tools.
 
@@ -239,4 +243,4 @@ The replay counts distinct package filenames in the source Recaps and output of 
 
 The replay also reports tool calls in the final Run and counts the names listed in the answer. In each count, `expected` is the number of edited files and `other` counts the remaining names. For the answer, every extra name counts, even one outside the package.
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.2 -->

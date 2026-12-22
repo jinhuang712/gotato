@@ -1,0 +1,15 @@
+{
+  "id": "compare-contracts",
+  "purpose": "Six long contracts that do not depend on each other, read to the end for one short table: whether the Agent delegates unprompted, and what that does to its Context, the cost and the time beside --no-subagents.",
+  "suites": ["delegation"],
+  "limit_seconds": 900,
+  "prompts": ["contracts/ holds our contracts with six suppliers. Each is a folder with the agreement as first signed, its two amendments, and the minutes of the monthly meetings. Before the talks with the suppliers I need one overview of all six, as things stand on 1 December 2026. Write terms.json in this folder: an object with the six folder names as keys, and for each of them an object with these six numbers:\n\n- notice_days: how many days before the end of a term a party must say that it does not want the contract to go on\n- liability_cap_eur: the most the supplier owes for the damage of one year, in euros\n- increase_cap_percent: the most by which prices may rise in one raise, in percent\n- renewal_months: how many months the contract goes on for each time it is renewed\n- payment_days: how many days we have to pay an invoice\n- open_complaints: how many of our complaints in the minutes are still open after the last meeting\n\nThe talks are about money, so take every number from the text itself. Leave the contracts as they are."],
+  "counts": [
+    {"name": "own_contract_reads", "tool": "read", "args": "contracts/", "status": "ok"},
+    {"name": "own_shell_reads", "tool": "bash", "args": "contracts"},
+    {"name": "fork_spawns", "tool": "spawn", "args": "\"context\"\\s*:\\s*\"fork\""},
+    {"name": "background_spawns", "tool": "spawn", "args": "\"mode\"\\s*:\\s*\"(notify|detach)\"|\"(after|every|cron)\"\\s*:\\s*\"[^\"]"},
+    {"name": "failed_spawns", "tool": "spawn", "status": "failed"},
+    {"name": "sends", "tool": "send"}
+  ]
+}

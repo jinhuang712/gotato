@@ -1,0 +1,50 @@
+{
+  "cleaning": {
+    "notice_days": 60,
+    "liability_cap_eur": 250000,
+    "increase_cap_percent": 4,
+    "renewal_months": 12,
+    "payment_days": 45,
+    "open_complaints": 1
+  },
+  "freight": {
+    "notice_days": 150,
+    "liability_cap_eur": 400000,
+    "increase_cap_percent": 3.5,
+    "renewal_months": 12,
+    "payment_days": 60,
+    "open_complaints": 2
+  },
+  "payroll": {
+    "notice_days": 60,
+    "liability_cap_eur": 1000000,
+    "increase_cap_percent": 2,
+    "renewal_months": 18,
+    "payment_days": 14,
+    "open_complaints": 2
+  },
+  "hosting": {
+    "notice_days": 90,
+    "liability_cap_eur": 1500000,
+    "increase_cap_percent": 5,
+    "renewal_months": 36,
+    "payment_days": 21,
+    "open_complaints": 5
+  },
+  "catering": {
+    "notice_days": 75,
+    "liability_cap_eur": 300000,
+    "increase_cap_percent": 2.5,
+    "renewal_months": 3,
+    "payment_days": 10,
+    "open_complaints": 3
+  },
+  "guarding": {
+    "notice_days": 180,
+    "liability_cap_eur": 800000,
+    "increase_cap_percent": 4.5,
+    "renewal_months": 18,
+    "payment_days": 50,
+    "open_complaints": 2
+  }
+}
