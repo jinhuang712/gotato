@@ -220,7 +220,7 @@ func (h *Harness) registerProfile(name, model string, reg registeredProfile) err
 		Model:          reg.model,
 		ModelName:      model,
 		Tools:          h.toolsFor(reg.facts),
-		ToolSources:    []core.ToolSource{sessionOrchSource{h: h, tools: []models.Tool{h.spawnTool(), h.sendTool()}}},
+		ToolSources:    []core.ToolSource{sessionOrchSource{h: h, tools: []models.Tool{h.spawnTool(), h.sendTool(), h.peekTool()}}},
 		PickSources:    []core.ToolSource{offeredSource{h: h}},
 		Extensions:     append(extensionsFor(reg.facts), segmentNoticePreparer{h: h}, offerPreparer{h: h}, pathRulePreparer{h: h}),
 		ContextBuilder: h.cfg.ContextBuilder,

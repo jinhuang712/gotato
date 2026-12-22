@@ -54,7 +54,7 @@ func (o *options) flags() *flag.FlagSet {
 	f.StringVar(&o.title, "title", "", "Name the new session or fork")
 	f.BoolVar(&o.temporary, "temporary", false, "Keep the session in this process only")
 	f.BoolVar(&o.unbound, "unbound", false, "Start a new or forked session with no bound folder or Workspace")
-	f.BoolVar(&o.noSubagents, "no-subagents", false, "Disable subagent tools (spawn and send) for a new or forked session")
+	f.BoolVar(&o.noSubagents, "no-subagents", false, "Disable subagent tools (spawn, send and peek) for a new or forked session")
 	f.DurationVar(&o.timeout, "timeout", 0, "Stop this invocation after a duration such as 30s or 5m")
 	f.StringVar(&o.format, "format", "text", "Output text, json (one result) or jsonl (event stream)")
 	f.BoolVar(&o.json, "json", false, "Stream one JSON object per event, equivalent to --format jsonl")

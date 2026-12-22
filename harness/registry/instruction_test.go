@@ -62,10 +62,15 @@ func TestTheInstructionIsTheSameOnASecondBuild(t *testing.T) {
 	}
 }
 
-func TestGlobalInstructionWithoutSubagentsOmitsSpawnAndSend(t *testing.T) {
+func TestGlobalInstructionWithoutSubagentsOmitsSpawnSendAndPeek(t *testing.T) {
 	full := GlobalInstruction()
 	trimmed := GlobalInstructionWithoutSubagents()
-	for _, want := range []string{"- spawn:", "- send:", "Use spawn often"} {
+	for _, want := range []string{
+		"- spawn: spawn another session to work on a prompt\n",
+		"- send: send a message to a session in the same collaboration group and optionally wait for its reply\n",
+		"- peek: read or follow a session in the same collaboration group without waking it\n",
+		"Use spawn often",
+	} {
 		if !strings.Contains(full, want) {
 			t.Fatalf("GlobalInstruction missing %q", want)
 		}
@@ -77,6 +82,9 @@ func TestGlobalInstructionWithoutSubagentsOmitsSpawnAndSend(t *testing.T) {
 		if !strings.Contains(trimmed, keep) {
 			t.Errorf("GlobalInstructionWithoutSubagents dropped %q", keep)
 		}
+	}
+	if strings.Contains(trimmed, "collaboration group") {
+		t.Error("GlobalInstructionWithoutSubagents still speaks of collaboration groups")
 	}
 }
 

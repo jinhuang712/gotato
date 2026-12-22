@@ -28,6 +28,8 @@ const (
 	MetaDelivery = "delivery"
 	// MetaExpect names whether a send call asked for a reply (notify_only, must_respond).
 	MetaExpect = "expect"
+	// MetaReplyTo names the waiting send that a send call opened or answered.
+	MetaReplyTo = "reply_to"
 	// MetaRunStatus records how a synchronous spawned Run ended.
 	MetaRunStatus = "run_status"
 	// MetaChildModel names the model a spawned Session runs on.
@@ -64,7 +66,7 @@ const (
 	SessionNotified = "notified"
 	// SessionHumanStopped marks a Session whose Run was explicitly stopped by a Client abort.
 	SessionHumanStopped = "human_stopped"
-	// SessionNoSubagents disables spawn and send tools and removes them from the system instruction.
+	// SessionNoSubagents disables the spawn, send and peek tools and removes them from the system instruction.
 	SessionNoSubagents = "no_subagents"
 	// SessionMCPOff names the MCP servers a person turned off for a Session, separated by commas.
 	SessionMCPOff = "mcp_off"
@@ -87,6 +89,14 @@ const (
 
 // SpawnOutputNone suppresses the spawned Session's reply body so only completion status is reported.
 const SpawnOutputNone = "none"
+
+// Send modes.
+const (
+	// SendModeAsync returns once the message is delivered. It is the default.
+	SendModeAsync = "async"
+	// SendModeWait returns the target's reply as the result of the send call.
+	SendModeWait = "wait"
+)
 
 // Send delivery modes.
 const (
@@ -154,7 +164,9 @@ type SendArgs struct {
 	To       string `json:"to" description:"Target session_id within the current collaboration group"`
 	Message  string `json:"message" description:"Message to deliver to the target Session"`
 	Delivery string `json:"delivery,omitempty" enum:"steer,interrupt,queue" description:"Default: steer. steer enters at the next Turn boundary; interrupt cuts an in-flight model call; queue waits until the current Run settles"`
+	Mode     string `json:"mode,omitempty" enum:"async,wait" description:"Default: async. async returns once delivered; wait returns the target's reply as this call's result, and implies must_respond"`
 	Expect   string `json:"expect,omitempty" enum:"notify_only,must_respond" description:"Default: notify_only. notify_only tells the recipient no reply is needed; must_respond tells the recipient to reply back via send"`
+	ReplyTo  string `json:"reply_to,omitempty" description:"Only to answer a message that names a reply_to: copy it exactly. Omit mode, delivery and expect"`
 }
 
 // AgentEnvelopeKind identifies harness-framed inter-session messages.
@@ -169,8 +181,10 @@ type AgentEnvelope struct {
 	Kind   string `json:"kind"`
 	From   string `json:"from,omitempty"`
 	Expect string `json:"expect,omitempty"`
-	Status string `json:"status,omitempty"`
-	Body   string `json:"body"`
+	// ReplyTo is what a reply must name to reach the send call that waits for it.
+	ReplyTo string `json:"reply_to,omitempty"`
+	Status  string `json:"status,omitempty"`
+	Body    string `json:"body"`
 }
 
 // FormatAgentMessage formats a cross-session send payload without using system-role notices.
@@ -180,6 +194,14 @@ func FormatAgentMessage(from, expect, body string) string {
 		hint = fmt.Sprintf("Reply expected — respond to %s using send(to=%q, message=...) when ready.", from, from)
 	}
 	return fmt.Sprintf("[agent_message from=%s expect=%s]\n(%s)\n\n%s", from, expect, hint, body)
+}
+
+// FormatAgentRequest formats the payload of a send whose caller waits for the
+// reply. It states the exact send call that reaches the caller: replyTo names
+// the waiting call.
+func FormatAgentRequest(from, replyTo, body string) string {
+	hint := fmt.Sprintf("Reply expected — %s is waiting. Respond using send(to=%q, reply_to=%q, message=...) as soon as you can.", from, from, replyTo)
+	return fmt.Sprintf("[agent_message from=%s expect=%s reply_to=%s]\n(%s)\n\n%s", from, SendExpectMustRespond, replyTo, hint, body)
 }
 
 // FormatSpawnCallback formats a completed background notify Session result for its caller.
@@ -237,6 +259,8 @@ func parseEnvelopeFields(fields []string, env *AgentEnvelope) {
 			env.From = v
 		case "expect":
 			env.Expect = v
+		case "reply_to":
+			env.ReplyTo = v
 		case "status":
 			env.Status = v
 		}

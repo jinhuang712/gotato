@@ -23,7 +23,8 @@ const coreToolsList = `- read: read a file, with offset and limit for a large on
 
 // subagentToolsList holds the harness's multi-agent orchestration tools.
 const subagentToolsList = `- spawn: spawn another session to work on a prompt
-- send: send a message to another session in the same collaboration group (steer, interrupt, or queue; notify_only or must_respond)`
+- send: send a message to a session in the same collaboration group and optionally wait for its reply
+- peek: read or follow a session in the same collaboration group without waking it`
 
 // toolsSection names the harness's tools.
 const toolsSection = "<tools>\n" + coreToolsList + "\n" + subagentToolsList + "\n</tools>"
@@ -82,7 +83,7 @@ func GlobalInstruction() string {
 }
 
 // GlobalInstructionWithoutSubagents returns the static system instruction with
-// the spawn and send tool descriptions and delegation rule omitted.
+// the subagent tool descriptions and delegation rule omitted.
 func GlobalInstructionWithoutSubagents() string {
 	return strings.Join([]string{preamble, toolsSectionWithoutSubagents, rulesSectionWithoutSubagents, environmentSection()}, "\n\n")
 }

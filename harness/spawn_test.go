@@ -579,7 +579,7 @@ func TestSpawnGuardrailsCascadeDeleteAndPagination(t *testing.T) {
 	}
 }
 
-func TestNoSubagentsSessionOmitsSpawnAndSendTools(t *testing.T) {
+func TestNoSubagentsSessionOmitsSpawnSendAndPeekTools(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
 	seenTools := map[string][]string{}
@@ -638,6 +638,7 @@ func TestNoSubagentsSessionOmitsSpawnAndSendTools(t *testing.T) {
 	}
 	eventually(t, "fork run done", func() bool { return r.runsEnded(forked.ID, core.RunStatusCompleted) == 2 })
 
+	subagentTools := []string{contract.ToolSpawn, contract.ToolSend, contract.ToolPeek}
 	mu.Lock()
 	defer mu.Unlock()
 	for _, key := range []string{"no-sub", "fork-no-sub"} {
@@ -645,12 +646,16 @@ func TestNoSubagentsSessionOmitsSpawnAndSendTools(t *testing.T) {
 		if !ok {
 			t.Fatalf("did not observe model request for %s", key)
 		}
-		if slices.Contains(tools, contract.ToolSpawn) || slices.Contains(tools, contract.ToolSend) {
-			t.Errorf("%s offered subagent tools: %v", key, tools)
+		for _, tool := range subagentTools {
+			if slices.Contains(tools, tool) {
+				t.Errorf("%s offered %s: %v", key, tool, tools)
+			}
 		}
 	}
-	if !slices.Contains(seenTools["with-sub"], contract.ToolSpawn) || !slices.Contains(seenTools["with-sub"], contract.ToolSend) {
-		t.Errorf("with-sub missing subagent tools: %v", seenTools["with-sub"])
+	for _, tool := range subagentTools {
+		if !slices.Contains(seenTools["with-sub"], tool) {
+			t.Errorf("with-sub missing %s: %v", tool, seenTools["with-sub"])
+		}
 	}
 
 	res, err := r.h.runSpawn(t.Context(), models.ToolUse{
@@ -666,6 +671,13 @@ func TestNoSubagentsSessionOmitsSpawnAndSendTools(t *testing.T) {
 	}, nil)
 	if err != nil || res.Status != models.ToolResultStatusFailed {
 		t.Fatalf("disabled runSend = (%+v, %v), want failed", res, err)
+	}
+	res, err = r.h.runPeek(t.Context(), models.ToolUse{
+		SessionID: models.SessionID(disabled.ID),
+		Arguments: json.RawMessage(fmt.Sprintf(`{"session_id":%q}`, enabled.ID)),
+	}, nil)
+	if err != nil || res.Status != models.ToolResultStatusFailed || !strings.Contains(res.SafeError, "disabled") {
+		t.Fatalf("disabled runPeek = (%+v, %v), want failed as disabled", res, err)
 	}
 }
 

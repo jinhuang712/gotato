@@ -38,8 +38,10 @@ type orchState struct {
 	// reports counts, by parent Session, the background helpers whose report is
 	// still on its way.
 	reports map[string]int
-	sched   *scheduler
-	wg      sync.WaitGroup
+	// waits holds the sends whose caller waits for the reply.
+	waits *sendWaits
+	sched *scheduler
+	wg    sync.WaitGroup
 }
 
 func newOrchState() orchState {
@@ -48,6 +50,7 @@ func newOrchState() orchState {
 		notifying:    map[string]bool{},
 		humanStopped: map[string]bool{},
 		reports:      map[string]int{},
+		waits:        newSendWaits(),
 	}
 }
 
@@ -160,6 +163,7 @@ func (o *orchState) forget(id string) {
 	delete(o.humanStopped, id)
 	delete(o.notifying, id)
 	o.mu.Unlock()
+	o.waits.abandon(id, "that session was deleted")
 }
 
 func (h *Harness) isHumanStopped(ctx context.Context, id string) bool {
@@ -176,6 +180,8 @@ func (h *Harness) abortSession(w http.ResponseWriter, r *http.Request) {
 	if id != "" && (h.isRunning(id) || h.isAdmitted(id)) {
 		// [CONTRACT] Record human stop before aborting so RunEnded reconciliation cannot auto-wake the Session.
 		h.orch.markHumanStopped(id)
+		// [LIVENESS] The Run that would reply ends here, so its askers do not sit out the timeout.
+		h.orch.waits.abandon(id, "that session was stopped by the user")
 		h.mu.Lock()
 		if f := h.sessions[id]; f != nil {
 			f.humanStopped = true
@@ -326,7 +332,7 @@ func (h *Harness) deliverNotify(childID, parentID string, status core.RunStatus,
 		body = "completed"
 	}
 	framed := contract.FormatSpawnCallback(childID, string(status), body)
-	if _, err := h.deliverToSession(h.ctx, parentID, host.MessageKindSteer, framed); err != nil {
+	if _, _, err := h.deliverToSession(h.ctx, parentID, host.MessageKindSteer, framed); err != nil {
 		if isNotFound(err) {
 			h.markNotified(childID)
 		}
@@ -345,9 +351,9 @@ func (h *Harness) markNotified(childID string) {
 }
 
 // deliverToSession enqueues text into a live Run via QueueOnly, or starts a
-// fresh Run via Harness.startRun when the target is idle. It returns the queued
-// message ID when enqueued into an active Run, or empty when a fresh Run started.
-func (h *Harness) deliverToSession(ctx context.Context, targetID string, kind host.MessageKind, text string) (string, error) {
+// fresh Run via Harness.startRunHandle when the target is idle. It returns the
+// queued message ID when enqueued into an active Run, or the fresh Run it started.
+func (h *Harness) deliverToSession(ctx context.Context, targetID string, kind host.MessageKind, text string) (string, *launchHandle, error) {
 	res, err := h.runner.Send(ctx, host.MessageRequest{
 		SessionID: targetID,
 		Kind:      kind,
@@ -355,14 +361,14 @@ func (h *Harness) deliverToSession(ctx context.Context, targetID string, kind ho
 		QueueOnly: true,
 	})
 	if err == nil {
-		return res.MessageID, nil
+		return res.MessageID, nil, nil
 	}
 	if !errors.Is(err, host.ErrNoRun) {
-		return "", err
+		return "", nil, err
 	}
-	err = h.startRun(ctx, targetID, contract.Prompt{Text: text})
+	started, err := h.startRunHandle(ctx, targetID, contract.Prompt{Text: text}, nil)
 	if err == nil {
-		return "", nil
+		return "", started, nil
 	}
 	// [CONCURRENCY] If a concurrent caller started a Run while waking an idle target, queue into that live Run.
 	if errors.Is(err, host.ErrBusy) {
@@ -373,10 +379,10 @@ func (h *Harness) deliverToSession(ctx context.Context, targetID string, kind ho
 			QueueOnly: true,
 		})
 		if retryErr == nil {
-			return res.MessageID, nil
+			return res.MessageID, nil, nil
 		}
 	}
-	return "", err
+	return "", nil, err
 }
 
 // reconcilePendingNotifies scans for completed notify children whose parent

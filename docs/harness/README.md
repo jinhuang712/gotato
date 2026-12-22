@@ -4,7 +4,7 @@
 
 > A general-purpose Go agent harness built as a service cluster: cheap enough to run by the dozen, the same at a desk and in the cloud, with a native desktop client as its first way in.
 
-The harness (`harness/`) is the agent harness inside the [Gotato](../../README.md) monorepo. Inside one Daemon, decoupled Go services provide shared sandbox execution (local host shell, pluggable remote `Executor`, or `DisableShell`), immutable rule and skill snapshots, a shared MCP server pool, and multi-agent orchestration (`spawn`, `send`, and schedules) over Gotato Runtime, with environment-agnostic store/attachment/forwarding ports for server deployments. A Session activates on demand as a goroutine while it works and rests as a compact record on disk while it waits. The harness carries no window: [Gotato Desktop](../../apps/desktop/README.md) is its first Client, and the headless command `gotato` is another.
+The harness (`harness/`) is the agent harness inside the [Gotato](../../README.md) monorepo. Inside one Daemon, decoupled Go services provide shared sandbox execution (local host shell, pluggable remote `Executor`, or `DisableShell`), immutable rule and skill snapshots, a shared MCP server pool, and multi-agent orchestration (`spawn`, `send`, `peek` and schedules) over Gotato Runtime, with environment-agnostic store/attachment/forwarding ports for server deployments. A Session activates on demand as a goroutine while it works and rests as a compact record on disk while it waits. The harness carries no window: [Gotato Desktop](../../apps/desktop/README.md) is its first Client, and the headless command `gotato` is another.
 
 > [!NOTE]
 > The harness ships in its own Go module (starting at `harness/v0.1.0`, next patch `harness/v0.1.1`) with local desk assembly, Daemon-side multi-agent orchestration, and cloud-session / remote-execution service ports built; hosted server packaging and Desktop orchestration UI follow next. The feature tree and open gaps live in `pmo` (`pmo summary --in harness`).
@@ -67,10 +67,12 @@ Check the module from the repository root with `scripts/check.sh harness`.
 
 Features and their statuses are tracked in `pmo` (`pmo tree feature --in harness`):
 
-- 🧩 **Logical service cluster**: Shared Sandbox execution (`read`, `write`, `edit`, `bash`, with pluggable `Executor` or `DisableShell`), RCU rule and skill snapshots, a shared MCP server pool, and Daemon-side multi-agent orchestration (`spawn`, `send`, schedules) run in-process behind environment-agnostic server ports.
+- 🧩 **Logical service cluster**: Shared Sandbox execution (`read`, `write`, `edit`, `bash`, with pluggable `Executor` or `DisableShell`), RCU rule and skill snapshots, a shared MCP server pool, and Daemon-side multi-agent orchestration (`spawn`, `send`, `peek` and schedules) run in-process behind environment-agnostic server ports.
 - 🧊 **Automatic `Set Aside` & lease exit**: Sessions leave memory after 30 or 60 idle minutes, as long as their provider keeps the prompt cache, and the Daemon exits to `0 MB` when all leases drop.
 - 🔄 **Zero-reload RCU config**: Edited skills, rules, and MCP servers swap atomically between Runs with connection draining and zero mid-Run cache breaks.
 - 🧰 **Code facts vs agent intent**: Code maintains objective Lifecycle, Activity, resources, and costs; agents report only semantic `Title`, `Status`, and `Progress`.
+
+An Agent can ask the Session that just reported back for a detail. It passes the Session ID in the default `spawn` result to `send(to=…, message=…, mode="wait")`. To inspect the work without asking for more, it can use `peek(session_id=…)` and continue with `peek(session_id=…, after=…, follow=true)`. Both tools stay inside the same collaboration group.
 
 ---
 
@@ -110,4 +112,4 @@ Start with `pmo summary --in harness` (or `pmo dashboard`) to see open checkpoin
 
 Gotato is licensed under the [Apache License 2.0](../../LICENSE).
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.3 -->

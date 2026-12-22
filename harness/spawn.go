@@ -19,7 +19,7 @@ import (
 
 const spawnDescription = "Spawn another Session to work on a prompt. It runs on your model and effort unless you name others. Several calls in one turn run in parallel."
 
-// SubagentsDisabled reports whether subagent tools (spawn and send) are
+// SubagentsDisabled reports whether subagent tools (spawn, send and peek) are
 // disabled for a Session. A Session it cannot read reports false.
 func (h *Harness) SubagentsDisabled(session models.SessionID) bool {
 	if session == "" {
@@ -29,7 +29,7 @@ func (h *Harness) SubagentsDisabled(session models.SessionID) bool {
 	return err == nil && f.noSubagents
 }
 
-// sessionOrchSource offers spawn and send to Sessions that have not disabled subagents.
+// sessionOrchSource offers spawn, send and peek to Sessions that have not disabled subagents.
 type sessionOrchSource struct {
 	h     *Harness
 	tools []models.Tool
@@ -155,6 +155,9 @@ func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress mo
 	if req.plan.mode == contract.SpawnModeWait {
 		stats = newSpawnStats(startedAt)
 		onEvent = spawnEventHook(stats, progress)
+		// [LIVENESS] The caller reads no message until this call returns, so from before the child runs no send may wait for it through the child.
+		h.orch.waits.beginSpawn(req.callerID, child.ID)
+		defer h.orch.waits.endSpawn(child.ID)
 	}
 	handle, err := h.startRunHandle(ctx, child.ID, contract.Prompt{
 		Text:   childPrompt,

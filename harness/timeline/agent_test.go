@@ -48,6 +48,19 @@ func TestTimelineSpawnActivityAndSummaries(t *testing.T) {
 	}
 }
 
+func TestTimelinePeekSummaryNamesTheSession(t *testing.T) {
+	q := newSeq()
+	peek := call(t, "c-peek", contract.ToolPeek, contract.PeekArgs{SessionID: "sess-2", Follow: true})
+	s := fold([]core.Event{
+		core.RunStarted{Header: q.stored()},
+		core.ReplyEnded{Header: q.stored(), Message: replyMsg("m1", "", "", peek)},
+	})
+	items := s.Items()
+	if len(items) != 1 || items[0].Tool == nil || items[0].Tool.Summary != "sess-2" {
+		t.Errorf("items = %+v, want one peek at sess-2", items)
+	}
+}
+
 func TestTimelineParsesAgentEnvelopes(t *testing.T) {
 	q := newSeq()
 	msgText := contract.FormatAgentMessage("peer-1", contract.SendExpectMustRespond, "ping")

@@ -289,7 +289,7 @@ type NewSession struct {
 	Model string `json:"model,omitempty"`
 	// Effort is the initial reasoning effort. Empty uses a default the model takes.
 	Effort string `json:"effort,omitempty"`
-	// NoSubagents disables the spawn and send tools for this Session.
+	// NoSubagents disables the spawn, send and peek tools for this Session.
 	NoSubagents bool `json:"no_subagents,omitempty"`
 	// Metadata holds caller-supplied key/value pairs attached to the Session
 	// on creation. Reserved runtime and harness keys are refused.
@@ -351,7 +351,7 @@ type Fork struct {
 	// Title sets a person-authored title for the forked Session when non-empty.
 	// Empty appends " (fork)" to the original Session's title.
 	Title string `json:"title,omitempty"`
-	// NoSubagents disables the spawn and send tools for the forked Session.
+	// NoSubagents disables the spawn, send and peek tools for the forked Session.
 	NoSubagents bool `json:"no_subagents,omitempty"`
 }
 

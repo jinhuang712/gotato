@@ -97,24 +97,25 @@ func TestRunNoSubagentsOmitsToolsAndInstructionLines(t *testing.T) {
 		return toolNames, string(payload.System)
 	}
 	noSubTools, noSubSys := checkTools(bodies[0])
-	if strings.Contains(noSubSys, "- spawn:") || strings.Contains(noSubSys, "- send:") {
-		t.Errorf("no-subagents system instruction still mentions spawn/send: %s", noSubSys)
+	if strings.Contains(noSubSys, "- spawn:") || strings.Contains(noSubSys, "- send:") || strings.Contains(noSubSys, "- peek:") {
+		t.Errorf("no-subagents system instruction still mentions spawn/send/peek: %s", noSubSys)
 	}
 	for _, name := range noSubTools {
-		if name == "spawn" || name == "send" {
+		if name == "spawn" || name == "send" || name == "peek" {
 			t.Errorf("no-subagents request offered tool %q: %v", name, noSubTools)
 		}
 	}
 	subTools, subSys := checkTools(bodies[1])
-	if !strings.Contains(subSys, "- spawn:") || !strings.Contains(subSys, "- send:") {
-		t.Errorf("default system instruction missing spawn/send")
+	if !strings.Contains(subSys, "- spawn:") || !strings.Contains(subSys, "- send:") || !strings.Contains(subSys, "- peek:") {
+		t.Errorf("default system instruction missing spawn/send/peek")
 	}
-	var hasSpawn, hasSend bool
+	var hasSpawn, hasSend, hasPeek bool
 	for _, name := range subTools {
 		hasSpawn = hasSpawn || name == "spawn"
 		hasSend = hasSend || name == "send"
+		hasPeek = hasPeek || name == "peek"
 	}
-	if !hasSpawn || !hasSend {
-		t.Errorf("default request missing spawn/send: %v", subTools)
+	if !hasSpawn || !hasSend || !hasPeek {
+		t.Errorf("default request missing spawn/send/peek: %v", subTools)
 	}
 }
