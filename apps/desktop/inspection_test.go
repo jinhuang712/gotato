@@ -101,11 +101,12 @@ func answerTo(request models.ModelRequest) string {
 }
 
 // turns are the requests of the Turns, without those that asked for a Recap,
-// and what each used.
+// and what each used. A request that came in and has no usage yet is not one of
+// them.
 func (m *cachedModel) turns() (requests []models.ModelRequest, used []models.Usage) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for i, request := range m.Requests() {
+	for i, request := range m.Requests()[:len(m.used)] {
 		if !strings.HasPrefix(models.TextOf(request.Messages[len(request.Messages)-1]), recapAsk) {
 			requests, used = append(requests, request), append(used, m.used[i])
 		}
@@ -143,7 +144,7 @@ func (v *inspected) ask(text string) {
 	v.tt.Key(0, ui.KeyEnter)
 	v.wait(func() string {
 		requests, _ := v.model.turns()
-		if v.model.Calls() == before || !v.shows(answerTo(requests[len(requests)-1])) {
+		if v.model.Calls() == before || len(requests) == 0 || !v.shows(answerTo(requests[len(requests)-1])) {
 			return "answered " + text
 		}
 		return ""

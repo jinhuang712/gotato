@@ -48,8 +48,14 @@ func (k *talk) leaves(p leftPlan) {
 // a letter for each step, or none.
 func earlierView(t *testing.T, left []leftPlan, marks string) *talk {
 	t.Helper()
+	return earlierViewAt(t, planNow, left, marks)
+}
+
+// earlierViewAt is earlierView opened at a time after planNow.
+func earlierViewAt(t *testing.T, now time.Time, left []leftPlan, marks string) *talk {
+	t.Helper()
 	k := newTalk(t)
-	k.app.cfg.Now = func() time.Time { return planNow }
+	k.app.cfg.Now = func() time.Time { return now }
 	k.tt.Resize(snapWidth, snapHeight)
 	k.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "Conversation drafts"}})
 	k.at = planNow
@@ -276,12 +282,14 @@ func TestTheHistoryOnlyReads(t *testing.T) {
 
 // A plan of today is one of yesterday once midnight has passed.
 func TestEarlierPlansFollowTheDay(t *testing.T) {
-	k := earlierView(t, leftPlans, "dddippp")
+	// The clock runs in frames, so the view opens just before midnight.
+	const left = 5 * time.Second
+	midnight := time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)
+	k := earlierViewAt(t, midnight.Add(-left), leftPlans, "dddippp")
 	k.clicks(leftPlans[4].name)
 	k.wantSays("before midnight", true, "Today · 14:06")
-	past := planNow.Add(10 * time.Hour)
-	k.app.cfg.Now = func() time.Time { return past }
-	k.tt.Advance(10 * time.Hour)
+	k.app.cfg.Now = func() time.Time { return midnight }
+	k.tt.Advance(left)
 	settle(k.tt)
 	k.wantSays("after midnight", true, "Yesterday · 14:06")
 	k.wantSays("after midnight", false, "14:06", "Today · 14:06")
