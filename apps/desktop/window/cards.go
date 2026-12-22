@@ -146,6 +146,7 @@ func (a *App) setCard(card CardPref) {
 	before := p.card(card.Name)
 	p.Cards = p.layout()
 	p.Cards[slices.IndexFunc(p.Cards, named(card.Name))] = card
+	a.lift.kept.Set(card.Name)
 	a.setPrefs(p)
 	if card.Place == placeSidebar && before.Place != placeSidebar {
 		a.openOverview()
@@ -329,7 +330,7 @@ func (a *App) cardCell(name string, spots ui.Reader[[]cardSpot]) {
 		inside.DragFrom(func() any { return a.pickUp(name) }).Children(func() {
 			card := ui.NewMemo(func() CardPref { return spot.Get().card })
 			a.cardButton(card)
-			ui.Show(func() bool { return !a.folded(card.Get()) }, func() { a.cardCorner(card) })
+			ui.Show(func() bool { return !a.smallOnly(card.Get()) }, func() { a.cardCorner(card) })
 		})
 	})
 }
@@ -392,13 +393,13 @@ func (a *App) cardMenu(m *letterMenu, card CardPref) {
 		m.Separator()
 	}
 	for _, size := range cardSizes[card.Place] {
-		m.Item(sizeNames[size], sizeKeys[size]).Radio(card.Size == size).Disabled(a.folded(card)).OnClick(func() {
+		m.Item(sizeNames[size], sizeKeys[size]).Radio(card.Size == size).Disabled(a.smallOnly(card)).OnClick(func() {
 			a.setCard(CardPref{Name: card.Name, Place: card.Place, Size: size})
 		})
 	}
 	m.Separator()
 	if card.Place == placeComposer {
-		m.Item("Move to the sidebar", ui.KeyV).Icon(iconOverview).OnClick(func() { a.setCard(card.in(placeSidebar)) })
+		m.Item("Move to the sidebar", ui.KeyV).Icon(iconOverview).OnClick(func() { a.setCard(a.prefs.Peek().card(card.Name).in(placeSidebar)) })
 	} else {
 		m.Item("Move over the composer", ui.KeyV).OnClick(func() { a.setCard(card.in(placeComposer)) })
 	}

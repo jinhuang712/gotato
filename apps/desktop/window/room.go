@@ -23,6 +23,9 @@ const (
 	// roomStop is the narrowest the conversation gets beside the Overview
 	// alone, in the smallest window: Stop is still in reach.
 	roomStop = 210
+	// roomReading is the height the conversation and the composer keep under
+	// the cards over the composer.
+	roomReading = 300
 	// roomLow is the height under which the cards over the composer
 	// stand as one line, so that the conversation keeps room to be read.
 	roomLow = 600
@@ -71,6 +74,7 @@ func (a *App) followRoom() {
 	a.keys["zoom_out"].bind(a.ZoomOut)
 	a.keys["actual_size"].bind(a.ActualSize)
 	a.room = c.Size()
+	a.squeezed = ui.NewMemoFunc(a.squeezedCards, slices.Equal[[]string])
 	ui.Watch(a.narrow, func(narrow, _ bool) {
 		if !narrow {
 			a.sideNarrow.Set(false)
@@ -175,5 +179,43 @@ func (a *App) overviewMounted() bool {
 // person gave it: over the composer for want of room, and the progress for want
 // of a plan.
 func (a *App) folded(c CardPref) bool {
+	return a.smallOnly(c) || c.Place == placeComposer && a.isSqueezed(c.Name)
+}
+
+// smallOnly reports whether a card has no other size than the small one for
+// now. One that only gave way to others has, and opens when the person asks.
+func (a *App) smallOnly(c CardPref) bool {
 	return c.Place == placeComposer && a.low() || c.Name == cardProgress && a.planCleared()
+}
+
+func (a *App) isSqueezed(name string) bool {
+	return a.squeezed != nil && slices.Contains(a.squeezed.Get(), name)
+}
+
+// squeezedCards are the large cards over the composer that stand as one line
+// for now, since with all of them open the conversation and the composer would
+// have no room. The last ones give way first, and the one that the person sized
+// or put there last stays open the longest.
+func (a *App) squeezedCards() []string {
+	free, wide := a.room.Get().Height-headerHeight-roomReading, float32(columnWidth)
+	var open []string
+	var talls []float32
+	tall := float32(0)
+	for _, c := range a.arranged() {
+		if c.Place != placeComposer || c.Size == cardSmall || !a.speaks(c.Name) {
+			continue
+		}
+		open = append(open, c.Name)
+		talls = append(talls, a.cardSize(c, wide).Height+overviewGap)
+		tall += talls[len(talls)-1]
+	}
+	last := orDefault(a.lift.name.Get(), a.lift.kept.Get())
+	var out []string
+	for i, name := range slices.Backward(open) {
+		if tall > free && name != last {
+			out = append(out, name)
+			tall -= talls[i]
+		}
+	}
+	return out
 }

@@ -158,6 +158,9 @@ type App struct {
 	keys  map[string]binding
 	// inspection holds the expanded card and any selected timeline entry.
 	inspection *ui.Signal[inspectionTarget]
+	// squeezed are the cards over the composer that stand as one line for want
+	// of room.
+	squeezed *ui.Memo[[]string]
 	// spaces is what the window knows of the named Workspaces, and the view
 	// that shows one in the conversation's place.
 	spaces spaceState

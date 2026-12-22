@@ -1,6 +1,7 @@
 package window
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -109,6 +110,57 @@ func TestTheCardsOverTheComposerMakeRoom(t *testing.T) {
 	open(false, "in a low window")
 	tt.Resize(snapWidth, snapHeight)
 	open(true, "back at the window's size")
+}
+
+// With every card large over the composer, the last ones stand as one line, so
+// that the conversation and the composer keep their room at every size of the
+// window. The card that the person makes large stays open and another gives way,
+// and all are open again in a window with room for them.
+func TestLargeCardsLeaveRoomForTheComposer(t *testing.T) {
+	r := newCardRig(t)
+	p := r.app.prefs.Peek()
+	p.Cards = p.layout()
+	for i := range p.Cards {
+		p.Cards[i].Place, p.Cards[i].Size = placeComposer, cardLarge
+	}
+	r.app.setPrefs(p)
+	inView := func(why string, height float32) {
+		t.Helper()
+		settle(r.tt)
+		send, ok := r.tt.Find("Send")
+		if !ok || send.Y < 0 || send.Y+send.H > height {
+			t.Errorf("%s: the send button stands at %v of %v", why, send, height)
+		}
+		if top := r.app.lift.fields[placeComposer].LayoutBounds().Y; top < headerHeight+100 {
+			t.Errorf("%s: the cards reach up to %v", why, top)
+		}
+	}
+	for _, height := range []float32{roomLow, 700, 780, 900} {
+		r.tt.Resize(snapWidth, height)
+		inView("in a window that is this high", height)
+		if gone := r.app.squeezed.Peek(); len(gone) == 0 || slices.Contains(gone, p.Cards[0].Name) && height > 700 {
+			t.Errorf("at %v the cards that give way are %q", height, gone)
+		}
+	}
+	last := p.Cards[slices.IndexFunc(p.Cards, named(cardCost))]
+	r.tt.Resize(snapWidth, 780)
+	settle(r.tt)
+	if !r.app.isSqueezed(last.Name) {
+		t.Fatal("the card is open already")
+	}
+	if err := r.tt.RightClick("Cost card"); err != nil {
+		t.Fatal(err)
+	}
+	r.tt.Key(0, sizeKeys[cardLarge])
+	inView("with a card made large", 780)
+	if r.app.isSqueezed(last.Name) {
+		t.Error("the card that was made large does not open")
+	}
+	r.tt.Resize(snapWidth, 2400)
+	settle(r.tt)
+	if gone := r.app.squeezed.Peek(); len(gone) != 0 {
+		t.Errorf("in a high window %q still give way", gone)
+	}
 }
 
 // The conversation zoomed to 150%: the sidebar folded and the progress card

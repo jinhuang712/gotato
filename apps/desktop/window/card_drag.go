@@ -61,10 +61,12 @@ type lifting struct {
 	fields map[string]ui.Element
 	// opened says the drag opened the sidebar.
 	opened bool
+	// kept is the card that the person sized or put over the composer last.
+	kept *ui.Signal[string]
 }
 
 func newLifting() lifting {
-	return lifting{name: ui.NewSignal(""), landing: ui.NewSignal(false), cards: ui.NewSignalFunc([]CardPref(nil), nil), at: ui.NewSignal(ui.Point{}),
+	return lifting{name: ui.NewSignal(""), kept: ui.NewSignal(""), landing: ui.NewSignal(false), cards: ui.NewSignalFunc([]CardPref(nil), nil), at: ui.NewSignal(ui.Point{}),
 		cells: map[string]ui.Element{}, fields: map[string]ui.Element{}}
 }
 
@@ -192,6 +194,7 @@ func (a *App) endDrag(name string) {
 func (a *App) keepCards(name string) {
 	p := a.prefs.Peek()
 	p.Cards = a.lift.tried
+	a.lift.kept.Set(name)
 	a.setPrefs(p)
 	if p.card(name).Place == placeSidebar {
 		a.openOverview()
@@ -313,7 +316,7 @@ func (a *App) cornerDrag(card ui.Reader[CardPref], held *ui.Signal[bool]) func(u
 		if clickedLine(ev, press, now) {
 			a.openCard(now.Name)
 		}
-		if ev.Kind != ui.PointerMove || a.folded(now) {
+		if ev.Kind != ui.PointerMove || a.smallOnly(now) {
 			return
 		}
 		if now.Place == placeComposer {
