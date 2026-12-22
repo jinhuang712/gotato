@@ -43,27 +43,40 @@ func (r *cardRig) inView(first, row string, rows int) bool {
 	return box.Y+box.H <= top.Y+float32(rows)*fileRow+1
 }
 
-// The expanded list can use the full height of the conversation.
+// The page of a card groups its items under the kinds that hold something, each
+// with its count, and says neither a total nor the kind on every row.
 func TestUsedCardDetails(t *testing.T) {
 	for _, c := range []struct {
-		name, label, words, first, last string
+		label  string
+		inTurn []string
+		absent []string
 	}{
-		{cardFiles, "Files card", "Documents 3, Spreadsheets 2, Images 1, Code 2, Other 6", "shot.png, images", "e.bin, other"},
-		{cardExtensions, "Extensions card", "Skills 4", "notes, skills", "spreadsheet, skills"},
-		{cardSources, "Sources card", "Web pages 3, Searches 5", "Old files, web pages", "invoice header rules, searches"},
+		{"Extensions card", []string{"Skills", "4", "notes", "docs", "invoice-check", "spreadsheet"}, []string{"4 skills", "Skill"}},
+		{"Sources card", []string{"Web pages", "3", "Old files", "Invoice rules", "Searches", "5", "tax codes", "invoice header rules"}, []string{"8 sources", "Search"}},
 	} {
 		r := usageRig(t)
 		if err := r.tt.Click(c.label); err != nil {
 			t.Fatalf("%v: %q", err, r.tt.Texts())
 		}
 		settle(r.tt)
-		if !r.shows(c.words) || !r.shows("Collapse to card") || r.shows(c.label) || r.mustFind(c.first).Y >= r.mustFind(c.last).Y {
-			t.Errorf("%s: unexpected expanded list %q", c.name, r.tt.Texts())
+		if !r.shows("Collapse to card") || r.shows(c.label) {
+			t.Errorf("%s did not expand: %q", c.label, r.tt.Texts())
 		}
-	}
-	r := usedRig(t, cardFiles)
-	if !r.inView("shot.png, images", "main.go, code", filesShown) || r.inView("shot.png, images", "budget.xlsx, spreadsheets", filesShown) {
-		t.Error("the large card does not show 6 files")
+		page := r.tt.Texts()
+		page = page[slices.Index(page, "Collapse to card")+1:]
+		texts := page
+		for _, want := range c.inTurn {
+			at := slices.Index(texts, want)
+			if at < 0 {
+				t.Fatalf("%s: %q does not follow the lines before it: %q", c.label, want, r.tt.Texts())
+			}
+			texts = texts[at+1:]
+		}
+		for _, no := range c.absent {
+			if slices.Contains(page, no) {
+				t.Errorf("%s says %q: %q", c.label, no, page)
+			}
+		}
 	}
 }
 

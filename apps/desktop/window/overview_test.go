@@ -155,7 +155,7 @@ func TestExpandedUsageFillsColumn(t *testing.T) {
 
 func TestExpandedCounts(t *testing.T) {
 	for _, tc := range []struct{ card, count string }{
-		{cardFiles, "14 files"}, {cardExtensions, "4 skills"}, {cardSources, "8 sources"}, {cardTasks, "1 task"}, {cardChanged, "1 file"},
+		{cardTasks, "1 task"}, {cardChanged, "1 file"},
 	} {
 		r := usageRig(t)
 		r.app.openInspection(inspectionTarget{card: tc.card})

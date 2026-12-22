@@ -117,38 +117,34 @@ func (a *App) listedList(card string, columns func() int, shown int) {
 	}, columns, shown, func(it usedItem) { a.usedCell(card, it) })
 }
 
-// listedDetails builds what a click on the card opens: the kinds in words, which
-// the icons stand for, and every item.
+// listedDetails builds what a click on the card opens: every item, a line each,
+// under the heading of its kind.
 func (a *App) listedDetails(l usedList) {
-	ui.DynamicOn(a.usage.listed(l.card).Get, func(u *usedCard) {
-		if u == nil {
-			a.label("Nothing yet")
-			return
-		}
-		unit := "file"
-		kinds := a.usedTallies(u)
-		switch l.card {
-		case cardExtensions:
-			unit, kinds = "skill", nil
-		case cardSources:
-			unit = "source"
-		}
-		a.inspectionCounts(plural(u.Total, unit), a.usedWords(u), kinds, nil)
-	})
-	a.listedList(l.card, func() int { return 1 }, expandedList)
+	used := a.usage.listed(l.card)
+	ui.Show(func() bool { return used.Get() != nil }, func() {
+		groupList(a, func() []rowGroup[usedItem] { return usedGroups(used.Get()) }, usedItem.key, func(it usedItem) { a.usedLine(l.card, it, pageHost(it)) })
+	}, func() { a.label("Nothing yet") })
 }
 
-// usedWords says every kind of what the conversation used with its count,
-// "Documents 9, Images 1".
-func (a *App) usedWords(u *usedCard) string {
+// usedGroups are the items the conversation used under their kinds, each kind
+// in the order of the items.
+func usedGroups(u *usedCard) []rowGroup[usedItem] {
 	if u == nil {
-		return ""
+		return nil
 	}
-	parts := make([]string, len(u.Kinds))
+	out := make([]rowGroup[usedItem], len(u.Kinds))
 	for i, k := range u.Kinds {
-		parts[i] = fmt.Sprint(k.Name, " ", k.Count)
+		out[i] = rowGroup[usedItem]{name: k.Name, count: k.Count, rows: slices.DeleteFunc(slices.Clone(u.Items), func(it usedItem) bool { return it.Kind != k.Name })}
 	}
-	return strings.Join(parts, ", ")
+	return out
+}
+
+// pageHost reads the host of a web page, and is nil for any other item.
+func pageHost(it usedItem) func() string {
+	if it.Address == "" {
+		return nil
+	}
+	return func() string { return it.Detail }
 }
 
 // listedBody is the height of what a medium or large card of what the

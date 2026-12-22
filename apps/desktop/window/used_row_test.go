@@ -166,3 +166,28 @@ func TestTheGroundUnderThePointer(t *testing.T) {
 		t.Error("the pointer on a file that opens left no ground under it")
 	}
 }
+
+// A row of the page of the sources does what it does in the card: a page has a
+// ground under the pointer and opens on a click, and a search has neither.
+func TestTheRowsOfTheSourcesPage(t *testing.T) {
+	r := usedRig(t, cardSources)
+	r.app.openInspection(inspectionTarget{card: cardSources})
+	settle(r.tt)
+	for label, opens := range map[string]bool{"Invoice rules, web pages": true, "tax codes, searches": false} {
+		r.tt.MoveTo(ui.Point{})
+		r.tt.Frame()
+		before := r.groundOf(label)
+		r.tt.MoveTo(r.mustFind(label).Center())
+		r.tt.Frame()
+		if changed := r.groundOf(label) != before; changed != opens {
+			t.Errorf("the pointer on %q changed its ground: %v, want %v", label, changed, opens)
+		}
+		if err := r.tt.Click(label); err != nil {
+			t.Fatal(err)
+		}
+		settle(r.tt)
+	}
+	if want := []string{"https://tax.example.com/invoice-rules"}; !slices.Equal(r.tt.OpenedURLs(), want) {
+		t.Errorf("the clicks opened %q, want %q", r.tt.OpenedURLs(), want)
+	}
+}

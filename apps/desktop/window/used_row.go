@@ -79,17 +79,45 @@ func (a *App) usedUnder(card string, it usedItem) func() string {
 	return func() string { return it.Detail }
 }
 
-// usedCell builds one item of what the conversation used: the icon of its kind,
-// its name over a second line, and a click that opens it where it can be opened.
-// An item that opens nothing has no ground under the pointer. A right click
-// offers what the item has and what the card's own menu does.
+// key names an item among those the conversation used.
+func (it usedItem) key() string {
+	return it.Kind + "-" + it.Title + "-" + it.Detail + "-" + it.Address
+}
+
+// usedCell builds one item of what the conversation used in its card: the icon
+// of its kind, and its name over a second line.
 func (a *App) usedCell(card string, it usedItem) {
+	a.usedButton(card, it, func() {
+		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { a.mark(usedMarks[it.Kind], a.look.text2, iconSize) })
+		a.rowText(it.Title, a.look.text, a.usedUnder(card, it), s.Of())
+	})
+}
+
+// usedLine builds one item of what the conversation used on a page, in one
+// line: the icon of its kind, its name, and at the end what side reads, or
+// nothing without it. The name gives way first, and the end takes at most half
+// of the line.
+func (a *App) usedLine(card string, it usedItem, side func() string) {
+	a.usedButton(card, it, func() {
+		a.mark(usedMarks[it.Kind], a.look.text2, iconSize)
+		ui.Text(it.Title).Style(s.FontSize(sizeUI), s.TextColor(a.look.text), s.SingleLine(true), s.Grow(1), s.MinWidth(0)).TruncateMiddle()
+		if side != nil {
+			a.figuresOf(side, a.look.muted).Style(s.MaxWidth(s.Percent(sideMost))).TruncateMiddle()
+		}
+	}).Style(s.Height(pageRow), s.Align(s.Center))
+}
+
+// usedButton builds the row of an item of what the conversation used, with a
+// click that opens it where it can be opened. An item that opens nothing has no
+// ground under the pointer. A right click offers what the item has and what the
+// card's own menu does.
+func (a *App) usedButton(card string, it usedItem, inside func()) ui.Element {
 	act := a.usedActOf(card, it)
 	hover := s.Of()
 	if act.click != nil {
 		hover = ground
 	}
-	key := card + "-" + it.Kind + "-" + it.Title + "-" + it.Detail + "-" + it.Address
+	key := card + "-" + it.key()
 	cell := a.rowCell(key, it.Title+", "+strings.ToLower(it.Kind), hover)
 	switch {
 	case card == cardFiles:
@@ -102,10 +130,8 @@ func (a *App) usedCell(card string, it usedItem) {
 	if act.click != nil {
 		cell.OnClick(act.click)
 	}
-	cell.Children(func() {
-		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { a.mark(usedMarks[it.Kind], a.look.text2, iconSize) })
-		a.rowText(it.Title, a.look.text, a.usedUnder(card, it), s.Of())
-	})
+	cell.Children(inside)
 	a.cardRowMenu(cell, card, act.menu)
 	a.followRow(cell, key)
+	return cell
 }
