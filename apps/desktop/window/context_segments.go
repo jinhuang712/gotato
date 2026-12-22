@@ -158,24 +158,21 @@ func (a *App) recapText(body string) {
 }
 
 func (a *App) segmentPanel(cv *conversation, ctx ui.Reader[timeline.Context], rows *inspectionRows) {
+	budget := a.followBudget(cv)
 	ui.Column().Children(func() {
 		ui.DynamicOn(cv.historyRevision, func(_ uint64) {
-			a.activeSegments(&cv.history, rows)
+			a.activeSegments(&cv.history, budget, rows)
 			a.currentTail(&cv.history, ctx.Get(), rows)
 		})
 	})
 }
 
-func (a *App) activeSegments(h *contextHistory, rows *inspectionRows) {
+func (a *App) activeSegments(h *contextHistory, budget ui.Reader[int], rows *inspectionRows) {
 	used := 0
 	for _, id := range h.active {
 		used += h.segments[id].Tokens
 	}
-	contextHead("Segments", func() {
-		if used > 0 {
-			a.label(contextNumber(used) + " tokens")
-		}
-	})
+	contextHead("Segments", func() { a.segmentsHeld(used, budget) })
 	for _, id := range h.active {
 		a.segmentRow(h, id, rows)
 	}

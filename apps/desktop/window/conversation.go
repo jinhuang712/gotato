@@ -33,6 +33,8 @@ type conversation struct {
 	history     contextHistory
 	// contextMessages is the last inspection that the Context view loaded.
 	contextMessages *requestMessages
+	// budget is the segment budget the Context view read last.
+	budget segmentBudget
 	// read says the history was read, and the conversation can show.
 	read *ui.Signal[bool]
 
@@ -239,6 +241,7 @@ func (cv *conversation) freshTimeline() *timeline.State {
 	cv.replyOutput = replyOutput{}
 	cv.history = contextHistory{revision: cv.history.revision + 1}
 	cv.contextMessages = nil
+	cv.budget = segmentBudget{}
 	return timeline.New()
 }
 

@@ -60,6 +60,7 @@ func inspectionSample(t *testing.T) *App {
 		{Kind: core.ContextPartKindSegment, Name: "4", Tokens: 1600},
 		{Kind: core.ContextPartKindSegment, Name: "5", Tokens: 900},
 	}})
+	cv.budget.tokens = 5500
 	a.convs[cv.id] = cv
 	a.selected.Set(cv.id)
 	setCatalogModels(a, func(ms []contract.ModelInfo) []contract.ModelInfo {
@@ -94,7 +95,7 @@ func TestContextWindow(t *testing.T) {
 			t.Errorf("%s still visible", hidden)
 		}
 	}
-	for _, label := range []string{"Soft limit", "Hard limit", "History", "Current", "96k"} {
+	for _, label := range []string{"Soft limit", "Hard limit", "History", "Current", "96k", "Segment budget 4.6k / 5.5k"} {
 		find(label)
 	}
 	if find("Conversation").Y >= find("Tool results").Y || find("Tool results").Y >= find("Tool definitions").Y {
