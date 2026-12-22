@@ -185,3 +185,34 @@ func colorsApart(a, b [3]uint8) int {
 	}
 	return d
 }
+
+// The controls of Appearance start and end at the same places, and the ways of
+// each share its width evenly.
+func TestTheControlsOfAppearanceLineUp(t *testing.T) {
+	var none []string
+	a := settingsApp(pageAppearance, &none, &none)
+	tt := ui.NewTester(a.View, rigWidth, rigHeight)
+	settle(tt)
+	var rows [][]ui.Rect
+	for _, info := range tt.AccessAll() {
+		if info.Role != ui.RoleRadio {
+			continue
+		}
+		if n := len(rows); n == 0 || rows[n-1][0].Y != info.Bounds.Y {
+			rows = append(rows, nil)
+		}
+		rows[len(rows)-1] = append(rows[len(rows)-1], info.Bounds)
+	}
+	if len(rows) != 4 {
+		t.Fatalf("the page has the controls %v, want 4", rows)
+	}
+	end := func(row []ui.Rect) float32 { return row[len(row)-1].X + row[len(row)-1].W }
+	for _, row := range rows {
+		if row[0].X != rows[0][0].X || end(row) != end(rows[0]) {
+			t.Errorf("a control stands from %v to %v, and the first from %v to %v", row[0].X, end(row), rows[0][0].X, end(rows[0]))
+		}
+		if slices.ContainsFunc(row, func(way ui.Rect) bool { return way.W != row[0].W }) {
+			t.Errorf("the ways of a control are not even: %v", row)
+		}
+	}
+}

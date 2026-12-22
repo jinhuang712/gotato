@@ -46,20 +46,21 @@ type lookWays struct {
 }
 
 // The sizes of a segmented control of marks, in points: the height of a
-// way, and the room beside its mark and name.
+// way, and the width of the whole control, which is the same on every row so
+// that their edges line up.
 const (
 	markSegmentHeight = 28
-	markSegmentPad    = 11
+	markControlWidth  = 288
 )
 
 // lookChoice builds one choice of how the window looks as a row of its
 // page: its name on the left, and on the right its ways as a segmented
-// control whose thumb slides to the way chosen.
+// control whose thumb slides to the way chosen. The ways share its width evenly.
 func (a *App) lookChoice(key, name string, ways lookWays) {
 	a.controlRow(key, name, func() {
 		chosen := followWay(ways)
 		seg := ui.SegmentedBase(chosen)
-		seg.Group.Key(key+"-ways").Style(style.Padding(2), style.Radius(radiusPick+2), style.Background(a.look.fill)).Children(func() {
+		seg.Group.Key(key+"-ways").Style(style.Width(markControlWidth), style.Padding(2), style.Radius(radiusPick+2), style.Background(a.look.fill)).Children(func() {
 			for i, label := range ways.labels {
 				a.markSegment(seg.Segment(), key, label, func() bool { return chosen.Get() == i }, func() { ways.mark(i) })
 			}
@@ -93,7 +94,7 @@ func followWay(ways lookWays) *ui.Signal[int] {
 // markSegment builds one way of a segmented control of marks: its mark
 // and its name, over the thumb while on says so.
 func (a *App) markSegment(way ui.Element, control, label string, on func() bool, mark func()) {
-	way.Label(label).Style(style.Padding(0, markSegmentPad), style.Height(markSegmentHeight), style.Radius(radiusPick), style.Align(style.Center), style.Justify(style.Center),
+	way.Label(label).Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Height(markSegmentHeight), style.Radius(radiusPick), style.Align(style.Center), style.Justify(style.Center),
 		style.FontSize(sizeUI), style.TextColor(a.look.text2), style.Checked(style.TextColor(a.look.text), underWays)).
 		Children(func() {
 			ui.Show(on, a.segmentThumb(control))
