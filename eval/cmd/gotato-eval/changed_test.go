@@ -79,9 +79,9 @@ func TestPickTakesSuitesAndTasks(t *testing.T) {
 // for a task the baseline does not hold.
 func TestEstimateUsesTheBaselinesCostPerTrial(t *testing.T) {
 	baseline := summarize([]line{
-		trialLine("a", 1, true, 4, 0.25, 1, ""),
-		trialLine("a", 2, true, 4, 0.75, 1, ""),
-		trialLine("b", 1, true, 4, 2, 1, ""),
+		trialLine(trialSpec{task: "a", trial: 1, pass: true, requests: 4, cost: 0.25, edits: 1}),
+		trialLine(trialSpec{task: "a", trial: 2, pass: true, requests: 4, cost: 0.75, edits: 1}),
+		trialLine(trialSpec{task: "b", trial: 1, pass: true, requests: 4, cost: 2, edits: 1}),
 	})
 	root := t.TempDir()
 	tasks := []task.Task{stubTask(t, root, "a"), stubTask(t, root, "c")}
@@ -166,7 +166,7 @@ func TestChangedRecordsBothSides(t *testing.T) {
 	}
 	var paths []string
 	for i, name := range []string{baseSide, headSide} {
-		l := trialLine(tk.ID, 1, true, 4, 0.5, 2, name)
+		l := trialLine(trialSpec{task: tk.ID, trial: 1, pass: true, requests: 4, cost: 0.5, edits: 2, variant: name})
 		if err := sides[i].keep(tk, l); err != nil {
 			t.Fatal(err)
 		}

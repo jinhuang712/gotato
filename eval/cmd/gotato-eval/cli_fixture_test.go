@@ -8,7 +8,7 @@ import (
 )
 
 func TestCLIFixtureRejectsProxyAndToolDirectives(t *testing.T) {
-	f := &cliFixture{}
+	h := &heldRun{}
 	for _, req := range []*http.Request{
 		httptest.NewRequest(http.MethodConnect, "external.invalid:443", nil),
 		httptest.NewRequest(http.MethodPost, "http://external.invalid/v1/messages", nil),
@@ -17,7 +17,7 @@ func TestCLIFixtureRejectsProxyAndToolDirectives(t *testing.T) {
 	} {
 		req.Header.Set("x-api-key", "isolated-eval")
 		out := httptest.NewRecorder()
-		f.serveModel(out, req)
+		h.serveModel(out, req)
 		if out.Code < 400 {
 			t.Errorf("accepted %s %s", req.Method, req.URL)
 		}

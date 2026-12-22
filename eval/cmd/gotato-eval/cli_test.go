@@ -10,7 +10,7 @@ import (
 
 func TestCLIOperatorCountsRejectedActionAndStopsAtDone(t *testing.T) {
 	var output bytes.Buffer
-	f := &cliFixture{scenario: "history", workspace: "/fixture"}
+	f := &cliFixture{scenario: "history", daemon: cliDaemon{workspace: "/fixture"}}
 	summary := cliSummary{}
 	input := strings.NewReader("{\"argv\":[\"--desktop\"]}\n{\"done\":true,\"session_id\":\"case-id\"}\n")
 	id, reason, err := runCLIOperator(t.Context(), f, input, json.NewEncoder(&output), &summary)

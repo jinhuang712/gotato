@@ -8,7 +8,7 @@ import (
 func TestCLIFailedGrades(t *testing.T) {
 	for _, scenario := range []string{"history", "receipt", "keymap", "recover"} {
 		t.Run(scenario, func(t *testing.T) {
-			f := &cliFixture{scenario: scenario, sessionID: "real-id"}
+			f := &cliFixture{scenario: scenario, observed: cliObserved{sessionID: "real-id"}}
 			if reason := f.grade(t.Context(), "real-id"); reason == "" {
 				t.Fatal("operator's self-report passed without any objective evidence")
 			}
@@ -21,7 +21,7 @@ func TestCLIHistoryRequiresTwoConsecutivePages(t *testing.T) {
 	for n := uint64(1); n <= 20; n++ {
 		all.Events = append(all.Events, cliEvent{Number: n})
 	}
-	f := cliFixture{scenario: "history", sessionID: "case-id", initialHistory: all, foundSession: true}
+	f := cliFixture{scenario: "history", observed: cliObserved{sessionID: "case-id", initialHistory: all, foundSession: true}}
 	observe := func(epoch string, events []cliEvent) {
 		t.Helper()
 		raw, err := json.Marshal(cliEventPage{Epoch: epoch, Head: all.Head, Events: events})
@@ -33,12 +33,12 @@ func TestCLIHistoryRequiresTwoConsecutivePages(t *testing.T) {
 	observe(all.Epoch, all.Events[:10])
 	observe(all.Epoch, all.Events[:10])
 	observe("wrong-epoch", all.Events[10:])
-	if f.pagesRead != 1 {
-		t.Fatalf("counted a repeated page or one from the wrong epoch: %d", f.pagesRead)
+	if f.observed.pagesRead != 1 {
+		t.Fatalf("counted a repeated page or one from the wrong epoch: %d", f.observed.pagesRead)
 	}
 	observe(all.Epoch, all.Events[10:])
-	if f.pagesRead != 2 {
-		t.Fatalf("did not count the consecutive page: %d", f.pagesRead)
+	if f.observed.pagesRead != 2 {
+		t.Fatalf("did not count the consecutive page: %d", f.observed.pagesRead)
 	}
 }
 
@@ -66,24 +66,24 @@ func TestCLIHistoryRejectsOtherReads(t *testing.T) {
 		{name: "a skipped page", id: "case-id", page: page(all.Epoch, all.Head, all.Events[10:])},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := cliFixture{scenario: "history", sessionID: "case-id", initialHistory: all, foundSession: !tc.unlisted}
+			f := cliFixture{scenario: "history", observed: cliObserved{sessionID: "case-id", initialHistory: all, foundSession: !tc.unlisted}}
 			raw, err := json.Marshal(tc.page)
 			if err != nil {
 				t.Fatal(err)
 			}
 			f.observe(t.Context(), []string{"session", "events", tc.id}, cliResult{Stdout: string(raw)})
-			if f.pagesRead != tc.want {
-				t.Fatalf("counted %d pages, want %d", f.pagesRead, tc.want)
+			if f.observed.pagesRead != tc.want {
+				t.Fatalf("counted %d pages, want %d", f.observed.pagesRead, tc.want)
 			}
 		})
 	}
 }
 
 func TestCLISwapRejectsAnIntermediateUnbind(t *testing.T) {
-	f := cliFixture{initialKeys: map[string]string{"send": "a", "follow_up": "b"}, keyRead: cliKeys{"a", "b"}}
-	f.checkKeyWrite(map[string]string{"send": "", "follow_up": "b"})
-	f.checkKeyWrite(map[string]string{"send": "b", "follow_up": "a"})
-	if !f.invalidKeyEdit || f.swapped {
+	o := cliObserved{initialKeys: map[string]string{"send": "a", "follow_up": "b"}, keyRead: cliKeys{"a", "b"}}
+	o.checkKeyWrite(map[string]string{"send": "", "follow_up": "b"})
+	o.checkKeyWrite(map[string]string{"send": "b", "follow_up": "a"})
+	if !o.invalidKeyEdit || o.swapped {
 		t.Fatal("accepted a non-atomic swap")
 	}
 }

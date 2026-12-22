@@ -35,6 +35,10 @@ func newWorkspace(t task.Task) (string, error) {
 	return dir, nil
 }
 
+// ownerAccess is the access to a copied folder that the owner always has, so
+// a folder the task keeps read-only can still be filled.
+const ownerAccess fs.FileMode = 0o700
+
 // copyTree copies the files and folders under src into dst, keeping their
 // modes.
 func copyTree(src, dst string) error {
@@ -52,7 +56,7 @@ func copyTree(src, dst string) error {
 		}
 		target := filepath.Join(dst, rel)
 		if d.IsDir() {
-			return os.MkdirAll(target, info.Mode().Perm()|0o700)
+			return os.MkdirAll(target, info.Mode().Perm()|ownerAccess)
 		}
 		return copyFile(path, target, info.Mode().Perm())
 	})

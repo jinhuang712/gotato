@@ -17,6 +17,10 @@ import (
 // can be long.
 const maxLine = 64 << 20
 
+// firstLineBuffer is the size in bytes of the buffer the Events are first
+// read into, which grows up to maxLine for a longer line.
+const firstLineBuffer = 1 << 20
+
 // Local copies of harness/contract spawn ToolResult metadata keys so eval
 // stays decoupled from the harness module.
 const (
@@ -54,7 +58,7 @@ func readEvents(path string) ([]core.Event, error) {
 	defer func() { _ = f.Close() }()
 	var events []core.Event
 	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 0, 1<<20), maxLine)
+	sc.Buffer(make([]byte, 0, firstLineBuffer), maxLine)
 	for sc.Scan() {
 		e, err := core.UnmarshalEvent(sc.Bytes())
 		// [LIMITATION] a process stopped at its limit may leave a cut last line; the Events before it still count.

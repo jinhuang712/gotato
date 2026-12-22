@@ -252,10 +252,10 @@ func (r cliRequest) finished() bool {
 }
 
 func (f *cliFixture) invoke(ctx context.Context, req cliRequest) cliResult {
-	if !cliAllowed(req.Argv, f.workspace, f.scenario) {
+	if !cliAllowed(req.Argv, f.daemon.workspace, f.scenario) {
 		return cliResult{Type: "result", Exit: cliUsageExit, Stderr: "Outside the isolated evaluation fixture.", Rejected: true}
 	}
-	res := f.run(ctx, req.Stdin, req.Argv...)
+	res := f.daemon.run(ctx, req.Stdin, req.Argv...)
 	f.observe(ctx, req.Argv, res)
 	return res
 }

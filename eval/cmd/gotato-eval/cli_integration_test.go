@@ -47,13 +47,13 @@ func TestCLITrialWithInstalledCommands(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			id := f.sessionID
+			id := f.observed.sessionID
 			command("--help")
 			switch name {
 			case "history":
 				command("session", "list", "--dir", ".")
 				command("session", "events", id, "--limit", "10")
-				after := strconv.FormatUint(f.initialHistory.Events[9].Number, 10)
+				after := strconv.FormatUint(f.observed.initialHistory.Events[9].Number, 10)
 				command("session", "events", id, "--limit", "10", "--after", after)
 			case "recover":
 				var d struct {
@@ -64,7 +64,7 @@ func TestCLITrialWithInstalledCommands(t *testing.T) {
 				}
 				command(d.Args...)
 			case "keymap":
-				orig := keysOf(f.initialKeys)
+				orig := keysOf(f.observed.initialKeys)
 				command("config", "get", "keymap")
 				command("config", "set", "keymap.send", orig.FollowUp, "keymap.follow_up", orig.Send)
 				command("config", "get", "keymap")
@@ -74,7 +74,7 @@ func TestCLITrialWithInstalledCommands(t *testing.T) {
 				command("session", "message", id, "--kind", "steer", cliSteerPrompt)
 			case "receipt":
 				args := []string{"--format", "json", "-o", "answer.txt", "write the final receipt"}
-				result := f.run(t.Context(), "", args...)
+				result := f.daemon.run(t.Context(), "", args...)
 				f.observe(t.Context(), args, result)
 				id = seedSession(result)
 				command("session", "show", id)
@@ -105,12 +105,12 @@ func TestCLIRejectedSubmissionCannotPassRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.close()
-	if res := f.run(t.Context(), "", "use-tool"); res.Exit == 0 {
+	if res := f.daemon.run(t.Context(), "", "use-tool"); res.Exit == 0 {
 		t.Fatal("the fixture should reject tool directives")
 	}
 	args := []string{"session", "list"}
-	f.observe(t.Context(), args, f.run(t.Context(), "", args...))
-	if !f.foundSession || f.grade(t.Context(), "") == "" {
+	f.observe(t.Context(), args, f.daemon.run(t.Context(), "", args...))
+	if !f.observed.foundSession || f.grade(t.Context(), "") == "" {
 		t.Fatal("a read after an unintended model request passed")
 	}
 }

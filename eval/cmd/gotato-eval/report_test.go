@@ -10,15 +10,27 @@ import (
 	"github.com/jinhuang712/gotato/eval/trace"
 )
 
-// trialLine is a trial of id with the given readings, run under variant.
-func trialLine(id string, trial int, pass bool, requests int, cost float64, edits int, variant string) line {
+// trialSpec is what tells one test trial from another: the trial of a task,
+// its readings, and the variant it ran under.
+type trialSpec struct {
+	task     string
+	trial    int
+	pass     bool
+	requests int
+	cost     float64
+	edits    int
+	variant  string
+}
+
+// trialLine is the line of the trial that s describes.
+func trialLine(s trialSpec) line {
 	return line{
-		Task: id, Trial: trial, Dir: id,
-		Metrics: metrics.Result{Pass: pass, Requests: requests, CostUSD: &cost, Counts: map[string]int{"edits": edits}},
+		Task: s.task, Trial: s.trial, Dir: s.task,
+		Metrics: metrics.Result{Pass: s.pass, Requests: s.requests, CostUSD: &s.cost, Counts: map[string]int{"edits": s.edits}},
 		Trace: trace.Trace{
 			Calls: []trace.Call{{Tool: "edit", Arguments: `{"path":"a"}`}},
 			Final: trace.Final{Text: "done"},
-			Env:   trace.Env{Variant: variant, Commit: "0123456789abcdef", Model: "p/m"},
+			Env:   trace.Env{Variant: s.variant, Commit: "0123456789abcdef", Model: "p/m"},
 		},
 	}
 }
@@ -41,10 +53,10 @@ func writeRun(t *testing.T, lines ...line) string {
 // last line is the run's total.
 func TestReportReadsMedians(t *testing.T) {
 	dir := writeRun(t,
-		trialLine("a", 1, true, 4, 0.5, 2, ""),
-		trialLine("a", 2, false, 10, 1, 6, ""),
-		trialLine("a", 3, true, 6, 1.5, 3, ""),
-		trialLine("b", 1, true, 7, 1, 1, ""),
+		trialLine(trialSpec{task: "a", trial: 1, pass: true, requests: 4, cost: 0.5, edits: 2}),
+		trialLine(trialSpec{task: "a", trial: 2, requests: 10, cost: 1, edits: 6}),
+		trialLine(trialSpec{task: "a", trial: 3, pass: true, requests: 6, cost: 1.5, edits: 3}),
+		trialLine(trialSpec{task: "b", trial: 1, pass: true, requests: 7, cost: 1, edits: 1}),
 	)
 	var out strings.Builder
 	if err := reportCommand([]string{dir}, &out); err != nil {
@@ -66,7 +78,7 @@ func TestReportReadsMedians(t *testing.T) {
 // --json prints the same structure: the sum spent, and a spread per
 // reading, with no reading that no trial reports.
 func TestReportAsJSON(t *testing.T) {
-	dir := writeRun(t, trialLine("a", 1, true, 4, 0.5, 2, ""), trialLine("a", 2, true, 8, 1.5, 2, ""))
+	dir := writeRun(t, trialLine(trialSpec{task: "a", trial: 1, pass: true, requests: 4, cost: 0.5, edits: 2}), trialLine(trialSpec{task: "a", trial: 2, pass: true, requests: 8, cost: 1.5, edits: 2}))
 	var out strings.Builder
 	if err := reportCommand([]string{"--json", dir}, &out); err != nil {
 		t.Fatal(err)
@@ -88,7 +100,7 @@ func TestReportAsJSON(t *testing.T) {
 }
 
 func TestReportShowsCompactionSecondsColumn(t *testing.T) {
-	l := trialLine("compact-task", 1, true, 10, 0.25, 0, "")
+	l := trialLine(trialSpec{task: "compact-task", trial: 1, pass: true, requests: 10, cost: 0.25})
 	secs := 12.8
 	l.Metrics.Compactions = 1
 	l.Metrics.CompactionSeconds = &secs
@@ -106,7 +118,7 @@ func TestReportShowsCompactionSecondsColumn(t *testing.T) {
 // These readings come from the saved trace, including for runs made before
 // the report displayed them. Missing measurements must not look like zero.
 func TestContextReadingsFromSavedTraces(t *testing.T) {
-	l := trialLine("long", 1, true, 3, 0.01, 0, "")
+	l := trialLine(trialSpec{task: "long", trial: 1, pass: true, requests: 3, cost: 0.01})
 	zero, first, second := 0, 400, 15
 	l.Trace.Requests = []trace.Request{{ToolResultBytes: &zero}, {ToolResultBytes: &first}, {ToolResultBytes: &second}}
 	l.Trace.Marks = []trace.Mark{
@@ -114,7 +126,7 @@ func TestContextReadingsFromSavedTraces(t *testing.T) {
 		{Kind: trace.MarkCompactionFailed, Cause: "canceled"},
 		{Kind: trace.MarkCompaction, Merged: 2, TokensBefore: 450, TokensAfter: 470, RecapError: "empty_recap"},
 	}
-	old := trialLine("long", 2, true, 2, 0.01, 0, "")
+	old := trialLine(trialSpec{task: "long", trial: 2, pass: true, requests: 2, cost: 0.01})
 	old.Trace.Requests = []trace.Request{{ToolResultBytes: &first}, {}}
 	old.Trace.Marks = []trace.Mark{{Kind: trace.MarkCompaction}}
 	got := summarize([]line{stripped(l), old}).Tasks[0].Readings
@@ -126,7 +138,7 @@ func TestContextReadingsFromSavedTraces(t *testing.T) {
 }
 
 func TestReportShowsSubagentAndPeakContextColumns(t *testing.T) {
-	l := trialLine("sub-task", 1, true, 5, 0.015, 0, "")
+	l := trialLine(trialSpec{task: "sub-task", trial: 1, pass: true, requests: 5, cost: 0.015})
 	peak := 24500
 	subCost := 0.0042
 	spawnMS := 29.5

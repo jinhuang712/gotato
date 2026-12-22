@@ -20,11 +20,13 @@ func diffOf(t *testing.T, args ...string) (string, error) {
 // overlaps is not, and tasks on one side only are named.
 func TestDiffMarksReadingsThatMoved(t *testing.T) {
 	a := writeRun(t,
-		trialLine("t", 1, true, 4, 1, 2, "base"), trialLine("t", 2, true, 5, 1, 3, "base"),
-		trialLine("gone", 1, true, 1, 1, 0, "base"))
+		trialLine(trialSpec{task: "t", trial: 1, pass: true, requests: 4, cost: 1, edits: 2, variant: "base"}),
+		trialLine(trialSpec{task: "t", trial: 2, pass: true, requests: 5, cost: 1, edits: 3, variant: "base"}),
+		trialLine(trialSpec{task: "gone", trial: 1, pass: true, requests: 1, cost: 1, variant: "base"}))
 	b := writeRun(t,
-		trialLine("t", 1, true, 9, 1, 3, "short-prompt"), trialLine("t", 2, true, 11, 1, 4, "short-prompt"),
-		trialLine("new", 1, true, 1, 1, 0, "short-prompt"))
+		trialLine(trialSpec{task: "t", trial: 1, pass: true, requests: 9, cost: 1, edits: 3, variant: "short-prompt"}),
+		trialLine(trialSpec{task: "t", trial: 2, pass: true, requests: 11, cost: 1, edits: 4, variant: "short-prompt"}),
+		trialLine(trialSpec{task: "new", trial: 1, pass: true, requests: 1, cost: 1, variant: "short-prompt"}))
 	text, err := diffOf(t, a, b)
 	if err != nil {
 		t.Fatal(err)
@@ -59,8 +61,8 @@ func rowNamed(text, name string) string {
 // once; a task that passed in A and passes no trial in B is an error,
 // after the whole comparison is printed.
 func TestDiffFailsOnALostPass(t *testing.T) {
-	a := writeRun(t, trialLine("t", 1, true, 1, 1, 0, ""))
-	b := writeRun(t, trialLine("t", 1, false, 50, 9, 0, ""))
+	a := writeRun(t, trialLine(trialSpec{task: "t", trial: 1, pass: true, requests: 1, cost: 1}))
+	b := writeRun(t, trialLine(trialSpec{task: "t", trial: 1, requests: 50, cost: 9}))
 	text, err := diffOf(t, a, b)
 	if err == nil || !strings.Contains(err.Error(), "t") {
 		t.Fatalf("err = %v, want the lost task named", err)
@@ -105,7 +107,9 @@ func TestDiffWritesOnePageOfBoth(t *testing.T) {
 // Each side is named alike only by its letter, and by its variant when it
 // has one of its own.
 func TestSideLabels(t *testing.T) {
-	named := func(variant string) side { return side{lines: []line{trialLine("t", 1, true, 1, 1, 0, variant)}} }
+	named := func(variant string) side {
+		return side{lines: []line{trialLine(trialSpec{task: "t", trial: 1, pass: true, requests: 1, cost: 1, variant: variant})}}
+	}
 	cases := []struct {
 		a, b string
 		want [sides]string
@@ -128,7 +132,7 @@ func TestDiffSaysHowManyRanAtOnce(t *testing.T) {
 	at := func(parallel ...int) []line {
 		var lines []line
 		for i, n := range parallel {
-			l := trialLine("t", i+1, true, 4, 1, 0, "")
+			l := trialLine(trialSpec{task: "t", trial: i + 1, pass: true, requests: 4, cost: 1})
 			l.Trace.Env.Parallel = n
 			lines = append(lines, l)
 		}

@@ -212,7 +212,7 @@ func TestRunNameCarriesTheWire(t *testing.T) {
 // The plan prints each wire, each task and the total, and says a plan's
 // model draws on the person's plan and is priced at the API's rates.
 func TestPlanPrintsEachPlay(t *testing.T) {
-	baseline := summarize([]line{trialLine("a", 1, true, 4, 0.5, 1, "")})
+	baseline := summarize([]line{trialLine(trialSpec{task: "a", trial: 1, pass: true, requests: 4, cost: 0.5, edits: 1})})
 	tasks := []task.Task{stubTask(t, t.TempDir(), "a")}
 	p := changePlan{
 		trials:   3,
