@@ -54,6 +54,7 @@ func (a *App) newCostView(cv *conversation) *costView {
 		series := v.series.Get()
 		return costForm{series.priced, series.tokens[tokenWrite] > 0}
 	})
+	v.followHelpers()
 	v.cursor = newTrendPointer(func(place int) bool { return v.series.Get().holds(place) })
 	return v
 }

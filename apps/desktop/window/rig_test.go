@@ -51,8 +51,11 @@ type fakeDaemon struct {
 	inspected     []string
 	contextReport record.Report
 	contextErr    error
-	stopped       []string
-	tasks         []contract.TaskInfo
+	// helpers are the sub-agents of every conversation.
+	helpers    []contract.Helper
+	helpersErr error
+	stopped    []string
+	tasks      []contract.TaskInfo
 	// sizes answers SoftCeilings, sizeAsks holds whether each call asked for a
 	// suggestion, and stated what SetSoftCeiling was given.
 	sizes    contract.SoftCeilings
@@ -179,6 +182,12 @@ func (d *fakeDaemon) Context(_ context.Context, session string) (record.Report, 
 	defer d.mu.Unlock()
 	d.inspected = append(d.inspected, session)
 	return d.contextReport, d.contextErr
+}
+
+func (d *fakeDaemon) Helpers(context.Context, string) ([]contract.Helper, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.helpers, d.helpersErr
 }
 
 func (d *fakeDaemon) Tasks(context.Context) ([]contract.TaskInfo, error) {

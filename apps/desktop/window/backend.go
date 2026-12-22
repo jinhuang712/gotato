@@ -76,6 +76,9 @@ type Backend interface {
 	MCPServers(ctx context.Context) (contract.MCPServerList, error)
 	ChangeMCPServer(ctx context.Context, name string, c contract.ChangeMCPServer) (contract.MCPServerInfo, error)
 	CheckMCPServer(ctx context.Context, name string) (contract.MCPServerInfo, error)
+	// Helpers lists the sub-agents a conversation started, and those they
+	// started, with what each used.
+	Helpers(ctx context.Context, session string) ([]contract.Helper, error)
 	// SessionMCPServers lists the MCP servers as one conversation has them, and
 	// SetSessionMCPServer turns one off or on for it alone.
 	SessionMCPServers(ctx context.Context, session string) ([]contract.SessionMCPServer, error)

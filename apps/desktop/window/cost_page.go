@@ -15,7 +15,7 @@ const costStacked = 810
 
 // costNotes say how the view measures.
 var costNotes = []string{
-	"Every amount counts all requests that reported tokens, those of compactions included, at the rates of the model that answered. A request is named by what triggered it: your message, or the tool call before it.",
+	"Every amount counts all requests that reported tokens, those of compactions included, at the rates of the model that answered. What sub-agents used stands on a line of its own and is not in the total. A request is named by what triggered it: your message, or the tool call before it.",
 	"By content is an estimate. The input of a request is shared out by the estimated size of its parts. User input is what you wrote. History is the rest of the conversation: replies, reasoning, tool calls, summaries and notices, and all the input of a request with no recorded sizes. The lines under the cumulative total are these contents, and add up to it.",
 	"When a chart has more requests than it has room for, those side by side share one bar, which shows the highest of them.",
 }
@@ -41,6 +41,7 @@ func (v *costView) main(layout ui.Reader[trendLayout]) {
 			trendLayout
 		}
 		ui.DynamicOn(func() split { return split{v.series.Get(), layout.Get()} }, func(at split) { v.breakdown(at.trendLayout) })
+		v.helpersLine()
 		v.pinnedCharts(layout)
 	})
 }
