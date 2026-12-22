@@ -87,6 +87,8 @@ type RequestTokens struct {
 	Total int `json:"total"`
 	// Setup is the instruction and the definitions of the Tools together.
 	Setup int `json:"setup,omitempty"`
+	// User is the person's messages.
+	User int `json:"user,omitempty"`
 	// Results are the Tool results by the Tool's name, in the order the request
 	// first holds them.
 	Results []ToolTokens `json:"results,omitempty"`
@@ -110,6 +112,8 @@ func requestOf(parts []core.ContextPart) *RequestTokens {
 		switch p.Kind {
 		case core.ContextPartKindInstruction, core.ContextPartKindTools:
 			r.Setup += p.Tokens
+		case core.ContextPartKindUser:
+			r.User += p.Tokens
 		case core.ContextPartKindToolResult:
 			r.Results = append(r.Results, ToolTokens{Tool: p.Name, Tokens: p.Tokens})
 		}

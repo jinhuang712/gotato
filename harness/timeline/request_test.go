@@ -19,6 +19,7 @@ var parts = []core.ContextPart{
 	{Kind: core.ContextPartKindSegment, Name: "1", Tokens: 50},
 	{Kind: core.ContextPartKindUser, Tokens: 40},
 	{Kind: core.ContextPartKindToolCall, Name: "read", Tokens: 10},
+	{Kind: core.ContextPartKindUser, Tokens: 25},
 	{Kind: core.ContextPartKindToolResult, Name: "read", Tokens: 700},
 	{Kind: core.ContextPartKindToolResult, Name: "bash", Tokens: 100},
 }
@@ -53,9 +54,9 @@ func TestRequestPartsLandOnTheirTurn(t *testing.T) {
 	if len(rows) != 4 {
 		t.Fatalf("requests = %+v, want 2 compactions and 2 Turns", rows)
 	}
-	want := &timeline.RequestTokens{Total: 1400, Setup: 500, Results: []timeline.ToolTokens{{Tool: "read", Tokens: 700}, {Tool: "bash", Tokens: 100}}}
+	want := &timeline.RequestTokens{Total: 1425, Setup: 500, User: 65, Results: []timeline.ToolTokens{{Tool: "read", Tokens: 700}, {Tool: "bash", Tokens: 100}}}
 	got := rows[2].Request
-	if got == nil || got.Total != want.Total || got.Setup != want.Setup || !slices.Equal(got.Results, want.Results) {
+	if got == nil || got.Total != want.Total || got.Setup != want.Setup || got.User != want.User || !slices.Equal(got.Results, want.Results) {
 		t.Errorf("turn 1 request = %+v, want %+v", got, want)
 	}
 	if rows[0].Request != nil || rows[1].Request != nil {
