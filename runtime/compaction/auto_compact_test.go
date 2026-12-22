@@ -380,6 +380,10 @@ func TestTurnOneMergesSegmentsAtTheReloadedTokenRate(t *testing.T) {
 	if state.SegmentTokens != total || state.BudgetTokens != total/countedTokenRate {
 		t.Fatalf("Turn 1 state = %+v, want %d Segment tokens and a %d-token budget", state, total, total/countedTokenRate)
 	}
+	// What an inspection shows is the budget the check used, after the merge too.
+	if got := auto.SegmentBudgetTokens(); got != state.BudgetTokens {
+		t.Fatalf("SegmentBudgetTokens = %d, want the %d of the check", got, state.BudgetTokens)
+	}
 	if !prepared.Changed || err != nil {
 		t.Fatalf("PrepareTurn = %+v, %v, want the Segments merged", prepared, err)
 	}

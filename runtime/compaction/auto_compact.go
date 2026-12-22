@@ -293,6 +293,17 @@ func (a *AutoCompactor) PendingFor(request models.ModelRequest) (core.Compaction
 // first (CompactPolicy.EffectiveCeilingTokens); 0 means this trigger is off.
 func (a *AutoCompactor) CeilingTokens() int { return a.compactor.EffectiveCeilingTokens() }
 
+// SegmentBudgetTokens returns the most the Segments together may hold before
+// the oldest are merged, in estimated tokens: the policy's budget at the rate
+// the provider last counted. A budget a Recap suggested is not in it, since it
+// holds for one compaction alone.
+func (a *AutoCompactor) SegmentBudgetTokens() int {
+	if isNilStore(a.store) {
+		return a.compactor.effectiveBudget()
+	}
+	return a.compactor.segmentBudget(a.store, a.store.Tail())
+}
+
 // size is the Context's size in tokens: the input and output tokens the last
 // model call reported, plus what came after it at the rate of that count
 // (tailTokens). With no reported usage it estimates the whole request at the

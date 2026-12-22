@@ -33,6 +33,12 @@ func init() {
 // it, 0 when the Session has none or the model states none, so the room left
 // reads beside the parts.
 //
+// SegmentBudgetTokens is the most the Segments together may hold before the
+// oldest are merged, in the estimated tokens of Parts, so it reads beside the
+// sum of the segment parts. It is what the policy gives now; a budget a Recap
+// suggested is on its Compaction and holds for that one alone. It is 0 in a
+// Report from Inspect, which knows no policy.
+//
 // When CompactionPending is true, the next Run compacts the Session before
 // its first Turn, so that Turn sends a shorter request than this one.
 // PrefixHash covers the system prompt, the tools, and every Message but the
@@ -55,6 +61,7 @@ type Report struct {
 	CompactCeilingTokens     int                 `json:"compact_ceiling_tokens"`
 	CompactSoftCeilingTokens int                 `json:"compact_soft_ceiling_tokens"`
 	WindowTokens             int                 `json:"window_tokens"`
+	SegmentBudgetTokens      int                 `json:"segment_budget_tokens"`
 	Metadata                 map[string]string   `json:"metadata,omitempty"`
 	Compactions              []core.Compaction   `json:"compactions,omitempty"`
 	Context                  core.ModelContext   `json:"context"`

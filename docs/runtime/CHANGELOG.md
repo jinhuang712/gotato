@@ -58,6 +58,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Fixed: Dynamic `ToolSource` tools append after the sorted static base tools instead of re-sorting the full tool list, preserving provider prompt-cache prefixes.
 - Added: The parts tell apart each tagged Context block of the instruction, each Tool or ToolSet, each Segment, and the calls and results of each Tool, and `ContextPartKind.Group` says whether a part is fixed, mergeable or closable.
 - Added: The Report gives `compact_soft_ceiling_tokens` and `window_tokens` beside `compact_ceiling_tokens`.
+- Added: The Report gives `segment_budget_tokens`, the most the Segments together may hold before the oldest are merged, in the estimated tokens of its parts, and `AutoCompactor.SegmentBudgetTokens` returns it.
 - Fixed: The estimate of a request counts the bytes the model reads, once; it counted a Tool Result's text twice, a reasoning signature and the JSON around each Message, and a user message a Segment kept word for word as history.
 - Changed: What came after the last reply counts at the rate of the provider's count of the request that reply answered, at most a token a byte; it counted 4 bytes a token.
 - Fixed: `compaction.ReadBack.Tools` offers `read_segment` alongside `read_result` from Turn 1 for tool-bearing agents (returning a clean message before any Segment closes) instead of adding it after the first compaction, eliminating the Compaction #1 tool-list cache invalidation.

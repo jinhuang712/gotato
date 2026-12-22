@@ -3,6 +3,7 @@ package host_test
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // briefNote is a ContextTransformer that puts a note in front of the history.
@@ -99,5 +101,91 @@ func TestInspectSaysWhenCompactionIsPending(t *testing.T) {
 	}
 	if !report.CompactionPending {
 		t.Fatalf("a Session past the ceiling must report a pending compaction: approx %d tokens", report.ApproxTokens)
+	}
+}
+
+// countedEcho counts every request as twice its size, as a provider with a
+// dense tokenizer does, and has a window.
+type countedEcho struct{ windowedEcho }
+
+func (m countedEcho) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
+	size := 0
+	for _, message := range request.Messages {
+		size += len(models.TextOf(message))
+	}
+	reply := testkit.Text("noted")
+	reply[len(reply)-1].Usage = models.Usage{InputTokens: uint64(size / 2), OutputTokens: 1}
+	return testkit.NewFakeModel(reply).Stream(ctx, request)
+}
+
+// The segment budget of an inspection follows the policy in force and the rate
+// the provider counts at, stands in the unit of the segment parts, and is not
+// what a Recap once suggested.
+func TestInspectGivesTheSegmentBudgetInForce(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st := memStore()
+	counted := func(window int) *host.Runner {
+		return newRunnerOn(t, st, profile.AgentProfile{Name: "echo", Model: countedEcho{windowedEcho{window: window}}}, noWarm)
+	}
+	inspect := func(runner *host.Runner, id string) (budget, segments, count int) {
+		t.Helper()
+		report, err := runner.Inspect(ctx, id, host.InspectConfig{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, part := range report.Parts {
+			if part.Kind == core.ContextPartKindSegment {
+				segments, count = segments+part.Tokens, count+1
+			}
+		}
+		return report.SegmentBudgetTokens, segments, count
+	}
+	runner := counted(400_000)
+	first, err := runner.Run(ctx, host.RunRequest{Prompt: "hi"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := first.SessionID
+	fresh, segments, _ := inspect(runner, id)
+	if fresh == 0 || segments != 0 {
+		t.Fatalf("budget %d beside %d Segment tokens, want a budget and no Segment", fresh, segments)
+	}
+	for range 4 {
+		if _, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: strings.Repeat("word ", 4000)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dense, _, _ := inspect(runner, id)
+	if dense < fresh*45/100 || dense > fresh*55/100 {
+		t.Errorf("budget at twice the estimate = %d, want about half of %d", dense, fresh)
+	}
+	if small, _, _ := inspect(counted(100_000), id); small >= dense {
+		t.Errorf("budget under a smaller window = %d, want less than %d", small, dense)
+	}
+
+	// Segments past a fixed budget are merged; the budget stays what it was.
+	fixed := newRunnerOn(t, st, profile.AgentProfile{
+		Name: "echo", Model: countedEcho{windowedEcho{window: 400_000}},
+		Compact: compaction.Compactor{CompactPolicy: compaction.CompactPolicy{SegmentBudgetTokens: 2000}},
+	}, noWarm)
+	for range 8 {
+		if _, err := fixed.Compact(ctx, id, compaction.CompactConfig{KeepMessages: 1}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := fixed.Run(ctx, host.RunRequest{SessionID: id, Prompt: strings.Repeat("more ", 4000)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rec, err := store.View(ctx, st.Records, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(rec.Segments(), func(s core.Segment) bool { return len(s.Numbers()) > 1 }) {
+		t.Fatalf("no Segment was merged in %d", len(rec.Segments()))
+	}
+	budget, segments, count := inspect(fixed, id)
+	if budget < 900 || budget > 1100 || count == 0 || segments > budget {
+		t.Errorf("after a merge %d Segments hold %d tokens beside a budget of %d, want at most about 1000", count, segments, budget)
 	}
 }
