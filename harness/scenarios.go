@@ -91,6 +91,15 @@ func (h *Harness) applyScenario(args *contract.SpawnArgs) (presetModel bool, err
 	return s.Model != "", ""
 }
 
+// presetHint is what a failure adds when the scenario presets the model, so the
+// caller knows that it can name another.
+func (l spawnLaunch) presetHint() string {
+	if !l.plan.presetModel {
+		return ""
+	}
+	return "\nIt ran on " + l.model + ", which the scenario presets. Set model and effort yourself to run it on others."
+}
+
 // renderScenarios is the block that tells the model which scenarios there are,
 // what each presets, and the command whose help says how to change them.
 func renderScenarios(scenarios map[string]contract.Scenario) string {

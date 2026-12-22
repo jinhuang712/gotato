@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -104,12 +103,7 @@ func (h *Harness) scheduledLaunch(entry scheduleEntry) spawnLaunch {
 func (h *Harness) awaitScheduledOutcome(entry scheduleEntry, childID string, handle *launchHandle) {
 	select {
 	case outcome := <-handle.done:
-		status := outcome.response.Result.Status
-		text := outcome.response.FinalText
-		if status == "" && outcome.err != nil {
-			status = core.RunStatusFailed
-			text = outcome.err.Error()
-		}
+		status, text := outcome.report()
 		h.orch.sched.recordOutcome(entry.ID, childID, string(status))
 		if entry.Mode == contract.SpawnModeNotify && entry.ParentSession != "" {
 			h.deliverNotify(childID, entry.ParentSession, status, text)

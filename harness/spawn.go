@@ -17,7 +17,7 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
-const spawnDescription = "Spawn another Session to work on a prompt. It runs on your model and effort unless you name others, and does the work as well as you do. Several calls in one turn run in parallel."
+const spawnDescription = "Spawn another Session to work on a prompt. It runs on your model and effort unless you name others. Several calls in one turn run in parallel."
 
 // SubagentsDisabled reports whether subagent tools (spawn and send) are
 // disabled for a Session. A Session it cannot read reports false.
@@ -170,9 +170,9 @@ func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress mo
 	}
 	switch req.plan.mode {
 	case contract.SpawnModeWait:
-		return h.awaitSpawn(ctx, spawnWait{childID: child.ID, model: req.model, presetModel: req.plan.presetModel, output: req.plan.output, handle: handle, stats: stats})
+		return h.awaitSpawn(ctx, spawnWait{childID: child.ID, model: req.model, hint: req.presetHint(), output: req.plan.output, handle: handle, stats: stats})
 	case contract.SpawnModeNotify:
-		h.watchNotifySpawn(child.ID, req.callerID, handle)
+		h.watchNotifySpawn(child.ID, req.callerID, req.presetHint(), handle)
 		return spawnAsyncResult(child.ID, req.plan.mode, millisSince(startedAt), fmt.Sprintf("Started background session %s (will notify when done).", child.ID)), nil
 	default:
 		h.watchDetachSpawn(handle)
@@ -254,11 +254,11 @@ func (h *Harness) forkSpawnedSession(ctx context.Context, req spawnLaunch, meta 
 type spawnWait struct {
 	childID string
 	model   string
-	// presetModel is set when model is a scenario's.
-	presetModel bool
-	output      string
-	handle      *launchHandle
-	stats       *spawnStats
+	// hint is what a failure adds, or nothing.
+	hint   string
+	output string
+	handle *launchHandle
+	stats  *spawnStats
 }
 
 func (h *Harness) awaitSpawn(ctx context.Context, w spawnWait) (models.ToolResult, error) {
@@ -272,8 +272,8 @@ func (h *Harness) awaitSpawn(ctx context.Context, w spawnWait) (models.ToolResul
 	case outcome := <-w.handle.done:
 		w.stats.writeMetadata(meta)
 		result := spawnWaitResult(w.childID, w.output, meta, outcome)
-		if w.presetModel && result.Status == models.ToolResultStatusFailed {
-			result.SafeError += "\nIt ran on " + w.model + ", which the scenario presets. Set model and effort yourself to run it on others."
+		if result.Status == models.ToolResultStatusFailed {
+			result.SafeError += w.hint
 		}
 		return result, nil
 	case <-ctx.Done():
@@ -299,28 +299,12 @@ func (h *Harness) awaitSpawn(ctx context.Context, w spawnWait) (models.ToolResul
 
 func spawnWaitResult(childID, output string, meta map[string]string, outcome runOutcome) models.ToolResult {
 	outMeta := maps.Clone(meta)
-	if outcome.err != nil && outcome.response.Result.Status == "" {
-		outMeta[contract.MetaRunStatus] = string(core.RunStatusFailed)
-		return models.ToolResult{
-			Status:    models.ToolResultStatusFailed,
-			SafeError: fmt.Sprintf("Spawned session %s failed: %v", childID, outcome.err),
-			Metadata:  outMeta,
-		}
-	}
-	status := outcome.response.Result.Status
+	status, text := outcome.report()
 	outMeta[contract.MetaRunStatus] = string(status)
-	text := strings.TrimSpace(outcome.response.FinalText)
 	if status != core.RunStatusCompleted {
-		msg := fmt.Sprintf("Spawned session %s ended with status %s.", childID, status)
-		if outcome.response.Result.Error != nil {
-			msg = fmt.Sprintf("Spawned session %s ended with %s: %s", childID, status, outcome.response.Result.Error.Message)
-		}
-		if text != "" {
-			msg += "\n\nPartial output:\n" + text
-		}
 		return models.ToolResult{
 			Status:    models.ToolResultStatusFailed,
-			SafeError: msg,
+			SafeError: strings.TrimSpace(fmt.Sprintf("Spawned session %s ended with %s.\n%s", childID, status, text)),
 			Metadata:  outMeta,
 		}
 	}
@@ -348,7 +332,7 @@ func spawnAsyncResult(childID, mode string, latencyMS float64, text string) mode
 	}
 }
 
-func (h *Harness) watchNotifySpawn(childID, parentID string, handle *launchHandle) {
+func (h *Harness) watchNotifySpawn(childID, parentID, hint string, handle *launchHandle) {
 	// [CONCURRENCY] counted before the spawn call returns and until the report is admitted, so a Client never sees the parent idle with a report on its way.
 	h.orch.expectReport(parentID)
 	h.orch.wg.Go(func() {
@@ -357,11 +341,9 @@ func (h *Harness) watchNotifySpawn(childID, parentID string, handle *launchHandl
 		case outcome := <-handle.done:
 			// [LIVENESS] Release the spawn slot once the child Run exits instead of holding it across parent callback delivery.
 			h.orch.releaseSpawnSlot()
-			status := outcome.response.Result.Status
-			text := outcome.response.FinalText
-			if status == "" && outcome.err != nil {
-				status = core.RunStatusFailed
-				text = outcome.err.Error()
+			status, text := outcome.report()
+			if status == core.RunStatusFailed {
+				text += hint
 			}
 			h.deliverNotify(childID, parentID, status, text)
 		case <-h.ctx.Done():

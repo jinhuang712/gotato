@@ -2,6 +2,7 @@ package harness
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -15,6 +16,22 @@ import (
 type runOutcome struct {
 	response host.RunResponse
 	err      error
+}
+
+// report is how the Run ended and what its caller is told: its reply, or why it
+// did not complete and what it had written by then.
+func (o runOutcome) report() (core.RunStatus, string) {
+	status, text := o.response.Result.Status, strings.TrimSpace(o.response.FinalText)
+	if status == "" && o.err != nil {
+		return core.RunStatusFailed, o.err.Error()
+	}
+	if status == core.RunStatusCompleted || o.response.Result.Error == nil {
+		return status, text
+	}
+	if text != "" {
+		text = "\n\nPartial output:\n" + text
+	}
+	return status, o.response.Result.Error.Message + text
 }
 
 // launchHandle tracks one admitted Run's completion and RunID.

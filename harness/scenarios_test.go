@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
@@ -98,6 +99,40 @@ func TestAScenarioWhoseModelFailsSaysSo(t *testing.T) {
 	}
 	if res := spawn(contract.SpawnArgs{Prompt: "please fail", Model: sonnet}); strings.Contains(res.SafeError, hint) {
 		t.Errorf("the caller named the model, so it needs no hint: %+v", res)
+	}
+}
+
+// A spawn in the background that fails tells the caller as much as one it waits
+// for: why, and that the scenario chose the model.
+func TestABackgroundSpawnSaysWhyItFailed(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeFile(t, dir, contract.ModelsFile, `{"default": {"model": "`+haiku+`"}, "scenarios": {"code-review": {"model": "`+sonnet+`"}}}`)
+	told := make(chan string, 1)
+	r, _ := newFuncRig(t, func(_ context.Context, req models.ModelRequest) (testkit.Script, error) {
+		text := testkit.UserText(req)
+		if strings.Contains(text, "[spawn_callback") {
+			told <- text
+			return testkit.Text("ok"), nil
+		}
+		return testkit.Script{}, models.ErrorOf(models.CodeModelFailure, "refused")
+	}, func(c *testConfig) { c.GlobalDir = dir })
+	parent := r.create(t.TempDir())
+	res, err := r.h.runSpawn(t.Context(), models.ToolUse{SessionID: models.SessionID(parent.ID), Arguments: spawnCallJSON(t, contract.SpawnArgs{
+		Prompt: "x", Scenario: "code-review", Mode: contract.SpawnModeNotify,
+	})}, nil)
+	if err != nil || res.Status != models.ToolResultStatusOK {
+		t.Fatalf("the spawn: %+v, %v", res, err)
+	}
+	select {
+	case text := <-told:
+		for _, want := range []string{"failed", "model call failed", "It ran on " + sonnet, "Set model and effort yourself"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("the report omits %q:\n%s", want, text)
+			}
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the caller was told nothing")
 	}
 }
 
