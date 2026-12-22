@@ -109,7 +109,7 @@ func pickOf(query string) testkit.Script {
 
 // callOf is a reply that runs tool through call, with no arguments.
 func callOf(tool string) testkit.Script {
-	arguments, _ := json.Marshal(map[string]any{"tool": tool, "arguments": map[string]string{}})
+	arguments, _ := json.Marshal(map[string]any{"name": tool, "parameters": map[string]string{}})
 	return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID("call-" + tool), ToolID: models.CallToolName, Arguments: arguments})
 }
 

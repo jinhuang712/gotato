@@ -69,8 +69,8 @@ func TestToolErrorsRequiresLaterRequest(t *testing.T) {
 // A call no tool could be read from has recovered once the tool it names ran.
 func TestToolErrorsFollowsACallThatWasNotRead(t *testing.T) {
 	calls := []trace.Call{
-		{Tool: "call", Request: 1, Status: trace.StatusFailed, Arguments: `{"tool":"files.read","arguments":["a"]}`},
-		{Tool: "call", Request: 1, Status: trace.StatusFailed, Arguments: `{"tool":"files.write","arguments":["a"]}`},
+		{Tool: "call", Request: 1, Status: trace.StatusFailed, Arguments: `{"name":"files.read","parameters":["a"]}`},
+		{Tool: "call", Request: 1, Status: trace.StatusFailed, Arguments: `{"name":"files.write","parameters":["a"]}`},
 		{Tool: "call", Request: 1, Status: trace.StatusFailed},
 		{Tool: "files.read", Request: 2, Status: trace.StatusOK, Arguments: `{"path":"a"}`},
 	}

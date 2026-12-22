@@ -325,7 +325,7 @@ func TestAnInternalToolRunsThroughCall(t *testing.T) {
 	if hasTool(requests[0].Tools, contract.ToolWebSearch) || !hasTool(requests[0].Tools, models.PickToolName) || !hasTool(requests[0].Tools, models.CallToolName) {
 		t.Errorf("the request declares %+v, want pick and call and not web_search", requests[0].Tools)
 	}
-	if offerNotices(requests[0], `call {"tool": "web_search"`) != 1 || told(requests[0])[contract.ToolWebSearch] == "" {
+	if offerNotices(requests[0], `call {"name": "web_search"`) != 1 || told(requests[0])[contract.ToolWebSearch] == "" {
 		t.Errorf("the first request does not tell of web_search: %v", told(requests[0]))
 	}
 	if got := toolResultText(requests[1], "c1"); got != "one page" {

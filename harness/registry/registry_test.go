@@ -4,6 +4,8 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -170,35 +172,54 @@ func TestContextBuilderIsIdenticalAcrossWorkspaces(t *testing.T) {
 	}
 }
 
-func TestContextBuilderHoistsOpeningWorkspaceContext(t *testing.T) {
-	l := newLayout(t)
-	r := l.registry()
-	wsNotice := models.Message{
-		Role:   models.RoleNotice,
-		Notice: &models.NoticeInfo{Kind: contract.NoticeWorkspaceContext},
-		Parts:  []models.ContentPart{{Kind: models.ContentKindText, Text: "<workspace>\n" + l.workspace + "\n</workspace>"}},
+// The notices of the workspace and of the tools stand before the prompt they
+// came with, at the start of a conversation and later on. Every other notice,
+// and one that follows anything but a prompt, stays where it is.
+func TestContextBuilderLeadsWithTheSetting(t *testing.T) {
+	t.Parallel()
+	text := func(role models.Role, says string) models.Message {
+		return models.Message{Role: role, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: says}}}
 	}
-	built, err := r.ContextBuilder().Build(context.Background(), core.ContextSnapshot{
-		Messages: []models.Message{models.UserMessage("hello"), wsNotice},
-	})
-	if err != nil {
-		t.Fatalf("Build: %v", err)
+	messages := map[string]models.Message{"reply": text(models.RoleAssistant, "reply"), "result": text(models.RoleToolResult, "result")}
+	for name, kind := range map[string]string{"workspace": contract.NoticeWorkspaceContext, "tools": contract.NoticeToolsOffered, "stopped": "run_stopped"} {
+		notice := text(models.RoleNotice, name)
+		notice.Notice = &models.NoticeInfo{Kind: kind}
+		messages[name] = notice
 	}
-	if len(built.Messages) != 2 || built.Messages[0].Role != models.RoleNotice || models.TextOf(built.Messages[1]) != "hello" {
-		t.Fatalf("hoisted messages = %+v, want [workspace_context, user]", built.Messages)
+	segment := text(models.RoleUser, "segment")
+	segment.Parts[0].Metadata = map[string]string{core.MetaTag: "segment"}
+	messages["segment"] = segment
+	order := func(names string) []models.Message {
+		var out []models.Message
+		for name := range strings.FieldsSeq(names) {
+			message, ok := messages[name]
+			if !ok {
+				message = text(models.RoleUser, name)
+			}
+			out = append(out, message)
+		}
+		return out
 	}
-
-	seg := models.Message{
-		Role:  models.RoleUser,
-		Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "<segment>summary</segment>", Metadata: map[string]string{core.MetaTag: "segment"}}},
-	}
-	compacted, err := r.ContextBuilder().Build(context.Background(), core.ContextSnapshot{
-		Messages: []models.Message{seg, wsNotice},
-	})
-	if err != nil {
-		t.Fatalf("Build compacted: %v", err)
-	}
-	if compacted.Messages[0].Role != models.RoleUser || compacted.Messages[1].Role != models.RoleNotice {
-		t.Fatalf("compacted segment was reordered: %+v", compacted.Messages)
+	builder := newLayout(t).registry().ContextBuilder()
+	for given, want := range map[string]string{
+		"first workspace tools tools":              "workspace tools tools first",
+		"first workspace reply second tools reply": "workspace first reply tools second reply",
+		"first tools stopped workspace":            "tools first stopped workspace",
+		"first reply result tools":                 "first reply result tools",
+		"segment workspace tools":                  "segment workspace tools",
+		"segment second workspace tools reply":     "segment workspace tools second reply",
+		"first second tools":                       "first tools second",
+		"first":                                    "first",
+	} {
+		sent := order(given)
+		built, err := builder.Build(t.Context(), core.ContextSnapshot{Messages: sent})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.EqualFunc(built.Messages, order(want), sameText) || !slices.EqualFunc(sent, order(given), sameText) {
+			t.Errorf("%q is sent as %+v, want %q, and the snapshot unchanged", given, built.Messages, want)
+		}
 	}
 }
+
+func sameText(a, b models.Message) bool { return models.TextOf(a) == models.TextOf(b) }

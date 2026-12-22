@@ -43,7 +43,7 @@ func (m shopper) Stream(_ context.Context, request models.ModelRequest) (models.
 	}
 	script := [][]models.ModelEvent{
 		call(models.PickToolName, `{"query":"orders.lookup"}`),
-		call(models.CallToolName, `{"tool":"orders.lookup","arguments":{"number":7}}`),
+		call(models.CallToolName, `{"name":"orders.lookup","parameters":{"number":7}}`),
 		{
 			{Kind: models.ModelEventKindTextDelta, Text: "Order 7 has shipped."},
 			{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn},

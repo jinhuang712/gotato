@@ -64,7 +64,7 @@ func TestAToolIsPickedAndCalledWhileTheToolListStaysTheSame(t *testing.T) {
 	set, tools := ordersSet()
 	model := &recordingModel{scripts: [][]models.ModelEvent{
 		pickFor("p", "refund a payment"),
-		through("c", `{"tool":"orders.refund","arguments":{}}`),
+		through("c", `{"name":"orders.refund","parameters":{}}`),
 		finalScript("done"),
 	}}
 	agent := newSearchSession(t, model, WithToolSet(set), WithTools(&docTool{id: "bash"}))
@@ -152,8 +152,8 @@ func TestAPickSourceMayChangeBetweenTurns(t *testing.T) {
 	source := &dynamicTestSource{}
 	model := &recordingModel{scripts: [][]models.ModelEvent{
 		finalScript("one"),
-		through("c", `{"tool":"crm.find","arguments":{}}`), finalScript("two"),
-		through("gone", `{"tool":"crm.find","arguments":{}}`), finalScript("three"),
+		through("c", `{"name":"crm.find","parameters":{}}`), finalScript("two"),
+		through("gone", `{"name":"crm.find","parameters":{}}`), finalScript("three"),
 	}}
 	agent := newSearchSession(t, model, WithPickSource(source))
 	play(t, agent, "one")
@@ -191,7 +191,7 @@ func TestAToolTheSessionMayNotUseIsNeitherFoundNorRun(t *testing.T) {
 			set, tools := ordersSet()
 			model := &recordingModel{scripts: [][]models.ModelEvent{
 				pickFor("p", "refund payment"), pickFor("n", "orders.refund"),
-				through("c", `{"tool":"orders.refund","arguments":{}}`), callTool("d", "orders.refund"),
+				through("c", `{"name":"orders.refund","parameters":{}}`), callTool("d", "orders.refund"),
 				finalScript("done"),
 			}}
 			play(t, newSearchSession(t, model, WithToolSet(set), option), "x")
@@ -266,7 +266,7 @@ func TestTheModelReadsThatAToolSetIsUnavailable(t *testing.T) {
 	model := &recordingModel{scripts: [][]models.ModelEvent{
 		finalScript("one"),
 		callTool("c2", "files.read"),
-		through("t", `{"tool":"files.read","arguments":{}}`),
+		through("t", `{"name":"files.read","parameters":{}}`),
 		pickFor("c3", "files.read"),
 		pickFor("c4", "files"),
 		finalScript("two"),

@@ -9,7 +9,10 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// throughTool declares call, the Tool the Model runs an undeclared Tool with. It
+// throughTool declares call, the Tool the Model runs an undeclared Tool with. Its
+// two members have the words of a definition, and the name comes first by the
+// alphabet too, since some providers sort a schema and a Model writes the members
+// in the order it is shown: with the Tool named last, it fills arguments blindly. It
 // runs nothing itself: a call made through it is opened when the reply ends
 // (openCall), and from then on it is a call of the Tool it names, with that
 // Tool's schema, Effect, order and Result.
@@ -19,7 +22,7 @@ func (throughTool) Spec() models.ToolSpec {
 	return models.ToolSpec{
 		ID: models.CallToolName, Name: models.CallToolName,
 		Description: "Run a tool that is not in your list, by its name and with the arguments its definition asks for. Definitions come from notices in the conversation and from pick.",
-		InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"tool":{"type":"string","description":"Name of the tool"},"arguments":{"type":"object","description":"Arguments of that tool"}},"required":["tool"]}`),
+		InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"name":{"type":"string","description":"Name of the tool"},"parameters":{"type":"object","description":"Arguments for the tool, as its definition asks"}},"required":["name"]}`),
 		Effect:      models.ToolEffectRead,
 	}
 }
@@ -27,7 +30,7 @@ func (throughTool) Spec() models.ToolSpec {
 // Execute runs for a call that could not be opened and still fits the schema,
 // such as one that names call itself.
 func (throughTool) Execute(context.Context, models.ToolUse, models.ToolProgressFunc) (models.ToolResult, error) {
-	return models.ToolResult{}, runtimeError(models.CodeToolArgumentFailure, models.CallToolName, `call takes {"tool": name, "arguments": {...}}, where name is a tool found with pick or defined in a notice`, nil)
+	return models.ToolResult{}, runtimeError(models.CodeToolArgumentFailure, models.CallToolName, `call takes {"name": name, "parameters": {...}}, where name is a tool found with pick or defined in a notice`, nil)
 }
 
 // openCalls opens every call of a reply that was made through call.
@@ -96,9 +99,9 @@ func (c *calledTool) readMember(decoder *json.Decoder, written []byte) (ok bool)
 		return false
 	}
 	switch key {
-	case "tool":
+	case "name":
 		return json.Unmarshal(value, &c.tool) == nil
-	case "arguments":
+	case "parameters":
 		return c.take(written, value, int(decoder.InputOffset()))
 	}
 	return true

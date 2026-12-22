@@ -62,7 +62,7 @@ func TestThePersonTurnsAnMCPServerOnAndTheAgentCallsItsTool(t *testing.T) {
 	url := vaultServer(t)
 	d := newDesk(t)
 	model := testkit.NewFakeModel(
-		testkit.ToolCalls(toolCall(t, "c1", models.CallToolName, map[string]any{"tool": "vault.word"})),
+		testkit.ToolCalls(toolCall(t, "c1", models.CallToolName, map[string]any{"name": "vault.word"})),
 		testkit.Text("The vault answered."),
 	)
 	c, stop := startDaemon(t, d, model)

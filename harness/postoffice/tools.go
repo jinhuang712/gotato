@@ -18,7 +18,7 @@ const NoticeToolsOffered = contract.NoticeToolsOffered
 // The words of a tools_offered notice.
 const (
 	// internalToolsText opens the first notice of Gotato's own tools. The example is measured: without one, a model used the web tools in 16 of 24 trials, and in 24 of 24 with it.
-	internalToolsText = `These tools are yours beside the ones in your list. Run one with call, for example call {"tool": "web_search", "arguments": {"query": "..."}}. Do not do with bash what one of them does.`
+	internalToolsText = `These tools are yours beside the ones in your list. Run one with call, for example call {"name": "web_search", "parameters": {"query": "..."}}. Do not do with bash what one of them does.`
 	externalToolsText = "These tools come from MCP servers. Run one with call, by its name and with the arguments its definition asks for."
 	changedToolsText  = "The tools you run with call changed during this conversation. These are new or have a new definition:"
 	goneToolsText     = "Tools you can run with call no longer: "

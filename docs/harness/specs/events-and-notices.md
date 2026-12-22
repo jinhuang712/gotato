@@ -118,6 +118,8 @@ Three more facts hold for every notice.
 - **Sources.** A notice says who wrote it: `gotato` for the runtime's own, `service` for a service's, an extension's and, today, the harness's.
 - **Cause.** A notice can name the Event that caused it. Today the runtime fills that for `continue` and `reply_cut_off`, and a service cannot.
 
+In a request, `workspace_context` and `tools_offered` stand before the prompt they came with, though the Record holds them after it. The model then reads the prompt last, and spawned Sessions in one workspace share all of the request before their first prompt.
+
 The notices `workspace_context`, `rules_changed` and `rules_activated` say what the model is given, and a Client reads them as facts and not as text: `harness/timeline` folds them into the rules of each reply and into the place a message moved the conversation to.
 
 The notice of a cut reply goes into the Transcript right after the reply, and the model is sent the reply only with it, so a model never reads half a reply with nothing that says why it is half. The table gives its text by what cut the reply.
@@ -142,7 +144,7 @@ A `tools_offered` notice tells of Gotato's own tools or of those of MCP servers,
 
 | When | Line |
 |---|---|
-| Gotato's own tools, told of for the first time | "These tools are yours beside the ones in your list. Run one with call, for example call {"tool": "web_search", "arguments": {"query": "..."}}. Do not do with bash what one of them does." |
+| Gotato's own tools, told of for the first time | "These tools are yours beside the ones in your list. Run one with call, for example call {"name": "web_search", "parameters": {"query": "..."}}. Do not do with bash what one of them does." |
 | tools of MCP servers, told of for the first time | "These tools come from MCP servers. Run one with call, by its name and with the arguments its definition asks for." |
 | tools that came or have a new definition, later on | "The tools you run with call changed during this conversation. These are new or have a new definition:" |
 | tools that went | "Tools you can run with call no longer: *server*.*tool*" |

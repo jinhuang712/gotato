@@ -279,17 +279,18 @@ func targetOf(c trace.Call) (toolTarget, bool) {
 	}
 	// [CONTRACT] a stripped call has no arguments to name the tool.
 	var args struct {
+		Name string `json:"name"`
 		Tool string `json:"tool"`
 	}
 	if json.Unmarshal([]byte(c.Arguments), &args) != nil {
 		return key, false
 	}
-	named := strings.TrimSpace(args.Tool)
 	if c.Tool == models.CallToolName {
+		named := strings.TrimSpace(args.Name)
 		return toolTarget{name: cmp.Or(named, c.Tool)}, named != ""
 	}
-	key.destination = named
-	return key, named != ""
+	key.destination = strings.TrimSpace(args.Tool)
+	return key, key.destination != ""
 }
 
 // CacheHitRate is the cache-read tokens over the input tokens, summed over

@@ -42,7 +42,7 @@ Read the file before you work in its folder:
 - sub/AGENTS.md
 </folder_instructions>
 <skills>
-Load a skill before you follow it: run it with call, by its name and with no arguments.
+Load a skill before you follow it, with call: call {"name": "skill.note"} loads the first one below.
 - skill.note: Workspace note
 - skill.other: Another
 </skills>

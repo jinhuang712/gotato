@@ -22,7 +22,7 @@ func skillText(name, body string) string {
 // through is a call the model makes with call.
 func through(t *testing.T, id models.ToolCallID, tool string, arguments any) models.ToolCall {
 	t.Helper()
-	return call(t, id, models.CallToolName, map[string]any{"tool": tool, "arguments": arguments})
+	return call(t, id, models.CallToolName, map[string]any{"name": tool, "parameters": arguments})
 }
 
 // configNotices returns the notices of a changed configuration in a request.

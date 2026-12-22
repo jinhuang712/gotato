@@ -164,7 +164,7 @@ func renderFolderLines(folders []string) string {
 
 func renderSkillLines(skills []Skill) string {
 	var b strings.Builder
-	b.WriteString("Load a skill before you follow it: run it with call, by its name and with no arguments.")
+	fmt.Fprintf(&b, "Load a skill before you follow it, with call: call {\"name\": %q} loads the first one below.", contract.SkillTool(skills[0].Name))
 	for _, skill := range skills {
 		b.WriteString("\n- " + contract.SkillTool(skill.Name) + ": " + skill.Description)
 	}

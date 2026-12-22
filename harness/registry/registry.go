@@ -291,27 +291,42 @@ func (r *Registry) ContextBuilder() core.ContextBuilder {
 		} else if built.SystemInstructions == "" && len(built.System) == 0 && len(snapshot.Messages) > 0 {
 			built.SystemInstructions = r.baseInstruction()
 		}
-		built.Messages = hoistOpeningWorkspaceContext(built.Messages)
+		built.Messages = leadWithSetting(built.Messages)
 		return built, nil
 	})
 }
 
-// hoistOpeningWorkspaceContext moves an opening workspace_context notice ahead
-// of the Session's first user prompt so Sessions in the same workspace share a
-// byte-identical prefix through workspace rules before their prompts diverge.
-func hoistOpeningWorkspaceContext(msgs []models.Message) []models.Message {
-	if len(msgs) < 2 || !isOpeningPrompt(msgs[0]) {
-		return msgs
-	}
-	if msgs[1].Role != models.RoleNotice || msgs[1].Notice == nil || msgs[1].Notice.Kind != contract.NoticeWorkspaceContext {
-		return msgs
-	}
+// leadWithSetting moves the notices that say what a Session works with ahead of
+// the prompt they were committed after. The model then answers the prompt last,
+// and Sessions in the same workspace share a byte-identical prefix up to their
+// first prompt. A notice stands behind its prompt before a request holds either,
+// so no request changes what an earlier one sent.
+func leadWithSetting(msgs []models.Message) []models.Message {
 	out := slices.Clone(msgs)
-	out[0], out[1] = out[1], out[0]
+	for i := 0; i < len(out); i++ {
+		if !isPrompt(out[i]) {
+			continue
+		}
+		prompt, end := out[i], i+1
+		for end < len(out) && isSetting(out[end]) {
+			end++
+		}
+		copy(out[i:], out[i+1:end])
+		i = end - 1
+		out[i] = prompt
+	}
 	return out
 }
 
-func isOpeningPrompt(m models.Message) bool {
+// isSetting reports whether m is a notice of the workspace or of the tools.
+func isSetting(m models.Message) bool {
+	return m.Role == models.RoleNotice && m.Notice != nil &&
+		(m.Notice.Kind == contract.NoticeWorkspaceContext || m.Notice.Kind == contract.NoticeToolsOffered)
+}
+
+// isPrompt reports whether m is a message of the person, and not text the
+// runtime writes in a user turn.
+func isPrompt(m models.Message) bool {
 	if m.Role != models.RoleUser {
 		return false
 	}

@@ -14,11 +14,11 @@ func TestAHistoryCallWithAnEnvelopeGoesBackAsCall(t *testing.T) {
 	calls := map[string]models.ToolCall{
 		"around the arguments": {
 			ID: "call_1", ToolID: "crm.find", Arguments: []byte(`{"number":"C-1"}`),
-			Envelope: models.CallEnvelope{Before: `{"tool":"crm.find","arguments":`, After: `,"tool_call_recap":"look"}`},
+			Envelope: models.CallEnvelope{Before: `{"name":"crm.find","parameters":`, After: `,"tool_call_recap":"look"}`},
 		},
 		"whole": {
 			ID: "call_1", ToolID: "skill.release", Arguments: []byte(`{}`),
-			Envelope: models.CallEnvelope{Before: `{"tool":"skill.release"}`, Whole: true},
+			Envelope: models.CallEnvelope{Before: `{"name":"skill.release"}`, Whole: true},
 		},
 	}
 	for name, call := range calls {

@@ -60,7 +60,7 @@ func toolResultError(r models.ModelRequest, id models.ToolCallID) string {
 // through is a call the model makes with call.
 func through(t *testing.T, id models.ToolCallID, tool string, arguments any) models.ToolCall {
 	t.Helper()
-	return mcpCall(t, id, models.CallToolName, map[string]any{"tool": tool, "arguments": arguments})
+	return mcpCall(t, id, models.CallToolName, map[string]any{"name": tool, "parameters": arguments})
 }
 
 // told are the offers a request tells its model of, by name: the lines of the

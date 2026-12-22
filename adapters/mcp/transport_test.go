@@ -141,7 +141,7 @@ func TestARunsToolCallCarriesTheTokenOfItsUser(t *testing.T) {
 	for _, user := range []string{"alice", "bob", "alice"} {
 		model := testkit.NewFakeModel(
 			testkit.ToolCalls(models.ToolCall{ID: "s1", ToolID: models.PickToolName, Arguments: []byte(`{"query":"echo"}`)}),
-			testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: models.CallToolName, Arguments: []byte(`{"tool":"crm.echo","arguments":{"text":"hi"}}`)}),
+			testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: models.CallToolName, Arguments: []byte(`{"name":"crm.echo","parameters":{"text":"hi"}}`)}),
 			testkit.Text("done"),
 		)
 		session, err := core.NewSession(context.Background(), core.WithModel(model), core.WithFoldedToolSet(set), core.WithMaxEffect(models.ToolEffectRead))

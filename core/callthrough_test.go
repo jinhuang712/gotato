@@ -1,6 +1,9 @@
 package core
 
 import (
+	"encoding/json"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,16 +15,16 @@ import (
 func TestACallThroughCallIsOpenedAndGoesBackAsWritten(t *testing.T) {
 	t.Parallel()
 	cases := map[string]struct{ written, tool, arguments string }{
-		"plain":               {`{"tool":"crm.find","arguments":{"number":"C-1"}}`, "crm.find", `{"number":"C-1"}`},
-		"spaces and order":    {"{ \"arguments\" : {\"a\": [1, 2], \"b\":\"\\u00e9\"} ,\n \"tool\" : \"crm.find\" }", "crm.find", "{\"a\": [1, 2], \"b\":\"\\u00e9\"}"},
-		"a member beside":     {`{"tool":"crm.find","arguments":{},"tool_call_recap":"look"}`, "crm.find", `{}`},
-		"no arguments":        {`{"tool":"skill.release"}`, "skill.release", `{}`},
-		"null":                {`{"tool":"skill.release","arguments":null}`, "skill.release", `{}`},
-		"written as a string": {`{"tool":"crm.find","arguments":"{\"number\":\"C-1\"}"}`, "crm.find", `{"number":"C-1"}`},
-		"no tool":             {`{"arguments":{}}`, "call", `{"arguments":{}}`},
-		"a list":              {`{"tool":"crm.find","arguments":[1]}`, "call", `{"tool":"crm.find","arguments":[1]}`},
-		"call itself":         {`{"tool":"call","arguments":{}}`, "call", `{"tool":"call","arguments":{}}`},
-		"not JSON":            {`{"tool":"crm.find"`, "call", `{"tool":"crm.find"`},
+		"plain":               {`{"name":"crm.find","parameters":{"number":"C-1"}}`, "crm.find", `{"number":"C-1"}`},
+		"spaces and order":    {"{ \"parameters\" : {\"a\": [1, 2], \"b\":\"\\u00e9\"} ,\n \"name\" : \"crm.find\" }", "crm.find", "{\"a\": [1, 2], \"b\":\"\\u00e9\"}"},
+		"a member beside":     {`{"name":"crm.find","parameters":{},"tool_call_recap":"look"}`, "crm.find", `{}`},
+		"no arguments":        {`{"name":"skill.release"}`, "skill.release", `{}`},
+		"null":                {`{"name":"skill.release","parameters":null}`, "skill.release", `{}`},
+		"written as a string": {`{"name":"crm.find","parameters":"{\"number\":\"C-1\"}"}`, "crm.find", `{"number":"C-1"}`},
+		"no tool":             {`{"parameters":{}}`, "call", `{"parameters":{}}`},
+		"a list":              {`{"name":"crm.find","parameters":[1]}`, "call", `{"name":"crm.find","parameters":[1]}`},
+		"call itself":         {`{"name":"call","parameters":{}}`, "call", `{"name":"call","parameters":{}}`},
+		"not JSON":            {`{"name":"crm.find"`, "call", `{"name":"crm.find"`},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -43,8 +46,8 @@ func TestACallThroughCallIsACallOfItsTool(t *testing.T) {
 	t.Parallel()
 	set, tools := ordersSet()
 	model := &recordingModel{scripts: [][]models.ModelEvent{
-		through("c", `{"tool":"orders.lookup","arguments":{}}`),
-		through("bad", `{"arguments":{}}`),
+		through("c", `{"name":"orders.lookup","parameters":{}}`),
+		through("bad", `{"parameters":{}}`),
 		finalScript("done"),
 	}}
 	agent := newSearchSession(t, model, WithToolSet(set))
@@ -62,9 +65,27 @@ func TestACallThroughCallIsACallOfItsTool(t *testing.T) {
 	}
 	for _, message := range model.requests[1] {
 		for _, call := range message.ToolCalls {
-			if tool, arguments := call.Written(); tool != models.CallToolName || string(arguments) != `{"tool":"orders.lookup","arguments":{}}` {
+			if tool, arguments := call.Written(); tool != models.CallToolName || string(arguments) != `{"name":"orders.lookup","parameters":{}}` {
 				t.Errorf("the history holds %s %s", tool, arguments)
 			}
 		}
+	}
+}
+
+// A Model writes the members in the order it is shown them, as declared or by
+// the alphabet, and either way it names the Tool before it fills the arguments.
+func TestCallNamesTheToolFirst(t *testing.T) {
+	declared := string(throughTool{}.Spec().InputSchema)
+	if name, parameters := strings.Index(declared, `"name":`), strings.Index(declared, `"parameters":`); name < 0 || parameters < name {
+		t.Errorf("the schema declares %s, want name and then parameters", declared)
+	}
+	var schema struct {
+		Properties map[string]json.RawMessage `json:"properties"`
+	}
+	if err := json.Unmarshal([]byte(declared), &schema); err != nil {
+		t.Fatal(err)
+	}
+	if sorted := slices.Sorted(maps.Keys(schema.Properties)); !slices.Equal(sorted, []string{"name", "parameters"}) {
+		t.Errorf("by the alphabet the members are %q, want name first", sorted)
 	}
 }

@@ -321,7 +321,7 @@ func (r toolSearchRun) reach(need toolSearchNeed) testkit.Script {
 		return r.call(need.tool, need.args)
 	}
 	if r.defined(need.tool) {
-		return r.call(models.CallToolName, `{"tool":"`+need.tool+`","arguments":`+need.args+`}`)
+		return r.call(models.CallToolName, `{"name":"`+need.tool+`","parameters":`+need.args+`}`)
 	}
 	set, _, _ := strings.Cut(need.tool, ".")
 	switch {

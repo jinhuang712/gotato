@@ -331,7 +331,7 @@ func TestARunCallsAnMCPToolThroughSearch(t *testing.T) {
 			set := newSet(t, tc.make(t, newServer()))
 			model := testkit.NewFakeModel(
 				testkit.ToolCalls(models.ToolCall{ID: "s1", ToolID: models.PickToolName, Arguments: []byte(`{"query":"look up an order"}`)}),
-				testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: models.CallToolName, Arguments: []byte(`{"tool":"crm.get_order","arguments":{"id":"1"}}`)}),
+				testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: models.CallToolName, Arguments: []byte(`{"name":"crm.get_order","parameters":{"id":"1"}}`)}),
 				testkit.Text("the order is 1"),
 			)
 			session, err := core.NewSession(context.Background(), core.WithModel(model), core.WithFoldedToolSet(set), core.WithMaxEffect(models.ToolEffectRead))

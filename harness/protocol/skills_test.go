@@ -65,7 +65,7 @@ func TestASkillIsLoadedWithCallAndFoundWithPick(t *testing.T) {
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(
 			models.ToolCall{ID: "p1", ToolID: models.PickToolName, Arguments: []byte(`{"query":"review"}`)},
-			models.ToolCall{ID: "c1", ToolID: models.CallToolName, Arguments: []byte(`{"tool":"skill.deploy"}`)}),
+			models.ToolCall{ID: "c1", ToolID: models.CallToolName, Arguments: []byte(`{"name":"skill.deploy"}`)}),
 		testkit.Text("done"))
 	ctx := t.Context()
 	var id models.SessionID

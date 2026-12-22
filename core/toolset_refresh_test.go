@@ -77,7 +77,7 @@ func TestAToolSetThatFailsIsSkippedAndTheOthersWork(t *testing.T) {
 	down := &flakySet{name: "mail", err: errors.New("mail server is down")}
 	model := &recordingModel{scripts: [][]models.ModelEvent{
 		pickFor("s1", "orders.lookup"),
-		through("c1", `{"tool":"orders.lookup","arguments":{}}`),
+		through("c1", `{"name":"orders.lookup","parameters":{}}`),
 		finalScript("done"),
 	}}
 	agent := newSearchSession(t, model, WithToolSet(orders), WithToolSet(down))
@@ -144,8 +144,8 @@ func TestARecoveredToolSetComesBack(t *testing.T) {
 	set := &flakySet{name: "files", tools: []models.Tool{read}}
 	model := &recordingModel{scripts: [][]models.ModelEvent{
 		finalScript("one"),
-		through("down", `{"tool":"files.read","arguments":{}}`), finalScript("two"),
-		through("up", `{"tool":"files.read","arguments":{}}`), finalScript("three"),
+		through("down", `{"name":"files.read","parameters":{}}`), finalScript("two"),
+		through("up", `{"name":"files.read","parameters":{}}`), finalScript("three"),
 	}}
 	other := &describedSet{name: "mail", tools: []models.Tool{&docTool{id: "send", description: "send mail"}}}
 	agent := newSearchSession(t, model, WithToolSet(set), WithToolSet(other))
