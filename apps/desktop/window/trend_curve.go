@@ -33,11 +33,14 @@ var softFill = trendFill{top: trendFade}
 // trendCurve is a soft line through the points at xs and ys, fractions of its
 // chart, over a fill down to the line through floor, or to the foot of the chart
 // without one. A NaN height breaks the line, and a narrow slit parts it before
-// each point of slits. It keeps its paths until the chart changes its box.
+// each point of slits. dash and apart are the lengths of a dash of the line and of
+// the room after it, 0 for a whole line. It keeps its paths until the chart
+// changes its box.
 type trendCurve struct {
 	xs, ys, floor []float32
 	slits         []int
 	fill          trendFill
+	dash, apart   float32
 
 	box        ui.Rect
 	line, area *ui.Path
@@ -51,7 +54,9 @@ func (c *trendCurve) paint(p *ui.Painter, r ui.Rect, ink s.Color, width float32)
 		c.shape(r)
 	}
 	draw := func() {
-		p.FillPathGradient(c.area, ui.LinearGradient{From: ink.Alpha(c.fill.top), To: ink.Alpha(c.fill.foot), Angle: trendDown})
+		if c.area != nil {
+			p.FillPathGradient(c.area, ui.LinearGradient{From: ink.Alpha(c.fill.top), To: ink.Alpha(c.fill.foot), Angle: trendDown})
+		}
 		p.StrokePath(c.line, width, ink)
 	}
 	if c.kept == nil {
@@ -68,8 +73,10 @@ func (c *trendCurve) paint(p *ui.Painter, r ui.Rect, ink s.Color, width float32)
 
 func (c *trendCurve) shape(r ui.Rect) {
 	c.box = r
-	c.line = chart.Line(r, c.xs, c.ys, chart.CurveMonotone)
-	c.area = chart.Area(r, c.xs, c.floor, c.ys, chart.CurveMonotone)
+	c.line = chart.Line(r, c.xs, c.ys, chart.CurveMonotone).Dash(0, c.dash, c.apart)
+	if c.fill != (trendFill{}) {
+		c.area = chart.Area(r, c.xs, c.floor, c.ys, chart.CurveMonotone)
+	}
 	c.kept = c.between(r)
 }
 

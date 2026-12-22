@@ -9,7 +9,7 @@ import (
 
 // The sizes of the two charts of the Cost view, in points.
 const (
-	costSumTall = 118
+	costSumTall = 184
 	costBarTall = 150
 	// costGutter has room for $0.125.
 	costGutter = 46
@@ -18,6 +18,9 @@ const (
 	// moves.
 	costRead   = 60
 	costLegend = 44
+	// contentStroke is the width of the line of a content, which is thinner than
+	// that of the total.
+	contentStroke = 1.6
 	// peakMost is the widest the name of the peak gets.
 	peakMost = 230
 	// costBarGap is the room between two parts of a bar, and barRound its corners.
@@ -45,7 +48,15 @@ type costPane struct {
 	costForm
 }
 
-// charts builds the running sum and the bars of the requests, which share the
+// legendEntry names what is drawn in a color, with its amount in the request
+// under the cursor.
+type legendEntry struct {
+	name   string
+	ink    s.Color
+	amount func(costRequest) float64
+}
+
+// charts builds the running sums and the bars of the requests, which share the
 // cursor. bars builds the part with the bars around what it is given.
 func (v *costView) charts(layout ui.Reader[trendLayout], bars func(build func())) {
 	pane := func() costPane { return costPane{layout.Get(), v.form.Get()} }
@@ -58,6 +69,11 @@ func (v *costView) charts(layout ui.Reader[trendLayout], bars func(build func())
 			}
 			v.a.trendHeading(title, p.trendLayout, 0, v.peakButton)
 		})
+		type contentPane struct {
+			costPane
+			order contentOrder
+		}
+		ui.DynamicOn(func() contentPane { return contentPane{pane(), v.series.Get().order()} }, func(p contentPane) { v.contentLegend(p.costPane, p.order.kinds()) })
 		v.chart(trendChart{name: "Cumulative chart", least: costSumTall, most: costSumTall, room: trendRoom{costGutter, costGutter, trendFoot}, paint: v.paintSums, cursor: v.paintSumCursor})
 		bars(func() {
 			ui.DynamicOn(pane, func(p costPane) {
@@ -98,9 +114,31 @@ func (v *costView) peakButton() {
 		})
 }
 
-// legend names the parts of a bar, each with its amount while the cursor is on a
-// request. A narrow view has them in pairs.
+// legend names the parts of a bar.
 func (v *costView) legend(p costPane) {
+	var entries []legendEntry
+	for _, kind := range v.series.Peek().kinds() {
+		entries = append(entries, legendEntry{tokenNames[kind], v.a.tokenInk(kind), func(r costRequest) float64 { return r.amounts[kind] }})
+	}
+	v.legendRow(p, entries)
+}
+
+// contentLegend names the lines under the total, over their chart.
+func (v *costView) contentLegend(p costPane, kinds []int) {
+	var entries []legendEntry
+	for _, kind := range kinds {
+		entries = append(entries, legendEntry{contentNames[kind], v.a.look.contents[kind], func(r costRequest) float64 { return r.contents[kind] }})
+	}
+	row := ui.Row().Key("content-legend").Style(s.NoShrink(true))
+	if p.stacked {
+		row.Style(s.Margin(0, 0, 0, -gapTight))
+	}
+	row.Children(func() { v.legendRow(p, entries) })
+}
+
+// legendRow builds the entries of a legend side by side. A narrow view has them
+// in pairs.
+func (v *costView) legendRow(p costPane, entries []legendEntry) {
 	row, each := ui.Row().Style(s.Gap(legendApart), s.NoShrink(true)), s.Of(s.NoShrink(true))
 	if p.stacked {
 		row.Style(s.Padding(0, 0, 0, gapTight))
@@ -110,29 +148,28 @@ func (v *costView) legend(p costPane) {
 		each = s.Of(s.Width(s.Percent(100/2)), s.Height(trendFigureHead))
 	}
 	row.Children(func() {
-		for i, kind := range v.series.Peek().kinds() {
-			cell := ui.Row().Key(kind).Style(s.Gap(gapTight), each)
+		for i, entry := range entries {
+			cell := ui.Row().Key(entry.name).Style(s.Gap(gapTight), each)
 			if p.paired && i%2 == 0 {
 				cell.Style(s.Padding(0, 2*legendTight, 0, 0))
 			}
-			cell.Children(func() { v.legendPart(p, kind) })
+			cell.Children(func() { v.legendPart(p, entry) })
 		}
 	})
 }
 
-// legendPart names a kind of token, with its amount in the request under the
-// cursor.
-func (v *costView) legendPart(p costPane, kind int) {
+// legendPart builds one entry of a legend.
+func (v *costView) legendPart(p costPane, entry legendEntry) {
 	a := v.a
-	trendDot(a.tokenInk(kind))
-	a.figures(tokenNames[kind], a.look.text2)
+	trendDot(entry.ink)
+	a.figures(entry.name, a.look.text2)
 	ui.Show(func() bool { _, on := v.under(); return on }, func() {
 		if p.paired {
 			ui.Spacer()
 		}
 		a.figuresOf(func() string {
 			r, _ := v.under()
-			return v.series.Get().text(r.amounts[kind])
+			return v.series.Get().text(entry.amount(r))
 		}, a.look.text).Style(s.FontWeight(weightMedium), s.MinWidth(costLegend), s.TextAlign(s.End))
 	})
 }
@@ -141,6 +178,11 @@ func (v *costView) paintSums(p *ui.Painter, r, box ui.Rect) {
 	plot := v.plot.Peek()
 	v.a.paintValues(p, r, plot.sums.Ticks(costSumTicks))
 	plot.curve.paint(p, r, v.a.look.running, trendWidth(box.W))
+	for kind, curve := range plot.contents {
+		if curve != nil {
+			curve.paint(p, r, v.a.look.contents[kind], contentStroke)
+		}
+	}
 }
 
 func (v *costView) paintSumCursor(p *ui.Painter, r ui.Rect) {
@@ -155,6 +197,11 @@ func (v *costView) paintSumCursor(p *ui.Painter, r ui.Rect) {
 	x := chart.X(r, plot.xs[place-1])
 	if on {
 		v.a.paintCursorLine(p, r, x)
+		for kind, curve := range plot.contents {
+			if curve != nil {
+				v.a.paintCursorDot(p, x, chart.Y(r, curve.ys[place-1]), v.a.look.contents[kind])
+			}
+		}
 	}
 	v.a.paintCursorDot(p, x, chart.Y(r, plot.curve.ys[place-1]), v.a.look.running)
 }

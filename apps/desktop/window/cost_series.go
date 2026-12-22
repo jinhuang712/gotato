@@ -35,6 +35,9 @@ type costRequest struct {
 	// sum that of all requests up to this one, in the unit of the series.
 	amounts     [tokenKinds]float64
 	amount, sum float64
+	// contents are what each kind of content comes to in all requests up to
+	// this one. They add up to sum.
+	contents [contentKinds]float64
 	// cost is the price of the request and costs that of each kind of token, and
 	// priced says that they are known.
 	cost   float64
@@ -130,8 +133,32 @@ func (s *costSeries) addUp() {
 			s.peak = i + 1
 		}
 		split.add(*r)
+		r.contents = split.contents
 	}
-	s.contents = split.contents()
+	s.contents = split.rows()
+}
+
+// contentOrder is the kinds of content a series has, from 1, the highest first,
+// and then 0.
+type contentOrder [contentKinds]int
+
+func (s *costSeries) order() contentOrder {
+	var order contentOrder
+	for i, c := range s.contents {
+		order[i] = c.kind + 1
+	}
+	return order
+}
+
+// kinds are the kinds of content of an order.
+func (o contentOrder) kinds() []int {
+	var out []int
+	for _, kind := range o {
+		if kind > 0 {
+			out = append(out, kind-1)
+		}
+	}
+	return out
 }
 
 // kinds are the kinds the view shows: the writes only when a request reported

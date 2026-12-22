@@ -1,6 +1,7 @@
 package window
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -65,6 +66,7 @@ func TestCostWithoutWrites(t *testing.T) {
 // headings and the legend say that request, and go back as the pointer leaves.
 func TestCostCursor(t *testing.T) {
 	r := recordCostRig(t)
+	series, _ := recordCosts(t, costRecord)
 	const row = "Request 20: Run all desktop checks"
 	for _, chart := range []string{"Per request chart", "Cumulative chart"} {
 		if r.lit(row) {
@@ -72,6 +74,9 @@ func TestCostCursor(t *testing.T) {
 		}
 		r.tt.MoveTo(r.costPoint(chart, 20, 24))
 		r.saysAll("Cost over time $0.864", "Cumulative · 09:31:00", "Per request $0.103", "$0.015", "$0.048", "$0.013", "$0.028")
+		for _, content := range series.contents {
+			r.saysAll(content.name, series.text(series.at(20).contents[content.kind]))
+		}
 		if !r.lit(row) {
 			t.Errorf("%s: the row is not lit", chart)
 		}
@@ -81,6 +86,54 @@ func TestCostCursor(t *testing.T) {
 	}
 	if info, ok := r.tt.AccessNamed("Cost charts"); !ok || info.Value != "Total $1.00" {
 		t.Errorf("the charts say %q", info.Value)
+	}
+}
+
+// inked reports whether a chart shows a color, given as red, green and blue, near
+// a height, a fraction of its curve, at request i of n.
+func (r *cardRig) inked(name string, i, n int, height float32, want [3]int) bool {
+	r.t.Helper()
+	at := r.costPoint(name, i, n)
+	area := trendRoom{costGutter, costGutter, trendFoot}.area(r.mustFind(name))
+	img := r.tt.Image()
+	// A dashed line shows within one dash and the room after it.
+	const wide, high = compactionDash + compactionApart, 5
+	for i := range wide * high {
+		c := img.RGBAAt(int(at.X)+i%wide-wide/2, int(area.Y+area.H*(1-height))+i/wide-high/2)
+		if max(math.Abs(float64(int(c.R)-want[0])), math.Abs(float64(int(c.G)-want[1])), math.Abs(float64(int(c.B)-want[2]))) < 12 {
+			return true
+		}
+	}
+	return false
+}
+
+// Under the total runs a line for every content, in the color of its bar, and the
+// one of the compactions only when there was one.
+func TestCostContentLines(t *testing.T) {
+	inks := [contentKinds][3]int{{0x9f, 0x65, 0x7b}, {0x89, 0xb0, 0xdf}, {0xcf, 0x7f, 0x56}, {0x4f, 0x5a, 0x2a}, {0xa8, 0xa8, 0xa8}}
+	for name, steps := range map[string][]costStep{"record": costRecord, "compacted": compactedRecord()} {
+		r := costRig(t, steps, costTestWidth, costTestHeight)
+		r.tt.SetScale(1)
+		settle(r.tt)
+		series, _ := recordCosts(t, steps)
+		plot, n := newCostPlot(series), len(series.requests)
+		for kind, curve := range plot.contents {
+			if (curve == nil) != (kind == contentCompaction && name == "record") {
+				t.Fatalf("%s: %s has the line %v", name, contentNames[kind], curve)
+			}
+			if curve == nil {
+				continue
+			}
+			seen := 0
+			for i := n - 6; i < n; i++ {
+				if r.inked("Cumulative chart", i, n, curve.ys[i-1], inks[kind]) {
+					seen++
+				}
+			}
+			if seen < 4 {
+				t.Errorf("%s: the line of %s shows at %d of 6 requests", name, contentNames[kind], seen)
+			}
+		}
 	}
 }
 

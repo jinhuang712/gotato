@@ -24,6 +24,9 @@ const (
 	barShare = 0.66
 	barMost  = 40
 	barLeast = 3
+	// compactionDash and compactionApart are the dashes of the compactions' line.
+	compactionDash  = 4
+	compactionApart = 4
 	// moneyDigits is how fine an amount on an axis is written, and wholeMoney
 	// the amount from which it has no cents.
 	moneyDigits = 4
@@ -37,6 +40,9 @@ type costPlot struct {
 	xs         []float32
 	sums, bars chart.Linear
 	curve      *trendCurve
+	// contents are the running sums of the kinds of content, nil for one the
+	// series does not have. They share the axis of the curve, their total.
+	contents [contentKinds]*trendCurve
 }
 
 func newCostPlot(series *costSeries) *costPlot {
@@ -50,7 +56,23 @@ func newCostPlot(series *costSeries) *costPlot {
 		ys[i] = p.sums.At(r.sum)
 	}
 	p.curve = &trendCurve{xs: p.xs, ys: ys, fill: softFill}
+	for _, content := range series.contents {
+		p.contents[content.kind] = p.contentCurve(content.kind)
+	}
 	return p
+}
+
+// contentCurve is the running sum of a kind of content. That of the compactions,
+// which no message caused, is dashed.
+func (p *costPlot) contentCurve(kind int) *trendCurve {
+	c := &trendCurve{xs: p.xs, ys: make([]float32, len(p.requests))}
+	for i, r := range p.requests {
+		c.ys[i] = p.sums.At(r.contents[kind])
+	}
+	if kind == contentCompaction {
+		c.dash, c.apart = compactionDash, compactionApart
+	}
+	return c
 }
 
 // scale is an axis from nothing to the highest amount.

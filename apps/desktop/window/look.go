@@ -101,6 +101,10 @@ type look struct {
 	found, foundNow s.Color
 	// parts follows the category order of partNames.
 	parts [partCount]s.Color
+	// contents are the colors of what the cost was spent on, in the order of
+	// contentNames. None is that of a kind of token, but for the output, which
+	// is the same in both.
+	contents [contentKinds]s.Color
 	// shadow is the shadow under the composer and the popovers, and glint
 	// the light on their upper edge.
 	shadow, glint s.Color
@@ -119,6 +123,7 @@ func lightLook() *look {
 	// Small text needs a darker shade than the grounds, which it would gray.
 	l.running, l.ok, l.bad = s.Hex("#4b6889"), s.Hex("#4b7041"), s.Hex("#a34a4f")
 	l.parts = [...]s.Color{s.Hex("#516191"), s.Hex("#c6a972"), s.Hex("#58a391"), s.Hex("#89b0df"), s.Hex("#9f657b"), s.Hex("#9078bf")}
+	l.contents = [...]s.Color{l.parts[partResults], l.parts[partConversation], s.Hex("#cf7f56"), s.Hex("#4f5a2a"), s.Hex("#a8a8a8")}
 	l.shadow = s.RGBA(0, 0, 0, shadowLight)
 	return l
 }
@@ -133,6 +138,7 @@ func darkLook() *look {
 	l.found, l.foundNow = l.warn.Alpha(alphaFoundDark), l.warn.Alpha(alphaFoundNowDark)
 	l.states(s.Hex("#96b4d9"), s.Hex("#9cbf93"), s.Hex("#dc8d92"), alphaStateDark)
 	l.parts = [...]s.Color{s.Hex("#596697"), s.Hex("#b49660"), s.Hex("#297460"), s.Hex("#6c93c0"), s.Hex("#b0748a"), s.Hex("#b39adb")}
+	l.contents = [...]s.Color{l.parts[partResults], l.parts[partConversation], s.Hex("#e8a681"), s.Hex("#6f7a35"), s.Hex("#a0a0a0")}
 	l.shadow = s.RGBA(0, 0, 0, shadowDark)
 	return l
 }
@@ -196,6 +202,10 @@ func paired(l, d *look) *look {
 	for i := range parts {
 		parts[i] = p(l.parts[i], d.parts[i])
 	}
+	var contents [contentKinds]s.Color
+	for i := range contents {
+		contents[i] = p(l.contents[i], d.contents[i])
+	}
 	return &look{
 		canvas: p(l.canvas, d.canvas), chrome: p(l.chrome, d.chrome), raised: p(l.raised, d.raised),
 		text: p(l.text, d.text), text2: p(l.text2, d.text2), muted: p(l.muted, d.muted),
@@ -204,7 +214,7 @@ func paired(l, d *look) *look {
 		running: p(l.running, d.running), ok: p(l.ok, d.ok), warn: p(l.warn, d.warn), bad: p(l.bad, d.bad),
 		runningSoft: p(l.runningSoft, d.runningSoft), okSoft: p(l.okSoft, d.okSoft), badSoft: p(l.badSoft, d.badSoft),
 		found: p(l.found, d.found), foundNow: p(l.foundNow, d.foundNow),
-		shadow: p(l.shadow, d.shadow), glint: p(l.glint, d.glint), parts: parts,
+		shadow: p(l.shadow, d.shadow), glint: p(l.glint, d.glint), parts: parts, contents: contents,
 	}
 }
 

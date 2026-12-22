@@ -23,9 +23,9 @@ func recordCosts(t *testing.T, steps []costStep) (*costSeries, *conversation) {
 }
 
 // content is the amount of a content of a series, 0 for one that is not there.
-func (s *costSeries) content(name string) float64 {
+func (s *costSeries) content(kind int) float64 {
 	for _, c := range s.contents {
-		if c.name == name {
+		if c.kind == kind {
 			return c.amount
 		}
 	}
@@ -79,6 +79,33 @@ func TestCostTotalIsTheCards(t *testing.T) {
 	// The card has the writes in its input.
 	if !sameCost(series.amounts[tokenFresh]+series.amounts[tokenWrite], card.Kinds[costInput].Cost) || !sameCost(series.amounts[tokenHit], card.Kinds[costCached].Cost) || !sameCost(series.amounts[tokenOutput], card.Kinds[costOutput].Cost) {
 		t.Errorf("the kinds %v are not those of the card %+v", series.amounts, card.Kinds)
+	}
+}
+
+// At every request the running sums of the contents add up to that of the whole,
+// none falls, and at the last request they are the amounts of the split.
+func TestCostContentsRunWithTheTotal(t *testing.T) {
+	series, _ := recordCosts(t, compactedRecord())
+	var before [contentKinds]float64
+	for i, r := range series.requests {
+		sum := 0.0
+		for kind, amount := range r.contents {
+			if sum += amount; amount < before[kind] {
+				t.Errorf("at request %d %s falls from %v to %v", i+1, contentNames[kind], before[kind], amount)
+			}
+		}
+		if !sameCost(sum, r.sum) {
+			t.Errorf("at request %d the contents add up to %v of %v", i+1, sum, r.sum)
+		}
+		before = r.contents
+	}
+	if len(series.contents) != contentKinds || before[contentCompaction] == 0 {
+		t.Fatalf("the contents are %+v", series.contents)
+	}
+	for _, c := range series.contents {
+		if c.amount != before[c.kind] {
+			t.Errorf("%s ends at %v, the split says %v", c.name, before[c.kind], c.amount)
+		}
 	}
 }
 

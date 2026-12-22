@@ -495,7 +495,6 @@ func (v *inspected) checkCost() {
 			v.t.Errorf("the Cost view does not say %q: %q", want, v.tt.Texts())
 		}
 	}
-	v.t.Log(texts)
 }
 
 // checkCache opens the Cache view from its card. Its totals are those of every

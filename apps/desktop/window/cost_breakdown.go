@@ -173,7 +173,7 @@ func (v *costView) contentLine(series *costSeries, content costContent, open *ui
 			a.messageChevron(open)
 		}
 	})
-	v.contentTrack(series, content.amount, contentBar)
+	v.contentTrack(series, content, contentBar)
 	v.shareAndAmount(series, content.amount, a.look.text)
 }
 
@@ -183,17 +183,18 @@ func (v *costView) toolLine(series *costSeries, tool costContent) {
 		a.mark(tool.mark, a.look.muted, trendFigureIcon)
 		ui.Text(tool.name).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.SingleLine(true), s.Shrink(1), s.MinWidth(0)).Tooltip(tool.name)
 	})
-	v.contentTrack(series, tool.amount, toolBar)
+	v.contentTrack(series, tool, toolBar)
 	v.shareAndAmount(series, tool.amount, a.look.text2)
 }
 
-// contentTrack draws an amount beside the highest of the contents.
-func (v *costView) contentTrack(series *costSeries, amount float64, tall float32) {
-	share := float32(0)
+// contentTrack draws an amount beside the highest of the contents, in the color
+// that its kind has in the chart.
+func (v *costView) contentTrack(series *costSeries, content costContent, tall float32) {
+	share, amount := float32(0), content.amount
 	if most := series.contents[0].amount; most > 0 {
 		share = float32(amount / most)
 	}
 	ui.Box().Label(fmt.Sprintf("%s of the total", shareText(series.share(amount)))).Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Height(tall)).Draw(func(p *ui.Painter, r ui.Rect) {
-		p.Fill(ui.Rect{X: r.X, Y: r.Y, W: max(r.W*share, 1), H: r.H}, v.a.look.parts[0], partsRound)
+		p.Fill(ui.Rect{X: r.X, Y: r.Y, W: max(r.W*share, 1), H: r.H}, v.a.look.contents[content.kind], partsRound)
 	})
 }

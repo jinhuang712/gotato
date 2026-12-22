@@ -186,5 +186,9 @@ func (v *costView) spoken() string {
 	for _, kind := range series.kinds() {
 		parts = append(parts, strings.ToLower(tokenNames[kind])+" "+series.text(r.amounts[kind]))
 	}
-	return strings.Join(append(parts, "cumulative "+v.sum()), ", ")
+	parts = append(parts, "cumulative "+v.sum())
+	for _, content := range series.contents {
+		parts = append(parts, strings.ToLower(content.name)+" "+series.text(r.contents[content.kind]))
+	}
+	return strings.Join(parts, ", ")
 }
