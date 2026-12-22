@@ -1,7 +1,6 @@
 package adapter
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,15 +28,15 @@ const (
 	modelsFileMode = 0o600
 )
 
-// errNoModel refuses a soft ceiling or a window with no model to state it for.
-var errNoModel = errors.New("adapter: a soft ceiling or a window needs a model, as <provider>/<model>")
+// errNoModel refuses a soft ceiling with no model to state it for.
+var errNoModel = errors.New("adapter: a soft ceiling needs a model")
 
 // trialHome builds a home for the Job's configuration and returns its cleanup.
 // It links the person's keys. Sign-in tokens stay in the person's home because
 // a refresh in the trial's home would leave the person's copy stale.
 func trialHome(from string, job Job) (home string, remove func() error, err error) {
-	// [CONTRACT] the soft ceiling and the window are configured per model.
-	if job.sized() && !strings.Contains(job.Model, "/") {
+	// [CONTRACT] the soft ceiling is configured per model.
+	if job.SoftCeilingTokens > 0 && job.Model == "" {
 		return "", nil, errNoModel
 	}
 	home, err = os.MkdirTemp("", homePattern)
@@ -79,8 +78,8 @@ func writeTrialModels(from, to string, job Job) error {
 	path := filepath.Join(from, modelsFile)
 	var settings []byte
 	var err error
-	if job.sized() {
-		settings, err = withSizes(path, job)
+	if job.SoftCeilingTokens > 0 {
+		settings, err = withSoftCeiling(path, job.Model, job.SoftCeilingTokens)
 	} else {
 		settings, err = os.ReadFile(path)
 		// [CONTRACT] the model may be configured in the environment alone.
@@ -94,59 +93,31 @@ func writeTrialModels(from, to string, job Job) error {
 	return os.WriteFile(filepath.Join(to, modelsFile), settings, modelsFileMode)
 }
 
-// sized reports whether the Job states a size of its model, which its
-// configuration then carries.
-func (job Job) sized() bool { return job.SoftCeilingTokens > 0 || job.WindowTokens > 0 }
-
-// withSizes is the models file at path, or an empty one when there is none,
-// with the soft ceiling and the window that job states for its model.
-func withSizes(path string, job Job) ([]byte, error) {
-	settings, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+// withSoftCeiling is the models file at path, or an empty one when there is
+// none, with tokens stated as the soft ceiling of model.
+func withSoftCeiling(path, model string, tokens int) ([]byte, error) {
+	settings := map[string]json.RawMessage{}
+	raw, err := os.ReadFile(path)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return nil, err
+	default:
+		if err := json.Unmarshal(raw, &settings); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+	}
+	sizes := map[string]int{}
+	if stated, ok := settings[softCeilings]; ok {
+		if err := json.Unmarshal(stated, &sizes); err != nil {
+			return nil, fmt.Errorf("%s: %s: %w", path, softCeilings, err)
+		}
+	}
+	sizes[model] = tokens
+	if settings[softCeilings], err = json.Marshal(sizes); err != nil {
 		return nil, err
 	}
-	if job.SoftCeilingTokens > 0 {
-		if settings, err = stated(settings, job.SoftCeilingTokens, softCeilings, job.Model); err != nil {
-			return nil, fmt.Errorf("%s: %w", path, err)
-		}
-	}
-	if job.WindowTokens > 0 {
-		name, model, _ := strings.Cut(job.Model, "/")
-		if settings, err = stated(settings, job.WindowTokens, "providers", name, "models", model, "window"); err != nil {
-			return nil, fmt.Errorf("%s: %w", path, err)
-		}
-	}
-	var out bytes.Buffer
-	err = json.Indent(&out, settings, "", "  ")
-	return out.Bytes(), err
-}
-
-// stated is the JSON object raw with tokens at the end of path, through the
-// objects that are there and new ones where none is.
-func stated(raw json.RawMessage, tokens int, path ...string) (json.RawMessage, error) {
-	if len(path) == 0 {
-		return json.Marshal(tokens)
-	}
-	object := map[string]json.RawMessage{}
-	if len(raw) > 0 {
-		if err := json.Unmarshal(raw, &object); err != nil {
-			return nil, err
-		}
-	}
-	inner, err := stated(object[path[0]], tokens, path[1:]...)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path[0], err)
-	}
-	return json.Marshal(merged(object, path[0], inner))
-}
-
-// merged is object with value under key; a JSON null reads as no object.
-func merged(object map[string]json.RawMessage, key string, value json.RawMessage) map[string]json.RawMessage {
-	if object == nil {
-		object = map[string]json.RawMessage{}
-	}
-	object[key] = value
-	return object
+	return json.MarshalIndent(settings, "", "  ")
 }
 
 // SignsIn reports whether model, a "<provider>/<model>", is reached through
@@ -170,11 +141,11 @@ func withHome(env []string, home string) []string {
 // inTrialHome gives cmd a home of its own, so that no trial reads or writes
 // what another does or what the person keeps for their own use, and returns
 // what removes the home once cmd has run. A trial on a provider of a
-// sign-in, with no size stated and no MCP configuration, keeps the person's
+// sign-in, with no soft ceiling and no MCP configuration, keeps the person's
 // home, where its tokens are.
 func inTrialHome(cmd *exec.Cmd, job Job) (leave func() error, err error) {
 	// [SECURITY] a sign-in's tokens are renewed by writing their file again, so a trial renews them in the person's home, or the person's copy goes stale.
-	if SignsIn(job.Model) && !job.sized() && len(job.MCPConfig) == 0 {
+	if SignsIn(job.Model) && job.SoftCeilingTokens <= 0 && len(job.MCPConfig) == 0 {
 		return func() error { return nil }, nil
 	}
 	from, err := os.UserHomeDir()
