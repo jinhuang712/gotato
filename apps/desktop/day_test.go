@@ -69,7 +69,7 @@ func newDay(t *testing.T) (*day, func() *view) {
 	d.client = c
 	again := func() *view {
 		v := openWindow(t, c, d.desk)
-		v.until("Haiku 5.5")
+		v.until("Claude ")
 		return v
 	}
 	d.view = again()

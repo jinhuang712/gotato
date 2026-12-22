@@ -31,9 +31,9 @@ UI and UX
 │   └── 🟨 4.3 State: Session lifecycle and Set Aside — State machine for Session residency, automatic Set Aside, and lazy disk reload.  [state-session-lifecycle]
 ├── 💭 5 S5 Quick Session launcher — Lightweight Command-K launcher for an isolated side Session (post-v0.1.0).  [screen-quick-session]
 ├── 🟨 6 S6 Settings and config pages — Two-column Settings replacing sidebar and center pane across Models, MCP servers, Rules, Appearance, Keymap, and About.  [screen-settings]
-│   ├── 🟨 6.1 Settings: Models and providers — Providers and models page with catalog discovery, API key/sign-in setup, compaction thresholds, and defaults.  [screen-settings-models]
-│   ├── 🟨 6.2 Settings: MCP servers — Two-line server rows with an always-visible Turn off or Turn on button. The second group shows the context estimate and offers Agent setup.  [screen-settings-mcp]
-│   ├── 🟨 6.3 Settings: Appearance and keymap — Theme, zoom, text and code controls, tool detail and the active Composer and Window bindings.  [screen-settings-appearance]
+│   ├── ✅ 6.1 Settings: Models and providers — Providers and models page with catalog discovery, API key/sign-in setup, compaction thresholds, and defaults.  [screen-settings-models]
+│   ├── ✅ 6.2 Settings: MCP servers — Two-line server rows with an always-visible Turn off or Turn on button. The second group shows the context estimate and offers Agent setup.  [screen-settings-mcp]
+│   ├── ✅ 6.3 Settings: Appearance and keymap — Theme, zoom, text and code controls, tool detail and the active Composer and Window bindings.  [screen-settings-appearance]
 │   ├── ⬜ 6.4 Settings: Skills (v0.1.+) — Skills settings page deferred post-v0.1.0 with Harness v0.4.+ extension host.  [screen-settings-skills]
 │   ├── ✅ 6.5 Settings: Rules — The switch of suggested rules and the way to the Agent, over the rules of every project, of each named Workspace and of each folder.  [screen-settings-rules]
 │   ├── 🚫 6.6 Settings: Daemon (superseded direction) — Early Daemon developer stats page exploration, superseded when About replaced Advanced/Daemon stats.  [screen-settings-daemon]
@@ -67,7 +67,7 @@ Empty conversation starter with rotating prompt line, centered floating Composer
 
 **Covered by** (1):
 
-- 🟨 First start: connect a model and send the first prompt
+- ✅ First start: connect a model and send the first prompt
 
 **Leads to** (4):
 
@@ -120,7 +120,7 @@ Centered reading column with streaming Markdown, the model's thoughts and tool c
 **Covered by** (4):
 
 - ⬜ Launch a quick isolated Session for a side question
-- 🟨 First start: connect a model and send the first prompt
+- ✅ First start: connect a model and send the first prompt
 - ✅ Everyday coding: attach files, steer, interrupt, or rewind a Run
 - 🟨 Many tasks at once: organize folders, switch Workspaces, and search history
 
@@ -423,7 +423,7 @@ A moving G beside live work, still tool icons, ProgressCard, QueueBar and interr
 **Covered by** (3):
 
 - 🟨 Close or upgrade the window mid-Run and reattach without losing state
-- 🟨 First start: connect a model and send the first prompt
+- ✅ First start: connect a model and send the first prompt
 - ✅ Everyday coding: attach files, steer, interrupt, or rewind a Run
 
 **Leads to** (3):
@@ -725,7 +725,7 @@ On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-ba
 - 🟨 Close or upgrade the window mid-Run and reattach without losing state
 - ⬜ Launch a quick isolated Session for a side question
 - ✅ Inspect what the model sees: context parts, compactions, cost, cache, and speed
-- 🟨 Connect MCP servers and tweak appearance without restarting active Runs
+- ✅ Connect MCP servers and tweak appearance without restarting active Runs
 - 🟨 Many tasks at once: organize folders, switch Workspaces, and search history
 
 **Leads to** (5):
@@ -912,12 +912,12 @@ The idle mark and the motion share *Gotato app icon and brand mark: 5x5 Grid G*.
 **Draws** (2):
 
 - 🟨 Configuration
-- 🟨 Settings view
+- ✅ Settings view
 
 **Covered by** (2):
 
-- 🟨 First start: connect a model and send the first prompt
-- 🟨 Connect MCP servers and tweak appearance without restarting active Runs
+- ✅ First start: connect a model and send the first prompt
+- ✅ Connect MCP servers and tweak appearance without restarting active Runs
 
 **Leads to** (3):
 
@@ -939,9 +939,11 @@ The idle mark and the motion share *Gotato app icon and brand mark: 5x5 Grid G*.
 <a id="screen-settings-models"></a>
 ### 6.1 Settings: Models and providers
 
-`screen-settings-models` · 🟨 building · P1 · part
+`screen-settings-models` · ✅ verified · P1 · part
 
 Providers and models page with catalog discovery, API key/sign-in setup, compaction thresholds, and defaults.
+
+**Proof**: 2026-12-22, offscreen window against a real Daemon. TestAFirstStartFromNoKeyToAReply adds a key and gets a reply, TestAFirstStartFromTheSignInToAReply signs in with a fake of the plan, TestSettingsChangeWhileATaskRuns changes the default. The window suite covers the sizes, the search and the catalog.
 
 **Files** (1):
 
@@ -949,16 +951,16 @@ Providers and models page with catalog discovery, API key/sign-in setup, compact
 
 **Draws** (1):
 
-- 🟨 Settings view
+- ✅ Settings view
 
 **Covered by** (1):
 
-- 🟨 First start: connect a model and send the first prompt
+- ✅ First start: connect a model and send the first prompt
 
 <a id="screen-settings-mcp"></a>
 ### 6.2 Settings: MCP servers
 
-`screen-settings-mcp` · 🟨 building · P1 · part
+`screen-settings-mcp` · ✅ verified · P1 · part
 
 Two-line server rows with an always-visible Turn off or Turn on button. The second group shows the context estimate and offers Agent setup.
 
@@ -981,7 +983,7 @@ The table made the page look out of place beside Models and Appearance. On 2026-
 
 The prototype opens on C. The two breakdowns sort the estimated size of enabled definitions on connected servers by server or by tool. A conversation may retain a different tool set.
 
-**Proof**: Offscreen on 2026-12-20. TestTheMCPButtonTurnsAServerOffAndOn checks the visible button beside Connected without hover, its replacement at the same position, the saved state and the changed estimate. TestThePersonTurnsAnMCPServerOnAndTheAgentCallsItsTool checks the file with a local Daemon and HTTP server. TestSnapshotMCPServers covers both themes including 640 by 480.
+**Proof**: 2026-12-22, offscreen window against a real Daemon. TestThePersonTurnsAnMCPServerOnAndTheAgentCallsItsTool turns a server on and off and compares the file and the model's requests. TestSettingsChangeWhileATaskRuns turns one off during a task, which keeps it to its end.
 
 **Files** (3):
 
@@ -995,7 +997,7 @@ The prototype opens on C. The two breakdowns sort the estimated size of enabled 
 
 **Blocks** (1):
 
-- 🟨 Connect MCP servers and tweak appearance without restarting active Runs
+- ✅ Connect MCP servers and tweak appearance without restarting active Runs
 
 **Shaped by** (1):
 
@@ -1003,7 +1005,7 @@ The prototype opens on C. The two breakdowns sort the estimated size of enabled 
 
 **Draws** (2):
 
-- 🟨 Settings view
+- ✅ Settings view
 - ✅ MCP servers
 
 **Relates** (1):
@@ -1012,14 +1014,16 @@ The prototype opens on C. The two breakdowns sort the estimated size of enabled 
 
 **Covered by** (1):
 
-- 🟨 Connect MCP servers and tweak appearance without restarting active Runs
+- ✅ Connect MCP servers and tweak appearance without restarting active Runs
 
 <a id="screen-settings-appearance"></a>
 ### 6.3 Settings: Appearance and keymap
 
-`screen-settings-appearance` · 🟨 building · P1 · part
+`screen-settings-appearance` · ✅ verified · P1 · part
 
 Theme, zoom, text and code controls, tool detail and the active Composer and Window bindings.
+
+**Proof**: 2026-12-22, offscreen window against a real Daemon. TestSettingsChangeWhileATaskRuns keeps the theme and a rebound shortcut in a window opened later. TestAppearanceChangeIsKept, TestKeymap and TestComposerKeymap cover each control and binding offscreen.
 
 **Files** (1):
 
@@ -1031,11 +1035,11 @@ Theme, zoom, text and code controls, tool detail and the active Composer and Win
 
 **Draws** (1):
 
-- 🟨 Settings view
+- ✅ Settings view
 
 **Covered by** (1):
 
-- 🟨 Connect MCP servers and tweak appearance without restarting active Runs
+- ✅ Connect MCP servers and tweak appearance without restarting active Runs
 
 <a id="screen-settings-skills"></a>
 ### 6.4 Settings: Skills (v0.1.+)
@@ -1092,7 +1096,7 @@ An earlier page of 2026-12 listed the `AGENTS.md` files. It was dropped on 2026-
 
 **Draws** (1):
 
-- 🟨 Settings view
+- ✅ Settings view
 
 <a id="screen-settings-daemon"></a>
 ### 6.6 Settings: Daemon (superseded direction)
@@ -1122,13 +1126,17 @@ State machine for zero-restart RCU snapshot swaps applied cleanly on next Run.
 
 - ⬜ Settings
 
+**Blocked by** (1):
+
+- 💭 Whether the window says that a changed setting counts from the next message
+
 **Draws** (1):
 
 - ✅ RCU hot reload at the next Run
 
 **Covered by** (1):
 
-- 🟨 Connect MCP servers and tweak appearance without restarting active Runs
+- ✅ Connect MCP servers and tweak appearance without restarting active Runs
 
 ---
 

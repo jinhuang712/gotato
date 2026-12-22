@@ -18,7 +18,7 @@ var shortcutGroups = [][]struct{ id, action, chord string }{
 	},
 	{
 		{"escape", "Stop, close a panel, or leave Settings", "Escape"},
-		{"stop", "Stop Run", "CmdOrCtrl+."},
+		{"stop", "Stop the task", "CmdOrCtrl+."},
 		{"new_conversation", "New conversation", "CmdOrCtrl+N"},
 		{"attach_files", "Attach files", "CmdOrCtrl+O"},
 		{"sidebar", "Sidebar", "CmdOrCtrl+\\"},
