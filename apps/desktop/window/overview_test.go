@@ -127,7 +127,7 @@ func TestExpandedProgressHeaderOnlyCollapses(t *testing.T) {
 // An expanded chart should have enough vertical range to read the points,
 // both when it sits above the metrics and when it sits beside them.
 func TestExpandedMeasurementScale(t *testing.T) {
-	for _, tc := range []struct{ card, curve string }{{cardCache, "Cache curves"}, {cardSpeed, "Output speed chart"}} {
+	for _, tc := range []struct{ card, curve string }{{cardCache, "Hit rate chart"}, {cardSpeed, "Output speed chart"}} {
 		r := usageRig(t)
 		r.app.openInspection(inspectionTarget{card: tc.card})
 		for _, width := range []float32{1280, 480} {

@@ -44,18 +44,13 @@ var cacheFactMarks = [factRows]*ui.SVG{
 // cacheCard is the card of the prompt cache: the share of the input it read, and
 // how long it still lasts. From the medium size on it says how the input split,
 // and in the large one the curves of the last Turns and the misses. A click
-// opens the cache summary.
+// opens the Cache view.
 func (a *App) cacheCard(card CardPref) cardFace {
 	return cardFace{
 		title: cacheTitle,
 		body: func() {
 			ui.Show(func() bool { return a.pane() == paneBody }, a.followCountdown)
 			a.cacheFace(card)
-		},
-		details: func() {
-			a.followCountdown()
-			measurementHeading(func() string { return shareText(a.usage.rate.Get()) }, func() { a.endsFigure(endsIcon) })
-			a.cacheWhole(inspectionGrid)
 		},
 	}
 }

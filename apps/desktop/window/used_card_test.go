@@ -69,7 +69,7 @@ func TestUsedCardDetails(t *testing.T) {
 
 // The request ledger is exclusive to Open usage on a reply.
 func TestMeasurementCardDetails(t *testing.T) {
-	for _, c := range []struct{ name, says string }{{cardCost, "Web"}, {cardCache, "Last miss"}, {cardSpeed, "Peak speed"}} {
+	for _, c := range []struct{ name, says string }{{cardCost, "Web"}, {cardCache, "Total input"}, {cardSpeed, "Peak speed"}} {
 		for _, place := range cardPlaces {
 			r := usageRig(t)
 			r.putCard(c.name, place, cardSmall)

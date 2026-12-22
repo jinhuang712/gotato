@@ -13,13 +13,11 @@ import (
 const (
 	// trendNarrow is the width under which a chart has a thinner line and less
 	// room beside it.
-	trendNarrow     = 540
-	trendGutter     = 39
-	trendGutterThin = 30
-	trendTop        = 9
-	trendEdge       = 9
-	trendLabelGap   = 10
-	trendLabelSize  = 11
+	trendNarrow    = 540
+	trendTop       = 9
+	trendEdge      = 9
+	trendLabelGap  = 10
+	trendLabelSize = 11
 	// trendFoot is the room under a curve, and trendAxisFoot the room that also
 	// holds the shared axis.
 	trendFoot     = 8
@@ -36,14 +34,17 @@ const (
 	endRoom   = 42
 )
 
-// trendArea is the part of a chart's box that the curve takes: past the values
-// of the vertical axis and over a foot.
-func trendArea(r ui.Rect, foot float32) ui.Rect {
-	left := float32(trendGutter)
+// trendRoom is the room around the curve of a chart: for the values of the
+// vertical axis, in a wide and in a narrow chart, and under it.
+type trendRoom struct{ left, leftThin, foot float32 }
+
+// area is the part of a chart's box that the curve takes.
+func (m trendRoom) area(r ui.Rect) ui.Rect {
+	left := m.left
 	if r.W < trendNarrow {
-		left = trendGutterThin
+		left = m.leftThin
 	}
-	return ui.Rect{X: r.X + left, Y: r.Y + trendTop, W: max(r.W-left-trendEdge, 1), H: r.H - trendTop - foot}
+	return ui.Rect{X: r.X + left, Y: r.Y + trendTop, W: max(r.W-left-trendEdge, 1), H: r.H - trendTop - m.foot}
 }
 
 // trendWidth is the width of the line of a curve in a chart wide points wide.
@@ -72,8 +73,9 @@ func trendCharts(name string, spoken func() string, step func(by int), left, bui
 // trendChart is one chart: its height, what it draws in the area of its curve
 // and in its whole box, and what the pointer does at a fraction of the axis.
 type trendChart struct {
-	name              string
-	least, most, foot float32
+	name        string
+	least, most float32
+	room        trendRoom
 	// reads and follows read what the drawing and the cursor over it are made
 	// from.
 	reads, follows func()
@@ -86,13 +88,13 @@ type trendChart struct {
 // that the pointer repaints no curve.
 func (c trendChart) build() {
 	drawing := ui.Box().Label(c.name).Style(s.Grow(c.most), s.NoShrink(true), s.MinHeight(c.least), s.MaxHeight(c.most), s.Cursor(s.CursorCrosshair))
-	drawing.Draw(func(p *ui.Painter, box ui.Rect) { c.paint(p, trendArea(box, c.foot), box) })
+	drawing.Draw(func(p *ui.Painter, box ui.Rect) { c.paint(p, c.room.area(box), box) })
 	ui.Effect(func() {
 		c.reads()
 		drawing.Repaint()
 	})
 	at := func(x float32) float32 {
-		r := trendArea(ui.Rect{W: drawing.LayoutBounds().W}, c.foot)
+		r := c.room.area(ui.Rect{W: drawing.LayoutBounds().W})
 		return (x - r.X) / r.W
 	}
 	drawing.OnPointerMove(func(x, _ float32) { c.move(at(x)) })
@@ -103,7 +105,7 @@ func (c trendChart) build() {
 	})
 	drawing.Children(func() {
 		over := ui.Box().PassThrough(true).Style(s.Width(s.Fill), s.Height(s.Fill))
-		over.Draw(func(p *ui.Painter, box ui.Rect) { c.cursor(p, trendArea(box, c.foot)) })
+		over.Draw(func(p *ui.Painter, box ui.Rect) { c.cursor(p, c.room.area(box)) })
 		ui.Effect(func() {
 			c.follows()
 			over.Repaint()

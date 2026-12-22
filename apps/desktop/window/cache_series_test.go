@@ -1,0 +1,115 @@
+package window
+
+import (
+	"math"
+	"slices"
+	"testing"
+
+	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/models"
+)
+
+// The record splits as the prototype has it, and shows no kind for writes that
+// were not reported.
+func TestCacheSeriesOfTheRecord(t *testing.T) {
+	shown := recordCache(t, recordInputs()).within(0)
+	if shown.input != 874_054 || shown.split[kindRead].Tokens != 710_144 || shown.split[kindFresh].Tokens != 163_910 || rateText(shown.rate()) != "81.2%" {
+		t.Errorf("the record splits as %+v of %d", shown.split, shown.input)
+	}
+	if got, want := numbers(shown.missed), []int{7, 28, 33, 41, 50, 55, 60}; !slices.Equal(got, want) {
+		t.Errorf("misses %v, want %v", got, want)
+	}
+	if first := shown.missed[0]; first.why != whyCompact || rateText(first.before) != "88.9%" || rateText(first.rate()) != "26.3%" {
+		t.Errorf("the first miss is %+v", first)
+	}
+	if got := shown.kinds(); !slices.Equal(got, []int{kindRead, kindFresh}) {
+		t.Errorf("the view shows the kinds %v", got)
+	}
+}
+
+// Every band stands on the one under it, and the outer edge is the whole input.
+func TestCacheStack(t *testing.T) {
+	inputs := []models.Usage{{InputTokens: 1000, CacheWriteTokens: 700}, {InputTokens: 2000, CacheReadTokens: 600}, {InputTokens: 4000, CacheReadTokens: 1900, CacheWriteTokens: 1500}}
+	plot := newCachePlot(recordCache(t, inputs).within(0))
+	if !slices.Equal(plot.kinds(), []int{kindRead, kindWrite, kindFresh}) {
+		t.Fatalf("the view shows the kinds %v", plot.kinds())
+	}
+	for i, want := range [][3]uint64{{1000, 1000, 300}, {2000, 1400, 1400}, {4000, 2100, 600}} {
+		for kind, level := range want {
+			if got := plot.replies[i].level(kind); got != level {
+				t.Errorf("reply %d, %s: the edge is at %d, want %d", i+1, kindNames[kind], got, level)
+			}
+			if y := plot.bands[kind].ys[i]; math.Abs(float64(y-plot.scale.At(float64(level)))) > 1e-6 {
+				t.Errorf("reply %d, %s: the band is drawn at %v", i+1, kindNames[kind], y)
+			}
+		}
+	}
+	if plot.bands[kindFresh].floor != nil || &plot.bands[kindRead].floor[0] != &plot.bands[kindWrite].ys[0] {
+		t.Error("the bands do not stand on each other")
+	}
+	if none := newCachePlot(recordCache(t, recordInputs()).within(0)); none.bands[kindWrite] != nil || &none.bands[kindRead].floor[0] != &none.bands[kindFresh].ys[0] {
+		t.Error("a band stands for writes that no reply reported")
+	}
+}
+
+// A range sums up its own replies, and a miss at its start is judged by the
+// reply before the range.
+func TestCacheWithin(t *testing.T) {
+	series := recordCache(t, recordInputs())
+	shown := series.within(18)
+	if got := numbers(shown.missed); shown.replies[0].turn.Number != 50 || !slices.Equal(got, []int{50, 55, 60}) || rateText(shown.missed[0].before) != "90.7%" {
+		t.Errorf("the last 18 replies start at %d and missed %v", shown.replies[0].turn.Number, got)
+	}
+	last := series.within(5)
+	read, input := uint64(20992+22400+24448+25856+27776), uint64(22483+24452+25928+27836+30565)
+	if last.input != input || last.rate() != float64(read)/float64(input) || len(last.missed) != 0 {
+		t.Errorf("the last 5 replies hold %d at %v, with %d misses", last.input, last.rate(), len(last.missed))
+	}
+	if all := series.within(200); len(all.replies) != 67 {
+		t.Errorf("a range longer than the conversation holds %d replies", len(all.replies))
+	}
+}
+
+// The request of a compaction and a reply not answered yet are no replies, and a
+// conversation that used no cache says so.
+func TestCacheSeriesLeavesOut(t *testing.T) {
+	a := costApp()
+	requests := []timeline.TurnUsage{
+		cachedTurn(1, "p/alpha", 0, 1000, 0, 900), {Model: "p/alpha", Usage: models.Usage{InputTokens: 5000, CacheReadTokens: 4000}},
+		cachedTurn(2, "p/alpha", 1, 1000, 0, 0), {Number: 3},
+	}
+	series := a.cacheSeriesOf(requests)
+	if got := numbers(series.replies); !slices.Equal(got, []int{1, 2}) || series.replies[1].why != whyCompact {
+		t.Errorf("the replies are %v, and the last missed because %q", got, series.replies[1].why)
+	}
+	if none := a.cacheSeriesOf([]timeline.TurnUsage{cachedTurn(1, "p/alpha", 0, 1000, 0, 0)}); none.used || !series.used {
+		t.Error("the series does not say whether the cache was used")
+	}
+	if empty := newCachePlot(a.cacheSeriesOf(nil).within(0)); empty.number(0.5) != 0 || empty.rate() != 0 {
+		t.Error("no replies have a reply under the pointer")
+	}
+}
+
+// The pointer is on the nearest reply, and a step goes to the next one, from the
+// last without a cursor, and stops at the ends of the range.
+func TestCachePlotCursor(t *testing.T) {
+	plot := newCachePlot(recordCache(t, recordInputs()).within(5))
+	for f, want := range map[float32]int{-1: 63, 0: 63, 0.3: 64, 0.5: 65, 2: 67} {
+		if got := plot.number(f); got != want {
+			t.Errorf("at %v is reply %d, want %d", f, got, want)
+		}
+	}
+	for _, c := range []struct{ from, by, want int }{{0, -1, 66}, {0, 1, 67}, {63, -1, 63}, {64, 1, 65}, {12, -1, 66}} {
+		if got := plot.step(c.from, c.by); got != c.want {
+			t.Errorf("a step of %d from %d goes to %d, want %d", c.by, c.from, got, c.want)
+		}
+	}
+}
+
+func TestTokenTicks(t *testing.T) {
+	for n, want := range map[float64]string{0: "0", 500: "500", 2000: "2k", 2500: "2.5k", 30000: "30k", 2_000_000: "2M"} {
+		if got := tokenTick(n); got != want {
+			t.Errorf("%v is written %q, want %q", n, got, want)
+		}
+	}
+}

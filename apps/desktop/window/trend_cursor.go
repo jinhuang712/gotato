@@ -58,6 +58,15 @@ func (c *trendPointer[P]) at() (P, bool) {
 	return at, c.holds(at)
 }
 
+// peek is at, for what does not follow the cursor.
+func (c *trendPointer[P]) peek() (at P, held bool) {
+	ui.Untrack(func() struct{} {
+		at, held = c.at()
+		return struct{}{}
+	})
+	return at, held
+}
+
 // pinned reports whether the cursor stays on something the charts show.
 func (c *trendPointer[P]) pinned() bool { return c.now.Get().pinned && c.holds(c.now.Get().at) }
 

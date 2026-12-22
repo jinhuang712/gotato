@@ -87,7 +87,7 @@ func speedScale(replies []speedSample, m speedMetric) chart.Linear {
 // trend is the curve of a measure. A compaction gap breaks it over its real
 // width by time, and with a slit by reply.
 func (p *speedPlot) trend(m speedMetric) *trendCurve {
-	c := &trendCurve{}
+	c := &trendCurve{fill: softFill}
 	for i, r := range p.replies() {
 		if r.gap >= 0 && i > 0 {
 			if p.byTime {

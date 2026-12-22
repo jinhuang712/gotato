@@ -41,12 +41,7 @@ func (l trendReference) paint(p *ui.Painter, r ui.Rect, y, width float32, ink s.
 func (a *App) referenceToggle(l trendReference, chart string, on *ui.Signal[bool], value func() string) {
 	name := l.name + " " + chart
 	ui.ToggleBase(on).Key(name).Label(name).
-		Style(s.Height(controlHeight), s.Padding(0, gapTight), s.Radius(radiusPick), s.Gap(gapTight), s.NoShrink(true), ground, s.Dynamic(func() s.Attr {
-			if on.Get() {
-				return s.Opacity(1)
-			}
-			return s.Opacity(referenceOff)
-		})).
+		Style(s.Height(controlHeight), s.Padding(0, gapTight), s.Radius(radiusPick), s.Gap(gapTight), s.NoShrink(true), ground, trendOff(on)).
 		Children(func() {
 			ui.Box().Style(s.Width(referenceSample), s.Height(referenceTall)).Draw(func(p *ui.Painter, r ui.Rect) {
 				l.paint(p, ui.Rect{X: r.X + 1, W: r.W - 2}, r.Y+r.H/2, sampleStroke, a.look.text2)
@@ -54,4 +49,14 @@ func (a *App) referenceToggle(l trendReference, chart string, on *ui.Signal[bool
 			a.figures(l.name, a.look.text2)
 			a.figuresOf(value, a.look.text).Style(s.FontWeight(weightMedium), s.MinWidth(referenceLeast), s.TextAlign(s.End))
 		})
+}
+
+// trendOff fades a button while what it shows on a chart is hidden.
+func trendOff(on *ui.Signal[bool]) s.Attr {
+	return s.Dynamic(func() s.Attr {
+		if on.Get() {
+			return s.Opacity(1)
+		}
+		return s.Opacity(referenceOff)
+	})
 }

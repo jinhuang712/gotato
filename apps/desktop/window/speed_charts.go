@@ -11,7 +11,9 @@ import (
 
 // The sizes of the two charts, in points.
 const (
-	speedReadLeast = 88
+	speedReadLeast  = 88
+	speedGutter     = 39
+	speedGutterThin = 30
 	// The least and the most height of each chart.
 	rateLeast  = 153
 	rateMost   = 308
@@ -35,7 +37,7 @@ type speedChart struct {
 	mark        *ui.SVG
 	ink         s.Color
 	least, most float32
-	foot        float32
+	room        trendRoom
 	// over is the room over its heading.
 	over float32
 }
@@ -44,8 +46,8 @@ var iconPulse = icon(`<path d="M1.5 8.8h3l2-5.6 2.7 9.6 2-6 1.3 2h2"/>`)
 
 func (a *App) speedCharts() [speedMetrics]speedChart {
 	return [...]speedChart{
-		{metric: speedRate, title: "Output speed", unit: "tok/s", mark: iconPulse, ink: a.look.running, least: rateLeast, most: rateMost, foot: trendFoot},
-		{metric: speedDelay, title: "First token", unit: "s", mark: clockIcon, ink: a.look.parts[2], least: delayLeast, most: delayMost, foot: trendAxisFoot, over: trendApart},
+		{metric: speedRate, title: "Output speed", unit: "tok/s", mark: iconPulse, ink: a.look.running, least: rateLeast, most: rateMost, room: trendRoom{speedGutter, speedGutterThin, trendFoot}},
+		{metric: speedDelay, title: "First token", unit: "s", mark: clockIcon, ink: a.look.parts[2], least: delayLeast, most: delayMost, room: trendRoom{speedGutter, speedGutterThin, trendAxisFoot}, over: trendApart},
 	}
 }
 
@@ -75,7 +77,7 @@ func (v *speedView) references(c speedChart) {
 func (v *speedView) chart(c speedChart) {
 	at := func(f float32) speedPick { return v.plot.Peek().at(f) }
 	trendChart{
-		name: c.title + " chart", least: c.least, most: c.most, foot: c.foot,
+		name: c.title + " chart", least: c.least, most: c.most, room: c.room,
 		reads: func() {
 			v.plot.Get()
 			v.lines[c.metric].average.Get()
@@ -96,7 +98,7 @@ func (v *speedView) chart(c speedChart) {
 func (v *speedView) paint(p *ui.Painter, r, box ui.Rect, c speedChart) {
 	plot := v.plot.Peek()
 	v.a.paintValues(p, r, plot.scale[c.metric].Ticks(speedTicks))
-	if c.foot == trendAxisFoot {
+	if c.room.foot == trendAxisFoot {
 		v.a.paintAxis(p, r, box, plot.labels(r.W, v.a.zone()))
 	}
 	v.paintLines(p, r, c)

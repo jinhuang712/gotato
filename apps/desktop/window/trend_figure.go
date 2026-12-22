@@ -49,6 +49,11 @@ func (a *App) trendFigureName(mark *ui.SVG, name string) {
 	})
 }
 
+// trendDot builds the round mark of a part of a chart in its color.
+func trendDot(ink s.Color) {
+	ui.Box().Style(s.Width(swatchSize), s.Height(swatchSize), s.Radius(swatchSize/2), s.NoShrink(true), s.Background(ink))
+}
+
 // trendFigureButton builds the name of a figure as the button that opens its
 // list.
 func (a *App) trendFigureButton(mark *ui.SVG, name string, open *ui.Signal[bool]) {

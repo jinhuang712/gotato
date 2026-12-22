@@ -41,6 +41,16 @@ type cacheShares struct {
 	Read, Write, Fresh float64
 }
 
+// The kinds of input, by their index in what cacheKinds gives.
+const (
+	kindRead = iota
+	kindWrite
+	kindFresh
+)
+
+// savedNothing is what the cache saved while what was written has not been read.
+const savedNothing = "Nothing yet"
+
 // endsCompacted is what the Cache card says of a cache a compaction ended.
 const endsCompacted = "Compacted"
 
@@ -226,7 +236,7 @@ func (a *App) savedText(requests []timeline.TurnUsage) string {
 		}
 	}
 	if saved <= 0 {
-		return "Nothing yet"
+		return savedNothing
 	}
 	return money(saved)
 }
