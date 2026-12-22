@@ -21,6 +21,7 @@ var builtInScenarios = map[string]string{
 	"code-review":   "review a change for mistakes",
 	"investigation": "find the cause of a problem",
 	"plan-review":   "check a plan before it is carried out",
+	"reading":       "read large files and report what the task needs from them",
 	"search":        "find files, code or facts spread over many places",
 }
 

@@ -76,7 +76,7 @@ func TestAScenarioFillsWhatTheSpawnLeavesOut(t *testing.T) {
 		t.Errorf("an added scenario: %+v", res)
 	}
 	res := spawn(contract.SpawnArgs{Scenario: "search"})
-	if res.Status != models.ToolResultStatusFailed || !strings.Contains(res.SafeError, "advising, code-review, investigation, plan-review, translate") {
+	if res.Status != models.ToolResultStatusFailed || !strings.Contains(res.SafeError, "advising, code-review, investigation, plan-review, reading, translate") {
 		t.Errorf("a disabled scenario: %+v, want a refusal that names the others", res)
 	}
 }
@@ -179,7 +179,7 @@ func TestScenariosAreSetOverTheRoute(t *testing.T) {
 	set(contract.NamedScenario{Name: "code-review", Model: sonnet, Effort: "high"}, http.StatusNoContent)
 	set(contract.NamedScenario{Name: "translate", Description: "put a text into another language"}, http.StatusNoContent)
 	set(contract.NamedScenario{Name: "search", Disabled: true}, http.StatusNoContent)
-	if got, want := list(), "advising:@ code-review:"+sonnet+"@high investigation:@ plan-review:@ search:@ off translate:@"; got != want {
+	if got, want := list(), "advising:@ code-review:"+sonnet+"@high investigation:@ plan-review:@ reading:@ search:@ off translate:@"; got != want {
 		t.Errorf("scenarios = %s\nwant %s", got, want)
 	}
 	// The command sends back the description it listed, and the file keeps only what is the person's.

@@ -17,7 +17,7 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
-const spawnDescription = "Spawn another Session to work on a prompt. Several calls in one turn run in parallel."
+const spawnDescription = "Spawn another Session to work on a prompt. It runs on your model and effort unless you name others, and does the work as well as you do. Several calls in one turn run in parallel."
 
 // SubagentsDisabled reports whether subagent tools (spawn and send) are
 // disabled for a Session. A Session it cannot read reports false.

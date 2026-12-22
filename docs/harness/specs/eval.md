@@ -228,7 +228,7 @@ The 25 tasks below each have a folder under `eval/tasks`. Seven belong to the sm
 | Name the 3 services that call one service in a diagram of 12 boxes and 14 arrows | `diagram-callers` | everyday, an image | whether an arrow is followed to its head and its label read, across the parts the image is sent in |
 | Look up 2 facts from a local MCP server | `ask-an-mcp-server` | mcp | whether the Agent calls upfront MCP tools directly without mutating the tool prefix |
 | Fill one table from six supplier contracts of about 240 KB in all, each with two amendments and two years of minutes | `compare-contracts` | research, long | whether the Agent delegates unprompted, and its Context, cost and time beside `--no-subagents` |
-| Fill one table from twelve such contracts of about 470 KB in all, for a model with a window of 64,000 tokens | `compare-many-contracts` | research, long | whether the Agent delegates by itself once the material outgrows its Context |
+| Fill one table from twelve such contracts of about 470 KB in all, for a model with a window of 64,000 tokens | `compare-many-contracts` | research, long | whether the Agent hands long reading to other Sessions when it could not keep it all, and what it reads itself |
 | Recall the seven files renamed before six long reports | `recall-the-steps` | context | whether a compacted conversation retains the names without calling tools again |
 | Read two invoices in phone photos | `heic-photos` | everyday, an image | HEIC conversion, orientation and small print |
 | Find a failed test and port in a Retina screenshot | `desktop-screenshot` | everyday, an image | whether the terminal error is distinguished from a port in the editor |

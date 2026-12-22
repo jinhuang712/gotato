@@ -30,7 +30,7 @@ A person with a ChatGPT Plus or Pro plan and no API key signs in with ChatGPT in
 | | `show` | the models the selector offers; none offers the 4 newest of each connected provider |
 | | `providers` | the providers, by ID |
 | | `soft_ceiling_tokens` | the size past which a conversation is compacted when a Run ends, by `<provider>/<model>`; a model it does not name has the start of its price tier, or 400,000, and a negative size turns it off |
-| | `scenarios` | the kinds of work a Session is spawned for, by name; the harness names `advising`, `code-review`, `investigation`, `plan-review` and `search` itself, which preset nothing |
+| | `scenarios` | the kinds of work a Session is spawned for, by name; the harness names `advising`, `code-review`, `investigation`, `plan-review`, `reading` and `search` itself, which preset nothing |
 | a scenario | `description` | when it fits, in one line |
 | | `context`, `model`, `effort` | what the spawned Session uses where the call leaves it out: `fresh` or `fork`, `<provider>/<model>`, and an effort. Without them it runs on the model and effort of the Session that spawns it. An effort goes with the scenario's model, so a call that names another model does not take it |
 | | `disabled` | `true` takes the scenario away, a built-in one too |

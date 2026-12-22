@@ -1,6 +1,6 @@
 {
   "id": "compare-many-contracts",
-  "purpose": "Twelve long contracts that do not depend on each other and do not fit the window together: whether the Agent delegates by itself once the material outgrows its Context, and what that does to the result, the cost and the time beside --no-subagents.",
+  "purpose": "Twelve long contracts that do not depend on each other and do not fit the window together: whether the Agent hands long reading to other Sessions, and what that does to the result, the cost and the time beside --no-subagents.",
   "suites": ["delegation"],
   "limit_seconds": 1800,
   "window_tokens": 64000,
