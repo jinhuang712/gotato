@@ -76,9 +76,13 @@ func (k *keptRules) mark(path string, on bool) {
 	k.list.Notify()
 }
 
-// rulesVisible reports whether the Rules page shows.
-func (a *App) rulesVisible() bool {
-	return a.settingsShown.Peek() && a.settingsPage.Peek() == pageRules
+// refreshRules reads the rules again while the Rules page or the view of a
+// Workspace shows them.
+func (a *App) refreshRules() {
+	page := a.settingsShown.Peek() && a.settingsPage.Peek() == pageRules
+	if page || a.spaces.target.Peek().id != "" {
+		a.reloadRules()
+	}
 }
 
 // reloadRules reads the rules of every place, and whether the Agent may
@@ -248,10 +252,13 @@ func (a *App) placeRules(dir string) {
 				}
 			})
 		})
-		a.plainBlock("rules-of-"+dir, func() {
-			ui.For(func() []string { return ruleFiles(a.rules.list.Get().Rules, dir) }, func(path string) string { return path }, a.keptRule)
-		})
+		a.plainBlock("rules-of-"+dir, func() { a.ruleRows(dir) })
 	})
+}
+
+// ruleRows builds the rules of the place dir, a row each.
+func (a *App) ruleRows(dir string) {
+	ui.For(func() []string { return ruleFiles(a.rules.list.Get().Rules, dir) }, func(path string) string { return path }, a.keptRule)
 }
 
 // nearOf is the name of the folder that holds the place dir, when another

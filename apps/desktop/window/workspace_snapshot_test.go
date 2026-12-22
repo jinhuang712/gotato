@@ -123,7 +123,8 @@ func openedSpace() *App {
 }
 
 // The Workspace view: full, empty, with a conflict, with the second step of
-// Delete, and with a refusal beside the name.
+// Delete, with a refusal beside the name, and with rules of its own and of a
+// folder.
 func TestSnapshotWorkspaceView(t *testing.T) {
 	size := image.Pt(spaceSnapWidth, spaceSnapHeight)
 	snapSpaceView(t, "ws-view", size, openedSpace(), nothing)
@@ -150,6 +151,10 @@ func TestSnapshotWorkspaceView(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+	a = openedSpace()
+	months := contract.AtomicRuleInfo{Slug: "months", Layer: contract.RuleScopeWorkspace, Source: "/Users/sam/Receipts", Path: "/Users/sam/Receipts/.gotato/rules/months.md", Body: "Put each receipt in the folder of its month.", Paths: []string{"**/*.pdf"}, Enabled: true}
+	a.rules.list.Set(contract.AtomicRuleList{Rules: append(keptSample(), months)})
+	snapSpaceView(t, "ws-view-rules", size, a, nothing)
 }
 
 // Making a Workspace: the draft with a folder and a name typed, and empty.

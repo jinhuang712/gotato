@@ -1,10 +1,13 @@
 package window
 
 import (
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // typeRules replaces the text of the rules with text, as a person does who
@@ -244,5 +247,54 @@ func TestTheRulesFieldGrowsWithItsText(t *testing.T) {
 	settle(r.tt)
 	if grown := r.rulesArea().Bounds.H; grown < empty+5*line {
 		t.Errorf("the field with 12 lines is %.0f high, the empty one %.0f", grown, empty)
+	}
+}
+
+// The view lists the Workspace's own rules and then those of its folders under
+// their names, and none of another place. A switch writes to the rule's own
+// file, a refusal turns it back and is said, and a folder that goes takes its
+// rules along.
+func TestTheViewListsTheRulesOfTheWorkspaceAndItsFolders(t *testing.T) {
+	const receipts, own, theirs = "/Users/sam/Receipts", "Give every amount in euros, with two decimals.", "Put each receipt in the folder of its month."
+	r := spaceView(t, "taxes")
+	if r.shows(own) {
+		t.Fatal("a rule shows before there is one")
+	}
+	r.daemon.rules.kept = append(keptSample(), contract.AtomicRuleInfo{Slug: "months", Layer: contract.RuleScopeWorkspace, Source: receipts, Path: receipts + "/.gotato/rules/months.md", Body: theirs, Enabled: true})
+	r.app.noticed(contract.Notice{Kind: contract.NoticeRules})
+	r.until("the rules show", func() bool { return r.shows(theirs) })
+	texts := r.tt.Texts()
+	texts = texts[slices.Index(texts, "Rules"):]
+	last := 0
+	for _, want := range []string{own, "Receipts", theirs, "Skills"} {
+		i := slices.Index(texts, want)
+		if i <= last {
+			t.Errorf("%q does not show after what is over it: %q", want, texts)
+		}
+		last = i
+	}
+	for _, other := range []string{"Ask before every git push.", "Write SQL in lower case.", "alpha"} {
+		if r.shows(other) {
+			t.Errorf("the view shows %q, which is of another place", other)
+		}
+	}
+
+	r.turn(theirs)
+	r.until("the change is sent", func() bool {
+		return slices.Equal(r.daemon.rules.switched(), []string{"months workspace " + receipts + " false"}) && len(r.app.rules.busy.Peek()) == 0
+	})
+	r.daemon.rules.refuse = "the disk is full"
+	r.turn(own)
+	r.until("the view says why", func() bool { return r.shows("The change could not be saved: the disk is full") })
+	if !r.switchOf(own).Checked {
+		t.Error("the switch stays off after a refusal")
+	}
+	r.clickBeside("~/Receipts", "Remove")
+	r.until("the rules of the folder go", func() bool { return !r.shows(theirs) && r.shows(own) })
+	r.app.closeWorkspace()
+	r.app.openWorkspace("taxes")
+	r.until("the view is there again", func() bool { return r.shows(own) })
+	if r.shows("The change could not be saved: the disk is full") {
+		t.Error("an old refusal shows in a view opened anew")
 	}
 }

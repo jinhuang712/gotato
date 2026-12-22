@@ -48,7 +48,7 @@ func (a *App) spaceBody(id string) {
 	}, func(x, y contract.WorkspaceInfo) bool { return reflect.DeepEqual(x, y) })
 	a.spaceTop(id, info)
 	a.foldersSection(a.folderSource(id, info))
-	a.rulesSection(id)
+	a.rulesSection(id, info)
 	a.skillsSection(info)
 	a.deleteSection(id)
 }
@@ -177,6 +177,7 @@ func (a *App) changeSpace(id string, change contract.ChangeWorkspace, part strin
 			a.replaceSpace(w)
 			if change.Folders != nil {
 				a.loadSpaceSkills()
+				a.refreshRules()
 			}
 		})
 	}()

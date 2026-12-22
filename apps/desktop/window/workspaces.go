@@ -65,6 +65,7 @@ func (a *App) reloadWorkspaces() {
 			if err == nil && gen == a.spaces.gen {
 				a.setSpaces(list)
 				a.loadSpaceSkills()
+				a.refreshRules()
 			}
 		})
 	}()
@@ -156,6 +157,8 @@ func (a *App) showsWorkspace() bool { return a.spaces.target.Get() != (wsTarget{
 func (a *App) openWorkspace(id string) {
 	a.showSpace(wsTarget{id: id}, nil)
 	a.loadSpaceSkills()
+	a.rules.problem.Set("")
+	a.refreshRules()
 }
 
 // openNewWorkspace shows the view of a Workspace that is yet to be made,

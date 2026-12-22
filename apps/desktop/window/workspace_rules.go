@@ -1,6 +1,8 @@
 package window
 
 import (
+	"path/filepath"
+	"slices"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -179,7 +181,7 @@ func (a *App) settleConflict(d *rulesDraft, list contract.WorkspaceList, answer 
 // line that says why they are not saved, when something is wrong. The rules
 // are saved while the person types, as the field loses the focus and as the
 // view closes.
-func (a *App) rulesSection(id string) {
+func (a *App) rulesSection(id string, info *ui.Memo[contract.WorkspaceInfo]) {
 	w, _ := a.spaceByID(id)
 	d := a.draftOf(w)
 	d.clock = ui.Current()
@@ -193,7 +195,47 @@ func (a *App) rulesSection(id string) {
 					s.PlaceholderColor(a.look.muted), s.Width(s.Fill))
 			a.rulesNote(d)
 		})
+		a.spaceRules(info)
 	})
+}
+
+// spaceRules builds the rules that are a file each: the Workspace's own, and
+// then those of each folder it binds under the folder's name. Their rows are
+// those of the Rules page with no ground, which here marks what is typed in, and
+// stand at the edges of the view.
+func (a *App) spaceRules(info *ui.Memo[contract.WorkspaceInfo]) {
+	places := func() []string { return a.ruledPlaces(info.Get()) }
+	some := func() bool { return len(places()) > 0 || a.rules.loadError.Get() != "" }
+	ui.Column().Style(s.Margin(0, -rowEnd, 0, -rowStart), s.When(some, s.Margin(gapTight, -rowEnd, 0, -rowStart)), s.Gap(gapLoose)).Children(func() {
+		a.pageProblems([]*ui.Signal[string]{a.rules.loadError, a.rules.problem}, func() []string { return nil })
+		ui.For(places, func(dir string) string { return dir }, func(dir string) {
+			ui.Column().Key("rules-of-" + dir).Children(func() {
+				if dir != info.Peek().Dir {
+					a.ruledFolder(dir)
+				}
+				a.ruleRows(dir)
+			})
+		})
+	})
+}
+
+// ruledFolder builds the name of the folder dir over its rules.
+func (a *App) ruledFolder(dir string) {
+	ui.Row().Style(s.Height(cardRow), s.Padding(0, rowEnd, 0, rowStart), s.Gap(gapLoose), s.Align(s.Center), s.TextColor(a.look.text2)).Children(func() {
+		ui.Icon(iconFolder).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true))
+		ui.Text(filepath.Base(dir)).Tooltip(a.short(dir)).Style(s.FontSize(sizeUI), s.SingleLine(true))
+	})
+}
+
+// ruledPlaces are the places of the Workspace w that have rules: its own
+// directory and the folders it binds.
+func (a *App) ruledPlaces(w contract.WorkspaceInfo) []string {
+	places := []string{w.Dir}
+	for _, f := range w.Folders {
+		places = append(places, a.expand(f.Path))
+	}
+	ruled := rulePlaces(a.rules.list.Get().Rules)
+	return slices.DeleteFunc(places, func(dir string) bool { return !slices.Contains(ruled, dir) })
 }
 
 // rulesNote builds what stands under the rules: the conflict with its two

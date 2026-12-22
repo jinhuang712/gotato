@@ -3,6 +3,7 @@ package desktop_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -23,6 +24,65 @@ func (d *day) turns(name string) {
 		}
 	}
 	d.t.Fatalf("no switch is named %q: %q", name, d.tt.Texts())
+}
+
+// clickLast presses the last button named name: that of the view, after the one
+// of the sidebar.
+func (d *day) clickLast(name string) {
+	d.t.Helper()
+	for _, info := range slices.Backward(d.tt.AccessAll()) {
+		if info.Name == name {
+			d.tt.ClickAt(info.Bounds.Center())
+			d.tt.Frame()
+			return
+		}
+	}
+	d.t.Fatalf("no button is named %q: %q", name, d.tt.Texts())
+}
+
+// A Workspace binds a folder that has a rule, and the person turns the rule off
+// in the view of the Workspace. The file says so, and the next message of the
+// open conversation goes without the rule.
+func TestAPersonTurnsARuleOffInAWorkspace(t *testing.T) {
+	d, _ := newDay(t)
+	path := filepath.Join(d.workspace, ".gotato", "rules", "owner.md")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("Sign as data-team.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w, err := d.client.NewWorkspace(t.Context(), contract.NewWorkspace{Name: "Taxes", Folders: []string{d.workspace}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.until("Taxes")
+	d.click("Taxes")
+	d.until("Delete Workspace", "Sign as data-team.")
+	d.clickLast("New conversation")
+	d.say("Start here", 0, ui.KeyEnter)
+	first := d.asked()
+	first.wantHolds(t, "Workspace: "+w.Name, "Sign as data-team.")
+	first.reply <- testkit.Text("Started.")
+	d.until("Started.")
+	d.over()
+
+	d.click("Taxes")
+	d.until("Delete Workspace", "Sign as data-team.")
+	d.turns("Sign as data-team.")
+	d.wait(func() string {
+		if text, err := os.ReadFile(path); err != nil || !strings.Contains(string(text), "enabled: false") {
+			return "turned the rule off in its file: " + string(text)
+		}
+		return ""
+	})
+	d.click("Close")
+	d.say("Go on", 0, ui.KeyEnter)
+	next := d.asked()
+	next.wantHolds(t, `<removed_rules keys="`, "owner")
+	next.reply <- testkit.Text("Unsigned.")
+	d.until("Unsigned.", "Rules changed")
+	d.over()
 }
 
 // A person turns a rule of the project off on the Rules page, beside one for
