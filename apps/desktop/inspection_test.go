@@ -436,6 +436,38 @@ func TestInspectionShowsWhatTheModelGot(t *testing.T) {
 	v.tt.Key(0, ui.KeyEscape)
 	v.untilGone("Compaction · Segment #1")
 	v.checkSpeed(used)
+	v.app.ToggleOverview()
+	v.tt.Key(0, ui.KeyEscape)
+	v.untilGone("Output speed")
+	v.checkCache()
+}
+
+// checkCache opens the Cache view from its card. Its totals are those of every
+// request, the ones for a Recap included, and it lists the miss of the request
+// that reused nothing.
+func (v *inspected) checkCache() {
+	v.t.Helper()
+	v.app.ToggleOverview()
+	v.press("Cache")
+	v.until("Hit rate", "Total input")
+	total := v.model.total()
+	fresh := total.InputTokens - total.CacheReadTokens - total.CacheWriteTokens
+	texts := strings.Join(v.tt.Texts(), "\n")
+	for name, tokens := range map[string]uint64{"Total input": total.InputTokens, "Cache hit": total.CacheReadTokens, "Cache write": total.CacheWriteTokens, "Not cached": fresh} {
+		if want := name + "\n" + withCommas(tokens) + "\n"; !strings.Contains(texts, want) {
+			v.t.Errorf("the Cache view does not say %q: %q", want, v.tt.Texts())
+		}
+	}
+	v.press("Cache misses")
+	v.until("Cause unknown", "0.0%")
+}
+
+// withCommas writes a count as the window does: 52,927.
+func withCommas(n uint64) string {
+	if n < 1000 {
+		return fmt.Sprint(n)
+	}
+	return fmt.Sprintf("%d,%03d", n/1000, n%1000)
 }
 
 // checkSpeed opens the Speed view from its card. It counts each reply once and
@@ -451,7 +483,7 @@ func (v *inspected) checkSpeed(used []models.Usage) {
 		output += u.OutputTokens
 	}
 	texts := strings.Join(v.tt.Texts(), "\n")
-	for _, want := range []string{fmt.Sprintf("Replies\n%d\n", len(used)), fmt.Sprintf("Total output\n%d,%03d\n", output/1000, output%1000), "Compaction gaps\n1\n"} {
+	for _, want := range []string{fmt.Sprintf("Replies\n%d\n", len(used)), "Total output\n" + withCommas(output) + "\n", "Compaction gaps\n1\n"} {
 		if !strings.Contains(texts, want) {
 			v.t.Errorf("the Speed view does not say %q: %q", want, v.tt.Texts())
 		}
