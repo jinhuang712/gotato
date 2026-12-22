@@ -56,7 +56,8 @@ func TestAPersonForksAWholeConversation(t *testing.T) {
 	d.over()
 	d.app.Close()
 	d.view = again()
-	d.until("Sort the photos")
+	// The menu offers no Fork while the Daemon still lists the Run as going.
+	d.until("Sort the photos", "Done")
 	if err := d.tt.RightClick("Sort the photos"); err != nil {
 		t.Fatal(err)
 	}
