@@ -35,7 +35,7 @@ func TestStartedSessionWaitsForTheRunToStart(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = live.Close(context.Background()) }()
-			h := &runHandle{ready: make(chan struct{}), begun: make(chan struct{}), over: make(chan struct{})}
+			h := &runHandle{ready: newLatch(), begun: newLatch(), over: make(chan struct{})}
 			h.attachLive(live)
 			short, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
 			defer cancel()
@@ -67,7 +67,7 @@ func TestStartedSessionWaitsForTheRunThatFollows(t *testing.T) {
 		return live
 	}
 	first, second := newLive(), newLive()
-	h := &runHandle{ready: make(chan struct{}), begun: make(chan struct{}), over: make(chan struct{})}
+	h := &runHandle{ready: newLatch(), begun: newLatch(), over: make(chan struct{})}
 	h.attachLive(first)
 	h.attachRunID("run-1")
 	if err := first.FollowUp(ctx, models.UserMessage("left")); err != nil {
@@ -182,7 +182,7 @@ func TestTheKeysOfASettledRunWaitOnItsHandle(t *testing.T) {
 	for last := range steps {
 		t.Run(steps[last].name, func(t *testing.T) {
 			t.Parallel()
-			h := &runHandle{ready: make(chan struct{}), begun: make(chan struct{}), over: make(chan struct{})}
+			h := &runHandle{ready: newLatch(), begun: newLatch(), over: make(chan struct{})}
 			live := newLive()
 			h.attachLive(live)
 			h.attachRunID("run-1")
@@ -226,7 +226,7 @@ func TestAnInterruptWaitsForTheRunToBegin(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = live.Close(ctx) })
-	h := &runHandle{ready: make(chan struct{}), begun: make(chan struct{}), over: make(chan struct{})}
+	h := &runHandle{ready: newLatch(), begun: newLatch(), over: make(chan struct{})}
 	h.attachLive(live)
 	offered := make(chan error, 1)
 	go func() {
@@ -259,7 +259,7 @@ func TestAnAbortByIDNeverStopsTheRunThatFollows(t *testing.T) {
 	t.Parallel()
 	for range 50000 {
 		r := &Runner{runs: runs.New[*runHandle, *warmCopy]()}
-		h := &runHandle{sessionID: "s", ready: make(chan struct{}), begun: make(chan struct{}), over: make(chan struct{})}
+		h := &runHandle{sessionID: "s", ready: newLatch(), begun: newLatch(), over: make(chan struct{})}
 		if _, _, err := r.runs.Admit(h, "s", runs.Memory[*warmCopy]{}, nil); err != nil {
 			t.Fatal(err)
 		}

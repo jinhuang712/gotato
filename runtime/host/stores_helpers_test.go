@@ -1,0 +1,382 @@
+package host_test
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/runtime/record"
+	"github.com/jinhuang712/gotato/runtime/store"
+)
+
+// This file holds the Stores that fail, block, count or report for a test, and
+// the reads of what one stored. The plain Stores they wrap, and parts, which
+// they embed, are in store_helpers_test.go.
+
+// claimOf is the Claim that the facts of a stored Session last name. It reads
+// the Record through the store: the Runner's Record answers a Document, which
+// carries no Claim.
+func claimOf(t *testing.T, st store.Store, id string) record.Claim {
+	t.Helper()
+	rcd, err := store.View(context.Background(), st.Records, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rcd.Claim()
+}
+
+// viewOf reads a stored Session's whole Record, for the methods a Document does
+// not have (Segments, SpilledResults, Claim, Len).
+func viewOf(t *testing.T, st store.Store, id string) *record.Record {
+	t.Helper()
+	rcd, err := store.View(context.Background(), st.Records, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rcd
+}
+
+// plant stores a Record as an earlier version, a migration or another process
+// would, bypassing the Runner, and returns its ID.
+func plant(t *testing.T, st store.Store, options ...record.Option) string {
+	t.Helper()
+	rcd := record.New(options...)
+	if _, err := store.CreateWriter(context.Background(), st.Records, rcd, "planter", store.WithIdle()); err != nil {
+		t.Fatal(err)
+	}
+	return rcd.ID()
+}
+
+// errConnReset is the raw error a faulty store returns, as a driver would.
+var errConnReset = errors.New("connection reset")
+
+// faultStore fails the store calls a test names with a raw error, and passes
+// the others through. A test turns a call on and off while Runs go on.
+type faultStore struct {
+	parts
+	mu   sync.Mutex
+	down map[string]bool
+}
+
+// fail makes the call named op ("Load", "Create", "Append", "Beat", "Delete",
+// "Log", "Instance") fail while on is true.
+func (s *faultStore) fail(op string, on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.down == nil {
+		s.down = map[string]bool{}
+	}
+	s.down[op] = on
+}
+
+func (s *faultStore) failing(op string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.down[op]
+}
+
+func (s *faultStore) Load(ctx context.Context, id string) (record.Loaded, error) {
+	if s.failing("Load") {
+		return record.Loaded{}, errConnReset
+	}
+	return s.parts.Load(ctx, id)
+}
+
+func (s *faultStore) Create(ctx context.Context, id string, entries []record.Entry, summary record.Header) error {
+	if s.failing("Create") {
+		return errConnReset
+	}
+	return s.parts.Create(ctx, id, entries, summary)
+}
+
+func (s *faultStore) Append(ctx context.Context, id string, after uint64, entries []record.Entry, summary record.Header) error {
+	if s.failing("Append") {
+		return errConnReset
+	}
+	return s.parts.Append(ctx, id, after, entries, summary)
+}
+
+func (s *faultStore) Beat(ctx context.Context, row store.InstanceRow, ttl time.Duration) error {
+	if s.failing("Beat") {
+		return errConnReset
+	}
+	return s.parts.Beat(ctx, row, ttl)
+}
+
+func (s *faultStore) Delete(ctx context.Context, id string) error {
+	if s.failing("Delete") {
+		return errConnReset
+	}
+	return s.parts.Delete(ctx, id)
+}
+
+func (s *faultStore) Log(ctx context.Context, id string, after uint64, limit int) ([]record.Entry, error) {
+	if s.failing("Log") {
+		return nil, errConnReset
+	}
+	return s.parts.Log(ctx, id, after, limit)
+}
+
+func (s *faultStore) Instance(ctx context.Context, id string) (store.InstanceState, error) {
+	if s.failing("Instance") {
+		return store.InstanceState{}, errConnReset
+	}
+	return s.parts.Instance(ctx, id)
+}
+
+// watchedStore tells a test what a stream's catch-up has read, so the test
+// goes on when the catch-up has, not after a delay. A stream reads its Record
+// on a goroutine of its own: a Log read that returns Events (a batch), the
+// read of the first Entry alone that checks the Record's epoch, then a Log
+// read that returns nothing, after which the stream is live.
+type watchedStore struct {
+	parts
+	batches    atomic.Int64 // Log reads that returned Entries
+	emptyReads atomic.Int64 // Log reads that returned none
+	verifies   atomic.Int64 // reads of the first Entry since the last batch
+}
+
+func (w *watchedStore) Log(ctx context.Context, id string, after uint64, limit int) ([]record.Entry, error) {
+	entries, err := w.parts.Log(ctx, id, after, limit)
+	switch {
+	case after == 0 && limit == 1:
+		w.verifies.Add(1)
+	case err != nil:
+	case len(entries) == 0:
+		w.emptyReads.Add(1)
+	default:
+		w.verifies.Store(0)
+		w.batches.Add(1)
+	}
+	return entries, err
+}
+
+// waitLive waits until a catch-up that began after emptyReads was read as base
+// has read its last, empty page.
+func (w *watchedStore) waitLive(t *testing.T, base int64) {
+	t.Helper()
+	waitUntil(t, "the stream's catch-up to read its last, empty page", func() bool { return w.emptyReads.Load() > base })
+}
+
+// waitBatchRead waits until a catch-up that began after batches was read as
+// base has read a batch and checked the Record's epoch, which leaves it
+// holding the Events for the client.
+func (w *watchedStore) waitBatchRead(t *testing.T, base int64) {
+	t.Helper()
+	waitUntil(t, "the stream's catch-up to read a batch and check the epoch", func() bool {
+		return w.batches.Load() > base && w.verifies.Load() >= 1
+	})
+}
+
+// kindGate blocks, once per kind, the first Append that carries an Entry of
+// that kind, until the test lets it go.
+type kindGate struct {
+	parts
+	mu    sync.Mutex
+	holds map[core.EventKind]*hold
+}
+
+type hold struct{ entered, proceed chan struct{} }
+
+func newKindGate(st store.Store, kinds ...core.EventKind) *kindGate {
+	g := &kindGate{parts: partsOf(st), holds: map[core.EventKind]*hold{}}
+	for _, k := range kinds {
+		g.holds[k] = &hold{entered: make(chan struct{}), proceed: make(chan struct{})}
+	}
+	return g
+}
+
+func (s *kindGate) Append(ctx context.Context, id string, after uint64, entries []record.Entry, info record.Header) error {
+	var hit *hold
+	s.mu.Lock()
+	for _, e := range entries {
+		if h := s.holds[e.Kind]; h != nil {
+			hit = h
+			delete(s.holds, e.Kind)
+			break
+		}
+	}
+	s.mu.Unlock()
+	if hit != nil {
+		close(hit.entered)
+		<-hit.proceed
+	}
+	return s.parts.Append(ctx, id, after, entries, info)
+}
+
+// tallyStore counts the reads and writes of a Store.
+type tallyStore struct {
+	parts
+	mu      sync.Mutex
+	loads   int
+	appends int
+	// failCheckpoint makes the next Append of a Checkpoint fail once.
+	failCheckpoint bool
+	// conflicts counts the Appends the store refused as a conflict.
+	conflicts int
+}
+
+func (s *tallyStore) Load(ctx context.Context, id string) (record.Loaded, error) {
+	s.mu.Lock()
+	s.loads++
+	s.mu.Unlock()
+	return s.parts.Load(ctx, id)
+}
+
+func (s *tallyStore) Append(ctx context.Context, id string, after uint64, entries []record.Entry, summary record.Header) error {
+	s.mu.Lock()
+	s.appends++
+	fail := false
+	if s.failCheckpoint {
+		for _, entry := range entries {
+			fail = fail || entry.IsCheckpoint()
+		}
+		if fail {
+			s.failCheckpoint = false
+		}
+	}
+	s.mu.Unlock()
+	if fail {
+		return errors.New("the store could not write the checkpoint")
+	}
+	err := s.parts.Append(ctx, id, after, entries, summary)
+	if errors.Is(err, store.ErrConflict) {
+		s.mu.Lock()
+		s.conflicts++
+		s.mu.Unlock()
+	}
+	return err
+}
+
+func (s *tallyStore) Conflicts() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.conflicts
+}
+
+func (s *tallyStore) Loads() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.loads
+}
+
+func (s *tallyStore) Appends() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.appends
+}
+
+// sharedStores returns a function that opens handles on one new store of the
+// given kind, as several instances share one database.
+func sharedStores(t *testing.T, kind string) func() store.Store {
+	t.Helper()
+	if kind == "memory" {
+		backing := memStore()
+		return func() store.Store { return backing }
+	}
+	dir := t.TempDir()
+	return func() store.Store {
+		st, err := store.NewFileStore(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return asStore(st)
+	}
+}
+
+// checkReleased fails unless instance released the Session after its last
+// Run ended, and the store no longer marks it busy.
+func checkReleased(t *testing.T, st store.Store, id, instance string) {
+	t.Helper()
+	ctx := context.Background()
+	entries, err := st.Records.Log(ctx, id, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var runEnd, release record.Entry
+	for _, entry := range entries {
+		switch entry.Kind {
+		case core.EventKindRunEnded:
+			runEnd = entry
+		case core.EventKindSessionReleased:
+			release = entry
+		}
+	}
+	if runEnd.Seq == 0 || release.Seq < runEnd.Seq || !isInstance(release.Instance, instance) {
+		t.Fatalf("Session %s: run_ended at %d, release at %d by %q; want a release by %s after the Run", id, runEnd.Seq, release.Seq, release.Instance, instance)
+	}
+	if loaded, err := st.Records.Load(ctx, id); err != nil || heldOf(loaded) {
+		t.Fatalf("Session %s summary = %+v, %v; want idle", id, loaded.Header.Info, err)
+	}
+}
+
+// killableStore stops every write and renewal once its instance is killed.
+type killableStore struct {
+	parts
+	dead atomic.Bool
+}
+
+func (s *killableStore) Create(ctx context.Context, id string, entries []record.Entry, summary record.Header) error {
+	if s.dead.Load() {
+		return errKilled
+	}
+	return s.parts.Create(ctx, id, entries, summary)
+}
+
+func (s *killableStore) Append(ctx context.Context, id string, after uint64, entries []record.Entry, summary record.Header) error {
+	if s.dead.Load() {
+		return errKilled
+	}
+	return s.parts.Append(ctx, id, after, entries, summary)
+}
+
+func (s *killableStore) Beat(ctx context.Context, row store.InstanceRow, ttl time.Duration) error {
+	if s.dead.Load() {
+		return errKilled
+	}
+	return s.parts.Beat(ctx, row, ttl)
+}
+
+// failingSaveStore wraps a Store and fails the write that ends a Run.
+type failingSaveStore struct {
+	parts
+	mu    sync.Mutex
+	saves int
+	// failFinal fails the write that ends a Run: the one holding run_ended.
+	failFinal bool
+	// failRelease fails the write that releases the Session, and only that one.
+	failRelease bool
+}
+
+func (s *failingSaveStore) fail(entries []record.Entry) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.saves++
+	for _, entry := range entries {
+		if s.failFinal && entry.Kind == core.EventKindRunEnded {
+			return true
+		}
+		if s.failRelease && entry.Kind == core.EventKindSessionReleased {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *failingSaveStore) Create(ctx context.Context, id string, entries []record.Entry, summary record.Header) error {
+	if s.fail(entries) {
+		return errors.New("store: disk full")
+	}
+	return s.parts.Create(ctx, id, entries, summary)
+}
+
+func (s *failingSaveStore) Append(ctx context.Context, id string, after uint64, entries []record.Entry, summary record.Header) error {
+	if s.fail(entries) {
+		return errors.New("store: disk full")
+	}
+	return s.parts.Append(ctx, id, after, entries, summary)
+}

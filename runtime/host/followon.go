@@ -65,6 +65,6 @@ func (r *Runner) followOn(ctx context.Context, handle *runHandle, next []core.Qu
 func (r *Runner) rearm(handle *runHandle, cancel context.CancelFunc) {
 	handle.mu.Lock()
 	handle.rearmLocked(cancel)
-	handle.begun, handle.begunClosed = make(chan struct{}), false
+	handle.begun = newLatch()
 	handle.mu.Unlock()
 }
