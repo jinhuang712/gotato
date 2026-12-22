@@ -18,26 +18,34 @@ const menuMargin = 24
 // second entry highlighted, in both appearances.
 func TestSnapshotMenus(t *testing.T) {
 	for _, scene := range menuScenes() {
-		for _, highlighted := range []bool{false, true} {
-			name := "menu-" + scene.name
-			if highlighted {
-				name += "-highlight"
-			}
-			snapMenu(t, name, scene, highlighted)
-		}
+		snapMenu(t, scene)
+		snapHighlightedMenu(t, scene)
 	}
 }
 
-// snapMenu draws the menu of a scene in both appearances, cropped to the
-// menu, when snapshotDir is set.
-func snapMenu(t *testing.T, name string, scene menuScene, highlighted bool) {
+// snapMenu draws the menu of a scene as it opens.
+func snapMenu(t *testing.T, scene menuScene) {
 	t.Helper()
 	tt := scene.open(t)
 	tt.SetScale(snapScale)
-	if highlighted {
-		tt.Key(0, ui.KeyDown)
-		tt.Key(0, ui.KeyDown)
-	}
+	snapOpenMenu(t, "menu-"+scene.name, tt, scene.labels())
+}
+
+// snapHighlightedMenu draws the menu of a scene with its second entry
+// highlighted.
+func snapHighlightedMenu(t *testing.T, scene menuScene) {
+	t.Helper()
+	tt := scene.open(t)
+	tt.SetScale(snapScale)
+	tt.Key(0, ui.KeyDown)
+	tt.Key(0, ui.KeyDown)
+	snapOpenMenu(t, "menu-"+scene.name+"-highlight", tt, scene.labels())
+}
+
+// snapOpenMenu draws the menu that shows, with the given entries, in both
+// appearances, cropped to the menu, when snapshotDir is set.
+func snapOpenMenu(t *testing.T, name string, tt *ui.Tester, entries []string) {
+	t.Helper()
 	for _, dark := range []bool{false, true} {
 		tt.SetDark(dark)
 		settle(tt)
@@ -49,7 +57,7 @@ func snapMenu(t *testing.T, name string, scene menuScene, highlighted bool) {
 		if dark {
 			suffix = "-dark.png"
 		}
-		writeCrop(t, filepath.Join(dir, name+suffix), tt, menuBounds(t, tt, scene.labels()))
+		writeCrop(t, filepath.Join(dir, name+suffix), tt, menuBounds(t, tt, entries))
 	}
 }
 

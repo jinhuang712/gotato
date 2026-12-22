@@ -291,7 +291,9 @@ func TestTheViewListsTheRulesOfTheWorkspaceAndItsFolders(t *testing.T) {
 	if r.shows(own) {
 		t.Fatal("a rule shows before there is one")
 	}
+	r.daemon.rules.mu.Lock()
 	r.daemon.rules.kept = append(keptSample(), contract.AtomicRuleInfo{Slug: "months", Layer: contract.RuleScopeWorkspace, Source: receipts, Path: receipts + "/.gotato/rules/months.md", Body: theirs, Enabled: true})
+	r.daemon.rules.mu.Unlock()
 	r.app.noticed(contract.Notice{Kind: contract.NoticeRules})
 	r.until("the rules show", func() bool { return r.shows(theirs) })
 	texts := r.tt.Texts()
@@ -314,7 +316,9 @@ func TestTheViewListsTheRulesOfTheWorkspaceAndItsFolders(t *testing.T) {
 	r.until("the change is sent", func() bool {
 		return slices.Equal(r.daemon.rules.switched(), []string{"months workspace " + receipts + " false"}) && len(r.app.rules.busy.Peek()) == 0
 	})
+	r.daemon.rules.mu.Lock()
 	r.daemon.rules.refuse = "the disk is full"
+	r.daemon.rules.mu.Unlock()
 	r.turn(own)
 	r.until("the view says why", func() bool { return r.shows("The change could not be saved: the disk is full") })
 	if !r.switchOf(own).Checked {

@@ -75,14 +75,14 @@ func TestCacheWithin(t *testing.T) {
 func TestCacheSeriesLeavesOut(t *testing.T) {
 	a := costApp()
 	requests := []timeline.TurnUsage{
-		cachedTurn(1, "p/alpha", 0, 1000, 0, 900), {Model: "p/alpha", Usage: models.Usage{InputTokens: 5000, CacheReadTokens: 4000}},
-		cachedTurn(2, "p/alpha", 1, 1000, 0, 0), {Number: 3},
+		cachedTurn(turnSpec{number: 1, model: "p/alpha", input: 1000, write: 900}), {Model: "p/alpha", Usage: models.Usage{InputTokens: 5000, CacheReadTokens: 4000}},
+		cachedTurn(turnSpec{number: 2, model: "p/alpha", minutes: 1, input: 1000}), {Number: 3},
 	}
 	series := a.cacheSeriesOf(requests)
 	if got := numbers(series.replies); !slices.Equal(got, []int{1, 2}) || series.replies[1].why != whyCompact {
 		t.Errorf("the replies are %v, and the last missed because %q", got, series.replies[1].why)
 	}
-	if none := a.cacheSeriesOf([]timeline.TurnUsage{cachedTurn(1, "p/alpha", 0, 1000, 0, 0)}); none.used || !series.used {
+	if none := a.cacheSeriesOf([]timeline.TurnUsage{cachedTurn(turnSpec{number: 1, model: "p/alpha", input: 1000})}); none.used || !series.used {
 		t.Error("the series does not say whether the cache was used")
 	}
 	if empty := newCachePlot(a.cacheSeriesOf(nil).within(0)); empty.number(0.5) != 0 || empty.rate() != 0 {

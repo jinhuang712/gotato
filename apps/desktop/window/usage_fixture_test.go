@@ -98,8 +98,8 @@ func usageTools() []models.Tool {
 }
 
 // usageScripts are the model's requests: the first reads, views, loads and
-// fetches everything, and each one after it uses the cache as usageTurns say.
-func usageScripts(t *testing.T, reads []string) []testkit.Script {
+// fetches everything, and each one after it uses the cache as turns say.
+func usageScripts(t *testing.T, reads []string, turns []usageTurn) []testkit.Script {
 	t.Helper()
 	steps := contract.SessionUpdate{Title: "Check the invoices", Steps: []contract.Step{
 		{Label: "Read the invoices", State: contract.StepDone}, {Label: "Check the rules", State: contract.StepInProgress}, {Label: "Write the report", State: contract.StepPending}}}
@@ -123,7 +123,7 @@ func usageScripts(t *testing.T, reads []string) []testkit.Script {
 		calls = append(calls, call(t, "p"+string(rune('a'+i)), contract.ToolWebFetch, contract.WebFetchArgs{URL: page[0]}))
 	}
 	var scripts []testkit.Script
-	for i, turn := range usageTurns {
+	for i, turn := range turns {
 		script := testkit.Text("Done.")
 		if i == 0 {
 			script = testkit.ToolCalls(calls...)
@@ -204,15 +204,15 @@ func usageClocked(events []core.Event) []core.Event {
 // usageEvents runs the usage conversation on a real Session with a fake model:
 // one request to each prompt but the first, which takes two. Its requests are
 // timed by usageClocked.
-func usageEvents(t *testing.T, reads []string) []core.Event {
+func usageEvents(t *testing.T, reads []string, turns []usageTurn) []core.Event {
 	t.Helper()
 	ctx := context.Background()
-	session, err := core.NewSession(ctx, core.WithModel(testkit.NewFakeModel(usageScripts(t, reads)...)), core.WithTools(usageTools()...))
+	session, err := core.NewSession(ctx, core.WithModel(testkit.NewFakeModel(usageScripts(t, reads, turns)...)), core.WithTools(usageTools()...))
 	if err != nil {
 		t.Fatal(err)
 	}
 	recorder := testkit.RecordEvents(session)
-	for range len(usageTurns) - 1 {
+	for range len(turns) - 1 {
 		if _, err := session.Prompt(ctx, models.UserMessage("Go on.")); err != nil {
 			t.Fatal(err)
 		}
@@ -226,12 +226,13 @@ func usageEvents(t *testing.T, reads []string) []core.Event {
 // usageApp is the sample App with the usage conversation open: its model has
 // rates and keeps its cache an hour. The clock stands at fixedNow, usageAge
 // after the last request, which leaves 42 minutes.
-func usageApp(t *testing.T) (*App, *conversation) { return usageAppOf(t, usageReads) }
+func usageApp(t *testing.T) (*App, *conversation) { return usageAppOf(t, usageReads, usageTurns) }
 
-// usageAppOf is usageApp where the conversation reads the given files.
-func usageAppOf(t *testing.T, reads []string) (*App, *conversation) {
+// usageAppOf is usageApp where the conversation reads the given files and makes
+// the given requests.
+func usageAppOf(t *testing.T, reads []string, turns []usageTurn) (*App, *conversation) {
 	t.Helper()
-	return usageAppWith(t, usageEvents(t, reads))
+	return usageAppWith(t, usageEvents(t, reads, turns))
 }
 
 // usageAppWith is usageApp where the conversation holds the given Events.
@@ -263,7 +264,7 @@ func usageAppWith(t *testing.T, events []core.Event) (*App, *conversation) {
 // of that request, which the test applies when it likes.
 func usageStaged(t *testing.T) (*App, *conversation, []core.Event) {
 	t.Helper()
-	events := usageEvents(t, usageReads)
+	events := usageEvents(t, usageReads, usageTurns)
 	split := 0
 	for i, e := range events {
 		if _, ok := e.(core.RunStarted); ok {

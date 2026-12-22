@@ -84,12 +84,22 @@ func (k *talk) escapes() {
 	settle(k.tt)
 }
 
-// wantSays fails unless the window shows every text, or none of them.
-func (k *talk) wantSays(when string, want bool, texts ...string) {
+// wantSays fails unless the window shows every text.
+func (k *talk) wantSays(when string, texts ...string) {
 	k.t.Helper()
 	for _, text := range texts {
-		if (k.standing(text) > 0) != want {
-			k.t.Errorf("%s: %q shows: %v, want %v, in %q", when, text, !want, want, k.tt.Texts())
+		if k.standing(text) == 0 {
+			k.t.Errorf("%s: the window shows no %q: %q", when, text, k.tt.Texts())
+		}
+	}
+}
+
+// wantOmits fails when the window shows any of the texts.
+func (k *talk) wantOmits(when string, texts ...string) {
+	k.t.Helper()
+	for _, text := range texts {
+		if k.standing(text) > 0 {
+			k.t.Errorf("%s: the window shows %q: %q", when, text, k.tt.Texts())
 		}
 	}
 }
@@ -111,20 +121,29 @@ func TestEarlierState(t *testing.T) {
 func TestEarlierPlansUnderThePlan(t *testing.T) {
 	for count := range len(leftPlans) + 1 {
 		k := earlierView(t, leftPlans[:count], "dddippp")
-		k.wantSays("the section", count > 0, "Earlier plans")
-		k.wantSays("the way to all", count > earlierShown, "Show all")
+		if count > 0 {
+			k.wantSays("the section", "Earlier plans")
+		} else {
+			k.wantOmits("the section", "Earlier plans")
+		}
+		if count > earlierShown {
+			k.wantSays("the way to all", "Show all")
+		} else {
+			k.wantOmits("the way to all", "Show all")
+		}
 		order := []string{draftSteps[6], "Completed steps", draftSteps[0]}
 		for i, p := range slices.Backward(leftPlans[:count]) {
-			shown := i >= count-earlierShown
-			k.wantSays(fmt.Sprint(count, " plans"), shown, p.name)
-			if shown {
-				order = append(order, p.name)
+			if i < count-earlierShown {
+				k.wantOmits(fmt.Sprint(count, " plans"), p.name)
+				continue
 			}
+			k.wantSays(fmt.Sprint(count, " plans"), p.name)
+			order = append(order, p.name)
 		}
 		k.inOrder(order...)
 	}
 	k := earlierView(t, leftPlans, "dddippp")
-	k.wantSays("counts and times", true, "5", "4 / 4", "2 / 4", "3 / 3", "14:06", "13:42", "13:18")
+	k.wantSays("counts and times", "5", "4 / 4", "2 / 4", "3 / 3", "14:06", "13:42", "13:18")
 }
 
 // A click opens a plan in place, a second one closes it, and one is open at a
@@ -134,15 +153,15 @@ func TestAnEarlierPlanOpensInPlace(t *testing.T) {
 	k.tt.Resize(snapWidth, 2*snapHeight)
 	settle(k.tt)
 	first, second := leftPlans[4], leftPlans[3]
-	k.wantSays("closed", false, first.status, "Today · 14:06")
+	k.wantOmits("closed", first.status, "Today · 14:06")
 	k.clicks(first.name)
-	k.wantSays("open", true, append([]string{"Completed", "Today · 14:06", first.status}, first.steps...)...)
+	k.wantSays("open", append([]string{"Completed", "Today · 14:06", first.status}, first.steps...)...)
 	k.inOrder(append([]string{first.name, first.status}, first.steps...)...)
 	k.clicks(second.name)
-	k.wantSays("another open", true, "Stopped", "Today · 13:42", second.status, second.steps[2])
-	k.wantSays("another open", false, first.status, first.steps[0])
+	k.wantSays("another open", "Stopped", "Today · 13:42", second.status, second.steps[2])
+	k.wantOmits("another open", first.status, first.steps[0])
 	k.clicks(second.name)
-	k.wantSays("closed again", false, second.status, second.steps[0], "Stopped")
+	k.wantOmits("closed again", second.status, second.steps[0], "Stopped")
 }
 
 func TestEarlierTimes(t *testing.T) {
@@ -162,24 +181,24 @@ func TestEarlierTimes(t *testing.T) {
 		}
 	}
 	k := earlierView(t, []leftPlan{{"Old", "", "d", []string{"a"}, 30 * day}, {"Late", "", "d", []string{"b"}, day}}, "dip")
-	k.wantSays("dates in the rows", true, "Nov 22", "Yesterday")
+	k.wantSays("dates in the rows", "Nov 22", "Yesterday")
 }
 
 // Show all opens the history by day, with the state of each plan in words.
 func TestProgressHistory(t *testing.T) {
 	k := earlierView(t, leftPlans, "dddippp")
 	k.clicks("Show all")
-	k.wantSays("the history", false, "Up next", "Earlier plans")
-	k.wantSays("the history", true, "In progress", "3 / 7", "Stopped", "Blocked", "Completed", "14:06", "18:21", "17:53")
+	k.wantOmits("the history", "Up next", "Earlier plans")
+	k.wantSays("the history", "In progress", "3 / 7", "Stopped", "Blocked", "Completed", "14:06", "18:21", "17:53")
 	k.inOrder("Today", leftPlans[4].name, leftPlans[3].name, leftPlans[2].name, "Yesterday", leftPlans[1].name, leftPlans[0].name)
 	k.clicks(leftPlans[1].name)
-	k.wantSays("an open plan", true, append([]string{leftPlans[1].status}, leftPlans[1].steps...)...)
+	k.wantSays("an open plan", append([]string{leftPlans[1].status}, leftPlans[1].steps...)...)
 	k.clicks(leftPlans[3].name)
-	k.wantSays("another open plan", false, leftPlans[1].status)
-	k.wantSays("another open plan", true, leftPlans[3].status)
+	k.wantOmits("another open plan", leftPlans[1].status)
+	k.wantSays("another open plan", leftPlans[3].status)
 	for _, back := range []string{"Current", "Back to the current plan"} {
 		k.clicks(back)
-		k.wantSays(back, true, "Up next", "Earlier plans")
+		k.wantSays(back, "Up next", "Earlier plans")
 		k.clicks("Show all")
 	}
 }
@@ -235,12 +254,12 @@ func TestAClearedPlanKeepsItsHistory(t *testing.T) {
 		k.app.collapseInspection()
 		k.plans(nil, "", "")
 		settle(k.tt)
-		k.wantSays("the card "+place, true, says)
+		k.wantSays("the card "+place, says)
 		k.clicks("Progress card")
-		k.wantSays("the view", true, "Today", "Yesterday", "Conversation drafts", leftPlans[0].name)
-		k.wantSays("the view", false, "No active plan", "Earlier plans", "Back to the current plan")
+		k.wantSays("the view", "Today", "Yesterday", "Conversation drafts", leftPlans[0].name)
+		k.wantOmits("the view", "No active plan", "Earlier plans", "Back to the current plan")
 		k.clicks("Current")
-		k.wantSays("the present plan", true, "No active plan", "Earlier plans")
+		k.wantSays("the present plan", "No active plan", "Earlier plans")
 		k.clicks(leftPlans[0].name)
 		k.escapes()
 		k.escapes()
@@ -260,10 +279,10 @@ func TestEscapeLeavesTheHistoryStepByStep(t *testing.T) {
 	k := earlierView(t, leftPlans, "dddippp")
 	k.clicks("Show all", leftPlans[4].name)
 	k.escapes()
-	k.wantSays("once", false, leftPlans[4].status)
-	k.wantSays("once", true, "Yesterday")
+	k.wantOmits("once", leftPlans[4].status)
+	k.wantSays("once", "Yesterday")
 	k.escapes()
-	k.wantSays("twice", true, "Up next")
+	k.wantSays("twice", "Up next")
 	k.escapes()
 	if k.app.showsContext() {
 		t.Errorf("the third leaves the view open: %q", k.tt.Texts())
@@ -287,14 +306,14 @@ func TestEarlierPlansFollowTheDay(t *testing.T) {
 	midnight := time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)
 	k := earlierViewAt(t, midnight.Add(-left), leftPlans, "dddippp")
 	k.clicks(leftPlans[4].name)
-	k.wantSays("before midnight", true, "Today · 14:06")
+	k.wantSays("before midnight", "Today · 14:06")
 	k.app.cfg.Now = func() time.Time { return midnight }
 	k.tt.Advance(left)
 	settle(k.tt)
-	k.wantSays("after midnight", true, "Yesterday · 14:06")
-	k.wantSays("after midnight", false, "14:06", "Today · 14:06")
+	k.wantSays("after midnight", "Yesterday · 14:06")
+	k.wantOmits("after midnight", "14:06", "Today · 14:06")
 	k.clicks("Show all")
-	k.wantSays("the history after midnight", true, "Yesterday", "Dec 21")
+	k.wantSays("the history after midnight", "Yesterday", "Dec 21")
 }
 
 // At a narrow window a row gives up its bar and its state, not its name, and the
@@ -305,9 +324,9 @@ func TestEarlierPlansNarrow(t *testing.T) {
 	k.tt.Resize(width, snapHeight)
 	settle(k.tt)
 	k.clicks("Show all")
-	k.wantSays("the rows", false, "Blocked")
+	k.wantOmits("the rows", "Blocked")
 	k.clicks(leftPlans[1].name)
-	k.wantSays("the open plan", true, "Blocked", "Yesterday · 18:21")
+	k.wantSays("the open plan", "Blocked", "Yesterday · 18:21")
 	for _, text := range []string{leftPlans[1].name, leftPlans[1].steps[0], "2 / 4", "Back to the current plan"} {
 		if box := k.mustBox(text); box.X < 0 || box.X+box.W > width {
 			t.Errorf("%q is cut: %v", text, box)

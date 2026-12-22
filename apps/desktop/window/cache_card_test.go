@@ -45,10 +45,8 @@ func TestTheLastMissIsLeftOutWhenItsReasonIsNotKnown(t *testing.T) {
 		for i := range turns {
 			turns[i].switched = turns[i].switched && c.switched
 		}
-		was := usageTurns
-		usageTurns = turns
-		r := usageRig(t)
-		usageTurns = was
+		a, _ := usageAppOf(t, usageReads, turns)
+		r := rigOf(t, a)
 		r.putCard(cardCache, placeSidebar, cardLarge)
 		texts := r.cardTexts("Cache card")
 		if got := slices.Contains(texts, "Last miss"); got != (c.reason != "") || slices.Contains(texts, c.reason) != (c.reason != "") {

@@ -297,7 +297,10 @@ func TestSpeedFollowsReplies(t *testing.T) {
 	r := &cardRig{t, a, ui.NewTester(a.View, speedTestWidth, speedTestHeight)}
 	a.openInspection(inspectionTarget{card: cardSpeed})
 	r.reads("198.1", "1.69")
-	ended := events[split].(core.ReplyEnded)
+	ended, ok := events[split].(core.ReplyEnded)
+	if !ok {
+		t.Fatalf("Event %d is a %T, want the end of a reply", split, events[split])
+	}
 	cv.state().Apply(ended)
 	cv.replyOutput = replyOutput{ended.RunID, ended.Turn, ended.Message.Usage.OutputTokens}
 	cv.live.Notify()

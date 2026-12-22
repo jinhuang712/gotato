@@ -16,12 +16,20 @@ import (
 // start is when the first request of the cache tests started.
 var start = time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
 
-// cachedTurn is Turn number of model, started minutes after start, that sent
+// turnSpec is Turn number of model, started minutes after start, that sent
 // input tokens of which read were read from the cache and write written to it.
-func cachedTurn(number int, model string, minutes float64, input, read, write uint64) timeline.TurnUsage {
+type turnSpec struct {
+	number             int
+	model              string
+	minutes            float64
+	input, read, write uint64
+}
+
+// cachedTurn is the Turn a spec describes.
+func cachedTurn(s turnSpec) timeline.TurnUsage {
 	return timeline.TurnUsage{
-		Number: number, Model: model, StartedAt: start.Add(time.Duration(minutes * float64(time.Minute))),
-		Usage: models.Usage{InputTokens: input, CacheReadTokens: read, CacheWriteTokens: write, OutputTokens: 10},
+		Number: s.number, Model: s.model, StartedAt: start.Add(time.Duration(s.minutes * float64(time.Minute))),
+		Usage: models.Usage{InputTokens: s.input, CacheReadTokens: s.read, CacheWriteTokens: s.write, OutputTokens: 10},
 	}
 }
 
@@ -37,7 +45,7 @@ func TestCacheIsNothingWhileNoRequestUsedTheCache(t *testing.T) {
 	a := costApp()
 	for name, requests := range map[string][]timeline.TurnUsage{
 		"none":      nil,
-		"no cache":  {cachedTurn(1, "p/alpha", 0, 1000, 0, 0), cachedTurn(2, "p/alpha", 1, 1200, 0, 0)},
+		"no cache":  {cachedTurn(turnSpec{number: 1, model: "p/alpha", input: 1000}), cachedTurn(turnSpec{number: 2, model: "p/alpha", minutes: 1, input: 1200})},
 		"in flight": {{Number: 1}},
 	} {
 		if got, ok := a.cacheOf(cacheFacts{Requests: requests, Now: start}); ok {
@@ -53,7 +61,7 @@ func TestCacheKindsAndCurve(t *testing.T) {
 	a := costApp()
 	var requests []timeline.TurnUsage
 	for n := 1; n <= 30; n++ {
-		requests = append(requests, cachedTurn(n, "p/alpha", float64(n), 1000, uint64(n*10), 100))
+		requests = append(requests, cachedTurn(turnSpec{number: n, model: "p/alpha", minutes: float64(n), input: 1000, read: uint64(n * 10), write: 100}))
 	}
 	requests = slices.Insert(requests, 20, timeline.TurnUsage{Model: "p/alpha", Usage: models.Usage{InputTokens: 5000, CacheReadTokens: 4000}})
 	got, ok := a.cacheOf(cacheFacts{Requests: requests, Now: start})
@@ -85,23 +93,23 @@ func TestCacheKindsAndCurve(t *testing.T) {
 // the Turn before it cached, as far as its own input goes.
 func TestCacheMisses(t *testing.T) {
 	a := costApp()
-	first := cachedTurn(1, "p/alpha", 0, 10000, 0, 10000)
-	grown := cachedTurn(2, "p/alpha", 1, 12000, 10000, 2000)
+	first := cachedTurn(turnSpec{number: 1, model: "p/alpha", input: 10000, write: 10000})
+	grown := cachedTurn(turnSpec{number: 2, model: "p/alpha", minutes: 1, input: 12000, read: 10000, write: 2000})
 	for _, c := range []struct {
 		name  string
 		turns []timeline.TurnUsage
 		want  int
 	}{
 		{"the first Turn", []timeline.TurnUsage{first}, 0},
-		{"read as expected", []timeline.TurnUsage{first, grown, cachedTurn(3, "p/alpha", 2, 13000, 12000, 1000)}, 0},
-		{"read nothing", []timeline.TurnUsage{first, grown, cachedTurn(3, "p/alpha", 2, 13000, 0, 13000)}, 1},
-		{"read a little", []timeline.TurnUsage{first, grown, cachedTurn(3, "p/alpha", 2, 13000, 5000, 8000)}, 1},
-		{"read just half", []timeline.TurnUsage{first, grown, cachedTurn(3, "p/alpha", 2, 13000, 6000, 7000)}, 0},
-		{"the Turn before cached nothing", []timeline.TurnUsage{cachedTurn(1, "p/alpha", 0, 1000, 0, 0), cachedTurn(2, "p/alpha", 1, 1200, 0, 1200)}, 0},
+		{"read as expected", []timeline.TurnUsage{first, grown, cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 13000, read: 12000, write: 1000})}, 0},
+		{"read nothing", []timeline.TurnUsage{first, grown, cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 13000, write: 13000})}, 1},
+		{"read a little", []timeline.TurnUsage{first, grown, cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 13000, read: 5000, write: 8000})}, 1},
+		{"read just half", []timeline.TurnUsage{first, grown, cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 13000, read: 6000, write: 7000})}, 0},
+		{"the Turn before cached nothing", []timeline.TurnUsage{cachedTurn(turnSpec{number: 1, model: "p/alpha", input: 1000}), cachedTurn(turnSpec{number: 2, model: "p/alpha", minutes: 1, input: 1200, write: 1200})}, 0},
 		// The person went back to an earlier message: a shorter request, which reads most of itself.
-		{"went back and read most", []timeline.TurnUsage{first, grown, cachedTurn(3, "p/alpha", 2, 6000, 5900, 100)}, 0},
-		{"went back and read little", []timeline.TurnUsage{first, grown, cachedTurn(3, "p/alpha", 2, 6000, 2000, 4000)}, 1},
-		{"two misses", []timeline.TurnUsage{first, cachedTurn(2, "p/alpha", 1, 10000, 0, 10000), cachedTurn(3, "p/alpha", 2, 10000, 0, 10000)}, 2},
+		{"went back and read most", []timeline.TurnUsage{first, grown, cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 6000, read: 5900, write: 100})}, 0},
+		{"went back and read little", []timeline.TurnUsage{first, grown, cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 6000, read: 2000, write: 4000})}, 1},
+		{"two misses", []timeline.TurnUsage{first, cachedTurn(turnSpec{number: 2, model: "p/alpha", minutes: 1, input: 10000, write: 10000}), cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 10000, write: 10000})}, 2},
 	} {
 		got, ok := a.cacheOf(cacheFacts{Requests: c.turns, Now: start})
 		if !ok {
@@ -118,10 +126,10 @@ func TestCacheMisses(t *testing.T) {
 // none does.
 func TestCacheWhyTheLastMissHappened(t *testing.T) {
 	a := costApp()
-	before := withSetup(cachedTurn(1, "p/alpha", 0, 10000, 0, 10000), 100)
-	beforeBeta := withSetup(cachedTurn(1, "p/beta", 0, 10000, 0, 10000), 100)
+	before := withSetup(cachedTurn(turnSpec{number: 1, model: "p/alpha", input: 10000, write: 10000}), 100)
+	beforeBeta := withSetup(cachedTurn(turnSpec{number: 1, model: "p/beta", input: 10000, write: 10000}), 100)
 	missed := func(model string, minutes float64, setup int) timeline.TurnUsage {
-		return withSetup(cachedTurn(2, model, minutes, 10000, 0, 10000), setup)
+		return withSetup(cachedTurn(turnSpec{number: 2, model: model, minutes: minutes, input: 10000, write: 10000}), setup)
 	}
 	compacted := missed("p/alpha", 1, 100)
 	compacted.Compacted = true
@@ -137,7 +145,7 @@ func TestCacheWhyTheLastMissHappened(t *testing.T) {
 		{"idle just in time", []timeline.TurnUsage{before, missed("p/alpha", 60, 200)}, "Setup changed"},
 		{"the provider's time not known", []timeline.TurnUsage{beforeBeta, missed("p/beta", 600, 100)}, ""},
 		{"setup changed", []timeline.TurnUsage{before, missed("p/alpha", 1, 120)}, "Setup changed"},
-		{"setup not known", []timeline.TurnUsage{before, cachedTurn(2, "p/alpha", 1, 10000, 0, 10000)}, ""},
+		{"setup not known", []timeline.TurnUsage{before, cachedTurn(turnSpec{number: 2, model: "p/alpha", minutes: 1, input: 10000, write: 10000})}, ""},
 		{"nothing explains it", []timeline.TurnUsage{before, missed("p/alpha", 1, 100)}, ""},
 	} {
 		got, ok := a.cacheOf(cacheFacts{Requests: c.requests, Now: start})
@@ -146,8 +154,8 @@ func TestCacheWhyTheLastMissHappened(t *testing.T) {
 		}
 	}
 	// The reason of the last miss is told, not that of an earlier one.
-	healthy := cachedTurn(3, "p/alpha", 2, 12000, 10000, 2000)
-	again := cachedTurn(4, "p/alpha", 3, 12000, 0, 12000)
+	healthy := cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 12000, read: 10000, write: 2000})
+	again := cachedTurn(turnSpec{number: 4, model: "p/alpha", minutes: 3, input: 12000, write: 12000})
 	if got, _ := a.cacheOf(cacheFacts{Requests: []timeline.TurnUsage{before, missed("p/beta", 1, 100), healthy, again}, Now: start}); got.Misses != 2 || got.Why != "" {
 		t.Errorf("two misses: %d because %q, want 2 and no reason", got.Misses, got.Why)
 	}
@@ -157,16 +165,16 @@ func TestCacheWhyTheLastMissHappened(t *testing.T) {
 // written has not been read.
 func TestCacheSaved(t *testing.T) {
 	a := costApp()
-	written := cachedTurn(1, "p/alpha", 0, 10000, 0, 10000)
-	read := cachedTurn(2, "p/alpha", 1, 10000, 10000, 0)
+	written := cachedTurn(turnSpec{number: 1, model: "p/alpha", input: 10000, write: 10000})
+	read := cachedTurn(turnSpec{number: 2, model: "p/alpha", minutes: 1, input: 10000, read: 10000})
 	for name, c := range map[string]struct {
 		requests []timeline.TurnUsage
 		want     string
 	}{
 		"only written":   {[]timeline.TurnUsage{written}, "Nothing yet"},
-		"read as well":   {[]timeline.TurnUsage{written, cachedTurn(2, "p/alpha", 1, 11000, 11000, 0)}, "$0.022"},
-		"no rates":       {[]timeline.TurnUsage{written, cachedTurn(2, "p/bare", 1, 10000, 10000, 0)}, ""},
-		"another model":  {[]timeline.TurnUsage{cachedTurn(1, "p/beta", 0, 8000, 6000, 0)}, "$0.011"},
+		"read as well":   {[]timeline.TurnUsage{written, cachedTurn(turnSpec{number: 2, model: "p/alpha", minutes: 1, input: 11000, read: 11000})}, "$0.022"},
+		"no rates":       {[]timeline.TurnUsage{written, cachedTurn(turnSpec{number: 2, model: "p/bare", minutes: 1, input: 10000, read: 10000})}, ""},
+		"another model":  {[]timeline.TurnUsage{cachedTurn(turnSpec{number: 1, model: "p/beta", input: 8000, read: 6000})}, "$0.011"},
 		"read, no write": {[]timeline.TurnUsage{read}, "$0.027"},
 	} {
 		// alpha saves 10000 tokens read at 3 less 0.3 per million, $0.027, and
@@ -183,7 +191,7 @@ func TestCacheSaved(t *testing.T) {
 // compaction since ends it at once, and a model that does not say has no end.
 func TestCacheEnds(t *testing.T) {
 	a := costApp()
-	turn := cachedTurn(1, "p/alpha", 10, 1000, 0, 1000)
+	turn := cachedTurn(turnSpec{number: 1, model: "p/alpha", minutes: 10, input: 1000, write: 1000})
 	at := func(minutes float64) time.Time { return start.Add(time.Duration(minutes * float64(time.Minute))) }
 	for _, c := range []struct {
 		name      string
@@ -207,7 +215,7 @@ func TestCacheEnds(t *testing.T) {
 		{"a Turn counts once its reply ended, as its tools run", []timeline.TurnUsage{turn, {Number: 2, Model: "p/alpha", StartedAt: at(20)}}, false, at(28), cacheEnd{true, "52m", false, time.Minute}},
 		{"a Turn that compacted counts once its reply ended", []timeline.TurnUsage{turn, {Number: 2, Model: "p/alpha", StartedAt: at(20), Compacted: true}}, false, at(28), cacheEnd{true, "52m", false, time.Minute}},
 		{"a Turn that compacted and is not answered yet", []timeline.TurnUsage{turn, {Number: 2, Compacted: true}}, false, at(28), cacheEnd{true, "Compacted", false, 0}},
-		{"no minutes known", []timeline.TurnUsage{cachedTurn(1, "p/beta", 10, 1000, 0, 1000)}, false, at(11), cacheEnd{}},
+		{"no minutes known", []timeline.TurnUsage{cachedTurn(turnSpec{number: 1, model: "p/beta", minutes: 10, input: 1000, write: 1000})}, false, at(11), cacheEnd{}},
 		{"no start known", []timeline.TurnUsage{{Number: 1, Model: "p/alpha", Usage: models.Usage{InputTokens: 9}}}, false, at(11), cacheEnd{}},
 		{"nothing used", []timeline.TurnUsage{{Number: 1, Model: "p/alpha"}}, false, at(11), cacheEnd{}},
 	} {
