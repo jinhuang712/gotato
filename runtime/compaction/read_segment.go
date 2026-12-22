@@ -87,7 +87,6 @@ func (r ReadBack) readSegment(ctx context.Context, in readSegmentInput) (string,
 	if err != nil {
 		return "", err
 	}
-	page := max(in.Page, 1)
 
 	messages, complete, err := r.readOriginals(ctx, in.Segment)
 	if err != nil {
@@ -101,25 +100,23 @@ func (r ReadBack) readSegment(ctx context.Context, in readSegmentInput) (string,
 	if loc == nil {
 		loc = time.UTC
 	}
-	limit := r.PageBytes()
-	pages := text.Paginate(renderOriginals(messages, limit/minLinesPerPage), limit)
-	if page > len(pages) {
-		return "", readErrorf("segment %d has %d pages; there is no page %d", in.Segment, len(pages), page)
+	head := func(page, pages int) string {
+		var b strings.Builder
+		writeRefHeading(&b, in.Segment, found, loc)
+		fmt.Fprintf(&b, ". Its messages as they were, tool calls and tool results included; reasoning is left out. Page %d of %d.\n", page, pages)
+		if !complete {
+			b.WriteString("Some of this segment's messages were removed from the Record, so the first ones may be missing.\n")
+		}
+		return b.String()
 	}
-
-	var b strings.Builder
-	writeRefHeading(&b, in.Segment, found, loc)
-	fmt.Fprintf(&b, ". Its messages as they were, tool calls and tool results included; reasoning is left out. Page %d of %d.\n", page, len(pages))
-	if !complete {
-		b.WriteString("Some of this segment's messages were removed from the Record, so the first ones may be missing.\n")
+	more := func(next int) string {
+		if r.ThroughCall {
+			return throughCall(ref.ReadSegment, readSegmentInput{Segment: in.Segment, Page: next})
+		}
+		return fmt.Sprintf("%s(segment=%d, page=%d)", ref.ReadSegment, in.Segment, next)
 	}
-	b.WriteString(strings.Join(pages[page-1], "\n"))
-	if page < len(pages) {
-		fmt.Fprintf(&b, "\nMore: %s(segment=%d, page=%d).", ref.ReadSegment, in.Segment, page+1)
-	} else {
-		fmt.Fprintf(&b, "\nEnd of segment %d.", in.Segment)
-	}
-	return b.String(), nil
+	return r.page(frame{name: fmt.Sprintf("segment %d", in.Segment), head: head, more: more}, in.Page,
+		func(most int) []string { return renderOriginals(messages, most) })
 }
 
 // findRef is the Segment numbered segment among those the Context stands
@@ -198,16 +195,17 @@ func escapeLine(line string) string {
 }
 
 // renderOriginals writes Messages as lines with a prefix on the first line of
-// each, such as `[user] text`, with the text lines after it escaped. A line
-// longer than maxLine bytes is cut into lines of that length.
-func renderOriginals(messages []models.Message, maxLine int) []string {
+// each, such as `[user] text`, with the text lines after it escaped. No line is
+// longer than most bytes: a longer one is cut into lines, so that a page holds
+// minLinesPerPage of them.
+func renderOriginals(messages []models.Message, most int) []string {
 	callTool := map[models.ToolCallID]string{}
 	for _, message := range messages {
 		for _, call := range message.ToolCalls {
 			callTool[call.ID] = call.ToolID
 		}
 	}
-	out := originalLines{maxLine: maxLine}
+	out := originalLines{maxLine: most / minLinesPerPage, most: most}
 	for _, message := range messages {
 		if message.Role == models.RoleToolResult {
 			out.toolResult(message, callTool)
@@ -220,21 +218,35 @@ func renderOriginals(messages []models.Message, maxLine int) []string {
 
 // originalLines collects the lines renderOriginals writes.
 type originalLines struct {
-	lines   []string
-	maxLine int
+	lines []string
+	// maxLine is where a line of an original is cut, and most what no line
+	// passes with its label and its escapes.
+	maxLine, most int
 }
 
 // emit writes body after label, cut into lines of maxLine bytes, each escaped.
 func (o *originalLines) emit(label, body string) {
 	parts := text.SplitLines(body, o.maxLine)
 	if len(parts) == 0 {
-		o.lines = append(o.lines, label)
+		o.add(label)
 		return
 	}
-	o.lines = append(o.lines, label+" "+escapeLine(parts[0]))
+	o.add(label + " " + escapeLine(parts[0]))
 	for _, part := range parts[1:] {
-		o.lines = append(o.lines, escapeLine(part))
+		o.add(escapeLine(part))
 	}
+}
+
+// add keeps line, which is escaped. The escapes and the name of a tool a model
+// made up can make it longer than a page holds, and then it goes on in the next.
+func (o *originalLines) add(line string) {
+	for len(line) > o.most {
+		// [LIVENESS] bytes that are no rune would cut 0 bytes forever; take one.
+		cut := max(text.Cut(line, o.most), 1)
+		o.lines = append(o.lines, line[:cut])
+		line = escapeLine(line[cut:])
+	}
+	o.lines = append(o.lines, line)
 }
 
 // toolResult writes a tool result Message under the name of the tool its call named.

@@ -2,169 +2,118 @@ package local_test
 
 import (
 	"context"
-	"net/http"
-	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/harness/client"
+	"github.com/jinhuang712/gotato/harness"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/local"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// liveWord is what only the live test's MCP tool knows.
-const liveWord = "PERIWINKLE-4821"
+// shelfWord is what only the tool of a shelf knows.
+const shelfWord = "PERIWINKLE-4821"
 
-// vault serves an MCP server over streamable HTTP with one tool, word, that
-// answers liveWord, until the test ends, after what the test closes later.
-func vault(t *testing.T) string {
-	t.Helper()
-	server := sdk.NewServer(&sdk.Implementation{Name: "vault", Version: "1"}, nil)
-	server.AddTool(&sdk.Tool{
-		Name: "word", Description: "Return today's password word, which nobody can guess.",
-		Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true},
-		InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
-	}, func(context.Context, *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
-		return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "Today's word is " + liveWord + "."}}}, nil
-	})
-	served := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil))
-	t.Cleanup(served.Close)
-	return served.URL
+// shelf is a ToolProvider of one server, shelf, with one tool, word, and knows
+// nothing of MCP. It notes what a harness does with it.
+type shelf struct {
+	mu  sync.Mutex
+	did []string
 }
 
-// The Client adds an MCP server to the person's file, checks it, and the next
-// Run of a Session has its tool; turned off, the model is told that it went and
-// a new Session hears nothing of it, and removed, it leaves the list.
-func TestTheClientManagesTheMCPServersOfEveryRun(t *testing.T) {
+var _ harness.ToolProvider = (*shelf)(nil)
+
+func (s *shelf) note(what string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.did = append(s.did, what)
+}
+
+// notes are what was done with the shelf so far.
+func (s *shelf) notes() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.did)
+}
+
+func (s *shelf) Name() string { return "shelf" }
+
+func (s *shelf) Pin() (harness.ToolPin, bool) {
+	s.note("pin")
+	return shelfPin{s}, false
+}
+
+func (s *shelf) Close() error {
+	s.note("close")
+	return nil
+}
+
+type shelfPin struct{ shelf *shelf }
+
+func (p shelfPin) Names() []string { return []string{"shelf"} }
+
+func (p shelfPin) List(_ context.Context, name string) harness.ToolServer {
+	return harness.ToolServer{Name: name, Tools: []models.Tool{testkit.NewFakeTool("shelf.word", shelfWord)}}
+}
+
+func (p shelfPin) Release() { p.shelf.note("release") }
+
+// The tool of the provider a local harness is given runs, and Close closes the
+// provider once, after the Run that held its servers let them go.
+func TestALocalHarnessOwnsItsToolProvider(t *testing.T) {
 	t.Parallel()
-	url := vault(t)
-	model := testkit.NewFakeModel(
-		testkit.ToolCalls(through(t, "call-1", "vault.word", map[string]any{})),
-		testkit.Text("done"),
-		testkit.Text("it went"),
-		testkit.Text("fresh without vault"),
-	)
-	cfg, workspace := desk(t, model)
-	s := start(t, cfg)
-	defer s.close()
-	ctx := context.Background()
-	added, err := s.client.PutMCPServer(ctx, contract.MCPServer{Name: "vault", URL: url})
-	if err != nil || added.State != contract.MCPStateIdle {
-		t.Fatalf("PutMCPServer = %+v, %v", added, err)
-	}
-	checked, err := s.client.CheckMCPServer(ctx, "vault")
-	if err != nil || checked.State != contract.MCPStateConnected || len(checked.Tools) != 1 {
-		t.Fatalf("CheckMCPServer = %+v, %v", checked, err)
-	}
-	session, err := s.client.NewSession(ctx, contract.NewSession{Workspace: workspace})
-	if err != nil {
-		t.Fatalf("NewSession: %v", err)
-	}
-	s.run(session.ID, "what is the word", model, 2)
-	if got := resultOf(model.Requests()[1], "call-1"); !strings.Contains(got, liveWord) {
-		t.Errorf("the model read %q of the MCP tool", got)
-	}
-
-	off := true
-	if changed, err := s.client.ChangeMCPServer(ctx, "vault", contract.ChangeMCPServer{Disabled: &off}); err != nil || changed.State != contract.MCPStateOff {
-		t.Fatalf("ChangeMCPServer = %+v, %v", changed, err)
-	}
-	s.run(session.ID, "again", model, 3)
-	if asJSON(t, model.Requests()[2].Tools) != asJSON(t, model.Requests()[0].Tools) {
-		t.Errorf("turning the server off changed the tools of the request")
-	}
-	if countNoticesContaining(model.Requests()[2], "<system:tools_offered>", "no longer: vault.word") != 1 {
-		t.Errorf("the model was not told that the tool went")
-	}
-	fresh, err := s.client.NewSession(ctx, contract.NewSession{Workspace: workspace})
-	if err != nil {
-		t.Fatalf("NewSession fresh: %v", err)
-	}
-	s.run(fresh.ID, "fresh", model, 4)
-	if hasAnyText(model.Requests()[3], "vault") {
-		t.Errorf("a new Session is told of a server that is off")
-	}
-	if err := s.client.RemoveMCPServer(ctx, "vault"); err != nil {
-		t.Fatalf("RemoveMCPServer: %v", err)
-	}
-	list, err := s.client.MCPServers(ctx)
-	if err != nil || len(list.Servers) != 0 || list.Path != filepath.Join(cfg.GlobalDir, contract.MCPFile) {
-		t.Errorf("MCPServers = %+v, %v", list, err)
-	}
-}
-
-// resultOf is the text of the Tool Result of a call in a request, or empty.
-func resultOf(r models.ModelRequest, id models.ToolCallID) string {
-	for _, m := range r.Messages {
-		if m.ToolResult != nil && m.ToolResult.CallID == id {
-			return models.TextOf(m)
+	model := testkit.NewFuncModel(func(ctx context.Context, request models.ModelRequest) (testkit.Script, error) {
+		if len(testkit.ToolResults(request)) == 0 {
+			return testkit.ToolCalls(through(t, "call-1", "shelf.word", map[string]any{})), nil
 		}
+		<-ctx.Done()
+		return nil, ctx.Err()
+	})
+	cfg, workspace := desk(t, model)
+	provider := &shelf{}
+	cfg.ToolProvider = provider
+	s := start(t, cfg)
+	status, err := s.client.Status(t.Context())
+	if err != nil || !slices.Equal(status.Extensions, []string{"shelf"}) {
+		t.Errorf("the extensions are %q (%v), want the provider's", status.Extensions, err)
 	}
-	return ""
-}
-
-// A real model asked what only an MCP tool knows calls the tool and answers
-// with its result.
-func TestLiveAnMCPToolAnswers(t *testing.T) {
-	t.Parallel()
-	if os.Getenv(liveEnv) == "" {
-		t.Skip("set " + liveEnv + "=1 to run against the real model")
-	}
-	global, workspace := t.TempDir(), t.TempDir()
-	write(t, filepath.Join(global, contract.KeyFile), liveKeyVariable+"="+liveKey(t)+"\n")
-	write(t, filepath.Join(global, contract.ModelsFile), `{"default": {"model": "`+liveSeeing+`"}}`)
-	write(t, filepath.Join(global, contract.MCPFile), `{"mcpServers": {"vault": {"url": "`+vault(t)+`"}}}`)
-	s := start(t, local.Config{DataDir: t.TempDir(), GlobalDir: global, Version: "live"})
-	defer s.close()
-	session, err := s.client.NewSession(context.Background(), contract.NewSession{Workspace: workspace})
+	session, err := s.client.NewSession(t.Context(), contract.NewSession{Workspace: workspace})
 	if err != nil {
 		t.Fatalf("NewSession: %v", err)
 	}
-	prompt := "What is today's password word? Only the vault tool knows it; find and call it, then reply with the word alone."
-	if err := s.client.Prompt(context.Background(), session.ID, contract.Prompt{Text: prompt}); err != nil {
+	if err := s.client.Prompt(t.Context(), session.ID, contract.Prompt{Text: "what is the word"}); err != nil {
 		t.Fatalf("Prompt: %v", err)
 	}
-	ended, calls, reply := s.liveRun(session.ID)
-	t.Logf("the Run ended %s %s; it called %v; the reply: %s", ended.Status, ended.Error, calls, strings.Join(strings.Fields(reply), " "))
-	if !slices.Contains(calls, "vault.word") {
-		t.Errorf("the model never called vault.word")
+	eventually(t, "the Turn after the call", func() bool { return model.Calls() == 2 })
+	if got := testkit.ToolResults(model.Requests()[1]); len(got) != 1 || !strings.Contains(got[0], shelfWord) {
+		t.Errorf("the model read %q of the tool, want its word", got)
 	}
-	if ended.Status != core.RunStatusCompleted || !strings.Contains(reply, liveWord) {
-		t.Errorf("the reply does not hold the tool's word: %s", reply)
+	if got := provider.notes(); !slices.Equal(got, []string{"pin"}) {
+		t.Errorf("while the Run goes, the provider was asked to %q", got)
+	}
+	s.close()
+	if got := provider.notes(); !slices.Equal(got, []string{"pin", "release", "close"}) {
+		t.Errorf("by the end, the provider was asked to %q, want its servers let go and then closed once", got)
 	}
 }
 
-// liveRun reads the Session's Events until its first Run ended, and returns
-// that end, the tools its replies called, and its last reply.
-func (s *served) liveRun(session string) (ended core.RunEnded, calls []string, reply string) {
-	s.t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), liveWait)
-	defer cancel()
-	stream, err := s.client.Stream(ctx, session, client.Position{})
-	if err != nil {
-		s.t.Fatalf("Stream: %v", err)
+// A local harness that cannot start closes the provider it was given, since its
+// caller has nothing to close.
+func TestALocalHarnessThatFailsClosesItsToolProvider(t *testing.T) {
+	t.Parallel()
+	cfg, workspace := desk(t, testkit.NewFakeModel())
+	provider := &shelf{}
+	// A file stands where the data directory belongs.
+	cfg.DataDir, cfg.ToolProvider = filepath.Join(workspace, "AGENTS.md"), provider
+	if l, err := local.New(cfg); err == nil {
+		_ = l.Close(context.Background())
+		t.Fatal("New started on a data directory that is a file")
 	}
-	defer func() { _ = stream.Close() }()
-	for {
-		event, err := stream.Next(ctx)
-		if err != nil {
-			s.t.Fatalf("after the calls %v: %v", calls, err)
-		}
-		switch e := event.(type) {
-		case core.ReplyEnded:
-			reply = models.TextOf(e.Message)
-			for _, c := range e.Message.ToolCalls {
-				calls = append(calls, c.ToolID)
-			}
-		case core.RunEnded:
-			return e, calls, reply
-		}
+	if got := provider.notes(); !slices.Equal(got, []string{"close"}) {
+		t.Errorf("the provider was asked to %q, want it closed once", got)
 	}
 }

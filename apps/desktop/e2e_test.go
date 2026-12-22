@@ -15,6 +15,7 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/window"
 	"github.com/jinhuang712/gotato/harness/client"
+	"github.com/jinhuang712/gotato/harness/cmd/mcp"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/daemon"
 	"github.com/jinhuang712/gotato/harness/local"
@@ -111,10 +112,12 @@ func startDaemon(t *testing.T, d desk, model models.Model) (*client.Client, func
 	})
 }
 
-// serveDaemon serves the local harness of cfg on a socket of the desk, and
-// returns a Client of it and a function that stops it.
+// serveDaemon serves the local harness of cfg on a socket of the desk, with the
+// MCP servers of its configuration folder as the app has them, and returns a
+// Client of it and a function that stops it.
 func serveDaemon(t *testing.T, d desk, cfg local.Config) (*client.Client, func()) {
 	t.Helper()
+	cfg.ToolProvider = mcp.NewToolProvider(cfg.GlobalDir)
 	harness, err := local.New(cfg)
 	if err != nil {
 		t.Fatal(err)

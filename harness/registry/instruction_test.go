@@ -62,25 +62,27 @@ func TestTheInstructionIsTheSameOnASecondBuild(t *testing.T) {
 	}
 }
 
-func TestGlobalInstructionWithoutSubagentsOmitsSpawnSendAndPeek(t *testing.T) {
+// Neither instruction lists spawn, send and peek with the tools a request
+// declares: a notice defines them. Only the delegation rule tells the two apart.
+func TestGlobalInstructionWithoutSubagentsOmitsTheDelegationRule(t *testing.T) {
 	full := GlobalInstruction()
 	trimmed := GlobalInstructionWithoutSubagents()
-	for _, want := range []string{
-		"- spawn: spawn another session to work on a prompt\n",
-		"- send: send a message to a session in the same collaboration group and optionally wait for its reply\n",
-		"- peek: read or follow a session in the same collaboration group without waking it\n",
-		"Use spawn often",
-	} {
-		if !strings.Contains(full, want) {
-			t.Fatalf("GlobalInstruction missing %q", want)
-		}
-		if strings.Contains(trimmed, want) {
-			t.Errorf("GlobalInstructionWithoutSubagents still contains %q", want)
-		}
+	if got := strings.Replace(full, "\n"+subagentRulesList, "", 1); got != trimmed || full == trimmed {
+		t.Errorf("without its delegation rule the instruction is\n%s\nwant\n%s", got, trimmed)
 	}
-	for _, keep := range []string{"- read:", "- bash:", "- pick:", "- call:", "<rules>", "<environment>"} {
-		if !strings.Contains(trimmed, keep) {
-			t.Errorf("GlobalInstructionWithoutSubagents dropped %q", keep)
+	if !strings.Contains(full, "Use spawn often") || strings.Contains(trimmed, "spawn") {
+		t.Errorf("the delegation rule is not in the full instruction alone:\n%s\n---\n%s", full, trimmed)
+	}
+	for name, instruction := range map[string]string{"full": full, "trimmed": trimmed} {
+		for _, listed := range []string{"- spawn:", "- send:", "- peek:"} {
+			if strings.Contains(instruction, listed) {
+				t.Errorf("the %s instruction lists %q as a declared tool", name, listed)
+			}
+		}
+		for _, keep := range []string{"- read:", "- bash:", "- pick:", "- call:", "<rules>", "<environment>"} {
+			if !strings.Contains(instruction, keep) {
+				t.Errorf("the %s instruction dropped %q", name, keep)
+			}
 		}
 	}
 	if strings.Contains(trimmed, "collaboration group") {

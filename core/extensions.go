@@ -120,10 +120,16 @@ type EventSource interface {
 // again: a ToolSource that offers the tools that read a spilled Tool Result
 // and a closed Segment back, and the one owner of the page size.
 //
-// PageBytes is the most one page holds, in bytes. It is the line past which a
-// Tool Result is spilled, the size of a page of every read tool, and what the
-// preview counts its pages by, so the three cannot disagree. The Session asks
-// it once, in NewSession, and refuses a value below 1.
+// PageBytes is the most one page holds, in bytes, with the lines a read tool
+// writes around the text: a longer page would be spilled itself. It is the line
+// past which a Tool Result is spilled, the size of a page of every read tool, and
+// what the preview counts its pages by, so the three cannot disagree. A
+// read_result Tool with a method ResultPages(name, body string) int says itself
+// how many pages it makes of the body a ref names, and the preview says that
+// number. The Session asks PageBytes once, in NewSession, and refuses a value
+// below 1. The Tools it offers are declared; a host that wants them behind call
+// installs them with WithPickSource, and a ReadBack that offers none for the page
+// size.
 // compaction.ReadBack is the default.
 // [EXTENSION] a host replaces where originals are read from, how a page is cut and how a read is worded.
 type ReadBack interface {

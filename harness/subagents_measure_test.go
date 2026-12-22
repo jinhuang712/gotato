@@ -88,7 +88,7 @@ func TestMeasureSubagents(t *testing.T) {
 		{ID: "send_interrupt_p50_ms", Name: "Cross-session send(interrupt) wakeup (p50)", Value: intP50, Unit: "ms", How: fmt.Sprintf("D4.B6 proxy: median ms from send(interrupt) start to target Session next Turn arrival (%d runs)", plan.interruptCount)},
 		{ID: "subagent_heap_kb", Name: "Marginal heap per live subagent", Value: heapKB, Unit: "KiB", How: fmt.Sprintf("D5.S4 proxy: post-GC HeapAlloc delta / %d across %d concurrent live spawned Sessions", plan.heapSessions, plan.heapSessions)},
 		{ID: "subagent_goroutines", Name: "Goroutines per live subagent", Value: goroutines, Unit: "goroutines", How: fmt.Sprintf("runtime.NumGoroutine delta / %d across %d concurrent live spawned Sessions (0 extra OS processes)", plan.heapSessions, plan.heapSessions)},
-		{ID: "shared_prefix_bytes", Name: "Fresh child shared Turn-1 prefix", Value: float64(prefixBytes), Unit: "bytes", How: "Byte-identical CacheKey + SystemInstructions + Tools + opening workspace_context shared with parent"},
+		{ID: "shared_prefix_bytes", Name: "Fresh child shared Turn-1 prefix", Value: float64(prefixBytes), Unit: "bytes", How: "Byte-identical CacheKey + SystemInstructions + Tools + opening workspace_context and tools_offered shared with parent"},
 		{ID: "shared_prefix_pct", Name: "Fresh child Turn-1 prefix share", Value: prefixPct, Unit: "%", How: "Shared static Turn-1 prefix bytes / total fresh child Turn-1 prompt bytes (with 24 KiB AGENTS.md)"},
 		{ID: "output_none_suppression_pct", Name: "output=none parent payload reduction", Value: suppressPct, Unit: "%", How: fmt.Sprintf("Reduction of %d-byte child final reply returned to parent under output='none'", measureOutputBytes)},
 	}
@@ -441,8 +441,23 @@ func measureSharedPrefix(t *testing.T) (sharedBytes int, pct float64) {
 	if err != nil {
 		t.Fatalf("marshal tools: %v", err)
 	}
-	sharedBytes = len(childReq.SystemInstructions) + len(toolsJSON) + len(childCtx)
-	totalBytes := sharedBytes + len(models.TextOf(childReq.Messages[1]))
+	// The prefix goes on over every opening message the two share: the workspace, then the tools behind call.
+	sharedBytes = len(childReq.SystemInstructions) + len(toolsJSON)
+	totalBytes, shared := sharedBytes, 0
+	for i, message := range childReq.Messages {
+		text := models.TextOf(message)
+		totalBytes += len(text)
+		if i == shared && i < len(parentReq.Messages) && text == models.TextOf(parentReq.Messages[i]) {
+			sharedBytes += len(text)
+			shared++
+		}
+	}
+	opening := models.ModelRequest{Messages: childReq.Messages[:shared]}
+	for _, tool := range subagentTools {
+		if told(opening)[tool] == "" {
+			t.Fatalf("the %d opening messages a fresh child shares with its parent do not define %s", shared, tool)
+		}
+	}
 	return sharedBytes, float64(sharedBytes) * 100.0 / float64(totalBytes)
 }
 

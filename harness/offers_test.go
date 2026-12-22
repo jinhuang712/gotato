@@ -5,10 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
@@ -41,7 +41,7 @@ func checkGrows(t *testing.T, step string, prev, next models.ModelRequest) {
 // before it: the model is told at the end, and calls what it was told of.
 func TestAChangeOfServersOnlyAppends(t *testing.T) {
 	t.Parallel()
-	fix, more := map[string]any{"url": newMCPEcho(t).url}, map[string]any{"url": newMCPEcho(t).url}
+	fix, more := newFakeServer(echoTool{}), newFakeServer(echoTool{})
 	model := testkit.NewFakeModel(
 		testkit.Text("no server"),
 		testkit.ToolCalls(through(t, "added", "fix.echo", map[string]any{"text": "late"})), testkit.Text("one server"),
@@ -49,19 +49,19 @@ func TestAChangeOfServersOnlyAppends(t *testing.T) {
 		testkit.ToolCalls(through(t, "gone", "fix.echo", map[string]any{"text": "gone"})), testkit.Text("one again"),
 		testkit.ToolCalls(through(t, "same", "more.echo", map[string]any{"text": "still"})), testkit.Text("nothing new"),
 	)
-	r, global := mcpRig(t, map[string]any{}, withModel(model))
+	r, provider := mcpRig(t, nil, withModel(model))
 	s := r.create(t.TempDir())
 	for i, step := range []struct {
-		servers map[string]any
+		servers map[string]*fakeServer
 		told    []string
 	}{
-		{map[string]any{}, nil},
-		{map[string]any{"fix": fix}, []string{"fix.echo"}},
-		{map[string]any{"fix": fix, "more": more}, []string{"fix.echo", "more.echo"}},
-		{map[string]any{"more": more}, []string{"more.echo"}},
-		{map[string]any{"more": more}, []string{"more.echo"}},
+		{nil, nil},
+		{map[string]*fakeServer{"fix": fix}, []string{"fix.echo"}},
+		{map[string]*fakeServer{"fix": fix, "more": more}, []string{"fix.echo", "more.echo"}},
+		{map[string]*fakeServer{"more": more}, []string{"more.echo"}},
+		{map[string]*fakeServer{"more": more}, []string{"more.echo"}},
 	} {
-		writeMCPServers(t, global, step.servers)
+		provider.edit(step.servers)
 		r.completes(s.ID, contract.Prompt{Text: fmt.Sprintf("prompt %d", i)}, i+1)
 		if sent, _ := model.LastRequest(); !slices.Equal(serverTools(sent), step.told) {
 			t.Errorf("Run %d tells of the tools %q, want %q", i+1, serverTools(sent), step.told)
@@ -83,7 +83,7 @@ func TestAChangeOfServersOnlyAppends(t *testing.T) {
 	}
 }
 
-// A Session with no MCP server is sent what a Harness that knows none sends,
+// A Session with no server on is sent what a Harness with no provider sends,
 // byte for byte.
 func TestASessionWithNoServerPaysNothingForMCP(t *testing.T) {
 	t.Parallel()
@@ -102,31 +102,35 @@ func TestASessionWithNoServerPaysNothingForMCP(t *testing.T) {
 		}
 		return append(marshalTools(t, sent.Tools), sent.SystemInstructions+strings.Join(texts, "\n")...)
 	}
-	pool, _ := newMCPPool(t, map[string]any{"off": map[string]any{"command": "x", "disabled": true}})
-	with, without := request(func(c *testConfig) { c.MCP = pool }), request(func(*testConfig) {})
+	off := newFakeServer(echoTool{})
+	off.off = true
+	provider := newFakeProvider(t, map[string]*fakeServer{"off": off})
+	with, without := request(func(c *testConfig) { c.ToolProvider = provider }), request(func(*testConfig) {})
 	if !bytes.Equal(with, without) {
-		t.Errorf("with no server on, the model is sent\n%s\nand a Harness with no MCP sends\n%s", with, without)
+		t.Errorf("with no server on, the model is sent\n%s\nand a Harness with no provider sends\n%s", with, without)
 	}
 }
 
-// countedSet counts how often its tools are listed.
-type countedSet struct {
-	*mutableMCPSet
-	lists atomic.Int32
-}
-
-func (s *countedSet) Tools(ctx context.Context) ([]models.Tool, error) {
-	s.lists.Add(1)
-	return s.mutableMCPSet.Tools(ctx)
-}
-
-type countedPool struct {
-	mutableMCPPool
-	counted *countedSet
-}
-
-func (p *countedPool) Pin() ([]models.ToolSet, func()) {
-	return []models.ToolSet{p.counted}, func() {}
+// The model is told of exactly the tools of Gotato's own that call finds for
+// its Session, in one notice.
+func TestTheNoticeNamesTheToolsThatCallFinds(t *testing.T) {
+	t.Parallel()
+	model := testkit.NewFakeModel(testkit.Text("done"))
+	r := newRig(t, model, func(c *testConfig) { c.InternalTools = []models.Tool{stubTool{id: contract.ToolWebSearch}} })
+	s := r.create(t.TempDir())
+	r.completes(s.ID, contract.Prompt{Text: "hi"}, 1)
+	request, _ := model.LastRequest()
+	var want []string
+	for _, tool := range r.h.internalTools(models.SessionID(s.ID)) {
+		want = append(want, tool.Spec().ID)
+	}
+	slices.Sort(want)
+	if got := slices.Sorted(maps.Keys(told(request))); !slices.Equal(got, want) || !slices.Contains(got, contract.ToolWebSearch) {
+		t.Errorf("the model is told of %q, and call finds %q", got, want)
+	}
+	if got := offerNotices(request, ""); got != 1 {
+		t.Errorf("%d notices tell of them, want 1", got)
+	}
 }
 
 // A notice that a stopped Run left waiting is not written again.
@@ -140,22 +144,23 @@ func TestAWaitingNoticeOfToolsIsNotRepeated(t *testing.T) {
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	r := newRig(t, model, func(c *testConfig) { c.DataDir, c.InternalTools = dir, []models.Tool{tool} })
 	r.completes("s1", contract.Prompt{Text: "go on"}, 1)
-	if sent, _ := model.LastRequest(); offerNotices(sent, "") != 1 {
-		t.Errorf("the request holds %d notices of tools, want the one that waited", offerNotices(sent, ""))
+	const line = `"name":"` + contract.ToolWebSearch + `"`
+	if sent, _ := model.LastRequest(); offerNotices(sent, line) != 1 {
+		t.Errorf("the request holds %d notices of the tool, want the one that waited", offerNotices(sent, line))
 	}
 }
 
 // A spawned Session is told of the tools by its own conversation: a fresh one at
 // its first Turn, and a fork by the notice it was made with.
-func TestASpawnedSessionRunsAnMCPTool(t *testing.T) {
+func TestASpawnedSessionRunsAToolOfAServer(t *testing.T) {
 	t.Parallel()
 	for _, how := range []string{contract.SpawnContextFresh, contract.SpawnContextFork} {
 		t.Run(how, func(t *testing.T) {
 			t.Parallel()
-			spawn := mcpCall(t, "s1", contract.ToolSpawn, contract.SpawnArgs{Prompt: "ask the server", Context: how})
+			spawn := through(t, "s1", contract.ToolSpawn, contract.SpawnArgs{Prompt: "ask the server", Context: how})
 			model := testkit.NewFakeModel(testkit.ToolCalls(spawn),
 				testkit.ToolCalls(through(t, "c1", "fix.echo", map[string]any{"text": how})), testkit.Text("child done"), testkit.Text("done"))
-			r, _ := mcpRig(t, map[string]any{"fix": map[string]any{"url": newMCPEcho(t).url}}, withModel(model))
+			r, _ := mcpRig(t, map[string]*fakeServer{"fix": newFakeServer(echoTool{})}, withModel(model))
 			s := r.create(t.TempDir())
 			r.completes(s.ID, contract.Prompt{Text: "hand it over"}, 1)
 			child := model.Requests()[2]
@@ -170,25 +175,18 @@ func TestASpawnedSessionRunsAnMCPTool(t *testing.T) {
 // of at the next Run, once.
 func TestAChangedDefinitionCountsAtTheNextRun(t *testing.T) {
 	t.Parallel()
-	spec := models.ToolSpec{ID: "lookup", Description: "Read a record.", Effect: models.ToolEffectRead, InputSchema: json.RawMessage(`{"type":"object"}`)}
-	tool := &mutableMCPTool{spec: spec}
-	set := &mutableMCPSet{name: "fix", tool: tool}
-	pool := &countedPool{set: set, counted: &countedSet{mutableMCPSet: set}}
+	tool := lookupTool()
+	server := newFakeServer(tool)
 	var listed []int32
 	model := testkit.NewFuncModel(func(_ context.Context, request models.ModelRequest) (testkit.Script, error) {
-		listed = append(listed, pool.counted.lists.Load())
+		listed = append(listed, server.lists.Load())
 		if len(testkit.ToolResults(request)) > 0 {
 			return testkit.Text("done"), nil
 		}
-		changed := spec
-		changed.Description = "Read a record of the archive."
-		tool.setSpec(changed)
+		tool.change(func(spec *models.ToolSpec) { spec.Description = "Read a record of the archive." })
 		return testkit.ToolCalls(through(t, "c1", "fix.lookup", map[string]any{"id": 1})), nil
 	})
-	r := newRig(t, nil, func(c *testConfig) {
-		withModel(model)(c)
-		c.MCP = pool
-	})
+	r, _ := mcpRig(t, map[string]*fakeServer{"fix": server}, withModel(model))
 	s := r.create(t.TempDir())
 	r.completes(s.ID, contract.Prompt{Text: "first"}, 1)
 	r.completes(s.ID, contract.Prompt{Text: "second"}, 2)
@@ -212,7 +210,7 @@ func TestAChangedDefinitionCountsAtTheNextRun(t *testing.T) {
 // that did not see one between two Runs.
 func TestACompactionTellsOfTheToolsAgain(t *testing.T) {
 	t.Parallel()
-	servers := map[string]any{"fix": map[string]any{"url": newMCPEcho(t).url}}
+	servers := map[string]*fakeServer{"fix": newFakeServer(echoTool{})}
 	internal := stubTool{id: contract.ToolWebSearch, body: "found"}
 	t.Run("inside a Run", func(t *testing.T) {
 		t.Parallel()
@@ -279,20 +277,20 @@ func TestTheToolsFollowTheConversation(t *testing.T) {
 		withModel(model)(c)
 		c.DataDir = dir
 	}
-	server := func() map[string]any { return map[string]any{"url": newMCPEcho(t).url} }
 	expect := func(what string, notices int, want ...string) {
 		t.Helper()
 		sent := lastOfAll(model)
-		if got := serverTools(sent); !slices.Equal(got, want) || offerNotices(sent, "") != notices {
-			t.Errorf("%s: %d notices tell of %q, want %d and %q", what, offerNotices(sent, ""), got, notices, want)
+		// Only the notices of servers count here: each of them names an echo tool.
+		if got := serverTools(sent); !slices.Equal(got, want) || offerNotices(sent, ".echo") != notices {
+			t.Errorf("%s: %d notices tell of %q, want %d and %q", what, offerNotices(sent, ".echo"), got, notices, want)
 		}
 	}
-	old, added, other := server(), server(), server()
-	r, global := mcpRig(t, map[string]any{"old": old}, on)
+	old, added, other := newFakeServer(echoTool{}), newFakeServer(echoTool{}), newFakeServer(echoTool{})
+	r, provider := mcpRig(t, map[string]*fakeServer{"old": old}, on)
 	s := r.create(t.TempDir())
 	r.completes(s.ID, contract.Prompt{Text: "first"}, 1)
 	expect("the first Run", 1, "old.echo")
-	writeMCPServers(t, global, map[string]any{"old": old, "new": added})
+	provider.edit(map[string]*fakeServer{"old": old, "new": added})
 	r.completes(s.ID, contract.Prompt{Text: "second"}, 2)
 	expect("a server added", 2, "new.echo", "old.echo")
 	r.completes(s.ID, contract.Prompt{Text: "third", Before: r.messageID(s.ID, "second")}, 3)
@@ -303,7 +301,7 @@ func TestTheToolsFollowTheConversation(t *testing.T) {
 	r.completes(r.fork(s.ID, "first").ID, contract.Prompt{Text: "again"}, 1)
 	expect("a fork of nothing", 1, "new.echo", "old.echo")
 
-	next, _ := mcpRig(t, map[string]any{"other": other}, on)
+	next, _ := mcpRig(t, map[string]*fakeServer{"other": other}, on)
 	next.completes(s.ID, contract.Prompt{Text: "fifth"}, 4)
 	expect("another Daemon with another server", 3, "other.echo")
 	next.completes(s.ID, contract.Prompt{Text: "anew", Before: next.messageID(s.ID, "first")}, 5)
@@ -346,16 +344,16 @@ func TestAnInternalToolRunsThroughCall(t *testing.T) {
 // a line, and neither changes its form while the conversation goes.
 func TestExternalOffersKeepTheirForm(t *testing.T) {
 	t.Parallel()
-	server := func(name string, tools, bytes int) mcpServer {
-		out := mcpServer{name: name, description: "About " + name + ".\nMore."}
+	server := func(name string, tools, bytes int) ToolServer {
+		out := ToolServer{Name: name, Description: "About " + name + ".\nMore."}
 		for i := range tools {
 			id := fmt.Sprintf("%s.t%02d", name, i)
-			out.tools = append(out.tools, stubTool{id: id, body: "", about: strings.Repeat("x", bytes)})
+			out.Tools = append(out.Tools, stubTool{id: id, body: "", about: strings.Repeat("x", bytes)})
 		}
 		return out
 	}
 	small, large := server("small", 2, 100), server("large", 40, externalOfferBytes/40)
-	forms := func(told map[string]string, servers ...mcpServer) string {
+	forms := func(told map[string]string, servers ...ToolServer) string {
 		var out []string
 		for _, offer := range externalOffers(servers, told) {
 			if strings.HasSuffix(offer.Name, ".t00") || strings.HasSuffix(offer.Name, ".*") {
@@ -367,13 +365,13 @@ func TestExternalOffersKeepTheirForm(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		told    map[string]string
-		servers []mcpServer
+		servers []ToolServer
 		want    string
 	}{
-		{"both fit in no order", nil, []mcpServer{large, small}, "large.* small.t00"},
-		{"told of by definition", map[string]string{"large.t00": "{}"}, []mcpServer{large, small}, "large.t00 small.*"},
-		{"told of by a line", map[string]string{"small.*": "- small"}, []mcpServer{small}, "small.*"},
-		{"no tool", nil, []mcpServer{{name: "empty"}}, ""},
+		{"both fit in no order", nil, []ToolServer{large, small}, "large.* small.t00"},
+		{"told of by definition", map[string]string{"large.t00": "{}"}, []ToolServer{large, small}, "large.t00 small.*"},
+		{"told of by a line", map[string]string{"small.*": "- small"}, []ToolServer{small}, "small.*"},
+		{"no tool", nil, []ToolServer{{Name: "empty"}}, ""},
 	} {
 		if got := forms(tc.told, tc.servers...); got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)

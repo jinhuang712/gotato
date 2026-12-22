@@ -123,21 +123,6 @@ func TestHarnessRunsNonSequentialToolsInParallel(t *testing.T) {
 	}
 }
 
-func TestAnMCPToolKeepsItsEffectAndOrder(t *testing.T) {
-	t.Parallel()
-	tools := qualified("srv", []models.Tool{
-		&mutableMCPTool{spec: models.ToolSpec{ID: "write", Effect: models.ToolEffectWriteExternal, Sequential: true}},
-		&mutableMCPTool{spec: models.ToolSpec{ID: "read", Name: "Read it", Effect: models.ToolEffectRead}},
-	})
-	read, write := tools[0].Spec(), tools[1].Spec()
-	if read.ID != "srv.read" || read.Name != "srv.read" || read.Sequential || read.Effect != models.ToolEffectRead {
-		t.Errorf("read = %+v", read)
-	}
-	if write.ID != "srv.write" || !write.Sequential || write.Effect != models.ToolEffectWriteExternal {
-		t.Errorf("write = %+v", write)
-	}
-}
-
 func okToolResult(text string) models.ToolResult {
 	return models.ToolResult{Status: models.ToolResultStatusOK, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: text}}}
 }

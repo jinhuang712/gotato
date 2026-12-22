@@ -10,23 +10,25 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/jinhuang712/gotato/harness"
 	"github.com/jinhuang712/gotato/harness/daemon"
 )
 
 // ServeDaemon runs the Daemon of a desk for the program that calls it: the
 // harness of dirs, kept on disk, served on the Daemon's socket in dirs.Run
 // until a signal, a shutdown request, or the end of its last lease. The
-// Daemon's version names the build of the running program, and log receives a
-// line when it starts and ends.
-func ServeDaemon(dirs Dirs, log io.Writer) error {
+// Daemon's version names the build of the running program, tools is its
+// Config.ToolProvider, and log receives a line when it starts and ends.
+func ServeDaemon(dirs Dirs, tools harness.ToolProvider, log io.Writer) error {
 	// A missing key is no reason to stop: the Daemon serves everything but a
 	// Prompt, a Client says what is missing, and the key file is read again
 	// for each Prompt.
 	l, err := New(Config{
 		DataDir: dirs.Data, GlobalDir: dirs.Global, Version: daemon.ExecutableVersion(),
-		Socket:   daemon.SocketPath(dirs.Run, os.Getpid()),
-		Instance: daemonInstance(),
-		Peers:    func() []string { return daemon.Others(dirs.Run) },
+		Socket:       daemon.SocketPath(dirs.Run, os.Getpid()),
+		Instance:     daemonInstance(),
+		Peers:        func() []string { return daemon.Others(dirs.Run) },
+		ToolProvider: tools,
 	})
 	if err != nil {
 		return err

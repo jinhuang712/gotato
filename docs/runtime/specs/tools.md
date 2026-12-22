@@ -55,7 +55,7 @@ The model reads a definition in the conversation, and names the tool in a `call`
  Model                                             Loop
    │ pick(query: "find a customer") ─────────────▶ │ rank the tools behind call
    │ ◀── three definitions, and five more names ── │
-   │ call(tool: "crm.find", arguments: {...}) ───▶ │ open it: a call of crm.find
+   │ call(name: "crm.find", parameters: {...}) ──▶ │ open it: a call of crm.find
    │                                               │ schema, Effect, extensions, Events: those of crm.find
    │ ◀────────────── the Tool Result of crm.find ─ │
 ```
@@ -115,7 +115,7 @@ A result over one page is written to the Record as an Entry of its own, and the 
 
 The body is written before the Message that points to it, so a crash between the two leaves an Entry nobody points to and nothing worse. The Message is small and written once, so the bytes already sent do not change. Only text is spilled, and only with a `ReadBack` installed over a Record that keeps Entries, because a ref with no reader would leave the model a result it cannot open.
 
-The `ReadBack` is a `ToolSource` that also says its page size. That one number is the spill threshold, the pages the preview counts and the page of `read_result` and `read_segment`, so they cannot disagree. The tools' IDs, paging, escaping and wording are fixed, since a Segment already written names them; a team replaces where the originals are read from, the page size, or the whole `ReadBack`. The service offers `read_result` by the Agent's configuration, not by the tools left after the Effect cap, so the tool list does not change from Turn to Turn.
+The `ReadBack` supplies tools and sets the page size used for spilling and paging. The built-in readers budget the page heading and the next-page call before splitting the text, so an entire reply fits on one page. The preview asks the built-in reader for its page count. A custom `read_result` can supply `ResultPages(name, body string) int` for that count. Without it the preview estimates the count from the text alone. Stored previews keep their original estimate. Follow the latest page’s instructions to the end. With `AgentProfile.PickSources`, the host puts the default readers behind `call`. A cut result, a new Segment or the next page shows the matching call, for example `call {"name":"read_segment","parameters":{"segment":3}}`. A profile with no pick source keeps direct calls. A custom `ReadBack` keeps its own tools. Stored Segments and references stay intact.
 
 <a id="runtime-spec-tools-see-also"></a>
 ## See also

@@ -298,7 +298,7 @@ func (call *compactCall) closeSegment(store SegmentStore, all, stretch []models.
 	tail := call.keptTail(stretch[cut:])
 	rate := savedTokenRate(store, stretch)
 	budget := atRate(cmp.Or(recap.suggestedBudgetTokens, call.effectiveBudget()), rate)
-	info := SegmentInfo{Number: store.NextSegment(), Location: call.location(), Recap: recap.text, BudgetTokens: max(budget/segmentBudgetDivisor, 1), Position: store.Position}
+	info := SegmentInfo{Number: store.NextSegment(), Location: call.location(), Recap: recap.text, BudgetTokens: max(budget/segmentBudgetDivisor, 1), Position: store.Position, throughCall: call.ThroughCall}
 	if metadata, ok := store.(interface{ Get(string) (string, bool) }); ok {
 		info.Get = metadata.Get
 	}

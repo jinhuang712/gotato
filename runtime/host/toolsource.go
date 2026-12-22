@@ -33,13 +33,38 @@ func (r *Runner) readBack(spec profile.AgentProfile, rec *record.Record) core.Re
 		return spec.ReadBack
 	}
 	return agentReadBack{
-		Originals: compaction.OriginalsOf(rec, r.store.Records), Location: spec.Compact.Location,
+		Originals: compaction.OriginalsOf(rec, r.store.Records), Location: spec.Compact.Location, ThroughCall: readsThroughCall(spec),
 		hasTools: len(spec.Tools)+len(spec.ToolSources)+len(spec.PickSources)+len(spec.ToolSets) > 0,
 	}
 }
 
+// readsThroughCall reports whether the Sessions of the AgentProfile spec reach
+// read_result and read_segment with pick and call, which the profile's
+// PickSources declare anyway. A ReadBack of the profile's own offers its Tools
+// itself, and a profile with no PickSources declares the two.
+// [CONTRACT] this one rule says where the two tools are and how a Segment and a page name them, so no text tells a model of a call it cannot make.
+func readsThroughCall(spec profile.AgentProfile) bool {
+	return spec.ReadBack == nil && len(spec.PickSources) > 0
+}
+
+// spillPages is a ReadBack whose Tools a PickSource supplies: to the core it
+// only gives the page size.
+type spillPages struct{ core.ReadBack }
+
+// Tools implements core.ToolSource. It supplies none.
+func (spillPages) Tools(context.Context) ([]models.Tool, error) { return nil, nil }
+
+// readBackOptions installs readBack, the ReadBack of a Session of spec, with
+// its Tools declared or behind call.
+func readBackOptions(spec profile.AgentProfile, readBack core.ReadBack) []core.SessionOption {
+	if !readsThroughCall(spec) {
+		return []core.SessionOption{core.WithReadBack(readBack)}
+	}
+	return []core.SessionOption{core.WithPickSource(readBack), core.WithReadBack(spillPages{readBack})}
+}
+
 // agentReadBack offers read_result and read_segment from the start to a Session
-// whose Agent has a tool, its own, a ToolSource's or a ToolSet's, so the tool
+// whose Agent has a tool, its own, a source's or a ToolSet's, so the tool
 // list does not change on the first spill or the first compaction. An Agent
 // with no tools gets them once a Segment exists.
 type agentReadBack struct {

@@ -54,6 +54,8 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
   | the code `tool_not_loaded` | gone: a Tool behind `call` that is called by its own name runs |
   | `Loaded` in `host.ToolEntry` and `core.ToolSetTool` | gone; `core.ToolSetStatus.Tools` lists each `models.ToolSpec` |
 
+- Fixed a paging loop where a full page of results, messages or search hits could spill again after its heading and next-page instructions were added.
+- Changed the default `read_result` and `read_segment` tools for hosted profiles with `PickSources`. The model now finds them with `pick` and runs them through `call` where it previously saw both in its tool list. Profiles without pick sources and custom read-back tools keep their existing behavior.
 - Added: `core.WithPickSource` and `AgentProfile.PickSources` install Tools that are behind `call` and may come, go and change between Turns with no change to the tool list of a request; `core.ToolDefinition` writes a definition the way `pick` does, for a program that tells the model of them.
 - Fixed: Dynamic `ToolSource` tools append after the sorted static base tools instead of re-sorting the full tool list, preserving provider prompt-cache prefixes.
 - Added: The parts tell apart each tagged Context block of the instruction, each Tool or ToolSet, each Segment, and the calls and results of each Tool, and `ContextPartKind.Group` says whether a part is fixed, mergeable or closable.

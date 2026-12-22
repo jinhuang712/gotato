@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -54,6 +55,9 @@ func TestAFirstRunStartsTheDaemon(t *testing.T) {
 	status, err := daemon.Status(ctx)
 	if err != nil || status.PID == os.Getpid() || status.DataDir != filepath.Join(home, ".gotato") {
 		t.Fatalf("the Daemon's status is %+v (%v)", status, err)
+	}
+	if !slices.Equal(status.Extensions, []string{contract.ExtensionMCP}) {
+		t.Errorf("the Daemon's extensions are %q, want its MCP servers", status.Extensions)
 	}
 	listed, err := daemon.Catalog(ctx, home)
 	if err != nil || listed.KeySet || len(listed.Providers) == 0 || len(listed.Models) != 0 {

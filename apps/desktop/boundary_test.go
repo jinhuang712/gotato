@@ -141,6 +141,8 @@ func TestBoundaryProblemsChecksForbiddenEdges(t *testing.T) {
 		{"window/chat.go", []string{harnessModule}, 1},
 		{"window/chat.go", []string{harnessModule + "/accounts"}, 1},
 		{"window/chat_test.go", []string{harnessModule + "/local"}, 1},
+		{"cmd/gotato-desktop/main.go", []string{harnessModule + "/cmd/mcp"}, 0},
+		{"window/chat.go", []string{harnessModule + "/cmd/mcp"}, 1},
 		{"newpkg/newpkg.go", []string{harnessModule + "/client", harnessModule + "/contract"}, 0},
 		{"newpkg/newpkg.go", []string{harnessModule + "/daemon"}, 1},
 		{"window/chat.go", []string{storeModule}, 1},

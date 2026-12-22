@@ -29,19 +29,14 @@ func (h *Harness) SubagentsDisabled(session models.SessionID) bool {
 	return err == nil && f.noSubagents
 }
 
-// sessionOrchSource offers spawn, send and peek to Sessions that have not disabled subagents.
-type sessionOrchSource struct {
-	h     *Harness
-	tools []models.Tool
-}
-
-var _ core.ToolSource = sessionOrchSource{}
-
-func (s sessionOrchSource) Tools(ctx context.Context) ([]models.Tool, error) {
-	if s.h.SubagentsDisabled(host.SessionIDFromContext(ctx)) {
-		return nil, nil
+// subagentTools are spawn, send and peek, for a Session that has not disabled
+// subagents. They run behind call as the rest of Gotato's own tools do.
+// [CONTRACT] a Session that disabled subagents gets none of them, so no notice tells of them and neither pick nor call reaches them.
+func (h *Harness) subagentTools(id models.SessionID) []models.Tool {
+	if h.SubagentsDisabled(id) {
+		return nil
 	}
-	return s.tools, nil
+	return []models.Tool{h.spawnTool(), h.sendTool(), h.peekTool()}
 }
 
 // spawnTool builds the Harness's spawn tool.

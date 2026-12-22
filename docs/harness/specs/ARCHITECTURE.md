@@ -13,7 +13,7 @@ The table shows the harness as a service and the two places it is meant to run, 
 |---|---|---|---|
 | The service | Sessions and their Runs, the registry, the sandbox, the tools and the routes, with no window | `harness`, `harness/contract`, `harness/protocol`, `harness/postoffice`, `harness/registry`, `harness/workspaces`, `harness/sandbox`, `harness/web`, `harness/softceiling` | a first cut is built |
 | On a desk | One Daemon for one person: a per-PID Unix socket, a Client that finds or starts it, leases and the end with the last one, and the person's keys and choices in files | `harness/local`, `harness/daemon`, `harness/accounts` | a first cut is built |
-| On a server | The same environment-agnostic service behind HTTPS, wired with database/object/remote-sandbox adapters | service ports in `harness`, `harness/client`, `harness/mcppool`, `harness/registry`, `harness/sandbox` (`Executor`/`DisableShell`), `harness/web` (`Spill`/diskless) (*Environment-agnostic harness core with inbound and outbound adapters*); hosted server packaging pending | ports built; deployment planned, *The harness on a server* |
+| On a server | The same environment-agnostic service behind HTTPS, wired with database/object/remote-sandbox adapters | service ports in `harness`, `harness/client`, `harness/cmd/mcp`, `harness/registry`, `harness/sandbox` (`Executor`/`DisableShell`), `harness/web` (`Spill`/diskless) (*Environment-agnostic harness core with inbound and outbound adapters*); hosted server packaging pending | ports built; deployment planned, *The harness on a server* |
 
 <a id="harness-spec-architecture-component-map"></a>
 ## Component map
@@ -28,7 +28,7 @@ The table shows the harness as a service and the two places it is meant to run, 
   daemon cluster          cmd/gotato-desktop daemon ──► harness/ (in-process logical services locally;
                             ├── Session & Orchestration Service   multi-service ready in cloud)
                             ├── Service Registry (RCU atomic.Pointer + RefCount Connection Draining)
-                            ├── MCP Pool Service (Shared MCP Servers & Resources via adapters/mcp)
+                            ├── Optional MCP adapter (harness/cmd/mcp via adapters/mcp)
                             ├── Shared Sandbox / Execution Service (read, write, edit, bash, view, bg tasks)
                             ├── Store Service (Record persistence, Liveness, Claim/Epoch, snapshots)
                             └── Model Gateway (model bridge)
@@ -37,7 +37,7 @@ The table shows the harness as a service and the two places it is meant to run, 
                           Gotato Runtime (models, core, runtime/{record,store,profile,host}, adapters/http, adapters/mcp)
 ```
 
-`cmd/gotato-desktop` opens the window as a Client that finds the Daemon or starts it, and `cmd/gotato-desktop daemon` runs the Daemon (*A Client derives a Session's state from its stream*). `cmd/gotato` is a Client the same way, with `gotato daemon` as its Daemon, and with `--temporary` it runs the service in its own process instead. The table lists the packages of the module `harness`, which carries no window, and what each holds; the packages of the window are in [the app's architecture](../../../apps/desktop/specs/ARCHITECTURE.md). `cmd/gotato` is built from `harness`, and `cmd/gotato-desktop` from `apps/desktop`.
+`cmd/gotato-desktop` opens the window as a Client that finds the Daemon or starts it, and `cmd/gotato-desktop daemon` runs the Daemon (*A Client derives a Session's state from its stream*). `cmd/gotato` is a Client the same way, with `gotato daemon` as its Daemon, and with `--temporary` it runs the service in its own process instead. The table lists the packages of `harness` and its optional adapter; the packages of the window are in [the app's architecture](../../../apps/desktop/specs/ARCHITECTURE.md). `gotato` is built from the nested module `harness/cmd`, and `cmd/gotato-desktop` from `apps/desktop`.
 
 | Package | Holds |
 |---|---|
@@ -51,19 +51,19 @@ The table shows the harness as a service and the two places it is meant to run, 
 | `harness/sandbox` | The 4 environment tools, `view`, and background tasks; supports a pluggable `Executor` (`BackgroundExecutor`, `OutputSpiller`) for remote execution and `DisableShell` for zero-shell pods |
 | `harness/web` | `web_search` with the search services that ship and the person's own, and `web_fetch` with HTML-to-Markdown conversion plus pluggable `Spill` or diskless truncation |
 | `harness/registry` | Rules and skills compiled into snapshots that a Run pins |
-| `harness/mcppool` | The MCP servers of the person's `mcp.json`, one ToolSet each through `adapters/mcp`, shared by every Session: read when a Run is admitted, held by the Run, started on first use and stopped when idle |
+| `harness/cmd/mcp` | The optional adapter. Its `mcppool` package shares one `adapters/mcp` ToolSet per server across Sessions and drains retired connections when the last Run releases them. |
 | `harness/workspaces` | The files of the named Workspaces: their names, folders and rules, read and changed |
 | `harness/protocol` | The protocol tools: `update_session`, `remember`, and one for each skill that loads it |
 | `harness/postoffice` | The notices a model is sent: the table of every kind with what triggers it, the text of each kind the harness writes, and the Office that hands one to the runtime as written |
 | `harness/accounts` | One person's keys and choices: the key file and the choices file, read and written, which models are shown and which is the default. It gives the harness its models, on the providers of the module `models` |
 | `harness/softceiling` | The size to compact at that best balances cost and compactions for the person's own work, worked out from the Events of their Sessions: what a compaction makes the model read again, and a replay of the requests at each size (*A suggested size to compact at*) |
 
-The Orchestration Service implements `spawn`, `send`, `peek` and the Daemon Scheduler inside `harness/`. Desktop views follow separately. The MCP Pool is `harness/mcppool`, apart from the Service Registry and with no file watching.
+The Orchestration Service implements `spawn`, `send`, `peek` and the Daemon Scheduler inside `harness/`. Desktop views follow separately. The standalone command and Desktop pass `mcp.NewToolProvider` to `cli.Command` for the Daemon and temporary Runs. An embedding program can leave `ToolProvider` nil. Then it reads no MCP configuration and starts no servers. A mounted provider can discover the first enabled server on the next admission. The Daemon reports mounted capabilities in `Status.Extensions`.
 
 <a id="harness-spec-architecture-import"></a>
 ## Import boundaries
 
-Two constraints from [DESIGNS.md](../DESIGNS.md) and the layers of the repository (*One door into the Daemon, and one into the runtime*, *The providers are a module of their own, and a person's choices are the harness's*) are enforced mechanically on every check run by two tests, each in the module it guards (*The harness is a module of its own*): `harness/boundary_test.go` and [apps/desktop/boundary_test.go](../../../apps/desktop/boundary_test.go).
+Two constraints from [DESIGNS.md](../DESIGNS.md) and the layers of the repository (*One door into the Daemon, and one into the runtime*, *The providers are a module of their own, and a person's choices are the harness's*) are enforced mechanically on every check run by boundary tests in each module (*The harness is a module of its own*): `harness/boundary_test.go`, `harness/cmd/boundary_test.go` and [apps/desktop/boundary_test.go](../../../apps/desktop/boundary_test.go).
 
 - **Public Runtime API only (*Public API of the runtime only*):** No Go file of `harness` or of `apps/desktop` may import `github.com/jinhuang712/gotato/internal/`, with one exception: a test file may import the test kit, `internal/testkit`. Missing capabilities (such as mid-Run custom application events in `record.Record`, tracked in `docs/runtime/plan/ISSUES.md` `I3`) are added to Gotato Runtime's public API first (*The desktop app and harness live in the Gotato monorepo*).
 - **UI-free harness (*The harness imports no window*):** No Go file of the module `harness` may import anything of `apps/desktop` or `github.com/egoist/mygo`, and neither is among what the module depends on. Both binaries build cleanly and run all harness logic with zero UI dependencies (*A headless command and no terminal UI*, *One Go module until someone outside imports the harness*).
@@ -72,7 +72,7 @@ Two constraints from [DESIGNS.md](../DESIGNS.md) and the layers of the repositor
 - **One door into the runtime:** The harness reaches the runtime through `host.Runner`. A list in the test names the 3 files that may import the runtime's `store`, each with its reason: the one that builds the stores, one that names a type of the Runner's API, and `recover.go`, which reads authoritative stored Records/holders and writes CAS-guarded settled/post-close titles (crash settlement runs through `host.Runner.Settle`).
 - **The harness's own package knows no provider:** the package `harness` imports neither `models/catalog`, `models/provider` nor `harness/accounts`; it asks for models through an interface it declares, and `harness/local` gives it `accounts`.
 - **The Client's side stays apart:** `harness/contract` imports nothing of the repository; `harness/client` and `harness/timeline` import, of the harness, only `contract`; and the window imports, of the harness, only `client`, `contract` and `timeline`. Only `cmd/gotato-desktop` and the tests at the root of `apps/desktop` import the harness's other packages.
-- **The harness tier carries no UI:** A test lists everything the module `harness` depends on, `cmd/gotato` included, and fails when the window or the UI toolkit is among it.
+- **Dependency checks** cover the harness library and its tests. They reject imports of the command module, `adapters/mcp` and the MCP Go SDK. Both harness modules exclude the window and the UI toolkit.
 
 <a id="harness-spec-architecture-ownership"></a>
 ## Ownership split and logical services
@@ -81,7 +81,7 @@ Two constraints from [DESIGNS.md](../DESIGNS.md) and the layers of the repositor
 |---|---|---|---|
 | **Entry points** | `cmd/gotato-desktop/`, `harness/cmd/gotato/` | Client startup, Daemon self-spawn (`os.Executable()` with `Setsid: true` when no Daemon socket answers), `daemon` mode, the command's flags, text and JSONL output | Business logic, tool loops, state machines |
 | **Session & Orchestration Service** | `harness/` | `host.Runner` admission, multi-agent `spawn`/`send`/`peek`, collaboration groups and orchestration metadata (`Session.Metadata`), harness-framed completion callbacks and peer envelopes, persisted `after`/`every`/`cron` Scheduler, Objective State Machine, the Agent's Semantic State as reported, lease manager | `window/` or MyGo imports; UI layout state; Runtime internal shortcuts |
-| **Service Registry & MCP Pool** | `harness/` | `atomic.Pointer[CatalogSnapshot]`, file watching/diffing, per-Run `Acquire`/`Release`, shared MCP client pool (`adapters/mcp`), Connection Draining on snapshot retirement | Direct UI updates; rewriting an in-flight Run's prefix |
+| **Service Registry and optional MCP adapter** | `harness/registry`, `harness/cmd/mcp` | Workspace snapshots, per-Run tool selection, shared connections and their release | Direct UI updates or changes to an in-flight Run's prefix |
 | **Shared Sandbox / Execution Service** | `harness/` | Shared workspace execution for minimal env tools (`read`, `write`, `edit`, `bash`) and `view`, background tasks, changed-file & read-file ledger | Dedicated `search` tool; per-tool approval prompts |
 | **Store Service & Model Gateway** | `harness/`, `harness/accounts` | File store (later SQLite if needed), `Liveness`, `Claim`/`Epoch`, `adapters/http` SSE transport, a person's keys and choices over the providers of `models` | UI-specific state; custom runtime forks; knowledge of a provider |
 | **Gotato Runtime** | the modules `models`, the root and `adapters/*` | Loop, `Session`, `Record`, Context builder, Compaction, `host.Runner` Claim/Drain/`NotWriter`, HTTP/SSE adapter, MCP adapter | `Subagent` / `Progress` types, coding tools, UI views |

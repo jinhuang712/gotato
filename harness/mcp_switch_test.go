@@ -5,11 +5,14 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/record"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // serversFor asks for the MCP servers of a Session, by name.
@@ -46,9 +49,10 @@ func serversByName(list contract.SessionMCPServerList) map[string]contract.Sessi
 // asked for its tools; no other Session loses it, and it comes back.
 func TestAServerIsOffForOneSessionAlone(t *testing.T) {
 	t.Parallel()
-	fix, more := newMCPEcho(t), newMCPEcho(t)
+	fix, more := newFakeServer(echoTool{}), newFakeServer(echoTool{})
+	fix.process = &contract.MCPProcess{PID: 7, MemoryBytes: 1 << 20}
 	model := testkit.NewFuncModel(func(context.Context, models.ModelRequest) (testkit.Script, error) { return testkit.Text("done"), nil })
-	r, _ := mcpRig(t, map[string]any{"fix": map[string]any{"url": fix.url}, "more": map[string]any{"url": more.url}}, withModel(model))
+	r, _ := mcpRig(t, map[string]*fakeServer{"fix": fix, "more": more}, withModel(model))
 	one, other := r.create(t.TempDir()), r.create(t.TempDir())
 	if status, servers := r.switchServer(one.ID, "fix", true); status != http.StatusOK || !servers["fix"].Off || servers["more"].Off {
 		t.Fatalf("turning fix off = %d and %+v", status, servers)
@@ -61,7 +65,7 @@ func TestAServerIsOffForOneSessionAlone(t *testing.T) {
 		}
 	}
 	expect("off before the first Run", one.ID, 1, "more.echo")
-	if fix.sessions() != 0 {
+	if fix.lists.Load() != 0 {
 		t.Error("a server that is off was started")
 	}
 	expect("the other Session", other.ID, 1, "fix.echo", "more.echo")
@@ -76,6 +80,9 @@ func TestAServerIsOffForOneSessionAlone(t *testing.T) {
 	if !servers["more"].Off || servers["fix"].Off || servers["more"].Disabled {
 		t.Errorf("the servers of the Session = %+v", servers)
 	}
+	if got := servers["fix"].Process; got == nil || got.PID != 7 || servers["more"].Process != nil {
+		t.Errorf("the processes of the servers are %+v and %+v, want that of fix alone", got, servers["more"].Process)
+	}
 	// What the model read of a server stays in its context after the switch.
 	if fixed, gone := servers["fix"].Told["echo"], servers["more"].Told["echo"]; fixed == 0 || gone == 0 {
 		t.Errorf("the definitions take %d and %d tokens, want some of both", fixed, gone)
@@ -89,7 +96,6 @@ func TestAServerIsOffForOneSessionAlone(t *testing.T) {
 // server turned off, and has those of one turned on.
 func TestAServerIsSwitchedWhileARunGoes(t *testing.T) {
 	t.Parallel()
-	url := func() map[string]any { return map[string]any{"url": newMCPEcho(t).url} }
 	var r *rig
 	var id string
 	model := testkit.NewFuncModel(func(_ context.Context, req models.ModelRequest) (testkit.Script, error) {
@@ -103,7 +109,7 @@ func TestAServerIsSwitchedWhileARunGoes(t *testing.T) {
 		}
 		return testkit.Text("done"), nil
 	})
-	r, _ = mcpRig(t, map[string]any{"fix": url(), "late": url()}, withModel(model))
+	r, _ = mcpRig(t, map[string]*fakeServer{"fix": newFakeServer(echoTool{}), "late": newFakeServer(echoTool{})}, withModel(model))
 	id = r.create(t.TempDir()).ID
 	r.switchServer(id, "late", true)
 	r.completes(id, contract.Prompt{Text: "go"}, 1)
@@ -130,7 +136,7 @@ func TestAServerIsSwitchedWhileARunGoes(t *testing.T) {
 // another Daemon reads the switch from the store.
 func TestTheSwitchOfAServerIsKept(t *testing.T) {
 	t.Parallel()
-	servers := map[string]any{"fix": map[string]any{"url": newMCPEcho(t).url}}
+	servers := map[string]*fakeServer{"fix": newFakeServer(echoTool{})}
 	model := testkit.NewFuncModel(func(_ context.Context, req models.ModelRequest) (testkit.Script, error) {
 		if strings.Contains(testkit.UserText(req), "delegate") && len(testkit.ToolResults(req)) == 0 {
 			return testkit.ToolCalls(spawnOf(t, "c1", contract.SpawnArgs{Prompt: "help", Mode: contract.SpawnModeNotify})), nil
@@ -162,7 +168,7 @@ func TestTheSwitchOfAServerIsKept(t *testing.T) {
 
 func TestTheSwitchOfAServerRefuses(t *testing.T) {
 	t.Parallel()
-	r, global := mcpRig(t, map[string]any{"fix": map[string]any{"url": newMCPEcho(t).url}}, withModel(testkit.NewFakeModel()))
+	r, provider := mcpRig(t, map[string]*fakeServer{"fix": newFakeServer(echoTool{})}, withModel(testkit.NewFakeModel()))
 	s := r.create("")
 	if status, _ := r.switchServer(s.ID, "none", true); status != http.StatusNotFound {
 		t.Errorf("an unknown server = %d", status)
@@ -174,12 +180,75 @@ func TestTheSwitchOfAServerRefuses(t *testing.T) {
 		t.Errorf("an unknown Session = %d", status)
 	}
 	r.switchServer(s.ID, "fix", true)
-	writeMCPServers(t, global, map[string]any{})
+	provider.edit(nil)
 	if status, servers := r.switchServer(s.ID, "fix", false); status != http.StatusOK || len(servers) != 0 {
 		t.Errorf("turning on a server that left the file = %d and %+v", status, servers)
 	}
-	none := newRig(t, testkit.NewFakeModel(), func(*testConfig) {})
-	if got := none.serversFor(none.create("").ID); len(got) != 0 {
-		t.Errorf("with no MCP servers a Session has %+v", got)
+}
+
+// readRecords counts how often a Record is read.
+type readRecords struct {
+	*store.MemoryStore
+	reads atomic.Int32
+}
+
+func (r *readRecords) Load(ctx context.Context, id string) (record.Loaded, error) {
+	r.reads.Add(1)
+	return r.MemoryStore.Load(ctx, id)
+}
+
+// With no server to show, looking at those of a Session reads no more of its
+// Record than without MCP, and asks for no process. A Client that shows them
+// looks every few seconds.
+func TestLookingAtNoServersReadsNoHistory(t *testing.T) {
+	t.Parallel()
+	look := func(provider ToolProvider) int32 {
+		t.Helper()
+		records := &readRecords{MemoryStore: store.NewMemoryStore()}
+		r := newRig(t, nil, func(c *testConfig) {
+			withModel(testkit.NewFakeModel(testkit.Text("done")))(c)
+			c.Store, c.ToolProvider = store.Store{Records: records, Liveness: records}, provider
+		})
+		s := r.create(t.TempDir())
+		r.completes(s.ID, contract.Prompt{Text: "hi"}, 1)
+		before := records.reads.Load()
+		r.serversFor(s.ID)
+		return records.reads.Load() - before
+	}
+	none, one := newFakeProvider(t, nil), newFakeProvider(t, map[string]*fakeServer{"fix": newFakeServer(echoTool{})})
+	without, empty, shown := look(nil), look(none), look(one)
+	if empty != without || none.measured.Load() != 0 {
+		t.Errorf("with no server the Record was read %d times and the processes %d, want %d and 0", empty, none.measured.Load(), without)
+	}
+	if shown <= without || one.measured.Load() != 1 {
+		t.Errorf("with a server the Record was read %d times and the processes %d, want more than %d and 1", shown, one.measured.Load(), without)
+	}
+}
+
+// What a schedule starts has the servers of the Session that made it as they
+// are when it fires, whether it begins afresh or from that Session's context.
+func TestAScheduledSessionHasTheSwitchOfItsParent(t *testing.T) {
+	t.Parallel()
+	r, _ := mcpRig(t, map[string]*fakeServer{"fix": newFakeServer(echoTool{})}, withModel(testkit.NewFakeModel(testkit.Text("done"))))
+	parent := r.create(t.TempDir())
+	r.completes(parent.ID, contract.Prompt{Text: "first"}, 1)
+	model, effort, err := r.h.choose(r.h.setup(), facts{}, contract.Prompt{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, off := range []bool{true, false} {
+		r.switchServer(parent.ID, "fix", off)
+		for _, from := range []string{contract.SpawnContextFresh, contract.SpawnContextFork} {
+			for _, mode := range []string{contract.SpawnModeNotify, contract.SpawnModeDetach} {
+				entry := scheduleEntry{ID: "s1", ParentSession: parent.ID, Context: from, Mode: mode, Model: model, Effort: effort}
+				child, err := r.h.createSpawnedSession(t.Context(), r.h.scheduledLaunch(entry))
+				if err != nil {
+					t.Fatalf("%s, %s: %v", from, mode, err)
+				}
+				if got := r.serversFor(child.ID)["fix"].Off; got != off {
+					t.Errorf("%s, %s: the server is off = %v, want %v as for the parent", from, mode, got, off)
+				}
+			}
+		}
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"runtime/debug"
 	"strings"
 
+	"github.com/jinhuang712/gotato/harness"
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
@@ -23,7 +24,19 @@ type Command struct {
 	Preferences    func(home string, args []string) (any, error)
 	PreferenceHelp string
 	OpenDesktop    func(session string) error
-	jsonErrors     bool
+	// NewToolProvider makes the extension of a harness this program runs, the
+	// Daemon's or that of --temporary, from the person's configuration
+	// directory. The harness closes it. Nil builds the harness without one.
+	NewToolProvider func(globalDir string) harness.ToolProvider
+	jsonErrors      bool
+}
+
+// toolProvider is the extension of a harness on globalDir, or nil.
+func (cmd Command) toolProvider(globalDir string) harness.ToolProvider {
+	if cmd.NewToolProvider == nil {
+		return nil
+	}
+	return cmd.NewToolProvider(globalDir)
 }
 
 // Execute writes results to stdout and diagnostics to stderr and returns the
@@ -66,7 +79,7 @@ func (cmd Command) dispatch(args []string, in io.Reader, out, stderr io.Writer) 
 		return err
 	}
 	if isDaemon(args) {
-		return runDaemon()
+		return cmd.runDaemon()
 	}
 	switch args[0] {
 	case "--version", "version":

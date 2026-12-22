@@ -58,7 +58,7 @@ func (h *Harness) setSessionMCPServer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.hub.send(contract.NoticeSessions)
-	h.hub.send(contract.NoticeMCPServers)
+	h.tellMCP()
 	writeJSON(w, http.StatusOK, h.mcpServersFor(r.Context(), id, off))
 }
 
@@ -97,17 +97,24 @@ func (h *Harness) switchMCPServer(ctx context.Context, id string, request contra
 }
 
 func (h *Harness) hasMCPServer(name string) bool {
-	return h.cfg.MCP != nil && slices.ContainsFunc(h.cfg.MCP.List().Servers, func(s contract.MCPServerInfo) bool { return s.Name == name })
+	servers := h.mcp()
+	return servers != nil && slices.ContainsFunc(servers.Servers(), func(s contract.MCPServerInfo) bool { return s.Name == name })
 }
 
 // mcpServersFor is every server as the Session has it.
 func (h *Harness) mcpServersFor(ctx context.Context, id string, off []string) contract.SessionMCPServerList {
 	list := contract.SessionMCPServerList{Servers: []contract.SessionMCPServer{}}
-	if h.cfg.MCP == nil {
+	servers := h.mcp()
+	if servers == nil {
 		return list
 	}
-	told, processes := h.toldOfMCP(ctx, id), h.cfg.MCP.Processes(ctx)
-	for _, info := range h.cfg.MCP.List().Servers {
+	infos := servers.Servers()
+	if len(infos) == 0 {
+		// A Client that shows the servers asks every few seconds: with none, no history and no process is read for it.
+		return list
+	}
+	told, processes := h.toldOfMCP(ctx, id), servers.Processes(ctx)
+	for _, info := range infos {
 		server := contract.SessionMCPServer{MCPServerInfo: info, Off: slices.Contains(off, info.Name), Told: told[info.Name]}
 		if process, ok := processes[info.Name]; ok {
 			server.Process = &process

@@ -26,7 +26,7 @@ func isDaemon(args []string) bool {
 // shutdown request, or the end of its last lease. A Client starts it as
 // `<this program> daemon` when it finds none of this build, and names the
 // folder of its socket in the environment.
-func runDaemon() error {
+func (cmd Command) runDaemon() error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return fmt.Errorf("find the home directory: %w", err)
@@ -35,7 +35,7 @@ func runDaemon() error {
 	if dir := os.Getenv(client.EnvRunDir); dir != "" {
 		dirs.Run = dir
 	}
-	return local.ServeDaemon(dirs, os.Stderr)
+	return local.ServeDaemon(dirs, cmd.toolProvider(dirs.Global), os.Stderr)
 }
 
 // connect finds the Daemon of this build under a home directory, or starts

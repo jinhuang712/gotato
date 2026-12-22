@@ -63,6 +63,12 @@ type Compactor struct {
 	// Merge says how many of the oldest Segments a merge replaces; nil is
 	// OldestToHalf.
 	Merge Picker
+	// ThroughCall words the Segments that CodeSegments and a merge write for a
+	// model that runs read_result and read_segment through call, as
+	// ReadBack.ThroughCall words their pages. host.Runner sets it by where it
+	// puts the two for the Agent, whatever the profile holds. A Segment already
+	// written keeps its words.
+	ThroughCall bool
 }
 
 func (c Compactor) trigger() Trigger {

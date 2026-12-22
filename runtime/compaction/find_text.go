@@ -31,9 +31,22 @@ func (r ReadBack) findText(ctx context.Context, in readSegmentInput) (string, er
 			return "There are no closed segments in this conversation yet.", nil
 		}
 	}
+	body, err := r.foundText(ctx, numbers, in.Find)
+	if err != nil {
+		return "", err
+	}
+	name := fmt.Sprintf("%q", in.Find)
+	return r.page(frame{name: name, head: bodyHead("Search for", name, body), more: func(next int) string {
+		return r.searchCall(in, next)
+	}}, in.Page, linesOf(body))
+}
+
+// foundText is what a search for find in the Segments numbered numbers answers:
+// the lines it found, and whether some originals are gone.
+func (r ReadBack) foundText(ctx context.Context, numbers []int, find string) (string, error) {
 	var lines []string
 	gone := false
-	want := strings.ToLower(strings.TrimSpace(in.Find))
+	want := strings.ToLower(strings.TrimSpace(find))
 	for _, number := range numbers {
 		found, complete, err := r.findInSegment(ctx, number, want)
 		if err != nil {
@@ -49,11 +62,19 @@ func (r ReadBack) findText(ctx context.Context, in readSegmentInput) (string, er
 	if gone {
 		body += "\nSome messages were removed from the Record and could not be searched."
 	}
-	more := fmt.Sprintf("%s(find=%q", ref.ReadSegment, in.Find)
-	if in.Segment != 0 {
-		more += fmt.Sprintf(", segment=%d", in.Segment)
+	return body, nil
+}
+
+// searchCall writes the call that reads the page next of the search in.
+func (r ReadBack) searchCall(in readSegmentInput, next int) string {
+	if r.ThroughCall {
+		return throughCall(ref.ReadSegment, readSegmentInput{Segment: in.Segment, Find: in.Find, Page: next})
 	}
-	return r.pageOf("Search for", fmt.Sprintf("%q", in.Find), body, in.Page, more)
+	where := ""
+	if in.Segment != 0 {
+		where = fmt.Sprintf(", segment=%d", in.Segment)
+	}
+	return fmt.Sprintf("%s(find=%q%s, page=%d)", ref.ReadSegment, in.Find, where, next)
 }
 
 // findInSegment returns the lines of one Segment's originals that hold want, and

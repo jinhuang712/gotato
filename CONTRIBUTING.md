@@ -16,7 +16,7 @@ A change to the Runtime passes one test first: would a Go service that embeds an
 <a id="contributing-set-up"></a>
 ## Set up
 
-The repository holds nine Go modules: `models`, `.` (the root), `adapters/http`, `adapters/mcp`, `harness`, `apps/desktop`, `bench/refservice`, `internal/cmd/gotato` and `eval`. Each of them needs Go 1.27.4 or newer, and nothing else: the tests run with no network and no model provider.
+The repository holds ten Go modules: `models`, `.` (the root), `adapters/http`, `adapters/mcp`, `harness`, `harness/cmd`, `apps/desktop`, `bench/refservice`, `internal/cmd/gotato` and `eval`. Each of them needs Go 1.27.4 or newer, and nothing else: the tests run with no network and no model provider.
 
 <a id="contributing-make-a-change"></a>
 ## Make a change
@@ -65,4 +65,4 @@ Once the workspace Go dependencies and checks pass:
 2. **Package locally:** Run `scripts/desktop-dmg.sh --arch all --version <ver>` on macOS to generate both `.dmg` files and `SHA256SUMS.txt` under `apps/desktop/build/dist/`.
 3. **Optional Developer ID signing & Apple notarization:** By default builds are ad-hoc signed (`-`). Set `APPLE_SIGN_IDENTITY` (plus `APPLE_NOTARY_PROFILE`, `APPLE_API_KEY_*`, or `APPLE_ID` / `APPLE_TEAM_ID` / `APPLE_APP_PASSWORD` locally, or configure repository secrets `MACOS_CERT_P12_BASE64`, `MACOS_CERT_PASSWORD`, `APPLE_SIGN_IDENTITY`, `APPLE_ID`, `APPLE_TEAM_ID`, and `APPLE_APP_PASSWORD` in GitHub Actions) for hardened-runtime signing and Apple notarization.
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.3 -->

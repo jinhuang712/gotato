@@ -55,14 +55,15 @@ The module root holds the monorepo entry docs, `project.pmo`, and Go module file
 | `runtime/store/storetest/` | The Store contract suite |
 | `internal/` | Shared packages (`text`, `hostlink`, `recordlink`), and our own test tools, which nobody outside the repository can import (`testkit`, `wireplay`, `reftasks`, `workload`, `layercheck`, `journaltest`, and `cmd/` with the test CLI `gotato`, `gotato-workload`, `gotato-weight`, and `gatewayconf`) |
 | `adapters/http/`, `adapters/mcp/` | Adapters, each a Go module of its own |
-| `harness/` | The harness, a Go module of its own that carries no window: the Daemon and the routes it serves (`harness/contract`), the Client of them (`harness/client`), what a Client shows of a Session (`harness/timeline`), a person's providers and keys (`harness/accounts`), the tools of a machine, and the headless command `gotato` |
+| `harness/` | The harness, a Go module of its own that carries no window: the Daemon and the routes it serves (`harness/contract`), the Client of them (`harness/client`), what a Client shows of a Session (`harness/timeline`), a person's providers and keys (`harness/accounts`), and the tools of a machine |
+| `harness/cmd/` | A separate Go module with the headless command `gotato` and the optional harness MCP adapter used by the command and Desktop |
 | `bench/refservice/` | The reference service that Runtime goals (`pmo list --kind eval --in runtime`) measure, a Go module of its own |
 | `apps/desktop/` | Gotato Desktop: the native window over the harness (`window`, `cmd/gotato-desktop`), and the product docs of the app, a Go module of its own |
 | `eval/` | The evaluation pipeline, a Go module of its own and a test tool with no contract: the tasks, the adapter of the harness's headless command, the trace, the metrics and the command `gotato-eval` (`docs/harness/specs/eval.md`); its first part is built |
 | `skills/` | Coding-agent skills shipped in the repo (`skills/gotato/SKILL.md`) |
 | `notes/` | Work notes, ignored by Git and never committed |
 
-There are nine Go modules: `models`, the root (`.`), `adapters/http`, `adapters/mcp`, `harness`, `internal/cmd/gotato`, `bench/refservice`, `apps/desktop`, and `eval`. CI checks each of them, and each needs the newest stable Go.
+There are ten Go modules: `models`, the root (`.`), `adapters/http`, `adapters/mcp`, `harness`, `harness/cmd`, `internal/cmd/gotato`, `bench/refservice`, `apps/desktop`, and `eval`. CI checks each of them, and each needs the newest stable Go.
 
 <a id="agents-while-you-work"></a>
 ## While you work
@@ -192,11 +193,12 @@ Exported names follow one set of rules, so a reader can guess a name before look
    | Anything in the root module (`core`, `runtime`, `internal`) | `.` |
    | `host`, or a type the HTTP API uses (`host.Runner`, `record.Info`) | `adapters/http` too |
    | `ToolSet`, `Tool` or `ToolResult` | `adapters/mcp` too |
-   | `adapters/mcp` | `harness` and `apps/desktop` too, since the harness gives its Sessions the tools of MCP servers through it |
+   | `adapters/mcp` | `harness/cmd` and `apps/desktop` too |
    | The CLI, or a package it drives | `internal/cmd/gotato` too |
    | The reference service, or a package it embeds | `bench/refservice` too |
    | `core`, `runtime` or `adapters/http` changes, or the harness itself | `harness` too |
-   | The harness, or `apps/desktop` itself | `apps/desktop` too |
+   | The harness | `harness/cmd` and `apps/desktop` too |
+   | `harness/cmd`, or `apps/desktop` itself | `apps/desktop` too |
    | `models`, `core`, or `eval` itself | `eval` too |
 
    The script skips lint, with a note, when `golangci-lint` is missing or was built with an older Go than the module targets. CI runs the same script on each module, and there a skipped lint fails the run.

@@ -135,7 +135,8 @@ const (
 	// NoticeWorkspaces says the list of named Workspaces, or one of them,
 	// changed through the Daemon.
 	NoticeWorkspaces = "workspaces"
-	// NoticeMCPServers says MCPFile was changed through the Daemon.
+	// NoticeMCPServers says MCPFile was changed through the Daemon, or was found
+	// changed as a Run was admitted.
 	NoticeMCPServers = "mcp-servers"
 )
 
@@ -173,6 +174,9 @@ type Status struct {
 	Leases    Leases    `json:"leases"`
 	// Running are the Sessions with a Run in flight in this Daemon.
 	Running []RunningSession `json:"running,omitempty"`
+	// Extensions are the optional parts this Daemon was built with, such as
+	// ExtensionMCP. A Daemon with none answers an empty list.
+	Extensions []string `json:"extensions"`
 }
 
 // RunningSession is a Session with a Run in flight.

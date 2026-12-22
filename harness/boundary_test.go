@@ -4,6 +4,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
@@ -23,7 +24,16 @@ const (
 	storeModule    = rootModule + "/runtime/store"
 	testkitModule  = rootModule + "/internal/testkit"
 	mygoModule     = "github.com/egoist/mygo"
+	// commandModule is the module of the commands and of the optional MCP
+	// adapter, nested in this one's folder.
+	commandModule    = harnessModule + "/cmd"
+	mcpAdapterModule = rootModule + "/adapters/mcp"
+	mcpSDKModule     = "github.com/modelcontextprotocol/go-sdk"
 )
+
+// optionalModules are what the harness reaches through its ToolProvider port, so
+// that a program without MCP carries none of it.
+var optionalModules = []string{commandModule, mcpAdapterModule, mcpSDKModule}
 
 // storeImporters are the files of the harness that may import the runtime's
 // store package, apart from test files. The harness reaches the runtime through
@@ -42,6 +52,7 @@ var storeImporters = []string{
 // - no package of the harness may import gotato's internal/ packages, with one
 // exception: a _test.go file may import internal/testkit, and nothing else under internal/;
 // - no package of the harness may import apps/desktop or mygo;
+// - no package of the harness, tests included, may import what optionalModules lists;
 // - contract imports no package of this repository;
 // - client and timeline import, of the harness, only contract;
 // - the runtime's store package is imported only by the files of storeImporters and by tests;
@@ -71,6 +82,9 @@ func boundaryProblems(rel string, imports []string) []string {
 		if hasPrefixOrEq(path, desktopModule) || hasPrefixOrEq(path, mygoModule) {
 			problems = append(problems, rel+" imports "+path+"; the harness and headless command stay free of the desktop app and UI toolkit")
 		}
+		if inAny(path, optionalModules) {
+			problems = append(problems, rel+" imports "+path+"; the harness reaches MCP through its ToolProvider port")
+		}
 		if harnessRoot && (hasPrefixOrEq(path, catalogModule) || hasPrefixOrEq(path, providerModule) || hasPrefixOrEq(path, harnessModule+"/accounts")) {
 			problems = append(problems, rel+" imports "+path+"; the package harness reaches models through its Models interface")
 		}
@@ -82,10 +96,21 @@ func hasPrefixOrEq(path, prefix string) bool {
 	return path == prefix || strings.HasPrefix(path, prefix+"/")
 }
 
+// inAny reports whether path is in one of modules.
+func inAny(path string, modules []string) bool {
+	return slices.ContainsFunc(modules, func(module string) bool { return hasPrefixOrEq(path, module) })
+}
+
+// isNestedModule reports whether dir is the root of a Go module.
+func isNestedModule(dir string) bool {
+	_, err := os.Stat(filepath.Join(dir, "go.mod"))
+	return err == nil
+}
+
 // TestBoundaries enforces that the harness imports only the public API of the
 // Gotato runtime (never internal/, apart from internal/testkit in a test) and
-// that the harness and headless command remain independent of the desktop app
-// and its UI toolkit.
+// that the harness remains independent of the desktop app, its UI toolkit and
+// MCP. A module nested in its folder, such as cmd, checks its own.
 func TestBoundaries(t *testing.T) {
 	t.Parallel()
 	_, file, _, ok := runtime.Caller(0)
@@ -100,7 +125,7 @@ func TestBoundaries(t *testing.T) {
 		}
 		if entry.IsDir() {
 			name := entry.Name()
-			if path != root && (name == "testdata" || name == "vendor" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_")) {
+			if path != root && (name == "testdata" || name == "vendor" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || isNestedModule(path)) {
 				return fs.SkipDir
 			}
 			return nil
@@ -155,9 +180,13 @@ func TestBoundaryProblemsChecksForbiddenEdges(t *testing.T) {
 		{"rig_test.go", []string{testkitModule + "/sub"}, 1},
 		{"accounts/setup.go", []string{desktopModule + "/window"}, 1},
 		{"accounts/setup.go", []string{"github.com/egoist/mygo/ui"}, 1},
-		{"cmd/gotato/main.go", []string{rootModule + "/core", harnessModule + "/local", harnessModule + "/client"}, 0},
-		{"cmd/gotato/main.go", []string{desktopModule + "/window"}, 1},
-		{"cmd/gotato/main.go", []string{"github.com/egoist/mygo"}, 1},
+		{"cli/command.go", []string{rootModule + "/core", harnessModule, harnessModule + "/local", harnessModule + "/client"}, 0},
+		{"cli/command.go", []string{desktopModule + "/window"}, 1},
+		{"cli/command.go", []string{"github.com/egoist/mygo"}, 1},
+		{"local/local.go", []string{commandModule + "/mcp"}, 1},
+		{"local/mcp_test.go", []string{commandModule + "/mcp/mcppool"}, 1},
+		{"mcp.go", []string{mcpAdapterModule}, 1},
+		{"mcp_test.go", []string{mcpSDKModule + "/mcp"}, 1},
 		{"contract/daemon.go", []string{"time", "encoding/json"}, 0},
 		{"contract/daemon.go", []string{rootModule + "/runtime/record"}, 1},
 		{"contract/daemon.go", []string{harnessModule + "/client"}, 1},
@@ -184,30 +213,40 @@ func TestBoundaryProblemsChecksForbiddenEdges(t *testing.T) {
 			t.Errorf("%s with %v: got %d problems (%v), want %d", tc.rel, tc.imports, len(got), got, tc.want)
 		}
 	}
-	if !slices.Equal(boundaryProblems("cmd/gotato/main.go", nil), nil) {
+	if !slices.Equal(boundaryProblems("cli/command.go", nil), nil) {
 		t.Error("expected empty problems for empty imports")
 	}
 }
 
-// TestHarnessTierCarriesNoUI checks the whole dependency closure of the
-// harness and of the headless command, which is what a deployment carries: no
-// package of the desktop app or of the UI toolkit is in it.
-func TestHarnessTierCarriesNoUI(t *testing.T) {
+// TestHarnessTierCarriesNoUIAndNoMCP checks the whole dependency closure of the
+// harness, its tests included: no package of the desktop app, of the UI toolkit
+// or of MCP is in it, and go.mod asks for no module of them.
+func TestHarnessTierCarriesNoUIAndNoMCP(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
 		t.Skip("lists the dependencies with the go command")
 	}
-	out, err := exec.Command("go", "list", "-deps", "./...").Output()
+	out, err := exec.Command("go", "list", "-deps", "-test", "./...").Output()
 	if err != nil {
-		t.Fatalf("go list -deps: %v", err)
+		t.Fatalf("go list -deps -test: %v", err)
 	}
+	forbidden := append([]string{mygoModule, desktopModule}, optionalModules...)
 	deps := strings.Fields(string(out))
-	if !slices.Contains(deps, harnessModule) || !slices.Contains(deps, harnessModule+"/cmd/gotato") {
-		t.Fatalf("the closure of ./... lacks the package harness or the headless command: %v", deps)
+	if !slices.Contains(deps, harnessModule) || !slices.Contains(deps, harnessModule+"/cli") {
+		t.Fatalf("the closure of ./... lacks the package harness or the shared command: %v", deps)
 	}
 	for _, dep := range deps {
-		if hasPrefixOrEq(dep, mygoModule) || hasPrefixOrEq(dep, desktopModule) {
-			t.Errorf("the harness tier depends on %s; it carries no package of the desktop app or the UI toolkit", dep)
+		if inAny(dep, forbidden) {
+			t.Errorf("the harness tier depends on %s; it carries no package of the desktop app, the UI toolkit or MCP", dep)
+		}
+	}
+	mod, err := os.ReadFile("go.mod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for word := range strings.FieldsSeq(string(mod)) {
+		if inAny(word, forbidden) {
+			t.Errorf("go.mod asks for %s; a program without MCP downloads none of it", word)
 		}
 	}
 }

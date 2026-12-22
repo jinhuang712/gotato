@@ -81,7 +81,8 @@ type ToolSet struct {
 //   - ToolSources: Tools that change between Turns, asked again at the
 //     start of each Turn. A ToolSet is not a ToolSources entry.
 //   - PickSources: Tools that change between Turns and that no request
-//     declares. The Model finds them with pick and runs them with call.
+//     declares. The Model finds them with pick and runs them with call. In
+//     such a profile read_result and read_segment are behind call too.
 //
 // A profile read from a store has the fields that are data: Name, Instruction,
 // ModelName and Model, Tools and ToolSets chosen from the Catalog, MaxEffect,
@@ -104,7 +105,11 @@ type AgentProfile struct {
 	// the Session: a Tool ID that two of them supply fails it whole, as any
 	// bad Tool does (models.Tool). A ToolSet goes in ToolSets instead.
 	ToolSources []core.ToolSource
-	// PickSources supply Tools behind call (core.WithPickSource).
+	// PickSources supply Tools behind call (core.WithPickSource). With one and
+	// no ReadBack of the profile's own, read_result and read_segment are
+	// behind call as well, and a spilled result, a Segment and a page tell the
+	// Model the call that runs them. The two keep their names, their Effect
+	// and what they return.
 	PickSources []core.ToolSource
 	// ToolSearcher replaces the built-in search of pick
 	// (core.ToolSearcher). Nil keeps the built-in one.
@@ -125,7 +130,8 @@ type AgentProfile struct {
 	Limits         *core.Limits
 	// ReadBack replaces the Tools that read back a Segment's Messages and a
 	// spilled Tool Result, and the page size of that read (core.ReadBack).
-	// Nil keeps the Runner's own, compaction.ReadBack over its store.
+	// Nil keeps the Runner's own, compaction.ReadBack over its store. The
+	// Tools of a ReadBack set here are declared, with PickSources or without.
 	ReadBack core.ReadBack
 	// RunTimeout bounds one Run of this profile; the Run settles as
 	// deadline_exceeded. Zero means DefaultRunTimeout, negative means no

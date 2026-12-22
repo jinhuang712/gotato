@@ -6,6 +6,7 @@ require (
 	github.com/egoist/mygo v1.0.0-beta.14
 	github.com/jinhuang712/gotato v0.3.10
 	github.com/jinhuang712/gotato/harness v0.1.1
+	github.com/jinhuang712/gotato/harness/cmd v0.0.0-00010101000000-000000000000
 	github.com/jinhuang712/gotato/models v0.1.1
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	golang.org/x/image v0.46.0
@@ -39,5 +40,7 @@ replace github.com/jinhuang712/gotato/adapters/http => ../../adapters/http
 replace github.com/jinhuang712/gotato/models => ../../models
 
 replace github.com/jinhuang712/gotato/harness => ../../harness
+
+replace github.com/jinhuang712/gotato/harness/cmd => ../../harness/cmd
 
 replace github.com/jinhuang712/gotato/adapters/mcp => ../../adapters/mcp

@@ -252,6 +252,11 @@ func headerText(info SegmentInfo, leavesOut bool) string {
 	case info.Recap != "":
 		upTo = fmt.Sprintf("The messages up to recap %d are word for word", number)
 	}
+	if info.throughCall {
+		return fmt.Sprintf("Segment %d. %s; reasoning,\nintermediate steps, tool calls and their results were left out. read_result returns what a ref\nstands for: %s\nlists tool calls, each with the ref of its result.\n%s returns the segment in full;\n%s searches all segments.",
+			number, upTo, throughCall(ref.ReadResult, readResultInput{Ref: ref.Calls(number, 1).String()}),
+			throughCall(ref.ReadSegment, readSegmentInput{Segment: number}), throughCall(ref.ReadSegment, readSegmentInput{Find: "text"}))
+	}
 	return fmt.Sprintf("Segment %[1]d. %[2]s; reasoning,\nintermediate steps, tool calls and their results were left out. read_result(ref) returns\nwhat a ref stands for: calls:%[1]d.1 lists tool calls, each with the ref of its result.\nread_segment(%[1]d) returns the segment in full; read_segment(find=\"text\") searches all segments.", number, upTo)
 }
 
@@ -259,12 +264,13 @@ func headerText(info SegmentInfo, leavesOut bool) string {
 // of them.
 func collect(closed []models.Message, settings SegmentSettings, info SegmentInfo, position func(models.MessageID) (core.MessagePosition, bool)) []item {
 	c := collector{
-		showRefs: info.Recap == "",
-		results:  resultsByCall(closed),
-		argChars: orDefault(settings.ArgChars, defaultArgChars),
-		limit:    orDefault(settings.MessageTokens, defaultMessageTokens),
-		number:   info.Number,
-		position: position,
+		showRefs:    info.Recap == "",
+		results:     resultsByCall(closed),
+		argChars:    orDefault(settings.ArgChars, defaultArgChars),
+		limit:       orDefault(settings.MessageTokens, defaultMessageTokens),
+		number:      info.Number,
+		position:    position,
+		throughCall: info.throughCall,
 	}
 	final := finalReplies(closed)
 	for i, message := range closed {
@@ -298,6 +304,8 @@ type collector struct {
 	position func(models.MessageID) (core.MessagePosition, bool)
 	items    []item
 	pending  []callLine
+	// throughCall words the line of a folded Message for read tools behind call.
+	throughCall bool
 }
 
 // resultsByCall maps each tool call's ID to its result among messages.
@@ -322,7 +330,7 @@ func (c *collector) flush() {
 // keep writes the kept Parts of a Message as an item of role, with the ref of
 // the Message, when any are left.
 func (c *collector) keep(role models.Role, message models.Message) {
-	parts := keptParts(message, c.limit, c.number)
+	parts := c.keptParts(message)
 	if len(parts) == 0 {
 		return
 	}
@@ -345,7 +353,7 @@ func (c *collector) notice(message models.Message) {
 		return
 	}
 	c.flush()
-	if parts := keptParts(message, c.limit, c.number); len(parts) > 0 {
+	if parts := c.keptParts(message); len(parts) > 0 {
 		c.items = append(c.items, item{role: models.RoleUser, parts: []models.ContentPart{noticePart(message.Notice.Kind, parts)}})
 	}
 }
@@ -444,20 +452,31 @@ func lastPerGroup(messages []models.Message, groups []string) map[int]bool {
 // tokens: its start and its end stay, with a line between them that says how
 // to read it whole. An image or a file becomes a placeholder, and reasoning is
 // left out.
-func keptParts(message models.Message, limit, number int) []models.ContentPart {
+func (c *collector) keptParts(message models.Message) []models.ContentPart {
 	size := textBytes(message.Parts)
-	if size <= limit*text.BytesPerToken {
+	if size <= c.limit*text.BytesPerToken {
 		out, _ := cutParts(message.Parts, size)
 		return out
 	}
-	end := max(limit/foldEndDivisor, 1) * text.BytesPerToken
+	end := max(c.limit/foldEndDivisor, 1) * text.BytesPerToken
 	out, _ := cutParts(message.Parts, end)
-	how := fmt.Sprintf("read_segment(%d)", number)
-	if ref.Safe(string(message.ID)) {
-		how = fmt.Sprintf("read_result(%q)", ref.Message(string(message.ID)))
-	}
-	fold := taggedPart(core.TagSegment, numberAttr(number), fmt.Sprintf("%d of the %d tokens of this message are folded here. %s returns it whole.", text.TokensOf(size-2*end), text.TokensOf(size), how))
+	fold := taggedPart(core.TagSegment, numberAttr(c.number), fmt.Sprintf("%d of the %d tokens of this message are folded here. %s returns it whole.", text.TokensOf(size-2*end), text.TokensOf(size), c.readWhole(message.ID)))
 	return append(out, withRef(fold, ref.Message(string(message.ID))), models.ContentPart{Kind: models.ContentKindText, Text: lastBytes(models.TextOf(message), end)})
+}
+
+// readWhole writes the call that returns the Message id whole: by its ref, or
+// with its Segment when the ID cannot stand in one.
+func (c *collector) readWhole(id models.MessageID) string {
+	name, safe := ref.Message(string(id)).String(), ref.Safe(string(id))
+	switch {
+	case safe && c.throughCall:
+		return throughCall(ref.ReadResult, readResultInput{Ref: name})
+	case safe:
+		return fmt.Sprintf("read_result(%q)", name)
+	case c.throughCall:
+		return throughCall(ref.ReadSegment, readSegmentInput{Segment: c.number})
+	}
+	return fmt.Sprintf("read_segment(%d)", c.number)
 }
 
 // lastBytes returns the last n bytes of s, less a rune cut in half.

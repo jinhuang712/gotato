@@ -60,7 +60,8 @@ func (r *Runner) buildSession(ctx context.Context, spec profile.AgentProfile, s 
 	if len(spec.PickSources) > 0 {
 		options = append(options, core.WithPickSource(pickedTools{source}))
 	}
-	options = append(options, core.WithToolSource(source), core.WithReadBack(r.readBack(spec, s)),
+	options = append(options, readBackOptions(spec, r.readBack(spec, s))...)
+	options = append(options, core.WithToolSource(source),
 		// A Tool switched off for the Session is never found by pick nor run by call.
 		core.WithToolFilter(source.active))
 	if spec.MaxEffect != models.ToolEffectUnspecified {

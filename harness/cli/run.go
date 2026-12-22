@@ -88,7 +88,7 @@ func (o options) preview(out io.Writer) error {
 // converse creates or selects the Session once. An optional window follows
 // that ID without submitting the prompt again.
 func (cmd Command) converse(ctx context.Context, home string, o options, out, notes io.Writer) (err error) {
-	c, closeHarness, err := open(ctx, home, o)
+	c, closeHarness, err := cmd.open(ctx, home, o)
 	if err != nil {
 		return err
 	}
@@ -133,9 +133,10 @@ func (o options) conversation(render renderer, after uint64) conversation {
 // open reaches the harness the options ask for: the Daemon, or a harness of
 // this process that keeps nothing. The function it returns closes what open
 // started.
-func open(ctx context.Context, home string, o options) (*client.Client, func() error, error) {
+func (cmd Command) open(ctx context.Context, home string, o options) (*client.Client, func() error, error) {
 	if o.temporary {
-		return serve(local.Config{GlobalDir: local.DirsOf(home).Global})
+		global := local.DirsOf(home).Global
+		return serve(local.Config{GlobalDir: global, ToolProvider: cmd.toolProvider(global)})
 	}
 	c, err := connect(ctx, home)
 	return c, func() error { return nil }, err

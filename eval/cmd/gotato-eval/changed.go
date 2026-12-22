@@ -41,8 +41,10 @@ var triggers = []trigger{
 	},
 	// The tools of the web. Their task reads the live web.
 	{paths: []string{"harness/web/"}, suites: []string{"web"}},
-	// MCP server pool, daemon routes, and MCP adapter.
-	{paths: []string{"adapters/mcp/", "harness/mcppool/", "harness/mcp.go"}, suites: []string{"mcp"}},
+	// MCP server pool, daemon routes, and MCP adapter. harness/cmd is the module
+	// of the commands, which holds the MCP servers and gives them to gotato;
+	// harness/mcppool is where an older tree keeps the pool.
+	{paths: []string{"adapters/mcp/", "harness/cmd/", "harness/mcppool/", "harness/mcp.go"}, suites: []string{"mcp"}},
 	// The protocol tools and the instruction.
 	{paths: []string{"harness/protocol/", "harness/registry/instruction.go"}, suites: []string{"smoke"}},
 	// The spawn tool: its description, its arguments and what a spawned Session is told.

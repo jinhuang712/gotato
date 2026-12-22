@@ -8,108 +8,115 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// MCPServers is where the Harness finds the MCP servers whose tools every
-// Agent has, and changes them. A Run holds them from its admission to its end.
-type MCPServers interface {
-	// Pin is the ToolSets of a Run being admitted, in a stable order, and keeps
-	// those servers from stopping or closing until release.
-	Pin() (sets []models.ToolSet, release func())
-	// List is every server by name, with how each stands, and what is wrong
-	// in the file that names them.
-	List() contract.MCPServerList
-	// Put adds a server, or replaces the one of its name.
-	Put(contract.MCPServer) (contract.MCPServerInfo, error)
-	// Change changes the parts of the server of a name that c gives.
-	Change(name string, c contract.ChangeMCPServer) (contract.MCPServerInfo, error)
-	// Remove takes the server of a name out.
-	Remove(name string) error
-	// Check connects the server of a name and lists its tools now, and
-	// answers how it stands.
-	Check(ctx context.Context, name string) (contract.MCPServerInfo, error)
+// ToolProvider is an extension that gives every Agent the tools of external
+// servers, such as MCP servers. The Harness knows none of its protocol: it
+// pins the servers for a Run and tells the model of their tools. It is safe for
+// concurrent use.
+type ToolProvider interface {
+	// Name is what contract.Status.Extensions calls the extension.
+	Name() string
+	// Pin reads the configuration once and keeps the servers that are on from
+	// stopping or closing until the pin is released. It starts none. A nil
+	// ToolPin means that none is on, and then there is nothing to release.
+	// changed reports that the configuration is another than the Clients were
+	// last told of.
+	Pin() (pin ToolPin, changed bool)
+	// Close closes every server. Whoever gave the provider to a Harness calls
+	// it once that Harness is closed.
+	Close() error
+}
+
+// ToolPin holds servers for a Run and for any follow-on Run under the same
+// admission.
+type ToolPin interface {
+	// Names are the servers it holds, in a stable order.
+	Names() []string
+	// List starts a server when it is stopped and lists its tools. A server
+	// that fails has none. Calls for different servers may run at once.
+	List(ctx context.Context, name string) ToolServer
+	// Release lets the servers go. The Harness calls it once.
+	Release()
+}
+
+// ToolServer is one server as a Run lists it: its tools have the IDs that call
+// takes, "<server>.<tool>".
+type ToolServer struct {
+	Name, Description string
+	Tools             []models.Tool
+}
+
+// mcpServers is what the routes ask of a ToolProvider whose servers are MCP
+// servers, beside the port. A provider without it has its tools and nothing of
+// MCP: no route, no server a Session can switch, and no NoticeMCPServers.
+type mcpServers interface {
+	// Servers is every server by name, with how each stands. It starts none
+	// and tells no Client.
+	Servers() []contract.MCPServerInfo
 	// Processes is what the process of each running server uses, by name.
 	Processes(ctx context.Context) map[string]contract.MCPProcess
+	// Mount adds the routes that manage the servers. A route calls changed
+	// once it changed them, which tells the Clients.
+	Mount(mux *http.ServeMux, changed func())
 }
 
-// errNoMCP refuses a change when the Harness has no MCP servers.
-var errNoMCP = models.ErrorOf(models.CodeInvalidArgument, "harness: this Daemon keeps no MCP servers, since it has no configuration directory to keep them in")
-
-// pinMCP pins the MCP servers for a Run being admitted, and returns them with
-// the release of the pin; with no servers it pins nothing.
-func (h *Harness) pinMCP() ([]models.ToolSet, func()) {
-	if h.cfg.MCP == nil {
-		return nil, func() {}
-	}
-	return h.cfg.MCP.Pin()
+// mcp is the ToolProvider as the MCP servers it has, or nil.
+func (h *Harness) mcp() mcpServers {
+	servers, _ := h.cfg.ToolProvider.(mcpServers)
+	return servers
 }
 
-// listMCPServers answers GET RouteMCPServers.
-func (h *Harness) listMCPServers(w http.ResponseWriter, _ *http.Request) {
-	list := contract.MCPServerList{Servers: []contract.MCPServerInfo{}}
-	if h.cfg.MCP != nil {
-		list = h.cfg.MCP.List()
+// tellMCP tells the Clients that the MCP servers changed, when there can be any.
+func (h *Harness) tellMCP() {
+	if h.mcp() != nil {
+		h.hub.send(contract.NoticeMCPServers)
 	}
-	writeJSON(w, http.StatusOK, list)
 }
 
-// putMCPServer answers POST RouteMCPServers.
-func (h *Harness) putMCPServer(w http.ResponseWriter, r *http.Request) {
-	var body contract.MCPServer
-	if !decode(w, r, &body) {
-		return
+// mountMCP adds the routes that manage the MCP servers.
+func (h *Harness) mountMCP(mux *http.ServeMux) {
+	if servers := h.mcp(); servers != nil {
+		servers.Mount(mux, h.tellMCP)
 	}
-	h.changeMCP(w, func(m MCPServers) (contract.MCPServerInfo, error) { return m.Put(body) })
 }
 
-// changeMCPServer answers POST RouteMCPServer.
-func (h *Harness) changeMCPServer(w http.ResponseWriter, r *http.Request) {
-	var body contract.ChangeMCPServer
-	if !decode(w, r, &body) {
-		return
+// pinMCP pins the servers of the ToolProvider for the Run of a Session being
+// admitted, and returns their release. With no provider, or none of its
+// servers on, the Run holds nothing.
+func (h *Harness) pinMCP(id string) (release func()) {
+	if h.cfg.ToolProvider == nil {
+		return func() {}
 	}
-	name := r.PathValue("id")
-	h.changeMCP(w, func(m MCPServers) (contract.MCPServerInfo, error) { return m.Change(name, body) })
+	held, changed := h.cfg.ToolProvider.Pin()
+	if changed {
+		h.tellMCP()
+	}
+	if held == nil {
+		return func() {}
+	}
+	drop := h.setMCPPin(id, held)
+	return func() {
+		drop()
+		held.Release()
+	}
 }
 
-// removeMCPServer answers DELETE RouteMCPServer.
-func (h *Harness) removeMCPServer(w http.ResponseWriter, r *http.Request) {
-	if h.cfg.MCP == nil {
-		writeError(w, errNoMCP)
-		return
+// extensions are the names of the extensions that are mounted, never nil.
+func (h *Harness) extensions() []string {
+	if h.cfg.ToolProvider == nil {
+		return []string{}
 	}
-	if err := h.cfg.MCP.Remove(r.PathValue("id")); err != nil {
-		writeError(w, err)
-		return
-	}
-	h.hub.send(contract.NoticeMCPServers)
-	w.WriteHeader(http.StatusNoContent)
+	return []string{h.cfg.ToolProvider.Name()}
 }
 
-// checkMCPServer answers POST RouteCheckMCPServer.
-func (h *Harness) checkMCPServer(w http.ResponseWriter, r *http.Request) {
-	if h.cfg.MCP == nil {
-		writeError(w, errNoMCP)
-		return
-	}
-	info, err := h.cfg.MCP.Check(r.Context(), r.PathValue("id"))
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, info)
-}
+// DecodeJSON reads the body of a request to a route of the MCP servers into into,
+// as strictly as the Daemon's own routes do: at most 1 MiB, with no unknown
+// field and nothing after the value. An empty body leaves into zero. It answers
+// the request itself and reports false when the body is wrong.
+func DecodeJSON(w http.ResponseWriter, r *http.Request, into any) bool { return decode(w, r, into) }
 
-// changeMCP runs a change of the MCP servers, tells the Clients, and answers
-// with the server it added or changed.
-func (h *Harness) changeMCP(w http.ResponseWriter, change func(MCPServers) (contract.MCPServerInfo, error)) {
-	if h.cfg.MCP == nil {
-		writeError(w, errNoMCP)
-		return
-	}
-	info, err := change(h.cfg.MCP)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	h.hub.send(contract.NoticeMCPServers)
-	writeJSON(w, http.StatusOK, info)
-}
+// WriteJSON answers a request to a route of the MCP servers with value as JSON.
+func WriteJSON(w http.ResponseWriter, status int, value any) { writeJSON(w, status, value) }
+
+// WriteError answers a request to a route of the MCP servers with err, as the
+// Daemon's own routes do: the status its code has, and no detail of a 5xx.
+func WriteError(w http.ResponseWriter, err error) { writeError(w, err) }

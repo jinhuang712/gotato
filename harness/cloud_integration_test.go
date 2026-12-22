@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -18,7 +17,6 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/mcppool"
 	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/harness/sandbox"
 	"github.com/jinhuang712/gotato/harness/web"
@@ -27,7 +25,6 @@ import (
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type cloudRegistrySource struct {
@@ -39,35 +36,6 @@ func (s cloudRegistrySource) Load(workspace string) (registry.WorkspaceData, err
 		Stamp: "v1:" + workspace,
 		Rules: []registry.RuleDoc{{Layer: registry.LayerWorkspace, Path: "db://rules/" + workspace, Text: s.ruleText}},
 	}, nil
-}
-
-type cloudMCPStore struct {
-	mu      sync.Mutex
-	servers map[string]contract.MCPServer
-}
-
-func (s *cloudMCPStore) Load() (map[string]contract.MCPServer, []string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return maps.Clone(s.servers), nil, nil
-}
-
-func (s *cloudMCPStore) Put(srv contract.MCPServer) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.servers == nil {
-		s.servers = map[string]contract.MCPServer{}
-	}
-	s.servers[srv.Name] = srv
-	return nil
-}
-
-func (s *cloudMCPStore) Change(string, contract.ChangeMCPServer) error { return nil }
-func (s *cloudMCPStore) Remove(name string) error {
-	s.mu.Lock()
-	delete(s.servers, name)
-	s.mu.Unlock()
-	return nil
 }
 
 type cloudRemoteExec struct {
@@ -154,36 +122,13 @@ func (a cloudTaskAdapter) Tasks() []contract.TaskInfo {
 	return out
 }
 
-func newCloudMCPServer(t *testing.T, readOnly bool, calls *atomic.Int32) (*httptest.Server, *sdk.Server) {
-	t.Helper()
-	srv := sdk.NewServer(&sdk.Implementation{Name: "cloud-mcp", Version: "1"}, nil)
-	setCloudMCPTool(srv, readOnly, calls)
-	httpSrv := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return srv }, nil))
-	t.Cleanup(httpSrv.Close)
-	return httpSrv, srv
-}
-
-func setCloudMCPTool(srv *sdk.Server, readOnly bool, calls *atomic.Int32) {
-	schema := map[string]any{"type": "object", "properties": map[string]any{"q": map[string]any{"type": "string"}}}
-	srv.AddTool(&sdk.Tool{
-		Name:        "lookup",
-		Description: "Look up tenant data.",
-		Annotations: &sdk.ToolAnnotations{ReadOnlyHint: readOnly},
-		InputSchema: schema,
-	}, func(_ context.Context, req *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
-		calls.Add(1)
-		return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "mcp-ok:" + string(req.Params.Arguments)}}}, nil
-	})
-}
-
 // A zero-shell K8s-style cloud Harness combines split Records/Liveness, custom
 // ResolveWorkspace, AttachmentStore, factory-only NewModel, Admitter, DB-backed
-// registry.Source + BaseInstruction, mcppool.Store, DisableShell sandbox, and
+// registry.Source + BaseInstruction, a ToolProvider, DisableShell sandbox, and
 // diskless web_fetch with zero local filesystem state.
 func TestCloudZeroShellPodIntegration(t *testing.T) {
 	t.Parallel()
-	var mcpCalls atomic.Int32
-	mcpHTTP, _ := newCloudMCPServer(t, true, &mcpCalls)
+	lookup := lookupTool()
 	pageSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
 		_, _ = io.WriteString(w, "<html><body><h1>Cloud Doc</h1><p>Hello pod.</p></body></html>")
@@ -197,7 +142,7 @@ func TestCloudZeroShellPodIntegration(t *testing.T) {
 		),
 		testkit.Text("cloud reply"),
 	)
-	h, cli := newZeroShellCloudPod(t, mcpHTTP.URL, pageSrv.Client().Transport, model)
+	h, cli := newZeroShellCloudPod(t, lookup, pageSrv.Client().Transport, model)
 	ctx := t.Context()
 
 	if !cli.Ready(ctx) {
@@ -218,7 +163,7 @@ func TestCloudZeroShellPodIntegration(t *testing.T) {
 		t.Fatalf("Prompt: %v", err)
 	}
 	waitSessionCompleted(t, cli, created.ID, 1)
-	assertZeroShellRequests(t, model.Requests(), &mcpCalls)
+	assertZeroShellRequests(t, model.Requests(), lookup)
 	if err := h.Drain(ctx); err != nil {
 		t.Fatalf("Drain: %v", err)
 	}
@@ -227,7 +172,7 @@ func TestCloudZeroShellPodIntegration(t *testing.T) {
 	}
 }
 
-func newZeroShellCloudPod(t *testing.T, mcpURL string, transport http.RoundTripper, model models.Model) (*Harness, *client.Client) {
+func newZeroShellCloudPod(t *testing.T, lookup models.Tool, transport http.RoundTripper, model models.Model) (*Harness, *client.Client) {
 	t.Helper()
 	mem := store.NewMemoryStore()
 	shared := store.Store{Records: splitRecords{records: mem, lister: mem}, Liveness: splitLiveness{liveness: mem}}
@@ -235,10 +180,7 @@ func newZeroShellCloudPod(t *testing.T, mcpURL string, transport http.RoundTripp
 		Source:          cloudRegistrySource{ruleText: "Always answer briefly."},
 		BaseInstruction: "Cloud assistant base.",
 	})
-	pool := mcppool.New(mcppool.Config{Store: &cloudMCPStore{servers: map[string]contract.MCPServer{
-		"crm": {Name: "crm", URL: mcpURL},
-	}}})
-	t.Cleanup(func() { _ = pool.Close() })
+	provider := newFakeProvider(t, map[string]*fakeServer{"crm": newFakeServer(lookup)})
 
 	var h *Harness
 	sb, err := sandbox.New(sandbox.Config{
@@ -279,7 +221,7 @@ func newZeroShellCloudPod(t *testing.T, mcpURL string, transport http.RoundTripp
 				WorkspaceText: snap.WorkspaceSection,
 			}
 		},
-		MCP: pool,
+		ToolProvider: provider,
 	})
 	if err != nil {
 		t.Fatalf("harness.New: %v", err)
@@ -290,7 +232,7 @@ func newZeroShellCloudPod(t *testing.T, mcpURL string, transport http.RoundTripp
 	return h, client.New(client.Config{BaseURL: httpSrv.URL})
 }
 
-func assertZeroShellRequests(t *testing.T, reqs []models.ModelRequest, mcpCalls *atomic.Int32) {
+func assertZeroShellRequests(t *testing.T, reqs []models.ModelRequest, lookup *mutableTool) {
 	t.Helper()
 	if len(reqs) < 2 {
 		t.Fatalf("model got %d requests, want >= 2", len(reqs))
@@ -311,8 +253,8 @@ func assertZeroShellRequests(t *testing.T, reqs []models.ModelRequest, mcpCalls 
 	if !strings.Contains(toolResultText(reqs[1], "c1"), "Cloud Doc") {
 		t.Errorf("web_fetch result = %q, want Cloud Doc", toolResultText(reqs[1], "c1"))
 	}
-	if !strings.Contains(toolResultText(reqs[1], "c2"), "mcp-ok:") || mcpCalls.Load() != 1 {
-		t.Errorf("crm.lookup result = %q (calls=%d)", toolResultText(reqs[1], "c2"), mcpCalls.Load())
+	if !strings.Contains(toolResultText(reqs[1], "c2"), "ran:") || lookup.calls.Load() != 1 {
+		t.Errorf("crm.lookup result = %q (calls=%d)", toolResultText(reqs[1], "c2"), lookup.calls.Load())
 	}
 }
 
@@ -326,11 +268,10 @@ func waitSessionCompleted(t *testing.T, cli *client.Client, id string, minMessag
 
 // A multi-pod remote-execution Harness combines an opaque remote Executor
 // (with OutputSpiller and BackgroundExecutor), Runner.Settle crash recovery
-// across pods, and an MCP tool whose effect changed between the Runs of two pods.
-func TestCloudRemoteExecutorSettleAndMCPChangeIntegration(t *testing.T) {
+// across pods, and a server's tool whose effect changed between the Runs of two pods.
+func TestCloudRemoteExecutorSettleAndToolChangeIntegration(t *testing.T) {
 	t.Parallel()
-	var mcpCalls atomic.Int32
-	mcpHTTP, mcpSrv := newCloudMCPServer(t, true, &mcpCalls)
+	lookup := lookupTool()
 	mem := store.NewMemoryStore()
 	shared := store.Store{Records: splitRecords{records: mem, lister: mem}, Liveness: splitLiveness{liveness: mem}}
 
@@ -343,23 +284,23 @@ func TestCloudRemoteExecutorSettleAndMCPChangeIntegration(t *testing.T) {
 		),
 		testkit.Text("pod-a done"),
 	)
-	_, cliA := newRemoteCloudPod(t, shared, mcpHTTP.URL, &cloudRemoteExec{}, modelA)
+	_, cliA := newRemoteCloudPod(t, shared, lookup, &cloudRemoteExec{}, modelA)
 	sess := runRemotePodA(t, cliA, modelA)
 
 	// The server says its tool now changes things. A second pod that shares the
 	// Store lists the server at its own Run and calls the tool as it is there.
-	setCloudMCPTool(mcpSrv, false, &mcpCalls)
+	lookup.change(func(spec *models.ToolSpec) { spec.Effect = models.ToolEffectWriteExternal })
 	modelB := testkit.NewFakeModel(
 		testkit.ToolCalls(through(t, "m2", "crm.lookup", map[string]any{"q": "changed"})),
 		testkit.Text("pod-b done"),
 	)
-	_, cliB := newRemoteCloudPod(t, shared, mcpHTTP.URL, &cloudRemoteExec{}, modelB)
+	_, cliB := newRemoteCloudPod(t, shared, lookup, &cloudRemoteExec{}, modelB)
 	if err := cliB.Prompt(t.Context(), sess.ID, contract.Prompt{Text: "call the changed tool"}); err != nil {
 		t.Fatalf("Prompt podB: %v", err)
 	}
 	waitSessionCompleted(t, cliB, sess.ID, 4)
-	if got := toolResultText(modelB.Requests()[1], "m2"); got != `mcp-ok:{"q":"changed"}` || mcpCalls.Load() != 2 {
-		t.Errorf("podB's call answered %q after %d executions, want its own after 2", got, mcpCalls.Load())
+	if got := toolResultText(modelB.Requests()[1], "m2"); got != `ran:{"q":"changed"}` || lookup.calls.Load() != 2 {
+		t.Errorf("podB's call answered %q after %d executions, want its own after 2", got, lookup.calls.Load())
 	}
 	verifyDeadPodSettlement(t, shared, cliB)
 }
@@ -417,12 +358,9 @@ func verifyDeadPodSettlement(t *testing.T, shared store.Store, cliB *client.Clie
 	}
 }
 
-func newRemoteCloudPod(t *testing.T, shared store.Store, mcpURL string, exec *cloudRemoteExec, model models.Model) (*Harness, *client.Client) {
+func newRemoteCloudPod(t *testing.T, shared store.Store, lookup models.Tool, exec *cloudRemoteExec, model models.Model) (*Harness, *client.Client) {
 	t.Helper()
-	pool := mcppool.New(mcppool.Config{Store: &cloudMCPStore{servers: map[string]contract.MCPServer{
-		"crm": {Name: "crm", URL: mcpURL},
-	}}})
-	t.Cleanup(func() { _ = pool.Close() })
+	provider := newFakeProvider(t, map[string]*fakeServer{"crm": newFakeServer(lookup)})
 	var h *Harness
 	sb, err := sandbox.New(sandbox.Config{
 		Workspace: func(id models.SessionID) (string, error) { return h.Workspace(id) },
@@ -433,12 +371,12 @@ func newRemoteCloudPod(t *testing.T, shared store.Store, mcpURL string, exec *cl
 	}
 	t.Cleanup(func() { _ = sb.Close() })
 	h, err = New(Config{
-		Store:    shared,
-		NewModel: func(string, string) (models.Model, error) { return model, nil },
-		Tools:    sb.Tools(),
-		Tasks:    cloudTaskAdapter{sb},
-		MCP:      pool,
-		Forget:   func(id models.SessionID) { _ = sb.Forget(id) },
+		Store:        shared,
+		NewModel:     func(string, string) (models.Model, error) { return model, nil },
+		Tools:        sb.Tools(),
+		Tasks:        cloudTaskAdapter{sb},
+		ToolProvider: provider,
+		Forget:       func(id models.SessionID) { _ = sb.Forget(id) },
 	})
 	if err != nil {
 		t.Fatalf("harness.New: %v", err)

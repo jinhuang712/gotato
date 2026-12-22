@@ -13,24 +13,17 @@ import (
 // preamble opens every instruction.
 const preamble = "You are Gotato, an agent that works on the person's computer through a small set of tools. You read and change files, run commands, and report back plainly."
 
-// coreToolsList holds the harness's always-on tools.
-const coreToolsList = `- read: read a file, with offset and limit for a large one
+// toolsList holds the tools a request declares. A notice tells of the others,
+// spawn, send and peek among them, to the Sessions that have them.
+const toolsList = `- read: read a file, with offset and limit for a large one
 - write: create a file or replace all of its content
 - edit: replace exact pieces of text in a file
 - bash: run a shell command in the workspace; search with rg, fd or find; pass background=true for a server or a watcher
 - pick: find a tool that is not in this list, and read its definition
 - call: run a tool that is not in this list, by its name: one a notice defines, a skill, or one you found with pick`
 
-// subagentToolsList holds the harness's multi-agent orchestration tools.
-const subagentToolsList = `- spawn: spawn another session to work on a prompt
-- send: send a message to a session in the same collaboration group and optionally wait for its reply
-- peek: read or follow a session in the same collaboration group without waking it`
-
 // toolsSection names the harness's tools.
-const toolsSection = "<tools>\n" + coreToolsList + "\n" + subagentToolsList + "\n</tools>"
-
-// toolsSectionWithoutSubagents names the harness's tools when subagents are disabled.
-const toolsSectionWithoutSubagents = "<tools>\n" + coreToolsList + "\n</tools>"
+const toolsSection = "<tools>\n" + toolsList + "\n</tools>"
 
 // coreRulesList holds the harness's always-on rules.
 const coreRulesList = `- Read a file before you change it, and change only what the task needs.
@@ -83,9 +76,9 @@ func GlobalInstruction() string {
 }
 
 // GlobalInstructionWithoutSubagents returns the static system instruction with
-// the subagent tool descriptions and delegation rule omitted.
+// the delegation rule omitted.
 func GlobalInstructionWithoutSubagents() string {
-	return strings.Join([]string{preamble, toolsSectionWithoutSubagents, rulesSectionWithoutSubagents, environmentSection()}, "\n\n")
+	return strings.Join([]string{preamble, toolsSection, rulesSectionWithoutSubagents, environmentSection()}, "\n\n")
 }
 
 type renderInput struct {

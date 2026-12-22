@@ -62,7 +62,7 @@ From the root, build the two commands and try one case.
 
 ```sh
 dir=$(mktemp -d)
-(cd harness && go build -o "$dir/gotato" ./cmd/gotato)
+go -C harness/cmd build -o "$dir/gotato" ./gotato
 (cd eval && go build -o "$dir/gotato-eval" ./cmd/gotato-eval)
 "$dir/gotato-eval" cli --gotato "$dir/gotato" --case recover
 ```
@@ -187,7 +187,7 @@ The tasks are the ones `--task` names, or else the ones the files the branch tou
 | A tool of the machine or its description (`harness/sandbox/`) | `smoke` and `edit` |
 | How `view` sends an image (its files in `harness/sandbox/`) | `image` too |
 | A tool of the web (`harness/web/`) | `web` |
-| MCP server pool, routes, or adapter (`adapters/mcp/`, `harness/mcppool/`, `harness/mcp.go`) | `mcp` |
+| The command module or MCP integration (`harness/cmd/`, `adapters/mcp/`, `harness/mcp.go`, and the former `harness/mcppool/`) | `mcp` |
 | A protocol tool or the instruction | `smoke` |
 | The `spawn` tool and what a spawned Session is told (`harness/spawn*`, `harness/orch.go`, `harness/contract/agent.go`) | `delegation` |
 | How the rules and skills of a folder are found, and how a rule for some paths reaches the model (`harness/registry/`, `harness/rules/`, `harness/path_rules.go`, `harness/postoffice/rules.go`) | `configuration` |

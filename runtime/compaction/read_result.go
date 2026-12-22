@@ -35,7 +35,20 @@ func (r ReadBack) resultTool() models.Tool {
 	if err != nil {
 		panic(err)
 	}
-	return models.ToolWithEffect(tool, models.ToolEffectRead)
+	return resultPager{models.ToolWithEffect(tool, models.ToolEffectRead), r}
+}
+
+// resultPager is read_result, which also tells the core how many pages it makes
+// of a spilled result, so the preview counts the pages the model will find.
+type resultPager struct {
+	models.Tool
+	readBack ReadBack
+}
+
+// ResultPages is how many pages read_result makes of body under the ref name.
+func (p resultPager) ResultPages(name, body string) int {
+	_, pages := p.readBack.paginate(p.readBack.resultFrame("Result", name, body), linesOf(body))
+	return len(pages)
 }
 
 func (r ReadBack) readResult(ctx context.Context, in readResultInput) (string, error) {
@@ -109,26 +122,29 @@ func callText(result models.Message) string {
 // readPage returns one page of the body a ref names, with the line that says
 // which page it is and how to read the next.
 func (r ReadBack) readPage(kind, name, body string, page int) (string, error) {
-	return r.pageOf(kind, name, body, page, fmt.Sprintf("%s(ref=%q", ref.ReadResult, name))
+	return r.page(r.resultFrame(kind, name, body), page, linesOf(body))
 }
 
-// pageOf is readPage for a body that the call more, less its page, reads.
-func (r ReadBack) pageOf(kind, name, body string, page int, more string) (string, error) {
-	page = max(page, 1)
-	limit := r.PageBytes()
-	pages := text.Paginate(text.SplitLines(body, limit), limit)
-	if page > len(pages) {
-		return "", readErrorf("%s has %d pages; there is no page %d", name, len(pages), page)
+// resultFrame is the frame of the pages of the body a ref names.
+func (r ReadBack) resultFrame(kind, name, body string) frame {
+	return frame{name: name, head: bodyHead(kind, name, body), more: func(next int) string {
+		if r.ThroughCall {
+			return throughCall(ref.ReadResult, readResultInput{Ref: name, Page: next})
+		}
+		return fmt.Sprintf("%s(ref=%q, page=%d)", ref.ReadResult, name, next)
+	}}
+}
+
+// bodyHead is the head of the pages of body.
+func bodyHead(kind, name, body string) func(page, pages int) string {
+	return func(page, pages int) string {
+		return fmt.Sprintf("%s %s, %d bytes. Page %d of %d.\n", kind, name, len(body), page, pages)
 	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "%s %s, %d bytes. Page %d of %d.\n", kind, name, len(body), page, len(pages))
-	b.WriteString(strings.Join(pages[page-1], "\n"))
-	if page < len(pages) {
-		fmt.Fprintf(&b, "\nMore: %s, page=%d).", more, page+1)
-	} else {
-		fmt.Fprintf(&b, "\nEnd of %s.", name)
-	}
-	return b.String(), nil
+}
+
+// linesOf splits body for paginate.
+func linesOf(body string) func(most int) []string {
+	return func(most int) []string { return text.SplitLines(body, most) }
 }
 
 // hintOf is the text an ErrNoOriginal adds for the model, or "".

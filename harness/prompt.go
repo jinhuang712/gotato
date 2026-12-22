@@ -133,12 +133,10 @@ func (h *Harness) prepareRunResources(ctx context.Context, id string, run *plann
 		return nil, err
 	}
 	// The MCP servers are pinned last, so a refused Run reads no MCP file, and before the Run starts, so none it may use closes under it.
-	servers, hold := h.pinMCP()
-	clearMCP := h.setMCPPin(id, servers)
+	unpinMCP := h.pinMCP(id)
 	return func() {
-		clearMCP()
+		unpinMCP()
 		pinned()
-		hold()
 		admitRelease()
 	}, nil
 }

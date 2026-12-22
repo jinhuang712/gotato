@@ -55,21 +55,21 @@ func TestAForkIsAConversationOfItsOwn(t *testing.T) {
 		t.Errorf("the list holds %d Sessions, want both", len(sessions))
 	}
 	r.completes(s.ID, contract.Prompt{Text: "third"}, 3)
-	holds(t, model, "first", "second", "third")
+	holds(t, model, "first", offered, "second", "third")
 	if status := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, s.ID), nil, nil); status != http.StatusOK {
 		t.Fatalf("delete = %d", status)
 	}
 	r.completes(fork.ID, contract.Prompt{Text: "another"}, 2)
-	holds(t, model, "first", "another", "notice session_rewound")
+	holds(t, model, "first", offered, "another", "notice session_rewound")
 	r.completes(fork.ID, contract.Prompt{Text: "more"}, 3)
-	holds(t, model, "first", "another", "notice session_rewound", "more")
+	holds(t, model, "first", offered, "another", "notice session_rewound", "more")
 
 	again := r.fork(fork.ID, "another")
 	if again.Title != "first (fork)" {
 		t.Errorf("the fork of a fork is titled %q", again.Title)
 	}
 	r.completes(again.ID, contract.Prompt{Text: "a third"}, 2)
-	holds(t, model, "first", "a third", "notice session_rewound")
+	holds(t, model, "first", offered, "a third", "notice session_rewound")
 }
 
 // The first Run of a fork is told of another model only when another one wrote
@@ -90,11 +90,11 @@ func TestAForkTellsTheModelWhoWroteTheRepliesAbove(t *testing.T) {
 			t.Errorf("the fork before %q shows the model %s, want that message's", text, fork.Model)
 		}
 		r.completes(fork.ID, contract.Prompt{Text: "on haiku", Model: haiku}, runs)
-		holds(t, model, "first", "on haiku")
+		holds(t, model, "first", offered, "on haiku")
 		r.completes(fork.ID, contract.Prompt{Text: "then sonnet", Model: sonnet}, runs+1)
-		holds(t, model, "first", "on haiku", "then sonnet", "notice model_changed")
+		holds(t, model, "first", offered, "on haiku", "then sonnet", "notice model_changed")
 		r.completes(r.fork(s.ID, text).ID, contract.Prompt{Text: "on sonnet", Model: sonnet}, runs)
-		holds(t, model, "first", "on sonnet", "notice model_changed")
+		holds(t, model, "first", offered, "on sonnet", "notice model_changed")
 	}
 }
 
@@ -108,7 +108,7 @@ func TestAForkBeforeTheFirstMessageIsNamedAfterItsOwn(t *testing.T) {
 	r.completes(s.ID, contract.Prompt{Text: "by name"}, 1)
 	fork := r.fork(s.ID, "by name")
 	r.completes(fork.ID, contract.Prompt{Text: "by date"}, 1)
-	holds(t, model, "by date")
+	holds(t, model, "by date", offered)
 	if got := r.session(fork.ID).Title; got != "by date" {
 		t.Errorf("the fork is titled %q", got)
 	}
@@ -141,8 +141,9 @@ func TestAForkWhileARunGoes(t *testing.T) {
 	}
 	release()
 	eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
-	if whole := r.fork(s.ID, ""); whole.Messages != 2 {
-		t.Errorf("the fork of the whole holds %d messages, want 2", whole.Messages)
+	// The message, the notice of the tools and the reply.
+	if whole := r.fork(s.ID, ""); whole.Messages != 3 {
+		t.Errorf("the fork of the whole holds %d messages, want 3", whole.Messages)
 	}
 	if status := r.do(http.MethodPost, path(contract.RouteFork, s.ID), contract.Fork{Before: "no-such-message"}, nil); status != http.StatusBadRequest {
 		t.Errorf("a fork before no message = %d, want 400", status)
@@ -204,7 +205,7 @@ func TestAForkAtMidRunWithWorkspaceAndTitle(t *testing.T) {
 	}
 	// Run 1 was settled as failed/interrupted, so this is the fork's 1st completed Run.
 	r.completes(fork.ID, contract.Prompt{Text: "try A"}, 1)
-	holds(t, model, "first", "try A", "notice session_rewound")
+	holds(t, model, "first", offered, "try A", "notice session_rewound")
 
 	for name, bad := range map[string]contract.Fork{
 		"both":      {Before: r.messageID(s.ID, "second"), At: afterFirstTool},

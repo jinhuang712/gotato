@@ -319,6 +319,16 @@ func (r *toolRegistry) lookup(id string) (entry toolEntry, ok bool) {
 	return entry, ok
 }
 
+// throughCall reports whether the Model runs the Tool id through call: it is
+// behind call, and the request does not declare it.
+func (r *toolRegistry) throughCall(id string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, declared := r.byQualified[id]
+	_, reached := r.reached[id]
+	return reached && !declared
+}
+
 func (r *toolRegistry) visibleSpecs() []models.ToolSpec { return cloneToolSpecs(r.specs) }
 
 // unavailableSet names the installed ToolSet that is unavailable now and whose

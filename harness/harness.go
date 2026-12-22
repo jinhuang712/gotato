@@ -127,9 +127,10 @@ type Config struct {
 	// database full-text index). Nil falls back to scanning the newest
 	// Sessions in memory.
 	Search func(ctx context.Context, q contract.SearchQuery) (contract.SearchResult, error)
-	// MCP are the MCP servers whose tools every Agent has. Nil is none, and
-	// none can be added.
-	MCP MCPServers
+	// ToolProvider gives every Agent the tools of external servers. That of MCP
+	// servers, harness/cmd/mcp, brings the routes that manage them too. Nil is
+	// none. Close leaves it open.
+	ToolProvider ToolProvider
 	// Forget is called once a Session is deleted, so that the services drop
 	// what they keep for it. Nil does nothing.
 	Forget func(session models.SessionID)

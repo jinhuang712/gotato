@@ -14,7 +14,7 @@ The harness (`harness/`) is the agent harness inside the [Gotato](../../README.m
 <a id="harness-readme-run"></a>
 ## Run
 
-Build the standalone command from the repository root with `(cd harness && go build -o gotato ./cmd/gotato)`. The Mac app also ships `gotato`, with window preferences and the option to open a Session in Desktop. Both use `harness/cli`. See [Desktop setup](../../apps/desktop/README.md#desktop-readme-run) for the bundled command.
+Build the standalone command from the repository root with `go -C harness/cmd build -o ../gotato ./gotato`. The Mac app also ships `gotato`, with window preferences and the option to open a Session in Desktop. Both use `harness/cli`. See [Desktop setup](../../apps/desktop/README.md#desktop-readme-run) for the bundled command.
 
 ```sh
 gotato --help

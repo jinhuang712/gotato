@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/core/ref"
 	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -219,7 +220,7 @@ func (m merging) commit(result MergeResult, segments []core.Segment, count int, 
 	replaced := segments[:count]
 	tail := store.Tail()
 	before := slices.Concat(flatten(segments), tail)
-	merged := buildMerged(store.NextSegment(), replaced, recap, c.Location, result.BudgetTokens/mergedWordsDivisor)
+	merged := c.buildMerged(store.NextSegment(), replaced, recap, result.BudgetTokens/mergedWordsDivisor)
 	for i := range tail {
 		// The usage a reply reported was for a request that is no more.
 		tail[i].Usage = models.Usage{}
@@ -316,10 +317,8 @@ const mergedWordsDivisor = 4
 // within most tokens, then the Recap, in tags that carry the range it stands
 // for. The Record freezes the Messages when it closes the Segment, so every
 // instance sends the same bytes.
-func buildMerged(number int, segments []core.Segment, recap string, loc *time.Location, most int) core.Segment {
-	if loc == nil {
-		loc = time.UTC
-	}
+func (c Compactor) buildMerged(number int, segments []core.Segment, recap string, most int) core.Segment {
+	loc := c.location()
 	merged := core.Segment{Number: number, Recap: recap}
 	for _, segment := range segments {
 		absorbSegment(&merged, segment)
@@ -339,8 +338,7 @@ func buildMerged(number int, segments []core.Segment, recap string, loc *time.Lo
 		attrs = append(attrs, [2]string{"to", merged.To.In(loc).Format(time.RFC3339)})
 	}
 	var out messageList
-	out.add(models.RoleUser, taggedPart(core.TagSegment, attrs,
-		fmt.Sprintf("Merged segments. read_segment(n) returns each of them in full, for n in %s. read_segment(find=\"text\") searches them. read_result(ref) opens a reference.", label)))
+	out.add(models.RoleUser, taggedPart(core.TagSegment, attrs, c.mergedHeader(merged.Merged[0].Number, label)))
 	out.add(models.RoleUser, mergeParts(segments, most)...)
 	out.add(models.RoleUser, taggedPart(core.TagRecap, [][2]string{{"n", label}}, text.EscapeTags(recap)))
 	for i := range out.messages {
@@ -348,6 +346,17 @@ func buildMerged(number int, segments []core.Segment, recap string, loc *time.Lo
 	}
 	merged.Messages = out.messages
 	return merged
+}
+
+// mergedHeader is the text of the header of a merged Segment that stands for
+// the Segments of label, of which first is the oldest.
+func (c Compactor) mergedHeader(first int, label string) string {
+	if !c.ThroughCall {
+		return fmt.Sprintf("Merged segments. read_segment(n) returns each of them in full, for n in %s. read_segment(find=\"text\") searches them. read_result(ref) opens a reference.", label)
+	}
+	return fmt.Sprintf("Merged segments. %s returns one of them in full, for each segment in %s. %s searches them. %s opens a reference.",
+		throughCall(ref.ReadSegment, readSegmentInput{Segment: first}), label,
+		throughCall(ref.ReadSegment, readSegmentInput{Find: "text"}), throughCall(ref.ReadResult, readResultInput{Ref: ref.Calls(first, 1).String()}))
 }
 
 // absorbSegment adds segment to merged: its range and its times.

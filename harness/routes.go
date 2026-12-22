@@ -40,6 +40,7 @@ func (h *Harness) buildHandler() http.Handler {
 	h.mountRuntimeRoutes(mux)
 	h.mountConfigRoutes(mux)
 	h.mountSessionRoutes(mux)
+	h.mountMCP(mux)
 	return mux
 }
 
@@ -76,11 +77,6 @@ func (h *Harness) mountConfigRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+contract.RouteWorkspaces, h.createWorkspace)
 	mux.HandleFunc("POST "+contract.RouteWorkspace, h.changeWorkspace)
 	mux.HandleFunc("DELETE "+contract.RouteWorkspace, h.removeWorkspace)
-	mux.HandleFunc("GET "+contract.RouteMCPServers, h.listMCPServers)
-	mux.HandleFunc("POST "+contract.RouteMCPServers, h.putMCPServer)
-	mux.HandleFunc("POST "+contract.RouteMCPServer, h.changeMCPServer)
-	mux.HandleFunc("DELETE "+contract.RouteMCPServer, h.removeMCPServer)
-	mux.HandleFunc("POST "+contract.RouteCheckMCPServer, h.checkMCPServer)
 	mux.HandleFunc("GET "+contract.RouteRules, h.listRules)
 	mux.HandleFunc("POST "+contract.RouteRules, h.saveRule)
 	mux.HandleFunc("GET "+contract.RouteRule, h.getRule)
@@ -177,15 +173,16 @@ func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter 
 // status answers GET RouteStatus.
 func (h *Harness) status(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, contract.Status{
-		PID:       os.Getpid(),
-		Version:   h.cfg.Version,
-		StartedAt: h.started,
-		Socket:    h.cfg.Socket,
-		DataDir:   h.cfg.DataDir,
-		GlobalDir: h.cfg.GlobalDir,
-		Draining:  h.isDraining(),
-		Leases:    h.Leases(),
-		Running:   h.runningHere(),
+		PID:        os.Getpid(),
+		Version:    h.cfg.Version,
+		StartedAt:  h.started,
+		Socket:     h.cfg.Socket,
+		DataDir:    h.cfg.DataDir,
+		GlobalDir:  h.cfg.GlobalDir,
+		Draining:   h.isDraining(),
+		Leases:     h.Leases(),
+		Running:    h.runningHere(),
+		Extensions: h.extensions(),
 	})
 }
 

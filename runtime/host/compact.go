@@ -135,9 +135,11 @@ func CompactPolicyFor(policy compaction.CompactPolicy, facts models.ModelFacts) 
 }
 
 // compactorFor is the Agent's Compactor with the numbers CompactPolicyFor
-// gives, and its Recap writer given the Agent's Model when it names none.
+// gives, its Recap writer given the Agent's Model when it names none, and its
+// Segments worded for where the Agent's Sessions have the read tools.
 func compactorFor(spec profile.AgentProfile) compaction.Compactor {
 	compactor := spec.Compact
+	compactor.ThroughCall = readsThroughCall(spec)
 	compactor.CompactPolicy = CompactPolicyFor(compactor.CompactPolicy, spec.Model.Config().Facts)
 	compactor.Recap = withAgentModel(compactor.Recap, spec.Model)
 	return compactor

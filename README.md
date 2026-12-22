@@ -134,7 +134,7 @@ Each deployment is a set of parts, and none carries a part above it.
 <a id="readme-modules"></a>
 ## Modules
 
-The repository holds nine Go modules, each on the newest stable Go. The first five are the libraries a program imports, and they release together on one tested commit.
+The repository holds ten Go modules, each on the newest stable Go. The first five are the libraries a program imports, and they release together on one tested commit.
 
 | Module | What it is | Entry doc |
 |---|---|---|
@@ -142,7 +142,8 @@ The repository holds nine Go modules, each on the newest stable Go. The first fi
 | `.` | The agent (`core`) and the runtime (`runtime/record`, `runtime/compaction`, `runtime/store`, `runtime/profile`, `runtime/host`) | [docs/runtime/README.md](docs/runtime/README.md) |
 | `adapters/http` | The HTTP and server-sent-event API over the host | [docs/runtime/specs/http.md](docs/runtime/specs/http.md) |
 | `adapters/mcp` | An MCP server's tools as a tool set | [docs/runtime/specs/mcp.md](docs/runtime/specs/mcp.md) |
-| `harness` | The harness, its Daemon and the headless command `gotato` | [docs/harness/README.md](docs/harness/README.md) |
+| `harness` | The harness library and its Daemon | [docs/harness/README.md](docs/harness/README.md) |
+| `harness/cmd` | The headless command `gotato` and the optional MCP adapter shared with Desktop | [docs/harness/README.md](docs/harness/README.md) |
 | `apps/desktop` | The desktop app `gotato-desktop` | [apps/desktop/README.md](apps/desktop/README.md) |
 | `bench/refservice` | The reference service the runtime's goals measure | [bench/refservice/README.md](bench/refservice/README.md) |
 | `internal/cmd/gotato` | The maintainers' test CLI, with no contract | [internal/cmd/gotato/README.md](internal/cmd/gotato/README.md) |

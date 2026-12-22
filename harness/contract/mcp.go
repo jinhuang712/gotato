@@ -10,6 +10,10 @@ import "strings"
 // the Daemon start a command.
 const MCPFile = "mcp.json"
 
+// ExtensionMCP is in Status.Extensions of a Daemon that has MCP servers. One
+// without it reads no MCPFile, and answers the routes below with 404.
+const ExtensionMCP = "mcp"
+
 // The routes of the MCP servers. Each change rewrites MCPFile whole and keeps
 // every other entry and key as it was; a Run admitted after it uses the file
 // as it then stands, and a Run in flight keeps the servers it started with.

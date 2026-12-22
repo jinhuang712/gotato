@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/jinhuang712/gotato/harness/cli"
+	"github.com/jinhuang712/gotato/harness/cmd/mcp"
 )
 
 func main() {
@@ -27,5 +28,8 @@ func main() {
 }
 
 func desktopCommand() cli.Command {
-	return cli.Command{Preferences: preferences, PreferenceHelp: preferenceHelp, OpenDesktop: openDesktop}
+	return cli.Command{
+		Preferences: preferences, PreferenceHelp: preferenceHelp, OpenDesktop: openDesktop,
+		NewToolProvider: mcp.NewToolProvider,
+	}
 }

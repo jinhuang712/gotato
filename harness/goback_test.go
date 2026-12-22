@@ -19,6 +19,10 @@ const (
 	sonnet = "anthropic/claude-sonnet-5-5"
 )
 
+// offered is what sent makes of the notice that tells of Gotato's own tools. A
+// conversation holds it once, after its first message.
+const offered = "notice " + contract.NoticeToolsOffered
+
 // messageID is the ID of the last message the person sent with a text.
 func (r *rig) messageID(id, text string) string {
 	r.t.Helper()
@@ -72,9 +76,9 @@ func TestAPromptGoesBackToAnEarlierMessage(t *testing.T) {
 	r.completes(s.ID, contract.Prompt{Text: "second"}, 2)
 
 	r.completes(s.ID, contract.Prompt{Text: "another", Before: r.messageID(s.ID, "second")}, 3)
-	holds(t, model, "first", "another", "notice session_rewound")
+	holds(t, model, "first", offered, "another", "notice session_rewound")
 	r.completes(s.ID, contract.Prompt{Text: "a third", Before: r.messageID(s.ID, "another")}, 4)
-	holds(t, model, "first", "a third", "notice session_rewound")
+	holds(t, model, "first", offered, "a third", "notice session_rewound")
 	if sessions := r.list().Sessions; len(sessions) != 1 {
 		t.Errorf("going back left %d Sessions, want the one", len(sessions))
 	}
@@ -90,12 +94,12 @@ func TestAPromptGoesOnFromAPartLeftBehind(t *testing.T) {
 	r.completes(s.ID, contract.Prompt{Text: "first"}, 1)
 	r.completes(s.ID, contract.Prompt{Text: "second"}, 2)
 	r.completes(s.ID, contract.Prompt{Text: "another", Before: r.messageID(s.ID, "second")}, 3)
-	holds(t, model, "first", "another")
+	holds(t, model, "first", offered, "another")
 
 	r.completes(s.ID, contract.Prompt{Text: "go on", After: r.messageID(s.ID, "second")}, 4)
-	holds(t, model, "first", "second", "go on", "notice session_rewound")
+	holds(t, model, "first", offered, "second", "go on", "notice session_rewound")
 	r.completes(s.ID, contract.Prompt{Text: "and here", After: r.messageID(s.ID, "another")}, 5)
-	holds(t, model, "first", "another", "and here")
+	holds(t, model, "first", offered, "another", "and here")
 }
 
 // A message the person stopped at once, changed and sent again leaves nothing
@@ -116,9 +120,9 @@ func TestAMessageStoppedAndSentAgainLeavesNoTrace(t *testing.T) {
 			eventually(t, "the stopped run", func() bool { return r.runsEnded(s.ID, core.RunStatusCanceled) == 1 })
 			release()
 			r.completes(s.ID, contract.Prompt{Text: "first", Before: r.messageID(s.ID, "frist")}, 1)
-			holds(t, model, "first")
+			holds(t, model, "first", offered)
 			r.completes(s.ID, contract.Prompt{Text: "second"}, 2)
-			holds(t, model, "first", "second")
+			holds(t, model, "first", offered, "second")
 		})
 	}
 }
@@ -131,15 +135,15 @@ func TestGoingBackTellsTheModelWhoWroteTheRepliesAbove(t *testing.T) {
 	s := r.create(t.TempDir())
 	r.completes(s.ID, contract.Prompt{Text: "first", Model: haiku}, 1)
 	r.completes(s.ID, contract.Prompt{Text: "second", Model: sonnet}, 2)
-	holds(t, model, "first", "second", "notice model_changed")
+	holds(t, model, "first", offered, "second", "notice model_changed")
 
 	second := r.messageID(s.ID, "second")
 	r.completes(s.ID, contract.Prompt{Text: "on haiku", Model: haiku, Before: second}, 3)
-	holds(t, model, "first", "on haiku")
+	holds(t, model, "first", offered, "on haiku")
 	r.completes(s.ID, contract.Prompt{Text: "on sonnet", Model: sonnet, Before: second}, 4)
-	holds(t, model, "first", "on sonnet", "notice model_changed")
+	holds(t, model, "first", offered, "on sonnet", "notice model_changed")
 	r.completes(s.ID, contract.Prompt{Text: "anew", Model: haiku, Before: r.messageID(s.ID, "first")}, 5)
-	holds(t, model, "anew")
+	holds(t, model, "anew", offered)
 }
 
 // A message that cannot be gone back to refuses the prompt and changes
@@ -162,7 +166,7 @@ func TestAPromptThatCannotGoBackIsRefused(t *testing.T) {
 		t.Errorf("going back to no message = %d %s, want 400", status, code)
 	}
 	r.completes(s.ID, contract.Prompt{Text: "second"}, 2)
-	holds(t, model, "first", "second")
+	holds(t, model, "first", offered, "second")
 }
 
 // A title that is the first line of the first message follows that message

@@ -92,8 +92,12 @@ func (r *Runner) addLiveToolEntries(ctx context.Context, spec profile.AgentProfi
 	}
 	defer func() { _ = live.Close(context.Background()) }()
 	entries = append(entries, toolSetEntries(live, filter)...)
-	// The live Session declares no Tool of the PickSources, so those it is offered are asked for here.
-	picked, err := pickedToolSpecs(ctx, filter)
+	// The live Session declares no Tool of a source behind call, so those it is offered are asked for here.
+	behindCall := []core.ToolSource{pickedTools{filter}}
+	if readsThroughCall(spec) {
+		behindCall = append(behindCall, r.readBack(spec, s))
+	}
+	picked, err := toolSpecsOf(ctx, behindCall)
 	if err != nil {
 		return nil, err
 	}
@@ -106,17 +110,20 @@ func (r *Runner) addLiveToolEntries(ctx context.Context, spec profile.AgentProfi
 	return entries, nil
 }
 
-// pickedToolSpecs are the specs of the Tools behind call that the Session of t
-// is offered.
-func pickedToolSpecs(ctx context.Context, t *sessionTools) ([]models.ToolSpec, error) {
-	offered, err := pickedTools{t}.Tools(ctx)
-	if err != nil {
-		return nil, err
-	}
-	specs := make([]models.ToolSpec, len(offered))
-	for i, tool := range offered {
-		if specs[i], err = specOf(tool); err != nil {
+// toolSpecsOf are the specs of the Tools that sources supply now.
+func toolSpecsOf(ctx context.Context, sources []core.ToolSource) ([]models.ToolSpec, error) {
+	var specs []models.ToolSpec
+	for _, source := range sources {
+		offered, err := source.Tools(ctx)
+		if err != nil {
 			return nil, err
+		}
+		for _, tool := range offered {
+			spec, err := specOf(tool)
+			if err != nil {
+				return nil, err
+			}
+			specs = append(specs, spec)
 		}
 	}
 	return specs, nil

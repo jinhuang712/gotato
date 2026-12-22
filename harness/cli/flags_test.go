@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -65,6 +66,8 @@ func TestRunReadsBatchesAndValidatesCombinations(t *testing.T) {
 	}
 }
 
+// Both Sessions declare the same tools, none of them Gotato's own behind call.
+// Only the one with subagents is told of spawn, send and peek, and to delegate.
 func TestRunNoSubagentsOmitsToolsAndInstructionLines(t *testing.T) {
 	req := new(requests)
 	fakeProvider(t, req.ServeHTTP)
@@ -96,26 +99,27 @@ func TestRunNoSubagentsOmitsToolsAndInstructionLines(t *testing.T) {
 		}
 		return toolNames, string(payload.System)
 	}
-	noSubTools, noSubSys := checkTools(bodies[0])
-	if strings.Contains(noSubSys, "- spawn:") || strings.Contains(noSubSys, "- send:") || strings.Contains(noSubSys, "- peek:") {
-		t.Errorf("no-subagents system instruction still mentions spawn/send/peek: %s", noSubSys)
-	}
-	for _, name := range noSubTools {
-		if name == "spawn" || name == "send" || name == "peek" {
-			t.Errorf("no-subagents request offered tool %q: %v", name, noSubTools)
+	for i, subagents := range []bool{false, true} {
+		tools, system := checkTools(bodies[i])
+		slices.Sort(tools)
+		if want := []string{"bash", "call", "edit", "pick", "read", "view", "write"}; !slices.Equal(tools, want) {
+			t.Errorf("subagents %v: the request declares %v, want %v", subagents, tools, want)
 		}
-	}
-	subTools, subSys := checkTools(bodies[1])
-	if !strings.Contains(subSys, "- spawn:") || !strings.Contains(subSys, "- send:") || !strings.Contains(subSys, "- peek:") {
-		t.Errorf("default system instruction missing spawn/send/peek")
-	}
-	var hasSpawn, hasSend, hasPeek bool
-	for _, name := range subTools {
-		hasSpawn = hasSpawn || name == "spawn"
-		hasSend = hasSend || name == "send"
-		hasPeek = hasPeek || name == "peek"
-	}
-	if !hasSpawn || !hasSend || !hasPeek {
-		t.Errorf("default request missing spawn/send/peek: %v", subTools)
+		if strings.Contains(system, "- spawn:") || strings.Contains(system, "- send:") || strings.Contains(system, "- peek:") {
+			t.Errorf("subagents %v: the instruction lists spawn, send or peek as declared tools: %s", subagents, system)
+		}
+		if got := strings.Contains(system, "Use spawn often"); got != subagents {
+			t.Errorf("subagents %v: the instruction holds the delegation rule: %v", subagents, got)
+		}
+		for _, tool := range []string{"spawn", "send", "peek"} {
+			want := 0
+			if subagents {
+				want = 1
+			}
+			// The definition is JSON inside the JSON string of a message.
+			if got := strings.Count(bodies[i], `{\"name\":\"`+tool+`\"`); got != want {
+				t.Errorf("subagents %v: the request defines %s %d times, want %d", subagents, tool, got, want)
+			}
+		}
 	}
 }

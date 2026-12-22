@@ -85,6 +85,10 @@ type Pool struct {
 	mu       sync.Mutex
 	defs     map[string]contract.MCPServer
 	problems []string
+	// read is set by the first read of the definitions, and untold by each
+	// later one that found another configuration, until TakeChanged.
+	read   bool
+	untold bool
 	// live are the servers a new Run gets, by name; open are those not
 	// closed yet, retired ones included.
 	live   map[string]*toolSet
@@ -193,7 +197,10 @@ func (p *Pool) syncLocked(write func() error, read func(loadErr error)) ([]*mcp.
 // is new, and returns the ToolSets to close outside the lock. The caller holds
 // mu.
 func (p *Pool) reconcileLocked(file parsed) []*mcp.ToolSet {
-	p.problems = file.problems
+	if p.read && p.differsLocked(file) {
+		p.untold = true
+	}
+	p.read, p.problems = true, file.problems
 	if file.err != nil {
 		// [FAILURE-CLASS] a failed Store read keeps the last known live pool intact.
 		return nil
@@ -202,6 +209,28 @@ func (p *Pool) reconcileLocked(file parsed) []*mcp.ToolSet {
 	closing := p.retireChanged(file.servers)
 	p.startNew(file.servers)
 	return closing
+}
+
+// differsLocked reports whether the file as read says another configuration
+// than the last read did. The caller holds mu.
+func (p *Pool) differsLocked(file parsed) bool {
+	if !slices.Equal(p.problems, file.problems) {
+		return true
+	}
+	return file.err == nil && !maps.EqualFunc(p.defs, file.servers, func(a, b contract.MCPServer) bool {
+		return same(a, b) && slices.Equal(a.DisabledTools, b.DisabledTools)
+	})
+}
+
+// TakeChanged reports whether a read since the last call found another
+// configuration than the read before it, such as after an edit of the file, and
+// forgets it. Whoever asks tells the Clients. The first read is no change.
+func (p *Pool) TakeChanged() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	changed := p.untold
+	p.untold = false
+	return changed
 }
 
 // liveLocked is the servers a new Run gets, sorted by name. The caller holds

@@ -582,7 +582,7 @@ func TestSpawnGuardrailsCascadeDeleteAndPagination(t *testing.T) {
 func TestNoSubagentsSessionOmitsSpawnSendAndPeekTools(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
-	seenTools := map[string][]string{}
+	seen := map[string]models.ModelRequest{}
 	r, _ := newFuncRig(t, func(_ context.Context, req models.ModelRequest) (testkit.Script, error) {
 		user := testkit.UserText(req)
 		key := ""
@@ -594,7 +594,7 @@ func TestNoSubagentsSessionOmitsSpawnSendAndPeekTools(t *testing.T) {
 		}
 		mu.Lock()
 		if key != "" {
-			seenTools[key] = toolNames(req.Tools)
+			seen[key] = req
 		}
 		mu.Unlock()
 		return testkit.Text("ok"), nil
@@ -638,23 +638,20 @@ func TestNoSubagentsSessionOmitsSpawnSendAndPeekTools(t *testing.T) {
 	}
 	eventually(t, "fork run done", func() bool { return r.runsEnded(forked.ID, core.RunStatusCompleted) == 2 })
 
-	subagentTools := []string{contract.ToolSpawn, contract.ToolSend, contract.ToolPeek}
 	mu.Lock()
 	defer mu.Unlock()
-	for _, key := range []string{"no-sub", "fork-no-sub"} {
-		tools, ok := seenTools[key]
+	for key, offered := range map[string]bool{"no-sub": false, "fork-no-sub": false, "with-sub": true} {
+		req, ok := seen[key]
 		if !ok {
 			t.Fatalf("did not observe model request for %s", key)
 		}
 		for _, tool := range subagentTools {
-			if slices.Contains(tools, tool) {
-				t.Errorf("%s offered %s: %v", key, tool, tools)
+			if hasTool(req.Tools, tool) {
+				t.Errorf("%s declares %s, which runs behind call: %v", key, tool, toolNames(req.Tools))
 			}
-		}
-	}
-	for _, tool := range subagentTools {
-		if !slices.Contains(seenTools["with-sub"], tool) {
-			t.Errorf("with-sub missing %s: %v", tool, seenTools["with-sub"])
+			if got := told(req)[tool] != ""; got != offered {
+				t.Errorf("%s is told of %s: %v, want %v", key, tool, got, offered)
+			}
 		}
 	}
 

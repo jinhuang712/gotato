@@ -33,8 +33,9 @@ jobs:
           - name: app
             cache: |
               harness/go.sum
+              harness/cmd/go.sum
               apps/desktop/go.sum
-            run: scripts/check.sh --lint-only harness apps/desktop && go -C harness test ./sandbox -run '^Test(LostDetail|View)'
+            run: scripts/check.sh --lint-only harness harness/cmd apps/desktop && go -C harness test ./sandbox -run '^Test(LostDetail|View)'
     steps:
       - uses: actions/checkout@v6.1.0
 
@@ -70,11 +71,13 @@ jobs:
           - name: models + eval
             cache: |
               eval/go.mod
-              harness/go.sum
+              harness/cmd/go.sum
             run: go -C models test -race ./... && go -C eval test -race ./...
           - name: adapters-mcp
-            cache: adapters/mcp/go.sum
-            run: go -C adapters/mcp test -race ./...
+            cache: |
+              adapters/mcp/go.sum
+              harness/cmd/go.sum
+            run: go -C adapters/mcp test -race ./... && go -C harness/cmd test -race ./...
           - name: adapters-http-cut
             cache: |
               adapters/http/go.mod

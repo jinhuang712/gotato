@@ -3,6 +3,8 @@ package adapter
 import (
 	"context"
 	"os"
+	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -27,6 +29,44 @@ func fixturePath(t *testing.T, name string) string {
 		t.Fatal(err)
 	}
 	return abs
+}
+
+// gotato is built both where harness/cmd is a module of its own and where the
+// harness's module holds the command, as in the base of an older change.
+func TestBuildGotatoInEitherModuleLayout(t *testing.T) {
+	t.Setenv("GOPROXY", "off")
+	cases := []struct {
+		name    string
+		modules []string
+	}{
+		{"the harness holds the command", []string{"."}},
+		{"the commands are a module", []string{".", "cmd"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			harness := t.TempDir()
+			command := filepath.Join(harness, "cmd", "gotato")
+			if err := os.MkdirAll(command, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			files := map[string]string{filepath.Join(command, "main.go"): "package main\n\nfunc main() { print(\"built\") }\n"}
+			for _, m := range c.modules {
+				files[filepath.Join(harness, m, "go.mod")] = "module " + path.Join("example.test/harness", m) + "\n\ngo 1.27\n"
+			}
+			for name, text := range files {
+				if err := os.WriteFile(name, []byte(text), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			bin, err := BuildGotato(t.Context(), harness, t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, err := exec.CommandContext(t.Context(), bin).CombinedOutput(); err != nil || string(got) != "built" {
+				t.Errorf("the command printed %q, %v", got, err)
+			}
+		})
+	}
 }
 
 // The adapter invokes the CLI once in the workspace, keeps the raw output,

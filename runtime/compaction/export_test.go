@@ -27,6 +27,7 @@ var (
 	TaggedPart             = taggedPart
 	NumberAttr             = numberAttr
 	EstimateTokens         = estimateTokens
+	RenderOriginals        = renderOriginals
 
 	// NewNotice is the core's notice Message, which compaction's tests build
 	// as the host does.

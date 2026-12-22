@@ -1,7 +1,8 @@
 // Package local assembles the harness's services into the one a desk runs:
 // the Shared Sandbox, the tools of the web, the Service Registry, the named
-// Workspaces, the MCP servers and the protocol tools behind one Harness, all in one process. The Daemon and the headless command start
-// here, so both run the same Agent with the same tools.
+// Workspaces and the protocol tools behind one Harness, all in one process, with
+// the extension the program gives it, such as the MCP servers. The Daemon and the
+// headless command start here, so both run the same Agent with the same tools.
 package local
 
 import (
@@ -21,7 +22,6 @@ import (
 	"github.com/jinhuang712/gotato/harness/accounts"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/experimental"
-	"github.com/jinhuang712/gotato/harness/mcppool"
 	"github.com/jinhuang712/gotato/harness/proposals"
 	"github.com/jinhuang712/gotato/harness/protocol"
 	"github.com/jinhuang712/gotato/harness/registry"
@@ -66,15 +66,18 @@ type Config struct {
 	// ChatGPT is where Sign in with ChatGPT and the plan's API are reached.
 	// The zero value is OpenAI's.
 	ChatGPT accounts.ChatGPTConfig
+	// ToolProvider gives every Agent the tools of external servers. Nil is none.
+	// New takes it over: Close closes it, and so does a New that fails.
+	ToolProvider harness.ToolProvider
 }
 
 // Local is a Harness with the services it was assembled from.
 type Local struct {
 	*harness.Harness
 	sandbox *sandbox.Sandbox
-	// mcp are the MCP servers of the person's MCP file.
-	mcp *mcppool.Pool
-	reg *registry.Registry
+	reg     *registry.Registry
+	// tools is the extension the harness was given; nil is none.
+	tools harness.ToolProvider
 	// temp is the scratch directory when it is a temporary one.
 	temp string
 }
@@ -96,11 +99,20 @@ func commandDir() string {
 
 // New assembles the harness's services.
 func New(cfg Config) (*Local, error) {
+	l, err := assemble(cfg)
+	if err != nil {
+		return nil, errors.Join(err, closeTools(cfg.ToolProvider))
+	}
+	return l, nil
+}
+
+// assemble is New, and leaves the ToolProvider open when it fails.
+func assemble(cfg Config) (*Local, error) {
 	scratch, base, temp, err := scratchRoot(cfg.DataDir)
 	if err != nil {
 		return nil, err
 	}
-	l := &Local{temp: temp}
+	l := &Local{temp: temp, tools: cfg.ToolProvider}
 	named := workspaces.New(workspaces.Config{GlobalDir: cfg.GlobalDir})
 	defaultWS := filepath.Join(base, defaultWorkspaceDir)
 	// The tools ask the Harness for a Session's workspace on every call, and
@@ -120,14 +132,13 @@ func New(cfg Config) (*Local, error) {
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("local: start the web tools: %w", err), l.sandbox.Close(), l.removeTemp())
 	}
-	l.mcp = mcppool.New(mcppool.Config{Dir: cfg.GlobalDir})
 	reg := registry.New(registry.Config{GlobalDir: cfg.GlobalDir, Named: namedWith(named), DefaultWorkspace: defaultWS})
 	l.reg = reg
 	l.Harness, err = harness.New(l.harnessConfig(cfg, harnessDeps{
 		temp: temp, named: named, account: account, outside: outside, reg: reg,
 	}))
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("local: start the harness: %w", err), l.mcp.Close(), l.sandbox.Close(), l.removeTemp())
+		return nil, errors.Join(fmt.Errorf("local: start the harness: %w", err), l.sandbox.Close(), l.removeTemp())
 	}
 	return l, nil
 }
@@ -165,7 +176,7 @@ func (l *Local) harnessConfig(cfg Config, d harnessDeps) harness.Config {
 		Proposals:        propsSvc,
 		Experimental:     expSvc,
 		ResolveWorkspace: localWorkspace,
-		MCP:              l.mcp,
+		ToolProvider:     cfg.ToolProvider,
 		Forget:           l.forget,
 		SweepScratch:     l.sandbox.Sweep,
 	}
@@ -178,10 +189,18 @@ func newRuleServices(cfg Config, d harnessDeps) (harness.RulesService, harness.P
 	return &localRules{globalDir: cfg.GlobalDir, store: ruleStore, reg: d.reg, named: d.named}, propStore, expStore
 }
 
-// Close closes the Harness, then the MCP servers it held, stops every
-// background task, and removes a temporary scratch directory.
+// Close closes the Harness, then the ToolProvider whose servers it held, stops
+// every background task, and removes a temporary scratch directory.
 func (l *Local) Close(ctx context.Context) error {
-	return errors.Join(l.Harness.Close(ctx), l.mcp.Close(), l.sandbox.Close(), l.removeTemp())
+	return errors.Join(l.Harness.Close(ctx), closeTools(l.tools), l.sandbox.Close(), l.removeTemp())
+}
+
+// closeTools closes a ToolProvider, if there is one.
+func closeTools(tools harness.ToolProvider) error {
+	if tools == nil {
+		return nil
+	}
+	return tools.Close()
 }
 
 // localWorkspace resolves a desk workspace to a cleaned, absolute existing

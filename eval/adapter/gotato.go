@@ -43,15 +43,17 @@ var _ Adapter = (*Gotato)(nil)
 // Name implements Adapter.
 func (g *Gotato) Name() string { return gotatoName }
 
-// BuildGotato builds gotato from the harness module in harnessDir into out
-// and returns the executable's path.
+// BuildGotato builds gotato from the harness in harnessDir into out and
+// returns the executable's path. It builds in the command's own folder, so go
+// finds the module that holds the command: harness/cmd, or the harness itself
+// in an older tree, which the base of a comparison may be.
 func BuildGotato(ctx context.Context, harnessDir, out string) (string, error) {
 	bin, err := filepath.Abs(filepath.Join(out, gotatoName))
 	if err != nil {
 		return "", err
 	}
-	cmd := exec.CommandContext(ctx, "go", "build", "-o", bin, "./cmd/gotato")
-	cmd.Dir = harnessDir
+	cmd := exec.CommandContext(ctx, "go", "build", "-o", bin, ".")
+	cmd.Dir = filepath.Join(harnessDir, "cmd", "gotato")
 	if msg, err := cmd.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("adapter: build gotato: %w\n%s", err, msg)
 	}

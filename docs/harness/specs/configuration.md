@@ -60,7 +60,7 @@ For each model, the Daemon computes a suggested `soft_ceiling_tokens` value from
 <a id="harness-spec-configuration-mcp-servers"></a>
 ## MCP servers file (`mcp.json`)
 
-`~/.config/gotato/mcp.json` defines shared MCP servers pooled across all Sessions (`harness/mcppool` via `adapters/mcp`). Repository-local MCP configs are ignored so cloned repositories cannot spawn commands automatically.
+`~/.config/gotato/mcp.json` defines shared MCP servers pooled across all Sessions when the Daemon mounts `harness/cmd/mcp`. Repository-local MCP configs are ignored so cloned repositories cannot spawn commands automatically.
 
 | An entry of `mcpServers` | Means |
 |---|---|

@@ -87,7 +87,7 @@ one_cli() { # name run command...
 cli() {
 	: >"$out/compare-cli.jsonl"
 	local bin="$work/gotato" run
-	(cd "$root/harness" && CGO_ENABLED=0 go build -o "$bin" ./cmd/gotato)
+	(cd "$root/harness/cmd/gotato" && CGO_ENABLED=0 go build -o "$bin" .)
 	for run in $(seq "$runs"); do
 		one_cli gotato "$run" "$bin" --temporary --model anthropic/claude-haiku-5-5 "$task"
 		if command -v claude >/dev/null; then

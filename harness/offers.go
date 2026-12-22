@@ -24,23 +24,24 @@ var _ core.ToolSource = offeredSource{}
 
 func (s offeredSource) Tools(ctx context.Context) ([]models.Tool, error) {
 	id := host.SessionIDFromContext(ctx)
-	out := s.h.internalTools()
+	out := s.h.internalTools(id)
 	if s.h.cfg.SessionTools != nil {
 		out = append(out, s.h.cfg.SessionTools(id)...)
 	}
 	for _, server := range s.h.mcpServersOf(string(id)) {
-		out = append(out, server.tools...)
+		out = append(out, server.Tools...)
 	}
 	return out, ctx.Err()
 }
 
-// internalTools are Gotato's own tools behind call, as they are turned on now.
-func (h *Harness) internalTools() []models.Tool {
+// internalTools are Gotato's own tools behind call for one Session, as they are
+// turned on now. The model is told of the same tools as call finds.
+func (h *Harness) internalTools(id models.SessionID) []models.Tool {
 	out := slices.Clone(h.cfg.InternalTools)
 	if h.rememberEnabled() {
 		out = append(out, protocol.Remember(h.proposeRemember))
 	}
-	return out
+	return append(out, h.subagentTools(id)...)
 }
 
 // offerPreparer tells the model, before a request, of the tools behind call it
@@ -73,7 +74,7 @@ func (p offerPreparer) PrepareTurn(ctx context.Context, pending core.PendingTurn
 	// reads them again when a preparer reports a change.
 	prepared := core.TurnPrepared{Changed: asked && len(servers) > 0}
 	told := postoffice.ToldOffers(rec.Tail())
-	letters := offerLetters(id, told, internalOffers(p.h.internalTools()), externalOffers(servers, told))
+	letters := offerLetters(id, told, internalOffers(p.h.internalTools(pending.SessionID)), externalOffers(servers, told))
 	if len(letters) == 0 {
 		return prepared, nil
 	}
@@ -116,18 +117,18 @@ const externalOfferBytes = 32 << 10
 
 // externalOffers are the offers of the tools of servers. A server keeps the form
 // it was told of in, so one that comes later rewrites none that is there.
-func externalOffers(servers []mcpServer, told map[string]string) []postoffice.Offer {
+func externalOffers(servers []ToolServer, told map[string]string) []postoffice.Offer {
 	var out []postoffice.Offer
 	room := externalOfferBytes
 	for _, server := range servers {
-		if len(server.tools) == 0 {
+		if len(server.Tools) == 0 {
 			continue
 		}
-		defined, size := internalOffers(server.tools), 0
+		defined, size := internalOffers(server.Tools), 0
 		for _, offer := range defined {
 			size += len(offer.Line)
 		}
-		if _, grouped := told[server.name+postoffice.GroupMark]; grouped || size > room && !toldOfServer(told, server.name) {
+		if _, grouped := told[server.Name+postoffice.GroupMark]; grouped || size > room && !toldOfServer(told, server.Name) {
 			out = append(out, groupOffer(server))
 			continue
 		}
@@ -146,10 +147,10 @@ func toldOfServer(told map[string]string, server string) bool {
 	return false
 }
 
-func groupOffer(server mcpServer) postoffice.Offer {
-	line := fmt.Sprintf("%s has %d tools: pick %q lists them, and pick with words of what you need finds one.", server.name, len(server.tools), server.name)
-	if about, _, _ := strings.Cut(strings.TrimSpace(server.description), "\n"); about != "" {
+func groupOffer(server ToolServer) postoffice.Offer {
+	line := fmt.Sprintf("%s has %d tools: pick %q lists them, and pick with words of what you need finds one.", server.Name, len(server.Tools), server.Name)
+	if about, _, _ := strings.Cut(strings.TrimSpace(server.Description), "\n"); about != "" {
 		line += " " + about
 	}
-	return postoffice.GroupOffer(server.name, line)
+	return postoffice.GroupOffer(server.Name, line)
 }

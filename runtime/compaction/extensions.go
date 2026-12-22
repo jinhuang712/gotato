@@ -143,6 +143,9 @@ type SegmentInfo struct {
 	// Get reads a Session metadata value from the Record. It is nil for a
 	// SegmentStore without Get. A Builder can use it to interpret tool results.
 	Get func(string) (string, bool)
+	// throughCall is the Compactor's ThroughCall, for the words of
+	// CodeSegments. A Builder that wraps it passes the SegmentInfo on whole.
+	throughCall bool
 }
 
 // Builder renders the closed Messages as a Segment: the Messages the Context
