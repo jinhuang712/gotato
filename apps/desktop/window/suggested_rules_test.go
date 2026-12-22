@@ -22,6 +22,9 @@ type fakeRules struct {
 	// refuses every answer with, when set.
 	answers []string
 	refuse  string
+	// kept are the rules of every place, and turned what the person switched.
+	kept   []contract.AtomicRuleInfo
+	turned []string
 	// told is what the window follows the notices with.
 	told atomic.Pointer[func(contract.Notice)]
 }

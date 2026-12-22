@@ -30,12 +30,12 @@ UI and UX
 │   ├── 🟨 4.2 State: Client-Daemon lifecycle — State machine for local Daemon auto-spawn, SSE reattach, upgrade drain, and idle exit.  [state-client-daemon]
 │   └── 🟨 4.3 State: Session lifecycle and Set Aside — State machine for Session residency, automatic Set Aside, and lazy disk reload.  [state-session-lifecycle]
 ├── 💭 5 S5 Quick Session launcher — Lightweight Command-K launcher for an isolated side Session (post-v0.1.0).  [screen-quick-session]
-├── 🟨 6 S6 Settings and config pages — Two-column Settings replacing sidebar and center pane across Models, MCP servers, Appearance, Keymap, and About.  [screen-settings]
+├── 🟨 6 S6 Settings and config pages — Two-column Settings replacing sidebar and center pane across Models, MCP servers, Rules, Appearance, Keymap, and About.  [screen-settings]
 │   ├── 🟨 6.1 Settings: Models and providers — Providers and models page with catalog discovery, API key/sign-in setup, compaction thresholds, and defaults.  [screen-settings-models]
 │   ├── 🟨 6.2 Settings: MCP servers — Two-line server rows with an always-visible Turn off or Turn on button. The second group shows the context estimate and offers Agent setup.  [screen-settings-mcp]
 │   ├── 🟨 6.3 Settings: Appearance and keymap — Theme, zoom, text and code controls, tool detail and the active Composer and Window bindings.  [screen-settings-appearance]
 │   ├── ⬜ 6.4 Settings: Skills (v0.1.+) — Skills settings page deferred post-v0.1.0 with Harness v0.4.+ extension host.  [screen-settings-skills]
-│   ├── 🚫 6.5 Settings: Rules (superseded direction) — Early standalone Rules settings page exploration, superseded when Rules moved into WorkspaceView.  [screen-settings-rules]
+│   ├── ✅ 6.5 Settings: Rules — The switch of suggested rules and the way to the Agent, over the rules of every project, of each named Workspace and of each folder.  [screen-settings-rules]
 │   ├── 🚫 6.6 Settings: Daemon (superseded direction) — Early Daemon developer stats page exploration, superseded when About replaced Advanced/Daemon stats.  [screen-settings-daemon]
 │   └── 🟨 6.7 State: RCU config reload — State machine for zero-restart RCU snapshot swaps applied cleanly on next Run.  [state-config-reload]
 └── 🟨 7 S7 Context Profile — Open the Context card across the conversation and Overview. Rank the last request by size beside the active segments. Shrink it back to the card.  [screen-context-profile]
@@ -875,7 +875,7 @@ Lightweight Command-K launcher for an isolated side Session (post-v0.1.0).
 
 `screen-settings` · 🟨 building · P1 · screen
 
-Two-column Settings replacing sidebar and center pane across Models, MCP servers, Appearance, Keymap, and About.
+Two-column Settings replacing sidebar and center pane across Models, MCP servers, Rules, Appearance, Keymap, and About.
 
 The [first grid comparison](prototype/explorations/app-logo.html) established the open G on 2026-12-12. The [motion comparison](prototype/explorations/grid-motion.html) replaces the original palette and the pulsing ring. The maintainer chose a single 5×5 grid and four ways to signal work on 2026-12-21.
 
@@ -1047,17 +1047,42 @@ Skills settings page deferred post-v0.1.0 with Harness v0.4.+ extension host.
 - ⏸️ What shape the extension host takes
 
 <a id="screen-settings-rules"></a>
-### 6.5 Settings: Rules (superseded direction)
+### 6.5 Settings: Rules
 
-`screen-settings-rules` · 🚫 not planned · P3 · part
+`screen-settings-rules` · ✅ verified · P2 · part
 
-Early standalone Rules settings page exploration, superseded when Rules moved into WorkspaceView.
+The switch of suggested rules and the way to the Agent, over the rules of every project, of each named Workspace and of each folder.
 
-Early `S6` exploration for a standalone Rules settings page. Superseded on 2026-12-10 when folder/workspace rules moved directly into the Workspace view and plain folders dropped separate rule UI.
+The page `Rules` holds what the Agent may do about rules, and then the rules of each place that has some (*Atomic rules and experimental /remember*).
+
+Three options were drawn as renders of the real window on 2026-12-22, with the settings in a block at the foot. The maintainer took none and asked for the settings first and the rules of the different places after them.
+
+| Option | Treatment | Verdict |
+|---|---|---|
+| By place, settings first | The switch and the way to the Agent on top, then a block for each place under its name | **Chosen** |
+| By place, settings last | The same with the settings at the foot | Not chosen: many rules push the settings out of sight |
+| One list | Each rule says where it holds in a second line | Not chosen: the place is written again in every row |
+| One place at a time | The places on top, and under them all that holds in the one picked | Not chosen: the rules are never seen together |
+
+- **What a row holds:** the text the model is given, on two lines at most, the files it is for, and a switch. A click opens the file, since the Agent makes every other change.
+- **`Suggest rules`** stands here and not beside the suggested sizes of `Models`, because it is about rules alone.
+- **Known limit:** a repository that keeps its rules in Git shows them once for each of its worktrees that conversations work in, and a switch changes one copy.
+
+An earlier page of 2026-12 listed the `AGENTS.md` files. It was dropped on 2026-12-10, when the rules of a named Workspace moved into its view, and is kept as an exploration.
+
+**Proof**: TestAPersonTurnsARuleOffInSettings turns a rule off through the offscreen window and a real Daemon: the file says so, and the next message and a new conversation go without the rule. TestSnapshotRules draws both themes including 640 by 480. On 2026-12-22 the draft of the page led DeepSeek to ask first and then write the one right file in 12 of 12 trials. Not checked: a lit screen.
 
 **Files** (1):
 
 - [s6-settings-rules.html](<prototype/screens/s6-settings-rules.html>) (exploration)
+
+**Delivered by** (1):
+
+- 🟨 Instructions & Scopes
+
+**Draws** (1):
+
+- 🟨 Settings view
 
 <a id="screen-settings-daemon"></a>
 ### 6.6 Settings: Daemon (superseded direction)

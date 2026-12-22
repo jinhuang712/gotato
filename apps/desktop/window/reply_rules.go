@@ -26,6 +26,9 @@ const (
 	fileLines  = 2
 )
 
+// ruleLeading is the height of a line of a rule's text, in sizes of its letters.
+const ruleLeading = 1.4
+
 // thought builds a thought that is all the work of row, with the rules of the
 // reply under it at the other end of its line.
 func (a *App) thought(cv *conversation, it *timeline.Item, row func() streamRow) {
@@ -93,7 +96,7 @@ func (a *App) ruleRow(r timeline.Rule, open *ui.Signal[bool]) {
 	}
 	row.Key("rule-"+r.Path+"#"+r.Slug).Group().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(gapLoose, gapLoose+2), s.Radius(radiusPick), s.Gap(gapLoose+2), s.Align(s.Start)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-			ui.Text(says).Style(s.FontSize(sizeUI), s.LineHeight(1.4), s.MaxLines(most), s.TextColor(ink), s.Strikethrough(gone))
+			ui.Text(says).Style(s.FontSize(sizeUI), s.LineHeight(ruleLeading), s.MaxLines(most), s.TextColor(ink), s.Strikethrough(gone))
 			ui.Text(holds).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true))
 		})
 		if word := ruleNews[r.State]; word != "" {
@@ -167,13 +170,13 @@ func (a *App) reach(layer string, paths []string, folder string) string {
 	return files + " in every project"
 }
 
-// filesOf names the files that globs match: by their language when each glob
+// filesOf names the files that globs match: by their kind when each glob
 // is one ending in any folder, such as "**/*.go", and by the globs otherwise.
 // It is "" for no glob.
 func filesOf(globs []string) string {
 	var names []string
 	for _, glob := range globs {
-		name := fileLanguages[strings.TrimPrefix(strings.TrimPrefix(glob, "**/"), "*")]
+		name := fileKinds[strings.TrimPrefix(strings.TrimPrefix(glob, "**/"), "*")]
 		if name == "" {
 			return "files matching " + strings.Join(globs, ", ")
 		}
@@ -187,12 +190,12 @@ func filesOf(globs []string) string {
 	return strings.Join(names, " and ") + " files"
 }
 
-// fileLanguages are the languages of the files a rule is often for, by their
-// ending.
-var fileLanguages = map[string]string{
+// fileKinds are the kinds of the files a rule is often for, by their ending.
+var fileKinds = map[string]string{
 	".go": "Go", ".py": "Python", ".rs": "Rust", ".rb": "Ruby", ".java": "Java", ".kt": "Kotlin", ".swift": "Swift", ".php": "PHP", ".cs": "C#",
 	".c": "C", ".cc": "C++", ".cpp": "C++", ".js": "JavaScript", ".jsx": "JavaScript", ".ts": "TypeScript", ".tsx": "TypeScript",
 	".html": "HTML", ".css": "CSS", ".sql": "SQL", ".sh": "shell", ".md": "Markdown", ".json": "JSON", ".yaml": "YAML", ".yml": "YAML", ".toml": "TOML",
+	".csv": "CSV", ".pdf": "PDF",
 }
 
 // movedLine builds the quiet line over a message of the person that says where

@@ -29,19 +29,20 @@ const (
 )
 
 // The pages of the Settings view, in order: the models and when their
-// conversations compact, the MCP servers whose tools the Agent has, how the
-// window looks, what its keys do, and the version with the folders the app
-// keeps.
+// conversations compact, the MCP servers whose tools the Agent has, the rules
+// it follows, how the window looks, what its keys do, and the version with the
+// folders the app keeps.
 const (
 	pageModels = iota
 	pageMCP
+	pageRules
 	pageAppearance
 	pageKeymap
 	pageAbout
 )
 
 // settingsPages are the names of the pages of the Settings view, in order.
-var settingsPages = []string{"Models", "MCP servers", "Appearance", "Keymap", "About"}
+var settingsPages = []string{"Models", "MCP servers", "Rules", "Appearance", "Keymap", "About"}
 
 // The sizes of the sections of a page, in points.
 const (
@@ -116,6 +117,11 @@ func (a *App) settingsPageView(page int) {
 				a.settingsScroll(a.mcpPage)
 			}
 		})
+		return
+	}
+	if page == pageRules {
+		a.reloadRules()
+		a.settingsScroll(a.rulesPage)
 		return
 	}
 	a.settingsScroll(func() {

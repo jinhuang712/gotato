@@ -53,5 +53,5 @@ var (
 	iconTheme      = icon(`<circle cx="8" cy="8" r="5.6"/><path d="M8 2.4a5.6 5.6 0 0 1 0 11.2z" fill="currentColor" stroke="none"/>`)
 	iconKeys       = icon(`<rect x="1.9" y="4" width="12.2" height="8.6" rx="2"/><path d="M4.9 7h.01M8 7h.01M11.1 7h.01M5.6 9.9h4.8"/>`)
 	iconAbout      = icon(`<circle cx="8" cy="8" r="5.6"/><path d="M8 7.3v3.5M8 5.2h.01"/>`)
-	pageIcons      = [...]*ui.SVG{iconModels, iconToolOther, iconTheme, iconKeys, iconAbout}
+	pageIcons      = [...]*ui.SVG{iconModels, iconToolOther, iconRule, iconTheme, iconKeys, iconAbout}
 )

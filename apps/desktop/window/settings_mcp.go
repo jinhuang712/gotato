@@ -266,15 +266,19 @@ func mcpDraft(file string) string {
 	return "Help me set up or change an MCP server in " + file + ". Ask what I want to connect or change first."
 }
 
-// mcpProblems builds what the last call could not do, and what is wrong in
-// the file, in red.
 func (a *App) mcpProblems() {
 	v := &a.mcp
+	a.pageProblems([]*ui.Signal[string]{v.loadError, v.problem}, func() []string { return v.list.Get().Problems })
+}
+
+// pageProblems builds what the last calls of a page could not do, and what is
+// wrong in its files, in red.
+func (a *App) pageProblems(failed []*ui.Signal[string], inFiles func() []string) {
 	bad := s.Of(s.FontSize(sizeCaption), s.TextColor(a.look.bad), s.MaxLines(2), s.Padding(0, rowEnd, gapLoose, rowStart))
-	for _, problem := range []*ui.Signal[string]{v.loadError, v.problem} {
+	for _, problem := range failed {
 		ui.Show(func() bool { return problem.Get() != "" }, func() { ui.Text(problem.Get).Style(bad) })
 	}
-	ui.For(func() []string { return v.list.Get().Problems }, func(problem string) string { return problem }, func(problem string) {
+	ui.For(inFiles, func(problem string) string { return problem }, func(problem string) {
 		ui.Text(problem).Style(bad)
 	})
 }

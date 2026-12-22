@@ -133,7 +133,10 @@ func (a *App) noticed(n contract.Notice) {
 		a.reloadTasks()
 	case contract.NoticeMCPServers:
 		a.reloadMCP()
-	case contract.NoticeRuleProposals, contract.NoticeExperimental:
+	case contract.NoticeRules, contract.NoticeRuleProposals, contract.NoticeExperimental:
+		if a.rulesVisible() {
+			a.reloadRules()
+		}
 		a.reloadSuggested()
 	}
 }

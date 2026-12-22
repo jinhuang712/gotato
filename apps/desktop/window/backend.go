@@ -76,8 +76,14 @@ type Backend interface {
 	MCPServers(ctx context.Context) (contract.MCPServerList, error)
 	ChangeMCPServer(ctx context.Context, name string, c contract.ChangeMCPServer) (contract.MCPServerInfo, error)
 	CheckMCPServer(ctx context.Context, name string) (contract.MCPServerInfo, error)
-	// Experimental says which experimental features are on.
+	// RulesEverywhere lists the rules of every place, and SetRuleEnabled turns
+	// one on or off in its file.
+	RulesEverywhere(ctx context.Context) (contract.AtomicRuleList, error)
+	SetRuleEnabled(ctx context.Context, slug string, change contract.SetRuleEnabled) (contract.AtomicRuleInfo, error)
+	// Experimental says which experimental features are on, and
+	// SetExperimental turns one on or off.
 	Experimental(ctx context.Context) (contract.ExperimentalState, error)
+	SetExperimental(ctx context.Context, change contract.SetExperimental) (contract.ExperimentalState, error)
 	// RuleProposals lists the changes of rules the Agent suggested that stand
 	// at a status, ApproveRuleProposal writes one to its rule's file, and
 	// DismissRuleProposal puts one away.
