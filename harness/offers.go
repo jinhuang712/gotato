@@ -35,10 +35,10 @@ func (s offeredSource) Tools(ctx context.Context) ([]models.Tool, error) {
 }
 
 // internalTools are Gotato's own tools behind call for one Session, as they are
-// turned on now. The model is told of the same tools as call finds.
+// turned on for its Run. The model is told of the same tools as call finds.
 func (h *Harness) internalTools(id models.SessionID) []models.Tool {
 	out := slices.Clone(h.cfg.InternalTools)
-	if h.rememberEnabled() {
+	if h.rememberOffered(string(id)) {
 		out = append(out, protocol.Remember(h.proposeRemember))
 	}
 	return append(out, h.subagentTools(id)...)
@@ -61,18 +61,20 @@ func (offerPreparer) Advisory() bool { return true }
 
 // PrepareTurn implements core.TurnPreparer.
 func (p offerPreparer) PrepareTurn(ctx context.Context, pending core.PendingTurn) (core.TurnPrepared, error) {
+	id := string(pending.SessionID)
+	// The Loop read the tools of this Turn before the Run pinned remember and
+	// listed its servers, and reads them again when a preparer reports a change.
+	prepared := core.TurnPrepared{Changed: p.h.repinRemember(id, pending.RunID)}
 	holder, ok := pending.Transcript.(recordHolder)
 	if !ok || holder == nil {
-		return core.TurnPrepared{}, nil
+		return prepared, nil
 	}
-	id, rec := string(pending.SessionID), holder.Record()
+	rec := holder.Record()
 	servers, asked, err := p.h.listPinnedMCP(ctx, id)
 	if err != nil {
-		return core.TurnPrepared{}, err
+		return prepared, err
 	}
-	// The Loop read the tools of this Turn before the Run listed its servers, and
-	// reads them again when a preparer reports a change.
-	prepared := core.TurnPrepared{Changed: asked && len(servers) > 0}
+	prepared.Changed = prepared.Changed || asked && len(servers) > 0
 	told := postoffice.ToldOffers(rec.Tail())
 	letters := offerLetters(id, told, internalOffers(p.h.internalTools(pending.SessionID)), externalOffers(servers, told))
 	if len(letters) == 0 {

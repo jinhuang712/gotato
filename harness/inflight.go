@@ -22,7 +22,12 @@ type runAdmission struct {
 	launched     bool
 	workspace    string
 	hasWorkspace bool
-	changed      chan struct{}
+	// remember says whether the Run rememberRun has the remember tool, once
+	// hasRemember is true. rememberRun is empty until the first Run starts.
+	remember    bool
+	hasRemember bool
+	rememberRun models.RunID
+	changed     chan struct{}
 }
 
 // isRunning reports whether a Run of the Session is in flight here.
@@ -129,6 +134,10 @@ func (h *Harness) waitForEnding(ctx context.Context, id string) error {
 			return nil
 		}
 		if wait == nil || !h.lastRunEnded(ctx, id) {
+			// [FAILURE-CLASS] a canceled wait cannot read the Record, so it answers canceled and not busy.
+			if err := ctx.Err(); err != nil {
+				return fmt.Errorf("harness: wait for the last run: %w", err)
+			}
 			return host.ErrBusy
 		}
 		select {
@@ -211,6 +220,9 @@ func (h *Harness) runStarted(id string, run models.RunID) {
 	h.running[id] = run
 	if admit := h.admissions[id]; admit != nil {
 		admit.launched = true
+		if admit.rememberRun == "" {
+			admit.rememberRun = run
+		}
 		close(admit.changed)
 		admit.changed = make(chan struct{})
 	}

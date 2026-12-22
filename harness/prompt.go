@@ -107,8 +107,9 @@ func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Pro
 // prepareRunResources verifies the Session was not deleted or replaced between
 // plan and reservation, reloads all authoritative Session facts under the scope
 // lock so versions, model, and workspace stay consistent across
-// Daemons, runs caller admission control before workspace and MCP pinning or
-// Record mutations, and returns the combined release callback on success.
+// Daemons, pins whether the Run has remember, runs caller admission control
+// before workspace and MCP pinning or Record mutations, and returns the
+// combined release callback on success.
 func (h *Harness) prepareRunResources(ctx context.Context, id string, run *plannedRun) (release func(), err error) {
 	fresh, err := h.verifyRunSession(ctx, id, run.facts.epoch)
 	if err != nil {
@@ -121,6 +122,11 @@ func (h *Harness) prepareRunResources(ctx context.Context, id string, run *plann
 	}
 	run.facts = fresh
 	h.setRunWorkspace(id, fresh.workspace)
+	// [DATA-LOSS] a /remember that this Run cannot carry out is refused before noteBefore takes the Session back.
+	if on := h.pinRemember(id); run.rememberSlash && !on {
+		h.unreserve(id)
+		return nil, errRememberDisabled
+	}
 	admitRelease, err := h.admit.admit(ctx, h.runner, id, run.agent)
 	if err != nil {
 		h.unreserve(id)

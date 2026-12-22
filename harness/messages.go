@@ -95,8 +95,8 @@ func (h *Harness) resolveQueuedMessageBody(ctx context.Context, id, text string)
 	if !isRem {
 		return text, nil
 	}
-	if !h.rememberEnabled() {
-		return "", errRememberDisabled
+	if err := h.queuedRemember(ctx, id); err != nil {
+		return "", err
 	}
 	ws, ok := h.pinnedRunWorkspace(id)
 	if !ok {

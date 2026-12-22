@@ -11,10 +11,15 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/proposals"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
 )
 
 // errRememberDisabled refuses /remember while the feature is off.
 var errRememberDisabled = models.ErrorOf(models.CodeInvalidArgument, "harness: /remember is disabled; enable experimental.remember first")
+
+// errRememberNextRun refuses a /remember for a Run that started without the
+// feature, which a Run keeps until it ends.
+var errRememberNextRun = models.ErrorOf(models.CodeInvalidArgument, "harness: /remember works from the next run of this conversation; send it again once this run ends")
 
 // parseRememberSlash reports whether text invokes the /remember slash command
 // and returns the optional trailing user note.
@@ -57,12 +62,93 @@ func rememberInstructions(note, workspace string) string {
 	return b.String()
 }
 
+// rememberEnabled reports whether the feature is on now. It reads a file, so no
+// caller holds mu.
 func (h *Harness) rememberEnabled() bool {
 	return h.cfg.Proposals != nil && h.cfg.Experimental != nil && h.cfg.Experimental.EnabledRemember()
 }
 
-func (h *Harness) proposeRemember(_ context.Context, session models.SessionID, args contract.RememberArgs) (string, error) {
+// pinRemember gives the admitted Run about to start the feature as it is now,
+// and returns it. Turning it on or off counts at the next Run.
+func (h *Harness) pinRemember(id string) bool {
+	on := h.rememberEnabled()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if admit := h.admissions[id]; admit != nil {
+		admit.remember, admit.hasRemember = on, true
+	}
+	return on
+}
+
+// repinRemember gives run the feature as it is now when run follows on from the
+// Run that holds the pin, and reports whether that changed it. A Run keeps the
+// pin it has.
+func (h *Harness) repinRemember(id string, run models.RunID) (changed bool) {
+	admit := h.followsRemember(id, run)
+	if admit == nil {
+		return false
+	}
+	on := h.rememberEnabled()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	changed = admit.remember != on
+	admit.remember, admit.rememberRun = on, run
+	return changed
+}
+
+// followsRemember returns the admission of the Session when its pin belongs to
+// a Run before run. A pin that no Run has yet becomes that of run.
+func (h *Harness) followsRemember(id string, run models.RunID) *runAdmission {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	admit := h.admissions[id]
+	if admit == nil || !admit.hasRemember || run == "" || admit.rememberRun == run {
+		return nil
+	}
+	if admit.rememberRun == "" {
+		admit.rememberRun = run
+		return nil
+	}
+	return admit
+}
+
+// rememberOffered reports whether the Session has the remember tool: as its Run
+// pinned it, or as the feature is now when no Run did.
+func (h *Harness) rememberOffered(id string) bool {
+	if on, pinned := h.pinnedRemember(id); pinned {
+		return on
+	}
+	return h.rememberEnabled()
+}
+
+func (h *Harness) pinnedRemember(id string) (on, pinned bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if admit := h.admissions[id]; admit != nil {
+		return admit.remember, admit.hasRemember
+	}
+	return false, false
+}
+
+// queuedRemember reports whether the Run in flight of the Session can carry out
+// a /remember sent now, or refuses it. Once that Run has ended the message goes
+// to the next one, which pins the feature again.
+func (h *Harness) queuedRemember(ctx context.Context, id string) error {
 	if !h.rememberEnabled() {
+		return errRememberDisabled
+	}
+	if h.rememberOffered(id) {
+		return nil
+	}
+	if err := h.waitForEnding(ctx, id); !errors.Is(err, host.ErrBusy) {
+		return err
+	}
+	// [CONTRACT] a Run that started without remember is not told to call it.
+	return errRememberNextRun
+}
+
+func (h *Harness) proposeRemember(_ context.Context, session models.SessionID, args contract.RememberArgs) (string, error) {
+	if !h.rememberOffered(string(session)) {
 		return "", errors.New("the experimental remember tool is currently disabled; no proposal was queued")
 	}
 	ws, err := h.Workspace(session)

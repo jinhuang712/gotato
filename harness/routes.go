@@ -148,6 +148,11 @@ func (h *Harness) deleting(next http.Handler) http.Handler {
 
 func (h *Harness) serveLocalDelete(w http.ResponseWriter, r *http.Request, id string, next http.Handler) bool {
 	defer h.sessionLife.lock(id)()
+	// [CONCURRENCY] a request canceled while it waited for the last Run or for this lock changes no schedule and deletes nothing.
+	if err := r.Context().Err(); err != nil {
+		writeError(w, err)
+		return false
+	}
 	if h.isAdmitted(id) || h.isRunning(id) {
 		writeError(w, host.ErrBusy)
 		return false
