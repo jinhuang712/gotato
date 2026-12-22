@@ -12,7 +12,7 @@ UI and UX
 ├── ✅ 2 S2 Conversation shell — Centered reading column with streaming Markdown, the model's thoughts and tool calls as lines of work, selection/copy, Outline, and floating Composer.  [screen-conversation]
 │   ├── ✅ 2.1 ComposerInput — IME-safe composer with an expandable draft, attachments, model and effort selectors, and Run controls.  [part-composer]
 │   ├── ✅ 2.2 Stream notices — Inline thinking lines, cut-off reply notices, asynchronous pills, compaction dividers, and terminal run notices.  [part-stream-notices]
-│   ├── 🟨 2.3 Right-click menus — Single-key actions on rows, messages, tool calls, queues, compactions, cards and settings. Replies open Usage. Compactions link to their token counts.  [menu-context-menus]
+│   ├── ✅ 2.3 Right-click menus — Single-key actions on rows, messages, tool calls, queues, compactions, cards and settings. Replies open Usage. Compactions link to their token counts.  [menu-context-menus]
 │   ├── ✅ 2.4 Inline popovers — Inline popovers for the conversation header, models, efforts, send mode, folder and workspace picker.  [menu-popovers]
 │   ├── 🟨 2.5 OS menu bar — Native File, Edit, View, Session and Help commands follow the visible conversation and its Run. The macOS menu itself awaits the release check.  [menu-os-menu-bar]
 │   ├── ✅ 2.6 Rules in the conversation — The rules at the end of a reply's line of work with their list, the line over a message sent from another folder, and the card of a suggested rule.  [part-rules]
@@ -239,7 +239,7 @@ Implemented in `apps/desktop/window/{icons,compact_size,dock,signin,stream,queue
 <a id="menu-context-menus"></a>
 ### 2.3 Right-click menus
 
-`menu-context-menus` · 🟨 building · P1 · menu
+`menu-context-menus` · ✅ verified · P1 · menu
 
 Single-key actions on rows, messages, tool calls, queues, compactions, cards and settings. Replies open Usage. Compactions link to their token counts.
 
@@ -251,7 +251,7 @@ The maintainer chose B in the [menu comparison](prototype/explorations/menu-icon
 | B, selected actions | Chosen. A 14-point column holds the key actions and selection dots. Rows without an icon keep the same text inset. |
 | C, stronger contrast | Keep B’s spacing and smaller icons. In the follow-up comparison, the maintainer chose red icons and labels with gray shortcuts for destructive actions. Disabled rows return to gray. |
 
-**Proof**: Offscreen on 2026-12-20. TestEveryMenuHasOneLetterForEachEntry, TestToolMenuFoldsAndCopiesInput, TestProgressMenuCopiesChecklist, TestReplyMenuOpensUsage and TestCompactionMenuCopiesAndRevealsMerge passed. Remaining destinations are tracked separately. TestMenuIconColumn and TestMenuDangerColor passed offscreen on 2026-12-20, including disabled and re-enabled actions in both appearances.
+**Proof**: Offscreen on 2026-12-22. TestEveryMenuHasOneLetterForEachEntry holds what each menu offers, and a test chooses each entry and checks what it did: the last ones, of a message, a reply, a tool line, a card, a file, a task and a Workspace, in menu_actions_test.go. TestMenuIconColumn and TestMenuDangerColor hold the look. The two entries that need the harness are apart, in conversation-menu-targets. No lit screen.
 
 **Files** (2):
 
@@ -748,7 +748,7 @@ On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-ba
 
 - ✅ [ComposerInput](#part-composer)
 - ✅ [Stream notices](#part-stream-notices)
-- 🟨 [Right-click menus](#menu-context-menus)
+- ✅ [Right-click menus](#menu-context-menus)
 - ✅ [Inline popovers](#menu-popovers)
 - 🟨 [OS menu bar](#menu-os-menu-bar)
 - ✅ [ToolCallLine and output drawer](#part-tool-call-card)
@@ -935,7 +935,7 @@ The idle mark and the motion share *Gotato app icon and brand mark: 5x5 Grid G*.
 
 **Uses** (2):
 
-- 🟨 [Right-click menus](#menu-context-menus)
+- ✅ [Right-click menus](#menu-context-menus)
 - 🟨 [OS menu bar](#menu-os-menu-bar)
 
 <a id="screen-settings-models"></a>
