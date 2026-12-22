@@ -16,7 +16,6 @@ const (
 var (
 	cardDots  = icon(`<path stroke-width="2.7" d="M5.5 3v.01M10.5 3v.01M5.5 8v.01M10.5 8v.01M5.5 13v.01M10.5 13v.01"/>`)
 	cardGrip  = icon(`<path stroke-width="4" d="M3 13 13 3"/>`)
-	cardGear  = icon(`<circle cx="8" cy="8" r="2"/><path d="m6.6 2 .4-1h2l.6 1.8 1.4.8 1.8-.4 1.1 1.9-1.2 1.4v2.8l1.2 1.4-1.1 1.9-1.8-.4-1.4.8-.6 1.8H7L6.4 13 5 12.2l-1.8.4-1.1-1.9 1.2-1.4V6.5L2.1 5.1l1.1-1.9 1.8.4 1.4-.8Z"/>`)
 	cardIcons = map[string]*ui.SVG{
 		cardContext:    menuLayers,
 		cardProgress:   menuChecklist,
@@ -51,14 +50,10 @@ func (a *App) cardControls(card CardPref) {
 			right = gapTight
 		}
 	}
-	action := iconExpand
-	if card.Name == cardMCP {
-		action = cardGear
-	}
 	mark := s.Of(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true), s.TextColor(a.look.text2))
 	ui.Box().Style(mark, s.Position(s.Absolute), s.Left(left), s.Top(top), s.Cursor(s.CursorGrab)).Children(func() {
 		ui.Icon(cardIcon(card.Name)).Style(mark, cardActive(s.Opacity(0)))
 		ui.Icon(cardDots).Style(mark, s.Position(s.Absolute), cardHint)
 	})
-	ui.Icon(action).Style(mark, s.Position(s.Absolute), s.Right(right), s.Top(top), cardHint)
+	ui.Icon(iconExpand).Style(mark, s.Position(s.Absolute), s.Right(right), s.Top(top), cardHint)
 }

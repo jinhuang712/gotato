@@ -613,7 +613,7 @@ On 2026-12-20 the maintainer kept the Overview card read-only and moved recovery
 
 | MCP card | Verdict |
 | --- | --- |
-| Compact summary | Show connection and enabled tool counts. Click to open [Settings: MCP servers](#screen-settings-mcp). |
+| Compact summary | Show connection and enabled tool counts. Click to open the servers of the conversation, which lead to [Settings: MCP servers](#screen-settings-mcp). |
 | Failure detail | Name a single failed server or count the failures when several need attention. Keep Retry in Settings. |
 | Agent setup | Offer setup in Settings. Hide the card when there are no servers. |
 
@@ -625,7 +625,7 @@ On 2026-12-20 the maintainer chose B in the [MCP card size comparison](prototype
 | B, separate status column | Chosen. Pair each state with its SVG and a word. Keep enabled tool counts on a common right edge and give the status column more space above the composer. |
 | C, glyphs on the right | Mixes counts and states in one column, making rows harder to compare. |
 
-The maintainer asked to extend the [Context comparison](prototype/explorations/context-window.html#C) to the other Overview cards on 2026-12-21. Hover or keyboard focus reveals a move grip, the destination and a resize corner. The MCP card keeps its Settings destination. Its gear replaces the expand arrows.
+The maintainer asked to extend the [Context comparison](prototype/explorations/context-window.html#C) to the other Overview cards on 2026-12-21. Hover or keyboard focus reveals a move grip, the destination and a resize corner. Since 2026-12-22 the MCP card expands as the others do and no longer goes to Settings.
 
 | Expanded card | Verdict |
 | --- | --- |
@@ -635,7 +635,7 @@ The maintainer asked to extend the [Context comparison](prototype/explorations/c
 
 The [interior comparison](prototype/explorations/expanded-cards.html) explores horizontal category filters, a side list of filters and collapsible groups. Those controls remain exploratory. The native window keeps category totals and the return behavior described in *Expand Context across the conversation and Overview*. The full request ledger lives in [S7 Context Profile](#screen-context-profile)’s separate Usage view. The Cost design below includes only price details.
 
-The [file review](prototype/screens/s4-changed-files.html) applies the existing C choice and the maintainer’s request for readable diffs inside Changed files. The [comparison](prototype/explorations/changed-files.html) revisits those same constraints.
+The [file review](prototype/screens/s4-changed-files.html) applies the existing C choice and the maintainer’s request for readable diffs inside Changed files. The [comparison](prototype/explorations/changed-files.html) revisits those same constraints. On 2026-12-22 the maintainer merged Changed files and Files into one Files card, where every file stands once.
 
 | Changed files | Verdict |
 | --- | --- |
@@ -670,7 +670,7 @@ On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-ba
 | C, two columns | Keep the groups and stack Running above Finished at every width. |
 | Single column | Chosen. Show the latest line until the card opens. Each open card follows its own output and offers Full log. |
 
-**Proof**: MCP only, 2026-12-20. TestMCPCardColumnAlignment checked both large placements. Five sizes rendered offscreen in light and dark with normal, single-failure, multiple-failure and long-name examples. Offscreen 2026-12-21. TestOverviewCardActionRoom, TestResizeProgressOverComposer and TestMeasurementCardDetails check the shared controls, expansion and Escape. Offscreen 2026-12-21. TestOverviewCollapseKeepsSourceCardInView and TestOverviewReturnsFromMCPSettings cover both destinations. Offscreen 2026-12-21. TestFileReview, TestFirstChangeWhileReviewing and TestFileMenuReview cover selection, streaming and the row menu. TestFileReviewWorkingTree compares a temporary Git repository and returns to the recorded edits. Cost design only, 2026-12-21. Playwright compared the approved page and three studies against their originals at 1250 and 430 px, and checked linked selection after sorting. Cache design only, 2026-12-21. Playwright matched the approved prototype, three studies and three stacking views to their originals at 1244 and 430 px. The linked selection showed 10,014 uncached tokens out of 21,022 inputs. Background tasks design only, 2026-12-21. Playwright matched 18 captures of the archived views against the originals at 1210 and 410 px. At five widths it checked independent scrolling, Latest, Stop, completion, Full log, and restoring the composer draft.
+**Proof**: MCP only, 2026-12-20. TestMCPCardColumnAlignment checked both large placements. Five sizes rendered offscreen in light and dark with normal, single-failure, multiple-failure and long-name examples. Offscreen 2026-12-21. TestOverviewCardActionRoom, TestResizeProgressOverComposer and TestMeasurementCardDetails check the shared controls, expansion and Escape. Offscreen 2026-12-21. TestOverviewCollapseKeepsSourceCardInView and TestOverviewReturnsFromMCPServers cover both destinations. Offscreen 2026-12-21. TestFileReview, TestFirstChangeWhileReviewing and TestFileMenuReview cover selection, streaming and the row menu. TestFileReviewWorkingTree compares a temporary Git repository and returns to the recorded edits. Cost design only, 2026-12-21. Playwright compared the approved page and three studies against their originals at 1250 and 430 px, and checked linked selection after sorting. Cache design only, 2026-12-21. Playwright matched the approved prototype, three studies and three stacking views to their originals at 1244 and 430 px. The linked selection showed 10,014 uncached tokens out of 21,022 inputs. Background tasks design only, 2026-12-21. Playwright matched 18 captures of the archived views against the originals at 1210 and 410 px. At five widths it checked independent scrolling, Latest, Stop, completion, Full log, and restoring the composer draft.
 
 **Files** (16):
 

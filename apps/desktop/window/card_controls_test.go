@@ -18,7 +18,7 @@ func TestOverviewCardIcons(t *testing.T) {
 		}
 		seen[mark] = name
 	}
-	seen[cardGear], seen[cardDots], seen[cardGrip] = "settings", "move", "resize"
+	seen[cardDots], seen[cardGrip] = "move", "resize"
 	for mark, name := range seen {
 		if bad := mark.Unsupported(); len(bad) > 0 {
 			t.Errorf("%s icon: %v", name, bad)
