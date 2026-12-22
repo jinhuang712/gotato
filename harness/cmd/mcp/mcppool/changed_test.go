@@ -66,3 +66,29 @@ func TestAnOutageOfTheStoreIsReportedOnce(t *testing.T) {
 		}
 	}
 }
+
+// A closed Pool reports no edit: neither one it found before it closed, nor one
+// that a check finds afterwards.
+func TestAClosedPoolReportsNoChange(t *testing.T) {
+	dir := t.TempDir()
+	p := newPool(t, dir)
+	edit := func(command string) {
+		writeServers(t, dir, map[string]any{"fix": map[string]any{"command": command}})
+		p.List()
+	}
+	edit("one")
+	edit("two")
+	if err := p.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if p.TakeChanged() {
+		t.Error("an edit found before the Pool closed is reported after it")
+	}
+	writeServers(t, dir, map[string]any{"fix": map[string]any{"command": "three"}})
+	if _, err := p.Check(t.Context(), "fix"); err != nil {
+		t.Fatal(err)
+	}
+	if p.TakeChanged() {
+		t.Error("an edit found after the Pool closed is reported")
+	}
+}

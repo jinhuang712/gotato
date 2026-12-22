@@ -124,21 +124,33 @@ func (s *server) tokensOf(spec models.ToolSpec) int {
 	return (len(core.ToolDefinition(spec)) + bytesPerToken - 1) / bytesPerToken
 }
 
-// list lists set's tools and keeps what it found.
-func (s *server) list(ctx context.Context, set *mcp.ToolSet) ([]models.Tool, error) {
-	ctx, cancel := context.WithTimeout(ctx, s.pool.connectTimeout())
+// list lists set's tools and keeps what it found, or why it failed. A caller
+// that gives up before the server answered or its time ran out leaves the
+// server as it stood.
+func (s *server) list(caller context.Context, set *mcp.ToolSet) ([]models.Tool, error) {
+	ctx, cancel := context.WithTimeout(caller, s.pool.connectTimeout())
 	defer cancel()
 	tools, err := set.Tools(ctx)
-	s.pool.mu.Lock()
-	defer s.pool.mu.Unlock()
 	if err != nil {
 		// [SECURITY] an error text can quote the command or a header; the values of env and headers never leave.
 		text := s.scrub(err.Error())
-		if s.set == set {
-			s.state, s.errText = contract.MCPStateFailed, text
+		// [FAILURE-CLASS] a caller that gave up, such as a Run that was stopped, says nothing of the server.
+		if caller.Err() == nil {
+			s.update(func() {
+				if s.set == set {
+					s.state, s.errText = contract.MCPStateFailed, text
+				}
+			})
 		}
 		return nil, errors.New(text)
 	}
+	s.update(func() { s.keep(set, tools) })
+	return tools, nil
+}
+
+// keep takes in the tools set listed, unless the server stopped since. The
+// caller holds the Pool's mu.
+func (s *server) keep(set *mcp.ToolSet, tools []models.Tool) {
 	if s.set == set {
 		// [CONTRACT] discovery fills the catalog description before any caller reads Spec.
 		if s.description == "" {
@@ -153,7 +165,32 @@ func (s *server) list(ctx context.Context, set *mcp.ToolSet) ([]models.Tool, err
 			s.known = append(s.known, contract.MCPTool{Name: spec.ID, Description: firstLine(spec.Description), Tokens: s.tokensOf(spec)})
 		}
 	}
-	return tools, nil
+}
+
+// update lets change change how the server stands, under the Pool's mu, and
+// tells the Clients when the list then shows it otherwise than before.
+func (s *server) update(change func()) {
+	// [CONCURRENCY] the Clients are told once mu is free: whoever is told may read the list at once.
+	if tell := s.updateLocked(change); tell != nil {
+		tell()
+	}
+}
+
+// updateLocked is update without telling the Clients: it returns what does, or
+// nil when there is nothing to tell. A retired server is in no list.
+func (s *server) updateLocked(change func()) (tell func()) {
+	p := s.pool
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	state, errText, known := s.state, s.errText, s.known
+	change()
+	unchanged := s.state == state && s.errText == errText && slices.Equal(s.known, known)
+	if unchanged || s.retired || p.closed || p.changed == nil {
+		return nil
+	}
+	// The Clients read the whole list again, so this tells them of an edit found before it too.
+	p.untold = false
+	return p.changed
 }
 
 // scrub replaces every value of the entry's env and headers in text.
@@ -173,15 +210,19 @@ func firstLine(text string) string {
 // begin counts one call in flight and returns the ToolSet, started when it
 // was stopped. A retired server still serves the Runs that hold it; once none
 // does it answers with an error, and a Run goes on without it.
-func (s *server) begin() (*mcp.ToolSet, error) {
+func (s *server) begin() (set *mcp.ToolSet, err error) {
+	s.update(func() { set, err = s.beginLocked() })
+	return set, err
+}
+
+// beginLocked is begin for a caller that holds the Pool's mu.
+func (s *server) beginLocked() (*mcp.ToolSet, error) {
 	p := s.pool
-	p.mu.Lock()
-	defer p.mu.Unlock()
 	if p.closed || (s.retired && s.holders == 0) {
 		return nil, fmt.Errorf("mcp %s: the server was changed or removed; its tools come back at the next Run", s.def.Name)
 	}
 	if s.set == nil {
-		set, err := p.newToolSet(s.def, s.description)
+		set, err := newToolSet(s.def, s.description, p.connectTimeout())
 		if err != nil {
 			text := s.scrub(err.Error())
 			s.state, s.errText = contract.MCPStateFailed, text
@@ -244,19 +285,18 @@ func (s *server) stopIdle() {
 // idleStop stops the server, if the timer seq is still in force and nothing
 // held it since. The tools it listed stay known for the list.
 func (s *server) idleStop(seq uint64) {
-	p := s.pool
-	p.mu.Lock()
-	// [CONCURRENCY] a timer that fired while a Run took the server again must not stop it.
-	if seq != s.idleSeq || s.holders > 0 || s.busy > 0 || s.set == nil {
-		p.mu.Unlock()
-		return
-	}
-	set := s.set
-	s.set, s.tools, s.idle = nil, nil, nil
-	if s.state == contract.MCPStateConnected {
-		s.state = contract.MCPStateIdle
-	}
-	p.mu.Unlock()
+	var set *mcp.ToolSet
+	s.update(func() {
+		// [CONCURRENCY] a timer that fired while a Run took the server again must not stop it.
+		if seq != s.idleSeq || s.holders > 0 || s.busy > 0 || s.set == nil {
+			return
+		}
+		set = s.set
+		s.set, s.tools, s.idle = nil, nil, nil
+		if s.state == contract.MCPStateConnected {
+			s.state = contract.MCPStateIdle
+		}
+	})
 	closeSet(set)
 }
 
@@ -381,7 +421,7 @@ func (s *server) toolOf(ctx context.Context, set *mcp.ToolSet, id string) (model
 
 // newToolSet builds the adapter's ToolSet of a definition. It connects to
 // nothing: the first listing does.
-func (p *Pool) newToolSet(def contract.MCPServer, description string) (*mcp.ToolSet, error) {
+func newToolSet(def contract.MCPServer, description string, connectTimeout time.Duration) (*mcp.ToolSet, error) {
 	var transport mcp.Transport
 	switch kindOf(def) {
 	case contract.MCPKindHTTP:
@@ -403,7 +443,7 @@ func (p *Pool) newToolSet(def contract.MCPServer, description string) (*mcp.Tool
 		})
 	}
 	options := []mcp.ToolSetOption{
-		mcp.WithConnectTimeout(p.connectTimeout()),
+		mcp.WithConnectTimeout(connectTimeout),
 		mcp.WithSequentialWrites(),
 	}
 	if description != "" {

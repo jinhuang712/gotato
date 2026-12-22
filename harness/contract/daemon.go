@@ -145,7 +145,8 @@ const (
 	// changed through the Daemon.
 	NoticeWorkspaces = "workspaces"
 	// NoticeMCPServers says MCPFile was changed through the Daemon, or was found
-	// changed as a Run was admitted.
+	// changed as a Run was admitted or a server was checked, or that a server
+	// connected, failed, listed other tools or stopped while idle.
 	NoticeMCPServers = "mcp-servers"
 )
 

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/client"
@@ -214,7 +215,7 @@ func TestARestartKeepsTheMCPServersOfASession(t *testing.T) {
 }
 
 // The Clients are told once of each change: of one made over a route at once,
-// and of an edit of the file at the next admission. Reading the list, a check
+// and of an edit of the file at the next admission or check. Reading the list
 // and a refused change tell nobody.
 func TestTheClientsAreToldOnceOfAChange(t *testing.T) {
 	t.Parallel()
@@ -248,7 +249,16 @@ func TestTheClientsAreToldOnceOfAChange(t *testing.T) {
 	}
 	writeServers(t, dir, map[string]any{"fix": at(url)})
 	ask(http.MethodGet, contract.RouteMCPServers, "", http.StatusOK)
+	if told != 0 {
+		t.Errorf("reading the servers told the Clients %d times", told)
+	}
 	ask(http.MethodPost, check, "", http.StatusOK)
+	if told != 1 || admit() {
+		t.Errorf("a check that connected the server of an edit told the Clients %d times, want once and no admission after it", told)
+	}
+	told = 0
+	writeServers(t, dir, map[string]any{"fix": at(url), "other": at(url)})
+	ask(http.MethodGet, contract.RouteMCPServers, "", http.StatusOK)
 	if told != 0 {
 		t.Errorf("reading the servers told the Clients %d times", told)
 	}
@@ -269,5 +279,144 @@ func TestTheClientsAreToldOnceOfAChange(t *testing.T) {
 	}
 	if admit() {
 		t.Error("an admission found a change the Clients know of")
+	}
+}
+
+// A check tells the Clients once of what it changed or found: the server that
+// connected or failed, an edit of the file, or both together. A second check
+// that finds the same tells nobody.
+func TestACheckTellsTheClientsOnceOfWhatItFound(t *testing.T) {
+	t.Parallel()
+	url := serveEcho(t).url
+	off := map[string]any{"url": url, "disabled": true}
+	bad := map[string]any{"command": filepath.Join(t.TempDir(), "no-such-server")}
+	for _, tc := range []struct {
+		name string
+		// before are the servers the Clients know, and edit those of an edit
+		// they do not, nil for none.
+		before, edit map[string]any
+		status       int
+		state        contract.MCPState
+	}{
+		{"an idle server connects", map[string]any{"fix": at(url)}, nil, http.StatusOK, contract.MCPStateConnected},
+		{"a server fails", map[string]any{"fix": bad}, nil, http.StatusOK, contract.MCPStateFailed},
+		{"an edit beside a server that is off", map[string]any{"fix": off}, map[string]any{"fix": off, "more": at(url)}, http.StatusOK, contract.MCPStateOff},
+		{"an edit that turns the server off", map[string]any{"fix": at(url)}, map[string]any{"fix": off}, http.StatusOK, contract.MCPStateOff},
+		{"an edit of the server that connects", map[string]any{"fix": bad}, map[string]any{"fix": at(url)}, http.StatusOK, contract.MCPStateConnected},
+		{"an edit that takes the server out", map[string]any{"fix": at(url)}, map[string]any{}, http.StatusNotFound, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			provider := mcp.New(mcppool.Config{Dir: dir})
+			t.Cleanup(func() { _ = provider.Close() })
+			var told atomic.Int32
+			mux := http.NewServeMux()
+			provider.Mount(mux, func() {
+				// A Client that is told reads the list again.
+				provider.Servers()
+				told.Add(1)
+			})
+			writeServers(t, dir, tc.before)
+			provider.Servers()
+			if tc.edit != nil {
+				writeServers(t, dir, tc.edit)
+			}
+			for i, want := range []int32{1, 0} {
+				told.Store(0)
+				rec := httptest.NewRecorder()
+				mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, strings.ReplaceAll(contract.RouteCheckMCPServer, "{id}", "fix"), nil))
+				if says := `"state":"` + string(tc.state) + `"`; rec.Code != tc.status || tc.state != "" && !strings.Contains(rec.Body.String(), says) {
+					t.Fatalf("check %d = %d %s, want %d with %s", i+1, rec.Code, rec.Body, tc.status, says)
+				}
+				if got := told.Load(); got != want {
+					t.Errorf("check %d told the Clients %d times, want %d", i+1, got, want)
+				}
+			}
+			if pin, changed := provider.Pin(); changed {
+				t.Error("the next admission tells the Clients again")
+			} else if pin != nil {
+				pin.Release()
+			}
+		})
+	}
+}
+
+// The stream of a Daemon's notices tells of a check that connected or failed a
+// server or found an edit, and not of a read of the list, whatever it finds.
+func TestADaemonTellsOfAServerThatWasChecked(t *testing.T) {
+	t.Parallel()
+	echo := at(serveEcho(t).url)
+	off := map[string]any{"url": echo["url"], "disabled": true}
+	servers := map[string]any{"fix": echo, "off": off, "bad": map[string]any{"command": filepath.Join(t.TempDir(), "no-such-server")}}
+	d := newDesk(t, testkit.NewFakeModel(testkit.Text("done")), servers)
+	list := func() error {
+		_, err := d.client.MCPServers(t.Context())
+		return err
+	}
+	check := func(name string) func() error {
+		return func() error {
+			_, err := d.client.CheckMCPServer(t.Context(), name)
+			return err
+		}
+	}
+	edit := func(name string) {
+		servers[name] = off
+		writeServers(t, d.global, servers)
+	}
+	if err := list(); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		what string
+		edit string // a server an edit adds first, "" for none
+		do   func() error
+		want bool
+	}{
+		{"a check that connects", "", check("fix"), true},
+		{"a check of the connected server", "", check("fix"), false},
+		{"a check that fails", "", check("bad"), true},
+		{"a check of a server that is off", "", check("off"), false},
+		{"a check of a server that is off after an edit", "one", check("off"), true},
+		{"a read of the list after an edit", "two", list, false},
+		{"a second read", "", list, false},
+	} {
+		if step.edit != "" {
+			edit(step.edit)
+		}
+		if got := d.tells(step.do); got != step.want {
+			t.Errorf("%s told the Clients = %v, want %v", step.what, got, step.want)
+		}
+	}
+}
+
+// tells reports whether the Daemon sends its Clients a notice of the MCP servers
+// for what do does. A new Workspace ends the wait: it has one notice, sent before
+// its route answers, and a batch holds that one after those of the servers.
+func (d *desk) tells(do func() error) bool {
+	d.t.Helper()
+	ctx, cancel := context.WithTimeout(d.t.Context(), waitFor)
+	defer cancel()
+	notices, err := d.client.Notices(ctx)
+	if err != nil {
+		d.t.Fatalf("Notices: %v", err)
+	}
+	defer func() { _ = notices.Close() }()
+	if err := do(); err != nil {
+		d.t.Fatal(err)
+	}
+	if _, err := d.client.NewWorkspace(ctx, contract.NewWorkspace{Name: "end"}); err != nil {
+		d.t.Fatalf("NewWorkspace: %v", err)
+	}
+	told := false
+	for {
+		notice, err := notices.Next(ctx)
+		if err != nil {
+			d.t.Fatalf("the notices ended before that of the Workspace: %v", err)
+		}
+		if notice.Kind == contract.NoticeWorkspaces {
+			return told
+		}
+		told = told || notice.Kind == contract.NoticeMCPServers
 	}
 }

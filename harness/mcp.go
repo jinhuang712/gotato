@@ -54,8 +54,10 @@ type mcpServers interface {
 	Servers() []contract.MCPServerInfo
 	// Processes is what the process of each running server uses, by name.
 	Processes(ctx context.Context) map[string]contract.MCPProcess
-	// Mount adds the routes that manage the servers. A route calls changed
-	// once it changed them, which tells the Clients.
+	// Mount adds the routes that manage the servers. changed tells the
+	// Clients: a route calls it once it changed the servers or found them
+	// changed, and the provider once a server connected, failed, listed other
+	// tools or stopped while idle.
 	Mount(mux *http.ServeMux, changed func())
 }
 

@@ -11,13 +11,15 @@ import (
 // routes serves the management of the servers of a Pool.
 type routes struct {
 	pool *mcppool.Pool
-	// changed tells the Clients of a change that a route made.
+	// changed tells the Clients of a change that a route made or found.
 	changed func()
 }
 
 // Mount adds the routes of the MCP servers that the contract package lists. A
-// route calls changed once it changed them.
+// route calls changed once it changed them, and the Pool does once a server
+// connected, failed or stopped while idle.
 func (p *Provider) Mount(mux *http.ServeMux, changed func()) {
+	p.pool.OnChange(changed)
 	r := routes{pool: p.pool, changed: changed}
 	mux.HandleFunc("GET "+contract.RouteMCPServers, r.list)
 	mux.HandleFunc("POST "+contract.RouteMCPServers, r.put)
@@ -28,7 +30,7 @@ func (p *Provider) Mount(mux *http.ServeMux, changed func()) {
 
 // list answers GET RouteMCPServers.
 //
-// [LIVENESS] it tells no Client of an edit it finds, since a Client answers that notice by asking for the list again; the next Run's admission tells them.
+// [LIVENESS] it tells no Client of an edit it finds, since a Client answers that notice by asking for the list again; the next admission, check or change of a server does.
 func (r routes) list(w http.ResponseWriter, _ *http.Request) {
 	harness.WriteJSON(w, http.StatusOK, r.pool.List())
 }
@@ -63,9 +65,14 @@ func (r routes) remove(w http.ResponseWriter, req *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// check answers POST RouteCheckMCPServer.
+// check answers POST RouteCheckMCPServer. The Pool tells the Clients when the
+// server stands otherwise now, which covers an edit the check found; an edit
+// that changed nothing of that server is told here.
 func (r routes) check(w http.ResponseWriter, req *http.Request) {
 	info, err := r.pool.Check(req.Context(), req.PathValue("id"))
+	if r.pool.TakeChanged() {
+		r.changed()
+	}
 	if err != nil {
 		harness.WriteError(w, err)
 		return

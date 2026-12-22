@@ -66,6 +66,8 @@ type Config struct {
 	// Store loads and persists MCP server definitions (for example in a
 	// database). When set, Pool uses Store instead of contract.MCPFile.
 	Store Store
+	// grace replaces idleGrace in a test.
+	grace time.Duration
 }
 
 // Pool is the MCP servers of a Daemon. It is safe for concurrent use.
@@ -86,9 +88,13 @@ type Pool struct {
 	defs     map[string]contract.MCPServer
 	problems []string
 	// read is set by the first read of the definitions, and untold by each
-	// later one that found another configuration, until TakeChanged.
+	// later one that found another configuration, until the Clients are told or
+	// TakeChanged.
 	read   bool
 	untold bool
+	// changed tells the Clients of the servers as they are now; nil until
+	// OnChange.
+	changed func()
 	// live are the servers a new Run gets, by name; open are those not
 	// closed yet, retired ones included.
 	live   map[string]*toolSet
@@ -100,7 +106,7 @@ type Pool struct {
 func New(cfg Config) *Pool {
 	p := &Pool{
 		store: cfg.Store,
-		grace: idleGrace,
+		grace: cmp.Or(cfg.grace, idleGrace),
 		defs:  map[string]contract.MCPServer{}, live: map[string]*toolSet{},
 		open: map[*server]struct{}{},
 	}
@@ -112,6 +118,18 @@ func New(cfg Config) *Pool {
 		p.path = filepath.Join(dir, contract.MCPFile)
 	}
 	return p
+}
+
+// OnChange has changed called whenever a server connects, fails, stops while
+// idle or lists other tools, if List then shows it otherwise than before.
+// A read alone, such as List, never calls it. It is called with no lock held,
+// so it may use the Pool. Several servers may call it at once, and whoever
+// uses the server waits for it, so it must be safe for concurrent use and not
+// block. It replaces the function given before.
+func (p *Pool) OnChange(changed func()) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.changed = changed
 }
 
 // connectTimeout bounds one connect and listing.
@@ -127,7 +145,12 @@ func (p *Pool) load() parsed {
 	if p.store == nil {
 		return readFile(p.path)
 	}
-	defs, problems, err := p.store.Load()
+	return readStore(p.store)
+}
+
+// readStore loads and validates server definitions from store, matching readFile.
+func readStore(store Store) parsed {
+	defs, problems, err := store.Load()
 	out := parsed{servers: map[string]contract.MCPServer{}, problems: slices.Clone(problems)}
 	if err != nil {
 		// [SECURITY] keep raw store/DSN errors in the log, out of public Problems.
@@ -224,11 +247,13 @@ func (p *Pool) differsLocked(file parsed) bool {
 
 // TakeChanged reports whether a read since the last call found another
 // configuration than the read before it, such as after an edit of the file, and
-// forgets it. Whoever asks tells the Clients. The first read is no change.
+// forgets it. Whoever asks tells the Clients. A call of OnChange's function
+// forgets it too, since the Clients then read the whole list. The first read is
+// no change, and a closed Pool reports none.
 func (p *Pool) TakeChanged() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	changed := p.untold
+	changed := p.untold && !p.closed
 	p.untold = false
 	return changed
 }
