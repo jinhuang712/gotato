@@ -57,7 +57,7 @@ func (c *Client) SetRuleEnabled(ctx context.Context, slug string, req contract.S
 }
 
 // DeleteRule removes an atomic rule by scope, optional workspace, slug, and optional revision.
-func (c *Client) DeleteRule(ctx context.Context, scope, workspace, slug, expectedRevision string) error {
+func (c *Client) DeleteRule(ctx context.Context, scope, workspace, slug string, expectedRevision *string) error {
 	q := url.Values{}
 	if scope != "" {
 		q.Set("scope", scope)
@@ -65,8 +65,8 @@ func (c *Client) DeleteRule(ctx context.Context, scope, workspace, slug, expecte
 	if workspace != "" {
 		q.Set("workspace", workspace)
 	}
-	if expectedRevision != "" {
-		q.Set("revision", expectedRevision)
+	if expectedRevision != nil {
+		q.Set("revision", *expectedRevision)
 	}
 	path := rulePath(slug)
 	if enc := q.Encode(); enc != "" {

@@ -61,6 +61,10 @@ func (h *Harness) setRuleEnabled(w http.ResponseWriter, r *http.Request) {
 	if !h.decodeRuleBody(w, r, &req, &req.Workspace) {
 		return
 	}
+	if req.Enabled == nil {
+		writeError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: enabled is required"))
+		return
+	}
 	slug := r.PathValue("slug")
 	h.writeRuleResult(w, func() (contract.AtomicRuleInfo, error) { return h.cfg.Rules.SetEnabled(slug, req) })
 }
@@ -104,13 +108,15 @@ func (h *Harness) decodeRuleBody(w http.ResponseWriter, r *http.Request, dst any
 	if !decode(w, r, dst) {
 		return false
 	}
-	if *wsField != "" {
+	if strings.TrimSpace(*wsField) != "" {
 		ws, err := h.resolveWorkspace(*wsField)
 		if err != nil {
 			writeError(w, err)
 			return false
 		}
 		*wsField = ws
+	} else {
+		*wsField = ""
 	}
 	return true
 }
@@ -126,8 +132,8 @@ func (h *Harness) writeRuleResult(w http.ResponseWriter, mutate func() (contract
 }
 
 func (h *Harness) optionalWorkspaceQuery(r *http.Request) (string, error) {
-	raw := strings.TrimSpace(r.URL.Query().Get("workspace"))
-	if raw == "" {
+	raw := r.URL.Query().Get("workspace")
+	if strings.TrimSpace(raw) == "" {
 		return "", nil
 	}
 	return h.resolveWorkspace(raw)

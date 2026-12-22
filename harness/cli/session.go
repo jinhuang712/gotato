@@ -18,7 +18,7 @@ func sessionFor(ctx context.Context, c *client.Client, workspace string, o optio
 	case o.session != "":
 		id = o.session
 	case o.cont:
-		if id, err = newestOf(ctx, c, workspace); err != nil {
+		if id, err = newestOf(ctx, c, o.dir); err != nil {
 			return "", 0, err
 		}
 	default:

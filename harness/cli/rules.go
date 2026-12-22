@@ -81,94 +81,87 @@ func rulesList(ctx context.Context, c *client.Client, args []string) (any, error
 	if err := parseNoPositional(fs, args); err != nil {
 		return nil, err
 	}
-	ws, err := optionalDir(f.dir)
+	ws, err := optionalDirFlag(fs, f.dir)
 	if err != nil {
 		return nil, err
 	}
 	return c.Rules(ctx, ws)
 }
 
-func rulesShow(ctx context.Context, c *client.Client, args []string) (any, error) {
-	slug, rest, err := requireLeadingSlug("rules show SLUG", args)
+type ruleTarget struct {
+	slug, scope, ws string
+	rev             *string
+	flags           ruleFlags
+}
+
+func parseRuleTarget(action string, args []string) (ruleTarget, error) {
+	slug, rest, err := requireLeadingSlug("rules "+action+" SLUG", args)
 	if err != nil {
-		return nil, err
+		return ruleTarget{}, err
 	}
 	var f ruleFlags
-	if err := parseNoPositional(f.setFlags("show"), rest); err != nil {
-		return nil, err
+	fs := f.setFlags(action)
+	if err := parseNoPositional(fs, rest); err != nil {
+		return ruleTarget{}, err
 	}
-	scope, ws, err := resolveRuleScope(f.scope, f.dir)
+	scope, ws, err := resolveRuleScope(fs, f.scope, f.dir)
+	if err != nil {
+		return ruleTarget{}, err
+	}
+	rev, err := optionalRevisionFlag(fs, f.revision)
+	if err != nil {
+		return ruleTarget{}, err
+	}
+	return ruleTarget{slug: slug, scope: scope, ws: ws, rev: rev, flags: f}, nil
+}
+
+func rulesShow(ctx context.Context, c *client.Client, args []string) (any, error) {
+	t, err := parseRuleTarget("show", args)
 	if err != nil {
 		return nil, err
 	}
-	return c.Rule(ctx, scope, ws, slug)
+	return c.Rule(ctx, t.scope, t.ws, t.slug)
 }
 
 func rulesSet(ctx context.Context, c *client.Client, args []string, in io.Reader) (any, error) {
-	slug, rest, err := requireLeadingSlug("rules set SLUG", args)
+	t, err := parseRuleTarget("set", args)
 	if err != nil {
 		return nil, err
 	}
-	var f ruleFlags
-	fs := f.setFlags("set")
-	if err := parseNoPositional(fs, rest); err != nil {
-		return nil, err
-	}
-	scope, ws, err := resolveRuleScope(f.scope, f.dir)
-	if err != nil {
-		return nil, err
-	}
-	body, err := resolveRuleBody(f.body, in)
+	body, err := resolveRuleBody(t.flags.body, in)
 	if err != nil {
 		return nil, err
 	}
 	req := contract.SaveRule{
-		Scope:       scope,
-		Workspace:   ws,
-		Slug:        slug,
-		Description: f.desc,
-		Required:    &f.required,
-		Priority:    f.priority,
-		Enabled:     &f.enabled,
-		Paths:       f.paths,
-		Body:        body,
-	}
-	if flagVisited(fs, "revision") {
-		req.ExpectedRevision = &f.revision
+		Scope:            t.scope,
+		Workspace:        t.ws,
+		Slug:             t.slug,
+		Description:      t.flags.desc,
+		Required:         &t.flags.required,
+		Priority:         t.flags.priority,
+		Enabled:          &t.flags.enabled,
+		Paths:            t.flags.paths,
+		Body:             body,
+		ExpectedRevision: t.rev,
 	}
 	return c.SaveRule(ctx, req)
 }
 
 func rulesToggle(ctx context.Context, c *client.Client, args []string, action string) (any, error) {
-	slug, rest, err := requireLeadingSlug("rules "+action+" SLUG", args)
+	t, err := parseRuleTarget(action, args)
 	if err != nil {
 		return nil, err
 	}
-	var f ruleFlags
-	if err := parseNoPositional(f.setFlags(action), rest); err != nil {
-		return nil, err
-	}
-	scope, ws, err := resolveRuleScope(f.scope, f.dir)
-	if err != nil {
-		return nil, err
-	}
-	return c.SetRuleEnabled(ctx, slug, contract.SetRuleEnabled{Scope: scope, Workspace: ws, Enabled: action == "enable"})
+	enabled := action == "enable"
+	return c.SetRuleEnabled(ctx, t.slug, contract.SetRuleEnabled{Scope: t.scope, Workspace: t.ws, Enabled: &enabled})
 }
 
 func rulesDelete(ctx context.Context, c *client.Client, args []string) (any, error) {
-	slug, rest, err := requireLeadingSlug("rules delete SLUG", args)
+	t, err := parseRuleTarget("delete", args)
 	if err != nil {
 		return nil, err
 	}
-	var f ruleFlags
-	if err := parseNoPositional(f.setFlags("delete"), rest); err != nil {
-		return nil, err
-	}
-	scope, ws, err := resolveRuleScope(f.scope, f.dir)
-	if err != nil {
-		return nil, err
-	}
-	return serviceChanged(c.DeleteRule(ctx, scope, ws, slug, f.revision))
+	return serviceChanged(c.DeleteRule(ctx, t.scope, t.ws, t.slug, t.rev))
 }
 
 func requireLeadingSlug(usage string, args []string) (string, []string, error) {
@@ -188,9 +181,12 @@ func parseNoPositional(fs *flag.FlagSet, args []string) error {
 	return nil
 }
 
-func optionalDir(raw string) (string, error) {
-	if strings.TrimSpace(raw) == "" {
+func optionalDirFlag(fs *flag.FlagSet, raw string) (string, error) {
+	if !flagVisited(fs, "dir") {
 		return "", nil
+	}
+	if strings.TrimSpace(raw) == "" {
+		return "", fmt.Errorf("%w: --dir requires a directory", ErrUsage)
 	}
 	dir, err := directory(raw)
 	if err != nil {
@@ -199,8 +195,19 @@ func optionalDir(raw string) (string, error) {
 	return dir, nil
 }
 
-func resolveRuleScope(scope, rawDir string) (string, string, error) {
-	ws, err := optionalDir(rawDir)
+func optionalRevisionFlag(fs *flag.FlagSet, raw string) (*string, error) {
+	if !flagVisited(fs, "revision") {
+		return nil, nil
+	}
+	if strings.TrimSpace(raw) == "" {
+		return nil, fmt.Errorf("%w: --revision must not be empty", ErrUsage)
+	}
+	rev := raw
+	return &rev, nil
+}
+
+func resolveRuleScope(fs *flag.FlagSet, scope, rawDir string) (string, string, error) {
+	ws, err := optionalDirFlag(fs, rawDir)
 	if err != nil {
 		return "", "", err
 	}

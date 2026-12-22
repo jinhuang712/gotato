@@ -300,7 +300,10 @@ func (m *manual) describeIO(path string) {
 	case "session fork":
 		m.Rules = map[string]any{"exclusive": [][]string{{"--at", "--before"}}}
 	case "session workspace":
-		m.Rules = map[string]any{"exclusive": [][]string{{"--cd", "--detach"}}}
+		m.Rules = map[string]any{
+			"exclusive":    [][]string{{"--cd", "--detach"}},
+			"required_one": [][]string{{"--cd", "--detach"}},
+		}
 	case "rules set":
 		m.IO["stdin"] = "Markdown rule body if --body is omitted or -"
 	case "config experimental":

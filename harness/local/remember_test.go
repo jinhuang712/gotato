@@ -3,6 +3,7 @@ package local_test
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -191,10 +192,27 @@ func TestRulesHTTPRoutesCRUDAndConflict(t *testing.T) {
 		t.Fatalf("Rule = %+v, err=%v", got, err)
 	}
 
+	// M14: Missing or null enabled field must return 400 rather than silently disabling the rule.
+	for _, body := range []string{`{"scope":"workspace","workspace":` + asJSON(t, ws) + `}`, `{"scope":"workspace","workspace":` + asJSON(t, ws) + `,"enabled":null}`} {
+		resp, err := http.Post(s.server.URL+"/daemon/v1/rules/use-deepseek", "application/json", strings.NewReader(body))
+		if err != nil {
+			t.Fatalf("POST invalid SetRuleEnabled: %v", err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("POST %s status = %d, want 400", body, resp.StatusCode)
+		}
+	}
+	stillOn, err := s.client.Rule(ctx, contract.RuleScopeWorkspace, ws, "use-deepseek")
+	if err != nil || !stillOn.Enabled {
+		t.Fatalf("rule disabled by malformed request: %+v, err=%v", stillOn, err)
+	}
+
+	off := false
 	toggled, err := s.client.SetRuleEnabled(ctx, "use-deepseek", contract.SetRuleEnabled{
 		Scope:            contract.RuleScopeWorkspace,
 		Workspace:        ws,
-		Enabled:          false,
+		Enabled:          &off,
 		ExpectedRevision: &saved.Revision,
 	})
 	if err != nil || toggled.Enabled {
@@ -202,7 +220,7 @@ func TestRulesHTTPRoutesCRUDAndConflict(t *testing.T) {
 	}
 
 	// Stale revision delete returns 409 conflict.
-	if err := s.client.DeleteRule(ctx, contract.RuleScopeWorkspace, ws, "use-deepseek", saved.Revision); err == nil {
+	if err := s.client.DeleteRule(ctx, contract.RuleScopeWorkspace, ws, "use-deepseek", &saved.Revision); err == nil {
 		t.Fatal("expected stale DeleteRule to fail with 409")
 	} else {
 		var ce *client.Error
@@ -211,7 +229,7 @@ func TestRulesHTTPRoutesCRUDAndConflict(t *testing.T) {
 		}
 	}
 
-	if err := s.client.DeleteRule(ctx, contract.RuleScopeWorkspace, ws, "use-deepseek", toggled.Revision); err != nil {
+	if err := s.client.DeleteRule(ctx, contract.RuleScopeWorkspace, ws, "use-deepseek", &toggled.Revision); err != nil {
 		t.Fatalf("DeleteRule: %v", err)
 	}
 }

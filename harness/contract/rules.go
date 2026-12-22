@@ -116,7 +116,7 @@ type SaveRule struct {
 type SetRuleEnabled struct {
 	Scope            string  `json:"scope"`
 	Workspace        string  `json:"workspace,omitempty"`
-	Enabled          bool    `json:"enabled"`
+	Enabled          *bool   `json:"enabled"`
 	ExpectedRevision *string `json:"expected_revision,omitempty"`
 }
 

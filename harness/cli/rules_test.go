@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -74,5 +75,27 @@ func TestRulesCommandsRouteToDaemon(t *testing.T) {
 	}
 	if gotMethod != http.MethodDelete || !strings.Contains(gotQuery, "revision=rev1") {
 		t.Fatalf("delete hit %s %s?%s", gotMethod, gotPath, gotQuery)
+	}
+
+	// M13: Explicitly passed empty --revision or --dir must fail with ErrUsage (exit 2),
+	// never silently dropping safeguards or falling back to global scope.
+	for _, bad := range [][]string{
+		{"delete", "no-emoji", "--revision", ""},
+		{"set", "no-emoji", "--revision", "", "--body", "text"},
+		{"delete", "no-emoji", "--dir", ""},
+		{"show", "no-emoji", "--dir", ""},
+		{"list", "--dir", ""},
+	} {
+		if _, err := rulesCommand(ctx, c, bad, nil); !errors.Is(err, ErrUsage) {
+			t.Fatalf("rules %v err = %v, want ErrUsage", bad, err)
+		}
+	}
+	// Client preserves explicit empty revision query parameter when non-nil.
+	empty := ""
+	if err := c.DeleteRule(ctx, contract.RuleScopeGlobal, "", "no-emoji", &empty); err != nil {
+		t.Fatalf("DeleteRule empty ptr: %v", err)
+	}
+	if !strings.Contains(gotQuery, "revision=") {
+		t.Fatalf("client dropped explicit empty revision parameter: query=%q", gotQuery)
 	}
 }

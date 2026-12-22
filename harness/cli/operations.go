@@ -57,7 +57,7 @@ var sessionCommands = []operation{
 	{"session stop", "session stop ID", "Request a stop for the current run.", "stop", "id", "\"$id\"", "Tools may already have changed files. Check session show before continuing."},
 	{"session fork", "session fork ID [--at SEQ|--before MSG] [--cd DIR] [--title TEXT]", "Copy history into a separate session.", "create", "id workspace title", "\"$id\" --at 10", "Use session history ID to find SEQ or MSG. --at cuts mid-Run too. Pass --cd DIR to set the forked session's workspace."},
 	{"session rename", "session rename ID TITLE", "Change the title of a session.", "edit", "id", "\"$id\" 'API review'", "The session ID stays the same."},
-	{"session workspace", "session workspace ID [--cd DIR | --detach]", "Assign, switch, or detach a session's workspace between runs.", "edit", "id workspace", "\"$id\" --cd .", "Refused while a run is active. Next run delivers scope deltas without breaking cache prefixes."},
+	{"session workspace", "session workspace ID (--cd DIR | --detach)", "Assign, switch, or detach a session's workspace between runs.", "edit", "id workspace", "\"$id\" --cd .", "Refused while a run is active. Next run delivers scope deltas without breaking cache prefixes."},
 }
 
 var preferenceCommands = []operation{

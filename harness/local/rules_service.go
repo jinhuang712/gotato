@@ -84,11 +84,14 @@ func (r *localRules) Save(req contract.SaveRule) (contract.AtomicRuleInfo, error
 }
 
 func (r *localRules) SetEnabled(slug string, req contract.SetRuleEnabled) (contract.AtomicRuleInfo, error) {
+	if req.Enabled == nil {
+		return contract.AtomicRuleInfo{}, fmt.Errorf("%w: enabled is required", rules.ErrInvalid)
+	}
 	layer, root, err := r.resolveScope(req.Scope, req.Workspace)
 	if err != nil {
 		return contract.AtomicRuleInfo{}, err
 	}
-	saved, err := r.store.SetEnabled(layer, root, slug, req.Enabled, req.ExpectedRevision)
+	saved, err := r.store.SetEnabled(layer, root, slug, *req.Enabled, req.ExpectedRevision)
 	if err != nil {
 		return contract.AtomicRuleInfo{}, err
 	}
