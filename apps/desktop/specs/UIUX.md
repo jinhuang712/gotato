@@ -206,6 +206,7 @@ The active Session shows these cards.
 | When | What makes room |
 |---|---|
 | The conversation beside the sidebar and an open `Overview` would be narrower than `560pt` | The sidebar folds, and comes back with the room; `⌘\` shows it until then |
+| The conversation between the sidebar and an open `Overview` would be narrower than `320pt` | The two take turns: the one asked for last shows, and the other is back once it goes, so Stop stays in reach |
 | During a Run the Composer narrows to `480pt`, `372pt` or `318pt` | At `480pt` the provider and plan move to the model tooltip. At `372pt` the up arrow leaves `Next step`. At `318pt` the effort selector hides. The model name can shorten to keep Stop in place. |
 | The window is lower than `600pt` | The cards over the Composer stand as one line |
 | A row of `S6` would be too narrow for its name and its control | The row's name takes two lines before its control is cut |

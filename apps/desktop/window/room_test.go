@@ -5,6 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -148,4 +149,50 @@ func TestSettingsMakeRoom(t *testing.T) {
 			}
 		}
 	}
+}
+
+// While a task runs, Stop stays in the window and no pane covers it, whichever
+// side panes the person opens and in whichever order. Where both do not fit,
+// the one asked for last shows, and the other is back once it goes.
+func TestTheSidePanesTakeTurns(t *testing.T) {
+	a, _ := sampleConversation(t, func(e core.Event) bool {
+		s, ok := e.(core.ToolStarted)
+		return ok && string(s.CallID) == "c2"
+	})
+	tt := ui.NewTester(a.View, 640, 480)
+	shows := func(why string, side, over bool) {
+		t.Helper()
+		settle(tt)
+		_, sideSeen := tt.Find("New conversation")
+		_, overSeen := tt.Find("Context card")
+		if sideSeen != side || overSeen != over {
+			t.Errorf("%s: the sidebar shows %v and the Overview %v, want %v and %v", why, sideSeen, overSeen, side, over)
+		}
+		stop, ok := tt.AccessNamed("Stop")
+		if !ok {
+			t.Fatalf("%s: no Stop in %q", why, tt.Texts())
+		}
+		right := a.windowWidth()
+		if over {
+			right -= overviewWidth
+		}
+		if b := stop.Bounds; b.X < 0 || b.X+b.W > right || b.Y+b.H > a.root.LayoutBounds().H {
+			t.Errorf("%s: Stop stands at %+v, past %v", why, b, right)
+		}
+	}
+	shows("at the smallest window", false, false)
+	a.ToggleOverview()
+	shows("with the Overview", false, true)
+	a.ToggleSidebar()
+	shows("with the sidebar asked for", true, false)
+	a.ToggleOverview()
+	shows("with the Overview asked for again", false, true)
+	a.ToggleSidebar()
+	a.ToggleSidebar()
+	shows("once the sidebar goes", false, true)
+	a.ToggleSidebar()
+	tt.Resize(sidebarWidth+1+roomLeast+1+overviewWidth, 480)
+	shows("with room for both", true, true)
+	tt.Resize(1300, 780)
+	shows("in a wide window", true, true)
 }

@@ -148,7 +148,7 @@ func (a *App) setCard(card CardPref) {
 	p.Cards[slices.IndexFunc(p.Cards, named(card.Name))] = card
 	a.setPrefs(p)
 	if card.Place == placeSidebar && before.Place != placeSidebar {
-		a.overviewShown.Set(true)
+		a.openOverview()
 	}
 }
 

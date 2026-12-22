@@ -457,7 +457,13 @@ func (a *App) ToggleSidebar() {
 }
 
 // ToggleOverview shows or hides the Overview pane.
-func (a *App) ToggleOverview() { a.overviewShown.Set(!a.overviewShown.Peek()) }
+func (a *App) ToggleOverview() {
+	if ui.Untrack(a.overviewSeen) {
+		a.overviewShown.Set(false)
+		return
+	}
+	a.openOverview()
+}
 
 // ToggleSettings shows the Settings view, or goes back to the conversation.
 func (a *App) ToggleSettings() {

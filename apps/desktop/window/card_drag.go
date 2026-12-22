@@ -145,11 +145,11 @@ func (a *App) tryAt(name string, at ui.Point) {
 	cards := l.cards.Peek()
 	place := placeComposer
 	edge := a.windowWidth()
-	if !a.overviewShown.Peek() && at.X > edge-edgeOpens {
+	if !ui.Untrack(a.overviewSeen) && at.X > edge-edgeOpens {
 		l.opened = true
-		a.overviewShown.Set(true)
+		a.openOverview()
 	}
-	if a.overviewShown.Peek() && at.X > edge-overviewWidth {
+	if ui.Untrack(a.overviewSeen) && at.X > edge-overviewWidth {
 		place = placeSidebar
 	}
 	// The size is the kept one, so that a card that only passes over the
@@ -194,7 +194,7 @@ func (a *App) keepCards(name string) {
 	p.Cards = a.lift.tried
 	a.setPrefs(p)
 	if p.card(name).Place == placeSidebar {
-		a.overviewShown.Set(true)
+		a.openOverview()
 	}
 }
 

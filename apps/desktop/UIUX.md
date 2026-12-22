@@ -25,7 +25,7 @@ UI and UX
 │   ├── ✅ 3.5 State: Steer and FollowUp queues — State machine for bounded Steer (0-8) and FollowUp (0-4) queues and drop reasons.  [state-queues]
 │   ├── ✅ 3.6 State: Progress reconciliation — State machine reconciling objective lifecycle facts against Agent-reported steps.  [state-progress-reconciliation]
 │   └── 🟨 3.7 State: Composer and sub-agent — State machine for attachment handling, edits/rewinds, forks, and sub-agent navigation.  [state-composer-and-sub-agent]
-├── 🟨 4 S4 Full 3-pane workbench — Three-pane workbench: grouped/pinned Session sidebar, centered conversation stream, and draggable Overview cards.  [screen-workbench]
+├── ✅ 4 S4 Full 3-pane workbench — Three-pane workbench: grouped/pinned Session sidebar, centered conversation stream, and draggable Overview cards.  [screen-workbench]
 │   ├── ✅ 4.1 Speed card (tok/s and TTFT) — Independent Speed overview card showing latest/average/peak tok/s, sparkline, and TTFT.  [part-speed-card]
 │   ├── 🟨 4.2 State: Client-Daemon lifecycle — State machine for local Daemon auto-spawn, SSE reattach, upgrade drain, and idle exit.  [state-client-daemon]
 │   └── 🟨 4.3 State: Session lifecycle and Set Aside — State machine for Session residency, automatic Set Aside, and lazy disk reload.  [state-session-lifecycle]
@@ -72,14 +72,14 @@ Empty conversation starter with rotating prompt line, centered floating Composer
 **Leads to** (4):
 
 - ✅ [S2 Conversation shell](#screen-conversation) (send)
-- 🟨 [S4 Full 3-pane workbench](#screen-workbench) (open-sidebar)
+- ✅ [S4 Full 3-pane workbench](#screen-workbench) (open-sidebar)
 - 💭 [S5 Quick Session launcher](#screen-quick-session) (quick-launch)
 - ✅ [S6 Settings and config pages](#screen-settings) (settings)
 
 **Reached from** (3):
 
 - ✅ [S2 Conversation shell](#screen-conversation) (new-chat)
-- 🟨 [S4 Full 3-pane workbench](#screen-workbench) (new-chat)
+- ✅ [S4 Full 3-pane workbench](#screen-workbench) (new-chat)
 - ✅ [S6 Settings and config pages](#screen-settings) (close)
 
 **Uses** (3):
@@ -128,7 +128,7 @@ Centered reading column with streaming Markdown, the model's thoughts and tool c
 
 - ✅ [S1 Empty session](#screen-empty-session) (new-chat)
 - ✅ [S3 Active Run and queues](#screen-active-run) (send)
-- 🟨 [S4 Full 3-pane workbench](#screen-workbench) (overview)
+- ✅ [S4 Full 3-pane workbench](#screen-workbench) (overview)
 - 💭 [S5 Quick Session launcher](#screen-quick-session) (quick-launch)
 - ✅ [S6 Settings and config pages](#screen-settings) (settings)
 - ✅ [S7 Context Profile](#screen-context-profile) (inspect)
@@ -137,7 +137,7 @@ Centered reading column with streaming Markdown, the model's thoughts and tool c
 
 - ✅ [S1 Empty session](#screen-empty-session) (send)
 - ✅ [S3 Active Run and queues](#screen-active-run) (settle)
-- 🟨 [S4 Full 3-pane workbench](#screen-workbench) (collapse)
+- ✅ [S4 Full 3-pane workbench](#screen-workbench) (collapse)
 - 💭 [S5 Quick Session launcher](#screen-quick-session) (open-full)
 - ✅ [S6 Settings and config pages](#screen-settings) (close)
 - ✅ [S7 Context Profile](#screen-context-profile) (close)
@@ -188,7 +188,7 @@ The maintainer chose B for long drafts on 2026-12-20. Open [the selected state](
 
 - ✅ [S1 Empty session](#screen-empty-session)
 - ✅ [S3 Active Run and queues](#screen-active-run)
-- 🟨 [S4 Full 3-pane workbench](#screen-workbench)
+- ✅ [S4 Full 3-pane workbench](#screen-workbench)
 
 <a id="part-stream-notices"></a>
 ### 2.2 Stream notices
@@ -234,7 +234,7 @@ Implemented in `apps/desktop/window/{icons,compact_size,dock,signin,stream,queue
 **Used in** (2):
 
 - ✅ [S3 Active Run and queues](#screen-active-run)
-- 🟨 [S4 Full 3-pane workbench](#screen-workbench)
+- ✅ [S4 Full 3-pane workbench](#screen-workbench)
 
 <a id="menu-context-menus"></a>
 ### 2.3 Right-click menus
@@ -273,7 +273,7 @@ The maintainer chose B in the [menu comparison](prototype/explorations/menu-icon
 
 **Used in** (2):
 
-- 🟨 [S4 Full 3-pane workbench](#screen-workbench)
+- ✅ [S4 Full 3-pane workbench](#screen-workbench)
 - ✅ [S6 Settings and config pages](#screen-settings)
 
 <a id="menu-popovers"></a>
@@ -305,7 +305,7 @@ The conversation header follows the [selected menu design](prototype/exploration
 
 - ✅ [S1 Empty session](#screen-empty-session)
 - ✅ [S3 Active Run and queues](#screen-active-run)
-- 🟨 [S4 Full 3-pane workbench](#screen-workbench)
+- ✅ [S4 Full 3-pane workbench](#screen-workbench)
 
 <a id="menu-os-menu-bar"></a>
 ### 2.5 OS menu bar
@@ -329,7 +329,7 @@ The [native menu bar](specs/UIUX.md#desktop-spec-uiux-os-top-menu-bar) reuses th
 **Used in** (3):
 
 - ✅ [S1 Empty session](#screen-empty-session)
-- 🟨 [S4 Full 3-pane workbench](#screen-workbench)
+- ✅ [S4 Full 3-pane workbench](#screen-workbench)
 - ✅ [S6 Settings and config pages](#screen-settings)
 
 <a id="part-rules"></a>
@@ -429,7 +429,7 @@ A moving G beside live work, still tool icons, ProgressCard, QueueBar and interr
 **Leads to** (3):
 
 - ✅ [S2 Conversation shell](#screen-conversation) (settle)
-- 🟨 [S4 Full 3-pane workbench](#screen-workbench) (overview)
+- ✅ [S4 Full 3-pane workbench](#screen-workbench) (overview)
 - ✅ [S7 Context Profile](#screen-context-profile) (inspect)
 
 **Reached from** (2):
@@ -467,7 +467,7 @@ Tool calls unfold to show their output. Their menu toggles the fold and copies i
 **Used in** (2):
 
 - ✅ [S2 Conversation shell](#screen-conversation)
-- 🟨 [S4 Full 3-pane workbench](#screen-workbench)
+- ✅ [S4 Full 3-pane workbench](#screen-workbench)
 
 <a id="part-progress-view"></a>
 ### 3.2 ProgressCard
@@ -519,7 +519,7 @@ The prototype uses sample plans. In the window, the timeline keeps the earlier p
 
 **Used in** (1):
 
-- 🟨 [S4 Full 3-pane workbench](#screen-workbench)
+- ✅ [S4 Full 3-pane workbench](#screen-workbench)
 
 <a id="part-queue-and-send-menu"></a>
 ### 3.3 QueueBar, RunControls and SendModeMenu
@@ -615,7 +615,7 @@ State machine for attachment handling, edits/rewinds, forks, and sub-agent navig
 <a id="screen-workbench"></a>
 ## 4 S4 Full 3-pane workbench
 
-`screen-workbench` · 🟨 building · P1 · screen
+`screen-workbench` · ✅ verified · P1 · screen
 
 Three-pane workbench: grouped/pinned Session sidebar, centered conversation stream, and draggable Overview cards.
 
@@ -680,7 +680,7 @@ On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-ba
 | C, two columns | Keep the groups and stack Running above Finished at every width. |
 | Single column | Chosen. Show the latest line until the card opens. Each open card follows its own output and offers Full log. |
 
-**Proof**: MCP only, 2026-12-20. TestMCPCardColumnAlignment checked both large placements. Five sizes rendered offscreen in light and dark with normal, single-failure, multiple-failure and long-name examples. Offscreen 2026-12-21. TestOverviewCardActionRoom, TestResizeProgressOverComposer and TestMeasurementCardDetails check the shared controls, expansion and Escape. Offscreen 2026-12-21. TestOverviewCollapseKeepsSourceCardInView and TestOverviewReturnsFromMCPServers cover both destinations. Offscreen 2026-12-21. TestFileReview, TestFirstChangeWhileReviewing and TestFileMenuReview cover selection, streaming and the row menu. TestFileReviewWorkingTree compares a temporary Git repository and returns to the recorded edits. Cost design only, 2026-12-21. Playwright compared the approved page and three studies against their originals at 1250 and 430 px, and checked linked selection after sorting. Cache design only, 2026-12-21. Playwright matched the approved prototype, three studies and three stacking views to their originals at 1244 and 430 px. The linked selection showed 10,014 uncached tokens out of 21,022 inputs. Background tasks design only, 2026-12-21. Playwright matched 18 captures of the archived views against the originals at 1210 and 410 px. At five widths it checked independent scrolling, Latest, Stop, completion, Full log, and restoring the composer draft.
+**Proof**: 2026-12-22, offscreen. TestAPersonArrangesTheWindow, against a real Daemon: a card dragged over the composer, a pin, a new title and the grouping stand the same in a new window. TestTheSidePanesTakeTurns: Stop stays in reach at 640 x 480 and wider with either side pane. TestInspectionShowsWhatTheModelGot and the checkpoint Inspection cover the expanded cards. A lit screen belongs to the release checks. The zoom that still hides Stop is a bug of its own.
 
 **Files** (16):
 
@@ -876,7 +876,7 @@ Lightweight Command-K launcher for an isolated side Session (post-v0.1.0).
 
 - ✅ [S1 Empty session](#screen-empty-session) (quick-launch)
 - ✅ [S2 Conversation shell](#screen-conversation) (quick-launch)
-- 🟨 [S4 Full 3-pane workbench](#screen-workbench) (quick-launch)
+- ✅ [S4 Full 3-pane workbench](#screen-workbench) (quick-launch)
 
 ---
 
@@ -925,13 +925,13 @@ The idle mark and the motion share *Gotato app icon and brand mark: 5x5 Grid G*.
 
 - ✅ [S1 Empty session](#screen-empty-session) (close)
 - ✅ [S2 Conversation shell](#screen-conversation) (close)
-- 🟨 [S4 Full 3-pane workbench](#screen-workbench) (close)
+- ✅ [S4 Full 3-pane workbench](#screen-workbench) (close)
 
 **Reached from** (3):
 
 - ✅ [S1 Empty session](#screen-empty-session) (settings)
 - ✅ [S2 Conversation shell](#screen-conversation) (settings)
-- 🟨 [S4 Full 3-pane workbench](#screen-workbench) (settings)
+- ✅ [S4 Full 3-pane workbench](#screen-workbench) (settings)
 
 **Uses** (2):
 
@@ -1197,12 +1197,12 @@ The maintainer specified the [standalone Usage view](prototype/screens/s7-usage.
 **Leads to** (2):
 
 - ✅ [S2 Conversation shell](#screen-conversation) (close)
-- 🟨 [S4 Full 3-pane workbench](#screen-workbench) (close)
+- ✅ [S4 Full 3-pane workbench](#screen-workbench) (close)
 
 **Reached from** (3):
 
 - ✅ [S2 Conversation shell](#screen-conversation) (inspect)
 - ✅ [S3 Active Run and queues](#screen-active-run) (inspect)
-- 🟨 [S4 Full 3-pane workbench](#screen-workbench) (open-context)
+- ✅ [S4 Full 3-pane workbench](#screen-workbench) (open-context)
 
 <!-- pmo-doc: 0.2.3 -->

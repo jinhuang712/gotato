@@ -16,6 +16,9 @@ const (
 	// roomConversation is the narrowest the conversation gets before the
 	// sidebar folds to give it room.
 	roomConversation = 560
+	// roomLeast is the narrowest the conversation gets between both side
+	// panes, which leaves room for Stop. With less, one pane shows at a time.
+	roomLeast = 320
 	// roomLow is the height under which the cards over the composer
 	// stand as one line, so that the conversation keeps room to be read.
 	roomLow = 600
@@ -83,7 +86,7 @@ func (a *App) narrow() bool {
 		return false
 	}
 	need := float32(sidebarWidth + 1 + roomConversation)
-	if a.overviewOpen() {
+	if a.overviewShown.Get() && a.pane() == paneBody {
 		need += overviewWidth + 1
 	}
 	w := a.room.Get().Width
@@ -110,8 +113,34 @@ func (a *App) sideShown() bool {
 	return !a.sidebarHidden.Get()
 }
 
-// overviewOpen reports whether the Overview pane shows.
-func (a *App) overviewOpen() bool { return a.overviewShown.Get() && a.pane() == paneBody }
+// crowded reports whether the window has too little room for both side panes
+// at once.
+func (a *App) crowded() bool {
+	if a.room == nil {
+		return false
+	}
+	w := a.room.Get().Width
+	return w > 0 && w < sidebarWidth+1+roomLeast+1+overviewWidth
+}
+
+// overviewYields reports whether the Overview the person opened gives its
+// place to the sidebar they asked for since. It comes back as the sidebar
+// goes.
+func (a *App) overviewYields() bool {
+	return a.overviewShown.Get() && a.sideNarrow.Get() && a.crowded()
+}
+
+// overviewSeen reports whether the Overview stands beside the conversation.
+func (a *App) overviewSeen() bool { return a.overviewShown.Get() && !a.overviewYields() }
+
+// openOverview shows the Overview, in the sidebar's place when there is no
+// room for both.
+func (a *App) openOverview() {
+	if ui.Untrack(a.crowded) {
+		a.sideNarrow.Set(false)
+	}
+	a.overviewShown.Set(true)
+}
 
 // Keep the source card in view on return from inspection, including MCP Settings.
 func (a *App) overviewMounted() bool {
