@@ -310,3 +310,27 @@ func TestModelsAreReadAgainWhenTheDaemonAnswers(t *testing.T) {
 		t.Errorf("the models do not show, or the page still says they could not be read: %q", r.tt.Texts())
 	}
 }
+
+// A request sent while the Daemon was away can fail after the Daemon answers
+// again. Its provider is asked for once more, like those that failed before.
+func TestModelsThatFailLateAreReadAgain(t *testing.T) {
+	r, d := newModelsRig(t)
+	r.app.ToggleSettings()
+	r.tt.Frame()
+	away, late := errors.New("the Daemon is away"), make(chan struct{})
+	d.locked(func() { d.unread, d.late = away, map[string]chan struct{}{"deepseek": late} })
+	r.app.lost(away)
+	r.app.ToggleSettings()
+	r.tt.Frame()
+	<-late
+	r.until("the page says so", func() bool { return r.shows("The models could not be read") })
+	d.locked(func() { d.unread = nil })
+	r.app.link.Set(linkUp)
+	r.tt.Frame()
+	r.until("the first provider is read again", func() bool { return len(r.app.models.held.Peek()) == 1 })
+	close(late)
+	r.until("the late provider is read again", func() bool { return len(r.app.models.held.Peek()) == 2 })
+	if r.shows("The models could not be read") {
+		t.Errorf("the page still says the models could not be read: %q", r.tt.Texts())
+	}
+}

@@ -66,20 +66,45 @@ func (d *fakeDaemon) SignInState(context.Context, string) (contract.SignIn, erro
 // Models page asks of it.
 type modelsDaemon struct {
 	*fakeDaemon
-	mu       sync.Mutex
-	catalog  contract.Catalog
-	models   map[string][]contract.ShownModel
-	calls    []string
-	keys     []string
-	added    []contract.NewProvider
-	shown    []contract.ShowModel
-	refused  error
-	unread   error
+	mu      sync.Mutex
+	catalog contract.Catalog
+	models  map[string][]contract.ShownModel
+	calls   []string
+	keys    []string
+	added   []contract.NewProvider
+	shown   []contract.ShowModel
+	refused error
+	unread  error
+	// late holds back the refusal of a provider: its channel gets a value as
+	// the request arrives, and the refusal goes out once it closes.
+	late     map[string]chan struct{}
 	refreshN int
 }
 
 // errNoSource is what a refresh fails with when the test says so.
 var errNoSource = errors.New("catalog: fetch: the source answered 503")
+
+// refusal is what every call the window makes on its own gets while the Daemon
+// is away, so that none of them says it answers.
+func (d *modelsDaemon) refusal() error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.unread
+}
+
+func (d *modelsDaemon) Status(ctx context.Context) (contract.Status, error) {
+	if err := d.refusal(); err != nil {
+		return contract.Status{}, err
+	}
+	return d.fakeDaemon.Status(ctx)
+}
+
+func (d *modelsDaemon) Sessions(ctx context.Context) ([]contract.SessionInfo, error) {
+	if err := d.refusal(); err != nil {
+		return nil, err
+	}
+	return d.fakeDaemon.Sessions(ctx)
+}
 
 func (d *modelsDaemon) Catalog(context.Context, string) (contract.Catalog, error) {
 	d.mu.Lock()
@@ -103,8 +128,14 @@ func (d *modelsDaemon) RefreshCatalog(ctx context.Context, workspace string) (co
 func (d *modelsDaemon) Provider(_ context.Context, id string) (contract.ProviderModels, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.unread != nil {
-		return contract.ProviderModels{}, d.unread
+	if err := d.unread; err != nil {
+		if late := d.late[id]; late != nil {
+			d.mu.Unlock()
+			late <- struct{}{}
+			<-late
+			d.mu.Lock()
+		}
+		return contract.ProviderModels{}, err
 	}
 	out := contract.ProviderModels{DefaultModel: d.catalog.DefaultModel, Models: d.models[id]}
 	for _, p := range d.catalog.Providers {

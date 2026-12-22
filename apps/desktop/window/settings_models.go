@@ -44,11 +44,13 @@ const (
 // provider, the key and the searches being typed, and the last call that
 // failed. What the page shows of it is held in signals.
 type modelsView struct {
-	// held is the models of each connected provider, by its ID, and loading
-	// the providers whose models are being asked for. open says the page
-	// shows, so that models that come after it closed are not kept.
+	// held is the models of each connected provider, by its ID, loading the
+	// providers whose models are being asked for, and again those of them to
+	// ask for once more if that fails. open says the page shows, so that
+	// models that come after it closed are not kept.
 	held    *ui.Signal[map[string]contract.ProviderModels]
 	loading map[string]bool
+	again   map[string]bool
 	open    bool
 	// keyOpen is the provider whose key field shows, and keyDraft what is
 	// typed in it.
@@ -78,7 +80,7 @@ type modelsView struct {
 func newModelsView() modelsView {
 	return modelsView{
 		held:    ui.NewSignalFunc(map[string]contract.ProviderModels{}, nil),
-		loading: map[string]bool{},
+		loading: map[string]bool{}, again: map[string]bool{},
 		keyOpen: ui.NewSignal(""), keyDraft: ui.NewSignal(""),
 		finding: ui.NewSignal(false), find: ui.NewSignal(""),
 		searching: ui.NewSignal(false), search: ui.NewSignal(""),
@@ -211,10 +213,16 @@ type missing struct {
 // not hold, as the page opens, as one connects, and once the Daemon answers
 // again after models could not be read.
 func (a *App) followModels() {
-	ui.Watch(a.missingModels, func(v, _ missing) {
+	m := &a.models
+	ui.Watch(a.missingModels, func(v, before missing) {
 		for id := range strings.SplitSeq(v.ids, "\n") {
-			if id != "" && !a.models.loading[id] {
+			switch {
+			case id == "":
+			case !m.loading[id]:
 				a.loadProvider(id)
+			case v.up && !before.up:
+				// [LIVENESS] a request sent while the Daemon was away may still fail, and nothing else asks again.
+				m.again[id] = true
 			}
 		}
 	})
@@ -243,9 +251,13 @@ func (a *App) loadProvider(id string) {
 	go func() {
 		models, err := a.cfg.Backend.Provider(a.ctx, id)
 		a.cfg.Post(func() {
+			again := m.again[id]
 			delete(m.loading, id)
+			delete(m.again, id)
 			switch {
 			case !m.open:
+			case err != nil && again:
+				a.loadProvider(id)
 			case err != nil:
 				m.fail("", problemOf("The models could not be read", err))
 			default:
