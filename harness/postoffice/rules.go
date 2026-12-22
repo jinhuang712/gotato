@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/jinhuang712/gotato/harness/rules"
 )
@@ -95,9 +97,14 @@ func RulesActivated(sessionID string, paths []string, matched []rules.Rule) Lett
 			keys = append(keys, r.Key)
 		}
 	}
+	safePaths := make([]string, len(paths))
+	for i, p := range paths {
+		safePaths[i] = sanitizeInlineDisplay(p)
+	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "Path-scoped rules activated for %s:\n", strings.Join(paths, ", "))
-	fmt.Fprintf(&b, "%s%s\">", activatedTagPrefix, encodeKeys(keys))
+	// [SECURITY] emit the trusted machine-readable key header on line 1 before any filesystem paths or rule bodies.
+	fmt.Fprintf(&b, "%s%s\">\n", activatedTagPrefix, encodeKeys(keys))
+	fmt.Fprintf(&b, "Path-scoped rules activated for %s:", strings.Join(safePaths, ", "))
 	for _, r := range ordered {
 		b.WriteByte('\n')
 		b.WriteString(rules.RenderOne(r))
@@ -107,17 +114,17 @@ func RulesActivated(sessionID string, paths []string, matched []rules.Rule) Lett
 }
 
 // ActivatedRuleKeys returns the canonical rule keys recorded in the trusted
-// header line of a rules_activated notice. It inspects only the header line
-// before rule bodies so rule content cannot spoof activations.
+// first header line of a rules_activated notice.
 func ActivatedRuleKeys(text string) []string {
-	return decodeHeaderKeys(text, activatedTagPrefix, `">`)
+	line, _, _ := strings.Cut(text, "\n")
+	return decodeTagLineKeys(line, activatedTagPrefix, `">`)
 }
 
 // RemovedRuleKeys returns the canonical rule keys recorded in the trusted
 // header line of a rules_changed notice. It inspects only the header line
 // before rule bodies so rule content cannot spoof removals.
 func RemovedRuleKeys(text string) []string {
-	return decodeHeaderKeys(text, removedTagPrefix, `" />`)
+	return decodeSecondLineKeys(text, removedTagPrefix, `" />`)
 }
 
 func removedAtomicKeys(sorted []AtomicRuleChange) []string {
@@ -142,13 +149,17 @@ func encodeKeys(keys []string) string {
 	return strings.Join(parts, ",")
 }
 
-func decodeHeaderKeys(text, prefix, suffix string) []string {
-	// [SECURITY] inspect only line 2 (the harness header before any rule body) so rule text cannot forge activation or removal keys.
+func decodeSecondLineKeys(text, prefix, suffix string) []string {
+	// [SECURITY] inspect only line 2 (the harness header before any rule body) so rule text cannot forge removal keys.
 	_, rest, ok := strings.Cut(text, "\n")
 	if !ok {
 		return nil
 	}
 	line, _, _ := strings.Cut(rest, "\n")
+	return decodeTagLineKeys(line, prefix, suffix)
+}
+
+func decodeTagLineKeys(line, prefix, suffix string) []string {
 	if !strings.HasPrefix(line, prefix) || !strings.HasSuffix(line, suffix) {
 		return nil
 	}
@@ -164,6 +175,15 @@ func decodeHeaderKeys(text, prefix, suffix string) []string {
 		}
 	}
 	return out
+}
+
+func sanitizeInlineDisplay(s string) string {
+	for _, r := range s {
+		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
+			return strconv.Quote(s)
+		}
+	}
+	return s
 }
 
 // RuleChangeLetters returns the minimal deterministic rules_changed letters for
@@ -216,16 +236,16 @@ func sortedAtomicChanges(in []AtomicRuleChange) []AtomicRuleChange {
 func atomicRuleLabel(ch AtomicRuleChange) string {
 	if ch.Rule.Slug != "" {
 		if ch.Rule.Path != "" {
-			return fmt.Sprintf("%s (%s, %s)", ch.Rule.Slug, ch.Rule.Layer, ch.Rule.Path)
+			return fmt.Sprintf("%s (%s, %s)", sanitizeInlineDisplay(ch.Rule.Slug), ch.Rule.Layer, sanitizeInlineDisplay(ch.Rule.Path))
 		}
-		return fmt.Sprintf("%s (%s)", ch.Rule.Slug, ch.Rule.Layer)
+		return fmt.Sprintf("%s (%s)", sanitizeInlineDisplay(ch.Rule.Slug), ch.Rule.Layer)
 	}
 	// Key format is "<layer>:<source>:<slug>".
 	if layer, rest, ok := strings.Cut(ch.Key, ":"); ok {
 		if idx := strings.LastIndex(rest, ":"); idx >= 0 && idx+1 < len(rest) {
 			slug := rest[idx+1:]
-			return fmt.Sprintf("%s (%s)", slug, layer)
+			return fmt.Sprintf("%s (%s)", sanitizeInlineDisplay(slug), layer)
 		}
 	}
-	return ch.Key
+	return sanitizeInlineDisplay(ch.Key)
 }

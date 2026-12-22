@@ -92,6 +92,7 @@ type Snapshot struct {
 
 	ruleTexts        map[string]string
 	atomicRulesByKey map[string]rules.Rule
+	workRoots        []string
 	bodies           map[string]string
 	stamp            string
 	readers          atomic.Int64
@@ -125,11 +126,7 @@ func (s *Snapshot) MatchPathRules(targetPath string) []rules.Rule {
 		if !r.Active() || !r.IsPathScoped() {
 			continue
 		}
-		scopeRoot := s.Workspace
-		if r.Layer == rules.LayerFolder {
-			scopeRoot = r.Source
-		}
-		if rules.MatchPath(r, scopeRoot, targetPath) {
+		if rules.MatchPathInRoots(r, s.workRoots, targetPath) {
 			matched = append(matched, r.Clone())
 		}
 	}

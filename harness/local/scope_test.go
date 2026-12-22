@@ -187,3 +187,41 @@ func hasToolResultText(req models.ModelRequest, sub string) bool {
 	}
 	return false
 }
+
+// TestEmptyDataDirUnboundWorkspaceSurvivesScratchpadSweep verifies H7: when
+// DataDir is empty, the temporary unbound workspace is a sibling of scratch/
+// rather than nested inside it, so deleting another Session never sweeps it.
+func TestEmptyDataDirUnboundWorkspaceSurvivesScratchpadSweep(t *testing.T) {
+	t.Parallel()
+	model := testkit.NewFakeModel(
+		testkit.ToolCalls(call(t, "w1", contract.ToolWrite, contract.WriteArgs{Path: "keep.txt", Content: "durable-in-temp\n"})),
+		testkit.Text("wrote"),
+		testkit.ToolCalls(call(t, "r1", contract.ToolRead, contract.ReadArgs{Path: "keep.txt"})),
+		testkit.Text("still-there"),
+	)
+	cfg, _ := desk(t, model)
+	cfg.DataDir = "" // exercise temporary layout
+	s := start(t, cfg)
+	defer s.close()
+
+	unbound, err := s.client.NewSession(context.Background(), contract.NewSession{})
+	if err != nil {
+		t.Fatalf("NewSession unbound: %v", err)
+	}
+	other, err := s.client.NewSession(context.Background(), contract.NewSession{})
+	if err != nil {
+		t.Fatalf("NewSession other: %v", err)
+	}
+	s.run(unbound.ID, "write keep.txt", model, 2)
+
+	// Deleting another Session triggers SweepScratch.
+	if err := s.client.Delete(context.Background(), other.ID); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	s.run(unbound.ID, "read keep.txt", model, 4)
+
+	req, _ := model.LastRequest()
+	if !hasToolResultText(req, "durable-in-temp") {
+		t.Fatalf("unbound workspace file was swept after deleting another Session: %+v", req.Messages)
+	}
+}

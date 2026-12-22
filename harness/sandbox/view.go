@@ -164,7 +164,7 @@ func (t viewTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 		return failedResult(failure, nil), nil
 	}
 	path := t.s.resolvePath(use.SessionID, ws, v.args.Path)
-	meta := map[string]string{contract.MetaPath: path}
+	meta := t.s.pathMeta(use.SessionID, path)
 	shots, failure := v.run(path)
 	if err := ctx.Err(); err != nil {
 		return models.ToolResult{}, err

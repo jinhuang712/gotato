@@ -81,13 +81,13 @@ type Local struct {
 
 // New assembles the harness's services.
 func New(cfg Config) (*Local, error) {
-	scratch, temp, err := scratchRoot(cfg.DataDir)
+	scratch, base, temp, err := scratchRoot(cfg.DataDir)
 	if err != nil {
 		return nil, err
 	}
 	l := &Local{temp: temp}
 	named := workspaces.New(workspaces.Config{GlobalDir: cfg.GlobalDir})
-	defaultWS := filepath.Join(cmp.Or(cfg.DataDir, temp), defaultWorkspaceDir)
+	defaultWS := filepath.Join(base, defaultWorkspaceDir)
 	// The tools ask the Harness for a Session's workspace on every call, and
 	// the Harness is built after them.
 	l.sandbox, err = sandbox.New(sandbox.Config{
@@ -185,17 +185,19 @@ func localWorkspace(asked string) (string, error) {
 	return workspace, nil
 }
 
-// scratchRoot is where the Scratchpads live: under the data directory, or in
-// a temporary directory when there is none, which it also returns as temp.
-func scratchRoot(dataDir string) (dir, temp string, err error) {
+// scratchRoot returns the scratch directory, the data root holding sibling
+// scratch/workspace/attachments directories, and the temporary root to remove
+// on Close (empty when DataDir is configured).
+func scratchRoot(dataDir string) (scratch, base, temp string, err error) {
 	if dataDir != "" {
-		return filepath.Join(dataDir, scratchDir), "", nil
+		return filepath.Join(dataDir, scratchDir), dataDir, "", nil
 	}
-	dir, err = os.MkdirTemp("", "gotato-scratch-")
+	// [DATA-LOSS] keep temporary scratch/ and workspace/ as siblings so scratchpad sweeping never deletes the unbound workspace.
+	temp, err = os.MkdirTemp("", "gotato-scratch-")
 	if err != nil {
-		return "", "", fmt.Errorf("local: make a scratch directory: %w", err)
+		return "", "", "", fmt.Errorf("local: make a temporary data directory: %w", err)
 	}
-	return dir, dir, nil
+	return filepath.Join(temp, scratchDir), temp, temp, nil
 }
 
 // removeTemp removes the temporary scratch directory, if there is one.

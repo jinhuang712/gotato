@@ -60,6 +60,7 @@ func build(workspace, baseInstruction, defaultWorkspace string, sc *scan) *Snaps
 
 func finalizeSnapshot(snap *Snapshot, baseInstruction string, in renderInput) {
 	snap.Instruction = baseInstruction
+	snap.workRoots = workRootsOf(in.workspace, in.named)
 	out := render(in)
 	snap.WorkspaceSection = out.wsSection
 	snap.AlwaysOnRulesText = out.alwaysOnText
@@ -72,6 +73,22 @@ func finalizeSnapshot(snap *Snapshot, baseInstruction string, in renderInput) {
 	encoded, _ := json.Marshal([]any{snap.Instruction, snap.WorkspaceContext})
 	sum := sha256.Sum256(encoded)
 	snap.Hash = hex.EncodeToString(sum[:])
+}
+
+func workRootsOf(workspace string, named *Named) []string {
+	if named != nil {
+		roots := make([]string, 0, len(named.Folders))
+		for _, f := range named.Folders {
+			if !f.Missing && f.Dir != "" {
+				roots = append(roots, f.Dir)
+			}
+		}
+		return roots
+	}
+	if workspace != "" {
+		return []string{workspace}
+	}
+	return nil
 }
 
 // versionBytes is how much of a text's SHA-256 its version keeps.

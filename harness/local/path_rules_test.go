@@ -128,7 +128,7 @@ func TestPathScopedRulesCompactionAndScopeSwitchAndScratchpad(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write(t, filepath.Join(cfg.GlobalDir, "rules", "global-go.md"), "---\npaths:\n  - \"*.go\"\n---\nGlobal Go rule.\n")
+	write(t, filepath.Join(cfg.GlobalDir, "rules", "global-go.md"), "---\npaths:\n  - \"**/*.go\"\n---\nGlobal Go rule.\n")
 	write(t, filepath.Join(wsA, ".gotato", "rules", "a-go.md"), "---\npaths:\n  - \"**/*.go\"\n---\nWorkspace A Go rule.\n")
 	write(t, filepath.Join(wsA, "pkg", "a.go"), "package a\n")
 	write(t, filepath.Join(wsB, ".gotato", "rules", "b-go.md"), "---\npaths:\n  - \"**/*.go\"\n---\nWorkspace B Go rule.\n")

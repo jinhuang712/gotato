@@ -490,3 +490,17 @@ func TestViewWebPWithoutExif(t *testing.T) {
 	}
 	wantContains(t, r, "pic.webp: WebP, 320×200 pixels.")
 }
+
+func TestViewScratchpadSetsScratchpadMetadata(t *testing.T) {
+	s, _ := newTestSandbox(t)
+	scratch, err := s.MakeScratchpad(testSession)
+	if err != nil {
+		t.Fatalf("MakeScratchpad: %v", err)
+	}
+	writeImage(t, scratch, "shot.png", encodePNG(t, gradient(4, 4)))
+	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: filepath.Join(scratch, "shot.png")})
+	wantStatus(t, r, models.ToolResultStatusOK)
+	if r.Metadata[contract.MetaScratchpad] != "true" {
+		t.Fatalf("view scratchpad metadata = %v, want %s=true", r.Metadata, contract.MetaScratchpad)
+	}
+}

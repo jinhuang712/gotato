@@ -44,10 +44,7 @@ func (t readTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 		return failedResult(failure, nil), nil
 	}
 	path := t.s.resolvePath(use.SessionID, ws, args.Path)
-	meta := map[string]string{contract.MetaPath: path}
-	if scratch, _ := t.s.scratchPath(use.SessionID, path); scratch != "" {
-		meta[contract.MetaScratchpad] = "true"
-	}
+	meta := t.s.pathMeta(use.SessionID, path)
 	mode := t.s.shellMode()
 	if failure := checkReadable(path, mode); failure != "" {
 		return failedResult(failure, meta), nil
@@ -58,6 +55,16 @@ func (t readTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 	}
 	meta[contract.MetaLines] = lines
 	return okResult(text, meta), nil
+}
+
+// pathMeta builds standard file-tool result metadata, marking Scratchpad paths
+// consistently across read and view so downstream hooks ignore Scratchpad files.
+func (s *Sandbox) pathMeta(session models.SessionID, path string) map[string]string {
+	meta := map[string]string{contract.MetaPath: path}
+	if scratch, _ := s.scratchPath(session, path); scratch != "" {
+		meta[contract.MetaScratchpad] = "true"
+	}
+	return meta
 }
 
 // checkReadable returns why path cannot be read as text, or "".

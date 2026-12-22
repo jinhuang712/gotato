@@ -117,6 +117,35 @@ func TestCustomSourceAtomicRulesAndFallbackStamp(t *testing.T) {
 	}
 }
 
+func TestNamedWorkspaceMatchPathRulesUsesBoundRoots(t *testing.T) {
+	l := newLayout(t)
+	repoA, repoB := t.TempDir(), t.TempDir()
+	writeFile(t, filepath.Join(l.workspace, ".gotato", "rules", "ws-src.md"), "---\npaths: [\"src/**/*.go\"]\n---\nNamed workspace Go rule.\n")
+	writeFile(t, filepath.Join(repoA, ".gotato", "rules", "a-only.md"), "---\npaths: [\"src/**/*.go\"]\n---\nRepo A only rule.\n")
+	writeFile(t, filepath.Join(l.global, "rules", "top-go.md"), "---\npaths: [\"*.go\"]\n---\nTop-level global rule.\n")
+
+	reg := New(Config{
+		GlobalDir: l.global,
+		Named: func(string) (Named, bool) {
+			return Named{Name: "Multi", Folders: []NamedFolder{{Dir: repoA}, {Dir: repoB}}}, true
+		},
+	})
+	snap := current(t, reg, l.workspace)
+
+	gotA := snap.MatchPathRules(filepath.Join(repoA, "src", "main.go"))
+	if len(gotA) != 2 {
+		t.Fatalf("MatchPathRules(repoA/src/main.go) = %+v, want ws-src + a-only (not top-go)", gotA)
+	}
+	gotB := snap.MatchPathRules(filepath.Join(repoB, "src", "util.go"))
+	if len(gotB) != 1 || gotB[0].Slug != "ws-src" {
+		t.Fatalf("MatchPathRules(repoB/src/util.go) = %+v, want only ws-src", gotB)
+	}
+	gotTop := snap.MatchPathRules(filepath.Join(repoB, "root.go"))
+	if len(gotTop) != 1 || gotTop[0].Slug != "top-go" {
+		t.Fatalf("MatchPathRules(repoB/root.go) = %+v, want top-go", gotTop)
+	}
+}
+
 type mutableSource struct{ data WorkspaceData }
 
 func (m *mutableSource) Load(string) (WorkspaceData, error) { return m.data, nil }
