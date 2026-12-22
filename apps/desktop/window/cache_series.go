@@ -11,6 +11,8 @@ import (
 type cacheReply struct {
 	turn  timeline.TurnUsage
 	kinds [3]cacheKind
+	// at is the index of its request in the ledger.
+	at int
 	// missed says it read less from the cache than it could, why is the reason,
 	// "" when it is not known, and before the hit rate of the reply before it.
 	missed bool
@@ -31,10 +33,11 @@ func (r cacheReply) level(kind int) uint64 {
 	return sum
 }
 
-// cacheSeries is every reply of a conversation that used input, oldest first.
-// used says that one of them used the cache, and writes that one reported what
-// it wrote to it.
+// cacheSeries is the ledger of a conversation and every reply of it that used
+// input, oldest first. used says that a request used the cache, and writes that
+// one reported what it wrote to it.
 type cacheSeries struct {
+	requests     []timeline.TurnUsage
 	replies      []cacheReply
 	used, writes bool
 }
@@ -42,22 +45,20 @@ type cacheSeries struct {
 func (a *App) cacheSeriesOf(requests []timeline.TurnUsage) *cacheSeries {
 	turns := usedTurns(requests)
 	missed := misses(requests, turns)
-	series := &cacheSeries{}
+	total := timeline.Sum(requests)
+	series := &cacheSeries{requests: requests, writes: total.CacheWriteTokens > 0, used: total.CacheReadTokens+total.CacheWriteTokens > 0}
 	for n, i := range turns {
-		r := cacheReply{turn: requests[i], kinds: cacheKinds(requests[i].Usage)}
+		r := cacheReply{turn: requests[i], kinds: cacheKinds(requests[i].Usage), at: i}
 		if slices.Contains(missed, i) {
 			r.missed, r.why, r.before = true, a.whyMissed(requests, i), series.replies[n-1].rate()
 		}
 		series.replies = append(series.replies, r)
-		series.writes = series.writes || r.kinds[kindWrite].Tokens > 0
-		series.used = series.used || r.kinds[kindRead].Tokens > 0
 	}
-	series.used = series.used || series.writes
 	return series
 }
 
 // kinds are the kinds the view shows, in the order of the stack from its top:
-// the writes only when a reply reported some.
+// the writes only when a request reported some.
 func (s *cacheSeries) kinds() []int {
 	if s.writes {
 		return []int{kindRead, kindWrite, kindFresh}
@@ -66,37 +67,32 @@ func (s *cacheSeries) kinds() []int {
 }
 
 // cacheShown is what a range holds of a series: its replies, the misses among
-// them, and how their input split.
+// them, and its requests with how their input split. The requests are those from
+// its first reply on, or all, and count the compactions the charts leave out.
 type cacheShown struct {
 	*cacheSeries
-	replies []cacheReply
-	missed  []cacheReply
-	input   uint64
-	split   [3]cacheKind
+	requests []timeline.TurnUsage
+	replies  []cacheReply
+	missed   []cacheReply
+	input    uint64
+	split    [3]cacheKind
 }
 
 // within is the last replies of the series, or all of them when last is 0.
 func (s *cacheSeries) within(last int) *cacheShown {
-	shown := &cacheShown{cacheSeries: s, replies: s.replies}
-	if last > 0 {
-		shown.replies = s.replies[max(len(s.replies)-last, 0):]
+	shown := &cacheShown{cacheSeries: s, requests: s.requests, replies: s.replies}
+	if past := len(s.replies) - last; last > 0 && past > 0 {
+		shown.replies = s.replies[past:]
+		shown.requests = s.requests[shown.replies[0].at:]
 	}
 	for _, r := range shown.replies {
 		if r.missed {
 			shown.missed = append(shown.missed, r)
 		}
 	}
-	total := timeline.Sum(shown.turns())
+	total := timeline.Sum(shown.requests)
 	shown.input, shown.split = total.InputTokens, cacheKinds(total)
 	return shown
-}
-
-func (s *cacheShown) turns() []timeline.TurnUsage {
-	turns := make([]timeline.TurnUsage, len(s.replies))
-	for i, r := range s.replies {
-		turns[i] = r.turn
-	}
-	return turns
 }
 
 // rate is all reads of the range over all its input.

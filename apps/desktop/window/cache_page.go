@@ -29,7 +29,7 @@ var iconMiss = icon(`<path d="M2 4h2.6L8 12l3.4-8H14"/>`)
 
 // cacheNotes say how the view measures.
 var cacheNotes = []string{
-	"Hit rate is the share of input tokens read from the cache. For a range it is all cache hits over all input. Compaction requests are left out.",
+	"Hit rate is the share of input tokens read from the cache. For a range it is all cache hits over all input. The totals include the requests that compactions made, which the charts leave out.",
 	"A miss is a reply that read less than half of the tokens it could reuse: those the reply before it left in the cache, as far as its own input goes.",
 }
 
@@ -127,10 +127,10 @@ func (v *cacheView) figures(f cacheFigures) {
 }
 
 // ending builds the line that says when the cache ends and what it saved on the
-// replies of the range, each while it is known.
+// requests of the range, each while it is known.
 func (v *cacheView) ending() {
 	a := v.a
-	saved := ui.NewMemo(func() string { return a.savedText(v.shown.Get().turns()) })
+	saved := ui.NewMemo(func() string { return a.savedText(v.shown.Get().requests) })
 	ui.Show(func() bool { return a.usage.ends.Get().Known || saved.Get() != "" }, func() {
 		ui.Row().Key("ending").Style(s.Wrap(true), s.Gap(cacheEndApart), s.GapY(gapTight), s.NoShrink(true), s.Margin(cacheEndOver, 0, 0, 0)).Children(func() {
 			ui.DynamicOn(a.usage.ends.Get, a.endsLine)

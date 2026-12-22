@@ -113,3 +113,32 @@ func TestTokenTicks(t *testing.T) {
 		}
 	}
 }
+
+// A compaction's request is no point of the charts, and yet the person paid for
+// its input: the figures of the whole conversation are those of the card and of
+// the ledger. A range counts the ones after its first reply.
+func TestCacheFiguresCountCompactions(t *testing.T) {
+	a := New(Config{})
+	turn := func(number int, usage models.Usage) timeline.TurnUsage {
+		return timeline.TurnUsage{Number: number, Usage: usage}
+	}
+	requests := []timeline.TurnUsage{
+		turn(1, models.Usage{InputTokens: 1000}),
+		turn(0, models.Usage{InputTokens: 1200, CacheReadTokens: 900, CacheWriteTokens: 100}),
+		turn(2, models.Usage{InputTokens: 800, CacheReadTokens: 200}),
+		turn(0, models.Usage{InputTokens: 900, CacheReadTokens: 700}),
+		turn(3, models.Usage{InputTokens: 500, CacheReadTokens: 100}),
+	}
+	card, ok := a.cacheOf(cacheFacts{Requests: requests})
+	series := a.cacheSeriesOf(requests)
+	all := series.within(0)
+	if !ok || all.input != 4400 || all.split != card.Kinds || all.rate() != card.Rate {
+		t.Errorf("the view splits %d as %+v, the card says %+v", all.input, all.split, card.Kinds)
+	}
+	if !series.writes || len(all.replies) != 3 {
+		t.Errorf("%d replies, writes shown: %v", len(all.replies), series.writes)
+	}
+	if last := series.within(2); last.input != 2200 || last.split[kindRead].Tokens != 1000 {
+		t.Errorf("the last 2 replies add up to %d, %+v", last.input, last.split)
+	}
+}
