@@ -84,6 +84,11 @@ var columns = []column{
 	{"context_growth", "GROWTH/REQ", rounded, func(m metrics.Result) *float64 { return m.ContextGrowth }},
 	{"cache_breaks", "CACHE BREAKS", plain, func(m metrics.Result) *float64 { return optionalNumber(m.CacheBreaks) }},
 	{"tool_result_share", "TOOL SHARE", percentOf, func(m metrics.Result) *float64 { return m.ToolResultShare }},
+	{"peak_context_tokens", "PEAK CTX", rounded, func(m metrics.Result) *float64 { return optionalNumber(m.PeakContextTokens) }},
+	{"subagents", "SUBAGENTS", plain, func(m metrics.Result) *float64 { return number(m.Subagents) }},
+	{"subagent_turns", "SUB TURNS", plain, func(m metrics.Result) *float64 { return number(m.SubagentTurns) }},
+	{"subagent_cost_usd", "SUB COST", cost, func(m metrics.Result) *float64 { return m.SubagentCostUSD }},
+	{"spawn_latency_ms", "SPAWN MS", oneDecimal, func(m metrics.Result) *float64 { return m.SpawnLatencyMS }},
 }
 
 // reading is one named value of a trial.

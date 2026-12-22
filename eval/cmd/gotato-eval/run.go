@@ -23,6 +23,7 @@ type runFlags struct {
 	maxCost                    float64
 	tasks, extraTasks, out     string
 	gotato                     string
+	noSubagents                bool
 	dryRun                     bool
 }
 
@@ -42,6 +43,7 @@ func parseRunFlags(args []string, out io.Writer) (runFlags, error) {
 	fs.StringVar(&f.extraTasks, "extra-tasks", "", "a folder of more tasks, in the same form")
 	fs.StringVar(&f.out, "out", "", "the run's folder (default eval/results/<time> of the repository)")
 	fs.StringVar(&f.gotato, "gotato", "", "path to a built gotato executable")
+	fs.BoolVar(&f.noSubagents, "no-subagents", false, "pass --no-subagents to gotato for ablation runs")
 	fs.BoolVar(&f.dryRun, "dry-run", false, "print the trials and run none")
 	if err := fs.Parse(args); err != nil {
 		return f, err
@@ -150,7 +152,7 @@ func (f runFlags) newRunner(ctx context.Context, root string, tasks []task.Task,
 		}
 	}
 	r := &runner{
-		adapter: &adapter.Gotato{Binary: bin}, dir: dir, model: f.model, effort: f.effort,
+		adapter: &adapter.Gotato{Binary: bin, NoSubagents: f.noSubagents}, dir: dir, model: f.model, effort: f.effort,
 		trials: f.trials, maxCost: f.maxCost, env: baseEnv(bin, f.variant, rates), log: out,
 		checkLimit: checkLimit, grace: limitGrace,
 	}

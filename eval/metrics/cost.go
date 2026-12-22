@@ -14,10 +14,11 @@ const (
 
 // Cost is what the trial's requests cost in US dollars at the rates its
 // trace records, each request at the tier its prompt size falls in, with the
-// requests that wrote the Recaps of its compactions (RecapCost). The input
-// sent fresh is the input less what was read from or written to the cache. It
-// is absent when the trace has no rates or a request does not report its
-// input and output tokens.
+// requests that wrote the Recaps of its compactions (RecapCost) and any
+// synchronous spawned sessions (SubagentCost). The input sent fresh is the
+// input less what was read from or written to the cache. It is absent when
+// the trace has no rates or a request does not report its input and output
+// tokens.
 //
 // It is the definition the desktop app prices a Turn by
 // (harness/timeline.Cost), taken over catalog.Rates.
@@ -31,6 +32,9 @@ func Cost(tr trace.Trace) *float64 {
 			return nil
 		}
 		*total += requestCost(r, *tr.Env.Rates)
+	}
+	if sub := SubagentCost(tr); sub != nil {
+		*total += *sub
 	}
 	return total
 }

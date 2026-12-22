@@ -124,3 +124,26 @@ func TestContextReadingsFromSavedTraces(t *testing.T) {
 		}
 	}
 }
+
+func TestReportShowsSubagentAndPeakContextColumns(t *testing.T) {
+	l := trialLine("sub-task", 1, true, 5, 0.015, 0, "")
+	peak := 24500
+	subCost := 0.0042
+	spawnMS := 29.5
+	l.Metrics.PeakContextTokens = &peak
+	l.Metrics.Subagents = 3
+	l.Metrics.SubagentTurns = 7
+	l.Metrics.SubagentCostUSD = &subCost
+	l.Metrics.SpawnLatencyMS = &spawnMS
+	dir := writeRun(t, l)
+	var out strings.Builder
+	if err := reportCommand([]string{dir}, &out); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	for _, want := range []string{"PEAK CTX", "SUBAGENTS", "SUB TURNS", "SUB COST", "SPAWN MS", "24500", "$0.0042", "29.5"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("report missing %q:\n%s", want, text)
+		}
+	}
+}

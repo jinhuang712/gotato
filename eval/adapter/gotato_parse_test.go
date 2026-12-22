@@ -371,3 +371,82 @@ func TestTraceKeepsAcceptedHistoryBudget(t *testing.T) {
 		t.Errorf("history budgets in marks: %+v", marks)
 	}
 }
+
+func TestSpawnToolResultPopulatesSubagentTelemetry(t *testing.T) {
+	events := []core.Event{
+		core.RunStarted{RunID: "run-1"},
+		core.ReplyEnded{RunID: "run-1", Turn: 1, Message: models.Message{
+			ID: "a1", Role: models.RoleAssistant,
+			ToolCalls: []models.ToolCall{
+				{ID: "sp-wait", ToolID: "spawn", Arguments: []byte(`{"prompt":"inspect"}`)},
+				{ID: "sp-detach", ToolID: "spawn", Arguments: []byte(`{"prompt":"watch","mode":"detach"}`)},
+				{ID: "rd-1", ToolID: "read", Arguments: []byte(`{"path":"a.go"}`)},
+			},
+		}},
+		core.ToolResultCommitted{
+			Turn: 1, CallID: "sp-wait", Status: models.ToolResultStatusOK,
+			Message: models.Message{
+				Role: models.RoleToolResult,
+				ToolResult: &models.ToolResult{
+					CallID: "sp-wait", Status: models.ToolResultStatusOK,
+					Metadata: map[string]string{
+						"session_id":         "child-1",
+						"spawn_mode":         "wait",
+						"run_status":         "completed",
+						"spawn_latency_ms":   "28.50",
+						"child_turns":        "3",
+						"child_tool_calls":   "4",
+						"input_tokens":       "12000",
+						"output_tokens":      "450",
+						"cache_read_tokens":  "9000",
+						"cache_write_tokens": "1500",
+						"child_peak_tokens":  "4800",
+					},
+				},
+			},
+		},
+		core.ToolResultCommitted{
+			Turn: 1, CallID: "sp-detach", Status: models.ToolResultStatusOK,
+			Message: models.Message{
+				Role: models.RoleToolResult,
+				ToolResult: &models.ToolResult{
+					CallID: "sp-detach", Status: models.ToolResultStatusOK,
+					Metadata: map[string]string{
+						"session_id":       "child-2",
+						"spawn_mode":       "detach",
+						"spawn_latency_ms": "19.25",
+					},
+				},
+			},
+		},
+		core.ToolResultCommitted{
+			Turn: 1, CallID: "rd-1", Status: models.ToolResultStatusOK,
+			Message: models.Message{
+				Role: models.RoleToolResult,
+				ToolResult: &models.ToolResult{
+					CallID: "rd-1", Status: models.ToolResultStatusOK,
+					Metadata: map[string]string{"session_id": "ignored"},
+				},
+			},
+		},
+	}
+	tr := parseGotato(events)
+	if len(tr.Calls) != 3 {
+		t.Fatalf("calls = %d, want 3", len(tr.Calls))
+	}
+	got := tr.Calls[0].Subagent
+	if got == nil || got.SessionID != "child-1" || got.Mode != "wait" || got.Status != "completed" ||
+		got.SpawnLatencyMS == nil || *got.SpawnLatencyMS != 28.5 ||
+		got.Turns != 3 || got.ToolCalls != 4 || got.InputTokens != 12000 || got.OutputTokens != 450 ||
+		got.CacheReadTokens != 9000 || got.CacheWriteTokens != 1500 || got.PeakInputTokens != 4800 {
+		t.Fatalf("wait subagent telemetry = %+v", got)
+	}
+	detach := tr.Calls[1].Subagent
+	if detach == nil || detach.SessionID != "child-2" || detach.Mode != "detach" ||
+		detach.SpawnLatencyMS == nil || *detach.SpawnLatencyMS != 19.25 || detach.Turns != 0 {
+		t.Fatalf("detach subagent telemetry = %+v", detach)
+	}
+	if tr.Calls[2].Subagent != nil {
+		t.Fatalf("non-spawn call populated Subagent: %+v", tr.Calls[2].Subagent)
+	}
+}

@@ -147,6 +147,26 @@ type Call struct {
 	// ResultBytes is the size of the result text the model read back.
 	ResultBytes *int     `json:"result_bytes,omitempty"`
 	ElapsedMS   *float64 `json:"elapsed_ms,omitempty"`
+	// Subagent holds spawn telemetry reported in ToolResult.Metadata, absent for
+	// non-spawn calls or traces recorded without sub-agent telemetry.
+	Subagent *SubagentUsage `json:"subagent,omitempty"`
+}
+
+// SubagentUsage records the telemetry a spawn call reports in its ToolResult
+// metadata, so D2.L4 (spawn latency) and D3.C1 (total cost including
+// sub-agents) are computed from the trace without extra model tokens.
+type SubagentUsage struct {
+	SessionID        string   `json:"session_id,omitempty"`
+	Mode             string   `json:"mode,omitempty"`
+	Status           string   `json:"status,omitempty"`
+	SpawnLatencyMS   *float64 `json:"spawn_latency_ms,omitempty"`
+	Turns            int      `json:"turns,omitempty"`
+	ToolCalls        int      `json:"tool_calls,omitempty"`
+	InputTokens      uint64   `json:"input_tokens,omitempty"`
+	OutputTokens     uint64   `json:"output_tokens,omitempty"`
+	CacheReadTokens  uint64   `json:"cache_read_tokens,omitempty"`
+	CacheWriteTokens uint64   `json:"cache_write_tokens,omitempty"`
+	PeakInputTokens  uint64   `json:"peak_input_tokens,omitempty"`
 }
 
 // Refused reports whether the call is known to have been turned away before

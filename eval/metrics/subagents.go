@@ -1,0 +1,101 @@
+package metrics
+
+import (
+	"github.com/jinhuang712/gotato/eval/trace"
+	"github.com/jinhuang712/gotato/models/catalog"
+)
+
+const spawnToolID = "spawn"
+
+// PeakContextTokens is the largest single-request prompt size in requests,
+// absent when no request reports input tokens.
+func PeakContextTokens(requests []trace.Request) *int {
+	var peak uint64
+	seen := false
+	for _, r := range requests {
+		if r.InputTokens == nil {
+			continue
+		}
+		peak = max(peak, *r.InputTokens)
+		seen = true
+	}
+	if !seen {
+		return nil
+	}
+	v := int(peak)
+	return &v
+}
+
+// Subagents counts executed spawn calls and sums synchronous child model
+// requests recorded in their sub-agent telemetry.
+func Subagents(calls []trace.Call) (spawns, turns int) {
+	for _, c := range calls {
+		if c.Tool != spawnToolID || c.Refused() {
+			continue
+		}
+		spawns++
+		if c.Subagent != nil {
+			turns += c.Subagent.Turns
+		}
+	}
+	return spawns, turns
+}
+
+// SpawnLatencyMS is the median D2.L4 spawn latency in milliseconds across
+// spawn calls that reported one, absent when none did.
+func SpawnLatencyMS(calls []trace.Call) *float64 {
+	var samples []float64
+	for _, c := range calls {
+		if c.Subagent != nil && c.Subagent.SpawnLatencyMS != nil {
+			samples = append(samples, *c.Subagent.SpawnLatencyMS)
+		}
+	}
+	s := SpreadOf(samples)
+	if s == nil {
+		return nil
+	}
+	v := s.Median
+	return &v
+}
+
+// SubagentCost is the cost in US dollars of the synchronous spawned sessions
+// recorded on tr.Calls at tr.Env.Rates. It is absent when the trace has no
+// rates or no spawn call reports child token usage.
+func SubagentCost(tr trace.Trace) *float64 {
+	if tr.Env.Rates == nil {
+		return nil
+	}
+	total, seen := 0.0, false
+	for _, c := range tr.Calls {
+		if !hasSubagentUsage(c.Subagent) {
+			continue
+		}
+		total += subagentCallCost(c.Subagent, *tr.Env.Rates)
+		seen = true
+	}
+	if !seen {
+		return nil
+	}
+	return &total
+}
+
+func hasSubagentUsage(u *trace.SubagentUsage) bool {
+	return u != nil && (u.Turns > 0 || u.InputTokens > 0 || u.OutputTokens > 0)
+}
+
+func subagentCallCost(u *trace.SubagentUsage, rates catalog.Rates) float64 {
+	if u == nil || (u.InputTokens == 0 && u.OutputTokens == 0) {
+		return 0
+	}
+	prompt := u.PeakInputTokens
+	if prompt == 0 {
+		prompt = u.InputTokens
+	}
+	rates = TierOf(rates, prompt)
+	fresh := uint64(0)
+	if u.InputTokens > u.CacheReadTokens+u.CacheWriteTokens {
+		fresh = u.InputTokens - u.CacheReadTokens - u.CacheWriteTokens
+	}
+	return (float64(fresh)*rates.Input + float64(u.CacheReadTokens)*rates.CacheRead +
+		float64(u.CacheWriteTokens)*rates.CacheWrite + float64(u.OutputTokens)*rates.Output) / perMillion
+}

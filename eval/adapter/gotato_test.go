@@ -133,3 +133,16 @@ func TestGotatoRelativeOutputDirectory(t *testing.T) {
 		t.Fatalf("%q (%v)", data, err)
 	}
 }
+
+func TestGotatoPassesNoSubagentsFlag(t *testing.T) {
+	bin := fakeBinary(t, `printf '%s\n' "$*" >&2`)
+	out := t.TempDir()
+	job := Job{Prompts: []string{"x"}, Dir: t.TempDir(), OutDir: out, Limit: time.Minute}
+	if _, err := (&Gotato{Binary: bin, NoSubagents: true}).Run(t.Context(), job); err != nil {
+		t.Fatal(err)
+	}
+	want := "--temporary --json --no-subagents --prompts " + filepath.Join(out, promptsFile) + "\n"
+	if got, err := os.ReadFile(filepath.Join(out, stderrFile)); err != nil || string(got) != want {
+		t.Errorf("arguments = %q, %v, want %q", got, err, want)
+	}
+}

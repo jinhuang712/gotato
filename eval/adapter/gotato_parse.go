@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"fmt"
 	"os"
+	"strconv"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
@@ -15,6 +16,23 @@ import (
 // maxLine is the longest line of Events read, as a tool result or a reply
 // can be long.
 const maxLine = 64 << 20
+
+// Local copies of harness/contract spawn ToolResult metadata keys so eval
+// stays decoupled from the harness module.
+const (
+	toolSpawn            = "spawn"
+	metaSessionID        = "session_id"
+	metaSpawnMode        = "spawn_mode"
+	metaRunStatus        = "run_status"
+	metaSpawnLatencyMS   = "spawn_latency_ms"
+	metaChildTurns       = "child_turns"
+	metaChildToolCalls   = "child_tool_calls"
+	metaInputTokens      = "input_tokens"
+	metaOutputTokens     = "output_tokens"
+	metaCacheReadTokens  = "cache_read_tokens"
+	metaCacheWriteTokens = "cache_write_tokens"
+	metaChildPeakTokens  = "child_peak_tokens"
+)
 
 // parseGotatoFile reads the Events gotato printed and turns them into a
 // trace.
@@ -267,6 +285,54 @@ func (p *parser) toolResult(e core.ToolResultCommitted) {
 	n := resultBytes(e.Message)
 	c.ResultBytes = &n
 	p.resultBytes += n
+	if c.Tool == toolSpawn && e.Message.ToolResult != nil {
+		c.Subagent = parseSubagentUsage(e.Message.ToolResult.Metadata)
+	}
+}
+
+// parseSubagentUsage reads zero-token spawn telemetry from ToolResult.Metadata,
+// returning nil when no spawn fields are present.
+func parseSubagentUsage(meta map[string]string) *trace.SubagentUsage {
+	if len(meta) == 0 {
+		return nil
+	}
+	u := trace.SubagentUsage{
+		SessionID:        meta[metaSessionID],
+		Mode:             meta[metaSpawnMode],
+		Status:           meta[metaRunStatus],
+		Turns:            parseMetaInt(meta[metaChildTurns]),
+		ToolCalls:        parseMetaInt(meta[metaChildToolCalls]),
+		InputTokens:      parseMetaUint(meta[metaInputTokens]),
+		OutputTokens:     parseMetaUint(meta[metaOutputTokens]),
+		CacheReadTokens:  parseMetaUint(meta[metaCacheReadTokens]),
+		CacheWriteTokens: parseMetaUint(meta[metaCacheWriteTokens]),
+		PeakInputTokens:  parseMetaUint(meta[metaChildPeakTokens]),
+	}
+	if raw := meta[metaSpawnLatencyMS]; raw != "" {
+		if ms, err := strconv.ParseFloat(raw, 64); err == nil && ms >= 0 {
+			u.SpawnLatencyMS = &ms
+		}
+	}
+	if u.SessionID == "" && u.Mode == "" && u.Status == "" && u.SpawnLatencyMS == nil && u.Turns == 0 && u.InputTokens == 0 && u.OutputTokens == 0 {
+		return nil
+	}
+	return &u
+}
+
+func parseMetaInt(raw string) int {
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 0 {
+		return 0
+	}
+	return n
+}
+
+func parseMetaUint(raw string) uint64 {
+	n, err := strconv.ParseUint(raw, 10, 64)
+	if err != nil {
+		return 0
+	}
+	return n
 }
 
 // resultBytes is the size of a Tool Result's content (text, JSON, and binary

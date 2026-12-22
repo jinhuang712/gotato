@@ -34,6 +34,8 @@ const gotatoName = "gotato"
 type Gotato struct {
 	// Binary is the path of the gotato executable.
 	Binary string
+	// NoSubagents passes --no-subagents to gotato for ablation runs.
+	NoSubagents bool
 }
 
 var _ Adapter = (*Gotato)(nil)
@@ -123,6 +125,9 @@ func (g *Gotato) command(ctx context.Context, job Job, files []string) (*exec.Cm
 	}
 	if job.Effort != "" {
 		args = append(args, "--effort", job.Effort)
+	}
+	if g.NoSubagents {
+		args = append(args, "--no-subagents")
 	}
 	cmd := exec.CommandContext(ctx, g.Binary, append(args, "--prompts", files[2])...)
 	cmd.Dir, cmd.Stdout, cmd.Stderr = job.Dir, stdout, stderr

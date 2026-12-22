@@ -74,6 +74,17 @@ type Result struct {
 	// ToolResultShare is the estimated share of the prompt's growth that is
 	// Tool Results; see ToolResultShare.
 	ToolResultShare *float64 `json:"tool_result_share,omitempty"`
+	// PeakContextTokens is the largest single-request prompt size in the parent
+	// session; absent when no request reports input tokens.
+	PeakContextTokens *int `json:"peak_context_tokens,omitempty"`
+	// Subagents counts executed spawn calls, SubagentTurns sums synchronous child
+	// model requests, SubagentCostUSD is the portion of CostUSD spent inside
+	// synchronous spawned sessions, and SpawnLatencyMS is the median D2.L4 spawn
+	// latency in milliseconds across spawn calls that reported it.
+	Subagents       int      `json:"subagents,omitempty"`
+	SubagentTurns   int      `json:"subagent_turns,omitempty"`
+	SubagentCostUSD *float64 `json:"subagent_cost_usd,omitempty"`
+	SpawnLatencyMS  *float64 `json:"spawn_latency_ms,omitempty"`
 	// Counts are the task's counts, by name.
 	Counts map[string]int `json:"counts,omitempty"`
 }
@@ -82,6 +93,7 @@ type Result struct {
 func Of(tr trace.Trace, pass bool, counts []task.Count) Result {
 	errs, recovered := ToolErrors(tr.Calls)
 	closed, merges := Compactions(tr.Marks)
+	subagents, subTurns := Subagents(tr.Calls)
 	return Result{
 		Compactions:        closed,
 		Merges:             merges,
@@ -103,6 +115,11 @@ func Of(tr trace.Trace, pass bool, counts []task.Count) Result {
 		ContextGrowth:      ContextGrowth(tr.Requests),
 		CacheBreaks:        CacheBreaks(tr),
 		ToolResultShare:    ToolResultShare(tr),
+		PeakContextTokens:  PeakContextTokens(tr.Requests),
+		Subagents:          subagents,
+		SubagentTurns:      subTurns,
+		SubagentCostUSD:    SubagentCost(tr),
+		SpawnLatencyMS:     SpawnLatencyMS(tr.Calls),
 		Counts:             Counts(tr.Calls, counts),
 	}
 }
