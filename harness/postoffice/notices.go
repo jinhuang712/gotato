@@ -273,27 +273,40 @@ func loadedSkillChange(ch Change) Change {
 	return ch
 }
 
+// MCPReach is how a model comes to the tools of an MCP server that was added or
+// changed while its conversation goes, in the words the model reads.
+type MCPReach string
+
+const (
+	// MCPThroughFixedTools is for a conversation that has mcp_search and
+	// call_tool.
+	MCPThroughFixedTools MCPReach = "Use mcp_search to inspect its tools and schemas, and call_tool to invoke them."
+	// MCPAfterCompaction is for a conversation that began with no server, and
+	// so has neither: its tools stay as they are until a compaction.
+	MCPAfterCompaction MCPReach = "This conversation cannot use its tools until it is compacted; a new conversation can."
+)
+
 // MCPChanged builds the letter that tells the model an MCP server was added,
 // changed, or removed between Runs without mutating the request's tool list.
-func MCPChanged(sessionID, server string, change Change) Letter {
+func MCPChanged(sessionID, server string, change Change, reach MCPReach) Letter {
 	if change == Removed {
 		return Letter{SessionID: sessionID, Kind: NoticeMCPChanged,
 			Text: "MCP server " + server + " was removed during this conversation; its tools are no longer available."}
 	}
 	return Letter{SessionID: sessionID, Kind: NoticeMCPChanged,
-		Text: "MCP server " + server + " was " + string(change) + " during this conversation. Use mcp_search to inspect its tools and schemas, and call_tool to invoke them."}
+		Text: "MCP server " + server + " was " + string(change) + " during this conversation. " + string(reach)}
 }
 
 // MCPChangeLetters builds the minimal deterministic mcp_changed letters: a
 // single server change keeps its dedicated wording, while two or more batch
 // into one letter so large MCP changes never exhaust the pending notice queue.
-func MCPChangeLetters(sessionID string, diff map[string]Change) []Letter {
+func MCPChangeLetters(sessionID string, diff map[string]Change, reach MCPReach) []Letter {
 	if len(diff) == 0 {
 		return nil
 	}
 	names := slices.Sorted(maps.Keys(diff))
 	if len(names) == 1 {
-		return []Letter{MCPChanged(sessionID, names[0], diff[names[0]])}
+		return []Letter{MCPChanged(sessionID, names[0], diff[names[0]], reach)}
 	}
 	var b strings.Builder
 	b.WriteString("Multiple MCP servers changed during this conversation:")
@@ -302,7 +315,7 @@ func MCPChangeLetters(sessionID string, diff map[string]Change) []Letter {
 			fmt.Fprintf(&b, "\n- MCP server %s was removed; its tools are no longer available.", server)
 			continue
 		}
-		fmt.Fprintf(&b, "\n- MCP server %s was %s. Use mcp_search to inspect its tools and schemas, and call_tool to invoke them.", server, diff[server])
+		fmt.Fprintf(&b, "\n- MCP server %s was %s. %s", server, diff[server], reach)
 	}
 	return []Letter{{SessionID: sessionID, Kind: NoticeMCPChanged, Text: b.String()}}
 }

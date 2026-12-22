@@ -210,10 +210,15 @@ func (h *Harness) reread(ctx context.Context, id string) (facts, error) {
 	if err != nil {
 		return facts{}, fmt.Errorf("harness: read session %s: %w", id, err)
 	}
+	return h.remember(id, factsOfRecord(rec)), nil
+}
+
+// factsOfRecord reads the facts of a Session a Run is about to start in.
+func factsOfRecord(rec *record.Record) facts {
 	f := factsOfInfo(rec.Info())
 	f.epoch = rec.RecordEpoch()
 	f.stopped = lostStop(rec)
-	return h.remember(id, f), nil
+	return f
 }
 
 // lostStop returns the Session's last Run when that Run was stopped and its

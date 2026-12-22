@@ -217,34 +217,6 @@ func TestFrozenMCPToolBlocksSchemaDriftAllowsCanonicalReformat(t *testing.T) {
 	}
 }
 
-// Concurrent Turn 1 freezeSessionMCP calls keep the first writer's snapshot
-// and return the winning frozen tool list to every caller.
-func TestFreezeSessionMCPIsFirstWriterWins(t *testing.T) {
-	t.Parallel()
-	h := &Harness{sessions: map[string]*facts{"s1": {}}}
-	first := []frozenMCPTool{{ID: "srv.a", Effect: models.ToolEffectRead}}
-	second := []frozenMCPTool{{ID: "srv.b", Effect: models.ToolEffectWriteLocal}}
-
-	start := make(chan struct{})
-	results := make(chan []frozenMCPTool, 2)
-	for _, list := range [][]frozenMCPTool{first, second} {
-		go func(candidate []frozenMCPTool) {
-			<-start
-			results <- h.freezeSessionMCP("s1", candidate)
-		}(list)
-	}
-	close(start)
-
-	got1, got2 := <-results, <-results
-	if !sameFrozenMCP(got1, got2) {
-		t.Fatalf("concurrent freeze returned different lists: %+v vs %+v", got1, got2)
-	}
-	late := h.freezeSessionMCP("s1", []frozenMCPTool{{ID: "srv.late"}})
-	if !sameFrozenMCP(late, got1) {
-		t.Fatalf("late freeze overwrote winner: got %+v, want %+v", late, got1)
-	}
-}
-
 type gatedMCPSet struct {
 	name    string
 	tool    *mutableMCPTool

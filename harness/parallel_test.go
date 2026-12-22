@@ -125,23 +125,22 @@ func TestHarnessRunsNonSequentialToolsInParallel(t *testing.T) {
 
 func TestFrozenMCPPreservesSequentialFlag(t *testing.T) {
 	t.Parallel()
-	in := []frozenMCPTool{
+	in := frozenMCP{Proxies: true, Tools: []frozenMCPTool{
 		{ID: "srv.read", Effect: models.ToolEffectRead, Sequential: false},
 		{ID: "srv.write", Effect: models.ToolEffectWriteExternal, Sequential: true},
+	}}
+	var got frozenMCP
+	if err := json.Unmarshal([]byte(factsInput{metadata: map[string]string{contract.SessionMCPTools: in.encode()}}.mcpPrefix()), &got); err != nil || !got.Proxies || len(got.Tools) != 2 {
+		t.Fatalf("the stored prefix reads back as %+v, %v", got, err)
 	}
-	raw := marshalFrozenMCP(in)
-	got, ok := parseFrozenMCP(raw)
-	if !ok || len(got) != 2 {
-		t.Fatalf("parseFrozenMCP = %+v, %v", got, ok)
+	if got.Tools[0].spec().Sequential || !got.Tools[1].spec().Sequential {
+		t.Fatalf("sequential flags = [%v, %v], want [false, true]", got.Tools[0].spec().Sequential, got.Tools[1].spec().Sequential)
 	}
-	if got[0].spec().Sequential || !got[1].spec().Sequential {
-		t.Fatalf("sequential flags = [%v, %v], want [false, true]", got[0].spec().Sequential, got[1].spec().Sequential)
+	if got.encode() != in.encode() {
+		t.Fatal("the frozen tools encode to other bytes after a round trip")
 	}
-	if !sameFrozenMCP(in, got) {
-		t.Fatal("sameFrozenMCP returned false for round-tripped tools")
-	}
-	got[1].Sequential = false
-	if sameFrozenMCP(in, got) {
-		t.Fatal("sameFrozenMCP ignored Sequential change")
+	got.Tools[1].Sequential = false
+	if got.encode() == in.encode() {
+		t.Fatal("the encoded form ignores a Sequential change")
 	}
 }

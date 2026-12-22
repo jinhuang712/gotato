@@ -3,7 +3,6 @@ package harness
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -129,7 +128,7 @@ func TestARunWithNoServerIsGivenNoneAddedLater(t *testing.T) {
 	r, global := mcpRig(t, nil, withModel(testkit.NewFakeModel()))
 	pinned, release := r.h.pinMCP()
 	defer release()
-	settled := r.h.setMCPPin("s", pinned)
+	settled := r.h.setMCPPin("s", pinned, noMCPServers)
 	writeMCPServers(t, global, map[string]any{"late": map[string]any{"url": "http://127.0.0.1:1/mcp"}})
 	if sets := r.h.liveMCPSets("s"); len(sets) != 0 {
 		t.Errorf("the Run in flight was given %d servers, want none", len(sets))
@@ -329,32 +328,29 @@ func TestFrozenMCPToolsFollowTheSession(t *testing.T) {
 	expect("back to the first message", "other.echo")
 }
 
-// What a Session keeps of its frozen tools reads back as it was written: a
-// list, which may be empty, or nothing for a Session that had no server.
+// What a Session keeps of MCP servers reads back as its requests hold it: also
+// from an earlier version, whose Sessions always had the two fixed tools and
+// kept a bare list, or nothing.
 func TestStoredMCPToolsReadBack(t *testing.T) {
 	t.Parallel()
-	ended := &record.RunInfo{}
-	for _, tc := range []struct {
-		name, stored string
-		last         *record.RunInfo
-		frozen       bool
-		tools        []string
-	}{
-		{name: "no Run yet"},
-		{name: "a Run and no server", last: ended, frozen: true},
-		{name: "an empty list", stored: `[]`, last: ended, frozen: true},
-		{name: "a list", stored: `[{"id":"fix.echo","input_schema":{"type":"object"},"effect":"read"}]`, last: ended, frozen: true, tools: []string{"fix.echo"}},
+	const echo = `[{"id":"fix.echo","input_schema":{"type":"object"},"effect":"read"}]`
+	const tools = `{"proxies":true,"tools":` + echo + `}`
+	for _, tc := range []struct{ name, stored, want string }{
+		{"a Run that ended before it listed the tools", mcpNotFrozen, mcpNotFrozen},
+		{"a Run and no server", noMCPServers, noMCPServers},
+		{"a server that listed nothing", mcpFixedOnly, mcpFixedOnly},
+		{"tools", tools, tools},
+		{"a Run of an earlier version", "", mcpFixedOnly},
+		{"an empty list of an earlier version", `[]`, mcpFixedOnly},
+		{"a list of an earlier version", echo, tools},
+		{"not JSON", `{`, mcpFixedOnly},
 	} {
-		f := factsOfInfo(record.Info{Metadata: map[string]string{contract.SessionMCPTools: tc.stored}, LastRun: tc.last})
-		var tools []string
-		for _, tool := range f.frozenMCP {
-			tools = append(tools, tool.ID)
+		info := record.Info{Metadata: map[string]string{contract.SessionMCPTools: tc.stored}, LastRun: &record.RunInfo{}}
+		if got := factsOfInfo(info).mcp; got != tc.want {
+			t.Errorf("%s: %s, want %s", tc.name, got, tc.want)
 		}
-		if f.mcpFrozen != tc.frozen || !slices.Equal(tools, tc.tools) {
-			t.Errorf("%s: frozen %v with %q, want %v with %q", tc.name, f.mcpFrozen, tools, tc.frozen, tc.tools)
-		}
-		if tc.stored != "" && !json.Valid([]byte(marshalFrozenMCP(f.frozenMCP))) {
-			t.Errorf("%s: the tools do not encode again", tc.name)
-		}
+	}
+	if got := factsOfInfo(record.Info{}).mcp; got != mcpNotFrozen {
+		t.Errorf("no Run yet: %s, want %s", got, mcpNotFrozen)
 	}
 }

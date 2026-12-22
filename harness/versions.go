@@ -161,7 +161,7 @@ func (h *Harness) planConfigLetters(id, given, encoded string, tail []models.Mes
 		plan.required = append(plan.required, rebasedPathRuleLetters(id, tail, before, now)...)
 		plan.required = append(plan.required, toolDisabledLetters(id, before, now)...)
 		plan.skills = loadedSkillLetters(id, tail, before, now)
-		plan.mcp = postoffice.MCPChangeLetters(id, changes(before.MCP, now.MCP))
+		plan.mcp = postoffice.MCPChangeLetters(id, changes(before.MCP, now.MCP), h.mcpReach(id))
 		return plan
 	}
 	h.fillDeltaPlan(&plan, deltaInput{
@@ -194,7 +194,7 @@ func (h *Harness) fillDeltaPlan(plan *configPlan, in deltaInput) {
 	} else {
 		plan.skills = incrementalSkillLetters(in.id, in.tail, in.before, in.now)
 	}
-	plan.mcp = postoffice.MCPChangeLetters(in.id, changes(in.before.MCP, in.now.MCP))
+	plan.mcp = postoffice.MCPChangeLetters(in.id, changes(in.before.MCP, in.now.MCP), h.mcpReach(in.id))
 }
 
 // lastVersions are the encoded Versions of the Session's last Run, or none.

@@ -285,3 +285,14 @@ func TestCompactionRebasesWorkspaceContextAndStripsStaleSnapshot(t *testing.T) {
 		t.Fatalf("follow-up request had %d workspace_context notices, want 1", wsNotices)
 	}
 }
+
+// The tools of MCP servers are frozen anew between a compaction and the letters
+// that tell of it, and the write of them does not hide it.
+func TestAMetadataWriteHidesNoCompaction(t *testing.T) {
+	t.Parallel()
+	closed := core.SegmentClosed{Segment: core.Segment{Number: 1, Source: core.SegmentSource{FromNumber: 1, ToNumber: 4}}}
+	segments, compacted := closedThisTurn([]core.Event{core.RunStarted{}, closed, core.CompactionEnded{}, core.MetadataChanged{Key: contract.SessionMCPTools}})
+	if !compacted || len(segments) != 1 {
+		t.Errorf("closedThisTurn = %d Segments, %v, want the one closed", len(segments), compacted)
+	}
+}

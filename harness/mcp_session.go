@@ -9,7 +9,6 @@ import (
 	"slices"
 	"sort"
 	"sync"
-	"sync/atomic"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -17,82 +16,29 @@ import (
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
-// frozenMCPTool is the frozen ToolSpec of one upfront MCP tool kept for a
-// Session across Runs until compaction rebases it.
-type frozenMCPTool struct {
-	ID          string            `json:"id"`
-	Description string            `json:"description,omitempty"`
-	InputSchema json.RawMessage   `json:"input_schema,omitempty"`
-	Effect      models.ToolEffect `json:"effect,omitempty"`
-	Sequential  bool              `json:"sequential,omitempty"`
-}
-
-func (f frozenMCPTool) spec() models.ToolSpec {
-	return models.ToolSpec{
-		ID:          f.ID,
-		Name:        f.ID,
-		Description: f.Description,
-		InputSchema: slices.Clone(f.InputSchema),
-		Effect:      f.Effect,
-		Sequential:  f.Sequential,
-	}
-}
-
-func parseFrozenMCP(raw string) ([]frozenMCPTool, bool) {
-	if raw == "" {
-		return nil, false
-	}
-	var out []frozenMCPTool
-	if err := json.Unmarshal([]byte(raw), &out); err != nil {
-		return nil, false
-	}
-	return out, true
-}
-
-func marshalFrozenMCP(tools []frozenMCPTool) string {
-	if tools == nil {
-		tools = []frozenMCPTool{}
-	}
-	raw, err := json.Marshal(tools)
-	if err != nil {
-		return "[]"
-	}
-	return string(raw)
-}
-
-func sameFrozenMCP(a, b []frozenMCPTool) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i].ID != b[i].ID || a[i].Description != b[i].Description || a[i].Effect != b[i].Effect || a[i].Sequential != b[i].Sequential || !bytes.Equal(a[i].InputSchema, b[i].InputSchema) {
-			return false
-		}
-	}
-	return true
-}
-
 // mcpRunPin holds the live MCP ToolSets pinned for a Session's in-flight Run
-// (and any follow-on Runs under the same admission). skippedInit skips the
-// single pre-admission core.NewSession ToolSource pass deterministically so
-// unreachable MCP servers never delay POST /prompt admission while Turn 1
-// always resolves live MCP tools.
+// (and any follow-on Runs under the same admission), and the MCP prefix of its
+// requests, which mu of the Harness guards.
 type mcpRunPin struct {
-	sets        []models.ToolSet
-	skippedInit atomic.Bool
+	sets   []models.ToolSet
+	prefix string
 }
 
-func (h *Harness) setMCPPin(id string, tools mcpTools) func() {
-	pin := &mcpRunPin{sets: tools.sets}
+func (h *Harness) setMCPPin(id string, tools mcpTools, prefix string) func() {
+	pin := &mcpRunPin{sets: tools.sets, prefix: prefix}
 	h.mu.Lock()
 	h.mcpPins[id] = pin
 	h.mu.Unlock()
 	return func() {
 		h.mu.Lock()
-		if h.mcpPins[id] == pin {
-			delete(h.mcpPins, id)
+		defer h.mu.Unlock()
+		if h.mcpPins[id] != pin {
+			return
 		}
-		h.mu.Unlock()
+		delete(h.mcpPins, id)
+		if f := h.sessions[id]; f != nil {
+			f.mcp = pin.prefix
+		}
 	}
 }
 
@@ -115,8 +61,9 @@ func (h *Harness) liveMCPSets(id string) []models.ToolSet {
 	return h.cfg.MCP.Current()
 }
 
-// sessionMCPSource supplies each Session's frozen upfront active MCP tools
-// without mutating request.Tools when mcp.json hot-reloads between Runs.
+// sessionMCPSource supplies each Session's tools of MCP servers: the two fixed
+// ones and the servers' own as they were when the Session froze them, or none
+// when no server was on.
 type sessionMCPSource struct{ h *Harness }
 
 var _ core.ToolSource = sessionMCPSource{}
@@ -126,87 +73,38 @@ func (s sessionMCPSource) Tools(ctx context.Context) ([]models.Tool, error) {
 	if id == "" || s.h.cfg.MCP == nil {
 		return nil, nil
 	}
-	frozen, isFrozen := s.h.mcpFrozenTools(id)
-	if isFrozen {
-		return s.h.wrapFrozenTools(frozen), nil
+	prefix := s.h.mcpPrefix(id)
+	if prefix != mcpNotFrozen {
+		return s.h.mcpTools(prefix), nil
 	}
-	// [LIVENESS] skip the single pre-admission core.NewSession pass deterministically so unreachable MCP servers never delay prompt admission, while Turn 1 always resolves live tools.
-	if lease, ok := ctx.Value(runLeaseKey{}).(*runLease); ok && lease.pin != nil {
-		if lease.pin.skippedInit.CompareAndSwap(false, true) {
-			return nil, nil
-		}
+	if s.h.mcpPin(id) != nil {
+		// The Run lists them in mcpPreparer, right before its first request.
+		return nil, nil
 	}
-	sets := s.h.liveMCPSets(id)
-	resolved := resolveMCPTools(ctx, sets)
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
-	}
-	frozen = s.h.freezeSessionMCP(id, resolved)
-	return s.h.wrapFrozenTools(frozen), nil
+	// [CONTRACT] a look at a Session before its first message shows the servers of now and freezes nothing.
+	return s.h.mcpTools(resolveMCP(ctx, s.h.liveMCPSets(id)).encode()), ctx.Err()
 }
 
-func (h *Harness) mcpFrozenTools(id string) ([]frozenMCPTool, bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if f := h.sessions[id]; f != nil && f.mcpFrozen {
-		return slices.Clone(f.frozenMCP), true
+// mcpTools are the tools of an MCP prefix. They are read from its encoded form
+// at every Turn, so the first sends the same bytes as one after a restart.
+func (h *Harness) mcpTools(prefix string) []models.Tool {
+	var frozen frozenMCP
+	if json.Unmarshal([]byte(prefix), &frozen) != nil {
+		return nil
 	}
-	return nil, false
+	if !frozen.Proxies {
+		return nil
+	}
+	out := []models.Tool{h.mcpSearchTool(), h.callToolTool()}
+	for _, f := range frozen.Tools {
+		out = append(out, &frozenTool{h: h, spec: f.spec()})
+	}
+	return out
 }
 
-func (h *Harness) freezeSessionMCP(id string, resolved []frozenMCPTool) []frozenMCPTool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	f := h.sessions[id]
-	if f == nil {
-		return resolved
-	}
-	// [CONCURRENCY] first writer wins so concurrent Turn 1 resolutions never overwrite the frozen tool list.
-	if f.mcpFrozen {
-		return slices.Clone(f.frozenMCP)
-	}
-	f.frozenMCP = slices.Clone(resolved)
-	f.mcpFrozen = true
-	if len(resolved) > 0 || f.mcpInStore {
-		f.frozenMCPDirty = true
-	}
-	return slices.Clone(f.frozenMCP)
-}
-
-func (h *Harness) resetMCPFreeze(id string) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if f := h.sessions[id]; f != nil {
-		f.mcpFrozen = false
-		f.frozenMCP = nil
-		f.frozenMCPDirty = false
-	}
-}
-
-// rebaseMCP mechanically updates a Session's frozen upfront MCP tools on
-// compaction to match the current live pinned MCP servers. It returns true
-// only when the frozen tool list actually changed.
-func (h *Harness) rebaseMCP(ctx context.Context, id string) bool {
-	if h.cfg.MCP == nil {
-		return false
-	}
-	next := resolveMCPTools(ctx, h.liveMCPSets(id))
-	if ctx.Err() != nil {
-		return false
-	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	f := h.sessions[id]
-	if f == nil {
-		return false
-	}
-	if f.mcpFrozen && sameFrozenMCP(f.frozenMCP, next) {
-		return false
-	}
-	f.frozenMCP = slices.Clone(next)
-	f.mcpFrozen = true
-	f.frozenMCPDirty = true
-	return true
+// resolveMCP is what a Session freezes of the servers of sets now.
+func resolveMCP(ctx context.Context, sets []models.ToolSet) frozenMCP {
+	return frozenMCP{Proxies: len(sets) > 0, Tools: resolveMCPTools(ctx, sets)}
 }
 
 // resolveMCPTools resolves every ToolSet in sets concurrently into sorted
@@ -245,17 +143,6 @@ func resolveMCPTools(ctx context.Context, sets []models.ToolSet) []frozenMCPTool
 		out = append(out, entries...)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out
-}
-
-func (h *Harness) wrapFrozenTools(frozen []frozenMCPTool) []models.Tool {
-	if len(frozen) == 0 {
-		return nil
-	}
-	out := make([]models.Tool, len(frozen))
-	for i, f := range frozen {
-		out[i] = &frozenTool{h: h, spec: f.spec()}
-	}
 	return out
 }
 

@@ -113,7 +113,6 @@ func (h *Harness) prepareBeforeConfig(ctx context.Context, id string, run planne
 		_ = h.sendClosed(ctx, id, segment)
 	}
 	if len(closed) > 0 {
-		h.resetMCPFreeze(id)
 		h.resetRememberFreeze(id)
 	}
 	h.noteLostStop(ctx, id, run.facts)
@@ -241,7 +240,7 @@ func (h *Harness) registerProfile(name, model string, reg registeredProfile) err
 		ModelName:      model,
 		Tools:          h.toolsFor(reg.facts),
 		ToolSources:    sources,
-		Extensions:     append(extensionsFor(reg.facts), segmentNoticePreparer{h: h}, pathRulePreparer{h: h}),
+		Extensions:     append(extensionsFor(reg.facts), mcpPreparer{h: h}, segmentNoticePreparer{h: h}, pathRulePreparer{h: h}),
 		ContextBuilder: h.cfg.ContextBuilder,
 		Compact: compaction.Compactor{
 			CompactPolicy: compaction.CompactPolicy{SoftCeilingTokens: reg.softCeiling},
@@ -303,16 +302,12 @@ func (h *Harness) mergeEffort(model, effort string) string {
 	return ""
 }
 
-// toolsFor returns the tools of an Agent on a model of facts: Config.Tools,
-// Config.ModelTools for the facts, and the fixed append-only MCP discovery and
-// proxy tools when MCP servers are configured on the Harness.
+// toolsFor returns the tools of an Agent on a model of facts: Config.Tools and
+// Config.ModelTools for the facts.
 func (h *Harness) toolsFor(facts models.ModelFacts) []models.Tool {
 	out := slices.Clone(h.cfg.Tools)
 	if h.cfg.ModelTools != nil {
 		out = append(out, h.cfg.ModelTools(facts)...)
-	}
-	if h.cfg.MCP != nil {
-		out = append(out, h.mcpSearchTool(), h.callToolTool())
 	}
 	return out
 }

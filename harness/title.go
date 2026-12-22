@@ -26,7 +26,6 @@ type pendingUpdate struct {
 	update       map[string]string
 	createdAt    time.Time
 	baseTitle    string
-	baseMCP      string
 	baseRemember string
 	byPerson     bool
 }
@@ -39,9 +38,6 @@ func (p pendingUpdate) filterFor(stored facts) map[string]string {
 	if !p.keepTitleFor(stored) {
 		delete(out, contract.SessionTitle)
 		delete(out, contract.SessionTitleBy)
-	}
-	if stored.rawMCP != p.baseMCP {
-		delete(out, contract.SessionMCPTools)
 	}
 	if stored.rawRemember != p.baseRemember {
 		delete(out, contract.SessionRememberTool)
@@ -107,7 +103,6 @@ func (h *Harness) pendingTitles() map[string]pendingUpdate {
 				update:       update,
 				createdAt:    f.createdAt,
 				baseTitle:    f.title,
-				baseMCP:      f.rawMCP,
 				baseRemember: f.rawRemember,
 				byPerson:     f.byPerson,
 			}
@@ -155,18 +150,13 @@ func (h *Harness) writeMetadata(id string, update map[string]string) error {
 	return nil
 }
 
-// stored notes that the title and frozen MCP specs of wrote are stored.
+// stored notes that the title and the frozen tool of wrote are stored.
 func (h *Harness) stored(id string, wrote map[string]string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	f, ok := h.sessions[id]
 	if !ok {
 		return
-	}
-	if raw, has := wrote[contract.SessionMCPTools]; has && marshalFrozenMCP(f.frozenMCP) == raw {
-		f.frozenMCPDirty = false
-		f.mcpInStore = true
-		f.rawMCP = raw
 	}
 	if raw, has := wrote[contract.SessionRememberTool]; has && f.rememberFrozen == raw {
 		f.rememberDirty = false
@@ -241,12 +231,6 @@ func (f facts) pendingMetadata() map[string]string {
 	if f.reported != "" {
 		update = f.titleMetadata(f.reported)
 	}
-	if f.frozenMCPDirty {
-		if update == nil {
-			update = map[string]string{}
-		}
-		update[contract.SessionMCPTools] = marshalFrozenMCP(f.frozenMCP)
-	}
 	if f.rememberDirty && f.rememberFrozen != "" {
 		if update == nil {
 			update = map[string]string{}
@@ -266,23 +250,13 @@ func (f facts) titleMetadata(title string) map[string]string {
 	return update
 }
 
-func (h *Harness) mergeModeLocked(id string) mergeMode {
-	if _, running := h.running[id]; running {
-		return mergeActive
-	}
-	if _, admitted := h.admissions[id]; admitted {
-		return mergeActive
-	}
-	return mergeIdle
-}
-
 // viewFacts overlays any pending local title/state onto stored facts for
 // read-only presentation (list, search, get) without mutating h.sessions.
 func (h *Harness) viewFacts(id string, stored facts) facts {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if old, ok := h.sessions[id]; ok && sameRecordGeneration(*old, stored) {
-		return mergeFacts(*old, stored, h.mergeModeLocked(id))
+		return mergeFacts(*old, stored)
 	}
 	return stored
 }
@@ -298,7 +272,7 @@ func (h *Harness) remember(id string, f facts) facts {
 			return f
 		}
 		if sameRecordGeneration(*old, f) {
-			f = mergeFacts(*old, f, h.mergeModeLocked(id))
+			f = mergeFacts(*old, f)
 		}
 	}
 	h.sessions[id] = &f
@@ -314,7 +288,7 @@ func (h *Harness) pruneSessionsLocked(keepID string) {
 		if len(h.sessions) <= maxCachedSessions {
 			return
 		}
-		if id == keepID || f.reported != "" || f.frozenMCPDirty || f.rememberDirty {
+		if id == keepID || f.reported != "" || f.rememberDirty {
 			continue
 		}
 		if _, running := h.running[id]; running {

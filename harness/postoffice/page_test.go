@@ -358,8 +358,9 @@ func TestThePageQuotesTheTextsAsTheyAre(t *testing.T) {
 		"the notice rules_changed":                         postoffice.RulesChanged("s1", "*the path*", "*added, changed or removed*", "").Text,
 		"the notice skill_changed":                         postoffice.SkillChanged("s1", "*the name*", "*changed or removed*").Text,
 		"the notice skill_changed (added)":                 postoffice.SkillAdded("s1", "*the name*", "*the description*").Text,
-		"the notice mcp_changed":                           postoffice.MCPChanged("s1", "*the server*", "*added or changed*").Text,
-		"the notice mcp_changed (removed)":                 postoffice.MCPChanged("s1", "*the server*", postoffice.Removed).Text,
+		"the notice mcp_changed":                           postoffice.MCPChanged("s1", "*the server*", "*added or changed*", postoffice.MCPThroughFixedTools).Text,
+		"the notice mcp_changed (out of reach)":            postoffice.MCPChanged("s1", "*the server*", "*added or changed*", postoffice.MCPAfterCompaction).Text,
+		"the notice mcp_changed (removed)":                 postoffice.MCPChanged("s1", "*the server*", postoffice.Removed, postoffice.MCPThroughFixedTools).Text,
 		"the result of a call that an Instance's stop cut": record.StoppedToolResult,
 	} {
 		says(t, "the page, of "+name+",", page, `"`+text+`"`)

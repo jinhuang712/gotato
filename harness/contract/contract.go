@@ -111,8 +111,9 @@ const (
 	// carried, when that is another Session's: the one it was forked from.
 	// Without it the folder is named for the Session.
 	SessionFiles = "files"
-	// SessionMCPTools stores the JSON-encoded upfront active MCP tool specs
-	// frozen for a Session until compaction rebases them.
+	// SessionMCPTools stores, as JSON, what the requests of a Session hold of
+	// MCP servers until compaction rebases it: the tool specs, or that there is
+	// none.
 	SessionMCPTools = "mcp_tools"
 )
 

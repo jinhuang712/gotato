@@ -1,7 +1,6 @@
 package harness
 
 import (
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -37,14 +36,8 @@ type facts struct {
 	forked bool
 	// files is the folder of the Session's kept files, when it is not its own.
 	files string
-	// frozenMCP holds the upfront active MCP tool specs frozen for the Session
-	// until compaction rebases them; mcpFrozen distinguishes an explicit empty
-	// freeze (0 MCP servers at Turn 1) from a Session that has not frozen yet.
-	frozenMCP      []frozenMCPTool
-	rawMCP         string
-	mcpFrozen      bool
-	mcpInStore     bool
-	frozenMCPDirty bool
+	// mcp is the MCP prefix of the Session's requests.
+	mcp string
 	// rememberFrozen holds "on" or "off" once Turn 1 (or compaction) freezes
 	// ToolRemember exposure for the Session so mid-Session toggles stay append-only.
 	rememberFrozen string
@@ -109,7 +102,6 @@ func factsOfDoc(doc record.Document) facts {
 func buildFacts(in factsInput) facts {
 	metadata := in.metadata
 	model, effort := parseProfile(metadata[agentKey])
-	frozen, hasFrozen := parseFrozenMCP(metadata[contract.SessionMCPTools])
 	rawRem := metadata[contract.SessionRememberTool]
 	remFrozen := rawRem
 	if remFrozen == "" && in.hasEndedRun {
@@ -129,10 +121,7 @@ func buildFacts(in factsInput) facts {
 		versions:       metadata[contract.SessionVersions],
 		forked:         metadata[contract.SessionForked] != "",
 		files:          metadata[contract.SessionFiles],
-		frozenMCP:      frozen,
-		rawMCP:         metadata[contract.SessionMCPTools],
-		mcpFrozen:      hasFrozen || in.hasEndedRun,
-		mcpInStore:     hasFrozen,
+		mcp:            in.mcpPrefix(),
 		rememberFrozen: remFrozen,
 		rawRemember:    rawRem,
 		cacheKey:       metadata[cacheKeyKey],
@@ -178,16 +167,9 @@ func callerMetadata(metadata map[string]string) map[string]string {
 	return out
 }
 
-// mergeMode distinguishes merging cached facts while this Instance owns an
-// active Run/admission on the Session versus an idle read.
-type mergeMode uint8
-
-const (
-	mergeIdle mergeMode = iota
-	mergeActive
-)
-
-func mergeFacts(old, next facts, mode mergeMode) facts {
+// mergeFacts is next, read from the store, with what this Instance has yet to
+// store of old.
+func mergeFacts(old, next facts) facts {
 	if keepPendingTitle(old, next) {
 		next.reported = old.reported
 	}
@@ -196,25 +178,8 @@ func mergeFacts(old, next facts, mode mergeMode) facts {
 	if next.epoch == "" {
 		next.epoch = old.epoch
 	}
-	mergeFrozenMCP(old, &next, mode)
 	mergeFrozenRemember(old, &next)
 	return next
-}
-
-func mergeFrozenMCP(old facts, next *facts, mode mergeMode) {
-	if old.frozenMCPDirty || (old.mcpFrozen && !next.mcpInStore) {
-		next.frozenMCP = slices.Clone(old.frozenMCP)
-		next.rawMCP = old.rawMCP
-		next.mcpFrozen = old.mcpFrozen
-		next.mcpInStore = old.mcpInStore
-		next.frozenMCPDirty = old.frozenMCPDirty
-		return
-	}
-	if mode == mergeActive && !old.mcpFrozen && !next.mcpInStore {
-		// [CONCURRENCY] never let a concurrent reread clobber pending Turn 1 MCP discovery on this Instance.
-		next.mcpFrozen = false
-		next.frozenMCP = nil
-	}
 }
 
 func mergeFrozenRemember(old facts, next *facts) {

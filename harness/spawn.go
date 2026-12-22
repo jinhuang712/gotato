@@ -201,9 +201,7 @@ func (h *Harness) createSpawnedSession(ctx context.Context, req spawnLaunch) (re
 	if req.callerID != "" {
 		// [CONTRACT] Share caller's prompt cache key and frozen tool state so fresh parallel children hit the warmed static prefix on Turn 1.
 		cacheKey = effectiveCacheKey(req.caller, req.callerID)
-		if frozen, isFrozen := h.mcpFrozenTools(req.callerID); isFrozen {
-			meta[contract.SessionMCPTools] = marshalFrozenMCP(frozen)
-		}
+		h.inheritMCP(req.callerID, meta)
 		if rem := h.rememberFrozenState(req.callerID); rem != "" {
 			meta[contract.SessionRememberTool] = rem
 		}
@@ -225,9 +223,7 @@ func (h *Harness) forkSpawnedSession(ctx context.Context, req spawnLaunch, meta 
 	// [CONTRACT] Preserve caller attachment folder and in-memory frozen MCP list for prompt cache alignment.
 	meta[contract.SessionFiles] = req.caller.filesOf(req.callerID)
 	meta[contract.SessionForked] = "true"
-	if frozen, isFrozen := h.mcpFrozenTools(req.callerID); isFrozen {
-		meta[contract.SessionMCPTools] = marshalFrozenMCP(frozen)
-	}
+	h.inheritMCP(req.callerID, meta)
 	if rem := h.rememberFrozenState(req.callerID); rem != "" {
 		meta[contract.SessionRememberTool] = rem
 	}

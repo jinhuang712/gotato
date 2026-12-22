@@ -20,9 +20,7 @@ const coreToolsList = `- read: read a file, with offset and limit for a large on
 - web_search: search the web
 - web_fetch: read a web page
 - update_session: say what the task is and where you are in it
-- load_skill: load the instructions of a skill listed below
-- mcp_search: list live MCP servers or inspect full schemas of MCP tools
-- call_tool: invoke an MCP tool by qualified name (server.tool) with JSON arguments`
+- load_skill: load the instructions of a skill listed below`
 
 // subagentToolsList holds the harness's multi-agent orchestration tools.
 const subagentToolsList = `- spawn: start a lightweight parallel session (inline wait by default, or background notify, independent detach, delayed after, or recurring every/cron; optional output format or "none" for completion-only) to read docs, locate code, pull logs, run external CLIs, or work in parallel without bloating this context
@@ -42,7 +40,7 @@ const coreRulesList = `- Read a file before you change it, and change only what 
 - Rules in <instructions> are already loaded — do not re-read them. Read a <folder_instructions> file only before working in that folder, and load listed <skills> with load_skill rather than reading skill files directly.
 - Use only the argument names in each tool's schema.
 - Keep temporary files in your Scratchpad. Use $GOTATO_SCRATCHPAD/script.py in shell commands and as a path for read, write or edit, with no leading slash. It goes away with the conversation.
-- User configuration lives in ~/.config/gotato/: models.json configures providers (providers.<id> with name, wire: anthropic-messages|openai-responses|openai-chat-completions|google-gemini, endpoint, key, env, models) and default/show/soft_ceiling_tokens; mcp.json configures MCP servers under mcpServers (command/args/env or url/headers, disabled, disabledTools). API keys belong in ~/.config/gotato/env or Settings — never ask the person to paste a key in the conversation.
+- User configuration lives in ~/.config/gotato/: models.json configures providers (providers.<id> with name, wire: anthropic-messages|openai-responses|openai-chat-completions|google-gemini, endpoint, key, env, models) and default/show/soft_ceiling_tokens. API keys belong in ~/.config/gotato/env or Settings — never ask the person to paste a key in the conversation.
 - After a change, prove it: run the test or the command that shows it works.
 - Batch independent read or search tool calls in parallel within a single turn.
 - Answer in the person's language, briefly, and give file paths where they help.`

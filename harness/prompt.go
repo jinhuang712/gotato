@@ -135,7 +135,7 @@ func (h *Harness) prepareRunResources(ctx context.Context, id string, run *plann
 	}
 	// The MCP servers are pinned last, so a refused Run reads no MCP file, and before the Run starts, so none it may use closes under it.
 	tools, hold := h.pinMCP()
-	clearMCP := h.setMCPPin(id, tools)
+	clearMCP := h.setMCPPin(id, tools, fresh.mcp)
 	return tools.versions, func() {
 		clearMCP()
 		pinned()
@@ -181,9 +181,14 @@ func (h *Harness) verifyRunSession(ctx context.Context, id, wantEpoch string) (f
 			Retryable: true,
 		}
 	}
-	f := factsOfInfo(rec.Info())
-	f.epoch = rec.RecordEpoch()
-	f.stopped = lostStop(rec)
+	f := factsOfRecord(rec)
+	compacted, err := h.compactedSinceLastRun(ctx, rec)
+	if err != nil {
+		return facts{}, err
+	}
+	if compacted {
+		f.mcp = mcpNotFrozen
+	}
 	return h.remember(id, f), nil
 }
 
@@ -271,8 +276,9 @@ func (h *Harness) titleUpdate(id, text string) map[string]string {
 	case f.title == "" && f.reported == "":
 		out[contract.SessionTitle] = firstLine(text)
 	}
-	if f.frozenMCPDirty {
-		out[contract.SessionMCPTools] = marshalFrozenMCP(f.frozenMCP)
+	if pin := h.mcpPins[id]; pin != nil && pin.prefix == mcpNotFrozen {
+		pin.prefix = firstPrefix(pin.sets)
+		out[contract.SessionMCPTools] = pin.prefix
 	}
 	if f.rememberDirty && f.rememberFrozen != "" {
 		out[contract.SessionRememberTool] = f.rememberFrozen

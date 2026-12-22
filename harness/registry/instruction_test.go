@@ -32,8 +32,6 @@ func TestInstructionDocumentsUserConfigurationFiles(t *testing.T) {
 		"openai-responses",
 		"openai-chat-completions",
 		"google-gemini",
-		"mcp.json",
-		"mcpServers",
 		"~/.config/gotato/env",
 		"Settings",
 		"<environment>\nOS: ",
@@ -44,6 +42,10 @@ func TestInstructionDocumentsUserConfigurationFiles(t *testing.T) {
 		if !strings.Contains(snap.Instruction, want) {
 			t.Errorf("instruction omits %q:\n%s", want, snap.Instruction)
 		}
+	}
+	// A person with no MCP server pays for no word about them.
+	if strings.Contains(strings.ToLower(snap.Instruction), "mcp") || strings.Contains(snap.Instruction, "call_tool") {
+		t.Errorf("the fixed instruction speaks of MCP servers:\n%s", snap.Instruction)
 	}
 }
 
@@ -76,7 +78,7 @@ func TestGlobalInstructionWithoutSubagentsOmitsSpawnAndSend(t *testing.T) {
 			t.Errorf("GlobalInstructionWithoutSubagents still contains %q", want)
 		}
 	}
-	for _, keep := range []string{"- read:", "- bash:", "- call_tool:", "<rules>", "<environment>"} {
+	for _, keep := range []string{"- read:", "- bash:", "- load_skill:", "<rules>", "<environment>"} {
 		if !strings.Contains(trimmed, keep) {
 			t.Errorf("GlobalInstructionWithoutSubagents dropped %q", keep)
 		}

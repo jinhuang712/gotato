@@ -206,6 +206,7 @@ func (h *Harness) noteFork(ctx context.Context, id, model, text string) (given s
 		return "", err
 	}
 	if len(doc.Messages) == 0 {
+		h.resetMCPFreeze(id)
 		h.resetRememberFreeze(id)
 		h.nameAfter(id, text)
 	}

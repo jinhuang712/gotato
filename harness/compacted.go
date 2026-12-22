@@ -126,9 +126,6 @@ func (p segmentNoticePreparer) PrepareTurn(ctx context.Context, pending core.Pen
 	if p.h.rebaseWorkspaceContext(ctx, id, holder.Record().Tail()) {
 		sent = true
 	}
-	if p.h.rebaseMCP(ctx, id) {
-		sent = true
-	}
 	if p.h.rebaseRememberTool(id) {
 		sent = true
 	}
@@ -169,7 +166,7 @@ func closedThisTurn(events []core.Event) (segments []core.Segment, compacted boo
 			if len(e.Segment.Merged) == 0 && e.Segment.Source.FromNumber > 0 {
 				segments = append(segments, e.Segment)
 			}
-		case core.CompactionStarted, core.CompactionEnded, core.CompactionFailed, core.ToolUnloaded, core.ExtensionFailed:
+		case core.CompactionStarted, core.CompactionEnded, core.CompactionFailed, core.ToolUnloaded, core.ExtensionFailed, core.MetadataChanged:
 		default:
 			slices.Reverse(segments)
 			return segments, compacted

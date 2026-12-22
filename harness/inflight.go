@@ -257,10 +257,9 @@ type (
 	queueOnlyKey struct{}
 )
 
-// runLease passes the release of a launch's pins and its MCP run pin to the Runner.
+// runLease passes the release of a launch's pins to the Runner.
 type runLease struct {
 	release func()
-	pin     *mcpRunPin
 	taken   atomic.Bool
 }
 

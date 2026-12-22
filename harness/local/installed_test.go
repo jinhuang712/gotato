@@ -11,7 +11,9 @@ import (
 )
 
 // TestInstalledMCPFilesystem exercises a separately installed stdio server
-// against a temporary folder. The scripted model tries both call paths.
+// against a temporary folder. The scripted model tries both call paths: through
+// the two fixed tools in a Session that began with another server, and directly
+// in a new one.
 func TestInstalledMCPFilesystem(t *testing.T) {
 	t.Parallel()
 	bin := os.Getenv("GOTATO_MCP_FILESYSTEM")
@@ -37,6 +39,9 @@ func TestInstalledMCPFilesystem(t *testing.T) {
 	s := start(t, cfg)
 	defer s.close()
 	ctx := t.Context()
+	if _, err := s.client.PutMCPServer(ctx, contract.MCPServer{Name: "vault", URL: vault(t)}); err != nil {
+		t.Fatal(err)
+	}
 	existing, err := s.client.NewSession(ctx, contract.NewSession{Workspace: workspace})
 	if err != nil {
 		t.Fatal(err)

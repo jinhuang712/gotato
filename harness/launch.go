@@ -46,7 +46,7 @@ func (h *Harness) launchWith(request host.RunRequest, release func(), onEvent fu
 	task := &launchTask{
 		h:        h,
 		request:  request,
-		lease:    &runLease{release: finish, pin: h.mcpPin(request.SessionID)},
+		lease:    &runLease{release: finish},
 		onEvent:  onEvent,
 		admitted: make(chan struct{}),
 		refused:  make(chan error, 1),
@@ -157,11 +157,6 @@ func applyAdmittedUpdate(f *facts, model, effort string, update map[string]strin
 	f.model, f.effort, f.ran, f.forked = model, effort, true, false
 	if versions, ok := update[contract.SessionVersions]; ok {
 		f.versions = versions
-	}
-	if raw, ok := update[contract.SessionMCPTools]; ok && marshalFrozenMCP(f.frozenMCP) == raw {
-		f.frozenMCPDirty = false
-		f.mcpInStore = true
-		f.rawMCP = raw
 	}
 	if raw, ok := update[contract.SessionRememberTool]; ok && f.rememberFrozen == raw {
 		f.rememberDirty = false
