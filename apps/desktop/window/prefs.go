@@ -1,13 +1,6 @@
 package window
 
-import (
-	"encoding/json"
-	"fmt"
-	"os"
-	"path/filepath"
-	"slices"
-	"time"
-)
+import "time"
 
 // Prefs are how the person likes the window to look and what it suggests. They
 // are kept as JSON in the file Config.PrefsPath names.
@@ -88,146 +81,6 @@ func defaultPrefs() Prefs {
 	return Prefs{Theme: themes[0], TextSize: textSizes[1], Detail: details[detailDefault], Zoom: 1, WrapCode: true, SuggestSize: true}
 }
 
-// loadPrefs reads the Prefs kept at path. A path that is empty, missing,
-// unreadable or not JSON gives the defaults, and a value it does not know
-// gives that one's default.
-func loadPrefs(path string) Prefs {
-	p, err := readPrefs(path)
-	// [FAILURE-CLASS] The window can still open with unreadable preferences.
-	if err != nil {
-		return defaultPrefs()
-	}
-	return p
-}
-
-func readPrefs(path string) (Prefs, error) {
-	p := defaultPrefs()
-	if path == "" {
-		return p, nil
-	}
-	data, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		return p, nil
-	}
-	if err != nil {
-		return p, err
-	}
-	var read keptPrefs
-	if err := json.Unmarshal(data, &read); err != nil {
-		return p, fmt.Errorf("read %s: %w", path, err)
-	}
-	return read.known(p), nil
-}
-
-// keptPrefs is Prefs as a file holds them.
-type keptPrefs struct {
-	Prefs
-	// WrapCode, SuggestSize and SideFit are nil in a file that does not name
-	// them.
-	WrapCode    *bool `json:"wrap_code"`
-	SuggestSize *bool `json:"suggest_size"`
-	SideFit     *bool `json:"side_fit"`
-}
-
-// known is what the file holds, with the value of usual for each one that the
-// file does not name or the window does not know.
-func (k keptPrefs) known(usual Prefs) Prefs {
-	p := k.Prefs
-	if !slices.Contains(themes, p.Theme) {
-		p.Theme = usual.Theme
-	}
-	if !slices.Contains(textSizes, p.TextSize) {
-		p.TextSize = usual.TextSize
-	}
-	if !slices.Contains(details, p.Detail) {
-		p.Detail = usual.Detail
-	}
-	if !slices.Contains(zooms, p.Zoom) {
-		p.Zoom = usual.Zoom
-	}
-	p.WrapCode, p.SuggestSize, p.SideFit = usual.WrapCode, usual.SuggestSize, usual.SideFit
-	if k.SideFit != nil {
-		p.SideFit = *k.SideFit
-	}
-	if k.WrapCode != nil {
-		p.WrapCode = *k.WrapCode
-	}
-	if k.SuggestSize != nil {
-		p.SuggestSize = *k.SuggestSize
-	}
-	p.Cards = knownCards(p.Cards)
-	for _, v := range viewSettings {
-		*v.field(&p) = known(v.choices, *v.field(&p), "")
-	}
-	return p
-}
-
-// savePrefs keeps p at path: it writes a temporary file beside it and
-// renames it over the old one, so the file is never half written. An empty
-// path keeps nothing.
-func savePrefs(path string, p Prefs) error {
-	if path == "" {
-		return nil
-	}
-	data, err := json.MarshalIndent(p, "", "  ")
-	if err != nil {
-		return fmt.Errorf("encode the preferences: %w", err)
-	}
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, prefsDirMode); err != nil {
-		return fmt.Errorf("make the preferences' folder: %w", err)
-	}
-	tmp, err := os.CreateTemp(dir, filepath.Base(path)+".*")
-	if err != nil {
-		return fmt.Errorf("write the preferences: %w", err)
-	}
-	_, err = tmp.Write(append(data, '\n'))
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Rename(tmp.Name(), path)
-	}
-	// [DATA-LOSS] a failed write leaves the old file whole and no temporary file behind.
-	if err != nil {
-		_ = os.Remove(tmp.Name())
-		return fmt.Errorf("write the preferences: %w", err)
-	}
-	return nil
-}
-
-// prefsDirMode is the mode of a folder made to keep the preferences in.
-const (
-	prefsDirMode  = 0o755
-	prefsLockMode = 0o600
-)
-
-// updatePrefs serializes the read, edit and rename across the window and
-// the command. Lock a stable file since rename replaces the preferences.
-func updatePrefs(path string, edit func(*Prefs) error) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, prefsDirMode); err != nil {
-		return err
-	}
-	f, err := os.OpenFile(path+".lock", os.O_RDWR|os.O_CREATE, prefsLockMode)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = f.Close() }()
-	// [CONCURRENCY] Two clients can otherwise each replace the other's edit.
-	if err := lockPrefs(f); err != nil {
-		return err
-	}
-	p, err := readPrefs(path)
-	if err != nil {
-		return err
-	}
-	if err := edit(&p); err != nil {
-		return err
-	}
-	return savePrefs(path, p)
-}
-
 // setPrefs applies p at once and keeps it.
 func (a *App) setPrefs(p Prefs) {
 	before := a.prefs.Peek()
@@ -253,32 +106,6 @@ func (a *App) setPrefs(p Prefs) {
 		*disk = p
 		return nil
 	})
-}
-
-// mergedCards preserves another client's card edits and order when the
-// window changed only a card's size or placement.
-func mergedCards(before, after, disk Prefs) []CardPref {
-	if slices.Equal(before.Cards, after.Cards) {
-		return disk.Cards
-	}
-	if slices.Equal(before.Cards, disk.Cards) {
-		return after.Cards
-	}
-	order := after.layout()
-	if slices.EqualFunc(before.layout(), order, func(a, b CardPref) bool { return a.Name == b.Name }) {
-		order = disk.layout()
-	}
-	for i, c := range order {
-		order[i] = edited(before.card(c.Name), after.card(c.Name), disk.card(c.Name))
-	}
-	return order
-}
-
-func edited[T comparable](before, after, disk T) T {
-	if before == after {
-		return disk
-	}
-	return after
 }
 
 // bodySize is the size of the conversation's text the person chose. A

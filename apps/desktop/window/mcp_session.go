@@ -1,0 +1,147 @@
+package window
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+)
+
+// mcpEvery is how often an open page reads what the servers' processes take.
+const mcpEvery = 2 * time.Second
+
+// mcpTabServers and mcpTabTools are the two lists of the page.
+const (
+	mcpTabServers = iota
+	mcpTabTools
+)
+
+// mcpSession is the MCP page of one conversation: what each server takes of
+// it, and a switch that counts for it alone.
+type mcpSession struct {
+	a  *App
+	cv *conversation
+	// list is the servers as the Daemon last gave them for the conversation,
+	// nil before it did.
+	list    *ui.Signal[[]contract.SessionMCPServer]
+	uses    *ui.Memo[mcpUses]
+	tab     *ui.Signal[int]
+	problem *ui.Signal[string]
+	// reading numbers the reads and the changes, so that the answer of an
+	// older one does not replace a newer. changing counts the changes that have
+	// no answer yet: no read starts meanwhile, since each answers with the list.
+	reading  uint64
+	changing int
+	width    func() float32
+}
+
+// follow reads the servers now, at every notice of a change, and every
+// mcpEvery while the page is open.
+func (v *mcpSession) follow() {
+	if v.a.cfg.Backend == nil {
+		return
+	}
+	ctx, stop := context.WithCancel(v.a.ctx)
+	ui.OnCleanup(stop)
+	ui.Watch(func() uint64 { return v.a.mcp.changed.Get() }, func(uint64, uint64) { v.read(ctx) })
+	go func() {
+		tick := time.NewTicker(mcpEvery)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+				v.a.cfg.Post(func() {
+					if ctx.Err() == nil {
+						v.read(ctx)
+					}
+				})
+			}
+		}
+	}()
+}
+
+func (v *mcpSession) read(ctx context.Context) {
+	if v.changing > 0 {
+		return
+	}
+	v.ask(ctx, "Could not load the MCP servers", func() ([]contract.SessionMCPServer, error) {
+		return v.a.cfg.Backend.SessionMCPServers(ctx, v.cv.id)
+	})
+}
+
+// turn turns a server on or off for this conversation. The switch moves at
+// once and goes back when the Daemon refuses.
+func (v *mcpSession) turn(name string, on bool) {
+	servers := slices.Clone(v.list.Peek())
+	for i := range servers {
+		if servers[i].Name == name {
+			servers[i].Off = !on
+		}
+	}
+	before := v.list.Peek()
+	v.list.Set(servers)
+	ctx := v.a.ctx
+	v.changing++
+	v.ask(ctx, "The server could not be changed", func() ([]contract.SessionMCPServer, error) {
+		defer v.a.cfg.Post(func() { v.changing-- })
+		answer, err := v.a.cfg.Backend.SetSessionMCPServer(ctx, v.cv.id, contract.SetSessionMCPServer{Name: name, Off: !on})
+		if err != nil {
+			return before, err
+		}
+		return answer, nil
+	})
+}
+
+// ask runs one call off the UI thread and shows its list, and what went wrong.
+func (v *mcpSession) ask(ctx context.Context, failed string, call func() ([]contract.SessionMCPServer, error)) {
+	v.reading++
+	reading := v.reading
+	go func() {
+		list, err := call()
+		v.a.cfg.Post(func() {
+			// [CONCURRENCY] a read begun before a change can answer after it.
+			if ctx.Err() != nil || reading != v.reading {
+				return
+			}
+			if list != nil {
+				v.cv.servers = list
+				v.list.Set(list)
+			}
+			if err != nil {
+				v.problem.Set(problemOf(failed, err))
+				return
+			}
+			v.problem.Set("")
+		})
+	}()
+}
+
+func (v *mcpSession) showsCalls() bool   { return v.width() >= mcpWithCalls }
+func (v *mcpSession) showsProcess() bool { return v.width() >= mcpWithProcess }
+
+// tabs switch the list, and name its columns.
+func (v *mcpSession) tabs() {
+	a := v.a
+	name := func(text string) { a.cell(text, mcpUseColumn, a.look.muted).Style(s.FontSize(sizeCaption)) }
+	ui.Row().Style(s.Height(controlHeight), s.Margin(0, 0, 2*gapLoose, 0), s.NoShrink(true)).Children(func() {
+		seg := a.segmentFrame(v.tab)
+		seg.Group.Style(s.Width(mcpSegmentWidth)).Label("Show").Children(func() {
+			for i, title := range []string{"Servers", "Tools"} {
+				a.segment(seg.Segment(), "mcp-tab", title, func() bool { return v.tab.Get() == i })
+			}
+		})
+		ui.Spacer()
+		name("Context")
+		ui.Show(v.showsCalls, func() { name("Calls") })
+		ui.Show(func() bool { return v.tab.Get() == mcpTabServers }, func() {
+			ui.Show(v.showsProcess, func() { name("Process") })
+			ui.Box().Style(s.Width(mcpUseSwitch), s.NoShrink(true))
+		})
+	})
+}
