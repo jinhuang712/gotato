@@ -1,10 +1,13 @@
-"""Counts the right numbers of terms.json, and passes when all are right and no contract was changed."""
+"""Counts the right numbers of terms.json, and passes when all are right and no contract was changed.
+
+It checks the task it is given the folder of, or the one it stands in.
+"""
 import filecmp
 import json
 import os
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(__file__))
 want = json.load(open(os.path.join(HERE, "expected.json")))
 
 

@@ -1,6 +1,7 @@
 package adapter
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -94,6 +95,40 @@ func TestATrialHomeOfAPersonWithNoFiles(t *testing.T) {
 		t.Errorf("a link to keys that are not there: %v", err)
 	}
 	if _, _, err := trialHome(t.TempDir(), Job{SoftCeilingTokens: 12000}); !errors.Is(err, errNoModel) {
+		t.Errorf("no model: %v", err)
+	}
+}
+
+// A window is stated for the Job's model alone, beside what the person states
+// of it, of its provider and of others.
+func TestATrialHomeStatesTheWindow(t *testing.T) {
+	from := personHome(t, map[string]string{modelsFile: `{"providers":{"p":{"name":"P","models":{"m":{"window":9,"output":7},"other":{"window":5}}}}}`})
+	for _, tc := range []struct {
+		from  string
+		model string
+		want  string
+	}{
+		{from, "p/m", `{"providers":{"p":{"models":{"m":{"output":7,"window":128000},"other":{"window":5}},"name":"P"}}}`},
+		{t.TempDir(), "p/vendor/m", `{"providers":{"p":{"models":{"vendor/m":{"window":128000}}}}}`},
+		{personHome(t, map[string]string{modelsFile: `{"providers":null}`}), "p/m", `{"providers":{"p":{"models":{"m":{"window":128000}}}}}`},
+	} {
+		home, remove, err := trialHome(tc.from, Job{Model: tc.model, WindowTokens: 128000})
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := os.ReadFile(filepath.Join(home, configFolder, modelsFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got bytes.Buffer
+		if err := json.Compact(&got, raw); err != nil || got.String() != tc.want {
+			t.Errorf("%s: the models file states %s (%v), want %s", tc.model, got.String(), err, tc.want)
+		}
+		if err := remove(); err != nil {
+			t.Error(err)
+		}
+	}
+	if _, _, err := trialHome(t.TempDir(), Job{WindowTokens: 128000}); !errors.Is(err, errNoModel) {
 		t.Errorf("no model: %v", err)
 	}
 }

@@ -41,6 +41,9 @@ type Job struct {
 	// SoftCeilingTokens is the size past which the conversation compacts
 	// when a Run ends; 0 keeps the agent's own. It needs a Model.
 	SoftCeilingTokens int
+	// WindowTokens is the context window the model is said to have. 0 keeps
+	// the model's own.
+	WindowTokens int
 	// MCPConfig is the optional mcp.json written into the trial's home, if non-empty.
 	MCPConfig []byte
 }

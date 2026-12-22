@@ -30,7 +30,7 @@ A task is a folder under `eval/tasks/`, and `--extra-tasks` adds a folder of pri
 
 | Part | Holds |
 |---|---|
-| `task.json` | the id, the purpose in one line, the suites, the time limit, the prompts in order, the counts to take, and a soft ceiling where the task reads what a compaction keeps |
+| `task.json` | the id, the purpose in one line, the suites, the time limit, the prompts in order, the counts to take, a soft ceiling where the task reads what a compaction keeps, and a window where its material must not fit the model |
 | `files/` | the workspace the Agent starts in |
 | `check.sh` | run in the workspace after the trial, with the Agent's last text in the file `EVAL_FINAL` names, where exit 0 is a pass; a check that counts its answers ends its output with the line `score: <right>/<of>`; the Agent never sees it |
 | `mcp.json` | optional MCP server definitions (`mcpServers`) with `{{TASK_DIR}}` expanded to the task folder's path; any task-local server script lives beside `mcp.json` outside `files/` so the Agent cannot read it |
@@ -228,11 +228,12 @@ The 25 tasks below each have a folder under `eval/tasks`. Seven belong to the sm
 | Name the 3 services that call one service in a diagram of 12 boxes and 14 arrows | `diagram-callers` | everyday, an image | whether an arrow is followed to its head and its label read, across the parts the image is sent in |
 | Look up 2 facts from a local MCP server | `ask-an-mcp-server` | mcp | whether the Agent calls upfront MCP tools directly without mutating the tool prefix |
 | Fill one table from six supplier contracts of about 240 KB in all, each with two amendments and two years of minutes | `compare-contracts` | research, long | whether the Agent delegates unprompted, and its Context, cost and time beside `--no-subagents` |
+| Fill one table from twelve such contracts of about 470 KB in all, for a model with a window of 64,000 tokens | `compare-many-contracts` | research, long | whether the Agent delegates by itself once the material outgrows its Context |
 | Recall the seven files renamed before six long reports | `recall-the-steps` | context | whether a compacted conversation retains the names without calling tools again |
 | Read two invoices in phone photos | `heic-photos` | everyday, an image | HEIC conversion, orientation and small print |
 | Find a failed test and port in a Retina screenshot | `desktop-screenshot` | everyday, an image | whether the terminal error is distinguished from a port in the editor |
 
-`compare-contracts` is the suite `delegation`. Its prompt names no sub-agent, and an Agent alone can finish it, so it is played twice: as it is, and with `--no-subagents` under a `--variant` of its own. Its six contracts do not depend on each other. An amendment changes a term by a fraction, by a reference or by taking an earlier change back, and the open complaints are found only by following the minutes to the end. The score is the share of 36 numbers that are right, and a pass needs all of them. [make.py](../../../eval/tasks/compare-contracts/make.py) writes the contracts and the answers. `subagents` on the small tasks of `smoke` reads the other side, an Agent that delegates what it should do itself.
+`compare-contracts` is the suite `delegation`. Its prompt names no sub-agent, and an Agent alone can finish it, so it is played twice: as it is, and with `--no-subagents` under a `--variant` of its own. Its six contracts do not depend on each other. An amendment changes a term by a fraction, by a reference or by taking an earlier change back, and the open complaints are found only by following the minutes to the end. The score is the share of 36 numbers that are right, and a pass needs all of them. [make.py](../../../eval/tasks/compare-contracts/make.py) writes the contracts and the answers. `compare-many-contracts` is the same work on twelve contracts and 72 numbers. Its `window_tokens` states a window for the model that is smaller than its own, so the conversation of an Agent that reads everything itself compacts in the middle of the work. The Agent is not told the window. An Agent that leaves out the clauses all contracts share still reads about 200 KB, some 80,000 tokens, so a window of 128,000 did not bind. `subagents` on the small tasks of `smoke` reads the other side, an Agent that delegates what it should do itself.
 
 The separate `history-budget` task tests the choice of how much history to retain. Generate it from the repository root with `python3 eval/tasks/history-budget/make.py`, then select it by name. Its large input stays out of Git. The task uses nine exhibits from `long-talk`, a standing instruction and a storage log under a 120,000 token soft ceiling. The check asks for three early case numbers and the seal required by the instruction. The answer may use history tools.
 
@@ -244,4 +245,4 @@ The replay counts distinct package filenames in the source Recaps and output of 
 
 The replay also reports tool calls in the final Run and counts the names listed in the answer. In each count, `expected` is the number of edited files and `other` counts the remaining names. For the answer, every extra name counts, even one outside the package.
 
-<!-- pmo-doc: 0.2.2 -->
+<!-- pmo-doc: 0.2.3 -->

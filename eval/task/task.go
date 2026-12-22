@@ -45,6 +45,9 @@ type Task struct {
 	// compacts when a Run ends, for a task that reads what a compaction
 	// keeps. 0 keeps the agent's own.
 	SoftCeilingTokens int `json:"soft_ceiling_tokens,omitempty"`
+	// WindowTokens is the context window the trial's model is said to have,
+	// for a task whose material does not fit it. 0 keeps the model's own.
+	WindowTokens int `json:"window_tokens,omitempty"`
 
 	dir       string
 	mcpConfig []byte
@@ -71,7 +74,7 @@ func (c Count) ArgsPattern() *regexp.Regexp { return c.args }
 
 // Load reads the task in dir and checks it: its ID is the folder's name, it
 // holds a prompt, a positive limit, files/ and check.sh. It also checks the
-// soft ceiling, counts and optional MCP configuration.
+// soft ceiling, window, counts and optional MCP configuration.
 func Load(dir string) (Task, error) {
 	raw, err := os.ReadFile(filepath.Join(dir, specFile))
 	if err != nil {
@@ -106,6 +109,9 @@ func (t *Task) validate() error {
 	}
 	if t.SoftCeilingTokens < 0 {
 		return errors.New("soft_ceiling_tokens must not be negative")
+	}
+	if t.WindowTokens < 0 {
+		return errors.New("window_tokens must not be negative")
 	}
 	if err := t.compileCounts(); err != nil {
 		return err

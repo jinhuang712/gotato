@@ -164,7 +164,7 @@ func (r *runner) play(ctx context.Context, t task.Task, workspace, outDir string
 	job := adapter.Job{
 		Prompts: t.Prompts, Dir: workspace, OutDir: outDir,
 		Model: r.model, Effort: r.effort, Limit: t.Limit(),
-		SoftCeilingTokens: t.SoftCeilingTokens, MCPConfig: t.MCPConfig(),
+		SoftCeilingTokens: t.SoftCeilingTokens, WindowTokens: t.WindowTokens, MCPConfig: t.MCPConfig(),
 	}
 	res, err := r.adapter.Run(ctx, job)
 	if err != nil {

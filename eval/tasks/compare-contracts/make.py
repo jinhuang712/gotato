@@ -364,11 +364,11 @@ def amendment(number, date, points, contract):
     return "\n".join(out).rstrip() + "\n"
 
 
-def main():
-    """Writes every contract's folder and the answers."""
+def write(task, contracts):
+    """Writes the folder of every contract and the answers into the folder of a task."""
     answers = {}
-    for name, contract in CONTRACTS.items():
-        folder = HERE / "files" / "contracts" / name
+    for name, contract in contracts.items():
+        folder = task / "files" / "contracts" / name
         folder.mkdir(parents=True, exist_ok=True)
         text, still_open = minutes(name, contract)
         (folder / "agreement.md").write_text(agreement(name, contract))
@@ -376,8 +376,8 @@ def main():
         for number, (date, points) in enumerate(contract["amendments"], 1):
             (folder / f"amendment-{number}.md").write_text(amendment(number, date, points, contract))
         answers[name] = dict(zip(TERMS, contract["answers"], strict=True)) | {"open_complaints": still_open}
-    (HERE / "expected.json").write_text(json.dumps(answers, indent=2) + "\n")
+    (task / "expected.json").write_text(json.dumps(answers, indent=2) + "\n")
 
 
 if __name__ == "__main__":
-    main()
+    write(HERE, CONTRACTS)
