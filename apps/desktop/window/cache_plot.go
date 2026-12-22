@@ -1,6 +1,7 @@
 package window
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -42,9 +43,7 @@ func newCachePlot(shown *cacheShown) *cachePlot {
 	p.scale = chart.NewLinear(0, float64(highest)*(1+cacheOver))
 	p.scale.Format = tokenTick
 	var under []float32
-	kinds := shown.kinds()
-	for i := len(kinds) - 1; i >= 0; i-- {
-		kind := kinds[i]
+	for _, kind := range slices.Backward(shown.kinds()) {
 		p.bands[kind] = &trendCurve{xs: p.xs, ys: p.levels(kind), floor: under, fill: cacheFills[kind]}
 		under = p.bands[kind].ys
 	}
