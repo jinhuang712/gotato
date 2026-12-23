@@ -5,32 +5,32 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
-	"github.com/jinhuang712/gotato/internal/testkit"
-	itext "github.com/jinhuang712/gotato/internal/text"
-	"github.com/jinhuang712/gotato/models"
-
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/internal/text"
+	"github.com/jinhuang712/gotato/models"
 )
 
-// The long_session task (GOALS.md O4 and M1): one Session played for
+// The long_session task (the Runtime's goals O4 and M1): one Session played for
 // 2,000 Turns, each with a 20 KB Tool Result, against a fake Model with a
 // 128K-token window.
 const (
-	// LongSessionName is the task's name in reports.
-	LongSessionName = "long_session"
+	// longSessionName is the task's name in reports.
+	longSessionName = "long_session"
 	// LongSessionTurns is how many Turns the task plays.
 	LongSessionTurns = 2000
 	// LongSessionTurnsPerRun is how many Turns one Run takes: a Tool call at
 	// each of them but the last, which answers.
 	LongSessionTurnsPerRun = 20
-	// LongSessionResultBytes is the size of each Tool Result.
-	LongSessionResultBytes = 20 << 10
+	// longSessionResultBytes is the size of each Tool Result.
+	longSessionResultBytes = 20 << 10
 	// LongSessionWindow is the fake Model's window, in tokens.
 	LongSessionWindow = 128_000
-	// LogsReadID is the Tool the task offers.
-	LogsReadID = "logs.read"
+	// logsReadID is the Tool the task offers.
+	logsReadID = "logs.read"
 )
 
 // LongSessionTask is the long_session task at its full size: 2,000 Turns of
@@ -40,7 +40,7 @@ func LongSessionTask() Task {
 	return LongSession(LongSessionConfig{
 		Turns:       LongSessionTurns,
 		PerRun:      LongSessionTurnsPerRun,
-		ResultBytes: LongSessionResultBytes,
+		ResultBytes: longSessionResultBytes,
 		Window:      LongSessionWindow,
 	})
 }
@@ -51,7 +51,7 @@ func LongSessionRecapTask() Task {
 	return LongSession(LongSessionConfig{
 		Turns:       LongSessionTurns,
 		PerRun:      LongSessionTurnsPerRun,
-		ResultBytes: LongSessionResultBytes,
+		ResultBytes: longSessionResultBytes,
 		Window:      LongSessionWindow,
 		Recap:       true,
 	})
@@ -85,12 +85,13 @@ type LongSessionConfig struct {
 // provider does, so a Session sees the usage it would see.
 func LongSession(cfg LongSessionConfig) Task {
 	runs := max(cfg.Turns/cfg.PerRun, 1)
-	name := LongSessionName
+	name := longSessionName
 	if cfg.Recap {
 		name += "_recap"
 	}
-	prompts := make([]string, runs)
-	for i := range prompts {
+	prompts, wants := make([]string, runs), make([]string, runs)
+	for i := range runs {
+		wants[i] = fmt.Sprintf("Run %d done", i+1)
 		prompts[i] = fmt.Sprintf("Run %d: read the next %d logs of batch B-%04d, one after the other, and tell me when you are done.", i+1, cfg.PerRun-1, i+1)
 	}
 	return Task{
@@ -98,37 +99,23 @@ func LongSession(cfg LongSessionConfig) Task {
 		Instruction: "You read the logs of a batch, one part at a time, and say when you are done.",
 		Prompts:     prompts,
 		Tools:       []models.Tool{logsRead(cfg.ResultBytes)},
-		Model:       longSessionModel{parts: cfg.PerRun - 1},
+		Model:       playing(longSessionModel{parts: cfg.PerRun - 1}.play),
 		Window:      cfg.Window,
 		Recap:       cfg.Recap,
-		Check: func(answers []string) error {
-			if len(answers) != runs {
-				return fmt.Errorf("got %d answers, want %d", len(answers), runs)
-			}
-			for i, answer := range answers {
-				if want := fmt.Sprintf("Run %d done", i+1); !strings.Contains(answer, want) {
-					return fmt.Errorf("answer %d = %q, want it to say %q", i+1, answer, want)
-				}
-			}
-			return nil
-		},
+		Check:       answersHold(strings.Contains, wants...),
 	}
 }
 
 // logsRead is the Tool of the long_session task: it returns resultBytes of log
 // lines for a part of a Run, the same every time. Its Effect is read.
 func logsRead(resultBytes int) models.Tool {
-	tool, err := models.NewFuncTool(LogsReadID, "Reads one part of a batch's log.",
+	return testkit.MustTool(logsReadID, "Reads one part of a batch's log.", models.ToolEffectRead,
 		func(_ context.Context, in struct {
 			Run  int `json:"run" description:"the run's number"`
 			Part int `json:"part" description:"the part of the log"`
 		}) (string, error) {
 			return logLines(in.Run, in.Part, resultBytes), nil
 		})
-	if err != nil {
-		panic(err)
-	}
-	return models.ToolWithEffect(tool, models.ToolEffectRead)
 }
 
 // logLines is size bytes of log lines for a part of a Run, the same every time.
@@ -141,15 +128,9 @@ func logLines(run, part, size int) string {
 	return b.String()[:size]
 }
 
-// bytesPerToken is the estimate of the size of a token, in bytes.
-const bytesPerToken = 4
-
 // clockUnit is the number of minutes in an hour and of seconds in a minute, for
 // the timestamps of the log lines.
 const clockUnit = 60
-
-// tokensOf estimates the tokens of n bytes, rounded up.
-func tokensOf(n int) int { return (n + bytesPerToken - 1) / bytesPerToken }
 
 // RequestTokens estimates the tokens of a request the way the long_session
 // task's fake Model and the workload driver both count them: the bytes a
@@ -167,7 +148,7 @@ func RequestTokens(request models.ModelRequest) int {
 			n += len(message.ToolResult.CallID)
 		}
 	}
-	return tokensOf(n)
+	return text.TokensOf(n)
 }
 
 // longRecap is what the fake Model answers when it is asked for a Recap.
@@ -178,63 +159,72 @@ var (
 	longCallID = regexp.MustCompile(`^call-(\d+)-(\d+)$`)
 )
 
+// longSessionModel plays the long_session task: each Run reads parts of its
+// log, one a Turn.
 type longSessionModel struct{ parts int }
 
-// Stream implements models.Model.
-func (m longSessionModel) Stream(_ context.Context, request models.ModelRequest) (models.ModelStream, error) {
-	script := m.play(request)
-	// The reply reports what a provider reports: the request's tokens in, the
-	// reply's out.
+// play answers a request, and reports what a provider reports: the request's
+// tokens in, the reply's out.
+func (m longSessionModel) play(request models.ModelRequest) testkit.Script {
+	script := m.answer(request)
 	out := 0
 	for _, event := range script {
-		out += tokensOf(len(event.Text))
+		out += text.TokensOf(len(event.Text))
 		if event.ToolCall != nil {
-			out += tokensOf(len(event.ToolCall.Arguments))
+			out += text.TokensOf(len(event.ToolCall.Arguments))
 		}
 	}
 	script[len(script)-1].Usage = models.Usage{InputTokens: uint64(RequestTokens(request)), OutputTokens: uint64(out)}
-	return playScript(script), nil
+	return script
 }
 
-// Config states nothing: no window, no retention, no sampling.
-func (m longSessionModel) Config() models.ModelConfig { return models.ModelConfig{} }
-
-func (m longSessionModel) play(request models.ModelRequest) testkit.Script {
+func (m longSessionModel) answer(request models.ModelRequest) testkit.Script {
 	if len(request.Messages) == 0 {
 		return testkit.Text("Nothing to do.")
 	}
 	last := request.Messages[len(request.Messages)-1]
-	text := promptText(last)
+	prompt := testkit.PromptText(last)
 	switch {
-	case last.Role == models.RoleUser && itext.IsRecapAsk(text):
+	case last.Role == models.RoleUser && text.IsRecapAsk(prompt):
 		return testkit.Text(longRecap)
 	case last.Role == models.RoleToolResult && last.ToolResult != nil:
-		match := longCallID.FindStringSubmatch(string(last.ToolResult.CallID))
-		if match == nil {
+		run, part, ok := longCall(last.ToolResult.CallID)
+		if !ok {
 			return testkit.Text("I lost my place.")
 		}
-		var run, part int
-		_, _ = fmt.Sscan(match[1], &run)
-		_, _ = fmt.Sscan(match[2], &part)
 		if part >= m.parts {
 			return testkit.Text(fmt.Sprintf("Run %d done after %d reads.", run, part))
 		}
-		return m.read(run, part+1)
-	default:
-		match := longPrompt.FindStringSubmatch(text)
-		if match == nil {
-			return testkit.Text("Which run?")
-		}
-		var run int
-		_, _ = fmt.Sscan(match[1], &run)
-		return m.read(run, 1)
+		return readLog(run, part+1)
 	}
+	match := longPrompt.FindStringSubmatch(prompt)
+	if match == nil {
+		return testkit.Text("Which run?")
+	}
+	return readLog(number(match[1]), 1)
 }
 
-func (m longSessionModel) read(run, part int) testkit.Script {
+// longCall reads the Run and the part out of the ID that readLog gave a call.
+func longCall(id models.ToolCallID) (run, part int, ok bool) {
+	match := longCallID.FindStringSubmatch(string(id))
+	if match == nil {
+		return 0, 0, false
+	}
+	return number(match[1]), number(match[2]), true
+}
+
+// number is the value of digits, which a pattern has matched.
+func number(digits string) int {
+	n, _ := strconv.Atoi(digits)
+	return n
+}
+
+// readLog calls the Tool for a part of a Run's log. The ID of the call says
+// which, so the Model finds its place again after a compaction.
+func readLog(run, part int) testkit.Script {
 	return testkit.ToolCalls(models.ToolCall{
 		ID:        models.ToolCallID(fmt.Sprintf("call-%d-%d", run, part)),
-		ToolID:    LogsReadID,
+		ToolID:    logsReadID,
 		Arguments: fmt.Appendf(nil, `{"run":%d,"part":%d}`, run, part),
 	})
 }

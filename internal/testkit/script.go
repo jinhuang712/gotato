@@ -35,11 +35,11 @@ func ToolCalls(calls ...models.ToolCall) Script {
 // "call-" and n, which the caller keeps unique in the Session: the number of
 // Messages in the request serves well.
 func Call(n int, toolID string, arguments any) Script {
-	return ToolCalls(call(models.ToolCallID("call-"+strconv.Itoa(n)), toolID, arguments))
+	return ToolCalls(toolCall(models.ToolCallID("call-"+strconv.Itoa(n)), toolID, arguments))
 }
 
-// call is a Tool call with arguments as JSON.
-func call(id models.ToolCallID, toolID string, arguments any) models.ToolCall {
+// toolCall is a Tool call with arguments as JSON.
+func toolCall(id models.ToolCallID, toolID string, arguments any) models.ToolCall {
 	encoded, err := json.Marshal(arguments)
 	if err != nil {
 		panic("testkit: the arguments of " + toolID + ": " + err.Error())
@@ -84,4 +84,4 @@ func (s *stream) Recv(ctx context.Context) (models.ModelEvent, error) {
 	return event, nil
 }
 
-func (s *stream) Close() error { return nil }
+func (*stream) Close() error { return nil }

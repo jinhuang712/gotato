@@ -2,60 +2,67 @@ package reftasks
 
 import (
 	"context"
+	"encoding/json"
 	"regexp"
 	"slices"
-	"strings"
 
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
 
-// lastPrompt returns the text of the last user Message and the tool results
-// that follow it.
-func lastPrompt(messages []models.Message) (string, []models.ToolResult) {
-	var results []models.ToolResult
-	for _, message := range slices.Backward(messages) {
-		switch message.Role {
-		case models.RoleToolResult:
-			if message.ToolResult != nil {
-				res := *message.ToolResult
-				if len(res.Content) == 0 {
-					res.Content = message.Parts
-				}
-				results = append([]models.ToolResult{res}, results...)
-			}
-		case models.RoleUser:
-			return promptText(message), results
-		}
-	}
-	return "", results
+// playing is the fake Model of a task: play reads the whole request and gives
+// the next reply.
+func playing(play func(models.ModelRequest) testkit.Script) models.Model {
+	return testkit.ModelFunc(func(_ context.Context, request models.ModelRequest) (testkit.Script, error) {
+		return play(request), nil
+	})
 }
 
-func resultText(result models.ToolResult) string {
-	var b strings.Builder
-	for _, part := range result.Content {
-		b.WriteString(part.Text)
+// step is a Tool call that a Run has made, with its result.
+type step struct {
+	call   models.ToolCall
+	result models.ToolResult
+	// text is the text of the result.
+	text string
+}
+
+func (s step) succeeded() bool { return s.result.Status == models.ToolResultStatusOK }
+
+// lastRun returns the last prompt of a request and the steps that its Run has
+// taken since, in order.
+func lastRun(messages []models.Message) (prompt string, steps []step) {
+	for i, message := range slices.Backward(messages) {
+		if message.Role == models.RoleUser {
+			prompt, messages = testkit.PromptText(message), messages[i+1:]
+			break
+		}
 	}
-	return b.String()
+	calls := map[models.ToolCallID]models.ToolCall{}
+	for _, message := range messages {
+		for _, call := range message.ToolCalls {
+			calls[call.ID] = call
+		}
+		if result := message.ToolResult; result != nil {
+			steps = append(steps, step{call: calls[result.CallID], result: *result, text: testkit.MessageText(message)})
+		}
+	}
+	return prompt, steps
+}
+
+// nextCall is the number of the next Tool call: the Messages before it, so no
+// other call of the Session has it.
+func nextCall(request models.ModelRequest) int { return len(request.Messages) + 1 }
+
+// decoded reads the result of a task's own Tool. It panics on another shape,
+// since the fake and the Tool are both ours.
+func decoded[T any](text string) T {
+	var value T
+	if err := json.Unmarshal([]byte(text), &value); err != nil {
+		panic("reftasks: a Tool's own result: " + err.Error())
+	}
+	return value
 }
 
 func containsWord(text, word string) bool {
 	return regexp.MustCompile(`\b` + regexp.QuoteMeta(word) + `\b`).MatchString(text)
-}
-
-// playScript serves a Script as a Model stream, the way a testkit.FakeModel
-// with that one Script does.
-func playScript(script testkit.Script) models.ModelStream {
-	stream, _ := testkit.NewFakeModel(script).Stream(context.Background(), models.ModelRequest{})
-	return stream
-}
-
-// promptText returns the first text part of a Message: the user's prompt.
-func promptText(message models.Message) string {
-	for _, part := range message.Parts {
-		if part.Kind == models.ContentKindText {
-			return part.Text
-		}
-	}
-	return ""
 }

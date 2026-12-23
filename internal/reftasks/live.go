@@ -3,21 +3,21 @@ package reftasks
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"hash/fnv"
 	"strings"
 	"time"
 
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
 
-// idleReads is how many Tool Results of LongSessionResultBytes the history of
+// idleReads is how many Tool Results of longSessionResultBytes the history of
 // IdleReturn holds: just past the 20,000 estimated tokens from which a Runner
 // compacts an idle Session by default.
 const idleReads = 4
 
-const liveInstruction = "You read logs. " + LogsReadID + " returns one part of a log, and the part's first line gives the cursor of the next part. " +
+const liveInstruction = "You read logs. " + logsReadID + " returns one part of a log, and the part's first line gives the cursor of the next part. " +
 	"Call the tool with each cursor in turn, one call at a time and with no other text, until a part gives a closing word. Then answer with that closing word alone."
 
 // LiveLongSession is the long_session task for a real Model (M1, M3): one
@@ -32,9 +32,9 @@ const liveInstruction = "You read logs. " + LogsReadID + " returns one part of a
 func LiveLongSession(turns int) Task {
 	runs := max(turns/LongSessionTurnsPerRun, 1)
 	reads := max(min(turns, LongSessionTurnsPerRun)-1, 1)
-	prompts := make([]string, runs)
-	for i := range prompts {
-		prompts[i] = followPrompt(i + 1)
+	prompts, wants := make([]string, runs), make([]string, runs)
+	for i := range runs {
+		prompts[i], wants[i] = followPrompt(i+1), closingWord(i+1)
 	}
 	return Task{
 		Name:        "live_long_session",
@@ -43,17 +43,7 @@ func LiveLongSession(turns int) Task {
 		Tools:       []models.Tool{logsFollow(reads)},
 		Window:      LongSessionWindow,
 		Recap:       true,
-		Check: func(answers []string) error {
-			if len(answers) != runs {
-				return fmt.Errorf("got %d answers, want %d", len(answers), runs)
-			}
-			for i, answer := range answers {
-				if want := closingWord(i + 1); !strings.Contains(answer, want) {
-					return fmt.Errorf("answer %d = %q, want the closing word %q", i+1, answer, want)
-				}
-			}
-			return nil
-		},
+		Check:       answersHold(strings.Contains, wants...),
 	}
 }
 
@@ -71,7 +61,7 @@ func IdleReturn(pause time.Duration) Task {
 		Window:      LongSessionWindow,
 		Recap:       true,
 		Pause:       pause,
-		Check:       answerMentions("back"),
+		Check:       answersHold(phrase, "", "back"),
 	}
 }
 
@@ -87,53 +77,39 @@ func IdleReturnCompacted(pause time.Duration) Task {
 func logsHistory() []models.Message {
 	var messages []models.Message
 	for run := 1; run <= idleReads; run++ {
-		callID := models.ToolCallID(fmt.Sprintf("history-call-%d", run))
 		arguments, _ := json.Marshal(map[string]string{"cursor": cursorOf(run, 1)})
-		call := models.Message{Role: models.RoleAssistant, StopReason: models.StopReasonToolCalls, ToolCalls: []models.ToolCall{
-			{ID: callID, ToolID: LogsReadID, Arguments: arguments},
-		}}
-		content := []models.ContentPart{{Kind: models.ContentKindText, Text: logPart(run, 1, 1)}}
-		result := models.Message{Role: models.RoleToolResult, Parts: content, ToolResult: &models.ToolResult{
-			CallID: callID, Status: models.ToolResultStatusOK, Executed: true,
-		}}
-		answer := models.AssistantMessage(closingWord(run))
-		answer.StopReason = models.StopReasonEndTurn
-		messages = append(messages, models.UserMessage(followPrompt(run)), call, result, answer)
+		messages = append(messages, historyRun(followPrompt(run),
+			models.ToolCall{ID: models.ToolCallID(fmt.Sprintf("history-call-%d", run)), ToolID: logsReadID, Arguments: arguments},
+			models.ContentPart{Kind: models.ContentKindText, Text: logPart(run, 1, 1)},
+			closingWord(run))...)
 	}
-	for i := range messages {
-		messages[i].ID = models.MessageID(fmt.Sprintf("history-%d", i+1))
-	}
-	return messages
+	return numbered(messages)
 }
 
 // logsFollow is the Tool of the live tasks: it returns the part of a log that a
 // cursor names, the same every time. A log has the given number of parts.
 func logsFollow(parts int) models.Tool {
-	tool, err := models.NewFuncTool(LogsReadID, "Reads one part of a log.",
+	return testkit.MustTool(logsReadID, "Reads one part of a log.", models.ToolEffectRead,
 		func(_ context.Context, in struct {
 			Cursor string `json:"cursor" description:"the cursor of the part, copied exactly"`
 		}) (string, error) {
 			var run, part int
 			_, _ = fmt.Sscanf(in.Cursor, "%d-%d-", &run, &part)
 			if part < 1 || part > parts || in.Cursor != cursorOf(run, part) {
-				return "", errors.New("unknown cursor: copy the cursor exactly as it was given")
+				return "", publicError("unknown cursor: copy the cursor exactly as it was given")
 			}
 			return logPart(run, part, parts), nil
 		})
-	if err != nil {
-		panic(err)
-	}
-	return models.ToolWithEffect(tool, models.ToolEffectRead)
 }
 
-// logPart is one part of the log of a Run, LongSessionResultBytes long. Its
+// logPart is one part of the log of a Run, longSessionResultBytes long. Its
 // first line gives the next cursor, or the closing word at the last part.
 func logPart(run, part, parts int) string {
 	first := "next cursor: " + cursorOf(run, part+1) + "\n"
 	if part == parts {
 		first = "closing word: " + closingWord(run) + "\n"
 	}
-	return first + logLines(run, part, LongSessionResultBytes-len(first))
+	return first + logLines(run, part, longSessionResultBytes-len(first))
 }
 
 func followPrompt(run int) string {

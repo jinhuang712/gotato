@@ -54,14 +54,14 @@ func ToolResults(request models.ModelRequest) []string {
 		if msg.Role != models.RoleToolResult {
 			continue
 		}
-		out = append(out, ToolResultText(msg))
+		out = append(out, MessageText(msg))
 	}
 	return out
 }
 
-// ToolResultText returns the text of one tool result Message: its Parts, else
-// the result content, else its safe error.
-func ToolResultText(msg models.Message) string {
+// MessageText returns the text of a Message: its Parts, else the content of its
+// tool result, else the result's safe error.
+func MessageText(msg models.Message) string {
 	var b strings.Builder
 	for _, p := range msg.Parts {
 		b.WriteString(p.Text)

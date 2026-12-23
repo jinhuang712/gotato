@@ -54,9 +54,9 @@ func playDemo(request models.ModelRequest) Script {
 	case text.IsRecapAsk(prompt):
 		return Text(demoRecap)
 	case command == "use-tool" && !answered:
-		return ToolCalls(call("call-1", DemoToolID, map[string]string{"value": "from-tool"}))
+		return ToolCalls(toolCall("call-1", DemoToolID, map[string]string{"value": "from-tool"}))
 	case command == "use-big-tool" && !answered:
-		return ToolCalls(call("call-big", DemoToolID, map[string]string{"value": strings.Repeat(demoLine, demoBigBytes/len(demoLine)+1)}))
+		return ToolCalls(toolCall("call-big", DemoToolID, map[string]string{"value": strings.Repeat(demoLine, demoBigBytes/len(demoLine)+1)}))
 	}
 	return Text("demo response: " + prompt)
 }

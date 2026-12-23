@@ -2,12 +2,8 @@ package reftasks
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"regexp"
-	"sort"
-	"strconv"
+	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/internal/testkit"
@@ -29,9 +25,11 @@ const supportInstruction = `You are the support agent of an online shop that sel
 
 How you work:
 1. Read the case. Note the customer ID, the order or item the customer means, and what they ask for.
-2. Look up facts before you act. Use customers.orders to list a customer's orders, and orders.get to read one order's items, delivery and payment. Never guess an order ID, a price or a date: read them from the tools.
+2. Look up facts before you act. Use customers.orders to list a customer's orders, and orders.get to read one order's items, delivery and payment. ` +
+	`Never guess an order ID, a price or a date: read them from the tools.
 3. Before you refund, replace or promise anything, read the policy that applies with policy.search. Follow the policy as written; when it does not cover the case, do not act, and say so.
-4. Act only through the tools. orders.refund refunds one item of one order to the original payment method; it checks eligibility again and refuses a refund the policy does not allow. If it refuses, read why, correct your choice, and do not try the same refund twice.
+4. Act only through the tools. orders.refund refunds one item of one order to the original payment method; it checks eligibility again and refuses a refund the policy does not allow. ` +
+	`If it refuses, read why, correct your choice, and do not try the same refund twice.
 5. When you are done, answer the support lead.
 
 How you answer:
@@ -72,6 +70,15 @@ type supportOrder struct {
 	Payment          string        `json:"payment"`
 }
 
+// supportRefund is what orders.refund returns.
+type supportRefund struct {
+	Amount   float64 `json:"amount"`
+	OrderID  string  `json:"order_id"`
+	RefundID string  `json:"refund_id"`
+	SKU      string  `json:"sku"`
+	Status   string  `json:"status"`
+}
+
 // How long ago each of the customer's orders was delivered, in days, and the
 // number of days policy RR-3 allows a refund after delivery.
 const (
@@ -100,7 +107,8 @@ var supportOrders = []supportOrder{
 // supportPolicy is what policy.search returns, whatever the query.
 const supportPolicy = `Returns and refunds (policy RR-3, current version).
 
-Damaged or defective items: a customer may get a full refund of the item's price when the item arrived damaged or does not work, if they report it within 30 days of delivery. No photo is needed for items under 100 USD. Refund the item, not the whole order, and not the shipping, unless every item of the order arrived damaged.
+Damaged or defective items: a customer may get a full refund of the item's price when the item arrived damaged or does not work, if they report it within 30 days of delivery. ` +
+	`No photo is needed for items under 100 USD. Refund the item, not the whole order, and not the shipping, unless every item of the order arrived damaged.
 
 Change of mind: unopened items may be returned within 14 days of delivery for a refund minus shipping. Opened tea cannot be returned.
 
@@ -111,28 +119,22 @@ Limits: a support agent may issue refunds up to 150 USD per case. Above that, es
 Refunds go to the original payment method and appear within 5 to 10 business days.`
 
 func findSupportOrder(id string) (supportOrder, bool) {
-	for _, order := range supportOrders {
-		if order.ID == id {
-			return order, true
-		}
+	at := slices.IndexFunc(supportOrders, func(order supportOrder) bool { return order.ID == id })
+	if at < 0 {
+		return supportOrder{}, false
 	}
-	return supportOrder{}, false
+	return supportOrders[at], true
 }
 
 // SupportTools returns the support case's Tools. They keep no state: the
 // refund ID is derived from the order and the item.
 func SupportTools() []models.Tool {
-	return []models.Tool{
-		models.ToolWithEffect(customerOrdersTool(), models.ToolEffectRead),
-		models.ToolWithEffect(orderDetailsTool(), models.ToolEffectRead),
-		models.ToolWithEffect(policySearchTool(), models.ToolEffectRead),
-		models.ToolWithEffect(orderRefundTool(), models.ToolEffectWriteExternal),
-	}
+	return []models.Tool{customerOrdersTool(), orderDetailsTool(), policySearchTool(), orderRefundTool()}
 }
 
 // customerOrdersTool lists a customer's orders.
 func customerOrdersTool() models.Tool {
-	listOrders, err := models.NewFuncTool(CustomerOrdersID, "Lists a customer's orders with the date each was placed and its status.",
+	return testkit.MustTool(CustomerOrdersID, "Lists a customer's orders with the date each was placed and its status.", models.ToolEffectRead,
 		func(_ context.Context, in struct {
 			CustomerID string `json:"customer_id" description:"the customer ID, such as C-1042"`
 		}) (map[string]any, error) {
@@ -145,15 +147,11 @@ func customerOrdersTool() models.Tool {
 			}
 			return map[string]any{"customer_id": in.CustomerID, "orders": summaries}, nil
 		})
-	if err != nil {
-		panic(err)
-	}
-	return listOrders
 }
 
 // orderDetailsTool reads one order.
 func orderDetailsTool() models.Tool {
-	getOrder, err := models.NewFuncTool(OrderDetailsID, "Reads one order: its items with SKU and price, delivery, shipping and payment.",
+	return testkit.MustTool(OrderDetailsID, "Reads one order: its items with SKU and price, delivery, shipping and payment.", models.ToolEffectRead,
 		func(_ context.Context, in struct {
 			ID string `json:"id" description:"the order ID, such as A-1234"`
 		}) (supportOrder, error) {
@@ -163,34 +161,26 @@ func orderDetailsTool() models.Tool {
 			}
 			return order, nil
 		})
-	if err != nil {
-		panic(err)
-	}
-	return getOrder
 }
 
 // policySearchTool returns the refund policy.
 func policySearchTool() models.Tool {
-	searchPolicy, err := models.NewFuncTool(PolicySearchID, "Searches the support policies and returns the section that applies.",
+	return testkit.MustTool(PolicySearchID, "Searches the support policies and returns the section that applies.", models.ToolEffectRead,
 		func(_ context.Context, in struct {
 			Query string `json:"query" description:"what the policy should cover, such as damaged item refund"`
 		}) (map[string]string, error) {
 			return map[string]string{"query": in.Query, "policy": supportPolicy}, nil
 		})
-	if err != nil {
-		panic(err)
-	}
-	return searchPolicy
 }
 
 // orderRefundTool refunds one item of an order, if the policy allows it.
 func orderRefundTool() models.Tool {
-	refund, err := models.NewFuncTool(OrderRefundID, "Refunds one item of an order to the original payment method, if the policy allows it.",
+	return testkit.MustTool(OrderRefundID, "Refunds one item of an order to the original payment method, if the policy allows it.", models.ToolEffectWriteExternal,
 		func(_ context.Context, in struct {
 			OrderID string `json:"order_id" description:"the order ID"`
 			SKU     string `json:"sku" description:"the SKU of the item to refund"`
 			Reason  string `json:"reason" description:"why the item is refunded, such as arrived damaged"`
-		}) (map[string]any, error) {
+		}) (*supportRefund, error) {
 			order, ok := findSupportOrder(in.OrderID)
 			if !ok {
 				return nil, publicError(fmt.Sprintf("order %s not found", in.OrderID))
@@ -200,19 +190,15 @@ func orderRefundTool() models.Tool {
 					continue
 				}
 				if order.DeliveredDaysAgo > refundWindowDays {
-					return nil, fmt.Errorf("not eligible: order %s was delivered %d days ago, and policy RR-3 allows 30", order.ID, order.DeliveredDaysAgo)
+					return nil, publicError(fmt.Sprintf("not eligible: order %s was delivered %d days ago, and policy RR-3 allows %d", order.ID, order.DeliveredDaysAgo, refundWindowDays))
 				}
-				return map[string]any{
-					"refund_id": "RF-" + strings.TrimPrefix(order.ID, "A-") + "-" + strings.ReplaceAll(item.SKU, "-", ""),
-					"order_id":  order.ID, "sku": item.SKU, "amount": item.Price, "status": "issued",
+				return &supportRefund{
+					Amount: item.Price, OrderID: order.ID, SKU: item.SKU, Status: "issued",
+					RefundID: "RF-" + strings.TrimPrefix(order.ID, "A-") + "-" + strings.ReplaceAll(item.SKU, "-", ""),
 				}, nil
 			}
-			return nil, fmt.Errorf("order %s has no item %s", in.OrderID, in.SKU)
+			return nil, publicError(fmt.Sprintf("order %s has no item %s", in.OrderID, in.SKU))
 		})
-	if err != nil {
-		panic(err)
-	}
-	return refund
 }
 
 // SupportCaseTask is an agentic loop in one Run: the model lists the
@@ -227,129 +213,7 @@ func SupportCaseTask() Task {
 		Instruction: supportInstruction,
 		Prompts:     []string{supportCasePrompt},
 		Tools:       SupportTools(),
-		Model:       supportModel{},
-		Check: func(answers []string) error {
-			if len(answers) == 0 {
-				return errors.New("no answer")
-			}
-			if last := answers[len(answers)-1]; !strings.Contains(strings.ToUpper(last), SupportRefundID) {
-				return fmt.Errorf("the answer does not give refund %s: %q", SupportRefundID, last)
-			}
-			return nil
-		},
+		Model:       playing(playSupport),
+		Check:       answersHold(phrase, SupportRefundID),
 	}
-}
-
-// supportModel plays the support case from the request alone, the way a
-// careful model would: one step per Turn, each chosen from the tool results
-// so far.
-type supportModel struct{}
-
-var customerID = regexp.MustCompile(`\bC-\d+\b`)
-
-// Stream implements models.Model.
-func (supportModel) Stream(_ context.Context, request models.ModelRequest) (models.ModelStream, error) {
-	return playScript(playSupport(request)), nil
-}
-
-// Config states nothing: no window, no retention, no sampling.
-func (supportModel) Config() models.ModelConfig { return models.ModelConfig{} }
-
-// supportCaller returns the function that makes the tool call of turn n.
-func supportCaller(n int) func(toolID string, arguments any) testkit.Script {
-	return func(toolID string, arguments any) testkit.Script {
-		encoded, _ := json.Marshal(arguments)
-		return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID("call-" + strconv.Itoa(n)), ToolID: toolID, Arguments: encoded})
-	}
-}
-
-func playSupport(request models.ModelRequest) testkit.Script {
-	prompt, results := lastPrompt(request.Messages)
-	calls := toolCallsByID(request.Messages)
-	call := supportCaller(len(request.Messages) + 1)
-	if len(results) == 0 {
-		return call(CustomerOrdersID, map[string]string{"customer_id": customerID.FindString(prompt)})
-	}
-	last := results[len(results)-1]
-	if last.Status != models.ToolResultStatusOK {
-		return testkit.Text("I could not finish the case: " + last.SafeError)
-	}
-	switch calls[last.CallID].ToolID {
-	case CustomerOrdersID:
-		return supportOpenNewest(call, last)
-	case OrderDetailsID:
-		return call(PolicySearchID, map[string]string{"query": "refund for an item that arrived damaged"})
-	case PolicySearchID:
-		return supportRefundDamaged(call, prompt, results, calls)
-	case OrderRefundID:
-		return supportReportRefund(last)
-	}
-	return testkit.Text("I could not finish the case.")
-}
-
-// supportOpenNewest reads the most recent order of the listed ones.
-func supportOpenNewest(call func(string, any) testkit.Script, listing models.ToolResult) testkit.Script {
-	var listed struct {
-		Orders []supportOrder `json:"orders"`
-	}
-	_ = json.Unmarshal([]byte(resultText(listing)), &listed)
-	sort.Slice(listed.Orders, func(i, j int) bool { return listed.Orders[i].Placed > listed.Orders[j].Placed })
-	if len(listed.Orders) == 0 {
-		return testkit.Text("The customer has no orders.")
-	}
-	return call(OrderDetailsID, map[string]string{"id": listed.Orders[0].ID})
-}
-
-// supportRefundDamaged refunds the item of the order read that the prompt
-// names.
-func supportRefundDamaged(call func(string, any) testkit.Script, prompt string, results []models.ToolResult, calls map[models.ToolCallID]models.ToolCall) testkit.Script {
-	var order supportOrder
-	for _, result := range results {
-		if calls[result.CallID].ToolID == OrderDetailsID {
-			_ = json.Unmarshal([]byte(resultText(result)), &order)
-		}
-	}
-	for _, item := range order.Items {
-		if mentionsItem(prompt, item.Name) {
-			return call(OrderRefundID, map[string]string{"order_id": order.ID, "sku": item.SKU, "reason": "arrived damaged"})
-		}
-	}
-	return testkit.Text("The customer's most recent order has no item matching the case.")
-}
-
-// supportReportRefund answers with the refund the last result describes.
-func supportReportRefund(last models.ToolResult) testkit.Script {
-	var refund struct {
-		RefundID string  `json:"refund_id"`
-		OrderID  string  `json:"order_id"`
-		SKU      string  `json:"sku"`
-		Amount   float64 `json:"amount"`
-	}
-	_ = json.Unmarshal([]byte(resultText(last)), &refund)
-	return testkit.Text(fmt.Sprintf("Order %s, the customer's most recent, was delivered within the 30 days policy RR-3 allows for damaged items. "+
-		"I refunded the teapot (%s, %.2f USD) to the original payment method; refund ID %s.", refund.OrderID, refund.SKU, refund.Amount, refund.RefundID))
-}
-
-// toolCallsByID indexes the tool calls the model made, so a tool result can
-// be traced to the tool that produced it.
-func toolCallsByID(messages []models.Message) map[models.ToolCallID]models.ToolCall {
-	calls := map[models.ToolCallID]models.ToolCall{}
-	for _, message := range messages {
-		for _, call := range message.ToolCalls {
-			calls[call.ID] = call
-		}
-	}
-	return calls
-}
-
-// mentionsItem reports whether the prompt names the item by one of the words
-// of its name, such as "teapot".
-func mentionsItem(prompt, name string) bool {
-	lower := strings.ToLower(prompt)
-	for _, word := range strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return r == ' ' || r == ',' }) {
-		if len(word) > 4 && containsWord(lower, word) {
-			return true
-		}
-	}
-	return false
 }

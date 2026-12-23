@@ -8,7 +8,7 @@ import (
 	"github.com/jinhuang712/gotato/runtime/profile"
 )
 
-// Task is one task of the reference workload that GOALS.md measures: the
+// Task is one task of the workload that the Runtime's goals measure: the
 // history a Session starts with, the prompts sent to it, the Tools it offers,
 // and a fake Model that plays it the same way every time. Each prompt is one
 // Run on the same Session. Package internal/workload drives the tasks through
@@ -57,8 +57,8 @@ type Task struct {
 
 // ReferenceTasks returns the reference workload: a short lookup, a 10-Turn
 // conversation, a tool error and its recovery, a support case the model works
-// through in several Turns, a Session with Tools behind pick and call, and a lookup in Sessions that already hold 10,
-// 100 and 1,000 messages.
+// through in several Turns, a Session with Tools behind pick and call, and a
+// lookup in Sessions that already hold 10, 100 and 1,000 messages.
 func ReferenceTasks() []Task {
 	tasks := []Task{
 		LookupTask(),
