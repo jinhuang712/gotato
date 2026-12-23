@@ -1,12 +1,9 @@
 package window
 
 import (
-	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"slices"
-	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -22,9 +19,9 @@ const (
 	mcpPowerWidth = 72
 )
 
-// mcpAction is the only write from Settings. Retry and starting an idle
+// turn is the only write from Settings. Retry and starting an idle
 // server just check the connection, leaving the file untouched.
-func (v *mcpView) mcpAction(f *form, server contract.MCPServerInfo, target contract.MCPState) {
+func (v *mcpView) turn(f *form, server contract.MCPServerInfo, target contract.MCPState) {
 	f.asks()
 	var info contract.MCPServerInfo
 	v.list.change(change[contract.MCPServerList]{key: mcpKey(server, target), send: func(daemon Backend, ctx context.Context) (err error) {
@@ -114,60 +111,42 @@ func changeConnection(ctx context.Context, daemon Backend, server contract.MCPSe
 	return info, nil
 }
 
-// mcpRow keeps the second line for the enabled count or the reason there
+// row keeps the second line for the enabled count or the reason there
 // is no live count. The connection control stays in the same place.
-func (v *mcpView) mcpRow(server contract.MCPServerInfo, f *form) {
-	a := v.a
+func (v *mcpView) row(server contract.MCPServerInfo, f *form) {
+	a, st := v.a, standingOf(server)
 	ui.Row().Key(server.Name).Style(s.Height(mcpRowHeight), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(noteGap)).Children(func() {
 			ui.Text(server.Name).Tooltip(server.Name).Style(s.FontSize(sizeUI), s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()
-			if server.State == contract.MCPStateFailed {
-				ui.Row().Tooltip(mcpFailure(server)).Style(s.Gap(noteGap), s.Align(s.Center)).Children(func() {
+			switch st.state {
+			case contract.MCPStateConnected:
+				a.figures(st.toolWords(), a.look.text2)
+			case contract.MCPStateFailed:
+				ui.Row().Tooltip(st.why).Style(s.Gap(noteGap), s.Align(s.Center)).Children(func() {
 					a.mark(iconAlert, a.look.bad, noteIcon)
-					a.figures("Connection failed", a.look.bad)
+					a.figures(st.word, a.look.bad)
 				})
-				return
+			default:
+				a.figures(st.word, a.look.text2)
 			}
-			a.figures(mcpSubtitle(server), a.look.text2)
 		})
-		v.mcpConnection(server, f)
+		v.connection(server, f)
 	})
 }
 
-func mcpSubtitle(server contract.MCPServerInfo) string {
-	switch server.State {
-	case contract.MCPStateOff:
-		return "Off"
-	case contract.MCPStateIdle:
-		return "Not connected"
-	}
-	count, _ := mcpToolTotals(server)
-	total := len(server.Tools)
-	switch {
-	case total == 0:
-		return "No tools"
-	case count != total:
-		return fmt.Sprintf("%d of %s enabled", count, plural(total, "tool"))
-	case total == 1:
-		return "1 tool enabled"
-	default:
-		return "All " + plural(total, "tool") + " enabled"
-	}
-}
-
-// mcpConnection keeps power in the same place in every state. Connected
+// connection keeps power in the same place in every state. Connected
 // is just a status. Starting or retrying an enabled server leaves the file alone.
-func (v *mcpView) mcpConnection(server contract.MCPServerInfo, f *form) {
+func (v *mcpView) connection(server contract.MCPServerInfo, f *form) {
 	a := v.a
 	busy := func() bool { return v.pending(server) != "" }
 	switch server.State {
 	case contract.MCPStateConnected:
 		ui.Row().Style(s.NoShrink(true), s.Gap(gapTight), s.Align(s.Center), s.Margin(0, gapTight, 0, 0)).Children(func() {
 			ui.Box().Style(s.Width(mcpDot), s.Height(mcpDot), s.Radius(mcpDot/2), s.Background(a.look.ok))
-			a.figures("Connected", a.look.text2)
+			a.figures(standingOf(server).word, a.look.text2)
 		})
 	case contract.MCPStateFailed, contract.MCPStateIdle:
-		v.mcpCheckButton(server, busy, f)
+		v.checkButton(server, busy, f)
 	}
 
 	action, target := "Turn off", contract.MCPStateOff
@@ -184,13 +163,14 @@ func (v *mcpView) mcpConnection(server contract.MCPServerInfo, f *form) {
 		return action
 	}).Label(action+" "+server.Name).Disabled(busy).
 		Style(s.MinWidth(mcpPowerWidth), s.Align(s.Center), s.Justify(s.Center), s.TextColor(a.look.text)).
-		OnClick(func() { v.mcpAction(f, server, target) })
+		OnClick(func() { v.turn(f, server, target) })
 }
 
-func (v *mcpView) mcpCheckButton(server contract.MCPServerInfo, busy func() bool, f *form) {
-	action, hint := "Connect", "Not connected"
-	if server.State == contract.MCPStateFailed {
-		action, hint = "Retry", mcpFailure(server)
+func (v *mcpView) checkButton(server contract.MCPServerInfo, busy func() bool, f *form) {
+	st := standingOf(server)
+	action, hint := "Connect", st.word
+	if st.state == contract.MCPStateFailed {
+		action, hint = "Retry", st.why
 	}
 	v.a.textButtonOf("check-"+server.Name, func() string {
 		if v.pending(server) == contract.MCPStateConnected {
@@ -198,11 +178,5 @@ func (v *mcpView) mcpCheckButton(server contract.MCPServerInfo, busy func() bool
 		}
 		return action
 	}, nil, nil).Label(action + " " + server.Name).Tooltip(hint).Disabled(busy).
-		OnClick(func() { v.mcpAction(f, server, contract.MCPStateConnected) })
-}
-
-// mcpFailure is why a server failed, without its own name before it, and with
-// a capital.
-func mcpFailure(server contract.MCPServerInfo) string {
-	return capitalized(cmp.Or(strings.TrimPrefix(server.Error, "mcp "+server.Name+": "), "Could not connect"))
+		OnClick(func() { v.turn(f, server, contract.MCPStateConnected) })
 }

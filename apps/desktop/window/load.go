@@ -104,7 +104,7 @@ func (a *App) noticed(n contract.Notice) {
 	switch n.Kind {
 	case contract.NoticeSessions:
 		// Admitting a Run can start an idle server or discover a file edit.
-		if a.mcp.mcpVisible() {
+		if a.mcp.visible() {
 			a.mcp.list.reload()
 		}
 		a.convs.sessions.reload()
@@ -119,7 +119,7 @@ func (a *App) noticed(n contract.Notice) {
 		bump(a.mcp.changed)
 		a.mcp.list.reload()
 	case contract.NoticeRules, contract.NoticeRuleProposals, contract.NoticeExperimental:
-		a.rules.refreshRules()
+		a.rules.refresh()
 		a.suggested.list.reload()
 	}
 }

@@ -57,7 +57,7 @@ func (s *spaceState) open(id string) *spacePage {
 	p := s.newPage(id)
 	s.a.panes.showSpace(p)
 	s.loadSkills(p)
-	s.a.rules.refreshRules()
+	s.a.rules.refresh()
 	return p
 }
 

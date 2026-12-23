@@ -34,7 +34,7 @@ func newMCPView(a *App) mcpView {
 	}
 }
 
-func (v *mcpView) mcpVisible() bool {
+func (v *mcpView) visible() bool {
 	a := v.a
 	if a.panes.now.Peek().kind == paneSettings {
 		return ui.Untrack(func() bool { return a.panes.onPage(pageMCP) })
@@ -47,12 +47,12 @@ const mcpAsk = "Set up with the agent"
 
 var iconMCPUsage = icon(`<path d="M2.5 2.5v11h11M5.5 7.5v3M9 3.5v7M12.5 6v4.5"/>`)
 
-// mcpPage groups the connections separately from the actions for the list.
-func (v *mcpView) mcpPage() {
+// page groups the connections separately from the actions for the list.
+func (v *mcpView) page() {
 	a := v.a
 	v.list.reload()
 	f := a.newForm()
-	a.pageProblems([]*ui.Signal[string]{v.loadError, f.problem}, v.mcpProblems)
+	a.pageProblems([]*ui.Signal[string]{v.loadError, f.problem}, v.problems)
 	ui.Column().Style(s.Margin(settingsRowInset, 0, 0, 0), s.Gap(settingsGroupGap)).Children(func() {
 		ui.Dynamic(func() {
 			list := v.list.Get()
@@ -60,41 +60,41 @@ func (v *mcpView) mcpPage() {
 				a.settingsBlock("empty", func() {
 					ui.Row().Style(s.Height(askRowHeight), s.Align(s.Center)).Children(func() {
 						ui.Text("No servers configured").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.Grow(1))
-						a.textButton("mcp-ask", mcpAsk, iconCompose, nil).OnClick(v.askForMCP)
+						a.textButton("mcp-ask", mcpAsk, iconCompose, nil).OnClick(v.askAgent)
 					})
 				})
 				return
 			}
 			a.settingsBlock("servers", func() {
 				for _, server := range list.Servers {
-					v.mcpRow(server, f)
+					v.row(server, f)
 				}
 			})
-			v.mcpActions(list)
+			v.actions(list)
 		})
 	})
 }
 
-func (v *mcpView) mcpActions(list contract.MCPServerList) {
+func (v *mcpView) actions(list contract.MCPServerList) {
 	a := v.a
 	a.plainBlock("mcp-actions", func() {
 		a.settingsAction("mcp-usage", iconMCPUsage, "Context usage", func() { a.panes.showPage(pageMCPUse) }, func() {
 			a.figures(mcpTokenLabel(estimateMCP(list).total), a.look.text2)
 			a.mark(iconRight, a.look.muted, noteIcon)
 		})
-		a.askButton("mcp-ask", iconCompose, mcpAsk, v.askForMCP)
+		a.askButton("mcp-ask", iconCompose, mcpAsk, v.askAgent)
 	})
 }
 
-// askForMCP opens a new conversation whose composer asks the Agent to set up
+// askAgent opens a new conversation whose composer asks the Agent to set up
 // an MCP server, and names the file the servers are listed in.
-func (v *mcpView) askForMCP() {
-	v.a.askAgent(mcpDraft(v.mcpFile()))
+func (v *mcpView) askAgent() {
+	v.a.askAgent(mcpDraft(v.file()))
 }
 
-// mcpFile is the path of the file the servers are listed in: the one the
+// file is the path of the file the servers are listed in: the one the
 // Daemon names, else the one in the configuration folder.
-func (v *mcpView) mcpFile() string {
+func (v *mcpView) file() string {
 	return cmp.Or(v.list.Peek().Path, filepath.Join(v.a.globalDir(), contract.MCPFile))
 }
 
@@ -103,5 +103,5 @@ func mcpDraft(file string) string {
 	return "Help me set up or change an MCP server in " + file + ". Ask what I want to connect or change first."
 }
 
-// mcpProblems are what is wrong in the files the servers are listed in.
-func (v *mcpView) mcpProblems() []string { return v.list.Get().Problems }
+// problems are what is wrong in the files the servers are listed in.
+func (v *mcpView) problems() []string { return v.list.Get().Problems }

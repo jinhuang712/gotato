@@ -41,7 +41,7 @@ func (s *spaceState) answered(err error) {
 	if p := s.a.panes.now.Peek().space; p != nil {
 		s.loadSkills(p)
 	}
-	s.a.rules.refreshRules()
+	s.a.rules.refresh()
 }
 
 // followList brings what the window keeps of each Workspace up to the list. The

@@ -11,17 +11,6 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// mcpToolTotals counts the enabled definitions in a listing.
-func mcpToolTotals(server contract.MCPServerInfo) (count, tokens int) {
-	for _, tool := range server.Tools {
-		if !tool.Disabled {
-			count++
-			tokens += tool.Tokens
-		}
-	}
-	return count, tokens
-}
-
 type mcpSize struct {
 	name   string
 	tokens int
@@ -32,7 +21,8 @@ type mcpEstimate struct {
 	servers, tools []mcpSize
 }
 
-// estimateMCP uses only connected servers. A conversation may keep an
+// estimateMCP adds up the connected servers and their enabled tools, each list
+// with the largest first. A conversation may keep an
 // older set of definitions, so this measures the current configuration.
 func estimateMCP(list contract.MCPServerList) mcpEstimate {
 	var result mcpEstimate
@@ -40,15 +30,18 @@ func estimateMCP(list contract.MCPServerList) mcpEstimate {
 		if server.Disabled || server.State != contract.MCPStateConnected {
 			continue
 		}
-		_, sum := mcpToolTotals(server)
-		result.total += sum
-		result.servers = append(result.servers, mcpSize{server.Name, sum})
+		st := standingOf(server)
+		result.total += st.tokens
+		result.servers = append(result.servers, mcpSize{server.Name, st.tokens})
 		for _, tool := range server.Tools {
 			if !tool.Disabled {
-				result.tools = append(result.tools, mcpSize{server.Name + "." + tool.Name, tool.Tokens})
+				result.tools = append(result.tools, mcpSize{contract.MCPToolID(server.Name, tool.Name), tool.Tokens})
 			}
 		}
 	}
+	largest := func(x, y mcpSize) int { return cmp.Compare(y.tokens, x.tokens) }
+	slices.SortStableFunc(result.servers, largest)
+	slices.SortStableFunc(result.tools, largest)
 	return result
 }
 
@@ -60,19 +53,19 @@ const (
 	mcpUsageRow     = 42
 )
 
-// mcpContext replaces the list so even long tool names have their own space.
-func (v *mcpView) mcpContext() {
+// context replaces the list so even long tool names have their own space.
+func (v *mcpView) context() {
 	a := v.a
 	v.list.reload()
-	a.pageProblems([]*ui.Signal[string]{v.loadError}, v.mcpProblems)
+	a.pageProblems([]*ui.Signal[string]{v.loadError}, v.problems)
 	ui.Column().Style(s.Margin(settingsRowInset, 0, 0, 0)).Children(func() {
 		ui.Dynamic(func() {
 			usage := estimateMCP(v.list.Get())
-			v.mcpTotal(usage, a.picker.windowTokens())
+			v.total(usage, a.picker.windowTokens())
 			if v.by.Get() == mcpByTool {
-				v.mcpBreakdown("Tool", usage.tools)
+				v.breakdown("Tool", usage.tools)
 			} else {
-				v.mcpBreakdown("Server", usage.servers)
+				v.breakdown("Server", usage.servers)
 			}
 		})
 	})
@@ -92,7 +85,7 @@ func (v *mcpView) groupChoice() {
 // distinct even when both round to 1k.
 func mcpTokenLabel(total int) string { return "≈ " + plural(total, "token") }
 
-func (v *mcpView) mcpTotal(usage mcpEstimate, window int) {
+func (v *mcpView) total(usage mcpEstimate, window int) {
 	a := v.a
 	a.block().Style(s.Padding(rowStart), s.Gap(rowGap), s.NoShrink(true)).Children(func() {
 		ui.Row().Style(s.Gap(rowGap), s.Align(s.Baseline)).Children(func() {
@@ -104,19 +97,18 @@ func (v *mcpView) mcpTotal(usage mcpEstimate, window int) {
 			}
 		})
 		if window > 0 {
-			v.mcpBar(usage.total, window)
+			v.bar(usage.total, window)
 		}
 	})
 	note := fmt.Sprintf("%s on %s. Existing conversations may use a different set.", plural(len(usage.tools), "tool"), plural(len(usage.servers), "connected server"))
 	ui.Text(note).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.Margin(gapLoose, rowEnd, settingsGroupGap, rowStart))
 }
 
-func (v *mcpView) mcpBreakdown(title string, rows []mcpSize) {
+func (v *mcpView) breakdown(title string, rows []mcpSize) {
 	a := v.a
 	if len(rows) == 0 {
 		return
 	}
-	slices.SortStableFunc(rows, func(x, y mcpSize) int { return cmp.Compare(y.tokens, x.tokens) })
 	ui.Row().Style(s.Padding(0, rowEnd, gapTight, rowStart)).Children(func() {
 		a.figures(title, a.look.text2).Style(s.Grow(1))
 		a.figures("Est. tokens", a.look.text2)
@@ -125,14 +117,14 @@ func (v *mcpView) mcpBreakdown(title string, rows []mcpSize) {
 		for _, row := range rows {
 			ui.Row().Key(row.name).Style(s.Height(mcpUsageRow), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
 				ui.Text(row.name).Tooltip(row.name).Style(s.SingleLine(true), s.FontSize(sizeUI), s.Width(0), s.Grow(1), s.MinWidth(0)).TruncateMiddle()
-				ui.Box().Style(s.Width(0), s.Grow(1)).Children(func() { v.mcpBar(row.tokens, rows[0].tokens) })
+				ui.Box().Style(s.Width(0), s.Grow(1)).Children(func() { v.bar(row.tokens, rows[0].tokens) })
 				a.figures(grouped(row.tokens), a.look.text).Style(s.Width(mcpColumn), s.TextAlign(s.End), s.FontSize(sizeUI))
 			})
 		}
 	})
 }
 
-func (v *mcpView) mcpBar(value, full int) {
+func (v *mcpView) bar(value, full int) {
 	ui.Row().Style(s.Height(mcpBarHeight), s.Width(s.Fill), s.Background(v.a.look.fill2), s.Radius(partsRound)).Children(func() {
 		ui.Box().Style(s.Height(s.Fill), s.Grow(float32(value)), s.Background(v.a.look.parts[partTools]), s.Radius(partsRound))
 		ui.Box().Style(s.Grow(float32(max(0, full-value))))

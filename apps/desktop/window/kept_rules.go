@@ -70,9 +70,9 @@ func (k *keptRules) none() bool {
 	return k.heard() && len(said.Rules) == 0 && len(said.Problems) == 0
 }
 
-// refreshRules reads the rules again while the Rules page or the view of a
+// refresh reads the rules again while the Rules page or the view of a
 // Workspace shows them.
-func (k *keptRules) refreshRules() {
+func (k *keptRules) refresh() {
 	a := k.a
 	space := a.panes.now.Peek().space
 	if ui.Untrack(func() bool { return a.panes.onPage(pageRules) }) || space != nil && space.id != "" {

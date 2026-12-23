@@ -25,11 +25,13 @@ type mcpUse struct {
 	took         time.Duration
 }
 
-func (u *mcpUse) add(v mcpUse) {
+// plus is u with what v takes added.
+func (u mcpUse) plus(v mcpUse) mcpUse {
 	u.tokens += v.tokens
 	u.calls += v.calls
 	u.ended += v.ended
 	u.took += v.took
+	return u
 }
 
 // mcpUses is what the servers of a conversation take, by server and by tool.
@@ -68,7 +70,7 @@ func (u *mcpUses) told(server contract.SessionMCPServer) {
 	u.addServer(server.Name, mcpUse{tokens: server.Told[""]})
 	for tool, tokens := range server.Told {
 		if tool != "" {
-			u.addTool(server.Name+"."+tool, mcpUse{tokens: tokens})
+			u.addTool(contract.MCPToolID(server.Name, tool), mcpUse{tokens: tokens})
 		}
 	}
 }
@@ -80,17 +82,15 @@ func (u *mcpUses) addTool(id string, v mcpUse) {
 		return
 	}
 	u.addServer(server, v)
-	of := u.tools[id]
+	of := u.tools[id].plus(v)
 	of.server, of.tool = server, tool
-	of.add(v)
 	u.tools[id] = of
 }
 
 func (u *mcpUses) addServer(name string, v mcpUse) {
 	u.total += v.tokens
-	of := u.servers[name]
+	of := u.servers[name].plus(v)
 	of.server = name
-	of.add(v)
 	u.servers[name] = of
 }
 
@@ -106,7 +106,7 @@ func callUse(call *timeline.ToolCall) mcpUse {
 // giveColors gives each server its color by its name, so none changes with a
 // sort or a new call.
 func (u *mcpUses) giveColors() {
-	for i, name := range slices.Sorted(maps.Keys(u.servers)) {
+	for i, name := range sortedNames(u.servers) {
 		use := u.servers[name]
 		use.color = i
 		u.servers[name] = use
@@ -126,18 +126,11 @@ func (u *mcpUses) share(use mcpUse) string {
 }
 
 // averageText is the average time of the calls that ended.
-func (u *mcpUse) averageText() string {
+func (u mcpUse) averageText() string {
 	if u.ended == 0 {
 		return ""
 	}
 	return cmp.Or(latency(u.took/time.Duration(u.ended)), "<1 ms") + " avg"
 }
 
-func sortedNames(servers map[string]mcpUse) []string {
-	names := make([]string, 0, len(servers))
-	for name := range servers {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	return names
-}
+func sortedNames(servers map[string]mcpUse) []string { return slices.Sorted(maps.Keys(servers)) }
