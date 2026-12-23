@@ -137,7 +137,7 @@ func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress mo
 		h.orch.waits.beginSpawn(req.callerID, child.ID)
 		defer h.orch.waits.endSpawn(child.ID)
 	}
-	handle, err := h.startChild(ctx, child.ID, req, onEvent)
+	_, handle, err := h.startChild(ctx, child.ID, req, onEvent)
 	if err != nil {
 		h.orch.releaseSpawnSlot()
 		return failedToolResult("Cannot start spawned session: " + err.Error()), nil
@@ -154,14 +154,15 @@ func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress mo
 	}
 }
 
-// startChild starts the Run of a Session that createSpawnedSession made. A helper
-// that cannot start is deleted again, since nobody knows of it.
-func (h *Harness) startChild(ctx context.Context, childID string, req spawnLaunch, onEvent func(core.Event)) (*launchHandle, error) {
-	handle, err := h.startRun(ctx, childID, contract.Prompt{Text: req.prompt(), Model: req.model, Effort: req.effort}, onEvent)
-	if err != nil && isHelperMode(req.plan.mode) {
-		_ = h.runner.DeleteSession(context.WithoutCancel(h.ctx), childID)
+// startChild starts the Run of a Session that createSpawnedSession made, and
+// answers with the ID of that Session. A helper that cannot start is deleted
+// again, since nobody knows of it, and the ID is empty then.
+func (h *Harness) startChild(ctx context.Context, childID string, req spawnLaunch, onEvent func(core.Event)) (left string, handle *launchHandle, err error) {
+	handle, err = h.startRun(ctx, childID, contract.Prompt{Text: req.prompt(), Model: req.model, Effort: req.effort}, onEvent)
+	if err != nil && isHelperMode(req.plan.mode) && h.runner.DeleteSession(context.WithoutCancel(h.ctx), childID) == nil {
+		return "", nil, err
 	}
-	return handle, err
+	return childID, handle, err
 }
 
 func effectiveCacheKey(f facts, id string) string {
