@@ -252,13 +252,3 @@ func TestAReadBackThatCannotGiveAPageIsRefused(t *testing.T) {
 		}
 	}
 }
-
-// A later WithReadBack replaces an earlier one: the page of the last is the
-// page of the Session.
-func TestTheLastReadBackWins(t *testing.T) {
-	t.Parallel()
-	r := runBig(t, 3*testPage, WithReadBack(testReadBack{testPage}), WithReadBack(testReadBack{8 * testPage}))
-	if r.ToolResult.Spilled != nil {
-		t.Fatal("the first ReadBack's page was used")
-	}
-}

@@ -36,6 +36,8 @@ type memoryTranscript struct {
 	messages []models.Message
 }
 
+var _ Transcript = (*memoryTranscript)(nil)
+
 func (t *memoryTranscript) Len() int {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
@@ -57,4 +59,4 @@ func (t *memoryTranscript) Append(message models.Message) error {
 
 // Capabilities declares nothing: a Session over the default Transcript stores
 // nothing.
-func (t *memoryTranscript) Capabilities() Capabilities { return Capabilities{} }
+func (*memoryTranscript) Capabilities() Capabilities { return Capabilities{} }

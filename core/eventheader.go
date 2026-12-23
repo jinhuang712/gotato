@@ -52,15 +52,15 @@ func withHeader(event Event, edit func(*Header)) Event {
 	if value.Kind() != reflect.Struct {
 		return event
 	}
-	field := value.FieldByName("Header")
+	copied := reflect.New(value.Type()).Elem()
+	copied.Set(value)
+	field := copied.FieldByName("Header")
 	if !field.IsValid() {
 		return event
 	}
-	copied := reflect.New(value.Type()).Elem()
-	copied.Set(value)
 	header := event.Head()
 	edit(&header)
-	copied.FieldByName("Header").Set(reflect.ValueOf(header))
+	field.Set(reflect.ValueOf(header))
 	out, ok := reflect.TypeAssert[Event](copied)
 	if !ok {
 		return event

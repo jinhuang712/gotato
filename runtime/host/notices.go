@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -81,7 +82,7 @@ func (request NoticeRequest) problem() string {
 		return "session ID is required"
 	case strings.TrimSpace(request.Kind) == "":
 		return "notice kind is required"
-	case !noticeKind(request.Kind):
+	case !text.IsTagName(request.Kind):
 		return "notice kind holds a character other than a letter, a digit, _ or -"
 	case core.ReservedNoticeKind(request.Kind):
 		return "notice kind " + request.Kind + " is reserved"

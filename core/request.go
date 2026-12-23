@@ -128,8 +128,8 @@ func toolResultForModel(source *models.ToolResult) *models.ToolResult {
 }
 
 // escapePartText escapes the text of a text or json Part. A json Part is sent
-// to the model as text, so it is escaped too, with the JSON escape for "<"
-// (backslash, u, 0, 0, 3, c) in place of "&lt;" so the JSON keeps its value.
+// to the model as text, so it is escaped too, with jsonLessThan
+// in place of "&lt;" so the JSON keeps its value.
 func escapePartText(part models.ContentPart) string {
 	switch part.Kind {
 	case models.ContentKindText:
@@ -227,7 +227,7 @@ func (a *Session) assembleTurn(ctx context.Context, runID models.RunID, turn mod
 func (b *turnBuild) contextBuilt(header Header) ContextBuilt {
 	contextBuilt := ContextBuilt{
 		Header:           header,
-		Strategy:         b.built.Metadata["strategy"],
+		Strategy:         b.built.Metadata[metadataStrategy],
 		Messages:         len(b.request.Messages),
 		SourceMessages:   len(b.snapshot.Messages),
 		SelectedMessages: len(b.built.Messages),
@@ -236,7 +236,7 @@ func (b *turnBuild) contextBuilt(header Header) ContextBuilt {
 		SystemBytes:      len(b.request.SystemInstructions),
 		Tools:            len(b.request.Tools),
 	}
-	contextBuilt.Parts = contextParts(b.built, b.request)
+	contextBuilt.Parts = estimateContext(b.built, b.request)
 	// The builder's Metadata keeps its own key, so it can never replace
 	// a count above with its string form.
 	if len(b.built.Metadata) > 0 {

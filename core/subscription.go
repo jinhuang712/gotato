@@ -313,9 +313,6 @@ func (s *subscription) popQueued() (event Event, ok bool, state queueState) {
 
 // Next implements Subscription.
 func (s *subscription) Next(ctx context.Context) (Event, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	select {
 	case event, ok := <-s.out:
 		if ok {

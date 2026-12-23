@@ -13,9 +13,6 @@ import (
 // the Session's goroutine is done, or ctx.Err() if ctx ends first, and it is
 // safe to call more than once.
 func (a *Session) Close(ctx context.Context) error {
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	a.life.closeOnce.Do(func() { close(a.life.closeSignal) })
 	select {
 	case <-a.life.done:

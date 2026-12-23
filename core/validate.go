@@ -1,6 +1,7 @@
 package core
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/models"
@@ -18,22 +19,12 @@ func validateUserMessage(message models.Message, operation string) error {
 	return nil
 }
 
-// hasContent reports whether at least one Part carries substance: non-blank
-// text, or binary/JSON data. A Message made only of blank text Parts is empty.
+// hasContent reports whether at least one Part carries substance: data, or text
+// that is not blank.
 func hasContent(message models.Message) bool {
-	for _, part := range message.Parts {
-		switch part.Kind {
-		case models.ContentKindText, models.ContentKindReasoning:
-			if strings.TrimSpace(part.Text) != "" {
-				return true
-			}
-		default:
-			if len(part.Data) > 0 || strings.TrimSpace(part.Text) != "" {
-				return true
-			}
-		}
-	}
-	return false
+	return slices.ContainsFunc(message.Parts, func(part models.ContentPart) bool {
+		return len(part.Data) > 0 || strings.TrimSpace(part.Text) != ""
+	})
 }
 
 // validateContinuable enforces that Continue never synthesizes user input: the
@@ -45,17 +36,15 @@ func validateContinuable(messages []models.Message) error {
 	// A reply cut off mid-stream that no notice follows is not sent, so
 	// Continue asks the Model again from the Message before it. One with its
 	// notice ends in that notice, and the Model goes on from the reply.
-	last := len(messages) - 1
-	for last >= 0 && messages[last].StopReason == models.StopReasonCutOff {
-		last--
+	for _, message := range slices.Backward(messages) {
+		if message.StopReason == models.StopReasonCutOff {
+			continue
+		}
+		switch message.Role {
+		case models.RoleUser, models.RoleToolResult, models.RoleNotice:
+			return nil
+		}
+		break
 	}
-	if last < 0 {
-		return runtimeError(models.CodeInvalidState, "Continue", "transcript does not end in a Model-continuable state", nil)
-	}
-	switch messages[last].Role {
-	case models.RoleUser, models.RoleToolResult, models.RoleNotice:
-		return nil
-	default:
-		return runtimeError(models.CodeInvalidState, "Continue", "transcript does not end in a Model-continuable state", nil)
-	}
+	return runtimeError(models.CodeInvalidState, "Continue", "transcript does not end in a Model-continuable state", nil)
 }

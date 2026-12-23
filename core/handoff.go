@@ -6,24 +6,6 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// withQueueHandoff makes the Session keep the messages (Steer, FollowUp,
-// Interrupt) still queued when a Run completes or fails, instead of dropping
-// them at its end, so the host can take them with takeQueued and start the
-// next Run with them. A Run that is canceled, or ends on its deadline, still
-// drops them. A message a failed Run took and did not commit counts as still
-// queued, and is kept too. A host that sets it must call takeQueued, or
-// dropQueued, after every Run; Close drops what is left (message_dropped,
-// session_closed).
-func withQueueHandoff() SessionOption {
-	return func(c *sessionConfig) error {
-		if err := c.once("WithQueueHandoff"); err != nil {
-			return err
-		}
-		c.handoff = true
-		return nil
-	}
-}
-
 // keepsQueued says whether a Run that ends with status leaves its queues for
 // the host.
 func (a *Session) keepsQueued(status RunStatus) bool {

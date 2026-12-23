@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/core/ref"
 	"github.com/jinhuang712/gotato/internal/text"
@@ -21,49 +20,6 @@ import (
 // threshold, the pages the preview counts and the read tools all use. A host may
 // put read_result behind call, with WithPickSource; the preview then shows the
 // call the Model makes for it there.
-
-// WithReadBack installs the ReadBack that gives the Session its read tools and
-// its page size, and turns the spill of large Tool Results on. A later call
-// replaces an earlier one. NewSession fails with CodeInvalidArgument when its
-// PageBytes is below 1 or it panics. Its Tools are asked with every other
-// ToolSource, so a Tool ID it shares with another fails the Session whole.
-func WithReadBack(readBack ReadBack) SessionOption {
-	return func(c *sessionConfig) error {
-		if readBack == nil {
-			return runtimeError(models.CodeInvalidArgument, "WithReadBack", "ReadBack is nil", nil)
-		}
-		c.readBack = readBack
-		return nil
-	}
-}
-
-// installReadBack adds the ReadBack to the ToolSources and returns the page
-// size it owns, 0 when none is installed.
-func (c *sessionConfig) installReadBack() (int, error) {
-	if c.readBack == nil {
-		return 0, nil
-	}
-	page, err := hostValue("ReadBack.PageBytes", c.readBack.PageBytes)
-	if err != nil {
-		return 0, runtimeError(models.CodeInvalidArgument, "WithReadBack", "ReadBack.PageBytes failed", err)
-	}
-	if page < 1 {
-		return 0, runtimeError(models.CodeInvalidArgument, "WithReadBack", "ReadBack.PageBytes is below 1", nil)
-	}
-	c.toolSources = append(c.toolSources, c.readBack)
-	return page, nil
-}
-
-// cutRunes returns the first n bytes of s, less a rune cut in half.
-func cutRunes(s string, n int) string {
-	if n >= len(s) {
-		return s
-	}
-	for n > 0 && !utf8.RuneStart(s[n]) {
-		n--
-	}
-	return s[:n]
-}
 
 // spillBody is the text of a result as the spill stores it: its text Parts,
 // joined with a line break.
@@ -83,7 +39,7 @@ func spillBody(content []models.ContentPart) string {
 // first. The same body gives the same preview on every Instance.
 func spillPreview(body string, pages, preview int, firstPage string) string {
 	var b strings.Builder
-	b.WriteString(cutRunes(body, preview))
+	b.WriteString(body[:text.Cut(body, preview)])
 	if !strings.HasSuffix(b.String(), "\n") {
 		b.WriteByte('\n')
 	}

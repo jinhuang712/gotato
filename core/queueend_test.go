@@ -75,7 +75,7 @@ func TestAFailedRunKeepsItsQueueForTheHost(t *testing.T) {
 
 func TestControlBuffersAreBounded(t *testing.T) {
 	t.Parallel()
-	limits := defaultLimits()
+	limits := DefaultLimits()
 	limits.MaxFollowUpMessages = 1
 	limits.MaxSteerMessages = 1
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}
@@ -231,7 +231,7 @@ func TestLeftoverControlMessageIsDropped(t *testing.T) {
 // A full queue produces a MessageRejected and a limit_exceeded error.
 func TestFullQueueRejectsWithAnEvent(t *testing.T) {
 	t.Parallel()
-	limits := defaultLimits()
+	limits := DefaultLimits()
 	limits.MaxFollowUpMessages = 1
 	limits.MaxSteerMessages = 1
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}

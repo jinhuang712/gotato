@@ -58,7 +58,7 @@ func checkLedger(t *testing.T, events []Event) (open []models.MessageID) {
 // rejected.
 func TestConcurrentSteersAtTheLimitNeverQueueThenReject(t *testing.T) {
 	t.Parallel()
-	limits := defaultLimits()
+	limits := DefaultLimits()
 	limits.MaxSteerMessages = 1
 	model := &recordingModel{scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done")}, started: make(chan int, 8), gate: make(chan struct{}, 8)}
 	session, err := NewSession(context.Background(), WithModel(model), WithTools(&scriptedTool{}), WithLimits(limits))
@@ -128,7 +128,7 @@ func TestAFailedCommitSettlesEveryTakenMessage(t *testing.T) {
 	for _, handoff := range []bool{false, true} {
 		for fits := range steers {
 			t.Run(fmt.Sprintf("handoff=%v/commits=%d", handoff, fits), func(t *testing.T) {
-				limits := defaultLimits()
+				limits := DefaultLimits()
 				// The prompt, the tool call and its result are three messages.
 				limits.MaxMessages = uint32(3 + fits)
 				model := &recordingModel{scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done")}, started: make(chan int, 8), gate: make(chan struct{}, 8)}
@@ -208,7 +208,7 @@ func TestAFailedNoticeCommitKeepsTheNoticesBehindIt(t *testing.T) {
 	const notices = 3
 	for fits := range notices {
 		t.Run(fmt.Sprintf("commits=%d", fits), func(t *testing.T) {
-			limits := defaultLimits()
+			limits := DefaultLimits()
 			// The prompt, then the notices that fit.
 			limits.MaxMessages = uint32(1 + fits)
 			session := newNoticeSession(t, &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}, WithLimits(limits))

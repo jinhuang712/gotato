@@ -93,9 +93,18 @@ type controlQueue struct {
 	seq    uint64
 }
 
-func newControlQueue(steer, followUp, notice int) *controlQueue {
-	return &controlQueue{limit: [controlKinds]int{kindSteer: steer, kindFollowUp: followUp, kindNotice: notice}}
+func newControlQueue(limits Limits) *controlQueue {
+	return &controlQueue{limit: [controlKinds]int{
+		kindSteer: controlCapacity(limits.MaxSteerMessages), kindFollowUp: controlCapacity(limits.MaxFollowUpMessages), kindNotice: controlCapacity(limits.MaxNotices),
+	}}
 }
+
+// maxControlCapacity bounds the control queues, whatever the configured limit.
+const maxControlCapacity = 1024
+
+// controlCapacity is a configured limit of messages that wait, as the queue
+// applies it.
+func controlCapacity(limit uint32) int { return int(min(limit, maxControlCapacity)) }
 
 // count returns the messages of kind that wait. The caller holds mu.
 func (q *controlQueue) count(kind controlKind) int {

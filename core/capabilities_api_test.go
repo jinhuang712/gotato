@@ -116,6 +116,8 @@ func TestNewSessionRefusesASingleValuedOptionGivenTwice(t *testing.T) {
 		{"WithLimits", func() core.SessionOption { return core.WithLimits(core.Limits{}) }},
 		{"WithContextBuilder", func() core.SessionOption { return core.WithContextBuilder(core.FullHistoryContext()) }},
 		{"WithToolFilter", func() core.SessionOption { return core.WithToolFilter(func(string) bool { return true }) }},
+		{"WithReadBack", func() core.SessionOption { return core.WithReadBack(pagedReadBack{}) }},
+		{"WithToolSearcher", func() core.SessionOption { return core.WithToolSearcher(noSearcher{}) }},
 		{"WithTranscript", func() core.SessionOption { return core.WithTranscript(&declaredTranscript{}) }},
 		{"WithFeed", func() core.SessionOption { return withFeed(newFeed(nil)) }},
 		{"WithRequestID", func() core.SessionOption { return withRequestID("r") }},
@@ -138,6 +140,37 @@ func TestNewSessionRefusesASingleValuedOptionGivenTwice(t *testing.T) {
 				t.Fatalf("err = %v, want invalid_argument naming %s", err, c.name)
 			}
 		})
+	}
+}
+
+// pagedReadBack is a ReadBack with a page size and no Tools.
+type pagedReadBack struct{}
+
+func (pagedReadBack) Tools(context.Context) ([]models.Tool, error) { return nil, nil }
+func (pagedReadBack) PageBytes() int                               { return 1 }
+
+// noSearcher is a ToolSearcher that finds nothing.
+type noSearcher struct{}
+
+func (noSearcher) Search(context.Context, string, []models.ToolSpec) ([]string, error) {
+	return nil, nil
+}
+
+// An option given nil is refused by its own name, so a value that was never set
+// does not pass for a setting.
+func TestNewSessionRefusesAnOptionGivenNil(t *testing.T) {
+	t.Parallel()
+	for name, option := range map[string]core.SessionOption{
+		"WithModel": core.WithModel(nil), "WithTools": core.WithTools(nil), "WithContextBuilder": core.WithContextBuilder(nil),
+		"WithExtension": core.WithExtension(nil), "WithTranscript": core.WithTranscript(nil), "WithReadBack": core.WithReadBack(nil),
+		"WithToolSet": core.WithToolSet(nil), "WithFoldedToolSet": core.WithFoldedToolSet(nil), "WithActiveToolSet": core.WithActiveToolSet(nil),
+		"WithToolSource": core.WithToolSource(nil), "WithPickSource": core.WithPickSource(nil), "WithToolSearcher": core.WithToolSearcher(nil),
+		"WithToolFilter": core.WithToolFilter(nil), "WithRunStart": withRunStart(nil), "WithFeed": withFeed(nil),
+	} {
+		_, err := core.NewSession(t.Context(), option)
+		if !models.IsCode(err, models.CodeInvalidArgument) || !strings.Contains(err.Error(), "("+name+")") {
+			t.Errorf("%s(nil): err = %v, want invalid_argument naming it", name, err)
+		}
 	}
 }
 

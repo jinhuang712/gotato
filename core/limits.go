@@ -1,7 +1,7 @@
 package core
 
 import (
-	"context"
+	"cmp"
 	"time"
 )
 
@@ -19,8 +19,8 @@ type Limits struct {
 	MaxSteerMessages    uint32
 	MaxFollowUpMessages uint32
 	// MaxNotices bounds the notices that wait for the next model call
-	// (Session.Notice). Gotato's own notices are not
-	// queued and not bounded by it.
+	// (Session.Notice). Gotato's own notices are not queued and not bounded by
+	// it.
 	MaxNotices uint32
 	// MaxTruncatedContinuations bounds, per Run, how many Turns that stopped
 	// at the Model's output limit without a Tool Call are continued with
@@ -46,18 +46,6 @@ type Limits struct {
 	SpillPreviewBytes uint32
 }
 
-// TruncatedContinuationText is the text of the continue notice a Run goes on
-// with after a Turn stopped at the output limit without a Tool Call (see
-// Limits.MaxTruncatedContinuations), when the reply held no text: the Model
-// ran out of room while it reasoned.
-const TruncatedContinuationText = "Your last reply hit the output limit before any text. Keep your reasoning short this time, then call a tool or write your answer, going on from any part already written above."
-
-// TruncatedContinuationMidText is the text of the continue notice when the
-// reply stopped in the middle of its text. A Model told only that it was cut
-// off begins its answer again; told where the text stops, it goes on from
-// there.
-const TruncatedContinuationMidText = "Your last reply hit the output limit mid-text. Go on exactly where the text stops, and repeat nothing."
-
 // DefaultLimits returns the limits a Session applies. A zero field of
 // Limits always means its default, with or without WithLimits, so
 // WithLimits(Limits{MaxParallelTools: 4}) changes that one field and
@@ -72,9 +60,7 @@ const TruncatedContinuationMidText = "Your last reply hit the output limit mid-t
 // a result are exempt from MaxMessages, MaxMessageBytes and
 // MaxTranscriptBytes: the Run may be ending on one of those limits, and a Tool
 // call without a result would make every later request invalid.
-func DefaultLimits() Limits { return defaultLimits() }
-
-func defaultLimits() Limits {
+func DefaultLimits() Limits {
 	return Limits{
 		MaxMessages:         defaultMaxMessages,
 		MaxMessageBytes:     defaultMaxMessageBytes,
@@ -101,18 +87,8 @@ const (
 	// defaultCallDeadline is the default of both ModelCallDeadline and
 	// ToolCallDeadline.
 	defaultCallDeadline = 2 * time.Minute
-)
-
-// defaultSpillPreviewBytes is Limits.SpillPreviewBytes by default: the
-// start of a spilled result that stays in the Context, about 2K tokens (bytes
-// divided by 4).
-const defaultSpillPreviewBytes = 8000
-
-// A Tool's progress reports are bounded per call: past either cap they are
-// dropped, and the call goes on.
-const (
-	maxToolProgressBytes   = 1 << 20
-	maxToolProgressUpdates = 1000
+	// defaultSpillPreviewBytes is about 2K tokens (bytes divided by 4).
+	defaultSpillPreviewBytes = 8000
 )
 
 // maxEndedCallGrace is the longest a Run waits, once the ctx of a Tool call
@@ -132,50 +108,16 @@ func (l Limits) endedCallGrace() time.Duration {
 // withDefaults returns l with every zero field set to its default.
 // MaxTruncatedContinuations is the one field whose default is zero.
 func (l Limits) withDefaults() Limits {
-	d := defaultLimits()
-	l.MaxMessages = orDefault(l.MaxMessages, d.MaxMessages)
-	l.MaxMessageBytes = orDefault(l.MaxMessageBytes, d.MaxMessageBytes)
-	l.MaxTranscriptBytes = orDefault(l.MaxTranscriptBytes, d.MaxTranscriptBytes)
-	l.MaxSteerMessages = orDefault(l.MaxSteerMessages, d.MaxSteerMessages)
-	l.MaxFollowUpMessages = orDefault(l.MaxFollowUpMessages, d.MaxFollowUpMessages)
-	l.MaxNotices = orDefault(l.MaxNotices, d.MaxNotices)
-	l.MaxParallelTools = orDefault(l.MaxParallelTools, d.MaxParallelTools)
-	l.ModelCallDeadline = orDefault(l.ModelCallDeadline, d.ModelCallDeadline)
-	l.ToolCallDeadline = orDefault(l.ToolCallDeadline, d.ToolCallDeadline)
-	l.SpillPreviewBytes = orDefault(l.SpillPreviewBytes, d.SpillPreviewBytes)
+	d := DefaultLimits()
+	l.MaxMessages = cmp.Or(l.MaxMessages, d.MaxMessages)
+	l.MaxMessageBytes = cmp.Or(l.MaxMessageBytes, d.MaxMessageBytes)
+	l.MaxTranscriptBytes = cmp.Or(l.MaxTranscriptBytes, d.MaxTranscriptBytes)
+	l.MaxSteerMessages = cmp.Or(l.MaxSteerMessages, d.MaxSteerMessages)
+	l.MaxFollowUpMessages = cmp.Or(l.MaxFollowUpMessages, d.MaxFollowUpMessages)
+	l.MaxNotices = cmp.Or(l.MaxNotices, d.MaxNotices)
+	l.MaxParallelTools = cmp.Or(l.MaxParallelTools, d.MaxParallelTools)
+	l.ModelCallDeadline = cmp.Or(l.ModelCallDeadline, d.ModelCallDeadline)
+	l.ToolCallDeadline = cmp.Or(l.ToolCallDeadline, d.ToolCallDeadline)
+	l.SpillPreviewBytes = cmp.Or(l.SpillPreviewBytes, d.SpillPreviewBytes)
 	return l
 }
-
-func orDefault[T comparable](v, def T) T {
-	var zero T
-	if v == zero {
-		return def
-	}
-	return v
-}
-
-// millis returns d in milliseconds, with its sub-millisecond part, as every
-// ...MS field of an Event or a result carries it.
-func millis(d time.Duration) float64 { return float64(d) / float64(time.Millisecond) }
-
-// boundedContext derives a context from parent that ends after duration, or
-// only when canceled when duration is not positive.
-func boundedContext(parent context.Context, duration time.Duration) (context.Context, context.CancelFunc) {
-	if duration > 0 {
-		return context.WithTimeout(parent, duration)
-	}
-	return context.WithCancel(parent)
-}
-
-// controlCapacity turns a configured control-message limit into the limit of a
-// control queue.
-func controlCapacity(limit uint32) int {
-	if limit > maxControlCapacity {
-		return maxControlCapacity
-	}
-	return int(limit)
-}
-
-// maxControlCapacity bounds the control queues, whatever the
-// configured limit.
-const maxControlCapacity = 1024

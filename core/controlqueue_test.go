@@ -8,7 +8,7 @@ import (
 
 func TestAMessagePutBackKeepsItsPlaceAmongTheOthers(t *testing.T) {
 	t.Parallel()
-	q := newControlQueue(4, 4, 4)
+	q := newControlQueue(Limits{MaxSteerMessages: 4, MaxFollowUpMessages: 4, MaxNotices: 4})
 	q.add(control{message: models.Message{ID: "follow"}, source: MessageSourceFollowUp, kind: kindFollowUp})
 	q.add(control{message: models.Message{ID: "steer"}, source: MessageSourceSteer, kind: kindSteer})
 

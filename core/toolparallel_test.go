@@ -42,7 +42,7 @@ func TestParallelToolsCommitInSourceOrder(t *testing.T) {
 	slowRelease := make(chan struct{})
 	first := &namedTool{id: "slow", arrive: arrive, hold: slowRelease, tracker: tracker}
 	second := &namedTool{id: "fast", arrive: arrive, hold: fastRelease, tracker: tracker}
-	limits := defaultLimits()
+	limits := DefaultLimits()
 	limits.MaxParallelTools = 2
 	model := &recordingModel{scripts: [][]models.ModelEvent{parallelCallScript("slow", "fast"), finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTools(first, second), WithLimits(limits))
@@ -154,7 +154,7 @@ func TestSequentialToolRunsAlone(t *testing.T) {
 	aRelease := make(chan struct{})
 	guardRelease := make(chan struct{})
 	bRelease := make(chan struct{})
-	limits := defaultLimits()
+	limits := DefaultLimits()
 	limits.MaxParallelTools = 4
 	tools := []models.Tool{
 		&namedTool{id: "a", arrive: arrive, hold: aRelease, tracker: tracker},
@@ -213,7 +213,7 @@ func TestParallelWorkerBoundIsRespected(t *testing.T) {
 	tracker := &concurrencyTracker{}
 	arrive := make(chan string, 4)
 	release := make(chan struct{})
-	limits := defaultLimits()
+	limits := DefaultLimits()
 	limits.MaxParallelTools = 2
 	tools := []models.Tool{
 		&namedTool{id: "one", arrive: arrive, hold: release, tracker: tracker},

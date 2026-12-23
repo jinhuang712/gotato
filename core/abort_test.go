@@ -191,7 +191,7 @@ func TestAWaitingMessageIsWithdrawn(t *testing.T) {
 // only while it does.
 func TestAnInterruptIsNotWithdrawn(t *testing.T) {
 	t.Parallel()
-	q := newControlQueue(1, 1, 1)
+	q := newControlQueue(Limits{MaxSteerMessages: 1, MaxFollowUpMessages: 1, MaxNotices: 1})
 	message := models.UserMessage("now")
 	message.ID = "now"
 	if !q.add(control{message: message, source: MessageSourceInterrupt, kind: kindSteer}) {

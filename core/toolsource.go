@@ -6,17 +6,6 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// WithToolSource installs a dynamic Tool source.
-func WithToolSource(source ToolSource) SessionOption {
-	return func(c *sessionConfig) error {
-		if source == nil {
-			return runtimeError(models.CodeInvalidArgument, "WithToolSource", "source is nil", nil)
-		}
-		c.toolSources = append(c.toolSources, source)
-		return nil
-	}
-}
-
 // Tools reports the Tools the Session exposes to its Model, as a snapshot
 // sorted by ID. While the Session is idle it is the set its next Turn offers;
 // during a Run it is the set of the most recent Turn. A Tool behind call is not

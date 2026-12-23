@@ -1,10 +1,10 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"math"
 	"slices"
-	"sort"
 	"strings"
 	"unicode"
 
@@ -15,6 +15,8 @@ import (
 // description. A term in the ID counts three times as much as one in the
 // description.
 type bm25Searcher struct{}
+
+var _ ToolSearcher = bm25Searcher{}
 
 const (
 	bm25K1       = 1.2
@@ -102,11 +104,8 @@ func bm25Ranked(docs []bm25Document, scores []float64) []string {
 			order = append(order, i)
 		}
 	}
-	sort.SliceStable(order, func(a, b int) bool {
-		if scores[order[a]] != scores[order[b]] {
-			return scores[order[a]] > scores[order[b]]
-		}
-		return docs[order[a]].id < docs[order[b]].id
+	slices.SortStableFunc(order, func(a, b int) int {
+		return cmp.Or(cmp.Compare(scores[b], scores[a]), cmp.Compare(docs[a].id, docs[b].id))
 	})
 	out := make([]string, len(order))
 	for i, index := range order {

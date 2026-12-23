@@ -21,6 +21,19 @@ const (
 	NoticeReplyCutOff = "reply_cut_off"
 )
 
+// TruncatedContinuationText is the text of the continue notice a Run goes on
+// with after a Turn stopped at the output limit without a Tool Call (see
+// Limits.MaxTruncatedContinuations), when the reply held no text: the Model
+// ran out of room while it reasoned.
+const TruncatedContinuationText = "Your last reply hit the output limit before any text. Keep your reasoning short this time, " +
+	"then call a tool or write your answer, going on from any part already written above."
+
+// TruncatedContinuationMidText is the text of the continue notice when the
+// reply stopped in the middle of its text. A Model told only that it was cut
+// off begins its answer again; told where the text stops, it goes on from
+// there.
+const TruncatedContinuationMidText = "Your last reply hit the output limit mid-text. Go on exactly where the text stops, and repeat nothing."
+
 // ReservedNoticeKind reports whether kind is one of Gotato's own.
 func ReservedNoticeKind(kind string) bool {
 	switch kind {

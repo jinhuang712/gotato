@@ -1,12 +1,7 @@
 package core
 
 import (
-	"crypto/rand"
-	"encoding/binary"
-	"encoding/hex"
 	"maps"
-	"strings"
-	"sync/atomic"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -58,28 +53,6 @@ func (r RunResult) Clone() RunResult {
 	}
 	return out
 }
-
-// nextID returns "<prefix>-<8 hex process nonce>-<counter hex>". The nonce is
-// drawn once per process from crypto/rand, so IDs stay unique across
-// restarts and across processes that share one Session store, while the
-// hyphen-separated counter keeps them ordered, cheap, and visually distinct
-// within a process.
-func nextID(prefix string) string {
-	id := globalID.Add(1)
-	var buf [8]byte
-	binary.BigEndian.PutUint64(buf[:], id)
-	return prefix + "-" + processNonce + "-" + strings.TrimLeft(hex.EncodeToString(buf[:]), "0")
-}
-
-var globalID atomic.Uint64
-
-var processNonce = func() string {
-	var buf [4]byte
-	if _, err := rand.Read(buf[:]); err != nil {
-		panic("gotato: crypto/rand failed: " + err.Error())
-	}
-	return hex.EncodeToString(buf[:])
-}()
 
 func addUsage(total, current models.Usage) models.Usage {
 	total.InputTokens += current.InputTokens

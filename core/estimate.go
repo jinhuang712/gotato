@@ -11,9 +11,6 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// bytesPerToken is the bytes a part counts as one token.
-const bytesPerToken = 4
-
 const (
 	// pixelsPerImageToken is the pixels of an image a model reads as one
 	// token, by Anthropic's rule of width*height/750.
@@ -22,14 +19,15 @@ const (
 	unmeasuredImageTokens = 1600
 )
 
-// contextParts estimates each part of the request built from built: the
+// estimateContext estimates each part of the request built from built: the
 // instruction and the tools come from request, the Messages from built. A
 // piece is sized by the bytes of what the model reads, sent once: the text,
 // a Tool call's ID, Tool and arguments, a Tool Result's output. A Message cut
-// off mid-stream that is not sent (cutOffHidden) counts nowhere. A part is its bytes over 4,
-// rounded up: each tokenizer packs bytes at its own rate, so the parts tell how
-// the request divides and the provider's count of it tells its size.
-func contextParts(built ModelContext, request models.ModelRequest) []ContextPart {
+// off mid-stream that is not sent (cutOffHidden) counts nowhere. A part is its
+// bytes over 4, rounded up: each tokenizer packs bytes at its own rate, so the
+// parts tell how the request divides and the provider's count of it tells its
+// size.
+func estimateContext(built ModelContext, request models.ModelRequest) []ContextPart {
 	var parts partSizes
 	parts.addInstruction(built.System, len(request.SystemInstructions))
 	for _, spec := range request.Tools {
@@ -156,7 +154,7 @@ func (s *partSizes) addMessage(message *models.Message, toolOf map[models.ToolCa
 func (s *partSizes) tokens() []ContextPart {
 	parts := make([]ContextPart, len(s.parts))
 	for i, part := range s.parts {
-		part.Tokens = (s.bytes[i] + bytesPerToken - 1) / bytesPerToken
+		part.Tokens = text.TokensOf(s.bytes[i])
 		parts[i] = part
 	}
 	return parts
@@ -176,13 +174,14 @@ func messageBytes(message *models.Message) int {
 	for _, call := range message.ToolCalls {
 		n += callBytes(call)
 	}
-	if result := message.ToolResult; result != nil {
-		n += len(result.CallID)
-		if n == len(result.CallID) {
-			n += len(result.SafeError)
-		}
+	result := message.ToolResult
+	if result == nil {
+		return n
 	}
-	return n
+	if n == 0 {
+		n = len(result.SafeError)
+	}
+	return n + len(result.CallID)
 }
 
 // partBytes is the bytes of a Part: its text, the bytes that stand for an
@@ -193,7 +192,7 @@ func partBytes(part models.ContentPart) int {
 		return len(part.Text)
 	}
 	if part.Kind == models.ContentKindImage && len(part.Data) > 0 {
-		return imageTokens(part.Data) * bytesPerToken
+		return imageTokens(part.Data) * text.BytesPerToken
 	}
 	return len(part.Data)
 }

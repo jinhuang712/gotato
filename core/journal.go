@@ -20,19 +20,13 @@ func finalContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeoutCause(context.WithoutCancel(ctx), finalWriteTimeout, errFinalWriteTimeout)
 }
 
-// replyPartEvery and replyPartBytes bound how much of a streaming reply a
-// crash can lose: a ReplyPartKept is stored every second, or as soon as this
-// many bytes have streamed, whichever is first.
-const (
-	replyPartEvery = time.Second
-	replyPartBytes = 4096
-)
-
 // memoryJournal numbers the Events of a Session whose Transcript keeps none.
 type memoryJournal struct {
 	mu   sync.Mutex
 	last uint64
 }
+
+var _ Journal = (*memoryJournal)(nil)
 
 func (j *memoryJournal) Write(_ context.Context, events []Event) ([]Event, error) {
 	j.mu.Lock()

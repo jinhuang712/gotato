@@ -85,9 +85,6 @@ func (a *Session) queueMessage(ctx context.Context, operation string, c control)
 // is refused, or it waits, or its Run or its Session ended meanwhile and it is
 // dropped. It returns the number of the Event that says that it waits.
 func (a *Session) accept(ctx context.Context, operation string, c control) (uint64, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	if err := a.life.admissionError(operation); err != nil {
 		return 0, err
 	}

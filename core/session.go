@@ -35,9 +35,6 @@ const (
 // and builds nothing. ctx does not outlive the call; the Session's own Runs
 // take their contexts as before.
 func NewSession(ctx context.Context, options ...SessionOption) (*Session, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	if err := ctx.Err(); err != nil {
 		e := runtimeError(codeForContext(err), "NewSession", "context ended", err)
 		e.NotRun = true
@@ -87,55 +84,11 @@ func newSession(cfg *sessionConfig, caps Capabilities, spillPage int, registry *
 		life:    newSessionLife(),
 		tools:   registry,
 		history: sessionHistory{transcript: cfg.transcript},
-		queue:   newControlQueue(controlCapacity(cfg.limits.MaxSteerMessages), controlCapacity(cfg.limits.MaxFollowUpMessages), controlCapacity(cfg.limits.MaxNotices)),
+		queue:   newControlQueue(cfg.limits),
 		host:    sessionHost{onRunStart: cfg.onRunStart, handoff: cfg.handoff, requestID: cfg.requestID},
 	}
 	a.initEvents(cfg, caps)
 	return a
-}
-
-// apply runs each SessionOption on c in order, skipping nil ones, and stops at
-// the first that fails.
-func (c *sessionConfig) apply(options []SessionOption) error {
-	for _, option := range options {
-		if option == nil {
-			continue
-		}
-		if err := option(c); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// overModelSampling lays c's Sampling over the Model's own defaults.
-func (c *sessionConfig) overModelSampling() error {
-	// The Model's own sampling defaults sit under what WithSampling sets, so
-	// every request carries the whole of it.
-	config, err := hostValue("Model.Config", c.model.Config)
-	if err != nil {
-		return runtimeError(models.CodeInvalidArgument, "NewSession", "the Model's Config failed", err)
-	}
-	c.sampling = samplingOver(c.sampling, config.Sampling)
-	return nil
-}
-
-// transcriptCapabilities gives c a memory Transcript when it has none, and
-// returns what the Transcript declares it can do once they pass the check.
-func (c *sessionConfig) transcriptCapabilities() (Capabilities, error) {
-	if c.transcript == nil {
-		c.transcript = &memoryTranscript{}
-	}
-	// The Transcript declares what it can do; one that stores must declare
-	// every part a store needs, or it is refused here and not weeks later.
-	caps, err := hostValue("Transcript.Capabilities", c.transcript.Capabilities)
-	if err != nil {
-		return Capabilities{}, runtimeError(models.CodeInvalidArgument, "NewSession", "the Transcript's Capabilities failed", err)
-	}
-	if err := caps.check(); err != nil {
-		return Capabilities{}, err
-	}
-	return caps, nil
 }
 
 // sessionIDFor returns the ID the Transcript declares, or a new one.
@@ -202,12 +155,6 @@ type Session struct {
 	// host is what the host set through options.
 	host sessionHost
 }
-
-// A Session is built from parts that each do one job (decision 048): def, life,
-// run, events, history, tools, queue and host. Three of them have a lock:
-// events.mu, run.mu and the queue's own, taken in that order, and no host call
-// is made under any. A part is read and tested alone, and the Session calls
-// them in order.
 
 // sessionDef is what the Agent gave the Session: its Model and instruction,
 // the Context builder, the extensions, the limits, and the Sampling and cache
@@ -316,9 +263,6 @@ func (a *Session) Continue(ctx context.Context) (RunResult, error) {
 // submit takes the admission token, hands a command to the Session goroutine
 // and waits for its RunResult. Only one Run is admitted at a time (CodeBusy).
 func (a *Session) submit(cmd sessionCommand) (RunResult, error) {
-	if cmd.ctx == nil {
-		cmd.ctx = context.Background()
-	}
 	cmd.result = make(chan promptResponse, 1)
 	if err := a.admit(cmd); err != nil {
 		return RunResult{}, err
@@ -350,6 +294,10 @@ func (a *Session) admit(cmd sessionCommand) error {
 	}
 }
 
+// settleGrace is how long Prompt and Continue wait, after their ctx ends, for
+// the Run to settle under it.
+const settleGrace = 5 * time.Second
+
 // settled waits for the RunResult of cmd, which was admitted.
 func settled(cmd sessionCommand) (RunResult, error) {
 	ctx := cmd.ctx
@@ -379,10 +327,6 @@ func notRunBeforeAdmission(cause error, operation string) *models.RuntimeError {
 	e.NotRun = true
 	return e
 }
-
-// settleGrace is how long Prompt and Continue wait, after their ctx ends, for
-// the Run to settle under it.
-const settleGrace = 5 * time.Second
 
 // Transcript returns the Transcript this Session commits to.
 func (a *Session) Transcript() Transcript { return a.history.transcript }

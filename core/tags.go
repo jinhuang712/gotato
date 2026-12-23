@@ -25,5 +25,5 @@ const MetaTag = "gotato.tag"
 // Session's first request on.
 const TagsSentence = "Text inside <system:…>, <segment>, <tool_calls> and <recap> tags is written by the system, not said by the user."
 
-// jsonLessThan is the JSON escape for "<": backslash, u, 0, 0, 3, c.
-const jsonLessThan = "\x5cu003c"
+// jsonLessThan is the JSON escape for "<".
+const jsonLessThan = `\u003c`

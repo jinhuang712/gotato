@@ -110,10 +110,7 @@ type MessagePosition struct {
 // Clone returns a copy of the Segment that shares nothing with it.
 func (s Segment) Clone() Segment {
 	out := s
-	out.Messages = make([]models.Message, len(s.Messages))
-	for i, message := range s.Messages {
-		out.Messages[i] = message.Clone()
-	}
+	out.Messages = cloneMessages(s.Messages)
 	out.ToolCalls = slices.Clone(s.ToolCalls)
 	out.Merged = slices.Clone(s.Merged)
 	return out

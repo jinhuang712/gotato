@@ -101,6 +101,13 @@ func withSafeError(result models.ToolResult, why string) models.ToolResult {
 	return result
 }
 
+// A Tool's progress reports are bounded per call: past either cap they are
+// dropped, and the call goes on.
+const (
+	maxToolProgressBytes   = 1 << 20
+	maxToolProgressUpdates = 1000
+)
+
 // newToolProgress wraps send in the bounds on a Tool's progress reports. A
 // Tool may report from any goroutine, so the counters that bound the reports
 // are guarded.

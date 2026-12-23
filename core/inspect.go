@@ -32,9 +32,6 @@ type ContextInspection struct {
 // a Run. A ContextTransformer whose output depends on the Run or the Turn, or
 // ToolSource that changes during a Run, makes a later Turn differ.
 func (a *Session) InspectContext(ctx context.Context) (ContextInspection, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	if err := ctx.Err(); err != nil {
 		return ContextInspection{}, runtimeError(codeForContext(err), "InspectContext", "context ended", err)
 	}

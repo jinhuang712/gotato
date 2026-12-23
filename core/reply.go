@@ -10,6 +10,14 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
+// replyPartEvery and replyPartBytes bound how much of a streaming reply a
+// crash can lose: a ReplyPartKept is stored every second, or as soon as this
+// many bytes have streamed, whichever is first.
+const (
+	replyPartEvery = time.Second
+	replyPartBytes = 4096
+)
+
 // replyBytes counts the text and the reasoning of a reply.
 func replyBytes(message models.Message) (text, reasoning uint64) {
 	for _, part := range message.Parts {

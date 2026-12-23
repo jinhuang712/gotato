@@ -54,7 +54,7 @@ var allowedImports = map[string][]string{
 	// imports no host.
 	"runtime/profile": {"core", "internal/hostlink", "models", "runtime/compaction", "runtime/record", "runtime/store"},
 	"runtime/host": {
-		"core", "internal/hostlink", "models", "runtime/compaction", "runtime/profile", "runtime/record",
+		"core", "internal/hostlink", "internal/text", "models", "runtime/compaction", "runtime/profile", "runtime/record",
 		"runtime/host/internal/clock", "runtime/host/internal/heartbeat", "runtime/host/internal/runs",
 		"runtime/host/internal/warm", "runtime/store",
 	},

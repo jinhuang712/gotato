@@ -113,9 +113,6 @@ func (f *Feed) lastNumber() uint64 {
 //
 // Subscribe on a closed Feed returns a nil Subscription and io.EOF.
 func (f *Feed) Subscribe(ctx context.Context, options ...SubscribeOption) (Subscription, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	var config subscribeConfig
 	for _, option := range options {
 		if option != nil {

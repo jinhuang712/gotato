@@ -23,34 +23,6 @@ const (
 const pickText = "Find tools beside the ones in your list, and read their definitions. " +
 	"Give words of what you need, an exact name, or the name of a group to list its tools. Run what you find with call."
 
-// WithPickSource installs a ToolSource whose Tools a request never declares: the
-// Model finds them with pick and runs them with call. They may come, go and
-// change between Turns, and the Tool list of a request stays the same bytes.
-// The program that installs one tells the Model what it holds.
-func WithPickSource(source ToolSource) SessionOption {
-	return func(c *sessionConfig) error {
-		if source == nil {
-			return runtimeError(models.CodeInvalidArgument, "WithPickSource", "source is nil", nil)
-		}
-		c.pickSources = append(c.pickSources, source)
-		return nil
-	}
-}
-
-// WithToolSearcher replaces the built-in BM25 search of pick.
-func WithToolSearcher(searcher ToolSearcher) SessionOption {
-	return func(c *sessionConfig) error {
-		if err := c.once("WithToolSearcher"); err != nil {
-			return err
-		}
-		if searcher == nil {
-			return runtimeError(models.CodeInvalidArgument, "WithToolSearcher", "ToolSearcher is nil", nil)
-		}
-		c.toolSearcher = searcher
-		return nil
-	}
-}
-
 // pickTool is the Tool the Model finds other Tools with. It answers from the view
 // that declared it.
 type pickTool struct {

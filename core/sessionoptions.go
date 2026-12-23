@@ -9,46 +9,15 @@ import (
 // SessionOption configures a Session built by NewSession.
 type SessionOption func(*sessionConfig) error
 
-// sessionConfig is what the SessionOptions collect for NewSession.
-type sessionConfig struct {
-	model          models.Model
-	instruction    string
-	tools          []models.Tool
-	toolSets       []toolSetConfig
-	deferToolSets  bool
-	toolSources    []ToolSource
-	pickSources    []ToolSource
-	readBack       ReadBack
-	toolFilter     func(string) bool
-	toolSearcher   ToolSearcher
-	extensions     extensionSet
-	limits         Limits
-	transcript     Transcript
-	contextBuilder ContextBuilder
-	sampling       models.Sampling
-	cacheKey       string
-	maxEffect      models.ToolEffect
-	feed           *Feed
-	onRunStart     func(models.RunID)
-	handoff        bool
-	requestID      string
-	// given holds the single-valued options already applied, so one given twice
-	// is refused (once).
-	given map[string]bool
-}
-
-// once records that a single-valued option was given, and refuses it the second
-// time: a Session has one value of it, and the later one would otherwise
-// replace the earlier in silence (decision 047).
-func (c *sessionConfig) once(option string) error {
-	if c.given[option] {
-		return runtimeError(models.CodeInvalidArgument, option, option+" was given twice; a Session has one", nil)
+// single is a SessionOption that a Session takes once: set puts its value in the
+// config, and refuses one it cannot take.
+func single(option string, set func(*sessionConfig) error) SessionOption {
+	return func(c *sessionConfig) error {
+		if err := c.once(option); err != nil {
+			return err
+		}
+		return set(c)
 	}
-	if c.given == nil {
-		c.given = map[string]bool{}
-	}
-	c.given[option] = true
-	return nil
 }
 
 // withFeed has the Session publish its Events to feed instead of a Feed of
@@ -60,81 +29,81 @@ func (c *sessionConfig) once(option string) error {
 // the Session sends only its deltas; otherwise the Session numbers its Events
 // and sends them all.
 func withFeed(feed *Feed) SessionOption {
-	return func(c *sessionConfig) error {
-		if err := c.once("WithFeed"); err != nil {
-			return err
-		}
+	return single("WithFeed", func(c *sessionConfig) error {
 		if feed == nil {
 			return runtimeError(models.CodeInvalidArgument, "WithFeed", "feed is nil", nil)
 		}
 		c.feed = feed
 		return nil
-	}
+	})
 }
 
 // withRequestID sets the caller's identifier of the request that makes the
 // Session run. Every RunStarted of the Session carries it. The runtime records
 // it and does nothing else with it: it does not look for a repeated one.
 func withRequestID(id string) SessionOption {
-	return func(c *sessionConfig) error {
-		if err := c.once("WithRequestID"); err != nil {
-			return err
-		}
+	return single("WithRequestID", func(c *sessionConfig) error {
 		c.requestID = id
 		return nil
-	}
+	})
 }
 
 // withRunStart calls fn on the Session's goroutine with each Run's ID, as the
 // Run starts and before its first Event. fn must not block. A host uses it
 // to find the Run it started.
 func withRunStart(fn func(models.RunID)) SessionOption {
-	return func(c *sessionConfig) error {
-		if err := c.once("WithRunStart"); err != nil {
-			return err
+	return single("WithRunStart", func(c *sessionConfig) error {
+		if fn == nil {
+			return runtimeError(models.CodeInvalidArgument, "WithRunStart", "fn is nil", nil)
 		}
 		c.onRunStart = fn
 		return nil
-	}
+	})
+}
+
+// withQueueHandoff makes the Session keep the messages (Steer, FollowUp,
+// Interrupt) still queued when a Run completes or fails, instead of dropping
+// them at its end, so the host can take them with takeQueued and start the
+// next Run with them. A Run that is canceled, or ends on its deadline, still
+// drops them. A message a failed Run took and did not commit counts as still
+// queued, and is kept too. A host that sets it must call takeQueued, or
+// dropQueued, after every Run; Close drops what is left (message_dropped,
+// session_closed).
+func withQueueHandoff() SessionOption {
+	return single("WithQueueHandoff", func(c *sessionConfig) error {
+		c.handoff = true
+		return nil
+	})
 }
 
 // withDeferToolSets skips ToolSet resolution during NewSession so the first Run
 // resolves ToolSets inside executeRun after admission.
 func withDeferToolSets() SessionOption {
-	return func(c *sessionConfig) error {
-		if err := c.once("WithDeferToolSets"); err != nil {
-			return err
-		}
+	return single("WithDeferToolSets", func(c *sessionConfig) error {
 		c.deferToolSets = true
 		return nil
-	}
+	})
 }
 
 // WithModel sets the Model the Session calls. NewSession fails when none is
 // set.
 func WithModel(model models.Model) SessionOption {
-	return func(c *sessionConfig) error {
-		if err := c.once("WithModel"); err != nil {
-			return err
-		}
+	return single("WithModel", func(c *sessionConfig) error {
 		if model == nil {
 			return runtimeError(models.CodeInvalidArgument, "WithModel", "model is nil", nil)
 		}
 		c.model = model
 		return nil
-	}
+	})
 }
 
 // WithInstruction sets the system instructions the Session sends with every
 // model call, before the ContextBuilder sees them.
 func WithInstruction(instruction string) SessionOption {
-	return func(c *sessionConfig) error {
-		if err := c.once("WithInstruction"); err != nil {
-			return err
-		}
+	return single("WithInstruction", func(c *sessionConfig) error {
 		c.instruction = instruction
 		return nil
-	}
+	})
 }
 
 // WithSampling sets the sampling and reasoning hints the Session sends on
@@ -142,10 +111,7 @@ func WithInstruction(instruction string) SessionOption {
 // (Model.Config().Sampling) in ModelRequest.Sampling, and a field it leaves
 // unset keeps the default. Provider adapters map the fields they support.
 func WithSampling(options models.Sampling) SessionOption {
-	return func(c *sessionConfig) error {
-		if err := c.once("WithSampling"); err != nil {
-			return err
-		}
+	return single("WithSampling", func(c *sessionConfig) error {
 		if options.Temperature != nil {
 			temperature := *options.Temperature
 			// NaN fails the first comparison; negative and infinite are out of range.
@@ -157,7 +123,7 @@ func WithSampling(options models.Sampling) SessionOption {
 		}
 		c.sampling = options
 		return nil
-	}
+	})
 }
 
 // WithCacheKey sets the ModelRequest.CacheKey the Session sends on every model
@@ -165,13 +131,10 @@ func WithSampling(options models.Sampling) SessionOption {
 // so the provider serves its Turns from one prompt cache. It never changes the
 // prompt.
 func WithCacheKey(key string) SessionOption {
-	return func(c *sessionConfig) error {
-		if err := c.once("WithCacheKey"); err != nil {
-			return err
-		}
+	return single("WithCacheKey", func(c *sessionConfig) error {
 		c.cacheKey = key
 		return nil
-	}
+	})
 }
 
 // WithMaxEffect caps the Effect of the Tools the Session offers. A Tool above
@@ -181,16 +144,13 @@ func WithCacheKey(key string) SessionOption {
 // ToolEffectDestructive, so any lower cap hides it. ToolEffectUnspecified means
 // no cap, which is the default.
 func WithMaxEffect(effect models.ToolEffect) SessionOption {
-	return func(c *sessionConfig) error {
-		if err := c.once("WithMaxEffect"); err != nil {
-			return err
-		}
+	return single("WithMaxEffect", func(c *sessionConfig) error {
 		if !effect.Valid() {
 			return runtimeError(models.CodeInvalidArgument, "WithMaxEffect", "unknown Effect "+string(effect), nil)
 		}
 		c.maxEffect = effect
 		return nil
-	}
+	})
 }
 
 // WithTools adds Tools the Model can call from the first Turn. It fails with
@@ -213,28 +173,22 @@ func WithTools(tools ...models.Tool) SessionOption {
 // WithLimits sets the Session's Limits; a zero field keeps its default. A
 // negative ModelCallDeadline or ToolCallDeadline means no deadline.
 func WithLimits(limits Limits) SessionOption {
-	return func(c *sessionConfig) error {
-		if err := c.once("WithLimits"); err != nil {
-			return err
-		}
+	return single("WithLimits", func(c *sessionConfig) error {
 		c.limits = limits
 		return nil
-	}
+	})
 }
 
 // WithContextBuilder selects the strategy that turns the Transcript into the
 // Model's Context for each Turn. The default is FullHistoryContext.
 func WithContextBuilder(builder ContextBuilder) SessionOption {
-	return func(c *sessionConfig) error {
-		if err := c.once("WithContextBuilder"); err != nil {
-			return err
-		}
+	return single("WithContextBuilder", func(c *sessionConfig) error {
 		if builder == nil {
 			return runtimeError(models.CodeInvalidArgument, "WithContextBuilder", "builder is nil", nil)
 		}
 		c.contextBuilder = builder
 		return nil
-	}
+	})
 }
 
 // WithExtension installs one Extension. A value may implement several
@@ -258,61 +212,31 @@ func WithExtension(extension any) SessionOption {
 	}
 }
 
-// install appends extension to the chain of each Extension interface it
-// implements, and reports whether it implements any.
-func (s *extensionSet) install(extension any) bool {
-	installed := false
-	if typed, ok := extension.(ContextTransformer); ok {
-		s.transformers = append(s.transformers, typed)
-		installed = true
-	}
-	if typed, ok := extension.(MessageConverter); ok {
-		s.converters = append(s.converters, typed)
-		installed = true
-	}
-	if typed, ok := extension.(PreToolUse); ok {
-		s.pre = append(s.pre, typed)
-		installed = true
-	}
-	if typed, ok := extension.(PostToolUse); ok {
-		s.post = append(s.post, typed)
-		installed = true
-	}
-	if typed, ok := extension.(TurnStopper); ok {
-		s.stoppers = append(s.stoppers, typed)
-		installed = true
-	}
-	if typed, ok := extension.(TurnPreparer); ok {
-		s.preparers = append(s.preparers, typed)
-		installed = true
-	}
-	return installed
-}
-
 // WithToolSet installs a ToolSet whose catalog entry lists its description and
 // all its Tool names. The Model finds the Tools it needs with pick and runs
 // them with call.
 func WithToolSet(set models.ToolSet) SessionOption {
-	return withToolSet(set, modeListed)
+	return installToolSet("WithToolSet", set, modeListed)
 }
 
 // WithFoldedToolSet installs a ToolSet whose catalog entry shows only its
 // description and a count of its Tools. The Model lists them by giving pick the
 // ToolSet's name.
 func WithFoldedToolSet(set models.ToolSet) SessionOption {
-	return withToolSet(set, modeFolded)
+	return installToolSet("WithFoldedToolSet", set, modeFolded)
 }
 
 // WithActiveToolSet installs a ToolSet whose Tools are visible always, as if
 // they were base Tools. They are never in the catalog.
 func WithActiveToolSet(set models.ToolSet) SessionOption {
-	return withToolSet(set, modeActive)
+	return installToolSet("WithActiveToolSet", set, modeActive)
 }
 
-func withToolSet(set models.ToolSet, mode installMode) SessionOption {
+// installToolSet is the option named option, which installs set in mode.
+func installToolSet(option string, set models.ToolSet, mode installMode) SessionOption {
 	return func(c *sessionConfig) error {
 		if set == nil {
-			return runtimeError(models.CodeInvalidArgument, "WithToolSet", "ToolSet is nil", nil)
+			return runtimeError(models.CodeInvalidArgument, option, "ToolSet is nil", nil)
 		}
 		c.toolSets = append(c.toolSets, toolSetConfig{set: set, mode: mode})
 		return nil
@@ -328,13 +252,63 @@ func withToolSet(set models.ToolSet, mode installMode) SessionOption {
 // from several goroutines. A keep that panics fails NewSession or the Run with
 // CodeExtensionFailure.
 func WithToolFilter(keep func(toolID string) bool) SessionOption {
-	return func(c *sessionConfig) error {
-		if err := c.once("WithToolFilter"); err != nil {
-			return err
+	return single("WithToolFilter", func(c *sessionConfig) error {
+		if keep == nil {
+			return runtimeError(models.CodeInvalidArgument, "WithToolFilter", "keep is nil", nil)
 		}
 		c.toolFilter = keep
 		return nil
+	})
+}
+
+// WithToolSource installs a dynamic Tool source.
+func WithToolSource(source ToolSource) SessionOption {
+	return func(c *sessionConfig) error {
+		if source == nil {
+			return runtimeError(models.CodeInvalidArgument, "WithToolSource", "source is nil", nil)
+		}
+		c.toolSources = append(c.toolSources, source)
+		return nil
 	}
+}
+
+// WithPickSource installs a ToolSource whose Tools a request never declares: the
+// Model finds them with pick and runs them with call. They may come, go and
+// change between Turns, and the Tool list of a request stays the same bytes.
+// The program that installs one tells the Model what it holds.
+func WithPickSource(source ToolSource) SessionOption {
+	return func(c *sessionConfig) error {
+		if source == nil {
+			return runtimeError(models.CodeInvalidArgument, "WithPickSource", "source is nil", nil)
+		}
+		c.pickSources = append(c.pickSources, source)
+		return nil
+	}
+}
+
+// WithToolSearcher replaces the built-in BM25 search of pick.
+func WithToolSearcher(searcher ToolSearcher) SessionOption {
+	return single("WithToolSearcher", func(c *sessionConfig) error {
+		if searcher == nil {
+			return runtimeError(models.CodeInvalidArgument, "WithToolSearcher", "ToolSearcher is nil", nil)
+		}
+		c.toolSearcher = searcher
+		return nil
+	})
+}
+
+// WithReadBack installs the ReadBack that gives the Session its read tools and
+// its page size, and turns the spill of large Tool Results on. NewSession
+// fails with CodeInvalidArgument when its PageBytes is below 1 or it panics. Its Tools are asked with every other
+// ToolSource, so a Tool ID it shares with another fails the Session whole.
+func WithReadBack(readBack ReadBack) SessionOption {
+	return single("WithReadBack", func(c *sessionConfig) error {
+		if readBack == nil {
+			return runtimeError(models.CodeInvalidArgument, "WithReadBack", "ReadBack is nil", nil)
+		}
+		c.readBack = readBack
+		return nil
+	})
 }
 
 // WithTranscript makes the Session commit to an external Transcript, such as
@@ -351,14 +325,11 @@ func WithToolFilter(keep func(toolID string) bool) SessionOption {
 // its Events in memory (host.Runner does this on purpose for a Run that is
 // not saved).
 func WithTranscript(transcript Transcript) SessionOption {
-	return func(c *sessionConfig) error {
-		if err := c.once("WithTranscript"); err != nil {
-			return err
-		}
+	return single("WithTranscript", func(c *sessionConfig) error {
 		if transcript == nil {
 			return runtimeError(models.CodeInvalidArgument, "WithTranscript", "transcript is nil", nil)
 		}
 		c.transcript = transcript
 		return nil
-	}
+	})
 }

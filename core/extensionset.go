@@ -62,6 +62,37 @@ type extensionSet struct {
 	report func(stage string, err *models.RuntimeError)
 }
 
+// install appends extension to the chain of each Extension interface it
+// implements, and reports whether it implements any.
+func (s *extensionSet) install(extension any) bool {
+	installed := false
+	if typed, ok := extension.(ContextTransformer); ok {
+		s.transformers = append(s.transformers, typed)
+		installed = true
+	}
+	if typed, ok := extension.(MessageConverter); ok {
+		s.converters = append(s.converters, typed)
+		installed = true
+	}
+	if typed, ok := extension.(PreToolUse); ok {
+		s.pre = append(s.pre, typed)
+		installed = true
+	}
+	if typed, ok := extension.(PostToolUse); ok {
+		s.post = append(s.post, typed)
+		installed = true
+	}
+	if typed, ok := extension.(TurnStopper); ok {
+		s.stoppers = append(s.stoppers, typed)
+		installed = true
+	}
+	if typed, ok := extension.(TurnPreparer); ok {
+		s.preparers = append(s.preparers, typed)
+		installed = true
+	}
+	return installed
+}
+
 // prepareTurn runs every TurnPreparer in installation order before a model
 // call, and reports whether any of them rewrote the Transcript, also one that
 // failed after it had. A failure that is already a RuntimeError keeps its code,

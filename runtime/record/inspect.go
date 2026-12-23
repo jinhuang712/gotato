@@ -74,7 +74,7 @@ func reportOf(inspection core.ContextInspection) Report {
 	parts := estimateContext(inspection.Context, inspection.Request)
 	return Report{
 		Parts:            parts,
-		Strategy:         inspection.Context.Metadata["strategy"],
+		Strategy:         inspection.Context.Metadata[hostlink.MetadataStrategy],
 		SourceMessages:   inspection.SourceMessages,
 		SelectedMessages: len(inspection.Context.Messages),
 		ApproxTokens:     partsTotal(parts),

@@ -2,9 +2,12 @@ package core
 
 import (
 	"context"
-	"sort"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/jinhuang712/gotato/internal/hostlink"
 )
 
 // renderBlocks renders Blocks one per line, attributes in sorted order so
@@ -29,12 +32,7 @@ func renderBlocks(blocks []ContextBlock) string {
 func writeTaggedBlock(b *strings.Builder, block ContextBlock) {
 	b.WriteByte('<')
 	b.WriteString(block.Tag)
-	keys := make([]string, 0, len(block.Attrs))
-	for key := range block.Attrs {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
+	for _, key := range slices.Sorted(maps.Keys(block.Attrs)) {
 		b.WriteByte(' ')
 		b.WriteString(key)
 		b.WriteString(`="`)
@@ -70,10 +68,21 @@ func (c ModelContext) renderSystem() string {
 // ContextBuilderFunc adapts a function to ContextBuilder.
 type ContextBuilderFunc func(context.Context, ContextSnapshot) (ModelContext, error)
 
+var _ ContextBuilder = ContextBuilderFunc(nil)
+
 // Build implements ContextBuilder.
 func (f ContextBuilderFunc) Build(ctx context.Context, snapshot ContextSnapshot) (ModelContext, error) {
 	return f(ctx, snapshot)
 }
+
+// The keys of ModelContext.Metadata that every ContextBuilder sets. The Record's
+// inspection reads the first one too.
+const (
+	metadataStrategy = hostlink.MetadataStrategy
+	metadataSource   = "source_messages"
+	metadataSelected = "selected_messages"
+	metadataDropped  = "dropped_messages"
+)
 
 // FullHistoryContext is the default ContextBuilder: the Model sees the whole
 // committed Transcript, append-only. History shrinks only through an
@@ -86,14 +95,11 @@ func FullHistoryContext() ContextBuilder {
 			SystemInstructions: snapshot.SystemInstructions,
 			Messages:           snapshot.Messages,
 			Metadata: map[string]string{
-				"strategy":          "full_history",
-				"source_messages":   count,
-				"selected_messages": count,
-				"dropped_messages":  "0",
+				metadataStrategy: "full_history",
+				metadataSource:   count,
+				metadataSelected: count,
+				metadataDropped:  "0",
 			},
 		}, nil
 	})
 }
-
-// ContextBuilderFunc implements this Extension, which the compiler checks here.
-var _ ContextBuilder = ContextBuilderFunc(nil)

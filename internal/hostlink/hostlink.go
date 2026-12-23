@@ -221,6 +221,10 @@ var (
 	OpenRun any
 )
 
+// MetadataStrategy is the key of core.ModelContext.Metadata under which a
+// ContextBuilder names its strategy.
+const MetadataStrategy = "strategy"
+
 // The calls of the core that the inspection of a Record and the host's own
 // notices make. Each is nil until the core is loaded, and set by its init.
 var (
@@ -241,9 +245,6 @@ var (
 	// NewNotice is func(models.NoticeSource, string, string) models.Message: a
 	// notice Message of the source and kind, holding the text.
 	NewNotice any
-	// NoticeKind is func(string) bool: whether a string can be the kind of a
-	// notice, which the model reads as the name of the notice's tag.
-	NoticeKind any
 	// CutOffNotice is func(models.Message, models.ErrorCode, bool)
 	// (models.Message, bool): the notice that follows a Cut-off reply and
 	// tells the model why it stops there, and false for a reply that gets none.

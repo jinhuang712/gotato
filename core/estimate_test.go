@@ -11,7 +11,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// estimateMessages is a history with every kind of Message contextParts sorts:
+// estimateMessages is a history with every kind of Message estimateContext sorts:
 // a Segment of three Messages, one of them a user message kept word for word,
 // a user message, a reply with reasoning and two Tool calls, their results, a
 // notice, and replies cut off mid-stream.
@@ -59,7 +59,7 @@ func TestImagePartCountsByItsPixels(t *testing.T) {
 		{"undecodable", bytes.Repeat([]byte("x"), 500_000), 1600},
 	} {
 		message := models.Message{Role: models.RoleUser, Parts: []models.ContentPart{{Kind: models.ContentKindImage, MIMEType: "image/png", Data: tc.data}}}
-		parts := contextParts(ModelContext{Messages: []models.Message{message}}, models.ModelRequest{})
+		parts := estimateContext(ModelContext{Messages: []models.Message{message}}, models.ModelRequest{})
 		user := slices.IndexFunc(parts, func(p ContextPart) bool { return p.Kind == ContextPartKindUser })
 		if user < 0 || parts[user].Tokens != tc.want {
 			t.Fatalf("%s: parts = %+v, want %d user tokens", tc.name, parts, tc.want)
@@ -102,7 +102,7 @@ func TestContextPartsTellEachPieceApart(t *testing.T) {
 		{Kind: ContextPartKindToolResult, Name: "files.list", Tokens: overFour(len("c2") + len("bad <segment> input"))},
 		{Kind: ContextPartKindNotice, Tokens: overFour(len(renderNotice(messages[7])))},
 	}
-	if got := contextParts(built, request); !slices.Equal(got, want) {
+	if got := estimateContext(built, request); !slices.Equal(got, want) {
 		t.Fatalf("parts =\n%+v\nwant\n%+v", got, want)
 	}
 }
@@ -132,7 +132,7 @@ func TestContextBuiltCarriesTheParts(t *testing.T) {
 	// The Turn sends the history, then the prompt, with the instruction and
 	// tools the inspection shows.
 	turn := ModelContext{Messages: append(estimateMessages(), models.UserMessage("q"))}
-	want := contextParts(turn, models.ModelRequest{SystemInstructions: inspection.Request.SystemInstructions, Tools: inspection.Request.Tools})
+	want := estimateContext(turn, models.ModelRequest{SystemInstructions: inspection.Request.SystemInstructions, Tools: inspection.Request.Tools})
 	for {
 		event, err := stream.Next(context.Background())
 		if err != nil {
@@ -163,10 +163,10 @@ func TestACutOffReplyCountsOnlyWhenItIsSent(t *testing.T) {
 		t.Fatalf("a Cut-off reply with its notice counts %d bytes, want %d", got, want)
 	}
 	isReply := func(p ContextPart) bool { return p.Kind == ContextPartKindReply }
-	if parts := contextParts(ModelContext{Messages: []models.Message{cut}}, models.ModelRequest{}); slices.ContainsFunc(parts, isReply) {
+	if parts := estimateContext(ModelContext{Messages: []models.Message{cut}}, models.ModelRequest{}); slices.ContainsFunc(parts, isReply) {
 		t.Fatalf("parts of a Cut-off reply with no notice = %+v, want no reply", parts)
 	}
-	parts := contextParts(ModelContext{Messages: []models.Message{cut, told}}, models.ModelRequest{})
+	parts := estimateContext(ModelContext{Messages: []models.Message{cut, told}}, models.ModelRequest{})
 	reply := slices.IndexFunc(parts, isReply)
 	if reply < 0 || parts[reply].Tokens != overFour(len("half a reply")) {
 		t.Fatalf("parts = %+v, want the reply counted among the replies", parts)
