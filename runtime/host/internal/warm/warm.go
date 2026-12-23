@@ -111,8 +111,7 @@ func (c *Cache[V]) Put(id, agent string, value V, plan Plan[V]) *Entry[V] {
 		return nil
 	}
 	if old := c.entries[id]; old != nil {
-		old.stopTimers()
-		c.order.Remove(old.place)
+		c.dropLocked(old)
 	}
 	c.entries[id] = entry
 	entry.place = c.order.PushBack(entry)
@@ -134,7 +133,7 @@ func (c *Cache[V]) Take(id string) *Entry[V] {
 	if entry == nil {
 		return nil
 	}
-	c.drop(entry)
+	c.dropLocked(entry)
 	return entry
 }
 
@@ -145,11 +144,13 @@ func (c *Cache[V]) Remove(entry *Entry[V]) bool {
 	if c.entries[entry.ID] != entry {
 		return false
 	}
-	c.drop(entry)
+	c.dropLocked(entry)
 	return true
 }
 
-func (c *Cache[V]) drop(entry *Entry[V]) {
+// dropLocked removes entry, stops its timers and lets no idle compaction begin on
+// it any more. The caller holds mu.
+func (c *Cache[V]) dropLocked(entry *Entry[V]) {
 	delete(c.entries, entry.ID)
 	c.order.Remove(entry.place)
 	entry.stopTimers()
@@ -158,9 +159,8 @@ func (c *Cache[V]) drop(entry *Entry[V]) {
 	entry.mu.Unlock()
 }
 
-// Close says the Runner has let every copy go: from now on Put keeps none. It
-// removes none itself, since dropping a copy needs its idle compaction
-// canceled first, which the Runner does.
+// Close makes Put keep no copy from now on. It removes none itself, since the
+// idle compaction of a copy is to be canceled first (CancelIdle).
 func (c *Cache[V]) Close() {
 	c.mu.Lock()
 	c.closed = true

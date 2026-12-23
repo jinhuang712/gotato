@@ -123,7 +123,7 @@ func (l *sessionLocks) release(id string) {
 func (r *Runner) sessionLock(ctx context.Context, sessionID string, queue QueuePolicy, fn func() error) error {
 	// A message that arrives while the Session compacts while idle cancels
 	// that compaction and is served first, so it never finds the Session busy.
-	defer r.runs.Locked()()
+	defer r.runs.Enter()()
 	// Runs once the lock and the hold are let go, so the compaction finds the Session free.
 	defer r.compactPastCeiling(sessionID)
 	defer r.recaps.use(sessionID)()

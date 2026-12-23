@@ -160,7 +160,7 @@ func TestDrainRefusesAndWaitsForRunsAndLockedCallers(t *testing.T) {
 		t.Fatal("a table drains before Drain")
 	}
 	checked{t, tb}.mustAdmit(&handle{"a"}, "s1", mem, nil)
-	endLocked := tb.Locked()
+	endLocked := tb.Enter()
 
 	drained, first := tb.Drain()
 	again, second := tb.Drain()

@@ -14,6 +14,7 @@ package runs
 
 import (
 	"errors"
+	"slices"
 	"sync"
 
 	"github.com/jinhuang712/gotato/runtime/host/internal/warm"
@@ -49,13 +50,13 @@ type Table[H comparable, V any] struct {
 	mu       sync.Mutex
 	handles  map[string][]H
 	inflight int
-	// locked counts the callers inside the Session lock, Runs among them:
-	// Compact, Notice, SetToolActive and DeleteSession hold a Claim without
+	// inside counts the callers that take or hold a Session lock, Runs among
+	// them: Compact, Notice, SetToolActive and DeleteSession hold a Claim without
 	// being admitted as Runs, and a drain waits for them too.
-	locked   int
-	draining bool
-	// drained is made by the first Drain and closed once every Run admitted
-	// before it has settled and released its Session.
+	inside int
+	// drained is made by the first Drain, and the table refuses new Runs from
+	// then on. It is closed once every Run admitted before has settled and
+	// released its Session.
 	drained chan struct{}
 	idle    *sync.Cond
 }
@@ -82,7 +83,7 @@ func New[H comparable, V any]() *Table[H, V] {
 func (t *Table[H, V]) Admit(h H, id string, mem Memory[V], decide func(Counts) (release func(), err error)) (victim *warm.Entry[V], release func(), err error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.draining {
+	if t.drained != nil {
 		return nil, nil, ErrDraining
 	}
 	if victim, err = t.boundLocked(id, mem); victim != nil || err != nil {
@@ -102,42 +103,32 @@ func (t *Table[H, V]) Admit(h H, id string, mem Memory[V], decide func(Counts) (
 // warm copy to evict, or ErrOverloaded when none can be, or neither when the
 // Run fits. The caller holds the lock.
 func (t *Table[H, V]) boundLocked(id string, mem Memory[V]) (*warm.Entry[V], error) {
-	limit := mem.MaxSessions
-	if limit <= 0 {
+	if mem.MaxSessions <= 0 {
 		return nil, nil
 	}
-	has := mem.Cache.Get(id) != nil
-	evictable := mem.Cache.Victim(t.busy)
-	if (id == "" || (len(t.handles[id]) == 0 && !has)) && t.liveLocked(mem.Cache) >= limit {
-		if evictable == nil {
-			return nil, ErrOverloaded
-		}
-		return evictable, nil
+	loaded := id != "" && (t.busyLocked(id) || mem.Cache.Get(id) != nil)
+	if loaded || t.liveLocked(mem.Cache) < mem.MaxSessions {
+		return nil, nil
 	}
-	return nil, nil
+	if victim := mem.Cache.Victim(t.busyLocked); victim != nil {
+		return victim, nil
+	}
+	return nil, ErrOverloaded
 }
 
 // countsLocked is the Instance's counts, as the Admitter is given them. The
 // caller holds the lock.
 func (t *Table[H, V]) countsLocked(cache *warm.Cache[V]) Counts {
-	counts := Counts{ActiveRuns: t.inflight, ActiveSessions: t.activeLocked()}
-	if cache != nil {
-		counts.WarmSessions = cache.Len()
-	}
-	return counts
+	return Counts{ActiveRuns: t.inflight, ActiveSessions: t.activeLocked(), WarmSessions: cache.Len()}
 }
 
-// busy says a Session has an admitted Run. The caller holds the lock.
-func (t *Table[H, V]) busy(id string) bool { return len(t.handles[id]) > 0 }
+// busyLocked says a Session has an admitted Run. The caller holds the lock.
+func (t *Table[H, V]) busyLocked(id string) bool { return len(t.handles[id]) > 0 }
 
 // liveLocked counts the Sessions the Instance keeps: those with an admitted
 // Run, and the warm ones without.
 func (t *Table[H, V]) liveLocked(cache *warm.Cache[V]) int {
-	n := t.activeLocked()
-	if cache != nil {
-		n += cache.Idle(t.busy)
-	}
-	return n
+	return t.activeLocked() + cache.Idle(t.busyLocked)
 }
 
 // activeLocked counts the Sessions with an admitted Run. Runs that create a
@@ -162,7 +153,7 @@ func (t *Table[H, V]) Victim(cache *warm.Cache[V], limit int) *warm.Entry[V] {
 	if cache.Len() <= limit {
 		return nil
 	}
-	return cache.Victim(t.busy)
+	return cache.Victim(t.busyLocked)
 }
 
 // Done ends the count of one admitted Run, after the Run has released its
@@ -176,16 +167,16 @@ func (t *Table[H, V]) Done() {
 	t.mu.Unlock()
 }
 
-// Locked counts a caller that takes, or waits for, a Session lock; the
-// returned func ends it. A drain waits until none is left.
-func (t *Table[H, V]) Locked() func() {
+// Enter counts a caller that takes, or waits for, a Session lock, until it calls
+// leave. A drain waits until none is left.
+func (t *Table[H, V]) Enter() (leave func()) {
 	t.mu.Lock()
-	t.locked++
+	t.inside++
 	t.mu.Unlock()
 	return func() {
 		t.mu.Lock()
-		t.locked--
-		if t.locked == 0 {
+		t.inside--
+		if t.inside == 0 {
 			t.idle.Broadcast()
 		}
 		t.mu.Unlock()
@@ -196,7 +187,7 @@ func (t *Table[H, V]) Locked() func() {
 func (t *Table[H, V]) Of(id string) []H {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return append([]H(nil), t.handles[id]...)
+	return slices.Clone(t.handles[id])
 }
 
 // All returns every admitted Run.
@@ -231,17 +222,11 @@ func (t *Table[H, V]) Remove(h H, id string) {
 }
 
 func (t *Table[H, V]) removeLocked(h H, id string) {
-	list := t.handles[id]
-	for i, candidate := range list {
-		if candidate == h {
-			list = append(list[:i], list[i+1:]...)
-			break
-		}
-	}
-	if len(list) == 0 {
+	left := slices.DeleteFunc(t.handles[id], func(other H) bool { return other == h })
+	if len(left) == 0 {
 		delete(t.handles, id)
 	} else {
-		t.handles[id] = list
+		t.handles[id] = left
 	}
 }
 
@@ -263,17 +248,16 @@ func (t *Table[H, V]) ActiveSessions() int {
 func (t *Table[H, V]) Draining() bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return t.draining
+	return t.drained != nil
 }
 
 // Drain makes the table refuse new Runs, and returns a channel closed once
-// every Run admitted before, and every caller of Locked, is done. The first
+// every Run admitted before, and every caller that entered, is done. The first
 // call starts the wait and reports first; a later one returns the same
 // channel.
 func (t *Table[H, V]) Drain() (done <-chan struct{}, first bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.draining = true
 	if t.drained != nil {
 		return t.drained, false
 	}
@@ -281,7 +265,7 @@ func (t *Table[H, V]) Drain() (done <-chan struct{}, first bool) {
 	t.drained = drained
 	go func() {
 		t.mu.Lock()
-		for t.inflight > 0 || t.locked > 0 {
+		for t.inflight > 0 || t.inside > 0 {
 			t.idle.Wait()
 		}
 		t.mu.Unlock()

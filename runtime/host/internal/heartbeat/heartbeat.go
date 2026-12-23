@@ -26,13 +26,18 @@ import (
 // is bounded by the time between two.
 const beatsPerTTL = 3
 
+// guardMargin is the part of the TTL, one fifth, by which the guard gives up
+// before the row can expire: a write it let through ends before the store lets
+// another Instance take the Sessions.
+const guardMargin = 5
+
 // ErrLapsed refuses a write once this Instance cannot show that its row is
 // alive: another Instance may hold its Sessions by now.
-var ErrLapsed = lostRow("service: this instance's liveness row may have expired")
+var ErrLapsed = lostRow("host: this instance's liveness row may have expired")
 
 // ErrClosed refuses a write once Close has removed this Instance's row. It is
 // a conflict, as ErrLapsed is.
-var ErrClosed = lostRow("service: the runner is closed")
+var ErrClosed = lostRow("host: the runner is closed")
 
 // lostRow builds a refusal of a write that carries conflict and wraps
 // store.ErrConflict, so the checks for a lost race match it as they match a
@@ -118,9 +123,10 @@ func (r *Row) newName() string {
 	return r.cfg.Label + "-" + text.NewID()[:8]
 }
 
-// stale reports whether the last renewal is older than the TTL less a margin.
+// stale reports whether the last renewal is older than the TTL less guardMargin.
+// The caller holds mu.
 func (r *Row) stale() bool {
-	return clock.Since(r.cfg.Clock, r.lastSent) > r.cfg.TTL-r.cfg.TTL/5
+	return clock.Since(r.cfg.Clock, r.lastSent) > r.cfg.TTL-r.cfg.TTL/guardMargin
 }
 
 // Lapsed reports whether the Instance cannot show now that its row is alive:
@@ -158,7 +164,8 @@ func (r *Row) Live(ctx context.Context) error {
 	if r.closed {
 		// Closed while this first renewal was on its way: remove the row it
 		// may have written.
-		_ = r.cfg.Store.Beat(ctx, store.InstanceRow{ID: r.instance}, 0)
+		// [LIMITATION] the removal is best effort: a row that stays expires at its TTL.
+		_ = r.remove(ctx, r.instance)
 		return ErrClosed
 	}
 	if r.started {
@@ -212,7 +219,7 @@ func (r *Row) renew(ctx context.Context) error {
 	}
 	closed := r.closed
 	r.mu.Unlock()
-	// [OWNERSHIP] an expired Liveness row is written again, or this Instance's Claims would be taken over.
+	// [OWNERSHIP] a row that expired never comes back: a new name is registered, and the Claims of the old one are dead.
 	if errors.Is(err, store.ErrExpired) && !closed {
 		return r.reregister(ctx, row)
 	}
@@ -234,7 +241,7 @@ func (r *Row) reregister(ctx context.Context, old store.InstanceRow) error {
 		// row just written belongs to no one.
 		r.mu.Unlock()
 		// [LIMITATION] the removal is best effort: a row that stays expires at its TTL.
-		_ = r.cfg.Store.Beat(ctx, store.InstanceRow{ID: row.ID}, 0)
+		_ = r.remove(ctx, row.ID)
 		return nil
 	}
 	r.instance = row.ID
@@ -243,7 +250,7 @@ func (r *Row) reregister(ctx context.Context, old store.InstanceRow) error {
 	r.lastSent = sent
 	r.mu.Unlock()
 	// [LIMITATION] the removal is best effort: an expired row that stays is not alive, only kept.
-	_ = r.cfg.Store.Beat(ctx, store.InstanceRow{ID: old.ID}, 0)
+	_ = r.remove(ctx, old.ID)
 	// A warm copy holds no Claim, but resumes with the old name.
 	if r.cfg.OnRename != nil {
 		r.cfg.OnRename()
@@ -251,15 +258,14 @@ func (r *Row) reregister(ctx context.Context, old store.InstanceRow) error {
 	return nil
 }
 
-// Guard refuses a write once the last renewal is older than the TTL less a
-// margin, or the row has expired, so a paused or cut-off Instance stops before
-// the store could have let another Instance take its Sessions. It is Guard for
+// Guard refuses a write once the last renewal is older than the TTL less
+// guardMargin, or the row has expired, so a paused or cut-off Instance stops
+// before the store could have let another Instance take its Sessions. It guards
 // the Writer of one name: once the Row has a new name, the Writers of the old
-// one are refused for good, as their Claims are dead. An empty name is the
-// Row's own.
+// one are refused for good, as their Claims are dead.
 func (r *Row) Guard(name string) error {
 	r.mu.Lock()
-	if name != "" && name != r.instance {
+	if name != r.instance {
 		r.mu.Unlock()
 		return ErrLapsed
 	}
@@ -279,6 +285,11 @@ func (r *Row) Guard(name string) error {
 	return ErrLapsed
 }
 
+// remove removes the row of name from the store, which a TTL of zero asks for.
+func (r *Row) remove(ctx context.Context, name string) error {
+	return r.cfg.Store.Beat(ctx, store.InstanceRow{ID: name}, 0)
+}
+
 // MarkDraining sets the draining mark in the Instance's row, so every Instance
 // can see that it is leaving. An Instance that has not written yet has no row,
 // and its renewals carry the mark once they start.
@@ -293,7 +304,7 @@ func (r *Row) MarkDraining(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, r.cfg.TTL/beatsPerTTL)
 	defer cancel()
 	if err := r.renew(ctx); err != nil {
-		return fmt.Errorf("service: marking the liveness row draining: %w", err)
+		return fmt.Errorf("host: marking the liveness row draining: %w", err)
 	}
 	return nil
 }
@@ -314,7 +325,7 @@ func (r *Row) Close(ctx context.Context) error {
 		return nil
 	}
 	ticker.Stop()
-	err := r.cfg.Store.Beat(ctx, store.InstanceRow{ID: name}, 0)
+	err := r.remove(ctx, name)
 	if errors.Is(err, store.ErrExpired) {
 		// A store that keeps an ended row refuses an expired one.
 		return nil
