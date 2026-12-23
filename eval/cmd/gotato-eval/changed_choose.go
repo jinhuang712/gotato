@@ -23,25 +23,32 @@ type trigger struct {
 // Any other file plays no trial: its Tier 0 tests cover it.
 var triggers = []trigger{
 	// The tools of a machine, their descriptions and the cutting of their
-	// output. The contract describes their arguments.
-	{paths: []string{"harness/sandbox/", "harness/contract/contract.go"}, suites: []string{"smoke", "edit"}},
-	// How view sends an image: its rule, its cutting and its text.
+	// output. The contract describes their arguments, and harness/internal/tool
+	// reads those of every tool of the harness.
+	{paths: []string{"harness/sandbox/", "harness/internal/tool/", "harness/contract/contract.go"}, suites: []string{"smoke", "edit"}},
+	// How view sends an image: its rule, its formats, its cutting and its text.
 	{
 		paths: []string{
 			"harness/sandbox/view", "harness/sandbox/image", "harness/sandbox/detail",
-			"harness/sandbox/region", "harness/sandbox/tiles",
+			"harness/sandbox/region", "harness/sandbox/tiles", "harness/sandbox/picture",
+			"harness/sandbox/png", "harness/sandbox/jpeg", "harness/sandbox/exif", "harness/sandbox/webp",
 		},
 		suites: []string{"image"},
 	},
 	// The tools of the web. Their task reads the live web.
 	{paths: []string{"harness/web/"}, suites: []string{"web"}},
 	// MCP server pool, daemon routes, and MCP adapter. harness/cmd is the module
-	// of the commands, which holds the MCP servers and gives them to gotato;
-	// harness/mcppool is where an older tree keeps the pool.
-	{paths: []string{"adapters/mcp/", "harness/cmd/", "harness/mcppool/", "harness/mcp.go"}, suites: []string{"mcp"}},
-	// The tools behind call: how pick finds one and call runs it, and the
-	// notice that tells the model of them.
-	{paths: []string{"core/pick.go", "core/callthrough.go", "harness/offers.go", "harness/postoffice/tools.go"}, suites: []string{"mcp"}},
+	// of the commands, which holds the MCP servers and gives them to gotato.
+	{paths: []string{"adapters/mcp/", "harness/cmd/", "harness/mcp.go"}, suites: []string{"mcp"}},
+	// The tools behind call: how pick finds one and call runs it, how a text
+	// writes such a call, and the notice that tells the model of them.
+	{
+		paths: []string{
+			"core/pick.go", "core/callthrough.go", "internal/text/callthrough.go",
+			"harness/offers.go", "harness/postoffice/tools.go",
+		},
+		suites: []string{"mcp"},
+	},
 	// The protocol tools and the instruction.
 	{paths: []string{"harness/protocol/", "harness/registry/instruction.go", "harness/registry/render.go"}, suites: []string{"smoke"}},
 	// The spawn tool: its description, its arguments, the scenarios it names
@@ -55,20 +62,21 @@ var triggers = []trigger{
 		suites: []string{"delegation"},
 	},
 	// How the rules and skills of a folder are found and loaded, how a rule
-	// for some paths reaches the model, and the tool that suggests a rule.
+	// for some paths reaches the model and what the letter of it says, and the
+	// tool that suggests a rule.
 	{
 		paths: []string{
 			"harness/registry/", "harness/rules/", "harness/path_rules.go", "harness/postoffice/rules.go",
-			"harness/remember.go", "harness/contract/rule",
+			"harness/remember.go", "harness/contract/rule", "harness/contract/letter.go",
 		},
 		suites: []string{"configuration"},
 	},
-	// The Context, compaction and caching.
+	// The Context, compaction and caching, and the results that settle the
+	// calls of a Run that stopped.
 	{
 		paths: []string{
 			"core/context", "core/segment", "core/spill",
-			"runtime/compaction/compact", "runtime/compaction/auto_compact", "runtime/compaction/context", "runtime/compaction/merge", "runtime/compaction/recap",
-			"runtime/compaction/segment", "runtime/compaction/read_segment", "runtime/record/segment",
+			"runtime/compaction/", "runtime/record/segment", "runtime/record/settle",
 			"runtime/host/compact", "models/wire/cachekey",
 		},
 		suites: []string{"context"},

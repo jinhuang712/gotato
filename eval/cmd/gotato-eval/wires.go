@@ -32,15 +32,16 @@ type wireTrigger struct {
 	wire     catalog.Wire
 }
 
-// wireTriggers are the files that belong to one wire. A file of wireDirs
-// that none names is code every wire runs through.
+// wireTriggers are the files that belong to one wire, those of the sign-in with
+// ChatGPT among them, whose plan speaks Responses. A file of wireDirs that none
+// names is code every wire runs through.
 var wireTriggers = []wireTrigger{
 	{[]string{"models/wire/anthropic"}, catalog.WireAnthropicMessages},
 	{
-		[]string{"models/wire/responses", "harness/accounts/chatgpt", "harness/accounts/signin.go", "harness/accounts/idtoken.go"},
+		[]string{"models/wire/responses", "harness/accounts/openai.go", "harness/accounts/attempt.go", "harness/accounts/signin", "harness/accounts/idtoken.go"},
 		catalog.WireResponses,
 	},
-	{[]string{"models/wire/chat", "models/provider/chat.go"}, catalog.WireChatCompletions},
+	{[]string{"models/wire/chat"}, catalog.WireChatCompletions},
 	{[]string{"models/wire/gemini"}, catalog.WireGemini},
 }
 

@@ -28,9 +28,8 @@ func TestChooseByTheFilesTouched(t *testing.T) {
 		{name: "other code", files: []string{"harness/sessions.go", "eval/metrics/metrics.go", "apps/desktop/window/window.go"}},
 		{name: "a tool", files: []string{"harness/sandbox/edit.go"}, suites: []string{"smoke", "edit"}},
 		{name: "a tool of the web", files: []string{"harness/web/search.go"}, suites: []string{"web"}},
-		{name: "how view sends an image", files: []string{"harness/sandbox/detail.go", "harness/sandbox/view_test.go"}, suites: []string{"smoke", "edit", "image"}},
+		{name: "how view sends an image", files: []string{"harness/sandbox/detail.go", "harness/sandbox/webp.go", "harness/sandbox/view_test.go"}, suites: []string{"smoke", "edit", "image"}},
 		{name: "the MCP adapter", files: []string{"adapters/mcp/transport.go"}, suites: []string{"mcp"}},
-		{name: "the MCP pool", files: []string{"harness/mcppool/pool.go"}, suites: []string{"mcp"}},
 		{name: "the MCP servers of the commands", files: []string{"harness/cmd/mcp/pool.go"}, suites: []string{"mcp"}},
 		{name: "the entry point of gotato", files: []string{"harness/cmd/gotato/main.go"}, suites: []string{"mcp"}},
 		{name: "the module of the commands", files: []string{"harness/cmd/go.mod"}, suites: []string{"mcp"}},
@@ -41,15 +40,15 @@ func TestChooseByTheFilesTouched(t *testing.T) {
 			"harness/scenarios.go", "harness/send.go", "harness/send_wait.go",
 			"harness/control.go", "harness/peek.go", "harness/contract/peek.go",
 		}, suites: []string{"delegation"}},
-		{name: "the tools behind call", files: []string{"core/pick.go", "core/callthrough.go", "harness/offers.go", "harness/postoffice/tools.go"}, suites: []string{"mcp"}},
-		{name: "the tool that suggests a rule", files: []string{"harness/remember.go", "harness/contract/rules.go", "harness/contract/rulenotice.go"}, suites: []string{"configuration"}},
+		{name: "the tools behind call", files: []string{"core/pick.go", "core/callthrough.go", "internal/text/callthrough.go", "harness/offers.go", "harness/postoffice/tools.go"}, suites: []string{"mcp"}},
+		{name: "the tool that suggests a rule", files: []string{"harness/remember.go", "harness/contract/rules.go", "harness/contract/letter.go"}, suites: []string{"configuration"}},
 		{name: "the arguments of the machine's tools", files: []string{"harness/contract/contract.go"}, suites: []string{"smoke", "edit"}},
 		{name: "the instruction", files: []string{"harness/registry/instruction.go"}, suites: []string{"smoke", "configuration"}},
 		{name: "instruction rendering", files: []string{"harness/registry/render.go"}, suites: []string{"smoke", "configuration"}},
 		{name: "a protocol tool", files: []string{"harness/protocol/updatesession.go"}, suites: []string{"smoke"}},
 		{name: "the rule files", files: []string{"harness/rules/order.go"}, suites: []string{"configuration"}},
 		{name: "a rule for some paths", files: []string{"harness/path_rules.go", "harness/postoffice/rules.go"}, suites: []string{"configuration"}},
-		{name: "the Context", files: []string{"core/context.go", "runtime/compaction/compact_cut.go"}, suites: []string{"context"}},
+		{name: "the Context", files: []string{"core/context.go", "runtime/compaction/words.go", "runtime/record/settle.go"}, suites: []string{"context"}},
 		{name: "a task", files: []string{"eval/tasks/sort-downloads/check.py", "eval/tasks/sort-downloads/files/a.txt"}, tasks: []string{"sort-downloads"}},
 	}
 	for _, c := range cases {
@@ -62,6 +61,27 @@ func TestChooseByTheFilesTouched(t *testing.T) {
 		}
 		if (len(got.files) == 0) != (len(c.suites)+len(c.tasks) == 0) {
 			t.Errorf("%s: named %v as choosing", c.name, got.files)
+		}
+	}
+}
+
+// Each path a table names is one of the tree. A file that was renamed would
+// otherwise stop choosing the tasks its change moves, and say nothing.
+func TestEveryPathOfTheTablesIsInTheTree(t *testing.T) {
+	var paths []string
+	for _, tr := range triggers {
+		paths = append(paths, tr.paths...)
+	}
+	for _, tr := range wireTriggers {
+		paths = append(paths, tr.prefixes...)
+	}
+	for _, path := range append(paths, wireDirs...) {
+		found, err := filepath.Glob(filepath.Join("../../..", path+"*"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.ContainsFunc(found, func(name string) bool { return !strings.HasSuffix(name, "_test.go") }) {
+			t.Errorf("no shipped file starts with %s", path)
 		}
 	}
 }
