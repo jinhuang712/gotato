@@ -31,13 +31,13 @@ func (s *Record) keepSpilled(event core.Event) {
 
 // cachedSpill returns the body of the spilled result at seq from the cache of
 // this live Record.
-func (s *Record) cachedSpill(seq uint64) (string, bool) {
+func cachedSpill(s *Record, seq uint64) (string, bool) {
 	return s.spilled.get(seq)
 }
 
 // cacheSpill caches a body read from the store, within defaultSpillCacheBytes
 // of the bodies the store holds.
-func (s *Record) cacheSpill(seq uint64, body string) {
+func cacheSpill(s *Record, seq uint64, body string) {
 	s.spilled.put(seq, body)
 	s.spilled.trim(s.Head(), defaultSpillCacheBytes)
 }

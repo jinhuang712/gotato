@@ -6,12 +6,12 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// startedCall scopes a ToolStarted event to the post-checkpoint index of the
-// assistant Message that issued the call, so synthetic CallIDs reused across
+// startedCall scopes a ToolStarted Event to the place of the assistant Message
+// that made the call, among those read since the Checkpoint, so synthetic CallIDs reused across
 // turns cannot alter an earlier Message's repair status.
 type startedCall struct {
-	msgIdx int
-	call   models.ToolCallID
+	reply int
+	call  models.ToolCallID
 }
 
 func lastToolCallIndex(messages []models.Message) int {
@@ -36,7 +36,7 @@ const (
 // with an unanswered call. A call that started is reported as stopped with an
 // unknown outcome, and one that never started as not run. Nothing is written
 // for them: every load works them out the same way, with the same IDs.
-func repair(messages []models.Message, started map[startedCall]bool, prefixLen int) []models.Message {
+func repair(messages []models.Message, started map[startedCall]bool) []models.Message {
 	var out []models.Message
 	for i := 0; i < len(messages); {
 		message := messages[i]
@@ -47,7 +47,7 @@ func repair(messages []models.Message, started map[startedCall]bool, prefixLen i
 			i++
 			continue
 		}
-		out, i = repairCalls(out, messages, i, started, prefixLen)
+		out, i = repairCalls(out, messages, i, started)
 	}
 	if out == nil {
 		return messages
@@ -59,7 +59,7 @@ func repair(messages []models.Message, started map[startedCall]bool, prefixLen i
 // messages[i], the Tool Results right after it and a result for each missing
 // call to out, and returns out and the position to go on from. out stays nil
 // while nothing needed an answer.
-func repairCalls(out, messages []models.Message, i int, started map[startedCall]bool, prefixLen int) ([]models.Message, int) {
+func repairCalls(out, messages []models.Message, i int, started map[startedCall]bool) ([]models.Message, int) {
 	missing, end := missingResults(messages, i)
 	if len(missing) == 0 && out == nil {
 		return nil, i + 1
@@ -69,7 +69,7 @@ func repairCalls(out, messages []models.Message, i int, started map[startedCall]
 	}
 	out = append(out, messages[i:end]...)
 	for _, call := range missing {
-		if started[startedCall{msgIdx: i - prefixLen, call: call.ID}] {
+		if started[startedCall{reply: i, call: call.ID}] {
 			out = append(out, stoppedResult(call))
 		} else {
 			out = append(out, notRunResult(call))

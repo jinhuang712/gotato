@@ -8,12 +8,12 @@ import (
 func (s *Record) Info() Info {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.infoLocked()
+	return s.listing()
 }
 
-// infoLocked is the listing columns: what a store may index, and nothing that
+// listing is the listing columns: what a store may index, and nothing that
 // a rebuild reads.
-func (s *Record) infoLocked() Info {
+func (s *Record) listing() Info {
 	info := Info{
 		ID:        s.id,
 		ParentID:  s.parentID,

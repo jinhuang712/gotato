@@ -8,13 +8,13 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// defaultEventLimit bounds the Events a Record keeps in memory. Older Events
+// eventLimit bounds the Events a Record keeps in memory. Older Events
 // are dropped first; Runs, Messages, and Usage are never dropped, and the
 // store keeps every Event.
-const defaultEventLimit = 1000
+const eventLimit = 1000
 
 // eventWindow is the window of stored Events a Record keeps in memory, in a
-// ring once it is full. The Record's lock guards it.
+// ring once it is full.
 type eventWindow struct {
 	events []core.Event
 	// head is the position of the oldest Event in events.
@@ -25,27 +25,21 @@ type eventWindow struct {
 
 // retain keeps one Event in the bounded window.
 func (w *eventWindow) retain(event core.Event) {
-	if w.limit < 0 {
-		return
-	}
-	if len(w.events) < w.limit {
+	switch {
+	case w.limit < 0:
+	case len(w.events) < w.limit:
 		w.events = append(w.events, event)
-		return
+	default:
+		w.events[w.head] = event
+		w.head = (w.head + 1) % w.limit
 	}
-	if len(w.events) > w.limit {
-		// A loaded document held more Events than the limit; normalize.
-		w.events = slices.Clone(w.events[len(w.events)-w.limit:])
-		w.head = 0
-	}
-	w.events[w.head] = event
-	w.head = (w.head + 1) % w.limit
 }
 
 // retained returns the retained Events in insertion order. When the ring
 // buffer has wrapped it returns a fresh slice; otherwise it aliases w.events
 // and must only be read under the lock.
 func (w *eventWindow) retained() []core.Event {
-	if w.head == 0 || w.head >= len(w.events) {
+	if w.head == 0 {
 		return w.events
 	}
 	out := make([]core.Event, 0, len(w.events))
@@ -60,8 +54,7 @@ func (w *eventWindow) clear() {
 }
 
 // Events returns the stored Events the Record keeps in memory, in order: the
-// last defaultEventLimit of them. Events are values; do not modify what they
-// point to.
+// last 1,000 of them. Events are values; do not modify what they point to.
 func (s *Record) Events() []core.Event {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -69,25 +62,26 @@ func (s *Record) Events() []core.Event {
 }
 
 // number gives event the next number, keeps it in the window, and queues it
-// as an Entry once the Record is stored. The caller holds the lock.
+// for the next write of a Record that is written.
 func (s *Record) number(event core.Event) core.Event {
 	s.log.last++
 	event = withNumber(event, s.log.last)
 	s.window.retain(withoutBody(event))
-	if s.log.on {
-		s.log.pending = append(s.log.pending, event)
+	if s.journal != nil {
+		s.journal.pending = append(s.journal.pending, event)
 	}
 	s.touch()
 	return event
 }
 
-// emit queues an Event of the Record's own, such as a metadata change, for the
-// next write, once the Record is stored. The caller holds the lock.
-func (s *Record) emit(event core.Event) {
-	if !s.log.on {
-		return
+// queue notes a change of the Record's own, such as one of its metadata, and
+// queues its Event for the next write. A Record that is not written has
+// changed all the same, and queues nothing.
+func (s *Record) queue(event core.Event) {
+	s.touch()
+	if s.journal != nil {
+		s.number(event)
 	}
-	s.number(event)
 }
 
 // Emit queues a stored Event for the next write of the Record's Writer, such
@@ -95,7 +89,9 @@ func (s *Record) emit(event core.Event) {
 func (s *Record) Emit(event core.Event) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.emit(withSession(event, models.SessionID(s.id)))
+	if s.journal != nil {
+		s.number(withSession(event, models.SessionID(s.id)))
+	}
 }
 
 // EventsAfter implements core.EventSource from the Events the Record keeps
@@ -127,13 +123,13 @@ func (s *Record) Write(_ context.Context, events []core.Event) ([]core.Event, er
 	defer s.mu.Unlock()
 	out := make([]core.Event, 0, len(events))
 	for _, event := range events {
-		if mc, ok := event.(core.MetadataChanged); ok && s.metadataUnchangedLocked(mc.Key, mc.Value) {
+		if changed, ok := event.(core.MetadataChanged); ok && s.holds(changed.Key, changed.Value) {
 			continue
 		}
 		written := s.number(withSession(event, models.SessionID(s.id)))
 		out = append(out, written)
 		s.keepSpilled(written)
-		s.foldLive(written)
+		s.fold(written)
 		s.segments.indexMessage(written, written.Head().Time)
 	}
 	return out, nil

@@ -10,31 +10,56 @@ import (
 // The names below left the public API; the external tests reach them here.
 
 var (
-	FromEntries = fromEntries
-	LayerOf     = layerOf
+	LayerOf = layerOf
 )
 
-// CloseWithoutCheckpoint is Record.closeSegment.
+// FromEntries rebuilds a Record from its log, as the writer that goes on with it.
+func FromEntries(entries []Entry) (*Record, error) {
+	rec, err := view(entries)
+	if err == nil {
+		rec.journal = &journal{}
+	}
+	return rec, err
+}
+
+// CloseWithoutCheckpoint closes a Segment that no Checkpoint lists.
 func (s *Record) CloseWithoutCheckpoint(segment core.Segment) (core.Segment, error) {
-	return s.closeSegment(segment)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	number, err := s.segments.numberFor(segment.Number)
+	if err != nil {
+		return core.Segment{}, err
+	}
+	segment.Number = number
+	return s.writeSegment(segment), nil
 }
 
-// CheckpointSegments is Record.checkpointSegments.
+// CheckpointSegments makes the Context the closed Segments of numbers and tail.
 func (s *Record) CheckpointSegments(why core.CompactionWhy, numbers []int, tail []models.Message, compaction *core.Compaction) error {
-	return s.checkpointSegments(why, numbers, tail, compaction)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.segments.check(numbers, core.Segment{Number: -1}); err != nil {
+		return err
+	}
+	s.compact(why, newContext{numbers: numbers, tail: tail}, compaction)
+	return nil
 }
 
-// StartLog turns r's log on, as storing r does.
-func StartLog(r *Record) { r.startLog() }
+// StartLog gives r its journal, as storing r does.
+func StartLog(r *Record) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.startLog("")
+}
 
 // TakePending returns r's pending Entries and marks them stored.
 func TakePending(r *Record) []Entry {
-	entries, _, _, err := r.takePending()
+	entries, _, _, err := takeEntries(r)
 	if err != nil {
 		panic(err)
 	}
 	if len(entries) > 0 {
-		r.stored(entries[len(entries)-1].Seq)
+		stored(r, entries[len(entries)-1].Seq)
 	}
 	return entries
 }
@@ -53,14 +78,14 @@ func ChangeContextInPlace(r *Record, number int) (segmentText string, ok bool) {
 }
 
 // DefaultEventLimit is the number of Events a Record keeps in memory.
-const DefaultEventLimit = defaultEventLimit
+const DefaultEventLimit = eventLimit
 
 // WithEventLimit bounds the Events kept in memory. Zero keeps
 // DefaultEventLimit; a negative value keeps none.
 func WithEventLimit(limit int) Option {
 	return func(s *Record) {
 		if limit == 0 {
-			limit = defaultEventLimit
+			limit = eventLimit
 		}
 		s.window.limit = limit
 	}
@@ -71,9 +96,11 @@ func WithRecordClock(now func() time.Time) Option {
 	return func(s *Record) { s.now = now }
 }
 
-// Checkpoint is Record.checkpoint.
+// Checkpoint makes the Context messages alone, with no Segments.
 func (s *Record) Checkpoint(why core.CompactionWhy, messages []models.Message, compaction *core.Compaction) {
-	s.checkpoint(why, messages, compaction)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.compact(why, newContext{tail: messages}, compaction)
 }
 
 // NotRunToolResult is notRunToolResult.

@@ -5,10 +5,10 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// committedIn returns the Messages that entries up to to committed, each once,
-// without those that a rewind had left behind by then.
-func committedIn(entries []Entry, id string, to uint64) (messages []models.Message, err error) {
-	history, err := historyAt(entries, id, to)
+// committedIn returns the Messages that the entries up to the number end
+// committed, each once, without those that a rewind had left behind by then.
+func committedIn(entries []Entry, id string, end uint64) (messages []models.Message, err error) {
+	history, err := historyAt(entries, id, end)
 	if err != nil {
 		return nil, err
 	}

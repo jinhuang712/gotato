@@ -213,3 +213,51 @@ func TestCutOffReplyRebuiltFromPartsKeepsItsRun(t *testing.T) {
 		t.Fatalf("rebuilt Messages = %+v, want one cut-off reply of run-x", messages)
 	}
 }
+
+// A Record made from a Document goes on where the Document's Events stop, and
+// counts the Runs from before the Checkpoint its source was loaded from.
+func TestARecordFromADocumentGoesOnWhereItStopped(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	st := store.NewMemoryStore()
+	writer, err := store.CreateWriter(ctx, st, record.New(record.WithID("doc")), "instance-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := core.NewHeader("", "run-1", 0)
+	if _, err := writer.Write(ctx, []core.Event{core.RunStarted{Header: run}, core.RunEnded{Header: run, Status: core.RunStatusCompleted}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writer.Record().CloseSegment(core.CompactionWhyOnDemand, rendered(0, "one", "two"), nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	source, err := store.Open(ctx, st, "doc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	written, err := source.Write(ctx, []core.Event{core.TurnStarted{Header: journaltest.Header()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := record.FromDocument(source.Snapshot())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := back.Info().Runs, source.Info().Runs; got != want || want != 1 {
+		t.Errorf("the Record from the Document counts %d Runs, its source %d", got, want)
+	}
+	last := written[0].Head().Number
+	next, err := back.Write(ctx, []core.Event{core.TurnEnded{Header: journaltest.Header()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := next[0].Head().Number; got != last+1 {
+		t.Errorf("the next Event has the number %d, want %d", got, last+1)
+	}
+	if after, err := back.EventsAfter(ctx, last, 0); err != nil || len(after) != 1 {
+		t.Errorf("EventsAfter(%d) = %v, %v, want the new Event", last, after, err)
+	}
+}

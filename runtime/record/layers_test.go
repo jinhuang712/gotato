@@ -13,6 +13,7 @@ const (
 	layerValues     = 1 // what a Record is made of: Entry, Header and the errors
 	layerRecord     = 2 // the Record: its state, its log, its Claim, its Segments, and how it is rebuilt and handed to a writer
 	layerFoundation = 3 // the Context: tokens and inspection
+	layerHandover   = 4 // the calls handed to the packages above, of every layer
 )
 
 // fileLayer gives the layer of every non-test file. A new file fails
@@ -29,21 +30,25 @@ var fileLayer = map[string]int{
 	"committed.go":   layerRecord,
 	"document.go":    layerRecord,
 	"events.go":      layerRecord,
+	"fork.go":        layerRecord,
 	"holder.go":      layerRecord,
 	"record.go":      layerRecord,
-	"record_fold.go": layerRecord,
 	"record_info.go": layerRecord,
 	"record_log.go":  layerRecord,
-	"recordlink.go":  layerRecord,
+	"reader.go":      layerRecord,
 	"repair.go":      layerRecord,
 	"rewind.go":      layerRecord,
 	"run.go":         layerRecord,
 	"segments.go":    layerRecord,
+	"settle.go":      layerRecord,
 	"spilled.go":     layerRecord,
+	"state.go":       layerRecord,
 	"writing.go":     layerRecord,
 	// the Context
 	"inspect.go": layerFoundation,
 	"tokens.go":  layerFoundation,
+	// what the packages above are handed
+	"handover.go": layerHandover,
 }
 
 // knownBackEdges lists the uses that point up, as "user -> used" with the

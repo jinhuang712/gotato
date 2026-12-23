@@ -2,30 +2,23 @@ package record
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/internal/hostlink"
 	"github.com/jinhuang712/gotato/models"
 )
 
-func init() {
-	hostlink.Rewind = func(s *Record, entries []Entry, before, after models.MessageID, drop []string) (core.SessionRewound, error) {
-		return s.rewind(entries, before, after, drop)
-	}
-}
-
 // rewind takes the Record back to where it stood before the Run that the user
-// Message before started, or after the one that after started, and appends
-// the session_rewound Checkpoint that holds it. entries are the Record's whole
-// log. The Context and the notices that waited are as they were then; the metadata, the usage and the count of Runs stay as they are. A
-// notice that waits now and is not among those of then is dropped with a
-// message_dropped Event, and so is one whose kind is in drop.
+// Message before started, or after the one that after started, and appends the
+// session_rewound Checkpoint that holds it. entries are the Record's whole log.
+// The Context and the notices that waited are as they were then; the metadata,
+// the usage and the count of Runs stay as they are. A notice that waits now and
+// is not among those of then is dropped with a message_dropped Event, and so is
+// one whose kind is in drop.
 //
 // Nothing written before is rewritten, and it must not run while a Run is
 // using the Record. When it returns an error, nothing changed.
-func (s *Record) rewind(entries []Entry, before, after models.MessageID, drop []string) (core.SessionRewound, error) {
+func rewind(s *Record, entries []Entry, before, after models.MessageID, drop []string) (core.SessionRewound, error) {
 	kept, err := keptOf(entries, s.ID(), before, after)
 	if err != nil {
 		return core.SessionRewound{}, err
@@ -39,41 +32,16 @@ func (s *Record) rewind(entries []Entry, before, after models.MessageID, drop []
 	defer s.mu.Unlock()
 	for _, notice := range s.notices {
 		if !slices.ContainsFunc(notices, func(n core.PendingNotice) bool { return n.MessageID == notice.MessageID }) {
-			s.emit(core.MessageDropped{Header: s.header(), MessageID: notice.MessageID, Source: core.MessageSourceNotice, Why: core.DropWhyRewound})
+			s.queue(core.MessageDropped{Header: s.header(), MessageID: notice.MessageID, Source: core.MessageSourceNotice, Why: core.DropWhyRewound})
 		}
 	}
-	s.messages, s.segments.used, s.segments.positions = then.messages, then.segments.used, then.segments.positions
-	s.notices, s.totals.lastRunEnd = notices, then.totals.lastRunEnd
-	s.totals.ended, s.totals.endedReply = then.totals.ended, then.totals.endedReply
-	tail := cloneMessages(s.messages[min(s.segments.prefixLen(), len(s.messages)):])
-	s.touch()
-	rewound := core.SessionRewound{
+	s.messages, s.segments.used, s.segments.positions, s.notices = then.messages, then.segments.used, then.segments.positions, notices
+	s.totals.lastRunEnd, s.totals.ended, s.totals.endedReply = then.totals.lastRunEnd, then.totals.ended, then.totals.endedReply
+	rewound := s.checkpoint().rewound(core.SessionRewound{
 		Header: s.header(), Instance: s.log.claim.Instance, Epoch: s.log.claim.Epoch, Before: before, After: after, Kept: kept,
-		Messages: tail, Segments: slices.Clone(s.segments.used), Tail: tailPositions(tail, s.segments.positions),
-		Notices: slices.Clone(s.notices), LastRunEnd: s.totals.lastRunEnd,
-		Metadata: maps.Clone(s.metadata), History: slices.Clone(s.compactions),
-		Runs: s.totals.count(), Usage: s.totals.usage,
-	}
-	s.emit(rewound)
+	})
+	s.queue(rewound)
 	return rewound, nil
-}
-
-// foldRewound folds a session_rewound Checkpoint into the Record's state. The
-// caller has the Record to itself.
-func (s *Record) foldRewound(e core.SessionRewound) {
-	if s.id == "" {
-		// A load that starts at this Checkpoint has not read session_created.
-		s.id = string(e.SessionID)
-	}
-	s.restore(checkpointState{messages: e.Messages, metadata: e.Metadata, compactions: e.History, segments: e.Segments, tail: e.Tail})
-	s.restoreTotals(e.Runs, e.Usage, e.LastRunEnd)
-	s.notices = slices.Clone(e.Notices)
-	if e.Instance != "" {
-		// The writer that holds the Session writes its Checkpoint, so the
-		// Session is busy until a session_released after it says otherwise.
-		s.log.claim = Claim{Instance: e.Instance, Epoch: e.Epoch}
-		s.log.busy = true
-	}
 }
 
 // keptOf returns the number of the last Entry that a Rewind keeps.
@@ -163,7 +131,7 @@ func recordAt(entries []Entry, at uint64) (*Record, error) {
 			segments = append(segments, entry)
 		}
 	}
-	return rebuildRecord(entries[start:], false, segments)
+	return new(reader).read(entries[start:], segments)
 }
 
 // historyAt returns the entries that are part of the history as it stood at

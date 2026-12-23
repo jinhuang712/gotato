@@ -10,7 +10,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// SchemaVersion is the persisted document version written by stores.
+// SchemaVersion is the version of the form of a Document.
 const SchemaVersion = 1
 
 // Document is the serializable form of a Record. Snapshot and FromDocument
@@ -20,10 +20,15 @@ type Document struct {
 	ID            string `json:"id"`
 	ParentID      string `json:"parent_id,omitempty"`
 	// RecordEpoch is the Record's identity as a log (Record.RecordEpoch).
-	RecordEpoch string            `json:"record_epoch,omitempty"`
-	CreatedAt   time.Time         `json:"created_at"`
-	UpdatedAt   time.Time         `json:"updated_at"`
-	Messages    []models.Message  `json:"messages"`
+	RecordEpoch string    `json:"record_epoch,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	// ParentSeq is the position of the parent's log the Record was forked at.
+	ParentSeq uint64           `json:"parent_seq,omitempty"`
+	Messages  []models.Message `json:"messages"`
+	// EarlierRuns counts the Runs that ended before the Checkpoint the Record
+	// was loaded from, whose Run records are not in Runs.
+	EarlierRuns int               `json:"earlier_runs,omitempty"`
 	Runs        []RunInfo         `json:"runs,omitempty"`
 	Events      []core.Event      `json:"events,omitempty"`
 	Usage       models.Usage      `json:"usage"`
@@ -74,13 +79,15 @@ func (s *Record) Snapshot() Document {
 		RecordEpoch:   s.epoch,
 		CreatedAt:     s.createdAt,
 		UpdatedAt:     s.updatedAt,
+		ParentSeq:     s.parentSeq,
 		Messages:      cloneMessages(s.messages),
+		EarlierRuns:   s.totals.baseRuns,
 		Runs:          slices.Clone(s.totals.runs),
 		Events:        slices.Clone(s.window.retained()),
 		Usage:         s.totals.usage,
 		Compactions:   slices.Clone(s.compactions),
 		Metadata:      maps.Clone(s.metadata),
-		Segments:      s.segmentsLocked(),
+		Segments:      s.segments.list(),
 		Seq:           s.log.head,
 	}
 }
@@ -88,7 +95,8 @@ func (s *Record) Snapshot() Document {
 // FromDocument rebuilds a Record from a persisted Document. A Document is a
 // state, not an identity: the Record has an epoch of its own, new, whatever
 // Document.RecordEpoch says, so a writer of a deleted Record can never write
-// into the Record made from its Document.
+// into the Record made from its Document. Its Events go on from the number of
+// the last one the Document holds.
 func FromDocument(doc Document) (*Record, error) {
 	if doc.SchemaVersion == 0 {
 		doc.SchemaVersion = SchemaVersion
@@ -99,44 +107,31 @@ func FromDocument(doc Document) (*Record, error) {
 	if doc.ID == "" {
 		return nil, models.ErrorOf(models.CodeInvalidArgument, "record: document has no id")
 	}
-	s := &Record{
-		id:          doc.ID,
-		epoch:       newEpoch(),
-		parentID:    doc.ParentID,
-		createdAt:   doc.CreatedAt,
-		updatedAt:   doc.UpdatedAt,
-		now:         time.Now,
-		messages:    cloneMessages(doc.Messages),
-		compactions: slices.Clone(doc.Compactions),
-		metadata:    maps.Clone(doc.Metadata),
-		segments:    newSegmentBook(),
-		totals:      runTotals{runs: slices.Clone(doc.Runs), usage: doc.Usage},
-		window:      eventWindow{limit: defaultEventLimit},
-		replay:      replayState{retainRead: true},
-	}
-	for _, run := range s.totals.runs {
-		s.noteEnd(run)
+	s := blank()
+	s.id, s.epoch = doc.ID, newEpoch()
+	s.parentID, s.parentSeq = doc.ParentID, doc.ParentSeq
+	s.createdAt, s.updatedAt = doc.CreatedAt, doc.UpdatedAt
+	if s.createdAt.IsZero() {
+		s.createdAt = s.now().UTC()
 	}
 	for _, segment := range doc.Segments {
 		s.segments.add(segment.Clone())
 		s.segments.used = append(s.segments.used, segment.Number)
 	}
+	if s.segments.prefixLen() > len(doc.Messages) {
+		// [DATA-LOSS] with fewer Messages than its Segments render, where the tail starts would be a guess.
+		return nil, models.ErrorOf(models.CodeInvalidArgument, "record: document holds fewer messages than its segments render")
+	}
+	s.messages = cloneMessages(doc.Messages)
+	s.compactions = slices.Clone(doc.Compactions)
+	s.setMetadata(maps.Clone(doc.Metadata))
+	s.totals = runTotals{runs: slices.Clone(doc.Runs), baseRuns: doc.EarlierRuns, usage: doc.Usage}
+	for _, run := range s.totals.runs {
+		s.noteEnd(run)
+	}
 	for _, event := range doc.Events {
 		s.window.retain(event)
-	}
-	if s.metadata == nil {
-		s.metadata = map[string]string{}
-	}
-	if s.createdAt.IsZero() {
-		s.createdAt = s.now().UTC()
+		s.log.last = max(s.log.last, event.Head().Number)
 	}
 	return s, nil
-}
-
-func cloneMessages(messages []models.Message) []models.Message {
-	out := make([]models.Message, len(messages))
-	for i, message := range messages {
-		out[i] = message.Clone()
-	}
-	return out
 }

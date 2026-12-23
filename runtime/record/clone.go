@@ -2,24 +2,15 @@ package record
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/internal/hostlink"
 	"github.com/jinhuang712/gotato/models"
 )
-
-func init() {
-	hostlink.EntriesBefore = entriesBefore
-	hostlink.EntriesAt = entriesAt
-	hostlink.ViewRecord = view
-	hostlink.Clone = clone
-	hostlink.CloneAt = cloneAt
-	hostlink.OpenRun = func(s *Record) models.RunID { return s.runningID() }
-}
 
 // entriesBefore returns the entries from before the Run that the user Message
 // before started. entries are a Record's whole log.
@@ -94,17 +85,15 @@ func isCutOffNoticeEntry(entry Entry, replySeq uint64) bool {
 // wait go with it, but those of the kinds in drop; a queued message does not.
 // An open Run at the end of entries is refused with busy.
 func clone(entries []Entry, id string, drop []string) (*Record, error) {
-	s, copied, err := prepareClone(entries, id)
+	s, err := prepareClone(entries, id)
 	if err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.totals.running != "" {
 		// [DATA-LOSS] the Run may be going on elsewhere, so the copy can say neither that it ended nor what its tool calls did.
 		return nil, models.ErrorOf(models.CodeBusy, "record: a Run of the Session has not ended")
 	}
-	s.finishCloneLocked(copied, drop)
+	s.finishClone(drop)
 	return s, nil
 }
 
@@ -112,66 +101,65 @@ func clone(entries []Entry, id string, drop []string) (*Record, error) {
 // middle of a Run, the copied Run is settled honestly as interrupted (with any
 // streaming reply kept as a Cut-off reply) so the fork starts idle.
 func cloneAt(entries []Entry, id string, drop []string) (*Record, error) {
-	s, copied, err := prepareClone(entries, id)
+	s, err := prepareClone(entries, id)
 	if err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.finishCloneLocked(copied, drop)
+	s.finishClone(drop)
 	return s, nil
 }
 
-func prepareClone(entries []Entry, id string) (*Record, []Entry, error) {
+func prepareClone(entries []Entry, id string) (*Record, error) {
 	if last := len(entries) - 1; last < 0 || entries[last].Seq != uint64(len(entries)) {
 		// [DATA-LOSS] a log with Entries removed, copied as it is, would pass for the whole history.
-		return nil, nil, models.ErrorOf(models.CodeInvalidState, "record: Entries of the Session were removed, so its history cannot be copied")
+		return nil, models.ErrorOf(models.CodeInvalidState, "record: Entries of the Session were removed, so its history cannot be copied")
 	}
 	copied := make([]Entry, len(entries), len(entries)+1)
 	for i, entry := range entries {
 		data, err := dataIn(entry.Data, id)
 		if err != nil {
-			return nil, nil, fmt.Errorf("record: entry %d (%s): %w", entry.Seq, entry.Kind, err)
+			return nil, fmt.Errorf("record: entry %d (%s): %w", entry.Seq, entry.Kind, err)
 		}
 		entry.Data = data
 		copied[i] = entry
 	}
 	var err error
 	if copied[0], err = clonedCreation(entries, copied[0]); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	s, err := rebuildRecord(copied, true, nil)
+	s, err := view(copied)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return s, copied, nil
+	s.journal = &journal{copied: copied}
+	s.log.head = 0
+	return s, nil
 }
 
-func (s *Record) finishCloneLocked(copied []Entry, drop []string) {
-	s.log.copied, s.log.head = copied, 0
+func (s *Record) finishClone(drop []string) {
 	s.dropQueued(core.DropWhyForked)
 	if s.totals.running != "" {
 		// [DATA-LOSS] a streaming reply cut by a mid-Run fork is stored as a Cut-off reply with its notice so later loads and models read it consistently.
-		for _, message := range s.replay.cutOff {
+		for _, message := range s.left.cutOff {
 			s.tellCutOff(message)
 		}
-		s.replay.cutOff = nil
-		s.commitForkedRepairsLocked(s.totals.running)
-		s.interruptRunLocked(s.totals.running)
+		s.left.cutOff = nil
+		s.commitForkedRepairs(s.totals.running)
+		s.interruptRun(s.totals.running)
 	}
 	s.notices = slices.DeleteFunc(s.notices, func(n core.PendingNotice) bool {
 		dropped := slices.Contains(drop, n.Kind)
 		if dropped {
-			s.emit(core.MessageDropped{Header: s.header(), MessageID: n.MessageID, Source: core.MessageSourceNotice, Why: core.DropWhyForked})
+			s.queue(core.MessageDropped{Header: s.header(), MessageID: n.MessageID, Source: core.MessageSourceNotice, Why: core.DropWhyForked})
 		}
 		return dropped
 	})
 }
 
-// commitForkedRepairsLocked turns the in-memory repaired results of an open Run
+// commitForkedRepairs turns the in-memory repaired results of an open Run
 // cut by a fork into durable ToolResultCommitted entries with fork-specific
 // wording, so reloads preserve the exact prefix even if CallIDs repeat later.
-func (s *Record) commitForkedRepairsLocked(runID models.RunID) {
+func (s *Record) commitForkedRepairs(runID models.RunID) {
 	inRun := false
 	for i, m := range s.messages {
 		if m.Role == models.RoleAssistant {
@@ -189,7 +177,7 @@ func (s *Record) commitForkedRepairsLocked(runID models.RunID) {
 		s.messages[i] = repaired
 		hdr := s.header()
 		hdr.RunID = runID
-		s.emit(core.ToolResultCommitted{Header: hdr, Message: repaired.Clone(), CallID: repaired.ToolResult.CallID, Status: repaired.ToolResult.Status})
+		s.queue(core.ToolResultCommitted{Header: hdr, Message: repaired.Clone(), CallID: repaired.ToolResult.CallID, Status: repaired.ToolResult.Status})
 	}
 }
 
@@ -203,27 +191,16 @@ func forkedRepairMessage(m models.Message, runID models.RunID) models.Message {
 	return repaired
 }
 
-// copiedLog returns the Entries a clone copied, and the Event of the first of
-// them, its session_created: the others happened in another Session, where they
-// were published. Both are empty once the clone is written, and for any other
-// Record. The caller holds the lock.
-func (s *Record) copiedLog() ([]Entry, []core.Event, error) {
-	if len(s.log.copied) == 0 {
-		return nil, nil, nil
-	}
-	created, err := s.log.copied[0].Event(models.SessionID(s.id))
-	if err != nil {
-		return nil, nil, err
-	}
-	return s.log.copied, []core.Event{created}, nil
-}
-
 // dataIn returns the JSON of a stored Event with id as its Session, and every
 // other field as it was written, also one this version does not know.
 func dataIn(data json.RawMessage, id string) (json.RawMessage, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return nil, err
+	}
+	if fields == nil {
+		// [DATA-LOSS] a null in a damaged log is no Event, and a copy of it would be one with an ID alone.
+		return nil, errors.New("not a JSON object")
 	}
 	session, err := json.Marshal(id)
 	if err != nil {

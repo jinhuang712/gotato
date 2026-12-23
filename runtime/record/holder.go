@@ -24,18 +24,17 @@ func (s *Record) Claim() Claim {
 	return s.log.claim
 }
 
-// claimFor makes instance the Record's writer, as a fact. A new Claim takes
-// the next Epoch; an Instance that holds the Record already keeps its own.
+// claimFor makes instance the Record's writer, as a fact, which is using it
+// until release. A new Claim takes the next Epoch; an Instance that holds the
+// Record already keeps its own.
 func (s *Record) claimFor(instance string, why core.ClaimWhy) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	from := s.log.claim.Instance
 	if from != instance || s.log.claim.Epoch == 0 {
 		s.log.claim = Claim{Instance: instance, Epoch: s.log.claim.Epoch + 1}
 	}
-	s.log.instance = instance
-	s.touch()
-	s.emit(core.SessionClaimed{Header: s.header(), Instance: instance, Epoch: s.log.claim.Epoch, Why: why, From: from})
+	s.journal.instance = instance
+	s.log.busy = true
+	s.queue(core.SessionClaimed{Header: s.header(), Instance: instance, Epoch: s.log.claim.Epoch, Why: why, From: from})
 }
 
 // Holder reports who holds the Record: the Claim it was last written under,
@@ -62,8 +61,6 @@ func (s *Record) RecordEpoch() string {
 // newEpoch returns a random identity for a new Record.
 func newEpoch() string {
 	var buf [8]byte
-	if _, err := rand.Read(buf[:]); err != nil {
-		panic("record: crypto/rand failed: " + err.Error())
-	}
+	_, _ = rand.Read(buf[:]) // It never fails: crypto/rand says so.
 	return hex.EncodeToString(buf[:])
 }

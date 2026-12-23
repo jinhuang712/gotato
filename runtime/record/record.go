@@ -3,7 +3,6 @@ package record
 import (
 	"maps"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -16,7 +15,11 @@ import (
 // for concurrent use; the live core.Session that runs against it must still
 // be the only writer of Messages during a Run.
 type Record struct {
-	// mu guards every field below it but spilled, which has a lock of its own.
+	state
+
+	// mu guards every field but spilled, which has a lock of its own.
+	// The exported methods take it, and so do the functions that record hands to
+	// the packages above it; every unexported method expects it to be held.
 	// [CONCURRENCY] it is one lock for all the groups: a write changes several of them in one step, and a reader between two of them would see half of it.
 	mu sync.RWMutex
 
@@ -32,19 +35,13 @@ type Record struct {
 	updatedAt time.Time
 	now       func() time.Time
 
-	// What the Session holds now.
-	messages    []models.Message
-	compactions []core.Compaction
-	metadata    map[string]string
-	// notices are the notices queued and neither committed nor dropped; a
-	// Checkpoint keeps them, so a Record loaded from it knows them too.
-	notices []core.PendingNotice
-
-	segments segmentBook
-	totals   runTotals
-	window   eventWindow
-	log      logState
-	replay   replayState
+	log logState
+	// journal is nil for a Record that is not written: one that was never
+	// stored, or that is only read.
+	journal *journal
+	// left is what the last writer left open, until the next one settles it.
+	left   unsettled
+	window eventWindow
 
 	// spilled caches the bodies of spilled results this live Record wrote or
 	// read, by the Entry's position; see spilled.go.
@@ -70,7 +67,7 @@ func WithMessages(messages ...models.Message) Option {
 
 // New creates an empty Record.
 func New(options ...Option) *Record {
-	s := &Record{now: time.Now, segments: newSegmentBook(), window: eventWindow{limit: defaultEventLimit}, replay: replayState{retainRead: true}}
+	s := blank()
 	for _, option := range options {
 		if option != nil {
 			option(s)
@@ -79,12 +76,18 @@ func New(options ...Option) *Record {
 	if s.id == "" {
 		s.id = text.NewID()
 	}
-	if s.metadata == nil {
-		s.metadata = map[string]string{}
-	}
+	s.setMetadata(s.metadata)
 	s.epoch = newEpoch()
 	s.createdAt = s.now().UTC()
 	s.updatedAt = s.createdAt
+	return s
+}
+
+// blank is a Record of nothing yet, without an identity.
+func blank() *Record {
+	s := &Record{now: time.Now, window: eventWindow{limit: eventLimit}}
+	s.segments = newSegmentBook()
+	s.setMetadata(nil)
 	return s
 }
 
@@ -129,10 +132,10 @@ func (s *Record) Append(message models.Message) error {
 }
 
 // Capabilities implements core.Transcript: a Record is a Journal that keeps
-// and reads back its Events, and spills. It is durable only once it is stored, which is when its log is on.
+// and reads back its Events, and spills. It is durable only while it is written.
 func (s *Record) Capabilities() core.Capabilities {
 	s.mu.RLock()
-	durable := s.log.on
+	durable := s.journal != nil
 	s.mu.RUnlock()
 	return core.Capabilities{ID: s.id, Journal: s, Durable: durable, Spill: true, Events: s}
 }
@@ -144,23 +147,11 @@ func (s *Record) header() core.Header {
 
 // PendingNotices returns the notices that were queued and neither committed
 // nor dropped, in the order they were queued. The next Run on any instance
-// queues them again (F4.4).
+// queues them again.
 func (s *Record) PendingNotices() []core.PendingNotice {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return slices.Clone(s.notices)
-}
-
-// dropQueued ends the messages that a Writer that stopped left queued: each
-// gets a message_dropped, so the Record never keeps a message that was accepted
-// and is resolved by nothing. The caller holds the lock.
-func (s *Record) dropQueued(why core.DropWhy) {
-	for _, queued := range s.replay.queued {
-		header := s.header()
-		header.RunID = queued.RunID
-		s.emit(core.MessageDropped{Header: header, MessageID: queued.MessageID, Source: queued.Source, Why: why})
-	}
-	s.replay.queued = nil
 }
 
 // Compactions returns the compaction history.
@@ -190,122 +181,14 @@ func (s *Record) Get(key string) (string, bool) {
 func (s *Record) Set(key, value string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.metadataUnchangedLocked(key, value) {
+	if s.holds(key, value) {
 		return
 	}
-	s.applyMetadataLocked(key, value)
-	s.touch()
-	s.emit(core.MetadataChanged{Header: s.header(), Key: key, Value: value})
-}
-
-// metadataUnchangedLocked reports whether setting or deleting key changes nothing.
-func (s *Record) metadataUnchangedLocked(key, value string) bool {
-	current, ok := s.metadata[key]
-	return current == value && (ok || value == "")
-}
-
-// applyMetadataLocked sets key, or deletes it when value is empty.
-func (s *Record) applyMetadataLocked(key, value string) {
-	if value == "" {
-		delete(s.metadata, key)
-	} else {
-		s.metadata[key] = value
-	}
+	s.set(key, value)
+	s.queue(core.MetadataChanged{Header: s.header(), Key: key, Value: value})
 }
 
 func (s *Record) touch() { s.updatedAt = s.now().UTC() }
-
-// Results that Fork writes for the Tool calls of a Run that was going on in
-// the parent when it was forked. The Record's own repair says the instance
-// stopped, which is true only of a writer that is gone; the parent's writer
-// may be alive and about to answer these calls.
-const (
-	forkedToolResult       = "This tool had not finished when the Session was forked. Whether it took effect is unknown."
-	forkedNotRunToolResult = "This tool call had not started when the Session was forked."
-)
-
-// forkedRepairs returns messages with the results that repair added (their
-// IDs start with "repair-") worded for a fork. The messages are copied.
-func forkedRepairs(messages []models.Message) []models.Message {
-	out := slices.Clone(messages)
-	for i, message := range out {
-		if message.Role != models.RoleToolResult || message.ToolResult == nil || !strings.HasPrefix(string(message.ID), "repair-") {
-			continue
-		}
-		text := forkedNotRunToolResult
-		if message.ToolResult.Executed {
-			text = forkedToolResult
-		}
-		out[i] = repairResultWith(models.ToolCall{ID: message.ToolResult.CallID}, message.ToolResult.Executed, text)
-	}
-	return out
-}
-
-// forkedSpills returns messages with every spilled result that does not name a
-// Record yet naming parentID: the body is an Entry of the parent's log, and
-// the fork's own log does not hold it. The messages are copied when one
-// changes.
-func forkedSpills(messages []models.Message, parentID, parentEpoch string) []models.Message {
-	var out []models.Message
-	for i, message := range messages {
-		result := message.ToolResult
-		if result == nil || result.Spilled == nil || result.Spilled.SessionID != "" {
-			continue
-		}
-		if out == nil {
-			out = slices.Clone(messages)
-		}
-		spilled := *result.Spilled
-		spilled.SessionID = models.SessionID(parentID)
-		spilled.RecordEpoch = parentEpoch
-		copied := *result
-		copied.Spilled = &spilled
-		out[i].ToolResult = &copied
-	}
-	if out == nil {
-		return messages
-	}
-	return out
-}
-
-// Fork creates the Record of a new Session from the current state of parent.
-// The fork has its own ID, records the parent ID and the point of the
-// parent's log it branches at, copies Messages, Segments, Usage, Compactions
-// and Metadata (unless options set the Metadata), and starts with
-// empty Run and Event records. It is a state
-// operation: no relationship between Sessions is implied.
-//
-// A parent with a Run in flight is copied as its Record shows it. The Tool
-// calls of that Run that have no result yet are answered in the fork as not
-// finished at the time of the fork, not as the repair of a Record whose writer
-// stopped, since the parent's writer may be alive and about to answer them.
-func Fork(parent *Record, options ...Option) *Record {
-	doc := parent.Snapshot()
-	parentSeq := parent.Head()
-	child := New(options...)
-	child.mu.Lock()
-	defer child.mu.Unlock()
-	child.parentID = doc.ID
-	child.parentSeq = parentSeq
-	child.messages = forkedSpills(doc.Messages, doc.ID, doc.RecordEpoch)
-	parent.mu.RLock()
-	midRun := parent.totals.running != ""
-	parent.mu.RUnlock()
-	if midRun {
-		child.messages = forkedRepairs(child.messages)
-	}
-	child.totals.usage = doc.Usage
-	child.compactions = doc.Compactions
-	child.inheritSegments(doc.ID, doc.RecordEpoch, doc.Segments, parent.maxSegmentNumber(), parent.positionTimes())
-	if len(child.metadata) == 0 {
-		child.metadata = doc.Metadata
-		if child.metadata == nil {
-			child.metadata = map[string]string{}
-		}
-	}
-	child.updatedAt = child.now().UTC()
-	return child
-}
 
 // Record implements these Extensions, which the compiler checks here.
 var _ core.EventSource = (*Record)(nil)

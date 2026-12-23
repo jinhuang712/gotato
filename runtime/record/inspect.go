@@ -8,15 +8,6 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// The calls of a Context's size and inspection that only the host makes are not
-// part of this package's API (decision 048): the estimate of a warm copy's
-// tail (estimateTokens) and the Report of a live Session (reportOf). They are
-// handed to package host through internal/hostlink.
-func init() {
-	hostlink.EstimateTokens = estimateTokens
-	hostlink.ReportOf = reportOf
-}
-
 // Report is the inspectable result of building a Context without running a
 // Model. Request is what the next Turn sends for the Session as committed
 // right now.

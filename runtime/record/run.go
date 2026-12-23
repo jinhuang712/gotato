@@ -13,8 +13,7 @@ import (
 // lastReplyBytes is how much of a reply the listing view holds.
 const lastReplyBytes = 1000
 
-// runTotals is the Run records of a Record and what they add up to. The
-// Record's lock guards it.
+// runTotals is the Run records of a Record and what they add up to.
 type runTotals struct {
 	// runs are the Runs the Record has read or run. baseRuns counts the Runs
 	// of a Record loaded from its last Checkpoint whose Run records are before
@@ -57,7 +56,7 @@ func (s *Record) Runs() []RunInfo {
 
 // runningID returns the ID of the Run that started and never ended, or empty
 // when no Run is open.
-func (s *Record) runningID() models.RunID {
+func runningID(s *Record) models.RunID {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.totals.running
@@ -73,8 +72,8 @@ func (s *Record) LastRunEnd() time.Time {
 }
 
 // endRun finalizes the Run record with run's RunID, or adds run when there is
-// none, and adds its usage to the Record's. The caller holds the lock.
-func (s *Record) endRun(run RunInfo) {
+// none, and adds its usage to the Record's.
+func (s *state) endRun(run RunInfo) {
 	found := false
 	for i, old := range slices.Backward(s.totals.runs) {
 		if old.RunID != run.RunID {
@@ -99,9 +98,8 @@ func (s *Record) endRun(run RunInfo) {
 	s.totals.usage = s.totals.usage.Add(run.Usage)
 }
 
-// noteEnd notes run as the last that ended, unless a later one is. The caller
-// holds the lock.
-func (s *Record) noteEnd(run RunInfo) {
+// noteEnd notes run as the last that ended, unless a later one is.
+func (s *state) noteEnd(run RunInfo) {
 	if !run.EndedAt.After(s.totals.lastRunEnd) {
 		return
 	}
@@ -121,23 +119,14 @@ func (s *Record) noteEnd(run RunInfo) {
 	}
 }
 
-// interruptRun ends a Run that started and never ended, because the writer
-// that ran it stopped, as failed with "interrupted".
+// interruptRun ends a Run that started and never ended, because the writer that
+// ran it stopped, as failed with codeInterrupted.
 func (s *Record) interruptRun(runID models.RunID) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.interruptRunLocked(runID)
-}
-
-// interruptRunLocked ends runID as failed with "interrupted". The caller holds
-// the lock.
-func (s *Record) interruptRunLocked(runID models.RunID) {
 	header := s.header()
 	header.RunID = runID
-	ended := core.RunEnded{Header: header, Status: core.RunStatusFailed, Cause: "interrupted"}
+	ended := core.RunEnded{Header: header, Status: core.RunStatusFailed, Cause: codeInterrupted}
 	s.endRun(runEnded(ended))
-	s.touch()
-	s.emit(ended)
+	s.queue(ended)
 }
 
 // Usage returns the aggregated usage across recorded Runs.
