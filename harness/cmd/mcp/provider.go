@@ -19,13 +19,14 @@ import (
 )
 
 // Provider gives a Harness the MCP servers of a Pool, which it owns.
-//
-// [CONTRACT] beside harness.ToolProvider, a Harness looks for Servers, Processes and Mount by their signatures; without one of them it shows no MCP server and serves no route of them.
 type Provider struct {
 	pool *mcppool.Pool
 }
 
-var _ harness.ToolProvider = (*Provider)(nil)
+var (
+	_ harness.ToolProvider = (*Provider)(nil)
+	_ harness.MCPServers   = (*Provider)(nil)
+)
 
 // New returns a Provider of the servers cfg names. It reads nothing and starts
 // no server until it is asked.
@@ -57,10 +58,10 @@ func (p *Provider) Pin() (harness.ToolPin, bool) {
 	return held, changed
 }
 
-// Servers is every server by name, with how each stands. It starts none.
+// Servers implements harness.MCPServers.
 func (p *Provider) Servers() []contract.MCPServerInfo { return p.pool.List().Servers }
 
-// Processes is what the process of each running server uses, by name.
+// Processes implements harness.MCPServers.
 func (p *Provider) Processes(ctx context.Context) map[string]contract.MCPProcess {
 	return p.pool.Processes(ctx)
 }
@@ -100,7 +101,7 @@ func qualified(server string, tools []models.Tool) []models.Tool {
 	named := make([]tool, len(tools))
 	for i, inner := range tools {
 		spec := inner.Spec()
-		id := server + "." + spec.ID
+		id := contract.MCPToolID(server, spec.ID)
 		named[i] = tool{inner: inner, own: spec.ID, spec: spec}
 		named[i].spec.ID, named[i].spec.Name = id, id
 	}

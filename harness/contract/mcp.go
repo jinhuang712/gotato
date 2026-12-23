@@ -154,10 +154,13 @@ type ChangeMCPServer struct {
 	Tools map[string]bool `json:"tools,omitempty"`
 }
 
+// MCPToolID is the ID a tool of an MCP server is called by.
+func MCPToolID(server, tool string) string { return server + "." + tool }
+
 // MCPToolOf reads the ID of a tool call: the MCP server and the tool of that
-// server, and ok when the ID is one of an MCP server's tools. The ID of such a
-// tool is "<server>.<tool>", and a server's name holds no dot; the Daemon's
-// own tools have no dot, apart from those that load a skill (SkillOf).
+// server, and ok when the ID is one of an MCP server's tools (MCPToolID). A
+// server's name holds no dot; the Daemon's own tools have none either, apart
+// from those that load a skill (SkillOf).
 func MCPToolOf(toolID string) (server, tool string, ok bool) {
 	server, tool, ok = strings.Cut(toolID, ".")
 	if !ok || server == "" || tool == "" || server == SkillGroup {

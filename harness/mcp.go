@@ -45,10 +45,10 @@ type ToolServer struct {
 	Tools             []models.Tool
 }
 
-// mcpServers is what the routes ask of a ToolProvider whose servers are MCP
+// MCPServers is what the routes ask of a ToolProvider whose servers are MCP
 // servers, beside the port. A provider without it has its tools and nothing of
 // MCP: no route, no server a Session can switch, and no NoticeMCPServers.
-type mcpServers interface {
+type MCPServers interface {
 	// Servers is every server by name, with how each stands. It starts none
 	// and tells no Client.
 	Servers() []contract.MCPServerInfo
@@ -62,8 +62,8 @@ type mcpServers interface {
 }
 
 // mcp is the ToolProvider as the MCP servers it has, or nil.
-func (h *Harness) mcp() mcpServers {
-	servers, _ := h.cfg.ToolProvider.(mcpServers)
+func (h *Harness) mcp() MCPServers {
+	servers, _ := h.cfg.ToolProvider.(MCPServers)
 	return servers
 }
 

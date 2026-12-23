@@ -69,7 +69,7 @@ const bytesPerToken = 4
 // tokensOf is about how much of a model's context a tool of the server takes:
 // its definition, under its ID with the server's name.
 func (s *server) tokensOf(spec models.ToolSpec) int {
-	spec.ID = s.def.Name + "." + spec.ID
+	spec.ID = contract.MCPToolID(s.def.Name, spec.ID)
 	return (len(core.ToolDefinition(spec)) + bytesPerToken - 1) / bytesPerToken
 }
 

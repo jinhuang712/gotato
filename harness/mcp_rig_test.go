@@ -213,7 +213,7 @@ type fakeProvider struct {
 
 var (
 	_ ToolProvider = (*fakeProvider)(nil)
-	_ mcpServers   = (*fakeProvider)(nil)
+	_ MCPServers   = (*fakeProvider)(nil)
 )
 
 // newFakeProvider checks at the end of the test, once the Harnesses built after
