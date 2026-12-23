@@ -126,6 +126,21 @@ func TestFilterMayEndWhileTheTailReads(t *testing.T) {
 	}
 }
 
+// endsInAnExtensionFailure reads a Subscription to its end, which a panic in
+// host code brought.
+func endsInAnExtensionFailure(t *testing.T, s Subscription) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	var err error
+	for err == nil {
+		_, err = s.Next(ctx)
+	}
+	if failure, ok := errors.AsType[*models.RuntimeError](err); !ok || failure.Code != models.CodeExtensionFailure {
+		t.Fatalf("Next error = %v, want an extension_failure RuntimeError", err)
+	}
+}
+
 // A panic in a filter, a label filter or an until function ends that
 // Subscription with an extension failure; the publisher goes on.
 func TestHostFunctionPanicEndsOnlyThatSubscription(t *testing.T) {
@@ -151,16 +166,7 @@ func TestHostFunctionPanicEndsOnlyThatSubscription(t *testing.T) {
 			if !publishReturns(func() { feed.publish(storedEvent(1)); feed.publish(storedEvent(2)) }) {
 				t.Fatal("Publish did not return")
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			defer cancel()
-			var failure error
-			for failure == nil {
-				_, failure = bad.Next(ctx)
-			}
-			var runtimeErr *models.RuntimeError
-			if !errors.As(failure, &runtimeErr) || runtimeErr.Code != models.CodeExtensionFailure {
-				t.Fatalf("Next error = %v, want an extension_failure RuntimeError", failure)
-			}
+			endsInAnExtensionFailure(t, bad)
 			if got := numbers(t, good, 2); !reflect.DeepEqual(got, []uint64{1, 2}) {
 				t.Fatalf("the other Subscription got %v", got)
 			}
@@ -181,13 +187,7 @@ func TestEventSourcePanicEndsTheSubscription(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = s.Close() }()
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	_, err = s.Next(ctx)
-	var runtimeErr *models.RuntimeError
-	if !errors.As(err, &runtimeErr) || runtimeErr.Code != models.CodeExtensionFailure {
-		t.Fatalf("Next error = %v, want an extension_failure RuntimeError", err)
-	}
+	endsInAnExtensionFailure(t, s)
 }
 
 // A filter that panics while a Session runs fails nothing: the Run ends, and
@@ -213,13 +213,7 @@ func TestFilterPanicDoesNotHangTheSession(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Prompt hung after a filter panicked")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	_, err = sub.Next(ctx)
-	var runtimeErr *models.RuntimeError
-	if !errors.As(err, &runtimeErr) || runtimeErr.Code != models.CodeExtensionFailure {
-		t.Fatalf("Next error = %v, want an extension_failure RuntimeError", err)
-	}
+	endsInAnExtensionFailure(t, sub)
 }
 
 // A panic in a subscribeVerify function ends the Subscription with an error.
@@ -233,11 +227,5 @@ func TestVerifyPanicEndsTheSubscription(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = s.Close() }()
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	_, err = s.Next(ctx)
-	var runtimeErr *models.RuntimeError
-	if !errors.As(err, &runtimeErr) || runtimeErr.Code != models.CodeExtensionFailure {
-		t.Fatalf("Next error = %v, want an extension_failure RuntimeError", err)
-	}
+	endsInAnExtensionFailure(t, s)
 }

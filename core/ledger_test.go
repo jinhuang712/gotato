@@ -60,7 +60,7 @@ func TestConcurrentSteersAtTheLimitNeverQueueThenReject(t *testing.T) {
 	t.Parallel()
 	limits := DefaultLimits()
 	limits.MaxSteerMessages = 1
-	model := &recordingModel{scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done")}, started: make(chan int, 8), gate: make(chan struct{}, 8)}
+	model := heldModel(toolCallScript(), finalScript("done"))
 	session, err := NewSession(context.Background(), WithModel(model), WithTools(&scriptedTool{}), WithLimits(limits))
 	if err != nil {
 		t.Fatal(err)
@@ -131,7 +131,7 @@ func TestAFailedCommitSettlesEveryTakenMessage(t *testing.T) {
 				limits := DefaultLimits()
 				// The prompt, the tool call and its result are three messages.
 				limits.MaxMessages = uint32(3 + fits)
-				model := &recordingModel{scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done")}, started: make(chan int, 8), gate: make(chan struct{}, 8)}
+				model := heldModel(toolCallScript(), finalScript("done"))
 				options := []SessionOption{WithModel(model), WithTools(&scriptedTool{}), WithLimits(limits)}
 				waits := &inbox{}
 				if hosted {
@@ -251,7 +251,7 @@ func TestAFailedNoticeCommitKeepsTheNoticesBehindIt(t *testing.T) {
 // written: it never goes back to the queue, or the next Run commits it twice.
 func TestACommittedMessageIsNeverPutBack(t *testing.T) {
 	t.Parallel()
-	model := &recordingModel{scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done")}, started: make(chan int, 8), gate: make(chan struct{}, 8)}
+	model := heldModel(toolCallScript(), finalScript("done"))
 	waits := &inbox{}
 	session, err := NewSession(context.Background(), WithModel(model), WithTools(&scriptedTool{}), withInbox(waits), WithTranscript(&failSteerJournal{}))
 	if err != nil {

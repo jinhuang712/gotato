@@ -12,7 +12,7 @@ import (
 // A canceled Run still drops what is queued, as before.
 func TestACanceledRunStillDropsItsQueue(t *testing.T) {
 	t.Parallel()
-	model := &recordingModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}, started: make(chan int, 4), gate: make(chan struct{}, 4)}
+	model := heldModel([]models.ModelEvent{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}})
 	waits := &inbox{}
 	session, err := NewSession(context.Background(), WithModel(model), withInbox(waits))
 	if err != nil {
@@ -42,7 +42,7 @@ func TestACanceledRunStillDropsItsQueue(t *testing.T) {
 // whether another Run takes it.
 func TestAFailedRunKeepsItsQueueForTheHost(t *testing.T) {
 	t.Parallel()
-	model := &recordingModel{scripts: [][]models.ModelEvent{{{Kind: "unknown"}}}, started: make(chan int, 4), gate: make(chan struct{}, 4)}
+	model := heldModel([]models.ModelEvent{{Kind: "unknown"}})
 	waits := &inbox{}
 	session, err := NewSession(context.Background(), WithModel(model), withInbox(waits))
 	if err != nil {
@@ -129,11 +129,7 @@ func TestControlCommandsRejectedAfterClose(t *testing.T) {
 
 func TestControlMessagesDoNotSurviveAFailedRun(t *testing.T) {
 	t.Parallel()
-	model := &recordingModel{
-		scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}, finalScript("second")},
-		started: make(chan int, 8),
-		gate:    make(chan struct{}, 8),
-	}
+	model := heldModel([]models.ModelEvent{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}, finalScript("second"))
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
 		t.Fatal(err)
@@ -176,11 +172,7 @@ func TestControlMessagesDoNotSurviveAFailedRun(t *testing.T) {
 // says so before the RunEnded.
 func TestLeftoverControlMessageIsDropped(t *testing.T) {
 	t.Parallel()
-	model := &recordingModel{
-		scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}},
-		started: make(chan int, 8),
-		gate:    make(chan struct{}, 8),
-	}
+	model := heldModel([]models.ModelEvent{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}})
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
 		t.Fatal(err)

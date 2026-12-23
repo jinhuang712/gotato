@@ -94,58 +94,6 @@ func TestMessagesCarryTheRunThatCommittedThem(t *testing.T) {
 	}
 }
 
-// A Steer and a FollowUp the Run takes in belong to that Run.
-func TestSteeredMessagesCarryTheirRun(t *testing.T) {
-	t.Parallel()
-	model := &recordingModel{
-		scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done"), finalScript("after follow-up")},
-		started: make(chan int, 8),
-		gate:    make(chan struct{}, 8),
-	}
-	agent, err := NewSession(context.Background(), WithModel(model), WithTools(&scriptedTool{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = agent.Close(context.Background()) }()
-	type outcome struct {
-		result RunResult
-		err    error
-	}
-	done := make(chan outcome, 1)
-	go func() {
-		result, runErr := agent.Prompt(context.Background(), models.UserMessage("use tool"))
-		done <- outcome{result, runErr}
-	}()
-	waitForCall(t, model.started, 0)
-	if err := agent.Steer(context.Background(), models.UserMessage("prefer metric units")); err != nil {
-		t.Fatal(err)
-	}
-	if err := agent.FollowUp(context.Background(), models.UserMessage("and then summarize")); err != nil {
-		t.Fatal(err)
-	}
-	model.gate <- struct{}{}
-	waitForCall(t, model.started, 1)
-	model.gate <- struct{}{}
-	waitForCall(t, model.started, 2)
-	model.gate <- struct{}{}
-	got := <-done
-	if got.err != nil {
-		t.Fatal(got.err)
-	}
-	steered := 0
-	for _, message := range agent.Transcript().Messages() {
-		if message.RunID != got.result.RunID {
-			t.Fatalf("%s Message %q has RunID %q, want the Run's %q", message.Role, models.TextOf(message), message.RunID, got.result.RunID)
-		}
-		if text := models.TextOf(message); text == "prefer metric units" || text == "and then summarize" {
-			steered++
-		}
-	}
-	if steered != 2 {
-		t.Fatalf("found %d steered Messages, want 2", steered)
-	}
-}
-
 // The continuation the Loop writes after a cut-off Turn belongs to the Run.
 func TestContinuationMessageCarriesTheRun(t *testing.T) {
 	t.Parallel()

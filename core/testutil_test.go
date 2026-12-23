@@ -33,6 +33,13 @@ type recordingModel struct {
 	gate     chan struct{}
 }
 
+// heldModel plays one script per call, and holds each call until the test
+// sends to its gate.
+func heldModel(scripts ...[]models.ModelEvent) *recordingModel {
+	const calls = 8
+	return &recordingModel{scripts: scripts, started: make(chan int, calls), gate: make(chan struct{}, calls)}
+}
+
 func (m *recordingModel) Stream(_ context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	m.mu.Lock()
 	index := len(m.requests)

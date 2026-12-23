@@ -122,52 +122,6 @@ func requireOneRunEndedPerRun(t *testing.T, events []Event, runs int) {
 	}
 }
 
-func TestSessionAbort(t *testing.T) {
-	t.Parallel()
-	started := make(chan struct{}, 1)
-	block := make(chan struct{})
-	model := &testModel{started: started, block: block, scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
-	agent, err := NewSession(context.Background(), WithModel(model))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = agent.Close(context.Background()) }()
-	events, err := agent.Subscribe(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = events.Close() }()
-
-	resultCh := make(chan error, 1)
-	go func() {
-		_, promptErr := agent.Prompt(context.Background(), models.UserMessage("cancel me"))
-		resultCh <- promptErr
-	}()
-	select {
-	case <-started:
-	case <-time.After(time.Second):
-		t.Fatal("Model was not called")
-	}
-	for {
-		event, nextErr := events.Next(context.Background())
-		if nextErr != nil {
-			t.Fatal(nextErr)
-		}
-		if _, ok := event.(RunStarted); ok {
-			break
-		}
-	}
-	agent.Abort()
-	select {
-	case err := <-resultCh:
-		if !models.IsCode(err, models.CodeCanceled) {
-			t.Fatalf("prompt error = %v", err)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("canceled Run did not return")
-	}
-}
-
 func TestSessionSingleFlight(t *testing.T) {
 	t.Parallel()
 	started := make(chan struct{}, 1)

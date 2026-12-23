@@ -3,7 +3,6 @@ package core
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -67,30 +66,11 @@ func TestContinueAppendsNoUserMessage(t *testing.T) {
 
 func TestSteerIsConsumedAtTheNextTurnBoundary(t *testing.T) {
 	t.Parallel()
-	tool := &scriptedTool{}
-	model := &recordingModel{
-		scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done")},
-		started: make(chan int, 8),
-		gate:    make(chan struct{}, 8),
-	}
-	agent, err := NewSession(context.Background(), WithModel(model), WithTools(tool))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = agent.Close(context.Background()) }()
-	controllable := agent
-
-	done := make(chan RunResult, 1)
-	go func() {
-		result, runErr := agent.Prompt(context.Background(), models.UserMessage("use tool"))
-		if runErr != nil {
-			t.Error(runErr)
-		}
-		done <- result
-	}()
-
+	model := heldModel(toolCallScript(), finalScript("done"))
+	s := newSearchSession(t, model, WithTools(&scriptedTool{}))
+	done := goPrompt(context.Background(), s, "use tool")
 	waitForCall(t, model.started, 0)
-	if err := controllable.Steer(context.Background(), models.UserMessage("prefer metric units")); err != nil {
+	if err := s.Steer(context.Background(), models.UserMessage("prefer metric units")); err != nil {
 		t.Fatal(err)
 	}
 	// The Steer must not reach the Model call already in flight.
@@ -98,21 +78,12 @@ func TestSteerIsConsumedAtTheNextTurnBoundary(t *testing.T) {
 		t.Fatal("Steer reached the Model call in flight")
 	}
 	model.gate <- struct{}{}
-
 	waitForCall(t, model.started, 1)
 	if !containsUserText(model.transcript(1), "prefer metric units") {
 		t.Fatalf("Steer missing from the next Turn: %+v", model.transcript(1))
 	}
 	model.gate <- struct{}{}
-
-	select {
-	case result := <-done:
-		if result.Status != RunStatusCompleted {
-			t.Fatalf("result = %+v", result)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("steered Run did not settle")
-	}
+	completed(t, done)
 	if model.calls() != 2 {
 		t.Fatalf("Model calls = %d", model.calls())
 	}
@@ -120,46 +91,20 @@ func TestSteerIsConsumedAtTheNextTurnBoundary(t *testing.T) {
 
 func TestSteerAtSettlementKeepsTheRunGoing(t *testing.T) {
 	t.Parallel()
-	model := &recordingModel{
-		scripts: [][]models.ModelEvent{finalScript("first"), finalScript("second")},
-		started: make(chan int, 8),
-		gate:    make(chan struct{}, 8),
-	}
-	agent, err := NewSession(context.Background(), WithModel(model))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = agent.Close(context.Background()) }()
-	controllable := agent
-	seen := recordAll(t, agent)
-
-	done := make(chan RunResult, 1)
-	go func() {
-		result, runErr := agent.Prompt(context.Background(), models.UserMessage("hello"))
-		if runErr != nil {
-			t.Error(runErr)
-		}
-		done <- result
-	}()
-
+	model := heldModel(finalScript("first"), finalScript("second"))
+	s := newSearchSession(t, model)
+	seen := recordAll(t, s)
+	done := goPrompt(context.Background(), s, "hello")
 	waitForCall(t, model.started, 0)
-	if err := controllable.Steer(context.Background(), models.UserMessage("keep going")); err != nil {
+	if err := s.Steer(context.Background(), models.UserMessage("keep going")); err != nil {
 		t.Fatal(err)
 	}
 	model.gate <- struct{}{}
 	waitForCall(t, model.started, 1)
 	model.gate <- struct{}{}
-
-	var result RunResult
-	select {
-	case result = <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("steered Run did not settle")
-	}
-	if models.TextOf(*result.FinalMessage) != "second" {
+	if result := completed(t, done); models.TextOf(*result.FinalMessage) != "second" {
 		t.Fatalf("final message = %q", models.TextOf(*result.FinalMessage))
 	}
-
 	terminals, steered := 0, 0
 	for _, event := range seen.events() {
 		switch e := event.(type) {
@@ -178,53 +123,65 @@ func TestSteerAtSettlementKeepsTheRunGoing(t *testing.T) {
 
 func TestFollowUpWaitsForSettlement(t *testing.T) {
 	t.Parallel()
-	tool := &scriptedTool{}
-	model := &recordingModel{
-		scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done"), finalScript("after follow-up")},
-		started: make(chan int, 8),
-		gate:    make(chan struct{}, 8),
-	}
-	agent, err := NewSession(context.Background(), WithModel(model), WithTools(tool))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = agent.Close(context.Background()) }()
-	controllable := agent
-
-	done := make(chan RunResult, 1)
-	go func() {
-		result, runErr := agent.Prompt(context.Background(), models.UserMessage("use tool"))
-		if runErr != nil {
-			t.Error(runErr)
-		}
-		done <- result
-	}()
-
+	model := heldModel(toolCallScript(), finalScript("done"), finalScript("after follow-up"))
+	s := newSearchSession(t, model, WithTools(&scriptedTool{}))
+	done := goPrompt(context.Background(), s, "use tool")
 	waitForCall(t, model.started, 0)
-	if err := controllable.FollowUp(context.Background(), models.UserMessage("and then summarize")); err != nil {
+	if err := s.FollowUp(context.Background(), models.UserMessage("and then summarize")); err != nil {
 		t.Fatal(err)
 	}
 	model.gate <- struct{}{}
-
 	waitForCall(t, model.started, 1)
 	if containsUserText(model.transcript(1), "and then summarize") {
 		t.Fatal("FollowUp was consumed at a Turn boundary instead of settlement")
 	}
 	model.gate <- struct{}{}
-
 	waitForCall(t, model.started, 2)
 	if !containsUserText(model.transcript(2), "and then summarize") {
 		t.Fatalf("FollowUp missing after settlement: %+v", model.transcript(2))
 	}
 	model.gate <- struct{}{}
+	if result := completed(t, done); models.TextOf(*result.FinalMessage) != "after follow-up" {
+		t.Fatalf("final message = %q", models.TextOf(*result.FinalMessage))
+	}
+}
 
-	select {
-	case result := <-done:
-		if models.TextOf(*result.FinalMessage) != "after follow-up" {
-			t.Fatalf("final message = %q", models.TextOf(*result.FinalMessage))
+// steeredRun is a Run that took a Steer at its first Turn boundary and a
+// FollowUp at its settlement, both sent during its first model call.
+func steeredRun(t *testing.T) (s *Session, seen *recorder, result RunResult) {
+	t.Helper()
+	model := heldModel(toolCallScript(), finalScript("done"), finalScript("after follow-up"))
+	s = newSearchSession(t, model, WithTools(&scriptedTool{}))
+	seen = recordAll(t, s)
+	done := goPrompt(context.Background(), s, "use tool")
+	waitForCall(t, model.started, 0)
+	if err := s.Steer(context.Background(), models.UserMessage("prefer metric units")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.FollowUp(context.Background(), models.UserMessage("and then summarize")); err != nil {
+		t.Fatal(err)
+	}
+	for range model.scripts {
+		model.gate <- struct{}{}
+	}
+	return s, seen, completed(t, done)
+}
+
+// A Steer and a FollowUp the Run takes in belong to that Run.
+func TestSteeredMessagesCarryTheirRun(t *testing.T) {
+	t.Parallel()
+	s, _, result := steeredRun(t)
+	steered := 0
+	for _, message := range s.Transcript().Messages() {
+		if message.RunID != result.RunID {
+			t.Fatalf("%s Message %q has RunID %q, want the Run's %q", message.Role, models.TextOf(message), message.RunID, result.RunID)
 		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("Run with a follow-up did not settle")
+		if text := models.TextOf(message); text == "prefer metric units" || text == "and then summarize" {
+			steered++
+		}
+	}
+	if steered != 2 {
+		t.Fatalf("found %d steered Messages, want 2", steered)
 	}
 }
 
@@ -233,40 +190,7 @@ func TestFollowUpWaitsForSettlement(t *testing.T) {
 // the Record in order.
 func TestSteerAndFollowUpAreQueuedThenCommitted(t *testing.T) {
 	t.Parallel()
-	tool := &scriptedTool{}
-	model := &recordingModel{
-		scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done"), finalScript("after follow-up")},
-		started: make(chan int, 8),
-		gate:    make(chan struct{}, 8),
-	}
-	agent, err := NewSession(context.Background(), WithModel(model), WithTools(tool))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = agent.Close(context.Background()) }()
-	seen := recordAll(t, agent)
-
-	done := make(chan error, 1)
-	go func() {
-		_, runErr := agent.Prompt(context.Background(), models.UserMessage("use tool"))
-		done <- runErr
-	}()
-	waitForCall(t, model.started, 0)
-	if err := agent.Steer(context.Background(), models.UserMessage("prefer metric units")); err != nil {
-		t.Fatal(err)
-	}
-	if err := agent.FollowUp(context.Background(), models.UserMessage("and then summarize")); err != nil {
-		t.Fatal(err)
-	}
-	model.gate <- struct{}{}
-	waitForCall(t, model.started, 1)
-	model.gate <- struct{}{}
-	waitForCall(t, model.started, 2)
-	model.gate <- struct{}{}
-	if err := <-done; err != nil {
-		t.Fatal(err)
-	}
-
+	_, seen, _ := steeredRun(t)
 	events := seen.events()
 	for _, want := range []struct {
 		source MessageSource

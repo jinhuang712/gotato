@@ -171,7 +171,7 @@ func TestAPausedRunIsTheSameRunOnceResumed(t *testing.T) {
 // the Tool that the reply then asks for does not run.
 func TestPauseDuringAModelCallStopsBeforeItsTools(t *testing.T) {
 	t.Parallel()
-	model := &recordingModel{scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done")}, started: make(chan int, 2), gate: make(chan struct{}, 2)}
+	model := heldModel(toolCallScript(), finalScript("done"))
 	tool := &scriptedTool{}
 	before := &countingPre{}
 	s := newSearchSession(t, model, WithTools(tool), WithExtension(before))

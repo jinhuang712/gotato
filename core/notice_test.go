@@ -44,11 +44,7 @@ func newNoticeSession(t *testing.T, model models.Model, options ...SessionOption
 // the Tool Results, together with a Steer and in the order they arrived.
 func TestNoticeDuringARunLandsAfterTheToolResults(t *testing.T) {
 	t.Parallel()
-	model := &recordingModel{
-		scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done")},
-		started: make(chan int, 8),
-		gate:    make(chan struct{}, 8),
-	}
+	model := heldModel(toolCallScript(), finalScript("done"))
 	agent := newNoticeSession(t, model)
 	seen := recordAll(t, agent)
 
@@ -125,11 +121,7 @@ func TestNoticeBetweenRunsWaitsForThePrompt(t *testing.T) {
 // for the next Run and goes in after that Run's prompt.
 func TestNoticeNeverKeepsARunGoing(t *testing.T) {
 	t.Parallel()
-	model := &recordingModel{
-		scripts: [][]models.ModelEvent{finalScript("one"), finalScript("two")},
-		started: make(chan int, 8),
-		gate:    make(chan struct{}, 8),
-	}
+	model := heldModel(finalScript("one"), finalScript("two"))
 	agent := newNoticeSession(t, model)
 	done := make(chan error, 1)
 	go func() {

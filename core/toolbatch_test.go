@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -103,47 +102,12 @@ func TestConcurrentProgressReportsAreCounted(t *testing.T) {
 		{{Kind: models.ModelEventKindToolCall, ToolCall: &call}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls}},
 		{{Kind: models.ModelEventKindTextDelta, Text: "done"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}},
 	}}
-	agent, err := NewSession(context.Background(), WithModel(model), WithTools(&concurrentProgressTool{workers: workers, updates: perWorker}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = agent.Close(context.Background()) }()
-	events, err := agent.Subscribe(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = events.Close() }()
-
-	updates := 0
-	observed := make(chan error, 1)
-	go func() {
-		for {
-			event, nextErr := events.Next(context.Background())
-			if nextErr != nil {
-				observed <- nextErr
-				return
-			}
-			if event.Kind() == EventKindToolProgress {
-				updates++
-			}
-			if event.Kind() == EventKindRunEnded {
-				observed <- nil
-				return
-			}
-		}
-	}()
-
+	agent := newSearchSession(t, model, WithTools(&concurrentProgressTool{workers: workers, updates: perWorker}))
+	seen := recordAll(t, agent)
 	if _, err := agent.Prompt(context.Background(), models.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
-	select {
-	case err := <-observed:
-		if err != nil {
-			t.Fatal(err)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("event stream did not reach run_ended")
-	}
+	updates := countKind(seen.kinds(), EventKindToolProgress)
 	if updates != want {
 		t.Fatalf("progress updates = %d, want %d", updates, want)
 	}
