@@ -11,10 +11,9 @@ import (
 // the view opens.
 type costView struct {
 	kit
-	daemon *daemon
-	now    clock
-	usage  *usage
-	cv     *conversation
+	now   clock
+	usage *usage
+	cv    *conversation
 
 	// cursor is on a request by its place, from 1. The charts and the list
 	// share it.
@@ -43,7 +42,7 @@ type costForm struct{ priced, writes bool }
 
 func newCostView(k kit, d *daemon, now clock, u *usage, cv *conversation) *costView {
 	v := &costView{
-		kit: k, daemon: d, now: now, usage: u, cv: cv,
+		kit: k, now: now, usage: u, cv: cv,
 		open: ui.NewSignal(0), shown: ui.NewSignal(costReveal{}),
 		highest: ui.NewSignal(false), tools: ui.NewSignal(false), notes: ui.NewSignal(false),
 	}
@@ -59,7 +58,7 @@ func newCostView(k kit, d *daemon, now clock, u *usage, cv *conversation) *costV
 		series := v.series.Get()
 		return costForm{series.priced, series.tokens[tokenWrite] > 0}
 	})
-	v.followHelpers()
+	followHelpers(d, cv, func() int { return len(v.series.Get().requests) })
 	v.cursor = newTrendPointer(func(place int) bool { return v.series.Get().holds(place) })
 	return v
 }

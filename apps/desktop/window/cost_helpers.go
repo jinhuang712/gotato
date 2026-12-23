@@ -34,12 +34,11 @@ func helperCostOf(helpers []contract.Helper) helperCost {
 	return sum
 }
 
-// followHelpers reads what the sub-agents used as the view opens, at every
-// request of the conversation and once its Run settled. The last one known
-// stands until the next arrives, and when that fails.
-func (v *costView) followHelpers() {
-	cv := v.cv
-	if v.daemon.Backend == nil {
+// followHelpers reads what the sub-agents of a conversation used as the view
+// opens, at every request of the conversation and once its Run settled. The last
+// one known stands until the next arrives, and when that fails.
+func followHelpers(d *daemon, cv *conversation, requests func() int) {
+	if d.Backend == nil {
 		return
 	}
 	cancel := func() {}
@@ -48,17 +47,17 @@ func (v *costView) followHelpers() {
 		requests int
 		running  bool
 	}
-	now := func() moment { return moment{len(v.series.Get().requests), cv.state().Run().Running} }
+	now := func() moment { return moment{requests(), cv.state().Run().Running} }
 	ui.Watch(now, func(moment, moment) {
 		cancel()
-		ctx, stop := context.WithCancel(v.daemon.ctx)
+		ctx, stop := context.WithCancel(d.ctx)
 		cancel = stop
 		go func() {
-			helpers, err := v.daemon.Helpers(ctx, cv.id)
+			helpers, err := d.Helpers(ctx, cv.id)
 			if err != nil {
 				return
 			}
-			v.daemon.post(func() {
+			d.post(func() {
 				// [DATA-LOSS] a superseded reading cannot replace a newer one.
 				if ctx.Err() == nil {
 					cv.helpers.Set(helperCostOf(helpers))

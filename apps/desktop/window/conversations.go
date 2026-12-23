@@ -18,6 +18,8 @@ type conversations struct {
 	// conversation).
 	sessions *ui.Signal[[]contract.SessionInfo]
 	selected *ui.Signal[string]
+	// request is the latest request of the list.
+	request uint64
 	// byID holds the conversations opened or followed so far, by Session ID,
 	// most of them let go. followed changes each time one is added, so a view
 	// that reads a conversation of byID follows it in the map's place.

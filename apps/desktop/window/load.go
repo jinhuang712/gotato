@@ -62,11 +62,11 @@ func (a *App) reload() {
 
 // reloadSessions asks the Daemon for its list of Sessions.
 func (a *App) reloadSessions() {
-	a.sessionRequest++
-	request := a.sessionRequest
+	a.convs.request++
+	request := a.convs.request
 	ask(a.daemon, a.daemon.Sessions, func(list []contract.SessionInfo, err error) {
 		// [CONCURRENCY] A late list must not restart the marks of a finished Run.
-		if request != a.sessionRequest {
+		if request != a.convs.request {
 			return
 		}
 		if err != nil {

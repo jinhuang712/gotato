@@ -84,8 +84,6 @@ type App struct {
 	// elsewhere, in the order they were sent.
 	unsent *ui.Signal[[]unsent]
 
-	// sessionRequest is the latest request of the list of Sessions.
-	sessionRequest uint64
 	// catalog is what a new Run would be built from: the models, and whether
 	// a key is set.
 	catalog modelCatalog
