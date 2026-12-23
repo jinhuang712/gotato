@@ -32,11 +32,11 @@ func (s *spaceState) rulesSection(id string, info *ui.Memo[contract.WorkspaceInf
 	w, _ := s.byID(id)
 	d := s.draftOf(w)
 	d.clock = ui.Current()
-	ui.OnCleanup(func() { s.saveRules(d) })
+	ui.OnCleanup(d.save)
 	s.a.section("Rules", func() {
 		ui.Column().Style(style.Gap(gapTight)).Children(func() {
 			ui.TextAreaBase(d.text).Lines(rulesLines, rulesMaxLines).Placeholder("What should every conversation here know or do?").
-				OnChange(func() { s.rulesTyped(d) }).OnFocusLeave(func() { s.saveRules(d) }).
+				OnChange(d.typed).OnFocusLeave(d.save).
 				Key("rules").Label("Rules").
 				Style(style.FontSize(sizeUI), style.LineHeight(lineHeight), style.Padding(composerPadFoot, padControl+2), style.Radius(radiusControl), style.Background(s.a.look.fill),
 					style.PlaceholderColor(s.a.look.muted), style.Width(style.Fill))
@@ -136,8 +136,8 @@ func (s *spaceState) rulesNote(d *rulesDraft) {
 	ui.Show(d.conflict.Get, func() {
 		ui.Row().Style(style.Gap(gapTight), style.Align(style.Center)).Children(func() {
 			ui.Text("The rules were changed meanwhile.").Style(style.FontSize(sizeUI), style.TextColor(s.a.look.warn), style.SingleLine(true))
-			s.a.textButton("use-new", "Use the new text", nil, nil).OnClick(func() { s.answerConflict(d, useFile) })
-			s.a.textButton("keep-mine", "Keep mine", nil, nil).OnClick(func() { s.answerConflict(d, keepMine) })
+			s.a.textButton("use-new", "Use the new text", nil, nil).OnClick(func() { d.resolve(useFile) })
+			s.a.textButton("keep-mine", "Keep mine", nil, nil).OnClick(func() { d.resolve(keepMine) })
 		})
 	})
 	ui.Show(func() bool { return d.failed.Get() != "" }, func() {
