@@ -29,8 +29,6 @@ type peers struct {
 	at map[string]peerRun
 	// tasks counts the background tasks that run in the other Daemons.
 	tasks int
-	// younger says that another Daemon started after this one.
-	younger bool
 	// streams are the Session streams open here for Clients.
 	streams map[*openStream]struct{}
 }
@@ -44,14 +42,6 @@ type peerRun struct {
 	// byPerson says a person paused it with the helpers it depends on
 	// (contract.Status.Paused).
 	byPerson bool
-}
-
-// hasYounger reports whether another Daemon started after this one, by the last
-// look.
-func (p *peers) hasYounger() bool {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.younger
 }
 
 // clearPaused forgets that the Daemon at socket shows root as paused by a person.
@@ -122,8 +112,9 @@ func (h *Harness) look(ctx context.Context) {
 	found := h.askPeers(ctx, before)
 	at, tasks := found.at, found.tasks
 	p.mu.Lock()
-	p.at, p.tasks, p.younger = at, tasks, found.younger
+	p.at, p.tasks = at, tasks
 	p.mu.Unlock()
+	h.orch.sched.leftToYounger.Store(found.younger)
 	if found.any {
 		// A schedule made in one Daemon runs in the younger one, which learns of it from the file alone.
 		h.orch.sched.poke()

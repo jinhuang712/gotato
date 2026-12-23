@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -41,6 +42,9 @@ type scheduler struct {
 	h    *Harness
 	book scheduleBook
 	wake chan struct{}
+	// leftToYounger says that a Daemon that started after this one runs the
+	// schedules, by the last look at the others.
+	leftToYounger atomic.Bool
 
 	mu sync.Mutex
 	// running are the schedules whose Run goes on here.
@@ -81,7 +85,7 @@ func (s *scheduler) activeCount() int {
 	s.mu.Lock()
 	active := maps.Clone(s.running)
 	s.mu.Unlock()
-	if s.h.peers.hasYounger() {
+	if s.leftToYounger.Load() {
 		return len(active)
 	}
 	items, _ := s.book.read()
@@ -226,7 +230,7 @@ func restBefore(items schedules, now time.Time) time.Duration {
 // for its Run. The caller runs each and ends it.
 func (s *scheduler) claimDue() []scheduleEntry {
 	// [LIVENESS] the younger of two Daemons runs the schedules, so the older one ends once its own work is done.
-	if s.h.isDraining() || s.h.peers.hasYounger() {
+	if s.h.isDraining() || s.leftToYounger.Load() {
 		return nil
 	}
 	now := s.h.now()
