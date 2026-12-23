@@ -41,3 +41,20 @@ func TestAFolderHasOneRealPath(t *testing.T) {
 		}
 	}
 }
+
+// A folder written in letters of another case is the same folder where the file
+// system says so.
+func TestAFolderIsNamedAsItWasMade(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(Real(t.TempDir()), "Made")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	typed := filepath.Join(filepath.Dir(dir), "mADE")
+	if _, err := os.Stat(typed); err != nil {
+		t.Skip("this file system keeps the cases apart")
+	}
+	if got, err := Resolve(typed); err != nil || got != dir {
+		t.Errorf("Resolve(%q) = %q, %v, want %q", typed, got, err, dir)
+	}
+}
