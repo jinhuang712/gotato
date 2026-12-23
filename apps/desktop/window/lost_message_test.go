@@ -1,6 +1,7 @@
 package window
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -204,5 +205,47 @@ func TestAMessageTakenBackElsewhere(t *testing.T) {
 	k.until("the message waits", func() bool { return len(k.app.unsent.Peek()) == 1 })
 	if got := k.app.draft.Peek(); got != "" {
 		t.Errorf("the composer of another conversation holds %q", got)
+	}
+}
+
+// The ways from Settings to the Agent write a message for the person, over what
+// they were typing.
+func TestAskingTheAgentKeepsTheDraft(t *testing.T) {
+	for _, c := range []struct {
+		page        int
+		label, text string
+	}{
+		{pageRules, rulesAsk, rulesDraftText},
+		{pageMCP, mcpAsk, "Help me set up or change an MCP server"},
+		{pageModels, "", "Help me connect a provider or model"},
+	} {
+		for _, editing := range []bool{false, true} {
+			r := newRig(t)
+			if editing {
+				r.earlier(t)
+			} else {
+				r.tt.Type("a draft")
+			}
+			ask := func() {
+				r.app.ToggleSettings()
+				r.app.panes.settingsPage.Set(c.page)
+				settle(r.tt)
+				if c.label == "" {
+					r.app.models.askTheAgent()
+				} else {
+					r.clickNamed(c.label)
+				}
+				settle(r.tt)
+			}
+			ask()
+			got := r.app.draft.Peek()
+			if !strings.HasPrefix(got, c.text) || !strings.HasSuffix(got, "\n\na draft") {
+				t.Errorf("page %d, editing %v: the composer holds %q", c.page, editing, got)
+			}
+			ask()
+			if again := r.app.draft.Peek(); again != got {
+				t.Errorf("page %d, editing %v: asked again, the composer holds %q", c.page, editing, again)
+			}
+		}
 	}
 }

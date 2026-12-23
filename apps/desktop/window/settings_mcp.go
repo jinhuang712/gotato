@@ -117,8 +117,7 @@ func (v *mcpView) mcpActions(list contract.MCPServerList) {
 // askForMCP opens a new conversation whose composer asks the Agent to set up
 // an MCP server, and names the file the servers are listed in.
 func (v *mcpView) askForMCP() {
-	v.a.startNew()
-	v.a.draft.Set(mcpDraft(v.mcpFile()))
+	v.a.askAgent(mcpDraft(v.mcpFile()))
 }
 
 // mcpFile is the path of the file the servers are listed in: the one the

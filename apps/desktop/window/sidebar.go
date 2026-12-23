@@ -147,3 +147,15 @@ func (a *App) startNew() {
 	a.picker.pickedEffort.Set("")
 	a.focusComposer()
 }
+
+// askAgent opens a new conversation whose composer asks the Agent for what
+// text says, over what the person is typing.
+func (a *App) askAgent(text string) {
+	a.stayHere()
+	typed := a.draft.Peek()
+	a.startNew()
+	// A second press finds the text of the first.
+	if !strings.HasPrefix(typed, text) {
+		a.draft.Set(over(text, typed))
+	}
+}

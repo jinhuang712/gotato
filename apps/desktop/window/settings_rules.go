@@ -38,10 +38,7 @@ func (k *keptRules) rulesPage() {
 	ui.Column().Style(s.Margin(settingsRowInset, 0, 0, 0), s.Gap(settingsGroupGap)).Children(func() {
 		a.plainBlock("rules-settings", func() {
 			k.suggestRow()
-			a.askButton("rules-ask", iconCompose, rulesAsk, func() {
-				a.startNew()
-				a.draft.Set(rulesDraftText)
-			})
+			a.askButton("rules-ask", iconCompose, rulesAsk, func() { a.askAgent(rulesDraftText) })
 		})
 		ui.Show(k.none, func() {
 			a.settingsBlock("no-rules", func() {

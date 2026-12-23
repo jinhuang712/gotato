@@ -40,13 +40,17 @@ func (a *App) takeUp(m unsent) bool {
 		a.unsent.Update(func(all []unsent) []unsent { return append(slices.Clone(all), m) })
 		return false
 	}
-	text := a.handing.adopt(m.text, m.files)
-	if typed := a.draft.Peek(); strings.TrimSpace(typed) != "" {
-		text += "\n\n" + typed
-	}
-	a.write(text)
+	a.write(over(a.handing.adopt(m.text, m.files), a.draft.Peek()))
 	a.focusComposer()
 	return true
+}
+
+// over is a draft of text and, under it, what the person typed.
+func over(text, typed string) string {
+	if strings.TrimSpace(typed) == "" {
+		return text
+	}
+	return text + "\n\n" + typed
 }
 
 // unsentHere is the refused messages that the window shows: those of the open

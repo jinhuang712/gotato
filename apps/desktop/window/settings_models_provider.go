@@ -273,8 +273,7 @@ func (m *modelsView) findRow() {
 // askTheAgent opens a new conversation whose composer asks the Agent to
 // connect a provider or model in the models file.
 func (m *modelsView) askTheAgent() {
-	m.a.startNew()
-	m.a.draft.Set(modelsDraft(m.modelsFile()))
+	m.a.askAgent(modelsDraft(m.modelsFile()))
 }
 
 // withProvider is providers with info in place of the provider of its ID,
