@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -12,19 +11,6 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
-
-// The units of memory, in bytes.
-const (
-	megabyte = 1 << 20
-	gigabyte = 1 << 30
-)
-
-func memoryText(bytes int64) string {
-	if bytes >= gigabyte {
-		return strconv.FormatFloat(float64(bytes)/gigabyte, 'f', 1, 64) + " GB"
-	}
-	return strconv.FormatInt(max(1, (bytes+megabyte/2)/megabyte), 10) + " MB"
-}
 
 // mcpTone is how a row of the page reads.
 type mcpTone int
@@ -105,7 +91,7 @@ func processText(server contract.SessionMCPServer) [2]string {
 	case server.Process == nil:
 		return [2]string{"Not running"}
 	}
-	return [2]string{memoryText(server.Process.MemoryBytes), fmt.Sprintf("%.0f%% CPU", server.Process.CPUPercent)}
+	return [2]string{memoryText(server.Process.MemoryBytes), shareText(server.Process.CPUPercent/percent) + " CPU"}
 }
 
 // serverLines are the rows of the servers in the order of the Daemon's list,

@@ -13,7 +13,7 @@ const periodWay = 42
 
 // periodButton builds the button that names the time window and opens its panel.
 func (v *speedView) periodButton(timed func() bool) {
-	name := func() string { return v.window.Get().label(v.now.zone()) }
+	name := func() string { return v.window.Get().label(v.now) }
 	button := ui.ButtonBase().Key("speed-period").Label(func() string { return "Time window: " + name() }).Expanded(v.period.Get).Disabled(func() bool { return !timed() }).
 		OnClick(func() {
 			v.period.Set(!v.period.Peek())
@@ -25,8 +25,8 @@ func (v *speedView) periodButton(timed func() bool) {
 // periodPanel builds the panel of the time window: its dates and clock times,
 // the choices, and the track of the whole session.
 func (v *speedView) periodPanel() {
-	dates := func() string { return datesText(v.shown.Get().in(v.now.zone())) }
-	clocks := func() string { return v.shown.Get().clocks(v.now.zone()) }
+	dates := func() string { return v.now.days(v.shown.Get().timeRange) }
+	clocks := func() string { return v.now.seconds(v.shown.Get().timeRange) }
 	v.block().Key("speed-period-panel").Style(s.NoShrink(true), s.Padding(trendNotePad), s.Margin(-gapLoose, 0, contextPad-gapTight, 0)).Children(func() {
 		ui.Row().Style(s.Wrap(true), s.Gap(gapLoose), s.Justify(s.SpaceBetween)).Children(func() {
 			ui.Row().Style(s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
@@ -37,7 +37,7 @@ func (v *speedView) periodPanel() {
 		})
 		v.track()
 		session := func(end func(timeRange) time.Time) func() string {
-			return func() string { return end(v.series.Get().session()).In(v.now.zone()).Format(clockLayout) }
+			return func() string { return v.now.second(end(v.series.Get().session())) }
 		}
 		ui.Row().Style(s.Justify(s.SpaceBetween)).Children(func() {
 			v.figuresOf(session(func(r timeRange) time.Time { return r.from }), v.look.text2)

@@ -1,8 +1,6 @@
 package window
 
 import (
-	"fmt"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/jinhuang712/gotato/harness/timeline"
@@ -57,7 +55,7 @@ func cacheLine(u models.Usage) string {
 	if u.InputTokens == 0 {
 		return ""
 	}
-	return fmt.Sprintf("%.0f%% of the input read from the cache", timeline.CacheRate(u)*percent)
+	return shareText(timeline.CacheRate(u)) + " of the input read from the cache"
 }
 
 // reuseLine says that the last reply missed the cache, so that the provider wrote

@@ -1,7 +1,6 @@
 package window
 
 import (
-	"math"
 	"slices"
 	"time"
 
@@ -69,34 +68,23 @@ func (u *usage) followSpeed() {
 	u.speedNow = ui.NewMemo(func() speedReading { return speedNow(live.Get(), u.speedCurve.Get()) })
 }
 
-// speedText writes a rate with its unit, marked with a tilde while estimated.
-func speedText(r speedReading) string { return speedNumber(r) + " tok/s" }
-
-// speedNumber writes a rate the same way at every size: a count of tokens, as
-// thousands writes them (82, 4.1k, 38k, 1.2M), marked with a tilde while
-// estimated.
-func speedNumber(r speedReading) string {
-	n := thousands(int(math.Round(r.Latest)))
-	if r.Live {
+// number writes a reading the same way at every size, marked with a tilde while
+// estimated, and nothing for one that is not known.
+func (r speedReading) number() string {
+	n := rateText(r.Latest)
+	if n != "" && r.Live {
 		return "~" + n
 	}
 	return n
 }
 
-// knownSpeed writes a measured rate with its unit, and nothing for one that is
-// not known.
-func knownSpeed(rate float64) string {
-	if n := usageSpeed(rate); n != "" {
-		return n + " tok/s"
+// words are number with its unit.
+func (r speedReading) words() string {
+	if n := r.number(); n != "" {
+		return n + " " + perSecond
 	}
 	return ""
 }
 
-// usageSpeed is knownSpeed without the unit, which stands at the head of the
-// usage table.
-func usageSpeed(rate float64) string {
-	if math.IsNaN(rate) || rate <= 0 {
-		return ""
-	}
-	return speedNumber(speedReading{Latest: rate})
-}
+// knownSpeed writes a measured rate with its unit.
+func knownSpeed(rate float64) string { return speedReading{Latest: rate}.words() }

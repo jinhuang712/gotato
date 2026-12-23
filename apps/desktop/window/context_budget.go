@@ -82,10 +82,10 @@ func (p *contextPage) segmentsHeld(used int, budget ui.Reader[int]) {
 	}
 	ui.DynamicOn(budget.Get, func(most int) {
 		if most <= 0 {
-			a.label(contextNumber(used) + " tokens")
+			a.label(tokensText(used))
 			return
 		}
-		held := contextNumber(used) + " / " + contextNumber(most)
+		held := fineThousands(used) + " / " + fineThousands(most)
 		ui.Row().Label("Segment budget "+held).Tooltip("The active segments and the most they may hold together before the oldest are merged. Recent messages are not part of it.").
 			Style(s.Align(s.Center), s.Gap(gapTight), s.NoShrink(true)).Children(func() {
 			a.label("Budget")

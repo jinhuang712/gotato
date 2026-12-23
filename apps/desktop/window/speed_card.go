@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"strconv"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -27,12 +26,12 @@ type speedMeasure struct {
 }
 
 var (
-	speedLatest   = speedMeasure{"Latest", func(now speedReading, _ speedFigures) string { return speedText(now) }}
-	speedFirst    = speedMeasure{"First token", func(now speedReading, _ speedFigures) string { return firstToken(now.FirstToken) }}
+	speedLatest   = speedMeasure{"Latest", func(now speedReading, _ speedFigures) string { return now.words() }}
+	speedFirst    = speedMeasure{"First token", func(now speedReading, _ speedFigures) string { return latency(now.FirstToken) }}
 	speedAverage  = speedMeasure{"Average", func(_ speedReading, whole speedFigures) string { return knownSpeed(whole.average[speedRate]) }}
 	speedPeak     = speedMeasure{"Peak", func(_ speedReading, whole speedFigures) string { return knownSpeed(whole.peak) }}
 	speedAvgFirst = speedMeasure{"Average first token", func(_ speedReading, whole speedFigures) string { return delayText(whole.average[speedDelay]) }}
-	speedOutput   = speedMeasure{"Output", func(_ speedReading, whole speedFigures) string { return strconv.FormatUint(whole.output, 10) }}
+	speedOutput   = speedMeasure{"Output", func(_ speedReading, whole speedFigures) string { return grouped(int(whole.output)) }}
 )
 
 // delayText writes seconds to the first token, and nothing for a time that is
@@ -41,7 +40,7 @@ func delayText(seconds float64) string {
 	if math.IsNaN(seconds) {
 		return ""
 	}
-	return firstToken(time.Duration(math.Round(seconds * float64(time.Second))))
+	return latency(time.Duration(math.Round(seconds * float64(time.Second))))
 }
 
 func (v *cardsView) speedCard(card CardPref) cardFace {
@@ -67,7 +66,7 @@ func (v *cardsView) speedFace(card CardPref) {
 	default:
 		ui.DynamicOn(v.a.usage.speedNow.Get, func(r speedReading) {
 			if r.Latest > 0 {
-				v.a.cardFigure(speedTitle, speedNumber(r), "tok/s", v.a.look.text)
+				v.a.cardFigure(speedTitle, r.number(), perSecond, v.a.look.text)
 			}
 		})
 		ui.Row().Style(s.Height(cardHead), s.NoShrink(true)).Children(func() { v.speedClock(endsSmall) })
@@ -75,11 +74,11 @@ func (v *cardsView) speedFace(card CardPref) {
 }
 
 func (v *cardsView) speedRate() string {
-	return speedText(v.a.usage.speedNow.Get())
+	return v.a.usage.speedNow.Get().words()
 }
 
 func (v *cardsView) speedClock(size float32) {
-	text := ui.NewMemo(func() string { return firstToken(v.a.usage.speedNow.Get().FirstToken) })
+	text := ui.NewMemo(func() string { return latency(v.a.usage.speedNow.Get().FirstToken) })
 	ui.Show(func() bool { return text.Get() != "" }, func() {
 		ui.Row().Style(s.Gap(endsGap), s.NoShrink(true)).Children(func() {
 			v.a.mark(clockIcon, v.a.look.text2, size)
@@ -151,8 +150,8 @@ func speedBody(c CardPref, wide float32) float32 {
 
 func (v *cardsView) speedWidth() float32 {
 	read := v.a.usage.speedNow.Get()
-	wide := textWidth(speedTitle, sizeCaption) + gapLoose + textWidth(speedText(read), sizeCaption)
-	if first := firstToken(read.FirstToken); first != "" {
+	wide := textWidth(speedTitle, sizeCaption) + gapLoose + textWidth(read.words(), sizeCaption)
+	if first := latency(read.FirstToken); first != "" {
 		wide += gapLoose + endsIcon + endsGap + textWidth(first, sizeCaption)
 	}
 	return wide
@@ -201,7 +200,7 @@ func speedTip(curve []speedPoint, at int) string {
 	}
 	point := curve[min(at, len(curve)-1)]
 	first := ""
-	if t := firstToken(point.FirstToken); t != "" {
+	if t := latency(point.FirstToken); t != "" {
 		first = ", first token " + t
 	}
 	return fmt.Sprintf("Reply %d: %s%s, output %d", point.Turn, knownSpeed(point.TokensPerSec), first, point.Output)

@@ -1,8 +1,6 @@
 package window
 
 import (
-	"fmt"
-
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 	"github.com/jinhuang712/gotato/models"
@@ -51,25 +49,6 @@ func (s saving) words() string {
 		return "Nothing yet"
 	}
 	return money(s.amount)
-}
-
-// The amounts below which a cost is written with more digits, or as less
-// than the smallest it writes.
-const (
-	moneyCents = 1.0
-	moneyTiny  = 0.001
-)
-
-// money writes a cost in US dollars: $1.24, $0.042, or <$0.001.
-func money(v float64) string {
-	switch {
-	case v >= moneyCents:
-		return fmt.Sprintf("$%.2f", v)
-	case v > 0 && v < moneyTiny:
-		return "<$0.001"
-	default:
-		return fmt.Sprintf("$%.3f", v)
-	}
 }
 
 // costCells are the cost of each request and of all of them, "" for one that is

@@ -80,7 +80,7 @@ func speedScale(replies []speedSample, m speedMetric) chart.Linear {
 	}
 	scale := chart.NewLinear(max(0, lo-speedUnder*height), hi+speedOver*height)
 	if scale.Hi >= wholeThousands {
-		scale.Format = func(v float64) string { return thousands(int(v)) }
+		scale.Format = countTick
 	}
 	return scale
 }

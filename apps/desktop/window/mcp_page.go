@@ -67,7 +67,7 @@ func (v *mcpSession) page() {
 func (v *mcpSession) head() {
 	ui.Column().Style(s.Gap(cardPadY), s.NoShrink(true), s.Margin(0, 0, contextGap, 0)).Children(func() {
 		ui.Row().Style(s.Gap(gapTight)).Children(func() {
-			ui.Text(func() string { return contextNumber(v.uses.Get().total) }).Style(s.FontSize(contextFigure), s.FontWeight(weightMedium), s.FontFeatures("tnum"))
+			ui.Text(func() string { return fineThousands(v.uses.Get().total) }).Style(s.FontSize(contextFigure), s.FontWeight(weightMedium), s.FontFeatures("tnum"))
 			quiet := s.Of(s.FontSize(contextHeadingSize), s.TextColor(v.look.text2))
 			ui.Text("tokens").Style(quiet)
 			ui.Spacer()

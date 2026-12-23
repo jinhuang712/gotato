@@ -4,7 +4,6 @@ import (
 	"math"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -27,11 +26,6 @@ const (
 	// compactionDash and compactionApart are the dashes of the compactions' line.
 	compactionDash  = 4
 	compactionApart = 4
-	// moneyDigits is how many digits an amount on an axis has from its first one
-	// on, enough for the round steps of an axis, and wholeMoney the amount from
-	// which it has no cents.
-	moneyDigits = 4
-	wholeMoney  = 10
 )
 
 // amountTicks are the amounts an axis names: about count, and at least two over
@@ -96,23 +90,9 @@ func (p *costPlot) scale(highest float64) chart.Linear {
 	scale := chart.NewLinear(0, highest*(1+costOver))
 	scale.Format = moneyTick
 	if !p.priced {
-		scale.Format = tokenTick
+		scale.Format = countTick
 	}
 	return scale
-}
-
-// moneyTick writes a round amount: $0, $0.00002, $0.05, $0.125, $1.50, $20.
-func moneyTick(v float64) string {
-	switch {
-	case v == 0:
-		return "$0"
-	case v >= wholeMoney && v == math.Trunc(v):
-		return "$" + strconv.FormatFloat(v, 'f', 0, 64)
-	}
-	leading := int(math.Floor(math.Log10(v))) + 1
-	text := strconv.FormatFloat(v, 'f', max(moneyDigits-leading, len("00")), 64)
-	cents := strings.Index(text, ".") + len(".00")
-	return "$" + text[:cents] + strings.TrimRight(text[cents:], "0")
 }
 
 // place is the request at a fraction of the axis, from 1.
@@ -162,13 +142,13 @@ func (p *costPlot) columns(width float32) []int {
 
 // labels are the ticks of the shared axis: when requests started, or their
 // places while a time is not known.
-func (p *costPlot) labels(width float32, zone *time.Location) []chart.Tick {
+func (p *costPlot) labels(width float32, now clock) []chart.Tick {
 	n := len(p.requests)
 	room := float32(replyRoom)
 	if width < trendNarrow {
 		room = replyThin
 	}
-	write := p.axisText(zone)
+	write := p.axisText(now)
 	var out []chart.Tick
 	add := func(i int) {
 		if text := write(i); len(out) == 0 || out[len(out)-1].Label != text {
@@ -186,14 +166,14 @@ func (p *costPlot) labels(width float32, zone *time.Location) []chart.Tick {
 }
 
 // axisText is how the axis writes request i.
-func (p *costPlot) axisText(zone *time.Location) func(i int) string {
-	at := func(i int) time.Time { return p.requests[i].turn.StartedAt.In(zone) }
+func (p *costPlot) axisText(now clock) func(i int) string {
+	at := func(i int) time.Time { return p.requests[i].turn.StartedAt }
 	if slices.ContainsFunc(p.requests, func(r costRequest) bool { return r.turn.StartedAt.IsZero() }) {
 		return func(i int) string { return strconv.Itoa(i + 1) }
 	}
 	layout := minuteLayout
-	if !sameDay(at(0), at(len(p.requests)-1)) {
+	if !now.oneDay(p.over()) {
 		layout = dayLayout
 	}
-	return func(i int) string { return at(i).Format(layout) }
+	return func(i int) string { return now.write(at(i), layout) }
 }

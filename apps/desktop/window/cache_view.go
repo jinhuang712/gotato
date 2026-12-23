@@ -3,7 +3,6 @@ package window
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -68,16 +67,13 @@ func (v *cacheView) dismiss() bool {
 	return v.cursor.release()
 }
 
-// rateText writes a hit rate to a tenth of a percent.
-func rateText(v float64) string { return fmt.Sprintf("%.1f%%", v*percent) }
-
 // rate is what the heading of the hit rate says: that of the reply under the
 // cursor, or of the whole range.
 func (v *cacheView) rate() string {
 	if r, on := v.under(); on {
-		return rateText(r.rate())
+		return fineShare(r.rate())
 	}
-	return rateText(v.shown.Get().rate())
+	return fineShare(v.shown.Get().rate())
 }
 
 // input is what the heading of the input says: the tokens of the reply under the
@@ -95,7 +91,7 @@ func (v *cacheView) moment() string {
 	if !on {
 		return ""
 	}
-	clock := v.shown.Get().clock(r, v.now.zone())
+	clock := v.shown.Get().clock(r, v.now)
 	if r.missed {
 		return clock + " · " + missWords[r.why]
 	}
@@ -104,8 +100,8 @@ func (v *cacheView) moment() string {
 
 // clock writes when a reply started, with the day when the replies of the range
 // started on more than one.
-func (s *cacheShown) clock(r cacheReply, zone *time.Location) string {
-	return clockWithin(r.turn.StartedAt, s.replies[0].turn.StartedAt, s.replies[len(s.replies)-1].turn.StartedAt, zone)
+func (s *cacheShown) clock(r cacheReply, now clock) string {
+	return now.within(r.turn.StartedAt, timeRange{s.replies[0].turn.StartedAt, s.replies[len(s.replies)-1].turn.StartedAt})
 }
 
 // spoken says the cursor to assistive technology.

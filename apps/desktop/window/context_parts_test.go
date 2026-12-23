@@ -9,19 +9,6 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-func TestMoneyAndShare(t *testing.T) {
-	for v, want := range map[float64]string{12.345: "$12.35", 0.0424: "$0.042", 0.0004: "<$0.001", 0: "$0.000"} {
-		if got := money(v); got != want {
-			t.Errorf("money(%v) = %q, want %q", v, got, want)
-		}
-	}
-	for v, want := range map[float64]string{0: "0%", 0.004: "<1%", 0.42: "42%", 1: "100%"} {
-		if got := shareText(v); got != want {
-			t.Errorf("shareText(%v) = %q, want %q", v, got, want)
-		}
-	}
-}
-
 // A model's rates are found by its whole ID, or by its name alone where the
 // Session does not name the provider, and never by a name that only begins like
 // it; a model with none has no cost.

@@ -18,26 +18,26 @@ const (
 )
 
 // labels are the ticks of the shared axis for a chart of the given width.
-func (p *speedPlot) labels(width float32, zone *time.Location) []chart.Tick {
+func (p *speedPlot) labels(width float32, now clock) []chart.Tick {
 	if p.byTime {
-		return clockTicks(p.timeRange, width, zone)
+		return clockTicks(p.timeRange, width, now)
 	}
 	return replyTicks(p.xs, func(i int) int { return p.replies()[i].turn.Number }, width)
 }
 
 // clockTicks are round clock times, with seconds where one needs them, and the
 // day at midnight.
-func clockTicks(r timeRange, width float32, zone *time.Location) []chart.Tick {
+func clockTicks(r timeRange, width float32, now clock) []chart.Tick {
 	room := float32(clockRoom)
 	if r.length() <= clockFine {
 		room = secondRoom
 	}
-	scale := chart.NewTime(r.from.In(zone), r.to.In(zone))
+	scale := chart.NewTime(r.from.In(now.zone()), r.to.In(now.zone()))
 	ticks := scale.Ticks(max(2, int(width/room)))
-	at := func(t chart.Tick) time.Time { return time.UnixMilli(int64(math.Round(t.Value))).In(zone) }
+	at := func(t chart.Tick) time.Time { return time.UnixMilli(int64(math.Round(t.Value))).In(now.zone()) }
 	layout := minuteLayout
 	if slices.ContainsFunc(ticks, func(t chart.Tick) bool { return at(t).Second() != 0 }) {
-		layout = clockLayout
+		layout = secondLayout
 	}
 	for i, t := range ticks {
 		ticks[i].Label = at(t).Format(layout)

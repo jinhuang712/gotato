@@ -1,7 +1,6 @@
 package window
 
 import (
-	"fmt"
 	"slices"
 	"time"
 
@@ -60,24 +59,17 @@ func (e cacheEnd) near() bool {
 	return e.state == cacheLasts && time.Duration(e.minutes)*time.Minute <= nearEnd
 }
 
-// words say the end on a card: 42m, 1h, 1h 05m and <1m in the last minute, or
-// what ended the cache.
+// words say on a card how long the cache lasts, or what ended it.
 func (e cacheEnd) words() string {
-	switch {
-	case e.state == cacheNotKnown:
+	switch e.state {
+	case cacheNotKnown:
 		return ""
-	case e.state == cacheExpired:
+	case cacheExpired:
 		return "Expired"
-	case e.state == cacheCompacted:
+	case cacheCompacted:
 		return "Compacted"
-	case e.minutes == 1:
-		return "<1m"
-	case e.minutes < timeBase:
-		return fmt.Sprintf("%dm", e.minutes)
-	case e.minutes%timeBase == 0:
-		return fmt.Sprintf("%dh", e.minutes/timeBase)
 	}
-	return fmt.Sprintf("%dh %02dm", e.minutes/timeBase, e.minutes%timeBase)
+	return remaining(e.minutes)
 }
 
 // cacheFacts are what the large card of the cache says besides the kinds of

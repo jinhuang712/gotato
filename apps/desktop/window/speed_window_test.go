@@ -64,14 +64,14 @@ func TestSpeedWindowLabels(t *testing.T) {
 		{speedWindow{custom: timeRange{lo, hi}}, "07:06:16 – 07:09:16"},
 		{speedWindow{custom: timeRange{lo, hi.Add(24 * time.Hour)}}, "Dec 14, 07:06 – Dec 15, 07:09"},
 	} {
-		if got := c.window.label(time.UTC); got != c.want {
+		if got := c.window.label(inUTC); got != c.want {
 			t.Errorf("label %q, want %q", got, c.want)
 		}
 	}
-	if got := datesText(timeRange{lo, hi}); got != "Dec 14, 2026" {
+	if got := inUTC.days(timeRange{lo, hi}); got != "Dec 14, 2026" {
 		t.Errorf("date %q", got)
 	}
-	if got := datesText(timeRange{lo, hi.Add(24 * time.Hour)}); got != "Dec 14 – Dec 15, 2026" {
+	if got := inUTC.days(timeRange{lo, hi.Add(24 * time.Hour)}); got != "Dec 14 – Dec 15, 2026" {
 		t.Errorf("dates %q", got)
 	}
 }

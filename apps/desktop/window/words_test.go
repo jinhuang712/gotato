@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/harness/client"
 )
@@ -23,31 +22,6 @@ func TestBriefKeepsTheEndOfALongPath(t *testing.T) {
 	}
 }
 
-// A time is written in seconds under a minute, in minutes and seconds under an
-// hour, and from one hour on in hours and minutes. Under a second there is
-// nothing to write.
-func TestSeconds(t *testing.T) {
-	for d, want := range map[time.Duration]string{
-		0:                               "",
-		999 * time.Millisecond:          "",
-		time.Second:                     "1s",
-		59*time.Second + time.Second/2:  "59s",
-		time.Minute:                     "1m 00s",
-		125 * time.Second:               "2m 05s",
-		59*time.Minute + 59*time.Second: "59m 59s",
-		time.Hour:                       "1h 00m",
-		3*time.Hour + 5*time.Minute + 59*time.Second: "3h 05m",
-		23*time.Hour + 59*time.Minute:                "23h 59m",
-		24 * time.Hour:                               "1d 00h",
-		26 * time.Hour:                               "1d 02h",
-		285*time.Hour + 27*time.Minute:               "11d 21h",
-	} {
-		if got := seconds(d); got != want {
-			t.Errorf("seconds(%v) = %q, want %q", d, got, want)
-		}
-	}
-}
-
 // A text takes a capital by its first letter, of any alphabet, and nothing
 // else in it changes.
 func TestCapitalized(t *testing.T) {
@@ -56,15 +30,6 @@ func TestCapitalized(t *testing.T) {
 	} {
 		if got := capitalized(in); got != want {
 			t.Errorf("capitalized(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
-// A count in full has a comma between its thousands.
-func TestGrouped(t *testing.T) {
-	for n, want := range map[int]string{0: "0", 999: "999", 1000: "1,000", 52927: "52,927", 1234567: "1,234,567"} {
-		if got := grouped(n); got != want {
-			t.Errorf("grouped(%d) = %q, want %q", n, got, want)
 		}
 	}
 }

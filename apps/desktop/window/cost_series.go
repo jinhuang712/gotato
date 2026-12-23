@@ -190,14 +190,16 @@ func (s *costSeries) share(amount float64) float64 {
 	return amount / s.total
 }
 
-// sameDay reports whether the first and the last request are of one day.
-func (s *costSeries) sameDay(zone *time.Location) bool {
-	n := len(s.requests)
-	return n == 0 || sameDay(s.requests[0].turn.StartedAt.In(zone), s.requests[n-1].turn.StartedAt.In(zone))
+// over is the time from the first request to the last.
+func (s *costSeries) over() timeRange {
+	if len(s.requests) == 0 {
+		return timeRange{}
+	}
+	return timeRange{s.requests[0].turn.StartedAt, s.requests[len(s.requests)-1].turn.StartedAt}
 }
 
 // clock writes when a request started, with the day when the conversation has
 // requests of more than one.
-func (s *costSeries) clock(r costRequest, zone *time.Location) string {
-	return clockWithin(r.turn.StartedAt, s.requests[0].turn.StartedAt, s.requests[len(s.requests)-1].turn.StartedAt, zone)
+func (s *costSeries) clock(r costRequest, now clock) string {
+	return now.within(r.turn.StartedAt, s.over())
 }

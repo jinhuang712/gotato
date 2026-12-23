@@ -153,11 +153,11 @@ func (r *cardRig) trackRange() timeRange {
 	if !ok || len(info.Value) != len("00:00:00 – 00:00:00") {
 		r.t.Fatalf("the track says %q", info.Value)
 	}
-	from, err := time.Parse(clockLayout, info.Value[:8])
+	from, err := time.Parse(secondLayout, info.Value[:8])
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	to, err := time.Parse(clockLayout, info.Value[len(info.Value)-8:])
+	to, err := time.Parse(secondLayout, info.Value[len(info.Value)-8:])
 	if err != nil {
 		r.t.Fatal(err)
 	}

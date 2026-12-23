@@ -1,8 +1,6 @@
 package window
 
 import (
-	"time"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -82,21 +80,8 @@ func (a *App) replyMessage(v *streamView, it *timeline.Item) {
 func (a *App) barTime(cv *conversation, it *timeline.Item) {
 	ui.Text(func() string {
 		cv.state()
-		return messageTime(it.At, a.now())
+		return a.now.moment(it.At)
 	}).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.FontFeatures("tnum"), s.SingleLine(true), s.Padding(0, barTimePad))
-}
-
-// messageTime is the time of a message in the clock of now: the hour today,
-// with the day before today, and with the year before this one.
-func messageTime(at, now time.Time) string {
-	at = at.In(now.Location())
-	switch {
-	case at.Year() != now.Year():
-		return at.Format(dayLayout + " 2006, " + minuteLayout)
-	case at.YearDay() != now.YearDay():
-		return at.Format(dayMinuteLayout)
-	}
-	return at.Format(minuteLayout)
 }
 
 // barCopy builds the button that copies a message's text.

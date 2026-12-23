@@ -11,9 +11,6 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// dateOf is the calendar day of a time in a zone, which groups the history.
-func dateOf(at time.Time, zone *time.Location) string { return at.In(zone).Format(time.DateOnly) }
-
 // planDay is a day of the history, with the first of its plans that was found.
 type planDay struct {
 	date string
@@ -21,10 +18,10 @@ type planDay struct {
 }
 
 // planDays are the days of plans, in the order of the plans.
-func planDays(plans []timeline.Plan, zone *time.Location) []planDay {
+func planDays(plans []timeline.Plan, now clock) []planDay {
 	var days []planDay
 	for _, p := range plans {
-		date := dateOf(p.At, zone)
+		date := now.date(p.At)
 		if !slices.ContainsFunc(days, func(d planDay) bool { return d.date == date }) {
 			days = append(days, planDay{date, p.At})
 		}
@@ -36,17 +33,17 @@ func planDays(plans []timeline.Plan, zone *time.Location) []planDay {
 func (v *progressView) history(place *ui.ScrollState, width func() float32) {
 	list := v.list(progressHistory, width)
 	v.keepsPlace(place, list, func(at int) float32 {
-		return float32(at)*historyRow + float32(len(planDays(v.plans.Get()[:at+1], v.now.zone())))*(historyHead+historyOver)
+		return float32(at)*historyRow + float32(len(planDays(v.plans.Get()[:at+1], v.now)))*(historyHead+historyOver)
 	})
 	v.historyBar()
-	days := func() []planDay { return planDays(v.plans.Get(), v.now.zone()) }
+	days := func() []planDay { return planDays(v.plans.Get(), v.now) }
 	ui.For(days, func(d planDay) string { return d.date }, func(d planDay) {
 		ui.Row().Style(s.Height(historyHead), s.NoShrink(true), s.Margin(historyOver-gapLoose, 0, 0, 0)).Children(func() {
-			ui.Text(func() string { return dayText(d.at, v.today.Get()) }).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.TextColor(v.look.text2), s.SingleLine(true))
+			ui.Text(func() string { return v.today.day(d.at) }).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.TextColor(v.look.text2), s.SingleLine(true))
 		})
 		ui.Column().Style(s.NoShrink(true), s.Margin(-gapLoose, 0, 0, 0)).Children(func() {
 			v.plansOf(func() []timeline.Plan {
-				return slices.DeleteFunc(slices.Clone(v.plans.Get()), func(p timeline.Plan) bool { return dateOf(p.At, v.now.zone()) != d.date })
+				return slices.DeleteFunc(slices.Clone(v.plans.Get()), func(p timeline.Plan) bool { return v.now.date(p.At) != d.date })
 			}, list)
 		})
 	})

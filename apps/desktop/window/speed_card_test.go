@@ -93,17 +93,17 @@ func TestARateIsWrittenTheSameWayAtEverySize(t *testing.T) {
 		{141242938, false, "141.2M", "141.2M tok/s"},
 	} {
 		r := speedReading{Latest: c.rate, Live: c.live}
-		if got := speedNumber(r); got != c.number {
-			t.Errorf("speedNumber(%v) = %q, want %q", c.rate, got, c.number)
+		if got := r.number(); got != c.number {
+			t.Errorf("number(%v) = %q, want %q", c.rate, got, c.number)
 		}
-		if got := speedText(r); got != c.unit {
-			t.Errorf("speedText(%v) = %q, want %q", c.rate, got, c.unit)
+		if got := r.words(); got != c.unit {
+			t.Errorf("words(%v) = %q, want %q", c.rate, got, c.unit)
 		}
 		if got := knownSpeed(c.rate); !c.live && got != c.unit {
 			t.Errorf("knownSpeed(%v) = %q, want %q", c.rate, got, c.unit)
 		}
-		if got := usageSpeed(c.rate); !c.live && got != c.number {
-			t.Errorf("usageSpeed(%v) = %q, want %q", c.rate, got, c.number)
+		if got := rateText(c.rate); !c.live && got != c.number {
+			t.Errorf("rateText(%v) = %q, want %q", c.rate, got, c.number)
 		}
 	}
 }
@@ -127,8 +127,8 @@ func TestASmallCardFigureKeepsItsRoom(t *testing.T) {
 func TestTheUsageSpeedColumnHoldsARate(t *testing.T) {
 	const speedColumn = 6
 	for _, rate := range []float64{999, 4120, 38000, 999999, 1.2e6} {
-		if wide := textWidth(usageSpeed(rate), sizeUI); wide > regularUsage.widths[speedColumn] {
-			t.Errorf("%q is %v points wide, the column %v", usageSpeed(rate), wide, regularUsage.widths[speedColumn])
+		if wide := textWidth(rateText(rate), sizeUI); wide > regularUsage.widths[speedColumn] {
+			t.Errorf("%q is %v points wide, the column %v", rateText(rate), wide, regularUsage.widths[speedColumn])
 		}
 	}
 }

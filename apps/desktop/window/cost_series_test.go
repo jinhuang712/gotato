@@ -304,7 +304,7 @@ func TestCostPlotShares(t *testing.T) {
 func TestCostAxis(t *testing.T) {
 	labels := func(series *costSeries, width float32) []string {
 		var out []string
-		for _, tick := range newCostPlot(series).labels(width, time.UTC) {
+		for _, tick := range newCostPlot(series).labels(width, inUTC) {
 			out = append(out, tick.Label)
 		}
 		return out
@@ -320,14 +320,6 @@ func TestCostAxis(t *testing.T) {
 	series.requests[3].turn.StartedAt = time.Time{}
 	if got := labels(series, 840); got[0] != "1" || got[len(got)-1] != "24" {
 		t.Errorf("without a time the axis says %v", got)
-	}
-}
-
-func TestMoneyTicks(t *testing.T) {
-	for v, want := range map[float64]string{0: "$0", 0.05: "$0.05", 0.15000000000000002: "$0.15", 0.125: "$0.125", 0.002: "$0.002", 1.5: "$1.50", 5: "$5.00", 20: "$20", 12.5: "$12.50"} {
-		if got := moneyTick(v); got != want {
-			t.Errorf("%v is written %q, want %q", v, got, want)
-		}
 	}
 }
 

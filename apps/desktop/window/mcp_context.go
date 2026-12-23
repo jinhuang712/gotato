@@ -87,12 +87,7 @@ func (v *mcpView) mcpContext(f *form) {
 
 // mcpTokenLabel writes an estimate in full, which keeps neighboring ones
 // distinct even when both round to 1k.
-func mcpTokenLabel(total int) string {
-	if total == 1 {
-		return "≈ 1 token"
-	}
-	return "≈ " + grouped(total) + " tokens"
-}
+func mcpTokenLabel(total int) string { return "≈ " + plural(total, "token") }
 
 func (v *mcpView) mcpTotal(usage mcpEstimate, window int) {
 	a := v.a
@@ -102,7 +97,7 @@ func (v *mcpView) mcpTotal(usage mcpEstimate, window int) {
 			a.figures(mcpTokenLabel(usage.total), a.look.text).Style(s.FontSize(sizeUI))
 			if window > 0 {
 				share := float64(usage.total) / float64(window)
-				a.figures(mcpShare(share)+" of "+thousands(window), a.look.text2)
+				a.figures(fineShare(share)+" of "+thousands(window), a.look.text2)
 			}
 		})
 		if window > 0 {
@@ -139,12 +134,4 @@ func (v *mcpView) mcpBar(value, full int) {
 		ui.Box().Style(s.Height(s.Fill), s.Grow(float32(value)), s.Background(v.a.look.parts[1]), s.Radius(partsRound))
 		ui.Box().Style(s.Grow(float32(max(0, full-value))))
 	})
-}
-
-func mcpShare(share float64) string {
-	const tenthPercent = 0.001
-	if share > 0 && share < tenthPercent {
-		return "<0.1%"
-	}
-	return fmt.Sprintf("%.1f%%", share*percent)
 }

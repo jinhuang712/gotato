@@ -47,7 +47,7 @@ var iconPulse = icon(`<path d="M1.5 8.8h3l2-5.6 2.7 9.6 2-6 1.3 2h2"/>`)
 func (v *speedView) speedCharts() [speedMetrics]speedChart {
 	return [...]speedChart{
 		{
-			metric: speedRate, title: "Output speed", unit: "tok/s", mark: iconPulse, ink: v.look.running,
+			metric: speedRate, title: "Output speed", unit: perSecond, mark: iconPulse, ink: v.look.running,
 			least: rateLeast, most: rateMost, room: trendRoom{speedGutter, speedGutterThin, trendFoot},
 		},
 		{
@@ -105,7 +105,7 @@ func (v *speedView) paint(p *ui.Painter, r, box ui.Rect, c speedChart) {
 	plot := v.plot.Peek()
 	v.paintValues(p, r, plot.scale[c.metric].Ticks(speedTicks))
 	if c.room.foot == trendAxisFoot {
-		v.paintAxis(p, r, box, plot.labels(r.W, v.now.zone()))
+		v.paintAxis(p, r, box, plot.labels(r.W, v.now))
 	}
 	v.paintLines(p, r, c)
 	if plot.byTime {

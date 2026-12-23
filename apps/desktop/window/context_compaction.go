@@ -62,7 +62,7 @@ func (p *contextPage) limitRows(l contextLimits) {
 // is 0.
 func (p *contextPage) threshold(mark *ui.SVG, title, when string, n int, none string) {
 	a := p.a
-	value := contextNumber(n)
+	value := fineThousands(n)
 	if n <= 0 {
 		value, when = none, ""
 	}
@@ -102,13 +102,13 @@ func (p *contextPage) historyItem(it *timeline.Item) {
 	open := rows.row(it.ID)
 	row := a.messageToggle(it.ID, counts, open).Style(s.Height(controlHeight), s.Padding(0, gapLoose/2)).Children(func() {
 		if !cp.At.IsZero() {
-			a.label(cp.At.Local().Format(minuteLayout))
+			a.label(a.now.minute(cp.At))
 		}
 		inspectionName(compactionReason(it.Why))
 		if cp.Segment > 0 {
 			a.label("#" + strconv.Itoa(cp.Segment))
 		}
-		ui.Text(contextNumber(cp.TokensBefore)+" → "+contextNumber(cp.TokensAfter)).Style(s.FontSize(sizeCaption), s.FontFeatures("tnum"), s.TextColor(a.look.text2), s.SingleLine(true))
+		ui.Text(fineThousands(cp.TokensBefore)+" → "+fineThousands(cp.TokensAfter)).Style(s.FontSize(sizeCaption), s.FontFeatures("tnum"), s.TextColor(a.look.text2), s.SingleLine(true))
 		a.messageChevron(open)
 	})
 	if rows.target == it.ID {
@@ -120,7 +120,7 @@ func (p *contextPage) historyItem(it *timeline.Item) {
 			a.label(plural(cp.ReplacedMessages, "message"))
 		}
 		if cp.SuggestedBudgetTokens > 0 {
-			a.label("Suggested budget · " + contextNumber(cp.SuggestedBudgetTokens))
+			a.label("Suggested budget · " + fineThousands(cp.SuggestedBudgetTokens))
 		}
 		p.recapText(it.Text)
 	})

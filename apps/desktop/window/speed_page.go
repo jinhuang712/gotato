@@ -106,7 +106,7 @@ func (v *speedView) totals(l trendLayout) {
 	unit := func(text string) func() string { return func() string { return text } }
 	trendFigures(l, func(each s.Attr) {
 		v.trendFigure(named(iconChat, "Replies"), of(func(w *speedShown) string { return grouped(len(w.replies())) }), unit("")).Style(each)
-		v.trendFigure(named(iconPeak, "Peak speed"), of(func(w *speedShown) string { return metricText(speedRate, w.peak) }), unit("tok/s")).Style(each)
+		v.trendFigure(named(iconPeak, "Peak speed"), of(func(w *speedShown) string { return metricText(speedRate, w.peak) }), unit(perSecond)).Style(each)
 		v.trendFigure(named(iconOutput, "Total output"), of(func(w *speedShown) string { return grouped(int(w.output)) }), unit("tokens")).Style(each)
 		v.trendFigure(v.gapButton, of(func(w *speedShown) string { return grouped(len(w.pauses())) }), of((*speedShown).pausedText)).Style(each)
 	})

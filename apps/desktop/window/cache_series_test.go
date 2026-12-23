@@ -13,13 +13,13 @@ import (
 // were not reported.
 func TestCacheSeriesOfTheRecord(t *testing.T) {
 	shown := recordCache(t, recordInputs()).within(0)
-	if shown.tokens.input() != 874_054 || shown.tokens[tokenHit] != 710_144 || shown.tokens[tokenFresh] != 163_910 || rateText(shown.rate()) != "81.2%" {
+	if shown.tokens.input() != 874_054 || shown.tokens[tokenHit] != 710_144 || shown.tokens[tokenFresh] != 163_910 || fineShare(shown.rate()) != "81.2%" {
 		t.Errorf("the record splits as %+v of %d", shown.tokens, shown.tokens.input())
 	}
 	if got, want := numbers(shown.missed), []int{7, 28, 33, 41, 50, 55, 60}; !slices.Equal(got, want) {
 		t.Errorf("misses %v, want %v", got, want)
 	}
-	if first := shown.missed[0]; first.why != whyCompact || rateText(first.before) != "88.9%" || rateText(first.rate()) != "26.3%" {
+	if first := shown.missed[0]; first.why != whyCompact || fineShare(first.before) != "88.9%" || fineShare(first.rate()) != "26.3%" {
 		t.Errorf("the first miss is %+v", first)
 	}
 	if got := shown.kinds(); !slices.Equal(got, []tokenKind{tokenHit, tokenFresh}) {
@@ -57,7 +57,7 @@ func TestCacheStack(t *testing.T) {
 func TestCacheWithin(t *testing.T) {
 	series := recordCache(t, recordInputs())
 	shown := series.within(18)
-	if got := numbers(shown.missed); shown.replies[0].turn.Number != 50 || !slices.Equal(got, []int{50, 55, 60}) || rateText(shown.missed[0].before) != "90.7%" {
+	if got := numbers(shown.missed); shown.replies[0].turn.Number != 50 || !slices.Equal(got, []int{50, 55, 60}) || fineShare(shown.missed[0].before) != "90.7%" {
 		t.Errorf("the last 18 replies start at %d and missed %v", shown.replies[0].turn.Number, got)
 	}
 	last := series.within(5)
@@ -103,41 +103,5 @@ func TestCachePlotCursor(t *testing.T) {
 		if got := plot.step(c.from, c.by); got != c.want {
 			t.Errorf("a step of %d from %d goes to %d, want %d", c.by, c.from, got, c.want)
 		}
-	}
-}
-
-func TestTokenTicks(t *testing.T) {
-	for n, want := range map[float64]string{0: "0", 500: "500", 2000: "2k", 2500: "2.5k", 30000: "30k", 2_000_000: "2M"} {
-		if got := tokenTick(n); got != want {
-			t.Errorf("%v is written %q, want %q", n, got, want)
-		}
-	}
-}
-
-// A compaction's request is no point of the charts, and yet the person paid for
-// its input: the figures of the whole conversation are those of the card and of
-// the ledger. A range counts the ones after its first reply.
-func TestCacheFiguresCountCompactions(t *testing.T) {
-	a := New(Config{})
-	turn := func(number int, usage models.Usage) timeline.TurnUsage {
-		return timeline.TurnUsage{Number: number, Usage: usage}
-	}
-	requests := []timeline.TurnUsage{
-		turn(1, models.Usage{InputTokens: 1000}),
-		turn(0, models.Usage{InputTokens: 1200, CacheReadTokens: 900, CacheWriteTokens: 100}),
-		turn(2, models.Usage{InputTokens: 800, CacheReadTokens: 200}),
-		turn(0, models.Usage{InputTokens: 900, CacheReadTokens: 700}),
-		turn(3, models.Usage{InputTokens: 500, CacheReadTokens: 100}),
-	}
-	series := a.usage.cacheSeriesOf(requests)
-	all := series.within(0)
-	if total := timeline.Sum(requests); !series.used || all.tokens.input() != 4400 || all.tokens != tokensOf(total) || all.rate() != timeline.CacheRate(total) {
-		t.Errorf("the view splits %d as %+v, the ledger says %+v", all.tokens.input(), all.tokens, total)
-	}
-	if !series.writes || len(all.replies) != 3 {
-		t.Errorf("%d replies, writes shown: %v", len(all.replies), series.writes)
-	}
-	if last := series.within(2); last.tokens.input() != 2200 || last.tokens[tokenHit] != 1000 {
-		t.Errorf("the last 2 replies add up to %d, %+v", last.tokens.input(), last.tokens)
 	}
 }

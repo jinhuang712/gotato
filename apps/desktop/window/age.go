@@ -1,34 +1,10 @@
 package window
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
-
-// The lengths an age is counted in.
-const (
-	day  = 24 * time.Hour
-	week = 7 * day
-)
-
-// age writes how long ago something happened in a few characters: now, 12m,
-// 2h, 3d, 5w.
-func age(d time.Duration) string {
-	switch {
-	case d < time.Minute:
-		return "now"
-	case d < time.Hour:
-		return fmt.Sprintf("%dm", int(d/time.Minute))
-	case d < day:
-		return fmt.Sprintf("%dh", int(d/time.Hour))
-	case d < week:
-		return fmt.Sprintf("%dd", int(d/day))
-	default:
-		return fmt.Sprintf("%dw", int(d/week))
-	}
-}
 
 // nextMinute is how long until the age counted from at changes, and false for
 // one past an hour, which no timer follows.

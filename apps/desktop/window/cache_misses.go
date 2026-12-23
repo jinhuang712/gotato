@@ -33,7 +33,7 @@ func (v *cacheView) missList(charts ui.Element) {
 				return
 			}
 			for _, r := range slices.Backward(shown.missed) {
-				v.missRow(r, shown.clock(r, v.now.zone())).OnClick(func() {
+				v.missRow(r, shown.clock(r, v.now)).OnClick(func() {
 					v.list.Set(false)
 					v.cursor.pin(r.turn.Number)
 					charts.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.Start})
@@ -53,9 +53,9 @@ func (v *cacheView) missRow(r cacheReply, clock string) ui.Element {
 			v.figures(missWords[r.why], v.look.text)
 		})
 		ui.Row().Style(s.Gap(missRates), s.NoShrink(true)).Children(func() {
-			v.figures(rateText(r.before), v.look.text2)
+			v.figures(fineShare(r.before), v.look.text2)
 			v.mark(iconInto, v.look.muted, trendFigureIcon)
-			v.figures(rateText(r.rate()), v.look.text).Style(s.FontWeight(weightMedium), s.MinWidth(missAt), s.TextAlign(s.End))
+			v.figures(fineShare(r.rate()), v.look.text).Style(s.FontWeight(weightMedium), s.MinWidth(missAt), s.TextAlign(s.End))
 		})
 	})
 }

@@ -177,6 +177,6 @@ func (v *cardsView) partCell(i, tokens int) {
 	ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(cardPartMark)).Children(func() {
 		v.a.partMark(i)
 		ui.Text(partNames[i]).Style(s.FontSize(sizeCardPart), s.LetterSpacing(-0.2), s.TextColor(v.a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-		ui.Text(contextNumber(tokens)).Style(s.FontSize(sizeCardPart), s.SingleLine(true), s.FontFeatures("tnum"))
+		ui.Text(fineThousands(tokens)).Style(s.FontSize(sizeCardPart), s.SingleLine(true), s.FontFeatures("tnum"))
 	})
 }

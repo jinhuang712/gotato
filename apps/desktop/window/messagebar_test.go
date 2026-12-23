@@ -3,7 +3,6 @@ package window
 import (
 	"image"
 	"testing"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/jinhuang712/gotato/core"
@@ -326,22 +325,6 @@ func TestTheBarShowsUnderThePointer(t *testing.T) {
 	}
 	if after, _ := r.tt.Find("first answer"); after != before {
 		t.Errorf("the reply moved from %v to %v", before, after)
-	}
-}
-
-// A message's time says as much of its day as the person needs.
-func TestMessageTime(t *testing.T) {
-	now := time.Date(2026, 12, 8, 11, 0, 0, 0, time.UTC)
-	for want, at := range map[string]time.Time{
-		"10:05":              time.Date(2026, 12, 8, 10, 5, 0, 0, time.UTC),
-		"Dec 7, 23:59":       time.Date(2026, 12, 7, 23, 59, 0, 0, time.UTC),
-		"Dec 8 2025, 10:05":  time.Date(2025, 12, 8, 10, 5, 0, 0, time.UTC),
-		"01:30":              time.Date(2026, 12, 8, 3, 30, 0, 0, time.FixedZone("", 2*60*60)),
-		"Dec 31 2025, 23:00": time.Date(2026, 1, 1, 1, 0, 0, 0, time.FixedZone("", 2*60*60)),
-	} {
-		if got := messageTime(at, now); got != want {
-			t.Errorf("messageTime(%v) = %q, want %q", at, got, want)
-		}
 	}
 }
 

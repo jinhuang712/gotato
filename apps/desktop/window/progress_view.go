@@ -2,7 +2,6 @@ package window
 
 import (
 	"slices"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -27,8 +26,9 @@ type progressView struct {
 
 	report *ui.Memo[plan]
 	plans  *ui.Memo[[]timeline.Plan]
-	// today is the time that the days of the plans are counted from.
-	today ui.Reader[time.Time]
+	// today is the clock that the days of the plans are counted from: it stands
+	// still until midnight, and what reads it follows it.
+	today clock
 	// part is the part shown, and open the Number of the plan that is open in
 	// each, 0 for none.
 	part *ui.Signal[int]
@@ -39,7 +39,7 @@ func newProgressView(k kit, convs *conversations, now clock) *progressView {
 	v := &progressView{
 		kit: k, convs: convs, now: now,
 		report: ui.NewMemoFunc(convs.plan, samePlan), plans: ui.NewMemoFunc(convs.earlierPlans, samePlans),
-		today: now.followDay(), part: ui.NewSignal(progressCurrent),
+		today: now.followDay().Get, part: ui.NewSignal(progressCurrent),
 	}
 	for i := range v.open {
 		v.open[i] = ui.NewSignal(uint64(0))

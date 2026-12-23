@@ -1,9 +1,7 @@
 package window
 
 import (
-	"fmt"
 	"strings"
-	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -11,8 +9,8 @@ import (
 )
 
 // The window speaks to the person in their words, never in the runtime's:
-// a model by its name, an effort as a word, a time in seconds. This file
-// holds those words.
+// a model by its name, an effort as a word. This file holds those words, and
+// words_number.go, words_money.go and words_time.go those of figures.
 
 // effortNames are the efforts as the person reads them.
 var effortNames = map[string]string{
@@ -57,31 +55,6 @@ func queueNote(source string) string {
 		return "interrupts"
 	default:
 		return ""
-	}
-}
-
-// timeBase splits a duration into hours, minutes and seconds, and hoursInDay
-// the hours into days.
-const (
-	timeBase   = 60
-	hoursInDay = 24
-)
-
-// seconds writes a duration as the person reads it: 4s, 12s, 2m 05s, 3h 05m,
-// 11d 21h. Under a second it writes nothing, because a time that short tells
-// the person nothing.
-func seconds(d time.Duration) string {
-	switch {
-	case d < time.Second:
-		return ""
-	case d < time.Minute:
-		return fmt.Sprintf("%ds", int(d.Seconds()))
-	case d < time.Hour:
-		return fmt.Sprintf("%dm %02ds", int(d.Minutes()), int(d.Seconds())%timeBase)
-	case d < hoursInDay*time.Hour:
-		return fmt.Sprintf("%dh %02dm", int(d.Hours()), int(d.Minutes())%timeBase)
-	default:
-		return fmt.Sprintf("%dd %02dh", int(d.Hours())/hoursInDay, int(d.Hours())%hoursInDay)
 	}
 }
 

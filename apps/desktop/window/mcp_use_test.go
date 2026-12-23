@@ -118,7 +118,7 @@ func TestMCPUsesAddUpByServerAndTool(t *testing.T) {
 	if uses.total != 17586 || sum != uses.total {
 		t.Fatalf("total %d and %d by server, want 17586", uses.total, sum)
 	}
-	if github := uses.servers["github"]; github.tokens != 12836 || github.calls != 14 || github.averageText() != "1.2 s avg" {
+	if github := uses.servers["github"]; github.tokens != 12836 || github.calls != 14 || github.averageText() != "1.2s avg" {
 		t.Errorf("github = %+v, %s", github, github.averageText())
 	}
 	if search := uses.tools["github.search_code"]; search.tokens != 6388 || search.calls != 8 || search.color != uses.servers["github"].color {
@@ -141,9 +141,9 @@ func TestAServersRowSaysHowItStands(t *testing.T) {
 		want   mcpLine
 	}{
 		{servers[0], mcpLine{key: "github", name: "github", under: "Connected · 7 of 8 tools", color: uses.servers["github"].color, on: true,
-			counted: true, context: [2]string{"73%", "12.8k tokens"}, calls: [2]string{"14 calls", "1.2 s avg"}, process: [2]string{"84 MB", "2% CPU"}}},
+			counted: true, context: [2]string{"73%", "12.8k tokens"}, calls: [2]string{"14 calls", "1.2s avg"}, process: [2]string{"84 MB", "2% CPU"}}},
 		{servers[1], mcpLine{key: "figma", name: "figma", under: "Connected · 3 of 3 tools", color: uses.servers["figma"].color, on: true,
-			counted: true, context: [2]string{"27%", "4.8k tokens"}, calls: [2]string{"3 calls", "3.8 s avg"}, process: [2]string{"Remote"}}},
+			counted: true, context: [2]string{"27%", "4.8k tokens"}, calls: [2]string{"3 calls", "3.8s avg"}, process: [2]string{"Remote"}}},
 		{servers[2], mcpLine{key: "tracker", name: "tracker", under: "Connection failed", tip: "The server answered 401", tone: mcpToneFailed, color: uses.servers["tracker"].color, on: true}},
 		{servers[3], mcpLine{key: "browser", name: "browser", under: "Off · 3 tools", tone: mcpToneOff}},
 		{disabled, mcpLine{key: "old", name: "old", under: "Off in Settings · 1 tool", tone: mcpToneOff, fixed: true}},
@@ -173,15 +173,15 @@ func TestTheToolsAreOneListByTheirContext(t *testing.T) {
 	if got := strings.Join(names, " "); got != want {
 		t.Errorf("tools = %s\n want %s", got, want)
 	}
-	if first := lines[0]; first.under != "Searches the code of a repository" || first.context != [2]string{"36%", "6.4k tokens"} || first.calls != [2]string{"8 calls", "1.4 s avg"} {
+	if first := lines[0]; first.under != "Searches the code of a repository" || first.context != [2]string{"36%", "6.4k tokens"} || first.calls != [2]string{"8 calls", "1.4s avg"} {
 		t.Errorf("the first tool = %+v", first)
 	}
 }
 
 func TestTheAverageOfTheCalls(t *testing.T) {
 	for want, use := range map[string]mcpUse{
-		"": {calls: 2}, "<0.1 s avg": {ended: 2, took: 80 * time.Millisecond}, "0.1 s avg": {ended: 1, took: 60 * time.Millisecond},
-		"12.0 s avg": {ended: 2, took: 24 * time.Second}, "2m 05s avg": {ended: 1, took: 125 * time.Second},
+		"": {calls: 2}, "<1 ms avg": {ended: 2, took: time.Millisecond}, "40 ms avg": {ended: 2, took: 80 * time.Millisecond},
+		"12.0s avg": {ended: 2, took: 24 * time.Second}, "2m 05s avg": {ended: 1, took: 125 * time.Second},
 	} {
 		if got := use.averageText(); got != want {
 			t.Errorf("%d calls in %s average %q, want %q", use.ended, use.took, got, want)

@@ -1,8 +1,6 @@
 package window
 
 import (
-	"fmt"
-
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/timeline"
@@ -37,19 +35,4 @@ const (
 // partsBar and the full meter keep the same scale, category colors and order.
 func (v *cardsView) partsBar(ctx timeline.Context, height float32) ui.Element {
 	return v.a.contextMeter(ctx, v.a.picker.windowTokens(), height, nil)
-}
-
-// percent turns a share into a percentage, and half is half of one.
-const (
-	percent = 100
-	half    = 0.5
-)
-
-// shareText writes a share between 0 and 1 as a percentage, and one above
-// nothing but under 1% as "<1%", so a share in use never reads as none.
-func shareText(v float64) string {
-	if v > 0 && v*percent < half {
-		return "<1%"
-	}
-	return fmt.Sprintf("%.0f%%", v*percent)
 }

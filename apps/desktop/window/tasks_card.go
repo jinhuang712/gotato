@@ -2,7 +2,6 @@ package window
 
 import (
 	"slices"
-	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -43,15 +42,6 @@ func newTaskCard(k kit, l *taskList, now clock, cards *cardsView, o *opener) tas
 // back in the conversation is still one the Daemon lists.
 func (v *taskCard) followTasks() {
 	v.tasksHere = ui.NewMemoFunc(v.tasks.here, slices.Equal)
-}
-
-// took writes how long a task ran, and "0s" under a second, which seconds
-// writes as nothing.
-func took(d time.Duration) string {
-	if t := seconds(d); t != "" {
-		return t
-	}
-	return "0s"
 }
 
 // taskTime is the time of a task as text: how long it has run, which counts on

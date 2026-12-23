@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -22,13 +21,6 @@ var (
 		icon(`<path d="M6.5 13.4a1.8 1.8 0 0 0 3 0M8 1v1m4.3 4.3a4.3 4.3 0 0 0-8.6 0c0 3.1-1.5 3.1-1.5 5h11.6c0-1.9-1.5-1.9-1.5-5Z"/>`),
 	}
 )
-
-func contextNumber(n int) string {
-	if n < thousand || n >= million {
-		return thousands(n)
-	}
-	return strings.TrimSuffix(strconv.FormatFloat(float64(n)/thousand, 'f', 1, 64), ".0") + "k"
-}
 
 func (a *App) contextMeter(ctx timeline.Context, window int, height float32, rows *inspectionRows) ui.Element {
 	return ui.Row().Style(s.Height(height), s.NoShrink(true), s.Gap(partsGap)).Children(func() {
@@ -124,7 +116,7 @@ func (p *contextPage) breakdownRow(parts []core.ContextPart, c timeline.Context,
 	line := func() {
 		a.mark(breakdownMarks[i], a.look.parts[i], contextMarkSize)
 		inspectionName(label)
-		a.cell(contextNumber(tokens), contextNumberWidth, a.look.text)
+		a.cell(fineThousands(tokens), contextNumberWidth, a.look.text)
 		a.cell(shareText(float64(tokens)/float64(c.TotalTokens)), contextShareWidth, a.look.text2)
 	}
 	// ContextBuilt records one estimate for all notices, with no subcategories.
@@ -140,7 +132,7 @@ func (p *contextPage) breakdownRow(parts []core.ContextPart, c timeline.Context,
 				ui.Box().Style(s.Width(contextDetailBar), s.Height(2*partsRound), s.Radius(partsRound), s.Background(a.look.fill2)).Children(func() {
 					ui.Box().Style(s.Width(s.Percent(100*float32(part.tokens)/float32(tokens))), s.Height(s.Fill), s.Radius(partsRound), s.Background(a.look.parts[i]))
 				})
-				a.cell(contextNumber(part.tokens), contextNumberWidth, a.look.text2)
+				a.cell(fineThousands(part.tokens), contextNumberWidth, a.look.text2)
 			})
 		}
 	})

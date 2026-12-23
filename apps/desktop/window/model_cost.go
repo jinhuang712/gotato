@@ -2,8 +2,6 @@ package window
 
 import (
 	"fmt"
-	"math"
-	"strconv"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -29,7 +27,7 @@ func (m *modelsView) cost(r *contract.Rates) {
 		return
 	}
 	n := costOf(*r)
-	tip := fmt.Sprintf("%s in, %s out, per million tokens", dollars(r.Input), dollars(r.Output))
+	tip := fmt.Sprintf("%s in, %s out, per million tokens", price(r.Input), price(r.Output))
 	ui.Row().Label(tip).Tooltip(tip).Children(func() {
 		for i := range costSteps {
 			ink := m.a.look.text2
@@ -52,24 +50,3 @@ func costOf(r contract.Rates) int {
 	}
 	return n
 }
-
-// dollars writes a price: whole dollars bare, cents with two places, and a
-// smaller part as it is.
-func dollars(v float64) string {
-	cents := v * centsPerDollar
-	switch {
-	case math.Abs(v-math.Round(v)) < centsNear:
-		return fmt.Sprintf("$%.0f", v)
-	case math.Abs(cents-math.Round(cents)) < centsNear:
-		return fmt.Sprintf("$%.2f", v)
-	}
-	return "$" + strconv.FormatFloat(v, 'f', -1, 64)
-}
-
-// The counts a price is written in: centsPerDollar finds whether a price is
-// a whole number of cents, and centsNear is how near a whole number of cents
-// counts as one.
-const (
-	centsPerDollar = 100
-	centsNear      = 1e-6
-)

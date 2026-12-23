@@ -52,14 +52,14 @@ func TestSpeedPlotSpacesReplies(t *testing.T) {
 func TestSpeedReplyTicks(t *testing.T) {
 	plot := plotted(t, axisReply)
 	var got []string
-	for _, tick := range plot.labels(850, time.UTC) {
+	for _, tick := range plot.labels(850, inUTC) {
 		got = append(got, tick.Label)
 	}
 	if want := "[1 10 20 30 40 50 60 67]"; fmt.Sprint(got) != want {
 		t.Errorf("ticks %v, want %s", got, want)
 	}
 	many := newSpeedPlot(speedSeriesOf(nil).within(speedWindow{}), axisReply)
-	if ticks := many.labels(850, time.UTC); len(ticks) != 0 {
+	if ticks := many.labels(850, inUTC); len(ticks) != 0 {
 		t.Errorf("no replies have the ticks %v", ticks)
 	}
 	if got := replySpacing(0.85, replyRoom); got != 100 {
@@ -76,7 +76,7 @@ func TestSpeedClockTicks(t *testing.T) {
 		long  time.Duration
 		first string
 	}{{speedStart, time.Minute, "07:06:20"}, {speedStart, 16 * time.Minute, "07:07"}, {midnight.Add(-time.Minute), 12 * time.Hour, "Dec 15"}} {
-		ticks := clockTicks(timeRange{c.from, c.from.Add(c.long)}, 850, time.UTC)
+		ticks := clockTicks(timeRange{c.from, c.from.Add(c.long)}, 850, inUTC)
 		if len(ticks) < 2 || len(ticks) > 850/clockRoom+6 || ticks[0].Label != c.first {
 			t.Errorf("%v from %v is labeled %v", c.long, c.from, ticks)
 		}

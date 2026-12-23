@@ -174,16 +174,17 @@ func TestAnEarlierPlanOpensInPlace(t *testing.T) {
 func TestEarlierTimes(t *testing.T) {
 	zone := time.FixedZone("east", 8*3600)
 	now := time.Date(2026, 1, 3, 0, 30, 0, 0, zone)
+	here := clock(func() time.Time { return now })
 	for at, want := range map[time.Time]string{
 		now.Add(-20 * time.Minute):       "Today · 00:10",
 		now.Add(-40 * time.Minute).UTC(): "Yesterday · 23:50",
 		now.Add(-49 * time.Hour):         "Jan 1 · 00:30",
-		now.Add(-6 * 24 * time.Hour):     "Dec 28 2025 · 00:30",
+		now.Add(-6 * 24 * time.Hour):     "Dec 28, 2025 · 00:30",
 	} {
 		if want == "Jan 1 · 00:30" {
 			at = time.Date(2026, 1, 1, 0, 30, 0, 0, zone)
 		}
-		if got := dayText(at, now) + " · " + hourText(at, now); got != want {
+		if got := here.day(at) + " · " + here.minute(at); got != want {
 			t.Errorf("%v reads %q, want %q", at, got, want)
 		}
 	}

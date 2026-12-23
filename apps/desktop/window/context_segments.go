@@ -11,18 +11,13 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-func segmentRange(from, to time.Time) string {
+// segmentSpan is when the stretch a Segment closed began and ended, and nothing
+// when the Record does not say.
+func (p *contextPage) segmentSpan(from, to time.Time) string {
 	if from.IsZero() || to.IsZero() {
 		return ""
 	}
-	from, to = from.Local(), to.Local()
-	if from.Truncate(time.Minute).Equal(to.Truncate(time.Minute)) {
-		return from.Format(minuteLayout)
-	}
-	if from.Year() == to.Year() && from.YearDay() == to.YearDay() {
-		return from.Format(minuteLayout) + "–" + to.Format(minuteLayout)
-	}
-	return from.Format(dayMinuteLayout) + " – " + to.Format(dayMinuteLayout)
+	return p.a.now.minutes(timeRange{from, to})
 }
 
 func segmentTitle(recap string) string {
@@ -92,7 +87,7 @@ func (p *contextPage) currentTail(held *timeline.Contents) {
 		a.mark(iconNow, a.look.parts[partConversation], contextMarkSize)
 		inspectionName("Current")
 		a.label("Uncompressed")
-		a.cell(contextNumber(c.HistoryTokens+c.ToolResultsTokens+c.NoticeTokens), contextNumberWidth, a.look.text2)
+		a.cell(fineThousands(c.HistoryTokens+c.ToolResultsTokens+c.NoticeTokens), contextNumberWidth, a.look.text2)
 	}, func() {
 		a.label("Last request")
 		for _, idx := range heldParts(c) {
@@ -101,7 +96,7 @@ func (p *contextPage) currentTail(held *timeline.Contents) {
 			}
 			ui.Row().Children(func() {
 				inspectionName(breakdownNames[idx])
-				a.cell(contextNumber(partTokens(c)[idx]), contextNumberWidth, a.look.text2)
+				a.cell(fineThousands(partTokens(c)[idx]), contextNumberWidth, a.look.text2)
 			})
 		}
 	})
@@ -124,10 +119,10 @@ func (p *contextPage) segmentRow(seg timeline.Segment) {
 			a.label(mergedLabel(seg.Merged))
 		}
 		if seg.Tokens > 0 {
-			a.cell(contextNumber(seg.Tokens), contextNumberWidth, a.look.text2)
+			a.cell(fineThousands(seg.Tokens), contextNumberWidth, a.look.text2)
 		}
 	}, func() {
-		if span := segmentRange(seg.From, seg.To); span != "" {
+		if span := p.segmentSpan(seg.From, seg.To); span != "" {
 			a.label(span)
 		}
 		p.recapText(seg.Recap)
@@ -138,7 +133,7 @@ func (p *contextPage) segmentRow(seg timeline.Segment) {
 				a.messageChevron(show)
 				a.label("#" + strconv.Itoa(m.Number))
 				inspectionName(segmentTitle(m.Recap))
-				a.label(segmentRange(m.From, m.To)).Style(s.MinWidth(0))
+				a.label(p.segmentSpan(m.From, m.To)).Style(s.MinWidth(0))
 			})
 			ui.Show(show.Get, func() { p.recapText(m.Recap) })
 		}

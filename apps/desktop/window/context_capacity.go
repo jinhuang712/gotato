@@ -52,10 +52,10 @@ func (p *contextPage) capacity() {
 func (p *contextPage) capacityHeadline(n, window int) {
 	a := p.a
 	ui.Row().Style(s.Gap(gapTight)).Children(func() {
-		ui.Text(contextNumber(n)).Style(s.FontSize(contextFigure), s.FontWeight(weightMedium), s.FontFeatures("tnum"))
+		ui.Text(fineThousands(n)).Style(s.FontSize(contextFigure), s.FontWeight(weightMedium), s.FontFeatures("tnum"))
 		unit := "tokens"
 		if window > 0 {
-			unit = "/ " + contextNumber(window) + " tokens"
+			unit = "/ " + fineThousands(window) + " tokens"
 		}
 		ui.Text(unit).Style(s.FontSize(contextHeadingSize), s.TextColor(a.look.text2))
 		ui.Spacer()
@@ -84,7 +84,7 @@ func (p *contextPage) capacityLegend(n int, l contextLimits) {
 	a := p.a
 	left := "Window size unavailable"
 	if l.window > 0 {
-		left = contextNumber(max(0, l.window-n)) + " available"
+		left = fineThousands(max(0, l.window-n)) + " available"
 	}
 	ticks, free := l.ticks(), textWidth(left, sizeCaption)+2*gapLoose
 	row := ui.Row()
@@ -119,7 +119,7 @@ func (l contextLimits) ticks() []limitTick {
 		if l.window > 0 {
 			share = min(1, float32(limit.tokens)/float32(l.window))
 		}
-		name := limit.name + contextNumber(limit.tokens)
+		name := limit.name + fineThousands(limit.tokens)
 		out = append(out, limitTick{name, textWidth(name, sizeCaption), share})
 	}
 	return out

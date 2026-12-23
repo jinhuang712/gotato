@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -48,7 +47,7 @@ func (a *App) usageRows(requests []timeline.TurnUsage) []usageRow {
 		rows = append(rows, row)
 	}
 	average, _ := timeline.AverageSpeed(requests)
-	total := rowCells("Total", timeline.Sum(requests), "", usageSpeed(average))
+	total := rowCells("Total", timeline.Sum(requests), "", rateText(average))
 	if priced {
 		total = append(total, totalCost)
 	}
@@ -65,7 +64,7 @@ func (a *App) requestRow(i int, t timeline.TurnUsage) usageRow {
 		}
 	}
 	rate, _ := timeline.Speed(t)
-	cells := rowCells(name, t.Usage, firstToken(t.FirstToken), usageSpeed(rate))
+	cells := rowCells(name, t.Usage, latency(t.FirstToken), rateText(rate))
 	row := usageRow{key: key, cells: cells, color: ink, weight: weightRegular}
 	row.title, row.tip = usageIdentity(t, name)
 	row.mark = usageGlyph(t)
@@ -73,8 +72,8 @@ func (a *App) requestRow(i int, t timeline.TurnUsage) usageRow {
 		row.ref = "#" + name
 	}
 	if !t.StartedAt.IsZero() {
-		row.stamp = t.StartedAt.In(a.now.zone()).Format(clockLayout)
-		row.tip += "\n" + messageTime(t.StartedAt, a.now())
+		row.stamp = a.now.second(t.StartedAt)
+		row.tip += "\n" + a.now.moment(t.StartedAt)
 	}
 	if model := cmp.Or(t.Model, t.Asked); model != "" {
 		row.tip += "\n" + model
@@ -93,22 +92,6 @@ func failedCompactionName(cause models.ErrorCode) string {
 // of tokens, the first token and throughput.
 func rowCells(name string, u models.Usage, firstToken, speed string) []string {
 	return append(append([]string{name}, usageNumbers(u)...), firstToken, speed)
-}
-
-// firstToken writes the time to the first piece of a reply. Unlike
-// seconds it writes a time under one second, in milliseconds, since a
-// request whose prompt was read from the cache answers that fast. Under one
-// millisecond it writes nothing, as a time that short is not a measure.
-func firstToken(d time.Duration) string {
-	switch {
-	case d < time.Millisecond:
-		return ""
-	case d < time.Second:
-		return fmt.Sprintf("%d ms", d.Milliseconds())
-	case d < time.Minute:
-		return fmt.Sprintf("%.1fs", d.Seconds())
-	}
-	return seconds(d)
 }
 
 // usageNumbers are the 4 counts of tokens of a row. Input is what was sent

@@ -101,7 +101,7 @@ func TestCacheRange(t *testing.T) {
 	}
 	r.click("Last 12 replies")
 	shown := recordCache(t, recordInputs()).within(12)
-	r.saysAll("Range: Last 12 replies", "Hit rate "+rateText(shown.rate()), "1 miss",
+	r.saysAll("Range: Last 12 replies", "Hit rate "+fineShare(shown.rate()), "1 miss",
 		grouped(int(shown.tokens.input())), grouped(int(shown.tokens[tokenHit])), grouped(int(shown.tokens[tokenFresh])))
 	r.saysNone("Last 24 replies", "874,054")
 	r.tt.MoveTo(r.cachePoint("Hit rate chart", 1, 12))
@@ -214,7 +214,7 @@ func TestCacheFollowsReplies(t *testing.T) {
 	cv.live.Notify()
 	r.saysAll("Hit rate 35.7%", "Range: Last 12 replies", grouped(int(recordCache(t, recordInputs()).within(12).tokens.input())))
 	r.key(0, ui.KeyEscape)
-	r.saysAll("Hit rate " + rateText(recordCache(t, recordInputs()).within(12).rate()))
+	r.saysAll("Hit rate " + fineShare(recordCache(t, recordInputs()).within(12).rate()))
 }
 
 // A minute of the countdown changes its words alone.

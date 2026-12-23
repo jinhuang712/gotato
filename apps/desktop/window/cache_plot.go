@@ -3,7 +3,6 @@ package window
 import (
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/egoist/mygo/ui/chart"
 )
@@ -42,7 +41,7 @@ func newCachePlot(shown *cacheShown) *cachePlot {
 		p.rates.ys[i] = float32(r.rate())
 	}
 	p.scale = chart.NewLinear(0, float64(highest)*(1+cacheOver))
-	p.scale.Format = tokenTick
+	p.scale.Format = countTick
 	var under []float32
 	for _, kind := range slices.Backward(shown.kinds()) {
 		p.bands[kind] = &trendCurve{xs: p.xs, ys: p.levels(kind), floor: under, fill: cacheFills[kind]}
@@ -58,9 +57,6 @@ func (p *cachePlot) levels(kind tokenKind) []float32 {
 	}
 	return ys
 }
-
-// tokenTick writes a round count of tokens: 500, 8k, 2.5k.
-func tokenTick(v float64) string { return strings.Replace(thousands(int(v)), ".0", "", 1) }
 
 // rateTicks are the values of the axis of the hit rate.
 func rateTicks() []chart.Tick {

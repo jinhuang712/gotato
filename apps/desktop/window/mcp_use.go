@@ -1,7 +1,7 @@
 package window
 
 import (
-	"fmt"
+	"cmp"
 	"slices"
 	"time"
 
@@ -128,29 +128,12 @@ func (u mcpUses) share(use mcpUse) string {
 	return shareText(float64(use.tokens) / float64(u.total))
 }
 
-func tokensText(n int) string {
-	if n == 1 {
-		return "1 token"
-	}
-	return contextNumber(n) + " tokens"
-}
-
-// shownTenth is the smallest time an average is written in.
-const shownTenth = 100 * time.Millisecond
-
 // averageText is the average time of the calls that ended.
 func (u mcpUse) averageText() string {
 	if u.ended == 0 {
 		return ""
 	}
-	mean := u.took / time.Duration(u.ended)
-	switch {
-	case mean < shownTenth/2:
-		return "<0.1 s avg"
-	case mean < time.Minute:
-		return fmt.Sprintf("%.1f s avg", mean.Seconds())
-	}
-	return seconds(mean) + " avg"
+	return cmp.Or(latency(u.took/time.Duration(u.ended)), "<1 ms") + " avg"
 }
 
 func sortedNames(servers map[string]mcpUse) []string {

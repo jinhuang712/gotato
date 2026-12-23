@@ -103,12 +103,3 @@ func TestMediumTasks(t *testing.T) {
 		}
 	}
 }
-
-// A task that took less than a second took "0s".
-func TestTook(t *testing.T) {
-	for d, want := range map[time.Duration]string{-time.Second: "0s", 0: "0s", 400 * time.Millisecond: "0s", 4 * time.Second: "4s", 3 * time.Hour: "3h 00m"} {
-		if got := took(d); got != want {
-			t.Errorf("took(%v) = %q, want %q", d, got, want)
-		}
-	}
-}

@@ -60,23 +60,6 @@ func (v *progressView) earlierLook(p timeline.Plan) (*ui.SVG, s.Color, string) {
 	return v.planLook(earlierState(p.Steps))
 }
 
-// dayText names the day of a time as seen from now: Today, Yesterday, or its
-// date, with the year when it is another.
-func dayText(at, now time.Time) string {
-	at = at.In(now.Location())
-	switch ago := daysAgo(at, now); {
-	case ago <= 0:
-		return dayNames[dayToday]
-	case ago == 1:
-		return dayNames[dayYesterday]
-	case at.Year() != now.Year():
-		return at.Format(dayLayout + " 2006")
-	}
-	return at.Format(dayLayout)
-}
-
-func hourText(at, now time.Time) string { return at.In(now.Location()).Format(minuteLayout) }
-
 // planList is how a part of the view shows plans: which is open, whether the
 // rows have room for the bar, and whether the part is the history.
 type planList struct {
@@ -164,17 +147,17 @@ func (v *progressView) earlierLine(row ui.Element, p timeline.Plan, list planLis
 	ui.Show(list.wide.Get, func() { v.earlierBar(p, ink) })
 	v.cell(countOf(p.Steps).spaced(), earlierCountWide, v.look.text2).Style(s.FontSize(sizeCaption))
 	ui.Text(func() string {
-		if now := v.today.Get(); daysAgo(p.At, now) > 0 {
-			return dayText(p.At, now)
+		if daysAgo(p.At, v.today()) > 0 {
+			return v.today.day(p.At)
 		}
-		return hourText(p.At, v.today.Get())
+		return v.today.minute(p.At)
 	}).Style(s.Width(earlierTime), s.NoShrink(true), s.TextAlign(s.End), s.FontSize(sizeCaption), s.FontFeatures("tnum"), s.TextColor(v.look.text2), s.SingleLine(true))
 }
 
 func (v *progressView) historyLine(row ui.Element, p timeline.Plan, list planList) {
 	row.Style(s.Height(historyRow))
 	mark, ink, word := v.earlierLook(p)
-	v.figures(hourText(p.At, v.today.Peek()), v.look.text2).Style(s.Width(historyTime))
+	v.figures(v.now.minute(p.At), v.look.text2).Style(s.Width(historyTime))
 	v.mark(mark, ink, contextMarkSize)
 	planName(p)
 	ui.Show(list.wide.Get, func() {
@@ -220,7 +203,7 @@ func (v *progressView) recordState(p timeline.Plan) {
 	ui.Row().Style(s.Gap(gapLoose)).Children(func() {
 		v.mark(mark, ink, iconSize)
 		ui.Text(word).Style(s.FontSize(sizeCaption), s.FontWeight(weightMedium), s.TextColor(ink), s.SingleLine(true))
-		v.figuresOf(func() string { return dayText(p.At, v.today.Get()) + " · " + hourText(p.At, v.today.Get()) }, v.look.text2)
+		v.figuresOf(func() string { return v.today.day(p.At) + " · " + v.today.minute(p.At) }, v.look.text2)
 	})
 }
 

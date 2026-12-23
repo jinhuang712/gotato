@@ -283,7 +283,7 @@ func TestUsageCardsLine(t *testing.T) {
 	for name, last := range map[string]func() string{
 		cardCost:  func() string { return money(r.app.usage.costFigures.Peek().total) },
 		cardCache: func() string { return r.app.usage.ends.Peek().words() },
-		cardSpeed: func() string { return firstToken(r.app.usage.speedNow.Peek().FirstToken) },
+		cardSpeed: func() string { return latency(r.app.usage.speedNow.Peek().FirstToken) },
 		// The last kinds of what the conversation used have counts of their own.
 		cardFiles:      func() string { return "14" },
 		cardExtensions: func() string { return "4" },

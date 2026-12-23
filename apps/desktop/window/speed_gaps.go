@@ -66,7 +66,7 @@ func (v *speedView) gapRows(shown *speedShown, charts ui.Element) {
 // the longest one, and how long it was.
 func (v *speedView) gapRow(shown *speedShown, g speedGap, share float32) ui.Element {
 	inside := timeRange{shown.clamped(g.start), shown.clamped(g.end)}
-	clocks := clocksText(inside, v.now.zone())
+	clocks := v.now.span(inside)
 	return ui.ButtonBase().Key(g.after).Label("Gap "+clocks).Style(trendRow, s.Gap(gapRowApart)).Children(func() {
 		v.figures(clocks, v.look.text2)
 		ui.Box().Style(s.Grow(1), s.MinWidth(0), s.Height(gapBarTall), s.Radius(gapBarTall/2), s.Background(v.look.fill2)).Children(func() {
