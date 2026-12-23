@@ -3,7 +3,6 @@ package record
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"time"
 
@@ -21,60 +20,74 @@ func entriesBefore(entries []Entry, before models.MessageID) ([]Entry, error) {
 	return entriesTo(entries, kept), nil
 }
 
-// entriesAt returns the entries up to and including Entry at, extending past
-// atomic companion Entries (inherited Segments of session_created, and the
-// reply_cut_off notice after ReplyCutOff).
+// entriesAt returns the entries up to and including Entry at, and the rest of
+// the step that wrote it (stepEnd).
 func entriesAt(entries []Entry, at uint64) ([]Entry, error) {
-	if len(entries) == 0 {
-		return nil, models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: Entry %d is past the Session's head 0", at))
+	var head uint64
+	if len(entries) > 0 {
+		head = entries[len(entries)-1].Seq
 	}
-	if head := entries[len(entries)-1].Seq; at > head {
-		return nil, models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: Entry %d is past the Session's head %d", at, head))
+	if at > head {
+		return nil, errorf(models.CodeInvalidArgument, "record: Entry %d is past the Session's head %d", at, head)
 	}
-	if at < entries[0].Seq {
+	if len(entries) == 0 || at < entries[0].Seq {
 		// [DATA-LOSS] a log pruned past this point cannot say what the Session held then.
-		return nil, models.ErrorOf(models.CodeInvalidState, "record: the Entries that hold this part of the Session were removed")
+		return nil, errEntriesRemoved()
 	}
-	cut := includeCompanions(entries, len(entriesTo(entries, at)))
-	return entries[:cut], nil
+	end, err := stepEnd(entries, len(entriesTo(entries, at)))
+	if err != nil {
+		return nil, err
+	}
+	return entries[:end], nil
 }
 
-// includeCompanions advances cut past Entries written atomically with
-// entries[cut-1] so cutting there keeps checkpoint Segments and Cut-off
-// notices intact.
-func includeCompanions(entries []Entry, cut int) int {
-	if cut <= 0 || cut >= len(entries) {
-		return cut
-	}
-	last := entries[cut-1]
+// stepEnd returns where the step that wrote entries[cut-1] ends, at cut or past
+// it. A Record writes some Entries together, and a cut between them would keep
+// a Session that never was: session_created with the Segments it lists, a
+// closed Segment with the compaction_ended that uses it, and a Cut-off reply
+// with the notice that tells the Model of it.
+func stepEnd(entries []Entry, cut int) (int, error) {
+	last, rest := entries[cut-1], entries[cut:]
 	switch last.Kind {
 	case core.EventKindSessionCreated, core.EventKindSegmentClosed:
-		return advanceKinds(entries, cut, core.EventKindSegmentClosed)
+		return cut + segmentsLeft(rest), nil
 	case core.EventKindReplyCutOff:
-		if isCutOffNoticeEntry(entries[cut], last.Seq) {
-			return cut + 1
+		if len(rest) == 0 {
+			return cut, nil
+		}
+		event, err := rest[0].Event("")
+		if err != nil {
+			return 0, err
+		}
+		if tellsOfCutOff(event, last.Seq) {
+			return cut + 1, nil
 		}
 	}
-	return cut
+	return cut, nil
 }
 
-func advanceKinds(entries []Entry, cut int, kind core.EventKind) int {
-	for cut < len(entries) && entries[cut].Kind == kind {
-		cut++
+// segmentsLeft is how many of entries go on with a step that closes Segments:
+// more Segments, and the compaction_ended that uses them.
+func segmentsLeft(entries []Entry) int {
+	n := slices.IndexFunc(entries, func(entry Entry) bool { return entry.Kind != core.EventKindSegmentClosed })
+	if n < 0 {
+		return len(entries)
 	}
-	return cut
+	if entries[n].Kind == core.EventKindCompactionEnded {
+		n++
+	}
+	return n
 }
 
-func isCutOffNoticeEntry(entry Entry, replySeq uint64) bool {
-	if entry.Kind != core.EventKindNoticeCommitted {
+// tellsOfCutOff reports whether event commits the notice that the reply of
+// Entry reply was cut off.
+func tellsOfCutOff(event core.Event, reply uint64) bool {
+	committed, ok := event.(core.NoticeCommitted)
+	if !ok || committed.Message.Notice == nil {
 		return false
 	}
-	ev, err := entry.Event("")
-	if err != nil {
-		return false
-	}
-	nc, ok := ev.(core.NoticeCommitted)
-	return ok && nc.Message.Notice != nil && nc.Message.Notice.Kind == core.NoticeReplyCutOff && nc.Message.Notice.CausedBy == replySeq
+	notice := committed.Message.Notice
+	return notice.Kind == core.NoticeReplyCutOff && notice.CausedBy == reply
 }
 
 // clone returns a Record that was never stored, with the ID id, whose log
@@ -117,7 +130,7 @@ func prepareClone(entries []Entry, id string) (*Record, error) {
 	for i, entry := range entries {
 		data, err := dataIn(entry.Data, id)
 		if err != nil {
-			return nil, fmt.Errorf("record: entry %d (%s): %w", entry.Seq, entry.Kind, err)
+			return nil, badEntry(entry, err)
 		}
 		entry.Data = data
 		copied[i] = entry
@@ -176,7 +189,7 @@ func clonedCreation(entries []Entry, created Entry) (Entry, error) {
 	}
 	creation, ok := event.(core.SessionCreated)
 	if !ok {
-		return Entry{}, fmt.Errorf("record: entry %d does not hold a session_created Event", created.Seq)
+		return Entry{}, badEntry(created, errors.New("not a session_created Event"))
 	}
 	parent, err := entries[0].Event("")
 	if err != nil {

@@ -2,7 +2,6 @@ package record
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
 
 	"github.com/jinhuang712/gotato/core"
@@ -81,7 +80,7 @@ func (r *reader) finish() error {
 func (r *reader) applySegments(segments []Entry) error {
 	for _, entry := range segments {
 		if entry.Kind != core.EventKindSegmentClosed {
-			return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: entry %d (%s) is not a segment_closed Entry", entry.Seq, entry.Kind))
+			return errorf(models.CodeInvalidArgument, "record: entry %d (%s) is not a segment_closed Entry", entry.Seq, entry.Kind)
 		}
 		if err := r.apply(entry); err != nil {
 			return err
@@ -95,7 +94,7 @@ func (r *reader) applyLog(entries []Entry) error {
 	for i, entry := range entries {
 		// [DATA-LOSS] Entries out of order would rebuild a Session that never was.
 		if i > 0 && entry.Seq <= entries[i-1].Seq {
-			return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: entry %d follows entry %d", entry.Seq, entries[i-1].Seq))
+			return errorf(models.CodeInvalidArgument, "record: entry %d follows entry %d", entry.Seq, entries[i-1].Seq)
 		}
 		if err := r.apply(entry); err != nil {
 			return err
@@ -107,15 +106,14 @@ func (r *reader) applyLog(entries []Entry) error {
 
 // apply folds one Entry into the Record.
 func (r *reader) apply(entry Entry) error {
-	event, err := core.UnmarshalEvent(entry.Data)
+	event, err := entry.Event("")
 	if err != nil {
-		return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: entry %d (%s): %v", entry.Seq, entry.Kind, err))
+		return err
 	}
 	// [DATA-LOSS] a kind this version does not know may be a fact, and leaving it out would misread the Session.
 	if _, unknown := event.(core.UnknownEvent); unknown {
-		return models.ErrorOf(models.CodeNotSupported, fmt.Sprintf("record: entry %d has unknown kind %q", entry.Seq, entry.Kind))
+		return errorf(models.CodeNotSupported, "record: entry %d has unknown kind %q", entry.Seq, entry.Kind)
 	}
-	event = withNumber(event, entry.Seq)
 	r.fold(event)
 	at := event.Head().Time
 	if at.IsZero() {
@@ -261,7 +259,7 @@ func (s *state) putSegmentsInFront() error {
 	for _, number := range s.segments.used {
 		// [DATA-LOSS] a Context without one of its Segments would pass for the whole.
 		if _, ok := s.segments.closed[number]; !ok {
-			return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: the checkpoint uses segment %d, which the log does not hold", number))
+			return errorf(models.CodeInvalidArgument, "record: the checkpoint uses segment %d, which the log does not hold", number)
 		}
 	}
 	if len(s.segments.used) > 0 {

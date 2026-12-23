@@ -188,11 +188,10 @@ var (
 	// reads of the Messages, over 4. Package compaction sizes its budgets with
 	// it too.
 	EstimateTokens any
-	// Rewind is func(r *record.Record, log []record.Entry, before, after
-	// models.MessageID, drop []string) (core.SessionRewound, error): it takes the
-	// Record back to where it stood before the Run that the first user Message
-	// started, or after the one that the second started, read from the
-	// Record's whole log, without the waiting notices of the kinds given.
+	// Rewind is func(*record.Record, []record.Entry, RewindPoint, []string)
+	// (core.SessionRewound, error): it takes the Record back to the point,
+	// read from the Record's whole log, without the waiting notices of the
+	// kinds given.
 	Rewind any
 	// EntriesBefore is func([]record.Entry, models.MessageID)
 	// ([]record.Entry, error): the Entries of a Record's whole log from before
@@ -256,3 +255,10 @@ var (
 	// tells the model why it stops there, and false for a reply that gets none.
 	CutOffNotice any
 )
+
+// RewindPoint is the point a Record goes back to: before the Run that the user
+// Message MessageID started, or after it.
+type RewindPoint struct {
+	MessageID string
+	After     bool
+}

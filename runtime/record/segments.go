@@ -1,7 +1,6 @@
 package record
 
 import (
-	"fmt"
 	"slices"
 	"time"
 
@@ -218,10 +217,10 @@ func (b *segmentBook) numberFor(asked int) (int, error) {
 		return b.max + 1, nil
 	}
 	if _, taken := b.closed[asked]; taken {
-		return 0, models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: segment %d is already closed", asked))
+		return 0, errorf(models.CodeInvalidArgument, "record: segment %d is already closed", asked)
 	}
 	if asked < 0 {
-		return 0, models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: a Segment cannot have the number %d", asked))
+		return 0, errorf(models.CodeInvalidArgument, "record: a Segment cannot have the number %d", asked)
 	}
 	return asked, nil
 }
@@ -238,7 +237,7 @@ func (b *segmentBook) check(numbers []int, pending core.Segment) error {
 			segment, ok = pending, true
 		}
 		if !ok {
-			return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: segment %d is not closed", number))
+			return errorf(models.CodeInvalidArgument, "record: segment %d is not closed", number)
 		}
 		if i == 0 {
 			first = segment
@@ -257,7 +256,7 @@ func checkListed(numbers []int, i int, segment, first core.Segment) error {
 	case i == 0:
 		return nil
 	case len(segment.Merged) > 0:
-		return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: segment %d is merged; a merged segment comes first", numbers[i]))
+		return errorf(models.CodeInvalidArgument, "record: segment %d is merged; a merged segment comes first", numbers[i])
 	case i == 1 && len(first.Merged) > 0:
 		return nil
 	}
@@ -269,9 +268,9 @@ func checkListed(numbers []int, i int, segment, first core.Segment) error {
 func checkAscending(number, previous int) error {
 	switch {
 	case number == previous:
-		return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: segment %d is listed twice", number))
+		return errorf(models.CodeInvalidArgument, "record: segment %d is listed twice", number)
 	case number < previous:
-		return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: segment %d is listed after segment %d; list them in ascending order", number, previous))
+		return errorf(models.CodeInvalidArgument, "record: segment %d is listed after segment %d; list them in ascending order", number, previous)
 	}
 	return nil
 }
@@ -283,7 +282,7 @@ func (b *segmentBook) checkReplaced(standsFor []core.MergedSegment, replaces []i
 		return models.ErrorOf(models.CodeInvalidArgument, "record: a merge names the Segments it stands for and the ones it replaces")
 	}
 	if len(replaces) > len(b.used) || !slices.Equal(replaces, b.used[:len(replaces)]) {
-		return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: a merge replaces the first Segments of the Context %v, not %v", b.used, replaces))
+		return errorf(models.CodeInvalidArgument, "record: a merge replaces the first Segments of the Context %v, not %v", b.used, replaces)
 	}
 	return nil
 }

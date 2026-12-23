@@ -70,7 +70,7 @@ var storedLayers = map[core.EventKind]Layer{
 func layerOf(kind core.EventKind) (Layer, error) {
 	layer, ok := storedLayers[kind]
 	if !ok {
-		return "", models.ErrorOf(models.CodeInternalInvariant, fmt.Sprintf("record: the Event kind %q has no Layer; list it in storedLayers", kind))
+		return "", errorf(models.CodeInternalInvariant, "record: the Event kind %q has no Layer; list it in storedLayers", kind)
 	}
 	return layer, nil
 }
@@ -115,11 +115,12 @@ func entryOf(event core.Event, instance string) (Entry, error) {
 }
 
 // Event decodes the Entry back into the Event it holds, with the Entry's
-// position as its number and sessionID as its Session.
+// position as its number and sessionID as its Session, or with the Session it was
+// stored with when sessionID is empty.
 func (e Entry) Event(sessionID models.SessionID) (core.Event, error) {
 	event, err := core.UnmarshalEvent(e.Data)
 	if err != nil {
-		return nil, fmt.Errorf("record: entry %d (%s): %w", e.Seq, e.Kind, err)
+		return nil, badEntry(e, err)
 	}
 	event = withNumber(event, e.Seq)
 	return withSession(event, sessionID), nil

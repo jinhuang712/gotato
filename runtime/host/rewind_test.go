@@ -447,3 +447,14 @@ func TestRewindRefusesTwoPoints(t *testing.T) {
 		t.Errorf("Rewind = %v, want invalid_argument", err)
 	}
 }
+
+// A Rewind that names no Message is refused before the Session is taken.
+func TestRewindRefusesNoPoint(t *testing.T) {
+	t.Parallel()
+	rig := newRewindRig(t, nil)
+	rig.say("a")
+	_, err := rig.runner.Rewind(context.Background(), host.RewindRequest{SessionID: rig.id})
+	if !models.IsCode(err, models.CodeInvalidArgument) || !strings.Contains(err.Error(), "one of Before and After") {
+		t.Errorf("Rewind = %v, want invalid_argument that names both fields", err)
+	}
+}

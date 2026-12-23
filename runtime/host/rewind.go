@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/hostlink"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -25,12 +26,25 @@ type RewindRequest struct {
 	DropNotices []string
 }
 
-// Rewind takes a Session back to where it stood before an earlier user
-// Message, or after the Run that one started, so the next Run goes on from there: the model is sent what it was
-// sent then, also when a compaction has closed that Message since. The Session
-// stays the same one. What came after that point is left behind: it stays in
-// the Record, no model is sent it, and a session_rewound Event says where it
-// begins, which Rewind returns. Fork makes a second Session instead.
+// point is where request goes back to.
+func (request RewindRequest) point() (hostlink.RewindPoint, error) {
+	if (request.Before == "") == (request.After == "") {
+		// [CONTRACT] a rewind names exactly one point: Before or After.
+		return hostlink.RewindPoint{}, models.ErrorOf(models.CodeInvalidArgument, "host: rewind takes one of Before and After")
+	}
+	if request.After != "" {
+		return hostlink.RewindPoint{MessageID: string(request.After), After: true}, nil
+	}
+	return hostlink.RewindPoint{MessageID: string(request.Before)}, nil
+}
+
+// Rewind takes a Session back to where it stood before an earlier user Message,
+// or after the Run that one started, so the next Run goes on from there: the
+// model is sent what it was sent then, also when a compaction has closed that
+// Message since. The Session stays the same one. What came after that point is
+// left behind: it stays in the Record, no model is sent it, and a
+// session_rewound Event says where it begins, which Rewind returns. Fork makes
+// a second Session instead.
 //
 // The Session's metadata, its Agent among them, its usage and its count of Runs
 // stay as they are. A notice that waited for a Run left behind waits again, and
@@ -44,10 +58,14 @@ func (r *Runner) Rewind(ctx context.Context, request RewindRequest) (core.Sessio
 	if r.Draining() {
 		return core.SessionRewound{}, ErrDraining
 	}
+	point, err := request.point()
+	if err != nil {
+		return core.SessionRewound{}, err
+	}
 	var rewound core.SessionRewound
-	err := r.withSessionLock(ctx, request.SessionID, func() error {
+	err = r.withSessionLock(ctx, request.SessionID, func() error {
 		var err error
-		rewound, err = r.rewindLocked(ctx, request)
+		rewound, err = r.rewindLocked(ctx, request, point)
 		return err
 	})
 	return rewound, err
@@ -55,7 +73,7 @@ func (r *Runner) Rewind(ctx context.Context, request RewindRequest) (core.Sessio
 
 // rewindLocked is Rewind under the Session lock: it claims the Session, takes
 // its Record back, releases it, and keeps it warm when its Agent is known.
-func (r *Runner) rewindLocked(ctx context.Context, request RewindRequest) (core.SessionRewound, error) {
+func (r *Runner) rewindLocked(ctx context.Context, request RewindRequest, point hostlink.RewindPoint) (core.SessionRewound, error) {
 	writer, early, _, err := r.acquire(ctx, request.SessionID)
 	if err != nil {
 		return core.SessionRewound{}, err
@@ -68,7 +86,7 @@ func (r *Runner) rewindLocked(ctx context.Context, request RewindRequest) (core.
 	if err != nil {
 		err = storeFailureOf(ctx, err)
 	} else {
-		rewound, err = rewindRecord(s, entries, request.Before, request.After, request.DropNotices)
+		rewound, err = rewindRecord(s, entries, point, request.DropNotices)
 	}
 	if releaseErr := r.releaseWriter(ctx, writer); releaseErr != nil {
 		return core.SessionRewound{}, releaseErr

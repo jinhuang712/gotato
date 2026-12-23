@@ -1,6 +1,8 @@
 package record
 
 import (
+	"fmt"
+
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -14,3 +16,20 @@ var (
 	// Append to a Record that was deleted and created again.
 	ErrNotFound = models.ErrorOf(models.CodeNotFound, "record: not found")
 )
+
+// errorf is models.ErrorOf with a message written as fmt.Sprintf writes it.
+func errorf(code models.ErrorCode, format string, args ...any) *models.RuntimeError {
+	return models.ErrorOf(code, fmt.Sprintf(format, args...))
+}
+
+// badEntry says that a stored Entry cannot be read, and keeps why.
+func badEntry(entry Entry, cause error) error {
+	err := errorf(models.CodeInvalidArgument, "record: entry %d (%s): %v", entry.Seq, entry.Kind, cause)
+	err.Cause = cause
+	return err
+}
+
+// errEntriesRemoved says that a store pruned the part of a log a call asks for.
+func errEntriesRemoved() error {
+	return models.ErrorOf(models.CodeInvalidState, "record: the Entries that hold this part of the Session were removed")
+}

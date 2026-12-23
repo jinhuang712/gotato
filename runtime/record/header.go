@@ -32,15 +32,17 @@ type Info struct {
 // RunInfo is the per-Run record kept in a Record: what its RunStarted and
 // RunEnded Events say.
 type RunInfo struct {
-	RunID      models.RunID   `json:"run_id"`
-	Status     core.RunStatus `json:"status"`
-	Error      string         `json:"error,omitempty"`
-	StartedAt  time.Time      `json:"started_at"`
-	EndedAt    time.Time      `json:"ended_at,omitzero"`
-	Turns      uint32         `json:"turns"`
-	ToolCalls  uint32         `json:"tool_calls"`
-	Usage      models.Usage   `json:"usage"`
-	StopReason string         `json:"stop_reason,omitempty"`
+	RunID  models.RunID   `json:"run_id"`
+	Status core.RunStatus `json:"status"`
+	// Error is the code of what ended the Run, RunEnded.Cause, and not its
+	// text: empty for a Run that completed.
+	Error      string       `json:"error,omitempty"`
+	StartedAt  time.Time    `json:"started_at"`
+	EndedAt    time.Time    `json:"ended_at,omitzero"`
+	Turns      uint32       `json:"turns"`
+	ToolCalls  uint32       `json:"tool_calls"`
+	Usage      models.Usage `json:"usage"`
+	StopReason string       `json:"stop_reason,omitempty"`
 	// RequestID is the caller's identifier of the request that started the
 	// Run (RunStarted.RequestID).
 	RequestID string `json:"request_id,omitempty"`

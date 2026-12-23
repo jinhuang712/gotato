@@ -16,27 +16,10 @@ import (
 // Turns run, so it includes the ContextTransformer and MessageConverter
 // Extensions, the visible Tools and the model options; host.Runner.Inspect,
 // the CLI and the HTTP endpoints return that kind. A Report from
-// Inspect runs the ContextBuilder alone.
-//
-// CompactCeilingTokens is always present: 0 means the ceiling trigger is off
-// (no window and no CeilingTokens), so the Session compacts only after a
-// refusal as too long. CompactSoftCeilingTokens and WindowTokens stand beside
-// it, 0 when the Session has none or the model states none, so the room left
-// reads beside the parts.
-//
-// SegmentBudgetTokens is the most the Segments together may hold before the
-// oldest are merged, in the estimated tokens of Parts, so it reads beside the
-// sum of the segment parts. It is what the policy gives now; a budget a Recap
-// suggested is on its Compaction and holds for that one alone. It is 0 in a
-// Report from Inspect, which knows no policy.
-//
-// When CompactionPending is true, the next Run compacts the Session before
-// its first Turn, so that Turn sends a shorter request than this one.
-// PrefixHash covers the system prompt, the tools, and every Message but the
-// last, so two Reports with equal PrefixHash present an identical cacheable
-// prefix, and it equals the prefix_hash of the context_built Event the Turn
-// emits.
+// Inspect runs the ContextBuilder alone, and leaves zero the fields that only a
+// host fills.
 type Report struct {
+	// SessionID is filled by a host alone.
 	SessionID        string `json:"session_id,omitempty"`
 	Strategy         string `json:"strategy"`
 	SourceMessages   int    `json:"source_messages"`
@@ -46,17 +29,35 @@ type Report struct {
 	// Parts is the request part by part, each with its estimate in tokens
 	// (core.ContextPart), the parts the context_built Event of that Turn
 	// carries; ApproxTokens is their sum.
-	Parts                    []core.ContextPart  `json:"parts"`
-	PrefixHash               string              `json:"prefix_hash"`
-	CompactionPending        bool                `json:"compaction_pending"`
-	CompactCeilingTokens     int                 `json:"compact_ceiling_tokens"`
-	CompactSoftCeilingTokens int                 `json:"compact_soft_ceiling_tokens"`
-	WindowTokens             int                 `json:"window_tokens"`
-	SegmentBudgetTokens      int                 `json:"segment_budget_tokens"`
-	Metadata                 map[string]string   `json:"metadata,omitempty"`
-	Compactions              []core.Compaction   `json:"compactions,omitempty"`
-	Context                  core.ModelContext   `json:"context"`
-	Request                  models.ModelRequest `json:"request"`
+	Parts []core.ContextPart `json:"parts"`
+	// PrefixHash covers the system prompt, the tools, and every Message but
+	// the last, so two Reports with equal PrefixHash present an identical
+	// cacheable prefix, and it equals the prefix_hash of the context_built
+	// Event the Turn emits.
+	PrefixHash string `json:"prefix_hash"`
+	// CompactionPending says the next Run compacts the Session before its
+	// first Turn, so that Turn sends a shorter request than this one. A host
+	// fills it.
+	CompactionPending bool `json:"compaction_pending"`
+	// CompactCeilingTokens is always present: 0 means the ceiling trigger is
+	// off (no window and no CeilingTokens), so the Session compacts only after
+	// a refusal as too long. It, CompactSoftCeilingTokens and WindowTokens let
+	// the room left read beside the parts; the other two are 0 when the
+	// Session has none or the model states none. A host fills all three.
+	CompactCeilingTokens     int `json:"compact_ceiling_tokens"`
+	CompactSoftCeilingTokens int `json:"compact_soft_ceiling_tokens"`
+	WindowTokens             int `json:"window_tokens"`
+	// SegmentBudgetTokens is the most the Segments together may hold before
+	// the oldest are merged, in the estimated tokens of Parts, so it reads
+	// beside the sum of the segment parts. It is what the policy gives now; a
+	// budget a Recap suggested is on its Compaction and holds for that one
+	// alone. A host fills it.
+	SegmentBudgetTokens int               `json:"segment_budget_tokens"`
+	Metadata            map[string]string `json:"metadata,omitempty"`
+	// Compactions are the Session's compactions so far. A host fills them.
+	Compactions []core.Compaction   `json:"compactions,omitempty"`
+	Context     core.ModelContext   `json:"context"`
+	Request     models.ModelRequest `json:"request"`
 }
 
 // reportOf describes the ContextInspection a core.Session returns from

@@ -1,8 +1,6 @@
 package record
 
-import (
-	"maps"
-)
+import "maps"
 
 // Info returns the listing view without copying Messages or Events.
 func (s *Record) Info() Info {

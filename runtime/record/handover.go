@@ -5,11 +5,11 @@ import (
 	"github.com/jinhuang712/gotato/internal/recordlink"
 )
 
-// The calls that only the writer of a Record, the compaction and the host
-// need are not part of the record package's API: a library user who sees them could
+// The calls that only the writer of a Record, the compaction and the host need
+// are not part of the record package's API: a library user who sees them could
 // call them by mistake, and each is contract once exported. Package record sets
-// them as function values in internal/recordlink and internal/hostlink, and each
-// package that uses one asserts its type once.
+// them as function values in internal/recordlink and internal/hostlink, and
+// each package that uses one asserts its type once.
 func init() {
 	// How a writer drives a Record, and how it rebuilds one.
 	recordlink.StartWriting = startWriting
