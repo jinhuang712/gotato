@@ -15,7 +15,7 @@ import (
 // Compactor is the frame of a compaction: it runs its parts in order and alone
 // holds the guarantees. A part returns a value and never writes; the frame
 // writes, one batch per store call (SegmentStore). Each nil part is its
-// default, so the zero Compactor is today's behaviour, and a user replaces one
+// default, so the zero Compactor works, and a user replaces one
 // part without copying the rest.
 //
 //	compaction.Compactor{CompactPolicy: compaction.CompactPolicy{WindowTokens: 200000}, Recap: compaction.ModelRecap{}}
@@ -141,15 +141,15 @@ func callPart[R any](name string, call func() (R, error)) (result R, err error) 
 	return result, nil
 }
 
-// callStore calls a store write. A panic is ErrBadPart; the store's own error
+// callStore makes a store write. A panic is ErrBadPart; the store's own error
 // is returned as it is, since its code (store_failure, conflict) is the
 // caller's to read.
-func callStore[R any](name string, call func() (R, error)) (result R, err error) {
-	if perr := guardPanic(name, func() { result, err = call() }); perr != nil {
-		var zero R
-		return zero, perr
+func callStore(name string, write func() error) error {
+	var err error
+	if panicked := guardPanic(name, func() { err = write() }); panicked != nil {
+		return panicked
 	}
-	return result, err
+	return err
 }
 
 // isNilStore reports whether store is nil or holds a nil pointer.

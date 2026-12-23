@@ -3,6 +3,7 @@ package compaction_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
@@ -72,6 +73,7 @@ func TestAClosedSegmentRecordsTheRecapFailure(t *testing.T) {
 			return func(context.Context) (models.ModelRequest, error) { return models.ModelRequest{}, refused }
 		}, "model_failure", refused.Message},
 		{"plain error", failingRecap{}, core.CompactionWhyOnDemand, nil, "model_failure", ""},
+		{"panic", panickingRecap{}, core.CompactionWhyOnDemand, nil, "extension_failure", compaction.ErrBadPart.Message},
 		{"empty recap", emptyRecap{}, core.CompactionWhyOnDemand, nil, "empty_recap", ""},
 		{"overflow", compaction.ModelRecap{Model: errModel{refused}}, core.CompactionWhyOverflow, nil, "skipped_overflow", ""},
 	} {
@@ -115,4 +117,33 @@ func TestAClosedSegmentRecordsTheRecapFailure(t *testing.T) {
 			t.Fatal("no saved compaction_ended event")
 		})
 	}
+}
+
+// A merge names the cause of its Recap's failure as the closing of a Segment
+// does: by the code the error carries.
+func TestAFailedMergeKeepsTheCodeOfItsRecapsFailure(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		writer compaction.RecapWriter
+		cause  models.ErrorCode
+	}{
+		"too long":    {compaction.ModelRecap{Model: errModel{models.ErrorOf(models.CodeContextOverflow, "too long")}}, models.CodeContextOverflow},
+		"plain error": {compaction.ModelRecap{Model: errModel{errors.New("gateway down")}}, models.CodeModelFailure},
+		"panic":       {panickingRecap{}, models.CodeExtensionFailure},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := segmentsFixture(t, 4, numberedRecap{})
+			before := len(f.rec.Events())
+			result := mustMerge(t, f.rec, mergeConfig{BudgetTokens: 1, Recap: tc.writer})
+			failed := failedOf(t, f.rec.Events()[before:])
+			if result.Reason != compaction.MergeReasonRecapFailed || result.Error == "" || failed.Cause != tc.cause {
+				t.Errorf("merge = %+v and its Event has cause %q, want recap_failed and %q", result, failed.Cause, tc.cause)
+			}
+		})
+	}
+}
+
+func (panickingRecap) WriteMergeRecap(context.Context, compaction.MergeRequest) (models.Message, error) {
+	panic("merge recap exploded")
 }

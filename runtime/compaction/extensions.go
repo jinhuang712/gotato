@@ -17,8 +17,7 @@ import (
 
 // The parts of a compaction. A Compactor is a frame that runs them in order
 // and alone holds the guarantees; a part returns a value, and only the frame
-// writes. Each default is the code that ran before the parts were named, and
-// a user replaces one without copying the rest. Whatever a part returns, the
+// writes. A user replaces one without copying the rest. Whatever a part returns, the
 // frame keeps decision 046's rules: see Compactor.
 
 // SegmentStore is what a compaction reads from and writes to: the Context's
@@ -78,8 +77,9 @@ type TurnState struct {
 	// SoftCeilingTokens is the soft ceiling, 0 for none: a size past which the
 	// default Trigger compacts on a Run's first Turn only.
 	SoftCeilingTokens int
-	// SegmentTokens is what the Segments hold, estimated, and BudgetTokens the
-	// most they may hold before the oldest merge. SegmentTokens is set on a
+	// SegmentTokens is what the Segments hold, and BudgetTokens the most they
+	// may hold before the oldest merge. Both are estimated tokens (bytes over
+	// 4), while the sizes above are the provider's. SegmentTokens is set on a
 	// Run's first Turn and is 0 on the others.
 	SegmentTokens int
 	BudgetTokens  int
@@ -105,7 +105,7 @@ type CutInfo struct {
 	// TokenRate is how many tokens the provider counted for one estimated
 	// token (bytes over 4) of the stretch, 1 when it is not known.
 	TokenRate float64
-	// CurrentRun is the Run that is starting, 0 when none is: its Messages are
+	// CurrentRun is the Run that is starting, empty when none is: its Messages are
 	// not "the latest Run" when a tail is chosen.
 	CurrentRun models.RunID
 }
@@ -165,7 +165,8 @@ type Builder interface {
 }
 
 // Picker says how many of the oldest Segments a merge replaces. Pick is asked
-// only when the Segments together pass budgetTokens and there are at least two,
+// only when the Segments together pass budgetTokens, which is in estimated
+// tokens (bytes over 4), and there are at least two,
 // and returns how many of the first Segments to merge: two or more, at most all
 // of them. 0 merges nothing; anything else fails the merge. The merged
 // Segment's Recap is a MergeRecapWriter's, or the digest built by code.
@@ -259,6 +260,10 @@ type RecapRequest struct {
 	// SegmentBudgetTokens is the automatic limit for all Segments together
 	// in provider tokens. Zero means the budget is fixed for this close.
 	SegmentBudgetTokens int
+	// afterRefusal says that the provider refused the request Context was cut
+	// from as too long. A writer that wraps a ModelRecap passes the RecapRequest
+	// on whole.
+	afterRefusal bool
 }
 
 // MergeRequest is what a MergeRecapWriter is asked to write a Recap of.

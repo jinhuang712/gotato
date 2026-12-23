@@ -182,7 +182,7 @@ func TestAMissingRecapSaysWhy(t *testing.T) {
 		{"the model fails", compaction.ModelRecap{Model: failing}, nil, "model_failure", "none"},
 		{"the reply is not a Recap", compaction.ModelRecap{Model: testkit.NewFakeModel(testkit.Text("Sure!"))}, nil, "model_protocol_failure", "none"},
 		{"the writer returns nothing", emptyRecap{}, nil, "empty_recap", "none"},
-		{"the writer panics", panickingRecap{}, nil, "model_failure", "none"},
+		{"the writer panics", panickingRecap{}, nil, "extension_failure", "none"},
 		{
 			"the Context cannot be built", compaction.ModelRecap{Model: testkit.NewFakeModel(testkit.Text(goodRecap))},
 			func(*fixture) func(context.Context) (models.ModelRequest, error) { return broken }, "deadline_exceeded", "none",

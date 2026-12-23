@@ -225,6 +225,12 @@ var (
 // ContextBuilder names its strategy.
 const MetadataStrategy = "strategy"
 
+// DescribeCompaction is func(*compaction.AutoCompactor, *record.Report,
+// models.ModelRequest): it fills in what the Report says of the compaction of
+// the next Run, which would send the request. It is nil until package
+// compaction is loaded, and set by its init.
+var DescribeCompaction any
+
 // The calls of the core that the inspection of a Record and the host's own
 // notices make. Each is nil until the core is loaded, and set by its init.
 var (

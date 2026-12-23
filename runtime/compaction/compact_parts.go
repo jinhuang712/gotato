@@ -61,7 +61,7 @@ func (t TailBudget) Cut(stretch []models.Message, info CutInfo) int {
 	if base > 0 {
 		budget = min(budget, base/tailWindowDivisor)
 	}
-	return turnCut(stretch, withinBudget(stretch, atRate(budget, info.TokenRate), runStart(stretch, info.CurrentRun)))
+	return turnCut(stretch, withinBudget(stretch, rate(info.TokenRate).estimated(budget), runStart(stretch, info.CurrentRun)))
 }
 
 // OldestToHalf is the default Picker: it takes the oldest Segments until the

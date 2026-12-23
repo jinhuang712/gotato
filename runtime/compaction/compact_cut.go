@@ -2,9 +2,7 @@ package compaction
 
 import (
 	"slices"
-	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -114,16 +112,4 @@ func turnCut(messages []models.Message, want int) int {
 		}
 	}
 	return len(messages)
-}
-
-// stretchStart returns when the earliest of the Messages was committed, or the
-// zero time when no position says.
-func stretchStart(messages []models.Message, position func(models.MessageID) (core.MessagePosition, bool)) time.Time {
-	var from time.Time
-	for _, message := range messages {
-		if p, ok := position(message.ID); ok && !p.Time.IsZero() && (from.IsZero() || p.Time.Before(from)) {
-			from = p.Time.UTC()
-		}
-	}
-	return from
 }

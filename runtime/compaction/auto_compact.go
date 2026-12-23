@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // AutoCompactor is a core.TurnPreparer that runs a Compactor over one
@@ -26,8 +26,10 @@ import (
 type AutoCompactor struct {
 	store     SegmentStore
 	compactor Compactor
-	last      Result
-	runs      int
+	// limits are the compactor's numbers in force.
+	limits limits
+	last   Result
+	runs   int
 	// turn is the Turn being prepared.
 	turn turnKey
 	// started says a compaction or a merge started in turn (it emitted
@@ -43,7 +45,7 @@ type turnKey struct {
 
 // AutoCompact creates an AutoCompactor that runs c over store.
 func AutoCompact(store SegmentStore, c Compactor) *AutoCompactor {
-	return &AutoCompactor{store: store, compactor: c}
+	return &AutoCompactor{store: store, compactor: c, limits: c.inForce()}
 }
 
 // PrepareTurn implements core.TurnPreparer. A compaction helps a Run but is
@@ -65,59 +67,63 @@ func (a *AutoCompactor) PrepareTurn(ctx context.Context, pending core.PendingTur
 		// [CONTRACT] a Turn compacts at most once (specs/compaction.md): the refusal stands.
 		return core.TurnPrepared{}, nil
 	}
-	ceiling := a.CeilingTokens()
-	why, due := a.due(ctx, a.turnState(pending, ceiling))
+	r := read(a.store)
+	why, due, err := a.due(ctx, a.turnState(r, pending))
+	if err != nil {
+		// The Turn goes on without a compaction, and is not asked about again.
+		a.started = true
+		a.store.Emit(core.ExtensionFailed{Header: sessionHeader(a.store), Stage: "compaction_trigger", Code: causeOf(err, models.CodeExtensionFailure)})
+		return core.TurnPrepared{}, nil
+	}
 	if !due {
 		return core.TurnPrepared{}, nil
 	}
+	// What the Run has staged is written first, so the compaction's Events
+	// follow it.
+	if err := flushPending(ctx, pending); err != nil {
+		return core.TurnPrepared{}, err
+	}
+	call := a.compacting(pending, why)
 	if why == core.CompactionWhyPastBudget {
 		// Not past the ceiling, but the Segments are past their budget: a
 		// merge that failed before is tried again here.
-		return a.mergeOnly(ctx, pending, why)
+		merge, err := a.merge(ctx, call)
+		return core.TurnPrepared{Changed: merge.Merged}, err
 	}
-	prepared, dropped, err := a.compact(ctx, pending, why)
-	if err != nil || pending.Overflow || ceiling <= 0 {
+	prepared, dropped, err := a.compact(ctx, call, pending)
+	if err != nil || pending.Overflow {
 		return prepared, err
 	}
-	return prepared, a.checkCeiling(prepared, dropped, pending.Request, ceiling)
+	return prepared, a.checkCeiling(prepared, dropped, pending.Request)
 }
 
-// turnState is the TurnState the Trigger is asked about before pending's model
-// call.
-func (a *AutoCompactor) turnState(pending core.PendingTurn, ceiling int) TurnState {
-	segments := a.store.Segments()
-	tail := a.store.Tail()
+// turnState is what the Trigger is told before pending's model call, for the
+// Context r.
+func (a *AutoCompactor) turnState(r reading, pending core.PendingTurn) TurnState {
 	state := TurnState{
 		Run: pending.RunID, Turn: pending.Turn, Overflow: pending.Overflow,
-		CeilingTokens: ceiling, SoftCeilingTokens: max(a.compactor.SoftCeilingTokens, 0),
-		BudgetTokens: a.compactor.segmentBudget(a.store, tail),
+		CeilingTokens: a.limits.ceiling, SoftCeilingTokens: a.limits.soft,
+		BudgetTokens: r.rate.estimated(a.limits.budget),
 	}
 	// The default Trigger reads Tokens only against a ceiling or a soft one,
 	// so with neither the Context is not sized; any other Trigger may read it.
-	if _, ceilingOnly := a.compactor.trigger().(CeilingTrigger); ceiling > 0 || state.SoftCeilingTokens > 0 || !ceilingOnly {
-		state.Tokens = a.size(slices.Concat(flatten(segments), tail), pending.Request)
+	if _, ceilingOnly := a.compactor.trigger().(CeilingTrigger); a.limits.ceiling > 0 || a.limits.soft > 0 || !ceilingOnly {
+		state.Tokens = r.size(pending.Request)
 	}
 	if pending.Turn == 1 {
-		// Sized as a merge sizes them, one Segment at a time.
-		for _, segment := range segments {
-			state.SegmentTokens += estimateTokens(segment.Messages)
-		}
+		state.SegmentTokens = r.segmentTokens()
 	}
 	return state
 }
 
-// segmentBudget expresses the Segments' budget in estimated tokens.
-func (p CompactPolicy) segmentBudget(store SegmentStore, tail []models.Message) int {
-	return atRate(p.effectiveBudget(), tokenRateFor(store, tail))
-}
-
 // checkCeiling returns an error of CodeLimitExceeded when the Context is still
 // past the ceiling after the Turn's compaction.
-func (a *AutoCompactor) checkCeiling(prepared core.TurnPrepared, dropped bool, request models.ModelRequest, ceiling int) error {
+func (a *AutoCompactor) checkCeiling(prepared core.TurnPrepared, dropped bool, request models.ModelRequest) error {
+	ceiling := a.limits.ceiling
 	// A compaction clears the usage of the Messages it keeps, so the Context
-	// is estimated afresh at the rate saved in the compaction history.
-	fresh := a.estimate(contextOf(a.store, a.store.Segments()), request)
-	if fresh <= ceiling {
+	// is estimated afresh.
+	fresh := read(a.store).estimate(request)
+	if ceiling == 0 || fresh <= ceiling {
 		return nil
 	}
 	why := "the Context is still past the ceiling after its compaction"
@@ -131,32 +137,20 @@ func (a *AutoCompactor) checkCeiling(prepared core.TurnPrepared, dropped bool, r
 }
 
 // due asks the Trigger. One that panics, or says a compaction is due without
-// saying why, drops the Turn's compaction: an extension_failed Event says so and
-// the Run goes on.
-func (a *AutoCompactor) due(ctx context.Context, state TurnState) (why core.CompactionWhy, due bool) {
+// saying why, is an error.
+func (a *AutoCompactor) due(ctx context.Context, state TurnState) (why core.CompactionWhy, due bool, err error) {
 	trigger := a.compactor.trigger()
-	err := guardPanic("Trigger", func() { why, due = trigger.Due(ctx, state) })
+	err = guardPanic("Trigger", func() { why, due = trigger.Due(ctx, state) })
 	if err == nil && due && why == "" {
 		err = fmt.Errorf("%w: the Trigger says a compaction is due and not why", ErrBadPart)
 	}
-	if err == nil {
-		return why, due
-	}
-	a.started = true
-	a.store.Emit(core.ExtensionFailed{Header: sessionHeader(a.store), Stage: "compaction_trigger", Code: causeOf(err)})
-	return "", false
+	return why, due, err
 }
 
 // compact closes a Segment before the model call, once per Turn. dropped says
 // the compaction was attempted and could not be written.
-func (a *AutoCompactor) compact(ctx context.Context, pending core.PendingTurn, why core.CompactionWhy) (prepared core.TurnPrepared, dropped bool, err error) {
-	// What the Run has staged is written first, so the compaction's Events
-	// follow it.
-	if err := flushPending(ctx, pending); err != nil {
-		return prepared, false, err
-	}
-	call := a.compactCall(pending, why)
-	result, err := runCompact(ctx, a.store, call)
+func (a *AutoCompactor) compact(ctx context.Context, call compacting, pending core.PendingTurn) (prepared core.TurnPrepared, dropped bool, err error) {
+	result, err := call.run(ctx)
 	// A compaction that was dropped counts as the Turn's; one that found
 	// nothing to close does not.
 	a.started = err != nil || result.Replaced
@@ -169,46 +163,47 @@ func (a *AutoCompactor) compact(ctx context.Context, pending core.PendingTurn, w
 	if result.Replaced {
 		a.last = result
 		a.runs++
+		return core.TurnPrepared{Changed: true}, false, overflowMergeError(pending, result.Merge)
 	}
-	prepared.Changed = result.Replaced
-	merge := result.Merge
-	if !result.Replaced {
-		// Nothing to close, but the Segments may still pass their budget.
-		budget := call.segmentBudget(a.store, a.store.Tail())
-		merged, err := merging{store: a.store, c: call.Compactor, why: why, cacheKey: call.cacheKey}.oldest(ctx, budget)
-		a.started = a.started || merged.Merged || merged.Error != ""
-		if err != nil {
-			return prepared, false, err
-		}
-		merge = &merged
-		prepared.Changed = merged.Merged
+	// Nothing to close, but the Segments may still pass their budget.
+	merge, err := a.merge(ctx, call)
+	if err != nil {
+		return prepared, false, err
 	}
-	return prepared, false, overflowMergeError(pending, merge)
+	return core.TurnPrepared{Changed: merge.Merged}, false, overflowMergeError(pending, &merge)
 }
 
-// compactCall is the compactCall of the compaction before pending's model call.
-func (a *AutoCompactor) compactCall(pending core.PendingTurn, why core.CompactionWhy) compactCall {
-	call := compactCall{Compactor: a.compactor, why: why, keepLastTurn: true, run: pending.RunID, cacheKey: pending.Request.CacheKey}
-	// A Recap read from the request the Run is about to send is read from
-	// the provider's cache. On an overflow that request is the one just
-	// refused, so we hand it to closeOverflow to strip the kept tail (and
-	// retreat the cut if needed) instead of sending the refused request as-is.
-	if !pending.Overflow && why != core.CompactionWhyOverflow {
-		call.context = func(context.Context) (models.ModelRequest, error) { return pending.Request, nil }
-	} else {
-		req := pending.Request
-		call.overflowRequest = &req
+// merge merges the oldest Segments when they pass their budget, with no Segment
+// closed first. A merge that fails leaves them as they are and the Run goes on.
+func (a *AutoCompactor) merge(ctx context.Context, call compacting) (MergeResult, error) {
+	r := read(a.store)
+	merge, err := call.mergeOldest(ctx, r, r.rate.estimated(call.limits.budget))
+	a.started = merge.started()
+	return merge, err
+}
+
+// compacting is the compaction before pending's model call.
+func (a *AutoCompactor) compacting(pending core.PendingTurn, why core.CompactionWhy) compacting {
+	call := compacting{
+		Compactor: a.compactor, store: a.store, limits: a.limits, why: why,
+		keepLastTurn: true, inRun: pending.RunID, cacheKey: pending.Request.CacheKey,
 	}
 	if pending.Turn == 1 {
 		call.currentRun = pending.RunID
 	}
-	// Keep an automatic budget distinct from a fixed one until the Recap
-	// returns. Overflow recovery always uses the mechanical budget.
-	if call.overflowRequest != nil {
-		call.SegmentBudgetTokens = a.compactor.effectiveBudget()
-		if limit := refusalLimit(pending.Refusal); pending.Overflow && limit > 0 {
-			call.SegmentBudgetTokens = min(call.SegmentBudgetTokens, limit)
-		}
+	if !pending.Overflow && why != core.CompactionWhyOverflow {
+		// A Recap read from the request the Run is about to send is read from
+		// the provider's cache.
+		call.context = func(context.Context) (models.ModelRequest, error) { return pending.Request, nil }
+		return call
+	}
+	// That request is the one just refused, and a Recap is asked for with what
+	// fits of it. Its room is what the refusal leaves, so no Recap has a say in
+	// the budget.
+	call.refused = &pending.Request
+	call.limits.fixed = true
+	if limit := refusalLimit(pending.Refusal); pending.Overflow && limit > 0 {
+		call.limits.budget = min(call.limits.budget, limit)
 	}
 	return call
 }
@@ -234,20 +229,6 @@ func flushPending(ctx context.Context, pending core.PendingTurn) error {
 	return nil
 }
 
-// mergeOnly merges the oldest Segments when they pass their budget, with no
-// Segment to close. A merge that fails leaves them as they are and the Run goes
-// on.
-func (a *AutoCompactor) mergeOnly(ctx context.Context, pending core.PendingTurn, why core.CompactionWhy) (core.TurnPrepared, error) {
-	if err := flushPending(ctx, pending); err != nil {
-		return core.TurnPrepared{}, err
-	}
-	budget := a.compactor.segmentBudget(a.store, a.store.Tail())
-	merge, err := merging{store: a.store, c: a.compactor, why: why, cacheKey: pending.Request.CacheKey}.oldest(ctx, budget)
-	// A merge that found nothing to merge did not start one.
-	a.started = merge.Merged || merge.Error != ""
-	return core.TurnPrepared{Changed: merge.Merged}, err
-}
-
 // refusalLimit returns the limit in tokens that the error refusing a request
 // names, or 0 when it names none. wire.Error reads it from the
 // provider's wording (ContextLimit).
@@ -263,35 +244,26 @@ func refusalLimit(refusal error) int {
 func (a *AutoCompactor) Last() (Result, int) { return a.last, a.runs }
 
 // PendingFor reports whether the next Run compacts the Session before it sends
-// its first request, because the Session's size is past the ceiling or the
-// soft ceiling, and why. It counts request, the one the next model call would
-// send, whose instruction and tools count toward the size as they do before a
-// model call. A merge of Segments past their budget is not pending.
+// its first request, and why, as the Trigger says for a Run's first Turn. It
+// counts request, the one the next model call would send, whose instruction and
+// tools count toward the size as they do before a model call. A merge of
+// Segments past their budget is not pending.
 func (a *AutoCompactor) PendingFor(request models.ModelRequest) (core.CompactionWhy, bool) {
-	ceiling, soft := a.CeilingTokens(), max(a.compactor.SoftCeilingTokens, 0)
-	if isNilStore(a.store) || (ceiling <= 0 && soft <= 0) {
+	if isNilStore(a.store) {
 		return "", false
 	}
-	tail := a.store.Tail()
-	state := TurnState{
-		Turn: 1, CeilingTokens: ceiling, SoftCeilingTokens: soft, BudgetTokens: a.compactor.segmentBudget(a.store, tail),
-		Tokens: a.size(slices.Concat(flatten(a.store.Segments()), tail), request),
-	}
-	trigger := a.compactor.trigger()
-	var why core.CompactionWhy
-	var due bool
-	if err := guardPanic("Trigger", func() { why, due = trigger.Due(context.Background(), state) }); err != nil {
-		return "", false
-	}
-	if !due || why == core.CompactionWhyPastBudget {
+	state := a.turnState(read(a.store), core.PendingTurn{Turn: 1, Request: request})
+	why, due, err := a.due(context.Background(), state)
+	if err != nil || !due || why == core.CompactionWhyPastBudget {
 		return "", false
 	}
 	return why, true
 }
 
-// CeilingTokens returns the estimated-token size past which a Session compacts
-// first (CompactPolicy.EffectiveCeilingTokens); 0 means this trigger is off.
-func (a *AutoCompactor) CeilingTokens() int { return a.compactor.EffectiveCeilingTokens() }
+// CeilingTokens returns the size, in the provider's tokens, past which a
+// Session compacts first (CompactPolicy.EffectiveCeilingTokens); 0 means this
+// trigger is off.
+func (a *AutoCompactor) CeilingTokens() int { return a.limits.ceiling }
 
 // SegmentBudgetTokens returns the most the Segments together may hold before
 // the oldest are merged, in estimated tokens: the policy's budget at the rate
@@ -299,29 +271,17 @@ func (a *AutoCompactor) CeilingTokens() int { return a.compactor.EffectiveCeilin
 // holds for one compaction alone.
 func (a *AutoCompactor) SegmentBudgetTokens() int {
 	if isNilStore(a.store) {
-		return a.compactor.effectiveBudget()
+		return a.limits.budget
 	}
-	return a.compactor.segmentBudget(a.store, a.store.Tail())
+	return read(a.store).rate.estimated(a.limits.budget)
 }
 
-// size is the Context's size in tokens: the input and output tokens the last
-// model call reported, plus what came after it at the rate of that count
-// (tailTokens). With no reported usage it estimates the whole request at the
-// last saved rate.
-func (a *AutoCompactor) size(messages []models.Message, request models.ModelRequest) int {
-	for i, message := range slices.Backward(messages) {
-		usage := message.Usage
-		if message.Role == models.RoleAssistant && usage.InputTokens+usage.OutputTokens > 0 {
-			sent := requestBytes(request) + messagesBytes(messages[:i])
-			return int(usage.InputTokens+usage.OutputTokens) + tailTokens(messagesBytes(messages[i+1:]), int(usage.InputTokens), sent)
-		}
-	}
-	return a.estimate(messages, request)
-}
-
-// estimate sizes the request at the rate saved in the compaction history.
-func (a *AutoCompactor) estimate(messages []models.Message, request models.ModelRequest) int {
-	return scaleTokens(contextTokens(messages, request), tokenRateFor(a.store, nil))
+// describe fills in what report says of the compaction of the next Run, which
+// sends request.
+func describe(a *AutoCompactor, report *record.Report, request models.ModelRequest) {
+	_, report.CompactionPending = a.PendingFor(request)
+	report.CompactCeilingTokens, report.CompactSoftCeilingTokens = a.limits.ceiling, a.limits.soft
+	report.WindowTokens, report.SegmentBudgetTokens = a.limits.window, a.SegmentBudgetTokens()
 }
 
 // AutoCompactor implements this Extension, which the compiler checks here.

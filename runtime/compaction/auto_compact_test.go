@@ -270,6 +270,22 @@ func TestPendingFollowsTheReportedUsage(t *testing.T) {
 	}
 }
 
+// A Trigger of the host's own needs no ceiling to be asked, before a model call
+// and by an inspection alike.
+func TestPendingForAsksATriggerWithNoCeilingInForce(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	threeRuns(f)
+	always := triggerFunc(func(compaction.TurnState) (core.CompactionWhy, bool) { return core.CompactionWhyOnDemand, true })
+	auto := compaction.AutoCompact(f.rec, compaction.Compactor{Trigger: always})
+	if why, due := auto.PendingFor(models.ModelRequest{}); !due || why != core.CompactionWhyOnDemand {
+		t.Errorf("PendingFor = %q, %v, want what the Trigger said", why, due)
+	}
+	if prepared, err := auto.PrepareTurn(f.ctx, core.PendingTurn{RunID: "next", Turn: 1}); err != nil || !prepared.Changed {
+		t.Errorf("PrepareTurn = %+v, %v, want a compaction", prepared, err)
+	}
+}
+
 // The instruction and the tools count toward the size before a model call, so
 // a request whose Messages fit the ceiling can still be past it.
 func TestPendingForCountsTheInstructionAndTheTools(t *testing.T) {

@@ -2,14 +2,6 @@ package compaction
 
 import "time"
 
-// defaultReserveTokens is the least room the default ceiling leaves in the
-// window, for a reply and a Recap.
-const defaultReserveTokens = 16000
-
-// reserveWindowDivisor makes the room kept for a reply and a Recap a tenth of
-// the window, when that is more than defaultReserveTokens.
-const reserveWindowDivisor = 10
-
 // defaultCeiling is the ceiling a model's window gives: the window less the
 // larger of a tenth of it and defaultReserveTokens, 180K for a 200K window. It
 // is 0, no ceiling, when the window is unknown or too small to leave any.
@@ -70,28 +62,40 @@ type CompactPolicy struct {
 	Location *time.Location
 }
 
-// effectiveBudget is the Segments' budget in force: SegmentBudgetTokens when set,
-// else segmentsBudget of the lower of the ceiling and the soft ceiling in force.
-func (p CompactPolicy) effectiveBudget() int {
-	if p.SegmentBudgetTokens > 0 {
-		return p.SegmentBudgetTokens
-	}
-	line := p.EffectiveCeilingTokens()
-	if soft := p.SoftCeilingTokens; soft > 0 && (line == 0 || soft < line) {
-		// Segments that alone pass the soft ceiling would compact every Run
-		// and never bring the Context under it.
-		line = soft
-	}
-	return segmentsBudget(line)
+// limits are the numbers of a CompactPolicy in force, in the provider's tokens.
+type limits struct {
+	// ceiling, soft and window are 0 when there is none.
+	ceiling, soft, window int
+	// budget is the most the Segments together may hold, and fixed says that a
+	// Recap may not suggest a smaller one.
+	budget int
+	fixed  bool
 }
 
-// adviceLimit is the largest history budget the Recap can suggest. Zero
-// leaves no choice, including on small windows already at the minimum.
-func (p CompactPolicy) adviceLimit() int {
-	if limit := p.effectiveBudget(); p.SegmentBudgetTokens <= 0 && limit > leastSegmentsBudgetTokens {
-		return limit
+// inForce resolves what 0 and a negative number stand for in p.
+func (p CompactPolicy) inForce() limits {
+	l := limits{ceiling: p.EffectiveCeilingTokens(), soft: max(p.SoftCeilingTokens, 0), window: max(p.WindowTokens, 0)}
+	if p.SegmentBudgetTokens > 0 {
+		l.budget, l.fixed = p.SegmentBudgetTokens, true
+		return l
 	}
-	return 0
+	line := l.ceiling
+	if l.soft > 0 && (line == 0 || l.soft < line) {
+		// Segments that alone pass the soft ceiling would compact every Run
+		// and never bring the Context under it.
+		line = l.soft
+	}
+	l.budget = segmentsBudget(line)
+	return l
+}
+
+// advice is the largest Segments' budget a Recap may suggest. Zero leaves it no
+// choice, as with a fixed budget or one that is at the minimum already.
+func (l limits) advice() int {
+	if l.fixed || l.budget <= leastSegmentsBudgetTokens {
+		return 0
+	}
+	return l.budget
 }
 
 // EffectiveCeilingTokens is the ceiling in force: CeilingTokens when set, else the one the
@@ -152,7 +156,13 @@ func segmentsBudget(ceiling int) int {
 	return min(max(room/segmentsRoomDivisor, least), mostSegmentsBudgetTokens)
 }
 
+// The numbers behind the ceiling and the Segments' budget, in tokens.
 const (
+	// defaultReserveTokens is the least room the default ceiling leaves in the
+	// window, for a reply and a Recap, and reserveWindowDivisor makes it a
+	// tenth of the window when that is more.
+	defaultReserveTokens = 16000
+	reserveWindowDivisor = 10
 	// segmentsRoomDivisor is the share of the room that was least wrong in the
 	// worst of 72 cases, in cost and in requests, worked out from how often
 	// 227 recorded conversations drew on what was said before, by how far back
@@ -165,14 +175,10 @@ const (
 	rereadTokens        = 32000
 	rereadDivisor       = 3
 	smallCeilingDivisor = 4
+	// mostSegmentsBudgetTokens is the most the default budget allows: every
+	// request of a Session pays for its Segments, however large the window.
+	mostSegmentsBudgetTokens = 50000
+	// defaultSegmentsBudgetTokens is the budget with neither a ceiling nor a
+	// soft one, so with no part of it to take.
+	defaultSegmentsBudgetTokens = 32000
 )
-
-// mostSegmentsBudgetTokens is the most the default budget allows: every request
-// of a Session pays for its Segments, however large the model's window.
-const mostSegmentsBudgetTokens = 50000
-
-// defaultSegmentsBudgetTokens is the Segments' budget with no ceiling: the most
-// the Segments together may hold in provider tokens when the
-// model has no known window and neither the Agent nor the Session sets a
-// ceiling. With a ceiling, the budget is a part of it (segmentsBudget).
-const defaultSegmentsBudgetTokens = 32000

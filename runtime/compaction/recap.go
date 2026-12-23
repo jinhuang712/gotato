@@ -38,7 +38,7 @@ type ModelRecap struct {
 	// Timeout bounds the model call. 0 means the model call deadline of a
 	// Session (core.DefaultLimits().ModelCallDeadline), two minutes; a Recap
 	// that needs longer is the application's call to allow. Negative is
-	// refused (CompactPolicy.Validate).
+	// refused (Validate).
 	Timeout time.Duration
 }
 
@@ -77,19 +77,6 @@ func (m ModelRecap) timeout() time.Duration {
 	return core.DefaultLimits().ModelCallDeadline
 }
 
-// overflowRecapKey marks a Context as an overflow Recap attempt so ModelRecap
-// tightens its output limit to leave room for the prompt.
-type overflowRecapKey struct{}
-
-func withOverflowRecap(ctx context.Context) context.Context {
-	return context.WithValue(ctx, overflowRecapKey{}, true)
-}
-
-func isOverflowRecap(ctx context.Context) bool {
-	ok, _ := ctx.Value(overflowRecapKey{}).(bool)
-	return ok
-}
-
 // mergeModel is the model that writes a merge's Recap: MergeModel when set,
 // else Model.
 func (m ModelRecap) mergeModel() models.Model {
@@ -107,17 +94,6 @@ func (m ModelRecap) maxTokensOf(model models.Model) uint32 {
 	return max(model.Config().Sampling.MaxTokens, DefaultRecapMaxTokens)
 }
 
-// maxTokensFor is the output limit of a Recap call in ctx: on overflow
-// recovery, it caps output to DefaultRecapMaxTokens so large model output
-// reserves do not trigger a second overflow.
-func (m ModelRecap) maxTokensFor(ctx context.Context) uint32 {
-	limit := m.maxTokensOf(m.Model)
-	if isOverflowRecap(ctx) {
-		return min(limit, DefaultRecapMaxTokens)
-	}
-	return limit
-}
-
 // Name implements RecapWriter.
 func (m ModelRecap) Name() string {
 	if m.Label != "" {
@@ -133,7 +109,13 @@ func (m ModelRecap) WriteRecap(ctx context.Context, recap RecapRequest) (models.
 	if err := m.validate(); err != nil {
 		return models.Message{}, err
 	}
-	request, err := recapModelRequest(recap, m.maxTokensFor(ctx))
+	limit := m.maxTokensOf(m.Model)
+	if recap.afterRefusal {
+		// The room a large output limit reserves would get the Recap refused as
+		// too long as well.
+		limit = min(limit, DefaultRecapMaxTokens)
+	}
+	request, err := recapModelRequest(recap, limit)
 	if err != nil {
 		return models.Message{}, err
 	}

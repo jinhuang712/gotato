@@ -9,9 +9,9 @@
 // reads a Record's history and the bodies of its spilled results in the same
 // way. Each is a function value that package record sets in its init, as
 // internal/hostlink does for the core. A package that uses one (store,
-// compaction, and the tests that rebuild a Record from a load) asserts its type once, when it is loaded, so a drift between the
-// two fails the first program that imports both instead of a write in the
-// middle of a Run:
+// compaction, and the tests that rebuild a Record from a load) asserts its type
+// once, when it is loaded, so a drift between the two fails the first program
+// that imports both instead of a write in the middle of a Run:
 //
 //	var fromLoaded = recordlink.FromLoaded.(func(record.Loaded) (*record.Record, error))
 //
@@ -24,17 +24,16 @@ package recordlink
 // The writer's calls. Each is nil until record is loaded, and set by its init.
 var (
 	// StartWriting is func(*record.Record, string): it readies a Record that
-	// was never stored for its first write, with its log on, and claims it for
+	// was never stored for its first write, with a journal, and claims it for
 	// the instance as a new Session. The Record is busy until Release.
 	StartWriting any
 	// Attach is func(*record.Record, string) (record.Claim, bool,
-	// models.RunID): it makes a loaded Record the instance's, with its log on,
+	// models.RunID): it makes a loaded Record the instance's, with a journal,
 	// and returns who held the Claim, whether that holder was using the
 	// Session, and the Run that started and never ended.
 	Attach any
-	// TakeOver is func(*record.Record, string, core.ClaimWhy, models.RunID):
-	// it claims the Record for the instance and settles what the last writer
-	// left, with the Run that never ended from Attach.
+	// TakeOver is func(*record.Record, string, core.ClaimWhy): it claims the
+	// Record for the instance and settles what the last writer left.
 	TakeOver any
 	// Reclaim is func(*record.Record): the Instance that holds the Record
 	// claims it again for another Run, with the same Epoch.

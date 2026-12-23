@@ -1,6 +1,7 @@
 package compaction
 
 import (
+	"cmp"
 	"context"
 
 	"github.com/jinhuang712/gotato/core"
@@ -18,7 +19,6 @@ var (
 	MergeDigest            = mergeDigest
 	SegmentIndex           = segmentIndex
 	SegmentsBudget         = segmentsBudget
-	TokenRate              = tokenRate
 	MergeRecapAsk          = mergeRecapAsk
 	MergeRecapModelRequest = mergeRecapModelRequest
 	LastTurnStart          = lastTurnStart
@@ -45,8 +45,11 @@ func FindSpilled(ctx context.Context, log EntryLog, id string, call models.ToolC
 func ResultTool(r ReadBack) models.Tool  { return r.resultTool() }
 func SegmentTool(r ReadBack) models.Tool { return r.segmentTool() }
 
-// EffectiveBudget is CompactPolicy.effectiveBudget.
-func (p CompactPolicy) EffectiveBudget() int { return p.effectiveBudget() }
+// TokenRate is the rate a Cutter is told for stretch, 1 when it is not known.
+func TokenRate(stretch []models.Message) float64 { return max(float64(measuredRate(stretch)), 1) }
+
+// EffectiveBudget is the Segments' budget that p puts in force.
+func (p CompactPolicy) EffectiveBudget() int { return p.inForce().budget }
 
 // MergeAsk is what a test gives a merge beside its store, Compactor and
 // budget: why it runs, and the Session's cache key.
@@ -55,7 +58,9 @@ type MergeAsk struct {
 	CacheKey string
 }
 
-// MergeOldest merges the oldest Segments of store as a merge for ask runs.
+// MergeOldest merges the oldest Segments of store as a merge for ask runs. A
+// budget of 0 is the one c puts in force.
 func MergeOldest(ctx context.Context, store SegmentStore, c Compactor, budget int, ask MergeAsk) (MergeResult, error) {
-	return merging{store: store, c: c, why: ask.Why, cacheKey: ask.CacheKey}.oldest(ctx, budget)
+	call := compacting{Compactor: c, store: store, limits: c.inForce(), why: cmp.Or(ask.Why, core.CompactionWhyPastBudget), cacheKey: ask.CacheKey}
+	return call.mergeOldest(ctx, read(store), cmp.Or(budget, call.limits.budget))
 }

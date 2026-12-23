@@ -35,23 +35,28 @@ var (
 	ErrRemoved = errors.New("compaction: the original was removed from the store")
 )
 
-// causeOf names the code of a failure for the Event that reports it.
-func causeOf(err error) models.ErrorCode {
-	var runtime *models.RuntimeError
-	switch {
-	case errors.As(err, &runtime) && runtime != nil:
+// causeOf names the code of a failure for what reports it: the code err
+// carries, or foreign, the code of whoever was called, when it carries none.
+func causeOf(err error, foreign models.ErrorCode) models.ErrorCode {
+	if runtime, ok := errors.AsType[*models.RuntimeError](err); ok && runtime != nil {
 		return runtime.Code
+	}
+	var overflow interface{ ContextOverflow() bool }
+	switch {
+	case errors.As(err, &overflow) && overflow.ContextOverflow():
+		return models.CodeContextOverflow
 	case errors.Is(err, context.DeadlineExceeded):
 		return models.CodeDeadlineExceeded
 	case errors.Is(err, context.Canceled):
 		return models.CodeCanceled
 	}
-	return models.CodeStoreFailure
+	return foreign
 }
 
-// errorText is the Message of err, the text a client may read, or empty when
-// err carries none: a canceled ctx, or an error of the store, whose text is
-// not the client's.
+// errorText is the text of err that a client may read: its Message, or what
+// it says in public. It is empty when err carries neither, such as a canceled
+// ctx or the error of a foreign Recap writer or store.
+// [SECURITY] a foreign error can carry a host, a query or a secret that a client must not read.
 func errorText(err error) string {
 	if runtime, ok := errors.AsType[*models.RuntimeError](err); ok && runtime != nil {
 		return runtime.Message

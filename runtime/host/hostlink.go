@@ -7,6 +7,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/hostlink"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
@@ -85,6 +86,10 @@ var (
 	rewindRecord   = hostlink.Rewind.(func(*record.Record, []record.Entry, models.MessageID, models.MessageID, []string) (core.SessionRewound, error))
 	openRun        = hostlink.OpenRun.(func(*record.Record) models.RunID)
 )
+
+// describeCompaction is package compaction's account of the compaction of a
+// Session's next Run, handed over in the same way.
+var describeCompaction = hostlink.DescribeCompaction.(func(*compaction.AutoCompactor, *record.Report, models.ModelRequest))
 
 // newNotice is the core's notice Message, handed over through
 // internal/hostlink in the same way and asserted here.

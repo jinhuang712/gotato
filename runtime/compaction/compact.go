@@ -3,14 +3,8 @@ package compaction
 import (
 	"cmp"
 	"context"
-	"encoding/json"
-	"errors"
-	"fmt"
-	"slices"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -33,50 +27,9 @@ type CompactConfig struct {
 	Recap RecapWriter
 }
 
-// compactCall is one call of Compact: the Compactor and the things only a
-// caller that runs a compaction inside a Run or a Session's life knows.
-// AutoCompactor sets all of them; service sets the Recap context and the
-// reason through CompactOption.
-type compactCall struct {
-	Compactor
-
-	// minTokens skips the compaction when the stretch is estimated below it.
-	minTokens int
-	// context builds the request the next model call would send for the
-	// Session as it is now, which a Recap written by a model sends as its
-	// prefix. Without it, a ModelRecap fails and the Segment has no Recap.
-	context func(context.Context) (models.ModelRequest, error)
-	// overflowRequest is the refused ModelRequest of an overflow compaction,
-	// so closeOverflow can strip the kept tail (and retreat the cut if needed)
-	// to ask for a warm Recap on the cached prefix.
-	overflowRequest *models.ModelRequest
-	// keepLastTurn keeps at least the latest Turn of run in the tail,
-	// whatever the Cutter says: the Run's last reply and everything after it
-	// (its tool results, a notice, a steer, an interrupt), or on the Run's first
-	// Turn all of its Messages, the prompt among them. A compaction in the
-	// middle of a Run needs it, since the model call that follows continues
-	// from that Turn.
-	keepLastTurn bool
-	// run is the Run in flight, whose latest Turn keepLastTurn keeps.
-	run models.RunID
-	// cacheKey is the key the Session's requests carry, which the request
-	// of a merge's Recap carries too; empty, the Recap Context's is taken.
-	cacheKey string
-	// currentRun is the Run that is starting. Its Messages are not "the latest
-	// Run" when the default tail is chosen, so the Run before it stays as it
-	// was, and the new Run's Messages follow in the tail.
-	currentRun models.RunID
-	// why says why the compaction runs, for its Events: on demand (the
-	// default), past the ceiling, on an overflow, or before the Session
-	// leaves memory.
-	why core.CompactionWhy
-	// started is when compaction_started was emitted for the current Segment.
-	started time.Time
-}
-
 // CompactOption sets something about a Compact call that the CompactConfig
 // does not hold: what only the caller that knows the Session's life can say.
-type CompactOption func(*compactCall)
+type CompactOption func(*compacting)
 
 // WithRecapContext gives Compact the func that builds the request the next
 // model call would send for the Session as it is now, which a Recap written
@@ -84,14 +37,14 @@ type CompactOption func(*compactCall)
 // read. host.Runner sets it. Without it, a ModelRecap fails and the
 // Segment has no Recap (Compaction.RecapError says so).
 func WithRecapContext(build func(context.Context) (models.ModelRequest, error)) CompactOption {
-	return func(c *compactCall) { c.context = build }
+	return func(c *compacting) { c.context = build }
 }
 
 // WithCompactionWhy says why the compaction runs, for its Events: on demand
 // (the default), past the ceiling, on an overflow, or before the Session
 // leaves memory.
 func WithCompactionWhy(why core.CompactionWhy) CompactOption {
-	return func(c *compactCall) { c.why = why }
+	return func(c *compacting) { c.why = why }
 }
 
 // CompactReason says why a compaction closed nothing, in Result.Reason.
@@ -106,7 +59,9 @@ const (
 )
 
 // Result reports a Compact call. Compaction is present only when a Segment
-// was closed (Replaced is true); Reason says why not otherwise.
+// was closed (Replaced is true); Reason says why not otherwise. TokensBefore
+// and TokensAfter size the Context in the provider's tokens, as far as its
+// counts tell them.
 type Result struct {
 	SessionID      string           `json:"session_id"`
 	Replaced       bool             `json:"replaced"`
@@ -152,255 +107,10 @@ func Compact(ctx context.Context, store SegmentStore, c Compactor, cfg CompactCo
 	if cfg.KeepMessages > 0 {
 		c.Cut = TailBudget{KeepMessages: cfg.KeepMessages}
 	}
-	call := compactCall{Compactor: c, minTokens: cfg.MinTokens}
+	call := compacting{Compactor: c, store: store, limits: c.inForce(), minTokens: cfg.MinTokens}
 	for _, opt := range opts {
 		opt(&call)
 	}
-	return runCompact(ctx, store, call)
-}
-
-// cloneAll copies Messages deeply, so a part cannot change what the frame keeps.
-func cloneAll(messages []models.Message) []models.Message {
-	out := make([]models.Message, len(messages))
-	for i, message := range messages {
-		out[i] = message.Clone()
-	}
-	return out
-}
-
-// contextOf returns the Messages the Context holds: the Segments' and the tail.
-func contextOf(store SegmentStore, segments []core.Segment) []models.Message {
-	return slices.Concat(flatten(segments), store.Tail())
-}
-
-// failCompaction publishes the compaction_failed Event of a compaction that was
-// dropped, and returns err.
-func failCompaction(store SegmentStore, why core.CompactionWhy, err error, usage *models.Usage, started time.Time) error {
-	store.Emit(core.CompactionFailed{
-		Header: sessionHeader(store), Why: why, Cause: causeOf(err), Error: errorText(err),
-		RecapUsage: usage, ElapsedMS: elapsedMillis(started),
-	})
-	return err
-}
-
-// elapsedMillis returns the milliseconds elapsed since started, or 0 when
-// started is zero.
-func elapsedMillis(started time.Time) float64 {
-	if started.IsZero() {
-		return 0
-	}
-	return float64(time.Since(started)) / float64(time.Millisecond)
-}
-
-// cutOf asks the Cutter where the tail starts and brings the answer within the
-// frame's rules: inside the stretch, at a Turn boundary and, in the middle of a
-// Run, no later than the Run's last Turn. It is 0 when nothing is closed.
-func (c compactCall) cutOf(store SegmentStore, stretch []models.Message) (int, error) {
-	info := CutInfo{WindowTokens: c.WindowTokens, CeilingTokens: c.EffectiveCeilingTokens(), TokenRate: tokenRateFor(store, stretch), CurrentRun: c.currentRun}
-	cutter := c.cutter()
-	raw, err := callPart("Cutter", func() (int, error) { return cutter.Cut(cloneAll(stretch), info), nil })
-	if err != nil {
-		return 0, err
-	}
-	if raw < 0 || raw > len(stretch) {
-		return 0, fmt.Errorf("%w: the Cutter returned %d for a stretch of %d Messages", ErrBadPart, raw, len(stretch))
-	}
-	cut := turnCut(stretch, raw)
-	if c.keepLastTurn {
-		cut = min(cut, lastTurnStart(stretch, c.run))
-	}
-	return cut, nil
-}
-
-// segmentOf asks the Builder for Segment info.Number and makes it the frame's:
-// it checks what the Builder returned (checkSegment), appends the Recap
-// escaped, and stamps the number, the times, the source and the Message IDs.
-func (c compactCall) segmentOf(closed []models.Message, info SegmentInfo) (core.Segment, error) {
-	builder := c.builder()
-	built, err := callPart("Builder", func() (core.Segment, error) { return builder.Build(cloneAll(closed), info) })
-	if err != nil {
-		return core.Segment{}, err
-	}
-	built.Number = info.Number
-	if err := checkSegment(built, closed); err != nil {
-		return core.Segment{}, err
-	}
-	messages := cloneAll(built.Messages)
-	if info.Recap != "" {
-		recap := taggedPart(core.TagRecap, numberAttr(info.Number), text.EscapeTags(info.Recap))
-		if n := len(messages); n > 0 && messages[n-1].Role == models.RoleUser {
-			messages[n-1].Parts = append(messages[n-1].Parts, recap)
-		} else {
-			messages = append(messages, models.Message{Role: models.RoleUser, Parts: []models.ContentPart{recap}})
-		}
-	}
-	for i := range messages {
-		messages[i].ID = models.MessageID(text.SegmentMessageID(info.Number, i+1))
-	}
-	_, _, source := stamps(closed, info.Position)
-	return core.Segment{
-		Number: info.Number, From: info.From, To: info.To, Source: source,
-		Messages: messages, ToolCalls: slices.Clone(built.ToolCalls), Recap: info.Recap,
-	}, nil
-}
-
-// runCompact is Compact with the caller's options already applied.
-func runCompact(ctx context.Context, store SegmentStore, call compactCall) (Result, error) {
-	if isNilStore(store) {
-		return Result{}, errors.New("compaction: store is nil")
-	}
-	if err := call.Validate(); err != nil {
-		return Result{}, err
-	}
-	segments := store.Segments()
-	stretch := store.Tail()
-	all := slices.Concat(flatten(segments), stretch)
-	if call.minTokens > 0 && estimateTokens(stretch) < call.minTokens {
-		return skippedResult(store, all, CompactReasonBelowMinTokens), nil
-	}
 	call.why = cmp.Or(call.why, core.CompactionWhyOnDemand)
-	cut, err := call.cutOf(store, stretch)
-	if err == nil && cut <= 0 {
-		return skippedResult(store, all, CompactReasonNothingToClose), nil
-	}
-	call.started = time.Now()
-	store.Emit(core.CompactionStarted{Header: sessionHeader(store), Why: call.why})
-	if err != nil {
-		return Result{}, failCompaction(store, call.why, err, nil, call.started)
-	}
-	if call.asksOverflowed() {
-		return call.closeOverflow(ctx, store, all, stretch, cut)
-	}
-	return call.closeStretch(ctx, store, all, stretch, cut)
-}
-
-// asksOverflowed reports whether the Recap is asked for with the request that
-// was too long, cut to fit.
-func (call compactCall) asksOverflowed() bool {
-	return call.why == core.CompactionWhyOverflow && call.overflowRequest != nil && call.Recap != nil
-}
-
-// closeStretch closes the first cut Messages of stretch, the tail that ends
-// all, into a Segment, once compaction_started was emitted.
-func (call compactCall) closeStretch(ctx context.Context, store SegmentStore, all, stretch []models.Message, cut int) (Result, error) {
-	recap, err := writeRecap(ctx, store, call, stretch[:cut], call.why)
-	if err != nil {
-		return Result{}, err
-	}
-	result, budget, err := call.closeSegment(store, all, stretch, cut, recap)
-	if err != nil {
-		return Result{}, err
-	}
-	return call.mergeAfterClose(ctx, store, budget, result)
-}
-
-// closeSegment builds and writes one Segment for stretch[:cut] with recap,
-// returning its Result and Segment budget without running a merge yet.
-func (call *compactCall) closeSegment(store SegmentStore, all, stretch []models.Message, cut int, recap recapOutcome) (Result, int, error) {
-	closed := stretch[:cut]
-	tail := call.keptTail(stretch[cut:])
-	rate := savedTokenRate(store, stretch)
-	budget := atRate(cmp.Or(recap.suggestedBudgetTokens, call.effectiveBudget()), rate)
-	info := SegmentInfo{Number: store.NextSegment(), Location: call.location(), Recap: recap.text, BudgetTokens: max(budget/segmentBudgetDivisor, 1), Position: store.Position, throughCall: call.ThroughCall}
-	if metadata, ok := store.(interface{ Get(string) (string, bool) }); ok {
-		info.Get = metadata.Get
-	}
-	info.From, info.To, _ = stamps(closed, store.Position)
-	segment, err := call.segmentOf(closed, info)
-	if err != nil {
-		return Result{}, 0, failCompaction(store, call.why, err, recap.usage, call.started)
-	}
-	after := slices.Concat(all[:len(all)-len(stretch)], segment.Messages, tail)
-	rec := call.closedCompaction(closed, all, after, recap, segment.Number)
-	rec.TokenRate = rate
-	rec.TokensBefore, rec.TokensAfter = scaleTokens(rec.TokensBefore, rate), scaleTokens(rec.TokensAfter, rate)
-	rec.ElapsedMS = elapsedMillis(call.started)
-	if _, err := callStore("SegmentStore.CloseSegment", func() (core.Segment, error) {
-		return store.CloseSegment(call.why, segment, tail, &rec)
-	}); err != nil {
-		return Result{}, 0, failCompaction(store, call.why, err, recap.usage, call.started)
-	}
-	call.cacheKey = cmp.Or(call.cacheKey, recap.cacheKey)
-	return Result{
-		SessionID: store.ID(), Replaced: true, Compaction: &rec,
-		MessagesBefore: len(all), MessagesAfter: len(after),
-		TokensBefore: rec.TokensBefore, TokensAfter: rec.TokensAfter,
-	}, budget, nil
-}
-
-// closedCompaction builds the Compaction record for one closed Segment.
-func (call compactCall) closedCompaction(closed, all, after []models.Message, recap recapOutcome, segment int) core.Compaction {
-	before, _ := json.Marshal(all)
-	encoded, _ := json.Marshal(after)
-	return core.Compaction{
-		At:                    time.Now().UTC(),
-		ReplacedMessages:      len(closed),
-		FromMessageID:         closed[0].ID,
-		ToMessageID:           closed[len(closed)-1].ID,
-		Recap:                 recap.name,
-		RecapError:            recap.failure,
-		RecapErrorText:        recap.failureText,
-		RecapUsage:            recap.usage,
-		Segment:               segment,
-		TokensBefore:          estimateTokens(all),
-		TokensAfter:           estimateTokens(after),
-		BytesBefore:           len(before),
-		BytesAfter:            len(encoded),
-		CeilingTokens:         call.EffectiveCeilingTokens(),
-		SoftCeilingTokens:     max(call.SoftCeilingTokens, 0),
-		SuggestedBudgetTokens: recap.suggestedBudgetTokens,
-		RecapElapsedMS:        recap.elapsedMS,
-	}
-}
-
-// segmentBudgetDivisor gives one Segment half the Segments' budget, so that a
-// merge, which brings the Segments under half of it, leaves the newest whole.
-const segmentBudgetDivisor = 2
-
-// mergeAfterClose merges the oldest Segments, in a Checkpoint of their own,
-// if the Segment just closed took them past budget. A merge that fails
-// leaves the Segment just closed in place, and the Segments unmerged.
-func (call compactCall) mergeAfterClose(ctx context.Context, store SegmentStore, budget int, result Result) (Result, error) {
-	merge, err := merging{store: store, c: call.Compactor, why: call.why, cacheKey: call.cacheKey}.oldest(ctx, budget)
-	if err != nil {
-		return result, err
-	}
-	if merge.Merged || merge.Error != "" {
-		result.Merge = &merge
-		merged := contextOf(store, store.Segments())
-		result.MessagesAfter, result.TokensAfter = len(merged), scaleTokens(estimateTokens(merged), tokenRateFor(store, nil))
-	}
-	return result, nil
-}
-
-// skippedResult is the Result of a Compact that closes nothing, for reason.
-func skippedResult(store SegmentStore, all []models.Message, reason CompactReason) Result {
-	tokens := estimateTokens(all)
-	return Result{SessionID: store.ID(), Reason: reason, MessagesBefore: len(all), MessagesAfter: len(all), TokensBefore: tokens, TokensAfter: tokens}
-}
-
-// keptTail copies the Messages the Context keeps whole after a compaction.
-func (call compactCall) keptTail(messages []models.Message) []models.Message {
-	tail := make([]models.Message, 0, len(messages))
-	for _, message := range messages {
-		if call.DropReasoning {
-			message = withoutReasoning(message)
-		}
-		// The usage a reply reported was for the request that Context no
-		// longer is, so it no longer counts toward the ceiling.
-		message.Usage = models.Usage{}
-		tail = append(tail, message)
-	}
-	return tail
-}
-
-// withoutReasoning returns message without its reasoning Parts.
-func withoutReasoning(message models.Message) models.Message {
-	reasoning := func(part models.ContentPart) bool { return part.Kind == models.ContentKindReasoning }
-	if !slices.ContainsFunc(message.Parts, reasoning) {
-		return message
-	}
-	message = message.Clone()
-	message.Parts = slices.DeleteFunc(message.Parts, reasoning)
-	return message
+	return call.run(ctx)
 }

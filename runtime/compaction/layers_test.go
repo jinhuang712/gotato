@@ -41,6 +41,7 @@ var fileLayer = map[string]int{
 	"context.go":         layerFoundation,
 	"readerror.go":       layerFoundation,
 	"segment_render.go":  layerFoundation,
+	"reading.go":         layerFoundation,
 	"tokens.go":          layerFoundation,
 	"tool_call_recap.go": layerFoundation,
 	// build and read-back
@@ -66,11 +67,13 @@ var fileLayer = map[string]int{
 	"compact_policy.go": layerDecisions,
 	"compactor.go":      layerDecisions,
 	// orchestration
-	"compact.go":       layerCompact,
-	"compact_recap.go": layerCompact,
-	"merge.go":         layerCompact,
-	"overflow.go":      layerCompact,
-	"auto_compact.go":  layerAuto,
+	"attempt.go":      layerCompact,
+	"compact.go":      layerCompact,
+	"compacting.go":   layerCompact,
+	"merge.go":        layerCompact,
+	"overflow.go":     layerCompact,
+	"auto_compact.go": layerAuto,
+	"handover.go":     layerAuto,
 }
 
 // knownBackEdges lists the uses that point up, as "user -> used" with the

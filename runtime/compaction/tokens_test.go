@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -151,5 +152,48 @@ func TestCheckpointKeepsTheMeasuredTokenRate(t *testing.T) {
 	carried := mustCompact(t, f.rec, compaction.Compactor{Cut: cut}, compaction.CompactConfig{})
 	if !carried.Replaced || carried.Compaction.TokenRate != countedTokenRate || cutRate != countedTokenRate {
 		t.Fatalf("next compaction = %+v, cutter rate = %v, want rate %v in both", carried.Compaction, cutRate, countedTokenRate)
+	}
+}
+
+// A merge that closes nothing first keeps the rate the provider counted, though
+// its Checkpoint clears the counts the rate was measured from: the budget after
+// it is the one it merged to.
+func TestAMergeAloneKeepsTheMeasuredTokenRate(t *testing.T) {
+	t.Parallel()
+	f := segmentsFixture(t, 3, nil)
+	for i, reply := range countedTurns(2, countedTokenRate*400) {
+		f.commit(reply, 501+i)
+	}
+	_, total := sizes(f.rec.Segments())
+	auto := compaction.AutoCompact(f.rec, compaction.Compactor{SegmentBudgetTokens: total})
+	before := auto.SegmentBudgetTokens()
+	if prepared, err := auto.PrepareTurn(f.ctx, core.PendingTurn{RunID: "next", Turn: 1}); err != nil || !prepared.Changed {
+		t.Fatalf("PrepareTurn = %+v, %v, want the Segments merged", prepared, err)
+	}
+	history := f.rec.Compactions()
+	if got := history[len(history)-1]; len(got.Merged) == 0 || got.TokenRate != countedTokenRate {
+		t.Errorf("the merge recorded %+v, want a merged Segment and the rate %d", got, countedTokenRate)
+	}
+	if after := auto.SegmentBudgetTokens(); before != total/countedTokenRate || after != before {
+		t.Errorf("the budget is %d before the merge and %d after it, want %d", before, after, total/countedTokenRate)
+	}
+}
+
+// A Compact that closes nothing reports the Context in the unit of one that
+// does: tokens at the provider's rate.
+func TestASkippedCompactionReportsProviderTokens(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	for i, reply := range countedTurns(4, countedTokenRate*400) {
+		f.commit(reply, 1+i)
+	}
+	want := countedTokenRate * compaction.EstimateTokens(f.rec.Messages())
+	for name, config := range map[string]compaction.CompactConfig{
+		"below MinTokens":  {MinTokens: 1 << 30},
+		"nothing to close": {KeepMessages: 4},
+	} {
+		if result := mustCompact(t, f.rec, compaction.Compactor{}, config); result.Replaced || result.TokensBefore != want || result.TokensAfter != want {
+			t.Errorf("%s: result = %+v, want %d tokens", name, result, want)
+		}
 	}
 }

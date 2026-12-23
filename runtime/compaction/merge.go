@@ -1,9 +1,8 @@
 package compaction
 
 import (
+	"cmp"
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -44,11 +43,11 @@ const mergeDigestName = "digest"
 type MergeResult struct {
 	Merged bool        `json:"merged"`
 	Reason MergeReason `json:"reason,omitempty"`
-	// Error says why the Recap or the write failed, in text a client may read:
-	// a foreign error is not copied into it.
+	// Error says why the Picker, the Recap or the write failed, in text a client
+	// may read: a foreign error is not copied into it.
 	Error string `json:"error,omitempty"`
-	// BudgetTokens is the Segments' budget in force, in estimated tokens, and
-	// SegmentTokens what the Segments held before.
+	// BudgetTokens is the Segments' budget in force and SegmentTokens what the
+	// Segments held before, both in estimated tokens (bytes over 4).
 	BudgetTokens  int `json:"budget_tokens"`
 	SegmentTokens int `json:"segment_tokens"`
 	// Segment is the number of the merged Segment, and Replaced the numbers
@@ -59,103 +58,80 @@ type MergeResult struct {
 	Recap string `json:"recap,omitempty"`
 	// RecapUsage is what the model call that wrote the merged Recap used.
 	RecapUsage *models.Usage `json:"recap_usage,omitempty"`
-	// TokensBefore and TokensAfter estimate the whole Context around the
-	// merge.
+	// TokensBefore and TokensAfter size the whole Context around the merge, in
+	// the provider's tokens, as those of a Result do.
 	TokensBefore int `json:"tokens_before,omitempty"`
 	TokensAfter  int `json:"tokens_after,omitempty"`
 }
 
-// oldest merges the oldest Segments of the Context into one merged
-// Segment when the Segments together pass budget, in estimated tokens (0 means
-// segmentsBudget of the ceiling in force). The Compactor's Picker says how
-// many of the oldest to take, two or more; the merged Segment, which keeps their
-// numbers in <segment n="1-3">, holds one Recap and opens the Context. If the
-// Context already opens with a merged Segment, it is the first to merge, and its
-// Recap goes into the new one. The Segments it replaces stay in the log,
-// readable by their own numbers (read_segment). The Segments left, and the
-// tail, keep their bytes.
+// started reports whether the merge started an attempt: one that found nothing
+// to do did not.
+func (m MergeResult) started() bool { return m.Merged || m.Error != "" }
+
+// mergeOldest merges the oldest Segments of r, the Context as it is now, into one
+// merged Segment when they together pass budget, in estimated tokens. The
+// Compactor's Picker says how many of the oldest to take, two or more; the
+// merged Segment, which keeps their numbers in <segment n="1-3">, holds one
+// Recap and opens the Context. If the Context already opens with a merged
+// Segment, it is the first to merge, and its Recap goes into the new one. The
+// Segments it replaces stay in the log, readable by their own numbers
+// (read_segment). The Segments left, and the tail, keep their bytes.
 //
 // The Recap comes from the Compactor's Recap when it is a MergeRecapWriter
 // (ModelRecap asks the model from the Recaps alone, validated by the five-heading
 // rules), else from mergeDigest. A Recap that fails, a Picker that fails or
 // breaks the rules, or a write that fails, leaves the Segments unmerged: the
 // result says so, and the error is nil. Only a Run stopped during the merge
-// returns an error. The merge is one Checkpoint, a compaction_started and a
-// compaction_ended Event, or a compaction_failed.
+// returns an error.
 //
 // It must not run while a Run is using the Session.
-func (m merging) oldest(ctx context.Context, budget int) (MergeResult, error) {
-	store, c := m.store, m.c
-	if isNilStore(store) {
-		return MergeResult{}, errors.New("compaction: store is nil")
-	}
-	if budget <= 0 {
-		budget = c.effectiveBudget()
-	}
-	if m.why == "" {
-		m.why = core.CompactionWhyPastBudget
-	}
-	segments := store.Segments()
-	result := mergeSizes(segments, budget)
-	if result.Reason != "" {
-		return result, nil
-	}
-	return m.run(ctx, segments, result)
-}
-
-// mergeSizes is the MergeResult of segments before a merge: their size against
-// budget, with the reason no merge is needed, if none is.
-func mergeSizes(segments []core.Segment, budget int) MergeResult {
-	result := MergeResult{BudgetTokens: budget}
-	for _, segment := range segments {
-		result.SegmentTokens += estimateTokens(segment.Messages)
-	}
-	switch {
-	case result.SegmentTokens <= budget:
+func (c compacting) mergeOldest(ctx context.Context, r reading, budget int) (MergeResult, error) {
+	result := MergeResult{BudgetTokens: budget, SegmentTokens: r.segmentTokens()}
+	if result.SegmentTokens <= budget {
 		result.Reason = MergeReasonUnderBudget
-	case len(segments) < minMergeSegments:
-		result.Reason = MergeReasonNothingToMerge
+		return result, nil
 	}
-	return result
-}
-
-// run merges the oldest of segments, which pass result's budget: it asks the
-// Picker how many, writes their Recap and commits the merge.
-func (m merging) run(ctx context.Context, segments []core.Segment, result MergeResult) (MergeResult, error) {
-	store, why := m.store, m.why
-	count, err := m.pick(segments, result.BudgetTokens)
-	if err != nil {
-		m.started = time.Now()
-		store.Emit(core.CompactionStarted{Header: sessionHeader(store), Why: why})
-		return m.fail(result, MergeReasonPickFailed, causeOf(err), err), nil
-	}
-	if count == 0 {
+	if len(r.segments) < minMergeSegments {
 		result.Reason = MergeReasonNothingToMerge
 		return result, nil
 	}
-	replaced := segments[:count]
-
-	m.started = time.Now()
-	store.Emit(core.CompactionStarted{Header: sessionHeader(store), Why: why})
-
-	recapName, recap, recapErr, err := m.recap(ctx, cloneSegments(replaced), &result)
+	count, err := c.pick(r.segments, budget)
+	if err == nil && count == 0 {
+		result.Reason = MergeReasonNothingToMerge
+		return result, nil
+	}
+	a := c.begin()
+	if err != nil {
+		return result.failed(MergeReasonPickFailed, errorText(a.fail(err, nil))), nil
+	}
+	recap, err := a.mergeRecap(ctx, cloneSegments(r.segments[:count]))
 	if err != nil {
 		return result, err
 	}
-	if recapErr != nil {
-		cause := models.CodeModelFailure
-		if errors.Is(recapErr, ErrBadRecap) {
-			cause = models.CodeModelProtocolFailure
-		}
-		return m.fail(result, MergeReasonRecapFailed, cause, recapErr), nil
+	result.RecapUsage = recap.usage
+	if recap.failure != "" {
+		a.failed(models.ErrorCode(recap.failure), recap.failureText, recap.usage)
+		return result.failed(MergeReasonRecapFailed, recap.failureText), nil
 	}
-	return m.commit(result, segments, count, recapName, recap), nil
+	return a.replaceOldest(r, count, recap, result), nil
+}
+
+// failed is m for a merge that reason stopped. text is the public text of the
+// error, empty when it has none.
+func (m MergeResult) failed(reason MergeReason, text string) MergeResult {
+	fallback := map[MergeReason]string{
+		MergeReasonPickFailed:  "the Picker failed",
+		MergeReasonRecapFailed: "the Recap failed",
+		MergeReasonWriteFailed: "the merge could not be written",
+	}
+	m.Reason, m.Error = reason, cmp.Or(text, fallback[reason])
+	return m
 }
 
 // pick asks the Compactor's Picker how many of the oldest segments to merge,
 // and refuses a count a merge cannot take.
-func (m merging) pick(segments []core.Segment, budget int) (int, error) {
-	picker := m.c.picker()
+func (c compacting) pick(segments []core.Segment, budget int) (int, error) {
+	picker := c.picker()
 	count, err := callPart("Picker", func() (int, error) { return picker.Pick(cloneSegments(segments), budget), nil })
 	if err == nil && (count < 0 || count == 1 || count > len(segments)) {
 		err = fmt.Errorf("%w: the Picker returned %d for %d Segments; a merge replaces two or more of the first", ErrBadPart, count, len(segments))
@@ -173,139 +149,47 @@ func cloneSegments(segments []core.Segment) []core.Segment {
 	return out
 }
 
-// merging is one merge of the oldest Segments: the store it writes, the
-// Compactor it runs, why it runs, and the key the Session's requests carry,
-// which the request of its Recap carries too.
-type merging struct {
-	store          SegmentStore
-	c              Compactor
-	why            core.CompactionWhy
-	cacheKey       string
-	started        time.Time
-	recapElapsedMS float64
-}
-
-// recap writes the Recap of the merge: the model's when the Compactor's
-// Recap is a MergeRecapWriter, else the digest. It records the model call's
-// usage in result. recapErr is a Recap that failed or broke the rules, which
-// leaves the Segments unmerged; err is a canceled ctx, after a
-// compaction_failed Event.
-func (m *merging) recap(ctx context.Context, replaced []core.Segment, result *MergeResult) (name, recap string, recapErr, err error) {
-	store, c, why := m.store, m.c, m.why
-	writer, ok := c.Recap.(MergeRecapWriter)
+// mergeRecap writes the Recap of the merge that replaces the Segments given:
+// the model's when the Compactor's Recap is a MergeRecapWriter, else the
+// digest.
+func (a attempt) mergeRecap(ctx context.Context, replaced []core.Segment) (recapOutcome, error) {
+	writer, ok := a.Recap.(MergeRecapWriter)
 	if !ok {
-		return mergeDigestName, mergeDigest(replaced, c.Location), nil, nil
+		return recapOutcome{name: mergeDigestName, text: mergeDigest(replaced, a.Location)}, nil
 	}
-	recapStart := time.Now()
-	message, writeErr := guardedCall2(ctx, writer.WriteMergeRecap, MergeRequest{Segments: replaced, Location: c.Location, CacheKey: m.cacheKey})
-	m.recapElapsedMS = elapsedMillis(recapStart)
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return "", "", nil, failCompaction(store, why, ctxErr, usagePtr(message.Usage), m.started)
-	}
-	result.RecapUsage = usagePtr(message.Usage)
-	if writeErr == nil {
-		recap, writeErr = validateRecap(models.TextOf(message))
-	}
-	if writeErr != nil {
-		return "", "", writeErr, nil
-	}
-	return writer.Name(), recap, nil, nil
+	return a.ask(ctx, writer, func(ctx context.Context) (models.Message, error) {
+		message, err := writer.WriteMergeRecap(ctx, MergeRequest{Segments: replaced, Location: a.Location, CacheKey: a.cacheKey})
+		if err == nil {
+			_, err = validateRecap(models.TextOf(message))
+		}
+		return message, err
+	})
 }
 
-// commit builds the merged Segment from the first count segments and
-// writes it with its Checkpoint. A write that fails leaves the Segments
+// replaceOldest builds the merged Segment from the first count Segments of r
+// and writes it with its Checkpoint. A write that fails leaves the Segments
 // unmerged and says so in the result.
-func (m merging) commit(result MergeResult, segments []core.Segment, count int, recapName, recap string) MergeResult {
-	store, c, why := m.store, m.c, m.why
-	replaced := segments[:count]
-	tail := store.Tail()
-	before := slices.Concat(flatten(segments), tail)
-	merged := c.buildMerged(store.NextSegment(), replaced, recap, result.BudgetTokens/mergedWordsDivisor)
-	for i := range tail {
-		// The usage a reply reported was for a request that is no more.
-		tail[i].Usage = models.Usage{}
-	}
-	after := append(append(slices.Clone(merged.Messages), flatten(segments[count:])...), tail...)
-	beforeBytes, _ := json.Marshal(before)
-	afterBytes, _ := json.Marshal(after)
-	rendered := 0
-	for _, segment := range replaced {
-		rendered += len(segment.Messages)
-	}
-	rate := savedTokenRate(store, tail)
-	rec := core.Compaction{
-		At:                time.Now().UTC(),
-		ReplacedMessages:  rendered,
-		Recap:             recapName,
-		RecapUsage:        result.RecapUsage,
-		Segment:           merged.Number,
-		Merged:            merged.Numbers(),
-		TokensBefore:      scaleTokens(estimateTokens(before), rate),
-		TokensAfter:       scaleTokens(estimateTokens(after), rate),
-		BytesBefore:       len(beforeBytes),
-		BytesAfter:        len(afterBytes),
-		CeilingTokens:     c.EffectiveCeilingTokens(),
-		SoftCeilingTokens: max(c.SoftCeilingTokens, 0),
-		TokenRate:         rate,
-		ElapsedMS:         elapsedMillis(m.started),
-		RecapElapsedMS:    m.recapElapsedMS,
-	}
+func (a attempt) replaceOldest(r reading, count int, recap recapOutcome, result MergeResult) MergeResult {
+	replaced, left := r.segments[:count], r.segments[count:]
+	merged := a.buildMerged(a.store.NextSegment(), replaced, recap.text, result.BudgetTokens/mergedWordsDivisor)
+	tail := withoutUsage(r.tail)
+	rec := a.compaction(r, slices.Concat(merged.Messages, flatten(left), tail), recap)
+	rec.Segment, rec.Merged, rec.ReplacedMessages = merged.Number, merged.Numbers(), len(flatten(replaced))
 	numbers := make([]int, count)
 	for i, segment := range replaced {
 		numbers[i] = segment.Number
 	}
-	if _, err := callStore("SegmentStore.MergeSegments", func() (core.Segment, error) {
-		return store.MergeSegments(why, merged, numbers, tail, &rec)
-	}); err != nil {
-		return m.fail(result, MergeReasonWriteFailed, causeOf(err), err)
+	err := callStore("SegmentStore.MergeSegments", func() error {
+		_, err := a.store.MergeSegments(a.why, merged, numbers, tail, &rec)
+		return err
+	})
+	if err != nil {
+		return result.failed(MergeReasonWriteFailed, errorText(a.fail(err, recap.usage)))
 	}
-	result.Merged, result.Reason = true, ""
-	result.Segment, result.Replaced = merged.Number, merged.Numbers()
-	result.Recap = recapName
+	result.Merged = true
+	result.Segment, result.Replaced, result.Recap = merged.Number, merged.Numbers(), recap.name
 	result.TokensBefore, result.TokensAfter = rec.TokensBefore, rec.TokensAfter
 	return result
-}
-
-// fail emits the compaction_failed Event of a merge and returns result
-// with the reason and the error text.
-func (m merging) fail(result MergeResult, reason MergeReason, cause models.ErrorCode, err error) MergeResult {
-	m.store.Emit(core.CompactionFailed{
-		Header: sessionHeader(m.store), Why: m.why, Cause: cause, Error: errorText(err),
-		RecapUsage: result.RecapUsage, ElapsedMS: elapsedMillis(m.started),
-	})
-	result.Reason, result.Error = reason, publicMergeError(reason, err)
-	return result
-}
-
-// publicMergeError is the text of a failed merge that MergeResult carries to
-// a caller, and from there to a client. A Recap writer and a Store are
-// foreign, and their errors may hold a host, a query or a secret, so only what
-// the error chooses to make public is kept: its PublicError text, or a
-// RuntimeError, whose Message is written to be read. Any other error is a
-// fixed text for its reason; the error itself is not kept.
-// [SECURITY] a Recap writer's or Store's error can carry a host, a query or a secret that a client must not read.
-func publicMergeError(reason MergeReason, err error) string {
-	fallback := "the merge could not be written"
-	switch reason {
-	case MergeReasonRecapFailed:
-		fallback = "the Recap failed"
-	case MergeReasonPickFailed:
-		fallback = "the Picker failed"
-	}
-	var runtime *models.RuntimeError
-	if errors.As(err, &runtime) && runtime != nil {
-		fallback = runtime.Error()
-	}
-	return core.PublicText(err, fallback)
-}
-
-// flatten returns the rendered Messages of segments, in order.
-func flatten(segments []core.Segment) []models.Message {
-	var out []models.Message
-	for _, segment := range segments {
-		out = append(out, segment.Messages...)
-	}
-	return out
 }
 
 // mergedWordsDivisor leaves a quarter of the Segments' budget for facts,

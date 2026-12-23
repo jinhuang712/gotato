@@ -3,113 +3,89 @@ package compaction
 import (
 	"context"
 	"slices"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
-// closeOverflow handles a compaction triggered by a provider overflow refusal.
-// Rather than skipping the Recap, it strips the kept tail (and, if the provider
-// still refuses the Recap as too long, retreats the cut geometrically along
-// Turn boundaries) so the Recap runs on the warm cached prefix. When a retreat
-// closes only part of stretch[:target], it continues closing the remaining
-// pre-tail in safe chunks so stretch[target:] stays intact at the end. Only
-// when no earlier Turn remains does it fall back to a mechanical Segment.
-func (call compactCall) closeOverflow(ctx context.Context, store SegmentStore, all, stretch []models.Message, target int) (Result, error) {
-	initialMessages, initialTokens := len(all), scaleTokens(estimateTokens(all), savedTokenRate(store, stretch))
-	state := overflowState{remaining: target}
-	for chunk := 0; state.remaining > 0; chunk++ {
-		if chunk > 0 {
-			call.started = time.Now()
-			store.Emit(core.CompactionStarted{Header: sessionHeader(store), Why: call.why})
-			stretch = store.Tail()
-			all = slices.Concat(flatten(store.Segments()), stretch)
-		}
-		done, err := call.closeOverflowChunk(ctx, store, all, stretch, &state)
-		if err != nil {
+// closeRefused goes on with a, the attempt that began, and closes the first target Messages of r's tail after the provider
+// refused the request as too long. It cuts the kept tail off that request, so
+// that a Recap is asked for on the cached prefix, and when the provider still
+// refuses, moves the cut back along Turn boundaries. What such a cut leaves of
+// the target is closed next, in chunks of the size that passed, so the tail
+// after the target stays whole. Only when no earlier Turn is left does the
+// Segment go without a Recap.
+func (c compacting) closeRefused(ctx context.Context, a attempt, r reading, target int) (Result, error) {
+	all := r.messages()
+	safe := 0
+	var done closing
+	for left := target; ; {
+		var err error
+		start := fitCut(r.tail, left, safe)
+		if done, err = a.closeChunk(ctx, r, start, left); err != nil {
 			return Result{}, err
 		}
-		if done {
+		cut := done.Compaction.ReplacedMessages
+		if left -= cut; left == 0 {
 			break
 		}
+		if cut < start {
+			safe = smallerBudget(safe, estimateTokens(r.tail[:cut]))
+		}
+		// The Segments stay within their budget between two chunks, so the
+		// earlier ones do not crowd out the window for the later.
+		if done.Result, err = c.mergeAfter(ctx, r, done); err != nil {
+			return Result{}, err
+		}
+		a, r = c.begin(), r.again(c.store)
 	}
-	state.last.MessagesBefore, state.last.TokensBefore = initialMessages, initialTokens
-	return call.mergeAfterClose(ctx, store, state.budget, state.last)
+	done.MessagesBefore, done.TokensBefore = len(all), r.tokens(all)
+	return c.mergeAfter(ctx, r, done)
 }
 
-type overflowState struct {
-	remaining     int
-	learnedBudget int
-	last          Result
-	budget        int
-}
-
-func (call *compactCall) closeOverflowChunk(ctx context.Context, store SegmentStore, all, stretch []models.Message, state *overflowState) (done bool, err error) {
-	prefix := all[:len(all)-len(stretch)]
-	startCut := fitCut(stretch, state.remaining, state.learnedBudget)
-	attemptCut, recap, err := call.retreatRecap(ctx, store, prefix, stretch, startCut)
+// closeChunk closes the first start Messages of r's tail, or as many of them as
+// the provider writes a Recap of. When it writes none, all left Messages are
+// closed without one.
+func (a attempt) closeChunk(ctx context.Context, r reading, start, left int) (closing, error) {
+	cut, recap, err := a.retreat(ctx, r, start)
 	if err != nil {
-		return false, err
+		return closing{}, err
 	}
-	if attemptCut == 0 {
-		state.last, state.budget, err = call.closeSegment(store, all, stretch, state.remaining, recap)
-		return true, err
+	if cut == 0 {
+		cut = left
 	}
-	if attemptCut < startCut {
-		state.learnedBudget = updateSafeBudget(state.learnedBudget, estimateTokens(stretch[:attemptCut]))
-	}
-	state.last, state.budget, err = call.closeSegment(store, all, stretch, attemptCut, recap)
-	if err != nil {
-		return false, err
-	}
-	state.remaining -= attemptCut
-	if state.remaining > 0 {
-		// Keep accumulated Segments within budget so earlier chunks do not
-		// crowd out the window for later chunks.
-		state.last, err = call.mergeAfterClose(ctx, store, state.budget, state.last)
-	}
-	return false, err
+	return a.closeSegment(r, cut, recap)
 }
 
-func updateSafeBudget(current, safe int) int {
-	if current == 0 || safe < current {
+// smallerBudget is the smaller of current, 0 for none, and safe.
+func smallerBudget(current, safe int) int {
+	if current == 0 {
 		return safe
 	}
-	return current
+	return min(current, safe)
 }
 
-// retreatRecap asks for a Recap on prefix + stretch[:start], tightening the
-// output limit and retreating geometrically along Turn boundaries when the
-// provider refuses the Recap as too long. It returns (cut, recap, nil) when a
-// Recap succeeded at cut, or (0, recap, nil) when no earlier Turn fits or the
-// Recap failed for a non-overflow reason.
-func (call compactCall) retreatRecap(ctx context.Context, store SegmentStore, prefix, stretch []models.Message, start int) (int, recapOutcome, error) {
-	overflowCtx := withOverflowRecap(ctx)
-	totalRecapMS := 0.0
-	for attempt := start; attempt > 0; {
-		trimmed := trimOverflowRequest(*call.overflowRequest, slices.Concat(prefix, stretch[:attempt]))
-		tryCall := call
-		tryCall.context = func(context.Context) (models.ModelRequest, error) { return trimmed, nil }
-		recap, err := writeRecap(overflowCtx, store, tryCall, stretch[:attempt], call.why)
+// retreat asks for a Recap of the first start Messages of r's tail, and of
+// fewer, back to an earlier Turn each time, while the provider refuses it as
+// too long. It returns where the Recap it got ends, or 0 when there is none,
+// with why.
+func (a attempt) retreat(ctx context.Context, r reading, start int) (int, recapOutcome, error) {
+	elapsed := 0.0
+	for cut := start; ; {
+		trimmed := trimRequest(*a.refused, slices.Concat(flatten(r.segments), r.tail[:cut]))
+		recap, err := a.writeRecap(ctx, r.tail[:cut], func(context.Context) (models.ModelRequest, error) { return trimmed, nil })
 		if err != nil {
 			return 0, recapOutcome{}, err
 		}
-		totalRecapMS += recap.elapsedMS
-		recap.elapsedMS = totalRecapMS
+		elapsed += recap.elapsedMS
+		recap.elapsedMS = elapsed
 		if recap.failure == "" {
-			return attempt, recap, nil
+			return cut, recap, nil
 		}
-		if recap.failure != string(models.CodeContextOverflow) {
+		if cut = retreatCut(r.tail, cut); cut == 0 || recap.failure != string(models.CodeContextOverflow) {
 			return 0, recap, nil
 		}
-		next := retreatCut(stretch, attempt)
-		if next == 0 {
-			return 0, recap, nil
-		}
-		attempt = next
 	}
-	return 0, recapOutcome{}, nil
 }
 
 // retreatCut moves a compaction cut earlier within stretch[:attempt] by about
@@ -159,10 +135,10 @@ func fitCut(stretch []models.Message, limit, budget int) int {
 	return best
 }
 
-// trimOverflowRequest builds a ModelRequest that keeps base's system prompt,
+// trimRequest builds a ModelRequest that keeps base's system prompt,
 // tools, cache key and sampling, but replaces its Messages with the model-ready
 // form of messages and adjusts any message cache breakpoint to the new end.
-func trimOverflowRequest(base models.ModelRequest, messages []models.Message) models.ModelRequest {
+func trimRequest(base models.ModelRequest, messages []models.Message) models.ModelRequest {
 	req := base
 	req.Messages = core.ForModel(messages)
 	req.CacheBreakpoints = trimBreakpoints(base.CacheBreakpoints, len(req.Messages))
