@@ -284,7 +284,12 @@ func (a *App) stand(cv *conversation, index *ui.Memo[streamIndex]) {
 	p.way = ui.NewAnimated(0, ui.Animation{Duration: glideTime, Ease: ui.EaseOut})
 	ui.Watch(p.way.Get, func(left, _ float32) { p.moveOn(left) })
 	p.running = func() bool { return cv.live.Peek().Run().Running }
-	p.folded = func(fn func()) { c.After(foldTime, fn) }
+	folded := func() {}
+	ui.OnCleanup(func() { folded() })
+	p.folded = func(fn func()) {
+		folded()
+		folded = c.After(foldTime, fn)
+	}
 	ui.Effect(func() {
 		ix, read := index.Get(), cv.read.Get()
 		ui.Untrack(func() bool {
