@@ -63,15 +63,13 @@ func (b *sidebar) spaceLink(it sideItem) {
 // spaceChevron builds the button that folds the group of a Workspace or
 // unfolds it.
 func (b *sidebar) spaceChevron(it sideItem) {
-	shown := style.Of(style.Opacity(0), style.GroupHover(style.Opacity(1)), style.GroupFocusWithin(style.Opacity(1)))
-	svg, label := iconChevronDown, "Fold"
+	svg, label, shows := iconChevronDown, "Fold", onItsRow
 	if it.folded {
-		shown = style.Of(style.Opacity(1))
-		svg, label = iconChevronRight, "Unfold"
+		svg, label, shows = iconChevronRight, "Unfold", style.Attr{}
 	}
 	ui.ButtonBase().Key("fold").Label(label).Tooltip(label).
 		Style(style.Width(plusSize), style.Height(plusSize), style.NoShrink(true), style.Radius(radiusControl-padPlus), style.Align(style.Center), style.Justify(style.Center),
-			style.TextColor(b.a.look.muted), ground, shown).
+			style.TextColor(b.a.look.muted), ground, shows).
 		Children(func() { ui.Icon(svg).Style(style.Width(chevronSize), style.Height(chevronSize)) }).
 		OnClick(func() { b.toggleFold(it.path) })
 }

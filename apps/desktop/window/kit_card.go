@@ -15,10 +15,10 @@ const (
 	cardRow      = 22
 	cardIconSlot = iconSize + gapTight
 	// sizeCardFigure is the figure of a small card, which trackFigure sets tight,
-	// and contextFigure the one that leads a card's page.
+	// and sizeLeadFigure the one that leads a card's page.
 	sizeCardFigure = 26
 	trackFigure    = -0.4
-	contextFigure  = 22
+	sizeLeadFigure = 22
 	// cardBarUnder is the room under a bar, and totalApart that between two totals.
 	cardBarUnder = 12
 	totalApart   = 16
@@ -257,10 +257,13 @@ func (k *kit) inspectionCounts(total, label string, kinds []tally, extra func())
 	})
 }
 
+// leadFigure is the look of the figure that leads a card's page.
+var leadFigure = s.Of(s.FontSize(sizeLeadFigure), s.FontWeight(weightMedium), s.FontFeatures("tnum"))
+
 // measurementHeading leads an expanded card with its value and related figures.
 func measurementHeading(value func() string, extra func()) {
 	ui.Row().Style(s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
-		ui.Text(value).Style(s.FontSize(contextFigure), s.FontWeight(weightMedium), s.FontFeatures("tnum"))
+		ui.Text(value).Style(leadFigure)
 		if extra != nil {
 			extra()
 		}
@@ -296,7 +299,7 @@ func (k *kit) rowText(name string, ink s.Color, sub func() string, more s.Attr) 
 // while the row is under the pointer or has the focus.
 func (k *kit) launchMark() {
 	ui.Icon(iconLaunch).Style(s.Width(launchSize), s.Height(launchSize), s.NoShrink(true), s.TextColor(k.look.text2),
-		s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)))
+		onItsRow)
 }
 
 // iconTick is the tick in the mark of a result that is new.

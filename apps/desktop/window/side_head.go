@@ -92,7 +92,7 @@ func (b *sidebar) newHere(dir string) {
 	ui.ButtonBase().Key("here").Label("New conversation here").Tooltip("New conversation here").
 		Style(style.Position(style.Absolute), style.Top((headHeight-plusSize)/2), style.Right(rowPad-padPlus), style.Width(plusSize), style.Height(plusSize),
 			style.Radius(radiusControl-padPlus), style.Align(style.Center), style.Justify(style.Center), style.TextColor(b.a.look.text2), ground,
-			style.Opacity(0), style.GroupHover(style.Opacity(1)), style.GroupFocusWithin(style.Opacity(1))).
+			onItsRow).
 		Children(func() { ui.Icon(iconPlus).Style(style.Width(iconSize-2), style.Height(iconSize-2)) }).
 		OnClick(func() { b.a.startNewIn(dir) })
 }

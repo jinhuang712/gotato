@@ -52,7 +52,7 @@ func (p *contextPage) capacity() {
 func (p *contextPage) capacityHeadline(n, window int) {
 	a := p.a
 	ui.Row().Style(s.Gap(gapTight)).Children(func() {
-		ui.Text(fineThousands(n)).Style(s.FontSize(contextFigure), s.FontWeight(weightMedium), s.FontFeatures("tnum"))
+		ui.Text(fineThousands(n)).Style(leadFigure)
 		unit := "tokens"
 		if window > 0 {
 			unit = "/ " + fineThousands(window) + " tokens"

@@ -11,6 +11,9 @@ const (
 	// at the end of a row, and stepIcon the size of the icon of the second.
 	barHeight = 24
 	stepIcon  = 14
+	// stepInset is the room between the edge of a button at the end of a row and
+	// its icon: moved out by so much, the icon ends where the text of the row does.
+	stepInset = (barHeight - stepIcon) / 2
 	// pillPad is the room left and right in a pill, and pillRise how far it rises
 	// as it comes.
 	pillPad  = padControl + 3

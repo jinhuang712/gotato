@@ -206,8 +206,7 @@ func (v *taskCard) taskCell(t contract.TaskInfo) {
 // stopButton builds Stop of a running task, which shows while the pointer or the
 // keyboard is in the task's row. It ends where the text of the row does.
 func (v *taskCard) stopButton(id string) {
-	const inset = (barHeight - stepIcon) / 2
-	ui.Box().Style(s.Margin((listRow-barHeight)/2, -inset, 0, 0), s.NoShrink(true), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).Children(func() {
+	ui.Box().Style(s.Margin((listRow-barHeight)/2, -stepInset, 0, 0), s.NoShrink(true), onItsRow).Children(func() {
 		v.rowButton("stop-"+id, iconStopTask, "Stop").OnClick(func() { v.tasks.stop(id) })
 	})
 }

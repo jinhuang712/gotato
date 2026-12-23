@@ -24,7 +24,7 @@ const (
 
 // barLook hides the bar under a message until the pointer is on the message
 // or the keyboard in the bar. The bar keeps its room, so nothing moves.
-var barLook = s.Of(s.Height(barHeight), s.Margin(barGap, 0, 0, 0), s.Gap(barGap), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)))
+var barLook = s.Of(s.Height(barHeight), s.Margin(barGap, 0, 0, 0), s.Gap(barGap), onItsRow)
 
 // hasBar says a bar stands under the row, whose room parts it from the next.
 func (r streamRow) hasBar() bool {

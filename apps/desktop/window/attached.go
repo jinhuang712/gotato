@@ -110,7 +110,7 @@ func (h *handing) tile(f handed, several func() bool) {
 		ui.ButtonBase().Key("unhand-"+f.Label).Label("Remove "+f.Plain()).
 			Style(s.Position(s.Absolute), s.Top(tileInset), s.Right(tileInset), s.Width(tileClose), s.Height(tileClose), s.Radius(tileClose/2),
 				s.Align(s.Center), s.Justify(s.Center), s.Background(onPicture), s.TextColor(onPictureText),
-				s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).
+				onItsRow).
 			Children(func() { ui.Icon(iconClose).Style(s.Width(tileCloseIcon), s.Height(tileCloseIcon)) }).
 			OnClick(func() { h.unhand(f.Label) })
 	})

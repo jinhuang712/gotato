@@ -93,8 +93,7 @@ func (a *App) queueEnd(m timeline.Queued) {
 // queueButtons builds Edit and Remove of a queued message. They end where the
 // text of the block does.
 func (a *App) queueButtons(m timeline.Queued) {
-	const inset = (barHeight - stepIcon) / 2
-	ui.Row().Style(s.Position(s.Absolute), s.Right(-inset), s.Top((queueRow-barHeight)/2), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).Children(func() {
+	ui.Row().Style(s.Position(s.Absolute), s.Right(-stepInset), s.Top((queueRow-barHeight)/2), onItsRow).Children(func() {
 		a.rowButton("edit-"+string(m.ID), iconEdit, "Edit").OnClick(func() { a.editQueued(m.ID) })
 		a.rowButton("remove-"+string(m.ID), iconClose, "Remove").OnClick(func() { a.removeQueued(m.ID) })
 	})

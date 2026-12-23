@@ -145,7 +145,7 @@ type rowAction struct {
 // hoverActions builds the actions at the end of a row of a group, drawn only
 // while the pointer or the keyboard is on the row.
 func (k *kit) hoverActions(key string, actions []rowAction) {
-	ui.Row().Style(s.NoShrink(true), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).Children(func() {
+	ui.Row().Style(s.NoShrink(true), onItsRow).Children(func() {
 		k.rowActions(key, k.look.text2, actions)
 	})
 }

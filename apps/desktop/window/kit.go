@@ -36,6 +36,10 @@ func (*kit) mark(svg *ui.SVG, ink s.Color, size float32) {
 	ui.Icon(svg).Style(s.Width(size), s.Height(size), s.NoShrink(true), s.TextColor(ink))
 }
 
+// onItsRow hides a part until the pointer or the keyboard is in the row that is
+// its group. It keeps its room, so nothing moves as it shows.
+var onItsRow = s.Of(s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)))
+
 // block builds a filled, rounded column: the look of every block of the
 // conversation's dock. It has no border.
 func (k *kit) block() ui.Element {
