@@ -2,7 +2,7 @@ package local
 
 import "path/filepath"
 
-// Dirs are the directories Gotato Desktop keeps its files in.
+// Dirs are the directories a desk's Daemon and its Clients keep their files in.
 type Dirs struct {
 	// Data holds the Sessions and the output of background tasks.
 	Data string

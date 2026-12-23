@@ -12,26 +12,10 @@ import (
 	"github.com/jinhuang712/gotato/harness/workspaces"
 )
 
-// localProposals is the queue of rule proposals of a desk with named
-// Workspaces.
-type localProposals struct {
-	*proposals.Store
-
-	named *workspaces.Store
-}
-
-// Enqueue implements harness.ProposalService. It names the folders that the
-// Workspace binds, whose rules a proposal can change too.
-func (p localProposals) Enqueue(req proposals.EnqueueRequest) (contract.RuleProposal, bool, error) {
-	if w, ok := p.named.Find(req.Workspace); ok {
-		for _, f := range w.Folders {
-			req.Folders = append(req.Folders, f.Dir)
-		}
-	}
-	return p.Store.Enqueue(req)
-}
-
-// localRules adapts rules.Store and registry.Registry to harness.RulesService.
+// localRules is the harness.RulesService of a desk: the rules in the person's
+// configuration directory and in the folders they work in. It turns the scope a
+// Client names into the folder that holds its rules, and leaves the rest to the
+// Store.
 type localRules struct {
 	globalDir string
 	store     *rules.Store
@@ -74,9 +58,7 @@ func (r *localRules) Everywhere(folders []string) contract.AtomicRuleList {
 		places = append(places, w.Dir)
 	}
 	for _, w := range spaces {
-		for _, f := range w.Folders {
-			places = append(places, f.Dir)
-		}
+		places = append(places, boundDirs(w)...)
 	}
 	seen := map[string]bool{}
 	for _, dir := range slices.Concat(places, folders) {
@@ -113,10 +95,6 @@ func (r *localRules) Save(req contract.SaveRule) (contract.AtomicRuleInfo, error
 	if req.Enabled != nil {
 		enabled = *req.Enabled
 	}
-	priority := rules.Priority(strings.TrimSpace(req.Priority))
-	if priority == "" {
-		priority = rules.PriorityNormal
-	}
 	saved, err := r.store.Save(rules.SaveRequest{
 		Layer:            layer,
 		RootDir:          root,
@@ -125,7 +103,7 @@ func (r *localRules) Save(req contract.SaveRule) (contract.AtomicRuleInfo, error
 		Rule: rules.Rule{
 			Description: strings.TrimSpace(req.Description),
 			Required:    required,
-			Priority:    priority,
+			Priority:    rules.Priority(strings.TrimSpace(req.Priority)),
 			Enabled:     enabled,
 			Paths:       slices.Clone(req.Paths),
 			Body:        req.Body,
@@ -168,7 +146,7 @@ func (r *localRules) resolveScope(scope, workspace string) (rules.Layer, string,
 		}
 		return rules.LayerGlobal, r.globalDir, nil
 	case contract.RuleScopeWorkspace:
-		if strings.TrimSpace(workspace) == "" {
+		if workspace = strings.TrimSpace(workspace); workspace == "" {
 			return "", "", fmt.Errorf("%w: workspace is required for workspace scope", rules.ErrInvalid)
 		}
 		return rules.LayerWorkspace, workspace, nil

@@ -29,10 +29,15 @@ func foldersWith(store *workspaces.Store) func(string) []string {
 		if !ok {
 			return nil
 		}
-		dirs := make([]string, len(w.Folders))
-		for i, f := range w.Folders {
-			dirs[i] = f.Dir
-		}
-		return dirs
+		return boundDirs(w)
 	}
+}
+
+// boundDirs returns the folders w binds.
+func boundDirs(w workspaces.Workspace) []string {
+	dirs := make([]string, len(w.Folders))
+	for i, f := range w.Folders {
+		dirs[i] = f.Dir
+	}
+	return dirs
 }

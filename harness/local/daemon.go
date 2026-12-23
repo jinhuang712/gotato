@@ -40,10 +40,11 @@ func ServeDaemon(dirs Dirs, tools harness.ToolProvider, log io.Writer) error {
 }
 
 // daemonInstance names the Runner's Instance prefix after the binary serving
-// the Daemon so headless runs and Desktop Daemons stay distinguishable.
+// the Daemon, so headless runs and Desktop Daemons stay distinguishable. Empty
+// is the harness's own name.
 func daemonInstance() string {
 	if len(os.Args) == 0 {
-		return "harness"
+		return ""
 	}
 	base := strings.TrimSuffix(filepath.Base(os.Args[0]), filepath.Ext(os.Args[0]))
 	switch base {
@@ -52,5 +53,5 @@ func daemonInstance() string {
 	case "gotato":
 		return "gotato"
 	}
-	return "harness"
+	return ""
 }

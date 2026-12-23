@@ -1,16 +1,19 @@
-// Package local assembles the harness's services into the one a desk runs:
-// the Shared Sandbox, the tools of the web, the Service Registry, the named
+// Package local assembles the harness's services into the one a desk runs: the
+// Shared Sandbox, the tools of the web, the Service Registry, the named
 // Workspaces and the protocol tools behind one Harness, all in one process, with
-// the extension the program gives it, such as the MCP servers. The Daemon and the
-// headless command start here, so both run the same Agent with the same tools.
+// the extension the program gives it, such as the MCP servers. The Daemon and
+// the headless command start here, so both run the same Agent with the same
+// tools.
 package local
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 
@@ -90,7 +93,8 @@ func commandDir() string {
 		return ""
 	}
 	dir := filepath.Dir(self)
-	if _, err := os.Stat(filepath.Join(dir, "gotato")); err != nil {
+	// LookPath adds the ending the system gives a program.
+	if _, err := exec.LookPath(filepath.Join(dir, "gotato")); err != nil {
 		return ""
 	}
 	return dir
@@ -219,9 +223,15 @@ func localWorkspace(asked string) (string, error) {
 	if err != nil {
 		return "", models.ErrorOf(models.CodeInvalidArgument, "local: workspace "+asked+" is not a path")
 	}
-	stat, err := os.Stat(workspace)
 	// [CONTRACT] a desk Session's tools work in a directory that exists.
-	if err != nil || !stat.IsDir() {
+	stat, err := os.Stat(workspace)
+	if err != nil {
+		if failed, ok := errors.AsType[*fs.PathError](err); ok {
+			err = failed.Err
+		}
+		return "", models.ErrorOf(models.CodeInvalidArgument, "local: workspace "+workspace+" cannot be used: "+err.Error())
+	}
+	if !stat.IsDir() {
 		return "", models.ErrorOf(models.CodeInvalidArgument, "local: workspace "+workspace+" is not a directory")
 	}
 	return workspace, nil
@@ -316,16 +326,6 @@ func snapshotRuleTexts(snap *registry.Snapshot) map[string]string {
 	return out
 }
 
-func matchPathRulesWith(reg *registry.Registry) func(models.SessionID, string) []rules.Rule {
-	return func(session models.SessionID, targetPath string) []rules.Rule {
-		snap := reg.Held(session)
-		if snap == nil {
-			return nil
-		}
-		return snap.MatchPathRules(targetPath)
-	}
-}
-
 func snapshotAtomicItems(snap *registry.Snapshot, versions map[string]string) map[string]rules.Rule {
 	out := make(map[string]rules.Rule, len(versions))
 	for key := range versions {
@@ -344,6 +344,18 @@ func snapshotSkillDescs(snap *registry.Snapshot) map[string]string {
 	return out
 }
 
+// matchPathRulesWith are the rules of a Session's pinned snapshot that apply to
+// a path.
+func matchPathRulesWith(reg *registry.Registry) func(models.SessionID, string) []rules.Rule {
+	return func(session models.SessionID, targetPath string) []rules.Rule {
+		snap := reg.Held(session)
+		if snap == nil {
+			return nil
+		}
+		return snap.MatchPathRules(targetPath)
+	}
+}
+
 // describeWith lists the rules and skills a new Run in a workspace (or unbound
 // when empty) would carry, and what is wrong with the person's files.
 func describeWith(reg *registry.Registry, outside *web.Web) func(string) ([]contract.RuleInfo, []contract.SkillInfo, []string) {
@@ -352,18 +364,18 @@ func describeWith(reg *registry.Registry, outside *web.Web) func(string) ([]cont
 		if err != nil {
 			return nil, nil, []string{err.Error()}
 		}
-		rules := make([]contract.RuleInfo, len(snap.Rules))
+		ruleInfos := make([]contract.RuleInfo, len(snap.Rules))
 		for i, r := range snap.Rules {
-			rules[i] = contract.RuleInfo{Layer: string(r.Layer), Path: r.Path, Bytes: int(r.Bytes)}
+			ruleInfos[i] = contract.RuleInfo{Layer: string(r.Layer), Path: r.Path, Bytes: int(r.Bytes)}
 		}
-		skills := make([]contract.SkillInfo, len(snap.Skills))
+		skillInfos := make([]contract.SkillInfo, len(snap.Skills))
 		for i, s := range snap.Skills {
-			skills[i] = contract.SkillInfo{Name: s.Name, Description: s.Description, Layer: string(s.Layer), Path: s.Path, Bytes: int(s.Bytes)}
+			skillInfos[i] = contract.SkillInfo{Name: s.Name, Description: s.Description, Layer: string(s.Layer), Path: s.Path, Bytes: int(s.Bytes)}
 		}
 		problems := slices.Clone(snap.Problems)
 		if problem := outside.Problem(); problem != "" {
 			problems = append(problems, problem)
 		}
-		return rules, skills, problems
+		return ruleInfos, skillInfos, problems
 	}
 }
