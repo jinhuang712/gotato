@@ -161,6 +161,23 @@ func TestCreateWritesSessionCreatedThenTheFirstClaim(t *testing.T) {
 func TestOpeningAnotherInstancesRecordWritesAClaimWithItsReason(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
+	// released has instance-a write events and give the Session back.
+	released := func(t *testing.T, st store.Records, id string, events ...core.Event) {
+		t.Helper()
+		writer, err := store.OpenWriter(ctx, st, id, "instance-a")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(events) > 0 {
+			if _, err := writer.Write(ctx, events); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := writer.Release(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	idle := func(t *testing.T, st store.Records, id string) { t.Helper(); released(t, st, id) }
 	cases := []struct {
 		name    string
 		prepare func(t *testing.T, st store.Records, id string)
@@ -168,20 +185,7 @@ func TestOpeningAnotherInstancesRecordWritesAClaimWithItsReason(t *testing.T) {
 		waited bool
 		why    core.ClaimWhy
 	}{
-		{
-			name: "idle",
-			prepare: func(t *testing.T, st store.Records, id string) {
-				t.Helper()
-				writer, err := store.OpenWriter(ctx, st, id, "instance-a")
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := writer.Release(ctx); err != nil {
-					t.Fatal(err)
-				}
-			},
-			why: core.ClaimWhyIdle,
-		},
+		{name: "idle", prepare: idle, why: core.ClaimWhyIdle},
 		{
 			name: "writer_gone: busy holder",
 			prepare: func(t *testing.T, st store.Records, id string) {
@@ -196,34 +200,11 @@ func TestOpeningAnotherInstancesRecordWritesAClaimWithItsReason(t *testing.T) {
 			name: "writer_gone: a Run that never ended",
 			prepare: func(t *testing.T, st store.Records, id string) {
 				t.Helper()
-				writer, err := store.OpenWriter(ctx, st, id, "instance-a")
-				if err != nil {
-					t.Fatal(err)
-				}
-				if _, err := writer.Write(ctx, []core.Event{core.RunStarted{Header: core.NewHeader("", "run-1", 0)}}); err != nil {
-					t.Fatal(err)
-				}
-				if err := writer.Release(ctx); err != nil {
-					t.Fatal(err)
-				}
+				released(t, st, id, core.RunStarted{Header: core.NewHeader("", "run-1", 0)})
 			},
 			why: core.ClaimWhyWriterGone,
 		},
-		{
-			name: "waited",
-			prepare: func(t *testing.T, st store.Records, id string) {
-				t.Helper()
-				writer, err := store.OpenWriter(ctx, st, id, "instance-a")
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := writer.Release(ctx); err != nil {
-					t.Fatal(err)
-				}
-			},
-			waited: true,
-			why:    core.ClaimWhyWaited,
-		},
+		{name: "waited", prepare: idle, waited: true, why: core.ClaimWhyWaited},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
