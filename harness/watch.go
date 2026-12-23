@@ -14,12 +14,16 @@ import (
 // watchBuffer is how many Events the watch of the Sessions may fall behind by.
 const watchBuffer = 1024
 
+// whyWithdrawn is the why of a queued message that a person took back.
+const whyWithdrawn = "withdrawn"
+
 // watchEvent selects only the Instance events observe consumes so high-volume
 // streaming deltas never fill or overflow the watch buffer.
 func watchEvent(event core.Event) bool {
 	switch event.(type) {
 	case core.ReplyEnded, core.ToolResultCommitted, core.RunStarted, core.RunEnded,
-		core.SegmentClosed, core.SessionCreated, core.MetadataChanged, host.SessionDeleted:
+		core.SegmentClosed, core.SessionCreated, core.MetadataChanged, host.SessionDeleted,
+		core.MessageCommitted, core.MessageDropped:
 		return true
 	default:
 		return false
@@ -67,6 +71,15 @@ func (h *Harness) observe(event core.Event) {
 		if !h.isDraining() {
 			h.orch.wg.Go(func() { h.reconcilePendingNotifies(id) })
 		}
+	case core.MessageCommitted:
+		h.messageLeft(id, e.Message.ID, messageRead)
+	case core.MessageDropped:
+		fate := messageDropped
+		if e.Why == whyWithdrawn {
+			// A person who takes a report out of the queue has settled it.
+			fate = messageRead
+		}
+		h.messageLeft(id, e.MessageID, fate)
 	case core.SegmentClosed:
 		h.noteClosed(id, e.Segment)
 	case core.SessionCreated:

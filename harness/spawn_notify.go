@@ -8,6 +8,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
 )
@@ -30,7 +31,8 @@ func (o *orchState) settleReport(parentID, childID string) {
 	}
 }
 
-// pendingReports is how many reports are on their way to the Session.
+// pendingReports is how many reports are on their way to the Session, and
+// neither read nor in its queue.
 func (o *orchState) pendingReports(id string) int {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -40,11 +42,17 @@ func (o *orchState) pendingReports(id string) int {
 			n += count
 		}
 	}
+	for key, held := range o.held {
+		if key.parent == id && held.message == "" && o.reports[key] == 0 {
+			n++
+		}
+	}
 	return n
 }
 
-// deliverNotify delivers a completed notify child's result to its parent and
-// marks the child notified so derived recovery never redelivers it.
+// deliverNotify sends a completed notify child's result to its parent. The
+// child is marked notified once a Run began with the report or took it from the
+// queue, so derived recovery sends one again that the parent never read.
 func (h *Harness) deliverNotify(childID, parentID string, status core.RunStatus, replyText string) {
 	if parentID == "" || h.isDraining() {
 		return
@@ -53,28 +61,51 @@ func (h *Harness) deliverNotify(childID, parentID string, status core.RunStatus,
 	defer h.orch.endDelivery(parentID, childID)
 	// [CONCURRENCY] the watch of the Run and a reconciliation both find it ended, so the second waits and sees what the first stored.
 	defer h.orch.reporting.lock(childID)()
+	key := report{parentID, childID}
+	if h.orch.reportWaits(key) {
+		return
+	}
 	child := h.reporterFacts(childID)
-	if child.notified || h.isDetachedFrom(parentID, childID, child) {
+	if child.notified || h.orch.detachedFrom(parentID, childID, child) || !h.mayReport(parentID) {
+		h.orch.releaseReport(key)
 		return
 	}
-	// [CONCURRENCY] counted only now, so a detached helper is not counted again while its Run's end is looked at.
-	h.orch.expectReport(parentID, childID)
-	defer h.orch.settleReport(parentID, childID)
-	if h.isHumanStopped(h.ctx, parentID) || !h.orch.takeAutoActivity(parentID) {
-		return
-	}
+	// [CONCURRENCY] held only now, so a detached helper is not counted again while its Run's end is looked at.
+	h.orch.holdReport(key, status, replyText)
 	body := trimCallbackBody(replyText)
 	if status == core.RunStatusCompleted && child.spawnOutput == contract.SpawnOutputNone {
 		body = "completed"
 	}
-	framed := contract.FormatSpawnCallback(childID, string(status), body)
-	if _, _, err := h.deliverToSession(h.ctx, parentID, host.MessageKindSteer, framed); err != nil {
-		if isNotFound(err) {
-			h.markNotified(childID)
-		}
+	message, _, err := h.deliverToSession(h.ctx, parentID, host.MessageKindSteer, contract.FormatSpawnCallback(childID, string(status), body))
+	h.reportSent(key, models.MessageID(message), err)
+}
+
+// mayReport says whether a report may reach the parent now: not after a person
+// stopped it, and only as often as the cap on autonomous activity lets it.
+func (h *Harness) mayReport(parentID string) bool {
+	return !h.isHumanStopped(h.ctx, parentID) && h.orch.takeAutoActivity(parentID)
+}
+
+// reportSent settles a report whose delivery answered with the message that
+// carries it, or none when it started a Run, or with an error.
+func (h *Harness) reportSent(key report, message models.MessageID, err error) {
+	fate := messageDropped
+	switch {
+	case err == nil && message != "":
+		fate = h.orch.reportQueued(key, message)
+	case err == nil || isNotFound(err):
+		fate = messageRead
+	}
+	switch {
+	case fate == messageWaits:
+		return
+	case fate == messageRead:
+		h.markNotified(key.child)
+	case h.isRunning(key.parent):
+		// A full queue took no more, or dropped it: the end of the parent's Run sends it again.
 		return
 	}
-	h.markNotified(childID)
+	h.orch.releaseReport(key)
 }
 
 // reporterFacts are the facts of a helper that is about to report, as stored.

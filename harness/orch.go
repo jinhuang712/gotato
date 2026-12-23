@@ -34,6 +34,8 @@ type orchState struct {
 	// the helper was detached since, which is known here also once the helper is
 	// deleted and its facts with it.
 	deliveries map[report]*delivery
+	// held are the reports sent to a parent that has not read them yet.
+	held map[report]*heldReport
 	// reporting lets one delivery or detach of a helper go at a time.
 	reporting keyedLocker
 	// waits holds the sends whose caller waits for the reply.
@@ -51,6 +53,7 @@ func newOrchState() orchState {
 		humanStopped: map[string]bool{},
 		reports:      map[report]int{},
 		deliveries:   map[report]*delivery{},
+		held:         map[report]*heldReport{},
 		waits:        newSendWaits(),
 	}
 }
@@ -99,6 +102,7 @@ func (o *orchState) forget(id string) {
 	o.mu.Lock()
 	delete(o.autoActivity, id)
 	delete(o.humanStopped, id)
+	o.forgetReports(id)
 	o.mu.Unlock()
 	o.waits.abandon(id, "that session was deleted")
 }

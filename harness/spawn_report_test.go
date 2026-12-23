@@ -1,0 +1,213 @@
+package harness
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/models"
+)
+
+// helpers is a conversation whose first Run starts n background helpers. Each
+// waits until release is closed, and the parent's Run goes on until its model
+// may answer.
+type helpers struct {
+	*rig
+	parent  string
+	n       int
+	release chan struct{}
+	answer  chan struct{}
+}
+
+func newHelpers(t *testing.T, n int, change func(*testConfig)) *helpers {
+	s := &helpers{n: n, release: make(chan struct{}), answer: make(chan struct{})}
+	s.rig, _ = newFuncRig(t, func(ctx context.Context, req models.ModelRequest) (testkit.Script, error) {
+		switch user := testkit.UserText(req); {
+		case strings.Contains(user, "go on"):
+			return testkit.Text("ok"), nil
+		case strings.Contains(user, "bg-worker"):
+			return after(ctx, s.release, "bg-done")
+		case strings.Contains(user, "start-bg") && len(testkit.ToolResults(req)) == 0:
+			calls := make([]models.ToolCall, n)
+			for i := range calls {
+				calls[i] = models.ToolCall{ID: models.ToolCallID(fmt.Sprint("c", i)), ToolID: contract.ToolSpawn, Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "bg-worker", Mode: contract.SpawnModeNotify})}
+			}
+			return testkit.ToolCalls(calls...), nil
+		case strings.Contains(user, "start-bg"):
+			return after(ctx, s.answer, "started")
+		}
+		return testkit.Text("ok"), nil
+	}, change)
+	s.parent = s.create(t.TempDir()).ID
+	if status, code := s.prompt(s.parent, contract.Prompt{Text: "start-bg"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d %s", status, code)
+	}
+	s.reaches("helper", n, s.h.orch.activeSpawnSlots)
+	eventually(t, "the spawn calls are answered", func() bool { return len(s.children()) == n })
+	return s
+}
+
+// after answers with text once open is closed.
+func after(ctx context.Context, open chan struct{}, text string) (testkit.Script, error) {
+	select {
+	case <-open:
+		return testkit.Text(text), nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// reaches waits until count is want, as long as each next one comes in time.
+func (r *rig) reaches(what string, want int, count func() int) {
+	r.t.Helper()
+	for nth := range want {
+		eventually(r.t, fmt.Sprint(what, " ", nth+1), func() bool { return count() > nth })
+	}
+}
+
+// children are the IDs of the helpers, as the spawn calls answered them.
+func (s *helpers) children() []string {
+	var ids []string
+	for i := range s.n {
+		if result, _ := s.findToolResult(s.parent, models.ToolCallID(fmt.Sprint("c", i))); result != nil {
+			ids = append(ids, result.Metadata[contract.MetaSessionID])
+		}
+	}
+	return ids
+}
+
+// reported are the helpers whose report the parent read, one for each time.
+func (r *rig) reported(parent string) []string {
+	var ids []string
+	for _, event := range r.storedOf(parent) {
+		e, ok := event.(core.MessageCommitted)
+		if !ok {
+			continue
+		}
+		if envelope, ok := contract.ParseAgentEnvelope(models.TextOf(e.Message)); ok && envelope.Kind == contract.AgentEnvelopeCallback {
+			ids = append(ids, envelope.From)
+		}
+	}
+	return ids
+}
+
+// heard waits until the parent rests, and expects one report of each helper.
+func (s *helpers) heard(r *rig) {
+	s.t.Helper()
+	want := slices.Sorted(slices.Values(s.children()))
+	r.reaches("report", s.n, func() int { return len(r.reported(s.parent)) })
+	eventually(s.t, "the parent rests", func() bool { return r.h.orch.pendingReports(s.parent) == 0 && !r.h.isRunning(s.parent) })
+	if got := slices.Sorted(slices.Values(r.reported(s.parent))); !slices.Equal(got, want) {
+		s.t.Errorf("the parent read the reports of %q, want one of each of %q", got, want)
+	}
+	for _, id := range want {
+		eventually(s.t, "the helper is marked", func() bool { return r.metadata(id)[contract.SessionNotified] == "true" })
+	}
+}
+
+// queued ends the helpers while the parent works, and waits until its queue has
+// their reports.
+func (s *helpers) queued() {
+	s.t.Helper()
+	close(s.release)
+	eventually(s.t, "the reports wait", func() bool {
+		return !slices.ContainsFunc(s.children(), func(id string) bool { return !s.h.orch.reportWaits(report{s.parent, id}) })
+	})
+}
+
+// A report that waits in the queue as the person stops the parent is not lost:
+// the parent rests, and hears it once the person goes on.
+func TestAStopKeepsTheReportOfABackgroundHelper(t *testing.T) {
+	t.Parallel()
+	s := newHelpers(t, 1, nil)
+	s.queued()
+	if got := s.metadata(s.children()[0])[contract.SessionNotified]; got != "" {
+		t.Errorf("a report nobody read is marked %q", got)
+	}
+	if code := s.stop(s.parent); code/100 != 2 {
+		t.Fatalf("stop = %d", code)
+	}
+	eventually(t, "the parent rests", func() bool {
+		return s.runsEnded(s.parent, core.RunStatusCanceled) == 1 && s.h.orch.pendingReports(s.parent) == 0
+	})
+	if got := s.reported(s.parent); len(got) != 0 {
+		t.Fatalf("the stopped parent read %q", got)
+	}
+	s.completesPrompt("go on")
+	s.heard(s.rig)
+}
+
+func (s *helpers) completesPrompt(text string) {
+	s.t.Helper()
+	if status, code := s.prompt(s.parent, contract.Prompt{Text: text}); status != http.StatusAccepted {
+		s.t.Fatalf("prompt %q = %d %s", text, status, code)
+	}
+}
+
+// The next Daemon delivers a report that the end of this one dropped.
+func TestTheEndOfADaemonKeepsTheReportOfABackgroundHelper(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	onDir := func(cfg *testConfig) { cfg.DataDir = dir }
+	s := newHelpers(t, 1, onDir)
+	s.queued()
+	ctx, cancel := context.WithTimeout(context.Background(), waitFor)
+	defer cancel()
+	if err := s.h.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	next, _ := newFuncRig(t, func(context.Context, models.ModelRequest) (testkit.Script, error) { return testkit.Text("ok"), nil }, onDir)
+	s.heard(next)
+}
+
+// The reports of helpers that end together reach the parent each once, also
+// more than its queue holds.
+func TestEveryReportOfABatchReachesItsParent(t *testing.T) {
+	t.Parallel()
+	t.Run("while it works", func(t *testing.T) {
+		t.Parallel()
+		s := newHelpers(t, 10, nil)
+		close(s.release)
+		s.reaches("ended helper", s.n, func() int { return s.n - s.h.orch.activeSpawnSlots() })
+		if got := s.session(s.parent).Helpers; got == 0 {
+			t.Error("no report is on its way, though the queue has no room for all")
+		}
+		close(s.answer)
+		s.heard(s.rig)
+	})
+	t.Run("while it rests", func(t *testing.T) {
+		t.Parallel()
+		s := newHelpers(t, 10, nil)
+		close(s.answer)
+		eventually(t, "the parent rests", func() bool { return !s.h.isRunning(s.parent) })
+		close(s.release)
+		s.heard(s.rig)
+	})
+}
+
+// A person who takes a report out of the queue has settled it.
+func TestAReportTakenOutOfTheQueueIsNotSentAgain(t *testing.T) {
+	t.Parallel()
+	s := newHelpers(t, 1, nil)
+	s.queued()
+	child := s.children()[0]
+	s.h.orch.mu.Lock()
+	message := s.h.orch.held[report{s.parent, child}].message
+	s.h.orch.mu.Unlock()
+	if status := s.do(http.MethodDelete, strings.NewReplacer("{id}", s.parent, "{message}", string(message)).Replace(contract.RouteMessage), nil, nil); status/100 != 2 {
+		t.Fatalf("take the message back = %d", status)
+	}
+	eventually(t, "the helper is marked", func() bool { return s.metadata(child)[contract.SessionNotified] == "true" })
+	close(s.answer)
+	eventually(t, "the parent rests", func() bool { return !s.session(s.parent).Running })
+	s.h.reconcilePendingNotifies(s.parent)
+	if got := s.reported(s.parent); len(got) != 0 || s.h.orch.pendingReports(s.parent) != 0 {
+		t.Errorf("the parent read %q", got)
+	}
+}

@@ -115,6 +115,7 @@ func (o *orchState) dropReport(parentID, childID string) {
 	defer o.mu.Unlock()
 	key := report{parentID, childID}
 	delete(o.reports, key)
+	delete(o.held, key)
 	if d := o.deliveries[key]; d != nil {
 		d.suppressed = true
 	}
@@ -143,12 +144,12 @@ func (o *orchState) endDelivery(parentID, childID string) {
 	delete(o.deliveries, key)
 }
 
-// isDetachedFrom reports whether the helper childID, of which child is known, left
+// detachedFrom reports whether the helper childID, of which child is known, left
 // parentID, also when it did so since the delivery of its report began and was
 // deleted.
-func (h *Harness) isDetachedFrom(parentID, childID string, child facts) bool {
-	h.orch.mu.Lock()
-	defer h.orch.mu.Unlock()
-	d := h.orch.deliveries[report{parentID, childID}]
+func (o *orchState) detachedFrom(parentID, childID string, child facts) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	d := o.deliveries[report{parentID, childID}]
 	return child.spawnMode == contract.SpawnModeDetach || d != nil && d.suppressed
 }
