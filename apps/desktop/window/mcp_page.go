@@ -23,7 +23,8 @@ const (
 
 func (a *App) mcpSessionPage(cv *conversation) {
 	v := &mcpSession{
-		a: a, cv: cv, list: ui.NewSignalFunc(cv.servers, nil),
+		kit: a.kit, daemon: a.daemon, changed: a.mcp.changed, picker: &a.picker, manage: a.openMCPSettings,
+		cv: cv, list: ui.NewSignalFunc(cv.servers, nil),
 		tab: ui.NewSignal(mcpTabServers), problem: ui.NewSignal(""),
 	}
 	v.uses = ui.NewMemoFunc(func() mcpUses {
@@ -40,9 +41,8 @@ func (a *App) mcpSessionPage(cv *conversation) {
 }
 
 func (v *mcpSession) page() {
-	a := v.a
 	ui.Show(func() bool { return v.problem.Get() != "" }, func() {
-		ui.Text(v.problem.Get).Style(s.FontSize(sizeCaption), s.TextColor(a.look.bad), s.Margin(0, 0, gapLoose, 0))
+		ui.Text(v.problem.Get).Style(s.FontSize(sizeCaption), s.TextColor(v.look.bad), s.Margin(0, 0, gapLoose, 0))
 	})
 	ui.Show(func() bool { return v.list.Get() != nil }, func() {
 		v.head()
@@ -54,26 +54,25 @@ func (v *mcpSession) page() {
 			}
 			v.rows(func() []mcpLine { return serverLines(v.list.Get(), v.uses.Get()) }, func(l mcpLine) string { return l.name })
 			ui.Row().Style(s.Margin(gapLoose, 0, 0, -gapLoose), s.NoShrink(true)).Children(func() {
-				a.textButton("mcp-manage", "Manage in Settings", iconSettings, nil).OnClick(v.openMCPSettings)
+				v.textButton("mcp-manage", "Manage in Settings", iconSettings, nil).OnClick(v.manage)
 			})
 		})
 	}, func() {
-		ui.Show(func() bool { return v.problem.Get() == "" }, func() { a.label("Loading") })
+		ui.Show(func() bool { return v.problem.Get() == "" }, func() { v.label("Loading") })
 	})
 }
 
 // head is what all servers take, and on the servers' list how they part it.
 // The bar keeps its room on the tools' list, so that the tabs stay in place.
 func (v *mcpSession) head() {
-	a := v.a
 	ui.Column().Style(s.Gap(cardPadY), s.NoShrink(true), s.Margin(0, 0, contextGap, 0)).Children(func() {
 		ui.Row().Style(s.Gap(gapTight)).Children(func() {
 			ui.Text(func() string { return contextNumber(v.uses.Get().total) }).Style(s.FontSize(contextFigure), s.FontWeight(weightMedium), s.FontFeatures("tnum"))
-			quiet := s.Of(s.FontSize(contextHeadingSize), s.TextColor(a.look.text2))
+			quiet := s.Of(s.FontSize(contextHeadingSize), s.TextColor(v.look.text2))
 			ui.Text("tokens").Style(quiet)
 			ui.Spacer()
 			ui.Text(func() string {
-				window := a.picker.windowTokens()
+				window := v.picker.windowTokens()
 				if window <= 0 {
 					return ""
 				}
@@ -104,7 +103,7 @@ func (v *mcpSession) bar() {
 	}, slices.Equal)
 	ui.Dynamic(func() {
 		if len(pieces.Get()) == 0 {
-			ui.Box().Style(s.Grow(1), s.Height(s.Fill), s.Background(v.a.look.fill2))
+			ui.Box().Style(s.Grow(1), s.Height(s.Fill), s.Background(v.look.fill2))
 		}
 		for _, p := range pieces.Get() {
 			ui.Box().Key(p.name).Tooltip(p.name+" · "+tokensText(p.tokens)).
@@ -118,14 +117,14 @@ func (v *mcpSession) bar() {
 func (v *mcpSession) serverInk(place int) s.Color {
 	order := [...]int{partConversation, partTools, partSegments, partResults, partNotices, partInstructions}
 	if place >= len(order) {
-		return v.a.look.muted
+		return v.look.muted
 	}
-	return v.a.look.parts[order[place]]
+	return v.look.parts[order[place]]
 }
 
 // openMCPSettings goes to what holds for every conversation: the servers that
 // are bound and how each is connected.
-func (v *mcpSession) openMCPSettings() {
-	v.a.panes.settingsPage.Set(pageMCP)
-	v.a.ToggleSettings()
+func (a *App) openMCPSettings() {
+	a.panes.settingsPage.Set(pageMCP)
+	a.ToggleSettings()
 }

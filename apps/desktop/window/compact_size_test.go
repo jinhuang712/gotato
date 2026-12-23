@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+
 	"github.com/jinhuang712/gotato/core"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -131,11 +132,11 @@ func TestAChangeIsWrittenWithItsSign(t *testing.T) {
 // While too few compactions say anything, the menu says how far it is.
 func TestTheMenuSaysWhatASuggestionNeeds(t *testing.T) {
 	a := sampleApp()
-	a.sizes.now.Set(contract.SoftCeilings{Compactions: 3, NeedsCompactions: 20})
+	a.sizes.ceilings.Set(contract.SoftCeilings{Compactions: 3, NeedsCompactions: 20})
 	if got := a.sizes.suggestShort(); got != "3 of 20 compactions" {
 		t.Errorf("note = %q", got)
 	}
-	a.sizes.now.Set(contract.SoftCeilings{Compactions: 24, NeedsCompactions: 20})
+	a.sizes.ceilings.Set(contract.SoftCeilings{Compactions: 24, NeedsCompactions: 20})
 	if got := a.sizes.suggestShort(); got != "" {
 		t.Errorf("with enough compactions the note is %q", got)
 	}
@@ -143,6 +144,6 @@ func TestTheMenuSaysWhatASuggestionNeeds(t *testing.T) {
 
 func TestSnapshotSuggestedSize(t *testing.T) {
 	a, _ := sampleConversation(t, nil)
-	a.sizes.now.Set(suggestedFor(a.picker.model()))
+	a.sizes.ceilings.Set(suggestedFor(a.picker.model()))
 	snap(t, "suggested-size", snapWidth, snapHeight, a.View)
 }

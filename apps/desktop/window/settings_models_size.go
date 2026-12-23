@@ -22,7 +22,7 @@ const (
 // Daemon last said, and whether it said one. A binding that calls it
 // follows the sizes.
 func (c *compactSizes) of(id string) (contract.SoftCeiling, bool) {
-	for _, size := range c.now.Get().Models {
+	for _, size := range c.ceilings.Get().Models {
 		if size.Model == id {
 			return size, true
 		}

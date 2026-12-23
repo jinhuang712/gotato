@@ -20,7 +20,7 @@ func modelsApp(set func(v *modelsView)) *App {
 		c.DefaultModel = "anthropic/claude-sonnet-5-5"
 		return c
 	})
-	a.sizes.now.Set(sampleSizes())
+	a.sizes.ceilings.Set(sampleSizes())
 	set(&a.models)
 	return a
 }

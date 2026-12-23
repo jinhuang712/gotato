@@ -225,7 +225,7 @@ func (a *App) initViews() {
 	a.panes = newPanes(a.convs, &a.spaces, &a.search)
 	a.models = newModelsView(a)
 	a.mcp = newMCPView(a)
-	a.sizes = newCompactSizes(a)
+	a.sizes = newCompactSizes(a.daemon, a.now, a.prefs, a.convs, &a.picker)
 	a.rules = newKeptRules(a)
 	a.suggested = newSuggestedRules(a)
 	a.handing = newHanding(a)

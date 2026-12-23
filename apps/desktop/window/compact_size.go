@@ -20,10 +20,13 @@ const sizesEvery = time.Hour
 // compactSizes is the size past which each model's conversations are
 // compacted, as the Daemon last said, with the sizes it suggests.
 type compactSizes struct {
-	// a is the App whose models the sizes are of.
-	a *App
+	daemon *daemon
+	now    clock
+	prefs  *preferences
+	convs  *conversations
+	picker *modelPicker
 
-	now *ui.Signal[contract.SoftCeilings]
+	ceilings *ui.Signal[contract.SoftCeilings]
 	// asked is when the Daemon was last asked to suggest, and asks counts the
 	// questions, so that an answer an older one brings late changes nothing.
 	asked time.Time
@@ -32,25 +35,24 @@ type compactSizes struct {
 	problem *ui.Signal[string]
 }
 
-func newCompactSizes(a *App) compactSizes {
-	return compactSizes{a: a, now: ui.NewSignalFunc(contract.SoftCeilings{}, nil), problem: ui.NewSignal("")}
+func newCompactSizes(d *daemon, now clock, prefs *preferences, convs *conversations, picker *modelPicker) compactSizes {
+	return compactSizes{daemon: d, now: now, prefs: prefs, convs: convs, picker: picker, ceilings: ui.NewSignalFunc(contract.SoftCeilings{}, nil), problem: ui.NewSignal("")}
 }
 
 // follow asks for the sizes as a Run of the open conversation ends, while
 // the person lets the window suggest one. It asks nothing as the window opens,
 // since the Daemon reads the stored conversations to answer.
 func (c *compactSizes) follow() {
-	a := c.a
-	opened := a.now()
+	opened := c.now()
 	// The end is read by its time: a short Run may start and end before the window looks.
 	ended := func() time.Time {
-		if cv := a.convs.current(); cv != nil {
+		if cv := c.convs.current(); cv != nil {
 			return cv.state().Run().EndedAt
 		}
 		return time.Time{}
 	}
 	ui.Watch(ended, func(at, _ time.Time) {
-		if at.After(opened) && a.prefs.Peek().SuggestSize && a.now().Sub(c.asked) >= sizesEvery {
+		if at.After(opened) && c.prefs.Peek().SuggestSize && c.now().Sub(c.asked) >= sizesEvery {
 			c.load()
 		}
 	})
@@ -59,14 +61,13 @@ func (c *compactSizes) follow() {
 // load asks the Daemon for the sizes, and for the ones it suggests unless
 // the person turned that off.
 func (c *compactSizes) load() {
-	a := c.a
-	if a.daemon.Backend == nil {
+	if c.daemon.Backend == nil {
 		return
 	}
-	read := a.daemon.SoftCeilings
-	if a.prefs.Peek().SuggestSize {
-		read = a.daemon.SuggestSoftCeilings
-		c.asked = a.now()
+	read := c.daemon.SoftCeilings
+	if c.prefs.Peek().SuggestSize {
+		read = c.daemon.SuggestSoftCeilings
+		c.asked = c.now()
 	}
 	c.read(read)
 }
@@ -74,10 +75,10 @@ func (c *compactSizes) load() {
 func (c *compactSizes) read(read func(context.Context) (contract.SoftCeilings, error)) {
 	c.asks++
 	asked := c.asks
-	ask(c.a.daemon, read, func(sizes contract.SoftCeilings, err error) {
+	ask(c.daemon, read, func(sizes contract.SoftCeilings, err error) {
 		// [LIMITATION] sizes that could not be read stay as they were, and are asked for again later: nobody waits for them.
 		if err == nil && asked == c.asks {
-			c.now.Set(sizes)
+			c.ceilings.Set(sizes)
 		}
 	})
 }
@@ -85,20 +86,19 @@ func (c *compactSizes) read(read func(context.Context) (contract.SoftCeilings, e
 // set states the size of a model, or gives it its default back with 0, and
 // asks for the sizes again.
 func (c *compactSizes) set(model string, tokens int) {
-	a := c.a
-	if a.daemon.Backend == nil {
+	if c.daemon.Backend == nil {
 		return
 	}
 	c.problem.Set("")
-	tell(a.daemon, func(ctx context.Context) error {
-		return a.daemon.SetSoftCeiling(ctx, contract.SetSoftCeiling{Model: model, Tokens: tokens})
+	tell(c.daemon, func(ctx context.Context) error {
+		return c.daemon.SetSoftCeiling(ctx, contract.SetSoftCeiling{Model: model, Tokens: tokens})
 	}, func(err error) {
 		if err != nil {
 			c.problem.Set(problemOf("The size could not be changed", err))
 			return
 		}
-		a.convs.settingsChanged(func(cv *conversation) bool {
-			info, ok := a.convs.session(cv.id)
+		c.convs.settingsChanged(func(cv *conversation) bool {
+			info, ok := c.convs.session(cv.id)
 			return ok && info.Model == model
 		})
 		c.load()
@@ -110,13 +110,12 @@ func (c *compactSizes) set(model string, tokens int) {
 // suggestions off or put this model's away. A binding that calls it follows
 // all of these.
 func (c *compactSizes) hinted() (contract.SoftCeiling, bool) {
-	a := c.a
-	prefs := a.prefs.Get()
-	if a.convs.current() == nil || a.convs.running() || !prefs.SuggestSize || slices.Contains(prefs.SizesPutAway, a.picker.model()) {
+	prefs := c.prefs.Get()
+	if c.convs.current() == nil || c.convs.running() || !prefs.SuggestSize || slices.Contains(prefs.SizesPutAway, c.picker.model()) {
 		return contract.SoftCeiling{}, false
 	}
-	for _, size := range c.now.Get().Models {
-		if size.Model == a.picker.model() && size.Suggested != nil {
+	for _, size := range c.ceilings.Get().Models {
+		if size.Model == c.picker.model() && size.Suggested != nil {
 			return size, true
 		}
 	}
@@ -155,9 +154,9 @@ func (a *App) sizeHint() {
 // putAway keeps the model's suggestion from showing over the composer
 // again. Settings still shows it.
 func (c *compactSizes) putAway(model string) {
-	p := c.a.prefs.Peek()
+	p := c.prefs.Peek()
 	p.SizesPutAway = append(slices.Clone(p.SizesPutAway), model)
-	c.a.prefs.keep(p)
+	c.prefs.keep(p)
 }
 
 // sizeQuestion asks for the size suggested in place of the one in force.
@@ -201,7 +200,7 @@ func changeOf(share float64) string {
 // many compactions a suggestion still waits for, or nothing once there are
 // enough.
 func (c *compactSizes) suggestShort() string {
-	sizes := c.now.Peek()
+	sizes := c.ceilings.Peek()
 	if sizes.Compactions >= sizes.NeedsCompactions {
 		return ""
 	}

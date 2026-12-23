@@ -189,15 +189,14 @@ func (v *mcpSession) row(line *ui.Memo[mcpLine]) {
 
 // facts are the parts of a row that say something.
 func (v *mcpSession) facts(l mcpLine) {
-	a := v.a
-	ink, under, dot := a.look.text, a.look.muted, v.serverInk(l.color)
+	ink, under, dot := v.look.text, v.look.muted, v.serverInk(l.color)
 	switch l.tone {
 	case mcpToneFailed:
-		under, dot = a.look.bad, a.look.bad
+		under, dot = v.look.bad, v.look.bad
 	case mcpToneOff:
-		ink = a.look.muted
+		ink = v.look.muted
 		if l.context[0] == "" {
-			dot = a.look.fill2
+			dot = v.look.fill2
 		}
 	}
 	ui.Row().Style(s.Width(mcpUseLead), s.Height(mcpUseRow), s.Padding(mcpUseLift, 0, 0, 0), s.Align(s.Start), s.NoShrink(true)).Children(func() {
@@ -216,18 +215,17 @@ func (v *mcpSession) facts(l mcpLine) {
 
 // pair is a column's two lines, the second quiet, or one quiet line.
 func (v *mcpSession) pair(lines [2]string) {
-	a := v.a
 	ui.Column().Style(s.Width(mcpUseColumn), s.NoShrink(true), s.Align(s.End), s.Gap(1)).Children(func() {
 		if lines[0] == "" {
 			return
 		}
-		ink := a.look.text
+		ink := v.look.text
 		if lines[1] == "" {
-			ink = a.look.muted
+			ink = v.look.muted
 		}
-		a.figures(lines[0], ink).Style(s.FontSize(sizeUI))
+		v.figures(lines[0], ink).Style(s.FontSize(sizeUI))
 		if lines[1] != "" {
-			a.figures(lines[1], a.look.muted)
+			v.figures(lines[1], v.look.muted)
 		}
 	})
 }
@@ -241,7 +239,7 @@ func (v *mcpSession) power(line *ui.Memo[mcpLine]) {
 			v.turn(name, now)
 		}
 	})
-	v.a.onOff("mcp-power-"+name, on, name+" in this conversation").Disabled(func() bool { return line.Get().fixed }).
+	v.onOff("mcp-power-"+name, on, name+" in this conversation").Disabled(func() bool { return line.Get().fixed }).
 		Tooltip(func() string {
 			if line.Get().fixed {
 				return "Turn it on in Settings"

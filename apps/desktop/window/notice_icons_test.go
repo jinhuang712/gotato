@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
@@ -100,7 +101,7 @@ func TestTipsAndNoticesRenderWithIcons(t *testing.T) {
 	}
 	a.convs.byID["s1"] = cv
 	a.convs.selected.Set("s1")
-	a.sizes.now.Set(suggestedFor("anthropic/claude-sonnet-5-5"))
+	a.sizes.ceilings.Set(suggestedFor("anthropic/claude-sonnet-5-5"))
 	a.loaded.Set(true)
 	a.link.Set(linkUp)
 	a.catalog.Update(func(c contract.Catalog) contract.Catalog {
@@ -213,6 +214,6 @@ func TestSnapshotNoticeIcons(t *testing.T) {
 	a.convs.byID["s1"] = cv
 	a.convs.selected.Set("s1")
 	cv.problem.Set("The API key for Anthropic was rejected (HTTP 401).")
-	a.sizes.now.Set(suggestedFor("anthropic/claude-sonnet-5-5"))
+	a.sizes.ceilings.Set(suggestedFor("anthropic/claude-sonnet-5-5"))
 	snap(t, "notice-icons", snapWidth, snapHeight, a.View)
 }

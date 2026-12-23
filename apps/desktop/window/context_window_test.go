@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
@@ -69,7 +70,7 @@ func inspectionSample(t *testing.T) *App {
 		}
 		return ms
 	})
-	a.sizes.now.Set(contract.SoftCeilings{Models: []contract.SoftCeiling{{Model: a.picker.model(), Tokens: 96000}}})
+	a.sizes.ceilings.Set(contract.SoftCeilings{Models: []contract.SoftCeiling{{Model: a.picker.model(), Tokens: 96000}}})
 	a.room.overviewShown.Set(true)
 	a.ToggleContext()
 	return a

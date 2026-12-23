@@ -23,8 +23,15 @@ const (
 // mcpSession is the MCP page of one conversation: what each server takes of
 // it, and a switch that counts for it alone.
 type mcpSession struct {
-	a  *App
-	cv *conversation
+	kit
+	daemon *daemon
+	// changed counts the notices of a change of the servers.
+	changed *ui.Signal[uint64]
+	picker  *modelPicker
+	// manage opens what holds for every conversation.
+	manage func()
+	cv     *conversation
+
 	// list is the servers as the Daemon last gave them for the conversation,
 	// nil before it did.
 	list    *ui.Signal[[]contract.SessionMCPServer]
@@ -42,12 +49,12 @@ type mcpSession struct {
 // follow reads the servers now, at every notice of a change, and every
 // mcpEvery while the page is open.
 func (v *mcpSession) follow() {
-	if v.a.daemon.Backend == nil {
+	if v.daemon.Backend == nil {
 		return
 	}
-	ctx, stop := context.WithCancel(v.a.daemon.ctx)
+	ctx, stop := context.WithCancel(v.daemon.ctx)
 	ui.OnCleanup(stop)
-	ui.Watch(func() uint64 { return v.a.mcp.changed.Get() }, func(uint64, uint64) { v.read(ctx) })
+	ui.Watch(v.changed.Get, func(uint64, uint64) { v.read(ctx) })
 	go func() {
 		tick := time.NewTicker(mcpEvery)
 		defer tick.Stop()
@@ -56,7 +63,7 @@ func (v *mcpSession) follow() {
 			case <-ctx.Done():
 				return
 			case <-tick.C:
-				v.a.daemon.post(func() {
+				v.daemon.post(func() {
 					if ctx.Err() == nil {
 						v.read(ctx)
 					}
@@ -71,7 +78,7 @@ func (v *mcpSession) read(ctx context.Context) {
 		return
 	}
 	v.ask(ctx, "Could not load the MCP servers", func() ([]contract.SessionMCPServer, error) {
-		return v.a.daemon.SessionMCPServers(ctx, v.cv.id)
+		return v.daemon.SessionMCPServers(ctx, v.cv.id)
 	})
 }
 
@@ -86,11 +93,11 @@ func (v *mcpSession) turn(name string, on bool) {
 	}
 	before := v.list.Peek()
 	v.list.Set(servers)
-	ctx := v.a.daemon.ctx
+	ctx := v.daemon.ctx
 	v.changing++
 	v.ask(ctx, "The server could not be changed", func() ([]contract.SessionMCPServer, error) {
-		defer v.a.daemon.post(func() { v.changing-- })
-		answer, err := v.a.daemon.SetSessionMCPServer(ctx, v.cv.id, contract.SetSessionMCPServer{Name: name, Off: !on})
+		defer v.daemon.post(func() { v.changing-- })
+		answer, err := v.daemon.SetSessionMCPServer(ctx, v.cv.id, contract.SetSessionMCPServer{Name: name, Off: !on})
 		if err != nil {
 			return before, err
 		}
@@ -104,7 +111,7 @@ func (v *mcpSession) ask(ctx context.Context, failed string, call func() ([]cont
 	reading := v.reading
 	go func() {
 		list, err := call()
-		v.a.daemon.post(func() {
+		v.daemon.post(func() {
 			// [CONCURRENCY] a read begun before a change can answer after it.
 			if ctx.Err() != nil || reading != v.reading {
 				return
@@ -127,13 +134,12 @@ func (v *mcpSession) showsProcess() bool { return v.width() >= mcpWithProcess }
 
 // tabs switch the list, and name its columns.
 func (v *mcpSession) tabs() {
-	a := v.a
-	name := func(text string) { a.cell(text, mcpUseColumn, a.look.muted).Style(s.FontSize(sizeCaption)) }
+	name := func(text string) { v.cell(text, mcpUseColumn, v.look.muted).Style(s.FontSize(sizeCaption)) }
 	ui.Row().Style(s.Height(controlHeight), s.Margin(0, 0, 2*gapLoose, 0), s.NoShrink(true)).Children(func() {
-		seg := a.segmentFrame(v.tab)
+		seg := v.segmentFrame(v.tab)
 		seg.Group.Style(s.Width(mcpSegmentWidth)).Label("Show").Children(func() {
 			for i, title := range []string{"Servers", "Tools"} {
-				a.segment(seg.Segment(), "mcp-tab", title, func() bool { return v.tab.Get() == i })
+				v.segment(seg.Segment(), "mcp-tab", title, func() bool { return v.tab.Get() == i })
 			}
 		})
 		ui.Spacer()
