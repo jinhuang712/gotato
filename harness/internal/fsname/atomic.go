@@ -1,14 +1,21 @@
 package fsname
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
 
 // WriteFileAtomic writes data to path via a sibling temp file, fsync, and
-// atomic rename so readers never observe a half-written file.
+// atomic rename so readers never observe a half-written file. A symbolic link
+// at path stays, and the file it leads to is written.
 func WriteFileAtomic(path string, data []byte, mode os.FileMode) error {
+	path, err := linked(path)
+	if err != nil {
+		return err
+	}
 	dir := filepath.Dir(path)
 	tmp, err := os.CreateTemp(dir, ".tmp-*")
 	if err != nil {
@@ -41,4 +48,27 @@ func WriteFileAtomic(path string, data []byte, mode os.FileMode) error {
 	}
 	cleanup = false
 	return nil
+}
+
+// linked is where a write to path lands: the end of the symbolic links at
+// path, also when no file is there yet.
+//
+// [DATA-LOSS] a rename over a link leaves the file it leads to, which a person keeps in a repository of their own, with the old text.
+func linked(path string) (string, error) {
+	end, err := filepath.EvalSymlinks(path)
+	if !errors.Is(err, fs.ErrNotExist) {
+		return end, err
+	}
+	next, err := os.Readlink(path)
+	if err != nil {
+		return path, nil
+	}
+	if !filepath.IsAbs(next) {
+		dir, err := filepath.EvalSymlinks(filepath.Dir(path))
+		if err != nil {
+			return "", err
+		}
+		next = filepath.Join(dir, next)
+	}
+	return linked(next)
 }

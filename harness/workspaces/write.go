@@ -249,9 +249,13 @@ func writeDocument(dir string, doc document) error {
 }
 
 // writeWhole writes data to a temporary file beside path and renames it over
-// path, so the file is whole or as it was.
+// path, so the file is whole or as it was. It keeps the mode the person gave it.
 func writeWhole(path string, data []byte) error {
-	if err := fsname.WriteFileAtomic(path, data, fileMode); err != nil {
+	mode := os.FileMode(fileMode)
+	if info, err := os.Stat(path); err == nil {
+		mode = info.Mode().Perm()
+	}
+	if err := fsname.WriteFileAtomic(path, data, mode); err != nil {
 		return fmt.Errorf("workspaces: write %s: %w", path, err)
 	}
 	return nil

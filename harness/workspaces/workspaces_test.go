@@ -384,6 +384,34 @@ func TestRulesChangeNeedsTheTextItStartedFrom(t *testing.T) {
 	}
 }
 
+// Rules that the person keeps in a file elsewhere are changed there: the link
+// stays, and so does the file's mode.
+func TestRulesBehindALinkAreChangedWhereTheyAre(t *testing.T) {
+	d := newDesk(t)
+	info := d.create(t, "Taxes")
+	shared := filepath.Join(t.TempDir(), "shared.md")
+	if err := os.WriteFile(shared, []byte("Old.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(info.Dir, "AGENTS.md")
+	if err := os.Symlink(shared, path); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
+	}
+	if _, err := d.Change(info.ID, contract.ChangeWorkspace{Rules: &contract.ChangeRules{From: "Old.\n", Text: "New.\n"}}); err != nil {
+		t.Fatal(err)
+	}
+	if to, err := os.Readlink(path); err != nil || to != shared {
+		t.Errorf("AGENTS.md leads to %q, %v; want the shared file", to, err)
+	}
+	raw, err := os.ReadFile(shared)
+	if err != nil || string(raw) != "New.\n" {
+		t.Errorf("the shared file holds %q, %v", raw, err)
+	}
+	if stat, err := os.Stat(shared); err != nil || runtime.GOOS != "windows" && stat.Mode().Perm() != 0o600 {
+		t.Errorf("the shared file's mode = %v, %v; want the 0600 it had", stat.Mode().Perm(), err)
+	}
+}
+
 // Removing a Workspace renames its workspace.json and touches nothing else.
 func TestRemoveRenamesTheFileAndNothingElse(t *testing.T) {
 	d := newDesk(t)
@@ -432,7 +460,7 @@ func TestNoConfigurationDirectoryMeansNoWorkspaces(t *testing.T) {
 	}
 }
 
-// A write leaves the file whole with its mode, whatever the old one's was, or
+// A write leaves the file whole with the mode it had, 0644 when it is new, or
 // names the file and leaves no temporary file beside it.
 func TestWriteWholeReplacesTheFileOrLeavesNothing(t *testing.T) {
 	dir := t.TempDir()
@@ -450,8 +478,15 @@ func TestWriteWholeReplacesTheFileOrLeavesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o644 {
-		t.Errorf("file mode = %v, want 0644", info.Mode().Perm())
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Errorf("file mode = %v, want the 0600 it had", info.Mode().Perm())
+	}
+	fresh := filepath.Join(t.TempDir(), "fresh.json")
+	if err := writeWhole(fresh, []byte("new")); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(fresh); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o644 {
+		t.Errorf("a new file's mode = %v, %v; want 0644", info.Mode().Perm(), err)
 	}
 
 	// A directory that holds something is never renamed over.
