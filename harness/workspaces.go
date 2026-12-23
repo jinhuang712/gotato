@@ -4,26 +4,7 @@ import (
 	"net/http"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/models"
 )
-
-// Workspaces is where the Harness finds the named Workspaces of the person
-// and changes them. A Session in one works in its directory, which the
-// registry and the sandbox read; this is the person's side of it.
-type Workspaces interface {
-	// List is every Workspace by name, with what could not be read of it.
-	List() contract.WorkspaceList
-	// Create makes a Workspace.
-	Create(contract.NewWorkspace) (contract.WorkspaceInfo, error)
-	// Change changes the parts of the Workspace of an ID that c gives.
-	Change(id string, c contract.ChangeWorkspace) (contract.WorkspaceInfo, error)
-	// Remove ends the Workspace of an ID, and leaves its directory as a plain
-	// folder.
-	Remove(id string) error
-}
-
-// errNoWorkspaces refuses a change when the Harness has no Workspaces.
-var errNoWorkspaces = models.ErrorOf(models.CodeInvalidArgument, "harness: this Daemon keeps no named Workspaces, since it has no configuration directory to keep them in")
 
 // listWorkspaces answers GET RouteWorkspaces.
 func (h *Harness) listWorkspaces(w http.ResponseWriter, _ *http.Request) {

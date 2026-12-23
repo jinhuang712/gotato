@@ -44,18 +44,20 @@ func (h *Harness) createSession(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, h.infoOf(info, h.sessionMade(info)))
 }
 
+// initialAgent is the Agent of a new Session: that of the model and the effort
+// asked for, or of the default.
 func (h *Harness) initialAgent(model, effort string) (string, error) {
 	setup := h.setup()
-	chosen := setup.Default
-	if model != "" || effort != "" {
-		var err error
-		chosen.Model, chosen.Effort, err = h.choose(setup, facts{}, contract.Prompt{Model: model, Effort: effort})
-		// [CONTRACT] an explicit model or effort must be offered before the Session is created.
-		if err != nil {
-			return "", err
-		}
+	if model == "" && effort == "" {
+		// [CONTRACT] with no model at all a Session can still be made: its first prompt says what is missing.
+		return h.ensureProfile(setup.DefaultModel, setup.DefaultEffort)
 	}
-	return h.ensureProfile(chosen.Model, chosen.Effort)
+	model, effort, err := h.choose(setup, facts{}, contract.Prompt{Model: model, Effort: effort})
+	// [CONTRACT] an explicit model or effort must be offered before the Session is created.
+	if err != nil {
+		return "", err
+	}
+	return h.ensureProfile(model, effort)
 }
 
 func createMetadata(request contract.NewSession, workspace string) (map[string]string, error) {

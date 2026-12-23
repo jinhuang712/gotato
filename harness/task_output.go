@@ -6,11 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/models"
 )
-
-// errOutputRange answers a "from" or a "max" of RouteTaskOutput that is wrong.
-var errOutputRange = models.ErrorOf(models.CodeInvalidArgument, "harness: from is a byte offset, and max a number of bytes, 4 or more")
 
 // taskOutput answers GET RouteTaskOutput, for a task of this Daemon or of
 // another one of the desk.

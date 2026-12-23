@@ -96,7 +96,7 @@ func (s validatedSend) byDefault() bool {
 
 // validateSendMode fills in mode, and the expect that goes with it.
 func validateSendMode(args contract.SendArgs) (mode string, expect contract.SendExpect, errMsg string) {
-	mode = orDefault(strings.TrimSpace(args.Mode), contract.SendModeAsync)
+	mode = cmp.Or(strings.TrimSpace(args.Mode), contract.SendModeAsync)
 	expect = contract.SendExpect(strings.TrimSpace(string(args.Expect)))
 	switch mode {
 	case contract.SendModeAsync:

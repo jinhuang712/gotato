@@ -13,14 +13,11 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/schedule"
-	"github.com/jinhuang712/gotato/models"
 )
 
 // maxScheduleWait is how long the scheduler rests at most. A timer stands still
 // while the computer sleeps, so the clock is read again this often.
 const maxScheduleWait = time.Minute
-
-var errNoSchedule = models.ErrorOf(models.CodeNotFound, "harness: no such schedule")
 
 // scheduler runs the schedules of a book as they come due. Each Daemon on a
 // data directory has one, and a tick goes to the one that claims it in the book.

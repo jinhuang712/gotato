@@ -60,7 +60,7 @@ func (h *Harness) sayFromPerson(ctx context.Context, id string, m contract.Messa
 	if err != nil {
 		return contract.Sent{}, err
 	}
-	attached, err := h.prepareAttachments(ctx, id, f, m.Attachments)
+	attached, err := h.prepareAttachments(ctx, f.filesOf(id), m.Attachments)
 	if err != nil {
 		return contract.Sent{}, err
 	}

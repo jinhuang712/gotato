@@ -210,8 +210,8 @@ func TestTheFirstTitleIsCutBetweenWords(t *testing.T) {
 		{strings.Repeat("é", titleRunes+1), strings.Repeat("é", titleRunes) + "…"},
 	}
 	for _, c := range cases {
-		if got := firstLine(c.text); got != c.want {
-			t.Errorf("firstLine(%q) = %q, want %q", c.text, got, c.want)
+		if got := titleOf(c.text); got != c.want {
+			t.Errorf("titleOf(%q) = %q, want %q", c.text, got, c.want)
 		}
 	}
 }

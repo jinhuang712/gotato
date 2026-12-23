@@ -5,6 +5,7 @@
 package harness
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -160,21 +161,8 @@ type Config struct {
 	Peers func() []string
 }
 
-// TaskSource is where the background tasks of the Agents live.
-type TaskSource interface {
-	// Tasks lists every task, newest first.
-	Tasks() []contract.TaskInfo
-	// StopTask stops a task, or fails when there is none of that ID.
-	StopTask(id string) error
-	// TaskOutput reads what a task wrote, as contract.RouteTaskOutput says, or
-	// fails with not_found when there is none of that ID.
-	TaskOutput(ctx context.Context, id string, from int64, limit int) (contract.TaskOutput, error)
-	// Running counts the tasks still running.
-	Running() int
-}
-
-// instanceName is the default label of the Runner's Instance.
-const instanceName = "harness"
+// defaultInstance is the label of the Runner's Instance when Config gives none.
+const defaultInstance = "harness"
 
 // scratchMaxAge is how long an untouched Scratchpad stays on disk before
 // sweeping removes it.
@@ -217,7 +205,7 @@ type Harness struct {
 	signIns signInBook
 	// registered are the profiles as they were last registered in profiles.
 	registered profileBook
-	// keySeen says whether the last look found a key (keySet).
+	// keySeen says whether the last look found a key (checkKey).
 	keySeen atomic.Bool
 	// localDeletes are the deletes served here whose event the watch has yet
 	// to see.
@@ -272,11 +260,11 @@ func New(cfg Config) (*Harness, error) {
 		return nil, err
 	}
 	setup := h.setup()
-	h.keySeen.Store(cfg.NewModel != nil || setup.KeySet)
+	h.keySeen.Store(h.hasKey(setup))
 	if err := h.openStore(); err != nil {
 		return nil, err
 	}
-	agent, err := h.ensureProfile(setup.Default.Model, setup.Default.Effort)
+	agent, err := h.ensureProfile(setup.DefaultModel, setup.DefaultEffort)
 	if err != nil {
 		return nil, err
 	}
@@ -418,20 +406,12 @@ func (h *Harness) openStore() error {
 }
 
 // instanceName is the Harness's configured Runner Instance label prefix.
-func (h *Harness) instanceName() string { return orDefault(h.cfg.Instance, instanceName) }
+func (h *Harness) instanceName() string { return cmp.Or(h.cfg.Instance, defaultInstance) }
 
 // multiInstance reports whether this Harness may share its Store with other
 // remote Instances (injected Store, advertised Address, or HTTP Forwarding).
 func (h *Harness) multiInstance() bool {
 	return h.cfg.Store.Records != nil || h.cfg.Address != "" || h.cfg.Forward != nil
-}
-
-// orDefault is value, or fallback when value is empty.
-func orDefault(value, fallback string) string {
-	if value == "" {
-		return fallback
-	}
-	return value
 }
 
 // Runner is the runtime's Runner the Harness composes.

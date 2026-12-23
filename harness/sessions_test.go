@@ -313,7 +313,7 @@ func TestModelAndEffortAreRemembered(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
 	s := r.create(t.TempDir())
-	if d := r.h.setup().Default; s.Model != d.Model || s.Effort != d.Effort || d.Model == "" {
+	if d := r.h.setup(); s.Model != d.DefaultModel || s.Effort != d.DefaultEffort || d.DefaultModel == "" {
 		t.Errorf("new session %s@%s, want the defaults", s.Model, s.Effort)
 	}
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "hi", Model: "anthropic/claude-opus-5-5", Effort: "low"}); status != http.StatusAccepted {

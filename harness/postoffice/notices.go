@@ -73,6 +73,14 @@ type Row struct {
 	// When says which Events of that kind trigger the notice, or the
 	// condition that does when Event is empty.
 	When string
+
+	// ofOneRun says that the notice is written for one Run and says nothing true
+	// once the Session goes on from before it: it is written anew for the Run that
+	// comes instead.
+	ofOneRun bool
+	// rebased says that the notice is written anew once a compaction closes over
+	// it, so the Segment keeps no old text of it.
+	rebased bool
 }
 
 // table lists every kind of notice a model of the harness is sent, the
@@ -92,27 +100,33 @@ var table = []Row{
 	},
 	{
 		Kind: LetterModelChanged, Writer: WriterHarness,
-		When: "the model of the Run about to start is not the one that wrote the replies above",
+		When:     "the model of the Run about to start is not the one that wrote the replies above",
+		ofOneRun: true,
 	},
 	{
 		Kind: LetterWorkspaceContext, Writer: WriterHarness,
-		When: "a Session starts its first Run, its workspace or folder instructions change, or a compaction closes its earlier workspace context",
+		When:     "a Session starts its first Run, its workspace or folder instructions change, or a compaction closes its earlier workspace context",
+		ofOneRun: true, rebased: true,
 	},
 	{
 		Kind: LetterRulesChanged, Writer: WriterHarness,
-		When: "a rule file of the Run about to start was added, changed or removed since the Session's last Run",
+		When:     "a rule file of the Run about to start was added, changed or removed since the Session's last Run",
+		ofOneRun: true, rebased: true,
 	},
 	{
 		Kind: LetterRulesActivated, Writer: WriterHarness,
-		When: "a file tool reads, writes, edits, or views, or a command changes, a path matching one or more path-scoped rules not yet active in the Context",
+		When:     "a file tool reads, writes, edits, or views, or a command changes, a path matching one or more path-scoped rules not yet active in the Context",
+		ofOneRun: true, rebased: true,
 	},
 	{
 		Kind: LetterSkillChanged, Writer: WriterHarness,
-		When: "a new skill was added, or a skill whose text the Context holds was changed or removed since the Session's last Run",
+		When:     "a new skill was added, or a skill whose text the Context holds was changed or removed since the Session's last Run",
+		ofOneRun: true, rebased: true,
 	},
 	{
 		Kind: LetterToolsOffered, Writer: WriterHarness,
-		When: "the tools the model runs with call are not the ones the Context tells it of: at the first Turn, after a compaction, and when a tool came, went or changed",
+		When:    "the tools the model runs with call are not the ones the Context tells it of: at the first Turn, after a compaction, and when a tool came, went or changed",
+		rebased: true,
 	},
 	{
 		Kind: LetterRunStopped, Writer: WriterHarness, Event: core.EventKindRunEnded,
@@ -148,7 +162,15 @@ func SegmentClosed(sessionID string, segment int, ledger timeline.Ledger, tasks 
 	if len(said) == 0 {
 		return Letter{}, false
 	}
-	return Letter{SessionID: sessionID, Kind: LetterSegmentClosed, Text: fmt.Sprintf("Segment %d closed. %s", segment, strings.Join(said, " "))}, true
+	return Letter{SessionID: sessionID, Kind: LetterSegmentClosed, Text: segmentClosed(segment) + strings.Join(said, " ")}, true
+}
+
+// segmentClosed begins the letter of the Segment.
+func segmentClosed(number int) string { return fmt.Sprintf("Segment %d closed. ", number) }
+
+// TellsOfSegment reports whether a notice is the letter of the Segment.
+func TellsOfSegment(kind, text string, number int) bool {
+	return kind == LetterSegmentClosed && strings.HasPrefix(text, segmentClosed(number))
 }
 
 // Table returns every kind of notice, in the order the table lists them.
@@ -156,6 +178,24 @@ func SegmentClosed(sessionID string, segment int, ledger timeline.Ledger, tasks 
 // [EXTENSION] a test holds the page of notices to it, and a program can list what a model may be sent.
 func Table() []Row {
 	return slices.Clone(table)
+}
+
+// OfOneRun lists the kinds of notice that a Session which goes on from an earlier
+// point leaves out, since each is written anew for its next Run.
+func OfOneRun() []string {
+	var kinds []string
+	for _, row := range table {
+		if row.ofOneRun {
+			kinds = append(kinds, row.Kind)
+		}
+	}
+	return kinds
+}
+
+// IsRebased reports whether a notice of the kind is written anew once a
+// compaction closes over it.
+func IsRebased(kind string) bool {
+	return slices.ContainsFunc(table, func(row Row) bool { return row.rebased && row.Kind == kind })
 }
 
 // ModelChanged builds the letter that tells the model of the Run about to

@@ -4,11 +4,7 @@ import (
 	"net/http"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/models"
 )
-
-// errNoSignInYet answers the state of a sign-in that was never started.
-var errNoSignInYet = models.ErrorOf(models.CodeNotFound, "harness: no sign-in of this provider was started")
 
 // signIn answers POST RouteProviderSignIn: it starts the sign-in, which
 // goes on until the Daemon ends, and answers its URL at once.

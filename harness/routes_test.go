@@ -2,6 +2,7 @@ package harness
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/proposals"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -262,5 +264,47 @@ func TestStrictDecodeRetryAfterCachedHandlerAndHubCoalescing(t *testing.T) {
 	kinds, alive := client.drain()
 	if !alive || !slices.Equal(kinds, []string{contract.NoticeSessions, contract.NoticeTasks}) {
 		t.Fatalf("drained notices = %v (alive=%v), want [sessions tasks]", kinds, alive)
+	}
+}
+
+// The body of a request that may go without one is optional and bounded, as that
+// of any other.
+func TestTheApprovalOfAProposalReadsItsBodyAsEveryRoute(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, testkit.NewFakeModel(), func(c *testConfig) { c.Proposals = proposals.New("", t.TempDir()) })
+	for _, c := range []struct {
+		what, body string
+		status     int
+		code       string
+	}{
+		{"no body", "", http.StatusNotFound, string(models.CodeNotFound)},
+		{"a body that is no JSON", "{", http.StatusBadRequest, string(models.CodeInvalidArgument)},
+		{"a body past the bound", `{"body":"` + strings.Repeat("a", maxBody) + `"}`, http.StatusRequestEntityTooLarge, codeBodyTooLarge},
+	} {
+		answer, err := r.server.Client().Post(r.server.URL+path(contract.RouteRuleProposalApprove, "p1"), "application/json", strings.NewReader(c.body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var body errorBody
+		err = json.NewDecoder(answer.Body).Decode(&body)
+		_ = answer.Body.Close()
+		if err != nil || answer.StatusCode != c.status || body.Code != c.code {
+			t.Errorf("%s: %d %+v (%v), want %d %s", c.what, answer.StatusCode, body, err, c.status, c.code)
+		}
+	}
+}
+
+// The refusal of a task that is not there says so once.
+func TestTheRefusalOfAnUnknownTaskSaysSoOnce(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, testkit.NewFakeModel(), nil)
+	answer, err := r.server.Client().Post(r.server.URL+path(contract.RouteStopTask, "nope"), "application/json", http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = answer.Body.Close() }()
+	var body errorBody
+	if err := json.NewDecoder(answer.Body).Decode(&body); err != nil || body.Message != errNoTask.Error() {
+		t.Errorf("the refusal says %q (%v), want %q", body.Message, err, errNoTask.Error())
 	}
 }

@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"iter"
@@ -23,8 +24,6 @@ const (
 	maxSweepSessions = 10_000
 )
 
-var errIncompleteSweep = errors.New("harness: too many sessions for a consistent single-page sweep")
-
 // sessionLook is what one reading of the stored Sessions goes by: asOf is how far
 // the facts kept here had got when it began, so what was noted since is newer.
 type sessionLook struct {
@@ -46,7 +45,7 @@ func (h *Harness) sessionInfo(ctx context.Context, info record.Info, look sessio
 		_, item.Running, _ = h.writerIn(ctx, info.ID, look.instances)
 	}
 	if item.Running {
-		item.Pause = orDefault(h.pauseOf(ctx, info.ID), h.runElsewhere(info.ID).pause)
+		item.Pause = cmp.Or(h.pauseOf(ctx, info.ID), h.runElsewhere(info.ID).pause)
 	}
 	return item
 }
@@ -69,7 +68,7 @@ func (h *Harness) infoOf(info record.Info, f facts) contract.SessionInfo {
 	elsewhere := h.runElsewhere(info.ID)
 	return contract.SessionInfo{
 		ID:          info.ID,
-		Title:       orDefault(elsewhere.title, f.title),
+		Title:       cmp.Or(elsewhere.title, f.title),
 		Workspace:   f.workspace,
 		Parent:      f.parent,
 		SpawnMode:   f.spawnMode,
@@ -112,7 +111,7 @@ func (h *Harness) listSessions(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	filter := sessionPageFilter{query: query, includeHelpers: r.URL.Query().Get("include_helpers") == "true"}
+	filter := sessionPageFilter{query: query, includeHelpers: queryFlag(r, "include_helpers")}
 	h.look(r.Context())
 	list, err := h.collectSessionPage(r.Context(), filter)
 	if err != nil {

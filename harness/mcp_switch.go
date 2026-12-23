@@ -8,11 +8,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
-	"github.com/jinhuang712/gotato/models"
 )
-
-// errNoMCPServer refuses the switch of a server that no Session has.
-var errNoMCPServer = models.ErrorOf(models.CodeNotFound, "harness: no such MCP server")
 
 // joinServers writes the servers that are off for a Session as its metadata
 // keeps them, and splitServers reads them. A server's name holds no comma.

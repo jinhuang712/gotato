@@ -15,21 +15,6 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
-// forkTitle follows the title of a forked Session, so the list tells it from
-// the one it was forked from.
-const forkTitle = " (fork)"
-
-// staleNotices are the kinds of notice written for one Run that say nothing
-// true once the Session goes on from before it: each is written anew for the
-// Run that comes instead.
-var staleNotices = []string{
-	postoffice.LetterModelChanged,
-	postoffice.LetterWorkspaceContext,
-	postoffice.LetterRulesChanged,
-	postoffice.LetterRulesActivated,
-	postoffice.LetterSkillChanged,
-}
-
 // fork answers POST RouteFork.
 func (h *Harness) fork(w http.ResponseWriter, r *http.Request) {
 	var request contract.Fork
@@ -74,7 +59,7 @@ func (h *Harness) forkSession(ctx context.Context, id string, req contract.Fork)
 		Before:      models.MessageID(req.Before),
 		At:          req.At,
 		Clone:       true,
-		DropNotices: staleNotices,
+		DropNotices: postoffice.OfOneRun(),
 		Metadata:    metadata,
 	})
 	if err != nil || (req.Before == "" && req.At == 0) {
@@ -198,16 +183,8 @@ func (h *Harness) noteFork(ctx context.Context, id, model, text string) (given s
 		h.nameAfter(id, text)
 	}
 	wrote, given := writtenAbove(doc.Messages, events)
-	if letter, changed := postoffice.ModelChanged(id, wrote, model); changed {
-		if err := h.office.Send(ctx, letter); err != nil {
-			return "", err
-		}
+	if err := h.noteModelChange(ctx, id, wrote, model); err != nil {
+		return "", err
 	}
 	return given, nil
-}
-
-// nameAfter gives the Session the first line of text for its title, unless the
-// person gave it one.
-func (h *Harness) nameAfter(id, text string) {
-	h.sessions.note(id, map[string]string{contract.SessionTitle: firstLine(text)})
 }

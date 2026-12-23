@@ -40,7 +40,7 @@ var _ compaction.Builder = harnessSegments{}
 func (b harnessSegments) Build(closed []models.Message, info compaction.SegmentInfo) (core.Segment, error) {
 	filtered := make([]models.Message, len(closed))
 	for i, m := range closed {
-		if m.Role == models.RoleNotice && m.Notice != nil && isRebasedLetter(m.Notice.Kind) {
+		if m.Role == models.RoleNotice && m.Notice != nil && postoffice.IsRebased(m.Notice.Kind) {
 			m.Parts = nil
 		}
 		filtered[i] = m
@@ -84,15 +84,6 @@ func changedFiles(number int, workspace string, changed []timeline.FileChange, m
 }
 
 func nonPrinting(r rune) bool { return !strconv.IsPrint(r) }
-
-func isRebasedLetter(kind string) bool {
-	switch kind {
-	case postoffice.LetterWorkspaceContext, postoffice.LetterRulesChanged, postoffice.LetterRulesActivated,
-		postoffice.LetterSkillChanged, postoffice.LetterToolsOffered:
-		return true
-	}
-	return false
-}
 
 // segmentLetterPreparer runs immediately after AutoCompactor in PrepareTurn so
 // any Segment closed since the Run's admission last told of one gets its
@@ -219,19 +210,17 @@ func (h *Harness) sendClosed(ctx context.Context, id string, segment core.Segmen
 	}
 	letter, ok := postoffice.SegmentClosed(id, segment.Number, done.Ledger(), h.runningTasks(id))
 	// [CONCURRENCY] the watch may keep for the next Run a Segment that this one tells of, when it reads the close late or a compaction runs as the Run is admitted.
-	if !ok || hasClosedLetter(events, letter) {
+	if !ok || isToldOf(events, segment.Number) {
 		return nil
 	}
 	return h.office.Send(ctx, letter)
 }
 
-// hasClosedLetter reports whether events hold a letter of the Segment that
-// letter names in its first sentence. The rest says what ran at the time.
-func hasClosedLetter(events []core.Event, letter postoffice.Letter) bool {
-	segment, _, _ := strings.Cut(letter.Text, ".")
+// isToldOf reports whether events hold the letter of the Segment.
+func isToldOf(events []core.Event, number int) bool {
 	return slices.ContainsFunc(events, func(event core.Event) bool {
 		queued, ok := event.(core.NoticeQueued)
-		return ok && queued.NoticeKind == letter.Kind && strings.HasPrefix(queued.Text, segment+".")
+		return ok && postoffice.TellsOfSegment(queued.NoticeKind, queued.Text, number)
 	})
 }
 

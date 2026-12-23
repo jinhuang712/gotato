@@ -30,7 +30,7 @@ type sessionWork struct {
 func (h *Harness) softCeilings(w http.ResponseWriter, r *http.Request) {
 	var histories []softceiling.History
 	var again softceiling.Reread
-	suggest := r.URL.Query().Get("suggest") == "true"
+	suggest := queryFlag(r, "suggest")
 	answer := contract.SoftCeilings{Models: []contract.SoftCeiling{}}
 	if suggest {
 		var err error

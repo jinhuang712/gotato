@@ -13,9 +13,6 @@ import (
 const controlDescription = "Pause, resume, terminate or detach a Session you started as a wait or notify helper. " +
 	"It returns at once and never waits for that Session."
 
-// errPausedByUser refuses an Agent what would undo a person's pause.
-var errPausedByUser = models.ErrorOf(models.CodeInvalidState, "harness: the user paused it, and only the user can resume it")
-
 // controlTool builds the Harness's tool that controls a helper.
 func (h *Harness) controlTool() models.Tool {
 	spec := tool.Spec[contract.ControlArgs](contract.ToolControl, controlDescription, models.ToolEffectDestructive)

@@ -4,18 +4,9 @@ import (
 	"net/http"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/models"
 )
 
-// ExperimentalService reads and updates the Daemon's experimental feature flags.
-type ExperimentalService interface {
-	Get() contract.ExperimentalState
-	Set(patch contract.SetExperimental) (contract.ExperimentalState, error)
-	RememberEnabled() bool
-}
-
-var errNoExperimental = models.ErrorOf(models.CodeInvalidArgument, "harness: this Daemon has no experimental feature store configured")
-
+// getExperimental answers GET RouteExperimental.
 func (h *Harness) getExperimental(w http.ResponseWriter, _ *http.Request) {
 	if h.cfg.Experimental == nil {
 		writeJSON(w, http.StatusOK, contract.ExperimentalState{})
@@ -24,6 +15,7 @@ func (h *Harness) getExperimental(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, h.cfg.Experimental.Get())
 }
 
+// setExperimental answers POST RouteExperimental.
 func (h *Harness) setExperimental(w http.ResponseWriter, r *http.Request) {
 	if h.cfg.Experimental == nil {
 		writeError(w, errNoExperimental)

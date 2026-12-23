@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"cmp"
 	"maps"
 	"strconv"
 	"strings"
@@ -100,7 +101,7 @@ func readMetadata(metadata map[string]string) sessionMetadata {
 }
 
 // filesOf is the folder of the kept files of the Session id.
-func (m sessionMetadata) filesOf(id string) string { return orDefault(m.files, id) }
+func (m sessionMetadata) filesOf(id string) string { return cmp.Or(m.files, id) }
 
 // isHelper reports whether the Session is a helper: one that another spawned and
 // that depends on it.

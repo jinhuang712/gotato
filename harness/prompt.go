@@ -4,19 +4,12 @@ import (
 	"context"
 	"net/http"
 	"strings"
-	"unicode"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
-
-// titleRunes is the most characters of a prompt a title takes.
-const titleRunes = 60
-
-// errNotRun stands for a refusal the Runner gave without an error.
-var errNotRun = models.ErrorOf(models.CodeInternalInvariant, "harness: the run was not admitted")
 
 // prompt answers POST RoutePrompt.
 func (h *Harness) prompt(w http.ResponseWriter, r *http.Request) {
@@ -59,7 +52,10 @@ func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt, on
 		return nil, err
 	}
 	held.add(unlockScope)
-	release, err := h.prepareRunResources(ctx, id, &run)
+	if run, err = h.refreshPlan(ctx, id, run); err != nil {
+		return nil, err
+	}
+	release, err := h.pinRun(ctx, id, run)
 	if err != nil {
 		return nil, err
 	}
@@ -86,23 +82,27 @@ func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt, on
 	return handle, nil
 }
 
-// prepareRunResources verifies the Session was not deleted or replaced between
-// plan and reservation, reloads all authoritative Session facts under the scope
-// lock so versions, model, and workspace stay consistent across
-// Daemons, pins whether the Run has remember, runs caller admission control
-// before workspace and MCP pinning or Record mutations, and returns the
-// combined release callback on success. On failure it holds nothing; the
-// reservation stays the caller's.
-func (h *Harness) prepareRunResources(ctx context.Context, id string, run *plannedRun) (release func(), err error) {
+// refreshPlan returns run as it is once the scope of its Session is held: by the
+// facts as they are now, with the model they name, unless the Session was deleted
+// or replaced since plan.
+func (h *Harness) refreshPlan(ctx context.Context, id string, run plannedRun) (plannedRun, error) {
 	fresh, err := h.verifyRunSession(ctx, id, run.facts.epoch)
 	if err != nil {
-		return nil, err
+		return plannedRun{}, err
 	}
-	if err := h.reconcilePlannedAgent(run, fresh); err != nil {
-		return nil, err
+	if fresh.model != run.facts.model || fresh.effort != run.facts.effort {
+		if err := h.chooseModel(h.setup(), &run, fresh); err != nil {
+			return plannedRun{}, err
+		}
 	}
 	run.facts = fresh
-	h.setRunWorkspace(id, fresh.workspace)
+	return run, nil
+}
+
+// pinRun pins what the Run about to start works with, and returns what lets go of
+// all of it. On failure it holds nothing.
+func (h *Harness) pinRun(ctx context.Context, id string, run plannedRun) (release func(), err error) {
+	h.setRunWorkspace(id, run.facts.workspace)
 	// [DATA-LOSS] a /remember that this Run cannot carry out is refused before noteBefore takes the Session back.
 	if on := h.pinRemember(id); run.rememberSlash && !on {
 		return nil, errRememberDisabled
@@ -114,7 +114,7 @@ func (h *Harness) prepareRunResources(ctx context.Context, id string, run *plann
 		return nil, err
 	}
 	pins.add(admitRelease)
-	pinned, err := h.pin(id, fresh.workspace)
+	pinned, err := h.pin(id, run.facts.workspace)
 	if err != nil {
 		return nil, err
 	}
@@ -124,14 +124,10 @@ func (h *Harness) prepareRunResources(ctx context.Context, id string, run *plann
 	return pins.handOver(), nil
 }
 
-func (h *Harness) reconcilePlannedAgent(run *plannedRun, fresh facts) error {
-	if fresh.model == run.facts.model && fresh.effort == run.facts.effort {
-		return nil
-	}
-	if run.prompt.Model != "" && run.prompt.Effort != "" {
-		return nil
-	}
-	model, effort, err := h.choose(h.setup(), fresh, run.prompt)
+// chooseModel gives run the model and the effort that its prompt names, that f
+// has, or that s has by default, and registers their Agent.
+func (h *Harness) chooseModel(s setup, run *plannedRun, f facts) error {
+	model, effort, err := h.choose(s, f, run.prompt)
 	if err != nil {
 		return err
 	}
@@ -198,12 +194,12 @@ func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt) (plann
 		return plannedRun{}, models.ErrorOf(models.CodeInvalidArgument, "harness: the prompt is blank")
 	}
 	rawText, _ := contract.SplitAttachments(p.Text)
-	remNote, remSlash := parseRememberSlash(rawText)
-	if remSlash && !h.rememberEnabled() {
+	note, remember := parseRememberSlash(rawText)
+	if remember && !h.rememberEnabled() {
 		return plannedRun{}, errRememberDisabled
 	}
 	setup := h.setup()
-	if !h.keySet(setup) {
+	if !h.checkKey(setup) {
 		return plannedRun{}, errNoKey
 	}
 	h.settle(ctx, id)
@@ -211,65 +207,12 @@ func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt) (plann
 	if err != nil {
 		return plannedRun{}, err
 	}
-	model, effort, err := h.choose(setup, f, p)
-	if err != nil {
+	run := plannedRun{facts: f, prompt: p, rememberSlash: remember, rememberNote: note}
+	if err := h.chooseModel(setup, &run, f); err != nil {
 		return plannedRun{}, err
 	}
-	agent, err := h.ensureProfile(model, effort)
-	if err != nil {
+	if run.prompt.Text, err = h.attach(ctx, f.filesOf(id), p.Text, p.Attachments); err != nil {
 		return plannedRun{}, err
 	}
-	if p.Text, err = h.attach(ctx, id, f, p.Text, p.Attachments); err != nil {
-		return plannedRun{}, err
-	}
-	return plannedRun{
-		facts:         f,
-		prompt:        p,
-		model:         model,
-		effort:        effort,
-		agent:         agent,
-		rememberSlash: remSlash,
-		rememberNote:  remNote,
-	}, nil
-}
-
-// titleUpdate is the title a Run writes into the metadata first: the one the
-// Agent reported, or the first line of the first prompt when the Session has
-// none. It is empty, and never nil, when there is none to write.
-func (h *Harness) titleUpdate(id, text string) map[string]string {
-	out := map[string]string{}
-	f, ok := h.sessions.factsOf(id)
-	if !ok {
-		return out
-	}
-	if title, waits := f.unstored[contract.SessionTitle]; waits {
-		out[contract.SessionTitle] = title
-	} else if f.title == "" {
-		out[contract.SessionTitle] = firstLine(text)
-	}
-	return out
-}
-
-// titleMore follows a first title that left part of its line out.
-const titleMore = "…"
-
-// firstLine is the first line of a message that holds anything, cut between
-// two words to fit titleRunes, or at titleRunes when no space fits, with
-// titleMore after it when anything was left out. A file is named in it
-// as a person reads its mark, such as "Image 1".
-func firstLine(message string) string {
-	line, _, _ := strings.Cut(strings.TrimSpace(contract.PlainMarks(contract.SplitAttachments(message))), "\n")
-	line = strings.TrimSpace(line)
-	runes := []rune(line)
-	if len(runes) <= titleRunes {
-		return line
-	}
-	kept := string(runes[:titleRunes])
-	if unicode.IsSpace(runes[titleRunes]) {
-		return kept + titleMore
-	}
-	if i := strings.LastIndexFunc(kept, unicode.IsSpace); i > 0 {
-		kept = strings.TrimRightFunc(kept[:i], unicode.IsSpace)
-	}
-	return kept + titleMore
+	return run, nil
 }

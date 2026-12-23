@@ -15,8 +15,13 @@ import (
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
-// maxBody is the largest request body the Daemon's routes read.
-const maxBody = 1 << 20
+const (
+	// maxBody is the largest request body the Daemon's routes read.
+	maxBody = 1 << 20
+	// maxMessageBody is the largest body of a request that carries a message,
+	// whose files are in base64.
+	maxMessageBody = 64 << 20
+)
 
 const (
 	// codeBodyTooLarge is the code of a 413, as adapters/http writes it.
@@ -90,6 +95,10 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	_ = json.NewEncoder(w).Encode(value)
 }
 
+// queryFlag reports whether the query of the request sets name, which only "true"
+// does.
+func queryFlag(r *http.Request, name string) bool { return r.URL.Query().Get(name) == "true" }
+
 // decode reads a request body into into; an empty body leaves it zero. It
 // answers the request itself and reports false when the body is wrong.
 func decode(w http.ResponseWriter, r *http.Request, into any) bool {
@@ -125,9 +134,6 @@ func decodeUpTo(w http.ResponseWriter, r *http.Request, limit int64, into any) b
 	writeBodyError(w, err)
 	return false
 }
-
-// errTrailingData refuses a body that goes on after its JSON value.
-var errTrailingData = models.ErrorOf(models.CodeInvalidArgument, "harness: the request body has trailing data")
 
 // writeBodyError answers a request whose body could not be read, for err.
 func writeBodyError(w http.ResponseWriter, err error) {

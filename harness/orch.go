@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"sync"
@@ -93,7 +94,7 @@ func (h *Harness) ensureCollabGroup(ctx context.Context, callerID string) (strin
 			return "", facts{}, err
 		}
 	}
-	group := orDefault(f.epoch, callerID)
+	group := cmp.Or(f.epoch, callerID)
 	if err := h.change(callerID, map[string]string{contract.SessionCollabGroup: group}); err != nil {
 		return "", facts{}, err
 	}

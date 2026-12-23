@@ -1,92 +1,25 @@
 package harness
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
-	"maps"
 	"net/http"
-	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
-// errSuperseded signals that what waited to be stored of a Session is not to be,
-// since its Record was made anew, or somebody else gave the title.
-var errSuperseded = errors.New("harness: pending metadata superseded")
-
-// change writes update into the metadata of the Session, and into its facts once
-// it is stored.
-func (h *Harness) change(id string, update map[string]string) error {
-	if err := h.writeMetadata(id, update); err != nil {
-		return err
-	}
-	h.sessions.store(id, h.withNamedWorkspace(update))
-	return nil
-}
-
-// keep takes update for so at once, and stores it. A write that fails leaves it
-// to the next one, or to the end of this Harness.
-func (h *Harness) keep(id string, update map[string]string) {
-	h.sessions.note(id, update)
-	defer h.storing.lock(id)()
-	if f, held := h.sessions.factsOf(id); held {
-		update = f.unstored
-	}
-	if len(update) > 0 {
-		_ = h.change(id, update)
-	}
-}
-
-// storeAllLeft writes what waits to be stored of every Session, once the Runner
-// is closed and holds none.
-func (h *Harness) storeAllLeft(ctx context.Context) error {
-	var errs []error
-	for id, f := range h.sessions.unstored() {
-		errs = append(errs, h.storeLeft(ctx, id, f))
-	}
-	return errors.Join(errs...)
-}
-
-func (h *Harness) storeLeft(ctx context.Context, id string, f facts) error {
-	defer h.storing.lock(id)()
-	// [WORKAROUND] a draining Runner refuses metadata writes; remove this once it can save pending titles during shutdown.
-	var left map[string]string
-	check := func(rec *record.Record) error {
-		if left = f.leftFor(h.factsOfInfo(rec.Info())); len(left) == 0 {
-			return errSuperseded
-		}
-		return nil
-	}
-	err := h.takeOver(ctx, id, check, func(rec *record.Record) {
-		for _, key := range slices.Sorted(maps.Keys(left)) {
-			rec.Set(key, left[key])
-		}
-	})
-	if err == nil {
-		h.sessions.store(id, left)
-		return nil
-	}
-	if errors.Is(err, errHolderAlive) || errors.Is(err, errSuperseded) || isNotFound(err) {
-		return nil
-	}
-	return err
-}
-
-// writeMetadata writes metadata through the Runner, even if the watch was
-// canceled, while bounding the store write by persistTimeout.
-func (h *Harness) writeMetadata(id string, update map[string]string) error {
-	ctx, cancel := detached(h.ctx)
-	defer cancel()
-	if err := h.runner.SetMetadata(ctx, id, update); err != nil {
-		return fmt.Errorf("harness: write the metadata of session %s: %w", id, err)
-	}
-	return nil
-}
+const (
+	// titleRunes is the most characters of a prompt a title takes.
+	titleRunes = 60
+	// titleMore follows a title that left part of its line out.
+	titleMore = "…"
+	// forkTitle follows the title of a forked Session, so the list tells it from
+	// the one it was forked from.
+	forkTitle = " (fork)"
+)
 
 // rename answers POST RouteTitle: it shows and stores the person's title,
 // including during a Run.
@@ -188,4 +121,58 @@ func (h *Harness) titleReported(id, title string) {
 	h.hub.send(contract.NoticeSessions)
 	// [LIVENESS] the watch keeps reading while the title waits for the Writer.
 	h.letters.Go(func() { h.keep(id, nil) })
+}
+
+// titleUpdate is the title a Run writes into the metadata first: the one the
+// Agent reported, or the first line of the first prompt when the Session has
+// none. It is empty, and never nil, when there is none to write.
+func (h *Harness) titleUpdate(id, text string) map[string]string {
+	out := map[string]string{}
+	f, ok := h.sessions.factsOf(id)
+	if !ok {
+		return out
+	}
+	if title, waits := f.unstored[contract.SessionTitle]; waits {
+		out[contract.SessionTitle] = title
+	} else if f.title == "" {
+		out[contract.SessionTitle] = titleOf(text)
+	}
+	return out
+}
+
+// titleOf is the title a message gives: its first line that holds anything, cut between
+// two words to fit titleRunes, or at titleRunes when no space fits, with
+// titleMore after it when anything was left out. A file is named in it
+// as a person reads its mark, such as "Image 1".
+func titleOf(message string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(contract.PlainMarks(contract.SplitAttachments(message))), "\n")
+	line = strings.TrimSpace(line)
+	runes := []rune(line)
+	if len(runes) <= titleRunes {
+		return line
+	}
+	kept := string(runes[:titleRunes])
+	if unicode.IsSpace(runes[titleRunes]) {
+		return kept + titleMore
+	}
+	if i := strings.LastIndexFunc(kept, unicode.IsSpace); i > 0 {
+		kept = strings.TrimRightFunc(kept[:i], unicode.IsSpace)
+	}
+	return kept + titleMore
+}
+
+// retitle gives the Session the first line of now for its title when its
+// title is still the first line of before, the message now takes the place
+// of. A title the person gave or the Agent reported stays.
+func (h *Harness) retitle(id, before, now string) {
+	was, title := titleOf(before), titleOf(now)
+	if f, _ := h.sessions.factsOf(id); !f.byPerson && len(f.unstored) == 0 && f.title == was {
+		h.sessions.note(id, map[string]string{contract.SessionTitle: title})
+	}
+}
+
+// nameAfter gives the Session the first line of text for its title, unless the
+// person gave it one.
+func (h *Harness) nameAfter(id, text string) {
+	h.sessions.note(id, map[string]string{contract.SessionTitle: titleOf(text)})
 }

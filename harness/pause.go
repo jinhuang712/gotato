@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -108,7 +109,7 @@ func (h *Harness) pauseLocked(ctx context.Context, name, root, owner string) (pa
 	if !held {
 		h.pauses.remove(name)
 		_, err := h.runner.PauseState(ctx, root)
-		return pauseMade{renewed: made.renewed}, orDefaultError(err, host.ErrNoRun)
+		return pauseMade{renewed: made.renewed}, cmp.Or[error](err, host.ErrNoRun)
 	}
 	defer h.pausesChanged()
 	paused, err := h.pauseRuns(ctx, name, runs)

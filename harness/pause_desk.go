@@ -38,9 +38,6 @@ func (h *Harness) heldRemotely(w http.ResponseWriter, r *http.Request) bool {
 	return h.multiInstance() && h.deskPlace(r).isHere() && h.servedByWriter(w, r, routeChanges)
 }
 
-// errOlderDaemon refuses a pause that would leave a part of the work going.
-var errOlderDaemon = models.ErrorOf(models.CodeInvalidState, "harness: a Daemon of an older version runs a part of this work and cannot pause it")
-
 // deskPause is where one person's pause of root is new.
 type deskPause struct {
 	root string

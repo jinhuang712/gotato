@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -163,16 +164,8 @@ func (l *launchTask) run() {
 	}
 	l.end(l.runID())
 	if !called {
-		l.refused <- orDefaultError(err, errNotRun)
+		l.refused <- cmp.Or[error](err, errNotAdmitted)
 	}
-}
-
-// orDefaultError is err, or fallback when err is nil.
-func orDefaultError(err, fallback error) error {
-	if err == nil {
-		return fallback
-	}
-	return err
 }
 
 // pin calls Config.Pin, and returns a release to call once.

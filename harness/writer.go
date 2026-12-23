@@ -5,15 +5,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
-
-// errHolderAlive signals that a live Instance holds the Session that takeOver was
-// to claim.
-var errHolderAlive = models.ErrorOf(host.CodeNotWriter, "harness: another live instance holds the session")
 
 // takeOverSuffix follows the name of this Instance in the Claim that takeOver
 // holds, beside the Claims of the Runner.

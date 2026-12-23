@@ -94,11 +94,6 @@ func validatePeekBefore(args contract.PeekArgs) string {
 // in one collaboration group, and a Session of no group reaches none.
 func sameCollabGroup(caller, target string) bool { return caller != "" && caller == target }
 
-var (
-	errPeekGroup = errors.New("harness: the peer is of another collaboration group")
-	errPeekPast  = errors.New("harness: the cursor is past the peer's last entry")
-)
-
 // peekFailure is what the caller is told of a read that failed.
 func peekFailure(ctx context.Context, target string, err error) models.ToolResult {
 	switch {

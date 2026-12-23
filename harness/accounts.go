@@ -11,9 +11,6 @@ import (
 //
 // [SECURITY] they are guarded by the Daemon's socket, which is the person's own (mode 0600): only the person's programs reach them.
 
-// errNoProvider answers a route of a provider that does not exist.
-var errNoProvider = models.ErrorOf(models.CodeNotFound, "harness: no such provider")
-
 // providerModels answers GET RouteProvider.
 func (h *Harness) providerModels(w http.ResponseWriter, r *http.Request) {
 	answer, ok := h.models.Provider(r.PathValue("id"))

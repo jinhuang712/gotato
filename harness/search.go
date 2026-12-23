@@ -12,7 +12,6 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
-	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
@@ -47,10 +46,6 @@ type sessionText struct {
 type itemText struct {
 	id, by, text string
 }
-
-// errSaidBy answers a search for a text said by someone other than the
-// person or the Agent.
-var errSaidBy = models.ErrorOf(models.CodeInvalidArgument, "harness: a search finds what the person or the Agent said")
 
 // search answers GET RouteSearch.
 func (h *Harness) search(w http.ResponseWriter, r *http.Request) {

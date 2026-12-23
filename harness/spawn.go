@@ -12,6 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/tool"
+	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -82,7 +83,7 @@ func (h *Harness) resolveSpawnRuntime(caller facts, plan validatedSpawn) (model,
 	var err error
 	model, effort, err = h.choose(setup, caller, contract.Prompt{Model: plan.model, Effort: plan.effort})
 	if err != nil {
-		return "", "", "", err.Error() + ". " + offeredModels(cmp.Or(caller.model, setup.Default.Model), setup.Models)
+		return "", "", "", err.Error() + ". " + offeredModels(cmp.Or(caller.model, setup.DefaultModel), setup.Models)
 	}
 	workspace = caller.workspace
 	if plan.workspace != "" {
@@ -166,7 +167,7 @@ func (h *Harness) startChild(ctx context.Context, childID string, req spawnLaunc
 }
 
 func effectiveCacheKey(f facts, id string) string {
-	return orDefault(f.cacheKey, host.CacheKey(id))
+	return cmp.Or(f.cacheKey, host.CacheKey(id))
 }
 
 func (h *Harness) createSpawnedSession(ctx context.Context, req spawnLaunch) (record.Info, error) {
@@ -227,7 +228,7 @@ func (h *Harness) forkSpawnedSession(ctx context.Context, req spawnLaunch, meta 
 			return record.Info{}, err
 		}
 		forkReq.At = doc.Seq
-		forkReq.DropNotices = staleNotices
+		forkReq.DropNotices = postoffice.OfOneRun()
 	}
 	info, err := h.runner.Fork(ctx, forkReq)
 	if err != nil {

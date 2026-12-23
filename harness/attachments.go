@@ -19,24 +19,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// AttachmentStore persists and describes files attached to messages.
-type AttachmentStore interface {
-	// Put persists data under folder (the Session's attachment group, shared
-	// with forks) and returns the reference carried in the message.
-	Put(ctx context.Context, folder string, data []byte) (ref string, err error)
-	// Describe validates ref and returns a short human-readable note for the
-	// model (such as format and size).
-	Describe(ctx context.Context, ref string) (note string, err error)
-	// Sweep removes attachment folders no longer present in active, when
-	// active is called. Adapters that manage blob lifecycle externally may
-	// return nil without calling active.
-	Sweep(ctx context.Context, active func() (map[string]bool, error)) error
-}
-
 const (
-	// maxMessageBody is the largest body of a request that carries a message,
-	// whose files are in base64.
-	maxMessageBody = 64 << 20
 	// keptFileMode is the mode of a file a message carried: the person's own,
 	// as the Record is.
 	keptFileMode = 0o600
@@ -51,21 +34,21 @@ var keptEndings = map[string]string{
 }
 
 // attach returns the message of text and the files handed over with it: a
-// file the request carried is persisted via the AttachmentStore, and each gets
-// its reference and note.
-func (h *Harness) attach(ctx context.Context, id string, f facts, text string, files []contract.Attachment) (string, error) {
-	out, err := h.prepareAttachments(ctx, id, f, files)
+// file the request carried is kept in folder by the AttachmentStore, and each
+// gets its reference and note.
+func (h *Harness) attach(ctx context.Context, folder, text string, files []contract.Attachment) (string, error) {
+	out, err := h.prepareAttachments(ctx, folder, files)
 	if err != nil {
 		return "", err
 	}
 	return contract.JoinAttachments(text, out), nil
 }
 
-func (h *Harness) prepareAttachments(ctx context.Context, id string, f facts, files []contract.Attachment) ([]contract.Attachment, error) {
+func (h *Harness) prepareAttachments(ctx context.Context, folder string, files []contract.Attachment) ([]contract.Attachment, error) {
 	out := make([]contract.Attachment, 0, len(files))
 	for _, file := range files {
 		if len(file.Data) > 0 {
-			kept, err := h.attachments.Put(ctx, f.filesOf(id), file.Data)
+			kept, err := h.attachments.Put(ctx, folder, file.Data)
 			if err != nil {
 				return nil, err
 			}

@@ -1,20 +1,12 @@
 package harness
 
 import (
-	"errors"
 	"net/http"
 	"os"
 	"slices"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/models"
 )
-
-// errNoTask answers a request for a task that does not exist.
-var errNoTask = models.ErrorOf(models.CodeNotFound, "harness: no such task")
-
-// errNoRoute answers a path no route of the Daemon serves.
-var errNoRoute = models.ErrorOf(models.CodeNotFound, "harness: no such route")
 
 // Handler serves the Daemon's routes and the routes of the runtime's HTTP
 // contract that a Client calls, listed in the contract package; every other
@@ -154,12 +146,9 @@ func (h *Harness) tasks(w http.ResponseWriter, r *http.Request) {
 // another one of the desk.
 func (h *Harness) stopTask(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	var err error = errNoTask
-	if h.cfg.Tasks != nil {
-		err = h.cfg.Tasks.StopTask(id)
-	}
-	if err != nil && (isForwarded(r) || !h.stopTaskElsewhere(r.Context(), id)) {
-		writeError(w, errors.Join(errNoTask, err))
+	stopped := h.cfg.Tasks != nil && h.cfg.Tasks.StopTask(id) == nil
+	if !stopped && (isForwarded(r) || !h.stopTaskElsewhere(r.Context(), id)) {
+		writeError(w, errNoTask)
 		return
 	}
 	writeJSON(w, http.StatusOK, struct{}{})

@@ -15,13 +15,6 @@ import (
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
-// errRememberDisabled refuses /remember while the feature is off.
-var errRememberDisabled = models.ErrorOf(models.CodeInvalidArgument, "harness: /remember is disabled; enable experimental.remember first")
-
-// errRememberNextRun refuses a /remember for a Run that started without the
-// feature, which a Run keeps until it ends.
-var errRememberNextRun = models.ErrorOf(models.CodeInvalidArgument, "harness: /remember works from the next run of this conversation; send it again once this run ends")
-
 // parseRememberSlash reports whether text invokes the /remember slash command
 // and returns the optional trailing user note.
 func parseRememberSlash(text string) (note string, ok bool) {

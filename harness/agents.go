@@ -29,38 +29,23 @@ const maxParallelTools = 8
 // cacheKeyKey is the metadata key the Runner keeps an inherited prompt cache key in.
 const cacheKeyKey = host.ReservedPrefix + "cache_key"
 
-// errNoKey refuses a Prompt when no provider is connected.
-var errNoKey = models.ErrorOf(models.ErrorCode(contract.CodeNoKey), "harness: no provider has a key")
-
-// setup is the person's models as they stand, and the default of a new
-// conversation.
-type setup struct {
-	contract.Catalog
-
-	// Default is the model and effort a new conversation uses. Its Model is
-	// empty when no provider is connected.
-	Default choice
-}
-
-// choice is a model and an effort.
-type choice struct{ Model, Effort string }
+// setup is the person's models as they stand.
+type setup struct{ contract.Catalog }
 
 // setup reads the person's models as they stand.
-func (h *Harness) setup() setup {
-	c := h.models.Catalog()
-	return setup{Catalog: c, Default: choice{Model: c.DefaultModel, Effort: c.DefaultEffort}}
-}
+func (h *Harness) setup() setup { return setup{h.models.Catalog()} }
 
 // choose picks the model and effort of a Run: the Prompt's, else what the
 // Session used last, else the defaults. It refuses a model no connected
 // provider has, and an effort the Prompt names that the model does not
 // take; an effort it did not name becomes one the model takes.
 func (h *Harness) choose(s setup, f facts, p contract.Prompt) (model, effort string, err error) {
-	id := cmp.Or(p.Model, f.model, s.Default.Model)
-	if id == "" && (h.cfg.Models != nil || h.cfg.NewModel == nil) {
+	id := cmp.Or(p.Model, f.model, s.DefaultModel)
+	if id == "" && h.cfg.Models != nil {
+		// Without Models the Harness has Config.NewModel, which takes an empty ID.
 		return "", "", errNoKey
 	}
-	model, effort, ok := h.models.Choose(id, cmp.Or(p.Effort, f.effort, s.Default.Effort))
+	model, effort, ok := h.models.Choose(id, cmp.Or(p.Effort, f.effort, s.DefaultEffort))
 	if !ok {
 		return "", "", models.ErrorOf(models.CodeInvalidArgument, "harness: model "+id+" is not offered")
 	}
@@ -74,15 +59,18 @@ func (h *Harness) choose(s setup, f facts, p contract.Prompt) (model, effort str
 // first takes the Session back when the Prompt says to which message. It
 // returns the Versions to keep with the Run, as noteConfigChange does.
 func (h *Harness) noteBefore(ctx context.Context, id string, run plannedRun) (versions string, err error) {
-	closed := h.sessions.takeClosed(id)
-	given, err := h.prepareBeforeConfig(ctx, id, run, closed)
+	given, err := h.noteWhatCameBefore(ctx, id, run)
 	if err != nil {
 		return "", err
 	}
 	return h.noteConfigChange(ctx, id, given)
 }
 
-func (h *Harness) prepareBeforeConfig(ctx context.Context, id string, run plannedRun, closed []core.Segment) (string, error) {
+// noteWhatCameBefore writes the notices of what became of the Session since its
+// last Run, and returns the encoded Versions that the Messages above were written
+// with.
+func (h *Harness) noteWhatCameBefore(ctx context.Context, id string, run plannedRun) (given string, err error) {
+	closed := h.sessions.takeClosed(id)
 	if run.prompt.Before != "" || run.prompt.After != "" {
 		return h.goBack(ctx, id, run.model, run.prompt)
 	}
@@ -94,7 +82,12 @@ func (h *Harness) prepareBeforeConfig(ctx context.Context, id string, run planne
 	if run.facts.forked {
 		return h.noteFork(ctx, id, run.model, run.prompt.Text)
 	}
-	if err := h.noteModelChange(ctx, id, run.facts, run.model); err != nil {
+	// The replies above are of the model of the last Run, once there was one.
+	wrote := ""
+	if run.facts.ran {
+		wrote = run.facts.model
+	}
+	if err := h.noteModelChange(ctx, id, wrote, run.model); err != nil {
 		return "", err
 	}
 	return h.lastVersions(id), nil
@@ -113,14 +106,10 @@ func (h *Harness) noteLostStop(ctx context.Context, id string, f facts) {
 	_ = h.office.Send(ctx, letter)
 }
 
-// noteModelChange tells the model of the Run about to start that the replies
-// before it were written by another model, when the Session ran on one. The
-// notice is kept in the Record and follows the prompt in the Context.
-func (h *Harness) noteModelChange(ctx context.Context, id string, f facts, model string) error {
-	wrote := ""
-	if f.ran {
-		wrote = f.model
-	}
+// noteModelChange tells the model of the Run about to start that wrote, another
+// model, wrote the replies above it. The notice is kept in the Record and follows
+// the prompt in the Context.
+func (h *Harness) noteModelChange(ctx context.Context, id, wrote, model string) error {
 	letter, changed := postoffice.ModelChanged(id, wrote, model)
 	if !changed {
 		return nil
@@ -269,14 +258,17 @@ func (h *Harness) buildModel(model, effort string) (models.Model, error) {
 	return h.models.Model(model, effort), nil
 }
 
-// keySet reports whether a Prompt has a model to reach: Config.NewModel, or
-// a connected provider. The first time it finds a key that was missing, or
-// misses one that was there, it tells every Client the catalog changed.
-func (h *Harness) keySet(s setup) bool {
-	set := h.cfg.NewModel != nil || s.KeySet
+// hasKey reports whether a Prompt has a model to reach: Config.NewModel, or a
+// connected provider.
+func (h *Harness) hasKey(s setup) bool { return h.cfg.NewModel != nil || s.KeySet }
+
+// checkKey is hasKey, and tells the Clients that the catalog changed when it
+// finds a key that was missing, or misses one that was there.
+func (h *Harness) checkKey(s setup) bool {
+	has := h.hasKey(s)
 	// [CONCURRENCY] one swap reads and sets it, so of two requests that find the same change one tells the Clients.
-	if h.keySeen.Swap(set) != set {
+	if h.keySeen.Swap(has) != has {
 		h.hub.send(contract.NoticeCatalog)
 	}
-	return set
+	return has
 }
