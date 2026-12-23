@@ -3,11 +3,14 @@ package storetest_test
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
-
 	"github.com/jinhuang712/gotato/runtime/store"
 	"github.com/jinhuang712/gotato/runtime/store/storetest"
 )
@@ -196,6 +199,46 @@ func TestTheSuiteCatchesEachBrokenStoreRule(t *testing.T) {
 					loaded.Header.Info.Messages = 1
 				}
 				return loaded, err
+			}
+		}},
+		// Append replaces the whole Header, also the fields that rarely change.
+		"append-keeps-the-first-metadata": {records, func(m *mem) {
+			m.append = func(m *mem, ctx context.Context, id string, after uint64, e []record.Entry, h record.Header) error {
+				if loaded, err := m.MemoryStore.Load(ctx, id); err == nil {
+					h.Info.Metadata = loaded.Header.Info.Metadata
+				}
+				return m.MemoryStore.Append(ctx, id, after, e, h)
+			}
+		}},
+		// Rule 1: a load starts at the last Checkpoint, whichever kind it is of.
+		"load-does-not-know-session-rewound": {records, func(m *mem) {
+			m.load = func(m *mem, ctx context.Context, id string) (record.Loaded, error) {
+				loaded, err := m.MemoryStore.Load(ctx, id)
+				if err != nil || loaded.Entries[0].Kind != core.EventKindSessionRewound {
+					return loaded, err
+				}
+				all, err := m.MemoryStore.Log(ctx, id, 0, 0)
+				loaded.Entries = slices.DeleteFunc(all, func(e record.Entry) bool { return e.Layer != record.LayerFact })
+				return loaded, err
+			}
+		}},
+		// Rule 2: a wrong position is ErrConflict, and a batch that does not follow it invalid_argument.
+		"append-refuses-with-an-error-of-its-own": {records, func(m *mem) {
+			m.append = func(m *mem, ctx context.Context, id string, after uint64, e []record.Entry, h record.Header) error {
+				err := m.MemoryStore.Append(ctx, id, after, e, h)
+				if models.IsCode(err, models.CodeInvalidArgument) && h.Epoch != "" && !errors.Is(err, store.ErrInvalidID) {
+					return errors.New("constraint violated")
+				}
+				return err
+			}
+		}},
+		// Every store refuses the IDs that CheckID does, in every call.
+		"beat-takes-an-id-with-a-new-line": {liveness, func(m *mem) {
+			m.beat = func(m *mem, ctx context.Context, row store.InstanceRow, ttl time.Duration) error {
+				if strings.Contains(row.ID, "\n") {
+					return nil
+				}
+				return m.MemoryStore.Beat(ctx, row, ttl)
 			}
 		}},
 	}

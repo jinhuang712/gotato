@@ -3,35 +3,35 @@ package storetest
 import (
 	"context"
 	"fmt"
-	"reflect"
 	"slices"
 
 	"github.com/jinhuang712/gotato/runtime/record"
-
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
-const (
-	ruleListOrder = "List must return the last Info of each Record, the most recently updated first (UpdatedAt), ties by ID"
-	ruleListPages = "List must return each Record once across the pages of a walk: a page holds at most Limit Infos, Next is the Cursor of the page after it, and the last page names none"
-)
+// createAt creates a Record of one Entry, updated at a second of its own.
+func createAt(ctx context.Context, st store.Records, id string, second int) error {
+	if err := st.Create(ctx, id, []record.Entry{checkpoint("a")}, headerAt(id, 1, second)); err != nil {
+		return fmt.Errorf("create %q: %w", id, err)
+	}
+	return nil
+}
 
 func checkList(ctx context.Context, open Open) error {
 	st, lister, err := listerOf(open)
 	if err != nil {
 		return err
 	}
-	for _, c := range []struct{ id, updated string }{
-		{"older", "2026-10-17T00:00:01.000Z"},
-		{"newer", "2026-10-17T00:00:02.000Z"},
-		{"tie-b", "2026-10-17T00:00:01.500Z"},
-		{"tie-a", "2026-10-17T00:00:01.500Z"},
-	} {
-		if err := st.Create(ctx, c.id, []record.Entry{checkpoint(1, "a")}, header(c.id, 1, c.updated)); err != nil {
-			return fmt.Errorf("create: %w", err)
+	for _, r := range []struct {
+		id     string
+		second int
+	}{{"older", 1}, {"newer", 3}, {"tie-b", 2}, {"tie-a", 2}} {
+		if err := createAt(ctx, st, r.id, r.second); err != nil {
+			return err
 		}
 	}
-	if err := st.Append(ctx, "older", 1, []record.Entry{fact(2, "a")}, header("older", 2, "2026-10-17T00:00:03.000Z")); err != nil {
+	last := headerAt("older", 2, 4)
+	if err := st.Append(ctx, "older", 1, []record.Entry{fact(2, "a")}, last); err != nil {
 		return fmt.Errorf("append: %w", err)
 	}
 	list, err := listAll(ctx, lister, 0)
@@ -41,8 +41,8 @@ func checkList(ctx context.Context, open Open) error {
 	if got, want := idsOf(list), []string{"older", "newer", "tie-a", "tie-b"}; !slices.Equal(got, want) {
 		return failf("List returned %v, want %v: %s", got, want, ruleListOrder)
 	}
-	if list[0].Messages != 2 || !list[0].UpdatedAt.Equal(infoTime("2026-10-17T00:00:03.000Z")) {
-		return failf("List returned %+v for the Record appended to, want the Info of its last write (Messages 2): %s", list[0], ruleListOrder)
+	if diff := differ("Info", list[0], last.Info); diff != "" {
+		return failf("List after an Append returned %s: List must return every field of the Info of the last write", diff)
 	}
 	first, err := lister.List(ctx, store.ListQuery{})
 	if err != nil || len(first.Infos) == 0 || first.Infos[0].ID != "older" {
@@ -56,16 +56,20 @@ func checkListPaging(ctx context.Context, open Open) error {
 	if err != nil {
 		return err
 	}
-	if err := createPaged(ctx, st); err != nil {
-		return err
+	// Two Records share an update time, so the cursor must break ties.
+	updated := []int{9, 8, 7, 7, 5, 4, 3}
+	for i, second := range updated {
+		if err := createAt(ctx, st, fmt.Sprintf("r%d", i), second); err != nil {
+			return err
+		}
 	}
 	all, err := listAll(ctx, lister, 0)
 	if err != nil {
 		return err
 	}
 	want := idsOf(all)
-	if len(want) != 7 {
-		return failf("List returned %d Records (%v), want 7: %s", len(want), want, ruleListPages)
+	if len(want) != len(updated) {
+		return failf("List returned %d Records (%v), want %d: %s", len(want), want, len(updated), ruleListPages)
 	}
 	for _, limit := range []int{1, 2, 3, 6, 7, 100} {
 		got, err := listAll(ctx, lister, limit)
@@ -74,33 +78,6 @@ func checkListPaging(ctx context.Context, open Open) error {
 		}
 		if !slices.Equal(idsOf(got), want) {
 			return failf("List walked with Limit %d returned %v, want %v: %s", limit, idsOf(got), want, ruleListPages)
-		}
-	}
-	// A Record updated while a caller pages may repeat or be skipped, but a
-	// walk still ends, and the Records it did not touch are each seen once.
-	page, err := lister.List(ctx, store.ListQuery{Limit: 2})
-	if err != nil {
-		return fmt.Errorf("list: %w", err)
-	}
-	if page.Next == "" {
-		return failf("List with Limit 2 of 7 Records returned Next %q, want a Cursor: %s", page.Next, ruleListPages)
-	}
-	return nil
-}
-
-// createPaged creates the seven Records of the paging check, each updated a
-// second before the one before it, except the fourth, which ties with the third.
-func createPaged(ctx context.Context, st store.Records) error {
-	for i := range 7 {
-		id := fmt.Sprintf("r%d", i)
-		// Two Records share an update time, so the cursor must break ties.
-		second := 9 - i
-		if i == 3 {
-			second = 9 - 2
-		}
-		updated := fmt.Sprintf("2026-10-17T00:00:%02d.000Z", second)
-		if err := st.Create(ctx, id, []record.Entry{checkpoint(1, "a")}, header(id, 1, updated)); err != nil {
-			return fmt.Errorf("create: %w", err)
 		}
 	}
 	return nil
@@ -120,76 +97,28 @@ func checkListBadCursor(ctx context.Context, open Open) error {
 	return nil
 }
 
-// checkListInfoKept round-trips every field of Info, found by
-// reflection, through Create and Append to the listing.
-func checkListInfoKept(ctx context.Context, open Open) error {
-	store, lister, err := listerOf(open)
-	if err != nil {
-		return err
-	}
-	filled := func() (record.Header, error) {
-		h := record.Header{Epoch: "epoch-shape"}
-		if err := fillAll(reflect.ValueOf(&h.Info).Elem(), "Info", nil); err != nil {
-			return h, err
-		}
-		h.Info.ID = "shape"
-		return h, nil
-	}
-	first, err := filled()
-	if err != nil {
-		return err
-	}
-	if err := store.Create(ctx, "shape", []record.Entry{checkpoint(1, "a")}, first); err != nil {
-		return fmt.Errorf("create: %w", err)
-	}
-	next, err := filled()
-	if err != nil {
-		return err
-	}
-	// A second value, so that Append is told from Create.
-	next.Info.Messages, next.Info.Runs = first.Info.Messages+1, first.Info.Runs+1
-	if err := store.Append(ctx, "shape", 1, []record.Entry{fact(2, "a")}, next); err != nil {
-		return fmt.Errorf("append: %w", err)
-	}
-	list, err := listAll(ctx, lister, 0)
-	if err != nil {
-		return err
-	}
-	if len(list) != 1 {
-		return failf("List returned %d Records (%v), want 1", len(list), idsOf(list))
-	}
-	if diff := differ(reflect.ValueOf(list[0]), reflect.ValueOf(next.Info), "List"); diff != "" {
-		return failf("%s: List must return every field of the Info of the last write", diff)
-	}
-	return nil
-}
-
 // checkListAfterDelete checks that Delete takes a Record out of the listing,
 // and that IDs that differ only in case or Unicode form are listed apart.
 func checkListAfterDelete(ctx context.Context, open Open) error {
-	store, lister, err := listerOf(open)
+	st, lister, err := listerOf(open)
 	if err != nil {
 		return err
 	}
-	ids := []string{"Case", "case", "!case", "caf\u00e9", "cafe\u0301"}
-	for _, id := range ids {
-		if err := store.Create(ctx, id, []record.Entry{checkpoint(1, id)}, header(id, 1, "")); err != nil {
-			return fmt.Errorf("create %q: %w", id, err)
+	for _, id := range lookalikes {
+		if err := createAt(ctx, st, id, 1); err != nil {
+			return err
 		}
 	}
-	if err := store.Delete(ctx, "case"); err != nil {
+	if err := st.Delete(ctx, "case"); err != nil {
 		return fmt.Errorf("delete: %w", err)
 	}
 	list, err := listAll(ctx, lister, 0)
-	if err != nil || len(list) != len(ids)-1 {
-		return fmt.Errorf("list after deleting one of %d = %d Records, %v", len(ids), len(list), err)
+	if err != nil {
+		return err
 	}
-	listed := map[string]bool{}
-	for _, info := range list {
-		listed[info.ID] = true
-	}
-	if listed["case"] || !listed["Case"] {
-		return fmt.Errorf("list after deleting %q = %v", "case", listed)
+	want := slices.DeleteFunc(slices.Sorted(slices.Values(lookalikes)), func(id string) bool { return id == "case" })
+	if got := slices.Sorted(slices.Values(idsOf(list))); !slices.Equal(got, want) {
+		return failf("List after the Delete of %q returned %q, want %q", "case", got, want)
 	}
 	return nil
 }

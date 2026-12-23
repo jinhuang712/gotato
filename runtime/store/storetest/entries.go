@@ -2,27 +2,32 @@ package storetest
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
-	"github.com/jinhuang712/gotato/runtime/record"
-
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
-// entry builds an Entry whose Data names its position, so a check can tell
-// which writer's Entry a store kept.
+// at is the moment a number of seconds after the one the suite's times start at.
+func at(second int) time.Time {
+	return time.Date(2026, 10, 17, 0, 0, second, 0, time.UTC)
+}
+
+// entry builds an Entry whose Data names its position and its writer, so a check
+// can tell which writer's Entry a store kept.
 func entry(seq uint64, kind core.EventKind, layer record.Layer, writer string) record.Entry {
-	data, _ := json.Marshal(map[string]any{"seq": seq, "writer": writer})
-	return record.Entry{Seq: seq, Kind: kind, Layer: layer, At: time.Date(2026, 10, 17, 0, 0, int(seq), 0, time.UTC), Data: data}
+	e := filled[record.Entry](seq)
+	e.Seq, e.Kind, e.Layer = seq, kind, layer
+	e.Data = fmt.Appendf(nil, `{"seq":%d,"writer":%q}`, seq, writer)
+	return e
 }
 
 // checkpoint is the first Entry of a Record: a session_created Event.
-func checkpoint(seq uint64, writer string) record.Entry {
-	return entry(seq, core.EventKindSessionCreated, record.LayerFact, writer)
+func checkpoint(writer string) record.Entry {
+	return entry(1, core.EventKindSessionCreated, record.LayerFact, writer)
 }
 
 // compaction is a later Checkpoint: a compaction_ended Event.
@@ -42,29 +47,15 @@ func segment(seq uint64, writer string) record.Entry {
 	return entry(seq, core.EventKindSegmentClosed, record.LayerFact, writer)
 }
 
-// header is the Header of a write of Record id that leaves it at seq: its
-// Epoch is "epoch-"+id, and its Info the listing columns, with seq as
-// Info.Messages.
-func header(id string, seq uint64, updated string) record.Header {
-	return record.Header{
-		Epoch: "epoch-" + id,
-		Info: record.Info{
-			ID: id, CreatedAt: infoTime("2026-10-17T00:00:00.000Z"), UpdatedAt: infoTime(updated),
-			Messages: int(seq), Metadata: map[string]string{"k": "v"},
-		},
-	}
-}
+// header is the Header of a write that leaves Record id at seq, by the writer of
+// the epoch "epoch-"+id. Its Info names the position in Messages.
+func header(id string, seq uint64) record.Header { return headerAt(id, seq, int(seq)) }
 
-// infoTime reads a time written in RFC 3339; empty is the zero time.
-func infoTime(s string) time.Time {
-	if s == "" {
-		return time.Time{}
-	}
-	at, err := time.Parse(time.RFC3339Nano, s)
-	if err != nil {
-		panic(err)
-	}
-	return at
+// headerAt is header with the second its Info was updated at.
+func headerAt(id string, seq uint64, second int) record.Header {
+	h := filled[record.Header](seq)
+	h.Epoch, h.Info.ID, h.Info.Messages, h.Info.UpdatedAt = "epoch-"+id, id, int(seq), at(second)
+	return h
 }
 
 func seqs(entries []record.Entry) []uint64 {
@@ -77,9 +68,8 @@ func seqs(entries []record.Entry) []uint64 {
 
 // create writes a Record with a checkpoint, a fact and a log Entry.
 func create(ctx context.Context, st store.Records, id string) ([]record.Entry, error) {
-	entries := []record.Entry{checkpoint(1, "a"), fact(2, "a"), logEntry(3, "a")}
-	entries[1].Instance = "instance-a"
-	return entries, st.Create(ctx, id, entries, header(id, 3, "2026-10-17T00:00:03.000Z"))
+	entries := []record.Entry{checkpoint("a"), fact(2, "a"), logEntry(3, "a")}
+	return entries, st.Create(ctx, id, entries, header(id, 3))
 }
 
 // createAndAppend writes Record "r1" with create, then appends a fact and a log
@@ -89,7 +79,7 @@ func createAndAppend(ctx context.Context, st store.Records) (entries, more []rec
 		return nil, nil, fmt.Errorf("create: %w", err)
 	}
 	more = []record.Entry{fact(4, "a"), logEntry(5, "a")}
-	if err := st.Append(ctx, "r1", 3, more, header("r1", 5, "2026-10-17T00:00:05.000Z")); err != nil {
+	if err := st.Append(ctx, "r1", 3, more, header("r1", 5)); err != nil {
 		return nil, nil, fmt.Errorf("append: %w", err)
 	}
 	return entries, more, nil

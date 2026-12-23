@@ -38,6 +38,7 @@ package storetest
 import (
 	"context"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -102,17 +103,22 @@ func newLivenessConfig(options []LivenessOption) livenessConfig {
 	return config
 }
 
-type check struct {
+// check is one rule of an Extension: its name, which the subtest has, and the
+// function that asks a store about it. S is how the check reaches the store.
+type check[S any] struct {
 	name string
-	run  func(ctx context.Context, open Open) error
+	run  func(ctx context.Context, st S) error
 }
 
-type livenessCheck struct {
-	name string
-	run  func(ctx context.Context, open OpenLiveness, config livenessConfig) error
+// livenessStore is how a check of Liveness reaches the store and its clock.
+type livenessStore struct {
+	open OpenLiveness
+	// wait lets the store's clock move by d.
+	wait func(d time.Duration)
 }
 
-var recordsChecks = []check{
+var recordsChecks = []check[Open]{
+	{"every field of Header, Info and Entry is kept", checkFieldsKept},
 	{"Create then Load returns the facts and Log returns every Entry", checkCreateLoad},
 	{"Create of a taken ID is ErrExists", checkCreateTwice},
 	{"Append adds Entries after the head, seen by Log and Load", checkAppend},
@@ -135,16 +141,10 @@ var recordsChecks = []check{
 	{"a canceled context stops Append and Load and writes nothing", checkCanceled},
 	{"an ID the store cannot keep is refused with ErrInvalidID by every call that takes an ID", checkInvalidID},
 	{"Create and Append refuse a Header with no Epoch with invalid_argument", checkEmptyEpoch},
-	{"every field of Header, Info and Entry is kept", checkFieldsKept},
 	{"IDs that differ only in case or Unicode form are different Records", checkIDCase},
 }
 
-type definitionsCheck struct {
-	name string
-	run  func(ctx context.Context, open OpenDefinitions) error
-}
-
-var definitionsChecks = []definitionsCheck{
+var definitionsChecks = []check[OpenDefinitions]{
 	{"a document is kept byte for byte, JSON or not", checkDefinitionRoundTrip},
 	{"LoadDefinition of an unknown key is ErrNotFound", checkDefinitionNotFound},
 	{"kind and name are independent parts of the key", checkDefinitionKeysIndependent},
@@ -155,8 +155,8 @@ var definitionsChecks = []definitionsCheck{
 	{"concurrent saves of one key leave one whole document", checkDefinitionConcurrentSaves},
 }
 
-var livenessChecks = []livenessCheck{
-	{"Beat creates a Liveness row that Instance returns, and ttl 0 ends it", checkLiveness},
+var livenessChecks = []check[livenessStore]{
+	{"Beat creates a Liveness row that Instance returns, and ttl 0 ends it", checkBeatCreatesRow},
 	{"Beat on a live row renews it and replaces the whole row", checkBeatRenews},
 	{"Beat with ttl 0 on a row that is not there is not an error", checkBeatEndsMissingRow},
 	{"an expired Liveness row is not alive, and Beat on it is ErrExpired", checkExpiry},
@@ -165,11 +165,10 @@ var livenessChecks = []livenessCheck{
 	{"every field of InstanceRow is kept", checkRowFieldsKept},
 }
 
-var listerChecks = []check{
+var listerChecks = []check[Open]{
 	{"List returns the last Info of each Record, newest update first", checkList},
 	{"List pages by Limit and Cursor, every Record once", checkListPaging},
 	{"List with a Cursor the store did not make is an error", checkListBadCursor},
-	{"every field of Info is kept and listed", checkListInfoKept},
 	{"List leaves out a deleted Record and keeps IDs that differ by case or Unicode form apart", checkListAfterDelete},
 }
 
@@ -187,73 +186,72 @@ func RunLister(t *testing.T, backing Backing) {
 	runChecks(t, backing, listerChecks)
 }
 
-func runChecks(t *testing.T, backing Backing, checks []check) {
-	t.Helper()
-	for _, c := range checks {
-		t.Run(c.name, func(t *testing.T) {
-			if err := runCheck(context.Background(), backing, c); err != nil {
-				t.Fatal(err)
-			}
-		})
-	}
-}
-
 // RunLiveness runs every check of store.Liveness as a subtest, each on a new
 // backing store.
 func RunLiveness(t *testing.T, backing LivenessBacking, options ...LivenessOption) {
 	t.Helper()
-	config := newLivenessConfig(options)
-	for _, c := range livenessChecks {
-		t.Run(c.name, func(t *testing.T) {
-			if err := runLivenessCheck(context.Background(), backing, config, c); err != nil {
-				t.Fatal(err)
-			}
-		})
-	}
+	runChecks(t, withClock(backing, options), livenessChecks)
 }
 
 // RunDefinitions runs every check of store.Definitions as a subtest, each on
 // a new backing store.
 func RunDefinitions(t *testing.T, backing DefinitionsBacking) {
 	t.Helper()
-	for _, c := range definitionsChecks {
+	runChecks(t, backing, definitionsChecks)
+}
+
+// withClock is backing with the way the options give to move its clock.
+func withClock(backing LivenessBacking, options []LivenessOption) func() (livenessStore, func(), error) {
+	config := newLivenessConfig(options)
+	return func() (livenessStore, func(), error) {
+		open, cleanup, err := backing()
+		return livenessStore{open: open, wait: config.wait}, cleanup, err
+	}
+}
+
+func runChecks[S any](t *testing.T, backing func() (S, func(), error), checks []check[S]) {
+	t.Helper()
+	for _, c := range checks {
 		t.Run(c.name, func(t *testing.T) {
-			open, cleanup, err := backing()
-			if err != nil {
-				t.Fatalf("backing: %v", err)
-			}
-			if cleanup != nil {
-				defer cleanup()
-			}
-			if err := c.run(context.Background(), open); err != nil {
+			if err := runCheck(t.Context(), backing, c); err != nil {
 				t.Fatal(err)
 			}
 		})
 	}
 }
 
-func runCheck(ctx context.Context, backing Backing, c check) error {
-	return runBacked(backing, func(open Open) error { return c.run(ctx, open) })
-}
-
-func runLivenessCheck(ctx context.Context, backing LivenessBacking, config livenessConfig, c livenessCheck) error {
-	return runBacked(backing, func(open OpenLiveness) error { return c.run(ctx, open, config) })
-}
-
-// runBacked opens the backing, runs the check on what it opened, and cleans up
-// after it. A panic of the check is its error.
-func runBacked[O any](backing func() (O, func(), error), run func(O) error) (err error) {
-	open, cleanup, err := backing()
+// runCheck opens the backing, runs the check on what it opened, and cleans up
+// after it.
+func runCheck[S any](ctx context.Context, backing func() (S, func(), error), c check[S]) error {
+	st, cleanup, err := backing()
 	if err != nil {
 		return fmt.Errorf("backing: %w", err)
 	}
 	if cleanup != nil {
 		defer cleanup()
 	}
+	return recovered(func() error { return c.run(ctx, st) })
+}
+
+// recovered runs do and returns its error, or its panic as one, so a store that
+// panics fails the check it panicked in and the others still run.
+func recovered(do func() error) (err error) {
 	defer func() {
-		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("panic: %v", recovered)
+		if reason := recover(); reason != nil {
+			err = fmt.Errorf("panic: %v", reason)
 		}
 	}()
-	return run(open)
+	return do()
+}
+
+// atOnce runs do n times at once, each with its number, and returns the errors
+// in the order of the numbers.
+func atOnce(n int, do func(i int) error) []error {
+	errs := make([]error, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() { errs[i] = recovered(func() error { return do(i) }) })
+	}
+	wg.Wait()
+	return errs
 }
