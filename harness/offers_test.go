@@ -381,3 +381,28 @@ func TestExternalOffersKeepTheirForm(t *testing.T) {
 		t.Errorf("the line of a large server is %q", line)
 	}
 }
+
+// Servers turned on one at a time take the room of the definitions once,
+// whichever name comes first.
+func TestServersThatComeLaterShareTheRoom(t *testing.T) {
+	t.Parallel()
+	for _, order := range [][]string{{"a", "b", "c", "d"}, {"d", "c", "b", "a"}} {
+		var servers []ToolServer
+		told := map[string]string{}
+		for _, name := range order {
+			tool := stubTool{id: name + ".t", about: strings.Repeat("x", externalOfferBytes*2/3)}
+			servers = append(servers, ToolServer{Name: name, Tools: []models.Tool{tool}})
+			slices.SortFunc(servers, func(a, b ToolServer) int { return strings.Compare(a.Name, b.Name) })
+			for _, offer := range externalOffers(servers, told) {
+				told[offer.Name] = offer.Line
+			}
+		}
+		size := 0
+		for _, line := range told {
+			size += len(line)
+		}
+		if size > externalOfferBytes || len(told) != len(order) {
+			t.Errorf("turned on in the order %v, %d servers take %d bytes, want %d in %d", order, len(told), size, len(order), externalOfferBytes)
+		}
+	}
+}

@@ -118,29 +118,46 @@ func internalOffers(tools []models.Tool) []postoffice.Offer {
 const externalOfferBytes = 32 << 10
 
 // externalOffers are the offers of the tools of servers. A server keeps the form
-// it was told of in, so one that comes later rewrites none that is there.
+// it was told of in, so one that comes later rewrites none that is there, and
+// has the room that those leave.
 func externalOffers(servers []ToolServer, told map[string]string) []postoffice.Offer {
 	var out []postoffice.Offer
+	defined := make([][]postoffice.Offer, len(servers))
 	room := externalOfferBytes
-	for _, server := range servers {
-		if len(server.Tools) == 0 {
-			continue
+	for i, server := range servers {
+		defined[i] = internalOffers(server.Tools)
+		if toldByDefinition(told, server.Name) {
+			room -= sizeOf(defined[i])
 		}
-		defined, size := internalOffers(server.Tools), 0
-		for _, offer := range defined {
-			size += len(offer.Line)
-		}
-		if _, grouped := told[server.Name+postoffice.GroupMark]; grouped || size > room && !toldOfServer(told, server.Name) {
+	}
+	for i, server := range servers {
+		_, grouped := told[server.Name+postoffice.GroupMark]
+		switch size := sizeOf(defined[i]); {
+		case len(server.Tools) == 0:
+		case toldByDefinition(told, server.Name):
+			out = append(out, defined[i]...)
+		case grouped || size > room:
 			out = append(out, groupOffer(server))
-			continue
+		default:
+			room -= size
+			out = append(out, defined[i]...)
 		}
-		room -= size
-		out = append(out, defined...)
 	}
 	return out
 }
 
-func toldOfServer(told map[string]string, server string) bool {
+func sizeOf(offers []postoffice.Offer) int {
+	size := 0
+	for _, offer := range offers {
+		size += len(offer.Line)
+	}
+	return size
+}
+
+func toldByDefinition(told map[string]string, server string) bool {
+	if _, grouped := told[server+postoffice.GroupMark]; grouped {
+		return false
+	}
 	for name := range told {
 		if of, _, ok := contract.MCPToolOf(name); ok && of == server {
 			return true
