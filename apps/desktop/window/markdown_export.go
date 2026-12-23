@@ -1,8 +1,6 @@
 package window
 
 import (
-	"encoding/json"
-	"regexp"
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -115,41 +113,4 @@ func codeSpan(text string) string {
 		text = " " + text + " "
 	}
 	return fence + text + fence
-}
-
-// The marks plainText takes out of Markdown.
-var (
-	mdFence    = regexp.MustCompile("(?m)^ {0,3}(```|~~~).*\n?")
-	mdHeading  = regexp.MustCompile(`(?m)^ {0,3}#{1,6} +`)
-	mdLink     = regexp.MustCompile(`!?\[([^\]]*)\]\([^)]*\)`)
-	mdEmphasis = regexp.MustCompile(`(\*\*|__|~~)`)
-	mdCode     = regexp.MustCompile("`+([^`]*)`+")
-)
-
-// plainText is the text of a reply without the marks of its Markdown: what
-// the person reads, as Copy puts it on the clipboard. Lists and line breaks
-// stay as they are.
-func plainText(md string) string {
-	text := mdFence.ReplaceAllString(md, "")
-	text = mdHeading.ReplaceAllString(text, "")
-	text = mdLink.ReplaceAllString(text, "$1")
-	text = mdEmphasis.ReplaceAllString(text, "")
-	text = mdCode.ReplaceAllString(text, "$1")
-	return strings.TrimSpace(text)
-}
-
-// toolCopy returns the original command or the path a tool read or changed.
-func toolCopy(t *timeline.ToolCall) (command, path string) {
-	var args struct {
-		Path    string `json:"path"`
-		Command string `json:"command"`
-	}
-	_ = json.Unmarshal(t.Args, &args)
-	switch {
-	case t.ToolID == contract.ToolBash && args.Command != "":
-		return args.Command, ""
-	case t.Metadata[contract.MetaPath] != "":
-		return "", t.Metadata[contract.MetaPath]
-	}
-	return "", args.Path
 }

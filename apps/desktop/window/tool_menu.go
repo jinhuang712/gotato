@@ -1,8 +1,11 @@
 package window
 
 import (
+	"encoding/json"
+
 	"github.com/egoist/mygo/ui"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -29,4 +32,20 @@ func (a *App) toolMenu(line ui.Element, cv *conversation, it *timeline.Item, ope
 		}
 		a.opener.fileItem(m, a.toolFile(cv, it.Tool))
 	})
+}
+
+// toolCopy returns the original command or the path a tool read or changed.
+func toolCopy(t *timeline.ToolCall) (command, path string) {
+	var args struct {
+		Path    string `json:"path"`
+		Command string `json:"command"`
+	}
+	_ = json.Unmarshal(t.Args, &args)
+	switch {
+	case t.ToolID == contract.ToolBash && args.Command != "":
+		return args.Command, ""
+	case t.Metadata[contract.MetaPath] != "":
+		return "", t.Metadata[contract.MetaPath]
+	}
+	return "", args.Path
 }

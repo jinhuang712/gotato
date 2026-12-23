@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/markdown/parser"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
@@ -130,23 +129,6 @@ func (replies replyIndex) text(it *timeline.Item) string {
 		return toolDrawn(it.Tool)
 	}
 	return ""
-}
-
-// replyText indexes the words MyGo draws even for replies outside the
-// virtual list. Keep neighboring paragraphs and table cells separate.
-func replyText(source string) string {
-	doc := parser.Parse(source)
-	var text strings.Builder
-	for i := 1; i < doc.Len(); i++ {
-		switch doc.Block(i).Kind {
-		case parser.Paragraph, parser.Heading, parser.TableCell:
-			text.WriteString(parser.PlainText(doc.Inlines(i)))
-			text.WriteByte('\n')
-		case parser.CodeBlock, parser.HTMLBlock, parser.MathBlock:
-			text.WriteString(doc.Lines(i))
-		}
-	}
-	return text.String()
 }
 
 // toolDrawn is the text a tool call's line draws, which is all the find
