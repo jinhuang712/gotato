@@ -47,17 +47,23 @@ func (o *output) text() string {
 	if complete && whole && bytes.HasSuffix(first, []byte("\n")) {
 		how = fmt.Sprintf(" Read them with read, offset=%d and limit=%d.", from, to-from+1)
 	}
-	where := "All of it: " + saved
-	if err != nil {
-		where = "Output not kept, " + err.Error()
-	} else if o.capped {
-		where = fmt.Sprintf("First %d bytes: %s", o.saved, saved)
-	}
-	note := fmt.Sprintf("[Output cut here: lines %d to %d of %d, %d of %d bytes.%s %s]\n", from, to, total, o.total-len(first)-len(last), o.total, how, where)
+	note := fmt.Sprintf("[Output cut here: lines %d to %d of %d, %d of %d bytes.%s %s]\n", from, to, total, o.total-len(first)-len(last), o.total, how, o.kept(saved, err))
 	if !bytes.HasSuffix(first, []byte("\n")) {
 		note = "\n" + note
 	}
 	return string(first) + note + string(last)
+}
+
+// kept says how much of the output the file at saved holds, or why there is
+// none, err. The caller holds o.mu.
+func (o *output) kept(saved string, err error) string {
+	switch {
+	case err != nil:
+		return "Output not kept, " + err.Error()
+	case o.capped:
+		return fmt.Sprintf("First %d bytes: %s", o.saved, saved)
+	}
+	return "All of it: " + saved
 }
 
 // preview returns the two ends of a cut output and whether the tail

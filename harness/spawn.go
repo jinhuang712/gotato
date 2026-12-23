@@ -42,15 +42,7 @@ func (h *Harness) subagentTools(id models.SessionID) []models.Tool {
 
 // spawnTool builds the Harness's spawn tool.
 func (h *Harness) spawnTool() models.Tool {
-	schema, err := models.NewFuncTool(contract.ToolSpawn, spawnDescription,
-		func(context.Context, contract.SpawnArgs) (string, error) { return "", nil })
-	if err != nil {
-		panic(fmt.Sprintf("harness: build %s: %v", contract.ToolSpawn, err))
-	}
-	spec := schema.Spec()
-	spec.Effect = models.ToolEffectDestructive
-	spec.Sequential = false
-	return &proxyTool{spec: spec, run: h.runSpawn}
+	return &proxyTool{run: h.runSpawn, spec: toolSpec[contract.SpawnArgs](contract.ToolSpawn, spawnDescription, models.ToolEffectDestructive)}
 }
 
 func (h *Harness) runSpawn(ctx context.Context, use models.ToolUse, progress models.ToolProgressFunc) (models.ToolResult, error) {

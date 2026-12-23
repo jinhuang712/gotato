@@ -72,17 +72,9 @@ func Suggest(histories []History, again Reread, m Model) *contract.SuggestedCeil
 		return nil
 	}
 	w := workOn(histories, m)
-	if len(w.rows) == 0 {
-		return nil
-	}
 	low, high := max(0, again.mean-again.half), again.mean+again.half
-	size := w.balance(again.mean)
-	atLow, atHigh := w.balance(low), w.balance(high)
-	if math.IsInf(max(size, atLow, atHigh), 1) || math.Abs(atHigh-atLow)/2 > surePart*size {
-		return nil
-	}
-	size = math.Ceil(size/roundTokens) * roundTokens
-	if size == w.now() || size > float64(m.CeilingTokens) {
+	size, known := w.sizeFor(low, again.mean, high)
+	if !known || size == w.now() || size > float64(m.CeilingTokens) {
 		return nil
 	}
 	then, now := w.play(size, again.mean), w.play(w.now(), again.mean)
@@ -98,6 +90,21 @@ func Suggest(histories []History, again Reread, m Model) *contract.SuggestedCeil
 		TimeMore:        -less(w.requests(then, again.mean), w.requests(now, again.mean)),
 		CompactionsMore: -less(float64(then.compactions), float64(now.compactions)),
 	}
+}
+
+// sizeFor is the size that balances the work when mean is read again after a
+// compaction, rounded up. It is known only when the sizes for low and high lie
+// close enough to it.
+func (w work) sizeFor(low, mean, high float64) (size float64, known bool) {
+	if len(w.rows) == 0 {
+		return 0, false
+	}
+	size = w.balance(mean)
+	atLow, atHigh := w.balance(low), w.balance(high)
+	if math.IsInf(max(size, atLow, atHigh), 1) || math.Abs(atHigh-atLow)/2 > surePart*size {
+		return 0, false
+	}
+	return math.Ceil(size/roundTokens) * roundTokens, true
 }
 
 // less is how much less then is than now, as a share of now.

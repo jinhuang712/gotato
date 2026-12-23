@@ -185,14 +185,7 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.Unlock()
 	switch r.Form.Get("grant_type") {
 	case "authorization_code":
-		g, ok := s.codes[r.Form.Get("code")]
-		delete(s.codes, r.Form.Get("code"))
-		sum := sha256.Sum256([]byte(r.Form.Get("code_verifier")))
-		if !ok || base64.RawURLEncoding.EncodeToString(sum[:]) != g.challenge || r.Form.Get("redirect_uri") != g.redirect || r.Form.Get("client_id") != g.client {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_grant"})
-			return
-		}
-		s.issue(w, g.client, g.nonce)
+		s.exchange(w, r.Form)
 	case "refresh_token":
 		if s.settings.RefreshError != "" || r.Form.Get("refresh_token") != s.refresh || r.Form.Get("client_id") != ClientID {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": orDefault(s.settings.RefreshError, "invalid_grant")})
@@ -203,6 +196,19 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unsupported_grant_type"})
 	}
+}
+
+// exchange answers a code once, for the client, the redirect and the verifier
+// it was given to; the caller holds mu.
+func (s *Server) exchange(w http.ResponseWriter, form url.Values) {
+	g, ok := s.codes[form.Get("code")]
+	delete(s.codes, form.Get("code"))
+	sum := sha256.Sum256([]byte(form.Get("code_verifier")))
+	if !ok || base64.RawURLEncoding.EncodeToString(sum[:]) != g.challenge || form.Get("redirect_uri") != g.redirect || form.Get("client_id") != g.client {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_grant"})
+		return
+	}
+	s.issue(w, g.client, g.nonce)
 }
 
 // issue answers a new access and refresh token, and an ID token when nonce

@@ -76,14 +76,7 @@ func (h *Harness) forwardRemoteHTTP(w http.ResponseWriter, r *http.Request, addr
 	resp, handled := h.dialForwardHTTP(w, r, address, forwardRPC)
 	if handled {
 		if resp != nil {
-			defer func() { _ = resp.Body.Close() }()
-			relayResponse(w, resp)
-			if isSessionDelete(r) && resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusMultipleChoices {
-				h.forget(r.PathValue("id"))
-			}
-			if r.Method != http.MethodGet {
-				h.hub.send(contract.NoticeSessions)
-			}
+			h.relayForwarded(w, r, resp)
 		}
 		return true
 	}
@@ -93,6 +86,19 @@ func (h *Harness) forwardRemoteHTTP(w http.ResponseWriter, r *http.Request, addr
 		return true
 	}
 	return false
+}
+
+// relayForwarded answers r with resp, what the Session's own Daemon answered,
+// and notes here what r changed there.
+func (h *Harness) relayForwarded(w http.ResponseWriter, r *http.Request, resp *http.Response) {
+	defer func() { _ = resp.Body.Close() }()
+	relayResponse(w, resp)
+	if isSessionDelete(r) && resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusMultipleChoices {
+		h.forget(r.PathValue("id"))
+	}
+	if r.Method != http.MethodGet {
+		h.hub.send(contract.NoticeSessions)
+	}
 }
 
 // dialForwardHTTP forwards r to address over HTTP and returns the response to

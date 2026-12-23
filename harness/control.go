@@ -18,13 +18,7 @@ var errPausedByUser = models.ErrorOf(models.CodeInvalidState, "harness: the user
 
 // controlTool builds the Harness's tool that controls a helper.
 func (h *Harness) controlTool() models.Tool {
-	schema, err := models.NewFuncTool(contract.ToolControl, controlDescription,
-		func(context.Context, contract.ControlArgs) (string, error) { return "", nil })
-	if err != nil {
-		panic(fmt.Sprintf("harness: build %s: %v", contract.ToolControl, err))
-	}
-	spec := schema.Spec()
-	spec.Effect = models.ToolEffectDestructive
+	spec := toolSpec[contract.ControlArgs](contract.ToolControl, controlDescription, models.ToolEffectDestructive)
 	// Calls of one reply take effect in the order it wrote them.
 	spec.Sequential = true
 	return &proxyTool{spec: spec, run: h.runControl}

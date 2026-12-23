@@ -82,8 +82,13 @@ func checkUpdate(update contract.SessionUpdate) string {
 	if len(update.Steps) > maxSteps {
 		return fmt.Sprintf("There are %d steps; give at most %d.", len(update.Steps), maxSteps)
 	}
+	return checkSteps(update.Steps)
+}
+
+// checkSteps is why a list of steps is refused, or empty.
+func checkSteps(steps []contract.Step) string {
 	inProgress := 0
-	for i, step := range update.Steps {
+	for i, step := range steps {
 		if strings.TrimSpace(step.Label) == "" {
 			return fmt.Sprintf("Step %d has no label.", i+1)
 		}

@@ -170,14 +170,19 @@ func (h *Harness) optionalWorkspaceQuery(r *http.Request) (string, error) {
 }
 
 func mapRuleError(err error) error {
+	return coded(err, rules.ErrNotFound, rules.ErrInvalid, rules.ErrConflict)
+}
+
+// coded gives err the code of the one of a store's errors that it is, so that
+// a Client is answered with the status of that code.
+func coded(err, notFound, invalid, conflict error) error {
 	switch {
-	case errors.Is(err, rules.ErrNotFound):
+	case errors.Is(err, notFound):
 		return models.ErrorOf(models.CodeNotFound, err.Error())
-	case errors.Is(err, rules.ErrInvalid):
+	case errors.Is(err, invalid):
 		return models.ErrorOf(models.CodeInvalidArgument, err.Error())
-	case errors.Is(err, rules.ErrConflict):
+	case errors.Is(err, conflict):
 		return models.ErrorOf(models.CodeInvalidState, err.Error())
-	default:
-		return err
 	}
+	return err
 }

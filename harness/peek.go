@@ -23,15 +23,7 @@ const peekFollowWait = 30 * time.Second
 
 // peekTool builds the Harness's tool that reads another Session.
 func (h *Harness) peekTool() models.Tool {
-	schema, err := models.NewFuncTool(contract.ToolPeek, peekDescription,
-		func(context.Context, contract.PeekArgs) (string, error) { return "", nil })
-	if err != nil {
-		panic(fmt.Sprintf("harness: build %s: %v", contract.ToolPeek, err))
-	}
-	spec := schema.Spec()
-	spec.Effect = models.ToolEffectRead
-	spec.Sequential = false
-	return &proxyTool{spec: spec, run: h.runPeek}
+	return &proxyTool{run: h.runPeek, spec: toolSpec[contract.PeekArgs](contract.ToolPeek, peekDescription, models.ToolEffectRead)}
 }
 
 func (h *Harness) runPeek(ctx context.Context, use models.ToolUse, _ models.ToolProgressFunc) (models.ToolResult, error) {

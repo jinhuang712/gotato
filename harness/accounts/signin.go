@@ -227,11 +227,8 @@ func (p *plan) complete(ctx context.Context, a attempt, cb callback) error {
 	if err != nil {
 		return err
 	}
-	if !slices.Contains(strings.Fields(t.Scope), planScope) {
-		return errNoPlanScope
-	}
-	if t.RefreshToken == "" || t.IDToken == "" {
-		return errors.New("accounts: the ChatGPT sign-in returned no refresh token or no ID token")
+	if err := t.complete(); err != nil {
+		return err
 	}
 	who, err := p.verifyIDToken(ctx, t.IDToken, clientID, a.nonce)
 	if err != nil {
@@ -245,6 +242,18 @@ func (p *plan) complete(ctx context.Context, a attempt, cb callback) error {
 		return err
 	}
 	return p.save(clientID, who, t, listed)
+}
+
+// complete is an error when the answer lacks what a sign-in needs: the right to
+// use the plan, and the tokens that renew it and say whose it is.
+func (t tokenAnswer) complete() error {
+	if !slices.Contains(strings.Fields(t.Scope), planScope) {
+		return errNoPlanScope
+	}
+	if t.RefreshToken == "" || t.IDToken == "" {
+		return errors.New("accounts: the ChatGPT sign-in returned no refresh token or no ID token")
+	}
+	return nil
 }
 
 // client is the client ID the code is exchanged with: the issued one the

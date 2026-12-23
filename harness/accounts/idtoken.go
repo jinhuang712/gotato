@@ -168,10 +168,16 @@ func (p *plan) signingKey(ctx context.Context, kid string) (*rsa.PublicKey, erro
 	return selected, nil
 }
 
+// signsRS256 reports whether the key is one for the signatures of RS256: a key
+// may leave out its algorithm and its use.
+func (k jwk) signsRS256() bool {
+	return k.Kty == "RSA" && (k.Alg == "" || k.Alg == "RS256") && (k.Use == "" || k.Use == "sig")
+}
+
 // rsaKey is the key as an RSA signing key of RS256, and false when it is
 // not one, or weaker than minRSABits.
 func (k jwk) rsaKey() (*rsa.PublicKey, bool) {
-	if k.Kty != "RSA" || (k.Alg != "" && k.Alg != "RS256") || (k.Use != "" && k.Use != "sig") {
+	if !k.signsRS256() {
 		return nil, false
 	}
 	n, err := base64.RawURLEncoding.DecodeString(k.N)

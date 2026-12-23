@@ -67,7 +67,7 @@ func TestChooseByTheFilesTouched(t *testing.T) {
 // model reads, so a change of it plays a task.
 func TestEveryTextOfAToolChoosesATask(t *testing.T) {
 	const root = "../../.."
-	toolText := regexp.MustCompile(` description:"|models\.NewFuncTool|models\.ToolSpec\{\n`)
+	toolText := regexp.MustCompile(` description:"|Description = "|models\.ToolSpec\{\n`)
 	found := 0
 	for _, dir := range []string{"core", "harness", "adapters"} {
 		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, entry fs.DirEntry, err error) error {

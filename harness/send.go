@@ -17,15 +17,7 @@ const sendDescription = "Send a message to another Session in your collaboration
 
 // sendTool builds the Harness's cross-session send tool.
 func (h *Harness) sendTool() models.Tool {
-	schema, err := models.NewFuncTool(contract.ToolSend, sendDescription,
-		func(context.Context, contract.SendArgs) (string, error) { return "", nil })
-	if err != nil {
-		panic(fmt.Sprintf("harness: build %s: %v", contract.ToolSend, err))
-	}
-	spec := schema.Spec()
-	spec.Effect = models.ToolEffectDestructive
-	spec.Sequential = false
-	return &proxyTool{spec: spec, run: h.runSend}
+	return &proxyTool{run: h.runSend, spec: toolSpec[contract.SendArgs](contract.ToolSend, sendDescription, models.ToolEffectDestructive)}
 }
 
 type validatedSend struct {
@@ -93,12 +85,18 @@ func validateSend(callerID string, args contract.SendArgs) (validatedSend, strin
 	if errMsg != "" {
 		return validatedSend{}, errMsg
 	}
-	token := strings.TrimSpace(args.ReplyTo)
+	send := validatedSend{to: to, message: msg, delivery: delivery, kind: kind, mode: mode, expect: expect, token: strings.TrimSpace(args.ReplyTo)}
 	// [CONTRACT] A reply becomes the result of the waiting call: it enters no queue and can ask for nothing back.
-	if token != "" && (mode != contract.SendModeAsync || delivery != contract.SendDeliverySteer || expect != contract.SendExpectNotifyOnly) {
+	if send.token != "" && !send.byDefault() {
 		return validatedSend{}, "a send with reply_to only answers the waiting session; omit mode, delivery and expect."
 	}
-	return validatedSend{to: to, message: msg, delivery: delivery, kind: kind, mode: mode, expect: expect, token: token}, ""
+	return send, ""
+}
+
+// byDefault reports whether the message goes as one does that names no mode,
+// delivery or expect.
+func (s validatedSend) byDefault() bool {
+	return s.mode == contract.SendModeAsync && s.delivery == contract.SendDeliverySteer && s.expect == contract.SendExpectNotifyOnly
 }
 
 // validateSendMode fills in mode, and the expect that goes with it.

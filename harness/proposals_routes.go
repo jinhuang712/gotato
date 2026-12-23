@@ -95,14 +95,5 @@ func decodeOptionalJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 }
 
 func mapProposalError(err error) error {
-	switch {
-	case errors.Is(err, proposals.ErrNotFound):
-		return models.ErrorOf(models.CodeNotFound, err.Error())
-	case errors.Is(err, proposals.ErrInvalid):
-		return models.ErrorOf(models.CodeInvalidArgument, err.Error())
-	case errors.Is(err, proposals.ErrConflict):
-		return models.ErrorOf(models.CodeInvalidState, err.Error())
-	default:
-		return err
-	}
+	return coded(err, proposals.ErrNotFound, proposals.ErrInvalid, proposals.ErrConflict)
 }
