@@ -17,7 +17,10 @@ func TestACallThroughCallIsOpenedAndGoesBackAsWritten(t *testing.T) {
 	cases := map[string]struct{ written, tool, arguments string }{
 		"plain":               {`{"name":"crm.find","parameters":{"number":"C-1"}}`, "crm.find", `{"number":"C-1"}`},
 		"spaces and order":    {"{ \"parameters\" : {\"a\": [1, 2], \"b\":\"\\u00e9\"} ,\n \"name\" : \"crm.find\" }", "crm.find", "{\"a\": [1, 2], \"b\":\"\\u00e9\"}"},
-		"a member beside":     {`{"name":"crm.find","parameters":{},"tool_call_recap":"look"}`, "crm.find", `{}`},
+		"a recap beside":      {`{"name":"crm.find","parameters":{},"tool_call_recap":"look"}`, "crm.find", `{}`},
+		"another member":      {`{"name":"crm.find","arguments":{"number":"C-1"}}`, "call", `{"name":"crm.find","arguments":{"number":"C-1"}}`},
+		"members of the tool": {`{"name":"crm.find","number":"C-1"}`, "call", `{"name":"crm.find","number":"C-1"}`},
+		"one member too many": {`{"name":"crm.find","parameters":{},"number":"C-1"}`, "call", `{"name":"crm.find","parameters":{},"number":"C-1"}`},
 		"no arguments":        {`{"name":"skill.release"}`, "skill.release", `{}`},
 		"null":                {`{"name":"skill.release","parameters":null}`, "skill.release", `{}`},
 		"written as a string": {`{"name":"crm.find","parameters":"{\"number\":\"C-1\"}"}`, "crm.find", `{"number":"C-1"}`},
@@ -48,6 +51,7 @@ func TestACallThroughCallIsACallOfItsTool(t *testing.T) {
 	model := &recordingModel{scripts: [][]models.ModelEvent{
 		through("c", `{"name":"orders.lookup","parameters":{}}`),
 		through("bad", `{"parameters":{}}`),
+		through("flat", `{"name":"orders.lookup","arguments":{"id":7}}`),
 		finalScript("done"),
 	}}
 	agent := newSearchSession(t, model, WithToolSet(set))
@@ -62,6 +66,9 @@ func TestACallThroughCallIsACallOfItsTool(t *testing.T) {
 	}
 	if result := resultOf(t, model, 2, "bad"); result.Executed || !strings.Contains(result.SafeError, "tool") {
 		t.Errorf("a call that names no tool came to %+v", result)
+	}
+	if result := resultOf(t, model, 3, "flat"); result.Executed || !strings.Contains(result.SafeError, "arguments is not allowed; allowed: name, parameters") {
+		t.Errorf("a call with its arguments under another name came to %+v", result)
 	}
 	for _, message := range model.requests[1] {
 		for _, call := range message.ToolCalls {

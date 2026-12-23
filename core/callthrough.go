@@ -43,7 +43,8 @@ func openCalls(reply models.Message) models.Message {
 
 // openCall turns a call made through call into the call of the Tool it names,
 // and keeps what the Model wrote in its Envelope. A call whose arguments cannot
-// be read stays as it is, and fails like any call with bad arguments.
+// be read, or hold a member that call does not take, stays as it is and fails
+// like any call with bad arguments, so the Model reads what to write instead.
 func openCall(call models.ToolCall) models.ToolCall {
 	if call.ToolID != models.CallToolName || !json.Valid(call.Arguments) {
 		return call
@@ -88,7 +89,9 @@ func readCall(written []byte) (called calledTool, ok bool) {
 }
 
 // readMember reads the next member of the object in written, and keeps the two
-// that call has. ok is false when it cannot be read.
+// that call has. ok is false when it cannot be read, or is none that a call
+// takes: a Model may write its arguments as another member, and the Tool would
+// run without them.
 func (c *calledTool) readMember(decoder *json.Decoder, written []byte) (ok bool) {
 	key, err := decoder.Token()
 	if err != nil {
@@ -104,7 +107,7 @@ func (c *calledTool) readMember(decoder *json.Decoder, written []byte) (ok bool)
 	case "parameters":
 		return c.take(written, value, int(decoder.InputOffset()))
 	}
-	return true
+	return key == ToolCallRecapArgument
 }
 
 // take keeps value, which ends at end of written, as the arguments. A model may
