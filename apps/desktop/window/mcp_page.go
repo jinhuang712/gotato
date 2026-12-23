@@ -25,7 +25,7 @@ func (a *App) mcpSessionPage(cv *conversation) {
 	v := &mcpSession{
 		kit: a.kit, daemon: a.daemon, changed: a.mcp.changed, picker: &a.picker, manage: a.openMCPSettings,
 		cv: cv, list: ui.NewSignalFunc(cv.servers, nil),
-		tab: ui.NewSignal(mcpTabServers), problem: ui.NewSignal(""),
+		tab: ui.NewSignal(mcpTabServers), problem: ui.NewSignal(""), refusal: ui.NewSignal(""),
 	}
 	v.uses = ui.NewMemoFunc(func() mcpUses {
 		cv.historyRevision()
@@ -41,9 +41,11 @@ func (a *App) mcpSessionPage(cv *conversation) {
 }
 
 func (v *mcpSession) page() {
-	ui.Show(func() bool { return v.problem.Get() != "" }, func() {
-		ui.Text(v.problem.Get).Style(s.FontSize(sizeCaption), s.TextColor(v.look.bad), s.Margin(0, 0, gapLoose, 0))
-	})
+	for _, wrong := range []*ui.Signal[string]{v.refusal, v.problem} {
+		ui.Show(func() bool { return wrong.Get() != "" }, func() {
+			ui.Text(wrong.Get).Style(s.FontSize(sizeCaption), s.TextColor(v.look.bad), s.Margin(0, 0, gapLoose, 0))
+		})
+	}
 	ui.Show(func() bool { return v.list.Get() != nil }, func() {
 		v.head()
 		v.tabs()

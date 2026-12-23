@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -87,29 +88,68 @@ func TestARefusedMCPSwitchGoesBack(t *testing.T) {
 	if !r.shows("Connected · 7 of 8 tools") {
 		t.Errorf("the server shows as off: %q", r.tt.Texts())
 	}
+
+	// The reason stays while the page goes on reading, until the next change.
+	before := r.mcpReads()
+	r.app.noticed(contract.Notice{Kind: contract.NoticeMCPServers})
+	settle(r.tt)
+	r.until("two more reads", func() bool { return r.mcpReads() >= before+2 })
+	if !r.shows("The server could not be changed") {
+		t.Errorf("a read took the reason away: %q", r.tt.Texts())
+	}
+	r.daemon.mcp.mu.Lock()
+	r.daemon.mcp.refuse = ""
+	r.daemon.mcp.mu.Unlock()
+	r.clickNamed("github in this conversation")
+	r.until("the change", func() bool { changes, _ := r.daemon.mcp.sent(); return len(changes) == 1 })
+	if r.shows("The server could not be changed") {
+		t.Error("the reason outlived the next change")
+	}
+}
+
+// mcpReads is how often the Daemon was asked for the servers of a conversation.
+func (r *rig) mcpReads() int {
+	r.daemon.mcp.mu.Lock()
+	defer r.daemon.mcp.mu.Unlock()
+	return r.daemon.mcp.reads
+}
+
+// A Daemon slower than the page asks is let answer, and its list is shown.
+func TestTheMCPPageWaitsForASlowDaemon(t *testing.T) {
+	r := mcpSessionRig(t)
+	answer := make(chan struct{})
+	r.daemon.mcp.mu.Lock()
+	r.daemon.mcp.slow = answer
+	r.daemon.mcp.session = slices.Clone(r.daemon.mcp.session)
+	r.daemon.mcp.session[0].Off = true
+	before := r.daemon.mcp.reads
+	r.daemon.mcp.mu.Unlock()
+	r.until("a read that waits", func() bool { return r.mcpReads() > before })
+	began := time.Now()
+	r.until("the page would ask again", func() bool { return time.Since(began) > mcpEvery+mcpEvery/4 })
+	if got := r.mcpReads() - before; got != 1 {
+		t.Errorf("%d reads wait at once, want one", got)
+	}
+	close(answer)
+	r.until("the list", func() bool { return !r.shows("Connected · 7 of 8 tools") })
 }
 
 // The page reads again at a notice, and no more once it closed.
 func TestTheMCPPageReadsWhileItIsOpen(t *testing.T) {
 	r := mcpSessionRig(t)
-	reads := func() int {
-		r.daemon.mcp.mu.Lock()
-		defer r.daemon.mcp.mu.Unlock()
-		return r.daemon.mcp.reads
-	}
-	before := reads()
+	before := r.mcpReads()
 	r.app.noticed(contract.Notice{Kind: contract.NoticeMCPServers})
 	settle(r.tt)
-	r.until("a read after the notice", func() bool { return reads() > before })
+	r.until("a read after the notice", func() bool { return r.mcpReads() > before })
 	r.tt.Key(0, ui.KeyEscape)
 	settle(r.tt)
 	if r.app.panes.showsContext() {
 		t.Fatal("Escape left the page open")
 	}
-	before = reads()
+	before = r.mcpReads()
 	r.app.noticed(contract.Notice{Kind: contract.NoticeMCPServers})
 	settle(r.tt)
-	if after := reads(); after != before {
+	if after := r.mcpReads(); after != before {
 		t.Errorf("%d reads after the page closed", after-before)
 	}
 }

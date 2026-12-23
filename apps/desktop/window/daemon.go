@@ -3,6 +3,7 @@ package window
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 // errNoDaemon answers every call of a window whose Daemon did not start.
@@ -42,5 +43,25 @@ func tell(d *daemon, call func(ctx context.Context) error, then func(err error))
 			err = call(d.ctx)
 		}
 		d.post(func() { then(err) })
+	}()
+}
+
+// every runs do on the UI thread at each interval until ctx ends.
+func (d *daemon) every(ctx context.Context, interval time.Duration, do func()) {
+	go func() {
+		tick := time.NewTicker(interval)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+				d.post(func() {
+					if ctx.Err() == nil {
+						do()
+					}
+				})
+			}
+		}
 	}()
 }

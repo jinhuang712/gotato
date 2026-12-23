@@ -27,6 +27,8 @@ type fakeMCP struct {
 	// counts how often it was asked for.
 	session []contract.SessionMCPServer
 	reads   int
+	// slow holds back the answer of each such read until it is closed, when set.
+	slow chan struct{}
 }
 
 // at is the place of a server in the list, or -1. The caller holds mu.
@@ -349,8 +351,14 @@ func TestMCPConnectKeepsSavedStateWhenCheckFails(t *testing.T) {
 func (d *fakeDaemon) SessionMCPServers(context.Context, string) ([]contract.SessionMCPServer, error) {
 	f := &d.mcp
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	f.reads++
+	slow := f.slow
+	f.mu.Unlock()
+	if slow != nil {
+		<-slow
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.session == nil {
 		f.session = []contract.SessionMCPServer{}
 		for _, server := range f.list.Servers {

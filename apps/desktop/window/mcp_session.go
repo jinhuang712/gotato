@@ -34,15 +34,20 @@ type mcpSession struct {
 
 	// list is the servers as the Daemon last gave them for the conversation,
 	// nil before it did.
-	list    *ui.Signal[[]contract.SessionMCPServer]
-	uses    *ui.Memo[mcpUses]
-	tab     *ui.Signal[int]
+	list *ui.Signal[[]contract.SessionMCPServer]
+	uses *ui.Memo[mcpUses]
+	tab  *ui.Signal[int]
+	// problem is why the last read failed, and refusal why a change did. The
+	// refusal stays until the person makes the next change.
 	problem *ui.Signal[string]
+	refusal *ui.Signal[string]
 	// reading numbers the reads and the changes, so that the answer of an
 	// older one does not replace a newer. changing counts the changes that have
 	// no answer yet: no read starts meanwhile, since each answers with the list.
+	// waiting counts the reads that have no answer yet.
 	reading  uint64
 	changing int
+	waiting  int
 	width    func() float32
 }
 
@@ -55,30 +60,27 @@ func (v *mcpSession) follow() {
 	ctx, stop := context.WithCancel(v.daemon.ctx)
 	ui.OnCleanup(stop)
 	ui.Watch(v.changed.Get, func(uint64, uint64) { v.read(ctx) })
-	go func() {
-		tick := time.NewTicker(mcpEvery)
-		defer tick.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-tick.C:
-				v.daemon.post(func() {
-					if ctx.Err() == nil {
-						v.read(ctx)
-					}
-				})
-			}
+	v.daemon.every(ctx, mcpEvery, func() {
+		// [LIVENESS] a read makes the one before stale, so with a Daemon slower than mcpEvery no answer would ever count.
+		if v.waiting == 0 {
+			v.read(ctx)
 		}
-	}()
+	})
 }
 
 func (v *mcpSession) read(ctx context.Context) {
 	if v.changing > 0 {
 		return
 	}
-	v.ask(ctx, "Could not load the MCP servers", func() ([]contract.SessionMCPServer, error) {
+	v.waiting++
+	v.ask(ctx, func() ([]contract.SessionMCPServer, error) {
 		return v.daemon.SessionMCPServers(ctx, v.cv.id)
+	}, func(err error) {
+		v.waiting--
+		v.problem.Set("")
+		if err != nil {
+			v.problem.Set(problemOf("Could not load the MCP servers", err))
+		}
 	})
 }
 
@@ -93,38 +95,40 @@ func (v *mcpSession) turn(name string, on bool) {
 	}
 	before := v.list.Peek()
 	v.list.Set(servers)
+	v.refusal.Set("")
 	ctx := v.daemon.ctx
 	v.changing++
-	v.ask(ctx, "The server could not be changed", func() ([]contract.SessionMCPServer, error) {
-		defer v.daemon.post(func() { v.changing-- })
+	v.ask(ctx, func() ([]contract.SessionMCPServer, error) {
 		answer, err := v.daemon.SetSessionMCPServer(ctx, v.cv.id, contract.SetSessionMCPServer{Name: name, Off: !on})
 		if err != nil {
 			return before, err
 		}
 		return answer, nil
+	}, func(err error) {
+		v.changing--
+		if err != nil {
+			v.refusal.Set(problemOf("The server could not be changed", err))
+		}
 	})
 }
 
-// ask runs one call off the UI thread and shows its list, and what went wrong.
-func (v *mcpSession) ask(ctx context.Context, failed string, call func() ([]contract.SessionMCPServer, error)) {
+// ask runs one call off the UI thread, shows its list and has done tell how it
+// went.
+func (v *mcpSession) ask(ctx context.Context, call func() ([]contract.SessionMCPServer, error), done func(error)) {
 	v.reading++
 	reading := v.reading
 	go func() {
 		list, err := call()
 		v.daemon.post(func() {
-			// [CONCURRENCY] a read begun before a change can answer after it.
-			if ctx.Err() != nil || reading != v.reading {
+			if ctx.Err() != nil {
 				return
 			}
-			if list != nil {
+			// [CONCURRENCY] a read begun before a change can answer after it.
+			if list != nil && reading == v.reading {
 				v.cv.servers = list
 				v.list.Set(list)
 			}
-			if err != nil {
-				v.problem.Set(problemOf(failed, err))
-				return
-			}
-			v.problem.Set("")
+			done(err)
 		})
 	}()
 }
