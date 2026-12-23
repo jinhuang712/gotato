@@ -47,7 +47,7 @@ func (h *Harness) getSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	info := rec.Info()
-	f := h.sessions.view(id, factsOfInfo(info))
+	f := h.sessions.view(id, h.factsOfInfo(info))
 	writeJSON(w, http.StatusOK, h.sessionInfo(r.Context(), info, f, nil))
 }
 
@@ -125,7 +125,7 @@ func (h *Harness) collectSessionPage(ctx context.Context, filter sessionPageFilt
 			return contract.SessionList{}, err
 		}
 		for _, info := range page.Infos {
-			f := h.sessions.view(info.ID, factsOfInfo(info))
+			f := h.sessions.view(info.ID, h.factsOfInfo(info))
 			item := h.sessionInfo(ctx, info, f, liveCache)
 			if !filter.includeHelpers && item.IsHelper() {
 				continue
@@ -194,7 +194,7 @@ func (h *Harness) filesInUse(ctx context.Context) (map[string]bool, error) {
 	}
 	used := make(map[string]bool, len(infos))
 	for _, info := range infos {
-		used[factsOfInfo(info).filesOf(info.ID)] = true
+		used[h.factsOfInfo(info).filesOf(info.ID)] = true
 	}
 	return used, nil
 }

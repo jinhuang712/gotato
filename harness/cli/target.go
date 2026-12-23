@@ -6,7 +6,6 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/internal/folder"
 )
 
 // sessionFor is the Session the prompts go to, and the number of the last
@@ -53,8 +52,7 @@ func newestOf(ctx context.Context, c *client.Client, workspace string) (string, 
 		return "", err
 	}
 	for _, s := range sessions {
-		// A Session stored before may hold the path of a link to the folder.
-		if !s.IsHelper() && (s.Parent == "" || s.SpawnMode == contract.SpawnModeDetach) && folder.Real(s.Workspace) == workspace {
+		if !s.IsHelper() && (s.Parent == "" || s.SpawnMode == contract.SpawnModeDetach) && s.Workspace == workspace {
 			return s.ID, nil
 		}
 	}

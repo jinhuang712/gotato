@@ -134,7 +134,7 @@ func checkLimit(limit int) error {
 func sessionList(rows []contract.SessionInfo, dir string, limit int) contract.SessionList {
 	out := contract.SessionList{Sessions: []contract.SessionInfo{}}
 	for _, row := range rows {
-		if dir != "" && folder.Real(row.Workspace) != dir {
+		if dir != "" && row.Workspace != dir {
 			continue
 		}
 		if row.Last != nil {

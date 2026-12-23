@@ -30,11 +30,14 @@ type transcriptFlusher interface {
 // harnessSegments builds Segments like compaction.CodeSegments while stripping
 // the text of rebased workspace and configuration notices so closed Segments
 // carry no stale rules or workspace blocks, preserving call group numbering.
-type harnessSegments struct{}
+type harnessSegments struct {
+	// nameWorkspace names the stored workspace, whose files are told by their paths in it.
+	nameWorkspace func(stored string) string
+}
 
 var _ compaction.Builder = harnessSegments{}
 
-func (harnessSegments) Build(closed []models.Message, info compaction.SegmentInfo) (core.Segment, error) {
+func (b harnessSegments) Build(closed []models.Message, info compaction.SegmentInfo) (core.Segment, error) {
 	filtered := make([]models.Message, len(closed))
 	for i, m := range closed {
 		if m.Role == models.RoleNotice && m.Notice != nil && isRebasedNotice(m.Notice.Kind) {
@@ -45,7 +48,8 @@ func (harnessSegments) Build(closed []models.Message, info compaction.SegmentInf
 	changed, more := timeline.Changes(closed)
 	var workspace string
 	if len(changed) > 0 && info.Get != nil {
-		workspace, _ = info.Get(contract.SessionWorkspace)
+		stored, _ := info.Get(contract.SessionWorkspace)
+		workspace = b.nameWorkspace(stored)
 	}
 	facts := changedFiles(info.Number, workspace, changed, more)
 	return compaction.CodeSegments{}.BuildWithFacts(filtered, info, facts)

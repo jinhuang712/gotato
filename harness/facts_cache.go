@@ -200,7 +200,7 @@ func (h *Harness) refreshFacts(ctx context.Context, id string) (facts, error) {
 	if err != nil {
 		return facts{}, fmt.Errorf("harness: read session %s: %w", id, err)
 	}
-	return h.remember(id, factsOfDoc(doc)), nil
+	return h.remember(id, h.factsOfDoc(doc)), nil
 }
 
 // reread reads the facts of a Session from the store again before a Run:
@@ -210,12 +210,12 @@ func (h *Harness) reread(ctx context.Context, id string) (facts, error) {
 	if err != nil {
 		return facts{}, fmt.Errorf("harness: read session %s: %w", id, err)
 	}
-	return h.remember(id, factsOfRecord(rec)), nil
+	return h.remember(id, h.factsOfRecord(rec)), nil
 }
 
 // factsOfRecord reads the facts of a Session a Run is about to start in.
-func factsOfRecord(rec *record.Record) facts {
-	f := factsOfInfo(rec.Info())
+func (h *Harness) factsOfRecord(rec *record.Record) facts {
+	f := h.factsOfInfo(rec.Info())
 	f.epoch = rec.RecordEpoch()
 	f.stopped = lostStop(rec)
 	f.segment = rec.NextSegment() - 1

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -76,17 +75,14 @@ func TestDirectPromptAndJSONFromStdin(t *testing.T) {
 	}
 }
 
-func TestDesktopWorkspaceByAlias(t *testing.T) {
-	dir := t.TempDir()
-	alias := filepath.Join(t.TempDir(), "linked")
-	if err := os.Symlink(dir, alias); err != nil {
-		t.Skip(err)
-	}
-	path, err := folder.Resolve(dir)
+// The Daemon says the folder of a Session by its real path, which is what a
+// folder a person names is turned into.
+func TestAListOfAFolderHoldsItsSessions(t *testing.T) {
+	path, err := folder.Resolve(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows := []contract.SessionInfo{{ID: "original", Workspace: alias}, {ID: "other", Workspace: t.TempDir()}}
+	rows := []contract.SessionInfo{{ID: "original", Workspace: path}, {ID: "other", Workspace: t.TempDir()}}
 	if got := sessionList(rows, path, 0).Sessions; len(got) != 1 || got[0].ID != "original" {
 		t.Fatalf("directory filter: %+v", got)
 	}

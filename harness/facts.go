@@ -74,8 +74,8 @@ type factsInput struct {
 }
 
 // factsOfInfo reads the facts of a Session from its stored Info summary.
-func factsOfInfo(info record.Info) facts {
-	return buildFacts(factsInput{
+func (h *Harness) factsOfInfo(info record.Info) facts {
+	return h.buildFacts(factsInput{
 		metadata:  info.Metadata,
 		runs:      info.Runs,
 		createdAt: info.CreatedAt,
@@ -83,13 +83,13 @@ func factsOfInfo(info record.Info) facts {
 }
 
 // factsOfDoc reads the facts of a Session from its Document snapshot.
-func factsOfDoc(doc record.Document) facts {
-	f := buildFacts(factsInput{metadata: doc.Metadata, runs: len(doc.Runs), createdAt: doc.CreatedAt})
+func (h *Harness) factsOfDoc(doc record.Document) facts {
+	f := h.buildFacts(factsInput{metadata: doc.Metadata, runs: len(doc.Runs), createdAt: doc.CreatedAt})
 	f.epoch = doc.RecordEpoch
 	return f
 }
 
-func buildFacts(in factsInput) facts {
+func (h *Harness) buildFacts(in factsInput) facts {
 	metadata := in.metadata
 	model, effort := parseProfile(metadata[agentKey])
 	depth, _ := strconv.Atoi(metadata[contract.SessionSpawnDepth])
@@ -97,7 +97,7 @@ func buildFacts(in factsInput) facts {
 		ran:          in.runs > 0,
 		runs:         in.runs,
 		createdAt:    in.createdAt,
-		workspace:    metadata[contract.SessionWorkspace],
+		workspace:    h.nameWorkspace(metadata[contract.SessionWorkspace]),
 		title:        metadata[contract.SessionTitle],
 		parent:       metadata[contract.SessionParent],
 		model:        model,

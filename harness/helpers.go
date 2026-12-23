@@ -58,7 +58,7 @@ func (h *Harness) helpers(w http.ResponseWriter, r *http.Request) {
 			writeError(w, err)
 			return
 		}
-		facts := h.sessions.view(info.ID, factsOfInfo(info))
+		facts := h.sessions.view(info.ID, h.factsOfInfo(info))
 		list.Helpers = append(list.Helpers, contract.Helper{
 			SessionInfo: h.sessionInfo(r.Context(), info, facts, nil),
 			Usage:       usageByModel(requests, rates),

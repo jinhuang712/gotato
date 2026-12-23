@@ -138,7 +138,7 @@ func (h *Harness) readSessionInfo(ctx context.Context, id string) (contract.Sess
 		return contract.SessionInfo{}, err
 	}
 	info := rec.Info()
-	f := h.sessions.view(id, factsOfInfo(info))
+	f := h.sessions.view(id, h.factsOfInfo(info))
 	return h.sessionInfo(ctx, info, f, nil), nil
 }
 

@@ -182,7 +182,7 @@ func (h *Harness) verifyRunSession(ctx context.Context, id, wantEpoch string) (f
 			Retryable: true,
 		}
 	}
-	return h.remember(id, factsOfRecord(rec)), nil
+	return h.remember(id, h.factsOfRecord(rec)), nil
 }
 
 func (h *Harness) runUpdate(id string, run plannedRun, versions string) map[string]string {

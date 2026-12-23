@@ -60,7 +60,7 @@ func TestClosedSegmentKeepsCommittedFileChanges(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	c := compaction.Compactor{Builder: harnessSegments{}, Cut: compaction.TailBudget{TailTokens: 1}}
+	c := compaction.Compactor{Builder: harnessSegments{nameWorkspace: (&Harness{}).nameWorkspace}, Cut: compaction.TailBudget{TailTokens: 1}}
 	res, err := compaction.Compact(context.Background(), rec, c, compaction.CompactConfig{})
 	if err != nil || !res.Replaced {
 		t.Fatalf("compact = %+v, %v", res, err)

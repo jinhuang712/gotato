@@ -41,7 +41,7 @@ func (h *Harness) createSession(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	f := h.resetFacts(info.ID, factsOfInfo(info))
+	f := h.resetFacts(info.ID, h.factsOfInfo(info))
 	h.hub.send(contract.NoticeSessions)
 	writeJSON(w, http.StatusCreated, h.infoOf(info, f))
 }
@@ -87,4 +87,13 @@ func (h *Harness) resolveWorkspace(asked string) (string, error) {
 		return asked, nil
 	}
 	return h.cfg.ResolveWorkspace(asked)
+}
+
+// nameWorkspace names a stored workspace through Config.NameWorkspace, or keeps
+// it unchanged when none is configured.
+func (h *Harness) nameWorkspace(stored string) string {
+	if h.cfg.NameWorkspace == nil || stored == "" {
+		return stored
+	}
+	return h.cfg.NameWorkspace(stored)
 }

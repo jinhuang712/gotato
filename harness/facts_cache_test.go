@@ -250,7 +250,7 @@ func TestFactsCachePruneLosesNoRenameDuringAnAdmission(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			read := factsOfRecord(rec)
+			read := h.factsOfRecord(rec)
 			if _, err := h.factsForMutation(t.Context(), id); err != nil {
 				t.Fatal(err)
 			}

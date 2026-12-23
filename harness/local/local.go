@@ -176,6 +176,7 @@ func (l *Local) harnessConfig(cfg Config, d services) harness.Config {
 		Proposals:        proposalSvc,
 		Experimental:     experimental.New(cfg.GlobalDir),
 		ResolveWorkspace: localWorkspace,
+		NameWorkspace:    folder.Real,
 		ToolProvider:     cfg.ToolProvider,
 		Forget:           l.forget,
 		SweepScratch:     l.sandbox.Sweep,

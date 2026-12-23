@@ -128,6 +128,12 @@ type Config struct {
 	// (including empty or logical identifiers) without touching the local
 	// filesystem.
 	ResolveWorkspace func(asked string) (string, error)
+	// NameWorkspace is the name of the workspace a stored Session has, for all
+	// who ask, such as the real path of a folder that was opened through a link.
+	// It gives a name of ResolveWorkspace back unchanged. Every read of a Session
+	// asks it, so it asks no service and refuses nothing. Nil keeps what is
+	// stored.
+	NameWorkspace func(stored string) string
 	// Search handles GET RouteSearch when set (for example, backed by a
 	// database full-text index). Nil falls back to scanning the newest
 	// Sessions in memory.

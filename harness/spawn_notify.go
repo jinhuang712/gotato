@@ -126,7 +126,7 @@ func (h *Harness) reporterFacts(childID string) facts {
 	if err != nil {
 		return known
 	}
-	return h.sessions.view(childID, factsOfDoc(doc))
+	return h.sessions.view(childID, h.factsOfDoc(doc))
 }
 
 func (h *Harness) markNotified(childID string) {

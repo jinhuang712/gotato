@@ -91,7 +91,7 @@ func (h *Harness) storeOneTitleLeft(ctx context.Context, id string, pending pend
 	var filtered map[string]string
 	check := func(rec *record.Record) error {
 		info := rec.Info()
-		filtered = pending.filterFor(factsOfInfo(info))
+		filtered = pending.filterFor(h.factsOfInfo(info))
 		if len(filtered) == 0 {
 			return errPendingSuperseded
 		}

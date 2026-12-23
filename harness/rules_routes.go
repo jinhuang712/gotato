@@ -56,7 +56,7 @@ func (h *Harness) sessionFolders(ctx context.Context) ([]string, error) {
 	}
 	var folders []string
 	for _, info := range infos {
-		if dir := h.sessions.view(info.ID, factsOfInfo(info)).workspace; dir != "" && !slices.Contains(folders, dir) {
+		if dir := h.sessions.view(info.ID, h.factsOfInfo(info)).workspace; dir != "" && !slices.Contains(folders, dir) {
 			folders = append(folders, dir)
 		}
 	}
