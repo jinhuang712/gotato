@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"maps"
 	"sync"
 	"time"
 
@@ -15,7 +16,7 @@ import (
 type MemoryStore struct {
 	mu        sync.Mutex
 	records   map[string]*memoryRecord
-	instances map[string]memoryInstance
+	instances map[string]timedRow
 	now       func() time.Time
 }
 
@@ -24,42 +25,10 @@ type memoryRecord struct {
 	header  record.Header
 }
 
-type memoryInstance struct {
-	row     InstanceRow
-	expires time.Time
-}
-
-// Option configures NewMemoryStore and NewFileStore.
-type Option func(*storeConfig)
-
-type storeConfig struct {
-	now func() time.Time
-}
-
-// WithClock sets the clock that times Liveness rows, in place of the
-// machine's. A test that moves a clock by hand moves the time a row expires by,
-// so it never sleeps to see one expire.
-func WithClock(now func() time.Time) Option {
-	return func(c *storeConfig) { c.now = now }
-}
-
-func newStoreConfig(options []Option) storeConfig {
-	config := storeConfig{now: time.Now}
-	for _, option := range options {
-		if option != nil {
-			option(&config)
-		}
-	}
-	if config.now == nil {
-		config.now = time.Now
-	}
-	return config
-}
-
 // NewMemoryStore creates an empty MemoryStore.
 func NewMemoryStore(options ...Option) *MemoryStore {
 	config := newStoreConfig(options)
-	return &MemoryStore{records: map[string]*memoryRecord{}, instances: map[string]memoryInstance{}, now: config.now}
+	return &MemoryStore{records: map[string]*memoryRecord{}, instances: map[string]timedRow{}, now: config.now}
 }
 
 // Create implements Records.
@@ -96,10 +65,8 @@ func (m *MemoryStore) Append(ctx context.Context, id string, after uint64, entri
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	rec, ok := m.records[id]
-	if !ok {
-		return record.ErrNotFound
-	}
-	if rec.header.Epoch != h.Epoch {
+	// [OWNERSHIP] a Record of another epoch was created again under the ID, and is not the writer's.
+	if !ok || rec.header.Epoch != h.Epoch {
 		return record.ErrNotFound
 	}
 	if uint64(len(rec.entries)) != after {
@@ -153,7 +120,7 @@ func (m *MemoryStore) Log(ctx context.Context, id string, after uint64, limit in
 }
 
 // List implements Lister: a page of the Records, the most recently updated
-// first, 100 when the query names no Limit.
+// first, of defaultListLimit when the query names no Limit.
 func (m *MemoryStore) List(ctx context.Context, q ListQuery) (ListPage, error) {
 	if err := ctx.Err(); err != nil {
 		return ListPage{}, err
@@ -199,10 +166,10 @@ func (m *MemoryStore) Beat(ctx context.Context, row InstanceRow, ttl time.Durati
 		return nil
 	}
 	now := m.now()
-	if current, ok := m.instances[row.ID]; ok && !now.Before(current.expires) {
+	if current, ok := m.instances[row.ID]; ok && current.expired(now) {
 		return ErrExpired
 	}
-	m.instances[row.ID] = memoryInstance{row: row, expires: now.Add(ttl)}
+	m.instances[row.ID] = timedRow{Row: row, Expires: now.Add(ttl)}
 	return nil
 }
 
@@ -213,11 +180,34 @@ func (m *MemoryStore) Instance(ctx context.Context, id string) (InstanceState, e
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	current, ok := m.instances[id]
-	if !ok {
-		return InstanceState{ID: id}, nil
+	// An unknown Instance has the zero row, which is expired.
+	return m.instances[id].state(id, m.now()), nil
+}
+
+// cloneEntries copies entries, Data included, so a store and its caller never
+// share bytes.
+func cloneEntries(entries []record.Entry) []record.Entry {
+	out := make([]record.Entry, len(entries))
+	for i, entry := range entries {
+		out[i] = entry
+		out[i].Data = append([]byte(nil), entry.Data...)
 	}
-	return InstanceState{ID: id, Alive: m.now().Before(current.expires), Draining: current.row.Draining, Address: current.row.Address}, nil
+	return out
+}
+
+// cloneHeader copies h, so a store and its caller never share bytes.
+func cloneHeader(h record.Header) record.Header {
+	h.Info = cloneInfo(h.Info)
+	return h
+}
+
+func cloneInfo(info record.Info) record.Info {
+	info.Metadata = maps.Clone(info.Metadata)
+	if info.LastRun != nil {
+		last := *info.LastRun
+		info.LastRun = &last
+	}
+	return info
 }
 
 var (

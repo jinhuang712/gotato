@@ -21,10 +21,10 @@ const (
 // TestFileLayers until it is listed here.
 var fileLayer = map[string]int{
 	// the contract
-	"definitions.go": layerContract,
 	"doc.go":         layerContract,
 	"errors.go":      layerContract,
 	"extensions.go":  layerContract,
+	"store_check.go": layerContract,
 	"store.go":       layerContract,
 	// the Stores
 	"definitions_file.go":   layerStores,
@@ -35,8 +35,11 @@ var fileLayer = map[string]int{
 	"file_instance.go":      layerStores,
 	"file_name.go":          layerStores,
 	"file_sweep.go":         layerStores,
+	"list.go":               layerStores,
+	"liveness.go":           layerStores,
+	"load.go":               layerStores,
+	"options.go":            layerStores,
 	"memory.go":             layerStores,
-	"store_check.go":        layerStores,
 	// the Writer
 	"hostlink.go":      layerWriter,
 	"recordlink.go":    layerWriter,
