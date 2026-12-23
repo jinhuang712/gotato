@@ -27,8 +27,7 @@ func (a *App) mcpSessionPage(cv *conversation) {
 		cv: cv, list: ownServersOf(a.daemon, cv), tab: ui.NewSignal(mcpTabServers),
 	}
 	v.uses = ui.NewMemoFunc(func() mcpUses {
-		cv.historyRevision()
-		return mcpUsesOf(v.list.Get(), cv.history.parts, cv.state().Items())
+		return mcpUsesOf(v.list.Get(), cv.state().Contents().Parts, cv.state().Items())
 	}, nil)
 	v.follow()
 	pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {

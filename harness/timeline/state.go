@@ -23,6 +23,7 @@ type State struct {
 	fresh    bool
 	usage    models.Usage
 	context  Context
+	contents contentsBook
 	semantic Semantic
 	plans    plans
 
@@ -38,14 +39,15 @@ type State struct {
 // New returns an empty State.
 func New() *State {
 	return &State{
-		ids:     map[string]bool{},
-		past:    newBranches(),
-		run:     Run{Activity: ActivityIdle},
-		replies: newReplyBook(),
-		tools:   newToolBook(),
-		files:   newFileBook(),
-		mail:    newMailbox(),
-		turns:   newTurnLog(),
+		ids:      map[string]bool{},
+		past:     newBranches(),
+		run:      Run{Activity: ActivityIdle},
+		replies:  newReplyBook(),
+		tools:    newToolBook(),
+		files:    newFileBook(),
+		mail:     newMailbox(),
+		turns:    newTurnLog(),
+		contents: newContentsBook(),
 	}
 }
 
@@ -119,6 +121,7 @@ func (s *State) applyRun(e core.Event) bool {
 	case core.ContextBuilt:
 		s.turns.requestBuilt(e.Parts)
 		s.context.recordRequest(e)
+		s.contents.requestBuilt(e.Parts)
 	default:
 		return false
 	}
@@ -142,6 +145,7 @@ func (s *State) applySession(e core.Event) bool {
 		return true
 	case core.SessionCreated:
 		s.context.Compactions += len(e.Compactions)
+		s.contents.startFrom(e.Segments, len(e.Messages))
 		return len(e.Compactions) > 0
 	case core.CompactionStarted:
 		s.replies.closeOpen(e.Time)
@@ -153,7 +157,7 @@ func (s *State) applySession(e core.Event) bool {
 	case core.SegmentClosed:
 		s.compaction.closed = e.Segment
 		s.segmentClosed(e.Segment)
-		return false
+		return s.contents.segmentClosed(e.Segment)
 	case core.CompactionEnded:
 		s.compactionEnded(e)
 		return true
@@ -186,6 +190,9 @@ func (s *State) Usage() models.Usage { return s.usage }
 
 // Context returns what the last request held.
 func (s *State) Context() Context { return s.context }
+
+// Compacting reports whether a compaction is in flight, in a Run or between two.
+func (s *State) Compacting() bool { return s.compaction.running }
 
 // activity says what the Run does now.
 func (s *State) activity() Activity {

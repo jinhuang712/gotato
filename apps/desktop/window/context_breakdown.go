@@ -90,7 +90,7 @@ func placeOf(p core.ContextPart) (group int, name string) {
 	case core.ContextPartKindTools:
 		return partTools, p.Name
 	case core.ContextPartKindSegment:
-		return partSegments, "Segment #" + strings.TrimPrefix(p.Name, "#")
+		return partSegments, "Segment #" + p.Name
 	case core.ContextPartKindToolResult:
 		return partResults, p.Name
 	case core.ContextPartKindToolCall:
@@ -105,14 +105,14 @@ func (p *contextPage) breakdown() {
 		contextHead("Breakdown", func() {
 			ui.Show(func() bool { return cv.state().Context().TotalTokens > 0 }, func() { a.label("Last request") })
 		})
-		ui.DynamicOn(cv.historyRevision, func(_ uint64) {
+		ui.DynamicOn(p.contents.Get, func(held *timeline.Contents) {
 			c := p.ctx.Get()
 			if c.TotalTokens == 0 {
 				a.label("No request recorded")
 				return
 			}
 			for _, i := range heldParts(c) {
-				p.breakdownRow(cv.history.parts, c, i)
+				p.breakdownRow(held.Parts, c, i)
 			}
 		})
 	})

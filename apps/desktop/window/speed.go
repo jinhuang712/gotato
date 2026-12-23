@@ -13,7 +13,6 @@ import (
 const (
 	speedCurveCap  = curveTurns
 	liveSpeedAfter = 150 * time.Millisecond
-	bytesPerToken  = 4
 )
 
 // speedPoint is the measured speed and timing of one Turn.
@@ -89,7 +88,7 @@ func withLiveSpeed(sum speedSummary, live timeline.LiveSpeed) (speedSummary, boo
 	d := live.LastAt.Sub(live.FirstAt)
 	// [CONTRACT] wait for enough output and decode time to estimate a rate.
 	if live.Active && !live.FirstAt.IsZero() && live.Bytes > 0 && d >= liveSpeedAfter {
-		tokens := max(live.Bytes/bytesPerToken, 1)
+		tokens := timeline.EstimateTokens(live.Bytes)
 		sum.speedReading = speedReading{float64(tokens) / d.Seconds(), live.FirstToken, true}
 	}
 	return sum, len(sum.Curve) > 0 || sum.Live

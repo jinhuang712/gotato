@@ -45,8 +45,10 @@ type contextPage struct {
 	// preview says that the next request shows in place of the page.
 	preview *ui.Signal[bool]
 	ctx     *ui.Memo[timeline.Context]
-	limits  *ui.Memo[contextLimits]
-	rows    *inspectionRows
+	// contents is the Context piece by piece, another value only as it changes.
+	contents *ui.Memo[*timeline.Contents]
+	limits   *ui.Memo[contextLimits]
+	rows     *inspectionRows
 }
 
 // newContextPage opens the page on a compaction of its history, or at its top
@@ -54,7 +56,8 @@ type contextPage struct {
 func (a *App) newContextPage(cv *conversation, item string) *contextPage {
 	p := &contextPage{
 		a: a, cv: cv, preview: ui.NewSignal(false), ctx: contextOf(cv),
-		rows: &inspectionRows{open: make(map[string]*ui.Signal[bool]), target: item},
+		contents: ui.NewMemo(func() *timeline.Contents { return cv.state().Contents() }),
+		rows:     &inspectionRows{open: make(map[string]*ui.Signal[bool]), target: item},
 	}
 	p.limits = ui.NewMemo(p.limitsNow)
 	if item != "" {
@@ -67,7 +70,7 @@ func (a *App) newContextPage(cv *conversation, item string) *contextPage {
 // busy reports whether the history is changing, so that it can be neither
 // previewed nor compacted.
 func (p *contextPage) busy() bool {
-	return p.a.convs.runs(p.cv.id) || p.cv.history.compacting
+	return p.a.convs.runs(p.cv.id) || p.cv.state().Compacting()
 }
 
 // dismiss goes from the preview back to the page.

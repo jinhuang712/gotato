@@ -193,6 +193,6 @@ func toolDefinitionsRow(tools []models.ToolSpec, parts []core.ContextPart) conte
 func messageRow(role, index, body string) contextMessage {
 	return contextMessage{
 		role: role, index: index, body: body, preview: messagePreview(body),
-		tokens: estimatedTokens(len(body)),
+		tokens: timeline.EstimateTokens(len(body)),
 	}
 }

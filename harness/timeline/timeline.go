@@ -87,6 +87,8 @@ type Item struct {
 	NoticeKind string
 	// Compaction is what a compaction Item replaced.
 	Compaction *core.Compaction
+	// Why says what a compaction Item was done for.
+	Why core.CompactionWhy
 	// Status and Cause say how a run_end Item's Run ended, and Error what its
 	// error said, such as a provider's answer. Only a Run that did not
 	// complete makes one.

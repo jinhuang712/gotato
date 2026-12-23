@@ -2,7 +2,6 @@ package window
 
 import (
 	"context"
-	"fmt"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -22,19 +21,19 @@ type segmentBudget struct {
 	tokens int
 }
 
-// budgetMoment is what the budget was read for: the segments in force and,
-// while no Run goes, the last Event. The budget is read again when a compaction
+// budgetMoment is what the budget was read for: how many compactions there were
+// and, while no Run goes, the last Event. The budget is read again when a compaction
 // changed the segments and when a Run settled, which can have been on another
 // model, and never for an Event of a Run.
 type budgetMoment struct {
-	state   *timeline.State
-	active  string
-	settled uint64
+	state       *timeline.State
+	compactions int
+	settled     uint64
 }
 
 // covers reports whether the budget read for m still holds at the moment at.
 func (m budgetMoment) covers(at budgetMoment) bool {
-	return m.state == at.state && m.active == at.active && (at.settled == 0 || at.settled == m.settled)
+	return m.state == at.state && m.compactions == at.compactions && (at.settled == 0 || at.settled == m.settled)
 }
 
 // followBudget reads the segment budget while the Context page is open, only
@@ -46,15 +45,14 @@ func (p *contextPage) followBudget() ui.Reader[int] {
 	var reading asking
 	ui.OnCleanup(reading.drop)
 	now := func() budgetMoment {
-		cv.historyRevision()
-		at := budgetMoment{state: cv.state(), active: fmt.Sprint(cv.history.active)}
+		at := budgetMoment{state: cv.state(), compactions: cv.state().Context().Compactions}
 		if !at.state.Run().Running {
 			at.settled = at.state.Head()
 		}
 		return at
 	}
 	ui.Watch(now, func(at, _ budgetMoment) {
-		if len(cv.history.active) == 0 || cv.budget.at.covers(at) {
+		if len(at.state.Contents().Segments) == 0 || cv.budget.at.covers(at) {
 			return
 		}
 		p.readBudget(reading.next(a.daemon), at, shown)

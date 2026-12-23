@@ -93,6 +93,7 @@ func (s *State) sessionRewound(e core.SessionRewound) {
 	s.past.rewinds = append(s.past.rewinds, rewind{kept: e.Kept, number: e.Number})
 	s.items, s.semantic, s.plans = s.stoodAt(now)
 	s.rules.wentBack(&s.past, s.items)
+	s.contents.startFrom(e.Segments, len(e.Messages))
 }
 
 // stoodAt returns the conversation as it stood at the Event at, and what the

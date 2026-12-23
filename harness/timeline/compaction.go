@@ -42,12 +42,13 @@ func (s *State) compactionEnded(e core.CompactionEnded) {
 	startedAt := s.compaction.stop()
 	// History lists every compaction so far; a Checkpoint without it adds one.
 	s.context.Compactions = max(s.context.Compactions+1, len(e.History))
+	s.contents.startFrom(e.Segments, len(e.Messages))
 	s.turns.compactionSeen()
 	if e.Compaction != nil {
 		s.turns.recapUsed(recapRecordOf(e))
 	}
 	s.add(&Item{
-		Kind: ItemCompaction, At: e.Time, Compaction: e.Compaction, Text: s.compaction.takeRecap(e.Compaction),
+		Kind: ItemCompaction, At: e.Time, Compaction: e.Compaction, Why: e.Why, Text: s.compaction.takeRecap(e.Compaction),
 		Elapsed: compactionElapsed(e.Compaction, startedAt, e.Time),
 	}, "compaction:"+keyOf("", e.Number))
 }

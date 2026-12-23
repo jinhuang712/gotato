@@ -30,8 +30,9 @@ func (p *contextPage) compactionPanel() {
 		})
 		a.lineBlock(ui.NewMemo(func() bannerLine { return bannerLine{cv.refusedCompaction.Get(), true} }))
 		ui.DynamicOn(p.limits.Get, p.limitRows)
-		ui.DynamicOn(cv.historyRevision, func(_ uint64) {
-			items := compactionItems(cv.state())
+		// A compaction and going back both give the Context other contents.
+		ui.DynamicOn(p.contents.Get, func(*timeline.Contents) {
+			items := compactionItems(cv.live.Peek())
 			if len(items) == 0 {
 				return
 			}
@@ -41,7 +42,7 @@ func (p *contextPage) compactionPanel() {
 				a.label(plural(len(items), "event")).Style(s.TextColor(a.look.text2))
 			}, func() {
 				for _, it := range slices.Backward(items) {
-					p.historyItem(it, cv.history.reasons[it.Compaction])
+					p.historyItem(it)
 				}
 			})
 		})
@@ -94,7 +95,7 @@ func compactionReason(why core.CompactionWhy) string {
 	return "Compaction"
 }
 
-func (p *contextPage) historyItem(it *timeline.Item, why core.CompactionWhy) {
+func (p *contextPage) historyItem(it *timeline.Item) {
 	a, rows := p.a, p.rows
 	cp := it.Compaction
 	counts := fmt.Sprintf("%s before, %s after", thousands(cp.TokensBefore), thousands(cp.TokensAfter))
@@ -103,7 +104,7 @@ func (p *contextPage) historyItem(it *timeline.Item, why core.CompactionWhy) {
 		if !cp.At.IsZero() {
 			a.label(cp.At.Local().Format("15:04"))
 		}
-		inspectionName(compactionReason(why))
+		inspectionName(compactionReason(it.Why))
 		if cp.Segment > 0 {
 			a.label("#" + strconv.Itoa(cp.Segment))
 		}

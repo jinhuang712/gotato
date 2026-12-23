@@ -96,7 +96,6 @@ func (f *feed) take() (events []core.Event, anew, ok bool) {
 // the messages that wait or were dropped, which no Event brings back.
 // The caller publishes the new timeline once any replay is complete.
 func (cv *conversation) freshTimeline() *timeline.State {
-	cv.history = contextHistory{revision: cv.history.revision + 1}
 	cv.contextMessages = nil
 	cv.budget = segmentBudget{}
 	return timeline.Renew(cv.live.Peek())
@@ -114,7 +113,7 @@ func (cv *conversation) drain(f *feed) {
 		state = cv.freshTimeline()
 	}
 	for _, e := range events {
-		cv.applyEvent(state, e)
+		state.Apply(e)
 	}
 	if !anew {
 		ran = cv.happened(events)
@@ -146,15 +145,6 @@ func (cv *conversation) happened(events []core.Event) (ran bool) {
 		}
 	}
 	return ran
-}
-
-func (cv *conversation) applyEvent(state *timeline.State, e core.Event) {
-	head := state.Head()
-	state.Apply(e)
-	// SegmentClosed advances the head without changing the visible timeline.
-	if state.Head() != head || e.Head().Number == 0 {
-		cv.history.apply(e)
-	}
 }
 
 // followRunning follows every conversation the list says is running, also one

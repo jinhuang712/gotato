@@ -36,20 +36,20 @@ func inspectionSample(t *testing.T) *App {
 			why = core.CompactionWhyPastBudget
 			cp.Merged = active
 			for _, id := range active {
-				prev := cv.history.segments[id]
-				seg.Merged = append(seg.Merged, core.MergedSegment{Number: id, From: prev.From, To: prev.To})
+				start := fixedNow.Add(time.Duration(id-1) * 23 * time.Minute)
+				seg.Merged = append(seg.Merged, core.MergedSegment{Number: id, From: start, To: start.Add(22 * time.Minute)})
 			}
 			seg.From = fixedNow
 			active = nil
 		}
 		active = append(active, seg.Number)
-		cv.applyEvent(cv.live.Peek(), core.SegmentClosed{Header: head, Segment: seg})
+		cv.live.Peek().Apply(core.SegmentClosed{Header: head, Segment: seg})
 		head.Number++
-		cv.applyEvent(cv.live.Peek(), core.CompactionEnded{Header: head, Compaction: cp, Why: why, Segments: active})
+		cv.live.Peek().Apply(core.CompactionEnded{Header: head, Compaction: cp, Why: why, Segments: active})
 	}
 	head := core.NewHeader("s1", "", 0)
 	head.Number = cv.live.Peek().Head() + 1
-	cv.applyEvent(cv.live.Peek(), core.ContextBuilt{Header: head, Parts: []core.ContextPart{
+	cv.live.Peek().Apply(core.ContextBuilt{Header: head, Parts: []core.ContextPart{
 		{Kind: core.ContextPartKindTools, Name: "MCP · GitHub", Tokens: 2500},
 		{Kind: core.ContextPartKindToolResult, Name: "read", Tokens: 17500},
 		{Kind: core.ContextPartKindInstruction, Tokens: 3200},
