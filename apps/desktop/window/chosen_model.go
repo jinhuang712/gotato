@@ -112,12 +112,8 @@ func (p *modelPicker) modelTip() string {
 // when the catalog does not say. A binding that calls it follows the
 // catalog and the model.
 func (p *modelPicker) windowTokens() int {
-	for _, m := range p.catalog.Get().Models {
-		if m.ID == p.model() {
-			return m.WindowTokens
-		}
-	}
-	return 0
+	m, _ := p.catalog.info(p.model())
+	return m.WindowTokens
 }
 
 // onPlan reports whether the model of the next Run is one of the person's

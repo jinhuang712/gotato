@@ -102,8 +102,11 @@ func (c *compactSizes) set(model string, tokens int) {
 
 // of is the size past which a model's conversations compact, as the
 // Daemon last said, and whether it said one. A binding that calls it
-// follows the sizes.
+// follows the sizes and the catalog.
 func (c *compactSizes) of(id string) (contract.SoftCeiling, bool) {
+	if m, ok := c.picker.catalog.info(id); ok {
+		id = m.ID
+	}
 	for _, size := range c.ceilings.Get().Models {
 		if size.Model == id {
 			return size, true
@@ -118,11 +121,14 @@ func (c *compactSizes) of(id string) (contract.SoftCeiling, bool) {
 // all of these.
 func (c *compactSizes) hinted() (contract.SoftCeiling, bool) {
 	prefs := c.prefs.Get()
-	if c.convs.current() == nil || c.convs.running() || !prefs.SuggestSize || slices.Contains(prefs.SizesPutAway, c.picker.model()) {
+	if c.convs.current() == nil || c.convs.running() || !prefs.SuggestSize {
 		return contract.SoftCeiling{}, false
 	}
 	size, _ := c.of(c.picker.model())
-	return size, size.Suggested != nil
+	if size.Suggested == nil || slices.Contains(prefs.SizesPutAway, size.Model) {
+		return contract.SoftCeiling{}, false
+	}
+	return size, true
 }
 
 // putAway keeps the model's suggestion from showing over the composer

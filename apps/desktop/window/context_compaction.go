@@ -51,22 +51,19 @@ func (p *contextPage) compactionPanel() {
 // limitRows builds the sizes past which the conversation is compacted. A model
 // with no size of its own has the hard one alone.
 func (p *contextPage) limitRows(l contextLimits) {
-	if l.soft.known || l.soft.tokens > 0 {
-		p.threshold(contextSoft, "Soft limit", "After a task", l.soft)
+	if l.known {
+		p.threshold(contextSoft, "Soft limit", "After a task", l.soft, "Off")
 	}
-	p.threshold(contextHard, "Hard limit", "Before a model call", l.hard)
+	p.threshold(contextHard, "Hard limit", "Before a model call", l.hard, notKnown)
 }
 
-func (p *contextPage) threshold(mark *ui.SVG, title, when string, limit contextThreshold) {
+// threshold builds the row of a limit of n tokens, which none stands for while n
+// is 0.
+func (p *contextPage) threshold(mark *ui.SVG, title, when string, n int, none string) {
 	a := p.a
-	n, known := limit.tokens, limit.known
 	value := contextNumber(n)
 	if n <= 0 {
-		value = "—"
-		if known {
-			value = "Off"
-		}
-		when = ""
+		value, when = none, ""
 	}
 	ui.Row().Style(s.Height(contextRowHeight), s.Gap(contextRowGap), s.Padding(0, contextRowGap+iconSize, 0, 0)).Children(func() {
 		a.mark(mark, a.look.text2, contextMarkSize)

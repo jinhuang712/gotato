@@ -72,7 +72,7 @@ func (h *Harness) softCeilingOf(info contract.ModelInfo) (contract.SoftCeiling, 
 	if info.Rates != nil {
 		model.Rates = *info.Rates
 	}
-	return contract.SoftCeiling{Model: info.ID, Tokens: model.SoftCeilingTokens, Stated: stated != 0}, model, nil
+	return contract.SoftCeiling{Model: info.ID, Tokens: model.SoftCeilingTokens, HardTokens: model.CeilingTokens, Stated: stated != 0}, model, nil
 }
 
 // histories are the Histories of the newest Sessions that grew large enough

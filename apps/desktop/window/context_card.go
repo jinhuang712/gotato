@@ -54,7 +54,7 @@ const (
 )
 
 // fullInk is the color of how full the context is: calm, amber when it is
-// nearly full and red when it is about to be compacted.
+// nearly full and red when it is almost full.
 func (v *cardsView) fullInk(used float32, calm s.Color) s.Color {
 	switch {
 	case used >= contextFull:

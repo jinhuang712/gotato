@@ -115,13 +115,16 @@ type SoftCeilings struct {
 }
 
 // SoftCeiling is the size past which the conversations of a model are
-// compacted when a Run ends.
+// compacted when a Run ends, beside the one that nothing passes.
 type SoftCeiling struct {
 	// Model is "<provider>/<model>".
 	Model string `json:"model"`
 	// Tokens is the size in force. Zero is none: a conversation is compacted
 	// only when the model's window is nearly full.
 	Tokens int `json:"tokens"`
+	// HardTokens is the size past which a conversation is compacted before the
+	// next model call. Zero is not known, as the model's window is not.
+	HardTokens int `json:"hard_tokens,omitempty"`
 	// Stated is true when the person states the size in ModelsFile.
 	Stated bool `json:"stated,omitempty"`
 	// Suggested is a size that would have served the person better. Nil is

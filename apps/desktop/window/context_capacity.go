@@ -6,17 +6,15 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/jinhuang712/gotato/harness/timeline"
-	"github.com/jinhuang712/gotato/runtime/compaction"
 )
 
+// contextLimits are the sizes of the model in use, in tokens: its window, 0 when
+// it is not known, and those past which a conversation is compacted, after a Run
+// and before a model call. A soft of 0 is none when known says that the Daemon
+// told the two, and a hard of 0 is not known.
 type contextLimits struct {
-	window     int
-	soft, hard contextThreshold
-}
-
-type contextThreshold struct {
-	tokens int
-	known  bool
+	window, soft, hard int
+	known              bool
 }
 
 const (
@@ -28,14 +26,11 @@ const (
 	contextShareWidth = 38
 )
 
-// The harness supplies model-specific soft limits. Its hard limit follows
-// the runtime's window policy. Card warning colors are independent of both.
-func (p *contextPage) contextLimits() contextLimits {
-	a := p.a
-	soft, known := a.sizes.of(a.picker.model())
-	window := a.picker.windowTokens()
-	policy := compaction.CompactPolicy{WindowTokens: window}
-	return contextLimits{window, contextThreshold{soft.Tokens, known}, contextThreshold{policy.EffectiveCeilingTokens(), window > 0}}
+// limitsNow are the limits of the model of the next Run, as the Daemon last said.
+func (p *contextPage) limitsNow() contextLimits {
+	picker := p.a.picker
+	size, known := p.a.sizes.of(picker.model())
+	return contextLimits{picker.windowTokens(), size.Tokens, size.HardTokens, known}
 }
 
 func (p *contextPage) capacity() {
@@ -73,7 +68,7 @@ func (p *contextPage) capacityBar(ctx timeline.Context, l contextLimits) {
 	a := p.a
 	ui.Box().Style(s.Height(contextBar)).Children(func() {
 		a.contextMeter(ctx, l.window, contextBar, p.rows).Style(s.Width(s.Fill))
-		for _, v := range []int{l.soft.tokens, l.hard.tokens} {
+		for _, v := range []int{l.soft, l.hard} {
 			if v > 0 && v < l.window {
 				ui.Box().IgnoreInput(true).Style(s.Position(s.Absolute), s.Left(s.Percent(100*float32(v)/float32(l.window))), s.Top(-contextTickOver), s.Height(contextBar+2*contextTickOver), s.Width(contextTickWidth), s.Radius(1), s.Background(a.look.muted))
 			}
@@ -114,7 +109,7 @@ func (l contextLimits) ticks() []limitTick {
 	for _, limit := range []struct {
 		name   string
 		tokens int
-	}{{"Soft ", l.soft.tokens}, {"Hard ", l.hard.tokens}} {
+	}{{"Soft ", l.soft}, {"Hard ", l.hard}} {
 		if limit.tokens <= 0 {
 			continue
 		}

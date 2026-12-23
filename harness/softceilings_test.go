@@ -36,7 +36,7 @@ func TestAClientStatesAndTakesBackASoftCeiling(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, contract.ModelsFile, `{"default": {"model": "anthropic/claude-haiku-5-5"}, "soft_ceiling_tokens": {"gw/other": 7}}`)
 	r := newRig(t, nil, func(cfg *testConfig) { cfg.GlobalDir, cfg.NewModel = dir, nil })
-	if _, sizes := r.softCeilingsOf(""); sizes[opus] != (contract.SoftCeiling{Model: opus, Tokens: 400_000}) || sizes[haiku].Tokens != 100_000 {
+	if _, sizes := r.softCeilingsOf(""); sizes[opus] != (contract.SoftCeiling{Model: opus, Tokens: 400_000, HardTokens: 900_000}) || sizes[haiku].Tokens != 100_000 {
 		t.Fatalf("sizes in force = %+v", sizes)
 	}
 	set := func(tokens int) {
@@ -46,11 +46,11 @@ func TestAClientStatesAndTakesBackASoftCeiling(t *testing.T) {
 		}
 	}
 	set(200_000)
-	if _, sizes := r.softCeilingsOf(""); sizes[opus] != (contract.SoftCeiling{Model: opus, Tokens: 200_000, Stated: true}) {
+	if _, sizes := r.softCeilingsOf(""); sizes[opus] != (contract.SoftCeiling{Model: opus, Tokens: 200_000, HardTokens: 900_000, Stated: true}) {
 		t.Errorf("stated = %+v", sizes[opus])
 	}
 	set(-1)
-	if _, sizes := r.softCeilingsOf(""); sizes[opus] != (contract.SoftCeiling{Model: opus, Stated: true}) {
+	if _, sizes := r.softCeilingsOf(""); sizes[opus] != (contract.SoftCeiling{Model: opus, HardTokens: 900_000, Stated: true}) {
 		t.Errorf("turned off = %+v", sizes[opus])
 	}
 	set(0)

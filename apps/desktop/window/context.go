@@ -56,7 +56,7 @@ func (a *App) newContextPage(cv *conversation, item string) *contextPage {
 		a: a, cv: cv, preview: ui.NewSignal(false), ctx: contextOf(cv),
 		rows: &inspectionRows{open: make(map[string]*ui.Signal[bool]), target: item},
 	}
-	p.limits = ui.NewMemo(p.contextLimits)
+	p.limits = ui.NewMemo(p.limitsNow)
 	if item != "" {
 		p.rows.row("history").Set(true)
 		p.rows.row(item).Set(true)
