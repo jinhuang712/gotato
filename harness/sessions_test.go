@@ -275,7 +275,7 @@ func TestNewSessionInitialModelAndEffort(t *testing.T) {
 		t.Fatal("new session has no events")
 	}
 	created, ok := events[0].(core.SessionCreated)
-	if !ok || created.Metadata[agentKey] != model+"@"+effort {
+	if !ok || created.Metadata[contract.SessionAgent] != model+"@"+effort {
 		t.Errorf("first event = %+v, want SessionCreated with agent %s@%s", events[0], model, effort)
 	}
 }

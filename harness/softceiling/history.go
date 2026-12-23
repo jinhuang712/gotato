@@ -53,10 +53,10 @@ type request struct {
 	startsRun, afterCompaction, startsAnew bool
 }
 
-// Read reads a Session's stored Events, in order. agentKey is the metadata key
-// that names the Session's Agent, and modelOf the model of an Agent's name.
-func Read(events []core.Event, agentKey string, modelOf func(agent string) string) History {
-	r := reader{agentKey: agentKey, modelOf: modelOf, calls: map[models.ToolCallID]float64{}, known: map[string]bool{}}
+// Read reads a Session's stored Events, in order. whole gives the ID of a model
+// that a Session stored before IDs named providers kept without one.
+func Read(events []core.Event, whole func(model string) string) History {
+	r := reader{whole: whole, calls: map[models.ToolCallID]float64{}, known: map[string]bool{}}
 	r.next.startsAnew = true
 	for _, event := range events {
 		r.see(event)
@@ -68,8 +68,7 @@ func Read(events []core.Event, agentKey string, modelOf func(agent string) strin
 type reader struct {
 	History
 
-	agentKey string
-	modelOf  func(agent string) string
+	whole func(model string) string
 	// created is when the Session was. A fork holds the Events of the Session
 	// it was made from, which are older and counted there.
 	created, ended time.Time
@@ -86,10 +85,10 @@ func (r *reader) see(event core.Event) {
 	switch e := event.(type) {
 	case core.SessionCreated:
 		r.created = e.CreatedAt
-		r.agent(e.Metadata[r.agentKey])
+		r.profile(e.Metadata[contract.SessionAgent])
 	case core.MetadataChanged:
-		if e.Key == r.agentKey {
-			r.agent(e.Value)
+		if e.Key == contract.SessionAgent {
+			r.profile(e.Value)
 		}
 	case core.RunStarted:
 		r.next.startsRun = true
@@ -115,9 +114,10 @@ func (r *reader) see(event core.Event) {
 	}
 }
 
-func (r *reader) agent(name string) {
+func (r *reader) profile(name string) {
 	if name != "" {
-		r.model = r.modelOf(name)
+		model, _ := contract.ParseProfile(name)
+		r.model = r.whole(model)
 	}
 }
 

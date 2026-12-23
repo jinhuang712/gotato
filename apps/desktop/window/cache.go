@@ -7,7 +7,6 @@ import (
 
 	"github.com/jinhuang712/gotato/models"
 
-	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -192,7 +191,7 @@ func (u *usage) whyMissed(requests []timeline.TurnUsage, i int) string {
 	switch {
 	case !ok:
 		return ""
-	case before.Model != "" && turn.Model != "" && before.Model != turn.Model:
+	case differ(before.Asked, turn.Asked), differ(before.Model, turn.Model):
 		return whyModel
 	case compacted:
 		return whyCompact
@@ -203,6 +202,9 @@ func (u *usage) whyMissed(requests []timeline.TurnUsage, i int) string {
 	}
 	return ""
 }
+
+// differ reports whether two models are known and are not one.
+func differ(x, y string) bool { return x != "" && y != "" && x != y }
 
 // turnBefore is the Turn before the one at index i, if there is one, and
 // whether a compaction came between the two. The requests of compactions stand
@@ -221,7 +223,7 @@ func turnBefore(requests []timeline.TurnUsage, i int) (before timeline.TurnUsage
 // letGo reports whether turn came later after before than its provider keeps
 // the cache. It did not when the time or the provider's limit is not known.
 func (u *usage) letGo(before, turn timeline.TurnUsage) bool {
-	minutes := u.cacheMinutes(turn.Model)
+	minutes := u.cacheMinutes(turn)
 	if minutes <= 0 || before.StartedAt.IsZero() || turn.StartedAt.IsZero() {
 		return false
 	}
@@ -233,13 +235,10 @@ func (u *usage) letGo(before, turn timeline.TurnUsage) bool {
 // failed left the conversation, and with it the cache, as they were.
 func compacts(t timeline.TurnUsage) bool { return t.Compacted || (t.Number == 0 && !t.Failed) }
 
-// anyModel takes the first model that names a reply's.
-func anyModel(contract.ModelInfo) bool { return true }
-
-// cacheMinutes is how long the provider of the model a reply names keeps the
-// prompt cache. Zero is not known.
-func (u *usage) cacheMinutes(model string) int {
-	m, _ := u.catalog.named(model, anyModel)
+// cacheMinutes is how long the provider of the model that a request was sent to
+// keeps the prompt cache. Zero is not known.
+func (u *usage) cacheMinutes(t timeline.TurnUsage) int {
+	m, _ := u.catalog.info(t.ModelID())
 	return m.CacheMinutes
 }
 
@@ -252,7 +251,7 @@ func (u *usage) savedText(requests []timeline.TurnUsage) string {
 	}
 	saved := 0.0
 	for _, t := range requests {
-		if rates, ok := u.ratesOf(t.Model); ok {
+		if rates, ok := u.catalog.ratesOf(t); ok {
 			saved += timeline.Saved(t.Usage, rates)
 		}
 	}
@@ -280,7 +279,7 @@ func (u *usage) cacheEnds(f cacheFacts) cacheEnd {
 	if f.Compacted || last.Number == 0 || slices.ContainsFunc(requests[at+1:], func(t timeline.TurnUsage) bool { return t.Compacted }) {
 		return cacheEnd{Known: true, Text: endsCompacted}
 	}
-	minutes := u.cacheMinutes(last.Model)
+	minutes := u.cacheMinutes(last)
 	if minutes <= 0 || last.StartedAt.IsZero() {
 		return cacheEnd{}
 	}

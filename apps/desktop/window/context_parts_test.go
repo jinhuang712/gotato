@@ -22,16 +22,17 @@ func TestMoneyAndShare(t *testing.T) {
 	}
 }
 
-// A model's rates are found by its ID, or by the ID its dated name starts
-// with; a model with none has no cost.
+// A model's rates are found by its whole ID, or by its name alone where the
+// Session does not name the provider, and never by a name that only begins like
+// it; a model with none has no cost.
 func TestRatesOf(t *testing.T) {
 	a := sampleApp()
 	setCatalogModels(a, func(models []contract.ModelInfo) []contract.ModelInfo {
 		models[2].Rates = &sonnetRates
 		return models
 	})
-	for model, want := range map[string]bool{pricedModel: true, pricedModel + "-20261101": true, "claude-opus-5-5": false, "": false} {
-		if _, ok := a.usage.ratesOf(model); ok != want {
+	for model, want := range map[string]bool{"anthropic/" + pricedModel: true, pricedModel: true, pricedModel + "-20261101": false, "claude-opus-5-5": false, "": false} {
+		if _, ok := a.catalog.ratesOf(timeline.TurnUsage{Asked: model}); ok != want {
 			t.Errorf("ratesOf(%q) found %v, want %v", model, ok, want)
 		}
 	}

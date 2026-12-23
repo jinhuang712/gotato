@@ -94,11 +94,11 @@ func tokensOf(u models.Usage) [tokenKinds]uint64 {
 func (u *usage) priceRequests(series *costSeries) {
 	for i := range series.requests {
 		r := &series.requests[i]
-		rates, known := u.ratesOf(r.turn.Model)
+		rates, known := u.catalog.ratesOf(r.turn)
 		if !known {
 			series.priced = false
-			if !slices.Contains(series.unpriced, r.turn.Model) {
-				series.unpriced = append(series.unpriced, r.turn.Model)
+			if !slices.Contains(series.unpriced, r.turn.ModelID()) {
+				series.unpriced = append(series.unpriced, r.turn.ModelID())
 			}
 			continue
 		}

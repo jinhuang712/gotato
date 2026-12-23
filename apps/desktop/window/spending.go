@@ -9,7 +9,7 @@ import (
 
 // turnCost is what one request cost, when its model has rates.
 func (u *usage) turnCost(t timeline.TurnUsage) (float64, bool) {
-	rates, ok := u.ratesOf(t.Model)
+	rates, ok := u.catalog.ratesOf(t)
 	if !ok {
 		return 0, false
 	}
@@ -18,7 +18,7 @@ func (u *usage) turnCost(t timeline.TurnUsage) (float64, bool) {
 
 // splitOf is what one request cost by kind of token, when its model has rates.
 func (u *usage) splitOf(t timeline.TurnUsage) (timeline.CostSplit, bool) {
-	rates, ok := u.ratesOf(t.Model)
+	rates, ok := u.catalog.ratesOf(t)
 	if !ok {
 		return timeline.CostSplit{}, false
 	}

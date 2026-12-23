@@ -68,8 +68,8 @@ func (a *App) requestRow(i int, t timeline.TurnUsage, cost []string) usageRow {
 		row.stamp = t.StartedAt.In(a.now.zone()).Format("15:04:05")
 		row.tip += "\n" + messageTime(t.StartedAt, a.now())
 	}
-	if t.Model != "" {
-		row.tip += "\n" + t.Model
+	if model := cmp.Or(t.Model, t.Asked); model != "" {
+		row.tip += "\n" + model
 	}
 	return row
 }

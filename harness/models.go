@@ -75,7 +75,7 @@ func (factoryModels) Provider(string) (contract.ProviderModels, bool) {
 }
 
 func (factoryModels) Choose(id, effort string) (model, chosen string, ok bool) {
-	if strings.Contains(effort, profileSeparator) {
+	if strings.Contains(effort, contract.ProfileSeparator) {
 		return id, "", true
 	}
 	return id, effort, true

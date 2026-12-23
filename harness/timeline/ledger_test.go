@@ -181,10 +181,13 @@ func TestRequestsHoldTheCompactions(t *testing.T) {
 	compacted := func(running models.RunID) core.Event {
 		return core.CompactionEnded{Header: q.stored(), Running: running, Compaction: &core.Compaction{RecapUsage: &recapUsage}}
 	}
-	events := append(usageRun(q), compacted(""))
+	events := append(usageRun(q), asks("p/model-a"), compacted(""))
 	q.run = "run-2"
+	// The Run keeps the model that it started with.
 	events = append(events,
+		asks("q/model-b"),
 		core.RunStarted{Header: q.stored()},
+		asks("p/model-a"),
 		core.TurnStarted{Header: turn(1, q.stored())},
 		compacted("run-2"),
 		core.CompactionEnded{Header: q.stored(), Running: "run-2", Compaction: &core.Compaction{}},
@@ -196,12 +199,12 @@ func TestRequestsHoldTheCompactions(t *testing.T) {
 	)
 	s := fold(events)
 	third := timeline.TurnUsage{
-		Number: 3, Run: "run-2", Turn: 1, Model: "model-b", Usage: firstUsage,
+		Number: 3, Run: "run-2", Turn: 1, Asked: "q/model-b", Model: "model-b", Usage: firstUsage,
 		FirstToken: tick, ReplyElapsed: 2 * tick, Elapsed: 4 * time.Second, StartedAt: at(22), Compacted: true,
 	}
 	want := []timeline.TurnUsage{
-		{Model: "model-a", Usage: recapUsage, StartedAt: at(17)},
-		{Run: "run-2", Model: "model-b", Usage: recapUsage, StartedAt: at(20)},
+		{Asked: "p/model-a", Usage: recapUsage, StartedAt: at(17)},
+		{Run: "run-2", Asked: "q/model-b", Usage: recapUsage, StartedAt: at(20)},
 		third,
 	}
 	if got := s.Requests(); len(got) != 5 || !slices.Equal(got[2:], want) {
@@ -215,7 +218,12 @@ func TestRequestsHoldTheCompactions(t *testing.T) {
 	}
 }
 
-// TestRequestsHoldFailedCompactions covers accounting and model backfill.
+// asks says that a Session goes on with the profile of a model.
+func asks(model string) core.Event {
+	return core.MetadataChanged{Key: contract.SessionAgent, Value: contract.ProfileName(model, "high")}
+}
+
+// TestRequestsHoldFailedCompactions covers accounting and the model asked.
 func TestRequestsHoldFailedCompactions(t *testing.T) {
 	q := newSeq()
 	s := fold(usageRun(q))
@@ -227,12 +235,12 @@ func TestRequestsHoldFailedCompactions(t *testing.T) {
 	compacting := core.CompactionStarted{Header: q.stored()}
 	failed := core.CompactionFailed{Header: q.stored(), RecapUsage: &recapUsage, Cause: models.CodeStoreFailure}
 	failed.RunID = "" // Session-scoped event emitted by the compactor in a Run.
-	applyAll(s, []core.Event{idle, start, turn, compacting, failed})
+	applyAll(s, []core.Event{asks("p/model-a"), idle, asks("q/model-b"), start, turn, compacting, failed})
 	if s.Run().Activity != timeline.ActivityWaitingModel {
 		t.Fatalf("activity after failure = %v, want waiting for the model", s.Run().Activity)
 	}
-	if got := s.Requests()[3].Model; got != "model-a" {
-		t.Errorf("model before the Run answers = %q, want model-a", got)
+	if got := s.Requests()[3].ModelID(); got != "q/model-b" {
+		t.Errorf("model before the Run answers = %q, want q/model-b", got)
 	}
 	if !s.Apply(core.CompactionFailed{Header: q.stored(), Cause: models.CodeCanceled}) {
 		t.Error("a failure with no usage should still report a state change")
@@ -248,14 +256,14 @@ func TestRequestsHoldFailedCompactions(t *testing.T) {
 	}
 	requests, turns := s.Requests(), s.Turns()
 	want := []timeline.TurnUsage{
-		{Model: "model-a", Usage: recapUsage, StartedAt: idle.Time, Failed: true, Cause: models.CodeCanceled},
-		{Run: "run-2", Model: "model-b", Usage: recapUsage, StartedAt: failed.Time, Failed: true, Cause: models.CodeStoreFailure},
-		{Run: "run-2", Model: "model-b", Usage: recapUsage, StartedAt: ended.Time},
+		{Asked: "p/model-a", Usage: recapUsage, StartedAt: idle.Time, Failed: true, Cause: models.CodeCanceled},
+		{Run: "run-2", Asked: "q/model-b", Usage: recapUsage, StartedAt: failed.Time, Failed: true, Cause: models.CodeStoreFailure},
+		{Run: "run-2", Asked: "q/model-b", Usage: recapUsage, StartedAt: ended.Time},
 	}
 	if len(requests) != 6 || !slices.Equal(requests[2:5], want) {
 		t.Fatalf("requests = %+v, want the recap rows %+v", requests, want)
 	}
-	wantTurn := timeline.TurnUsage{Number: 3, Run: "run-2", Model: "model-b", Usage: firstUsage, Compacted: true}
+	wantTurn := timeline.TurnUsage{Number: 3, Run: "run-2", Asked: "q/model-b", Model: "model-b", Usage: firstUsage, Compacted: true}
 	if !slices.Equal(turns, []timeline.TurnUsage{requests[0], requests[1], wantTurn}) {
 		t.Fatalf("turns = %+v, want three non-recap rows", turns)
 	}

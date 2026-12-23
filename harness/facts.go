@@ -91,7 +91,7 @@ func (h *Harness) factsOfDoc(doc record.Document) facts {
 
 func (h *Harness) buildFacts(in factsInput) facts {
 	metadata := in.metadata
-	model, effort := parseProfile(metadata[agentKey])
+	model, effort := contract.ParseProfile(metadata[contract.SessionAgent])
 	depth, _ := strconv.Atoi(metadata[contract.SessionSpawnDepth])
 	return facts{
 		ran:          in.runs > 0,

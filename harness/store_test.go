@@ -277,13 +277,16 @@ func TestCustomAdmitterRejectsRuns(t *testing.T) {
 // containing "@" are rejected so profile names remain unambiguous.
 func TestParseProfileWithAtInModelID(t *testing.T) {
 	t.Parallel()
-	model, effort := parseProfile(profileName("vertex/claude@20250514", "high"))
+	model, effort := contract.ParseProfile(contract.ProfileName("vertex/claude@20250514", "high"))
 	if model != "vertex/claude@20250514" || effort != "high" {
-		t.Fatalf("parseProfile = (%q, %q), want (vertex/claude@20250514, high)", model, effort)
+		t.Fatalf("ParseProfile = (%q, %q), want (vertex/claude@20250514, high)", model, effort)
 	}
-	model, effort = parseProfile(profileName("vertex/claude@20250514", ""))
+	model, effort = contract.ParseProfile(contract.ProfileName("vertex/claude@20250514", ""))
 	if model != "vertex/claude@20250514" || effort != "" {
-		t.Fatalf("parseProfile empty effort = (%q, %q)", model, effort)
+		t.Fatalf("ParseProfile empty effort = (%q, %q)", model, effort)
+	}
+	if contract.SessionAgent != host.ReservedPrefix+"agent" {
+		t.Errorf("the contract reads the profile under %q, which is not the Runner's key", contract.SessionAgent)
 	}
 	if _, chosen, _ := (factoryModels{}).Choose("vertex/claude@20250514", "bad@effort"); chosen != "" {
 		t.Fatal("factoryModels.Choose accepted effort containing @")

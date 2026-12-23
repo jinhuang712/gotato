@@ -16,7 +16,6 @@ import (
 )
 
 const (
-	testAgent = "gotato.agent"
 	testModel = "anthropic/claude-opus-5-5"
 )
 
@@ -36,7 +35,7 @@ type script struct {
 
 func newScript(created time.Time) *script {
 	return &script{at: created, prompt: 6000, events: []core.Event{
-		core.SessionCreated{Time: created, CreatedAt: created, Metadata: map[string]string{testAgent: testModel}},
+		core.SessionCreated{Time: created, CreatedAt: created, Metadata: map[string]string{contract.SessionAgent: contract.ProfileName(testModel, "high")}},
 	}}
 }
 
@@ -97,7 +96,7 @@ func longSession(compactions int, again func(i int) int) []core.Event {
 func readAll(sessions ...[]core.Event) []History {
 	var out []History
 	for _, events := range sessions {
-		out = append(out, Read(events, testAgent, func(agent string) string { return agent }))
+		out = append(out, Read(events, func(model string) string { return model }))
 	}
 	return out
 }
@@ -176,7 +175,7 @@ func TestAForkCountsItsOwnRequestsAlone(t *testing.T) {
 		s.request(1000, fmt.Sprintf("f%d.go", i), 100)
 	}
 	forked := s.at.Add(time.Second)
-	s.events[0] = core.SessionCreated{CreatedAt: forked, Metadata: map[string]string{testAgent: testModel}}
+	s.events[0] = core.SessionCreated{CreatedAt: forked, Metadata: map[string]string{contract.SessionAgent: contract.ProfileName(testModel, "high")}}
 	s.at = forked
 	s.request(1000, "f3.go", 100)
 	h := readAll(s.events)[0]

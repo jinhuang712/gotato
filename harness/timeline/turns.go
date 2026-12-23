@@ -16,6 +16,7 @@ type turnLog struct {
 	requests []TurnUsage
 	turns    int
 	clock    turnClock
+	asked    askedModel
 	// nextOrigin collects the inputs committed for the next Turn.
 	nextOrigin RequestOrigin
 	// compacted says a compaction ended with no Turn in flight, so the next
@@ -45,6 +46,7 @@ func (s *State) Compacted() bool { return s.turns.compacted }
 // apply folds the Events that make the usage ledger, where run is the Run as
 // it stood before e.
 func (l *turnLog) apply(e core.Event, run Run) bool {
+	l.asked.follow(e)
 	switch e := e.(type) {
 	case core.RunStarted, core.SessionRewound:
 		l.nextOrigin = RequestOrigin{}
@@ -57,7 +59,9 @@ func (l *turnLog) apply(e core.Event, run Run) bool {
 		l.clock.piece(l.openTurn(), e)
 	case core.ReplyEnded:
 		l.clock.calls = e.Message.ToolCalls
-		l.answered(e.Model)
+		if t := l.openTurn(); t != nil {
+			t.Model = e.Model
+		}
 		l.clock.finishReply(l.openTurn(), e)
 	case core.ReplyCutOff:
 		l.clock.live = LiveSpeed{}
@@ -92,7 +96,7 @@ func (l *turnLog) start(e core.TurnStarted, run models.RunID) {
 	l.nextOrigin = RequestOrigin{}
 	l.clock = turnClock{open: len(l.requests)}
 	l.turns++
-	l.requests = append(l.requests, TurnUsage{Number: l.turns, Run: e.RunID, Turn: e.Turn, Compacted: l.compacted, Origin: origin})
+	l.requests = append(l.requests, TurnUsage{Number: l.turns, Run: e.RunID, Turn: e.Turn, Asked: l.asked.model(), Compacted: l.compacted, Origin: origin})
 	l.compacted = false
 }
 
@@ -142,25 +146,6 @@ func compactionRun(runID models.RunID, run Run) models.RunID {
 	return runID
 }
 
-// answered names the model that answered the Turn in flight. The requests of
-// the compactions made for that Turn went to the same model: the Run's.
-func (l *turnLog) answered(model string) {
-	t := l.openTurn()
-	if t == nil || model == "" {
-		return
-	}
-	t.Model = model
-	for i := l.clock.open - 1; i >= 0; i-- {
-		row := &l.requests[i]
-		if row.Run != t.Run || (row.Number != 0 && row.Model != "") {
-			break
-		}
-		if row.Number == 0 {
-			row.Model = model
-		}
-	}
-}
-
 // compactionSeen marks the Turn after a compaction, or the Turn in flight
 // when the compaction came inside it. A compaction may be done with no model,
 // which leaves no row, so the Turn carries the fact.
@@ -184,21 +169,14 @@ type recapRecord struct {
 }
 
 // recapUsed adds a compaction's reported usage before the open Turn, if any.
-// The last known model is used until a reply in the Run names its model.
 func (l *turnLog) recapUsed(rec recapRecord) {
 	if rec.usage == nil {
 		return
 	}
 	row := TurnUsage{
-		Run: rec.run, Usage: *rec.usage, StartedAt: rec.at,
+		Run: rec.run, Asked: l.asked.model(), Usage: *rec.usage, StartedAt: rec.at,
 		Elapsed: rec.elapsed, ReplyElapsed: rec.replyElapsed,
 		Failed: rec.failed, Cause: rec.cause, Origin: RequestOrigin{Segment: rec.segment},
-	}
-	for _, t := range slices.Backward(l.requests) {
-		if t.Model != "" {
-			row.Model = t.Model
-			break
-		}
 	}
 	if l.openTurn() == nil {
 		l.requests = append(l.requests, row)

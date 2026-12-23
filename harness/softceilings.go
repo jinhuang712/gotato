@@ -116,13 +116,7 @@ func (h *Harness) workOf(ctx context.Context, info record.Info) (sessionWork, er
 	if err != nil {
 		return sessionWork{}, err
 	}
-	return sessionWork{updated: info.UpdatedAt, history: softceiling.Read(events, agentKey, h.modelOfProfile)}, nil
-}
-
-// modelOfProfile is the whole ID of the model a profile name holds.
-func (h *Harness) modelOfProfile(name string) string {
-	model, _ := parseProfile(name)
-	return h.shownModel(model)
+	return sessionWork{updated: info.UpdatedAt, history: softceiling.Read(events, h.shownModel)}, nil
 }
 
 // setSoftCeiling answers POST RouteSoftCeilings.

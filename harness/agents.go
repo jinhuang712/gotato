@@ -26,27 +26,11 @@ const noDeadline = -1
 // maxParallelTools caps concurrent non-sequential tool calls in one Turn.
 const maxParallelTools = 8
 
-// agentKey is the metadata key the Runner keeps a Session's AgentProfile in.
-const agentKey = host.ReservedPrefix + "agent"
-
 // cacheKeyKey is the metadata key the Runner keeps an inherited prompt cache key in.
 const cacheKeyKey = host.ReservedPrefix + "cache_key"
 
-// profileSeparator joins a model and an effort into a profile name.
-const profileSeparator = "@"
-
 // errNoKey refuses a Prompt when no provider is connected.
 var errNoKey = models.ErrorOf(models.ErrorCode(contract.CodeNoKey), "harness: no provider has a key")
-
-// profileName names the profile of a model and an effort.
-func profileName(model, effort string) string { return model + profileSeparator + effort }
-
-// parseProfile reads the model and the effort of a profile name. Splitting on
-// the last separator allows model IDs containing "@" (such as Vertex AI IDs).
-func parseProfile(name string) (model, effort string) {
-	model, effort, _ = strings.CutLast(name, profileSeparator)
-	return model, effort
-}
 
 // setup is the person's models as they stand, and the default of a new
 // conversation.
@@ -160,7 +144,7 @@ func (h *Harness) shownModel(model string) string {
 // it is named, and again when its model states other facts or the person
 // another soft ceiling, and returns its name.
 func (h *Harness) ensureProfile(model, effort string) (string, error) {
-	name := profileName(model, effort)
+	name := contract.ProfileName(model, effort)
 	known, ok := h.registered.lookup(name)
 	if !ok {
 		built, err := h.buildModel(model, effort)

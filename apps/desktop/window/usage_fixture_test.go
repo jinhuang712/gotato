@@ -252,6 +252,7 @@ func usageAppWith(t *testing.T, events []core.Event) (*App, *conversation) {
 	})
 	cv := newConversation("s1", func() {})
 	state := cv.live.Peek()
+	state.Apply(sampleCreated())
 	for _, e := range events {
 		state.Apply(e)
 	}
@@ -276,4 +277,21 @@ func usageStaged(t *testing.T) (*App, *conversation, []core.Event) {
 	}
 	a, cv := usageAppWith(t, events[:split])
 	return a, cv, slices.Clone(events[split:])
+}
+
+// sampleCreated opens a Session whose profile names the priced model.
+func sampleCreated() core.Event {
+	return core.SessionCreated{Metadata: map[string]string{contract.SessionAgent: contract.ProfileName("anthropic/"+pricedModel, "high")}}
+}
+
+// priceSonnet gives the model of the sample its rates in a's catalog.
+func priceSonnet(a *App) {
+	setCatalogModels(a, func(list []contract.ModelInfo) []contract.ModelInfo {
+		for i := range list {
+			if list[i].ID == "anthropic/"+pricedModel {
+				list[i].Rates = &sonnetRates
+			}
+		}
+		return list
+	})
 }

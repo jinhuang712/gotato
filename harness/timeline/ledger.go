@@ -1,6 +1,7 @@
 package timeline
 
 import (
+	"cmp"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
@@ -52,10 +53,16 @@ type TurnUsage struct {
 	// is 0 for the request of a compaction, which is not a Turn.
 	Number int `json:"number"`
 	// Run is empty for a compaction between two Runs.
-	Run   models.RunID      `json:"run_id"`
-	Turn  models.TurnNumber `json:"turn"`
-	Model string            `json:"model,omitempty"`
-	Usage models.Usage      `json:"usage"`
+	Run  models.RunID      `json:"run_id"`
+	Turn models.TurnNumber `json:"turn"`
+	// Asked is the ID of the model the request was sent to, "<provider>/<model>",
+	// or "" when the Session does not say.
+	Asked string `json:"-"`
+	// Model is the name the provider answered under, which can carry a date or
+	// be sold by other providers too. It is "" before an answer, and for the
+	// request of a compaction, whose answer is not told.
+	Model string       `json:"model,omitempty"`
+	Usage models.Usage `json:"usage"`
 	// FirstToken is the time from the start of the model call (reply_started)
 	// to the first output: a delta, the first kept part on a replay, or the
 	// end of a reply that is only tool calls, which streams no delta. Zero
@@ -84,6 +91,10 @@ type TurnUsage struct {
 	// Origin is the display context for the request.
 	Origin RequestOrigin `json:"-"`
 }
+
+// ModelID is what to look the model of the request up by: the one it was sent to,
+// or the name it answered under where the Session does not say.
+func (t TurnUsage) ModelID() string { return cmp.Or(t.Asked, t.Model) }
 
 // LiveSpeed captures streaming timing for the reply currently in flight.
 type LiveSpeed struct {

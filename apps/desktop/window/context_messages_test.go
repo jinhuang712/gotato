@@ -287,11 +287,10 @@ func totalWithCompactions() models.Usage {
 
 func compactionUsageApp() (*App, *conversation) {
 	a := sampleApp()
-	setCatalogModels(a, func(models []contract.ModelInfo) []contract.ModelInfo {
-		return append(models, contract.ModelInfo{ID: pricedModel, Rates: &sonnetRates})
-	})
+	priceSonnet(a)
 	cv := newConversation("s1", func() {})
 	state := cv.live.Peek()
+	state.Apply(sampleCreated())
 	inspectionTurn(state, 1, 12_400, 640, 10*time.Second)
 	state.Apply(core.CompactionFailed{Cause: models.CodeCanceled, RecapUsage: &models.Usage{InputTokens: 9_800, OutputTokens: 310}})
 	state.Apply(core.CompactionFailed{Cause: models.CodeStoreFailure, RecapUsage: &models.Usage{InputTokens: 4_400, OutputTokens: 160}})

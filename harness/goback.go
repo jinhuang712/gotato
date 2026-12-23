@@ -91,7 +91,7 @@ func writtenAbove(messages []models.Message, events []core.Event) (model, versio
 			versions, last = w.versions, false
 		}
 		if message.Role == models.RoleAssistant {
-			model, _ = parseProfile(w.agent)
+			model, _ = contract.ParseProfile(w.agent)
 			return model, versions
 		}
 	}
@@ -138,7 +138,7 @@ func (w *writingState) apply(event core.Event, with map[models.MessageID]writing
 }
 
 func (w *writingState) applyCreated(e core.SessionCreated, with map[models.MessageID]writing) {
-	w.agent = e.Metadata[agentKey]
+	w.agent = e.Metadata[contract.SessionAgent]
 	w.applied = e.Metadata[contract.SessionVersions]
 	w.staged = w.applied
 	w.pendingConfig = nil
@@ -174,7 +174,7 @@ func committedMessageID(event core.Event) (models.MessageID, bool) {
 
 func (w *writingState) applyMetadata(e core.MetadataChanged) {
 	switch e.Key {
-	case agentKey:
+	case contract.SessionAgent:
 		w.agent = e.Value
 	case contract.SessionVersions:
 		w.staged = e.Value

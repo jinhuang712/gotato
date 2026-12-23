@@ -1,7 +1,6 @@
 package harness
 
 import (
-	"cmp"
 	"context"
 	"net/http"
 	"slices"
@@ -117,35 +116,17 @@ func (h *Harness) requestsOf(ctx context.Context, info record.Info) ([]helperReq
 	return requests, nil
 }
 
-// readRequests folds a helper's Events into its requests, a compaction's too,
-// each with the model its Run was given: a provider may answer under another
-// name, which the catalog has no price for.
+// readRequests folds a helper's Events into its requests, a compaction's too.
 func (h *Harness) readRequests(events []core.Event) []helperRequest {
 	state := timeline.New()
-	agent, given := "", map[models.RunID]string{}
 	for _, event := range events {
 		state.Apply(event)
-		switch e := event.(type) {
-		case core.SessionCreated:
-			agent = cmp.Or(e.Metadata[agentKey], agent)
-		case core.MetadataChanged:
-			if e.Key == agentKey {
-				agent = e.Value
-			}
-		case core.RunStarted:
-			given[e.RunID] = agent
-		}
 	}
 	var out []helperRequest
 	for _, request := range state.Requests() {
-		if request.Usage == (models.Usage{}) {
-			continue
+		if request.Usage != (models.Usage{}) {
+			out = append(out, helperRequest{model: h.shownModel(request.ModelID()), usage: request.Usage})
 		}
-		model := request.Model
-		if name := cmp.Or(given[request.Run], agent); name != "" {
-			model = h.modelOfProfile(name)
-		}
-		out = append(out, helperRequest{model: model, usage: request.Usage})
 	}
 	return out
 }

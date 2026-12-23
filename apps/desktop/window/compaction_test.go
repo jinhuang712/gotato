@@ -65,19 +65,20 @@ func compactedEvents(t *testing.T) []core.Event {
 		return withUsage(script, usage), nil
 	})
 	profiles := profile.NewRegistry(nil)
-	agent := profile.AgentProfile{Name: "a", Model: model, Tools: []models.Tool{testkit.NewFakeTool(contract.ToolRead, strings.Repeat("a\nb ", sampleFileTokens))}}
+	name := contract.ProfileName("anthropic/"+pricedModel, "high")
+	agent := profile.AgentProfile{Name: name, Model: model, Tools: []models.Tool{testkit.NewFakeTool(contract.ToolRead, strings.Repeat("a\nb ", sampleFileTokens))}}
 	agent.Compact = compaction.Compactor{Recap: compaction.ModelRecap{}, Cut: compaction.TailBudget{KeepMessages: 1}}
 	agent.Compact.CeilingTokens, agent.Compact.SegmentBudgetTokens = sampleCeiling, sampleCeiling/10
 	if err := profiles.RegisterAgentProfileInline(agent); err != nil {
 		t.Fatal(err)
 	}
 	memory := store.NewMemoryStore()
-	runner, err := host.New(host.Config{Store: store.Store{Records: memory, Liveness: memory}, Profiles: profiles, DefaultAgent: "a"})
+	runner, err := host.New(host.Config{Store: store.Store{Records: memory, Liveness: memory}, Profiles: profiles, DefaultAgent: name})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = runner.Close(ctx) })
-	session, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "a"})
+	session, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: name})
 	if err != nil {
 		t.Fatal(err)
 	}

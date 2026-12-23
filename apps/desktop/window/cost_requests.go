@@ -241,15 +241,15 @@ func (v *costView) detail(r costRequest, l trendLayout) {
 	})
 }
 
-// identity says which request a row is, and the model that answered it.
+// identity says which request a row is, and the model it was sent to.
 func (v *costView) identity(r costRequest) string {
 	text := compactionRow
 	if r.turn.Number > 0 {
 		text = fmt.Sprintf("Reply #%d", r.turn.Number)
 	}
 	text += " · " + v.clock(r)
-	if r.turn.Model != "" {
-		text += " · " + v.usage.catalog.name(r.turn.Model)
+	if model := r.turn.ModelID(); model != "" {
+		text += " · " + v.usage.catalog.name(model)
 	}
 	if !r.priced {
 		text += " · price not known"
