@@ -37,7 +37,8 @@ type ordering struct {
 	gripped bool
 	at      *ui.Signal[float32]
 	left    float32
-	// way is how far a group that was let go came to its place, from 0 to 1.
+	// way is how far a group that was let go came to its place, from 0 to 1. aloft
+	// makes it, before any group can be picked up.
 	way *ui.Animated
 	// heads are the lines of the list that hold a header, by their folder.
 	heads map[string]ui.Element

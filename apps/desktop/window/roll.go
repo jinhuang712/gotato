@@ -133,7 +133,7 @@ func (r *roll) offset(id string) style.Attr {
 func newestRecapped(work []*timeline.Item) string {
 	newest := ""
 	for _, it := range slices.Backward(work) {
-		if it.Kind != timeline.ItemTool || it.Tool == nil {
+		if it.Kind != timeline.ItemTool {
 			continue
 		}
 		if it.Tool.Recap() != "" {

@@ -119,7 +119,7 @@ func (a *App) viewMenu() *mygo.MenuItem {
 		a.barItem("Context", shortcutContext, nil, a.ToggleContext),
 		a.barItem("Search", shortcutSearch, nil, a.OpenSearch),
 		mygo.Separator(),
-		a.barItem("Jump to Bottom", shortcutJumpToEnd, a.inConversation, func() { a.convs.current().scrollToEnd() }),
+		a.barItem("Jump to Bottom", shortcutJumpToEnd, a.inConversation, a.jumpToEnd),
 		a.barItem("Expand All Tool Calls", noShortcut, tools.Get, a.expandToolCalls),
 		a.barItem("Collapse All Tool Calls", noShortcut, tools.Get, a.collapseToolCalls),
 		mygo.Separator(),

@@ -44,5 +44,9 @@ func preview(ctx context.Context, path string, pixels int) (image.Image, error) 
 		return nil, fmt.Errorf("preview %s: %w", path, err)
 	}
 	defer func() { _ = f.Close() }()
-	return png.Decode(f)
+	img, err := png.Decode(f)
+	if err != nil {
+		return nil, fmt.Errorf("preview %s: %w", path, err)
+	}
+	return img, nil
 }

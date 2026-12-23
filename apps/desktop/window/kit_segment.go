@@ -73,13 +73,11 @@ const (
 // markSegment builds one way of a segmented control of marks: its mark
 // and its name, over the thumb while on says so.
 func (k *kit) markSegment(way ui.Element, control, label string, on func() bool, mark func()) {
-	way.Label(label).Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Height(markSegmentHeight), s.Radius(radiusPick), s.Align(s.Center), s.Justify(s.Center),
-		s.FontSize(sizeUI), s.TextColor(k.look.text2), s.Checked(s.TextColor(k.look.text), underWays)).
-		Children(func() {
-			ui.Show(on, k.segmentThumb(control))
-			ui.Row().Style(s.Gap(gapTight), s.Align(s.Center)).Children(func() {
-				mark()
-				ui.Text(label).Style(s.SingleLine(true))
-			})
+	k.segmentOf(way, control, on, func() {
+		ui.Row().Style(s.Gap(gapTight), s.Align(s.Center)).Children(func() {
+			mark()
+			ui.Text(label).Style(s.SingleLine(true))
 		})
+	})
+	way.Label(label).Style(s.Height(markSegmentHeight), s.FontSize(sizeUI))
 }

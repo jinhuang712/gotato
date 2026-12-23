@@ -105,7 +105,7 @@ func (a *App) body() {
 // so that it reaches what else would take it.
 func (a *App) shortcuts() {
 	ui.Show(func() bool { return a.panes.shown() == paneBody && a.convs.current() != nil }, func() {
-		a.prefs.keys[shortcutJumpToEnd].bind(func() { a.convs.current().scrollToEnd() })
+		a.prefs.keys[shortcutJumpToEnd].bind(a.jumpToEnd)
 		a.prefs.keys[shortcutFind].bind(a.find.show)
 	})
 	ui.Show(func() bool { return a.draft.goesBack() && a.unpaneled() }, func() { a.prefs.keys[shortcutEscape].bind(a.draft.stayHere) })

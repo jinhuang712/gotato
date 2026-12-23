@@ -20,8 +20,8 @@ type renaming struct {
 
 	target *ui.Signal[renameTarget]
 	draft  *ui.Signal[string]
-	// fresh says the field is yet to select its text as it takes the focus.
-	fresh bool
+	// selectTitle says the field is yet to select its text as it takes the focus.
+	selectTitle bool
 }
 
 // renameTarget is the conversation whose title is edited, and whether in
@@ -50,7 +50,7 @@ func (r *renaming) start(t renameTarget) {
 	if s, ok := r.convs.session(t.id); ok {
 		title = s.Title
 	}
-	r.fresh = true
+	r.selectTitle = true
 	r.draft.Set(title)
 	r.target.Set(t)
 }
@@ -92,10 +92,10 @@ func (r *renaming) field() ui.Element {
 // selectFresh selects the whole title in field the first time it takes the
 // focus.
 func (r *renaming) selectFresh(field *ui.TextInputElement) {
-	if !r.fresh {
+	if !r.selectTitle {
 		return
 	}
-	r.fresh = false
+	r.selectTitle = false
 	field.SetTextSelection(0, len([]rune(r.draft.Peek())))
 }
 

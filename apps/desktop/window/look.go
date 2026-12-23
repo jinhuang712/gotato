@@ -122,9 +122,9 @@ func lightLook() *look {
 	l.glint = s.Hex("#ffffff").Alpha(0)
 	l.warn = s.Hex("#7e6639")
 	l.found, l.foundNow = l.warn.Alpha(alphaFoundLight), l.warn.Alpha(alphaFoundNowLight)
-	l.states(s.Hex("#517094"), s.Hex("#55804a"), s.Hex("#b2565b"), alphaStateLight)
 	// Small text needs a darker shade than the grounds, which it would gray.
 	l.running, l.ok, l.bad = s.Hex("#4b6889"), s.Hex("#4b7041"), s.Hex("#a34a4f")
+	l.runningSoft, l.okSoft, l.badSoft = s.Hex("#517094").Alpha(alphaStateLight), s.Hex("#55804a").Alpha(alphaStateLight), s.Hex("#b2565b").Alpha(alphaStateLight)
 	l.parts = [partCount]s.Color{
 		partInstructions: s.Hex("#516191"), partTools: s.Hex("#c6a972"), partSegments: s.Hex("#58a391"),
 		partConversation: s.Hex("#89b0df"), partResults: s.Hex("#9f657b"), partNotices: s.Hex("#9078bf"),
@@ -145,7 +145,8 @@ func darkLook() *look {
 	l.glint = s.Hex("#ffffff").Alpha(alphaGlint)
 	l.warn = s.Hex("#c9ac7e")
 	l.found, l.foundNow = l.warn.Alpha(alphaFoundDark), l.warn.Alpha(alphaFoundNowDark)
-	l.states(s.Hex("#96b4d9"), s.Hex("#9cbf93"), s.Hex("#dc8d92"), alphaStateDark)
+	l.running, l.ok, l.bad = s.Hex("#96b4d9"), s.Hex("#9cbf93"), s.Hex("#dc8d92")
+	l.runningSoft, l.okSoft, l.badSoft = l.running.Alpha(alphaStateDark), l.ok.Alpha(alphaStateDark), l.bad.Alpha(alphaStateDark)
 	l.parts = [partCount]s.Color{
 		partInstructions: s.Hex("#596697"), partTools: s.Hex("#b49660"), partSegments: s.Hex("#297460"),
 		partConversation: s.Hex("#6c93c0"), partResults: s.Hex("#b0748a"), partNotices: s.Hex("#b39adb"),
@@ -156,13 +157,6 @@ func darkLook() *look {
 	}
 	l.shadow = s.RGBA(0, 0, 0, shadowDark)
 	return l
-}
-
-// states sets the colors of the states that have a ground, and their grounds at
-// the share soft of them.
-func (l *look) states(running, ok, bad s.Color, soft float32) {
-	l.running, l.ok, l.bad = running, ok, bad
-	l.runningSoft, l.okSoft, l.badSoft = running.Alpha(soft), ok.Alpha(soft), bad.Alpha(soft)
 }
 
 // The colors that are the same in both appearances, each for a reason of its

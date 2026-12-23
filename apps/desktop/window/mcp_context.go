@@ -45,9 +45,16 @@ func estimateMCP(list contract.MCPServerList) mcpEstimate {
 	return result
 }
 
+// The ways the context the servers take is grouped, by their place in the
+// choice.
+const (
+	mcpByServer = iota
+	mcpByTool
+)
+
+// The sizes of the page of what the servers take, in points.
 const (
 	mcpColumn       = 82
-	mcpByTool       = 1
 	mcpSegmentWidth = 154
 	mcpBarHeight    = 5
 	mcpUsageRow     = 42
@@ -75,7 +82,7 @@ func (v *mcpView) context() {
 func (v *mcpView) groupChoice() {
 	seg := v.a.segmentFrame(v.by)
 	seg.Group.Style(s.Width(mcpSegmentWidth)).Label("Group by").Children(func() {
-		for i, name := range []string{"By server", "By tool"} {
+		for i, name := range []string{mcpByServer: "By server", mcpByTool: "By tool"} {
 			v.a.segment(seg.Segment(), "mcp-by", name, func() bool { return v.by.Get() == i })
 		}
 	})

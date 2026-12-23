@@ -29,7 +29,7 @@ func (c *composerView) composerKey(k ui.KeyEvent) bool {
 		}
 		return !enter // On Enter the text area inserts a line break itself.
 	case c.a.prefs.keys[shortcutJumpToEnd].matches(k.Key, k.Mods):
-		c.jumpToEnd()
+		c.a.jumpToEnd()
 		return false
 	}
 	// [CONTRACT] The text area must not add a newline for an unbound Enter or Shift+Enter.
@@ -50,8 +50,9 @@ func (c *composerView) sendsAs(k ui.KeyEvent) string {
 	return ""
 }
 
-func (c *composerView) jumpToEnd() {
-	if cv := c.a.convs.current(); cv != nil {
+// jumpToEnd shows the end of the open conversation, if there is one.
+func (a *App) jumpToEnd() {
+	if cv := a.convs.current(); cv != nil {
 		cv.scrollToEnd()
 	}
 }
