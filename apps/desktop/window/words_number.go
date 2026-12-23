@@ -111,8 +111,8 @@ const (
 
 // shareText writes a share between 0 and 1 in whole percent, and fineShare to a
 // tenth of one, for a hit rate, which moves by little, and for what the MCP
-// servers take of a context window, which is little. A share above nothing never reads as none: it is "<1%" or
-// "<0.1%".
+// servers take of a context window, which is little. A share above nothing
+// never reads as none: it is "<1%" or "<0.1%".
 func shareText(v float64) string { return shareTo(v, 0) }
 func fineShare(v float64) string { return shareTo(v, 1) }
 
