@@ -138,7 +138,7 @@ func (st *runState) respond(spec profile.AgentProfile, auto *compaction.AutoComp
 	if st.request.SkipSave {
 		// The Run stored nothing: its Events are those of its own stream,
 		// numbered from 1, so the last number counts them.
-		out.Events = int(feedLast(st.feed))
+		out.Events = int(feedLast(st.feed.Feed))
 	}
 	if result.FinalMessage != nil {
 		out.FinalText = models.TextOf(*result.FinalMessage)

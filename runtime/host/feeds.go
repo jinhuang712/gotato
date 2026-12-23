@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
@@ -12,16 +13,21 @@ import (
 // the Records in use, one per Session ID and epoch, each mirrored to it.
 type feedSet struct {
 	instance *core.Feed
-	mu       sync.Mutex
-	byKey    map[feedKey]*sessionFeed
+	records  store.Records
+
+	mu    sync.Mutex
+	byKey map[feedKey]*sharedFeed
 }
 
-// sessionFeed is the Feed of one Record on this Instance, shared by every
-// Run, every subscriber and every write that concerns the Record while any of
-// them is active. It is mirrored to the Instance's Feed.
-type sessionFeed struct {
-	feed *core.Feed
-	refs int
+func newFeedSet(records store.Records) *feedSet {
+	return &feedSet{instance: newInstanceFeed(), records: records, byKey: map[feedKey]*sharedFeed{}}
+}
+
+// sharedFeed is the Feed of one Record on this Instance, with the number of its
+// users: whoever may write the Record, and every stream of it.
+type sharedFeed struct {
+	feed  *core.Feed
+	users int
 }
 
 // feedKey names the Feed of one Record: its Session's ID, and its epoch. A
@@ -34,57 +40,66 @@ type feedKey struct {
 	epoch string
 }
 
-// acquireFeed returns the Record's Feed, creating it on first use, and counts
-// one more user of it. A Feed catches a slow subscriber up from the store.
-func (r *Runner) acquireFeed(key feedKey, agent string) *core.Feed {
-	r.feeds.mu.Lock()
-	defer r.feeds.mu.Unlock()
-	entry := r.feeds.byKey[key]
-	if entry == nil {
-		feed := newFeed(storeSource{store: r.store.Records, id: key.id})
-		mirrorTo(feed, r.feeds.instance)
-		entry = &sessionFeed{feed: feed}
-		r.feeds.byKey[key] = entry
-	}
-	if agent != "" {
-		setLabel(entry.feed, agent)
-	}
-	entry.refs++
-	return entry.feed
+// keyOf is the key of the Feed of rec.
+func keyOf(rec *record.Record) feedKey { return feedKey{rec.ID(), rec.RecordEpoch()} }
+
+// feedUse is one user's hold on a Feed: the one that a Record's writers and
+// streams share, or the own one of a Run that is not saved. The Feed is open
+// until done.
+type feedUse struct {
+	*core.Feed
+
+	// done gives the Feed back, once: the last user closes it.
+	done func()
 }
 
-// releaseFeed drops one user of the Record's Feed, and closes the Feed when
-// nobody is left.
-func (r *Runner) releaseFeed(key feedKey) {
-	r.feeds.mu.Lock()
-	entry := r.feeds.byKey[key]
-	if entry == nil {
-		r.feeds.mu.Unlock()
-		return
+// ownFeed is the Feed of one Run whose Events are in no Record.
+func ownFeed() *feedUse {
+	feed := newFeed(nil)
+	return &feedUse{Feed: feed, done: feed.Close}
+}
+
+// use returns the Record's Feed, made for its first user. Its Events carry
+// agent's name to the Instance's stream; a user that does not know the Agent
+// leaves the name as it is. A Feed catches a slow subscriber up from the store.
+func (s *feedSet) use(key feedKey, agent string) *feedUse {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	shared := s.byKey[key]
+	if shared == nil {
+		shared = &sharedFeed{feed: newFeed(storeSource{store: s.records, id: key.id})}
+		mirrorTo(shared.feed, s.instance)
+		s.byKey[key] = shared
 	}
-	entry.refs--
-	if entry.refs > 0 {
-		r.feeds.mu.Unlock()
-		return
+	if agent != "" {
+		setLabel(shared.feed, agent)
 	}
-	delete(r.feeds.byKey, key)
-	r.feeds.mu.Unlock()
-	entry.feed.Close()
+	shared.users++
+	return &feedUse{Feed: shared.feed, done: sync.OnceFunc(func() { s.release(key, shared) })}
+}
+
+// release drops one user of a Record's Feed, and closes the Feed when nobody is
+// left.
+func (s *feedSet) release(key feedKey, shared *sharedFeed) {
+	s.mu.Lock()
+	shared.users--
+	last := shared.users == 0
+	if last {
+		delete(s.byKey, key)
+	}
+	s.mu.Unlock()
+	if last {
+		shared.feed.Close()
+	}
 }
 
 // publisher returns the function that hands Events a Writer wrote outside a
-// live Session, such as a claim or a release, to the Record's Feed when this
-// Instance has one, and to the Instance's otherwise.
+// live Session, such as a claim or a release, to the Record's Feed.
 func (r *Runner) publisher(key feedKey, agent string) func(core.Event) {
 	return func(event core.Event) {
-		r.feeds.mu.Lock()
-		entry := r.feeds.byKey[key]
-		r.feeds.mu.Unlock()
-		if entry != nil {
-			publish(entry.feed, event)
-			return
-		}
-		publishLabeled(r.feeds.instance, event, agent)
+		feed := r.feeds.use(key, agent)
+		defer feed.done()
+		publish(feed.Feed, event)
 	}
 }
 
@@ -94,7 +109,7 @@ func (r *Runner) publisher(key feedKey, agent string) func(core.Event) {
 // the Writer sends every later write there itself, a live Session's among
 // them.
 func (r *Runner) publishOpened(writer *store.Writer, early []core.Event, agent string) {
-	publish := r.publisher(feedKey{writer.ID(), writer.Record().RecordEpoch()}, agent)
+	publish := r.publisher(keyOf(writer.Record()), agent)
 	setPublisher(writer, publish)
 	for _, event := range early {
 		publish(event)

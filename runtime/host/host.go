@@ -116,7 +116,7 @@ type Runner struct {
 	locks *sessionLocks
 	// feeds are the Instance's stream and the Feeds of the Records in use
 	// (events.go).
-	feeds feedSet
+	feeds *feedSet
 	// streams are the Session streams open for clients (streams.go).
 	streams streamSet
 	// releases holds the Sessions whose release write failed (release.go).
@@ -184,7 +184,7 @@ func New(cfg Config) (*Runner, error) {
 		store:          cfg.Store,
 		heartbeat:      cfg.Heartbeat.withDefaults(),
 		streams:        streamSet{poll: cfg.StreamPoll},
-		feeds:          feedSet{byKey: map[feedKey]*sessionFeed{}},
+		feeds:          newFeedSet(cfg.Store.Records),
 		toolSetTimeout: cfg.ToolSetTimeout,
 		drainTimeout:   cfg.DrainTimeout,
 		profiles:       cfg.Profiles,
@@ -214,7 +214,6 @@ func New(cfg Config) (*Runner, error) {
 		return nil, err
 	}
 	r.warm = warm.New[*warmCopy](r.clock)
-	r.feeds.instance = newInstanceFeed()
 	return r, nil
 }
 

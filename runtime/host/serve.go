@@ -26,11 +26,9 @@ type runState struct {
 	s         *record.Record
 	writer    *store.Writer
 	saved     store.WriteStats
-	feed      *core.Feed
+	feed      *feedUse
 	track     *tracker
 	sessionID string
-	// acquired is the shared Feed the Run holds, released when serve returns.
-	acquired feedKey
 	// agent is the AgentProfile the Run built its new Session from, so the
 	// Run looks it up once.
 	agent *profile.AgentProfile
@@ -58,14 +56,11 @@ func (r *Runner) serve(ctx, runCtx context.Context, st *runState) (RunResponse, 
 	request, stream, handle := st.request, st.stream, st.handle
 	// The Run's stream ends with the Run: what is queued is still delivered.
 	defer st.endStream()
-	// A Record's Feed is shared and counted; a Run that is not saved has a
-	// Feed of its own, since its Events are in no Record.
-	defer st.releaseAcquired()
+	defer st.leaveFeed()
 	if st.sessionID == "" {
 		if request.SkipSave {
 			st.newMemorySession()
-			defer st.feed.Close()
-			if err := r.streamTo(ctx, st.feed, stream, st.track); err != nil {
+			if err := r.streamTo(ctx, st.feed.Feed, stream, st.track); err != nil {
 				return RunResponse{}, err
 			}
 		} else if err := st.createSession(ctx, runCtx); err != nil {
@@ -105,15 +100,15 @@ func (st *runState) endStream() {
 	}
 }
 
-// releaseAcquired releases the shared Feed the Run holds, when it holds one.
-func (st *runState) releaseAcquired() {
-	if st.acquired != (feedKey{}) {
-		st.r.releaseFeed(st.acquired)
+// leaveFeed gives back the Feed of the Run, when it got that far.
+func (st *runState) leaveFeed() {
+	if st.feed != nil {
+		st.feed.done()
 	}
 }
 
 // newMemorySession builds the in-memory Session of a Run that saves nothing,
-// with a Feed of its own. The caller closes the Feed.
+// with a Feed of its own.
 func (st *runState) newMemorySession() {
 	// No persistence: build an in-memory Session for this Run only.
 	st.s = record.New()
@@ -123,7 +118,7 @@ func (st *runState) newMemorySession() {
 	if st.request.task != nil {
 		st.s.Set(metaTask, st.request.task.snapshot)
 	}
-	st.feed = newFeed(nil)
+	st.feed = ownFeed()
 }
 
 // settleLockErr settles a Run that failed under, or while it waited for, the
@@ -149,14 +144,6 @@ func (st *runState) settleLockErr(ctx, runCtx context.Context, lockErr error) (R
 // Session, build the live Session, prompt it, then save and report.
 func (st *runState) serveLocked(ctx, runCtx context.Context) error {
 	r, request := st.r, st.request
-	if request.SkipSave && request.SessionID != "" {
-		// A Run that saves nothing has a Feed of its own, which ends with it.
-		defer func() {
-			if st.feed != nil {
-				st.feed.Close()
-			}
-		}()
-	}
 	opened, err := st.openSession(ctx, runCtx)
 	if err != nil {
 		return err
@@ -215,7 +202,7 @@ func (st *runState) startRun(ctx, runCtx context.Context, spec profile.AgentProf
 		}
 		handle.abortIfStopped()
 	})
-	live, auto, err := r.buildSession(runCtx, spec, s, buildConfig{writer: st.writer}, onRunStart, withFeed(st.feed), withQueueHandoff(), withRequestID(st.request.RequestID), withDeferToolSets())
+	live, auto, err := r.buildSession(runCtx, spec, s, buildConfig{writer: st.writer}, onRunStart, withFeed(st.feed.Feed), withQueueHandoff(), withRequestID(st.request.RequestID), withDeferToolSets())
 	if err != nil {
 		return nil, nil, err
 	}

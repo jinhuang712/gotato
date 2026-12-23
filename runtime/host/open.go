@@ -73,7 +73,7 @@ func (r *Runner) create(ctx context.Context, s *record.Record, agent string, opt
 	}
 	name := r.id()
 	mark := r.streamMark()
-	publish := r.publisher(feedKey{s.ID(), s.RecordEpoch()}, agent)
+	publish := r.publisher(keyOf(s), agent)
 	options = append([]store.WriterOption{withGuard(func() error { return r.guardFor(name) }), withPublisher(publish)}, options...)
 	writer, err := store.CreateWriter(ctx, r.store.Records, s, name, options...)
 	if errors.Is(err, store.ErrExists) {

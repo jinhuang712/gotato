@@ -21,9 +21,8 @@ func (st *runState) createSession(ctx, runCtx context.Context) error {
 		return err
 	}
 	st.agent = &spec
-	st.acquired = feedKey{fresh.ID(), fresh.RecordEpoch()}
-	st.feed = r.acquireFeed(st.acquired, spec.Name)
-	if err := r.streamTo(ctx, st.feed, st.stream, st.track); err != nil {
+	st.feed = r.feeds.use(keyOf(fresh), spec.Name)
+	if err := r.streamTo(ctx, st.feed.Feed, st.stream, st.track); err != nil {
 		return err
 	}
 	st.writer, err = r.create(runCtx, fresh, spec.Name)
@@ -65,8 +64,8 @@ func (st *runState) openSession(ctx, runCtx context.Context) (openedSession, err
 	began := r.clock.Now()
 	var err error
 	if request.SkipSave {
-		st.feed = newFeed(nil)
-		if err := r.streamTo(ctx, st.feed, st.stream, st.track); err != nil {
+		st.feed = ownFeed()
+		if err := r.streamTo(ctx, st.feed.Feed, st.stream, st.track); err != nil {
 			return opened, err
 		}
 		st.s, err = store.Open(runCtx, r.store.Records, st.sessionID)
@@ -149,9 +148,8 @@ func (st *runState) openWriter(runCtx context.Context, began time.Time) (loadTim
 // Record's epoch is known once it is loaded: the Run uses that Record's Feed,
 // and its stream starts there, with the claim the open wrote.
 func (st *runState) joinFeed(ctx, runCtx context.Context) error {
-	st.acquired = feedKey{st.sessionID, st.s.RecordEpoch()}
-	st.feed = st.r.acquireFeed(st.acquired, st.request.Agent)
-	if err := st.r.streamTo(ctx, st.feed, st.stream, st.track); err != nil {
+	st.feed = st.r.feeds.use(keyOf(st.s), st.request.Agent)
+	if err := st.r.streamTo(ctx, st.feed.Feed, st.stream, st.track); err != nil {
 		return st.abandon(runCtx, err)
 	}
 	return nil
@@ -165,7 +163,7 @@ func (st *runState) announceOpen(spec profile.AgentProfile, agentErr error, open
 	if agentErr != nil {
 		label = ""
 	}
-	setLabel(st.feed, label)
+	setLabel(st.feed.Feed, label)
 	if st.writer != nil {
 		st.r.publishOpened(st.writer, opened.early, label)
 	}

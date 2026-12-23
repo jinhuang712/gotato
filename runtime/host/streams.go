@@ -165,8 +165,9 @@ func (r *Runner) StreamSession(ctx context.Context, sessionID string, from Strea
 		return nil, err
 	}
 	stream.feedSubscription, stream.RecordEpoch, stream.Head = sub, epoch, loaded.Seq
+	leaveFeed := sub.release
 	sub.release = func() {
-		r.releaseFeed(key)
+		leaveFeed()
 		r.dropStream(stream)
 	}
 	if err := r.startOpenedStream(ctx, stream, sub, loaded); err != nil {
@@ -358,17 +359,17 @@ func (r *Runner) endStreams() {
 // tail that follows other Instances' writes. The Feed is given back when the
 // subscription ends.
 func (r *Runner) openSessionStream(ctx context.Context, key feedKey, after uint64, extra ...core.SubscribeOption) (*feedSubscription, error) {
-	feed := r.acquireFeed(key, "")
+	feed := r.feeds.use(key, "")
 	options := append([]core.SubscribeOption{core.SubscribeAfter(after)}, extra...)
 	if r.streams.poll > 0 {
 		options = append(options, core.SubscribeTail(r.streams.poll))
 	}
 	sub, err := feed.Subscribe(ctx, options...)
 	if err != nil {
-		r.releaseFeed(key)
+		feed.done()
 		return nil, err
 	}
-	return &feedSubscription{Subscription: sub, release: func() { r.releaseFeed(key) }}, nil
+	return &feedSubscription{Subscription: sub, release: feed.done}, nil
 }
 
 // Reconnect tells a caller to send its next request for the Session through
