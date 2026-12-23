@@ -239,3 +239,16 @@ func TestPoolStoreLoadFailurePreservesLiveServersAndSanitizesError(t *testing.T)
 		t.Fatalf("List after recovery = %+v, want 2 servers and no problems", recovered)
 	}
 }
+
+// A Pool over a Store never speaks of the person's file, which it has none of.
+func TestAPoolOverAStoreNamesNoFile(t *testing.T) {
+	p := New(Config{Store: &memoryMCPStore{servers: map[string]contract.MCPServer{"both": {Command: "x", URL: "http://h"}}}})
+	t.Cleanup(func() { _ = p.Close() })
+	_, err := p.Check(t.Context(), "nope")
+	if !errors.Is(err, ErrNotFound) || strings.Contains(err.Error(), contract.MCPFile) {
+		t.Errorf("Check = %v, want no such server and no file", err)
+	}
+	if list := p.List(); len(list.Problems) != 1 || strings.Contains(list.Problems[0], contract.MCPFile) || !strings.Contains(list.Problems[0], `"both"`) {
+		t.Errorf("problems = %q, want one that names the server and no file", list.Problems)
+	}
+}

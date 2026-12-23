@@ -16,6 +16,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/jinhuang712/gotato/harness/internal/sameorigin"
 )
 
 // socketBaseURL is the base URL of requests sent over a Unix socket; its host
@@ -55,8 +57,6 @@ type Client struct {
 }
 
 const (
-	// maxRedirects matches net/http's default cap for same-origin redirects.
-	maxRedirects = 10
 	// streamHeaderTimeout bounds waiting for SSE response headers on the
 	// default remote transport.
 	streamHeaderTimeout = 30 * time.Second
@@ -70,14 +70,13 @@ var sharedStreamTransport = defaultStreamTransport()
 func New(cfg Config) *Client {
 	if cfg.Socket == "" {
 		base := strings.TrimRight(cfg.BaseURL, "/")
-		baseURL, _ := url.Parse(base)
 		hc := &http.Client{}
 		if cfg.HTTPClient != nil {
 			copied := *cfg.HTTPClient
 			hc = &copied
 		}
 		if hc.CheckRedirect == nil {
-			hc.CheckRedirect = sameOriginRedirect(baseURL)
+			hc.CheckRedirect = sameorigin.Redirects(base, func(*url.URL) error { return http.ErrUseLastResponse })
 		}
 		stream := *hc
 		stream.Timeout = 0
@@ -125,41 +124,6 @@ func newSocketClient(d *socketDialer) *Client {
 		Transport:     &http.Transport{DialContext: d.dial, IdleConnTimeout: socketIdleTimeout},
 	}
 	return &Client{base: socketBaseURL, http: hc, streamHTTP: hc}
-}
-
-func sameOriginRedirect(base *url.URL) func(*http.Request, []*http.Request) error {
-	return func(req *http.Request, via []*http.Request) error {
-		if len(via) >= maxRedirects {
-			return errors.New("stopped after 10 redirects")
-		}
-		if !sameOrigin(base, req.URL) {
-			return http.ErrUseLastResponse
-		}
-		return nil
-	}
-}
-
-func sameOrigin(a, b *url.URL) bool {
-	if a == nil || b == nil {
-		return false
-	}
-	return strings.EqualFold(a.Scheme, b.Scheme) &&
-		strings.EqualFold(a.Hostname(), b.Hostname()) &&
-		effectivePort(a) == effectivePort(b)
-}
-
-func effectivePort(u *url.URL) string {
-	if p := u.Port(); p != "" {
-		return p
-	}
-	switch strings.ToLower(u.Scheme) {
-	case "https":
-		return "443"
-	case "http":
-		return "80"
-	default:
-		return ""
-	}
 }
 
 // pathOf fills the {id} of a route pattern with an escaped id.

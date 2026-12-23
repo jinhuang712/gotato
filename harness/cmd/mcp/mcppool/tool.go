@@ -11,9 +11,10 @@ import (
 // tool is one tool of a server, as a listing of set gave it. A call counts as
 // one in flight, so the server does not stop under it.
 type tool struct {
+	models.Tool
+
 	server *server
 	set    *mcp.ToolSet
-	models.Tool
 }
 
 // Execute implements models.Tool.

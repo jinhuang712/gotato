@@ -29,6 +29,9 @@ const (
 	commandModule    = harnessModule + "/cmd"
 	mcpAdapterModule = rootModule + "/adapters/mcp"
 	mcpSDKModule     = "github.com/modelcontextprotocol/go-sdk"
+	// sameOriginPackage is the one rule about redirects, which every HTTP
+	// client that sends a person's keys follows. It knows nothing of a Daemon.
+	sameOriginPackage = harnessModule + "/internal/sameorigin"
 )
 
 // optionalModules are what the harness reaches through its ToolProvider port, so
@@ -54,7 +57,7 @@ var storeImporters = []string{
 // - no package of the harness may import apps/desktop or mygo;
 // - no package of the harness, tests included, may import what optionalModules lists;
 // - contract imports no package of this repository;
-// - client and timeline import, of the harness, only contract;
+// - client and timeline import, of the harness, only contract, and client sameOriginPackage;
 // - the runtime's store package is imported only by the files of storeImporters and by tests;
 // - the package harness itself, apart from its tests, may import neither models/catalog,
 // models/provider nor harness/accounts: it reaches models through the interface it declares.
@@ -66,7 +69,7 @@ func boundaryProblems(rel string, imports []string) []string {
 		if strings.HasPrefix(slash, "contract/") && hasPrefixOrEq(path, rootModule) {
 			problems = append(problems, rel+" imports "+path+"; contract imports no package of this repository")
 		}
-		if strings.HasPrefix(slash, "client/") && hasPrefixOrEq(path, harnessModule) && path != harnessModule+"/contract" {
+		if strings.HasPrefix(slash, "client/") && hasPrefixOrEq(path, harnessModule) && path != harnessModule+"/contract" && path != sameOriginPackage {
 			problems = append(problems, rel+" imports "+path+"; client reaches the harness through the Daemon's routes only")
 		}
 		if strings.HasPrefix(slash, "timeline/") && hasPrefixOrEq(path, harnessModule) && path != harnessModule+"/contract" && path != harnessModule+"/timeline" {
@@ -191,6 +194,8 @@ func TestBoundaryProblemsChecksForbiddenEdges(t *testing.T) {
 		{"contract/daemon.go", []string{rootModule + "/runtime/record"}, 1},
 		{"contract/daemon.go", []string{harnessModule + "/client"}, 1},
 		{"client/client.go", []string{harnessModule + "/contract", rootModule + "/core"}, 0},
+		{"client/client.go", []string{sameOriginPackage}, 0},
+		{"client/client.go", []string{harnessModule + "/internal/settingsfile"}, 1},
 		{"client/client.go", []string{harnessModule + "/timeline"}, 1},
 		{"timeline/timeline.go", []string{rootModule + "/core", harnessModule + "/contract"}, 0},
 		{"timeline/state_test.go", []string{harnessModule + "/timeline"}, 0},

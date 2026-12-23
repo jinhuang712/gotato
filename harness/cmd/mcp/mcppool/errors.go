@@ -3,17 +3,18 @@ package mcppool
 import (
 	"fmt"
 
+	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 	"github.com/jinhuang712/gotato/models"
 )
 
 var (
 	// ErrNoDir refuses a change when there is no configuration directory to
 	// keep the file in.
-	ErrNoDir = models.ErrorOf(models.CodeInvalidArgument, "mcp: there is no configuration directory to keep MCP servers in, so none can be added or changed")
+	ErrNoDir = settingsfile.ErrNoDir
 	// ErrInvalid is the error of a change that is refused: a name that cannot
 	// be part of a tool's name, an entry with neither or both of a command and
 	// a URL, a file that does not parse.
-	ErrInvalid = models.ErrorOf(models.CodeInvalidArgument, "mcp: the change is refused")
+	ErrInvalid = settingsfile.ErrInvalid
 	// ErrNotFound is the error of a name that names no server.
 	ErrNotFound = models.ErrorOf(models.CodeNotFound, "mcp: no such server")
 )

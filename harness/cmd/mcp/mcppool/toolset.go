@@ -25,11 +25,19 @@ var _ models.ToolSet = (*toolSet)(nil)
 func (s *server) Spec() models.ToolSetSpec {
 	s.pool.mu.Lock()
 	defer s.pool.mu.Unlock()
-	// [CONTRACT] a reconnect cannot change instructions already used in the prompt.
+	s.learnDescription()
+	return models.ToolSetSpec{Name: s.def.Name, Description: s.description}
+}
+
+// learnDescription takes the server's instructions from its connection, the
+// first time it gives any. A listing learns them, before any caller reads the
+// Spec, and so does a Spec read first. The caller holds the Pool's mu.
+//
+// [CONTRACT] a reconnect cannot change instructions already used in the prompt.
+func (s *server) learnDescription() {
 	if s.description == "" && s.set != nil {
 		s.description = s.set.Spec().Description
 	}
-	return models.ToolSetSpec{Name: s.def.Name, Description: s.description}
 }
 
 // Tools implements models.ToolSet: it starts the server when it is stopped,
@@ -70,7 +78,7 @@ func (s *server) tokensOf(spec models.ToolSpec) int {
 // server as it stood.
 func (s *server) list(caller context.Context, set *mcp.ToolSet) ([]models.Tool, error) {
 	s.waitForLast(caller)
-	ctx, cancel := context.WithTimeout(caller, s.pool.connectTimeout())
+	ctx, cancel := context.WithTimeout(caller, s.pool.connect)
 	defer cancel()
 	tools, err := set.Tools(ctx)
 	if err != nil {
@@ -94,10 +102,7 @@ func (s *server) list(caller context.Context, set *mcp.ToolSet) ([]models.Tool, 
 // caller holds the Pool's mu.
 func (s *server) keep(set *mcp.ToolSet, tools []models.Tool) {
 	if s.set == set {
-		// [CONTRACT] discovery fills the catalog description before any caller reads Spec.
-		if s.description == "" {
-			s.description = set.Spec().Description
-		}
+		s.learnDescription()
 		s.state, s.errText = contract.MCPStateConnected, ""
 		s.known = make([]contract.MCPTool, 0, len(tools))
 		for _, t := range tools {

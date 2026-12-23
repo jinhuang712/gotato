@@ -1,18 +1,18 @@
-// Package mcppool keeps the MCP servers the person names in contract.MCPFile,
-// one ToolSet each, shared by every Session of the Daemon. A Session never
-// owns one.
+// Package mcppool keeps the MCP servers a Store names, which is the person's
+// contract.MCPFile unless Config says another, one ToolSet each, shared by
+// every Session of the Daemon. A Session never owns one.
 //
-// The file is compared when a Run is admitted (Pin), with no watcher and no
+// The definitions are compared when a Run is admitted (Pin), with no watcher and no
 // reload command. A Run holds the servers from its admission to its end, so a
 // server it may use is neither stopped nor closed under it.
 // A definition that did not change keeps its ToolSet, and its connection or
-// process, across a change of the file; one that changed or left is retired:
+// process, across a change of others; one that changed or left is retired:
 // no new Run gets it, and it closes once nothing holds it. A server starts on
 // its first use and stops once no Run held it for a while; the next Run starts
 // it again. A server that fails to start or to answer fails no Run: the Run
 // goes on without its tools, and the Pool keeps the error for the list.
 //
-// Only the person's global file is read, never one in a folder a Session works
+// Of files only the person's global one is read, never one in a folder a Session works
 // in, so a cloned repository cannot make the Daemon start a command. The
 // values of env and headers never appear in an answer or an error text.
 package mcppool
@@ -20,18 +20,16 @@ package mcppool
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"maps"
-	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/jinhuang712/gotato/adapters/mcp"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -40,48 +38,32 @@ import (
 // costs its start: a package download for some, seconds for most.
 const idleGrace = 10 * time.Minute
 
-// Store loads and persists MCP server definitions for a Pool. When
-// Config.Store is nil, Pool reads and writes contract.MCPFile under
-// Config.Dir. Pool deep-copies definitions read from and passed to Store so
-// concurrent updates cannot mutate pinned Runs.
-type Store interface {
-	// Load returns a snapshot of all configured MCP server definitions by name
-	// and any non-fatal problems encountered while reading them. Returning a
-	// non-nil error keeps the Pool's current live servers intact.
-	Load() (servers map[string]contract.MCPServer, problems []string, err error)
-	// Put creates or replaces a server definition.
-	Put(s contract.MCPServer) error
-	// Change updates Disabled and/or DisabledTools on an existing server.
-	Change(name string, c contract.ChangeMCPServer) error
-	// Remove deletes a server definition by name.
-	Remove(name string) error
-}
-
 // Config says where MCP server definitions live.
 type Config struct {
-	// Dir is the person's configuration directory, which holds
-	// contract.MCPFile, when Store is nil. Empty names no server and refuses
-	// every change.
+	// Dir is the person's configuration directory, whose contract.MCPFile
+	// holds the definitions when Store is nil. Empty names no server and
+	// refuses every change.
 	Dir string
-	// Store loads and persists MCP server definitions (for example in a
-	// database). When set, Pool uses Store instead of contract.MCPFile.
+	// Store keeps the definitions elsewhere, such as in a database.
 	Store Store
-	// grace replaces idleGrace in a test.
-	grace time.Duration
+	// grace replaces idleGrace in a test, and connect the adapter's bound of
+	// one connect and listing.
+	grace, connect time.Duration
 }
 
 // Pool is the MCP servers of a Daemon. It is safe for concurrent use.
 type Pool struct {
-	path  string
 	store Store
-	// grace is idleGrace; a test shortens it. connect bounds one connect and
-	// listing; zero is the adapter's default.
-	grace   time.Duration
-	connect time.Duration
+	// path is that of the person's file, for the list, and empty over a Store
+	// of Config.
+	path string
+	// grace is how long a server no Run holds stays started, and connect
+	// bounds one connect and listing.
+	grace, connect time.Duration
 
 	// writing keeps one change or read of the definitions at a time.
 	//
-	// [CONCURRENCY] each writer reads the file, changes it and writes it whole; two at once would lose one change.
+	// [CONCURRENCY] the servers follow the definitions in the order these were read in; two reads at once could end with the older one.
 	writing sync.Mutex
 
 	mu       sync.Mutex
@@ -112,16 +94,13 @@ type Pool struct {
 func New(cfg Config) *Pool {
 	p := &Pool{
 		store: cfg.Store,
-		grace: cmp.Or(cfg.grace, idleGrace),
-		defs:  map[string]contract.MCPServer{}, live: map[string]*toolSet{},
+		grace: cmp.Or(cfg.grace, idleGrace), connect: cmp.Or(cfg.connect, mcp.DefaultConnectTimeout),
+		defs: map[string]contract.MCPServer{}, live: map[string]*toolSet{},
 		open: map[*server]struct{}{}, ending: map[string]<-chan struct{}{},
 	}
-	if cfg.Store == nil && cfg.Dir != "" {
-		dir, err := filepath.Abs(cfg.Dir)
-		if err != nil {
-			dir = cfg.Dir
-		}
-		p.path = filepath.Join(dir, contract.MCPFile)
+	if p.store == nil {
+		file := settingsfile.In(cfg.Dir, contract.MCPFile)
+		p.store, p.path = fileStore{file: file}, file.Path()
 	}
 	return p
 }
@@ -138,55 +117,46 @@ func (p *Pool) OnChange(changed func()) {
 	p.changed = changed
 }
 
-// connectTimeout bounds one connect and listing.
-func (p *Pool) connectTimeout() time.Duration {
-	if p.connect > 0 {
-		return p.connect
-	}
-	return mcp.DefaultConnectTimeout
+// definitions are the servers a Store keeps, by name, and the problems of
+// them. err is why nothing can be said of the servers, which then stay as they
+// were.
+type definitions struct {
+	servers  map[string]contract.MCPServer
+	problems []string
+	err      error
 }
 
-// load reads the current MCP server definitions from Store or mcp.json.
-func (p *Pool) load() parsed {
-	if p.store == nil {
-		return readFile(p.path)
-	}
-	return readStore(p.store)
-}
-
-// readStore loads and validates server definitions from store, matching readFile.
-func readStore(store Store) parsed {
-	defs, problems, err := store.Load()
-	out := parsed{servers: map[string]contract.MCPServer{}, problems: slices.Clone(problems)}
-	if err != nil {
-		// [SECURITY] keep raw store/DSN errors in the log, out of public Problems.
+// load reads the definitions, and leaves out those that cannot be a server.
+func (p *Pool) load() definitions {
+	kept, problems, err := p.store.Load()
+	out := definitions{servers: map[string]contract.MCPServer{}, problems: slices.Clone(problems), err: err}
+	if err != nil && len(problems) == 0 {
+		// [SECURITY] the error of a database can hold its address and its password; it goes to the log and not to the person.
 		log.Printf("mcppool: load mcp store: %v", err)
-		out.err = err
-		out.problems = append(out.problems, "mcp store is unavailable")
-		return out
+		out.problems = []string{"mcp store is unavailable"}
 	}
-	for _, name := range slices.Sorted(maps.Keys(defs)) {
-		s := cloneServer(defs[name])
+	for _, name := range slices.Sorted(maps.Keys(kept)) {
+		label := fmt.Sprintf("the MCP server %q", name)
+		s := kept[name]
 		s.Name = name
-		s.Command, s.URL = strings.TrimSpace(s.Command), strings.TrimSpace(s.URL)
-		prefix := "mcp server " + name
-		if err := errors.Join(checkName(name), checkServer(s)); err != nil {
-			out.problems = append(out.problems, prefix+": "+err.Error())
+		s, err := checked(s)
+		if err != nil {
+			out.problems = append(out.problems, label+": "+err.Error())
 			continue
 		}
-		out.problems = append(out.problems, credentialWarnings(prefix, s)...)
+		out.problems = append(out.problems, credentialWarnings(label, s)...)
 		out.servers[name] = s
 	}
 	return out
 }
 
-// Pin compares the file and returns the ToolSets of a Run being admitted, sorted
+// Pin compares the definitions and returns the ToolSets of a Run being admitted, sorted
 // by name. A server whose definition changed or left is retired. It holds the
 // others, so none stops or closes under the Run until release, which may be
 // called more than once. Release it once the Run settles.
 func (p *Pool) Pin() (sets []models.ToolSet, release func()) {
 	_ = p.sync(nil, func(error) {
-		live := p.liveLocked()
+		live := p.sorted()
 		sets, release = toolSetsOf(live), p.hold(live)
 	})
 	return sets, release
@@ -206,43 +176,43 @@ func (p *Pool) sync(write func() error, read func(loadErr error)) error {
 			return err
 		}
 	}
-	file := p.load()
+	kept := p.load()
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.reconcile(file)
-	read(file.err)
+	p.reconcile(kept)
+	read(kept.err)
 	return nil
 }
 
-// reconcile takes in the file as read, retires what changed and makes what is
+// reconcile takes in the definitions as read, retires what changed and makes what is
 // new. The caller holds mu.
-func (p *Pool) reconcile(file parsed) {
-	if p.read && p.differsLocked(file) {
+func (p *Pool) reconcile(kept definitions) {
+	if p.read && p.differs(kept) {
 		p.untold = true
 	}
-	p.read, p.problems = true, file.problems
-	if file.err != nil {
+	p.read, p.problems = true, kept.problems
+	if kept.err != nil {
 		// [FAILURE-CLASS] a read that failed, or a file in the middle of an edit, says nothing of the servers, so they stay.
 		return
 	}
-	p.defs = file.servers
-	p.retireChanged(file.servers)
-	p.startNew(file.servers)
+	p.defs = kept.servers
+	p.retireChanged(kept.servers)
+	p.startNew(kept.servers)
 }
 
-// differsLocked reports whether the file as read says another configuration
+// differs reports whether the definitions as read say another configuration
 // than the last read did. The caller holds mu.
-func (p *Pool) differsLocked(file parsed) bool {
-	if !slices.Equal(p.problems, file.problems) {
+func (p *Pool) differs(kept definitions) bool {
+	if !slices.Equal(p.problems, kept.problems) {
 		return true
 	}
-	return file.err == nil && !maps.EqualFunc(p.defs, file.servers, func(a, b contract.MCPServer) bool {
+	return kept.err == nil && !maps.EqualFunc(p.defs, kept.servers, func(a, b contract.MCPServer) bool {
 		return same(a, b) && slices.Equal(a.DisabledTools, b.DisabledTools)
 	})
 }
 
 // TakeChanged reports whether a read since the last call found another
-// configuration than the read before it, such as after an edit of the file, and
+// configuration than the read before it, such as after an edit, and
 // forgets it. Whoever asks tells the Clients. A call of OnChange's function
 // forgets it too, since the Clients then read the whole list. The first read is
 // no change, and a closed Pool reports none.
@@ -254,9 +224,9 @@ func (p *Pool) TakeChanged() bool {
 	return changed
 }
 
-// liveLocked is the servers a new Run gets, sorted by name. The caller holds
+// sorted is the servers a new Run gets, sorted by name. The caller holds
 // mu.
-func (p *Pool) liveLocked() []*toolSet {
+func (p *Pool) sorted() []*toolSet {
 	live := make([]*toolSet, 0, len(p.live))
 	for _, name := range slices.Sorted(maps.Keys(p.live)) {
 		live = append(live, p.live[name])
@@ -272,8 +242,8 @@ func toolSetsOf(live []*toolSet) []models.ToolSet {
 	return sets
 }
 
-// retireChanged retires each live server whose definition changed, left the
-// file or was turned off. The caller holds mu.
+// retireChanged retires each live server whose definition changed, left or
+// was turned off. The caller holds mu.
 func (p *Pool) retireChanged(defs map[string]contract.MCPServer) {
 	for name, s := range p.live {
 		if def, ok := defs[name]; ok && same(def, s.def) {
@@ -325,26 +295,26 @@ func (p *Pool) release(held []*toolSet) {
 	}
 }
 
-// List compares the file and lists its servers by name, with how each stands,
-// the file's problems and its path.
+// List compares the definitions and lists the servers by name, with how each
+// stands, the problems, and the path of the person's file.
 func (p *Pool) List() contract.MCPServerList {
 	list := contract.MCPServerList{Servers: []contract.MCPServerInfo{}, Path: p.path}
 	_ = p.sync(nil, func(error) {
 		list.Problems = slices.Clone(p.problems)
 		for _, name := range slices.Sorted(maps.Keys(p.defs)) {
-			list.Servers = append(list.Servers, p.info(p.defs[name], p.live[name]))
+			list.Servers = append(list.Servers, infoOf(p.defs[name], p.live[name]))
 		}
 	})
 	return list
 }
 
-// change runs write, which changes the definition of a server where it is
+// changeOf runs write, which changes the definition of a server where it is
 // kept, and answers how the server stands then.
-func (p *Pool) change(name string, write func() error) (info contract.MCPServerInfo, err error) {
+func (p *Pool) changeOf(name string, write func() error) (info contract.MCPServerInfo, err error) {
 	writeErr := p.sync(write, func(loadErr error) {
 		var def contract.MCPServer
 		if def, err = p.defOf(name, loadErr); err == nil {
-			info = p.info(def, p.live[name])
+			info = infoOf(def, p.live[name])
 		}
 	})
 	return info, cmp.Or(writeErr, err)
@@ -358,14 +328,14 @@ func (p *Pool) defOf(name string, loadErr error) (contract.MCPServer, error) {
 	}
 	def, ok := p.defs[name]
 	if !ok {
-		return contract.MCPServer{}, fail(ErrNotFound, "no server %q in %s", name, contract.MCPFile)
+		return contract.MCPServer{}, fail(ErrNotFound, "no server %q", name)
 	}
 	return def, nil
 }
 
-// info is how the server s of a definition stands; s is nil for one that is
+// infoOf is how the server s of a definition stands; s is nil for one that is
 // off. The caller holds mu.
-func (p *Pool) info(def contract.MCPServer, s *toolSet) contract.MCPServerInfo {
+func infoOf(def contract.MCPServer, s *toolSet) contract.MCPServerInfo {
 	out := contract.MCPServerInfo{
 		Name: def.Name, Kind: kindOf(def), Command: def.Command, Args: slices.Clone(def.Args), URL: def.URL,
 		EnvNames: slices.Sorted(maps.Keys(def.Env)), HeaderNames: slices.Sorted(maps.Keys(def.Headers)),
@@ -383,14 +353,35 @@ func (p *Pool) info(def contract.MCPServer, s *toolSet) contract.MCPServerInfo {
 	return out
 }
 
-// Check compares the file, connects the server and lists its tools now,
+// Put adds a server, or replaces the definition of its name whole, and answers
+// how it stands.
+func (p *Pool) Put(s contract.MCPServer) (contract.MCPServerInfo, error) {
+	s, err := checked(s)
+	if err != nil {
+		return contract.MCPServerInfo{}, fail(ErrInvalid, "the server %q: %v", s.Name, err)
+	}
+	return p.changeOf(s.Name, func() error { return p.store.Put(s) })
+}
+
+// Change changes the parts of a server that c gives, and answers how it
+// stands.
+func (p *Pool) Change(name string, c contract.ChangeMCPServer) (contract.MCPServerInfo, error) {
+	return p.changeOf(name, func() error { return p.store.Change(name, c) })
+}
+
+// Remove takes a server out. It closes once no Run holds it.
+func (p *Pool) Remove(name string) error {
+	return p.sync(func() error { return p.store.Remove(name) }, func(error) {})
+}
+
+// Check compares the definitions, connects the server and lists its tools now,
 // bounded by the connect timeout, and answers how it stands. A server that is
 // turned off starts nothing. A server no Run holds stops after the grace
 // period.
 func (p *Pool) Check(ctx context.Context, name string) (contract.MCPServerInfo, error) {
 	var (
 		def     contract.MCPServer
-		checked *toolSet
+		live    *toolSet
 		release func()
 		err     error
 	)
@@ -398,21 +389,21 @@ func (p *Pool) Check(ctx context.Context, name string) (contract.MCPServerInfo, 
 		if def, err = p.defOf(name, loadErr); err != nil {
 			return
 		}
-		if checked = p.live[name]; checked != nil {
-			release = p.hold([]*toolSet{checked})
+		if live = p.live[name]; live != nil {
+			release = p.hold([]*toolSet{live})
 		}
 	})
 	if err != nil {
 		return contract.MCPServerInfo{}, err
 	}
-	if checked != nil {
+	if live != nil {
 		defer release()
 		// [FAILURE-CLASS] a server that fails is answered as failed, with its error, not as a failed request.
-		_, _ = checked.Tools(ctx)
+		_, _ = live.Tools(ctx)
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.info(def, checked), nil
+	return infoOf(def, live), nil
 }
 
 // Close closes every server, retired ones included, and waits until each is

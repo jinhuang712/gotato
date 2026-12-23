@@ -11,6 +11,14 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
+// The fields of a definition a warning names, as the person writes them.
+const (
+	fieldArgs    = "args"
+	fieldEnv     = "env"
+	fieldURL     = "url"
+	fieldHeaders = "headers"
+)
+
 var (
 	envPlaceholder  = regexp.MustCompile(`^\$(?:[A-Za-z_][A-Za-z0-9_]*|\{[A-Za-z_][A-Za-z0-9_]*\})$`)
 	credentialLabel = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
@@ -18,20 +26,20 @@ var (
 
 // credentialWarnings points out likely credentials in the fields a route
 // returns verbatim.
-func credentialWarnings(prefix string, server contract.MCPServer) []string {
+func credentialWarnings(label string, server contract.MCPServer) []string {
 	var warnings []string
 	warn := func(where, field, moveTo string) {
 		// [SECURITY] format only the location of a possible credential, never its value.
-		message := fmt.Sprintf("%s may have credentials in %s. Routes show %s as written. Move credentials to %s.", prefix, where, field, moveTo)
+		message := fmt.Sprintf("%s may have credentials in %s. Routes show %s as written. Move credentials to %s.", label, where, field, moveTo)
 		if !slices.Contains(warnings, message) {
 			warnings = append(warnings, message)
 		}
 	}
 	for _, where := range urlCredentialLocations(server.URL) {
-		warn("url "+where, keyURL, keyHeaders)
+		warn("url "+where, fieldURL, fieldHeaders)
 	}
 	for _, where := range argCredentialLocations(server.Args) {
-		warn(where, keyArgs, keyEnv)
+		warn(where, fieldArgs, fieldEnv)
 	}
 	return warnings
 }
@@ -66,7 +74,7 @@ func argLocationsAt(args []string) (locations []string, skipNext bool) {
 		return []string{where}, consumedNext && !isHTTPURL(args[1])
 	}
 	if hasCredentialPrefix(arg) {
-		return []string{keyArgs}, false
+		return []string{fieldArgs}, false
 	}
 	return nil, false
 }
@@ -87,7 +95,7 @@ func flagCredentialLocation(args []string) (where string, consumedNext bool) {
 		return credentialLocation("args flag", flag, value), consumedNext
 	}
 	if assigned && hasCredentialPrefix(value) {
-		return keyArgs, false
+		return fieldArgs, false
 	}
 	return "", false
 }

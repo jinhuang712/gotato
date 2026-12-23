@@ -38,7 +38,7 @@ func NewToolProvider(globalDir string) harness.ToolProvider {
 }
 
 // Name implements harness.ToolProvider.
-func (p *Provider) Name() string { return contract.ExtensionMCP }
+func (*Provider) Name() string { return contract.ExtensionMCP }
 
 // Pin implements harness.ToolProvider.
 func (p *Provider) Pin() (harness.ToolPin, bool) {

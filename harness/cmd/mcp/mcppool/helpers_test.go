@@ -54,7 +54,7 @@ func note(line string) {
 
 // current is what a Run would be given now, held by nothing.
 func current(p *Pool) (sets []models.ToolSet) {
-	_ = p.sync(nil, func(error) { sets = toolSetsOf(p.liveLocked()) })
+	_ = p.sync(nil, func(error) { sets = toolSetsOf(p.sorted()) })
 	return sets
 }
 

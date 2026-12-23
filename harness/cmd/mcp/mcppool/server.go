@@ -16,6 +16,7 @@ import (
 
 	"github.com/jinhuang712/gotato/adapters/mcp"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/sameorigin"
 )
 
 // hidden stands in an error text for the value of an env or a header.
@@ -33,7 +34,7 @@ type server struct {
 	// ToolSet or its tools in flight.
 	holders int
 	busy    int
-	// retired is set once the definition left the file or changed: a new Run
+	// retired is set once the definition left or changed: a new Run
 	// never gets it, and it closes once nothing holds it.
 	retired bool
 	idle    *time.Timer
@@ -66,23 +67,23 @@ func (p *Pool) newServer(def contract.MCPServer) *server {
 	return &server{pool: p, def: def, secrets: secrets, state: contract.MCPStateIdle}
 }
 
-// update lets change change how the server stands, under the Pool's mu, and
+// update lets edit change how the server stands, under the Pool's mu, and
 // tells the Clients when the list then shows it otherwise than before.
-func (s *server) update(change func()) {
+func (s *server) update(edit func()) {
 	// [CONCURRENCY] the Clients are told once mu is free: whoever is told may read the list at once.
-	if tell := s.updateLocked(change); tell != nil {
+	if tell := s.updateQuietly(edit); tell != nil {
 		tell()
 	}
 }
 
-// updateLocked is update without telling the Clients: it returns what does, or
+// updateQuietly is update without telling the Clients: it returns what does, or
 // nil when there is nothing to tell. A retired server is in no list.
-func (s *server) updateLocked(change func()) (tell func()) {
+func (s *server) updateQuietly(edit func()) (tell func()) {
 	p := s.pool
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	state, errText, known := s.state, s.errText, s.known
-	change()
+	edit()
 	unchanged := s.state == state && s.errText == errText && slices.Equal(s.known, known)
 	if unchanged || s.retired || p.closed || p.changed == nil {
 		return nil
@@ -111,11 +112,14 @@ func (s *server) begin() (set *mcp.ToolSet, err error) {
 // beginLocked is begin for a caller that holds the Pool's mu.
 func (s *server) beginLocked() (*mcp.ToolSet, error) {
 	p := s.pool
-	if p.closed || (s.retired && s.holders == 0) {
+	if p.closed {
+		return nil, fmt.Errorf("mcp %s: the servers are closed", s.def.Name)
+	}
+	if s.retired && s.holders == 0 {
 		return nil, fmt.Errorf("mcp %s: the server was changed or removed; its tools come back at the next Run", s.def.Name)
 	}
 	if s.set == nil {
-		set, err := newToolSet(s.def, s.description, p.connectTimeout())
+		set, err := newToolSet(s.def, s.description, p.connect)
 		if err != nil {
 			text := s.scrub(err.Error())
 			s.state, s.errText = contract.MCPStateFailed, text
@@ -185,7 +189,7 @@ func (s *server) waitForLast(ctx context.Context) {
 	if last == nil {
 		return
 	}
-	ctx, cancel := context.WithTimeout(ctx, s.pool.connectTimeout())
+	ctx, cancel := context.WithTimeout(ctx, s.pool.connect)
 	defer cancel()
 	select {
 	case <-last:
@@ -231,10 +235,11 @@ func newToolSet(def contract.MCPServer, description string, connectTimeout time.
 	var transport mcp.Transport
 	switch kindOf(def) {
 	case contract.MCPKindHTTP:
-		baseURL, _ := url.Parse(def.URL)
 		client := &http.Client{
-			Transport:     headers{values: def.Headers},
-			CheckRedirect: sameOriginRedirect(baseURL),
+			Transport: headers{values: def.Headers},
+			CheckRedirect: sameorigin.Redirects(def.URL, func(to *url.URL) error {
+				return fmt.Errorf("mcp: refused cross-origin redirect to %s", to.Host)
+			}),
 		}
 		transport = mcp.StreamableHTTP(def.URL, mcp.WithHTTPClient(client))
 	default:
@@ -258,7 +263,8 @@ func newToolSet(def contract.MCPServer, description string, connectTimeout time.
 	return mcp.NewToolSet(def.Name, transport, options...)
 }
 
-// headers sends the headers of an entry on every request to its server.
+// headers sends the headers of a definition on every request, also one that
+// follows a redirect, which the client's CheckRedirect keeps on the server.
 type headers struct {
 	values map[string]string
 }
