@@ -1,8 +1,6 @@
 package harness
 
 import (
-	"encoding/json"
-	"fmt"
 	"net/http"
 	"time"
 
@@ -26,7 +24,7 @@ func (h *Harness) events(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer h.hub.leave(client)
-	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Content-Type", contentTypeSSE)
 	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(http.StatusOK)
 	rc := http.NewResponseController(w)
@@ -58,12 +56,8 @@ func (h *Harness) streamNotices(w http.ResponseWriter, rc *http.ResponseControll
 
 func writeNoticeFrames(w http.ResponseWriter, rc *http.ResponseController, kinds []string) bool {
 	for _, kind := range kinds {
-		data, err := json.Marshal(contract.Notice{Kind: kind})
-		if err != nil {
-			return false
-		}
-		frame := fmt.Appendf(nil, "event: %s\ndata: %s\n\n", kind, data)
-		if !writeAndFlushSSE(w, rc, frame) {
+		frame, err := sseFrame(kind, contract.Notice{Kind: kind})
+		if err != nil || !writeAndFlushSSE(w, rc, frame) {
 			return false
 		}
 	}

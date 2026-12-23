@@ -17,20 +17,9 @@ import (
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
-// isSessionDelete distinguishes whole-Session DELETE from sub-resource DELETE,
-// and GET RouteSession returns full LastRun/LastReply parity with listSessions.
-func TestSessionDeleteMatchAndGetSessionLastReply(t *testing.T) {
+// GET RouteSession returns full LastRun/LastReply parity with listSessions.
+func TestGetSessionLastReply(t *testing.T) {
 	t.Parallel()
-	if !isSessionDelete(httptest.NewRequest(http.MethodDelete, "/v1/sessions/s1", http.NoBody)) {
-		t.Error("isSessionDelete rejected DELETE /v1/sessions/s1")
-	}
-	if isSessionDelete(httptest.NewRequest(http.MethodDelete, "/daemon/v1/sessions/s1/messages/m1", http.NoBody)) {
-		t.Error("isSessionDelete matched message withdrawal DELETE")
-	}
-	if isSessionDelete(httptest.NewRequest(http.MethodGet, "/v1/sessions/s1", http.NoBody)) {
-		t.Error("isSessionDelete matched GET")
-	}
-
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("final reply text")), nil)
 	s := r.create(t.TempDir())
 	r.completes(s.ID, contract.Prompt{Text: "hello"}, 1)

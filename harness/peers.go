@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -145,37 +144,19 @@ func (h *Harness) runElsewhere(id string) peerRun {
 	return h.peers.at[id]
 }
 
-// elsewhere looks now, and returns the socket of the other Daemon that runs
-// the Session of the request, or "" when the request is to be served here.
-func (h *Harness) elsewhere(r *http.Request) string {
+// deskPlace looks now, and returns the other Daemon that runs the Session of the
+// request, or here.
+func (h *Harness) deskPlace(r *http.Request) place {
 	id := r.PathValue("id")
 	// [LIVENESS] a forwarded request is served where it arrives, so two Daemons never send one back and forth.
-	if isForwarded(r) || h.isAdmitted(id) {
-		return ""
+	if h.cfg.Peers == nil || isForwarded(r) || h.isAdmitted(id) {
+		return place{}
 	}
 	h.look(r.Context())
-	return h.runElsewhere(id).socket
-}
-
-// isForwarded reports whether another Daemon sent the request here.
-func isForwarded(r *http.Request) bool { return r.Header.Get(httpapi.ForwardedHeader) != "" }
-
-// whereItRuns serves a request for a Session in the Daemon that runs it: next
-// when that is this one or none.
-func (h *Harness) whereItRuns(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if socket := h.elsewhere(r); socket != "" && forward(w, r, socket) {
-			if r.Method != http.MethodGet {
-				// The other Daemon told its own Clients of what changed.
-				h.hub.send(contract.NoticeSessions)
-			}
-			return
-		}
-		if h.forwardRemote(w, r) {
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
+	if run := h.runElsewhere(id); run.socket != "" {
+		return peerPlace(run.socket)
+	}
+	return place{}
 }
 
 // tasksElsewhere lists the background tasks of the other Daemons.

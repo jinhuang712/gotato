@@ -62,6 +62,9 @@ type Config struct {
 	DrainTimeout time.Duration
 	// StreamPoll sets how often an idle Session stream polls the Store for
 	// Events written by another Instance. Zero uses the runtime's default.
+	// While Forward allows an address, it is also how often a stream asks
+	// whether the writer of its Session moved: zero is once a second, and a
+	// negative value is never.
 	StreamPoll time.Duration
 	// Admitter optionally gates every Harness-managed Run admission before
 	// Harness transfers its pins (evaluated outside the Runner's internal table
@@ -187,14 +190,15 @@ type Harness struct {
 	profiles    *profile.Registry
 	runner      *host.Runner
 	// office hands the harness's notices to the Runner.
-	office           *postoffice.Office
-	admit            *admitGate
-	api              http.Handler
-	handlerOnce      sync.Once
-	handler          http.Handler
-	hub              *hub
-	forwardTransport *http.Transport
-	remoteWatch      *remoteWatchers
+	office      *postoffice.Office
+	admit       *admitGate
+	api         http.Handler
+	handlerOnce sync.Once
+	handler     http.Handler
+	hub         *hub
+	// forwardClient reaches the other Instances.
+	forwardClient *http.Client
+	remoteWatch   *remoteWatchers
 
 	ctx          context.Context
 	cancel       context.CancelFunc
@@ -285,7 +289,7 @@ func New(cfg Config) (*Harness, error) {
 	h.orch.sched = newScheduler(h)
 	h.ctx, h.cancel = context.WithCancel(context.Background())
 	h.streamCtx, h.streamCancel = context.WithCancel(h.ctx)
-	if h.canForwardAny() {
+	if h.forwards() {
 		h.remoteWatch = newRemoteWatchers(h.ctx, h.streamPollInterval(), h.remoteWriterAddress)
 	}
 	if cfg.Ready != nil {
@@ -327,8 +331,8 @@ func newHarness(cfg Config) (*Harness, error) {
 	if h.attachments == nil {
 		h.attachments = newLocalAttachmentStore(cfg.FilesDir, cfg.DescribeFile)
 	}
-	if cfg.Forward != nil && cfg.Forward.Allow != nil && cfg.Forward.Client == nil {
-		h.forwardTransport = newForwardTransport()
+	if h.forwards() {
+		h.forwardClient = newForwardClient(cfg.Forward.Client)
 	}
 	if h.models == nil {
 		// [CONTRACT] a model is built by NewModel or by Models; with neither a Run has none.

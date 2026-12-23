@@ -18,6 +18,14 @@ import (
 // maxBody is the largest request body the Daemon's routes read.
 const maxBody = 1 << 20
 
+const (
+	// codeBodyTooLarge is the code of a 413, as adapters/http writes it.
+	codeBodyTooLarge = "body_too_large"
+	// codeForwardFailed is the code of a 502 for a request that was sent on, as
+	// adapters/http writes it.
+	codeForwardFailed = "forward_failed"
+)
+
 // errorBody is the body of an error answer, as the runtime's contract
 // writes it.
 type errorBody struct {
@@ -103,32 +111,35 @@ func decodeUpTo(w http.ResponseWriter, r *http.Request, limit int64, into any) b
 		return true
 	}
 	if err != nil {
-		writeDecodeError(w, err)
+		writeBodyError(w, err)
 		return false
 	}
 	var trailing struct{}
-	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
-		if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
-			writeBodyTooLarge(w)
-			return false
-		}
-		writeError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: the request body has trailing data"))
-		return false
+	err = decoder.Decode(&trailing)
+	if errors.Is(err, io.EOF) {
+		return true
 	}
-	return true
+	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); !tooLarge {
+		err = errTrailingData
+	}
+	writeBodyError(w, err)
+	return false
 }
 
-func writeDecodeError(w http.ResponseWriter, err error) {
+// errTrailingData refuses a body that goes on after its JSON value.
+var errTrailingData = models.ErrorOf(models.CodeInvalidArgument, "harness: the request body has trailing data")
+
+// writeBodyError answers a request whose body could not be read, for err.
+func writeBodyError(w http.ResponseWriter, err error) {
 	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
-		writeBodyTooLarge(w)
+		writeJSON(w, http.StatusRequestEntityTooLarge, errorBody{
+			Code:    codeBodyTooLarge,
+			Message: "harness: request body too large",
+		})
 		return
 	}
-	writeError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: the request body is wrong: "+err.Error()))
-}
-
-func writeBodyTooLarge(w http.ResponseWriter) {
-	writeJSON(w, http.StatusRequestEntityTooLarge, errorBody{
-		Code:    codeBodyTooLarge,
-		Message: "harness: request body too large",
-	})
+	if !errors.Is(err, errTrailingData) {
+		err = models.ErrorOf(models.CodeInvalidArgument, "harness: the request body is wrong: "+err.Error())
+	}
+	writeError(w, err)
 }

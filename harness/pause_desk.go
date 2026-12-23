@@ -35,7 +35,7 @@ func (h *Harness) servesDesk(r *http.Request) bool {
 // heldRemotely answers the request when the Session runs on a remote Instance,
 // which is no Daemon of the desk, and reports whether it did.
 func (h *Harness) heldRemotely(w http.ResponseWriter, r *http.Request) bool {
-	return h.multiInstance() && h.elsewhere(r) == "" && h.forwardRemote(w, r)
+	return h.multiInstance() && h.deskPlace(r).isHere() && h.servedByWriter(w, r, routeChanges)
 }
 
 // errOlderDaemon refuses a pause that would leave a part of the work going.
@@ -264,7 +264,7 @@ func (h *Harness) leavesGoing(ctx context.Context, socket, root string, err erro
 // by the last look, or a Session that it cannot tell of.
 func (h *Harness) runsUnder(ctx context.Context, socket, root string) bool {
 	h.peers.mu.Lock()
-	ids := slices.Collect(maps.Keys(runsAt(h.peers.at, socket)))
+	ids := slices.Collect(maps.Keys(runsOn(h.peers.at, socket)))
 	h.peers.mu.Unlock()
 	return slices.ContainsFunc(ids, func(id string) bool {
 		line, err := h.lineage(ctx, id)

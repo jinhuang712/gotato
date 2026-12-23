@@ -3,9 +3,9 @@ package harness
 import (
 	"context"
 	"net/http"
-	"strings"
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
@@ -24,20 +24,115 @@ type ForwardConfig struct {
 	Client *http.Client
 }
 
-// canForwardAny reports whether HTTP forwarding is enabled.
-func (h *Harness) canForwardAny() bool {
+// routeKind is what a route does to the Session it names, which decides how a
+// request goes when the Session does not run here.
+type routeKind uint8
+
+const (
+	// routeReads changes nothing of the Session, so the store can answer for a
+	// writer that cannot be asked.
+	routeReads routeKind = iota
+	// routeRuntime changes the Session through the runtime alone, which refuses
+	// it by itself while another Instance writes the Session.
+	routeRuntime
+	// routeChanges changes something of the Harness beside the runtime.
+	routeChanges
+	// routeMessage is routeChanges with a message and its files in the body.
+	routeMessage
+	// routeDeletes deletes the Session.
+	routeDeletes
+)
+
+// bodyLimit is the largest body that a request of the kind may have.
+func (k routeKind) bodyLimit() int64 {
+	if k == routeMessage {
+		return maxMessageBody
+	}
+	return maxBody
+}
+
+// whereItRuns serves a request for a Session where the Session runs: next when
+// that is here or nowhere.
+func (h *Harness) whereItRuns(kind routeKind, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if to := h.deskPlace(r); !to.isHere() && h.servedAt(w, r, to, kind) {
+			return
+		}
+		if !h.servedByWriter(w, r, kind) {
+			next(w, r)
+		}
+	}
+}
+
+// servedAt sends the request to to and passes the answer on. It reports false
+// when nobody listens there.
+func (h *Harness) servedAt(w http.ResponseWriter, r *http.Request, to place, kind routeKind) bool {
+	answer, handled := sendOn(w, r, to, kind.bodyLimit())
+	if answer == nil {
+		return handled
+	}
+	passOn(w, answer)
+	if kind == routeDeletes && answer.StatusCode/100 == 2 {
+		h.forget(r.PathValue("id"))
+	}
+	if r.Method != http.MethodGet {
+		// Who changed the Session told its own Clients.
+		h.hub.send(contract.NoticeSessions)
+	}
+	return true
+}
+
+// servedByWriter serves the request at the Instance that writes the Session, or
+// refuses it when that one is not to be reached and the request may not go on
+// here. It reports false when the request is to be served here.
+func (h *Harness) servedByWriter(w http.ResponseWriter, r *http.Request, kind routeKind) bool {
+	if isForwarded(r) {
+		return false
+	}
+	writer, held, err := h.remoteWriter(r.Context(), r.PathValue("id"))
+	switch {
+	case err != nil && kind != routeReads:
+		// [OWNERSHIP] another Instance may write the Session, and this one is not to change it beside that.
+		writeError(w, unknown(r.Context(), "who writes the session", err))
+		return true
+	case !held:
+		// A request that only reads is answered from the store, also while the writer is unknown.
+		return false
+	case h.canForward(writer.address):
+		if h.servedAt(w, r, h.writerPlace(writer.address), kind) {
+			return true
+		}
+		// [DATA-LOSS] a refused dial does not prove that the Instance is gone, and its Claim holds.
+		if kind == routeReads {
+			return false
+		}
+	case kind == routeReads || kind == routeRuntime:
+		return false
+	}
+	// [DATA-LOSS] the Harness changes something of its own, such as the schedules of a Session it deletes, before the runtime can refuse.
+	writeNotWriter(w, writer.address)
+	return true
+}
+
+// forwards reports whether requests may go to another Instance at all.
+func (h *Harness) forwards() bool {
 	return h.cfg.Forward != nil && h.cfg.Forward.Allow != nil
 }
 
-// canForward reports whether address is permitted by ForwardConfig.Allow.
+// canForward reports whether a request may go to the Instance at address.
 func (h *Harness) canForward(address string) bool {
-	return address != "" && h.canForwardAny() && h.cfg.Forward.Allow(address)
+	return address != "" && h.forwards() && h.cfg.Forward.Allow(address)
+}
+
+// writerPlace is the Instance at address, which canForward allows.
+func (h *Harness) writerPlace(address string) place {
+	return place{address: address, client: h.forwardClient}
 }
 
 // remoteWriter is writerElsewhere for a Session of a request. It asks nothing
 // when this Instance runs the Session or shares its store with no other.
 func (h *Harness) remoteWriter(ctx context.Context, id string) (writer writerInfo, held bool, err error) {
-	if id == "" || h.isAdmitted(id) || !h.multiInstance() {
+	if h.isAdmitted(id) || !h.multiInstance() {
 		return writerInfo{}, false, nil
 	}
 	return h.writerElsewhere(ctx, id, nil)
@@ -53,55 +148,7 @@ func (h *Harness) remoteWriterAddress(ctx context.Context, id string) (string, e
 	return writer.address, nil
 }
 
-// forwardRemote handles a non-streaming request for a Session currently held
-// by another live remote Instance. It returns true when it wrote the answer.
-func (h *Harness) forwardRemote(w http.ResponseWriter, r *http.Request) bool {
-	if isForwarded(r) {
-		return false
-	}
-	writer, held, err := h.remoteWriter(r.Context(), r.PathValue("id"))
-	switch {
-	case err != nil && isRemoteMutation(r):
-		// [OWNERSHIP] another Instance may write the Session, and this one is not to change it beside that.
-		writeError(w, unknown(r.Context(), "who writes the session", err))
-		return true
-	case !held:
-		// A request that only reads is answered from the store, also while the writer is unknown.
-		return false
-	case h.canForward(writer.address):
-		return h.forwardRemoteHTTP(w, r, writer.address)
-	case needsWriterResponse(r):
-		writeNotWriter(w, writer.address)
-		return true
-	}
-	return false
-}
-
-// isSessionDelete reports whether r deletes a Session itself (and not a
-// sub-resource such as withdrawing a queued message).
-func isSessionDelete(r *http.Request) bool {
-	if r.Method != http.MethodDelete {
-		return false
-	}
-	rest, ok := strings.CutPrefix(r.URL.Path, sessionsPrefix)
-	return ok && rest != "" && !strings.Contains(rest, "/")
-}
-
-// isRemoteMutation reports whether r mutates a Session and must not fall back
-// locally when another live Instance holds the Session.
-func isRemoteMutation(r *http.Request) bool {
-	return r.Method != http.MethodGet && !strings.HasSuffix(r.URL.Path, "/fork")
-}
-
-// needsWriterResponse reports whether a mutating route on which the Harness
-// changes something of its own must answer 409 not_writer directly when another
-// live Instance holds the Session and HTTP forwarding is disabled or disallowed.
-func needsWriterResponse(r *http.Request) bool {
-	// [DATA-LOSS] deleting a Session is a runtime route, but the Harness removes the schedules and helpers of the Session before the runtime can refuse.
-	return isSessionDelete(r) || isRemoteMutation(r) && strings.HasPrefix(r.URL.Path, "/daemon/v1/")
-}
-
-// writeNotWriter writes a 409 not_writer response matching adapters/http headers.
+// writeNotWriter answers 409 not_writer as the runtime's HTTP API does.
 func writeNotWriter(w http.ResponseWriter, address string) {
 	w.Header().Set(httpapi.NotRunHeader, "true")
 	w.Header().Set(httpapi.RetryableHeader, "true")

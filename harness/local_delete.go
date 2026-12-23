@@ -93,13 +93,9 @@ func (l *localDeletes) putLocked(id string, d localDelete) {
 
 // deleting serializes local HTTP session deletion cleanup with explicit ID
 // recreation so delayed watcher events never destroy a replacement Session.
-func (h *Harness) deleting(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func (h *Harness) deleting(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
-		if id == "" {
-			next.ServeHTTP(w, r)
-			return
-		}
 		// [CONCURRENCY] a Client sees run_ended before the Run's admission is released, so a delete sent then waits and is not refused.
 		if err := h.waitForEnding(r.Context(), id); err != nil {
 			writeError(w, err)
@@ -109,10 +105,10 @@ func (h *Harness) deleting(next http.Handler) http.Handler {
 			h.scheduleSweeps()
 			h.hub.send(contract.NoticeSessions)
 		}
-	})
+	}
 }
 
-func (h *Harness) serveLocalDelete(w http.ResponseWriter, r *http.Request, id string, next http.Handler) bool {
+func (h *Harness) serveLocalDelete(w http.ResponseWriter, r *http.Request, id string, next http.HandlerFunc) bool {
 	defer h.sessionLife.lock(id)()
 	// [CONCURRENCY] a request canceled while it waited for the last Run or for this lock changes no schedule and deletes nothing.
 	if err := r.Context().Err(); err != nil {
@@ -125,7 +121,7 @@ func (h *Harness) serveLocalDelete(w http.ResponseWriter, r *http.Request, id st
 	}
 	h.localDeletes.begin(id)
 	rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
-	next.ServeHTTP(rec, r)
+	next(rec, r)
 	if rec.status >= http.StatusOK && rec.status < http.StatusMultipleChoices {
 		h.cleanupDeletedLocal(id)
 		h.localDeletes.finish(id)

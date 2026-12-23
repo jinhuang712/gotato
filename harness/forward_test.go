@@ -290,3 +290,41 @@ func TestForwardedStreamEndsOnProxyDrain(t *testing.T) {
 	}
 	_ = podA.client.Abort(ctx, s.ID)
 }
+
+// What another Instance answered is forgotten here for a delete of the Session,
+// and for no other request that deletes something under it.
+func TestARelayedDeleteForgetsTheSessionHere(t *testing.T) {
+	t.Parallel()
+	peer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+	t.Cleanup(peer.Close)
+	shared := newSplitStore()
+	pod := newClusterNode(t, shared, testkit.NewFakeModel(testkit.Text("ok")), func(string) bool { return true })
+	s, err := pod.client.NewSession(t.Context(), contract.NewSession{Workspace: "ws"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	heldByPeer(t, shared, s.ID, "remote-peer", peer.URL)
+	remove := func(route string) {
+		t.Helper()
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodDelete, pod.server.URL+strings.Replace(path(route, s.ID), "{message}", "m1", 1), http.NoBody)
+		if err != nil {
+			t.Fatal(err)
+		}
+		answer, err := pod.server.Client().Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = answer.Body.Close()
+		if answer.StatusCode != http.StatusNoContent {
+			t.Fatalf("DELETE %s = %d, want the peer's 204", route, answer.StatusCode)
+		}
+	}
+	remove(contract.RouteMessage)
+	if _, known := pod.h.sessions.get(s.ID); !known {
+		t.Error("a message taken back elsewhere made the Session forgotten here")
+	}
+	remove(contract.RuntimeRouteSession)
+	if _, known := pod.h.sessions.get(s.ID); known {
+		t.Error("a Session deleted elsewhere is still known here")
+	}
+}

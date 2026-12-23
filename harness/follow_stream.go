@@ -1,12 +1,11 @@
 package harness
 
 import (
+	"cmp"
 	"context"
-	"fmt"
 	"maps"
 	"net/http"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -20,17 +19,9 @@ type openStream struct {
 	move    context.CancelFunc
 }
 
-type streamTarget struct {
-	id, socket, remote string
-	move               context.CancelFunc
-}
-
-type streamOrigin uint8
-
-const (
-	streamLocal streamOrigin = iota
-	streamForwarded
-)
+// whyDraining is the why of the reconnect frame that ends a stream when this
+// Daemon goes, as the runtime writes it for the streams it serves itself.
+const whyDraining = "draining"
 
 // following serves a Session's stream from the Instance that runs it, since
 // only that one has a reply as it is written. When the Session moves or the
@@ -44,83 +35,83 @@ func (h *Harness) following(next http.Handler) http.Handler {
 		ctx, move := context.WithCancel(r.Context())
 		defer move()
 		defer context.AfterFunc(h.streamCtx, move)()
-		target := h.resolveStreamTarget(ctx, r, move)
-		origin := h.serveFollowedStream(w, r.WithContext(ctx), target, next)
-		h.writeStreamEndAdvice(w, r, ctx, origin)
+		inner := r.WithContext(ctx)
+		from := h.streamPlace(inner)
+		if from.isHere() || !h.passStream(w, inner, from, move) {
+			from = place{}
+			defer h.keepInPlace(r.PathValue("id"), from, move)()
+			next.ServeHTTP(w, inner)
+		}
+		if why := h.whyStreamEnded(r, inner, from); why != "" && isStream(w.Header()) {
+			frame, err := sseFrame(contract.RuntimeFrameReconnect, reconnectAdvice{Why: why})
+			if err == nil {
+				writeAndFlushSSE(w, http.NewResponseController(w), frame)
+			}
+		}
 	})
 }
 
+// reconnectAdvice is the data of a reconnect frame.
+type reconnectAdvice struct {
+	Why string `json:"why"`
+}
+
 func (h *Harness) shouldFollowStream(r *http.Request) bool {
-	return (h.cfg.Peers != nil || h.canForwardAny()) && !isForwarded(r) && h.streamCtx.Err() == nil
+	return (h.cfg.Peers != nil || h.forwards()) && !isForwarded(r) && h.streamCtx.Err() == nil
 }
 
-func (h *Harness) resolveStreamTarget(ctx context.Context, r *http.Request, move context.CancelFunc) streamTarget {
-	id := r.PathValue("id")
-	socket := h.elsewhere(r)
-	remote := ""
-	if socket == "" {
-		// [LIVENESS] while the writer is unknown the stream is read here, and watchRemote moves it once it is known.
-		remote, _ = h.remoteWriterAddress(ctx, id)
+// streamPlace is where the Session of the stream runs now.
+func (h *Harness) streamPlace(r *http.Request) place {
+	if at := h.deskPlace(r); !at.isHere() {
+		return at
 	}
-	return streamTarget{id: id, socket: socket, remote: remote, move: move}
+	// [LIVENESS] while the writer is unknown the stream is read here, and watchRemote moves it once it is known.
+	address, err := h.remoteWriterAddress(r.Context(), r.PathValue("id"))
+	if err != nil || address == "" {
+		return place{}
+	}
+	return h.writerPlace(address)
 }
 
-func (h *Harness) serveFollowedStream(w http.ResponseWriter, r *http.Request, target streamTarget, next http.Handler) streamOrigin {
-	if target.socket != "" && h.servePeerStream(w, r, target) {
-		return streamForwarded
+// passStream passes on the stream as from serves it. It reports false when nobody
+// listens there.
+func (h *Harness) passStream(w http.ResponseWriter, r *http.Request, from place, move context.CancelFunc) bool {
+	answer, handled := sendOn(w, r, from.streaming(), maxBody)
+	if answer == nil {
+		return handled
 	}
-	if target.remote != "" && h.serveRemoteStream(w, r, target) {
-		return streamForwarded
-	}
-	defer h.registerPeerStream(target.id, "", target.move)()
-	defer h.watchRemote(target.id, "", target.move)()
-	next.ServeHTTP(w, r)
-	return streamLocal
-}
-
-func (h *Harness) servePeerStream(w http.ResponseWriter, r *http.Request, target streamTarget) bool {
-	resp, handled := dialPeer(w, r, target.socket)
-	if !handled {
-		return false
-	}
-	if resp != nil {
-		defer func() { _ = resp.Body.Close() }()
-		defer h.registerPeerStream(target.id, target.socket, target.move)()
-		relayResponse(w, resp)
-	}
+	defer h.keepInPlace(r.PathValue("id"), from, move)()
+	passOn(w, answer)
 	return true
 }
 
-func (h *Harness) serveRemoteStream(w http.ResponseWriter, r *http.Request, target streamTarget) bool {
-	resp, handled := h.dialForwardHTTP(w, r, target.remote, forwardStream)
-	if !handled {
-		return false
+// whyStreamEnded is what to tell the Client of the end of the stream that outer
+// asked for and that inner read from a place: nothing when the stream ended by
+// itself or the Client left.
+func (h *Harness) whyStreamEnded(outer, inner *http.Request, from place) string {
+	switch {
+	case h.streamCtx.Err() != nil && !from.isHere():
+		return whyDraining
+	case h.streamCtx.Err() != nil:
+		// The runtime told the Client.
+		return ""
+	case inner.Context().Err() != nil && outer.Context().Err() == nil:
+		return contract.WhyMoved
 	}
-	if resp != nil {
-		defer func() { _ = resp.Body.Close() }()
-		defer h.registerPeerStream(target.id, "", target.move)()
-		defer h.watchRemote(target.id, target.remote, target.move)()
-		relayResponse(w, resp)
-	}
-	return true
+	return ""
 }
 
-func (h *Harness) writeStreamEndAdvice(w http.ResponseWriter, r *http.Request, ctx context.Context, origin streamOrigin) {
-	if !strings.HasPrefix(w.Header().Get("Content-Type"), eventStream) {
-		return
+// keepInPlace has move called once the Session id runs elsewhere than at from,
+// where its stream is read, until the caller calls what it returns.
+func (h *Harness) keepInPlace(id string, from place, move context.CancelFunc) (stop func()) {
+	leave := h.registerPeerStream(id, from.socket, move)
+	if from.socket != "" || h.remoteWatch == nil {
+		return leave
 	}
-	rc := http.NewResponseController(w)
-	setWriteDeadline(rc, sseWriteTimeout)
-	if h.streamCtx.Err() != nil {
-		if origin == streamForwarded {
-			_, _ = fmt.Fprint(w, "event: reconnect\ndata: {\"why\":\"draining\"}\n\n")
-			_ = rc.Flush()
-		}
-		return
-	}
-	if ctx.Err() != nil && r.Context().Err() == nil {
-		_, _ = fmt.Fprintf(w, "event: %s\ndata: {\"why\":%q}\n\n", contract.RuntimeFrameReconnect, contract.WhyMoved)
-		_ = rc.Flush()
+	unwatch := h.remoteWatch.watch(id, from.address, move)
+	return func() {
+		unwatch()
+		leave()
 	}
 }
 
@@ -152,23 +143,8 @@ func (h *Harness) moveStreams() {
 	}
 }
 
-// streamPollInterval returns how often an open remote stream checks whether
-// the Session's writer moved. A negative StreamPoll disables polling (0).
+// streamPollInterval is how often a stream asks whether the writer of its Session
+// moved, or 0 for never.
 func (h *Harness) streamPollInterval() time.Duration {
-	if h.cfg.StreamPoll < 0 {
-		return 0
-	}
-	if h.cfg.StreamPoll > 0 {
-		return h.cfg.StreamPoll
-	}
-	return lookEvery
-}
-
-// watchRemote subscribes a stream viewer to the shared per-Session remote
-// ownership poller, returning an unsubscribe callback.
-func (h *Harness) watchRemote(id, source string, move context.CancelFunc) func() {
-	if h.remoteWatch == nil {
-		return func() {}
-	}
-	return h.remoteWatch.watch(id, source, move)
+	return max(cmp.Or(h.cfg.StreamPoll, lookEvery), 0)
 }

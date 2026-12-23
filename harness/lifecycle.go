@@ -59,8 +59,8 @@ func (h *Harness) Close(ctx context.Context) error {
 			}
 		}
 		h.closeErr = errors.Join(waitErr, h.runner.Close(ctx), h.storeAllLeft(ctx))
-		if h.forwardTransport != nil {
-			h.forwardTransport.CloseIdleConnections()
+		if h.forwards() && h.cfg.Forward.Client == nil {
+			h.forwardClient.CloseIdleConnections()
 		}
 	})
 	return h.closeErr

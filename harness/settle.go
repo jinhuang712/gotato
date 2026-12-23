@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
@@ -18,9 +17,6 @@ import (
 // recoverRetry is how often the Harness looks again at a Session whose
 // last holder still counts as alive.
 const recoverRetry = time.Second
-
-// sessionsPrefix starts the runtime's routes of one Session.
-const sessionsPrefix = "/v1/sessions/"
 
 // settler remembers which Sessions were settled and which wait for their last
 // holder to lapse, and runs the background work that Close waits for.
@@ -102,10 +98,8 @@ func (s *settler) waitBackground() { s.background.Wait() }
 // Client that reads or runs it sees it settled.
 func (h *Harness) recovering(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if rest, ok := strings.CutPrefix(r.URL.Path, sessionsPrefix); ok {
-			if id, _, _ := strings.Cut(rest, "/"); id != "" {
-				h.settle(r.Context(), id)
-			}
+		if id := r.PathValue("id"); id != "" {
+			h.settle(r.Context(), id)
 		}
 		next.ServeHTTP(w, r)
 	})

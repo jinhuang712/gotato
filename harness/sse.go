@@ -3,15 +3,18 @@ package harness
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 )
 
 const (
-	// eventStream is the content type of a stream.
-	eventStream = "text/event-stream"
+	// contentTypeSSE is the content type of a stream.
+	contentTypeSSE = "text/event-stream"
 	// sseWriteTimeout bounds flushing one SSE frame to a downstream client.
 	sseWriteTimeout = 30 * time.Second
 	// maxSSEFrameBytes caps one forwarded SSE frame to protect memory while
@@ -20,6 +23,20 @@ const (
 	// maxRetainedFrameBytes releases oversized SSE frame buffers after flushing.
 	maxRetainedFrameBytes = 64 << 10
 )
+
+// isStream reports whether the headers of an answer say that it is a stream.
+func isStream(header http.Header) bool {
+	return strings.HasPrefix(header.Get("Content-Type"), contentTypeSSE)
+}
+
+// sseFrame is one frame of a stream, whose data is value as JSON.
+func sseFrame(event string, value any) ([]byte, error) {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, fmt.Errorf("harness: write a frame %q: %w", event, err)
+	}
+	return fmt.Appendf(nil, "event: %s\ndata: %s\n\n", event, data), nil
+}
 
 // passFrames passes a stream on frame by frame, until the stream or w ends.
 // [CONTRACT] a stream that moves ends between two frames, so the advice that follows is read as a frame of its own.
