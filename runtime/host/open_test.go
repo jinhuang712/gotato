@@ -179,7 +179,7 @@ func checkActivationRejections(t *testing.T, instance *testkit.EventRecorder, id
 	// The two refusals differ by Session: the new one names none. Wait is
 	// called again on the same Events, so count by what they name.
 	seen := map[models.SessionID]bool{}
-	if !instance.Wait(5*time.Second, func(e core.Event) bool {
+	if !instance.Wait(testkit.HangLimit, func(e core.Event) bool {
 		if r, ok := e.(host.RunRejected); ok {
 			seen[r.SessionID] = true
 		}

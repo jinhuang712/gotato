@@ -163,16 +163,12 @@ func TestInstanceRecoversWhenTheStoreReturnsAfterTheTTL(t *testing.T) {
 	}
 
 	store.fail("Beat", false)
-	deadline := time.Now().Add(5 * time.Second)
-	for {
+	recovered := testkit.Within(testkit.HangLimit, func() bool {
 		_, err = a.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "after"})
-		if err == nil {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("the Instance did not recover after the store returned: %v", err)
-		}
-		time.Sleep(50 * time.Millisecond)
+		return err == nil
+	})
+	if !recovered {
+		t.Fatalf("the Instance did not recover after the store returned: %v", err)
 	}
 	if a.Lapsed() {
 		t.Fatal("the Instance is still Lapsed after it wrote again")

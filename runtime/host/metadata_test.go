@@ -81,7 +81,7 @@ func TestSetMetadataIsSentToTheSessionsStream(t *testing.T) {
 	if err := runner.SetMetadata(ctx, created.ID, map[string]string{"title": "Plans"}); err != nil {
 		t.Fatal(err)
 	}
-	if !recorder.Wait(5*time.Second, func(event core.Event) bool {
+	if !recorder.Wait(testkit.HangLimit, func(event core.Event) bool {
 		changed, ok := event.(core.MetadataChanged)
 		return ok && changed.Key == "title" && changed.Value == "Plans"
 	}) {
@@ -137,7 +137,7 @@ func TestSetMetadataDuringARun(t *testing.T) {
 	release()
 	result := settled(t, done)
 	for label, stream := range map[string]*testkit.EventRecorder{"Session": session, "Instance": instance} {
-		if !stream.Wait(5*time.Second, func(event core.Event) bool { return event.Kind() == core.EventKindRunEnded }) {
+		if !stream.Wait(testkit.HangLimit, func(event core.Event) bool { return event.Kind() == core.EventKindRunEnded }) {
 			t.Fatalf("%s stream did not reach run_ended: %v", label, stream.Kinds())
 		}
 		checkMetadataStream(t, label, stream.Events(), result.Result.RunID)
@@ -230,7 +230,7 @@ func TestSetMetadataRacingRunEnd(t *testing.T) {
 				waiting := instanceRecorder(t, runner)
 				written := make(chan error, 1)
 				go func() { written <- runner.SetMetadata(ctx, id, update) }()
-				if !waiting.Wait(5*time.Second, func(event core.Event) bool { _, ok := event.(host.RunWaiting); return ok }) {
+				if !waiting.Wait(testkit.HangLimit, func(event core.Event) bool { _, ok := event.(host.RunWaiting); return ok }) {
 					t.Fatal("SetMetadata did not wait for the releasing Run")
 				}
 				proceed()
@@ -265,7 +265,7 @@ func TestSetMetadataWaitsForAnUnsavedRun(t *testing.T) {
 	waiting := instanceRecorder(t, runner)
 	written := make(chan error, 1)
 	go func() { written <- runner.SetMetadata(ctx, id, map[string]string{"title": "Plans"}) }()
-	if !waiting.Wait(5*time.Second, func(event core.Event) bool { _, ok := event.(host.RunWaiting); return ok }) {
+	if !waiting.Wait(testkit.HangLimit, func(event core.Event) bool { _, ok := event.(host.RunWaiting); return ok }) {
 		t.Fatal("SetMetadata did not wait for the unsaved Run")
 	}
 	close(model.release[0])

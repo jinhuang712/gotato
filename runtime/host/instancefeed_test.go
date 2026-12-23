@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/runtime/record"
 
@@ -69,9 +68,9 @@ func TestSubscribeInstanceSeesAllAgentsAndForAgentsFilters(t *testing.T) {
 			return saves >= 2 && ended >= 2
 		}
 	}
-	waitFor(t, savedTwice(sessions["alpha"]))
-	waitFor(t, savedTwice(sessions["beta"]))
-	waitFor(t, func() bool {
+	testkit.Eventually(t, "two Runs of alpha on the Instance's stream", savedTwice(sessions["alpha"]))
+	testkit.Eventually(t, "two Runs of beta on the Instance's stream", savedTwice(sessions["beta"]))
+	testkit.Eventually(t, "two Runs on beta's own stream", func() bool {
 		saves, ended := 0, 0
 		for _, event := range onlyBeta.Events() {
 			switch event.Kind() {
@@ -84,7 +83,7 @@ func TestSubscribeInstanceSeesAllAgentsAndForAgentsFilters(t *testing.T) {
 		return saves >= 2 && ended >= 2
 	})
 
-	kindsOf := func(rec *testkit.EventRecorder, session string) map[core.EventKind]int {
+	countsOf := func(rec *testkit.EventRecorder, session string) map[core.EventKind]int {
 		counts := map[core.EventKind]int{}
 		for _, event := range rec.Events() {
 			if string(event.Head().SessionID) == session {
@@ -94,7 +93,7 @@ func TestSubscribeInstanceSeesAllAgentsAndForAgentsFilters(t *testing.T) {
 		return counts
 	}
 	for agent, id := range sessions {
-		counts := kindsOf(all, id)
+		counts := countsOf(all, id)
 		if counts[core.EventKindRunEnded] != 2 || counts[host.EventKindSessionSaved] < 2 || counts[host.EventKindSessionLoaded] < 1 {
 			t.Fatalf("the Instance stream's Events of %s's Session = %v, want its two Runs and the store's timings", agent, counts)
 		}
@@ -104,7 +103,7 @@ func TestSubscribeInstanceSeesAllAgentsAndForAgentsFilters(t *testing.T) {
 			t.Fatalf("ForAgents(beta) let through %s of Session %q (alpha is %s, beta is %s)", event.Kind(), got, sessions["alpha"], sessions["beta"])
 		}
 	}
-	counts := kindsOf(onlyBeta, sessions["beta"])
+	counts := countsOf(onlyBeta, sessions["beta"])
 	if counts[core.EventKindRunEnded] != 2 || counts[host.EventKindSessionSaved] < 2 || counts[host.EventKindSessionLoaded] < 1 {
 		t.Fatalf("ForAgents(beta) = %v, want beta's Runs and its Instance Events", counts)
 	}
@@ -132,7 +131,7 @@ func TestStoreEventsAreInstanceEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if kinds := kindsOf(events); len(kinds) == 0 || !slices.Contains(kinds, core.EventKindRunStarted) || kinds[len(kinds)-1] != core.EventKindRunEnded {
+	if kinds := testkit.KindsOf(events); len(kinds) == 0 || !slices.Contains(kinds, core.EventKindRunStarted) || kinds[len(kinds)-1] != core.EventKindRunEnded {
 		t.Fatalf("the Run's stream = %v, want it to hold run_started and end at run_ended", kinds)
 	}
 	for _, event := range events {
@@ -145,7 +144,7 @@ func TestStoreEventsAreInstanceEvents(t *testing.T) {
 		saved, ok := event.(host.SessionSaved)
 		return ok && saved.RunID == result.Result.RunID
 	}
-	if !instance.Wait(5*time.Second, isSaved) {
+	if !instance.Wait(testkit.HangLimit, isSaved) {
 		t.Fatalf("the Instance stream never saw the save of %s: %v", result.Result.RunID, instance.Kinds())
 	}
 	var loaded host.SessionLoaded
@@ -197,7 +196,7 @@ func TestStoreEventsFlagFailuresWithoutTheirText(t *testing.T) {
 	if _, err := runner.StreamRun(ctx, host.RunRequest{SessionID: "missing", Prompt: "hi"}, sink); !errors.Is(err, record.ErrNotFound) {
 		t.Fatalf("err = %v, want ErrNotFound", err)
 	}
-	instance.Wait(5*time.Second, func(event core.Event) bool {
+	instance.Wait(testkit.HangLimit, func(event core.Event) bool {
 		loaded, ok := event.(host.SessionLoaded)
 		return ok && loaded.Failed
 	})

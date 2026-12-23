@@ -152,7 +152,7 @@ func TestACloneIsASessionOfItsOwn(t *testing.T) {
 		t.Error("the clone is busy before its first Run")
 	}
 	rig.say("two again")
-	waitFor(t, func() bool { return slices.Contains(published.Kinds(), core.EventKindRunEnded) })
+	testkit.Eventually(t, "the Run to end", func() bool { return slices.Contains(published.Kinds(), core.EventKindRunEnded) })
 	if n := count(published.Kinds(), core.EventKindSessionCreated); n != 1 {
 		t.Errorf("%d session_created Events were published, want 1", n)
 	}

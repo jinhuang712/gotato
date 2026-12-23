@@ -71,22 +71,16 @@ func checkStreamIsRecord(t *testing.T, runner *host.Runner, sessionID string, st
 	}
 }
 
-// settledInRecord waits until the Record holds a run_ended, and fails after
-// timeout.
-func settledInRecord(t *testing.T, runner *host.Runner, sessionID string, timeout time.Duration) {
+// settledInRecord waits until the Record holds a run_ended.
+func settledInRecord(t *testing.T, runner *host.Runner, sessionID string) {
 	t.Helper()
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		if stored, err := runner.Events(context.Background(), sessionID); err == nil {
-			for _, event := range stored {
-				if event.Kind() == core.EventKindRunEnded {
-					return
-				}
-			}
-		}
-		time.Sleep(5 * time.Millisecond)
+	settled := testkit.Within(testkit.HangLimit, func() bool {
+		stored, err := runner.Events(context.Background(), sessionID)
+		return err == nil && slices.Contains(testkit.KindsOf(stored), core.EventKindRunEnded)
+	})
+	if !settled {
+		t.Fatalf("the Record of %s has no run_ended after %v: the Run waited for its stream", sessionID, testkit.HangLimit)
 	}
-	t.Fatalf("the Record of %s has no run_ended after %v: the Run waited for its stream", sessionID, timeout)
 }
 
 // A subscriber that never reads never slows the Session: the Run settles and
@@ -123,7 +117,7 @@ func TestSinkThatNeverReadsDoesNotSlowTheSession(t *testing.T) {
 
 	// The Run settles, and everything it did is in the Record, while the sink
 	// has not taken its first Event.
-	settledInRecord(t, runner, s.ID, 10*time.Second)
+	settledInRecord(t, runner, s.ID)
 	select {
 	case <-done:
 		t.Fatal("StreamRun returned while its sink was still blocked on the first Event")
@@ -233,7 +227,7 @@ func TestStreamSessionCatchesUpThenGoesLive(t *testing.T) {
 	// The second Run's Events arrive from the Record, though no Run is going.
 	secondEnd := recordRange(t, runner, first.SessionID, after+1, 1<<62)
 	last := secondEnd[len(secondEnd)-1].Head().Number
-	if !recorder.Wait(5*time.Second, func(event core.Event) bool { return event.Head().Number == last }) {
+	if !recorder.Wait(testkit.HangLimit, func(event core.Event) bool { return event.Head().Number == last }) {
 		t.Fatalf("the catch-up never reached #%d: %v", last, numbered(recorder.Events()))
 	}
 	if got, want := numbered(recorder.Events()), numbered(secondEnd); !slices.Equal(got, want) {
@@ -246,7 +240,7 @@ func TestStreamSessionCatchesUpThenGoesLive(t *testing.T) {
 	}
 	all := recordRange(t, runner, first.SessionID, after+1, 1<<62)
 	end := all[len(all)-1].Head().Number
-	if !recorder.Wait(5*time.Second, func(event core.Event) bool {
+	if !recorder.Wait(testkit.HangLimit, func(event core.Event) bool {
 		return event.Head().Number == end && event.Class() == core.EventClassStored
 	}) {
 		t.Fatalf("the live Events never reached #%d: %v", end, numbered(recorder.Events()))

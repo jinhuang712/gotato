@@ -3,7 +3,6 @@ package host_test
 import (
 	"context"
 	"errors"
-	"runtime"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -90,12 +89,8 @@ func (r *handoffRig) release(t *testing.T) host.RunResponse {
 // ended on the Instance.
 func (r *handoffRig) waitFollowingRun(t *testing.T) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for len(r.ended.OfKind(core.EventKindRunEnded)) < 2 {
-		if time.Now().After(deadline) {
-			t.Fatalf("fewer than 2 Runs ended; got %v", r.ended.Kinds())
-		}
-		runtime.Gosched()
+	if !testkit.Within(testkit.HangLimit, func() bool { return len(r.ended.OfKind(core.EventKindRunEnded)) >= 2 }) {
+		t.Fatalf("fewer than 2 Runs ended; got %v", r.ended.Kinds())
 	}
 }
 
@@ -228,13 +223,7 @@ func TestADrainDropsTheLeftoversWithTheReason(t *testing.T) {
 	id := rig.send(t, host.MessageKindSteer, "late")
 	drained := make(chan error, 1)
 	go func() { drained <- rig.runner.Drain(context.Background()) }()
-	deadline := time.Now().Add(5 * time.Second)
-	for !rig.runner.Draining() {
-		if time.Now().After(deadline) {
-			t.Fatal("the drain never began")
-		}
-		runtime.Gosched()
-	}
+	testkit.Eventually(t, "the drain to begin", rig.runner.Draining)
 	rig.release(t)
 	if err := <-drained; err != nil {
 		t.Fatal(err)
@@ -350,12 +339,8 @@ func TestAFollowingRunThatFailsDropsItsMessages(t *testing.T) {
 	close(hold.proceed)
 	<-done
 
-	deadline := time.Now().Add(5 * time.Second)
-	for len(recorded.OfKind(core.EventKindMessageDropped)) < len(ids) {
-		if time.Now().After(deadline) {
-			t.Fatalf("got %v; want a message_dropped for each of %v", recorded.Kinds(), ids)
-		}
-		runtime.Gosched()
+	if !testkit.Within(testkit.HangLimit, func() bool { return len(recorded.OfKind(core.EventKindMessageDropped)) >= len(ids) }) {
+		t.Fatalf("got %v; want a message_dropped for each of %v", recorded.Kinds(), ids)
 	}
 	for i, event := range recorded.OfKind(core.EventKindMessageDropped) {
 		dropped, ok := event.(core.MessageDropped)
@@ -408,18 +393,13 @@ func TestAFollowingRunWithoutItsAgentDropsInTheRecord(t *testing.T) {
 	defs.vanish() // as a deploy that drops the profile would
 	rig.release(t)
 
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		dropped := rig.events(t).dropped
-		// The Record has the drop before the Instance's stream delivers it.
-		if dropped[id] == "run_failed" && len(rig.ended.OfKind(core.EventKindMessageDropped)) == 1 {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("dropped %v, Instance stream has %d; want message %s dropped for run_failed in the Record and once on the stream",
-				dropped, len(rig.ended.OfKind(core.EventKindMessageDropped)), id)
-		}
-		runtime.Gosched()
+	// The Record has the drop before the Instance's stream delivers it.
+	dropped := testkit.Within(testkit.HangLimit, func() bool {
+		return rig.events(t).dropped[id] == "run_failed" && len(rig.ended.OfKind(core.EventKindMessageDropped)) == 1
+	})
+	if !dropped {
+		t.Fatalf("dropped %v, Instance stream has %d; want message %s dropped for run_failed in the Record and once on the stream",
+			rig.events(t).dropped, len(rig.ended.OfKind(core.EventKindMessageDropped)), id)
 	}
 	if got := transcriptOf(t, rig.runner, rig.id); !equal(got, []string{"user:hello", "assistant:echo: hello"}) {
 		t.Fatalf("transcript = %v", got)
@@ -438,15 +418,16 @@ func TestAFollowingRunThatCannotCommitItsFirstMessageDropsIt(t *testing.T) {
 
 	// The following Run saves after it ends, so the Record is read until the
 	// drop is in it.
-	deadline := time.Now().Add(5 * time.Second)
-	for {
+	var open map[models.MessageID]int
+	var why map[models.MessageID]string
+	closed := testkit.Within(testkit.HangLimit, func() bool {
 		events, err := rig.runner.Events(context.Background(), rig.id)
 		if err != nil {
 			t.Fatal(err)
 		}
 		// Every message_queued is closed once, by a commit or a drop.
-		open := map[models.MessageID]int{}
-		why := map[models.MessageID]string{}
+		open = map[models.MessageID]int{}
+		why = map[models.MessageID]string{}
 		for _, event := range events {
 			switch e := event.(type) {
 			case core.MessageQueued:
@@ -460,12 +441,9 @@ func TestAFollowingRunThatCannotCommitItsFirstMessageDropsIt(t *testing.T) {
 				why[e.MessageID] = string(e.Why)
 			}
 		}
-		if open[id] == 0 && why[id] == "run_failed" {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("message %s: open count %d, dropped for %q; want closed by a run_failed drop", id, open[id], why[id])
-		}
-		runtime.Gosched()
+		return open[id] == 0 && why[id] == "run_failed"
+	})
+	if !closed {
+		t.Fatalf("message %s: open count %d, dropped for %q; want closed by a run_failed drop", id, open[id], why[id])
 	}
 }

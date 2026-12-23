@@ -62,29 +62,6 @@ func newRunnerWith(t *testing.T, mutate func(*host.Config), specs ...profile.Age
 	return runner, st
 }
 
-func waitFor(t *testing.T, condition func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
-		if condition() {
-			return
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	t.Fatal("condition not met in time")
-}
-
-func waitUntil(t *testing.T, what string, cond func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for !cond() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-		time.Sleep(time.Millisecond)
-	}
-}
-
 // newRunnerOn is newRunner on the given store, with a short liveness, closed
 // with the test.
 func newRunnerOn(t *testing.T, st store.Store, agent profile.AgentProfile, mutate ...func(*host.Config)) *host.Runner {
@@ -105,8 +82,8 @@ func waitChan(t *testing.T, what string, ch <-chan struct{}) {
 	t.Helper()
 	select {
 	case <-ch:
-	case <-time.After(5 * time.Second):
-		t.Fatalf("timed out waiting for %s", what)
+	case <-time.After(testkit.HangLimit):
+		t.Fatalf("waited %s in vain for %s", testkit.HangLimit, what)
 	}
 }
 

@@ -103,7 +103,7 @@ func TestWarmRunsReportOnlyTheirOwnWrites(t *testing.T) {
 	for _, prompt := range []string{"two", "three", "four"} {
 		runOn(t, runner, first.SessionID, prompt)
 	}
-	waitFor(t, func() bool {
+	testkit.Eventually(t, "five saves on the Instance's stream", func() bool {
 		saved := 0
 		for _, event := range instance.Events() {
 			if _, ok := event.(host.SessionSaved); ok {

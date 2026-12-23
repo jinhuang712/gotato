@@ -144,11 +144,7 @@ func TestAPausedRunThatFollowsEndsWithTheRunner(t *testing.T) {
 			}
 			close(gate)
 			<-done
-			for deadline := time.Now().Add(5 * time.Second); r.ActiveRuns() != 0; time.Sleep(time.Millisecond) {
-				if time.Now().After(deadline) {
-					t.Fatal("the Run that followed waits on a closed Runner")
-				}
-			}
+			testkit.Eventually(t, "the Run that followed to end on a closed Runner", func() bool { return r.ActiveRuns() == 0 })
 			if model.Calls() != 1 {
 				t.Fatalf("the model was called %d times, want 1", model.Calls())
 			}

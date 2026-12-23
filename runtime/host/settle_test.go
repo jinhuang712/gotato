@@ -163,7 +163,7 @@ func TestSettleCrashedRunInterruptsAndReleasesOnce(t *testing.T) {
 			if len(doc.Runs) != 1 || doc.Runs[0].Status != core.RunStatusFailed || doc.Runs[0].Error != "interrupted" {
 				t.Fatalf("Runs after Settle = %+v, want 1 failed/interrupted Run", doc.Runs)
 			}
-			if !instance.Wait(5*time.Second, func(e core.Event) bool {
+			if !instance.Wait(testkit.HangLimit, func(e core.Event) bool {
 				ended, ok := e.(core.RunEnded)
 				return ok && ended.RunID == "run-1" && ended.Cause == "interrupted"
 			}) {

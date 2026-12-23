@@ -229,7 +229,7 @@ func TestFencedWritePublishesSessionFenced(t *testing.T) {
 	if err := <-done; err == nil {
 		t.Fatal("the fenced Run succeeded")
 	}
-	if !fenced.Wait(5*time.Second, func(_ core.Event) bool { return true }) {
+	if !fenced.Wait(testkit.HangLimit, func(_ core.Event) bool { return true }) {
 		t.Fatal("no session_fenced was published to instance-a's Instance stream")
 	}
 	event, ok := fenced.Events()[0].(host.SessionFenced)
@@ -275,7 +275,7 @@ func TestLapsedLivenessPublishesOnce(t *testing.T) {
 	if refused.Load() != 3 {
 		t.Fatalf("%d of 3 late Runs were refused", refused.Load())
 	}
-	if !lapsed.Wait(5*time.Second, func(core.Event) bool { return true }) {
+	if !lapsed.Wait(testkit.HangLimit, func(core.Event) bool { return true }) {
 		t.Fatal("no liveness_lapsed was published")
 	}
 	time.Sleep(100 * time.Millisecond)

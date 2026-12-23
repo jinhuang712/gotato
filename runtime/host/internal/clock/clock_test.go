@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/runtime/host/internal/clock"
 	"github.com/jinhuang712/gotato/runtime/host/internal/clock/clocktest"
 )
@@ -57,9 +58,7 @@ func TestSleepEndsWithTheClockOrTheContext(t *testing.T) {
 	c := clocktest.New(time.Unix(0, 0))
 	done := make(chan error, 1)
 	go func() { done <- clock.Sleep(context.Background(), c, time.Minute) }()
-	for c.Timers() == 0 {
-		time.Sleep(time.Millisecond)
-	}
+	testkit.Eventually(t, "the sleeper to set its timer", func() bool { return c.Timers() > 0 })
 	c.Advance(time.Minute)
 	if err := <-done; err != nil {
 		t.Fatalf("Sleep = %v after the clock reached it", err)

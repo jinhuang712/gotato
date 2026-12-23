@@ -154,7 +154,7 @@ func TestLimitsIsTheDefaultAdmitter(t *testing.T) {
 				}
 				done = append(done, runAs(ctx, runner, "go"))
 			}
-			waitFor(t, func() bool { return model.Calls() == len(done) })
+			testkit.Eventually(t, "every admitted Run to call the model", func() bool { return model.Calls() == len(done) })
 			if tc.runs < 0 {
 				// Every Run is admitted: all are in flight at once.
 				if runner.ActiveRuns() != len(done) {
@@ -173,7 +173,7 @@ func TestLimitsIsTheDefaultAdmitter(t *testing.T) {
 					}
 					return whys
 				}
-				waitFor(t, func() bool { return len(rejections()) > 0 })
+				testkit.Eventually(t, "a run_rejected", func() bool { return len(rejections()) > 0 })
 				if got := rejections(); len(got) != 1 || got[0] != "at_capacity" {
 					t.Fatalf("run_rejected = %v, want [at_capacity]", got)
 				}
@@ -210,7 +210,7 @@ func TestAdmitterHonoursWhoAsksAndTheCountComesBackOnRelease(t *testing.T) {
 	runner, model, block := blockedRunner(t, admitter, host.Bounds{})
 
 	a1 := runAs(asTenant("a"), runner, "a1")
-	waitFor(t, func() bool { return model.Calls() == 1 })
+	testkit.Eventually(t, "a model call", func() bool { return model.Calls() == 1 })
 	if _, err := runner.Run(asTenant("a"), host.RunRequest{Prompt: "a2", Agent: "slow"}); !errors.Is(err, errTenantFull) {
 		t.Fatalf("second Run of tenant a = %v, want its own error", err)
 	} else if !models.NotRun(err) || !models.IsCode(err, models.CodeLimitExceeded) {
@@ -219,7 +219,7 @@ func TestAdmitterHonoursWhoAsksAndTheCountComesBackOnRelease(t *testing.T) {
 	// Another tenant is not held back by it.
 	b1 := runAs(asTenant("b"), runner, "b1")
 	b2 := runAs(asTenant("b"), runner, "b2")
-	waitFor(t, func() bool { return model.Calls() == 3 })
+	testkit.Eventually(t, "the third model call", func() bool { return model.Calls() == 3 })
 	if _, err := runner.Run(asTenant("b"), host.RunRequest{Prompt: "b3", Agent: "slow"}); !errors.Is(err, errTenantFull) {
 		t.Fatalf("third Run of tenant b = %v", err)
 	}
@@ -246,7 +246,7 @@ func TestAdmitterHonoursWhoAsksAndTheCountComesBackOnRelease(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	waitFor(t, func() bool { return runner.ActiveRuns() == 0 })
+	testkit.Eventually(t, "every Run to end", func() bool { return runner.ActiveRuns() == 0 })
 	after := admitter.snapshot()
 	if after.letIn != 3 || after.released != 3 || after.held["a"] != 0 || after.held["b"] != 0 {
 		t.Fatalf("admitted %d, released %d, held %v: every admitted Run gives its place back once", after.letIn, after.released, after.held)
@@ -286,7 +286,7 @@ func TestAdmitterReleaseRunsOnceWhenTheRunEnds(t *testing.T) {
 			runCtx, cancel := context.WithCancel(ctx)
 			done := make(chan error, 1)
 			go func() { _, err := runner.Run(runCtx, host.RunRequest{Prompt: "go"}); done <- err }()
-			waitFor(t, func() bool { return model.Calls() == 1 })
+			testkit.Eventually(t, "a model call", func() bool { return model.Calls() == 1 })
 			cancel()
 			if err := <-done; !errors.Is(err, context.Canceled) {
 				t.Fatalf("canceled Run = %v", err)
@@ -300,7 +300,7 @@ func TestAdmitterReleaseRunsOnceWhenTheRunEnds(t *testing.T) {
 			}
 			done := make(chan error, 1)
 			go func() { _, err := runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "go"}); done <- err }()
-			waitFor(t, func() bool { return model.Calls() == 1 })
+			testkit.Eventually(t, "a model call", func() bool { return model.Calls() == 1 })
 			if err := runner.AbortSession(ctx, s.ID); err != nil {
 				t.Fatal(err)
 			}
@@ -354,7 +354,7 @@ func TestMemoryBoundAndDrainRunBeforeTheAdmitter(t *testing.T) {
 		admitter := &countingAdmitter{}
 		runner, model, block := blockedRunner(t, admitter, host.Bounds{MaxActiveSessions: 1})
 		first := runAs(context.Background(), runner, "first")
-		waitFor(t, func() bool { return model.Calls() == 1 })
+		testkit.Eventually(t, "a model call", func() bool { return model.Calls() == 1 })
 		// An Admitter that would refuse changes nothing: the bound answers.
 		admitter.refuse = errTenantFull
 		_, err := runner.Run(context.Background(), host.RunRequest{Prompt: "second", Agent: "slow"})

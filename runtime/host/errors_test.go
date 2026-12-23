@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
@@ -106,7 +105,7 @@ func TestLostReleaseKeepsTheRunCompletedAndWarns(t *testing.T) {
 	if err != nil || result.Result.Status != core.RunStatusCompleted || result.Result.Error != nil || result.FinalText != "echo: hi" {
 		t.Fatalf("a Run whose Events are all stored = %+v, %v, want completed without an error", result, err)
 	}
-	instance.Wait(5*time.Second, func(event core.Event) bool { return event.Kind() == host.EventKindStoreWriteFailed })
+	instance.Wait(testkit.HangLimit, func(event core.Event) bool { return event.Kind() == host.EventKindStoreWriteFailed })
 	if len(instance.OfKind(host.EventKindStoreWriteFailed)) == 0 {
 		t.Fatalf("no store_write_failed warning among %v", instance.Kinds())
 	}

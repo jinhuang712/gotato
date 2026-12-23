@@ -118,13 +118,7 @@ func heldRun(t *testing.T, a *host.Runner, model *testkit.FakeModel, sessionID s
 		_, err := a.Run(context.Background(), host.RunRequest{SessionID: sessionID, Prompt: "first"})
 		result <- err
 	}()
-	deadline := time.Now().Add(10 * time.Second)
-	for model.Calls() == 0 {
-		if time.Now().After(deadline) {
-			t.Fatal("the Run did not reach the model")
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	testkit.Eventually(t, "a model call", func() bool { return model.Calls() > 0 })
 	var once bool
 	return func() {
 		if !once {

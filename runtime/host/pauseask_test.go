@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
@@ -46,5 +47,5 @@ func TestASlowPauseBetweenTwoRunsIsNotLost(t *testing.T) {
 	if _, err := f.ResumeSession(ctx, f.id, state.RunID, "user"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, func() bool { return f.ActiveRuns() == 0 })
+	testkit.Eventually(t, "every Run to end", func() bool { return f.ActiveRuns() == 0 })
 }

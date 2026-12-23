@@ -74,13 +74,7 @@ func TestDrainHasATimeoutOfItsOwn(t *testing.T) {
 		response, _ := a.Run(ctx, host.RunRequest{Prompt: "go"})
 		result <- response
 	}()
-	deadline := time.Now().Add(10 * time.Second)
-	for model.Calls() == 0 {
-		if time.Now().After(deadline) {
-			t.Fatal("the Run did not reach the model")
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	testkit.Eventually(t, "a model call", func() bool { return model.Calls() > 0 })
 	began := time.Now()
 	err = a.Drain(ctx)
 	if !errors.Is(err, context.DeadlineExceeded) {

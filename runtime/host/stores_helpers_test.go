@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
@@ -161,7 +162,7 @@ func (w *watchedStore) Log(ctx context.Context, id string, after uint64, limit i
 // has read its last, empty page.
 func (w *watchedStore) waitLive(t *testing.T, base int64) {
 	t.Helper()
-	waitUntil(t, "the stream's catch-up to read its last, empty page", func() bool { return w.emptyReads.Load() > base })
+	testkit.Eventually(t, "the stream's catch-up to read its last, empty page", func() bool { return w.emptyReads.Load() > base })
 }
 
 // waitBatchRead waits until a catch-up that began after batches was read as
@@ -169,7 +170,7 @@ func (w *watchedStore) waitLive(t *testing.T, base int64) {
 // holding the Events for the client.
 func (w *watchedStore) waitBatchRead(t *testing.T, base int64) {
 	t.Helper()
-	waitUntil(t, "the stream's catch-up to read a batch and check the epoch", func() bool {
+	testkit.Eventually(t, "the stream's catch-up to read a batch and check the epoch", func() bool {
 		return w.batches.Load() > base && w.verifies.Load() >= 1
 	})
 }

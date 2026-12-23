@@ -5,7 +5,6 @@ import (
 	"errors"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
@@ -23,7 +22,7 @@ func settledEvents(t *testing.T, runner *host.Runner, rec *testkit.EventRecorder
 		t.Fatal(err)
 	}
 	isMarker := func(event core.Event) bool { return string(event.Head().SessionID) == marker.ID }
-	if !rec.Wait(5*time.Second, isMarker) {
+	if !rec.Wait(testkit.HangLimit, isMarker) {
 		t.Fatal("the Instance's stream never showed the last Session created")
 	}
 	return slices.DeleteFunc(slices.Clone(rec.Events()), isMarker)
@@ -190,7 +189,7 @@ func TestAWarmCopyInUseLeavesMemoryWithTheDrain(t *testing.T) {
 	waitChan(t, "the Run to call the model", model.started)
 	drained := make(chan error, 1)
 	go func() { drained <- runner.Drain(ctx) }()
-	waitFor(t, runner.Draining)
+	testkit.Eventually(t, "the drain to begin", runner.Draining)
 	close(model.gate)
 	if err := <-ran; err != nil {
 		t.Fatal(err)
@@ -223,7 +222,7 @@ func TestAChangeBetweenRunsCarriesItsAgentsName(t *testing.T) {
 		t.Fatal(err)
 	}
 	changed := func(event core.Event) bool { return event.Kind() == core.EventKindMetadataChanged }
-	if !ofAgent.Wait(5*time.Second, changed) {
+	if !ofAgent.Wait(testkit.HangLimit, changed) {
 		t.Fatalf("ForAgents saw %v, want the metadata_changed", ofAgent.Kinds())
 	}
 }

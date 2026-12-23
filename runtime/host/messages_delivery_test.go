@@ -2,10 +2,8 @@ package host_test
 
 import (
 	"context"
-	"runtime"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
@@ -37,7 +35,7 @@ func TestMessageEventsReachTheInstanceStream(t *testing.T) {
 
 	for _, kind := range []core.EventKind{core.EventKindMessageQueued, core.EventKindMessageCommitted} {
 		// The Instance stream is delivered after the Run settles.
-		seen.Wait(5*time.Second, func(event core.Event) bool { return event.Kind() == kind })
+		seen.Wait(testkit.HangLimit, func(event core.Event) bool { return event.Kind() == kind })
 		if len(seen.OfKind(kind)) == 0 {
 			t.Fatalf("the Instance stream carried no %s; got %v", kind, seen.Kinds())
 		}
@@ -65,11 +63,7 @@ func TestEveryQueuedMessageIsCommittedOrDropped(t *testing.T) {
 		senders.Wait()
 		settled(t, done)
 		// A message queued as the Run settled runs in a Run that follows it.
-		for deadline := time.Now().Add(5 * time.Second); runner.ActiveRuns() > 0; runtime.Gosched() {
-			if time.Now().After(deadline) {
-				t.Fatal("the Runs did not end")
-			}
-		}
+		testkit.Eventually(t, "every Run to end", func() bool { return runner.ActiveRuns() == 0 })
 		events, err := runner.Events(ctx, s.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -117,13 +111,7 @@ func TestQueuedMessageOfADeadWriterIsDroppedOnTakeover(t *testing.T) {
 		defer close(done)
 		_, _ = a.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "first"})
 	}()
-	deadline := time.Now().Add(10 * time.Second)
-	for model.Calls() == 0 {
-		if time.Now().After(deadline) {
-			t.Fatal("the Run did not reach the model")
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	testkit.Eventually(t, "a model call", func() bool { return model.Calls() > 0 })
 	sent, err := a.Send(ctx, host.MessageRequest{SessionID: s.ID, Text: "steer"})
 	if err != nil || !sent.Queued {
 		t.Fatalf("Send = %+v, %v; want queued", sent, err)

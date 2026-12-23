@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
@@ -249,7 +250,7 @@ func TestManyInstancesOneWriterWithMessages(t *testing.T) {
 			// Run that the Runner starts on its own, so every Send having
 			// returned does not mean the work is done. The killed instance
 			// stopped writing, and its Runs end by being cut off.
-			waitFor(t, func() bool {
+			testkit.Eventually(t, "every follow-on Run to end", func() bool {
 				for _, runner := range runners[:instances-1] {
 					if runner.ActiveRuns() != 0 {
 						return false

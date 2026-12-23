@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
@@ -103,7 +102,7 @@ func TestNotWriterWithoutAnAdvertisedAddress(t *testing.T) {
 	seen := testkit.RecordSubscription(sub)
 	_, err := b.Send(ctx, host.MessageRequest{SessionID: s.ID, Text: "from b"})
 	// The refusal is an Instance Event of the instance that refused.
-	if !seen.Wait(5*time.Second, func(event core.Event) bool {
+	if !seen.Wait(testkit.HangLimit, func(event core.Event) bool {
 		rejected, ok := event.(host.RunRejected)
 		return ok && rejected.Why == "not_writer"
 	}) {

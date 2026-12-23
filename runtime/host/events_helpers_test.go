@@ -26,21 +26,13 @@ func instanceRecorder(t *testing.T, runner *host.Runner, options ...core.Subscri
 	return rec
 }
 
-func kindsOf(events []core.Event) []core.EventKind {
-	kinds := make([]core.EventKind, len(events))
-	for i, event := range events {
-		kinds[i] = event.Kind()
-	}
-	return kinds
-}
-
 func storedKinds(t *testing.T, st store.Store, id string) []core.EventKind {
 	t.Helper()
 	events, err := store.StoredEvents(context.Background(), st.Records, id, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return kindsOf(events)
+	return testkit.KindsOf(events)
 }
 
 func count(kinds []core.EventKind, kind core.EventKind) int {
@@ -57,7 +49,7 @@ func count(kinds []core.EventKind, kind core.EventKind) int {
 // which reach it from the Instance's stream, and returns their why.
 func awaitUnloads(t *testing.T, rec *testkit.EventRecorder, n int) []string {
 	t.Helper()
-	waitFor(t, func() bool { return len(unloads(rec)) >= n })
+	testkit.Eventually(t, fmt.Sprintf("%d session_unloaded Events", n), func() bool { return len(unloads(rec)) >= n })
 	return unloads(rec)
 }
 

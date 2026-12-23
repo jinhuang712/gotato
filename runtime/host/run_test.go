@@ -201,7 +201,7 @@ func TestCallerCancelReportsCanceled(t *testing.T) {
 		result, _ := runner.Run(ctx, host.RunRequest{Prompt: "hi"})
 		done <- result
 	}()
-	waitFor(t, func() bool { return model.Calls() == 1 })
+	testkit.Eventually(t, "a model call", func() bool { return model.Calls() == 1 })
 	cancel()
 	result := <-done
 	if result.Result.Status != core.RunStatusCanceled {
@@ -281,7 +281,7 @@ func TestCanceledRunKeepsItsRunID(t *testing.T) {
 		done <- result
 	}()
 	runID := <-started
-	waitFor(t, func() bool { return model.Calls() == 1 })
+	testkit.Eventually(t, "a model call", func() bool { return model.Calls() == 1 })
 	if err := runner.AbortSession(ctx, s.ID); err != nil {
 		t.Fatal(err)
 	}

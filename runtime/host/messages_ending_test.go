@@ -135,7 +135,7 @@ func TestAbortOfSettledRunMustNotStopTheFollowOnRun(t *testing.T) {
 		t.Fatalf("Send = %+v, %v", r, err)
 	}
 	var first models.RunID
-	rec.Wait(5*time.Second, func(e core.Event) bool {
+	rec.Wait(testkit.HangLimit, func(e core.Event) bool {
 		if e.Kind() == core.EventKindRunStarted {
 			first = e.Head().RunID
 		}
@@ -151,22 +151,15 @@ func TestAbortOfSettledRunMustNotStopTheFollowOnRun(t *testing.T) {
 	}
 	waitChan(t, "second model call", inSecond)
 	close(leaveSecond)
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		ended := rec.OfKind(core.EventKindRunEnded)
-		if len(ended) >= 2 {
-			second, ok := ended[1].(core.RunEnded)
-			if !ok {
-				t.Fatalf("ended[1] = %T, want core.RunEnded", ended[1])
-			}
-			if second.Status != core.RunStatusCompleted {
-				t.Fatalf("the follow-on Run ended %q, want completed (it was never the target of the abort)", second.Status)
-			}
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("follow-on Run never ended; kinds %v, model calls %d", rec.Kinds(), model.Calls())
-		}
-		time.Sleep(5 * time.Millisecond)
+	if !testkit.Within(testkit.HangLimit, func() bool { return len(rec.OfKind(core.EventKindRunEnded)) >= 2 }) {
+		t.Fatalf("follow-on Run never ended; kinds %v, model calls %d", rec.Kinds(), model.Calls())
+	}
+	ended := rec.OfKind(core.EventKindRunEnded)
+	second, ok := ended[1].(core.RunEnded)
+	if !ok {
+		t.Fatalf("ended[1] = %T, want core.RunEnded", ended[1])
+	}
+	if second.Status != core.RunStatusCompleted {
+		t.Fatalf("the follow-on Run ended %q, want completed (it was never the target of the abort)", second.Status)
 	}
 }

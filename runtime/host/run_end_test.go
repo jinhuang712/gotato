@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
@@ -36,10 +37,10 @@ func TestASessionPastTheSoftCeilingIsCompactedWhenItsRunEnds(t *testing.T) {
 	runner := warmInstance(t, st, "a", newFakeClock(), warmAgent{windowedEcho{window: 200_000, tier: 50}, host.WarmPolicy{}})
 	first := runOn(t, runner, "", strings.Repeat("one ", 100))
 	runOn(t, runner, first.SessionID, strings.Repeat("two ", 100))
-	waitFor(t, func() bool {
+	testkit.Eventually(t, "the compaction past the soft ceiling", func() bool {
 		return slices.Equal(whysOf(t, st, first.SessionID), []core.CompactionWhy{core.CompactionWhyPastSoftCeiling})
 	})
-	waitFor(t, func() bool { return runner.WarmSessions() == 1 })
+	testkit.Eventually(t, "the Session to be kept warm", func() bool { return runner.WarmSessions() == 1 })
 	checkReleased(t, st, first.SessionID, "a")
 }
 

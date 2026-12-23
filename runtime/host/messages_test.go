@@ -271,13 +271,7 @@ func TestAbortSessionNamesARun(t *testing.T) {
 		response, _ := a.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "two"})
 		result <- response
 	}()
-	deadline := time.Now().Add(10 * time.Second)
-	for model.Calls() < 2 {
-		if time.Now().After(deadline) {
-			t.Fatal("the second Run did not reach the model")
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	testkit.Eventually(t, "the second model call", func() bool { return model.Calls() >= 2 })
 	second := runIDOf(t, a, s.ID)
 	if second == first.Result.RunID {
 		t.Fatalf("both Runs have the ID %q", second)

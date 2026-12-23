@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
@@ -82,7 +83,7 @@ func TestARunGoesOnWithTheRecapItsMessageCut(t *testing.T) {
 	}
 	done := startRun(t, runner, id, "three")
 	// The third Run has started while the Recap is still being written.
-	waitFor(t, func() bool { return count(storedKinds(t, asStore(st), id), core.EventKindRunStarted) == 3 })
+	testkit.Eventually(t, "the third Run to start", func() bool { return count(storedKinds(t, asStore(st), id), core.EventKindRunStarted) == 3 })
 	close(model.gate)
 	settled(t, done)
 	if n := model.asks.Load(); n != 1 {
@@ -109,7 +110,7 @@ func TestAStopDuringTheRecapLeavesItToTheNextCompaction(t *testing.T) {
 		result, _ := runner.Run(context.Background(), host.RunRequest{SessionID: id, Prompt: "three"})
 		done <- result
 	}()
-	waitFor(t, func() bool { return count(storedKinds(t, asStore(st), id), core.EventKindRunStarted) == 3 })
+	testkit.Eventually(t, "the third Run to start", func() bool { return count(storedKinds(t, asStore(st), id), core.EventKindRunStarted) == 3 })
 	if err := runner.AbortSession(context.Background(), id); err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +118,7 @@ func TestAStopDuringTheRecapLeavesItToTheNextCompaction(t *testing.T) {
 		t.Fatalf("the Run = %+v, want canceled", result.Result)
 	}
 	close(model.gate)
-	waitFor(t, func() bool { return len(whysOf(t, asStore(st), id)) == 1 })
+	testkit.Eventually(t, "a compaction", func() bool { return len(whysOf(t, asStore(st), id)) == 1 })
 	if n := model.asks.Load(); n != 1 {
 		t.Errorf("the model was asked for %d Recaps, want 1", n)
 	}
@@ -140,7 +141,7 @@ func TestARecapUnderWayEndsWithItsSession(t *testing.T) {
 	}
 	close(model.gate)
 	runOn(t, runner, id, strings.Repeat("other ", 2000))
-	waitFor(t, func() bool { return len(whysOf(t, asStore(st), id)) == 1 })
+	testkit.Eventually(t, "a compaction", func() bool { return len(whysOf(t, asStore(st), id)) == 1 })
 	if n := model.asks.Load(); n != 2 {
 		t.Errorf("the model was asked for %d Recaps, want a second one after the Session went back", n)
 	}

@@ -68,7 +68,7 @@ func (p *pausable) runUnsaved(t *testing.T) chan host.RunResponse {
 		response, _ := p.Run(context.Background(), host.RunRequest{SessionID: p.id, Prompt: "go", SkipSave: true})
 		done <- response
 	}()
-	waitFor(t, func() bool { return p.model.Calls() == 1 })
+	testkit.Eventually(t, "a model call", func() bool { return p.model.Calls() == 1 })
 	return done
 }
 
@@ -78,13 +78,13 @@ func (p *pausable) pauseBeforeTool(t *testing.T) (chan host.RunResponse, core.Pa
 	t.Helper()
 	ctx := context.Background()
 	done := p.run(ctx)
-	waitFor(t, func() bool { return p.model.Calls() == 1 })
+	testkit.Eventually(t, "a model call", func() bool { return p.model.Calls() == 1 })
 	state, err := p.PauseSession(ctx, p.id, "", "user")
 	if err != nil || state.RunID == "" || state.Waiting || !slices.Equal(state.Keys, []string{"user"}) {
 		t.Fatalf("PauseSession during the model call = %+v, %v; want requested and not waiting", state, err)
 	}
 	p.release()
-	waitFor(t, func() bool { state, err = p.PauseState(ctx, p.id); return err != nil || state.Waiting })
+	testkit.Eventually(t, "the paused Run to wait", func() bool { state, err = p.PauseState(ctx, p.id); return err != nil || state.Waiting })
 	if err != nil || p.tool.Calls() != 0 {
 		t.Fatalf("the paused Run = %+v, %v after %d Tool runs", state, err, p.tool.Calls())
 	}

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
@@ -156,7 +157,7 @@ func TestNoCallChangesAPauseOnceTheRunnerCloses(t *testing.T) {
 					}
 					run = state.RunID
 					p.release()
-					waitFor(t, func() bool { state, _ := p.PauseState(ctx, p.id); return state.Waiting })
+					testkit.Eventually(t, "the paused Run to wait", func() bool { state, _ := p.PauseState(ctx, p.id); return state.Waiting })
 				}
 				closing, closed := newHold(), make(chan struct{})
 				p.SetClosing(closing.hook)

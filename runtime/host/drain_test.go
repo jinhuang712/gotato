@@ -41,12 +41,12 @@ func TestDrainCommitsRunsAndReleasesClaims(t *testing.T) {
 			drainCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 			defer cancel()
 			go func() { drained <- a.Drain(drainCtx) }()
-			waitFor(t, a.Draining)
+			testkit.Eventually(t, "the drain to begin", a.Draining)
 
 			// The row says draining, so every instance can see it. Drain sets
 			// its own flag first and then writes the row, so wait for the row.
 			var state store.InstanceState
-			waitFor(t, func() bool {
+			testkit.Eventually(t, "the row to say it drains", func() bool {
 				var err error
 				state, err = open().Liveness.Instance(ctx, a.Instance())
 				return err == nil && state.Alive && state.Draining
@@ -251,7 +251,7 @@ func TestCapacityAndDrain(t *testing.T) {
 		defer close(done)
 		_, _ = runner.Run(ctx, host.RunRequest{Prompt: "first"})
 	}()
-	waitFor(t, func() bool { return runner.ActiveRuns() == 1 })
+	testkit.Eventually(t, "one active Run", func() bool { return runner.ActiveRuns() == 1 })
 	if _, err := runner.Run(ctx, host.RunRequest{Prompt: "second"}); !errors.Is(err, host.ErrCapacity) {
 		t.Fatalf("capacity err = %v", err)
 	}
@@ -280,14 +280,14 @@ func TestDrainCancelsQueuedRun(t *testing.T) {
 	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "slow"})
 
 	go func() { _, _ = runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "first"}) }()
-	waitFor(t, func() bool { return model.Calls() == 1 })
+	testkit.Eventually(t, "a model call", func() bool { return model.Calls() == 1 })
 
 	queued := make(chan host.RunResponse, 1)
 	go func() {
 		result, _ := runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "second"})
 		queued <- result
 	}()
-	waitFor(t, func() bool { return runner.ActiveRuns() == 2 })
+	testkit.Eventually(t, "two active Runs", func() bool { return runner.ActiveRuns() == 2 })
 
 	drainCtx, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
 	defer cancel()
@@ -382,12 +382,10 @@ func TestDrainMarksDrainingBeforeTheRowIsWritten(t *testing.T) {
 	store.hold.Store(true)
 	done := make(chan error, 1)
 	go func() { done <- a.Drain(ctx) }()
-	deadline := time.Now().Add(400 * time.Millisecond)
-	for !a.Draining() {
-		if time.Now().After(deadline) {
-			t.Fatal("the Runner is not draining while the write of its row is on its way")
-		}
-		time.Sleep(5 * time.Millisecond)
+	// The limit is under the Wait that gives the write up, so the Runner drains
+	// before the write is over.
+	if !testkit.Within(400*time.Millisecond, a.Draining) {
+		t.Fatal("the Runner is not draining while the write of its row is on its way")
 	}
 	if _, err := a.Run(ctx, host.RunRequest{Prompt: "new"}); !errors.Is(err, host.ErrDraining) {
 		t.Fatalf("a Run while the row is being written = %v, want ErrDraining", err)

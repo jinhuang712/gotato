@@ -28,7 +28,7 @@ func TestSessionIsSingleFlightRejectPolicy(t *testing.T) {
 	wg.Go(func() {
 		_, _ = runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "first"})
 	})
-	waitFor(t, func() bool { return model.Calls() == 1 })
+	testkit.Eventually(t, "a model call", func() bool { return model.Calls() == 1 })
 	// The Run holds the Session lock; a second Run is rejected, not queued.
 	_, err := runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "second"})
 	if !errors.Is(err, host.ErrBusy) && !models.IsCode(err, models.CodeBusy) {
@@ -62,7 +62,7 @@ func TestWaitPolicyQueuesAndAbortSessionAborts(t *testing.T) {
 	}()
 	// Wait until the Run reached the Model so cancellation exercises the
 	// settled-canceled path instead of racing the initial Session load.
-	waitFor(t, func() bool { return model.Calls() == 1 })
+	testkit.Eventually(t, "a model call", func() bool { return model.Calls() == 1 })
 	if err := runner.AbortSession(ctx, s.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -97,14 +97,14 @@ func TestQueuedRunIsCancelable(t *testing.T) {
 	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "slow"})
 
 	go func() { _, _ = runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "first"}) }()
-	waitFor(t, func() bool { return model.Calls() == 1 })
+	testkit.Eventually(t, "a model call", func() bool { return model.Calls() == 1 })
 
 	queued := make(chan host.RunResponse, 1)
 	go func() {
 		result, _ := runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "second"})
 		queued <- result
 	}()
-	waitFor(t, func() bool { return runner.ActiveRuns() == 2 })
+	testkit.Eventually(t, "two active Runs", func() bool { return runner.ActiveRuns() == 2 })
 
 	// The started Run is the one AbortSession prefers.
 	if err := runner.AbortSession(ctx, s.ID); err != nil {
@@ -119,8 +119,8 @@ func TestQueuedRunIsCancelable(t *testing.T) {
 	// Let the first Run leave before canceling again, so the next
 	// AbortSession can only match the queued Run (its handle is the only one
 	// registered), settling it as canceled instead of leaving it invisible.
-	waitFor(t, func() bool { return runner.ActiveRuns() == 1 })
-	waitFor(t, func() bool { return runner.AbortSession(ctx, s.ID) == nil })
+	testkit.Eventually(t, "one active Run", func() bool { return runner.ActiveRuns() == 1 })
+	testkit.Eventually(t, "a Run to abort", func() bool { return runner.AbortSession(ctx, s.ID) == nil })
 	select {
 	case result := <-queued:
 		if result.Result.Status != core.RunStatusCanceled {
@@ -147,7 +147,7 @@ func TestSessionMutationsRespectTheLock(t *testing.T) {
 		_, _ = runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "first"})
 	}()
 	// Calls() > 0 means the Run holds the Session lock and is talking to the Model.
-	waitFor(t, func() bool { return model.Calls() == 1 })
+	testkit.Eventually(t, "a model call", func() bool { return model.Calls() == 1 })
 
 	if _, err := runner.SetToolActive(ctx, s.ID, testkit.DemoToolID, false); !models.IsCode(err, models.CodeBusy) {
 		t.Fatalf("SetToolActive during a run err = %v, want busy", err)
