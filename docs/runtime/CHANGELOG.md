@@ -176,6 +176,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Changed: The Events of a change between Runs carry the Session's Agent, so `ForAgents` lets them through, and the keys of an `Update` are written in the order of their names.
 - Changed: The text of an error of the host starts with `host:`, and an AgentProfile or a TaskSpec that is not known is named; some texts started with `service:`.
 - Changed: An empty Session ID, a reserved metadata key and a wrong cache key are refused before the profile store is read. A nil `context.Context` is an error of the caller, as in the standard library, where the host replaced it.
+- Fixed: Each Tool call of a Session has an ID of its own, with `-2`, `-3` and so on after one that the Session holds already, in the Events, the Record and what the Tool is given; a provider may begin its IDs anew with each reply, and a Segment then wrote a call that failed as `ok`, and `read_result` found the later result alone.
 
 <a id="runtime-changelog-streams-and-the-file"></a>
 ### Streams and the file store
