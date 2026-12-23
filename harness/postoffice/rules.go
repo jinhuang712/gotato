@@ -126,10 +126,11 @@ func oneRuleSentence(r RuleChange) ruleSentence {
 func ruleLabel(r RuleChange) string {
 	slug, layer := r.Rule.Slug, string(r.Rule.Layer)
 	if slug == "" {
-		var ok bool
-		if layer, _, slug, ok = contract.ParseRuleKey(r.Key); !ok {
+		name, ok := contract.ParseRuleKey(r.Key)
+		if !ok {
 			return contract.Inline(r.Key)
 		}
+		slug, layer = name.Slug, name.Layer
 	}
 	where := layer
 	if r.Rule.Path != "" {

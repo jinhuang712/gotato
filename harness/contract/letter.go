@@ -102,15 +102,15 @@ func RuleKey(layer, source, slug string) string {
 	return layer + keySeparator + source + keySeparator + slug
 }
 
-// ParseRuleKey returns the parts of a key that RuleKey wrote. A source may hold
-// the separator, and a layer and a slug do not.
-func ParseRuleKey(key string) (layer, source, slug string, ok bool) {
-	layer, rest, ok := strings.Cut(key, keySeparator)
-	if !ok {
-		return "", "", "", false
-	}
-	source, slug, ok = strings.CutLast(rest, keySeparator)
-	return layer, source, slug, ok && slug != ""
+// RuleName is what a key says of its rule.
+type RuleName struct{ Layer, Source, Slug string }
+
+// ParseRuleKey reads a key that RuleKey wrote, and is false for any other text. A
+// source may hold the separator, and a layer and a slug do not.
+func ParseRuleKey(key string) (RuleName, bool) {
+	layer, rest, _ := strings.Cut(key, keySeparator)
+	source, slug, ok := strings.CutLast(rest, keySeparator)
+	return RuleName{Layer: layer, Source: source, Slug: slug}, ok && slug != ""
 }
 
 func joinKeys(keys []string) string {

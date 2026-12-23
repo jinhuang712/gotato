@@ -52,7 +52,7 @@ type Source interface {
 }
 
 // stamp is Stamp, or a hash of everything else.
-func (d WorkspaceData) stamp() string {
+func (d *WorkspaceData) stamp() string {
 	if d.Stamp != "" {
 		return d.Stamp
 	}

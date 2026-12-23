@@ -8,7 +8,7 @@ import (
 // textOf is the text of the first field of a document that holds one field.
 func textOf(t *testing.T, front string) (string, error) {
 	t.Helper()
-	d := parse(t, "---\n"+front+"\n---\nbody\n")
+	d := parsed(t, "---\n"+front+"\n---\nbody\n")
 	if len(d.Fields()) != 1 {
 		t.Fatalf("%q has the fields %+v, want one", front, d.Fields())
 	}
@@ -54,14 +54,14 @@ func TestAListIsReadInBothForms(t *testing.T) {
 		"l:\n- a\n# note\n\n- 'b' # note":       {"a", "b"},
 		"l: # note\n  - it's # note\n  - \"b\"": {"it's", "b"},
 	} {
-		d := parse(t, "---\n"+front+"\nafter: x\n---\n")
+		d := parsed(t, "---\n"+front+"\nafter: x\n---\n")
 		got, err := d.Fields()[0].List()
 		if err != nil || !slices.Equal(got, want) || len(d.Fields()) != 2 {
 			t.Errorf("%q reads as %q, %v, with %d fields, want %q", front, got, err, len(d.Fields()), want)
 		}
 	}
 	for _, front := range []string{"l:", "l: a", "l: [a", "l: [a,,b]", "l: [\"a]", "l:\n  a: b", "l:\n  -a", "l:\n  - \"a"} {
-		if got, err := parse(t, "---\n"+front+"\n---\n").Fields()[0].List(); err == nil {
+		if got, err := parsed(t, "---\n"+front+"\n---\n").Fields()[0].List(); err == nil {
 			t.Errorf("%q reads as the list %q, want an error", front, got)
 		}
 	}

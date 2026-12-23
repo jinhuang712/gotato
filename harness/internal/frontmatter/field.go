@@ -110,7 +110,7 @@ func isBlankOrComment(line string) bool {
 func indentOf(line string) int { return len(line) - len(strings.TrimLeft(line, " \t")) }
 
 // Text is the value of a field that holds a text: plain, in quotes, or a block.
-func (f Field) Text() (string, error) {
+func (f *Field) Text() (string, error) {
 	if isBlockHeader(f.value.text) {
 		return blockText(f.value.text, f.below), nil
 	}
@@ -130,7 +130,7 @@ func (f Field) Text() (string, error) {
 // List are the values of a field that holds a list, in brackets or with an item
 // to a line. A field with no value is an error, since what it was meant to hold
 // is not known.
-func (f Field) List() ([]string, error) {
+func (f *Field) List() ([]string, error) {
 	if f.value.text != "" {
 		return f.value.items()
 	}

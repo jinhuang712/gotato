@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func parse(t *testing.T, text string) *Document {
+func parsed(t *testing.T, text string) *Document {
 	t.Helper()
 	d, err := Parse(text)
 	if err != nil {
@@ -20,7 +20,7 @@ func parse(t *testing.T, text string) *Document {
 
 // A field under another is that one's, and not one of the document.
 func TestOnlyTheTopLevelHasFields(t *testing.T) {
-	d := parse(t, "\uFEFF\n---\nname: a\nmetadata:\n  name: other\n  list:\n    - x\nlicense: MIT\n---\n\nBody.\n")
+	d := parsed(t, "\uFEFF\n---\nname: a\nmetadata:\n  name: other\n  list:\n    - x\nlicense: MIT\n---\n\nBody.\n")
 	var names []string
 	for _, f := range d.Fields() {
 		names = append(names, f.Name)
@@ -45,7 +45,7 @@ func TestAFormThatCannotBeReadIsAnError(t *testing.T) {
 		}
 	}
 	for _, text := range []string{"", "text\n---\na: 1\n", "\uFEFF"} {
-		if d := parse(t, text); len(d.Fields()) != 0 {
+		if d := parsed(t, text); len(d.Fields()) != 0 {
 			t.Errorf("%q has fields", text)
 		}
 	}

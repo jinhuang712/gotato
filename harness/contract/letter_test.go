@@ -26,12 +26,12 @@ func TestTheTextOfARuleNamesNoKey(t *testing.T) {
 }
 
 func TestTheKeyOfARuleIsReadBack(t *testing.T) {
-	layer, source, slug, ok := ParseRuleKey(RuleKey("folder", `C:\w`, "go-style"))
-	if !ok || layer != "folder" || source != `C:\w` || slug != "go-style" {
-		t.Errorf("the key reads as %q, %q, %q, %v", layer, source, slug, ok)
+	name, ok := ParseRuleKey(RuleKey("folder", `C:\w`, "go-style"))
+	if !ok || name != (RuleName{Layer: "folder", Source: `C:\w`, Slug: "go-style"}) {
+		t.Errorf("the key reads as %+v, %v", name, ok)
 	}
 	for _, key := range []string{"", "folder", "folder:slug", "folder:/w:"} {
-		if _, _, _, ok := ParseRuleKey(key); ok {
+		if _, ok := ParseRuleKey(key); ok {
 			t.Errorf("%q reads as a key", key)
 		}
 	}

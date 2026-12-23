@@ -17,7 +17,8 @@ const MaxEncodedBytes = 200
 // [a-z0-9._-] stays verbatim; uppercase ASCII becomes "!" + lowercase; all
 // other bytes become "%XX". Overlong names are capped with a "~" + SHA-256
 // suffix ("~" is percent-encoded in short names, so capped names never collide
-// with uncapped ones).
+// with uncapped ones). An id of dots alone, or none, gives a name that is no
+// directory of its own, so the caller refuses "", "." and ".." before.
 func Encode(id string) string {
 	var b strings.Builder
 	for _, c := range []byte(id) {

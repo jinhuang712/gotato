@@ -7,19 +7,15 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 )
 
-// NoticeToolsOffered is the kind of the notice that tells a model which tools it
-// runs with call, by their definitions. It is appended to the conversation, so a
-// tool that comes, goes or changes leaves the request before it as it was.
-const NoticeToolsOffered = contract.LetterToolsOffered
-
 // The words of a tools_offered notice.
 const (
-	// internalToolsText opens the first notice of Gotato's own tools. The example is measured: without one, a model used the web tools in 16 of 24 trials, and in 24 of 24 with it.
-	internalToolsText = `These tools are yours beside the ones in your list. Run one with call, for example call {"name": "web_search", "parameters": {"query": "..."}}. Do not do with bash what one of them does.`
+	// internalToolsText opens the first notice of Gotato's own tools. The example
+	// stays: without one, a model leaves the web tools unused in some Runs.
+	internalToolsText = "These tools are yours beside the ones in your list. Run one with call, " +
+		`for example call {"name": "web_search", "parameters": {"query": "..."}}. Do not do with bash what one of them does.`
 	externalToolsText = "These tools come from MCP servers. Run one with call, by its name and with the arguments its definition asks for."
 	changedToolsText  = "The tools you run with call changed during this conversation. These are new or have a new definition:"
 	goneToolsText     = "Tools you can run with call no longer: "
@@ -36,8 +32,10 @@ type Offer struct {
 }
 
 // GroupOffer is the Offer of a group whose tools the model looks up with pick.
-// line begins with the name.
-func GroupOffer(name, line string) Offer { return Offer{Name: name + GroupMark, Line: "- " + line} }
+// about goes on from the name, which ends at the first space of the line.
+func GroupOffer(name, about string) Offer {
+	return Offer{Name: name + GroupMark, Line: "- " + name + " " + about}
+}
 
 // GroupMark ends the Name of a group.
 const GroupMark = ".*"

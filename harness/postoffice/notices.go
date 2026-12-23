@@ -11,35 +11,31 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// NoticeModelChanged is the kind of the notice that tells a model it took a
-// conversation over from another.
-const NoticeModelChanged = "model_changed"
-
-// NoticeRunStopped is the kind of the notice that tells a model the Run
-// before its own was stopped.
-const NoticeRunStopped = "run_stopped"
-
-// NoticeSessionRewound is the kind of the notice that tells a model the
-// conversation went back, and that what the tools changed did not.
-const NoticeSessionRewound = "session_rewound"
-
-// NoticeSegmentClosed marks a change of files or reports the skills and
-// background tasks a compaction took out of sight.
-const NoticeSegmentClosed = "segment_closed"
-
-// sessionRewoundText is what a model reads after the conversation went back:
-// what happened, and no advice.
-// [CONTRACT] the text is public, and the page of notices quotes it.
-const sessionRewoundText = "The conversation went back to this point, and what followed it is not shown. Files and other things that tool calls changed after this point were not changed back."
-
-// The kinds of the notices that carry a Session's workspace context and tell a
-// model its configuration changed between two Runs: workspace context, a rule
-// file, and a skill.
+// The kinds of the notices the harness writes, in the order of the table.
 const (
+	// NoticeModelChanged tells a model it took a conversation over from another.
+	NoticeModelChanged = "model_changed"
+	// NoticeWorkspaceContext carries the rules, the folders and the skills of a
+	// Session's workspace.
 	NoticeWorkspaceContext = contract.LetterWorkspaceContext
-	NoticeRulesChanged     = contract.LetterRulesChanged
-	NoticeRulesActivated   = contract.LetterRulesActivated
-	NoticeSkillChanged     = "skill_changed"
+	// NoticeRulesChanged tells a model that a rule file changed between two Runs.
+	NoticeRulesChanged = contract.LetterRulesChanged
+	// NoticeRulesActivated carries the rules of the files a tool touched.
+	NoticeRulesActivated = contract.LetterRulesActivated
+	// NoticeSkillChanged tells a model that a skill changed between two Runs.
+	NoticeSkillChanged = "skill_changed"
+	// NoticeToolsOffered tells a model which tools it runs with call, by their
+	// definitions. It is appended to the conversation, so a tool that comes, goes
+	// or changes leaves the request before it as it was.
+	NoticeToolsOffered = contract.LetterToolsOffered
+	// NoticeRunStopped tells a model the Run before its own was stopped.
+	NoticeRunStopped = "run_stopped"
+	// NoticeSessionRewound tells a model the conversation went back, and that
+	// what the tools changed did not.
+	NoticeSessionRewound = "session_rewound"
+	// NoticeSegmentClosed marks a change of files or reports the skills and
+	// background tasks a compaction took out of sight.
+	NoticeSegmentClosed = "segment_closed"
 )
 
 // ChangeKind is what happened to a rule or a skill between two Runs, as a notice
@@ -52,11 +48,6 @@ const (
 	ChangeEdited  ChangeKind = "changed"
 	ChangeRemoved ChangeKind = "removed"
 )
-
-// runStoppedText is what a model reads of a stopped Run: what happened, and
-// no advice.
-// [CONTRACT] the text is public and the maintainer chose it; the Records of earlier conversations hold it, and the page of notices quotes it.
-const runStoppedText = "The last Run was stopped on request before it finished. A tool call that was running then may have taken effect in part."
 
 // Writer says which unit writes a kind of notice.
 type Writer string
@@ -160,6 +151,8 @@ func SegmentClosed(sessionID string, segment int, ledger timeline.Ledger, tasks 
 }
 
 // Table returns every kind of notice, in the order the table lists them.
+//
+// [EXTENSION] a test holds the page of notices to it, and a program can list what a model may be sent.
 func Table() []Row {
 	return slices.Clone(table)
 }
@@ -229,6 +222,11 @@ func ended(text string) string {
 	return text + "."
 }
 
+// runStoppedText is what a model reads of a stopped Run: what happened, and
+// no advice.
+// [CONTRACT] the text is public and the maintainer chose it; the Records of earlier conversations hold it, and the page of notices quotes it.
+const runStoppedText = "The last Run was stopped on request before it finished. A tool call that was running then may have taken effect in part."
+
 // RunStopped builds the letter that tells the model of a Session's next Run
 // that the Run before it was stopped. It reports false for a Run that ended
 // any other way. One stop of a Run is one fact, so the Run's end triggers
@@ -240,6 +238,12 @@ func RunStopped(ended core.RunEnded) (Letter, bool) {
 	}
 	return Letter{SessionID: string(ended.SessionID), Kind: NoticeRunStopped, Text: runStoppedText}, true
 }
+
+// sessionRewoundText is what a model reads after the conversation went back:
+// what happened, and no advice.
+// [CONTRACT] the text is public, and the page of notices quotes it.
+const sessionRewoundText = "The conversation went back to this point, and what followed it is not shown. " +
+	"Files and other things that tool calls changed after this point were not changed back."
 
 // SessionRewound builds the letter that tells the model of the Run about to
 // start that the conversation went back and the work of its tools did not.
@@ -256,42 +260,31 @@ func SessionRewound(sessionID string, kept uint64, waiting []core.PendingNotice,
 	return Letter{SessionID: sessionID, Kind: NoticeSessionRewound, Text: sessionRewoundText}, true
 }
 
+// toolRanAfter reports whether a tool ran after the Event kept: a call that
+// started after it, or one that had not ended at it.
 func toolRanAfter(events []core.Event, kept uint64) bool {
-	openCalls := map[models.ToolCallID]bool{}
+	open := map[models.ToolCallID]bool{}
 	for _, event := range events {
-		num := event.Head().Number
-		if num > kept {
-			if postCutToolActivity(event, openCalls) {
-				return true
-			}
-			continue
+		_, started := event.(core.ToolStarted)
+		switch after := event.Head().Number > kept; {
+		case after && started:
+			return true
+		case !after:
+			trackOpenTool(event, open)
 		}
-		trackOpenTool(event, openCalls)
 	}
-	return len(openCalls) > 0
+	return len(open) > 0
 }
 
-func trackOpenTool(event core.Event, openCalls map[models.ToolCallID]bool) {
+func trackOpenTool(event core.Event, open map[models.ToolCallID]bool) {
 	switch e := event.(type) {
 	case core.ToolStarted:
-		openCalls[e.CallID] = true
+		open[e.CallID] = true
 	case core.ToolEnded:
-		delete(openCalls, e.CallID)
+		delete(open, e.CallID)
 	case core.ToolResultCommitted:
 		if e.Message.ToolResult != nil {
-			delete(openCalls, e.Message.ToolResult.CallID)
+			delete(open, e.Message.ToolResult.CallID)
 		}
 	}
-}
-
-func postCutToolActivity(event core.Event, openCalls map[models.ToolCallID]bool) bool {
-	switch e := event.(type) {
-	case core.ToolStarted:
-		return true
-	case core.ToolEnded:
-		return openCalls[e.CallID]
-	case core.ToolResultCommitted:
-		return e.Message.ToolResult != nil && openCalls[e.Message.ToolResult.CallID]
-	}
-	return false
 }

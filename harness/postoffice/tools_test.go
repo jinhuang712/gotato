@@ -19,7 +19,7 @@ func TestToolsOfferedAppendsOnlyWhatDiffers(t *testing.T) {
 	t.Parallel()
 	find := Offer{Name: "crm.find", Line: `{"name":"crm.find","description":"Find a customer"}`}
 	changed := Offer{Name: "crm.find", Line: `{"name":"crm.find","description":"Find a person"}`}
-	erp := GroupOffer("erp", "erp has 214 tools: pick \"erp\" lists them")
+	erp := GroupOffer("erp", "has 214 tools: pick \"erp\" lists them")
 	search := Offer{Name: "web_search", Line: `{"name":"web_search"}`}
 	var history []models.Message
 	steps := []struct {

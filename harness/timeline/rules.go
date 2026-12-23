@@ -279,13 +279,13 @@ func (r Rule) same(o Rule) bool {
 // The source is the folder its file is under: of two such files, the nearer
 // one is the source's own, and the other of a folder inside it.
 func (g *given) withKey(key string) int {
-	layer, source, slug, ok := contract.ParseRuleKey(key)
+	name, ok := contract.ParseRuleKey(key)
 	if !ok {
 		return -1
 	}
 	at := -1
 	for i, r := range g.rules {
-		if r.Slug != slug || r.Layer != layer || !isUnder(source, r.Path) {
+		if r.Slug != name.Slug || r.Layer != name.Layer || !isUnder(name.Source, r.Path) {
 			continue
 		}
 		if at < 0 || len(r.Path) < len(g.rules[at].Path) {

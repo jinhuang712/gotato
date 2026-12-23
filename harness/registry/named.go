@@ -33,7 +33,8 @@ type NamedFolder struct {
 // commands start, and what the directory dir is for.
 func workspaceSection(dir string, n *Named) string {
 	return contract.NamedPlace(n.Name, dir, workOf(n), contract.Inline(dir)+" holds only the Workspace's settings, which are "+
-		contract.WorkspaceFile+" (its name and folders), "+contract.InstructionsFile+" (its rules) and "+contract.FolderSettingsDir+"/"+contract.SkillsDir+" (its skills). No file of the work belongs there. "+
+		contract.WorkspaceFile+" (its name and folders), "+contract.InstructionsFile+" (its rules) and "+
+		contract.FolderSettingsDir+"/"+contract.SkillsDir+" (its skills). No file of the work belongs there. "+
 		"Change the settings only when the person asks; a change counts from the person's next message.")
 }
 

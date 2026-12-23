@@ -167,7 +167,7 @@ func toldByDefinition(told map[string]string, server string) bool {
 }
 
 func groupOffer(server ToolServer) postoffice.Offer {
-	line := fmt.Sprintf("%s has %d tools: pick %q lists them, and pick with words of what you need finds one.", server.Name, len(server.Tools), server.Name)
+	line := fmt.Sprintf("has %d tools: pick %q lists them, and pick with words of what you need finds one.", len(server.Tools), server.Name)
 	if about, _, _ := strings.Cut(strings.TrimSpace(server.Description), "\n"); about != "" {
 		line += " " + about
 	}
