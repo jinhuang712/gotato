@@ -30,13 +30,28 @@ type findSpot struct {
 	nth         int
 }
 
-// needles is what spot matches: each of its words when words, and the whole
-// of it otherwise.
-func (s findSpot) needles() []string {
-	if s.words {
-		return contract.SearchWords(s.query)
+// search is what the find field looks for in a text: needles are the words a
+// match is one of, or the whole query alone.
+type search struct {
+	needles []string
+	words   bool
+}
+
+// search is what spot looks for, and looks for nothing with no query.
+func (s findSpot) search() search {
+	switch {
+	case s.query == "":
+		return search{}
+	case s.words:
+		return search{contract.SearchWords(s.query), true}
+	default:
+		return search{needles: []string{s.query}}
 	}
-	return []string{s.query}
+}
+
+// places are the matches in text, with no regard to case.
+func (s search) places(text string) []textPlace {
+	return matchPlaces([]rune(strings.ToLower(text)), s.needles)
 }
 
 // findSpotOf is what the field looks for with the current match at among hits,
@@ -63,10 +78,10 @@ type replyIndex map[string]string
 // the text of a message, a reply or a tool call's line holds one, matched
 // as plain text with no regard to case, as markedRuns marks them.
 func (replies replyIndex) hits(rows []streamRow, spot findSpot) []findHit {
-	if spot.query == "" {
+	looksFor := spot.search()
+	if len(looksFor.needles) == 0 {
 		return nil
 	}
-	needles := spot.needles()
 	var hits []findHit
 	for _, r := range rows {
 		items := r.work
@@ -74,7 +89,7 @@ func (replies replyIndex) hits(rows []streamRow, spot findSpot) []findHit {
 			items = []*timeline.Item{r.item}
 		}
 		for _, it := range items {
-			n, hit := spot.matches(it, replies.text(it), needles)
+			n, hit := looksFor.matches(it, replies.text(it))
 			hit.row, hit.folded = r.key(), r.folds()
 			for range n {
 				hits = append(hits, hit)
@@ -87,11 +102,11 @@ func (replies replyIndex) hits(rows []streamRow, spot findSpot) []findHit {
 // matches counts visible words and determines how to reveal them. A
 // global result may only match a hidden link destination. In that case
 // keep one stop at the reply instead of counting invisible words.
-func (s findSpot) matches(it *timeline.Item, text string, needles []string) (int, findHit) {
-	n := len(matchPlaces([]rune(strings.ToLower(text)), needles))
+func (s search) matches(it *timeline.Item, text string) (int, findHit) {
+	n := len(s.places(text))
 	if n == 0 && s.words && isText(it) {
 		source := strings.ToLower(it.Text)
-		if slices.ContainsFunc(needles, func(word string) bool { return strings.Contains(source, word) }) {
+		if slices.ContainsFunc(s.needles, func(word string) bool { return strings.Contains(source, word) }) {
 			return 1, findHit{item: it.ID, whole: true}
 		}
 	}
@@ -230,7 +245,7 @@ func (v *streamView) revealHit(hit findHit, moves int) {
 	// Mount the exchange first. Markdown reveals the word itself,
 	// so centering its entire row would scroll straight past it.
 	ix := v.index.Peek()
-	at, _ := ix.of(hit.row)
+	at, _ := ix.exchangeOf(hit.row)
 	if hit.markdown {
 		if _, made := v.made[ix.messages[at]]; !made {
 			v.list.ScrollTo(at, 0)

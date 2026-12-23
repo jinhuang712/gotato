@@ -88,9 +88,9 @@ func foundRuns(spot findSpot, id, before, text string) []textRun {
 	if spot.query == "" {
 		return []textRun{{text: text}}
 	}
-	needles := spot.needles()
-	runs := markedRuns(text, needles...)
-	nth := len(matchPlaces([]rune(strings.ToLower(before)), needles))
+	looksFor := spot.search()
+	runs := markedRuns(text, looksFor.needles...)
+	nth := len(looksFor.places(before))
 	for i, r := range runs {
 		if r.marked {
 			runs[i].now = spot.item == id && spot.nth == nth

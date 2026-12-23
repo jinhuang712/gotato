@@ -102,7 +102,7 @@ func (v *streamView) stayAt(from, to string) {
 // reports whether it did. The newest message gets the room, so that a short
 // version holds that place as a long one does.
 func (v *streamView) restoreStay(ix streamIndex) bool {
-	at, ok := ix.of(v.stay.key)
+	at, ok := ix.exchangeOf(v.stay.key)
 	if !ok {
 		return false
 	}
@@ -149,7 +149,7 @@ func (v *streamView) goTo(message string) {
 
 // headedFor is the exchange the stream is on its way to, or -1.
 func (v *streamView) headedFor() int {
-	if in, ok := v.index.Peek().of(v.to); ok && v.on.Get() {
+	if in, ok := v.index.Peek().exchangeOf(v.to); ok && v.on.Get() {
 		return in
 	}
 	return -1
@@ -229,7 +229,7 @@ func (v *streamView) below() float32 {
 
 // jumpTo puts a message at the top of the view at once.
 func (v *streamView) jumpTo(key string) {
-	if at, ok := v.index.Peek().of(key); ok {
+	if at, ok := v.index.Peek().exchangeOf(key); ok {
 		v.list.ScrollTo(at, s.Start)
 	}
 }

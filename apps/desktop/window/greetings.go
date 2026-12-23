@@ -164,16 +164,15 @@ const (
 	caretGap   = 3
 )
 
-// The type of the line a new conversation opens with: its size and tracking are in
-// points.
+// The size of a greeting and the room between its letters are in points.
 const (
 	greetingSize     = 22
 	greetingWeight   = 600
 	greetingTracking = -0.45
 )
 
-// greetingStyle is how the line a new conversation opens with is set: the
-// one large text of the window, heavy, and set tight.
+// greetingStyle sets a greeting as the one large text of the window, heavy and
+// tight.
 var greetingStyle = s.Of(s.FontSize(greetingSize), s.FontWeight(s.Weight(greetingWeight)), s.LetterSpacing(greetingTracking))
 
 // greeting builds the top of a new conversation: one line, right over the

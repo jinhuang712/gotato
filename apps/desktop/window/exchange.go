@@ -19,7 +19,7 @@ func (v *streamView) gapOver(at int) float32 {
 // gapUnder is the room under the exchange of a key, which parts it from the next.
 func (v *streamView) gapUnder(key string) float32 {
 	ix := v.index.Get()
-	i, ok := ix.of(key)
+	i, ok := ix.exchangeOf(key)
 	if !ok || i == len(ix.exchanges)-1 || ix.rows[ix.exchanges[i].to-1].hasBar() {
 		return 0
 	}
@@ -37,7 +37,7 @@ func (a *App) exchange(v *streamView, key string) {
 	made.whole = ui.Column().Style(s.Width(s.Fill), s.Dynamic(func() s.Attr { return s.Of(s.MinHeight(v.room(key)), s.Padding(0, 0, v.gapUnder(key), 0)) }))
 	made.whole.Children(func() {
 		made.rows = ui.Column().Style(s.Width(s.Fill)).Children(func() {
-			ui.For(func() []string { return v.index.Get().exchange(key) }, func(row string) string { return row }, func(row string) { a.streamRow(v, row) })
+			ui.For(func() []string { return v.index.Get().rowsOf(key) }, func(row string) string { return row }, func(row string) { a.streamRow(v, row) })
 		})
 	})
 	v.made[key] = made
@@ -100,17 +100,24 @@ type keptRow struct {
 	lastAt int
 }
 
-func (k *keptRow) row() streamRow {
-	k.at()
-	return k.last
-}
-
-func (k *keptRow) at() int {
+// now is the row as it is, or as it last was, and its place among the rows. A
+// binding that calls it follows the rows.
+func (k *keptRow) now() (streamRow, int) {
 	ix := k.index.Get()
 	if i, ok := ix.at[k.key]; ok {
 		k.last, k.lastAt = ix.rows[i], i
 	}
-	return k.lastAt
+	return k.last, k.lastAt
+}
+
+func (k *keptRow) row() streamRow {
+	row, _ := k.now()
+	return row
+}
+
+func (k *keptRow) at() int {
+	_, at := k.now()
+	return at
 }
 
 // foldsAway is how a row leaves when the work over it takes it in: its room
@@ -151,8 +158,9 @@ func indexRows(rows []streamRow) streamIndex {
 	return ix
 }
 
-// of is the exchange of a key, and whether the key is among the rows.
-func (ix streamIndex) of(key string) (int, bool) {
+// exchangeOf is the place of the exchange a row is in, and whether the row is
+// among them.
+func (ix streamIndex) exchangeOf(key string) (int, bool) {
 	i, ok := ix.at[key]
 	if !ok {
 		return 0, false
@@ -169,9 +177,9 @@ func (ix streamIndex) newest() string {
 	return ix.messages[n-1]
 }
 
-// exchange is the keys of the rows of the exchange of a key.
-func (ix streamIndex) exchange(key string) []string {
-	i, ok := ix.of(key)
+// rowsOf is the keys of the rows of the exchange of a key.
+func (ix streamIndex) rowsOf(key string) []string {
+	i, ok := ix.exchangeOf(key)
 	if !ok {
 		return nil
 	}

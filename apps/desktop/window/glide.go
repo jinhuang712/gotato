@@ -72,7 +72,7 @@ func (v *streamView) moveOn(left float32) {
 // leave sets the stream off to a message that is y away. One that is farther
 // than the view is tall is brought near first, and glides the rest.
 func (v *streamView) leave(y float32, made bool) {
-	switch in, ok := v.index.Peek().of(v.to); {
+	switch in, ok := v.index.Peek().exchangeOf(v.to); {
 	case made && (v.near || math.Abs(float64(y)) <= float64(v.tall())):
 		v.from, v.at = y, y
 		v.on.Set(y != 0)
@@ -94,7 +94,7 @@ func (v *streamView) leave(y float32, made bool) {
 
 // show scrolls the stream so that the message is y under the top of the view.
 func (v *streamView) show(y float32) {
-	if in, ok := v.index.Peek().of(v.to); ok {
+	if in, ok := v.index.Peek().exchangeOf(v.to); ok {
 		v.list.Reveal(in, -y, v.tall())
 	}
 }

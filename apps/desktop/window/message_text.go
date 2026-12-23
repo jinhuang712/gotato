@@ -11,14 +11,14 @@ func messageRole(role models.Role, text string) string {
 	switch role {
 	case models.RoleUser:
 		if strings.HasPrefix(text, "<segment ") || strings.HasPrefix(text, "<segment>") {
-			return "Summary"
+			return "Segment"
 		}
 		return "User"
 	case models.RoleAssistant:
 		return "Assistant"
 	case models.RoleToolResult:
 		return "Tool"
-	case models.RoleNotice, "system", "developer":
+	case models.RoleNotice:
 		return "System"
 	default:
 		return "Message"
@@ -60,8 +60,6 @@ func messagePart(p models.ContentPart) string {
 		return "Reasoning\n" + p.Text
 	case models.ContentKindImage:
 		return messageMedia("Image", p.MIMEType)
-	case "file":
-		return messageMedia("File", p.Metadata["name"])
 	default:
 		return p.Text
 	}

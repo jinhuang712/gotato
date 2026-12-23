@@ -54,7 +54,7 @@ func (a *App) reply(v *streamView, it *timeline.Item) {
 				return !it.Streaming
 			}, &opts)
 			md.HighlightText(&ui.TextHighlight{
-				Terms: func() []string { return v.spot.Get().needles() },
+				Terms: func() []string { return v.spot.Get().search().needles },
 				Current: func() int {
 					if spot := v.spot.Get(); spot.item == it.ID && v.found.Get().move == a.find.moves.Get() {
 						return spot.nth
