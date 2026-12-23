@@ -265,18 +265,38 @@ func (r Rule) same(o Rule) bool {
 }
 
 // withKey is the index of the rule a key names as "layer:source:slug", or -1.
-// The source is the folder its file is under.
+// The source is the folder its file is under: of two such files, the nearer
+// one is the source's own, and the other of a folder inside it.
 func (g *given) withKey(key string) int {
 	layer, rest, _ := strings.Cut(key, ":")
 	source, slug, ok := strings.CutLast(rest, ":")
 	if !ok {
 		return -1
 	}
-	named := func(r Rule) bool { return r.Slug == slug && r.Layer == layer }
-	if i := slices.IndexFunc(g.rules, func(r Rule) bool { return named(r) && strings.HasPrefix(r.Path, source) }); i >= 0 {
-		return i
+	at := -1
+	for i, r := range g.rules {
+		if r.Slug != slug || r.Layer != layer || !isUnder(source, r.Path) {
+			continue
+		}
+		if at < 0 || len(r.Path) < len(g.rules[at].Path) {
+			at = i
+		}
 	}
-	return slices.IndexFunc(g.rules, named)
+	return at
+}
+
+// separators are those of a path on any system, since a Client may read a
+// Session of another machine.
+const separators = `/\`
+
+// isUnder reports whether the file at path may be one of source's: a source
+// that is no folder, as a store of rules names itself, is told by no path.
+func isUnder(source, path string) bool {
+	if path == "" || !strings.ContainsAny(source, separators) {
+		return true
+	}
+	rest, ok := strings.CutPrefix(path, strings.TrimRight(source, separators))
+	return ok && strings.IndexAny(rest, separators) == 0
 }
 
 // withPath is the index of the file of instructions at path, or -1.

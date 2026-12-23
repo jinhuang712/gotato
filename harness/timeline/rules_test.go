@@ -246,6 +246,44 @@ func TestACompactionTakesOutARuleForSomeFiles(t *testing.T) {
 	wantGiven(t, s, "five", "short", "owner")
 }
 
+// A key names the rule of its own folder: not one of the same name in a folder
+// whose path starts the same, nor in a folder inside it.
+func TestARemovedRuleIsTheOneOfItsFolder(t *testing.T) {
+	rule := func(folder string) string {
+		return fmt.Sprintf(`<rule id="style" layer="folder" required="true" priority="normal" path="%s/.gotato/rules/style.md">Style of %s.</rule>`, folder, folder)
+	}
+	for _, tc := range []struct {
+		name, source string
+		given        []string
+		dropped      string
+	}{
+		{"a path that starts the same", "/a/app", []string{rule("/a/app2"), rule("/a/app")}, "Style of /a/app."},
+		{"a folder inside it", "/a", []string{rule("/a/app"), rule("/a")}, "Style of /a."},
+		{"none of its folder", "/a/app", []string{rule("/a/app2")}, ""},
+		{"a store that is no folder", "policies", []string{rule("/a/app")}, "Style of /a/app."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			k := &scoped{q: newSeq()}
+			k.asks("1", [2]string{inContext, withRules(tc.given...)})
+			k.says("one")
+			k.ends(core.RunStatusCompleted)
+			k.asks("2", [2]string{rulesChanged, removed("folder:" + tc.source + ":style")})
+			k.says("two")
+			items := fold(k.events).Items()
+
+			dropped := ""
+			for _, r := range items[len(items)-1].Rules {
+				if r.State == timeline.RuleDropped {
+					dropped += r.Text
+				}
+			}
+			if dropped != tc.dropped {
+				t.Errorf("the rule taken back is %q, want %q", dropped, tc.dropped)
+			}
+		})
+	}
+}
+
 // A Run that failed before it said anything told nobody of its rules, so the
 // next reply does.
 func TestARunThatSaidNothingLeavesItsRulesToTheNext(t *testing.T) {
