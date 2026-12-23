@@ -9,9 +9,9 @@ import (
 	"reflect"
 	"sort"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -391,22 +391,9 @@ func sameJSON(a, b string) bool {
 func firstText(parts []models.ContentPart, limit int) string {
 	for _, part := range parts {
 		if part.Kind == models.ContentKindText && part.Text != "" {
-			return cutText(strings.TrimSpace(part.Text), limit)
+			trimmed := strings.TrimSpace(part.Text)
+			return trimmed[:text.Cut(trimmed, limit)]
 		}
 	}
 	return ""
-}
-
-// cutText cuts text to at most limit bytes, on a rune boundary.
-func cutText(text string, limit int) string {
-	if len(text) <= limit {
-		return text
-	}
-	// [WORKAROUND] a copy of internal/text.Cut, because this module pins root v0.2.0, which lacks it; it can go when the module requires a root release that has it.
-	// Cut on a rune boundary: text[:limit] can split a rune.
-	cut := limit
-	for cut > 0 && !utf8.RuneStart(text[cut]) {
-		cut--
-	}
-	return text[:cut]
 }
