@@ -81,7 +81,7 @@ func TestAFailureOfTheDiskHasNoCode(t *testing.T) {
 // stands.
 func TestDecodeReadsAValue(t *testing.T) {
 	t.Parallel()
-	d, err := Parse([]byte(`{"a": {"b": 2}}`))
+	d, err := parse([]byte(`{"a": {"b": 2}}`))
 	if err != nil {
 		t.Fatal(err)
 	}

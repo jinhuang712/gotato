@@ -3,6 +3,7 @@ package mcppool
 import (
 	"fmt"
 
+	"github.com/jinhuang712/gotato/harness/internal/refusal"
 	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -20,9 +21,7 @@ var (
 )
 
 // fail is an error that carries the code of sentinel and says why in the
-// words of detail; errors.Is finds sentinel in it.
+// words of format; errors.Is finds sentinel in it.
 func fail(sentinel *models.RuntimeError, format string, args ...any) error {
-	e := models.ErrorOf(sentinel.Code, "mcp: "+fmt.Sprintf(format, args...))
-	e.Cause = sentinel
-	return e
+	return refusal.Of(sentinel, "mcp: "+fmt.Sprintf(format, args...))
 }

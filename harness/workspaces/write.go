@@ -11,7 +11,6 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/atomicfile"
-	"github.com/jinhuang712/gotato/harness/internal/filelock"
 	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 )
 
@@ -23,32 +22,10 @@ const (
 	// maxRulesBytes bounds the rules a change carries and reads back.
 	maxRulesBytes = 256 << 10
 
-	// lockName is the lock of every Workspace, beside their directories.
-	lockName = ".workspaces.lock"
-	lockMode = 0o600
-
 	rootMode = 0o700
 	dirMode  = 0o755
 	fileMode = 0o644
 )
-
-// lock waits until no other change of a Workspace is under way, and makes the
-// directory they are in. With no configuration directory it is ErrNoDir.
-//
-// [CONCURRENCY] a change reads a file, changes it and writes it whole; two at once, also in two Daemons, would lose one.
-func (s *Store) lock() (release func(), err error) {
-	if s.root == "" {
-		return nil, ErrNoDir
-	}
-	if err := os.MkdirAll(s.root, rootMode); err != nil {
-		return nil, fmt.Errorf("workspaces: make %s: %w", s.root, err)
-	}
-	release, err = filelock.Acquire(filepath.Join(s.root, lockName), lockMode)
-	if err != nil {
-		return nil, fmt.Errorf("workspaces: %w", err)
-	}
-	return release, nil
-}
 
 // Create makes a Workspace: a directory named for it, with its workspace.json.
 func (s *Store) Create(c contract.NewWorkspace) (contract.WorkspaceInfo, error) {
@@ -56,25 +33,17 @@ func (s *Store) Create(c contract.NewWorkspace) (contract.WorkspaceInfo, error) 
 	if err != nil {
 		return contract.WorkspaceInfo{}, err
 	}
-	doc, err := settingsfile.Parse(nil)
+	folders, err := s.checkedFolders(c.Folders)
 	if err != nil {
 		return contract.WorkspaceInfo{}, err
 	}
-	if err := s.setSettings(doc, &name, &c.Folders); err != nil {
-		return contract.WorkspaceInfo{}, err
-	}
-	release, err := s.lock()
-	if err != nil {
-		return contract.WorkspaceInfo{}, err
-	}
-	defer release()
 	id, err := s.makeDir(name)
 	if err != nil {
 		return contract.WorkspaceInfo{}, err
 	}
-	dir := filepath.Join(s.root, id)
-	if err := writeDocument(dir, doc); err != nil {
-		return contract.WorkspaceInfo{}, errors.Join(err, os.Remove(dir))
+	err = s.settings(id).Change(func(doc *settingsfile.Document) error { return setSettings(doc, &name, folders) })
+	if err != nil {
+		return contract.WorkspaceInfo{}, errors.Join(err, os.Remove(filepath.Join(s.root, id)))
 	}
 	return s.info(id)
 }
@@ -95,6 +64,12 @@ func cleanName(name string) (string, error) {
 // name, with -2, -3 after it when it is taken. Names that differ only in case
 // are one, as on the file systems of macOS and Windows.
 func (s *Store) makeDir(name string) (string, error) {
+	if s.root == "" {
+		return "", ErrNoDir
+	}
+	if err := os.MkdirAll(s.root, rootMode); err != nil {
+		return "", fmt.Errorf("workspaces: make %s: %w", s.root, err)
+	}
 	entries, err := os.ReadDir(s.root)
 	if err != nil {
 		return "", fmt.Errorf("workspaces: read %s: %w", s.root, err)
@@ -112,7 +87,7 @@ func (s *Store) makeDir(name string) (string, error) {
 		if taken[strings.ToLower(id)] {
 			continue
 		}
-		// Mkdir fails on a name that exists, however the file system tells names apart.
+		// [CONCURRENCY] Mkdir fails on a name that exists, however the file system tells names apart, so two at once do not make one.
 		err := os.Mkdir(filepath.Join(s.root, id), dirMode)
 		if errors.Is(err, fs.ErrExist) {
 			continue
@@ -122,85 +97,98 @@ func (s *Store) makeDir(name string) (string, error) {
 }
 
 // Change changes the name, the folders or the rules of a Workspace, each
-// only when c gives it. A change that is refused changes nothing. The settings are
-// written before the rules, so when the rules cannot be written, the settings have
-// changed.
+// only when c gives it. A change that is refused changes nothing. The rules are
+// written before the settings, so when the settings cannot be written, the rules
+// have changed. A name or a list of folders that is not given stays in the file as
+// it is, also when it holds what the reader could not use.
 func (s *Store) Change(id string, c contract.ChangeWorkspace) (contract.WorkspaceInfo, error) {
-	release, err := s.lock()
+	if s.root == "" {
+		return contract.WorkspaceInfo{}, ErrNoDir
+	}
+	// Changing the settings of an ID that names none would make its directory.
+	if !s.has(id) {
+		return contract.WorkspaceInfo{}, fail(ErrNotFound, "%q names no Workspace", id)
+	}
+	name, folders, err := s.checked(c)
 	if err != nil {
 		return contract.WorkspaceInfo{}, err
 	}
-	defer release()
-	w, doc, err := s.open(id)
+	err = s.settings(id).Change(func(doc *settingsfile.Document) error {
+		// [CONCURRENCY] looked at again under the lock, so a Workspace that ended meanwhile does not come back.
+		if !s.has(id) {
+			return fail(ErrNotFound, "%q names no Workspace", id)
+		}
+		dir := filepath.Join(s.root, id)
+		if err := checkRules(dir, c.Rules); err != nil {
+			return err
+		}
+		if err := setSettings(doc, name, folders); err != nil {
+			return err
+		}
+		return writeRules(dir, c.Rules)
+	})
 	if err != nil {
-		return contract.WorkspaceInfo{}, err
-	}
-	// [DATA-LOSS] a workspace.json that does not parse is never written over, so the person's text stays.
-	if doc == nil {
-		return contract.WorkspaceInfo{}, fail(ErrInvalid, "%s of %s cannot be read; fix it first", contract.WorkspaceFile, id)
-	}
-	if err := s.apply(w, doc, c); err != nil {
 		return contract.WorkspaceInfo{}, err
 	}
 	return s.info(id)
 }
 
-// apply checks the whole change, and then writes it. A name or a folders list
-// that is not given stays in the file as it is, also when it holds what the
-// reader could not use.
-func (s *Store) apply(w Workspace, doc *settingsfile.Document, c contract.ChangeWorkspace) error {
-	if err := checkRules(w, c.Rules); err != nil {
-		return err
-	}
-	if err := s.setSettings(doc, c.Name, c.Folders); err != nil {
-		return err
-	}
-	if c.Name != nil || c.Folders != nil {
-		if err := writeDocument(w.Dir, doc); err != nil {
-			return err
+// checked is the name and the folders that c gives, as they are written, or a
+// refusal.
+func (s *Store) checked(c contract.ChangeWorkspace) (name *string, folders []string, err error) {
+	if c.Name != nil {
+		clean, err := cleanName(*c.Name)
+		if err != nil {
+			return nil, nil, err
 		}
+		name = &clean
 	}
-	return writeRules(w.Dir, c.Rules)
+	if c.Folders != nil {
+		folders, err = s.checkedFolders(*c.Folders)
+	}
+	return name, folders, err
 }
 
-// setSettings puts the name and the folders that are given into doc, or
-// refuses them.
-func (s *Store) setSettings(doc *settingsfile.Document, name *string, folders *[]string) error {
+// checkedFolders are the folders a person gave, as they are written and never
+// nil, or a refusal that names each bad one.
+func (s *Store) checkedFolders(given []string) ([]string, error) {
+	list, problems := s.folderList(given)
+	if len(problems) > 0 {
+		return nil, fail(ErrInvalid, "%s", strings.Join(problems, "; "))
+	}
+	return paths(list), nil
+}
+
+// setSettings puts the name and the folders that are given, which are not nil,
+// into doc.
+func setSettings(doc *settingsfile.Document, name *string, folders []string) error {
 	if name != nil {
-		clean, err := cleanName(*name)
-		if err != nil {
-			return err
-		}
-		if err := doc.Set(clean, keyName); err != nil {
+		if err := doc.Set(*name, keyName); err != nil {
 			return err
 		}
 	}
-	if folders != nil {
-		list, problems := s.folderList(*folders)
-		if len(problems) > 0 {
-			return fail(ErrInvalid, "%s", strings.Join(problems, "; "))
-		}
-		return doc.Set(paths(list), keyFolders)
+	if folders == nil {
+		return nil
 	}
-	return nil
+	return doc.Set(folders, keyFolders)
 }
 
 // checkRules refuses a change of the rules that is too long, or that started
 // from a text the file no longer holds.
-func checkRules(w Workspace, r *contract.ChangeRules) error {
+func checkRules(dir string, r *contract.ChangeRules) error {
 	if r == nil {
 		return nil
 	}
 	if len(r.Text) > maxRulesBytes {
 		return fail(ErrInvalid, "the rules are longer than %d bytes", maxRulesBytes)
 	}
-	now, err := readRules(w.Dir)
+	now, err := readRules(dir)
 	if err != nil {
 		return fail(ErrInvalid, "%v", err)
 	}
 	// [DATA-LOSS] the Agent changes the rules too, so a change that started from another text would write over its work.
 	if now != r.From {
-		return fail(ErrConflict, "%s of %s says something else now; read it again before changing it", rulesFile, w.ID)
+		return fail(ErrConflict, "%s of %s says something else now; read it again before changing it", rulesFile, filepath.Base(dir))
 	}
 	return nil
 }
@@ -239,25 +227,13 @@ func readRules(dir string) (string, error) {
 // is touched. The directory is then a plain folder, whose Sessions go on with
 // its rules and skills and without its bound folders.
 func (s *Store) Remove(id string) error {
-	release, err := s.lock()
-	if err != nil {
-		return err
+	switch {
+	case s.root == "":
+		return ErrNoDir
+	case !s.has(id):
+		return fail(ErrNotFound, "%q names no Workspace", id)
 	}
-	defer release()
-	w, _, err := s.open(id)
-	if err != nil {
-		return err
-	}
-	from := filepath.Join(w.Dir, contract.WorkspaceFile)
-	if err := os.Rename(from, filepath.Join(w.Dir, contract.WorkspaceRemovedFile)); err != nil {
-		return fmt.Errorf("workspaces: remove %s: %w", id, err)
-	}
-	return nil
-}
-
-// writeDocument writes doc as workspace.json of dir.
-func writeDocument(dir string, doc *settingsfile.Document) error {
-	return writeWhole(filepath.Join(dir, contract.WorkspaceFile), doc.Text())
+	return s.settings(id).SetAside(contract.WorkspaceRemovedFile)
 }
 
 // writeWhole writes data to a temporary file beside path and renames it over

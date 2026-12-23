@@ -4,16 +4,17 @@ import (
 	"fmt"
 
 	"github.com/jinhuang712/gotato/harness/internal/refusal"
+	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 	"github.com/jinhuang712/gotato/models"
 )
 
 var (
 	// ErrNoDir refuses a change when there is no configuration directory to
 	// keep Workspaces in.
-	ErrNoDir = models.ErrorOf(models.CodeInvalidArgument, "workspaces: there is no configuration directory to keep Workspaces in, so none can be made or changed")
+	ErrNoDir = settingsfile.ErrNoDir
 	// ErrInvalid is the error of a change that is refused: a name that is
 	// blank, a folder that is not absolute, a file that does not parse.
-	ErrInvalid = models.ErrorOf(models.CodeInvalidArgument, "workspaces: the change is refused")
+	ErrInvalid = settingsfile.ErrInvalid
 	// ErrNotFound is the error of an ID that names no Workspace.
 	ErrNotFound = models.ErrorOf(models.CodeNotFound, "workspaces: no such Workspace")
 	// ErrConflict is the error of a change of the rules that started from a

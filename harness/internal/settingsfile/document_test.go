@@ -48,7 +48,7 @@ func TestAChangeLeavesTheRestAsWritten(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			d, err := Parse([]byte(c.text))
+			d, err := parse([]byte(c.text))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -58,7 +58,7 @@ func TestAChangeLeavesTheRestAsWritten(t *testing.T) {
 			if got := string(d.Text()); got != c.want {
 				t.Errorf("text:\n%s\nwant:\n%s", got, c.want)
 			}
-			if _, err := Parse(d.Text()); err != nil {
+			if _, err := parse(d.Text()); err != nil {
 				t.Errorf("the text no longer parses: %v", err)
 			}
 		})
@@ -67,7 +67,7 @@ func TestAChangeLeavesTheRestAsWritten(t *testing.T) {
 
 func TestGetReadsAsAReaderOfTheFileDoes(t *testing.T) {
 	t.Parallel()
-	d, err := Parse([]byte(`{"a": {"b": [1, 2]}, "a": {"b": "last"}, "n": 3}`))
+	d, err := parse([]byte(`{"a": {"b": [1, 2]}, "a": {"b": "last"}, "n": 3}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,11 +86,11 @@ func TestGetReadsAsAReaderOfTheFileDoes(t *testing.T) {
 func TestWhatIsNoObjectIsRefused(t *testing.T) {
 	t.Parallel()
 	for _, text := range []string{"null", "[1]", `{"a": `, "{} {}"} {
-		if _, err := Parse([]byte(text)); err == nil {
-			t.Errorf("Parse(%q) took it", text)
+		if _, err := parse([]byte(text)); err == nil {
+			t.Errorf("parse(%q) took it", text)
 		}
 	}
-	d, err := Parse([]byte(`{"a": [1]}`))
+	d, err := parse([]byte(`{"a": [1]}`))
 	if err != nil {
 		t.Fatal(err)
 	}

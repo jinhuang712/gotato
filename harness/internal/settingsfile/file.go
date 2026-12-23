@@ -11,19 +11,19 @@ import (
 // File is one file of settings in the person's configuration directory.
 // The zero File is that of a person with no such directory: it reads as empty
 // and refuses every change.
-type File struct{ path string }
+type File struct{ path, lock string }
 
 // In is the file of a name in the configuration directory dir, or the zero
-// File when dir is empty.
+// File when dir is empty. The name may be a path below dir, whose files are all
+// changed one at a time.
 func In(dir, name string) File {
 	if dir == "" {
 		return File{}
 	}
-	path := filepath.Join(dir, name)
-	if whole, err := filepath.Abs(path); err == nil {
-		path = whole
+	if whole, err := filepath.Abs(dir); err == nil {
+		dir = whole
 	}
-	return File{path: path}
+	return File{path: filepath.Join(dir, name), lock: filepath.Join(dir, lockName)}
 }
 
 // Path is where the file is, or "" for the zero File.
@@ -53,7 +53,7 @@ func (f File) Text() ([]byte, error) {
 
 // parse is text as a Document, or an error that names the file.
 func (f File) parse(text []byte) (*Document, error) {
-	doc, err := Parse(text)
+	doc, err := parse(text)
 	if err != nil {
 		return nil, fmt.Errorf("%s does not parse: %w", f.path, err)
 	}

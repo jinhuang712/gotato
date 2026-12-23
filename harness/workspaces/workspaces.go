@@ -97,14 +97,8 @@ func (s *Store) Find(dir string) (Workspace, bool) {
 	if err != nil || !os.SameFile(parent, root) {
 		return Workspace{}, false
 	}
-	w, _, err := s.open(filepath.Base(dir))
+	w, err := s.Get(filepath.Base(dir))
 	return w, err == nil
-}
-
-// Get is the Workspace of an ID, or ErrNotFound.
-func (s *Store) Get(id string) (Workspace, error) {
-	w, _, err := s.open(id)
-	return w, err
 }
 
 // Scan lists every Workspace by name. One whose workspace.json cannot be read
@@ -135,35 +129,41 @@ func (s *Store) Scan() (list []Workspace, problems []string) {
 	return list, nil
 }
 
-// open reads the Workspace of an ID, and the document its workspace.json
-// holds, which is nil when the file cannot be read. A directory with no
-// workspace.json, or one that is a link, is no Workspace: ErrNotFound.
-func (s *Store) open(id string) (Workspace, *settingsfile.Document, error) {
-	if s.root == "" || !validID(id) {
-		return Workspace{}, nil, fail(ErrNotFound, "%q names no Workspace", id)
+// Get is the Workspace of an ID, with what is wrong with its workspace.json when
+// it cannot be read. A directory with no workspace.json, or one that is a link,
+// is no Workspace: ErrNotFound.
+func (s *Store) Get(id string) (Workspace, error) {
+	if !s.has(id) {
+		return Workspace{}, fail(ErrNotFound, "%q names no Workspace", id)
 	}
-	dir := filepath.Join(s.root, id)
-	// [SECURITY] a link under the Workspaces directory is no Workspace, since it may lead out of it.
-	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
-		return Workspace{}, nil, fail(ErrNotFound, "%q names no Workspace", id)
-	}
-	w := Workspace{ID: id, Name: id, Dir: dir}
-	path := filepath.Join(dir, contract.WorkspaceFile)
-	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return Workspace{}, nil, fail(ErrNotFound, "%q names no Workspace", id)
-	}
+	w := Workspace{ID: id, Name: id, Dir: filepath.Join(s.root, id)}
+	doc, err := s.settings(id).Read()
 	if err != nil {
 		w.Problems = []string{err.Error()}
-		return w, nil, nil
-	}
-	doc, err := settingsfile.Parse(data)
-	if err != nil {
-		w.Problems = []string{fmt.Sprintf("%s does not parse: %v", path, err)}
-		return w, nil, nil
+		return w, nil
 	}
 	s.fill(&w, doc)
-	return w, doc, nil
+	return w, nil
+}
+
+// has reports whether id names a Workspace.
+func (s *Store) has(id string) bool {
+	if s.root == "" || !validID(id) {
+		return false
+	}
+	// [SECURITY] a link under the Workspaces directory is no Workspace, since it may lead out of it.
+	if info, err := os.Lstat(filepath.Join(s.root, id)); err != nil || !info.IsDir() {
+		return false
+	}
+	_, err := os.Stat(s.settings(id).Path())
+	return !errors.Is(err, fs.ErrNotExist)
+}
+
+// settings is the workspace.json of an ID. Those of all Workspaces are changed
+// one at a time, and the lock lies beside their directories, which are the
+// person's to work in.
+func (s *Store) settings(id string) settingsfile.File {
+	return settingsfile.In(s.root, filepath.Join(id, contract.WorkspaceFile))
 }
 
 // fill reads the name and the folders of a document into w.

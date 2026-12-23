@@ -17,8 +17,8 @@ const defaultIndent = "  "
 // and the keys nobody reads.
 type Document struct{ text []byte }
 
-// Parse reads the text of a file; blank text is an object with no members.
-func Parse(text []byte) (*Document, error) {
+// parse reads the text of a file; blank text is an object with no members.
+func parse(text []byte) (*Document, error) {
 	if len(bytes.TrimSpace(text)) == 0 {
 		return &Document{text: []byte("{}\n")}, nil
 	}

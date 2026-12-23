@@ -2,6 +2,7 @@ package settingsfile
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -22,6 +23,9 @@ func to(text string) func([]byte) ([]byte, error) {
 	return func([]byte) ([]byte, error) { return []byte(text), nil }
 }
 
+// at is the file at path, in its directory.
+func at(path string) File { return In(filepath.Dir(path), filepath.Base(path)) }
+
 // Many writers of one file, each with a lock of its own as a process has,
 // lose no change.
 func TestWritersAtOnceLoseNoChange(t *testing.T) {
@@ -31,8 +35,8 @@ func TestWritersAtOnceLoseNoChange(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range writers {
 		wg.Go(func() {
-			err := File{path: path}.Edit(func(text []byte) ([]byte, error) {
-				d, err := Parse(text)
+			err := at(path).Edit(func(text []byte) ([]byte, error) {
+				d, err := parse(text)
 				if err != nil {
 					return nil, err
 				}
@@ -60,13 +64,13 @@ func TestAnEditLeavesAPrivateFile(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "made")
 	path := filepath.Join(dir, "file")
-	if err := (File{path: path}).Edit(to("first")); err != nil {
+	if err := at(path).Edit(to("first")); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(path, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := (File{path: path}).Edit(to("new")); err != nil {
+	if err := at(path).Edit(to("new")); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := os.ReadFile(path); err != nil || string(got) != "new" {
@@ -89,16 +93,16 @@ func TestAnErrorLeavesTheFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	refused := errors.New("refused")
-	if err := (File{path: path}).Edit(func([]byte) ([]byte, error) { return []byte("new"), refused }); err != refused {
+	if err := at(path).Edit(func([]byte) ([]byte, error) { return []byte("new"), refused }); err != refused {
 		t.Errorf("Edit = %v, want the error of the change as it is", err)
 	}
 	if err := os.MkdirAll(filepath.Join(taken, "child"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := (File{path: taken}).Edit(to("new")); err == nil || !strings.HasPrefix(err.Error(), "settings: read "+taken+": ") {
+	if err := at(taken).Edit(to("new")); err == nil || !strings.HasPrefix(err.Error(), "settings: read "+taken+": ") {
 		t.Errorf("Edit of a directory = %v", err)
 	}
-	if err := (File{path: filepath.Join(path, "sub", "x")}).Edit(to("new")); err == nil || !strings.HasPrefix(err.Error(), "settings: make "+filepath.Join(path, "sub")+": ") {
+	if err := at(filepath.Join(path, "sub", "x")).Edit(to("new")); err == nil || !strings.HasPrefix(err.Error(), "settings: make "+filepath.Join(path, "sub")+": ") {
 		t.Errorf("Edit under a file = %v", err)
 	}
 	if raw, err := os.ReadFile(path); err != nil || string(raw) != "old" {
@@ -117,7 +121,7 @@ func TestAnEditNamesTheLockItCannotOpen(t *testing.T) {
 	if err := os.Mkdir(lock, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := (File{path: filepath.Join(dir, "file")}).Edit(to("new")); err == nil || !strings.HasPrefix(err.Error(), "settings: open lock: open "+lock) {
+	if err := at(filepath.Join(dir, "file")).Edit(to("new")); err == nil || !strings.HasPrefix(err.Error(), "settings: open lock: open "+lock) {
 		t.Errorf("Edit = %v", err)
 	}
 }
@@ -132,7 +136,7 @@ func TestAnEditWaitsForThePeerThatHoldsTheLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
-	go func() { done <- File{path: path}.Edit(to("mine")) }()
+	go func() { done <- at(path).Edit(to("mine")) }()
 	select {
 	case err := <-done:
 		t.Fatalf("Edit returned %v while a peer held the lock", err)
@@ -144,5 +148,52 @@ func TestAnEditWaitsForThePeerThatHoldsTheLock(t *testing.T) {
 	}
 	if raw, _ := os.ReadFile(path); string(raw) != "mine" {
 		t.Errorf("file = %q, want the edit", raw)
+	}
+}
+
+// The files below a directory are changed under the one lock of the directory,
+// and nothing is left beside them.
+func TestAFileBelowTheDirectoryIsChangedUnderItsLock(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	f := In(dir, filepath.Join("taxes", "file.json"))
+	if err := f.Edit(to("new")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, lockName)); err != nil {
+		t.Errorf("the lock: %v", err)
+	}
+	if err := f.SetAside("file.old"); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(filepath.Dir(f.Path()))
+	if err != nil || len(entries) != 1 || entries[0].Name() != "file.old" {
+		t.Errorf("the directory of the file holds %v, %v, want the file set aside alone", entries, err)
+	}
+	if err := f.SetAside("file.old"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("SetAside of no file = %v", err)
+	}
+	if err := (File{}).SetAside("x"); !errors.Is(err, ErrNoDir) {
+		t.Errorf("SetAside with no directory = %v", err)
+	}
+}
+
+// A change that changes nothing leaves the file alone, so it asks for no right
+// to write.
+func TestAnEditThatChangesNothingWritesNothing(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(path, []byte("same"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := at(path).Edit(to("same")); err != nil {
+		t.Fatal(err)
+	}
+	if after, err := os.Stat(path); err != nil || !os.SameFile(before, after) {
+		t.Errorf("the file was replaced: %v", err)
 	}
 }
