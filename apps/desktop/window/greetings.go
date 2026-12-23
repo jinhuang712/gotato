@@ -168,9 +168,9 @@ const (
 // one large text of the window, heavy, and set tight.
 var greetingStyle = s.Of(s.FontSize(greetingSize), s.FontWeight(s.Weight(greetingWeight)), s.LetterSpacing(greetingTracking))
 
-// start builds the top of a new conversation: one line, right over the
+// greeting builds the top of a new conversation: one line, right over the
 // composer, a little over the middle of the pane. Nothing else is on it.
-func (a *App) start() {
+func (a *App) greeting() {
 	ui.Box().Style(s.Grow(1))
 	ui.Row().Style(s.NoShrink(true), s.Justify(s.Center), s.Padding(0, dockPad, startGap, dockPad)).Children(func() {
 		ui.DynamicOn(a.started.Get, func(int) { a.typed(a.greetings.draw()) })

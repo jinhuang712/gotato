@@ -79,7 +79,7 @@ func (a *App) body() {
 					ui.Show(cv.read, func() { a.stream(cv) })
 					return
 				}
-				a.start()
+				a.greeting()
 			})
 		})
 		a.compose.dock()
