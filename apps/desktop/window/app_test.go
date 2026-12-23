@@ -332,7 +332,7 @@ func TestStopStaysPutWhileTyping(t *testing.T) {
 		if send.X+send.W > menu.X || menu.X+menu.W > stop.X {
 			t.Errorf("at %v: overlapping controls %v %v %v", width, send, menu, stop)
 		}
-		a.draft.Set("")
+		a.draft.empty()
 		settle(tt)
 		if _, ok := tt.Find("Ways to send"); ok || findIn(t, tt, "Stop") != stop {
 			t.Error("clearing the draft left the menu or moved Stop")

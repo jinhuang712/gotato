@@ -174,7 +174,7 @@ func TestSnapshotRunning(t *testing.T) {
 	head := core.NewHeader("s1", state.Run().ID, 0)
 	head.Number = state.Head() + 1
 	state.Apply(core.MessageQueued{Header: head, MessageID: "q1", Source: core.MessageSourceSteer})
-	a.draft.Set("and tell me what is still red")
+	a.draft.write("and tell me what is still red")
 	snapRunning(t, "running", a)
 }
 

@@ -32,7 +32,7 @@ func TestAPaneTakesThePlaceAndNothingElse(t *testing.T) {
 	a.room.overviewShown.Set(true)
 	a.find.open.Set(true)
 	a.picker.modelOpen.Set(true)
-	a.draft.Set("a draft")
+	a.draft.write("a draft")
 	for from, open := range ways {
 		for to, show := range ways {
 			open()

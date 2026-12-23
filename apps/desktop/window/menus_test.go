@@ -192,7 +192,7 @@ func TestASpilledResultSaysHowMuchItWas(t *testing.T) {
 
 func TestHeaderForkAndSessionID(t *testing.T) {
 	r := sampledRig(t)
-	r.app.draft.Set("still writing")
+	r.app.draft.write("still writing")
 	r.pick("More")
 	r.tt.Key(0, ui.KeyI)
 	settle(r.tt)

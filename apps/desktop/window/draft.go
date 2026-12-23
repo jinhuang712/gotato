@@ -13,8 +13,8 @@ import (
 // and the earlier message it takes the place of. The text may be ahead of the
 // field while a key is handled.
 type draft struct {
-	*ui.Signal[string]
-
+	// words is the text the field and the draft share. Only the draft writes it.
+	words *ui.Signal[string]
 	// field is the composer's text area, once the view made it.
 	field *ui.TextAreaElement
 	// back is the earlier message the next one takes the place of.
@@ -22,8 +22,13 @@ type draft struct {
 }
 
 func newDraft() *draft {
-	return &draft{Signal: ui.NewSignal(""), back: ui.NewSignal(goingBack{})}
+	return &draft{words: ui.NewSignal(""), back: ui.NewSignal(goingBack{})}
 }
+
+// Get is the text, which a binding that calls it follows, and Peek the text as it
+// is now.
+func (d *draft) Get() string  { return d.words.Get() }
+func (d *draft) Peek() string { return d.words.Peek() }
 
 // focus puts the keyboard in the composer.
 func (d *draft) focus() {
@@ -38,15 +43,19 @@ func (d *draft) composing() bool {
 }
 
 // write puts text in the composer in place of what it holds, with the caret
-// at its end.
+// at its end, as one edit that the person can undo.
 func (d *draft) write(text string) {
 	if d.field == nil {
-		d.Set(text)
+		d.words.Set(text)
 		return
 	}
 	// The end is past any text of the field, which the draft may be ahead of.
 	d.field.ReplaceText(0, math.MaxInt, text)
 }
+
+// empty leaves the composer blank once its text is taken for a message. It is no
+// edit of the person's, so nothing brings a message back that was sent.
+func (d *draft) empty() { d.words.Set("") }
 
 // insert puts words in place of the selection as one undoable edit. words is
 // given the text on both sides of it.

@@ -100,7 +100,7 @@ func TestTheComposerGrowsToEightLines(t *testing.T) {
 	r := newRig(t)
 	height := func(lines int) float32 {
 		t.Helper()
-		r.app.draft.Set(strings.Repeat("line\n", lines-1) + "line")
+		r.app.draft.write(strings.Repeat("line\n", lines-1) + "line")
 		settle(r.tt)
 		return r.app.draft.field.Bounds().H
 	}
@@ -115,5 +115,23 @@ func TestTheComposerGrowsToEightLines(t *testing.T) {
 	}
 	if four := height(4); four >= eight || height(8) != eight {
 		t.Fatalf("editor did not return to compact at four rows (%v)", four)
+	}
+}
+
+// A quote is an edit of the draft: undoing it gives back what the person had
+// typed.
+func TestAQuoteCanBeUndone(t *testing.T) {
+	r := newRig(t)
+	r.tt.Type("my question")
+	settle(r.tt)
+	r.app.quote("what it said")
+	settle(r.tt)
+	if got := r.app.draft.Peek(); got != "> what it said\n\nmy question" {
+		t.Fatalf("the draft is %q", got)
+	}
+	r.tt.Key(ui.Cmd, ui.KeyZ)
+	settle(r.tt)
+	if got := r.app.draft.Peek(); got != "my question" {
+		t.Errorf("after undoing the quote the draft is %q", got)
 	}
 }

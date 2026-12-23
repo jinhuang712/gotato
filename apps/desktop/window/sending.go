@@ -19,7 +19,7 @@ import (
 func (a *App) send(kind string) {
 	text := a.draft.Peek()
 	if strings.TrimSpace(text) == "" {
-		a.draft.Set("")
+		a.draft.empty()
 		a.draft.focus()
 		return
 	}
@@ -31,7 +31,7 @@ func (a *App) send(kind string) {
 		}
 		return
 	}
-	a.draft.Set("")
+	a.draft.empty()
 	a.draft.focus()
 	a.submit(backend, kind, text)
 }

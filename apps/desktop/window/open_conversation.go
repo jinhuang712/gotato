@@ -73,7 +73,7 @@ func (a *App) askAgent(text string) {
 	a.startNew()
 	// A second press finds the text of the first.
 	if !strings.HasPrefix(typed, text) {
-		a.draft.Set(over(text, typed))
+		a.draft.write(over(text, typed))
 	}
 }
 

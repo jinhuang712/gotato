@@ -169,7 +169,7 @@ func (c *composerView) composerCard(dock ui.Reader[ui.Size]) {
 
 // draftField keeps the same editor, selection and undo history at both sizes.
 func (c *composerView) draftField(dock, card ui.Reader[ui.Size]) {
-	c.a.draft.field = ui.TextAreaBase(c.a.draft.Signal).Lines(1, composerLines).Placeholder(c.composerHint).OnTextKey(c.a.handing.chipKey).
+	c.a.draft.field = ui.TextAreaBase(c.a.draft.words).Lines(1, composerLines).Placeholder(c.composerHint).OnTextKey(c.a.handing.chipKey).
 		OnPaste(c.a.handing.pasteInto(ui.Current().Clipboard())).TextRanges(c.a.handing.draftChips)
 	c.a.draft.field.Key("composer").Style(chipFont, s.FontSize(sizeBody), s.LineHeight(composerLine), s.Padding(0, padControl), s.Grow(1), s.MinWidth(0)).AutoFocus()
 	c.a.draft.field.OnKey(c.composerKey)

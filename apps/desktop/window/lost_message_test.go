@@ -276,12 +276,12 @@ func TestEnterWithNoDaemonKeepsTheMessage(t *testing.T) {
 	settle(r.tt)
 	r.saysAll("The Daemon did not start: no room.")
 	a.startNew()
-	a.draft.Set("  ")
+	a.draft.write("  ")
 	r.tt.Key(0, ui.KeyEnter)
 	if got := a.problem.Peek(); got != "" {
 		t.Errorf("Enter with nothing typed says %q", got)
 	}
-	a.draft.Set("")
+	a.draft.empty()
 	r.tt.Type("a long task")
 	r.tt.Key(0, ui.KeyEnter)
 	settle(r.tt)

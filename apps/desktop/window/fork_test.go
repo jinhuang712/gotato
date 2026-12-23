@@ -10,7 +10,7 @@ import (
 // holds all of the first, and leaves what the person was typing.
 func TestForkOfAWholeConversation(t *testing.T) {
 	r := listedRig(t, false)
-	r.app.draft.Set("half a thought")
+	r.app.draft.write("half a thought")
 	rightClicked(t, r.tt, "A task")
 	r.tt.Key(0, ui.KeyF)
 	r.until("the fork opens", func() bool { return r.app.convs.selected.Peek() == "s1-fork" })

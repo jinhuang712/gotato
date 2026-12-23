@@ -184,7 +184,7 @@ func TestTheOutlineStaysAsTheComposerGrows(t *testing.T) {
 	k.tt.Resize(snapWidth, snapHeight)
 	k.rest()
 	before, list := place(t, k.tt, "Messages"), k.app.convs.byID["s1"].view.list.LayoutBounds().H
-	k.app.draft.Set("one\ntwo\nthree\nfour\nfive")
+	k.app.draft.write("one\ntwo\nthree\nfour\nfive")
 	k.rest()
 	if h := k.app.convs.byID["s1"].view.list.LayoutBounds().H; h >= list {
 		t.Fatalf("the conversation is %v high, as before", h)

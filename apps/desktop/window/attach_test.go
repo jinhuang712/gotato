@@ -318,7 +318,7 @@ func TestARefusedMessageKeepsItsFiles(t *testing.T) {
 	}
 	text := r.app.draft.Peek()
 	files := r.app.handing.carried(text)
-	r.app.draft.Set("")
+	r.app.draft.empty()
 	r.app.handing.dropSent()
 	r.app.sent("s1", said(text), files, errRefused)
 	if got := r.tiles(); !slices.Equal(got, []string{"Image #1"}) {
@@ -403,7 +403,7 @@ func TestASentMessageShowsItsFiles(t *testing.T) {
 	// brought from another conversation does.
 	mine := contract.Attachment{Label: "Image #1", Data: pngOf(t, 4, 4, rust)}
 	r.app.handing.files.Set(map[string]handed{mine.Label: {Attachment: mine, key: keyOf(mine)}})
-	r.app.draft.Set(written("mine [Image #1]", r.app.handing.files.Peek()))
+	r.app.draft.write(written("mine [Image #1]", r.app.handing.files.Peek()))
 	if err := r.tt.Click("Edit"); err != nil {
 		t.Fatal(err)
 	}

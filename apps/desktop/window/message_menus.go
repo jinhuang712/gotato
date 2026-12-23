@@ -64,7 +64,7 @@ func (a *App) quote(text string) {
 	if quoted == "" {
 		return
 	}
-	a.draft.Set(quoted + "\n\n" + a.draft.Peek())
+	a.draft.write(quoted + "\n\n" + a.draft.Peek())
 	a.draft.focus()
 }
 
