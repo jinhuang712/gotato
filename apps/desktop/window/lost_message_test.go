@@ -66,11 +66,16 @@ func (f *follow) back(cv *conversation) {
 	f.t.Helper()
 	f.app.open("s1")
 	f.watcher = <-f.daemon.held
+	f.again()
+	f.until("s1 is read again", func() bool { return cv.read.Peek() && cv.live.Peek().Run().ID != "" })
+}
+
+// again sends every Event once more, from the first on.
+func (f *follow) again() {
 	for _, e := range f.sent {
 		f.watcher.Apply(e)
 	}
 	f.watcher.CaughtUp()
-	f.until("s1 is read again", func() bool { return cv.read.Peek() && cv.live.Peek().Run().ID != "" })
 }
 
 // restored presses Restore draft and expects the composer to hold want.
@@ -100,6 +105,16 @@ func TestADroppedMessageOutlivesALookElsewhere(t *testing.T) {
 		if f.shows("Restore draft") {
 			t.Error("a message restored once is offered again")
 		}
+	})
+	t.Run("the stream begins again", func(t *testing.T) {
+		f, cv := newFollow(t)
+		f.stop()
+		f.until("the line shows", func() bool { return f.shows("Restore draft") })
+		old := cv.live.Peek()
+		f.watcher.Reset()
+		f.again()
+		f.until("the timeline is new", func() bool { return cv.live.Peek() != old })
+		f.restored("my follow-up")
 	})
 	t.Run("dropped while elsewhere", func(t *testing.T) {
 		f, cv := newFollow(t)
