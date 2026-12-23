@@ -92,10 +92,10 @@ func TestATitleReportedBeforeAKillIsStoredWhenTheSessionIsSettled(t *testing.T) 
 }
 
 // A Session a stopped Daemon left in a tool call is settled when a Daemon
-// first reads it: the Run ends as interrupted, and neither the call that ran
-// nor the one that never started gets a stored result. A second read, and a
-// new Daemon, write nothing more; a Session that ended cleanly is left as it
-// is.
+// first reads it: the Run ends as interrupted, and the call that ran and the one
+// that never started each get one stored result, which says so. A second read,
+// and a new Daemon, write nothing more; a Session that ended cleanly is left as
+// it is.
 func TestAStoppedDaemonsSessionIsSettledOnce(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -116,8 +116,12 @@ func TestAStoppedDaemonsSessionIsSettledOnce(t *testing.T) {
 		r.do(http.MethodGet, path(contract.RuntimeRouteContext, "clean"), nil, nil)
 	}
 	settled := r.storedOf("crashed")
-	if results := resultsOf(settled); len(results) != 0 {
-		t.Errorf("the harness stored results for the open calls: %+v", results)
+	results := resultsOf(settled)
+	if len(results) != 2 || len(results["c1"]) != 1 || len(results["c2"]) != 1 {
+		t.Fatalf("stored results = %+v, want one for each open call", results)
+	}
+	if ran, waited := results["c1"][0], results["c2"][0]; !ran.Executed || ran.SafeError != record.StoppedToolResult || waited.Executed {
+		t.Errorf("stored results = %+v and %+v, want c1 stopped and c2 not run", ran, waited)
 	}
 	if n := r.runsEnded("crashed", core.RunStatusFailed); n != 1 {
 		t.Errorf("the interrupted Run ended %d times", n)

@@ -168,12 +168,15 @@ func TestALaterRegistrationReplaces(t *testing.T) {
 func TestRegistrationsRefuseWhatCannotWork(t *testing.T) {
 	reg := profile.NewRegistry(nil)
 	for name, p := range map[string]profile.AgentProfile{
-		"no name":       {Model: modelA},
-		"no model":      {Name: "x"},
-		"unknown cap":   {Name: "x", Model: modelA, MaxEffect: "root"},
-		"nil toolset":   {Name: "x", Model: modelA, ToolSets: []profile.ToolSet{{}}},
-		"unknown mode":  {Name: "x", Model: modelA, ToolSets: []profile.ToolSet{{Set: namedSet("s"), Mode: "wide"}}},
-		"nil extension": {Name: "x", Model: modelA, Extensions: []any{nil}},
+		"no name":         {Model: modelA},
+		"no model":        {Name: "x"},
+		"unknown cap":     {Name: "x", Model: modelA, MaxEffect: "root"},
+		"nil toolset":     {Name: "x", Model: modelA, ToolSets: []profile.ToolSet{{}}},
+		"unknown mode":    {Name: "x", Model: modelA, ToolSets: []profile.ToolSet{{Set: namedSet("s"), Mode: "wide"}}},
+		"nil extension":   {Name: "x", Model: modelA, Extensions: []any{nil}},
+		"nil tool":        {Name: "x", Model: modelA, Tools: []models.Tool{nil}},
+		"nil tool source": {Name: "x", Model: modelA, ToolSources: []core.ToolSource{nil}},
+		"nil pick source": {Name: "x", Model: modelA, PickSources: []core.ToolSource{nil}},
 	} {
 		if err := reg.RegisterAgentProfileInline(p); !models.IsCode(err, models.CodeInvalidArgument) {
 			t.Errorf("%s: %v", name, err)
@@ -212,8 +215,9 @@ func TestAStoredDefinitionNamesOnlyWhatTheCatalogOffers(t *testing.T) {
 		if !errors.Is(err, profile.ErrUnknownName) || profile.UnknownKind(err) != name {
 			t.Errorf("%s: %v", name, err)
 		}
-		if !models.IsCode(err, models.CodeInvalidArgument) {
-			t.Errorf("%s: not invalid_argument: %v", name, err)
+		// The Message is the public text of the error, which the HTTP layer hands a client.
+		if refused, ok := errors.AsType[*models.RuntimeError](err); !ok || refused.Code != models.CodeInvalidArgument || refused.Message != err.Error() {
+			t.Errorf("%s: err = %v with the public text of %v, want one text and invalid_argument", name, err, refused)
 		}
 	}
 }
@@ -228,6 +232,7 @@ func TestAStoredDocumentMustBeWhatItSays(t *testing.T) {
 		"bad mode":      `{"model":"a","toolsets":[{"name":"docs","mode":"wide"}]}`,
 		"bad zone":      `{"model":"a","compact":{"location":"Mars/Base"}}`,
 		"trailing":      `{"model":"a"} {}`,
+		"trailing end":  `{"model":"a"}]}`,
 		"not json":      `model: a`,
 	} {
 		reg := profile.NewRegistry(catalog(t))
@@ -258,10 +263,13 @@ func TestAgentProfileDocumentRoundTrips(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 	for name, mutate := range map[string]func(*profile.AgentProfile){
-		"tool sources": func(p *profile.AgentProfile) { p.ToolSources = []core.ToolSource{core.ToolSource(nil)} },
-		"extension":    func(p *profile.AgentProfile) { p.Extensions = []any{1} },
-		"read back":    func(p *profile.AgentProfile) { p.ReadBack = noReadBack{} },
-		"context":      func(p *profile.AgentProfile) { p.ContextBuilder = core.FullHistoryContext() },
+		"tool sources":  func(p *profile.AgentProfile) { p.ToolSources = []core.ToolSource{core.ToolSource(nil)} },
+		"extension":     func(p *profile.AgentProfile) { p.Extensions = []any{1} },
+		"read back":     func(p *profile.AgentProfile) { p.ReadBack = noReadBack{} },
+		"context":       func(p *profile.AgentProfile) { p.ContextBuilder = core.FullHistoryContext() },
+		"nameless zone": func(p *profile.AgentProfile) { p.Compact.Location = time.FixedZone("", 3600) },
+		"unknown zone":  func(p *profile.AgentProfile) { p.Compact.Location = time.FixedZone("X", 3600) },
+		"local zone":    func(p *profile.AgentProfile) { p.Compact.Location = time.Local },
 	} {
 		bad := inline()
 		mutate(&bad)
@@ -352,7 +360,7 @@ func TestNarrowedAppliesTheSpec(t *testing.T) {
 	ctx := context.Background()
 	reg := profile.NewRegistry(catalog(t))
 	base := inline()
-	base.ToolSources = []core.ToolSource{nil}
+	base.ToolSources = []core.ToolSource{namedSet("changing")}
 	if err := reg.RegisterAgentProfileInline(base); err != nil {
 		t.Fatal(err)
 	}

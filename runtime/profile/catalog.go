@@ -1,10 +1,6 @@
 package profile
 
-import (
-	"fmt"
-
-	"github.com/jinhuang712/gotato/models"
-)
+import "github.com/jinhuang712/gotato/models"
 
 // Catalog is what a stored definition may name: the models, Tools and ToolSets
 // the service's code offers. A stored AgentProfile selects from it and never
@@ -40,7 +36,7 @@ func NewCatalog(byName map[string]models.Model, tools []models.Tool, toolSets []
 func (c *Catalog) addModels(byName map[string]models.Model) error {
 	for name, model := range byName {
 		if name == "" || model == nil {
-			return invalid(fmt.Sprintf("Catalog model %q is empty or nil", name))
+			return invalidf("Catalog model %q is empty or nil", name)
 		}
 		c.models[name] = model
 	}
@@ -51,11 +47,11 @@ func (c *Catalog) addModels(byName map[string]models.Model) error {
 func (c *Catalog) addTools(tools []models.Tool) error {
 	for _, tool := range tools {
 		if tool == nil {
-			return invalid("Catalog holds a nil Tool")
+			return invalidf("Catalog holds a nil Tool")
 		}
 		id := tool.Spec().ID
 		if _, dup := c.tools[id]; id == "" || dup {
-			return invalid(fmt.Sprintf("Catalog Tool ID %q is empty or taken", id))
+			return invalidf("Catalog Tool ID %q is empty or taken", id)
 		}
 		c.tools[id] = tool
 	}
@@ -66,43 +62,43 @@ func (c *Catalog) addTools(tools []models.Tool) error {
 func (c *Catalog) addToolSets(toolSets []models.ToolSet) error {
 	for _, set := range toolSets {
 		if set == nil {
-			return invalid("Catalog holds a nil ToolSet")
+			return invalidf("Catalog holds a nil ToolSet")
 		}
 		name := set.Spec().Name
 		if _, dup := c.toolSets[name]; name == "" || dup {
-			return invalid(fmt.Sprintf("Catalog ToolSet name %q is empty or taken", name))
+			return invalidf("Catalog ToolSet name %q is empty or taken", name)
 		}
 		c.toolSets[name] = set
 	}
 	return nil
 }
 
+// orEmpty is c, or a Catalog that holds nothing when c is nil.
+func (c *Catalog) orEmpty() *Catalog {
+	if c == nil {
+		return &Catalog{}
+	}
+	return c
+}
+
 // model returns the model of that name, or an *unknownNameError.
 func (c *Catalog) model(name string) (models.Model, error) {
-	if c != nil {
-		if model, ok := c.models[name]; ok {
-			return model, nil
-		}
-	}
-	return nil, &unknownNameError{Kind: kindModel, Name: name}
+	return named(c.orEmpty().models, kindModel, name)
 }
 
 // tool returns the Tool with that ID, or an *unknownNameError.
-func (c *Catalog) tool(name string) (models.Tool, error) {
-	if c != nil {
-		if tool, ok := c.tools[name]; ok {
-			return tool, nil
-		}
-	}
-	return nil, &unknownNameError{Kind: kindTool, Name: name}
-}
+func (c *Catalog) tool(id string) (models.Tool, error) { return named(c.orEmpty().tools, kindTool, id) }
 
 // toolSet returns the ToolSet with that name, or an *unknownNameError.
 func (c *Catalog) toolSet(name string) (models.ToolSet, error) {
-	if c != nil {
-		if set, ok := c.toolSets[name]; ok {
-			return set, nil
-		}
+	return named(c.orEmpty().toolSets, kindToolSet, name)
+}
+
+// named is what byName holds under name, or an *unknownNameError of kind.
+func named[T any](byName map[string]T, kind, name string) (T, error) {
+	found, ok := byName[name]
+	if !ok {
+		return found, &unknownNameError{Kind: kind, Name: name}
 	}
-	return nil, &unknownNameError{Kind: kindToolSet, Name: name}
+	return found, nil
 }

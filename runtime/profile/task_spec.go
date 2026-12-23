@@ -1,6 +1,7 @@
 package profile
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -15,8 +16,8 @@ import (
 // once after the AgentProfile's instruction, and the Record keeps the TaskSpec
 // as it was, so every Instance reads the same Session after the spec changes.
 //
-// The bounds say less than the AgentProfile, never more (Narrow refuses a
-// TaskSpec that widens). A TaskSpec sets Sampling hints only, never a model's
+// The bounds say less than the AgentProfile, never more: Registry.Narrowed
+// refuses a TaskSpec that widens. A TaskSpec sets Sampling hints only, never a model's
 // Facts. Where its result goes and when it runs is the service's own.
 type TaskSpec struct {
 	Name string
@@ -47,13 +48,13 @@ type TaskSpec struct {
 func (t TaskSpec) validate() error {
 	switch {
 	case strings.TrimSpace(t.Name) == "":
-		return invalid("TaskSpec.Name is empty")
+		return invalidf("TaskSpec.Name is empty")
 	case strings.TrimSpace(t.Profile) == "":
-		return invalid(fmt.Sprintf("TaskSpec %q names no Profile", t.Name))
+		return invalidf("TaskSpec %q names no Profile", t.Name)
 	case !t.MaxEffect.Valid():
-		return invalid(fmt.Sprintf("TaskSpec %q has unknown MaxEffect %q", t.Name, t.MaxEffect))
+		return invalidf("TaskSpec %q has unknown MaxEffect %q", t.Name, t.MaxEffect)
 	case t.RunTimeout < 0:
-		return invalid(fmt.Sprintf("TaskSpec %q has a negative RunTimeout", t.Name))
+		return invalidf("TaskSpec %q has a negative RunTimeout", t.Name)
 	}
 	return nil
 }
@@ -62,7 +63,7 @@ func (t TaskSpec) validate() error {
 // and ToolSets are some of p's, its MaxEffect is no higher, its RunTimeout no
 // longer, and its Sampling.MaxTokens no higher. It returns a *widenError for
 // the first bound that widens, or an *unknownNameError when a name is p's and
-// the Catalog's alike unknown (the Catalog may be nil).
+// the Catalog's alike unknown.
 //
 // An AgentProfile with no cap, no deadline or no MaxTokens (its own, else the
 // Model's default) has nothing to widen: a bound the TaskSpec sets is narrower.
@@ -74,13 +75,13 @@ func (t TaskSpec) narrow(p AgentProfile, catalog *Catalog) error {
 		return err
 	}
 	if t.MaxEffect != models.ToolEffectUnspecified && p.MaxEffect != models.ToolEffectUnspecified && !t.MaxEffect.Within(p.MaxEffect) {
-		return t.widens(p, "max_effect", fmt.Sprintf("%s is above the AgentProfile's %s", t.MaxEffect, p.MaxEffect))
+		return t.widens(p, boundMaxEffect, fmt.Sprintf("%s is above the AgentProfile's %s", t.MaxEffect, p.MaxEffect))
 	}
 	if err := t.narrowRunTimeout(p); err != nil {
 		return err
 	}
 	if limit := p.maxTokens(); t.Sampling.MaxTokens > 0 && limit > 0 && t.Sampling.MaxTokens > limit {
-		return t.widens(p, "max_tokens", fmt.Sprintf("%d is above the AgentProfile's %d", t.Sampling.MaxTokens, limit))
+		return t.widens(p, boundMaxTokens, fmt.Sprintf("%d is above the AgentProfile's %d", t.Sampling.MaxTokens, limit))
 	}
 	return nil
 }
@@ -96,16 +97,14 @@ func (t TaskSpec) narrowTools(p AgentProfile, catalog *Catalog) error {
 	for _, tool := range p.Tools {
 		have[tool.Spec().ID] = true
 	}
-	for _, id := range t.Tools {
-		if have[id] {
-			continue
-		}
-		if _, err := catalog.tool(id); err != nil {
-			return err
-		}
-		return t.widens(p, "tools", fmt.Sprintf("Tool %q is not the AgentProfile's", id))
+	id, beyond := firstBeyond(t.Tools, have)
+	if !beyond {
+		return nil
 	}
-	return nil
+	if _, err := catalog.tool(id); err != nil {
+		return err
+	}
+	return t.widens(p, boundTools, fmt.Sprintf("Tool %q is not the AgentProfile's", id))
 }
 
 // narrowToolSets checks that the TaskSpec's ToolSets are some of p's.
@@ -114,16 +113,23 @@ func (t TaskSpec) narrowToolSets(p AgentProfile, catalog *Catalog) error {
 	for _, set := range p.ToolSets {
 		have[set.Set.Spec().Name] = true
 	}
-	for _, name := range t.ToolSets {
-		if have[name] {
-			continue
-		}
-		if _, err := catalog.toolSet(name); err != nil {
-			return err
-		}
-		return t.widens(p, "toolsets", fmt.Sprintf("ToolSet %q is not the AgentProfile's", name))
+	name, beyond := firstBeyond(t.ToolSets, have)
+	if !beyond {
+		return nil
 	}
-	return nil
+	if _, err := catalog.toolSet(name); err != nil {
+		return err
+	}
+	return t.widens(p, boundToolSets, fmt.Sprintf("ToolSet %q is not the AgentProfile's", name))
+}
+
+// firstBeyond returns the first of asked that is not in have.
+func firstBeyond(asked []string, have map[string]bool) (name string, beyond bool) {
+	i := slices.IndexFunc(asked, func(name string) bool { return !have[name] })
+	if i < 0 {
+		return "", false
+	}
+	return asked[i], true
 }
 
 // narrowRunTimeout checks that the TaskSpec's RunTimeout is no longer than
@@ -132,12 +138,9 @@ func (t TaskSpec) narrowRunTimeout(p AgentProfile) error {
 	if t.RunTimeout <= 0 {
 		return nil
 	}
-	limit := p.RunTimeout
-	if limit == 0 {
-		limit = DefaultRunTimeout
-	}
+	limit := cmp.Or(p.RunTimeout, DefaultRunTimeout)
 	if limit > 0 && t.RunTimeout > limit {
-		return t.widens(p, "run_timeout", fmt.Sprintf("%s is longer than the AgentProfile's %s", t.RunTimeout, limit))
+		return t.widens(p, boundRunTimeout, fmt.Sprintf("%s is longer than the AgentProfile's %s", t.RunTimeout, limit))
 	}
 	return nil
 }

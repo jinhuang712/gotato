@@ -2,14 +2,8 @@ package profile
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"maps"
-	"slices"
 	"strings"
-	"sync"
-
-	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/runtime/store"
 )
@@ -33,35 +27,32 @@ import (
 // concurrent use.
 type Registry struct {
 	catalog *Catalog
-
-	mu     sync.RWMutex
-	agents map[string]source[AgentProfile]
-	tasks  map[string]source[TaskSpec]
-}
-
-// source is where a registered name comes from: a value, or a store.
-type source[T any] struct {
-	value *T
-	defs  store.Definitions
+	agents  *definitions[AgentProfile]
+	tasks   *definitions[TaskSpec]
 }
 
 // NewRegistry returns an empty Registry whose stored definitions resolve their
 // names through catalog. A nil catalog holds nothing, so a stored AgentProfile
 // that names a model fails to resolve.
 func NewRegistry(catalog *Catalog) *Registry {
-	return &Registry{catalog: catalog, agents: map[string]source[AgentProfile]{}, tasks: map[string]source[TaskSpec]{}}
+	return &Registry{
+		catalog: catalog,
+		agents: &definitions[AgentProfile]{label: "AgentProfile", kind: KindAgentProfile, decode: func(name string, doc []byte) (AgentProfile, error) {
+			return decodeAgentProfile(name, doc, catalog)
+		}},
+		tasks: &definitions[TaskSpec]{label: "TaskSpec", kind: KindTaskSpec, decode: decodeTaskSpec},
+	}
 }
 
 // RegisterAgentProfileInline registers p under its Name. It refuses a profile
-// that cannot work (no Model, an unknown MaxEffect, a nil ToolSet or Extension).
+// that cannot work: no Model, an unknown MaxEffect, a nil among its Tools and
+// the like.
 func (r *Registry) RegisterAgentProfileInline(p AgentProfile) error {
 	p.Name = strings.TrimSpace(p.Name)
 	if err := p.validate(); err != nil {
 		return err
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.agents[p.Name] = source[AgentProfile]{value: &p}
+	r.agents.put(p.Name, source[AgentProfile]{value: &p})
 	return nil
 }
 
@@ -74,9 +65,7 @@ func (r *Registry) RegisterTaskSpecInline(t TaskSpec) error {
 	if err := t.validate(); err != nil {
 		return err
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.tasks[t.Name] = source[TaskSpec]{value: &t}
+	r.tasks.put(t.Name, source[TaskSpec]{value: &t})
 	return nil
 }
 
@@ -84,38 +73,13 @@ func (r *Registry) RegisterTaskSpecInline(t TaskSpec) error {
 // defs, under kind KindAgentProfile, at every lookup. The document is not read
 // here: a row may be written after the name is registered.
 func (r *Registry) RegisterAgentProfileWithStore(name string, defs store.Definitions) error {
-	name, err := storeName(name, defs)
-	if err != nil {
-		return err
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.agents[name] = source[AgentProfile]{defs: defs}
-	return nil
+	return r.agents.putStored(name, defs)
 }
 
 // RegisterTaskSpecWithStore registers name as a TaskSpec read from defs, under
 // kind KindTaskSpec, at every lookup.
 func (r *Registry) RegisterTaskSpecWithStore(name string, defs store.Definitions) error {
-	name, err := storeName(name, defs)
-	if err != nil {
-		return err
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.tasks[name] = source[TaskSpec]{defs: defs}
-	return nil
-}
-
-func storeName(name string, defs store.Definitions) (string, error) {
-	name = strings.TrimSpace(name)
-	if err := store.CheckDefinitionKey(KindAgentProfile, name); err != nil {
-		return "", invalid(fmt.Sprintf("name %q: %v", name, err))
-	}
-	if defs == nil {
-		return "", invalid(fmt.Sprintf("%q is registered with a nil store", name))
-	}
-	return name, nil
+	return r.tasks.putStored(name, defs)
 }
 
 // AgentProfile returns the AgentProfile registered as name: the value, or the
@@ -123,39 +87,13 @@ func storeName(name string, defs store.Definitions) (string, error) {
 // registered nowhere, and a stored one whose row is gone, fail with
 // ErrNotRegistered; a name the Catalog lacks fails with ErrUnknownName.
 func (r *Registry) AgentProfile(ctx context.Context, name string) (AgentProfile, error) {
-	r.mu.RLock()
-	src, ok := r.agents[name]
-	r.mu.RUnlock()
-	switch {
-	case !ok:
-		return AgentProfile{}, notRegistered("AgentProfile", name)
-	case src.value != nil:
-		return *src.value, nil
-	}
-	doc, err := src.defs.LoadDefinition(ctx, KindAgentProfile, name)
-	if err != nil {
-		return AgentProfile{}, loadFailed("AgentProfile", name, err)
-	}
-	return decodeAgentProfile(name, doc, r.catalog)
+	return r.agents.lookup(ctx, name)
 }
 
 // TaskSpec returns the TaskSpec registered as name, as AgentProfile does. It
 // looks up no AgentProfile: Narrowed does.
 func (r *Registry) TaskSpec(ctx context.Context, name string) (TaskSpec, error) {
-	r.mu.RLock()
-	src, ok := r.tasks[name]
-	r.mu.RUnlock()
-	switch {
-	case !ok:
-		return TaskSpec{}, notRegistered("TaskSpec", name)
-	case src.value != nil:
-		return *src.value, nil
-	}
-	doc, err := src.defs.LoadDefinition(ctx, KindTaskSpec, name)
-	if err != nil {
-		return TaskSpec{}, loadFailed("TaskSpec", name, err)
-	}
-	return decodeTaskSpec(name, doc)
+	return r.tasks.lookup(ctx, name)
 }
 
 // Narrowed returns the AgentProfile t names, as t runs it: the check that t
@@ -178,31 +116,7 @@ func (r *Registry) Narrowed(ctx context.Context, t TaskSpec) (AgentProfile, erro
 }
 
 // AgentProfiles lists the registered AgentProfile names, sorted.
-func (r *Registry) AgentProfiles() []string {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	return sortedNames(r.agents)
-}
+func (r *Registry) AgentProfiles() []string { return r.agents.names() }
 
 // TaskSpecs lists the registered TaskSpec names, sorted.
-func (r *Registry) TaskSpecs() []string {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	return sortedNames(r.tasks)
-}
-
-// loadFailed says a registered name has no document, or the store failed.
-func loadFailed(kind, name string, err error) error {
-	if errors.Is(err, record.ErrNotFound) {
-		return fmt.Errorf("%w: %s %q has no document in its store", ErrNotRegistered, kind, name)
-	}
-	return fmt.Errorf("profile: load %s %q: %w", kind, name, err)
-}
-
-// sortedNames lists the keys of m, sorted; an empty m gives an empty list, which
-// a JSON answer writes as [] and not null.
-func sortedNames[V any](m map[string]V) []string {
-	names := slices.AppendSeq(make([]string, 0, len(m)), maps.Keys(m))
-	slices.Sort(names)
-	return names
-}
+func (r *Registry) TaskSpecs() []string { return r.tasks.names() }

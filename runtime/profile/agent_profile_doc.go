@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/compaction"
-
-	"github.com/jinhuang712/gotato/core"
 )
 
 // KindAgentProfile is the kind under which a store keeps AgentProfile
@@ -66,37 +66,51 @@ type CompactDoc struct {
 }
 
 // decodeAgentProfile reads the document stored under name as an AgentProfile,
-// with the model, Tools and ToolSets resolved through the Catalog (which may be
-// nil when the document names none). It refuses a field it does not know, a name
-// the Catalog lacks (ErrUnknownName), and a value that cannot work. It does
-// not narrow or look anything else up: the Registry does that.
+// with the model, Tools and ToolSets resolved through the Catalog. It refuses a
+// field it does not know, a name the Catalog lacks (ErrUnknownName), and a
+// value that cannot work. It does not narrow or look anything else up: the
+// Registry does that.
 func decodeAgentProfile(name string, doc []byte, catalog *Catalog) (AgentProfile, error) {
-	var d AgentProfileDoc
-	if err := decodeStrict(doc, &d); err != nil {
-		return AgentProfile{}, invalid(fmt.Sprintf("AgentProfile %q: %v", name, err))
-	}
-	if d.Name != "" && d.Name != name {
-		return AgentProfile{}, invalid(fmt.Sprintf("AgentProfile %q: the document is named %q", name, d.Name))
+	d, err := parseAgentProfileDoc(name, doc)
+	if err != nil {
+		return AgentProfile{}, err
 	}
 	model, err := catalog.model(d.Model)
 	if err != nil {
 		return AgentProfile{}, err
 	}
-	p := AgentProfile{Name: name, Model: model, ModelName: d.Model, Instruction: d.Instruction, MaxEffect: models.ToolEffect(d.MaxEffect), Sampling: d.Sampling, Limits: d.Limits}
+	p := AgentProfile{
+		Name: name, Model: model, ModelName: d.Model, Instruction: d.Instruction,
+		MaxEffect: models.ToolEffect(d.MaxEffect), Sampling: d.Sampling, Limits: d.Limits,
+	}
 	if err := decodeToolRefs(&p, d, catalog); err != nil {
 		return AgentProfile{}, err
 	}
 	if d.RunTimeout != "" {
 		if p.RunTimeout, err = time.ParseDuration(d.RunTimeout); err != nil {
-			return AgentProfile{}, invalid(fmt.Sprintf("AgentProfile %q: run_timeout: %v", name, err))
+			return AgentProfile{}, invalidf("AgentProfile %q: run_timeout: %v", name, err)
 		}
 	}
-	if c := d.Compact; c != nil {
-		if err := decodeCompact(&p, c); err != nil {
-			return AgentProfile{}, err
-		}
+	if err := decodeCompact(&p, d.Compact); err != nil {
+		return AgentProfile{}, err
 	}
-	return p, p.validate()
+	if err := p.validate(); err != nil {
+		return AgentProfile{}, err
+	}
+	return p, nil
+}
+
+// parseAgentProfileDoc reads doc, which must be the document of name: one that
+// names another AgentProfile was stored in the wrong place.
+func parseAgentProfileDoc(name string, doc []byte) (AgentProfileDoc, error) {
+	var d AgentProfileDoc
+	if err := decodeStrict(doc, &d); err != nil {
+		return AgentProfileDoc{}, invalidf("AgentProfile %q: %v", name, err)
+	}
+	if d.Name != "" && d.Name != name {
+		return AgentProfileDoc{}, invalidf("AgentProfile %q: the document is named %q", name, d.Name)
+	}
+	return d, nil
 }
 
 // decodeToolRefs resolves the Tools and ToolSets d names through the Catalog into p.
@@ -118,8 +132,12 @@ func decodeToolRefs(p *AgentProfile, d AgentProfileDoc, catalog *Catalog) error 
 	return nil
 }
 
-// decodeCompact sets the CompactPolicy of p from c, and loads the time zone c names.
+// decodeCompact sets the CompactPolicy of p from c, and loads the time zone c
+// names. A nil c leaves the defaults.
 func decodeCompact(p *AgentProfile, c *CompactDoc) error {
+	if c == nil {
+		return nil
+	}
 	p.Compact.CompactPolicy = compaction.CompactPolicy{CeilingTokens: c.CeilingTokens, SoftCeilingTokens: c.SoftCeilingTokens,
 		SegmentBudgetTokens: c.SegmentBudgetTokens, DropReasoning: c.DropReasoning}
 	if c.Location == "" {
@@ -127,7 +145,7 @@ func decodeCompact(p *AgentProfile, c *CompactDoc) error {
 	}
 	loc, err := time.LoadLocation(c.Location)
 	if err != nil {
-		return invalid(fmt.Sprintf("AgentProfile %q: compact.location: %v", p.Name, err))
+		return invalidf("AgentProfile %q: compact.location: %v", p.Name, err)
 	}
 	p.Compact.Location = loc
 	return nil
@@ -138,10 +156,11 @@ func decodeCompact(p *AgentProfile, c *CompactDoc) error {
 // ErrNotData for a profile that holds Go values a document cannot carry
 // (ToolSources, Extensions, a ToolSearcher, ContextBuilder, ReadBack or a part
 // of Compact), and for a Compact that sets a window, which the Runner fills
-// from the model. decodeAgentProfile reads it back through a Catalog that holds
+// from the model, or a time zone that is known by no name everywhere, such as
+// time.Local. decodeAgentProfile reads it back through a Catalog that holds
 // the same names.
 func EncodeAgentProfile(p AgentProfile) ([]byte, error) {
-	if holdsGoValues(p) || p.Compact.WindowTokens != 0 {
+	if holdsGoValues(p) || p.Compact.WindowTokens != 0 || !hasZoneName(p.Compact.Location) {
 		return nil, fmt.Errorf("%w: AgentProfile %q", ErrNotData, p.Name)
 	}
 	d := AgentProfileDoc{
@@ -168,6 +187,17 @@ func holdsGoValues(p AgentProfile) bool {
 		slices.ContainsFunc([]any{p.ToolSearcher, p.ContextBuilder, p.ReadBack, c.Trigger, c.Cut, c.Builder, c.Recap, c.Merge}, func(part any) bool { return part != nil })
 }
 
+// hasZoneName reports whether every Instance finds loc by its name. A nil one is
+// UTC.
+func hasZoneName(loc *time.Location) bool {
+	if loc == nil {
+		return true
+	}
+	name := loc.String()
+	_, err := time.LoadLocation(name)
+	return err == nil && name != "" && name != time.Local.String()
+}
+
 // encodeCompact is the document of c, or nil when c sets nothing.
 func encodeCompact(c compaction.Compactor) *CompactDoc {
 	d := CompactDoc{CeilingTokens: c.CeilingTokens, SoftCeilingTokens: c.SoftCeilingTokens,
@@ -189,7 +219,7 @@ func decodeStrict(doc []byte, v any) error {
 	if err := dec.Decode(v); err != nil {
 		return err
 	}
-	if dec.More() {
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return errors.New("unexpected data after the document")
 	}
 	return nil

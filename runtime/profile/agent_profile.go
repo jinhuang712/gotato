@@ -1,5 +1,5 @@
 // Package profile holds the definitions a service runs its Sessions from, and
-// where they come from (decision 044).
+// where they come from.
 //
 // An AgentProfile is a kind of Agent, like a process: its model, instruction,
 // tools, cap and limits. A TaskSpec is a job that runs again, like a thread of
@@ -15,7 +15,7 @@
 package profile
 
 import (
-	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -142,14 +142,14 @@ type AgentProfile struct {
 	// Compact is how the profile's Sessions compact: the frame and its parts
 	// (compaction.Compactor). Its numbers say when they compact by themselves:
 	// past the ceiling, which is the Model's window less a reserve unless
-	// CeilingTokens sets one (a negative CeilingTokens turns it off), when a
-	// Run ends past the soft ceiling, which is the Model's price tier unless
-	// SoftCeilingTokens sets one, and once when the provider refuses a request
-	// as too long. The ceiling is the
-	// profile's alone: no Session overrides it. A part left nil is its default; a
-	// part the profile sets replaces that step alone, and the frame keeps the
-	// guarantees whatever it returns. A Recap writer that names no Model gets
-	// the profile's.
+	// CeilingTokens sets one (a negative CeilingTokens turns it off); when a Run
+	// ends past the soft ceiling, which is the Model's price tier unless
+	// SoftCeilingTokens sets one; and once when the provider refuses a request as
+	// too long. The ceiling is the profile's alone: no Session overrides it.
+	//
+	// A part left nil is its default. A part the profile sets replaces that step
+	// alone, and the frame keeps the guarantees whatever it returns. A Recap
+	// writer that names no Model gets the profile's.
 	Compact compaction.Compactor
 }
 
@@ -157,31 +157,39 @@ type AgentProfile struct {
 // Registry calls it for every profile it hands out, inline or from a store.
 func (p AgentProfile) validate() error {
 	if strings.TrimSpace(p.Name) == "" {
-		return invalid("AgentProfile.Name is empty")
+		return invalidf("AgentProfile.Name is empty")
 	}
 	if p.Model == nil {
-		return invalid(fmt.Sprintf("AgentProfile %q has no Model", p.Name))
+		return invalidf("AgentProfile %q has no Model", p.Name)
 	}
 	if !p.MaxEffect.Valid() {
-		return invalid(fmt.Sprintf("AgentProfile %q has unknown MaxEffect %q", p.Name, p.MaxEffect))
+		return invalidf("AgentProfile %q has unknown MaxEffect %q", p.Name, p.MaxEffect)
+	}
+	for _, list := range []struct {
+		field string
+		at    int
+	}{
+		{"Tools", firstNil(p.Tools)},
+		{"ToolSources", firstNil(p.ToolSources)},
+		{"PickSources", firstNil(p.PickSources)},
+		{"Extensions", firstNil(p.Extensions)},
+	} {
+		if list.at >= 0 {
+			return invalidf("AgentProfile %q has a nil at %s[%d]", p.Name, list.field, list.at)
+		}
 	}
 	for i, set := range p.ToolSets {
 		if set.Set == nil {
-			return invalid(fmt.Sprintf("AgentProfile %q has a nil ToolSet at ToolSets[%d]", p.Name, i))
+			return invalidf("AgentProfile %q has a nil at ToolSets[%d]", p.Name, i)
 		}
 		if !set.Mode.valid() {
-			return invalid(fmt.Sprintf("AgentProfile %q has unknown ToolSet Mode %q", p.Name, set.Mode))
-		}
-	}
-	for i, extension := range p.Extensions {
-		if extension == nil {
-			return invalid(fmt.Sprintf("AgentProfile %q has a nil Extension at Extensions[%d]", p.Name, i))
+			return invalidf("AgentProfile %q has unknown ToolSet Mode %q", p.Name, set.Mode)
 		}
 	}
 	return nil
 }
 
-// invalid is an invalid_argument error with a message of this package.
-func invalid(message string) *models.RuntimeError {
-	return models.ErrorOf(models.CodeInvalidArgument, "profile: "+message)
+// firstNil is the index of the first nil in list, or -1.
+func firstNil[T any](list []T) int {
+	return slices.IndexFunc(list, func(entry T) bool { return any(entry) == nil })
 }
