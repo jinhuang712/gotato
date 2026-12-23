@@ -19,7 +19,7 @@ type taskFold struct {
 	windowed  *windowModel
 	inspector contextInspector
 	report    TaskReport
-	failures  *failureSet
+	failures  []failure
 	total     stats
 	// laterInput and laterCached sum the input and cached tokens from each
 	// play's second Turn on.
@@ -29,7 +29,7 @@ type taskFold struct {
 // newTaskFold starts the report of task, which plays against windowed when it
 // is not nil.
 func newTaskFold(cfg Config, task reftasks.Task, windowed *windowModel, inspector contextInspector) *taskFold {
-	f := &taskFold{cfg: cfg, task: task, windowed: windowed, inspector: inspector, failures: newFailureSet()}
+	f := &taskFold{cfg: cfg, task: task, windowed: windowed, inspector: inspector}
 	f.report = TaskReport{Task: task.Name, Plays: cfg.Plays}
 	if windowed != nil {
 		f.report.Window = &WindowReport{Window: task.Window}
@@ -67,9 +67,7 @@ func (f *taskFold) add(ctx context.Context, i int, p play) {
 	f.laterInput += p.laterInput
 	f.laterCached += p.laterCached
 	f.total.add(p.stats)
-	for _, failure := range p.failures {
-		f.failures.add(failure)
-	}
+	f.failures = append(f.failures, p.failures...)
 	// A task with a window compacts, so a Turn is no longer built from the
 	// Session's first Messages, which this check inspects.
 	if !f.cfg.SkipContextCheck && p.final != nil && f.task.Window == 0 {
@@ -81,7 +79,7 @@ func (f *taskFold) add(ctx context.Context, i int, p play) {
 // time of all plays.
 func (f *taskFold) finish(elapsed time.Duration) TaskReport {
 	report := f.report
-	report.Failures = f.failures.list()
+	report.Failures = grouped(f.failures)
 	report.CostUSD = catalog.Rates{Prices: f.cfg.Price}.Cost(report.Usage)
 	if f.laterInput > 0 {
 		rate := float64(f.laterCached) / float64(f.laterInput)

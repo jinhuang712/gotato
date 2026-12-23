@@ -148,10 +148,11 @@ func mustJSON(t *testing.T, v any) string {
 	return string(b)
 }
 
-// TestFakeRequestOnlyGrowsAtItsEndWithReasoning checks GOALS.md O3 on the
-// bytes the Client sends when the replies carry reasoning, with the reasoning
-// as each wire API's fake signs it. One Session plays four Runs, three of them
-// with a tool loop, and every pair of consecutive requests is compared:
+// TestFakeRequestOnlyGrowsAtItsEndWithReasoning checks the Runtime's goal O3
+// on the bytes the Client sends when the replies carry reasoning, with the
+// reasoning as each wire API's fake signs it. One Session plays four Runs,
+// three of them with a tool loop, and every pair of consecutive requests is
+// compared:
 //
 //   - inside a Round (a tool loop), the earlier request's elements come first
 //     in the later one, byte for byte, reasoning included, and the reasoning is

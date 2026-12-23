@@ -25,8 +25,8 @@ func taskReport(t *testing.T, report workload.Report, name string) workload.Task
 }
 
 // TestReferenceWorkload is the reference workload as CI runs it: every task
-// with its fake model. It checks GOALS.md O9 (each Turn's Context matches
-// its inspection) and O8 (no failure caused by Gotato or the store).
+// with its fake model. It checks the Runtime's goal O9 (each Turn's Context
+// matches its inspection) and O8 (no failure caused by Gotato or the store).
 func TestReferenceWorkload(t *testing.T) {
 	t.Parallel()
 	report, err := workload.Run(context.Background(), workload.Config{}, reftasks.ReferenceTasks())
@@ -70,7 +70,7 @@ func TestReferenceWorkload(t *testing.T) {
 	// arguments, once in the tool.
 	failures := taskReport(t, report, "tool_error").Failures
 	if len(failures) != 2 ||
-		failures[0].Cause != workload.CauseModel || failures[0].Code != string(models.CodeToolArgumentFailure) ||
+		failures[0].Cause != workload.CauseModel || failures[0].Code != models.CodeToolArgumentFailure ||
 		failures[1].Cause != workload.CauseTool || failures[1].Example != "order 7 not found" {
 		t.Fatalf("tool_error failures = %+v", failures)
 	}
@@ -189,7 +189,7 @@ func TestFailedRunsAreAttributed(t *testing.T) {
 		t.Fatalf("report = %+v", report)
 	}
 	if failures[0].Kind != workload.KindCheck || failures[0].Cause != workload.CauseModel ||
-		failures[1].Kind != workload.KindRun || failures[1].Cause != workload.CauseProvider || failures[1].Code != string(models.CodeModelFailure) {
+		failures[1].Kind != workload.KindRun || failures[1].Cause != workload.CauseProvider || failures[1].Code != models.CodeModelFailure {
 		t.Fatalf("failures = %+v", failures)
 	}
 }

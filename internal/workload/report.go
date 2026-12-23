@@ -12,10 +12,10 @@ type Report struct {
 	Plays       int             `json:"plays"`
 	Concurrency int             `json:"concurrency"`
 	// GotatoFailures counts the failures caused by Gotato or the store, over
-	// every task. GOALS.md O8 wants 0.
+	// every task. The Runtime's goal O8 wants 0.
 	GotatoFailures int `json:"gotato_failures"`
 	// ContextMismatches counts the Turns whose Context differed from its
-	// inspection, over every task. GOALS.md O9 wants 0.
+	// inspection, over every task. The Runtime's goal O9 wants 0.
 	ContextMismatches int `json:"context_mismatches"`
 	// SpentUSD is what Config.MaxCostUSD counted, and StoppedAtMaxCost says the
 	// spend passed it, so the run stopped early. The spend counts Recaps, a
@@ -85,7 +85,7 @@ type Timing struct {
 	// adds before the first token (B6).
 	BeforeRequestPerRunMS float64 `json:"before_request_per_run_ms"`
 	// ModelFirstTokenMS is the model's own time to its first text token, from
-	// a Turn's context_built to its first message_update, averaged over the
+	// a Turn's context_built to its first text_delta, averaged over the
 	// Turns that stream text (B6).
 	ModelFirstTokenMS float64 `json:"model_first_token_ms"`
 	// GotatoToModel and LoadToModel compare GotatoMS and LoadMS with the

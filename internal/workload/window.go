@@ -6,14 +6,14 @@ import (
 	"sync"
 
 	"github.com/jinhuang712/gotato/internal/reftasks"
-	itext "github.com/jinhuang712/gotato/internal/text"
+	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // WindowReport is what a task with a window (reftasks.Task.Window) measured:
 // the size of every request against the window of its fake Model, and what the
-// compactions did (GOALS.md O4, M1 and M3). Sizes are tokens by the
+// compactions did (the Runtime's goals O4, M1 and M3). Sizes are tokens by the
 // estimate the fake Model reports as its input (reftasks.RequestTokens), not a
 // provider's count.
 type WindowReport struct {
@@ -91,8 +91,7 @@ func (m *windowModel) Stream(ctx context.Context, request models.ModelRequest) (
 	tokens := reftasks.RequestTokens(request)
 	recap := false
 	if n := len(request.Messages); n > 0 {
-		text := models.TextOf(request.Messages[n-1])
-		recap = itext.IsRecapAsk(text)
+		recap = text.IsRecapAsk(models.TextOf(request.Messages[n-1]))
 	}
 	m.mu.Lock()
 	s := m.series[request.CacheKey]

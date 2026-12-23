@@ -13,25 +13,25 @@ import (
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
-// O5 (GOALS.md): a failure leaves the Session usable. Every test below
-// injects one fault into a Run of a Session that already holds a finished
-// Run, through a Runner as a service would, and checks three things: the
-// Record keeps every step committed before the fault, the failed Run settles
-// with a status and a cause, and the next Run on the healthy Session succeeds
-// with a first request that holds the history the store holds.
+// The Runtime's goal O5: a failure leaves the Session usable. Every test below
+// injects one fault into a Run of a Session that already holds a finished Run,
+// through a Runner as a service would, and checks three things: the Record
+// keeps every step committed before the fault, the failed Run settles with a
+// status and a cause, and the next Run on the healthy Session succeeds with a
+// first request that holds the history the store holds.
 //
 // An instance that dies is TestCrashAtEveryWriteRebuildsTheLastStep (O1),
 // and a client that disconnects mid-stream is
 // TestStreamDisconnectSettlesAndSavesTheRun (O7), over HTTP.
 
-// TestFailureLeavesTheSessionUsable checks GOALS.md O5 fault by fault: a
-// provider error (before a reply and mid-reply, on the first call and after
-// a tool step), a tool that panics, a tool that hangs until the Run's
+// TestFailureLeavesTheSessionUsable checks the Runtime's goal O5 fault by
+// fault: a provider error (before a reply and mid-reply, on the first call and
+// after a tool step), a tool that panics, a tool that hangs until the Run's
 // deadline or until the Run is canceled, a store write that fails once, a
 // subscriber that stops reading and a stream sink that stops reading. After
 // each fault the Run settles, with a cause when the fault failed it
-// (wantSettled), the Record keeps the steps committed before it, and the
-// next Run on the Session succeeds (wantUsable).
+// (wantSettled), the Record keeps the steps committed before it, and the next
+// Run on the Session succeeds (wantUsable).
 func TestFailureLeavesTheSessionUsable(t *testing.T) {
 	t.Run("a provider error", testProviderError)
 	t.Run("a tool that panics", testToolPanics)

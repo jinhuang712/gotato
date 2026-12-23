@@ -8,18 +8,17 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/runtime/compaction"
-
-	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
-// RecapCheckConfig says how to run the Recap check (GOALS.md B12).
+// RecapCheckConfig says how to run the Recap check (the Runtime's goal B12).
 type RecapCheckConfig struct {
 	// Model replaces the check's fake Model: the check on your own gateway.
 	Model models.Model
@@ -78,6 +77,16 @@ type RecapReport struct {
 	StoppedAtMaxCost bool    `json:"stopped_at_max_cost,omitempty"`
 }
 
+// recapRun is one play of the Recap check: its Runner, the Session it plays
+// on and the report it fills.
+type recapRun struct {
+	runner    *host.Runner
+	check     reftasks.RecapCheck
+	questions string
+	id        string
+	report    RecapReport
+}
+
 // RunRecapCheck plays the check: it runs the conversation on a Session, asks
 // the questions, compacts the Session with the Recap written by the Agent's
 // model, and asks the same questions again. Each question runs on the Session
@@ -89,9 +98,6 @@ type RecapReport struct {
 // This check turns the model's Recap on for its own Agent. The model's Recap
 // stays off everywhere else until a team has run this check on its gateway.
 func RunRecapCheck(ctx context.Context, cfg RecapCheckConfig, check reftasks.RecapCheck) (RecapReport, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	model := check.Model
 	if cfg.Model != nil {
 		model = cfg.Model
@@ -157,18 +163,8 @@ func newRecapRunner(cfg RecapCheckConfig, check reftasks.RecapCheck, model model
 	// conversation's prefix from the cache; only the tools' results differ.
 	questions := conversation
 	questions.Name, questions.Tools, questions.Compact = check.Name+"-questions", switchedOff, compaction.Compactor{}
-	runner, err := host.New(WithAgents(host.Config{Store: st}, []profile.AgentProfile{conversation, questions}...))
+	runner, err := host.New(WithAgents(host.Config{Store: st}, conversation, questions))
 	return runner, questions.Name, err
-}
-
-// recapRun is one play of the Recap check: its Runner, the Session it plays
-// on and the report it fills.
-type recapRun struct {
-	runner    *host.Runner
-	check     reftasks.RecapCheck
-	questions string
-	id        string
-	report    RecapReport
 }
 
 // converse runs the conversation's prompts on a new Session.

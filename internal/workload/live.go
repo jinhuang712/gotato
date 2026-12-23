@@ -15,7 +15,7 @@ import (
 )
 
 // LiveReport is what a task that only a real Model plays measured, call by call
-// (GOALS.md M1, M2 and M3). Its tokens are the provider's count.
+// (the Runtime's goals M1, M2 and M3). Its tokens are the provider's count.
 type LiveReport struct {
 	// CostUSD is the cost of every call below and between: the Turns, which
 	// TaskReport.CostUSD counts alone, and the Recaps.
@@ -39,8 +39,9 @@ type ModelCall struct {
 
 // TurnCall is the model call of one Turn, counted from the Session's first.
 type TurnCall struct {
-	Turn int `json:"turn"`
 	ModelCall
+
+	Turn int `json:"turn"`
 }
 
 // CompactionCall is one compaction, or one merge of the oldest Segments.
@@ -143,16 +144,15 @@ func (r *LiveReport) addAges(l *liveCalls) {
 // the task says so, as a Runner's idle compaction would while the provider's
 // cache is warm. The driver calls the compaction itself, so the returning
 // prompt never cancels it.
-func (p *play) pause(ctx context.Context, runner *host.Runner, id string, task reftasks.Task) {
+func (p *play) pause(ctx context.Context, runner *host.Runner, task reftasks.Task) {
 	back := time.Now().Add(task.Pause)
 	if task.CompactInPause {
 		wait(ctx, task.Pause/2)
 		started := time.Now()
-		result, err := runner.Compact(ctx, id, compaction.CompactConfig{})
+		result, err := runner.Compact(ctx, p.sessionID, compaction.CompactConfig{})
 		switch {
 		case err != nil:
-			f, _ := runFailure(host.RunResponse{}, err)
-			p.failures = append(p.failures, f)
+			p.fail(*runFailure(host.RunResponse{}, err))
 		case !result.Replaced:
 			p.live.notCompacted(core.CompactionWhyOnDemand, string(result.Reason))
 		default:

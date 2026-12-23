@@ -1,14 +1,13 @@
 package workload
 
 import (
+	"cmp"
 	"errors"
-	"sort"
-	"strings"
+	"slices"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
-	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // Kind is what failed.
@@ -34,7 +33,8 @@ const (
 	CauseProvider Cause = "provider"
 	// CauseTool means the tool ran and failed.
 	CauseTool Cause = "tool"
-	// CauseStore means the store could not load or save the Session.
+	// CauseStore means the store could not load or save the Session, or did not
+	// hold it.
 	CauseStore Cause = "store"
 	// CauseLimit means a Run reached a limit or its deadline.
 	CauseLimit Cause = "limit"
@@ -42,51 +42,67 @@ const (
 	CauseExtension Cause = "extension"
 	// CauseCanceled means the caller canceled.
 	CauseCanceled Cause = "canceled"
-	// CauseGotato means everything else. GOALS.md O8 wants none.
+	// CauseGotato means Gotato broke its own rules, or refused a call of the
+	// driver that a Runner should take. The Runtime's goal O8 wants none.
 	CauseGotato Cause = "gotato"
+	// CauseUnattributed means a failure with no code, or with one that causeOf
+	// does not list. O8 wants none, since it may be Gotato's.
+	CauseUnattributed Cause = "unattributed"
 )
+
+// ours reports whether a failure of this cause fails the Runtime's goal O8:
+// Gotato or the store caused it, or nobody can say who did.
+func (c Cause) ours() bool {
+	return c == CauseGotato || c == CauseStore || c == CauseUnattributed
+}
+
+// failureGroup is what the failures counted together have in common.
+type failureGroup struct {
+	Kind  Kind             `json:"kind"`
+	Cause Cause            `json:"cause"`
+	Code  models.ErrorCode `json:"code,omitempty"`
+}
 
 // Failure is one group of failures of the same kind, cause and code.
 type Failure struct {
-	Kind  Kind   `json:"kind"`
-	Cause Cause  `json:"cause"`
-	Code  string `json:"code,omitempty"`
-	Count int    `json:"count"`
+	failureGroup
+
+	Count int `json:"count"`
 	// Example is the message of the first failure in the group.
 	Example string `json:"example"`
 }
 
+// failure is one thing that went wrong in a play.
 type failure struct {
-	kind    Kind
-	cause   Cause
-	code    string
+	failureGroup
+
 	message string
 }
 
-// runFailure attributes a Run that did not complete.
-func runFailure(result host.RunResponse, err error) (failure, bool) {
-	switch {
-	case errors.Is(err, host.ErrNotPersisted):
-		return failure{kind: KindRun, cause: CauseStore, code: "not_persisted", message: err.Error()}, true
-	case errors.Is(err, record.ErrNotFound):
-		return failure{kind: KindRun, cause: CauseStore, code: "not_found", message: err.Error()}, true
-	case err == nil && result.Result.Status == core.RunStatusCompleted:
-		return failure{}, false
-	}
-	var code models.ErrorCode
-	message := string(result.Result.Status)
-	if result.Result.Error != nil {
-		code, message = result.Result.Error.Code, result.Result.Error.Message
-	} else if err != nil {
-		if runtimeErr, ok := errors.AsType[*models.RuntimeError](err); ok {
-			code = runtimeErr.Code
-		}
-		message = err.Error()
-	}
-	return failure{kind: KindRun, cause: causeOf(code), code: string(code), message: message}, true
+func newFailure(kind Kind, cause Cause, message string) failure {
+	return failure{Kind: kind, Cause: cause, message: message}
 }
 
-// causeOf attributes a Run's error code.
+// runFailure attributes a Run that did not complete, and returns nil for one
+// that did.
+func runFailure(result host.RunResponse, err error) *failure {
+	f := newFailure(KindRun, CauseUnattributed, string(result.Result.Status))
+	switch reported := result.Result.Error; {
+	case reported != nil:
+		f.Code, f.message = reported.Code, reported.Message
+	case err != nil:
+		f.message = err.Error()
+		if typed, ok := errors.AsType[*models.RuntimeError](err); ok {
+			f.Code = typed.Code
+		}
+	case result.Result.Status == core.RunStatusCompleted:
+		return nil
+	}
+	f.Cause = causeOf(f.Code)
+	return &f
+}
+
+// causeOf attributes an error code.
 func causeOf(code models.ErrorCode) Cause {
 	switch code {
 	case models.CodeModelFailure, models.CodeContextOverflow, models.CodeModelProtocolFailure:
@@ -101,77 +117,55 @@ func causeOf(code models.ErrorCode) Cause {
 		return CauseLimit
 	case models.CodeCanceled:
 		return CauseCanceled
-	default:
+	case models.CodeStoreFailure, models.CodeConflict, models.CodeNotFound:
+		return CauseStore
+	case models.CodeInternalInvariant, models.CodeInvalidArgument, models.CodeInvalidState, models.CodeNotSupported,
+		models.CodeBusy, models.CodeSessionClosed, models.CodeSessionClosing,
+		host.CodeNotWriter, host.CodeDraining, host.CodeOverloaded, host.CodeCannotResume, host.CodeAlreadyExists:
 		return CauseGotato
 	}
+	return CauseUnattributed
 }
 
-// toolFailure attributes a tool call from its tool_execution_end Event: a
-// call that failed before the tool ran was refused by Gotato for an unknown
-// tool or bad arguments, so it is the model's; a tool that ran and failed is
-// the tool's. The committed result, when there is one, gives the failure its
-// text and code, and a result that reports an internal invariant is Gotato's.
-func toolFailure(call toolCall, committed *models.ToolResult) (failure, bool) {
-	f := failure{kind: KindToolCall, message: call.toolID + ": " + call.status}
-	if committed != nil {
-		f.message = committed.SafeError
-		f.code = string(codePrefix(committed.SafeError))
+// toolFailure attributes a tool call that did not succeed, and returns nil for
+// one that did. A Tool that ran and failed is the cause, but for a broken rule
+// of Gotato; a call that never ran was refused, for the reason its code gives,
+// which is the model's call itself when there is none. text is what the model read of the failure, empty when it is not known.
+func toolFailure(call core.ToolEnded, text string) *failure {
+	f := newFailure(KindToolCall, causeOf(call.Code), cmp.Or(text, call.ToolID+": "+string(call.Status)))
+	f.Code = call.Code
+	switch call.Status {
+	case models.ToolResultStatusOK:
+		return nil
+	case models.ToolResultStatusBlocked:
+		f.Cause = CauseExtension
+	case models.ToolResultStatusCanceled:
+		f.Cause = CauseCanceled
+	case models.ToolResultStatusFailed:
+		switch {
+		case call.Code == models.CodeInternalInvariant:
+			f.Cause = CauseGotato
+		case call.Executed:
+			f.Cause = CauseTool
+		case call.Code == "":
+			f.Cause = CauseModel
+		}
 	}
-	switch {
-	case call.status == string(models.ToolResultStatusOK):
-		return failure{}, false
-	case call.status == string(models.ToolResultStatusBlocked):
-		f.cause = CauseExtension
-	case call.status == string(models.ToolResultStatusCanceled):
-		f.cause = CauseCanceled
-	case f.code == string(models.CodeInternalInvariant):
-		f.cause = CauseGotato
-	case call.executed:
-		f.cause = CauseTool
-	default:
-		f.cause = CauseModel
-	}
-	return f, true
+	return &f
 }
 
-// codePrefix reads the error code a Gotato error message starts with, as in
-// "tool_argument_failure: …" or "tool_execution_failure (Tool): …".
-func codePrefix(message string) models.ErrorCode {
-	end := strings.IndexAny(message, ": (")
-	if end <= 0 {
-		return ""
+// grouped counts failures by kind, cause and code: by kind, and within a kind
+// in the order first seen.
+func grouped(failures []failure) []Failure {
+	groups := []Failure{}
+	for _, f := range failures {
+		at := slices.IndexFunc(groups, func(group Failure) bool { return group.failureGroup == f.failureGroup })
+		if at < 0 {
+			at = len(groups)
+			groups = append(groups, Failure{failureGroup: f.failureGroup, Example: f.message})
+		}
+		groups[at].Count++
 	}
-	switch code := models.ErrorCode(message[:end]); code {
-	case models.CodeToolArgumentFailure, models.CodeToolResolutionFailure, models.CodeToolExecutionFailure, models.CodeInternalInvariant:
-		return code
-	}
-	return ""
-}
-
-// failureSet groups failures by kind, cause and code, in the order first seen.
-type failureSet struct {
-	order  []string
-	groups map[string]*Failure
-}
-
-func newFailureSet() *failureSet { return &failureSet{groups: map[string]*Failure{}} }
-
-func (s *failureSet) add(f failure) {
-	key := string(f.kind) + "/" + string(f.cause) + "/" + f.code
-	group, ok := s.groups[key]
-	if !ok {
-		group = &Failure{Kind: f.kind, Cause: f.cause, Code: f.code, Example: f.message}
-		s.groups[key] = group
-		s.order = append(s.order, key)
-	}
-	group.Count++
-}
-
-func (s *failureSet) list() []Failure {
-	out := make([]Failure, 0, len(s.order))
-	for _, key := range s.order {
-		out = append(out, *s.groups[key])
-	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Kind < out[j].Kind })
-	return out
+	slices.SortStableFunc(groups, func(a, b Failure) int { return cmp.Compare(a.Kind, b.Kind) })
+	return groups
 }

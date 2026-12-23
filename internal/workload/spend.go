@@ -10,6 +10,10 @@ import (
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
+// codeMaxCost is the code of a Run that the cost cap stopped. It is the
+// driver's own: no Run ends with it.
+const codeMaxCost models.ErrorCode = "max_cost"
+
 // errMaxCost refuses a model call once the spend has passed Config.MaxCostUSD.
 var errMaxCost = errors.New("workload: the spend passed the cost cap")
 

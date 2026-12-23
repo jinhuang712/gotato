@@ -1,13 +1,9 @@
 package workload
 
-import (
-	"sync"
-	"time"
-)
+import "time"
 
 // stats sums one play's time by where it was spent, from the play's Events.
 type stats struct {
-	mu                           sync.Mutex
 	run, model, tool, load, save time.Duration
 	// beforeRequest sums each Run's time to its first request; firstToken
 	// sums the model's time to its first text token over firstTokens Turns.
@@ -15,33 +11,7 @@ type stats struct {
 	firstTokens               int
 }
 
-func (s *stats) addTo(field *time.Duration, elapsed time.Duration) {
-	s.mu.Lock()
-	*field += max(elapsed, 0)
-	s.mu.Unlock()
-}
-
-func (s *stats) addRun(elapsed time.Duration)   { s.addTo(&s.run, elapsed) }
-func (s *stats) addModel(elapsed time.Duration) { s.addTo(&s.model, elapsed) }
-func (s *stats) addTool(elapsed time.Duration)  { s.addTo(&s.tool, elapsed) }
-func (s *stats) addLoad(elapsed time.Duration)  { s.addTo(&s.load, elapsed) }
-func (s *stats) addSave(elapsed time.Duration)  { s.addTo(&s.save, elapsed) }
-
-func (s *stats) addBeforeRequest(elapsed time.Duration) { s.addTo(&s.beforeRequest, elapsed) }
-
-func (s *stats) addFirstToken(elapsed time.Duration) {
-	s.addTo(&s.firstToken, elapsed)
-	s.mu.Lock()
-	s.firstTokens++
-	s.mu.Unlock()
-}
-
-func (s *stats) add(other *stats) {
-	if other == nil {
-		return
-	}
-	other.mu.Lock()
-	defer other.mu.Unlock()
+func (s *stats) add(other stats) {
 	s.run += other.run
 	s.model += other.model
 	s.tool += other.tool

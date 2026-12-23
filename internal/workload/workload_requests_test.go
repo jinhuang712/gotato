@@ -21,8 +21,8 @@ import (
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
-// This file checks two goals of GOALS.md on the reference workload, from the
-// requests a model receives:
+// This file checks two of the Runtime's goals on the reference workload, from
+// the requests a model receives:
 //
 //   - O2, the same Record gives the same request: TestSameRecordSameRequest.
 //   - O3, no unplanned change to the prefix: TestRequestOnlyGrowsAtItsEnd.
@@ -142,13 +142,13 @@ func playAcross(t *testing.T, st store.Store, task reftasks.Task, options playOp
 	return s.ID, log.all()
 }
 
-// TestSameRecordSameRequest checks GOALS.md O2. Each reference task is
-// played as several Runs on one Session, moving between instances and
-// reloads. Then, for every request the model got in the play, the Record as
-// it stood at that Turn (the stored Messages before the reply the request
-// asked for) is written to a new Session, and three views build the request
-// from it: instance a, instance b, and a new Runner of instance a (a reload).
-// All three must give the bytes the model got in the play.
+// TestSameRecordSameRequest checks the Runtime's goal O2. Each reference task
+// is played as several Runs on one Session, moving between instances and
+// reloads. Then, for every request the model got in the play, the Record as it
+// stood at that Turn (the stored Messages before the reply the request asked
+// for) is written to a new Session, and three views build the request from it:
+// instance a, instance b, and a new Runner of instance a (a reload). All three
+// must give the bytes the model got in the play.
 func TestSameRecordSameRequest(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -211,13 +211,13 @@ func TestSameRecordSameRequest(t *testing.T) {
 	}
 }
 
-// TestRequestOnlyGrowsAtItsEnd checks the part of GOALS.md O3 that spans
-// Runs, reloads and instances. Each reference task is played as several Runs
-// on one Session (see playAcross). Every request must start with the bytes of
-// the request before it: the same system instruction, the same Tools, the same
-// options and cache key, the first two cache breakpoints (system, tools) the
-// same, and the Messages of the earlier request first, byte for byte. The pairs
-// cross Run boundaries, reloads and the change of instance.
+// TestRequestOnlyGrowsAtItsEnd checks the part of the Runtime's goal O3 that
+// spans Runs, reloads and instances. Each reference task is played as several
+// Runs on one Session (see playAcross). Every request must start with the
+// bytes of the request before it: the same system instruction, the same Tools,
+// the same options and cache key, the first two cache breakpoints (system,
+// tools) the same, and the Messages of the earlier request first, byte for
+// byte. The pairs cross Run boundaries, reloads and the change of instance.
 //
 // The exceptions guideline 2 in DESIGNS.md names do not occur in this play, and the test says
 // why for each:
