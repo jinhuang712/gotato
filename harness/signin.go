@@ -17,6 +17,7 @@ func (h *Harness) signIn(w http.ResponseWriter, r *http.Request) {
 	seq := h.signIns.start(id)
 	authorize, err := h.models.SignIn(h.ctx, id, func(err error) { h.signedIn(id, seq, err) })
 	if err != nil {
+		h.signIns.notOpened(id)
 		writeError(w, err)
 		return
 	}

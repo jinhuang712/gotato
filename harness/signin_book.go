@@ -11,65 +11,84 @@ import (
 // [CONCURRENCY] mu is a leaf: no other lock is taken and nothing is called while it is held.
 type signInBook struct {
 	mu sync.Mutex
-	// last is the newest sign-in of each provider, as the Clients see it.
-	last map[string]contract.SignIn
-	// started is the number of the newest sign-in of each provider, and ended
-	// that of the last one that ended.
-	started map[string]int
-	ended   map[string]int
+	of map[string]providerSignIns
 }
 
-func newSignInBook() signInBook {
-	return signInBook{
-		last:    map[string]contract.SignIn{},
-		started: map[string]int{},
-		ended:   map[string]int{},
-	}
+// providerSignIns are the sign-ins of one provider.
+type providerSignIns struct {
+	// numbered is how many were started, and starting how many of them have
+	// neither opened nor failed to.
+	numbered, starting int
+	// newest is the number of the newest one that opened or ended, and shown
+	// that one as the Clients see it. One that failed to start is neither.
+	newest int
+	shown  contract.SignIn
 }
 
-// start numbers a new sign-in of the provider id. It is the newest from now on.
-func (b *signInBook) start(id string) int {
+func newSignInBook() signInBook { return signInBook{of: map[string]providerSignIns{}} }
+
+// change lets change change the sign-ins of the provider id.
+func (b *signInBook) change(id string, change func(p *providerSignIns)) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.started[id]++
-	return b.started[id]
+	p := b.of[id]
+	change(&p)
+	b.of[id] = p
+}
+
+// start numbers a new sign-in of the provider id, which opened or notOpened
+// follows.
+func (b *signInBook) start(id string) (seq int) {
+	b.change(id, func(p *providerSignIns) {
+		p.numbered++
+		p.starting++
+		seq = p.numbered
+	})
+	return seq
+}
+
+// notOpened says that a sign-in of the provider id could not start, which
+// leaves the one before it as it is.
+func (b *signInBook) notOpened(id string) {
+	b.change(id, func(p *providerSignIns) { p.starting-- })
 }
 
 // opened keeps the URL of the sign-in seq of the provider id, and returns the
 // sign-in as it stands: pending, unless it ended already.
 func (b *signInBook) opened(id string, seq int, url string) contract.SignIn {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	// [CONCURRENCY] the sign-in may end before this line; its outcome is kept, and only its URL is added.
-	s := b.last[id]
-	if b.ended[id] != seq {
-		s = contract.SignIn{State: contract.SignInPending}
-	}
-	s.URL = url
-	if b.started[id] == seq {
-		b.last[id] = s
-	}
+	s := contract.SignIn{State: contract.SignInPending}
+	b.change(id, func(p *providerSignIns) {
+		p.starting--
+		// [CONCURRENCY] the sign-in may end before this line; its outcome is kept, and only its URL is added.
+		if p.newest == seq {
+			s = p.shown
+		}
+		s.URL = url
+		if p.newest <= seq {
+			p.newest, p.shown = seq, s
+		}
+	})
 	return s
 }
 
 // end keeps the outcome of the sign-in seq of the provider id, and reports
 // whether it is the newest one, whose outcome counts.
-func (b *signInBook) end(id string, seq int, err error) bool {
-	state, message := contract.SignInConnected, ""
-	if err != nil {
-		state, message = contract.SignInFailed, err.Error()
-	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	// [CONCURRENCY] an older sign-in, stopped by a newer one, does not overwrite the newer one's state.
-	if seq != b.started[id] {
-		return false
-	}
-	b.ended[id] = seq
-	s := b.last[id]
-	s.State, s.Message = state, message
-	b.last[id] = s
-	return true
+func (b *signInBook) end(id string, seq int, err error) (counts bool) {
+	b.change(id, func(p *providerSignIns) {
+		// [CONCURRENCY] a newer sign-in stops the older one before it opens itself, so that end is no outcome to show.
+		stopped := err != nil && p.starting > 0 && seq < p.numbered
+		if counts = seq >= p.newest && !stopped; !counts {
+			return
+		}
+		if seq > p.newest {
+			p.newest, p.shown = seq, contract.SignIn{}
+		}
+		p.shown.State, p.shown.Message = contract.SignInConnected, ""
+		if err != nil {
+			p.shown.State, p.shown.Message = contract.SignInFailed, err.Error()
+		}
+	})
+	return counts
 }
 
 // state returns the last sign-in of the provider id, or false when none was
@@ -77,6 +96,6 @@ func (b *signInBook) end(id string, seq int, err error) bool {
 func (b *signInBook) state(id string) (contract.SignIn, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	s, ok := b.last[id]
-	return s, ok
+	p := b.of[id]
+	return p.shown, p.newest > 0
 }
