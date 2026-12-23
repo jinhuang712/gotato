@@ -22,7 +22,7 @@ func TestAPersonsMessageTakesTheirStopBack(t *testing.T) {
 	for name, goes := range map[string]bool{"it starts a Run": false, "it joins a Run": true} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			model, release := blocked()
+			model, release := blocked(testkit.Text("ok"))
 			defer release()
 			r := newRig(t, model, nil)
 			id := r.create(t.TempDir()).ID
