@@ -77,7 +77,7 @@ func (l listing) pinnedLines(pins []contract.SessionInfo) []sideItem {
 		}
 		slices.SortStableFunc(pins, func(a, b contract.SessionInfo) int { return at(a) - at(b) })
 	}
-	head := sideItem{kind: itemPinned, key: "pinned", placeName: placeName{name: "Pinned"}}
+	head := sideItem{kind: itemPinned, key: "pinned", name: "Pinned"}
 	if l.prefs.PinnedFolded {
 		head.folded, head.tally = true, l.tallyOf(pins)
 		return []sideItem{head}

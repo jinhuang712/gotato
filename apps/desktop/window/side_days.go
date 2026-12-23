@@ -82,7 +82,7 @@ func (l listing) byDay(list []contract.SessionInfo) []sideItem {
 		if len(rows) == 0 {
 			continue
 		}
-		head := sideItem{kind: itemDay, key: "day:" + dayNames[b], placeName: placeName{name: dayNames[b]}, day: dayIDs[b]}
+		head := sideItem{kind: itemDay, key: "day:" + dayNames[b], name: dayNames[b], day: dayIDs[b]}
 		if dayFolded(l.prefs.Days, b) {
 			head.folded, head.tally = true, l.tallyOf(rows)
 			items = append(items, head)
