@@ -14,6 +14,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/folder"
 )
 
 // TestMain runs the Daemon when the test binary is started with the one
@@ -23,6 +24,8 @@ func TestMain(m *testing.M) {
 	if isDaemon(os.Args[1:]) {
 		os.Exit((Command{}).Execute(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 	}
+	// The conversations of a folder are told by its real path, and on macOS a temporary folder is under a link.
+	_ = os.Setenv("TMPDIR", folder.Real(os.TempDir()))
 	m.Run()
 }
 

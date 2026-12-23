@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/folder"
 	"github.com/jinhuang712/gotato/harness/rules"
 )
 
@@ -168,13 +169,15 @@ func problemOf(path string, err error) string {
 // folders of one workspace share the bound of maxFolders.
 func (d *WorkspaceData) filesBelow(root string) []string {
 	var list []string
-	_ = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+	// The walk does not enter a root that is a link, as a bound folder may be, or the folder of a Session stored before.
+	walked := folder.Real(root)
+	_ = filepath.WalkDir(walked, func(path string, entry fs.DirEntry, err error) error {
+		rel, _ := filepath.Rel(walked, path)
 		// [DATA-LOSS] a directory that cannot be read is named and the walk goes on.
 		if err != nil {
-			d.addProblem(path, err)
+			d.addProblem(filepath.Join(root, rel), err)
 			return nil
 		}
-		rel, _ := filepath.Rel(root, path)
 		depth := strings.Count(filepath.ToSlash(rel), "/")
 		if entry.IsDir() {
 			return enterDir(rel, entry.Name(), depth)

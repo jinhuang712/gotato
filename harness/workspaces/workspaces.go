@@ -23,6 +23,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/folder"
 	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 )
 
@@ -53,7 +54,8 @@ func New(cfg Config) *Store {
 		if err != nil {
 			dir = cfg.GlobalDir
 		}
-		s.root = filepath.Join(dir, contract.WorkspacesDir)
+		// A Session in a Workspace works in the real path, and the two are compared.
+		s.root = filepath.Join(folder.Real(dir), contract.WorkspacesDir)
 	}
 	return s
 }

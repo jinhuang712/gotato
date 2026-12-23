@@ -5,6 +5,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/folder"
 )
 
 func workspaceOperations() []operation {
@@ -43,7 +44,7 @@ func createWorkspace(ctx context.Context, in *input) error {
 	names := in.args[1:]
 	folders := make([]string, 0, len(names))
 	for _, name := range names {
-		dir, err := directory(name)
+		dir, err := folder.Resolve(name)
 		if err != nil {
 			return err
 		}

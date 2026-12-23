@@ -15,7 +15,8 @@ type Folder struct {
 	// Path is the folder as workspace.json keeps it: cleaned, and absolute or
 	// starting with "~/".
 	Path string
-	// Dir is its absolute path, with "~/" expanded.
+	// Dir is its absolute path, with "~/" expanded. A link in it stays: a Client
+	// is given Path alone, and finds the rules of the folder by it.
 	Dir string
 	// Missing is true when no directory is there now.
 	Missing bool
@@ -28,7 +29,7 @@ const homePrefix = "~/"
 
 // unprintable reports a rune that would end a line, or does not show.
 func unprintable(r rune) bool {
-	return unicode.IsControl(r) || r == ' ' || r == ' '
+	return unicode.IsControl(r) || r == '\u2028' || r == '\u2029'
 }
 
 // folderOf reads one folder as the person or the Agent wrote it.

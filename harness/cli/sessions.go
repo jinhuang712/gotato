@@ -6,6 +6,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/folder"
 )
 
 func sessionOperations() []operation {
@@ -110,7 +111,7 @@ func listSessionsOperation() operation {
 			path := ""
 			if dir != "" {
 				var err error
-				if path, err = directory(dir); err != nil {
+				if path, err = folder.Resolve(dir); err != nil {
 					return err
 				}
 			}
@@ -133,7 +134,7 @@ func checkLimit(limit int) error {
 func sessionList(rows []contract.SessionInfo, dir string, limit int) contract.SessionList {
 	out := contract.SessionList{Sessions: []contract.SessionInfo{}}
 	for _, row := range rows {
-		if dir != "" && !sameWorkspace(row.Workspace, dir) {
+		if dir != "" && folder.Real(row.Workspace) != dir {
 			continue
 		}
 		if row.Last != nil {

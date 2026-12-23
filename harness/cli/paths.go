@@ -9,23 +9,6 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// directory is the whole path of a directory that is there, with no symbolic
-// link in it.
-func directory(name string) (string, error) {
-	dir, err := filepath.Abs(name)
-	if err != nil {
-		return "", err
-	}
-	info, err := os.Stat(dir)
-	if err != nil {
-		return "", err
-	}
-	if !info.IsDir() {
-		return "", fmt.Errorf("%s is not a directory", dir)
-	}
-	return filepath.EvalSymlinks(dir)
-}
-
 func attachment(dir, name string, number int) (contract.Attachment, error) {
 	if name == "" {
 		return contract.Attachment{}, errors.New("empty attachment path")

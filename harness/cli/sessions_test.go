@@ -15,6 +15,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/folder"
 )
 
 func sessionServer(t *testing.T, handler http.HandlerFunc) *client.Client {
@@ -215,7 +216,7 @@ func TestSessionShow(t *testing.T) {
 
 func TestSessionForkSendsAtWorkspaceAndTitle(t *testing.T) {
 	dir := t.TempDir()
-	wantDir, err := directory(dir)
+	wantDir, err := folder.Resolve(dir)
 	if err != nil {
 		t.Fatal(err)
 	}

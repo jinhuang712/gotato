@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/jinhuang712/gotato/harness/internal/folder"
 )
 
 func TestRunFlagsAndReceipt(t *testing.T) {
@@ -53,7 +55,7 @@ func TestRunReadsBatchesAndValidatesCombinations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("valid fork flags rejected: %v", err)
 	}
-	wantDir, err := directory(dir)
+	wantDir, err := folder.Resolve(dir)
 	if err != nil {
 		t.Fatal(err)
 	}

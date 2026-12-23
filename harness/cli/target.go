@@ -3,10 +3,10 @@ package cli
 import (
 	"context"
 	"fmt"
-	"os"
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/folder"
 )
 
 // sessionFor is the Session the prompts go to, and the number of the last
@@ -53,24 +53,12 @@ func newestOf(ctx context.Context, c *client.Client, workspace string) (string, 
 		return "", err
 	}
 	for _, s := range sessions {
-		if !s.IsHelper() && (s.Parent == "" || s.SpawnMode == contract.SpawnModeDetach) && sameWorkspace(s.Workspace, workspace) {
+		// A Session stored before may hold the path of a link to the folder.
+		if !s.IsHelper() && (s.Parent == "" || s.SpawnMode == contract.SpawnModeDetach) && folder.Real(s.Workspace) == workspace {
 			return s.ID, nil
 		}
 	}
 	return "", fmt.Errorf("%w: %s", errNoConversation, workspace)
-}
-
-// sameWorkspace accepts both a symlink chosen in Desktop and the resolved CLI directory.
-func sameWorkspace(stored, selected string) bool {
-	if stored == selected {
-		return true
-	}
-	a, err := os.Stat(stored)
-	if err != nil {
-		return false
-	}
-	b, err := os.Stat(selected)
-	return err == nil && os.SameFile(a, b)
 }
 
 // lastEventOf is the number of the last stored Event of the Session, which

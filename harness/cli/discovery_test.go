@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/folder"
 )
 
 func TestDirectInvocation(t *testing.T) {
@@ -81,7 +82,7 @@ func TestDesktopWorkspaceByAlias(t *testing.T) {
 	if err := os.Symlink(dir, alias); err != nil {
 		t.Skip(err)
 	}
-	path, err := directory(dir)
+	path, err := folder.Resolve(dir)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/folder"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -217,7 +218,7 @@ func (l *ruleLayer) settle(in *input) error {
 	case l.scope == "":
 		l.scope = contract.RuleScopeGlobal
 	case l.scope == contract.RuleScopeWorkspace && dir == "":
-		if l.dir, err = directory("."); err != nil {
+		if l.dir, err = folder.Resolve("."); err != nil {
 			return usagef("%w", err)
 		}
 	case l.scope != contract.RuleScopeGlobal && l.scope != contract.RuleScopeWorkspace:
@@ -250,7 +251,7 @@ func (in *input) dirOf(name, value string) (string, error) {
 	if strings.TrimSpace(value) == "" {
 		return "", usagef("--%s requires a directory", name)
 	}
-	dir, err := directory(value)
+	dir, err := folder.Resolve(value)
 	if err != nil {
 		return "", usagef("%w", err)
 	}

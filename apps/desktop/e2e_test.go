@@ -46,7 +46,12 @@ func newDesk(t *testing.T) desk {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(run) })
-	d := desk{data: t.TempDir(), run: run, workspace: t.TempDir()}
+	// A Session holds the real path of its folder, and on macOS a temporary one is under a link.
+	workspace, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := desk{data: t.TempDir(), run: run, workspace: workspace}
 	if err := os.WriteFile(filepath.Join(d.workspace, "notes.txt"), []byte("hello\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/jinhuang712/gotato/harness/internal/folder"
 )
 
 // scriptedProvider returns scripted Anthropic SSE streams in order and records
@@ -136,7 +138,7 @@ func TestCLIMidRunForkWorkflowWithHistoryAndIsolatedWorkspace(t *testing.T) {
 	if err := json.Unmarshal([]byte(forkOut), &forkA); err != nil {
 		t.Fatal(err)
 	}
-	wantA, _ := directory(workA)
+	wantA, _ := folder.Resolve(workA)
 	if forkA.ID == first.SessionID || forkA.Workspace != wantA || forkA.Title != "Branch A" {
 		t.Fatalf("forkA = %+v, want workspace %s title Branch A", forkA, wantA)
 	}
@@ -158,7 +160,7 @@ func TestCLIMidRunForkWorkflowWithHistoryAndIsolatedWorkspace(t *testing.T) {
 	if err := json.Unmarshal([]byte(runCLI(t, "session", "show", branchB.SessionID)), &showB); err != nil {
 		t.Fatal(err)
 	}
-	wantB, _ := directory(workB)
+	wantB, _ := folder.Resolve(workB)
 	if showB.Workspace != wantB || showB.Title != "Branch B" {
 		t.Fatalf("showB = %+v, want workspace %s title Branch B", showB, wantB)
 	}

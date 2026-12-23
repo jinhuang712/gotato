@@ -23,6 +23,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/accounts"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/experimental"
+	"github.com/jinhuang712/gotato/harness/internal/folder"
 	"github.com/jinhuang712/gotato/harness/proposals"
 	"github.com/jinhuang712/gotato/harness/protocol"
 	"github.com/jinhuang712/gotato/harness/registry"
@@ -212,26 +213,19 @@ func closeTools(tools harness.ToolProvider) error {
 	return tools.Close()
 }
 
-// localWorkspace resolves a desk workspace to a cleaned, absolute existing
-// directory, or preserves "" for an unbound Session.
+// localWorkspace is the real path of the folder a person named for a desk
+// Session, or "" for an unbound one.
 func localWorkspace(asked string) (string, error) {
 	if asked == "" {
 		return "", nil
 	}
-	workspace, err := filepath.Abs(asked)
-	if err != nil {
-		return "", models.ErrorOf(models.CodeInvalidArgument, "local: workspace "+asked+" is not a path")
-	}
+	workspace, err := folder.Resolve(asked)
 	// [CONTRACT] a desk Session's tools work in a directory that exists.
-	stat, err := os.Stat(workspace)
-	if err != nil {
-		if failed, ok := errors.AsType[*fs.PathError](err); ok {
-			err = failed.Err
-		}
-		return "", models.ErrorOf(models.CodeInvalidArgument, "local: workspace "+workspace+" cannot be used: "+err.Error())
+	if failed, ok := errors.AsType[*fs.PathError](err); ok {
+		return "", models.ErrorOf(models.CodeInvalidArgument, "local: workspace "+failed.Path+" cannot be used: "+failed.Err.Error())
 	}
-	if !stat.IsDir() {
-		return "", models.ErrorOf(models.CodeInvalidArgument, "local: workspace "+workspace+" is not a directory")
+	if err != nil {
+		return "", models.ErrorOf(models.CodeInvalidArgument, "local: workspace "+err.Error())
 	}
 	return workspace, nil
 }
