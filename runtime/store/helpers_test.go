@@ -2,7 +2,10 @@ package store_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"sync"
+	"testing"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
@@ -67,4 +70,30 @@ func (c *countingRecords) counts() (loads, logs int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.loads, c.logs
+}
+
+// openDir is a FileStore of its own on dir, as another process has.
+func openDir(t *testing.T, dir string) *store.FileStore {
+	t.Helper()
+	st, err := store.NewFileStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st
+}
+
+// oneRecord is a FileStore on a new directory that holds Record "r" in one
+// Entry, and the directory of that Record's epoch.
+func oneRecord(t *testing.T) (st *store.FileStore, dir, epoch string) {
+	t.Helper()
+	dir = t.TempDir()
+	st = openDir(t, dir)
+	if err := st.Create(context.Background(), "r", []record.Entry{fileEntry(1, core.EventKindSessionCreated)}, fileSummary(1)); err != nil {
+		t.Fatal(err)
+	}
+	epochs, err := os.ReadDir(filepath.Join(dir, "r"))
+	if err != nil || len(epochs) != 1 {
+		t.Fatalf("epoch directories = %v, %v", epochs, err)
+	}
+	return st, dir, filepath.Join(dir, "r", epochs[0].Name())
 }

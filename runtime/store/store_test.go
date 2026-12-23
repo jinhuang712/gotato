@@ -168,10 +168,7 @@ func TestFileStoreInstanceReadsATornRowAsNotAlive(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
-	st, err := store.NewFileStore(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	st := openDir(t, dir)
 	if err := st.Beat(ctx, store.InstanceRow{ID: "dead"}, time.Hour); err != nil {
 		t.Fatal(err)
 	}

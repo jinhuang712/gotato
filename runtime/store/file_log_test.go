@@ -22,10 +22,7 @@ func TestFileStoreRefusesAWriteWithoutEntries(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "r", epochs[0].Name(), damaged), []byte(`{}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	st, err := store.NewFileStore(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	st := openDir(t, dir)
 	ctx := t.Context()
 	for call, do := range map[string]func() error{
 		"Load":   func() error { _, err := st.Load(ctx, "r"); return err },

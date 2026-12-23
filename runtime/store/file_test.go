@@ -24,10 +24,7 @@ func TestFileStoreListReadsOnlyTheLastWrite(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
-	st, err := store.NewFileStore(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	st := openDir(t, dir)
 	if err := st.Create(ctx, "r", []record.Entry{fileEntry(1, core.EventKindSessionCreated)}, fileSummary(1)); err != nil {
 		t.Fatal(err)
 	}
@@ -64,20 +61,9 @@ func TestFileStoreListReadsOnlyTheLastWrite(t *testing.T) {
 func TestFileStoreDeleteForgetsARecordWhoseFilesStay(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	dir := t.TempDir()
-	st, err := store.NewFileStore(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := st.Create(ctx, "r", []record.Entry{fileEntry(1, core.EventKindSessionCreated)}, fileSummary(1)); err != nil {
-		t.Fatal(err)
-	}
-	epochs, _ := filepath.Glob(filepath.Join(dir, "r", "*"))
-	if len(epochs) != 1 {
-		t.Fatalf("found %d epoch directories", len(epochs))
-	}
+	st, dir, epoch := oneRecord(t)
 	// A directory nobody may write to keeps its files from being removed.
-	if err := os.Chmod(epochs[0], 0o500); err != nil {
+	if err := os.Chmod(epoch, 0o500); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
@@ -89,7 +75,7 @@ func TestFileStoreDeleteForgetsARecordWhoseFilesStay(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root removes files from any directory")
 	}
-	err = st.Delete(ctx, "r")
+	err := st.Delete(ctx, "r")
 	if err == nil {
 		t.Fatal("Delete removed files from a read-only directory")
 	}
@@ -194,10 +180,7 @@ func TestFileStoreRoundTripContinuesHistory(t *testing.T) {
 func TestFileStoreListSurfacesUnreadableSession(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	st, err := store.NewFileStore(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	st := openDir(t, dir)
 	if err := os.Mkdir(filepath.Join(dir, "broken"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -214,10 +197,7 @@ func TestFileStoreListSurfacesUnreadableSession(t *testing.T) {
 func TestFileStoreStrayFileInRecordDirIsAnError(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	st, err := store.NewFileStore(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	st := openDir(t, dir)
 	if err := os.Mkdir(filepath.Join(dir, "r"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +205,7 @@ func TestFileStoreStrayFileInRecordDirIsAnError(t *testing.T) {
 	if err := os.WriteFile(stray, []byte(`{}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err = st.Load(context.Background(), "r")
+	_, err := st.Load(context.Background(), "r")
 	if err == nil || errors.Is(err, record.ErrNotFound) || !strings.Contains(err.Error(), stray) {
 		t.Fatalf("want an error naming %s, got %v", stray, err)
 	}
@@ -237,10 +217,7 @@ func TestFileStoreListDoesNotDecodeTheEntriesOfTheLastWrite(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
-	st, err := store.NewFileStore(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	st := openDir(t, dir)
 	if err := st.Create(ctx, "r", []record.Entry{fileEntry(1, core.EventKindSessionCreated)}, fileSummary(1)); err != nil {
 		t.Fatal(err)
 	}

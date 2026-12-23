@@ -52,10 +52,7 @@ func TestFileStoreSweepsOldLeftoversAtOpen(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
-	first, err := store.NewFileStore(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	first := openDir(t, dir)
 	if err := first.Create(ctx, "r", []record.Entry{fileEntry(1, core.EventKindSessionCreated)}, fileSummary(1)); err != nil {
 		t.Fatal(err)
 	}
@@ -77,10 +74,7 @@ func TestFileStoreSweepsOldLeftoversAtOpen(t *testing.T) {
 	touchFile(t, youngTmp, time.Minute)
 
 	// A second store on the same directory, as another process would open it.
-	second, err := store.NewFileStore(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	second := openDir(t, dir)
 	for _, p := range []string{oldCreating, oldDeleted, oldTmp} {
 		if exists(p) {
 			t.Errorf("%s survived the sweep", p)
@@ -110,28 +104,13 @@ func TestFileStoreSweepsOldLeftoversAtOpen(t *testing.T) {
 func TestFileStoreSweepsOldTempFilesOfARecord(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	dir := t.TempDir()
-	st, err := store.NewFileStore(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := st.Create(ctx, "r", []record.Entry{fileEntry(1, core.EventKindSessionCreated)}, fileSummary(1)); err != nil {
-		t.Fatal(err)
-	}
-	epochs, err := os.ReadDir(filepath.Join(dir, "r"))
-	if err != nil || len(epochs) != 1 {
-		t.Fatalf("epoch directories = %v, %v", epochs, err)
-	}
-	epoch := filepath.Join(dir, "r", epochs[0].Name())
+	_, dir, epoch := oneRecord(t)
 	oldTmp := filepath.Join(epoch, ".tmp-old")
 	youngTmp := filepath.Join(epoch, ".tmp-young")
 	touchFile(t, oldTmp, 48*time.Hour)
 	touchFile(t, youngTmp, time.Minute)
 
-	other, err := store.NewFileStore(dir) // another process, with a cold cache
-	if err != nil {
-		t.Fatal(err)
-	}
+	other := openDir(t, dir) // another process, with a cold cache
 	loaded, err := other.Load(ctx, "r")
 	if err != nil || loaded.Seq != 1 {
 		t.Fatalf("Load = head %d, %v", loaded.Seq, err)
@@ -151,10 +130,7 @@ func TestFileStoreIgnoresUnlinkedTempFiles(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
-	st, err := store.NewFileStore(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	st := openDir(t, dir)
 	writer, err := store.CreateWriter(ctx, st, record.New(record.WithID("r1")), "instance-a")
 	if err != nil {
 		t.Fatal(err)
