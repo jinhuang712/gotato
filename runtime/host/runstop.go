@@ -1,48 +1,16 @@
 package host
 
-import (
-	"context"
-	"sync"
-
-	"github.com/jinhuang712/gotato/models"
-)
-
-// runStop holds the stop, settle and RunID state of one admitted Run.
-// It is embedded in runHandle; its mutex also guards the handle's non-I/O state.
-type runStop struct {
-	// mu guards the state of the Run, and is never held across a call that may
-	// read or write the store, so a call that takes it alone answers at once.
-	mu      sync.Mutex
-	runID   models.RunID
-	abort   func()
-	cancel  context.CancelFunc
-	stopped bool
-	// settled says the Run the handle admitted has ended and only its save and
-	// release remain (or a follow-on Run is to take its place). A stop that
-	// arrives now is not for that Run: stopNext keeps it for the follow-on Run.
-	settled  bool
-	stopNext bool
-	// drained says the drain stopped this Run at its deadline.
-	drained bool
-}
-
-// attachAbort installs the started-Run cancellation path. Until it is
-// installed, cancel stops the pre-start wait instead.
-func (s *runStop) attachAbort(abort func()) {
-	s.mu.Lock()
-	s.abort = abort
-	s.mu.Unlock()
-}
+import "github.com/jinhuang712/gotato/models"
 
 // abortIfStopped aborts a Run that was stopped before its live Session had a
 // Run to abort: Session.Abort is a no-op until the Run starts. The run-start
 // hook that startRun installs calls it.
-func (s *runStop) abortIfStopped() {
-	s.mu.Lock()
-	stopped, abort := s.stopped, s.abort
-	s.mu.Unlock()
-	if stopped && abort != nil {
-		abort()
+func (h *runHandle) abortIfStopped() {
+	h.mu.Lock()
+	stopped, live := h.run.stopped, h.run.live
+	h.mu.Unlock()
+	if stopped && live != nil {
+		live.Abort()
 	}
 }
 
@@ -57,31 +25,30 @@ func (s *runStop) abortIfStopped() {
 // Session lock or loading the Session.
 //
 // A stop of a Run that has settled is kept for the Run that follows it.
-func (s *runStop) stop() { s.stopRun("") }
+func (h *runHandle) stop() { h.stopRun("") }
 
 // stopRun is stop for the Run runID alone. It reports false, and stops nothing,
 // when that Run is not the one going: it has settled, or it is another one. An
 // empty runID is whatever Run the handle has.
 // [CONCURRENCY] the Run is named and stopped in one step under mu, so the Run that follows the one named is never stopped for it.
-func (s *runStop) stopRun(runID models.RunID) bool {
-	s.mu.Lock()
-	if runID != "" && (s.settled || s.runID != runID) {
-		s.mu.Unlock()
+func (h *runHandle) stopRun(runID models.RunID) bool {
+	h.mu.Lock()
+	run := &h.run
+	if runID != "" && (run.settled || run.id != runID) {
+		h.mu.Unlock()
 		return false
 	}
-	if s.settled {
-		s.stopNext = true
-		s.mu.Unlock()
+	if run.settled {
+		h.stopNext = true
+		h.mu.Unlock()
 		return true
 	}
-	s.stopped = true
-	abort := s.abort
-	cancel := s.cancel
-	s.mu.Unlock()
-	switch {
-	case abort != nil:
-		abort()
-	case cancel != nil:
+	run.stopped = true
+	live, cancel := run.live, run.cancel
+	h.mu.Unlock()
+	if live != nil {
+		live.Abort()
+	} else {
 		cancel()
 	}
 	return true
@@ -89,47 +56,38 @@ func (s *runStop) stopRun(runID models.RunID) bool {
 
 // markSettled says the Run has ended, so a stop that comes now is not for it.
 // [DATA-LOSS] it comes as soon as the Run has ended, or a late AbortRun of it drops the messages it left.
-func (s *runStop) markSettled() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.settled = true
+func (h *runHandle) markSettled() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.run.settled = true
 }
 
 // stopForDrain stops the Run because the drain reached its deadline.
-func (s *runStop) stopForDrain() {
-	s.mu.Lock()
-	s.drained = true
-	s.mu.Unlock()
-	s.stop()
+func (h *runHandle) stopForDrain() {
+	h.mu.Lock()
+	h.drained = true
+	h.mu.Unlock()
+	h.stop()
 }
 
 // going reports whether the Run has started and has not settled.
-func (s *runStop) going() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.runID != "" && !s.settled
+func (h *runHandle) going() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.run.id != "" && !h.run.settled
 }
 
 // stoppedByDrain reports whether the drain stopped this Run.
-func (s *runStop) stoppedByDrain() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.drained
+func (h *runHandle) stoppedByDrain() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.drained
 }
 
 // isStopped reports whether a Stop reached the Run, or came once it had settled
 // and is for what follows it.
-func (s *runStop) isStopped() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.stopped || s.stopNext
-}
-
-// rearmLocked readies the stop state for the Run that follows a settled one.
-// The caller holds mu.
-func (s *runStop) rearmLocked(cancel context.CancelFunc) {
-	s.runID, s.abort, s.cancel = "", nil, cancel
-	// A stop that reached the settled Run is over with it; one that came after
-	// the Run settled is for this one.
-	s.stopped, s.stopNext, s.settled = s.stopNext, false, false
+func (h *runHandle) isStopped() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.run.stopped || h.stopNext
 }

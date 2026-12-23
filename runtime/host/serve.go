@@ -160,8 +160,8 @@ func (st *runState) startRun(ctx, runCtx context.Context) (*core.Session, *compa
 	r, handle := st.r, st.handle
 	onRunStart := withRunStart(func(runID models.RunID) {
 		st.track.set(runID)
-		handle.attachRunID(runID)
-		r.offerPauses(st.sessionID, handle.liveSession())
+		handle.begin(runID)
+		r.offerPauses(st.sessionID, handle.view().live)
 		if handle.paused() && r.closed.Load() {
 			// [LIVENESS] Close looks for paused Runs once, and may have done so before this one held its keys.
 			handle.stop()
@@ -178,7 +178,6 @@ func (st *runState) startRun(ctx, runCtx context.Context) (*core.Session, *compa
 	// still returns the settled (canceled) result. Prompt waits on the
 	// caller's context, not runCtx: a stop that canceled runCtx while the
 	// Session was loading reaches the Run through abortIfStopped instead.
-	handle.attachAbort(live.Abort)
 	handle.attachLive(live)
 	return live, auto, nil
 }

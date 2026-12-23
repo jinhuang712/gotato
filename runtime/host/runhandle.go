@@ -10,86 +10,102 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// latch is a channel that closes once, and knows that it has. It has no lock of
-// its own: mu of the runHandle that holds it guards it, and a goroutine waits on
-// the ch it read under mu. A latch that is to close again is replaced by a new one.
-type latch struct {
-	ch     chan struct{}
-	closed bool
-}
-
-func newLatch() latch { return latch{ch: make(chan struct{})} }
-
-// closeLocked wakes whoever waits on ch, and does nothing once it has.
-// [CONCURRENCY] the caller holds mu, so a Run that starts and one that settles without it close begun once.
-func (l *latch) closeLocked() {
-	if !l.closed {
-		l.closed = true
-		close(l.ch)
-	}
-}
-
-// runHandle is one admitted Run. It exists from admission until the Run
-// settles, so a Run still waiting on the Session lock is visible to
-// AbortSession and to Drain instead of being an untracked inflight slot.
+// runHandle is one admission: the Run it admitted and those that follow it, one
+// after the other, with the messages the one before left. It exists from
+// admission until the last of them is over, so a Run still waiting on the
+// Session lock is visible to AbortSession and to Drain instead of being an
+// untracked inflight slot.
 type runHandle struct {
 	sessionID string
-	runStop
-	// over is closed when the Run is unregistered, after it has released its
-	// Session.
-	over     chan struct{}
-	overOnce sync.Once
-	// begun is closed once the Run has started (runID), or has settled without
-	// (guarded by mu).
-	begun latch
-	// liveMu is held while a message for the Run goes to live, its live Session
-	// while it runs (see messages.go), which may take as long as a store write.
+	// liveMu is held while a message for the Run goes to its live Session, which
+	// may take as long as a store write (messages.go). The live Session changes
+	// under liveMu and mu both, so no message goes to one that is withdrawn, and
+	// is read under either.
 	//
-	// live changes under liveMu and mu both, so no message goes to a Session that
-	// is withdrawn, and is read under either. ready and liveChanged are mu's.
-	// ready is closed once there is a live Session, or the Run is over.
-	// liveChanged is closed, and replaced, whenever live is attached or withdrawn,
-	// its Run starts, or the Run is over.
-	//
-	// Lock order: liveMu, then mu, then the locks of live that no write holds
-	// (core.Session.Pause, Resume and PauseState).
-	liveMu      sync.Mutex
-	live        *core.Session
-	liveChanged chan struct{}
-	ready       latch
+	// Lock order: liveMu, then mu, then the locks of the live Session that no
+	// write holds (core.Session.Pause, Resume and PauseState).
+	liveMu sync.Mutex
 	// next holds the messages a settled Run left in its queues, for the Run that
 	// follows it (guarded by liveMu).
 	next []core.Queued
-	// nextPause are the keys that still held that Run, for the Run that follows
-	// it (guarded by mu). They wait here until that Run has a live Session to
-	// take them, however long it waits for the Session.
+
+	// mu guards what follows, and is never held across a call that may read or
+	// write the store, so a call that takes it alone answers at once.
+	mu  sync.Mutex
+	run handledRun
+	// coming says a live Session is still to come: of the Run, or of the one that
+	// follows it.
+	coming bool
+	// nextPause are the keys that still held the settled Run, for the Run that
+	// follows it. They wait here until that Run has a live Session to take them,
+	// however long it waits for the Session.
 	nextPause heldKeys
+	// stopNext keeps a stop that came once the Run had settled, for the Run that
+	// follows it.
+	stopNext bool
+	// drained says the drain stopped a Run of the handle at its deadline.
+	drained bool
+	// changed is closed, and replaced, when the live Session is attached or
+	// withdrawn and when its Run begins. Once the handle is over it stays closed.
+	changed chan struct{}
+}
+
+// handledRun is the Run a handle has now. The Run that follows is a new value.
+type handledRun struct {
+	// id is empty until the Run has begun.
+	id models.RunID
+	// live is the live Session, while it takes messages.
+	live *core.Session
+	// cancel stops the Run while it has no live Session yet: it waits for the
+	// Session or loads it.
+	cancel  context.CancelFunc
+	stopped bool
+	// settled says the Run has ended and only its save and release remain, or a
+	// Run that follows is to take its place.
+	settled bool
 }
 
 func newRunHandle(sessionID string, cancel context.CancelFunc) *runHandle {
-	h := &runHandle{
+	return &runHandle{
 		sessionID: sessionID,
-		ready:     newLatch(),
-		begun:     newLatch(),
-		over:      make(chan struct{}),
+		run:       handledRun{cancel: cancel},
+		coming:    true,
+		changed:   make(chan struct{}),
 	}
-	h.cancel = cancel
-	return h
 }
 
-// attachRunID records the RunID the Session assigned. The first one wins.
-func (h *runHandle) attachRunID(runID models.RunID) {
+// runView is how a handle stands at one moment.
+type runView struct {
+	// live is the live Session, nil when there is none now, and begun says that
+	// its Run has started.
+	live  *core.Session
+	begun bool
+	// coming says that a live Session is still to come.
+	coming bool
+	// changed closes once the handle stands otherwise, and is closed already when
+	// it is over.
+	changed <-chan struct{}
+}
+
+// expected reports whether a Run goes on the handle or is to come.
+func (v runView) expected() bool { return v.live != nil || v.coming }
+
+// view is how the handle stands now.
+// [LIVENESS] changed is read in one step with the rest, so whoever waits on it misses no change.
+func (h *runHandle) view() runView {
 	h.mu.Lock()
-	if h.runID == "" {
-		h.runID = runID
-		h.begun.closeLocked()
-		h.signalLiveLocked()
-	}
-	h.mu.Unlock()
+	defer h.mu.Unlock()
+	return runView{live: h.run.live, begun: h.run.id != "", coming: h.coming, changed: h.changed}
 }
 
-// attachLive makes the Run's live Session reachable for messages, and gives it
-// the keys that hold the Run from the one before it.
+// changeLocked wakes whoever waits on a view. The caller holds mu.
+func (h *runHandle) changeLocked() {
+	close(h.changed)
+	h.changed = make(chan struct{})
+}
+
+// attachLive makes the Run's live Session reachable for messages and for a stop,
+// and gives it the keys that hold the Run from the one before it.
 // [CONCURRENCY] the keys move under mu, so a resume finds them on the handle or in the live Session, and never in neither.
 func (h *runHandle) attachLive(live *core.Session) {
 	h.liveMu.Lock()
@@ -98,58 +114,16 @@ func (h *runHandle) attachLive(live *core.Session) {
 	defer h.mu.Unlock()
 	seedPause(live, h.nextPause)
 	h.nextPause = nil
-	h.live = live
-	h.ready.closeLocked()
-	h.signalLiveLocked()
+	h.run.live, h.coming = live, false
+	h.changeLocked()
 }
 
-// signalLiveLocked wakes whoever waits for a change of the live Session. The
-// caller holds mu.
-func (h *runHandle) signalLiveLocked() {
-	if h.liveChanged != nil {
-		close(h.liveChanged)
-		h.liveChanged = nil
-	}
-}
-
-// liveChangedLocked returns the channel that closes at the next change of the
-// live Session. The caller holds mu.
-func (h *runHandle) liveChangedLocked() <-chan struct{} {
-	if h.liveChanged == nil {
-		h.liveChanged = make(chan struct{})
-	}
-	return h.liveChanged
-}
-
-// nextLiveChange is liveChangedLocked for a caller that does not hold mu.
-func (h *runHandle) nextLiveChange() <-chan struct{} {
+// begin records the ID of the Run as its live Session starts it.
+func (h *runHandle) begin(runID models.RunID) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.liveChangedLocked()
-}
-
-// awaitChange blocks until changed closes, the Run is over, or ctx ends.
-func (h *runHandle) awaitChange(ctx context.Context, changed <-chan struct{}) error {
-	select {
-	case <-changed:
-		return nil
-	case <-h.over:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-}
-
-// nextLiveChan returns the channel that closes once the Run, or the one that
-// follows it, has a live Session. It is closed when there is one, and nil when
-// none is to come, so nobody goes round and round for it.
-func (h *runHandle) nextLiveChan() <-chan struct{} {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if h.live == nil && h.ready.closed {
-		return nil
-	}
-	return h.ready.ch
+	h.run.id = runID
+	h.changeLocked()
 }
 
 // detachLive withdraws the live Session once its Run has settled, and takes
@@ -166,7 +140,7 @@ func (h *runHandle) nextLiveChan() <-chan struct{} {
 func (h *runHandle) detachLive(follow func([]core.Queued) bool) (notices []core.Queued) {
 	h.liveMu.Lock()
 	defer h.liveMu.Unlock()
-	live := h.live
+	live := h.run.live
 	var left []core.Queued
 	if live != nil {
 		notices, left = splitNotices(takeQueued(live))
@@ -176,16 +150,22 @@ func (h *runHandle) detachLive(follow func([]core.Queued) bool) (notices []core.
 	followed := len(left) > 0 && follow(left)
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.live = nil
+	h.run.live = nil
 	if followed {
-		h.next, h.nextPause = left, takePause(live)
-		h.ready = newLatch()
-	} else {
-		h.ready.closeLocked()
+		h.next, h.nextPause, h.coming = left, takePause(live), true
 	}
-	h.begun.closeLocked()
-	h.signalLiveLocked()
+	h.changeLocked()
 	return notices
+}
+
+// follow makes the handle that of the Run that follows the settled one, which
+// cancel stops. A stop that reached the settled Run is over with it, and one that
+// came after is for this one.
+func (h *runHandle) follow(cancel context.CancelFunc) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.run = handledRun{cancel: cancel, stopped: h.stopNext}
+	h.stopNext = false
 }
 
 // takeNext returns the leftovers the settled Run handed over, once. The keys
@@ -204,7 +184,7 @@ func (h *runHandle) takeNext() []core.Queued {
 func (h *runHandle) paused() bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return len(h.nextPause) > 0 || (h.live != nil && len(h.live.PauseState().Keys) > 0)
+	return len(h.nextPause) > 0 || (h.run.live != nil && len(h.run.live.PauseState().Keys) > 0)
 }
 
 // resumeUnder releases key for a caller that names the Run runID, wherever the
@@ -219,8 +199,8 @@ func (h *runHandle) resumeUnder(runID models.RunID, key string, admit func() err
 		return core.PauseState{}, err
 	}
 	defer done()
-	if h.live != nil {
-		return h.live.Resume(runID, key)
+	if h.run.live != nil {
+		return h.run.live.Resume(runID, key)
 	}
 	if _, held := h.nextPause[key][runID]; !held {
 		return core.PauseState{}, ErrNoRun
@@ -229,65 +209,34 @@ func (h *runHandle) resumeUnder(runID models.RunID, key string, admit func() err
 	return core.PauseState{}, nil
 }
 
-// finish says the Run is over, so a message that waited for its live Session
-// stops waiting. Keys that no Run came to take go with it.
+// finish says the handle is over, so whoever waits for a live Session stops
+// waiting. Keys that no Run came to take go with it.
 func (h *runHandle) finish() {
 	h.liveMu.Lock()
 	defer h.liveMu.Unlock()
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.nextPause = nil
-	h.ready.closeLocked()
-	h.signalLiveLocked()
-}
-
-// hasLive reports whether the Run has a live Session now.
-func (h *runHandle) hasLive() bool { return h.liveSession() != nil }
-
-// liveSession is the live Session the Run has now, nil when it has none.
-func (h *runHandle) liveSession() *core.Session {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.live
+	h.run.live, h.coming, h.nextPause = nil, false, nil
+	close(h.changed)
 }
 
 // startedSession returns the live Session once its Run has started, waiting for
 // the Run that follows a settled one too. It fails with ErrNoRun when no Run is
 // left to start.
+// [CONCURRENCY] a live Session is reachable a moment before its Run starts, and a pause then would find no Run to hold.
 func (h *runHandle) startedSession(ctx context.Context) (*core.Session, error) {
 	for {
-		live, wait := h.started()
-		if wait == nil {
-			if live == nil {
-				return nil, ErrNoRun
-			}
-			return live, nil
-		}
-		select {
-		case <-wait:
-		case <-h.over:
+		view := h.view()
+		switch {
+		case !view.expected():
 			return nil, ErrNoRun
-		case <-ctx.Done():
-			return nil, ctx.Err()
+		case view.live != nil && view.begun:
+			return view.live, nil
+		}
+		if err := awaitAny(ctx, view.changed); err != nil {
+			return nil, err
 		}
 	}
-}
-
-// started returns the live Session whose Run has started, or the channel that
-// closes once there may be one: neither when no Run is left to start.
-// [CONCURRENCY] a live Session is reachable a moment before its Run starts, and a pause then would find no Run to hold.
-func (h *runHandle) started() (live *core.Session, wait <-chan struct{}) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	switch {
-	case h.live != nil && h.runID != "":
-		return h.live, nil
-	case h.live != nil:
-		return nil, h.begun.ch
-	case h.ready.closed:
-		return nil, nil
-	}
-	return nil, h.ready.ch
 }
 
 // onRun calls do with the live Session once its Run has started, or fails as
@@ -310,7 +259,7 @@ func (h *runHandle) onRun(ctx context.Context, do func(*core.Session) error) err
 func (h *runHandle) whileLive(live *core.Session, do func(*core.Session) error) (called bool, err error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.live != live {
+	if h.run.live != live {
 		return false, nil
 	}
 	return true, do(live)
@@ -322,9 +271,9 @@ func (h *runHandle) setMetadata(ctx context.Context, metadata map[string]string)
 	defer h.liveMu.Unlock()
 	// [OWNERSHIP] a detached or unsaved Run leaves the write to the persistent path.
 	switch {
-	case h.live == nil:
+	case h.run.live == nil:
 		return models.ErrorOf(models.CodeInvalidState, "host: the run is over")
-	case !h.live.Transcript().Capabilities().Durable:
+	case !h.run.live.Transcript().Capabilities().Durable:
 		return models.ErrorOf(models.CodeInvalidState, "host: the run is not saved")
 	}
 	events := make([]core.Event, 0, len(metadata))
@@ -333,7 +282,7 @@ func (h *runHandle) setMetadata(ctx context.Context, metadata map[string]string)
 			Header: core.NewHeader(models.SessionID(h.sessionID), "", 0), Key: key, Value: metadata[key],
 		})
 	}
-	_, err := writeEvents(ctx, h.live, events)
+	_, err := writeEvents(ctx, h.run.live, events)
 	return err
 }
 
@@ -342,7 +291,7 @@ func (h *runHandle) setMetadata(ctx context.Context, metadata map[string]string)
 func (h *runHandle) send(ctx context.Context, kind MessageKind, message models.Message) error {
 	h.liveMu.Lock()
 	defer h.liveMu.Unlock()
-	live := h.live
+	live := h.run.live
 	if live == nil {
 		return models.ErrorOf(models.CodeInvalidState, "host: the run is over")
 	}
@@ -361,23 +310,24 @@ func (h *runHandle) send(ctx context.Context, kind MessageKind, message models.M
 func (h *runHandle) withdraw(id models.MessageID) (models.Message, error) {
 	h.liveMu.Lock()
 	defer h.liveMu.Unlock()
-	if h.live == nil {
+	if h.run.live == nil {
 		return models.Message{}, ErrNoRun
 	}
-	return withdraw(h.live, id)
+	return withdraw(h.run.live, id)
 }
 
 // retargetHandle moves an admitted Run to the Session ID it turned out to own.
 // A Run registers before its Session is loaded, so a newly created Session's
 // generated ID has to be attached afterwards.
 func (r *Runner) retargetHandle(handle *runHandle, sessionID string) {
-	r.runs.Move(handle, handle.sessionID, sessionID)
+	admitted := handle.sessionID
 	handle.sessionID = sessionID
+	r.runs.Move(handle, admitted, sessionID)
 }
 
-// unregisterHandle drops an admitted Run and its RunID mapping.
+// unregisterHandle drops an admitted Run that is over.
+// [LIVENESS] it leaves the table first, so a call that the end wakes does not find it again and wait for good.
 func (r *Runner) unregisterHandle(handle *runHandle) {
-	handle.finish()
-	defer handle.overOnce.Do(func() { close(handle.over) })
 	r.runs.Remove(handle, handle.sessionID)
+	handle.finish()
 }

@@ -24,9 +24,9 @@ func TestStartedSessionWaitsForTheRunToStart(t *testing.T) {
 		change func(*runHandle)
 		want   error
 	}{
-		"started": {func(h *runHandle) { h.attachRunID("run-1") }, nil},
+		"started": {func(h *runHandle) { h.begin("run-1") }, nil},
 		"settled": {func(h *runHandle) { h.detachLive(func([]core.Queued) bool { return false }) }, ErrNoRun},
-		"over":    {func(h *runHandle) { h.liveMu.Lock(); h.live = nil; h.liveMu.Unlock(); close(h.over) }, ErrNoRun},
+		"over":    {func(h *runHandle) { h.finish() }, ErrNoRun},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -35,7 +35,7 @@ func TestStartedSessionWaitsForTheRunToStart(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = live.Close(context.Background()) }()
-			h := &runHandle{ready: newLatch(), begun: newLatch(), over: make(chan struct{})}
+			h := newRunHandle("", func() {})
 			h.attachLive(live)
 			short, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
 			defer cancel()
@@ -67,9 +67,9 @@ func TestStartedSessionWaitsForTheRunThatFollows(t *testing.T) {
 		return live
 	}
 	first, second := newLive(), newLive()
-	h := &runHandle{ready: newLatch(), begun: newLatch(), over: make(chan struct{})}
+	h := newRunHandle("", func() {})
 	h.attachLive(first)
-	h.attachRunID("run-1")
+	h.begin("run-1")
 	if err := first.FollowUp(ctx, models.UserMessage("left")); err != nil {
 		t.Fatal(err)
 	}
@@ -83,11 +83,11 @@ func TestStartedSessionWaitsForTheRunThatFollows(t *testing.T) {
 	}
 	h.detachLive(func([]core.Queued) bool { return true })
 	waits("before the handle is armed again")
-	(*Runner)(nil).rearm(h, func() {})
+	h.follow(func() {})
 	waits("before the live Session is there")
 	h.attachLive(second)
 	waits("before the Run starts")
-	h.attachRunID("run-2")
+	h.begin("run-2")
 	if live, err := h.startedSession(ctx); err != nil || live != second {
 		t.Fatalf("startedSession = %p, %v; want the second live Session %p", live, err, second)
 	}
@@ -176,16 +176,16 @@ func TestTheKeysOfASettledRunWaitOnItsHandle(t *testing.T) {
 		{"still attached", func(*runHandle) {}},
 		{"detached", func(h *runHandle) { h.detachLive(func([]core.Queued) bool { return true }) }},
 		{"messages taken", func(h *runHandle) { h.takeNext() }},
-		{"armed again", func(h *runHandle) { (*Runner)(nil).rearm(h, func() {}) }},
+		{"armed again", func(h *runHandle) { h.follow(func() {}) }},
 		{"attached again", func(h *runHandle) { h.attachLive(newLive()) }},
 	}
 	for last := range steps {
 		t.Run(steps[last].name, func(t *testing.T) {
 			t.Parallel()
-			h := &runHandle{ready: newLatch(), begun: newLatch(), over: make(chan struct{})}
+			h := newRunHandle("", func() {})
 			live := newLive()
 			h.attachLive(live)
-			h.attachRunID("run-1")
+			h.begin("run-1")
 			// No Run begins, so the Session hands on what it was given.
 			seedPause(live, heldKeys{"user": {"run-1": {}}, "parent": {"run-1": {}}})
 			if err := live.FollowUp(ctx, models.UserMessage("left")); err != nil {
@@ -226,7 +226,7 @@ func TestAnInterruptWaitsForTheRunToBegin(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = live.Close(ctx) })
-	h := &runHandle{ready: newLatch(), begun: newLatch(), over: make(chan struct{})}
+	h := newRunHandle("", func() {})
 	h.attachLive(live)
 	offered := make(chan error, 1)
 	go func() {
@@ -241,7 +241,7 @@ func TestAnInterruptWaitsForTheRunToBegin(t *testing.T) {
 		t.Fatalf("the message is offered again at once (%v), before anything changed", err)
 	case <-time.After(20 * time.Millisecond):
 	}
-	h.attachRunID("run-1")
+	h.begin("run-1")
 	select {
 	case err := <-offered:
 		if err != nil {
@@ -259,18 +259,17 @@ func TestAnAbortByIDNeverStopsTheRunThatFollows(t *testing.T) {
 	t.Parallel()
 	for range 50000 {
 		r := &Runner{runs: runs.New[*runHandle, *warmCopy]()}
-		h := &runHandle{sessionID: "s", ready: newLatch(), begun: newLatch(), over: make(chan struct{})}
+		h := newRunHandle("s", func() {})
 		if _, _, err := r.runs.Admit(h, "s", runs.Memory[*warmCopy]{}, nil); err != nil {
 			t.Fatal(err)
 		}
 		var ofSecond atomic.Bool
-		h.attachRunID("run-1")
-		h.attachAbort(func() {})
+		h.begin("run-1")
 		var both sync.WaitGroup
 		both.Go(func() { r.abortSession("s", "run-1") })
 		both.Go(func() {
 			h.markSettled()
-			r.rearm(h, func() { ofSecond.Store(true) })
+			h.follow(func() { ofSecond.Store(true) })
 		})
 		both.Wait()
 		if h.isStopped() || ofSecond.Load() {

@@ -39,7 +39,7 @@ func (r *Runner) followOn(ctx context.Context, handle *runHandle, next []core.Qu
 	// it, and stop through the handle as any Run does.
 	// [LIVENESS] the following Runs outlive the request that started the first, and stop through the handle.
 	runCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	r.rearm(handle, cancel)
+	handle.follow(cancel)
 	go func() {
 		defer release()
 		defer r.unregisterHandle(handle)
@@ -55,17 +55,8 @@ func (r *Runner) followOn(ctx context.Context, handle *runHandle, next []core.Qu
 			_, _ = st.serve(runCtx, runCtx)
 			next = handle.takeNext()
 			if len(next) > 0 {
-				r.rearm(handle, cancel)
+				handle.follow(cancel)
 			}
 		}
 	}()
-}
-
-// rearm makes the handle the admitted Run's again for the Run that follows: no
-// RunID yet, not begun and no way to stop it yet, and the stop of the settled Run cleared.
-func (r *Runner) rearm(handle *runHandle, cancel context.CancelFunc) {
-	handle.mu.Lock()
-	handle.rearmLocked(cancel)
-	handle.begun = newLatch()
-	handle.mu.Unlock()
 }

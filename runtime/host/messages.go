@@ -208,20 +208,20 @@ func (r *Runner) queueOnce(ctx context.Context, request MessageRequest, message 
 // more, it waits for the live Session to change and reports no error.
 func sendToRun(ctx context.Context, handle *runHandle, request MessageRequest, message models.Message) (bool, error) {
 	// [LIVENESS] the change to wait for is the next one from before the message is offered: one that comes right after the refusal would else be missed, and the wait last until the end of a paused Run.
-	changed := handle.nextLiveChange()
+	changed := handle.view().changed
 	err := handle.send(ctx, request.Kind, message)
 	switch {
 	case err == nil:
 		return true, nil
 	case !gone(err):
 		return false, err
-	case !handle.hasLive():
+	case handle.view().live == nil:
 		return false, nil
 	}
 	// The live Session refuses the message while it is still attached, such as an
 	// Interrupt after the Run settled or before it begins: wait for that to change
 	// instead of asking again at once.
-	return false, handle.awaitChange(ctx, changed)
+	return false, awaitAny(ctx, changed)
 }
 
 // endingRun waits for a Run of the Session on this Instance that no longer
@@ -234,15 +234,18 @@ func (r *Runner) endingRun(ctx context.Context, sessionID string) (bool, error) 
 	}
 	var changes []<-chan struct{}
 	for _, handle := range handles {
-		// [LIVENESS] the Run that follows on this handle takes messages before the handle is over, which a paused one is not until its resume.
-		changes = append(changes, handle.over, handle.nextLiveChan())
+		view := handle.view()
+		if view.live != nil {
+			// [LIVENESS] the Run that follows takes messages before the handle is over, which a paused one is not until its resume.
+			return true, nil
+		}
+		changes = append(changes, view.changed)
 	}
-	return true, awaitAny(ctx, changes)
+	return true, awaitAny(ctx, changes...)
 }
 
-// awaitAny blocks until one of changes closes, or ctx ends. A nil channel never
-// closes.
-func awaitAny(ctx context.Context, changes []<-chan struct{}) error {
+// awaitAny blocks until one of changes closes, or ctx ends.
+func awaitAny(ctx context.Context, changes ...<-chan struct{}) error {
 	cases := make([]reflect.SelectCase, 0, len(changes)+1)
 	for _, change := range append(changes, ctx.Done()) {
 		cases = append(cases, reflect.SelectCase{Dir: reflect.SelectRecv, Chan: reflect.ValueOf(change)})
@@ -278,7 +281,7 @@ func (r *Runner) liveRun(ctx context.Context, sessionID string) (*runHandle, err
 	if err := r.reachStore(ctx, sessionID); err != nil {
 		return nil, err
 	}
-	if handle.hasLive() {
+	if handle.view().live != nil {
 		return handle, nil
 	}
 	// The Run ended during the read, and another may be going.
@@ -316,7 +319,7 @@ func (r *Runner) findLiveRun(ctx context.Context, sessionID string) (*runHandle,
 		// The Runs that wait for the Session take it in turn, and the one that is
 		// first here may be the last to: a Run that follows another waits behind
 		// those that waited before it.
-		if err := awaitAny(ctx, coming); err != nil {
+		if err := awaitAny(ctx, coming...); err != nil {
 			return nil, err
 		}
 	}
@@ -324,11 +327,12 @@ func (r *Runner) findLiveRun(ctx context.Context, sessionID string) (*runHandle,
 
 func liveOrComing(handles []*runHandle) (live *runHandle, coming []<-chan struct{}) {
 	for _, handle := range handles {
-		if handle.hasLive() {
+		view := handle.view()
+		if view.live != nil {
 			return handle, nil
 		}
-		if next := handle.nextLiveChan(); next != nil {
-			coming = append(coming, next)
+		if view.coming {
+			coming = append(coming, view.changed)
 		}
 	}
 	return nil, coming

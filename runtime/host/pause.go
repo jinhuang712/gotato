@@ -89,7 +89,7 @@ func (r *Runner) awaitPause(ctx context.Context, sessionID string, ask *pauseAsk
 		if going != nil {
 			r.offerPauses(sessionID, going)
 		}
-		if err := awaitAny(ctx, append(changes, ask.answered)); err != nil {
+		if err := awaitAny(ctx, append(changes, ask.answered)...); err != nil {
 			return err
 		}
 	}
@@ -102,12 +102,12 @@ func (r *Runner) awaitPause(ctx context.Context, sessionID string, ask *pauseAsk
 // not count.
 func (r *Runner) runsToCome(sessionID string) (going *core.Session, changes []<-chan struct{}) {
 	for _, handle := range r.runs.Of(sessionID) {
-		if handle.nextLiveChan() == nil {
-			continue
+		view := handle.view()
+		if view.expected() {
+			changes = append(changes, view.changed)
 		}
-		changes = append(changes, handle.over, handle.nextLiveChange())
-		if live := handle.liveSession(); live != nil {
-			going = live
+		if view.live != nil {
+			going = view.live
 		}
 	}
 	return going, changes
@@ -157,7 +157,7 @@ func (r *Runner) ResumeSession(ctx context.Context, sessionID string, runID mode
 			return state, err
 		}
 	}
-	if !slices.ContainsFunc(handles, (*runHandle).hasLive) {
+	if !slices.ContainsFunc(handles, func(handle *runHandle) bool { return handle.view().live != nil }) {
 		// The one named may go on another Instance.
 		return core.PauseState{}, r.noRunHere(ctx, sessionID)
 	}
