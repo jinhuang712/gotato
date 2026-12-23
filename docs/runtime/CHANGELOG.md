@@ -112,6 +112,9 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Fixed: An MCP tool that a team renamed to the name of another one is checked against its own entry in the server's list.
 - Fixed: A connection to an MCP server that comes up after `ToolSet.Close` no longer holds up the other callers while its process ends.
 - Changed: `ToolSet.Skipped` is empty between a new connection and its first list, since nothing is known of the server then.
+- Breaking: Three reasons in Events have types: `core.MessageDropped.Why` is a `core.DropWhy`, `core.MessageRejected.Why` a `core.RejectWhy` and `core.SessionUnloaded.Why` a `core.UnloadWhy`, each with its constants; each was a `string`. The JSON is the same.
+- Breaking: A second `core.WithReadBack` fails `NewSession`, as every other single-valued option does, where the last one won; `core.WithToolFilter(nil)` fails too, where it was ignored.
+- Changed: A nil `context.Context` is no longer replaced by `context.Background()`.
 
 <a id="runtime-changelog-monorepo"></a>
 ### Monorepo
@@ -135,6 +138,17 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Fixed: `core` IDs separate the process nonce and counter with a hyphen (`prefix-nonce-counter`), `core` tool schema validation recurses into array `items` schemas, `host.SessionIDFromContext` exposes the active Session ID to `core.ToolSource` implementations, and `core.NewHeader` and host clock timestamps are emitted uniformly in UTC.
 - Added: `host.MessageRequest.QueueOnly` refuses an idle Session with `host.ErrNoRun` instead of launching an unmanaged synchronous Run, letting callers that manage Run admission enqueue into a live Run without racing an idle transition.
 - Added: `host.CreateSessionRequest.CacheKey` overrides the default per-Session prompt cache key on creation so fresh parallel Sessions sharing a static prefix can hit the same provider prompt cache bucket.
+- Fixed: Only the end of its own context makes a Run `canceled` or `deadline_exceeded`; a model or an extension that returned a context error of its own made it so, though nobody had stopped the Run, and it now is `failed`.
+- Fixed: A write or an extension that stops because the Run's context ended gives the Run that status and code; the Run failed with `store_failure` or `extension_failure`.
+- Fixed: A Run fails when the reply that an Interrupt cut short cannot be kept; it went on without it.
+- Fixed: A Turn builds its request again after an advisory `TurnPreparer` that rewrote the Transcript and then failed; it sent the old one.
+- Changed: `Session.Notice` with a context that has ended is refused and not run, as `Steer` and `FollowUp` are; the notice was queued.
+- Changed: `Prompt` and `Continue` with a context that has ended are refused as `canceled` or `deadline_exceeded` also on a Session that closes; it was `session_closing` or `session_closed`.
+- Changed: A live Session is `busy` while `InspectContext` runs, and is `closed` only once `Done` is; it said `idle`, and it said `closed` before its last Event was sent.
+- Fixed: The `enum` of a Tool's schema may hold lists and objects, which the check always refused, and a refusal writes the allowed values as JSON.
+- Changed: Of two wrong arguments, the refusal of a Tool call names the first by name; it named either.
+- Changed: A Transcript whose `Capabilities` panics fails a Run only when a Tool Result has to be stored apart.
+- Changed: An ID that holds a space or a control character outside ASCII gets no ref, as one that holds a space did not.
 
 <a id="runtime-changelog-streams-and-the-file"></a>
 ### Streams and the file store
@@ -149,6 +163,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Changed: `FileDefinitions` syncs a definition before its save returns, and removes what a cut-off save left behind.
 - Changed: An error to which a store gave a code keeps it on every write, a store that ran out of its own time is a `store_failure`, and an Event that cannot be encoded is none.
 - Changed: `storetest` fills every field of its samples, so a store that forgets a field on `Append`, does not know the Checkpoint of a rewind or refuses a wrong position with an error of its own now fails. An adapter that passed before may fail.
+- Fixed: A subscriber that reads slowly gets the `session_unloaded` that ends a Session's stream; it could be lost.
 
 <a id="runtime-changelog-http-api"></a>
 ### HTTP API

@@ -87,7 +87,7 @@ A failure inside a Run is handled where it is, and only some end the Run.
  write fails ───────▶ Run ends: failed, store_failure
 ```
 
-A tool is something the model uses, so its failure is information for the model, not a reason to stop. The model, the store and the caller's own context are the Run's foundations, so a failure there ends it. A Run that started and settled is returned together with its error: a caller that returns on `err != nil` would throw a settled Run away.
+A tool is something the model uses, so its failure is information for the model, not a reason to stop. The model, the store and the caller's own context are the Run's foundations, so a failure there ends it. Only the end of the Run's own context makes a Run canceled or past its deadline: a model or an extension that returns a context error of its own has failed. A Run that started and settled is returned together with its error: a caller that returns on `err != nil` would throw a settled Run away.
 
 <a id="runtime-spec-errors-failure-behavior-by"></a>
 ## Failure behavior by case
@@ -160,4 +160,4 @@ The rule has one door: an error is public only if its maker says so by implement
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guideline [A failure stays local](../DESIGNS.md#a-failure-stays-local), *Runs* and *Status codes and errors*, and decisions *The runtime sets whether an error ran and whether a retry may succeed*, *When the hash missed, the answer names the writer*, *A limit guards a real failure, and sizes follow the model's window* and *The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API*.
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->
