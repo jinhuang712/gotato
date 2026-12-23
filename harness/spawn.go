@@ -134,8 +134,8 @@ type spawnLaunch struct {
 
 func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress models.ToolProgressFunc) (models.ToolResult, error) {
 	startedAt := time.Now()
-	if !h.orch.acquireSpawnSlot() {
-		return failedToolResult(fmt.Sprintf("Maximum concurrent spawned sessions (%d) reached; wait for existing work to finish.", maxConcurrentSpawns)), nil
+	if refusal := h.orch.admitSpawn(req.callerID, req.plan.mode); refusal != "" {
+		return failedToolResult(refusal), nil
 	}
 	child, err := h.createSpawnedSession(ctx, req)
 	if err != nil {

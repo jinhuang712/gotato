@@ -2,6 +2,9 @@ package harness
 
 import (
 	"context"
+	"fmt"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -36,6 +39,9 @@ type orchState struct {
 	deliveries map[report]*delivery
 	// held are the reports sent to a parent that has not read them yet.
 	held map[report]*heldReport
+	// woken says no person wrote to a Session since a report or a peer started
+	// a Run of it.
+	woken map[string]bool
 	// reporting lets one delivery or detach of a helper go at a time.
 	reporting keyedLocker
 	// waits holds the sends whose caller waits for the reply.
@@ -54,6 +60,7 @@ func newOrchState() orchState {
 		reports:      map[report]int{},
 		deliveries:   map[report]*delivery{},
 		held:         map[report]*heldReport{},
+		woken:        map[string]bool{},
 		waits:        newSendWaits(),
 	}
 }
@@ -92,9 +99,50 @@ func (o *orchState) takeAutoActivity(sessionID string) bool {
 	return true
 }
 
-func (o *orchState) resetAutoActivity(sessionID string) {
+// wake notes that a report or a peer started a Run of the Session.
+func (o *orchState) wake(sessionID string) {
 	o.mu.Lock()
+	o.woken[sessionID] = true
+	o.mu.Unlock()
+}
+
+// admitSpawn takes a slot for a Session that callerID spawns in mode, or says
+// which limit refuses it.
+func (o *orchState) admitSpawn(callerID, mode string) (refusal string) {
+	if !o.acquireSpawnSlot() {
+		return fmt.Sprintf("Maximum concurrent spawned sessions (%d) reached; wait for existing work to finish.", maxConcurrentSpawns)
+	}
+	// [LIVENESS] a Session that each report wakes to start the next helper would never rest.
+	if mode == contract.SpawnModeNotify && !o.mayExpectReport(callerID) {
+		o.releaseSpawnSlot()
+		return fmt.Sprintf("Nothing was started: this session reached the autonomous activity limit (%d) without human input. Do the work in this run, or end it and wait for the user.", maxAutoActivity)
+	}
+	return ""
+}
+
+// mayExpectReport reports whether the Session may start one more background
+// helper. The report of one started without a person wakes the Session again,
+// so it counts as autonomous activity, and none is started past the cap.
+func (o *orchState) mayExpectReport(sessionID string) bool {
+	o.mu.Lock()
+	woken := o.woken[sessionID]
+	o.mu.Unlock()
+	return !woken || o.takeAutoActivity(sessionID)
+}
+
+// resetAutoActivity lets the Session, to which a person wrote, and those that
+// of says go with it, act on their own again.
+func (o *orchState) resetAutoActivity(sessionID string, of func(id string) bool) {
+	o.mu.Lock()
+	delete(o.woken, sessionID)
 	delete(o.autoActivity, sessionID)
+	counted := slices.Collect(maps.Keys(o.autoActivity))
+	o.mu.Unlock()
+	counted = slices.DeleteFunc(counted, func(id string) bool { return !of(id) })
+	o.mu.Lock()
+	for _, id := range counted {
+		delete(o.autoActivity, id)
+	}
 	o.mu.Unlock()
 }
 
@@ -102,6 +150,7 @@ func (o *orchState) forget(id string) {
 	o.mu.Lock()
 	delete(o.autoActivity, id)
 	delete(o.humanStopped, id)
+	delete(o.woken, id)
 	o.forgetReports(id)
 	o.mu.Unlock()
 	o.waits.abandon(id, "that session was deleted")

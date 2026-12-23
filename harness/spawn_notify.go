@@ -66,7 +66,7 @@ func (h *Harness) deliverNotify(childID, parentID string, status core.RunStatus,
 		return
 	}
 	child := h.reporterFacts(childID)
-	if child.notified || h.orch.detachedFrom(parentID, childID, child) || !h.mayReport(parentID) {
+	if child.notified || h.orch.detachedFrom(parentID, childID, child) || !h.mayReport(parentID, child) {
 		h.orch.releaseReport(key)
 		return
 	}
@@ -81,9 +81,14 @@ func (h *Harness) deliverNotify(childID, parentID string, status core.RunStatus,
 }
 
 // mayReport says whether a report may reach the parent now: not after a person
-// stopped it, and only as often as the cap on autonomous activity lets it.
-func (h *Harness) mayReport(parentID string) bool {
-	return !h.isHumanStopped(h.ctx, parentID) && h.orch.takeAutoActivity(parentID)
+// stopped it, and the reports of a schedule only as often as the cap on
+// autonomous activity lets them. Those of a spawn were counted as it started.
+func (h *Harness) mayReport(parentID string, child facts) bool {
+	if h.isHumanStopped(h.ctx, parentID) {
+		return false
+	}
+	scheduled := child.spawnMode == contract.SpawnModeNotify && child.spawnCall == ""
+	return !scheduled || h.orch.takeAutoActivity(parentID)
 }
 
 // reportSent settles a report whose delivery answered with the message that
@@ -147,6 +152,7 @@ func (h *Harness) deliverToSession(ctx context.Context, targetID string, kind ho
 	}
 	started, err := h.startRunHandle(ctx, targetID, contract.Prompt{Text: text}, nil)
 	if err == nil {
+		h.orch.wake(targetID)
 		return "", started, nil
 	}
 	// [CONCURRENCY] If a concurrent caller started a Run while waking an idle target, queue into that live Run.

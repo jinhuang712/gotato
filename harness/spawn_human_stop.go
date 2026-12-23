@@ -50,11 +50,15 @@ func (h *Harness) abortSession(w http.ResponseWriter, r *http.Request) {
 	h.recovering(h.api).ServeHTTP(w, r)
 }
 
-// clearHumanTurnState resets autonomous-activity budgets, human_stopped marks,
-// and detached spawn depth whenever a human directly drives a Session.
+// clearHumanTurnState resets human_stopped marks and detached spawn depth
+// whenever a human directly drives a Session, and the autonomous-activity
+// budgets of its whole collaboration group.
 func (h *Harness) clearHumanTurnState(ctx context.Context, id string) {
-	h.orch.resetAutoActivity(id)
 	f, err := h.facts(ctx, id)
+	h.orch.resetAutoActivity(id, func(other string) bool {
+		peer, peerErr := h.facts(ctx, other)
+		return err == nil && peerErr == nil && sameCollabGroup(f.collabGroup, peer.collabGroup)
+	})
 	wasStopped := h.orch.clearHumanStopped(id) || h.resetCachedHumanTurn(id)
 	if err != nil {
 		return

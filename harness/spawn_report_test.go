@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
@@ -167,12 +168,12 @@ func TestTheEndOfADaemonKeepsTheReportOfABackgroundHelper(t *testing.T) {
 }
 
 // The reports of helpers that end together reach the parent each once, also
-// more than its queue holds.
+// more than its queue holds and more than the cap on autonomous activity.
 func TestEveryReportOfABatchReachesItsParent(t *testing.T) {
 	t.Parallel()
 	t.Run("while it works", func(t *testing.T) {
 		t.Parallel()
-		s := newHelpers(t, 10, nil)
+		s := newHelpers(t, maxConcurrentSpawns, nil)
 		close(s.release)
 		s.reaches("ended helper", s.n, func() int { return s.n - s.h.orch.activeSpawnSlots() })
 		if got := s.session(s.parent).Helpers; got == 0 {
@@ -183,7 +184,7 @@ func TestEveryReportOfABatchReachesItsParent(t *testing.T) {
 	})
 	t.Run("while it rests", func(t *testing.T) {
 		t.Parallel()
-		s := newHelpers(t, 10, nil)
+		s := newHelpers(t, maxConcurrentSpawns, nil)
 		close(s.answer)
 		eventually(t, "the parent rests", func() bool { return !s.h.isRunning(s.parent) })
 		close(s.release)
@@ -209,5 +210,69 @@ func TestAReportTakenOutOfTheQueueIsNotSentAgain(t *testing.T) {
 	s.h.reconcilePendingNotifies(s.parent)
 	if got := s.reported(s.parent); len(got) != 0 || s.h.orch.pendingReports(s.parent) != 0 {
 		t.Errorf("the parent read %q", got)
+	}
+}
+
+// A Session that every report wakes to start the next helper comes to rest: past
+// the cap the call says why it started none, and no report is withheld.
+func TestAWokenSessionStartsOnlySoManyHelpers(t *testing.T) {
+	t.Parallel()
+	const left = 2
+	var refused atomic.Int32
+	first := make(chan struct{})
+	r, _ := newFuncRig(t, func(ctx context.Context, req models.ModelRequest) (testkit.Script, error) {
+		if strings.Contains(testkit.UserText(req), "bg-worker") {
+			return after(ctx, first, "bg-done")
+		}
+		last := req.Messages[len(req.Messages)-1]
+		if last.ToolResult == nil {
+			return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID(fmt.Sprint("c", len(req.Messages))), ToolID: contract.ToolSpawn, Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "bg-worker", Mode: contract.SpawnModeNotify})}), nil
+		}
+		if strings.Contains(models.TextOf(last)+last.ToolResult.SafeError, "autonomous activity limit") {
+			refused.Add(1)
+		}
+		return testkit.Text("started"), nil
+	}, nil)
+	parent := r.create(t.TempDir()).ID
+	r.completes(parent, contract.Prompt{Text: "start"}, 1)
+	for range maxAutoActivity - left {
+		r.h.orch.takeAutoActivity(parent)
+	}
+	close(first)
+	r.reaches("report", 1+left, func() int { return len(r.reported(parent)) })
+	eventually(t, "a refusal", func() bool { return refused.Load() == 1 })
+	eventually(t, "rest", func() bool { return !r.h.isRunning(parent) && r.h.orch.pendingReports(parent) == 0 })
+	if got := len(r.reported(parent)); got != 1+left {
+		t.Errorf("the parent read %d reports, want %d", got, 1+left)
+	}
+	r.completes(parent, contract.Prompt{Text: "a person"}, 1+1+left+1)
+	r.reaches("report", 1+left+1, func() int { return len(r.reported(parent)) })
+}
+
+// A person who writes to a conversation lets it write to its helpers again.
+func TestAPersonsPromptLetsTheAgentWriteToItsHelpers(t *testing.T) {
+	t.Parallel()
+	r, _ := newFuncRig(t, func(context.Context, models.ModelRequest) (testkit.Script, error) { return testkit.Text("ok"), nil }, nil)
+	parent, other := r.create(t.TempDir()).ID, r.create(t.TempDir()).ID
+	result, err := r.h.runSpawn(t.Context(), models.ToolUse{SessionID: models.SessionID(parent), Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "work"})}, func(string) {})
+	if err != nil || result.Status != models.ToolResultStatusOK {
+		t.Fatalf("spawn = %+v, %v", result, err)
+	}
+	child := result.Metadata[contract.MetaSessionID]
+	for range maxAutoActivity {
+		r.h.orch.takeAutoActivity(child)
+	}
+	send := func() models.ToolResult {
+		req, _ := validateSend(parent, contract.SendArgs{To: child, Message: "more"})
+		got, _ := r.h.dispatchSend(t.Context(), parent, req)
+		return got
+	}
+	r.completes(other, contract.Prompt{Text: "elsewhere"}, 1)
+	if got := send(); got.Status != models.ToolResultStatusFailed {
+		t.Errorf("a prompt to a stranger let it: %+v", got)
+	}
+	r.completes(parent, contract.Prompt{Text: "a person"}, 1)
+	if got := send(); got.Status != models.ToolResultStatusOK {
+		t.Errorf("after the person wrote to the parent: %s", got.SafeError)
 	}
 }
