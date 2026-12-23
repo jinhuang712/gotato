@@ -3,11 +3,11 @@ package mcppool
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
-	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -183,43 +183,52 @@ func TestNullJSONFilesFailWithErrInvalid(t *testing.T) {
 	}
 }
 
-// A write leaves the file whole with its mode, whatever the old one's was, or
-// names the file and leaves no temporary file beside it.
-func TestWriteWholeReplacesTheFileOrLeavesNothing(t *testing.T) {
+// Two Daemons that change the file at once lose no server.
+func TestTwoPoolsLoseNoServer(t *testing.T) {
+	const each = 10
 	dir := t.TempDir()
-	path := filepath.Join(dir, "file.json")
-	if err := os.WriteFile(path, []byte("a longer old text"), 0o644); err != nil {
-		t.Fatal(err)
+	var wg sync.WaitGroup
+	for _, of := range []string{"a", "b"} {
+		p := newPool(t, dir)
+		wg.Go(func() {
+			for i := range each {
+				if _, err := p.Put(contract.MCPServer{Name: fmt.Sprint(of, i), URL: "http://127.0.0.1:1/mcp"}); err != nil {
+					t.Error(err)
+				}
+			}
+		})
 	}
-	if err := writeWhole(path, []byte("new")); err != nil {
-		t.Fatal(err)
+	wg.Wait()
+	if got := len(readWritten(t, filepath.Join(dir, contract.MCPFile)).Servers); got != 2*each {
+		t.Errorf("the file holds %d of %d servers", got, 2*each)
 	}
-	if got, err := os.ReadFile(path); err != nil || string(got) != "new" {
-		t.Errorf("file = %q, %v", got, err)
-	}
-	info, err := os.Stat(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
-		t.Errorf("file mode = %v, want 0600", info.Mode().Perm())
-	}
+}
 
-	// A directory that holds something is never renamed over.
-	taken := filepath.Join(dir, "taken")
-	if err := os.MkdirAll(filepath.Join(taken, "child"), 0o700); err != nil {
+// A change leaves the text of every other server as the person wrote it, and
+// the link by which they keep the file elsewhere.
+func TestAChangeLeavesTheOtherServersAsWritten(t *testing.T) {
+	dir, kept := t.TempDir(), filepath.Join(t.TempDir(), "mcp.json")
+	const theirs = `    "z": {"url": "http://127.0.0.1:1/mcp?a=1&b=2", "note": 1.0},` + "\n" + `    "a": { "command": "x" }`
+	if err := os.WriteFile(kept, []byte("{\n  \"mcpServers\": {\n"+theirs+"\n  }\n}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeWhole(taken, []byte("new")); err == nil || !strings.HasPrefix(err.Error(), "mcp: write "+taken+": ") {
-		t.Errorf("writeWhole over a directory = %v", err)
+	path := filepath.Join(dir, contract.MCPFile)
+	if err := os.Symlink(kept, path); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
 	}
-	if entries, _ := os.ReadDir(dir); len(entries) != 2 {
-		t.Errorf("the directory holds %v, want the file and the directory alone", entries)
+	p := newPool(t, dir)
+	if _, err := p.Put(contract.MCPServer{Name: "m", Command: "y"}); err != nil {
+		t.Fatal(err)
 	}
-
-	// A parent that is a file cannot be made a directory.
-	parent := filepath.Join(path, "sub")
-	if err := writeWhole(filepath.Join(parent, "x"), nil); err == nil || !strings.HasPrefix(err.Error(), "mcp: make "+parent+": ") {
-		t.Errorf("writeWhole under a file = %v", err)
+	off := true
+	if _, err := p.Change("m", contract.ChangeMCPServer{Disabled: &off}); err != nil {
+		t.Fatal(err)
+	}
+	want := "{\n  \"mcpServers\": {\n" + theirs + ",\n    \"m\": {\n      \"command\": \"y\",\n      \"disabled\": true\n    }\n  }\n}\n"
+	if raw, err := os.ReadFile(kept); err != nil || string(raw) != want {
+		t.Errorf("the linked file holds:\n%s\n%v; want:\n%s", raw, err, want)
+	}
+	if to, err := os.Readlink(path); err != nil || to != kept {
+		t.Errorf("mcp.json leads to %q, %v", to, err)
 	}
 }

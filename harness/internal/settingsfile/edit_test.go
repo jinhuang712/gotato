@@ -1,0 +1,147 @@
+package settingsfile
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jinhuang712/gotato/harness/internal/filelock"
+)
+
+// heldFor is how long a test watches a writer that must wait.
+const heldFor = 100 * time.Millisecond
+
+// to is a change that gives the text.
+func to(text string) func([]byte) ([]byte, error) {
+	return func([]byte) ([]byte, error) { return []byte(text), nil }
+}
+
+// Many writers of one file, each with a lock of its own as a process has,
+// lose no change.
+func TestWritersAtOnceLoseNoChange(t *testing.T) {
+	t.Parallel()
+	const writers = 40
+	path := filepath.Join(t.TempDir(), "file.json")
+	var wg sync.WaitGroup
+	for i := range writers {
+		wg.Go(func() {
+			if err := Edit(path, func(text []byte) ([]byte, error) {
+				d, err := Parse(text)
+				if err != nil {
+					return nil, err
+				}
+				err = d.Set(i, fmt.Sprint(i))
+				return d.Text(), err
+			}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(objectAt(raw, 0).members); got != writers {
+		t.Errorf("the file holds %d of %d changes", got, writers)
+	}
+}
+
+// An edit leaves the file whole and the person's only, whatever the old one's
+// mode was, in a directory that is the person's only when it made it.
+func TestAnEditLeavesAPrivateFile(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "made")
+	path := filepath.Join(dir, "file")
+	if err := Edit(path, to("first")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Edit(path, to("new")); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != "new" {
+		t.Errorf("file = %q, %v", got, err)
+	}
+	for name, want := range map[string]os.FileMode{dir: 0o700, path: 0o600, filepath.Join(dir, lockName): 0o600} {
+		if info, err := os.Stat(name); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != want {
+			t.Errorf("mode of %s = %v, %v; want %v", name, info.Mode().Perm(), err, want)
+		}
+	}
+}
+
+// An error leaves the file as it was, with no temporary file beside it, and
+// says what could not be done.
+func TestAnErrorLeavesTheFile(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	path, taken := filepath.Join(dir, "file"), filepath.Join(dir, "taken")
+	if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	refused := errors.New("refused")
+	if err := Edit(path, func([]byte) ([]byte, error) { return []byte("new"), refused }); err != refused {
+		t.Errorf("Edit = %v, want the error of the change as it is", err)
+	}
+	if err := os.MkdirAll(filepath.Join(taken, "child"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := Edit(taken, to("new")); err == nil || !strings.HasPrefix(err.Error(), "settings: read "+taken+": ") {
+		t.Errorf("Edit of a directory = %v", err)
+	}
+	if err := Edit(filepath.Join(path, "sub", "x"), to("new")); err == nil || !strings.HasPrefix(err.Error(), "settings: make "+filepath.Join(path, "sub")+": ") {
+		t.Errorf("Edit under a file = %v", err)
+	}
+	if raw, err := os.ReadFile(path); err != nil || string(raw) != "old" {
+		t.Errorf("file = %q, %v", raw, err)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 3 {
+		t.Errorf("the directory holds %v, want the file, the directory and the lock alone", entries)
+	}
+}
+
+// A directory in the place of the lock file refuses the edit by its name.
+func TestAnEditNamesTheLockItCannotOpen(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	lock := filepath.Join(dir, lockName)
+	if err := os.Mkdir(lock, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := Edit(filepath.Join(dir, "file"), to("new")); err == nil || !strings.HasPrefix(err.Error(), "settings: open lock: open "+lock) {
+		t.Errorf("Edit = %v", err)
+	}
+}
+
+// An edit waits for the peer that holds the lock.
+func TestAnEditWaitsForThePeerThatHoldsTheLock(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "file")
+	release, err := filelock.Acquire(filepath.Join(dir, lockName), fileMode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- Edit(path, to("mine")) }()
+	select {
+	case err := <-done:
+		t.Fatalf("Edit returned %v while a peer held the lock", err)
+	case <-time.After(heldFor):
+	}
+	release()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := os.ReadFile(path); string(raw) != "mine" {
+		t.Errorf("file = %q, want the edit", raw)
+	}
+}

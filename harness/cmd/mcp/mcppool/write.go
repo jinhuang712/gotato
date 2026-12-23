@@ -1,26 +1,15 @@
 package mcppool
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/internal/fsname"
-)
-
-// The modes of the file and of the directory the writers make: the person's
-// only, since the file holds keys in env and headers.
-const (
-	fileMode = 0o600
-	dirMode  = 0o700
+	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 )
 
 // fileEntry is one server as the writers put it in the file: the form the
@@ -46,13 +35,8 @@ func (p *Pool) Put(s contract.MCPServer) (contract.MCPServerInfo, error) {
 	if p.store != nil {
 		return p.change(s.Name, func() error { return p.store.Put(cloneServer(s)) })
 	}
-	return p.change(s.Name, p.edit(func(entries map[string]json.RawMessage) error {
-		raw, err := json.Marshal(fileEntry{Command: s.Command, Args: s.Args, Env: s.Env, URL: s.URL, Headers: s.Headers, Disabled: s.Disabled, DisabledTools: s.DisabledTools})
-		if err != nil {
-			return fmt.Errorf("mcp: encode the server %s: %w", s.Name, err)
-		}
-		entries[s.Name] = raw
-		return nil
+	return p.change(s.Name, p.edit(func(file *settingsfile.Document) error {
+		return file.Set(fileEntry{Command: s.Command, Args: s.Args, Env: s.Env, URL: s.URL, Headers: s.Headers, Disabled: s.Disabled, DisabledTools: s.DisabledTools}, keyServers, s.Name)
 	}))
 }
 
@@ -67,56 +51,56 @@ func (p *Pool) Change(name string, c contract.ChangeMCPServer) (contract.MCPServ
 		}
 		return p.change(name, func() error { return p.store.Change(name, cloned) })
 	}
-	return p.change(name, p.edit(func(entries map[string]json.RawMessage) error {
-		raw, ok := entries[name]
-		if !ok {
-			return fail(ErrNotFound, "no server %q in %s", name, contract.MCPFile)
-		}
-		changed, err := withChange(name, raw, c)
-		if err != nil {
-			return err
-		}
-		entries[name] = changed
-		return nil
-	}))
+	return p.change(name, p.edit(func(file *settingsfile.Document) error { return changeEntry(file, name, c) }))
 }
 
-// withChange is the entry raw of a server with the parts c gives changed:
-// turned off, or on again, and each tool c names turned off or on. Every
-// other key stays as it was.
-func withChange(name string, raw json.RawMessage, c contract.ChangeMCPServer) (json.RawMessage, error) {
+// changeEntry changes the entry of a server in the file: turned off, or on
+// again, and each tool c names turned off or on.
+func changeEntry(file *settingsfile.Document, name string, c contract.ChangeMCPServer) error {
+	raw := file.Get(keyServers, name)
+	if raw == nil {
+		return fail(ErrNotFound, "no server %q in %s", name, contract.MCPFile)
+	}
 	var keys map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &keys); err != nil || keys == nil {
-		return nil, fail(ErrInvalid, "the server %q of %s is not an object; fix it first", name, contract.MCPFile)
+		return fail(ErrInvalid, "the server %q of %s is not an object; fix it first", name, contract.MCPFile)
 	}
-	switch {
-	case c.Disabled == nil:
-	case *c.Disabled:
-		keys[keyDisabled] = json.RawMessage("true")
-	default:
-		delete(keys, keyDisabled)
+	if c.Disabled != nil {
+		file.Delete(keyServers, name, keyDisabled)
+		if *c.Disabled {
+			if err := file.Set(true, keyServers, name, keyDisabled); err != nil {
+				return err
+			}
+		}
 	}
-	if err := turnTools(keys, c.Tools); err != nil {
-		return nil, fail(ErrInvalid, "the server %q of %s: %v; fix it first", name, contract.MCPFile, err)
-	}
-	changed, err := json.Marshal(keys)
-	if err != nil {
-		return nil, fmt.Errorf("mcp: encode the server %s: %w", name, err)
-	}
-	return changed, nil
+	return turnTools(file, name, keys[keyDisabledTools], c.Tools)
 }
 
-// turnTools turns each tool of turn off, with false, or on, in the keys of an
-// entry: the list of the tools that are off holds each once, sorted, and
-// leaves the entry when it is empty.
-func turnTools(keys map[string]json.RawMessage, turn map[string]bool) error {
+// turnTools turns each tool of turn off, with false, or on, in the entry of a
+// server whose list of the tools that are off is raw. The list leaves the
+// entry when it is empty.
+func turnTools(file *settingsfile.Document, name string, raw json.RawMessage, turn map[string]bool) error {
 	if len(turn) == 0 {
 		return nil
 	}
+	off, err := toolsOff(raw, turn)
+	if err != nil {
+		return fail(ErrInvalid, "the server %q of %s: %v; fix it first", name, contract.MCPFile, err)
+	}
+	if len(off) == 0 {
+		file.Delete(keyServers, name, keyDisabledTools)
+		return nil
+	}
+	return file.Set(off, keyServers, name, keyDisabledTools)
+}
+
+// toolsOff is the list raw of the tools that are off, once each tool of turn
+// is turned off, with false, or on: each once, sorted.
+func toolsOff(raw json.RawMessage, turn map[string]bool) ([]string, error) {
 	var off []string
-	if raw, ok := keys[keyDisabledTools]; ok {
+	if raw != nil {
 		if err := json.Unmarshal(raw, &off); err != nil {
-			return fmt.Errorf("%s is not a list of names", keyDisabledTools)
+			return nil, fmt.Errorf("%s is not a list of names", keyDisabledTools)
 		}
 	}
 	for tool, on := range turn {
@@ -125,108 +109,46 @@ func turnTools(keys map[string]json.RawMessage, turn map[string]bool) error {
 			off = append(off, tool)
 		}
 	}
-	if len(off) == 0 {
-		delete(keys, keyDisabledTools)
-		return nil
-	}
 	slices.Sort(off)
-	raw, err := json.Marshal(off)
-	if err != nil {
-		return fmt.Errorf("encode %s: %w", keyDisabledTools, err)
-	}
-	keys[keyDisabledTools] = raw
-	return nil
+	return off, nil
 }
 
 // Remove takes a server out. It closes once no Run holds it.
 func (p *Pool) Remove(name string) error {
 	remove := func() error { return p.store.Remove(name) }
 	if p.store == nil {
-		remove = p.edit(func(entries map[string]json.RawMessage) error {
-			if _, ok := entries[name]; !ok {
+		remove = p.edit(func(file *settingsfile.Document) error {
+			if file.Get(keyServers, name) == nil {
 				return fail(ErrNotFound, "no server %q in %s", name, contract.MCPFile)
 			}
-			delete(entries, name)
+			file.Delete(keyServers, name)
 			return nil
 		})
 	}
 	return p.sync(remove, func(error) {})
 }
 
-// edit is the write of a sync that lets change change the servers of the file.
-func (p *Pool) edit(change func(entries map[string]json.RawMessage) error) (write func() error) {
-	return func() error { return p.rewrite(change) }
-}
-
-// rewrite reads the file, lets change change its servers, and writes it whole,
-// indented. The keys it does not change stay as the person wrote them. The
-// caller holds writing.
-func (p *Pool) rewrite(change func(entries map[string]json.RawMessage) error) error {
-	if p.path == "" {
-		return ErrNoDir
-	}
-	doc, entries, err := p.readForEdit()
-	if err != nil {
-		return err
-	}
-	if err := change(entries); err != nil {
-		return err
-	}
-	encoded, err := json.Marshal(entries)
-	if err != nil {
-		return fmt.Errorf("mcp: encode %s: %w", p.path, err)
-	}
-	doc[keyServers] = encoded
-	out, err := json.MarshalIndent(doc, "", "  ")
-	if err != nil {
-		return fmt.Errorf("mcp: encode %s: %w", p.path, err)
-	}
-	return writeWhole(p.path, append(out, '\n'))
-}
-
-// readForEdit reads the file as a writer changes it: its keys, and the
-// entries of its servers by name. A missing or empty file is an empty one.
-func (p *Pool) readForEdit() (doc, entries map[string]json.RawMessage, err error) {
-	doc, entries = map[string]json.RawMessage{}, map[string]json.RawMessage{}
-	raw, err := os.ReadFile(p.path)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return doc, entries, nil
-	case err != nil:
-		return nil, nil, fmt.Errorf("mcp: read %s: %w", p.path, err)
-	case len(bytes.TrimSpace(raw)) == 0:
-		return doc, entries, nil
-	}
-	// [DATA-LOSS] a file that does not parse is never written over, so the person's text is kept.
-	if err := json.Unmarshal(raw, &doc); err != nil || doc == nil {
-		if err == nil {
-			err = errors.New("root value is null")
+// edit is the write of a sync that lets change change the file, whose servers
+// key is an object, or not there. What it does not change stays as the person
+// wrote it.
+func (p *Pool) edit(change func(file *settingsfile.Document) error) (write func() error) {
+	return func() error {
+		if p.path == "" {
+			return ErrNoDir
 		}
-		return nil, nil, fail(ErrInvalid, "%s does not parse; fix it first: %v", p.path, err)
+		return settingsfile.Edit(p.path, func(text []byte) ([]byte, error) {
+			// [DATA-LOSS] a file that does not parse is never written over, so the person's text is kept.
+			file, err := settingsfile.Parse(text)
+			if err != nil {
+				return nil, fail(ErrInvalid, "%s does not parse; fix it first: %v", p.path, err)
+			}
+			var servers map[string]json.RawMessage
+			// [DATA-LOSS] a servers key that is not an object is the person's text, never written over.
+			if raw := file.Get(keyServers); raw != nil && json.Unmarshal(raw, &servers) != nil {
+				return nil, fail(ErrInvalid, "%s of %s is not an object; fix it first", keyServers, p.path)
+			}
+			err = change(file)
+			return file.Text(), err
+		})
 	}
-	if servers, ok := doc[keyServers]; ok {
-		// [DATA-LOSS] a servers key that is not an object is the person's text, never written over.
-		if err := json.Unmarshal(servers, &entries); err != nil {
-			return nil, nil, fail(ErrInvalid, "%s of %s is not an object; fix it first", keyServers, p.path)
-		}
-	}
-	if entries == nil {
-		// A servers key of null names none.
-		entries = map[string]json.RawMessage{}
-	}
-	return doc, entries, nil
-}
-
-// writeWhole writes data to a temporary file beside path and renames it over
-// path, so the file is whole or as it was.
-func writeWhole(path string, data []byte) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, dirMode); err != nil {
-		return fmt.Errorf("mcp: make %s: %w", dir, err)
-	}
-	// [DATA-LOSS] a half-written file never stays beside the person's own.
-	if err := fsname.WriteFileAtomic(path, data, fileMode); err != nil {
-		return fmt.Errorf("mcp: write %s: %w", path, err)
-	}
-	return nil
 }
