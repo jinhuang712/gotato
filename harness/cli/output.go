@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/internal/atomicfile"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -144,16 +144,16 @@ func (r *runOutput) finish(err error) error {
 	return errors.Join(err, json.NewEncoder(r.out).Encode(r.result))
 }
 
-// [DATA-LOSS] replace an existing answer only after the complete new file closes.
+// newAnswerMode is the mode of a new file for an answer: it is the person's
+// alone.
+const newAnswerMode = 0o600
+
+// writeAnswer makes answer the whole of the file path leads to, which keeps its
+// mode when it is there.
 func writeAnswer(path, answer string) error {
-	f, err := os.CreateTemp(filepath.Dir(path), ".gotato-answer-*")
-	if err != nil {
-		return err
+	mode := os.FileMode(newAnswerMode)
+	if info, err := os.Stat(path); err == nil {
+		mode = info.Mode().Perm()
 	}
-	defer func() { _ = os.Remove(f.Name()) }()
-	_, err = f.WriteString(answer)
-	if err = errors.Join(err, f.Close()); err != nil {
-		return err
-	}
-	return os.Rename(f.Name(), path)
+	return atomicfile.Write(path, []byte(answer), mode)
 }

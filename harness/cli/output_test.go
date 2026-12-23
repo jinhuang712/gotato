@@ -137,3 +137,30 @@ func TestInterruptKeepsItsCauseWhenCleanupTimesOut(t *testing.T) {
 		t.Fatalf("interrupt receipt: %s (exit %d)", &out, exitCode(err))
 	}
 }
+
+// An answer written to a link changes the file it leads to, which keeps its
+// mode, and the link stays.
+func TestWriteAnswerFollowsALink(t *testing.T) {
+	dir := t.TempDir()
+	target, link := filepath.Join(dir, "answer.txt"), filepath.Join(dir, "link.txt")
+	if err := os.WriteFile(target, []byte("old"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("no links here: %v", err)
+	}
+	if err := writeAnswer(link, "new"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || string(got) != "new" {
+		t.Errorf("the target holds %q, %v", got, err)
+	}
+	info, err := os.Lstat(link)
+	if err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("the link is %v, %v", info, err)
+	}
+	if info, err := os.Stat(target); err != nil || info.Mode().Perm() != 0o640 {
+		t.Errorf("the target is %v, %v, want its mode kept", info, err)
+	}
+}
