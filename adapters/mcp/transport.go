@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os/exec"
+	"sync"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -47,8 +48,39 @@ func StreamableHTTP(endpoint string, options ...HTTPOption) Transport {
 // command's environment and working directory:
 //
 //	mcp.StdioCommand(func() *exec.Cmd { return exec.Command("server", "--stdio") })
+//
+// On Unix the command leads a process group of its own, unless newCmd set
+// SysProcAttr, and what it started ends with the connection.
 func StdioCommand(newCmd func() *exec.Cmd) Transport {
-	return func() sdk.Transport { return &sdk.CommandTransport{Command: newCmd()} }
+	return func() sdk.Transport { return &commandTransport{sdk.CommandTransport{Command: newCmd()}} }
+}
+
+// commandTransport is the SDK's, with the end of what the command started.
+type commandTransport struct{ sdk.CommandTransport }
+
+// Connect implements sdk.Transport.
+func (t *commandTransport) Connect(ctx context.Context) (sdk.Connection, error) {
+	grouped := ownGroup(t.Command)
+	conn, err := t.CommandTransport.Connect(ctx)
+	if err != nil || !grouped {
+		return conn, err
+	}
+	end := sync.OnceFunc(func() { endGroup(t.Command.Process.Pid) })
+	return &groupConnection{Connection: conn, end: end}, nil
+}
+
+// groupConnection is a connection to the command that leads a process group.
+type groupConnection struct {
+	sdk.Connection
+	end func()
+}
+
+// Close implements sdk.Connection.
+func (c *groupConnection) Close() error {
+	err := c.Connection.Close()
+	// [LIVENESS] a launcher such as npx does the server's work in a child, which the SDK does not end.
+	c.end()
+	return err
 }
 
 // connectAttempt is one connect to the server. The caller that started it

@@ -322,7 +322,7 @@ func (s *ToolSet) dial(ctx context.Context) (session *sdk.ClientSession, pid int
 // pidOf is the process that a connected transport started, 0 when it started
 // none.
 func pidOf(transport sdk.Transport) int {
-	if command, ok := transport.(*sdk.CommandTransport); ok && command.Command.Process != nil {
+	if command, ok := transport.(*commandTransport); ok && command.Command.Process != nil {
 		return command.Command.Process.Pid
 	}
 	return 0

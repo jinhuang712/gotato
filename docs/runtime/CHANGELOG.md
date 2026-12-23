@@ -106,6 +106,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 
 - Breaking: Every module needs Go 1.27.5; the root module and `adapter/http` needed Go 1.24, and `adapter/mcp` Go 1.25.
 - Added: `ToolSet.PID` of `adapters/mcp` gives the process of a server reached over stdio while it is connected, and 0 for any other, so a program can measure it.
+- Fixed: What the command of `mcp.StdioCommand` started ends with the connection on Unix, where the command now leads a process group of its own; a launcher such as `npx` could leave the server running. A host that sets `SysProcAttr` keeps its own arrangement.
 
 <a id="runtime-changelog-monorepo"></a>
 ### Monorepo
@@ -369,4 +370,4 @@ Gotato runs no tests against real providers: a fake gateway plays one, built fro
 - **MCP servers**: the tests use the MCP SDK's own server, and no other server was tried.
 - **Time to a first agent**: not measured, since it needs developers new to Gotato.
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->
