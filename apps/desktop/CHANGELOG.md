@@ -99,6 +99,10 @@ An answer of the Daemon goes to the view that asked:
 - a deleted Workspace closes its own view, and not another one you opened meanwhile;
 - a refusal that comes once its view is closed is said over the composer with what was refused, where it stood in whichever view was open, or was lost.
 
+The menu of Where in the search always holds the place that is chosen, also when 25 others hold more. Sorted by creation, a conversation whose time of creation is not known stands where the sidebar has it, and no longer last. Counts of 1,000 or more in the search, the sidebar and the files have their commas.
+
+An export is named for the conversation it holds. While the search or another view stood over the conversation, it took the name of that view.
+
 <a id="desktop-changelog-configuration"></a>
 ### Configuration
 
@@ -127,6 +131,8 @@ Settings → Rules now hides `No rules yet` while broken rule files are listed, 
 The page of the models follows the Daemon while it is open: a refresh of the catalog and a change made with the command show at once. A default or a switch that is refused goes back.
 
 Preferences that are a link stay a link, and the file it leads to is the one that changes. The link was replaced, and that file kept its old text.
+
+An MCP server that waits for its next use is `Idle` in Settings too, where it was `Not connected`. Leaving the Models page that opens on a first start leads to the conversation, as leaving every other page does. A shortcut that ends in a backslash and is refused is named as you wrote it, and the help of `gotato config` has every description in one column.
 
 <a id="desktop-changelog-inspection"></a>
 ### Inspection
@@ -167,6 +173,8 @@ The window writes a number, an amount and a time in one way each, on every card 
 - the times of a Segment and of a compaction are in the time zone of the window, like every other.
 
 The last label of a chart's axis stays inside the chart, where one with seconds or a day ran past the edge.
+
+The changes of a file scroll sideways as far as their widest line. With accents or Chinese in them they scrolled far past it.
 
 <a id="desktop-changelog-model"></a>
 ### Model
