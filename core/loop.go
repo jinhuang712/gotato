@@ -53,18 +53,52 @@ func (st *runState) header(turn models.TurnNumber) Header {
 	return NewHeader(st.a.def.id, st.runID, turn)
 }
 
-// end stores the Run's last Events, RunEnded among them. A Run may not
-// end without exactly one RunEnded, so it is staged even when the Run
-// failed on a write: a Journal that has stopped refuses it too, and then
-// nothing was stored, and nothing is sent.
-func (st *runState) end(turn models.TurnNumber, result RunResult, extra func(*RunEnded)) *models.RuntimeError {
-	a := st.a
+// answer is the reply a Run settles on, with the decision of the TurnStopper
+// that stopped it there, if one did.
+type answer struct {
+	message models.Message
+	stopped StopDecision
+}
+
+// end ends the Run: with final as its answer, or by failure when it has none.
+// It is the one place that does, so a Run has exactly one RunEnded: a step
+// returns what happened and never ends the Run itself. When the write that ends
+// a settled Run fails, the Record does not say that the Run ended, so the Run
+// failed, whatever its reply was.
+func (st *runState) end(final *answer, failure *models.RuntimeError) (RunResult, error) {
+	result := RunResult{RunID: st.runID, Status: RunStatusCompleted, Usage: st.usage, Metrics: st.metrics()}
+	ended := RunEnded{}
+	if failure != nil {
+		result.Status, result.Error = statusOf(failure.Code), failure
+		ended.Cause, ended.Error = failure.Code, failure.Message
+		st.a.closeOpenCalls(st.runID, &st.batch, failure, result.Status)
+	} else {
+		message := final.message.Clone()
+		result.FinalMessage = &message
+		if final.stopped.Stop {
+			ended.StoppedByExtension, ended.StopReason = true, final.stopped.Reason
+		}
+	}
+	ended.Status, ended.Usage = result.Status, result.Usage
+	// [LIMITATION] a Run that failed keeps its own failure; a run_ended the Journal refuses too is not reported beside it.
+	if writeErr := st.writeEnd(ended); writeErr != nil && failure == nil {
+		result.Status, result.Error = RunStatusFailed, writeErr
+	}
+	return result, asError(result.Error)
+}
+
+// writeEnd stores the Run's last Events, ended among them, which it completes
+// with the Run's counts. It is staged even when the Run failed on a write: a
+// Journal that has stopped refuses it too, and then nothing was stored, and
+// nothing is sent.
+func (st *runState) writeEnd(ended RunEnded) *models.RuntimeError {
+	a, turn := st.a, st.currentTurn()
 	// From here on no Abort can start a write, and no Steer, FollowUp or
-	// Interrupt is taken into a queue (see sendControl): what is queued now is
+	// Interrupt is taken into a queue (see fillControl): what is queued now is
 	// dropped below, and nothing slips in behind that.
 	a.run.mu.Lock()
 	a.run.ending = true
-	a.run.keeps = a.keepsQueued(result.Status)
+	a.run.keeps = a.keepsQueued(ended.Status)
 	a.run.endPause()
 	a.run.mu.Unlock()
 	if !a.run.keeps {
@@ -77,42 +111,14 @@ func (st *runState) end(turn models.TurnNumber, result RunResult, extra func(*Ru
 		a.run.endingHook()
 	}
 	metrics := st.metrics()
-	ended := RunEnded{
-		Header:         st.header(turn),
-		Status:         result.Status,
-		Turns:          metrics.Turns,
-		ToolCalls:      metrics.ToolCalls,
-		Usage:          result.Usage,
-		ElapsedMS:      metrics.ElapsedMS,
-		TextBytes:      metrics.TextBytes,
-		ReasoningBytes: metrics.ReasoningBytes,
-	}
-	if result.Error != nil {
-		ended.Cause = result.Error.Code
-		ended.Error = result.Error.Message
-	}
-	if extra != nil {
-		extra(&ended)
-	}
+	ended.Header = st.header(turn)
+	ended.Turns, ended.ToolCalls, ended.ElapsedMS = metrics.Turns, metrics.ToolCalls, metrics.ElapsedMS
+	ended.TextBytes, ended.ReasoningBytes = metrics.TextBytes, metrics.ReasoningBytes
 	a.stage(ended)
 	// The caller's ctx may have ended, which is why the Run is ending.
 	ctx, cancel := finalContext(st.ctx)
 	defer cancel()
 	return a.flush(ctx)
-}
-
-// fail ends the Run with err: it closes the Tool calls left open, writes
-// RunEnded, and returns the failed result with err.
-func (st *runState) fail(err *models.RuntimeError) (RunResult, error) {
-	if err == nil {
-		err = runtimeError(models.CodeInternalInvariant, "Run", "nil terminal error", nil)
-	}
-	result := RunResult{RunID: st.runID, Status: statusOf(err.Code), Usage: st.usage, Metrics: st.metrics(), Error: err}
-	turn := st.currentTurn()
-	st.a.closeOpenCalls(st.runID, &st.batch, err, result.Status)
-	// [LIMITATION] the Run already fails with err; a run_ended the Journal refuses too is not reported beside it.
-	_ = st.end(turn, result, nil)
-	return result, err
 }
 
 // statusOf is the status of a Run that did not complete, by the code of the
@@ -126,28 +132,6 @@ func statusOf(code models.ErrorCode) RunStatus {
 		return RunStatusDeadlineExceeded
 	}
 	return RunStatusFailed
-}
-
-// settle ends the Run as completed with assistant as its final Message, and
-// says so when a TurnStopper stopped it (decision). When the write that ends
-// it fails, the Run failed instead.
-func (st *runState) settle(turn models.TurnNumber, assistant models.Message, decision StopDecision) (RunResult, error) {
-	final := assistant.Clone()
-	result := RunResult{RunID: st.runID, Status: RunStatusCompleted, FinalMessage: &final, Usage: st.usage, Metrics: st.metrics()}
-	writeErr := st.end(turn, result, func(e *RunEnded) {
-		if decision.Stop {
-			e.StoppedByExtension = true
-			e.StopReason = decision.Reason
-		}
-	})
-	if writeErr != nil {
-		// The write that ends the Run failed, so the Record does not
-		// say the Run ended: the Run failed, whatever the reply was.
-		result.Status = RunStatusFailed
-		result.Error = writeErr
-		return result, writeErr
-	}
-	return result, nil
 }
 
 // callModel builds the Turn's request from the Transcript, calls the Model and
@@ -283,21 +267,29 @@ func (a *Session) executeRun(ctx context.Context, prompt *models.Message, source
 	st := &runState{a: a, ctx: ctx, runCtx: runCtx, runID: runID, started: time.Now()}
 	a.stage(RunStarted{Header: st.header(0), RequestID: a.host.requestID})
 	if startFailure != nil {
-		return st.fail(startFailure)
+		return st.end(nil, startFailure)
 	}
-	if err := a.prepareToolSets(runCtx, st.header(0)); err != nil {
-		return st.fail(err)
+	return st.end(st.work(prompt, source))
+}
+
+// work is what the Run does between its RunStarted and its RunEnded: it commits
+// the prompt, if there is one, and runs the Turns. It returns the answer they
+// came to, or why there is none.
+func (st *runState) work(prompt *models.Message, source MessageSource) (*answer, *models.RuntimeError) {
+	a := st.a
+	if err := a.prepareToolSets(st.runCtx, st.header(0)); err != nil {
+		return nil, err
 	}
 	runStart, failure := a.history.len()
 	if failure != nil {
-		return st.fail(failure)
+		return nil, failure
 	}
 	if err := a.history.measure(); err != nil {
-		return st.fail(asRuntimeError(err))
+		return nil, asRuntimeError(err)
 	}
 	if prompt != nil {
 		if err := st.commitPrompt(prompt, source); err != nil {
-			return st.fail(err)
+			return nil, err
 		}
 	}
 	return st.runTurns(runStart)
@@ -359,26 +351,14 @@ func (st *runState) commitPrompt(prompt *models.Message, source MessageSource) *
 	return a.flush(st.runCtx)
 }
 
-// failTurn ends the Run as failed by err. It is fail in the form runTurn
-// returns: the Run does not go on.
-func (st *runState) failTurn(err *models.RuntimeError) (bool, RunResult, error) {
-	result, runErr := st.fail(err)
-	return false, result, runErr
-}
-
-// settleTurn ends the Run as completed with assistant as its final Message.
-func (st *runState) settleTurn(turn models.TurnNumber, assistant models.Message, decision StopDecision) (bool, RunResult, error) {
-	result, err := st.settle(turn, assistant, decision)
-	return false, result, err
-}
-
 // runTurn runs one Turn: it builds the request, calls the Model, commits the
-// reply and runs the Tool calls it asks for. It reports more when the Run goes
-// on to another Turn; otherwise the Run has ended, with result and err.
-func (st *runState) runTurn(turn models.TurnNumber, runStart int) (more bool, result RunResult, err error) {
+// reply and runs the Tool calls it asks for. It returns the answer the Run
+// settles on, or the failure that ends it; both are nil when the Run goes on to
+// another Turn.
+func (st *runState) runTurn(turn models.TurnNumber, runStart int) (*answer, *models.RuntimeError) {
 	a, runCtx := st.a, st.runCtx
 	if failure := contextFailure(runCtx, "turn"); failure != nil {
-		return st.failTurn(failure)
+		return nil, failure
 	}
 	st.turns++
 	st.setTurn(turn)
@@ -388,17 +368,17 @@ func (st *runState) runTurn(turn models.TurnNumber, runStart int) (more bool, re
 	// The Tool surface is refreshed at the Turn boundary so every Tool the
 	// Model is shown in this request resolves for the whole Turn.
 	if refreshErr := a.refreshToolsInRun(runCtx); refreshErr != nil {
-		return st.failTurn(refreshErr)
+		return nil, refreshErr
 	}
 	// A notice that waits goes in now, right before this model call: after
 	// the prompt, or after the Tool Results of the last Turn.
 	if failure := a.commitQueuedNotices(runCtx, st.runID, turn); failure != nil {
-		return st.failTurn(failure)
+		return nil, failure
 	}
 
 	assistant, usage, modelErr, failure := st.callModel(turn, runStart)
 	if failure != nil {
-		return st.failTurn(failure)
+		return nil, failure
 	}
 	t.assistant, t.usage = assistant, usage
 	t.text, t.reasoning = replyBytes(assistant)
@@ -414,7 +394,7 @@ func (st *runState) runTurn(turn models.TurnNumber, runStart int) (more bool, re
 		t.assistant.StopReason = models.StopReasonToolCalls
 	}
 	if commitErr := a.commitMessage(t.assistant); commitErr != nil {
-		return st.failTurn(asRuntimeError(commitErr))
+		return nil, asRuntimeError(commitErr)
 	}
 	if len(t.assistant.ToolCalls) > 0 {
 		st.batch = openBatch{turn: turn, calls: t.assistant.ToolCalls}
@@ -422,7 +402,7 @@ func (st *runState) runTurn(turn models.TurnNumber, runStart int) (more bool, re
 	a.stage(ReplyEnded{Header: st.header(turn), Message: t.assistant.Clone(), Model: t.assistant.Model, StopReason: t.assistant.StopReason, ToolCalls: len(t.assistant.ToolCalls)})
 	replyNumber, flushErr := a.flushNumbered(runCtx, EventKindReplyEnded)
 	if flushErr != nil {
-		return st.failTurn(flushErr)
+		return nil, flushErr
 	}
 	if len(t.assistant.ToolCalls) == 0 {
 		return t.endAnswerTurn(st, replyNumber)
