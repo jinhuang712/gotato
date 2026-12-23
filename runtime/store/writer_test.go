@@ -117,7 +117,7 @@ func TestResumeClaimsAReleasedRecordAgainWhileItsHeadIsCurrent(t *testing.T) {
 	if err != nil || stale {
 		t.Fatalf("Stale of a current copy = %v, %v", stale, err)
 	}
-	if err := writer.Resume(ctx); err != nil {
+	if err := store.Resume(writer, ctx); err != nil {
 		t.Fatal(err)
 	}
 	if claim := writer.Record().Claim(); claim.Instance != "instance-a" || claim.Epoch != 1 {
@@ -144,10 +144,10 @@ func TestResumeClaimsAReleasedRecordAgainWhileItsHeadIsCurrent(t *testing.T) {
 	if stale, err := writer.Stale(ctx); err != nil || !stale {
 		t.Fatalf("Stale after another Instance wrote = %v, %v, want true", stale, err)
 	}
-	if err := writer.Resume(ctx); !errors.Is(err, store.ErrConflict) {
+	if err := store.Resume(writer, ctx); !errors.Is(err, store.ErrConflict) {
 		t.Fatalf("Resume of a stale copy = %v, want a conflict", err)
 	}
-	if again := writer.Resume(ctx); again == nil {
+	if again := store.Resume(writer, ctx); again == nil {
 		t.Fatal("a Writer that failed resumed")
 	}
 }

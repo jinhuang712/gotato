@@ -1,7 +1,5 @@
 package store
 
-import "context"
-
 // The names below left the public API; the external tests reach them here.
 
 // SetBeforeWrite makes f call fn at the start of every write of a batch, after
@@ -25,7 +23,5 @@ var (
 	WithHolderCheck = withHolderCheck
 	WithPublisher   = withPublisher
 	WithWaited      = withWaited
+	Resume          = (*Writer).resume
 )
-
-// Resume is Writer.resume.
-func (w *Writer) Resume(ctx context.Context) error { return w.resume(ctx) }

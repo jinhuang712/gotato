@@ -13,19 +13,16 @@ import (
 // here, once, when the package is loaded.
 var withoutBody = hostlink.WithoutBody.(func(core.Event) core.Event)
 
-// The calls of a Writer that only the host makes are not part of this
-// package's API, for the reason the core keeps its own (decision 048): the
-// options that tie a Writer to its Instance (withGuard, withHolderCheck,
-// withPublisher, withWaited), the publisher set later (setPublisher), the
-// claim again on a warm copy (resume), and the bound of one write
-// (writeTimeout). They are handed to package host through internal/hostlink.
+// The calls of a Writer that only the host makes are not part of this package's
+// API, for the reason the core keeps its own (decision 048). They are handed to
+// package host here, through internal/hostlink.
 func init() {
 	hostlink.WithGuard = withGuard
 	hostlink.WithHolderCheck = withHolderCheck
 	hostlink.WithPublisher = withPublisher
 	hostlink.WithWaited = withWaited
 	hostlink.WithOnlyRunning = withOnlyRunning
-	hostlink.SetPublisher = func(w *Writer, publish func(core.Event)) { w.setPublisher(publish) }
+	hostlink.SetPublisher = (*Writer).setPublisher
 	hostlink.Resume = func(ctx context.Context, w *Writer) error { return w.resume(ctx) }
 	hostlink.WriteTimeout = writeTimeout
 }
