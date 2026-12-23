@@ -13,7 +13,7 @@ func TestContextMeterAndCheckpoint(t *testing.T) {
 	a := inspectionSample(t)
 	tt := ui.NewTester(a.View, 1320, 778)
 	settle(tt)
-	if err := tt.Click("Conversation · 40400 tokens"); err != nil {
+	if err := tt.Click("Conversation · 40,400 tokens"); err != nil {
 		t.Fatal(err)
 	}
 	settle(tt)

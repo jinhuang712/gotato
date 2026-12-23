@@ -45,9 +45,19 @@ func (v contextChecks) check(stage string) {
 
 // partNames name the part of the Context view that holds each kind.
 var partNames = map[core.ContextPartKind]string{
-	core.ContextPartKindInstruction: "Instructions", core.ContextPartKindTools: "Tool definitions", core.ContextPartKindSegment: "Segments",
+	core.ContextPartKindInstruction: "Instructions", core.ContextPartKindTools: "Tools", core.ContextPartKindSegment: "Segments",
 	core.ContextPartKindUser: "Conversation", core.ContextPartKindReply: "Conversation", core.ContextPartKindReasoning: "Conversation", core.ContextPartKindToolCall: "Conversation",
 	core.ContextPartKindToolResult: "Tool results", core.ContextPartKindNotice: "Notices",
+}
+
+// grouped writes a count under a million as the window does, with a comma after
+// its thousands.
+func grouped(n int) string {
+	const thousand = 1000
+	if n < thousand {
+		return strconv.Itoa(n)
+	}
+	return fmt.Sprintf("%d,%03d", n/thousand, n%thousand)
 }
 
 // checkParts compares the parts of the bar, which name their exact size, with
@@ -61,7 +71,7 @@ func (v contextChecks) checkParts(stage string, built core.ContextBuilt) {
 	// The part of the notices has a tooltip and no name of its own.
 	delete(sizes, "Notices")
 	for name, tokens := range sizes {
-		if want := fmt.Sprintf("%s · %d tokens", name, tokens); tokens > 0 {
+		if want := fmt.Sprintf("%s · %s tokens", name, grouped(tokens)); tokens > 0 {
 			if _, ok := v.tt.AccessNamed(want); !ok {
 				v.t.Errorf("%s: no part %q in the Context view: %q", stage, want, v.tt.Texts())
 			}

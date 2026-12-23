@@ -90,7 +90,7 @@ func (p *contextPage) segmentsHeld(used int, budget ui.Reader[int]) {
 			Style(s.Align(s.Center), s.Gap(gapTight), s.NoShrink(true)).Children(func() {
 			a.label("Budget")
 			ui.Row().Style(s.Width(segmentBudgetBar), s.Height(2*partsRound), s.Radius(partsRound), s.Background(a.look.fill2)).Children(func() {
-				ui.Box().Style(s.Width(segmentBudgetBar*min(1, float32(used)/float32(most))), s.Height(s.Fill), s.Radius(partsRound), s.Background(a.look.parts[partSegments]))
+				ui.Box().Style(s.Width(segmentBudgetBar*min(1, float32(used)/float32(most))), s.Height(s.Fill), s.Radius(partsRound), s.Background(partSigns[partSegments].ink))
 			})
 			a.figures(held, a.look.text2)
 		})

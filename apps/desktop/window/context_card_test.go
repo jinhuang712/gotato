@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
@@ -198,7 +199,7 @@ func TestContextCardKeyboard(t *testing.T) {
 
 func TestHeldPartsByTokens(t *testing.T) {
 	ctx := timeline.Context{SystemTokens: 3, ToolDefsTokens: 8, HistoryTokens: 8, ToolResultsTokens: 20}
-	if got, want := heldParts(ctx), []int{4, 1, 3, 0}; !slices.Equal(got, want) {
+	if got, want := heldParts(ctx), []partKind{partResults, partTools, partConversation, partInstructions}; !slices.Equal(got, want) {
 		t.Errorf("parts in order %v, want %v", got, want)
 	}
 }
@@ -272,6 +273,41 @@ func TestContextPartsStayTogetherOverTheComposer(t *testing.T) {
 		name, tokens := r.mustFind("Instructions"), r.mustFind("3.4k")
 		if gap := tokens.X - (name.X + name.W); gap > partsWidth/2 {
 			t.Errorf("%s: %v points between Instructions and its tokens, want under %v", place, gap, float32(partsWidth)/2)
+		}
+	}
+}
+
+// No name of a part is cut, however long the counts are, on the card in the
+// sidebar and over the composer.
+func TestTheContextCardCutsNoNameOfAPart(t *testing.T) {
+	const most = 1_200_000
+	parts := []core.ContextPart{
+		{Kind: core.ContextPartKindInstruction, Tokens: most}, {Kind: core.ContextPartKindTools, Tokens: most},
+		{Kind: core.ContextPartKindSegment, Name: "1", Tokens: most}, {Kind: core.ContextPartKindUser, Tokens: most},
+		{Kind: core.ContextPartKindToolResult, Tokens: most}, {Kind: core.ContextPartKindNotice, Tokens: most},
+	}
+	// Each pair of parts stands beside each other in turn.
+	for from := range parts {
+		for to := range parts {
+			if from == to {
+				continue
+			}
+			held := []core.ContextPart{parts[from], parts[to]}
+			r := newCardRig(t)
+			state := r.app.convs.current().live.Peek()
+			head := core.NewHeader("s1", "", 0)
+			head.Number = state.Head() + 1
+			state.Apply(core.ContextBuilt{Header: head, Parts: held})
+			r.app.convs.current().live.Notify()
+			for _, place := range cardPlaces {
+				r.put(place, cardLarge)
+				for _, part := range heldParts(state.Context()) {
+					name := partSigns[part].name
+					if box, wide := r.mustFind(name), textWidth(name, sizeCardPart); box.W < wide-1 {
+						t.Errorf("%s: %s is %v wide beside %s, want %v", place, name, box.W, thousands(most), wide)
+					}
+				}
+			}
 		}
 	}
 }

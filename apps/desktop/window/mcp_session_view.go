@@ -117,11 +117,11 @@ func (v *mcpSession) bar() {
 // serverInk is the color of a server by its place. Past the colors there are,
 // servers share a gray and are told apart by their names.
 func (v *mcpSession) serverInk(place int) s.Color {
-	order := [...]int{partConversation, partTools, partSegments, partResults, partNotices, partInstructions}
+	order := [...]partKind{partConversation, partTools, partSegments, partResults, partNotices, partInstructions}
 	if place >= len(order) {
 		return v.look.muted
 	}
-	return v.look.parts[order[place]]
+	return partSigns[order[place]].ink
 }
 
 // rows builds a list, each row under a key that outlives a change of its

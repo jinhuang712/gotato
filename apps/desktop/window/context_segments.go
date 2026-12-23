@@ -64,7 +64,7 @@ func (p *contextPage) retainedTail(held *timeline.Contents) {
 		return
 	}
 	ui.Row().Style(s.Height(contextRowHeight), s.Gap(contextRowGap)).Children(func() {
-		a.mark(iconNow, a.look.parts[partConversation], contextMarkSize)
+		a.mark(iconNow, partSigns[partConversation].ink, contextMarkSize)
 		inspectionName("Current")
 		a.label(plural(held.Retained, "message") + " retained")
 	})
@@ -84,7 +84,7 @@ func (p *contextPage) currentTail(held *timeline.Contents) {
 	}
 	open := p.rows.row("current")
 	a.inspectionRow("context-current", "Current", open, func() {
-		a.mark(iconNow, a.look.parts[partConversation], contextMarkSize)
+		a.mark(iconNow, partSigns[partConversation].ink, contextMarkSize)
 		inspectionName("Current")
 		a.label("Uncompressed")
 		a.cell(fineThousands(c.HistoryTokens+c.ToolResultsTokens+c.NoticeTokens), contextNumberWidth, a.look.text2)
@@ -95,7 +95,7 @@ func (p *contextPage) currentTail(held *timeline.Contents) {
 				continue
 			}
 			ui.Row().Children(func() {
-				inspectionName(breakdownNames[idx])
+				inspectionName(partSigns[idx].name)
 				a.cell(fineThousands(partTokens(c)[idx]), contextNumberWidth, a.look.text2)
 			})
 		}

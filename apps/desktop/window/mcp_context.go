@@ -126,7 +126,7 @@ func (v *mcpView) breakdown(title string, rows []mcpSize) {
 
 func (v *mcpView) bar(value, full int) {
 	ui.Row().Style(s.Height(mcpBarHeight), s.Width(s.Fill), s.Background(v.a.look.fill2), s.Radius(partsRound)).Children(func() {
-		ui.Box().Style(s.Height(s.Fill), s.Grow(float32(value)), s.Background(v.a.look.parts[partTools]), s.Radius(partsRound))
+		ui.Box().Style(s.Height(s.Fill), s.Grow(float32(value)), s.Background(partSigns[partTools].ink), s.Radius(partsRound))
 		ui.Box().Style(s.Grow(float32(max(0, full-value))))
 	})
 }

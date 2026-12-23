@@ -102,7 +102,7 @@ type look struct {
 	// foundNow that of its current match: a soft amber, which shows on the
 	// gray of the person's message as on the canvas.
 	found, foundNow s.Color
-	// parts follows the category order of partNames.
+	// parts are the colors of the parts of a request.
 	parts [partCount]s.Color
 	// contents are the colors of what the cost was spent on, by kind of content.
 	// None is that of a kind of token, but for the output, which
@@ -125,8 +125,14 @@ func lightLook() *look {
 	l.states(s.Hex("#517094"), s.Hex("#55804a"), s.Hex("#b2565b"), alphaStateLight)
 	// Small text needs a darker shade than the grounds, which it would gray.
 	l.running, l.ok, l.bad = s.Hex("#4b6889"), s.Hex("#4b7041"), s.Hex("#a34a4f")
-	l.parts = [...]s.Color{s.Hex("#516191"), s.Hex("#c6a972"), s.Hex("#58a391"), s.Hex("#89b0df"), s.Hex("#9f657b"), s.Hex("#9078bf")}
-	l.contents = [...]s.Color{l.parts[partResults], l.parts[partConversation], s.Hex("#cf7f56"), s.Hex("#4f5a2a"), s.Hex("#a8a8a8"), s.Hex("#5448a8")}
+	l.parts = [partCount]s.Color{
+		partInstructions: s.Hex("#516191"), partTools: s.Hex("#c6a972"), partSegments: s.Hex("#58a391"),
+		partConversation: s.Hex("#89b0df"), partResults: s.Hex("#9f657b"), partNotices: s.Hex("#9078bf"),
+	}
+	l.contents = [contentKinds]s.Color{
+		contentResults: l.parts[partResults], contentOutput: l.parts[partConversation], contentHistory: s.Hex("#cf7f56"),
+		contentInstructions: s.Hex("#4f5a2a"), contentCompaction: s.Hex("#a8a8a8"), contentUser: s.Hex("#5448a8"),
+	}
 	l.shadow = s.RGBA(0, 0, 0, shadowLight)
 	return l
 }
@@ -140,8 +146,14 @@ func darkLook() *look {
 	l.warn = s.Hex("#c9ac7e")
 	l.found, l.foundNow = l.warn.Alpha(alphaFoundDark), l.warn.Alpha(alphaFoundNowDark)
 	l.states(s.Hex("#96b4d9"), s.Hex("#9cbf93"), s.Hex("#dc8d92"), alphaStateDark)
-	l.parts = [...]s.Color{s.Hex("#596697"), s.Hex("#b49660"), s.Hex("#297460"), s.Hex("#6c93c0"), s.Hex("#b0748a"), s.Hex("#b39adb")}
-	l.contents = [...]s.Color{l.parts[partResults], l.parts[partConversation], s.Hex("#e8a681"), s.Hex("#6f7a35"), s.Hex("#a0a0a0"), s.Hex("#7466bd")}
+	l.parts = [partCount]s.Color{
+		partInstructions: s.Hex("#596697"), partTools: s.Hex("#b49660"), partSegments: s.Hex("#297460"),
+		partConversation: s.Hex("#6c93c0"), partResults: s.Hex("#b0748a"), partNotices: s.Hex("#b39adb"),
+	}
+	l.contents = [contentKinds]s.Color{
+		contentResults: l.parts[partResults], contentOutput: l.parts[partConversation], contentHistory: s.Hex("#e8a681"),
+		contentInstructions: s.Hex("#6f7a35"), contentCompaction: s.Hex("#a0a0a0"), contentUser: s.Hex("#7466bd"),
+	}
 	l.shadow = s.RGBA(0, 0, 0, shadowDark)
 	return l
 }

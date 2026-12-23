@@ -24,10 +24,10 @@ const inputKinds = tokenOutput
 // tokenSigns are the signs of the kinds of token, which have no icons. Their
 // colors are those of parts of the Context.
 var tokenSigns = [tokenKinds]sign{
-	tokenHit:    {name: "Cache hit", ink: colors.parts[partSegments]},
-	tokenWrite:  {name: "Cache write", ink: colors.parts[partNotices]},
-	tokenFresh:  {name: "Not cached", ink: colors.parts[partTools]},
-	tokenOutput: {name: "Output", ink: colors.parts[partConversation]},
+	tokenHit:    {name: "Cache hit", ink: partSigns[partSegments].ink},
+	tokenWrite:  {name: "Cache write", ink: partSigns[partNotices].ink},
+	tokenFresh:  {name: "Not cached", ink: partSigns[partTools].ink},
+	tokenOutput: {name: "Output", ink: partSigns[partConversation].ink},
 }
 
 // tokenCounts is how many tokens there are of each kind.

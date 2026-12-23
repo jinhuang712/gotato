@@ -99,7 +99,7 @@ func TestContextWindow(t *testing.T) {
 	for _, label := range []string{"Soft limit", "Hard limit", "History", "Current", "96k", "Segment budget 4.6k / 5.5k"} {
 		find(label)
 	}
-	if find("Conversation").Y >= find("Tool results").Y || find("Tool results").Y >= find("Tool definitions").Y {
+	if find("Conversation").Y >= find("Tool results").Y || find("Tool results").Y >= find("Tools").Y {
 		t.Fatal("breakdown out of order")
 	}
 	if err := tt.Click("Conversation"); err != nil {

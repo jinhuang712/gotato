@@ -17,10 +17,12 @@ const (
 	cardBar      = 8
 	cardBarOver  = 14
 	cardBarUnder = 12
-	// cardPart is the height of a line of two parts, cardPartGap the room
-	// between the two, and cardMark the room between a mark and its name.
+	// partColumns is how many columns the parts stand in, cardPart the height of
+	// a part, cardPartGap the least room between two of them, and cardMark the
+	// room between a mark and its name.
+	partColumns = 2
 	cardPart    = 20
-	cardPartGap = 16
+	cardPartGap = 10
 	cardMark    = 3
 	// cardPartMark is the room between the mark of a part and its name.
 	cardPartMark = 6
@@ -80,7 +82,7 @@ func (n contextNow) figure() (figure, of string) {
 func (v *cardsView) contextBody(c CardPref) float32 {
 	body := float32(cardBarOver + cardBar)
 	if held := len(heldParts(v.a.convs.current().state().Context())); c.Size == cardLarge && held > 0 {
-		body += cardBarUnder + float32((held+1)/2)*cardPart
+		body += cardBarUnder + float32((held+partColumns-1)/partColumns)*cardPart
 	}
 	return body
 }
@@ -143,44 +145,40 @@ func (v *cardsView) contextFace(card CardPref, now contextNow) {
 }
 
 // heldParts are the nonempty parts, largest first, in part order for ties.
-func heldParts(ctx timeline.Context) []int {
+func heldParts(ctx timeline.Context) []partKind {
 	tokens := partTokens(ctx)
-	var held []int
+	var held []partKind
 	for i, n := range tokens {
 		if n > 0 {
-			held = append(held, i)
+			held = append(held, partKind(i))
 		}
 	}
-	slices.SortStableFunc(held, func(i, j int) int { return cmp.Compare(tokens[j], tokens[i]) })
+	slices.SortStableFunc(held, func(i, j partKind) int { return cmp.Compare(tokens[j], tokens[i]) })
 	return held
 }
 
 // partsGrid builds the parts the request holds in two columns, each with its
-// mark, its name and its tokens.
+// mark, its name and its tokens. A column is as wide as its widest part, and what
+// is left stands between the two, so that a long name finds room beside a short
+// one.
 func (v *cardsView) partsGrid(ctx timeline.Context) {
 	tokens, held := partTokens(ctx), heldParts(ctx)
-	if len(held) == 0 {
-		return
-	}
-	ui.Column().Style(s.Margin(cardBarUnder, 0, 0, 0), s.MaxWidth(partsWidth)).Children(func() {
-		for at := 0; at < len(held); at += 2 {
-			ui.Row().Style(s.Height(cardPart), s.Gap(cardPartGap)).Children(func() {
-				v.partCell(held[at], tokens[held[at]])
-				if at+1 < len(held) {
-					v.partCell(held[at+1], tokens[held[at+1]])
-				} else {
-					ui.Spacer().Style(s.Basis(0))
+	ui.Row().Style(s.Margin(cardBarUnder, 0, 0, 0), s.MaxWidth(partsWidth), s.Gap(cardPartGap), s.Align(s.Start), s.Justify(s.SpaceBetween)).Children(func() {
+		for first := range partColumns {
+			ui.Column().Style(s.NoShrink(true), s.Gap(0)).Children(func() {
+				for at := first; at < len(held); at += partColumns {
+					v.partCell(held[at], tokens[held[at]])
 				}
 			})
 		}
 	})
 }
 
-// partCell builds one part of the request in half a line of the card.
-func (v *cardsView) partCell(i, tokens int) {
-	ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(cardPartMark)).Children(func() {
-		partMark(v.a.look.parts[i])
-		ui.Text(partNames[i]).Style(s.FontSize(sizeCardPart), s.LetterSpacing(-0.2), s.TextColor(v.a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-		ui.Text(fineThousands(tokens)).Style(s.FontSize(sizeCardPart), s.SingleLine(true), s.FontFeatures("tnum"))
+// partCell builds one part of the request in its column of the card.
+func (v *cardsView) partCell(part partKind, tokens int) {
+	ui.Row().Style(s.Height(cardPart), s.Gap(cardPartMark)).Children(func() {
+		partMark(partSigns[part].ink)
+		ui.Text(partSigns[part].name).Style(s.FontSize(sizeCardPart), s.TextColor(v.a.look.text2), s.SingleLine(true), s.Grow(1), s.NoShrink(true))
+		ui.Text(thousands(tokens)).Style(s.FontSize(sizeCardPart), s.SingleLine(true), s.FontFeatures("tnum"), s.NoShrink(true))
 	})
 }
