@@ -59,7 +59,7 @@ func TestSafe(t *testing.T) {
 			t.Errorf("Safe(%q) = false", id)
 		}
 	}
-	for _, id := range []string{"", "a b", "a\nb", "a]b", "a[b", `a"b`, "a<b", "a>b", `a\b`, "a\x7fb"} {
+	for _, id := range []string{"", "a b", "a\nb", "a]b", "a[b", `a"b`, "a<b", "a>b", `a\b`, "a\x7fb", "a\u00a0b", "a\u0085b", "a\u2028b"} {
 		if ref.Safe(id) {
 			t.Errorf("Safe(%q) = true", id)
 		}

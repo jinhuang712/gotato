@@ -14,6 +14,7 @@ package ref
 import (
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // The IDs of the two built-in tools that read originals back. A Segment names
@@ -120,14 +121,14 @@ func Parse(s string) (Ref, bool) {
 }
 
 // Safe reports whether an ID can stand inside a ref written into a Segment:
-// not empty, and with no space, control character, quote, bracket or angle
-// bracket, so a ref ends where the line says it does.
+// not empty, and with no space, control character, quote, backslash, bracket or
+// angle bracket, so a ref ends where the line says it does.
 func Safe(id string) bool {
 	if id == "" {
 		return false
 	}
 	for _, r := range id {
-		if r <= ' ' || r == 0x7f || strings.ContainsRune("\\\"[]<>", r) {
+		if unicode.IsSpace(r) || unicode.IsControl(r) || strings.ContainsRune(`\"[]<>`, r) {
 			return false
 		}
 	}
