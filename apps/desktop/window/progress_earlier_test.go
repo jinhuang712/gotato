@@ -299,10 +299,10 @@ func TestEscapeLeavesTheHistoryStepByStep(t *testing.T) {
 // Reading the history asks the Daemon for nothing and changes no plan.
 func TestTheHistoryOnlyReads(t *testing.T) {
 	k := earlierView(t, leftPlans, "dddippp")
-	before, prompts := k.app.convs.semantic(), len(k.daemon.prompts)
+	before, prompts := k.app.convs.plan(), len(k.daemon.prompts)
 	k.clicks("Show all", leftPlans[3].name, leftPlans[3].name, "Current", leftPlans[4].name)
-	after := k.app.convs.semantic()
-	if !slices.Equal(after.Steps, before.Steps) || after.Status != before.Status || len(k.daemon.prompts) != prompts ||
+	after := k.app.convs.plan()
+	if !slices.Equal(after.steps, before.steps) || after.status != before.status || len(k.daemon.prompts) != prompts ||
 		k.app.convs.byID["s1"].state().Head() != k.number {
 		t.Errorf("the plan is %+v after %+v, with %d prompts", after, before, len(k.daemon.prompts)-prompts)
 	}

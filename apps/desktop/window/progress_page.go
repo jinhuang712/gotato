@@ -1,7 +1,6 @@
 package window
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -33,16 +32,16 @@ const (
 
 // planPage builds the present plan: how it stands, the step under way, the steps
 // to come and those done. Each step stands once, with its whole text.
-func (v *progressView) planPage(report *ui.Memo[plan]) ui.Element {
+func (v *progressView) planPage() ui.Element {
 	unfolded := ui.NewSignal(true)
 	return ui.Column().Style(s.NoShrink(true)).Children(func() {
-		ui.Show(func() bool { return len(report.Get().steps) > 0 }, func() {
-			v.planHead(report)
-			v.planBar(report)
-			v.planNow(report)
-			v.planBlockedSteps(report)
-			v.planNext(report)
-			v.planCompleted(report, unfolded)
+		ui.Show(func() bool { return len(v.report.Get().steps) > 0 }, func() {
+			v.planHead()
+			v.planBar()
+			v.planNow()
+			v.planBlockedSteps()
+			v.planNext()
+			v.planCompleted(unfolded)
 		}, func() { v.label("No active plan") })
 	})
 }
@@ -65,19 +64,16 @@ func (v *progressView) planLook(state planState) (*ui.SVG, s.Color, string) {
 
 // planHead builds the first line: how the plan stands, and how many of its
 // steps are done.
-func (v *progressView) planHead(report *ui.Memo[plan]) {
+func (v *progressView) planHead() {
 	ui.Row().Style(s.Gap(gapLoose)).Children(func() {
-		ui.DynamicOn(func() planState { return report.Get().state }, func(state planState) {
+		ui.DynamicOn(func() planState { return v.report.Get().state }, func(state planState) {
 			mark, ink, word := v.planLook(state)
 			v.mark(mark, ink, contextMarkSize)
 			ui.Text(word).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.TextColor(ink), s.SingleLine(true))
 		})
 		ui.Spacer()
 		ui.Row().Style(s.Gap(gapTight-2), s.FontSize(sizeUI), s.FontFeatures("tnum"), s.NoShrink(true)).Children(func() {
-			ui.Text(func() string {
-				p := report.Get()
-				return fmt.Sprintf("%d of %d", p.done, len(p.steps))
-			}).Style(s.FontWeight(weightBold), s.SingleLine(true))
+			ui.Text(func() string { return v.report.Get().count().words() }).Style(s.FontWeight(weightBold), s.SingleLine(true))
 			ui.Text("completed").Style(s.TextColor(v.look.text2), s.SingleLine(true))
 		})
 	})
@@ -112,19 +108,19 @@ func segmentsOf(steps []contract.Step, ink s.Color, width float32) planSegments 
 
 // planBar builds the bar of the steps done: a segment a step, or one plain bar
 // when the steps are too many for that.
-func (v *progressView) planBar(report *ui.Memo[plan]) {
+func (v *progressView) planBar() {
 	bar := ui.Row().Label("Steps completed").Style(s.Height(progressBar), s.NoShrink(true), s.Margin(progressBarOver, 0, 0, 0))
 	size := bar.Size()
 	bar.Children(func() {
 		ui.DynamicOn(func() planSegments {
-			ink := v.look.running
-			switch report.Get().state {
+			now, ink := v.report.Get(), v.look.running
+			switch now.state {
 			case planDone:
 				ink = v.look.ok
 			case planStopped:
 				ink = v.look.muted
 			}
-			return segmentsOf(v.convs.semantic().Steps, ink, size.Get().Width)
+			return segmentsOf(now.steps, ink, size.Get().Width)
 		}, v.segments)
 	})
 }
@@ -154,9 +150,9 @@ func (v *progressView) segments(bar planSegments) {
 
 // planNow builds the step under way, large, and under it what the Agent says
 // it is doing. Neither keeps room when there is nothing to say.
-func (v *progressView) planNow(report *ui.Memo[plan]) {
-	heading := func() string { return report.Get().heading() }
-	status := func() string { return report.Get().status }
+func (v *progressView) planNow() {
+	heading := func() string { return v.report.Get().heading() }
+	status := func() string { return v.report.Get().status }
 	ui.Show(func() bool { return heading() != "" || status() != "" }, func() {
 		ui.Column().Style(s.Margin(progressNowOver, 0, 0, 0), s.Gap(gapLoose)).Children(func() {
 			ui.Show(func() bool { return heading() != "" }, func() {
@@ -180,19 +176,19 @@ func (v *progressView) planRows(steps func() []numberedStep, mark *ui.SVG, markI
 }
 
 // planBlockedSteps builds the blocked steps the heading does not show.
-func (v *progressView) planBlockedSteps(report *ui.Memo[plan]) {
-	steps := func() []numberedStep { return report.Get().blocked() }
+func (v *progressView) planBlockedSteps() {
+	steps := func() []numberedStep { return v.report.Get().blocked() }
 	ui.Show(func() bool { return len(steps()) > 0 }, func() {
 		ui.Column().Style(s.Margin(progressSectionOver, 0, 0, 0)).Children(func() {
-			ui.Show(func() bool { return report.Get().state != planBlocked }, func() { contextHead("Blocked", nil) })
+			ui.Show(func() bool { return v.report.Get().state != planBlocked }, func() { contextHead("Blocked", nil) })
 			v.planRows(steps, iconAlert, v.look.warn, v.look.text)
 		})
 	})
 }
 
 // planNext builds the steps still to come.
-func (v *progressView) planNext(report *ui.Memo[plan]) {
-	steps := func() []numberedStep { return report.Get().next() }
+func (v *progressView) planNext() {
+	steps := func() []numberedStep { return v.report.Get().next() }
 	ui.Show(func() bool { return len(steps()) > 0 }, func() {
 		ui.Column().Style(s.Margin(progressSectionOver, 0, 0, 0)).Children(func() {
 			contextHead("Up next", nil)
@@ -203,11 +199,11 @@ func (v *progressView) planNext(report *ui.Memo[plan]) {
 
 // planCompleted builds the steps that are done under a heading that folds
 // them. Once the plan is finished they are what there is to see, and stay.
-func (v *progressView) planCompleted(report *ui.Memo[plan], unfolded *ui.Signal[bool]) {
-	steps := func() []numberedStep { return report.Get().completed() }
+func (v *progressView) planCompleted(unfolded *ui.Signal[bool]) {
+	steps := func() []numberedStep { return v.report.Get().completed() }
 	ui.Show(func() bool { return len(steps()) > 0 }, func() {
 		ui.Column().Style(s.Margin(progressSectionOver, 0, 0, 0)).Children(func() {
-			ui.DynamicOn(func() bool { return report.Get().state == planDone }, func(finished bool) {
+			ui.DynamicOn(func() bool { return v.report.Get().state == planDone }, func(finished bool) {
 				if finished {
 					contextHead("Completed", nil)
 					v.planRows(steps, iconDone, v.look.ok, v.look.text2)

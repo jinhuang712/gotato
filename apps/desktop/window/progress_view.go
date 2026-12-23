@@ -92,7 +92,7 @@ func scrolled(pane ui.Element, build func(place *ui.ScrollState, width func() fl
 
 // current builds the present plan and the newest of the earlier ones.
 func (v *progressView) current(place *ui.ScrollState, width func() float32) {
-	top := v.planPage(v.report).Size()
+	top := v.planPage().Size()
 	list := v.list(progressCurrent, width)
 	v.keepsPlace(place, list, func(i int) float32 { return top.Get().Height + float32(i)*earlierRow })
 	ui.Show(func() bool { return len(v.plans.Get()) > 0 }, func() { v.earlier(list) })

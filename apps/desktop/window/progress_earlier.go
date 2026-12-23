@@ -1,7 +1,6 @@
 package window
 
 import (
-	"fmt"
 	"slices"
 	"strconv"
 	"time"
@@ -162,7 +161,7 @@ func (v *progressView) earlierLine(row ui.Element, p timeline.Plan, list planLis
 	v.mark(mark, ink, contextMarkSize)
 	planName(p)
 	ui.Show(list.wide.Get, func() { v.earlierBar(p, ink) })
-	v.cell(doneCount(p), earlierCount, v.look.text2).Style(s.FontSize(sizeCaption))
+	v.cell(countOf(p.Steps).spaced(), earlierCount, v.look.text2).Style(s.FontSize(sizeCaption))
 	ui.Text(func() string {
 		if now := v.today.Get(); daysAgo(p.At, now) > 0 {
 			return dayText(p.At, now)
@@ -181,14 +180,12 @@ func (v *progressView) historyLine(row ui.Element, p timeline.Plan, list planLis
 		v.figures(word, ink).Style(s.Width(historyState))
 		v.earlierBar(p, ink)
 	})
-	v.cell(doneCount(p), earlierCount, v.look.text2).Style(s.FontSize(sizeCaption))
+	v.cell(countOf(p.Steps).spaced(), earlierCount, v.look.text2).Style(s.FontSize(sizeCaption))
 }
 
 func planName(p timeline.Plan) {
 	ui.Text(p.Name).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.SingleLine(true), s.Grow(1), s.Basis(0), s.MinWidth(0)).Tooltip(p.Name)
 }
-
-func doneCount(p timeline.Plan) string { return fmt.Sprintf("%d / %d", p.Done(), len(p.Steps)) }
 
 func (v *progressView) earlierBar(p timeline.Plan, ink s.Color) {
 	ui.Row().Style(s.Width(earlierBar), s.Height(earlierBarTall), s.NoShrink(true)).Children(func() {

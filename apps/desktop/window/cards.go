@@ -199,7 +199,7 @@ func (v *cardsView) openCard(name string) {
 // are off while it stands as one line for want of room, and the way to the
 // other place.
 func (v *cardsView) cardMenu(m *letterMenu, card CardPref) {
-	if steps := v.a.convs.semantic().Steps; card.Name == cardProgress && len(steps) > 0 {
+	if steps := v.a.convs.plan().steps; card.Name == cardProgress && len(steps) > 0 {
 		c := ui.Current()
 		m.Item("Copy checklist", ui.KeyC).Icon(menuChecklist).OnClick(func() { c.WriteClipboard(progressMarkdown(steps)) })
 		m.Separator()

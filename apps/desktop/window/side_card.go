@@ -2,7 +2,6 @@ package window
 
 import (
 	"cmp"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -164,7 +163,7 @@ func (c cardSource) lines(size string) []cardLine {
 		switch c.state {
 		case cardRunning:
 			word.text = c.live.doing
-			return []cardLine{place, word, {kind: lineQuiet, text: c.live.step()}, tasks, {kind: lineText, text: c.live.text}}
+			return []cardLine{place, word, {kind: lineQuiet, text: c.live.progress()}, tasks, {kind: lineText, text: c.live.text}}
 		case cardIdle:
 			return []cardLine{place, tasks, {kind: lineQuiet, text: c.result()}}
 		}
@@ -252,19 +251,19 @@ func isWide(r rune) bool {
 		(r >= cjkPunctuationFrom && r <= cjkPunctuationTo) || (r >= fullWidthFrom && r <= fullWidthTo)
 }
 
-// count is the steps done of all of them in a few characters, and "" without
-// steps.
+// count is how far the plan is in a few characters, and "" without steps.
 func (l liveFacts) count() string {
-	if l.progress.of == 0 {
+	if l.steps.of == 0 {
 		return ""
 	}
-	return fmt.Sprintf("%d/%d", l.progress.done, l.progress.of)
+	return l.steps.tight()
 }
 
-// step is the steps done and the one under way, and "" without steps.
-func (l liveFacts) step() string {
-	if l.progress.of == 0 {
+// progress is how far the plan is and the step a card names, and "" without
+// steps.
+func (l liveFacts) progress() string {
+	if l.steps.of == 0 {
 		return ""
 	}
-	return fmt.Sprintf("%d of %d · %s", l.progress.done, l.progress.of, l.progress.step.Label)
+	return l.steps.words() + " · " + l.step
 }

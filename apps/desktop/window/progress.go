@@ -23,70 +23,6 @@ const (
 	stepLine = 1.4
 )
 
-// semantic is what the Agent reported in the open conversation, and none
-// in a new one. A binding that calls it follows the conversation's Events.
-func (c *conversations) semantic() timeline.Semantic {
-	if cv := c.current(); cv != nil {
-		return cv.shown().Semantic
-	}
-	return timeline.Semantic{}
-}
-
-// numberedStep is a step of the progress with its place among the steps,
-// which keys its row.
-type numberedStep struct {
-	at   int
-	step contract.Step
-}
-
-// numberedSteps is the steps of the open conversation, each with its place.
-func (c *conversations) numberedSteps() []numberedStep {
-	steps := c.semantic().Steps
-	out := make([]numberedStep, len(steps))
-	for i, st := range steps {
-		out[i] = numberedStep{i, st}
-	}
-	return out
-}
-
-// stepNow is the place of the step under way, or else of the first one that
-// is not done, or of the last.
-func stepNow(steps []contract.Step) int {
-	for i, st := range steps {
-		if st.State == contract.StepInProgress {
-			return i
-		}
-	}
-	for i, st := range steps {
-		if st.State != contract.StepDone {
-			return i
-		}
-	}
-	return max(0, len(steps)-1)
-}
-
-// progressNow is what a card of the progress says in one line: the step
-// under way, the steps done, and how many there are.
-type progressNow struct {
-	step     contract.Step
-	done, of int
-}
-
-// progressNow reads the progress of the open conversation.
-func (c *conversations) progressNow() progressNow { return progressOf(c.semantic()) }
-
-// progressOf is the progress in what an Agent reported.
-func progressOf(sem timeline.Semantic) progressNow {
-	now := progressNow{done: sem.Done(), of: len(sem.Steps)}
-	if now.of > 0 {
-		now.step = sem.Steps[stepNow(sem.Steps)]
-	}
-	return now
-}
-
-// count is the steps done of all of them, "2 / 5".
-func (n progressNow) count() string { return fmt.Sprintf("%d / %d", n.done, n.of) }
-
 // progressCard is the card of the Agent's progress: how many steps are
 // done, from the medium size on the step under way, and in the large one
 // every step. A click opens the steps with their whole text.
@@ -110,7 +46,7 @@ func (v *cardsView) progressCard(card CardPref) cardFace {
 func (v *cardsView) progressBody(c CardPref) float32 {
 	steps := 1
 	if c.Size == cardLarge {
-		steps = min(len(v.a.convs.semantic().Steps), stepsShown)
+		steps = min(len(v.a.convs.plan().steps), stepsShown)
 	}
 	return stepsOver + float32(steps)*stepRow
 }
@@ -120,8 +56,8 @@ func (v *cardsView) progressLine() float32 {
 	if v.a.convs.planCleared() {
 		return textWidth(v.earlierCount(), sizeUI)
 	}
-	now := v.a.convs.progressNow()
-	return textWidth(now.step.Label, sizeUI) + gapLoose + textWidth(now.count(), sizeCaption)
+	now := v.a.convs.plan()
+	return textWidth(now.inCard().Label, sizeUI) + gapLoose + textWidth(now.count().spaced(), sizeCaption)
 }
 
 // planCleared reports whether no plan stands in the open conversation and
@@ -164,7 +100,7 @@ func (v *cardsView) clearedFace(card CardPref) {
 // the composer the small one says the step under way in place of its name.
 func (v *cardsView) progressFace(card CardPref) {
 	a := v.a
-	count := func() string { return a.convs.progressNow().count() }
+	count := func() string { return a.convs.plan().count().spaced() }
 	switch {
 	case card.Size == cardLarge:
 		a.cardTitle("Progress", count, a.look.muted)
@@ -178,7 +114,7 @@ func (v *cardsView) progressFace(card CardPref) {
 			ui.Text(count).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
 		})
 	default:
-		ui.DynamicOn(a.convs.progressNow, func(now progressNow) {
+		ui.DynamicOn(func() stepCount { return a.convs.plan().count() }, func(now stepCount) {
 			a.cardFigure("Progress", strconv.Itoa(now.done), fmt.Sprint("/ ", now.of), a.look.text)
 		})
 	}
@@ -186,7 +122,7 @@ func (v *cardsView) progressFace(card CardPref) {
 
 // stepUnderWay shows the step with its status mark unless the card already has a mark on this line.
 func (v *cardsView) stepUnderWay(card CardPref) {
-	ui.DynamicOn(func() contract.Step { return v.a.convs.progressNow().step }, func(st contract.Step) {
+	ui.DynamicOn(func() contract.Step { return v.a.convs.plan().inCard() }, func(st contract.Step) {
 		look := v.stepLook(st)
 		if card.Size == cardMedium {
 			v.a.mark(look.mark, look.ink, iconSize)
@@ -200,16 +136,16 @@ func (v *cardsView) stepUnderWay(card CardPref) {
 // stands in the middle, and the steps glide on as the Agent does.
 func (v *cardsView) steps() {
 	a := v.a
-	list := ui.List(a.convs.numberedSteps, func(n numberedStep) int { return n.at }, func(n numberedStep, _ ui.ListRow) { v.step(n.step) }).RowHeight(stepRow)
+	list := ui.List(func() []numberedStep { return a.convs.plan().numbered() }, func(n numberedStep) int { return n.at }, func(n numberedStep, _ ui.ListRow) { v.step(n.step) }).RowHeight(stepRow)
 	list.RowStyle(s.Width(s.Fill))
-	list.Style(s.Height(func() float32 { return float32(min(len(a.convs.semantic().Steps), stepsShown)) * stepRow }))
+	list.Style(s.Height(func() float32 { return float32(min(len(a.convs.plan().steps), stepsShown)) * stepRow }))
 	place := ui.NewScrollState()
 	list.TrackScroll(place)
 	fadeMore(list.Element, place, stepRow)
 	type reported struct{ now, of int }
 	ui.Watch(func() reported {
-		steps := a.convs.semantic().Steps
-		return reported{stepNow(steps), len(steps)}
+		now := a.convs.plan()
+		return reported{now.cardStep(), len(now.steps)}
 	}, func(is, was reported) {
 		if was.of == 0 {
 			list.ScrollTo(is.now, s.Center)

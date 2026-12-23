@@ -18,10 +18,11 @@ type liveFacts struct {
 	// since is when the Run started, and doing what it does now.
 	since time.Time
 	doing string
-	// progress is the steps the Agent reported, and text the last text of the
-	// Run that is written to its end.
-	progress progressNow
-	text     string
+	// steps is how far the Agent's plan is, and step the name of the one a card
+	// names. text is the last text of the Run that is written to its end.
+	steps stepCount
+	step  string
+	text  string
 }
 
 // live is what the window knows of the Run of a Session the list says is
@@ -85,7 +86,8 @@ func liveOf(st *timeline.State, listed time.Time) liveFacts {
 	case !run.Running && !run.EndedAt.After(listed):
 		return liveFacts{doing: wordWorking}
 	}
-	return liveFacts{since: run.StartedAt, doing: doingNow(st), progress: progressOf(st.Semantic()), text: lastSaid(st.Items())}
+	now := planOf(st.Semantic(), run)
+	return liveFacts{since: run.StartedAt, doing: doingNow(st), steps: now.count(), step: now.inCard().Label, text: lastSaid(st.Items())}
 }
 
 // doingNow says what a Run does in a few words: the tool call that runs, that
