@@ -14,9 +14,9 @@ import (
 func (a *App) toolMenu(line ui.Element, cv *conversation, it *timeline.Item, open func() bool) {
 	c := ui.Current()
 	a.popups.contextMenu(line, func(m *letterMenu) {
-		action, glyph := "Expand", menuUnfold
+		action, glyph := "Expand", iconUnfold
 		if open() {
-			action, glyph = "Collapse", menuFold
+			action, glyph = "Collapse", iconFold
 		}
 		m.Item(action, ui.KeyE).Icon(glyph).OnClick(func() { cv.toggle(it.ID) })
 		if command, path := toolCopy(it.Tool); command != "" {

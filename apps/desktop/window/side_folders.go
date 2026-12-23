@@ -216,7 +216,7 @@ func (b *sidebar) foldHead(it sideItem, svg *ui.SVG, toggle func()) {
 			if !it.folded {
 				return
 			}
-			ui.Icon(iconRight).Style(style.Width(chevronSize), style.Height(chevronSize), style.NoShrink(true))
+			ui.Icon(iconChevronRight).Style(style.Width(chevronSize), style.Height(chevronSize), style.NoShrink(true))
 			ui.Spacer()
 			b.foldedEnd(it)
 		})

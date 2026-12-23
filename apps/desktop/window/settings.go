@@ -67,7 +67,7 @@ var settingsPages = [...]struct {
 	pageKeymap:     {name: "Keymap", icon: iconKeys, build: func(a *App) { blockPage(0, a.shortcutsPage) }},
 	pageAbout:      {name: "About", icon: iconAbout, build: func(a *App) { blockPage(settingsRowInset, a.aboutPage) }},
 	pageMCPUse: {name: "MCP context", build: func(a *App) { a.mcp.context() }, lead: func(a *App) {
-		a.iconButton("mcp-back", iconLeft, "Back to MCP servers").OnClick(func() { a.panes.showPage(pageMCP) })
+		a.iconButton("mcp-back", iconChevronLeft, "Back to MCP servers").OnClick(func() { a.panes.showPage(pageMCP) })
 	}, end: func(a *App) { a.mcp.groupChoice() }},
 }
 
@@ -94,7 +94,7 @@ func (a *App) settings(page settingsPage) {
 // conversations, and the pages, each beside its icon.
 func (a *App) settingsSide() {
 	ui.Column().Style(s.Padding(0, sidePad, sidePad, sidePad), s.Gap(1)).Children(func() {
-		a.sideAction("back", iconLeft, "Settings").
+		a.sideAction("back", iconChevronLeft, "Settings").
 			Style(s.TextColor(a.look.text), s.FontWeight(weightMedium), s.Margin(0, 0, settingsBackGap, 0)).
 			OnClick(a.panes.close)
 		for i, row := range settingsPages {

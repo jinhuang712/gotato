@@ -152,7 +152,7 @@ func usageGlyph(t timeline.TurnUsage) *ui.SVG {
 		kind, _ := toolKindOf(t.Origin.ToolID)
 		return kind.mark
 	default:
-		return usageMark
+		return iconUsage
 	}
 }
 

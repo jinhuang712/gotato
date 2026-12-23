@@ -71,7 +71,7 @@ func (b *sidebar) folderLine(it sideItem) {
 		if !it.folded {
 			return
 		}
-		ui.Icon(iconRight).Style(style.Width(chevronSize), style.Height(chevronSize), style.NoShrink(true))
+		ui.Icon(iconChevronRight).Style(style.Width(chevronSize), style.Height(chevronSize), style.NoShrink(true))
 		ui.Spacer()
 		b.yieldingEnd(it)
 	})

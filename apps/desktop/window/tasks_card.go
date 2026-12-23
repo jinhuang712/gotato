@@ -15,8 +15,8 @@ const tasksTitle = "Background"
 // mediumTasksMost is the most running tasks the medium card lists.
 const mediumTasksMost = 3
 
-// taskStopIcon is the icon of Stop: an outlined square.
-var taskStopIcon = icon(`<rect x="3.9" y="3.9" width="8.2" height="8.2" rx="1.8"/>`)
+// iconStopTask is the icon of Stop: an outlined square.
+var iconStopTask = icon(`<rect x="3.9" y="3.9" width="8.2" height="8.2" rx="1.8"/>`)
 
 // taskCard is the background tasks of the open conversation: the card, its rows
 // and what a row does.
@@ -208,7 +208,7 @@ func (v *taskCard) taskCell(t contract.TaskInfo) {
 func (v *taskCard) stopButton(id string) {
 	const inset = (barHeight - stepIcon) / 2
 	ui.Box().Style(s.Margin((listRow-barHeight)/2, -inset, 0, 0), s.NoShrink(true), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).Children(func() {
-		v.rowButton("stop-"+id, taskStopIcon, "Stop").OnClick(func() { v.tasks.stop(id) })
+		v.rowButton("stop-"+id, iconStopTask, "Stop").OnClick(func() { v.tasks.stop(id) })
 	})
 }
 
@@ -222,7 +222,7 @@ func (v *taskCard) taskMenu(cell ui.Element, t contract.TaskInfo) {
 		}
 		m.Item("Copy command", ui.KeyC).Icon(iconToolBash).OnClick(func() { c.WriteClipboard(t.Command) })
 		if t.Running {
-			m.Item("Stop", ui.KeyT).Danger(taskStopIcon).OnClick(func() { v.tasks.stop(t.ID) })
+			m.Item("Stop", ui.KeyT).Danger(iconStopTask).OnClick(func() { v.tasks.stop(t.ID) })
 		}
 	})
 }

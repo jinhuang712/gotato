@@ -26,7 +26,7 @@ var partSigns = [partCount]sign{
 	partTools: {"Tools",
 		icon(`<path d="M13.2 6.7a3.9 3.9 0 0 1-4.8 2.2l-4.2 4.2a1.33 1.33 0 1 1-1.9-1.9L6.6 7A3.85 3.85 0 0 1 11 2l-2.4 2.4.4 2 2 .4 2.4-2.4a4 4 0 0 1-.2 2.3Z"/>`),
 		colors.parts[partTools]},
-	partSegments:     {"Segments", menuLayers, colors.parts[partSegments]},
+	partSegments:     {"Segments", iconLayers, colors.parts[partSegments]},
 	partConversation: {"Conversation", iconChat, colors.parts[partConversation]},
 	partResults:      {"Tool results", iconToolBash, colors.parts[partResults]},
 	partNotices: {"Notices",

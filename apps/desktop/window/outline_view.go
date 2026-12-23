@@ -54,8 +54,8 @@ func (a *App) outline(v *streamView) {
 		}).Children(func() {
 			a.outlineTicks(o)
 			ui.Column().Children(func() {
-				a.outlineStep(o, -1, iconFold, "Previous message")
-				a.outlineStep(o, 1, iconDown, "Next message")
+				a.outlineStep(o, -1, iconChevronUp, "Previous message")
+				a.outlineStep(o, 1, iconChevronDown, "Next message")
 			})
 		})
 	})

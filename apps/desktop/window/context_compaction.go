@@ -13,10 +13,10 @@ import (
 )
 
 var (
-	contextSoft  = icon(`<path d="M2 5h2m3 0h2m3 0h2M2 11h2m3 0h2m3 0h2M6 8h4"/>`)
-	contextHard  = icon(`<path d="M2 5h12M2 11h12M6 8h4"/>`)
-	contextClock = icon(`<path d="M2.5 6A5.8 5.8 0 1 1 3 11M2.2 2.8V6H5.5M8 4v4l2.5 1.5"/>`)
-	contextMerge = icon(`<circle cx="4" cy="3.1" r="1.5"/><circle cx="4" cy="12.8" r="1.5"/><circle cx="12" cy="3.1" r="1.5"/><path d="M4 4.8v6.4M12 4.8C12 10 4 6.3 4 11"/>`)
+	iconSoftLimit = icon(`<path d="M2 5h2m3 0h2m3 0h2M2 11h2m3 0h2m3 0h2M6 8h4"/>`)
+	iconHardLimit = icon(`<path d="M2 5h12M2 11h12M6 8h4"/>`)
+	iconHistory   = icon(`<path d="M2.5 6A5.8 5.8 0 1 1 3 11M2.2 2.8V6H5.5M8 4v4l2.5 1.5"/>`)
+	iconMerge     = icon(`<circle cx="4" cy="3.1" r="1.5"/><circle cx="4" cy="12.8" r="1.5"/><circle cx="12" cy="3.1" r="1.5"/><path d="M4 4.8v6.4M12 4.8C12 10 4 6.3 4 11"/>`)
 )
 
 func (p *contextPage) compactionPanel() {
@@ -37,7 +37,7 @@ func (p *contextPage) compactionPanel() {
 				return
 			}
 			a.inspectionRow("context-history", "History", open, func() {
-				a.mark(contextClock, a.look.text2, contextMarkSize)
+				a.mark(iconHistory, a.look.text2, contextMarkSize)
 				inspectionName("History")
 				a.label(plural(len(items), "event")).Style(s.TextColor(a.look.text2))
 			}, func() {
@@ -53,9 +53,9 @@ func (p *contextPage) compactionPanel() {
 // with no size of its own has the hard one alone.
 func (p *contextPage) limitRows(l contextLimits) {
 	if l.known {
-		p.threshold(contextSoft, "Soft limit", "After a task", l.soft, "Off")
+		p.threshold(iconSoftLimit, "Soft limit", "After a task", l.soft, "Off")
 	}
-	p.threshold(contextHard, "Hard limit", "Before a model call", l.hard, notKnown)
+	p.threshold(iconHardLimit, "Hard limit", "Before a model call", l.hard, notKnown)
 }
 
 // threshold builds the row of a limit of n tokens, which none stands for while n

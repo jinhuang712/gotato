@@ -10,8 +10,8 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// iconLeft is the way to the version before.
-var iconLeft = icon(`<path d="m9.5 4.5-3.5 3.5 3.5 3.5"/>`)
+// iconChevronLeft is the way to the version before.
+var iconChevronLeft = icon(`<path d="m9.5 4.5-3.5 3.5 3.5 3.5"/>`)
 
 // The sizes of the arrows between the versions of a message, in points.
 const (
@@ -51,12 +51,12 @@ func (a *App) versions(v *streamView, it *timeline.Item) {
 	cv := v.cv
 	ui.Show(func() bool { return len(cv.state().Versions(it)) > 1 }, func() {
 		ui.Row().Style(s.Height(barHeight), s.Margin(barGap, 0, 0, 0)).Children(func() {
-			a.versionArrow(v, it, -1, "Previous version", iconLeft)
+			a.versionArrow(v, it, -1, "Previous version", iconChevronLeft)
 			ui.Text(func() string {
 				all := cv.state().Versions(it)
 				return fmt.Sprintf("%d / %d", slices.Index(all, it)+1, len(all))
 			}).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.FontFeatures("tnum"), s.SingleLine(true))
-			a.versionArrow(v, it, 1, "Next version", iconRight)
+			a.versionArrow(v, it, 1, "Next version", iconChevronRight)
 		})
 	})
 }

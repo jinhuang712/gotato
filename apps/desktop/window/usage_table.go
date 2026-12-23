@@ -36,7 +36,7 @@ var (
 // weightRegular is the weight of a row that does not stand out.
 const weightRegular = 400
 
-var usageMark = icon(`<path d="M3 13V8.5M8 13V2.5M13 13V6" stroke-width="1.9"/>`)
+var iconUsage = icon(`<path d="M3 13V8.5M8 13V2.5M13 13V6" stroke-width="1.9"/>`)
 
 // usageSection builds every request of the open conversation, which the menu of a
 // reply opens.

@@ -11,15 +11,15 @@ const costTitle = "Cost"
 // mediumGrid is how the medium card sets its table: a line to a kind.
 var mediumGrid = grid{1, sizeCaption, kindRow, listOver}
 
-// costIcon is the icon of the cost.
-var costIcon = icon(`<circle cx="8" cy="8" r="5.6"/><path d="M9.8 6.3C9.5 5.6 8.8 5.3 8 5.3c-1 0-1.8.5-1.8 1.3 0 1.9 3.7.9 3.7 2.8 0 .8-.8 1.3-1.9 1.3-.9 0-1.6-.4-1.9-1.1M8 4.2v1.1M8 10.7v1.1"/>`)
+// iconCost is the icon of the cost.
+var iconCost = icon(`<circle cx="8" cy="8" r="5.6"/><path d="M9.8 6.3C9.5 5.6 8.8 5.3 8 5.3c-1 0-1.8.5-1.8 1.3 0 1.9 3.7.9 3.7 2.8 0 .8-.8 1.3-1.9 1.3-.9 0-1.6-.4-1.9-1.1M8 4.2v1.1M8 10.7v1.1"/>`)
 
 // costCard is the card of what the conversation cost: the total small, the
 // three kinds of token from the medium size on, and in the large one the
 // sources of the cost too. A click opens the cost summary.
 func costCard() cardKind {
 	return cardKind{
-		name: cardCost, title: costTitle, icon: costIcon, place: placeSidebar, size: cardSmall,
+		name: cardCost, title: costTitle, icon: iconCost, place: placeSidebar, size: cardSmall,
 		speaks: func(a *App) bool { return a.usage.costFigures.Get().known },
 		body: func(a *App, _ *conversation, card CardPref) {
 			ui.DynamicOn(a.usage.costFigures.Get, func(c costFigures) { a.cards.costFace(card, c) })

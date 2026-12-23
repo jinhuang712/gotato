@@ -212,7 +212,7 @@ func (m *modelsView) providerMenu(p contract.ProviderInfo) {
 			return
 		}
 		menu.Item("Change key", ui.KeyC).Icon(iconKey).OnClick(func() { m.openKey(p.ID) })
-		menu.Item("Remove key", ui.KeyR).Danger(menuTrash).OnClick(func() {
+		menu.Item("Remove key", ui.KeyR).Danger(iconTrash).OnClick(func() {
 			m.changeFiles("The key could not be removed", p.ID, func(daemon Backend, ctx context.Context) error { return daemon.RemoveKey(ctx, p.ID) })
 		})
 	})

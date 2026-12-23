@@ -29,7 +29,7 @@ const progressTitle = "Progress"
 // every step. A click opens the steps with their whole text.
 func progressCard() cardKind {
 	return cardKind{
-		name: cardProgress, title: progressTitle, icon: menuChecklist, place: placeComposer, size: cardLarge,
+		name: cardProgress, title: progressTitle, icon: iconChecklist, place: placeComposer, size: cardLarge,
 		speaks: func(a *App) bool { return len(a.convs.plan().steps) > 0 || a.convs.planCleared() },
 		body: func(a *App, _ *conversation, card CardPref) {
 			ui.DynamicOn(a.convs.planCleared, func(cleared bool) {

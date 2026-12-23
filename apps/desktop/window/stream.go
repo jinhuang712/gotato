@@ -151,7 +151,7 @@ func (a *App) pills(v *streamView) {
 			// The bar under the last reply shows nothing until the pointer is there.
 			return last >= first && !atEnd && v.below() > barGap+barHeight && !v.on.Get()
 		}, func() {
-			a.pill("jump", "Jump to latest", iconDown).OnClick(v.followEnd)
+			a.pill("jump", "Jump to latest", iconChevronDown).OnClick(v.followEnd)
 		})
 	})
 }

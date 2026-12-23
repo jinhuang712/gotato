@@ -22,7 +22,7 @@ const (
 	reviewTimeout     = 5 * time.Second
 )
 
-var compareIcon = icon(`<circle cx="4" cy="3.5" r="1.7"/><circle cx="4" cy="12.5" r="1.7"/><circle cx="12" cy="3.5" r="1.7"/><path d="M4 5.2v5.6M12 5.2V7c0 3-2 5.5-6.3 5.5"/>`)
+var iconCompare = icon(`<circle cx="4" cy="3.5" r="1.7"/><circle cx="4" cy="12.5" r="1.7"/><circle cx="12" cy="3.5" r="1.7"/><path d="M4 5.2v5.6M12 5.2V7c0 3-2 5.5-6.3 5.5"/>`)
 
 // reviewStart is the file the review opens with: the first with a recorded edit,
 // or else the first.
@@ -75,9 +75,9 @@ func (v *filesView) reviewFile(cv *conversation, path string) {
 		ui.Spacer()
 		if reviewPath(root, path) != "" {
 			ui.Show(local.Get, func() {
-				a.textButton("session-edits", "Session edits", contextBack, nil).Label("Session edits").OnClick(func() { local.Set(false) })
+				a.textButton("session-edits", "Session edits", iconChevronBack, nil).Label("Session edits").OnClick(func() { local.Set(false) })
 			}, func() {
-				a.textButton("compare-head", "Compare with HEAD", compareIcon, nil).Label("Compare with HEAD").
+				a.textButton("compare-head", "Compare with HEAD", iconCompare, nil).Label("Compare with HEAD").
 					Tooltip("Compare the local working tree with HEAD, including changes outside this session").OnClick(func() { local.Set(true) })
 			})
 		}

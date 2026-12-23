@@ -40,7 +40,7 @@ func (v *cacheView) charts(layout ui.Reader[trendLayout]) {
 		rate := trendTitle{mark: iconPulse, ink: v.look.running, name: "Hit rate", read: v.rate, least: hitRead, note: v.moment}
 		ui.DynamicOn(layout.Get, func(l trendLayout) { v.trendHeading(rate, l, 0, func() { v.controls(l) }) })
 		v.chart(trendChart{name: "Hit rate chart", least: hitLeast, most: hitMost, room: trendRoom{cacheGutter, cacheGutter, trendFoot}, paint: v.paintRate, cursor: v.paintRateCursor})
-		input := trendTitle{mark: menuLayers, ink: v.look.text2, name: "Input tokens", read: v.input}
+		input := trendTitle{mark: iconLayers, ink: v.look.text2, name: "Input tokens", read: v.input}
 		ui.DynamicOn(layout.Get, func(l trendLayout) { v.trendHeading(input, l, trendApart, func() { v.legend(l) }) })
 		v.chart(trendChart{name: "Input tokens chart", least: inputLeast, most: inputMost, room: trendRoom{cacheGutter, cacheGutter, trendAxisFoot}, paint: v.paintInput, cursor: v.paintInputCursor})
 	})

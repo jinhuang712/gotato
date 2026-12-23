@@ -37,7 +37,7 @@ func (v *costView) notesButton() { v.trendNotesButton("cost-info", v.notes) }
 func (v *costView) main(layout ui.Reader[trendLayout]) {
 	ui.Show(v.notes.Get, func() { v.trendNotes(costNotes) })
 	ui.Show(v.empty, func() {
-		v.trendNothing(costIcon, "No requests yet", func() string { return "The cost appears after the first reply." }, nil)
+		v.trendNothing(iconCost, "No requests yet", func() string { return "The cost appears after the first reply." }, nil)
 	}, func() {
 		ui.Show(func() bool { return !v.form.Get().priced }, v.unpriced)
 		type split struct {

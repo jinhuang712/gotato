@@ -101,7 +101,7 @@ const contextTitle = "Context"
 // one each part with its tokens.
 func contextCard() cardKind {
 	return cardKind{
-		name: cardContext, title: contextTitle, icon: menuLayers, place: placeSidebar, size: cardLarge,
+		name: cardContext, title: contextTitle, icon: iconLayers, place: placeSidebar, size: cardLarge,
 		speaks: func(*App) bool { return true },
 		body: func(a *App, cv *conversation, card CardPref) {
 			ctx := contextOf(cv)

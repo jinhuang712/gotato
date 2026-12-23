@@ -59,7 +59,7 @@ func (o *opener) fileItem(m *letterMenu, path string) {
 	case !o.opensFile(path):
 		o.revealItem(m, path)
 	case o.open != nil:
-		m.Item("Open", ui.KeyO).Icon(menuLaunch).OnClick(func() { o.open(path) })
+		m.Item("Open", ui.KeyO).Icon(iconLaunch).OnClick(func() { o.open(path) })
 	}
 }
 

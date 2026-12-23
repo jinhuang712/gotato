@@ -20,8 +20,8 @@ const (
 )
 
 var (
-	contextEye  = icon(`<path d="M1.4 8C3 5 5.2 3.2 8 3.2S13 5 14.6 8C13 11 10.8 12.8 8 12.8S3 11 1.4 8z"/><circle cx="8" cy="8" r="2.1"/>`)
-	contextBack = icon(`<path d="M10 3 5 8l5 5"/>`)
+	iconEye         = icon(`<path d="M1.4 8C3 5 5.2 3.2 8 3.2S13 5 14.6 8C13 11 10.8 12.8 8 12.8S3 11 1.4 8z"/><circle cx="8" cy="8" r="2.1"/>`)
+	iconChevronBack = icon(`<path d="M10 3 5 8l5 5"/>`)
 )
 
 // contextOf is the Context of the conversation's last request. What reads
@@ -77,13 +77,13 @@ func (p *contextPage) dismiss() bool {
 
 func (p *contextPage) heading(title func()) {
 	ui.Show(p.preview.Get, func() {
-		p.a.textButton("context-back", messagesTitle, contextBack, nil).Label(messagesTitle).OnClick(func() { p.preview.Set(false) })
+		p.a.textButton("context-back", messagesTitle, iconChevronBack, nil).Label(messagesTitle).OnClick(func() { p.preview.Set(false) })
 	}, title)
 }
 
 func (p *contextPage) previewButton() {
 	ui.Show(func() bool { return !p.preview.Get() }, func() {
-		p.a.textButton("context-messages", "Preview", contextEye, nil).Label(messagesTitle).Tooltip(messagesTitle).OnClick(func() { p.preview.Set(true) })
+		p.a.textButton("context-messages", "Preview", iconEye, nil).Label(messagesTitle).Tooltip(messagesTitle).OnClick(func() { p.preview.Set(true) })
 	})
 }
 

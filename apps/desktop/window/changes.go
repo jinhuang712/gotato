@@ -28,7 +28,7 @@ var changeSigns = [kindCount]sign{
 	kindNew:      {"New", icon(kindFrame + `<path d="M8 5.6v4.8M5.6 8h4.8"/>`), colors.ok},
 	kindChanged:  {"Changed", icon(kindFrame + `<circle cx="8" cy="8" r="1.7" fill="currentColor" stroke="none"/>`), colors.text2},
 	kindDeleted:  {"Deleted", icon(kindFrame + `<path d="M5.6 8h4.8"/>`), colors.bad},
-	kindOnlyRead: {"Read", contextEye, colors.text2},
+	kindOnlyRead: {"Read", iconEye, colors.text2},
 }
 
 // changeKindOf is the kind of change a file had.

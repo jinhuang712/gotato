@@ -75,7 +75,7 @@ func (v *costView) charts(layout ui.Reader[trendLayout], bars func(build func())
 		v.chart(trendChart{name: "Cumulative chart", least: costSumTall, most: costSumTall, room: trendRoom{costGutter, costGutter, trendFoot}, paint: v.paintSums, cursor: v.paintSumCursor})
 		bars(func() {
 			ui.DynamicOn(pane, func(p costPane) {
-				title := trendTitle{mark: usageMark, ink: v.look.text2, name: "Per request", read: v.one, note: v.named, cuts: true}
+				title := trendTitle{mark: iconUsage, ink: v.look.text2, name: "Per request", read: v.one, note: v.named, cuts: true}
 				v.trendHeading(title, p.trendLayout, 0, func() { v.legend(p) })
 			})
 			v.chart(trendChart{name: "Per request chart", least: costBarTall, most: costBarTall, room: trendRoom{costGutter, costGutter, trendAxisFoot}, paint: v.paintBars, cursor: v.paintBarCursor})
@@ -107,7 +107,7 @@ func (v *costView) peakButton() {
 		Children(func() {
 			v.figuresOf(func() string { return "Peak · " + v.name(peak()).title }, v.look.text2).Style(s.NoShrink(false), s.Shrink(1), s.MinWidth(0), s.MaxWidth(peakMost))
 			v.figuresOf(func() string { return v.series.Get().text(peak().amount) }, v.look.text).Style(s.FontWeight(weightMedium))
-			v.mark(iconRight, v.look.muted, trendFigureIcon)
+			v.mark(iconChevronRight, v.look.muted, trendFigureIcon)
 		})
 }
 

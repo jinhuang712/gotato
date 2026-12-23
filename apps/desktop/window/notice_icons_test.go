@@ -25,7 +25,7 @@ func TestNoticeIconsParseAndChoose(t *testing.T) {
 		"alert":      iconAlert,
 		"key":        iconKey,
 		"about":      iconAbout,
-		"clock":      clockIcon,
+		"clock":      iconClock,
 	}
 	for name, svg := range icons {
 		if svg == nil {
@@ -41,8 +41,8 @@ func TestNoticeIconsParseAndChoose(t *testing.T) {
 			t.Errorf("%s icon drew no image", name)
 		}
 	}
-	if got := noticeIcon(core.NoticeTimeAway); got != clockIcon {
-		t.Errorf("noticeIcon(%q) != clockIcon", core.NoticeTimeAway)
+	if got := noticeIcon(core.NoticeTimeAway); got != iconClock {
+		t.Errorf("noticeIcon(%q) != iconClock", core.NoticeTimeAway)
 	}
 	for _, kind := range []string{"sub_agent", core.NoticeContinue, ""} {
 		if got := noticeIcon(kind); got != iconAbout {

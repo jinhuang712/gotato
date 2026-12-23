@@ -190,7 +190,7 @@ func (v *costView) request(place int, l trendLayout) {
 			v.figuresOf(func() string { return priceText(read()) }, v.look.text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium))
 		},
 		end: func() {
-			ui.Show(open.Get, func() { v.mark(iconDown, v.look.muted, trendFigureIcon) }, func() { v.mark(iconRight, v.look.muted, trendFigureIcon) })
+			ui.Show(open.Get, func() { v.mark(iconChevronDown, v.look.muted, trendFigureIcon) }, func() { v.mark(iconChevronRight, v.look.muted, trendFigureIcon) })
 		},
 	})
 }

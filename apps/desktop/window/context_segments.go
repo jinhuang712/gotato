@@ -108,7 +108,7 @@ func (p *contextPage) segmentRow(seg timeline.Segment) {
 	open := rows.row(number)
 	a.inspectionRow("segment-"+number, "Segment "+number, open, func() {
 		if len(seg.Merged) > 0 {
-			a.mark(contextMerge, a.look.text2, contextMarkSize)
+			a.mark(iconMerge, a.look.text2, contextMarkSize)
 		} else {
 			a.mark(iconTodo, a.look.muted, contextMarkSize)
 		}

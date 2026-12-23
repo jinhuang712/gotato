@@ -10,8 +10,8 @@ import (
 )
 
 var (
-	mcpToolsIcon = icon(`<path d="M13.4 5.2a3.8 3.8 0 0 1-4.9 4.2l-4.1 4.1a1.4 1.4 0 0 1-2-2l4.1-4.1a3.8 3.8 0 0 1 4.3-4.9L8.6 4.7l.6 2.1 2.1.6z"/>`)
-	mcpOffIcon   = icon(`<path d="M8 2.1v5.4M4.6 4.1a5.3 5.3 0 1 0 6.8 0"/>`)
+	iconWrench = icon(`<path d="M13.4 5.2a3.8 3.8 0 0 1-4.9 4.2l-4.1 4.1a1.4 1.4 0 0 1-2-2l4.1-4.1a3.8 3.8 0 0 1 4.3-4.9L8.6 4.7l.6 2.1 2.1.6z"/>`)
+	iconPower  = icon(`<path d="M8 2.1v5.4M4.6 4.1a5.3 5.3 0 1 0 6.8 0"/>`)
 )
 
 // mcpTitle names the card of the MCP servers.
@@ -46,7 +46,7 @@ func (v *mcpView) tally(m mcpSummary) tally {
 	if m.failed > 0 {
 		return tally{iconAlert, v.a.look.bad, m.failed, "failed"}
 	}
-	return tally{mcpToolsIcon, v.a.look.text2, m.tools, pluralWord(m.tools, "tool")}
+	return tally{iconWrench, v.a.look.text2, m.tools, pluralWord(m.tools, "tool")}
 }
 
 // lineWidth is the width of the card on one line: its name, how many servers
@@ -175,9 +175,9 @@ func (v *mcpView) cardLook(state contract.MCPState) (mark *ui.SVG, ink, word s.C
 	case contract.MCPStateFailed:
 		return iconAlert, look.bad, look.bad
 	case contract.MCPStateOff:
-		return mcpOffIcon, look.muted, look.text2
+		return iconPower, look.muted, look.text2
 	}
-	return clockIcon, look.muted, look.text2
+	return iconClock, look.muted, look.text2
 }
 
 // cardServer builds the row of a server on the large card. Its tools count

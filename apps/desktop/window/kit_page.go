@@ -102,13 +102,13 @@ func (*kit) foldButton(key, label string, open *ui.Signal[bool]) ui.Element {
 
 // foldMark builds the chevron of a foldButton, down while it is open.
 func (k *kit) foldMark(open *ui.Signal[bool]) {
-	ui.Show(open.Get, func() { k.mark(iconDown, k.look.muted, iconSize) }, func() { k.mark(iconRight, k.look.muted, iconSize) })
+	ui.Show(open.Get, func() { k.mark(iconChevronDown, k.look.muted, iconSize) }, func() { k.mark(iconChevronRight, k.look.muted, iconSize) })
 }
 
 // openChevron builds the mark of a button that opens a panel: it points down
 // while the panel is closed and up while it is open.
 func (k *kit) openChevron(open *ui.Signal[bool]) {
-	ui.Show(open.Get, func() { k.mark(iconFold, k.look.text2, trendFigureIcon) }, func() { k.mark(iconDown, k.look.text2, trendFigureIcon) })
+	ui.Show(open.Get, func() { k.mark(iconChevronUp, k.look.text2, trendFigureIcon) }, func() { k.mark(iconChevronDown, k.look.text2, trendFigureIcon) })
 }
 
 // trendNotesButton builds the button of the header that opens the notes.
@@ -144,7 +144,7 @@ func (k *kit) trendNothing(mark *ui.SVG, title string, why func() string, more f
 func (k *kit) trendChoice(b ui.Element, name func() string, open *ui.Signal[bool]) {
 	b.Style(s.Height(controlHeight), s.NoShrink(true), s.Padding(0, padControl), s.Margin(0, -padControl, 0, 0), s.Radius(radiusControl), s.Gap(gapTight), ground).
 		Children(func() {
-			k.mark(clockIcon, k.look.text2, iconSize)
+			k.mark(iconClock, k.look.text2, iconSize)
 			k.figuresOf(name, k.look.text2)
 			k.openChevron(open)
 		})

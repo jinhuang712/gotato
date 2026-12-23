@@ -18,10 +18,10 @@ func (a *App) headerMenu(cv *conversation) {
 		m.Separator()
 		a.shareItems(m, cv)
 		m.Separator()
-		m.Item("Open Context", ui.KeyO).Icon(menuLayers).OnClick(func() { a.panes.showContext("") })
+		m.Item("Open Context", ui.KeyO).Icon(iconLayers).OnClick(func() { a.panes.showContext("") })
 		m.Item("Compact now", ui.KeyC).DisabledWhen(running).OnClick(func() { a.compact(cv) })
 		m.Separator()
-		m.Item("Delete", ui.KeyD).Danger(menuTrash).DisabledWhen(running).OnClick(func() { a.remove(cv.id) })
+		m.Item("Delete", ui.KeyD).Danger(iconTrash).DisabledWhen(running).OnClick(func() { a.remove(cv.id) })
 	})
 	a.moreButton(more.Key("conversation-menu"), "More", a.moreOpen)
 }
@@ -36,7 +36,7 @@ func (a *App) shareItems(m *letterMenu, cv *conversation) {
 	})
 	m.Item("Copy Session ID", ui.KeyI).OnClick(func() { c.WriteClipboard(cv.id) })
 	if a.cfg.SaveFile != nil {
-		m.Item("Export as Markdown…", ui.KeyE).Icon(menuExport).OnClick(func() { a.export(cv) })
+		m.Item("Export as Markdown…", ui.KeyE).Icon(iconExport).OnClick(func() { a.export(cv) })
 	}
 }
 

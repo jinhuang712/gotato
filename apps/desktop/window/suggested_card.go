@@ -13,8 +13,8 @@ import (
 
 // The two ways through the suggestions.
 var (
-	iconPrevious = icon(`<path d="M12.5 8h-9M7 4.5 3.5 8 7 11.5"/>`)
-	iconNext     = icon(`<path d="M3.5 8h9M9 4.5 12.5 8 9 11.5"/>`)
+	iconArrowLeft  = icon(`<path d="M12.5 8h-9M7 4.5 3.5 8 7 11.5"/>`)
+	iconArrowRight = icon(`<path d="M3.5 8h9M9 4.5 12.5 8 9 11.5"/>`)
 )
 
 // The sizes of the card of a suggested rule, in points: the height of its two
@@ -170,8 +170,8 @@ func (r *suggestedRules) suggestionPager(now *ui.Memo[suggestion]) {
 	arrow := func(key string, svg *ui.SVG, label string, by int, off func() bool) ui.Element {
 		return r.a.iconButton(key, svg, label).Disabled(off).Style(s.Disabled(s.Opacity(alphaMuted))).OnClick(func() { r.turnSuggestion(by) })
 	}
-	arrow("previous-rule", iconPrevious, "Previous", -1, func() bool { return now.Get().at == 0 }).Style(s.Margin(0, 0, 0, -gapTight))
+	arrow("previous-rule", iconArrowLeft, "Previous", -1, func() bool { return now.Get().at == 0 }).Style(s.Margin(0, 0, 0, -gapTight))
 	ui.Text(func() string { return fmt.Sprintf("%d of %d", now.Get().at+1, now.Get().of) }).
 		Style(s.FontSize(sizeUI), s.TextColor(r.a.look.text2), s.FontFeatures("tnum"), s.SingleLine(true), s.Padding(0, 2))
-	arrow("next-rule", iconNext, "Next", 1, func() bool { return now.Get().at+1 >= now.Get().of })
+	arrow("next-rule", iconArrowRight, "Next", 1, func() bool { return now.Get().at+1 >= now.Get().of })
 }

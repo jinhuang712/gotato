@@ -11,7 +11,7 @@ import (
 )
 
 func TestMCPCardIcons(t *testing.T) {
-	for name, mark := range map[string]*ui.SVG{"tools": mcpToolsIcon, "off": mcpOffIcon} {
+	for name, mark := range map[string]*ui.SVG{"tools": iconWrench, "off": iconPower} {
 		if unsupported := mark.Unsupported(); len(unsupported) > 0 {
 			t.Errorf("%s icon uses unsupported SVG features: %v", name, unsupported)
 		}

@@ -297,8 +297,8 @@ func TestEndsMarkSaysWhatEndedTheCache(t *testing.T) {
 		end  cacheEnd
 		want *ui.SVG
 	}{
-		{cacheEnd{state: cacheLasts, minutes: 52}, clockIcon},
-		{cacheEnd{state: cacheExpired}, clockIcon},
+		{cacheEnd{state: cacheLasts, minutes: 52}, iconClock},
+		{cacheEnd{state: cacheExpired}, iconClock},
 		{cacheEnd{state: cacheCompacted}, iconCompaction},
 	} {
 		if got := endsMark(c.end); got != c.want {

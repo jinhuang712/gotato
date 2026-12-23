@@ -37,9 +37,9 @@ func (a *App) replyMenu(md ui.Element, cv *conversation, it *timeline.Item) {
 		m.Item("Copy", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(cmp.Or(selected, plainText(it.Text))) })
 		m.Item("Copy as Markdown", ui.KeyM).OnClick(func() { c.WriteClipboard(it.Text) })
 		m.Separator()
-		m.Item("Quote in the composer", ui.KeyQ).Icon(menuQuote).OnClick(func() { a.quote(cmp.Or(selected, it.Text)) })
+		m.Item("Quote in the composer", ui.KeyQ).Icon(iconQuote).OnClick(func() { a.quote(cmp.Or(selected, it.Text)) })
 		if len(cv.live.Peek().Requests()) > 0 {
-			m.Item("Open usage", ui.KeyO).Icon(usageMark).OnClick(func() { a.panes.showInspection(inspectionTarget{card: usageTarget}) })
+			m.Item("Open usage", ui.KeyO).Icon(iconUsage).OnClick(func() { a.panes.showInspection(inspectionTarget{card: usageTarget}) })
 		}
 	})
 }
@@ -49,7 +49,7 @@ func (a *App) compactionMenu(line ui.Element, cv *conversation, it *timeline.Ite
 	a.popups.contextMenu(line, func(m *letterMenu) {
 		// [CONTRACT] An earlier version can include a compaction absent from the current Context.
 		if it.Compaction != nil && slices.Contains(cv.live.Peek().Items(), it) {
-			m.Item("Open in Context", ui.KeyO).Icon(menuLayers).OnClick(func() { a.panes.showContext(it.ID) })
+			m.Item("Open in Context", ui.KeyO).Icon(iconLayers).OnClick(func() { a.panes.showContext(it.ID) })
 		}
 		if it.Text != "" {
 			m.Item("Copy recap", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(it.Text) })

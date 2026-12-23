@@ -203,7 +203,7 @@ func (v *cardsView) openCard(name string) {
 func (v *cardsView) cardMenu(m *letterMenu, card CardPref) {
 	if steps := v.a.convs.plan().steps; card.Name == cardProgress && len(steps) > 0 {
 		c := ui.Current()
-		m.Item("Copy checklist", ui.KeyC).Icon(menuChecklist).OnClick(func() { c.WriteClipboard(progressMarkdown(steps)) })
+		m.Item("Copy checklist", ui.KeyC).Icon(iconChecklist).OnClick(func() { c.WriteClipboard(progressMarkdown(steps)) })
 		m.Separator()
 	}
 	for _, size := range cardSizes[card.Place] {

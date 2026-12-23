@@ -87,7 +87,7 @@ func (v *mcpView) actions(list contract.MCPServerList) {
 	a.plainBlock("mcp-actions", func() {
 		a.settingsAction("mcp-usage", iconMCPUsage, "Context usage", func() { a.panes.showPage(pageMCPUse) }, func() {
 			a.figures(mcpTokenLabel(estimateMCP(list).total), a.look.text2)
-			a.mark(iconRight, a.look.muted, noteIcon)
+			a.mark(iconChevronRight, a.look.muted, noteIcon)
 		})
 		a.askButton("mcp-ask", iconCompose, mcpAsk, v.askAgent)
 	})

@@ -157,7 +157,7 @@ const launchSize = iconSize - 2
 // launchMark builds the icon at the end of a row that opens a file, which shows
 // while the row is under the pointer or has the focus.
 func (k *kit) launchMark() {
-	ui.Icon(menuLaunch).Style(s.Width(launchSize), s.Height(launchSize), s.NoShrink(true), s.TextColor(k.look.text2),
+	ui.Icon(iconLaunch).Style(s.Width(launchSize), s.Height(launchSize), s.NoShrink(true), s.TextColor(k.look.text2),
 		s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)))
 }
 

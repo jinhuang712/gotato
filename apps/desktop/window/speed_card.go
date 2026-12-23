@@ -48,15 +48,15 @@ func delayText(seconds float64) string {
 	return latency(time.Duration(math.Round(seconds * float64(time.Second))))
 }
 
-// speedIcon is the icon of the speed.
-var speedIcon = icon(`<path d="M3 12a6 6 0 1 1 10 0M8 10l3-4"/><circle cx="8" cy="10" r=".8"/>`)
+// iconSpeed is the icon of the speed.
+var iconSpeed = icon(`<path d="M3 12a6 6 0 1 1 10 0M8 10l3-4"/><circle cx="8" cy="10" r=".8"/>`)
 
 // speedCard is the card of how fast the model replies: the latest speed and time
 // to first token, from the medium size on the averages, and in the large one the
 // curve of the last replies. A click opens the Speed view.
 func speedCard() cardKind {
 	return cardKind{
-		name: cardSpeed, title: speedTitle, icon: speedIcon, place: placeSidebar, size: cardSmall,
+		name: cardSpeed, title: speedTitle, icon: iconSpeed, place: placeSidebar, size: cardSmall,
 		speaks: func(a *App) bool { return a.usage.speedNow.Get().rate > 0 },
 		body:   func(a *App, _ *conversation, card CardPref) { a.cards.speedFace(card) },
 		tall:   func(_ *App, card CardPref, wide float32) float32 { return speedBody(card, wide) },
@@ -98,7 +98,7 @@ func (v *cardsView) speedClock(size float32) {
 	text := ui.NewMemo(func() string { return latency(v.a.usage.speedNow.Get().firstToken) })
 	ui.Show(func() bool { return text.Get() != "" }, func() {
 		ui.Row().Style(s.Gap(endsGap), s.NoShrink(true)).Children(func() {
-			v.a.mark(clockIcon, v.a.look.text2, size)
+			v.a.mark(iconClock, v.a.look.text2, size)
 			v.a.figuresOf(text.Get, v.a.look.text2)
 		})
 	})

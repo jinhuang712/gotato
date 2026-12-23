@@ -16,7 +16,7 @@ const noticePillPadY = gapTight - 2
 // noticeIcon returns the quiet icon for a centered notice pill.
 func noticeIcon(kind string) *ui.SVG {
 	if kind == core.NoticeTimeAway {
-		return clockIcon
+		return iconClock
 	}
 	return iconAbout
 }

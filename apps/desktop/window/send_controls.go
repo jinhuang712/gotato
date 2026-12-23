@@ -31,7 +31,7 @@ func (c *composerView) runControls(size ui.Reader[ui.Size]) {
 			c.a.round("stop", iconStop, "Stop").OnClick(c.a.abort)
 		})
 	}, func() {
-		c.a.round("send", iconUp, "Send").Disabled(empty).Style(s.When(typed, solidLook)).OnClick(func() {
+		c.a.round("send", iconArrowUp, "Send").Disabled(empty).Style(s.When(typed, solidLook)).OnClick(func() {
 			c.a.send(contract.MessageSteer)
 		})
 	})
@@ -58,7 +58,7 @@ func (c *composerView) nextStepButton(size ui.Reader[ui.Size]) {
 			OnClick(func() { c.a.send(contract.MessageSteer) }).Children(func() {
 			ui.Row().Style(s.Gap(gapTight)).Children(func() {
 				ui.Show(func() bool { return size.Get().Width > hideSendArrowAt }, func() {
-					c.a.mark(iconUp, c.a.look.onSolid, iconSize)
+					c.a.mark(iconArrowUp, c.a.look.onSolid, iconSize)
 				})
 				ui.Text("Next step").Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.SingleLine(true))
 			})
@@ -72,7 +72,7 @@ func (c *composerView) nextStepButton(size ui.Reader[ui.Size]) {
 // Its first way takes the focus as the menu shows.
 func (c *composerView) sendMenu() {
 	closeWithButton(c.sendOpen)
-	b := c.a.iconButtonOf("send-mode", iconDown, "Ways to send", sendSize, iconSize-2).
+	b := c.a.iconButtonOf("send-mode", iconChevronDown, "Ways to send", sendSize, iconSize-2).
 		Style(sendAction, s.When(c.sendOpen, s.Background(c.a.look.onSolid.Alpha(alphaLineStrong)))).
 		OnClick(func() { c.sendOpen.Set(!c.sendOpen.Peek()) })
 	c.a.popups.popover(b, c.sendOpen, func(panel ui.Element) {

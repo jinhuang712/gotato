@@ -21,8 +21,8 @@ const (
 // outputFont is the look of a line of output.
 var outputFont = s.Of(s.Font("monospace"), s.FontSize(sizeCaption), s.SingleLine(true))
 
-// followingIcon marks an output that is followed.
-var followingIcon = icon(`<path d="M8 2.8v7M5 7l3 3 3-3M3.5 13h9"/>`)
+// iconFollow marks an output that is followed.
+var iconFollow = icon(`<path d="M8 2.8v7M5 7l3 3 3-3M3.5 13h9"/>`)
 
 // outputPlace is where an output is scrolled to.
 type outputPlace struct {
@@ -96,7 +96,7 @@ func (o outputList) strays() bool { return o.at.MaxY()-o.at.Y() >= 1 }
 // away from.
 func (v *tasksView) latestButton(key string, list outputList) {
 	ui.Show(list.strays, func() {
-		v.textButton(key, "Latest", iconDown, nil).Style(s.FontSize(sizeCaption)).OnClick(func() { list.FollowEnd() })
+		v.textButton(key, "Latest", iconChevronDown, nil).Style(s.FontSize(sizeCaption)).OnClick(func() { list.FollowEnd() })
 	})
 }
 
@@ -106,7 +106,7 @@ func (v *tasksView) fullLog(id string) {
 	c := ui.Current()
 	task := ui.NewMemo(func() contract.TaskInfo { t, _ := v.task(id); return t })
 	ui.Column().Style(inspectionColumn, s.MaxWidth(fullLogWidth), s.Padding(inspectionGap-gapLoose-gapTight, inspectionPad, inspectionPad, inspectionPad), s.Grow(1), s.MinHeight(0)).Children(func() {
-		v.textButton("tasks-back", tasksPageTitle, contextBack, nil).Style(s.AlignSelf(s.Start), s.Margin(0, 0, 0, -padControl), s.NoShrink(true)).OnClick(func() { v.dismiss() })
+		v.textButton("tasks-back", tasksPageTitle, iconChevronBack, nil).Style(s.AlignSelf(s.Start), s.Margin(0, 0, 0, -padControl), s.NoShrink(true)).OnClick(func() { v.dismiss() })
 		ui.DynamicOn(task.Get, func(t contract.TaskInfo) {
 			ui.Row().Style(s.Height(controlHeight), s.Gap(gapLoose), s.NoShrink(true), s.Margin(gapTight, 0, 0, 0)).Children(func() {
 				ui.Text(func() string { return v.nameOf(t) }).Tooltip(t.Command).Style(s.FontSize(headingSize), s.FontWeight(weightBold), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
@@ -171,7 +171,7 @@ func (v *tasksView) followNote(t contract.TaskInfo, key logKey) {
 			v.outputNote(t, key)
 			return
 		}
-		v.mark(followingIcon, v.look.ok, iconSize-1)
+		v.mark(iconFollow, v.look.ok, iconSize-1)
 		ui.Text("Following").Style(s.FontSize(sizeUI), s.TextColor(v.look.ok), s.SingleLine(true))
 	})
 }

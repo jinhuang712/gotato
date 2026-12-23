@@ -64,10 +64,10 @@ func (b *sidebar) spaceLink(it sideItem) {
 // unfolds it.
 func (b *sidebar) spaceChevron(it sideItem) {
 	shown := style.Of(style.Opacity(0), style.GroupHover(style.Opacity(1)), style.GroupFocusWithin(style.Opacity(1)))
-	svg, label := iconDown, "Fold"
+	svg, label := iconChevronDown, "Fold"
 	if it.folded {
 		shown = style.Of(style.Opacity(1))
-		svg, label = iconRight, "Unfold"
+		svg, label = iconChevronRight, "Unfold"
 	}
 	ui.ButtonBase().Key("fold").Label(label).Tooltip(label).
 		Style(style.Width(plusSize), style.Height(plusSize), style.NoShrink(true), style.Radius(radiusControl-padPlus), style.Align(style.Center), style.Justify(style.Center),
@@ -83,7 +83,7 @@ func (b *sidebar) spaceMenu(head ui.Element, it sideItem) {
 	a := b.a
 	a.popups.contextMenu(head, func(m *letterMenu) {
 		m.Item("New conversation here", ui.KeyN).Icon(iconCompose).OnClick(func() { a.startNewIn(it.path) })
-		m.Item("Open", ui.KeyO).Icon(menuLaunch).OnClick(func() { a.spaces.open(it.space) })
+		m.Item("Open", ui.KeyO).Icon(iconLaunch).OnClick(func() { a.spaces.open(it.space) })
 		m.Item("Rename", ui.KeyR).Icon(iconEdit).OnClick(func() {
 			if w, ok := a.spaces.byID(it.space); ok {
 				a.spaces.open(it.space).startRename(w)
@@ -91,7 +91,7 @@ func (b *sidebar) spaceMenu(head ui.Element, it sideItem) {
 		})
 		b.order.resetItem(m)
 		m.Separator()
-		m.Item("Delete", ui.KeyD).Danger(menuTrash).OnClick(func() {
+		m.Item("Delete", ui.KeyD).Danger(iconTrash).OnClick(func() {
 			a.spaces.open(it.space).askDelete()
 		})
 	})

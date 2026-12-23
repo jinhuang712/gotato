@@ -88,12 +88,12 @@ func (v *progressView) shown() []timeline.Plan {
 func (v *progressView) earlier(list planList) {
 	ui.Column().Style(s.NoShrink(true), s.Margin(progressSectionOver, 0, 0, 0)).Children(func() {
 		ui.Row().Style(s.Height(controlHeight), s.Margin(0, 0, gapTight, 0), s.Gap(gapLoose)).Children(func() {
-			v.mark(contextClock, v.look.text2, contextMarkSize)
+			v.mark(iconHistory, v.look.text2, contextMarkSize)
 			heading("Earlier plans")
 			v.figuresOf(func() string { return strconv.Itoa(len(v.plans.Get())) }, v.look.muted)
 			ui.Spacer()
 			ui.Show(func() bool { return len(v.plans.Get()) > earlierShown }, func() {
-				v.textButton("progress-history", "Show all", nil, iconRight).Style(s.Margin(0, -padControl, 0, 0), s.FontSize(sizeCaption)).
+				v.textButton("progress-history", "Show all", nil, iconChevronRight).Style(s.Margin(0, -padControl, 0, 0), s.FontSize(sizeCaption)).
 					OnClick(func() { v.part.Set(progressHistory) })
 			})
 		})
@@ -129,7 +129,7 @@ func (v *progressView) plan(p timeline.Plan, list planList) {
 	}
 	row.Children(func() {
 		line(row, p, list)
-		ui.Show(open.Get, func() { v.mark(iconDown, v.look.muted, trendFigureIcon) }, func() { v.mark(iconRight, v.look.muted, trendFigureIcon) })
+		ui.Show(open.Get, func() { v.mark(iconChevronDown, v.look.muted, trendFigureIcon) }, func() { v.mark(iconChevronRight, v.look.muted, trendFigureIcon) })
 	})
 	ui.Show(open.Get, func() { v.record(p, list) })
 }

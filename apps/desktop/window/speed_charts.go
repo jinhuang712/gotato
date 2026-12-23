@@ -51,7 +51,7 @@ func (v *speedView) speedCharts() [speedMetrics]speedChart {
 			least: rateLeast, most: rateMost, room: trendRoom{speedGutter, speedGutterThin, trendFoot},
 		},
 		{
-			metric: speedDelay, title: "First token", unit: "s", mark: clockIcon, ink: partSigns[partSegments].ink,
+			metric: speedDelay, title: "First token", unit: "s", mark: iconClock, ink: partSigns[partSegments].ink,
 			least: delayLeast, most: delayMost, room: trendRoom{speedGutter, speedGutterThin, trendAxisFoot}, over: trendApart,
 		},
 	}

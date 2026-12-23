@@ -67,7 +67,7 @@ type cardPage struct {
 // pageOf is the page of a card, or that of all the requests, which has no card.
 func pageOf(card string) cardPage {
 	if card == usageTarget {
-		return cardPage{title: "Usage", icon: usageMark, reports: true, view: func(a *App, _ *conversation, _ string) chartView {
+		return cardPage{title: "Usage", icon: iconUsage, reports: true, view: func(a *App, _ *conversation, _ string) chartView {
 			return plainPage(func() { inspectionPage(inspectionMost, a.usageSection) })
 		}}
 	}

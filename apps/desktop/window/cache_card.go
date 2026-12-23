@@ -30,8 +30,8 @@ const (
 	factRows = 3
 )
 
-// clockIcon is the icon of the time the cache still lasts.
-var clockIcon = icon(`<circle cx="8" cy="8" r="5.6"/><path d="M8 5v3.2l2.1 1.3"/>`)
+// iconClock is the icon of the time the cache still lasts.
+var iconClock = icon(`<circle cx="8" cy="8" r="5.6"/><path d="M8 5v3.2l2.1 1.3"/>`)
 
 // The icons of what the large card says of the misses.
 var (
@@ -39,8 +39,8 @@ var (
 	iconLastMiss = icon(`<circle cx="8" cy="8" r="5.6"/><path d="M4.2 11.8 11.8 4.2"/>`)
 )
 
-// cacheIcon is the icon of the prompt cache.
-var cacheIcon = icon(`<ellipse cx="8" cy="4.5" rx="5.2" ry="2.2"/><path d="M2.8 4.5v7c0 3 10.4 3 10.4 0v-7M2.8 8c0 3 10.4 3 10.4 0"/>`)
+// iconCache is the icon of the prompt cache.
+var iconCache = icon(`<ellipse cx="8" cy="4.5" rx="5.2" ry="2.2"/><path d="M2.8 4.5v7c0 3 10.4 3 10.4 0v-7M2.8 8c0 3 10.4 3 10.4 0"/>`)
 
 // cacheCard is the card of the prompt cache: the share of the input it read, and
 // how long it still lasts. From the medium size on it says how the input split,
@@ -48,7 +48,7 @@ var cacheIcon = icon(`<ellipse cx="8" cy="4.5" rx="5.2" ry="2.2"/><path d="M2.8 
 // opens the Cache view.
 func cacheCard() cardKind {
 	return cardKind{
-		name: cardCache, title: cacheTitle, icon: cacheIcon, place: placeSidebar, size: cardSmall,
+		name: cardCache, title: cacheTitle, icon: iconCache, place: placeSidebar, size: cardSmall,
 		speaks: func(a *App) bool { return a.usage.cache.Get().used },
 		body: func(a *App, _ *conversation, card CardPref) {
 			ui.Show(a.panes.on(paneBody), a.usage.followCountdown)
@@ -113,7 +113,7 @@ func endsMark(e cacheEnd) *ui.SVG {
 	if e.state == cacheCompacted {
 		return iconCompaction
 	}
-	return clockIcon
+	return iconClock
 }
 
 // cacheHead builds the first line of a card of the cache: its title, and at its
@@ -149,7 +149,7 @@ func (v *cardsView) cacheFacts(g grid, over float32) {
 			rows = append(rows, tableRow{mark: v.a.glyph(iconLastMiss), name: "Last miss", value: missSigns[f.why].name})
 		}
 		if f.saved.known {
-			rows = append(rows, tableRow{mark: v.a.glyph(costIcon), name: "Saved", value: f.saved.words()})
+			rows = append(rows, tableRow{mark: v.a.glyph(iconCost), name: "Saved", value: f.saved.words()})
 		}
 		v.a.table(g.look(rows), over, rows)
 	})

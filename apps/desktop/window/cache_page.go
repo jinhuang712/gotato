@@ -47,7 +47,7 @@ func (v *cacheView) empty() bool { return !v.series.Get().used }
 func (v *cacheView) main(layout ui.Reader[trendLayout]) {
 	ui.Show(v.notes.Get, func() { v.trendNotes(cacheNotes) })
 	ui.Show(v.empty, func() {
-		v.trendNothing(cacheIcon, "No cache use yet", func() string {
+		v.trendNothing(iconCache, "No cache use yet", func() string {
 			return "No reply in this conversation reported reading from the cache or writing to it."
 		}, nil)
 	}, func() {
@@ -113,7 +113,7 @@ func (v *cacheView) totals(f cacheFigures) {
 		return func() string { return grouped(of(v.shown.Get())) }
 	}
 	trendFigures(f.trendLayout, func(each s.Attr) {
-		v.trendFigure(func() { v.trendFigureName(menuLayers, "Total input") }, count(func(c *cacheShown) int { return int(c.tokens.input()) }), unit).Style(each)
+		v.trendFigure(func() { v.trendFigureName(iconLayers, "Total input") }, count(func(c *cacheShown) int { return int(c.tokens.input()) }), unit).Style(each)
 		for _, kind := range v.series.Peek().kinds() {
 			v.trendFigure(func() {
 				ui.Row().Style(s.Gap(gapTight)).Children(func() {
@@ -160,8 +160,8 @@ func (v *cacheView) savedLine(saved saving) {
 	switch {
 	case !saved.known:
 	case saved.amount <= 0:
-		v.factWords(costIcon, "Nothing saved yet", "", v.look.text2, v.look.text)
+		v.factWords(iconCost, "Nothing saved yet", "", v.look.text2, v.look.text)
 	default:
-		v.factWords(costIcon, "Saved", money(saved.amount), v.look.text2, v.look.text)
+		v.factWords(iconCost, "Saved", money(saved.amount), v.look.text2, v.look.text)
 	}
 }

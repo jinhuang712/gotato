@@ -121,7 +121,7 @@ func (s *searching) pills() {
 	ui.Row().Style(style.Gap(gapTight), style.Padding(gapTight, 0, 0, 0)).Children(func() {
 		s.pill(searchPill{key: "sort", name: "Sort by", icon: iconSort, fill: s.sortItems,
 			label: func() string { return sortNames[f().sort] }, set: func() bool { return f().sort != sortRecent }})
-		s.pill(searchPill{key: "time", name: "Updated", icon: clockIcon, fill: s.withinItems,
+		s.pill(searchPill{key: "time", name: "Updated", icon: iconClock, fill: s.withinItems,
 			label: func() string { return withinNames[f().within] }, set: func() bool { return f().within != 0 }})
 		s.pill(searchPill{key: "by", name: "Said by", icon: iconYou, fill: s.byItems,
 			label: func() string { return byNames[s.by.Get()] }, set: func() bool { return s.by.Get() != "" }})
@@ -175,7 +175,7 @@ func (s *searching) pill(p searchPill) {
 		Children(func() {
 			ui.Icon(p.icon).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true))
 			ui.Text(p.label).Style(style.SingleLine(true))
-			ui.Icon(iconDown).Style(style.Width(pillChevron), style.Height(pillChevron), style.TextColor(s.a.look.muted), style.NoShrink(true))
+			ui.Icon(iconChevronDown).Style(style.Width(pillChevron), style.Height(pillChevron), style.TextColor(s.a.look.muted), style.NoShrink(true))
 		})
 }
 

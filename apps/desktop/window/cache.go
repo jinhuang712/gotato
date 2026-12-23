@@ -35,7 +35,7 @@ var missSigns = [missWhys]sign{
 	whyUnknown: {name: "Cause unknown", mark: iconUnknown},
 	whyModel:   {name: "Model changed", mark: iconModels},
 	whyCompact: {name: "Compacted", mark: iconCompaction},
-	whyIdle:    {name: "Idle too long", mark: clockIcon},
+	whyIdle:    {name: "Idle too long", mark: iconClock},
 	whySetup:   {name: "Setup changed", mark: iconSettings},
 }
 

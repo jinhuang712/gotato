@@ -38,8 +38,8 @@ const (
 	taskNameGap = 11
 )
 
-// liveIcon marks an output that goes on.
-var liveIcon = icon(`<path d="M2.5 6.5v3M5.3 4v8M8 6v4M10.7 3.2v9.6M13.5 6.5v3"/>`)
+// iconLive marks an output that goes on.
+var iconLive = icon(`<path d="M2.5 6.5v3M5.3 4v8M8 6v4M10.7 3.2v9.6M13.5 6.5v3"/>`)
 
 // page builds the list of the tasks, or the full log of one.
 func (v *tasksView) page() {
@@ -165,7 +165,7 @@ func (v *tasksView) stateLine(t contract.TaskInfo) {
 
 // stop builds Stop, whose text ends where that of the other states does.
 func (v *tasksView) stop(id string) {
-	v.textButton("stop-"+id, "Stop", taskStopIcon, nil).Label("Stop").
+	v.textButton("stop-"+id, "Stop", iconStopTask, nil).Label("Stop").
 		Style(s.TextColor(v.look.bad), s.Margin(0, -padControl, 0, 0), s.NoShrink(true)).OnClick(func() { v.card.tasks.stop(id) })
 }
 
@@ -183,7 +183,7 @@ func (v *tasksView) blockOutput(t contract.TaskInfo, place *outputPlace) {
 		v.outputNote(t, key)
 		ui.Spacer()
 		v.latestButton("latest-"+t.ID, list)
-		v.textButton("full-"+t.ID, "Full log", nil, menuLaunch).Style(s.FontSize(sizeCaption)).OnClick(func() { v.openFull(t.ID) })
+		v.textButton("full-"+t.ID, "Full log", nil, iconLaunch).Style(s.FontSize(sizeCaption)).OnClick(func() { v.openFull(t.ID) })
 	})
 }
 
@@ -199,7 +199,7 @@ func (v *tasksView) outputNote(t contract.TaskInfo, key logKey) {
 		case problem != readWell:
 			say(problem.words(), v.look.text2)
 		case t.Running:
-			v.mark(liveIcon, v.look.ok, iconSize-1)
+			v.mark(iconLive, v.look.ok, iconSize-1)
 			say("Live", v.look.ok)
 		default:
 			say(fmt.Sprint("Exit ", t.ExitCode), v.look.text2)

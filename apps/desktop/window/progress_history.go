@@ -58,7 +58,7 @@ func (v *progressView) historyBar() {
 			v.segment(seg.Segment().Label("Current"), "progress", "Current", func() bool { return v.part.Get() == progressCurrent })
 			v.segmentOf(seg.Segment().Label("History"), "progress", v.inHistory, func() {
 				ui.Row().Style(s.Gap(gapTight)).Children(func() {
-					ui.Icon(contextClock).Style(s.Width(iconSize-2), s.Height(iconSize-2))
+					ui.Icon(iconHistory).Style(s.Width(iconSize-2), s.Height(iconSize-2))
 					ui.Text("History").Style(s.SingleLine(true))
 					v.figuresOf(func() string { return strconv.Itoa(len(v.plans.Get())) }, v.look.muted)
 				})
@@ -80,6 +80,6 @@ func (v *progressView) currentButton() {
 				v.figures(planSigns[state].name, planSigns[state].ink).Style(s.FontWeight(weightMedium))
 			})
 			v.figuresOf(func() string { return v.report.Get().count().spaced() }, v.look.text2)
-			v.mark(iconRight, v.look.muted, trendFigureIcon)
+			v.mark(iconChevronRight, v.look.muted, trendFigureIcon)
 		})
 }
