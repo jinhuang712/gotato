@@ -9,13 +9,7 @@ import (
 
 // speedPresets are the choices of the time window: the last of the session, or
 // all of it.
-var speedPresets = []struct {
-	name   string
-	window speedWindow
-}{
-	{"1m", speedWindow{last: time.Minute}}, {"5m", speedWindow{last: 5 * time.Minute}},
-	{"10m", speedWindow{last: 10 * time.Minute}}, {"All", speedWindow{}},
-}
+var speedPresets = []speedWindow{{last: time.Minute}, {last: 5 * time.Minute}, {last: 10 * time.Minute}, {}}
 
 // speedWindow is the part of the session the Speed view shows: the range the
 // person dragged, the last of it, or, when zero, all of it.
@@ -36,6 +30,14 @@ func (w speedWindow) in(session timeRange) timeRange {
 		return timeRange{session.clamped(session.to.Add(-w.last)), session.to}
 	}
 	return session
+}
+
+// short names a choice of the window, "5m".
+func (w speedWindow) short() string {
+	if w.last == 0 {
+		return "All"
+	}
+	return fmt.Sprintf("%dm", int(w.last.Minutes()))
 }
 
 // label names the window on its button.
