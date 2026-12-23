@@ -41,7 +41,7 @@ func (r *usedView) groundOf(label string) color.Color {
 // starts the list.
 func (r *cardRig) inView(first, row string, rows int) bool {
 	top, box := r.mustFind(first), r.mustFind(row)
-	return box.Y+box.H <= top.Y+float32(rows)*fileRow+1
+	return box.Y+box.H <= top.Y+float32(rows)*listRow+1
 }
 
 // The page of a card groups its items under the kinds that hold something, each

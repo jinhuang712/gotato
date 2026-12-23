@@ -18,7 +18,7 @@ func TestTheLastMissIsNeverCut(t *testing.T) {
 			// third of it over the composer.
 			wide := float32(overviewWidth - 2*overviewPad - 2 - 2*cardPadX)
 			if g.columns > 1 {
-				wide = (inside(columnWidth) - 2*fileApart) / tableColumns
+				wide = (inside(columnWidth) - 2*listApart) / tableColumns
 			}
 			tt := ui.NewTester(func() {
 				ui.Column().Label("column").Style(s.Width(wide), s.NoShrink(true)).Children(func() { a.table(g.column().look(rows), 0, rows) })

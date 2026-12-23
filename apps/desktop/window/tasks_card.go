@@ -138,7 +138,7 @@ func (v *taskCard) tasksSmall(card CardPref, now taskSum) {
 // under it a line for each task that runs.
 func (v *taskCard) tasksMedium(now mediumKey) {
 	v.tallyTitle(tasksTitle, v.taskTallies(now.sum))
-	ui.Column().Style(s.Margin(filesOver, 0, 0, 0)).Children(func() {
+	ui.Column().Style(s.Margin(listOver, 0, 0, 0)).Children(func() {
 		for _, t := range now.lines[:now.n] {
 			ui.Row().Style(s.Height(cardRow), s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
 				v.stateIcon(t)
@@ -164,9 +164,9 @@ func (v *taskCard) tasksBody(c CardPref, wide float32) float32 {
 	tasks := v.tasksHere.Get()
 	rows := float32(len(mediumTasks(tasks))) * cardRow
 	if c.Size == cardLarge {
-		rows = filesHeight(len(tasks), fileColumns(inside(wide)), filesShown)
+		rows = listHeight(len(tasks), listColumns(inside(wide)), listShown)
 	}
-	return filesOver + rows - filesTrim
+	return listOver + rows - listTrim
 }
 
 // tasksLine is the width of what the small card over the composer says.
@@ -183,10 +183,10 @@ func (v *taskCard) tasksWhole() {
 	v.cards.rowsBox(cardTasks, v.tasksList)
 }
 
-// tasksList builds every task of the conversation, at most filesShown of them in
+// tasksList builds every task of the conversation, at most listShown of them in
 // view.
 func (v *taskCard) tasksList(columns func() int) {
-	rowList(v.tasksHere.Get, fitted(columns, func() int { return len(v.tasksHere.Get()) }), filesShown, v.taskCell)
+	rowList(v.tasksHere.Get, fitted(columns, func() int { return len(v.tasksHere.Get()) }), listShown, v.taskCell)
 }
 
 // taskCell builds one task: the icon of its state, its command over its time,
@@ -213,7 +213,7 @@ func (v *taskCard) taskCell(t contract.TaskInfo) {
 // keyboard is in the task's row. It ends where the text of the row does.
 func (v *taskCard) stopButton(id string) {
 	const inset = (barHeight - stepIcon) / 2
-	ui.Box().Style(s.Margin((fileRow-barHeight)/2, -inset, 0, 0), s.NoShrink(true), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).Children(func() {
+	ui.Box().Style(s.Margin((listRow-barHeight)/2, -inset, 0, 0), s.NoShrink(true), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).Children(func() {
 		v.queueButton("stop-"+id, taskStopIcon, "Stop").OnClick(func() { v.tasks.stop(id) })
 	})
 }

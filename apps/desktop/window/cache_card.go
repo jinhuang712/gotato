@@ -67,7 +67,7 @@ func (v *cardsView) cacheFace(card CardPref) {
 	switch {
 	case card.Size == cardMedium:
 		v.cacheHead(endsIcon)
-		v.cacheKinds(mediumGrid, filesOver)
+		v.cacheKinds(mediumGrid, listOver)
 	case card.Size == cardLarge:
 		v.cacheHead(endsIcon)
 		v.cacheWhole(v.placeGrid(cardCache))
@@ -166,7 +166,7 @@ func (v *cardsView) cacheWhole(layout gridLayout) {
 			v.cacheFacts(g, factOver)
 			return
 		}
-		ui.Row().Style(s.Margin(curveSide, 0, 0, 0), s.Gap(fileApart), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+		ui.Row().Style(s.Margin(curveSide, 0, 0, 0), s.Gap(listApart), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 			v.curveChart(factRows*g.tall-curveSide).Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
 			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() { v.cacheKinds(g.column(), 0) })
 			// The facts start level with the kinds, and not in the middle, for
@@ -180,7 +180,7 @@ func (v *cardsView) cacheWhole(layout gridLayout) {
 // given width shows under its title.
 func (v *cardsView) cacheBody(c CardPref, wide float32) float32 {
 	if c.Size == cardMedium {
-		return filesOver + float32(inputKinds)*kindRow
+		return listOver + float32(inputKinds)*kindRow
 	}
 	g := gridOf(inside(wide))
 	if g.columns > 1 {

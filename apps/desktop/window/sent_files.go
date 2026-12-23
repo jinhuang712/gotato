@@ -68,7 +68,7 @@ func (h *handing) pageFoot(f handed) {
 	})
 }
 
-// fileLine builds a sent file with no picture: its icon, its name and its
+// nameLine builds a sent file with no picture: its icon, its name and its
 // size.
 func (h *handing) fileLine(f handed) {
 	h.opens(f).Key("shot-"+f.Label).Style(s.Height(controlHeight+gapLoose), s.Padding(0, blockPad), s.Radius(radiusShot), s.Background(h.look.fill2), s.MaxWidth(bubbleWidth)).Children(func() {

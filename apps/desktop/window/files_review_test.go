@@ -161,7 +161,7 @@ func TestTheFilesPageOfReadsAlone(t *testing.T) {
 	r.saysAll("2 files", "2 read", "work/notes")
 	r.saysNone("Changed", "No files changed", "Compare with HEAD")
 	row, folder := r.mustFind("ideas.md, documents"), r.mustFind("work/notes")
-	if row.W != columnWidth-2*contextPad+2*filePad || folder.X+folder.W != row.X+row.W-filePad {
+	if row.W != columnWidth-2*contextPad+2*listPad || folder.X+folder.W != row.X+row.W-listPad {
 		t.Errorf("the row %v does not fill the page or end with its folder %v", row, folder)
 	}
 	k.changeCall(contract.ToolWrite, contract.WriteArgs{Path: workFolder + "/hello.txt", Content: "hello"},

@@ -104,7 +104,7 @@ func (v *filesView) reviewLines(rows []diffRow) {
 		widest = max(widest, len(rows[i].text))
 	}
 	code := s.Of(s.Font("monospace"), s.FontSize(sizeCode), s.SingleLine(true))
-	width := ui.ShapeText("0", code, 0).Width*float32(widest) + numbers.old + numbers.new + diffSignWidth + 2*filePad
+	width := ui.ShapeText("0", code, 0).Width*float32(widest) + numbers.old + numbers.new + diffSignWidth + 2*listPad
 	list := ui.List(at, func(i int) int { return i }, func(i int, _ ui.ListRow) {
 		v.reviewLine(rows[i], numbers, code)
 	})
@@ -134,14 +134,14 @@ func (v *filesView) reviewLine(r diffRow, numbers diffGutters, code s.Attr) {
 		if label == "" {
 			label = "···"
 		}
-		ui.Row().Style(s.Height(diffPitch), s.Padding(0, filePad)).Children(func() { a.label(label) })
+		ui.Row().Style(s.Height(diffPitch), s.Padding(0, listPad)).Children(func() { a.label(label) })
 		return
 	case diffAdded:
 		sign, ink, bg = "+", a.look.ok, s.Background(a.look.okSoft)
 	case diffRemoved:
 		sign, ink, bg = "−", a.look.bad, s.Background(a.look.badSoft)
 	}
-	ui.Row().Style(s.Height(diffPitch), s.Padding(0, filePad), bg).Children(func() {
+	ui.Row().Style(s.Height(diffPitch), s.Padding(0, listPad), bg).Children(func() {
 		v.lineNumber(r.old, numbers.old)
 		v.lineNumber(r.new, numbers.new)
 		ui.Text(sign).Style(code, s.Width(diffSignWidth), s.TextAlign(s.Center), s.NoShrink(true), s.TextColor(ink))

@@ -223,7 +223,7 @@ func lineOver(kind lineKind) float32 {
 func (f *fitting) lineLook(kind lineKind, ink style.Color) style.Attr {
 	switch kind {
 	case linePlace:
-		return style.Of(style.FontSize(sizeFolder), style.TextColor(f.look.muted), style.SingleLine(true))
+		return style.Of(style.FontSize(sizeUnder), style.TextColor(f.look.muted), style.SingleLine(true))
 	case lineState:
 		return style.Of(style.FontSize(sizeCaption), style.TextColor(ink), style.FontWeight(style.Weight(weightMedium)), style.SingleLine(true))
 	case lineText:

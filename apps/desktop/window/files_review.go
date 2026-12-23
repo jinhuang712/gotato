@@ -18,7 +18,7 @@ const (
 	// reviewPickerRows how many changed files show above it, each in reviewRow.
 	reviewPickerWidth = 236
 	reviewPickerRows  = 3
-	reviewRow         = fileRow + gapLoose
+	reviewRow         = listRow + gapLoose
 	reviewTimeout     = 5 * time.Second
 )
 
@@ -45,9 +45,9 @@ func (v *filesView) fileReview(cv *conversation, target string) {
 	box := ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Gap(gapLoose))
 	size := box.Size()
 	wide := func() bool { return size.Get().Width >= contextColumns }
-	box.Style(s.When(wide, s.Direction(s.Horizontal), s.Gap(fileApart), s.Align(s.Stretch)))
+	box.Style(s.When(wide, s.Direction(s.Horizontal), s.Gap(listApart), s.Align(s.Stretch)))
 	box.Children(func() {
-		picker := ui.Column().Style(s.NoShrink(true), s.MinHeight(0), s.Padding(0, filePad), s.When(wide, s.Width(reviewPickerWidth)))
+		picker := ui.Column().Style(s.NoShrink(true), s.MinHeight(0), s.Padding(0, listPad), s.When(wide, s.Width(reviewPickerWidth)))
 		picker.Style(s.When(func() bool { return !wide() }, s.MaxHeight(reviewPickerRows*reviewRow+controlHeight+gapTight)))
 		picker.Children(func() {
 			v.filesPage(func(f timeline.FileChange) {

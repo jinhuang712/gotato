@@ -66,8 +66,8 @@ func groupList[T comparable](k *kit, groups func() []rowGroup[T], key func(T) st
 		ui.Row().Children(func() { cell(l.member) })
 	}).EstimatedRowHeight(pageRow)
 	list.RowStyle(s.Width(s.Fill))
-	list.Style(s.Margin(0, -filePad), s.Grow(1), s.MinHeight(0))
+	list.Style(s.Margin(0, -listPad), s.Grow(1), s.MinHeight(0))
 	place := ui.NewScrollState()
 	list.TrackScroll(place)
-	fadeMore(list.Element, place, fileRow)
+	fadeMore(list.Element, place, listRow)
 }

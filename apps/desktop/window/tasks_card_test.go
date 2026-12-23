@@ -70,7 +70,7 @@ func (r *cardRig) putTasks(place, size string) {
 // tasksHeight is the height of the card of the tasks that shows rows of the
 // given height under its title.
 func tasksHeight(rows float32) float32 {
-	return 2 + 2*cardPadY + cardHead + filesOver + rows - filesTrim
+	return 2 + 2*cardPadY + cardHead + listOver + rows - listTrim
 }
 
 // The card comes with the first task of the conversation, and not with one of
@@ -145,10 +145,10 @@ func TestTasksCardHeight(t *testing.T) {
 	for _, c := range []struct {
 		place       string
 		tasks, rows float32
-	}{{placeSidebar, 4, 4}, {placeSidebar, 8, filesShown}, {placeComposer, 4, 2}, {placeComposer, 8, 3}} {
+	}{{placeSidebar, 4, 4}, {placeSidebar, 8, listShown}, {placeComposer, 4, 2}, {placeComposer, 8, 3}} {
 		r := tasksRig(t, runningTasks(int(c.tasks))...)
 		r.putTasks(c.place, cardLarge)
-		if got, want := r.cardBox("Background card").H, tasksHeight(c.rows*fileRow); got != want {
+		if got, want := r.cardBox("Background card").H, tasksHeight(c.rows*listRow); got != want {
 			t.Errorf("large, %s, %v tasks: the card is %v high, want %v", c.place, c.tasks, got, want)
 		}
 	}

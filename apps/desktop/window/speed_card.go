@@ -66,7 +66,7 @@ func (v *cardsView) speedFace(card CardPref) {
 	switch {
 	case card.Size == cardMedium:
 		v.speedHead()
-		v.speedTable(mediumGrid, filesOver, speedLatest, speedAverage, speedFirst)
+		v.speedTable(mediumGrid, listOver, speedLatest, speedAverage, speedFirst)
 	case card.Size == cardLarge:
 		v.speedHead()
 		v.speedWhole()
@@ -121,7 +121,7 @@ func (v *cardsView) speedWhole() {
 
 func (v *cardsView) speedWide(g grid) {
 	column := s.Of(s.Grow(1), s.Basis(0), s.MinWidth(0))
-	ui.Row().Style(s.Margin(curveSide, 0, 0, 0), s.Gap(fileApart), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+	ui.Row().Style(s.Margin(curveSide, 0, 0, 0), s.Gap(listApart), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 		v.speedChart(speedWideRows*g.tall - curveSide).Style(column)
 		ui.Column().Style(column, s.AlignSelf(s.Start)).Children(func() { v.speedTable(g, 0, speedLatest, speedAverage) })
 		ui.Column().Style(column).Children(func() { v.speedTable(g, 0, speedPeak, speedAvgFirst, speedOutput) })
@@ -151,7 +151,7 @@ func (v *cardsView) speedTable(g grid, over float32, measures ...speedMeasure) {
 
 func speedBody(c CardPref, wide float32) float32 {
 	if c.Size == cardMedium {
-		return mediumGrid.height(speedMediumRows, filesOver)
+		return mediumGrid.height(speedMediumRows, listOver)
 	}
 	g := gridOf(inside(wide))
 	if g.columns > 1 {

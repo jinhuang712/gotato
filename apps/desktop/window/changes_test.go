@@ -114,7 +114,7 @@ func TestTheWindowShowsWhatACommandChanged(t *testing.T) {
 	if tt.HasExactText("+0") || tt.HasExactText("\u22120") {
 		t.Errorf("the card counts lines of a command: %q", tt.Texts())
 	}
-	if got, want := edgeOf(t, tt, "Files card").H, float32(2+2*cardPadY+cardHead+filesOver+filesShown*fileRow-filesTrim); got != want {
+	if got, want := edgeOf(t, tt, "Files card").H, float32(2+2*cardPadY+cardHead+listOver+listShown*listRow-listTrim); got != want {
 		t.Errorf("the card is %v high, want %v", got, want)
 	}
 }

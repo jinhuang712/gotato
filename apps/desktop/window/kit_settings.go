@@ -228,15 +228,15 @@ func (k *kit) menuLine(key, label, note string) ui.Element {
 // among its siblings and label to a screen reader.
 func (k *kit) rowCell(key, label string, hover s.Attr) ui.Element {
 	cell := ui.ButtonBase().Key(key).Label(label)
-	return cell.Style(s.Height(fileRow), s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(gapLoose), s.Padding(0, filePad), s.Radius(radiusControl-cardPadX/2), s.Align(s.Start), s.Justify(s.Start), hover)
+	return cell.Style(s.Height(listRow), s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(gapLoose), s.Padding(0, listPad), s.Radius(radiusControl-cardPadX/2), s.Align(s.Start), s.Justify(s.Start), hover)
 }
 
 // rowText builds the name of a row in the color ink, and under it the text sub
 // reads, with more as its look.
 func (k *kit) rowText(name string, ink s.Color, sub func() string, more s.Attr) {
-	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Padding(fileTop, 0, 0, 0)).Children(func() {
-		ui.Text(name).Style(s.FontSize(sizeUI), s.LineHeight(fileLine), s.TextColor(ink), s.SingleLine(true)).TruncateMiddle()
-		ui.Text(sub).Style(s.FontSize(sizeFolder), s.LineHeight(folderLine), s.TextColor(k.look.muted), s.SingleLine(true), more).TruncateMiddle()
+	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Padding(nameTop, 0, 0, 0)).Children(func() {
+		ui.Text(name).Style(s.FontSize(sizeUI), s.LineHeight(nameLine), s.TextColor(ink), s.SingleLine(true)).TruncateMiddle()
+		ui.Text(sub).Style(s.FontSize(sizeUnder), s.LineHeight(underLine), s.TextColor(k.look.muted), s.SingleLine(true), more).TruncateMiddle()
 	})
 }
 

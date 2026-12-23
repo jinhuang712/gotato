@@ -9,10 +9,10 @@ import (
 
 // The measures of the small and the medium card of the files, in points.
 const (
-	// filesOver is the room between the title and what is under it, and
-	// filesTrim what the last line has to spare over the card's foot.
-	filesOver = 6
-	filesTrim = 2
+	// listOver is the room between the title and what is under it, and
+	// listTrim what the last line has to spare over the card's foot.
+	listOver = 6
+	listTrim = 2
 	// kindRow is the height of the line of one kind.
 	kindRow = 20
 	// totalApart is the room between a count of files and one of lines, and
@@ -92,9 +92,9 @@ func (v *filesView) filesBody(c CardPref, wide float32) float32 {
 	now := v.changes.Get()
 	rows := float32(len(now.sum.held())) * kindRow
 	if c.Size == cardLarge {
-		rows = filesHeight(len(now.rows()), fileColumns(inside(wide)), filesShown)
+		rows = listHeight(len(now.rows()), listColumns(inside(wide)), listShown)
 	}
-	return filesOver + rows - filesTrim
+	return listOver + rows - listTrim
 }
 
 // filesLine is the width of what the small card over the composer says.
@@ -109,7 +109,7 @@ func (v *filesView) kindsTable(now changeSum, tallies []tally) {
 	held := now.held()
 	column := func(apart float32, first func(), each func(at int)) ui.Element {
 		return ui.Column().Style(s.Margin(0, 0, 0, apart), s.Align(s.End), s.NoShrink(true)).Children(func() {
-			ui.Row().Style(s.Height(cardHead), s.Margin(0, 0, filesOver, 0), s.NoShrink(true)).Children(first)
+			ui.Row().Style(s.Height(cardHead), s.Margin(0, 0, listOver, 0), s.NoShrink(true)).Children(first)
 			for at := range held {
 				ui.Row().Style(s.Height(kindRow), s.NoShrink(true)).Children(func() { each(at) })
 			}

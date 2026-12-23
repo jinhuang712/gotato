@@ -62,7 +62,7 @@ func (c changes) groups() []rowGroup[fileItem] {
 // filesList builds the files of the large card, a few of them in view.
 func (v *filesView) filesList(columns func() int) {
 	rows := func() []fileItem { return v.changes.Get().rows() }
-	rowList(rows, fitted(columns, func() int { return len(rows()) }), filesShown, func(it fileItem) {
+	rowList(rows, fitted(columns, func() int { return len(rows()) }), listShown, func(it fileItem) {
 		v.fileRowCell(it, func(f timeline.FileChange) { v.fileCell(f, nil) }, func(it usedItem) { v.a.cards.usedCell(cardFiles, it) })
 	})
 }
@@ -77,7 +77,7 @@ func (v *filesView) filesPage(change func(timeline.FileChange), read func(usedIt
 func (v *filesView) fileRowCell(it fileItem, change func(timeline.FileChange), read func(usedItem)) {
 	switch {
 	case it.more > 0:
-		v.a.label(fmt.Sprintf("%d more", it.more)).Style(s.Padding(0, filePad), s.Grow(1), s.Basis(0))
+		v.a.label(fmt.Sprintf("%d more", it.more)).Style(s.Padding(0, listPad), s.Grow(1), s.Basis(0))
 	case it.change.Path != "":
 		change(it.change)
 	default:

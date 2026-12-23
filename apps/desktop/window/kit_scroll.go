@@ -75,7 +75,7 @@ func (k *kit) table(t tableLook, over float32, rows []tableRow) {
 	}
 	ui.Column().Style(s.Margin(over, 0, 0, 0), s.NoShrink(true)).Children(func() {
 		for part := range slices.Chunk(rows, t.columns) {
-			ui.Row().Style(s.Height(t.tall), s.Gap(fileApart), s.NoShrink(true)).Children(func() {
+			ui.Row().Style(s.Height(t.tall), s.Gap(listApart), s.NoShrink(true)).Children(func() {
 				for _, r := range part {
 					k.tableCell(t, r)
 				}

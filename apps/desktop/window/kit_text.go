@@ -84,7 +84,7 @@ func (k *kit) headName(name string) ui.Element {
 // rowsHead builds the heading of a group, with so much room over it: its name,
 // and its count at the end.
 func (k *kit) rowsHead(name string, count int, over float32) {
-	ui.Column().Style(s.Padding(over, filePad, 0, filePad)).Children(func() {
+	ui.Column().Style(s.Padding(over, listPad, 0, listPad)).Children(func() {
 		contextHead(name, func() { k.figures(strconv.Itoa(count), k.look.muted) })
 	})
 }

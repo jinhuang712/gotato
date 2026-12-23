@@ -115,7 +115,7 @@ func (v *ledgerView) listedFace(card CardPref, l usedList, u *usedCard) {
 		for i, k := range u.Kinds {
 			rows[i] = tableRow{mark: v.glyph(usedMarks[k.Name]), name: k.Name, value: strconv.Itoa(k.Count)}
 		}
-		v.table(mediumGrid.look(rows), filesOver, rows)
+		v.table(mediumGrid.look(rows), listOver, rows)
 	case card.Size == cardLarge:
 		v.headLine(l.title, v.totalFigure(strconv.Itoa(u.Total)))
 		v.cards.rowsBox(l.card, func(columns func() int) { v.listedList(l, columns) })
@@ -170,7 +170,7 @@ func (v *ledgerView) listedList(l usedList, columns func() int) {
 			return u.Items
 		}
 		return nil
-	}, columns, filesShown, func(it usedItem) { v.cards.usedCell(l.card, it) })
+	}, columns, listShown, func(it usedItem) { v.cards.usedCell(l.card, it) })
 }
 
 // listedDetails builds what a click on the card opens: every item, a line each,
@@ -210,9 +210,9 @@ func listedBody(u *usedCard, c CardPref, wide float32) float32 {
 		return 0
 	}
 	if c.Size == cardMedium {
-		return filesOver + float32(len(u.Kinds))*kindRow
+		return listOver + float32(len(u.Kinds))*kindRow
 	}
-	return filesOver + filesHeight(len(u.Items), fileColumns(inside(wide)), filesShown) - filesTrim
+	return listOver + listHeight(len(u.Items), listColumns(inside(wide)), listShown) - listTrim
 }
 
 // listedWidth is the width of what the small card over the composer says.

@@ -52,7 +52,7 @@ func (a *App) headerTitle() {
 // panel that picks another.
 func (a *App) headerFolder() {
 	b := ui.ButtonBase().Key("folder").Tooltip(placeTip)
-	b.Style(s.FontSize(sizeFolder), s.LineHeight(titleLine), s.TextColor(a.look.muted), s.MaxWidth(s.Fill), s.Radius(radiusControl), s.Padding(1, gapTight), s.Margin(0, 0, 0, -gapTight),
+	b.Style(s.FontSize(sizeUnder), s.LineHeight(titleLine), s.TextColor(a.look.muted), s.MaxWidth(s.Fill), s.Radius(radiusControl), s.Padding(1, gapTight), s.Margin(0, 0, 0, -gapTight),
 		s.When(a.spaces.pickOpen, s.Background(a.look.fill)), ground)
 	b.Children(func() {
 		ui.Row().Style(s.Gap(headerIconGap), s.Align(s.Center)).Children(func() {

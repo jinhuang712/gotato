@@ -152,7 +152,7 @@ func TestFilesCardColumns(t *testing.T) {
 		if beside := first.Y == second.Y; beside != (c.columns == 2) {
 			t.Errorf("%s: the first two files stand at %v and %v", place, first, second)
 		}
-		if got, want := r.cardBox("Files card").H, 2+2*cardPadY+cardHead+filesOver+c.rows*fileRow-filesTrim; got != want {
+		if got, want := r.cardBox("Files card").H, 2+2*cardPadY+cardHead+listOver+c.rows*listRow-listTrim; got != want {
 			t.Errorf("%s: the card is %v high, want %v", place, got, want)
 		}
 	}
@@ -353,8 +353,8 @@ func TestFourKindsOfTwoDigitsFitTheSmallCard(t *testing.T) {
 // The large card shows a few of the files, and the others scroll.
 func TestTheLargeCardShowsAFewFiles(t *testing.T) {
 	r := usedRig(t, cardFiles)
-	if !r.inView("chat.go, changed", "ideas.md, documents", filesShown) || r.inView("chat.go, changed", "main.go, code", filesShown) {
-		t.Errorf("the large card does not show %d files", filesShown)
+	if !r.inView("chat.go, changed", "ideas.md, documents", listShown) || r.inView("chat.go, changed", "main.go, code", listShown) {
+		t.Errorf("the large card does not show %d files", listShown)
 	}
 }
 

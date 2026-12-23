@@ -9,7 +9,7 @@ import (
 const costTitle = "Cost"
 
 // mediumGrid is how the medium card sets its table: a line to a kind.
-var mediumGrid = grid{1, sizeCaption, kindRow, filesOver}
+var mediumGrid = grid{1, sizeCaption, kindRow, listOver}
 
 // costIcon is the icon of the cost.
 var costIcon = icon(`<circle cx="8" cy="8" r="5.6"/><path d="M9.8 6.3C9.5 5.6 8.8 5.3 8 5.3c-1 0-1.8.5-1.8 1.3 0 1.9 3.7.9 3.7 2.8 0 .8-.8 1.3-1.9 1.3-.9 0-1.6-.4-1.9-1.1M8 4.2v1.1M8 10.7v1.1"/>`)
@@ -42,7 +42,7 @@ func (v *cardsView) costFace(card CardPref, c costFigures) {
 	case card.Size == cardMedium:
 		kinds, _ := v.costRows(c)
 		v.a.headLine(costTitle, v.a.totalFigure(total))
-		v.a.table(mediumGrid.look(kinds), filesOver, kinds)
+		v.a.table(mediumGrid.look(kinds), listOver, kinds)
 	case card.Size == cardLarge:
 		v.a.headLine(costTitle, v.a.totalFigure(total))
 		v.costWhole(c, v.placeGrid(cardCost))
@@ -97,7 +97,7 @@ func (v *cardsView) costRows(c costFigures) (kinds, sources []tableRow) {
 // width shows under its title.
 func (v *cardsView) costBody(c CardPref, wide float32) float32 {
 	if c.Size == cardMedium {
-		return filesOver + costGroupCount*kindRow
+		return listOver + costGroupCount*kindRow
 	}
 	g := gridOf(inside(wide))
 	kinds, sources := v.costRows(v.a.usage.costFigures.Get())

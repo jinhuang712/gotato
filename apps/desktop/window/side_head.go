@@ -59,7 +59,7 @@ func (b *sidebar) folderHead(it sideItem, top float32) {
 	})
 }
 
-// folderLine builds what a folder's header shows: its icon, its name, and
+// underLine builds what a folder's header shows: its icon, its name, and
 // the name of its parent when another folder has the same name. A folded
 // group shows a chevron after them, and its foldedEnd.
 func (b *sidebar) folderLine(it sideItem) {
