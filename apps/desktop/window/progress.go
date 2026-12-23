@@ -38,8 +38,8 @@ type numberedStep struct {
 }
 
 // numberedSteps is the steps of the open conversation, each with its place.
-func (a *App) numberedSteps() []numberedStep {
-	steps := a.convs.semantic().Steps
+func (c *conversations) numberedSteps() []numberedStep {
+	steps := c.semantic().Steps
 	out := make([]numberedStep, len(steps))
 	for i, st := range steps {
 		out[i] = numberedStep{i, st}
@@ -71,7 +71,7 @@ type progressNow struct {
 }
 
 // progressNow reads the progress of the open conversation.
-func (a *App) progressNow() progressNow { return progressOf(a.convs.semantic()) }
+func (c *conversations) progressNow() progressNow { return progressOf(c.semantic()) }
 
 // progressOf is the progress in what an Agent reported.
 func progressOf(sem timeline.Semantic) progressNow {
@@ -92,7 +92,7 @@ func (v *cardsView) progressCard(card CardPref) cardFace {
 	return cardFace{
 		title: "Progress",
 		body: func() {
-			ui.DynamicOn(v.a.planCleared, func(cleared bool) {
+			ui.DynamicOn(v.a.convs.planCleared, func(cleared bool) {
 				if cleared {
 					v.clearedFace(card)
 					return
@@ -115,17 +115,17 @@ func (v *cardsView) progressBody(c CardPref) float32 {
 
 // progressLine is the width of what the small card over the composer says.
 func (v *cardsView) progressLine() float32 {
-	if v.a.planCleared() {
+	if v.a.convs.planCleared() {
 		return textWidth(v.earlierCount(), sizeUI)
 	}
-	now := v.a.progressNow()
+	now := v.a.convs.progressNow()
 	return textWidth(now.step.Label, sizeUI) + gapLoose + textWidth(now.count(), sizeCaption)
 }
 
 // planCleared reports whether no plan stands in the open conversation and
 // earlier ones remain. Its card then is the way to them.
-func (a *App) planCleared() bool {
-	cv := a.convs.current()
+func (c *conversations) planCleared() bool {
+	cv := c.current()
 	if cv == nil {
 		return false
 	}
@@ -134,15 +134,17 @@ func (a *App) planCleared() bool {
 }
 
 // earlierPlans are the plans before the present one, the newest first.
-func (a *App) earlierPlans() []timeline.Plan {
-	if cv := a.convs.current(); cv != nil {
+func (c *conversations) earlierPlans() []timeline.Plan {
+	if cv := c.current(); cv != nil {
 		return cv.shown().EarlierPlans
 	}
 	return nil
 }
 
 // earlierCount says how many earlier plans there are.
-func (v *cardsView) earlierCount() string { return plural(len(v.a.earlierPlans()), "earlier plan") }
+func (v *cardsView) earlierCount() string {
+	return plural(len(v.a.convs.earlierPlans()), "earlier plan")
+}
 
 // clearedFace builds what the card shows while no plan stands, which is small.
 func (v *cardsView) clearedFace(card CardPref) {
@@ -153,14 +155,14 @@ func (v *cardsView) clearedFace(card CardPref) {
 		})
 		return
 	}
-	ui.DynamicOn(func() int { return len(a.earlierPlans()) }, func(n int) { a.cardFigure("Progress", fmt.Sprint(n), "earlier", a.look.text) })
+	ui.DynamicOn(func() int { return len(a.convs.earlierPlans()) }, func(n int) { a.cardFigure("Progress", fmt.Sprint(n), "earlier", a.look.text) })
 }
 
 // progressFace builds what the card of the progress shows at its size. Over
 // the composer the small one says the step under way in place of its name.
 func (v *cardsView) progressFace(card CardPref) {
 	a := v.a
-	count := func() string { return a.progressNow().count() }
+	count := func() string { return a.convs.progressNow().count() }
 	switch {
 	case card.Size == cardLarge:
 		a.cardTitle("Progress", count, a.look.muted)
@@ -174,7 +176,7 @@ func (v *cardsView) progressFace(card CardPref) {
 			ui.Text(count).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
 		})
 	default:
-		ui.DynamicOn(a.progressNow, func(now progressNow) {
+		ui.DynamicOn(a.convs.progressNow, func(now progressNow) {
 			a.cardFigure("Progress", fmt.Sprint(now.done), fmt.Sprint("/ ", now.of), a.look.text)
 		})
 	}
@@ -182,7 +184,7 @@ func (v *cardsView) progressFace(card CardPref) {
 
 // stepUnderWay shows the step with its status mark unless the card already has a mark on this line.
 func (v *cardsView) stepUnderWay(card CardPref) {
-	ui.DynamicOn(func() timeline.Step { return v.a.progressNow().step }, func(st timeline.Step) {
+	ui.DynamicOn(func() timeline.Step { return v.a.convs.progressNow().step }, func(st timeline.Step) {
 		look := v.stepLook(st)
 		if card.Size == cardMedium {
 			v.a.mark(look.mark, look.ink, iconSize)
@@ -196,7 +198,7 @@ func (v *cardsView) stepUnderWay(card CardPref) {
 // stands in the middle, and the steps glide on as the Agent does.
 func (v *cardsView) steps() {
 	a := v.a
-	list := ui.List(a.numberedSteps, func(n numberedStep) int { return n.at }, func(n numberedStep, _ ui.ListRow) { v.step(n.step) }).RowHeight(stepRow)
+	list := ui.List(a.convs.numberedSteps, func(n numberedStep) int { return n.at }, func(n numberedStep, _ ui.ListRow) { v.step(n.step) }).RowHeight(stepRow)
 	list.RowStyle(s.Width(s.Fill))
 	list.Style(s.Height(func() float32 { return float32(min(len(a.convs.semantic().Steps), stepsShown)) * stepRow }))
 	place := ui.NewScrollState()

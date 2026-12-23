@@ -85,7 +85,7 @@ func (v *progressView) currentButton() {
 				a.mark(mark, ink, iconSize)
 				a.figures(word, ink).Style(s.FontWeight(weightMedium))
 			})
-			a.figuresOf(func() string { return a.progressNow().count() }, a.look.text2)
+			a.figuresOf(func() string { return a.convs.progressNow().count() }, a.look.text2)
 			a.mark(iconRight, a.look.muted, trendFigureIcon)
 		})
 }

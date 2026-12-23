@@ -38,7 +38,7 @@ func (b *sidebar) rowMenu(row ui.Element, id string) {
 	a := b.a
 	c := ui.Current()
 	a.contextMenu(row, func(m *letterMenu) {
-		running := a.menuRunning(id)
+		running := a.convs.menuRunning(id)
 		m.Item("Rename", ui.KeyR).Icon(iconEdit).OnClick(func() { a.rename.start(renameTarget{id: id}) })
 		if a.isPinned(id) {
 			m.Item("Unpin", ui.KeyU).Icon(iconPin).OnClick(func() { a.setPin(id, false) })

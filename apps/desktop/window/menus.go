@@ -33,7 +33,7 @@ const (
 // button's end, under it.
 func (a *App) headerMenu(cv *conversation) {
 	more := a.buttonMenu(a.moreOpen, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(m *letterMenu) {
-		running := a.menuRunning(cv.id)
+		running := a.convs.menuRunning(cv.id)
 		m.Item("Rename", ui.KeyR).Icon(iconEdit).OnClick(func() { a.rename.start(renameTarget{id: cv.id, inHeader: true}) })
 		m.Item("Fork", ui.KeyF).Icon(iconFork).DisabledWhen(running).OnClick(func() { a.forkWhole(cv.id) })
 		m.Separator()
@@ -50,17 +50,6 @@ func (a *App) headerMenu(cv *conversation) {
 		}
 		return s.Attr{}
 	}))
-}
-
-// menuRunning reads both sources because the list and the first events
-// of a Run can reach the window in either order.
-func (a *App) menuRunning(id string) func() bool {
-	return ui.NewMemo(func() bool { return a.sessionRunning(id) }).Get
-}
-
-func (a *App) sessionRunning(id string) bool {
-	cv := a.convs.byID[id]
-	return a.convs.listedRunning(id) || cv != nil && cv.state().Run().Running
 }
 
 // shareItems are the items of the header's menu that take the

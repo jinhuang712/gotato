@@ -65,3 +65,16 @@ func (c *conversations) session(id string) (contract.SessionInfo, bool) {
 	}
 	return contract.SessionInfo{}, false
 }
+
+// runs reports whether a Run goes in a conversation. It reads both sources
+// because the list and the first events of a Run can reach the window in either
+// order.
+func (c *conversations) runs(id string) bool {
+	cv := c.byID[id]
+	return c.listedRunning(id) || cv != nil && cv.state().Run().Running
+}
+
+// menuRunning is runs for a menu, whose entries follow it.
+func (c *conversations) menuRunning(id string) func() bool {
+	return ui.NewMemo(func() bool { return c.runs(id) }).Get
+}

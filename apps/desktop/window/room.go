@@ -212,7 +212,7 @@ func (r *roomView) folded(c CardPref) bool {
 // smallOnly reports whether a card has no other size than the small one for
 // now. One that only gave way to others has, and opens when the person asks.
 func (r *roomView) smallOnly(c CardPref) bool {
-	return c.Place == placeComposer && r.low() || c.Name == cardProgress && r.a.planCleared()
+	return c.Place == placeComposer && r.low() || c.Name == cardProgress && r.a.convs.planCleared()
 }
 
 func (r *roomView) isSqueezed(name string) bool {

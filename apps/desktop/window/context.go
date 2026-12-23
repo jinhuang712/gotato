@@ -67,7 +67,7 @@ func (a *App) newContextPage(cv *conversation, item string) *contextPage {
 // busy reports whether the history is changing, so that it can be neither
 // previewed nor compacted.
 func (p *contextPage) busy() bool {
-	return p.a.sessionRunning(p.cv.id) || p.cv.history.compacting
+	return p.a.convs.runs(p.cv.id) || p.cv.history.compacting
 }
 
 // dismiss goes from the preview back to the page.

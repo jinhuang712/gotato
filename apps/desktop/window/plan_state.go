@@ -29,13 +29,13 @@ type plan struct {
 }
 
 // plan reads the plan of the open conversation.
-func (a *App) plan() plan {
-	sem := a.convs.semantic()
-	p := plan{steps: a.numberedSteps(), status: sem.Status, done: sem.Done(), now: stepAt(sem.Steps, timeline.StepInProgress)}
+func (c *conversations) plan() plan {
+	sem := c.semantic()
+	p := plan{steps: c.numberedSteps(), status: sem.Status, done: sem.Done(), now: stepAt(sem.Steps, timeline.StepInProgress)}
 	if p.now < 0 {
 		p.now = stepAt(sem.Steps, timeline.StepBlocked)
 	}
-	p.state = planStateOf(p, a.runStopped())
+	p.state = planStateOf(p, c.runStopped())
 	if p.state == planDone {
 		p.now = -1
 	}
@@ -66,8 +66,8 @@ func planStateOf(p plan, stopped bool) planState {
 
 // runStopped reports whether the person stopped the last Run of the open
 // conversation, as it stands on screen.
-func (a *App) runStopped() bool {
-	cv := a.convs.current()
+func (c *conversations) runStopped() bool {
+	cv := c.current()
 	return cv != nil && !cv.elsewhere() && cv.state().Run().Status == core.RunStatusCanceled
 }
 

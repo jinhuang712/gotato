@@ -33,13 +33,13 @@ type progressView struct {
 
 func (a *App) newProgressView() *progressView {
 	v := &progressView{
-		a: a, report: ui.NewMemoFunc(a.plan, samePlan), plans: ui.NewMemoFunc(a.earlierPlans, samePlans),
+		a: a, report: ui.NewMemoFunc(a.convs.plan, samePlan), plans: ui.NewMemoFunc(a.convs.earlierPlans, samePlans),
 		now: a.followDay(), part: ui.NewSignal(progressCurrent),
 	}
 	for i := range v.open {
 		v.open[i] = ui.NewSignal(uint64(0))
 	}
-	if ui.Untrack(a.planCleared) {
+	if ui.Untrack(a.convs.planCleared) {
 		v.part.Set(progressHistory)
 	}
 	return v
@@ -77,7 +77,7 @@ func (v *progressView) dismiss() bool {
 		open.Set(0)
 		return true
 	}
-	if part == progressHistory && !ui.Untrack(v.a.planCleared) {
+	if part == progressHistory && !ui.Untrack(v.a.convs.planCleared) {
 		v.part.Set(progressCurrent)
 		return true
 	}

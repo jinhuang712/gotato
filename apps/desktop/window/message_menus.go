@@ -21,7 +21,7 @@ func (a *App) userMenu(message ui.Element, cv *conversation, it *timeline.Item) 
 			return
 		}
 		m.Separator()
-		running := a.menuRunning(cv.id)
+		running := a.convs.menuRunning(cv.id)
 		m.Item("Edit", ui.KeyE).Icon(iconEdit).DisabledWhen(running).OnClick(func() { a.editMessage(it) })
 		m.Item("Rewind to here", ui.KeyR).DisabledWhen(running).OnClick(func() { a.rewindTo(it) })
 		m.Item("Fork from here", ui.KeyF).Icon(iconFork).OnClick(func() { a.forkFrom(cv, it) })
