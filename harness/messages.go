@@ -72,12 +72,11 @@ func (h *Harness) queueOrStart(ctx context.Context, id string, m contract.Messag
 		return contract.Sent{}, err
 	}
 	text := contract.JoinAttachments(queuedBody, attached)
-	sendCtx := context.WithValue(ctx, queueOnlyKey{}, true)
-	result, err := h.runner.Send(sendCtx, host.MessageRequest{SessionID: id, Kind: host.MessageKind(m.Kind), Text: text})
+	result, err := h.runner.Send(ctx, host.MessageRequest{SessionID: id, Kind: host.MessageKind(m.Kind), Text: text, QueueOnly: true})
 	if err == nil {
 		return contract.Sent{MessageID: result.MessageID, Queued: result.Queued, Text: text}, nil
 	}
-	if !errors.Is(err, errQueueMissed) {
+	if !errors.Is(err, host.ErrNoRun) {
 		return contract.Sent{}, err
 	}
 	if m.Kind == contract.MessageInterrupt {

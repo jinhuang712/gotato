@@ -159,14 +159,8 @@ func (h *Harness) runEnded(id string, run models.RunID) {
 	h.hub.send(contract.NoticeSessions)
 }
 
-// errQueueMissed signals that Runner.Send attempted a fallback Run while the
-// Harness requested queue-only delivery to an active Run.
-var errQueueMissed = errors.New("harness: no active run for queued message")
-
-type (
-	runLeaseKey  struct{}
-	queueOnlyKey struct{}
-)
+// runLeaseKey is the key of a launch's runLease in the context of its Run.
+type runLeaseKey struct{}
 
 // runLease passes the release of a launch's pins to the Runner.
 type runLease struct {
@@ -182,18 +176,15 @@ func (l *runLease) take() (func(), bool) {
 	return l.release, true
 }
 
-// runAdmitter enforces queue-only Send guards and transfers a launch's pins
-// (including any Config.Admitter release) to the Runner's admission lifetime.
+// runAdmitter hands a launch's pins, with the release of Config.Admitter, to the
+// Runner, which holds them for as long as the admission lasts.
 type runAdmitter struct{}
 
 var _ host.Admitter = runAdmitter{}
 
-// Admit checks queue-only guards and takes the launch lease under the Runner's
-// table lock using only the context and an atomic operation.
+// Admit takes the lease of the launch. The Runner holds the lock of its table
+// meanwhile, so nothing here waits.
 func (runAdmitter) Admit(ctx context.Context, _ host.Admission, _ host.Load) (func(), error) {
-	if _, ok := ctx.Value(queueOnlyKey{}).(bool); ok {
-		return nil, errQueueMissed
-	}
 	if lease, ok := ctx.Value(runLeaseKey{}).(*runLease); ok {
 		if release, ok := lease.take(); ok {
 			return release, nil
