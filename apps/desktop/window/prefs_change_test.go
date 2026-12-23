@@ -24,14 +24,14 @@ func TestTwoWindowsKeepWhatWasDoneInTheOther(t *testing.T) {
 	second := newPreferences(path)
 
 	first.change(func(p *Prefs) {
-		p.unfold("/old")
-		p.fold("/new")
+		unfoldFolder(p, "/old")
+		foldFolder(p, "/new")
 		put(&p.Pinned, "s2", at)
 		p.PinnedFolded, p.SideOrder, p.SeenSince = true, []string{"/b", "/a"}, at
 		put(&p.RulesLeft, "taxes", contract.ChangeRules{Text: "Mine."})
 	})
 	second.change(func(p *Prefs) {
-		p.fold("/other")
+		foldFolder(p, "/other")
 		delete(p.Pinned, "s1")
 		put(&p.Days, "week", false)
 		p.SizesPutAway = append(p.SizesPutAway, "p/b")
@@ -59,16 +59,16 @@ func TestTwoWindowsKeepWhatWasDoneInTheOther(t *testing.T) {
 func TestAChangeLeavesWhatWasReadAlone(t *testing.T) {
 	ps := newPreferences("")
 	ps.change(func(p *Prefs) {
-		p.fold("/a")
+		foldFolder(p, "/a")
 		put(&p.Days, "today", true)
-		p.putCard(CardPref{cardContext, placeComposer, cardSmall})
+		putCard(p, CardPref{cardContext, placeComposer, cardSmall})
 	})
 	before := ps.Peek()
 	ps.change(func(p *Prefs) {
-		p.unfold("/a")
-		p.fold("/b")
+		unfoldFolder(p, "/a")
+		foldFolder(p, "/b")
 		p.Days["today"] = false
-		p.putCard(CardPref{cardContext, placeSidebar, cardLarge})
+		putCard(p, CardPref{cardContext, placeSidebar, cardLarge})
 	})
 	if !slices.Equal(before.Folded, []string{"/a"}) || !before.Days["today"] || before.card(cardContext).Place != placeComposer {
 		t.Errorf("the Prefs read before the change became %+v", before)

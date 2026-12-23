@@ -25,7 +25,7 @@ func TestCommandAndOpenWindowPreserveEachOthersChanges(t *testing.T) {
 		p.TextSize = "large"
 		card := p.card(cardContext)
 		card.Size = cardSmall
-		p.putCard(card)
+		putCard(p, card)
 	})
 	got := loadPrefs(path)
 	key, ok := got.Keymap["search"]

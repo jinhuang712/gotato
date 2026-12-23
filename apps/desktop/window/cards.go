@@ -31,7 +31,7 @@ func newCardsView(a *App) cardsView {
 func (v *cardsView) setCard(card CardPref) {
 	before := v.a.prefs.Peek().card(card.Name)
 	v.sized.Set(card.Name)
-	v.a.prefs.change(func(p *Prefs) { p.putCard(card) })
+	v.a.prefs.change(func(p *Prefs) { putCard(p, card) })
 	if card.Place == placeSidebar && before.Place != placeSidebar {
 		v.a.room.openOverview()
 	}

@@ -333,12 +333,12 @@ func TestSideValuesAndFolds(t *testing.T) {
 		t.Errorf("an unknown value became %q", got)
 	}
 	p := Prefs{Folded: []string{"/a", "/b"}}
-	p.unfold("/a")
+	unfoldFolder(&p, "/a")
 	if strings.Join(p.Folded, " ") != "/b" {
 		t.Errorf("unfolding gave %q", p.Folded)
 	}
-	p.fold("/c")
-	p.fold("/c")
+	foldFolder(&p, "/c")
+	foldFolder(&p, "/c")
 	if strings.Join(p.Folded, " ") != "/b /c" {
 		t.Errorf("folding gave %q", p.Folded)
 	}

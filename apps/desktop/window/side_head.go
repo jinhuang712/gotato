@@ -122,9 +122,9 @@ func (a *App) startNewIn(dir string) {
 
 // toggleFold folds the group of a folder, or unfolds it.
 func (b *sidebar) toggleFold(dir string) {
-	edit := (*Prefs).fold
+	edit := foldFolder
 	if slices.Contains(b.a.prefs.Peek().Folded, dir) {
-		edit = (*Prefs).unfold
+		edit = unfoldFolder
 	}
 	b.a.prefs.change(func(p *Prefs) { edit(p, dir) })
 }

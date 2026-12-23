@@ -31,7 +31,7 @@ func Settings(path string) (map[string]any, error) {
 // conversation state stay intact.
 func Configure(path string, edits map[string]string, resets ...string) error {
 	return updatePrefs(path, func(p *Prefs) error {
-		return p.applySettings(edits, resets)
+		return applySettings(p, edits, resets)
 	})
 }
 
@@ -54,14 +54,14 @@ func SettingsHelp() string {
 	return help.String()
 }
 
-func (p *Prefs) applySettings(edits map[string]string, resets []string) error {
+func applySettings(p *Prefs, edits map[string]string, resets []string) error {
 	for _, name := range resets {
-		if !p.resetSetting(name) {
+		if !resetSetting(p, name) {
 			return fmt.Errorf("%w: unknown name %q", ErrInvalidSetting, name)
 		}
 	}
 	for name, value := range edits {
-		if !p.setSetting(name, value) {
+		if !setSetting(p, name, value) {
 			return fmt.Errorf("%w: %s cannot be %q", ErrInvalidSetting, name, value)
 		}
 	}
@@ -95,13 +95,13 @@ func (p Prefs) settings() map[string]any {
 
 // setSetting gives the setting of a name another value, and is false for a name
 // or a value it does not know. A chord is checked with the others.
-func (p *Prefs) setSetting(name, value string) bool {
+func setSetting(p *Prefs, name, value string) bool {
 	if id, ok := strings.CutPrefix(name, keymapSetting+"."); ok {
 		put(&p.Keymap, id, value)
 		return true
 	}
 	if card, ok := strings.CutPrefix(name, cardSetting+"."); ok {
-		return p.setCardSetting(card, value)
+		return setCardSetting(p, card, value)
 	}
 	s, ok := settingOf(name)
 	return ok && s.set(p, value)
@@ -109,7 +109,7 @@ func (p *Prefs) setSetting(name, value string) bool {
 
 // resetSetting gives the setting of a name its default back, or all the chords
 // or all the cards.
-func (p *Prefs) resetSetting(name string) bool {
+func resetSetting(p *Prefs, name string) bool {
 	switch name {
 	case keymapSetting:
 		p.Keymap = nil
@@ -126,22 +126,22 @@ func (p *Prefs) resetSetting(name string) bool {
 		delete(p.Keymap, id)
 		return true
 	}
-	return p.setSetting(name, fmt.Sprint(usual))
+	return setSetting(p, name, fmt.Sprint(usual))
 }
 
-func (p *Prefs) setCardSetting(name, value string) bool {
+func setCardSetting(p *Prefs, name, value string) bool {
 	if name == orderSetting {
-		return p.orderCards(strings.Split(value, ","))
+		return orderCards(p, strings.Split(value, ","))
 	}
 	place, size, _ := strings.Cut(value, ".")
 	if !knownCard(name) || !slices.Contains(cardSizes[place], size) {
 		return false
 	}
-	p.putCard(CardPref{Name: name, Place: place, Size: size})
+	putCard(p, CardPref{Name: name, Place: place, Size: size})
 	return true
 }
 
-func (p *Prefs) orderCards(order []string) bool {
+func orderCards(p *Prefs, order []string) bool {
 	if len(order) != len(cardDeck()) {
 		return false
 	}

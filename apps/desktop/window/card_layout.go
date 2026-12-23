@@ -20,7 +20,7 @@ func (p Prefs) layout() []CardPref {
 }
 
 // putCard puts a card where card says, in its place in the order.
-func (p *Prefs) putCard(card CardPref) {
+func putCard(p *Prefs, card CardPref) {
 	p.Cards = p.layout()
 	p.Cards[slices.IndexFunc(p.Cards, named(card.Name))] = card
 }

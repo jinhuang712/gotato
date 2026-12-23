@@ -131,15 +131,15 @@ func (l listing) groupLines(g *folderGroup, n placeName) []sideItem {
 	return lines
 }
 
-// fold folds the group of a folder.
-func (p *Prefs) fold(dir string) {
+// foldFolder folds the group of a folder.
+func foldFolder(p *Prefs, dir string) {
 	if !slices.Contains(p.Folded, dir) {
 		p.Folded = append(p.Folded, dir)
 	}
 }
 
-// unfold opens the group of a folder.
-func (p *Prefs) unfold(dir string) {
+// unfoldFolder opens the group of a folder.
+func unfoldFolder(p *Prefs, dir string) {
 	p.Folded = slices.DeleteFunc(p.Folded, func(folded string) bool { return folded == dir })
 }
 
@@ -167,7 +167,7 @@ func (p Prefs) opens(s contract.SessionInfo, now time.Time) func(p *Prefs) {
 	switch viewGroup.value(p) {
 	case groupFolder:
 		if slices.Contains(p.Folded, s.Workspace) {
-			return func(edited *Prefs) { edited.unfold(s.Workspace) }
+			return func(edited *Prefs) { unfoldFolder(edited, s.Workspace) }
 		}
 	case groupDate:
 		if day := dayGroupOf(p.listedAt(s, s.UpdatedAt), now); day.folded(p.Days) {

@@ -12,7 +12,8 @@ import (
 )
 
 // Prefs are how the person likes the window to look and what it suggests. They
-// are kept as JSON in the file Config.PrefsPath names.
+// are kept as JSON in the file Config.PrefsPath names. A method reads them, and
+// what edits them is a function of the pointer that preferences.change gives.
 type Prefs struct {
 	// Keymap holds shortcut overrides by action. An empty chord unbinds the action.
 	Keymap map[string]string `json:"keymap,omitempty"`
