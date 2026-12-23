@@ -198,12 +198,17 @@ func management(ctx context.Context, c *client.Client, args []string, in io.Read
 			return c.Status(ctx)
 		}
 	case "task":
-		if len(args) == 2 && args[1] == "list" {
-			return c.Tasks(ctx)
-		}
-		if len(args) == 3 && args[1] == "stop" {
-			return serviceChanged(c.StopTask(ctx, args[2]))
-		}
+		return taskCommand(ctx, c, args[1:])
+	}
+	return nil, ErrUsage
+}
+
+func taskCommand(ctx context.Context, c *client.Client, args []string) (any, error) {
+	if len(args) == 1 && args[0] == "list" {
+		return c.Tasks(ctx)
+	}
+	if len(args) == 2 && args[0] == "stop" {
+		return serviceChanged(c.StopTask(ctx, args[1]))
 	}
 	return nil, ErrUsage
 }

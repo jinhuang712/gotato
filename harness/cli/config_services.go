@@ -19,40 +19,32 @@ import (
 const maxServiceInputBytes = 1 << 20
 
 func serviceConfig(ctx context.Context, c *client.Client, args []string, in io.Reader, out io.Writer) error {
-	if len(args) == 0 {
-		return fmt.Errorf("%w: expected a models, providers, mcp, scenarios, or experimental command", ErrUsage)
+	if len(args) == 3 && args[0] == "providers" && args[1] == "sign-in" {
+		return providerSignIn(ctx, c, args[2], out)
 	}
-	if args[0] == "experimental" {
-		result, err := configureExperimental(ctx, c, args[1:])
-		if err != nil {
-			return err
+	result, err := configure(ctx, c, args, in)
+	return writeResult(out, result, err)
+}
+
+// configure runs one command of a group of settings. Each group but
+// experimental needs the name of the command.
+func configure(ctx context.Context, c *client.Client, args []string, in io.Reader) (any, error) {
+	if len(args) > 0 && args[0] == "experimental" {
+		return configureExperimental(ctx, c, args[1:])
+	}
+	if len(args) > 1 {
+		switch args[0] {
+		case "models":
+			return configureModels(ctx, c, args[1:])
+		case "providers":
+			return configureProviders(ctx, c, args[1:], in)
+		case "mcp":
+			return configureMCP(ctx, c, args[1:], in)
+		case "scenarios":
+			return configureScenarios(ctx, c, args[1:])
 		}
-		return json.NewEncoder(out).Encode(result)
 	}
-	if len(args) < 2 {
-		return fmt.Errorf("%w: expected a models, providers, mcp, scenarios, or experimental command", ErrUsage)
-	}
-	var result any
-	var err error
-	switch args[0] {
-	case "models":
-		result, err = configureModels(ctx, c, args[1:])
-	case "providers":
-		if args[1] == "sign-in" && len(args) == 3 {
-			return providerSignIn(ctx, c, args[2], out)
-		}
-		result, err = configureProviders(ctx, c, args[1:], in)
-	case "mcp":
-		result, err = configureMCP(ctx, c, args[1:], in)
-	case "scenarios":
-		result, err = configureScenarios(ctx, c, args[1:])
-	default:
-		return fmt.Errorf("%w: expected a models, providers, mcp, scenarios, or experimental command", ErrUsage)
-	}
-	if err != nil {
-		return err
-	}
-	return json.NewEncoder(out).Encode(result)
+	return nil, fmt.Errorf("%w: expected a models, providers, mcp, scenarios, or experimental command", ErrUsage)
 }
 
 func configureModels(ctx context.Context, c *client.Client, args []string) (any, error) {

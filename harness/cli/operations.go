@@ -77,52 +77,54 @@ var windowCommands = []operation{
 }
 
 // arguments lists positional values, leaving switches to the FlagSet.
-func (op operation) arguments() []argument {
-	required := func(name string) argument { return argument{Name: name, Type: "string", Count: "1"} }
-	optional := func(name string) argument { return argument{Name: name, Type: "string", Count: "?"} }
-	switch op.Path {
-	case "workspace create":
-		return []argument{required("NAME"), {Name: "DIR", Type: "directory", Count: "*"}}
-	case "workspace rename":
-		return []argument{required("ID"), required("NAME")}
-	case "session message":
-		return []argument{required("ID"), {Name: "TEXT", Type: "text", Count: "*"}}
-	case "session withdraw":
-		return []argument{required("ID"), required("MESSAGE_ID")}
-	case "session rename":
-		return []argument{required("ID"), required("TITLE")}
-	case "session show", "session history", "session events", "session context", "session fork", "session stop", "session pause", "session resume", "session open", "session workspace", "task stop":
-		return []argument{required("ID")}
-	case "rules show", "rules set", "rules enable", "rules disable", "rules delete":
-		return []argument{required("SLUG")}
-	case "rules proposals approve", "rules proposals dismiss":
-		return []argument{required("ID")}
-	case "config scenarios set", "config scenarios remove":
-		return []argument{required("NAME")}
-	case "config experimental":
-		return []argument{optional("ACTION"), optional("FLAG"), optional("VALUE")}
-	case "config get":
-		return []argument{required("KEY")}
-	case "config reset":
-		return []argument{{Name: "KEY", Type: "string", Count: "+"}}
-	case "config set":
-		return []argument{{Name: "KEY VALUE", Type: "pair", Count: "+"}}
-	case "config providers key":
-		return []argument{{Name: "ACTION", Type: "string", Count: "1", Choices: []string{"set", "remove"}}, required("PROVIDER")}
-	case "config providers sign-in", "config providers sign-in-status":
-		return []argument{required("PROVIDER")}
-	case "config models list", "config providers add":
-		return []argument{optional("PROVIDER")}
-	case "config models default":
-		return []argument{optional("MODEL")}
-	case "config models show", "config models hide":
-		return []argument{required("MODEL")}
-	case "config models soft-ceiling":
-		return []argument{{Name: "MODEL TOKENS", Type: "pair", Count: "?"}}
-	case "config mcp remove", "config mcp on", "config mcp off", "config mcp check":
-		return []argument{required("SERVER")}
-	case "config mcp tool":
-		return []argument{{Name: "ACTION", Type: "string", Count: "1", Choices: []string{"on", "off"}}, required("SERVER"), required("TOOL")}
-	}
-	return nil
+func (op operation) arguments() []argument { return operands[op.Path] }
+
+// operands are the positional values of each operation that takes some.
+var operands = map[string][]argument{
+	"workspace create":                {required("NAME"), {Name: "DIR", Type: "directory", Count: "*"}},
+	"workspace rename":                {required("ID"), required("NAME")},
+	"task stop":                       {required("ID")},
+	"config providers add":            {optional("PROVIDER")},
+	"config providers key":            {{Name: "ACTION", Type: "string", Count: "1", Choices: []string{"set", "remove"}}, required("PROVIDER")},
+	"config providers sign-in":        {required("PROVIDER")},
+	"config providers sign-in-status": {required("PROVIDER")},
+	"config models list":              {optional("PROVIDER")},
+	"config models default":           {optional("MODEL")},
+	"config models show":              {required("MODEL")},
+	"config models hide":              {required("MODEL")},
+	"config models soft-ceiling":      {{Name: "MODEL TOKENS", Type: "pair", Count: "?"}},
+	"config mcp remove":               {required("SERVER")},
+	"config mcp on":                   {required("SERVER")},
+	"config mcp off":                  {required("SERVER")},
+	"config mcp check":                {required("SERVER")},
+	"config mcp tool":                 {{Name: "ACTION", Type: "string", Count: "1", Choices: []string{"on", "off"}}, required("SERVER"), required("TOOL")},
+	"config scenarios set":            {required("NAME")},
+	"config scenarios remove":         {required("NAME")},
+	"config experimental":             {optional("ACTION"), optional("FLAG"), optional("VALUE")},
+	"rules show":                      {required("SLUG")},
+	"rules set":                       {required("SLUG")},
+	"rules enable":                    {required("SLUG")},
+	"rules disable":                   {required("SLUG")},
+	"rules delete":                    {required("SLUG")},
+	"rules proposals approve":         {required("ID")},
+	"rules proposals dismiss":         {required("ID")},
+	"session show":                    {required("ID")},
+	"session history":                 {required("ID")},
+	"session events":                  {required("ID")},
+	"session context":                 {required("ID")},
+	"session message":                 {required("ID"), {Name: "TEXT", Type: "text", Count: "*"}},
+	"session withdraw":                {required("ID"), required("MESSAGE_ID")},
+	"session stop":                    {required("ID")},
+	"session pause":                   {required("ID")},
+	"session resume":                  {required("ID")},
+	"session fork":                    {required("ID")},
+	"session rename":                  {required("ID"), required("TITLE")},
+	"session workspace":               {required("ID")},
+	"config get":                      {required("KEY")},
+	"config set":                      {{Name: "KEY VALUE", Type: "pair", Count: "+"}},
+	"config reset":                    {{Name: "KEY", Type: "string", Count: "+"}},
+	"session open":                    {required("ID")},
 }
+
+func required(name string) argument { return argument{Name: name, Type: "string", Count: "1"} }
+func optional(name string) argument { return argument{Name: name, Type: "string", Count: "?"} }

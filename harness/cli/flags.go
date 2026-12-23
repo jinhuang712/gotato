@@ -18,19 +18,17 @@ import (
 const runUsage = "usage: gotato [flags] [PROMPT...]"
 
 type options struct {
-	model, effort                      string
-	promptsFile, promptFile            string
-	format, output                     string
-	json, cont, temporary              bool
-	fork, dryRun, desktop, literal     bool
-	noSubagents, unbound               bool
-	dirSet, atSet, beforeSet, titleSet bool
-	session, title, dir, before        string
-	workspace                          string
-	at                                 uint64
-	timeout                            time.Duration
-	files, words, prompts              []string
-	attachments                        []contract.Attachment
+	model, effort                  string
+	promptsFile, promptFile        string
+	format, output                 string
+	json, cont, temporary          bool
+	fork, dryRun, desktop, literal bool
+	noSubagents, unbound           bool
+	placeFlags
+	session, workspace    string
+	timeout               time.Duration
+	files, words, prompts []string
+	attachments           []contract.Attachment
 }
 
 func (o *options) flags() *flag.FlagSet {
@@ -113,24 +111,8 @@ func parseOptions(args []string) (options, error) {
 	case err != nil:
 		return o, fmt.Errorf("%w: %w", ErrUsage, err)
 	}
-	// [CONTRACT] An empty or missing ID must never turn a resume into a new Session.
-	var invalidID bool
-	f.Visit(func(v *flag.Flag) {
-		switch v.Name {
-		case "resume", runAliases["resume"]:
-			invalidID = strings.TrimSpace(o.session) == "" || strings.HasPrefix(o.session, "-")
-		case "cd", runAliases["cd"]:
-			o.dirSet = true
-		case "at":
-			o.atSet = true
-		case "before":
-			o.beforeSet = true
-		case "title":
-			o.titleSet = true
-		}
-	})
-	if invalidID {
-		return o, fmt.Errorf("%w: --resume requires a session ID", ErrUsage)
+	if err := o.noteGiven(f); err != nil {
+		return o, err
 	}
 	if err := o.check(); err != nil {
 		return o, err
@@ -141,20 +123,31 @@ func parseOptions(args []string) (options, error) {
 	return o, nil
 }
 
+// noteGiven notes the flags that were given, which an empty value does not
+// tell, and refuses a resume of no session.
+func (o *options) noteGiven(f *flag.FlagSet) error {
+	o.notePlace(f)
+	resumed := flagVisited(f, "resume") || flagVisited(f, runAliases["resume"])
+	// [CONTRACT] An empty or missing ID must never turn a resume into a new Session.
+	if resumed && (strings.TrimSpace(o.session) == "" || strings.HasPrefix(o.session, "-")) {
+		return fmt.Errorf("%w: --resume requires a session ID", ErrUsage)
+	}
+	return nil
+}
+
+// resumes says the Run starts from an existing session.
+func (o options) resumes() bool { return o.cont || o.session != "" }
+
+// goesOn says the Run is of an existing session itself, and not of a copy.
+func (o options) goesOn() bool { return o.resumes() && !o.fork }
+
 func (o options) check() error {
-	if err := o.checkTarget(); err != nil {
-		return err
+	for _, check := range []func() error{o.checkTarget, o.checkScope, o.placeFlags.check, o.checkPlace, o.checkIO} {
+		if err := check(); err != nil {
+			return err
+		}
 	}
-	if err := o.checkScope(); err != nil {
-		return err
-	}
-	if err := o.checkCutPoint(); err != nil {
-		return err
-	}
-	if err := o.checkTitle(); err != nil {
-		return err
-	}
-	return o.checkIO()
+	return nil
 }
 
 func (o options) checkTarget() error {
@@ -163,9 +156,9 @@ func (o options) checkTarget() error {
 		return fmt.Errorf("%w: --desktop requires a persistent session", ErrUsage)
 	case o.cont && o.session != "":
 		return fmt.Errorf("%w: choose --continue or --resume", ErrUsage)
-	case o.temporary && (o.cont || o.session != ""):
+	case o.temporary && o.resumes():
 		return fmt.Errorf("%w: --temporary keeps no conversation to resume", ErrUsage)
-	case o.fork && !o.cont && o.session == "":
+	case o.fork && !o.resumes():
 		return fmt.Errorf("%w: --fork needs --continue or --resume", ErrUsage)
 	}
 	return nil
@@ -177,38 +170,21 @@ func (o options) checkScope() error {
 		return fmt.Errorf("%w: a named session already has a workspace, omit --cd or add --fork", ErrUsage)
 	case o.unbound && o.dirSet:
 		return fmt.Errorf("%w: choose --unbound or --cd, not both", ErrUsage)
-	case o.unbound && !o.fork && (o.cont || o.session != ""):
+	case o.unbound && o.goesOn():
 		return fmt.Errorf("%w: --unbound applies only to a new or forked session", ErrUsage)
-	case o.noSubagents && !o.fork && (o.cont || o.session != ""):
+	case o.noSubagents && o.goesOn():
 		return fmt.Errorf("%w: --no-subagents applies only to a new or forked session", ErrUsage)
 	}
 	return nil
 }
 
-func (o options) checkCutPoint() error {
-	switch {
-	case o.dirSet && strings.TrimSpace(o.dir) == "":
-		return fmt.Errorf("%w: --cd requires a directory", ErrUsage)
-	case o.atSet && o.at == 0:
-		return fmt.Errorf("%w: --at must be positive", ErrUsage)
-	case o.beforeSet && strings.TrimSpace(o.before) == "":
-		return fmt.Errorf("%w: --before requires a message ID", ErrUsage)
-	case o.before != "" && o.at != 0:
-		return fmt.Errorf("%w: choose --before or --at, not both", ErrUsage)
-	case (o.beforeSet || o.atSet) && !o.fork:
+// checkPlace refuses the point of a copy where nothing is copied, and a new
+// title for a session that has one.
+func (o options) checkPlace() error {
+	if (o.beforeSet || o.atSet) && !o.fork {
 		return fmt.Errorf("%w: --before and --at require --fork", ErrUsage)
 	}
-	return nil
-}
-
-func (o options) checkTitle() error {
-	if !o.titleSet {
-		return nil
-	}
-	if strings.TrimSpace(o.title) == "" {
-		return fmt.Errorf("%w: --title must not be blank", ErrUsage)
-	}
-	if !o.fork && (o.cont || o.session != "") {
+	if o.titleSet && o.goesOn() {
 		return fmt.Errorf("%w: use session rename to change an existing title", ErrUsage)
 	}
 	return nil

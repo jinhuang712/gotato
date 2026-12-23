@@ -239,23 +239,33 @@ func (m *manual) leaf(cmd Command, op operation) {
 	m.Notes = op.note
 	m.Examples = []string{strings.TrimSpace("gotato " + op.Path + " " + op.example)}
 	m.Arguments = op.arguments()
-	if action, ok := strings.CutPrefix(op.Path, "session "); ok {
-		if action == "workspace" {
-			m.Options = cmd.describeFlags(new(scopeFlags).flagSet())
-		} else {
-			m.Options = cmd.describeFlags(new(sessionOperands).flags(action))
-		}
-	} else if action, ok := strings.CutPrefix(op.Path, "rules proposals "); ok {
-		m.Options = cmd.describeFlags(new(proposalFlags).flagSet(action))
-	} else if action, ok := strings.CutPrefix(op.Path, "rules "); ok {
-		m.Options = cmd.describeFlags(new(ruleFlags).setFlags(action))
-	} else if op.Path == "config scenarios set" {
-		m.Options = cmd.describeFlags(scenarioFlags(new(contract.NamedScenario)))
+	if flags := op.flags(); flags != nil {
+		m.Options = cmd.describeFlags(flags)
 	}
 	output := op.output()
 	prefs := strings.TrimPrefix(op.Path, "config ")
 	m.IO = map[string]any{"stdout": output, "stdin": "none", "effect": op.effect, "daemon": map[string]bool{"may_start": op.Path != "version" && !isPreference(prefs)}}
 	m.describeIO(op.Path)
+}
+
+// flags are the switches of the operation, or nil when it takes none.
+func (op operation) flags() *flag.FlagSet {
+	switch op.Path {
+	case "session workspace":
+		return new(scopeFlags).flagSet()
+	case "config scenarios set":
+		return scenarioFlags(new(contract.NamedScenario))
+	}
+	if action, ok := strings.CutPrefix(op.Path, "session "); ok {
+		return new(sessionOperands).flags(action)
+	}
+	if action, ok := strings.CutPrefix(op.Path, "rules proposals "); ok {
+		return new(proposalFlags).flagSet(action)
+	}
+	if action, ok := strings.CutPrefix(op.Path, "rules "); ok {
+		return new(ruleFlags).setFlags(action)
+	}
+	return nil
 }
 
 func (op operation) output() map[string]any {
