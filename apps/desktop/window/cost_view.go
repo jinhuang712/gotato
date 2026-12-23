@@ -10,8 +10,12 @@ import (
 // costView is the state of the expanded Cost view, which starts anew each time
 // the view opens.
 type costView struct {
-	a  *App
-	cv *conversation
+	kit
+	daemon *daemon
+	now    clock
+	usage  *usage
+	cv     *conversation
+
 	// cursor is on a request by its place, from 1. The charts and the list
 	// share it.
 	cursor *trendPointer[int]
@@ -37,12 +41,13 @@ type costReveal struct{ place, turn int }
 // whether the amounts are dollars, and whether a request wrote to the cache.
 type costForm struct{ priced, writes bool }
 
-func (a *App) newCostView(cv *conversation) *costView {
+func newCostView(k kit, d *daemon, now clock, u *usage, cv *conversation) *costView {
 	v := &costView{
-		a: a, cv: cv, open: ui.NewSignal(0), shown: ui.NewSignal(costReveal{}),
+		kit: k, daemon: d, now: now, usage: u, cv: cv,
+		open: ui.NewSignal(0), shown: ui.NewSignal(costReveal{}),
 		highest: ui.NewSignal(false), tools: ui.NewSignal(false), notes: ui.NewSignal(false),
 	}
-	v.series = ui.NewMemo(func() *costSeries { return a.usage.costSeriesOf(a.usage.requests.Get()) })
+	v.series = ui.NewMemo(func() *costSeries { return u.costSeriesOf(u.requests.Get()) })
 	v.plot = ui.NewMemo(func() *costPlot { return newCostPlot(v.series.Get()) })
 	v.order = ui.NewMemoFunc(func() []int {
 		if v.highest.Get() {
@@ -150,7 +155,7 @@ func (v *costView) sum() string {
 func (v *costView) moment() string {
 	const running = "Cumulative"
 	if r, on := v.under(); on {
-		return running + " · " + v.series.Get().clock(r, v.a.now.zone())
+		return running + " · " + v.series.Get().clock(r, v.now.zone())
 	}
 	return running
 }

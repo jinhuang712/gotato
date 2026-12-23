@@ -46,8 +46,8 @@ var iconPulse = icon(`<path d="M1.5 8.8h3l2-5.6 2.7 9.6 2-6 1.3 2h2"/>`)
 
 func (v *speedView) speedCharts() [speedMetrics]speedChart {
 	return [...]speedChart{
-		{metric: speedRate, title: "Output speed", unit: "tok/s", mark: iconPulse, ink: v.a.look.running, least: rateLeast, most: rateMost, room: trendRoom{speedGutter, speedGutterThin, trendFoot}},
-		{metric: speedDelay, title: "First token", unit: "s", mark: clockIcon, ink: v.a.look.parts[2], least: delayLeast, most: delayMost, room: trendRoom{speedGutter, speedGutterThin, trendAxisFoot}, over: trendApart},
+		{metric: speedRate, title: "Output speed", unit: "tok/s", mark: iconPulse, ink: v.look.running, least: rateLeast, most: rateMost, room: trendRoom{speedGutter, speedGutterThin, trendFoot}},
+		{metric: speedDelay, title: "First token", unit: "s", mark: clockIcon, ink: v.look.parts[2], least: delayLeast, most: delayMost, room: trendRoom{speedGutter, speedGutterThin, trendAxisFoot}, over: trendApart},
 	}
 }
 
@@ -58,7 +58,7 @@ func (v *speedView) charts(layout ui.Reader[trendLayout]) {
 	trendCharts("Speed charts", v.spoken, v.step, v.cursor.leave, func() {
 		for _, c := range v.speedCharts() {
 			title := trendTitle{mark: c.mark, ink: c.ink, name: c.title, unit: c.unit, least: speedReadLeast, read: func() string { return v.reading(c.metric) }}
-			ui.DynamicOn(layout.Get, func(l trendLayout) { v.a.trendHeading(title, l, c.over, func() { v.references(c) }) })
+			ui.DynamicOn(layout.Get, func(l trendLayout) { v.trendHeading(title, l, c.over, func() { v.references(c) }) })
 			v.chart(c)
 		}
 	})
@@ -97,9 +97,9 @@ func (v *speedView) chart(c speedChart) {
 
 func (v *speedView) paint(p *ui.Painter, r, box ui.Rect, c speedChart) {
 	plot := v.plot.Peek()
-	v.a.paintValues(p, r, plot.scale[c.metric].Ticks(speedTicks))
+	v.paintValues(p, r, plot.scale[c.metric].Ticks(speedTicks))
 	if c.room.foot == trendAxisFoot {
-		v.a.paintAxis(p, r, box, plot.labels(r.W, v.a.now.zone()))
+		v.paintAxis(p, r, box, plot.labels(r.W, v.now.zone()))
 	}
 	v.paintLines(p, r, c)
 	if plot.byTime {
@@ -114,7 +114,7 @@ func (v *speedView) paintLines(p *ui.Painter, r ui.Rect, c speedChart) {
 		// A measure no reply has gives no line.
 		if on && !math.IsNaN(value) {
 			y := chart.Y(r, v.plot.Peek().scale[c.metric].At(value))
-			l.paint(p, r, y, referenceStroke, v.a.look.text2.Alpha(l.ink))
+			l.paint(p, r, y, referenceStroke, v.look.text2.Alpha(l.ink))
 		}
 	}
 	draw(averageLine, on.average.Peek(), shown.average[c.metric])
@@ -132,7 +132,7 @@ func (v *speedView) paintGapMarks(p *ui.Painter, r ui.Rect) {
 		x, y := chart.X(r, (from+to)/2)-gapMarkApart, r.Y+r.H-gapMarkFoot
 		path := (&ui.Path{}).MoveTo(x, y).LineTo(x+gapMarkLean, y-gapMarkTall).
 			MoveTo(x+gapMarkApart, y).LineTo(x+gapMarkApart+gapMarkLean, y-gapMarkTall)
-		p.StrokePath(path, cursorLine, v.a.look.muted)
+		p.StrokePath(path, cursorLine, v.look.muted)
 	}
 }
 
@@ -145,10 +145,10 @@ func (v *speedView) paintCursor(p *ui.Painter, r ui.Rect, c speedChart) {
 	case pickReply:
 		x := chart.X(r, plot.xs[at.index-plot.first])
 		if at != plot.latest() || v.cursor.pinned() {
-			v.a.paintCursorLine(p, r, x)
+			v.paintCursorLine(p, r, x)
 		}
 		if value := plot.samples[at.index].value[c.metric]; !math.IsNaN(value) {
-			v.a.paintCursorDot(p, x, chart.Y(r, plot.scale[c.metric].At(value)), c.ink)
+			v.paintCursorDot(p, x, chart.Y(r, plot.scale[c.metric].At(value)), c.ink)
 		}
 	}
 }

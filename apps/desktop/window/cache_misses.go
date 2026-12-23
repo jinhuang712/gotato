@@ -25,14 +25,14 @@ var missMarks = map[string]*ui.SVG{whyModel: iconModels, whyCompact: iconCompact
 
 // missList builds the list of the misses in the range, newest first.
 func (v *cacheView) missList(charts ui.Element) {
-	v.a.trendList("Cache misses", v.list, func() {
+	v.trendList("Cache misses", v.list, func() {
 		ui.DynamicOn(v.shown.Get, func(shown *cacheShown) {
 			if len(shown.missed) == 0 {
-				v.a.label("No misses in this range")
+				v.label("No misses in this range")
 				return
 			}
 			for _, r := range slices.Backward(shown.missed) {
-				v.missRow(r, shown.clock(r, v.a.now.zone())).OnClick(func() {
+				v.missRow(r, shown.clock(r, v.now.zone())).OnClick(func() {
 					v.list.Set(false)
 					v.cursor.pin(r.turn.Number)
 					charts.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.Start})
@@ -45,17 +45,16 @@ func (v *cacheView) missList(charts ui.Element) {
 // missRow builds the row of one miss: when it was, its reason, and the hit rate
 // before it and at it.
 func (v *cacheView) missRow(r cacheReply, clock string) ui.Element {
-	a := v.a
 	return ui.ButtonBase().Key(r.turn.Number).Label("Miss "+clock).Style(trendRow, s.Gap(missApart)).Children(func() {
-		a.figures(clock, a.look.text2)
+		v.figures(clock, v.look.text2)
 		ui.Row().Style(s.Gap(gapTight), s.Grow(1), s.MinWidth(0)).Children(func() {
-			a.mark(missMarks[r.why], a.look.text2, trendFigureIcon)
-			a.figures(missText(r), a.look.text)
+			v.mark(missMarks[r.why], v.look.text2, trendFigureIcon)
+			v.figures(missText(r), v.look.text)
 		})
 		ui.Row().Style(s.Gap(missRates), s.NoShrink(true)).Children(func() {
-			a.figures(rateText(r.before), a.look.text2)
-			a.mark(iconInto, a.look.muted, trendFigureIcon)
-			a.figures(rateText(r.rate()), a.look.text).Style(s.FontWeight(weightMedium), s.MinWidth(missAt), s.TextAlign(s.End))
+			v.figures(rateText(r.before), v.look.text2)
+			v.mark(iconInto, v.look.muted, trendFigureIcon)
+			v.figures(rateText(r.rate()), v.look.text).Style(s.FontWeight(weightMedium), s.MinWidth(missAt), s.TextAlign(s.End))
 		})
 	})
 }

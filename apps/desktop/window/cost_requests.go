@@ -44,15 +44,14 @@ var litRow = s.Of(s.Background(colors.fill2), s.Hover(s.Background(colors.fill2)
 // ledger builds the requests under their heading, which stays in view under the
 // bars. kept is how high the bars that stay are.
 func (v *costView) ledger(layout ui.Reader[trendLayout], kept func() float32) {
-	a := v.a
-	head := ui.Column().Key("requests-head").Style(s.NoShrink(true), s.Background(a.look.canvas), staying, s.Padding(requestsOver, gapTight, 0, gapTight), staysAt(layout, kept))
+	head := ui.Column().Key("requests-head").Style(s.NoShrink(true), s.Background(v.look.canvas), staying, s.Padding(requestsOver, gapTight, 0, gapTight), staysAt(layout, kept))
 	tall := head.Size()
 	head.Children(func() {
 		contextHead("Requests", nil)
 		ui.Row().Style(s.Height(controlHeight), s.Margin(-(controlHeight+gapTight), 0, gapTight, 0)).Children(func() {
-			a.labelOf(func() string { return grouped(len(v.series.Get().requests)) }).Style(s.FontFeatures("tnum"), s.Padding(0, 0, 0, textWidth("Requests", contextHeadingSize)+2*gapLoose))
+			v.labelOf(func() string { return grouped(len(v.series.Get().requests)) }).Style(s.FontFeatures("tnum"), s.Padding(0, 0, 0, textWidth("Requests", contextHeadingSize)+2*gapLoose))
 			ui.Spacer()
-			a.textButtonOf("cost-sort", v.sorting, iconSort, nil).Style(s.FontSize(sizeCaption), s.Margin(0, -padControl, 0, 0)).OnClick(v.sort)
+			v.textButtonOf("cost-sort", v.sorting, iconSort, nil).Style(s.FontSize(sizeCaption), s.Margin(0, -padControl, 0, 0)).OnClick(v.sort)
 		})
 		ui.DynamicOn(func() costPane { return costPane{layout.Get(), v.form.Get()} }, v.columnNames)
 	})
@@ -129,7 +128,7 @@ func (v *costView) columns(row ui.Element, l trendLayout, c requestCells) {
 	if l.paired {
 		apart = requestTight
 	}
-	if !v.series.Peek().sameDay(v.a.now.zone()) {
+	if !v.series.Peek().sameDay(v.now.zone()) {
 		timed = requestDated
 	}
 	fixed := func(width float32, build func()) {
@@ -148,14 +147,13 @@ func (v *costView) columns(row ui.Element, l trendLayout, c requestCells) {
 }
 
 func (v *costView) columnNames(p costPane) {
-	name := func(text string) func() { return func() { v.a.label(text) } }
+	name := func(text string) func() { return func() { v.label(text) } }
 	row := ui.Row().Style(s.Height(requestHeads), s.Margin(0, -gapTight))
 	v.columns(row, p.trendLayout, requestCells{name("Time"), name("Request"), name("Input"), name("Output"), name("Cost"), func() {}})
 }
 
 // request builds the row of the request at a place, which unfolds.
 func (v *costView) request(place int, l trendLayout) {
-	a := v.a
 	read := func() costRequest { return v.series.Get().at(place) }
 	name := v.name(read())
 	open := ui.NewMemo(func() bool { return v.open.Get() == place })
@@ -163,9 +161,9 @@ func (v *costView) request(place int, l trendLayout) {
 		at, held := v.cursor.at()
 		return held && at == place
 	})
-	ink := a.look.text
+	ink := v.look.text
 	if read().turn.Failed {
-		ink = a.look.warn
+		ink = v.look.warn
 	}
 	row := ui.ButtonBase().Label(fmt.Sprintf("Request %d: %s", place, name.title)).Expanded(open).KeepFocus().
 		Style(s.Width(s.Fill), s.Height(requestTall), s.Radius(radiusPick), s.Justify(s.Start), ground, s.When(lit, litRow)).
@@ -178,21 +176,21 @@ func (v *costView) request(place int, l trendLayout) {
 			}
 		})
 	count := func(of func(costRequest) uint64) func() {
-		return func() { a.figuresOf(func() string { return grouped(int(of(read()))) }, a.look.text2) }
+		return func() { v.figuresOf(func() string { return grouped(int(of(read()))) }, v.look.text2) }
 	}
 	v.columns(row, l, requestCells{
-		time: func() { a.figuresOf(func() string { return v.clock(read()) }, a.look.muted) },
+		time: func() { v.figuresOf(func() string { return v.clock(read()) }, v.look.muted) },
 		request: func() {
-			a.mark(name.mark, a.look.text2, iconSize)
+			v.mark(name.mark, v.look.text2, iconSize)
 			ui.Text(name.title).Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true), s.MinWidth(0)).Tooltip(name.full)
 		},
 		input:  count(costRequest.input),
 		output: count(func(r costRequest) uint64 { return r.tokens[tokenOutput] }),
 		amount: func() {
-			a.figuresOf(func() string { return priceText(read()) }, a.look.text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium))
+			v.figuresOf(func() string { return priceText(read()) }, v.look.text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium))
 		},
 		end: func() {
-			ui.Show(open.Get, func() { a.mark(iconDown, a.look.muted, trendFigureIcon) }, func() { a.mark(iconRight, a.look.muted, trendFigureIcon) })
+			ui.Show(open.Get, func() { v.mark(iconDown, v.look.muted, trendFigureIcon) }, func() { v.mark(iconRight, v.look.muted, trendFigureIcon) })
 		},
 	})
 }
@@ -211,7 +209,7 @@ func (v *costView) clock(r costRequest) string {
 	if len(series.requests) == 0 {
 		return ""
 	}
-	return series.clock(r, v.a.now.zone())
+	return series.clock(r, v.now.zone())
 }
 
 // priceText writes what a request cost.
@@ -225,11 +223,10 @@ func priceText(r costRequest) string {
 // detail builds what a row unfolds to: the request in full, and what each kind
 // of token came to.
 func (v *costView) detail(r costRequest, l trendLayout) {
-	a := v.a
-	a.block().Style(s.Radius(radiusControl), s.Padding(cardPadY+gapTight/2, trendNotePad), s.Margin(gapTight/2, -gapTight, gapLoose, -gapTight), s.Gap(gapLoose)).Children(func() {
+	v.block().Style(s.Radius(radiusControl), s.Padding(cardPadY+gapTight/2, trendNotePad), s.Margin(gapTight/2, -gapTight, gapLoose, -gapTight), s.Gap(gapLoose)).Children(func() {
 		ui.Column().Children(func() {
 			ui.Text(v.name(r).full).Style(s.FontSize(sizeUI), s.MaxLines(detailLines))
-			a.figures(v.identity(r), a.look.muted).Style(s.NoShrink(false), s.Shrink(1), s.MinWidth(0))
+			v.figures(v.identity(r), v.look.muted).Style(s.NoShrink(false), s.Shrink(1), s.MinWidth(0))
 		})
 		ui.Row().Style(s.Wrap(true), s.GapY(gapLoose), s.Align(s.Start)).Children(func() {
 			kinds := v.series.Peek().kinds()
@@ -252,7 +249,7 @@ func (v *costView) identity(r costRequest) string {
 	}
 	text += " · " + v.clock(r)
 	if r.turn.Model != "" {
-		text += " · " + v.a.catalog.name(r.turn.Model)
+		text += " · " + v.usage.catalog.name(r.turn.Model)
 	}
 	if !r.priced {
 		text += " · price not known"
@@ -261,16 +258,15 @@ func (v *costView) identity(r costRequest) string {
 }
 
 func (v *costView) detailKind(r costRequest, kind int) {
-	a := v.a
 	ui.Row().Style(s.Gap(gapTight)).Children(func() {
 		trendDot(v.tokenInk(kind))
-		a.figures(tokenNames[kind], a.look.text2)
+		v.figures(tokenNames[kind], v.look.text2)
 	})
 	tokens := grouped(int(r.tokens[kind])) + " tokens"
 	if r.priced {
-		a.figures(money(r.costs[kind]), a.look.text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium))
-		a.figures(tokens, a.look.muted).Style(s.FontSize(trendLabelSize))
+		v.figures(money(r.costs[kind]), v.look.text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium))
+		v.figures(tokens, v.look.muted).Style(s.FontSize(trendLabelSize))
 		return
 	}
-	a.figures(tokens, a.look.text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium))
+	v.figures(tokens, v.look.text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium))
 }

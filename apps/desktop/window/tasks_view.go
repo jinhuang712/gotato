@@ -22,7 +22,10 @@ type taskPane struct {
 // tasksView is the state of the page of the background tasks, which starts anew
 // each time the page opens.
 type tasksView struct {
-	a *App
+	kit
+	daemon *daemon
+	card   *taskCard
+
 	// full is the task whose full log shows, "" for the list, and fullPlace
 	// where that log is scrolled to.
 	full      *ui.Signal[string]
@@ -36,9 +39,10 @@ type tasksView struct {
 	reader *taskReader
 }
 
-func (a *App) newTasksView(cv *conversation) *tasksView {
+func newTasksView(k kit, d *daemon, card *taskCard, cv *conversation) *tasksView {
 	return &tasksView{
-		a: a, full: ui.NewSignal(""), panes: map[string]*taskPane{}, place: ui.NewScrollState(), logs: map[logKey]*ui.Signal[logShown]{},
+		kit: k, daemon: d, card: card,
+		full: ui.NewSignal(""), panes: map[string]*taskPane{}, place: ui.NewScrollState(), logs: map[logKey]*ui.Signal[logShown]{},
 		names: ui.NewMemoFunc(func() map[string]string { return taskNames(cv.state().Items()) }, maps.Equal[map[string]string]),
 	}
 }
@@ -80,7 +84,7 @@ func (v *tasksView) log(key logKey) *ui.Signal[logShown] {
 
 // task finds a task of the conversation.
 func (v *tasksView) task(id string) (contract.TaskInfo, bool) {
-	tasks := v.a.taskCard.tasksHere.Get()
+	tasks := v.card.tasksHere.Get()
 	at := slices.IndexFunc(tasks, func(t contract.TaskInfo) bool { return t.ID == id })
 	if at < 0 {
 		return contract.TaskInfo{}, false
@@ -106,12 +110,12 @@ func (v *tasksView) dismiss() bool {
 
 // read follows the outputs that show, until the page closes.
 func (v *tasksView) read() {
-	if v.a.daemon.Backend == nil {
+	if v.daemon.Backend == nil {
 		return
 	}
-	ctx, stop := context.WithCancel(v.a.daemon.ctx)
-	v.reader = newTaskReader(v.a.daemon.TaskOutput, func(key logKey, now logShown) {
-		v.a.daemon.post(func() {
+	ctx, stop := context.WithCancel(v.daemon.ctx)
+	v.reader = newTaskReader(v.daemon.TaskOutput, func(key logKey, now logShown) {
+		v.daemon.post(func() {
 			// A read that ends after the page closed says nothing any more.
 			if ctx.Err() == nil {
 				v.log(key).Set(now)
@@ -129,7 +133,7 @@ func (v *tasksView) wants() []logWant {
 		return []logWant{{logKey{id, true}, logFull, openEvery}}
 	}
 	var out []logWant
-	for _, t := range v.a.taskCard.tasksHere.Get() {
+	for _, t := range v.card.tasksHere.Get() {
 		w := logWant{logKey{id: t.ID}, logPeek, foldedEvery}
 		if v.pane(t.ID).open.Get() {
 			w.keep, w.every = logKeep, openEvery

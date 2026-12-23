@@ -30,7 +30,7 @@ func (k *kit) paintCursorDot(p *ui.Painter, x, y float32, ink s.Color) {
 
 // paintCursorSpan marks a stretch of a chart.
 func (v *speedView) paintCursorSpan(p *ui.Painter, r ui.Rect, left, right float32) {
-	p.Fill(ui.Rect{X: left, Y: r.Y, W: right - left, H: r.H}, v.a.look.fill2, cursorOn)
+	p.Fill(ui.Rect{X: left, Y: r.Y, W: right - left, H: r.H}, v.look.fill2, cursorOn)
 }
 
 // trendPin is a place on the charts of one axis. A pinned one stays as the

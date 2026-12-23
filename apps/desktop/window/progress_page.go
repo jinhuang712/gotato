@@ -42,7 +42,7 @@ func (v *progressView) planPage(report *ui.Memo[plan]) ui.Element {
 			v.planBlockedSteps(report)
 			v.planNext(report)
 			v.planCompleted(report, unfolded)
-		}, func() { v.a.label("No active plan") })
+		}, func() { v.label("No active plan") })
 	})
 }
 
@@ -50,26 +50,25 @@ func (v *progressView) planPage(report *ui.Memo[plan]) ui.Element {
 func (v *progressView) planLook(state planState) (*ui.SVG, s.Color, string) {
 	switch state {
 	case planRunning:
-		return iconNow, v.a.look.running, "In progress"
+		return iconNow, v.look.running, "In progress"
 	case planBlocked:
-		return iconAlert, v.a.look.warn, "Blocked"
+		return iconAlert, v.look.warn, "Blocked"
 	case planStopped:
-		return iconHalted, v.a.look.text2, "Stopped"
+		return iconHalted, v.look.text2, "Stopped"
 	case planDone:
-		return iconDone, v.a.look.ok, "Completed"
+		return iconDone, v.look.ok, "Completed"
 	default:
-		return iconTodo, v.a.look.text2, "Pending"
+		return iconTodo, v.look.text2, "Pending"
 	}
 }
 
 // planHead builds the first line: how the plan stands, and how many of its
 // steps are done.
 func (v *progressView) planHead(report *ui.Memo[plan]) {
-	a := v.a
 	ui.Row().Style(s.Gap(gapLoose)).Children(func() {
 		ui.DynamicOn(func() planState { return report.Get().state }, func(state planState) {
 			mark, ink, word := v.planLook(state)
-			a.mark(mark, ink, contextMarkSize)
+			v.mark(mark, ink, contextMarkSize)
 			ui.Text(word).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.TextColor(ink), s.SingleLine(true))
 		})
 		ui.Spacer()
@@ -78,7 +77,7 @@ func (v *progressView) planHead(report *ui.Memo[plan]) {
 				p := report.Get()
 				return fmt.Sprintf("%d of %d", p.done, len(p.steps))
 			}).Style(s.FontWeight(weightBold), s.SingleLine(true))
-			ui.Text("completed").Style(s.TextColor(a.look.text2), s.SingleLine(true))
+			ui.Text("completed").Style(s.TextColor(v.look.text2), s.SingleLine(true))
 		})
 	})
 }
@@ -113,19 +112,18 @@ func segmentsOf(steps []timeline.Step, ink s.Color, width float32) planSegments 
 // planBar builds the bar of the steps done: a segment a step, or one plain bar
 // when the steps are too many for that.
 func (v *progressView) planBar(report *ui.Memo[plan]) {
-	a := v.a
 	bar := ui.Row().Label("Steps completed").Style(s.Height(progressBar), s.NoShrink(true), s.Margin(progressBarOver, 0, 0, 0))
 	size := bar.Size()
 	bar.Children(func() {
 		ui.DynamicOn(func() planSegments {
-			ink := a.look.running
+			ink := v.look.running
 			switch report.Get().state {
 			case planDone:
-				ink = a.look.ok
+				ink = v.look.ok
 			case planStopped:
-				ink = a.look.muted
+				ink = v.look.muted
 			}
-			return segmentsOf(a.convs.semantic().Steps, ink, size.Get().Width)
+			return segmentsOf(v.convs.semantic().Steps, ink, size.Get().Width)
 		}, v.segments)
 	})
 }
@@ -138,13 +136,13 @@ func (v *progressView) segments(bar planSegments) {
 		done := strings.Count(bar.steps, "1")
 		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(partsRound), s.Overflow(s.Clip)).Children(func() {
 			piece(done, bar.ink)
-			piece(len(bar.steps)-done, v.a.look.fill2)
+			piece(len(bar.steps)-done, v.look.fill2)
 		})
 		return
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(progressBarGap)).Children(func() {
 		for _, step := range bar.steps {
-			ink := v.a.look.fill2
+			ink := v.look.fill2
 			if step == '1' {
 				ink = bar.ink
 			}
@@ -164,7 +162,7 @@ func (v *progressView) planNow(report *ui.Memo[plan]) {
 				ui.Text(heading).Style(s.FontSize(progressHeading), s.FontWeight(weightBold), s.LineHeight(stepLine))
 			})
 			ui.Show(func() bool { return status() != "" }, func() {
-				ui.Text(status).Style(s.FontSize(contextHeadingSize), s.LineHeight(stepLine), s.TextColor(v.a.look.text2))
+				ui.Text(status).Style(s.FontSize(contextHeadingSize), s.LineHeight(stepLine), s.TextColor(v.look.text2))
 			})
 		})
 	})
@@ -186,7 +184,7 @@ func (v *progressView) planBlockedSteps(report *ui.Memo[plan]) {
 	ui.Show(func() bool { return len(steps()) > 0 }, func() {
 		ui.Column().Style(s.Margin(progressSectionOver, 0, 0, 0)).Children(func() {
 			ui.Show(func() bool { return report.Get().state != planBlocked }, func() { contextHead("Blocked", nil) })
-			v.planRows(steps, iconAlert, v.a.look.warn, v.a.look.text)
+			v.planRows(steps, iconAlert, v.look.warn, v.look.text)
 		})
 	})
 }
@@ -197,7 +195,7 @@ func (v *progressView) planNext(report *ui.Memo[plan]) {
 	ui.Show(func() bool { return len(steps()) > 0 }, func() {
 		ui.Column().Style(s.Margin(progressSectionOver, 0, 0, 0)).Children(func() {
 			contextHead("Up next", nil)
-			v.planRows(steps, iconTodo, v.a.look.muted, v.a.look.text)
+			v.planRows(steps, iconTodo, v.look.muted, v.look.text)
 		})
 	})
 }
@@ -205,18 +203,17 @@ func (v *progressView) planNext(report *ui.Memo[plan]) {
 // planCompleted builds the steps that are done under a heading that folds
 // them. Once the plan is finished they are what there is to see, and stay.
 func (v *progressView) planCompleted(report *ui.Memo[plan], unfolded *ui.Signal[bool]) {
-	a := v.a
 	steps := func() []numberedStep { return report.Get().completed() }
 	ui.Show(func() bool { return len(steps()) > 0 }, func() {
 		ui.Column().Style(s.Margin(progressSectionOver, 0, 0, 0)).Children(func() {
 			ui.DynamicOn(func() bool { return report.Get().state == planDone }, func(finished bool) {
 				if finished {
 					contextHead("Completed", nil)
-					v.planRows(steps, iconDone, a.look.ok, a.look.text2)
+					v.planRows(steps, iconDone, v.look.ok, v.look.text2)
 					return
 				}
 				v.completedToggle(func() int { return len(steps()) }, unfolded)
-				ui.Show(unfolded.Get, func() { v.planRows(steps, iconDone, a.look.muted, a.look.text2) })
+				ui.Show(unfolded.Get, func() { v.planRows(steps, iconDone, v.look.muted, v.look.text2) })
 			})
 		})
 	})
@@ -224,11 +221,10 @@ func (v *progressView) planCompleted(report *ui.Memo[plan], unfolded *ui.Signal[
 
 // completedToggle builds the heading that folds the done steps.
 func (v *progressView) completedToggle(count func() int, unfolded *ui.Signal[bool]) {
-	a := v.a
-	row := a.messageToggle("progress-completed", "Completed steps", unfolded)
+	row := v.messageToggle("progress-completed", "Completed steps", unfolded)
 	row.Style(s.Height(controlHeight), s.AlignSelf(s.Start), s.Padding(0, contextInset), s.Margin(0, -contextInset)).Children(func() {
-		ui.Text("Completed").Style(s.FontSize(contextHeadingSize), s.TextColor(a.look.text2), s.SingleLine(true))
-		ui.Text(func() string { return fmt.Sprint(count()) }).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true), s.FontFeatures("tnum"))
-		a.messageChevron(unfolded)
+		ui.Text("Completed").Style(s.FontSize(contextHeadingSize), s.TextColor(v.look.text2), s.SingleLine(true))
+		ui.Text(func() string { return fmt.Sprint(count()) }).Style(s.FontSize(sizeCaption), s.TextColor(v.look.muted), s.SingleLine(true), s.FontFeatures("tnum"))
+		v.messageChevron(unfolded)
 	})
 }

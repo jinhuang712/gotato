@@ -110,7 +110,7 @@ func (r *cardRig) click(name string) {
 // chartArea is where the curve of a measure is drawn.
 func (r *cardRig) chartArea(m speedMetric) ui.Rect {
 	r.t.Helper()
-	c := (&speedView{a: r.app}).speedCharts()[m]
+	c := (&speedView{kit: r.app.kit}).speedCharts()[m]
 	return c.room.area(r.mustFind(c.title + " chart"))
 }
 

@@ -202,7 +202,7 @@ func TestCostWithoutRates(t *testing.T) {
 	if first, second := priceText(series.at(1)), priceText(series.at(2)); first != "$0.002" || second != notKnown {
 		t.Errorf("the requests cost %s and %s", first, second)
 	}
-	view := &costView{a: a}
+	view := &costView{usage: &a.usage}
 	if text := view.unpricedText(series.unpriced); !strings.Contains(text, "no rates for bare.") || strings.Contains(text, "alpha") {
 		t.Errorf("the view says %q", text)
 	}

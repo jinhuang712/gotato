@@ -18,7 +18,11 @@ var kindNames = [3]string{"Cache hit", "Cache write", "Not cached"}
 // cacheView is the state of the expanded Cache view, which starts anew each time
 // the view opens.
 type cacheView struct {
-	a *App
+	kit
+	now    clock
+	popups *popups
+	usage  *usage
+
 	// last is how many of the last replies show, 0 for all.
 	last *ui.Signal[int]
 	// cursor is on a reply by its number.
@@ -32,12 +36,12 @@ type cacheView struct {
 	plot   *ui.Memo[*cachePlot]
 }
 
-func (a *App) newCacheView() *cacheView {
+func newCacheView(k kit, now clock, over *popups, u *usage) *cacheView {
 	v := &cacheView{
-		a: a, last: ui.NewSignal(0), rings: ui.NewSignal(true),
+		kit: k, now: now, popups: over, usage: u, last: ui.NewSignal(0), rings: ui.NewSignal(true),
 		menu: ui.NewSignal(false), list: ui.NewSignal(false), notes: ui.NewSignal(false),
 	}
-	v.series = ui.NewMemo(func() *cacheSeries { return a.usage.cacheSeriesOf(a.usage.requests.Get()) })
+	v.series = ui.NewMemo(func() *cacheSeries { return u.cacheSeriesOf(u.requests.Get()) })
 	v.shown = ui.NewMemo(func() *cacheShown { return v.series.Get().within(v.last.Get()) })
 	v.plot = ui.NewMemo(func() *cachePlot { return newCachePlot(v.shown.Get()) })
 	v.cursor = newTrendPointer(func(number int) bool { return v.shown.Get().find(number) >= 0 })
@@ -98,7 +102,7 @@ func (v *cacheView) moment() string {
 	if !on {
 		return ""
 	}
-	clock := v.shown.Get().clock(r, v.a.now.zone())
+	clock := v.shown.Get().clock(r, v.now.zone())
 	if r.missed {
 		return clock + " · " + missText(r)
 	}

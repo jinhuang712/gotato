@@ -27,20 +27,20 @@ func (s *speedShown) pausedText() string {
 func (v *speedView) gapButton() {
 	const name = "Compaction gaps"
 	ui.Show(func() bool { return v.shown.Get().timed },
-		func() { v.a.trendFigureButton(iconCompaction, name, v.gaps) },
-		func() { v.a.trendFigureName(iconCompaction, name) })
+		func() { v.trendFigureButton(iconCompaction, name, v.gaps) },
+		func() { v.trendFigureName(iconCompaction, name) })
 }
 
 // gapList builds the list of the gaps in the window.
 func (v *speedView) gapList(charts ui.Element) {
-	v.a.trendList("Between replies", v.gaps, func() {
+	v.trendList("Between replies", v.gaps, func() {
 		ui.DynamicOn(v.shown.Get, func(shown *speedShown) { v.gapRows(shown, charts) })
 	})
 }
 
 func (v *speedView) gapRows(shown *speedShown, charts ui.Element) {
 	if len(shown.pauses()) == 0 {
-		v.a.label("No compaction gaps in this range.")
+		v.label("No compaction gaps in this range.")
 		return
 	}
 	longest := shown.inside(shown.pauses()[0])
@@ -65,14 +65,13 @@ func (v *speedView) gapRows(shown *speedShown, charts ui.Element) {
 // gapRow builds the row of one gap: when it was, a bar as long as its share of
 // the longest one, and how long it was.
 func (v *speedView) gapRow(shown *speedShown, g speedGap, share float32) ui.Element {
-	a := v.a
 	inside := timeRange{shown.clamped(g.start), shown.clamped(g.end)}
-	clocks := clocksText(inside, a.now.zone())
+	clocks := clocksText(inside, v.now.zone())
 	return ui.ButtonBase().Key(g.after).Label("Gap "+clocks).Style(trendRow, s.Gap(gapRowApart)).Children(func() {
-		a.figures(clocks, a.look.text2)
-		ui.Box().Style(s.Grow(1), s.MinWidth(0), s.Height(gapBarTall), s.Radius(gapBarTall/2), s.Background(a.look.fill2)).Children(func() {
-			ui.Box().Style(s.Width(s.Percent(percent*share)), s.Height(gapBarTall), s.Radius(gapBarTall/2), s.Background(a.look.muted))
+		v.figures(clocks, v.look.text2)
+		ui.Box().Style(s.Grow(1), s.MinWidth(0), s.Height(gapBarTall), s.Radius(gapBarTall/2), s.Background(v.look.fill2)).Children(func() {
+			ui.Box().Style(s.Width(s.Percent(percent*share)), s.Height(gapBarTall), s.Radius(gapBarTall/2), s.Background(v.look.muted))
 		})
-		a.figures(gapText(shown.inside(g)), a.look.text).Style(s.MinWidth(gapLengthW), s.TextAlign(s.End), s.FontWeight(weightMedium))
+		v.figures(gapText(shown.inside(g)), v.look.text).Style(s.MinWidth(gapLengthW), s.TextAlign(s.End), s.FontWeight(weightMedium))
 	})
 }

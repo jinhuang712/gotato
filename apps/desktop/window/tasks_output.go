@@ -49,11 +49,11 @@ type outputList struct {
 // output builds the lines of an output, which follow its end until the person
 // scrolls away from it. place says where they start, and is kept as they scroll.
 func (v *tasksView) output(key logKey, place *outputPlace) outputList {
-	a, log := v.a, v.log(key)
+	log := v.log(key)
 	column := ui.ShapeText("0", outputFont, 0).Width
 	list := ui.List(func() []outputRow { return log.Get().rows }, func(r outputRow) int { return r.no }, func(r outputRow, _ ui.ListRow) {
 		ui.Row().Style(s.Height(outputPitch), s.Padding(0, outputInset)).Children(func() {
-			ui.Text(r.text).Selectable().Style(outputFont, s.TextColor(a.look.text), s.NoShrink(true))
+			ui.Text(r.text).Selectable().Style(outputFont, s.TextColor(v.look.text), s.NoShrink(true))
 		})
 	}).RowHeight(outputPitch).RowWidth(func() float64 { return float64(float32(log.Get().columns)*column + 2*outputInset) })
 	list.Label("Output").FollowEnd()
@@ -90,7 +90,7 @@ func keepOutput(list *ui.ListElement[outputRow, int], place *outputPlace, log *u
 func (v *tasksView) noOutput(key logKey) {
 	log := v.log(key)
 	ui.Show(func() bool { now := log.Get(); return now.read && len(now.rows) == 0 }, func() {
-		v.a.labelOf(func() string { return v.noneYet(key.id) }).Style(s.Position(s.Absolute), s.Top(outputPad), s.Left(outputInset), s.LineHeight(float32(outputPitch)/sizeCaption))
+		v.labelOf(func() string { return v.noneYet(key.id) }).Style(s.Position(s.Absolute), s.Top(outputPad), s.Left(outputInset), s.LineHeight(float32(outputPitch)/sizeCaption))
 	})
 }
 
@@ -101,21 +101,21 @@ func (o outputList) strays() bool { return o.at.MaxY()-o.at.Y() >= 1 }
 // away from.
 func (v *tasksView) latest(key string, list outputList) {
 	ui.Show(func() bool { return list.strays() }, func() {
-		v.a.textButton(key, "Latest", iconDown, nil).Style(s.FontSize(sizeCaption)).OnClick(func() { list.FollowEnd() })
+		v.textButton(key, "Latest", iconDown, nil).Style(s.FontSize(sizeCaption)).OnClick(func() { list.FollowEnd() })
 	})
 }
 
 // fullLog builds the page of one task: what it is and how it stands, and its
 // output in the rest of the height.
 func (v *tasksView) fullLog(id string) {
-	a, c := v.a, ui.Current()
+	c := ui.Current()
 	task := ui.NewMemo(func() contract.TaskInfo { t, _ := v.task(id); return t })
 	ui.Column().Style(inspectionColumn, s.MaxWidth(fullLogWidth), s.Padding(contextGap-gapLoose-gapTight, contextPad, contextPad, contextPad), s.Grow(1), s.MinHeight(0)).Children(func() {
-		a.textButton("tasks-back", tasksPageTitle, contextBack, nil).Style(s.AlignSelf(s.Start), s.Margin(0, 0, 0, -padControl), s.NoShrink(true)).OnClick(func() { v.dismiss() })
+		v.textButton("tasks-back", tasksPageTitle, contextBack, nil).Style(s.AlignSelf(s.Start), s.Margin(0, 0, 0, -padControl), s.NoShrink(true)).OnClick(func() { v.dismiss() })
 		ui.DynamicOn(task.Get, func(t contract.TaskInfo) {
 			ui.Row().Style(s.Height(controlHeight), s.Gap(gapLoose), s.NoShrink(true), s.Margin(gapTight, 0, 0, 0)).Children(func() {
 				ui.Text(func() string { return v.nameOf(t) }).Tooltip(t.Command).Style(s.FontSize(contextHeadingSize), s.FontWeight(weightBold), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-				a.iconButton("copy-command", iconCopy, "Copy command").OnClick(func() { c.WriteClipboard(t.Command) })
+				v.iconButton("copy-command", iconCopy, "Copy command").OnClick(func() { c.WriteClipboard(t.Command) })
 				if t.Running {
 					v.stop(t.ID)
 				}
@@ -129,17 +129,17 @@ func (v *tasksView) fullLog(id string) {
 // facts builds the line under the name of a task: its state, its time and
 // its command.
 func (v *tasksView) facts(t contract.TaskInfo) {
-	a, state := v.a, taskStateOf(t)
-	ink := a.taskCard.taskInks()[state]
+	state := taskStateOf(t)
+	ink := v.card.taskInks()[state]
 	fact := func(text func() string) ui.Element {
-		return ui.Text(text).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.FontFeatures("tnum"), s.SingleLine(true), s.NoShrink(true))
+		return ui.Text(text).Style(s.FontSize(sizeUI), s.TextColor(v.look.text2), s.FontFeatures("tnum"), s.SingleLine(true), s.NoShrink(true))
 	}
 	ui.Row().Style(s.Gap(2*gapLoose), s.NoShrink(true), s.Margin(-gapTight, 0, gapLoose, 0)).Children(func() {
 		ui.Row().Style(s.Gap(gapTight), s.NoShrink(true)).Children(func() {
-			a.mark(taskIcons[state], ink, iconSize)
+			v.mark(taskIcons[state], ink, iconSize)
 			fact(func() string { return capitalized(taskWords[state]) }).Style(s.TextColor(ink))
 		})
-		fact(a.taskCard.taskTime(t))
+		fact(v.card.taskTime(t))
 		fact(func() string { return t.Command }).Tooltip(t.Command).Style(s.Font("monospace"), s.FontSize(sizeCode), s.MinWidth(0), s.Shrink(1), s.NoShrink(false))
 	})
 }
@@ -147,20 +147,20 @@ func (v *tasksView) facts(t contract.TaskInfo) {
 // panel builds the output of the full log under a line that says whether it is
 // followed.
 func (v *tasksView) panel(task *ui.Memo[contract.TaskInfo]) {
-	a, key := v.a, logKey{task.Peek().ID, true}
+	key := logKey{task.Peek().ID, true}
 	log := v.log(key)
-	a.block().Style(s.Grow(1), s.MinHeight(0), s.Overflow(s.Clip)).Children(func() {
+	v.block().Style(s.Grow(1), s.MinHeight(0), s.Overflow(s.Clip)).Children(func() {
 		var list outputList
 		head := ui.Row().Style(s.Height(panelHead), s.NoShrink(true), s.Padding(0, taskPad-padControl, 0, taskPad), s.Gap(gapTight))
 		ui.Show(func() bool { return log.Get().cut }, func() {
-			a.label("Earlier output is not shown").Style(s.Padding(0, outputInset+gapTight/2, gapTight, outputInset), s.NoShrink(true))
+			v.label("Earlier output is not shown").Style(s.Padding(0, outputInset+gapTight/2, gapTight, outputInset), s.NoShrink(true))
 		})
 		list = v.output(key, &v.fullPlace)
 		list.Style(s.Grow(1), s.MinHeight(0), s.Margin(0, 0, outputPad, 0))
 		fadeMore(list.Element, list.at, edgeFade)
 		head.Children(func() {
-			a.mark(iconToolBash, a.look.text2, iconSize)
-			ui.Text("Output").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.SingleLine(true))
+			v.mark(iconToolBash, v.look.text2, iconSize)
+			ui.Text("Output").Style(s.FontSize(sizeUI), s.TextColor(v.look.text2), s.SingleLine(true))
 			ui.Spacer()
 			v.latest("latest-full", list)
 			ui.Row().Style(s.Gap(gapTight), s.Padding(0, padControl, 0, 0)).Children(func() {
@@ -170,20 +170,20 @@ func (v *tasksView) panel(task *ui.Memo[contract.TaskInfo]) {
 			})
 		})
 		ui.Show(func() bool { now := log.Get(); return now.read && len(now.rows) == 0 }, func() {
-			a.label("No output yet").Style(s.Position(s.Absolute), s.Top(panelHead), s.Left(taskPad))
+			v.label("No output yet").Style(s.Position(s.Absolute), s.Top(panelHead), s.Left(taskPad))
 		})
 	})
 }
 
 // pursuit says that the full log is followed, or how it ended.
 func (v *tasksView) pursuit(t contract.TaskInfo, key logKey) {
-	a, log := v.a, v.log(key)
+	log := v.log(key)
 	ui.DynamicOn(func() bool { return t.Running && log.Get().problem == "" }, func(following bool) {
 		if !following {
 			v.ending(t, key)
 			return
 		}
-		a.mark(followingIcon, a.look.ok, iconSize-1)
-		ui.Text("Following").Style(s.FontSize(sizeUI), s.TextColor(a.look.ok), s.SingleLine(true))
+		v.mark(followingIcon, v.look.ok, iconSize-1)
+		ui.Text("Following").Style(s.FontSize(sizeUI), s.TextColor(v.look.ok), s.SingleLine(true))
 	})
 }

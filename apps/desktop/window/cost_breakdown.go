@@ -52,15 +52,15 @@ func (v *costView) breakdown(l trendLayout) {
 }
 
 func (v *costView) byKind() {
-	a, series := v.a, v.series.Get()
+	series := v.series.Get()
 	contextHead("By pricing", func() {
 		switch {
 		case !series.priced:
-			a.figures("Price not known", a.look.text2)
+			v.figures("Price not known", v.look.text2)
 		case series.saved == savedNothing:
-			a.figures("Nothing saved yet", a.look.text2)
+			v.figures("Nothing saved yet", v.look.text2)
 		default:
-			a.figures(series.saved+" saved", a.look.text2).Tooltip("Against sending all input at the uncached rate")
+			v.figures(series.saved+" saved", v.look.text2).Tooltip("Against sending all input at the uncached rate")
 		}
 	})
 	ui.Row().Style(s.Gap(ringApart), s.MinHeight(ringSize+2*gapLoose)).Children(func() {
@@ -75,7 +75,6 @@ func (v *costView) byKind() {
 
 // ring draws the kinds of token as the parts of a ring around the total.
 func (v *costView) ring(series *costSeries) {
-	a := v.a
 	var kinds []int
 	var amounts []float64
 	for kind, amount := range series.amounts {
@@ -92,7 +91,7 @@ func (v *costView) ring(series *costSeries) {
 		Draw(func(p *ui.Painter, r ui.Rect) {
 			x, y := r.X+r.W/2, r.Y+r.H/2
 			if len(kinds) == 0 {
-				p.StrokePath((&ui.Path{}).Circle(x, y, (ringSize-ringBand)/2), ringBand, a.look.fill2)
+				p.StrokePath((&ui.Path{}).Circle(x, y, (ringSize-ringBand)/2), ringBand, v.look.fill2)
 			}
 			for i, part := range parts {
 				p.FillPath(chart.Sector(x, y, ringSize/2-ringBand, ringSize/2, part), v.tokenInk(kinds[i]))
@@ -104,38 +103,37 @@ func (v *costView) ring(series *costSeries) {
 			if !series.priced {
 				name = "Total tokens"
 			}
-			a.label(name)
+			v.label(name)
 		})
 }
 
 // kindRow builds one kind of token: its name over its count, its share and its
 // amount.
 func (v *costView) kindRow(series *costSeries, kind int) {
-	a := v.a
 	ui.Row().Key(kind).Style(s.Height(partTall), s.Gap(gapLoose)).Children(func() {
 		trendDot(v.tokenInk(kind))
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Text(tokenNames[kind]).Style(s.FontSize(sizeUI), s.SingleLine(true))
 			if series.priced {
-				a.figures(grouped(int(series.tokens[kind]))+" tokens", a.look.muted).Style(s.FontSize(trendLabelSize))
+				v.figures(grouped(int(series.tokens[kind]))+" tokens", v.look.muted).Style(s.FontSize(trendLabelSize))
 			}
 		})
-		v.shareAndAmount(series, series.amounts[kind], a.look.text)
+		v.shareAndAmount(series, series.amounts[kind], v.look.text)
 	})
 }
 
 // shareAndAmount ends a row of a split.
 func (v *costView) shareAndAmount(series *costSeries, amount float64, ink s.Color) {
-	v.a.cell(shareText(series.share(amount)), contentShare, v.a.look.muted).Style(s.FontSize(sizeCaption))
-	v.a.cell(series.text(amount), contentAmount, ink).Style(s.FontWeight(weightMedium))
+	v.cell(shareText(series.share(amount)), contentShare, v.look.muted).Style(s.FontSize(sizeCaption))
+	v.cell(series.text(amount), contentAmount, ink).Style(s.FontWeight(weightMedium))
 }
 
 func (v *costView) byContent() {
-	a, series := v.a, v.series.Get()
+	series := v.series.Get()
 	contextHead("By content", func() {
 		ui.Row().Style(s.Gap(gapTight)).Tooltip(estimatedWhy).Children(func() {
-			a.figures("Estimated", a.look.text2)
-			a.mark(iconAbout, a.look.muted, trendFigureIcon)
+			v.figures("Estimated", v.look.text2)
+			v.mark(iconAbout, v.look.muted, trendFigureIcon)
 		})
 	})
 	ui.Column().Style(s.Margin(gapTight, 0, 0, 0)).Children(func() {
@@ -165,26 +163,24 @@ func (v *costView) resultsRow(series *costSeries, content costContent) {
 // contentLine builds what a row of a content shows, with a chevron when open
 // says whether it is unfolded.
 func (v *costView) contentLine(series *costSeries, content costContent, open *ui.Signal[bool]) {
-	a := v.a
 	ui.Row().Style(s.Width(contentName), s.NoShrink(true), s.Gap(gapLoose)).Children(func() {
-		a.mark(content.mark, a.look.text2, iconSize)
+		v.mark(content.mark, v.look.text2, iconSize)
 		ui.Text(content.name).Style(s.FontSize(sizeUI), s.SingleLine(true))
 		if open != nil {
-			a.messageChevron(open)
+			v.messageChevron(open)
 		}
 	})
 	v.contentTrack(series, content, contentBar)
-	v.shareAndAmount(series, content.amount, a.look.text)
+	v.shareAndAmount(series, content.amount, v.look.text)
 }
 
 func (v *costView) toolLine(series *costSeries, tool costContent) {
-	a := v.a
 	ui.Row().Style(s.Width(contentName), s.NoShrink(true), s.Gap(gapTight), s.Padding(0, 0, 0, iconSize+gapLoose)).Children(func() {
-		a.mark(tool.mark, a.look.muted, trendFigureIcon)
-		ui.Text(tool.name).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.SingleLine(true), s.Shrink(1), s.MinWidth(0)).Tooltip(tool.name)
+		v.mark(tool.mark, v.look.muted, trendFigureIcon)
+		ui.Text(tool.name).Style(s.FontSize(sizeCaption), s.TextColor(v.look.text2), s.SingleLine(true), s.Shrink(1), s.MinWidth(0)).Tooltip(tool.name)
 	})
 	v.contentTrack(series, tool, toolBar)
-	v.shareAndAmount(series, tool.amount, a.look.text2)
+	v.shareAndAmount(series, tool.amount, v.look.text2)
 }
 
 // contentTrack draws an amount beside the highest of the contents, in the color
@@ -195,6 +191,6 @@ func (v *costView) contentTrack(series *costSeries, content costContent, tall fl
 		share = float32(amount / most)
 	}
 	ui.Box().Label(fmt.Sprintf("%s of the total", shareText(series.share(amount)))).Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Height(tall)).Draw(func(p *ui.Painter, r ui.Rect) {
-		p.Fill(ui.Rect{X: r.X, Y: r.Y, W: max(r.W*share, 1), H: r.H}, v.a.look.contents[content.kind], partsRound)
+		p.Fill(ui.Rect{X: r.X, Y: r.Y, W: max(r.W*share, 1), H: r.H}, v.look.contents[content.kind], partsRound)
 	})
 }

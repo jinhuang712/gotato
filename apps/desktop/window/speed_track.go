@@ -34,7 +34,7 @@ const (
 // selects the range the charts show.
 func (v *speedView) track() {
 	whole := ui.NewMemo(func() *speedPlot { return newSpeedPlot(v.series.Get().within(speedWindow{}), axisTime) })
-	box := ui.Box().Key("speed-track").Label("Time range").Value(func() string { return v.shown.Get().timeRange.clocks(v.a.now.zone()) }).
+	box := ui.Box().Key("speed-track").Label("Time range").Value(func() string { return v.shown.Get().timeRange.clocks(v.now.zone()) }).
 		Description("Drag to select a range. The arrow keys move it, Shift and the arrow keys resize it, and Home shows all replies.").
 		Focusable().Style(s.Height(trackTall), s.Margin(trendRowGap, 0, gapTight, 0), s.Radius(radiusPick), s.Cursor(s.CursorCrosshair))
 	box.Draw(func(p *ui.Painter, r ui.Rect) { v.paintTrack(p, trackArea(r), whole.Peek()) })
@@ -116,7 +116,7 @@ func (v *speedView) trackKey(e ui.KeyEvent) bool {
 }
 
 func (v *speedView) paintTrack(p *ui.Painter, r ui.Rect, whole *speedPlot) {
-	look, held := v.a.look, v.shown.Peek().timeRange
+	look, held := v.look, v.shown.Peek().timeRange
 	bed := ui.Rect{X: r.X, Y: r.Y + trackInset, W: r.W, H: r.H - 2*trackInset}
 	curve := ui.Rect{X: r.X, Y: r.Y + trackInset + trackCurveIn, W: r.W, H: r.H - 2*trackInset - 2*trackCurveIn}
 	from, to := chart.X(r, whole.time(held.from)), chart.X(r, whole.time(held.to))
@@ -133,8 +133,8 @@ func (v *speedView) paintTrack(p *ui.Painter, r ui.Rect, whole *speedPlot) {
 
 func (v *speedView) paintGrip(p *ui.Painter, r ui.Rect, x float32) {
 	grip := ui.Rect{X: x - trackGrip/2, Y: r.Y + trackGripIn, W: trackGrip, H: r.H - 2*trackGripIn}
-	p.Fill(grip, v.a.look.canvas, trackRound)
-	p.Border(grip, v.a.look.running, 1, trackRound)
+	p.Fill(grip, v.look.canvas, trackRound)
+	p.Border(grip, v.look.running, 1, trackRound)
 	middle := r.Y + r.H/2
-	p.Line(x, middle-trackNotch, x, middle+trackNotch, cursorLine, v.a.look.running)
+	p.Line(x, middle-trackNotch, x, middle+trackNotch, cursorLine, v.look.running)
 }

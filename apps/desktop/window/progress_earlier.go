@@ -107,15 +107,14 @@ func (v *progressView) shown() []timeline.Plan {
 
 // earlier builds the newest of the earlier plans, and the way to all of them.
 func (v *progressView) earlier(list planList) {
-	a := v.a
 	ui.Column().Style(s.NoShrink(true), s.Margin(progressSectionOver, 0, 0, 0)).Children(func() {
 		ui.Row().Style(s.Height(controlHeight), s.Margin(0, 0, gapTight, 0), s.Gap(gapLoose)).Children(func() {
-			a.mark(contextClock, a.look.text2, contextMarkSize)
+			v.mark(contextClock, v.look.text2, contextMarkSize)
 			contextHeading("Earlier plans")
-			a.figuresOf(func() string { return fmt.Sprint(len(v.plans.Get())) }, a.look.muted)
+			v.figuresOf(func() string { return fmt.Sprint(len(v.plans.Get())) }, v.look.muted)
 			ui.Spacer()
 			ui.Show(func() bool { return len(v.plans.Get()) > earlierShown }, func() {
-				a.textButton("progress-history", "Show all", nil, iconRight).Style(s.Margin(0, -padControl, 0, 0), s.FontSize(sizeCaption)).
+				v.textButton("progress-history", "Show all", nil, iconRight).Style(s.Margin(0, -padControl, 0, 0), s.FontSize(sizeCaption)).
 					OnClick(func() { v.part.Set(progressHistory) })
 			})
 		})
@@ -134,10 +133,9 @@ func (v *progressView) plansOf(plans func() []timeline.Plan, list planList) {
 
 // plan builds the row of an earlier plan, which opens in place.
 func (v *progressView) plan(p timeline.Plan, list planList) {
-	a := v.a
 	open := ui.NewMemo(func() bool { return list.open.Get() == p.Number })
 	row := ui.ButtonBase().Label(p.Name).Expanded(open).
-		Style(s.Radius(radiusControl), s.Justify(s.Start), s.Gap(progressStepGap), s.NoShrink(true), s.Padding(0, contextInset), s.Margin(0, -contextInset), ground, s.When(open, s.Background(a.look.fill))).
+		Style(s.Radius(radiusControl), s.Justify(s.Start), s.Gap(progressStepGap), s.NoShrink(true), s.Padding(0, contextInset), s.Margin(0, -contextInset), ground, s.When(open, s.Background(v.look.fill))).
 		OnClick(func() {
 			if open.Peek() {
 				list.open.Set(0)
@@ -151,39 +149,37 @@ func (v *progressView) plan(p timeline.Plan, list planList) {
 	}
 	row.Children(func() {
 		line(row, p, list)
-		ui.Show(open.Get, func() { a.mark(iconDown, a.look.muted, trendFigureIcon) }, func() { a.mark(iconRight, a.look.muted, trendFigureIcon) })
+		ui.Show(open.Get, func() { v.mark(iconDown, v.look.muted, trendFigureIcon) }, func() { v.mark(iconRight, v.look.muted, trendFigureIcon) })
 	})
 	ui.Show(open.Get, func() { v.record(p, list) })
 }
 
 func (v *progressView) earlierLine(row ui.Element, p timeline.Plan, list planList) {
-	a := v.a
 	row.Style(s.Height(earlierRow))
 	mark, ink, _ := v.earlierLook(p)
-	a.mark(mark, ink, contextMarkSize)
+	v.mark(mark, ink, contextMarkSize)
 	planName(p)
 	ui.Show(list.wide.Get, func() { v.earlierBar(p, ink) })
-	a.cell(doneCount(p), earlierCount, a.look.text2).Style(s.FontSize(sizeCaption))
+	v.cell(doneCount(p), earlierCount, v.look.text2).Style(s.FontSize(sizeCaption))
 	ui.Text(func() string {
 		if now := v.today.Get(); daysAgo(p.At, now) > 0 {
 			return dayText(p.At, now)
 		}
 		return hourText(p.At, v.today.Get())
-	}).Style(s.Width(earlierTime), s.NoShrink(true), s.TextAlign(s.End), s.FontSize(sizeCaption), s.FontFeatures("tnum"), s.TextColor(a.look.text2), s.SingleLine(true))
+	}).Style(s.Width(earlierTime), s.NoShrink(true), s.TextAlign(s.End), s.FontSize(sizeCaption), s.FontFeatures("tnum"), s.TextColor(v.look.text2), s.SingleLine(true))
 }
 
 func (v *progressView) historyLine(row ui.Element, p timeline.Plan, list planList) {
-	a := v.a
 	row.Style(s.Height(historyRow))
 	mark, ink, word := v.earlierLook(p)
-	a.figures(hourText(p.At, v.today.Peek()), a.look.text2).Style(s.Width(historyTime))
-	a.mark(mark, ink, contextMarkSize)
+	v.figures(hourText(p.At, v.today.Peek()), v.look.text2).Style(s.Width(historyTime))
+	v.mark(mark, ink, contextMarkSize)
 	planName(p)
 	ui.Show(list.wide.Get, func() {
-		a.figures(word, ink).Style(s.Width(historyState))
+		v.figures(word, ink).Style(s.Width(historyState))
 		v.earlierBar(p, ink)
 	})
-	a.cell(doneCount(p), earlierCount, a.look.text2).Style(s.FontSize(sizeCaption))
+	v.cell(doneCount(p), earlierCount, v.look.text2).Style(s.FontSize(sizeCaption))
 }
 
 func planName(p timeline.Plan) {
@@ -201,7 +197,6 @@ func (v *progressView) earlierBar(p timeline.Plan, ink s.Color) {
 // record builds what an earlier plan opens to: how it was left and when, its
 // last status, and its steps as they were last reported.
 func (v *progressView) record(p timeline.Plan, list planList) {
-	a := v.a
 	left := float32(contextMarkSize + progressStepGap)
 	if list.history {
 		left += historyTime + progressStepGap
@@ -210,7 +205,7 @@ func (v *progressView) record(p timeline.Plan, list planList) {
 		// A wide row of the history says it already, under the name of the day.
 		ui.Show(func() bool { return !list.history || !list.wide.Get() }, func() { v.recordState(p) })
 		if p.Status != "" {
-			ui.Text(p.Status).Style(s.FontSize(sizeUI), s.LineHeight(stepLine), s.TextColor(a.look.text2))
+			ui.Text(p.Status).Style(s.FontSize(sizeUI), s.LineHeight(stepLine), s.TextColor(v.look.text2))
 		}
 		ui.Column().Children(func() {
 			for i, st := range p.Steps {
@@ -221,27 +216,25 @@ func (v *progressView) record(p timeline.Plan, list planList) {
 }
 
 func (v *progressView) recordState(p timeline.Plan) {
-	a := v.a
 	mark, ink, word := v.earlierLook(p)
 	ui.Row().Style(s.Gap(gapLoose)).Children(func() {
-		a.mark(mark, ink, iconSize)
+		v.mark(mark, ink, iconSize)
 		ui.Text(word).Style(s.FontSize(sizeCaption), s.FontWeight(weightMedium), s.TextColor(ink), s.SingleLine(true))
-		a.figuresOf(func() string { return dayText(p.At, v.today.Get()) + " · " + hourText(p.At, v.today.Get()) }, a.look.text2)
+		v.figuresOf(func() string { return dayText(p.At, v.today.Get()) + " · " + hourText(p.At, v.today.Get()) }, v.look.text2)
 	})
 }
 
 // recordStep builds one step of an earlier plan. Nothing works on it any more,
 // so the one that was under way is gray.
 func (v *progressView) recordStep(at int, st timeline.Step) {
-	a := v.a
-	mark, markInk, ink := iconTodo, a.look.muted, a.look.text
+	mark, markInk, ink := iconTodo, v.look.muted, v.look.text
 	switch st.State {
 	case timeline.StepDone:
-		mark, ink = iconDone, a.look.text2
+		mark, ink = iconDone, v.look.text2
 	case timeline.StepInProgress:
-		mark, markInk = iconNow, a.look.text2
+		mark, markInk = iconNow, v.look.text2
 	case timeline.StepBlocked:
-		mark, markInk = iconAlert, a.look.warn
+		mark, markInk = iconAlert, v.look.warn
 	}
 	ui.Row().Key(at).Style(s.Gap(progressStepGap), s.NoShrink(true), s.Padding(recordStep, 0)).Children(func() {
 		ui.Icon(mark).Style(s.Width(iconSize), s.Height(sizeUI*stepLine), s.NoShrink(true), s.AlignSelf(s.Start), s.TextColor(markInk))

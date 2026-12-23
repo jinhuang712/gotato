@@ -40,15 +40,15 @@ func (a *App) chartView(cv *conversation, target inspectionTarget) chartView {
 	case cardContext:
 		return a.newContextPage(cv, target.item)
 	case cardCost:
-		return a.newCostView(cv)
+		return newCostView(a.kit, a.daemon, a.now, &a.usage, cv)
 	case cardCache:
-		return a.newCacheView()
+		return newCacheView(a.kit, a.now, a.popups, &a.usage)
 	case cardSpeed:
-		return a.newSpeedView()
+		return newSpeedView(a.kit, a.now, &a.usage)
 	case cardProgress:
-		return a.newProgressView()
+		return newProgressView(a.kit, a.convs, a.now)
 	case cardTasks:
-		return a.newTasksView(cv)
+		return newTasksView(a.kit, a.daemon, &a.taskCard, cv)
 	}
 	return nil
 }

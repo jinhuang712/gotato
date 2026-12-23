@@ -20,7 +20,10 @@ const (
 // time the view opens: on the present plan, or on the earlier ones when there is
 // no present one.
 type progressView struct {
-	a      *App
+	kit
+	convs *conversations
+	now   clock
+
 	report *ui.Memo[plan]
 	plans  *ui.Memo[[]timeline.Plan]
 	// today is the time that the days of the plans are counted from.
@@ -31,15 +34,16 @@ type progressView struct {
 	open [progressParts]*ui.Signal[uint64]
 }
 
-func (a *App) newProgressView() *progressView {
+func newProgressView(k kit, convs *conversations, now clock) *progressView {
 	v := &progressView{
-		a: a, report: ui.NewMemoFunc(a.convs.plan, samePlan), plans: ui.NewMemoFunc(a.convs.earlierPlans, samePlans),
-		today: a.now.followDay(), part: ui.NewSignal(progressCurrent),
+		kit: k, convs: convs, now: now,
+		report: ui.NewMemoFunc(convs.plan, samePlan), plans: ui.NewMemoFunc(convs.earlierPlans, samePlans),
+		today: now.followDay(), part: ui.NewSignal(progressCurrent),
 	}
 	for i := range v.open {
 		v.open[i] = ui.NewSignal(uint64(0))
 	}
-	if ui.Untrack(a.convs.planCleared) {
+	if ui.Untrack(convs.planCleared) {
 		v.part.Set(progressHistory)
 	}
 	return v
@@ -60,7 +64,7 @@ func (v *progressView) dismiss() bool {
 		open.Set(0)
 		return true
 	}
-	if part == progressHistory && !ui.Untrack(v.a.convs.planCleared) {
+	if part == progressHistory && !ui.Untrack(v.convs.planCleared) {
 		v.part.Set(progressCurrent)
 		return true
 	}

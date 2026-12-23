@@ -38,8 +38,8 @@ func helperCostOf(helpers []contract.Helper) helperCost {
 // request of the conversation and once its Run settled. The last one known
 // stands until the next arrives, and when that fails.
 func (v *costView) followHelpers() {
-	a, cv := v.a, v.cv
-	if a.daemon.Backend == nil {
+	cv := v.cv
+	if v.daemon.Backend == nil {
 		return
 	}
 	cancel := func() {}
@@ -51,14 +51,14 @@ func (v *costView) followHelpers() {
 	now := func() moment { return moment{len(v.series.Get().requests), cv.state().Run().Running} }
 	ui.Watch(now, func(moment, moment) {
 		cancel()
-		ctx, stop := context.WithCancel(a.daemon.ctx)
+		ctx, stop := context.WithCancel(v.daemon.ctx)
 		cancel = stop
 		go func() {
-			helpers, err := a.daemon.Helpers(ctx, cv.id)
+			helpers, err := v.daemon.Helpers(ctx, cv.id)
 			if err != nil {
 				return
 			}
-			a.daemon.post(func() {
+			v.daemon.post(func() {
 				// [DATA-LOSS] a superseded reading cannot replace a newer one.
 				if ctx.Err() == nil {
 					cv.helpers.Set(helperCostOf(helpers))
@@ -71,26 +71,25 @@ func (v *costView) followHelpers() {
 // helpersLine says what the sub-agents used, under how the total splits, and
 // nothing for a conversation that started none.
 func (v *costView) helpersLine() {
-	a := v.a
 	ui.DynamicOn(v.cv.helpers.Get, func(sum helperCost) {
 		if sum.count == 0 {
 			return
 		}
 		ui.Row().Key("helpers").Label("Sub-agents").Tooltip("What the sub-agents this conversation started used, and those they started").
 			Style(s.Height(controlHeight), s.Gap(gapLoose), s.NoShrink(true), s.Margin(gapTight-contextGap, 0, contextGap-gapTight, 0)).Children(func() {
-			a.mark(iconHelpers, a.look.text2, iconSize)
+			v.mark(iconHelpers, v.look.text2, iconSize)
 			ui.Text("Sub-agents").Style(s.FontSize(sizeUI), s.SingleLine(true))
-			a.figures(grouped(sum.count), a.look.muted)
-			a.label("Not in the total")
+			v.figures(grouped(sum.count), v.look.muted)
+			v.label("Not in the total")
 			ui.Spacer()
 			tokens := grouped(int(sum.tokens)) + " tokens"
 			if sum.unpriced {
-				a.figures("Price not known", a.look.muted)
-				a.figures(tokens, a.look.text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium))
+				v.figures("Price not known", v.look.muted)
+				v.figures(tokens, v.look.text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium))
 				return
 			}
-			a.figures(tokens, a.look.muted)
-			a.figures(money(sum.cost), a.look.text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium))
+			v.figures(tokens, v.look.muted)
+			v.figures(money(sum.cost), v.look.text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium))
 		})
 	})
 }

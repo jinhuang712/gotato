@@ -29,12 +29,12 @@ func (v *costView) page() {
 // empty reports whether no request used tokens.
 func (v *costView) empty() bool { return len(v.series.Get().requests) == 0 }
 
-func (v *costView) notesButton() { v.a.trendNotesButton("cost-info", v.notes) }
+func (v *costView) notesButton() { v.trendNotesButton("cost-info", v.notes) }
 
 func (v *costView) main(layout ui.Reader[trendLayout]) {
-	ui.Show(v.notes.Get, func() { v.a.trendNotes(costNotes) })
+	ui.Show(v.notes.Get, func() { v.trendNotes(costNotes) })
 	ui.Show(v.empty, func() {
-		v.a.trendNothing(cardIcon(cardCost), "No requests yet", func() string { return "The cost appears after the first reply." }, nil)
+		v.trendNothing(cardIcon(cardCost), "No requests yet", func() string { return "The cost appears after the first reply." }, nil)
 	}, func() {
 		ui.Show(func() bool { return !v.form.Get().priced }, v.unpriced)
 		type split struct {
@@ -53,7 +53,7 @@ func (v *costView) main(layout ui.Reader[trendLayout]) {
 func (v *costView) pinnedCharts(layout ui.Reader[trendLayout]) {
 	var whole, bars ui.Reader[ui.Size]
 	kept := func() float32 { return bars.Get().Height }
-	charts := ui.Column().Key("charts").Style(s.NoShrink(true), staying, s.Background(v.a.look.canvas), staysAt(layout, func() float32 { return kept() - whole.Get().Height }))
+	charts := ui.Column().Key("charts").Style(s.NoShrink(true), staying, s.Background(v.look.canvas), staysAt(layout, func() float32 { return kept() - whole.Get().Height }))
 	whole = charts.Size()
 	charts.Children(func() {
 		v.charts(layout, func(build func()) {
@@ -87,9 +87,8 @@ func staysAt(layout ui.Reader[trendLayout], top func() float32) s.Attr {
 
 // unpriced says that the price is not known, and for want of which rates.
 func (v *costView) unpriced() {
-	a := v.a
-	a.block().Key("unpriced").Style(s.NoShrink(true), s.Padding(gapLoose+2, trendNotePad), s.Margin(0, 0, contextPad-gapTight, 0)).Children(func() {
-		ui.Text(func() string { return v.unpricedText(v.series.Get().unpriced) }).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2))
+	v.block().Key("unpriced").Style(s.NoShrink(true), s.Padding(gapLoose+2, trendNotePad), s.Margin(0, 0, contextPad-gapTight, 0)).Children(func() {
+		ui.Text(func() string { return v.unpricedText(v.series.Get().unpriced) }).Style(s.FontSize(sizeCaption), s.TextColor(v.look.text2))
 	})
 }
 
@@ -97,7 +96,7 @@ func (v *costView) unpricedText(models []string) string {
 	if len(models) == 0 {
 		return ""
 	}
-	name := cmp.Or(v.a.catalog.name(models[0]), "a model that was not named")
+	name := cmp.Or(v.usage.catalog.name(models[0]), "a model that was not named")
 	if more := len(models) - 1; more > 0 {
 		name = fmt.Sprintf("%s and %s", name, plural(more, "other model"))
 	}

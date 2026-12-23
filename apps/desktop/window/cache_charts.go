@@ -33,7 +33,7 @@ const (
 
 // kindInk is the color of a kind of input in the stack.
 func (v *cacheView) kindInk(kind int) s.Color {
-	return v.a.look.parts[cacheInks[kind]]
+	return v.look.parts[cacheInks[kind]]
 }
 
 // missInk is the color of the rings on the misses.
@@ -41,13 +41,12 @@ func (v *cacheView) missInk() s.Color { return v.kindInk(kindFresh) }
 
 // charts builds the two charts, which share the cursor.
 func (v *cacheView) charts(layout ui.Reader[trendLayout]) {
-	a := v.a
 	trendCharts("Cache charts", v.spoken, v.step, v.cursor.leave, func() {
-		rate := trendTitle{mark: iconPulse, ink: a.look.running, name: "Hit rate", read: v.rate, least: hitRead, note: v.moment}
-		ui.DynamicOn(layout.Get, func(l trendLayout) { a.trendHeading(rate, l, 0, func() { v.controls(l) }) })
+		rate := trendTitle{mark: iconPulse, ink: v.look.running, name: "Hit rate", read: v.rate, least: hitRead, note: v.moment}
+		ui.DynamicOn(layout.Get, func(l trendLayout) { v.trendHeading(rate, l, 0, func() { v.controls(l) }) })
 		v.chart(trendChart{name: "Hit rate chart", least: hitLeast, most: hitMost, room: trendRoom{cacheGutter, cacheGutter, trendFoot}, paint: v.paintRate, cursor: v.paintRateCursor})
-		input := trendTitle{mark: menuLayers, ink: a.look.text2, name: "Input tokens", read: v.input}
-		ui.DynamicOn(layout.Get, func(l trendLayout) { a.trendHeading(input, l, trendApart, func() { v.legend(l) }) })
+		input := trendTitle{mark: menuLayers, ink: v.look.text2, name: "Input tokens", read: v.input}
+		ui.DynamicOn(layout.Get, func(l trendLayout) { v.trendHeading(input, l, trendApart, func() { v.legend(l) }) })
 		v.chart(trendChart{name: "Input tokens chart", least: inputLeast, most: inputMost, room: trendRoom{cacheGutter, cacheGutter, trendAxisFoot}, paint: v.paintInput, cursor: v.paintInputCursor})
 	})
 }
@@ -70,7 +69,7 @@ func (v *cacheView) chart(c trendChart) {
 // legend names the bands of the stack, each with its tokens while the cursor is
 // on a reply.
 func (v *cacheView) legend(l trendLayout) {
-	a, apart := v.a, float32(legendApart)
+	apart := float32(legendApart)
 	if l.stacked {
 		apart = legendTight
 	}
@@ -79,12 +78,12 @@ func (v *cacheView) legend(l trendLayout) {
 			for _, kind := range v.series.Peek().kinds() {
 				ui.Row().Key(kind).Style(s.Gap(gapTight), s.NoShrink(true)).Children(func() {
 					trendDot(v.kindInk(kind))
-					a.figures(kindNames[kind], a.look.text2)
+					v.figures(kindNames[kind], v.look.text2)
 					ui.Show(func() bool { _, on := v.under(); return on }, func() {
-						a.figuresOf(func() string {
+						v.figuresOf(func() string {
 							r, _ := v.under()
 							return grouped(int(r.kinds[kind].Tokens))
-						}, a.look.text).Style(s.FontWeight(weightMedium), s.MinWidth(legendRead), s.TextAlign(s.End))
+						}, v.look.text).Style(s.FontWeight(weightMedium), s.MinWidth(legendRead), s.TextAlign(s.End))
 					})
 				})
 			}
@@ -93,17 +92,17 @@ func (v *cacheView) legend(l trendLayout) {
 }
 
 func (v *cacheView) paintRate(p *ui.Painter, r, box ui.Rect) {
-	a, plot := v.a, v.plot.Peek()
-	a.paintValues(p, r, rateTicks())
-	averageLine.paint(p, r, chart.Y(r, float32(plot.rate())), referenceStroke, a.look.text2.Alpha(averageLine.ink))
-	plot.rates.paint(p, r, a.look.running, trendWidth(box.W))
+	plot := v.plot.Peek()
+	v.paintValues(p, r, rateTicks())
+	averageLine.paint(p, r, chart.Y(r, float32(plot.rate())), referenceStroke, v.look.text2.Alpha(averageLine.ink))
+	plot.rates.paint(p, r, v.look.running, trendWidth(box.W))
 	if !v.rings.Peek() {
 		return
 	}
 	for i, reply := range plot.replies {
 		if reply.missed {
 			x, y := chart.X(r, plot.xs[i]), chart.Y(r, plot.rates.ys[i])
-			paintDot(p, x, y, ringRadius, a.look.canvas)
+			paintDot(p, x, y, ringRadius, v.look.canvas)
 			v.paintRing(p, x, y, ringRadius)
 		}
 	}
@@ -111,8 +110,8 @@ func (v *cacheView) paintRate(p *ui.Painter, r, box ui.Rect) {
 
 func (v *cacheView) paintInput(p *ui.Painter, r, box ui.Rect) {
 	plot := v.plot.Peek()
-	v.a.paintValues(p, r, plot.scale.Ticks(cacheTicks))
-	v.a.paintAxis(p, r, box, plot.labels(r.W))
+	v.paintValues(p, r, plot.scale.Ticks(cacheTicks))
+	v.paintAxis(p, r, box, plot.labels(r.W))
 	for _, kind := range plot.kinds() {
 		plot.bands[kind].paint(p, r, v.kindInk(kind), trendStrokeThin)
 	}
@@ -137,14 +136,14 @@ func (v *cacheView) marked() (i int, on bool) {
 func (v *cacheView) paintRateCursor(p *ui.Painter, r ui.Rect) {
 	plot := v.plot.Peek()
 	i, on := v.marked()
-	x, ink := chart.X(r, plot.xs[i]), v.a.look.running
+	x, ink := chart.X(r, plot.xs[i]), v.look.running
 	if on {
-		v.a.paintCursorLine(p, r, x)
+		v.paintCursorLine(p, r, x)
 	}
 	if on && plot.replies[i].missed && v.rings.Peek() {
 		ink = v.missInk()
 	}
-	v.a.paintCursorDot(p, x, chart.Y(r, plot.rates.ys[i]), ink)
+	v.paintCursorDot(p, x, chart.Y(r, plot.rates.ys[i]), ink)
 }
 
 // paintInputCursor marks the edge of every band of the reply under the cursor,
@@ -154,9 +153,9 @@ func (v *cacheView) paintInputCursor(p *ui.Painter, r ui.Rect) {
 	i, on := v.marked()
 	x := chart.X(r, plot.xs[i])
 	if on {
-		v.a.paintCursorLine(p, r, x)
+		v.paintCursorLine(p, r, x)
 	}
 	for _, kind := range plot.kinds() {
-		v.a.paintCursorDot(p, x, chart.Y(r, plot.bands[kind].ys[i]), v.kindInk(kind))
+		v.paintCursorDot(p, x, chart.Y(r, plot.bands[kind].ys[i]), v.kindInk(kind))
 	}
 }

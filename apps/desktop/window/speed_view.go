@@ -19,7 +19,10 @@ type speedLines struct{ average, median *ui.Signal[bool] }
 // speedView is the state of the expanded Speed view, which starts anew each
 // time the view opens.
 type speedView struct {
-	a      *App
+	kit
+	now   clock
+	usage *usage
+
 	axis   *ui.Signal[int]
 	window *ui.Signal[speedWindow]
 	cursor *trendPointer[speedPick]
@@ -33,15 +36,15 @@ type speedView struct {
 	pick   *ui.Memo[speedPick]
 }
 
-func (a *App) newSpeedView() *speedView {
+func newSpeedView(k kit, now clock, u *usage) *speedView {
 	v := &speedView{
-		a: a, axis: ui.NewSignal(axisReply), window: ui.NewSignal(speedWindow{}),
+		kit: k, now: now, usage: u, axis: ui.NewSignal(axisReply), window: ui.NewSignal(speedWindow{}),
 		period: ui.NewSignal(false), gaps: ui.NewSignal(false), notes: ui.NewSignal(false),
 	}
 	for m := range v.lines {
 		v.lines[m] = speedLines{ui.NewSignal(true), ui.NewSignal(true)}
 	}
-	v.series = ui.NewMemo(func() *speedSeries { return speedSeriesOf(a.usage.replies.Get()) })
+	v.series = ui.NewMemo(func() *speedSeries { return speedSeriesOf(u.replies.Get()) })
 	v.shown = ui.NewMemo(func() *speedShown { return v.series.Get().within(v.window.Get()) })
 	v.plot = ui.NewMemo(func() *speedPlot { return newSpeedPlot(v.shown.Get(), v.axis.Get()) })
 	v.cursor = newTrendPointer(func(at speedPick) bool { return v.plot.Get().holds(at) })

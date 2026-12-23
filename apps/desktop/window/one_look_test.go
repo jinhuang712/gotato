@@ -18,7 +18,7 @@ import (
 // the Cache card and page and on the Cost page.
 func TestAKindOfInputLooksTheSameEverywhere(t *testing.T) {
 	a := costApp()
-	cachePage, costPage := &cacheView{a: a}, &costView{a: a}
+	cachePage, costPage := &cacheView{kit: a.kit}, &costView{kit: a.kit}
 	card := cacheKinds(models.Usage{InputTokens: 3, CacheReadTokens: 1, CacheWriteTokens: 1})
 	for cache, cost := range map[int]int{kindRead: tokenHit, kindWrite: tokenWrite, kindFresh: tokenFresh} {
 		if card[cache].Name != kindNames[cache] || kindNames[cache] != tokenNames[cost] {
@@ -67,9 +67,9 @@ func (r *rig) mustBoxOver(text string) float32 {
 // A task that ended with no output has none, and one that runs has none yet.
 func TestATaskWithNoOutputSaysSo(t *testing.T) {
 	r := newRig(t)
-	v := r.app.newTasksView(r.running())
+	v := newTasksView(r.app.kit, r.app.daemon, &r.app.taskCard, r.running())
 	for running, want := range map[bool]string{true: "No output yet", false: "No output"} {
-		v.a.tasks.Set([]contract.TaskInfo{{ID: "t1", Session: v.a.convs.selected.Peek(), Command: "true", Running: running}})
+		r.app.tasks.Set([]contract.TaskInfo{{ID: "t1", Session: r.app.convs.selected.Peek(), Command: "true", Running: running}})
 		if got := v.noneYet("t1"); got != want {
 			t.Errorf("running %v: %q, want %q", running, got, want)
 		}
@@ -110,7 +110,7 @@ func TestTheLimitsStandUnderTheirTicks(t *testing.T) {
 // What was stopped has one mark, a plan and a task alike, and what a tool gave
 // back one icon on the Context and the Cost page.
 func TestOneMarkForOneThing(t *testing.T) {
-	if mark, _, _ := (&progressView{a: costApp()}).planLook(planStopped); taskIcons[taskStopped] != mark {
+	if mark, _, _ := (&progressView{kit: costApp().kit}).planLook(planStopped); taskIcons[taskStopped] != mark {
 		t.Error("a stopped plan and a stopped task have two marks")
 	}
 	if contentMarks[contentResults] != breakdownMarks[partResults] {

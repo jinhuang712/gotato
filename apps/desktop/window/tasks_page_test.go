@@ -353,7 +353,7 @@ func TestALateAnswerIsDropped(t *testing.T) {
 	open := ui.NewSignal(true)
 	var v *tasksView
 	tt := ui.NewTester(func() {
-		v = r.app.newTasksView(r.app.convs.byID["s1"])
+		v = newTasksView(r.app.kit, r.app.daemon, &r.app.taskCard, r.app.convs.byID["s1"])
 		ui.Show(open.Get, v.page)
 	}, 1300, 900)
 	log := func() string { return v.log(logKey{id: "tests"}).Peek().latest }
