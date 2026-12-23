@@ -16,6 +16,7 @@ const frontMatterFence = "---"
 // ruleText is a rule and the text the instruction carries for it.
 type ruleText struct {
 	Rule
+
 	text string
 }
 

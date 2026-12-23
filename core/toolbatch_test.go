@@ -143,9 +143,9 @@ func (t *concurrentProgressTool) Spec() models.ToolSpec {
 
 func (t *concurrentProgressTool) Execute(_ context.Context, _ models.ToolUse, progress models.ToolProgressFunc) (models.ToolResult, error) {
 	var wg sync.WaitGroup
-	for i := 0; i < t.workers; i++ {
+	for range t.workers {
 		wg.Go(func() {
-			for j := 0; j < t.updates; j++ {
+			for range t.updates {
 				progress("x")
 			}
 		})

@@ -21,6 +21,7 @@ const (
 // no present one.
 type progressView struct {
 	kit
+
 	convs *conversations
 	now   clock
 

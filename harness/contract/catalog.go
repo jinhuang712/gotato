@@ -43,6 +43,7 @@ type ProviderModels struct {
 // it.
 type ShownModel struct {
 	ModelInfo
+
 	Shown bool `json:"shown"`
 }
 

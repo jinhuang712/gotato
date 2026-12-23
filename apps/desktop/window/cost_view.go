@@ -11,6 +11,7 @@ import (
 // the view opens.
 type costView struct {
 	kit
+
 	now   clock
 	usage *usage
 	cv    *conversation

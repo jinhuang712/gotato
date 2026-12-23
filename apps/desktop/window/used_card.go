@@ -1,8 +1,8 @@
 package window
 
 import (
-	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -18,6 +18,7 @@ const smallRoom = cardHalf - 2 - 2*cardPadX
 // cards that show it.
 type ledgerView struct {
 	kit
+
 	convs *conversations
 	cards *cardsView
 
@@ -103,14 +104,14 @@ func (v *ledgerView) listedFace(card CardPref, l usedList, u *usedCard) {
 	tallies := v.usedTallies(u)
 	switch {
 	case card.Size == cardMedium:
-		v.headLine(l.title, v.totalFigure(fmt.Sprint(u.Total)))
+		v.headLine(l.title, v.totalFigure(strconv.Itoa(u.Total)))
 		rows := make([]tableRow, len(u.Kinds))
 		for i, k := range u.Kinds {
-			rows[i] = tableRow{mark: v.glyph(usedMarks[k.Name]), name: k.Name, value: fmt.Sprint(k.Count)}
+			rows[i] = tableRow{mark: v.glyph(usedMarks[k.Name]), name: k.Name, value: strconv.Itoa(k.Count)}
 		}
 		v.table(mediumGrid.look(rows), filesOver, rows)
 	case card.Size == cardLarge:
-		v.headLine(l.title, v.totalFigure(fmt.Sprint(u.Total)))
+		v.headLine(l.title, v.totalFigure(strconv.Itoa(u.Total)))
 		v.cards.rowsBox(l.card, func(columns func() int) { v.listedList(l.card, columns) })
 	case card.Place == placeComposer:
 		v.lineFace(l.title, tallies)
@@ -151,7 +152,7 @@ func smallFits(tallies []tally, total int) (fit []tally, gap, apart float32) {
 func tallyRun(tallies []tally, gap, apart float32) float32 {
 	wide := apart * float32(len(tallies)-1)
 	for _, t := range tallies {
-		wide += kindSmall + gap + textWidth(fmt.Sprint(t.n), sizeCaption)
+		wide += kindSmall + gap + textWidth(strconv.Itoa(t.n), sizeCaption)
 	}
 	return wide
 }

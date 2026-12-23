@@ -35,6 +35,7 @@ func (m unendedModel) Stream(ctx context.Context, r models.ModelRequest) (models
 // unendedStream is one reply of a unendedModel.
 type unendedStream struct {
 	models.ModelStream
+
 	ended bool
 }
 

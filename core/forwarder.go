@@ -10,6 +10,7 @@ import (
 // one take, that found nothing the Feed had published.
 type forwarder struct {
 	*subscription
+
 	pending []Event
 	empty   int
 }

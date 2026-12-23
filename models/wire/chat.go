@@ -276,6 +276,7 @@ func (m chatMessage) MarshalJSON() ([]byte, error) {
 	}
 	return json.Marshal(struct {
 		plain
+
 		Content []chatContentPart `json:"content"`
 	}{plain(m), m.Parts})
 }

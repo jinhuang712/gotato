@@ -31,6 +31,7 @@ const (
 // another Instance on the same store does.
 type peekRig struct {
 	*rig
+
 	records *peekStore
 }
 
@@ -38,6 +39,7 @@ type peekRig struct {
 // has read the Record it goes on from, so what is written next is new to it.
 type peekStore struct {
 	*store.MemoryStore
+
 	opened chan struct{}
 }
 

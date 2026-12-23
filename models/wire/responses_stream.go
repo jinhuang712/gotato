@@ -2,6 +2,7 @@ package wire
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/jinhuang712/gotato/models"
@@ -159,7 +160,7 @@ func (s *responsesDecoder) queueResponsesReasoning(item responsesOutputItem, raw
 
 func (s *responsesDecoder) finishResponsesResponse(response *responsesResponse) {
 	if response == nil {
-		s.finishWithError(fmt.Errorf("model: Responses completion has no response"))
+		s.finishWithError(errors.New("model: Responses completion has no response"))
 		return
 	}
 	stop, ok := responsesStopReason(response.Status, response.IncompleteDetails)

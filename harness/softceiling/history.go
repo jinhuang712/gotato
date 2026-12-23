@@ -67,6 +67,7 @@ func Read(events []core.Event, agentKey string, modelOf func(agent string) strin
 // reader builds a History from Events.
 type reader struct {
 	History
+
 	agentKey string
 	modelOf  func(agent string) string
 	// created is when the Session was. A fork holds the Events of the Session

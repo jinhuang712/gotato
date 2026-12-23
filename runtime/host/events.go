@@ -35,6 +35,7 @@ const (
 // Event.
 type RunRequested struct {
 	core.Header
+
 	Agent string `json:"agent,omitempty"`
 }
 
@@ -42,6 +43,7 @@ type RunRequested struct {
 // Event.
 type RunWaiting struct {
 	core.Header
+
 	Why string `json:"why,omitempty"`
 }
 
@@ -50,6 +52,7 @@ type RunWaiting struct {
 // its hard limit of active Sessions. An Instance Event.
 type RunRejected struct {
 	core.Header
+
 	Why string `json:"why"`
 }
 
@@ -57,6 +60,7 @@ type RunRejected struct {
 // holds the Claim. An Instance Event.
 type SessionFenced struct {
 	core.Header
+
 	Instance string `json:"instance"`
 	// Position is the position of the Record that the refused write needed.
 	Position uint64 `json:"position,omitempty"`
@@ -66,6 +70,7 @@ type SessionFenced struct {
 // in time, so it writes nothing more. An Instance Event.
 type LivenessLapsed struct {
 	core.Header
+
 	Instance string `json:"instance"`
 }
 
@@ -77,6 +82,7 @@ type SessionDeleted struct{ core.Header }
 // An Instance Event.
 type SessionLoaded struct {
 	core.Header
+
 	Messages  int     `json:"messages"`
 	ElapsedMS float64 `json:"elapsed_ms"`
 	Failed    bool    `json:"failed,omitempty"`
@@ -86,6 +92,7 @@ type SessionLoaded struct {
 // steps, summed, and how many writes that was. An Instance Event.
 type SessionSaved struct {
 	core.Header
+
 	Messages  int     `json:"messages"`
 	ElapsedMS float64 `json:"elapsed_ms"`
 	Writes    int     `json:"writes"`
@@ -97,6 +104,7 @@ type SessionSaved struct {
 // because Events reach clients.
 type StoreWriteFailed struct {
 	core.Header
+
 	Code models.ErrorCode `json:"code,omitempty"`
 }
 

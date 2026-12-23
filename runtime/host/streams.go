@@ -54,6 +54,7 @@ type StreamFrom struct {
 // ErrCannotResume or record.ErrNotFound instead (see StreamSession for when).
 type SessionStream struct {
 	*feedSubscription
+
 	// RecordEpoch is the Record's epoch, for the client to keep and send back.
 	RecordEpoch string
 	// Head is the number of the Session's last stored Event when the stream

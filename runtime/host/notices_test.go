@@ -458,6 +458,7 @@ func timeAwayRunner2(t *testing.T, st store.Store, name string, clock *fakeClock
 // without sleeping.
 type failOnceStore struct {
 	parts
+
 	failKind core.EventKind
 	armed    atomic.Bool
 	hit      atomic.Bool

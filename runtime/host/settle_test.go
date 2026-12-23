@@ -19,6 +19,7 @@ import (
 // settleTallyStore wraps a Store and counts Append and Beat writes.
 type settleTallyStore struct {
 	parts
+
 	mu      sync.Mutex
 	appends int
 	beats   int

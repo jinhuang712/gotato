@@ -20,6 +20,7 @@ import (
 // desk is a Store over a temporary configuration directory and home folder.
 type desk struct {
 	*Store
+
 	global, home string
 }
 

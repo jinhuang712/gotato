@@ -2,6 +2,7 @@ package wire
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"net/url"
@@ -74,7 +75,7 @@ func validHeaderName(name string) bool {
 	if name == "" {
 		return false
 	}
-	for i := 0; i < len(name); i++ {
+	for i := range len(name) {
 		c := name[i]
 		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' {
 			continue
@@ -88,7 +89,7 @@ func validHeaderName(name string) bool {
 
 // validHeaderValue reports whether value has no control character but a tab.
 func validHeaderValue(value string) bool {
-	for i := 0; i < len(value); i++ {
+	for i := range len(value) {
 		if c := value[i]; c < ' ' && c != '\t' || c == 0x7f {
 			return false
 		}
@@ -116,7 +117,7 @@ func checkHeaders(headers map[string]string) error {
 func checkEndpoint(endpoint string) error {
 	u, err := url.Parse(endpoint)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return fmt.Errorf("model: the endpoint is not an http or https URL with a host")
+		return errors.New("model: the endpoint is not an http or https URL with a host")
 	}
 	return nil
 }

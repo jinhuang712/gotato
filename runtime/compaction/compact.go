@@ -20,6 +20,7 @@ import (
 // its own.
 type CompactConfig struct {
 	CompactPolicy
+
 	// KeepMessages is the number of most recent Messages to keep in the tail,
 	// for this call: it replaces the Compactor's Cutter with
 	// TailBudget{KeepMessages: n}. The cut moves forward to a Turn boundary so
@@ -38,6 +39,7 @@ type CompactConfig struct {
 // reason through CompactOption.
 type compactCall struct {
 	Compactor
+
 	// minTokens skips the compaction when the stretch is estimated below it.
 	minTokens int
 	// context builds the request the next model call would send for the

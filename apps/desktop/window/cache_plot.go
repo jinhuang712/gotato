@@ -23,6 +23,7 @@ var cacheFills = [3]trendFill{{0.30, 0.13}, {0.42, 0.20}, {0.46, 0.18}}
 // cachePlot is what a range of the series draws on the shared axis.
 type cachePlot struct {
 	*cacheShown
+
 	// xs is where each reply stands, a fraction of the axis.
 	xs    []float32
 	scale chart.Linear

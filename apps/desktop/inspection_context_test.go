@@ -3,6 +3,7 @@ package desktop_test
 import (
 	"fmt"
 	"reflect"
+	"strconv"
 	"strings"
 
 	"github.com/jinhuang712/gotato/core"
@@ -167,7 +168,7 @@ func (v contextChecks) checkBudget() {
 	}
 	short := func(n int) string {
 		if n < 1000 {
-			return fmt.Sprint(n)
+			return strconv.Itoa(n)
 		}
 		return strings.TrimSuffix(fmt.Sprintf("%.1f", float64(n)/1000), ".0") + "k"
 	}

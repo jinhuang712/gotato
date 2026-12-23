@@ -71,6 +71,7 @@ func (s *cacheSeries) kinds() []int {
 // its first reply on, or all, and count the compactions the charts leave out.
 type cacheShown struct {
 	*cacheSeries
+
 	requests []timeline.TurnUsage
 	replies  []cacheReply
 	missed   []cacheReply

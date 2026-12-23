@@ -66,6 +66,7 @@ type Config struct {
 type App struct {
 	// kit builds the parts of the views, in the look every view draws with.
 	kit
+
 	cfg Config
 	// now is the clock the window tells the time by.
 	now clock

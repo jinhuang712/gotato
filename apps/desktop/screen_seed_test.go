@@ -76,6 +76,7 @@ func (p *pacedModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // pacedWriter waits after each flush, which the fake does once an event.
 type pacedWriter struct {
 	http.ResponseWriter
+
 	pace *atomic.Int64
 }
 

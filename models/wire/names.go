@@ -60,7 +60,7 @@ func plainFunctionName(s string) bool {
 
 func sanitizeFunctionName(id string) string {
 	var b strings.Builder
-	for i := 0; i < len(id); i++ {
+	for i := range len(id) {
 		c := id[i]
 		switch {
 		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == '_', c == '-':

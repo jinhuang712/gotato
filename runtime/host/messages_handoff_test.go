@@ -289,6 +289,7 @@ func TestSendDoesNotSpinOnALiveSessionThatRefuses(t *testing.T) {
 // loadFails is a Store whose Load fails once armed.
 type loadFails struct {
 	parts
+
 	armed atomic.Bool
 }
 
@@ -363,6 +364,7 @@ func TestAFollowingRunThatFailsDropsItsMessages(t *testing.T) {
 // vanishingDefinitions are Definitions whose rows can be dropped.
 type vanishingDefinitions struct {
 	store.Definitions
+
 	gone atomic.Bool
 }
 

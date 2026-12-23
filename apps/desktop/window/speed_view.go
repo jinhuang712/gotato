@@ -20,6 +20,7 @@ type speedLines struct{ average, median *ui.Signal[bool] }
 // time the view opens.
 type speedView struct {
 	kit
+
 	now   clock
 	usage *usage
 

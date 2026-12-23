@@ -68,6 +68,7 @@ func (g grid) height(rows int, over float32) float32 {
 // in line.
 type tableLook struct {
 	grid
+
 	share, value float32
 }
 

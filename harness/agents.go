@@ -52,6 +52,7 @@ func parseProfile(name string) (model, effort string) {
 // conversation.
 type setup struct {
 	contract.Catalog
+
 	// Default is the model and effort a new conversation uses. Its Model is
 	// empty when no provider is connected.
 	Default choice

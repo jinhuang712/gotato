@@ -137,7 +137,7 @@ func applyFrontMatterField(key, val string, lines []string, idx int, r *Rule) (i
 func setDescription(val string, r *Rule) error {
 	s, err := parseScalarString(val)
 	if err != nil {
-		return fmt.Errorf("%w: description: %v", ErrInvalid, err)
+		return fmt.Errorf("%w: description: %w", ErrInvalid, err)
 	}
 	r.Description = s
 	return nil
@@ -146,7 +146,7 @@ func setDescription(val string, r *Rule) error {
 func setBoolField(name, val string, dst *bool) error {
 	b, err := parseBool(val)
 	if err != nil {
-		return fmt.Errorf("%w: %s: %v", ErrInvalid, name, err)
+		return fmt.Errorf("%w: %s: %w", ErrInvalid, name, err)
 	}
 	*dst = b
 	return nil
@@ -155,7 +155,7 @@ func setBoolField(name, val string, dst *bool) error {
 func setPriority(val string, r *Rule) error {
 	s, err := parseScalarString(val)
 	if err != nil {
-		return fmt.Errorf("%w: priority: %v", ErrInvalid, err)
+		return fmt.Errorf("%w: priority: %w", ErrInvalid, err)
 	}
 	p := Priority(strings.ToLower(strings.TrimSpace(s)))
 	if !ValidatePriority(p) {
@@ -224,7 +224,7 @@ func parseBool(val string) (bool, error) {
 // stripInlineComment removes a trailing unquoted " # ..." comment from a scalar value.
 func stripInlineComment(val string) string {
 	var qs quoteState
-	for i := 0; i < len(val); i++ {
+	for i := range len(val) {
 		ch := val[i]
 		if qs.quote == 0 && ch == '#' && (i == 0 || val[i-1] == ' ' || val[i-1] == '\t') {
 			return strings.TrimSpace(val[:i])

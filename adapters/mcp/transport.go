@@ -72,6 +72,7 @@ func (t *commandTransport) Connect(ctx context.Context) (sdk.Connection, error) 
 // groupConnection is a connection to the command that leads a process group.
 type groupConnection struct {
 	sdk.Connection
+
 	end func()
 }
 

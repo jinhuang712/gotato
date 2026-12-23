@@ -13,6 +13,7 @@ import (
 type modelPicker struct {
 	// a is the App the choice is made in.
 	kit
+
 	convs   *conversations
 	catalog modelCatalog
 	popups  *popups

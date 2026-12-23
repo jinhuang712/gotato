@@ -2,6 +2,7 @@ package window
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -224,7 +225,7 @@ func (v *progressView) completedToggle(count func() int, unfolded *ui.Signal[boo
 	row := v.messageToggle("progress-completed", "Completed steps", unfolded)
 	row.Style(s.Height(controlHeight), s.AlignSelf(s.Start), s.Padding(0, contextInset), s.Margin(0, -contextInset)).Children(func() {
 		ui.Text("Completed").Style(s.FontSize(contextHeadingSize), s.TextColor(v.look.text2), s.SingleLine(true))
-		ui.Text(func() string { return fmt.Sprint(count()) }).Style(s.FontSize(sizeCaption), s.TextColor(v.look.muted), s.SingleLine(true), s.FontFeatures("tnum"))
+		ui.Text(func() string { return strconv.Itoa(count()) }).Style(s.FontSize(sizeCaption), s.TextColor(v.look.muted), s.SingleLine(true), s.FontFeatures("tnum"))
 		v.messageChevron(unfolded)
 	})
 }

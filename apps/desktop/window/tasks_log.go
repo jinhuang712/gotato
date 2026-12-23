@@ -57,6 +57,7 @@ type logShown struct {
 // taskLog is an output as it was read so far.
 type taskLog struct {
 	plainOutput
+
 	// at is the offset the next read starts at, counted back from the end while
 	// it is negative.
 	at int64

@@ -2,10 +2,10 @@ package settingsfile
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -36,7 +36,7 @@ func TestWritersAtOnceLoseNoChange(t *testing.T) {
 				if err != nil {
 					return nil, err
 				}
-				err = d.Set(i, fmt.Sprint(i))
+				err = d.Set(i, strconv.Itoa(i))
 				return d.Text(), err
 			}); err != nil {
 				t.Error(err)

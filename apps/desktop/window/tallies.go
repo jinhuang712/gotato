@@ -3,6 +3,7 @@ package window
 import (
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -57,7 +58,7 @@ func wordsOf(tallies []tally) string {
 func tallyWidth(title string, tallies []tally, wide func(string) float32) float32 {
 	all := wide(title)
 	for _, t := range tallies {
-		all += kindApart + iconSize + kindGap + wide(fmt.Sprint(t.n))
+		all += kindApart + iconSize + kindGap + wide(strconv.Itoa(t.n))
 	}
 	return all
 }

@@ -103,7 +103,7 @@ func count(n *int) string {
 	if n == nil {
 		return notReported
 	}
-	return fmt.Sprintf("%d", *n)
+	return strconv.Itoa(*n)
 }
 
 // notReported is how the table shows a reading that is absent.

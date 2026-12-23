@@ -3,6 +3,7 @@ package window
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -111,7 +112,7 @@ func (v *progressView) earlier(list planList) {
 		ui.Row().Style(s.Height(controlHeight), s.Margin(0, 0, gapTight, 0), s.Gap(gapLoose)).Children(func() {
 			v.mark(contextClock, v.look.text2, contextMarkSize)
 			contextHeading("Earlier plans")
-			v.figuresOf(func() string { return fmt.Sprint(len(v.plans.Get())) }, v.look.muted)
+			v.figuresOf(func() string { return strconv.Itoa(len(v.plans.Get())) }, v.look.muted)
 			ui.Spacer()
 			ui.Show(func() bool { return len(v.plans.Get()) > earlierShown }, func() {
 				v.textButton("progress-history", "Show all", nil, iconRight).Style(s.Margin(0, -padControl, 0, 0), s.FontSize(sizeCaption)).

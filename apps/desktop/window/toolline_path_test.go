@@ -19,6 +19,7 @@ import (
 // opened or revealed kept.
 type pathRig struct {
 	*rig
+
 	cv               *conversation
 	opened, revealed []string
 }

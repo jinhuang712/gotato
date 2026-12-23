@@ -195,6 +195,7 @@ type ToolOutcome struct {
 // it gave none.
 type RunStarted struct {
 	Header
+
 	RequestID string `json:"request_id,omitempty"`
 }
 
@@ -204,6 +205,7 @@ type RunStarted struct {
 // Transcript.
 type RunEnded struct {
 	Header
+
 	Status RunStatus `json:"status"`
 	// Cause is the error code that ended a Run that did not complete.
 	Cause models.ErrorCode `json:"cause,omitempty"`
@@ -228,6 +230,7 @@ type TurnStarted struct{ Header }
 // TurnEnded is published when a Turn ends, with its usage.
 type TurnEnded struct {
 	Header
+
 	StopReason     models.StopReason `json:"stop_reason"`
 	Usage          models.Usage      `json:"usage"`
 	ElapsedMS      float64           `json:"elapsed_ms"`
@@ -241,6 +244,7 @@ type TurnEnded struct {
 // hash and sizes.
 type ContextBuilt struct {
 	Header
+
 	Strategy         string `json:"strategy,omitempty"`
 	Messages         int    `json:"messages"`
 	SourceMessages   int    `json:"source_messages"`
@@ -263,6 +267,7 @@ type ContextBuilt struct {
 // own.
 type ReplyStarted struct {
 	Header
+
 	MessageID models.MessageID `json:"message_id"`
 }
 
@@ -270,6 +275,7 @@ type ReplyStarted struct {
 // committed, the model that answered and why it stopped.
 type ReplyEnded struct {
 	Header
+
 	Message    models.Message    `json:"message"`
 	Model      string            `json:"model,omitempty"`
 	StopReason models.StopReason `json:"stop_reason"`
@@ -280,6 +286,7 @@ type ReplyEnded struct {
 // never stored.
 type TextDelta struct {
 	Header
+
 	MessageID models.MessageID `json:"message_id"`
 	Text      string           `json:"text"`
 	// Phase is what the text is to the person, when the provider says it: a
@@ -295,6 +302,7 @@ type TextDelta struct {
 // person, which its provider keeps with the reasoning.
 type ReasoningDelta struct {
 	Header
+
 	MessageID models.MessageID `json:"message_id"`
 	Text      string           `json:"text"`
 	Phase     models.TextPhase `json:"phase,omitempty"`
@@ -305,6 +313,7 @@ type ReasoningDelta struct {
 // the Tool runs. It is sent and never stored, and a Model may leave it out.
 type ToolCallOpened struct {
 	Header
+
 	MessageID models.MessageID  `json:"message_id"`
 	CallID    models.ToolCallID `json:"call_id"`
 	ToolID    string            `json:"tool_id"`
@@ -316,6 +325,7 @@ type ToolCallOpened struct {
 // none does when the same request is sent again.
 type ReplyCutOff struct {
 	Header
+
 	Message models.Message   `json:"message"`
 	Cause   models.ErrorCode `json:"cause,omitempty"`
 }
@@ -326,6 +336,7 @@ type ReplyCutOff struct {
 // a part ends where the phase changes.
 type ReplyPartKept struct {
 	Header
+
 	MessageID models.MessageID `json:"message_id"`
 	Text      string           `json:"text,omitempty"`
 	Reasoning string           `json:"reasoning,omitempty"`
@@ -336,6 +347,7 @@ type ReplyPartKept struct {
 // again.
 type ModelRetried struct {
 	Header
+
 	Attempt int     `json:"attempt"`
 	WaitMS  float64 `json:"wait_ms"`
 	Error   string  `json:"error,omitempty"`
@@ -347,6 +359,7 @@ type ModelRetried struct {
 // runs, so a call that started is known to have started.
 type ToolStarted struct {
 	Header
+
 	MessageID models.MessageID  `json:"message_id,omitempty"`
 	CallID    models.ToolCallID `json:"call_id"`
 	ToolID    string            `json:"tool_id"`
@@ -355,6 +368,7 @@ type ToolStarted struct {
 // ToolEnded is published when a Tool ends, with its status and how long it ran.
 type ToolEnded struct {
 	Header
+
 	CallID models.ToolCallID       `json:"call_id"`
 	ToolID string                  `json:"tool_id"`
 	Status models.ToolResultStatus `json:"status"`
@@ -368,6 +382,7 @@ type ToolEnded struct {
 // and never stored.
 type ToolProgress struct {
 	Header
+
 	CallID models.ToolCallID `json:"call_id"`
 	Text   string            `json:"text"`
 }
@@ -376,6 +391,7 @@ type ToolProgress struct {
 // the order the model asked.
 type ToolResultCommitted struct {
 	Header
+
 	Message models.Message          `json:"message"`
 	CallID  models.ToolCallID       `json:"call_id"`
 	Status  models.ToolResultStatus `json:"status"`
@@ -388,6 +404,7 @@ type ToolResultCommitted struct {
 // Events a Record retains, get it without the Body, whose size stays in Bytes.
 type ToolResultSpilled struct {
 	Header
+
 	CallID models.ToolCallID `json:"call_id"`
 	ToolID string            `json:"tool_id"`
 	// Bytes is the size of the body, in bytes of text.
@@ -413,6 +430,7 @@ func withoutBody(event Event) Event {
 // point in the Run.
 type MessageQueued struct {
 	Header
+
 	MessageID models.MessageID `json:"message_id"`
 	Source    MessageSource    `json:"source"`
 }
@@ -421,6 +439,7 @@ type MessageQueued struct {
 // where it came from: the prompt, a Steer, a FollowUp or an Interrupt.
 type MessageCommitted struct {
 	Header
+
 	Message models.Message `json:"message"`
 	Source  MessageSource  `json:"source"`
 }
@@ -430,6 +449,7 @@ type MessageCommitted struct {
 // rebuilt from the Event.
 type NoticeQueued struct {
 	Header
+
 	MessageID models.MessageID `json:"message_id"`
 	// NoticeKind is the notice's kind (Message.Notice.Kind); the Event's own
 	// kind is in `kind`.
@@ -444,6 +464,7 @@ type NoticeQueued struct {
 // in Message.Notice.CausedBy.
 type NoticeCommitted struct {
 	Header
+
 	Message models.Message `json:"message"`
 	Queued  uint64         `json:"queued,omitempty"`
 }
@@ -458,6 +479,7 @@ type NoticeCommitted struct {
 // starts without it) or withdrawn (the caller took it back).
 type MessageDropped struct {
 	Header
+
 	MessageID models.MessageID `json:"message_id"`
 	Source    MessageSource    `json:"source"`
 	Why       string           `json:"why"`
@@ -468,6 +490,7 @@ type MessageDropped struct {
 // Limits.MaxMessageBytes.
 type MessageRejected struct {
 	Header
+
 	MessageID models.MessageID `json:"message_id"`
 	Source    MessageSource    `json:"source"`
 	Why       string           `json:"why"`
@@ -484,6 +507,7 @@ type AbortRequested struct{ Header }
 // already writes it again, with the same Epoch.
 type SessionClaimed struct {
 	Header
+
 	Instance string   `json:"instance"`
 	Epoch    uint64   `json:"epoch"`
 	Why      ClaimWhy `json:"why"`
@@ -493,6 +517,7 @@ type SessionClaimed struct {
 // SessionReleased is published when the Writer lets the Session go.
 type SessionReleased struct {
 	Header
+
 	Instance string `json:"instance"`
 	Epoch    uint64 `json:"epoch"`
 }
@@ -504,6 +529,7 @@ type SessionReleased struct {
 // Checkpoint.
 type SessionCreated struct {
 	Header
+
 	CreatedAt time.Time `json:"created_at"`
 	// RecordEpoch is the Record's identity as a log. It is chosen when the
 	// Record is created and changes only if the Record is deleted and created
@@ -533,6 +559,7 @@ type SessionCreated struct {
 // changes. An empty Value deletes the key.
 type MetadataChanged struct {
 	Header
+
 	Key   string `json:"key"`
 	Value string `json:"value,omitempty"`
 }
@@ -540,6 +567,7 @@ type MetadataChanged struct {
 // CompactionStarted is published when a compaction starts.
 type CompactionStarted struct {
 	Header
+
 	Why CompactionWhy `json:"why"`
 }
 
@@ -562,6 +590,7 @@ type PendingNotice struct {
 // it.
 type CompactionEnded struct {
 	Header
+
 	Instance   string            `json:"instance,omitempty"`
 	Epoch      uint64            `json:"epoch,omitempty"`
 	Why        CompactionWhy     `json:"why"`
@@ -598,6 +627,7 @@ type CompactionEnded struct {
 // in the Record, and the history goes from Kept to this Event.
 type SessionRewound struct {
 	Header
+
 	Instance string `json:"instance,omitempty"`
 	Epoch    uint64 `json:"epoch,omitempty"`
 	// Before is the user Message the Session went back to. It is left behind
@@ -630,12 +660,14 @@ type SessionRewound struct {
 // Entries it covers stay in the Record.
 type SegmentClosed struct {
 	Header
+
 	Segment Segment `json:"segment"`
 }
 
 // CompactionFailed is published when a compaction fails.
 type CompactionFailed struct {
 	Header
+
 	Why   CompactionWhy    `json:"why"`
 	Cause models.ErrorCode `json:"cause,omitempty"`
 	// Error is the failure's Message, the text a client may read: what a
@@ -661,6 +693,7 @@ type CompactionFailed struct {
 // its Liveness row. An Instance Event.
 type SessionUnloaded struct {
 	Header
+
 	Why string `json:"why"`
 }
 
@@ -672,6 +705,7 @@ type SessionUnloaded struct {
 // tool_resolution_failure.
 type ExtensionFailed struct {
 	Header
+
 	Stage string           `json:"stage"`
 	Code  models.ErrorCode `json:"code,omitempty"`
 }
@@ -681,6 +715,7 @@ type ExtensionFailed struct {
 // read what it missed from the Record. An Instance Event.
 type EventsSkipped struct {
 	Header
+
 	Skipped uint64 `json:"skipped"`
 }
 
@@ -688,6 +723,7 @@ type EventsSkipped struct {
 // JSON so a consumer can pass it on.
 type UnknownEvent struct {
 	Header
+
 	EventKind EventKind
 	Raw       json.RawMessage
 }

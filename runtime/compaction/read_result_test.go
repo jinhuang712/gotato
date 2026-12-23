@@ -26,6 +26,7 @@ var spillPreviewBytes = int(core.DefaultLimits().SpillPreviewBytes)
 // store from one served by the live Record.
 type countingStore struct {
 	store.Records
+
 	logs atomic.Int64
 }
 

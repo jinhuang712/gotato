@@ -99,6 +99,7 @@ func TestSpillPreviewBytesSetsThePreview(t *testing.T) {
 // toolReadBack is a ReadBack that offers tool itself, so the request declares it.
 type toolReadBack struct {
 	testReadBack
+
 	tool models.Tool
 }
 
@@ -177,6 +178,7 @@ func TestThePreviewOfADeclaredReadToolNamesItDirectly(t *testing.T) {
 // pagingTool is a read_result that says how many pages it makes of a result.
 type pagingTool struct {
 	models.Tool
+
 	pages func(name, body string) int
 }
 

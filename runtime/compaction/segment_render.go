@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -56,6 +57,7 @@ func renderLine(line callLine, loc *time.Location) string {
 // are only rendered: a Segment's data (core.ToolCallLine) does not hold them.
 type callLine struct {
 	core.ToolCallLine
+
 	refs  []string
 	shown bool
 }
@@ -202,7 +204,7 @@ func taggedPart(tag string, attrs [][2]string, text string) models.ContentPart {
 	}
 }
 
-func numberAttr(number int) [][2]string { return [][2]string{{"n", fmt.Sprint(number)}} }
+func numberAttr(number int) [][2]string { return [][2]string{{"n", strconv.Itoa(number)}} }
 
 // item is one piece of a Segment, in order: a user Message, a final reply, or
 // a group of tool call lines, of which those shown are written out.
@@ -238,7 +240,7 @@ func rangeLabel(numbers []int) string {
 		if j > i {
 			parts = append(parts, fmt.Sprintf("%d-%d", numbers[i], numbers[j]))
 		} else {
-			parts = append(parts, fmt.Sprint(numbers[i]))
+			parts = append(parts, strconv.Itoa(numbers[i]))
 		}
 		i = j + 1
 	}

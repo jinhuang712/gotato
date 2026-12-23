@@ -14,6 +14,7 @@ import (
 // call first, while the call is in flight. A call past the scripts fails.
 type hookModel struct {
 	recordingModel
+
 	onCall func(ctx context.Context, call int) error
 }
 

@@ -16,6 +16,7 @@ import (
 // flaky is a Liveness store a test can make refuse a renewal.
 type flaky struct {
 	store.Liveness
+
 	down atomic.Bool
 	// expire makes a renewal of the named row answer store.ErrExpired.
 	expire atomic.Value

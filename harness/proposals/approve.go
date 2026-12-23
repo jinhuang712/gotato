@@ -171,7 +171,7 @@ func applyApproveOverrides(p *contract.RuleProposal, ov contract.ApproveProposal
 		return fmt.Errorf("%w: cannot change scope or slug when approving a %s proposal", ErrInvalid, p.Action)
 	}
 	if err := rules.ValidSlug(p.Slug); err != nil {
-		return fmt.Errorf("%w: %v", ErrInvalid, err)
+		return fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 	if err := applyContentOverrides(p, ov); err != nil {
 		return err
@@ -288,11 +288,11 @@ func sameRuleContent(cur, want rules.Rule) bool {
 func translateRuleErr(err error) error {
 	switch {
 	case errors.Is(err, rules.ErrNotFound):
-		return fmt.Errorf("%w: %v", ErrNotFound, err)
+		return fmt.Errorf("%w: %w", ErrNotFound, err)
 	case errors.Is(err, rules.ErrInvalid):
-		return fmt.Errorf("%w: %v", ErrInvalid, err)
+		return fmt.Errorf("%w: %w", ErrInvalid, err)
 	case errors.Is(err, rules.ErrConflict):
-		return fmt.Errorf("%w: %v", ErrConflict, err)
+		return fmt.Errorf("%w: %w", ErrConflict, err)
 	default:
 		return err
 	}

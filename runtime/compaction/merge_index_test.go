@@ -2,6 +2,7 @@ package compaction_test
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -31,7 +32,7 @@ func TestTopicsKeepOriginalNumbersThroughMergesAndReload(t *testing.T) {
 	c := compaction.Compactor{SegmentBudgetTokens: 1 << 20, Cut: compaction.TailBudget{TailTokens: 1}, Recap: numberedRecap{}}
 	const summary = "## What happened\n- Work continues\n## Decisions\n- Keep the release local"
 	for i := 1; i <= 4; i++ {
-		run := fmt.Sprint(i)
+		run := strconv.Itoa(i)
 		f.user(run, fmt.Sprintf("original-%d ", i)+strings.Repeat("x", 2600), i*10)
 		f.reply(run, strings.Repeat("y", 2600), i*10+1)
 		mustCompact(t, f.rec, c, compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))

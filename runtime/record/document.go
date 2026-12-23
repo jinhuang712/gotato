@@ -43,6 +43,7 @@ func (d *Document) UnmarshalJSON(data []byte) error {
 	type plain Document
 	aux := struct {
 		*plain
+
 		Events []json.RawMessage `json:"events,omitempty"`
 	}{plain: (*plain)(d)}
 	if err := json.Unmarshal(data, &aux); err != nil {

@@ -60,6 +60,7 @@ func (s *spend) passed() bool { return s != nil && s.total() > s.limit }
 // already run are not cut short.
 type cappedModel struct {
 	models.Model
+
 	spend *spend
 }
 
@@ -78,6 +79,7 @@ func (m cappedModel) Stream(ctx context.Context, request models.ModelRequest) (m
 // cappedStream adds the usage of one reply to the spend when it is closed.
 type cappedStream struct {
 	models.ModelStream
+
 	spend   *spend
 	request models.ModelRequest
 	usage   models.Usage

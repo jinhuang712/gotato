@@ -37,6 +37,5 @@ func TestHelpWidthsAndForms(t *testing.T) {
 				}
 			}
 		}
-
 	}
 }

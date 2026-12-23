@@ -16,6 +16,7 @@ import (
 // Workspaces.
 type localProposals struct {
 	*proposals.Store
+
 	named *workspaces.Store
 }
 

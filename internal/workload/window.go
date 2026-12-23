@@ -64,6 +64,7 @@ var turnsReported = []int{1, 10, 100, 1000, 2000}
 // and refuses one over it as a provider would, before any output.
 type windowModel struct {
 	models.Model
+
 	window int
 
 	mu     sync.Mutex

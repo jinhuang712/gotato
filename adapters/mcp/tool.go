@@ -156,6 +156,7 @@ func resultOrNeedsInput(result *sdk.CallToolResult) models.ToolResult {
 // stays the cause and is never public.
 type callError struct {
 	error
+
 	public string
 }
 

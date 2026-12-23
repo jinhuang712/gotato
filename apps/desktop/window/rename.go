@@ -12,6 +12,7 @@ import (
 // title as the field edits it.
 type renaming struct {
 	kit
+
 	prefs *preferences
 	convs *conversations
 	// problem says what could not be done, and reload asks for the titles the

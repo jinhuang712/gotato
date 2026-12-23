@@ -57,6 +57,7 @@ func (h *Handler) createSession(w http.ResponseWriter, r *http.Request) {
 // columns and its Record epoch, which a client keeps to resume a stream.
 type sessionSummary struct {
 	record.Info
+
 	RecordEpoch string `json:"record_epoch"`
 }
 

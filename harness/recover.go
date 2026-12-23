@@ -162,6 +162,7 @@ func (h *Harness) checkTakeOverHolder(ctx context.Context, rec *record.Record) e
 // inside store.OpenWriter before OpenWriter appends its Claim.
 type checkedRecords struct {
 	store.Records
+
 	check func(ctx context.Context, rec *record.Record) error
 }
 
@@ -182,6 +183,7 @@ func (c checkedRecords) Load(ctx context.Context, id string) (record.Loaded, err
 
 type loadedRecords struct {
 	store.Records
+
 	loaded record.Loaded
 }
 

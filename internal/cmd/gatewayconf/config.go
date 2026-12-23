@@ -9,6 +9,7 @@ package gatewayconf
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -212,7 +213,7 @@ func (in file) addOptions(config *Config, d fileDurations) error {
 	}
 	if d.connect != 0 || d.header != 0 {
 		if d.connect < 0 || d.header < 0 {
-			return fmt.Errorf("connect_timeout and response_header_timeout cannot be negative")
+			return errors.New("connect_timeout and response_header_timeout cannot be negative")
 		}
 		config.Connection.HTTPClient = wire.NewHTTPClient(withDefault(d.connect, defaultConnectTimeout), withDefault(d.header, defaultResponseHeaderTimeout))
 	}

@@ -121,6 +121,7 @@ type SetRuleEnabled struct {
 // RememberArgs are the arguments of ToolRemember.
 type RememberArgs struct {
 	ToolCallRecapArgs
+
 	Action      string   `json:"action" enum:"create,update,disable" description:"Whether to create a new rule, update an existing rule, or disable an existing rule"`
 	ID          string   `json:"id" description:"Rule slug (single filename stem using ASCII letters, digits, '-', '_' or '.')"`
 	Scope       string   `json:"scope" enum:"global,workspace" description:"global for preferences across all sessions; workspace for rules specific to the current folder or named Workspace"`

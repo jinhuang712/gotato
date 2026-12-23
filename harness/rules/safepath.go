@@ -39,7 +39,7 @@ func Dir(layer Layer, rootDir string) (string, error) {
 	}
 	abs, err := filepath.Abs(rootDir)
 	if err != nil {
-		return "", fmt.Errorf("%w: resolve %q: %v", ErrInvalid, rootDir, err)
+		return "", fmt.Errorf("%w: resolve %q: %w", ErrInvalid, rootDir, err)
 	}
 	return filepath.Join(append([]string{abs}, dirParts(layer)...)...), nil
 }
@@ -166,7 +166,7 @@ func ensureRootExists(layer Layer, absRoot string) error {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("%w: root %s: %v", ErrInvalid, absRoot, err)
+		return fmt.Errorf("%w: root %s: %w", ErrInvalid, absRoot, err)
 	}
 	if !info.IsDir() {
 		return fmt.Errorf("%w: root %s is not a directory", ErrInvalid, absRoot)

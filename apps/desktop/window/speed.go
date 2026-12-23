@@ -36,6 +36,7 @@ type speedReading struct {
 // speedSummary describes the model's replies, with a curve of recent Turns.
 type speedSummary struct {
 	speedReading
+
 	Curve         []speedPoint
 	Average, Peak float64
 	AvgFirstToken time.Duration

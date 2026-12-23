@@ -1,7 +1,7 @@
 package wire
 
 import (
-	"fmt"
+	"errors"
 	"time"
 )
 
@@ -45,7 +45,7 @@ func WithRetry(retry Retry) Option {
 // retries.
 func (r Retry) checked() (Retry, error) {
 	if r.Max < 0 || r.Backoff < 0 || r.MaxWait < 0 {
-		return Retry{}, fmt.Errorf("model: Retry.Max, Backoff and MaxWait cannot be negative")
+		return Retry{}, errors.New("model: Retry.Max, Backoff and MaxWait cannot be negative")
 	}
 	if r.Max == 0 {
 		return Retry{}, nil

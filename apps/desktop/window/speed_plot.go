@@ -40,6 +40,7 @@ const (
 // speedPlot is what a window of the series draws on the shared axis.
 type speedPlot struct {
 	*speedShown
+
 	byTime bool
 	// xs is where each reply of the window stands, a fraction of the axis.
 	xs    []float32

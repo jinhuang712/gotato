@@ -645,6 +645,7 @@ func firstDifference(got, want []string) string {
 // timeoutLogStore fails the log read with an error that wraps DeadlineExceeded once armed.
 type timeoutLogStore struct {
 	parts
+
 	armed atomic.Bool
 }
 

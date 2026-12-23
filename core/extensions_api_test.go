@@ -3,6 +3,7 @@ package core_test
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -90,7 +91,7 @@ func TestARunEndsByItsCtx(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			model := testkit.NewFuncModel(func(context.Context, models.ModelRequest) (testkit.Script, error) {
 				time.Sleep(10 * time.Millisecond)
-				return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID(fmt.Sprint(time.Now().UnixNano())), ToolID: "lookup", Arguments: []byte(`{}`)}), nil
+				return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID(strconv.FormatInt(time.Now().UnixNano(), 10)), ToolID: "lookup", Arguments: []byte(`{}`)}), nil
 			})
 			session, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTools(testkit.NewFakeTool("lookup", "found")))
 			if err != nil {

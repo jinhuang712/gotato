@@ -21,6 +21,7 @@ import (
 // broken rather than holding the Session already.
 type createErrorStore struct {
 	parts
+
 	failID string
 	err    error
 }
@@ -216,6 +217,7 @@ func TestStoreAnswersKeepTheirCode(t *testing.T) {
 // Instance can still change.
 type pausingStore struct {
 	parts
+
 	loads            atomic.Int32
 	once             sync.Once
 	entered, proceed chan struct{}

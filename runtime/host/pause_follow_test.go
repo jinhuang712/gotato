@@ -24,6 +24,7 @@ var errProviderDown = models.ErrorOf(models.CodeModelFailure, "provider down")
 // call's.
 type failing struct {
 	*host.Runner
+
 	id      string
 	model   *testkit.FuncModel
 	release func()

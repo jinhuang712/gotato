@@ -3,8 +3,8 @@ package core
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -108,7 +108,7 @@ func TestPausesFromManyGoroutines(t *testing.T) {
 	for i := range callers {
 		group.Go(func() {
 			for range pauses {
-				key := fmt.Sprint(i)
+				key := strconv.Itoa(i)
 				if _, err := s.Pause(run, key); err != nil {
 					return // the Run is over
 				}

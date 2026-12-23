@@ -116,6 +116,7 @@ const (
 // SpawnArgs are the arguments of ToolSpawn.
 type SpawnArgs struct {
 	ToolCallRecapArgs
+
 	Prompt    string `json:"prompt" description:"The task, and what you need back"`
 	Scenario  string `json:"scenario,omitempty" description:"Kind of work, a name from <scenarios>. Its preset fills the context, model and effort you leave out"`
 	Mode      string `json:"mode,omitempty" enum:"wait,notify,detach" description:"Default: wait, or notify when scheduled, which excludes wait. wait returns the reply; notify runs in the background and reports back when done; detach starts an independent Session that does not report back"`
@@ -163,6 +164,7 @@ type ScenarioList struct {
 // SendArgs are the arguments of ToolSend.
 type SendArgs struct {
 	ToolCallRecapArgs
+
 	To       string `json:"to" description:"Session ID of the recipient, in your collaboration group"`
 	Message  string `json:"message" description:"Message to deliver"`
 	Delivery string `json:"delivery,omitempty" enum:"steer,interrupt,queue" description:"How it enters a running Session. Default: steer. steer enters at the next Turn boundary; interrupt cuts the current model call; queue waits until the current Run settles"`
@@ -186,6 +188,7 @@ const (
 // ControlArgs are the arguments of ToolControl.
 type ControlArgs struct {
 	ToolCallRecapArgs
+
 	SessionID string `json:"session_id" description:"Session ID of a wait or notify helper you started"`
 	Action    string `json:"action" enum:"pause,resume,terminate,detach" description:"pause lets work in flight finish and then holds the Session until you resume it or your own work ends; resume lets it go on; terminate ends its current work and keeps its history, so a later send can start it again; detach makes it independent, and it does not report back"`
 }

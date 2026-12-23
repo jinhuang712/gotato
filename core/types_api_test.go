@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -159,7 +160,7 @@ func TestPromptReturnsTheSettledResultWhenItsCtxEnds(t *testing.T) {
 				t.Fatal(err)
 			}
 			model := testkit.NewFuncModel(func(context.Context, models.ModelRequest) (testkit.Script, error) {
-				return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID(fmt.Sprint(time.Now().UnixNano())), ToolID: "slow", Arguments: []byte(`{}`)}), nil
+				return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID(strconv.FormatInt(time.Now().UnixNano(), 10)), ToolID: "slow", Arguments: []byte(`{}`)}), nil
 			})
 			session, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTools(slow))
 			if err != nil {

@@ -193,6 +193,7 @@ type balancer struct {
 // backend is an Instance behind the balancer.
 type backend struct {
 	*instance
+
 	// inFlight counts the requests the balancer is trying on the Instance, from
 	// before it reads the readiness, and served those it passed on.
 	inFlight, served int

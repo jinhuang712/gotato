@@ -74,6 +74,7 @@ func TestSessionLifecycleOverHTTP(t *testing.T) {
 	}
 	var summary struct {
 		record.Info
+
 		RecordEpoch string `json:"record_epoch"`
 	}
 	_ = json.Unmarshal(body, &summary)
@@ -140,6 +141,7 @@ func TestSessionLifecycleOverHTTP(t *testing.T) {
 	status, body = call(t, server, http.MethodPost, "/v1/sessions/"+summary.ID+"/fork", nil)
 	var fork struct {
 		record.Info
+
 		RecordEpoch string `json:"record_epoch"`
 	}
 	_ = json.Unmarshal(body, &fork)
@@ -329,6 +331,7 @@ func TestRunTimeoutOutOfRangeIsRejected(t *testing.T) {
 // message.
 type failingSaveStore struct {
 	parts
+
 	mu    sync.Mutex
 	saves int
 	// failFinal fails the write that ends a Run: the one holding run_ended.
@@ -562,7 +565,7 @@ func TestExtensionPanicTextDoesNotReachTheClient(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := httptest.NewRecorder()
-	httpapi.New(r).ServeHTTP(w, httptest.NewRequest("POST", "/v1/sessions/"+s.ID+"/runs", strings.NewReader(`{"prompt":"hello"}`)))
+	httpapi.New(r).ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/v1/sessions/"+s.ID+"/runs", strings.NewReader(`{"prompt":"hello"}`)))
 	if !strings.Contains(w.Body.String(), "extension_failure") {
 		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
 	}
@@ -600,7 +603,7 @@ func TestABodyWithTrailingDataIsRefused(t *testing.T) {
 			if tc.chunks {
 				body = io.MultiReader(strings.NewReader(tc.body)) // hides the length: ContentLength is -1
 			}
-			request := httptest.NewRequest("POST", "/v1/sessions/"+rec.ID+"/runs", body)
+			request := httptest.NewRequest(http.MethodPost, "/v1/sessions/"+rec.ID+"/runs", body)
 			request.Header.Set("Content-Type", "application/json")
 			w := httptest.NewRecorder()
 			handler.ServeHTTP(w, request)

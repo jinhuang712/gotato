@@ -201,7 +201,7 @@ func TestFakeRefusalAsTooLongIsContextOverflowOnEachWireAPI(t *testing.T) {
 			fake, client := newFake(t, wire)
 			_, err := client.Stream(context.Background(), models.ModelRequest{Messages: []models.Message{models.UserMessage("hi [quirk:overflow]")}})
 			gerr := asModelError(t, err)
-			if !gerr.ContextOverflow() || gerr.Retryable() || gerr.StatusCode != 400 {
+			if !gerr.ContextOverflow() || gerr.Retryable() || gerr.StatusCode != http.StatusBadRequest {
 				t.Fatalf("error = %+v", gerr)
 			}
 			if gerr.ContextLimit() != limits[wire.name] {
@@ -221,7 +221,7 @@ func TestFakeMaxTokensAloneTooLargeIsNotAnOverflow(t *testing.T) {
 			_, err := client.Stream(context.Background(), models.ModelRequest{
 				Messages: []models.Message{models.UserMessage("hi")}, Sampling: models.Sampling{MaxTokens: 99999}})
 			gerr := asModelError(t, err)
-			if gerr.ContextOverflow() || gerr.StatusCode != 400 || !strings.Contains(gerr.Message, "99999") {
+			if gerr.ContextOverflow() || gerr.StatusCode != http.StatusBadRequest || !strings.Contains(gerr.Message, "99999") {
 				t.Fatalf("error = %+v", gerr)
 			}
 		})

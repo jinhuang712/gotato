@@ -93,6 +93,7 @@ func defaultPrefs() Prefs {
 // preferences are the Prefs that apply, with the file they are kept in.
 type preferences struct {
 	*ui.Signal[Prefs]
+
 	// path is the file. Empty keeps the Prefs in memory only.
 	path string
 	// keys are the shortcuts, by the ID of their action, as the window opened

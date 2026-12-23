@@ -307,6 +307,7 @@ func TestReleasePublishesSessionReleased(t *testing.T) {
 // failingAppend fails every Append once armed.
 type failingAppend struct {
 	store.Records
+
 	fail bool
 }
 

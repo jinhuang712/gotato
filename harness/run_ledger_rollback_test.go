@@ -25,6 +25,7 @@ import (
 // what a prompt takes and lets go of. It activates one Session at a time.
 type rollbackRig struct {
 	*rig
+
 	id, dataDir string
 	flags       *experimental.Store
 	// unblock lets the model answer.
@@ -44,6 +45,7 @@ type rollbackRig struct {
 // goneModels offers no model once gone is true.
 type goneModels struct {
 	Models
+
 	gone *atomic.Bool
 }
 
@@ -60,6 +62,7 @@ type (
 	loggedProvider struct{ r *rollbackRig }
 	loggedPin      struct {
 		onePin
+
 		release func()
 	}
 )

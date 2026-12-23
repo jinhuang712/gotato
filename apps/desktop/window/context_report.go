@@ -51,6 +51,7 @@ func reuseLine(turns []timeline.TurnUsage) string {
 type contextReport struct {
 	Context struct {
 		timeline.Context
+
 		WindowTokens int `json:"window_tokens,omitempty"`
 	} `json:"context"`
 	Turns           []timeline.TurnUsage `json:"turns"`

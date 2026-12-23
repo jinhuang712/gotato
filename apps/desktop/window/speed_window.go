@@ -101,6 +101,7 @@ type speedShown struct {
 	*speedSeries
 	timeRange
 	speedFigures
+
 	// first and past bound the replies, gapFirst and gapPast the gaps, by index.
 	first, past, gapFirst, gapPast int
 }

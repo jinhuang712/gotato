@@ -39,6 +39,7 @@ import (
 type killStore struct {
 	store.Records
 	store.Liveness
+
 	dead atomic.Bool
 }
 
@@ -335,7 +336,7 @@ func (p *hashProxy) RoundTrip(req *http.Request) (*http.Response, error) {
 		return resp, nil
 	}
 	if lastErr == nil {
-		lastErr = fmt.Errorf("no instance can take the request")
+		lastErr = errors.New("no instance can take the request")
 	}
 	return nil, lastErr
 }

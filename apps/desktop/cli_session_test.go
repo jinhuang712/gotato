@@ -137,6 +137,7 @@ func TestCLIResumesADesktopSession(t *testing.T) {
 
 type cliDay struct {
 	*day
+
 	desktopOpens []string
 }
 

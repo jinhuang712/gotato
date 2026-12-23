@@ -21,6 +21,7 @@ import (
 // of a whole Record asks onRead, and a write to it onWrite.
 type probedStore struct {
 	*store.MemoryStore
+
 	onProbe, onRead, onWrite atomic.Pointer[func(session string) error]
 }
 

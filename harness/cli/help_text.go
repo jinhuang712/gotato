@@ -11,6 +11,7 @@ const labelWidth = 9
 // helpText wraps on spaces. It never splits an option, session ID or quoted word.
 type helpText struct {
 	strings.Builder
+
 	width int
 }
 
@@ -94,7 +95,6 @@ func (m manual) describeOperation(h *helpText) {
 }
 
 func (m manual) describeGroup(h *helpText) {
-
 	h.row("", m.Usage)
 	seen := map[string]bool{}
 	for _, op := range m.Commands {

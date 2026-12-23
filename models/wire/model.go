@@ -32,6 +32,7 @@ package wire
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -105,7 +106,7 @@ func New(wire API, conn Connection, model models.ModelConfig, opts ...Option) (*
 // checkWire refuses a missing API, and one whose Validate refuses it.
 func checkWire(wire API) error {
 	if wire == nil {
-		return fmt.Errorf("model: a WireAPI is required (use wire.ChatCompletions{}, wire.Responses{}, wire.AnthropicMessages{} or wire.Gemini{})")
+		return errors.New("model: a WireAPI is required (use wire.ChatCompletions{}, wire.Responses{}, wire.AnthropicMessages{} or wire.Gemini{})")
 	}
 	if validator, ok := wire.(interface{ Validate() error }); ok {
 		if err := validator.Validate(); err != nil {
@@ -154,19 +155,19 @@ func applyOptions(opts []Option) (options, Retry, error) {
 // stated or not usable, a negative retention, a temperature no provider takes.
 func checkModel(model models.ModelConfig) error {
 	if strings.TrimSpace(model.Name) == "" {
-		return fmt.Errorf("model: ModelConfig.Name is required")
+		return errors.New("model: ModelConfig.Name is required")
 	}
 	if !model.Facts.Window.Stated() {
-		return fmt.Errorf("model: ModelConfig.Facts.Window is not stated: use core.WindowTokens(n) with n > 0, or core.WindowUnknown()")
+		return errors.New("model: ModelConfig.Facts.Window is not stated: use core.WindowTokens(n) with n > 0, or core.WindowUnknown()")
 	}
 	if err := model.Facts.Window.Valid(); err != nil {
 		return fmt.Errorf("model: ModelConfig.Facts.Window: %w", err)
 	}
 	if model.Facts.CacheRetention < 0 {
-		return fmt.Errorf("model: ModelConfig.Facts.CacheRetention cannot be negative")
+		return errors.New("model: ModelConfig.Facts.CacheRetention cannot be negative")
 	}
 	if t := model.Sampling.Temperature; t != nil && (!(*t >= 0) || math.IsInf(*t, 1)) {
-		return fmt.Errorf("model: ModelConfig.Sampling.Temperature is not a finite number of at least 0")
+		return errors.New("model: ModelConfig.Sampling.Temperature is not a finite number of at least 0")
 	}
 	return nil
 }
@@ -203,7 +204,7 @@ func (c *Client) Stream(ctx context.Context, request models.ModelRequest) (model
 		return nil, err
 	}
 	if encoded == nil || encoded.NewDecoder == nil {
-		return nil, fmt.Errorf("model: the wire API returned no request or no decoder")
+		return nil, errors.New("model: the wire API returned no request or no decoder")
 	}
 	if err := checkHeaders(singleValues(encoded.Header)); err != nil {
 		return nil, &Error{Message: "a header of the wire API is not valid: " + err.Error()}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -273,7 +274,7 @@ func TestPeekCutsAnEntryThatIsLargerThanAPage(t *testing.T) {
 	const many = 2000
 	calls := make([]models.ToolCall, many)
 	for i := range calls {
-		calls[i] = models.ToolCall{ID: models.ToolCallID(fmt.Sprint(i)), ToolID: "bash", Arguments: fmt.Appendf(nil, `{"n":%d,"q":"%s"}`, i, strings.Repeat(`\"`, 200))}
+		calls[i] = models.ToolCall{ID: models.ToolCallID(strconv.Itoa(i)), ToolID: "bash", Arguments: fmt.Appendf(nil, `{"n":%d,"q":"%s"}`, i, strings.Repeat(`\"`, 200))}
 	}
 	huge := strings.Repeat("x", maxPeekBytes)
 	for what, event := range map[string]core.Event{

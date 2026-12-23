@@ -154,7 +154,7 @@ func TestFactsCachePruneStopsAtItsBound(t *testing.T) {
 	t.Parallel()
 	cache := newFactsCache()
 	for i := range maxCachedSessions {
-		if _, over := cache.remember(fmt.Sprint(i), facts{}); over {
+		if _, over := cache.remember(strconv.Itoa(i), facts{}); over {
 			t.Fatalf("over its bound with %d Sessions", i+1)
 		}
 	}

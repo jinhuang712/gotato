@@ -85,7 +85,7 @@ func loadRuleFile(sc scanScope, name, path, slug string) (Rule, bool, error) {
 		return Rule{}, false, err
 	}
 	if info.Mode()&os.ModeSymlink != 0 {
-		return Rule{}, false, fmt.Errorf("symlinked rule files are not allowed")
+		return Rule{}, false, errors.New("symlinked rule files are not allowed")
 	}
 	if !info.Mode().IsRegular() {
 		return Rule{}, false, nil

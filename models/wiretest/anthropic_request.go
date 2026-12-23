@@ -2,6 +2,7 @@ package wiretest
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 )
@@ -86,7 +87,7 @@ func contentBlocks(raw json.RawMessage) ([]map[string]any, error) {
 	}
 	var blocks []map[string]any
 	if err := json.Unmarshal(raw, &blocks); err != nil {
-		return nil, fmt.Errorf("content must be a string or a list of content blocks")
+		return nil, errors.New("content must be a string or a list of content blocks")
 	}
 	return blocks, nil
 }

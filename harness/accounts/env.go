@@ -43,6 +43,7 @@ type Choice struct {
 // facts, and Key, the variable that holds its key.
 type Entry struct {
 	catalog.Provider
+
 	Key string `json:"key,omitempty"`
 }
 

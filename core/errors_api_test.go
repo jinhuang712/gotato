@@ -100,6 +100,7 @@ func (panicStream) Close() error                                    { panic("boo
 // panicJournal is a Transcript and Journal that panics in Write or Append.
 type panicJournal struct {
 	*holdJournal
+
 	onWrite, onAppend bool
 }
 
@@ -301,6 +302,7 @@ func TestExtensionPanicTextStaysOnTheCause(t *testing.T) {
 // panics, and offers the optional ones a Session asks of it.
 type hostileTranscript struct {
 	*holdJournal
+
 	panics string
 	calls  int
 }

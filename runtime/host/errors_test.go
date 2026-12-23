@@ -136,6 +136,7 @@ func TestFailedOneShotLeavesNoSession(t *testing.T) {
 // cannot remove the one-shot Session.
 type failingDeleteStore struct {
 	parts
+
 	err error
 }
 

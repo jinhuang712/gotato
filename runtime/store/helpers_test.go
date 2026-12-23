@@ -62,6 +62,7 @@ func fileSummary(seq uint64) record.Header {
 // countingRecords counts the Loads and Logs that reach the Records it wraps.
 type countingRecords struct {
 	store.Records
+
 	mu          sync.Mutex
 	loads, logs int
 }

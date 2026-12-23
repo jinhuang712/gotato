@@ -69,6 +69,7 @@ type HelperList struct {
 // Helper is one helper and what it has used, so far while it runs.
 type Helper struct {
 	SessionInfo
+
 	// Usage is by model, since a helper can run on another model than its
 	// caller. It holds the requests of compactions too.
 	Usage []ModelUsage `json:"usage,omitempty"`

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -217,7 +218,7 @@ func TestOverflowRetreatKeepsToolCallsPairedWithResults(t *testing.T) {
 		Cut:   compaction.TailBudget{KeepMessages: 2},
 	})
 	for i := 1; i <= 4; i++ {
-		steps := &stepModel{steps: []any{calling(fmt.Sprintf("%d", i), 200, 20), answering(fmt.Sprintf("done-%d", i))}}
+		steps := &stepModel{steps: []any{calling(strconv.Itoa(i), 200, 20), answering(fmt.Sprintf("done-%d", i))}}
 		if _, err := l.run(steps, fmt.Sprintf("task-%d", i), pad); err != nil {
 			t.Fatal(err)
 		}

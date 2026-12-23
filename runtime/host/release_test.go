@@ -16,6 +16,7 @@ import (
 // each marked Session from the store, so the count says whether a mark stood.
 type loadCountStore struct {
 	parts
+
 	loads atomic.Int32
 	hook  func()
 }
@@ -102,6 +103,7 @@ func TestAReleaseThatLostTheRecordIsNotMarkedForRepair(t *testing.T) {
 // when the write lands and its answer is lost.
 type lostAckStore struct {
 	parts
+
 	armed atomic.Bool
 }
 

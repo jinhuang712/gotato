@@ -238,6 +238,7 @@ func TestForwardingDoesNotRelayHopByHopHeaders(t *testing.T) {
 // after run_ended, when it takes no message and still owns the Session.
 type releaseGate struct {
 	parts
+
 	reached chan struct{}
 	proceed chan struct{}
 	once    sync.Once

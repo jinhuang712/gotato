@@ -124,6 +124,7 @@ func (h *heldRun) serveModel(w http.ResponseWriter, r *http.Request) {
 
 type cliHeldResponse struct {
 	http.ResponseWriter
+
 	beforeBody func()
 }
 

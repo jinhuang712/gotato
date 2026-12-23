@@ -145,6 +145,7 @@ func ForAgents(agents ...string) core.SubscribeOption {
 // feedSubscription gives a Session's Feed back when its Subscription ends.
 type feedSubscription struct {
 	core.Subscription
+
 	once    sync.Once
 	release func()
 }

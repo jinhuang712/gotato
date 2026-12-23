@@ -74,6 +74,7 @@ type Config struct {
 // Local is a Harness with the services it was assembled from.
 type Local struct {
 	*harness.Harness
+
 	sandbox *sandbox.Sandbox
 	reg     *registry.Registry
 	// tools is the extension the harness was given; nil is none.

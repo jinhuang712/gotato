@@ -83,6 +83,7 @@ func TestBashTracksNoWorkspacePastTheLimit(t *testing.T) {
 // between commands.
 type bound struct {
 	*Sandbox
+
 	ws      string
 	folders []string
 }

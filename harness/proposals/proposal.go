@@ -72,7 +72,7 @@ func validatePaths(paths []string) ([]string, error) {
 	out := make([]string, len(paths))
 	for i, pat := range paths {
 		if err := rules.ValidateGlob(pat); err != nil {
-			return nil, fmt.Errorf("%w: %v", ErrInvalid, err)
+			return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
 		}
 		out[i] = pat
 	}

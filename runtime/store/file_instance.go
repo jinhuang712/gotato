@@ -66,7 +66,7 @@ func readInstance(path string) (fileInstance, error) {
 	}
 	var row fileInstance
 	if err := json.Unmarshal(data, &row); err != nil {
-		return fileInstance{}, fmt.Errorf("%w: %v", errTornRow, err)
+		return fileInstance{}, fmt.Errorf("%w: %w", errTornRow, err)
 	}
 	return row, nil
 }

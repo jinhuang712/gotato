@@ -44,7 +44,7 @@ func TestRetryZeroValueTurnsRetriesOff(t *testing.T) {
 	client := chatClientAt(t, server.URL, WithRetry(Retry{}))
 	_, err := client.Stream(context.Background(), models.ModelRequest{})
 	var gerr *Error
-	if !errors.As(err, &gerr) || gerr.StatusCode != 503 || !gerr.Retryable() || calls.Load() != 1 {
+	if !errors.As(err, &gerr) || gerr.StatusCode != http.StatusServiceUnavailable || !gerr.Retryable() || calls.Load() != 1 {
 		t.Fatalf("err = %v, calls = %d", err, calls.Load())
 	}
 }
@@ -64,7 +64,7 @@ func TestTheDefaultRetryIsTwoRetries(t *testing.T) {
 	client = chatClientAt(t, server.URL)
 	_, err = client.Stream(context.Background(), models.ModelRequest{})
 	var gerr *Error
-	if !errors.As(err, &gerr) || gerr.StatusCode != 429 || calls.Load() != 3 {
+	if !errors.As(err, &gerr) || gerr.StatusCode != http.StatusTooManyRequests || calls.Load() != 3 {
 		t.Fatalf("err = %v, calls = %d, want a 429 after 3 attempts", err, calls.Load())
 	}
 }

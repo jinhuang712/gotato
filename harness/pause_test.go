@@ -24,6 +24,7 @@ import (
 // else ends at once.
 type pauseRig struct {
 	*rig
+
 	client *client.Client
 	act    *testkit.FakeTool
 

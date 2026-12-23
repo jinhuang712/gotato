@@ -24,6 +24,7 @@ const declined = "accounts: the ChatGPT sign-in was declined"
 // lock.
 type signInDaemon struct {
 	*modelsDaemon
+
 	now     contract.SignIn
 	started int
 	asked   int

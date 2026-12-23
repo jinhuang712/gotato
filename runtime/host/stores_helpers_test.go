@@ -58,6 +58,7 @@ var errConnReset = errors.New("connection reset")
 // the others through. A test turns a call on and off while Runs go on.
 type faultStore struct {
 	parts
+
 	mu   sync.Mutex
 	down map[string]bool
 }
@@ -135,6 +136,7 @@ func (s *faultStore) Instance(ctx context.Context, id string) (store.InstanceSta
 // read that returns nothing, after which the stream is live.
 type watchedStore struct {
 	parts
+
 	batches    atomic.Int64 // Log reads that returned Entries
 	emptyReads atomic.Int64 // Log reads that returned none
 	verifies   atomic.Int64 // reads of the first Entry since the last batch
@@ -176,6 +178,7 @@ func (w *watchedStore) waitBatchRead(t *testing.T, base int64) {
 // that kind, until the test lets it go.
 type kindGate struct {
 	parts
+
 	mu    sync.Mutex
 	holds map[core.EventKind]*hold
 }
@@ -211,6 +214,7 @@ func (s *kindGate) Append(ctx context.Context, id string, after uint64, entries 
 // tallyStore counts the reads and writes of a Store.
 type tallyStore struct {
 	parts
+
 	mu      sync.Mutex
 	loads   int
 	appends int
@@ -317,6 +321,7 @@ func checkReleased(t *testing.T, st store.Store, id, instance string) {
 // killableStore stops every write and renewal once its instance is killed.
 type killableStore struct {
 	parts
+
 	dead atomic.Bool
 }
 
@@ -344,6 +349,7 @@ func (s *killableStore) Beat(ctx context.Context, row store.InstanceRow, ttl tim
 // failingSaveStore wraps a Store and fails the write that ends a Run.
 type failingSaveStore struct {
 	parts
+
 	mu    sync.Mutex
 	saves int
 	// failFinal fails the write that ends a Run: the one holding run_ended.

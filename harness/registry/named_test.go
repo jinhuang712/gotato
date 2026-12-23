@@ -12,6 +12,7 @@ import (
 // Named the test may change.
 type named struct {
 	layout
+
 	one, two string
 	now      Named
 	reg      *Registry

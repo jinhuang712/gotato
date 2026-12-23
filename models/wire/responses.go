@@ -2,6 +2,7 @@ package wire
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -281,6 +282,7 @@ func appendResponsesAssistantParts(items []any, parts []models.ContentPart, repl
 // responsesText is the output message that adjacent text Parts add up to.
 type responsesText struct {
 	strings.Builder
+
 	phase models.TextPhase
 }
 
@@ -377,7 +379,7 @@ func responsesToolResultItems(message models.Message) ([]any, error) {
 		callID, _ = splitResponsesCallID(string(message.ToolResult.CallID))
 	}
 	if callID == "" {
-		return nil, fmt.Errorf("model: Tool result has no Call ID")
+		return nil, errors.New("model: Tool result has no Call ID")
 	}
 	return []any{responsesFunctionOutput{Type: "function_call_output", CallID: callID, Output: responsesToolOutput(message)}}, nil
 }

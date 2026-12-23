@@ -339,6 +339,7 @@ func TestAForkReadsItsInheritedSegmentsFromItsParent(t *testing.T) {
 // prunedLog is a store whose log lost its first Entries.
 type prunedLog struct {
 	store.Records
+
 	through uint64
 }
 

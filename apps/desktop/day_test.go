@@ -25,6 +25,7 @@ import (
 // modelCall is one request of the Daemon that waits for the test's reply.
 type modelCall struct {
 	models.ModelRequest
+
 	model, effort string
 	reply         chan testkit.Script
 }
@@ -54,6 +55,7 @@ func (p playedModel) build(model, effort string) (models.Model, error) {
 type day struct {
 	*view
 	desk
+
 	model  playedModel
 	client *client.Client
 }

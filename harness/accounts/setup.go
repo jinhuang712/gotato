@@ -26,6 +26,7 @@ const newestShown = 4
 // person's put over them, and its key.
 type Account struct {
 	provider.Account
+
 	// Added is true when the person names the provider in the models file.
 	Added bool
 }

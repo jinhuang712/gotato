@@ -283,7 +283,7 @@ func dropNamed(doc *settingsfile.Document, key, name string) error {
 // doesNotParse refuses a change of what a key of the models file holds when
 // that is not what it should be.
 func doesNotParse(key string, err error) error {
-	return fmt.Errorf("%s does not parse: %v", key, err)
+	return fmt.Errorf("%s does not parse: %w", key, err)
 }
 
 // AddProvider names a provider in the models file of dir: an empty entry
@@ -306,10 +306,10 @@ func editSettings(dir string, change func(doc *settingsfile.Document) error) err
 		// [DATA-LOSS] a file that does not parse is never written over, so the person's text is kept.
 		doc, err := settingsfile.Parse(text)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %s does not parse: %v", ErrInvalid, path, err)
+			return nil, fmt.Errorf("%w: %s does not parse: %w", ErrInvalid, path, err)
 		}
 		if err := change(doc); err != nil {
-			return nil, fmt.Errorf("%w: %s: %v", ErrInvalid, contract.ModelsFile, err)
+			return nil, fmt.Errorf("%w: %s: %w", ErrInvalid, contract.ModelsFile, err)
 		}
 		return doc.Text(), nil
 	})

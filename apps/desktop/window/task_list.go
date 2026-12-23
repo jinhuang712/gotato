@@ -11,6 +11,7 @@ import (
 // taskList is the Daemon's background tasks, newest first.
 type taskList struct {
 	*ui.Signal[[]contract.TaskInfo]
+
 	daemon *daemon
 	convs  *conversations
 	// problem says what the last stop could not do.

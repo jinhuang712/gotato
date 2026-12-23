@@ -211,6 +211,7 @@ func TestRequeueIntoAClosedSessionReturnsEveryMessage(t *testing.T) {
 // its own Kind and Class, and needs no MarshalJSON.
 type appEvent struct {
 	core.Header
+
 	Tenant string `json:"tenant"`
 	Count  int    `json:"count,omitempty"`
 }

@@ -28,6 +28,7 @@ var errNoSchedule = models.ErrorOf(models.CodeNotFound, "harness: no such schedu
 
 type scheduleEntry struct {
 	contract.ScheduleInfo
+
 	CollabGroup string `json:"collab_group,omitempty"`
 	SpawnDepth  int    `json:"spawn_depth,omitempty"`
 	// MCPOff names the MCP servers that were off for the parent Session when it

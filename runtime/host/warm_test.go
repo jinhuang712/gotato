@@ -290,6 +290,7 @@ func TestWarmSessionLeavesMemoryAtItsTTL(t *testing.T) {
 // retainingModel is a model whose provider keeps the prompt cache for a while.
 type retainingModel struct {
 	models.Model
+
 	retention time.Duration
 }
 
@@ -627,6 +628,7 @@ func TestIdleScheduleOfAWarmPolicy(t *testing.T) {
 // cancelOnLog cancels a context when the store is asked for the log tail once armed.
 type cancelOnLog struct {
 	parts
+
 	mu     sync.Mutex
 	cancel context.CancelFunc
 }

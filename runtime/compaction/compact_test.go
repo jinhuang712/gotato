@@ -2,6 +2,7 @@ package compaction_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -21,6 +22,7 @@ import (
 // the failed write changed nothing.
 type faultyStore struct {
 	compaction.SegmentStore
+
 	closeFails, mergeFails bool
 }
 
@@ -86,6 +88,7 @@ func TestACompactionWhoseWriteFailsIsDropped(t *testing.T) {
 
 type reportingRecap struct {
 	numberedRecap
+
 	usage  models.Usage
 	cancel context.CancelFunc
 }
@@ -119,7 +122,7 @@ func TestCompactionFailureKeepsRecapUsage(t *testing.T) {
 	t.Parallel()
 	usage := models.Usage{InputTokens: 50, OutputTokens: 10, TotalTokens: 60, CacheReadTokens: 25}
 	brokenBuilder := buildFunc(func([]models.Message, compaction.SegmentInfo) (core.Segment, error) {
-		return core.Segment{}, fmt.Errorf("cannot build segment")
+		return core.Segment{}, errors.New("cannot build segment")
 	})
 	for _, tc := range []struct {
 		name       string

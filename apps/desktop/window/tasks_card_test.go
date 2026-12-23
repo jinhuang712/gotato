@@ -43,6 +43,7 @@ func runningTasks(n int) []contract.TaskInfo {
 // open a path, and the paths it was asked to open.
 type tasksCardView struct {
 	*cardRig
+
 	opened []string
 }
 

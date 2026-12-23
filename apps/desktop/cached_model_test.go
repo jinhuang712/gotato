@@ -25,6 +25,7 @@ const recapAsk = "Write a recap of"
 // said each request used.
 type cachedModel struct {
 	*testkit.FuncModel
+
 	mu     sync.Mutex
 	before string
 	used   []models.Usage

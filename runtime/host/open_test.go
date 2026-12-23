@@ -230,6 +230,7 @@ func TestActivationLimitMustNotBeNegative(t *testing.T) {
 // gatedCreate holds every Create until its gate opens.
 type gatedCreate struct {
 	parts
+
 	gate chan struct{}
 }
 

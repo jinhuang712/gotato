@@ -82,7 +82,7 @@ func BenchmarkStartup(b *testing.B) {
 	bin := buildBinary(b)
 	b.ResetTimer()
 	var total time.Duration
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		total += startOnce(b, bin)
 	}
 	b.StopTimer()

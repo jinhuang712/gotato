@@ -49,6 +49,7 @@ type Compactor struct {
 	// CompactPolicy holds the numbers: the window and the ceiling, the
 	// Segments' budget, DropReasoning and the time zone.
 	CompactPolicy
+
 	// Trigger says when a compaction is due; nil is CeilingTrigger.
 	Trigger Trigger
 	// Cut says where the kept tail starts; nil is TailBudget.

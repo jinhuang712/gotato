@@ -1,7 +1,7 @@
 package window
 
 import (
-	"fmt"
+	"strconv"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -136,7 +136,7 @@ func (v *cardsView) cacheKinds(g grid, over float32) {
 func (v *cardsView) cacheFacts(g grid, over float32) {
 	ui.DynamicOn(v.a.usage.facts.Get, func(f cacheFact) {
 		rows := []tableRow{
-			{mark: v.a.glyph(cacheFactMarks[0]), name: "Misses", value: fmt.Sprint(f.Misses)},
+			{mark: v.a.glyph(cacheFactMarks[0]), name: "Misses", value: strconv.Itoa(f.Misses)},
 		}
 		if f.Why != "" {
 			rows = append(rows, tableRow{mark: v.a.glyph(cacheFactMarks[1]), name: "Last miss", value: f.Why})

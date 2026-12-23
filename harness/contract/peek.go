@@ -14,6 +14,7 @@ const (
 // PeekArgs are the arguments of ToolPeek.
 type PeekArgs struct {
 	ToolCallRecapArgs
+
 	SessionID string  `json:"session_id" description:"Session to read, in your collaboration group"`
 	Limit     int     `json:"limit,omitempty" description:"Default: 10, at most 50. Entries to return, oldest first; fewer show more of each long text"`
 	Before    *uint64 `json:"before,omitempty" description:"Read the latest entries older than this sequence, the before of an earlier page. Not with after or follow"`

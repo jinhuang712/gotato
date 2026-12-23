@@ -3,6 +3,7 @@ package desktop_test
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jinhuang712/gotato/models"
@@ -28,14 +29,14 @@ func (v usageChecks) checkLedger(reply string) {
 	var outputs []string
 	for _, text := range v.tt.Texts() {
 		for _, u := range v.model.used {
-			if text == fmt.Sprint(u.OutputTokens) {
+			if text == strconv.FormatUint(u.OutputTokens, 10) {
 				outputs = append(outputs, text)
 			}
 		}
 	}
 	var want []string
 	for _, u := range slices.Backward(v.model.used) {
-		want = append(want, fmt.Sprint(u.OutputTokens))
+		want = append(want, strconv.FormatUint(u.OutputTokens, 10))
 	}
 	if !slices.Equal(outputs, want) {
 		v.t.Errorf("the ledger shows the outputs %q, the model used %q", outputs, want)
@@ -132,7 +133,7 @@ func (v usageChecks) checkCost() {
 // withCommas writes a count as the window does: 52,927.
 func withCommas(n uint64) string {
 	if n < 1000 {
-		return fmt.Sprint(n)
+		return strconv.FormatUint(n, 10)
 	}
 	return fmt.Sprintf("%d,%03d", n/1000, n%1000)
 }

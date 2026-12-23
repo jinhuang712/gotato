@@ -23,6 +23,7 @@ import (
 // factModel is a fake model that states facts.
 type factModel struct {
 	*testkit.FakeModel
+
 	facts models.ModelFacts
 }
 
@@ -140,6 +141,7 @@ func TestAViewedImageOfManyBytesReachesTheModel(t *testing.T) {
 // for, as those of a model of the person's files are.
 type statedModel struct {
 	*testkit.FakeModel
+
 	facts func() models.ModelFacts
 }
 

@@ -21,6 +21,7 @@ import (
 // and also past its stop while it says "cling".
 type detachRig struct {
 	*rig
+
 	// release lets the held helpers finish.
 	release func()
 	// clings has a value once a helper that clings runs, and one once it was

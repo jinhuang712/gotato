@@ -36,6 +36,7 @@ const (
 // first call until open is called.
 type rememberRig struct {
 	*rig
+
 	model *testkit.FuncModel
 	queue *proposals.Store
 	id    string
@@ -278,6 +279,7 @@ func TestRememberSentAsARunEndsStartsTheNext(t *testing.T) {
 // then off.
 type switchedFlags struct {
 	ExperimentalService
+
 	reads atomic.Int32
 }
 

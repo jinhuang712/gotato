@@ -69,6 +69,7 @@ func readBackOptions(spec profile.AgentProfile, readBack core.ReadBack) []core.S
 // with no tools gets them once a Segment exists.
 type agentReadBack struct {
 	compaction.ReadBack
+
 	hasTools bool
 }
 

@@ -5,6 +5,7 @@ import "slices"
 // keptPrefs is Prefs as a file holds them.
 type keptPrefs struct {
 	Prefs
+
 	// WrapCode, SuggestSize and SideFit are nil in a file that does not name
 	// them.
 	WrapCode    *bool `json:"wrap_code"`

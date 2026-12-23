@@ -20,6 +20,7 @@ import (
 // may answer.
 type helpers struct {
 	*rig
+
 	parent  string
 	n       int
 	release chan struct{}

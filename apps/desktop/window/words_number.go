@@ -43,7 +43,7 @@ const (
 func thousands(n int) string {
 	switch {
 	case n < thousand:
-		return fmt.Sprintf("%d", n)
+		return strconv.Itoa(n)
 	case n < 10*thousand:
 		return fmt.Sprintf("%.1fk", float64(n)/thousand)
 	case n < million:

@@ -53,8 +53,10 @@ type devModel struct {
 // nil.
 type devCost struct {
 	devRates
+
 	Tiers []struct {
 		devRates
+
 		Tier struct {
 			Type string `json:"type"`
 			Size int    `json:"size"`

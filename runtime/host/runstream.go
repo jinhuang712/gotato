@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"io"
 	"sync"
 	"time"
@@ -69,7 +70,7 @@ func deliver(ctx context.Context, sub core.Subscription, sink func(core.Event) e
 	for {
 		event, err := sub.Next(ctx)
 		if err != nil {
-			if err != io.EOF {
+			if !errors.Is(err, io.EOF) {
 				_ = sub.Close()
 			}
 			return

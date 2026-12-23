@@ -33,6 +33,7 @@ type callerKey struct{}
 // the caller. It also notes which calls saw a caller in their ctx.
 type ownerStore struct {
 	parts
+
 	mu    sync.Mutex
 	calls map[string][]bool
 }
@@ -254,6 +255,7 @@ func TestARefusalAlsoGuardsALiveRun(t *testing.T) {
 // beatOutage fails the Liveness renewals while down is set.
 type beatOutage struct {
 	parts
+
 	down atomic.Bool
 }
 

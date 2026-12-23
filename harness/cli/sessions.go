@@ -90,6 +90,7 @@ func sessionAction(ctx context.Context, c *client.Client, action, id string, arg
 
 type sessionOperands struct {
 	placeFlags
+
 	search, kind string
 	limit        int
 	after        uint64
@@ -123,7 +124,7 @@ func (o *sessionOperands) flags(action string) *flag.FlagSet {
 
 func parseSessionFlags(flags *flag.FlagSet, args []string) error {
 	if err := flags.Parse(args); err != nil {
-		return fmt.Errorf("%w: %v", ErrUsage, err)
+		return fmt.Errorf("%w: %w", ErrUsage, err)
 	}
 	if flags.NArg() > 0 {
 		return fmt.Errorf("%w: unexpected argument %q", ErrUsage, flags.Arg(0))
@@ -193,7 +194,7 @@ func sessionMessage(ctx context.Context, c *client.Client, id string, args []str
 	flags := o.flags("message")
 	words, literal, err := parseTextFlags(flags, args)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrUsage, err)
+		return nil, fmt.Errorf("%w: %w", ErrUsage, err)
 	}
 	// [CONTRACT] Reject unknown kinds before waiting for stdin.
 	if !slices.Contains(messageKinds, o.kind) {

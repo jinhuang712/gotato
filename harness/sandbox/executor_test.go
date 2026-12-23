@@ -47,6 +47,7 @@ func (f *fakeRemoteExecutor) Close() error {
 // fakeSpillExecutor adds OutputSpiller and BackgroundExecutor onto fakeRemoteExecutor.
 type fakeSpillExecutor struct {
 	fakeRemoteExecutor
+
 	tasks     []Task
 	stopped   []string
 	forgot    []models.SessionID

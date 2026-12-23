@@ -3,6 +3,7 @@ package core
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 )
 
@@ -15,7 +16,7 @@ import (
 // package round-trips unchanged.
 func MarshalEvent(event Event) ([]byte, error) {
 	if event == nil {
-		return nil, fmt.Errorf("gotato: encode Event: nil Event")
+		return nil, errors.New("gotato: encode Event: nil Event")
 	}
 	if _, writesItsKind := event.(json.Marshaler); writesItsKind {
 		return json.Marshal(event)

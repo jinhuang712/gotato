@@ -25,6 +25,7 @@ import (
 // asked about an Instance.
 type downLiveness struct {
 	splitLiveness
+
 	down atomic.Pointer[error]
 }
 

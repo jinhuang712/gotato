@@ -74,6 +74,7 @@ func (d *tinyDecoder) Decode(event wire.SSEEvent) ([]models.ModelEvent, bool, er
 // records the headers and bodies it saw.
 type tinyServer struct {
 	*httptest.Server
+
 	mu       sync.Mutex
 	headers  []http.Header
 	bodies   []string

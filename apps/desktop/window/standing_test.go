@@ -17,6 +17,7 @@ import (
 // with the window drawn on until it is at rest.
 type talk struct {
 	*rig
+
 	run    int
 	number uint64
 	calls  int

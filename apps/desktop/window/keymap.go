@@ -39,6 +39,7 @@ var shortcutGroups = [][]struct{ id, action, chord string }{
 // A binding keeps the native accelerator beside the key the view receives.
 type binding struct {
 	ui.KeyShortcut
+
 	name string
 }
 

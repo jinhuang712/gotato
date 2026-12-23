@@ -212,6 +212,7 @@ func TestNewStreamIsNotHeldBackByAStreamOfTheOldRecord(t *testing.T) {
 // so a caller works with what it read while the store changes.
 type loadGate struct {
 	parts
+
 	armed   atomic.Bool
 	loaded  chan struct{}
 	release chan struct{}
@@ -433,6 +434,7 @@ func TestOpeningAStreamOfARecordCreatedAgainEndsTheOldStreams(t *testing.T) {
 // its wait first: a goroutine that has said it is held may be slow to wait.
 type holdStore struct {
 	parts
+
 	armAppend, armLoad         atomic.Bool
 	held                       chan struct{}
 	releaseAppend, releaseLoad chan struct{}

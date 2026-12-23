@@ -21,6 +21,7 @@ import (
 // ends with the context's error, and the next call waits for the gate again.
 type holdingOwner struct {
 	ownerModel
+
 	gate    chan struct{}
 	started chan struct{}
 	once    sync.Once

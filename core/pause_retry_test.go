@@ -49,6 +49,7 @@ func TestAPausedRunDoesNotRetryARefusedRequest(t *testing.T) {
 // it does so after some output, from Recv.
 type retryingModel struct {
 	hookModel
+
 	partial bool
 	// onRetry is called after each retry is announced, in its backoff.
 	onRetry func()

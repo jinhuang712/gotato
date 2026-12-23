@@ -300,7 +300,7 @@ func TestFakeReasoningIsReplayedAndTheFakeRefusesARequestThatDropsIt(t *testing.
 				stripped = append(stripped, kept)
 			}
 			_, err = client.Stream(context.Background(), models.ModelRequest{Messages: stripped, Tools: session.Tools()})
-			if gerr := asModelError(t, err); gerr.StatusCode != 400 || !strings.Contains(gerr.Message, refusals[wireAPI.name]) {
+			if gerr := asModelError(t, err); gerr.StatusCode != http.StatusBadRequest || !strings.Contains(gerr.Message, refusals[wireAPI.name]) {
 				t.Fatalf("a request without the reasoning: %v", err)
 			}
 			if n := len(fake.Requests()); n != 3 {

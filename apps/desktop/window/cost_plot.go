@@ -48,6 +48,7 @@ func amountTicks(scale chart.Linear, count int) []chart.Tick {
 // costPlot is what the series draws on the shared axis.
 type costPlot struct {
 	*costSeries
+
 	// xs is the middle of each request, a fraction of the axis.
 	xs         []float32
 	sums, bars chart.Linear

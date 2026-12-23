@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"strconv"
 )
 
 // OpenAI Chat Completions, from
@@ -111,7 +112,7 @@ func (r *chatMessages) unanswered(param string) *apiError {
 // message reads message i.
 func (r *chatMessages) message(i int, m chatMessage) *apiError {
 	if m.Role != "tool" && len(r.pending) > 0 {
-		return r.unanswered("messages.[" + fmt.Sprint(i) + "].role")
+		return r.unanswered("messages.[" + strconv.Itoa(i) + "].role")
 	}
 	switch m.Role {
 	case "system", "developer":
@@ -127,7 +128,7 @@ func (r *chatMessages) message(i int, m chatMessage) *apiError {
 		}
 	case "tool":
 		if !r.pending[m.ToolCallID] {
-			return openAIErr(http.StatusBadRequest, "Invalid parameter: messages with role 'tool' must be a response to a preceding message with 'tool_calls'.", "messages.["+fmt.Sprint(i)+"].role", "") //nolint:misspell // the provider spells it so
+			return openAIErr(http.StatusBadRequest, "Invalid parameter: messages with role 'tool' must be a response to a preceding message with 'tool_calls'.", "messages.["+strconv.Itoa(i)+"].role", "") //nolint:misspell // the provider spells it so
 		}
 		delete(r.pending, m.ToolCallID)
 		r.p.events = append(r.p.events, event{toolResult: true, text: chatContentText(m.Content)})

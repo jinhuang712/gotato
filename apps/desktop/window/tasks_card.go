@@ -22,6 +22,7 @@ var taskStopIcon = icon(`<rect x="3.9" y="3.9" width="8.2" height="8.2" rx="1.8"
 // and what a row does.
 type taskCard struct {
 	kit
+
 	tasks  *taskList
 	now    clock
 	cards  *cardsView

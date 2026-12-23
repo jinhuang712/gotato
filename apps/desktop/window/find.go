@@ -7,6 +7,7 @@ import "github.com/egoist/mygo/ui"
 // wrapping around both ends.
 type finder struct {
 	kit
+
 	prefs *preferences
 	// leave gives the focus to what is under the field as it closes.
 	leave func()

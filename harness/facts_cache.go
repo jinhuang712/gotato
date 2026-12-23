@@ -28,6 +28,7 @@ type factsCache struct {
 // that named it.
 type cachedFacts struct {
 	facts
+
 	put uint64
 }
 

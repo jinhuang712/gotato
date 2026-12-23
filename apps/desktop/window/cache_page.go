@@ -103,6 +103,7 @@ func (v *cacheView) ringToggle() {
 // cacheFigures is what the figures under the charts are arranged by.
 type cacheFigures struct {
 	trendLayout
+
 	writes bool
 }
 

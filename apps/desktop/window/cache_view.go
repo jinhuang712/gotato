@@ -19,6 +19,7 @@ var kindNames = [3]string{"Cache hit", "Cache write", "Not cached"}
 // the view opens.
 type cacheView struct {
 	kit
+
 	now    clock
 	popups *popups
 	usage  *usage

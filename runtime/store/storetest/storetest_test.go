@@ -84,6 +84,7 @@ func TestTheSuiteCatchesAStoreThatRebasesStaleWrites(t *testing.T) {
 // two copies can both write one position.
 type overwriting struct {
 	*store.MemoryStore
+
 	mu      sync.Mutex
 	records map[string][]record.Entry
 }
@@ -144,6 +145,7 @@ func TestTheSuiteCatchesAStoreThatOverwritesAPosition(t *testing.T) {
 // never be renewed: ended rows pile up, one for every Instance that stopped.
 type keepingEndedRows struct {
 	*store.MemoryStore
+
 	mu    sync.Mutex
 	ended map[string]bool
 }
@@ -175,6 +177,7 @@ func TestTheSuiteCatchesAStoreThatKeepsEndedRows(t *testing.T) {
 // and a Claim that names a stopped Instance looks valid.
 type cachingInstances struct {
 	*store.MemoryStore
+
 	mu   sync.Mutex
 	seen map[string]store.InstanceState
 }
@@ -226,6 +229,7 @@ func TestTheSuiteCatchesAStoreThatDropsTheEpoch(t *testing.T) {
 // stands for a field added later.
 type columns struct {
 	*store.MemoryStore
+
 	drop func(*record.Header)
 }
 
@@ -291,6 +295,7 @@ func TestTheSuiteCatchesAStoreThatComparesOnlyTheLength(t *testing.T) {
 // caches the Header, does.
 type staleHeader struct {
 	*store.MemoryStore
+
 	mu   sync.Mutex
 	seen map[string]record.Header
 }
@@ -325,6 +330,7 @@ func TestTheSuiteCatchesALoadThatDoesNotReadInOneRead(t *testing.T) {
 // offset into the listing, moved by shift from where the page ends.
 type paging struct {
 	*store.MemoryStore
+
 	shift int
 }
 
@@ -428,6 +434,7 @@ func TestTheLivenessSuiteAdvancesAFakeClockInsteadOfSleeping(t *testing.T) {
 // of them.
 type mem struct {
 	*store.MemoryStore
+
 	// hooks; nil means the real behavior
 	append   func(m *mem, ctx context.Context, id string, after uint64, e []record.Entry, h record.Header) error
 	create   func(m *mem, ctx context.Context, id string, e []record.Entry, h record.Header) error

@@ -1,7 +1,7 @@
 package window
 
 import (
-	"fmt"
+	"strconv"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -245,7 +245,7 @@ func (k *kit) rowText(name string, ink s.Color, sub func() string, more s.Attr) 
 func (k *kit) tallyCell(t tally, size, gap float32) {
 	ui.Row().Tooltip(t.says()).Style(s.Gap(gap), s.NoShrink(true)).Children(func() {
 		k.mark(t.mark, t.ink, size)
-		k.figures(fmt.Sprint(t.n), k.look.text)
+		k.figures(strconv.Itoa(t.n), k.look.text)
 	})
 }
 
@@ -276,7 +276,7 @@ func (k *kit) tallyTitle(title string, tallies []tally) {
 func (k *kit) counted(title string, n int) {
 	ui.Row().Style(s.Padding(0, 0, 0, cardIconSlot), s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
 		k.figures(title, k.look.text2)
-		k.figures(fmt.Sprint(n), k.look.text).Style(stressed)
+		k.figures(strconv.Itoa(n), k.look.text).Style(stressed)
 	})
 }
 
@@ -299,7 +299,7 @@ func (k *kit) smallFace(title string, total int, tallies []tally) {
 // smallFaceWith builds a small card of the sidebar as smallFace does, with the
 // room between its icons and counts that the caller chose.
 func (k *kit) smallFaceWith(title string, total int, tallies []tally, gap, apart float32) {
-	k.cardFigure(title, fmt.Sprint(total), "", k.look.text)
+	k.cardFigure(title, strconv.Itoa(total), "", k.look.text)
 	ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(apart)).Children(func() { k.tallyLine(tallies, kindSmall, gap) })
 }
 
@@ -315,7 +315,7 @@ func (k *kit) inspectionCounts(total, label string, kinds []tally, extra func())
 					ui.Row().Style(s.Gap(kindGap), s.NoShrink(true)).Children(func() {
 						k.mark(t.mark, t.ink, iconSize)
 						k.figures(capitalized(t.word), k.look.text2)
-						k.figures(fmt.Sprint(t.n), k.look.text).Style(stressed)
+						k.figures(strconv.Itoa(t.n), k.look.text).Style(stressed)
 					})
 				}
 			})

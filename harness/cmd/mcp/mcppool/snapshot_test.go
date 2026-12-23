@@ -25,6 +25,7 @@ func echoURL(t *testing.T, tag string) string {
 // configuration that changes between any two reads does.
 type alternatingStore struct {
 	memoryMCPStore
+
 	defs  []contract.MCPServer
 	reads int
 }

@@ -461,6 +461,7 @@ func TestRetainZeroesTheTrimmedTail(t *testing.T) {
 // blockingSource holds EventsAfter until released, and says when it is called.
 type blockingSource struct {
 	sliceSource
+
 	entered chan struct{}
 	release chan struct{}
 	armed   atomic.Bool

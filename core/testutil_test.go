@@ -36,6 +36,7 @@ func next(t *testing.T, sub Subscription) Event {
 // If hold is not nil, a write that holds a kind in holdKinds waits on it.
 type journalTranscript struct {
 	recordingTranscript
+
 	mu        sync.Mutex
 	writes    [][]Event
 	before    []int

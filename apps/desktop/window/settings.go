@@ -136,5 +136,4 @@ const settingsRowInset = settingRowPad
 // when it is too long.
 func (a *App) pathValue(path string) ui.Element {
 	return ui.Text(a.short(path)).Style(s.Font("monospace"), s.FontSize(sizeCode), s.SingleLine(true), s.Grow(1), s.MinWidth(0)).TruncateMiddle()
-
 }

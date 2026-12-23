@@ -54,7 +54,6 @@ func (DemoModel) Stream(_ context.Context, request models.ModelRequest) (models.
 	lastUser := ""
 	hasToolResult := false
 	for _, message := range slices.Backward(request.Messages) {
-
 		if message.Role == models.RoleToolResult {
 			hasToolResult = true
 		}

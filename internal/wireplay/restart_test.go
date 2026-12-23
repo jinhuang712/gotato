@@ -43,6 +43,7 @@ const chatStop = "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]
 // last script repeats. It records the body of every request.
 type cutServer struct {
 	*httptest.Server
+
 	mu      sync.Mutex
 	bodies  []string
 	scripts []cutScript

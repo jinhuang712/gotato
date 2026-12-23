@@ -49,7 +49,6 @@ func (p *contextPage) capacity() {
 			p.capacityHeadline(n, l.window)
 			p.capacityBar(m.ctx, l)
 			p.capacityLegend(n, l)
-
 		})
 	})
 }

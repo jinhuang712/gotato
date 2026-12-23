@@ -41,6 +41,7 @@ type rig struct {
 // from.
 type testConfig struct {
 	Config
+
 	Getenv        func(string) string
 	CatalogSource string
 	ChatGPT       accounts.ChatGPTConfig

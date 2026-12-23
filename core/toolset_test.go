@@ -58,6 +58,7 @@ func TestDeferredToolSetsResolveDuringPrompt(t *testing.T) {
 
 type lazyDescribingSet struct {
 	stubToolSet
+
 	describe func() string
 }
 

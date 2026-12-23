@@ -137,6 +137,7 @@ func (h *Harness) serveLocalDelete(w http.ResponseWriter, r *http.Request, id st
 
 type statusRecorder struct {
 	http.ResponseWriter
+
 	status int
 }
 

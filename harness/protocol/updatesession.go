@@ -51,6 +51,7 @@ func UpdateSession(titleByPerson func(models.SessionID) bool) models.Tool {
 // not shown because the person gave one.
 type updateSession struct {
 	models.Tool
+
 	titleByPerson func(models.SessionID) bool
 }
 

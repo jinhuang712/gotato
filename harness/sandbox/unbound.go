@@ -1,6 +1,7 @@
 package sandbox
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,7 +14,7 @@ import (
 func (s *Sandbox) defaultWorkspaceDir() (string, error) {
 	raw := strings.TrimSpace(s.cfg.DefaultWorkspace)
 	if raw == "" {
-		return "", fmt.Errorf("no default workspace configured")
+		return "", errors.New("no default workspace configured")
 	}
 	abs, err := filepath.Abs(raw)
 	if err != nil {

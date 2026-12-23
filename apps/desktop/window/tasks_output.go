@@ -43,6 +43,7 @@ func firstRow(rows []outputRow) int {
 // outputList is the lines of an output, and where they are scrolled to.
 type outputList struct {
 	*ui.ListElement[outputRow, int]
+
 	at *ui.ScrollState
 }
 

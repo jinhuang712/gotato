@@ -19,6 +19,7 @@ import (
 // counts the asks and says when the first one came.
 type slowRecap struct {
 	windowedEcho
+
 	asks    atomic.Int32
 	started chan struct{}
 	gate    chan struct{}

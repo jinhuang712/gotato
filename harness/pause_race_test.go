@@ -138,6 +138,7 @@ func TestAPauseAndADetachTakeTurns(t *testing.T) {
 // where newDetachRace says until goOn.
 type detachRace struct {
 	*pauseRig
+
 	main, near string
 	goOn       func()
 	detached   chan error

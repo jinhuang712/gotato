@@ -15,6 +15,7 @@ import (
 // follows it anew from the first on, as the Daemon does.
 type follow struct {
 	*rig
+
 	watcher Watcher
 	sent    []core.Event
 }

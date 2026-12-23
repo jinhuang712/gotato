@@ -170,6 +170,7 @@ func TestSessionMutationsRespectTheLock(t *testing.T) {
 // or hung Store during the pre-lock load.
 type blockingGetStore struct {
 	parts
+
 	once    sync.Once
 	started chan struct{}
 }

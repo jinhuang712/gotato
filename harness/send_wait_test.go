@@ -23,6 +23,7 @@ import (
 // their send calls; the model only takes what it is sent.
 type sendGroup struct {
 	*rig
+
 	ids []string
 	// asked holds each message that names a reply_to, once, as a model read it.
 	asked chan contract.AgentEnvelope
@@ -101,6 +102,7 @@ func (g *sendGroup) send(ctx context.Context, from string, args contract.SendArg
 // sendResult is what a send call returned.
 type sendResult struct {
 	models.ToolResult
+
 	text string
 }
 

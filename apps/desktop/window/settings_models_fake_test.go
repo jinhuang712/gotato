@@ -66,6 +66,7 @@ func (d *fakeDaemon) SignInState(context.Context, string) (contract.SignIn, erro
 // Models page asks of it.
 type modelsDaemon struct {
 	*fakeDaemon
+
 	mu      sync.Mutex
 	catalog contract.Catalog
 	models  map[string][]contract.ShownModel

@@ -19,6 +19,7 @@ import (
 // want trials are in it at once, and counts the most that were.
 type meetingAdapter struct {
 	stubAdapter
+
 	want int
 
 	mu       sync.Mutex

@@ -69,6 +69,7 @@ func (s Segment) Numbers() []int {
 // the RecordRef: a Segment a fork inherits names its parent.
 type SegmentSource struct {
 	models.RecordRef
+
 	// FromNumber and ToNumber are the numbers of the first and the last
 	// Entry of the stretch, both included.
 	FromNumber uint64 `json:"from_number,omitempty"`

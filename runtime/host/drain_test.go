@@ -355,6 +355,7 @@ func TestDrainMustWaitForACompactionInFlight(t *testing.T) {
 // write's context ends, as a slow store would.
 type slowBeatStore struct {
 	parts
+
 	hold atomic.Bool
 }
 

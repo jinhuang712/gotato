@@ -21,6 +21,7 @@ import (
 // higher price starts.
 type windowedEcho struct {
 	testkit.EchoModel
+
 	window, tier int
 }
 

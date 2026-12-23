@@ -21,6 +21,7 @@ import (
 // calls wait until release.
 type pausable struct {
 	*host.Runner
+
 	id      string
 	model   *testkit.FakeModel
 	tool    *testkit.FakeTool

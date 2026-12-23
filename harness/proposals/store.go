@@ -33,6 +33,7 @@ type approvalCommit struct {
 
 type queueEntry struct {
 	contract.RuleProposal
+
 	Commit *approvalCommit `json:"commit,omitempty"`
 }
 

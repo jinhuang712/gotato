@@ -135,6 +135,7 @@ func TestAStoppedDaemonsSessionIsSettledOnce(t *testing.T) {
 
 type blockingLoadRecords struct {
 	store.Records
+
 	blockID string
 	entered chan struct{}
 	release chan struct{}
@@ -254,6 +255,7 @@ func TestCrashSettlementRunsThroughRunnerAndKeepsPersonTitle(t *testing.T) {
 
 type hookLoadRecords struct {
 	store.Records
+
 	onLoad func(id string)
 }
 

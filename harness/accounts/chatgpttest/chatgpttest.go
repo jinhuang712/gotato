@@ -56,6 +56,7 @@ type Settings struct {
 // Server is the fake.
 type Server struct {
 	*httptest.Server
+
 	t   testing.TB
 	key *rsa.PrivateKey
 

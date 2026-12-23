@@ -14,6 +14,7 @@ import (
 // field while a key is handled.
 type draft struct {
 	*ui.Signal[string]
+
 	// field is the composer's text area, once the view made it.
 	field *ui.TextAreaElement
 	// back is the earlier message the next one takes the place of.

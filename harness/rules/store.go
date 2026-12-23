@@ -180,7 +180,7 @@ func validateLookupArgs(layer Layer, rootDir, slug string) (string, error) {
 	}
 	absRoot, err := filepath.Abs(rootDir)
 	if err != nil {
-		return "", fmt.Errorf("%w: %v", ErrInvalid, err)
+		return "", fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 	return absRoot, nil
 }

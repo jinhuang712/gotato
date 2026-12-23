@@ -130,6 +130,7 @@ func TestTaskOutputErrors(t *testing.T) {
 // readableExecutor is a remote backend that gives the output of its tasks.
 type readableExecutor struct {
 	fakeSpillExecutor
+
 	log string
 }
 

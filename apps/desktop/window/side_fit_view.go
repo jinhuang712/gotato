@@ -25,6 +25,7 @@ const (
 // which is all the cards follow, and what settles them.
 type fitting struct {
 	kit
+
 	prefs *preferences
 	side  *sidebar
 

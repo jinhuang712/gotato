@@ -42,7 +42,7 @@ func buildProposalCandidate(ruleStore *rules.Store, globalDir string, req Enqueu
 	}
 	slug := strings.TrimSpace(req.Args.ID)
 	if err := rules.ValidSlug(slug); err != nil {
-		return contract.RuleProposal{}, fmt.Errorf("%w: %v", ErrInvalid, err)
+		return contract.RuleProposal{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 	layer, rootDir, err := resolveTarget(req.Args.Scope, globalDir, req.Workspace)
 	if err != nil {

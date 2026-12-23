@@ -52,6 +52,7 @@ var pageOutputs = map[string]string{
 // pageView is a conversation with the page of its background tasks open.
 type pageView struct {
 	*talk
+
 	tasks []contract.TaskInfo
 }
 

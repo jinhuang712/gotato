@@ -31,6 +31,7 @@ type LiveReport struct {
 // ModelCall is what one model call used, cost and took.
 type ModelCall struct {
 	models.Usage
+
 	CostUSD   float64 `json:"cost_usd,omitempty"`
 	ElapsedMS float64 `json:"elapsed_ms"`
 }
@@ -186,6 +187,7 @@ func ownHistory(history []models.Message) []models.Message {
 // taskWindowModel gives a real Model the window a task is played with.
 type taskWindowModel struct {
 	models.Model
+
 	window int
 }
 

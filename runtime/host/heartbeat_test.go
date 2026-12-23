@@ -21,6 +21,7 @@ import (
 // heartbeats reach nothing, and the Liveness row it left is removed.
 type deadStore struct {
 	parts
+
 	dead atomic.Bool
 }
 

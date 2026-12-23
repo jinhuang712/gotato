@@ -240,7 +240,7 @@ func readRules(dir string) (string, error) {
 	case errors.Is(err, fs.ErrNotExist):
 		return "", nil
 	case err != nil:
-		return "", fmt.Errorf("%s cannot be read: %v", path, err)
+		return "", fmt.Errorf("%s cannot be read: %w", path, err)
 	case len(data) > maxRulesBytes:
 		return "", fmt.Errorf("%s is longer than %d bytes", path, maxRulesBytes)
 	}

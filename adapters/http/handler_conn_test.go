@@ -407,6 +407,7 @@ func (m *drainGate) Config() models.ModelConfig { return models.ModelConfig{} }
 // startedModel reports each call of a hanging model as it starts.
 type startedModel struct {
 	hangingModel
+
 	started chan struct{}
 }
 

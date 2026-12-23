@@ -33,6 +33,7 @@ type sessionTools struct {
 // request declares, and which the Model reaches with pick and call.
 type toolRegistry struct {
 	toolCatalog
+
 	rootTools   []toolEntry
 	sources     []ToolSource
 	sourceTools []toolEntry

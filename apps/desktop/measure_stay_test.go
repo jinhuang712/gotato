@@ -77,6 +77,7 @@ func stayHome(t *testing.T, home, provider string) {
 // stay is one window, drawn offscreen in this process, on the real Daemon.
 type stay struct {
 	*view
+
 	daemon *measuredDaemon
 	// fake is the provider, which shares the window's process.
 	fake *wiretest.Server

@@ -24,6 +24,7 @@ const (
 // it, and a switch that counts for it alone.
 type mcpSession struct {
 	kit
+
 	daemon *daemon
 	// changed counts the notices of a change of the servers.
 	changed *ui.Signal[uint64]

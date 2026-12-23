@@ -114,6 +114,7 @@ func TestBusyElsewhereWaitsThenRefuses(t *testing.T) {
 // cut-off instance would.
 type pausableStore struct {
 	parts
+
 	paused atomic.Bool
 }
 
@@ -548,6 +549,7 @@ func TestTakeoverWritesClaimWithNextEpochAndFrom(t *testing.T) {
 // their Liveness rows had expired, so it takes over a Session that is busy.
 type deadHolders struct {
 	parts
+
 	self string
 }
 

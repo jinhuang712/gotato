@@ -223,6 +223,7 @@ func TestCallerCancelReportsCanceled(t *testing.T) {
 // countingStore wraps a Store and counts its loads.
 type countingStore struct {
 	parts
+
 	mu   sync.Mutex
 	gets int
 }

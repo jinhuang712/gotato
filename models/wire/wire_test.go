@@ -72,6 +72,7 @@ func (d *tinyDecoder) Decode(event SSEEvent) ([]models.ModelEvent, bool, error) 
 // records the headers and bodies it saw.
 type tinyServer struct {
 	*httptest.Server
+
 	mu       sync.Mutex
 	headers  []http.Header
 	bodies   []string
@@ -194,7 +195,7 @@ func TestACustomWireReusesTheRetryOfARefusedRequest(t *testing.T) {
 	client = tinyClient(t, server, Connection{})
 	_, err = client.Stream(context.Background(), tinyPrompt("hi"))
 	var gerr *Error
-	if !errors.As(err, &gerr) || gerr.StatusCode != 400 || gerr.Retryable() || server.calls() != 1 {
+	if !errors.As(err, &gerr) || gerr.StatusCode != http.StatusBadRequest || gerr.Retryable() || server.calls() != 1 {
 		t.Fatalf("err = %v, calls = %d", err, server.calls())
 	}
 }

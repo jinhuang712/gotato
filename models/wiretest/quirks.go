@@ -1,6 +1,7 @@
 package wiretest
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -76,7 +77,7 @@ func checkQuirk(name, value string) error {
 // checkCount refuses a value that is not a count.
 func checkCount(name, value string) error {
 	if value == "" {
-		return fmt.Errorf("fakemodel: quirk cached needs a count, as cached=1200")
+		return errors.New("fakemodel: quirk cached needs a count, as cached=1200")
 	}
 	if n, err := strconv.Atoi(value); err != nil || n < 0 {
 		return fmt.Errorf("fakemodel: quirk %s=%q is not a count", name, value)

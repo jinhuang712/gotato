@@ -37,7 +37,7 @@ func TestMarkFrames(t *testing.T) {
 	if got, want := strings.Join(inkOf(markFrame(8)), "/"), ".###./#..../#.###/#...#/.###."; got != want {
 		t.Fatalf("ink %s, want %s", got, want)
 	}
-	for n := range len(markPath) {
+	for n := range markPath {
 		g := markFrame(n)
 		for k, s := range markTrail {
 			p := markPath[(n-k+len(markPath))%len(markPath)]

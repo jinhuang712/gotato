@@ -13,6 +13,7 @@ import (
 // can open a path and show one in Finder, and the paths it was asked to.
 type usedView struct {
 	*cardRig
+
 	opened, revealed []string
 }
 

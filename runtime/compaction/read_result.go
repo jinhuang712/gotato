@@ -42,6 +42,7 @@ func (r ReadBack) resultTool() models.Tool {
 // of a spilled result, so the preview counts the pages the model will find.
 type resultPager struct {
 	models.Tool
+
 	readBack ReadBack
 }
 

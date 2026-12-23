@@ -207,10 +207,10 @@ func (s cliInput) read(ctx context.Context) (cliInputLine, string) {
 	case <-ctx.Done():
 		return cliInputLine{}, "operator interrupted"
 	case line := <-s.lines:
-		switch line.err {
-		case nil:
+		switch {
+		case line.err == nil:
 			return line, ""
-		case io.EOF:
+		case errors.Is(line.err, io.EOF):
 			return line, "operator ended without submitting done"
 		default:
 			return line, "operator input exceeded the line limit or could not be read"

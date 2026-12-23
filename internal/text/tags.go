@@ -43,7 +43,7 @@ func IsTagName(s string) bool {
 	if s == "" {
 		return false
 	}
-	for i := 0; i < len(s); i++ {
+	for i := range len(s) {
 		if !isTagNameChar(s[i]) {
 			return false
 		}
@@ -67,7 +67,7 @@ func EscapeTagsAs(s, lt string) string {
 	}
 	var b strings.Builder
 	last := 0
-	for i := 0; i < len(s); i++ {
+	for i := range len(s) {
 		if s[i] != '<' || !startsTag(s[i+1:]) {
 			continue
 		}

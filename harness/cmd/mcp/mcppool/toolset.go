@@ -15,6 +15,7 @@ import (
 // toolSet pins the tools visible to a Run while sharing the server connection.
 type toolSet struct {
 	*server
+
 	disabled []string
 }
 

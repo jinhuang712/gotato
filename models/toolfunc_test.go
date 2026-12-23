@@ -62,6 +62,7 @@ type embeddedPrivateFields struct {
 
 type withEmbeddedPrivate struct {
 	embeddedPrivateFields
+
 	Name string `json:"name"`
 }
 

@@ -1,8 +1,8 @@
 package window
 
 import (
-	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -93,7 +93,7 @@ func TestUsageOrderAndIdentity(t *testing.T) {
 	for i, req := range original {
 		cells := rows[len(requests)-i].cells
 		cost, ok := r.app.usage.turnCost(req)
-		if !ok || cells[0] != fmt.Sprint(req.Number) || cells[len(cells)-1] != money(cost) {
+		if !ok || cells[0] != strconv.Itoa(req.Number) || cells[len(cells)-1] != money(cost) {
 			t.Fatalf("turn %d with cost %v rendered as %v", req.Number, cost, cells)
 		}
 	}

@@ -73,6 +73,7 @@ func (v *costView) charts(layout ui.Reader[trendLayout], bars func(build func())
 		})
 		type contentPane struct {
 			costPane
+
 			order contentOrder
 		}
 		ui.DynamicOn(func() contentPane { return contentPane{pane(), v.series.Get().order()} }, func(p contentPane) { v.contentLegend(p.costPane, p.order.kinds()) })

@@ -20,6 +20,7 @@ const inspectHeight = 6000
 // that made it.
 type inspected struct {
 	*view
+
 	c     *client.Client
 	model *cachedModel
 }

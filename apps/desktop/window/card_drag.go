@@ -32,6 +32,7 @@ type heldCard string
 // lifting is the card the person drags.
 type lifting struct {
 	kit
+
 	prefs *preferences
 	room  *roomView
 	// view is where the cards stand.

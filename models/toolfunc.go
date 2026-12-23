@@ -122,6 +122,7 @@ func ToolWithEffect(tool Tool, effect ToolEffect) Tool {
 
 type effectTool struct {
 	Tool
+
 	effect ToolEffect
 }
 

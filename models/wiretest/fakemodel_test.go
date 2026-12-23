@@ -358,7 +358,7 @@ func TestRequestsAreRecorded(t *testing.T) {
 		t.Fatalf("%d requests", len(got))
 	}
 	r := got[0]
-	if r.API != wiretest.APIResponses || r.Method != "POST" || r.Path != "/v1/responses" || r.Header.Get("session-id") != "s1" ||
+	if r.API != wiretest.APIResponses || r.Method != http.MethodPost || r.Path != "/v1/responses" || r.Header.Get("session-id") != "s1" ||
 		r.JSON["prompt_cache_key"] != "k1" || r.UserText != "record me" || r.Status != 200 || r.Outcome != "ok" || len(r.Body) == 0 {
 		t.Fatalf("recorded %+v", r)
 	}
@@ -378,7 +378,7 @@ func TestAuthAndMalformedToolLoopsAreRefused(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = resp.Body.Close()
-		if resp.StatusCode != 401 {
+		if resp.StatusCode != http.StatusUnauthorized {
 			t.Errorf("%s without key: %d", api.name, resp.StatusCode)
 		}
 	}

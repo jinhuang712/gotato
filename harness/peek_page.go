@@ -36,6 +36,7 @@ const (
 // Session has, which is more than Text holds for a result that was spilled.
 type peekEntry struct {
 	contract.PeekEntry
+
 	bytes int
 }
 

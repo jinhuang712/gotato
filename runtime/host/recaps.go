@@ -176,6 +176,7 @@ func (c *recaps) carry(compactor compaction.Compactor, rec *record.Record) compa
 // carriedRecap is a RecapWriter that asks through a recaps.
 type carriedRecap struct {
 	compaction.RecapWriter
+
 	calls *recaps
 	rec   *record.Record
 }
@@ -190,6 +191,7 @@ func (w carriedRecap) WriteRecap(ctx context.Context, request compaction.RecapRe
 // carriedMerge is a carriedRecap whose writer also writes the Recap of a merge.
 type carriedMerge struct {
 	carriedRecap
+
 	merger compaction.MergeRecapWriter
 }
 

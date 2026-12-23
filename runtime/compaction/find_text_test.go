@@ -165,6 +165,7 @@ func TestARecapHasTheModelsOwnOutputLimit(t *testing.T) {
 // limited is a model with an output limit of its own.
 type limited struct {
 	*testkit.FakeModel
+
 	output uint32
 }
 

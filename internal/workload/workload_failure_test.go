@@ -158,6 +158,7 @@ func (t rigTool) Execute(ctx context.Context, _ models.ToolUse, _ models.ToolPro
 type flakyStore struct {
 	store.Records
 	store.Liveness
+
 	mu     sync.Mutex
 	writes int
 	failAt int
@@ -583,6 +584,7 @@ func unrepaired(messages []models.Message) []models.Message {
 type faultStore struct {
 	store.Records
 	store.Liveness
+
 	crashAfter int
 	rec        bool
 

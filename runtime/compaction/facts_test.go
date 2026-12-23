@@ -2,6 +2,7 @@ package compaction_test
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -74,7 +75,7 @@ func TestFactBudgetKeepsWholeNewestBlock(t *testing.T) {
 	f := newFixture(t)
 	c := compaction.Compactor{Builder: factBuilder{}, SegmentBudgetTokens: 1 << 20, Cut: compaction.TailBudget{TailTokens: 1}}
 	for i := 1; i <= 2; i++ {
-		run := fmt.Sprint(i)
+		run := strconv.Itoa(i)
 		f.user(run, "a question", i*10)
 		f.calls(run, "", i*10+1, nil, fmt.Sprintf(`c%d orders.lookup {"tool_call_recap":"check status"}`, i))
 		f.reply(run, "done", i*10+2)

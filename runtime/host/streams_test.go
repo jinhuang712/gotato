@@ -290,6 +290,7 @@ func TestSessionStreamSnippetReadsTheFinalReply(t *testing.T) {
 // loadCounter counts Load calls.
 type loadCounter struct {
 	parts
+
 	loads atomic.Int64
 }
 
@@ -482,6 +483,7 @@ func TestOpenStreamEndsWhenItsSessionIsCreatedAgain(t *testing.T) {
 // when the call has started.
 type gatedLog struct {
 	parts
+
 	armed   atomic.Bool
 	entered chan struct{}
 	release chan struct{}

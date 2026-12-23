@@ -54,6 +54,7 @@ func TestFromDocumentGivesTheRecordANewEpoch(t *testing.T) {
 // failingStore fails the calls it is asked to, with a plain error.
 type failingStore struct {
 	*store.MemoryStore
+
 	create, load bool
 }
 
@@ -106,6 +107,7 @@ func TestCreateWriterAndOpenWriterClassifyStoreErrors(t *testing.T) {
 // the Record, before it answers: the Record moves under the Load.
 type movingStore struct {
 	*store.MemoryStore
+
 	holder *store.Writer
 	moved  bool
 }

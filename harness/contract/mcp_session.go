@@ -16,6 +16,7 @@ type SessionMCPServerList struct {
 // SessionMCPServer is one server as a Session has it.
 type SessionMCPServer struct {
 	MCPServerInfo
+
 	// Off says the server is turned off for this Session. A server that is
 	// Disabled is off for every Session, whatever Off says.
 	Off bool `json:"off,omitempty"`

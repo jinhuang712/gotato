@@ -17,6 +17,7 @@ const liftedMost = 320
 // groups of its kind.
 type ordering struct {
 	kit
+
 	prefs *preferences
 	side  *sidebar
 

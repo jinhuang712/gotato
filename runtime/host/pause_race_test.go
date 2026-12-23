@@ -18,6 +18,7 @@ import (
 // slowLoad holds the first Load after hold is set until proceed closes.
 type slowLoad struct {
 	parts
+
 	mu      sync.Mutex
 	entered chan struct{}
 	proceed chan struct{}

@@ -23,6 +23,7 @@ type taskPane struct {
 // each time the page opens.
 type tasksView struct {
 	kit
+
 	daemon *daemon
 	card   *taskCard
 

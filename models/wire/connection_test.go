@@ -16,6 +16,7 @@ import (
 // headers of the last request.
 type headerServer struct {
 	*httptest.Server
+
 	mu   sync.Mutex
 	last http.Header
 }

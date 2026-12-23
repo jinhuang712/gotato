@@ -43,7 +43,7 @@ func setScenario(ctx context.Context, c *client.Client, name string, args []stri
 	}
 	fs := scenarioFlags(&s)
 	if err := fs.Parse(args); err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrUsage, err)
+		return nil, fmt.Errorf("%w: %w", ErrUsage, err)
 	}
 	if fs.NArg() > 0 || !known && fs.NFlag() == 0 {
 		return nil, fmt.Errorf("%w: use scenarios set NAME with --model, --effort, --context or --description", ErrUsage)

@@ -188,6 +188,7 @@ func TestTheSwitchOfAServerRefuses(t *testing.T) {
 // readRecords counts how often a Record is read.
 type readRecords struct {
 	*store.MemoryStore
+
 	reads atomic.Int32
 }
 
@@ -256,6 +257,7 @@ func TestAScheduledSessionHasTheSwitchOfItsParent(t *testing.T) {
 // and late, whose data another one can take over.
 type scheduleRig struct {
 	*rig
+
 	clk     *fakeClock
 	dir     string
 	servers map[string]*fakeServer

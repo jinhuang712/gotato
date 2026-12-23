@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -17,7 +18,7 @@ func parsePathsField(val string, lines []string, start int) ([]string, int, erro
 		raw, idx, err = parseBlockList(lines, start)
 	}
 	if err != nil {
-		return nil, idx, fmt.Errorf("%w: paths: %v", ErrInvalid, err)
+		return nil, idx, fmt.Errorf("%w: paths: %w", ErrInvalid, err)
 	}
 	out, err := validatePathGlobs(raw)
 	if err != nil {
@@ -46,7 +47,7 @@ func parseBlockList(lines []string, start int) ([]string, int, error) {
 		idx = j
 	}
 	if len(raw) == 0 {
-		return nil, idx, fmt.Errorf("expected at least one path glob item (use paths: [] for always-on)")
+		return nil, idx, errors.New("expected at least one path glob item (use paths: [] for always-on)")
 	}
 	return raw, idx, nil
 }
@@ -64,7 +65,7 @@ func validatePathGlobs(raw []string) ([]string, error) {
 	out := make([]string, 0, len(raw))
 	for _, pat := range raw {
 		if err := ValidateGlob(pat); err != nil {
-			return nil, fmt.Errorf("%w: paths: %v", ErrInvalid, err)
+			return nil, fmt.Errorf("%w: paths: %w", ErrInvalid, err)
 		}
 		out = append(out, pat)
 	}
@@ -73,7 +74,7 @@ func validatePathGlobs(raw []string) ([]string, error) {
 
 func parseFlowList(val string) ([]string, error) {
 	if !strings.HasPrefix(val, "[") || !strings.HasSuffix(val, "]") {
-		return nil, fmt.Errorf("must be a YAML list")
+		return nil, errors.New("must be a YAML list")
 	}
 	inner := strings.TrimSpace(val[1 : len(val)-1])
 	if inner == "" {
@@ -100,12 +101,12 @@ func splitFlowItems(inner string) ([]string, error) {
 		cur strings.Builder
 		qs  quoteState
 	)
-	for i := 0; i < len(inner); i++ {
+	for i := range len(inner) {
 		ch := inner[i]
 		if qs.quote == 0 && ch == ',' {
 			tok := strings.TrimSpace(cur.String())
 			if tok == "" {
-				return nil, fmt.Errorf("empty item in paths list")
+				return nil, errors.New("empty item in paths list")
 			}
 			out = append(out, tok)
 			cur.Reset()
@@ -115,11 +116,11 @@ func splitFlowItems(inner string) ([]string, error) {
 		cur.WriteByte(ch)
 	}
 	if qs.quote != 0 {
-		return nil, fmt.Errorf("unterminated quote in paths list")
+		return nil, errors.New("unterminated quote in paths list")
 	}
 	last := strings.TrimSpace(cur.String())
 	if last == "" {
-		return nil, fmt.Errorf("empty item in paths list")
+		return nil, errors.New("empty item in paths list")
 	}
 	return append(out, last), nil
 }

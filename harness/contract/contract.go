@@ -146,6 +146,7 @@ type ToolCallRecapArgs struct {
 // ReadArgs are the arguments of ToolRead.
 type ReadArgs struct {
 	ToolCallRecapArgs
+
 	Path   string `json:"path" description:"Path of the file to read, absolute or relative to the workspace"`
 	Offset int    `json:"offset,omitempty" description:"Line to start at, counted from 1"`
 	Limit  int    `json:"limit,omitempty" description:"Most lines to return"`
@@ -154,6 +155,7 @@ type ReadArgs struct {
 // WriteArgs are the arguments of ToolWrite.
 type WriteArgs struct {
 	ToolCallRecapArgs
+
 	Path    string `json:"path" description:"Path of the file to write, absolute or relative to the workspace"`
 	Content string `json:"content" description:"The whole content of the file, or with append the text to add at its end"`
 	Append  bool   `json:"append,omitempty" description:"Add content at the end of the file, after its last byte, instead of replacing it; a missing file is created"`
@@ -164,6 +166,7 @@ type WriteArgs struct {
 // its own format, so several replacements are several calls.
 type EditArgs struct {
 	ToolCallRecapArgs
+
 	Path       string `json:"path" description:"Path of the file to edit, absolute or relative to the workspace"`
 	OldText    string `json:"old_text" description:"Text to find, exactly as it is in the file, with its whitespace and line breaks"`
 	NewText    string `json:"new_text" description:"Text that replaces old_text"`
@@ -173,6 +176,7 @@ type EditArgs struct {
 // BashArgs are the arguments of ToolBash.
 type BashArgs struct {
 	ToolCallRecapArgs
+
 	Command    string `json:"command" description:"Shell command to run in the workspace"`
 	Timeout    int    `json:"timeout,omitempty" description:"Seconds before the command is stopped"`
 	Background bool   `json:"background,omitempty" description:"Start the command as a background task and return at once"`
@@ -182,6 +186,7 @@ type BashArgs struct {
 // sent is the tool's to decide.
 type ViewArgs struct {
 	ToolCallRecapArgs
+
 	Path   string      `json:"path" description:"Image file, absolute or relative to the workspace"`
 	Region *ViewRegion `json:"region,omitempty" description:"Part to look at, in percent of the image from its top-left corner. Default: the whole image"`
 	// Inspect answers what the call would send, and sends no image.
@@ -200,12 +205,14 @@ type ViewRegion struct {
 // WebSearchArgs are the arguments of ToolWebSearch.
 type WebSearchArgs struct {
 	ToolCallRecapArgs
+
 	Query string `json:"query" description:"What to search for, in the words a page about it would use"`
 }
 
 // WebFetchArgs are the arguments of ToolWebFetch.
 type WebFetchArgs struct {
 	ToolCallRecapArgs
+
 	URL string `json:"url" description:"The http or https address to read"`
 }
 

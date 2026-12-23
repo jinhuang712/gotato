@@ -30,6 +30,7 @@ type callerKey struct{}
 // anyone else.
 type refusingStore struct {
 	parts
+
 	entered, proceed chan struct{}
 	block            atomic.Bool
 }
@@ -736,6 +737,7 @@ func TestEveryStepIsStoredBeforeTheNext(t *testing.T) {
 // instance's death right after a tool starts would.
 type crashingStore struct {
 	parts
+
 	mu      sync.Mutex
 	crashed bool
 }

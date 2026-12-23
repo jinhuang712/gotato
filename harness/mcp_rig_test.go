@@ -193,6 +193,7 @@ func (s *fakeServer) waitAsked(t *testing.T) {
 // ToolProvider gives it.
 type servedTool struct {
 	models.Tool
+
 	spec models.ToolSpec
 }
 

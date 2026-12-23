@@ -100,6 +100,7 @@ func suggestedIn(list []contract.RuleProposal, session string) []contract.RulePr
 // and where it stands among those of the open conversation.
 type suggestion struct {
 	contract.RuleProposal
+
 	at, of int
 }
 

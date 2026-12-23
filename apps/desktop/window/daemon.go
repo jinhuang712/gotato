@@ -14,6 +14,7 @@ var errNoDaemon = errors.New("the Daemon did not start")
 type daemon struct {
 	// Backend holds the calls. It is nil for a window with nothing behind it.
 	Backend
+
 	// ctx ends when the window closes, and with it every call.
 	ctx context.Context
 	// post runs a function on the UI thread and redraws. It also takes back

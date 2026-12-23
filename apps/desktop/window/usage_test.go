@@ -16,6 +16,7 @@ import (
 // holds, and the cache ends an hour after that request.
 type quietRig struct {
 	*cardRig
+
 	clock time.Duration
 }
 

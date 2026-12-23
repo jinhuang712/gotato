@@ -19,6 +19,7 @@ import (
 // needs no number.
 type handed struct {
 	contract.Attachment
+
 	key   string
 	alone bool
 }
@@ -43,6 +44,7 @@ func (f handed) number() string {
 // takes its file out, and undoing that puts it back.
 type handing struct {
 	kit
+
 	draft  *draft
 	convs  *conversations
 	thumbs *thumbs
