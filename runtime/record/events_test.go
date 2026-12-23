@@ -158,7 +158,7 @@ func TestRingBufferKeepsNewestInOrder(t *testing.T) {
 
 // A Session over a Record that is not stored can read again only the Events its
 // window holds. A stream that starts before the window says so, with
-// ErrEventsLost, where it used to start at the window as if nothing was missing.
+// ErrEventsLost, and does not start at the window as if nothing was missing.
 func TestStreamBeforeTheWindowOfAnUnstoredRecordIsLost(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

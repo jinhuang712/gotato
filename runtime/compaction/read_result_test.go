@@ -52,9 +52,16 @@ func newSpillFixture(t *testing.T, id string) *spillFixture {
 	return &spillFixture{t: t, store: st, writer: writer}
 }
 
-// call runs one prompt in which the model calls demo.read once (call ID id) and
-// then answers. The tool returns body.
+// call is callPaged with the default page.
 func (f *spillFixture) call(id, body string) []models.ModelRequest {
+	f.t.Helper()
+	return f.callPaged(id, body, 0)
+}
+
+// callPaged runs one prompt in which the model calls demo.read once (call ID id)
+// and then answers, with a ReadBack whose page is page bytes. The tool returns
+// body.
+func (f *spillFixture) callPaged(id, body string, page int) []models.ModelRequest {
 	f.t.Helper()
 	model := testkit.NewFuncModel(func(_ context.Context, request models.ModelRequest) (testkit.Script, error) {
 		if len(testkit.ToolResults(request)) > 0 && request.Messages[len(request.Messages)-1].Role == models.RoleToolResult {
@@ -64,7 +71,7 @@ func (f *spillFixture) call(id, body string) []models.ModelRequest {
 	})
 	session, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTranscript(f.writer),
 		core.WithTools(testkit.NewFakeTool("demo.read", body)),
-		core.WithReadBack(readBackOf(f.writer.Record(), f.store, 0)))
+		core.WithReadBack(readBackOf(f.writer.Record(), f.store, page)))
 	if err != nil {
 		f.t.Fatal(err)
 	}

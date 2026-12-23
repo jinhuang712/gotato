@@ -10,32 +10,8 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/compaction"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 )
-
-// callPaged is spillFixture.call with a ReadBack whose page is page bytes.
-func (f *spillFixture) callPaged(id, body string, page int) []models.ModelRequest {
-	f.t.Helper()
-	model := testkit.NewFuncModel(func(_ context.Context, request models.ModelRequest) (testkit.Script, error) {
-		if len(testkit.ToolResults(request)) > 0 && request.Messages[len(request.Messages)-1].Role == models.RoleToolResult {
-			return testkit.Text("done"), nil
-		}
-		return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID(id), ToolID: "demo.read", Arguments: []byte(`{}`)}), nil
-	})
-	session, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTranscript(f.writer),
-		core.WithTools(testkit.NewFakeTool("demo.read", body)),
-		core.WithReadBack(readBackOf(f.writer.Record(), f.store, page)))
-	if err != nil {
-		f.t.Fatal(err)
-	}
-	defer func() { _ = session.Close(context.Background()) }()
-	result, err := session.Prompt(context.Background(), models.UserMessage("go "+id))
-	if err != nil || result.Status != core.RunStatusCompleted {
-		f.t.Fatalf("Run = %+v, err = %v", result, err)
-	}
-	return model.Requests()
-}
 
 // pagesOf reads "Page n of N" from the head of a read tool's result and
 // returns N, and the bytes of the page's text, after the head and before the
@@ -58,8 +34,7 @@ func pagesOf(t *testing.T, out string) (total, pageBytes int) {
 
 // The page size has one owner, the ReadBack: with a page that is not the
 // default, the spill threshold, the pages the preview counts and the pages of
-// read_result and read_segment all use it. Before, the spill used a fixed
-// 32 KiB while a read tool could page by another size.
+// read_result and read_segment all use it.
 func TestOnePageSizeOwnsTheSpillThePreviewAndBothReadTools(t *testing.T) {
 	t.Parallel()
 	const page = 2048

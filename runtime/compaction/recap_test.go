@@ -46,8 +46,8 @@ func (f *fixture) contextOf(calls *int) func(context.Context) (models.ModelReque
 }
 
 // The demo model answers both asks, the Recap of a stretch and the one Recap
-// of several, with a Recap that passes ValidateRecap; the merge used to be
-// answered as chat and failed as recap_failed.
+// of several, with a Recap that passes ValidateRecap: a merge answered as chat
+// would fail as recap_failed.
 func TestTheDemoModelAnswersTheRecapAndTheMergeAsk(t *testing.T) {
 	t.Parallel()
 	writer := compaction.ModelRecap{Model: testkit.DemoModel{}}

@@ -1,11 +1,13 @@
 package record_test
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
@@ -56,4 +58,22 @@ func segmentStores(t *testing.T) map[string]store.Records {
 		t.Fatal(err)
 	}
 	return map[string]store.Records{"memory": store.NewMemoryStore(), "file": files}
+}
+
+// throughJSON is rec written as a Document in JSON and read back.
+func throughJSON(t *testing.T, rec *record.Record) *record.Record {
+	t.Helper()
+	data, err := json.Marshal(rec.Snapshot())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc record.Document
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	back, err := record.FromDocument(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return back
 }

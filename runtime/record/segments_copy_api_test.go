@@ -2,7 +2,6 @@ package record_test
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/jinhuang712/gotato/internal/journaltest"
@@ -78,18 +77,7 @@ func TestADocumentKeepsSegments(t *testing.T) {
 	if err := rec.CheckpointSegments(core.CompactionWhyOnDemand, []int{1}, rec.Tail(), nil); err != nil {
 		t.Fatal(err)
 	}
-	data, err := json.Marshal(rec.Snapshot())
-	if err != nil {
-		t.Fatal(err)
-	}
-	var doc record.Document
-	if err := json.Unmarshal(data, &doc); err != nil {
-		t.Fatal(err)
-	}
-	back, err := record.FromDocument(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
+	back := throughJSON(t, rec)
 	if len(back.Segments()) != 1 || back.Len() != rec.Len() || back.NextSegment() != 2 {
 		t.Fatalf("loaded: %d Segments, %d Messages", len(back.Segments()), back.Len())
 	}
@@ -113,19 +101,7 @@ func TestLoadReadsTheLargestListedSegmentNumber(t *testing.T) {
 	if rec.NextSegment() != 3 {
 		t.Fatalf("NextSegment = %d, want 3", rec.NextSegment())
 	}
-	doc := rec.Snapshot()
-	data, err := json.Marshal(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var back record.Document
-	if err := json.Unmarshal(data, &back); err != nil {
-		t.Fatal(err)
-	}
-	loaded, err := record.FromDocument(back)
-	if err != nil {
-		t.Fatal(err)
-	}
+	loaded := throughJSON(t, rec)
 	if loaded.NextSegment() != 2 {
 		t.Fatalf("NextSegment after Load = %d, want 2, one more than the largest listed Segment", loaded.NextSegment())
 	}

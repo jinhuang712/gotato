@@ -156,18 +156,7 @@ func TestRunIDSurvivesTheRecord(t *testing.T) {
 			}
 			sameRunIDs(t, "stored fork", stored.Messages(), "run-a", "run-a", "run-b", "")
 
-			data, err := json.Marshal(reopened.Snapshot())
-			if err != nil {
-				t.Fatal(err)
-			}
-			var doc record.Document
-			if err := json.Unmarshal(data, &doc); err != nil {
-				t.Fatal(err)
-			}
-			back, err := record.FromDocument(doc)
-			if err != nil {
-				t.Fatal(err)
-			}
+			back := throughJSON(t, reopened)
 			sameRunIDs(t, "document", back.Messages(), "run-a", "run-a", "run-b", "")
 		})
 	}
