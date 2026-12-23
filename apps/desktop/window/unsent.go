@@ -3,26 +3,25 @@ package window
 import (
 	"cmp"
 	"slices"
+	"strings"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// unsent is a message that the Daemon refused, with why. session is the
-// conversation it was for, and "" says a new one, which was not made.
+// unsent is a message that the Daemon refused or that the person took out of
+// the queue, with why. session is the conversation it was for, and "" says a
+// new one, which was not made.
 type unsent struct {
 	session, text, why string
 	files              []contract.Attachment
 }
 
-// giveBack gives a refused message back to the person: into the composer,
-// files and all, over what they typed since, with the reason over it. While
-// they are in another conversation it waits in a line of its own.
+// giveBack gives a refused message back to the person, with the reason over
+// the composer that takes it up.
 func (a *App) giveBack(m unsent) {
-	if a.convs.selected.Peek() != m.session {
-		// [DATA-LOSS] the composer holds what the person types for another conversation.
-		a.unsent.Update(func(all []unsent) []unsent { return append(slices.Clone(all), m) })
+	if !a.takeUp(m) {
 		return
 	}
 	problem := a.problem
@@ -30,7 +29,24 @@ func (a *App) giveBack(m unsent) {
 		problem = cv.problem
 	}
 	problem.Set(m.why)
-	a.takeUp(m.text, m.files)
+}
+
+// takeUp puts a message that was not sent in the composer, files and all, over
+// what the person typed since, and reports whether it did. While they are in
+// another conversation or edit an earlier message it waits in a line of its own.
+func (a *App) takeUp(m unsent) bool {
+	if a.convs.selected.Peek() != m.session || a.back.Peek().edits {
+		// [DATA-LOSS] the composer holds what the person types for another message.
+		a.unsent.Update(func(all []unsent) []unsent { return append(slices.Clone(all), m) })
+		return false
+	}
+	text := a.handing.adopt(m.text, m.files)
+	if typed := a.draft.Peek(); strings.TrimSpace(typed) != "" {
+		text += "\n\n" + typed
+	}
+	a.write(text)
+	a.focusComposer()
+	return true
 }
 
 // unsentHere is the refused messages that the window shows: those of the open
@@ -63,8 +79,8 @@ func (a *App) unsentText() string {
 	return cmp.Or(here[0].why, sentence(failedToSend))
 }
 
-// givenBack builds the line for the messages that were refused while the
-// person was elsewhere.
+// givenBack builds the line for the messages that could not go back into the
+// composer as they came.
 func (a *App) givenBack() {
 	ui.Show(func() bool { return len(a.unsentHere()) > 0 }, func() {
 		a.lostLine("unsent", a.unsentText, func() bool { return true }, a.restoreUnsent, func() { a.dismissUnsent() })
@@ -79,7 +95,7 @@ func (a *App) restoreUnsent() {
 		a.startNew()
 	}
 	for _, m := range slices.Backward(back) {
-		a.takeUp(m.text, m.files)
+		a.takeUp(m)
 	}
 }
 

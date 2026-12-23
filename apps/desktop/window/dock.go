@@ -172,7 +172,14 @@ func (a *App) lostLine(key string, text func() string, restorable func() bool, r
 		a.mark(iconDropped, a.look.text2, toolIconSize)
 		ui.Text(text).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		ui.Show(restorable, func() {
-			a.textButton("restore-"+key, "Restore draft", nil, nil).OnClick(restore)
+			editing := func() bool { return a.back.Get().edits }
+			// [DATA-LOSS] a restored text would go into the message that the person edits, and with it when they cancel.
+			a.textButton("restore-"+key, "Restore draft", nil, nil).Disabled(editing).Style(s.Disabled(s.Opacity(alphaMuted))).Tooltip(func() string {
+				if editing() {
+					return "Finish or cancel the edit first"
+				}
+				return ""
+			}).OnClick(restore)
 		})
 		a.iconButton("dismiss-"+key, iconClose, "Dismiss").OnClick(dismiss)
 	})
@@ -183,7 +190,7 @@ func (a *App) lostLine(key string, text func() string, restorable func() bool, r
 func (a *App) restoreLost() {
 	for _, message := range slices.Backward(a.convs.dropped()) {
 		if message.Text != "" {
-			a.takeUp(message.Text, message.Files)
+			a.takeUp(unsent{session: a.convs.selected.Peek(), text: message.Text, files: message.Files})
 		}
 	}
 	a.clearDropped()

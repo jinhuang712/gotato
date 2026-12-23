@@ -7,6 +7,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
 // follow is one conversation whose Events the test sends, each time the window
@@ -107,4 +108,101 @@ func TestADroppedMessageOutlivesALookElsewhere(t *testing.T) {
 		f.back(cv)
 		f.restored("my follow-up")
 	})
+}
+
+// earlier opens s1 and edits an earlier message of it, over a draft.
+func (r *rig) earlier(t *testing.T) *conversation {
+	t.Helper()
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}, {ID: "s2", Title: "Another"}})
+	r.app.open("s1")
+	cv := r.app.convs.byID["s1"]
+	r.until("s1 is read", func() bool { return cv.read.Peek() })
+	r.tt.Type("a draft")
+	r.edits()
+	return cv
+}
+
+func (r *rig) edits() {
+	r.app.editMessage(&timeline.Item{ID: "m1", Message: "m1", Text: "earlier text"})
+	settle(r.tt)
+}
+
+// While the person edits an earlier message the composer is taken, so a message
+// that was not sent waits in its line until the edit is over.
+func TestAMessageNotSentWaitsForTheEdit(t *testing.T) {
+	waits := func(t *testing.T, r *rig) {
+		t.Helper()
+		if got := r.app.draft.Peek(); got != "earlier text" {
+			t.Errorf("the edit holds %q", got)
+		}
+		r.clickNamed("Restore draft")
+		settle(r.tt)
+		if got := r.app.draft.Peek(); got != "earlier text" {
+			t.Errorf("Restore draft writes %q into the edit", got)
+		}
+		r.clickNamed("Cancel")
+		settle(r.tt)
+	}
+	t.Run("refused before the edit", func(t *testing.T) {
+		r := newRig(t)
+		r.earlier(t)
+		r.app.unsent.Set([]unsent{{session: "s1", text: "refused", why: "Why it was."}})
+		settle(r.tt)
+		waits(t, r)
+		r.restored("refused\n\na draft")
+	})
+	t.Run("the first of a new conversation", func(t *testing.T) {
+		r := newRig(t)
+		r.earlier(t)
+		r.app.unsent.Set([]unsent{{text: "refused", why: "Why it was."}})
+		settle(r.tt)
+		waits(t, r)
+		r.restored("refused\n\na draft")
+	})
+	t.Run("refused during the edit", func(t *testing.T) {
+		r := newRig(t)
+		r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+		r.app.open("s1")
+		r.until("s1 is read", func() bool { return r.app.convs.byID["s1"].read.Peek() })
+		r.daemon.slow = make(chan error)
+		r.say("just sent", 0)
+		r.edits()
+		r.daemon.slow <- errRefused
+		r.until("the refusal shows", func() bool { return r.shows(errRefused.Message) })
+		waits(t, r)
+		r.restored("just sent")
+	})
+	t.Run("dropped before the edit", func(t *testing.T) {
+		f, _ := newFollow(t)
+		f.stop()
+		f.until("the line shows", func() bool { return f.shows("Restore draft") })
+		f.edits()
+		waits(t, f.rig)
+		f.restored("my follow-up")
+	})
+	t.Run("taken back from the queue", func(t *testing.T) {
+		k := newQueue(t, core.MessageSourceFollowUp)
+		k.edits()
+		k.pressOn("q1", "Edit")
+		k.asked(1)
+		k.until("the message is back", func() bool { return k.shows("Restore draft") })
+		waits(t, k.rig)
+		k.restored("text of q1")
+	})
+}
+
+// A queued message taken back while the person opens another conversation waits
+// for them in its own.
+func TestAMessageTakenBackElsewhere(t *testing.T) {
+	k := newQueue(t, core.MessageSourceFollowUp)
+	k.app.convs.sessions.Update(func(all []contract.SessionInfo) []contract.SessionInfo {
+		return append(all, contract.SessionInfo{ID: "s2", Title: "Another"})
+	})
+	k.app.editQueued("q1")
+	k.app.open("s2")
+	k.asked(1)
+	k.until("the message waits", func() bool { return len(k.app.unsent.Peek()) == 1 })
+	if got := k.app.draft.Peek(); got != "" {
+		t.Errorf("the composer of another conversation holds %q", got)
+	}
 }

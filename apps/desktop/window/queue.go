@@ -2,7 +2,6 @@ package window
 
 import (
 	"context"
-	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -103,17 +102,21 @@ func (a *App) queueButtons(m timeline.Queued) {
 
 // editQueued takes a queued message back into the composer.
 func (a *App) editQueued(id models.MessageID) {
-	a.withdraw(id, func(text string) { a.takeUp(contract.SplitAttachments(text)) })
+	a.withdraw(id, func(session, text string) {
+		m := unsent{session: session, why: "You took this message out of the queue."}
+		m.text, m.files = contract.SplitAttachments(text)
+		a.takeUp(m)
+	})
 }
 
 // removeQueued takes a queued message back for good.
 func (a *App) removeQueued(id models.MessageID) {
-	a.withdraw(id, func(string) {})
+	a.withdraw(id, func(_, _ string) {})
 }
 
 // withdraw takes a queued message of the open conversation back, and hands
-// its text to then.
-func (a *App) withdraw(id models.MessageID, then func(text string)) {
+// the conversation and the text to then.
+func (a *App) withdraw(id models.MessageID, then func(session, text string)) {
 	cv := a.convs.current()
 	if cv == nil || a.daemon.Backend == nil {
 		return
@@ -123,22 +126,11 @@ func (a *App) withdraw(id models.MessageID, then func(text string)) {
 	}, func(back contract.Withdrawn, err error) {
 		switch {
 		case err == nil:
-			then(back.Text)
+			then(cv.id, back.Text)
 		case client.IsCode(err, string(models.CodeInvalidState)):
 			// The Agent took the message first, and the conversation shows it.
 		default:
 			cv.problem.Set(problemOf("The message could not be taken back", err))
 		}
 	})
-}
-
-// takeUp puts a message that was not sent in the composer, over what the
-// person is typing.
-func (a *App) takeUp(text string, files []contract.Attachment) {
-	text = a.handing.adopt(text, files)
-	if typed := a.draft.Peek(); strings.TrimSpace(typed) != "" {
-		text += "\n\n" + typed
-	}
-	a.write(text)
-	a.focusComposer()
 }
