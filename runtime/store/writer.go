@@ -109,7 +109,7 @@ func OpenWriter(ctx context.Context, store Records, id, instance string, options
 			return nil, err
 		}
 	}
-	takeOver(loaded.rec, instance, config.why(busy), running)
+	takeOver(loaded.rec, instance, config.why(busy))
 	w := newWriter(store, loaded.rec, config)
 	w.stats.Load = loaded.took
 	return w.begin(ctx, config)

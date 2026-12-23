@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
@@ -93,7 +92,7 @@ func clone(entries []Entry, id string, drop []string) (*Record, error) {
 		// [DATA-LOSS] the Run may be going on elsewhere, so the copy can say neither that it ended nor what its tool calls did.
 		return nil, models.ErrorOf(models.CodeBusy, "record: a Run of the Session has not ended")
 	}
-	s.finishClone(drop)
+	s.settleClone(drop)
 	return s, nil
 }
 
@@ -105,7 +104,7 @@ func cloneAt(entries []Entry, id string, drop []string) (*Record, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.finishClone(drop)
+	s.settleClone(drop)
 	return s, nil
 }
 
@@ -136,59 +135,16 @@ func prepareClone(entries []Entry, id string) (*Record, error) {
 	return s, nil
 }
 
-func (s *Record) finishClone(drop []string) {
-	s.dropQueued(core.DropWhyForked)
-	if s.totals.running != "" {
-		// [DATA-LOSS] a streaming reply cut by a mid-Run fork is stored as a Cut-off reply with its notice so later loads and models read it consistently.
-		for _, message := range s.left.cutOff {
-			s.tellCutOff(message)
+// settleClone settles what was open where the clone was cut, and drops the
+// waiting notices of the kinds in drop.
+func (s *Record) settleClone(drop []string) {
+	how := forked()
+	s.settle(how)
+	for _, notice := range slices.Clone(s.notices) {
+		if slices.Contains(drop, notice.Kind) {
+			s.commit(core.MessageDropped{Header: s.header(), MessageID: notice.MessageID, Source: core.MessageSourceNotice, Why: how.why})
 		}
-		s.left.cutOff = nil
-		s.commitForkedRepairs(s.totals.running)
-		s.interruptRun(s.totals.running)
 	}
-	s.notices = slices.DeleteFunc(s.notices, func(n core.PendingNotice) bool {
-		dropped := slices.Contains(drop, n.Kind)
-		if dropped {
-			s.queue(core.MessageDropped{Header: s.header(), MessageID: n.MessageID, Source: core.MessageSourceNotice, Why: core.DropWhyForked})
-		}
-		return dropped
-	})
-}
-
-// commitForkedRepairs turns the in-memory repaired results of an open Run
-// cut by a fork into durable ToolResultCommitted entries with fork-specific
-// wording, so reloads preserve the exact prefix even if CallIDs repeat later.
-func (s *Record) commitForkedRepairs(runID models.RunID) {
-	inRun := false
-	for i, m := range s.messages {
-		if m.Role == models.RoleAssistant {
-			inRun = m.RunID == runID
-			continue
-		}
-		if m.Role != models.RoleToolResult {
-			inRun = false
-			continue
-		}
-		if !inRun || m.ToolResult == nil || !strings.HasPrefix(string(m.ID), "repair-") {
-			continue
-		}
-		repaired := forkedRepairMessage(m, runID)
-		s.messages[i] = repaired
-		hdr := s.header()
-		hdr.RunID = runID
-		s.queue(core.ToolResultCommitted{Header: hdr, Message: repaired.Clone(), CallID: repaired.ToolResult.CallID, Status: repaired.ToolResult.Status})
-	}
-}
-
-func forkedRepairMessage(m models.Message, runID models.RunID) models.Message {
-	text := forkedNotRunToolResult
-	if m.ToolResult.Executed {
-		text = forkedToolResult
-	}
-	repaired := repairResultWith(models.ToolCall{ID: m.ToolResult.CallID}, m.ToolResult.Executed, text)
-	repaired.RunID = runID
-	return repaired
 }
 
 // dataIn returns the JSON of a stored Event with id as its Session, and every

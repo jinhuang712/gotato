@@ -119,16 +119,6 @@ func (s *state) noteEnd(run RunInfo) {
 	}
 }
 
-// interruptRun ends a Run that started and never ended, because the writer that
-// ran it stopped, as failed with codeInterrupted.
-func (s *Record) interruptRun(runID models.RunID) {
-	header := s.header()
-	header.RunID = runID
-	ended := core.RunEnded{Header: header, Status: core.RunStatusFailed, Cause: codeInterrupted}
-	s.endRun(runEnded(ended))
-	s.queue(ended)
-}
-
 // Usage returns the aggregated usage across recorded Runs.
 func (s *Record) Usage() models.Usage {
 	s.mu.RLock()

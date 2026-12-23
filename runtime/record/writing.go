@@ -41,30 +41,18 @@ func attach(s *Record, instance string) (holder Claim, busy bool, running models
 }
 
 // takeOver claims the Record for instance, and settles what the last writer
-// left: the Cut-off replies and the Run that never ended (running, from
-// attach).
+// left.
 //
 // The Session is busy from this write on, so another Instance waits instead of
 // claiming it before this writer's Run has started. A writer that holds the
 // Claim already writes it again: it takes the next position too, so when
 // another Instance claims the Record at the same moment, exactly one of the
 // two writes lands, and the other sees a conflict before it calls the model.
-func takeOver(s *Record, instance string, why core.ClaimWhy, running models.RunID) {
+func takeOver(s *Record, instance string, why core.ClaimWhy) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.claimFor(instance, why)
-	// A reply that was streaming when the last writer stopped is kept as the
-	// Cut-off reply it had reached, as a fact, so every later load has it.
-	for _, message := range s.left.cutOff {
-		s.tellCutOff(message)
-	}
-	s.left.cutOff = nil
-	if running != "" {
-		// A message the dead writer accepted as queued, and did not commit,
-		// is gone with it: say so before the Run ends.
-		s.dropQueued(core.DropWhyWriterGone)
-		s.interruptRun(running)
-	}
+	s.settle(writerGone())
 }
 
 // reclaim claims the Record again for another Run, by the Instance that

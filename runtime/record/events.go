@@ -126,11 +126,17 @@ func (s *Record) Write(_ context.Context, events []core.Event) ([]core.Event, er
 		if changed, ok := event.(core.MetadataChanged); ok && s.holds(changed.Key, changed.Value) {
 			continue
 		}
-		written := s.number(withSession(event, models.SessionID(s.id)))
-		out = append(out, written)
-		s.keepSpilled(written)
-		s.fold(written)
-		s.segments.indexMessage(written, written.Head().Time)
+		out = append(out, s.commit(withSession(event, models.SessionID(s.id))))
 	}
 	return out, nil
+}
+
+// commit numbers event and folds it into the state. A Message it commits is in
+// the Context already.
+func (s *Record) commit(event core.Event) core.Event {
+	written := s.number(event)
+	s.keepSpilled(written)
+	s.fold(written)
+	s.segments.indexMessage(written, written.Head().Time)
+	return written
 }

@@ -52,7 +52,7 @@ func (r *reader) read(entries, segments []Entry) (*Record, error) {
 	if r.rec.id == "" {
 		return nil, models.ErrorOf(models.CodeInvalidArgument, "record: checkpoint has no id")
 	}
-	if err := r.settle(); err != nil {
+	if err := r.finish(); err != nil {
 		return nil, err
 	}
 	r.rec.log.head = entries[len(entries)-1].Seq
@@ -60,14 +60,20 @@ func (r *reader) read(entries, segments []Entry) (*Record, error) {
 	return r.rec, nil
 }
 
-// settle makes the Context whole once every Entry is read: it ends the replies
-// that were streaming, answers the Tool calls that have no result, and puts the
-// Segments in front.
-func (r *reader) settle() error {
-	before := len(r.rec.messages)
+// finish makes the Context whole once every Entry is read, and notes what the
+// last writer left unsettled: it answers the Tool calls that have no result,
+// ends the replies that were streaming, and puts the Segments in front.
+func (r *reader) finish() error {
+	left := unsettled{queued: r.queued}
+	var last []models.Message
+	r.rec.messages, last = repair(r.rec.messages, r.started)
+	if len(last) > 0 && last[0].RunID != "" && last[0].RunID == r.rec.totals.running {
+		left.answers = last
+	}
+	read := len(r.rec.messages)
 	r.cutOffStreaming("")
-	r.rec.left = unsettled{cutOff: slices.Clone(r.rec.messages[before:]), queued: r.queued}
-	r.rec.messages = repair(r.rec.messages, r.started)
+	left.cutOff = slices.Clone(r.rec.messages[read:])
+	r.rec.left = left
 	return r.rec.putSegmentsInFront()
 }
 

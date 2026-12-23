@@ -8,39 +8,129 @@ import (
 )
 
 // unsettled is what a writer that stopped left open besides its Run, as the
-// reader of its log found it. The Context holds the answer to each of them
-// already; the next writer makes them facts (settle).
+// reader of its log found it. The Context holds the answers and the Cut-off
+// replies already; whoever writes the Record next makes all of it facts
+// (settle), so the read-back tools find in the log what the model was shown.
 type unsettled struct {
+	// answers are the results repair gave the open Run's last Tool calls.
+	answers []models.Message
 	// cutOff are the replies that were streaming, as Cut-off replies.
 	cutOff []models.Message
 	// queued are the user messages it had accepted and not committed.
 	queued []core.MessageQueued
 }
 
-// tellCutOff writes cut, the Cut-off reply the last writer left, as a fact, and
-// after it the notice that tells the model the reply stops there: the model is
-// sent a Cut-off reply only with that notice (core.ForModel).
+// settlement says why what a Run left open is settled: the reason its queued
+// messages are dropped for, and what the results of its Tool calls read.
+type settlement struct {
+	why core.DropWhy
+	// stopped answers a call that had started, and notRun one that had not.
+	stopped, notRun string
+}
+
+const (
+	// StoppedToolResult answers a call that started and never finished.
+	StoppedToolResult = "The instance running this tool stopped before the tool finished. Whether the tool took effect is unknown."
+	// notRunToolResult answers a call that never started.
+	notRunToolResult = "This tool call was not run: the instance stopped before it started."
+
+	// forkedToolResult and forkedNotRunToolResult answer the same two calls in
+	// a fork: the writer of the parent may be alive and about to answer them.
+	forkedToolResult       = "This tool had not finished when the Session was forked. Whether it took effect is unknown."
+	forkedNotRunToolResult = "This tool call had not started when the Session was forked."
+)
+
+// writerGone settles what a writer that stopped left.
+func writerGone() settlement {
+	return settlement{why: core.DropWhyWriterGone, stopped: StoppedToolResult, notRun: notRunToolResult}
+}
+
+// forked settles, in a fork, what was going on in the parent.
+func forked() settlement {
+	return settlement{why: core.DropWhyForked, stopped: forkedToolResult, notRun: forkedNotRunToolResult}
+}
+
+// text is what result reads.
+func (how settlement) text(result models.ToolResult) string {
+	if result.Executed {
+		return how.stopped
+	}
+	return how.notRun
+}
+
+// answer returns the failed result that stands in for the one call, a Tool call
+// of reply, never got. Its ID comes from the reply and the call, so every load
+// works out the same Message, and a CallID that a model uses again gives
+// another one.
+func (how settlement) answer(reply models.Message, call models.ToolCallID, started bool) models.Message {
+	result := models.ToolResult{CallID: call, Status: models.ToolResultStatusFailed, Executed: started}
+	result.SafeError = how.text(result)
+	return models.Message{
+		ID:         models.MessageID("repair-" + string(reply.ID) + "-" + string(call)),
+		RunID:      reply.RunID,
+		Role:       models.RoleToolResult,
+		Parts:      []models.ContentPart{{Kind: models.ContentKindText, Text: result.SafeError}},
+		ToolResult: &result,
+	}
+}
+
+// reword gives each of answers, which messages holds, the text of how. The
+// Messages are changed in place.
+func (how settlement) reword(messages, answers []models.Message) {
+	for _, answer := range answers {
+		result := *answer.ToolResult
+		result.SafeError = how.text(result)
+		answer.ToolResult = &result
+		answer.Parts = []models.ContentPart{{Kind: models.ContentKindText, Text: result.SafeError}}
+		messages[indexOf(messages, answer.ID)] = answer
+	}
+}
+
+func indexOf(messages []models.Message, id models.MessageID) int {
+	return slices.IndexFunc(messages, func(m models.Message) bool { return m.ID == id })
+}
+
+// settle writes, as facts, what the last writer of the Record left open: the
+// answers of its Run's Tool calls, the Cut-off replies, the messages it had
+// queued, which are gone with it, and the end of the Run. The Messages are
+// written in the order the Context holds them, so a load reads the same one.
+func (s *Record) settle(how settlement) {
+	left := s.left
+	s.left = unsettled{}
+	how.reword(s.messages, left.answers)
+	for _, was := range left.answers {
+		answer := s.messages[indexOf(s.messages, was.ID)].Clone()
+		s.commit(core.ToolResultCommitted{Header: s.headerOf(answer.RunID), Message: answer, CallID: answer.ToolResult.CallID, Status: answer.ToolResult.Status})
+	}
+	for _, cut := range left.cutOff {
+		s.tellCutOff(cut)
+	}
+	for _, queued := range left.queued {
+		s.commit(core.MessageDropped{Header: s.headerOf(queued.RunID), MessageID: queued.MessageID, Source: queued.Source, Why: how.why})
+	}
+	if running := s.totals.running; running != "" {
+		s.commit(core.RunEnded{Header: s.headerOf(running), Status: core.RunStatusFailed, Cause: codeInterrupted})
+	}
+}
+
+// headerOf is the Header of an Event the Record itself produces for a Run.
+func (s *Record) headerOf(runID models.RunID) core.Header {
+	header := s.header()
+	header.RunID = runID
+	return header
+}
+
+// tellCutOff writes cut, a Cut-off reply the last writer left, and after it the
+// notice that tells the model the reply stops there: the model is sent a
+// Cut-off reply only with that notice (core.ForModel).
 func (s *Record) tellCutOff(cut models.Message) {
-	written := s.number(core.ReplyCutOff{Header: s.header(), Message: cut.Clone(), Cause: codeInterrupted})
+	written := s.commit(core.ReplyCutOff{Header: s.header(), Message: cut.Clone(), Cause: codeInterrupted})
 	notice, told := cutOffNotice(cut, codeInterrupted, false)
 	if !told {
 		return
 	}
 	notice.ID = cut.ID + "-cut-off"
 	notice.Notice.CausedBy = written.Head().Number
-	at := slices.IndexFunc(s.messages, func(m models.Message) bool { return m.ID == cut.ID })
-	s.messages = slices.Insert(s.messages, at+1, notice)
-	s.number(core.NoticeCommitted{Header: s.header(), Message: notice.Clone()})
-}
-
-// dropQueued ends the messages that a Writer that stopped left queued: each
-// gets a message_dropped, so the Record never keeps a message that was accepted
-// and is resolved by nothing.
-func (s *Record) dropQueued(why core.DropWhy) {
-	for _, queued := range s.left.queued {
-		header := s.header()
-		header.RunID = queued.RunID
-		s.queue(core.MessageDropped{Header: header, MessageID: queued.MessageID, Source: queued.Source, Why: why})
-	}
-	s.left.queued = nil
+	s.messages = slices.Insert(s.messages, indexOf(s.messages, cut.ID)+1, notice)
+	s.commit(core.NoticeCommitted{Header: s.header(), Message: notice.Clone()})
 }

@@ -15,7 +15,7 @@ import (
 var (
 	startWriting = recordlink.StartWriting.(func(*record.Record, string))
 	attach       = recordlink.Attach.(func(*record.Record, string) (record.Claim, bool, models.RunID))
-	takeOver     = recordlink.TakeOver.(func(*record.Record, string, core.ClaimWhy, models.RunID))
+	takeOver     = recordlink.TakeOver.(func(*record.Record, string, core.ClaimWhy))
 	reclaim      = recordlink.Reclaim.(func(*record.Record))
 	release      = recordlink.Release.(func(*record.Record))
 	takePending  = recordlink.TakePending.(func(*record.Record) ([]record.Entry, []core.Event, record.Header, error))

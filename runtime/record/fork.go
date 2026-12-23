@@ -3,37 +3,10 @@ package record
 import (
 	"maps"
 	"slices"
-	"strings"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
-
-// Results that Fork writes for the Tool calls of a Run that was going on in
-// the parent when it was forked. The Record's own repair says the instance
-// stopped, which is true only of a writer that is gone; the parent's writer
-// may be alive and about to answer these calls.
-const (
-	forkedToolResult       = "This tool had not finished when the Session was forked. Whether it took effect is unknown."
-	forkedNotRunToolResult = "This tool call had not started when the Session was forked."
-)
-
-// forkedRepairs returns messages with the results that repair added (their
-// IDs start with "repair-") worded for a fork. The messages are copied.
-func forkedRepairs(messages []models.Message) []models.Message {
-	out := slices.Clone(messages)
-	for i, message := range out {
-		if message.Role != models.RoleToolResult || message.ToolResult == nil || !strings.HasPrefix(string(message.ID), "repair-") {
-			continue
-		}
-		text := forkedNotRunToolResult
-		if message.ToolResult.Executed {
-			text = forkedToolResult
-		}
-		out[i] = repairResultWith(models.ToolCall{ID: message.ToolResult.CallID}, message.ToolResult.Executed, text)
-	}
-	return out
-}
 
 // forkedSpills returns messages with every spilled result that does not name a
 // Record yet naming parentID: the body is an Entry of the parent's log, and
@@ -78,9 +51,7 @@ func Fork(parent *Record, options ...Option) *Record {
 	defer parent.mu.RUnlock()
 	child.parentID, child.parentSeq = parent.id, parent.log.head
 	child.messages = forkedSpills(cloneMessages(parent.messages), parent.id, parent.epoch)
-	if parent.totals.running != "" {
-		child.messages = forkedRepairs(child.messages)
-	}
+	forked().reword(child.messages, parent.left.answers)
 	child.totals.usage = parent.totals.usage
 	child.compactions = slices.Clone(parent.compactions)
 	child.segments = parent.segments.inherited(parent.id, parent.epoch)
