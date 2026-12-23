@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/refusal"
 	"github.com/jinhuang712/gotato/harness/proposals"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
@@ -155,7 +156,8 @@ func (h *Harness) proposeRemember(_ context.Context, session models.SessionID, a
 		Args:      args,
 	})
 	if err != nil {
-		return "", err
+		// The model reads what is wrong, and the code of the error is a Client's.
+		return "", errors.New(refusal.Text(err))
 	}
 	h.hub.send(contract.NoticeRuleProposals)
 	if dedup {

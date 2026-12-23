@@ -1,12 +1,11 @@
 package local
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/proposals"
+	"github.com/jinhuang712/gotato/harness/internal/refusal"
 	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/harness/rules"
 	"github.com/jinhuang712/gotato/harness/workspaces"
@@ -15,10 +14,9 @@ import (
 // localRules is the harness.RulesService of a desk: the rules in the person's
 // configuration directory and in the folders they work in. It turns the scope a
 // Client names into the folder that holds its rules, and leaves the rest to the
-// Store.
+// rules package.
 type localRules struct {
 	globalDir string
-	store     *rules.Store
 	reg       *registry.Registry
 	named     *workspaces.Store
 }
@@ -30,7 +28,7 @@ func (r *localRules) List(workspace string) contract.AtomicRuleList {
 	}
 	items := make([]contract.AtomicRuleInfo, len(snap.Rules))
 	for i, rule := range snap.Rules {
-		items[i] = proposals.RuleInfo(rule)
+		items[i] = rule.Info()
 	}
 	return contract.AtomicRuleList{
 		Workspace: workspace,
@@ -43,114 +41,100 @@ func (r *localRules) List(workspace string) contract.AtomicRuleList {
 // Session runs with what it lists.
 func (r *localRules) Everywhere(folders []string) contract.AtomicRuleList {
 	list := contract.AtomicRuleList{Rules: []contract.AtomicRuleInfo{}}
-	read := func(layer rules.Layer, dir string) {
-		found, problems := rules.ScanDir(layer, dir)
-		for _, rule := range found {
-			list.Rules = append(list.Rules, proposals.RuleInfo(rule))
-		}
-		list.Problems = append(list.Problems, problems...)
+	if r.globalDir != "" {
+		addRules(&list, rules.LayerGlobal, r.globalDir)
 	}
-	read(rules.LayerGlobal, r.globalDir)
-	var places []string
-	spaces, problems := r.named.Scan()
+	named, problems := r.namedPlaces()
 	list.Problems = append(list.Problems, problems...)
-	for _, w := range spaces {
-		places = append(places, w.Dir)
-	}
-	for _, w := range spaces {
-		places = append(places, boundDirs(w)...)
-	}
 	seen := map[string]bool{}
-	for _, dir := range slices.Concat(places, folders) {
+	for _, dir := range slices.Concat(named, folders) {
 		if !seen[dir] {
 			seen[dir] = true
-			read(rules.LayerWorkspace, dir)
+			addRules(&list, rules.LayerWorkspace, dir)
 		}
 	}
 	return list
 }
 
+// namedPlaces are the directories of the named Workspaces, then the folders they
+// bind.
+func (r *localRules) namedPlaces() (places, problems []string) {
+	spaces, problems := r.named.Scan()
+	var bound []string
+	for _, w := range spaces {
+		places = append(places, w.Dir)
+		bound = append(bound, boundDirs(w)...)
+	}
+	return append(places, bound...), problems
+}
+
+// addRules adds the rules that folder keeps to list.
+func addRules(list *contract.AtomicRuleList, layer rules.Layer, folder string) {
+	dir, err := rules.DirOf(layer, folder)
+	if err != nil {
+		list.Problems = append(list.Problems, folder+": "+refusal.Text(err))
+		return
+	}
+	found, problems := dir.Scan()
+	for _, rule := range found {
+		list.Rules = append(list.Rules, rule.Info())
+	}
+	list.Problems = append(list.Problems, problems...)
+}
+
 func (r *localRules) Get(scope, workspace, slug string) (contract.AtomicRuleInfo, error) {
-	layer, root, err := r.resolveScope(scope, workspace)
+	dir, err := r.dir(scope, workspace)
 	if err != nil {
 		return contract.AtomicRuleInfo{}, err
 	}
-	found, _, err := r.store.Get(layer, root, slug)
-	if err != nil {
-		return contract.AtomicRuleInfo{}, err
-	}
-	return proposals.RuleInfo(found), nil
+	return infoOf(dir.Get(slug))
 }
 
 func (r *localRules) Save(req contract.SaveRule) (contract.AtomicRuleInfo, error) {
-	layer, root, err := r.resolveScope(req.Scope, req.Workspace)
+	dir, err := r.dir(req.Scope, req.Workspace)
 	if err != nil {
 		return contract.AtomicRuleInfo{}, err
 	}
-	required := true
-	if req.Required != nil {
-		required = *req.Required
-	}
-	enabled := true
-	if req.Enabled != nil {
-		enabled = *req.Enabled
-	}
-	saved, err := r.store.Save(rules.SaveRequest{
-		Layer:            layer,
-		RootDir:          root,
-		Slug:             strings.TrimSpace(req.Slug),
-		ExpectedRevision: req.ExpectedRevision,
-		Rule: rules.Rule{
-			Description: strings.TrimSpace(req.Description),
-			Required:    required,
-			Priority:    rules.Priority(strings.TrimSpace(req.Priority)),
-			Enabled:     enabled,
-			Paths:       slices.Clone(req.Paths),
-			Body:        req.Body,
-		},
-	})
+	priority, err := rules.ParsePriority(req.Priority)
 	if err != nil {
 		return contract.AtomicRuleInfo{}, err
 	}
-	return proposals.RuleInfo(saved), nil
+	return infoOf(dir.Save(strings.TrimSpace(req.Slug), rules.RevisionOf(req.ExpectedRevision), rules.Rule{
+		Description: strings.TrimSpace(req.Description),
+		Required:    req.Required == nil || *req.Required,
+		Priority:    priority,
+		Enabled:     req.Enabled == nil || *req.Enabled,
+		Paths:       slices.Clone(req.Paths),
+		Body:        req.Body,
+	}))
 }
 
 func (r *localRules) SetEnabled(slug string, req contract.SetRuleEnabled) (contract.AtomicRuleInfo, error) {
 	if req.Enabled == nil {
-		return contract.AtomicRuleInfo{}, fmt.Errorf("%w: enabled is required", rules.ErrInvalid)
+		return contract.AtomicRuleInfo{}, refusal.Because(rules.ErrInvalid, "enabled is required")
 	}
-	layer, root, err := r.resolveScope(req.Scope, req.Workspace)
+	dir, err := r.dir(req.Scope, req.Workspace)
 	if err != nil {
 		return contract.AtomicRuleInfo{}, err
 	}
-	saved, err := r.store.SetEnabled(layer, root, slug, *req.Enabled, req.ExpectedRevision)
-	if err != nil {
-		return contract.AtomicRuleInfo{}, err
-	}
-	return proposals.RuleInfo(saved), nil
+	return infoOf(dir.SetEnabled(slug, rules.RevisionOf(req.ExpectedRevision), *req.Enabled))
 }
 
 func (r *localRules) Delete(scope, workspace, slug string, expectedRevision *string) error {
-	layer, root, err := r.resolveScope(scope, workspace)
+	dir, err := r.dir(scope, workspace)
 	if err != nil {
 		return err
 	}
-	return r.store.Delete(layer, root, slug, expectedRevision)
+	return dir.Delete(slug, rules.RevisionOf(expectedRevision))
 }
 
-func (r *localRules) resolveScope(scope, workspace string) (rules.Layer, string, error) {
-	switch strings.TrimSpace(scope) {
-	case contract.RuleScopeGlobal:
-		if r.globalDir == "" {
-			return "", "", fmt.Errorf("%w: no global configuration directory is configured", rules.ErrInvalid)
-		}
-		return rules.LayerGlobal, r.globalDir, nil
-	case contract.RuleScopeWorkspace:
-		if workspace = strings.TrimSpace(workspace); workspace == "" {
-			return "", "", fmt.Errorf("%w: workspace is required for workspace scope", rules.ErrInvalid)
-		}
-		return rules.LayerWorkspace, workspace, nil
-	default:
-		return "", "", fmt.Errorf("%w: unsupported scope %q (want global or workspace)", rules.ErrInvalid, scope)
+func (r *localRules) dir(scope, workspace string) (rules.Dir, error) {
+	return rules.DirFor(strings.TrimSpace(scope), r.globalDir, strings.TrimSpace(workspace))
+}
+
+func infoOf(r rules.Rule, err error) (contract.AtomicRuleInfo, error) {
+	if err != nil {
+		return contract.AtomicRuleInfo{}, err
 	}
+	return r.Info(), nil
 }

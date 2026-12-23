@@ -5,26 +5,15 @@
 package rules
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"unicode"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-)
-
-// Sentinel errors returned by rule validation and storage operations.
-var (
-	// ErrNotFound reports that no rule file exists for the requested scope and slug.
-	ErrNotFound = errors.New("rules: not found")
-	// ErrInvalid reports malformed rule input, frontmatter, slug, or path.
-	ErrInvalid = errors.New("rules: invalid")
-	// ErrConflict reports that a rule file changed concurrently or already exists.
-	ErrConflict = errors.New("rules: conflict")
 )
 
 // Layer names the configuration layer a rule comes from.
@@ -39,7 +28,7 @@ const (
 	LayerFolder Layer = "folder"
 )
 
-// Priority ranks rules within the same required group and layer.
+// Priority ranks the rules of one required group, before their layer does.
 type Priority string
 
 const (
@@ -94,28 +83,34 @@ type Rule struct {
 	Revision string
 }
 
-// ValidateLayer reports whether l is a supported rule layer.
-func ValidateLayer(l Layer) bool {
-	return l == LayerGlobal || l == LayerWorkspace || l == LayerFolder
+// Valid reports whether l is one of the layers.
+func (l Layer) Valid() bool { return slices.Contains(layerOrder, l) }
+
+// Valid reports whether p is one of the priorities.
+func (p Priority) Valid() bool { return slices.Contains(priorityOrder, p) }
+
+// ParsePriority reads a priority a person or a model wrote, in letters of any
+// case. An empty text is PriorityNormal.
+func ParsePriority(text string) (Priority, error) {
+	p := cmp.Or(Priority(strings.ToLower(strings.TrimSpace(text))), PriorityNormal)
+	if !p.Valid() {
+		return "", invalid("unsupported priority %q (want high, normal, or low)", text)
+	}
+	return p, nil
 }
 
-// ValidatePriority reports whether p is a supported priority tier.
-func ValidatePriority(p Priority) bool {
-	return p == PriorityHigh || p == PriorityNormal || p == PriorityLow
-}
-
-// ValidSlug validates that slug is a safe single-component rule filename stem.
-func ValidSlug(slug string) error {
+// ValidateSlug validates that slug is a safe single-component rule filename stem.
+func ValidateSlug(slug string) error {
 	// [SECURITY] rule slugs map directly to "<slug>.md" filenames and must never traverse directories or smuggle hidden files.
 	if slug == "" || len(slug) > maxSlugLen {
-		return fmt.Errorf("%w: slug must be 1..%d characters", ErrInvalid, maxSlugLen)
+		return invalid("slug must be 1..%d characters", maxSlugLen)
 	}
 	if hasForbiddenSlugForm(slug) {
-		return fmt.Errorf("%w: invalid slug %q", ErrInvalid, slug)
+		return invalid("invalid slug %q", slug)
 	}
 	for i, r := range slug {
 		if !isSlugRune(i, r) {
-			return fmt.Errorf("%w: slug %q must use letters, digits, '-', '_' or '.'", ErrInvalid, slug)
+			return invalid("slug %q must use letters, digits, '-', '_' or '.'", slug)
 		}
 	}
 	return nil

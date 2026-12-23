@@ -182,9 +182,8 @@ func (l *Local) harnessConfig(cfg Config, d services) harness.Config {
 }
 
 func (l *Local) newRuleServices(cfg Config, named *workspaces.Store) (harness.RulesService, harness.ProposalService) {
-	store := rules.NewStore()
-	return &localRules{globalDir: cfg.GlobalDir, store: store, reg: l.reg, named: named},
-		localProposals{Store: proposals.New(cfg.DataDir, cfg.GlobalDir, store), named: named}
+	return &localRules{globalDir: cfg.GlobalDir, reg: l.reg, named: named},
+		localProposals{Store: proposals.New(cfg.DataDir, cfg.GlobalDir), named: named}
 }
 
 // Close closes the Harness, then the ToolProvider whose servers it held, stops

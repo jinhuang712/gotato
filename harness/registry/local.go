@@ -96,7 +96,12 @@ func (d *WorkspaceData) addInstructions(layer rules.Layer, paths ...string) {
 }
 
 func (d *WorkspaceData) addRules(layer rules.Layer, dir string) {
-	files, problems := rules.ReadDir(layer, dir)
+	kept, err := rules.DirOf(layer, dir)
+	if err != nil {
+		d.addProblem(dir, err)
+		return
+	}
+	files, problems := kept.Files()
 	d.Rules = append(d.Rules, files...)
 	d.Problems = append(d.Problems, problems...)
 }

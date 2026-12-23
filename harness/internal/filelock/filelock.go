@@ -17,12 +17,24 @@ func Acquire(path string, mode os.FileMode) (release func(), err error) {
 	if err != nil {
 		return nil, fmt.Errorf("open lock: %w", err)
 	}
-	if err := Lock(f); err != nil {
-		_ = f.Close()
+	release, err = Hold(f)
+	if err != nil {
 		return nil, fmt.Errorf("lock %s: %w", path, err)
 	}
+	return release, nil
+}
+
+// Hold waits for the exclusive lock on f, which the caller opened, and takes f
+// over: the returned function releases the lock and closes f, and so does a Hold
+// that fails. The lock belongs to that opening of the file: another one waits,
+// even in the same process.
+func Hold(f *os.File) (release func(), err error) {
+	if err := lock(f); err != nil {
+		_ = f.Close()
+		return nil, err
+	}
 	return func() {
-		_ = Unlock(f)
+		_ = unlock(f)
 		_ = f.Close()
 	}, nil
 }

@@ -83,38 +83,43 @@ func TestAcquireLetsOneHolderInAtATime(t *testing.T) {
 	wg.Wait()
 }
 
-func TestLockWaitsForTheUnlockOfAnotherOpening(t *testing.T) {
+func TestHoldWaitsForTheReleaseOfAnotherOpening(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), ".some.lock")
 	first, second := open(t, path), open(t, path)
-	if err := Lock(first); err != nil {
+	releaseFirst, err := Hold(first)
+	if err != nil {
 		t.Fatal(err)
 	}
-	locked := make(chan error, 1)
-	go func() { locked <- Lock(second) }()
+	type held struct {
+		release func()
+		err     error
+	}
+	locked := make(chan held, 1)
+	go func() {
+		release, err := Hold(second)
+		locked <- held{release, err}
+	}()
 	select {
-	case err := <-locked:
-		t.Fatalf("the second Lock returned %v while the first was held", err)
+	case got := <-locked:
+		t.Fatalf("the second Hold returned %v while the first was held", got.err)
 	case <-time.After(heldFor):
 	}
-	if err := Unlock(first); err != nil {
-		t.Fatal(err)
+	releaseFirst()
+	got := <-locked
+	if got.err != nil {
+		t.Fatal(got.err)
 	}
-	if err := <-locked; err != nil {
-		t.Fatal(err)
-	}
-	if err := Unlock(second); err != nil {
-		t.Error(err)
-	}
+	got.release()
 }
 
-func TestLockReportsAClosedFile(t *testing.T) {
+func TestHoldReportsAClosedFile(t *testing.T) {
 	t.Parallel()
 	f := open(t, filepath.Join(t.TempDir(), ".some.lock"))
 	if err := f.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := Lock(f); err == nil {
-		t.Error("Lock of a closed file gave no error")
+	if _, err := Hold(f); err == nil {
+		t.Error("Hold of a closed file gave no error")
 	}
 }

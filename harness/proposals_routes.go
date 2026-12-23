@@ -29,7 +29,7 @@ func (h *Harness) listRuleProposals(w http.ResponseWriter, r *http.Request) {
 	status := strings.TrimSpace(r.URL.Query().Get("status"))
 	list, err := h.cfg.Proposals.List(status)
 	if err != nil {
-		writeError(w, mapProposalError(err))
+		writeError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, list)
@@ -48,7 +48,7 @@ func (h *Harness) approveRuleProposal(w http.ResponseWriter, r *http.Request) {
 	}
 	approved, err := h.cfg.Proposals.Approve(r.PathValue("id"), overrides)
 	if err != nil {
-		writeError(w, mapProposalError(err))
+		writeError(w, err)
 		return
 	}
 	h.hub.send(contract.NoticeRuleProposals)
@@ -63,7 +63,7 @@ func (h *Harness) dismissRuleProposal(w http.ResponseWriter, r *http.Request) {
 	}
 	prop, err := h.cfg.Proposals.Dismiss(r.PathValue("id"))
 	if err != nil {
-		writeError(w, mapProposalError(err))
+		writeError(w, err)
 		return
 	}
 	h.hub.send(contract.NoticeRuleProposals)
@@ -92,8 +92,4 @@ func decodeOptionalJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 		return errors.New("decode failed")
 	}
 	return nil
-}
-
-func mapProposalError(err error) error {
-	return coded(err, proposals.ErrNotFound, proposals.ErrInvalid, proposals.ErrConflict)
 }

@@ -34,10 +34,10 @@ func TestMatchPathRespectsLayerBoundaries(t *testing.T) {
 		Required: true, Priority: PriorityNormal, Enabled: true,
 		Paths: []string{"apps/desktop/**/*.go"}, Body: "Desktop Go rule",
 	}
-	if !MatchPath(wsRule, "/repo", "/repo/apps/desktop/window/app.go") {
+	if !MatchPathInRoots(wsRule, []string{"/repo"}, "/repo/apps/desktop/window/app.go") {
 		t.Fatal("expected workspace rule to match file inside repo")
 	}
-	if MatchPath(wsRule, "/repo", "/other/apps/desktop/window/app.go") {
+	if MatchPathInRoots(wsRule, []string{"/repo"}, "/other/apps/desktop/window/app.go") {
 		t.Fatal("workspace rule must not match file outside its root")
 	}
 	globalRule := Rule{
@@ -45,10 +45,10 @@ func TestMatchPathRespectsLayerBoundaries(t *testing.T) {
 		Required: true, Priority: PriorityNormal, Enabled: true,
 		Paths: []string{"**/*_test.go"}, Body: "Test rule",
 	}
-	if !MatchPath(globalRule, "/repo", "/repo/harness/rules/glob_test.go") {
+	if !MatchPathInRoots(globalRule, []string{"/repo"}, "/repo/harness/rules/glob_test.go") {
 		t.Fatal("expected global rule to match relative path in workspace")
 	}
-	if !MatchPath(globalRule, "", "/tmp/scratch/foo_test.go") {
+	if !MatchPathInRoots(globalRule, nil, "/tmp/scratch/foo_test.go") {
 		t.Fatal("expected global rule to match when unbound")
 	}
 
@@ -58,13 +58,13 @@ func TestMatchPathRespectsLayerBoundaries(t *testing.T) {
 		Required: true, Priority: PriorityNormal, Enabled: true,
 		Paths: []string{"*.go"}, Body: "Top-level Go only",
 	}
-	if !MatchPath(topGo, "/repo", "/repo/main.go") {
+	if !MatchPathInRoots(topGo, []string{"/repo"}, "/repo/main.go") {
 		t.Fatal("expected *.go to match top-level /repo/main.go")
 	}
-	if MatchPath(topGo, "/repo", "/repo/sub/main.go") {
+	if MatchPathInRoots(topGo, []string{"/repo"}, "/repo/sub/main.go") {
 		t.Fatal("*.go must not fall back to basename for nested workspace file /repo/sub/main.go")
 	}
-	if !MatchPath(topGo, "/repo", "/tmp/outside/main.go") {
+	if !MatchPathInRoots(topGo, []string{"/repo"}, "/tmp/outside/main.go") {
 		t.Fatal("expected *.go to match outside-workspace path via basename fallback")
 	}
 }

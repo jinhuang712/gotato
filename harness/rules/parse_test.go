@@ -115,15 +115,15 @@ func TestParseRejectsInvalidFrontmatterAndNeverDegradesPaths(t *testing.T) {
 	}
 }
 
-func TestValidSlug(t *testing.T) {
+func TestValidateSlug(t *testing.T) {
 	for _, ok := range []string{"no-emoji", "ask_before_push", "rule.v1", "A1"} {
-		if err := ValidSlug(ok); err != nil {
-			t.Errorf("ValidSlug(%q) = %v, want nil", ok, err)
+		if err := ValidateSlug(ok); err != nil {
+			t.Errorf("ValidateSlug(%q) = %v, want nil", ok, err)
 		}
 	}
 	for _, bad := range []string{"", ".", "..", ".hidden", "../escape", "a/b", "a\\b", "foo.md", "-leading", "has space", "bad\x00"} {
-		if err := ValidSlug(bad); !errors.Is(err, ErrInvalid) {
-			t.Errorf("ValidSlug(%q) = %v, want ErrInvalid", bad, err)
+		if err := ValidateSlug(bad); !errors.Is(err, ErrInvalid) {
+			t.Errorf("ValidateSlug(%q) = %v, want ErrInvalid", bad, err)
 		}
 	}
 }

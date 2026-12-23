@@ -2,13 +2,11 @@ package harness
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/rules"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -72,7 +70,7 @@ func (h *Harness) getRule(w http.ResponseWriter, r *http.Request) {
 	}
 	info, err := h.cfg.Rules.Get(scope, ws, r.PathValue("slug"))
 	if err != nil {
-		writeError(w, mapRuleError(err))
+		writeError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, info)
@@ -110,7 +108,7 @@ func (h *Harness) deleteRule(w http.ResponseWriter, r *http.Request) {
 		rev = &v
 	}
 	if err := h.cfg.Rules.Delete(scope, ws, r.PathValue("slug"), rev); err != nil {
-		writeError(w, mapRuleError(err))
+		writeError(w, err)
 		return
 	}
 	h.hub.send(contract.NoticeRules)
@@ -154,7 +152,7 @@ func (h *Harness) decodeRuleBody(w http.ResponseWriter, r *http.Request, dst any
 func (h *Harness) writeRuleResult(w http.ResponseWriter, mutate func() (contract.AtomicRuleInfo, error)) {
 	info, err := mutate()
 	if err != nil {
-		writeError(w, mapRuleError(err))
+		writeError(w, err)
 		return
 	}
 	h.hub.send(contract.NoticeRules)
@@ -167,22 +165,4 @@ func (h *Harness) optionalWorkspaceQuery(r *http.Request) (string, error) {
 		return "", nil
 	}
 	return h.resolveWorkspace(raw)
-}
-
-func mapRuleError(err error) error {
-	return coded(err, rules.ErrNotFound, rules.ErrInvalid, rules.ErrConflict)
-}
-
-// coded gives err the code of the one of a store's errors that it is, so that
-// a Client is answered with the status of that code.
-func coded(err, notFound, invalid, conflict error) error {
-	switch {
-	case errors.Is(err, notFound):
-		return models.ErrorOf(models.CodeNotFound, err.Error())
-	case errors.Is(err, invalid):
-		return models.ErrorOf(models.CodeInvalidArgument, err.Error())
-	case errors.Is(err, conflict):
-		return models.ErrorOf(models.CodeInvalidState, err.Error())
-	}
-	return err
 }

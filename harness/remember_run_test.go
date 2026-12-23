@@ -14,7 +14,6 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/experimental"
 	"github.com/jinhuang712/gotato/harness/proposals"
-	"github.com/jinhuang712/gotato/harness/rules"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -65,7 +64,7 @@ func newRememberRig(t *testing.T, state rememberState, replies ...func() (testki
 		return replies[n]()
 	})
 	global := t.TempDir()
-	r := &rememberRig{model: model, queue: proposals.New(t.TempDir(), global, rules.NewStore()), open: sync.OnceFunc(func() { close(gate) })}
+	r := &rememberRig{model: model, queue: proposals.New(t.TempDir(), global), open: sync.OnceFunc(func() { close(gate) })}
 	r.rig = newRig(t, nil, func(cfg *testConfig) {
 		withModel(model)(cfg)
 		cfg.Proposals, cfg.Experimental = r.queue, experimental.New(global)
@@ -260,7 +259,7 @@ func TestRememberSentAsARunEndsStartsTheNext(t *testing.T) {
 	t.Parallel()
 	flags, on := experimental.New(""), true
 	r, id, release := endingRig(t, func(cfg *testConfig) {
-		cfg.Proposals, cfg.Experimental = proposals.New("", t.TempDir(), rules.NewStore()), flags
+		cfg.Proposals, cfg.Experimental = proposals.New("", t.TempDir()), flags
 	})
 	if _, err := flags.Set(contract.SetExperimental{Remember: &on}); err != nil {
 		t.Fatal(err)
@@ -293,7 +292,7 @@ func TestRememberTurnedOffBeforeItsRunIsAdmittedTakesNothingBack(t *testing.T) {
 	t.Parallel()
 	flags := &switchedFlags{}
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("one"), testkit.Text("two"), testkit.Text("three")), func(cfg *testConfig) {
-		cfg.Proposals, cfg.Experimental = proposals.New(t.TempDir(), t.TempDir(), rules.NewStore()), flags
+		cfg.Proposals, cfg.Experimental = proposals.New(t.TempDir(), t.TempDir()), flags
 	})
 	s := r.create(t.TempDir())
 	r.completes(s.ID, contract.Prompt{Text: "first"}, 1)
@@ -319,7 +318,7 @@ func TestRememberPinFollowsTheRunsOfAnAdmission(t *testing.T) {
 	t.Parallel()
 	flags := experimental.New("")
 	r := newRig(t, testkit.NewFakeModel(), func(cfg *testConfig) {
-		cfg.Proposals, cfg.Experimental = proposals.New("", t.TempDir(), rules.NewStore()), flags
+		cfg.Proposals, cfg.Experimental = proposals.New("", t.TempDir()), flags
 	})
 	h := r.h
 	turn := func(on bool) func() bool {

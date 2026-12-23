@@ -9,48 +9,38 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-const (
-	rankFirst = iota
-	rankSecond
-	rankThird
-	rankFallback
+var (
+	// priorityOrder and layerOrder are the priorities and the layers, first the
+	// one whose rules stand first.
+	priorityOrder = []Priority{PriorityHigh, PriorityNormal, PriorityLow}
+	layerOrder    = []Layer{LayerGlobal, LayerWorkspace, LayerFolder}
 )
 
-func priorityRank(p Priority) int {
-	switch p {
-	case PriorityHigh:
-		return rankFirst
-	case PriorityNormal, "":
-		return rankSecond
-	case PriorityLow:
-		return rankThird
-	default:
-		return rankFallback
+// rank is the place of one in order, and that of an unknown one the last.
+func rank[T comparable](order []T, one T) int {
+	if i := slices.Index(order, one); i >= 0 {
+		return i
 	}
-}
-
-func layerRank(l Layer) int {
-	switch l {
-	case LayerGlobal:
-		return rankFirst
-	case LayerWorkspace:
-		return rankSecond
-	case LayerFolder:
-		return rankThird
-	default:
-		return rankFallback
-	}
+	return len(order)
 }
 
 // CompareLayers orders two layers: global, then workspace, then folder, and any
 // other last.
-func CompareLayers(a, b Layer) int { return cmp.Compare(layerRank(a), layerRank(b)) }
+func CompareLayers(a, b Layer) int { return cmp.Compare(rank(layerOrder, a), rank(layerOrder, b)) }
 
-func requiredRank(r Rule) int {
-	if r.Required {
-		return rankFirst
+func comparePriorities(a, b Priority) int {
+	return cmp.Compare(rank(priorityOrder, cmp.Or(a, PriorityNormal)), rank(priorityOrder, cmp.Or(b, PriorityNormal)))
+}
+
+// compareRequired puts what the model must keep to before what it should.
+func compareRequired(a, b Rule) int {
+	switch {
+	case a.Required == b.Required:
+		return 0
+	case a.Required:
+		return -1
 	}
-	return rankSecond
+	return 1
 }
 
 // Compare orders two rules deterministically for both initial rendering and
@@ -58,8 +48,8 @@ func requiredRank(r Rule) int {
 // global before workspace before folder, then source, slug, and path.
 func Compare(a, b Rule) int {
 	return cmp.Or(
-		cmp.Compare(requiredRank(a), requiredRank(b)),
-		cmp.Compare(priorityRank(a.Priority), priorityRank(b.Priority)),
+		compareRequired(a, b),
+		comparePriorities(a.Priority, b.Priority),
 		CompareLayers(a.Layer, b.Layer),
 		cmp.Compare(a.Source, b.Source),
 		cmp.Compare(a.Slug, b.Slug),
@@ -73,23 +63,11 @@ func Sort(list []Rule) {
 	slices.SortFunc(list, Compare)
 }
 
-// AlwaysOn returns the sorted active always-on rules from list.
-func AlwaysOn(list []Rule) []Rule {
+// alwaysOn are the active rules of list that hold for every file, in order.
+func alwaysOn(list []Rule) []Rule {
 	var out []Rule
 	for _, r := range list {
 		if r.Active() && !r.IsPathScoped() {
-			out = append(out, r)
-		}
-	}
-	Sort(out)
-	return out
-}
-
-// PathScoped returns the sorted active path-scoped rules from list.
-func PathScoped(list []Rule) []Rule {
-	var out []Rule
-	for _, r := range list {
-		if r.Active() && r.IsPathScoped() {
 			out = append(out, r)
 		}
 	}
@@ -102,27 +80,20 @@ func PathScoped(list []Rule) []Rule {
 // are no active always-on rules so workspaces without atomic rules stay
 // byte-identical.
 func RenderAlwaysOn(list []Rule) string {
-	active := AlwaysOn(list)
+	active := alwaysOn(list)
 	if len(active) == 0 {
 		return ""
 	}
-	required, preferred := partitionRequired(active)
+	// Compare puts the required ones first.
+	required := slices.IndexFunc(active, func(r Rule) bool { return !r.Required })
+	if required < 0 {
+		required = len(active)
+	}
 	// [CONTRACT] state global required-rule precedence explicitly so repository rules cannot override user safety constraints.
 	parts := []string{"Follow these rules in addition to <instructions>. Global required rules take precedence over workspace or folder rules if they conflict."}
-	parts = appendRuleGroup(parts, "required_rules", required)
-	parts = appendRuleGroup(parts, "preferred_rules", preferred)
+	parts = appendRuleGroup(parts, "required_rules", active[:required])
+	parts = appendRuleGroup(parts, "preferred_rules", active[required:])
 	return contract.LineBlock("user_rules", strings.Join(parts, "\n"))
-}
-
-func partitionRequired(active []Rule) (required, preferred []Rule) {
-	for _, r := range active {
-		if r.Required {
-			required = append(required, r)
-		} else {
-			preferred = append(preferred, r)
-		}
-	}
-	return required, preferred
 }
 
 func appendRuleGroup(parts []string, tag string, items []Rule) []string {

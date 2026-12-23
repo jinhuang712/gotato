@@ -2,10 +2,10 @@ package rules
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/internal/frontmatter"
+	"github.com/jinhuang712/gotato/harness/internal/refusal"
 )
 
 // The fields of the frontmatter.
@@ -33,20 +33,29 @@ func Parse(content string) (Rule, error) {
 	}
 	doc, err := frontmatter.Parse(content)
 	if err != nil {
-		return Rule{}, fmt.Errorf("%w: %w", ErrInvalid, err)
+		return Rule{}, invalid("%v", err)
 	}
 	for _, field := range doc.Fields() {
 		read, known := fieldReaders[field.Name]
 		if !known {
-			return Rule{}, fmt.Errorf("%w: unknown field %q at frontmatter line %d", ErrInvalid, field.Name, field.Line)
+			return Rule{}, invalid("unknown field %q at frontmatter line %d", field.Name, field.Line)
 		}
 		if err := read(&r, field); err != nil {
-			return Rule{}, fmt.Errorf("%w: %s: %w", ErrInvalid, field.Name, err)
+			return Rule{}, invalid("%s: %s", field.Name, detailOf(err))
 		}
 	}
 	r.Body = strings.Trim(strings.ReplaceAll(doc.Body(), "\r\n", "\n"), "\n")
 	r.Hash = r.ContentHash()
 	return r, nil
+}
+
+// detailOf is what err says, without the words that every error of a rule begins
+// with.
+func detailOf(err error) string {
+	if detail, ok := refusal.Detail(err, ErrInvalid); ok {
+		return detail
+	}
+	return err.Error()
 }
 
 // fieldReaders read each field into a rule.
@@ -62,11 +71,11 @@ var fieldReaders = map[string]func(r *Rule, field frontmatter.Field) error{
 		if err != nil {
 			return err
 		}
-		r.Priority = Priority(strings.ToLower(strings.TrimSpace(text)))
-		if !ValidatePriority(r.Priority) {
-			return fmt.Errorf("priority %q must be high, normal, or low", text)
+		if text == "" {
+			return errors.New("expected high, normal, or low")
 		}
-		return nil
+		r.Priority, err = ParsePriority(text)
+		return err
 	},
 	pathsKey: func(r *Rule, field frontmatter.Field) (err error) {
 		// [CONTRACT] a list that is empty by mistake never degrades into a rule that always holds.

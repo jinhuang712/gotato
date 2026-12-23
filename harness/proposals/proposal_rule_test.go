@@ -17,7 +17,7 @@ import (
 // The person's own globs stay as they wrote them.
 func TestAProposalForEveryFileIsAlwaysOn(t *testing.T) {
 	t.Parallel()
-	s := New(t.TempDir(), t.TempDir(), rules.NewStore())
+	s := New(t.TempDir(), t.TempDir())
 	for slug, c := range map[string]struct{ paths, want []string }{
 		"every-file":    {paths: []string{"**/*"}},
 		"every-file-2":  {paths: []string{"**"}},
@@ -46,7 +46,7 @@ func TestAProposalForEveryFileIsAlwaysOn(t *testing.T) {
 // dismissed, and a proposal for another rule or another workspace is left alone.
 func TestANewerProposalForARuleReplacesTheOlder(t *testing.T) {
 	t.Parallel()
-	s := New(t.TempDir(), t.TempDir(), rules.NewStore())
+	s := New(t.TempDir(), t.TempDir())
 	propose := func(ws, scope, slug, body string) contract.RuleProposal {
 		t.Helper()
 		p, dedup, err := s.Enqueue(EnqueueRequest{SessionID: "s1", Workspace: ws, Args: contract.RememberArgs{
@@ -98,7 +98,7 @@ func TestAnApprovedUpdateKeepsWhatThePersonWrote(t *testing.T) {
 	if err := os.WriteFile(path, []byte(front+"old\r\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s := New(t.TempDir(), dir, rules.NewStore())
+	s := New(t.TempDir(), dir)
 	p, _, err := s.Enqueue(EnqueueRequest{SessionID: "s1", Args: contract.RememberArgs{
 		Action: contract.ProposalActionUpdate, ID: "style", Scope: contract.RuleScopeGlobal, Body: "new",
 	}})
@@ -118,15 +118,14 @@ func TestAnApprovedUpdateKeepsWhatThePersonWrote(t *testing.T) {
 func TestAProposalChangesTheRuleOfABoundFolder(t *testing.T) {
 	t.Parallel()
 	space, one, two := t.TempDir(), t.TempDir(), t.TempDir()
-	store := rules.NewStore()
 	for dir, slugs := range map[string][]string{space: {"both"}, one: {"both", "style", "twice"}, two: {"twice"}} {
 		for _, slug := range slugs {
-			if _, err := store.Save(rules.SaveRequest{Layer: rules.LayerWorkspace, RootDir: dir, Slug: slug, Rule: rules.Rule{Body: "old", Enabled: true}}); err != nil {
+			if _, err := dirOf(t, rules.LayerWorkspace, dir).Save(slug, rules.AnyRevision, rules.Rule{Body: "old", Enabled: true}); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
-	s := New(t.TempDir(), t.TempDir(), store)
+	s := New(t.TempDir(), t.TempDir())
 	propose := func(action, slug string) (contract.RuleProposal, error) {
 		p, _, err := s.Enqueue(EnqueueRequest{SessionID: "s1", Workspace: space, Folders: []string{one, two}, Args: contract.RememberArgs{
 			Action: action, ID: slug, Scope: contract.RuleScopeWorkspace, Body: "new",
@@ -148,10 +147,10 @@ func TestAProposalChangesTheRuleOfABoundFolder(t *testing.T) {
 			t.Errorf("approve %s %s: %v", c.action, c.slug, err)
 		}
 	}
-	if r, _, err := store.Get(rules.LayerWorkspace, one, "style"); err != nil || r.Body != "new" || r.Enabled {
+	if r, err := dirOf(t, rules.LayerWorkspace, one).Get("style"); err != nil || r.Body != "new" || r.Enabled {
 		t.Errorf("the rule of the folder is %+v, %v; want the new body, turned off", r, err)
 	}
-	if _, _, err := store.Get(rules.LayerWorkspace, space, "style"); !errors.Is(err, rules.ErrNotFound) {
+	if _, err := dirOf(t, rules.LayerWorkspace, space).Get("style"); !errors.Is(err, rules.ErrNotFound) {
 		t.Errorf("the Workspace has a second style: %v", err)
 	}
 	if _, err := propose(contract.ProposalActionCreate, "style"); !errors.Is(err, ErrConflict) {

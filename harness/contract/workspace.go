@@ -24,6 +24,8 @@ const (
 	// FolderSettingsDir is the hidden directory of a folder that holds what is
 	// Gotato's alone: its rules and its skills.
 	FolderSettingsDir = ".gotato"
+	// RulesDir is the directory that holds the rules, one file each.
+	RulesDir = "rules"
 	// SkillsDir is the directory that holds the skills, one directory each.
 	SkillsDir = "skills"
 )

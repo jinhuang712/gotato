@@ -8,13 +8,13 @@ import (
 func saveOver(t *testing.T, content string, change func(r *Rule)) string {
 	t.Helper()
 	root, path := ruleOnDisk(t, content, 0o644)
-	s := NewStore()
-	r, rev, err := s.Get(LayerGlobal, root, "own")
+	dir := dirOf(t, LayerGlobal, root)
+	r, err := dir.Get("own")
 	if err != nil {
 		t.Fatal(err)
 	}
 	change(&r)
-	saved, err := s.Save(SaveRequest{Layer: LayerGlobal, RootDir: root, Slug: "own", Rule: r, ExpectedRevision: &rev})
+	saved, err := dir.Save("own", ExactRevision(r.Revision), r)
 	if err != nil {
 		t.Fatal(err)
 	}

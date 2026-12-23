@@ -14,11 +14,21 @@ import (
 	"github.com/jinhuang712/gotato/harness/rules"
 )
 
+// dirOf is the rules directory of layer in root.
+func dirOf(t *testing.T, layer rules.Layer, root string) rules.Dir {
+	t.Helper()
+	dir, err := rules.DirOf(layer, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
 // save writes a rule to the files as a person does, apart from any proposal.
 // what says which write it is when it fails.
-func save(t *testing.T, store *rules.Store, what string, req rules.SaveRequest) {
+func save(t *testing.T, what string, dir rules.Dir, slug string, r rules.Rule) {
 	t.Helper()
-	if _, err := store.Save(req); err != nil {
+	if _, err := dir.Save(slug, rules.AnyRevision, r); err != nil {
 		t.Fatalf("%s: %v", what, err)
 	}
 }
@@ -26,8 +36,7 @@ func save(t *testing.T, store *rules.Store, what string, req rules.SaveRequest) 
 func TestStoreEnqueueDedupApproveAndConflictDetection(t *testing.T) {
 	t.Parallel()
 	dataDir, globalDir, wsDir := t.TempDir(), t.TempDir(), t.TempDir()
-	ruleStore := rules.NewStore()
-	s := New(dataDir, globalDir, ruleStore)
+	s := New(dataDir, globalDir)
 
 	// Unbound session cannot propose a workspace-scoped rule.
 	_, _, err := s.Enqueue(EnqueueRequest{
@@ -67,7 +76,7 @@ func TestStoreEnqueueDedupApproveAndConflictDetection(t *testing.T) {
 	}
 
 	// Reload from fresh Store sees persisted proposal.
-	reloaded := New(dataDir, globalDir, ruleStore)
+	reloaded := New(dataDir, globalDir)
 	list, err := reloaded.List(contract.ProposalStatusPending)
 	if err != nil || len(list.Proposals) != 1 || list.Proposals[0].ID != p1.ID {
 		t.Fatalf("reloaded List = %+v, err=%v", list, err)
@@ -99,12 +108,7 @@ func TestStoreEnqueueDedupApproveAndConflictDetection(t *testing.T) {
 	if upd.Was != editedBody || upd.Body != "Proposal update body." {
 		t.Fatalf("an update says %q was %q, want the text of the file, %q", upd.Body, upd.Was, editedBody)
 	}
-	save(t, ruleStore, "manual Save", rules.SaveRequest{
-		Layer:   rules.LayerGlobal,
-		RootDir: globalDir,
-		Slug:    "no-emoji",
-		Rule:    rules.Rule{Required: true, Priority: rules.PriorityHigh, Enabled: true, Body: "Manual disk edit."},
-	})
+	save(t, "manual Save", dirOf(t, rules.LayerGlobal, globalDir), "no-emoji", rules.Rule{Required: true, Priority: rules.PriorityHigh, Enabled: true, Body: "Manual disk edit."})
 	if _, err := reloaded.Approve(upd.ID, contract.ApproveProposal{}); !errors.Is(err, ErrConflict) {
 		t.Fatalf("Approve on stale revision err = %v, want ErrConflict", err)
 	}
@@ -119,8 +123,7 @@ func TestStoreEnqueueDedupApproveAndConflictDetection(t *testing.T) {
 func TestApproveIsCrashIdempotentAndSupportsDisable(t *testing.T) {
 	t.Parallel()
 	dataDir, globalDir := t.TempDir(), t.TempDir()
-	ruleStore := rules.NewStore()
-	s := New(dataDir, globalDir, ruleStore)
+	s := New(dataDir, globalDir)
 
 	p, _, err := s.Enqueue(EnqueueRequest{
 		SessionID: "s1",
@@ -135,12 +138,7 @@ func TestApproveIsCrashIdempotentAndSupportsDisable(t *testing.T) {
 		t.Fatalf("Enqueue create: %v", err)
 	}
 	// Simulate crash after rule file rename but before proposal queue save.
-	save(t, ruleStore, "pre-write target rule", rules.SaveRequest{
-		Layer:   rules.LayerGlobal,
-		RootDir: globalDir,
-		Slug:    "ask-push",
-		Rule:    rules.Rule{Required: true, Priority: rules.PriorityNormal, Enabled: true, Body: "Always ask before git push."},
-	})
+	save(t, "pre-write target rule", dirOf(t, rules.LayerGlobal, globalDir), "ask-push", rules.Rule{Required: true, Priority: rules.PriorityNormal, Enabled: true, Body: "Always ask before git push."})
 	approved, err := s.Approve(p.ID, contract.ApproveProposal{})
 	if err != nil || approved.Proposal.Status != contract.ProposalStatusApproved {
 		t.Fatalf("crash-idempotent Approve = %+v, err=%v", approved, err)
@@ -168,8 +166,7 @@ func TestApproveIsCrashIdempotentAndSupportsDisable(t *testing.T) {
 func TestProposalOverridesAndRevisionProtection(t *testing.T) {
 	t.Parallel()
 	dataDir, globalDir, wsDir := t.TempDir(), t.TempDir(), t.TempDir()
-	ruleStore := rules.NewStore()
-	s := New(dataDir, globalDir, ruleStore)
+	s := New(dataDir, globalDir)
 
 	// M3: Global create proposal from a bound Session preserves Workspace so
 	// approving with --scope workspace writes to the originating workspace.
@@ -189,7 +186,7 @@ func TestProposalOverridesAndRevisionProtection(t *testing.T) {
 	}
 
 	// M4: Updating a disabled rule preserves Enabled=false.
-	if _, err := ruleStore.SetEnabled(rules.LayerWorkspace, wsDir, "local-pref", false, nil); err != nil {
+	if _, err := dirOf(t, rules.LayerWorkspace, wsDir).SetEnabled("local-pref", rules.AnyRevision, false); err != nil {
 		t.Fatalf("disable rule: %v", err)
 	}
 	updDisabled, _, err := s.Enqueue(EnqueueRequest{
@@ -218,13 +215,9 @@ func TestProposalOverridesAndRevisionProtection(t *testing.T) {
 func TestProposalDedupRevisionDeleteConflictAndCrashRecovery(t *testing.T) {
 	t.Parallel()
 	dataDir, globalDir, wsDir := t.TempDir(), t.TempDir(), t.TempDir()
-	ruleStore := rules.NewStore()
-	s := New(dataDir, globalDir, ruleStore)
+	s := New(dataDir, globalDir)
 
-	save(t, ruleStore, "seed rule", rules.SaveRequest{
-		Layer: rules.LayerWorkspace, RootDir: wsDir, Slug: "local-pref",
-		Rule: rules.Rule{Required: true, Priority: rules.PriorityNormal, Enabled: true, Body: "Initial."},
-	})
+	save(t, "seed rule", dirOf(t, rules.LayerWorkspace, wsDir), "local-pref", rules.Rule{Required: true, Priority: rules.PriorityNormal, Enabled: true, Body: "Initial."})
 	// M2: Deduplication must include expected revision, and deleting before disable returns ErrConflict.
 	u1, _, err := s.Enqueue(EnqueueRequest{
 		SessionID: "s1", Workspace: wsDir,
@@ -236,10 +229,7 @@ func TestProposalDedupRevisionDeleteConflictAndCrashRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Enqueue u1: %v", err)
 	}
-	save(t, ruleStore, "concurrent save", rules.SaveRequest{
-		Layer: rules.LayerWorkspace, RootDir: wsDir, Slug: "local-pref",
-		Rule: rules.Rule{Required: true, Priority: rules.PriorityNormal, Enabled: true, Body: "Concurrent edit."},
-	})
+	save(t, "concurrent save", dirOf(t, rules.LayerWorkspace, wsDir), "local-pref", rules.Rule{Required: true, Priority: rules.PriorityNormal, Enabled: true, Body: "Concurrent edit."})
 	u2, dedup, err := s.Enqueue(EnqueueRequest{
 		SessionID: "s1", Workspace: wsDir,
 		Args: contract.RememberArgs{
@@ -260,7 +250,7 @@ func TestProposalDedupRevisionDeleteConflictAndCrashRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Enqueue disable: %v", err)
 	}
-	if err := ruleStore.Delete(rules.LayerWorkspace, wsDir, "local-pref", nil); err != nil {
+	if err := dirOf(t, rules.LayerWorkspace, wsDir).Delete("local-pref", rules.AnyRevision); err != nil {
 		t.Fatalf("Delete rule: %v", err)
 	}
 	if _, err := s.Approve(dis.ID, contract.ApproveProposal{}); !errors.Is(err, ErrConflict) {
@@ -278,24 +268,32 @@ func TestProposalDedupRevisionDeleteConflictAndCrashRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Enqueue crash proposal: %v", err)
 	}
-	entries, _ := s.readLocked()
-	idx := findEntryIndex(entries, pCrash.ID)
-	committedTarget := cloneProposal(entries[idx].RuleProposal)
-	committedTarget.Slug = "renamed-slug"
-	entries[idx].Commit = &approvalCommit{Target: committedTarget}
-	if err := s.writeLocked(entries); err != nil {
-		t.Fatalf("write WAL entry: %v", err)
-	}
-	save(t, ruleStore, "write committed rule", rules.SaveRequest{
-		Layer: rules.LayerGlobal, RootDir: globalDir, Slug: "renamed-slug",
-		Rule: rules.Rule{Required: true, Priority: rules.PriorityNormal, Enabled: true, Body: "Crash test rule."},
-	})
+	cutOffApproval(t, s, pCrash.ID, func(p *contract.RuleProposal) { p.Slug = "renamed-slug" })
+	save(t, "write committed rule", dirOf(t, rules.LayerGlobal, globalDir), "renamed-slug", rules.Rule{Required: true, Priority: rules.PriorityNormal, Enabled: true, Body: "Crash test rule."})
 	if _, err := s.Dismiss(pCrash.ID); !errors.Is(err, ErrConflict) {
 		t.Fatalf("Dismiss after rule commit err = %v, want ErrConflict", err)
 	}
 	got, err := s.Get(pCrash.ID)
 	if err != nil || got.Status != contract.ProposalStatusApproved || got.Slug != "renamed-slug" {
 		t.Fatalf("reconciled proposal = %+v, err=%v", got, err)
+	}
+}
+
+// cutOffApproval leaves the proposal id as an approval does that ended before it
+// wrote the rule, with what change makes of it.
+func cutOffApproval(t *testing.T, s *Store, id string, change func(p *contract.RuleProposal)) {
+	t.Helper()
+	if err := s.open(func(q *queue) error {
+		entry, err := q.find(id)
+		if err != nil {
+			return err
+		}
+		target := entry.RuleProposal
+		change(&target)
+		entry.Commit = &approvalCommit{Target: target}
+		return q.write()
+	}); err != nil {
+		t.Fatalf("write the intent of an approval: %v", err)
 	}
 }
 
@@ -310,7 +308,7 @@ func TestStoreWaitsForThePeerThatHoldsTheLock(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := New(dataDir, t.TempDir(), nil).List("")
+		_, err := New(dataDir, t.TempDir()).List("")
 		done <- err
 	}()
 	select {
@@ -328,7 +326,7 @@ func TestStoreWaitsForThePeerThatHoldsTheLock(t *testing.T) {
 func TestStoreMakesAPrivateLockFileAndNamesTheOneItCannotOpen(t *testing.T) {
 	t.Parallel()
 	dataDir := filepath.Join(t.TempDir(), "made")
-	if _, err := New(dataDir, t.TempDir(), nil).List(""); err != nil {
+	if _, err := New(dataDir, t.TempDir()).List(""); err != nil {
 		t.Fatal(err)
 	}
 	for path, want := range map[string]os.FileMode{dataDir: 0o700, filepath.Join(dataDir, ".rule_proposals.lock"): 0o600} {
@@ -346,7 +344,7 @@ func TestStoreMakesAPrivateLockFileAndNamesTheOneItCannotOpen(t *testing.T) {
 	if err := os.Mkdir(lock, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	_, err := New(blocked, t.TempDir(), nil).List("")
+	_, err := New(blocked, t.TempDir()).List("")
 	if err == nil || !strings.HasPrefix(err.Error(), "proposals: open lock: open "+lock) {
 		t.Errorf("List with a directory for a lock file = %v", err)
 	}

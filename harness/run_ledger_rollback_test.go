@@ -16,7 +16,6 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/experimental"
 	"github.com/jinhuang712/gotato/harness/proposals"
-	"github.com/jinhuang712/gotato/harness/rules"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
@@ -126,7 +125,7 @@ func newRollbackRig(t *testing.T) *rollbackRig {
 	r.rig = newRig(t, model, func(c *testConfig) {
 		c.DataDir, c.Bounds.MaxActiveSessions = r.dataDir, 1
 		c.Models = goneModels{Models: accounts.New(accounts.Config{Getenv: c.Getenv, CatalogDir: r.dataDir}), gone: &r.modelsGone}
-		c.Proposals, c.Experimental = proposals.New("", t.TempDir(), rules.NewStore()), r.flags
+		c.Proposals, c.Experimental = proposals.New("", t.TempDir()), r.flags
 		c.Admitter, c.ToolProvider = loggedAdmitter{r}, loggedProvider{r}
 		c.Pin = func(session models.SessionID, _ string) (func(), error) {
 			if r.pinFails != nil {

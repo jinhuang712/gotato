@@ -74,19 +74,6 @@ func MatchAny(patterns []string, relPath string) bool {
 	return false
 }
 
-// MatchPath reports whether r's path globs match targetPath under scopeRoot.
-// Workspace and folder rules only match paths inside their scopeRoot (or
-// r.Source when scopeRoot is empty). Global rules match against the relative
-// path inside scopeRoot when available, or against the cleaned path and
-// basename when unbound or outside scopeRoot.
-func MatchPath(r Rule, scopeRoot, targetPath string) bool {
-	var roots []string
-	if scopeRoot != "" {
-		roots = []string{scopeRoot}
-	}
-	return MatchPathInRoots(r, roots, targetPath)
-}
-
 // MatchPathInRoots reports whether r's path globs match targetPath against
 // workRoots (a plain workspace root or a named Workspace's bound folder roots).
 // Folder rules remain confined to their own r.Source root; workspace rules
@@ -202,7 +189,6 @@ func isOutsideOrSelf(rel string) bool {
 
 func cleanSlash(p string) string {
 	s := path.Clean(filepath.ToSlash(p))
-	s = strings.TrimPrefix(s, "./")
 	if s == "." {
 		return ""
 	}

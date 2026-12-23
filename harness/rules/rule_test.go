@@ -7,11 +7,11 @@ import (
 )
 
 func TestRuleIdentitySummaryAndClone(t *testing.T) {
-	if !ValidateLayer(LayerGlobal) || !ValidateLayer(LayerWorkspace) || !ValidateLayer(LayerFolder) || ValidateLayer("other") {
-		t.Fatal("ValidateLayer mismatch")
+	if !LayerGlobal.Valid() || !LayerWorkspace.Valid() || !LayerFolder.Valid() || Layer("other").Valid() {
+		t.Fatal("Layer.Valid mismatch")
 	}
-	if !ValidatePriority(PriorityHigh) || !ValidatePriority(PriorityNormal) || !ValidatePriority(PriorityLow) || ValidatePriority("urgent") {
-		t.Fatal("ValidatePriority mismatch")
+	if !PriorityHigh.Valid() || !PriorityNormal.Valid() || !PriorityLow.Valid() || Priority("urgent").Valid() {
+		t.Fatal("Priority.Valid mismatch")
 	}
 	r := Rule{
 		Layer:    LayerWorkspace,
@@ -41,7 +41,18 @@ func TestRuleIdentitySummaryAndClone(t *testing.T) {
 	if r.ContentHash() == "" || RawRevision([]byte("x")) == "" {
 		t.Fatal("expected non-empty hashes")
 	}
-	if err := ValidSlug("../bad"); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("ValidSlug err = %v, want ErrInvalid", err)
+	if err := ValidateSlug("../bad"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("ValidateSlug err = %v, want ErrInvalid", err)
+	}
+}
+
+func TestAPriorityIsReadInLettersOfAnyCase(t *testing.T) {
+	for text, want := range map[string]Priority{"": PriorityNormal, " High ": PriorityHigh, "LOW": PriorityLow, "normal": PriorityNormal} {
+		if got, err := ParsePriority(text); err != nil || got != want {
+			t.Errorf("ParsePriority(%q) = %q, %v, want %q", text, got, err, want)
+		}
+	}
+	if _, err := ParsePriority("urgent"); !errors.Is(err, ErrInvalid) {
+		t.Errorf("ParsePriority of another word = %v, want ErrInvalid", err)
 	}
 }
