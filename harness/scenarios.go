@@ -104,10 +104,10 @@ func (l spawnLaunch) presetHint() string {
 // what each presets, and the command whose help says how to change them.
 func renderScenarios(scenarios map[string]contract.Scenario) string {
 	var b strings.Builder
-	b.WriteString("<scenarios>\nKinds of work to spawn a session for. Name one in spawn's scenario:")
+	b.WriteString("Kinds of work to spawn a session for. Name one in spawn's scenario:")
 	for _, name := range slices.Sorted(maps.Keys(scenarios)) {
 		s := scenarios[name]
-		b.WriteString("\n- " + name)
+		b.WriteString("\n- " + contract.Inline(name))
 		if preset := presetOf(s); preset != "" {
 			b.WriteString(" (" + preset + ")")
 		}
@@ -115,8 +115,8 @@ func renderScenarios(scenarios map[string]contract.Scenario) string {
 			b.WriteString(": " + strings.Join(strings.Fields(s.Description), " "))
 		}
 	}
-	b.WriteString("\nA scenario runs on your model and effort unless it presets others. gotato config scenarios --help shows how to change or add one.\n</scenarios>")
-	return b.String()
+	b.WriteString("\nA scenario runs on your model and effort unless it presets others. gotato config scenarios --help shows how to change or add one.")
+	return contract.LineBlock("scenarios", b.String())
 }
 
 // presetOf names what a scenario presets, or nothing.

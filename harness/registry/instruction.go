@@ -3,6 +3,8 @@ package registry
 import (
 	"runtime"
 	"strings"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // preamble opens every instruction.
@@ -47,7 +49,6 @@ const rulesSection = `<rules>
 
 // The texts render puts into the context of a Session.
 const (
-	unboundWorkspaceText = "Unbound conversation (no project folder or named Workspace assigned yet)."
 	defaultWorkspaceLead = "Default working directory: "
 	folderLinesLead      = "Read the file before you work in its folder:"
 	// skillLinesLead takes the tool name of the first skill.
@@ -71,7 +72,7 @@ func hostOS(goos string) string {
 
 // environmentSection renders the fixed host environment block.
 func environmentSection() string {
-	return "<environment>\nOS: " + hostOS(runtime.GOOS) + "\n</environment>"
+	return contract.LineBlock("environment", "OS: "+hostOS(runtime.GOOS))
 }
 
 // GlobalInstruction returns the static system instruction shared across all

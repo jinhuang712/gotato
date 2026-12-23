@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // Sentinel errors returned by rule validation and storage operations.
@@ -142,7 +144,7 @@ func isASCIIAlphaNum(r rune) bool {
 
 // RuleKey builds the stable cross-layer identity for a rule.
 func RuleKey(layer Layer, source, slug string) string {
-	return string(layer) + ":" + source + ":" + slug
+	return contract.RuleKey(string(layer), source, slug)
 }
 
 // IsPathScoped reports whether the rule activates only when matching paths are accessed.

@@ -2,11 +2,11 @@ package rules
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 const (
@@ -103,14 +103,11 @@ func RenderAlwaysOn(list []Rule) string {
 		return ""
 	}
 	required, preferred := partitionRequired(active)
-	var b strings.Builder
-	b.WriteString("<user_rules>\n")
 	// [CONTRACT] state global required-rule precedence explicitly so repository rules cannot override user safety constraints.
-	b.WriteString("Follow these rules in addition to <instructions>. Global required rules take precedence over workspace or folder rules if they conflict.")
-	appendRuleGroup(&b, "required_rules", required)
-	appendRuleGroup(&b, "preferred_rules", preferred)
-	b.WriteString("\n</user_rules>")
-	return b.String()
+	parts := []string{"Follow these rules in addition to <instructions>. Global required rules take precedence over workspace or folder rules if they conflict."}
+	parts = appendRuleGroup(parts, "required_rules", required)
+	parts = appendRuleGroup(parts, "preferred_rules", preferred)
+	return contract.LineBlock("user_rules", strings.Join(parts, "\n"))
 }
 
 func partitionRequired(active []Rule) (required, preferred []Rule) {
@@ -124,59 +121,30 @@ func partitionRequired(active []Rule) (required, preferred []Rule) {
 	return required, preferred
 }
 
-func appendRuleGroup(b *strings.Builder, tag string, items []Rule) {
+func appendRuleGroup(parts []string, tag string, items []Rule) []string {
 	if len(items) == 0 {
-		return
+		return parts
 	}
-	fmt.Fprintf(b, "\n<%s>\n", tag)
+	blocks := make([]string, len(items))
 	for i, r := range items {
-		if i > 0 {
-			b.WriteByte('\n')
-		}
-		b.WriteString(RenderOne(r))
+		blocks[i] = RenderOne(r)
 	}
-	fmt.Fprintf(b, "\n</%s>", tag)
+	return append(parts, contract.LineBlock(tag, strings.Join(blocks, "\n")))
 }
 
-// RenderOne renders a single rule into a tagged <rule ...> block.
+// RenderOne renders one rule as a block of a notice.
 func RenderOne(r Rule) string {
-	p := r.Priority
-	if p == "" {
-		p = PriorityNormal
+	attrs := []contract.BlockAttr{
+		contract.Attr(contract.RuleSlugAttr, r.Slug),
+		contract.Attr(contract.RuleLayerAttr, string(r.Layer)),
+		contract.Attr("required", strconv.FormatBool(r.Required)),
+		contract.Attr("priority", string(cmp.Or(r.Priority, PriorityNormal))),
 	}
-	var attrs strings.Builder
-	fmt.Fprintf(&attrs, ` id="%s" layer="%s" required="%s" priority="%s"`,
-		escapeAttr(r.Slug), escapeAttr(string(r.Layer)), strconv.FormatBool(r.Required), escapeAttr(string(p)))
 	if r.Path != "" {
-		fmt.Fprintf(&attrs, ` path="%s"`, escapeAttr(r.Path))
+		attrs = append(attrs, contract.Attr(contract.RulePathAttr, r.Path))
 	}
 	if len(r.Paths) > 0 {
-		fmt.Fprintf(&attrs, ` paths="%s"`, escapeAttr(strings.Join(r.Paths, ",")))
+		attrs = append(attrs, contract.ListAttr(contract.RulePathsAttr, r.Paths))
 	}
-	body := strings.TrimRight(r.Body, "\n")
-	if strings.Contains(body, "\n") {
-		return fmt.Sprintf("<rule%s>\n%s\n</rule>", attrs.String(), body)
-	}
-	return fmt.Sprintf("<rule%s>%s</rule>", attrs.String(), body)
-}
-
-func escapeAttr(s string) string {
-	var b strings.Builder
-	for _, r := range s {
-		switch {
-		case r == '&':
-			b.WriteString("&amp;")
-		case r == '"':
-			b.WriteString("&quot;")
-		case r == '<':
-			b.WriteString("&lt;")
-		case r == '>':
-			b.WriteString("&gt;")
-		case unicode.IsControl(r):
-			b.WriteByte(' ')
-		default:
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
+	return contract.Block(contract.RuleTag, strings.TrimRight(r.Body, "\n"), attrs...)
 }

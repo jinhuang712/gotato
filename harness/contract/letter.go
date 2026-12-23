@@ -2,10 +2,11 @@ package contract
 
 import (
 	"net/url"
+	"regexp"
 	"strings"
 )
 
-// The kinds of the letters: the notices that tell a model of a Session what its
+// The kinds of the letters: the letters that tell a model of a Session what its
 // person did not say. A Client shows no Item for one.
 const (
 	// LetterToolsOffered gives a model the tools it runs with call.
@@ -24,14 +25,15 @@ const (
 
 // The lines that name the rules of a letter by their keys.
 const (
-	activatedOpen, activatedClose = `<activated_rules keys="`, `">`
+	activatedTag                  = "activated_rules"
+	activatedOpen, activatedClose = `<` + activatedTag + ` keys="`, `">`
 	removedOpen, removedClose     = `<removed_rules keys="`, `" />`
 )
 
-// ActivatedRules is the first line of a letter of the kind
-// LetterRulesActivated, which names the rules it gives by their keys.
-func ActivatedRules(keys []string) string {
-	return activatedOpen + joinKeys(keys) + activatedClose
+// ActivatedRules is the text of a letter of the kind LetterRulesActivated that
+// gives the rules in body. Its first line names them by their keys.
+func ActivatedRules(keys []string, body string) string {
+	return activatedOpen + joinKeys(keys) + activatedClose + "\n" + body + "\n" + closeTag(activatedTag)
 }
 
 // ActivatedRuleKeys returns the keys of the rules that text, a letter of the
@@ -55,6 +57,60 @@ func RemovedRuleKeys(text string) []string {
 	_, rest, _ := strings.Cut(text, "\n")
 	line, _, _ := strings.Cut(rest, "\n")
 	return splitKeys(line, removedOpen, removedClose)
+}
+
+// The sentences that say what happened to a file of instructions.
+const (
+	instructionsLead    = "The rules in "
+	instructionsRemoved = " were removed"
+	// DuringConversation ends the sentence of a change told alone.
+	DuringConversation = " during this conversation."
+	// InstructionsGone ends the line of a removed file in a list of changes.
+	InstructionsGone = " and no longer apply."
+)
+
+// InstructionsChanged begins the sentence of a letter of the kind
+// LetterRulesChanged that says what happened to the file of instructions at
+// path: change is "added", "changed" or "removed".
+func InstructionsChanged(path, change string) string {
+	return instructionsLead + Inline(path) + " were " + change
+}
+
+// removedFile is the line that says a file of instructions was removed, alone
+// in its notice or in a list.
+var removedFile = regexp.MustCompile(`^(?:` + instructionsLead + `(.+)` + instructionsRemoved + regexp.QuoteMeta(DuringConversation) + `.*|- ` +
+	instructionsLead + `(.+)` + instructionsRemoved + regexp.QuoteMeta(InstructionsGone) + `)$`)
+
+// RemovedInstructions returns the paths of the files of instructions that lines,
+// those of a letter of the kind LetterRulesChanged outside its blocks, say were
+// removed.
+func RemovedInstructions(lines []string) []string {
+	var paths []string
+	for _, line := range lines {
+		if m := removedFile.FindStringSubmatch(line); m != nil {
+			paths = append(paths, ReadInline(m[1]+m[2]))
+		}
+	}
+	return paths
+}
+
+const keySeparator = ":"
+
+// RuleKey is the identity of a rule across layers and folders: the layer it
+// comes from, the folder or the store that holds it, and its name.
+func RuleKey(layer, source, slug string) string {
+	return layer + keySeparator + source + keySeparator + slug
+}
+
+// ParseRuleKey returns the parts of a key that RuleKey wrote. A source may hold
+// the separator, and a layer and a slug do not.
+func ParseRuleKey(key string) (layer, source, slug string, ok bool) {
+	layer, rest, ok := strings.Cut(key, keySeparator)
+	if !ok {
+		return "", "", "", false
+	}
+	source, slug, ok = strings.CutLast(rest, keySeparator)
+	return layer, source, slug, ok && slug != ""
 }
 
 func joinKeys(keys []string) string {

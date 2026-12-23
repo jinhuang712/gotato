@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
-	"unicode"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
@@ -70,52 +69,30 @@ func (n *Named) fingerprint() string {
 	return fmt.Sprintf("%+v", *n)
 }
 
-// inline is text that can stand on one line of the instruction: a line
-// break or another control character becomes a space, and the angle brackets
-// become entities, so no name or path can end the block or start a line.
-//
-// [SECURITY] a name or a path is the person's, or the Agent's, text in an instruction the model obeys.
-func inline(text string) string {
-	var b strings.Builder
-	for _, r := range text {
-		switch {
-		case r == '<':
-			b.WriteString("&lt;")
-		case r == '>':
-			b.WriteString("&gt;")
-		case unicode.IsControl(r) || r == ' ' || r == ' ':
-			b.WriteByte(' ')
-		default:
-			b.WriteRune(r)
-		}
-	}
-	return strings.TrimSpace(b.String())
+// workspaceSection is the block of a named Workspace: where the work is, where
+// commands start, and what the directory dir is for.
+func workspaceSection(dir string, n *Named) string {
+	return contract.NamedPlace(n.Name, dir, workOf(n), contract.Inline(dir)+" holds only the Workspace's settings, which are "+
+		contract.WorkspaceFile+" (its name and folders), "+rulesFile+" (its rules) and .gotato/skills (its skills). No file of the work belongs there. "+
+		"Change the settings only when the person asks; a change counts from the person's next message.")
 }
 
-// workspaceSection is the <workspace> block of a named Workspace: where the
-// work is, where commands start, and what the directory is for.
-func workspaceSection(dir string, n *Named) string {
-	var b strings.Builder
-	b.WriteString("<workspace>\nWorkspace: " + inline(n.Name) + "\n")
+// workOf says where the work of a named Workspace is.
+func workOf(n *Named) string {
 	if len(n.Folders) == 0 {
-		b.WriteString("No folder is bound to it.")
+		none := "No folder is bound to it."
 		if n.Home != "" {
-			b.WriteString(" A file the person should find goes into their home folder, " + inline(n.Home) + ".")
+			none += " A file the person should find goes into their home folder, " + contract.Inline(n.Home) + "."
 		}
-		b.WriteString("\n")
-	} else {
-		b.WriteString("The work is in these folders:\n")
-		for _, f := range n.Folders {
-			b.WriteString("- " + inline(f.Dir))
-			if f.Missing {
-				b.WriteString(" (not there now)")
-			}
-			b.WriteString("\n")
-		}
+		return none
 	}
-	d := inline(dir)
-	b.WriteString("Commands start in " + d + ", so name files by absolute paths. " + d + " holds only the Workspace's settings, which are " +
-		contract.WorkspaceFile + " (its name and folders), " + rulesFile + " (its rules) and .gotato/skills (its skills). No file of the work belongs there. " +
-		"Change the settings only when the person asks; a change counts from the person's next message.\n</workspace>")
-	return b.String()
+	lines := []string{"The work is in these folders:"}
+	for _, f := range n.Folders {
+		line := "- " + contract.Inline(f.Dir)
+		if f.Missing {
+			line += " (not there now)"
+		}
+		lines = append(lines, line)
+	}
+	return strings.Join(lines, "\n")
 }

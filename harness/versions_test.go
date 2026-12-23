@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
@@ -35,8 +34,8 @@ func TestAWorkspaceDeltaIsNoBaseline(t *testing.T) {
 		t.Fatalf("required letters = %+v, want [workspace_context]", plan.required)
 	}
 	// H2: delta notice is explicitly tagged so compaction never mistakes it for a full baseline.
-	if !strings.HasPrefix(plan.required[0].Text, workspaceDeltaOpen) {
-		t.Fatalf("delta notice missing %s tag:\n%s", workspaceDeltaOpen, plan.required[0].Text)
+	if !contract.IsWorkspaceDelta(plan.required[0].Text) {
+		t.Fatalf("delta notice is not marked as one:\n%s", plan.required[0].Text)
 	}
 	deltaMsg := models.Message{
 		Role:   models.RoleNotice,

@@ -24,7 +24,7 @@ const (
 )
 
 func activated(rules ...string) string {
-	return contract.ActivatedRules(nil) + "\nPath-scoped rules activated for /w/alpha/a.py:\n" + strings.Join(rules, "\n") + "\n</activated_rules>"
+	return contract.ActivatedRules(nil, "Path-scoped rules activated for /w/alpha/a.py:\n"+strings.Join(rules, "\n"))
 }
 
 func changed(rule string) string {
@@ -350,5 +350,24 @@ func TestGoingBackTakesTheRulesBack(t *testing.T) {
 	wantGiven(t, s, "four", "emoji", "short left")
 	if last := s.Items()[len(s.Items())-2]; last.Moved == nil || last.Moved.Folder != "/w/beta" {
 		t.Errorf("the message %q moved the Session to %+v", last.Text, last.Moved)
+	}
+}
+
+// A file of instructions of another system holds for its folder there.
+func TestAFileOfAnotherSystemBelongsToItsFolder(t *testing.T) {
+	k := &scoped{q: newSeq()}
+	k.asks("1", [2]string{inContext, "<workspace>\nC:\\w\n</workspace>"})
+	k.says("one")
+	k.ends(core.RunStatusCompleted)
+	k.asks("2", [2]string{rulesChanged, "The rules in C:\\w\\AGENTS.md were added during this conversation.\n<instructions path=\"C:\\w\\AGENTS.md\">\nText.\n</instructions>"})
+	k.says("two")
+	s := timeline.New()
+	for _, event := range k.events {
+		s.Apply(event)
+	}
+	items := s.Items()
+	rules := items[len(items)-1].Rules
+	if len(rules) != 1 || rules[0].Layer != contract.RuleScopeWorkspace {
+		t.Errorf("rules = %+v, want the one file, in the layer of the workspace", rules)
 	}
 }

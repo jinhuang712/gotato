@@ -99,7 +99,10 @@ func TestActivePathRuleKeysReplaysActivationAndRemoval(t *testing.T) {
 		{Key: k1, Slug: "go-style", Layer: rules.LayerWorkspace, Required: true, Priority: rules.PriorityNormal, Enabled: true, Paths: []string{"*.go"}, Body: "Go."},
 		{Key: k2, Slug: "sec", Layer: rules.LayerGlobal, Required: true, Priority: rules.PriorityHigh, Enabled: true, Paths: []string{"*.go"}, Body: "Sec."},
 	})
-	rem := postoffice.AtomicRuleChanged("s1", postoffice.AtomicRuleChange{Key: k1, Change: postoffice.Removed})
+	rem, ok := postoffice.RulesChanged("s1", nil, []postoffice.RuleChange{{Key: k1, Kind: postoffice.ChangeRemoved}})
+	if !ok {
+		t.Fatal("a removed rule built no letter")
+	}
 	tail := []models.Message{
 		{Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: act.Kind}, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: act.Text}}},
 		{Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: rem.Kind}, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: rem.Text}}},

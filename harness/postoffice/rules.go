@@ -1,192 +1,187 @@
 package postoffice
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
-	"unicode"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/rules"
 )
 
-// FileRuleChange describes one AGENTS.md / CLAUDE.md rule file change.
-type FileRuleChange struct {
+// InstructionsChange is what happened to one file of instructions, such as an
+// AGENTS.md. Content is what it says now, empty when that is not known.
+type InstructionsChange struct {
 	Path    string
-	Change  Change
+	Kind    ChangeKind
 	Content string
 }
 
-// AtomicRuleChange describes one Gotato atomic rule change.
-type AtomicRuleChange struct {
-	Key    string
-	Change Change
-	Rule   rules.Rule
+// RuleChange is what happened to one rule. Rule may be empty for one that was
+// removed.
+type RuleChange struct {
+	Key  string
+	Kind ChangeKind
+	Rule rules.Rule
 }
 
-// AtomicRuleChanged builds a rules_changed letter for one Gotato atomic rule
-// that was added, changed, or removed between Runs.
-func AtomicRuleChanged(sessionID string, ch AtomicRuleChange) Letter {
-	label := atomicRuleLabel(ch)
-	text := "The rule " + label + " was " + string(ch.Change) + " during this conversation. The replies above were given the earlier rules, which said something else."
-	if ch.Change == Removed {
-		text += " That rule no longer applies."
-		if ch.Key != "" {
-			text += "\n" + contract.RemovedRules([]string{ch.Key})
-		}
-	} else {
-		text += "\n" + rules.RenderOne(ch.Rule)
-	}
-	return Letter{SessionID: sessionID, Kind: NoticeRulesChanged, Text: text}
+// The sentences of a notice of changed rules.
+const (
+	earlierRulesText = "The replies above were given the earlier rules, which said something else."
+	manyRulesText    = "Multiple rules were updated during this conversation. " + earlierRulesText
+)
+
+// ruleSentence is one change of a rule or a file of instructions in the words of
+// a notice.
+type ruleSentence struct {
+	// said is what happened, as "The rule x was changed".
+	said string
+	// gone ends a removal told in a list, and goneAlone is the sentence that ends
+	// one told alone. Both are empty for any other change.
+	gone, goneAlone string
+	// block gives the rule as it is now, and may be empty.
+	block string
 }
 
-// RulesBatchChanged combines multiple instruction or atomic rule changes into
-// one deterministically ordered rules_changed letter so large edits or scope
-// transitions never exceed the runtime's pending notice queue limit.
-func RulesBatchChanged(sessionID string, files []FileRuleChange, atomic []AtomicRuleChange) Letter {
-	sortedAtomic := sortedAtomicChanges(atomic)
-	var b strings.Builder
-	b.WriteString("Multiple rules were updated during this conversation. The replies above were given the earlier rules, which said something else.")
-	if removed := removedAtomicKeys(sortedAtomic); len(removed) > 0 {
-		b.WriteByte('\n')
-		b.WriteString(contract.RemovedRules(removed))
+// alone is the sentence of the one change a notice tells of.
+func (s ruleSentence) alone() string {
+	text := s.said + contract.DuringConversation + " " + earlierRulesText
+	if s.goneAlone != "" {
+		text += " " + s.goneAlone
 	}
-	for _, f := range sortedFileChanges(files) {
-		appendFileRuleChange(&b, f)
-	}
-	for _, a := range sortedAtomic {
-		appendAtomicRuleChange(&b, a)
-	}
-	return Letter{SessionID: sessionID, Kind: NoticeRulesChanged, Text: b.String()}
+	return text
 }
 
-func appendFileRuleChange(b *strings.Builder, f FileRuleChange) {
+// listed is the change as a line of a list, with its block after it.
+func (s ruleSentence) listed() string {
 	switch {
-	case f.Change == Removed:
-		fmt.Fprintf(b, "\n- The rules in %s were removed and no longer apply.", f.Path)
+	case s.gone != "":
+		return "- " + s.said + s.gone
+	case s.block == "":
+		return "- " + s.said + "."
+	}
+	return "- " + s.said + ":\n" + s.block
+}
+
+// RulesChanged builds the letter that tells the model of the Run about to start
+// what happened to its rules since the Session's last Run began. It carries the
+// new text of each, so the top-level system prefix never has to be rewritten,
+// and holds any number of changes, so the runtime's queue of notices never
+// overflows. It reports false when nothing changed.
+func RulesChanged(sessionID string, files []InstructionsChange, changed []RuleChange) (Letter, bool) {
+	now, removedKeys := orderRules(changed)
+	sentences := make([]ruleSentence, 0, len(files)+len(now))
+	for _, f := range orderFiles(files) {
+		sentences = append(sentences, instructionsSentence(f))
+	}
+	for _, r := range now {
+		sentences = append(sentences, oneRuleSentence(r))
+	}
+	if len(sentences) == 0 {
+		return Letter{}, false
+	}
+	parts := []string{manyRulesText}
+	if len(sentences) == 1 {
+		parts[0] = sentences[0].alone()
+	}
+	// [SECURITY] the keys of the removed rules stand before the text of any rule, so no text can name one.
+	if len(removedKeys) > 0 {
+		parts = append(parts, contract.RemovedRules(removedKeys))
+	}
+	if len(sentences) == 1 && sentences[0].block != "" {
+		parts = append(parts, sentences[0].block)
+	}
+	if len(sentences) > 1 {
+		for _, s := range sentences {
+			parts = append(parts, s.listed())
+		}
+	}
+	return Letter{SessionID: sessionID, Kind: NoticeRulesChanged, Text: strings.Join(parts, "\n")}, true
+}
+
+func instructionsSentence(f InstructionsChange) ruleSentence {
+	s := ruleSentence{said: contract.InstructionsChanged(f.Path, string(f.Kind))}
+	switch {
+	case f.Kind == ChangeRemoved:
+		s.gone, s.goneAlone = contract.InstructionsGone, "Those rules no longer apply."
 	case f.Content != "":
-		fmt.Fprintf(b, "\n- The rules in %s were %s:\n<instructions path=%q>\n%s\n</instructions>", f.Path, f.Change, f.Path, f.Content)
-	default:
-		fmt.Fprintf(b, "\n- The rules in %s were %s.", f.Path, f.Change)
-	}
-}
-
-func appendAtomicRuleChange(b *strings.Builder, a AtomicRuleChange) {
-	label := atomicRuleLabel(a)
-	if a.Change == Removed {
-		fmt.Fprintf(b, "\n- The rule %s was removed and no longer applies.", label)
-		return
-	}
-	fmt.Fprintf(b, "\n- The rule %s was %s:\n%s", label, a.Change, rules.RenderOne(a.Rule))
-}
-
-// RulesActivated builds the append-only notice injecting newly matched
-// path-scoped atomic rules triggered by the files recent tool calls touched.
-func RulesActivated(sessionID string, paths []string, matched []rules.Rule) Letter {
-	ordered := slices.Clone(matched)
-	rules.Sort(ordered)
-	keys := make([]string, 0, len(ordered))
-	for _, r := range ordered {
-		if r.Key != "" {
-			keys = append(keys, r.Key)
-		}
-	}
-	safePaths := make([]string, len(paths))
-	for i, p := range paths {
-		safePaths[i] = sanitizeInlineDisplay(p)
-	}
-	var b strings.Builder
-	// [SECURITY] emit the trusted machine-readable key header on line 1 before any filesystem paths or rule bodies.
-	b.WriteString(contract.ActivatedRules(keys) + "\n")
-	fmt.Fprintf(&b, "Path-scoped rules activated for %s:", strings.Join(safePaths, ", "))
-	for _, r := range ordered {
-		b.WriteByte('\n')
-		b.WriteString(rules.RenderOne(r))
-	}
-	b.WriteString("\n</activated_rules>")
-	return Letter{SessionID: sessionID, Kind: NoticeRulesActivated, Text: b.String()}
-}
-
-func removedAtomicKeys(sorted []AtomicRuleChange) []string {
-	var keys []string
-	for _, a := range sorted {
-		if a.Change == Removed && a.Key != "" {
-			keys = append(keys, a.Key)
-		}
-	}
-	return keys
-}
-
-func sanitizeInlineDisplay(s string) string {
-	for _, r := range s {
-		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
-			return strconv.Quote(s)
-		}
+		s.block = contract.LineBlock(contract.InstructionsTag, f.Content, contract.Attr(contract.RulePathAttr, f.Path))
 	}
 	return s
 }
 
-// RuleChangeLetters returns the minimal deterministic rules_changed letters for
-// files and atomic rule changes: a single change keeps its dedicated wording,
-// while two or more changes batch into one letter to stay well within queue caps.
-func RuleChangeLetters(sessionID string, files []FileRuleChange, atomic []AtomicRuleChange) []Letter {
-	total := len(files) + len(atomic)
-	switch {
-	case total == 0:
-		return nil
-	case len(files) == 1 && len(atomic) == 0:
-		f := files[0]
-		return []Letter{RulesChanged(sessionID, f.Path, f.Change, f.Content)}
-	case len(files) == 0 && len(atomic) == 1:
-		return []Letter{AtomicRuleChanged(sessionID, atomic[0])}
-	default:
-		return []Letter{RulesBatchChanged(sessionID, files, atomic)}
+func oneRuleSentence(r RuleChange) ruleSentence {
+	s := ruleSentence{said: "The rule " + ruleLabel(r) + " was " + string(r.Kind)}
+	if r.Kind == ChangeRemoved {
+		s.gone, s.goneAlone = " and no longer applies.", "That rule no longer applies."
+	} else {
+		s.block = rules.RenderOne(r.Rule)
 	}
+	return s
 }
 
-func sortedFileChanges(in []FileRuleChange) []FileRuleChange {
-	out := slices.Clone(in)
-	slices.SortFunc(out, func(a, b FileRuleChange) int {
-		return strings.Compare(a.Path, b.Path)
+// ruleLabel names a rule by its slug, its layer and its file, or by what its key
+// says of one that is there no more.
+func ruleLabel(r RuleChange) string {
+	slug, layer := r.Rule.Slug, string(r.Rule.Layer)
+	if slug == "" {
+		var ok bool
+		if layer, _, slug, ok = contract.ParseRuleKey(r.Key); !ok {
+			return contract.Inline(r.Key)
+		}
+	}
+	where := layer
+	if r.Rule.Path != "" {
+		where += ", " + r.Rule.Path
+	}
+	return contract.Inline(fmt.Sprintf("%s (%s)", slug, where))
+}
+
+func orderFiles(files []InstructionsChange) []InstructionsChange {
+	return slices.SortedFunc(slices.Values(files), func(a, b InstructionsChange) int { return cmp.Compare(a.Path, b.Path) })
+}
+
+// orderRules is changed with the rules that hold first, in the order of the
+// rules, and then those that were removed, by their keys, which it returns too.
+func orderRules(changed []RuleChange) (ordered []RuleChange, removedKeys []string) {
+	var removed []RuleChange
+	for _, r := range changed {
+		if r.Kind == ChangeRemoved {
+			removed = append(removed, r)
+		} else {
+			ordered = append(ordered, r)
+		}
+	}
+	slices.SortFunc(ordered, func(a, b RuleChange) int {
+		return cmp.Or(rules.Compare(a.Rule, b.Rule), cmp.Compare(a.Key, b.Key))
 	})
-	return out
-}
-
-func sortedAtomicChanges(in []AtomicRuleChange) []AtomicRuleChange {
-	out := slices.Clone(in)
-	slices.SortFunc(out, func(a, b AtomicRuleChange) int {
-		aRemoved, bRemoved := a.Change == Removed, b.Change == Removed
-		if aRemoved != bRemoved {
-			if aRemoved {
-				return 1
-			}
-			return -1
-		}
-		if aRemoved {
-			return strings.Compare(a.Key, b.Key)
-		}
-		if c := rules.Compare(a.Rule, b.Rule); c != 0 {
-			return c
-		}
-		return strings.Compare(a.Key, b.Key)
-	})
-	return out
-}
-
-func atomicRuleLabel(ch AtomicRuleChange) string {
-	if ch.Rule.Slug != "" {
-		if ch.Rule.Path != "" {
-			return fmt.Sprintf("%s (%s, %s)", sanitizeInlineDisplay(ch.Rule.Slug), ch.Rule.Layer, sanitizeInlineDisplay(ch.Rule.Path))
-		}
-		return fmt.Sprintf("%s (%s)", sanitizeInlineDisplay(ch.Rule.Slug), ch.Rule.Layer)
-	}
-	// Key format is "<layer>:<source>:<slug>".
-	if layer, rest, ok := strings.Cut(ch.Key, ":"); ok {
-		if idx := strings.LastIndex(rest, ":"); idx >= 0 && idx+1 < len(rest) {
-			slug := rest[idx+1:]
-			return fmt.Sprintf("%s (%s)", sanitizeInlineDisplay(slug), layer)
+	slices.SortFunc(removed, func(a, b RuleChange) int { return cmp.Compare(a.Key, b.Key) })
+	for _, r := range removed {
+		if r.Key != "" {
+			removedKeys = append(removedKeys, r.Key)
 		}
 	}
-	return sanitizeInlineDisplay(ch.Key)
+	return append(ordered, removed...), removedKeys
+}
+
+// RulesActivated builds the append-only notice that gives the rules for some
+// files, matched, which hold for the files at paths that recent tool calls
+// touched.
+func RulesActivated(sessionID string, paths []string, matched []rules.Rule) Letter {
+	ordered := slices.Clone(matched)
+	rules.Sort(ordered)
+	shown := make([]string, len(paths))
+	for i, path := range paths {
+		shown[i] = contract.Inline(path)
+	}
+	lines := []string{"Path-scoped rules activated for " + strings.Join(shown, ", ") + ":"}
+	var keys []string
+	for _, r := range ordered {
+		if r.Key != "" {
+			keys = append(keys, r.Key)
+		}
+		lines = append(lines, rules.RenderOne(r))
+	}
+	return Letter{SessionID: sessionID, Kind: NoticeRulesActivated, Text: contract.ActivatedRules(keys, strings.Join(lines, "\n"))}
 }

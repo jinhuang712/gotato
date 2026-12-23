@@ -42,14 +42,15 @@ const (
 	NoticeSkillChanged     = "skill_changed"
 )
 
-// Change is what happened to a rule file or a skill between two Runs.
-type Change string
+// ChangeKind is what happened to a rule or a skill between two Runs, as a notice
+// words it.
+type ChangeKind string
 
-// The changes of a rule file or a skill.
+// The kinds of a change.
 const (
-	Added   Change = "added"
-	Changed Change = "changed"
-	Removed Change = "removed"
+	ChangeAdded   ChangeKind = "added"
+	ChangeEdited  ChangeKind = "changed"
+	ChangeRemoved ChangeKind = "removed"
 )
 
 // runStoppedText is what a model reads of a stopped Run: what happened, and
@@ -184,85 +185,48 @@ func WorkspaceContext(sessionID, content string) Letter {
 	return Letter{SessionID: sessionID, Kind: NoticeWorkspaceContext, Text: content}
 }
 
-// RulesChanged builds the letter that tells the model of the Run about to
-// start what happened to the rule file at path since the Session's last Run
-// began, carrying the updated rule text when added or changed so the top-level
-// system prefix never has to be rewritten.
-func RulesChanged(sessionID, path string, change Change, content string) Letter {
-	text := "The rules in " + path + " were " + string(change) + " during this conversation. The replies above were given the earlier rules, which said something else."
-	switch {
-	case change == Removed:
-		text += " Those rules no longer apply."
-	case content != "":
-		text += "\n<instructions path=\"" + path + "\">\n" + content + "\n</instructions>"
-	}
-	return Letter{SessionID: sessionID, Kind: NoticeRulesChanged, Text: text}
-}
-
-// SkillAdded builds the letter that tells the model a new skill became
-// available on disk between Runs, without modifying the earlier prefix.
-func SkillAdded(sessionID, name, description string) Letter {
-	return Letter{SessionID: sessionID, Kind: NoticeSkillChanged,
-		Text: "The skill " + name + " is now available: " + description + ". " + howToLoad(name)}
-}
-
-func howToLoad(skill string) string {
-	return "Load it before you follow it, with call and no arguments, as " + contract.SkillTool(skill) + "."
-}
-
-// SkillChanged builds the letter that tells the model of the Run about to
-// start what happened to a skill it loaded.
-func SkillChanged(sessionID, name string, change Change) Letter {
-	return Letter{SessionID: sessionID, Kind: NoticeSkillChanged,
-		Text: "The skill " + name + " was " + string(change) + " after you loaded it, so its text above is out of date."}
-}
-
-// SkillChange describes one skill addition, update, or removal for batching.
+// SkillChange is one change of the skills a model knows of: a skill that became
+// available, or a change of one whose text the model holds.
 type SkillChange struct {
-	Name        string
-	Change      Change
+	Name string
+	Kind ChangeKind
+	// Description is that of a skill that was added.
 	Description string
-	WasLoaded   bool
 }
 
-// SkillChangeLetters builds the minimal deterministic skill_changed letters:
-// a single change keeps its dedicated wording, while two or more changes batch
-// into one letter to stay within the pending notice queue budget.
-func SkillChangeLetters(sessionID string, items []SkillChange) []Letter {
-	if len(items) == 0 {
-		return nil
+// SkillsChanged builds the letter that tells the model of the Run about to start
+// what happened to its skills. It holds any number of changes, so the runtime's
+// queue of notices never overflows, and reports false when nothing changed.
+func SkillsChanged(sessionID string, changes []SkillChange) (Letter, bool) {
+	if len(changes) == 0 {
+		return Letter{}, false
 	}
-	if len(items) == 1 {
-		return []Letter{singleSkillLetter(sessionID, items[0])}
+	text := skillSentence(changes[0])
+	if len(changes) > 1 {
+		text = "Multiple skills changed during this conversation:"
+		for _, change := range changes {
+			text += "\n- " + skillSentence(change)
+		}
 	}
-	var b strings.Builder
-	b.WriteString("Multiple skills changed during this conversation:")
-	for _, item := range items {
-		appendSkillBullet(&b, item)
-	}
-	return []Letter{{SessionID: sessionID, Kind: NoticeSkillChanged, Text: b.String()}}
+	return Letter{SessionID: sessionID, Kind: NoticeSkillChanged, Text: text}, true
 }
 
-func singleSkillLetter(sessionID string, item SkillChange) Letter {
-	if item.Change == Added && !item.WasLoaded {
-		return SkillAdded(sessionID, item.Name, item.Description)
+func skillSentence(c SkillChange) string {
+	name := contract.OneLine(c.Name)
+	if c.Kind != ChangeAdded {
+		return "The skill " + name + " was " + string(c.Kind) + " after you loaded it, so its text above is out of date."
 	}
-	return SkillChanged(sessionID, item.Name, loadedSkillChange(item.Change))
+	return "The skill " + name + " is now available: " + ended(contract.OneLine(c.Description)) +
+		" Load it before you follow it, with call and no arguments, as " + contract.SkillTool(name) + "."
 }
 
-func appendSkillBullet(b *strings.Builder, item SkillChange) {
-	if item.Change == Added && !item.WasLoaded {
-		fmt.Fprintf(b, "\n- The skill %s is now available: %s. %s", item.Name, item.Description, howToLoad(item.Name))
-		return
+// ended is text with a full stop, unless it ends a sentence already.
+func ended(text string) string {
+	text = strings.TrimSpace(text)
+	if text != "" && strings.ContainsAny(text[len(text)-1:], ".!?") {
+		return text
 	}
-	fmt.Fprintf(b, "\n- The skill %s was %s after you loaded it, so its text above is out of date.", item.Name, loadedSkillChange(item.Change))
-}
-
-func loadedSkillChange(ch Change) Change {
-	if ch == Added {
-		return Changed
-	}
-	return ch
+	return text + "."
 }
 
 // RunStopped builds the letter that tells the model of a Session's next Run

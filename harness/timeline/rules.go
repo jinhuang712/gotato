@@ -1,7 +1,6 @@
 package timeline
 
 import (
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -101,19 +100,21 @@ func (w *ruleWatch) notice(kind, text string, number uint64) bool {
 	switch kind {
 	case contract.LetterWorkspaceContext:
 		w.moveTo(&next, text)
-		if !strings.HasPrefix(text, "<workspace_delta>") {
-			w.giveAll(&next, rulesIn(text))
+		if rules, _ := rulesIn(text); !contract.IsWorkspaceDelta(text) {
+			w.giveAll(&next, rules)
 		}
 	case contract.LetterRulesActivated:
-		w.give(&next, rulesIn(text))
+		rules, _ := rulesIn(text)
+		w.give(&next, rules)
 	case contract.LetterRulesChanged:
+		rules, rest := rulesIn(text)
 		for _, key := range contract.RemovedRuleKeys(text) {
 			w.drop(&next, next.withKey(key))
 		}
-		for _, path := range filesRemoved(text) {
+		for _, path := range contract.RemovedInstructions(rest) {
 			w.drop(&next, next.withPath(path))
 		}
-		w.give(&next, rulesIn(text))
+		w.give(&next, rules)
 	default:
 		return false
 	}
@@ -124,10 +125,11 @@ func (w *ruleWatch) notice(kind, text string, number uint64) bool {
 // moveTo notes the place text names, on the person's last message when it is
 // another than before.
 func (w *ruleWatch) moveTo(g *given, text string) {
-	place := placeIn(text)
-	if place == nil {
+	folder, name, ok := contract.PlaceIn(text)
+	if !ok {
 		return
 	}
+	place := &Place{Folder: folder, Name: name}
 	if g.place != nil && g.place.Folder != place.Folder && w.asked != nil {
 		w.asked.Moved = place
 	}
@@ -277,8 +279,7 @@ func (r Rule) same(o Rule) bool {
 // The source is the folder its file is under: of two such files, the nearer
 // one is the source's own, and the other of a folder inside it.
 func (g *given) withKey(key string) int {
-	layer, rest, _ := strings.Cut(key, ":")
-	source, slug, ok := strings.CutLast(rest, ":")
+	layer, source, slug, ok := contract.ParseRuleKey(key)
 	if !ok {
 		return -1
 	}
@@ -319,9 +320,11 @@ func (g *given) withPath(path string) int {
 // one for every Session that comes while the Session works there is taken for
 // the Workspace's.
 func layerOf(path string, place *Place) string {
-	dir := filepath.Dir(path)
-	if place != nil && place.Folder != "" &&
-		(place.Name != "" || place.Folder == dir || strings.HasPrefix(place.Folder, dir+string(filepath.Separator))) {
+	if place == nil || place.Folder == "" {
+		return contract.RuleScopeGlobal
+	}
+	end := strings.LastIndexAny(path, separators)
+	if place.Name != "" || end > 0 && isUnder(path[:end], place.Folder+separators[:1]) {
 		return contract.RuleScopeWorkspace
 	}
 	return contract.RuleScopeGlobal

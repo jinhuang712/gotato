@@ -356,9 +356,9 @@ func TestThePageQuotesTheTextsAsTheyAre(t *testing.T) {
 		"the notice continue, after a reply with no text":  core.TruncatedContinuationText,
 		"the notice continue, after a reply cut mid-text":  core.TruncatedContinuationMidText,
 		"the notice model_changed":                         changed.Text,
-		"the notice rules_changed":                         postoffice.RulesChanged("s1", "*the path*", "*added, changed or removed*", "").Text,
-		"the notice skill_changed":                         postoffice.SkillChanged("s1", "*the name*", "*changed or removed*").Text,
-		"the notice skill_changed (added)":                 postoffice.SkillAdded("s1", "*the name*", "*the description*").Text,
+		"the notice rules_changed":                         rulesText("*the path*", "*added, changed or removed*"),
+		"the notice skill_changed":                         skillText(postoffice.SkillChange{Name: "*the name*", Kind: "*changed or removed*"}),
+		"the notice skill_changed (added)":                 skillText(postoffice.SkillChange{Name: "*the name*", Kind: postoffice.ChangeAdded, Description: "*the description*"}),
 		"the notice tools_offered (Gotato's own)":          offered[0],
 		"the notice tools_offered (MCP servers)":           offered[1],
 		"the notice tools_offered (changed)":               offered[2],
@@ -367,6 +367,16 @@ func TestThePageQuotesTheTextsAsTheyAre(t *testing.T) {
 	} {
 		says(t, "the page, of "+name+",", page, `"`+text+`"`)
 	}
+}
+
+func rulesText(path string, kind postoffice.ChangeKind) string {
+	letter, _ := postoffice.RulesChanged("s1", []postoffice.InstructionsChange{{Path: path, Kind: kind}}, nil)
+	return letter.Text
+}
+
+func skillText(change postoffice.SkillChange) string {
+	letter, _ := postoffice.SkillsChanged("s1", []postoffice.SkillChange{change})
+	return letter.Text
 }
 
 // offeredTexts are the words of a tools_offered notice before its definitions:
