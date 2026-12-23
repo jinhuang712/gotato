@@ -118,7 +118,7 @@ func (p *modelPicker) modelRows() {
 		}
 		id := e.model.ID
 		inUse := func() bool { return p.model() == id }
-		row := p.a.menuRow("model-"+id, ui.Untrack(func() string { return p.a.modelName(id) }), inUse)
+		row := p.a.menuRow("model-"+id, ui.Untrack(func() string { return p.a.catalog.name(id) }), inUse)
 		if ui.Untrack(inUse) {
 			row.AutoFocus()
 		}

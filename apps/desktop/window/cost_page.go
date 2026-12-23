@@ -97,7 +97,7 @@ func (v *costView) unpricedText(models []string) string {
 	if len(models) == 0 {
 		return ""
 	}
-	name := cmp.Or(v.a.modelName(models[0]), "a model that was not named")
+	name := cmp.Or(v.a.catalog.name(models[0]), "a model that was not named")
 	if more := len(models) - 1; more > 0 {
 		name = fmt.Sprintf("%s and %s", name, plural(more, "other model"))
 	}

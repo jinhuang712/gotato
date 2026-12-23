@@ -92,7 +92,7 @@ type App struct {
 	selected       *ui.Signal[string]
 	// catalog is what a new Run would be built from: the models, and whether
 	// a key is set.
-	catalog *ui.Signal[contract.Catalog]
+	catalog modelCatalog
 	// status is what the Daemon last said about itself, and link how the
 	// connection to it stands.
 	status *ui.Signal[contract.Status]
@@ -212,7 +212,7 @@ func New(cfg Config) *App {
 		unsent:      ui.NewSignalFunc[[]unsent](nil, nil),
 		sessions:    ui.NewSignalFunc([]contract.SessionInfo(nil), nil),
 		selected:    ui.NewSignal(""),
-		catalog:     ui.NewSignalFunc(contract.Catalog{}, nil),
+		catalog:     newModelCatalog(),
 		status:      ui.NewSignalFunc(contract.Status{}, nil),
 		link:        ui.NewSignal(linkUp),
 		startFailed: ui.NewSignal(false),

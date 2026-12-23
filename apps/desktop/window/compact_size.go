@@ -141,7 +141,7 @@ func (a *App) sizeHint() {
 			ui.Row().Style(s.Gap(gapLoose)).Children(func() {
 				ui.Icon(iconCompaction).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Start), s.TextColor(a.look.text2))
 				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-					ui.Text(sizeQuestion(a.modelName(size.Model), size)).Style(s.FontSize(sizeUI), s.TextColor(a.look.text), s.MaxLines(2))
+					ui.Text(sizeQuestion(a.catalog.name(size.Model), size)).Style(s.FontSize(sizeUI), s.TextColor(a.look.text), s.MaxLines(2))
 					ui.Row().Style(s.Gap(figureGap)).Children(func() { a.sizeFigures(*size.Suggested) })
 					ui.Show(func() bool { return a.sizes.problem.Get() != "" }, func() {
 						ui.Text(a.sizes.problem).Style(s.FontSize(sizeCaption), s.TextColor(a.look.bad), s.MaxLines(2))

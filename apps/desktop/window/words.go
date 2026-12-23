@@ -28,18 +28,6 @@ func effortName(effort string) string {
 	return effort
 }
 
-// modelName is the name a model shows under: the catalog's, else its ID at
-// its provider.
-func (a *App) modelName(id string) string {
-	if m, ok := a.modelInfo(id); ok && m.Name != "" {
-		return m.Name
-	}
-	if _, name, ok := strings.Cut(id, modelSeparator); ok {
-		return name
-	}
-	return id
-}
-
 // modelSeparator parts a provider from a model in a model ID.
 const modelSeparator = "/"
 
@@ -51,23 +39,6 @@ func providerIn(model string) string {
 		return ""
 	}
 	return id
-}
-
-// modelInfo is the catalog's entry of a model: of its whole ID, or of an ID
-// with no provider, as a conversation made before IDs named providers keeps
-// it, the first model of that name. A binding that calls it follows the
-// catalog.
-func (a *App) modelInfo(id string) (contract.ModelInfo, bool) {
-	models := a.catalog.Get().Models
-	for _, exact := range []bool{true, false} {
-		for _, m := range models {
-			_, name, _ := strings.Cut(m.ID, modelSeparator)
-			if m.ID == id || (!exact && id != "" && name == id) {
-				return m, true
-			}
-		}
-	}
-	return contract.ModelInfo{}, false
 }
 
 // The words of the live line.

@@ -56,7 +56,7 @@ func (p *modelPicker) effort() string {
 
 // modelEfforts are the efforts the model of the next Run takes.
 func (p *modelPicker) modelEfforts() []string {
-	m, _ := p.a.modelInfo(p.model())
+	m, _ := p.a.catalog.info(p.model())
 	return m.Efforts
 }
 
@@ -85,8 +85,8 @@ func (p *modelPicker) modelLabel() (provider, name string) {
 	if p.model() == "" {
 		return "", "No model"
 	}
-	m, _ := p.a.modelInfo(p.model())
-	return m.Provider, p.a.modelName(p.model())
+	m, _ := p.a.catalog.info(p.model())
+	return m.Provider, p.a.catalog.name(p.model())
 }
 
 // modelTip keeps the provider and plan available when the footer narrows.

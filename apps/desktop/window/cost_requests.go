@@ -252,7 +252,7 @@ func (v *costView) identity(r costRequest) string {
 	}
 	text += " · " + v.clock(r)
 	if r.turn.Model != "" {
-		text += " · " + v.a.modelName(r.turn.Model)
+		text += " · " + v.a.catalog.name(r.turn.Model)
 	}
 	if !r.priced {
 		text += " · price not known"

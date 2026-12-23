@@ -3,15 +3,54 @@ package window
 import (
 	"strings"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// modelNamed finds the catalog's model a reply names that passes want: the
+// modelCatalog is what a new Run would be built from, as the Daemon last said: the
+// providers with their models, and whether a key is set.
+type modelCatalog struct{ *ui.Signal[contract.Catalog] }
+
+func newModelCatalog() modelCatalog {
+	return modelCatalog{ui.NewSignalFunc(contract.Catalog{}, nil)}
+}
+
+// name is the name a model shows under: the catalog's, else its ID at
+// its provider.
+func (c modelCatalog) name(id string) string {
+	if m, ok := c.info(id); ok && m.Name != "" {
+		return m.Name
+	}
+	if _, name, ok := strings.Cut(id, modelSeparator); ok {
+		return name
+	}
+	return id
+}
+
+// info is the catalog's entry of a model: of its whole ID, or of an ID
+// with no provider, as a conversation made before IDs named providers keeps
+// it, the first model of that name. A binding that calls it follows the
+// catalog.
+func (c modelCatalog) info(id string) (contract.ModelInfo, bool) {
+	models := c.Get().Models
+	for _, exact := range []bool{true, false} {
+		for _, m := range models {
+			_, name, _ := strings.Cut(m.ID, modelSeparator)
+			if m.ID == id || (!exact && id != "" && name == id) {
+				return m, true
+			}
+		}
+	}
+	return contract.ModelInfo{}, false
+}
+
+// named finds the catalog's model a reply names that passes want: the
 // entry of that ID or of that name at its provider, else of the name the
 // model's own starts with, as a provider may add a date.
-func (a *App) modelNamed(model string, want func(contract.ModelInfo) bool) (contract.ModelInfo, bool) {
+func (c modelCatalog) named(model string, want func(contract.ModelInfo) bool) (contract.ModelInfo, bool) {
 	for _, names := range []func(id, model string) bool{namesExactly, namesByPrefix} {
-		for _, m := range a.catalog.Get().Models {
+		for _, m := range c.Get().Models {
 			if want(m) && names(m.ID, model) {
 				return m, true
 			}
@@ -22,7 +61,7 @@ func (a *App) modelNamed(model string, want func(contract.ModelInfo) bool) (cont
 
 // ratesOf finds the rates of the model a reply names.
 func (u *usage) ratesOf(model string) (contract.Rates, bool) {
-	m, ok := u.a.modelNamed(model, func(m contract.ModelInfo) bool { return m.Rates != nil })
+	m, ok := u.a.catalog.named(model, func(m contract.ModelInfo) bool { return m.Rates != nil })
 	if !ok {
 		return contract.Rates{}, false
 	}

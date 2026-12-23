@@ -210,7 +210,7 @@ func (m *modelsView) foldRow(p contract.ProviderInfo) {
 // that offers it in the composer. A right click makes it the default too.
 func (m *modelsView) modelRow(x contract.ShownModel) {
 	a := m.a
-	name := cmp.Or(x.Name, ui.Untrack(func() string { return a.modelName(x.ID) }))
+	name := cmp.Or(x.Name, ui.Untrack(func() string { return a.catalog.name(x.ID) }))
 	hovered, typing := ui.NewSignal(false), ui.NewSignal(false)
 	lit := func() bool { return hovered.Get() || typing.Get() }
 	row := ui.Row().Key(x.ID).OnHover(hovered.Set).

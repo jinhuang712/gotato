@@ -107,8 +107,8 @@ func TestThePanelGroupsByProvider(t *testing.T) {
 	if !r.shows("Alpha") || !r.shows("Beta") {
 		t.Errorf("the panel shows %q, want the providers' names", r.tt.Texts())
 	}
-	if got := r.app.modelName("two"); got != "Two" {
-		t.Errorf("modelName(two) = %q, want Two", got)
+	if got := r.app.catalog.name("two"); got != "Two" {
+		t.Errorf("catalog.name(two) = %q, want Two", got)
 	}
 }
 
