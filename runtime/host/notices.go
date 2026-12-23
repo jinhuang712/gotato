@@ -59,9 +59,6 @@ type NoticeResult struct {
 // waits the same way. The Session's queue is bounded by Limits.MaxNotices
 // of its Agent.
 func (r *Runner) Notice(ctx context.Context, request NoticeRequest) (NoticeResult, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	if problem := request.problem(); problem != "" {
 		return NoticeResult{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: "+problem))
 	}

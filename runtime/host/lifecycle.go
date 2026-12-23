@@ -152,9 +152,6 @@ func (r *Runner) AbortSession(ctx context.Context, sessionID string, opts ...Abo
 			option(&config)
 		}
 	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}

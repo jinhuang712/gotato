@@ -32,9 +32,6 @@ import (
 // going anywhere, or not the one named, or once the Runner is closed, it returns
 // ErrNoRun.
 func (r *Runner) PauseSession(ctx context.Context, sessionID string, runID models.RunID, key string) (core.PauseState, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	for {
 		if err := r.pauseRefused(ctx); err != nil {
 			return core.PauseState{}, err
@@ -103,9 +100,6 @@ func (r *Runner) pauseRefused(ctx context.Context) error {
 // when its Run is over, returns ErrNoRun and leaves the Runs going and waiting as
 // they are. It returns not_writer as PauseSession does.
 func (r *Runner) ResumeSession(ctx context.Context, sessionID string, runID models.RunID, key string) (core.PauseState, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	// The key stays with the Runs admitted together, so it is on one of these
 	// handles: the Run going now may be another request's (QueuePolicyWait).
 	handles := r.runs.Of(sessionID)
@@ -168,9 +162,6 @@ func (r *Runner) resumeHandles(ctx context.Context, handles []*runHandle, runID 
 // while a Run writes its end. A Run that waits for the Session is not going, so
 // the keys that are to hold it are not told here.
 func (r *Runner) PauseState(ctx context.Context, sessionID string) (state core.PauseState, err error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	handle, err := r.runHere(ctx, sessionID)
 	if err != nil {
 		return state, err

@@ -22,9 +22,6 @@ import (
 // refuses it with ErrDraining. A Session that does not exist returns a
 // not-found error.
 func (r *Runner) SetMetadata(ctx context.Context, sessionID string, metadata map[string]string) error {
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	// [CONTRACT] a key under the Runner's prefix is refused before anything is written, as in a Run's Update.
 	if err := refuseReserved(metadata); err != nil {
 		return err
