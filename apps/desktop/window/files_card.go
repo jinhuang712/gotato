@@ -24,31 +24,6 @@ const (
 // filesTitle names the card of the files.
 const filesTitle = "Files"
 
-// kindFrame is the frame of the icon of every kind of change.
-const kindFrame = `<rect x="2.5" y="2.5" width="11" height="11" rx="2.6"/>`
-
-// kindIcons are the icons of the kinds.
-var kindIcons = [kindCount]*ui.SVG{
-	icon(kindFrame + `<path d="M8 5.6v4.8M5.6 8h4.8"/>`),
-	icon(kindFrame + `<circle cx="8" cy="8" r="1.7" fill="currentColor" stroke="none"/>`),
-	icon(kindFrame + `<path d="M5.6 8h4.8"/>`),
-	contextEye,
-}
-
-// kindInks are the colors of the kinds.
-func (v *filesView) kindInks() [kindCount]s.Color {
-	a := v.a
-	return [kindCount]s.Color{a.look.ok, a.look.text2, a.look.bad, a.look.text2}
-}
-
-// kindMark builds the icon of a kind of change.
-func (v *filesView) kindMark(kind int, size float32) {
-	v.a.mark(kindIcons[kind], v.kindInks()[kind], size)
-}
-
-// kindTallies are the kinds that hold a file, as the card counts them.
-func (v *filesView) kindTallies(now changeSum) []tally { return now.tallies(v.kindInks()) }
-
 // filesCard is the card of the files the conversation changed or read: how many
 // of each kind, from the medium size on with the lines added and removed, and
 // in the large one every file. A click opens the files.
@@ -73,7 +48,7 @@ func filesCard() cardKind {
 
 // filesFace builds what the small and the medium card of the files show.
 func (v *filesView) filesFace(card CardPref, now changeSum) {
-	tallies := v.kindTallies(now)
+	tallies := now.tallies()
 	switch {
 	case card.Size == cardMedium:
 		v.kindsTable(now, tallies)
@@ -99,7 +74,7 @@ func (v *filesView) filesBody(c CardPref, wide float32) float32 {
 
 // filesLine is the width of what the small card over the composer says.
 func (v *filesView) filesLine() float32 {
-	return tallyWidth(filesTitle, v.kindTallies(v.changes.Get().sum))
+	return tallyWidth(filesTitle, v.changes.Get().sum.tallies())
 }
 
 // kindsTable builds the medium card: the total, and under it a line for each
@@ -168,7 +143,7 @@ func (v *filesView) filesDetails() {
 	a := v.a
 	ui.DynamicOn(func() changeSum { return v.changes.Get().sum }, func(sum changeSum) {
 		total := sum.total()
-		a.inspectionCounts(plural(total.files, "file"), sum.words(), v.kindTallies(sum), func() { v.changeTotals(total) })
+		a.inspectionCounts(plural(total.files, "file"), sum.words(), sum.tallies(), func() { v.changeTotals(total) })
 	})
 	cv, target := a.convs.current(), a.panes.now.Peek().target.item
 	ui.Show(v.hasDiffs, func() { v.fileReview(cv, target) }, func() {

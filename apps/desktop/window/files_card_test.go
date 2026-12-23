@@ -333,9 +333,10 @@ func TestTheMediumCardListsReadsLast(t *testing.T) {
 func TestFourKindsOfTwoDigitsFitTheSmallCard(t *testing.T) {
 	r, k := filesRig(t)
 	var files []timeline.FileChange
-	for i, n := range []int{12, 11, 13} {
-		for _, name := range numbered(kindWords[i], n) {
-			files = append(files, timeline.FileChange{Path: workFolder + "/" + name, Created: i == kindNew, Deleted: i == kindDeleted})
+	for i, n := range [kindOnlyRead]int{kindNew: 12, kindChanged: 11, kindDeleted: 13} {
+		kind := changeKind(i)
+		for _, name := range numbered(changeSigns[kind].word(), n) {
+			files = append(files, timeline.FileChange{Path: workFolder + "/" + name, Created: kind == kindNew, Deleted: kind == kindDeleted})
 		}
 	}
 	k.changes(files...)

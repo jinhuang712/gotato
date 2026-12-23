@@ -57,19 +57,11 @@ func (v *taskCard) taskTime(t contract.TaskInfo) func() string {
 	return func() string { return took(now.Get().Sub(t.StartedAt)) }
 }
 
-// taskInks are the colors of the icons of the states of a task.
-func (v *taskCard) taskInks() [taskStates]s.Color {
-	return [taskStates]s.Color{taskRuns: v.look.ok, taskDone: v.look.text2, taskStopped: v.look.text2, taskFailed: v.look.bad}
-}
-
 // stateIcon builds the icon of a task's state in its color.
 func (v *taskCard) stateIcon(t contract.TaskInfo) {
-	state := taskStateOf(t)
-	v.mark(taskIcons[state], v.taskInks()[state], iconSize)
+	state := taskSigns[taskStateOf(t)]
+	v.mark(state.mark, state.ink, iconSize)
 }
-
-// taskTallies are the states that a task is in, as the card counts them.
-func (v *taskCard) taskTallies(now taskSum) []tally { return now.tallies(v.taskInks()) }
 
 // tasksCard is the card of the background tasks of the conversation: how many
 // there are and in which state, from the medium size on the tasks that run, and
@@ -130,16 +122,16 @@ func mediumOf(tasks []contract.TaskInfo) mediumKey {
 // it is one line.
 func (v *taskCard) tasksSmall(card CardPref, now taskSum) {
 	if card.Place == placeComposer {
-		v.lineFace(tasksTitle, v.taskTallies(now))
+		v.lineFace(tasksTitle, now.tallies())
 		return
 	}
-	v.smallFace(tasksTitle, now.total(), v.taskTallies(now))
+	v.smallFace(tasksTitle, now.total(), now.tallies())
 }
 
 // tasksMedium builds the medium card: the title with the states at its end, and
 // under it a line for each task that runs.
 func (v *taskCard) tasksMedium(now mediumKey) {
-	v.tallyTitle(tasksTitle, v.taskTallies(now.sum))
+	v.tallyTitle(tasksTitle, now.sum.tallies())
 	ui.Column().Style(s.Margin(listOver, 0, 0, 0)).Children(func() {
 		for _, t := range now.lines[:now.n] {
 			ui.Row().Style(s.Height(cardRow), s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
@@ -173,7 +165,7 @@ func (v *taskCard) tasksBody(c CardPref, wide float32) float32 {
 
 // tasksLine is the width of what the small card over the composer says.
 func (v *taskCard) tasksLine() float32 {
-	return tallyWidth(tasksTitle, v.taskTallies(sumOf(v.tasksHere.Get())))
+	return tallyWidth(tasksTitle, sumOf(v.tasksHere.Get()).tallies())
 }
 
 // tasksWhole builds the large card: the number of tasks, and under it every
@@ -196,7 +188,7 @@ func (v *taskCard) tasksList(columns func() int) {
 // click offers the log, the command and what the card's own menu does.
 func (v *taskCard) taskCell(t contract.TaskInfo) {
 	log := t.Log
-	cell := v.rowCell("task-"+t.ID, t.Command+", "+taskWords[taskStateOf(t)], ground).Group().Tooltip(t.Command)
+	cell := v.rowCell("task-"+t.ID, t.Command+", "+taskSigns[taskStateOf(t)].word(), ground).Group().Tooltip(t.Command)
 	if v.opener.opensLog(log) {
 		cell.OnClick(func() { v.opener.open(log) })
 	}

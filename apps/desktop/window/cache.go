@@ -30,8 +30,14 @@ const (
 	missWhys
 )
 
-// missWords say the reasons of a miss.
-var missWords = [missWhys]string{"Cause unknown", "Model changed", "Compacted", "Idle too long", "Setup changed"}
+// missSigns are the signs of the reasons, which have no colors.
+var missSigns = [missWhys]sign{
+	whyUnknown: {name: "Cause unknown", mark: iconUnknown},
+	whyModel:   {name: "Model changed", mark: iconModels},
+	whyCompact: {name: "Compacted", mark: iconCompaction},
+	whyIdle:    {name: "Idle too long", mark: clockIcon},
+	whySetup:   {name: "Setup changed", mark: iconSettings},
+}
 
 // cacheState is where the cache that the last request left stands.
 type cacheState int

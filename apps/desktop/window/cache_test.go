@@ -123,7 +123,7 @@ func TestCacheMisses(t *testing.T) {
 		}, 2},
 	} {
 		if got := cacheFactsOf(a, c.turns); got.misses != c.want || got.why != whyUnknown {
-			t.Errorf("%s: %d misses because %q, want %d and no reason", c.name, got.misses, missWords[got.why], c.want)
+			t.Errorf("%s: %d misses because %q, want %d and no reason", c.name, got.misses, missSigns[got.why].name, c.want)
 		}
 	}
 }
@@ -156,14 +156,14 @@ func TestCacheWhyTheLastMissHappened(t *testing.T) {
 		{"nothing explains it", []timeline.TurnUsage{before, missed("p/alpha", 1, 100)}, whyUnknown},
 	} {
 		if got := cacheFactsOf(a, c.requests); got.misses != 1 || got.why != c.want {
-			t.Errorf("%s: %d misses because %q, want one because %q", c.name, got.misses, missWords[got.why], missWords[c.want])
+			t.Errorf("%s: %d misses because %q, want one because %q", c.name, got.misses, missSigns[got.why].name, missSigns[c.want].name)
 		}
 	}
 	// The reason of the last miss is told, not that of an earlier one.
 	healthy := cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 12000, read: 10000, write: 2000})
 	again := cachedTurn(turnSpec{number: 4, model: "p/alpha", minutes: 3, input: 12000, write: 12000})
 	if got := cacheFactsOf(a, []timeline.TurnUsage{before, missed("p/beta", 1, 100), healthy, again}); got.misses != 2 || got.why != whyUnknown {
-		t.Errorf("two misses: %d because %q, want 2 and no reason", got.misses, missWords[got.why])
+		t.Errorf("two misses: %d because %q, want 2 and no reason", got.misses, missSigns[got.why].name)
 	}
 }
 

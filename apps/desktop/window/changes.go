@@ -3,27 +3,36 @@ package window
 import (
 	"slices"
 
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// The kinds of what happened to a file, in the order a card lists them: the
+// changeKind is what happened to a file, in the order a card lists them: the
 // kinds of change, and a file that was only read.
+type changeKind int
+
 const (
-	kindNew = iota
+	kindNew changeKind = iota
 	kindChanged
 	kindDeleted
 	kindOnlyRead
 	kindCount
 )
 
-// kindWords name the kinds.
-var kindWords = [kindCount]string{"new", "changed", "deleted", "read"}
+// kindFrame is the frame of the icon of every kind of change.
+const kindFrame = `<rect x="2.5" y="2.5" width="11" height="11" rx="2.6"/>`
 
-// changeKind is the kind of change a file had.
-func changeKind(f timeline.FileChange) int {
+// changeSigns are the signs of the kinds.
+var changeSigns = [kindCount]sign{
+	kindNew:      {"New", icon(kindFrame + `<path d="M8 5.6v4.8M5.6 8h4.8"/>`), colors.ok},
+	kindChanged:  {"Changed", icon(kindFrame + `<circle cx="8" cy="8" r="1.7" fill="currentColor" stroke="none"/>`), colors.text2},
+	kindDeleted:  {"Deleted", icon(kindFrame + `<path d="M5.6 8h4.8"/>`), colors.bad},
+	kindOnlyRead: {"Read", contextEye, colors.text2},
+}
+
+// changeKindOf is the kind of change a file had.
+func changeKindOf(f timeline.FileChange) changeKind {
 	switch {
 	case f.Deleted:
 		return kindDeleted
@@ -75,11 +84,11 @@ type changeSum struct {
 }
 
 // held are the kinds that hold a file.
-func (c changeSum) held() []int {
-	var held []int
+func (c changeSum) held() []changeKind {
+	var held []changeKind
 	for kind, n := range c.kinds {
 		if n.files > 0 {
-			held = append(held, kind)
+			held = append(held, changeKind(kind))
 		}
 	}
 	return held
@@ -97,17 +106,17 @@ func (c changeSum) total() changeCount {
 // changed counts the changed files, and those not named.
 func (c changeSum) changed() int { return c.total().files - c.kinds[kindOnlyRead].files }
 
-// tallies counts each kind that holds a file, in the color inks gives it.
-func (c changeSum) tallies(inks [kindCount]s.Color) []tally {
+// tallies counts each kind that holds a file.
+func (c changeSum) tallies() []tally {
 	var out []tally
 	for _, kind := range c.held() {
-		out = append(out, tally{kindIcons[kind], inks[kind], c.kinds[kind].files, kindWords[kind]})
+		out = append(out, changeSigns[kind].tally(c.kinds[kind].files))
 	}
 	return out
 }
 
 // words says every kind that holds a file, "2 new, 1 deleted, 5 read".
-func (c changeSum) words() string { return wordsOf(c.tallies([kindCount]s.Color{})) }
+func (c changeSum) words() string { return wordsOf(c.tallies()) }
 
 // changes are the files a conversation changed, those it only read, latest read
 // first, and their numbers.
@@ -123,7 +132,7 @@ func changesOf(l timeline.Ledger) changes {
 	out := changes{files: l.Changed, reads: readFiles(l), sum: changeSum{more: l.ChangedMore}}
 	out.sum.kinds[kindOnlyRead].files = len(out.reads)
 	for _, f := range l.Changed {
-		n := &out.sum.kinds[changeKind(f)]
+		n := &out.sum.kinds[changeKindOf(f)]
 		*n = n.plus(linesOf(f))
 	}
 	return out

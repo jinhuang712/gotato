@@ -146,7 +146,7 @@ func (v *cardsView) cacheFacts(g grid, over float32) {
 			{mark: v.a.glyph(iconMisses), name: "Misses", value: strconv.Itoa(f.misses)},
 		}
 		if f.why != whyUnknown {
-			rows = append(rows, tableRow{mark: v.a.glyph(iconLastMiss), name: "Last miss", value: missWords[f.why]})
+			rows = append(rows, tableRow{mark: v.a.glyph(iconLastMiss), name: "Last miss", value: missSigns[f.why].name})
 		}
 		if f.saved.known {
 			rows = append(rows, tableRow{mark: v.a.glyph(costIcon), name: "Saved", value: f.saved.words()})

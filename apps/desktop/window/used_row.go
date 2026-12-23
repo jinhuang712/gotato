@@ -2,7 +2,6 @@ package window
 
 import (
 	"net/url"
-	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -32,22 +31,21 @@ func (*cardsView) pageOpener(address string) func() {
 	return func() { ui.Current().OpenURL(address) }
 }
 
-// usedActOf is what an item of the card of the given name does.
-func (v *cardsView) usedActOf(card string, it usedItem) usedAct {
+// usedActOf is what an item does.
+func (v *cardsView) usedActOf(it usedItem) usedAct {
 	a := v.a
 	c := ui.Current()
-	switch card {
-	case cardFiles:
+	switch {
+	case it.kind.file:
 		return usedAct{
 			click: func() { a.opener.openFile(it.detail) },
 			menu:  func(m *letterMenu) { a.opener.pathItems(m, c, it.detail) },
 		}
-	case cardExtensions:
+	case it.kind == usedSkills:
 		return usedAct{menu: func(m *letterMenu) {
 			m.Item("Copy name", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(it.title) })
 		}}
-	}
-	if it.address == "" {
+	case it.kind == usedSearches:
 		return usedAct{menu: func(m *letterMenu) {
 			m.Item("Copy", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(it.title) })
 		}}
@@ -63,8 +61,8 @@ func (v *cardsView) usedActOf(card string, it usedItem) usedAct {
 
 // usedUnder is the line under the name of an item: the folder of a file, "Skill",
 // the host of a page, or "Search".
-func (v *cardsView) usedUnder(card string, it usedItem) func() string {
-	if card == cardFiles {
+func (v *cardsView) usedUnder(it usedItem) func() string {
+	if it.kind.file {
 		return func() string { return v.a.files.folderOf(it.detail) }
 	}
 	return func() string { return it.detail }
@@ -72,7 +70,7 @@ func (v *cardsView) usedUnder(card string, it usedItem) func() string {
 
 // key names an item among those the conversation used.
 func (it usedItem) key() string {
-	return it.kind + "-" + it.title + "-" + it.detail + "-" + it.address
+	return it.kind.name + "-" + it.title + "-" + it.detail + "-" + it.address
 }
 
 // usedCell builds one item of what the conversation used in its card: the icon
@@ -80,8 +78,8 @@ func (it usedItem) key() string {
 func (v *cardsView) usedCell(card string, it usedItem) {
 	a := v.a
 	v.usedButton(card, it, func() {
-		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { a.mark(usedMarks[it.kind], a.look.text2, iconSize) })
-		a.rowText(it.title, a.look.text, v.usedUnder(card, it), s.Of())
+		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { a.mark(it.kind.mark, it.kind.ink, iconSize) })
+		a.rowText(it.title, a.look.text, v.usedUnder(it), s.Of())
 	})
 }
 
@@ -92,7 +90,7 @@ func (v *cardsView) usedCell(card string, it usedItem) {
 func (v *cardsView) usedLine(card string, it usedItem, side func() string) {
 	a := v.a
 	v.usedButton(card, it, func() {
-		a.mark(usedMarks[it.kind], a.look.text2, iconSize)
+		a.mark(it.kind.mark, it.kind.ink, iconSize)
 		ui.Text(it.title).Style(s.FontSize(sizeUI), s.TextColor(a.look.text), s.SingleLine(true), s.Grow(1), s.MinWidth(0)).TruncateMiddle()
 		if side != nil {
 			a.figuresOf(side, a.look.muted).Style(s.MaxWidth(s.Percent(sideMost))).TruncateMiddle()
@@ -106,13 +104,13 @@ func (v *cardsView) usedLine(card string, it usedItem, side func() string) {
 // card's own menu does.
 func (v *cardsView) usedButton(card string, it usedItem, inside func()) ui.Element {
 	a := v.a
-	act := v.usedActOf(card, it)
+	act := v.usedActOf(it)
 	hover := s.Of()
 	if act.click != nil {
 		hover = ground
 	}
 	key := card + "-" + it.key()
-	cell := a.rowCell(key, it.title+", "+strings.ToLower(it.kind), hover)
+	cell := a.rowCell(key, it.title+", "+it.kind.word(), hover)
 	switch {
 	case card == cardFiles:
 		cell.Tooltip(it.detail)

@@ -93,7 +93,7 @@ func (v *cacheView) moment() string {
 	}
 	clock := v.shown.Get().clock(r, v.now)
 	if r.missed {
-		return clock + " · " + missWords[r.why]
+		return clock + " · " + missSigns[r.why].name
 	}
 	return clock
 }
@@ -115,7 +115,7 @@ func (v *cacheView) spoken() string {
 		parts = append(parts, tokenSigns[kind].word()+" "+grouped(int(r.tokens[kind])))
 	}
 	if r.missed {
-		parts = append(parts, "missed: "+missWords[r.why])
+		parts = append(parts, "missed: "+missSigns[r.why].name)
 	}
 	return strings.Join(parts, ", ")
 }

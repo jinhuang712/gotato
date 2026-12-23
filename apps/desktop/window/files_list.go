@@ -9,9 +9,21 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// fileItem is one row of the files: a file that changed, or how many more
-// changed than are named, or a file that was only read.
+// fileItemKind is what a row of the files is.
+type fileItemKind int
+
+const (
+	// fileChanged is a file that changed, and fileMore how many more changed than
+	// are named.
+	fileChanged fileItemKind = iota
+	fileMore
+	// fileRead is a file that was only read.
+	fileRead
+)
+
+// fileItem is one row of the files, which holds the one value of its kind.
 type fileItem struct {
+	kind   fileItemKind
 	change timeline.FileChange
 	more   int
 	read   usedItem
@@ -19,10 +31,10 @@ type fileItem struct {
 
 // key names a row among the files.
 func (it fileItem) key() string {
-	switch {
-	case it.more > 0:
+	switch it.kind {
+	case fileMore:
 		return "more"
-	case it.change.Path != "":
+	case fileChanged:
 		return it.change.Path
 	default:
 		return it.read.key()
@@ -33,10 +45,10 @@ func (it fileItem) key() string {
 func (c changes) changedRows() []fileItem {
 	var out []fileItem
 	for _, f := range c.files {
-		out = append(out, fileItem{change: f})
+		out = append(out, fileItem{kind: fileChanged, change: f})
 	}
 	if c.sum.more > 0 {
-		out = append(out, fileItem{more: c.sum.more})
+		out = append(out, fileItem{kind: fileMore, more: c.sum.more})
 	}
 	return out
 }
@@ -45,7 +57,7 @@ func (c changes) changedRows() []fileItem {
 func (c changes) readRows() []fileItem {
 	out := make([]fileItem, len(c.reads))
 	for i, it := range c.reads {
-		out[i] = fileItem{read: it}
+		out[i] = fileItem{kind: fileRead, read: it}
 	}
 	return out
 }
@@ -74,10 +86,10 @@ func (v *filesView) filesPage(change func(timeline.FileChange), read func(usedIt
 
 // fileRowCell builds one row of the files with the cell of its kind.
 func (v *filesView) fileRowCell(it fileItem, change func(timeline.FileChange), read func(usedItem)) {
-	switch {
-	case it.more > 0:
+	switch it.kind {
+	case fileMore:
 		v.a.label(grouped(it.more)+" more").Style(s.Padding(0, listPad), s.Grow(1), s.Basis(0))
-	case it.change.Path != "":
+	case fileChanged:
 		change(it.change)
 	default:
 		read(it.read)
@@ -94,7 +106,7 @@ func fitted(columns, rows func() int) func() int {
 
 // Compact rows open a file. In review every row, including a deletion, selects a diff.
 func (v *filesView) fileCell(f timeline.FileChange, selected *ui.Signal[string]) {
-	a := v.a
+	a, kind := v.a, changeSigns[changeKindOf(f)]
 	ink, hover := a.look.text, ground
 	if f.Deleted {
 		ink = a.look.muted
@@ -102,7 +114,7 @@ func (v *filesView) fileCell(f timeline.FileChange, selected *ui.Signal[string])
 	if f.Deleted && selected == nil {
 		hover = s.Of()
 	}
-	cell := a.rowCell("changed-"+f.Path, filepath.Base(f.Path)+", "+kindWords[changeKind(f)], hover).Tooltip(f.Path)
+	cell := a.rowCell("changed-"+f.Path, filepath.Base(f.Path)+", "+kind.word(), hover).Tooltip(f.Path)
 	if selected != nil {
 		cell.Style(s.When(func() bool { return selected.Get() == f.Path }, s.Background(a.look.fill2)))
 		cell.OnClick(func() { selected.Set(f.Path) })
@@ -110,7 +122,7 @@ func (v *filesView) fileCell(f timeline.FileChange, selected *ui.Signal[string])
 		cell.OnClick(func() { a.opener.openFile(f.Path) })
 	}
 	cell.Children(func() {
-		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { v.kindMark(changeKind(f), iconSize) })
+		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { a.mark(kind.mark, kind.ink, iconSize) })
 		a.rowText(filepath.Base(f.Path), ink, func() string { return v.folderOf(f.Path) }, s.Of())
 		v.fileLines(linesOf(f))
 	})

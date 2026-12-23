@@ -80,7 +80,7 @@ func TestCacheSeriesLeavesOut(t *testing.T) {
 	}
 	series := a.usage.cacheSeriesOf(requests)
 	if got := numbers(series.replies); !slices.Equal(got, []int{1, 2}) || series.replies[1].why != whyCompact {
-		t.Errorf("the replies are %v, and the last missed because %q", got, missWords[series.replies[1].why])
+		t.Errorf("the replies are %v, and the last missed because %q", got, missSigns[series.replies[1].why].name)
 	}
 	if none := a.usage.cacheSeriesOf([]timeline.TurnUsage{cachedTurn(turnSpec{number: 1, model: "p/alpha", input: 1000})}); none.used || !series.used {
 		t.Error("the series does not say whether the cache was used")

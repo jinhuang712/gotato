@@ -4,7 +4,6 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/egoist/mygo/ui"
 
@@ -110,13 +109,13 @@ func (v *ledgerView) listedFace(card CardPref, l usedList, u *usedCard) {
 	if u == nil {
 		return
 	}
-	tallies := v.usedTallies(u)
+	tallies := u.tallies()
 	switch {
 	case card.Size == cardMedium:
 		v.headLine(l.title, v.totalFigure(strconv.Itoa(u.total)))
 		rows := make([]tableRow, len(u.kinds))
 		for i, k := range u.kinds {
-			rows[i] = tableRow{mark: v.glyph(usedMarks[k.name]), name: k.name, value: strconv.Itoa(k.count)}
+			rows[i] = tableRow{mark: v.glyph(k.kind.mark), name: k.kind.name, value: strconv.Itoa(k.count)}
 		}
 		v.table(mediumGrid.look(rows), listOver, rows)
 	case card.Size == cardLarge:
@@ -130,12 +129,12 @@ func (v *ledgerView) listedFace(card CardPref, l usedList, u *usedCard) {
 	}
 }
 
-// usedTallies are the kinds of what the conversation used, each as its icon
-// and its count.
-func (v *ledgerView) usedTallies(u *usedCard) []tally {
+// tallies are the kinds of what the conversation used, each as its icon and its
+// count.
+func (u *usedCard) tallies() []tally {
 	out := make([]tally, len(u.kinds))
 	for i, k := range u.kinds {
-		out[i] = tally{usedMarks[k.name], v.look.text2, k.count, strings.ToLower(k.name)}
+		out[i] = k.kind.tally(k.count)
 	}
 	return out
 }
@@ -193,7 +192,7 @@ func usedGroups(u *usedCard) []rowGroup[usedItem] {
 	}
 	out := make([]rowGroup[usedItem], len(u.kinds))
 	for i, k := range u.kinds {
-		out[i] = rowGroup[usedItem]{name: k.name, count: k.count, rows: slices.DeleteFunc(slices.Clone(u.items), func(it usedItem) bool { return it.kind != k.name })}
+		out[i] = rowGroup[usedItem]{name: k.kind.name, count: k.count, rows: slices.DeleteFunc(slices.Clone(u.items), func(it usedItem) bool { return it.kind != k.kind })}
 	}
 	return out
 }
@@ -224,5 +223,5 @@ func (v *ledgerView) listedWidth(l usedList) float32 {
 	if u == nil {
 		return 0
 	}
-	return tallyWidth(l.title, v.usedTallies(u))
+	return tallyWidth(l.title, u.tallies())
 }

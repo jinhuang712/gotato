@@ -19,3 +19,6 @@ type sign struct {
 
 // word is the name as it stands inside a line.
 func (g sign) word() string { return strings.ToLower(g.name) }
+
+// tally counts n of the thing.
+func (g sign) tally(n int) tally { return tally{g.mark, g.ink, n, g.word()} }

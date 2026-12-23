@@ -4,9 +4,6 @@ import (
 	"slices"
 	"syscall"
 
-	s "github.com/egoist/mygo/style"
-	"github.com/egoist/mygo/ui"
-
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -21,15 +18,12 @@ const (
 	taskStates
 )
 
-// taskWords name the states of a task.
-var taskWords = [taskStates]string{taskRuns: "running", taskDone: "done", taskStopped: "stopped", taskFailed: "failed"}
-
-// taskIcons are the icons of the states of a task, each in the same ring.
-var taskIcons = [taskStates]*ui.SVG{
-	taskRuns:    icon(`<circle cx="8" cy="8" r="5.6"/><path d="M6.8 5.8v4.4L10.3 8z" fill="currentColor" stroke-width="0.8"/>`),
-	taskDone:    iconDone,
-	taskStopped: iconHalted,
-	taskFailed:  iconAlert,
+// taskSigns are the signs of the states, whose icons stand in one ring.
+var taskSigns = [taskStates]sign{
+	taskRuns:    {"Running", icon(`<circle cx="8" cy="8" r="5.6"/><path d="M6.8 5.8v4.4L10.3 8z" fill="currentColor" stroke-width="0.8"/>`), colors.ok},
+	taskDone:    {"Done", iconDone, colors.text2},
+	taskStopped: {"Stopped", iconHalted, colors.text2},
+	taskFailed:  {"Failed", iconAlert, colors.bad},
 }
 
 // signalBase is the exit code of a process that a signal ended, with the
@@ -85,12 +79,12 @@ func sumOf(tasks []contract.TaskInfo) taskSum {
 	return out
 }
 
-// tallies counts the states that a task is in, in the color inks gives each.
-func (c taskSum) tallies(inks [taskStates]s.Color) []tally {
+// tallies counts the states that a task is in.
+func (c taskSum) tallies() []tally {
 	var out []tally
 	for state, n := range c {
 		if n > 0 {
-			out = append(out, tally{taskIcons[state], inks[state], n, taskWords[state]})
+			out = append(out, taskSigns[state].tally(n))
 		}
 	}
 	return out

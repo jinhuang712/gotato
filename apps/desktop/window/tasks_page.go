@@ -97,7 +97,7 @@ func (v *tasksView) taskBlock(t contract.TaskInfo) {
 // blockHead builds the button that folds a task: its name, its time, its latest
 // message while it is folded, and its state or Stop.
 func (v *tasksView) blockHead(t contract.TaskInfo, open *ui.Signal[bool]) {
-	head := ui.ButtonBase().Key("task-" + t.ID).Label(func() string { return v.nameOf(t) + ", " + taskWords[taskStateOf(t)] }).Expanded(open).Tooltip(t.Command)
+	head := ui.ButtonBase().Key("task-" + t.ID).Label(func() string { return v.nameOf(t) + ", " + taskSigns[taskStateOf(t)].word() }).Expanded(open).Tooltip(t.Command)
 	head.Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(0, taskPad), s.Gap(gapLoose), s.Radius(radiusBlock), s.Justify(s.Start), s.Cursor(s.CursorPointer),
 		s.When(func() bool { return !open.Get() }, ground),
 		s.Height(func() float32 {
@@ -156,10 +156,10 @@ func (v *tasksView) stopOrState(t contract.TaskInfo) {
 
 // stateLine builds the state of a task: its icon and its word.
 func (v *tasksView) stateLine(t contract.TaskInfo) {
-	state := taskStateOf(t)
+	state := taskSigns[taskStateOf(t)]
 	ui.Row().Style(s.Gap(gapTight), s.NoShrink(true)).Children(func() {
 		v.card.stateIcon(t)
-		ui.Text(capitalized(taskWords[state])).Style(s.FontSize(sizeUI), s.TextColor(v.card.taskInks()[state]), s.SingleLine(true))
+		ui.Text(state.name).Style(s.FontSize(sizeUI), s.TextColor(state.ink), s.SingleLine(true))
 	})
 }
 

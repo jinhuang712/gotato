@@ -10,31 +10,31 @@ import (
 // A file is sorted by its ending, case ignored, with a few well-known names
 // of source that have none.
 func TestFileKindOf(t *testing.T) {
-	for path, want := range map[string]string{
-		"/w/report.pdf":         "Documents",
-		"/w/Notes.MD":           "Documents",
-		"/w/slides.pptx":        "Documents",
-		"/w/plain.txt":          "Documents",
-		"/w/book.xlsx":          "Spreadsheets",
-		"/w/data.CSV":           "Spreadsheets",
-		"/w/shot.PNG":           "Images",
-		"/w/photo.heic":         "Images",
-		"/w/main.go":            "Code",
-		"/w/config.yaml":        "Code",
-		"/w/pyproject.toml":     "Code",
-		"/w/index.html":         "Code",
-		"/w/site.css":           "Code",
-		"/w/package.json":       "Code",
-		"/w/Makefile":           "Code",
-		"/w/build/Dockerfile":   "Code",
-		"/w/.gitignore":         "Code",
-		"/w/LICENSE":            "Other",
-		"/w/archive.tar.gz":     "Other",
-		"/w/movie.mov":          "Other",
-		"/w/dir.with.dots/file": "Other",
+	for path, want := range map[string]*usedKind{
+		"/w/report.pdf":         fileDocuments,
+		"/w/Notes.MD":           fileDocuments,
+		"/w/slides.pptx":        fileDocuments,
+		"/w/plain.txt":          fileDocuments,
+		"/w/book.xlsx":          fileSheets,
+		"/w/data.CSV":           fileSheets,
+		"/w/shot.PNG":           fileImages,
+		"/w/photo.heic":         fileImages,
+		"/w/main.go":            fileCode,
+		"/w/config.yaml":        fileCode,
+		"/w/pyproject.toml":     fileCode,
+		"/w/index.html":         fileCode,
+		"/w/site.css":           fileCode,
+		"/w/package.json":       fileCode,
+		"/w/Makefile":           fileCode,
+		"/w/build/Dockerfile":   fileCode,
+		"/w/.gitignore":         fileCode,
+		"/w/LICENSE":            fileOther,
+		"/w/archive.tar.gz":     fileOther,
+		"/w/movie.mov":          fileOther,
+		"/w/dir.with.dots/file": fileOther,
 	} {
 		if got := fileKindOf(path); got != want {
-			t.Errorf("fileKindOf(%q) = %q, want %q", path, got, want)
+			t.Errorf("fileKindOf(%q) = %q, want %q", path, got.name, want.name)
 		}
 	}
 }
@@ -47,7 +47,7 @@ func TestReadFiles(t *testing.T) {
 		Changed: []timeline.FileChange{{Path: "/w/c.go", Added: 1}, {Path: "/w/new.go", Created: true}},
 	})
 	want := []usedItem{
-		{"README", "/w/README", "Other", ""}, {"d.png", "/w/d.png", "Images", ""}, {"b.pdf", "/w/b.pdf", "Documents", ""}, {"a.go", "/w/a.go", "Code", ""},
+		{"README", "/w/README", fileOther, ""}, {"d.png", "/w/d.png", fileImages, ""}, {"b.pdf", "/w/b.pdf", fileDocuments, ""}, {"a.go", "/w/a.go", fileCode, ""},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("the files read are %+v, want %+v", got, want)
@@ -57,7 +57,7 @@ func TestReadFiles(t *testing.T) {
 // The Extensions card holds the skills, the latest loaded first.
 func TestUsedExtensions(t *testing.T) {
 	got := usedExtensions(timeline.Ledger{Skills: []string{"go", "docs"}})
-	if got.total != 2 || !slices.Equal(got.kinds, []usedKind{{"Skills", 2}}) {
+	if got.total != 2 || !slices.Equal(got.kinds, []usedCount{{usedSkills, 2}}) {
 		t.Errorf("card = %+v", got)
 	}
 	if got.items[0].title != "docs" || got.items[1].title != "go" || got.items[0].detail != "Skill" {
@@ -78,14 +78,14 @@ func TestUsedSources(t *testing.T) {
 	if got.total != 4 {
 		t.Errorf("total = %d", got.total)
 	}
-	if want := []usedKind{{"Web pages", 2}, {"Searches", 2}}; !slices.Equal(got.kinds, want) {
+	if want := []usedCount{{usedPages, 2}, {usedSearches, 2}}; !slices.Equal(got.kinds, want) {
 		t.Errorf("kinds = %+v, want %+v", got.kinds, want)
 	}
 	want := []usedItem{
-		{"rust traits", "Search", "Searches", ""},
-		{"example.test:8080/a", "example.test:8080", "Web pages", "http://example.test:8080/a"},
-		{"Tutorial: Get started", "go.dev", "Web pages", "https://go.dev/doc/tutorial?x=1"},
-		{"go generics", "Search", "Searches", ""},
+		{"rust traits", "Search", usedSearches, ""},
+		{"example.test:8080/a", "example.test:8080", usedPages, "http://example.test:8080/a"},
+		{"Tutorial: Get started", "go.dev", usedPages, "https://go.dev/doc/tutorial?x=1"},
+		{"go generics", "Search", usedSearches, ""},
 	}
 	if !slices.Equal(got.items, want) {
 		t.Errorf("items = %+v, want %+v", got.items, want)
@@ -102,7 +102,7 @@ func TestUsedCardsWithNothing(t *testing.T) {
 			t.Errorf("%s: %+v", name, card)
 		}
 	}
-	if got := usedSources(timeline.Ledger{Sources: []timeline.Source{{Words: "x"}}}); len(got.kinds) != 1 || got.kinds[0].name != "Searches" {
+	if got := usedSources(timeline.Ledger{Sources: []timeline.Source{{Words: "x"}}}); len(got.kinds) != 1 || got.kinds[0].kind != usedSearches {
 		t.Errorf("sources = %+v, want the searches alone", got.kinds)
 	}
 }

@@ -5,8 +5,6 @@ import (
 	"testing"
 	"time"
 
-	s "github.com/egoist/mygo/style"
-
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -31,7 +29,7 @@ func TestTaskStates(t *testing.T) {
 		{contract.TaskInfo{ExitCode: 255}, taskFailed},
 	} {
 		if got := taskStateOf(c.task); got != c.want {
-			t.Errorf("a task that runs: %v, ends with code %d, is in state %s, want %s", c.task.Running, c.task.ExitCode, taskWords[got], taskWords[c.want])
+			t.Errorf("a task that runs: %v, ends with code %d, is in state %s, want %s", c.task.Running, c.task.ExitCode, taskSigns[got].name, taskSigns[c.want].name)
 		}
 	}
 }
@@ -67,10 +65,10 @@ func TestTaskSum(t *testing.T) {
 	if want := (taskSum{2, 1, 2, 1}); sum != want {
 		t.Errorf("the sum is %v, want %v", sum, want)
 	}
-	if got, want := wordsOf(sum.tallies([taskStates]s.Color{})), "2 running, 1 done, 2 stopped, 1 failed"; got != want {
+	if got, want := wordsOf(sum.tallies()), "2 running, 1 done, 2 stopped, 1 failed"; got != want {
 		t.Errorf("the sum reads %q, want %q", got, want)
 	}
-	if got, want := wordsOf(taskSum{2, 0, 0, 1}.tallies([taskStates]s.Color{})), "2 running, 1 failed"; got != want {
+	if got, want := wordsOf(taskSum{2, 0, 0, 1}.tallies()), "2 running, 1 failed"; got != want {
 		t.Errorf("the sum reads %q, want %q", got, want)
 	}
 	if sum.total() != 6 {
