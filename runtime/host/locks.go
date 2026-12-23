@@ -3,13 +3,13 @@ package host
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 )
 
 // sessionLocks serializes Runs per Session inside one process. Continuity
-// lives in the Store, so this lock only protects the Session document from
-// two Runs appending at once; a multi-process deployment adds a Store-level
-// lease on top.
+// lives in the Store, so this lock only keeps two Runs of this Instance from
+// writing one Record at once; between Instances the Claim in the Record does it.
 type sessionLocks struct {
 	mu    sync.Mutex
 	locks map[string]*sessionLock
@@ -35,8 +35,8 @@ func (l *sessionLocks) tryAcquire(id string) error {
 	return nil
 }
 
-// acquire takes the lock for id, and waits until the lock frees or ctx ends
-// when the Session is busy.
+// acquire takes the lock for id. When the Session is busy it calls onWait, and
+// waits until the lock frees or ctx ends.
 func (l *sessionLocks) acquire(ctx context.Context, id string, onWait func()) error {
 	l.mu.Lock()
 	lock, taken := l.takeLocked(id)
@@ -47,9 +47,7 @@ func (l *sessionLocks) acquire(ctx context.Context, id string, onWait func()) er
 	ready := make(chan struct{})
 	lock.waiters = append(lock.waiters, ready)
 	l.mu.Unlock()
-	if onWait != nil {
-		onWait()
-	}
+	onWait()
 	select {
 	case <-ready:
 		// release handed the lock to this waiter. Honour a cancellation that
@@ -69,14 +67,15 @@ func (l *sessionLocks) acquire(ctx context.Context, id string, onWait func()) er
 }
 
 // takeLocked returns the lock for id, made when there is none, and takes it
-// when it is free and nobody waits for it. The caller holds l.mu.
+// when it is free: a lock that somebody waits for is held. The caller holds
+// l.mu.
 func (l *sessionLocks) takeLocked(id string) (*sessionLock, bool) {
 	lock := l.locks[id]
 	if lock == nil {
 		lock = &sessionLock{}
 		l.locks[id] = lock
 	}
-	if !lock.held && len(lock.waiters) == 0 {
+	if !lock.held {
 		lock.held = true
 		return lock, true
 	}
@@ -88,29 +87,26 @@ func (l *sessionLocks) takeLocked(id string) (*sessionLock, bool) {
 func (l *sessionLocks) dropWaiter(lock *sessionLock, ready chan struct{}) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	for i, candidate := range lock.waiters {
-		if candidate == ready {
-			lock.waiters = append(lock.waiters[:i], lock.waiters[i+1:]...)
-			return true
-		}
+	i := slices.Index(lock.waiters, ready)
+	if i < 0 {
+		return false
 	}
-	return false
+	lock.waiters = slices.Delete(lock.waiters, i, i+1)
+	return true
 }
 
+// release hands the lock for id, which the caller holds, to the waiter that has
+// waited longest, or frees it.
 func (l *sessionLocks) release(id string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	lock := l.locks[id]
-	if lock == nil || !lock.held {
-		return
-	}
 	if len(lock.waiters) > 0 {
 		next := lock.waiters[0]
 		lock.waiters = lock.waiters[1:]
 		close(next) // ownership transfers; held stays true
 		return
 	}
-	lock.held = false
 	delete(l.locks, id)
 }
 
@@ -118,8 +114,7 @@ func (l *sessionLocks) release(id string) {
 // change of a Session goes through it: a Run, and each change between two Runs.
 // queue decides whether a busy Session fails (ErrBusy) or the caller waits.
 func (r *Runner) sessionLock(ctx context.Context, sessionID string, queue QueuePolicy, fn func() error) error {
-	// A message that arrives while the Session compacts while idle cancels
-	// that compaction and is served first, so it never finds the Session busy.
+	// A drain waits for this caller.
 	defer r.runs.Enter()()
 	// Runs once the lock and the hold are let go, so the compaction finds the Session free.
 	defer r.compactPastCeiling(sessionID)

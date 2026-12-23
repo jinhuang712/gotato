@@ -1,6 +1,7 @@
 package host
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"time"
@@ -33,7 +34,7 @@ const (
 
 // Bounds is what guards this Instance itself: the Sessions it keeps in memory
 // and what a busy Session does. They run before the Admitter (Config.Admitter),
-// which is a policy of the service's own. Zero values disable a bound.
+// which is a policy of the service's own.
 type Bounds struct {
 	// MaxActiveSessions is the hard limit on the Sessions this Instance
 	// keeps: those a Run holds, counted once however many Runs wait on them,
@@ -54,7 +55,9 @@ type Bounds struct {
 	// memory a warm Session takes depends on its length: about 8 KB for ten
 	// Messages and 570 KB for a thousand (BenchmarkWarmSessionFootprint).
 	MaxWarmSessions int
-	Queue           QueuePolicy
+	// Queue says what a Run does on a busy Session. Empty means
+	// QueuePolicyReject.
+	Queue QueuePolicy
 }
 
 // DefaultMaxWarmSessions is the bound on warm Sessions when
@@ -68,12 +71,12 @@ const DefaultMaxWarmSessions = 10000
 // Several processes may share one Store, and so one FileStore directory:
 // each is an Instance with its own name, and a Session is written by one
 // Instance at a time (a Claim), whichever Instance served its last Run. To
-// stop an Instance, call Drain, then shut down the HTTP server (for
-// the package adapters/http: http.Server.Shutdown), then Close. Drain comes first because it
-// lets the Runs in flight finish, which their open HTTP requests are waiting
-// for, and ends the Session streams, which Shutdown would otherwise wait on
-// for ever; Close comes last because it removes the Instance's Liveness row,
-// after which the Runner writes nothing more.
+// stop an Instance, call Drain, then shut down the HTTP server (for the package
+// adapters/http: http.Server.Shutdown), then Close. Drain comes first because
+// it lets the Runs in flight finish, which their open HTTP requests are waiting
+// for, and ends the Session streams, which Shutdown would otherwise wait on for
+// ever; Close comes last because it removes the Instance's Liveness row, after
+// which the Runner writes nothing more.
 type Config struct {
 	// Store keeps the Sessions' Records. It may be shared by several
 	// processes (see above).
@@ -104,10 +107,10 @@ type Config struct {
 	// bound have let it through (Admitter). Nil means Limits{}: no limit. A
 	// bound on the Runs in flight is Limits{MaxActiveRuns: n}.
 	Admitter Admitter
-	// Instance is a human-readable label for this Runner, such as a Kubernetes pod name.
-	// It is not the identity: each start appends a random suffix, so the name
-	// the Runner writes to the store, in its Claims, its Liveness row and its
-	// session_claimed Events, is unique per process start, for example
+	// Instance is a human-readable label for this Runner, such as a Kubernetes
+	// pod name. It is not the identity: each start appends a random suffix, so
+	// the name the Runner writes to the store, in its Claims, its Liveness row and
+	// its session_claimed Events, is unique per process start, for example
 	// "pod-0-3fa9c1d2". Runner.Instance returns that name. Empty generates a
 	// whole new name. A label may therefore be the same across restarts, or
 	// shared by two live processes: the new process never takes the old
@@ -138,72 +141,64 @@ type Config struct {
 	// bound beyond the context Drain is given, which can end the wait sooner
 	// in any case.
 	DrainTimeout time.Duration
-	// clock is the time the Runner reads and waits by: warm TTLs, idle
-	// compaction, renewals, waits. Nil means the system clock; the tests of this
-	// package set it.
+	// clock is what the warm TTLs, the idle compaction, the renewals and the
+	// waits between two looks go by. Nil means the system clock; the tests of
+	// this package set it. The bound of one call is always the system's
+	// (context.WithTimeout).
 	clock clock.Clock
 }
 
+// withDefaults checks the Config and returns it with the defaults of the
+// settings it left zero.
+func (cfg Config) withDefaults() (Config, error) {
+	if err := cfg.checkRequired(); err != nil {
+		return Config{}, err
+	}
+	bounds, err := cfg.Bounds.withDefaults()
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.Bounds, cfg.Heartbeat = bounds, cfg.Heartbeat.withDefaults()
+	if cfg.Admitter == nil {
+		cfg.Admitter = Limits{}
+	}
+	// [CONTRACT] a negative MaxActiveRuns is refused, as MaxActiveSessions is, so a typo does not read as no limit.
+	if v, ok := cfg.Admitter.(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return Config{}, err
+		}
+	}
+	cfg.TimeAwayAfter = cmp.Or(cfg.TimeAwayAfter, defaultTimeAway)
+	cfg.StreamPoll = cmp.Or(cfg.StreamPoll, defaultStreamPoll)
+	cfg.ToolSetTimeout = cmp.Or(cfg.ToolSetTimeout, DefaultToolSetTimeout)
+	cfg.DrainTimeout = cmp.Or(cfg.DrainTimeout, DefaultDrainTimeout)
+	if cfg.clock == nil {
+		cfg.clock = clock.System()
+	}
+	return cfg, nil
+}
+
 // checkRequired refuses a Config that leaves out a part a Runner needs.
-func checkRequired(cfg Config) error {
-	if cfg.Store.Records == nil {
+func (cfg Config) checkRequired() error {
+	switch {
+	case cfg.Store.Records == nil:
 		return errors.New("host: Store.Records is required")
-	}
-	if cfg.Store.Liveness == nil {
+	case cfg.Store.Liveness == nil:
 		return errors.New("host: Store.Liveness is required")
-	}
-	if cfg.Profiles == nil {
+	case cfg.Profiles == nil:
 		return errors.New("host: Profiles is required")
 	}
 	return nil
 }
 
-// applyDefaults checks the Runner's Admitter and bounds, and fills in the
-// defaults of the settings the Config left zero.
-func (r *Runner) applyDefaults() error {
-	if err := r.checkAdmitter(); err != nil {
-		return err
+func (b Bounds) withDefaults() (Bounds, error) {
+	if b.MaxActiveSessions < 0 {
+		return Bounds{}, errors.New("host: MaxActiveSessions cannot be negative")
 	}
-	if err := r.applyBoundDefaults(); err != nil {
-		return err
+	b.MaxWarmSessions = cmp.Or(b.MaxWarmSessions, DefaultMaxWarmSessions)
+	b.Queue = cmp.Or(b.Queue, QueuePolicyReject)
+	if b.Queue != QueuePolicyReject && b.Queue != QueuePolicyWait {
+		return Bounds{}, fmt.Errorf("host: unknown queue policy %q", b.Queue)
 	}
-	if r.drainTimeout == 0 {
-		r.drainTimeout = DefaultDrainTimeout
-	}
-	if r.streams.poll == 0 {
-		r.streams.poll = defaultStreamPoll
-	}
-	return nil
-}
-
-// checkAdmitter sets the default Admitter when none is set, and refuses one
-// that does not validate.
-func (r *Runner) checkAdmitter() error {
-	if r.admitter == nil {
-		r.admitter = Limits{}
-	}
-	// [CONTRACT] a negative MaxActiveRuns is refused, as MaxActiveSessions is, so a typo does not read as no limit.
-	if v, ok := r.admitter.(interface{ Validate() error }); ok {
-		if err := v.Validate(); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// applyBoundDefaults checks the Runner's Bounds and fills in their defaults.
-func (r *Runner) applyBoundDefaults() error {
-	if r.bounds.MaxActiveSessions < 0 {
-		return errors.New("host: MaxActiveSessions cannot be negative")
-	}
-	if r.bounds.MaxWarmSessions == 0 {
-		r.bounds.MaxWarmSessions = DefaultMaxWarmSessions
-	}
-	if r.bounds.Queue == "" {
-		r.bounds.Queue = QueuePolicyReject
-	}
-	if r.bounds.Queue != QueuePolicyReject && r.bounds.Queue != QueuePolicyWait {
-		return fmt.Errorf("host: unknown queue policy %q", r.bounds.Queue)
-	}
-	return nil
+	return b, nil
 }

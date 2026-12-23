@@ -198,16 +198,9 @@ func splitNotices(left []core.Queued) (notices, rest []core.Queued) {
 // Session that was evicted, or loaded by another Instance, gets the notice the
 // same. A Session that has never finished a Run has none.
 func (r *Runner) queueTimeAway(ctx context.Context, spec profile.AgentProfile, rec *record.Record, live *core.Session) {
-	threshold := r.timeAway
-	switch {
-	case threshold < 0:
-		return
-	case threshold == 0:
-		threshold = defaultTimeAway
-	}
 	last := rec.LastRunEnd()
 	now := r.clock.Now()
-	if last.IsZero() || now.Sub(last) <= threshold {
+	if r.timeAway < 0 || last.IsZero() || now.Sub(last) <= r.timeAway {
 		return
 	}
 	location := spec.Compact.Location

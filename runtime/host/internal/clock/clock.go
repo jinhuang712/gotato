@@ -1,6 +1,7 @@
-// Package clock is the one clock of the host: every time the Runner reads
-// or waits for goes through a Clock, so a test that supplies its own advances
-// a TTL, a Liveness renewal and a wait together, and never sleeps.
+// Package clock is what the timers of the host go by: a TTL, a Liveness renewal
+// and a wait between two looks go through a Clock, so a test that supplies its
+// own advances them together, and never sleeps. The bound of one call to a store
+// or a ToolSet is a context's, which goes by the system's clock.
 //
 // A Clock is Now and AfterFunc. The rest (Since, After, Sleep, Every) is built
 // on those two here, so a fake clock implements two methods and nothing else.

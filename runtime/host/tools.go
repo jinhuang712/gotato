@@ -14,6 +14,18 @@ import (
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
+// ToolEntry describes one Tool of an Agent as seen by a Session.
+//
+// A Tool of a ToolSet carries the ToolSet's name, and Active is false when the
+// Session switched it off. A ToolSet that failed its last resolution is one
+// entry with the ToolSet's name as Spec.ID and Unavailable set.
+type ToolEntry struct {
+	Spec        models.ToolSpec `json:"spec"`
+	Active      bool            `json:"active"`
+	ToolSet     string          `json:"toolset,omitempty"`
+	Unavailable bool            `json:"unavailable,omitempty"`
+}
+
 // Tools describes the Tool surface of an Agent as a Session sees it.
 // sessionID may be empty for the Agent's default surface. A Tool above the
 // Agent's MaxEffect is not listed.
@@ -169,7 +181,7 @@ func (r *Runner) SetToolActive(ctx context.Context, sessionID, toolID string, ac
 	}
 	value := ""
 	if !active {
-		value = "inactive"
+		value = toolInactive
 	}
 	err = r.withClaim(ctx, sessionID, r.bounds.Queue, func(c *claimed) error {
 		c.writer.Record().Set(metaToolPrefix+toolID, value)
@@ -226,14 +238,10 @@ func findAgentTool(ctx context.Context, spec profile.AgentProfile, toolID string
 // toolSetContext bounds the ToolSet resolution of one call by the Runner's
 // ToolSetTimeout.
 func (r *Runner) toolSetContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	d := r.toolSetTimeout
-	if d == 0 {
-		d = DefaultToolSetTimeout
-	}
-	if d < 0 {
+	if r.toolSetTimeout < 0 {
 		return context.WithCancel(ctx)
 	}
-	return context.WithTimeout(ctx, d)
+	return context.WithTimeout(ctx, r.toolSetTimeout)
 }
 
 // toolSetsTimedOut reports whether err is the ToolSet bound running out while

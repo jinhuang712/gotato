@@ -7,19 +7,17 @@
 // Session semantics stay in the runtime. For every Run the Runner loads the
 // Session's Record, takes the Session's lock, looks up the Session's
 // AgentProfile by name, builds a live core.Session from it exactly as an
-// application would (WithTranscript,
-// WithContextBuilder, WithToolSource, WithFeed,
-// compaction.AutoCompact), runs it, closes it, and saves the Record.
-// Continuity lives in the Store, so any process holding the Store can serve
-// any Session.
+// application would (WithTranscript, WithContextBuilder, WithToolSource,
+// compaction.AutoCompact), runs it, closes it, and saves the Record. Continuity
+// lives in the Store, so any process holding the Store can serve any Session.
 //
 // After a Run the Session stays in memory as a warm copy (Config.Warm,
 // WarmPolicy): a cache, never a lock. It holds no Claim while it idles, the
 // next Run uses it only while the Store's head is still the copy's, and it
 // is compacted by its own timer before its prompt cache expires, then leaves
-// at its TTL. Warm Sessions count toward Admission.MaxActiveSessions: at
-// the limit a new Run evicts the longest-idle one first. Admission.MaxWarmSessions
-// bounds the warm ones alone (10000 unless set), by the same eviction.
+// at its TTL. Warm Sessions count toward Bounds.MaxActiveSessions: at the limit a
+// new Run evicts the longest-idle one first. Bounds.MaxWarmSessions bounds the
+// warm ones alone (10000 unless set), by the same eviction.
 //
 //	profiles := profile.NewRegistry(nil)
 //	_ = profiles.RegisterAgentProfileInline(profile.AgentProfile{Name: "default", Model: model, Tools: tools})
@@ -53,21 +51,20 @@ import (
 )
 
 // persistContext returns a context for a write that must happen even when ctx
-// is canceled: it keeps ctx's values, drops its cancellation, and ends after
-// the bound of a store write (writeTimeout), so a stalled Store cannot pin a settled Run. It bounds
-// the terminal Session write and the cleanup delete, as the Writer bounds each
-// of its own writes.
+// is canceled, and that no Writer makes: it keeps ctx's values, drops its
+// cancellation, and ends after the bound of a store write (writeTimeout), as the
+// Writer bounds each of its own writes.
+// [DATA-LOSS] the clean-up of a canceled Run still happens, and a stalled Store cannot hold it for good.
 func persistContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	// [DATA-LOSS] the terminal write of a canceled Run still happens, and a stalled Store cannot hold it for good.
 	return context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 }
 
 // ReservedPrefix starts every Session metadata key the Runner owns. A caller
-// that sets a key with this prefix (CreateSession, RunRequest.Metadata,
-// RunRequest.Update, or the HTTP API) is refused with ErrReservedKey before
-// anything is written: nothing under it is a setting a client may choose. The
-// AgentProfile changes only by RunRequest.Agent, a Tool is switched only by
-// SetToolActive, and the prompt cache key only by Fork.
+// that sets a key with this prefix, in any call that takes metadata, is refused
+// with ErrReservedKey before anything is written: nothing under it is a setting a
+// client may choose. The AgentProfile changes only by RunRequest.Agent, a Tool is
+// switched only by SetToolActive, and the prompt cache key is set only by
+// CreateSession and Fork.
 const ReservedPrefix = "gotato."
 
 // The Session metadata keys the Runner writes and reads, all under
@@ -77,22 +74,11 @@ const (
 	metaTask     = ReservedPrefix + "task_spec" // the TaskSpec a Session was opened for, as the Run found it (encodeTaskSpec)
 	metaModel    = ReservedPrefix + "model"     // informational: model name last used
 	metaCacheKey = ReservedPrefix + "cache_key" // the prompt cache key; a fork keeps its parent's
-	// metaToolPrefix + <tool id> = "inactive" hides one of the Agent's Tools
+	// metaToolPrefix + <tool id> = toolInactive hides one of the Agent's Tools
 	// from the Model for this Session. Tool activation is Session state.
 	metaToolPrefix = ReservedPrefix + "tool."
+	toolInactive   = "inactive"
 )
-
-// ToolEntry describes one Tool of an Agent as seen by a Session.
-//
-// A Tool of a ToolSet carries the ToolSet's name; Active says whether the
-// Session switched it off. A ToolSet that failed its last resolution is one
-// entry with the ToolSet's name as Spec.ID and Unavailable set.
-type ToolEntry struct {
-	Spec        models.ToolSpec `json:"spec"`
-	Active      bool            `json:"active"`
-	ToolSet     string          `json:"toolset,omitempty"`
-	Unavailable bool            `json:"unavailable,omitempty"`
-}
 
 // Runner serves Runs against Sessions. It is built from parts that each do one
 // job, with a lock of their own, and calls them in order (decision 048): the
@@ -100,25 +86,22 @@ type ToolEntry struct {
 // the Feeds, the Session streams and the releases that failed. The Runner holds
 // the definitions and the store, one clock and the test hooks.
 type Runner struct {
-	// instance is this Runner's Liveness row: its name, the row and the guard
-	// (heartbeat.go).
+	// instance is this Runner's Liveness row: its name, the row and the guard.
 	instance *heartbeat.Row
 	// runs holds the admitted Runs, their counts and the drain wait
 	// (internal/runs). Lock order: runs, then warm.
 	runs *runs.Table[*runHandle, *warmCopy]
-	// warm holds the idle Sessions, each a cache of a Record and never a lock
-	// (warm.go).
+	// warm holds the idle Sessions, each a cache of a Record and never a lock.
 	warm *warm.Cache[*warmCopy]
 	// recaps holds the Recaps under way, which outlive a canceled compaction.
 	recaps recaps
-	// locks serializes the Runs of a Session in this process (locks.go).
+	// locks serializes the Runs of a Session in this process.
 	locks *sessionLocks
-	// feeds are the Instance's stream and the Feeds of the Records in use
-	// (events.go).
+	// feeds are the Instance's stream and the Feeds of the Records in use.
 	feeds *feedSet
-	// streams are the Session streams open for clients (streams.go).
+	// streams are the Session streams open for clients.
 	streams streamSet
-	// releases holds the Sessions whose release write failed (release.go).
+	// releases holds the Sessions whose release write failed.
 	releases releaseSet
 
 	// profiles are the definitions the Runner serves, and defaultAgent is the
@@ -143,12 +126,12 @@ type Runner struct {
 	// closed, so neither can slip past stopPaused once Close has begun.
 	// Lock order: h.liveMu, h.mu, pauseMu, asks.mu, live.run.mu.
 	pauseMu sync.RWMutex
-	// asks holds the pauses that wait for a Run to begin (pauseask.go).
+	// asks holds the pauses that wait for a Run to begin.
 	asks pauseAsks
 	// closed says Close was called: no Run is paused or resumed from then on.
 	closed atomic.Bool
 
-	// clock is the one clock of the Runner: every time it reads or waits for.
+	// clock is what the timers of the Runner go by (Config.clock).
 	clock clock.Clock
 	// hooks are what the tests of this package set (export_test.go).
 	hooks testHooks
@@ -186,12 +169,13 @@ func call(f func()) {
 
 // New validates the configuration and creates a Runner.
 func New(cfg Config) (*Runner, error) {
-	if err := checkRequired(cfg); err != nil {
+	cfg, err := cfg.withDefaults()
+	if err != nil {
 		return nil, err
 	}
 	r := &Runner{
 		store:          cfg.Store,
-		heartbeat:      cfg.Heartbeat.withDefaults(),
+		heartbeat:      cfg.Heartbeat,
 		streams:        streamSet{poll: cfg.StreamPoll},
 		feeds:          newFeedSet(cfg.Store.Records),
 		toolSetTimeout: cfg.ToolSetTimeout,
@@ -205,9 +189,7 @@ func New(cfg Config) (*Runner, error) {
 		runs:           runs.New[*runHandle, *warmCopy](),
 		locks:          newSessionLocks(),
 		clock:          cfg.clock,
-	}
-	if r.clock == nil {
-		r.clock = clock.System()
+		warm:           warm.New[*warmCopy](cfg.clock),
 	}
 	r.instance = heartbeat.New(heartbeat.Config{
 		Store:    cfg.Store.Liveness,
@@ -219,10 +201,6 @@ func New(cfg Config) (*Runner, error) {
 		OnRename: func() { r.dropAllWarm(core.UnloadWhyLivenessLapsed) },
 		OnBeat:   r.repairReleases,
 	})
-	if err := r.applyDefaults(); err != nil {
-		return nil, err
-	}
-	r.warm = warm.New[*warmCopy](r.clock)
 	return r, nil
 }
 
@@ -309,7 +287,7 @@ func (r *Runner) ActiveRuns() int { return r.runs.ActiveRuns() }
 // a Run holds or waits for.
 func (r *Runner) ActiveSessions() int { return r.runs.ActiveSessions() }
 
-// Draining reports whether the Runner drains: from the moment Drain has marked
-// its Liveness row. Readiness probes use it to stop receiving traffic before
-// the process exits.
+// Draining reports whether the Runner drains: from the first moment of Drain,
+// before its Liveness row says so. Readiness probes use it to stop receiving
+// traffic before the process exits.
 func (r *Runner) Draining() bool { return r.runs.Draining() }

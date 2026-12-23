@@ -184,5 +184,5 @@ func (t *sessionTools) active(id string) bool {
 		return true
 	}
 	value, _ := t.session.Get(metaToolPrefix + id)
-	return value != "inactive"
+	return value != toolInactive
 }
