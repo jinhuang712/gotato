@@ -24,7 +24,7 @@ const sessionsPrefix = "/v1/sessions/"
 
 // settler remembers which Sessions were settled and which wait for their last
 // holder to lapse, and runs the background work that Close waits for.
-// [CONCURRENCY] mu is a leaf: no other lock is taken while it is held. The lock of one Session (lock) is not: Harness.settle holds it across the store I/O, and takes titleLocks and then runLedger.mu under it. So the order is sessionLife, lock, titleLocks, runLedger.mu, and nobody takes one with a later one held.
+// [CONCURRENCY] mu is a leaf: no other lock is taken while it is held. The lock of one Session (lock) is not: Harness.settle holds it across the store I/O, and takes Harness.storing and then runLedger.mu under it. So the order is sessionLife, lock, storing, runLedger.mu, and nobody takes one with a later one held.
 type settler struct {
 	// sessions serializes the settling of each Session.
 	sessions keyedLocker
@@ -202,7 +202,7 @@ func (h *Harness) syncSettledTitle(ctx context.Context, id string) {
 	// [DATA-LOSS] the title the Agent reported in the Run left running was kept in the stopped Daemon's memory alone, so it is stored from the Record's Messages.
 	persistCtx, cancel := detachedPersistContext(ctx)
 	defer cancel()
-	unlock := h.titleLocks.lock(id)
+	unlock := h.storing.lock(id)
 	defer unlock()
 	if f, ok := h.sessions.get(id); ok && f.byPerson {
 		return
@@ -211,7 +211,7 @@ func (h *Harness) syncSettledTitle(ctx context.Context, id string) {
 	check := func(rec *record.Record) error {
 		title, behind := titleBehind(rec.Snapshot())
 		if !behind {
-			return errPendingSuperseded
+			return errSuperseded
 		}
 		reported = title
 		return nil
@@ -221,5 +221,6 @@ func (h *Harness) syncSettledTitle(ctx context.Context, id string) {
 	}); err != nil {
 		return
 	}
-	h.retitled(id, reported)
+	h.sessions.store(id, map[string]string{contract.SessionTitle: reported})
+	h.hub.send(contract.NoticeSessions)
 }

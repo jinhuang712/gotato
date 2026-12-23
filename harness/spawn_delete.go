@@ -38,7 +38,7 @@ func (h *Harness) deleteSession(w http.ResponseWriter, r *http.Request) {
 	if h.orch.sched != nil {
 		h.orch.sched.cancelForParent(id)
 		// [DATA-LOSS] kept before id is deleted, from the store since another Daemon may have switched a server; a Session that cannot be read leaves its schedules the servers they have.
-		if f, err := h.factsForMutation(r.Context(), id); err == nil {
+		if f, err := h.factsNow(r.Context(), id); err == nil {
 			h.orch.sched.keepMCPOff(id, f.mcpOff)
 		}
 	}

@@ -27,8 +27,8 @@ var errIncompleteSweep = errors.New("harness: too many sessions for a consistent
 
 // sessionInfo builds SessionInfo including remote-writer Running status, and
 // the pause of a Run that goes here or in another Daemon.
-func (h *Harness) sessionInfo(ctx context.Context, info record.Info, f facts, liveCache map[string]store.InstanceState) contract.SessionInfo {
-	item := h.infoOf(info, f)
+func (h *Harness) sessionInfo(ctx context.Context, info record.Info, asOf uint64, liveCache map[string]store.InstanceState) contract.SessionInfo {
+	item := h.infoOf(info, h.sessions.view(info.ID, h.factsOfInfo(info), asOf))
 	if !item.Running && h.multiInstance() && info.Runs > 0 && info.LastRun == nil {
 		// [LIMITATION] while the store does not tell who writes it, a Session is shown at rest: the list only shows, and the next look asks again.
 		_, item.Running, _ = h.writerElsewhere(ctx, info.ID, liveCache)
@@ -44,14 +44,12 @@ func (h *Harness) sessionInfo(ctx context.Context, info record.Info, f facts, li
 func (h *Harness) getSession(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	h.look(r.Context())
-	rec, err := h.openRecord(r.Context(), id)
+	info, err := h.readSessionInfo(r.Context(), id)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	info := rec.Info()
-	f := h.sessions.view(id, h.factsOfInfo(info))
-	writeJSON(w, http.StatusOK, h.sessionInfo(r.Context(), info, f, nil))
+	writeJSON(w, http.StatusOK, info)
 }
 
 // infoOf is the list entry of a Session.
@@ -59,7 +57,7 @@ func (h *Harness) infoOf(info record.Info, f facts) contract.SessionInfo {
 	elsewhere := h.runElsewhere(info.ID)
 	return contract.SessionInfo{
 		ID:          info.ID,
-		Title:       orDefault(elsewhere.title, f.shownTitle()),
+		Title:       orDefault(elsewhere.title, f.title),
 		Workspace:   f.workspace,
 		Parent:      f.parent,
 		SpawnMode:   f.spawnMode,
@@ -74,7 +72,7 @@ func (h *Harness) infoOf(info record.Info, f facts) contract.SessionInfo {
 		Running:     h.isAdmitted(info.ID) || elsewhere.socket != "",
 		Helpers:     h.orch.pendingReports(info.ID),
 		Last:        lastOf(info),
-		Metadata:    maps.Clone(f.meta),
+		Metadata:    maps.Clone(f.callers),
 	}
 }
 
@@ -123,13 +121,13 @@ func (h *Harness) collectSessionPage(ctx context.Context, filter sessionPageFilt
 	liveCache := map[string]store.InstanceState{}
 	for len(list.Sessions) < query.Limit {
 		need := query.Limit - len(list.Sessions)
+		asOf := h.sessions.lastPut()
 		page, err := h.runner.Sessions(ctx, store.ListQuery{Limit: need, Cursor: query.Cursor})
 		if err != nil {
 			return contract.SessionList{}, err
 		}
 		for _, info := range page.Infos {
-			f := h.sessions.view(info.ID, h.factsOfInfo(info))
-			item := h.sessionInfo(ctx, info, f, liveCache)
+			item := h.sessionInfo(ctx, info, asOf, liveCache)
 			if !filter.includeHelpers && item.IsHelper() {
 				continue
 			}

@@ -126,32 +126,23 @@ func TestATitleReportedDuringARunIsStoredImmediately(t *testing.T) {
 	}
 }
 
-// The person's title stays to be stored when the Agent's write of the same
-// title ends after the person renamed: that write did not say the person
-// gave it.
-func TestTheAgentsWriteOfATitleLeavesThePersonsToStore(t *testing.T) {
+// Once the person gave a title none of the Agent's waits any more, and a write of
+// an older title of the Agent leaves a newer one to store.
+func TestWhichTitleWaitsToBeStored(t *testing.T) {
 	t.Parallel()
 	h := &Harness{sessions: newFactsCache()}
-	h.sessions.reset("s", facts{reported: "Fix login", byPerson: true})
-	h.stored("s", map[string]string{contract.SessionTitle: "Fix login"})
-	if f, _ := h.sessions.get("s"); f.reported != "Fix login" {
-		t.Errorf("the person's title waits as %q after the Agent's write of it, want %q", f.reported, "Fix login")
+	h.sessions.reset("s", titled("First"))
+	for _, title := range []string{"Second", "Third"} {
+		h.sessions.note("s", map[string]string{contract.SessionTitle: title})
 	}
-	h.stored("s", map[string]string{contract.SessionTitle: "Fix login", contract.SessionTitleBy: contract.TitleByPerson})
-	if f, _ := h.sessions.get("s"); f.reported != "" || f.title != "Fix login" {
-		t.Errorf("after the person's write the facts are %+v, want the title stored", f)
+	h.sessions.store("s", map[string]string{contract.SessionTitle: "Second"})
+	if f, _ := h.sessions.get("s"); f.title != "Third" || f.unstored[contract.SessionTitle] != "Third" {
+		t.Errorf("after the write of the second title the facts are %+v, want the third to wait", f)
 	}
-
-	// A concurrent refresh seeing the matching agent-authored title must keep
-	// the person's pending rename until the store records TitleByPerson.
-	h.sessions.reset("s2", facts{title: "Fix login", reported: "Fix login", byPerson: true})
-	afterAgent := h.remember("s2", facts{title: "Fix login", byPerson: false})
-	if afterAgent.reported != "Fix login" || !afterAgent.byPerson {
-		t.Errorf("remember dropped pending person rename: %+v", afterAgent)
-	}
-	afterPerson := h.remember("s2", facts{title: "Fix login", byPerson: true})
-	if afterPerson.reported != "" || !afterPerson.byPerson {
-		t.Errorf("remember did not clear stored person rename: %+v", afterPerson)
+	h.sessions.store("s", map[string]string{contract.SessionTitle: "Third", contract.SessionTitleBy: contract.TitleByPerson})
+	h.sessions.note("s", map[string]string{contract.SessionTitle: "Fourth"})
+	if f, _ := h.sessions.get("s"); f.title != "Third" || !f.byPerson || len(f.unstored) != 0 {
+		t.Errorf("after the person's title the facts are %+v, want it alone", f)
 	}
 }
 
@@ -294,32 +285,31 @@ func TestTheAgentIsToldATitleThePersonGaveStays(t *testing.T) {
 
 // Shutdown pending metadata flush skips recreated Records and preserves remote
 // person renames.
-func TestStoreTitlesLeftSkipsSupersededAndRecreatedRecords(t *testing.T) {
+func TestStoreAllLeftSkipsSupersededAndRecreatedRecords(t *testing.T) {
 	t.Parallel()
 	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	pending := pendingUpdate{
-		update:    map[string]string{contract.SessionTitle: "Agent guess"},
-		createdAt: t0,
-		baseTitle: "Initial",
+	of := func(at time.Time, title, by string) facts {
+		return facts{createdAt: at}.with(map[string]string{contract.SessionTitle: title, contract.SessionTitleBy: by}, nil)
 	}
-	// Recreated Record (different CreatedAt) discards everything.
-	if got := pending.filterFor(facts{createdAt: t0.Add(time.Second)}); got != nil {
-		t.Fatalf("recreated record filter = %v, want nil", got)
-	}
-	// A Run that went on with the same title keeps the update.
-	if got := pending.filterFor(facts{createdAt: t0, runs: 1, title: "Initial"}); got[contract.SessionTitle] != "Agent guess" {
-		t.Fatalf("same title filter = %v, want the Agent's title", got)
-	}
-	// Remote person rename drops the Agent's title.
-	if got := pending.filterFor(facts{createdAt: t0, runs: 1, title: "Human title", byPerson: true}); got != nil {
-		t.Fatalf("remote person rename filter = %v, want nil", got)
-	}
-	// So does a newer remote title.
-	if got := pending.filterFor(facts{createdAt: t0, runs: 2, title: "Newer agent"}); got != nil {
-		t.Fatalf("superseded remote filter = %v, want nil", got)
+	pending := of(t0, "Initial", "")
+	pending = pending.with(pending.stored, map[string]string{contract.SessionTitle: "Agent guess", contract.SessionNotified: metadataTrue})
+	for what, c := range map[string]struct {
+		stored facts
+		want   string
+		left   int
+	}{
+		"a Record made anew":      {of(t0.Add(time.Second), "", ""), "", 0},
+		"the title as it was":     {of(t0, "Initial", ""), "Agent guess", 2},
+		"no title":                {of(t0, "", ""), "Agent guess", 2},
+		"a title of the person":   {of(t0, "Human title", contract.TitleByPerson), "", 1},
+		"a newer title elsewhere": {of(t0, "Newer agent", ""), "", 1},
+	} {
+		if got := pending.leftFor(c.stored); got[contract.SessionTitle] != c.want || len(got) != c.left {
+			t.Errorf("with %s stored %v is left, want the title %q and %d keys", what, got, c.want, c.left)
+		}
 	}
 
-	// End-to-end: storeTitlesLeft does not clobber a person rename in the store.
+	// End-to-end: storeAllLeft does not clobber a person rename in the store.
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
 	s := r.create("ws")
 	if status := r.rename(s.ID, "Person kept"); status != http.StatusNoContent {
@@ -328,9 +318,11 @@ func TestStoreTitlesLeftSkipsSupersededAndRecreatedRecords(t *testing.T) {
 	if _, ok := r.h.sessions.get(s.ID); !ok {
 		t.Fatal("the renamed Session has no cached facts to change")
 	}
-	r.h.sessions.update(s.ID, func(f *facts) { f.reported, f.byPerson = "Stale agent title", false })
-	if err := r.h.storeTitlesLeft(t.Context()); err != nil {
-		t.Fatalf("storeTitlesLeft: %v", err)
+	r.h.sessions.update(s.ID, func(f *facts) {
+		*f = f.with(map[string]string{contract.SessionTitle: "Person kept"}, map[string]string{contract.SessionTitle: "Stale agent title"})
+	})
+	if err := r.h.storeAllLeft(t.Context()); err != nil {
+		t.Fatalf("storeAllLeft: %v", err)
 	}
 	if got := r.metadata(s.ID)[contract.SessionTitle]; got != "Person kept" {
 		t.Fatalf("stored title after shutdown flush = %q, want Person kept", got)

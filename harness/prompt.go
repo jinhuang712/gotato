@@ -25,7 +25,7 @@ func (h *Harness) prompt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	h.clearHumanTurnState(r.Context(), id)
+	h.personWrote(r.Context(), id)
 	if _, err := h.startRun(r.Context(), id, request, nil); err != nil {
 		writeError(w, err)
 		return
@@ -82,7 +82,7 @@ func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt, on
 	if err != nil {
 		return nil, err
 	}
-	h.admitted(id, run.model, run.effort, update)
+	h.admitted(id, run.agent, update)
 	return handle, nil
 }
 
@@ -149,11 +149,11 @@ func (h *Harness) reconcilePlannedAgent(run *plannedRun, fresh facts) error {
 func (h *Harness) verifyRunSession(ctx context.Context, id, wantEpoch string) (facts, error) {
 	unlock := h.sessionLife.lock(id)
 	defer unlock()
-	rec, err := h.openRecord(ctx, id)
+	f, err := h.readFacts(ctx, id)
 	if err != nil {
 		return facts{}, err
 	}
-	if wantEpoch != "" && rec.RecordEpoch() != wantEpoch {
+	if wantEpoch != "" && f.epoch != wantEpoch {
 		return facts{}, &models.RuntimeError{
 			Code:      models.CodeInvalidState,
 			Message:   "harness: session was replaced before run admission",
@@ -161,7 +161,7 @@ func (h *Harness) verifyRunSession(ctx context.Context, id, wantEpoch string) (f
 			Retryable: true,
 		}
 	}
-	return h.remember(id, h.factsOfRecord(rec)), nil
+	return f, nil
 }
 
 func (h *Harness) runUpdate(id string, run plannedRun, versions string) map[string]string {
@@ -171,6 +171,10 @@ func (h *Harness) runUpdate(id string, run plannedRun, versions string) map[stri
 	}
 	if run.facts.forked {
 		update[contract.SessionForked] = ""
+	}
+	if run.facts.humanStopped {
+		// [CONCURRENCY] a stopped Session is started by its person alone, and is stopped until its Run holds it: a report would otherwise start one first, and the person be told that it is busy.
+		update[contract.SessionHumanStopped] = ""
 	}
 	if h.usesStoreScopeLease() {
 		update[scopeLeaseKey] = h.runner.Instance()
@@ -203,7 +207,7 @@ func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt) (plann
 		return plannedRun{}, errNoKey
 	}
 	h.settle(ctx, id)
-	f, err := h.reread(ctx, id)
+	f, err := h.readFacts(ctx, id)
 	if err != nil {
 		return plannedRun{}, err
 	}
@@ -238,10 +242,9 @@ func (h *Harness) titleUpdate(id, text string) map[string]string {
 	if !ok {
 		return out
 	}
-	switch {
-	case f.reported != "" && f.reported != f.title:
-		out = f.titleMetadata(f.reported)
-	case f.title == "" && f.reported == "":
+	if title, waits := f.unstored[contract.SessionTitle]; waits {
+		out[contract.SessionTitle] = title
+	} else if f.title == "" {
 		out[contract.SessionTitle] = firstLine(text)
 	}
 	return out

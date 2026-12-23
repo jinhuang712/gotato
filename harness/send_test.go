@@ -288,7 +288,7 @@ func TestSendACLHumanStoppedAndAutoActivityCap(t *testing.T) {
 	}
 
 	// Human-stopped target rejected.
-	r.h.orch.markHumanStopped(peerID)
+	r.h.stopByPerson(t, peerID)
 	res, _ = r.h.runSend(t.Context(), models.ToolUse{
 		SessionID: models.SessionID(parent.ID),
 		Arguments: sendCallJSON(t, contract.SendArgs{To: peerID, Message: "wake"}),
@@ -296,7 +296,7 @@ func TestSendACLHumanStoppedAndAutoActivityCap(t *testing.T) {
 	if res.Status != models.ToolResultStatusFailed || !strings.Contains(res.SafeError, "stopped by the user") {
 		t.Fatalf("human-stopped send = %+v", res)
 	}
-	r.h.orch.clearHumanStopped(peerID)
+	r.h.keep(peerID, map[string]string{contract.SessionHumanStopped: ""})
 
 	// Autonomous activity cap blocks further sends until human input resets it.
 	for range maxAutoActivity {

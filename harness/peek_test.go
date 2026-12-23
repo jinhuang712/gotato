@@ -269,7 +269,7 @@ func TestPeekLeavesThePeerAsItWas(t *testing.T) {
 	t.Parallel()
 	p := newPeekRig(t)
 	head := p.write(peekPeer, peekGroup).commit(said("hello"))
-	p.h.orch.markHumanStopped(peekPeer)
+	p.h.stopByPerson(t, peekPeer)
 	for p.h.orch.takeAutoActivity(peekPeer) {
 	}
 
@@ -281,7 +281,7 @@ func TestPeekLeavesThePeerAsItWas(t *testing.T) {
 	if err != nil || doc.Seq != head {
 		t.Errorf("head after peeks = %d (%v), want %d", doc.Seq, err, head)
 	}
-	if !p.h.orch.isHumanStoppedMem(peekPeer) || p.h.isRunning(peekPeer) || p.h.Runner().ActiveRuns() != 0 {
+	if !p.h.personStopped(t, peekPeer) || p.h.isRunning(peekPeer) || p.h.Runner().ActiveRuns() != 0 {
 		t.Error("a peek woke the peer")
 	}
 	if spec := p.h.peekTool().Spec(); spec.Effect != models.ToolEffectRead || spec.Sequential {

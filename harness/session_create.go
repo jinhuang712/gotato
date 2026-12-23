@@ -41,9 +41,7 @@ func (h *Harness) createSession(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	f := h.resetFacts(info.ID, h.factsOfInfo(info))
-	h.hub.send(contract.NoticeSessions)
-	writeJSON(w, http.StatusCreated, h.infoOf(info, f))
+	writeJSON(w, http.StatusCreated, h.infoOf(info, h.sessionMade(info)))
 }
 
 func (h *Harness) initialAgent(model, effort string) (string, error) {

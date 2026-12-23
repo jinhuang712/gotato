@@ -1,7 +1,6 @@
 package harness
 
 import (
-	"context"
 	"fmt"
 	"log"
 	"strings"
@@ -118,21 +117,15 @@ func (h *Harness) reportSent(key report, message models.MessageID, err error) {
 // They are those cached when its Record cannot be read, and none when it is
 // gone: its parent still waits to hear that it ended.
 func (h *Harness) reporterFacts(childID string) facts {
-	// [CONTRACT] cached first, so markNotified has facts to mark should its write to the store fail.
-	known, err := h.facts(h.ctx, childID)
+	f, err := h.readFacts(h.ctx, childID)
 	if err != nil {
-		return facts{}
+		f, _ = h.sessions.get(childID)
 	}
-	doc, err := h.runner.Record(h.ctx, childID)
-	if err != nil {
-		return known
-	}
-	return h.sessions.view(childID, h.factsOfDoc(doc))
+	return f
 }
 
 func (h *Harness) markNotified(childID string) {
-	_ = h.runner.SetMetadata(context.WithoutCancel(h.ctx), childID, map[string]string{contract.SessionNotified: "true"})
-	h.sessions.update(childID, func(f *facts) { f.notified = true })
+	h.keep(childID, map[string]string{contract.SessionNotified: metadataTrue})
 }
 
 // reconcilePendingNotifies scans for completed notify children whose parent

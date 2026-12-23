@@ -168,12 +168,13 @@ func TestAStaleCacheDoesNotWakeTheParentOfADetachedSession(t *testing.T) {
 	d := newDetachRig(t, nil)
 	parent := d.create(t.TempDir()).ID
 	child := d.spawn(parent, contract.SpawnArgs{Prompt: "hold", Mode: contract.SpawnModeNotify})
+	asOf := d.h.sessions.lastPut()
 	stale, err := d.h.facts(t.Context(), child)
 	if err != nil {
 		t.Fatal(err)
 	}
 	d.detach(parent, child)
-	if got := d.h.remember(child, stale); got.spawnMode != contract.SpawnModeDetach {
+	if got := d.h.remember(child, stale, asOf); got.spawnMode != contract.SpawnModeDetach {
 		t.Errorf("a read from before the detach is cached as %q", got.spawnMode)
 	}
 	d.h.resetFacts(child, stale)

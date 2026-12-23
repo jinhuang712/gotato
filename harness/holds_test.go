@@ -48,6 +48,15 @@ func (s *probedStore) Log(ctx context.Context, id string, after uint64, limit in
 	return s.MemoryStore.Log(ctx, id, after, limit)
 }
 
+func (s *probedStore) Load(ctx context.Context, id string) (record.Loaded, error) {
+	if asked := s.onRead.Load(); asked != nil {
+		if err := (*asked)(id); err != nil {
+			return record.Loaded{}, err
+		}
+	}
+	return s.MemoryStore.Load(ctx, id)
+}
+
 func (s *probedStore) probe(ask func(session string) error) { s.onProbe.Store(&ask) }
 func (s *probedStore) read(ask func(session string) error)  { s.onRead.Store(&ask) }
 func (s *probedStore) write(ask func(session string) error) { s.onWrite.Store(&ask) }

@@ -16,7 +16,7 @@ import (
 // runLedger holds the Run of each Session that is in flight here, from its
 // reservation to its end, and what goes with it: the scope of its Session, and
 // the letters it leaves for the next Run (run_ledger_pins.go).
-// [CONCURRENCY] mu is a leaf: no other lock is taken, no store is read or written, and no release of a pin, a scope or an admission is called, while it is held. It comes after pauses.mu (Harness.endAdmission, addHeld), and after sessionLife, the lock of one Session in settler and titleLocks, in that order: nobody takes one of these with mu held.
+// [CONCURRENCY] mu is a leaf: no other lock is taken, no store is read or written, and no release of a pin, a scope or an admission is called, while it is held. It comes after pauses.mu (Harness.endAdmission, addHeld), and after sessionLife, the lock of one Session in settler and Harness.storing, in that order: nobody takes one of these with mu held.
 // [CONCURRENCY] mu and the mu of factsCache are never held together: no method of the cache is called under mu, and the cache reads runGen alone, which takes no lock.
 type runLedger struct {
 	mu sync.Mutex

@@ -158,7 +158,7 @@ func (l *launchTask) run() {
 		close(l.admitted)
 	}, l.handleEvent)
 	if called {
-		l.h.storeTitle(l.request.SessionID)
+		l.h.keep(l.request.SessionID, nil)
 		l.done <- runOutcome{response: resp, err: err}
 	}
 	l.end(l.runID())
@@ -191,20 +191,8 @@ func (h *Harness) pin(id, workspace string) (func(), error) {
 }
 
 // admitted remembers what an admitted Run changed, and tells the Clients.
-func (h *Harness) admitted(id, model, effort string, update map[string]string) {
-	h.sessions.update(id, func(f *facts) { applyAdmittedUpdate(f, model, effort, update) })
+func (h *Harness) admitted(id, agent string, update map[string]string) {
+	h.sessions.store(id, joined(update, map[string]string{contract.SessionAgent: agent}))
+	h.sessions.update(id, func(f *facts) { f.ran = true })
 	h.hub.send(contract.NoticeSessions)
-}
-
-func applyAdmittedUpdate(f *facts, model, effort string, update map[string]string) {
-	f.model, f.effort, f.ran, f.forked = model, effort, true, false
-	if versions, ok := update[contract.SessionVersions]; ok {
-		f.versions = versions
-	}
-	if title, ok := update[contract.SessionTitle]; ok {
-		f.title = title
-		if f.reported == title {
-			f.reported = ""
-		}
-	}
 }

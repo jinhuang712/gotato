@@ -16,11 +16,21 @@ import (
 	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
+// titled are the facts of a Session whose stored title is title.
+func titled(title string) facts {
+	return facts{}.with(map[string]string{contract.SessionTitle: title}, nil)
+}
+
+// untitled are the facts of a Session with a title that is yet to be stored.
+func untitled(waits string) facts {
+	return facts{}.with(nil, map[string]string{contract.SessionTitle: waits})
+}
+
 // fillFacts puts n Sessions in the cache that nothing may evict, since each has
 // a title yet to be stored.
 func fillFacts(c *factsCache, n int) {
 	for i := range n {
-		c.reset(fmt.Sprintf("pending-%d", i), facts{reported: "a title"})
+		c.reset(fmt.Sprintf("pending-%d", i), untitled("a title"))
 	}
 }
 
@@ -39,41 +49,47 @@ func holdsFacts(t *testing.T, c *factsCache, ids []string, want ...string) {
 	}
 }
 
-// A read of the store keeps what waits to be stored of the same Record, takes
-// nothing over from another one, and does not take the place of a newer one.
+// A read of the store keeps what waits to be stored of the same Record, and what
+// was changed here since it began. It takes nothing over from another Record,
+// and does not take the place of a newer one.
 func TestFactsCacheRemembersByRecordGeneration(t *testing.T) {
 	t.Parallel()
 	born := time.Now()
-	old := facts{
-		title: "Old", reported: "Pending", workspace: "old", byPerson: true, ran: true, notified: true,
-		spawnMode: contract.SpawnModeDetach, createdAt: born, epoch: "e1", runs: 1,
+	old := facts{ran: true, createdAt: born, epoch: "e1", runs: 1}.with(
+		map[string]string{contract.SessionTitle: "Old", contract.SessionWorkspace: "old", contract.SessionSpawnMode: contract.SpawnModeDetach},
+		map[string]string{contract.SessionTitle: "Pending", contract.SessionNotified: metadataTrue})
+	of := func(f facts, title string) facts {
+		return f.with(map[string]string{contract.SessionTitle: title, contract.SessionWorkspace: "new"}, nil)
 	}
-	merged := facts{
-		title: "Old", reported: "Pending", workspace: "new", byPerson: true, ran: true, notified: true,
-		spawnMode: contract.SpawnModeDetach, createdAt: born, epoch: "e1", runs: 2,
-	}
+	later := of(facts{createdAt: born, runs: 2}, "Old")
+	renamed := later.with(joined(later.stored, map[string]string{contract.SessionTitle: "Person", contract.SessionTitleBy: contract.TitleByPerson}), nil)
+	is := func(f facts) facts { f.ran, f.epoch = true, "e1"; return f }
+	otherEpoch := of(facts{createdAt: born, epoch: "e2", runs: 2}, "New")
+	newer, older := of(facts{createdAt: born.Add(time.Second)}, "New"), of(facts{createdAt: born.Add(-time.Second)}, "Older")
 	for _, c := range []struct {
 		what           string
 		read           facts
+		beforeChange   bool
 		returned, held facts
 	}{
-		{"a later read of the Record", facts{title: "Old", workspace: "new", createdAt: born, runs: 2}, merged, merged},
+		{"a later read of the Record", later, false, is(later.with(later.stored, old.unstored)), is(later.with(later.stored, old.unstored))},
+		{"a read that began before a change", later, true, is(later.with(old.stored, old.unstored)), is(later.with(old.stored, old.unstored))},
 		{
-			"another epoch", facts{title: "New", createdAt: born, epoch: "e2", runs: 2},
-			facts{title: "New", createdAt: born, epoch: "e2", runs: 2}, facts{title: "New", createdAt: born, epoch: "e2", runs: 2},
+			"a read after the person renamed", renamed, false,
+			is(renamed.with(renamed.stored, map[string]string{contract.SessionNotified: metadataTrue})),
+			is(renamed.with(renamed.stored, map[string]string{contract.SessionNotified: metadataTrue})),
 		},
-		{
-			"a newer Record", facts{title: "New", createdAt: born.Add(time.Second)},
-			facts{title: "New", createdAt: born.Add(time.Second)}, facts{title: "New", createdAt: born.Add(time.Second)},
-		},
-		{
-			"a stale read of an older Record", facts{title: "Older", createdAt: born.Add(-time.Second)},
-			facts{title: "Older", createdAt: born.Add(-time.Second)}, old,
-		},
+		{"another epoch", otherEpoch, false, otherEpoch, otherEpoch},
+		{"a newer Record", newer, true, newer, newer},
+		{"a stale read of an older Record", older, false, older, old},
 	} {
 		cache := newFactsCache()
 		cache.reset("s", old)
-		returned, over := cache.remember("s", c.read)
+		asOf := cache.lastPut()
+		if c.beforeChange {
+			cache.update("s", func(*facts) {})
+		}
+		returned, over := cache.remember("s", c.read, asOf)
 		if !reflect.DeepEqual(returned, c.returned) || over {
 			t.Errorf("%s: returned %+v (over %t), want %+v", c.what, returned, over, c.returned)
 		}
@@ -88,17 +104,19 @@ func TestFactsCacheRemembersByRecordGeneration(t *testing.T) {
 func TestFactsCacheViewLeavesTheCache(t *testing.T) {
 	t.Parallel()
 	cache := newFactsCache()
-	stored := facts{title: "Stored", workspace: "new", epoch: "e1"}
-	if got := cache.view("s", stored); !reflect.DeepEqual(got, stored) {
+	stored := facts{epoch: "e1"}.with(map[string]string{contract.SessionTitle: "Stored", contract.SessionWorkspace: "new"}, nil)
+	if got := cache.view("s", stored, 0); !reflect.DeepEqual(got, stored) {
 		t.Errorf("view of a Session not held = %+v, want %+v", got, stored)
 	}
 	holdsFacts(t, &cache, []string{"s"})
-	held := facts{title: "Stored", reported: "Pending", workspace: "old", epoch: "e1"}
+	held := facts{epoch: "e1"}.with(
+		map[string]string{contract.SessionTitle: "Stored", contract.SessionWorkspace: "old"}, map[string]string{contract.SessionTitle: "Pending"})
 	cache.reset("s", held)
-	if got := cache.view("s", stored); got.shownTitle() != "Pending" || got.workspace != "new" {
+	if got := cache.view("s", stored, cache.lastPut()); got.title != "Pending" || got.workspace != "new" {
 		t.Errorf("view = %+v, want the pending title over the stored facts", got)
 	}
-	if got := cache.view("s", facts{title: "Other", epoch: "e2"}); got.shownTitle() != "Other" {
+	other := facts{epoch: "e2"}.with(map[string]string{contract.SessionTitle: "Other"}, nil)
+	if got := cache.view("s", other, cache.lastPut()); got.title != "Other" {
 		t.Errorf("view of another Record = %+v, want it as stored", got)
 	}
 	if got, _ := cache.get("s"); !reflect.DeepEqual(got, held) {
@@ -111,9 +129,9 @@ func TestFactsCacheViewLeavesTheCache(t *testing.T) {
 func TestFactsCacheUpdatesOnlyWhatItHolds(t *testing.T) {
 	t.Parallel()
 	cache := newFactsCache()
-	cache.reset("s", facts{title: "Before"})
+	cache.reset("s", titled("Before"))
 	copied, _ := cache.get("s")
-	cache.update("s", func(f *facts) { f.title = "After" })
+	cache.store("s", map[string]string{contract.SessionTitle: "After"})
 	if copied.title != "Before" {
 		t.Errorf("a copy taken before the change has the title %q", copied.title)
 	}
@@ -134,7 +152,7 @@ func TestFactsCachePruneKeepsWhatIsInUse(t *testing.T) {
 	cache := newFactsCache()
 	ids := []string{"idle-1", "idle-2", "kept", "running"}
 	for _, id := range ids {
-		cache.reset(id, facts{title: "stored"})
+		cache.reset(id, titled("stored"))
 	}
 	fillFacts(&cache, maxCachedSessions-len(ids))
 	inFlight := map[string]bool{"running": true}
@@ -144,7 +162,7 @@ func TestFactsCachePruneKeepsWhatIsInUse(t *testing.T) {
 	fillFacts(&cache, maxCachedSessions)
 	cache.prune("kept", pruneSnapshot{upTo: cache.lastPut(), inFlight: inFlight})
 	holdsFacts(t, &cache, ids, "kept", "running")
-	if got := len(cache.pendingTitles()); got != maxCachedSessions {
+	if got := len(cache.unstored()); got != maxCachedSessions {
 		t.Errorf("%d titles wait to be stored, want %d", got, maxCachedSessions)
 	}
 }
@@ -154,11 +172,11 @@ func TestFactsCachePruneStopsAtItsBound(t *testing.T) {
 	t.Parallel()
 	cache := newFactsCache()
 	for i := range maxCachedSessions {
-		if _, over := cache.remember(strconv.Itoa(i), facts{}); over {
+		if _, over := cache.remember(strconv.Itoa(i), facts{}, cache.lastPut()); over {
 			t.Fatalf("over its bound with %d Sessions", i+1)
 		}
 	}
-	if _, over := cache.remember("last", facts{}); !over {
+	if _, over := cache.remember("last", facts{}, cache.lastPut()); !over {
 		t.Fatal("not over its bound")
 	}
 	cache.prune("last", pruneSnapshot{upTo: cache.lastPut()})
@@ -180,9 +198,9 @@ func TestFactsCachePruneKeepsWhatIsNewerThanItsSnapshot(t *testing.T) {
 	}
 	fillFacts(&cache, maxCachedSessions)
 	seen := pruneSnapshot{upTo: cache.lastPut()}
-	cache.remember("remembered", facts{createdAt: born})
-	cache.remember("stale", facts{createdAt: born.Add(-time.Second)})
-	cache.update("updated", func(f *facts) { f.byPerson = true })
+	cache.remember("remembered", facts{createdAt: born}, cache.lastPut())
+	cache.remember("stale", facts{createdAt: born.Add(-time.Second)}, cache.lastPut())
+	cache.update("updated", func(f *facts) { f.ran = true })
 	cache.prune("", seen)
 	holdsFacts(t, &cache, ids, ids[1:]...)
 }
@@ -194,7 +212,7 @@ func TestFactsCachePruneIsCalledOffByANewRun(t *testing.T) {
 	h := newRig(t, testkit.NewFakeModel(), nil).h
 	ids := []string{"idle", "s"}
 	for _, id := range ids {
-		h.sessions.reset(id, facts{title: "stored"})
+		h.sessions.reset(id, titled("stored"))
 	}
 	fillFacts(&h.sessions, maxCachedSessions)
 	seen := h.pruneSnapshot()
@@ -234,12 +252,13 @@ func TestFactsCachePruneLosesNoRenameDuringAnAdmission(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(h.ledger.wg.Done)
+			asOf := h.sessions.lastPut()
 			rec, err := h.openRecord(t.Context(), id)
 			if err != nil {
 				t.Fatal(err)
 			}
 			read := h.factsOfRecord(rec)
-			if _, err := h.factsForMutation(t.Context(), id); err != nil {
+			if _, err := h.factsNow(t.Context(), id); err != nil {
 				t.Fatal(err)
 			}
 			steps := []func(){
@@ -257,12 +276,12 @@ func TestFactsCachePruneLosesNoRenameDuringAnAdmission(t *testing.T) {
 				step()
 				holdsFacts(t, &h.sessions, []string{id}, id)
 			}
-			if f := h.remember(id, read); !f.byPerson {
+			if f := h.remember(id, read, asOf); !f.byPerson {
 				t.Error("the Run's read of the Record took back that the person gave the title")
 			}
 			h.report(id, "Agent")
-			if f, _ := h.sessions.get(id); f.reported != "" {
-				t.Errorf("the Agent's title %q takes the place of the person's", f.reported)
+			if f, _ := h.sessions.get(id); len(f.unstored) != 0 || f.title != "Person" {
+				t.Errorf("the Agent's title %q takes the place of the person's", f.title)
 			}
 		})
 	}
@@ -275,12 +294,12 @@ func TestFactsCachePruneNotesTheFactsBeforeTheRuns(t *testing.T) {
 	h := &Harness{sessions: newFactsCache(), ledger: newRunLedger()}
 	ids := []string{"idle", "renamed"}
 	for _, id := range ids {
-		h.sessions.reset(id, facts{title: "stored"})
+		h.sessions.reset(id, titled("stored"))
 	}
 	fillFacts(&h.sessions, maxCachedSessions)
 	h.ledger.mu.Lock()
 	over := untilItWaits(t, func() { h.pruneSessions("") })
-	h.sessions.update("renamed", func(f *facts) { f.byPerson = true })
+	h.sessions.update("renamed", func(f *facts) { f.ran = true })
 	h.ledger.mu.Unlock()
 	<-over
 	holdsFacts(t, &h.sessions, ids, "renamed")
@@ -300,10 +319,10 @@ func TestFactsCacheKeepsTheRunsInFlight(t *testing.T) {
 	h.ledger.runEnded("between two", "r1")
 	ids := []string{"idle", "running", "between two", "new"}
 	for _, id := range ids[:3] {
-		h.remember(id, facts{title: "stored"})
+		h.remember(id, titled("stored"), h.sessions.lastPut())
 	}
 	fillFacts(&h.sessions, maxCachedSessions-3)
-	h.remember("new", facts{title: "stored"})
+	h.remember("new", titled("stored"), h.sessions.lastPut())
 	holdsFacts(t, &h.sessions, ids, "running", "between two", "new")
 }
 
@@ -317,15 +336,15 @@ func TestFactsCacheResetsAndDeletesUnderConcurrentUse(t *testing.T) {
 		wg.Go(func() {
 			own := fmt.Sprintf("own-%d", worker)
 			for i := range 100 {
-				cache.remember("shared", facts{runs: i})
-				cache.update("shared", func(f *facts) { f.reported = own })
-				cache.view("shared", facts{runs: i})
-				cache.pendingTitles()
+				cache.remember("shared", facts{runs: i}, cache.lastPut())
+				cache.note("shared", map[string]string{contract.SessionTitle: own})
+				cache.view("shared", facts{runs: i}, cache.lastPut())
+				cache.unstored()
 				cache.prune("shared", pruneSnapshot{upTo: cache.lastPut()})
 				cache.delete("shared")
-				cache.reset(own, facts{title: "old", reported: "pending", byPerson: true})
-				cache.reset(own, facts{title: "new"})
-				if f, ok := cache.get(own); !ok || f.title != "new" || f.reported != "" || f.byPerson {
+				cache.reset(own, facts{ran: true}.with(titled("old").stored, untitled("pending").unstored))
+				cache.reset(own, titled("new"))
+				if f, ok := cache.get(own); !ok || f.title != "new" || len(f.unstored) != 0 || f.ran {
 					t.Errorf("after a reset the cache holds %+v (%t)", f, ok)
 				}
 				cache.delete(own)
@@ -353,13 +372,12 @@ func (onePin) Release()                                       {}
 func TestFactsCacheAndRunStateAreLockedApart(t *testing.T) {
 	t.Parallel()
 	for what, step := range map[string]func(h *Harness){
-		"pruneSessions":   func(h *Harness) { h.pruneSessions("s") },
-		"titlesInFlight":  func(h *Harness) { h.titlesInFlight() },
-		"setRunWorkspace": func(h *Harness) { h.setRunWorkspace("s", "ws") },
-		"forget":          func(h *Harness) { h.forget("s") },
-		"resetFacts":      func(h *Harness) { h.resetFacts("s", facts{}) },
-		"listPinnedMCP":   func(h *Harness) { _, _, _ = h.listPinnedMCP(context.Background(), "s") },
-		"mcpServersOf":    func(h *Harness) { h.mcpServersOf("s") },
+		"pruneSessions":  func(h *Harness) { h.pruneSessions("s") },
+		"titlesInFlight": func(h *Harness) { h.titlesInFlight() },
+		"forget":         func(h *Harness) { h.forget("s") },
+		"resetFacts":     func(h *Harness) { h.resetFacts("s", facts{}) },
+		"listPinnedMCP":  func(h *Harness) { _, _, _ = h.listPinnedMCP(context.Background(), "s") },
+		"mcpServersOf":   func(h *Harness) { h.mcpServersOf("s") },
 	} {
 		for _, c := range []struct {
 			name  string

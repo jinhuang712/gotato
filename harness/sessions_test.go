@@ -128,7 +128,9 @@ func TestReusedSessionIDResetsCachedFacts(t *testing.T) {
 		t.Fatalf("delete = %d", status)
 	}
 	// Simulate another instance having cached stale facts before local recreation.
-	r.h.sessions.reset(first.ID, facts{title: "Old Person Title", byPerson: true, ran: true, runs: 1})
+	r.h.sessions.reset(first.ID, facts{ran: true, runs: 1}.with(map[string]string{
+		contract.SessionTitle: "Old Person Title", contract.SessionTitleBy: contract.TitleByPerson,
+	}, nil))
 
 	var second contract.SessionInfo
 	if status := r.do(http.MethodPost, contract.RouteSessions, contract.NewSession{ID: "reuse-me", Workspace: "ws-2"}, &second); status != http.StatusCreated {
@@ -162,7 +164,7 @@ func TestGetSessionAndReadOnlyViewFacts(t *testing.T) {
 
 	// A stale read with an older createdAt must never overwrite the newer workspace.
 	older := facts{workspace: "ws-old", createdAt: created.CreatedAt.Add(-time.Minute)}
-	_ = r.h.remember(created.ID, older)
+	_ = r.h.remember(created.ID, older, r.h.sessions.lastPut())
 	ws, err := r.h.Workspace(models.SessionID(created.ID))
 	if err != nil || ws != "ws-new" {
 		t.Fatalf("Workspace after stale remember = %q (%v), want ws-new", ws, err)

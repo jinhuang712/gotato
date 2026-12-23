@@ -222,7 +222,7 @@ func TestFactsAreReadWhileARunIsAdmitted(t *testing.T) {
 	var admitting sync.WaitGroup
 	admitting.Go(func() {
 		for range 100 {
-			r.h.admitted(id, "a/model", "", nil)
+			r.h.admitted(id, "a/model@", nil)
 		}
 	})
 	for range 100 {

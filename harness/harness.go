@@ -227,10 +227,10 @@ type Harness struct {
 	// titles holds, by Session and call, the titles of the update_session
 	// calls that have no result yet. Only the watch reads and writes it.
 	titles map[string]titleCalls
-	// titleLocks serializes per-Session reading and persisting of pending
-	// titles so an older report cannot overwrite a newer title without blocking
-	// unrelated Sessions on store I/O.
-	titleLocks keyedLocker
+	// storing lets one write at a time store what is new of a Session, so an older
+	// title cannot overwrite a newer one, without blocking unrelated Sessions on
+	// store I/O.
+	storing keyedLocker
 	// letters are the goroutines that hand the post office a letter the
 	// watch found, store a title, or clean up after a deleted Session. Only the
 	// watch or request cleanup adds one, and Close waits once it is over.

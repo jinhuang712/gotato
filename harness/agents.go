@@ -105,10 +105,10 @@ func (h *Harness) prepareBeforeConfig(ctx context.Context, id string, run planne
 // the watch's to tell. The caller holds the Session's reservation.
 func (h *Harness) noteLostStop(ctx context.Context, id string, f facts) {
 	here := h.ledger.lastEndedOf(id)
-	if f.stopped == "" || f.stopped == here {
+	if f.lostStop == "" || f.lostStop == here {
 		return
 	}
-	letter, _ := postoffice.RunStopped(core.RunEnded{Header: core.NewHeader(models.SessionID(id), f.stopped, 0), Status: core.RunStatusCanceled})
+	letter, _ := postoffice.RunStopped(core.RunEnded{Header: core.NewHeader(models.SessionID(id), f.lostStop, 0), Status: core.RunStatusCanceled})
 	// [LIMITATION] a letter the runtime refuses is dropped: it is not worth refusing the prompt for.
 	_ = h.office.Send(ctx, letter)
 }

@@ -29,7 +29,6 @@ type orchState struct {
 	mu           sync.Mutex
 	activeSpawns int
 	autoActivity map[string]int
-	humanStopped map[string]bool
 	// reports counts what still has a report on its way: the watch of a
 	// background helper's Run, and a delivery.
 	reports map[report]int
@@ -56,7 +55,6 @@ type report struct{ parent, child string }
 func newOrchState() orchState {
 	return orchState{
 		autoActivity: map[string]int{},
-		humanStopped: map[string]bool{},
 		reports:      map[report]int{},
 		deliveries:   map[report]*delivery{},
 		held:         map[report]*heldReport{},
@@ -153,7 +151,6 @@ func (o *orchState) resetAutoActivity(sessionID string, of func(id string) bool)
 func (o *orchState) forget(id string) {
 	o.mu.Lock()
 	delete(o.autoActivity, id)
-	delete(o.humanStopped, id)
 	delete(o.woken, id)
 	o.forgetReports(id)
 	o.mu.Unlock()
@@ -170,15 +167,15 @@ func (h *Harness) ensureCollabGroup(ctx context.Context, callerID string) (strin
 	if f.collabGroup != "" {
 		return f.collabGroup, f, nil
 	}
-	doc, err := h.runner.Record(ctx, callerID)
-	if err != nil {
+	if f.epoch == "" {
+		if f, err = h.readFacts(ctx, callerID); err != nil {
+			return "", facts{}, err
+		}
+	}
+	group := orDefault(f.epoch, callerID)
+	if err := h.change(callerID, map[string]string{contract.SessionCollabGroup: group}); err != nil {
 		return "", facts{}, err
 	}
-	group := orDefault(doc.RecordEpoch, callerID)
-	if err := h.runner.SetMetadata(ctx, callerID, map[string]string{contract.SessionCollabGroup: group}); err != nil {
-		return "", facts{}, err
-	}
-	h.sessions.update(callerID, func(cached *facts) { cached.collabGroup = group })
 	f.collabGroup = group
 	return group, f, nil
 }

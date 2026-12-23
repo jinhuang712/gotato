@@ -81,6 +81,7 @@ func (h *Harness) runSearch(ctx context.Context, q contract.SearchQuery) (contra
 	if h.cfg.Search != nil {
 		return h.cfg.Search(ctx, q)
 	}
+	asOf := h.sessions.lastPut()
 	infos, err := h.newest(ctx)
 	if err != nil {
 		return contract.SearchResult{}, err
@@ -94,8 +95,7 @@ func (h *Harness) runSearch(ctx context.Context, q contract.SearchQuery) (contra
 		if ctx.Err() != nil {
 			return contract.SearchResult{}, ctx.Err()
 		}
-		f := h.sessions.view(info.ID, h.factsOfInfo(info))
-		session := h.sessionInfo(ctx, info, f, nil)
+		session := h.sessionInfo(ctx, info, asOf, nil)
 		if found, ok := texts[info.ID].find(q, session.Title); ok {
 			found.Session = session
 			result.Sessions = append(result.Sessions, found)

@@ -9,104 +9,69 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
-// errPendingSuperseded signals that a cached pending metadata update was
-// superseded by a newer Record generation, remote rename, or newer Run.
-var errPendingSuperseded = errors.New("harness: pending metadata superseded")
+// errSuperseded signals that what waited to be stored of a Session is not to be,
+// since its Record was made anew, or somebody else gave the title.
+var errSuperseded = errors.New("harness: pending metadata superseded")
 
-// pendingUpdate captures cached metadata waiting to be flushed along with the
-// Record generation and baseline title it was derived from.
-type pendingUpdate struct {
-	update    map[string]string
-	createdAt time.Time
-	baseTitle string
-	byPerson  bool
+// change writes update into the metadata of the Session, and into its facts once
+// it is stored.
+func (h *Harness) change(id string, update map[string]string) error {
+	if err := h.writeMetadata(id, update); err != nil {
+		return err
+	}
+	h.sessions.store(id, h.withNamedWorkspace(update))
+	return nil
 }
 
-func (p pendingUpdate) filterFor(stored facts) map[string]string {
-	if !p.createdAt.IsZero() && !stored.createdAt.IsZero() && !stored.createdAt.Equal(p.createdAt) {
-		return nil
+// keep takes update for so at once, and stores it. A write that fails leaves it
+// to the next one, or to the end of this Harness.
+func (h *Harness) keep(id string, update map[string]string) {
+	h.sessions.note(id, update)
+	defer h.storing.lock(id)()
+	if f, held := h.sessions.get(id); held {
+		update = f.unstored
 	}
-	out := maps.Clone(p.update)
-	if !p.keepTitleFor(stored) {
-		delete(out, contract.SessionTitle)
-		delete(out, contract.SessionTitleBy)
+	if len(update) > 0 {
+		_ = h.change(id, update)
 	}
-	if len(out) == 0 {
-		return nil
-	}
-	return out
 }
 
-func (p pendingUpdate) keepTitleFor(stored facts) bool {
-	title, has := p.update[contract.SessionTitle]
-	if !has {
-		return false
-	}
-	if p.byPerson {
-		return !stored.byPerson || stored.title == p.baseTitle || stored.title == title
-	}
-	if stored.byPerson {
-		return false
-	}
-	return stored.title == "" || stored.title == p.baseTitle
-}
-
-// storeTitle writes a pending title into the Session's metadata, including
-// during a Run. A refused write leaves the title pending for another attempt.
-func (h *Harness) storeTitle(id string) {
-	unlock := h.titleLocks.lock(id)
-	defer unlock()
-	f, _ := h.sessions.get(id)
-	update := f.pendingMetadata()
-	if update == nil {
-		return
-	}
-	if h.writeMetadata(id, update) != nil {
-		return
-	}
-	h.stored(id, update)
-}
-
-// storeTitlesLeft writes the titles that wait into the store, once the Runner
-// is closed and holds no Session.
-func (h *Harness) storeTitlesLeft(ctx context.Context) error {
+// storeAllLeft writes what waits to be stored of every Session, once the Runner
+// is closed and holds none.
+func (h *Harness) storeAllLeft(ctx context.Context) error {
 	var errs []error
-	for id, pending := range h.sessions.pendingTitles() {
-		errs = append(errs, h.storeOneTitleLeft(ctx, id, pending))
+	for id, f := range h.sessions.unstored() {
+		errs = append(errs, h.storeLeft(ctx, id, f))
 	}
 	return errors.Join(errs...)
 }
 
-func (h *Harness) storeOneTitleLeft(ctx context.Context, id string, pending pendingUpdate) error {
-	unlock := h.titleLocks.lock(id)
-	defer unlock()
+func (h *Harness) storeLeft(ctx context.Context, id string, f facts) error {
+	defer h.storing.lock(id)()
 	// [WORKAROUND] a draining Runner refuses metadata writes; remove this once it can save pending titles during shutdown.
-	var filtered map[string]string
+	var left map[string]string
 	check := func(rec *record.Record) error {
-		info := rec.Info()
-		filtered = pending.filterFor(h.factsOfInfo(info))
-		if len(filtered) == 0 {
-			return errPendingSuperseded
+		if left = f.leftFor(h.factsOfInfo(rec.Info())); len(left) == 0 {
+			return errSuperseded
 		}
 		return nil
 	}
 	err := h.takeOverBounded(ctx, id, check, func(rec *record.Record) {
-		for _, key := range slices.Sorted(maps.Keys(filtered)) {
-			rec.Set(key, filtered[key])
+		for _, key := range slices.Sorted(maps.Keys(left)) {
+			rec.Set(key, left[key])
 		}
 	})
 	if err == nil {
-		h.stored(id, filtered)
+		h.sessions.store(id, left)
 		return nil
 	}
-	if errors.Is(err, errHolderAlive) || errors.Is(err, errPendingSuperseded) || isNotFound(err) {
+	if errors.Is(err, errHolderAlive) || errors.Is(err, errSuperseded) || isNotFound(err) {
 		return nil
 	}
 	return err
@@ -123,29 +88,6 @@ func (h *Harness) writeMetadata(id string, update map[string]string) error {
 	return nil
 }
 
-// stored notes that the title of wrote is stored.
-func (h *Harness) stored(id string, wrote map[string]string) {
-	title, hasTitle := wrote[contract.SessionTitle]
-	h.sessions.update(id, func(f *facts) {
-		// [DATA-LOSS] a write of the Agent's title that ends after the person renamed to the same title leaves the person's to store, with who gave it.
-		if !hasTitle || f.reported != title || f.byPerson && wrote[contract.SessionTitleBy] != contract.TitleByPerson {
-			return
-		}
-		f.title, f.reported = title, ""
-	})
-}
-
-// retitled notes the title a settling stored, and tells the Clients.
-func (h *Harness) retitled(id, title string) {
-	h.sessions.update(id, func(f *facts) {
-		f.title = title
-		if !f.byPerson && f.reported == title {
-			f.reported = ""
-		}
-	})
-	h.hub.send(contract.NoticeSessions)
-}
-
 // rename answers POST RouteTitle: it shows and stores the person's title,
 // including during a Run.
 func (h *Harness) rename(w http.ResponseWriter, r *http.Request) {
@@ -159,7 +101,7 @@ func (h *Harness) rename(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.settle(r.Context(), id)
-	if _, err := h.factsForMutation(r.Context(), id); err != nil {
+	if _, err := h.factsNow(r.Context(), id); err != nil {
 		writeError(w, err)
 		return
 	}
@@ -172,34 +114,11 @@ func (h *Harness) rename(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Harness) applyPersonTitle(id, title string) error {
-	unlock := h.titleLocks.lock(id)
-	defer unlock()
-	update := map[string]string{
+	defer h.storing.lock(id)()
+	return h.change(id, map[string]string{
 		contract.SessionTitle:   title,
 		contract.SessionTitleBy: contract.TitleByPerson,
-	}
-	if err := h.writeMetadata(id, update); err != nil {
-		return err
-	}
-	h.sessions.update(id, func(f *facts) { f.byPerson, f.title, f.reported = true, title, "" })
-	return nil
-}
-
-func (f facts) pendingMetadata() map[string]string {
-	if f.reported == "" {
-		return nil
-	}
-	return f.titleMetadata(f.reported)
-}
-
-// titleMetadata is the metadata that stores title: with who gave it, when
-// the person did.
-func (f facts) titleMetadata(title string) map[string]string {
-	update := map[string]string{contract.SessionTitle: title}
-	if f.byPerson {
-		update[contract.SessionTitleBy] = contract.TitleByPerson
-	}
-	return update
+	})
 }
 
 // seeTitle reads a reply or a Tool Result of the watch for a title the Agent
@@ -261,15 +180,12 @@ func titleBehind(doc record.Document) (string, bool) {
 // report shows and schedules a write of the Agent's title, unless the person
 // gave the title.
 func (h *Harness) report(id, title string) {
-	shown := false
-	h.sessions.update(id, func(f *facts) {
-		if !f.byPerson {
-			f.reported, shown = title, true
-		}
-	})
-	if shown {
-		h.hub.send(contract.NoticeSessions)
-		// [LIVENESS] the watch keeps reading while the title waits for the Writer.
-		h.letters.Go(func() { h.storeTitle(id) })
+	f, held := h.sessions.get(id)
+	if !held || f.byPerson {
+		return
 	}
+	h.sessions.note(id, map[string]string{contract.SessionTitle: title})
+	h.hub.send(contract.NoticeSessions)
+	// [LIVENESS] the watch keeps reading while the title waits for the Writer.
+	h.letters.Go(func() { h.keep(id, nil) })
 }

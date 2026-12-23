@@ -41,9 +41,7 @@ func (h *Harness) fork(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	f := h.resetFacts(info.ID, h.factsOfInfo(info))
-	h.hub.send(contract.NoticeSessions)
-	writeJSON(w, http.StatusCreated, h.infoOf(info, f))
+	writeJSON(w, http.StatusCreated, h.infoOf(info, h.sessionMade(info)))
 }
 
 // forkSession makes a Session of its own from a copy of the history of id, as
@@ -57,7 +55,7 @@ func (h *Harness) forkSession(ctx context.Context, id string, req contract.Fork)
 		return record.Info{}, err
 	}
 	h.settle(ctx, id)
-	f, err := h.factsForMutation(ctx, id)
+	f, err := h.factsNow(ctx, id)
 	if err != nil {
 		return record.Info{}, err
 	}
@@ -135,12 +133,18 @@ type forkTarget struct {
 
 func forkMetadata(f facts, target forkTarget) map[string]string {
 	metadata := map[string]string{}
-	maps.Copy(metadata, f.meta)
+	maps.Copy(metadata, f.callers)
+	// [CONTRACT] A human-initiated fork starts as a clean top-level Session without inherited helper lineage or stop marks.
+	for key, without := range harnessKeys {
+		if without {
+			metadata[key] = ""
+		}
+	}
 	if target.title != "" {
 		metadata[contract.SessionTitle] = target.title
 		metadata[contract.SessionTitleBy] = contract.TitleByPerson
-	} else if shown := f.shownTitle(); shown != "" {
-		maps.Copy(metadata, f.titleMetadata(strings.TrimSuffix(shown, forkTitle)+forkTitle))
+	} else if f.title != "" {
+		maps.Copy(metadata, f.titleMetadata(strings.TrimSuffix(f.title, forkTitle)+forkTitle))
 	}
 	switch {
 	case target.detach:
@@ -152,16 +156,6 @@ func forkMetadata(f facts, target forkTarget) map[string]string {
 		metadata[contract.SessionWorkspace] = f.workspace
 	}
 	metadata[contract.SessionForked], metadata[contract.SessionFiles] = "true", f.filesOf(target.id)
-	// [CONTRACT] A human-initiated fork starts as a clean top-level Session without inherited helper lineage or stop marks.
-	metadata[contract.SessionParent] = ""
-	metadata[contract.SessionCollabGroup] = ""
-	metadata[contract.SessionSpawnMode] = ""
-	metadata[contract.SessionSpawnDepth] = ""
-	metadata[contract.SessionSpawnCall] = ""
-	metadata[contract.SessionSpawnOutput] = ""
-	metadata[contract.SessionNotified] = ""
-	metadata[contract.SessionHumanStopped] = ""
-	metadata[scopeLeaseKey] = ""
 	// [CONTRACT] a historical fork has the servers that are off now, not those that were off then.
 	metadata[contract.SessionMCPOff] = joinServers(f.mcpOff)
 	return metadata
@@ -215,10 +209,5 @@ func (h *Harness) noteFork(ctx context.Context, id, model, text string) (given s
 // nameAfter gives the Session the first line of text for its title, unless the
 // person gave it one.
 func (h *Harness) nameAfter(id, text string) {
-	title := firstLine(text)
-	h.sessions.update(id, func(f *facts) {
-		if !f.byPerson {
-			f.reported = title
-		}
-	})
+	h.sessions.note(id, map[string]string{contract.SessionTitle: firstLine(text)})
 }

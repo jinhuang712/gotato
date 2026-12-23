@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -30,6 +31,25 @@ type cachedFacts struct {
 	facts
 
 	put uint64
+	// changed is the number of the last put that was a change made here and no
+	// read of the store.
+	changed uint64
+}
+
+// over is what read says of the Session, with what this Instance has yet to
+// store. asOf is the lastPut from before the read.
+func (held *cachedFacts) over(read facts, asOf uint64) facts {
+	if !sameRecord(held.facts, read) {
+		return read
+	}
+	stored := read.stored
+	if held.changed > asOf {
+		// [CONCURRENCY] the read may have begun before the change and does not take it back: a helper would report twice, or wake the parent it was detached from.
+		stored = held.stored
+	}
+	read.ran = read.ran || held.ran
+	read.epoch = orDefault(read.epoch, held.epoch)
+	return read.with(stored, held.unstored)
 }
 
 func newFactsCache() factsCache {
@@ -48,13 +68,16 @@ func (c *factsCache) get(id string) (f facts, ok bool) {
 	return held.facts, true
 }
 
-// view overlays any pending local title/state onto stored facts for
-// read-only presentation (list, search, get) without changing the cache.
-func (c *factsCache) view(id string, stored facts) facts {
-	if old, ok := c.get(id); ok && sameRecordGeneration(old, stored) {
-		return mergeFacts(old, stored)
+// view lays what this Instance changed over facts read from the store, for
+// something shown, without changing the cache. asOf is the lastPut from before
+// the read.
+func (c *factsCache) view(id string, read facts, asOf uint64) facts {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if held := c.items[id]; held != nil {
+		return held.over(read, asOf)
 	}
-	return stored
+	return read
 }
 
 // update changes the facts held of a Session with change, and does nothing for
@@ -66,14 +89,25 @@ func (c *factsCache) update(id string, change func(*facts)) {
 	if held := c.items[id]; held != nil {
 		change(&held.facts)
 		c.numberLocked(held)
+		held.changed = held.put
 	}
 }
 
-// remember holds the facts read from the store, keeping pending local state
-// only for the same Record generation and never overwriting a newer Record
-// with a stale read. It reports whether the cache is over its bound since, and
-// is to be pruned.
-func (c *factsCache) remember(id string, f facts) (merged facts, over bool) {
+// store notes that update is stored now.
+func (c *factsCache) store(id string, update map[string]string) {
+	c.update(id, func(f *facts) { *f = f.with(joined(f.stored, update), f.unstored) })
+}
+
+// note takes update for so, though no write has stored it yet.
+func (c *factsCache) note(id string, update map[string]string) {
+	c.update(id, func(f *facts) { *f = f.with(f.stored, joined(f.unstored, update)) })
+}
+
+// remember holds the facts read from the store under what this Instance changed
+// since asOf, the lastPut from before the read, or has yet to store of the same
+// Record. A read of an older Record takes the place of none. It reports whether
+// the cache is over its bound since, and is to be pruned.
+func (c *factsCache) remember(id string, f facts, asOf uint64) (merged facts, over bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if old := c.items[id]; old != nil {
@@ -82,9 +116,7 @@ func (c *factsCache) remember(id string, f facts) (merged facts, over bool) {
 			c.numberLocked(old)
 			return f, false
 		}
-		if sameRecordGeneration(old.facts, f) {
-			f = mergeFacts(old.facts, f)
-		}
+		f = old.over(f, asOf)
 	}
 	c.putLocked(id, f)
 	return f, len(c.items) > maxCachedSessions
@@ -117,7 +149,8 @@ func (c *factsCache) delete(id string) {
 	delete(c.items, id)
 }
 
-// lastPut is the number of the newest facts put here, for prune.
+// lastPut is the number of the newest facts put here, for prune, and for a read
+// of the store that begins.
 func (c *factsCache) lastPut() uint64 {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -136,7 +169,7 @@ type pruneSnapshot struct {
 }
 
 // prune drops facts until the cache is within its bound. It keeps those of
-// keepID, those with a title yet to be stored, and those that seen says stay. It
+// keepID, those with something yet to be stored, and those that seen says stay. It
 // drops none once seen is stale: the cache stays over its bound until the next
 // remember, which has it pruned anew.
 func (c *factsCache) prune(keepID string, seen pruneSnapshot) {
@@ -150,76 +183,53 @@ func (c *factsCache) prune(keepID string, seen pruneSnapshot) {
 		if len(c.items) <= maxCachedSessions {
 			return
 		}
-		if id == keepID || held.reported != "" || held.put > seen.upTo || seen.inFlight[id] {
+		if id == keepID || len(held.unstored) > 0 || held.put > seen.upTo || seen.inFlight[id] {
 			continue
 		}
 		delete(c.items, id)
 	}
 }
 
-// pendingTitles returns, by Session, the titles that no write has stored yet.
-func (c *factsCache) pendingTitles() map[string]pendingUpdate {
+// unstored returns, by Session, the facts that no write has stored whole.
+func (c *factsCache) unstored() map[string]facts {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	left := map[string]pendingUpdate{}
+	left := map[string]facts{}
 	for id, held := range c.items {
-		if update := held.pendingMetadata(); update != nil {
-			left[id] = pendingUpdate{
-				update:    update,
-				createdAt: held.createdAt,
-				baseTitle: held.title,
-				byPerson:  held.byPerson,
-			}
+		if len(held.unstored) > 0 {
+			left[id] = held.facts
 		}
 	}
 	return left
 }
 
-// facts returns the facts of a Session, from the cache or the store.
+// facts returns the facts of a Session, from the cache or the store. Another
+// Daemon may have changed the Session since they were read.
 func (h *Harness) facts(ctx context.Context, id string) (facts, error) {
 	if f, ok := h.sessions.get(id); ok {
 		return f, nil
 	}
-	return h.refreshFacts(ctx, id)
+	return h.readFacts(ctx, id)
 }
 
-// factsForMutation returns fresh facts from the store when this Instance does
-// not hold an active Run on id and another Daemon may share the store or
-// DataDir, preventing stale cache entries from overwriting peer mutations.
-func (h *Harness) factsForMutation(ctx context.Context, id string) (facts, error) {
+// factsNow returns the facts of a Session as they are, for a change that goes by
+// them: from the store when another Daemon may write there, unless a Run in
+// flight here keeps the others out.
+func (h *Harness) factsNow(ctx context.Context, id string) (facts, error) {
 	if (h.multiInstance() || h.cfg.DataDir != "") && !h.isAdmitted(id) {
-		return h.refreshFacts(ctx, id)
+		return h.readFacts(ctx, id)
 	}
 	return h.facts(ctx, id)
 }
 
-// refreshFacts reads a Session's current facts from the store and updates the
-// cache, so multi-instance mutations are never overwritten by stale memory.
-func (h *Harness) refreshFacts(ctx context.Context, id string) (facts, error) {
-	doc, err := h.runner.Record(ctx, id)
-	if err != nil {
-		return facts{}, fmt.Errorf("harness: read session %s: %w", id, err)
-	}
-	return h.remember(id, h.factsOfDoc(doc)), nil
-}
-
-// reread reads the facts of a Session from the store again before a Run:
-// another Daemon may have run it since, on another model or under other rules.
-func (h *Harness) reread(ctx context.Context, id string) (facts, error) {
+// readFacts reads the facts of a Session from the store, and remembers them.
+func (h *Harness) readFacts(ctx context.Context, id string) (facts, error) {
+	asOf := h.sessions.lastPut()
 	rec, err := h.openRecord(ctx, id)
 	if err != nil {
 		return facts{}, fmt.Errorf("harness: read session %s: %w", id, err)
 	}
-	return h.remember(id, h.factsOfRecord(rec)), nil
-}
-
-// factsOfRecord reads the facts of a Session a Run is about to start in.
-func (h *Harness) factsOfRecord(rec *record.Record) facts {
-	f := h.factsOfInfo(rec.Info())
-	f.epoch = rec.RecordEpoch()
-	f.stopped = lostStop(rec)
-	f.segment = rec.NextSegment() - 1
-	return f
+	return h.remember(id, h.factsOfRecord(rec), asOf), nil
 }
 
 // lostStop returns the Session's last Run when that Run was stopped and its
@@ -241,8 +251,8 @@ func lostStop(rec *record.Record) models.RunID {
 
 // remember caches the facts read from the store, as factsCache.remember says,
 // and prunes the cache when that brings it over its bound.
-func (h *Harness) remember(id string, f facts) facts {
-	f, over := h.sessions.remember(id, f)
+func (h *Harness) remember(id string, f facts, asOf uint64) facts {
+	f, over := h.sessions.remember(id, f, asOf)
 	if over {
 		h.pruneSessions(id)
 	}
@@ -261,6 +271,14 @@ func (h *Harness) pruneSnapshot() pruneSnapshot {
 	upTo := h.sessions.lastPut()
 	inFlight, gen := h.ledger.inFlightIDs()
 	return pruneSnapshot{upTo: upTo, inFlight: inFlight, stale: func() bool { return h.ledger.runGen.Load() != gen }}
+}
+
+// sessionMade takes the Record just created for the Session's facts, and tells
+// the Clients.
+func (h *Harness) sessionMade(info record.Info) facts {
+	f := h.resetFacts(info.ID, h.factsOfInfo(info))
+	h.hub.send(contract.NoticeSessions)
+	return f
 }
 
 // resetFacts replaces any cached state for a freshly created Record, ensuring

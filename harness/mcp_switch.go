@@ -67,7 +67,7 @@ func (h *Harness) switchMCPServer(ctx context.Context, id string, request contra
 	h.settle(ctx, id)
 	// [CONCURRENCY] a Run that starts reads the facts under this lock, so it cannot put those from before the switch back.
 	defer h.sessionLife.lock(id)()
-	f, err := h.factsForMutation(ctx, id)
+	f, err := h.factsNow(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -83,10 +83,9 @@ func (h *Harness) switchMCPServer(ctx context.Context, id string, request contra
 		off = append(off, request.Name)
 		slices.Sort(off)
 	}
-	if err := h.writeMetadata(id, map[string]string{contract.SessionMCPOff: joinServers(off)}); err != nil {
+	if err := h.change(id, map[string]string{contract.SessionMCPOff: joinServers(off)}); err != nil {
 		return nil, err
 	}
-	h.sessions.update(id, func(f *facts) { f.mcpOff = off })
 	return off, nil
 }
 

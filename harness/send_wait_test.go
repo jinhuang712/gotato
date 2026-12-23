@@ -289,7 +289,7 @@ func TestSendWaitRefusesWhatCannotBeAnswered(t *testing.T) {
 	g := newSendGroup(t, 4)
 	caller, peer, stopped, disabled := g.ids[0], g.ids[1], g.ids[2], g.ids[3]
 	outsider := g.create(t.TempDir()).ID
-	g.h.orch.markHumanStopped(stopped)
+	g.h.stopByPerson(t, stopped)
 	if err := g.h.runner.SetMetadata(t.Context(), disabled, map[string]string{contract.SessionNoSubagents: "true"}); err != nil {
 		t.Fatal(err)
 	}

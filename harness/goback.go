@@ -54,11 +54,9 @@ func (h *Harness) goBack(ctx context.Context, id, model string, p contract.Promp
 // of. A title the person gave or the Agent reported stays.
 func (h *Harness) retitle(id, before, now string) {
 	was, title := firstLine(before), firstLine(now)
-	h.sessions.update(id, func(f *facts) {
-		if !f.byPerson && f.reported == "" && f.title == was {
-			f.reported = title
-		}
-	})
+	if f, _ := h.sessions.get(id); !f.byPerson && len(f.unstored) == 0 && f.title == was {
+		h.sessions.note(id, map[string]string{contract.SessionTitle: title})
+	}
 }
 
 // sentAs returns the Event that committed a message the person sent.

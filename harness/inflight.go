@@ -40,7 +40,7 @@ func (h *Harness) titlesInFlight() []contract.RunningSession {
 	var running []contract.RunningSession
 	for _, id := range h.ledger.unsettledIDs() {
 		f, _ := h.sessions.get(id)
-		running = append(running, contract.RunningSession{ID: id, Title: f.shownTitle()})
+		running = append(running, contract.RunningSession{ID: id, Title: f.title})
 	}
 	return running
 }

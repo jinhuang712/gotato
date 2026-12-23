@@ -24,7 +24,7 @@ func (h *Harness) message(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	h.clearHumanTurnState(r.Context(), id)
+	h.personWrote(r.Context(), id)
 	sent, err := h.sayFromPerson(r.Context(), id, request)
 	if err != nil {
 		writeError(w, err)
@@ -72,6 +72,9 @@ func (h *Harness) sayFromPerson(ctx context.Context, id string, m contract.Messa
 	queuedID, started, err := h.say(ctx, id, message)
 	if err != nil || started != nil {
 		return contract.Sent{}, err
+	}
+	if f, _ := h.sessions.get(id); f.humanStopped {
+		h.keep(id, map[string]string{contract.SessionHumanStopped: ""})
 	}
 	return contract.Sent{MessageID: queuedID, Queued: true, Text: message.text}, nil
 }

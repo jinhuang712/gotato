@@ -110,7 +110,7 @@ func (h *Harness) withSessionProfile(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if id := r.PathValue("id"); id != "" {
 			// A Session that cannot be read is the runtime's to answer for, which reads it next.
-			if f, err := h.factsForMutation(r.Context(), id); err == nil && (f.model != "" || f.effort != "") {
+			if f, err := h.factsNow(r.Context(), id); err == nil && (f.model != "" || f.effort != "") {
 				_, _ = h.ensureProfile(f.model, f.effort)
 			}
 		}

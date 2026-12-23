@@ -71,7 +71,7 @@ func (h *Harness) applySessionWorkspace(ctx context.Context, id, target string) 
 		return contract.SessionInfo{}, err
 	}
 	h.settle(ctx, id)
-	if _, err := h.factsForMutation(ctx, id); err != nil {
+	if _, err := h.factsNow(ctx, id); err != nil {
 		return contract.SessionInfo{}, err
 	}
 	update := map[string]string{contract.SessionWorkspace: target}
@@ -79,10 +79,9 @@ func (h *Harness) applySessionWorkspace(ctx context.Context, id, target string) 
 		update[scopeLeaseKey] = ""
 	}
 	// [DATA-LOSS] preserve SessionVersions until the next Run computes and commits the scope transition delta.
-	if err := h.writeMetadata(id, update); err != nil {
+	if err := h.change(id, update); err != nil {
 		return contract.SessionInfo{}, err
 	}
-	h.setCachedWorkspace(id, target)
 	h.hub.send(contract.NoticeSessions)
 	return h.readSessionInfo(ctx, id)
 }
@@ -134,29 +133,23 @@ func (h *Harness) clearStoreScopeLease(id string) {
 	if err != nil || rec.Info().Metadata[scopeLeaseKey] != h.runner.Instance() {
 		return
 	}
-	_ = h.writeMetadata(id, map[string]string{scopeLeaseKey: ""})
+	_ = h.change(id, map[string]string{scopeLeaseKey: ""})
 }
 
-func (h *Harness) setCachedWorkspace(id, target string) {
-	h.sessions.update(id, func(f *facts) { f.workspace = target })
-}
-
+// readSessionInfo is the Session as the store has it now.
 func (h *Harness) readSessionInfo(ctx context.Context, id string) (contract.SessionInfo, error) {
+	asOf := h.sessions.lastPut()
 	rec, err := h.openRecord(ctx, id)
 	if err != nil {
 		return contract.SessionInfo{}, err
 	}
-	info := rec.Info()
-	f := h.sessions.view(id, h.factsOfInfo(info))
-	return h.sessionInfo(ctx, info, f, nil), nil
+	return h.sessionInfo(ctx, rec.Info(), asOf, nil), nil
 }
 
 // setRunWorkspace pins workspace onto the active Run admission for id so
 // sandbox tools and registry snapshots always resolve the exact same scope.
 func (h *Harness) setRunWorkspace(id, workspace string) {
 	h.ledger.withRun(id, func(run *inFlight) { run.workspace = workspace })
-	// [CONCURRENCY] apart from the pin, which its Run reads first; no switch of the workspace comes in between, since the Run holds the Session's scope lock.
-	h.setCachedWorkspace(id, workspace)
 }
 
 // pinnedRunWorkspace is where the Run in flight of the Session works, or empty

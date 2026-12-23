@@ -58,7 +58,7 @@ func (h *Harness) Close(ctx context.Context) error {
 			case <-ctx.Done():
 			}
 		}
-		h.closeErr = errors.Join(waitErr, h.runner.Close(ctx), h.storeTitlesLeft(ctx))
+		h.closeErr = errors.Join(waitErr, h.runner.Close(ctx), h.storeAllLeft(ctx))
 		if h.forwardTransport != nil {
 			h.forwardTransport.CloseIdleConnections()
 		}
