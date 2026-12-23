@@ -8,29 +8,33 @@ import (
 	"time"
 )
 
-// customWindow is the minutes of a window the person dragged.
-const customWindow = -1
-
-// speedPresets are the minutes the time window offers, and the whole session.
-var (
-	speedPresets     = []int{1, 5, 10, 0}
-	speedPresetNames = []string{"1m", "5m", "10m", "All"}
-)
-
-// speedWindow is the part of the session the Speed view shows: its last
-// minutes, the custom range, or, when zero, all of it.
-type speedWindow struct {
-	minutes int
-	custom  timeRange
+// speedPresets are the choices of the time window: the last of the session, or
+// all of it.
+var speedPresets = []struct {
+	name   string
+	window speedWindow
+}{
+	{"1m", speedWindow{last: time.Minute}}, {"5m", speedWindow{last: 5 * time.Minute}},
+	{"10m", speedWindow{last: 10 * time.Minute}}, {"All", speedWindow{}},
 }
+
+// speedWindow is the part of the session the Speed view shows: the range the
+// person dragged, the last of it, or, when zero, all of it.
+type speedWindow struct {
+	last   time.Duration
+	custom timeRange
+}
+
+// dragged reports whether the window is a range of the person's own.
+func (w speedWindow) dragged() bool { return w.custom != timeRange{} }
 
 // in is the time the window covers of a session.
 func (w speedWindow) in(session timeRange) timeRange {
 	switch {
-	case w.minutes == customWindow:
+	case w.dragged():
 		return w.custom
-	case w.minutes > 0:
-		return timeRange{session.clamped(session.to.Add(-time.Duration(w.minutes) * time.Minute)), session.to}
+	case w.last > 0:
+		return timeRange{session.clamped(session.to.Add(-w.last)), session.to}
 	}
 	return session
 }
@@ -38,10 +42,10 @@ func (w speedWindow) in(session timeRange) timeRange {
 // label names the window on its button.
 func (w speedWindow) label(zone *time.Location) string {
 	switch {
-	case w.minutes == customWindow:
+	case w.dragged():
 		return clocksText(w.custom, zone)
-	case w.minutes > 0:
-		return fmt.Sprintf("Last %d min", w.minutes)
+	case w.last > 0:
+		return fmt.Sprintf("Last %d min", int(w.last.Minutes()))
 	}
 	return "All replies"
 }
@@ -82,8 +86,7 @@ func (r timeRange) in(zone *time.Location) timeRange {
 
 // clocks writes when the range starts and ends without its days.
 func (r timeRange) clocks(zone *time.Location) string {
-	r = r.in(zone)
-	return r.from.Format(clockLayout) + " – " + r.to.Format(clockLayout)
+	return r.from.In(zone).Format(clockLayout) + " – " + r.to.In(zone).Format(clockLayout)
 }
 
 // datesText writes the day of a range, or its first and last.

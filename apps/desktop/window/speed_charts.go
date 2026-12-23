@@ -46,8 +46,14 @@ var iconPulse = icon(`<path d="M1.5 8.8h3l2-5.6 2.7 9.6 2-6 1.3 2h2"/>`)
 
 func (v *speedView) speedCharts() [speedMetrics]speedChart {
 	return [...]speedChart{
-		{metric: speedRate, title: "Output speed", unit: "tok/s", mark: iconPulse, ink: v.look.running, least: rateLeast, most: rateMost, room: trendRoom{speedGutter, speedGutterThin, trendFoot}},
-		{metric: speedDelay, title: "First token", unit: "s", mark: clockIcon, ink: v.look.parts[2], least: delayLeast, most: delayMost, room: trendRoom{speedGutter, speedGutterThin, trendAxisFoot}, over: trendApart},
+		{
+			metric: speedRate, title: "Output speed", unit: "tok/s", mark: iconPulse, ink: v.look.running,
+			least: rateLeast, most: rateMost, room: trendRoom{speedGutter, speedGutterThin, trendFoot},
+		},
+		{
+			metric: speedDelay, title: "First token", unit: "s", mark: clockIcon, ink: v.look.parts[2],
+			least: delayLeast, most: delayMost, room: trendRoom{speedGutter, speedGutterThin, trendAxisFoot}, over: trendApart,
+		},
 	}
 }
 

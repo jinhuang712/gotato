@@ -66,8 +66,8 @@ func (v *speedView) dragged(drag *rangeDrag, e ui.PointerEvent, r ui.Rect) *rang
 		held := v.shown.Peek().timeRange
 		return &rangeDrag{part: trackPart(session, held, e, r), at: at, held: held, session: session}
 	case e.Kind == ui.PointerMove && drag != nil:
-		if to := drag.to(at); to != drag.held || v.window.Peek().minutes == customWindow {
-			v.window.Set(speedWindow{customWindow, to})
+		if to := drag.to(at); to != drag.held || v.window.Peek().dragged() {
+			v.window.Set(speedWindow{custom: to})
 		}
 		return drag
 	}
@@ -110,7 +110,7 @@ func (v *speedView) trackKey(e ui.KeyEvent) bool {
 		next = rangeDrag{part: rangeStart, held: held, session: session}.to(held.from.Add(by))
 	}
 	if next != held {
-		v.window.Set(speedWindow{customWindow, next})
+		v.window.Set(speedWindow{custom: next})
 	}
 	return true
 }

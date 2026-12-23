@@ -108,7 +108,7 @@ func TestSpeedPresetWindow(t *testing.T) {
 	r := recordRig(t)
 	r.click("Time window: All replies")
 	r.click("5m")
-	want := recordSeries(t).within(speedWindow{minutes: 5})
+	want := recordSeries(t).within(speedWindow{last: 5 * time.Minute})
 	for _, text := range []string{
 		"Last 5 min", grouped(len(want.replies())), grouped(int(want.output)),
 		metricText(speedRate, want.average[speedRate]), metricText(speedDelay, want.median[speedDelay]),

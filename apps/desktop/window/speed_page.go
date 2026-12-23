@@ -21,7 +21,8 @@ var (
 // speedNotes say how the view measures.
 var speedNotes = []string{
 	"By reply gives each reply equal space. By time shows the actual length of the pauses. A compaction gap spans the time between replies when compaction took place.",
-	"Output speed averages the total output over generation time. First token uses the arithmetic mean. Each median gives replies equal weight. The selected window includes replies that started within it.",
+	"Output speed averages the total output over generation time. " +
+		"First token uses the arithmetic mean. Each median gives replies equal weight. The selected window includes replies that started within it.",
 }
 
 func (v *speedView) page() {

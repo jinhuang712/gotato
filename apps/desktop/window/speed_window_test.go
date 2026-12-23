@@ -12,7 +12,7 @@ import (
 func TestSpeedWindowPresets(t *testing.T) {
 	series := recordSeries(t)
 	last := series.samples[66].end
-	five := series.within(speedWindow{minutes: 5})
+	five := series.within(speedWindow{last: 5 * time.Minute})
 	if !five.to.Equal(last) || !five.from.Equal(last.Add(-5*time.Minute)) {
 		t.Errorf("the last 5 minutes run from %v to %v", five.from, five.to)
 	}
@@ -21,7 +21,7 @@ func TestSpeedWindowPresets(t *testing.T) {
 			t.Errorf("reply %d started before the window", r.turn.Number)
 		}
 	}
-	all := series.within(speedWindow{minutes: 60})
+	all := series.within(speedWindow{last: time.Hour})
 	if !all.from.Equal(speedStart) || len(all.replies()) != 67 {
 		t.Errorf("an hour starts at %v with %d replies", all.from, len(all.replies()))
 	}
@@ -30,7 +30,7 @@ func TestSpeedWindowPresets(t *testing.T) {
 // The full session grows as replies come, and a custom range stays.
 func TestSpeedWindowAsRepliesCome(t *testing.T) {
 	turns := []timeline.TurnUsage{speedTurn(1, 0, 5, 1, 50), speedTurn(2, 60, 5, 1, 50)}
-	custom := speedWindow{customWindow, timeRange{speedStart.Add(30 * time.Second), speedStart.Add(65 * time.Second)}}
+	custom := speedWindow{custom: timeRange{speedStart.Add(30 * time.Second), speedStart.Add(65 * time.Second)}}
 	more := speedSeriesOf(append(turns, speedTurn(3, 120, 5, 1, 50)))
 	if n := len(more.within(speedWindow{}).replies()); n != 3 {
 		t.Errorf("the full session holds %d replies", n)
@@ -45,7 +45,7 @@ func TestSpeedWindowCutsAGap(t *testing.T) {
 	compacted := speedTurn(2, 60, 5, 1, 50)
 	compacted.Compacted = true
 	series := speedSeriesOf([]timeline.TurnUsage{speedTurn(1, 0, 5, 1, 50), compacted})
-	inside := series.within(speedWindow{customWindow, timeRange{speedStart.Add(20 * time.Second), speedStart.Add(50 * time.Second)}})
+	inside := series.within(speedWindow{custom: timeRange{speedStart.Add(20 * time.Second), speedStart.Add(50 * time.Second)}})
 	if len(inside.replies()) != 0 || len(inside.pauses()) != 1 || inside.paused != 30*time.Second {
 		t.Errorf("%d replies, gaps of %v", len(inside.replies()), inside.paused)
 	}
@@ -60,9 +60,9 @@ func TestSpeedWindowLabels(t *testing.T) {
 		window speedWindow
 		want   string
 	}{
-		{speedWindow{}, "All replies"}, {speedWindow{minutes: 5}, "Last 5 min"},
-		{speedWindow{customWindow, timeRange{lo, hi}}, "07:06:16 – 07:09:16"},
-		{speedWindow{customWindow, timeRange{lo, hi.Add(24 * time.Hour)}}, "Dec 14, 07:06 – Dec 15, 07:09"},
+		{speedWindow{}, "All replies"}, {speedWindow{last: 5 * time.Minute}, "Last 5 min"},
+		{speedWindow{custom: timeRange{lo, hi}}, "07:06:16 – 07:09:16"},
+		{speedWindow{custom: timeRange{lo, hi.Add(24 * time.Hour)}}, "Dec 14, 07:06 – Dec 15, 07:09"},
 	} {
 		if got := c.window.label(time.UTC); got != c.want {
 			t.Errorf("label %q, want %q", got, c.want)

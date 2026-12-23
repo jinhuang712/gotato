@@ -123,7 +123,7 @@ func TestSpeedSeriesWithoutTimes(t *testing.T) {
 	if series.timed {
 		t.Fatal("the series has a time axis")
 	}
-	shown := series.within(speedWindow{minutes: 1})
+	shown := series.within(speedWindow{last: time.Minute})
 	if len(shown.replies()) != 2 || len(shown.pauses()) != 1 || shown.paused != 0 {
 		t.Errorf("%d replies, %d gaps of %v, want the whole session", len(shown.replies()), len(shown.pauses()), shown.paused)
 	}

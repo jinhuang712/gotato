@@ -1,7 +1,6 @@
 package window
 
 import (
-	"slices"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -50,18 +49,25 @@ func (v *speedView) periodPanel() {
 // presets builds the choices of the time window. One taken closes the panel,
 // and none is chosen while the range is the person's own.
 func (v *speedView) presets() {
-	at := func() int { return slices.Index(speedPresets, v.window.Get().minutes) }
+	at := func() int {
+		for i, preset := range speedPresets {
+			if preset.window == v.window.Get() {
+				return i
+			}
+		}
+		return -1
+	}
 	chosen := ui.NewSignal(ui.Untrack(at))
 	seg := v.segmentFrame(chosen)
 	seg.Group.Label("Time window").KeepFocus().Style(s.Width(float32(len(speedPresets)*periodWay)), s.NoShrink(true)).Children(func() {
-		for i, name := range speedPresetNames {
-			v.segment(seg.Segment().Label(name), "speed-period", name, func() bool { return chosen.Get() == i })
+		for i, preset := range speedPresets {
+			v.segment(seg.Segment().Label(preset.name), "speed-period", preset.name, func() bool { return chosen.Get() == i })
 		}
 	})
 	ui.Watch(at, func(i, _ int) { chosen.Set(i) })
 	ui.Watch(chosen.Get, func(i, _ int) {
-		if i >= 0 && speedPresets[i] != v.window.Peek().minutes {
-			v.window.Set(speedWindow{minutes: speedPresets[i]})
+		if i >= 0 && speedPresets[i].window != v.window.Peek() {
+			v.window.Set(speedPresets[i].window)
 			v.period.Set(false)
 		}
 	})
