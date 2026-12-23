@@ -7,6 +7,10 @@
 #   adapters/http) it checks only those. The root module is ".".
 #   --lint-only runs gofmt, go build, go vet, and golangci-lint (skipping go test -race).
 #
+# On a machine with cores to spare it checks a few modules at the same time, and
+# deals the tests of the window's package out to a few processes. It prints the
+# modules in the order they were named.
+#
 # It runs every step of every chosen module, prints one line per step, and
 # exits 1 if any step failed. golangci-lint is skipped, with a note, when it
 # is not installed or when it was built with an older Go than the module
@@ -43,6 +47,19 @@ for m in "${modules[@]}"; do
   fi
 done
 
+cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)
+# How many modules are checked at once: go build and go test use several cores
+# for each. One on a CI runner.
+at_once=$((cores / 6 > 1 ? cores / 6 : 1))
+# How many processes share the tests of a package that runs them one by one.
+shares=$((cores / 3 > 1 ? cores / 3 : 1))
+[ "$shares" -le 6 ] || shares=6
+
+logs=$(mktemp -d)
+trap 'rm -rf "${logs:?}"' EXIT
+# What runs in the background ignores an interrupt, so it is stopped here.
+trap 'trap - INT; kill -INT 0; exit 130' INT
+
 failed=0
 
 # step NAME CMD...: run CMD, and print its output only when it fails.
@@ -68,6 +85,34 @@ gofmt_clean() {
     echo "$unformatted"
     return 1
   fi
+}
+
+# race_tests MODULE: go test -race of the current module. The package of the
+# window runs its tests one by one, since its toolkit draws for one screen in a
+# process, so they are dealt out to a few processes.
+race_tests() {
+  local slow=""
+  [ "$1" = apps/desktop ] && slow=window
+  if [ -z "$slow" ] || [ "$shares" -eq 1 ]; then
+    go test -race ./...
+    return
+  fi
+  local rc=0 pids="" pid i dir
+  dir=$(mktemp -d "$logs/shares.XXXXXX")
+  go test -race -c -o "$dir/tests" "./$slow" || return 1
+  (cd "$slow" && "$dir/tests" -test.list .) | grep -E '^(Test|Example|Fuzz)' >"$dir/names"
+  for ((i = 0; i < shares; i++)); do
+    awk -v n="$shares" -v i="$i" 'NR % n == i' "$dir/names" | paste -sd'|' - | sed 's/.*/^(&)$/' >"$dir/pick.$i"
+    (cd "$slow" && exec "$dir/tests" -test.run "$(cat "$dir/pick.$i")" -test.timeout 10m) >"$dir/out.$i" 2>&1 &
+    pids+=" $!"
+  done
+  # shellcheck disable=SC2046 # one package per word
+  go test -race $(go list ./... | grep -v "/$slow\$") || rc=1
+  for pid in $pids; do
+    wait "$pid" || rc=1
+  done
+  cat "$dir"/out.*
+  return "$rc"
 }
 
 # skip NAME WHY: note a skipped lint; under CI it fails the run.
@@ -99,18 +144,31 @@ lint() {
   fi
 }
 
-for m in "${modules[@]}"; do
-  m=${m%/}
+# check_module MODULE: every step of one module. It ends with the status 1 when
+# one failed.
+check_module() {
+  local m=$1
   echo "== $m"
-  pushd "$m" >/dev/null
+  cd "$m"
   step "$m gofmt" gofmt_clean
   step "$m go build" go build ./...
   step "$m go vet" go vet ./...
   if [ "$lint_only" -eq 0 ]; then
-    step "$m go test -race" go test -race ./...
+    step "$m go test -race" race_tests "$m"
   fi
   lint "$m"
-  popd >/dev/null
+  return "$failed"
+}
+
+pids=()
+for i in "${!modules[@]}"; do
+  while [ "$(jobs -rp | wc -l)" -ge "$at_once" ]; do sleep 0.2; done
+  (check_module "${modules[$i]%/}") >"$logs/$i" 2>&1 &
+  pids+=($!)
+done
+for i in "${!modules[@]}"; do
+  wait "${pids[$i]}" || failed=1
+  cat "$logs/$i"
 done
 
 if [ "$failed" -ne 0 ]; then
