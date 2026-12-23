@@ -25,8 +25,9 @@ type Rates struct {
 // RateTier is the prices of a request whose prompt is larger than
 // AboveTokens.
 type RateTier struct {
-	AboveTokens int `json:"above_tokens"`
 	Prices
+
+	AboveTokens int `json:"above_tokens"`
 }
 
 // At is the prices of a request whose prompt holds prompt tokens: those of

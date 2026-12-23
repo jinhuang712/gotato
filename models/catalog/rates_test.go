@@ -40,7 +40,7 @@ func TestRatesAreFlatInJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	const want = `{"input":1,"cache_read":0,"cache_write":0,"output":5,` +
-		`"tiers":[{"above_tokens":1000,"input":2,"cache_read":0,"cache_write":0,"output":6}]}`
+		`"tiers":[{"input":2,"cache_read":0,"cache_write":0,"output":6,"above_tokens":1000}]}`
 	if string(raw) != want {
 		t.Errorf("rates = %s, want %s", raw, want)
 	}

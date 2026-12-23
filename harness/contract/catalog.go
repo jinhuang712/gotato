@@ -205,8 +205,9 @@ type Rates struct {
 
 // RateTier is the prices of one tier (catalog.RateTier).
 type RateTier struct {
-	AboveTokens int `json:"above_tokens"`
 	Prices
+
+	AboveTokens int `json:"above_tokens"`
 }
 
 // RuleInfo is one rule file of the configuration.

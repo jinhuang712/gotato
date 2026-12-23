@@ -22,13 +22,12 @@ const (
 	CodeModelFailure   ErrorCode = "model_failure"
 	// CodeContextOverflow means the Model refused a request as longer than its
 	// context window. A Model reports it by returning an error with a
-	// `ContextOverflow() bool` method that answers true, as wire.Error's
-	// Error does; any other Model failure is CodeModelFailure. A request
-	// refused before any output is compacted and sent again once. A reply
-	// that overflows after some text ends the Run with this code and keeps the
-	// text as a Cut-off reply: the compaction before every model call leaves
-	// room for a reply, so the next message compacts first and the Session
-	// goes on.
+	// `ContextOverflow() bool` method that answers true, as wire.Error does; any
+	// other Model failure is CodeModelFailure. A request refused before any
+	// output is compacted and sent again once. A reply that overflows after some
+	// text ends the Run with this code and keeps the text as a Cut-off reply: the
+	// compaction before every model call leaves room for a reply, so the next
+	// message compacts first and the Session goes on.
 	CodeContextOverflow       ErrorCode = "context_overflow"
 	CodeModelProtocolFailure  ErrorCode = "model_protocol_failure"
 	CodeToolResolutionFailure ErrorCode = "tool_resolution_failure"
@@ -113,14 +112,8 @@ func (e *RuntimeError) Is(target error) bool {
 	if e == nil {
 		return false
 	}
-	var other *RuntimeError
-	if !errors.As(target, &other) {
-		return false
-	}
-	if other == nil || other.Message != "" {
-		return false
-	}
-	return e.Code == other.Code
+	other, ok := asRuntimeError(target)
+	return ok && other.Message == "" && e.Code == other.Code
 }
 
 func runtimeError(code ErrorCode, operation, message string, cause error) *RuntimeError {
@@ -158,28 +151,33 @@ func (e *RuntimeError) applyDefaults() {
 // run it twice. It is false for nil, for an error that is not a *RuntimeError,
 // and for one that does not say so.
 func NotRun(err error) bool {
-	var re *RuntimeError
-	return errors.As(err, &re) && re != nil && re.NotRun
+	re, ok := asRuntimeError(err)
+	return ok && re.NotRun
 }
 
 // Retryable reports whether err says the same request, sent again later, may
 // succeed. It is false for nil and for an error that does not say so.
 func Retryable(err error) bool {
-	var re *RuntimeError
-	return errors.As(err, &re) && re != nil && re.Retryable
+	re, ok := asRuntimeError(err)
+	return ok && re.Retryable
 }
 
 // ErrorOf builds a typed error for a layer outside Core. The host package,
 // protocol adapters, and applications classify their own failures with the
 // same codes so a caller reads one error vocabulary across the whole boundary.
 func ErrorOf(code ErrorCode, message string) *RuntimeError {
-	e := &RuntimeError{Code: code, Message: message}
-	e.applyDefaults()
-	return e
+	return runtimeError(code, "", message, nil)
 }
 
 // IsCode reports whether err is, or wraps, a RuntimeError with the given code.
 func IsCode(err error, code ErrorCode) bool {
-	var re *RuntimeError
-	return errors.As(err, &re) && re != nil && re.Code == code
+	re, ok := asRuntimeError(err)
+	return ok && re.Code == code
+}
+
+// asRuntimeError is the first RuntimeError that err is or wraps, and whether
+// there is one.
+func asRuntimeError(err error) (*RuntimeError, bool) {
+	re, ok := errors.AsType[*RuntimeError](err)
+	return re, ok && re != nil
 }

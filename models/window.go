@@ -16,36 +16,39 @@ import (
 // text is the zero Window. That is how it reads from and writes to JSON and
 // YAML.
 type Window struct {
-	tokens  int
-	stated  bool
-	unknown bool
+	kind   windowKind
+	tokens int
 }
+
+// windowKind says what a team stated of a window.
+type windowKind int
+
+const (
+	windowUnstated windowKind = iota
+	windowUnknown
+	windowKnown
+)
 
 // WindowTokens states a window of n tokens. n must be above 0; wire.New
 // refuses any other value when it builds a Client.
-func WindowTokens(n int) Window { return Window{tokens: n, stated: true} }
+func WindowTokens(n int) Window { return Window{kind: windowKnown, tokens: n} }
 
 // WindowUnknown states that the window is not known. Compaction then has no
 // ceiling and runs only after the provider refuses a request as too long.
-func WindowUnknown() Window { return Window{stated: true, unknown: true} }
+func WindowUnknown() Window { return Window{kind: windowUnknown} }
 
 // Tokens returns the window in tokens, or 0 when it is unknown or not stated.
-func (w Window) Tokens() int {
-	if w.unknown {
-		return 0
-	}
-	return max(w.tokens, 0)
-}
+func (w Window) Tokens() int { return max(w.tokens, 0) }
 
 // Stated reports whether the team said anything: a number of tokens (even one
 // that is not usable) or "unknown".
-func (w Window) Stated() bool { return w.stated }
+func (w Window) Stated() bool { return w.kind != windowUnstated }
 
 // Valid returns an error when the window is a number of tokens that is not
 // above 0. The zero Window and an unknown one are valid; whether a window
 // must be stated is the caller's to check with Stated.
 func (w Window) Valid() error {
-	if w.stated && !w.unknown && w.tokens <= 0 {
+	if w.kind == windowKnown && w.tokens <= 0 {
 		return fmt.Errorf("a window of %d tokens: WindowTokens needs n > 0 (use WindowUnknown for an unknown window)", w.tokens)
 	}
 	return nil
@@ -53,13 +56,14 @@ func (w Window) Valid() error {
 
 // String is the text form: the number, "unknown", or "" for the zero Window.
 func (w Window) String() string {
-	switch {
-	case !w.stated:
-		return ""
-	case w.unknown:
+	switch w.kind {
+	case windowKnown:
+		return strconv.Itoa(w.tokens)
+	case windowUnknown:
 		return "unknown"
+	default:
+		return ""
 	}
-	return strconv.Itoa(w.tokens)
 }
 
 // MarshalText implements encoding.TextMarshaler.

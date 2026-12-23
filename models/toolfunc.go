@@ -14,16 +14,17 @@ import (
 //
 // Field rules follow encoding/json: the `json` tag renames a field, `-` skips
 // it, and `omitempty` or `omitzero` marks it optional. A pointer field is
-// optional too. The
-// `description` tag documents a field and the `enum` tag lists its allowed
-// string values, comma separated.
+// optional too. The `description` tag documents a field, and the `enum` tag
+// lists the allowed values of a string, comma separated. A type that decodes
+// itself with an UnmarshalJSON of its own is refused, since nothing says what it
+// takes.
 //
 // The returned Tool never sees provider objects: Core validates the arguments,
 // unmarshals them into In, and turns a returned error into a failed Tool
 // Result.
 func NewFuncTool[In any, Out any](name, description string, fn func(context.Context, In) (Out, error)) (Tool, error) {
 	if fn == nil {
-		return nil, runtimeError(CodeInvalidArgument, "NewFuncTool", "function is nil", nil)
+		return nil, funcToolRefused("function is nil", nil)
 	}
 	return NewFuncToolWithProgress(name, description, func(ctx context.Context, in In, _ ToolProgressFunc) (Out, error) {
 		return fn(ctx, in)
@@ -34,19 +35,24 @@ func NewFuncTool[In any, Out any](name, description string, fn func(context.Cont
 // progress while it runs.
 func NewFuncToolWithProgress[In any, Out any](name, description string, fn func(context.Context, In, ToolProgressFunc) (Out, error)) (Tool, error) {
 	if strings.TrimSpace(name) == "" {
-		return nil, runtimeError(CodeInvalidArgument, "NewFuncTool", "Tool name is empty", nil)
+		return nil, funcToolRefused("Tool name is empty", nil)
 	}
 	if fn == nil {
-		return nil, runtimeError(CodeInvalidArgument, "NewFuncTool", "function is nil", nil)
+		return nil, funcToolRefused("function is nil", nil)
 	}
 	encoded, err := encodedSchemaFor(reflect.TypeFor[In]())
 	if err != nil {
-		return nil, runtimeError(CodeInvalidArgument, "NewFuncTool", "cannot derive InputSchema for "+name+": "+err.Error(), err)
+		return nil, funcToolRefused("cannot derive InputSchema for "+name+": "+err.Error(), err)
 	}
 	return &funcTool[In, Out]{
 		spec: ToolSpec{ID: name, Name: name, Description: description, InputSchema: encoded},
 		fn:   fn,
 	}, nil
+}
+
+// funcToolRefused is the error of a function that cannot be made a Tool.
+func funcToolRefused(message string, cause error) error {
+	return runtimeError(CodeInvalidArgument, "NewFuncTool", message, cause)
 }
 
 // encodedSchemas holds the encoded InputSchema of each input type, by its

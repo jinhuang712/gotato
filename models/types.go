@@ -85,13 +85,14 @@ type Message struct {
 	ID MessageID `json:"id,omitempty"`
 	// RunID is the Run that committed the Message: its prompt, its replies,
 	// its tool results and the messages it took in. It is empty for a Message
-	// that did not come from a Run, such as history a Record starts with. It is a
-	// record, not part of the request: ForModel drops it, so it never reaches a
-	// provider.
+	// that did not come from a Run, such as history a Record starts with. It is
+	// a record, not part of the request: ForModel drops it, so it never reaches
+	// a provider.
 	RunID RunID `json:"run_id,omitempty"`
 	Role  Role  `json:"role"`
 	// Parts holds the content of the Message. For a committed RoleToolResult,
-	// Parts holds each text and image once in the Record, warm Sessions, and Events.
+	// Parts holds each text and image once in the Record, warm Sessions, and
+	// Events.
 	Parts     []ContentPart `json:"parts,omitempty"`
 	ToolCalls []ToolCall    `json:"tool_calls,omitempty"`
 	// ToolResult holds the result of a Tool call. Once committed as a
@@ -216,10 +217,11 @@ type ToolResult struct {
 	SafeError string `json:"safe_error,omitempty"`
 	// Code says why a call failed without running or while running, so a
 	// subscriber need not read SafeError: tool_resolution_failure,
-	// tool_argument_failure, tool_execution_failure or deadline_exceeded. Core owns it: it is set where Core settles a failed
-	// call and cleared on any result a Tool, a PostToolUse or a
-	// PreToolDecision produces. A Result written before this field existed has
-	// none, and a blocked call has none (its Status says so).
+	// tool_argument_failure, tool_execution_failure or deadline_exceeded. Core
+	// owns it: it is set where Core settles a failed call and cleared on any
+	// result a Tool, a PostToolUse or a PreToolDecision produces. A Result
+	// written before this field existed has none, and a blocked call has none
+	// (its Status says so).
 	Code ErrorCode `json:"code,omitempty"`
 	// Executed reports whether the Tool's executor was started. Core owns it:
 	// a call that was blocked, rejected, or never started because the Run
@@ -228,8 +230,8 @@ type ToolResult struct {
 	Executed bool `json:"executed"`
 	// Spilled is set by Core, never by a Tool or an extension, when the text
 	// of the result was longer than one page. The committed Message's Parts
-	// hold a preview and a ref, and the full text is the Entry
-	// at Spilled.Seq of the Record (see SpilledResult).
+	// hold a preview and a ref, and the full text is the Entry at Spilled.Seq of
+	// the Record (see SpilledResult).
 	Spilled *SpilledResult `json:"spilled,omitempty"`
 }
 
@@ -240,8 +242,7 @@ func (r ToolResult) Clone() ToolResult {
 	out.Content = cloneParts(r.Content)
 	out.Metadata = maps.Clone(r.Metadata)
 	if r.Spilled != nil {
-		spilled := *r.Spilled
-		out.Spilled = &spilled
+		out.Spilled = new(*r.Spilled)
 	}
 	return out
 }
@@ -317,9 +318,10 @@ type NoticeInfo struct {
 // is empty for a Message the Record wrote itself. A read refuses the body when
 // the Record under it has another epoch.
 type SpilledResult struct {
+	RecordRef
+
 	Seq   uint64 `json:"seq"`
 	Bytes int    `json:"bytes"`
-	RecordRef
 }
 
 // RecordRef names the Record that holds some Entries, and the epoch the

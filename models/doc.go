@@ -1,8 +1,8 @@
-// Package models declares the vocabulary of a model call and of one agent: a Message and
-// its parts, the Model a program calls for a reply and the request and events
-// of that call, a Tool and what builds one from a Go function, and the error
-// that every Gotato layer returns. It holds values in memory and does no
-// reads and no writes: it imports the standard library only, and none of the
+// Package models declares the vocabulary of a model call and of one agent: a
+// Message and its parts, the Model a program calls for a reply and the request
+// and events of that call, a Tool and what builds one from a Go function, and
+// the error that every Gotato layer returns. It holds values in memory and does
+// no reads and no writes: it imports the standard library only, and none of the
 // packages that reach a file, a network or a database.
 //
 // A program that only calls a model imports models and models/wire. The
@@ -17,7 +17,9 @@
 //   - model.go: ModelRequest, ModelEvent, ModelConfig, ModelFacts, Sampling
 //     and the cache anchors; window.go: Window; retry.go: ModelRetry.
 //   - tool.go: ToolSpec, ToolEffect, ToolUse; toolfunc.go: a Tool from a Go
-//     function; toolschema.go: the InputSchema of its input type.
+//     function; toolschema.go: the InputSchema of its input type;
+//     callthrough.go: PickToolName, CallToolName and CallEnvelope, the call of
+//     a Tool that the request does not declare.
 //   - errors.go: RuntimeError and its codes, held there by
 //     TestErrorsAreDeclaredInOneFile.
 //   - extensions.go: Model, ModelStream, Tool and ToolSet, held there by

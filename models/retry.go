@@ -19,23 +19,21 @@ type ModelRetry struct {
 type retryReporterKey struct{}
 
 // WithModelRetryReporter returns a copy of ctx that hands every
-// ReportModelRetry made with it to report. A Session calls the Model with
-// such a ctx; a program that calls a Model without a Session may give one
-// too, to hear the retries of the model bridge.
+// ReportModelRetry made with it to report. Whoever calls a Model gives one to
+// hear its retries: a Session does, and a program that calls a Model without a
+// Session may.
 func WithModelRetryReporter(ctx context.Context, report func(ModelRetry)) context.Context {
 	return context.WithValue(ctx, retryReporterKey{}, report)
 }
 
-// ReportModelRetry tells the Session that is calling the Model with ctx that
-// the call is being repeated, so it stores a ModelRetried Event. The model bridge
-// that retries calls it before it waits. It does nothing, and returns false,
-// when ctx did not come from a Session.
+// ReportModelRetry tells the caller of the Model that its call is being
+// repeated, through the reporter in ctx (WithModelRetryReporter), and reports
+// whether there is one. The model bridge that retries calls it before it waits.
 //
-// A Session takes the report to mean that the reply so far is void: the same
+// The caller takes the report to mean that the reply so far is void: the same
 // request is sent again, and the new reply is the whole reply. So a Model that
 // retries after it has sent output sends the request again only when this
-// returns true, and a caller that reads the stream without a Session never
-// gets a reply twice.
+// returns true, and a caller that hears nothing never gets a reply twice.
 func ReportModelRetry(ctx context.Context, retry ModelRetry) bool {
 	if report, ok := ctx.Value(retryReporterKey{}).(func(ModelRetry)); ok {
 		report(retry)

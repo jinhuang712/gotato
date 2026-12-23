@@ -7,6 +7,9 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
+// The copies here repeat the unexported ones of package models, which this
+// package cannot reach; three more exported methods would cost a reader more.
+
 func cloneMessages(messages []models.Message) []models.Message {
 	out := make([]models.Message, len(messages))
 	for i, message := range messages {
