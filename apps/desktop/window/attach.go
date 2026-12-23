@@ -57,15 +57,20 @@ func (h *handing) hand(files []contract.Attachment) {
 	text := []rune(h.a.draft.Peek())
 	start, end := h.a.composer.TextSelection()
 	start, end = min(start, len(text)), min(end, len(text))
-	put := strings.Join(chips, " ")
-	if start > 0 && needsSpace(text[start-1]) && !strings.ContainsRune("([{\"'", text[start-1]) {
-		put = " " + put
-	}
-	if end < len(text) && (unicode.IsLetter(text[end]) || unicode.IsDigit(text[end])) && needsSpace(text[end]) {
-		put += " "
-	}
-	h.a.composer.ReplaceText(start, end, put)
+	h.a.composer.ReplaceText(start, end, spaced(strings.Join(chips, " "), text[:start], text[end:]))
 	h.a.focusComposer()
+}
+
+// spaced is chips with the spaces that part them from the text before and
+// after them.
+func spaced(chips string, before, after []rune) string {
+	if n := len(before); n > 0 && needsSpace(before[n-1]) && !strings.ContainsRune("([{\"'", before[n-1]) {
+		chips = " " + chips
+	}
+	if len(after) > 0 && (unicode.IsLetter(after[0]) || unicode.IsDigit(after[0])) && needsSpace(after[0]) {
+		chips += " "
+	}
+	return chips
 }
 
 // firstWide is the first of the scripts that are written with no space

@@ -188,28 +188,44 @@ func misses(requests []timeline.TurnUsage, turns []int) []int {
 // instruction and the definitions of the Tools differ; "" when none holds.
 func (u *usage) whyMissed(requests []timeline.TurnUsage, i int) string {
 	turn := requests[i]
-	// The requests of compactions between the two Turns come before the Turn.
-	at, compacted := i-1, turn.Compacted
-	for ; at >= 0 && requests[at].Number == 0; at-- {
-		compacted = compacted || compacts(requests[at])
-	}
-	if at < 0 {
-		return ""
-	}
-	before := requests[at]
-	minutes := u.cacheMinutes(turn.Model)
+	before, compacted, ok := turnBefore(requests, i)
 	switch {
+	case !ok:
+		return ""
 	case before.Model != "" && turn.Model != "" && before.Model != turn.Model:
 		return whyModel
 	case compacted:
 		return whyCompact
-	case minutes > 0 && !before.StartedAt.IsZero() && !turn.StartedAt.IsZero() &&
-		turn.StartedAt.Sub(before.StartedAt) > time.Duration(minutes)*time.Minute:
+	case u.letGo(before, turn):
 		return whyIdle
 	case before.Request != nil && turn.Request != nil && before.Request.Setup != turn.Request.Setup:
 		return whySetup
 	}
 	return ""
+}
+
+// turnBefore is the Turn before the one at index i, if there is one, and
+// whether a compaction came between the two. The requests of compactions stand
+// before the Turn they were made for.
+func turnBefore(requests []timeline.TurnUsage, i int) (before timeline.TurnUsage, compacted, ok bool) {
+	compacted = requests[i].Compacted
+	for _, r := range slices.Backward(requests[:i]) {
+		if r.Number != 0 {
+			return r, compacted, true
+		}
+		compacted = compacted || compacts(r)
+	}
+	return timeline.TurnUsage{}, compacted, false
+}
+
+// letGo reports whether turn came later after before than its provider keeps
+// the cache. It did not when the time or the provider's limit is not known.
+func (u *usage) letGo(before, turn timeline.TurnUsage) bool {
+	minutes := u.cacheMinutes(turn.Model)
+	if minutes <= 0 || before.StartedAt.IsZero() || turn.StartedAt.IsZero() {
+		return false
+	}
+	return turn.StartedAt.Sub(before.StartedAt) > time.Duration(minutes)*time.Minute
 }
 
 // compacts reports whether a row of the ledger says that a compaction ended: as

@@ -58,40 +58,45 @@ type requestPart struct {
 	tokens int
 }
 
+// partDetails are the parts of a request in the group at index, the largest
+// first. A notice has none: ContextBuilt holds one estimate for all of them.
 func partDetails(parts []core.ContextPart, index int) []requestPart {
 	var out []requestPart
 	for _, p := range parts {
-		group, name := partConversation, p.Name
-		switch p.Kind {
-		case core.ContextPartKindInstruction:
-			group = partInstructions
-			if name == "" {
-				name = "System instructions"
-			}
-		case core.ContextPartKindTools:
-			group = partTools
-		case core.ContextPartKindSegment:
-			group = partSegments
-			name = "Segment #" + strings.TrimPrefix(name, "#")
-		case core.ContextPartKindToolResult:
-			group = partResults
-		case core.ContextPartKindReply:
-			name = "Assistant replies"
-		case core.ContextPartKindUser:
-			name = "Your messages"
-		case core.ContextPartKindNotice:
+		if p.Kind == core.ContextPartKindNotice || p.Tokens <= 0 {
 			continue
-		case core.ContextPartKindReasoning:
-			name = "Reasoning"
-		case core.ContextPartKindToolCall:
-			name = "Tool call · " + name
 		}
-		if group == index && p.Tokens > 0 {
+		if group, name := placeOf(p); group == index {
 			out = append(out, requestPart{cmp.Or(name, breakdownNames[index]), p.Tokens})
 		}
 	}
 	slices.SortStableFunc(out, func(a, b requestPart) int { return cmp.Compare(b.tokens, a.tokens) })
 	return out
+}
+
+// conversationParts are the names of the parts of the conversation that have
+// none of their own.
+var conversationParts = map[core.ContextPartKind]string{
+	core.ContextPartKindReply:     "Assistant replies",
+	core.ContextPartKindUser:      "Your messages",
+	core.ContextPartKindReasoning: "Reasoning",
+}
+
+// placeOf is the group a part of a request is shown in, and its name there.
+func placeOf(p core.ContextPart) (group int, name string) {
+	switch p.Kind {
+	case core.ContextPartKindInstruction:
+		return partInstructions, cmp.Or(p.Name, "System instructions")
+	case core.ContextPartKindTools:
+		return partTools, p.Name
+	case core.ContextPartKindSegment:
+		return partSegments, "Segment #" + strings.TrimPrefix(p.Name, "#")
+	case core.ContextPartKindToolResult:
+		return partResults, p.Name
+	case core.ContextPartKindToolCall:
+		return partConversation, "Tool call · " + p.Name
+	}
+	return partConversation, cmp.Or(conversationParts[p.Kind], p.Name)
 }
 
 func (p *contextPage) breakdown() {

@@ -51,26 +51,7 @@ type mcpLine struct {
 func serverLine(server contract.SessionMCPServer, uses mcpUses) mcpLine {
 	use := uses.servers[server.Name]
 	line := mcpLine{name: server.Name, color: use.color, on: !server.Off && !server.Disabled, fixed: server.Disabled}
-	enabled, _ := mcpToolTotals(server.MCPServerInfo)
-	tools := plural(len(server.Tools), "tool")
-	switch {
-	case server.Disabled:
-		line.tone, line.under = mcpToneOff, "Off in Settings"
-	case server.Off:
-		line.tone, line.under = mcpToneOff, "Off"
-	case server.State == contract.MCPStateFailed:
-		line.tone, line.under, line.why = mcpToneFailed, "Connection failed", mcpFailure(server.MCPServerInfo)
-		tools = ""
-	default:
-		line.under = "Idle"
-		if server.State == contract.MCPStateConnected {
-			line.under = "Connected"
-		}
-		tools = fmt.Sprintf("%d of %s", enabled, tools)
-	}
-	if tools != "" && len(server.Tools) > 0 {
-		line.under += " · " + tools
-	}
+	line.standing(server)
 	if line.tone == mcpToneOn || use.tokens > 0 || use.calls > 0 {
 		line.fill(use, uses)
 	}
@@ -78,6 +59,30 @@ func serverLine(server contract.SessionMCPServer, uses mcpUses) mcpLine {
 		line.process = processText(server)
 	}
 	return line
+}
+
+// standing says whether the server works, and what of its tools is known then.
+func (l *mcpLine) standing(server contract.SessionMCPServer) {
+	tools := plural(len(server.Tools), "tool")
+	switch {
+	case server.State == contract.MCPStateFailed && l.on:
+		l.tone, l.under, l.why = mcpToneFailed, "Connection failed", mcpFailure(server.MCPServerInfo)
+		return
+	case server.Disabled:
+		l.tone, l.under = mcpToneOff, "Off in Settings"
+	case server.Off:
+		l.tone, l.under = mcpToneOff, "Off"
+	default:
+		l.under = "Idle"
+		if server.State == contract.MCPStateConnected {
+			l.under = "Connected"
+		}
+		enabled, _ := mcpToolTotals(server.MCPServerInfo)
+		tools = fmt.Sprintf("%d of %s", enabled, tools)
+	}
+	if len(server.Tools) > 0 {
+		l.under += " · " + tools
+	}
 }
 
 func (l *mcpLine) fill(use mcpUse, uses mcpUses) {

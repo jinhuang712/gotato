@@ -2,6 +2,7 @@ package window
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -117,7 +118,7 @@ func parseBinding(chord string) (binding, error) {
 		return binding{}, err
 	}
 	// [CONTRACT] A bare character or Shift+character belongs to the focused text field.
-	if k.Mods&^ui.Shift == 0 && k.Key != ui.KeyEnter && k.Key != ui.KeyEscape && (k.Key < ui.KeyF1 || k.Key > ui.KeyF12) {
+	if writes(k) {
 		return binding{}, fmt.Errorf("%q needs a modifier", chord)
 	}
 	name := k.Accelerator()
@@ -135,13 +136,24 @@ func parseBinding(chord string) (binding, error) {
 	}
 	name = strings.Replace(name, cmd, "CmdOrCtrl+", 1)
 	// [CONTRACT] The fixed App, Edit and Window menu commands keep their shortcuts.
-	switch name {
-	case "CmdOrCtrl+A", "CmdOrCtrl+C", "CmdOrCtrl+V", "CmdOrCtrl+X", "CmdOrCtrl+Z",
-		"CmdOrCtrl+Shift+Z", "CmdOrCtrl+Alt+Shift+V", "CmdOrCtrl+H", "CmdOrCtrl+Alt+H",
-		"CmdOrCtrl+M", "CmdOrCtrl+Q", "CmdOrCtrl+W":
+	if slices.Contains(menuShortcuts, name) {
 		return binding{}, fmt.Errorf("%s is a native menu shortcut", name)
 	}
 	return binding{k, name}, nil
+}
+
+// menuShortcuts are the shortcuts of the App, Edit and Window menus.
+var menuShortcuts = []string{
+	"CmdOrCtrl+A", "CmdOrCtrl+C", "CmdOrCtrl+V", "CmdOrCtrl+X", "CmdOrCtrl+Z",
+	"CmdOrCtrl+Shift+Z", "CmdOrCtrl+Alt+Shift+V", "CmdOrCtrl+H", "CmdOrCtrl+Alt+H",
+	"CmdOrCtrl+M", "CmdOrCtrl+Q", "CmdOrCtrl+W",
+}
+
+// writes reports whether k writes a character in a text field: it has no
+// modifier but Shift, and is not a key that writes none.
+func writes(k ui.KeyShortcut) bool {
+	function := k.Key >= ui.KeyF1 && k.Key <= ui.KeyF12
+	return k.Mods&^ui.Shift == 0 && !function && k.Key != ui.KeyEnter && k.Key != ui.KeyEscape
 }
 
 func (b binding) bind(fn func()) {

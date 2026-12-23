@@ -25,16 +25,12 @@ func (c *composerView) composerKey(k ui.KeyEvent) bool {
 	case c.a.prefs.keys["interrupt"].matches(k.Key, k.Mods) && c.a.stoppable():
 		kind = contract.MessageInterrupt
 	case c.a.prefs.keys["newline"].matches(k.Key, k.Mods):
-		if enter {
-			return false // The text area inserts a line break itself.
+		if !enter {
+			c.breakLine()
 		}
-		start, end := c.a.composer.TextSelection()
-		c.a.composer.ReplaceText(start, end, "\n")
-		return true
+		return !enter // On Enter the text area inserts a line break itself.
 	case c.a.prefs.keys["jump_to_end"].matches(k.Key, k.Mods):
-		if cv := c.a.convs.current(); cv != nil {
-			cv.scrollToEnd()
-		}
+		c.jumpToEnd()
 		return false
 	default:
 		// [CONTRACT] The text area must not add a newline for an unbound Enter or Shift+Enter.
@@ -44,4 +40,16 @@ func (c *composerView) composerKey(k ui.KeyEvent) bool {
 		c.a.send(kind)
 	}
 	return true
+}
+
+// breakLine puts a line break in place of the selection.
+func (c *composerView) breakLine() {
+	start, end := c.a.composer.TextSelection()
+	c.a.composer.ReplaceText(start, end, "\n")
+}
+
+func (c *composerView) jumpToEnd() {
+	if cv := c.a.convs.current(); cv != nil {
+		cv.scrollToEnd()
+	}
 }
