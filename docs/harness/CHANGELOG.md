@@ -72,6 +72,8 @@ Toggling `/remember` now stays pinned for the duration of an active Run (refresh
 
 ---
 
+A Workspace folder that cannot be used is refused with the reason, such as a missing folder or one the person may not open; each was called `not a directory`. A sweep of the Scratchpads or of the files messages carried that cannot read its folder says so in the log, where it passed for one that found nothing. A message's files are written whole or not at all.
+
 <a id="harness-changelog-tools"></a>
 ### Tools
 
@@ -126,6 +128,26 @@ Non-sequential tools now execute in parallel up to 8 concurrent calls per Turn w
 
 ---
 
+The file tools say what is there when a path is no file they can use:
+
+- before, a read of a pipe or a device could wait for ever; now it is refused, as `it is a pipe or a device, not a file`;
+- before, `read` knew an image by the ending of its name; now it reads the first bytes, so an `.ico` file is called binary and a picture under any name is a picture;
+- before, a write to a link whose file is not there yet replaced the link; now it writes the file the link names;
+- `read` still returns at most 30 KiB; `edit`, `write` and `view` refuse a file past 64 MiB, the most of a command's output that is saved.
+
+`view` knows the size of every picture it sends. A WebP that states none was sent as 0×0, and is converted or refused; a WebP that must be cut or shrunk where nothing converts it is refused with the reason and a way to convert it, where the answer named WebP as supported.
+
+A command in a Workspace that is reached through a link names the files it changed; it named none. A `timeout` past an hour is held to an hour, where a huge one ended the command at once.
+
+`web_search` reads an answer that comes in several lines, which it took for none. `web_fetch` keeps a list whose entries hold text of their own in its place, where a list of links with many short words went to the end of the page. Pages and files it saves are named for their content and share the 256 MiB the saved outputs of a conversation may take, the oldest removed first; an `output-*.log` the Agent named itself is no longer removed with them.
+
+Breaking Go API change. An `Executor` says with `SharesFiles` whether its commands work on the files of this machine. When they do not, the Sandbox offers `bash` alone, since `read`, `write`, `edit` and `view` would show the model files of another machine, and every note that tells how to read on names `bash`.
+
+- `harness.Config.Ready` hands the Harness over before it starts any background work, so a hook that asks it cannot run before it is set;
+- `registry.Config.Subagents` says which Sessions are told of sub-agents; `registry.GlobalInstructionWithoutSubagents` is gone;
+- `web.New` returns no error, and `web.Config.Keep` with `ReadOn` replaces `Scratchpad` and `Spill`;
+- a `BackgroundExecutor` lists its tasks as `contract.TaskInfo`; `sandbox.Task`, `ExecResult.Observed` and `BackgroundExecutor.Running` are gone.
+
 <a id="harness-changelog-configuration"></a>
 ### Configuration
 
@@ -165,6 +187,8 @@ The command waits for the background helpers its conversation started with `spaw
 A Run that does not complete says why: the event that ends it carries what its error said, as `error`, and the command's own error repeats it, so a request a provider refused shows the provider's answer. Before, both gave the code `model_failure` alone.
 
 ---
+
+An answer written to a file that is a link goes to the file the link leads to, and keeps its mode; the link was replaced, and that file kept its old text. On Windows the command beside the app is found.
 
 <a id="harness-changelog-model"></a>
 ### Model
