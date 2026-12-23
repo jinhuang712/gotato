@@ -1,16 +1,15 @@
 package core
 
 import (
-	"fmt"
 	"go/ast"
 	"go/importer"
-	"go/parser"
 	"go/token"
 	"go/types"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/jinhuang712/gotato/internal/layercheck"
 )
 
 // hostInterfaces are the interfaces whose implementations the host supplies.
@@ -62,51 +61,30 @@ func TestEveryHostCallIsGuarded(t *testing.T) {
 func checkHostCalls(t *testing.T, pkg, dir string, used map[string]bool) {
 	t.Helper()
 	fset := token.NewFileSet()
-	paths, err := filepath.Glob(filepath.Join(dir, "*.go"))
+	files, err := layercheck.Files(fset, dir)
 	if err != nil {
 		t.Fatal(err)
-	}
-	var files []*ast.File
-	for _, p := range paths {
-		if strings.HasSuffix(p, "_test.go") {
-			continue
-		}
-		f, err := parser.ParseFile(fset, p, nil, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		files = append(files, f)
 	}
 	std := importer.ForCompiler(fset, "source", nil)
 	var imp importerFunc
 	imp = func(path string) (*types.Package, error) {
-		if path == modulePath+"/models" {
-			return checkDir(fset, "../models", imp)
-		}
-		if path == modulePath+"/internal/text" {
-			return checkDir(fset, "../internal/text", imp)
-		}
-		if path == modulePath+"/internal/hostlink" {
-			return checkDir(fset, "../internal/hostlink", imp)
+		if dir, ok := strings.CutPrefix(path, modulePath+"/"); ok {
+			return checkDir(fset, "../"+dir, imp)
 		}
 		return std.Import(path)
 	}
 	info := &types.Info{Selections: map[*ast.SelectorExpr]*types.Selection{}}
-	if _, err := (&types.Config{Importer: imp}).Check(pkg, fset, files, info); err != nil {
+	if _, err := layercheck.TypeCheck(types.Config{Importer: imp}, pkg, fset, files, info); err != nil {
 		t.Fatal(err)
-	}
-	if len(files) == 0 {
-		t.Fatalf("no Go files in %s: the check reads nothing", dir)
 	}
 
 	for _, file := range files {
-		name := filepath.Base(fset.Position(file.Pos()).Filename)
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok || fn.Body == nil {
 				continue
 			}
-			key := pkg + "/" + name + ":" + fn.Name.Name
+			key := pkg + "/" + file.Name + ":" + fn.Name.Name
 			var stack []ast.Node
 			ast.Inspect(fn, func(n ast.Node) bool {
 				if n == nil {
@@ -192,25 +170,11 @@ func defersRecover(body *ast.BlockStmt) bool {
 // checkDir type-checks the non-test files of dir, which import the standard
 // library only.
 func checkDir(fset *token.FileSet, dir string, imp types.Importer) (*types.Package, error) {
-	paths, err := filepath.Glob(filepath.Join(dir, "*.go"))
+	files, err := layercheck.Files(fset, dir)
 	if err != nil {
 		return nil, err
 	}
-	var files []*ast.File
-	for _, p := range paths {
-		if strings.HasSuffix(p, "_test.go") {
-			continue
-		}
-		f, err := parser.ParseFile(fset, p, nil, 0)
-		if err != nil {
-			return nil, err
-		}
-		files = append(files, f)
-	}
-	if len(files) == 0 {
-		return nil, fmt.Errorf("no Go files in %s", dir)
-	}
-	return (&types.Config{Importer: imp}).Check(files[0].Name.Name, fset, files, nil)
+	return layercheck.TypeCheck(types.Config{Importer: imp}, files[0].File.Name.Name, fset, files, nil)
 }
 
 type importerFunc func(path string) (*types.Package, error)

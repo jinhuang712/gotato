@@ -61,53 +61,73 @@ func Run(t *testing.T, c Check) {
 func Problems(c Check) ([]string, error) {
 	c.Unit = cmp.Or(c.Unit, "layer")
 	fset := token.NewFileSet()
-	files, names, err := parseFiles(fset, c.Dir)
+	files, err := Files(fset, c.Dir)
 	if err != nil {
 		return nil, err
 	}
-	out := listProblems(names, c)
+	out := listProblems(files, c)
 	info := &types.Info{Uses: map[*ast.Ident]types.Object{}}
 	conf := types.Config{Importer: importer.ForCompiler(fset, "source", nil)}
-	pkg, err := conf.Check(c.Package, fset, files, info)
+	pkg, err := TypeCheck(conf, c.Package, fset, files, info)
 	if err != nil {
 		return nil, err
 	}
 	return append(out, edgeProblems(upwardUses(fset, pkg, info, c.Layers), c)...), nil
 }
 
-// parseFiles parses the non-test Go files of dir and returns them with their
-// base names.
-func parseFiles(fset *token.FileSet, dir string) (files []*ast.File, names []string, err error) {
+// File is one parsed file of a package, with its base name.
+type File struct {
+	*ast.File
+
+	Name string
+}
+
+// Files parses the non-test Go files of dir, in the order of their names. A
+// dir with none is an error, since a check of it would read nothing.
+func Files(fset *token.FileSet, dir string) ([]File, error) {
 	paths, err := filepath.Glob(filepath.Join(dir, "*.go"))
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	for _, p := range paths {
-		if strings.HasSuffix(p, "_test.go") {
+	var files []File
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
 			continue
 		}
-		f, err := parser.ParseFile(fset, p, nil, 0)
+		parsed, err := parser.ParseFile(fset, path, nil, 0)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
-		files = append(files, f)
-		names = append(names, filepath.Base(p))
+		files = append(files, File{File: parsed, Name: filepath.Base(path)})
 	}
-	return files, names, nil
+	if len(files) == 0 {
+		return nil, fmt.Errorf("no Go files in %q", dir)
+	}
+	return files, nil
+}
+
+// TypeCheck checks files as one package, whose path is path, with what the
+// caller sets in conf and wants in info.
+func TypeCheck(conf types.Config, path string, fset *token.FileSet, files []File, info *types.Info) (*types.Package, error) {
+	parsed := make([]*ast.File, len(files))
+	for i, file := range files {
+		parsed[i] = file.File
+	}
+	return conf.Check(path, fset, parsed, info)
 }
 
 // listProblems says which files have no layer, and which listed files do not
 // exist.
-func listProblems(names []string, c Check) []string {
+func listProblems(files []File, c Check) []string {
 	var out []string
-	for _, name := range names {
-		if c.Layers[name] == 0 {
-			out = append(out, fmt.Sprintf("%s has no %s; add it to fileLayer", name, c.Unit))
+	for _, file := range files {
+		if c.Layers[file.Name] == 0 {
+			out = append(out, fmt.Sprintf("%s has no %s; add it to fileLayer", file.Name, c.Unit))
 		}
 	}
 	var missing []string
 	for name := range c.Layers {
-		if !slices.Contains(names, name) {
+		if !slices.ContainsFunc(files, func(file File) bool { return file.Name == name }) {
 			missing = append(missing, name)
 		}
 	}

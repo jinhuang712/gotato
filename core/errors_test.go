@@ -5,12 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
-	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/internal/layercheck"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -112,29 +111,15 @@ const errorsFile = "errors.go"
 // package.
 func TestErrorsAreDeclaredInOneFile(t *testing.T) {
 	t.Parallel()
-	root := moduleRoot(t)
 	found := 0
-	for _, pkg := range extensionPackages {
-		paths, err := filepath.Glob(filepath.Join(root, pkg, "*.go"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, path := range paths {
-			if strings.HasSuffix(path, "_test.go") {
-				continue
-			}
-			file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, name := range errorNames(file) {
-				found++
-				if base := filepath.Base(path); base != errorsFile {
-					t.Errorf("%s.%s is declared in %s: move it to %s/%s", pkg, name, base, pkg, errorsFile)
-				}
+	eachFile(t, extensionPackages, func(pkg string, file layercheck.File) {
+		for _, name := range errorNames(file.File) {
+			found++
+			if file.Name != errorsFile {
+				t.Errorf("%s.%s is declared in %s: move it to %s/%s", pkg, name, file.Name, pkg, errorsFile)
 			}
 		}
-	}
+	})
 	if found == 0 {
 		t.Fatal("no sentinel error or code was found: the check reads nothing")
 	}

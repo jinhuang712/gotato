@@ -5,14 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"go/ast"
-	"go/parser"
 	"go/token"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/internal/layercheck"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -243,35 +242,20 @@ const (
 // package, and a new Event is added there on purpose.
 func TestEventsAreDeclaredInOneFile(t *testing.T) {
 	t.Parallel()
-	root := moduleRoot(t)
 	found := 0
-	for _, pkg := range extensionPackages {
-		paths, err := filepath.Glob(filepath.Join(root, pkg, "*.go"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, path := range paths {
-			if strings.HasSuffix(path, "_test.go") {
-				continue
-			}
-			file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
-			if err != nil {
-				t.Fatal(err)
-			}
-			base := filepath.Base(path)
-			for _, name := range eventTypes(file) {
-				found++
-				if base != eventsFile {
-					t.Errorf("the Event %s.%s is declared in %s: move it to %s/%s", pkg, name, base, pkg, eventsFile)
-				}
-			}
-			for _, name := range eventKinds(file) {
-				if base != eventsFile && base != eventKindsFile {
-					t.Errorf("the kind %s.%s is declared in %s: move it to %s/%s or %s", pkg, name, base, pkg, eventsFile, eventKindsFile)
-				}
+	eachFile(t, extensionPackages, func(pkg string, file layercheck.File) {
+		for _, name := range eventTypes(file.File) {
+			found++
+			if file.Name != eventsFile {
+				t.Errorf("the Event %s.%s is declared in %s: move it to %s/%s", pkg, name, file.Name, pkg, eventsFile)
 			}
 		}
-	}
+		for _, name := range eventKinds(file.File) {
+			if file.Name != eventsFile && file.Name != eventKindsFile {
+				t.Errorf("the kind %s.%s is declared in %s: move it to %s/%s or %s", pkg, name, file.Name, pkg, eventsFile, eventKindsFile)
+			}
+		}
+	})
 	if found == 0 {
 		t.Fatal("no Event type was found: the check reads nothing")
 	}

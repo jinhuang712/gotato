@@ -2,12 +2,13 @@ package core
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/jinhuang712/gotato/internal/layercheck"
 )
 
 // extensionsFile is the one file of a shipped package that declares its
@@ -42,24 +43,20 @@ var notExtensions = map[string]string{
 // purpose.
 func TestExtensionsAreDeclaredInOneFile(t *testing.T) {
 	t.Parallel()
-	root := moduleRoot(t)
 	seen := map[string]bool{}
-	for _, pkg := range extensionPackages {
-		for name, file := range pluggableTypes(t, filepath.Join(root, pkg)) {
+	eachFile(t, extensionPackages, func(pkg string, file layercheck.File) {
+		for _, name := range pluggableTypes(file.File) {
 			key := pkg + "." + name
 			seen[key] = true
-			rel := pkg + "/" + file
-			if _, listed := notExtensions[key]; listed {
-				if file == extensionsFile {
-					t.Errorf("%s is in notExtensions and declared in %s", key, rel)
-				}
-				continue
-			}
-			if file != extensionsFile {
-				t.Errorf("%s is declared in %s: move it to %s/%s, or list it in notExtensions with a reason", key, rel, pkg, extensionsFile)
+			_, listed := notExtensions[key]
+			switch {
+			case listed && file.Name == extensionsFile:
+				t.Errorf("%s is in notExtensions and declared in %s/%s", key, pkg, file.Name)
+			case !listed && file.Name != extensionsFile:
+				t.Errorf("%s is declared in %s/%s: move it to %s/%s, or list it in notExtensions with a reason", key, pkg, file.Name, pkg, extensionsFile)
 			}
 		}
-	}
+	})
 	for key := range notExtensions {
 		if !seen[key] {
 			t.Errorf("notExtensions lists %s, which no shipped package declares", key)
@@ -67,33 +64,32 @@ func TestExtensionsAreDeclaredInOneFile(t *testing.T) {
 	}
 }
 
-// pluggableTypes returns the exported interfaces and function types that the
-// non-test files of dir declare, each with the file that declares it. A
-// function type whose name ends in Option is left out.
-func pluggableTypes(t *testing.T, dir string) map[string]string {
+// eachFile calls visit with every non-test file of the packages pkgs.
+func eachFile(t *testing.T, pkgs []string, visit func(pkg string, file layercheck.File)) {
 	t.Helper()
-	out := map[string]string{}
-	paths, err := filepath.Glob(filepath.Join(dir, "*.go"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, path := range paths {
-		if strings.HasSuffix(path, "_test.go") {
-			continue
-		}
-		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+	for _, pkg := range pkgs {
+		files, err := layercheck.Files(token.NewFileSet(), filepath.Join(moduleRoot(t), pkg))
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, decl := range file.Decls {
-			gen, ok := decl.(*ast.GenDecl)
-			if !ok {
-				continue
-			}
-			for _, spec := range gen.Specs {
-				if name, ok := pluggable(spec); ok {
-					out[name] = filepath.Base(path)
-				}
+		for _, file := range files {
+			visit(pkg, file)
+		}
+	}
+}
+
+// pluggableTypes returns the exported interfaces and function types that file
+// declares. A function type whose name ends in Option is left out.
+func pluggableTypes(file *ast.File) []string {
+	var out []string
+	for _, decl := range file.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			if name, ok := pluggable(spec); ok {
+				out = append(out, name)
 			}
 		}
 	}
@@ -119,22 +115,21 @@ func pluggable(spec ast.Spec) (string, bool) {
 // The check sees an interface outside extensions.go, and leaves an Option out.
 func TestPluggableTypes(t *testing.T) {
 	t.Parallel()
-	found := pluggableTypes(t, filepath.Join(moduleRoot(t), "core"))
-	for name, file := range map[string]string{"ContextBuilder": extensionsFile, "TurnStopper": extensionsFile, "Event": "events.go", "ContextBuilderFunc": "context.go"} {
+	found := map[string]string{}
+	eachFile(t, []string{"core", "models"}, func(pkg string, file layercheck.File) {
+		for _, name := range pluggableTypes(file.File) {
+			found[pkg+"."+name] = file.Name
+		}
+	})
+	for name, file := range map[string]string{
+		"core.ContextBuilder": extensionsFile, "core.TurnStopper": extensionsFile, "core.Event": "events.go", "core.ContextBuilderFunc": "context.go",
+		"models.Model": extensionsFile, "models.ToolProgressFunc": "tool.go",
+		"core.Model":         "", // An alias names a declaration of another package, and is not one.
+		"core.SessionOption": "", // An Option is a setting.
+	} {
 		if found[name] != file {
 			t.Errorf("%s is declared in %q, want %q", name, found[name], file)
 		}
-	}
-	// An alias names a declaration of another package, and is not one.
-	if file, ok := found["Model"]; ok {
-		t.Errorf("the alias Model is found in %s", file)
-	}
-	inModels := pluggableTypes(t, filepath.Join(moduleRoot(t), "models"))
-	if inModels["Model"] != extensionsFile || inModels["ToolProgressFunc"] != "tool.go" {
-		t.Errorf("models: Model in %q, ToolProgressFunc in %q", inModels["Model"], inModels["ToolProgressFunc"])
-	}
-	if _, ok := found["SessionOption"]; ok {
-		t.Error("an Option is a setting, and must not be found")
 	}
 }
 
