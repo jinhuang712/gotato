@@ -130,7 +130,7 @@ func (p *contextPage) contextMessageRow(m contextMessage) {
 func (p *contextPage) contextMessageHead(m contextMessage, open *ui.Signal[bool]) {
 	a := p.a
 	ui.Row().Style(s.Height(controlHeight), s.Gap(gapTight)).Children(func() {
-		a.foldMark(open)
+		a.foldMark(open, iconSize)
 		a.figures(m.role, a.look.text2).Style(s.Padding(1, gapTight), s.Radius(radiusPick), s.Background(a.look.fill2))
 		ui.Text(m.index).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.FontFeatures("tnum"), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		a.figures("~"+thousands(m.tokens)+" tok", a.look.muted)

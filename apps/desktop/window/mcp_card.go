@@ -14,7 +14,7 @@ var (
 	iconPower  = icon(`<path d="M8 2.1v5.4M4.6 4.1a5.3 5.3 0 1 0 6.8 0"/>`)
 )
 
-// mcpTitle names the card of the MCP servers.
+// mcpTitle names the MCP servers: their card and their page of Settings.
 const mcpTitle = "MCP servers"
 
 // mcpCard is the card of the shared MCP servers: how many are connected and how
@@ -54,7 +54,7 @@ func (v *mcpView) tally(m mcpSummary) tally {
 func (v *mcpView) lineWidth() float32 {
 	m := mcpSummaryOf(v.here())
 	t := v.tally(m)
-	return iconSize + kindGap + 2*kindApart + textWidth("MCP", sizeCaption) + textWidth(m.ratio(), sizeCaption) + textWidth(strconv.Itoa(t.n), sizeCaption)
+	return iconSize + kindGap + 2*gapLoose + textWidth("MCP", sizeCaption) + textWidth(m.ratio(), sizeCaption) + textWidth(strconv.Itoa(t.n), sizeCaption)
 }
 
 // The sizes of the medium and the large card, in points, and the shares of the
@@ -96,8 +96,7 @@ func (v *mcpView) smallCard(card CardPref, m mcpSummary) {
 	a := v.a
 	t := v.tally(m)
 	if card.Place == placeComposer {
-		ui.Row().Style(s.Height(s.Fill), s.Align(s.Center), s.Gap(kindApart)).Children(func() {
-			a.figures("MCP", a.look.text2).Style(s.Grow(1))
+		a.oneLine("MCP", func() {
 			a.figures(m.ratio(), a.look.text2).Tooltip(m.ratio() + " connected")
 			a.tallyCell(t, iconSize, kindGap)
 		})

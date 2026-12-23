@@ -109,7 +109,7 @@ func (p *contextPage) historyItem(it *timeline.Item) {
 			a.label("#" + strconv.Itoa(cp.Segment))
 		}
 		ui.Text(fineThousands(cp.TokensBefore)+" → "+fineThousands(cp.TokensAfter)).Style(s.FontSize(sizeCaption), s.FontFeatures("tnum"), s.TextColor(a.look.text2), s.SingleLine(true))
-		a.foldMark(open)
+		a.foldMark(open, iconSize)
 	})
 	if rows.target == it.ID {
 		rows.target = ""

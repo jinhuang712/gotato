@@ -65,7 +65,7 @@ func (v *mcpView) page() {
 			list := v.list.Get()
 			if len(list.Servers) == 0 {
 				a.settingsBlock("empty", func() {
-					ui.Row().Style(s.Height(askRowHeight), s.Align(s.Center)).Children(func() {
+					ui.Row().Style(s.Height(actionRowHeight), s.Align(s.Center)).Children(func() {
 						ui.Text("No servers configured").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.Grow(1))
 						a.textButton("mcp-ask", mcpAsk, iconCompose, nil).OnClick(v.askAgent)
 					})
@@ -89,7 +89,7 @@ func (v *mcpView) actions(list contract.MCPServerList) {
 			a.figures(mcpTokenLabel(estimateMCP(list).total), a.look.text2)
 			a.mark(iconChevronRight, a.look.muted, noteIcon)
 		})
-		a.askButton("mcp-ask", iconCompose, mcpAsk, v.askAgent)
+		a.settingsAction("mcp-ask", iconCompose, mcpAsk, v.askAgent, nil)
 	})
 }
 

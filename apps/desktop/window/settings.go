@@ -50,13 +50,13 @@ var settingsPages = [...]struct {
 	pageModels: {name: "Models", icon: iconModels, build: func(a *App) { a.models.modelsPage() }, end: func(a *App) {
 		ui.Row().Style(s.Margin(0, rowEnd, 0, 0)).Children(a.models.modelsMenu)
 	}},
-	pageMCP:        {name: "MCP servers", icon: iconToolOther, build: func(a *App) { a.mcp.page() }},
+	pageMCP:        {name: mcpTitle, icon: iconToolOther, build: func(a *App) { a.mcp.page() }},
 	pageRules:      {name: "Rules", icon: iconRule, build: func(a *App) { a.rules.rulesPage() }},
 	pageAppearance: {name: "Appearance", icon: iconTheme, build: func(a *App) { blockPage(settingsRowInset, a.appearancePage) }},
 	pageKeymap:     {name: "Keymap", icon: iconKeys, build: func(a *App) { blockPage(0, a.shortcutsPage) }},
 	pageAbout:      {name: "About", icon: iconAbout, build: func(a *App) { blockPage(settingsRowInset, a.aboutPage) }},
 	pageMCPUse: {name: "MCP context", build: func(a *App) { a.mcp.context() }, lead: func(a *App) {
-		a.iconButton("mcp-back", iconChevronLeft, "Back to MCP servers").OnClick(func() { a.panes.showPage(pageMCP) })
+		a.iconButton("mcp-back", iconChevronLeft, "Back to "+mcpTitle).OnClick(func() { a.panes.showPage(pageMCP) })
 	}, end: func(a *App) { a.mcp.groupChoice() }},
 }
 

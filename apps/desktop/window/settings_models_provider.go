@@ -71,7 +71,7 @@ func (m *modelsView) providersPart() {
 		a.plainBlock("to-connect", func() {
 			ui.For(m.popularProviders, providerID, m.providerRow)
 			m.findRow()
-			a.askButton("ask", iconCompose, "Something else? Ask the agent", m.askTheAgent)
+			a.settingsAction("ask", iconCompose, "Something else? Ask the agent", m.askTheAgent, nil)
 		})
 	})
 }
@@ -258,14 +258,14 @@ func (m *modelsView) keyField(p contract.ProviderInfo) {
 func (m *modelsView) findRow() {
 	a := m.a
 	ui.Show(m.providerSearch.open, func() {
-		ui.Row().Key("find").Style(s.Height(askRowHeight), s.Padding(0, rowEnd, 0, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
-			a.askIcon(iconSearch)
+		ui.Row().Key("find").Style(s.Height(actionRowHeight), s.Padding(0, rowEnd, 0, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
+			a.rowIcon(iconSearch)
 			a.field("find-field", m.providerSearch.text, "Search the providers").AutoFocus().Style(s.Grow(1)).Label("Search the providers")
 			a.textButton("find-cancel", "Cancel", nil, nil).Style(s.NoShrink(true)).OnClick(m.providerSearch.close)
 		})
 		ui.For(m.foundProviders, providerID, m.providerRow)
 	}, func() {
-		a.askButton("find-open", iconSearch, "Find another provider", m.providerSearch.show)
+		a.settingsAction("find-open", iconSearch, "Find another provider", m.providerSearch.show, nil)
 	})
 }
 

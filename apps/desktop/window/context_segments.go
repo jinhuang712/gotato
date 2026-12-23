@@ -130,7 +130,7 @@ func (p *contextPage) segmentRow(seg timeline.Segment) {
 			name := "Original #" + strconv.Itoa(m.Number)
 			show := rows.row(number + name)
 			a.foldButton("segment-"+number+"-"+name, name, show).Style(s.Height(controlHeight)).Children(func() {
-				a.foldMark(show)
+				a.foldMark(show, iconSize)
 				a.label("#" + strconv.Itoa(m.Number))
 				inspectionName(segmentTitle(m.Recap))
 				a.label(p.segmentSpan(m.From, m.To)).Style(s.MinWidth(0))

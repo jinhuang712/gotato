@@ -165,7 +165,7 @@ func (v *costView) contentLine(series *costSeries, content costContent, open *ui
 		v.mark(content.mark, v.look.text2, iconSize)
 		ui.Text(content.name).Style(s.FontSize(sizeUI), s.SingleLine(true))
 		if open != nil {
-			v.foldMark(open)
+			v.foldMark(open, iconSize)
 		}
 	})
 	v.contentTrack(series, content, contentBar)

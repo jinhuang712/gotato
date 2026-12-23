@@ -190,9 +190,10 @@ func (*kit) foldButton(key, label string, open *ui.Signal[bool]) ui.Element {
 		OnClick(func() { open.Set(!open.Peek()) })
 }
 
-// foldMark builds the chevron of a foldButton, down while it is open.
-func (k *kit) foldMark(open *ui.Signal[bool]) {
-	ui.Show(open.Get, func() { k.mark(iconChevronDown, k.look.muted, iconSize) }, func() { k.mark(iconChevronRight, k.look.muted, iconSize) })
+// foldMark builds the chevron of a line that opens what lies under it: down while
+// that is open, and to the right while not.
+func (k *kit) foldMark(open ui.Reader[bool], size float32) {
+	ui.Show(open.Get, func() { k.mark(iconChevronDown, k.look.muted, size) }, func() { k.mark(iconChevronRight, k.look.muted, size) })
 }
 
 // openChevron builds the mark of a button that opens a panel: it points down

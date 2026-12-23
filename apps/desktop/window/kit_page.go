@@ -82,7 +82,7 @@ func (k *kit) inspectionRow(key, title string, open *ui.Signal[bool], line, body
 	row := k.foldButton(key, title, open).Style(s.Height(contextRowHeight), s.Padding(0, inspectionInset), s.Margin(0, -inspectionInset), s.Gap(contextRowGap))
 	row.Children(func() {
 		line()
-		k.foldMark(open)
+		k.foldMark(open, iconSize)
 	})
 	ui.Show(open.Get, func() {
 		k.block().Style(s.Radius(radiusControl), s.Padding(cardPadY, cardPadX), s.Margin(gapTight/2, 0, inspectionInset, 0), s.Gap(gapTight)).Children(body)

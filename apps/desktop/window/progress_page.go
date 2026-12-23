@@ -214,6 +214,6 @@ func (v *progressView) completedToggle(count func() int, unfolded *ui.Signal[boo
 	row.Style(s.Height(controlHeight), s.AlignSelf(s.Start), s.Padding(0, inspectionInset), s.Margin(0, -inspectionInset)).Children(func() {
 		ui.Text("Completed").Style(s.FontSize(headingSize), s.TextColor(v.look.text2), s.SingleLine(true))
 		ui.Text(func() string { return strconv.Itoa(count()) }).Style(s.FontSize(sizeCaption), s.TextColor(v.look.muted), s.SingleLine(true), s.FontFeatures("tnum"))
-		v.foldMark(unfolded)
+		v.foldMark(unfolded, iconSize)
 	})
 }

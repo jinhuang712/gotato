@@ -39,11 +39,11 @@ func (k *keptRules) rulesPage() {
 	ui.Column().Style(s.Margin(settingsRowInset, 0, 0, 0), s.Gap(settingsGroupGap)).Children(func() {
 		a.plainBlock("rules-settings", func() {
 			k.suggestRow(f)
-			a.askButton("rules-ask", iconCompose, rulesAsk, func() { a.askAgent(rulesDraftText) })
+			a.settingsAction("rules-ask", iconCompose, rulesAsk, func() { a.askAgent(rulesDraftText) }, nil)
 		})
 		ui.Show(k.none, func() {
 			a.settingsBlock("no-rules", func() {
-				ui.Row().Style(s.Height(askRowHeight), s.Align(s.Center)).Children(func() {
+				ui.Row().Style(s.Height(actionRowHeight), s.Align(s.Center)).Children(func() {
 					ui.Text("No rules yet").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2))
 				})
 			})
@@ -87,7 +87,7 @@ func (k *keptRules) shortIn(text string) string {
 func (k *keptRules) suggestRow(f *form) {
 	a := k.a
 	ui.Row().Style(s.Padding(gapLoose, rowEnd, gapLoose, rowStart), s.Gap(rowGap), s.Align(s.Center), s.TextColor(a.look.text2)).Children(func() {
-		a.askIcon(iconChat)
+		a.rowIcon(iconChat)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Row().Style(s.Gap(gapLoose), s.Align(s.Center)).Children(func() {
 				ui.Text("Suggest rules").Style(s.FontSize(sizeUI), s.TextColor(a.look.text), s.SingleLine(true))

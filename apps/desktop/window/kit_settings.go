@@ -1,8 +1,7 @@
 package window
 
 import (
-	"unicode"
-	"unicode/utf8"
+	"cmp"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -33,10 +32,10 @@ const (
 	partHead = 32
 	labelRow = 30
 	labelPad = 6
-	// fieldHeight is the height of a text field, and askRowHeight that of a row
+	// fieldHeight is the height of a text field, and actionRowHeight that of a row
 	// that is one action.
-	fieldHeight  = 32
-	askRowHeight = 40
+	fieldHeight     = 32
+	actionRowHeight = 40
 	// providerMarkSize is the size of a provider's mark in a row.
 	providerMarkSize = 28
 )
@@ -91,36 +90,40 @@ func (k *kit) partLabel(name string) {
 	})
 }
 
+// settingFrame builds the row of a setting, as high as every other, whose parts
+// stand in line by align.
+func settingFrame(key string, align s.Alignment, parts func()) ui.Element {
+	return ui.Row().Key(key).Group().
+		Style(s.MinHeight(settingRowHeight), s.Padding(settingRowPad, 0, settingRowPad, 0), s.Gap(gapLoose*2), s.Align(align)).
+		Children(parts)
+}
+
 // settingRow builds one row of a group: its name on the left, what body
 // builds on the right, and at its end what end builds. The name and the first
 // line of the value share a baseline.
 func (*kit) settingRow(key, name string, body, end func()) ui.Element {
-	return ui.Row().Key(key).Group().
-		Style(s.MinHeight(settingRowHeight), s.Padding(settingRowPad, 0, settingRowPad, 0), s.Gap(gapLoose*2), s.Align(s.Baseline)).
-		Children(func() {
-			ui.Text(name).Style(s.FontSize(sizeUI), s.Width(settingRowName), s.NoShrink(true), s.MaxLines(2))
-			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(gapLoose)).Children(body)
-			end()
-		})
+	return settingFrame(key, s.Baseline, func() {
+		ui.Text(name).Style(s.FontSize(sizeUI), s.Width(settingRowName), s.NoShrink(true), s.MaxLines(2))
+		ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(gapLoose)).Children(body)
+		end()
+	})
 }
 
 // controlRow builds a row whose value is a control, which is centered on
 // the row's name and keeps its width: where the row is narrow, the name
 // takes two lines first.
 func (*kit) controlRow(key, name string, control func()) {
-	ui.Row().Key(key).Group().
-		Style(s.MinHeight(settingRowHeight), s.Padding(settingRowPad, 0, settingRowPad, 0), s.Gap(gapLoose*2), s.Align(s.Center)).
-		Children(func() {
-			ui.Text(name).Style(s.FontSize(sizeUI), s.Grow(1), s.MinWidth(settingRowNameLeast), s.MaxLines(2))
-			ui.Row().Style(s.NoShrink(true)).Children(control)
-		})
+	settingFrame(key, s.Center, func() {
+		ui.Text(name).Style(s.FontSize(sizeUI), s.Grow(1), s.MinWidth(settingRowNameLeast), s.MaxLines(2))
+		ui.Row().Style(s.NoShrink(true)).Children(control)
+	})
 }
 
 // aboutRow builds a row of About: its name, its value on one line, and its
 // actions, each centered on the row, so a row with a button and one without
 // hold their text at one height.
 func (k *kit) aboutRow(key, name string, value func(), actions ...rowAction) {
-	ui.Row().Key(key).Group().Style(s.MinHeight(settingRowHeight), s.Gap(gapLoose*2), s.Align(s.Center)).Children(func() {
+	settingFrame(key, s.Center, func() {
 		ui.Text(name).Style(s.FontSize(sizeUI), s.Width(settingRowName), s.NoShrink(true), s.SingleLine(true))
 		ui.Row().Style(s.Grow(1), s.MinWidth(0)).Children(value)
 		k.rowActions(key, k.look.text2, actions)
@@ -164,13 +167,15 @@ func (k *kit) rowActions(key string, quiet s.Color, actions []rowAction) {
 	})
 }
 
-// settingsAction aligns full-row actions on the Models and MCP pages.
+// settingsAction builds a row that is one action, with its icon where the rows
+// over it have the mark of a provider, and what end builds at its end, which may
+// be nil.
 func (k *kit) settingsAction(key string, svg *ui.SVG, label string, do, end func()) {
 	ui.ButtonBase().Key(key).Label(label).OnClick(do).
 		Style(s.TextColor(k.look.text2), s.Hover(s.TextColor(k.look.text))).
 		Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Height(askRowHeight), s.Padding(0, rowEnd, 0, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
-				k.askIcon(svg)
+			ui.Row().Style(s.Width(s.Fill), s.Height(actionRowHeight), s.Padding(0, rowEnd, 0, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
+				k.rowIcon(svg)
 				ui.Text(label).Style(s.FontSize(sizeUI), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 				if end != nil {
 					end()
@@ -179,13 +184,8 @@ func (k *kit) settingsAction(key string, svg *ui.SVG, label string, do, end func
 		})
 }
 
-// askButton is a Settings action without a trailing value.
-func (k *kit) askButton(key string, svg *ui.SVG, label string, do func()) {
-	k.settingsAction(key, svg, label, do, nil)
-}
-
-// askIcon builds an icon in the room of a provider's mark.
-func (*kit) askIcon(svg *ui.SVG) {
+// rowIcon builds an icon in the room of a provider's mark.
+func (*kit) rowIcon(svg *ui.SVG) {
 	ui.Box().Style(s.Width(providerMarkSize), s.Height(providerMarkSize), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 		ui.Icon(svg).Style(s.Width(iconSize), s.Height(iconSize))
 	})
@@ -211,12 +211,6 @@ func (k *kit) pageProblems(failed []*ui.Signal[string], inFiles func() []string)
 	})
 }
 
-// firstLetter is the first letter of a name, in upper case.
-func firstLetter(name string) string {
-	r, _ := utf8.DecodeRuneInString(name)
-	return string(unicode.ToUpper(r))
-}
-
 // providerMark builds the mark of a provider on a tile of the canvas, with a
 // hairline around it: the logo of its ID in the color of the text, or the
 // first letter of its name when it has no logo.
@@ -227,10 +221,7 @@ func (k *kit) providerMark(id, name string, size float32) {
 			ui.Icon(svg).Style(s.Width(size*markLogo), s.Height(size*markLogo), s.TextColor(k.look.text2), s.NoShrink(true))
 			return
 		}
-		letter := "?"
-		if name != "" {
-			letter = firstLetter(name)
-		}
-		ui.Text(letter).Style(s.FontSize(size*markLetter), s.FontWeight(weightMedium), s.TextColor(k.look.text2), s.SingleLine(true))
+		letter := []rune(cmp.Or(name, "?"))[0]
+		ui.Text(capitalized(string(letter))).Style(s.FontSize(size*markLetter), s.FontWeight(weightMedium), s.TextColor(k.look.text2), s.SingleLine(true))
 	})
 }

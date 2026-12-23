@@ -129,7 +129,7 @@ func (v *progressView) plan(p timeline.Plan, list planList) {
 	}
 	row.Children(func() {
 		line(row, p, list)
-		ui.Show(open.Get, func() { v.mark(iconChevronDown, v.look.muted, trendFigureIcon) }, func() { v.mark(iconChevronRight, v.look.muted, trendFigureIcon) })
+		v.foldMark(open, trendFigureIcon)
 	})
 	ui.Show(open.Get, func() { v.record(p, list) })
 }
