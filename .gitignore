@@ -36,6 +36,9 @@ gateway.yaml
 # Benchmark binary built by bench/refservice/footprint.sh
 /bench/refservice/refservice
 
+# The evaluation command, built where its source is
+/eval/cmd/gotato-eval/gotato-eval
+
 # The lint cache of this checkout (scripts/check.sh)
 /.cache/
 
