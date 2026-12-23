@@ -58,7 +58,7 @@ func TestPinRebuildsWhenAFileChanges(t *testing.T) {
 	if added == changed {
 		t.Fatal("a new skill kept the snapshot")
 	}
-	if _, ok := added.Skill("new"); !ok {
+	if _, ok := skillNamed(added, "new"); !ok {
 		t.Error("the new snapshot lacks the new skill")
 	}
 
@@ -66,8 +66,8 @@ func TestPinRebuildsWhenAFileChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	removed := current(t, r, l.workspace)
-	if removed == added || len(removed.Rules) != 0 {
-		t.Errorf("a removed rule file kept the snapshot: rules %+v", removed.Rules)
+	if removed == added || len(removed.InstructionFiles) != 0 {
+		t.Errorf("a removed rule file kept the snapshot: rules %+v", removed.InstructionFiles)
 	}
 }
 

@@ -14,10 +14,10 @@ func TestEmptyLayersGiveTheFixedInstruction(t *testing.T) {
 	snap := current(t, l.registry(), l.workspace)
 	wantGlobal := preamble + "\n\n" + collaborationSection + "\n\n" + toolsSection + "\n\n" + rulesSection + "\n\n" + environmentSection()
 	wantWorkspace := "<workspace>\n" + l.workspace + "\n</workspace>"
-	if snap.Instruction != wantGlobal || snap.WorkspaceContext != wantWorkspace || len(snap.Blocks) != 0 {
+	if snap.Instruction != wantGlobal || snap.WorkspaceContext != wantWorkspace {
 		t.Errorf("instruction =\n%s\nworkspace =\n%s\nwant\n%s\n---\n%s", snap.Instruction, snap.WorkspaceContext, wantGlobal, wantWorkspace)
 	}
-	if len(snap.Rules)+len(snap.Skills)+len(snap.Folders)+len(snap.Problems) != 0 {
+	if len(snap.InstructionFiles)+len(snap.Skills)+len(snap.Folders)+len(snap.Problems) != 0 {
 		t.Errorf("snapshot = %+v, want no rules, skills, folders or problems", snap)
 	}
 	if snap.Hash == "" || snap.Workspace != l.workspace {

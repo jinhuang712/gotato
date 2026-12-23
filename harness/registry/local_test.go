@@ -58,7 +58,7 @@ func TestAnUnreadableFileIsAProblem(t *testing.T) {
 	if len(snap.Problems) != 2 {
 		t.Errorf("problems = %v, want the rule and the skill", snap.Problems)
 	}
-	if len(snap.Rules) != 0 || len(snap.Skills) != 1 {
-		t.Errorf("rules %+v skills %+v, want no rule and the readable skill", snap.Rules, snap.Skills)
+	if len(snap.InstructionFiles) != 0 || len(snap.Skills) != 1 {
+		t.Errorf("rules %+v skills %+v, want no rule and the readable skill", snap.InstructionFiles, snap.Skills)
 	}
 }

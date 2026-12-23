@@ -57,12 +57,8 @@ func (s *Store) Get(layer Layer, rootDir, slug string) (Rule, string, error) {
 	if err != nil {
 		return Rule{}, "", err
 	}
-	parsed, err := Parse(string(data))
-	if err != nil {
-		return Rule{}, "", err
-	}
-	out := attachRuleMeta(parsed, layer, absRoot, path, slug)
-	return out, out.Revision, nil
+	out, err := parseSaved(string(data), layer, absRoot, path, slug)
+	return out, out.Revision, err
 }
 
 // Save writes an atomic rule file under a cross-process directory lock. What the
@@ -225,11 +221,7 @@ func keepWritten(old, formatted string) string {
 }
 
 func parseSaved(formatted string, layer Layer, absRoot, path, slug string) (Rule, error) {
-	parsed, err := Parse(formatted)
-	if err != nil {
-		return Rule{}, err
-	}
-	return attachRuleMeta(parsed, layer, absRoot, path, slug), nil
+	return File{Layer: layer, Source: absRoot, Slug: slug, Path: path, Content: formatted}.Rule()
 }
 
 func deleteLocked(root *os.Root, fileName, displayPath string, expectedRevision *string) error {
@@ -280,7 +272,7 @@ func setEnabledLocked(t enabledTarget) (Rule, error) {
 		return Rule{}, err
 	}
 	if parsed.Enabled == t.enabled {
-		return attachRuleMeta(parsed, t.layer, t.absRoot, t.path, t.slug), nil
+		return parseSaved(string(data), t.layer, t.absRoot, t.path, t.slug)
 	}
 	content, saved, err := t.patch(string(data))
 	if err != nil {

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jinhuang712/gotato/harness/rules"
 )
 
 // named is a layout with a named Workspace of two bound folders, whose
@@ -39,7 +41,7 @@ func (n *named) snapshot(t *testing.T) *Snapshot {
 
 // The rules of a named Workspace are the Global rules, its own, and those of
 // each bound folder in the order they are bound, all of a folder under
-// LayerFolder; a folder with no AGENTS.md gives its CLAUDE.md, and a file of
+// rules.LayerFolder; a folder with no AGENTS.md gives its CLAUDE.md, and a file of
 // white space gives no block.
 func TestNamedRulesComeInTheOrderOfTheLayers(t *testing.T) {
 	t.Helper()
@@ -50,20 +52,20 @@ func TestNamedRulesComeInTheOrderOfTheLayers(t *testing.T) {
 	writeFile(t, filepath.Join(n.two, "AGENTS.md"), "second")
 	snap := n.snapshot(t)
 	var got []string
-	for i, rule := range snap.Rules {
-		got = append(got, string(rule.Layer)+":"+snap.Blocks[i].Text)
+	for i, rule := range snap.InstructionFiles {
+		got = append(got, string(rule.Layer)+":"+blocksOf(snap)[i].Body)
 	}
 	if want := "global:global workspace:own folder:first folder:second"; strings.Join(got, " ") != want {
 		t.Errorf("rules = %v, want %s", got, want)
 	}
-	if snap.Rules[2].Path != filepath.Join(n.one, "CLAUDE.md") {
-		t.Errorf("the rule of the first folder is at %s", snap.Rules[2].Path)
+	if snap.InstructionFiles[2].Path != filepath.Join(n.one, "CLAUDE.md") {
+		t.Errorf("the rule of the first folder is at %s", snap.InstructionFiles[2].Path)
 	}
 
 	writeFile(t, filepath.Join(n.workspace, "AGENTS.md"), " \n\t\n")
 	blank := n.snapshot(t)
-	if len(blank.Rules) != 3 || len(blank.Blocks) != 3 {
-		t.Errorf("a rule file of white space left %d rules and %d blocks, want 3 and 3", len(blank.Rules), len(blank.Blocks))
+	if len(blank.InstructionFiles) != 3 || len(blocksOf(blank)) != 3 {
+		t.Errorf("a rule file of white space left %d rules and %d blocks, want 3 and 3", len(blank.InstructionFiles), len(blocksOf(blank)))
 	}
 }
 
@@ -82,12 +84,12 @@ func TestNamedSkillsOfAFolderWin(t *testing.T) {
 	addSkill(n.one, "flow", "first folder")
 	addSkill(n.two, "flow", "second folder")
 	snap := n.snapshot(t)
-	for name, want := range map[string]Layer{"note": LayerWorkspace, "only": LayerGlobal, "flow": LayerFolder} {
-		if got, ok := snap.Skill(name); !ok || got.Layer != want {
+	for name, want := range map[string]rules.Layer{"note": rules.LayerWorkspace, "only": rules.LayerGlobal, "flow": rules.LayerFolder} {
+		if got, ok := skillNamed(snap, name); !ok || got.Layer != want {
 			t.Errorf("skill %s = %+v, want one of layer %s", name, got, want)
 		}
 	}
-	if flow, _ := snap.Skill("flow"); flow.Description != "first folder" {
+	if flow, _ := skillNamed(snap, "flow"); flow.Description != "first folder" {
 		t.Errorf("flow comes from %q, want the first folder", flow.Description)
 	}
 	if len(snap.Problems) != 1 || !strings.Contains(snap.Problems[0], filepath.Join(n.two, ".gotato")) || !strings.Contains(snap.Problems[0], "flow") {
@@ -128,8 +130,8 @@ func TestNamedMissingFolderIsMarked(t *testing.T) {
 	writeFile(t, filepath.Join(n.two, "AGENTS.md"), "second")
 	n.now.Folders[0].Missing = true
 	snap := n.snapshot(t)
-	if len(snap.Rules) != 1 {
-		t.Errorf("rules = %+v, want the second folder's alone", snap.Rules)
+	if len(snap.InstructionFiles) != 1 {
+		t.Errorf("rules = %+v, want the second folder's alone", snap.InstructionFiles)
 	}
 	if want := "- " + n.one + " (not there now)\n- " + n.two + "\n"; !strings.Contains(snap.WorkspaceSection, want) {
 		t.Errorf("the workspace section does not mark the missing folder:\n%s", snap.WorkspaceSection)
@@ -198,7 +200,7 @@ func TestNamedChangesCountAtTheNextPin(t *testing.T) {
 	}
 	before := n.snapshot(t)
 	writeFile(t, filepath.Join(n.one, "AGENTS.md"), "new rule")
-	if after := n.snapshot(t); after == before || len(after.Rules) != 1 {
+	if after := n.snapshot(t); after == before || len(after.InstructionFiles) != 1 {
 		t.Error("a rule of a bound folder did not rebuild the snapshot")
 	}
 }

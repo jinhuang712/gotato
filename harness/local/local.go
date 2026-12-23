@@ -300,8 +300,8 @@ func versionsWith(reg *registry.Registry) func(models.SessionID) harness.Version
 			Workspace:       snap.WorkspaceVersion,
 			Folders:         snap.FolderVersion,
 			ContextHash:     snap.Hash,
-			Rules:           snap.RuleVersions,
-			AtomicRules:     snap.AtomicRuleVersions,
+			Rules:           snap.InstructionVersions,
+			AtomicRules:     snap.RuleVersions,
 			PathRules:       snap.PathRuleVersions,
 			Skills:          snap.SkillVersions,
 			WorkspaceText:   snap.WorkspaceSection,
@@ -309,7 +309,7 @@ func versionsWith(reg *registry.Registry) func(models.SessionID) harness.Version
 			SkillsText:      snap.SkillsText,
 			ContextText:     snap.WorkspaceContext,
 			RuleTexts:       snapshotRuleTexts(snap),
-			AtomicRuleItems: snapshotAtomicItems(snap, snap.AtomicRuleVersions),
+			AtomicRuleItems: snapshotAtomicItems(snap, snap.RuleVersions),
 			PathRuleItems:   snapshotAtomicItems(snap, snap.PathRuleVersions),
 			SkillDescs:      snapshotSkillDescs(snap),
 		}
@@ -317,20 +317,19 @@ func versionsWith(reg *registry.Registry) func(models.SessionID) harness.Version
 }
 
 func snapshotRuleTexts(snap *registry.Snapshot) map[string]string {
-	out := make(map[string]string, len(snap.Rules))
-	for _, r := range snap.Rules {
-		if body, ok := snap.RuleBody(r.Path); ok {
-			out[r.Path] = body
-		}
+	out := make(map[string]string, len(snap.InstructionFiles))
+	for _, f := range snap.InstructionFiles {
+		out[f.Path] = f.Text
 	}
 	return out
 }
 
+// snapshotAtomicItems are the rules of the snapshot that versions names by key.
 func snapshotAtomicItems(snap *registry.Snapshot, versions map[string]string) map[string]rules.Rule {
 	out := make(map[string]rules.Rule, len(versions))
-	for key := range versions {
-		if r, ok := snap.AtomicRule(key); ok {
-			out[key] = r
+	for _, r := range snap.Rules {
+		if _, ok := versions[r.Key]; ok {
+			out[r.Key] = r.Clone()
 		}
 	}
 	return out
@@ -364,8 +363,8 @@ func describeWith(reg *registry.Registry, outside *web.Web) func(string) ([]cont
 		if err != nil {
 			return nil, nil, []string{err.Error()}
 		}
-		ruleInfos := make([]contract.RuleInfo, len(snap.Rules))
-		for i, r := range snap.Rules {
+		ruleInfos := make([]contract.RuleInfo, len(snap.InstructionFiles))
+		for i, r := range snap.InstructionFiles {
 			ruleInfos[i] = contract.RuleInfo{Layer: string(r.Layer), Path: r.Path, Bytes: int(r.Bytes)}
 		}
 		skillInfos := make([]contract.SkillInfo, len(snap.Skills))

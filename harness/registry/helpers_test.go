@@ -1,10 +1,14 @@
 package registry
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // layout is a Global directory and a workspace, both empty, for one test.
@@ -66,4 +70,26 @@ func current(t *testing.T, r *Registry, workspace string) *Snapshot {
 		t.Fatalf("Current: %v", err)
 	}
 	return snap
+}
+
+func skillNamed(snap *Snapshot, name string) (Skill, bool) {
+	i := slices.IndexFunc(snap.Skills, func(s Skill) bool { return s.Name == name })
+	if i < 0 {
+		return Skill{}, false
+	}
+	return snap.Skills[i], true
+}
+
+func bodyOf(snap *Snapshot, name string) (string, error) {
+	skill, ok := skillNamed(snap, name)
+	if !ok {
+		return "", errors.New("no skill named " + name)
+	}
+	return skill.Body, nil
+}
+
+// blocksOf are the files of instructions as the model reads them.
+func blocksOf(snap *Snapshot) []contract.RuleBlock {
+	blocks, _ := contract.ReadRuleBlocks(snap.WorkspaceContext)
+	return blocks
 }

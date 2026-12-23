@@ -29,7 +29,7 @@ func TestASkillIsReadAsItsAuthorWroteIt(t *testing.T) {
 		"a colon in a text": {"---\ndescription: Use when: it is so\n---\nbody\n", "dir", "Use when: it is so"},
 	} {
 		snap, got := skillOf(t, c.content)
-		body, err := snap.SkillBody(c.name)
+		body, err := bodyOf(snap, c.name)
 		if got.Name != c.name || got.Description != c.description || err != nil || body != "body\n" || len(snap.Problems) != 0 {
 			t.Errorf("%s: skill %+v with the body %q, %v and the problems %q", name, got, body, err, snap.Problems)
 		}

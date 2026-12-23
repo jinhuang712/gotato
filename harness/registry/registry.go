@@ -1,23 +1,20 @@
-// Package registry compiles the harness's configuration files (the rules
-// every request carries and the skills the model loads when it needs one)
-// into an immutable Snapshot per workspace. A Run pins one Snapshot from its
-// start to its end, so its instruction never changes under it and the
-// provider's prompt cache holds. A named Workspace is a workspace whose
-// Snapshot also carries the rules and skills of the folders it binds. A change on disk counts at the next Pin: the
-// Registry compares the files then, with no reload command and no watcher.
+// Package registry compiles what the person wrote for the Agent (files of
+// instructions, rules, and the skills the model loads when it needs one) into an
+// immutable Snapshot per workspace. A Run pins one Snapshot from its start to its
+// end, so its instruction never changes under it and the provider's prompt cache
+// holds. A named Workspace is a workspace whose Snapshot also carries what the
+// folders it binds hold.
+//
+// A Source describes a workspace by its documents: the files of the desk, or the
+// store of a service. The Registry reads it at each Pin and compiles anew when a
+// document changed, with no reload command and no watcher.
 package registry
 
 import (
-	"context"
 	"fmt"
-	"os"
-	"path/filepath"
-	"slices"
 	"sync"
 	"sync/atomic"
 
-	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -31,9 +28,9 @@ type Config struct {
 	// so a change of what a Workspace binds counts at the next Run. Nil means
 	// no workspace is named.
 	Named func(workspace string) (Named, bool)
-	// Source loads rules and skills for a workspace from an external store
-	// (such as a database) instead of scanning the local filesystem. When set,
-	// workspace strings are passed verbatim without os.Stat.
+	// Source describes a workspace from an external store (such as a database).
+	// Nil reads the files under GlobalDir and in the workspace, which is then
+	// the real path of a directory.
 	Source Source
 	// BaseInstruction overrides GlobalInstruction() as the static top-level
 	// system instruction shared across all Sessions. Empty uses
@@ -58,6 +55,7 @@ const (
 // Snapshot each Session's Run holds.
 type Registry struct {
 	cfg        Config
+	source     Source
 	mu         sync.Mutex
 	workspaces map[string]*workspaceEntry
 	pins       map[models.SessionID]*pinned
@@ -81,12 +79,15 @@ type pinned struct {
 
 // New returns a Registry over cfg.
 func New(cfg Config) *Registry {
-	return &Registry{cfg: cfg, workspaces: map[string]*workspaceEntry{}, pins: map[models.SessionID]*pinned{}, last: map[models.SessionID]*Snapshot{}}
+	source := cfg.Source
+	if source == nil {
+		source = localSource{globalDir: cfg.GlobalDir, named: cfg.Named}
+	}
+	return &Registry{cfg: cfg, source: source, workspaces: map[string]*workspaceEntry{}, pins: map[models.SessionID]*pinned{}, last: map[models.SessionID]*Snapshot{}}
 }
 
-// Pin gives the Snapshot for a workspace, rebuilt first when a file it was
-// built from changed (each file's size and modification time, and the set of
-// files), and counts one reader. The Session's pin replaces the one it had.
+// Pin gives the Snapshot for a workspace, compiled anew first when a document it
+// was made of changed, and counts one reader. The Session's pin replaces the one it had.
 // release is idempotent.
 func (r *Registry) Pin(session models.SessionID, workspace string) (snap *Snapshot, release func(), err error) {
 	snap, err = r.Current(workspace)
@@ -139,6 +140,10 @@ func (r *Registry) Forget(session models.SessionID) {
 	r.mu.Unlock()
 }
 
+// pruneLastLocked drops the last Snapshot of Sessions that no Run holds, over
+// the bound.
+//
+// [LIVENESS] a Daemon that serves many Sessions keeps a bounded number of them. A Session whose Snapshot went goes on with the base instruction until its next pin.
 func (r *Registry) pruneLastLocked(keep models.SessionID) {
 	if len(r.last) <= maxLastSnapshots {
 		return
@@ -170,80 +175,21 @@ func (r *Registry) Held(session models.SessionID) *Snapshot {
 // Current builds or reuses the Snapshot of a workspace without pinning it,
 // for a settings view.
 func (r *Registry) Current(workspace string) (*Snapshot, error) {
-	if r.cfg.Source != nil {
-		return r.currentFromSource(workspace)
-	}
-	if workspace == "" {
-		return r.currentUnbound(), nil
-	}
-	abs, err := resolveWorkspaceDir(workspace)
-	if err != nil {
-		return nil, err
-	}
-	return r.currentLocal(abs), nil
-}
-
-func resolveWorkspaceDir(workspace string) (string, error) {
-	abs, err := filepath.Abs(workspace)
-	if err != nil {
-		return "", fmt.Errorf("registry: resolve workspace %q: %w", workspace, err)
-	}
-	info, err := os.Stat(abs)
-	if err != nil {
-		return "", fmt.Errorf("registry: open workspace: %w", err)
-	}
-	// [CONTRACT] a workspace is a directory.
-	if !info.IsDir() {
-		return "", fmt.Errorf("registry: workspace %s is not a directory", abs)
-	}
-	return abs, nil
-}
-
-func (r *Registry) currentUnbound() *Snapshot {
-	entry := r.entry("")
+	entry := r.entry(workspace)
 	entry.build.Lock()
 	defer entry.build.Unlock()
-	sc := scanAll(r.cfg.GlobalDir, "", nil)
-	stamp := r.cfg.DefaultWorkspace + "\x00" + sc.stamp()
-	if cur := entry.current.Load(); cur != nil && cur.stamp == stamp {
-		r.recordWorkspace("", entry)
-		return cur
+	data, err := r.source.Load(workspace)
+	if err != nil {
+		r.dropEmptyWorkspace(workspace, entry)
+		return nil, fmt.Errorf("registry: load workspace %q: %w", workspace, err)
 	}
-	snap := build("", r.baseInstruction(), r.cfg.DefaultWorkspace, sc)
-	snap.stamp = stamp
-	entry.current.Store(snap)
-	r.recordWorkspace("", entry)
-	return snap
-}
-
-func (r *Registry) currentLocal(abs string) *Snapshot {
-	entry := r.entry(abs)
-	entry.build.Lock()
-	defer entry.build.Unlock()
-	sc := scanAll(r.cfg.GlobalDir, abs, r.named(abs))
-	if cur := entry.current.Load(); cur != nil && cur.stamp == sc.stamp() {
-		r.recordWorkspace(abs, entry)
-		return cur
+	snap, stamp := entry.current.Load(), data.stamp()
+	if snap == nil || snap.stamp != stamp {
+		snap = r.compile(workspace, stamp, data)
+		entry.current.Store(snap)
 	}
-	snap := build(abs, r.baseInstruction(), r.cfg.DefaultWorkspace, sc)
-	entry.current.Store(snap)
-	r.recordWorkspace(abs, entry)
-	return snap
-}
-
-func (r *Registry) baseInstruction() string {
-	if r.cfg.BaseInstruction != "" {
-		return r.cfg.BaseInstruction
-	}
-	return GlobalInstruction()
-}
-
-// instructionOf returns the instruction of session.
-func (r *Registry) instructionOf(session models.SessionID) string {
-	if r.cfg.BaseInstruction == "" && r.cfg.Subagents != nil && !r.cfg.Subagents(session) {
-		return instructionWithoutSubagents()
-	}
-	return r.baseInstruction()
+	r.keepWorkspace(workspace, entry)
+	return snap, nil
 }
 
 func (r *Registry) entry(workspace string) *workspaceEntry {
@@ -257,7 +203,11 @@ func (r *Registry) entry(workspace string) *workspaceEntry {
 	return entry
 }
 
-func (r *Registry) recordWorkspace(workspace string, entry *workspaceEntry) {
+// keepWorkspace puts entry back in the map, from which another workspace may have
+// dropped it while it had no Snapshot in use, and drops idle ones over the bound.
+//
+// [LIVENESS] a Daemon that serves many workspaces keeps a bounded number of Snapshots. Which idle one goes does not matter, since it is compiled again when it is asked for.
+func (r *Registry) keepWorkspace(workspace string, entry *workspaceEntry) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.workspaces[workspace] = entry
@@ -277,74 +227,12 @@ func (r *Registry) recordWorkspace(workspace string, entry *workspaceEntry) {
 	}
 }
 
+// dropEmptyWorkspace forgets a workspace that never loaded, so a name that does
+// not exist leaves nothing behind.
 func (r *Registry) dropEmptyWorkspace(workspace string, entry *workspaceEntry) {
 	r.mu.Lock()
 	if r.workspaces[workspace] == entry && entry.current.Load() == nil {
 		delete(r.workspaces, workspace)
 	}
 	r.mu.Unlock()
-}
-
-// ContextBuilder puts the static global instruction in front of every request
-// of a pinned Session, leaving workspace binding, rules, folder instructions,
-// and skills to the Session's append-only context stream so the top-level
-// prefix stays invariant across workspaces, hot reloads, and compactions. A
-// Session that never pinned keeps the instruction the request came with.
-func (r *Registry) ContextBuilder() core.ContextBuilder {
-	base := core.FullHistoryContext()
-	return core.ContextBuilderFunc(func(ctx context.Context, snapshot core.ContextSnapshot) (core.ModelContext, error) {
-		built, err := base.Build(ctx, snapshot)
-		if err != nil {
-			return built, err
-		}
-		if r.Held(snapshot.SessionID) != nil {
-			built.SystemInstructions, built.System = r.instructionOf(snapshot.SessionID), nil
-		} else if built.SystemInstructions == "" && len(built.System) == 0 && len(snapshot.Messages) > 0 {
-			built.SystemInstructions = r.instructionOf(snapshot.SessionID)
-		}
-		built.Messages = leadWithSetting(built.Messages)
-		return built, nil
-	})
-}
-
-// leadWithSetting moves the notices that say what a Session works with ahead of
-// the prompt they were committed after. The model then answers the prompt last,
-// and Sessions in the same workspace share a byte-identical prefix up to their
-// first prompt. A notice stands behind its prompt before a request holds either,
-// so no request changes what an earlier one sent.
-func leadWithSetting(msgs []models.Message) []models.Message {
-	out := slices.Clone(msgs)
-	for i := 0; i < len(out); i++ {
-		if !isPrompt(out[i]) {
-			continue
-		}
-		prompt, end := out[i], i+1
-		for end < len(out) && isSetting(out[end]) {
-			end++
-		}
-		copy(out[i:], out[i+1:end])
-		i = end - 1
-		out[i] = prompt
-	}
-	return out
-}
-
-// isSetting reports whether m is a notice of the workspace or of the tools.
-func isSetting(m models.Message) bool {
-	return m.Role == models.RoleNotice && m.Notice != nil &&
-		(m.Notice.Kind == contract.LetterWorkspaceContext || m.Notice.Kind == contract.LetterToolsOffered)
-}
-
-// isPrompt reports whether m is a message of the person, and not text the
-// runtime writes in a user turn.
-func isPrompt(m models.Message) bool {
-	if m.Role != models.RoleUser {
-		return false
-	}
-	for _, p := range m.Parts {
-		if _, tagged := p.Metadata[core.MetaTag]; tagged {
-			return false
-		}
-	}
-	return true
 }

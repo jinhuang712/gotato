@@ -17,10 +17,10 @@ func TestARunReadsTheSkillItPinned(t *testing.T) {
 	touch(t, path, 2)
 	fresh, releaseFresh := pin(t, r, "s2", l.workspace)
 	defer releaseFresh()
-	if body, _ := old.SkillBody("s"); body != "old body" {
+	if body, _ := bodyOf(old, "s"); body != "old body" {
 		t.Errorf("old snapshot body = %q, want old body", body)
 	}
-	if body, _ := fresh.SkillBody("s"); body != "the new body" {
+	if body, _ := bodyOf(fresh, "s"); body != "the new body" {
 		t.Errorf("new snapshot body = %q, want the new body", body)
 	}
 	if r.Pinned("s1") != old || r.Pinned("s2") != fresh {

@@ -17,7 +17,7 @@ import (
 
 const (
 	// rulesFile holds the rules of a Workspace, as in any folder.
-	rulesFile = "AGENTS.md"
+	rulesFile = contract.InstructionsFile
 	// maxNameRunes bounds a name, which the instruction repeats.
 	maxNameRunes = 80
 	// maxRulesBytes bounds the rules a change carries and reads back.

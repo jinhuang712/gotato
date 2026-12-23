@@ -33,11 +33,11 @@ func TestAtomicRulesScanAcrossLayersAndPreservedTimestampEdits(t *testing.T) {
 	snap1 := current(t, reg, l.workspace)
 
 	// Identical slugs across global, workspace, and bound folder all survive with unique keys.
-	if len(snap1.AtomicRules) != 3 {
-		t.Fatalf("AtomicRules = %d, want 3: %+v", len(snap1.AtomicRules), snap1.AtomicRules)
+	if len(snap1.Rules) != 3 {
+		t.Fatalf("Rules = %d, want 3: %+v", len(snap1.Rules), snap1.Rules)
 	}
-	if len(snap1.AtomicRuleVersions) != 3 {
-		t.Fatalf("AtomicRuleVersions = %d, want 3", len(snap1.AtomicRuleVersions))
+	if len(snap1.RuleVersions) != 3 {
+		t.Fatalf("RuleVersions = %d, want 3", len(snap1.RuleVersions))
 	}
 	if strings.Contains(snap1.WorkspaceContext, "Must not degrade.") {
 		t.Fatalf("invalid paths rule degraded into always-on:\n%s", snap1.WorkspaceContext)
@@ -79,8 +79,8 @@ func TestAtomicRulesScanAcrossLayersAndPreservedTimestampEdits(t *testing.T) {
 
 func TestCustomSourceAtomicRulesAndFallbackStamp(t *testing.T) {
 	data := WorkspaceData{
-		Rules: []RuleDoc{{Layer: LayerWorkspace, Path: "AGENTS.md", Text: "External instructions."}},
-		AtomicRules: []AtomicRuleDoc{
+		Instructions: []InstructionsDoc{{Layer: rules.LayerWorkspace, Path: "AGENTS.md", Text: "External instructions."}},
+		Rules: []rules.File{
 			{
 				Layer:   rules.LayerGlobal,
 				Source:  "tenant:1",
@@ -110,7 +110,7 @@ func TestCustomSourceAtomicRulesAndFallbackStamp(t *testing.T) {
 		t.Fatalf("PathRuleVersions = %v, want 1", snap1.PathRuleVersions)
 	}
 	// Mutating atomic rule content with empty caller Stamp must rebuild via fallback hash.
-	src.data.AtomicRules[0].Content = "---\nrequired: true\npriority: high\n---\nZero emoji allowed.\n"
+	src.data.Rules[0].Content = "---\nrequired: true\npriority: high\n---\nZero emoji allowed.\n"
 	snap2 := current(t, reg, "ws:42")
 	if snap2 == snap1 || !strings.Contains(snap2.WorkspaceContext, "Zero emoji allowed.") {
 		t.Fatalf("custom source atomic rule update not reflected:\n%s", snap2.WorkspaceContext)

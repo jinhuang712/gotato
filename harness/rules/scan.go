@@ -4,16 +4,38 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
 )
 
-type scanScope struct {
-	root    *os.Root
-	layer   Layer
-	absRoot string
-	dir     string
+// File is a rule as it is kept: where it comes from, and its Markdown text. It
+// is read by Rule, whether it is a file or a row in the store of a service.
+type File struct {
+	Layer Layer
+	// Source is the folder or the store the rule belongs to.
+	Source string
+	// Slug is its name in there.
+	Slug    string
+	Path    string
+	Content string
+}
+
+// Rule parses the text of f, and says where the rule is from.
+func (f File) Rule() (Rule, error) {
+	if !ValidateLayer(f.Layer) {
+		return Rule{}, fmt.Errorf("%w: unsupported layer %q", ErrInvalid, f.Layer)
+	}
+	if err := ValidSlug(f.Slug); err != nil {
+		return Rule{}, err
+	}
+	r, err := Parse(f.Content)
+	if err != nil {
+		return Rule{}, err
+	}
+	r.Slug, r.Layer, r.Source, r.Path = f.Slug, f.Layer, f.Source, f.Path
+	r.Key = RuleKey(f.Layer, f.Source, f.Slug)
+	r.Hash = r.ContentHash()
+	return r, nil
 }
 
 // ScanDir reads every valid atomic rule file in layer's rules directory under
@@ -21,7 +43,24 @@ type scanScope struct {
 // directories or files, unreadable files, and malformed frontmatter are
 // recorded in problems.
 func ScanDir(layer Layer, rootDir string) (found []Rule, problems []string) {
-	if !ValidateLayer(layer) || strings.TrimSpace(rootDir) == "" {
+	files, problems := ReadDir(layer, rootDir)
+	for _, file := range files {
+		r, err := file.Rule()
+		// [DATA-LOSS] a rule that cannot be read is named, so the person sees why it does not hold.
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("%s: %v", file.Path, err))
+			continue
+		}
+		found = append(found, r)
+	}
+	Sort(found)
+	return found, problems
+}
+
+// ReadDir reads the rule files of layer's rules directory under rootDir as they
+// are. A directory that is not there holds none.
+func ReadDir(layer Layer, rootDir string) (files []File, problems []string) {
+	if strings.TrimSpace(rootDir) == "" {
 		return nil, nil
 	}
 	absRoot, err := filepath.Abs(rootDir)
@@ -36,77 +75,34 @@ func ScanDir(layer Layer, rootDir string) (found []Rule, problems []string) {
 		return nil, nil
 	}
 	defer func() { _ = root.Close() }()
-	return readRulesFromRoot(scanScope{root: root, layer: layer, absRoot: absRoot, dir: dir})
-}
-
-func readRulesFromRoot(sc scanScope) (found []Rule, problems []string) {
-	entries, err := fs.ReadDir(sc.root.FS(), ".")
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
+	entries, err := fs.ReadDir(root.FS(), ".")
 	// [DATA-LOSS] an unreadable rules directory is reported so missing rules are visible.
-	if err != nil {
-		return nil, []string{fmt.Sprintf("%s: %v", sc.dir, err)}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, []string{fmt.Sprintf("%s: %v", dir, err)}
 	}
-	for _, entry := range entries {
-		r, keep, prob := scanRuleEntry(sc, entry.Name())
-		if prob != "" {
-			problems = append(problems, prob)
+	for _, name := range ruleNames(entries) {
+		path := filepath.Join(dir, name)
+		data, err := readRegularRuleFile(root, name, path)
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("%s: %v", path, err))
 			continue
 		}
-		if keep {
-			found = append(found, r)
+		files = append(files, File{Layer: layer, Source: absRoot, Slug: strings.TrimSuffix(name, ruleExt), Path: path, Content: string(data)})
+	}
+	return files, problems
+}
+
+// ruleExt ends the name of a rule file.
+const ruleExt = ".md"
+
+// ruleNames are the names of the rule files among entries. A hidden one is that
+// of an editor or of a write on its way.
+func ruleNames(entries []fs.DirEntry) []string {
+	var names []string
+	for _, entry := range entries {
+		if name := entry.Name(); strings.HasSuffix(name, ruleExt) && !strings.HasPrefix(name, ".") && !entry.IsDir() {
+			names = append(names, name)
 		}
 	}
-	Sort(found)
-	return found, problems
-}
-
-func scanRuleEntry(sc scanScope, name string) (Rule, bool, string) {
-	if strings.HasPrefix(name, ".") || !strings.HasSuffix(name, ".md") {
-		return Rule{}, false, ""
-	}
-	path := filepath.Join(sc.dir, name)
-	slug := strings.TrimSuffix(name, ".md")
-	if err := ValidSlug(slug); err != nil {
-		return Rule{}, false, fmt.Sprintf("%s: %v", path, err)
-	}
-	r, ok, err := loadRuleFile(sc, name, path, slug)
-	if err != nil {
-		return Rule{}, false, fmt.Sprintf("%s: %v", path, err)
-	}
-	return r, ok, ""
-}
-
-func loadRuleFile(sc scanScope, name, path, slug string) (Rule, bool, error) {
-	// [SECURITY] reject symlinked rule files and read relative to the confined os.Root with O_NOFOLLOW.
-	info, err := sc.root.Lstat(name)
-	if err != nil {
-		return Rule{}, false, err
-	}
-	if info.Mode()&os.ModeSymlink != 0 {
-		return Rule{}, false, errors.New("symlinked rule files are not allowed")
-	}
-	if !info.Mode().IsRegular() {
-		return Rule{}, false, nil
-	}
-	data, err := readRegularRuleFile(sc.root, name, path)
-	if err != nil {
-		return Rule{}, false, err
-	}
-	parsed, err := Parse(string(data))
-	if err != nil {
-		return Rule{}, false, err
-	}
-	return attachRuleMeta(parsed, sc.layer, sc.absRoot, path, slug), true, nil
-}
-
-func attachRuleMeta(r Rule, layer Layer, absRoot, path, slug string) Rule {
-	r.Slug = slug
-	r.Layer = layer
-	r.Source = absRoot
-	r.Path = path
-	r.Key = RuleKey(layer, absRoot, slug)
-	r.Hash = r.ContentHash()
-	return r
+	return names
 }

@@ -16,6 +16,18 @@ const (
 	WorkspaceRemovedFile = "workspace.removed.json"
 )
 
+// The names of what a person writes for the Agent in a folder.
+const (
+	// InstructionsFile is a file of instructions, which the Agent of a Session
+	// in its folder is given whole.
+	InstructionsFile = "AGENTS.md"
+	// FolderSettingsDir is the hidden directory of a folder that holds what is
+	// Gotato's alone: its rules and its skills.
+	FolderSettingsDir = ".gotato"
+	// SkillsDir is the directory that holds the skills, one directory each.
+	SkillsDir = "skills"
+)
+
 // WorkspaceFolder is one folder a Workspace binds.
 type WorkspaceFolder struct {
 	// Path is the folder as the person or the Agent wrote it: absolute, or

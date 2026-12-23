@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/rules"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -40,12 +41,12 @@ func TestRegistryWithCustomSourceAndBaseInstruction(t *testing.T) {
 	src := &memorySource{}
 	src.set("lark:oc_42", WorkspaceData{
 		Stamp: "v1",
-		Rules: []RuleDoc{
-			{Layer: LayerGlobal, Path: "db://rules/global", Text: "Always be concise."},
-			{Layer: LayerWorkspace, Path: "db://rules/oc_42", Text: "Answer in Chinese."},
+		Instructions: []InstructionsDoc{
+			{Layer: rules.LayerGlobal, Path: "db://rules/global", Text: "Always be concise."},
+			{Layer: rules.LayerWorkspace, Path: "db://rules/oc_42", Text: "Answer in Chinese."},
 		},
 		Skills: []SkillDoc{
-			{Name: "triage", Description: "Triage customer alerts", Layer: LayerGlobal, Path: "db://skills/triage", Body: "Step 1: check logs."},
+			{Name: "triage", Description: "Triage customer alerts", Layer: rules.LayerGlobal, Path: "db://skills/triage", Body: "Step 1: check logs."},
 		},
 	})
 
@@ -62,7 +63,7 @@ func TestRegistryWithCustomSourceAndBaseInstruction(t *testing.T) {
 		!strings.Contains(snap1.WorkspaceContext, "triage: Triage customer alerts") {
 		t.Errorf("WorkspaceContext = %q", snap1.WorkspaceContext)
 	}
-	body, err := snap1.SkillBody("triage")
+	body, err := bodyOf(snap1, "triage")
 	if err != nil || body != "Step 1: check logs." {
 		t.Fatalf("SkillBody = %q, %v", body, err)
 	}
@@ -85,8 +86,8 @@ func TestRegistryWithCustomSourceAndBaseInstruction(t *testing.T) {
 	// Updating the source swaps on next Pin while s1's active Run still holds snap1.
 	src.set("lark:oc_42", WorkspaceData{
 		Stamp: "v2",
-		Rules: []RuleDoc{
-			{Layer: LayerGlobal, Path: "db://rules/global", Text: "Always be concise and polite."},
+		Instructions: []InstructionsDoc{
+			{Layer: rules.LayerGlobal, Path: "db://rules/global", Text: "Always be concise and polite."},
 		},
 	})
 	snap2, release2, err := reg.Pin("s2", "lark:oc_42")
@@ -112,18 +113,18 @@ func TestRegistryWithCustomSourceAndBaseInstruction(t *testing.T) {
 func TestSourceEnforcesSkillAndRuleLayerPrecedence(t *testing.T) {
 	src := &memorySource{}
 	src.set("ws", WorkspaceData{
-		Rules: []RuleDoc{
-			{Layer: LayerFolder, Path: "db://folder", Text: "Folder rule"},
-			{Layer: LayerWorkspace, Path: "db://workspace", Text: "Workspace rule"},
-			{Layer: LayerGlobal, Path: "db://global", Text: "Global rule"},
+		Instructions: []InstructionsDoc{
+			{Layer: rules.LayerFolder, Path: "db://folder", Text: "Folder rule"},
+			{Layer: rules.LayerWorkspace, Path: "db://workspace", Text: "Workspace rule"},
+			{Layer: rules.LayerGlobal, Path: "db://global", Text: "Global rule"},
 		},
 		Skills: []SkillDoc{
-			{Name: "deploy", Description: "workspace deploy", Layer: LayerWorkspace, Path: "db://ws/deploy", Body: "ws-body"},
-			{Name: "deploy", Description: "global deploy", Layer: LayerGlobal, Path: "db://global/deploy", Body: "global-body"},
-			{Name: "lint", Description: "folder lint", Layer: LayerFolder, Path: "db://folder/lint", Body: "folder-body"},
-			{Name: "lint", Description: "workspace lint", Layer: LayerWorkspace, Path: "db://ws/lint", Body: "ws-lint"},
-			{Name: "dup", Description: "first", Layer: LayerGlobal, Path: "db://g/dup1", Body: "one"},
-			{Name: "dup", Description: "second", Layer: LayerGlobal, Path: "db://g/dup2", Body: "two"},
+			{Name: "deploy", Description: "workspace deploy", Layer: rules.LayerWorkspace, Path: "db://ws/deploy", Body: "ws-body"},
+			{Name: "deploy", Description: "global deploy", Layer: rules.LayerGlobal, Path: "db://global/deploy", Body: "global-body"},
+			{Name: "lint", Description: "folder lint", Layer: rules.LayerFolder, Path: "db://folder/lint", Body: "folder-body"},
+			{Name: "lint", Description: "workspace lint", Layer: rules.LayerWorkspace, Path: "db://ws/lint", Body: "ws-lint"},
+			{Name: "dup", Description: "first", Layer: rules.LayerGlobal, Path: "db://g/dup1", Body: "one"},
+			{Name: "dup", Description: "second", Layer: rules.LayerGlobal, Path: "db://g/dup2", Body: "two"},
 		},
 	})
 	reg := New(Config{Source: src})
@@ -131,16 +132,16 @@ func TestSourceEnforcesSkillAndRuleLayerPrecedence(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Current: %v", err)
 	}
-	if len(snap.Rules) != 3 || snap.Rules[0].Layer != LayerGlobal || snap.Rules[1].Layer != LayerWorkspace || snap.Rules[2].Layer != LayerFolder {
-		t.Fatalf("rule layer order = %+v, want global, workspace, folder", snap.Rules)
+	if len(snap.InstructionFiles) != 3 || snap.InstructionFiles[0].Layer != rules.LayerGlobal || snap.InstructionFiles[1].Layer != rules.LayerWorkspace || snap.InstructionFiles[2].Layer != rules.LayerFolder {
+		t.Fatalf("rule layer order = %+v, want global, workspace, folder", snap.InstructionFiles)
 	}
-	if body, err := snap.SkillBody("deploy"); err != nil || body != "ws-body" {
+	if body, err := bodyOf(snap, "deploy"); err != nil || body != "ws-body" {
 		t.Errorf("deploy body = %q (%v), want ws-body (workspace over global)", body, err)
 	}
-	if body, err := snap.SkillBody("lint"); err != nil || body != "folder-body" {
+	if body, err := bodyOf(snap, "lint"); err != nil || body != "folder-body" {
 		t.Errorf("lint body = %q (%v), want folder-body (folder over workspace)", body, err)
 	}
-	if body, err := snap.SkillBody("dup"); err != nil || body != "one" {
+	if body, err := bodyOf(snap, "dup"); err != nil || body != "one" {
 		t.Errorf("dup body = %q (%v), want first global skill kept", body, err)
 	}
 	if len(snap.Problems) != 1 || !strings.Contains(snap.Problems[0], `"dup"`) {

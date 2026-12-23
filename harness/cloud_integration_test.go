@@ -18,6 +18,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/registry"
+	"github.com/jinhuang712/gotato/harness/rules"
 	"github.com/jinhuang712/gotato/harness/sandbox"
 	"github.com/jinhuang712/gotato/harness/web"
 	"github.com/jinhuang712/gotato/internal/testkit"
@@ -33,8 +34,8 @@ type cloudRegistrySource struct {
 
 func (s cloudRegistrySource) Load(workspace string) (registry.WorkspaceData, error) {
 	return registry.WorkspaceData{
-		Stamp: "v1:" + workspace,
-		Rules: []registry.RuleDoc{{Layer: registry.LayerWorkspace, Path: "db://rules/" + workspace, Text: s.ruleText}},
+		Stamp:        "v1:" + workspace,
+		Instructions: []registry.InstructionsDoc{{Layer: rules.LayerWorkspace, Path: "db://rules/" + workspace, Text: s.ruleText}},
 	}, nil
 }
 
@@ -188,7 +189,7 @@ func newZeroShellCloudPod(t *testing.T, lookup models.Tool, transport http.Round
 			return Versions{
 				Workspace:     snap.WorkspaceVersion,
 				ContextHash:   snap.Hash,
-				Rules:         snap.RuleVersions,
+				Rules:         snap.InstructionVersions,
 				ContextText:   snap.WorkspaceContext,
 				WorkspaceText: snap.WorkspaceSection,
 			}

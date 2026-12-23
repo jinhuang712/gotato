@@ -79,12 +79,13 @@ func environmentSection() string {
 // workspaces and Sessions. It contains no workspace path, project rules, or
 // skill catalog so the top-level provider prefix stays invariant across
 // Sessions, hot reloads, and compactions.
-func GlobalInstruction() string {
-	return strings.Join([]string{preamble, collaborationSection, toolsSection, rulesSection, environmentSection()}, "\n\n")
-}
+func GlobalInstruction() string { return sectionsAfter(preamble, collaborationSection) }
 
 // instructionWithoutSubagents returns the static system instruction with
 // the collaboration section omitted.
-func instructionWithoutSubagents() string {
-	return strings.Join([]string{preamble, toolsSection, rulesSection, environmentSection()}, "\n\n")
+func instructionWithoutSubagents() string { return sectionsAfter(preamble) }
+
+// sectionsAfter is lead and the sections every system instruction ends with.
+func sectionsAfter(lead ...string) string {
+	return strings.Join(append(lead, toolsSection, rulesSection, environmentSection()), "\n\n")
 }

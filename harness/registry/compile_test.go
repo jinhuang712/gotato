@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jinhuang712/gotato/harness/rules"
 )
 
 func TestGlobalLayerAlone(t *testing.T) {
@@ -20,10 +22,10 @@ func TestGlobalLayerAlone(t *testing.T) {
 	if !strings.HasSuffix(rendered(snap), skills) {
 		t.Errorf("instruction does not end with %q:\n%s", skills, rendered(snap))
 	}
-	if len(snap.Rules) != 1 || snap.Rules[0] != (Rule{Layer: LayerGlobal, Path: path, Bytes: 12}) {
-		t.Errorf("rules = %+v", snap.Rules)
+	if len(snap.InstructionFiles) != 1 || snap.InstructionFiles[0] != (InstructionsFile{Layer: rules.LayerGlobal, Path: path, Bytes: 12, Text: "global rule"}) {
+		t.Errorf("rules = %+v", snap.InstructionFiles)
 	}
-	if len(snap.Skills) != 1 || snap.Skills[0].Layer != LayerGlobal || snap.Skills[0].Name != "deploy" {
+	if len(snap.Skills) != 1 || snap.Skills[0].Layer != rules.LayerGlobal || snap.Skills[0].Name != "deploy" {
 		t.Errorf("skills = %+v", snap.Skills)
 	}
 }
@@ -32,8 +34,8 @@ func TestWorkspaceLayerAloneAndBothInOrder(t *testing.T) {
 	l := newLayout(t)
 	writeFile(t, filepath.Join(l.workspace, "AGENTS.md"), "workspace rule")
 	snap := current(t, New(Config{}), l.workspace)
-	if len(snap.Rules) != 1 || snap.Rules[0].Layer != LayerWorkspace {
-		t.Fatalf("rules = %+v, want the workspace rule alone", snap.Rules)
+	if len(snap.InstructionFiles) != 1 || snap.InstructionFiles[0].Layer != rules.LayerWorkspace {
+		t.Fatalf("rules = %+v, want the workspace rule alone", snap.InstructionFiles)
 	}
 	writeFile(t, filepath.Join(l.global, "AGENTS.md"), "global rule")
 	snap = current(t, l.registry(), l.workspace)
@@ -42,8 +44,8 @@ func TestWorkspaceLayerAloneAndBothInOrder(t *testing.T) {
 	if g < 0 || w < 0 || g > w {
 		t.Errorf("global at %d, workspace at %d, want global first:\n%s", g, w, rendered(snap))
 	}
-	if len(snap.Rules) != 2 || snap.Rules[0].Layer != LayerGlobal || snap.Rules[1].Layer != LayerWorkspace {
-		t.Errorf("rules = %+v, want global then workspace", snap.Rules)
+	if len(snap.InstructionFiles) != 2 || snap.InstructionFiles[0].Layer != rules.LayerGlobal || snap.InstructionFiles[1].Layer != rules.LayerWorkspace {
+		t.Errorf("rules = %+v, want global then workspace", snap.InstructionFiles)
 	}
 }
 
@@ -51,13 +53,13 @@ func TestClaudeFileIsTheFallback(t *testing.T) {
 	l := newLayout(t)
 	writeFile(t, filepath.Join(l.workspace, "CLAUDE.md"), "claude rule")
 	snap := current(t, l.registry(), l.workspace)
-	if len(snap.Rules) != 1 || filepath.Base(snap.Rules[0].Path) != "CLAUDE.md" {
-		t.Fatalf("rules = %+v, want CLAUDE.md", snap.Rules)
+	if len(snap.InstructionFiles) != 1 || filepath.Base(snap.InstructionFiles[0].Path) != "CLAUDE.md" {
+		t.Fatalf("rules = %+v, want CLAUDE.md", snap.InstructionFiles)
 	}
 	writeFile(t, filepath.Join(l.workspace, "AGENTS.md"), "agents rule")
 	snap = current(t, l.registry(), l.workspace)
-	if len(snap.Rules) != 1 || filepath.Base(snap.Rules[0].Path) != "AGENTS.md" {
-		t.Errorf("rules = %+v, want AGENTS.md alone", snap.Rules)
+	if len(snap.InstructionFiles) != 1 || filepath.Base(snap.InstructionFiles[0].Path) != "AGENTS.md" {
+		t.Errorf("rules = %+v, want AGENTS.md alone", snap.InstructionFiles)
 	}
 	if strings.Contains(rendered(snap), "claude rule") {
 		t.Error("instruction holds CLAUDE.md beside AGENTS.md")
@@ -70,7 +72,7 @@ func TestALargeRuleFileIsReadInFull(t *testing.T) {
 	body := strings.Repeat("a", size)
 	writeFile(t, filepath.Join(l.workspace, "AGENTS.md"), body)
 	snap := current(t, l.registry(), l.workspace)
-	rule := snap.Rules[0]
+	rule := snap.InstructionFiles[0]
 	if rule.Bytes != int64(size) {
 		t.Errorf("rule = %+v, want %d bytes", rule, size)
 	}
@@ -96,17 +98,17 @@ func TestSkillsMergeSortAndSkip(t *testing.T) {
 	if got := strings.Join(names, ","); got != "alpha/workspace,review/workspace,zeta/global" {
 		t.Errorf("skills = %s", got)
 	}
-	body, err := snap.SkillBody("review")
+	body, err := bodyOf(snap, "review")
 	if err != nil || body != "workspace body\n" {
 		t.Errorf("SkillBody(review) = %q, %v, want the workspace body", body, err)
 	}
 	if !strings.Contains(rendered(snap), "- skill.review: Workspace review\n") {
 		t.Errorf("instruction lacks the workspace review:\n%s", rendered(snap))
 	}
-	if _, ok := snap.Skill("silent"); ok {
+	if _, ok := skillNamed(snap, "silent"); ok {
 		t.Error("a skill with no description is listed")
 	}
-	if _, err := snap.SkillBody("missing"); err == nil {
+	if _, err := bodyOf(snap, "missing"); err == nil {
 		t.Error("SkillBody(missing) gives no error")
 	}
 }

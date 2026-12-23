@@ -27,12 +27,8 @@ func Skills(snap *registry.Snapshot) []models.Tool {
 	}
 	out := make([]models.Tool, 0, len(snap.Skills))
 	for _, skill := range snap.Skills {
-		body, err := snap.SkillBody(skill.Name)
-		if err != nil {
-			continue
-		}
 		id := contract.SkillTool(skill.Name)
-		out = append(out, skillTool{name: skill.Name, body: body, spec: models.ToolSpec{
+		out = append(out, skillTool{name: skill.Name, body: skill.Body, spec: models.ToolSpec{
 			ID: id, Name: id, Description: "Load a skill's instructions. " + skill.Description,
 			InputSchema: json.RawMessage(`{"type":"object","properties":{}}`),
 			Effect:      models.ToolEffectRead,

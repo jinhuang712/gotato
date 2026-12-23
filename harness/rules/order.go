@@ -42,6 +42,10 @@ func layerRank(l Layer) int {
 	}
 }
 
+// CompareLayers orders two layers: global, then workspace, then folder, and any
+// other last.
+func CompareLayers(a, b Layer) int { return cmp.Compare(layerRank(a), layerRank(b)) }
+
 func requiredRank(r Rule) int {
 	if r.Required {
 		return rankFirst
@@ -56,7 +60,7 @@ func Compare(a, b Rule) int {
 	return cmp.Or(
 		cmp.Compare(requiredRank(a), requiredRank(b)),
 		cmp.Compare(priorityRank(a.Priority), priorityRank(b.Priority)),
-		cmp.Compare(layerRank(a.Layer), layerRank(b.Layer)),
+		CompareLayers(a.Layer, b.Layer),
 		cmp.Compare(a.Source, b.Source),
 		cmp.Compare(a.Slug, b.Slug),
 		cmp.Compare(a.Path, b.Path),

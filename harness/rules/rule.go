@@ -54,7 +54,7 @@ const (
 // maxSlugLen bounds a rule filename stem so paths stay portable across OSes.
 const maxSlugLen = 80
 
-// versionBytes matches the short version hash length used by the harness.
+// versionBytes is how much of a text's SHA-256 its version keeps.
 const versionBytes = 6
 
 // Rule is one Gotato-specific atomic rule file parsed from Markdown.
@@ -189,7 +189,12 @@ func (r Rule) ContentHash() string {
 		Body:        r.Body,
 	}
 	encoded, _ := json.Marshal(payload)
-	sum := sha256.Sum256(encoded)
+	return VersionOf(string(encoded))
+}
+
+// VersionOf is a short version of text, which changes when text does.
+func VersionOf(text string) string {
+	sum := sha256.Sum256([]byte(text))
 	return hex.EncodeToString(sum[:versionBytes])
 }
 
