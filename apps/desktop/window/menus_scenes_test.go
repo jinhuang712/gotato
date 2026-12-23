@@ -67,14 +67,14 @@ func menuScenes() []menuScene {
 		{"conversation-running", func(t *testing.T) *ui.Tester {
 			t.Helper()
 			r := newRig(t)
-			r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
+			r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
 			r.tt.Frame()
 			return rightClicked(t, r.tt, "A task")
 		}, []string{"Rename R", "Pin P", "Fork F", "Copy Session ID I", "Delete D"}},
 		{"conversation", func(t *testing.T) *ui.Tester {
 			t.Helper()
 			r := newRig(t)
-			r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+			r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 			r.tt.Frame()
 			return rightClicked(t, r.tt, "A task")
 		}, []string{"Rename R", "Pin P", "Fork F", "Copy Session ID I", "Delete D"}},

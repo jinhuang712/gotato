@@ -24,7 +24,7 @@ func byLetter(t *testing.T, tt *ui.Tester, at string, letter ui.Key) {
 // in the header's menu deletes the open conversation at the Daemon.
 func TestTheMenusOfAConversationCopyAndDelete(t *testing.T) {
 	r := sampledRig(t)
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}, {ID: "s2", Title: "Fix login"}})
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}, {ID: "s2", Title: "Fix login"}})
 	settle(r.tt)
 	rightClicked(t, r.tt, "Fix login")
 	r.pick("Copy Session ID")

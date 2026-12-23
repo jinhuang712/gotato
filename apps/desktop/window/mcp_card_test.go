@@ -82,7 +82,7 @@ func TestMCPCardFollowsTheSwitchOfItsConversation(t *testing.T) {
 				sessions[i].MCPOff = off
 			}
 		}
-		r.app.convs.sessions.Set(sessions)
+		r.app.convs.sessions.hear(sessions)
 		settle(r.tt)
 	}
 	switched(r.app.convs.currentID(), "github")

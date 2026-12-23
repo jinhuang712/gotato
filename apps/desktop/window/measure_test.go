@@ -156,7 +156,7 @@ func newLongWindow(history []core.Event) *longWindow {
 func (w *longWindow) setRunning(running bool) {
 	sessions := slices.Clone(w.app.convs.sessions.Peek())
 	sessions[0].Running = running
-	w.app.convs.sessions.Set(sessions)
+	w.app.convs.sessions.hear(sessions)
 }
 
 // apply folds one Event into the long conversation, as the window does.

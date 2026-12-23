@@ -39,7 +39,7 @@ func sideRig(t *testing.T) (*rig, string) {
 	r := newRigListing(t, nil)
 	r.app.prefs.path = filepath.Join(t.TempDir(), "window.json")
 	r.app.cfg.Now = func() time.Time { return fixedNow }
-	r.app.convs.sessions.Set(sideList())
+	r.app.convs.sessions.hear(sideList())
 	r.tt.Frame()
 	return r, r.app.prefs.path
 }
@@ -195,7 +195,7 @@ func TestSideFoldedGroupShowsARun(t *testing.T) {
 	r, _ := sideRig(t)
 	list := sideList()
 	list[1].Running = true
-	r.app.convs.sessions.Set(list)
+	r.app.convs.sessions.hear(list)
 	r.app.side.toggleFold(alphaDir)
 	settle(r.tt)
 	if r.shows("2") || !r.shows("1 running, 1 idle") {
@@ -263,7 +263,7 @@ func TestSideNotShownRow(t *testing.T) {
 	r, _ := sideRig(t)
 	list := sideList()
 	list[0].Running = true
-	r.app.convs.sessions.Set(list)
+	r.app.convs.sessions.hear(list)
 	r.app.open("s3")
 	settle(r.tt)
 	if r.shows("not shown") {
@@ -369,7 +369,7 @@ func madeByChoosing(t *testing.T, n int) (chosen, typed int) {
 			UpdatedAt: fixedNow.Add(-time.Duration(i) * time.Minute), CreatedAt: fixedNow.Add(-time.Duration(i) * time.Hour),
 		}
 	}
-	r.app.convs.sessions.Set(list)
+	r.app.convs.sessions.hear(list)
 	settle(r.tt)
 	before := r.tt.Stats()
 	r.view("Date")
@@ -402,7 +402,7 @@ func TestSideListMovesOnAtMidnight(t *testing.T) {
 	start := midnight.Add(-20 * time.Minute)
 	a := sampleApp()
 	a.prefs.Set(Prefs{SideGroup: groupDate})
-	a.convs.sessions.Set([]contract.SessionInfo{
+	a.convs.sessions.hear([]contract.SessionInfo{
 		{ID: "s1", Title: "Early", UpdatedAt: start.Add(-5 * time.Hour), CreatedAt: start.Add(-9 * time.Hour)},
 		{ID: "s2", Title: "Last week", UpdatedAt: start.Add(-6 * day), CreatedAt: start.Add(-9 * day)},
 	})

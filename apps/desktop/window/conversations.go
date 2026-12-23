@@ -17,10 +17,8 @@ type conversations struct {
 	// sessions is the Daemon's list, most recently updated first, and
 	// selected the ID of the open one ("" before the first message of a new
 	// conversation).
-	sessions *ui.Signal[[]contract.SessionInfo]
+	sessions *mirror[[]contract.SessionInfo]
 	selected *ui.Signal[string]
-	// request is the latest request of the list.
-	request uint64
 	// byID holds the conversations opened or followed so far, by Session ID,
 	// most of them let go. followed changes each time one is added, so a view
 	// that reads a conversation of byID follows it in the map's place.
@@ -29,10 +27,11 @@ type conversations struct {
 }
 
 // newConversations returns the conversations before the Daemon listed any.
-func newConversations(d *daemon) *conversations {
+// answered follows each answer about the list.
+func newConversations(d *daemon, answered func(err error)) *conversations {
 	return &conversations{
 		daemon:   d,
-		sessions: ui.NewSignalFunc([]contract.SessionInfo(nil), nil),
+		sessions: newMirror(d, always(Backend.Sessions), answered),
 		selected: ui.NewSignal(""),
 		byID:     map[string]*conversation{},
 		followed: ui.NewSignal(0),
@@ -84,19 +83,37 @@ func (c *conversations) menuRunning(id string) func() bool {
 	return ui.NewMemo(func() bool { return c.runs(id) }).Get
 }
 
-// rename gives a conversation another title: in the list at once, and at the
-// Daemon. refused is called when the Daemon does not take it.
-func (c *conversations) rename(id, title string, refused func(err error)) {
-	sessions := slices.Clone(c.sessions.Peek())
-	for i := range sessions {
-		if sessions[i].ID == id {
-			sessions[i].Title = title
+// add lists a conversation that the Daemon made, before those it lists, unless
+// the list has it already.
+func (c *conversations) add(info contract.SessionInfo) {
+	c.sessions.learn(func(list []contract.SessionInfo) []contract.SessionInfo {
+		if slices.ContainsFunc(list, func(s contract.SessionInfo) bool { return s.ID == info.ID }) {
+			return list
 		}
-	}
-	c.sessions.Set(sessions)
-	tell(c.daemon, func(daemon Backend, ctx context.Context) error {
+		return append([]contract.SessionInfo{info}, list...)
+	})
+}
+
+// changed is a change of what the list says of one conversation, which shows at
+// once: edit makes it, and send has the Daemon make it.
+func changed(id string, edit func(s *contract.SessionInfo), send func(daemon Backend, ctx context.Context) error) change[[]contract.SessionInfo] {
+	return change[[]contract.SessionInfo]{key: id, show: func(list []contract.SessionInfo) []contract.SessionInfo {
+		list = slices.Clone(list)
+		for i := range list {
+			if list[i].ID == id {
+				edit(&list[i])
+			}
+		}
+		return list
+	}, send: send}
+}
+
+// rename gives a conversation another title. refused is called when the Daemon
+// does not take it.
+func (c *conversations) rename(id, title string, refused func(err error)) {
+	c.sessions.change(changed(id, func(s *contract.SessionInfo) { s.Title = title }, func(daemon Backend, ctx context.Context) error {
 		return daemon.Rename(ctx, id, title)
-	}, func(err error) {
+	}), func(err error) {
 		if err != nil {
 			refused(err)
 		}

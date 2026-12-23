@@ -129,7 +129,7 @@ func livePulseScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 	t.Helper()
 	r := newRig(t)
 	r.alone()
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
 	r.running()
 	settle(r.tt)
 	return r.tt, streamCut, func(func(int)) {}

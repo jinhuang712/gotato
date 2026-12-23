@@ -6,6 +6,8 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // The sizes of the sidebar, in points.
@@ -86,9 +88,9 @@ func (b *sidebar) sidePane(bar ui.Reader[ui.TitleBar]) {
 // remove deletes a conversation that has no Run in flight, and closes it
 // when it is the open one.
 func (a *App) remove(id string) {
-	tell(a.daemon, func(daemon Backend, ctx context.Context) error {
+	a.convs.sessions.change(change[[]contract.SessionInfo]{key: id, send: func(daemon Backend, ctx context.Context) error {
 		return daemon.Delete(ctx, id)
-	}, func(err error) {
+	}}, func(err error) {
 		if err != nil {
 			a.problem.Set(problemOf("The conversation could not be deleted", err))
 			return
@@ -101,7 +103,6 @@ func (a *App) remove(id string) {
 		if a.convs.selected.Peek() == id {
 			a.startNew()
 		}
-		a.reloadSessions()
 	})
 }
 

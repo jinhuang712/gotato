@@ -15,7 +15,7 @@ const headerNarrow = 720
 
 func TestSnapshotLongHeaderTitle(t *testing.T) {
 	a, _ := sampleConversation(t, nil)
-	a.convs.sessions.Update(func(list []contract.SessionInfo) []contract.SessionInfo {
+	a.convs.sessions.learn(func(list []contract.SessionInfo) []contract.SessionInfo {
 		list = slices.Clone(list)
 		list[0].Title = longTitle
 		return list

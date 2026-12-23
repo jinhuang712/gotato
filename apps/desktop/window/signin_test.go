@@ -333,7 +333,7 @@ func TestSnapshotFirstStart(t *testing.T) {
 			d.catalog.Models[0].Name = "GPT"
 		}
 		a := sampleApp()
-		a.convs.sessions.Set(nil)
+		a.convs.sessions.hear(nil)
 		a.catalog.hear(d.catalog)
 		a.panes.openModels()
 		if connected {

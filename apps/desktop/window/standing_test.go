@@ -31,7 +31,7 @@ func newTalk(t *testing.T) *talk {
 	t.Helper()
 	k := &talk{rig: newRig(t)}
 	k.tt.Resize(rigWidth, shortHeight)
-	k.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	k.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	k.app.open("s1")
 	k.feed(core.SessionCreated{Header: k.head()})
 	k.until("the history is read", func() bool { return k.app.convs.byID["s1"].read.Peek() })

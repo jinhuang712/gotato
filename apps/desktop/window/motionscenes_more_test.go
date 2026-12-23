@@ -248,7 +248,7 @@ func sideCardFadeScene(*testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 	state := func(running bool, last *contract.LastRun) {
 		list := slices.Clone(a.convs.sessions.Peek())
 		list[0].Running, list[0].Last = running, last
-		a.convs.sessions.Set(list)
+		a.convs.sessions.hear(list)
 	}
 	return tt, sideCut, func(roll func(int)) {
 		state(false, lastRun("completed", time.Minute))

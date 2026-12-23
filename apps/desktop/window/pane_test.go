@@ -241,7 +241,7 @@ func TestNewConversationLeavesACoveredResultNew(t *testing.T) {
 				r.app.prefs.keep(tracking())
 				ends := func(ago time.Duration) time.Time {
 					last := lastRun("completed", ago)
-					r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "One", UpdatedAt: fixedNow, Last: last}})
+					r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "One", UpdatedAt: fixedNow, Last: last}})
 					settle(r.tt)
 					return last.EndedAt
 				}

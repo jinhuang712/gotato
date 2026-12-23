@@ -122,7 +122,7 @@ func TestAnIdleWindowWithNothingRunningDrawsNothing(t *testing.T) {
 	for i := range still {
 		still[i].Running = false
 	}
-	a.convs.sessions.Set(still)
+	a.convs.sessions.hear(still)
 	tt := ui.NewTesterWith(a.View, snapWidth, snapHeight, ui.TesterOptions{})
 	tt.Advance(snapSettle)
 	tt.SetFocused(false)
@@ -145,7 +145,7 @@ func idleSidebar(t *testing.T, sessions []contract.SessionInfo) *ui.Tester {
 	for i := range moved {
 		moved[i].UpdatedAt = base.Add(moved[i].UpdatedAt.Sub(fixedNow))
 	}
-	a.convs.sessions.Set(moved)
+	a.convs.sessions.hear(moved)
 	tt := ui.NewTesterWith(onTesterClock(a), snapWidth, snapHeight, ui.TesterOptions{Now: base})
 	tt.SetFocused(false)
 	tt.Advance(snapSettle)

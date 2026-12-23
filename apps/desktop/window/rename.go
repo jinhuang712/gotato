@@ -15,10 +15,8 @@ type renaming struct {
 
 	prefs *preferences
 	convs *conversations
-	// problem says what could not be done, and reload asks for the titles the
-	// Daemon has.
+	// problem says what could not be done.
 	problem *ui.Signal[string]
-	reload  func()
 
 	target *ui.Signal[renameTarget]
 	draft  *ui.Signal[string]
@@ -34,8 +32,8 @@ type renameTarget struct {
 }
 
 // newRenaming returns a renaming of no conversation.
-func newRenaming(k kit, prefs *preferences, convs *conversations, problem *ui.Signal[string], reload func()) renaming {
-	return renaming{kit: k, prefs: prefs, convs: convs, problem: problem, reload: reload, target: ui.NewSignal(renameTarget{}), draft: ui.NewSignal("")}
+func newRenaming(k kit, prefs *preferences, convs *conversations, problem *ui.Signal[string]) renaming {
+	return renaming{kit: k, prefs: prefs, convs: convs, problem: problem, target: ui.NewSignal(renameTarget{}), draft: ui.NewSignal("")}
 }
 
 // on reports whether the title of a conversation is being edited where t says.
@@ -101,8 +99,7 @@ func (r *renaming) selectFresh(field *ui.TextInputElement) {
 	field.SetTextSelection(0, len([]rune(r.draft.Peek())))
 }
 
-// keep ends the edit of a title and sends the title to the Daemon. The list
-// shows it at once, and the stored one again when the Daemon refuses.
+// keep ends the edit of a title and sends the title to the Daemon.
 func (r *renaming) keep(text string) {
 	id, title := r.target.Peek().id, strings.TrimSpace(text)
 	r.target.Set(renameTarget{})
@@ -112,6 +109,5 @@ func (r *renaming) keep(text string) {
 	}
 	r.convs.rename(id, title, func(err error) {
 		r.problem.Set(problemOf("The conversation could not be renamed", err))
-		r.reload()
 	})
 }

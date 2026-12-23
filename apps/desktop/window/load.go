@@ -30,7 +30,7 @@ func (a *App) Start() {
 func (a *App) reload() {
 	a.status.reload()
 	a.catalog.reload()
-	a.reloadSessions()
+	a.convs.sessions.reload()
 	a.spaces.reload()
 	a.tasks.reload()
 	a.mcp.reloadMCP()
@@ -49,22 +49,6 @@ func (a *App) catalogAnswered(err error) {
 	if first && !a.catalog.Peek().KeySet && a.convs.selected.Peek() == "" {
 		a.panes.openModels()
 	}
-}
-
-// reloadSessions asks the Daemon for its list of Sessions.
-func (a *App) reloadSessions() {
-	a.convs.request++
-	request := a.convs.request
-	fetch(a.daemon, Backend.Sessions, func(list []contract.SessionInfo, err error) {
-		// [CONCURRENCY] A late list must not restart the marks of a finished Run.
-		if request != a.convs.request {
-			return
-		}
-		if err == nil {
-			a.convs.sessions.Set(list)
-		}
-		a.linked(err)
-	})
 }
 
 // listen follows the Daemon's notices. When the connection drops it says
@@ -123,7 +107,7 @@ func (a *App) noticed(n contract.Notice) {
 		if a.mcp.mcpVisible() {
 			a.mcp.reloadMCP()
 		}
-		a.reloadSessions()
+		a.convs.sessions.reload()
 		a.spaces.reload()
 	case contract.NoticeWorkspaces:
 		a.spaces.reload()

@@ -36,7 +36,7 @@ func quietOf(t *testing.T, a *App, after time.Duration) *quietRig {
 	last := requests[len(requests)-1].StartedAt
 	c := &quietRig{cardRig: rigOf(t, a), clock: after}
 	a.cfg.Now = func() time.Time { return last.Add(c.clock) }
-	a.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", UpdatedAt: last.Add(-48 * time.Hour)}})
+	a.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task", UpdatedAt: last.Add(-48 * time.Hour)}})
 	// A task that runs counts its seconds, which is a timer of its own.
 	a.tasks.hear(nil)
 	c.tt.ClickAt(ui.Point{X: 100, Y: 600})

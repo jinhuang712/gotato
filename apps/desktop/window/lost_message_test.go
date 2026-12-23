@@ -26,7 +26,7 @@ func newFollow(t *testing.T) (*follow, *conversation) {
 	t.Helper()
 	r := newRig(t)
 	r.daemon.held = make(chan Watcher, 8)
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}, {ID: "s2", Title: "Another"}})
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}, {ID: "s2", Title: "Another"}})
 	r.app.open("s1")
 	f := &follow{rig: r, watcher: <-r.daemon.held}
 	f.put(core.RunStarted{Header: f.head()})
@@ -131,7 +131,7 @@ func TestADroppedMessageOutlivesALookElsewhere(t *testing.T) {
 // earlier opens s1 and edits an earlier message of it, over a draft.
 func (r *rig) earlier(t *testing.T) {
 	t.Helper()
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}, {ID: "s2", Title: "Another"}})
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}, {ID: "s2", Title: "Another"}})
 	r.app.open("s1")
 	cv := r.app.convs.byID["s1"]
 	r.until("s1 is read", func() bool { return cv.read.Peek() })
@@ -178,7 +178,7 @@ func TestAMessageNotSentWaitsForTheEdit(t *testing.T) {
 	})
 	t.Run("refused during the edit", func(t *testing.T) {
 		r := newRig(t)
-		r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+		r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 		r.app.open("s1")
 		r.until("s1 is read", func() bool { return r.app.convs.byID["s1"].read.Peek() })
 		r.daemon.slow = make(chan error)
@@ -212,7 +212,7 @@ func TestAMessageNotSentWaitsForTheEdit(t *testing.T) {
 // for them in its own.
 func TestAMessageTakenBackElsewhere(t *testing.T) {
 	k := newQueue(t, core.MessageSourceFollowUp)
-	k.app.convs.sessions.Update(func(all []contract.SessionInfo) []contract.SessionInfo {
+	k.app.convs.sessions.learn(func(all []contract.SessionInfo) []contract.SessionInfo {
 		return append(all, contract.SessionInfo{ID: "s2", Title: "Another"})
 	})
 	k.app.editQueued("q1")

@@ -191,7 +191,6 @@ func New(cfg Config) *App {
 		look:      colors,
 		daemon:    d,
 		stop:      stop,
-		convs:     newConversations(d),
 		problem:   ui.NewSignal(cfg.Problem),
 		unsent:    ui.NewSignalFunc[[]unsent](nil, nil),
 		link:      ui.NewSignal(linkUp),
@@ -200,6 +199,7 @@ func New(cfg Config) *App {
 		workspace: ui.NewSignal(cfg.Workspace),
 		prefs:     newPreferences(cfg.PrefsPath),
 	}
+	a.convs = newConversations(d, a.linked)
 	a.status = newMirror(d, always(Backend.Status), a.linked)
 	a.catalog = newModelCatalog(d, a.workspace, a.catalogAnswered)
 	a.popups = &popups{prefs: a.prefs}
@@ -233,7 +233,7 @@ func (a *App) initViews() {
 	a.files = newFilesView(a)
 	a.taskCard = newTaskCard(a.kit, a.tasks, a.now, &a.cards, a.opener)
 	a.room = newRoomView(a)
-	a.rename = newRenaming(a.kit, a.prefs, a.convs, a.problem, a.reloadSessions)
+	a.rename = newRenaming(a.kit, a.prefs, a.convs, a.problem)
 	a.side = newSidebar(a)
 	a.find = newFinder(a.kit, a.prefs, a.draft.focus)
 }

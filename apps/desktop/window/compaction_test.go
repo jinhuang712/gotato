@@ -155,7 +155,7 @@ func TestUsageCountsTheRequestOfACompaction(t *testing.T) {
 // openCompacted opens the sample of compactions in the rig.
 func (r *rig) openCompacted() *conversation {
 	r.t.Helper()
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	events := compactedEvents(r.t)
 	r.hand(events)

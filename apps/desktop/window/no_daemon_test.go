@@ -60,6 +60,6 @@ func noDaemonApp(t *testing.T) (*App, chan func()) {
 	posts := make(chan func(), 16)
 	a := New(Config{Post: func(f func()) { posts <- f }, Home: "/Users/sam"})
 	t.Cleanup(a.Close)
-	a.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	a.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	return a, posts
 }

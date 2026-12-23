@@ -22,7 +22,7 @@ func mcpSessionRig(t *testing.T) *rig {
 		r.daemon.mcp.list.Servers = append(r.daemon.mcp.list.Servers, server.MCPServerInfo)
 	}
 	r.daemon.mcp.mu.Unlock()
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	for _, e := range serverEvents(serverCalls(), serverParts()) {
 		r.feed(e)

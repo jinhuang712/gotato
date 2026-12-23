@@ -445,7 +445,7 @@ func (r *rig) say(text string, mods ui.Modifiers) {
 // running opens the conversation "s1" with a Run in flight.
 func (r *rig) running() *conversation {
 	r.t.Helper()
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	head := core.NewHeader("s1", "run-1", 0)
 	head.Number = 1

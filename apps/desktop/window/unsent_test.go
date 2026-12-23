@@ -14,7 +14,7 @@ func slowRig(t *testing.T) *rig {
 	t.Helper()
 	r := newRig(t)
 	r.daemon.slow = make(chan error)
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s2", Title: "Another task"}})
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s2", Title: "Another task"}})
 	r.app.startNew()
 	settle(r.tt)
 	return r

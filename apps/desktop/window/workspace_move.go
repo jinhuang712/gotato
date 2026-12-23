@@ -2,7 +2,6 @@ package window
 
 import (
 	"context"
-	"slices"
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -21,24 +20,21 @@ func (s *spaceState) workIn(cv *conversation, dir string) {
 	}
 }
 
-// move makes a conversation work in dir from its next message on. The window
-// shows the place at once, and says so when the Daemon refuses it.
+// move makes a conversation work in dir from its next message on.
 func (s *spaceState) move(cv *conversation, dir string) {
 	if dir == s.a.workspaceOf(cv) {
 		return
 	}
 	cv.problem.Set("")
-	s.placeSession(cv.id, dir)
 	// [CONCURRENCY] a message sent right after a pick waits for the Daemon's answer, so its Run goes in the folder picked.
 	turn := cv.takeTurn()
-	tell(s.a.daemon, func(daemon Backend, ctx context.Context) error {
+	s.a.convs.sessions.change(changed(cv.id, func(info *contract.SessionInfo) { info.Workspace = dir }, func(daemon Backend, ctx context.Context) error {
 		defer turn()()
 		_, err := daemon.SetSessionWorkspace(ctx, cv.id, contract.SetSessionWorkspace{Workspace: dir, Detach: dir == ""})
 		return err
-	}, func(err error) {
+	}), func(err error) {
 		if err != nil {
 			cv.problem.Set(notMoved(err))
-			s.a.reloadSessions()
 		}
 	})
 }
@@ -49,15 +45,6 @@ func notMoved(err error) string {
 		return "The folder did not change, since a task runs. Pick it again once the task ends."
 	}
 	return "The folder did not change. " + sentence(reasonOf(err))
-}
-
-// placeSession shows a conversation in dir, in the header and in the sidebar.
-func (s *spaceState) placeSession(id, dir string) {
-	sessions := slices.Clone(s.a.convs.sessions.Peek())
-	if i := slices.IndexFunc(sessions, func(info contract.SessionInfo) bool { return info.ID == id }); i >= 0 {
-		sessions[i].Workspace = dir
-		s.a.convs.sessions.Set(sessions)
-	}
 }
 
 // pickFolder lets the person choose the folder the conversation works in

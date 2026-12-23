@@ -82,7 +82,7 @@ func (a *App) begin(backend Backend, workspace string, p contract.Prompt, starte
 	answered := make(chan struct{})
 	defer close(answered)
 	a.daemon.post(func() {
-		a.convs.sessions.Set(append([]contract.SessionInfo{info}, a.convs.sessions.Peek()...))
+		a.convs.add(info)
 		a.convs.followNow(info.ID)
 		a.convs.byID[info.ID].lastSent = answered
 		if a.convs.selected.Peek() == "" && a.started.Peek() == started {

@@ -64,7 +64,7 @@ func earlierViewAt(t *testing.T, now time.Time, left []leftPlan, marks string) *
 	k := newTalk(t)
 	k.app.cfg.Now = func() time.Time { return now }
 	k.tt.Resize(snapWidth, snapHeight)
-	k.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "Conversation drafts"}})
+	k.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "Conversation drafts"}})
 	k.at = planNow
 	k.asks("Keep the drafts")
 	for _, p := range left {

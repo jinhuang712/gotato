@@ -106,7 +106,7 @@ func (s *spaceState) delete(id string) {
 		s.close()
 		s.drop(id)
 		s.reload()
-		s.a.reloadSessions()
+		s.a.convs.sessions.reload()
 	})
 }
 

@@ -14,7 +14,7 @@ import (
 func listedRig(t *testing.T, running bool) *rig {
 	t.Helper()
 	r := newRig(t)
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: running}})
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: running}})
 	r.tt.Frame()
 	return r
 }

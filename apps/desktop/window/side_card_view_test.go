@@ -181,7 +181,7 @@ func TestCardsChangeInPlace(t *testing.T) {
 	set := func(i int, last *contract.LastRun) {
 		next := append([]contract.SessionInfo{}, a.convs.sessions.Peek()...)
 		next[i].Last = last
-		a.convs.sessions.Set(next)
+		a.convs.sessions.hear(next)
 		settle(tt)
 	}
 	tt.Scroll(ui.Point{X: sidebarWidth / 2, Y: sideSnapHeight / 2}, 0, 600)
@@ -216,7 +216,7 @@ func TestCardGroundFades(t *testing.T) {
 		title, _ := tt.Find("Talk")
 		at := func() color.RGBA { return tt.Image().RGBAAt(int(title.X)-rowIndent-2, int(title.Y+title.H/2)) }
 		idle := at()
-		a.convs.sessions.Set([]contract.SessionInfo{{ID: "s", Title: "Talk", UpdatedAt: fixedNow, Last: lastRun("completed", time.Minute)}})
+		a.convs.sessions.hear([]contract.SessionInfo{{ID: "s", Title: "Talk", UpdatedAt: fixedNow, Last: lastRun("completed", time.Minute)}})
 		tt.Frame()
 		tt.Frame()
 		first := at()
@@ -236,7 +236,7 @@ func TestCardGroundFades(t *testing.T) {
 func TestARunsAgeFollowsTheClock(t *testing.T) {
 	a := cardApp(t, Prefs{SideSize: sizeMinimal})
 	list := a.convs.sessions.Peek()[:1]
-	a.convs.sessions.Set(list)
+	a.convs.sessions.hear(list)
 	tt := ui.NewTesterWith(onTesterClock(a), sideSnapWidth, sideSnapHeight, ui.TesterOptions{Now: fixedNow})
 	tt.Advance(time.Second)
 	if !tt.HasExactText("2m") {

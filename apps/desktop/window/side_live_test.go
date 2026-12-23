@@ -70,7 +70,7 @@ func unopened(t *testing.T) (*rig, Watcher) {
 	t.Helper()
 	r, _ := sideRig(t)
 	r.daemon.held = make(chan Watcher, 4)
-	r.app.convs.sessions.Set(runningList(true))
+	r.app.convs.sessions.hear(runningList(true))
 	r.tt.Frame()
 	return r, <-r.daemon.held
 }
@@ -115,7 +115,7 @@ func TestARunningConversationIsFollowedUnopened(t *testing.T) {
 	if cv.feed == nil || !r.tt.HasExactText("Done") || !r.tt.HasExactText("全部核对好了。") || r.shows("Working") {
 		t.Errorf("the card does not say what the Run came to as its Events end: %q", r.tt.Texts())
 	}
-	r.app.convs.sessions.Set(runningList(false))
+	r.app.convs.sessions.hear(runningList(false))
 	r.applied(cv)
 	if cv.feed != nil || len(cv.live.Peek().Items()) != 0 {
 		t.Error("the conversation is still followed after its Run ended")
@@ -144,7 +144,7 @@ func TestAFailedFollowSaysNothing(t *testing.T) {
 		r.daemon.gone = err
 	}
 	ends(errors.New("no such Session"))
-	r.app.convs.sessions.Set(runningList(true))
+	r.app.convs.sessions.hear(runningList(true))
 	cv := r.app.convs.byID["s1"]
 	r.until("the follow ends", func() bool { return cv.feed == nil })
 	if !r.shows("整理发票") || !r.shows("Running") || r.shows("Working") || r.shows("no such") {
@@ -211,7 +211,7 @@ func sideSays(r *rig) []string {
 func TestACardFollowsTheEventsAheadOfTheList(t *testing.T) {
 	r, _ := sideRig(t)
 	before := fixedNow.Add(-time.Hour)
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "整理发票", UpdatedAt: before,
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "整理发票", UpdatedAt: before,
 		Last: &contract.LastRun{Status: string(core.RunStatusCompleted), StartedAt: before.Add(-time.Minute), EndedAt: before, Reply: "The answer before."}}})
 	r.app.open("s1")
 	settle(r.tt)
@@ -240,7 +240,7 @@ func TestACardFollowsTheEventsAheadOfTheList(t *testing.T) {
 // Dock activity follows every Session, including those outside the open folder.
 func TestDockFollowsAllRunningSessions(t *testing.T) {
 	a := sampleApp()
-	a.convs.sessions.Set(nil)
+	a.convs.sessions.hear(nil)
 	var changes []bool
 	a.cfg.SetRunning = func(running bool) { changes = append(changes, running) }
 	tt := ui.NewTesterWith(a.View, snapWidth, snapHeight, ui.TesterOptions{})
@@ -251,7 +251,7 @@ func TestDockFollowsAllRunningSessions(t *testing.T) {
 		{{ID: "a"}},
 		{{ID: "a", Running: true}},
 	} {
-		a.convs.sessions.Set(list)
+		a.convs.sessions.hear(list)
 		tt.Frame()
 	}
 	a.link.Set(linkRetrying)
@@ -268,10 +268,10 @@ func TestSessionRefreshCannotRestartFinishedMarks(t *testing.T) {
 	posted := make(chan func(), 1)
 	a := New(Config{Backend: d, Post: func(f func()) { posted <- f }})
 	t.Cleanup(a.Close)
-	a.reloadSessions()
+	a.convs.sessions.reload()
 	older := <-posted
 	d.listed[0].Running = false
-	a.reloadSessions()
+	a.convs.sessions.reload()
 	newer := <-posted
 	newer()
 	older()

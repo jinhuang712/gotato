@@ -157,7 +157,7 @@ func TestContextMessagesCacheByHeadAndRetry(t *testing.T) {
 func openMessageInspection(t *testing.T) (*rig, *conversation) {
 	t.Helper()
 	r := newRig(t)
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	cv := r.app.convs.byID["s1"]
 	r.until("the conversation to load", cv.read.Peek)

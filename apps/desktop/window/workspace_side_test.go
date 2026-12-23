@@ -61,7 +61,7 @@ func spaceSide(t *testing.T) *rig {
 	r := newRigSpaces(t, spaceSessions(), spaceSpaces())
 	r.app.prefs.path = filepath.Join(t.TempDir(), "window.json")
 	r.app.cfg.Now = func() time.Time { return fixedNow }
-	r.app.convs.sessions.Set(spaceSessions())
+	r.app.convs.sessions.hear(spaceSessions())
 	r.app.cfg.PickFolder = func(string) (string, bool) { return "/Users/sam/Desktop", true }
 	r.tt.Frame()
 	settle(r.tt)

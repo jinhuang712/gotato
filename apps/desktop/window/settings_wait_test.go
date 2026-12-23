@@ -17,7 +17,7 @@ func runningIn(a *App, id, dir, model string) *conversation {
 	head.Number = 1
 	cv.live.Peek().Apply(core.RunStarted{Header: head})
 	a.convs.byID[id] = cv
-	a.convs.sessions.Set(append(a.convs.sessions.Peek(), contract.SessionInfo{ID: id, Workspace: dir, Model: model}))
+	a.convs.sessions.hear(append(a.convs.sessions.Peek(), contract.SessionInfo{ID: id, Workspace: dir, Model: model}))
 	return cv
 }
 
@@ -33,7 +33,7 @@ func noted(cv *conversation) bool {
 func TestAChangeOfSettingsIsNotedWhereItCounts(t *testing.T) {
 	a := New(Config{Home: "/home/sam"})
 	t.Cleanup(a.Close)
-	a.convs.sessions.Set(nil)
+	a.convs.sessions.hear(nil)
 	a.spaces.list.Set(contract.WorkspaceList{Workspaces: []contract.WorkspaceInfo{{ID: "w", Dir: "/spaces/w", Folders: []contract.WorkspaceFolder{{Path: "~/shop"}, {Path: "/work/shop"}}}}})
 	for name, c := range map[string]struct {
 		dir   string

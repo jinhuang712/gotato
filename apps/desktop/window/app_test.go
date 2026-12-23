@@ -186,7 +186,7 @@ func TestARefusedMessageKeepsWhatIsTyped(t *testing.T) {
 // as the person sent it and in their order.
 func TestMessagesBeforeARunShowsAreQueued(t *testing.T) {
 	r := newRig(t)
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	r.daemon.busy = &client.Error{Code: string(models.CodeBusy), Message: "a Run goes"}
 	r.say("also the README", 0)
@@ -221,7 +221,7 @@ func TestNoKeyShowsABanner(t *testing.T) {
 // reply follows it, and a click unfolds its tool calls.
 func TestARunShowsInTheWindow(t *testing.T) {
 	r := newRig(t)
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	events := sampleEvents(t)
 	for _, e := range events {
@@ -294,7 +294,7 @@ func TestARefusedTitleGoesBack(t *testing.T) {
 // goes back to a new conversation when it was the open one.
 func TestTheRowMenuDeletesAConversation(t *testing.T) {
 	r := newRig(t)
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	r.tt.Frame()
 	if err := r.tt.RightClick("A task"); err != nil {

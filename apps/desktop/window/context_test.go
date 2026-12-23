@@ -57,7 +57,7 @@ func pricedEvents(t *testing.T) []core.Event {
 // openPriced opens the priced sample in the rig, once its Run ended.
 func (r *rig) openPriced() *conversation {
 	r.t.Helper()
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	for _, e := range pricedEvents(r.t) {
 		r.daemon.events <- e

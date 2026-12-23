@@ -196,7 +196,7 @@ func TestADeletedConversationLosesItsPin(t *testing.T) {
 	r.app.setPin("s1", true)
 	settle(r.tt)
 	list := sideList()
-	r.app.convs.sessions.Set(slices.DeleteFunc(list, func(s contract.SessionInfo) bool { return s.ID == "s1" }))
+	r.app.convs.sessions.hear(slices.DeleteFunc(list, func(s contract.SessionInfo) bool { return s.ID == "s1" }))
 	settle(r.tt)
 	if n := len(loadPrefs(path).Pinned); n != 2 || r.tt.HasExactText("Fix login") {
 		t.Fatalf("a list without s1 left %d pins: %q", n, r.tt.Texts())
@@ -226,7 +226,7 @@ func TestThePinnedOrderHoldsUnderThePointer(t *testing.T) {
 	}
 	list := sideList()
 	list[2].Last = lastRun("failed", 0)
-	r.app.convs.sessions.Set(list)
+	r.app.convs.sessions.hear(list)
 	r.tt.Frame()
 	r.wantOrder("under the pointer", "Fix login", "alpha", "Apple", "alpha", "beta", "Zebra", "Old news")
 	r.tt.Advance(holdRest)
@@ -332,7 +332,7 @@ func TestShrunkCardsGrowBackAfterAWhile(t *testing.T) {
 	if a.side.fit.folds().others == foldOf(sizeFull) {
 		t.Fatal("the cards did not shrink")
 	}
-	a.convs.sessions.Set(a.convs.sessions.Peek()[:4])
+	a.convs.sessions.hear(a.convs.sessions.Peek()[:4])
 	settle(tt)
 	if a.side.fit.folds().others == foldOf(sizeFull) {
 		t.Error("the cards grew back at once")

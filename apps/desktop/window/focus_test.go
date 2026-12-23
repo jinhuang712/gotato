@@ -47,7 +47,7 @@ func TestTheComposerKeepsTheFocus(t *testing.T) {
 	r.openModels()
 	r.tt.Key(0, ui.KeyEscape)
 	r.typingAfter("Escape closed the panel")
-	r.app.convs.sessions.Set(append(slices.Clone(r.app.convs.sessions.Peek()), contract.SessionInfo{ID: "s2", Title: "Another task"}))
+	r.app.convs.sessions.hear(append(slices.Clone(r.app.convs.sessions.Peek()), contract.SessionInfo{ID: "s2", Title: "Another task"}))
 	r.tt.Frame()
 	if err := r.tt.Click("Another task"); err != nil {
 		t.Fatal(err)

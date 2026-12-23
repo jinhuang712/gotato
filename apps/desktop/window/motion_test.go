@@ -27,7 +27,7 @@ const (
 // stop reports true for, and returns the Events that follow it.
 func (r *rig) sampleUntil(stop func(e core.Event) bool) []core.Event {
 	r.t.Helper()
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	r.tt.Frame()
 	events := sampleEvents(r.t)
@@ -254,7 +254,7 @@ func TestAFoldOpensOverItsTime(t *testing.T) {
 func TestTheLiveLinePulsesWithoutMakingElements(t *testing.T) {
 	r := newRig(t)
 	r.alone()
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
 	r.running()
 	word, ok := r.tt.Find("Working")
 	if !ok {

@@ -21,7 +21,7 @@ type chat struct {
 func newChat(t *testing.T) *chat {
 	t.Helper()
 	r := newRig(t)
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	return &chat{r: r}
 }

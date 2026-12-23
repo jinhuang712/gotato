@@ -51,7 +51,7 @@ func (r *rig) pick(item string) {
 // the Daemon and in the list, and Escape leaves it as it was.
 func TestTheRowMenuRenamesAConversation(t *testing.T) {
 	r := newRig(t)
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.tt.Frame()
 	r.choose("A task", "Rename")
 	if r.app.rename.target.Peek().id != "s1" {
@@ -211,7 +211,7 @@ func TestHeaderWhileRunningStillCopiesID(t *testing.T) {
 
 func TestHeaderMenuWhenListSeesRunFirst(t *testing.T) {
 	r := sampledRig(t)
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
 	r.pick("More")
 	for _, key := range []ui.Key{ui.KeyF, ui.KeyC, ui.KeyD} {
 		r.tt.Key(0, key)
@@ -224,7 +224,7 @@ func TestHeaderMenuWhenListSeesRunFirst(t *testing.T) {
 func TestHeaderMenuFollowsRunWhileOpen(t *testing.T) {
 	r := sampledRig(t)
 	r.pick("More")
-	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Running: true}})
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Running: true}})
 	settle(r.tt)
 	for _, action := range []string{"Fork", "Compact now", "Delete"} {
 		if item, ok := r.tt.AccessNamed(action); !ok || !item.Disabled {
@@ -241,7 +241,7 @@ func TestHeaderMenuFollowsRunWhileOpen(t *testing.T) {
 	if !menuOpen(r.tt) || r.app.forking {
 		t.Fatal("Fork still ran by letter")
 	}
-	r.app.convs.sessions.Set(sampleList)
+	r.app.convs.sessions.hear(sampleList)
 	settle(r.tt)
 	if item, ok := r.tt.AccessNamed("Fork"); !ok || item.Disabled {
 		t.Fatal("Fork did not become available again")

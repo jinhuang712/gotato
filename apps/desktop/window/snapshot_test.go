@@ -127,7 +127,7 @@ func sampleApp() *App {
 		},
 	})
 	ago, dir := func(d time.Duration) time.Time { return fixedNow.Add(-d) }, a.workspace.Peek()
-	a.convs.sessions.Set([]contract.SessionInfo{
+	a.convs.sessions.hear([]contract.SessionInfo{
 		{ID: "s1", Title: "Split the chat window", Workspace: dir, UpdatedAt: ago(0), Running: true},
 		{ID: "s2", Title: "Fix Enter while the input method composes", Workspace: dir, UpdatedAt: ago(12 * time.Minute)},
 		{ID: "s3", Title: "Measure the reference service's memory", Workspace: dir, UpdatedAt: ago(2 * time.Hour)},
