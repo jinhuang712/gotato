@@ -93,6 +93,8 @@ A delta carries the phase its provider gave it, `commentary` or `answer`, and so
 
 A `wire.API` writes one request and reads its reply, and does nothing else: it never sends, retries or classifies. A new protocol is one type outside Gotato, passed to `wire.New`: it reuses the connection, the retry and the classifier, and no vendor SDK enters your service. Nothing under the wire reads its bytes, so the wire keeps the rule that a request only grows at its end for its own bytes.
 
+The shipped wires first make a request sendable, in one step for all of them, so a wire says only how a request is written. That step leaves out Messages with nothing in them and the reasoning another provider signed, which it tells by the shape of what was signed, and it refuses a Tool Result that names no call. A request sends the Sampling it names: whoever makes it lays the model's defaults under its own (`Sampling.Over`), as the Session does.
+
 The table shows how the facts steer a shipped wire, and where each wire puts an image of a Tool Result.
 
 | Fact | Chat Completions | Responses | Anthropic Messages | Gemini |
@@ -102,7 +104,7 @@ The table shows how the facts steer a shipped wire, and where each wire puts an 
 | `ThinkingBinding` | not used | not used | `thinking` block_binding `drop_block`, with its beta header | not used |
 | `MidSystem` | not used | not used | a notice is a message of the role `system`, where it follows a user turn or a Tool Result and is last or before a reply; notices in a row are one such message | not used |
 | `ProgressNotes` | not used | not used | `thinking` display `updates`, with its beta header; thinking that then has a text is a note | not used |
-| `Sampling.ReasoningEffort` | refused as `not_supported` | sent | sent as `output_config.effort` | sent as `generationConfig.thinkingConfig` with `includeThoughts: true` |
+| `Sampling.ReasoningEffort` | sent as `reasoning_effort` with `SendEffort`, and refused as `not_supported` without it | sent | sent as `output_config.effort` | sent as `generationConfig.thinkingConfig` with `includeThoughts: true` |
 | `Sampling.ReasoningSummary` | refused as `not_supported` | sent | refused as `not_supported` | refused as `not_supported` |
 | An image in a Tool Result | moved into one user message after the results, the tool message noting it | an `input_image` in the `function_call_output`, in the order of the result's Parts | an `image` block in the `tool_result`, in the order of the result's Parts | `inlineData` parts in `functionResponse.parts` |
 | `ImageEdgePixels` | not used | past 2,048, every image is sent with `detail` `original`, and otherwise with `auto` | not used | not used |
@@ -135,7 +137,7 @@ Each layer repairs the failure it can see, and no layer repairs another's.
 
 An HTTP 402 payment refusal stops the call even if the provider mentions a rate limit in its explanation.
 
-The bridge's two layers act within its `Retry`: a count, a first wait that grows with jitter, and a cap on every wait. A provider's `Retry-After` wins over the backoff, and the cap keeps it from holding a Run for an hour. Each repeat is stored as a `model_retried` Event. A mistake in the settings, such as a distrusted certificate or a host that does not exist, fails at once. An error the provider sends in the middle of a stream is never sent again by the bridge: the stream began, so the caller decides.
+One call has one owner, and the bridge's two layers share its `Retry`: a count of the requests sent again, whatever went wrong, a first wait that grows with jitter, and a cap on every wait. A provider's `Retry-After` wins over the backoff, and the cap keeps it from holding a Run for an hour. Each repeat is stored as a `model_retried` Event. A mistake in the settings, such as a distrusted certificate or a host that does not exist, fails at once. An error the provider sends in the middle of a stream is never sent again by the bridge: the stream began, so the caller decides.
 
 <a id="models-spec-model-a-stream-cut-after"></a>
 ## A stream cut after output
@@ -190,4 +192,4 @@ The model bridge answers two questions by method, and the core reads only those.
 
 [../../runtime/specs/ARCHITECTURE.md](../../runtime/specs/ARCHITECTURE.md), the guidelines [A failure stays local](../../runtime/DESIGNS.md#a-failure-stays-local), [Stay inside the boundary](../../runtime/DESIGNS.md#stay-inside-the-boundary) and [Each layer does one job, and each default can be replaced](../../runtime/DESIGNS.md#each-layer-does-one-job-and-each-default), *Model*, and decisions *A provider is configuration, and Gotato implements each wire API once*, *A caller's identity, credential and quota belong to the service around Gotato*, *Reasoning goes back for the current Round where the provider allows it*, *The runtime sets whether an error ran and whether a retry may succeed* and *The gateway is four layers a team can replace, over one core description of the model*.
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.4 -->

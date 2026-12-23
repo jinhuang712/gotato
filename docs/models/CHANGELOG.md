@@ -34,5 +34,19 @@ What changed in the model layer, from the user's side, newest first. An entry is
 - Added: `models.WithModelRetryReporter` puts a function in the `ctx` that is told of each repeated call, for a program that calls a Model without a Session.
 - Added: `models.ModelFacts.PriceTierTokens` states the prompt size past which a provider charges a higher rate, and `models/provider` fills it from the catalog's rates.
 - Changed: The Anthropic Messages wire sends `Sampling.ReasoningEffort` as `output_config.effort`, where it refused a request that set it as `not_supported`.
+- Fixed: `wire.Retry.Max` counts every request sent again in one call, whether it was refused, could not be sent or was cut off; two counts multiplied, so a Max of 2 could send 9 requests, and now sends at most 3.
+- Fixed: A Session whose history came from another wire goes on: each wire leaves out the reasoning another provider signed, where Anthropic and OpenAI's Responses refused the request.
+- Fixed: `wire.ChatCompletions` sends the images of a person, and every wire sends JSON a person gave as text and leaves out a Message with nothing in it; each wire decided this alone, and some refused.
+- Changed: A Tool Result that names no call is refused by all four wires before the request is sent.
+- Added: `wire.ChatCompletions.SendEffort` sends `Sampling.ReasoningEffort` as `reasoning_effort`, which `models/provider` did by rewriting the body.
+- Changed: A request sends the Sampling it names, on every wire, and whoever makes it lays the model's defaults under its own with the new `Sampling.Over`; the Chat Completions wire of `models/provider` filled in the effort by itself.
+- Added: `models.Usage.Add` adds two Usages, and `catalog.Rates.Cost` and `At` price a request at the tier its prompt size falls in; the four prices are `catalog.Prices`, which `Rates` and `RateTier` hold, and the JSON has the same fields.
+- Fixed: A 429 whose code or type says `insufficient_quota` fails at once, as one whose message says it did.
+- Fixed: A stream cut over HTTP/2 is sent again as any other cut is, and a context that ends while `Recv` waits for a silent provider ends the call.
+- Fixed: Every error in the middle of a stream has a text, a numeric code of the Responses API is read, and a refusal that comes only with the finished item is shown.
+- Changed: An event of a stream past its size limit is a `model_protocol_failure`, and is not sent again.
+- Changed: `models.ReplyBuilder` says `tool_calls` as the stop reason of every reply with calls, and a Message it gave out does not change as the reply goes on.
+- Changed: `models.NewFuncTool` refuses an input type that decodes itself with `UnmarshalJSON`, and an `enum` on a field that is not text; the Schema it wrote for them was one that no value could meet.
+- Changed: A nil `context.Context` is no longer replaced, and the User-Agent is `gotato` without a version.
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->
