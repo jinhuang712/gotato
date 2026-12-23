@@ -74,7 +74,7 @@ func (o *ordering) lifted(it sideItem) bool {
 
 // dragged reports whether a line goes with its group as that is dragged.
 func (it sideItem) dragged() bool {
-	return !it.aloft && (it.kind == itemFolder || it.kind == itemWorkspace || it.kind == itemRow && it.grouped)
+	return !it.aloft && (it.headsFolder() || it.kind == itemRow && it.grouped)
 }
 
 // dragHead lets a group be dragged by its header to another place. The group
@@ -101,7 +101,7 @@ func (o *ordering) dragHead(head ui.Element, it sideItem) {
 // takeGroups lets a line of the list, whose element is el, take the group
 // dragged over it.
 func (o *ordering) takeGroups(el ui.Element, it sideItem) {
-	if it.kind == itemFolder || it.kind == itemWorkspace {
+	if it.headsFolder() {
 		o.heads[it.path] = el
 		ui.OnCleanup(func() {
 			if o.heads[it.path] == el {
@@ -232,7 +232,7 @@ func (o *ordering) spans(key string) (groups []groupSpan, line float32) {
 		if it.key == key {
 			line = at
 		}
-		if it.kind == itemFolder || it.kind == itemWorkspace {
+		if it.headsFolder() {
 			groups = append(groups, groupSpan{kind: it.kind, dir: it.path, from: at})
 		}
 		at += o.tall(it)

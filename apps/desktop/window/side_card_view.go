@@ -56,7 +56,7 @@ type sideCard struct {
 // its Events while it runs, the person's choices, and the clock, by which a new
 // result grows old.
 func (b *sidebar) sideCardOf(it sideItem, tick *ui.Signal[int]) sideCard {
-	id := it.row.ID
+	id := it.session
 	return sideCard{id: id, tick: tick, facts: ui.NewMemo(func() cardFacts {
 		c := b.cardSourceOf(it, tick)
 		return c.facts(c.sizeIn(b.fit.folds().of(it)))
@@ -69,7 +69,7 @@ func (b *sidebar) sideCardOf(it sideItem, tick *ui.Signal[int]) sideCard {
 func (b *sidebar) cardSourceOf(it sideItem, tick *ui.Signal[int]) cardSource {
 	a := b.a
 	tick.Get()
-	s, _ := a.convs.session(it.row.ID)
+	s, _ := a.convs.session(it.session)
 	s = a.convs.withEvents(s)
 	c := cardSource{session: s, state: stateOf(s, a.prefs.Get(), a.now()), place: it.sub, pinned: it.pinned, tasks: a.tasks.running(s.ID)}
 	if s.Running {

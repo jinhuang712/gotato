@@ -41,7 +41,7 @@ func (h *orderHold) keep(c *ui.Context, shown []sideItem, sessions []contract.Se
 		order := &heldOrder{clock: map[string]time.Time{}}
 		for _, it := range shown {
 			if it.kind == itemRow && it.pinned {
-				order.pinned = append(order.pinned, it.row.ID)
+				order.pinned = append(order.pinned, it.session)
 			}
 		}
 		for _, s := range sessions {

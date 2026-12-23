@@ -12,7 +12,7 @@ import (
 // folded group, and how faint and how wide the name of a parent folder is.
 const (
 	headHeight   = 26
-	headTop      = 10
+	headTopUsual = 10
 	headTopFirst = 4
 	plusSize     = 22
 	chevronSize  = 11
@@ -26,27 +26,23 @@ var iconPlus = icon(`<path d="M8 3.75v8.5M3.75 8h8.5"/>`)
 // sideHead builds the header of a group. A kind of group is made here and
 // nowhere else: a group of a new kind adds its case, and its header.
 func (b *sidebar) sideHead(it sideItem) {
-	top := float32(headTop)
-	if it.first {
-		top = headTopFirst
-	}
 	switch it.kind {
 	case itemFolder:
-		b.folderHead(it, top)
+		b.folderHead(it)
 	case itemWorkspace:
-		b.spaceHead(it, top)
+		b.spaceHead(it)
 	case itemPinned:
-		b.foldHead(it, top, iconPin, b.a.togglePinned)
+		b.foldHead(it, iconPin, b.a.togglePinned)
 	default:
-		b.foldHead(it, top, nil, func() { b.toggleDay(it.day) })
+		b.foldHead(it, nil, func() { b.toggleDay(it.day) })
 	}
 }
 
 // folderHead builds the header of a folder's group: a button that folds and
 // unfolds the group, and over its end a plus that starts a conversation in
 // the folder while the pointer or the keyboard is on the header.
-func (b *sidebar) folderHead(it sideItem, top float32) {
-	bar := ui.Row().Key(it.key).Group().Style(style.Height(headHeight), style.Margin(top, 0, 0, 0), style.NoShrink(true))
+func (b *sidebar) folderHead(it sideItem) {
+	bar := ui.Row().Key(it.key).Group().Style(style.Height(headHeight), style.Margin(it.headTop(), 0, 0, 0), style.NoShrink(true))
 	b.order.dragHead(bar, it)
 	bar.Children(func() {
 		head := ui.ButtonBase().Key("fold").Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Padding(0, rowPad),
@@ -61,13 +57,13 @@ func (b *sidebar) folderHead(it sideItem, top float32) {
 	})
 }
 
-// underLine builds what a folder's header shows: its icon, its name, and
+// folderLine builds what a folder's header shows: its icon, its name, and
 // the name of its parent when another folder has the same name. A folded
 // group shows a chevron after them, and its foldedEnd.
 func (b *sidebar) folderLine(it sideItem) {
 	a := b.a
 	ui.Row().Style(style.Width(style.Fill), style.Gap(headGap)).Children(func() {
-		ui.Icon(a.spaces.placeIcon(it.path)).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true))
+		ui.Icon(a.spaces.places().icon(it.path)).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true))
 		a.headName(it.name)
 		if it.near != "" {
 			ui.Text(it.near).Style(style.FontSize(sizeCaption), style.TextColor(a.look.muted.Alpha(nearAlpha)), style.SingleLine(true), style.NoShrink(true), style.MaxWidth(nearWidth))

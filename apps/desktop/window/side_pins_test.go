@@ -28,25 +28,20 @@ func pinnedList() ([]contract.SessionInfo, Prefs) {
 	return list, p
 }
 
-// pinnedListing is the listing of the Prefs of pinnedList.
-func pinnedListing(p Prefs) listing {
-	return listing{group: groupFolder, now: fixedNow, home: "/h", seen: p, pinned: p.Pinned, pinnedFolded: p.PinnedFolded}
-}
-
 // The pinned conversations stand in a group at the top, each once and with
 // the name of its folder: what went wrong first, then what is finished, what
 // runs and what says nothing. Their folder shows only the others.
 func TestPinnedConversationsSortByWhatTheySay(t *testing.T) {
 	list, p := pinnedList()
-	if got, want := linesAs(arrange(list, pinnedListing(p))), "[Pinned] failed|x done|x runs|x idle|x [x] free"; got != want {
+	if got, want := linesAs(arrange(list, listingOf(p))), "[Pinned] failed|x done|x runs|x idle|x [x] free"; got != want {
 		t.Errorf("the list is %s, want %s", got, want)
 	}
 	p.Pinned["free"] = fixedNow
-	if got, want := linesAs(arrange(list, pinnedListing(p))), "[Pinned] failed|x done|x runs|x idle|x free|x"; got != want {
+	if got, want := linesAs(arrange(list, listingOf(p))), "[Pinned] failed|x done|x runs|x idle|x free|x"; got != want {
 		t.Errorf("with every conversation of a folder pinned the list is %s, want %s", got, want)
 	}
 	p.PinnedFolded = true
-	if got, want := linesAs(arrange(list, pinnedListing(p))), "[Pinned +5!!!*]"; got != want {
+	if got, want := linesAs(arrange(list, listingOf(p))), "[Pinned +5!!!*]"; got != want {
 		t.Errorf("folded, the list is %s, want %s", got, want)
 	}
 }
@@ -61,8 +56,8 @@ func TestPinnedConversationsShowInEveryView(t *testing.T) {
 		{groupNone, showAll, "[Pinned] failed|x idle|x runs|x done|x free|x"},
 		{groupFolder, showRunning, "[Pinned] failed|x [x] runs (3 not shown)"},
 	} {
-		l := pinnedListing(p)
-		l.group, l.show = c.group, c.show
+		l := listingOf(p)
+		l.prefs.SideGroup, l.prefs.SideShow = c.group, c.show
 		if got := linesAs(arrange(list, l)); got != c.want {
 			t.Errorf("grouped by %s and showing %s the list is %s, want %s", c.group, c.show, got, c.want)
 		}
@@ -73,13 +68,13 @@ func TestPinnedConversationsShowInEveryView(t *testing.T) {
 // they had: one pinned since goes last, and one that left is gone.
 func TestAHeldListKeepsItsOrder(t *testing.T) {
 	list, p := pinnedList()
-	l := pinnedListing(p)
+	l := listingOf(p)
 	l.hold = &heldOrder{pinned: []string{"idle", "gone", "failed"}}
 	if got, want := linesAs(arrange(list, l)), "[Pinned] idle|x failed|x done|x runs|x [x] free"; got != want {
 		t.Errorf("the held list is %s, want %s", got, want)
 	}
 	list = []contract.SessionInfo{at("a", "/h/x", day, 2*time.Hour), at("b", "/h/x", day, time.Hour)}
-	l = listing{group: groupNone, sort: sortRecent, now: fixedNow, home: "/h"}
+	l = listingOf(Prefs{SideGroup: groupNone})
 	if got, want := linesAs(arrange(list, l)), "b|x a|x"; got != want {
 		t.Fatalf("the list is %s, want %s", got, want)
 	}
@@ -93,11 +88,11 @@ func TestAHeldListKeepsItsOrder(t *testing.T) {
 // any day folds.
 func TestADayFoldsToALine(t *testing.T) {
 	list := []contract.SessionInfo{at("a", "/h/x", day, time.Hour), at("b", "/h/y", 40*day, 40*day)}
-	l := listing{group: groupDate, sort: sortRecent, now: fixedNow, home: "/h"}
+	l := listingOf(Prefs{SideGroup: groupDate})
 	if got, want := linesAs(arrange(list, l)), "[Today] a|x [Older +1]"; got != want {
 		t.Errorf("at first the list is %s, want %s", got, want)
 	}
-	l.days = map[string]bool{"older": false, "today": true}
+	l.prefs.Days = map[string]bool{"older": false, "today": true}
 	if got, want := linesAs(arrange(list, l)), "[Today +1] [Older] b|y"; got != want {
 		t.Errorf("with the days turned over the list is %s, want %s", got, want)
 	}

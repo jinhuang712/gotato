@@ -1,7 +1,6 @@
 package window
 
 import (
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -29,27 +28,24 @@ type folderGroup struct {
 // with no conversation after them, which the filter hides.
 func (l listing) byFolder(list []contract.SessionInfo) []sideItem {
 	var named, plain []*folderGroup
+	var dirs []string
 	for _, g := range l.collect(list) {
-		if _, ok := l.spaceAt(g.dir); ok {
+		dirs = append(dirs, g.dir)
+		if _, ok := l.places.byDir(g.dir); ok {
 			named = append(named, g)
 		} else {
 			plain = append(plain, g)
 		}
 	}
-	named = append(named, l.emptySpaces(named)...)
-	names := folderNames(plain, l.home)
-	for _, g := range named {
-		w, _ := l.spaceAt(g.dir)
-		names[g.dir] = folderName{name: w.Name}
+	for _, g := range l.emptySpaces(named) {
+		dirs, named = append(dirs, g.dir), append(named, g)
 	}
+	names := l.places.names(dirs)
 	l.sortGroups(named, names)
 	l.sortGroups(plain, names)
 	var items []sideItem
-	for _, g := range named {
-		items = append(items, l.groupLines(g, itemWorkspace, names[g.dir])...)
-	}
-	for _, g := range plain {
-		items = append(items, l.groupLines(g, itemFolder, names[g.dir])...)
+	for _, g := range slices.Concat(named, plain) {
+		items = append(items, l.groupLines(g, names[g.dir])...)
 	}
 	return items
 }
@@ -77,21 +73,22 @@ func (l listing) collect(list []contract.SessionInfo) []*folderGroup {
 // sortGroups orders groups: those the person dragged as they were given, and
 // the others after them as the sort says, naming each by names, with those of
 // no conversation last.
-func (l listing) sortGroups(groups []*folderGroup, names map[string]folderName) {
+func (l listing) sortGroups(groups []*folderGroup, names map[string]placeName) {
 	place := func(g *folderGroup) int {
-		if i := slices.Index(l.order, g.dir); i >= 0 {
+		if i := slices.Index(l.prefs.SideOrder, g.dir); i >= 0 {
 			return i
 		}
 		if len(g.rows) == 0 {
-			return len(l.order) + 1
+			return len(l.prefs.SideOrder) + 1
 		}
-		return len(l.order)
+		return len(l.prefs.SideOrder)
 	}
+	by := viewSort.value(l.prefs)
 	slices.SortStableFunc(groups, func(a, b *folderGroup) int {
 		if c := place(a) - place(b); c != 0 {
 			return c
 		}
-		switch l.sort {
+		switch by {
 		case sortCreated:
 			return b.newest.Compare(a.newest)
 		case sortName:
@@ -101,89 +98,37 @@ func (l listing) sortGroups(groups []*folderGroup, names map[string]folderName) 
 	})
 }
 
-// spaceAt finds the named Workspace whose directory is dir.
-func (l listing) spaceAt(dir string) (contract.WorkspaceInfo, bool) {
-	i := slices.IndexFunc(l.spaces, func(w contract.WorkspaceInfo) bool { return w.Dir == dir })
-	if i < 0 {
-		return contract.WorkspaceInfo{}, false
-	}
-	return l.spaces[i], true
-}
-
 // emptySpaces are the groups of the named Workspaces with no conversation in
 // the groups given, by name. The filter shows none.
 func (l listing) emptySpaces(have []*folderGroup) []*folderGroup {
-	if l.show != showAll {
+	if viewShow.value(l.prefs) != showAll {
 		return nil
 	}
 	var out []*folderGroup
-	for _, w := range l.spaces {
+	for _, w := range slices.SortedStableFunc(slices.Values(l.places.spaces), spacesByName) {
 		if !slices.ContainsFunc(have, func(g *folderGroup) bool { return g.dir == w.Dir }) {
 			out = append(out, &folderGroup{dir: w.Dir})
 		}
 	}
-	slices.SortStableFunc(out, func(a, b *folderGroup) int {
-		x, _ := l.spaceAt(a.dir)
-		y, _ := l.spaceAt(b.dir)
-		return strings.Compare(strings.ToLower(x.Name), strings.ToLower(y.Name))
-	})
 	return out
 }
 
-// groupLines are the lines of one group, whose header is of the kind given:
-// the header, and the rows unless the group is folded.
-func (l listing) groupLines(g *folderGroup, kind itemKind, n folderName) []sideItem {
-	head := sideItem{kind: kind, key: "folder:" + g.dir, path: g.dir, name: n.name, near: n.near}
-	if w, ok := l.spaceAt(g.dir); ok && kind == itemWorkspace {
-		head.key, head.space = "workspace:"+g.dir, w.ID
+// groupLines are the lines of the group of a folder called n: its header, and the
+// rows unless the group is folded.
+func (l listing) groupLines(g *folderGroup, n placeName) []sideItem {
+	head := sideItem{kind: itemFolder, key: "folder:" + g.dir, path: g.dir, placeName: n}
+	if w, ok := l.places.byDir(g.dir); ok {
+		head.kind, head.key, head.space = itemWorkspace, "workspace:"+g.dir, w.ID
 	}
-	if slices.Contains(l.folded, g.dir) {
+	if slices.Contains(l.prefs.Folded, g.dir) {
 		head.folded, head.tally = true, l.tallyOf(g.rows)
 		return []sideItem{head}
 	}
 	lines := []sideItem{head}
 	for _, s := range g.rows {
-		lines = append(lines, sideItem{kind: itemRow, key: s.ID, row: s, path: g.dir, grouped: true})
+		lines = append(lines, sideItem{kind: itemRow, key: s.ID, session: s.ID, path: g.dir, grouped: true})
 	}
 	return lines
-}
-
-// folderName is how a folder is called: its name, and the name of its parent
-// when another folder in the list has the same name.
-type folderName struct{ name, near string }
-
-// folderNames names the folders of the groups. Two folders of one name each
-// carry the name of their parent too.
-func folderNames(groups []*folderGroup, home string) map[string]folderName {
-	count := map[string]int{}
-	for _, g := range groups {
-		count[folderBase(g.dir, home)]++
-	}
-	names := make(map[string]folderName, len(groups))
-	for _, g := range groups {
-		n := folderName{name: folderBase(g.dir, home)}
-		if count[n.name] > 1 && g.dir != home && g.dir != "" {
-			n.near = folderBase(filepath.Dir(g.dir), home)
-		}
-		names[g.dir] = n
-	}
-	return names
-}
-
-// noFolder is how the window calls the place of a conversation that works in
-// no folder of the person.
-const noFolder = "No folder"
-
-// folderBase is the last name of a folder's path, "Home" for the person's home
-// folder, and noFolder for none.
-func folderBase(dir, home string) string {
-	switch dir {
-	case "":
-		return noFolder
-	case home:
-		return "Home"
-	}
-	return filepath.Base(dir)
 }
 
 // fold folds the group of a folder.
@@ -225,20 +170,21 @@ func (p Prefs) opens(s contract.SessionInfo, now time.Time) func(p *Prefs) {
 			return func(edited *Prefs) { edited.unfold(s.Workspace) }
 		}
 	case groupDate:
-		if at := dayBucket(p.listedAt(s), now); dayFolded(p.Days, at) {
+		if at := dayBucket(p.listedAt(s, s.UpdatedAt), now); dayFolded(p.Days, at) {
 			return func(edited *Prefs) { put(&edited.Days, dayIDs[at], false) }
 		}
 	}
 	return nil
 }
 
-// listedAt is the time the list places a Session by, among the days: when it
-// was made while the list is sorted so, else when it last changed.
-func (p Prefs) listedAt(s contract.SessionInfo) time.Time {
+// listedAt is the time the list places a Session by, among the days: when it was
+// made while the list is sorted so, else changed, when it last changed as the list
+// orders by it.
+func (p Prefs) listedAt(s contract.SessionInfo, changed time.Time) time.Time {
 	if viewSort.value(p) == sortCreated {
 		return createdOf(s)
 	}
-	return s.UpdatedAt
+	return changed
 }
 
 // toggleDay folds a date group, or unfolds it.
@@ -254,13 +200,13 @@ func (b *sidebar) toggleDay(id string) {
 // foldHead builds the header of a group that is the window's own, Pinned or
 // a day: a button that folds and unfolds it, with svg before its name when
 // it has one. Folded, it shows a chevron and what goes on in the group.
-func (b *sidebar) foldHead(it sideItem, top float32, svg *ui.SVG, toggle func()) {
+func (b *sidebar) foldHead(it sideItem, svg *ui.SVG, toggle func()) {
 	label := "Fold " + it.name
 	if it.folded {
 		label = "Unfold " + it.name
 	}
 	head := ui.ButtonBase().Key(it.key).Label(label).
-		Style(style.Height(headHeight), style.Margin(top, 0, 0, 0), style.Padding(0, rowPad), style.Radius(radiusControl), style.NoShrink(true),
+		Style(style.Height(headHeight), style.Margin(it.headTop(), 0, 0, 0), style.Padding(0, rowPad), style.Radius(radiusControl), style.NoShrink(true),
 			style.TextColor(b.a.look.muted), ground)
 	if it.folded {
 		head.Tooltip(it.tally.words())

@@ -14,10 +14,10 @@ import (
 // width, how many plain folders it lists, how wide a row's name is before its
 // path, and the room between it and its button.
 const (
-	placeWidth  = 340
-	placeRecent = 5
-	placeName   = 150
-	placeGap    = 4
+	placeWidth     = 340
+	placeRecent    = 5
+	placeNameWidth = 150
+	placeGap       = 4
 )
 
 // pickRow is one row of the panel: a named Workspace or a plain folder, by the
@@ -41,7 +41,7 @@ func (s *spaceState) placeButton() {
 			style.When(s.pickOpen, style.Background(s.a.look.fill)), ground)
 	b.Children(func() {
 		ui.Row().Style(style.Gap(gapTight)).Children(func() {
-			ui.DynamicOn(func() *ui.SVG { return s.placeIcon(s.a.here()) }, func(svg *ui.SVG) {
+			ui.DynamicOn(func() *ui.SVG { return s.places().icon(s.a.here()) }, func(svg *ui.SVG) {
 				ui.Icon(svg).Style(style.Width(iconSize), style.Height(iconSize))
 			})
 			ui.Text(s.a.folder).Style(style.SingleLine(true))
@@ -64,30 +64,30 @@ func (s *spaceState) placePanel(b ui.Element, side ui.Side) {
 // inSpace says the place a conversation works in is a named Workspace. A
 // binding that calls it follows the choice.
 func (s *spaceState) inSpace() bool {
-	_, ok := s.byDir(s.a.here())
+	_, ok := s.places().byDir(s.a.here())
 	return ok
 }
 
-// places are the rows of the panel, with picked the place in use: the named Workspaces, and the last plain
-// folders that conversations worked in, with the folder picked before them
-// when it is not one of them, and no folder after them.
-func (s *spaceState) places(picked string) (spaces, folders []pickRow) {
+// offered are the rows of the panel, with picked the place in use: the named
+// Workspaces, and the last plain folders that conversations worked in, with the
+// folder picked before them when it is not one of them, and no folder after them.
+func (s *spaceState) offered(picked string) (spaces, folders []pickRow) {
 	for _, w := range s.list.Get().Workspaces {
 		spaces = append(spaces, pickRow{dir: w.Dir, label: w.Name, icon: iconWorkspace})
 	}
 	dirs := []string{}
 	for _, info := range s.a.convs.sessions.Get() {
 		dir := info.Workspace
-		if _, named := s.byDir(dir); dir != "" && !named && !slices.Contains(dirs, dir) {
+		if _, named := s.places().byDir(dir); dir != "" && !named && !slices.Contains(dirs, dir) {
 			dirs = append(dirs, dir)
 		}
 	}
 	dirs = dirs[:min(len(dirs), placeRecent)]
-	if _, named := s.byDir(picked); !named && picked != "" && !slices.Contains(dirs, picked) {
+	if _, named := s.places().byDir(picked); !named && picked != "" && !slices.Contains(dirs, picked) {
 		dirs = append([]string{picked}, dirs...)
 	}
 	for _, dir := range dirs {
-		folders = append(folders, pickRow{dir: dir, label: folderBase(dir, s.a.cfg.Home), note: s.a.short(dir), icon: iconFolder})
+		folders = append(folders, pickRow{dir: dir, label: s.places().folder(dir), note: s.a.short(dir), icon: iconFolder})
 	}
 	return spaces, append(folders, pickRow{label: noFolder, icon: iconNoFolder})
 }
@@ -98,7 +98,7 @@ func (s *spaceState) places(picked string) (spaces, folders []pickRow) {
 // panel opens. No place is offered while a Run goes, which keeps its folder.
 func (s *spaceState) placeRows() {
 	picked := s.a.here()
-	spaces, folders := s.places(picked)
+	spaces, folders := s.offered(picked)
 	ui.Show(s.a.convs.running, func() {
 		ui.Text("The folder can change once the task ends.").Style(style.FontSize(sizeCaption), style.TextColor(s.a.look.muted), style.Padding(gapTight, menuPad))
 	})
@@ -141,7 +141,7 @@ func (s *spaceState) placeVisit(dir string) {
 	row := pickRow{label: "Reveal in Finder", icon: menuLaunch}
 	// [SECURITY] opening a folder that is an app would run it, so the folder is shown and not opened.
 	visit := s.a.opener.reveal
-	if w, ok := s.byDir(dir); ok {
+	if w, ok := s.places().byDir(dir); ok {
 		row, visit = pickRow{label: "Open Workspace", icon: iconWorkspace}, func(string) { s.open(w.ID) }
 	}
 	if dir == "" || visit == nil {
@@ -163,7 +163,7 @@ func (s *spaceState) placeRow(key string, p pickRow) ui.Element {
 		Children(func() {
 			ui.Row().Style(style.Width(style.Fill), style.Gap(gapLoose), style.Align(style.Center)).Children(func() {
 				ui.Icon(p.icon).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true), style.TextColor(s.a.look.text2))
-				ui.Text(p.label).Style(style.SingleLine(true), style.MinWidth(0), style.MaxWidth(placeName))
+				ui.Text(p.label).Style(style.SingleLine(true), style.MinWidth(0), style.MaxWidth(placeNameWidth))
 				if p.note != "" {
 					ui.Text(p.note).Style(style.FontSize(sizeCaption), style.TextColor(s.a.look.muted), style.SingleLine(true), style.Grow(1), style.MinWidth(0)).TruncateMiddle()
 				} else {

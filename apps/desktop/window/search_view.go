@@ -174,8 +174,8 @@ func (*searching) entryIcon(svg *ui.SVG, ink style.Color) {
 func (s *searching) entryPlace(info contract.SessionInfo) {
 	dir := info.Workspace
 	ui.Row().Style(style.Gap(gapTight), style.Align(style.Center), style.TextColor(s.a.look.muted)).Children(func() {
-		ui.Icon(s.a.spaces.placeIcon(dir)).Style(style.Width(placeIconSize), style.Height(placeIconSize), style.NoShrink(true))
-		ui.Text(s.a.spaces.placeNameOf(dir)).Style(style.FontSize(sizeCaption), style.SingleLine(true), style.MinWidth(0))
+		ui.Icon(s.a.spaces.places().icon(dir)).Style(style.Width(placeIconSize), style.Height(placeIconSize), style.NoShrink(true))
+		ui.Text(s.a.spaces.places().name(dir)).Style(style.FontSize(sizeCaption), style.SingleLine(true), style.MinWidth(0))
 	})
 }
 

@@ -69,7 +69,7 @@ func (a *App) headerFolder() {
 // name of its Workspace, when it works in one.
 func (a *App) folder() string {
 	dir := a.here()
-	if w, ok := a.spaces.byDir(dir); ok {
+	if w, ok := a.spaces.places().byDir(dir); ok {
 		return w.Name
 	}
 	return cmp.Or(brief(a.short(dir)), noFolder)

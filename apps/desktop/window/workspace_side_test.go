@@ -178,14 +178,14 @@ func TestTheMenuOfAWorkspace(t *testing.T) {
 // a list given Workspaces that hold none of its conversations, and no line
 // of a Workspace.
 func TestNoWorkspaceChangesNothingInTheSidebar(t *testing.T) {
-	l := listing{group: groupFolder, sort: sortRecent, show: showAll, now: fixedNow, home: "/Users/sam"}
+	l := listing{places: places{home: "/Users/sam"}, now: fixedNow}
 	plain := arrange(sideList(), l)
 	for _, it := range plain {
 		if it.kind == itemWorkspace || it.space != "" {
 			t.Errorf("a line of a Workspace in a list with none: %+v", it)
 		}
 	}
-	l.spaces = []contract.WorkspaceInfo{{ID: "x", Name: "X", Dir: "/elsewhere"}}
+	l.places.spaces = []contract.WorkspaceInfo{{ID: "x", Name: "X", Dir: "/elsewhere"}}
 	with := arrange(sideList(), l)
 	keys := func(items []sideItem) []string {
 		var out []string

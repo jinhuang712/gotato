@@ -1,14 +1,11 @@
 package window
 
 import (
-	"maps"
 	"slices"
 	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-
-	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // conversations builds the list of conversations as the view arranges it:
@@ -21,7 +18,7 @@ func (b *sidebar) conversations() {
 	tick := ui.NewSignal(0)
 	b.followClock(tick)
 	b.unfoldOpen()
-	items := ui.NewMemoFunc(func() []sideItem { return placed(b.sideLines(tick)) }, sameSideItems)
+	items := ui.NewMemoFunc(func() []sideItem { return b.sideLines(tick) }, slices.Equal)
 	c := ui.Current()
 	list := ui.List(items, func(it sideItem) string { return it.key }, func(it sideItem, r ui.ListRow) {
 		b.order.takeGroups(r.Element(), it)
@@ -57,62 +54,6 @@ const sideThumbWidth = 4
 // sideRowGap is the room between two lines of the list, in points.
 const sideRowGap = 1
 
-// placed is the lines with each conversation named by its ID alone, so that its
-// card stays made, and follows what it shows by itself, as its Session changes
-// in the list.
-func placed(items []sideItem) []sideItem {
-	for i, it := range items {
-		if it.kind == itemRow {
-			items[i].row, items[i].first = contract.SessionInfo{ID: it.row.ID}, false
-		}
-	}
-	return items
-}
-
-func sameSideItems(a, b []sideItem) bool {
-	return slices.EqualFunc(a, b, sameSideItem)
-}
-
-type sideItemSnapshot struct {
-	kind             itemKind
-	key, sub         string
-	pinned           bool
-	path, name, near string
-	grouped          bool
-	space            string
-	folded           bool
-	tally            stateTally
-	day              string
-	count            int
-	first            bool
-	id, title, ws    string
-	parent, model    string
-	effort           string
-	created, updated time.Time
-	messages         int
-	running          bool
-	last             *contract.LastRun
-}
-
-func sameSideItem(a, b sideItem) bool {
-	if !maps.Equal(a.row.Metadata, b.row.Metadata) {
-		return false
-	}
-	return sideItemOf(a) == sideItemOf(b)
-}
-
-func sideItemOf(it sideItem) sideItemSnapshot {
-	return sideItemSnapshot{
-		kind: it.kind, key: it.key, sub: it.sub, pinned: it.pinned,
-		path: it.path, name: it.name, near: it.near, space: it.space, grouped: it.grouped,
-		folded: it.folded, tally: it.tally, day: it.day, count: it.count, first: it.first,
-		id: it.row.ID, title: it.row.Title, ws: it.row.Workspace,
-		parent: it.row.Parent, model: it.row.Model, effort: it.row.Effort,
-		created: it.row.CreatedAt, updated: it.row.UpdatedAt,
-		messages: it.row.Messages, running: it.row.Running, last: it.row.Last,
-	}
-}
-
 // sideLines is the lines of the list as the view and the clock say. A binding
 // that calls it follows the Sessions, the view and the clock. The open
 // conversation is read only while a filter is on, since only then does it
@@ -121,10 +62,9 @@ func (b *sidebar) sideLines(tick *ui.Signal[int]) []sideItem {
 	a := b.a
 	tick.Get()
 	p := a.prefs.Get()
-	l := listing{group: viewGroup.value(p), sort: viewSort.value(p), show: viewShow.value(p), now: a.now(),
-		home: a.cfg.Home, folded: p.Folded, order: b.order.dirs(), seen: p, spaces: a.spaces.list.Get().Workspaces,
-		days: p.Days, pinned: p.Pinned, pinnedFolded: p.PinnedFolded, hold: b.hold.held.Get()}
-	if l.show != showAll {
+	p.SideOrder = b.order.dirs()
+	l := listing{prefs: p, places: a.spaces.places(), now: a.now(), hold: b.hold.held.Get()}
+	if b.filtering() {
 		l.keep = a.convs.selected.Get()
 	}
 	return arrange(a.convs.sessions.Get(), l)

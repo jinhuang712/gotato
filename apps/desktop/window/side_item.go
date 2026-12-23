@@ -22,21 +22,22 @@ const (
 )
 
 // sideItem is one line of the sidebar's list: a conversation, the header of
-// a group, or the line of the hidden ones. Placed rows keep only the
-// conversation ID so that the list keeps the rows whose line did not change.
+// a group, or the line of the hidden ones. A conversation is named by its ID
+// alone, and its card says what it shows: the line then stays the same while its
+// Session changes, and the list keeps the card.
 type sideItem struct {
 	kind itemKind
 	key  string
-	// row is the conversation of an itemRow.
-	row contract.SessionInfo
+	// session is the ID of the conversation of an itemRow.
+	session string
 	// sub is the name of its folder or Workspace, for a row that does not stand
 	// under the header of it, and pinned says the row stands under Pinned.
 	sub    string
 	pinned bool
-	// path is the folder of an itemFolder, name the words of its header or of
-	// a day's, and near the name of the folder's parent when another folder
-	// has the same name.
-	path, name, near string
+	// path is the folder of an itemFolder, and placeName the words of its header
+	// or of a day's.
+	path string
+	placeName
 	// space is the ID of the named Workspace an itemWorkspace heads.
 	space string
 	// folded says the group of a header is folded, and tally counts the
@@ -51,9 +52,21 @@ type sideItem struct {
 	grouped bool
 	// aloft says the line is drawn on the pointer, with its group.
 	aloft bool
-	// first says the header is the list's first line, which has less room
+	// first says that a header is the list's first line, which has less room
 	// over it.
 	first bool
+}
+
+// headsFolder says the line heads the group of a folder, a named Workspace's or
+// a plain one.
+func (it sideItem) headsFolder() bool { return it.kind == itemFolder || it.kind == itemWorkspace }
+
+// headTop is the room over a header.
+func (it sideItem) headTop() float32 {
+	if it.first {
+		return headTopFirst
+	}
+	return headTopUsual
 }
 
 // titleOf is the title a conversation shows.
@@ -69,16 +82,7 @@ func titleOf(s contract.SessionInfo) string {
 func (l listing) twoLines(list []contract.SessionInfo) []sideItem {
 	items := make([]sideItem, 0, len(list))
 	for _, s := range list {
-		items = append(items, sideItem{kind: itemRow, key: s.ID, row: s, sub: l.placeOf(s)})
+		items = append(items, sideItem{kind: itemRow, key: s.ID, session: s.ID, sub: l.places.name(s.Workspace)})
 	}
 	return items
-}
-
-// placeOf is the words a row that takes two lines puts under its title: the
-// name of its named Workspace, or of its folder.
-func (l listing) placeOf(s contract.SessionInfo) string {
-	if w, ok := l.spaceAt(s.Workspace); ok {
-		return w.Name
-	}
-	return folderBase(s.Workspace, l.home)
 }

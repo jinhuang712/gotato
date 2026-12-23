@@ -108,7 +108,7 @@ func (s *searching) pills() {
 		s.pill(searchPill{key: "place", name: "Where", icon: iconFolder, fill: s.placeItems,
 			label: func() string {
 				if f().placed {
-					return s.a.spaces.placeNameOf(f().place)
+					return s.a.spaces.places().name(f().place)
 				}
 				return "All places"
 			}, set: func() bool { return f().placed }})
@@ -216,7 +216,7 @@ func (s *searching) placeItems(m *letterMenu) {
 		places = append(places, foundPlace{dir: f.place})
 	}
 	for _, p := range places {
-		name := s.a.spaces.placeNameOf(p.dir)
+		name := s.a.spaces.places().name(p.dir)
 		key, ok := freeLetter(name, used)
 		if !ok {
 			// [LIMITATION] a menu holds 26 entries, one to a letter: the places with the fewest conversations found are left out.

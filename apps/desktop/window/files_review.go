@@ -63,7 +63,7 @@ func (v *filesView) fileReview(cv *conversation, target string) {
 func (v *filesView) reviewFile(cv *conversation, path string) {
 	a := v.a
 	root := a.workspaceOf(cv)
-	if w, ok := a.spaces.byDir(root); ok {
+	if w, ok := a.spaces.places().byDir(root); ok {
 		root, _ = a.spaces.folderIn(w, filepath.Dir(path))
 	}
 	local := ui.NewSignal(false)

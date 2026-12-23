@@ -133,17 +133,19 @@ func placeOfRule(r contract.AtomicRuleInfo) string {
 
 // placeHead is what stands over the rules of a place.
 type placeHead struct {
-	icon       *ui.SVG
-	name, near string
+	placeName
+
+	icon *ui.SVG
 }
 
 // headOf is the head of the place dir. A binding that calls it follows the
 // Workspaces and the places.
 func (k *keptRules) headOf(dir string) placeHead {
 	if dir == "" {
-		return placeHead{icon: iconEverywhere, name: "Every project"}
+		return placeHead{placeName{name: "Every project"}, iconEverywhere}
 	}
-	return placeHead{k.a.spaces.placeIcon(dir), k.a.spaces.placeNameOf(dir), k.nearOf(dir)}
+	at := k.a.spaces.places()
+	return placeHead{at.names(rulePlaces(k.Get().Rules))[dir], at.icon(dir)}
 }
 
 // placeRules builds the rules of the place dir under its name.
@@ -164,22 +166,6 @@ func (k *keptRules) placeRules(dir string, f *form) {
 // ruleRows builds the rules of the place dir, a row each.
 func (k *keptRules) ruleRows(dir string, f *form) {
 	ui.For(func() []string { return ruleFiles(k.Get().Rules, dir) }, func(path string) string { return path }, func(path string) { k.keptRule(path, f) })
-}
-
-// nearOf is the name of the folder that holds the place dir, when another
-// place with rules has the same name, and "" otherwise.
-func (k *keptRules) nearOf(dir string) string {
-	a := k.a
-	if _, named := a.spaces.byDir(dir); named {
-		return ""
-	}
-	var groups []*folderGroup
-	for _, place := range rulePlaces(k.Get().Rules) {
-		if _, named := a.spaces.byDir(place); !named {
-			groups = append(groups, &folderGroup{dir: place})
-		}
-	}
-	return folderNames(groups, a.cfg.Home)[dir].near
 }
 
 // ruleFiles are the files of the rules of the place dir.

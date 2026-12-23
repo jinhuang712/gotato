@@ -74,11 +74,7 @@ func daysAgo(t, now time.Time) int {
 func (l listing) byDay(list []contract.SessionInfo) []sideItem {
 	var buckets [len(dayNames)][]contract.SessionInfo
 	for _, s := range list {
-		stamp := l.at(s)
-		if l.sort == sortCreated {
-			stamp = createdOf(s)
-		}
-		b := dayBucket(stamp, l.now)
+		b := dayBucket(l.prefs.listedAt(s, l.at(s)), l.now)
 		buckets[b] = append(buckets[b], s)
 	}
 	var items []sideItem
@@ -86,8 +82,8 @@ func (l listing) byDay(list []contract.SessionInfo) []sideItem {
 		if len(rows) == 0 {
 			continue
 		}
-		head := sideItem{kind: itemDay, key: "day:" + dayNames[b], name: dayNames[b], day: dayIDs[b]}
-		if dayFolded(l.days, b) {
+		head := sideItem{kind: itemDay, key: "day:" + dayNames[b], placeName: placeName{name: dayNames[b]}, day: dayIDs[b]}
+		if dayFolded(l.prefs.Days, b) {
 			head.folded, head.tally = true, l.tallyOf(rows)
 			items = append(items, head)
 			continue

@@ -95,24 +95,3 @@ func (s *spaceState) expand(path string) string {
 	}
 	return path
 }
-
-// placeNameOf is the name of the named Workspace whose folder is dir, or of
-// the folder, or noFolder for none.
-func (s *spaceState) placeNameOf(dir string) string {
-	if w, ok := s.byDir(dir); ok {
-		return w.Name
-	}
-	return folderBase(dir, s.a.cfg.Home)
-}
-
-// placeIcon is the icon of a named Workspace when dir is one, of a folder, or
-// of none when dir is "".
-func (s *spaceState) placeIcon(dir string) *ui.SVG {
-	if dir == "" {
-		return iconNoFolder
-	}
-	if _, ok := s.byDir(dir); ok {
-		return iconWorkspace
-	}
-	return iconFolder
-}

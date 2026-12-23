@@ -136,7 +136,7 @@ func (v *filesView) fileLines(c changeCount) {
 func (v *filesView) folderOf(path string) string {
 	a := v.a
 	root, dir := a.here(), filepath.Dir(path)
-	if w, ok := a.spaces.byDir(root); ok {
+	if w, ok := a.spaces.places().byDir(root); ok {
 		// A Workspace's own directory is no folder the person knows, so a file
 		// is written from the bound folder that holds it.
 		if folder, in := a.spaces.folderIn(w, dir); in {

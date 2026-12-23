@@ -3,7 +3,6 @@ package window
 import (
 	"cmp"
 	"slices"
-	"strings"
 
 	"github.com/egoist/mygo/ui"
 
@@ -71,9 +70,7 @@ func (s *spaceState) replace(w contract.WorkspaceInfo) {
 			return list
 		}
 		list.Workspaces = append(list.Workspaces, w)
-		slices.SortStableFunc(list.Workspaces, func(x, y contract.WorkspaceInfo) int {
-			return strings.Compare(strings.ToLower(x.Name), strings.ToLower(y.Name))
-		})
+		slices.SortStableFunc(list.Workspaces, spacesByName)
 		return list
 	})
 	s.followList()
@@ -92,22 +89,11 @@ func (s *spaceState) drop(id string) {
 // byID finds a named Workspace by its ID. A binding that calls it
 // follows the list.
 func (s *spaceState) byID(id string) (contract.WorkspaceInfo, bool) {
-	return s.first(func(w contract.WorkspaceInfo) bool { return w.ID == id })
-}
-
-// first finds the first named Workspace that is asked for.
-func (s *spaceState) first(is func(contract.WorkspaceInfo) bool) (contract.WorkspaceInfo, bool) {
 	all := s.list.Get().Workspaces
-	if i := slices.IndexFunc(all, is); i >= 0 {
+	if i := slices.IndexFunc(all, func(w contract.WorkspaceInfo) bool { return w.ID == id }); i >= 0 {
 		return all[i], true
 	}
 	return contract.WorkspaceInfo{}, false
-}
-
-// byDir finds the named Workspace whose directory is dir. A binding that
-// calls it follows the list.
-func (s *spaceState) byDir(dir string) (contract.WorkspaceInfo, bool) {
-	return s.first(func(w contract.WorkspaceInfo) bool { return dir != "" && w.Dir == dir })
 }
 
 // The layers of the rules and skills that every folder shares, and that a
@@ -125,7 +111,7 @@ func (s *spaceState) givenRulesOf(cv *conversation, folder string) bool {
 	if info.Workspace == "" || folder == "" {
 		return false
 	}
-	space, _ := s.byDir(info.Workspace)
+	space, _ := s.places().byDir(info.Workspace)
 	return info.Workspace == folder || slices.ContainsFunc(space.Folders, func(f contract.WorkspaceFolder) bool { return s.expand(f.Path) == folder })
 }
 
@@ -135,7 +121,7 @@ func (s *spaceState) reach(layer string, paths []string, folder string) string {
 	files := filesOf(paths)
 	switch {
 	case layer != contract.RuleScopeGlobal:
-		return cmp.Or(files, "everything") + " in " + s.placeNameOf(folder)
+		return cmp.Or(files, "everything") + " in " + s.places().name(folder)
 	case files == "":
 		return "every project"
 	}

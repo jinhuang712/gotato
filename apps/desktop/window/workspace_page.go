@@ -67,7 +67,7 @@ func (s *spaceState) open(id string) *spacePage {
 func (s *spaceState) openNew() *spacePage {
 	p := s.newPage("")
 	dir := s.a.here()
-	if _, named := s.byDir(dir); dir != "" && dir != s.a.cfg.Home && !named {
+	if _, named := s.places().byDir(dir); dir != "" && dir != s.a.cfg.Home && !named {
 		p.folders.Set([]string{dir})
 	}
 	s.a.panes.showSpace(p)

@@ -120,7 +120,7 @@ func ruleWords(text string) string {
 
 // ruleHolds says where a rule holds, or that it holds no more.
 func (a *App) ruleHolds(r timeline.Rule) string {
-	place := a.spaces.placeNameOf(ruleFolder(r))
+	place := a.spaces.places().name(ruleFolder(r))
 	switch {
 	case r.State == timeline.RuleLeft:
 		return "Left behind in " + place
@@ -183,7 +183,7 @@ func (a *App) movedLine(cv *conversation, it *timeline.Item) {
 			return
 		}
 		ui.Row().Key("moved").Style(s.Justify(s.End), s.Gap(gapTight-1), s.Padding(0, gapTight/2, gapLoose, 0), s.TextColor(a.look.text2)).Children(func() {
-			ui.Icon(a.spaces.placeIcon(it.Moved.Folder)).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true))
+			ui.Icon(a.spaces.places().icon(it.Moved.Folder)).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true))
 			ui.Text(words).Style(s.FontSize(sizeCaption), s.SingleLine(true), s.MinWidth(0))
 		})
 	})
@@ -199,5 +199,5 @@ func (a *App) movedWords(to *timeline.Place) string {
 	case to.Folder == "":
 		return "Now working without a folder"
 	}
-	return "Now working in " + folderBase(to.Folder, a.cfg.Home)
+	return "Now working in " + a.spaces.places().folder(to.Folder)
 }

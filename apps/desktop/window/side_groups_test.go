@@ -34,7 +34,7 @@ func linesAs(items []sideItem) string {
 		case itemMore:
 			out = append(out, fmt.Sprintf("(%d not shown)", it.count))
 		default:
-			word := it.row.ID
+			word := it.session
 			if it.sub != "" {
 				word += "|" + it.sub
 			}
@@ -42,6 +42,11 @@ func linesAs(items []sideItem) string {
 		}
 	}
 	return strings.Join(out, " ")
+}
+
+// listingOf is the listing of Prefs, at fixedNow with /h as the home folder.
+func listingOf(p Prefs) listing {
+	return listing{prefs: p, places: places{home: "/h"}, now: fixedNow}
 }
 
 // at is a Session of the sort tests: made created ago and last changed
@@ -67,7 +72,7 @@ func TestSideGroupsByFolder(t *testing.T) {
 		{"created: the group with the newest conversation first", sortCreated, "[zeta] c a [alpha] b e [No folder] d"},
 		{"name: the folders in name order", sortName, "[alpha] b e [No folder] d [zeta] a c"},
 	} {
-		got := linesAs(arrange(list, listing{group: groupFolder, sort: c.sort, now: fixedNow, home: "/h"}))
+		got := linesAs(arrange(list, listingOf(Prefs{SideSort: c.sort})))
 		if got != c.want {
 			t.Errorf("%s:\n got %s\nwant %s", c.name, got, c.want)
 		}
@@ -76,7 +81,7 @@ func TestSideGroupsByFolder(t *testing.T) {
 
 // Rows of equal names, folders of one name, an empty list, and no folder.
 func TestSideGroupsOfNamesThatMeet(t *testing.T) {
-	l := listing{group: groupFolder, sort: sortRecent, now: fixedNow, home: "/h"}
+	l := listingOf(Prefs{})
 	for _, c := range []struct {
 		name string
 		list []contract.SessionInfo
@@ -108,15 +113,15 @@ func TestSideFoldedGroupsShowTheirCount(t *testing.T) {
 	running := at("b", "/h/x", day, 2*time.Hour)
 	running.Running = true
 	list := []contract.SessionInfo{at("a", "/h/y", day, time.Hour), running, at("c", "/h/x", day, 3*time.Hour)}
-	l := listing{group: groupFolder, sort: sortRecent, now: fixedNow, home: "/h", folded: []string{"/h/x", "/h/y"}}
+	l := listingOf(Prefs{Folded: []string{"/h/x", "/h/y"}})
 	if got, want := linesAs(arrange(list, l)), "[y +1] [x +2*]"; got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
-	l.folded = []string{"/h/x"}
+	l.prefs.Folded = []string{"/h/x"}
 	if got, want := linesAs(arrange(list, l)), "[y] a [x +2*]"; got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
-	l.group = groupNone
+	l.prefs.SideGroup = groupNone
 	if got, want := linesAs(arrange(list, l)), "a|y b|x c|x"; got != want {
 		t.Errorf("a list with no groups ignores the folds: got %s, want %s", got, want)
 	}
@@ -126,21 +131,21 @@ func TestSideFoldedGroupsShowTheirCount(t *testing.T) {
 // older than yesterday is folded until the person unfolds it.
 func TestSideRowsOfTwoLines(t *testing.T) {
 	list := []contract.SessionInfo{at("a", "/h/x", day, time.Hour), at("b", "", 40*day, 30*day), at("c", "/h/y", day, 26*time.Hour)}
-	l := listing{group: groupDate, sort: sortRecent, now: fixedNow, home: "/h"}
+	l := listingOf(Prefs{SideGroup: groupDate})
 	if got, want := linesAs(arrange(list, l)), "[Today] a|x [Yesterday] c|y [Last 30 days +1]"; got != want {
 		t.Errorf("by date: got %s, want %s", got, want)
 	}
-	l.sort = sortCreated
+	l.prefs.SideSort = sortCreated
 	if got, want := linesAs(arrange(list, l)), "[Yesterday] a|x c|y [Older +1]"; got != want {
 		t.Errorf("by date, newest first: got %s, want %s", got, want)
 	}
-	l.group = groupNone
+	l.prefs.SideGroup = groupNone
 	for _, it := range arrange(list, l) {
 		if it.sub == "" {
 			t.Errorf("the row %s names no folder", it.key)
 		}
 	}
-	l.group = groupFolder
+	l.prefs.SideGroup = groupFolder
 	for _, it := range arrange(list, l) {
 		if it.sub != "" {
 			t.Errorf("the row %s names %q under the header of its folder", it.key, it.sub)
@@ -164,8 +169,8 @@ func TestSideSorts(t *testing.T) {
 		sortName:    "3 2 1 4",
 	} {
 		var ids []string
-		for _, it := range arrange(list, listing{group: groupNone, sort: sort, now: fixedNow}) {
-			ids = append(ids, it.row.ID)
+		for _, it := range arrange(list, listingOf(Prefs{SideGroup: groupNone, SideSort: sort})) {
+			ids = append(ids, it.session)
 		}
 		// A Session with no title is "New conversation", which sorts after beta.
 		if got := strings.Join(ids, " "); got != want {
@@ -189,13 +194,14 @@ func TestSideFilter(t *testing.T) {
 		{showWeek, "today week run open (2 not shown)"},
 		{showMonth, "today week month run open (1 not shown)"},
 	} {
-		l := listing{group: groupNone, sort: sortRecent, show: c.show, keep: "open", now: fixedNow}
+		l := listingOf(Prefs{SideGroup: groupNone, SideShow: c.show})
+		l.keep = "open"
 		got := strings.ReplaceAll(linesAs(arrange(list, l)), "|x", "")
 		if got != c.want {
 			t.Errorf("show %s: %s, want %s", c.show, got, c.want)
 		}
 	}
-	if got := linesAs(arrange(list[3:4], listing{group: groupFolder, show: showRunning, now: fixedNow})); got != "(1 not shown)" {
+	if got := linesAs(arrange(list[3:4], listingOf(Prefs{SideShow: showRunning}))); got != "(1 not shown)" {
 		t.Errorf("a list that hides everything shows only %q", got)
 	}
 }
@@ -280,7 +286,8 @@ func TestAFoldedGroupSaysWhatIsNew(t *testing.T) {
 		{"[x +2!*]", []contract.SessionInfo{runs, done}},
 		{"[x +3!!!*]", []contract.SessionInfo{failed, done, runs}},
 	} {
-		got := linesAs(arrange(c.list, listing{group: groupFolder, now: fixedNow, home: "/h", folded: []string{"/h/x"}, seen: p}))
+		p.Folded = []string{"/h/x"}
+		got := linesAs(arrange(c.list, listingOf(p)))
 		if got != c.want {
 			t.Errorf("the group is %s, want %s", got, c.want)
 		}

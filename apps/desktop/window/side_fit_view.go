@@ -176,13 +176,10 @@ func (f *fitting) rowTall(c *ui.Context, it sideItem, fold cardFold, tick *ui.Si
 // headTall is how tall a line of the list is that is no conversation: the
 // header of a group, or the line of the hidden ones.
 func headTall(it sideItem) float32 {
-	switch {
-	case it.kind == itemMore:
+	if it.kind == itemMore {
 		return rowHeight + noteMargin
-	case it.first:
-		return headHeight + headTopFirst
 	}
-	return headHeight + headTop
+	return headHeight + it.headTop()
 }
 
 // cardTall is how tall the card of a line of the list is at a fold.

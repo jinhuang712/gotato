@@ -20,9 +20,9 @@ const (
 // while the pointer or the keyboard is on the header, and always while the
 // group is folded. The header whose view shows has the ground of the open
 // conversation's row.
-func (b *sidebar) spaceHead(it sideItem, top float32) {
+func (b *sidebar) spaceHead(it sideItem) {
 	open := b.spaceShows(it.space)
-	bar := ui.Row().Key(it.key).Group().Style(style.Height(headHeight), style.Margin(top, 0, 0, 0), style.NoShrink(true), style.Radius(radiusControl), style.Align(style.Center),
+	bar := ui.Row().Key(it.key).Group().Style(style.Height(headHeight), style.Margin(it.headTop(), 0, 0, 0), style.NoShrink(true), style.Radius(radiusControl), style.Align(style.Center),
 		style.When(open, style.Background(b.a.look.fill2)))
 	b.order.dragHead(bar, it)
 	bar.Children(func() {

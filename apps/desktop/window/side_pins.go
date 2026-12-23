@@ -19,11 +19,11 @@ const pinSize = 11
 // A pinned conversation shows once, under Pinned, whatever the filter says:
 // its folder no longer shows or counts it.
 func (l listing) split(all []contract.SessionInfo) (pins, rest []contract.SessionInfo) {
-	if len(l.pinned) == 0 {
+	if len(l.prefs.Pinned) == 0 {
 		return nil, all
 	}
 	for _, s := range all {
-		if _, ok := l.pinned[s.ID]; ok {
+		if _, ok := l.prefs.Pinned[s.ID]; ok {
 			pins = append(pins, s)
 		} else {
 			rest = append(rest, s)
@@ -41,7 +41,7 @@ func pinRank(state cardState) int {
 // one that changed last first among those that say the same. Pinned is the
 // one group whose rows move as a state changes.
 func (l listing) comparePins(a, b contract.SessionInfo) int {
-	if c := pinRank(stateOf(a, l.seen, l.now)) - pinRank(stateOf(b, l.seen, l.now)); c != 0 {
+	if c := pinRank(stateOf(a, l.prefs, l.now)) - pinRank(stateOf(b, l.prefs, l.now)); c != 0 {
 		return c
 	}
 	if c := l.pinnedSince(b).Compare(l.pinnedSince(a)); c != 0 {
@@ -56,7 +56,7 @@ func (l listing) pinnedSince(s contract.SessionInfo) time.Time {
 	if at := stateSince(s); !at.IsZero() {
 		return at
 	}
-	return l.pinned[s.ID]
+	return l.prefs.Pinned[s.ID]
 }
 
 // pinnedLines are the lines of the group at the top: its header and, unless
@@ -77,14 +77,14 @@ func (l listing) pinnedLines(pins []contract.SessionInfo) []sideItem {
 		}
 		slices.SortStableFunc(pins, func(a, b contract.SessionInfo) int { return at(a) - at(b) })
 	}
-	head := sideItem{kind: itemPinned, key: "pinned", name: "Pinned"}
-	if l.pinnedFolded {
+	head := sideItem{kind: itemPinned, key: "pinned", placeName: placeName{name: "Pinned"}}
+	if l.prefs.PinnedFolded {
 		head.folded, head.tally = true, l.tallyOf(pins)
 		return []sideItem{head}
 	}
 	lines := []sideItem{head}
 	for _, s := range pins {
-		lines = append(lines, sideItem{kind: itemRow, key: s.ID, row: s, sub: l.placeOf(s), pinned: true})
+		lines = append(lines, sideItem{kind: itemRow, key: s.ID, session: s.ID, sub: l.places.name(s.Workspace), pinned: true})
 	}
 	return lines
 }

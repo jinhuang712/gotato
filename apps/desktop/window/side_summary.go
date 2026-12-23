@@ -18,7 +18,7 @@ type stateTally [cardFailed + 1]int
 func (l listing) tallyOf(rows []contract.SessionInfo) stateTally {
 	var t stateTally
 	for _, s := range rows {
-		t[stateOf(s, l.seen, l.now)]++
+		t[stateOf(s, l.prefs, l.now)]++
 	}
 	return t
 }
