@@ -15,7 +15,8 @@
 #   - the check itself (scripts/, .github/, .claude/, .golangci.yml, go.work):
 #     every module.
 # A module is then checked with every module that depends on it, read from
-# the replace lines of each go.mod. A change that touches no module checks
+# the replace lines of each go.mod, and an adapter with the root module, whose
+# tests read the source of the adapters. A change that touches no module checks
 # nothing, and says so.
 set -euo pipefail
 
@@ -105,6 +106,11 @@ while :; do
   [ -n "$added" ] || break
   chosen=$(printf '%s\n%s' "$chosen" "$added" | sed '/^$/d' | sort -u)
 done
+
+# The tests of core hold the imports and the declarations of the adapters too.
+if grep -q '^adapters/' <<<"$touched"; then
+  chosen=$(printf '%s\n.' "$chosen" | sort -u)
+fi
 
 echo "check-changed: touched since $base: $(tr '\n' ' ' <<<"$touched")"
 # shellcheck disable=SC2086 # one module per word

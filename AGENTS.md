@@ -193,6 +193,7 @@ Exported names follow one set of rules, so a reader can guess a name before look
    | Anything in the root module (`core`, `runtime`, `internal`) | `.` |
    | `host`, or a type the HTTP API uses (`host.Runner`, `record.Info`) | `adapters/http` too |
    | `ToolSet`, `Tool` or `ToolResult` | `adapters/mcp` too |
+   | An adapter | `.` too, whose tests read the source of the adapters |
    | `adapters/mcp` | `harness/cmd` and `apps/desktop` too |
    | The CLI, or a package it drives | `internal/cmd/gotato` too |
    | The reference service, or a package it embeds | `bench/refservice` too |
@@ -367,4 +368,4 @@ A breaking change to the public Go API, the HTTP contract or the event kinds mus
 2. Run `scripts/check.sh` on the modules you touched, and see it pass.
 3. Run `pmo check` and `pmo render --check`, and verify that `project.pmo` and all updated docs (`CHANGELOG.md`, `DESIGNS.md`, `README.md`, `specs/`) are committed together.
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->
