@@ -59,7 +59,7 @@ func (w *forwarder) stopAt(event Event) bool {
 	// [LIVENESS] a panic in done ends this one Subscription, not the process.
 	err := callHost("SubscribeUntil", func() error { last = w.until(event); return nil })
 	if err != nil || last {
-		w.finish(extensionFailure("Subscription", err))
+		w.finish(callbackFailure(err))
 		return true
 	}
 	return false
@@ -71,7 +71,7 @@ func (w *forwarder) stopAt(event Event) bool {
 func (w *forwarder) advance(ctx context.Context, state queueState) (ended bool, err error) {
 	switch {
 	case state.behind:
-		return w.catchUp(ctx, state.resume)
+		return w.catchUp(ctx, state.cursor)
 	case state.ending:
 		return true, nil
 	default:
@@ -79,18 +79,17 @@ func (w *forwarder) advance(ctx context.Context, state queueState) (ended bool, 
 	}
 }
 
-// catchUp reads the next batch of stored Events after resume from the source
+// catchUp reads the next batch of stored Events after after from the source
 // into pending, or rejoins the live Events once it has read them all. ended
 // is true when the stream ended without an error.
-func (w *forwarder) catchUp(ctx context.Context, resume uint64) (ended bool, err error) {
-	batch, kept, err := w.read(ctx, resume)
+func (w *forwarder) catchUp(ctx context.Context, after uint64) (ended bool, err error) {
+	batch, kept, err := w.read(ctx, after)
 	if err != nil {
 		return false, err
 	}
 	if len(batch) > 0 {
 		w.mu.Lock()
-		w.resume = batch[len(batch)-1].Head().Number
-		w.cursor = max(w.cursor, w.resume)
+		w.cursor = max(w.cursor, batch[len(batch)-1].Head().Number)
 		w.mu.Unlock()
 		for i, event := range batch {
 			if kept[i] {
@@ -99,24 +98,14 @@ func (w *forwarder) catchUp(ctx context.Context, resume uint64) (ended bool, err
 		}
 		return false, nil
 	}
-	// Nothing more to read: rejoin the live Events once the Feed
-	// has published nothing newer than what was read.
-	w.feed.mu.Lock()
-	w.mu.Lock()
-	if w.resume >= w.feed.last {
-		w.behind, w.cursorSet = false, true
-		w.empty = 0
-	}
-	caughtUp := !w.behind
-	w.mu.Unlock()
-	w.feed.mu.Unlock()
-	if caughtUp {
+	if w.rejoin() {
 		return false, nil
 	}
 	// The source holds nothing the Feed has published since: give
 	// a store that is slow to show its last write a moment, and then
 	// give up, because the Events are not coming.
-	if w.empty++; w.empty > catchUpRetries {
+	w.empty++
+	if w.empty > catchUpRetries {
 		return false, ErrEventsLost
 	}
 	select {
@@ -127,6 +116,21 @@ func (w *forwarder) catchUp(ctx context.Context, resume uint64) (ended bool, err
 	case <-ctx.Done():
 		return false, ctx.Err()
 	}
+}
+
+// rejoin goes back to the live Events, with those that came late, once the Feed
+// has published nothing newer than what was read. It reports whether it did.
+func (w *forwarder) rejoin() bool {
+	w.feed.mu.Lock()
+	defer w.feed.mu.Unlock()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.cursor < w.feed.last {
+		return false
+	}
+	w.behind, w.cursorSet = false, true
+	w.queue, w.late = append(w.queue, w.late...), nil
+	return true
 }
 
 // await blocks until the subscriber has something to look at: a wake-up from
@@ -184,7 +188,7 @@ func (w *forwarder) look(ctx context.Context) error {
 		}
 		if number != w.cursor+1 {
 			// A gap: the catch-up reads from the cursor on.
-			w.behind, w.resume = true, w.cursor
+			w.behind = true
 			return nil
 		}
 		w.cursor = number
@@ -226,7 +230,7 @@ func (w *forwarder) check(ctx context.Context) error {
 	}
 	var failure error
 	if err := callHost("SubscribeVerify", func() error { failure = w.verify(ctx); return nil }); err != nil {
-		return extensionFailure("Subscription", err)
+		return callbackFailure(err)
 	}
 	return failure
 }

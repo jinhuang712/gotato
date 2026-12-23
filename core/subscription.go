@@ -3,8 +3,8 @@ package core
 import (
 	"context"
 	"io"
+	"slices"
 	"sync"
-	"time"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -28,24 +28,22 @@ type Subscription interface {
 // subscription is one subscriber: a bounded queue the Feed fills, and one
 // goroutine that forwards it in order.
 type subscription struct {
-	feed    *Feed
-	max     int
-	filter  func(Event) bool
-	labeled func(Event, string) bool
-	until   func(Event) bool
-	tail    time.Duration
-	verify  func(context.Context) error
+	subscribeConfig
+
+	feed *Feed
 
 	filterMu sync.Mutex // serializes calls of filter
 
-	mu     sync.Mutex
-	queue  []Event
+	mu    sync.Mutex
+	queue []Event
+	// late are the Events that came while the subscriber was behind and that
+	// nothing can read again: they follow what the catch-up reads.
+	late   []Event
 	cursor uint64 // number of the last stored Event queued or delivered
 	// cursorSet is false for a live subscriber until the first stored Event
 	// reaches it, which is where its stream starts.
 	cursorSet bool
-	behind    bool // the queue overflowed: catch up from the source after resume
-	resume    uint64
+	behind    bool // an Event was missed: catch up from the source after cursor
 	skipped   uint64
 	ending    bool
 	err       error
@@ -78,16 +76,16 @@ func (s *subscription) passes(event Event) (keep bool, err error) {
 		keep = s.filter(event)
 		return nil
 	})
-	return keep, extensionFailure("Subscription", err)
+	return keep, callbackFailure(err)
 }
 
-// extensionFailure returns err, a panic of host code, as a RuntimeError that
+// callbackFailure returns err, a panic of host code, as a RuntimeError that
 // Next returns; nil stays nil.
-func extensionFailure(stage string, err error) error {
+func callbackFailure(err error) error {
 	if err == nil {
 		return nil
 	}
-	return runtimeError(models.CodeExtensionFailure, stage, PublicText(err, "subscription callback failed"), err)
+	return runtimeError(models.CodeExtensionFailure, "Subscription", PublicText(err, "subscription callback failed"), err)
 }
 
 // offer puts an Event in the queue without ever blocking. No lock of the Feed
@@ -106,44 +104,82 @@ func (s *subscription) offer(event Event, label string) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.ending && !s.behind {
-		return
+	switch {
+	case s.ending:
+	case keep:
+		s.enqueue(event)
+	default:
+		s.pass(event)
 	}
-	class := event.Class()
-	stored := s.numbered(class)
+}
+
+// enqueue queues an Event the subscriber asked for. A stored one that follows a
+// gap or finds no room is left to the source, and one nothing repeats waits
+// until the subscriber has caught up. The caller holds s.mu.
+func (s *subscription) enqueue(event Event) {
+	loss := s.feed.lossOf(event)
 	if s.behind {
-		// A stored Event is read again from the Record; a delta is skipped.
-		return
-	}
-	if stored && !s.inSequence(event.Head().Number) {
-		return
-	}
-	if !keep {
-		if stored {
-			s.cursor, s.cursorSet = event.Head().Number, true
+		if loss == mustKeep {
+			s.late = append(s.late, event)
 		}
 		return
 	}
-	s.push(event, class)
-}
-
-// numbered reports whether an Event of class moves the cursor: a stored Event
-// of a Feed that is not mixed.
-func (s *subscription) numbered(class EventClass) bool {
-	return class == EventClassStored && !s.feed.mixed
-}
-
-// push queues an Event of class, making room when the queue is full. The
-// caller holds s.mu.
-func (s *subscription) push(event Event, class EventClass) {
-	if len(s.queue) >= s.max && !s.makeRoom(class) {
+	stored := loss == readAgain
+	if stored && !s.inSequence(event.Head().Number) {
 		return
 	}
-	s.queue = append(s.queue, event)
-	if s.numbered(class) {
-		s.cursor, s.cursorSet = event.Head().Number, true
+	if s.push(event, loss) && stored {
+		s.moveTo(event)
 	}
+}
+
+// pass moves the cursor past a stored Event the subscriber did not ask for. The
+// caller holds s.mu.
+func (s *subscription) pass(event Event) {
+	if !s.behind && s.feed.lossOf(event) == readAgain && s.inSequence(event.Head().Number) {
+		s.moveTo(event)
+	}
+}
+
+// moveTo makes event the last stored one the subscriber has been given. The
+// caller holds s.mu.
+func (s *subscription) moveTo(event Event) {
+	s.cursor, s.cursorSet = event.Head().Number, true
+}
+
+// loss is what becomes of an Event that a subscriber has no room for.
+type loss int
+
+const (
+	// droppable: it is lost, and an Instance's Feed says how many were.
+	droppable loss = iota
+	// readAgain: the subscriber reads it from the source, by its number.
+	readAgain
+	// mustKeep: it has no number and nothing repeats it, so it is queued past
+	// the bound. A Session's Feed has one such Event, its session_unloaded.
+	mustKeep
+)
+
+// lossOf is the loss of event on this Feed.
+func (f *Feed) lossOf(event Event) loss {
+	switch {
+	case f.mixed, event.Class() == EventClassDelta:
+		return droppable
+	case event.Class() == EventClassStored:
+		return readAgain
+	}
+	return mustKeep
+}
+
+// push queues an Event, making room when the queue is full, and reports whether
+// it did. The caller holds s.mu.
+func (s *subscription) push(event Event, loss loss) bool {
+	if loss != mustKeep && len(s.queue) >= s.buffer && !s.makeRoom(loss) {
+		return false
+	}
+	s.queue = append(s.queue, event)
 	s.signal()
+	return true
 }
 
 // keeps runs the subscriber's filter and then its label filter. A panic in
@@ -152,7 +188,7 @@ func (s *subscription) keeps(event Event, label string) (bool, error) {
 	keep, err := s.passes(event)
 	if err == nil && keep && s.labeled != nil {
 		err = callHost("SubscribeLabelFilter", func() error { keep = s.labeled(event, label); return nil })
-		err = extensionFailure("Subscription", err)
+		err = callbackFailure(err)
 	}
 	return keep, err
 }
@@ -171,53 +207,47 @@ func (s *subscription) inSequence(number uint64) bool {
 		// An Event was written that this Feed was not given: another
 		// Instance wrote it. Read it, and what follows, from the
 		// Record.
-		s.behind, s.resume = true, s.cursor
-		s.signal()
+		s.fallBehind()
 		return false
 	}
 	return true
 }
 
-// makeRoom frees a place in a full queue for an Event of class, and reports
-// whether it did. The caller holds s.mu.
-func (s *subscription) makeRoom(class EventClass) bool {
-	// Make room by dropping the oldest delta; only deltas may be skipped.
+// fallBehind makes the subscriber read what follows the cursor from the source.
+// The caller holds s.mu.
+func (s *subscription) fallBehind() {
+	s.behind = true
+	s.signal()
+}
+
+// makeRoom frees a place in a full queue by dropping the oldest delta, and
+// reports whether it did. With none to drop, the Event that has no room is
+// itself lost, as loss says. The caller holds s.mu.
+func (s *subscription) makeRoom(loss loss) bool {
 	dropped := s.dropOldestDelta()
 	switch {
-	case !dropped && class == EventClassDelta:
-		if s.feed.mixed {
-			s.skipped++
-		}
-		return false
-	case !dropped && s.feed.mixed:
-		s.skipped++
-		return false
-	case !dropped:
-		s.behind, s.resume = true, s.cursor
-		s.signal()
-		return false
+	case s.feed.mixed:
+		s.skipped++ // the delta that went, or the Event that found no room
+	case !dropped && loss == readAgain:
+		s.fallBehind()
 	}
-	if s.feed.mixed {
-		s.skipped++
-	}
-	return true
+	return dropped
 }
 
 // dropOldestDelta removes the oldest delta from the queue, and reports
 // whether there was one. The caller holds s.mu.
 func (s *subscription) dropOldestDelta() bool {
-	for i, queued := range s.queue {
-		if queued.Class() == EventClassDelta {
-			s.queue = append(s.queue[:i], s.queue[i+1:]...)
-			return true
-		}
+	i := slices.IndexFunc(s.queue, func(e Event) bool { return e.Class() == EventClassDelta })
+	if i < 0 {
+		return false
 	}
-	return false
+	s.queue = slices.Delete(s.queue, i, i+1)
+	return true
 }
 
-// end marks the subscription as ending: it delivers what is queued, catches
-// up if it must, and then returns io.EOF.
-func (s *subscription) end() {
+// End implements Subscription. The stream delivers what is queued, catches up if
+// it must, and then returns io.EOF.
+func (s *subscription) End() {
 	s.mu.Lock()
 	s.ending = true
 	s.mu.Unlock()
@@ -227,9 +257,7 @@ func (s *subscription) end() {
 func (s *subscription) finish(err error) {
 	s.once.Do(func() {
 		s.mu.Lock()
-		if err != nil {
-			s.err = err
-		}
+		s.err = err
 		s.mu.Unlock()
 		close(s.done)
 		s.feed.remove(s)
@@ -259,7 +287,7 @@ func (s *subscription) forward(ctx context.Context) {
 // queueState is what take learns, under the lock, when nothing is queued.
 type queueState struct {
 	behind bool   // the stream must be read again from the source
-	resume uint64 // the number to read after when it is behind
+	cursor uint64 // the number to read after when it is behind
 	ending bool   // the stream ends once the queue is empty
 }
 
@@ -279,7 +307,7 @@ func (s *subscription) popQueued() (event Event, ok bool, state queueState) {
 		s.queue = s.queue[1:]
 		return event, true, queueState{}
 	}
-	return nil, false, queueState{behind: s.behind, resume: s.resume, ending: s.ending}
+	return nil, false, queueState{behind: s.behind, cursor: s.cursor, ending: s.ending}
 }
 
 // Next implements Subscription.
@@ -303,9 +331,6 @@ func (s *subscription) Next(ctx context.Context) (Event, error) {
 		return nil, ctx.Err()
 	}
 }
-
-// End implements Subscription.
-func (s *subscription) End() { s.end() }
 
 // Close implements Subscription.
 func (s *subscription) Close() error {

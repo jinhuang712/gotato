@@ -167,11 +167,8 @@ func (a *Session) initEvents(cfg *sessionConfig, caps Capabilities) {
 	// Session sends only those it numbers itself (see sessionEvents.sendStored).
 	a.events.sendStored = cfg.feed == nil || caps.Journal == nil
 	if a.events.feed == nil {
-		a.events.feed = newFeed(nil)
+		a.events.feed = newFeed(caps.Events)
 		a.events.ownFeed = true
-		if caps.Events != nil {
-			a.events.feed.setSource(caps.Events)
-		}
 	}
 }
 
@@ -286,7 +283,7 @@ func (a *Session) Subscribe(ctx context.Context, options ...SubscribeOption) (Su
 	return a.events.feed.Subscribe(ctx, options...)
 }
 
-// Published returns how many Events the Session has published: its stored
+// published returns how many Events the Session has published: its stored
 // Events and its deltas. A test that reads a Subscription compares it with how
 // many it has read, to know that it has seen everything.
 func (a *Session) published() uint64 { return a.events.feed.published() }

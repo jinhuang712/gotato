@@ -12,11 +12,20 @@ import (
 )
 
 const (
+	// defaultSubscriptionBuffer is a queue that holds a long reply's deltas
+	// while a client stalls for a moment.
 	defaultSubscriptionBuffer = 256
-	catchUpBatch              = 128
-	catchUpRetries            = 100
-	catchUpPause              = 5 * time.Millisecond
-	defaultRetainedEvents     = 4096
+	// catchUpBatch is how many stored Events one read of the source asks for: a
+	// few reads bring back a Run, and none holds much memory.
+	catchUpBatch = 128
+	// catchUpRetries reads, catchUpPause apart, give a store half a second to
+	// show the write the Feed has already published, before the Events count as
+	// lost.
+	catchUpRetries = 100
+	catchUpPause   = 5 * time.Millisecond
+	// defaultRetainedEvents is what a Feed with no source keeps in memory for a
+	// subscriber that falls behind: more than its queue holds, by far.
+	defaultRetainedEvents = 4096
 )
 
 // Feed fans a stream of Events out to Subscriptions. Publishing never blocks:
@@ -48,8 +57,8 @@ type Feed struct {
 }
 
 // newFeed creates the Feed of one Session. A subscriber that falls behind
-// catches up from source; with a nil source the Feed keeps the last 4096
-// stored Events in memory for that.
+// catches up from source; with a nil source the Feed keeps the last stored
+// Events in memory for that (defaultRetainedEvents).
 func newFeed(source EventSource) *Feed {
 	return &Feed{subs: map[*subscription]struct{}{}, source: source, ringCap: defaultRetainedEvents}
 }
@@ -77,16 +86,7 @@ func (f *Feed) setLabel(label string) {
 	f.mu.Unlock()
 }
 
-// setSource sets where a subscriber that falls behind catches up. A Feed that
-// has a source keeps no Events of its own.
-func (f *Feed) setSource(source EventSource) {
-	f.mu.Lock()
-	f.source = source
-	f.ring, f.dropped = nil, false
-	f.mu.Unlock()
-}
-
-// Published returns how many Events the Feed has accepted. A test that reads a
+// published returns how many Events the Feed has accepted. A test that reads a
 // Subscription compares it with how many it has read, to know that it has
 // seen everything.
 func (f *Feed) published() uint64 {
@@ -95,7 +95,7 @@ func (f *Feed) published() uint64 {
 	return f.count
 }
 
-// Last returns the Number of the last stored Event published.
+// lastNumber returns the Number of the last stored Event published.
 func (f *Feed) lastNumber() uint64 {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -126,26 +126,19 @@ func (f *Feed) Subscribe(ctx context.Context, options ...SubscribeOption) (Subsc
 		config.buffer = defaultSubscriptionBuffer
 	}
 	s := &subscription{
-		feed:    f,
-		max:     config.buffer,
-		filter:  config.filter,
-		labeled: config.labeled,
-		until:   config.until,
-		tail:    config.tail,
-		verify:  config.verify,
-		wake:    make(chan struct{}, 1),
-		out:     make(chan Event),
-		done:    make(chan struct{}),
+		subscribeConfig: config,
+		feed:            f,
+		wake:            make(chan struct{}, 1),
+		out:             make(chan Event),
+		done:            make(chan struct{}),
+	}
+	if config.hasAfter && !f.mixed {
+		s.behind, s.cursor, s.cursorSet = true, config.after, true
 	}
 	f.mu.Lock()
 	if f.closed {
 		f.mu.Unlock()
 		return nil, io.EOF
-	}
-	if !f.mixed {
-		if config.hasAfter {
-			s.behind, s.cursor, s.resume, s.cursorSet = true, config.after, config.after, true
-		}
 	}
 	f.subs[s] = struct{}{}
 	f.mu.Unlock()
@@ -153,7 +146,7 @@ func (f *Feed) Subscribe(ctx context.Context, options ...SubscribeOption) (Subsc
 	return s, nil
 }
 
-// Publish puts an Event in every subscriber's queue, and returns at once. A
+// publish puts an Event in every subscriber's queue, and returns at once. A
 // stored Event is published only after its write succeeded, by the one sender
 // a Session's Feed has, which holds the lock that numbers them: so they come
 // in the order of their numbers. An Event can still be missing, when another
@@ -167,7 +160,7 @@ func (f *Feed) publish(event Event) {
 	f.publishLabeled(event, label)
 }
 
-// publishLabeled is Publish with the label that a subscriber's
+// publishLabeled is publish with the label that a subscriber's
 // subscribeLabelFilter sees.
 func (f *Feed) publishLabeled(event Event, label string) {
 	f.mu.Lock()
@@ -234,7 +227,7 @@ func (f *Feed) eventsAfter(ctx context.Context, after uint64, limit int) ([]Even
 		batch, readErr = source.EventsAfter(ctx, after, limit)
 		return nil
 	}); failure != nil {
-		return nil, extensionFailure("Subscription", failure)
+		return nil, callbackFailure(failure)
 	}
 	return batch, readErr
 }
@@ -267,7 +260,7 @@ func (f *Feed) Close() {
 	}
 	f.closed = true
 	for s := range f.subs {
-		s.end()
+		s.End()
 	}
 	f.mu.Unlock()
 }

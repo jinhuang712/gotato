@@ -223,7 +223,7 @@ func TestCloseStillEndsWithEOF(t *testing.T) {
 func TestFullQueueDropsOneDeltaAndKeepsTheNewOne(t *testing.T) {
 	t.Parallel()
 	feed := newFeed(nil)
-	s := &subscription{feed: feed, max: 2, wake: make(chan struct{}, 1)}
+	s := &subscription{feed: feed, buffer: 2, wake: make(chan struct{}, 1)}
 	s.queue = []Event{delta(0, "a"), delta(0, "b")}
 	s.offer(delta(0, "c"), "")
 	var got []string
@@ -239,7 +239,7 @@ func TestFullQueueDropsOneDeltaAndKeepsTheNewOne(t *testing.T) {
 func TestMixedFeedCountsOneSkippedDelta(t *testing.T) {
 	t.Parallel()
 	feed := newInstanceFeed()
-	s := &subscription{feed: feed, max: 2, wake: make(chan struct{}, 1)}
+	s := &subscription{feed: feed, buffer: 2, wake: make(chan struct{}, 1)}
 	s.queue = []Event{delta(0, "a"), delta(0, "b")}
 	s.offer(delta(0, "c"), "")
 	if s.skipped != 1 || len(s.queue) != 2 {
