@@ -18,39 +18,65 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
+// measureSharedPrefix is how many bytes of the first request of a fresh child
+// are those of its parent's, and their share of it.
 func measureSharedPrefix(t *testing.T) (sharedBytes int, pct float64) {
 	t.Helper()
+	parent, child := firstRequests(t)
+	checkOnePrefix(t, parent, child)
+	toolsJSON, err := json.Marshal(child.Tools)
+	if err != nil {
+		t.Fatalf("marshal tools: %v", err)
+	}
+	// The prefix goes on over every opening message the two share: the workspace, then the tools behind call.
+	sharedBytes = len(child.SystemInstructions) + len(toolsJSON)
+	totalBytes, shared := sharedBytes, 0
+	for i, message := range child.Messages {
+		text := models.TextOf(message)
+		totalBytes += len(text)
+		if i == shared && i < len(parent.Messages) && text == models.TextOf(parent.Messages[i]) {
+			sharedBytes += len(text)
+			shared++
+		}
+	}
+	opening := models.ModelRequest{Messages: child.Messages[:shared]}
+	for _, tool := range subagentTools {
+		if told(opening)[tool] == "" {
+			t.Fatalf("the %d opening messages a fresh child shares with its parent do not define %s", shared, tool)
+		}
+	}
+	return sharedBytes, float64(sharedBytes) * 100.0 / float64(totalBytes)
+}
+
+// firstRequests plays a parent that spawns a fresh child in a workspace with a
+// long AGENTS.md, and returns the first request of each.
+func firstRequests(t *testing.T) (parent, child models.ModelRequest) {
+	t.Helper()
+	const rule = "Rule line for prompt-cache prefix alignment verification.\n"
 	ws := t.TempDir()
-	agents := "# Project Rules\n" + strings.Repeat("Rule line for prompt-cache prefix alignment verification.\n", measureAgentsBytes/58)
-	if err := os.WriteFile(filepath.Join(ws, "AGENTS.md"), []byte(agents), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(ws, "AGENTS.md"), []byte("# Project Rules\n"+strings.Repeat(rule, measureAgentsBytes/len(rule))), 0o600); err != nil {
 		t.Fatalf("write AGENTS.md: %v", err)
 	}
 	var mu sync.Mutex
-	var parentReq, childReq models.ModelRequest
-	var gotParent, gotChild bool
-
+	asked := 0
 	reg := registry.New(registry.Config{GlobalDir: t.TempDir()})
 	r, _ := newFuncRig(t, func(_ context.Context, req models.ModelRequest) (testkit.Script, error) {
-		user := lastUserText(req)
-		atResult := lastIsToolResult(req)
-		switch {
-		case strings.Contains(user, "prefix-parent") && !atResult:
-			mu.Lock()
-			parentReq, gotParent = req, true
-			mu.Unlock()
-			return testkit.ToolCalls(models.ToolCall{
-				ID:        "sp-pref",
-				ToolID:    contract.ToolSpawn,
-				Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "prefix-child"}),
-			}), nil
-		case strings.Contains(user, "prefix-parent"):
-			return testkit.Text("parent-ok"), nil
-		default:
-			mu.Lock()
-			childReq, gotChild = req, true
-			mu.Unlock()
-			return testkit.Text("child-ok"), nil
+		if lastIsToolResult(req) {
+			return testkit.Text("ok"), nil
 		}
+		mu.Lock()
+		defer mu.Unlock()
+		asked++
+		if strings.Contains(lastUserText(req), "prefix-child") {
+			child = req
+			return testkit.Text("ok"), nil
+		}
+		parent = req
+		return testkit.ToolCalls(models.ToolCall{
+			ID:        "sp-pref",
+			ToolID:    contract.ToolSpawn,
+			Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "prefix-child"}),
+		}), nil
 	}, func(c *testConfig) {
 		c.ContextBuilder = reg.ContextBuilder()
 		c.Pin = func(session models.SessionID, workspace string) (func(), error) {
@@ -72,56 +98,39 @@ func measureSharedPrefix(t *testing.T) (sharedBytes int, pct float64) {
 			}
 		}
 	})
-
-	parent := r.create(ws)
-	if status, code := r.prompt(parent.ID, contract.Prompt{Text: "prefix-parent"}); status != http.StatusAccepted {
+	session := r.create(ws)
+	if status, code := r.prompt(session.ID, contract.Prompt{Text: "prefix-parent"}); status != http.StatusAccepted {
 		t.Fatalf("prefix prompt = %d %s", status, code)
 	}
-	testkit.Eventually(t, "prefix completes", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
-
+	testkit.Eventually(t, "prefix completes", func() bool { return r.runsEnded(session.ID, core.RunStatusCompleted) == 1 })
 	mu.Lock()
 	defer mu.Unlock()
-	if !gotParent || !gotChild {
-		t.Fatalf("captured parent=%v child=%v, want both", gotParent, gotChild)
+	if asked != 2 {
+		t.Fatalf("the model was asked %d times before a result, want once by the parent and once by the child", asked)
 	}
-	if parentReq.CacheKey == "" || childReq.CacheKey != parentReq.CacheKey {
-		t.Fatalf("CacheKey mismatch: parent=%q child=%q", parentReq.CacheKey, childReq.CacheKey)
+	return parent, child
+}
+
+// checkOnePrefix checks that a fresh child asks for the cache of its parent,
+// with the same instruction, tools and opening message.
+func checkOnePrefix(t *testing.T, parent, child models.ModelRequest) {
+	t.Helper()
+	if parent.CacheKey == "" || child.CacheKey != parent.CacheKey {
+		t.Fatalf("CacheKey mismatch: parent=%q child=%q", parent.CacheKey, child.CacheKey)
 	}
-	if childReq.SystemInstructions != parentReq.SystemInstructions {
+	if child.SystemInstructions != parent.SystemInstructions {
 		t.Fatal("fresh child SystemInstructions diverged from parent")
 	}
-	if !slices.Equal(toolNames(childReq.Tools), toolNames(parentReq.Tools)) {
-		t.Fatalf("fresh child tools diverged: parent=%v child=%v", toolNames(parentReq.Tools), toolNames(childReq.Tools))
+	if !slices.Equal(toolNames(child.Tools), toolNames(parent.Tools)) {
+		t.Fatalf("fresh child tools diverged: parent=%v child=%v", toolNames(parent.Tools), toolNames(child.Tools))
 	}
-	if len(parentReq.Messages) < 2 || len(childReq.Messages) < 2 {
-		t.Fatalf("expected hoisted workspace_context message; parent=%d child=%d", len(parentReq.Messages), len(childReq.Messages))
+	if len(parent.Messages) < 2 || len(child.Messages) < 2 {
+		t.Fatalf("expected hoisted workspace_context message; parent=%d child=%d", len(parent.Messages), len(child.Messages))
 	}
-	parentCtx, childCtx := models.TextOf(parentReq.Messages[0]), models.TextOf(childReq.Messages[0])
-	if parentReq.Messages[0].Role != models.RoleNotice || !strings.Contains(parentCtx, "Project Rules") || parentCtx != childCtx {
-		t.Fatalf("fresh child opening workspace_context did not byte-match parent: parentRole=%s childRole=%s", parentReq.Messages[0].Role, childReq.Messages[0].Role)
+	above, below := parent.Messages[0], child.Messages[0]
+	if text := models.TextOf(above); above.Role != models.RoleNotice || !strings.Contains(text, "Project Rules") || text != models.TextOf(below) {
+		t.Fatalf("fresh child opening workspace_context did not byte-match parent: parentRole=%s childRole=%s", above.Role, below.Role)
 	}
-	toolsJSON, err := json.Marshal(childReq.Tools)
-	if err != nil {
-		t.Fatalf("marshal tools: %v", err)
-	}
-	// The prefix goes on over every opening message the two share: the workspace, then the tools behind call.
-	sharedBytes = len(childReq.SystemInstructions) + len(toolsJSON)
-	totalBytes, shared := sharedBytes, 0
-	for i, message := range childReq.Messages {
-		text := models.TextOf(message)
-		totalBytes += len(text)
-		if i == shared && i < len(parentReq.Messages) && text == models.TextOf(parentReq.Messages[i]) {
-			sharedBytes += len(text)
-			shared++
-		}
-	}
-	opening := models.ModelRequest{Messages: childReq.Messages[:shared]}
-	for _, tool := range subagentTools {
-		if told(opening)[tool] == "" {
-			t.Fatalf("the %d opening messages a fresh child shares with its parent do not define %s", shared, tool)
-		}
-	}
-	return sharedBytes, float64(sharedBytes) * 100.0 / float64(totalBytes)
 }
 
 func measureOutputNoneSuppression(t *testing.T) float64 {
