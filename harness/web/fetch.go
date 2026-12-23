@@ -8,8 +8,8 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
-	"os"
 	"path"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -79,10 +79,10 @@ func (w *Web) read(ctx context.Context, session models.SessionID, address string
 		return "", "", err
 	}
 	if !d.isText() {
-		if !w.hasSpill() {
+		if w.cfg.Keep == nil {
 			return fmt.Sprintf("%s\nIt is no text but a file of %s, %d bytes (not saved: no scratchpad configured).", d.url, d.kind, len(d.body)), "", nil
 		}
-		file, err := w.keep(ctx, session, "file-*"+d.extension(), d.body)
+		file, err := w.cfg.Keep(ctx, session, "file", d.extension(), d.body)
 		if err != nil {
 			return "", "", err
 		}
@@ -147,7 +147,7 @@ func (w *Web) download(ctx context.Context, target *url.URL) (download, error) {
 	}
 	// [LIVENESS] an endless answer would fill the memory every Session shares.
 	if len(body) > maxDownloadBytes {
-		if !w.hasSpill() {
+		if w.cfg.Keep == nil {
 			return download{}, fmt.Errorf("it is larger than %d MB", maxDownloadMB)
 		}
 		return download{}, fmt.Errorf("it is larger than %d MB; download it with a command", maxDownloadMB)
@@ -200,38 +200,31 @@ func (d download) text() (title, text string, err error) {
 	return "", text, err
 }
 
+// ownEnding is an ending of an address that says the type of its file.
+var ownEnding = regexp.MustCompile(`^\.[A-Za-z0-9]{1,8}$`)
+
+// usualEndings are the endings of the types whose usual one is not the first
+// that the system lists, which it does by the alphabet.
+var usualEndings = map[string]string{"image/jpeg": ".jpg", "audio/mpeg": ".mp3", "video/mp4": ".mp4"}
+
 // extension is the end of a file's name that says its type to the other
-// tools: the address's own, else the first of the media type.
+// tools: the address's own, else the usual one of the media type.
 func (d download) extension() string {
-	if own := path.Ext(d.url.Path); len(own) > 1 && len(own) <= 6 && !strings.ContainsAny(own, "*/\\ ") {
+	if own := path.Ext(d.url.Path); ownEnding.MatchString(own) {
 		return own
 	}
-	if known, err := mime.ExtensionsByType(d.kind); err == nil && len(known) > 0 {
+	if usual, ok := usualEndings[d.kind]; ok {
+		return usual
+	}
+	if known, _ := mime.ExtensionsByType(d.kind); len(known) > 0 && ownEnding.MatchString(known[0]) {
 		return known[0]
 	}
 	return ""
 }
 
-// keep writes content through Spill or to a new file in the Session's Scratchpad.
-func (w *Web) keep(ctx context.Context, session models.SessionID, pattern string, content []byte) (string, error) {
-	if w.cfg.Spill != nil {
-		return w.cfg.Spill(ctx, session, pattern, content)
-	}
-	dir, err := w.cfg.Scratchpad(session)
-	if err != nil {
-		return "", err
-	}
-	file, err := os.CreateTemp(dir, pattern)
-	if err != nil {
-		return "", err
-	}
-	_, err = file.Write(content)
-	return file.Name(), errors.Join(err, file.Close())
-}
-
 // fit returns text whole within pageBytes, and else its first lines with a
 // line that says how to read on in the file that holds all of it (or notes
-// that the rest was not saved when no spill sink is configured).
+// that the rest was not saved when nothing is kept).
 func (w *Web) fit(ctx context.Context, session models.SessionID, text string) (string, error) {
 	if len(text) <= pageBytes {
 		return text, nil
@@ -242,11 +235,11 @@ func (w *Web) fit(ctx context.Context, session models.SessionID, text string) (s
 	} else {
 		start += "\n"
 	}
-	if !w.hasSpill() {
+	if w.cfg.Keep == nil {
 		return start + fmt.Sprintf("[Cut here: %d of %d characters. Full page not saved because no scratchpad is configured.]",
 			utf8.RuneCountInString(start), utf8.RuneCountInString(text)), nil
 	}
-	file, err := w.keep(ctx, session, "page-*.md", []byte(text))
+	file, err := w.cfg.Keep(ctx, session, "page", ".md", []byte(text))
 	if err != nil {
 		return "", err
 	}

@@ -13,7 +13,7 @@ import (
 // Progress never cuts a rune and stops quietly past the runtime's bounds.
 func TestOutputProgressBounds(t *testing.T) {
 	var pieces []string
-	o := newOutput(t.TempDir(), func(text string) { pieces = append(pieces, text) })
+	o := newOutput(keeper{dir: t.TempDir(), budget: maxKeptBytes}, func(text string) { pieces = append(pieces, text) })
 	_, _ = o.Write([]byte("x" + strings.Repeat("é", progressPieceBytes)))
 	o.progress.flush()
 	for _, piece := range pieces {
@@ -35,9 +35,9 @@ func TestOutputProgressBounds(t *testing.T) {
 
 // A short output comes back whole and keeps no file.
 func TestOutputShortIsWhole(t *testing.T) {
-	o := newOutput(t.TempDir(), nil)
+	o := newOutput(keeper{dir: t.TempDir(), budget: maxKeptBytes}, nil)
 	_, _ = o.Write([]byte("a\nb"))
-	if got := o.text(); got != "a\nb" {
+	if got := o.settle(); got != "a\nb" {
 		t.Fatalf("text = %q", got)
 	}
 	if o.file != nil {
@@ -47,12 +47,12 @@ func TestOutputShortIsWhole(t *testing.T) {
 
 // An output past the memory bound goes to a file that holds all of it.
 func TestOutputSpillsToFile(t *testing.T) {
-	o := newOutput(t.TempDir(), nil)
+	o := newOutput(keeper{dir: t.TempDir(), budget: maxKeptBytes}, nil)
 	line := []byte(strings.Repeat("z", 1023) + "\n")
 	for range 2 * memoryOutputBytes / len(line) {
 		_, _ = o.Write(line)
 	}
-	_, saved := cutNote(t, o.text())
+	_, saved := cutNote(t, o.settle())
 	if got := len(readFile(t, saved)); got != 2*memoryOutputBytes {
 		t.Fatalf("saved %d bytes", got)
 	}
@@ -61,9 +61,9 @@ func TestOutputSpillsToFile(t *testing.T) {
 // One line longer than the caps is cut inside the line, at whole runes, and
 // the note gives the bytes it left out and no read, which goes by lines.
 func TestOutputCutsInsideOneLongLine(t *testing.T) {
-	o := newOutput(t.TempDir(), nil)
+	o := newOutput(keeper{dir: t.TempDir(), budget: maxKeptBytes}, nil)
 	_, _ = o.Write([]byte("x" + strings.Repeat("é", maxOutputBytes) + "\n"))
-	text := o.text()
+	text := o.settle()
 	note, saved := cutNote(t, text)
 	first, last, _ := strings.Cut(text, "\n"+note+"\n")
 	if !utf8.ValidString(first) || !utf8.ValidString(last) {
@@ -87,9 +87,9 @@ func TestOutputAtTheCapsIsWhole(t *testing.T) {
 		"bytes": strings.Repeat("y", maxOutputBytes),
 		"lines": strings.Repeat("\n", maxResultLines),
 	} {
-		o := newOutput(t.TempDir(), nil)
+		o := newOutput(keeper{dir: t.TempDir(), budget: maxKeptBytes}, nil)
 		_, _ = o.Write([]byte(whole))
-		if got := o.text(); got != whole {
+		if got := o.settle(); got != whole {
 			t.Fatalf("%s: an output at the cap was cut to %d bytes", name, len(got))
 		}
 	}
@@ -99,13 +99,13 @@ func TestOutputAtTheCapsIsWhole(t *testing.T) {
 func TestOutputDeduplicatesIdenticalSavedOutputs(t *testing.T) {
 	dir := t.TempDir()
 	small := strings.Repeat("line of output\n", maxResultLines+50)
-	o1 := newOutput(dir, nil)
+	o1 := newOutput(keeper{dir: dir, budget: maxKeptBytes}, nil)
 	_, _ = o1.Write([]byte(small))
-	_, first := cutNote(t, o1.text())
+	_, first := cutNote(t, o1.settle())
 
-	o2 := newOutput(dir, nil)
+	o2 := newOutput(keeper{dir: dir, budget: maxKeptBytes}, nil)
 	_, _ = o2.Write([]byte(small))
-	_, second := cutNote(t, o2.text())
+	_, second := cutNote(t, o2.settle())
 	if first != second {
 		t.Fatalf("identical outputs wrote two files: %q and %q", first, second)
 	}
@@ -113,12 +113,12 @@ func TestOutputDeduplicatesIdenticalSavedOutputs(t *testing.T) {
 	// Also verify deduplication for outputs spilled to a temporary file (> memoryOutputBytes).
 	chunk := []byte(strings.Repeat("b", 1023) + "\n")
 	writeBig := func() string {
-		o := newOutput(dir, nil)
+		o := newOutput(keeper{dir: dir, budget: maxKeptBytes}, nil)
 		defer o.discard()
 		for range (memoryOutputBytes / len(chunk)) + 10 {
 			_, _ = o.Write(chunk)
 		}
-		_, path := cutNote(t, o.text())
+		_, path := cutNote(t, o.settle())
 		return path
 	}
 	big1, big2 := writeBig(), writeBig()
@@ -138,12 +138,12 @@ func TestOutputDeduplicatesIdenticalSavedOutputs(t *testing.T) {
 // and true totals in the cut note.
 func TestOutputCapsSingleSavedFile(t *testing.T) {
 	dir := t.TempDir()
-	o := newOutput(dir, nil)
+	o := newOutput(keeper{dir: dir, budget: maxKeptBytes}, nil)
 	defer o.discard()
 	o.maxSaved = maxOutputBytes + 4096
 	body := strings.Repeat("0123456789abcdef\n", 4000) // 68,000 bytes > maxSaved
 	_, _ = o.Write([]byte(body))
-	text := o.text()
+	text := o.settle()
 
 	var note string
 	for line := range strings.SplitSeq(text, "\n") {
@@ -182,10 +182,10 @@ func TestOutputPrunesOldestSavedFilesPastSessionBudget(t *testing.T) {
 	writeFile(t, keepTask, "task log")
 
 	saveOne := func(ch string, budget int, at time.Time) string {
-		o := newOutput(dir, nil)
-		o.maxDir = budget
+		o := newOutput(keeper{dir: dir, budget: maxKeptBytes}, nil)
+		o.files.budget = int64(budget)
 		_, _ = o.Write([]byte(strings.Repeat(ch, maxOutputBytes+1024)))
-		_, path := cutNote(t, o.text())
+		_, path := cutNote(t, o.settle())
 		if err := os.Chtimes(path, at, at); err != nil {
 			t.Fatal(err)
 		}
@@ -212,16 +212,16 @@ func TestOutputPrunesOldestSavedFilesPastSessionBudget(t *testing.T) {
 func TestOutputWithNoCompleteFileKeepsTheLongerPreview(t *testing.T) {
 	for _, capped := range []bool{false, true} {
 		dir := t.TempDir()
-		o := newOutput(dir, nil)
+		o := newOutput(keeper{dir: dir, budget: maxKeptBytes}, nil)
 		if capped {
 			o.maxSaved = maxOutputBytes + 1
 		} else {
-			o.dir = filepath.Join(dir, "file")
-			writeFile(t, o.dir, "not a directory")
+			o.files.dir = filepath.Join(dir, "file")
+			writeFile(t, o.files.dir, "not a directory")
 		}
 		line := strings.Repeat("x", 99) + "\n"
 		_, _ = o.Write([]byte(strings.Repeat(line, 1000)))
-		text := o.text()
+		text := o.settle()
 		if strings.Contains(text, "Read them with read") || !strings.HasSuffix(text, strings.Repeat(line, 81)) {
 			t.Errorf("capped=%t: expected the full tail without an unusable read hint", capped)
 		}
@@ -229,10 +229,10 @@ func TestOutputWithNoCompleteFileKeepsTheLongerPreview(t *testing.T) {
 }
 
 func TestOutputCutWithInvalidUTF8Tail(t *testing.T) {
-	o := newOutput(t.TempDir(), nil)
+	o := newOutput(keeper{dir: t.TempDir(), budget: maxKeptBytes}, nil)
 	line := strings.Repeat("x", maxOutputBytes) + strings.Repeat("\x80", outputPartBytes)
 	_, _ = o.Write([]byte(line))
-	text := o.text()
+	text := o.settle()
 	if !strings.Contains(text, "lines 1 to 1 of 1") || !strings.HasSuffix(text, strings.Repeat("\x80", savedPreviewBytes)) {
 		t.Errorf("lost invalid tail or counted another line, result has %d bytes", len(text))
 	}

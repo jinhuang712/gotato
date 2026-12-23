@@ -129,7 +129,7 @@ func assemble(cfg Config) (*Local, error) {
 		return nil, errors.Join(fmt.Errorf("local: start the sandbox: %w", err), l.removeTemp())
 	}
 	account := accounts.New(accounts.Config{Dir: cfg.GlobalDir, CatalogDir: cfg.DataDir, ChatGPT: cfg.ChatGPT})
-	outside, err := web.New(web.Config{Dir: cfg.GlobalDir, Key: account.Key, Scratchpad: l.sandbox.MakeScratchpad})
+	outside, err := web.New(web.Config{Dir: cfg.GlobalDir, Key: account.Key, Keep: l.sandbox.Keep})
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("local: start the web tools: %w", err), l.sandbox.Close(), l.removeTemp())
 	}

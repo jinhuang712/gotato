@@ -22,7 +22,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/internal/fsname"
+	"github.com/jinhuang712/gotato/harness/internal/sessiondir"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -94,8 +94,8 @@ type Sandbox struct {
 	now func() time.Time
 	// starts lets background tasks start until Close.
 	starts startGate
-	// scratch guards the Scratchpad folders.
-	scratch scratchBook
+	// scratch is the Scratchpads, in the scratch directory.
+	scratch *sessiondir.Dirs
 }
 
 // backend is an Executor with the optional interfaces it implements, each nil
@@ -142,7 +142,7 @@ func New(cfg Config) (*Sandbox, error) {
 			return nil, fmt.Errorf("sandbox: resolve the default workspace: %w", err)
 		}
 	}
-	s := &Sandbox{cfg: cfg, backend: backendOf(cfg), system: runtime.GOOS, now: time.Now}
+	s := &Sandbox{cfg: cfg, backend: backendOf(cfg), system: runtime.GOOS, now: time.Now, scratch: sessiondir.New(scratchDir)}
 	if err := s.buildSpecs(); err != nil {
 		return nil, err
 	}
@@ -262,53 +262,6 @@ func specFor[In any](id, description string, effect models.ToolEffect, sequentia
 	spec.Effect = effect
 	spec.Sequential = sequential
 	return spec, nil
-}
-
-// scratchpad returns the folder of session under the scratch directory. It
-// does not create it: the first command, background task or write that uses
-// it does.
-func (s *Sandbox) scratchpad(session models.SessionID) (string, error) {
-	if s.cfg.ScratchDir == "" {
-		return "", errors.New("sandbox: no scratch directory configured")
-	}
-	name := string(session)
-	// [SECURITY] a Session ID that is not one path element would name a folder outside the scratch directory.
-	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
-		return "", fmt.Errorf("sandbox: the Session ID %q does not name a folder", name)
-	}
-	return filepath.Join(s.cfg.ScratchDir, fsname.Encode(name)), nil
-}
-
-// MakeScratchpad returns the Scratchpad of session, and creates the folder
-// when it is missing.
-func (s *Sandbox) MakeScratchpad(session models.SessionID) (string, error) {
-	dir, err := s.scratchpad(session)
-	if err != nil {
-		return "", err
-	}
-	return dir, s.scratch.create(dir)
-}
-
-// Forget stops the background tasks of session, waits for them, and removes
-// its Scratchpad. A Session with neither is left as it is.
-func (s *Sandbox) Forget(session models.SessionID) error {
-	if s.backend.background != nil {
-		if err := s.backend.background.ForgetSession(session); err != nil {
-			// [DATA-LOSS] a task that could not be stopped still writes to the Scratchpad.
-			return err
-		}
-	}
-	if s.cfg.ScratchDir == "" {
-		return nil
-	}
-	dir, err := s.scratchpad(session)
-	if err != nil {
-		return err
-	}
-	if err := s.scratch.remove(dir); err != nil {
-		return fmt.Errorf("sandbox: remove the Scratchpad of Session %s: %w", session, err)
-	}
-	return nil
 }
 
 // workspace returns the workspace of session: an absolute folder of this

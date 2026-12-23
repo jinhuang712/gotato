@@ -4,12 +4,9 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"errors"
-	"fmt"
 	"hash"
 	"os"
-	"path/filepath"
 	"sync"
-	"time"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -19,15 +16,9 @@ const (
 	// memoryOutputBytes is how much output is held in memory before all of it
 	// goes to a file.
 	memoryOutputBytes = 1 << 20
-	// outputNameBytes is how much of a saved output's hash names its file.
-	outputNameBytes = 8
 	// maxSavedOutputBytes is the most of one command's output saved to disk.
 	// [LIVENESS] a runaway command cannot fill the disk through its saved output.
 	maxSavedOutputBytes = 64 << 20
-	// maxSessionOutputsBytes is the most saved bash output kept in one
-	// Session's Scratchpad before older saved outputs are evicted.
-	// [LIVENESS] a long Session's saved outputs stay bounded on disk.
-	maxSessionOutputsBytes = 256 << 20
 	// outputPartBytes and outputPartLines are the most a cut output keeps of
 	// its start, and of its end.
 	outputPartBytes = maxOutputBytes / 2
@@ -38,14 +29,11 @@ const (
 // the first and the last bytes for the result, all bytes in memory or in a
 // file up to maxSaved, and streams throttled progress through its tracker.
 type output struct {
-	dir string
-	// spill saves a cut output elsewhere when the Executor keeps its own files,
-	// and is nil otherwise.
-	spill outputSpillFunc
+	// files keeps a cut output.
+	files keeper
 	// readOn is how the model is told to read the lines left out.
 	readOn   readHint
 	maxSaved int
-	maxDir   int
 
 	mu     sync.Mutex
 	all    []byte    // every kept byte, until it spills to file
@@ -63,18 +51,13 @@ type output struct {
 	progress progressTracker
 }
 
-// outputSpillFunc saves a cut output and returns the reference shown to the
-// model.
-type outputSpillFunc func(name string, data []byte) (string, error)
-
-// newOutput returns an output that keeps a cut output in dir and reports
+// newOutput returns an output that keeps a cut output in files and reports
 // progress to progress, which may be nil.
-func newOutput(dir string, progress models.ToolProgressFunc) *output {
+func newOutput(files keeper, progress models.ToolProgressFunc) *output {
 	return &output{
-		dir:      dir,
+		files:    files,
 		readOn:   readWithRead,
 		maxSaved: maxSavedOutputBytes,
-		maxDir:   maxSessionOutputsBytes,
 		sum:      sha256.New(),
 		progress: progressTracker{report: progress},
 	}
@@ -122,9 +105,6 @@ func (o *output) keep(p []byte) {
 }
 
 func (o *output) clipToCap(p []byte) []byte {
-	if o.maxSaved <= 0 {
-		return p
-	}
 	room := o.maxSaved - o.saved
 	if room <= 0 {
 		o.capped = true
@@ -139,7 +119,7 @@ func (o *output) clipToCap(p []byte) []byte {
 
 func (o *output) writeToTemp(p []byte) {
 	if o.file == nil {
-		if o.file, o.err = o.create(); o.err != nil {
+		if o.file, o.err = o.files.temp(); o.err != nil {
 			return
 		}
 		_, o.err = o.file.Write(o.all)
@@ -148,21 +128,6 @@ func (o *output) writeToTemp(p []byte) {
 	if o.err == nil {
 		_, o.err = o.file.Write(p)
 	}
-}
-
-// create makes the temporary file a spilled output writes to before save
-// renames or deduplicates it, creating its folder when it is missing.
-func (o *output) create() (*os.File, error) {
-	if o.dir == "" {
-		if o.spill == nil {
-			return nil, errors.New("no scratchpad configured")
-		}
-		return os.CreateTemp("", ".gotato-output-*.tmp")
-	}
-	if err := os.MkdirAll(o.dir, scratchMode); err != nil {
-		return nil, err
-	}
-	return os.CreateTemp(o.dir, ".output-*.tmp")
 }
 
 // errDiscarded is why nothing more of an output is kept.
@@ -188,68 +153,22 @@ func (o *output) dropTemp() {
 	o.file = nil
 }
 
-// save writes the kept output to a content-addressed file and returns its path,
-// or why it could not. Identical outputs reuse the existing file so printing a
-// saved output whole does not save a second copy. Caller holds o.mu.
+// save writes the kept output to a file named by its content and returns how
+// the model names it, or why it could not. The caller holds o.mu.
 func (o *output) save() (string, error) {
 	if o.err != nil {
 		o.dropTemp()
 		return "", o.err
 	}
-	name := fmt.Sprintf("output-%x.log", o.sum.Sum(nil)[:outputNameBytes])
-	if o.spill != nil {
-		return o.saveThroughSpill(name)
-	}
-	if o.dir == "" {
-		o.dropTemp()
-		return "", errors.New("no scratchpad configured")
-	}
-	target := filepath.Join(o.dir, name)
-	if hasMatchingFile(target, int64(o.saved)) {
-		o.dropTemp()
-		now := time.Now()
-		_ = os.Chtimes(target, now, now)
-		pruneSavedOutputs(o.dir, target, o.maxDir)
-		return target, nil
-	}
+	name := nameKept(keptOutput, o.sum.Sum(nil), ".log")
 	if o.file == nil {
-		if o.file, o.err = o.create(); o.err == nil {
-			_, o.err = o.file.Write(o.all)
-		}
-		if o.err != nil {
-			o.dropTemp()
-			return "", o.err
-		}
+		return o.files.keep(name, o.all)
 	}
-	temp := o.file.Name()
-	err := o.file.Close()
+	temp := o.file
 	o.file = nil
-	if err != nil {
-		_ = os.Remove(temp)
+	if err := temp.Close(); err != nil {
+		_ = os.Remove(temp.Name())
 		return "", err
 	}
-	if err := os.Rename(temp, target); err != nil {
-		_ = os.Remove(temp)
-		return "", err
-	}
-	pruneSavedOutputs(o.dir, target, o.maxDir)
-	return target, nil
-}
-
-func (o *output) saveThroughSpill(name string) (string, error) {
-	data := o.all
-	if o.file != nil {
-		temp := o.file.Name()
-		err := o.file.Close()
-		o.file = nil
-		defer func() { _ = os.Remove(temp) }()
-		if err != nil {
-			return "", err
-		}
-		data, err = os.ReadFile(temp)
-		if err != nil {
-			return "", err
-		}
-	}
-	return o.spill(name, data)
+	return o.files.adopt(name, temp.Name())
 }

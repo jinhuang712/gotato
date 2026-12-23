@@ -247,7 +247,7 @@ func TestCustomAttachmentStore(t *testing.T) {
 func TestAttachmentFolderEncodingAndNoteSanitization(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	st := &localAttachmentStore{dir: dir}
+	st := newLocalAttachmentStore(dir, nil)
 	ctx := t.Context()
 	pUpper, err := st.Put(ctx, "Project", pasted("upper"))
 	if err != nil {
@@ -284,7 +284,7 @@ func TestAttachmentFolderEncodingAndNoteSanitization(t *testing.T) {
 func TestLocalAttachmentSweepPreservesLegacyAndRecreatedFolders(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	st := &localAttachmentStore{dir: dir}
+	st := newLocalAttachmentStore(dir, nil)
 	ctx := t.Context()
 
 	legacyFile := filepath.Join(dir, "LegacyProj", "old.png")
@@ -322,5 +322,18 @@ func TestLocalAttachmentSweepPreservesLegacyAndRecreatedFolders(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Dir(orphanPath)); !os.IsNotExist(err) {
 		t.Errorf("Sweep did not remove orphan attachment folder: %v", err)
+	}
+}
+
+// A directory that cannot be read is an error, not a clean sweep.
+func TestLocalAttachmentSweepSaysThatItCouldNotRead(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join(t.TempDir(), "attachments")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := newLocalAttachmentStore(file, nil).Sweep(t.Context(), func() (map[string]bool, error) { return nil, nil })
+	if err == nil {
+		t.Error("Sweep of a directory that is a file succeeded")
 	}
 }

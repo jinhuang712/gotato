@@ -29,7 +29,7 @@ func (t writeTool) Execute(ctx context.Context, use models.ToolUse, _ models.Too
 	}
 	f := t.s.file(use.SessionID, ws, args.Path)
 	if f.scratch != "" {
-		if err := t.s.scratch.create(f.scratch); err != nil {
+		if _, err := t.s.MakeScratchpad(use.SessionID); err != nil {
 			return failedResult(fmt.Sprintf("Cannot create the Scratchpad: %v.", err), f.meta()), nil
 		}
 	}

@@ -310,7 +310,7 @@ func newHarness(cfg Config) (*Harness, error) {
 		return nil, err
 	}
 	if h.attachments == nil {
-		h.attachments = &localAttachmentStore{dir: cfg.FilesDir, describe: cfg.DescribeFile}
+		h.attachments = newLocalAttachmentStore(cfg.FilesDir, cfg.DescribeFile)
 	}
 	if cfg.Forward != nil && cfg.Forward.Allow != nil && cfg.Forward.Client == nil {
 		h.forwardTransport = newForwardTransport()

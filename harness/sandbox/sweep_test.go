@@ -107,3 +107,15 @@ func callWithSession(t *testing.T, s *Sandbox, session models.SessionID, id stri
 	}
 	return r
 }
+
+// A scratch directory that cannot be read is an error, not a clean sweep.
+func TestSweepSaysThatItCouldNotRead(t *testing.T) {
+	s, _ := newTestSandbox(t)
+	if err := os.RemoveAll(s.cfg.ScratchDir); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, s.cfg.ScratchDir, "no folder")
+	if err := s.Sweep(nil, time.Hour); err == nil {
+		t.Error("Sweep of a scratch directory that is no folder succeeded")
+	}
+}

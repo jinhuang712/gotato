@@ -76,22 +76,17 @@ func (s *Sandbox) runCommand(ctx context.Context, req ExecRequest, progress mode
 	meta := changedFilesMeta(res)
 	switch {
 	case res.TimedOut:
-		return failedResult(fmt.Sprintf("Timed out after %d s.\n%s", int(req.Timeout/time.Second), out.text()), meta), nil
+		return failedResult(fmt.Sprintf("Timed out after %d s.\n%s", int(req.Timeout/time.Second), out.settle()), meta), nil
 	case err != nil:
 		return failedResult(fmt.Sprintf("Cannot run the command: %v.", err), meta), nil
 	}
 	meta[contract.MetaExitCode] = strconv.Itoa(res.ExitCode)
-	return okResult(withExitCode(out.text(), res.ExitCode), meta), nil
+	return okResult(withExitCode(out.settle(), res.ExitCode), meta), nil
 }
 
 // newOutput returns the output that collects what the command of req prints.
 func (s *Sandbox) newOutput(ctx context.Context, req ExecRequest, progress models.ToolProgressFunc) *output {
-	out := newOutput(req.Scratchpad, progress)
-	if spiller := s.backend.spiller; spiller != nil {
-		out.spill = func(name string, data []byte) (string, error) {
-			return spiller.SpillOutput(ctx, req.Session, name, data)
-		}
-	}
+	out := newOutput(s.keeperOf(ctx, req.Session, req.Scratchpad), progress)
 	if !s.backend.SharesFiles() {
 		out.readOn = readWithBash
 	}
@@ -110,7 +105,7 @@ func (s *Sandbox) commandScratchpad(session models.SessionID) (string, error) {
 // printedSoFar is the result of a canceled command: its output, or no content
 // when it printed nothing.
 func printedSoFar(out *output) models.ToolResult {
-	text := out.text()
+	text := out.settle()
 	if text == "" {
 		return models.ToolResult{}
 	}

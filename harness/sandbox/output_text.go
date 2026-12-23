@@ -19,10 +19,10 @@ func lines(size, breaks int, last byte) int {
 	return breaks
 }
 
-// text returns the output for the result: all of it within the caps, or its
-// first and its last lines around a line that says which lines were left out,
-// how to read just those, and names the saved file.
-func (o *output) text() string {
+// settle returns the output for the result, once: all of it within the caps, or
+// its first and its last lines around a line that says which lines were left
+// out, how to read just those, and names the file it saved the output to.
+func (o *output) settle() string {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	total := lines(o.total, o.breaks, o.last)

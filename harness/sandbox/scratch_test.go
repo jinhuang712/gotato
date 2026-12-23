@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/sessiondir"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -141,6 +142,7 @@ func TestACommandSeesItsSessionsScratchpadInItsEnvironment(t *testing.T) {
 func TestWriteAndEditAcceptThePathOfTheCallersScratchpad(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	s.cfg.ScratchDir = filepath.Join(ws, "scratch")
+	s.scratch = sessiondir.New(s.cfg.ScratchDir)
 	path := filepath.Join(s.cfg.ScratchDir, "a", "notes", "draft.txt")
 	r, err := callWith(t, s, toolCall{session: "a", id: contract.ToolWrite, args: contract.WriteArgs{Path: path, Content: "one\n"}})
 	if err != nil {

@@ -29,10 +29,13 @@ func newRig(t *testing.T) *rig {
 	t.Helper()
 	r := &rig{t: t, dir: t.TempDir(), scratch: t.TempDir(), hosts: map[string]http.HandlerFunc{}, keys: map[string]string{}}
 	w, err := New(Config{
-		Dir:        r.dir,
-		Key:        func(variable string) string { return r.keys[variable] },
-		Scratchpad: func(models.SessionID) (string, error) { return r.scratch, nil },
-		Transport:  r,
+		Dir: r.dir,
+		Key: func(variable string) string { return r.keys[variable] },
+		Keep: func(_ context.Context, _ models.SessionID, kind, ending string, content []byte) (string, error) {
+			path := filepath.Join(r.scratch, kind+"-1"+ending)
+			return path, os.WriteFile(path, content, 0o600)
+		},
+		Transport: r,
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)

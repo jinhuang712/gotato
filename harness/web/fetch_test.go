@@ -191,14 +191,14 @@ func TestAPageStatesItsTitleToTheClient(t *testing.T) {
 	}
 }
 
-// Web works with neither Scratchpad nor Spill (diskless mode): long pages are
+// Web works without Keep (diskless mode): long pages are
 // truncated cleanly, non-text files report their type without saving, and
 // oversized responses omit command hints.
-func TestWebFetchWithoutScratchpadOrSpill(t *testing.T) {
+func TestWebFetchThatKeepsNothing(t *testing.T) {
 	r := &rig{t: t, hosts: map[string]http.HandlerFunc{}, keys: map[string]string{}}
 	w, err := New(Config{Transport: r})
 	if err != nil {
-		t.Fatalf("New without Scratchpad/Spill: %v", err)
+		t.Fatalf("New without Keep: %v", err)
 	}
 	r.web = w
 	for _, tool := range w.Tools() {
@@ -226,21 +226,21 @@ func TestWebFetchWithoutScratchpadOrSpill(t *testing.T) {
 	lacks(t, huge, "download it with a command")
 }
 
-// A custom Spill callback overrides local Scratchpad disk storage and returns
-// its own reference (such as $GOTATO_SCRATCHPAD/...) for long pages and binaries.
-func TestWebFetchCustomSpill(t *testing.T) {
+// The files are named as Keep says, such as below $GOTATO_SCRATCHPAD, for a long
+// page and for a file.
+func TestWebFetchNamesAFileAsKeepSays(t *testing.T) {
 	r := &rig{t: t, hosts: map[string]http.HandlerFunc{}, keys: map[string]string{}}
 	spilled := map[string][]byte{}
 	w, err := New(Config{
 		Transport: r,
-		Spill: func(_ context.Context, _ models.SessionID, pattern string, content []byte) (string, error) {
-			name := strings.ReplaceAll(pattern, "*", "1")
+		Keep: func(_ context.Context, _ models.SessionID, kind, ending string, content []byte) (string, error) {
+			name := kind + "-1" + ending
 			spilled[name] = append([]byte(nil), content...)
 			return "$" + contract.ScratchpadEnv + "/" + name, nil
 		},
 	})
 	if err != nil {
-		t.Fatalf("New with Spill: %v", err)
+		t.Fatalf("New with Keep: %v", err)
 	}
 	r.web = w
 
@@ -260,5 +260,22 @@ func TestWebFetchCustomSpill(t *testing.T) {
 	wants(t, pdf, "saved as $"+contract.ScratchpadEnv+"/file-1.pdf")
 	if string(spilled["file-1.pdf"]) != "%PDF-1.7 \x00\x01" {
 		t.Fatalf("spilled pdf mismatch: %q", spilled["file-1.pdf"])
+	}
+}
+
+// A file is saved under an ending the other tools know: the address's own when
+// it is one, and else the usual one of its type.
+func TestAFileIsNamedForItsType(t *testing.T) {
+	r := newRig(t)
+	for _, c := range []struct{ address, kind, want string }{
+		{"https://example.org/photo", "image/jpeg", "file-1.jpg"},
+		{"https://example.org/photo.JPEG", "image/jpeg", "file-1.JPEG"},
+		{"https://example.org/a.b-c", "image/png", "file-1.png"},
+	} {
+		r.serve(c.kind, "\x00\x01")
+		text := r.call(contract.ToolWebFetch, page(c.address), models.ToolResultStatusOK)
+		if !strings.HasSuffix(text, "/"+c.want) {
+			t.Errorf("%s of %s is saved as %q, want %s", c.address, c.kind, text, c.want)
+		}
 	}
 }
