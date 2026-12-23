@@ -128,6 +128,27 @@ func TestTheCapCountsTheTrialsRunning(t *testing.T) {
 	}
 }
 
+// Trials that cost more than was known of their tasks raise what the ones to
+// come are taken to cost, so a baseline of cheaper trials does not carry a run
+// past its cap.
+func TestTheCapLearnsThatTrialsCostMore(t *testing.T) {
+	tasks := stubTasks(t, "a", "b", "c", "d", "e", "f")
+	seed := &costs{}
+	for _, tk := range tasks {
+		seed.know(tk.ID, 0.1)
+	}
+	stub := &stubAdapter{solved: "42"}
+	r, _ := testRunner(t, stub, 3)
+	p := openPool(3, seed)
+	p.room = func(running int) bool { return running < 2 }
+	if err := p.play(context.Background(), turnsOf(tasks, 1, []*runner{r})); !errors.Is(err, errCostCap) {
+		t.Fatalf("err = %v, want the cost cap", err)
+	}
+	if stub.runs.Load() != 3 {
+		t.Errorf("trials run = %d, want 3: each cost $1 where $0.10 was known", stub.runs.Load())
+	}
+}
+
 // A machine with no room, and a model reached through a sign-in, each play
 // one trial at a time.
 func TestOneAtATime(t *testing.T) {

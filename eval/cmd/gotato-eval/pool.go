@@ -215,15 +215,39 @@ func (c *costs) know(task string, cost float64) {
 
 // estimate is what a trial of task is likely to cost: the mean of its
 // trials that ended, or else of its known costs, or else of every trial that
-// ended, or else of every known cost. With none of them it is +Inf, so that a
-// trial of a cost unknown runs alone until it ends.
+// ended, or else of every known cost. A known cost is raised by drift. With
+// none of them it is +Inf, so that a trial of a cost unknown runs alone until
+// it ends.
 func (c *costs) estimate(task string) float64 {
-	for _, costs := range [][]float64{c.ended[task], c.known[task], allOf(c.ended), allOf(c.known)} {
-		if len(costs) > 0 {
-			return mean(costs)
-		}
+	ended, known := c.ended[task], c.known[task]
+	switch {
+	case len(ended) > 0:
+		return mean(ended)
+	case len(known) > 0:
+		return mean(known) * c.drift()
+	case len(c.ended) > 0:
+		return mean(allOf(c.ended))
+	case len(c.known) > 0:
+		return mean(allOf(c.known))
 	}
 	return math.Inf(1)
+}
+
+// drift is how many times what was known of their tasks the trials that ended
+// cost, and at least 1: a run whose trials cost more than those of its
+// baseline is taken to go on so, and one whose trials cost less may not.
+func (c *costs) drift() float64 {
+	ended, known := 0.0, 0.0
+	for task, costs := range c.ended {
+		if before := c.known[task]; len(before) > 0 {
+			ended += mean(costs)
+			known += mean(before)
+		}
+	}
+	if known == 0 {
+		return 1
+	}
+	return max(1, ended/known)
 }
 
 // allOf is every cost of byTask.
