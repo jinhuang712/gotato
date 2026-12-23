@@ -31,8 +31,14 @@ type heldCard string
 
 // lifting is the card the person drags.
 type lifting struct {
-	// a is the App the card belongs to.
-	a *App
+	kit
+	prefs *preferences
+	room  *roomView
+	// view is where the cards stand.
+	view *cardsView
+	// windowWidth is how wide the window is.
+	windowWidth func() float32
+
 	// name is the card that is up, "" for none, and landing says it was let
 	// go and glides to its spot.
 	name    *ui.Signal[string]
@@ -61,8 +67,8 @@ type lifting struct {
 	kept *ui.Signal[string]
 }
 
-func newLifting(a *App) lifting {
-	return lifting{a: a, name: ui.NewSignal(""), kept: ui.NewSignal(""), landing: ui.NewSignal(false), cards: ui.NewSignalFunc([]CardPref(nil), nil), at: ui.NewSignal(ui.Point{}),
+func newLifting(k kit, prefs *preferences, room *roomView, view *cardsView, windowWidth func() float32) lifting {
+	return lifting{kit: k, prefs: prefs, room: room, view: view, windowWidth: windowWidth, name: ui.NewSignal(""), kept: ui.NewSignal(""), landing: ui.NewSignal(false), cards: ui.NewSignalFunc([]CardPref(nil), nil), at: ui.NewSignal(ui.Point{}),
 		cells: map[string]ui.Element{}, fields: map[string]ui.Element{}}
 }
 
@@ -72,7 +78,7 @@ func (l *lifting) arranged() []CardPref {
 	if cards := l.cards.Get(); cards != nil {
 		return cards
 	}
-	return l.a.prefs.Get().layout()
+	return l.prefs.Get().layout()
 }
 
 // lifts builds what a dragged card needs over the window: the card on the
@@ -113,7 +119,7 @@ func (l *lifting) pickUp(name string) any {
 	l.way.Jump(0)
 	l.way.Set(1)
 	l.landing.Set(false)
-	l.cards.Set(l.a.prefs.Peek().layout())
+	l.cards.Set(l.prefs.Peek().layout())
 	l.name.Set(name)
 	return heldCard(name)
 }
@@ -125,7 +131,7 @@ func (l *lifting) carry(name string, at ui.Point) {
 		l.gripped, l.grip = true, ui.Point{X: (at.X - l.box.X) / l.box.W, Y: at.Y - l.box.Y}
 	}
 	if l.cards.Peek() == nil {
-		l.cards.Set(l.a.prefs.Peek().layout())
+		l.cards.Set(l.prefs.Peek().layout())
 	}
 	l.landing.Set(false)
 	l.name.Set(name)
@@ -139,24 +145,24 @@ func (l *lifting) carry(name string, at ui.Point) {
 func (l *lifting) tryAt(name string, at ui.Point) {
 	cards := l.cards.Peek()
 	place := placeComposer
-	edge := l.a.windowWidth()
-	if !ui.Untrack(l.a.room.overviewSeen) && at.X > edge-edgeOpens {
+	edge := l.windowWidth()
+	if !ui.Untrack(l.room.overviewSeen) && at.X > edge-edgeOpens {
 		l.opened = true
-		l.a.room.openOverview()
+		l.room.openOverview()
 	}
-	if ui.Untrack(l.a.room.overviewSeen) && at.X > edge-overviewWidth {
+	if ui.Untrack(l.room.overviewSeen) && at.X > edge-overviewWidth {
 		place = placeSidebar
 	}
 	// The size is the kept one, so that a card that only passes over the
 	// composer does not lose it.
-	card := l.a.prefs.Peek().card(name).in(place)
+	card := l.prefs.Peek().card(name).in(place)
 	field := l.fields[place].LayoutBounds()
 	if field.W == 0 {
 		return
 	}
 	box := l.carried(1)
 	center := ui.Point{X: box.X + box.W/2 - field.X, Y: box.Y + box.H/2 - field.Y}
-	if next := l.a.cards.arrange(cards, card, field.W, center); next != nil && !slices.Equal(next, cards) {
+	if next := l.view.arrange(cards, card, field.W, center); next != nil && !slices.Equal(next, cards) {
 		l.cards.Set(next)
 	}
 }
@@ -184,20 +190,20 @@ func (l *lifting) endDrag(name string) {
 // keepCards keeps the arrangement a card was dropped in. The sidebar stays
 // open for a card dropped there, which with less motion is down by now.
 func (l *lifting) keepCards(name string) {
-	p := l.a.prefs.Peek()
+	p := l.prefs.Peek()
 	p.Cards = l.tried
 	l.kept.Set(name)
-	l.a.prefs.keep(p)
+	l.prefs.keep(p)
 	if p.card(name).Place == placeSidebar {
-		l.a.room.openOverview()
+		l.room.openOverview()
 	}
 }
 
 // cardDown ends the drag as the card reached its spot. A sidebar that opened
 // for the card closes if the card did not stay there.
 func (l *lifting) cardDown() {
-	if l.opened && l.a.prefs.Peek().card(l.name.Peek()).Place != placeSidebar {
-		l.a.room.overviewShown.Set(false)
+	if l.opened && l.prefs.Peek().card(l.name.Peek()).Place != placeSidebar {
+		l.room.overviewShown.Set(false)
 	}
 	l.landing.Set(false)
 	l.name.Set("")
@@ -231,21 +237,21 @@ func (l *lifting) shownLift() ui.Rect {
 // liftedCard builds the card on the pointer, raised over the window. It keeps
 // the look it was picked up in, and takes that of its spot as it is let go.
 func (l *lifting) liftedCard() {
-	first := l.a.prefs.Peek().card(l.name.Peek())
+	first := l.prefs.Peek().card(l.name.Peek())
 	look := func() CardPref {
 		if l.landing.Get() {
-			return l.a.prefs.Get().card(first.Name)
+			return l.prefs.Get().card(first.Name)
 		}
 		return first
 	}
-	ui.Box().IgnoreInput(true).Style(s.Position(s.Absolute), cardEdge, s.Overflow(s.Clip), s.Background(l.a.look.raised),
+	ui.Box().IgnoreInput(true).Style(s.Position(s.Absolute), cardEdge, s.Overflow(s.Clip), s.Background(l.look.raised),
 		s.When(func() bool { return !l.landing.Get() }, liftShadow), s.Enter(s.Shadow(s.BoxShadow{})),
 		ui.Animate(&ui.Transition{Animation: foldMotion, Shadow: true}),
 		s.Dynamic(func() s.Attr {
 			box := l.shownLift()
 			return s.Of(s.Left(box.X), s.Top(box.Y), s.Width(box.W), s.Height(box.H))
 		})).Children(func() {
-		ui.DynamicOn(func() CardPref { return lookOf(look()) }, l.a.cards.cardInside)
+		ui.DynamicOn(func() CardPref { return lookOf(look()) }, l.view.cardInside)
 	})
 }
 

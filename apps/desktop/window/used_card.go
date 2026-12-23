@@ -17,20 +17,24 @@ const smallRoom = cardHalf - 2 - 2*cardPadX
 // ledgerView is what the open conversation used, extensions and sources, and the
 // cards that show it.
 type ledgerView struct {
-	// a is the App whose open conversation is read.
-	a *App
+	kit
+	convs *conversations
+	cards *cardsView
+
 	// extensions and sources are what the conversation used, nil while it used
 	// none.
 	extensions, sources *ui.Memo[*usedCard]
 }
 
-func newLedgerView(a *App) ledgerView { return ledgerView{a: a} }
+func newLedgerView(k kit, convs *conversations, cards *cardsView) ledgerView {
+	return ledgerView{kit: k, convs: convs, cards: cards}
+}
 
 // follow keeps what the open conversation used, so that the cards read it again
 // as it changes and not on every Event.
 func (v *ledgerView) follow() {
 	ledger := ui.NewMemoFunc(func() timeline.Ledger {
-		if cv := v.a.convs.current(); cv != nil {
+		if cv := v.convs.current(); cv != nil {
 			return cv.state().Ledger()
 		}
 		return timeline.Ledger{}
@@ -93,27 +97,26 @@ func (v *ledgerView) listedCard(card CardPref) cardFace {
 // listedFace builds what a card of what the conversation used shows at its
 // size.
 func (v *ledgerView) listedFace(card CardPref, l usedList, u *usedCard) {
-	a := v.a
 	if u == nil {
 		return
 	}
 	tallies := v.usedTallies(u)
 	switch {
 	case card.Size == cardMedium:
-		a.headLine(l.title, a.totalFigure(fmt.Sprint(u.Total)))
+		v.headLine(l.title, v.totalFigure(fmt.Sprint(u.Total)))
 		rows := make([]tableRow, len(u.Kinds))
 		for i, k := range u.Kinds {
-			rows[i] = tableRow{mark: a.glyph(usedMarks[k.Name]), name: k.Name, value: fmt.Sprint(k.Count)}
+			rows[i] = tableRow{mark: v.glyph(usedMarks[k.Name]), name: k.Name, value: fmt.Sprint(k.Count)}
 		}
-		a.table(mediumGrid.look(rows), filesOver, rows)
+		v.table(mediumGrid.look(rows), filesOver, rows)
 	case card.Size == cardLarge:
-		a.headLine(l.title, a.totalFigure(fmt.Sprint(u.Total)))
-		a.cards.rowsBox(l.card, func(columns func() int) { v.listedList(l.card, columns) })
+		v.headLine(l.title, v.totalFigure(fmt.Sprint(u.Total)))
+		v.cards.rowsBox(l.card, func(columns func() int) { v.listedList(l.card, columns) })
 	case card.Place == placeComposer:
-		a.lineFace(l.title, tallies)
+		v.lineFace(l.title, tallies)
 	default:
 		fit, gap, apart := smallFits(tallies, u.Total)
-		a.smallFaceWith(l.title, u.Total, fit, gap, apart)
+		v.smallFaceWith(l.title, u.Total, fit, gap, apart)
 	}
 }
 
@@ -122,7 +125,7 @@ func (v *ledgerView) listedFace(card CardPref, l usedList, u *usedCard) {
 func (v *ledgerView) usedTallies(u *usedCard) []tally {
 	out := make([]tally, len(u.Kinds))
 	for i, k := range u.Kinds {
-		out[i] = tally{usedMarks[k.Name], v.a.look.text2, k.Count, strings.ToLower(k.Name)}
+		out[i] = tally{usedMarks[k.Name], v.look.text2, k.Count, strings.ToLower(k.Name)}
 	}
 	return out
 }
@@ -160,7 +163,7 @@ func (v *ledgerView) listedList(card string, columns func() int) {
 			return u.Items
 		}
 		return nil
-	}, columns, filesShown, func(it usedItem) { v.a.cards.usedCell(card, it) })
+	}, columns, filesShown, func(it usedItem) { v.cards.usedCell(card, it) })
 }
 
 // listedDetails builds what a click on the card opens: every item, a line each,
@@ -168,8 +171,8 @@ func (v *ledgerView) listedList(card string, columns func() int) {
 func (v *ledgerView) listedDetails(l usedList) {
 	used := v.listed(l.card)
 	ui.Show(func() bool { return used.Get() != nil }, func() {
-		groupList(v.a, func() []rowGroup[usedItem] { return usedGroups(used.Get()) }, usedItem.key, func(it usedItem) { v.a.cards.usedLine(l.card, it, pageHost(it)) })
-	}, func() { v.a.label("Nothing yet") })
+		groupList(&v.kit, func() []rowGroup[usedItem] { return usedGroups(used.Get()) }, usedItem.key, func(it usedItem) { v.cards.usedLine(l.card, it, pageHost(it)) })
+	}, func() { v.label("Nothing yet") })
 }
 
 // usedGroups are the items the conversation used under their kinds, each kind

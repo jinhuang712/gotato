@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+
 	"github.com/jinhuang712/gotato/core"
 
 	"github.com/jinhuang712/gotato/harness/client"
@@ -336,7 +337,7 @@ func TestSnapshotFirstStart(t *testing.T) {
 		a.loaded.Set(true)
 		a.panes.openModels()
 		if connected {
-			a.models.hold(contract.ProviderChatGPT, contract.ProviderModels{Provider: a.models.chatGPT(), Models: d.models[contract.ProviderChatGPT], DefaultModel: d.catalog.DefaultModel})
+			a.models.hold(contract.ProviderChatGPT, contract.ProviderModels{Provider: a.catalog.chatGPT(), Models: d.models[contract.ProviderChatGPT], DefaultModel: d.catalog.DefaultModel})
 		}
 		set(a)
 		snap(t, "first-"+name, snapWidth, snapHeight, a.View)

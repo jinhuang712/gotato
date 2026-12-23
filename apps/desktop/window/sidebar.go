@@ -39,7 +39,7 @@ type sidebar struct {
 }
 
 func newSidebar(a *App) sidebar {
-	return sidebar{a: a, hold: newOrderHold(), order: newOrdering(a), fit: newFitting(a)}
+	return sidebar{a: a, hold: newOrderHold(), order: newOrdering(a.kit, a.prefs, &a.side), fit: newFitting(a.kit, a.prefs, &a.side)}
 }
 
 // sidebar builds the left pane: New conversation, the list of conversations,

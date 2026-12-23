@@ -4,13 +4,19 @@ import (
 	"slices"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // modelPicker is the choice of the model and the effort of the next Run, and
 // the menus of the composer that change it.
 type modelPicker struct {
 	// a is the App the choice is made in.
-	a *App
+	kit
+	convs   *conversations
+	catalog modelCatalog
+	popups  *popups
+
 	// pickedModel and pickedEffort are what the person chose for the next
 	// Run; modelOpen and effortOpen say whether the menu of the models and
 	// that of the efforts show.
@@ -20,9 +26,9 @@ type modelPicker struct {
 	effortOpen   *ui.Signal[bool]
 }
 
-func newModelPicker(a *App) modelPicker {
+func newModelPicker(k kit, convs *conversations, catalog modelCatalog, over *popups) modelPicker {
 	return modelPicker{
-		a:            a,
+		kit: k, convs: convs, catalog: catalog, popups: over,
 		pickedModel:  ui.NewSignal(""),
 		pickedEffort: ui.NewSignal(""),
 		modelOpen:    ui.NewSignal(false),
@@ -36,19 +42,19 @@ func (p *modelPicker) model() string {
 	if picked := p.pickedModel.Get(); picked != "" {
 		return picked
 	}
-	if s, ok := p.a.convs.session(p.a.convs.selected.Get()); ok && s.Model != "" {
+	if s, ok := p.convs.session(p.convs.selected.Get()); ok && s.Model != "" {
 		return s.Model
 	}
-	return p.a.catalog.Get().DefaultModel
+	return p.catalog.Get().DefaultModel
 }
 
 // effort is the effort the next Run uses, chosen as model is, among the
 // efforts the model takes: none when it takes none.
 func (p *modelPicker) effort() string {
-	want := p.a.catalog.Get().DefaultEffort
+	want := p.catalog.Get().DefaultEffort
 	if picked := p.pickedEffort.Get(); picked != "" {
 		want = picked
-	} else if s, ok := p.a.convs.session(p.a.convs.selected.Get()); ok && s.Effort != "" {
+	} else if s, ok := p.convs.session(p.convs.selected.Get()); ok && s.Effort != "" {
 		want = s.Effort
 	}
 	return effortAmong(p.modelEfforts(), want)
@@ -56,7 +62,7 @@ func (p *modelPicker) effort() string {
 
 // modelEfforts are the efforts the model of the next Run takes.
 func (p *modelPicker) modelEfforts() []string {
-	m, _ := p.a.catalog.info(p.model())
+	m, _ := p.catalog.info(p.model())
 	return m.Efforts
 }
 
@@ -85,14 +91,14 @@ func (p *modelPicker) modelLabel() (provider, name string) {
 	if p.model() == "" {
 		return "", "No model"
 	}
-	m, _ := p.a.catalog.info(p.model())
-	return m.Provider, p.a.catalog.name(p.model())
+	m, _ := p.catalog.info(p.model())
+	return m.Provider, p.catalog.name(p.model())
 }
 
 // modelTip keeps the provider and plan available when the footer narrows.
 func (p *modelPicker) modelTip() string {
 	provider, name := p.modelLabel()
-	if p.a.models.onPlan() {
+	if p.onPlan() {
 		return name + " · " + lineOnPlan
 	}
 	if provider != "" {
@@ -105,10 +111,16 @@ func (p *modelPicker) modelTip() string {
 // when the catalog does not say. A binding that calls it follows the
 // catalog and the model.
 func (p *modelPicker) windowTokens() int {
-	for _, m := range p.a.catalog.Get().Models {
+	for _, m := range p.catalog.Get().Models {
 		if m.ID == p.model() {
 			return m.WindowTokens
 		}
 	}
 	return 0
+}
+
+// onPlan reports whether the model of the next Run is one of the person's
+// ChatGPT plan, and the plan is connected.
+func (p *modelPicker) onPlan() bool {
+	return providerIn(p.model()) == contract.ProviderChatGPT && p.catalog.chatGPT().Connected
 }

@@ -3,7 +3,6 @@ package window
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"time"
 
@@ -85,27 +84,10 @@ func (m *modelsView) connectLine() {
 	})
 }
 
-// onPlan reports whether the model of the next Run is one of the person's
-// ChatGPT plan, and the plan is connected.
-func (m *modelsView) onPlan() bool {
-	return providerIn(m.a.picker.model()) == contract.ProviderChatGPT && m.chatGPT().Connected
-}
-
-// chatGPT is the catalog's entry of the ChatGPT plan. A binding that calls
-// it follows the catalog.
-func (m *modelsView) chatGPT() contract.ProviderInfo {
-	providers := m.a.catalog.Get().Providers
-	i := slices.IndexFunc(providers, func(p contract.ProviderInfo) bool { return p.ID == contract.ProviderChatGPT })
-	if i < 0 {
-		return contract.ProviderInfo{ID: contract.ProviderChatGPT}
-	}
-	return providers[i]
-}
-
 // planLabel builds the words by the model selector while the model is one
 // of the person's ChatGPT plan.
 func (m *modelsView) planLabel() {
-	ui.Show(m.onPlan, func() { m.a.label(lineOnPlan).Style(s.MinWidth(0), s.Padding(0, gapTight, 0, 0), footerSlide) })
+	ui.Show(m.a.picker.onPlan, func() { m.a.label(lineOnPlan).Style(s.MinWidth(0), s.Padding(0, gapTight, 0, 0), footerSlide) })
 }
 
 // startSignIn starts a sign-in with ChatGPT.
@@ -213,7 +195,7 @@ func (m *modelsView) signInAnswered(now contract.SignIn, err error) {
 // sign-in connected it, and reads the catalog again, whose change brings
 // its models.
 func (m *modelsView) planConnected() {
-	plan := ui.Untrack(m.chatGPT)
+	plan := ui.Untrack(m.a.catalog.chatGPT)
 	plan.Connected = true
 	m.a.catalog.Update(func(c contract.Catalog) contract.Catalog {
 		c.Providers = withProvider(c.Providers, plan)

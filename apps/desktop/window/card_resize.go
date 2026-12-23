@@ -22,13 +22,13 @@ func (l *lifting) cardCorner(card ui.Reader[CardPref]) {
 	ui.Row().Key("corner-"+card.Peek().Name).Style(s.Position(s.Absolute), s.Right(0), s.Bottom(0), s.Width(cornerSize), s.Height(cornerSize), s.Padding(cornerInset), s.Cursor(s.CursorResizeNWSE),
 		cardHint, s.When(held, s.Opacity(1)), ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true})).
 		OnPointer(l.cornerDrag(card, held)).Children(func() {
-		ui.Icon(cardGrip).Style(s.Width(cornerSize-2*cornerInset), s.Height(cornerSize-2*cornerInset), s.TextColor(l.a.look.muted))
+		ui.Icon(cardGrip).Style(s.Width(cornerSize-2*cornerInset), s.Height(cornerSize-2*cornerInset), s.TextColor(l.look.muted))
 	})
 }
 
 // sizeTo gives a card the size at which its corner is nearest to at.
 func (l *lifting) sizeTo(name string, at ui.Point) {
-	cards := l.a.prefs.Peek().layout()
+	cards := l.prefs.Peek().layout()
 	i := slices.IndexFunc(cards, named(name))
 	now := cards[i]
 	best, least := now.Size, float32(math.Inf(1))
@@ -44,14 +44,14 @@ func (l *lifting) sizeTo(name string, at ui.Point) {
 func (l *lifting) resizeCard(card CardPref, size string) {
 	if card.Size != size {
 		card.Size = size
-		l.a.cards.setCard(card)
+		l.view.setCard(card)
 	}
 }
 
 // cornerAt is where the corner of a card would be in the sidebar for the given arrangement.
 func (l *lifting) cornerAt(cards []CardPref, card CardPref) ui.Point {
 	field := l.fields[card.Place].LayoutBounds()
-	spots := l.a.cards.spots(card.Place, cards, field.W)
+	spots := l.view.spots(card.Place, cards, field.W)
 	spot, _ := spotOf(spots, card.Name)
 	x := field.X + spot.box.X + spot.box.W
 	return ui.Point{X: x, Y: field.Y + spot.box.Y + spot.box.H}
@@ -68,9 +68,9 @@ func (l *lifting) cornerDrag(card ui.Reader[CardPref], held *ui.Signal[bool]) fu
 			press, initial = ev.Window, now.Size
 		}
 		if clickedLine(ev, press, now) {
-			l.a.cards.openCard(now.Name)
+			l.view.openCard(now.Name)
 		}
-		if ev.Kind != ui.PointerMove || l.a.room.smallOnly(now) {
+		if ev.Kind != ui.PointerMove || l.room.smallOnly(now) {
 			return
 		}
 		if now.Place == placeComposer {

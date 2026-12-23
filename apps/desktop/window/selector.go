@@ -45,7 +45,7 @@ func (p *modelPicker) modelButton(showProvider func() bool) {
 				return provider != "" && showProvider()
 			}, func() {
 				ui.Text(func() string { provider, _ := p.modelLabel(); return provider }).
-					Style(style.TextColor(p.a.look.muted), style.SingleLine(true), style.MaxWidth(providerWidth), style.Shrink(1), style.MinWidth(0),
+					Style(style.TextColor(p.look.muted), style.SingleLine(true), style.MaxWidth(providerWidth), style.Shrink(1), style.MinWidth(0),
 						style.Width(func() style.Length {
 							provider, _ := p.modelLabel()
 							if provider == "" {
@@ -56,17 +56,17 @@ func (p *modelPicker) modelButton(showProvider func() bool) {
 							}
 							return style.Auto
 						}))
-				ui.Text("/").Style(style.TextColor(p.a.look.muted), style.NoShrink(true))
+				ui.Text("/").Style(style.TextColor(p.look.muted), style.NoShrink(true))
 			})
 			ui.Text(func() string { _, name := p.modelLabel(); return name }).
-				Style(style.TextColor(p.a.look.text2), style.SingleLine(true), style.MinWidth(0))
+				Style(style.TextColor(p.look.text2), style.SingleLine(true), style.MinWidth(0))
 		})
 	})
 	b.OnClick(func() {
 		p.modelOpen.Set(!p.modelOpen.Peek())
 	})
-	p.a.popups.popover(b, p.modelOpen, func(panel ui.Element) {
-		p.a.floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(selectorWidth), panelMotion).
+	p.popups.popover(b, p.modelOpen, func(panel ui.Element) {
+		p.floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(selectorWidth), panelMotion).
 			FocusGroup(ui.Vertical)
 		p.modelRows()
 	})
@@ -90,7 +90,7 @@ type modelEntry struct {
 // modelEntries are the selector's rows: each model offered, grouped under
 // the name of its provider when more than one provider offers them.
 func (p *modelPicker) modelEntries() []modelEntry {
-	offered := p.a.catalog.Get().Models
+	offered := p.catalog.Get().Models
 	grouped, provider := providersOffered(offered) > 1, ""
 	entries := make([]modelEntry, 0, len(offered))
 	for _, m := range offered {
@@ -114,11 +114,11 @@ func (p *modelPicker) modelRows() {
 			if e.after {
 				over += panelPad
 			}
-			p.a.providerLabel(e.group, over)
+			p.providerLabel(e.group, over)
 		}
 		id := e.model.ID
 		inUse := func() bool { return p.model() == id }
-		row := p.a.menuRow("model-"+id, ui.Untrack(func() string { return p.a.catalog.name(id) }), inUse)
+		row := p.menuRow("model-"+id, ui.Untrack(func() string { return p.catalog.name(id) }), inUse)
 		if ui.Untrack(inUse) {
 			row.AutoFocus()
 		}

@@ -57,10 +57,10 @@ func groupLines[T comparable](groups []rowGroup[T], key func(T) string) []groupL
 // groupList builds the rows of a page under the headings of their groups. It
 // makes the lines in view, scrolls to the others, and fades toward an end with
 // more. key names a row in its group, and cell builds it.
-func groupList[T comparable](a *App, groups func() []rowGroup[T], key func(T) string, cell func(T)) {
+func groupList[T comparable](k *kit, groups func() []rowGroup[T], key func(T) string, cell func(T)) {
 	list := ui.List(func() []groupLine[T] { return groupLines(groups(), key) }, func(l groupLine[T]) string { return l.key }, func(l groupLine[T], _ ui.ListRow) {
 		if l.head {
-			a.rowsHead(l.name, l.count, l.over)
+			k.rowsHead(l.name, l.count, l.over)
 			return
 		}
 		ui.Row().Children(func() { cell(l.member) })

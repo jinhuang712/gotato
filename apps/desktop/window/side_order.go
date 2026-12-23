@@ -16,7 +16,10 @@ const liftedMost = 320
 // ordering is the drag of a group by its header to another place among the
 // groups of its kind.
 type ordering struct {
-	a *App
+	kit
+	prefs *preferences
+	side  *sidebar
+
 	// up is the group on the pointer, or on its way down as landing says, or
 	// nil.
 	up      *ui.Signal[*heldGroup]
@@ -47,8 +50,8 @@ type ordering struct {
 }
 
 // newOrdering returns a drag of no group.
-func newOrdering(a *App) ordering {
-	return ordering{a: a, up: ui.NewSignalFunc[*heldGroup](nil, nil), landing: ui.NewSignal(false), tried: ui.NewSignalFunc[[]string](nil, nil),
+func newOrdering(k kit, prefs *preferences, side *sidebar) ordering {
+	return ordering{kit: k, prefs: prefs, side: side, up: ui.NewSignalFunc[*heldGroup](nil, nil), landing: ui.NewSignal(false), tried: ui.NewSignalFunc[[]string](nil, nil),
 		at: ui.NewSignal(float32(0)), heads: map[string]ui.Element{}, shown: func() []sideItem { return nil }}
 }
 
@@ -58,7 +61,7 @@ func (o *ordering) dirs() []string {
 	if tried := o.tried.Get(); tried != nil {
 		return tried
 	}
-	return o.a.prefs.Get().SideOrder
+	return o.prefs.Get().SideOrder
 }
 
 // lifted reports whether a line of the list belongs to the group on the
@@ -187,7 +190,7 @@ func (o *ordering) aloft() {
 	ui.Show(func() bool { return o.up.Get() != nil }, func() {
 		ui.Overlay(func() {
 			ui.Column().IgnoreInput(true).Style(style.Position(style.Absolute), style.Left(o.box.X), style.Width(o.box.W), style.MaxHeight(liftedMost), style.Overflow(style.Clip),
-				style.Gap(sideRowGap), style.Radius(radiusControl), style.Background(o.a.look.raised),
+				style.Gap(sideRowGap), style.Radius(radiusControl), style.Background(o.look.raised),
 				style.When(func() bool { return !o.landing.Get() }, floatShadow), style.Enter(style.Shadow(style.BoxShadow{})),
 				ui.Animate(&ui.Transition{Animation: foldMotion, Shadow: true}),
 				style.Dynamic(func() style.Attr { return style.Top(o.aloftAt() - headTopFirst) })).
@@ -208,7 +211,7 @@ func (o *ordering) aloftLines() {
 		}
 		tall += o.tall(it)
 		it.aloft, it.first = true, it.kind != itemRow
-		o.a.side.sideRow(it, o.tick)
+		o.side.sideRow(it, o.tick)
 	}
 }
 
@@ -275,9 +278,9 @@ func (o *ordering) keep() {
 	if o.last == nil {
 		return
 	}
-	p := o.a.prefs.Peek()
+	p := o.prefs.Peek()
 	p.SideOrder = reordered(p.SideOrder, o.last)
-	o.a.prefs.keep(p)
+	o.prefs.keep(p)
 }
 
 // reordered is the order before with the folders of shown in the order of
@@ -297,12 +300,12 @@ func reordered(before, shown []string) []string {
 // resetItem adds the entry that gives the order of the groups back to the
 // view, while the person has one of their own.
 func (o *ordering) resetItem(m *letterMenu) {
-	if len(o.a.prefs.Peek().SideOrder) == 0 {
+	if len(o.prefs.Peek().SideOrder) == 0 {
 		return
 	}
 	m.Item("Reset order", ui.KeyE).OnClick(func() {
-		p := o.a.prefs.Peek()
+		p := o.prefs.Peek()
 		p.SideOrder = nil
-		o.a.prefs.keep(p)
+		o.prefs.keep(p)
 	})
 }

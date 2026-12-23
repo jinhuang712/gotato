@@ -1,6 +1,8 @@
 package window
 
 import (
+	"slices"
+
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -77,4 +79,24 @@ func (c *conversations) runs(id string) bool {
 // menuRunning is runs for a menu, whose entries follow it.
 func (c *conversations) menuRunning(id string) func() bool {
 	return ui.NewMemo(func() bool { return c.runs(id) }).Get
+}
+
+// rename gives a conversation another title: in the list at once, and at the
+// Daemon. refused is called when the Daemon does not take it.
+func (c *conversations) rename(id, title string, refused func(err error)) {
+	if c.daemon.Backend == nil {
+		return
+	}
+	sessions := slices.Clone(c.sessions.Peek())
+	for i := range sessions {
+		if sessions[i].ID == id {
+			sessions[i].Title = title
+		}
+	}
+	c.sessions.Set(sessions)
+	go func() {
+		if err := c.daemon.Rename(c.daemon.ctx, id, title); err != nil {
+			c.daemon.post(func() { refused(err) })
+		}
+	}()
 }

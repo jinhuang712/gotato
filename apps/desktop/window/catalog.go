@@ -1,6 +1,7 @@
 package window
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -80,4 +81,15 @@ func namesExactly(id, model string) bool {
 func namesByPrefix(id, model string) bool {
 	_, name, _ := strings.Cut(id, modelSeparator)
 	return model != "" && name != "" && strings.HasPrefix(model, name)
+}
+
+// chatGPT is the catalog's entry of the ChatGPT plan. A binding that calls
+// it follows the catalog.
+func (c modelCatalog) chatGPT() contract.ProviderInfo {
+	providers := c.Get().Providers
+	i := slices.IndexFunc(providers, func(p contract.ProviderInfo) bool { return p.ID == contract.ProviderChatGPT })
+	if i < 0 {
+		return contract.ProviderInfo{ID: contract.ProviderChatGPT}
+	}
+	return providers[i]
 }

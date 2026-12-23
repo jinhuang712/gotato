@@ -1,7 +1,6 @@
 package window
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/style"
@@ -12,7 +11,14 @@ import (
 // the sidebar, or in the header. target says which, and draft holds the
 // title as the field edits it.
 type renaming struct {
-	a      *App
+	kit
+	prefs *preferences
+	convs *conversations
+	// problem says what could not be done, and reload asks for the titles the
+	// Daemon has.
+	problem *ui.Signal[string]
+	reload  func()
+
 	target *ui.Signal[renameTarget]
 	draft  *ui.Signal[string]
 	// fresh says the field is yet to select its text as it takes the focus.
@@ -27,8 +33,8 @@ type renameTarget struct {
 }
 
 // newRenaming returns a renaming of no conversation.
-func newRenaming(a *App) renaming {
-	return renaming{a: a, target: ui.NewSignal(renameTarget{}), draft: ui.NewSignal("")}
+func newRenaming(k kit, prefs *preferences, convs *conversations, problem *ui.Signal[string], reload func()) renaming {
+	return renaming{kit: k, prefs: prefs, convs: convs, problem: problem, reload: reload, target: ui.NewSignal(renameTarget{}), draft: ui.NewSignal("")}
 }
 
 // on reports whether the title of a conversation is being edited where t says.
@@ -42,7 +48,7 @@ func (r *renaming) on(t renameTarget) bool {
 // the title it has.
 func (r *renaming) start(t renameTarget) {
 	title := ""
-	if s, ok := r.a.convs.session(t.id); ok {
+	if s, ok := r.convs.session(t.id); ok {
 		title = s.Title
 	}
 	r.fresh = true
@@ -62,14 +68,14 @@ func (r *renaming) field() ui.Element {
 			switch {
 			case k.Key == ui.KeyEnter && k.Mods == 0:
 				r.keep(k.Text())
-			case r.a.prefs.keys["escape"].matches(k.Key, k.Mods):
+			case r.prefs.keys["escape"].matches(k.Key, k.Mods):
 				r.target.Set(renameTarget{})
 			default:
 				return false
 			}
 			return true
 		}).
-		Key("rename").Style(style.FontSize(sizeUI), style.TextColor(r.a.look.text), style.MinWidth(0)).
+		Key("rename").Style(style.FontSize(sizeUI), style.TextColor(r.look.text), style.MinWidth(0)).
 		OnFocus(func(on bool) {
 			if on {
 				r.selectFresh(field)
@@ -99,23 +105,12 @@ func (r *renaming) selectFresh(field *ui.TextInputElement) {
 func (r *renaming) keep(text string) {
 	id, title := r.target.Peek().id, strings.TrimSpace(text)
 	r.target.Set(renameTarget{})
-	s, ok := r.a.convs.session(id)
-	if !ok || title == "" || title == s.Title || r.a.daemon.Backend == nil {
+	s, ok := r.convs.session(id)
+	if !ok || title == "" || title == s.Title {
 		return
 	}
-	sessions := slices.Clone(r.a.convs.sessions.Peek())
-	for i := range sessions {
-		if sessions[i].ID == id {
-			sessions[i].Title = title
-		}
-	}
-	r.a.convs.sessions.Set(sessions)
-	go func() {
-		if err := r.a.daemon.Rename(r.a.daemon.ctx, id, title); err != nil {
-			r.a.daemon.post(func() {
-				r.a.problem.Set(problemOf("The conversation could not be renamed", err))
-				r.a.reloadSessions()
-			})
-		}
-	}()
+	r.convs.rename(id, title, func(err error) {
+		r.problem.Set(problemOf("The conversation could not be renamed", err))
+		r.reload()
+	})
 }

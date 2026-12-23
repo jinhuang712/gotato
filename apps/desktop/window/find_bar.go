@@ -21,10 +21,9 @@ const (
 // matches, and Close. Enter goes to the next match, Shift+Enter to the one
 // before, and Escape closes it.
 func (f *finder) bar(hits *ui.Memo[[]findHit]) {
-	a := f.a
 	ui.Show(f.open, func() {
 		bar := ui.Row().Key("find").Style(s.Position(s.Absolute), s.Top(findInset), s.Right(findInset), s.Height(findHeight), s.Padding(0, padControl, 0, padControl), s.Gap(gapTight))
-		a.floating(bar, radiusControl)
+		f.floating(bar, radiusControl)
 		bar.Children(func() {
 			ui.TextInputBase(f.query).Placeholder("Find in the conversation").OnTextKey(f.key).OnChange(func() {
 				f.target.Set(findTarget{})
@@ -33,11 +32,11 @@ func (f *finder) bar(hits *ui.Memo[[]findHit]) {
 				f.move(0)
 			}).Key("find-field").Ref(&f.field).AutoFocus().Style(s.Width(findWidth), s.FontSize(sizeUI))
 			ui.Show(func() bool { return f.query.Get() != "" }, func() {
-				a.labelOf(func() string {
+				f.labelOf(func() string {
 					return findCount(f.at.Get(), len(hits.Get()))
 				}).Style(s.FontFeatures("tnum"), s.NoShrink(true))
 			})
-			a.iconButton("find-close", iconClose, "Close").Style(s.Width(controlHeight-gapTight), s.Height(controlHeight-gapTight)).OnClick(f.close)
+			f.iconButton("find-close", iconClose, "Close").Style(s.Width(controlHeight-gapTight), s.Height(controlHeight-gapTight)).OnClick(f.close)
 		})
 	})
 }
@@ -58,7 +57,7 @@ func (f *finder) key(k ui.TextKey) bool {
 		f.move(1)
 	case k.Key == ui.KeyEnter && k.Mods == ui.Shift:
 		f.move(-1)
-	case f.a.prefs.keys["escape"].matches(k.Key, k.Mods):
+	case f.prefs.keys["escape"].matches(k.Key, k.Mods):
 		f.close()
 	default:
 		return false

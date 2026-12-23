@@ -24,7 +24,10 @@ const (
 // fitting is the sidebar's shrink to fit: the folds its cards are drawn at,
 // which is all the cards follow, and what settles them.
 type fitting struct {
-	a     *App
+	kit
+	prefs *preferences
+	side  *sidebar
+
 	shown *ui.Signal[fitFolds]
 	model tieredFit
 	// wake moves on once the cards may step up again, since nothing else
@@ -40,15 +43,15 @@ type fitting struct {
 }
 
 // newFitting returns a fit that has settled nothing.
-func newFitting(a *App) fitting {
-	return fitting{a: a, shown: ui.NewSignal(fitFolds{}), wake: ui.NewSignal(0), cancel: func() {}, shaped: map[cardLine]float32{}, drawn: func() float32 { return 0 }}
+func newFitting(k kit, prefs *preferences, side *sidebar) fitting {
+	return fitting{kit: k, prefs: prefs, side: side, shown: ui.NewSignal(fitFolds{}), wake: ui.NewSignal(0), cancel: func() {}, shaped: map[cardLine]float32{}, drawn: func() float32 { return 0 }}
 }
 
 // folds are the folds the cards are drawn at: every card at the chosen size,
 // or a step down from it while they shrink to fit. A binding that calls it
 // follows the choice and the fit.
 func (f *fitting) folds() fitFolds {
-	p := f.a.prefs.Get()
+	p := f.prefs.Get()
 	largest := foldOf(viewSize.value(p))
 	if !p.SideFit {
 		return fitFolds{others: largest, pinned: largest}
@@ -83,7 +86,7 @@ func (f *fitting) follow(list ui.Element, items *ui.Memo[[]sideItem], tick *ui.S
 	size := list.Size()
 	ui.OnCleanup(func() { f.cancel() })
 	ui.Watch(func() fitInput {
-		p := f.a.prefs.Get()
+		p := f.prefs.Get()
 		in := fitInput{on: p.SideFit, largest: viewSize.value(p), room: size.Get().Height, woken: f.wake.Get()}
 		if in.on && in.room > 0 {
 			in.heights = f.heights(c, items.Get(), in.largest, tick)
@@ -183,7 +186,7 @@ func headTall(it sideItem) float32 {
 
 // cardTall is how tall the card of a line of the list is at a fold.
 func (f *fitting) cardTall(c *ui.Context, it sideItem, fold cardFold, tick *ui.Signal[int]) float32 {
-	src := f.a.side.cardSourceOf(it, tick)
+	src := f.side.cardSourceOf(it, tick)
 	tall := float32(cardBelow + 2*rowPadY + titleTall)
 	for _, line := range src.facts(src.sizeIn(fold)).lines {
 		if line.kind != lineNone {
@@ -219,21 +222,21 @@ func lineOver(kind lineKind) float32 {
 func (f *fitting) lineLook(kind lineKind, ink style.Color) style.Attr {
 	switch kind {
 	case linePlace:
-		return style.Of(style.FontSize(sizeFolder), style.TextColor(f.a.look.muted), style.SingleLine(true))
+		return style.Of(style.FontSize(sizeFolder), style.TextColor(f.look.muted), style.SingleLine(true))
 	case lineState:
 		return style.Of(style.FontSize(sizeCaption), style.TextColor(ink), style.FontWeight(style.Weight(weightMedium)), style.SingleLine(true))
 	case lineText:
-		return style.Of(style.FontSize(sizeCaption), style.TextColor(f.a.look.text2), style.MaxLines(textLines))
+		return style.Of(style.FontSize(sizeCaption), style.TextColor(f.look.text2), style.MaxLines(textLines))
 	}
-	return style.Of(style.FontSize(sizeCaption), style.TextColor(f.a.look.muted), style.SingleLine(true))
+	return style.Of(style.FontSize(sizeCaption), style.TextColor(f.look.muted), style.SingleLine(true))
 }
 
 // setOn turns shrink to fit on or off.
 func (f *fitting) setOn(on bool) {
-	p := f.a.prefs.Peek()
+	p := f.prefs.Peek()
 	if p.SideFit == on {
 		return
 	}
 	p.SideFit = on
-	f.a.prefs.keep(p)
+	f.prefs.keep(p)
 }

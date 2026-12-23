@@ -112,10 +112,10 @@ func (b *sidebar) viewField(v viewSetting) {
 // field builds the last choice of the panel: whether the cards shrink
 // below the size chosen while the conversations do not fit.
 func (f *fitting) field() {
-	on := ui.NewSignal(f.a.prefs.Peek().SideFit)
+	on := ui.NewSignal(f.prefs.Peek().SideFit)
 	ui.Row().Key("fit").Style(style.Align(style.Center), style.Gap(gapLoose)).Children(func() {
-		ui.Text("Shrink to fit").Style(style.FontSize(sizeCaption), style.TextColor(f.a.look.text2), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
-		f.a.onOff("fit", on, "Shrink to fit")
+		ui.Text("Shrink to fit").Style(style.FontSize(sizeCaption), style.TextColor(f.look.text2), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
+		f.onOff("fit", on, "Shrink to fit")
 	})
 	ui.Watch(on.Get, func(v, _ bool) { f.setOn(v) })
 }

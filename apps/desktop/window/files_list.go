@@ -70,7 +70,7 @@ func (v *filesView) filesList(columns func() int) {
 // filesPage builds the files of the page in groups, with change and read the
 // cells of a file that changed and of one that was only read.
 func (v *filesView) filesPage(change func(timeline.FileChange), read func(usedItem)) {
-	groupList(v.a, func() []rowGroup[fileItem] { return v.changes.Get().groups() }, fileItem.key, func(it fileItem) { v.fileRowCell(it, change, read) })
+	groupList(&v.a.kit, func() []rowGroup[fileItem] { return v.changes.Get().groups() }, fileItem.key, func(it fileItem) { v.fileRowCell(it, change, read) })
 }
 
 // fileRowCell builds one row of the files with the cell of its kind.

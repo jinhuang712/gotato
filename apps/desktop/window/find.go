@@ -6,7 +6,11 @@ import "github.com/egoist/mygo/ui"
 // looks for, and which match is current, counted from the first and
 // wrapping around both ends.
 type finder struct {
-	a     *App
+	kit
+	prefs *preferences
+	// leave gives the focus to what is under the field as it closes.
+	leave func()
+
 	open  *ui.Signal[bool]
 	query *ui.Signal[string]
 	// words says the field looks for each word of its text apart, as the
@@ -32,8 +36,8 @@ type findTarget struct {
 }
 
 // newFinder returns a find field that is closed.
-func newFinder(a *App) finder {
-	return finder{a: a, open: ui.NewSignal(false), query: ui.NewSignal(""), words: ui.NewSignal(false), at: ui.NewSignal(0), moves: ui.NewSignal(0), target: ui.NewSignal(findTarget{})}
+func newFinder(k kit, prefs *preferences, leave func()) finder {
+	return finder{kit: k, prefs: prefs, leave: leave, open: ui.NewSignal(false), query: ui.NewSignal(""), words: ui.NewSignal(false), at: ui.NewSignal(0), moves: ui.NewSignal(0), target: ui.NewSignal(findTarget{})}
 }
 
 // show shows the find field and gives it the focus.
@@ -52,5 +56,5 @@ func (f *finder) close() {
 	f.words.Set(false)
 	f.at.Set(0)
 	f.target.Set(findTarget{})
-	f.a.focusComposer()
+	f.leave()
 }
