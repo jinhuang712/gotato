@@ -249,3 +249,29 @@ func TestAskingTheAgentKeepsTheDraft(t *testing.T) {
 		}
 	}
 }
+
+// Without a Daemon nothing can be sent, and Enter leaves the message in the
+// composer with the reason over it.
+func TestEnterWithNoDaemonKeepsTheMessage(t *testing.T) {
+	a := New(Config{Post: func(fn func()) { fn() }, Home: "/home/sam", Problem: "The Daemon did not start: no room."})
+	r := &cardRig{t, a, ui.NewTester(a.View, snapWidth, snapHeight)}
+	settle(r.tt)
+	r.tt.Type("a long task")
+	r.tt.Key(0, ui.KeyEnter)
+	settle(r.tt)
+	r.saysAll("The Daemon did not start: no room.")
+	a.startNew()
+	a.draft.Set("  ")
+	r.tt.Key(0, ui.KeyEnter)
+	if got := a.problem.Peek(); got != "" {
+		t.Errorf("Enter with nothing typed says %q", got)
+	}
+	a.draft.Set("")
+	r.tt.Type("a long task")
+	r.tt.Key(0, ui.KeyEnter)
+	settle(r.tt)
+	r.saysAll("The message was not sent: the Daemon did not start.")
+	if got := a.draft.Peek(); got != "a long task" {
+		t.Errorf("Enter leaves %q", got)
+	}
+}

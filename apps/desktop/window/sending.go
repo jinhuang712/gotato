@@ -11,9 +11,18 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// send takes the composer's text as the next message.
+// send takes the composer's text as the next message. With no Daemon to take
+// it the text stays, and the line over the composer says so, unless it says
+// already what is wrong.
 func (a *App) send(kind string) {
 	text := a.draft.Peek()
+	if a.daemon.Backend == nil && strings.TrimSpace(text) != "" {
+		// [DATA-LOSS] nobody would give the message back.
+		if a.problem.Peek() == "" {
+			a.problem.Set(notSent(errNoDaemon))
+		}
+		return
+	}
 	a.draft.Set("")
 	a.focusComposer()
 	a.submit(kind, text)
