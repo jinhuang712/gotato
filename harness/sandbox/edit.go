@@ -49,22 +49,23 @@ func (t editTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 	if places > 1 {
 		text = fmt.Sprintf("Edited %s at %d places (+%d -%d)", f.shown, places, added, removed)
 	}
-	if lines := len(splitLines(old)); 2*removed > lines {
-		text += fmt.Sprintf("\nThis edit replaced %d of the %d lines of %s. When most of a file changes, write sends the new file once, where edit sends the old lines and the new.", removed, lines, f.shown)
+	if count := len(splitLines(old)); mostOf(removed, count) {
+		text += fmt.Sprintf("\nThis edit replaced %d of the %d lines of %s. When most of a file changes, write sends the new file once, "+
+			"where edit sends the old lines and the new.", removed, count, f.shown)
 	}
 	return tool.OK(text, changedMeta(f, added, removed)), nil
 }
 
 // replace returns content with old_text replaced, once or at every place,
 // and the number of places, or the text of a failed result.
-func replace(content, name string, args contract.EditArgs) (string, int, string) {
+func replace(content, name string, args contract.EditArgs) (updated string, places int, failure string) {
 	switch args.OldText {
 	case "":
 		return "", 0, "old_text is empty. Give the exact text to replace."
 	case args.NewText:
 		return "", 0, "This edit changes nothing: old_text and new_text are the same."
 	}
-	places := strings.Count(content, args.OldText)
+	places = strings.Count(content, args.OldText)
 	switch {
 	case places == 0:
 		return "", 0, fmt.Sprintf("old_text was not found in %s. It must match the file exactly, with its whitespace and line breaks; read the file again and copy the text.", name)

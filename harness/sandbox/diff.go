@@ -1,6 +1,9 @@
 package sandbox
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // maxDiffLines is the most lines on either side that lineCounts diffs.
 const maxDiffLines = 20000
@@ -25,24 +28,16 @@ func lineCounts(old, updated string) (added, removed int) {
 }
 
 // splitLines splits s into lines, each with its line end.
-func splitLines(s string) []string {
-	if s == "" {
-		return nil
-	}
-	lines := strings.SplitAfter(s, "\n")
-	if lines[len(lines)-1] == "" {
-		lines = lines[:len(lines)-1]
-	}
-	return lines
-}
+func splitLines(s string) []string { return slices.Collect(strings.Lines(s)) }
+
+// mostOf reports whether part is more than half of whole: a file of which most
+// lines change is sent sooner with write, and one of which most stay with edit.
+func mostOf(part, whole int) bool { return 2*part > whole }
 
 // editDistance is the fewest lines to add and remove to turn a into b, by
 // Myers' greedy algorithm.
 func editDistance(a, b []string) int {
 	most := len(a) + len(b)
-	if most == 0 {
-		return 0
-	}
 	v := make([]int, 2*most+2)
 	for d := 0; d <= most; d++ {
 		for k := -d; k <= d; k += 2 {

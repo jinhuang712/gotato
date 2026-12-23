@@ -65,7 +65,7 @@ func findShell() string {
 }
 
 // SharesFiles implements Executor.
-func (l *localShell) SharesFiles() bool { return true }
+func (*localShell) SharesFiles() bool { return true }
 
 // command builds the shell command that runs line in ws, in its own process
 // group, with the Daemon's environment, the path of the Scratchpad and no

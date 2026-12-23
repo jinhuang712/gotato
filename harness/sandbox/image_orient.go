@@ -27,7 +27,7 @@ var sourceOf = map[orientation]func(x, y, w, h int) (int, int){
 }
 
 // upright returns the size of a w×h stored image once turned upright.
-func (o orientation) upright(w, h int) (int, int) {
+func (o orientation) upright(w, h int) (width, height int) {
 	if o >= orientationSwaps {
 		return h, w
 	}

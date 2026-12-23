@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -111,5 +112,16 @@ func lacks(t *testing.T, text string, parts ...string) {
 		if strings.Contains(text, part) {
 			t.Errorf("the result holds %q:\n%s", part, text)
 		}
+	}
+}
+
+// The limits a description names are the ones the code holds to.
+func TestTheDescriptionsNameTheLimits(t *testing.T) {
+	const kib = 1024
+	if limit := fmt.Sprintf("up to %d pages", maxPages); !strings.Contains(searchDescription, limit) {
+		t.Errorf("%q does not name %q", searchDescription, limit)
+	}
+	if limit := fmt.Sprintf("%d KiB", pageBytes/kib); !strings.Contains(fetchDescription, limit) {
+		t.Errorf("%q does not name %q", fetchDescription, limit)
 	}
 }

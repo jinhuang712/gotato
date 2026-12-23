@@ -56,13 +56,14 @@ func (t writeTool) Execute(ctx context.Context, use models.ToolUse, _ models.Too
 
 // writeText is the text of a write's result: what it did and its counts, and
 // a note when a write kept most of the old lines and added no more than it kept.
+// A write that kept just half is told nothing, and neither is such an edit.
 func writeText(rel string, args contract.WriteArgs, lines, added, removed int) string {
 	if args.Append {
 		return fmt.Sprintf("Appended to %s (+%d -%d)", rel, added, removed)
 	}
 	text := fmt.Sprintf("Wrote %s (+%d -%d)", rel, added, removed)
 	kept := lines - removed
-	if 2*removed < lines && kept >= added {
+	if mostOf(kept, lines) && kept >= added {
 		text += fmt.Sprintf("\nThis write kept %d of the %d lines of %s. When most of a file stays, edit sends only the lines that change.", kept, lines, rel)
 	}
 	return text

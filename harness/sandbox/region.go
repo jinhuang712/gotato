@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image"
 	"math"
-	"slices"
 	"strconv"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -43,9 +42,9 @@ func pixelsOf(r contract.ViewRegion, width, height int) image.Rectangle {
 
 // pixelSpan returns the pixels from near to far percent of n pixels, rounded
 // outward and within n, at least 1.
-func pixelSpan(near, far float64, n int) (int, int) {
-	lo := min(max(int(math.Floor(near*float64(n)/percent)), 0), n-1)
-	hi := min(max(int(math.Ceil(far*float64(n)/percent)), lo+1), n)
+func pixelSpan(near, far float64, n int) (lo, hi int) {
+	lo = min(max(int(math.Floor(near*float64(n)/percent)), 0), n-1)
+	hi = min(max(int(math.Ceil(far*float64(n)/percent)), lo+1), n)
 	return lo, hi
 }
 
@@ -74,10 +73,12 @@ func (t tenthsRect) describe() string {
 	return fmt.Sprintf("left=%s top=%s right=%s bottom=%s", formatTenths(t.left), formatTenths(t.top), formatTenths(t.right), formatTenths(t.bottom))
 }
 
-// json is t as a region a call takes, ready to copy.
-func (t tenthsRect) json() string {
-	return fmt.Sprintf(`{"left": %s, "top": %s, "right": %s, "bottom": %s}`,
-		formatTenths(t.left), formatTenths(t.top), formatTenths(t.right), formatTenths(t.bottom))
+// region is t as a call takes it.
+func (t tenthsRect) region() contract.ViewRegion {
+	return contract.ViewRegion{
+		Left: float64(t.left) / tenthsPerPercent, Top: float64(t.top) / tenthsPerPercent,
+		Right: float64(t.right) / tenthsPerPercent, Bottom: float64(t.bottom) / tenthsPerPercent,
+	}
 }
 
 // regionSlack is the pixels a listed region can grow along an axis of n
@@ -97,11 +98,6 @@ func listedLimits(l imageLimits, width, height int) (imageLimits, bool) {
 	return narrow, narrow.edge > 0 && narrow.pixels > 0
 }
 
-// maxSentParts is the most parts view sends in place of an image whose fine
-// detail a shrinking loses all over: each costs up to what a whole image
-// costs, so a call costs at most this many images.
-const maxSentParts = 4
-
 // readingParts cuts area of a width×height image into the fewest parts that
 // each fit l when viewed as a region, or returns nil when that takes more
 // than maxTiles.
@@ -111,27 +107,6 @@ func readingParts(area image.Rectangle, width, height int, l imageLimits) []imag
 		return nil
 	}
 	return planTiles(area, narrow)
-}
-
-// partShots returns parts of img as images at scale 1, encoded as mime, to
-// send in place of the image they cover, or nil when they are more than
-// maxSentParts or take more than a result holds.
-func partShots(img *image.RGBA, parts []image.Rectangle, mime string, l imageLimits) []shot {
-	if len(parts) == 0 || len(parts) > maxSentParts {
-		return nil
-	}
-	return detailShots(img, parts, 1, mime, l.bytes)
-}
-
-// holding returns the parts that hold one of places.
-func holding(parts, places []image.Rectangle) []image.Rectangle {
-	out := make([]image.Rectangle, 0, len(parts))
-	for _, part := range parts {
-		if slices.ContainsFunc(places, part.Overlaps) {
-			out = append(out, part)
-		}
-	}
-	return out
 }
 
 // regionsOf returns parts of a width×height image as the regions that view

@@ -53,7 +53,9 @@ func viewDescription(l imageLimits, formats string) string {
 	part := pixelsOf(exampleRegion, exampleWidth, exampleHeight)
 	return "Shows you an image file: " + formats + ". Start with the path alone, whatever the size of the file: " +
 		"view works out how to send it so that you can read it, and nothing needs checking or cutting first.\n\n" +
-		"Returns  The file's format and its size in pixels, then the image, upright, with a line before each image sent: its size, its scale in pixels sent per pixel of the file, and the sum that turns a point of it into percent of the file, for a region.\n" +
+		"Returns  The file's format and its size in pixels, then the image, upright, " +
+		"with a line before each image sent: its size, its scale in pixels sent per pixel of the file, " +
+		"and the sum that turns a point of it into percent of the file, for a region.\n" +
 		"  Fits your limit: sent as it is, and a small region enlarged.\n" +
 		"  Too large: sent shrunk.\n" +
 		"  Fine detail, such as small print: the few places that hold it follow, enlarged.\n" +
@@ -79,13 +81,13 @@ const (
 	blindNotShown = "Not shown: this model takes no images. Tell the person that you cannot see it."
 )
 
-// call is the call without inspect, as the JSON a call takes.
-func (v *viewing) call() string {
-	name, _ := json.Marshal(v.args.Path)
-	if v.args.Region == nil {
+// callJSON is a call of view on path, of the whole image when region is nil.
+func callJSON(path string, region *contract.ViewRegion) string {
+	name, _ := json.Marshal(path)
+	if region == nil {
 		return fmt.Sprintf(`{"path": %s}`, name)
 	}
-	return fmt.Sprintf(`{"path": %s, "region": %s}`, name, regionJSON(*v.args.Region))
+	return fmt.Sprintf(`{"path": %s, "region": %s}`, name, regionJSON(*region))
 }
 
 // describe is the text of answer, a piece for each of its images: the picture,
@@ -211,9 +213,9 @@ func describeUnread(path string, regions []tenthsRect) string {
 	} else {
 		fmt.Fprintf(&b, "%s To read it, make these %d calls:", head, len(regions))
 	}
-	name, _ := json.Marshal(path)
 	for _, r := range regions {
-		fmt.Fprintf(&b, "\n{\"path\": %s, \"region\": %s}", name, r.json())
+		region := r.region()
+		b.WriteString("\n" + callJSON(path, &region))
 	}
 	return b.String()
 }

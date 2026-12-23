@@ -257,7 +257,8 @@ func regionFactor(area image.Rectangle, l imageLimits) int {
 }
 
 // detailShots returns places of img as images, each enlarged factor times
-// and encoded as mime, or nil when they take more than left bytes together.
+// and encoded as mime, or nil when they take more than left bytes together or
+// one of them cannot be encoded: the first image then says what they would.
 func detailShots(img *image.RGBA, places []image.Rectangle, factor int, mime string, left int) []shot {
 	shots := make([]shot, 0, len(places))
 	for _, r := range places {
@@ -273,6 +274,32 @@ func detailShots(img *image.RGBA, places []image.Rectangle, factor int, mime str
 		shots = append(shots, shot{area: r, width: r.Dx() * factor, height: r.Dy() * factor, mime: sent, data: data, detail: true})
 	}
 	return shots
+}
+
+// maxSentParts is the most parts view sends in place of an image whose fine
+// detail a shrinking loses all over: each costs up to what a whole image
+// costs, so a call costs at most this many images.
+const maxSentParts = 4
+
+// partShots returns parts of img as images at scale 1, encoded as mime, to
+// send in place of the image they cover, or nil when they are more than
+// maxSentParts or take more than a result holds.
+func partShots(img *image.RGBA, parts []image.Rectangle, mime string, l imageLimits) []shot {
+	if len(parts) == 0 || len(parts) > maxSentParts {
+		return nil
+	}
+	return detailShots(img, parts, 1, mime, l.bytes)
+}
+
+// holding returns the parts that hold one of places.
+func holding(parts, places []image.Rectangle) []image.Rectangle {
+	out := make([]image.Rectangle, 0, len(parts))
+	for _, part := range parts {
+		if slices.ContainsFunc(places, part.Overlaps) {
+			out = append(out, part)
+		}
+	}
+	return out
 }
 
 // withDetail returns first, an image cut from img, with the places of its

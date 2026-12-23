@@ -107,7 +107,7 @@ func (l imageLimits) fits(width, height int) bool {
 
 // fit returns the size of a width×height image shrunk to fit l, its shape
 // kept, or its own size when it fits.
-func (l imageLimits) fit(width, height int) (int, int) {
+func (l imageLimits) fit(width, height int) (fitWidth, fitHeight int) {
 	if l.fits(width, height) {
 		return width, height
 	}

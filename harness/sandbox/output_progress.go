@@ -27,16 +27,17 @@ type progressTracker struct {
 	pending []byte
 	pieces  int
 	sent    int
-	muted   bool
 }
 
+// append takes the next bytes a command printed.
 func (p *progressTracker) append(chunk []byte) {
 	if p.report == nil {
 		return
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.muted {
+	// [LIVENESS] past the runtime's bounds nothing more is held for a report.
+	if p.pieces >= progressMaxPieces {
 		return
 	}
 	room := progressMaxBytes - p.sent - len(p.pending)
@@ -73,12 +74,14 @@ func (p *progressTracker) start() (stop func()) {
 	}
 }
 
+// flush reports the whole runes that are pending.
 func (p *progressTracker) flush() {
 	for _, piece := range p.takePieces() {
 		p.report(piece)
 	}
 }
 
+// takePieces takes the whole runes that are pending, in pieces to report.
 func (p *progressTracker) takePieces() []string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -93,13 +96,13 @@ func (p *progressTracker) takePieces() []string {
 		p.pieces++
 		p.sent += n
 	}
-	// [LIVENESS] past the runtime's bounds progress stops quietly and nothing more is held for it.
 	if p.pieces >= progressMaxPieces {
-		p.pending, p.muted = nil, true
+		p.pending = nil
 	}
 	return pieces
 }
 
+// takeRest takes what is left once the command ended: a rune cut at its end.
 func (p *progressTracker) takeRest() string {
 	p.mu.Lock()
 	defer p.mu.Unlock()

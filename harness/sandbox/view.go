@@ -264,7 +264,7 @@ func (v *viewing) result(answer reply, meta map[string]string) models.ToolResult
 	lines, shots := v.describe(answer), answer.shots
 	// A call that inspects is worked out as the call without it, so its answer is what that call sends.
 	if v.args.Inspect {
-		return tool.OK(strings.Join(lines, "\n")+describeInspected(shots, v.call()), meta)
+		return tool.OK(strings.Join(lines, "\n")+describeInspected(shots, callJSON(v.args.Path, v.args.Region)), meta)
 	}
 	// Each image follows the text that says what it is: a model that reads the lines of several images apart from
 	// them places what it sees in the wrong one.

@@ -6,8 +6,8 @@ import (
 	"unicode/utf8"
 )
 
-// A saved log can be searched by path. Keep only a sample at either end
-// when the command crosses the byte limit.
+// savedPreviewBytes is how much a cut output keeps of each end when all of it
+// was saved, since the model searches the file.
 const savedPreviewBytes = 2 << 10
 
 // lines counts the lines of a text of size bytes with breaks line ends,

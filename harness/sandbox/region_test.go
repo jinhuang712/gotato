@@ -37,11 +37,11 @@ func TestTenthsOfRoundsOutward(t *testing.T) {
 	if got.describe() != "left=88 top=94.1 right=94.5 bottom=98.5" {
 		t.Errorf("tenths = %s", got.describe())
 	}
-	back := pixelsOf(regionOf(t, got.json()), 4032, 3024)
+	back := pixelsOf(regionOf(t, regionJSON(got.region())), 4032, 3024)
 	if !r.In(back) {
-		t.Errorf("%s reads back as %v, which does not cover %v", got.json(), back, r)
+		t.Errorf("%s reads back as %v, which does not cover %v", regionJSON(got.region()), back, r)
 	}
-	if whole := tenthsOf(image.Rect(0, 0, 1290, 8000), 1290, 8000).json(); whole != `{"left": 0, "top": 0, "right": 100, "bottom": 100}` {
+	if whole := regionJSON(tenthsOf(image.Rect(0, 0, 1290, 8000), 1290, 8000).region()); whole != `{"left": 0, "top": 0, "right": 100, "bottom": 100}` {
 		t.Errorf("the whole image is %s", whole)
 	}
 }
