@@ -139,32 +139,30 @@ var (
 )
 
 // The calls of package store that only the host makes, as it ties a Writer to
-// its Instance: the options it opens a Writer with, the publisher it sets once
-// a Session's Feed exists, the claim again on a warm copy, and the bound of
-// one write. Each is nil until store is loaded, and set by its init.
+// its Instance: the options it makes a Writer with, the load and the claim of a
+// Record as two steps, so it can decide between them, and the bound of one
+// write. Each is nil until store is loaded, and set by its init.
 var (
 	// WithGuard is func(func() error) store.WriterOption: the Writer runs the
 	// guard before every write, and stops without writing when it fails.
 	WithGuard any
-	// WithHolderCheck is func(func(context.Context, record.Claim, bool) error)
-	// store.WriterOption: OpenWriter asks the check before it claims a Record
-	// that another Instance holds, with that Claim and whether it is busy.
-	WithHolderCheck any
 	// WithPublisher is func(func(core.Event)) store.WriterOption: the
 	// Writer hands every Event it writes to the publisher.
 	WithPublisher any
-	// WithWaited is func() store.WriterOption: the caller waited for the
-	// Record's Writer to finish before it opened the Record.
-	WithWaited any
-	// WithOnlyRunning is func() store.WriterOption: OpenWriter returns
-	// (nil, nil) without writing when the loaded Record has no open Run.
-	WithOnlyRunning any
-	// SetPublisher is func(*store.Writer, func(core.Event)): the publisher
-	// of a Writer, set once the host knows where the Session's Events go.
-	SetPublisher any
-	// Resume is func(context.Context, *store.Writer) error: it claims the
-	// Record again for another Run on a warm copy, with the same Epoch.
-	Resume any
+	// LoadWriter is func(context.Context, store.Records, string, string,
+	// ...store.WriterOption) (*store.Writer, error): the Writer of a stored
+	// Record, by its ID, for the Instance named, which holds no Claim yet.
+	LoadWriter any
+	// ClaimWhyOf is func(*record.Record) core.ClaimWhy: why an Instance that
+	// waited for nobody claims the Record.
+	ClaimWhyOf any
+	// Claim is func(*store.Writer, context.Context, core.ClaimWhy,
+	// func(core.Event)) error: it claims the Record of a Writer that was loaded,
+	// or that released it and kept it in memory, and hands every Event written
+	// from then on to the func.
+	Claim any
+	// ClaimIdle is Claim that releases the Record in the same write.
+	ClaimIdle any
 	// WriteTimeout is time.Duration: the bound of one write of a Writer, which
 	// the host also puts on the last write of a Run.
 	WriteTimeout any

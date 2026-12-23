@@ -174,10 +174,7 @@ func (m MessageRequest) validate() *models.RuntimeError {
 // says the loop had to wait for a Run that was only ending to release the
 // Session.
 func (r *Runner) queueToLiveRun(ctx context.Context, request MessageRequest, message models.Message) (queued, waited bool, err error) {
-	for attempt := 0; ; attempt++ {
-		if attempt > 0 {
-			r.sendRetried()
-		}
+	for {
 		if queued, err := r.queueOnce(ctx, request, message); queued || err != nil {
 			return queued, waited, err
 		}
@@ -193,13 +190,7 @@ func (r *Runner) queueToLiveRun(ctx context.Context, request MessageRequest, mes
 			return false, waited, nil
 		}
 		waited = true
-	}
-}
-
-// sendRetried runs the test hook of a Send that goes round its loop again.
-func (r *Runner) sendRetried() {
-	if r.hooks.onSendRetry != nil {
-		r.hooks.onSendRetry()
+		call(r.hooks.onSendRetry)
 	}
 }
 

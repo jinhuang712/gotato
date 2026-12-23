@@ -21,12 +21,12 @@ const (
 // notWriter answers a message for a Run that another Instance writes. It was
 // not run, and a retry at the writer may succeed. The address is the writer's
 // advertised one, absent when it advertises none.
-func notWriter(instance, address string) *models.RuntimeError {
+func notWriter(writer store.InstanceState) *models.RuntimeError {
 	e := errorOf(CodeNotWriter, "host: the session's run is going on another instance")
-	e.Details = map[string]string{"writer_instance": instance}
-	if address != "" {
-		e.Details[detailWriter] = address
-		e.Message += " (" + address + ")"
+	e.Details = map[string]string{"writer_instance": writer.ID}
+	if writer.Address != "" {
+		e.Details[detailWriter] = writer.Address
+		e.Message += " (" + writer.Address + ")"
 	}
 	return e
 }
@@ -81,17 +81,10 @@ func (r *Runner) checkWriter(ctx context.Context, sessionID string) error {
 	if err != nil {
 		return storeFailureOf(ctx, err)
 	}
-	claim, busy := rec.Holder()
-	if !busy || claim.Instance == "" || claim.Instance == r.id() {
-		return nil
-	}
-	state, err := r.store.Liveness.Instance(ctx, claim.Instance)
-	if err != nil {
+	writer, err := r.userElsewhere(ctx, rec)
+	if err != nil || writer == nil {
 		return storeFailureOf(ctx, err)
 	}
-	if !state.Alive {
-		return nil
-	}
 	r.notice(RunRejected{Header: core.NewHeader(models.SessionID(sessionID), "", 0), Why: "not_writer"}, "")
-	return notWriter(claim.Instance, state.Address)
+	return notWriter(*writer)
 }

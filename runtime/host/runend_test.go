@@ -29,9 +29,9 @@ func TestForeignErrorKeepsPrivateTextOffMessage(t *testing.T) {
 	if got := foreignError(models.CodeStoreFailure, "fixed", fmt.Errorf("wrap: %w", publicTextError{})).Message; got != "the store is unavailable" {
 		t.Fatalf("PublicError text = %q", got)
 	}
-	out := canceledRunResult("s", "a", fmt.Errorf("%s: %w", foreignSecret, context.Canceled))
+	out := canceledResponse("s", "a", fmt.Errorf("%s: %w", foreignSecret, context.Canceled))
 	if out.Result.Error.Code != models.CodeCanceled || strings.Contains(out.Result.Error.Message, "hunter2") {
-		t.Fatalf("canceledRunResult = %+v", out.Result.Error)
+		t.Fatalf("canceledResponse = %+v", out.Result.Error)
 	}
 	if got := toolSetsTimeout(raw).Error(); strings.Contains(got, "hunter2") {
 		t.Fatalf("toolSetsTimeout = %q", got)

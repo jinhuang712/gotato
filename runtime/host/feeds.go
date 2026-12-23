@@ -93,28 +93,8 @@ func (s *feedSet) release(key feedKey, shared *sharedFeed) {
 	}
 }
 
-// publisher returns the function that hands Events a Writer wrote outside a
-// live Session, such as a claim or a release, to the Record's Feed.
-func (r *Runner) publisher(key feedKey, agent string) func(core.Event) {
-	return func(event core.Event) {
-		feed := r.feeds.use(key, agent)
-		defer feed.done()
-		publish(feed.Feed, event)
-	}
-}
-
-// publishOpened makes the Feed of the Record writer opened the one place its
-// Events go: it hands that Feed the Events the open wrote, which waited until
-// the load told the Record's epoch, and sets it as the Writer's publisher, so
-// the Writer sends every later write there itself, a live Session's among
-// them.
-func (r *Runner) publishOpened(writer *store.Writer, early []core.Event, agent string) {
-	publish := r.publisher(keyOf(writer.Record()), agent)
-	setPublisher(writer, publish)
-	for _, event := range early {
-		publish(event)
-	}
-}
+// publish hands an Event to everyone who follows the Feed.
+func (u *feedUse) publish(event core.Event) { publish(u.Feed, event) }
 
 // notice publishes an Instance Event: one that happens where no Record can take
 // it. It goes to the Instance's subscribers only.

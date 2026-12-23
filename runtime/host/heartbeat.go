@@ -7,6 +7,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/runtime/host/internal/heartbeat"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // Heartbeat sets how a Runner keeps its Liveness row (store.Liveness), and
@@ -56,9 +57,11 @@ func (r *Runner) live(ctx context.Context) error {
 	return storeFailureOf(ctx, r.instance.Live(ctx))
 }
 
-// guardFor is the guard of the Writer of one name: it refuses a write once the
-// row cannot be shown to be alive, or the Runner has a new name.
-func (r *Runner) guardFor(name string) error { return r.instance.Guard(name) }
+// guarded gives a Writer of one name its guard: it refuses a write once the row
+// cannot be shown to be alive, or the Runner has a new name.
+func (r *Runner) guarded(name string) store.WriterOption {
+	return withGuard(func() error { return r.instance.Guard(name) })
+}
 
 // markDraining sets the draining mark in this Runner's Liveness row, so every
 // Instance can see that it is leaving.
@@ -84,9 +87,7 @@ func (r *Runner) Close(ctx context.Context) error {
 	r.pauseMu.Lock()
 	r.closed.Store(true)
 	r.pauseMu.Unlock()
-	if r.hooks.closing != nil {
-		r.hooks.closing()
-	}
+	call(r.hooks.closing)
 	r.stopPaused()
 	// Warm Sessions hold no Claim, so letting them go writes nothing.
 	r.warm.Close()

@@ -1,8 +1,6 @@
 package store
 
 import (
-	"context"
-
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/hostlink"
 )
@@ -18,11 +16,10 @@ var withoutBody = hostlink.WithoutBody.(func(core.Event) core.Event)
 // package host here, through internal/hostlink.
 func init() {
 	hostlink.WithGuard = withGuard
-	hostlink.WithHolderCheck = withHolderCheck
 	hostlink.WithPublisher = withPublisher
-	hostlink.WithWaited = withWaited
-	hostlink.WithOnlyRunning = withOnlyRunning
-	hostlink.SetPublisher = (*Writer).setPublisher
-	hostlink.Resume = func(ctx context.Context, w *Writer) error { return w.resume(ctx) }
+	hostlink.LoadWriter = loadWriter
+	hostlink.ClaimWhyOf = claimWhyOf
+	hostlink.Claim = (*Writer).claim
+	hostlink.ClaimIdle = (*Writer).claimIdle
 	hostlink.WriteTimeout = writeTimeout
 }

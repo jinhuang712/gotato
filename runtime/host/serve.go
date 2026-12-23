@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/compaction"
@@ -14,33 +15,35 @@ import (
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
-// runState is what one serve call shares between its phases: the Session it
-// works on, the Writer and Feed it holds, and the outcome it builds.
+// runState is what one Run shares between its phases: the Session it works on,
+// what it holds of it, and the outcome it builds.
+//
+// A phase takes the Run's own context, runCtx, which Stop and Drain cancel, so a
+// stalled store call does not outlive them; one that also waits on the caller
+// takes both.
 type runState struct {
 	r       *Runner
 	request RunRequest
 	stream  *runStream
 	handle  *runHandle
-	follow  *followOn
+	// follow is what a Run that follows another takes from it, nil once its
+	// live Session has it or it was reported dropped.
+	follow *followOn
 
-	s         *record.Record
-	writer    *store.Writer
-	saved     store.WriteStats
-	feed      *feedUse
-	track     *tracker
 	sessionID string
-	// agent is the AgentProfile the Run built its new Session from, so the
-	// Run looks it up once.
-	agent *profile.AgentProfile
+	s         *record.Record
+	// held is the Session's claim, nil until there is one and for a Run that is
+	// not saved.
+	held *claimed
+	// feed is the Feed of the Record, or the Run's own when it is not saved.
+	feed  *feedUse
+	track *tracker
+	// spec is the AgentProfile the Run runs, set once it is known. A Run that
+	// builds a new Session knows it from the start.
+	spec *profile.AgentProfile
 
-	// started says the Run's live Session was built, so the Run cannot be
-	// undone by deleting the Session it created.
-	started bool
-	// followDropped says the messages a following Run was to take were
-	// reported dropped, since the Run failed before its live Session took them.
-	followDropped bool
-	out           RunResponse
-	runErr        error
+	out    RunResponse
+	runErr error
 }
 
 // newRun is the state of one admitted Run of request, before it is served.
@@ -48,37 +51,33 @@ func (r *Runner) newRun(request RunRequest, stream *runStream, handle *runHandle
 	return &runState{r: r, request: request, stream: stream, handle: handle, follow: follow, track: &tracker{}, sessionID: request.SessionID}
 }
 
+// writer is the Session's Writer, nil for a Run that is not saved.
+func (st *runState) writer() *store.Writer {
+	if st.held == nil {
+		return nil
+	}
+	return st.held.writer
+}
+
 // serve runs one admitted Run.
 func (r *Runner) serve(ctx, runCtx context.Context, st *runState) (RunResponse, error) {
-	// Create the Session, or name the one to load. runCtx carries the
-	// cancellation that Stop/Drain apply, so a stalled Store call does not
-	// outlive them.
-	request, stream, handle := st.request, st.stream, st.handle
 	// The Run's stream ends with the Run: what is queued is still delivered.
-	defer st.endStream()
+	defer st.stream.end()
 	defer st.leaveFeed()
 	if st.sessionID == "" {
-		if request.SkipSave {
-			st.newMemorySession()
-			if err := r.streamTo(ctx, st.feed.Feed, stream, st.track); err != nil {
-				return RunResponse{}, err
-			}
-		} else if err := st.createSession(ctx, runCtx); err != nil {
+		if err := st.makeSession(ctx, runCtx); err != nil {
 			return RunResponse{}, err
 		}
 		// A newly created Session has a generated ID; retarget the handle so
 		// AbortSession can find it for the rest of the Run.
 		st.sessionID = st.s.ID()
-		r.retargetHandle(handle, st.sessionID)
+		r.retargetHandle(st.handle, st.sessionID)
 	}
-
-	// One Run per Session at a time. Every Session mutation goes through
-	// withSessionLock; the admission policy decides the busy behavior.
-	lockErr := r.sessionLock(runCtx, st.sessionID, st.queue(), func() error {
+	err := r.sessionLock(runCtx, st.sessionID, st.queue(), func() error {
 		return st.serveLocked(ctx, runCtx)
 	})
-	if lockErr != nil {
-		return st.settleLockErr(ctx, runCtx, lockErr)
+	if err != nil {
+		return st.endUnstarted(runCtx, err)
 	}
 	return st.out, st.runErr
 }
@@ -92,14 +91,6 @@ func (st *runState) queue() QueuePolicy {
 	return st.r.bounds.Queue
 }
 
-// endStream ends the Run's stream, when it has one. What is queued is still
-// delivered.
-func (st *runState) endStream() {
-	if st.stream != nil && st.stream.sub != nil {
-		st.stream.sub.End()
-	}
-}
-
 // leaveFeed gives back the Feed of the Run, when it got that far.
 func (st *runState) leaveFeed() {
 	if st.feed != nil {
@@ -107,83 +98,68 @@ func (st *runState) leaveFeed() {
 	}
 }
 
-// newMemorySession builds the in-memory Session of a Run that saves nothing,
-// with a Feed of its own.
-func (st *runState) newMemorySession() {
-	// No persistence: build an in-memory Session for this Run only.
-	st.s = record.New()
-	for key, value := range st.request.Metadata {
-		st.s.Set(key, value)
+// endUnstarted ends a Run that failed under, or while it waited for, the
+// Session's lock, and reports a canceled wait as a settled canceled Run.
+func (st *runState) endUnstarted(runCtx context.Context, err error) (RunResponse, error) {
+	err = st.abandon(runCtx, err)
+	// [CONTRACT] a Run canceled before it started settles as a canceled Run, and not as a bare error.
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return canceledResponse(st.sessionID, st.request.Agent, err), err
 	}
-	if st.request.task != nil {
-		st.s.Set(metaTask, st.request.task.snapshot)
-	}
-	st.feed = ownFeed()
-}
-
-// settleLockErr settles a Run that failed under, or while it waited for, the
-// Session lock: it drops what a following Run was to take, removes the Session
-// of a one-shot Run that never started, and reports a canceled wait as a
-// settled canceled Run.
-func (st *runState) settleLockErr(ctx, runCtx context.Context, lockErr error) (RunResponse, error) {
-	st.dropFollow(runCtx)
-	created := st.request.SessionID == "" && !st.request.SkipSave
-	if created && !st.started {
-		lockErr = st.cleanupUnstarted(ctx, lockErr)
-	}
-	// [CONTRACT] a Run canceled while it waits for the Session lock settles as a canceled Run.
-	if errors.Is(lockErr, context.Canceled) || errors.Is(lockErr, context.DeadlineExceeded) {
-		// Canceled while waiting for the Session lock: report a settled
-		// canceled Run rather than a bare error.
-		return canceledRunResult(st.sessionID, st.request.Agent, lockErr), lockErr
-	}
-	return RunResponse{}, lockErr
+	return RunResponse{}, err
 }
 
 // serveLocked is the part of a Run that holds the Session lock: open the
 // Session, build the live Session, prompt it, then save and report.
 func (st *runState) serveLocked(ctx, runCtx context.Context) error {
-	r, request := st.r, st.request
-	opened, err := st.openSession(ctx, runCtx)
-	if err != nil {
-		return err
-	}
-	spec, err := st.resolveAgent(runCtx)
-	if request.SessionID != "" {
-		st.announceOpen(spec, err, opened)
-	}
-	if err != nil {
-		return st.abandon(runCtx, err)
-	}
-	st.applyUpdate(spec)
-
-	live, auto, err := st.startRun(ctx, runCtx, spec)
+	live, auto, err := st.start(ctx, runCtx)
 	if err != nil {
 		return st.abandon(runCtx, err)
 	}
 	var result core.RunResult
-	result, st.runErr = st.promptWithDeadline(ctx, spec, live)
+	result, st.runErr = st.promptWithDeadline(ctx, live)
 	st.handle.markSettled()
 	st.dropUntakenFollow(live, result)
 	st.detach(runCtx, live)
-	if r.hooks.beforeRelease != nil {
-		r.hooks.beforeRelease()
-	}
-	st.persist(runCtx, spec, &result)
-	st.respond(spec, auto, result)
+	call(st.r.hooks.beforeRelease)
+	st.persist(runCtx, &result)
+	st.respond(auto, result)
 	return nil
 }
 
-// abandon returns err after a Run that cannot start has released the Session
-// it opened.
+// abandon gives back what a Run that cannot start for err holds, and returns
+// err. A Session that was created for the Run is removed again, so that it does
+// not leave an empty one behind; when that fails too, both are reported. A
+// second call does nothing.
 func (st *runState) abandon(runCtx context.Context, err error) error {
 	st.dropFollow(runCtx)
-	if st.writer != nil {
-		releaseCtx, cancelRelease := persistContext(runCtx)
-		_ = st.r.releaseWriter(releaseCtx, st.writer)
-		cancelRelease()
+	if st.held == nil {
+		return err
 	}
+	if st.request.SessionID == "" {
+		// [DATA-LOSS] the caller may be gone, and the Session of its Run would stay for good.
+		deleteCtx, cancel := persistContext(runCtx)
+		defer cancel()
+		if deleteErr := st.held.delete(deleteCtx); deleteErr != nil {
+			err = errors.Join(err, fmt.Errorf("host: cleanup of session %s failed: %w", st.sessionID, deleteErr))
+		}
+	}
+	// The release reports itself when it fails.
+	_ = st.held.release(runCtx)
 	return err
+}
+
+// start opens the Session, finds the Run's Agent, applies the request's Update
+// and builds the live Session.
+func (st *runState) start(ctx, runCtx context.Context) (*core.Session, *compaction.AutoCompactor, error) {
+	if err := st.openSession(ctx, runCtx); err != nil {
+		return nil, nil, err
+	}
+	if err := st.resolveAgent(runCtx); err != nil {
+		return nil, nil, err
+	}
+	st.applyUpdate()
+	return st.startRun(ctx, runCtx)
 }
 
 // startRun builds the live Session, queues the notices and follow-on messages
@@ -191,8 +167,8 @@ func (st *runState) abandon(runCtx context.Context, err error) error {
 // resolution of the Agent's ToolSources, runs under runCtx, so a
 // Stop or Drain that arrives before the handle reaches the live Session
 // cancels it. The live Session resolves ToolSets after admission.
-func (st *runState) startRun(ctx, runCtx context.Context, spec profile.AgentProfile) (*core.Session, *compaction.AutoCompactor, error) {
-	r, s, handle := st.r, st.s, st.handle
+func (st *runState) startRun(ctx, runCtx context.Context) (*core.Session, *compaction.AutoCompactor, error) {
+	r, handle := st.r, st.handle
 	onRunStart := withRunStart(func(runID models.RunID) {
 		st.track.set(runID)
 		handle.attachRunID(runID)
@@ -202,16 +178,12 @@ func (st *runState) startRun(ctx, runCtx context.Context, spec profile.AgentProf
 		}
 		handle.abortIfStopped()
 	})
-	live, auto, err := r.buildSession(runCtx, spec, s, buildConfig{writer: st.writer}, onRunStart, withFeed(st.feed.Feed), withQueueHandoff(), withRequestID(st.request.RequestID), withDeferToolSets())
+	live, auto, err := r.buildSession(runCtx, *st.spec, st.s, buildConfig{writer: st.writer()}, onRunStart, withFeed(st.feed.Feed), withQueueHandoff(), withRequestID(st.request.RequestID), withDeferToolSets())
 	if err != nil {
 		return nil, nil, err
 	}
-	st.queueWaiting(ctx, spec, live)
-	st.started = true
-	// The Run is really starting: a stream may begin.
-	if st.stream != nil && st.stream.admitted != nil {
-		st.stream.admitted <- struct{}{}
-	}
+	st.queueWaiting(ctx, live)
+	st.stream.start()
 	// From here a stop aborts the Run inside the live Session, so Prompt
 	// still returns the settled (canceled) result. Prompt waits on the
 	// caller's context, not runCtx: a stop that canceled runCtx while the
@@ -224,7 +196,7 @@ func (st *runState) startRun(ctx, runCtx context.Context, spec profile.AgentProf
 // queueWaiting queues in the live Session what waits for it: the notice of
 // a long absence, the notices that wait in the Record and the messages that
 // followed the first one.
-func (st *runState) queueWaiting(ctx context.Context, spec profile.AgentProfile, live *core.Session) {
+func (st *runState) queueWaiting(ctx context.Context, live *core.Session) {
 	r, s, follow := st.r, st.s, st.follow
 	// The notices that wait in the Record are read before this Run queues
 	// any of its own.
@@ -232,30 +204,31 @@ func (st *runState) queueWaiting(ctx context.Context, spec profile.AgentProfile,
 	if follow == nil && !st.request.Continue {
 		// A message that starts a Run after a long absence is followed by
 		// a notice with the time.
-		r.queueTimeAway(ctx, spec, s, live)
+		r.queueTimeAway(ctx, *st.spec, s, live)
 	}
-	if len(kept) > 0 {
-		requeueNotices(live, kept)
-	}
+	requeueNotices(live, kept)
 	if follow != nil {
 		// The messages that waited behind the first one wait in this Run's
 		// queues, in order, before anything new can reach them.
-		if rest := requeue(live, follow.rest); len(rest) > 0 {
-			dropQueued(live, rest, core.DropWhyQueueFull)
-		}
+		requeueOrDrop(live, follow.rest)
 	}
 }
 
-// requeueNotices queues the notices kept in the Record in the live Session,
-// and drops those its queue has no room for.
+// requeueNotices queues the notices kept in the Record in the live Session, and
+// drops those its queue has no room for. They were queued and not committed, by
+// an earlier Run or by a call between Runs, on this Instance or another, and go
+// in after this Run's prompt. The Record is where they wait.
 func requeueNotices(live *core.Session, kept []core.PendingNotice) {
-	// Notices that were queued and not committed, by an earlier Run or
-	// by a call between Runs, on this Instance or another, go in after
-	// this Run's prompt. The Record is where they wait.
 	queued := make([]core.Queued, len(kept))
 	for i, notice := range kept {
 		queued[i] = notice.Queued()
 	}
+	requeueOrDrop(live, queued)
+}
+
+// requeueOrDrop puts messages into the queues of the live Session, in order, and
+// reports dropped those that do not fit.
+func requeueOrDrop(live *core.Session, queued []core.Queued) {
 	if rest := requeue(live, queued); len(rest) > 0 {
 		dropQueued(live, rest, core.DropWhyQueueFull)
 	}
@@ -265,10 +238,10 @@ func requeueNotices(live *core.Session, kept []core.PendingNotice) {
 // Session under the Run's deadline: the request's Timeout, else the Agent's
 // RunTimeout. The caller's own deadline on ctx overrides it when it is
 // shorter, as any child context's does.
-func (st *runState) promptWithDeadline(ctx context.Context, spec profile.AgentProfile, live *core.Session) (core.RunResult, error) {
+func (st *runState) promptWithDeadline(ctx context.Context, live *core.Session) (core.RunResult, error) {
 	runDeadline := st.request.Timeout
 	if runDeadline == 0 {
-		runDeadline = spec.RunTimeout
+		runDeadline = st.spec.RunTimeout
 	}
 	if runDeadline == 0 {
 		runDeadline = profile.DefaultRunTimeout
@@ -289,19 +262,6 @@ func (st *runState) promptWithDeadline(ctx context.Context, spec profile.AgentPr
 	}
 }
 
-// cleanupUnstarted removes the Session of a one-shot Run that never started,
-// so it does not leave an empty Session behind. A failed cleanup is reported,
-// not discarded.
-func (st *runState) cleanupUnstarted(ctx context.Context, lockErr error) error {
-	deleteCtx, cancelDelete := persistContext(ctx)
-	deleteErr := st.r.store.Records.Delete(deleteCtx, st.sessionID)
-	cancelDelete()
-	if deleteErr != nil {
-		lockErr = errors.Join(lockErr, fmt.Errorf("host: cleanup of session %s failed: %w", st.sessionID, deleteErr))
-	}
-	return lockErr
-}
-
 // dropUntakenFollow reports the first message of a following Run as dropped
 // when the Run ended without committing it as its prompt (it failed before
 // that, as a Session at its message limit does): its message_queued is in the
@@ -312,10 +272,8 @@ func (st *runState) dropUntakenFollow(live *core.Session, result core.RunResult)
 		return
 	}
 	first := st.follow.first
-	for _, message := range live.Transcript().Messages() {
-		if message.ID == first.Message.ID {
-			return
-		}
+	if slices.ContainsFunc(live.Transcript().Messages(), func(m models.Message) bool { return m.ID == first.Message.ID }) {
+		return
 	}
 	dropQueued(live, []core.Queued{first}, core.DropWhyRunFailed)
 }
@@ -328,20 +286,17 @@ func (st *runState) dropUntakenFollow(live *core.Session, result core.RunResult)
 // the Session or a Session deleted meanwhile, they go to the Instance's stream
 // alone: the drop is not stored.
 func (st *runState) dropFollow(runCtx context.Context) {
-	if st.follow == nil || st.started || st.followDropped {
+	if st.follow == nil {
 		return
 	}
-	st.followDropped = true
-	r := st.r
 	events := st.follow.dropped(models.SessionID(st.sessionID), core.DropWhyRunFailed)
-	if st.writer != nil {
-		writeCtx, cancel := persistContext(runCtx)
-		defer cancel()
-		if _, err := st.writer.Record().Write(writeCtx, events); err == nil && st.writer.Flush(writeCtx) == nil {
+	st.follow = nil
+	if st.held != nil {
+		if _, err := st.held.writer.Write(runCtx, events); err == nil {
 			return
 		}
 	}
 	for _, event := range events {
-		r.notice(event, st.request.Agent)
+		st.r.notice(event, st.request.Agent)
 	}
 }

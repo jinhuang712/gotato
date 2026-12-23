@@ -4,6 +4,8 @@ import (
 	"context"
 	"maps"
 	"slices"
+
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // SetMetadata writes metadata into a Session. Each changed key is stored and
@@ -46,31 +48,16 @@ func (r *Runner) SetMetadata(ctx context.Context, sessionID string, metadata map
 	if err := r.checkWriter(ctx, sessionID); err != nil {
 		return err
 	}
-	return r.sessionLock(ctx, sessionID, QueuePolicyWait, func() error {
-		return r.setMetadataLocked(ctx, sessionID, metadata)
+	return r.withClaim(ctx, sessionID, QueuePolicyWait, func(c *claimed) error {
+		setAll(c.writer.Record(), metadata)
+		return nil
 	})
 }
 
-// setMetadataLocked is SetMetadata under the Session lock: it claims the
-// Session, sets the keys in sorted order, releases it, and keeps it warm when
-// its Agent is known.
-func (r *Runner) setMetadataLocked(ctx context.Context, sessionID string, metadata map[string]string) error {
-	writer, early, _, err := r.acquire(ctx, sessionID)
-	if err != nil {
-		return err
-	}
-	s := writer.Record()
-	agentName, _ := s.Get(metaAgent)
-	r.publishOpened(writer, early, agentName)
+// setAll sets metadata on rec in the order of its keys, so the same change
+// always writes the same Events.
+func setAll(rec *record.Record, metadata map[string]string) {
 	for _, key := range slices.Sorted(maps.Keys(metadata)) {
-		s.Set(key, metadata[key])
+		rec.Set(key, metadata[key])
 	}
-	if err := r.releaseWriter(ctx, writer); err != nil {
-		return err
-	}
-	// The write needs no Agent; only a Session whose Agent is known stays warm.
-	if spec, err := r.agentOf(ctx, s); err == nil {
-		r.keepWarm(writer, spec)
-	}
-	return nil
 }

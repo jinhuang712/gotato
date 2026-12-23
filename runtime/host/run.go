@@ -138,94 +138,38 @@ func (r *Runner) StreamRunAdmitted(ctx context.Context, request RunRequest, admi
 		// The call still fires on admission: the Events go nowhere.
 		sink = func(core.Event) error { return nil }
 	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	subs := make(chan core.Subscription, 1)
-	admit := make(chan struct{}, 1)
+	stream := &runStream{started: make(chan struct{})}
 	done := make(chan streamOutcome, 1)
 	go func() {
-		result, err := r.run(ctx, request, &runStream{ready: func(sub core.Subscription) { subs <- sub }, admitted: admit})
+		result, err := r.run(ctx, request, stream)
 		done <- streamOutcome{result, err}
 	}()
-	finished, ended, called := awaitAdmission(admit, done, admitted)
-	if ended {
-		// The Run ended: it may have handed over its stream first. A Run that
-		// was refused before it started (no call, no result) delivers none of
-		// it: the caller has answered with a status of its own.
-		if called || finished.result.SessionID != "" || finished.err == nil {
-			deliverHanded(ctx, subs, sink)
-		} else {
-			closeHanded(subs)
-		}
-		return finished.result, finished.err
+	var out streamOutcome
+	ended := false
+	select {
+	case <-stream.started:
+	case out = <-done:
+		ended = true
 	}
-	return deliverLive(ctx, subs, done, sink)
+	switch {
+	case stream.hasStarted():
+		call(admitted)
+	case out.err != nil && out.result.SessionID == "":
+		// The Run was refused, and the caller answers with a status of its own.
+		stream.close()
+		return out.result, out.err
+	}
+	stream.deliver(ctx, sink)
+	if !ended {
+		out = <-done
+	}
+	return out.result, out.err
 }
 
 // streamOutcome is what the goroutine of a streamed Run returns.
 type streamOutcome struct {
 	result RunResponse
 	err    error
-}
-
-// awaitAdmission waits until the streamed Run is admitted or ended, and makes
-// the admitted call on admission. ended reports a Run that ended, with its
-// outcome; called reports that the call was made.
-func awaitAdmission(admit <-chan struct{}, done <-chan streamOutcome, admitted func()) (finished streamOutcome, ended, called bool) {
-	select {
-	case <-admit:
-		callAdmitted(admitted)
-		return streamOutcome{}, false, true
-	case o := <-done:
-		select {
-		case <-admit:
-			callAdmitted(admitted)
-			return o, true, true
-		default:
-		}
-		return o, true, false
-	}
-}
-
-// callAdmitted makes the admitted call, when there is one.
-func callAdmitted(admitted func()) {
-	if admitted != nil {
-		admitted()
-	}
-}
-
-// deliverHanded delivers the stream the Run handed over, if it did.
-func deliverHanded(ctx context.Context, subs <-chan core.Subscription, sink func(core.Event) error) {
-	select {
-	case sub := <-subs:
-		deliver(ctx, sub, sink)
-	default:
-	}
-}
-
-// closeHanded closes the stream the Run handed over, if it did.
-func closeHanded(subs <-chan core.Subscription) {
-	select {
-	case sub := <-subs:
-		_ = sub.Close()
-	default:
-	}
-}
-
-// deliverLive delivers the stream of an admitted Run as it is produced, and
-// returns the Run's outcome once it settles.
-func deliverLive(ctx context.Context, subs <-chan core.Subscription, done <-chan streamOutcome, sink func(core.Event) error) (RunResponse, error) {
-	select {
-	case sub := <-subs:
-		deliver(ctx, sub, sink)
-	case o := <-done:
-		// A Run that ended may have handed over its stream first.
-		deliverHanded(ctx, subs, sink)
-		return o.result, o.err
-	}
-	o := <-done
-	return o.result, o.err
 }
 
 func (r *Runner) run(ctx context.Context, request RunRequest, stream *runStream) (RunResponse, error) {

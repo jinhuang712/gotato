@@ -117,17 +117,9 @@ func (l *sessionLocks) release(id string) {
 	delete(l.locks, id)
 }
 
-// withSessionLock runs fn while holding the Session's single-flight lock. The
-// admission queue policy decides whether a busy Session fails (ErrBusy) or the
-// caller waits. Every Session mutation goes through it: Runs, compaction,
-// tool activation, and deletion.
-func (r *Runner) withSessionLock(ctx context.Context, sessionID string, fn func() error) error {
-	return r.sessionLock(ctx, sessionID, r.bounds.Queue, fn)
-}
-
-// sessionLock is withSessionLock under the queue policy queue, which a caller
-// sets to QueuePolicyWait to wait for a busy Session whatever the admission
-// policy, as the Run that follows another does.
+// sessionLock runs fn while holding the Session's single-flight lock. Every
+// change of a Session goes through it: a Run, and each change between two Runs.
+// queue decides whether a busy Session fails (ErrBusy) or the caller waits.
 func (r *Runner) sessionLock(ctx context.Context, sessionID string, queue QueuePolicy, fn func() error) error {
 	// A message that arrives while the Session compacts while idle cancels
 	// that compaction and is served first, so it never finds the Session busy.

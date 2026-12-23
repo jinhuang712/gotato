@@ -15,114 +15,161 @@ import (
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
-// holderCheck runs before this Runner claims a Session another Instance
-// holds. A draining Runner takes no Session over. Otherwise it takes the
-// Session over unless the holder is alive and using it; a holder that is
-// draining is waited for too, since its Run is about to be saved and released.
-func (r *Runner) holderCheck(ctx context.Context, holder record.Claim, busy bool) error {
-	if r.Draining() {
-		return ErrDraining
-	}
-	if !busy {
-		return nil
-	}
-	return r.checkLiveHolder(ctx, holder, func(record.Claim, store.InstanceState) error {
-		return errHolderBusy
-	})
-}
-
-// checkLiveHolder checks whether holder's Liveness row is still alive, calling
-// onAlive to build the refusal error when it is.
-func (r *Runner) checkLiveHolder(ctx context.Context, holder record.Claim, onAlive func(record.Claim, store.InstanceState) error) error {
-	if holder.Instance == "" {
-		return nil
-	}
-	state, err := r.store.Liveness.Instance(ctx, holder.Instance)
-	if err != nil {
-		return err
-	}
-	if state.Alive {
-		return onAlive(holder, state)
-	}
-	return nil
-}
-
-// settleHolderOption returns the holder check option for Settle: another live
-// holder fails with not_writer carrying its advertised address.
-func (r *Runner) settleHolderOption() store.WriterOption {
-	return withHolderCheck(func(ctx context.Context, holder record.Claim, busy bool) error {
-		if r.Draining() {
-			return ErrDraining
+// claim claims a stored Session for this Instance, under the Session's lock. A
+// warm copy serves when the store's head is still the copy's. Else the Session
+// is loaded: when it runs on another live Instance, claim waits for that Run to
+// end, up to Heartbeat.Wait, and then refuses with a busy error that says when to
+// retry.
+func (r *Runner) claim(ctx context.Context, sessionID string, watch watcher) (*claimed, error) {
+	if entry := r.warm.Get(sessionID); entry != nil {
+		c, err := r.claimWarm(ctx, entry, watch)
+		if c != nil || err != nil {
+			return c, err
 		}
-		if !busy {
-			return nil
-		}
-		return r.checkLiveHolder(ctx, holder, func(claim record.Claim, state store.InstanceState) error {
-			return notWriter(claim.Instance, state.Address)
-		})
-	})
+	}
+	return r.claimStored(ctx, sessionID, watch)
 }
 
-// create writes a new Session's Record as this Runner's Instance. A draining
-// Runner creates one too: creating writes the store and activates nothing. The
-// Events it writes go to the new Record's Feed, if this Instance has one, and
-// to the Instance's otherwise, with agent's name.
-func (r *Runner) create(ctx context.Context, s *record.Record, agent string, options ...store.WriterOption) (*store.Writer, error) {
+// claimWarm claims the Session on its warm copy, which it takes out of the
+// cache. It returns neither a claim nor an error when the copy is of no use and
+// the Session is to be loaded.
+func (r *Runner) claimWarm(ctx context.Context, entry *warm.Entry[*warmCopy], watch watcher) (*claimed, error) {
+	if current, err := r.checkCopy(ctx, entry); !current {
+		return nil, err
+	}
+	c, err := r.claimCopy(ctx, entry, watch)
+	if c != nil && !r.warm.Remove(entry) {
+		// The copy reached its TTL during the claim, and its leaving was told.
+		c.from = nil
+	}
+	return c, err
+}
+
+// checkCopy reports whether a warm copy is what the store holds. One that is
+// not leaves memory. When the caller gave up, or the store does not show it the
+// Session, that is the error, and the copy stays: it says nothing of the copy,
+// and a caller the store refuses must not drop the owner's.
+// [LIMITATION] a refusal and a delete both read as not found, so a Session deleted elsewhere stays warm until its TTL.
+func (r *Runner) checkCopy(ctx context.Context, entry *warm.Entry[*warmCopy]) (current bool, err error) {
+	stale, err := entry.Value.writer.Stale(ctx)
+	switch {
+	case ctx.Err() != nil:
+		return false, ctx.Err()
+	case errors.Is(err, record.ErrNotFound):
+		return false, err
+	case err != nil || stale:
+		r.dropCopy(entry, core.UnloadWhyTakenOver)
+		return false, nil
+	}
+	return true, nil
+}
+
+// claimCopy claims the Session of a warm copy again, with a write on the copy
+// where it lies in the cache. Only a write that lost the race to another
+// Instance leaves the Session to be loaded, with neither a claim nor an error.
+// Any other failure is the caller's, as it is for a Session that was never warm.
+func (r *Runner) claimCopy(ctx context.Context, entry *warm.Entry[*warmCopy], watch watcher) (*claimed, error) {
+	writer := entry.Value.writer
+	c, err := r.take(ctx, writer, claimWhyOf(writer.Record()), watch)
+	switch {
+	case err == nil:
+		c.from = entry
+		return c, nil
+	case writer.Failed() == nil:
+		// Nothing was written, so the copy is as good as it was.
+		return nil, err
+	case lostRace(err):
+		r.dropCopy(entry, core.UnloadWhyTakenOver)
+		return nil, nil
+	}
+	r.dropCopy(entry, core.UnloadWhyFailed)
+	return nil, err
+}
+
+// claimStored claims a Session it loads, and waits while another live Instance
+// is using it. A conflict means that another Instance claimed or wrote first:
+// it looks again, as for a busy holder.
+func (r *Runner) claimStored(ctx context.Context, sessionID string, watch watcher) (*claimed, error) {
 	if err := r.live(ctx); err != nil {
 		return nil, err
 	}
-	name := r.id()
-	publish := r.publisher(keyOf(s), agent)
-	options = append([]store.WriterOption{withGuard(func() error { return r.guardFor(name) }), withPublisher(publish)}, options...)
-	writer, err := store.CreateWriter(ctx, r.store.Records, s, name, options...)
-	if errors.Is(err, store.ErrExists) {
-		return nil, ErrSessionExists
-	}
-	if err == nil {
-		r.endOutdated(ctx, s.ID(), s.RecordEpoch())
-	}
-	return writer, storeFailureOf(ctx, notRunIfLapsed(err))
-}
-
-// open opens a stored Session for writing as this Runner's Instance. When the
-// Session runs on another live Instance, it waits for that Run to end, up to
-// Heartbeat.Wait, and then refuses with a busy error that says when to retry.
-//
-// The Events the open writes, a claim among them, are not published: open
-// returns them, for the caller to publish to the Feed of the Record it opened,
-// whose epoch only the load tells (publishOpened). The caller sets the
-// Writer's publisher before it writes again.
-func (r *Runner) open(ctx context.Context, sessionID string) (*store.Writer, []core.Event, error) {
-	if err := r.live(ctx); err != nil {
-		return nil, nil, err
-	}
 	wait := openWait{deadline: r.clock.Now().Add(r.heartbeat.Wait), pause: openFirstPause}
 	for {
-		writer, early, err := r.openOnce(ctx, sessionID, wait)
-		if err == nil {
-			return writer, early, nil
-		}
-		if err := r.openFailure(ctx, sessionID, err); err != nil {
-			return nil, nil, err
+		c, err := r.claimOnce(ctx, sessionID, wait.waited, watch)
+		if !errors.Is(err, errHolderBusy) && (!errors.Is(err, store.ErrConflict) || lapsed(err)) {
+			return c, storeFailureOf(ctx, notRunIfLapsed(err))
 		}
 		if err := r.waitToOpen(ctx, sessionID, &wait); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 	}
+}
+
+// claimOnce loads the Session and claims it, unless its holder is alive and
+// using it: then it fails with errHolderBusy.
+func (r *Runner) claimOnce(ctx context.Context, sessionID string, waited bool, watch watcher) (*claimed, error) {
+	writer, err := r.loadToClaim(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	user, err := r.userToYieldTo(ctx, writer.Record())
+	if err != nil {
+		return nil, err
+	}
+	if user != nil {
+		return nil, errHolderBusy
+	}
+	why := claimWhyOf(writer.Record())
+	if waited {
+		why = core.ClaimWhyWaited
+	}
+	return r.take(ctx, writer, why, watch)
+}
+
+// loadToClaim loads a Session for this Instance to look at and then claim.
+func (r *Runner) loadToClaim(ctx context.Context, sessionID string) (*store.Writer, error) {
+	name := r.id()
+	return loadWriter(ctx, r.store.Records, sessionID, name, r.guarded(name))
+}
+
+// userToYieldTo returns the live Instance that is using the Session rec holds,
+// and nil when this one may take the Session: also from a holder that is
+// draining, whose Run is about to be saved and released. A draining Runner takes
+// no Session over.
+func (r *Runner) userToYieldTo(ctx context.Context, rec *record.Record) (*store.InstanceState, error) {
+	if holder, _ := rec.Holder(); holder.Instance != r.id() && r.Draining() {
+		return nil, ErrDraining
+	}
+	return r.userElsewhere(ctx, rec)
+}
+
+// userElsewhere returns the other live Instance that is using the Session rec
+// holds, nil when there is none.
+func (r *Runner) userElsewhere(ctx context.Context, rec *record.Record) (*store.InstanceState, error) {
+	holder, busy := rec.Holder()
+	if !busy || holder.Instance == "" || holder.Instance == r.id() {
+		return nil, nil
+	}
+	state, err := r.store.Liveness.Instance(ctx, holder.Instance)
+	if err != nil || !state.Alive {
+		return nil, err
+	}
+	state.ID = holder.Instance
+	return &state, nil
 }
 
 const (
-	// openFirstPause is open's first pause before it looks again at a Session
+	// openFirstPause is claimStored's first pause before it looks again at a Session
 	// another Instance holds; each pause grows by openPauseGrowth, up to
 	// openMaxPause.
 	openFirstPause = 20 * time.Millisecond
-	// openMaxPause is the longest pause of open between two looks.
+	// openMaxPause is the longest pause of claimStored between two looks.
 	openMaxPause = 500 * time.Millisecond
 	// openPauseGrowth is the factor by which each pause outgrows the last.
 	openPauseGrowth = 2
 )
 
-// openWait is where open stands in its wait for a Session another Instance
+// openWait is where claimStored stands in its wait for a Session another Instance
 // holds: when it gives up, its next pause and whether it waited already.
 type openWait struct {
 	deadline time.Time
@@ -130,40 +177,7 @@ type openWait struct {
 	waited   bool
 }
 
-// openOnce tries once to open a stored Session for writing, and returns the
-// Events the open wrote.
-func (r *Runner) openOnce(ctx context.Context, sessionID string, wait openWait) (*store.Writer, []core.Event, error) {
-	name := r.id()
-	var early []core.Event
-	keep := func(event core.Event) { early = append(early, event) }
-	options := []store.WriterOption{withGuard(func() error { return r.guardFor(name) }), withHolderCheck(r.holderCheck), withPublisher(keep)}
-	if wait.waited {
-		options = append(options, withWaited())
-	}
-	writer, err := store.OpenWriter(ctx, r.store.Records, sessionID, name, options...)
-	// A conflict here means another Instance claimed or wrote first:
-	// look again, as for a busy holder.
-	if err == nil {
-		r.endOutdated(ctx, sessionID, writer.Record().RecordEpoch())
-		return writer, early, nil
-	}
-	return nil, nil, err
-}
-
-// openFailure is the error of a failed open, or nil when the Session is busy
-// on another Instance, or was claimed or written first, and open looks again.
-func (r *Runner) openFailure(ctx context.Context, sessionID string, err error) error {
-	if (!errors.Is(err, errHolderBusy) && !errors.Is(err, store.ErrConflict)) || lapsed(err) {
-		if models.IsCode(err, models.CodeStoreFailure) {
-			// [LIVENESS] a Claim that landed with no Writer would hold the Session busy under this Instance for good.
-			r.markUnreleased(sessionID)
-		}
-		return storeFailureOf(ctx, notRunIfLapsed(err))
-	}
-	return nil
-}
-
-// waitToOpen waits before open looks again, or refuses with busy once the
+// waitToOpen waits before claimStored looks again, or refuses with busy once the
 // wait is past its deadline.
 func (r *Runner) waitToOpen(ctx context.Context, sessionID string, wait *openWait) error {
 	remaining := wait.deadline.Sub(r.clock.Now())
@@ -189,75 +203,6 @@ func busyElsewhere(retryAfter time.Duration) error {
 	busy.Cause = ErrBusy
 	busy.Details = map[string]string{detailRetryAfterMS: strconv.FormatInt(retryAfter.Milliseconds(), 10)}
 	return busy
-}
-
-// acquire gives the caller the Writer of a Session it is about to use, under
-// the Session lock. A warm copy is used when the store's head is still the
-// copy's, claiming the Session again with a write; when another Instance
-// wrote the Record, the copy is dropped and the Session is loaded from the
-// store, as for a Session that was never warm. before is set only when the
-// copy was used, so the Session was not loaded: it holds the Writer's counts of
-// its work with the store before the claim, which a copy that has written for
-// earlier Runs needs to count this Run's writes alone. The Events the claim
-// wrote come back for the caller to publish, as open returns them.
-func (r *Runner) acquire(ctx context.Context, sessionID string) (writer *store.Writer, early []core.Event, before *store.WriteStats, err error) {
-	if entry := r.warm.Take(sessionID); entry != nil {
-		writer, early, before, err = r.acquireWarm(ctx, sessionID, entry)
-		if writer != nil || err != nil {
-			return writer, early, before, err
-		}
-	}
-	writer, early, err = r.open(ctx, sessionID)
-	return writer, early, nil, err
-}
-
-// acquireWarm is acquire with the warm copy entry: the copy's Writer, claimed
-// again, or the error of the Run, or no Writer and no error when the copy is
-// of no use and the Session is loaded from the store.
-func (r *Runner) acquireWarm(ctx context.Context, sessionID string, entry *warm.Entry[*warmCopy]) (*store.Writer, []core.Event, *store.WriteStats, error) {
-	kept := entry.Value
-	w := kept.writer
-	stale, staleErr := w.Stale(ctx)
-	switch {
-	case ctx.Err() != nil:
-		// The caller gave up before the copy was judged: the copy is
-		// untouched and still good, so it stays warm for the next Run.
-		r.keepWarm(w, kept.spec)
-		return nil, nil, nil, ctx.Err()
-	case errors.Is(staleErr, record.ErrNotFound):
-		// The store does not show the Session to this caller: it is
-		// deleted, or the caller is refused. A refused caller must not
-		// drop the owner's copy; the copy ages out by its TTL.
-		// [LIMITATION] a refusal and a delete both read as not found, so a Session deleted elsewhere stays warm until its TTL.
-		r.keepWarm(w, kept.spec)
-		return nil, nil, nil, storeFailureOf(ctx, notRunIfLapsed(staleErr))
-	case staleErr == nil && !stale:
-		if err := r.live(ctx); err != nil {
-			r.unloaded(sessionID, entry.Agent, core.UnloadWhyLivenessLapsed)
-			return nil, nil, nil, err
-		}
-		base := w.Stats()
-		var claimed []core.Event
-		setPublisher(w, func(event core.Event) { claimed = append(claimed, event) })
-		err := resume(ctx, w)
-		if err == nil {
-			return w, claimed, &base, nil
-		}
-		// Only a write that lost the race to another Instance falls back
-		// to a load. Any other failure is the Run's, as it is for a Session
-		// that was never warm.
-		if !lostRace(err) {
-			// The claim may have been written, and the Writer stopped.
-			r.settle(w, err)
-			r.noteFailure(err, sessionID, entry.Agent)
-			r.unloaded(sessionID, entry.Agent, core.UnloadWhyFailed)
-			return nil, nil, nil, err
-		}
-	}
-	// Another Instance wrote the Record, or deleted it, or the copy
-	// could not claim: the copy is of no use.
-	r.unloaded(sessionID, entry.Agent, core.UnloadWhyTakenOver)
-	return nil, nil, nil, nil
 }
 
 // lostRace reports a write refused because another Instance wrote the Record,

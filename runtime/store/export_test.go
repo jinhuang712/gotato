@@ -19,9 +19,9 @@ func SetDuringBeat(f *FileStore, fn func()) { f.duringBeat = fn }
 // The Writer's calls for the host, which package host reaches through
 // internal/hostlink.
 var (
-	WithGuard       = withGuard
-	WithHolderCheck = withHolderCheck
-	WithPublisher   = withPublisher
-	WithWaited      = withWaited
-	Resume          = (*Writer).resume
+	WithGuard     = withGuard
+	WithPublisher = withPublisher
+	LoadWriter    = loadWriter
+	ClaimWhyOf    = claimWhyOf
+	Claim         = (*Writer).claim
 )

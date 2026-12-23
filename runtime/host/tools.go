@@ -171,7 +171,11 @@ func (r *Runner) SetToolActive(ctx context.Context, sessionID, toolID string, ac
 	if !active {
 		value = "inactive"
 	}
-	if err := r.writeToolSwitch(ctx, sessionID, spec, metaToolPrefix+toolID, value); err != nil {
+	err = r.withClaim(ctx, sessionID, r.bounds.Queue, func(c *claimed) error {
+		c.writer.Record().Set(metaToolPrefix+toolID, value)
+		return nil
+	})
+	if err != nil {
 		return ToolEntry{}, err
 	}
 	result.Spec, result.Active = *found, active
@@ -217,26 +221,6 @@ func findAgentTool(ctx context.Context, spec profile.AgentProfile, toolID string
 		}
 	}
 	return nil, nil
-}
-
-// writeToolSwitch sets the Session's metadata key to value as its writer,
-// under the Session lock.
-func (r *Runner) writeToolSwitch(ctx context.Context, sessionID string, spec profile.AgentProfile, key, value string) error {
-	return r.withSessionLock(ctx, sessionID, func() error {
-		writer, early, _, err := r.acquire(ctx, sessionID)
-		if err != nil {
-			return err
-		}
-		s := writer.Record()
-		held, _ := s.Get(metaAgent)
-		r.publishOpened(writer, early, held)
-		s.Set(key, value)
-		err = r.releaseWriter(ctx, writer)
-		if err == nil {
-			r.keepWarm(writer, spec)
-		}
-		return err
-	})
 }
 
 // toolSetContext bounds the ToolSet resolution of one call by the Runner's

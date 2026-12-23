@@ -26,14 +26,16 @@ import (
 // later Flush returns the same error, and the Record must be opened again
 // from the store, which shows whether the write landed.
 type Writer struct {
-	store   Records
-	rec     *record.Record
-	guard   func() error
-	publish func(core.Event)
+	store Records
+	rec   *record.Record
+	// instance is the Instance the Writer claims the Record for.
+	instance string
+	guard    func() error
 
-	mu     sync.Mutex
-	failed error
-	stats  WriteStats
+	mu      sync.Mutex
+	publish func(core.Event)
+	failed  error
+	stats   WriteStats
 }
 
 // WriteStats counts a Writer's work with its store.
@@ -79,72 +81,108 @@ func CreateWriter(ctx context.Context, store Records, r *record.Record, instance
 		return nil, err
 	}
 	startWriting(r, instance)
-	return newWriter(store, r, config).begin(ctx, config)
-}
-
-// OpenWriter loads a Record from its facts and returns a Writer for it, held
-// by instance, and marks the Record busy until Release. When the Record's
-// last Claim names another Instance, it asks the holder check, if any, and
-// then claims the Record with the next Epoch, and a Run that started and
-// never ended is ended as interrupted. When instance holds the Claim already,
-// it writes the Claim again, with the same Epoch. Either is written before
-// OpenWriter returns, so a writer that held the Record before can no longer
-// write to it, and an Instance that opens it at the same moment gets a
-// conflict.
-//
-// It returns no Writer and no error when the host's withOnlyRunning asks for a
-// Record with an open Run and this one has none.
-func OpenWriter(ctx context.Context, store Records, id, instance string, options ...WriterOption) (*Writer, error) {
-	config := newWriterConfig(options)
-	loaded, err := load(ctx, store, id)
-	if err != nil {
-		return nil, err
-	}
-	holder, busy, running := attach(loaded.rec, instance)
-	if config.onlyRunning && running == "" {
-		return nil, nil
-	}
-	if holder.Instance != instance && config.checkHolder != nil {
-		if err := config.checkHolder(ctx, holder, busy); err != nil {
-			return nil, err
-		}
-	}
-	takeOver(loaded.rec, instance, config.why(busy))
-	w := newWriter(store, loaded.rec, config)
-	w.stats.Load = loaded.took
-	return w.begin(ctx, config)
-}
-
-func newWriter(store Records, r *record.Record, config writerConfig) *Writer {
-	return &Writer{store: store, rec: r, guard: config.guard, publish: config.publish}
-}
-
-// begin makes the Writer's first write, which holds its Claim, and returns the
-// Writer when the write landed.
-func (w *Writer) begin(ctx context.Context, config writerConfig) (*Writer, error) {
 	if config.idle {
-		release(w.rec)
+		release(r)
 	}
+	w := newWriter(store, r, instance, config)
 	if err := w.Flush(ctx); err != nil {
 		return nil, err
 	}
 	return w, nil
 }
 
-// resume claims the Record again for another Run, on a Writer that released
-// it and kept the Record in memory (a warm copy). It writes the Claim again
-// with the same Epoch, as OpenWriter does for a Record this Instance holds,
-// and marks the Record busy until Release. The write takes the next position
-// only while the store's head is still the Record's, so it fails with
-// ErrConflict, or ErrNotFound for a Record deleted or created again, when the
-// copy is stale; the Writer has stopped then, and the Record must be opened
-// again. Call Stale first to learn that without a write.
-func (w *Writer) resume(ctx context.Context) error {
-	if err := w.Failed(); err != nil {
+// OpenWriter loads a Record from its facts and returns a Writer for it, held
+// by instance, and marks the Record busy until Release. When the Record's last
+// Claim names another Instance, it claims the Record with the next Epoch, and a
+// Run that started and never ended is ended as interrupted. When instance holds
+// the Claim already, it writes the Claim again, with the same Epoch. Either is
+// written before OpenWriter returns, so a writer that held the Record before
+// can no longer write to it, and an Instance that opens it at the same moment
+// gets a conflict.
+func OpenWriter(ctx context.Context, store Records, id, instance string, options ...WriterOption) (*Writer, error) {
+	w, err := loadWriter(ctx, store, id, instance, options...)
+	if err != nil {
+		return nil, err
+	}
+	config := newWriterConfig(options)
+	claim := w.claim
+	if config.idle {
+		claim = w.claimIdle
+	}
+	if err := claim(ctx, claimWhyOf(w.rec), config.publish); err != nil {
+		return nil, err
+	}
+	return w, nil
+}
+
+// loadWriter loads a Record from its facts and returns a Writer for it that
+// holds no Claim yet, so a host can look at who holds the Record and decide
+// before it claims it. It has written nothing, and must not write before claim.
+// It can be kept for any time or let go: whoever writes the Record meanwhile
+// takes the position the claim needs, and the claim is a conflict.
+func loadWriter(ctx context.Context, store Records, id, instance string, options ...WriterOption) (*Writer, error) {
+	loaded, err := load(ctx, store, id)
+	if err != nil {
+		return nil, err
+	}
+	w := newWriter(store, loaded.rec, instance, newWriterConfig(options))
+	w.stats.Load = loaded.took
+	return w, nil
+}
+
+func newWriter(store Records, r *record.Record, instance string, config writerConfig) *Writer {
+	return &Writer{store: store, rec: r, instance: instance, guard: config.guard, publish: config.publish}
+}
+
+// claimWhyOf is why an Instance that waited for nobody claims rec: its last
+// holder was using it and is gone, or it was idle.
+func claimWhyOf(rec *record.Record) core.ClaimWhy {
+	if _, busy := rec.Holder(); busy {
+		return core.ClaimWhyWriterGone
+	}
+	return core.ClaimWhyIdle
+}
+
+// claim claims the Record for the Writer's Instance, marks it busy until
+// Release, and settles what its last writer left. From this write on, every
+// Event the Writer writes goes to publish.
+//
+// The Writer is one that loadWriter returned, or one that released the Record
+// and kept it in memory (a warm copy). The write takes the next position only
+// while the store's head is still the Record's, so when another Instance wrote
+// first it fails with ErrConflict, or ErrNotFound for a Record deleted or
+// created again. The Writer has stopped then, and the Record must be loaded
+// again. Call Stale first to learn that of a warm copy without a write.
+func (w *Writer) claim(ctx context.Context, why core.ClaimWhy, publish func(core.Event)) error {
+	return w.begin(ctx, publish, func() { takeOver(w.rec, w.instance, why) })
+}
+
+// claimIdle is claim and Release in one write, for a change that takes no time:
+// the settling of what the last writer left.
+func (w *Writer) claimIdle(ctx context.Context, why core.ClaimWhy, publish func(core.Event)) error {
+	return w.begin(ctx, publish, func() {
+		takeOver(w.rec, w.instance, why)
+		release(w.rec)
+	})
+}
+
+// begin writes what queue queues on the Record, and publishes to publish from
+// then on.
+func (w *Writer) begin(ctx context.Context, publish func(core.Event), queue func()) error {
+	// The write does not end with ctx, so a caller that is gone already is asked
+	// about here.
+	if err := ctx.Err(); err != nil {
 		return err
 	}
-	reclaim(w.rec)
-	return w.Flush(ctx)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.failed != nil {
+		return w.failed
+	}
+	w.publish = publish
+	queue()
+	_, err := w.flushLocked(ctx)
+	return err
 }
 
 // Stale reports whether the store holds Entries after the Record's head: some
@@ -153,22 +191,13 @@ func (w *Writer) resume(ctx context.Context) error {
 // reads only what follows the head, which is nothing for a copy that is
 // current. It does not check the epoch: a Record deleted and created again
 // with a log shorter than the head reports a copy as current, and the next
-// write fails with ErrNotFound (see resume).
+// write fails with ErrNotFound (see claim).
 func (w *Writer) Stale(ctx context.Context) (bool, error) {
 	entries, err := w.store.Log(ctx, w.rec.ID(), w.rec.Head(), 1)
 	if err != nil {
 		return false, err
 	}
 	return len(entries) > 0, nil
-}
-
-// setPublisher sets the publisher, once the host knows where the Session's
-// Events go. It may be called at any time: it waits for a write in progress,
-// and the new publisher gets the Events of the writes after it.
-func (w *Writer) setPublisher(publish func(core.Event)) {
-	w.mu.Lock()
-	w.publish = publish
-	w.mu.Unlock()
 }
 
 // Capabilities implements core.Transcript: a Writer is a durable Journal over

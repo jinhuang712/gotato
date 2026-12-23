@@ -130,48 +130,34 @@ func (h *runHandle) notice(ctx context.Context, kind, text string) (uint64, mode
 // Run going. The Record keeps it for the Session's next Run.
 func (r *Runner) noticeBetweenRuns(ctx context.Context, request NoticeRequest) (uint64, models.MessageID, error) {
 	var number uint64
-	message := newNotice(models.NoticeSourceService, request.Kind, request.Text)
-	message.ID = newMessageID()
-	err := r.sessionLock(ctx, request.SessionID, QueuePolicyWait, func() error {
-		var err error
-		number, err = r.writeNoticeLocked(ctx, request, message.ID)
+	id := newMessageID()
+	err := r.withClaim(ctx, request.SessionID, QueuePolicyWait, func(c *claimed) error {
+		limit, err := c.noticeLimit(ctx)
+		if err != nil {
+			return err
+		}
+		number, err = writeNoticeQueued(ctx, c.writer, request, id, limit)
 		return err
 	})
 	if err != nil {
 		return 0, "", err
 	}
-	return number, message.ID, nil
+	return number, id, nil
 }
 
-// writeNoticeLocked is noticeBetweenRuns once it holds the Session's lock: it
-// opens the Session's Writer, writes the notice_queued Event under the notice
-// limit of the Session's Agent, and releases the Writer.
-func (r *Runner) writeNoticeLocked(ctx context.Context, request NoticeRequest, id models.MessageID) (uint64, error) {
-	writer, early, _, err := r.acquire(ctx, request.SessionID)
-	if err != nil {
-		return 0, err
-	}
-	agentName, _ := writer.Record().Get(metaAgent)
-	r.publishOpened(writer, early, agentName)
-	spec, err := r.agentOf(ctx, writer.Record())
-	known := err == nil
-	if err != nil && !errors.Is(err, ErrUnknownAgent) {
-		_ = r.releaseWriter(ctx, writer)
-		return 0, err
-	}
+// noticeLimit is how many notices may wait in the Session: its Agent's limit,
+// and the default for an Agent that is not known.
+func (c *claimed) noticeLimit(ctx context.Context) (int, error) {
 	limit := int(core.DefaultLimits().MaxNotices)
-	if known && spec.Limits != nil && spec.Limits.MaxNotices > 0 {
+	spec, err := c.agentProfile(ctx)
+	switch {
+	case errors.Is(err, ErrUnknownAgent):
+	case err != nil:
+		return 0, err
+	case spec.Limits != nil && spec.Limits.MaxNotices > 0:
 		limit = int(spec.Limits.MaxNotices)
 	}
-	number, err := writeNoticeQueued(ctx, writer, request, id, limit)
-	releaseErr := r.releaseWriter(ctx, writer)
-	if known && releaseErr == nil {
-		r.keepWarm(writer, spec)
-	}
-	if err != nil {
-		return number, err
-	}
-	return number, releaseErr
+	return limit, nil
 }
 
 // writeNoticeQueued writes the notice_queued Event of a notice, unless the
@@ -188,7 +174,6 @@ func writeNoticeQueued(ctx context.Context, writer *store.Writer, request Notice
 			MessageID: id, NoticeKind: request.Kind, Source: models.NoticeSourceService, Text: request.Text,
 		}})
 	}
-	// The Writer has sent what it wrote, to the publisher publishOpened set.
 	var number uint64
 	for _, event := range written {
 		if queued, ok := event.(core.NoticeQueued); ok {

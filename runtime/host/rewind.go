@@ -63,36 +63,16 @@ func (r *Runner) Rewind(ctx context.Context, request RewindRequest) (core.Sessio
 		return core.SessionRewound{}, err
 	}
 	var rewound core.SessionRewound
-	err = r.withSessionLock(ctx, request.SessionID, func() error {
-		var err error
-		rewound, err = r.rewindLocked(ctx, request, point)
+	err = r.withClaim(ctx, request.SessionID, r.bounds.Queue, func(c *claimed) error {
+		entries, err := r.store.Records.Log(ctx, request.SessionID, 0, 0)
+		if err != nil {
+			return storeFailureOf(ctx, err)
+		}
+		rewound, err = rewindRecord(c.writer.Record(), entries, point, request.DropNotices)
 		return err
 	})
-	return rewound, err
-}
-
-// rewindLocked is Rewind under the Session lock: it claims the Session, takes
-// its Record back, releases it, and keeps it warm when its Agent is known.
-func (r *Runner) rewindLocked(ctx context.Context, request RewindRequest, point hostlink.RewindPoint) (core.SessionRewound, error) {
-	writer, early, _, err := r.acquire(ctx, request.SessionID)
 	if err != nil {
 		return core.SessionRewound{}, err
 	}
-	s := writer.Record()
-	agentName, _ := s.Get(metaAgent)
-	r.publishOpened(writer, early, agentName)
-	var rewound core.SessionRewound
-	entries, err := r.store.Records.Log(ctx, request.SessionID, 0, 0)
-	if err != nil {
-		err = storeFailureOf(ctx, err)
-	} else {
-		rewound, err = rewindRecord(s, entries, point, request.DropNotices)
-	}
-	if releaseErr := r.releaseWriter(ctx, writer); releaseErr != nil {
-		return core.SessionRewound{}, releaseErr
-	}
-	if spec, unknown := r.agentOf(ctx, s); unknown == nil {
-		r.keepWarm(writer, spec)
-	}
-	return rewound, err
+	return rewound, nil
 }

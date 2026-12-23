@@ -2,12 +2,9 @@ package host
 
 import (
 	"context"
-	"maps"
-	"slices"
 
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
-	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // ForkRequest says what Fork starts a new Session from.
@@ -69,16 +66,13 @@ func (r *Runner) Fork(ctx context.Context, request ForkRequest) (record.Info, er
 	if err != nil {
 		return record.Info{}, err
 	}
-	for _, key := range slices.Sorted(maps.Keys(request.Metadata)) {
-		child.Set(key, request.Metadata[key])
-	}
+	setAll(child, request.Metadata)
 	// The child starts with its parent's history, so it keeps its parent's
 	// cache key and its first Turn reads the parent's cached prefix.
 	child.Set(metaCacheKey, sessionCacheKey(parent))
 	// The store's Create is the existence check, so two concurrent forks with
 	// the same explicit NewID cannot both succeed.
-	childAgent, _ := child.Get(metaAgent)
-	if _, err := r.create(ctx, child, childAgent, store.WithIdle()); err != nil {
+	if err := r.createIdle(ctx, child); err != nil {
 		return record.Info{}, err
 	}
 	return child.Info(), nil

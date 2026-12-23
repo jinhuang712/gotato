@@ -31,17 +31,15 @@ func TestCheckpointKeepsTheClaim(t *testing.T) {
 	if err := wa.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}
-	var seen record.Claim
-	var seenBusy bool
-	wb, err := store.OpenWriter(ctx, st, r.ID(), "instance-b", store.WithHolderCheck(func(_ context.Context, holder record.Claim, busy bool) error {
-		seen, seenBusy = holder, busy
-		return nil
-	}))
+	wb, err := store.LoadWriter(ctx, st, r.ID(), "instance-b")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if seen != (record.Claim{Instance: "instance-a", Epoch: 1}) || !seenBusy {
-		t.Fatalf("the holder check saw %+v busy=%v, want instance-a at epoch 1, busy", seen, seenBusy)
+	if seen, busy := wb.Record().Holder(); seen != (record.Claim{Instance: "instance-a", Epoch: 1}) || !busy {
+		t.Fatalf("before its claim a Writer sees %+v busy=%v, want instance-a at epoch 1, busy", seen, busy)
+	}
+	if err := store.Claim(wb, ctx, store.ClaimWhyOf(wb.Record()), nil); err != nil {
+		t.Fatal(err)
 	}
 	if claim := wb.Record().Claim(); claim != (record.Claim{Instance: "instance-b", Epoch: 2}) {
 		t.Fatalf("claim = %+v, want instance-b at epoch 2", claim)
@@ -166,8 +164,9 @@ func TestOpeningAnotherInstancesRecordWritesAClaimWithItsReason(t *testing.T) {
 	cases := []struct {
 		name    string
 		prepare func(t *testing.T, st store.Records, id string)
-		options []store.WriterOption
-		why     core.ClaimWhy
+		// waited has the claim made by an Instance that waited for the holder.
+		waited bool
+		why    core.ClaimWhy
 	}{
 		{
 			name: "idle",
@@ -222,8 +221,8 @@ func TestOpeningAnotherInstancesRecordWritesAClaimWithItsReason(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			options: []store.WriterOption{store.WithWaited()},
-			why:     core.ClaimWhyWaited,
+			waited: true,
+			why:    core.ClaimWhyWaited,
 		},
 	}
 	for _, tc := range cases {
@@ -239,8 +238,15 @@ func TestOpeningAnotherInstancesRecordWritesAClaimWithItsReason(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			second, err := store.OpenWriter(ctx, st, id, "instance-b", tc.options...)
+			second, err := store.LoadWriter(ctx, st, id, "instance-b")
 			if err != nil {
+				t.Fatal(err)
+			}
+			why := store.ClaimWhyOf(second.Record())
+			if tc.waited {
+				why = core.ClaimWhyWaited
+			}
+			if err := store.Claim(second, ctx, why, nil); err != nil {
 				t.Fatal(err)
 			}
 			if claim := second.Record().Claim(); claim != (record.Claim{Instance: "instance-b", Epoch: 2}) {

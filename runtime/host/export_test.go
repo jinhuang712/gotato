@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"time"
 
 	"github.com/jinhuang712/gotato/runtime/host/internal/clock"
@@ -46,7 +47,7 @@ func (r *Runner) WarmLimit() int { return r.bounds.MaxWarmSessions }
 
 // MarkUnreleased and RepairReleases expose the repair of release writes to a
 // test, which drives a pass itself instead of waiting for a tick.
-func (r *Runner) MarkUnreleased(id string) { r.markUnreleased(id) }
+func (r *Runner) MarkUnreleased(id string) { r.releases.mark(id) }
 
 // RepairReleases runs one repair pass.
-func (r *Runner) RepairReleases() { r.repairReleases() }
+func (r *Runner) RepairReleases() { r.repairReleases(context.Background()) }

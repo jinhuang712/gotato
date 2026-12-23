@@ -61,7 +61,7 @@ func (r *Runner) pauseRun(ctx context.Context, handle *runHandle, runID models.R
 		if err := r.pauseRefused(ctx); err != nil {
 			return err
 		}
-		r.pauseChanges()
+		call(r.hooks.beforePause)
 		r.pauseMu.RLock()
 		defer r.pauseMu.RUnlock()
 		if err := r.pauseRefused(ctx); err != nil {
@@ -88,13 +88,6 @@ func (r *Runner) pauseRefused(ctx context.Context) error {
 		return ErrNoRun
 	}
 	return nil
-}
-
-// pauseChanges runs the test hook of a call that is about to change a pause.
-func (r *Runner) pauseChanges() {
-	if r.hooks.beforePause != nil {
-		r.hooks.beforePause()
-	}
 }
 
 // ResumeSession releases key, and the Run runID, as PauseSession returned it,
@@ -161,7 +154,7 @@ func (r *Runner) resumeHandles(ctx context.Context, handles []*runHandle, runID 
 		if err := r.pauseRefused(ctx); err != nil {
 			return core.PauseState{}, true, err
 		}
-		r.pauseChanges()
+		call(r.hooks.beforePause)
 		state, err := handle.resumeUnder(runID, key, admit, r.pauseMu.RUnlock)
 		if !gone(err) {
 			return state, true, err

@@ -10,6 +10,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // ErrorCodes lists every code of errors.go: a code added there and not listed
@@ -100,7 +101,7 @@ func TestServiceCodesSayWhetherTheyRan(t *testing.T) {
 			t.Errorf("%v is not marked not run and retryable", sentinel)
 		}
 	}
-	if err := notWriter("i-1", "http://i-1:8080"); !models.NotRun(err) || !models.Retryable(err) || !models.IsCode(err, CodeNotWriter) {
+	if err := notWriter(store.InstanceState{ID: "i-1", Address: "http://i-1:8080"}); !models.NotRun(err) || !models.Retryable(err) || !models.IsCode(err, CodeNotWriter) {
 		t.Errorf("notWriter = %v", err)
 	}
 	// The core's ErrorOf knows none of them: they are neither, until the host says.

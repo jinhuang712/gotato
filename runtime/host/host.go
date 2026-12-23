@@ -175,6 +175,14 @@ type testHooks struct {
 	drainStop time.Duration
 }
 
+// call calls f, when there is one: a test hook, or a callback a caller may leave
+// out.
+func call(f func()) {
+	if f != nil {
+		f()
+	}
+}
+
 // New validates the configuration and creates a Runner.
 func New(cfg Config) (*Runner, error) {
 	if err := checkRequired(cfg); err != nil {

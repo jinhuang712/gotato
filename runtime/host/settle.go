@@ -63,26 +63,23 @@ func (r *Runner) needsSettle(ctx context.Context, sessionID string) (bool, error
 	if err != nil {
 		return false, storeFailureOf(ctx, err)
 	}
+	return r.settleable(ctx, rec)
+}
+
+// settleable reports whether rec holds an open Run, which this Instance may then
+// settle: another live Instance that uses the Session is answered not_writer.
+func (r *Runner) settleable(ctx context.Context, rec *record.Record) (bool, error) {
 	if openRun(rec) == "" {
 		return false, nil
 	}
-	if err := r.checkLiveRemoteHolder(ctx, rec); err != nil {
-		return false, err
+	writer, err := r.userToYieldTo(ctx, rec)
+	if err != nil {
+		return false, storeFailureOf(ctx, err)
+	}
+	if writer != nil {
+		return false, notWriter(*writer)
 	}
 	return true, nil
-}
-
-// checkLiveRemoteHolder returns not_writer when rec is held by another live
-// Instance, or nil when no live remote holder blocks settling.
-func (r *Runner) checkLiveRemoteHolder(ctx context.Context, rec *record.Record) error {
-	claim, busy := rec.Holder()
-	if !busy || claim.Instance == r.id() {
-		return nil
-	}
-	err := r.checkLiveHolder(ctx, claim, func(holder record.Claim, state store.InstanceState) error {
-		return notWriter(holder.Instance, state.Address)
-	})
-	return storeFailureOf(ctx, err)
 }
 
 // settleLocked claims, settles, and releases sessionID atomically under the
@@ -115,54 +112,32 @@ func (r *Runner) trySettleOnce(ctx context.Context, sessionID string) (settled, 
 	if err := r.live(ctx); err != nil {
 		return false, false, err
 	}
-	writer, early, err := r.settleOnce(ctx, sessionID)
-	if err == nil {
-		return r.finishSettle(sessionID, writer, early), false, nil
+	writer, err := r.loadToClaim(ctx, sessionID)
+	if err != nil {
+		return false, false, storeFailureOf(ctx, err)
 	}
-	if errors.Is(err, store.ErrConflict) && !lapsed(err) {
+	open, err := r.settleable(ctx, writer.Record())
+	if err != nil {
+		return false, false, err
+	}
+	if open {
+		err = r.settleRecord(ctx, writer)
+	}
+	switch {
+	case err == nil:
+		r.dropOutdatedCopy(sessionID)
+		return open, false, nil
+	case errors.Is(err, store.ErrConflict) && !lapsed(err):
 		return false, true, err
 	}
 	return false, false, storeFailureOf(ctx, notRunIfLapsed(err))
 }
 
-// finishSettle drops any stale warm copy and publishes Events written by
-// settleOnce, returning true when an open Run was settled.
-func (r *Runner) finishSettle(sessionID string, writer *store.Writer, early []core.Event) bool {
-	r.dropStaleWarm(sessionID)
-	if writer == nil {
-		return false
-	}
-	agent, _ := writer.Record().Get(metaAgent)
-	r.publishOpened(writer, early, agent)
-	return true
-}
-
-// settleOnce tries once to atomically claim, interrupt, and release an open Run
-// on sessionID. It returns (nil, nil, nil) with no writes when the loaded
-// snapshot no longer has an open Run.
-func (r *Runner) settleOnce(ctx context.Context, sessionID string) (*store.Writer, []core.Event, error) {
-	name := r.id()
-	var early []core.Event
-	keep := func(event core.Event) { early = append(early, event) }
-	options := []store.WriterOption{
-		withGuard(func() error { return r.guardFor(name) }),
-		r.settleHolderOption(),
-		withPublisher(keep),
-		withOnlyRunning(),
-		store.WithIdle(),
-	}
-	writer, err := store.OpenWriter(ctx, r.store.Records, sessionID, name, options...)
-	if err == nil && writer != nil {
-		r.endOutdated(ctx, sessionID, writer.Record().RecordEpoch())
-	}
-	return writer, early, err
-}
-
-// dropStaleWarm drops any cached warm copy for sessionID while holding the
-// Session lock, because Settle observed or wrote newer Entries in the store.
-func (r *Runner) dropStaleWarm(sessionID string) {
-	if entry := r.warm.Take(sessionID); entry != nil {
+// dropOutdatedCopy drops the warm copy of a Session, under its lock, because
+// Settle saw or wrote newer Entries in the store.
+func (r *Runner) dropOutdatedCopy(sessionID string) {
+	if entry := r.warm.Get(sessionID); entry != nil {
 		r.recaps.drop(sessionID)
-		r.unloaded(sessionID, entry.Agent, core.UnloadWhyTakenOver)
+		r.dropCopy(entry, core.UnloadWhyTakenOver)
 	}
 }

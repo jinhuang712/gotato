@@ -1,9 +1,6 @@
 package record
 
-import (
-	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/models"
-)
+import "github.com/jinhuang712/gotato/core"
 
 // The functions of this file are how a writer drives a Record: the store
 // package's Writer is their caller, through internal/recordlink (handover.go),
@@ -30,18 +27,9 @@ func startWriting(s *Record, instance string) {
 	s.claimFor(instance, core.ClaimWhyNewSession)
 }
 
-// attach makes the Record instance's, with a journal, and returns who held the
-// Claim, whether that holder was using the Session (busy, or a Run not ended),
-// and the Run that started and never ended, if any.
-func attach(s *Record, instance string) (holder Claim, busy bool, running models.RunID) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.journal = &journal{instance: instance}
-	return s.log.claim, s.log.busy || s.totals.running != "", s.totals.running
-}
-
 // takeOver claims the Record for instance, and settles what the last writer
-// left.
+// left. The Record is one that was loaded, which gets its journal here, or one
+// that its writer released and kept in memory, which has nothing to settle.
 //
 // The Session is busy from this write on, so another Instance waits instead of
 // claiming it before this writer's Run has started. A writer that holds the
@@ -51,17 +39,11 @@ func attach(s *Record, instance string) (holder Claim, busy bool, running models
 func takeOver(s *Record, instance string, why core.ClaimWhy) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.journal == nil {
+		s.journal = &journal{}
+	}
 	s.claimFor(instance, why)
 	s.settle(writerGone())
-}
-
-// reclaim claims the Record again for another Run, by the Instance that
-// holds it, with the same Epoch, and marks it busy until release. A writer
-// that released the Record and kept it in memory (a warm copy) does it.
-func reclaim(s *Record) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.claimFor(s.journal.instance, core.ClaimWhyIdle)
 }
 
 // release queues a session_released Event, so that the Session is no longer

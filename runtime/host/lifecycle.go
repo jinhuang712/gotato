@@ -10,7 +10,6 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/runtime/profile"
-	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // CreateSessionRequest is the one way to make a Session. The Session starts
@@ -71,16 +70,14 @@ func (r *Runner) CreateSession(ctx context.Context, request CreateSessionRequest
 	if request.CacheKey != "" && strings.TrimSpace(request.CacheKey) == "" {
 		return record.Info{}, models.ErrorOf(models.CodeInvalidArgument, "host: cache key is blank")
 	}
-	s, spec, err := r.newSession(ctx, request.Agent, task, request.Metadata, options...)
+	s, _, err := r.newSession(ctx, request.Agent, task, request.Metadata, options...)
 	if err != nil {
 		return record.Info{}, err
 	}
 	if request.CacheKey != "" {
 		s.Set(metaCacheKey, request.CacheKey)
 	}
-	// Nothing runs against a Session that is only created: it is released in
-	// the write that creates it.
-	if _, err := r.create(ctx, s, spec.Name, store.WithIdle()); err != nil {
+	if err := r.createIdle(ctx, s); err != nil {
 		return record.Info{}, err
 	}
 	return s.Info(), nil
@@ -103,9 +100,7 @@ func (r *Runner) newSession(ctx context.Context, agent string, task *taskRun, me
 		return nil, profile.AgentProfile{}, err
 	}
 	s := record.New(options...)
-	for key, value := range metadata {
-		s.Set(key, value)
-	}
+	setAll(s, metadata)
 	s.Set(metaAgent, spec.Name)
 	if task != nil {
 		s.Set(metaTask, task.snapshot)
@@ -124,30 +119,12 @@ func (r *Runner) newSession(ctx context.Context, agent string, task *taskRun, me
 // first, as a Run does. An Instance that starts a Run after the look at the
 // writer either wins the claim, and the delete is refused as busy, or loses it.
 func (r *Runner) DeleteSession(ctx context.Context, sessionID string) error {
-	return r.withSessionLock(ctx, sessionID, func() error {
-		// The answer for a Run going on another live Instance, with its
-		// address. It is a look only: the claim below is the check.
-		if err := r.checkWriter(ctx, sessionID); err != nil {
+	if err := r.checkWriter(ctx, sessionID); err != nil {
+		return err
+	}
+	return r.withClaim(ctx, sessionID, r.bounds.Queue, func(c *claimed) error {
+		if err := c.delete(ctx); err != nil {
 			return err
-		}
-		warm := r.warm.Get(sessionID)
-		// The store's Delete is not conditional, so the Instance that deletes
-		// holds the Claim first. The claim is a conditional write: an Instance
-		// that claims the Session after the look above either wins it, and
-		// this call is refused as busy, or loses it to this one.
-		writer, early, _, err := r.acquire(ctx, sessionID)
-		if err != nil {
-			return err
-		}
-		agent, _ := writer.Record().Get(metaAgent)
-		r.publishOpened(writer, early, agent)
-		if err := r.store.Records.Delete(ctx, sessionID); err != nil {
-			// The Claim was written and the Record stays: give it back.
-			_ = r.releaseWriter(ctx, writer)
-			return storeFailureOf(ctx, err)
-		}
-		if warm != nil {
-			r.unloaded(sessionID, warm.Agent, core.UnloadWhyDeleted)
 		}
 		r.notice(SessionDeleted{Header: core.NewHeader(models.SessionID(sessionID), "", 0)}, "")
 		r.endOutdated(ctx, sessionID, "")

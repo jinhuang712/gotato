@@ -8,7 +8,7 @@ import (
 	"github.com/jinhuang712/gotato/runtime/compaction"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/runtime/profile"
+	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
@@ -19,9 +19,7 @@ import (
 // save.
 func (st *runState) detach(runCtx context.Context, live *core.Session) {
 	r, handle := st.r, st.handle
-	if r.hooks.beforeDetach != nil {
-		r.hooks.beforeDetach()
-	}
+	call(r.hooks.beforeDetach)
 	// A notice from a service the Run left waits for the next Run, even
 	// when the Run was stopped, since it asks for no work: its
 	// notice_queued is in the Record, and the next Run queues it again.
@@ -42,18 +40,16 @@ func (st *runState) detach(runCtx context.Context, live *core.Session) {
 	_ = live.Close(context.Background())
 	// End is idempotent: here it lets the stream finish before the save, and
 	// serve's deferred call covers the returns that never get this far.
-	if st.stream != nil && st.stream.sub != nil {
-		st.stream.sub.End()
-	}
+	st.stream.end()
 }
 
 // dropReason says why the messages a settled Run left must not start another
 // Run; empty means they may.
 func (st *runState) dropReason(runCtx context.Context) core.DropWhy {
 	switch {
-	case st.writer == nil:
+	case st.held == nil:
 		return core.DropWhyRunEnded
-	case st.writer.Failed() != nil:
+	case st.held.writer.Failed() != nil:
 		return core.DropWhyWriterFailed
 	case st.r.Draining():
 		return core.DropWhyDraining
@@ -63,32 +59,19 @@ func (st *runState) dropReason(runCtx context.Context) core.DropWhy {
 	return ""
 }
 
-// persist saves the settled Session, even when the Run was canceled, and
-// reports the save. A failed write of the Run is added to its error.
-func (st *runState) persist(runCtx context.Context, spec profile.AgentProfile, result *core.RunResult) {
-	r, s, writer := st.r, st.s, st.writer
-	if writer == nil {
+// persist saves the settled Session and gives it back, even when the Run was
+// canceled, and reports the save. When only the release failed, every fact of
+// the Run is stored, so the Run keeps its status; the Events that the release
+// publishes tell the operator. A failed write of the Run is added to its error.
+func (st *runState) persist(runCtx context.Context, result *core.RunResult) {
+	held := st.held
+	if held == nil {
 		return
 	}
-	// Bound the write so a stalled Store cannot pin the Run (and Drain)
-	// forever.
-	wroteAll := writer.Failed() == nil
-	saveCtx, cancelSave := persistContext(runCtx)
-	saveErr := r.releaseWriter(saveCtx, writer)
-	cancelSave()
-	r.notice(savedEvent(s.ID(), result.RunID, s.Len(), writer.Stats().Since(st.saved), saveErr), spec.Name)
-	r.noteFailure(saveErr, s.ID(), spec.Name)
-	if saveErr == nil && wroteAll {
-		// The Session stays in memory, as a cache the store can always
-		// replace; the next Run checks its head.
-		r.keepWarm(writer, spec)
-	}
-	// A failed release or step leaves the Session busy under this Instance,
-	// whose Liveness row goes on renewing: settle has the heartbeat open it
-	// again and release it (repairReleases). When only the release failed,
-	// every fact of the Run is stored, so the Run keeps its status; the
-	// warning Events above tell the operator.
-	if saveErr != nil && !wroteAll {
+	wroteAll := held.writer.Failed() == nil
+	saveErr := held.release(runCtx)
+	st.r.notice(savedEvent(st.sessionID, result.RunID, st.s.Len(), held.writer.Stats().Since(held.before), saveErr), st.spec.Name)
+	if !wroteAll {
 		st.addSaveFailure(result, saveErr)
 	}
 }
@@ -96,17 +79,16 @@ func (st *runState) persist(runCtx context.Context, spec profile.AgentProfile, r
 // addSaveFailure adds the failed save saveErr of a Run whose earlier write
 // failed too to the Run's error, and to its result.
 func (st *runState) addSaveFailure(result *core.RunResult, saveErr error) {
-	// An earlier write of the Run failed, and the Writer refuses
-	// the release too: keep the Run error and add the persistence
-	// failure so callers can observe both (errors.Is still matches
-	// each).
-	var saveFailure *models.RuntimeError
-	if !errors.As(saveErr, &saveFailure) {
+	// An earlier write of the Run failed, and the Writer refuses the release too:
+	// keep the Run error and add the persistence failure so callers can observe
+	// both (errors.Is still matches each).
+	saveFailure, ok := errors.AsType[*models.RuntimeError](saveErr)
+	if !ok {
 		saveFailure = foreignError(models.CodeStoreFailure, "host: the Run could not be saved", saveErr)
 		saveErr = saveFailure
 	}
-	// completed never carries an error. The Run's own writes
-	// settle it as failed, so this only guards the rule.
+	// completed never carries an error. The Run's own writes settle it as
+	// failed, so this only guards the rule.
 	if result.Status == core.RunStatusCompleted {
 		result.Status = core.RunStatusFailed
 		result.Error = saveFailure
@@ -120,19 +102,18 @@ func (st *runState) addSaveFailure(result *core.RunResult, saveErr error) {
 }
 
 // respond builds the Run's response from its settled result.
-func (st *runState) respond(spec profile.AgentProfile, auto *compaction.AutoCompactor, result core.RunResult) {
+func (st *runState) respond(auto *compaction.AutoCompactor, result core.RunResult) {
 	s, runErr := st.s, st.runErr
-	st.r.noteFailure(runErr, s.ID(), spec.Name)
 	out := RunResponse{
 		SessionID: s.ID(),
-		Agent:     spec.Name,
-		Model:     spec.ModelName,
+		Agent:     st.spec.Name,
+		Model:     st.spec.ModelName,
 		Result:    result,
-		Compacted: auto != nil && compacted(auto),
+		Compacted: compacted(auto),
 		Messages:  s.Len(),
 		Events:    len(s.Events()),
 	}
-	if st.writer != nil {
+	if st.held != nil {
 		out.RecordEpoch = s.RecordEpoch()
 	}
 	if st.request.SkipSave {
@@ -156,20 +137,18 @@ func (st *runState) respond(spec profile.AgentProfile, auto *compaction.AutoComp
 	st.out = out
 }
 
-// noteFailure publishes the Instance Event for a write that failed: a
+// noteFailure publishes the Instance Event for a write of rec that failed: a
 // session_fenced when another Instance holds the Claim, and a
 // store_write_failed for any other store failure. A write refused because this
 // Instance's Liveness row lapsed is reported by liveness_lapsed instead.
-func (r *Runner) noteFailure(err error, sessionID, agent string) {
-	if err == nil || lapsed(err) {
-		return
-	}
-	header := core.NewHeader(models.SessionID(sessionID), "", 0)
+func (r *Runner) noteFailure(err error, rec *record.Record) {
+	header := core.NewHeader(models.SessionID(rec.ID()), "", 0)
 	switch {
+	case lapsed(err):
 	case errors.Is(err, store.ErrConflict):
-		r.notice(SessionFenced{Header: header, Instance: r.id()}, agent)
+		r.notice(SessionFenced{Header: header, Instance: r.id(), Position: rec.Head() + 1}, agentName(rec))
 	case models.IsCode(err, models.CodeStoreFailure):
-		r.notice(StoreWriteFailed{Header: header, Code: models.CodeStoreFailure}, agent)
+		r.notice(StoreWriteFailed{Header: header, Code: models.CodeStoreFailure}, agentName(rec))
 	}
 }
 
@@ -184,9 +163,9 @@ func foreignError(code models.ErrorCode, fallback string, err error) *models.Run
 	return e
 }
 
-// canceledRunResult reports a Run canceled before its Agent started as a
+// canceledResponse reports a Run canceled before its live Session was built as a
 // settled canceled Run.
-func canceledRunResult(sessionID, agent string, err error) RunResponse {
+func canceledResponse(sessionID, agent string, err error) RunResponse {
 	code, message := models.CodeCanceled, "host: the Run was canceled before it started"
 	if errors.Is(err, context.DeadlineExceeded) {
 		code, message = models.CodeDeadlineExceeded, "host: the Run timed out before it started"

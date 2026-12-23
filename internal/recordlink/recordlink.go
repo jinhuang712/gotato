@@ -27,17 +27,10 @@ var (
 	// was never stored for its first write, with a journal, and claims it for
 	// the instance as a new Session. The Record is busy until Release.
 	StartWriting any
-	// Attach is func(*record.Record, string) (record.Claim, bool,
-	// models.RunID): it makes a loaded Record the instance's, with a journal,
-	// and returns who held the Claim, whether that holder was using the
-	// Session, and the Run that started and never ended.
-	Attach any
-	// TakeOver is func(*record.Record, string, core.ClaimWhy): it claims the
-	// Record for the instance and settles what the last writer left.
+	// TakeOver is func(*record.Record, string, core.ClaimWhy): it claims a
+	// loaded Record, or one that its writer released and kept in memory, for the
+	// instance, and settles what the last writer left.
 	TakeOver any
-	// Reclaim is func(*record.Record): the Instance that holds the Record
-	// claims it again for another Run, with the same Epoch.
-	Reclaim any
 	// Release is func(*record.Record): it queues a session_released Event
 	// when the Record is busy.
 	Release any

@@ -30,8 +30,8 @@ func (r *Runner) Compact(ctx context.Context, sessionID string, opts compaction.
 		return compaction.Result{}, ErrDraining
 	}
 	var result compaction.Result
-	err := r.withSessionLock(ctx, sessionID, func() (err error) {
-		result, err = r.compactLocked(ctx, sessionID, opts)
+	err := r.withClaim(ctx, sessionID, r.bounds.Queue, func(c *claimed) (err error) {
+		result, err = r.compactClaimed(ctx, c, opts)
 		return err
 	})
 	if err != nil {
@@ -40,40 +40,19 @@ func (r *Runner) Compact(ctx context.Context, sessionID string, opts compaction.
 	return result, nil
 }
 
-// compactLocked is Compact under the Session lock: it claims the Session,
-// compacts its Record with its Agent's Compactor when the Agent is known, and
-// releases it.
-func (r *Runner) compactLocked(ctx context.Context, sessionID string, opts compaction.CompactConfig) (compaction.Result, error) {
-	writer, early, _, err := r.acquire(ctx, sessionID)
+// compactClaimed compacts the Record of a Session this call holds, with its
+// Agent's Compactor when the Agent is known.
+func (r *Runner) compactClaimed(ctx context.Context, c *claimed, opts compaction.CompactConfig) (compaction.Result, error) {
+	rec := c.writer.Record()
+	spec, err := c.agentProfile(ctx)
+	if errors.Is(err, ErrUnknownAgent) {
+		return compaction.Compact(ctx, rec, compaction.Compactor{}, opts)
+	}
 	if err != nil {
 		return compaction.Result{}, err
 	}
-	agentName, _ := writer.Record().Get(metaAgent)
-	r.publishOpened(writer, early, agentName)
-	spec, err := r.agentOf(ctx, writer.Record())
-	known := err == nil
-	if err != nil && !errors.Is(err, ErrUnknownAgent) {
-		_ = r.releaseWriter(ctx, writer)
-		return compaction.Result{}, err
-	}
-	var compactor compaction.Compactor
-	var compactOpts []compaction.CompactOption
-	if known {
-		compactor = compactorFor(spec)
-		if opts.Recap != nil {
-			opts.Recap = withAgentModel(opts.Recap, spec.Model)
-		}
-		compactOpts = append(compactOpts, compaction.WithRecapContext(r.recapContext(spec, writer.Record())))
-	}
-	result, err := compaction.Compact(ctx, writer.Record(), compactor, opts, compactOpts...)
-	releaseErr := r.releaseWriter(ctx, writer)
-	if known && releaseErr == nil {
-		r.keepWarm(writer, spec)
-	}
-	if err != nil {
-		return result, err
-	}
-	return result, releaseErr
+	opts.Recap = withAgentModel(opts.Recap, spec.Model)
+	return compaction.Compact(ctx, rec, compactorFor(spec), opts, compaction.WithRecapContext(r.recapContext(spec, rec)))
 }
 
 // withAgentModel gives a RecapWriter that names no Model the Agent's own

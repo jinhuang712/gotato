@@ -13,9 +13,7 @@ import (
 func init() {
 	// How a writer drives a Record, and how it rebuilds one.
 	recordlink.StartWriting = startWriting
-	recordlink.Attach = attach
 	recordlink.TakeOver = takeOver
-	recordlink.Reclaim = reclaim
 	recordlink.Release = release
 	recordlink.TakePending = takeEntries
 	recordlink.Stored = stored

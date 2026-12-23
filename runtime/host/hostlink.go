@@ -57,12 +57,11 @@ var (
 // package store through internal/hostlink in the same way and asserted here.
 var (
 	withGuard       = hostlink.WithGuard.(func(func() error) store.WriterOption)
-	withHolderCheck = hostlink.WithHolderCheck.(func(func(context.Context, record.Claim, bool) error) store.WriterOption)
 	withPublisher   = hostlink.WithPublisher.(func(func(core.Event)) store.WriterOption)
-	withWaited      = hostlink.WithWaited.(func() store.WriterOption)
-	withOnlyRunning = hostlink.WithOnlyRunning.(func() store.WriterOption)
-	setPublisher    = hostlink.SetPublisher.(func(*store.Writer, func(core.Event)))
-	resume          = hostlink.Resume.(func(context.Context, *store.Writer) error)
+	loadWriter      = hostlink.LoadWriter.(func(context.Context, store.Records, string, string, ...store.WriterOption) (*store.Writer, error))
+	claimWhyOf      = hostlink.ClaimWhyOf.(func(*record.Record) core.ClaimWhy)
+	claimWriter     = hostlink.Claim.(func(*store.Writer, context.Context, core.ClaimWhy, func(core.Event)) error)
+	claimIdleWriter = hostlink.ClaimIdle.(func(*store.Writer, context.Context, core.ClaimWhy, func(core.Event)) error)
 	writeTimeout    = hostlink.WriteTimeout.(time.Duration)
 )
 

@@ -44,7 +44,7 @@ func (r *recorder) config(st store.Liveness, c clock.Clock) Config {
 		Store: st, Clock: c, Label: "pod", Address: "http://pod:8080", TTL: 9 * time.Second,
 		OnLapse:  func(name string) { r.mu.Lock(); r.lapsed = append(r.lapsed, name); r.mu.Unlock() },
 		OnRename: func() { r.mu.Lock(); r.renamed++; r.mu.Unlock() },
-		OnBeat:   func() { r.mu.Lock(); r.beats++; r.mu.Unlock() },
+		OnBeat:   func(context.Context) { r.mu.Lock(); r.beats++; r.mu.Unlock() },
 	}
 }
 
