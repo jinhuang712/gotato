@@ -21,12 +21,12 @@ func (st *runState) makeSession(ctx, runCtx context.Context) error {
 		return st.watch(ctx, st.feed.Feed)
 	}
 	r := st.r
-	fresh, spec, err := r.newSession(ctx, st.request.Agent, st.task, st.request.Metadata)
+	fresh, agent, err := r.newSession(ctx, st.request.Agent, st.task, st.request.Metadata)
 	if err != nil {
 		return err
 	}
-	st.spec = &spec
-	st.feed = r.feeds.use(keyOf(fresh), spec.Name)
+	st.agent = &agent
+	st.feed = r.feeds.use(keyOf(fresh), agent.Name)
 	if err := st.watch(ctx, st.feed.Feed); err != nil {
 		return err
 	}
@@ -35,11 +35,11 @@ func (st *runState) makeSession(ctx, runCtx context.Context) error {
 	if writer != nil {
 		stats = writer.Stats()
 	}
-	r.announce(savedEvent(fresh.ID(), "", fresh.Len(), stats, err), spec.Name)
+	r.announce(savedEvent(fresh.ID(), "", fresh.Len(), stats, err), agent.Name)
 	if err != nil {
 		return err
 	}
-	st.s, st.held = fresh, &claimed{r: r, writer: writer, feed: st.feed, before: stats, spec: &spec}
+	st.s, st.held = fresh, &claimed{r: r, writer: writer, feed: st.feed, before: stats, agent: &agent}
 	return nil
 }
 
@@ -106,16 +106,16 @@ func (st *runState) readSession(ctx, runCtx context.Context) error {
 // it). It is resolved before the Update is applied, so a Run that is refused for
 // its profile writes nothing but its claim.
 func (st *runState) resolveAgent(ctx context.Context) error {
-	if st.spec == nil {
-		spec, err := st.findAgent(ctx)
+	if st.agent == nil {
+		agent, err := st.findAgent(ctx)
 		if err != nil {
 			return err
 		}
-		st.spec = &spec
+		st.agent = &agent
 	}
-	setLabel(st.feed.Feed, st.spec.Name)
+	setLabel(st.feed.Feed, st.agent.Name)
 	if st.held != nil {
-		st.held.spec = st.spec
+		st.held.agent = st.agent
 	}
 	return nil
 }
@@ -139,8 +139,8 @@ func (st *runState) findAgent(ctx context.Context) (profile.AgentProfile, error)
 // Session's metadata.
 func (st *runState) applyUpdate() {
 	setAll(st.s, st.request.Update)
-	st.s.Set(metaAgent, st.spec.Name)
-	if st.spec.ModelName != "" {
-		st.s.Set(metaModel, st.spec.ModelName)
+	st.s.Set(metaAgent, st.agent.Name)
+	if st.agent.ModelName != "" {
+		st.s.Set(metaModel, st.agent.ModelName)
 	}
 }

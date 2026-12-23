@@ -148,14 +148,14 @@ func (r *Runner) noticeBetweenRuns(ctx context.Context, request NoticeRequest) (
 // noticeLimit is how many notices may wait in the Session: its Agent's limit,
 // and the default for an Agent that is not known.
 func (c *claimed) noticeLimit(ctx context.Context) (int, error) {
-	spec, err := c.agentProfile(ctx)
+	agent, err := c.agentProfile(ctx)
 	if err != nil && !errors.Is(err, ErrUnknownAgent) {
 		return 0, err
 	}
-	if spec.Limits == nil {
+	if agent.Limits == nil {
 		return maxNotices(core.Limits{}), nil
 	}
-	return maxNotices(*spec.Limits), nil
+	return maxNotices(*agent.Limits), nil
 }
 
 // writeNoticeQueued writes the notice_queued Event of a notice, unless the
@@ -182,13 +182,13 @@ func writeNoticeQueued(ctx context.Context, writer *store.Writer, request Notice
 // idle time is read from the Record: from the end of its last Run to now, so a
 // Session that was evicted, or loaded by another Instance, gets the notice the
 // same. A Session that has never finished a Run has none.
-func (r *Runner) queueTimeAway(ctx context.Context, spec profile.AgentProfile, rec *record.Record, live *core.Session) {
+func (r *Runner) queueTimeAway(ctx context.Context, agent profile.AgentProfile, rec *record.Record, live *core.Session) {
 	last := rec.LastRunEnd()
 	now := r.clock.Now()
 	if r.timeAway < 0 || last.IsZero() || now.Sub(last) <= r.timeAway {
 		return
 	}
-	location := spec.Compact.Location
+	location := agent.Compact.Location
 	if location == nil {
 		location = time.UTC
 	}

@@ -19,32 +19,32 @@ import (
 // parts both supply fails it whole, as any bad Tool does, and neither Tool is
 // kept in place of the other.
 type sessionTools struct {
-	spec    profile.AgentProfile
+	agent   profile.AgentProfile
 	session *record.Record
 }
 
-// readBack is the core.ReadBack of a live Session of the AgentProfile spec:
-// the profile's own when it sets one, else the default compaction.ReadBack over
-// the Runner's store, so the Messages a Segment closed and the body of a
-// spilled result are read back from the Record or from the store, in the zone
-// of the Segments' times.
-func (r *Runner) readBack(spec profile.AgentProfile, rec *record.Record) core.ReadBack {
-	if spec.ReadBack != nil {
-		return spec.ReadBack
+// readBack is the core.ReadBack of a live Session of agent: the profile's own
+// when it sets one, else the default compaction.ReadBack over the Runner's
+// store, so the Messages a Segment closed and the body of a spilled result are
+// read back from the Record or from the store, in the zone of the Segments'
+// times.
+func (r *Runner) readBack(agent profile.AgentProfile, rec *record.Record) core.ReadBack {
+	if agent.ReadBack != nil {
+		return agent.ReadBack
 	}
 	return agentReadBack{
-		Originals: compaction.OriginalsOf(rec, r.store.Records), Location: spec.Compact.Location, ThroughCall: readsThroughCall(spec),
-		hasTools: len(spec.Tools)+len(spec.ToolSources)+len(spec.PickSources)+len(spec.ToolSets) > 0,
+		Originals: compaction.OriginalsOf(rec, r.store.Records), Location: agent.Compact.Location, ThroughCall: readsThroughCall(agent),
+		hasTools: len(agent.Tools)+len(agent.ToolSources)+len(agent.PickSources)+len(agent.ToolSets) > 0,
 	}
 }
 
-// readsThroughCall reports whether the Sessions of the AgentProfile spec reach
-// read_result and read_segment with pick and call, which the profile's
-// PickSources declare anyway. A ReadBack of the profile's own offers its Tools
-// itself, and a profile with no PickSources declares the two.
+// readsThroughCall reports whether the Sessions of agent reach read_result and
+// read_segment with pick and call, which the profile's PickSources declare
+// anyway. A ReadBack of the profile's own offers its Tools itself, and a
+// profile with no PickSources declares the two.
 // [CONTRACT] this one rule says where the two tools are and how a Segment and a page name them, so no text tells a model of a call it cannot make.
-func readsThroughCall(spec profile.AgentProfile) bool {
-	return spec.ReadBack == nil && len(spec.PickSources) > 0
+func readsThroughCall(agent profile.AgentProfile) bool {
+	return agent.ReadBack == nil && len(agent.PickSources) > 0
 }
 
 // spillPages is a ReadBack whose Tools a PickSource supplies: to the core it
@@ -54,10 +54,10 @@ type spillPages struct{ core.ReadBack }
 // Tools implements core.ToolSource. It supplies none.
 func (spillPages) Tools(context.Context) ([]models.Tool, error) { return nil, nil }
 
-// readBackOptions installs readBack, the ReadBack of a Session of spec, with
+// readBackOptions installs readBack, the ReadBack of a Session of agent, with
 // its Tools declared or behind call.
-func readBackOptions(spec profile.AgentProfile, readBack core.ReadBack) []core.SessionOption {
-	if !readsThroughCall(spec) {
+func readBackOptions(agent profile.AgentProfile, readBack core.ReadBack) []core.SessionOption {
+	if !readsThroughCall(agent) {
 		return []core.SessionOption{core.WithReadBack(readBack)}
 	}
 	return []core.SessionOption{core.WithPickSource(readBack), core.WithReadBack(spillPages{readBack})}
@@ -102,18 +102,18 @@ type pickedTools struct{ *sessionTools }
 
 // Tools implements core.ToolSource.
 func (t pickedTools) Tools(ctx context.Context) ([]models.Tool, error) {
-	return toolsOf(t.offered(ctx, nil, t.spec.PickSources))
+	return toolsOf(t.offered(ctx, nil, t.agent.PickSources))
 }
 
 // Tools implements core.ToolSource.
 func (t *sessionTools) Tools(ctx context.Context) ([]models.Tool, error) {
-	return toolsOf(t.offered(ctx, t.spec.Tools, t.spec.ToolSources))
+	return toolsOf(t.offered(ctx, t.agent.Tools, t.agent.ToolSources))
 }
 
 // all is every Tool of the Agent that is not of a ToolSet: its own, and those
 // of its ToolSources and PickSources.
 func (t *sessionTools) all(ctx context.Context) ([]offeredTool, error) {
-	return t.offered(ctx, t.spec.Tools, slices.Concat(t.spec.ToolSources, t.spec.PickSources))
+	return t.offered(ctx, t.agent.Tools, slices.Concat(t.agent.ToolSources, t.agent.PickSources))
 }
 
 // offeredTool is a Tool the Session is offered, with its Spec.
@@ -186,7 +186,7 @@ func specOf(tool models.Tool) (spec models.ToolSpec, err error) {
 
 // allowed reports whether a Tool is within the Agent's MaxEffect.
 func (t *sessionTools) allowed(tool models.ToolSpec) bool {
-	return t.spec.MaxEffect == models.ToolEffectUnspecified || tool.Effect.Within(t.spec.MaxEffect)
+	return t.agent.MaxEffect == models.ToolEffectUnspecified || tool.Effect.Within(t.agent.MaxEffect)
 }
 
 // active reports whether the Session has not switched the Tool id off.

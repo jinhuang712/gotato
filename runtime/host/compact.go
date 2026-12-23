@@ -44,15 +44,15 @@ func (r *Runner) Compact(ctx context.Context, sessionID string, opts compaction.
 // Agent's Compactor when the Agent is known.
 func (r *Runner) compactClaimed(ctx context.Context, c *claimed, opts compaction.CompactConfig) (compaction.Result, error) {
 	rec := c.writer.Record()
-	spec, err := c.agentProfile(ctx)
+	agent, err := c.agentProfile(ctx)
 	if errors.Is(err, ErrUnknownAgent) {
 		return compaction.Compact(ctx, rec, compaction.Compactor{}, opts)
 	}
 	if err != nil {
 		return compaction.Result{}, err
 	}
-	opts.Recap = withAgentModel(opts.Recap, spec.Model)
-	return compaction.Compact(ctx, rec, compactorFor(spec), opts, compaction.WithRecapContext(r.recapContext(spec, rec)))
+	opts.Recap = withAgentModel(opts.Recap, agent.Model)
+	return compaction.Compact(ctx, rec, compactorFor(agent), opts, compaction.WithRecapContext(r.recapContext(agent, rec)))
 }
 
 // withAgentModel gives a RecapWriter that names no Model the Agent's own
@@ -74,9 +74,9 @@ func withAgentModel(writer compaction.RecapWriter, model models.Model) (out comp
 // recapContext returns what a Recap written by a model sends as its prefix:
 // the request the Agent's next model call would send for the Session now,
 // as inspectNext reports it.
-func (r *Runner) recapContext(spec profile.AgentProfile, rec *record.Record) func(context.Context) (models.ModelRequest, error) {
+func (r *Runner) recapContext(agent profile.AgentProfile, rec *record.Record) func(context.Context) (models.ModelRequest, error) {
 	return func(ctx context.Context) (models.ModelRequest, error) {
-		inspection, _, err := r.inspectNext(ctx, spec, rec, InspectConfig{})
+		inspection, _, err := r.inspectNext(ctx, agent, rec, InspectConfig{})
 		return inspection.Request, err
 	}
 }
@@ -84,8 +84,8 @@ func (r *Runner) recapContext(spec profile.AgentProfile, rec *record.Record) fun
 // inspectNext reports what the next Run of the Session rec holds would send, by
 // a live Session that is inspected and not run, with the AutoCompactor of that
 // Run.
-func (r *Runner) inspectNext(ctx context.Context, spec profile.AgentProfile, rec *record.Record, override InspectConfig) (core.ContextInspection, *compaction.AutoCompactor, error) {
-	live, auto, err := r.buildSession(ctx, spec, rec, buildConfig{override: override})
+func (r *Runner) inspectNext(ctx context.Context, agent profile.AgentProfile, rec *record.Record, override InspectConfig) (core.ContextInspection, *compaction.AutoCompactor, error) {
+	live, auto, err := r.buildSession(ctx, agent, rec, buildConfig{override: override})
 	if err != nil {
 		return core.ContextInspection{}, nil, err
 	}
@@ -121,10 +121,10 @@ func CompactPolicyFor(policy compaction.CompactPolicy, facts models.ModelFacts) 
 // compactorFor is the Agent's Compactor with the numbers CompactPolicyFor
 // gives, its Recap writer given the Agent's Model when it names none, and its
 // Segments worded for where the Agent's Sessions have the read tools.
-func compactorFor(spec profile.AgentProfile) compaction.Compactor {
-	compactor := spec.Compact
-	compactor.ThroughCall = readsThroughCall(spec)
-	compactor.CompactPolicy = CompactPolicyFor(compactor.CompactPolicy, spec.Model.Config().Facts)
-	compactor.Recap = withAgentModel(compactor.Recap, spec.Model)
+func compactorFor(agent profile.AgentProfile) compaction.Compactor {
+	compactor := agent.Compact
+	compactor.ThroughCall = readsThroughCall(agent)
+	compactor.CompactPolicy = CompactPolicyFor(compactor.CompactPolicy, agent.Model.Config().Facts)
+	compactor.Recap = withAgentModel(compactor.Recap, agent.Model)
 	return compactor
 }

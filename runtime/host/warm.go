@@ -119,7 +119,7 @@ func (p WarmPolicy) idleSchedule(retention time.Duration) (after time.Duration, 
 // the Agent it ran with. It holds no Claim.
 type warmCopy struct {
 	writer *store.Writer
-	spec   profile.AgentProfile
+	agent  profile.AgentProfile
 }
 
 // WarmSessions reports the idle Sessions this Instance holds in memory.
@@ -128,8 +128,8 @@ func (r *Runner) WarmSessions() int { return r.warm.Len() }
 // keepWarm keeps the Session writer wrote and released in memory for the
 // Agent's TTL, and arms its timers. A negative TTL and a draining or closed
 // Runner keep nothing, and keepWarm returns that reason.
-func (r *Runner) keepWarm(writer *store.Writer, spec profile.AgentProfile) (gone core.UnloadWhy) {
-	retention := spec.Model.Config().Facts.CacheRetention
+func (r *Runner) keepWarm(writer *store.Writer, agent profile.AgentProfile) (gone core.UnloadWhy) {
+	retention := agent.Model.Config().Facts.CacheRetention
 	ttl := r.warmPolicy.ttl(retention)
 	switch {
 	case ttl < 0:
@@ -141,7 +141,7 @@ func (r *Runner) keepWarm(writer *store.Writer, spec profile.AgentProfile) (gone
 	if after, why, on := r.warmPolicy.idleSchedule(retention); on {
 		plan.IdleAfter, plan.OnIdle = after, func(entry *warm.Entry[*warmCopy]) { r.idleCompact(entry, why) }
 	}
-	if r.warm.Put(writer.ID(), spec.Name, &warmCopy{writer: writer, spec: spec}, plan) == nil {
+	if r.warm.Put(writer.ID(), agent.Name, &warmCopy{writer: writer, agent: agent}, plan) == nil {
 		return core.UnloadWhyClosed
 	}
 	r.trimWarm()
@@ -231,25 +231,25 @@ func (r *Runner) compactPastCeiling(id string) {
 		r.recaps.drop(id)
 		return
 	}
-	if _, due := pendingCompaction(entry.Value.writer.Record(), entry.Value.spec); !due {
+	if _, due := pendingCompaction(entry.Value.writer.Record(), entry.Value.agent); !due {
 		r.recaps.drop(id)
 		return
 	}
-	go r.compactWarm(entry, func(rec *record.Record, spec profile.AgentProfile) (core.CompactionWhy, int, bool) {
-		why, due := pendingCompaction(rec, spec)
+	go r.compactWarm(entry, func(rec *record.Record, agent profile.AgentProfile) (core.CompactionWhy, int, bool) {
+		why, due := pendingCompaction(rec, agent)
 		return why, 0, due
 	})
 }
 
 // pendingCompaction says whether the next Run of the Session rec holds
 // compacts it before its first call, and why.
-func pendingCompaction(rec *record.Record, spec profile.AgentProfile) (core.CompactionWhy, bool) {
-	return compaction.AutoCompact(rec, compactorFor(spec)).PendingFor(models.ModelRequest{})
+func pendingCompaction(rec *record.Record, agent profile.AgentProfile) (core.CompactionWhy, bool) {
+	return compaction.AutoCompact(rec, compactorFor(agent)).PendingFor(models.ModelRequest{})
 }
 
 // idleCompaction says, under the Session's lock, whether a warm Session is
 // compacted now, why, and the min_tokens of that compaction.
-type idleCompaction func(rec *record.Record, spec profile.AgentProfile) (why core.CompactionWhy, minTokens int, ok bool)
+type idleCompaction func(rec *record.Record, agent profile.AgentProfile) (why core.CompactionWhy, minTokens int, ok bool)
 
 // compactWarm compacts the idle Session of entry when decide says so. A caller
 // that needs the Session cancels it (holdWarm) and is served first. A Session
@@ -282,11 +282,11 @@ func (r *Runner) compactIdleLocked(ctx context.Context, entry *warm.Entry[*warmC
 	}
 	rec := entry.Value.writer.Record()
 	// The profile may have been replaced since the Session went idle.
-	spec := entry.Value.spec
+	agent := entry.Value.agent
 	if now, err := r.agentOf(ctx, rec); err == nil {
-		spec = now
+		agent = now
 	}
-	why, minTokens, ok := decide(rec, spec)
+	why, minTokens, ok := decide(rec, agent)
 	if !ok {
 		return
 	}
@@ -300,12 +300,12 @@ func (r *Runner) compactIdleLocked(ctx context.Context, entry *warm.Entry[*warmC
 		// [CONTRACT] a caller that arrived during the claim gets the Session with no compaction_started and compaction_failed of no work.
 		return
 	}
-	compactor := compactorFor(spec)
+	compactor := compactorFor(agent)
 	if why == core.CompactionWhyPastCeiling || why == core.CompactionWhyPastSoftCeiling {
 		// The next Run would make this compaction itself, so it can use the Recap.
 		compactor = r.recaps.carry(compactor, rec)
 	}
-	compactOpts := []compaction.CompactOption{compaction.WithCompactionWhy(why), compaction.WithRecapContext(r.recapContext(spec, rec))}
+	compactOpts := []compaction.CompactOption{compaction.WithCompactionWhy(why), compaction.WithRecapContext(r.recapContext(agent, rec))}
 	// The result needs no report: the compaction's Events say what it did.
 	_, _ = compaction.Compact(ctx, rec, compactor, compaction.CompactConfig{MinTokens: minTokens}, compactOpts...)
 }

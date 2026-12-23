@@ -48,7 +48,7 @@ func (st *runState) persist(runCtx context.Context, result *core.RunResult) {
 	}
 	wroteAll := held.writer.Failed() == nil
 	saveErr := held.release(runCtx)
-	st.r.announce(savedEvent(st.sessionID, result.RunID, st.s.Len(), held.writer.Stats().Since(held.before), saveErr), st.spec.Name)
+	st.r.announce(savedEvent(st.sessionID, result.RunID, st.s.Len(), held.writer.Stats().Since(held.before), saveErr), st.agent.Name)
 	if !wroteAll {
 		st.addSaveFailure(result, saveErr)
 	}
@@ -84,8 +84,8 @@ func (st *runState) respond(auto *compaction.AutoCompactor, result core.RunResul
 	s, runErr := st.s, st.runErr
 	out := RunResponse{
 		SessionID: s.ID(),
-		Agent:     st.spec.Name,
-		Model:     st.spec.ModelName,
+		Agent:     st.agent.Name,
+		Model:     st.agent.ModelName,
 		Result:    result,
 		Compacted: compacted(auto),
 		Messages:  s.Len(),

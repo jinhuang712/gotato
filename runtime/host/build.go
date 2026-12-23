@@ -29,45 +29,45 @@ type buildConfig struct {
 // Record is, and keeps the Session's Events in memory. extra options come after
 // the Agent's own, and NewSession refuses one that repeats a single-valued
 // option.
-func (r *Runner) buildSession(ctx context.Context, spec profile.AgentProfile, s *record.Record, config buildConfig, extra ...core.SessionOption) (*core.Session, *compaction.AutoCompactor, error) {
-	instruction := spec.Instruction
+func (r *Runner) buildSession(ctx context.Context, agent profile.AgentProfile, s *record.Record, config buildConfig, extra ...core.SessionOption) (*core.Session, *compaction.AutoCompactor, error) {
+	instruction := agent.Instruction
 	if config.override.Instruction != "" {
 		instruction = config.override.Instruction
 	}
 	// Every Run has its Session compacted when the provider refuses a request
 	// as too long, and past the ceiling when there is one.
-	auto := compaction.AutoCompact(s, r.recaps.carry(compactorFor(spec), s))
+	auto := compaction.AutoCompact(s, r.recaps.carry(compactorFor(agent), s))
 	options := []core.SessionOption{
-		core.WithModel(spec.Model),
+		core.WithModel(agent.Model),
 		core.WithInstruction(instruction),
 		core.WithTranscript(sessionTranscript(s, config.writer)),
-		core.WithContextBuilder(contextBuilderOf(spec)),
+		core.WithContextBuilder(contextBuilderOf(agent)),
 		core.WithCacheKey(sessionCacheKey(s)),
-		core.WithSampling(spec.Sampling),
+		core.WithSampling(agent.Sampling),
 		core.WithExtension(auto),
 	}
-	for _, extension := range spec.Extensions {
+	for _, extension := range agent.Extensions {
 		options = append(options, core.WithExtension(extension))
 	}
-	for _, set := range spec.ToolSets {
+	for _, set := range agent.ToolSets {
 		options = append(options, toolSetOption(set))
 	}
-	if spec.ToolSearcher != nil {
-		options = append(options, core.WithToolSearcher(spec.ToolSearcher))
+	if agent.ToolSearcher != nil {
+		options = append(options, core.WithToolSearcher(agent.ToolSearcher))
 	}
-	source := &sessionTools{spec: spec, session: s}
-	if len(spec.PickSources) > 0 {
+	source := &sessionTools{agent: agent, session: s}
+	if len(agent.PickSources) > 0 {
 		options = append(options, core.WithPickSource(pickedTools{source}))
 	}
-	options = append(options, readBackOptions(spec, r.readBack(spec, s))...)
+	options = append(options, readBackOptions(agent, r.readBack(agent, s))...)
 	options = append(options, core.WithToolSource(source),
 		// A Tool switched off for the Session is never found by pick nor run by call.
 		core.WithToolFilter(source.active))
-	if spec.MaxEffect != models.ToolEffectUnspecified {
-		options = append(options, core.WithMaxEffect(spec.MaxEffect))
+	if agent.MaxEffect != models.ToolEffectUnspecified {
+		options = append(options, core.WithMaxEffect(agent.MaxEffect))
 	}
-	if spec.Limits != nil {
-		options = append(options, core.WithLimits(*spec.Limits))
+	if agent.Limits != nil {
+		options = append(options, core.WithLimits(*agent.Limits))
 	}
 	options = append(options, extra...)
 	live, err := core.NewSession(ctx, options...)
@@ -103,9 +103,9 @@ func sessionTranscript(s *record.Record, writer *store.Writer) core.Transcript {
 
 // contextBuilderOf is the profile's ContextBuilder, or the full history when
 // it sets none.
-func contextBuilderOf(spec profile.AgentProfile) core.ContextBuilder {
-	if spec.ContextBuilder != nil {
-		return spec.ContextBuilder
+func contextBuilderOf(agent profile.AgentProfile) core.ContextBuilder {
+	if agent.ContextBuilder != nil {
+		return agent.ContextBuilder
 	}
 	return core.FullHistoryContext()
 }

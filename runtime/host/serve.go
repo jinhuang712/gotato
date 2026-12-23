@@ -40,9 +40,9 @@ type runState struct {
 	// feed is the Feed of the Record, or the Run's own when it is not saved.
 	feed  *feedUse
 	track tracker
-	// spec is the AgentProfile the Run runs, set once it is known. A Run that
+	// agent is the AgentProfile the Run runs, set once it is known. A Run that
 	// builds a new Session knows it from the start.
-	spec *profile.AgentProfile
+	agent *profile.AgentProfile
 
 	out    RunResponse
 	runErr error
@@ -166,7 +166,7 @@ func (st *runState) startRun(ctx, runCtx context.Context) (*core.Session, *compa
 		}
 		handle.abortIfStopped()
 	})
-	live, auto, err := r.buildSession(runCtx, *st.spec, st.s, buildConfig{writer: st.writer()},
+	live, auto, err := r.buildSession(runCtx, *st.agent, st.s, buildConfig{writer: st.writer()},
 		onRunStart, withFeed(st.feed.Feed), withInbox(handle.inbox), withRequestID(st.request.RequestID), withDeferToolSets())
 	if err != nil {
 		return nil, nil, err
@@ -192,7 +192,7 @@ func (st *runState) queueWaiting(ctx context.Context, live *core.Session) {
 	if !st.follows && !st.request.Continue {
 		// A message that starts a Run after a long absence is followed by
 		// a notice with the time.
-		st.r.queueTimeAway(ctx, *st.spec, st.s, live)
+		st.r.queueTimeAway(ctx, *st.agent, st.s, live)
 	}
 	fillInbox(live, kept)
 }
@@ -204,7 +204,7 @@ func (st *runState) queueWaiting(ctx context.Context, live *core.Session) {
 func (st *runState) promptWithDeadline(ctx context.Context, live *core.Session) (core.RunResult, error) {
 	runDeadline := st.request.Timeout
 	if runDeadline == 0 {
-		runDeadline = st.spec.RunTimeout
+		runDeadline = st.agent.RunTimeout
 	}
 	if runDeadline == 0 {
 		runDeadline = profile.DefaultRunTimeout

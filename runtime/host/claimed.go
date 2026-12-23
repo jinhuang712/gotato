@@ -30,8 +30,8 @@ type claimed struct {
 	from *warm.Entry[*warmCopy]
 	// before counts what the Writer wrote before the claim, for earlier Runs.
 	before store.WriteStats
-	// spec is the AgentProfile the Session ran with, for its warm copy.
-	spec *profile.AgentProfile
+	// agent is the AgentProfile the Session ran with, for its warm copy.
+	agent *profile.AgentProfile
 
 	over bool
 	err  error
@@ -140,14 +140,14 @@ func (c *claimed) delete(ctx context.Context) error {
 
 // agentProfile is the AgentProfile the Session runs now, looked up once.
 func (c *claimed) agentProfile(ctx context.Context) (profile.AgentProfile, error) {
-	if c.spec == nil {
-		spec, err := c.r.agentOf(ctx, c.writer.Record())
+	if c.agent == nil {
+		agent, err := c.r.agentOf(ctx, c.writer.Record())
 		if err != nil {
-			return spec, err
+			return agent, err
 		}
-		c.spec = &spec
+		c.agent = &agent
 	}
-	return *c.spec, nil
+	return *c.agent, nil
 }
 
 // keep keeps the released Session in memory: where it lies when it never left
@@ -157,14 +157,14 @@ func (c *claimed) keep(ctx context.Context) {
 	if c.from != nil && c.r.warm.Get(c.from.ID) == c.from {
 		return
 	}
-	spec, err := c.agentProfile(ctx)
+	agent, err := c.agentProfile(ctx)
 	if err != nil {
 		if c.from == nil {
 			return
 		}
-		spec = c.from.Value.spec
+		agent = c.from.Value.agent
 	}
-	if why := c.r.keepWarm(c.writer, spec); why != "" {
+	if why := c.r.keepWarm(c.writer, agent); why != "" {
 		c.leave(why)
 	}
 }

@@ -87,28 +87,28 @@ func (r *Runner) CreateSession(ctx context.Context, request CreateSessionRequest
 }
 
 // newSession builds a Session bound to an AgentProfile, without saving it: the
-// request's Agent, or the default; and, for a Run of a TaskSpec, the TaskSpec's
+// one called name, or the default; and, for a Run of a TaskSpec, the TaskSpec's
 // own AgentProfile as the TaskSpec narrows it, with the TaskSpec kept in the
 // Session's metadata. A profile that is not there fails before the Session
 // exists.
-func (r *Runner) newSession(ctx context.Context, agent string, task *taskRun, metadata map[string]string, options ...record.Option) (*record.Record, profile.AgentProfile, error) {
-	var spec profile.AgentProfile
+func (r *Runner) newSession(ctx context.Context, name string, task *taskRun, metadata map[string]string, options ...record.Option) (*record.Record, profile.AgentProfile, error) {
+	var agent profile.AgentProfile
 	var err error
 	if task != nil {
-		spec, err = r.narrowed(ctx, task.spec)
+		agent, err = r.narrowed(ctx, task.spec)
 	} else {
-		spec, err = r.agentNamed(ctx, agent)
+		agent, err = r.agentNamed(ctx, name)
 	}
 	if err != nil {
 		return nil, profile.AgentProfile{}, err
 	}
 	s := record.New(options...)
 	setAll(s, metadata)
-	s.Set(metaAgent, spec.Name)
+	s.Set(metaAgent, agent.Name)
 	if task != nil {
 		s.Set(metaTask, task.snapshot)
 	}
-	return s, spec, nil
+	return s, agent, nil
 }
 
 // DeleteSession removes a Session under the Session lock, so a Run in flight

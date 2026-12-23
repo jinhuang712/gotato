@@ -24,11 +24,11 @@ func (r *Runner) Inspect(ctx context.Context, sessionID string, config InspectCo
 	if err != nil {
 		return record.Report{}, storeFailureOf(ctx, err)
 	}
-	spec, err := r.agentOf(ctx, s)
+	agent, err := r.agentOf(ctx, s)
 	if err != nil {
 		return record.Report{}, err
 	}
-	inspection, auto, err := r.inspectNext(ctx, spec, s, config)
+	inspection, auto, err := r.inspectNext(ctx, agent, s, config)
 	if err != nil {
 		return record.Report{}, err
 	}
