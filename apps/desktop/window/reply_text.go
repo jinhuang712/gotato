@@ -47,7 +47,8 @@ type blockWords struct {
 	inlines  []parser.Inline
 }
 
-// text is the words with the line breaks the reply asks for.
+// text is the words with the line breaks as they were written: a recap has a
+// title on a line of its own, which a space would run into the text.
 func (w blockWords) text() string {
 	if w.verbatim {
 		return strings.TrimSuffix(w.lines, "\n")
@@ -55,7 +56,7 @@ func (w blockWords) text() string {
 	var text strings.Builder
 	from := 0
 	for i, inline := range w.inlines {
-		if inline.Kind == parser.LineBreak {
+		if inline.Kind == parser.LineBreak || inline.Kind == parser.SoftBreak {
 			text.WriteString(parser.PlainText(w.inlines[from:i]))
 			text.WriteByte('\n')
 			from = i + 1

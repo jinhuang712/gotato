@@ -18,7 +18,7 @@ func TestPlainTextOfABlock(t *testing.T) {
 		"code in a list":         {"- run\n  ```\n  a\n    b\n  ```\n- end", "- run\n  a\n    b\n- end"},
 		"a list below its line":  {"All done:\n- see `a.go`", "All done:\n- see a.go"},
 		"a table":                {"| a | b |\n|---|---|\n| 1 | **2** |\n\nend", "a\tb\n1\t2\n\nend"},
-		"line breaks":            {"soft\nbreak  \nhard", "soft break\nhard"},
+		"line breaks":            {"soft\nbreak  \nhard", "soft\nbreak\nhard"},
 		"a link and a picture":   {"[the docs](https://x.y) ![alt](p.png)", "the docs alt"},
 		"nothing":                {" \n", ""},
 	} {
