@@ -72,7 +72,7 @@ func (a *App) contextJSON(cv *conversation) string {
 	requests := state.Requests()
 	r.Totals = timeline.Sum(requests)
 	r.CacheRate = timeline.CacheRate(r.Totals)
-	if cost, ok := a.spent(requests); ok {
+	if cost, ok := a.usage.spent(requests); ok {
 		r.CostUSD = &cost
 	}
 	if speed, ok := timeline.AverageSpeed(requests); ok {

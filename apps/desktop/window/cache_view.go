@@ -37,7 +37,7 @@ func (a *App) newCacheView() *cacheView {
 		a: a, last: ui.NewSignal(0), rings: ui.NewSignal(true),
 		menu: ui.NewSignal(false), list: ui.NewSignal(false), notes: ui.NewSignal(false),
 	}
-	v.series = ui.NewMemo(func() *cacheSeries { return a.cacheSeriesOf(a.usage.requests.Get()) })
+	v.series = ui.NewMemo(func() *cacheSeries { return a.usage.cacheSeriesOf(a.usage.requests.Get()) })
 	v.shown = ui.NewMemo(func() *cacheShown { return v.series.Get().within(v.last.Get()) })
 	v.plot = ui.NewMemo(func() *cachePlot { return newCachePlot(v.shown.Get()) })
 	v.cursor = newTrendPointer(func(number int) bool { return v.shown.Get().find(number) >= 0 })

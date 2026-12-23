@@ -48,7 +48,7 @@ func TestCacheIsNothingWhileNoRequestUsedTheCache(t *testing.T) {
 		"no cache":  {cachedTurn(turnSpec{number: 1, model: "p/alpha", input: 1000}), cachedTurn(turnSpec{number: 2, model: "p/alpha", minutes: 1, input: 1200})},
 		"in flight": {{Number: 1}},
 	} {
-		if got, ok := a.cacheOf(cacheFacts{Requests: requests, Now: start}); ok {
+		if got, ok := a.usage.cacheOf(cacheFacts{Requests: requests, Now: start}); ok {
 			t.Errorf("%s: %+v", name, got)
 		}
 	}
@@ -64,7 +64,7 @@ func TestCacheKindsAndCurve(t *testing.T) {
 		requests = append(requests, cachedTurn(turnSpec{number: n, model: "p/alpha", minutes: float64(n), input: 1000, read: uint64(n * 10), write: 100}))
 	}
 	requests = slices.Insert(requests, 20, timeline.TurnUsage{Model: "p/alpha", Usage: models.Usage{InputTokens: 5000, CacheReadTokens: 4000}})
-	got, ok := a.cacheOf(cacheFacts{Requests: requests, Now: start})
+	got, ok := a.usage.cacheOf(cacheFacts{Requests: requests, Now: start})
 	if !ok {
 		t.Fatal("no cache")
 	}
@@ -111,7 +111,7 @@ func TestCacheMisses(t *testing.T) {
 		{"went back and read little", []timeline.TurnUsage{first, grown, cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 6000, read: 2000, write: 4000})}, 1},
 		{"two misses", []timeline.TurnUsage{first, cachedTurn(turnSpec{number: 2, model: "p/alpha", minutes: 1, input: 10000, write: 10000}), cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 10000, write: 10000})}, 2},
 	} {
-		got, ok := a.cacheOf(cacheFacts{Requests: c.turns, Now: start})
+		got, ok := a.usage.cacheOf(cacheFacts{Requests: c.turns, Now: start})
 		if !ok {
 			t.Errorf("%s: no cache", c.name)
 			continue
@@ -148,7 +148,7 @@ func TestCacheWhyTheLastMissHappened(t *testing.T) {
 		{"setup not known", []timeline.TurnUsage{before, cachedTurn(turnSpec{number: 2, model: "p/alpha", minutes: 1, input: 10000, write: 10000})}, ""},
 		{"nothing explains it", []timeline.TurnUsage{before, missed("p/alpha", 1, 100)}, ""},
 	} {
-		got, ok := a.cacheOf(cacheFacts{Requests: c.requests, Now: start})
+		got, ok := a.usage.cacheOf(cacheFacts{Requests: c.requests, Now: start})
 		if !ok || got.Misses != 1 || got.Why != c.want {
 			t.Errorf("%s: %d misses because %q (cache %v), want one because %q", c.name, got.Misses, got.Why, ok, c.want)
 		}
@@ -156,7 +156,7 @@ func TestCacheWhyTheLastMissHappened(t *testing.T) {
 	// The reason of the last miss is told, not that of an earlier one.
 	healthy := cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 12000, read: 10000, write: 2000})
 	again := cachedTurn(turnSpec{number: 4, model: "p/alpha", minutes: 3, input: 12000, write: 12000})
-	if got, _ := a.cacheOf(cacheFacts{Requests: []timeline.TurnUsage{before, missed("p/beta", 1, 100), healthy, again}, Now: start}); got.Misses != 2 || got.Why != "" {
+	if got, _ := a.usage.cacheOf(cacheFacts{Requests: []timeline.TurnUsage{before, missed("p/beta", 1, 100), healthy, again}, Now: start}); got.Misses != 2 || got.Why != "" {
 		t.Errorf("two misses: %d because %q, want 2 and no reason", got.Misses, got.Why)
 	}
 }
@@ -180,7 +180,7 @@ func TestCacheSaved(t *testing.T) {
 		// alpha saves 10000 tokens read at 3 less 0.3 per million, $0.027, and
 		// loses 10000 written at 3.75 less 3, $0.0075; read 11000, it saves $0.0297. beta, at the tier above
 		// 5000 tokens, saves 6000 read at 2 less 0.2, $0.0108.
-		got, ok := a.cacheOf(cacheFacts{Requests: c.requests, Now: start})
+		got, ok := a.usage.cacheOf(cacheFacts{Requests: c.requests, Now: start})
 		if !ok || got.Saved != c.want {
 			t.Errorf("%s: saved %q (cache %v), want %q", name, got.Saved, ok, c.want)
 		}
@@ -219,7 +219,7 @@ func TestCacheEnds(t *testing.T) {
 		{"no start known", []timeline.TurnUsage{{Number: 1, Model: "p/alpha", Usage: models.Usage{InputTokens: 9}}}, false, at(11), cacheEnd{}},
 		{"nothing used", []timeline.TurnUsage{{Number: 1, Model: "p/alpha"}}, false, at(11), cacheEnd{}},
 	} {
-		if got := a.cacheEnds(cacheFacts{Requests: c.requests, Compacted: c.compacted, Now: c.now}); got != c.want {
+		if got := a.usage.cacheEnds(cacheFacts{Requests: c.requests, Compacted: c.compacted, Now: c.now}); got != c.want {
 			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
 		}
 	}

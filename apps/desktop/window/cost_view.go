@@ -42,7 +42,7 @@ func (a *App) newCostView(cv *conversation) *costView {
 		a: a, cv: cv, open: ui.NewSignal(0), shown: ui.NewSignal(costReveal{}),
 		highest: ui.NewSignal(false), tools: ui.NewSignal(false), notes: ui.NewSignal(false),
 	}
-	v.series = ui.NewMemo(func() *costSeries { return a.costSeriesOf(a.usage.requests.Get()) })
+	v.series = ui.NewMemo(func() *costSeries { return a.usage.costSeriesOf(a.usage.requests.Get()) })
 	v.plot = ui.NewMemo(func() *costPlot { return newCostPlot(v.series.Get()) })
 	v.order = ui.NewMemoFunc(func() []int {
 		if v.highest.Get() {

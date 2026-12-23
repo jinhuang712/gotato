@@ -31,7 +31,7 @@ func TestRatesOf(t *testing.T) {
 		return models
 	})
 	for model, want := range map[string]bool{pricedModel: true, pricedModel + "-20261101": true, "claude-opus-5-5": false, "": false} {
-		if _, ok := a.ratesOf(model); ok != want {
+		if _, ok := a.usage.ratesOf(model); ok != want {
 			t.Errorf("ratesOf(%q) found %v, want %v", model, ok, want)
 		}
 	}
@@ -39,10 +39,10 @@ func TestRatesOf(t *testing.T) {
 		{Model: pricedModel, Usage: models.Usage{InputTokens: 10, OutputTokens: 1}},
 		{Model: "claude-opus-5-5", Usage: models.Usage{InputTokens: 10}},
 	}
-	if _, ok := a.spent(turns); ok {
+	if _, ok := a.usage.spent(turns); ok {
 		t.Error("a conversation with a request that has no rates has a cost")
 	}
-	if _, ok := a.spent(turns[:1]); !ok {
+	if _, ok := a.usage.spent(turns[:1]); !ok {
 		t.Error("a conversation whose requests all have rates has no cost")
 	}
 }

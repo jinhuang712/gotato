@@ -97,7 +97,7 @@ type cacheFacts struct {
 // cacheOf turns the requests of a conversation into what the Cache card shows
 // at a time. It reports false while no request read from or wrote to the
 // cache, as a provider that reports no cache has nothing to show.
-func (a *App) cacheOf(f cacheFacts) (cacheSummary, bool) {
+func (u *usage) cacheOf(f cacheFacts) (cacheSummary, bool) {
 	requests := f.Requests
 	total := timeline.Sum(requests)
 	if total.CacheReadTokens+total.CacheWriteTokens == 0 {
@@ -108,13 +108,13 @@ func (a *App) cacheOf(f cacheFacts) (cacheSummary, bool) {
 		Rate:  timeline.CacheRate(total),
 		Kinds: cacheKinds(total),
 		Curve: cacheCurve(requests, turns),
-		Saved: a.savedText(requests),
-		Ends:  a.cacheEnds(f),
+		Saved: u.savedText(requests),
+		Ends:  u.cacheEnds(f),
 	}
 	missed := misses(requests, turns)
 	out.Misses = len(missed)
 	if len(missed) > 0 {
-		out.Why = a.whyMissed(requests, missed[len(missed)-1])
+		out.Why = u.whyMissed(requests, missed[len(missed)-1])
 	}
 	return out, true
 }
@@ -186,7 +186,7 @@ func misses(requests []timeline.TurnUsage, turns []int) []int {
 // could, from the first of these that holds: the model changed, a compaction
 // came between, the Turn came after the provider let the cache go, or the
 // instruction and the definitions of the Tools differ; "" when none holds.
-func (a *App) whyMissed(requests []timeline.TurnUsage, i int) string {
+func (u *usage) whyMissed(requests []timeline.TurnUsage, i int) string {
 	turn := requests[i]
 	// The requests of compactions between the two Turns come before the Turn.
 	at, compacted := i-1, turn.Compacted
@@ -197,7 +197,7 @@ func (a *App) whyMissed(requests []timeline.TurnUsage, i int) string {
 		return ""
 	}
 	before := requests[at]
-	minutes := a.cacheMinutes(turn.Model)
+	minutes := u.cacheMinutes(turn.Model)
 	switch {
 	case before.Model != "" && turn.Model != "" && before.Model != turn.Model:
 		return whyModel
@@ -217,21 +217,21 @@ func anyModel(contract.ModelInfo) bool { return true }
 
 // cacheMinutes is how long the provider of the model a reply names keeps the
 // prompt cache. Zero is not known.
-func (a *App) cacheMinutes(model string) int {
-	m, _ := a.modelNamed(model, anyModel)
+func (u *usage) cacheMinutes(model string) int {
+	m, _ := u.a.modelNamed(model, anyModel)
 	return m.CacheMinutes
 }
 
 // savedText says what the cache saved on the conversation, or nothing while
 // its cost is not known. Until what was written is read, the cache costs more
 // than it saves.
-func (a *App) savedText(requests []timeline.TurnUsage) string {
-	if _, known := a.spent(requests); !known {
+func (u *usage) savedText(requests []timeline.TurnUsage) string {
+	if _, known := u.spent(requests); !known {
 		return ""
 	}
 	saved := 0.0
 	for _, t := range requests {
-		if rates, ok := a.ratesOf(t.Model); ok {
+		if rates, ok := u.ratesOf(t.Model); ok {
 			saved += timeline.Saved(t.Usage, rates)
 		}
 	}
@@ -248,7 +248,7 @@ func (a *App) savedText(requests []timeline.TurnUsage) string {
 // its usage. A compaction since that request ended the cache, as the next
 // request sends another prompt, and the card says "Compacted" and not
 // "Expired", which is for the time that ran out.
-func (a *App) cacheEnds(f cacheFacts) cacheEnd {
+func (u *usage) cacheEnds(f cacheFacts) cacheEnd {
 	requests := f.Requests
 	at := lastSent(requests)
 	if at < 0 {
@@ -258,7 +258,7 @@ func (a *App) cacheEnds(f cacheFacts) cacheEnd {
 	if f.Compacted || last.Number == 0 || slices.ContainsFunc(requests[at+1:], func(t timeline.TurnUsage) bool { return t.Compacted }) {
 		return cacheEnd{Known: true, Text: endsCompacted}
 	}
-	minutes := a.cacheMinutes(last.Model)
+	minutes := u.cacheMinutes(last.Model)
 	if minutes <= 0 || last.StartedAt.IsZero() {
 		return cacheEnd{}
 	}

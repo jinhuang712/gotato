@@ -137,7 +137,7 @@ func TestUsageCountsTheRequestOfACompaction(t *testing.T) {
 		t.Errorf("the total of fresh input = %s, want %s", got, want)
 	}
 	want := float64(turns)*timeline.Cost(sampleTurnUsage, sonnetRates) + float64(recaps)*timeline.Cost(sampleRecapUsage, sonnetRates)
-	if got, ok := a.spent(state.Requests()); !ok || money(got) != money(want) {
+	if got, ok := a.usage.spent(state.Requests()); !ok || money(got) != money(want) {
 		t.Errorf("spent = %s %v, want %s", money(got), ok, money(want))
 	}
 	if state.Context().Usage != sampleTurnUsage || len(state.Turns()) != int(turns) {

@@ -78,14 +78,14 @@ func TestCacheSeriesLeavesOut(t *testing.T) {
 		cachedTurn(turnSpec{number: 1, model: "p/alpha", input: 1000, write: 900}), {Model: "p/alpha", Usage: models.Usage{InputTokens: 5000, CacheReadTokens: 4000}},
 		cachedTurn(turnSpec{number: 2, model: "p/alpha", minutes: 1, input: 1000}), {Number: 3},
 	}
-	series := a.cacheSeriesOf(requests)
+	series := a.usage.cacheSeriesOf(requests)
 	if got := numbers(series.replies); !slices.Equal(got, []int{1, 2}) || series.replies[1].why != whyCompact {
 		t.Errorf("the replies are %v, and the last missed because %q", got, series.replies[1].why)
 	}
-	if none := a.cacheSeriesOf([]timeline.TurnUsage{cachedTurn(turnSpec{number: 1, model: "p/alpha", input: 1000})}); none.used || !series.used {
+	if none := a.usage.cacheSeriesOf([]timeline.TurnUsage{cachedTurn(turnSpec{number: 1, model: "p/alpha", input: 1000})}); none.used || !series.used {
 		t.Error("the series does not say whether the cache was used")
 	}
-	if empty := newCachePlot(a.cacheSeriesOf(nil).within(0)); empty.number(0.5) != 0 || empty.rate() != 0 {
+	if empty := newCachePlot(a.usage.cacheSeriesOf(nil).within(0)); empty.number(0.5) != 0 || empty.rate() != 0 {
 		t.Error("no replies have a reply under the pointer")
 	}
 }
@@ -129,8 +129,8 @@ func TestCacheFiguresCountCompactions(t *testing.T) {
 		turn(0, models.Usage{InputTokens: 900, CacheReadTokens: 700}),
 		turn(3, models.Usage{InputTokens: 500, CacheReadTokens: 100}),
 	}
-	card, ok := a.cacheOf(cacheFacts{Requests: requests})
-	series := a.cacheSeriesOf(requests)
+	card, ok := a.usage.cacheOf(cacheFacts{Requests: requests})
+	series := a.usage.cacheSeriesOf(requests)
 	all := series.within(0)
 	if !ok || all.input != 4400 || all.split != card.Kinds || all.rate() != card.Rate {
 		t.Errorf("the view splits %d as %+v, the card says %+v", all.input, all.split, card.Kinds)

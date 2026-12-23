@@ -121,10 +121,9 @@ func withReplyOutput(requests []timeline.TurnUsage, reply replyOutput) []timelin
 
 // followSpeed tracks measurements separately from the live estimate so a
 // delta does not recompute the historical curve.
-func (a *App) followSpeed() {
-	u := &a.usage
+func (u *usage) followSpeed() {
 	reply := ui.NewMemo(func() replyOutput {
-		if cv := a.conv(); cv != nil {
+		if cv := u.a.conv(); cv != nil {
 			cv.state()
 			return cv.replyOutput
 		}
@@ -138,7 +137,7 @@ func (a *App) followSpeed() {
 		return &sum
 	}, samePtr[speedSummary])
 	live := ui.NewMemo(func() timeline.LiveSpeed {
-		if cv := a.conv(); cv != nil {
+		if cv := u.a.conv(); cv != nil {
 			return cv.state().LiveSpeed()
 		}
 		return timeline.LiveSpeed{}

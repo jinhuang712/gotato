@@ -8,8 +8,8 @@ import (
 )
 
 // turnCost is what one request cost, when its model has rates.
-func (a *App) turnCost(t timeline.TurnUsage) (float64, bool) {
-	rates, ok := a.ratesOf(t.Model)
+func (u *usage) turnCost(t timeline.TurnUsage) (float64, bool) {
+	rates, ok := u.ratesOf(t.Model)
 	if !ok {
 		return 0, false
 	}
@@ -17,8 +17,8 @@ func (a *App) turnCost(t timeline.TurnUsage) (float64, bool) {
 }
 
 // splitOf is what one request cost by kind of token, when its model has rates.
-func (a *App) splitOf(t timeline.TurnUsage) (timeline.CostSplit, bool) {
-	rates, ok := a.ratesOf(t.Model)
+func (u *usage) splitOf(t timeline.TurnUsage) (timeline.CostSplit, bool) {
+	rates, ok := u.ratesOf(t.Model)
 	if !ok {
 		return timeline.CostSplit{}, false
 	}
@@ -27,13 +27,13 @@ func (a *App) splitOf(t timeline.TurnUsage) (timeline.CostSplit, bool) {
 
 // spent is what the conversation cost so far. It is known only when every
 // request that used tokens has rates.
-func (a *App) spent(turns []timeline.TurnUsage) (float64, bool) {
+func (u *usage) spent(turns []timeline.TurnUsage) (float64, bool) {
 	total, known := 0.0, false
 	for _, t := range turns {
 		if t.Usage == (models.Usage{}) {
 			continue
 		}
-		cost, ok := a.turnCost(t)
+		cost, ok := u.turnCost(t)
 		if !ok {
 			return 0, false
 		}
@@ -64,10 +64,10 @@ func money(v float64) string {
 // costCells are the cost cell of each request and of the totals, and
 // whether the table has a cost column at all: none when no request has
 // rates. A total shows only when every request that used tokens has rates.
-func (a *App) costCells(turns []timeline.TurnUsage) (rows [][]string, total []string, priced bool) {
+func (u *usage) costCells(turns []timeline.TurnUsage) (rows [][]string, total []string, priced bool) {
 	rows = make([][]string, len(turns))
 	for i, t := range turns {
-		if v, ok := a.turnCost(t); ok {
+		if v, ok := u.turnCost(t); ok {
 			rows[i], priced = []string{money(v)}, true
 		}
 	}
@@ -80,7 +80,7 @@ func (a *App) costCells(turns []timeline.TurnUsage) (rows [][]string, total []st
 		}
 	}
 	total = []string{""}
-	if cost, ok := a.spent(turns); ok {
+	if cost, ok := u.spent(turns); ok {
 		total = []string{money(cost)}
 	}
 	return rows, total, true

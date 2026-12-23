@@ -21,8 +21,8 @@ func (a *App) modelNamed(model string, want func(contract.ModelInfo) bool) (cont
 }
 
 // ratesOf finds the rates of the model a reply names.
-func (a *App) ratesOf(model string) (contract.Rates, bool) {
-	m, ok := a.modelNamed(model, func(m contract.ModelInfo) bool { return m.Rates != nil })
+func (u *usage) ratesOf(model string) (contract.Rates, bool) {
+	m, ok := u.a.modelNamed(model, func(m contract.ModelInfo) bool { return m.Rates != nil })
 	if !ok {
 		return contract.Rates{}, false
 	}

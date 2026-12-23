@@ -103,7 +103,7 @@ func (r *cardRig) cachePoint(name string, i, n int) ui.Point {
 func recordCache(t *testing.T, inputs []models.Usage) *cacheSeries {
 	t.Helper()
 	a, cv := cacheApp(t, inputs)
-	return a.cacheSeriesOf(cv.state().Requests())
+	return a.usage.cacheSeriesOf(cv.state().Requests())
 }
 
 // numbers are the numbers of replies.

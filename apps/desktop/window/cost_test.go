@@ -63,7 +63,7 @@ func TestCostSplitsBySourceAndKind(t *testing.T) {
 		turnOf(1, "p/alpha", all, results(1000, "view", 100, "read", 200, "bash", 50, "web_fetch", 50, "web_search", 50, "grep", 100)),
 		{Model: "p/alpha", Usage: models.Usage{InputTokens: 2000, OutputTokens: 300}},
 	}
-	got, ok := a.costOf(requests)
+	got, ok := a.usage.costOf(requests)
 	if !ok {
 		t.Fatal("cost not known")
 	}
@@ -108,8 +108,8 @@ func TestCostKindsAndSourcesAddUpToTheTotal(t *testing.T) {
 		},
 		"nothing used yet": {turnOf(1, "p/bare", models.Usage{}, nil), turnOf(2, "p/alpha", small, nil)},
 	} {
-		got, ok := a.costOf(requests)
-		want, known := a.spent(requests)
+		got, ok := a.usage.costOf(requests)
+		want, known := a.usage.spent(requests)
 		if !ok || !known {
 			t.Errorf("%s: cost known %v, spent known %v", name, ok, known)
 			continue
@@ -133,7 +133,7 @@ func TestCostKindsAndSourcesAddUpToTheTotal(t *testing.T) {
 func TestCostSourcesKeepTheirOrder(t *testing.T) {
 	a := costApp()
 	u := models.Usage{InputTokens: 1000, OutputTokens: 10}
-	got, _ := a.costOf([]timeline.TurnUsage{
+	got, _ := a.usage.costOf([]timeline.TurnUsage{
 		{Model: "p/alpha", Usage: u},
 		turnOf(1, "p/alpha", u, results(1000, "web_fetch", 500, "view", 250)),
 	})
@@ -160,7 +160,7 @@ func TestCostIsNotKnownWithoutRates(t *testing.T) {
 		"no rates":      {turnOf(1, "p/alpha", used, nil), turnOf(2, "p/bare", used, nil)},
 		"unknown model": {turnOf(1, "elsewhere", used, nil)},
 	} {
-		if _, ok := a.costOf(requests); ok {
+		if _, ok := a.usage.costOf(requests); ok {
 			t.Errorf("%s: the cost is known", name)
 		}
 	}

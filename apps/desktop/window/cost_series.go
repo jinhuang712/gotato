@@ -67,8 +67,8 @@ type costSeries struct {
 	peak int
 }
 
-func (a *App) costSeriesOf(ledger []timeline.TurnUsage) *costSeries {
-	series := &costSeries{priced: true, saved: a.savedText(ledger)}
+func (u *usage) costSeriesOf(ledger []timeline.TurnUsage) *costSeries {
+	series := &costSeries{priced: true, saved: u.savedText(ledger)}
 	var after time.Time
 	for _, t := range ledger {
 		if t.Usage != (models.Usage{}) {
@@ -78,7 +78,7 @@ func (a *App) costSeriesOf(ledger []timeline.TurnUsage) *costSeries {
 			after = t.StartedAt
 		}
 	}
-	a.priceRequests(series)
+	u.priceRequests(series)
 	series.addUp()
 	return series
 }
@@ -91,10 +91,10 @@ func tokensOf(u models.Usage) [tokenKinds]uint64 {
 
 // priceRequests prices the requests whose model has rates, and names the models
 // that have none.
-func (a *App) priceRequests(series *costSeries) {
+func (u *usage) priceRequests(series *costSeries) {
 	for i := range series.requests {
 		r := &series.requests[i]
-		rates, known := a.ratesOf(r.turn.Model)
+		rates, known := u.ratesOf(r.turn.Model)
 		if !known {
 			series.priced = false
 			if !slices.Contains(series.unpriced, r.turn.Model) {

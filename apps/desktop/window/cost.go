@@ -66,15 +66,15 @@ func costSourceOf(tool string) int {
 
 // costOf splits what the requests of a conversation cost. It is not known
 // when some request that used tokens has no rates, as spent is not.
-func (a *App) costOf(requests []timeline.TurnUsage) (costSummary, bool) {
-	total, known := a.spent(requests)
+func (u *usage) costOf(requests []timeline.TurnUsage) (costSummary, bool) {
+	total, known := u.spent(requests)
 	if !known {
 		return costSummary{}, false
 	}
 	var kinds [costKinds]float64
 	var sources [costSources]float64
 	for _, t := range requests {
-		split, ok := a.splitOf(t)
+		split, ok := u.splitOf(t)
 		if !ok || t.Usage == (models.Usage{}) {
 			continue
 		}

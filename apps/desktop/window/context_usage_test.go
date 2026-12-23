@@ -26,7 +26,7 @@ func TestCostOnlyWithRates(t *testing.T) {
 		return append(models, contract.ModelInfo{ID: pricedModel, Rates: &sonnetRates})
 	})
 	r.tt.Frame()
-	total, ok := r.app.spent(cv.live.Peek().Turns())
+	total, ok := r.app.usage.spent(cv.live.Peek().Turns())
 	if !ok || total <= 0 {
 		t.Fatalf("spent = %v %v", total, ok)
 	}
@@ -92,7 +92,7 @@ func TestUsageOrderAndIdentity(t *testing.T) {
 	}
 	for i, req := range original {
 		cells := rows[len(requests)-i].cells
-		cost, ok := r.app.turnCost(req)
+		cost, ok := r.app.usage.turnCost(req)
 		if !ok || cells[0] != fmt.Sprint(req.Number) || cells[len(cells)-1] != money(cost) {
 			t.Fatalf("turn %d with cost %v rendered as %v", req.Number, cost, cells)
 		}

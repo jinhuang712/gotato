@@ -15,6 +15,8 @@ import (
 // numbers again only as they change, and a nil one says the card has nothing to
 // show.
 type usage struct {
+	// a is the App whose open conversation is counted.
+	a        *App
 	requests *ui.Memo[[]timeline.TurnUsage]
 	// replies is requests with the output of a reply whose Turn has not ended,
 	// which the speed is measured from.
@@ -38,6 +40,8 @@ type usage struct {
 	tick *ui.Signal[int]
 }
 
+func newUsage(a *App) usage { return usage{a: a} }
+
 // cacheFact is what the large card of the cache says besides the kinds of
 // input: how many Turns missed, why the last one did, and what the cache saved.
 type cacheFact struct {
@@ -58,26 +62,25 @@ func sameLedger(x, y timeline.Ledger) bool {
 
 // followUsage keeps what the open conversation cost and used, so that the cards
 // read it again as it changes and not on every Event.
-func (a *App) followUsage() {
-	u := &a.usage
+func (u *usage) follow() {
 	u.tick = ui.NewSignal(0)
 	u.requests = ui.NewMemoFunc(func() []timeline.TurnUsage {
-		if cv := a.conv(); cv != nil {
+		if cv := u.a.conv(); cv != nil {
 			return cv.state().Requests()
 		}
 		return nil
 	}, slices.Equal[[]timeline.TurnUsage])
 	u.cost = ui.NewMemoFunc(func() *costSummary {
-		if sum, ok := a.costOf(u.requests.Get()); ok {
+		if sum, ok := u.costOf(u.requests.Get()); ok {
 			return &sum
 		}
 		return nil
 	}, samePtr[costSummary])
-	u.cache = ui.NewMemoFunc(a.cacheNow, samePtr[cacheSummary])
-	a.followCache()
-	a.followSpeed()
+	u.cache = ui.NewMemoFunc(u.cacheNow, samePtr[cacheSummary])
+	u.followCache()
+	u.followSpeed()
 	ledger := ui.NewMemoFunc(func() timeline.Ledger {
-		if cv := a.conv(); cv != nil {
+		if cv := u.a.conv(); cv != nil {
 			return cv.state().Ledger()
 		}
 		return timeline.Ledger{}
@@ -88,14 +91,14 @@ func (a *App) followUsage() {
 
 // cacheNow is what the card of the cache shows at this time: nothing while no
 // request used the cache.
-func (a *App) cacheNow() *cacheSummary {
-	a.usage.tick.Get()
-	cv := a.conv()
+func (u *usage) cacheNow() *cacheSummary {
+	u.tick.Get()
+	cv := u.a.conv()
 	if cv == nil {
 		return nil
 	}
-	facts := cacheFacts{Requests: a.usage.requests.Get(), Compacted: cv.state().Compacted(), Now: a.cfg.Now()}
-	if sum, ok := a.cacheOf(facts); ok {
+	facts := cacheFacts{Requests: u.requests.Get(), Compacted: cv.state().Compacted(), Now: u.a.cfg.Now()}
+	if sum, ok := u.cacheOf(facts); ok {
 		return &sum
 	}
 	return nil
@@ -113,8 +116,7 @@ func cachePart[T comparable](cache *ui.Memo[*cacheSummary], part func(*cacheSumm
 }
 
 // followCache follows the parts of the cache that the card shows apart.
-func (a *App) followCache() {
-	u := &a.usage
+func (u *usage) followCache() {
 	u.ends = cachePart(u.cache, func(c *cacheSummary) cacheEnd { return c.Ends })
 	u.kinds = cachePart(u.cache, func(c *cacheSummary) [3]cacheKind { return c.Kinds })
 	u.facts = cachePart(u.cache, func(c *cacheSummary) cacheFact { return cacheFact{c.Misses, c.Why, c.Saved} })
@@ -164,22 +166,22 @@ func (u *usage) listed(name string) *ui.Memo[*usedCard] {
 // followCountdown sets one timer for the next change of the cache's countdown,
 // and none while the countdown stands still: a request that comes sets it
 // again at once, and the timer goes with the card that follows it.
-func (a *App) followCountdown() {
+func (u *usage) followCountdown() {
 	c := ui.Current()
 	cancel := func() {}
 	ui.OnCleanup(func() { cancel() })
 	ui.Watch(func() time.Time {
-		sum := a.usage.cache.Get()
+		sum := u.cache.Get()
 		if sum == nil || sum.Ends.Next == 0 {
 			return time.Time{}
 		}
-		return a.cfg.Now().Add(sum.Ends.Next)
+		return u.a.cfg.Now().Add(sum.Ends.Next)
 	}, func(at, _ time.Time) {
 		cancel()
 		cancel = func() {}
 		if at.IsZero() {
 			return
 		}
-		cancel = c.After(at.Sub(a.cfg.Now()), func() { a.usage.tick.Set(a.usage.tick.Peek() + 1) })
+		cancel = c.After(at.Sub(u.a.cfg.Now()), func() { u.tick.Set(u.tick.Peek() + 1) })
 	})
 }

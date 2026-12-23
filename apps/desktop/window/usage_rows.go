@@ -32,7 +32,7 @@ type usageRow struct {
 // usageRows are the rows of the usage table: the heads, one row per
 // request, and the totals.
 func (a *App) usageRows(requests []timeline.TurnUsage) []usageRow {
-	costs, totalCost, priced := a.costCells(requests)
+	costs, totalCost, priced := a.usage.costCells(requests)
 	heads := usageHeads[:len(usageHeads)-1]
 	if priced {
 		heads = usageHeads

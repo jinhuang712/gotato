@@ -19,7 +19,7 @@ func sameCost(x, y float64) bool { return math.Abs(x-y) < 1e-9 }
 func recordCosts(t *testing.T, steps []costStep) (*costSeries, *conversation) {
 	t.Helper()
 	a, cv := costViewApp(t, steps)
-	return a.costSeriesOf(cv.state().Requests()), cv
+	return a.usage.costSeriesOf(cv.state().Requests()), cv
 }
 
 // content is the amount of a content of a series, 0 for one that is not there.
@@ -57,9 +57,9 @@ func TestCostSeriesOfTheRecord(t *testing.T) {
 func TestCostTotalIsTheCards(t *testing.T) {
 	a, cv := costViewApp(t, compactedRecord())
 	ledger := cv.state().Requests()
-	card, known := a.costOf(ledger)
-	spent, _ := a.spent(ledger)
-	series := a.costSeriesOf(ledger)
+	card, known := a.usage.costOf(ledger)
+	spent, _ := a.usage.spent(ledger)
+	series := a.usage.costSeriesOf(ledger)
 	if !known || series.total != card.Total || series.total != spent {
 		t.Fatalf("the view says %v, the card %v, the ledger %v", series.total, card.Total, spent)
 	}
@@ -133,7 +133,7 @@ func TestCostContents(t *testing.T) {
 		"price tier":  {[]timeline.TurnUsage{turnOf(1, "p/beta", large, sized)}, 0.5, 0.2, 0.3, 0, (1900*2 + 7000*0.2 + 100*2.5) / 1e6, []string{"Read", "Bash"}},
 		"outweighing": {[]timeline.TurnUsage{turnOf(1, "p/alpha", small, heavy)}, 1, 0, 0, 0, (2500*3 + 1000*0.3 + 500*3.75) / 1e6, []string{"Read", "View"}},
 	} {
-		series := a.costSeriesOf(c.ledger)
+		series := a.usage.costSeriesOf(c.ledger)
 		got := []float64{series.content(contentResults), series.content(contentInstructions), series.content(contentHistory), series.content(contentUser), series.content(contentOutput)}
 		want := []float64{c.tools * c.of, c.instructions * c.of, c.history * c.of, c.user * c.of, series.amounts[tokenOutput]}
 		if !slices.EqualFunc(got, want, sameCost) {
@@ -156,7 +156,7 @@ func TestCostContents(t *testing.T) {
 func TestCostUserInputAndHistoryAddUp(t *testing.T) {
 	a, cv := costViewApp(t, compactedRecord())
 	ledger := cv.state().Requests()
-	parted := a.costSeriesOf(ledger)
+	parted := a.usage.costSeriesOf(ledger)
 	whole := slices.Clone(ledger)
 	for i, turn := range whole {
 		if turn.Request != nil {
@@ -165,7 +165,7 @@ func TestCostUserInputAndHistoryAddUp(t *testing.T) {
 			whole[i].Request = &sizes
 		}
 	}
-	joined := a.costSeriesOf(whole)
+	joined := a.usage.costSeriesOf(whole)
 	if joined.content(contentUser) != 0 || parted.content(contentUser) == 0 || parted.total != joined.total {
 		t.Fatalf("user input %v and %v, totals %v and %v", parted.content(contentUser), joined.content(contentUser), parted.total, joined.total)
 	}
@@ -195,7 +195,7 @@ func TestCostToolsAreCounted(t *testing.T) {
 func TestCostWithoutRates(t *testing.T) {
 	a := costApp()
 	used := models.Usage{InputTokens: 1000, CacheReadTokens: 600, OutputTokens: 50}
-	series := a.costSeriesOf([]timeline.TurnUsage{turnOf(1, "p/alpha", used, nil), turnOf(2, "p/bare", used, nil), {Number: 3}})
+	series := a.usage.costSeriesOf([]timeline.TurnUsage{turnOf(1, "p/alpha", used, nil), turnOf(2, "p/bare", used, nil), {Number: 3}})
 	if series.priced || series.total != 2100 || series.text(series.total) != "2,100" || series.saved != "" || len(series.requests) != 2 {
 		t.Errorf("the series is %+v", series)
 	}
@@ -209,7 +209,7 @@ func TestCostWithoutRates(t *testing.T) {
 	if text := view.unpricedText([]string{"", "x", "y"}); !strings.Contains(text, "a model that was not named and 2 other models") {
 		t.Errorf("the view says %q", text)
 	}
-	if none := a.costSeriesOf([]timeline.TurnUsage{{Number: 1}}); len(none.requests) != 0 || none.total != 0 || len(newCostPlot(none).columns(500)) != 0 {
+	if none := a.usage.costSeriesOf([]timeline.TurnUsage{{Number: 1}}); len(none.requests) != 0 || none.total != 0 || len(newCostPlot(none).columns(500)) != 0 {
 		t.Errorf("a reply not answered yet is a request: %+v", none)
 	}
 }

@@ -35,7 +35,7 @@ var cacheNotes = []string{
 
 // page builds the whole view.
 func (v *cacheView) page() {
-	v.a.followCountdown()
+	v.a.usage.followCountdown()
 	trendPage("cache", cacheStacked, v.main, func(charts ui.Element) {
 		ui.Show(func() bool { return v.list.Get() && !v.empty() }, func() { v.missList(charts) })
 	})
@@ -130,7 +130,7 @@ func (v *cacheView) figures(f cacheFigures) {
 // on the requests of the range, each while it is known.
 func (v *cacheView) ending() {
 	a := v.a
-	saved := ui.NewMemo(func() string { return a.savedText(v.shown.Get().requests) })
+	saved := ui.NewMemo(func() string { return a.usage.savedText(v.shown.Get().requests) })
 	ui.Show(func() bool { return a.usage.ends.Get().Known || saved.Get() != "" }, func() {
 		ui.Row().Key("ending").Style(s.Wrap(true), s.Gap(cacheEndApart), s.GapY(gapTight), s.NoShrink(true), s.Margin(0, 0, cacheEndUnder, 0)).Children(func() {
 			ui.DynamicOn(a.usage.ends.Get, v.endsLine)

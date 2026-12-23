@@ -42,7 +42,7 @@ type cacheSeries struct {
 	used, writes bool
 }
 
-func (a *App) cacheSeriesOf(requests []timeline.TurnUsage) *cacheSeries {
+func (u *usage) cacheSeriesOf(requests []timeline.TurnUsage) *cacheSeries {
 	turns := usedTurns(requests)
 	missed := misses(requests, turns)
 	total := timeline.Sum(requests)
@@ -50,7 +50,7 @@ func (a *App) cacheSeriesOf(requests []timeline.TurnUsage) *cacheSeries {
 	for n, i := range turns {
 		r := cacheReply{turn: requests[i], kinds: cacheKinds(requests[i].Usage), at: i}
 		if slices.Contains(missed, i) {
-			r.missed, r.why, r.before = true, a.whyMissed(requests, i), series.replies[n-1].rate()
+			r.missed, r.why, r.before = true, u.whyMissed(requests, i), series.replies[n-1].rate()
 		}
 		series.replies = append(series.replies, r)
 	}

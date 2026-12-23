@@ -249,6 +249,7 @@ func (a *App) initViews() {
 	a.compose = newComposerView(a)
 	a.thumbs = newThumbs()
 	a.lift = newLifting(a)
+	a.usage = newUsage(a)
 	a.cards = newCardsView(a)
 	a.files = newFilesView(a)
 	a.taskCard = newTaskCard(a)

@@ -21,7 +21,7 @@ func (a *App) View() {
 	a.root = window
 	a.files.followChanges()
 	a.taskCard.followTasks()
-	a.followUsage()
+	a.usage.follow()
 	a.lift.lifts()
 	a.order.aloft()
 	a.order.takeBeside(window)
