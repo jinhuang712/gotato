@@ -1,65 +1,96 @@
 package window
 
 import (
+	"errors"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
+// diffKind is what a row of a diff is.
 type diffKind uint8
 
 const (
+	// diffSame is a line both sides have, and diffAdded and diffRemoved one that
+	// one side alone has.
 	diffSame diffKind = iota
 	diffAdded
 	diffRemoved
+	// diffGap stands for the lines that are left out.
 	diffGap
+	// diffNote is no line of a file but words about the diff.
+	diffNote
 )
 
-// A line number is one-based, or zero on the side without that line.
+// diffRow is one row of a diff. The numbers of its line on the two sides count
+// from 1, and are zero on a side without the line and where they are not known.
 type diffRow struct {
-	kind     diffKind
-	old, new int
-	text     string
+	kind          diffKind
+	before, after int
+	text          string
 }
 
 const (
-	diffContext  = 3
+	// diffContext is how many lines that both sides have stand beside a change.
+	diffContext = 3
+	// diffMaxBytes is the most a side may hold, diffMaxLines the most lines of
+	// it, and diffMaxCells the most pairs of lines that are compared: what a diff
+	// is made of in a moment, and a person reads.
+	diffMaxBytes = 512 * 1024
 	diffMaxLines = 1 << 14
 	diffMaxCells = 1 << 20
 )
 
+var (
+	errDiffBinary = errors.New("window: comparison needs UTF-8 text")
+	errDiffLarge  = errors.New("window: file too large to compare")
+)
+
+// checkDiffText says why a text cannot be one side of a diff.
+func checkDiffText(text string) error {
+	if len(text) > diffMaxBytes {
+		return errDiffLarge
+	}
+	if strings.IndexByte(text, 0) >= 0 || !utf8.ValidString(text) {
+		return errDiffBinary
+	}
+	return nil
+}
+
 // lineDiff compares complete lines, keeping their endings until display.
 func lineDiff(before, after string) ([]diffRow, error) {
-	old, err := diffLines(before)
+	left, err := diffLines(before)
 	if err != nil {
 		return nil, err
 	}
-	new, err := diffLines(after)
+	right, err := diffLines(after)
 	if err != nil {
 		return nil, err
 	}
-	start := commonLines(old, new)
-	if start == len(old) && start == len(new) {
+	start := commonLines(left, right)
+	if start == len(left) && start == len(right) {
 		return nil, nil
 	}
-	endOld, endNew := len(old), len(new)
-	for endOld > start && endNew > start && old[endOld-1] == new[endNew-1] {
-		endOld--
-		endNew--
+	endLeft, endRight := len(left), len(right)
+	for endLeft > start && endRight > start && left[endLeft-1] == right[endRight-1] {
+		endLeft--
+		endRight--
 	}
-	left, right := old[start:endOld], new[start:endNew]
+	removed, added := left[start:endLeft], right[start:endRight]
 	// [LIVENESS] bound quadratic work after trimming the unchanged edges.
-	if (len(left)+1)*(len(right)+1) > diffMaxCells {
+	if (len(removed)+1)*(len(added)+1) > diffMaxCells {
 		return nil, errDiffLarge
 	}
 	first := max(0, start-diffContext)
-	rows := appendContext(nil, old[first:start], first, first)
-	rows = appendEdits(rows, left, right, start)
-	last := min(len(old), endOld+diffContext)
-	return appendContext(rows, old[endOld:last], endOld, endNew), nil
+	rows := appendContext(nil, left[first:start], first, first)
+	rows = appendEdits(rows, removed, added, start)
+	last := min(len(left), endLeft+diffContext)
+	return appendContext(rows, left[endLeft:last], endLeft, endRight), nil
 }
 
+// diffLines are the lines of one side, each with its ending.
 func diffLines(text string) ([]string, error) {
-	if err := validateDiffText(text); err != nil {
+	if err := checkDiffText(text); err != nil {
 		return nil, err
 	}
 	var lines []string
@@ -73,6 +104,7 @@ func diffLines(text string) ([]string, error) {
 	return lines, nil
 }
 
+// commonLines counts the lines that two lists start with alike.
 func commonLines(a, b []string) int {
 	n := 0
 	for n < len(a) && n < len(b) && a[n] == b[n] {
@@ -81,8 +113,8 @@ func commonLines(a, b []string) int {
 	return n
 }
 
-// Each cell counts the longest common subsequence of the two suffixes.
-// The extra row and column cover the empty suffix on either side.
+// diffLengths is a table whose cells count the longest common subsequence of the
+// two suffixes. The extra row and column cover the empty suffix on either side.
 func diffLengths(a, b []string) []uint16 {
 	width := len(b) + 1
 	lengths := make([]uint16, (len(a)+1)*width)
@@ -100,7 +132,7 @@ func diffLengths(a, b []string) []uint16 {
 }
 
 // nextMatch walks the table to the next unchanged line, or both ends.
-func nextMatch(a, b []string, lengths []uint16, i, j int) (int, int) {
+func nextMatch(a, b []string, lengths []uint16, i, j int) (left, right int) {
 	width := len(b) + 1
 	for i < len(a) && j < len(b) {
 		if a[i] == b[j] {
@@ -116,6 +148,8 @@ func nextMatch(a, b []string, lengths []uint16, i, j int) (int, int) {
 	return len(a), len(b)
 }
 
+// appendEdits adds the rows of two stretches that differ, which start after base
+// lines on both sides.
 func appendEdits(rows []diffRow, a, b []string, base int) []diffRow {
 	lengths := diffLengths(a, b)
 	for x, y := 0, 0; x < len(a) || y < len(b); {
@@ -134,7 +168,9 @@ func appendEdits(rows []diffRow, a, b []string, base int) []diffRow {
 	return rows
 }
 
-func appendContext(rows []diffRow, lines []string, old, new int) []diffRow {
+// appendContext adds lines that both sides have, which start after so many lines
+// on each, and leaves out what is far from a change.
+func appendContext(rows []diffRow, lines []string, before, after int) []diffRow {
 	for i, line := range lines {
 		if i >= diffContext && i < len(lines)-diffContext {
 			if i == diffContext {
@@ -142,27 +178,38 @@ func appendContext(rows []diffRow, lines []string, old, new int) []diffRow {
 			}
 			continue
 		}
-		rows = append(rows, diffRow{diffSame, old + i + 1, new + i + 1, diffLineText(line)})
+		text, _ := splitEnding(line)
+		rows = append(rows, diffRow{diffSame, before + i + 1, after + i + 1, text})
 	}
 	return rows
 }
 
-func diffLineText(line string) string {
-	return strings.TrimSuffix(strings.TrimSuffix(line, "\r\n"), "\n")
+// splitEnding parts a line from what ends it.
+func splitEnding(line string) (text, ending string) {
+	text = strings.TrimSuffix(strings.TrimSuffix(line, "\r\n"), "\n")
+	return text, line[len(text):]
 }
 
-// Expose a change of line ending when the pair would look identical.
+// editText is the changed line i as its row shows it. It names the ending when
+// the pair would look identical without it.
 func editText(lines, other []string, i int) string {
-	text := diffLineText(lines[i])
-	if i >= len(other) || text != diffLineText(other[i]) {
-		return text
+	text, ending := splitEnding(lines[i])
+	if i < len(other) {
+		if beside, _ := splitEnding(other[i]); beside == text {
+			return text + "  [" + endingName(ending) + "]"
+		}
 	}
-	switch lines[i][len(text):] {
+	return text
+}
+
+// endingName names what ends a line.
+func endingName(ending string) string {
+	switch ending {
 	case "\r\n":
-		return text + "  [CRLF]"
+		return "CRLF"
 	case "\n":
-		return text + "  [LF]"
+		return "LF"
 	default:
-		return text + "  [no newline]"
+		return "no newline"
 	}
 }

@@ -9,16 +9,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"unicode/utf8"
 )
 
-const diffMaxBytes = 512 * 1024
-
-var (
-	errNoRevision = errors.New("window: no local revision to compare")
-	errDiffBinary = errors.New("window: comparison needs UTF-8 text")
-	errDiffLarge  = errors.New("window: file too large to compare")
-)
+var errNoRevision = errors.New("window: no local revision to compare")
 
 // gitVersions reads one recorded path at HEAD and on disk. Only a successful
 // lookup in a known tree can establish that the file is new.
@@ -58,6 +51,7 @@ func gitVersions(ctx context.Context, root, path string) (before, after string, 
 	return before, after, nil
 }
 
+// reviewPath is a recorded path inside root, or "" for one that is not compared.
 func reviewPath(root, path string) string {
 	rel, err := filepath.Rel(root, path)
 	// [SECURITY] a recorded path cannot name a file outside the local workspace.
@@ -73,6 +67,7 @@ func reviewPath(root, path string) string {
 	return rel
 }
 
+// sameRepository reports whether a path is of the repository of dir.
 // [DATA-LOSS] HEAD cannot identify files reached through links or another repository.
 func sameRepository(dir *os.Root, rel string) bool {
 	for parent := filepath.Dir(rel); parent != "."; parent = filepath.Dir(parent) {
@@ -90,6 +85,7 @@ func sameRepository(dir *os.Root, rel string) bool {
 	return true
 }
 
+// workingText is the text of a file on disk, and os.ErrNotExist without one.
 func workingText(dir *os.Root, rel string) (string, error) {
 	info, err := dir.Lstat(rel)
 	if errors.Is(err, os.ErrNotExist) {
@@ -161,6 +157,8 @@ func gitText(ctx context.Context, root string, args ...string) (string, error) {
 	return text, nil
 }
 
+// readDiffText reads one side of a diff, and no more of it than shows that it is
+// too large for one.
 func readDiffText(r io.Reader) (string, error) {
 	// [LIVENESS] cap both reads even if the file is growing.
 	data, err := io.ReadAll(io.LimitReader(r, diffMaxBytes+1))
@@ -168,15 +166,5 @@ func readDiffText(r io.Reader) (string, error) {
 		return "", err
 	}
 	text := string(data)
-	return text, validateDiffText(text)
-}
-
-func validateDiffText(text string) error {
-	if len(text) > diffMaxBytes {
-		return errDiffLarge
-	}
-	if strings.IndexByte(text, 0) >= 0 || !utf8.ValidString(text) {
-		return errDiffBinary
-	}
-	return nil
+	return text, checkDiffText(text)
 }

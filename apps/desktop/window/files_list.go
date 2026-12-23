@@ -104,7 +104,8 @@ func fitted(columns, rows func() int) func() int {
 	return func() int { return max(1, min(columns(), rows())) }
 }
 
-// Compact rows open a file. In review every row, including a deletion, selects a diff.
+// fileCell builds a changed file. A click opens the file, and in the review, which
+// gives the one selected, it selects its diff, of a deleted file too.
 func (v *filesView) fileCell(f timeline.FileChange, selected *ui.Signal[string]) {
 	a, kind := v.a, changeSigns[changeKindOf(f)]
 	ink, hover := a.look.text, ground

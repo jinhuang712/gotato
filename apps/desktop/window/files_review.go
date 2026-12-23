@@ -24,7 +24,8 @@ const (
 
 var compareIcon = icon(`<circle cx="4" cy="3.5" r="1.7"/><circle cx="4" cy="12.5" r="1.7"/><circle cx="12" cy="3.5" r="1.7"/><path d="M4 5.2v5.6M12 5.2V7c0 3-2 5.5-6.3 5.5"/>`)
 
-// Prefer a recorded edit to a name-only change without reordering the files.
+// reviewStart is the file the review opens with: the first with a recorded edit,
+// or else the first.
 func reviewStart(state *timeline.State, files []timeline.FileChange) string {
 	for _, f := range files {
 		if f.Added+f.Removed > 0 && slices.ContainsFunc(state.FileEdits(f.Path), func(e timeline.FileEdit) bool { return e.Kind != timeline.FileEditUnknown }) {
@@ -60,6 +61,8 @@ func (v *filesView) fileReview(cv *conversation, target string) {
 	})
 }
 
+// reviewFile builds the diff of one file: the edits of the conversation, or on
+// demand the file on disk against HEAD.
 func (v *filesView) reviewFile(cv *conversation, path string) {
 	a := v.a
 	root := a.workspaceOf(cv)
@@ -86,7 +89,8 @@ func (v *filesView) reviewFile(cv *conversation, path string) {
 	})
 }
 
-// Only an explicit comparison reads from disk. Leaving this view retires its result.
+// workingDiff builds the diff of a file on disk against HEAD. Only this one reads
+// from disk, as the person asks for it, and leaving it drops its result.
 func (v *filesView) workingDiff(root, path string) {
 	a := v.a
 	a.label("Working tree vs HEAD").Tooltip("Includes changes outside this session")
@@ -95,7 +99,10 @@ func (v *filesView) workingDiff(root, path string) {
 	result := ui.NewSignalFunc[[]diffRow](nil, nil)
 	go func() {
 		before, after, err := gitVersions(ctx, root, path)
-		rows := reviewDiff(before, after, err)
+		rows := diffRows(before, after)
+		if err != nil {
+			rows = noDiff(err)
+		}
 		a.daemon.post(func() {
 			if ctx.Err() != context.Canceled {
 				result.Set(rows)

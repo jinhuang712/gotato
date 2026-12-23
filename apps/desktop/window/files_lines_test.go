@@ -17,17 +17,17 @@ func TestSessionDiffCoordinates(t *testing.T) {
 		{Kind: timeline.FileEditUnknown},
 	})
 	want := []diffRow{
-		{kind: diffGap, text: "1  ·  New file"},
-		{kind: diffAdded, new: 1, text: "a"},
-		{kind: diffGap, text: "2  ·  Compared with previous write"},
-		{kind: diffRemoved, old: 1, text: "a"},
-		{kind: diffAdded, new: 1, text: "b"},
-		{kind: diffGap, text: "3  ·  Replace all · excerpt"},
+		{kind: diffNote, text: "1  ·  New file"},
+		{kind: diffAdded, after: 1, text: "a"},
+		{kind: diffNote, text: "2  ·  Compared with previous write"},
+		{kind: diffRemoved, before: 1, text: "a"},
+		{kind: diffAdded, after: 1, text: "b"},
+		{kind: diffNote, text: "3  ·  Replace all · excerpt"},
 		{kind: diffRemoved, text: "b"},
 		{kind: diffAdded, text: "c"},
-		{kind: diffGap, text: "4  ·  Appended text"},
+		{kind: diffNote, text: "4  ·  Appended text"},
 		{kind: diffAdded, text: "tail"},
-		{kind: diffGap, text: "5  ·  No recorded diff for this change"},
+		{kind: diffNote, text: "5  ·  No recorded diff for this change"},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("session changes: %+v", got)
