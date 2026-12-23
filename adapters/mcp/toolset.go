@@ -16,8 +16,10 @@
 // and made again: a resolution or a call the server answered 404 is sent again
 // once on the new session, since the server did not run it, and any other
 // failed call is the caller's. The code that made the ToolSet closes it
-// with Close, which ends the connection and the subprocess; a Session never
-// closes it. A connect is bounded (WithConnectTimeout, 10 seconds by
+// with Close, which ends the connection, the subprocess and, on Unix, what the
+// subprocess started; a Session never closes it. A call of a tool that the
+// server changed since it was listed, or took back, is refused and not sent. A
+// connect is bounded (WithConnectTimeout, 10 seconds by
 // default), runs outside the ToolSet's lock, and is shared: callers that
 // arrive meanwhile wait for it, each only as long as its own context, and Close
 // does not wait for it. A server that accepts the connection and never answers
@@ -338,6 +340,13 @@ func (s *ToolSet) PID() int {
 		return 0
 	}
 	return s.pid
+}
+
+// holds reports whether session is still the shared one.
+func (s *ToolSet) holds(session *sdk.ClientSession) bool {
+	s.connMu.Lock()
+	defer s.connMu.Unlock()
+	return s.session == session
 }
 
 // gone reports whether err says the session cannot be used again: its

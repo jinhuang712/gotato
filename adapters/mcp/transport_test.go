@@ -217,12 +217,11 @@ func TestAnHTTPServerThatRestartsIsReachedAgain(t *testing.T) {
 	}
 }
 
-// restartedHTTPServer returns a ToolSet that has resolved its tools against a
-// server, and restarts that server on the same address as a new process, which
+// restartedHTTPServer returns a ToolSet that has resolved its tools against
+// server, and restarts it as fresh on the same address, as a new process, which
 // knows none of the old sessions.
-func restartedHTTPServer(t *testing.T) (*gmcp.ToolSet, []models.Tool) {
+func restartedHTTPServer(t *testing.T, server, fresh *sdk.Server) (*gmcp.ToolSet, []models.Tool) {
 	t.Helper()
-	server := newServer()
 	first := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil))
 	address := first.Listener.Addr().String()
 	set := newSet(t, gmcp.StreamableHTTP(first.URL))
@@ -236,7 +235,6 @@ func restartedHTTPServer(t *testing.T) (*gmcp.ToolSet, []models.Tool) {
 	if err != nil {
 		t.Skipf("the address was taken before the server could restart: %v", err)
 	}
-	fresh := newServer()
 	second := httptest.NewUnstartedServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return fresh }, nil))
 	second.Listener = listener
 	second.Start()
@@ -248,7 +246,7 @@ func restartedHTTPServer(t *testing.T) (*gmcp.ToolSet, []models.Tool) {
 // so the ToolSet starts a new session at once, and the first resolution after
 // the restart succeeds.
 func TestTheFirstResolutionAfterAServerRestartSucceeds(t *testing.T) {
-	set, _ := restartedHTTPServer(t)
+	set, _ := restartedHTTPServer(t, newServer(), newServer())
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	tools, err := set.Tools(ctx)
@@ -264,7 +262,7 @@ func TestTheFirstResolutionAfterAServerRestartSucceeds(t *testing.T) {
 // sends it again on a new session, and the caller sees one result, even for a
 // tool that writes.
 func TestTheFirstCallAfterAServerRestartSucceeds(t *testing.T) {
-	_, tools := restartedHTTPServer(t)
+	_, tools := restartedHTTPServer(t, newServer(), newServer())
 	for _, tool := range tools {
 		if tool.Spec().ID != "echo" {
 			continue

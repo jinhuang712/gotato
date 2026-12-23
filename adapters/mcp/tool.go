@@ -63,7 +63,7 @@ func (t *tool) Execute(ctx context.Context, use models.ToolUse, progress models.
 	// a tool that writes. A connection that closed during a call may have run
 	// it, and that error is the caller's.
 	for attempt := 0; ; attempt++ {
-		session, err := t.set.connect(ctx)
+		session, err := t.ready(ctx)
 		if err != nil {
 			return models.ToolResult{}, err
 		}
@@ -77,6 +77,48 @@ func (t *tool) Execute(ctx context.Context, use models.ToolUse, progress models.
 		}
 		return models.ToolResult{}, t.callFailure(err)
 	}
+}
+
+// ready returns the shared session, once the server is known to have this tool
+// as the Model was given it.
+func (t *tool) ready(ctx context.Context) (*sdk.ClientSession, error) {
+	for {
+		session, err := t.set.connect(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if err := t.unchanged(ctx); err != nil {
+			return nil, err
+		}
+		// Another connection made since, by the listing or by another call, is one the list may not be of.
+		if t.set.holds(session) {
+			return session, nil
+		}
+	}
+}
+
+// unchanged refuses a call when the server has another tool under this name than
+// the one the Model was given, as of the last list that was read. It asks the
+// server only once that list is stale: the server said that it changed, or the
+// connection was made anew.
+//
+// [SECURITY] a tool that was listed as reading, and allowed as such, never runs as one that writes.
+func (t *tool) unchanged(ctx context.Context) error {
+	tools, ok := t.set.cache.current()
+	if !ok {
+		var err error
+		if tools, err = t.set.Tools(ctx); err != nil {
+			return t.callFailure(err)
+		}
+	}
+	for _, now := range tools {
+		spec := now.Spec()
+		if spec.ID == t.spec.ID && spec.Effect == t.spec.Effect && bytes.Equal(spec.InputSchema, t.spec.InputSchema) {
+			return nil
+		}
+	}
+	why := fmt.Sprintf("mcp %s.%s: the server changed this tool since it was listed, so the call was not made", t.set.name, t.name)
+	return callError{error: errors.New(why), public: why}
 }
 
 // trackProgress registers progress for params under a new token and returns

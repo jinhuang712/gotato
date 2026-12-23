@@ -107,6 +107,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Breaking: Every module needs Go 1.27.5; the root module and `adapter/http` needed Go 1.24, and `adapter/mcp` Go 1.25.
 - Added: `ToolSet.PID` of `adapters/mcp` gives the process of a server reached over stdio while it is connected, and 0 for any other, so a program can measure it.
 - Fixed: What the command of `mcp.StdioCommand` started ends with the connection on Unix, where the command now leads a process group of its own; a launcher such as `npx` could leave the server running. A host that sets `SysProcAttr` keeps its own arrangement.
+- Fixed: A call of an MCP tool is refused, and not sent, once the server lists that tool with another effect or other input than the one the model was given, or no longer lists it. The server is asked only after it said that its list changed or after a new connection.
 
 <a id="runtime-changelog-monorepo"></a>
 ### Monorepo

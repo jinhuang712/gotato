@@ -26,15 +26,21 @@ type listCache struct {
 	skipped []SkippedTool
 }
 
-// fresh returns the kept list when it is younger than ttl and nothing made it
-// stale since it was read. A ttl of zero or less keeps none.
+// fresh returns the current list when it is younger than ttl. A ttl of zero or
+// less keeps none.
 func (c *listCache) fresh(ttl time.Duration) ([]models.Tool, bool) {
-	if ttl <= 0 {
-		return nil, false
-	}
+	tools, ok := c.current()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if !c.have || c.readGen != c.gen.Load() || time.Since(c.readAt) >= ttl {
+	return tools, ok && time.Since(c.readAt) < ttl
+}
+
+// current returns the last list, however old, unless something made it stale
+// since it was read.
+func (c *listCache) current() ([]models.Tool, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.have || c.readGen != c.gen.Load() {
 		return nil, false
 	}
 	return slices.Clone(c.tools), true
