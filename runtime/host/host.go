@@ -142,8 +142,10 @@ type Runner struct {
 
 	// pauseMu serializes PauseSession and ResumeSession against Close setting
 	// closed, so neither can slip past stopPaused once Close has begun.
-	// Lock order: h.liveMu, h.mu, pauseMu, live.run.mu.
+	// Lock order: h.liveMu, h.mu, pauseMu, asks.mu, live.run.mu.
 	pauseMu sync.RWMutex
+	// asks holds the pauses that wait for a Run to begin (pauseask.go).
+	asks pauseAsks
 	// closed says Close was called: no Run is paused or resumed from then on.
 	closed atomic.Bool
 

@@ -161,6 +161,7 @@ func (st *runState) startRun(ctx, runCtx context.Context) (*core.Session, *compa
 	onRunStart := withRunStart(func(runID models.RunID) {
 		st.track.set(runID)
 		handle.attachRunID(runID)
+		r.offerPauses(st.sessionID, handle.liveSession())
 		if handle.paused() && r.closed.Load() {
 			// [LIVENESS] Close looks for paused Runs once, and may have done so before this one held its keys.
 			handle.stop()

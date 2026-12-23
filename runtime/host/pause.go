@@ -26,38 +26,24 @@ import (
 //
 // The call waits for a Run that is still loading its Session to start, and with
 // an empty runID for the Run that goes next after one that is ending, bounded by
-// ctx. A call whose ctx has ended changes nothing. A Run going on another live
-// Instance is not paused from here: the call returns not_writer (NotRun,
-// Retryable) with the writer's advertised address, as Send does. With no Run
-// going anywhere, or not the one named, or once the Runner is closed, it returns
-// ErrNoRun.
+// ctx: that Run begins with the pause, however short it is. A call whose ctx has
+// ended changes nothing. A Run going on another live Instance is not paused from
+// here: the call returns not_writer (NotRun, Retryable) with the writer's
+// advertised address, as Send does. With no Run going anywhere, or not the one
+// named, or once the Runner is closed, it returns ErrNoRun.
 func (r *Runner) PauseSession(ctx context.Context, sessionID string, runID models.RunID, key string) (core.PauseState, error) {
-	for {
-		if err := r.pauseRefused(ctx); err != nil {
-			return core.PauseState{}, err
-		}
-		handle, err := r.runHere(ctx, sessionID)
-		if err != nil {
-			return core.PauseState{}, err
-		}
-		state, ending, err := r.pauseRun(ctx, handle, runID, key)
-		if ending == nil {
-			return state, err
-		}
-		if err := handle.awaitChange(ctx, ending); err != nil {
-			return core.PauseState{}, err
-		}
+	if err := r.pauseRefused(ctx); err != nil {
+		return core.PauseState{}, err
 	}
-}
-
-// pauseRun pauses the Run of handle once it has started. When runID names none
-// and the Run is ending, it returns the channel that closes as the Run lets its
-// live Session go, for the caller to look for the Run that goes next.
-func (r *Runner) pauseRun(ctx context.Context, handle *runHandle, runID models.RunID, key string) (state core.PauseState, ending <-chan struct{}, err error) {
+	if runID == "" {
+		return r.pauseGoing(ctx, sessionID, key)
+	}
+	handle, err := r.runHere(ctx, sessionID)
+	if err != nil {
+		return core.PauseState{}, err
+	}
+	var state core.PauseState
 	err = handle.onRun(ctx, func(live *core.Session) error {
-		if err := r.pauseRefused(ctx); err != nil {
-			return err
-		}
 		call(r.hooks.beforePause)
 		r.pauseMu.RLock()
 		defer r.pauseMu.RUnlock()
@@ -66,12 +52,72 @@ func (r *Runner) pauseRun(ctx context.Context, handle *runHandle, runID models.R
 		}
 		var err error
 		state, err = live.Pause(runID, key)
-		if runID == "" && gone(err) {
-			ending = handle.liveChangedLocked()
-		}
 		return err
 	})
-	return state, ending, noRunIfGone(err)
+	return state, noRunIfGone(err)
+}
+
+// pauseGoing pauses the Run going on the Session, or the next one to begin.
+func (r *Runner) pauseGoing(ctx context.Context, sessionID, key string) (core.PauseState, error) {
+	if len(r.runs.Of(sessionID)) == 0 {
+		return core.PauseState{}, r.noRunHere(ctx, sessionID)
+	}
+	// [SECURITY] the store answers first, so a caller it refuses cannot pause a Run.
+	if err := r.reachStore(ctx, sessionID); err != nil {
+		return core.PauseState{}, err
+	}
+	ask := &pauseAsk{key: key, refused: func() error { return r.pauseRefused(ctx) }, answered: make(chan struct{})}
+	r.asks.add(sessionID, ask)
+	err := r.awaitPause(ctx, sessionID, ask)
+	if r.asks.drop(sessionID, ask) {
+		return ask.state, ask.err
+	}
+	return core.PauseState{}, err
+}
+
+// awaitPause returns once a Run took ask, or with the reason why none will.
+func (r *Runner) awaitPause(ctx context.Context, sessionID string, ask *pauseAsk) error {
+	for !ask.hasAnswer() {
+		if err := ask.refused(); err != nil {
+			return err
+		}
+		going, changes := r.runsToCome(sessionID)
+		if len(changes) == 0 {
+			return r.noRunHere(ctx, sessionID)
+		}
+		call(r.hooks.beforePause)
+		if going != nil {
+			r.offerPauses(sessionID, going)
+		}
+		if err := awaitAny(ctx, append(changes, ask.answered)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// runsToCome returns the live Session of the Run going on the Session here, when
+// there is one, and the channels of which one closes when that changes. There is
+// none when no Run goes or is to come: one that only releases the Session does
+// not count.
+func (r *Runner) runsToCome(sessionID string) (going *core.Session, changes []<-chan struct{}) {
+	for _, handle := range r.runs.Of(sessionID) {
+		if handle.nextLiveChan() == nil {
+			continue
+		}
+		changes = append(changes, handle.over, handle.nextLiveChange())
+		if live := handle.liveSession(); live != nil {
+			going = live
+		}
+	}
+	return going, changes
+}
+
+// offerPauses gives the Run going on live the pauses that wait on its Session.
+func (r *Runner) offerPauses(sessionID string, live *core.Session) {
+	r.pauseMu.RLock()
+	defer r.pauseMu.RUnlock()
+	r.asks.offer(sessionID, live)
 }
 
 // pauseRefused says why a call may not change a pause now, nil when it may: ctx
@@ -112,10 +158,8 @@ func (r *Runner) ResumeSession(ctx context.Context, sessionID string, runID mode
 		}
 	}
 	if !slices.ContainsFunc(handles, (*runHandle).hasLive) {
-		// No Run goes here: the one named may go on another Instance.
-		if err := r.checkWriter(ctx, sessionID); err != nil {
-			return core.PauseState{}, err
-		}
+		// The one named may go on another Instance.
+		return core.PauseState{}, r.noRunHere(ctx, sessionID)
 	}
 	return core.PauseState{}, ErrNoRun
 }

@@ -242,10 +242,13 @@ func (h *runHandle) finish() {
 }
 
 // hasLive reports whether the Run has a live Session now.
-func (h *runHandle) hasLive() bool {
+func (h *runHandle) hasLive() bool { return h.liveSession() != nil }
+
+// liveSession is the live Session the Run has now, nil when it has none.
+func (h *runHandle) liveSession() *core.Session {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.live != nil
+	return h.live
 }
 
 // startedSession returns the live Session once its Run has started, waiting for

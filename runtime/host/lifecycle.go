@@ -167,10 +167,7 @@ func (r *Runner) AbortSession(ctx context.Context, sessionID string, opts ...Abo
 	if r.abortSession(sessionID, config.runID) {
 		return nil
 	}
-	if err := r.checkWriter(ctx, sessionID); err != nil {
-		return err
-	}
-	return ErrNoRun
+	return r.noRunHere(ctx, sessionID)
 }
 
 // abortSession cancels the started Run for a Session, or the oldest Run still

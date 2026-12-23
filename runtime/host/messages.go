@@ -293,10 +293,16 @@ func (r *Runner) runHere(ctx context.Context, sessionID string) (*runHandle, err
 	if err != nil || handle != nil {
 		return handle, err
 	}
+	return nil, r.noRunHere(ctx, sessionID)
+}
+
+// noRunHere is the answer to a call that needs a Run when none goes here:
+// not_writer when another live Instance has one, else ErrNoRun.
+func (r *Runner) noRunHere(ctx context.Context, sessionID string) error {
 	if err := r.checkWriter(ctx, sessionID); err != nil {
-		return nil, err
+		return err
 	}
-	return nil, ErrNoRun
+	return ErrNoRun
 }
 
 // findLiveRun returns the Run of the Session here that has a live Session, or
