@@ -191,11 +191,11 @@ keep each ID with its value in a compact list. State each outcome once.
 // merge: one user message, the ask with the Recaps of the Segments merged
 // below it, and the Session's cache key. It holds no instruction, tools or
 // earlier Messages, so it stays small and cannot be refused as too long when
-// the Context was.
-func mergeRecapModelRequest(request MergeRequest, maxTokens uint32) models.ModelRequest {
+// the Context was. No Context brings its sampling, so the caller gives it whole.
+func mergeRecapModelRequest(request MergeRequest, sampling models.Sampling) models.ModelRequest {
 	return models.ModelRequest{
 		Messages: []models.Message{models.UserMessage(mergeRecapAsk(request))},
-		Sampling: models.Sampling{MaxTokens: maxTokens},
+		Sampling: sampling,
 		CacheKey: request.CacheKey,
 	}
 }

@@ -131,7 +131,8 @@ func (m ModelRecap) WriteMergeRecap(ctx context.Context, request MergeRequest) (
 		return models.Message{}, err
 	}
 	model := m.mergeModel()
-	return m.complete(ctx, model, mergeRecapModelRequest(request, m.maxTokensOf(model)))
+	sampling := models.Sampling{MaxTokens: m.maxTokensOf(model)}.Over(model.Config().Sampling)
+	return m.complete(ctx, model, mergeRecapModelRequest(request, sampling))
 }
 
 // ModelRecap implements this Extension, which the compiler checks here.

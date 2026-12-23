@@ -101,3 +101,34 @@ func TestMergeModelIsUsedForMergesWhileModelWritesRegularRecaps(t *testing.T) {
 	wantKeyOnEvery(t, mainModel, 1, "gotato-key")
 	wantKeyOnEvery(t, mergeModel, 1, "gotato-key")
 }
+
+// tuned is a FuncModel whose configuration holds sampling defaults, as the
+// model of an Agent with a reasoning effort has.
+type tuned struct {
+	*testkit.FuncModel
+	sampling models.Sampling
+}
+
+func (m tuned) Config() models.ModelConfig {
+	config := m.FuncModel.Config()
+	config.Sampling = m.sampling
+	return config
+}
+
+// A merge has no Context to take its sampling from, so its request holds the
+// defaults of the model that writes it: the lower effort a team gives
+// MergeModel reaches the provider.
+func TestAMergesRecapIsAskedWithTheSamplingOfItsModel(t *testing.T) {
+	t.Parallel()
+	f := segmentsFixture(t, 4, numberedRecap{})
+	warmth := 0.5
+	model := tuned{recapModel(), models.Sampling{Temperature: &warmth, ReasoningEffort: "low", ReasoningSummary: "auto", MaxTokens: 100}}
+	recap := compaction.ModelRecap{Model: recapModel(), MergeModel: model}
+	if result, err := mergeOldest(f.ctx, f.rec, mergeConfig{BudgetTokens: 1, Recap: recap}); err != nil || !result.Merged {
+		t.Fatalf("result = %+v, err = %v", result, err)
+	}
+	want := models.Sampling{Temperature: &warmth, ReasoningEffort: "low", ReasoningSummary: "auto", MaxTokens: compaction.DefaultRecapMaxTokens}
+	if got := model.Requests()[0].Sampling; got != want {
+		t.Fatalf("the merge is asked with %+v, want %+v", got, want)
+	}
+}
