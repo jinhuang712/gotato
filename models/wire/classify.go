@@ -67,14 +67,12 @@ type Verdict struct {
 //     unless its error says that sending again cannot help (a certificate
 //     the client does not trust, a host name that does not exist);
 //   - a 402 payment refusal is never retryable. Other refusals are retryable
-//     on 429, 500, 502, 503, 504 and 529, and when their
-//     text says "rate limit", "overloaded" or "service unavailable", except a
-//     429 that names a quota or balance that is spent;
+//     on 429, 500, 502, 503, 504 and 529, and when their text says "rate
+//     limit", "overloaded" or "service unavailable", except a 429 whose
+//     message, code or type names a quota or balance that is spent;
 //   - an error told in a 2xx response is retryable when its code or type is
 //     one by which a provider says the failure is its own and may pass
-//     (overloaded_error, api_error, rate_limit_error, server_error,
-//     rate_limit_exceeded, service_unavailable_error), or by its text as
-//     above;
+//     (passingKinds), or by its text as above;
 //   - a 400 or 413, or an error told in a 2xx response, whose message, code
 //     or type holds one of the phrases by which providers say the request
 //     was longer than the model's context window, or held more images than
@@ -88,14 +86,14 @@ func DefaultClassifier(f Failure) Verdict {
 	}
 	switch {
 	case f.Status != 0:
-		v.Retryable = retryableStatus(f.Status, f.Message)
+		v.Retryable = refusalPasses(f)
 		v.Overflow = (f.Status == http.StatusBadRequest || f.Status == http.StatusRequestEntityTooLarge) &&
-			namesOverflow(f.Message, f.Code, f.Type)
+			f.names(overflowPhrases)
 	case f.Err != nil && f.Code == "" && f.Type == "":
 		v.Retryable = transientTransport(f.Err)
 	default:
-		v.Retryable = transientStream(f.Code, f.Type) || retryableStatus(0, f.Message)
-		v.Overflow = namesOverflow(f.Message, f.Code, f.Type)
+		v.Retryable = f.isOf(passingKinds) || saysItPasses(f.Message)
+		v.Overflow = f.names(overflowPhrases)
 	}
 	if v.Overflow {
 		v.Retryable = false
@@ -137,63 +135,66 @@ func planMessage(f Failure) string {
 // sheds load.
 const statusOverloaded = 529
 
-// retryableStatus is the default retry policy for a provider refusal.
-func retryableStatus(status int, message string) bool {
-	// [FAILURE-CLASS] A billing refusal may mention rate limits even though only payment can clear it.
-	if status == http.StatusPaymentRequired || status == http.StatusTooManyRequests && terminalQuotaLimit(message) {
+// refusalPasses reports whether a request that was refused may succeed when
+// sent again.
+func refusalPasses(f Failure) bool {
+	// [FAILURE-CLASS] a billing refusal may mention rate limits even though only payment can clear it.
+	if f.Status == http.StatusPaymentRequired || f.Status == http.StatusTooManyRequests && f.names(spentQuotaPhrases) {
 		return false
 	}
-	return slices.Contains(transientStatuses, status) || holdsAny(message, "rate limit", "overloaded", "service unavailable")
+	return slices.Contains(passingStatuses, f.Status) || saysItPasses(f.Message)
 }
 
-// transientStatuses are the statuses of a refusal that may pass.
-var transientStatuses = []int{
+// passingStatuses are the statuses of a refusal that may pass.
+var passingStatuses = []int{
 	http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusBadGateway,
 	http.StatusServiceUnavailable, http.StatusGatewayTimeout, statusOverloaded,
 }
 
-// holdsAny reports whether message holds one of phrases, which are in lower
-// case, in any case.
-func holdsAny(message string, phrases ...string) bool {
-	lower := strings.ToLower(message)
+// saysItPasses reports whether a provider's text says that the failure may
+// pass.
+func saysItPasses(message string) bool {
+	return holdsAny(message, []string{"rate limit", "overloaded", "service unavailable"})
+}
+
+// spentQuotaPhrases are the fragments, lower case, by which a 429 names a quota
+// that sending again cannot fix (a balance or a usage cap that is spent) rather
+// than a rate limit that passes.
+var spentQuotaPhrases = []string{
+	"usage limit", "freeusagelimiterror", "gousagelimiterror", "insufficient_quota",
+	"out of budget", "quota exceeded", "available balance",
+}
+
+// passingKinds are the types and codes, lower case, by which a provider says
+// of an error it sends in the middle of a stream that the failure is its own
+// and may pass. The error is marked Retryable for the caller, which can run
+// the Turn again; this package itself sends a stream that started again only
+// when a caller listens for it (see call.again).
+var passingKinds = []string{
+	"overloaded_error", "api_error", "rate_limit_error", // Anthropic
+	"server_error", "rate_limit_exceeded", "service_unavailable_error", // the OpenAI wires
+	"unavailable", "internal", // Gemini
+}
+
+// names reports whether the failure's message, code or type holds one of
+// phrases, which are in lower case, in any case.
+func (f Failure) names(phrases []string) bool {
+	return holdsAny(f.Message, phrases) || holdsAny(f.Code, phrases) || holdsAny(f.Type, phrases)
+}
+
+// isOf reports whether the failure's code or type is one of kinds, which are
+// in lower case, in any case.
+func (f Failure) isOf(kinds []string) bool {
+	return slices.ContainsFunc([]string{f.Code, f.Type}, func(kind string) bool {
+		return slices.Contains(kinds, strings.ToLower(strings.TrimSpace(kind)))
+	})
+}
+
+// holdsAny reports whether text holds one of phrases, which are in lower case,
+// in any case.
+func holdsAny(text string, phrases []string) bool {
+	lower := strings.ToLower(text)
 	return slices.ContainsFunc(phrases, func(phrase string) bool { return strings.Contains(lower, phrase) })
-}
-
-// terminalQuotaLimit reports whether a 429 message names a quota that
-// retrying cannot fix (an exhausted balance or usage cap) rather than a
-// transient rate limit.
-func terminalQuotaLimit(message string) bool {
-	return holdsAny(message, "usage limit", "freeusagelimiterror", "gousagelimiterror", "insufficient_quota",
-		"out of budget", "quota exceeded", "available balance")
-}
-
-// transientStreamKinds are the types and codes by which a provider, in an
-// error it sends in the middle of a stream, says the failure is its own and
-// may pass: Anthropic's overloaded_error, api_error and rate_limit_error,
-// and the server_error and rate_limit_exceeded of the OpenAI wires. A stream
-// that started is never sent again by this package unless a Session listens
-// (see the stream loop): the error is marked Retryable for the caller, which
-// can run the Turn again.
-var transientStreamKinds = map[string]bool{
-	"overloaded_error":          true,
-	"api_error":                 true,
-	"rate_limit_error":          true,
-	"server_error":              true,
-	"rate_limit_exceeded":       true,
-	"service_unavailable_error": true,
-	"unavailable":               true,
-	"internal":                  true,
-}
-
-// transientStream reports whether any of the types and codes of a stream
-// error says the failure may pass.
-func transientStream(kinds ...string) bool {
-	for _, kind := range kinds {
-		if transientStreamKinds[strings.ToLower(strings.TrimSpace(kind))] {
-			return true
-		}
-	}
-	return false
 }
 
 // transientTransport reports whether a failed send may succeed when sent
@@ -201,23 +202,18 @@ func transientStream(kinds ...string) bool {
 // host, and a host name that does not exist, are mistakes in the settings
 // and stay the same on every attempt.
 func transientTransport(err error) bool {
-	var (
-		unknownAuthority x509.UnknownAuthorityError
-		invalid          x509.CertificateInvalidError
-		hostname         x509.HostnameError
-		verification     *tls.CertificateVerificationError
-		dns              *net.DNSError
-		invalidAddr      net.InvalidAddrError
-		unknownNetwork   net.UnknownNetworkError
-	)
-	switch {
-	case errors.As(err, &unknownAuthority), errors.As(err, &invalid), errors.As(err, &hostname),
-		errors.As(err, &verification), errors.As(err, &invalidAddr), errors.As(err, &unknownNetwork):
-		return false
-	case errors.As(err, &dns):
+	if dns, ok := errors.AsType[*net.DNSError](err); ok {
 		return !dns.IsNotFound
 	}
-	return true
+	return !isA[x509.UnknownAuthorityError](err) && !isA[x509.CertificateInvalidError](err) &&
+		!isA[x509.HostnameError](err) && !isA[*tls.CertificateVerificationError](err) &&
+		!isA[net.InvalidAddrError](err) && !isA[net.UnknownNetworkError](err)
+}
+
+// isA reports whether err is, or wraps, an E.
+func isA[E error](err error) bool {
+	_, ok := errors.AsType[E](err)
+	return ok
 }
 
 // overflowPhrases are the fragments, lower case, by which a provider's error
@@ -250,9 +246,10 @@ var overflowPhrases = []string{
 // number. A refusal in other words names none, and the compaction then sizes
 // its work to the Segments' budget instead.
 var limitPatterns = []*regexp.Regexp{
-	regexp.MustCompile(`maximum context length is (\d[\d,]*)`),         // OpenAI Chat Completions and compatible servers
-	regexp.MustCompile(`> (\d[\d,]*) maximum`),                         // Anthropic Messages: "prompt is too long: N tokens > M maximum"
-	regexp.MustCompile(`context limit: [\d,]+ \+ [\d,]+ > (\d[\d,]*)`), // Anthropic Messages, input plus max_tokens; a count of images in the same shape is no limit in tokens
+	regexp.MustCompile(`maximum context length is (\d[\d,]*)`), // OpenAI Chat Completions and compatible servers
+	regexp.MustCompile(`> (\d[\d,]*) maximum`),                 // Anthropic Messages: "prompt is too long: N tokens > M maximum"
+	// Anthropic Messages, input plus max_tokens; a count of images in the same shape is no limit in tokens.
+	regexp.MustCompile(`context limit: [\d,]+ \+ [\d,]+ > (\d[\d,]*)`),
 	regexp.MustCompile(`context window of (\d[\d,]*)`),
 	regexp.MustCompile(`maximum number of tokens allowed[^\d]*(\d[\d,]*)`), // Google Gemini REST API
 }
@@ -270,17 +267,4 @@ func limitIn(message string) int {
 		}
 	}
 	return 0
-}
-
-// namesOverflow reports whether any of the texts holds an overflow phrase.
-func namesOverflow(texts ...string) bool {
-	for _, text := range texts {
-		lower := strings.ToLower(text)
-		for _, phrase := range overflowPhrases {
-			if strings.Contains(lower, phrase) {
-				return true
-			}
-		}
-	}
-	return false
 }

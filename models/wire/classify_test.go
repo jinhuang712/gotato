@@ -17,6 +17,8 @@ func TestDefaultClassifierJudgesEveryKindOfFailure(t *testing.T) {
 		{"overload status", Failure{Status: 529, Message: "busy"}, Verdict{Retryable: true}},
 		{"payment required", Failure{Status: 402, Message: "Prepayment credits depleted. See billing and rate limits."}, Verdict{}},
 		{"spent quota", Failure{Status: 429, Message: "You exceeded your current quota: insufficient_quota"}, Verdict{}},
+		{"spent quota by code", Failure{Status: 429, Message: "You exceeded your current quota, please check your plan and billing details.", Code: "insufficient_quota", Type: "insufficient_quota"}, Verdict{}},
+		{"spent quota by type", Failure{Status: 429, Message: "slow down", Type: "FreeUsageLimitError"}, Verdict{}},
 		{"bad request", Failure{Status: 400, Message: "messages must not be empty"}, Verdict{}},
 		{"overflow with limit", Failure{Status: 400, Message: "prompt is too long: 210000 tokens > 200000 maximum"}, Verdict{Overflow: true, Limit: 200000}},
 		{"overflow by code", Failure{Status: 413, Message: "Bad request", Code: "context_length_exceeded"}, Verdict{Overflow: true}},
