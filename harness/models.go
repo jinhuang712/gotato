@@ -18,11 +18,10 @@ type Models interface {
 	// Provider is the provider of an ID with every model it has, which of
 	// them the composer offers, and the default model.
 	Provider(id string) (contract.ProviderModels, bool)
-	// Choose finds the model of an ID on a connected provider: its whole
-	// ID, the effort it is given (effort when it takes it, else its own),
-	// and whether it takes effort. ok is false when no connected provider
-	// has it.
-	Choose(id, effort string) (model, chosen string, takes, ok bool)
+	// Choose finds the model of an ID on a connected provider: its whole ID,
+	// and the effort it is given, which is effort when it takes it and else
+	// its own. ok is false when no connected provider has it.
+	Choose(id, effort string) (model, chosen string, ok bool)
 	// Model is the model of a whole ID and an effort.
 	Model(id, effort string) models.Model
 	// SoftCeiling is the soft ceiling the person states for the model of an
@@ -75,11 +74,11 @@ func (factoryModels) Provider(string) (contract.ProviderModels, bool) {
 	return contract.ProviderModels{}, false
 }
 
-func (factoryModels) Choose(id, effort string) (string, string, bool, bool) {
+func (factoryModels) Choose(id, effort string) (model, chosen string, ok bool) {
 	if strings.Contains(effort, profileSeparator) {
-		return id, "", false, true
+		return id, "", true
 	}
-	return id, effort, true, true
+	return id, effort, true
 }
 
 // Model is never called: Harness builds every model via Config.NewModel.

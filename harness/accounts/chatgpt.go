@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jinhuang712/gotato/harness/internal/atomicfile"
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
@@ -338,4 +339,18 @@ func (p *plan) fresh(ctx context.Context) error {
 	}
 	r.AccessToken, r.RefreshToken, r.ExpiresAt = "", "", time.Time{}
 	return errors.Join(err, writePlan(p.dir, r))
+}
+
+// writeWhole writes data to a temporary file beside path and renames it
+// over path, so the file is whole or as it was.
+func writeWhole(path string, data []byte, mode os.FileMode) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("provider: make %s: %w", dir, err)
+	}
+	// [DATA-LOSS] a half-written file never stays beside the person's own.
+	if err := atomicfile.Write(path, data, mode); err != nil {
+		return fmt.Errorf("provider: write %s: %w", path, err)
+	}
+	return nil
 }

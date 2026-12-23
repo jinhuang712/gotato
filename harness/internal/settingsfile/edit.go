@@ -4,9 +4,7 @@
 package settingsfile
 
 import (
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -22,11 +20,14 @@ const (
 	dirMode  = 0o700
 )
 
-// Edit reads the file at path, lets change give its new text, and writes it
-// whole. A missing file reads as no text, and an error of change, which is
-// returned as it is, leaves the file as it was. change must not call Edit.
-func Edit(path string, change func(text []byte) ([]byte, error)) error {
-	dir := filepath.Dir(path)
+// Edit lets change give the file its new text, and writes it whole. A file that
+// is not there reads as no text, and an error of change, which is returned as it
+// is, leaves the file as it was. change must not edit another settings file.
+func (f File) Edit(change func(text []byte) ([]byte, error)) error {
+	if f.path == "" {
+		return ErrNoDir
+	}
+	dir := filepath.Dir(f.path)
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return fmt.Errorf("settings: make %s: %w", dir, err)
 	}
@@ -36,17 +37,17 @@ func Edit(path string, change func(text []byte) ([]byte, error)) error {
 		return fmt.Errorf("settings: %w", err)
 	}
 	defer release()
-	text, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("settings: read %s: %w", path, err)
+	text, err := f.Text()
+	if err != nil {
+		return fmt.Errorf("settings: %w", err)
 	}
 	text, err = change(text)
 	if err != nil {
 		return err
 	}
 	// [DATA-LOSS] a half-written file never stays beside the person's own.
-	if err := atomicfile.Write(path, text, fileMode); err != nil {
-		return fmt.Errorf("settings: write %s: %w", path, err)
+	if err := atomicfile.Write(f.path, text, fileMode); err != nil {
+		return fmt.Errorf("settings: write %s: %w", f.path, err)
 	}
 	return nil
 }

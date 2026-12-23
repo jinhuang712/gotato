@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 )
 
-// File is one JSON file of settings in the person's configuration directory.
+// File is one file of settings in the person's configuration directory.
 // The zero File is that of a person with no such directory: it reads as empty
 // and refuses every change.
 type File struct{ path string }
@@ -29,18 +29,18 @@ func In(dir, name string) File {
 // Path is where the file is, or "" for the zero File.
 func (f File) Path() string { return f.path }
 
-// Read is what the file holds, nothing when it is not there. An error is worded
+// Read is what a file of JSON holds, nothing when it is not there. An error is worded
 // for the person: it names the file, and has no code.
 func (f File) Read() (*Document, error) {
-	text, err := f.text()
+	text, err := f.Text()
 	if err != nil {
 		return nil, err
 	}
 	return f.parse(text)
 }
 
-// text is the text of the file, none when it is not there.
-func (f File) text() ([]byte, error) {
+// Text is the text of the file, none when it is not there.
+func (f File) Text() ([]byte, error) {
 	if f.path == "" {
 		return nil, nil
 	}
@@ -60,16 +60,13 @@ func (f File) parse(text []byte) (*Document, error) {
 	return doc, nil
 }
 
-// Change lets edit change what the file holds, one change at a time among the
+// Change lets edit change what a file of JSON holds, one change at a time among the
 // processes that share the directory, and leaves the rest as the person wrote
 // it. The file stays as it was when edit returns an error, which is returned:
 // as ErrInvalid when it says that a value of the file has not the form it
 // should have, and else as it is. edit must change no other settings file.
 func (f File) Change(edit func(*Document) error) error {
-	if f.path == "" {
-		return ErrNoDir
-	}
-	return Edit(f.path, func(text []byte) ([]byte, error) {
+	return f.Edit(func(text []byte) ([]byte, error) {
 		// [DATA-LOSS] a file that does not parse is never written over, so the person's text is kept.
 		doc, err := f.parse(text)
 		if err != nil {

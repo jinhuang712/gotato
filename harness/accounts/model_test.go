@@ -51,7 +51,7 @@ func TestAFactStatedWhileTheDaemonRunsCountsAtTheNextRequest(t *testing.T) {
 func TestAModelIsBuiltOnceWhileItsFactsStand(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\n")
-	m := &providerModel{read: func() Setup { return Read(testCatalog(), dir, env{}.get) }, id: "anthropic/a1"}
+	m := &providerModel{read: func() *setup { return setupIn(testCatalog(), dir, env{}.get) }, id: "anthropic/a1"}
 	first, err := m.current(t.Context())
 	if err != nil {
 		t.Fatal(err)

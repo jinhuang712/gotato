@@ -2,16 +2,17 @@ package accounts
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // read reads a file of the configuration directory.
@@ -29,30 +30,31 @@ func read(t *testing.T, dir, name string) string {
 // disconnects the provider.
 func TestSetKeyKeepsTheOtherLines(t *testing.T) {
 	dir := t.TempDir()
+	a := accountsIn(t, dir)
 	write(t, dir, contract.KeyFile, "# my keys\nOTHER=1\nDEEPSEEK_API_KEY=old\n\nexport PATH=x\n")
-	if err := SetKey(dir, "DEEPSEEK_API_KEY", " made-up-1 "); err != nil {
+	if err := a.SetKey("DEEPSEEK_API_KEY", " made-up-1 "); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := read(t, dir, contract.KeyFile), "# my keys\nOTHER=1\nDEEPSEEK_API_KEY=made-up-1\n\nexport PATH=x\n"; got != want {
 		t.Errorf("key file = %q, want %q", got, want)
 	}
-	if err := SetKey(dir, "ANTHROPIC_API_KEY", "made-up-2"); err != nil {
+	if err := a.SetKey("ANTHROPIC_API_KEY", "made-up-2"); err != nil {
 		t.Fatal(err)
 	}
-	if got := connected(Read(testCatalog(), dir, env{}.get)); !slices.Equal(got, []string{"anthropic", "deepseek"}) {
+	if got := connected(setupIn(testCatalog(), dir, env{}.get)); !slices.Equal(got, []string{"anthropic", "deepseek"}) {
 		t.Errorf("connected = %v, want both", got)
 	}
 	info, err := os.Stat(filepath.Join(dir, contract.KeyFile))
 	if err != nil || info.Mode().Perm() != 0o600 {
 		t.Errorf("key file mode = %v %v, want 0600", info.Mode().Perm(), err)
 	}
-	if err := RemoveKey(dir, "DEEPSEEK_API_KEY"); err != nil {
+	if err := a.RemoveKey("DEEPSEEK_API_KEY"); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := read(t, dir, contract.KeyFile), "# my keys\nOTHER=1\n\nexport PATH=x\nANTHROPIC_API_KEY=made-up-2\n"; got != want {
 		t.Errorf("after the removal the key file = %q, want %q", got, want)
 	}
-	if got := connected(Read(testCatalog(), dir, env{}.get)); !slices.Equal(got, []string{"anthropic"}) {
+	if got := connected(setupIn(testCatalog(), dir, env{}.get)); !slices.Equal(got, []string{"anthropic"}) {
 		t.Errorf("connected = %v, want anthropic", got)
 	}
 	entries, _ := os.ReadDir(dir)
@@ -66,15 +68,16 @@ func TestSetKeyKeepsTheOtherLines(t *testing.T) {
 // refused.
 func TestSetKeyMakesAPrivateFileAndRefusesBadInput(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "gotato")
-	if err := SetKey(dir, "A_KEY", "made-up"); err != nil {
+	a := accountsIn(t, dir)
+	if err := a.SetKey("A_KEY", "made-up"); err != nil {
 		t.Fatal(err)
 	}
-	if info, err := os.Stat(dir); err != nil || info.Mode().Perm() != configDirMode {
+	if info, err := os.Stat(dir); err != nil || info.Mode().Perm() != 0o700 {
 		t.Errorf("directory mode = %v %v", info.Mode().Perm(), err)
 	}
 	for _, bad := range [][2]string{{"A_KEY", "one\nB=two"}, {"A_KEY", "  "}, {"A KEY", "x"}, {"", "x"}} {
-		if err := SetKey(dir, bad[0], bad[1]); !errors.Is(err, ErrInvalid) {
-			t.Errorf("SetKey(%q, %q) = %v, want ErrInvalid", bad[0], bad[1], err)
+		if err := a.SetKey(bad[0], bad[1]); !models.IsCode(err, models.CodeInvalidArgument) {
+			t.Errorf("SetKey(%q, %q) = %v, want it refused", bad[0], bad[1], err)
 		}
 	}
 	if got := read(t, dir, contract.KeyFile); got != "A_KEY=made-up\n" {
@@ -87,22 +90,23 @@ func TestSetKeyMakesAPrivateFileAndRefusesBadInput(t *testing.T) {
 // know stay.
 func TestChoicesKeepThePersonsProviders(t *testing.T) {
 	dir := t.TempDir()
+	a := accountsIn(t, dir)
 	write(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\n")
 	write(t, dir, contract.ModelsFile, `{"theme_note": "mine", "providers": {"gw": {"wire": "openai-chat-completions",
 	  "endpoint": "https://gw.test/v1", "key": "GW_KEY", "extra": true, "models": {"m": {}}}}}`)
-	setup := func() Setup { return Read(testCatalog(), dir, env{}.get) }
-	if err := setup().ShowModel(dir, contract.ShowModel{Model: "anthropic/a5", Shown: false}); err != nil {
+	now := func() *setup { return setupIn(testCatalog(), dir, env{}.get) }
+	if err := a.ShowModel(contract.ShowModel{Model: "anthropic/a5", Shown: false}); err != nil {
 		t.Fatal(err)
 	}
-	if got := ids(setup().Offered()); !slices.Equal(got, []string{"anthropic/a4", "anthropic/a3", "anthropic/a2"}) {
+	if got := ids(now().offered()); !slices.Equal(got, []string{"anthropic/a4", "anthropic/a3", "anthropic/a2"}) {
 		t.Errorf("offered after hiding a5 = %v", got)
 	}
-	if err := setup().SetDefault(dir, "anthropic/a1"); err != nil {
+	if err := a.SetDefault("anthropic/a1"); err != nil {
 		t.Fatal(err)
 	}
-	s := setup()
-	if s.Default.Model != "anthropic/a1" || s.Default.Effort != "high" || !s.Shows("anthropic/a1") {
-		t.Errorf("default = %+v, shown %v", s.Default, s.Shows("anthropic/a1"))
+	s := now()
+	if s.chosen.Model != "anthropic/a1" || s.chosen.Effort != "high" || !s.shows("anthropic/a1") {
+		t.Errorf("default = %+v, shown %v", s.chosen, s.shows("anthropic/a1"))
 	}
 	var doc map[string]map[string]any
 	_ = json.Unmarshal([]byte(read(t, dir, contract.ModelsFile)), &struct{ Providers *map[string]map[string]any }{&doc})
@@ -114,17 +118,18 @@ func TestChoicesKeepThePersonsProviders(t *testing.T) {
 	if top["theme_note"] != "mine" {
 		t.Errorf("an unknown key was lost: %v", top)
 	}
-	if err := setup().ShowModel(dir, contract.ShowModel{Model: "nobody/none", Shown: true}); !errors.Is(err, ErrInvalid) {
-		t.Errorf("showing an unknown model = %v, want ErrInvalid", err)
+	if err := a.ShowModel(contract.ShowModel{Model: "nobody/none", Shown: true}); !models.IsCode(err, models.CodeInvalidArgument) {
+		t.Errorf("showing an unknown model = %v, want it refused", err)
 	}
 }
 
 // A models file that does not parse is never written over.
 func TestABrokenModelsFileIsKept(t *testing.T) {
 	dir := t.TempDir()
+	a := accountsIn(t, dir)
 	write(t, dir, contract.ModelsFile, `{"default": `)
-	if err := AddProvider(dir, "deepseek", Entry{}); !errors.Is(err, ErrInvalid) {
-		t.Errorf("AddProvider on a broken file = %v, want ErrInvalid", err)
+	if _, err := a.AddProvider(contract.NewProvider{ID: "deepseek"}); !models.IsCode(err, models.CodeInvalidArgument) {
+		t.Errorf("AddProvider on a broken file = %v, want it refused", err)
 	}
 	if got := read(t, dir, contract.ModelsFile); got != `{"default": ` {
 		t.Errorf("the broken file became %q", got)
@@ -135,6 +140,7 @@ func TestABrokenModelsFileIsKept(t *testing.T) {
 // the order, the spacing, and a key they wrote inside a scenario.
 func TestAChangeLeavesTheModelsFileAsWritten(t *testing.T) {
 	dir := t.TempDir()
+	a := accountsIn(t, dir)
 	const before = `{
   "scenarios": {
     "reading": {"effort": "high", "my_note": "a & b", "description": "long files"},
@@ -145,7 +151,7 @@ func TestAChangeLeavesTheModelsFileAsWritten(t *testing.T) {
 	write(t, dir, contract.ModelsFile, before+"  \"default\": {\"model\": \"x/y\"}\n}\n")
 	set := func(name string, c contract.Scenario) {
 		t.Helper()
-		if err := Read(testCatalog(), dir, env{}.get).SetScenario(dir, contract.NamedScenario{Name: name, Scenario: c}); err != nil {
+		if err := a.SetScenario(contract.NamedScenario{Name: name, Scenario: c}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -163,29 +169,29 @@ func TestAChangeLeavesTheModelsFileAsWritten(t *testing.T) {
 	}
 }
 
-// Changes made at once, each from a Setup read before the others', lose none.
+// Changes made at once lose none.
 func TestChangesAtOnceLoseNone(t *testing.T) {
 	dir := t.TempDir()
+	a := accountsIn(t, dir)
 	write(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\n")
-	s := Read(testCatalog(), dir, env{}.get)
 	hidden := []string{"anthropic/a5", "anthropic/a4", "anthropic/a3"}
 	var wg sync.WaitGroup
 	for _, id := range hidden {
 		wg.Go(func() {
-			if err := s.ShowModel(dir, contract.ShowModel{Model: id}); err != nil {
+			if err := a.ShowModel(contract.ShowModel{Model: id}); err != nil {
 				t.Error(err)
 			}
 		})
 		wg.Go(func() {
-			if err := SetKey(dir, strings.ToUpper(id[len(id)-2:])+"_KEY", "made-up"); err != nil {
+			if err := a.SetKey(strings.ToUpper(id[len(id)-2:])+"_KEY", "made-up"); err != nil {
 				t.Error(err)
 			}
 		})
 	}
 	wg.Wait()
-	s = Read(testCatalog(), dir, env{}.get)
+	s := setupIn(testCatalog(), dir, env{}.get)
 	for _, id := range hidden {
-		if s.Shows(id) {
+		if s.shows(id) {
 			t.Errorf("%s is shown again", id)
 		}
 	}
@@ -198,31 +204,66 @@ func TestChangesAtOnceLoseNone(t *testing.T) {
 // own joins the providers with its models.
 func TestAddProvider(t *testing.T) {
 	dir := t.TempDir()
-	if err := AddProvider(dir, "deepseek", Entry{}); err != nil {
+	a := accountsIn(t, dir)
+	if _, err := a.AddProvider(contract.NewProvider{ID: "deepseek"}); err != nil {
 		t.Fatal(err)
 	}
-	own := Entry{Key: "OWN_KEY"}
-	own.Name, own.Wire, own.Endpoint = "Own", "openai-chat-completions", "https://own.test/v1/chat/completions"
-	if err := AddProvider(dir, "own", own); err != nil {
+	own := contract.NewProvider{Name: "Own", Wire: "openai-chat-completions", Endpoint: "https://own.test/v1/chat/completions", KeyVariable: "OWN_KEY"}
+	if _, err := a.AddProvider(own); err != nil {
 		t.Fatal(err)
 	}
-	s := Read(testCatalog(), dir, env{"OWN_KEY": "k"}.get)
+	s := setupIn(testCatalog(), dir, env{"OWN_KEY": "k"}.get)
 	added := map[string]bool{}
-	for _, p := range s.Providers() {
+	for _, p := range s.infos() {
 		added[p.ID] = p.Added
 	}
 	if !added["deepseek"] || added["anthropic"] || !added["own"] {
 		t.Errorf("added = %v", added)
 	}
-	if a, ok := s.Account("own"); !ok || !a.Connected() || a.KeyVariable() != "OWN_KEY" {
-		t.Errorf("own = %+v %v", a.Info(), ok)
+	if p, ok := s.provider("own"); !ok || !p.Connected() || p.KeyVariable() != "OWN_KEY" {
+		t.Errorf("own = %+v %v", s.info(p), ok)
+	}
+}
+
+// A key variable that no key could be written to is refused where a provider is
+// added, and is a problem of a models file that names it.
+func TestAKeyVariableIsOneAKeyCanBeWrittenTo(t *testing.T) {
+	dir := t.TempDir()
+	a := accountsIn(t, dir)
+	own := contract.NewProvider{Name: "Own", Wire: "openai-chat-completions", Endpoint: "https://own.test/v1", KeyVariable: "MY-KEY"}
+	if _, err := a.AddProvider(own); !models.IsCode(err, models.CodeInvalidArgument) || !strings.Contains(err.Error(), `"MY-KEY"`) {
+		t.Errorf("AddProvider = %v, want the variable refused", err)
+	}
+	write(t, dir, contract.ModelsFile, `{"providers": {"gw": {"key": "MY-KEY", "wire": "openai-chat-completions", "endpoint": "https://gw.test/v1"}}}`)
+	if got := a.Catalog().Problems; len(got) != 1 || !strings.Contains(got[0], `"MY-KEY"`) {
+		t.Errorf("problems = %q, want one that names the variable", got)
+	}
+}
+
+// A change is judged by the file it changes: of two providers of one name added
+// at once, the second is refused.
+func TestAProviderAddedAtOnceIsAddedOnce(t *testing.T) {
+	a := accountsIn(t, t.TempDir())
+	own := contract.NewProvider{Name: "Own", Wire: "openai-chat-completions", Endpoint: "https://own.test/v1"}
+	var added atomic.Int32
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			if _, err := a.AddProvider(own); err == nil {
+				added.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if got := added.Load(); got != 1 {
+		t.Errorf("%d of the adds went through, want 1", got)
 	}
 }
 
 // ids are the IDs of models.
-func ids(models []contract.ModelInfo) []string {
-	out := make([]string, len(models))
-	for i, m := range models {
+func ids(list []contract.ModelInfo) []string {
+	out := make([]string, len(list))
+	for i, m := range list {
 		out[i] = m.ID
 	}
 	return out

@@ -285,7 +285,7 @@ func TestParseProfileWithAtInModelID(t *testing.T) {
 	if model != "vertex/claude@20250514" || effort != "" {
 		t.Fatalf("parseProfile empty effort = (%q, %q)", model, effort)
 	}
-	if _, _, ok, _ := (factoryModels{}).Choose("vertex/claude@20250514", "bad@effort"); ok {
+	if _, chosen, _ := (factoryModels{}).Choose("vertex/claude@20250514", "bad@effort"); chosen != "" {
 		t.Fatal("factoryModels.Choose accepted effort containing @")
 	}
 }

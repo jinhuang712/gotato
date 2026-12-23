@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -136,7 +137,7 @@ func (p *Pool) edit(change func(file *settingsfile.Document) error) (write func(
 		if p.path == "" {
 			return ErrNoDir
 		}
-		return settingsfile.Edit(p.path, func(text []byte) ([]byte, error) {
+		return settingsfile.In(filepath.Dir(p.path), contract.MCPFile).Edit(func(text []byte) ([]byte, error) {
 			// [DATA-LOSS] a file that does not parse is never written over, so the person's text is kept.
 			file, err := settingsfile.Parse(text)
 			if err != nil {

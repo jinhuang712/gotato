@@ -1,6 +1,7 @@
 package accounts
 
 import (
+	"encoding/json"
 	"maps"
 	"os"
 	"path/filepath"
@@ -41,10 +42,27 @@ func write(t *testing.T, dir, name, content string) {
 	}
 }
 
+// setupIn is the setup of the files of dir over the catalog of src.
+func setupIn(src catalog.Source, dir string, getenv func(string) string) *setup {
+	return newSetup(src, filesIn(dir, getenv).read(), defaultAPI)
+}
+
+// accountsIn are the Accounts of dir over testCatalog.
+func accountsIn(t *testing.T, dir string) *Accounts {
+	t.Helper()
+	raw, err := json.Marshal(testCatalog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := t.TempDir()
+	write(t, kept, catalog.FileName, string(raw))
+	return New(Config{Dir: dir, Getenv: env{}.get, CatalogDir: kept})
+}
+
 // connected are the IDs of the connected providers.
-func connected(s Setup) []string {
+func connected(s *setup) []string {
 	var ids []string
-	for _, p := range s.Providers() {
+	for _, p := range s.infos() {
 		if p.Connected {
 			ids = append(ids, p.ID)
 		}
@@ -56,31 +74,31 @@ func connected(s Setup) []string {
 // does; with none, nothing is connected and nothing is offered.
 func TestAKeyConnectsItsProvider(t *testing.T) {
 	dir := t.TempDir()
-	if s := Read(testCatalog(), dir, env{}.get); s.Connected() || len(s.Offered()) != 0 || s.Default.Model != "" {
-		t.Errorf("with no key: connected %v, offered %v, default %+v", connected(s), s.Offered(), s.Default)
+	if s := setupIn(testCatalog(), dir, env{}.get); s.connected() || len(s.offered()) != 0 || s.chosen.Model != "" {
+		t.Errorf("with no key: connected %v, offered %v, default %+v", connected(s), s.offered(), s.chosen)
 	}
 	write(t, dir, contract.KeyFile, "# keys\nDEEPSEEK_API_KEY = from-file\n")
-	s := Read(testCatalog(), dir, env{}.get)
+	s := setupIn(testCatalog(), dir, env{}.get)
 	if got := connected(s); !slices.Equal(got, []string{"deepseek"}) {
 		t.Errorf("connected = %v, want deepseek", got)
 	}
-	if s.Default.Model != "deepseek/deepseek-flash" || s.Default.Effort != "" {
-		t.Errorf("default = %+v, want deepseek/deepseek-flash with no effort", s.Default)
+	if s.chosen.Model != "deepseek/deepseek-flash" || s.chosen.Effort != "" {
+		t.Errorf("default = %+v, want deepseek/deepseek-flash with no effort", s.chosen)
 	}
-	s = Read(testCatalog(), dir, env{"ANTHROPIC_API_KEY": "from-env"}.get)
+	s = setupIn(testCatalog(), dir, env{"ANTHROPIC_API_KEY": "from-env"}.get)
 	if got := connected(s); !slices.Equal(got, []string{"anthropic", "deepseek"}) {
 		t.Errorf("connected = %v, want both", got)
 	}
 	var ids []string
-	for _, m := range s.Offered() {
+	for _, m := range s.offered() {
 		ids = append(ids, m.ID)
 	}
 	want := []string{"anthropic/a5", "anthropic/a4", "anthropic/a3", "anthropic/a2", "deepseek/deepseek-flash"}
 	if !slices.Equal(ids, want) {
 		t.Errorf("offered = %v, want the 4 newest of each, newest first: %v", ids, want)
 	}
-	if s.Default.Model != "anthropic/a5" || s.Default.Effort != "high" {
-		t.Errorf("default = %+v, want anthropic/a5 high", s.Default)
+	if s.chosen.Model != "anthropic/a5" || s.chosen.Effort != "high" {
+		t.Errorf("default = %+v, want anthropic/a5 high", s.chosen)
 	}
 }
 
@@ -100,11 +118,11 @@ func TestTheModelsFileStatesTheChoices(t *testing.T) {
 	        "rates": {"input": 1, "cache_read": 0.1, "cache_write": 1.25, "output": 5}}}}
 	  }
 	}`)
-	s := Read(testCatalog(), dir, env{}.get)
-	if len(s.Problems()) != 0 {
-		t.Errorf("problems = %q", s.Problems())
+	s := setupIn(testCatalog(), dir, env{}.get)
+	if len(s.problems) != 0 {
+		t.Errorf("problems = %q", s.problems)
 	}
-	offered := s.Offered()
+	offered := s.offered()
 	if len(offered) != 2 || offered[0].ID != "anthropic/a1" || offered[0].WindowTokens != 9000 || offered[1].ID != "my-gateway/big" {
 		t.Fatalf("offered = %+v, want a1 with the window put over it, then big", offered)
 	}
@@ -112,10 +130,10 @@ func TestTheModelsFileStatesTheChoices(t *testing.T) {
 	if big.Name != "Big" || big.Provider != "My gateway" || big.Rates == nil || big.Rates.Output != 5 || !slices.Equal(big.Efforts, []string{"low", "high"}) {
 		t.Errorf("big = %+v", big)
 	}
-	if s.Default != (Choice{Model: "my-gateway/big", Effort: "low"}) {
-		t.Errorf("default = %+v", s.Default)
+	if s.chosen != (choice{Model: "my-gateway/big", Effort: "low"}) {
+		t.Errorf("default = %+v", s.chosen)
 	}
-	found, _ := s.Find("anthropic/a1")
+	found, _ := s.find("anthropic/a1")
 	if found.Conn().Endpoint != "https://proxy.test/v1/messages" || found.Window != 9000 || found.Model.Name != "A1" {
 		t.Errorf("a1 = %+v at %s", found.Model, found.Conn().Endpoint)
 	}
@@ -126,12 +144,12 @@ func TestABrokenModelsFileIsAProblem(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, contract.KeyFile, "DEEPSEEK_API_KEY=k\n")
 	write(t, dir, contract.ModelsFile, `{"default": `)
-	s := Read(testCatalog(), dir, env{}.get)
-	if len(s.Problems()) != 1 || !strings.Contains(s.Problems()[0], contract.ModelsFile) {
-		t.Errorf("problems = %q, want one naming %s", s.Problems(), contract.ModelsFile)
+	s := setupIn(testCatalog(), dir, env{}.get)
+	if len(s.problems) != 1 || !strings.Contains(s.problems[0], contract.ModelsFile) {
+		t.Errorf("problems = %q, want one naming %s", s.problems, contract.ModelsFile)
 	}
-	if !s.Connected() || s.Default.Model != "deepseek/deepseek-flash" {
-		t.Errorf("with a broken models file: connected %v, default %+v", s.Connected(), s.Default)
+	if !s.connected() || s.chosen.Model != "deepseek/deepseek-flash" {
+		t.Errorf("with a broken models file: connected %v, default %+v", s.connected(), s.chosen)
 	}
 }
 
@@ -149,11 +167,11 @@ func TestAKeyTheModelsFileDoesNotStateIsAProblem(t *testing.T) {
 			dir := t.TempDir()
 			write(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\n")
 			write(t, dir, contract.ModelsFile, tc.file)
-			s := Read(testCatalog(), dir, env{}.get)
-			if len(s.Problems()) != 1 || !strings.Contains(s.Problems()[0], contract.ModelsFile) || !strings.Contains(s.Problems()[0], `"`+tc.key+`"`) {
-				t.Errorf("problems = %q, want one that names %s and the key %q", s.Problems(), contract.ModelsFile, tc.key)
+			s := setupIn(testCatalog(), dir, env{}.get)
+			if len(s.problems) != 1 || !strings.Contains(s.problems[0], contract.ModelsFile) || !strings.Contains(s.problems[0], `"`+tc.key+`"`) {
+				t.Errorf("problems = %q, want one that names %s and the key %q", s.problems, contract.ModelsFile, tc.key)
 			}
-			if found, ok := s.Find("anthropic/a1"); !ok || found.Window != 9000 {
+			if found, ok := s.find("anthropic/a1"); !ok || found.Window != 9000 {
 				t.Errorf("a1 = %+v %v, want the window the file states beside the key", found.Model, ok)
 			}
 		})
@@ -167,9 +185,9 @@ func TestAModelOfTheModelsFileWithAnUnknownWireIsAProblem(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\n")
 	write(t, dir, contract.ModelsFile, `{"providers": {"anthropic": {"models": {"a1": {"wire": "openai"}, "a2": {"wire": "openai-responses"}}}}}`)
-	s := Read(testCatalog(), dir, env{}.get)
-	if len(s.Problems()) != 1 || !strings.Contains(s.Problems()[0], contract.ModelsFile) || !strings.Contains(s.Problems()[0], "anthropic/a1") {
-		t.Errorf("problems = %q, want one that names %s and the model anthropic/a1", s.Problems(), contract.ModelsFile)
+	s := setupIn(testCatalog(), dir, env{}.get)
+	if len(s.problems) != 1 || !strings.Contains(s.problems[0], contract.ModelsFile) || !strings.Contains(s.problems[0], "anthropic/a1") {
+		t.Errorf("problems = %q, want one that names %s and the model anthropic/a1", s.problems, contract.ModelsFile)
 	}
 }
 
@@ -180,12 +198,12 @@ func TestAnIDWithNoProviderResolves(t *testing.T) {
 	other := c.Providers["anthropic"]
 	other.Name, other.Env = "Gateway", []string{"GATEWAY_KEY"}
 	c.Providers["a-gateway"] = other
-	s := Read(c, "", env{"ANTHROPIC_API_KEY": "k"}.get)
-	found, ok := s.Find("a3")
+	s := setupIn(c, "", env{"ANTHROPIC_API_KEY": "k"}.get)
+	found, ok := s.find("a3")
 	if !ok || found.ID != "anthropic/a3" || found.Name != "a3" {
 		t.Errorf("a3 = %+v %v, want anthropic/a3 of the provider connected", found.ID, ok)
 	}
-	if _, ok := s.Find("nobody/a3x"); ok {
+	if _, ok := s.find("nobody/a3x"); ok {
 		t.Error("an unknown ID is found")
 	}
 }
@@ -201,9 +219,9 @@ func TestTheDefaultIsTheCheapestModelOffered(t *testing.T) {
 			"middle": {Name: "Middle", Released: "2026-01-01", Rates: &catalog.Rates{Input: 2, Output: 10}},
 		},
 	}}}
-	s := Read(c, t.TempDir(), env{"P_KEY": "k"}.get)
-	if s.Default.Model != "p/cheap" {
-		t.Errorf("default = %+v, want p/cheap", s.Default)
+	s := setupIn(c, t.TempDir(), env{"P_KEY": "k"}.get)
+	if s.chosen.Model != "p/cheap" {
+		t.Errorf("default = %+v, want p/cheap", s.chosen)
 	}
 }
 
@@ -227,13 +245,13 @@ func (s *askedSource) Lean(keep func(string, catalog.Provider) bool) (catalog.Ca
 func TestReadAsksForTheModelsInUse(t *testing.T) {
 	dir := t.TempDir()
 	src := &askedSource{c: testCatalog()}
-	Read(src, dir, env{}.get)
+	setupIn(src, dir, env{}.get)
 	if len(src.kept) != 0 {
 		t.Errorf("with no key and no provider added, the models of %v are asked for", src.kept)
 	}
 	write(t, dir, contract.ModelsFile, `{"providers": {"deepseek": {}}}`)
 	src.kept = nil
-	Read(src, dir, env{"ANTHROPIC_API_KEY": "k"}.get)
+	setupIn(src, dir, env{"ANTHROPIC_API_KEY": "k"}.get)
 	if !slices.Equal(src.kept, []string{"anthropic", "deepseek"}) {
 		t.Errorf("the models of %v are asked for, want anthropic, connected, and deepseek, added", src.kept)
 	}
@@ -249,9 +267,9 @@ func TestAModelListsItsCacheMinutes(t *testing.T) {
 	p.Models["a5"] = a5
 	dir := t.TempDir()
 	write(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\nDEEPSEEK_API_KEY=k\n")
-	s := Read(cat, dir, env{}.get)
+	s := setupIn(cat, dir, env{}.get)
 	got := map[string]int{}
-	for _, m := range s.Offered() {
+	for _, m := range s.offered() {
 		got[m.ID] = m.CacheMinutes
 	}
 	if got["anthropic/a5"] != 60 || got["anthropic/a4"] != 0 || got["deepseek/deepseek-flash"] != 0 {
@@ -274,14 +292,14 @@ func TestGoogleGeminiProviderConnectsAndCustomGeminiWireLoadsCleanly(t *testing.
 	write(t, dir, contract.KeyFile, "GEMINI_API_KEY=gem-key\n")
 	write(t, dir, contract.ModelsFile, `{"providers": {"custom-gemini": {"name": "Custom Gemini", "wire": "google-gemini", `+
 		`"key": "GEMINI_API_KEY", "endpoint": "https://example.invalid/v1beta/models", "models": {"g1": {"window": 100000}}}}}`)
-	s := Read(cat, dir, env{}.get)
-	if len(s.Problems()) != 0 {
-		t.Fatalf("problems = %v, want none", s.Problems())
+	s := setupIn(cat, dir, env{}.get)
+	if len(s.problems) != 0 {
+		t.Fatalf("problems = %v, want none", s.problems)
 	}
-	if _, ok := s.Find("google/gemini-2.5-flash-lite"); !ok {
+	if _, ok := s.find("google/gemini-2.5-flash-lite"); !ok {
 		t.Error("built-in google provider missing from GEMINI_API_KEY connection")
 	}
-	if _, ok := s.Find("custom-gemini/g1"); !ok {
+	if _, ok := s.find("custom-gemini/g1"); !ok {
 		t.Error("custom google-gemini provider missing")
 	}
 }

@@ -31,7 +31,7 @@ func TestWritersAtOnceLoseNoChange(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range writers {
 		wg.Go(func() {
-			err := Edit(path, func(text []byte) ([]byte, error) {
+			err := File{path: path}.Edit(func(text []byte) ([]byte, error) {
 				d, err := Parse(text)
 				if err != nil {
 					return nil, err
@@ -60,13 +60,13 @@ func TestAnEditLeavesAPrivateFile(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "made")
 	path := filepath.Join(dir, "file")
-	if err := Edit(path, to("first")); err != nil {
+	if err := (File{path: path}).Edit(to("first")); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(path, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := Edit(path, to("new")); err != nil {
+	if err := (File{path: path}).Edit(to("new")); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := os.ReadFile(path); err != nil || string(got) != "new" {
@@ -89,16 +89,16 @@ func TestAnErrorLeavesTheFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	refused := errors.New("refused")
-	if err := Edit(path, func([]byte) ([]byte, error) { return []byte("new"), refused }); err != refused {
+	if err := (File{path: path}).Edit(func([]byte) ([]byte, error) { return []byte("new"), refused }); err != refused {
 		t.Errorf("Edit = %v, want the error of the change as it is", err)
 	}
 	if err := os.MkdirAll(filepath.Join(taken, "child"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := Edit(taken, to("new")); err == nil || !strings.HasPrefix(err.Error(), "settings: read "+taken+": ") {
+	if err := (File{path: taken}).Edit(to("new")); err == nil || !strings.HasPrefix(err.Error(), "settings: read "+taken+": ") {
 		t.Errorf("Edit of a directory = %v", err)
 	}
-	if err := Edit(filepath.Join(path, "sub", "x"), to("new")); err == nil || !strings.HasPrefix(err.Error(), "settings: make "+filepath.Join(path, "sub")+": ") {
+	if err := (File{path: filepath.Join(path, "sub", "x")}).Edit(to("new")); err == nil || !strings.HasPrefix(err.Error(), "settings: make "+filepath.Join(path, "sub")+": ") {
 		t.Errorf("Edit under a file = %v", err)
 	}
 	if raw, err := os.ReadFile(path); err != nil || string(raw) != "old" {
@@ -117,7 +117,7 @@ func TestAnEditNamesTheLockItCannotOpen(t *testing.T) {
 	if err := os.Mkdir(lock, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := Edit(filepath.Join(dir, "file"), to("new")); err == nil || !strings.HasPrefix(err.Error(), "settings: open lock: open "+lock) {
+	if err := (File{path: filepath.Join(dir, "file")}).Edit(to("new")); err == nil || !strings.HasPrefix(err.Error(), "settings: open lock: open "+lock) {
 		t.Errorf("Edit = %v", err)
 	}
 }
@@ -132,7 +132,7 @@ func TestAnEditWaitsForThePeerThatHoldsTheLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
-	go func() { done <- Edit(path, to("mine")) }()
+	go func() { done <- File{path: path}.Edit(to("mine")) }()
 	select {
 	case err := <-done:
 		t.Fatalf("Edit returned %v while a peer held the lock", err)

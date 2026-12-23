@@ -15,6 +15,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/accounts/chatgpttest"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/models/provider"
@@ -326,7 +327,7 @@ func TestOnlyChatGPTSignsIn(t *testing.T) {
 	if _, err := New(Config{Dir: t.TempDir()}).SignIn(context.Background(), "openai", func(error) {}); !errors.Is(err, errNoSignIn) {
 		t.Errorf("openai: %v", err)
 	}
-	if _, err := New(Config{}).SignIn(context.Background(), provider.ChatGPT, func(error) {}); !errors.Is(err, errNoDir) {
+	if _, err := New(Config{}).SignIn(context.Background(), provider.ChatGPT, func(error) {}); !errors.Is(err, settingsfile.ErrNoDir) {
 		t.Errorf("no directory: %v", err)
 	}
 }

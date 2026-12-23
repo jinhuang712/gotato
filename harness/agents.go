@@ -76,11 +76,11 @@ func (h *Harness) choose(s setup, f facts, p contract.Prompt) (model, effort str
 	if id == "" && (h.cfg.Models != nil || h.cfg.NewModel == nil) {
 		return "", "", errNoKey
 	}
-	model, effort, takes, ok := h.models.Choose(id, cmp.Or(p.Effort, f.effort, s.Default.Effort))
+	model, effort, ok := h.models.Choose(id, cmp.Or(p.Effort, f.effort, s.Default.Effort))
 	if !ok {
 		return "", "", models.ErrorOf(models.CodeInvalidArgument, "harness: model "+id+" is not offered")
 	}
-	if p.Effort != "" && !takes {
+	if p.Effort != "" && effort != p.Effort {
 		return "", "", models.ErrorOf(models.CodeInvalidArgument, "harness: model "+id+" does not take the effort "+p.Effort)
 	}
 	return model, effort, nil
@@ -150,7 +150,7 @@ func (h *Harness) shownModel(model string) string {
 	if model == "" || strings.Contains(model, "/") {
 		return model
 	}
-	if whole, _, _, ok := h.models.Choose(model, ""); ok {
+	if whole, _, ok := h.models.Choose(model, ""); ok {
 		return whole
 	}
 	return model

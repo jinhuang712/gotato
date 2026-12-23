@@ -2,6 +2,7 @@ package settingsfile
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -48,15 +49,16 @@ func (d *Document) Get(path ...string) json.RawMessage {
 	return slices.Clone(json.RawMessage(d.text[at:end]))
 }
 
-// Decode reads the value at path into into, and reports whether there is one. A
-// value of another form is an error that names the path.
+// Decode reads the value at path into into, the whole document with no path, and
+// reports whether there is one. A value of another form is an error that names
+// the path.
 func (d *Document) Decode(into any, path ...string) (found bool, err error) {
 	raw := d.Get(path...)
 	if raw == nil {
 		return false, nil
 	}
 	if err := json.Unmarshal(raw, into); err != nil {
-		return true, &shapeError{fmt.Sprintf("%s does not parse: %v", strings.Join(path, "."), err)}
+		return true, &shapeError{fmt.Sprintf("%s does not parse: %v", cmp.Or(strings.Join(path, "."), "the whole"), err)}
 	}
 	return true, nil
 }

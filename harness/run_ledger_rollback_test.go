@@ -49,9 +49,9 @@ type goneModels struct {
 	gone *atomic.Bool
 }
 
-func (m goneModels) Choose(id, effort string) (model, chosen string, takes, ok bool) {
+func (m goneModels) Choose(id, effort string) (model, chosen string, ok bool) {
 	if m.gone.Load() {
-		return "", "", false, false
+		return "", "", false
 	}
 	return m.Models.Choose(id, effort)
 }

@@ -9,7 +9,7 @@ import (
 )
 
 // The configuration spec's table of the models file shows every key the file
-// states, since a key outside it is a problem: a key added to Settings is added
+// states, since a key outside it is a problem: a key added to settings is added
 // to the table.
 func TestTheDocumentShowsEveryKeyOfTheModelsFile(t *testing.T) {
 	raw, err := os.ReadFile("../../docs/harness/specs/configuration.md")
@@ -24,7 +24,7 @@ func TestTheDocumentShowsEveryKeyOfTheModelsFile(t *testing.T) {
 	}
 	shown := strings.Join(table, "\n")
 	keys := map[string]bool{}
-	keysOf(reflect.TypeFor[Settings](), keys)
+	keysOf(reflect.TypeFor[settings](), keys)
 	if len(keys) < 20 {
 		t.Fatalf("found %d keys of the models file, want those of the file, a provider, a model and its rates", len(keys))
 	}

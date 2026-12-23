@@ -155,11 +155,11 @@ func (m *twoModelAdapter) Catalog() contract.Catalog {
 	}
 }
 
-func (m *twoModelAdapter) Choose(id, effort string) (model, chosen string, takes, ok bool) {
+func (m *twoModelAdapter) Choose(id, effort string) (model, chosen string, ok bool) {
 	if _, ok := m.models[id]; !ok {
-		return "", "", false, false
+		return "", "", false
 	}
-	return id, effort, true, true
+	return id, effort, true
 }
 
 func (m *twoModelAdapter) Model(id, _ string) models.Model { return m.models[id] }
