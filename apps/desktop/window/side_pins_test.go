@@ -266,11 +266,11 @@ func TestTheReckonedHeightIsTheDrawnOne(t *testing.T) {
 			a := cardApp(t, Prefs{SideSize: size.value, SideGroup: g.value, SideFit: true, Pinned: map[string]time.Time{"a2": fixedNow, "a5": fixedNow}})
 			tt := ui.NewTester(a.View, sideSnapWidth, 4000)
 			settle(tt)
-			in := a.fit.last
-			if got := a.fit.folds(); got.others != foldOf(size.value) || got.pinned != foldOf(size.value) {
+			in := a.side.fit.last
+			if got := a.side.fit.folds(); got.others != foldOf(size.value) || got.pinned != foldOf(size.value) {
 				t.Errorf("%s by %s: in a room of %v the cards are drawn at %+v", size.value, g.value, in.room, got)
 			}
-			reckoned, drawn := in.heights.pinned[0]+in.heights.others[0], a.fit.drawn()
+			reckoned, drawn := in.heights.pinned[0]+in.heights.others[0], a.side.fit.drawn()
 			if d := reckoned - drawn; d > fitSlack || d < -fitSlack {
 				t.Errorf("%s by %s: the list is reckoned %v tall and drawn %v", size.value, g.value, reckoned, drawn)
 			}
@@ -286,7 +286,7 @@ func TestCardsShrinkToFitTheSidebar(t *testing.T) {
 	a := cardApp(t, p)
 	tt := ui.NewTester(a.View, sideSnapWidth, 4000)
 	settle(tt)
-	in := a.fit.last
+	in := a.side.fit.last
 	full, quiet := in.heights.others[0], in.heights.others[1]
 	if quiet >= full {
 		t.Fatalf("with the idle cards folded the list is %v tall, and %v with none", quiet, full)
@@ -296,7 +296,7 @@ func TestCardsShrinkToFitTheSidebar(t *testing.T) {
 	a = cardApp(t, p)
 	tt = ui.NewTester(a.View, sideSnapWidth, chrome+(full+quiet)/2)
 	settle(tt)
-	if got, want := a.fit.folds().others, (cardFold{quiet: sizeCompact, busy: sizeFull}); got != want {
+	if got, want := a.side.fit.folds().others, (cardFold{quiet: sizeCompact, busy: sizeFull}); got != want {
 		t.Errorf("in a room between the two the cards are drawn at %+v, want %+v", got, want)
 	}
 	if !tt.HasExactText("3 of 5 · 核对金额和日期") {
@@ -305,14 +305,14 @@ func TestCardsShrinkToFitTheSidebar(t *testing.T) {
 	if tt.HasText("写了三个版本") {
 		t.Errorf("an idle card kept its line: %q", tt.Texts())
 	}
-	if d := a.fit.drawn() - a.fit.last.room; d > fitSlack {
+	if d := a.side.fit.drawn() - a.side.fit.last.room; d > fitSlack {
 		t.Errorf("the fitted list is %v taller than its room", d)
 	}
 	p.SideFit = false
 	a = cardApp(t, p)
 	tt = ui.NewTester(a.View, sideSnapWidth, chrome+(full+quiet)/2)
 	settle(tt)
-	if got := a.fit.folds().others; got != foldOf(sizeFull) || !tt.HasText("写了三个版本") {
+	if got := a.side.fit.folds().others; got != foldOf(sizeFull) || !tt.HasText("写了三个版本") {
 		t.Errorf("with shrink to fit off the cards are drawn at %+v: %q", got, tt.Texts())
 	}
 }
@@ -324,22 +324,22 @@ func TestShrunkCardsGrowBackAfterAWhile(t *testing.T) {
 	a := cardApp(t, p)
 	tt := ui.NewTester(a.View, sideSnapWidth, 4000)
 	settle(tt)
-	in := a.fit.last
+	in := a.side.fit.last
 	chrome := 4000 - in.room
 	a = cardApp(t, p)
 	tt = ui.NewTester(a.View, sideSnapWidth, chrome+(in.heights.others[0]+in.heights.others[1])/2)
 	settle(tt)
-	if a.fit.folds().others == foldOf(sizeFull) {
+	if a.side.fit.folds().others == foldOf(sizeFull) {
 		t.Fatal("the cards did not shrink")
 	}
 	a.sessions.Set(a.sessions.Peek()[:4])
 	settle(tt)
-	if a.fit.folds().others == foldOf(sizeFull) {
+	if a.side.fit.folds().others == foldOf(sizeFull) {
 		t.Errorf("the cards grew back at once")
 	}
 	tt.Advance(fitSettle)
 	settle(tt)
-	if got := a.fit.folds().others; got != foldOf(sizeFull) {
+	if got := a.side.fit.folds().others; got != foldOf(sizeFull) {
 		t.Errorf("%v after they shrank, with room again, the cards are drawn at %+v", fitSettle, got)
 	}
 }

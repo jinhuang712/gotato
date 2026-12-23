@@ -264,27 +264,27 @@ func samePlaces(a, b Prefs) bool {
 }
 
 // toggleDay folds a date group, or unfolds it.
-func (a *App) toggleDay(id string) {
+func (b *sidebar) toggleDay(id string) {
 	at := slices.Index(dayIDs[:], id)
 	if at < 0 {
 		return
 	}
-	p := a.prefs.Peek()
+	p := b.a.prefs.Peek()
 	p.Days = daysWith(p.Days, id, !dayFolded(p.Days, at))
-	a.setPrefs(p)
+	b.a.setPrefs(p)
 }
 
 // foldHead builds the header of a group that is the window's own, Pinned or
 // a day: a button that folds and unfolds it, with svg before its name when
 // it has one. Folded, it shows a chevron and what goes on in the group.
-func (a *App) foldHead(it sideItem, top float32, svg *ui.SVG, toggle func()) {
+func (b *sidebar) foldHead(it sideItem, top float32, svg *ui.SVG, toggle func()) {
 	label := "Fold " + it.name
 	if it.folded {
 		label = "Unfold " + it.name
 	}
 	head := ui.ButtonBase().Key(it.key).Label(label).
 		Style(style.Height(headHeight), style.Margin(top, 0, 0, 0), style.Padding(0, rowPad), style.Radius(radiusControl), style.NoShrink(true),
-			style.TextColor(a.look.muted), ground)
+			style.TextColor(b.a.look.muted), ground)
 	if it.folded {
 		head.Tooltip(it.tally.words())
 	}
@@ -293,13 +293,13 @@ func (a *App) foldHead(it sideItem, top float32, svg *ui.SVG, toggle func()) {
 			if svg != nil {
 				ui.Icon(svg).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true))
 			}
-			a.headName(it.name)
+			b.a.headName(it.name)
 			if !it.folded {
 				return
 			}
 			ui.Icon(iconRight).Style(style.Width(chevronSize), style.Height(chevronSize), style.NoShrink(true))
 			ui.Spacer()
-			a.foldedEnd(it)
+			b.foldedEnd(it)
 		})
 	})
 	head.OnClick(toggle)

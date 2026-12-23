@@ -91,7 +91,7 @@ func TestSnapshotCards(t *testing.T) {
 	}
 	for _, s := range list {
 		if dir := s.Workspace; !slices.Contains(folded.prefs.Peek().Folded, dir) {
-			folded.toggleFold(dir)
+			folded.side.toggleFold(dir)
 		}
 	}
 	folded.selected.Set("")

@@ -103,6 +103,8 @@ type App struct {
 
 	// room is the room the window's content has, and what shows in it.
 	room roomView
+	// side is the left pane.
+	side sidebar
 
 	// root is the whole window, lift the card the person drags over it, and
 	// cards the deck the cards stand in.
@@ -167,13 +169,7 @@ type App struct {
 	tasks *ui.Signal[[]contract.TaskInfo]
 	// rename is the title the person edits, moreOpen says whether the
 	// header's menu shows, and find is the find field of the conversation.
-	rename renaming
-	// hold keeps the order of the sidebar's list while the pointer moves over it.
-	hold orderHold
-	// order is the drag of a group of the sidebar to another place.
-	order ordering
-	// fit is the sidebar's shrink to fit.
-	fit      fitting
+	rename   renaming
 	moreOpen *ui.Signal[bool]
 	find     finder
 	// ranKey is the key that last ran an entry of a menu, until another is
@@ -258,9 +254,7 @@ func (a *App) initViews() {
 	a.taskCard = newTaskCard(a)
 	a.room = newRoomView(a)
 	a.rename = newRenaming(a)
-	a.hold = newOrderHold()
-	a.order = newOrdering(a)
-	a.fit = newFitting(a)
+	a.side = newSidebar(a)
 	a.find = newFinder(a)
 }
 

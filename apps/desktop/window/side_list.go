@@ -17,34 +17,34 @@ import (
 // conversations has only the rows in view made. The ages it shows follow the
 // clock: tick changes as the next age under an hour changes, as a new result
 // grows old, and as the day does.
-func (a *App) conversations() {
+func (b *sidebar) conversations() {
 	tick := ui.NewSignal(0)
-	a.followClock(tick)
-	a.unfoldOpen()
-	items := ui.NewMemoFunc(func() []sideItem { return placed(a.sideLines(tick)) }, sameSideItems)
+	b.followClock(tick)
+	b.unfoldOpen()
+	items := ui.NewMemoFunc(func() []sideItem { return placed(b.sideLines(tick)) }, sameSideItems)
 	c := ui.Current()
 	list := ui.List(items, func(it sideItem) string { return it.key }, func(it sideItem, r ui.ListRow) {
-		a.order.takeGroups(r.Element(), it)
-		a.sideRow(it, tick)
+		b.order.takeGroups(r.Element(), it)
+		b.sideRow(it, tick)
 	})
-	a.order.shown = items.Peek
-	a.order.tall = func(it sideItem) float32 {
-		return ui.Untrack(func() float32 { return a.fit.rowTall(c, it, a.fit.folds().others, tick) + sideRowGap })
+	b.order.shown = items.Peek
+	b.order.tall = func(it sideItem) float32 {
+		return ui.Untrack(func() float32 { return b.fit.rowTall(c, it, b.fit.folds().others, tick) + sideRowGap })
 	}
-	a.order.tick = tick
-	a.order.glide = func(m ui.Animation) { list.MoveAnimation(m) }
-	a.order.takeUnder(list.Element)
+	b.order.tick = tick
+	b.order.glide = func(m ui.Animation) { list.MoveAnimation(m) }
+	b.order.takeUnder(list.Element)
 	place := ui.NewScrollState()
 	list.TrackScroll(place)
 	fadeMore(list.Element, place, edgeFade)
-	a.fit.drawn = list.ContentHeight
-	a.fit.follow(list.Element, items, tick)
+	b.fit.drawn = list.ContentHeight
+	b.fit.follow(list.Element, items, tick)
 	list.Style(style.Grow(1), style.MinHeight(0), style.Padding(0, sidePad), style.Gap(sideRowGap)).
 		ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: sidePad, ThumbWidth: sideThumbWidth}).
-		OnPointerMove(func(_, _ float32) { a.hold.keep(c, items.Peek(), a.sessions.Peek()) }).
+		OnPointerMove(func(_, _ float32) { b.hold.keep(c, items.Peek(), b.a.sessions.Peek()) }).
 		OnHover(func(in bool) {
 			if !in {
-				a.hold.release()
+				b.hold.release()
 			}
 		})
 }
@@ -117,11 +117,12 @@ func sideItemOf(it sideItem) sideItemSnapshot {
 // that calls it follows the Sessions, the view and the clock. The open
 // conversation is read only while a filter is on, since only then does it
 // change the lines.
-func (a *App) sideLines(tick *ui.Signal[int]) []sideItem {
+func (b *sidebar) sideLines(tick *ui.Signal[int]) []sideItem {
+	a := b.a
 	tick.Get()
 	p := a.prefs.Get()
-	l := listing{group: viewGroup.value(p), sort: viewSort.value(p), show: viewShow.value(p), now: a.cfg.Now(), home: a.cfg.Home, folded: foldedSet(p.Folded), order: a.order.dirs(), seen: p, spaces: a.spaces.list.Get().Workspaces,
-		days: p.Days, pinned: p.Pinned, pinnedFolded: p.PinnedFolded, hold: a.hold.held.Get()}
+	l := listing{group: viewGroup.value(p), sort: viewSort.value(p), show: viewShow.value(p), now: a.cfg.Now(), home: a.cfg.Home, folded: foldedSet(p.Folded), order: b.order.dirs(), seen: p, spaces: a.spaces.list.Get().Workspaces,
+		days: p.Days, pinned: p.Pinned, pinnedFolded: p.PinnedFolded, hold: b.hold.held.Get()}
 	if l.show != showAll {
 		l.keep = a.selected.Get()
 	}
@@ -131,7 +132,8 @@ func (a *App) sideLines(tick *ui.Signal[int]) []sideItem {
 // followClock moves tick on as the next age of a row under an hour changes, as
 // a new result grows old, and as the day changes while the view counts days. It
 // waits for nothing while there is none of these.
-func (a *App) followClock(tick *ui.Signal[int]) {
+func (b *sidebar) followClock(tick *ui.Signal[int]) {
+	a := b.a
 	c := ui.Current()
 	starts := ui.NewMemoFunc(a.runStarts, slices.Equal[[]time.Time])
 	cancel := func() {}
@@ -166,7 +168,8 @@ type openIn struct{ id, dir, group string }
 // unfoldOpen unfolds the group of a conversation as it becomes the open one,
 // and as the list is grouped another way: its folder, its day, or Pinned. A
 // group the person folds after that stays folded.
-func (a *App) unfoldOpen() {
+func (b *sidebar) unfoldOpen() {
+	a := b.a
 	ui.Watch(func() openIn {
 		s, _ := a.session(a.selected.Get())
 		return openIn{s.ID, s.Workspace, viewGroup.value(a.prefs.Get())}

@@ -139,7 +139,7 @@ func TestTheMenuOfATaskOpensItsLogAndStopsIt(t *testing.T) {
 func TestTheMenuOfAWorkspaceOpensIt(t *testing.T) {
 	r := spaceSide(t)
 	byLetter(t, r.tt, "Taxes", ui.KeyO)
-	if !r.app.spaceShows("taxes")() || !r.shows("Folders") {
+	if !r.app.side.spaceShows("taxes")() || !r.shows("Folders") {
 		t.Errorf("Open shows %q", r.tt.Texts())
 	}
 }

@@ -208,7 +208,7 @@ func (o *ordering) aloftLines() {
 		}
 		tall += o.tall(it)
 		it.aloft, it.first = true, it.kind != itemRow
-		o.a.sideRow(it, o.tick)
+		o.a.side.sideRow(it, o.tick)
 	}
 }
 

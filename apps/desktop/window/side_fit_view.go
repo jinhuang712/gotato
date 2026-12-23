@@ -183,7 +183,7 @@ func headTall(it sideItem) float32 {
 
 // cardTall is how tall the card of a line of the list is at a fold.
 func (f *fitting) cardTall(c *ui.Context, it sideItem, fold cardFold, tick *ui.Signal[int]) float32 {
-	src := f.a.cardSourceOf(it, tick)
+	src := f.a.side.cardSourceOf(it, tick)
 	tall := float32(cardBelow + 2*rowPadY + titleTall)
 	for _, line := range src.facts(src.sizeIn(fold)).lines {
 		if line.kind != lineNone {

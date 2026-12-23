@@ -138,7 +138,7 @@ func TestHowADragOfAFolderEnds(t *testing.T) {
 	r.tt.Release(beside)
 	settle(r.tt)
 	r.wantOrder("let go beside the list", "alpha", "Fix login", "Apple", "beta", "Zebra", "Old news")
-	if a := r.app; a.order.up.Peek() != nil || a.order.tried.Peek() != nil {
+	if a := r.app; a.side.order.up.Peek() != nil || a.side.order.tried.Peek() != nil {
 		t.Error("the drag has not ended")
 	}
 }
@@ -173,7 +173,7 @@ func TestADraggedFolderScrollsTheList(t *testing.T) {
 	if at := slices.Index(order, "/work/f00"); len(order) != folders || at < folders-3 {
 		t.Errorf("the folder went to place %d of %q", at, order)
 	}
-	if n := strings.Count(strings.Join(r.tt.Texts(), "\n"), "Task 0\n"); n > 1 || r.app.order.up.Peek() != nil {
+	if n := strings.Count(strings.Join(r.tt.Texts(), "\n"), "Task 0\n"); n > 1 || r.app.side.order.up.Peek() != nil {
 		t.Errorf("the group still shows on the pointer: %d times", n)
 	}
 }

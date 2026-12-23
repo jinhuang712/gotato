@@ -45,45 +45,46 @@ func (v viewSetting) value(p Prefs) string {
 }
 
 // chooseView keeps one choice of the view, which the list follows at once.
-func (a *App) chooseView(v viewSetting, value string) {
-	p := a.prefs.Peek()
+func (b *sidebar) chooseView(v viewSetting, value string) {
+	p := b.a.prefs.Peek()
 	if v.value(p) == value {
 		return
 	}
 	*v.field(&p) = value
-	a.setPrefs(p)
+	b.a.setPrefs(p)
 }
 
 // filtering says the list hides conversations. A binding that calls it
 // follows the choice.
-func (a *App) filtering() bool { return viewShow.value(a.prefs.Get()) != showAll }
+func (b *sidebar) filtering() bool { return viewShow.value(b.a.prefs.Get()) != showAll }
 
 // viewTip is the tooltip of the view button: its name, and what shows while
 // a filter is on, so that a person who forgot the filter is told.
-func (a *App) viewTip() string {
-	if !a.filtering() {
+func (b *sidebar) viewTip() string {
+	if !b.filtering() {
 		return "View"
 	}
-	return "Showing: " + labelOf(showings, viewShow.value(a.prefs.Get()))
+	return "Showing: " + labelOf(showings, viewShow.value(b.a.prefs.Get()))
 }
 
 // viewButton builds the button that opens the panel of the view, and the
 // panel under it, over the conversation so that the list stays in view. The
 // button is filled while the panel shows and while a filter is on.
-func (a *App) viewButton() {
+func (b *sidebar) viewButton() {
+	a := b.a
 	open := ui.NewSignal(false)
-	lit := ui.NewMemo(func() bool { return open.Get() || a.filtering() })
-	b := ui.ButtonBase().Key("side-view").Label("View").Tooltip(a.viewTip).
+	lit := ui.NewMemo(func() bool { return open.Get() || b.filtering() })
+	button := ui.ButtonBase().Key("side-view").Label("View").Tooltip(b.viewTip).
 		Style(style.Width(rowHeight), style.Height(rowHeight), style.NoShrink(true), style.Radius(radiusControl), style.Align(style.Center), style.Justify(style.Center),
 			style.TextColor(a.look.text2), style.When(lit, style.Background(a.look.fill)), ground).
 		Children(func() { ui.Icon(iconView).Style(style.Width(iconSize), style.Height(iconSize)) })
-	b.OnClick(func() { open.Set(!open.Peek()) })
-	a.popover(b, open, func(panel ui.Element) {
+	button.OnClick(func() { open.Set(!open.Peek()) })
+	a.popover(button, open, func(panel ui.Element) {
 		a.floating(panel, radiusPanel).Style(style.Padding(viewPad), style.Width(viewWidth), style.Gap(viewGap), panelMotion).Children(func() {
 			for _, v := range viewSettings {
-				a.viewField(v)
+				b.viewField(v)
 			}
-			a.fit.field()
+			b.fit.field()
 		})
 	}, ui.Placement{Side: ui.SideBottom, Align: style.Start, Offset: viewDrop})
 }
@@ -91,7 +92,8 @@ func (a *App) viewButton() {
 // viewField builds one choice of the panel: its title over a segmented
 // control, whose thumb slides to the value chosen. The choice is kept as it
 // is made, and the panel stays open.
-func (a *App) viewField(v viewSetting) {
+func (b *sidebar) viewField(v viewSetting) {
+	a := b.a
 	p := a.prefs.Peek()
 	at := slices.IndexFunc(v.choices, func(c choice) bool { return c.value == v.value(p) })
 	chosen := ui.NewSignal(max(0, at))
@@ -104,7 +106,7 @@ func (a *App) viewField(v viewSetting) {
 			}
 		})
 	})
-	ui.Watch(chosen.Get, func(i, _ int) { a.chooseView(v, v.choices[i].value) })
+	ui.Watch(chosen.Get, func(i, _ int) { b.chooseView(v, v.choices[i].value) })
 }
 
 // field builds the last choice of the panel: whether the cards shrink

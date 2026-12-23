@@ -127,7 +127,7 @@ func TestSideChoicesAreKept(t *testing.T) {
 	r, path := sideRig(t)
 	r.view("Date", "Created", "30 days")
 	r.closePanel()
-	r.app.toggleFold(alphaDir)
+	r.app.side.toggleFold(alphaDir)
 	got := loadPrefs(path)
 	if got.SideGroup != groupDate || got.SideSort != sortCreated || got.SideShow != showMonth || !slices.Equal(got.Folded, []string{alphaDir}) {
 		t.Errorf("the file keeps %+v", got)
@@ -196,7 +196,7 @@ func TestSideFoldedGroupShowsARun(t *testing.T) {
 	list := sideList()
 	list[1].Running = true
 	r.app.sessions.Set(list)
-	r.app.toggleFold(alphaDir)
+	r.app.side.toggleFold(alphaDir)
 	settle(r.tt)
 	if r.shows("2") || !r.shows("1 running, 1 idle") {
 		t.Errorf("a folded group with a Run does not say what goes on in it: %q", r.tt.Texts())
@@ -242,8 +242,8 @@ func TestSideHeaderPlusAndMenu(t *testing.T) {
 // person folds after that stays folded.
 func TestSideOpenConversationUnfoldsItsGroup(t *testing.T) {
 	r, path := sideRig(t)
-	r.app.toggleFold(alphaDir)
-	r.app.toggleFold(betaDir)
+	r.app.side.toggleFold(alphaDir)
+	r.app.side.toggleFold(betaDir)
 	settle(r.tt)
 	r.wantOrder("both folded", "beta", "alpha")
 	r.app.open("s1")
@@ -252,7 +252,7 @@ func TestSideOpenConversationUnfoldsItsGroup(t *testing.T) {
 	if got := loadPrefs(path).Folded; !slices.Equal(got, []string{betaDir}) {
 		t.Errorf("the file keeps %v", got)
 	}
-	r.app.toggleFold(alphaDir)
+	r.app.side.toggleFold(alphaDir)
 	settle(r.tt)
 	r.wantOrder("alpha folded under the open one", "beta", "alpha")
 }
@@ -295,12 +295,12 @@ func TestSideNotShownRow(t *testing.T) {
 // says what shows, so that a person who forgot the filter is told.
 func TestSideFilterMarksItsButton(t *testing.T) {
 	r, _ := sideRig(t)
-	if got := r.app.viewTip(); got != "View" {
+	if got := r.app.side.viewTip(); got != "View" {
 		t.Errorf("the tooltip of the button is %q", got)
 	}
 	r.view("Running")
 	r.closePanel()
-	if got := r.app.viewTip(); got != "Showing: Running" {
+	if got := r.app.side.viewTip(); got != "Showing: Running" {
 		t.Errorf("the tooltip of the button is %q", got)
 	}
 	button, ok := r.tt.Find("View")

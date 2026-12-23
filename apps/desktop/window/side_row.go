@@ -12,29 +12,30 @@ const noteMargin = 6
 
 // sideRow builds one line of the list: a conversation, or what stands
 // between them.
-func (a *App) sideRow(it sideItem, tick *ui.Signal[int]) {
+func (b *sidebar) sideRow(it sideItem, tick *ui.Signal[int]) {
 	switch it.kind {
 	case itemFolder, itemWorkspace, itemDay, itemPinned:
-		a.sideHead(it)
+		b.sideHead(it)
 	case itemMore:
-		a.moreRow(it)
+		b.moreRow(it)
 	default:
-		a.conversationRow(it, tick)
+		b.conversationRow(it, tick)
 	}
 }
 
 // conversationRow builds the card of one conversation. While the person renames
 // it, its title is a field.
-func (a *App) conversationRow(it sideItem, tick *ui.Signal[int]) {
-	c := a.sideCardOf(it, tick)
-	a.sideGround(c, func() {
-		ui.Show(func() bool { return a.rename.on(renameTarget{id: c.id}) }, func() { a.sideField(c) }, func() { a.sideButton(c) })
+func (b *sidebar) conversationRow(it sideItem, tick *ui.Signal[int]) {
+	c := b.sideCardOf(it, tick)
+	b.sideGround(c, func() {
+		ui.Show(func() bool { return b.a.rename.on(renameTarget{id: c.id}) }, func() { b.sideField(c) }, func() { b.sideButton(c) })
 	})
 }
 
 // rowMenu gives a conversation's card its menu: Rename, Pin or Unpin, Copy
 // the Session ID, and while no Run goes, Fork and Delete.
-func (a *App) rowMenu(row ui.Element, id string) {
+func (b *sidebar) rowMenu(row ui.Element, id string) {
+	a := b.a
 	c := ui.Current()
 	a.contextMenu(row, func(m *letterMenu) {
 		running := a.menuRunning(id)
@@ -53,12 +54,12 @@ func (a *App) rowMenu(row ui.Element, id string) {
 
 // moreRow builds the last line of a filtered list: how many conversations
 // the filter hides, which a click shows again.
-func (a *App) moreRow(it sideItem) {
+func (b *sidebar) moreRow(it sideItem) {
 	ui.ButtonBase().Key(it.key).
 		Style(style.Height(rowHeight), style.Margin(noteMargin, 0, 0, 0), style.Padding(0, rowPad, 0, rowPad), style.Radius(radiusControl),
-			style.FontSize(sizeUI), style.TextColor(a.look.muted), ground).
+			style.FontSize(sizeUI), style.TextColor(b.a.look.muted), ground).
 		Children(func() {
 			ui.Row().Style(style.Width(style.Fill)).Children(func() { ui.Text(fmt.Sprintf("%d not shown", it.count)).Style(style.SingleLine(true)) })
 		}).
-		OnClick(func() { a.chooseView(viewShow, showAll) })
+		OnClick(func() { b.chooseView(viewShow, showAll) })
 }

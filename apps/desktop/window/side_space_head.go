@@ -20,48 +20,49 @@ const (
 // while the pointer or the keyboard is on the header, and always while the
 // group is folded. The header whose view shows has the ground of the open
 // conversation's row.
-func (a *App) spaceHead(it sideItem, top float32) {
-	open := a.spaceShows(it.space)
+func (b *sidebar) spaceHead(it sideItem, top float32) {
+	open := b.spaceShows(it.space)
 	bar := ui.Row().Key(it.key).Group().Style(style.Height(headHeight), style.Margin(top, 0, 0, 0), style.NoShrink(true), style.Radius(radiusControl), style.Align(style.Center),
-		style.When(open, style.Background(a.look.fill2)))
-	a.order.dragHead(bar, it)
+		style.When(open, style.Background(b.a.look.fill2)))
+	b.order.dragHead(bar, it)
 	bar.Children(func() {
-		a.spaceLink(it)
-		a.newHere(it.path)
+		b.spaceLink(it)
+		b.newHere(it.path)
 	})
 }
 
 // spaceShows reports whether the view of a Workspace shows.
-func (a *App) spaceShows(id string) func() bool {
-	return func() bool { return a.spaces.shows() && a.spaces.target.Get().id == id }
+func (b *sidebar) spaceShows(id string) func() bool {
+	return func() bool { return b.a.spaces.shows() && b.a.spaces.target.Get().id == id }
 }
 
 // spaceLink builds the button over a Workspace's header, which opens its
 // view, and what it holds: the icon, the name, the chevron and, in a folded
 // group, the count that gives its place to the plus under the pointer.
-func (a *App) spaceLink(it sideItem) {
+func (b *sidebar) spaceLink(it sideItem) {
+	a := b.a
 	link := ui.ButtonBase().Key("open").Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Padding(0, spaceEndPad, 0, rowPad), style.Radius(radiusControl),
-		style.TextColor(a.look.muted), style.When(a.spaceShows(it.space), style.TextColor(a.look.text)), ground)
+		style.TextColor(a.look.muted), style.When(b.spaceShows(it.space), style.TextColor(a.look.text)), ground)
 	link.Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center)).Children(func() {
 			ui.Row().Style(style.Gap(headGap), style.MinWidth(0), style.Margin(0, spaceNamePad, 0, 0)).Children(func() {
 				ui.Icon(iconWorkspace).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true))
-				a.headName(it.name).Style(style.When(a.spaceShows(it.space), style.TextColor(a.look.text)))
+				a.headName(it.name).Style(style.When(b.spaceShows(it.space), style.TextColor(a.look.text)))
 			})
-			a.spaceChevron(it)
+			b.spaceChevron(it)
 			ui.Spacer()
 			if it.folded {
-				a.yieldingEnd(it)
+				b.yieldingEnd(it)
 			}
 		})
 	})
 	link.OnClick(func() { a.spaces.open(it.space) })
-	a.spaceMenu(link, it)
+	b.spaceMenu(link, it)
 }
 
 // spaceChevron builds the button that folds the group of a Workspace or
 // unfolds it.
-func (a *App) spaceChevron(it sideItem) {
+func (b *sidebar) spaceChevron(it sideItem) {
 	shown := style.Of(style.Opacity(0), style.GroupHover(style.Opacity(1)), style.GroupFocusWithin(style.Opacity(1)))
 	svg, label := iconDown, "Fold"
 	if it.folded {
@@ -70,15 +71,16 @@ func (a *App) spaceChevron(it sideItem) {
 	}
 	ui.ButtonBase().Key("fold").Label(label).Tooltip(label).
 		Style(style.Width(plusSize), style.Height(plusSize), style.NoShrink(true), style.Radius(radiusControl-padPlus), style.Align(style.Center), style.Justify(style.Center),
-			style.TextColor(a.look.muted), ground, shown).
+			style.TextColor(b.a.look.muted), ground, shown).
 		Children(func() { ui.Icon(svg).Style(style.Width(chevronSize), style.Height(chevronSize)) }).
-		OnClick(func() { a.toggleFold(it.path) })
+		OnClick(func() { b.toggleFold(it.path) })
 }
 
 // spaceMenu gives a Workspace's header its menu: start a conversation in it,
 // open its view, and open the view with the name in its field, or with the
 // second step of Delete.
-func (a *App) spaceMenu(head ui.Element, it sideItem) {
+func (b *sidebar) spaceMenu(head ui.Element, it sideItem) {
+	a := b.a
 	a.contextMenu(head, func(m *letterMenu) {
 		m.Item("New conversation here", ui.KeyN).Icon(iconCompose).OnClick(func() { a.startNewIn(it.path) })
 		m.Item("Open", ui.KeyO).Icon(menuLaunch).OnClick(func() { a.spaces.open(it.space) })
@@ -88,7 +90,7 @@ func (a *App) spaceMenu(head ui.Element, it sideItem) {
 				a.spaces.startRename(w)
 			}
 		})
-		a.order.resetItem(m)
+		b.order.resetItem(m)
 		m.Separator()
 		m.Item("Delete", ui.KeyD).Danger(menuTrash).OnClick(func() {
 			a.spaces.open(it.space)
