@@ -240,24 +240,32 @@ func hasGeminiUserPrompt(parts []geminiPart) bool {
 	return false
 }
 
+// signatureProblem is what is wrong with the signature of a thought or of a
+// call, or "".
+func (part geminiPart) signatureProblem() string {
+	if part.Thought && !strings.HasPrefix(part.ThoughtSignature, "gsig_") {
+		return "Invalid thoughtSignature on thought part."
+	}
+	if part.FunctionCall == nil {
+		return ""
+	}
+	if part.ThoughtSignature == "" {
+		return "Function call is missing a thoughtSignature in its part."
+	}
+	if rest, ok := strings.CutPrefix(part.FunctionCall.ID, "gcall_"); ok && part.ThoughtSignature != geminiSig("call", rest) {
+		return "Invalid thoughtSignature on functionCall part."
+	}
+	return ""
+}
+
 func checkGeminiModelTurn(parts []geminiPart) *apiError {
 	hasCall, hasThought := false, false
 	for _, part := range parts {
-		if part.Thought {
-			if part.ThoughtSignature == "" || !strings.HasPrefix(part.ThoughtSignature, "gsig_") {
-				return geminiErr(http.StatusBadRequest, "INVALID_ARGUMENT", "Invalid thoughtSignature on thought part.")
-			}
-			hasThought = true
+		if problem := part.signatureProblem(); problem != "" {
+			return geminiErr(http.StatusBadRequest, "INVALID_ARGUMENT", problem)
 		}
-		if part.FunctionCall != nil {
-			hasCall = true
-			if part.ThoughtSignature == "" {
-				return geminiErr(http.StatusBadRequest, "INVALID_ARGUMENT", "Function call is missing a thoughtSignature in its part.")
-			}
-			if rest, ok := strings.CutPrefix(part.FunctionCall.ID, "gcall_"); ok && part.ThoughtSignature != geminiSig("call", rest) {
-				return geminiErr(http.StatusBadRequest, "INVALID_ARGUMENT", "Invalid thoughtSignature on functionCall part.")
-			}
-		}
+		hasThought = hasThought || part.Thought
+		hasCall = hasCall || part.FunctionCall != nil
 	}
 	if hasCall && !hasThought {
 		return geminiErr(http.StatusBadRequest, "INVALID_ARGUMENT", "Model turn with functionCall is missing its required thought part.")

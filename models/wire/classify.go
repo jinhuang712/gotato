@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -142,24 +143,28 @@ func retryableStatus(status int, message string) bool {
 	if status == http.StatusPaymentRequired || status == http.StatusTooManyRequests && terminalQuotaLimit(message) {
 		return false
 	}
+	return slices.Contains(transientStatuses, status) || holdsAny(message, "rate limit", "overloaded", "service unavailable")
+}
+
+// transientStatuses are the statuses of a refusal that may pass.
+var transientStatuses = []int{
+	http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusBadGateway,
+	http.StatusServiceUnavailable, http.StatusGatewayTimeout, statusOverloaded,
+}
+
+// holdsAny reports whether message holds one of phrases, which are in lower
+// case, in any case.
+func holdsAny(message string, phrases ...string) bool {
 	lower := strings.ToLower(message)
-	return status == http.StatusTooManyRequests || status == http.StatusInternalServerError ||
-		status == http.StatusBadGateway || status == http.StatusServiceUnavailable ||
-		status == http.StatusGatewayTimeout || status == statusOverloaded || strings.Contains(lower, "rate limit") ||
-		strings.Contains(lower, "overloaded") || strings.Contains(lower, "service unavailable")
+	return slices.ContainsFunc(phrases, func(phrase string) bool { return strings.Contains(lower, phrase) })
 }
 
 // terminalQuotaLimit reports whether a 429 message names a quota that
 // retrying cannot fix (an exhausted balance or usage cap) rather than a
 // transient rate limit.
 func terminalQuotaLimit(message string) bool {
-	lower := strings.ToLower(message)
-	for _, phrase := range []string{"usage limit", "freeusagelimiterror", "gousagelimiterror", "insufficient_quota", "out of budget", "quota exceeded", "available balance"} {
-		if strings.Contains(lower, phrase) {
-			return true
-		}
-	}
-	return false
+	return holdsAny(message, "usage limit", "freeusagelimiterror", "gousagelimiterror", "insufficient_quota",
+		"out of budget", "quota exceeded", "available balance")
 }
 
 // transientStreamKinds are the types and codes by which a provider, in an
