@@ -10,6 +10,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/journaltest"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
@@ -80,14 +81,14 @@ func TestPublisherReceivesWhatWasWrittenAfterTheWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := journaltest.KindsOf(published); len(got) != 2 || got[0] != core.EventKindSessionCreated || got[1] != core.EventKindSessionClaimed {
+	if got := testkit.KindsOf(published); len(got) != 2 || got[0] != core.EventKindSessionCreated || got[1] != core.EventKindSessionClaimed {
 		t.Fatalf("Create published %v", got)
 	}
 	writer.Record().Set("agent", "support")
 	if err := writer.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := journaltest.KindsOf(published); len(got) != 3 || got[2] != core.EventKindMetadataChanged {
+	if got := testkit.KindsOf(published); len(got) != 3 || got[2] != core.EventKindMetadataChanged {
 		t.Fatalf("Flush published %v", got)
 	}
 	// What a live Session writes through Write is returned to it, and sent by
@@ -96,11 +97,11 @@ func TestPublisherReceivesWhatWasWrittenAfterTheWrite(t *testing.T) {
 	if err != nil || len(events) != 1 {
 		t.Fatalf("Write = %v, %v", events, err)
 	}
-	if got := journaltest.KindsOf(published); len(got) != 4 || got[3] != core.EventKindMessageCommitted {
+	if got := testkit.KindsOf(published); len(got) != 4 || got[3] != core.EventKindMessageCommitted {
 		t.Fatalf("Write published %v", got)
 	}
 	if err := writer.Flush(ctx); err != nil || len(published) != 4 {
-		t.Fatalf("a Flush with nothing queued published %v, %v", journaltest.KindsOf(published), err)
+		t.Fatalf("a Flush with nothing queued published %v, %v", testkit.KindsOf(published), err)
 	}
 	for i, event := range published {
 		if event.Head().Number != uint64(i+1) {
@@ -124,13 +125,13 @@ func TestReleasePublishesSessionReleased(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := journaltest.KindsOf(published); len(got) != 1 || got[0] != core.EventKindSessionClaimed || published[0].Head().Number != 3 {
+	if got := testkit.KindsOf(published); len(got) != 1 || got[0] != core.EventKindSessionClaimed || published[0].Head().Number != 3 {
 		t.Fatalf("OpenWriter published %v", got)
 	}
 	if err := writer.Release(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := journaltest.KindsOf(published); len(got) != 2 || got[1] != core.EventKindSessionReleased || published[1].Head().Number != 4 {
+	if got := testkit.KindsOf(published); len(got) != 2 || got[1] != core.EventKindSessionReleased || published[1].Head().Number != 4 {
 		t.Fatalf("Release published %v", got)
 	}
 	released, ok := published[1].(core.SessionReleased)
@@ -145,7 +146,7 @@ func TestReleasePublishesSessionReleased(t *testing.T) {
 		t.Fatalf("stored after the claim = %+v, %v", entries, err)
 	}
 	if err := writer.Release(ctx); err != nil || len(published) != 2 {
-		t.Fatalf("a second Release published %v, %v", journaltest.KindsOf(published), err)
+		t.Fatalf("a second Release published %v, %v", testkit.KindsOf(published), err)
 	}
 }
 
@@ -179,11 +180,11 @@ func TestPublisherReceivesNothingOfAFailedWrite(t *testing.T) {
 		t.Fatalf("Flush = %v, want a store failure", err)
 	}
 	if len(published) != 0 {
-		t.Fatalf("an Event of a failed write was published: %v", journaltest.KindsOf(published))
+		t.Fatalf("an Event of a failed write was published: %v", testkit.KindsOf(published))
 	}
 	st.fail = false
 	if err := writer.Release(ctx); err == nil || len(published) != 0 {
-		t.Fatalf("a Writer that failed went on: %v, published %v", err, journaltest.KindsOf(published))
+		t.Fatalf("a Writer that failed went on: %v, published %v", err, testkit.KindsOf(published))
 	}
 }
 

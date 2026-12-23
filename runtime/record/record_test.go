@@ -73,7 +73,7 @@ func TestRecordIsAJournalInMemory(t *testing.T) {
 		}
 	}
 	if started != 1 || ended != 1 {
-		t.Fatalf("run_started=%d run_ended=%d in %v", started, ended, journaltest.KindsOf(events))
+		t.Fatalf("run_started=%d run_ended=%d in %v", started, ended, testkit.KindsOf(events))
 	}
 
 	// A second Run adds to the Runs and the usage, and the numbers go on.
@@ -224,7 +224,7 @@ func TestSessionRecordsRunsEventsAndUsage(t *testing.T) {
 	if len(events) == 0 {
 		t.Fatal("no events recorded")
 	}
-	kinds := journaltest.KindsOf(events)
+	kinds := testkit.KindsOf(events)
 	if kinds[0] != core.EventKindRunStarted || kinds[len(kinds)-1] != core.EventKindRunEnded {
 		t.Fatalf("events = %v", kinds)
 	}

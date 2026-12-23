@@ -32,7 +32,7 @@ func TestWriteReturnsQueuedEventsFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantKinds := []core.EventKind{core.EventKindMetadataChanged, core.EventKindMessageCommitted, core.EventKindTurnStarted}
-	if got := journaltest.KindsOf(events); len(got) != 3 || got[0] != wantKinds[0] || got[1] != wantKinds[1] || got[2] != wantKinds[2] {
+	if got := testkit.KindsOf(events); len(got) != 3 || got[0] != wantKinds[0] || got[1] != wantKinds[1] || got[2] != wantKinds[2] {
 		t.Fatalf("Write returned %v, want %v", got, wantKinds)
 	}
 	for i, event := range events {
@@ -57,11 +57,11 @@ func TestEventsAfterReadsStoredEventsByNumber(t *testing.T) {
 	journaltest.Commit(t, writer, models.AssistantMessage("two"))
 	all, err := writer.EventsAfter(ctx, 0, 0)
 	if err != nil || len(all) != 4 {
-		t.Fatalf("EventsAfter(0) = %v, %v", journaltest.KindsOf(all), err)
+		t.Fatalf("EventsAfter(0) = %v, %v", testkit.KindsOf(all), err)
 	}
 	after, err := writer.EventsAfter(ctx, 2, 0)
 	if err != nil || len(after) != 2 || after[0].Head().Number != 3 || after[1].Head().Number != 4 {
-		t.Fatalf("EventsAfter(2) = %v, %v", journaltest.KindsOf(after), err)
+		t.Fatalf("EventsAfter(2) = %v, %v", testkit.KindsOf(after), err)
 	}
 	if m, ok := after[0].(core.MessageCommitted); !ok || models.TextOf(m.Message) != "one" {
 		t.Fatalf("event 3 = %+v", after[0])
@@ -71,7 +71,7 @@ func TestEventsAfterReadsStoredEventsByNumber(t *testing.T) {
 	}
 	none, err := writer.EventsAfter(ctx, 4, 0)
 	if err != nil || len(none) != 0 {
-		t.Fatalf("EventsAfter(4) = %v, %v", journaltest.KindsOf(none), err)
+		t.Fatalf("EventsAfter(4) = %v, %v", testkit.KindsOf(none), err)
 	}
 }
 
@@ -119,7 +119,7 @@ func TestEventsReturnsACopyOfTheWindow(t *testing.T) {
 	}
 	events := s.Events()
 	events[0] = core.RunEnded{Header: journaltest.Header()}
-	if kinds := journaltest.KindsOf(s.Events()); len(kinds) != 2 || kinds[0] != core.EventKindTurnStarted || kinds[1] != core.EventKindTurnEnded {
+	if kinds := testkit.KindsOf(s.Events()); len(kinds) != 2 || kinds[0] != core.EventKindTurnStarted || kinds[1] != core.EventKindTurnEnded {
 		t.Fatalf("a caller's edit reached the Record's window: %v", kinds)
 	}
 }

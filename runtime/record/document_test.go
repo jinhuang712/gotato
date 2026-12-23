@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/internal/journaltest"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 
@@ -59,7 +60,7 @@ func TestDocumentRoundTripsTypedEvents(t *testing.T) {
 	if err := json.Unmarshal(data, &doc); err != nil {
 		t.Fatal(err)
 	}
-	if kinds := journaltest.KindsOf(doc.Events); len(kinds) != 2 || kinds[0] != core.EventKindRunStarted || kinds[1] != core.EventKindTurnStarted {
+	if kinds := testkit.KindsOf(doc.Events); len(kinds) != 2 || kinds[0] != core.EventKindRunStarted || kinds[1] != core.EventKindTurnStarted {
 		t.Fatalf("document events = %v", kinds)
 	}
 	withFuture := []byte(`{"id":"x","schema_version":1,"events":[{"kind":"from_the_future"},{"kind":"turn_started","time":"2026-10-17T12:00:00Z"}]}`)
@@ -67,7 +68,7 @@ func TestDocumentRoundTripsTypedEvents(t *testing.T) {
 	if err := json.Unmarshal(withFuture, &future); err != nil {
 		t.Fatal(err)
 	}
-	if kinds := journaltest.KindsOf(future.Events); len(kinds) != 1 || kinds[0] != core.EventKindTurnStarted {
+	if kinds := testkit.KindsOf(future.Events); len(kinds) != 1 || kinds[0] != core.EventKindTurnStarted {
 		t.Fatalf("future document events = %v", kinds)
 	}
 }

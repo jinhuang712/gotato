@@ -52,15 +52,6 @@ func Commit(t *testing.T, j Journaled, message models.Message) []core.Event {
 	return events
 }
 
-// KindsOf returns the kinds of events, in order.
-func KindsOf(events []core.Event) []core.EventKind {
-	out := make([]core.EventKind, len(events))
-	for i, event := range events {
-		out[i] = event.Kind()
-	}
-	return out
-}
-
 // StoredKinds returns the kinds of the Events the store holds for the Record
 // after a number.
 func StoredKinds(t *testing.T, st store.Records, id string, after uint64) []core.EventKind {
@@ -69,7 +60,7 @@ func StoredKinds(t *testing.T, st store.Records, id string, after uint64) []core
 	if err != nil {
 		t.Fatal(err)
 	}
-	return KindsOf(events)
+	return testkit.KindsOf(events)
 }
 
 // RunSession runs one Prompt of a Session over the Record, with the model and
