@@ -39,8 +39,10 @@ func spillRecord(t *testing.T, st store.Records, sp spill) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := w.Write(ctx, []core.Event{core.ToolResultSpilled{
-		Header: core.NewHeader(models.SessionID(id), "", 0), CallID: "call-1", ToolID: "t", Bytes: len(body), Body: body}}); err != nil {
+	spilled := core.ToolResultSpilled{
+		Header: core.NewHeader(models.SessionID(id), "", 0), CallID: "call-1", ToolID: "t", Bytes: len(body), Body: body,
+	}
+	if _, err := w.Write(ctx, []core.Event{spilled}); err != nil {
 		t.Fatal(err)
 	}
 }

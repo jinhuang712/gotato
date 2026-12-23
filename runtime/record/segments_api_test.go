@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -57,7 +56,11 @@ func TestCheckpointSegmentsPointsToTheStoredSegment(t *testing.T) {
 					t.Fatalf("the Checkpoint copies the Segment's Messages: %s", entry.Data)
 				}
 			}
-			want := []core.EventKind{core.EventKindSessionCreated, core.EventKindSessionClaimed, core.EventKindMessageCommitted, core.EventKindReplyEnded, core.EventKindMessageCommitted, core.EventKindReplyEnded, core.EventKindSegmentClosed, core.EventKindCompactionEnded, core.EventKindMessageCommitted}
+			want := []core.EventKind{
+				core.EventKindSessionCreated, core.EventKindSessionClaimed, core.EventKindMessageCommitted, core.EventKindReplyEnded,
+				core.EventKindMessageCommitted, core.EventKindReplyEnded, core.EventKindSegmentClosed, core.EventKindCompactionEnded,
+				core.EventKindMessageCommitted,
+			}
 			if len(kinds) != len(want) {
 				t.Fatalf("kinds = %v, want %v", kinds, want)
 			}
@@ -267,88 +270,6 @@ func TestCheckpointWithMessagesLeavesNoSegments(t *testing.T) {
 	}
 }
 
-// A fork copies the Segments of its parent's Context, each naming the parent's
-// Session in its Source. They are stored in the fork's own log, so a load of
-// the fork finds them after a later Checkpoint too.
-func TestForkCopiesSegments(t *testing.T) {
-	t.Parallel()
-	for name, st := range segmentStores(t) {
-		t.Run(name, func(t *testing.T) {
-			ctx := context.Background()
-			parent := record.New(record.WithID("parent-1"))
-			_ = parent.Append(idMessage("u1", "user", "one"))
-			if _, err := parent.CloseWithoutCheckpoint(rendered(0, "first", "reply")); err != nil {
-				t.Fatal(err)
-			}
-			if err := parent.CheckpointSegments(core.CompactionWhyOnDemand, []int{1}, []models.Message{idMessage("u2", "user", "two")}, nil); err != nil {
-				t.Fatal(err)
-			}
-			child := record.Fork(parent, record.WithID("child-1"))
-			segments := child.Segments()
-			if len(segments) != 1 || segments[0].Number != 1 || segments[0].Source.SessionID != "parent-1" || child.NextSegment() != 2 || child.Len() != 3 {
-				t.Fatalf("fork: Segments %+v, next %d, %d Messages", segments, child.NextSegment(), child.Len())
-			}
-			if parent.Segments()[0].Source.SessionID != "" {
-				t.Fatal("forking changed the parent's Segment")
-			}
-			writer, err := store.CreateWriter(ctx, st, child, "instance-a")
-			if err != nil {
-				t.Fatal(err)
-			}
-			journaltest.Commit(t, writer, idMessage("u3", "user", "three"))
-			if _, err := writer.Record().CloseWithoutCheckpoint(rendered(0, "second", "reply two")); err != nil {
-				t.Fatal(err)
-			}
-			if err := writer.Record().CheckpointSegments(core.CompactionWhyOnDemand, []int{1, 2}, nil, nil); err != nil {
-				t.Fatal(err)
-			}
-			if err := writer.Flush(ctx); err != nil {
-				t.Fatal(err)
-			}
-			reopened, err := store.Open(ctx, st, "child-1")
-			if err != nil {
-				t.Fatal(err)
-			}
-			got := reopened.Segments()
-			if len(got) != 2 || got[0].Source.SessionID != "parent-1" || got[1].Number != 2 || got[1].Source.SessionID != "" || reopened.Len() != 4 {
-				t.Fatalf("reopened fork: %+v, %d Messages", got, reopened.Len())
-			}
-			// A load from the fork's first Entry reads the same.
-			view, err := store.View(ctx, st, "child-1")
-			if err != nil || view.Len() != 4 {
-				t.Fatalf("View = %v, %v", view, err)
-			}
-		})
-	}
-}
-
-func TestADocumentKeepsSegments(t *testing.T) {
-	t.Parallel()
-	rec := record.New()
-	_ = rec.Append(idMessage("u1", "user", "one"))
-	if _, err := rec.CloseWithoutCheckpoint(rendered(0, "first", "reply")); err != nil {
-		t.Fatal(err)
-	}
-	if err := rec.CheckpointSegments(core.CompactionWhyOnDemand, []int{1}, rec.Tail(), nil); err != nil {
-		t.Fatal(err)
-	}
-	data, err := json.Marshal(rec.Snapshot())
-	if err != nil {
-		t.Fatal(err)
-	}
-	var doc record.Document
-	if err := json.Unmarshal(data, &doc); err != nil {
-		t.Fatal(err)
-	}
-	back, err := record.FromDocument(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(back.Segments()) != 1 || back.Len() != rec.Len() || back.NextSegment() != 2 {
-		t.Fatalf("loaded: %d Segments, %d Messages", len(back.Segments()), back.Len())
-	}
-}
-
 // A Checkpoint lists each Segment once, in the order they were closed, and
 // only Segments that are closed. A refused call changes nothing.
 func TestCheckpointSegmentsRefusesDuplicateOutOfOrderAndUnclosed(t *testing.T) {
@@ -423,195 +344,5 @@ func TestCloseSegmentWritesBothTogether(t *testing.T) {
 			}
 			t.Fatal("no segment_closed Entry was written")
 		})
-	}
-}
-
-// A Record that holds a Segment no Checkpoint lists keeps its number reserved
-// while it lives; a Load reads the largest number from the Segments the
-// Document lists.
-func TestLoadReadsTheLargestListedSegmentNumber(t *testing.T) {
-	t.Parallel()
-	rec := record.New(record.WithID("seg-max"))
-	if _, err := rec.CloseWithoutCheckpoint(rendered(0, "a", "b")); err != nil {
-		t.Fatal(err)
-	}
-	if err := rec.CheckpointSegments(core.CompactionWhyOnDemand, []int{1}, nil, nil); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := rec.CloseWithoutCheckpoint(rendered(0, "c", "d")); err != nil { // closed alone: number 2, listed by nothing
-		t.Fatal(err)
-	}
-	if rec.NextSegment() != 3 {
-		t.Fatalf("NextSegment = %d, want 3", rec.NextSegment())
-	}
-	doc := rec.Snapshot()
-	data, err := json.Marshal(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var back record.Document
-	if err := json.Unmarshal(data, &back); err != nil {
-		t.Fatal(err)
-	}
-	loaded, err := record.FromDocument(back)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if loaded.NextSegment() != 2 {
-		t.Fatalf("NextSegment after Load = %d, want 2, one more than the largest listed Segment", loaded.NextSegment())
-	}
-}
-
-// closeAndList closes a Segment of two Messages and lists it after the earlier
-// ones, the way a compaction does.
-func closeAndList(t *testing.T, rec *record.Record, texts ...string) core.Segment {
-	t.Helper()
-	closed, err := rec.CloseSegment(core.CompactionWhyOnDemand, rendered(0, texts...), nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return closed
-}
-
-func mergedOf(numbers ...int) core.Segment {
-	segment := core.Segment{}
-	for _, n := range numbers {
-		segment.Merged = append(segment.Merged, core.MergedSegment{Number: n})
-	}
-	segment.Messages = []models.Message{idMessage("merged-1", "user", "<segment>merged</segment>")}
-	segment.Recap = "## What happened\n- merged"
-	return segment
-}
-
-// A merge replaces the oldest Segments with one merged Segment that opens the
-// Context; the Segments after keep their bytes, and a load reads the same.
-func TestMergeSegmentsPutsOneMergedSegmentFirst(t *testing.T) {
-	t.Parallel()
-	for name, st := range segmentStores(t) {
-		t.Run(name, func(t *testing.T) {
-			ctx := context.Background()
-			writer, err := store.CreateWriter(ctx, st, record.New(record.WithID("merge-1")), "instance-a")
-			if err != nil {
-				t.Fatal(err)
-			}
-			rec := writer.Record()
-			closeAndList(t, rec, "one", "r1")
-			closeAndList(t, rec, "two", "r2")
-			closeAndList(t, rec, "three", "r3")
-			journaltest.Commit(t, writer, idMessage("tail-1", "user", "the tail"))
-			keptBefore, _ := json.Marshal(rec.Segments()[2].Messages)
-
-			merged, err := rec.MergeSegments(core.CompactionWhyPastBudget, mergedOf(1, 2), []int{1, 2}, rec.Tail(), &core.Compaction{Segment: 4, Merged: []int{1, 2}})
-			if err != nil || merged.Number != 4 || merged.Rendered != 1 {
-				t.Fatalf("MergeSegments = %+v, %v; want segment 4 rendered by 1 Message", merged, err)
-			}
-			numbers := func(r *record.Record) (out []int) {
-				for _, segment := range r.Segments() {
-					out = append(out, segment.Number)
-				}
-				return out
-			}
-			if got := numbers(rec); !reflect.DeepEqual(got, []int{4, 3}) {
-				t.Fatalf("Segments = %v, want the merged 4 first, then 3", got)
-			}
-			if err := writer.Flush(ctx); err != nil {
-				t.Fatal(err)
-			}
-			reopened, err := store.Open(ctx, st, "merge-1")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := numbers(reopened); !reflect.DeepEqual(got, []int{4, 3}) {
-				t.Fatalf("reopened Segments = %v", got)
-			}
-			if kept, _ := json.Marshal(reopened.Segments()[1].Messages); !bytes.Equal(kept, keptBefore) {
-				t.Fatal("the Segment a merge left alone changed its bytes")
-			}
-			var texts []string
-			for _, message := range reopened.Messages() {
-				texts = append(texts, models.TextOf(message))
-			}
-			if got := strings.Join(texts, "|"); got != "<segment>merged</segment>|three|r3|the tail" {
-				t.Fatalf("Context = %s", got)
-			}
-			if got := reopened.Segments()[0].Numbers(); !reflect.DeepEqual(got, []int{1, 2}) {
-				t.Fatalf("the merged Segment stands for %v", got)
-			}
-			if reopened.NextSegment() != 5 {
-				t.Fatalf("next Segment = %d, want 5", reopened.NextSegment())
-			}
-			if c := reopened.Compactions(); len(c) != 1 || !reflect.DeepEqual(c[0].Merged, []int{1, 2}) {
-				t.Fatalf("Compactions = %+v", c)
-			}
-
-			// The next merge takes the merged Segment with the oldest after it.
-			if _, err := reopened.MergeSegments(core.CompactionWhyPastBudget, mergedOf(1, 2, 3), []int{4, 3}, reopened.Tail(), nil); err != nil {
-				t.Fatal(err)
-			}
-			if got := numbers(reopened); !reflect.DeepEqual(got, []int{5}) {
-				t.Fatalf("Segments after the second merge = %v", got)
-			}
-		})
-	}
-}
-
-// A merge replaces the Context's first Segments, names the Segments it stands
-// for, and leaves the merged Segment first: anything else is refused, and
-// nothing is written.
-func TestMergeSegmentsRefusesWhatIsNotAMerge(t *testing.T) {
-	t.Parallel()
-	rec := record.New(record.WithID("merge-2"))
-	closeAndList(t, rec, "one", "r1")
-	closeAndList(t, rec, "two", "r2")
-	closeAndList(t, rec, "three", "r3")
-	events := len(rec.Events())
-	for name, tc := range map[string]struct {
-		merged   core.Segment
-		replaces []int
-	}{
-		"no Segments named":        {core.Segment{Messages: mergedOf(1).Messages}, []int{1}},
-		"nothing replaced":         {mergedOf(1), nil},
-		"not the first Segments":   {mergedOf(2, 3), []int{2, 3}},
-		"more than the Context":    {mergedOf(1, 2, 3, 4), []int{1, 2, 3, 4}},
-		"a number already closed":  {func() core.Segment { s := mergedOf(1, 2); s.Number = 3; return s }(), []int{1, 2}},
-		"out of order replacement": {mergedOf(1, 2), []int{2, 1}},
-	} {
-		if _, err := rec.MergeSegments(core.CompactionWhyPastBudget, tc.merged, tc.replaces, rec.Tail(), nil); !models.IsCode(err, models.CodeInvalidArgument) {
-			t.Errorf("%s: error = %v, want invalid_argument", name, err)
-		}
-	}
-	if len(rec.Events()) != events || len(rec.Segments()) != 3 {
-		t.Fatalf("a refused merge changed the Record: %d Events, %d Segments", len(rec.Events()), len(rec.Segments()))
-	}
-	// A merged Segment is never closed as an ordinary one, and never listed
-	// after another Segment.
-	if _, err := rec.CloseSegment(core.CompactionWhyOnDemand, mergedOf(1), nil, nil); err == nil {
-		t.Error("CloseSegment accepted a merged Segment")
-	}
-	merged, err := rec.CloseWithoutCheckpoint(mergedOf(1, 2))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := rec.CheckpointSegments(core.CompactionWhyOnDemand, []int{1, merged.Number}, nil, nil); err == nil {
-		t.Error("a merged Segment was listed after another Segment")
-	}
-}
-
-// A fork inherits the merged Segment with where each Segment it stands for can
-// be read: the parent's Record.
-func TestAForkKeepsWhereTheMergedSegmentsCanBeRead(t *testing.T) {
-	t.Parallel()
-	rec := record.New(record.WithID("merge-parent"))
-	closeAndList(t, rec, "one", "r1")
-	closeAndList(t, rec, "two", "r2")
-	merged := mergedOf(1, 2)
-	merged.Merged[0].Source = core.SegmentSource{FromNumber: 3, ToNumber: 6}
-	if _, err := rec.MergeSegments(core.CompactionWhyPastBudget, merged, []int{1, 2}, rec.Tail(), nil); err != nil {
-		t.Fatal(err)
-	}
-	child := record.Fork(rec, record.WithID("merge-child"))
-	got := child.Segments()
-	if len(got) != 1 || len(got[0].Merged) != 2 || got[0].Merged[0].Source.SessionID != "merge-parent" || got[0].Merged[0].Source.FromNumber != 3 {
-		t.Fatalf("the fork's merged Segment = %+v", got)
 	}
 }

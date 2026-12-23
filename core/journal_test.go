@@ -256,7 +256,7 @@ func TestEventsAreSentAfterTheirWrite(t *testing.T) {
 	hold := make(chan struct{})
 	writing := make(chan struct{}, 1)
 	journal := &journalTranscript{hold: hold, writing: writing, holdKinds: map[EventKind]bool{EventKindMessageCommitted: true}}
-	session, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindTextDelta, Text: "hi"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}), WithTranscript(journal))
+	session, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]models.ModelEvent{finalScript("hi")}}), WithTranscript(journal))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +287,8 @@ func TestEventsAreSentAfterTheirWrite(t *testing.T) {
 func TestFailedWriteSendsNothing(t *testing.T) {
 	t.Parallel()
 	journal := &journalTranscript{failAt: EventKindReplyStarted, failErr: errors.New("disk full")}
-	session, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}), WithTranscript(journal))
+	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
+	session, err := NewSession(context.Background(), WithModel(model), WithTranscript(journal))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +309,9 @@ func TestDeltasCarryTheNumberOfTheEventTheyFollow(t *testing.T) {
 	t.Parallel()
 	journal := &journalTranscript{}
 	model := &testModel{scripts: [][]models.ModelEvent{{
-		{Kind: models.ModelEventKindReasoningDelta, Text: "think"}, {Kind: models.ModelEventKindTextDelta, Text: "a"}, {Kind: models.ModelEventKindTextDelta, Text: "b"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn},
+		{Kind: models.ModelEventKindReasoningDelta, Text: "think"},
+		{Kind: models.ModelEventKindTextDelta, Text: "a"}, {Kind: models.ModelEventKindTextDelta, Text: "b"},
+		{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn},
 	}}}
 	session, err := NewSession(context.Background(), WithModel(model), WithTranscript(journal))
 	if err != nil {
@@ -345,7 +348,7 @@ func TestDeltasCarryTheNumberOfTheEventTheyFollow(t *testing.T) {
 // A Session without a store still numbers and sends its Events.
 func TestSessionWithoutAStoreNumbersItsEvents(t *testing.T) {
 	t.Parallel()
-	session, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindTextDelta, Text: "hi"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}))
+	session, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]models.ModelEvent{finalScript("hi")}}))
 	if err != nil {
 		t.Fatal(err)
 	}

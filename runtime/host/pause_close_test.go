@@ -27,11 +27,13 @@ func TestAPausedRunIsStopped(t *testing.T) {
 			}
 		}},
 		"drain": {reconnect: true, stop: func(t *testing.T, p *pausable) {
+			t.Helper()
 			if err := p.Drain(context.Background()); !errors.Is(err, context.DeadlineExceeded) {
 				t.Errorf("Drain with a paused Run = %v, want its deadline", err)
 			}
 		}},
 		"close": {stop: func(t *testing.T, p *pausable) {
+			t.Helper()
 			if err := p.Close(context.Background()); err != nil {
 				t.Error(err)
 			}
@@ -40,7 +42,7 @@ func TestAPausedRunIsStopped(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			p := newPausable(t, memStore(), func(cfg *host.Config) { cfg.DrainTimeout = 30 * time.Millisecond })
-			done, _ := p.pauseBeforeTool(t, "user")
+			done, _ := p.pauseBeforeTool(t)
 			tc.stop(t, p)
 			response := settled(t, done)
 			if response.Result.Status == core.RunStatusCompleted || p.tool.Calls() != 0 || (response.Reconnect != nil) != tc.reconnect {
@@ -99,7 +101,7 @@ func TestCloseDoesNotWaitBehindAStalledMessage(t *testing.T) {
 	st := newKindGate(memStore(), core.EventKindMessageQueued)
 	queued := st.holds[core.EventKindMessageQueued]
 	p := newPausable(t, asStore(st))
-	done, _ := p.pauseBeforeTool(t, "user")
+	done, _ := p.pauseBeforeTool(t)
 	sent := make(chan struct{})
 	go func() {
 		defer close(sent)

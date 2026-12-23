@@ -280,7 +280,7 @@ func threeSegments(t *testing.T) *record.Record {
 				}
 			}
 		}
-		if _, err := compaction.Compact(context.Background(), rec, compaction.Compactor{SegmentBudgetTokens: 1 << 30, Cut: compaction.TailBudget{TailTokens: 1}}, compaction.CompactConfig{}); err != nil {
+		if _, err := compaction.Compact(context.Background(), rec, ownSegment(nil), compaction.CompactConfig{}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -309,7 +309,8 @@ func TestAMergeWhoseWriteFailsLeavesTheSegmentsUnmerged(t *testing.T) {
 			failed = e
 		}
 	}
-	if len(kinds) != 2 || kinds[0] != core.EventKindCompactionStarted || kinds[1] != core.EventKindCompactionFailed || failed.Cause != models.CodeStoreFailure || failed.Why != core.CompactionWhyPastBudget {
+	if len(kinds) != 2 || kinds[0] != core.EventKindCompactionStarted || kinds[1] != core.EventKindCompactionFailed ||
+		failed.Cause != models.CodeStoreFailure || failed.Why != core.CompactionWhyPastBudget {
 		t.Fatalf("kinds = %v, failed = %+v", kinds, failed)
 	}
 
@@ -318,8 +319,10 @@ func TestAMergeWhoseWriteFailsLeavesTheSegmentsUnmerged(t *testing.T) {
 	if err := rec.Append(more); err != nil {
 		t.Fatal(err)
 	}
-	compacted, err := compaction.Compact(context.Background(), faultyStore{SegmentStore: rec, mergeFails: true}, compaction.Compactor{SegmentBudgetTokens: 1, Cut: compaction.TailBudget{TailTokens: 1}}, compaction.CompactConfig{})
-	if err != nil || !compacted.Replaced || compacted.Merge == nil || compacted.Merge.Reason != compaction.MergeReasonWriteFailed || len(rec.Segments()) != 4 {
+	merging := compaction.Compactor{SegmentBudgetTokens: 1, Cut: compaction.TailBudget{TailTokens: 1}}
+	compacted, err := compaction.Compact(context.Background(), faultyStore{SegmentStore: rec, mergeFails: true}, merging, compaction.CompactConfig{})
+	if err != nil || !compacted.Replaced || compacted.Merge == nil || compacted.Merge.Reason != compaction.MergeReasonWriteFailed ||
+		len(rec.Segments()) != 4 {
 		t.Fatalf("compact = %+v, %d Segments; the closed Segment must stay", compacted, len(rec.Segments()))
 	}
 }

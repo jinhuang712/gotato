@@ -34,7 +34,11 @@ func TestFileStoreRefusesAPositionAnotherRecordHolds(t *testing.T) {
 		at := time.Date(2026, 10, 17, 0, 0, 0, 0, time.UTC)
 		return record.Header{Epoch: epoch, Info: record.Info{ID: "r", CreatedAt: at, UpdatedAt: at, Messages: int(seq)}}
 	}
-	first := []record.Entry{entry(1, core.EventKindSessionCreated, record.LayerFact), entry(2, core.EventKindMessageCommitted, record.LayerFact), entry(3, core.EventKindMessageCommitted, record.LayerFact)}
+	first := []record.Entry{
+		entry(1, core.EventKindSessionCreated, record.LayerFact),
+		entry(2, core.EventKindMessageCommitted, record.LayerFact),
+		entry(3, core.EventKindMessageCommitted, record.LayerFact),
+	}
 	if err := a.Create(ctx, "r", first, summary("e1", 3)); err != nil {
 		t.Fatal(err)
 	}

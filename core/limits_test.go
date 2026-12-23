@@ -67,7 +67,7 @@ func TestTranscriptByteLimitTrackedIncrementally(t *testing.T) {
 	t.Parallel()
 	limits := DefaultLimits()
 	limits.MaxTranscriptBytes = 400
-	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindTextDelta, Text: strings.Repeat("x", 100)}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
+	model := &testModel{scripts: [][]models.ModelEvent{finalScript(strings.Repeat("x", 100))}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithLimits(limits))
 	if err != nil {
 		t.Fatal(err)

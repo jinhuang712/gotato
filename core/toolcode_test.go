@@ -117,7 +117,10 @@ func TestAToolCannotSetTheCodeOfItsResult(t *testing.T) {
 func TestAnInvalidArgumentCarriesItsCode(t *testing.T) {
 	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{
-		{{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: "c1", ToolID: "claim", Arguments: []byte("{")}}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls}},
+		{
+			{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: "c1", ToolID: "claim", Arguments: []byte("{")}},
+			{Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls},
+		},
 		finalScript("done"),
 	}}
 	agent := newSearchSession(t, model, WithTools(claimingCodeTool{}))

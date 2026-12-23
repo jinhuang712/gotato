@@ -83,7 +83,11 @@ func (l *logReader) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}}}
 	}
 	end := map[string]any{"choices": []any{map[string]any{"delta": map[string]any{}, "finish_reason": finish}}}
-	if usage := l.reported(len(body), recap); !l.noUsage {
+	kept := &l.turns
+	if recap {
+		kept = &l.recaps
+	}
+	if usage := l.reported(len(body), kept); !l.noUsage {
 		end["usage"] = map[string]any{
 			"prompt_tokens": usage.InputTokens, "completion_tokens": usage.OutputTokens,
 			"prompt_tokens_details": map[string]any{"cached_tokens": usage.CacheReadTokens},
@@ -97,17 +101,13 @@ func (l *logReader) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprint(w, "data: [DONE]\n\n")
 }
 
-// reported keeps and returns the usage of a request of n bytes: a token for 4
-// bytes, half of them cached.
-func (l *logReader) reported(n int, recap bool) models.Usage {
+// reported keeps in kept, turns or recaps, and returns the usage of a request
+// of n bytes: a token for 4 bytes, half of them cached.
+func (l *logReader) reported(n int, kept *[]models.Usage) models.Usage {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	usage := models.Usage{InputTokens: uint64(n / 4), CacheReadTokens: uint64(n / 8), OutputTokens: 10}
-	if recap {
-		l.recaps = append(l.recaps, usage)
-	} else {
-		l.turns = append(l.turns, usage)
-	}
+	*kept = append(*kept, usage)
 	before := 0.0
 	if len(l.spent) > 0 {
 		before = l.spent[len(l.spent)-1]

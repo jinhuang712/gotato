@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"runtime"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -85,13 +86,14 @@ func (r *handoffRig) release(t *testing.T) host.RunResponse {
 	}
 }
 
-// waitRuns waits until n Runs have ended on the Instance.
-func (r *handoffRig) waitRuns(t *testing.T, n int) {
+// waitFollowingRun waits until the held Run and the one that follows it have
+// ended on the Instance.
+func (r *handoffRig) waitFollowingRun(t *testing.T) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
-	for len(r.ended.OfKind(core.EventKindRunEnded)) < n {
+	for len(r.ended.OfKind(core.EventKindRunEnded)) < 2 {
 		if time.Now().After(deadline) {
-			t.Fatalf("fewer than %d Runs ended; got %v", n, r.ended.Kinds())
+			t.Fatalf("fewer than 2 Runs ended; got %v", r.ended.Kinds())
 		}
 		runtime.Gosched()
 	}
@@ -106,24 +108,32 @@ func (r *handoffRig) send(t *testing.T, kind host.MessageKind, text string) mode
 	return models.MessageID(result.MessageID)
 }
 
-func (r *handoffRig) events(t *testing.T) (committed []models.MessageID, dropped map[models.MessageID]string, runs int) {
+// handedOff is what the Record says of the Session's messages and Runs.
+type handedOff struct {
+	committed []models.MessageID
+	// dropped gives why each dropped message was dropped.
+	dropped map[models.MessageID]string
+	runs    int
+}
+
+func (r *handoffRig) events(t *testing.T) (got handedOff) {
 	t.Helper()
 	events, err := r.runner.Events(context.Background(), r.id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	dropped = map[models.MessageID]string{}
+	got.dropped = map[models.MessageID]string{}
 	for _, event := range events {
 		switch e := event.(type) {
 		case core.MessageCommitted:
-			committed = append(committed, e.Message.ID)
+			got.committed = append(got.committed, e.Message.ID)
 		case core.MessageDropped:
-			dropped[e.MessageID] = e.Why
+			got.dropped[e.MessageID] = e.Why
 		case core.RunStarted:
-			runs++
+			got.runs++
 		}
 	}
-	return committed, dropped, runs
+	return got
 }
 
 // A message the Runner accepted as queued after the Run's last point of taking
@@ -136,21 +146,17 @@ func TestAMessageAcceptedAtTheEndRunsInAFollowingRun(t *testing.T) {
 	if first.FinalText != "echo: hello" {
 		t.Fatalf("the first Run answered %q; its own result is unchanged", first.FinalText)
 	}
-	rig.waitRuns(t, 2)
+	rig.waitFollowingRun(t)
 
 	if got := transcriptOf(t, rig.runner, rig.id); !equal(got, []string{"user:hello", "assistant:echo: hello", "user:late", "assistant:echo: late"}) {
 		t.Fatalf("transcript = %v", got)
 	}
-	committed, dropped, runs := rig.events(t)
-	if runs != 2 || len(dropped) != 0 {
-		t.Fatalf("%d Runs, dropped %v; want 2 Runs and nothing dropped", runs, dropped)
+	got := rig.events(t)
+	if got.runs != 2 || len(got.dropped) != 0 {
+		t.Fatalf("%d Runs, dropped %v; want 2 Runs and nothing dropped", got.runs, got.dropped)
 	}
-	found := false
-	for _, committedID := range committed {
-		found = found || committedID == id
-	}
-	if !found {
-		t.Fatalf("message %s the caller was told was queued was never committed (%v)", id, committed)
+	if !slices.Contains(got.committed, id) {
+		t.Fatalf("message %s the caller was told was queued was never committed (%v)", id, got.committed)
 	}
 }
 
@@ -164,7 +170,7 @@ func TestAFollowingRunCommitsItsFirstMessageWithItsSource(t *testing.T) {
 			rig := startHeld(t)
 			id := rig.send(t, kind, "late")
 			rig.release(t)
-			rig.waitRuns(t, 2)
+			rig.waitFollowingRun(t)
 			events, err := rig.runner.Events(context.Background(), rig.id)
 			if err != nil {
 				t.Fatal(err)
@@ -197,17 +203,18 @@ func TestLeftoverMessagesKeepTheirOrder(t *testing.T) {
 		rig.send(t, host.MessageKindFollowUp, "four"),
 	}
 	rig.release(t)
-	rig.waitRuns(t, 2)
+	rig.waitFollowingRun(t)
 
 	want := []string{"user:hello", "assistant:echo: hello", "user:one", "assistant:echo: one", "user:two", "user:three", "user:four", "assistant:echo: four"}
 	if got := transcriptOf(t, rig.runner, rig.id); !equal(got, want) {
 		t.Fatalf("transcript = %v, want %v", got, want)
 	}
-	committed, dropped, runs := rig.events(t)
-	if runs != 2 || len(dropped) != 0 {
-		t.Fatalf("%d Runs, dropped %v", runs, dropped)
+	got := rig.events(t)
+	if got.runs != 2 || len(got.dropped) != 0 {
+		t.Fatalf("%d Runs, dropped %v", got.runs, got.dropped)
 	}
 	// The committed IDs after the first Run's prompt are the accepted IDs, in order.
+	committed := got.committed
 	if len(committed) != 5 || committed[1] != ids[0] || committed[2] != ids[1] || committed[3] != ids[2] || committed[4] != ids[3] {
 		t.Fatalf("committed %v, want the accepted %v in order after the first prompt", committed, ids)
 	}
@@ -233,9 +240,9 @@ func TestADrainDropsTheLeftoversWithTheReason(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, dropped, runs := rig.events(t)
-	if runs != 1 || dropped[id] != "draining" {
-		t.Fatalf("%d Runs, dropped %v; want 1 Run and the message dropped for draining", runs, dropped)
+	got := rig.events(t)
+	if got.runs != 1 || got.dropped[id] != "draining" {
+		t.Fatalf("%d Runs, dropped %v; want 1 Run and the message dropped for draining", got.runs, got.dropped)
 	}
 	if got := transcriptOf(t, rig.runner, rig.id); !equal(got, []string{"user:hello", "assistant:echo: hello"}) {
 		t.Fatalf("transcript = %v", got)
@@ -252,9 +259,9 @@ func TestAStopDropsTheLeftovers(t *testing.T) {
 	}
 	rig.release(t)
 
-	_, dropped, runs := rig.events(t)
-	if runs != 1 || dropped[id] != "run_ended" {
-		t.Fatalf("%d Runs, dropped %v; want 1 Run and the message dropped for run_ended", runs, dropped)
+	got := rig.events(t)
+	if got.runs != 1 || got.dropped[id] != "run_ended" {
+		t.Fatalf("%d Runs, dropped %v; want 1 Run and the message dropped for run_ended", got.runs, got.dropped)
 	}
 }
 
@@ -403,13 +410,14 @@ func TestAFollowingRunWithoutItsAgentDropsInTheRecord(t *testing.T) {
 
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		_, dropped, _ := rig.events(t)
+		dropped := rig.events(t).dropped
 		// The Record has the drop before the Instance's stream delivers it.
 		if dropped[id] == "run_failed" && len(rig.ended.OfKind(core.EventKindMessageDropped)) == 1 {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("dropped %v, Instance stream has %d; want message %s dropped for run_failed in the Record and once on the stream", dropped, len(rig.ended.OfKind(core.EventKindMessageDropped)), id)
+			t.Fatalf("dropped %v, Instance stream has %d; want message %s dropped for run_failed in the Record and once on the stream",
+				dropped, len(rig.ended.OfKind(core.EventKindMessageDropped)), id)
 		}
 		runtime.Gosched()
 	}
@@ -426,7 +434,7 @@ func TestAFollowingRunThatCannotCommitItsFirstMessageDropsIt(t *testing.T) {
 	rig := startHeldAgent(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Limits: &core.Limits{MaxMessages: 2}})
 	id := rig.send(t, host.MessageKindSteer, "late")
 	rig.release(t)
-	rig.waitRuns(t, 2)
+	rig.waitFollowingRun(t)
 
 	// The following Run saves after it ends, so the Record is read until the
 	// drop is in it.
@@ -459,163 +467,5 @@ func TestAFollowingRunThatCannotCommitItsFirstMessageDropsIt(t *testing.T) {
 			t.Fatalf("message %s: open count %d, dropped for %q; want closed by a run_failed drop", id, open[id], why[id])
 		}
 		runtime.Gosched()
-	}
-}
-
-// holdBeforeRelease starts a Run and holds it after run_ended, when it takes no
-// message any more and still holds the Session.
-func holdBeforeRelease(t *testing.T) (runner *host.Runner, id string, hold *holdAtTheEnd, done chan host.RunResponse) {
-	t.Helper()
-	return holdBeforeReleaseOn(t, memStore())
-}
-
-// A message that arrives after run_ended and before the Run releases the
-// Session waits for the release and runs in the next Run; it is not busy.
-func TestAMessageWhileARunIsEndingRunsInTheNextRun(t *testing.T) {
-	t.Parallel()
-	runner, id, hold, done := holdBeforeRelease(t)
-	type sent struct {
-		result host.MessageResult
-		err    error
-	}
-	answered := make(chan sent, 1)
-	go func() {
-		result, err := runner.Send(context.Background(), host.MessageRequest{SessionID: id, Kind: host.MessageKindFollowUp, Text: "again"})
-		answered <- sent{result, err}
-	}()
-	select {
-	case got := <-answered:
-		t.Fatalf("Send answered before the Run released the Session: %+v, %v", got.result, got.err)
-	case <-time.After(50 * time.Millisecond):
-	}
-	close(hold.proceed)
-	if first := <-done; first.FinalText != "echo: hello" {
-		t.Fatalf("first Run = %q", first.FinalText)
-	}
-	select {
-	case got := <-answered:
-		if got.err != nil || got.result.Queued || got.result.Run == nil || got.result.Run.FinalText != "echo: again" {
-			t.Fatalf("Send = %+v, %v; want a following Run answering \"echo: again\"", got.result, got.err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("Send never answered")
-	}
-}
-
-// The wait is bounded by the caller's context.
-func TestAMessageWhileARunIsEndingGivesUpWithItsContext(t *testing.T) {
-	t.Parallel()
-	runner, id, hold, done := holdBeforeRelease(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
-	defer cancel()
-	_, err := runner.Send(ctx, host.MessageRequest{SessionID: id, Kind: host.MessageKindSteer, Text: "again"})
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("Send = %v; want the context's deadline", err)
-	}
-	close(hold.proceed)
-	<-done
-}
-
-// A Stop in the same window finds no Run to stop, and a notice waits for the
-// next Run like any notice between Runs.
-func TestAStopAndANoticeWhileARunIsEnding(t *testing.T) {
-	t.Parallel()
-	runner, id, hold, done := holdBeforeRelease(t)
-	err := runner.AbortSession(context.Background(), id)
-	t.Logf("AbortSession in the window: %v", err)
-	if err != nil && !errors.Is(err, host.ErrNoRun) {
-		t.Fatalf("AbortSession = %v; want nil or ErrNoRun", err)
-	}
-	answered := make(chan error, 1)
-	go func() {
-		_, err := runner.Notice(context.Background(), host.NoticeRequest{SessionID: id, Kind: "info", Text: "fyi"})
-		answered <- err
-	}()
-	close(hold.proceed)
-	<-done
-	if err := <-answered; err != nil {
-		t.Fatalf("Notice = %v", err)
-	}
-}
-
-// AbortRun(first) names a Run that already settled (its end is
-// stored, only its save is pending). Its documented answer is ErrNoRun, "already
-// stopped". The handle still carries the first Run's ID and its stopped flag
-// is never cleared by rearm, so the call succeeds and cancels the Run that
-// follows with the messages the first one left.
-func TestAbortOfSettledRunMustNotStopTheFollowOnRun(t *testing.T) {
-	t.Parallel()
-	store := newKindGate(memStore(), core.EventKindSessionReleased)
-	releaseHold := store.holds[core.EventKindSessionReleased]
-	inFirst, failFirst := make(chan struct{}), make(chan struct{})
-	inSecond, leaveSecond := make(chan struct{}), make(chan struct{})
-	var model *testkit.FuncModel
-	model = testkit.NewFuncModel(func(ctx context.Context, _ models.ModelRequest) (testkit.Script, error) {
-		if model.Calls() == 1 {
-			close(inFirst)
-			<-failFirst
-			return nil, errors.New("provider down")
-		}
-		close(inSecond)
-		select {
-		case <-leaveSecond:
-			return testkit.Text("second"), nil
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-	})
-	runner := newRunnerOn(t, asStore(store), profile.AgentProfile{Name: "a", Model: model}, noWarm)
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "a"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	sub, err := runner.SubscribeInstance(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	rec := testkit.RecordSubscription(sub)
-	go func() { _, _ = runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "one"}) }()
-	waitChan(t, "the first model call", inFirst)
-	// A message the first Run will not take before it fails: it is left for
-	// the Run that follows.
-	if r, err := runner.Send(ctx, host.MessageRequest{SessionID: s.ID, Kind: host.MessageKindSteer, Text: "late"}); err != nil || !r.Queued {
-		t.Fatalf("Send = %+v, %v", r, err)
-	}
-	var first models.RunID
-	rec.Wait(5*time.Second, func(e core.Event) bool {
-		if e.Kind() == core.EventKindRunStarted {
-			first = e.Head().RunID
-		}
-		return first != ""
-	})
-	close(failFirst)
-	waitChan(t, "the first Run's release write", releaseHold.entered)
-	// The first Run is settled and its end is stored; only its save is held.
-	abortErr := runner.AbortSession(ctx, s.ID, host.AbortRun(first))
-	close(releaseHold.proceed)
-	if !errors.Is(abortErr, host.ErrNoRun) {
-		t.Errorf("AbortRun(settled run) = %v, want ErrNoRun", abortErr)
-	}
-	waitChan(t, "second model call", inSecond)
-	close(leaveSecond)
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		ended := rec.OfKind(core.EventKindRunEnded)
-		if len(ended) >= 2 {
-			second, ok := ended[1].(core.RunEnded)
-			if !ok {
-				t.Fatalf("ended[1] = %T, want core.RunEnded", ended[1])
-			}
-			if second.Status != core.RunStatusCompleted {
-				t.Fatalf("the follow-on Run ended %q, want completed (it was never the target of the abort)", second.Status)
-			}
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("follow-on Run never ended; kinds %v, model calls %d", rec.Kinds(), model.Calls())
-		}
-		time.Sleep(5 * time.Millisecond)
 	}
 }

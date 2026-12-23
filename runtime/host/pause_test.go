@@ -72,15 +72,15 @@ func (p *pausable) runUnsaved(t *testing.T) chan host.RunResponse {
 	return done
 }
 
-// pauseBeforeTool starts a Run, pauses it under key during its model call, and
-// returns once it waits before its Tool.
-func (p *pausable) pauseBeforeTool(t *testing.T, key string) (chan host.RunResponse, core.PauseState) {
+// pauseBeforeTool starts a Run, pauses it under the key "user" during its model
+// call, and returns once it waits before its Tool.
+func (p *pausable) pauseBeforeTool(t *testing.T) (chan host.RunResponse, core.PauseState) {
 	t.Helper()
 	ctx := context.Background()
 	done := p.run(ctx)
 	waitFor(t, func() bool { return p.model.Calls() == 1 })
-	state, err := p.PauseSession(ctx, p.id, "", key)
-	if err != nil || state.RunID == "" || state.Waiting || !slices.Equal(state.Keys, []string{key}) {
+	state, err := p.PauseSession(ctx, p.id, "", "user")
+	if err != nil || state.RunID == "" || state.Waiting || !slices.Equal(state.Keys, []string{"user"}) {
 		t.Fatalf("PauseSession during the model call = %+v, %v; want requested and not waiting", state, err)
 	}
 	p.release()
@@ -98,7 +98,7 @@ func TestAPausedRunKeepsItsSession(t *testing.T) {
 	ctx := context.Background()
 	st := memStore()
 	p := newPausable(t, st)
-	done, state := p.pauseBeforeTool(t, "user")
+	done, state := p.pauseBeforeTool(t)
 
 	sent, err := p.Send(ctx, host.MessageRequest{SessionID: p.id, Text: "steer"})
 	if err != nil || !sent.Queued {
@@ -157,7 +157,7 @@ func TestAPauseIsForTheRunGoing(t *testing.T) {
 		t.Fatalf("PauseSession of a missing Session = %v, want not_found", err)
 	}
 
-	done, state := p.pauseBeforeTool(t, "user")
+	done, state := p.pauseBeforeTool(t)
 	noRun("another Run", "run-over")
 	if _, err := p.PauseSession(ctx, p.id, "", ""); !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("PauseSession with no key = %v, want invalid_argument", err)
@@ -180,7 +180,7 @@ func TestAPauseIsForTheRunGoing(t *testing.T) {
 func TestARefusedCallerCannotPause(t *testing.T) {
 	t.Parallel()
 	p := newPausable(t, asStore(guarded{partsOf(memStore())}))
-	done, state := p.pauseBeforeTool(t, "user")
+	done, state := p.pauseBeforeTool(t)
 	stranger := context.WithValue(context.Background(), stranger{}, true)
 	_, pauseErr := p.PauseSession(stranger, p.id, "", "stranger")
 	_, resumeErr := p.ResumeSession(stranger, p.id, state.RunID, "user")
@@ -205,7 +205,7 @@ func TestPauseCallsDoNotWaitBehindAStalledMessage(t *testing.T) {
 	st := newKindGate(memStore(), core.EventKindMessageQueued)
 	queued := st.holds[core.EventKindMessageQueued]
 	p := newPausable(t, asStore(st))
-	done, state := p.pauseBeforeTool(t, "user")
+	done, state := p.pauseBeforeTool(t)
 	sent := make(chan struct{})
 	go func() {
 		defer close(sent)
@@ -257,7 +257,7 @@ func TestACallThatEndedChangesNoPause(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	p := newPausable(t, asStore(onRead{partsOf(memStore())}))
-	done, state := p.pauseBeforeTool(t, "user")
+	done, state := p.pauseBeforeTool(t)
 	ending := func() context.Context {
 		ended, cancel := context.WithCancel(ctx)
 		return context.WithValue(ended, onReadKey{}, func() { cancel() })

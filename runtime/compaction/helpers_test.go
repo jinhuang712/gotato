@@ -66,11 +66,11 @@ func (f *fixture) user(run, text string, minute int) models.Message {
 	return f.commit(m, minute)
 }
 
-func (f *fixture) reply(run, text string, minute int) models.Message {
+func (f *fixture) reply(run, text string, minute int) {
 	m := models.AssistantMessage(text)
 	m.RunID = models.RunID(run)
 	m.StopReason = models.StopReasonEndTurn
-	return f.commit(m, minute)
+	f.commit(m, minute)
 }
 
 // calls commits an assistant Message of one Turn that calls the tools, each
@@ -147,6 +147,43 @@ func mustCompact(t *testing.T, rec *record.Record, c compaction.Compactor, cfg c
 	return result
 }
 
+// live is a stored Session whose Runs a test plays one after another.
+type live struct {
+	t      *testing.T
+	store  store.Records
+	writer *store.Writer
+	auto   *compaction.AutoCompactor
+}
+
+func newLive(t *testing.T, compactor compaction.Compactor) *live {
+	t.Helper()
+	st := store.NewMemoryStore()
+	writer, err := store.CreateWriter(context.Background(), st, record.New(record.WithID("long")), "instance-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &live{t: t, store: st, writer: writer, auto: compaction.AutoCompact(writer.Record(), compactor)}
+}
+
+func (l *live) must(model models.Model, prompt string) {
+	l.t.Helper()
+	if result, err := l.run(model, prompt, "ok"); err != nil || result.Status != core.RunStatusCompleted {
+		l.t.Fatalf("%q: %+v, %v", prompt, result, err)
+	}
+}
+
+// run plays one prompt with model and a tool that returns result.
+func (l *live) run(model models.Model, prompt, result string) (core.RunResult, error) {
+	l.t.Helper()
+	agent, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTranscript(l.writer),
+		core.WithTools(testkit.NewFakeTool("demo.read", result)), core.WithExtension(l.auto))
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	defer func() { _ = agent.Close(context.Background()) }()
+	return agent.Prompt(context.Background(), models.UserMessage(prompt))
+}
+
 func (l *live) merged() bool {
 	segments := l.writer.Record().Segments()
 	return len(segments) > 0 && len(segments[0].Merged) > 0
@@ -183,53 +220,12 @@ func whyOf(rcd *record.Record) []core.CompactionWhy {
 	return out
 }
 
-func (l *live) must(model models.Model, prompt string) {
-	l.t.Helper()
-	if result, err := l.run(model, prompt, "ok"); err != nil || result.Status != core.RunStatusCompleted {
-		l.t.Fatalf("%q: %+v, %v", prompt, result, err)
-	}
-}
-
-// run plays one prompt with model and a tool that returns result.
-func (l *live) run(model models.Model, prompt, result string) (core.RunResult, error) {
-	l.t.Helper()
-	agent, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTranscript(l.writer),
-		core.WithTools(testkit.NewFakeTool("demo.read", result)), core.WithExtension(l.auto))
-	if err != nil {
-		l.t.Fatal(err)
-	}
-	defer func() { _ = agent.Close(context.Background()) }()
-	return agent.Prompt(context.Background(), models.UserMessage(prompt))
-}
-
-func newLive(t *testing.T, compactor compaction.Compactor) *live {
-	t.Helper()
-	st := store.NewMemoryStore()
-	writer, err := store.CreateWriter(context.Background(), st, record.New(record.WithID("long")), "instance-a")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return &live{t: t, store: st, writer: writer, auto: compaction.AutoCompact(writer.Record(), compactor)}
-}
-
-// live is a stored Session whose Runs a test plays one after another.
-type live struct {
-	t      *testing.T
-	store  store.Records
-	writer *store.Writer
-	auto   *compaction.AutoCompactor
-}
-
-func answering(text string) testkit.Script {
-	script := testkit.Text(text)
-	script[len(script)-1].Usage = models.Usage{InputTokens: 100, OutputTokens: 10}
-	return script
-}
-
-func (m *stepModel) calls() int {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return len(m.requests)
+// stepModel answers each call from steps: a refusal, or a Script. It records
+// the requests it received.
+type stepModel struct {
+	mu       sync.Mutex
+	steps    []any
+	requests []models.ModelRequest
 }
 
 func (m *stepModel) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
@@ -250,20 +246,33 @@ func (m *stepModel) Stream(ctx context.Context, request models.ModelRequest) (mo
 // Config states nothing: no window, no retention, no sampling.
 func (m *stepModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
-// stepModel answers each call from steps: a refusal, or a Script. It records
-// the requests it received.
-type stepModel struct {
-	mu       sync.Mutex
-	steps    []any
-	requests []models.ModelRequest
+func (m *stepModel) calls() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return len(m.requests)
 }
-
-func (refusal) ContextOverflow() bool { return true }
-
-func (refusal) Error() string { return "refused: the prompt is too long" }
 
 // refusal is how a provider says a request is longer than its window.
 type refusal struct{}
+
+func (refusal) Error() string { return "refused: the prompt is too long" }
+
+func (refusal) ContextOverflow() bool { return true }
+
+type errModel struct{ err error }
+
+func (m errModel) Stream(context.Context, models.ModelRequest) (models.ModelStream, error) {
+	return nil, m.err
+}
+
+// Config states nothing: no window, no retention, no sampling.
+func (m errModel) Config() models.ModelConfig { return models.ModelConfig{} }
+
+func answering(text string) testkit.Script {
+	script := testkit.Text(text)
+	script[len(script)-1].Usage = models.Usage{InputTokens: 100, OutputTokens: 10}
+	return script
+}
 
 // toolConversation builds: user, assistant(tool_call), tool_result, assistant,
 // user, assistant — six Messages with a tool exchange in the middle.
@@ -271,7 +280,8 @@ func toolConversation() []models.Message {
 	call := models.AssistantMessage("")
 	call.ToolCalls = []models.ToolCall{{ID: "c1", ToolID: "t", Arguments: []byte(`{}`)}}
 	call.StopReason = models.StopReasonToolCalls
-	result := models.Message{Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK}, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "r"}}}
+	result := models.Message{Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK},
+		Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "r"}}}
 	messages := []models.Message{
 		models.UserMessage("u1"), call, result, models.AssistantMessage("a1"),
 		models.UserMessage("u2"), models.AssistantMessage("a2"),
@@ -281,15 +291,6 @@ func toolConversation() []models.Message {
 	}
 	return messages
 }
-
-func (m errModel) Stream(context.Context, models.ModelRequest) (models.ModelStream, error) {
-	return nil, m.err
-}
-
-// Config states nothing: no window, no retention, no sampling.
-func (m errModel) Config() models.ModelConfig { return models.ModelConfig{} }
-
-type errModel struct{ err error }
 
 // mergeConfig is what a test says about one merge: the budget, the ceiling in
 // force, the writer, the reason and the time zone.
@@ -325,6 +326,30 @@ func sizes(segments []core.Segment) (out []int, total int) {
 	return out, total
 }
 
+// ownSegment closes all but the last Message into a Segment of its own and
+// never merges. recap may be nil.
+func ownSegment(recap compaction.RecapWriter) compaction.Compactor {
+	return compaction.Compactor{SegmentBudgetTokens: 1 << 30, Cut: compaction.TailBudget{TailTokens: 1}, Recap: recap}
+}
+
+// repliesReporting makes replies of one text that stop for a reason and report
+// usage.
+func repliesReporting(usage models.Usage) func(string, models.StopReason) testkit.Script {
+	return func(reply string, stop models.StopReason) testkit.Script {
+		return testkit.Script{{Kind: models.ModelEventKindTextDelta, Text: reply}, {Kind: models.ModelEventKindDone, StopReason: stop, Usage: usage}}
+	}
+}
+
+// recapThenCall is a good Recap that goes on to call a Tool.
+func recapThenCall(usage models.Usage) testkit.Script {
+	call := models.ToolCall{ID: "x", ToolID: "payments.get_batch", Arguments: []byte(`{}`)}
+	return testkit.Script{
+		{Kind: models.ModelEventKindTextDelta, Text: goodRecap},
+		{Kind: models.ModelEventKindToolCall, ToolCall: &call},
+		{Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls, Usage: usage},
+	}
+}
+
 // segmentsFixture commits n Runs, each a question and an answer of about 450
 // tokens together, and closes each into a Segment of its own without ever
 // merging, then commits a Message that stays in the tail.
@@ -335,7 +360,7 @@ func segmentsFixture(t *testing.T, n int, recap compaction.RecapWriter) *fixture
 		run := fmt.Sprintf("r%d", i)
 		f.user(run, fmt.Sprintf("question %d: %s", i, strings.Repeat("x", 800)), i*10)
 		f.reply(run, fmt.Sprintf("answer %d: %s", i, strings.Repeat("y", 800)), i*10+1)
-		if result := mustCompact(t, f.rec, compaction.Compactor{SegmentBudgetTokens: 1 << 30, Cut: compaction.TailBudget{TailTokens: 1}, Recap: recap}, compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil))); !result.Replaced {
+		if result := f.compact(ownSegment(recap)); !result.Replaced {
 			t.Fatalf("Segment %d was not closed: %+v", i, result)
 		}
 	}

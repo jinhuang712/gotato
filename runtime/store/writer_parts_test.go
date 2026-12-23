@@ -47,6 +47,27 @@ func (s *stallStream) Recv(ctx context.Context) (models.ModelEvent, error) {
 
 func (s *stallStream) Close() error { return nil }
 
+// promptInFlight starts a Run of a Session of transcript with a model that does
+// not finish. It returns the Session, and stop, which cancels the Run and waits
+// for it to end.
+func promptInFlight(t *testing.T, transcript core.Transcript, model models.Model, prompt string) (live *core.Session, stop func()) {
+	t.Helper()
+	live, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTranscript(transcript))
+	if err != nil {
+		t.Fatal(err)
+	}
+	runCtx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = live.Prompt(runCtx, models.UserMessage(prompt))
+	}()
+	return live, func() {
+		cancel()
+		<-done
+	}
+}
+
 func cutOffTexts(messages []models.Message) []string {
 	var out []string
 	for _, message := range messages {
@@ -73,32 +94,11 @@ func TestTakeoverRebuildsTheCutOffReplyFromItsParts(t *testing.T) {
 		t.Fatal(err)
 	}
 	sent := make(chan struct{})
-	live, err := core.NewSession(context.Background(), core.WithModel(stallModel{sent: sent}), core.WithTranscript(writer))
-	if err != nil {
-		t.Fatal(err)
-	}
-	runCtx, cancel := context.WithCancel(ctx)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		_, _ = live.Prompt(runCtx, models.UserMessage("hi"))
-	}()
+	live, stop := promptInFlight(t, writer, stallModel{sent: sent}, "hi")
 	<-sent
 	waitStored(t, st, rec.ID(), core.EventKindReplyPartKept, 1)
 
-	// While the Run is in flight a load holds its run_started and the parts
-	// of the reply, as facts.
-	inFlight, err := st.Load(ctx, rec.ID())
-	if err != nil {
-		t.Fatal(err)
-	}
-	var kinds []core.EventKind
-	for _, entry := range inFlight.Entries {
-		kinds = append(kinds, entry.Kind)
-	}
-	if !slices.Contains(kinds, core.EventKindRunStarted) || !slices.Contains(kinds, core.EventKindReplyPartKept) || !heldOf(t, inFlight) {
-		t.Fatalf("a load of a Record with a Run in flight holds %v (held %v), want run_started and reply_part_kept, and the Record held", kinds, heldOf(t, inFlight))
-	}
+	requireInFlightLoadHoldsParts(t, st, rec.ID())
 
 	// The Instance that held the Session stopped: another one takes it over,
 	// with one Load and no Log: the Load holds the parts.
@@ -110,8 +110,7 @@ func TestTakeoverRebuildsTheCutOffReplyFromItsParts(t *testing.T) {
 	if loads, logs := counting.counts(); loads != 1 || logs != 0 {
 		t.Fatalf("OpenWriter made %d Loads and %d Logs, want 1 and 0", loads, logs)
 	}
-	cancel()
-	<-done
+	stop()
 	_ = live.Close(ctx)
 	want := strings.Repeat("x", 6000) // the two deltas of the last part; the third was never written
 	if got := cutOffTexts(opened.Record().Messages()); len(got) != 1 || got[0] != want {
@@ -120,19 +119,51 @@ func TestTakeoverRebuildsTheCutOffReplyFromItsParts(t *testing.T) {
 	if err := opened.Release(ctx); err != nil {
 		t.Fatal(err)
 	}
+	requireLoadsHoldOneCut(t, st, rec.ID(), len(want))
+	requireOneCutToldOnce(t, st, rec.ID())
+}
+
+// requireInFlightLoadHoldsParts checks that while a Run is in flight a load
+// holds its run_started and the parts of the reply, as facts.
+func requireInFlightLoadHoldsParts(t *testing.T, st store.Records, id string) {
+	t.Helper()
+	inFlight, err := st.Load(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kinds []core.EventKind
+	for _, entry := range inFlight.Entries {
+		kinds = append(kinds, entry.Kind)
+	}
+	if !slices.Contains(kinds, core.EventKindRunStarted) || !slices.Contains(kinds, core.EventKindReplyPartKept) || !heldOf(t, inFlight) {
+		t.Fatalf("a load of a Record with a Run in flight holds %v (held %v), want run_started and reply_part_kept, and the Record held", kinds, heldOf(t, inFlight))
+	}
+}
+
+// requireLoadsHoldOneCut checks that every kind of load holds one Cut-off reply
+// of length bytes.
+func requireLoadsHoldOneCut(t *testing.T, st store.Records, id string, length int) {
+	t.Helper()
+	ctx := context.Background()
 	for name, load := range map[string]func() (*record.Record, error){
-		"Open": func() (*record.Record, error) { return store.Open(ctx, st, rec.ID()) },
-		"View": func() (*record.Record, error) { return store.View(ctx, st, rec.ID()) },
+		"Open": func() (*record.Record, error) { return store.Open(ctx, st, id) },
+		"View": func() (*record.Record, error) { return store.View(ctx, st, id) },
 	} {
 		loaded, err := load()
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := cutOffTexts(loaded.Messages()); len(got) != 1 || len(got[0]) != len(want) {
-			t.Fatalf("%s holds %d Cut-off replies, want one of %d bytes", name, len(got), len(want))
+		if got := cutOffTexts(loaded.Messages()); len(got) != 1 || len(got[0]) != length {
+			t.Fatalf("%s holds %d Cut-off replies, want one of %d bytes", name, len(got), length)
 		}
 	}
-	events, err := store.StoredEvents(ctx, st, rec.ID(), 0, 0)
+}
+
+// requireOneCutToldOnce checks that the log holds one Cut-off reply and one
+// notice of it.
+func requireOneCutToldOnce(t *testing.T, st store.Records, id string) {
+	t.Helper()
+	events, err := store.StoredEvents(context.Background(), st, id, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,20 +190,10 @@ func TestUnstoredRecordKeepsNoReplyParts(t *testing.T) {
 	ctx := context.Background()
 	rec := record.New()
 	sent := make(chan struct{})
-	live, err := core.NewSession(context.Background(), core.WithModel(stallModel{sent: sent}), core.WithTranscript(rec))
-	if err != nil {
-		t.Fatal(err)
-	}
+	live, stop := promptInFlight(t, rec, stallModel{sent: sent}, "hi")
 	defer func() { _ = live.Close(ctx) }()
-	runCtx, cancel := context.WithCancel(ctx)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		_, _ = live.Prompt(runCtx, models.UserMessage("hi"))
-	}()
 	<-sent
-	cancel()
-	<-done
+	stop()
 	for _, event := range rec.Events() {
 		if event.Kind() == core.EventKindReplyPartKept {
 			t.Fatalf("an unstored Record holds %s", event.Kind())
@@ -245,7 +266,8 @@ func TestViewRebuildsACutOffReplyFromItsParts(t *testing.T) {
 	// The takeover tells the cut, so the next request holds the reply as far
 	// as it got and a line that says it stops there.
 	told := messages[2]
-	if told.Role != models.RoleNotice || told.Notice == nil || told.Notice.Kind != core.NoticeReplyCutOff || told.Notice.Source != models.NoticeSourceGotato || told.Notice.CausedBy == 0 || models.TextOf(told) != "The reply above was cut off here." {
+	if told.Role != models.RoleNotice || told.Notice == nil || told.Notice.Kind != core.NoticeReplyCutOff ||
+		told.Notice.Source != models.NoticeSourceGotato || told.Notice.CausedBy == 0 || models.TextOf(told) != "The reply above was cut off here." {
 		t.Fatalf("the notice of the cut = %+v", told)
 	}
 	sent := core.ForModel(messages)
@@ -274,19 +296,12 @@ func (m blockModel) Stream(ctx context.Context, _ models.ModelRequest) (models.M
 // Config states nothing: no window, no retention, no sampling.
 func (m blockModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
-// A reply that a limit refuses leaves parts of its text and no Message. When a
-// later Run crashes, the load that reads the log for that Run rebuilds only the
-// parts of the Run that never ended: the refused reply is not brought back into
-// the middle of the history, and every kind of load agrees.
-func TestRefusedReplyPartsDoNotReappearAfterACrash(t *testing.T) {
-	t.Parallel()
+// playRefusedReply plays a Run of the Session whose reply passes the Message
+// limit, and releases the Writer.
+func playRefusedReply(t *testing.T, st store.Records, id string) {
+	t.Helper()
 	ctx := context.Background()
-	st := store.NewMemoryStore()
-	rec := record.New()
-	if _, err := store.CreateWriter(ctx, st, rec, "a", store.WithIdle()); err != nil {
-		t.Fatal(err)
-	}
-	writer, err := store.OpenWriter(ctx, st, rec.ID(), "a")
+	writer, err := store.OpenWriter(ctx, st, id, "a")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -304,6 +319,21 @@ func TestRefusedReplyPartsDoNotReappearAfterACrash(t *testing.T) {
 	if err := writer.Release(ctx); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// A reply that a limit refuses leaves parts of its text and no Message. When a
+// later Run crashes, the load that reads the log for that Run rebuilds only the
+// parts of the Run that never ended: the refused reply is not brought back into
+// the middle of the history, and every kind of load agrees.
+func TestRefusedReplyPartsDoNotReappearAfterACrash(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st := store.NewMemoryStore()
+	rec := record.New()
+	if _, err := store.CreateWriter(ctx, st, rec, "a", store.WithIdle()); err != nil {
+		t.Fatal(err)
+	}
+	playRefusedReply(t, st, rec.ID())
 
 	second, err := store.OpenWriter(ctx, st, rec.ID(), "a")
 	if err != nil {
@@ -311,16 +341,7 @@ func TestRefusedReplyPartsDoNotReappearAfterACrash(t *testing.T) {
 	}
 	turnsBefore := countStored(t, st, rec.ID(), core.EventKindTurnStarted)
 	started := make(chan struct{})
-	live, err := core.NewSession(context.Background(), core.WithModel(blockModel{started}), core.WithTranscript(second))
-	if err != nil {
-		t.Fatal(err)
-	}
-	runCtx, cancel := context.WithCancel(ctx)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		_, _ = live.Prompt(runCtx, models.UserMessage("p2"))
-	}()
+	live, stop := promptInFlight(t, second, blockModel{started}, "p2")
 	<-started
 	waitStored(t, st, rec.ID(), core.EventKindTurnStarted, turnsBefore+1)
 
@@ -328,8 +349,7 @@ func TestRefusedReplyPartsDoNotReappearAfterACrash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cancel()
-	<-done
+	stop()
 	_ = live.Close(ctx)
 	if err := taken.Release(ctx); err != nil {
 		t.Fatal(err)

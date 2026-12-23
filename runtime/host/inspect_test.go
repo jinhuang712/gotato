@@ -57,13 +57,10 @@ func TestInspectMatchesTheNextRun(t *testing.T) {
 	}
 
 	var prefix any
-	if _, err := runner.StreamRun(ctx, host.RunRequest{SessionID: s.ID, Continue: true}, func(event core.Event) error {
+	for _, event := range streamRun(t, ctx, runner, host.RunRequest{SessionID: s.ID, Continue: true}) {
 		if built, ok := event.(core.ContextBuilt); ok {
 			prefix = built.PrefixHash
 		}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
 	}
 	if prefix != report.PrefixHash {
 		t.Fatalf("context_built prefix %v, report prefix %s", prefix, report.PrefixHash)

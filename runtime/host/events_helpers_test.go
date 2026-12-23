@@ -154,3 +154,33 @@ func numbered(events []core.Event) []string {
 	}
 	return out
 }
+
+// streamRun streams the Run of request and returns the Events its sink saw.
+func streamRun(t *testing.T, ctx context.Context, runner *host.Runner, request host.RunRequest) []core.Event {
+	t.Helper()
+	var streamed []core.Event
+	_, err := runner.StreamRun(ctx, request, func(event core.Event) error {
+		streamed = append(streamed, event)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return streamed
+}
+
+// compactions returns why each compaction of a Session ran.
+func compactions(t *testing.T, runner *host.Runner, id string) []core.CompactionWhy {
+	t.Helper()
+	events, err := runner.Events(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []core.CompactionWhy
+	for _, event := range events {
+		if ended, ok := event.(core.CompactionEnded); ok {
+			out = append(out, ended.Why)
+		}
+	}
+	return out
+}

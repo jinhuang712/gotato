@@ -86,8 +86,15 @@ func TestAssembleRequestLeavesAToolResultAsTheToolReturnedIt(t *testing.T) {
 func TestForModelKeepsSignatureAndToolResults(t *testing.T) {
 	t.Parallel()
 	messages := []models.Message{
-		{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindReasoning, Text: "r", Signature: []byte{1}}}, ToolCalls: []models.ToolCall{{ID: "c", ToolID: "t", Arguments: []byte(`{}`)}}},
-		{Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: "c", Status: models.ToolResultStatusOK, Executed: true, Metadata: map[string]string{"k": "v"}, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "ok", Metadata: map[string]string{"z": "1"}}}}},
+		{
+			Role:      models.RoleAssistant,
+			Parts:     []models.ContentPart{{Kind: models.ContentKindReasoning, Text: "r", Signature: []byte{1}}},
+			ToolCalls: []models.ToolCall{{ID: "c", ToolID: "t", Arguments: []byte(`{}`)}},
+		},
+		{Role: models.RoleToolResult, ToolResult: &models.ToolResult{
+			CallID: "c", Status: models.ToolResultStatusOK, Executed: true, Metadata: map[string]string{"k": "v"},
+			Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "ok", Metadata: map[string]string{"z": "1"}}},
+		}},
 	}
 	out := ForModel(messages)
 	if len(out[0].Parts[0].Signature) != 1 || len(out[0].ToolCalls) != 1 {

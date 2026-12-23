@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"slices"
 	"testing"
 	"time"
 
@@ -48,62 +49,77 @@ func TestSessionPromptEventsAndClose(t *testing.T) {
 	}
 
 	// Close ended the stream after the Events queued for it, so the drain is
-	// deterministic. Each Run must end with exactly one RunEnded as its final
-	// Event: a duplicate or late terminal Event must fail this test.
-	var kinds []EventKind
-	var turnEnded *TurnEnded
+	// deterministic.
+	events := drainStream(t, stream)
+	kinds := kindsOf(events)
+	requireFirstTurnWithoutTools(t, events, uint64(len("hello")))
+	requireOneRunEndedPerRun(t, events, 2)
+	// The Session says it left: SessionUnloaded is the last Event of the stream.
+	if len(kinds) == 0 || kinds[len(kinds)-1] != EventKindSessionUnloaded {
+		t.Fatalf("final Event = %v", kinds)
+	}
+	replyStarted := slices.Index(kinds, EventKindReplyStarted)
+	textDelta := slices.Index(kinds, EventKindTextDelta)
+	if replyStarted < 0 || textDelta < 0 || replyStarted > textDelta {
+		t.Fatalf("reply event order = %v", kinds)
+	}
+	_ = stream.Close()
+}
+
+// drainStream reads a stream that has ended to its io.EOF.
+func drainStream(t *testing.T, stream Subscription) []Event {
+	t.Helper()
+	var events []Event
+	for {
+		event, err := stream.Next(context.Background())
+		if errors.Is(err, io.EOF) {
+			return events
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		events = append(events, event)
+	}
+}
+
+func requireFirstTurnWithoutTools(t *testing.T, events []Event, textBytes uint64) {
+	t.Helper()
+	i := slices.IndexFunc(events, func(event Event) bool { return event.Kind() == EventKindTurnEnded })
+	var turnEnded TurnEnded
+	if i >= 0 {
+		turnEnded, _ = events[i].(TurnEnded)
+	}
+	if i < 0 || turnEnded.ToolCalls != 0 || turnEnded.TextBytes != textBytes {
+		t.Fatalf("unexpected TurnEnded = %#v", turnEnded)
+	}
+}
+
+// requireOneRunEndedPerRun fails the test unless each of the runs ends with
+// exactly one RunEnded as its final Event: a duplicate or late terminal Event
+// must fail it.
+func requireOneRunEndedPerRun(t *testing.T, events []Event, runs int) {
+	t.Helper()
 	terminals := map[models.RunID]int{}
 	lastKind := map[models.RunID]EventKind{}
-	for {
-		event, nextErr := stream.Next(context.Background())
-		if errors.Is(nextErr, io.EOF) {
-			break
-		}
-		if nextErr != nil {
-			t.Fatal(nextErr)
-		}
-		kinds = append(kinds, event.Kind())
+	for _, event := range events {
 		if run := event.Head().RunID; run != "" {
 			lastKind[run] = event.Kind()
-		}
-		if ended, ok := event.(TurnEnded); ok && turnEnded == nil {
-			turnEnded = &ended
 		}
 		if _, ok := event.(RunEnded); ok {
 			terminals[event.Head().RunID]++
 		}
 	}
-	if turnEnded == nil || turnEnded.ToolCalls != 0 || turnEnded.TextBytes != uint64(len("hello")) {
-		t.Fatalf("unexpected TurnEnded = %#v", turnEnded)
-	}
-	if len(terminals) != 2 {
-		t.Fatalf("Runs with a terminal Event = %d in %v", len(terminals), kinds)
+	if len(terminals) != runs {
+		t.Fatalf("Runs with a terminal Event = %d in %v", len(terminals), kindsOf(events))
 	}
 	for run, count := range terminals {
 		if count != 1 {
-			t.Fatalf("run_ended count = %d for run %s in %v", count, run, kinds)
+			t.Fatalf("run_ended count = %d for run %s in %v", count, run, kindsOf(events))
 		}
 		if lastKind[run] != EventKindRunEnded {
 			t.Fatalf("run %s ended with %s, want run_ended", run, lastKind[run])
 		}
 	}
-	// The Session says it left: SessionUnloaded is the last Event of the stream.
-	if len(kinds) == 0 || kinds[len(kinds)-1] != EventKindSessionUnloaded {
-		t.Fatalf("final Event = %v", kinds)
-	}
-	replyStarted, textDelta := -1, -1
-	for i, kind := range kinds {
-		if kind == EventKindReplyStarted && replyStarted < 0 {
-			replyStarted = i
-		}
-		if kind == EventKindTextDelta && textDelta < 0 {
-			textDelta = i
-		}
-	}
-	if replyStarted < 0 || textDelta < 0 || replyStarted > textDelta {
-		t.Fatalf("reply event order = %v", kinds)
-	}
-	_ = stream.Close()
 }
 
 func TestSessionAbort(t *testing.T) {
@@ -225,8 +241,13 @@ func TestSessionCloseWhileBusyIsBounded(t *testing.T) {
 func TestToolCallSignatureIsStoredAndReplayed(t *testing.T) {
 	t.Parallel()
 	model := &testModel{scripts: [][]models.ModelEvent{
-		{{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: "call-1", ToolID: "demo.echo", Arguments: []byte(`{"value":"x"}`), Signature: []byte("item-1")}}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls}},
-		{{Kind: models.ModelEventKindTextDelta, Text: "final"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}},
+		{
+			{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{
+				ID: "call-1", ToolID: "demo.echo", Arguments: []byte(`{"value":"x"}`), Signature: []byte("item-1"),
+			}},
+			{Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls},
+		},
+		finalScript("final"),
 	}}
 	transcript := &recordingTranscript{}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTools(&scriptedTool{}), WithTranscript(transcript))

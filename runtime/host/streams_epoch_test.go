@@ -15,7 +15,6 @@ import (
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/record"
-	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // readUntilEnd reads a stream on its own goroutine, as an HTTP handler does,
@@ -171,12 +170,7 @@ func TestNewStreamIsNotHeldBackByAStreamOfTheOldRecord(t *testing.T) {
 	store.waitLive(t, emptyBefore)
 	oldEnded := readUntilEnd(old)
 
-	if err := b.DeleteSession(ctx, id); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := b.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo", ID: id}); err != nil {
-		t.Fatal(err)
-	}
+	createAgain(t, b, id)
 	fresh, err := a.StreamSession(ctx, id, host.StreamFrom{})
 	if err != nil {
 		t.Fatal(err)
@@ -254,6 +248,34 @@ func (m *holdOnce) Stream(ctx context.Context, request models.ModelRequest) (mod
 // Config states nothing: no window, no retention, no sampling.
 func (m *holdOnce) Config() models.ModelConfig { return models.ModelConfig{} }
 
+// openedStream is what StreamSession returned.
+type openedStream struct {
+	stream *host.SessionStream
+	err    error
+}
+
+// openAside opens a stream on its own goroutine, so the test can change the
+// Session while the open is held.
+func openAside(runner *host.Runner, id string, from host.StreamFrom) <-chan openedStream {
+	opened := make(chan openedStream, 1)
+	go func() {
+		stream, err := runner.StreamSession(context.Background(), id, from)
+		opened <- openedStream{stream, err}
+	}()
+	return opened
+}
+
+// runAside runs request on its own goroutine, so the test can change the
+// Session while the Run is held, and reports the error the Run ended with.
+func runAside(runner *host.Runner, request host.RunRequest) <-chan error {
+	ran := make(chan error, 1)
+	go func() {
+		_, err := runner.Run(context.Background(), request)
+		ran <- err
+	}()
+	return ran
+}
+
 // A stream that read the old Record's epoch, and opens while the Session is
 // deleted and created again and a Run on this instance opens the new Record,
 // does not follow the new Record: it is refused, or it ends, and it delivers
@@ -284,16 +306,8 @@ func TestStreamThatReadTheOldRecordDoesNotFollowTheNewOne(t *testing.T) {
 	}
 
 	// The stream reads the old Record, and is held before it starts.
-	type opened struct {
-		stream *host.SessionStream
-		err    error
-	}
-	result := make(chan opened, 1)
 	gate.armed.Store(true)
-	go func() {
-		stream, err := a.StreamSession(ctx, id, host.StreamFrom{After: before.Seq})
-		result <- opened{stream, err}
-	}()
+	opening := openAside(a, id, host.StreamFrom{After: before.Seq})
 	select {
 	case <-gate.loaded:
 	case <-time.After(5 * time.Second):
@@ -302,18 +316,9 @@ func TestStreamThatReadTheOldRecordDoesNotFollowTheNewOne(t *testing.T) {
 
 	// Meanwhile the Session is deleted and created again, and a Run on this
 	// instance opens the new Record and is held at its model call.
-	if err := b.DeleteSession(ctx, id); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := b.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo", ID: id}); err != nil {
-		t.Fatal(err)
-	}
+	createAgain(t, b, id)
 	model.armed.Store(true)
-	ran := make(chan error, 1)
-	go func() {
-		_, err := a.Run(ctx, host.RunRequest{SessionID: id, Prompt: "use-tool"})
-		ran <- err
-	}()
+	ran := runAside(a, host.RunRequest{SessionID: id, Prompt: "use-tool"})
 	select {
 	case <-model.started:
 	case <-time.After(5 * time.Second):
@@ -327,7 +332,7 @@ func TestStreamThatReadTheOldRecordDoesNotFollowTheNewOne(t *testing.T) {
 		t.Fatalf("the new Record is at %d while the Run is held, want at most %d", held.Seq, before.Seq)
 	}
 	close(gate.release)
-	got := <-result
+	got := <-opening
 	close(model.gate)
 	if err := <-ran; err != nil {
 		t.Fatal(err)
@@ -347,36 +352,6 @@ func TestStreamThatReadTheOldRecordDoesNotFollowTheNewOne(t *testing.T) {
 	}
 	defer func() { _ = got.stream.Close() }()
 	endsWithoutNewEvents(t, got.stream)
-}
-
-// A stream that is cut ends at once: the Events queued for it, which the
-// client has not read, are not delivered after the cut.
-func TestACutStreamEndsAtOnce(t *testing.T) {
-	t.Parallel()
-	store := &watchedStore{parts: partsOf(memStore())}
-	a := recreatedRunner(t, "a", asStore(store), -1)
-	ctx := context.Background()
-	first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	batchesBefore := store.batches.Load()
-	stream, err := a.StreamSession(ctx, first.SessionID, host.StreamFrom{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = stream.Close() }()
-	// Let the catch-up read the Record, so its Events wait for the client.
-	store.waitBatchRead(t, batchesBefore)
-	if err := a.DeleteSession(ctx, first.SessionID); err != nil {
-		t.Fatal(err)
-	}
-	read, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	event, err := stream.Next(read)
-	if !errors.Is(err, record.ErrNotFound) {
-		t.Fatalf("the cut stream gave %v, %v; want not found at once", event, err)
-	}
 }
 
 // A stream that opens on a Record created again ends the streams of the old
@@ -406,12 +381,7 @@ func TestOpeningAStreamOfARecordCreatedAgainEndsTheOldStreams(t *testing.T) {
 	store.waitLive(t, emptyBefore)
 	oldEnded := readUntilEnd(old)
 
-	if err := b.DeleteSession(ctx, id); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := b.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo", ID: id}); err != nil {
-		t.Fatal(err)
-	}
+	createAgain(t, b, id)
 	fresh, err := a.StreamSession(ctx, id, host.StreamFrom{})
 	if err != nil {
 		t.Fatal(err)
@@ -425,167 +395,4 @@ func TestOpeningAStreamOfARecordCreatedAgainEndsTheOldStreams(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("the old stream stayed open after a stream of the new Record opened on its instance")
 	}
-}
-
-// holdStore holds one call of a store, once armed, and says when it is held.
-// A held Append has written already: it is held on its way back to the caller.
-// A held Load has read already, too. Each kind of call has its own release, so
-// that a call is let go by the test that means it, whichever of the two reaches
-// its wait first: a goroutine that has said it is held may be slow to wait.
-type holdStore struct {
-	parts
-
-	armAppend, armLoad         atomic.Bool
-	held                       chan struct{}
-	releaseAppend, releaseLoad chan struct{}
-}
-
-func newHoldStore(st store.Store) *holdStore {
-	return &holdStore{parts: partsOf(st), held: make(chan struct{}, 4), releaseAppend: make(chan struct{}), releaseLoad: make(chan struct{})}
-}
-
-func (h *holdStore) hold(release <-chan struct{}) {
-	h.held <- struct{}{}
-	<-release
-}
-
-func (h *holdStore) Append(ctx context.Context, id string, after uint64, entries []record.Entry, summary record.Header) error {
-	err := h.parts.Append(ctx, id, after, entries, summary)
-	if err == nil && h.armAppend.CompareAndSwap(true, false) {
-		h.hold(h.releaseAppend)
-	}
-	return err
-}
-
-func (h *holdStore) Load(ctx context.Context, id string) (record.Loaded, error) {
-	loaded, err := h.parts.Load(ctx, id)
-	if err == nil && h.armLoad.CompareAndSwap(true, false) {
-		h.hold(h.releaseLoad)
-	}
-	return loaded, err
-}
-
-// cutRaceRunners builds the instance "a", whose store calls the test can hold,
-// and the instance "b" on the same store, and runs a Session once on a.
-func cutRaceRunners(t *testing.T) (a, b *host.Runner, held *holdStore, id string) {
-	t.Helper()
-	held = newHoldStore(memStore())
-	a = recreatedRunner(t, "a", asStore(held), 10*time.Millisecond)
-	b = recreatedRunner(t, "b", asStore(held), 10*time.Millisecond)
-	first, err := a.Run(context.Background(), host.RunRequest{Prompt: "one"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return a, b, held, first.SessionID
-}
-
-// notCut fails the test when the stream was cut. Next returns the cut error
-// first if there is one; with a canceled context it returns an Event or the
-// context's error otherwise.
-func notCut(t *testing.T, stream *host.SessionStream) {
-	t.Helper()
-	gone, cancel := context.WithCancel(context.Background())
-	cancel()
-	if _, err := stream.Next(gone); errors.Is(err, host.ErrCannotResume) || errors.Is(err, record.ErrNotFound) {
-		t.Fatalf("the stream of the Record created again was cut with %v", err)
-	}
-}
-
-// cut fails the test unless the stream was cut with cannot_resume.
-func cut(t *testing.T, stream *host.SessionStream) {
-	t.Helper()
-	gone, cancel := context.WithCancel(context.Background())
-	cancel()
-	if _, err := stream.Next(gone); !errors.Is(err, host.ErrCannotResume) {
-		t.Fatalf("the stream of the Record replaced was not cut, Next returned %v", err)
-	}
-}
-
-// An open writes its claim, and only then cuts the streams of other Records. If
-// the Record is deleted and created again on another instance in between, and a
-// client streams the new Record on this instance, that stream is of the newest
-// Record, and the open must not cut it.
-func TestOpenDoesNotCutAStreamOfANewerRecord(t *testing.T) {
-	t.Parallel()
-	a, b, held, id := cutRaceRunners(t)
-	ctx := context.Background()
-
-	held.armAppend.Store(true)
-	opened := make(chan error, 1)
-	go func() {
-		_, err := a.Run(ctx, host.RunRequest{SessionID: id, Prompt: "two"})
-		opened <- err
-	}()
-	<-held.held // a's claim is written, and a has not cut any stream yet
-
-	if err := held.Delete(ctx, id); err != nil { // as an Instance that did not check would
-		t.Fatal(err)
-	}
-	if _, err := b.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo", ID: id}); err != nil {
-		t.Fatal(err)
-	}
-	stream, err := a.StreamSession(ctx, id, host.StreamFrom{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = stream.Close() }()
-
-	close(held.releaseAppend)
-	// a's Run ended; its Session was deleted under it.
-	if err := <-opened; !models.IsCode(err, models.CodeNotFound) {
-		t.Fatalf("the Run of a deleted Session ended with %v, want not_found", err)
-	}
-	notCut(t, stream)
-}
-
-// A stream that read the Record before the open did, but only started after it,
-// may be of an older Record: the open reads the Record again to tell, and cuts
-// it when the Record has another epoch.
-func TestOpenCutsAStreamOfAnOlderRecordThatStartsLate(t *testing.T) {
-	t.Parallel()
-	a, b, held, id := cutRaceRunners(t)
-	ctx := context.Background()
-
-	// The stream reads the Record, and is held before it starts.
-	held.armLoad.Store(true)
-	type result struct {
-		stream *host.SessionStream
-		err    error
-	}
-	started := make(chan result, 1)
-	go func() {
-		stream, err := a.StreamSession(ctx, id, host.StreamFrom{})
-		started <- result{stream, err}
-	}()
-	<-held.held
-
-	if err := held.Delete(ctx, id); err != nil { // as an Instance that did not check would
-		t.Fatal(err)
-	}
-	if _, err := b.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo", ID: id}); err != nil {
-		t.Fatal(err)
-	}
-
-	// An open of the new Record on a writes its claim, and is held.
-	held.armAppend.Store(true)
-	opened := make(chan error, 1)
-	go func() {
-		_, err := a.Run(ctx, host.RunRequest{SessionID: id, Prompt: "two"})
-		opened <- err
-	}()
-	<-held.held
-
-	// The stream goes on and starts, with the epoch it read, before the open cuts.
-	held.releaseLoad <- struct{}{}
-	got := <-started
-	if got.err != nil {
-		t.Fatal(got.err)
-	}
-	defer func() { _ = got.stream.Close() }()
-
-	held.releaseAppend <- struct{}{}
-	if err := <-opened; err != nil {
-		t.Fatalf("the Run ended with %v", err)
-	}
-	cut(t, got.stream)
 }

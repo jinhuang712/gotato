@@ -85,7 +85,7 @@ func TestAToolSetThatFailsIsSkippedAndTheOthersWork(t *testing.T) {
 	if got := unavailableStages(events); !slices.Equal(got, []string{"toolset:mail"}) {
 		t.Fatalf("warnings = %v", got)
 	}
-	description := descriptionOf(model, 0, models.PickToolName)
+	description := catalogOf(model, 0)
 	if !strings.Contains(description, "mail — mail tools (unavailable now; no tools)") {
 		t.Fatalf("the catalog does not say mail is unavailable:\n%s", description)
 	}
@@ -107,7 +107,7 @@ func TestAToolAddedOrRemovedBetweenRunsIsSeenAtTheNextRun(t *testing.T) {
 	runEvents(t, agent, "two")
 	set.set([]models.Tool{&docTool{id: "write", description: "write a file"}}, nil)
 	runEvents(t, agent, "three")
-	first, second, third := descriptionOf(model, 0, models.PickToolName), descriptionOf(model, 1, models.PickToolName), descriptionOf(model, 2, models.PickToolName)
+	first, second, third := catalogOf(model, 0), catalogOf(model, 1), catalogOf(model, 2)
 	if !strings.Contains(first, "files.read") || strings.Contains(first, "files.write") {
 		t.Fatalf("first catalog:\n%s", first)
 	}
@@ -127,12 +127,12 @@ func TestAnUnchangedCatalogIsByteForByteTheSame(t *testing.T) {
 	for _, text := range []string{"one", "two", "three"} {
 		runEvents(t, agent, text)
 	}
-	want := descriptionOf(model, 0, models.PickToolName)
+	want := catalogOf(model, 0)
 	if want == "" {
 		t.Fatal("no catalog")
 	}
 	for i := 1; i < 3; i++ {
-		if got := descriptionOf(model, i, models.PickToolName); got != want {
+		if got := catalogOf(model, i); got != want {
 			t.Fatalf("Run %d changed the catalog:\n%s\n---\n%s", i, want, got)
 		}
 	}

@@ -415,38 +415,6 @@ func checkBodiesGrow(t *testing.T, fields wireFields, bodies []map[string]json.R
 	}
 }
 
-// TestToolListHoldsAcrossACompaction checks O3 on the tool_search task with an
-// explicit compaction after Run 5: the compaction is the one pair where the
-// earlier Messages do not come first, and the tool list keeps its bytes there
-// as in every other pair.
-func TestToolListHoldsAcrossACompaction(t *testing.T) {
-	ctx := context.Background()
-	st := memStore()
-	id, sent := playAcross(t, st, reftasks.ToolSearchTask(), playOptions{compactAfter: 5})
-	final, err := store.Open(ctx, st.Records, id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(final.Compactions()) != 1 {
-		t.Fatalf("%d compactions, want 1", len(final.Compactions()))
-	}
-	requests := decodeRequests(t, sent)
-	rewritten := 0
-	for n := 1; n < len(requests); n++ {
-		prev, next := requests[n-1], requests[n]
-		pair := fmt.Sprintf("requests %d and %d", n, n+1)
-		if !bytes.Equal(jsonOf(t, prev.Tools), jsonOf(t, next.Tools)) {
-			t.Errorf("%s: Tools changed", pair)
-		}
-		if len(next.Messages) < len(prev.Messages) || !bytes.Equal(jsonOf(t, prev.Messages), jsonOf(t, next.Messages[:len(prev.Messages)])) {
-			rewritten++
-		}
-	}
-	if rewritten != 1 {
-		t.Fatalf("%d pairs rewrite earlier Messages, want the one at the compaction", rewritten)
-	}
-}
-
 // TestSameRecordSameRequestAcrossACompaction checks O2 on the tool_search
 // task, with a compaction after Run 5. At the end of every Run, the Session is
 // inspected by the instance that ran it, by the other instance, and by a new

@@ -302,7 +302,8 @@ func TestEffectCapRefusalNamesTheCap(t *testing.T) {
 	if capped.Status != models.ToolResultStatusFailed || capped.Executed || danger.Calls() != 0 {
 		t.Fatalf("capped result = %+v, calls %d", capped, danger.Calls())
 	}
-	if !strings.Contains(capped.SafeError, string(models.CodeToolResolutionFailure)) || !strings.Contains(capped.SafeError, "not allowed in this Session") || strings.Contains(capped.SafeError, "unknown tool") {
+	if !strings.Contains(capped.SafeError, string(models.CodeToolResolutionFailure)) ||
+		!strings.Contains(capped.SafeError, "not allowed in this Session") || strings.Contains(capped.SafeError, "unknown tool") {
 		t.Errorf("capped SafeError = %q, want the code and that the tool is not allowed here", capped.SafeError)
 	}
 	if !strings.Contains(typo.SafeError, "unknown tool") {

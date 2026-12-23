@@ -69,7 +69,8 @@ var endpointPaths = map[API]string{
 // a short retry backoff unless opts say otherwise.
 func newClientFor(t *testing.T, wireAPI wire.API, endpoint string, model models.ModelConfig, opts ...wire.Option) *wire.Client {
 	t.Helper()
-	client, err := wire.New(wireAPI, wire.Connection{Endpoint: endpoint, APIKey: "k"}, model, append([]wire.Option{wire.WithRetry(wire.Retry{Max: 2, Backoff: time.Millisecond, MaxWait: time.Second})}, opts...)...)
+	retry := wire.WithRetry(wire.Retry{Max: 2, Backoff: time.Millisecond, MaxWait: time.Second})
+	client, err := wire.New(wireAPI, wire.Connection{Endpoint: endpoint, APIKey: "k"}, model, append([]wire.Option{retry}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,15 +115,31 @@ func writeReply(t *testing.T, w http.ResponseWriter, lines []string) {
 // and Responses models take back only the current Round's reasoning; the chat
 // and Gemini models take all of it by default.
 var fakeWires = []fakeWire{
-	{wiretest.APIAnthropic, wire.AnthropicMessages{}, models.ModelConfig{Name: "claude-sonnet-5-5", Facts: models.ModelFacts{Window: models.WindowTokens(200_000), RoundReasoning: true}}, endpointPaths[APIAnthropicMessages]},
-	{wiretest.APIResponses, wire.Responses{}, models.ModelConfig{Name: "gpt-6.1-sol", Facts: models.ModelFacts{Window: models.WindowTokens(200_000), RoundReasoning: true}}, endpointPaths[APIResponses]},
-	{wiretest.APIChat, wire.ChatCompletions{}, models.ModelConfig{Name: "deepseek-reasoner", Facts: models.ModelFacts{Window: models.WindowTokens(200_000)}}, endpointPaths[APIChatCompletions]},
-	{wiretest.APIGemini, wire.Gemini{}, models.ModelConfig{Name: "gemini-2.5-flash", Facts: models.ModelFacts{Window: models.WindowTokens(200_000)}}, endpointPaths[APIGemini]},
+	{
+		wiretest.APIAnthropic, wire.AnthropicMessages{},
+		models.ModelConfig{Name: "claude-sonnet-5-5", Facts: models.ModelFacts{Window: models.WindowTokens(200_000), RoundReasoning: true}},
+		endpointPaths[APIAnthropicMessages],
+	},
+	{
+		wiretest.APIResponses, wire.Responses{},
+		models.ModelConfig{Name: "gpt-6.1-sol", Facts: models.ModelFacts{Window: models.WindowTokens(200_000), RoundReasoning: true}},
+		endpointPaths[APIResponses],
+	},
+	{
+		wiretest.APIChat, wire.ChatCompletions{},
+		models.ModelConfig{Name: "deepseek-reasoner", Facts: models.ModelFacts{Window: models.WindowTokens(200_000)}},
+		endpointPaths[APIChatCompletions],
+	},
+	{
+		wiretest.APIGemini, wire.Gemini{},
+		models.ModelConfig{Name: "gemini-2.5-flash", Facts: models.ModelFacts{Window: models.WindowTokens(200_000)}},
+		endpointPaths[APIGemini],
+	},
 }
 
-func newFake(t *testing.T, wireAPI fakeWire, opts ...wiretest.Option) (*wiretest.Server, *wire.Client) {
+func newFake(t *testing.T, wireAPI fakeWire) (*wiretest.Server, *wire.Client) {
 	t.Helper()
-	fake := wiretest.New(opts...)
+	fake := wiretest.New()
 	server := httptest.NewServer(fake)
 	t.Cleanup(server.Close)
 	return fake, newClientFor(t, wireAPI.wire, server.URL+wireAPI.path, wireAPI.model)
@@ -130,7 +147,8 @@ func newFake(t *testing.T, wireAPI fakeWire, opts ...wiretest.Option) (*wiretest
 
 func newFakeSession(t *testing.T, client *wire.Client, opts ...core.SessionOption) (*core.Session, *testkit.EventRecorder) {
 	t.Helper()
-	session, err := core.NewSession(context.Background(), append([]core.SessionOption{core.WithModel(client), core.WithTools(testkit.DemoEchoTool())}, opts...)...)
+	options := []core.SessionOption{core.WithModel(client), core.WithTools(testkit.DemoEchoTool())}
+	session, err := core.NewSession(context.Background(), append(options, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}

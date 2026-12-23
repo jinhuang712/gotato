@@ -22,12 +22,12 @@ import (
 // new reply is the whole reply. What was received before the cut stays in the
 // Record as a log, and no model is sent it.
 
-// testClient is a Client for a wire over an endpoint that sends again up to max
-// times with a 1ms backoff; 0 is no retry.
-func testClient(wireAPI wire.API, endpoint string, max int) (*wire.Client, error) {
+// testClient is a Client for a wire over an endpoint that sends again up to
+// retries times with a 1ms backoff; 0 is no retry.
+func testClient(wireAPI wire.API, endpoint string, retries int) (*wire.Client, error) {
 	retry := wire.Retry{}
-	if max > 0 {
-		retry = wire.Retry{Max: max, Backoff: time.Millisecond, MaxWait: time.Second}
+	if retries > 0 {
+		retry = wire.Retry{Max: retries, Backoff: time.Millisecond, MaxWait: time.Second}
 	}
 	return wire.New(wireAPI, wire.Connection{Endpoint: endpoint, APIKey: "k"}, modelOf(models.ModelFacts{}), wire.WithRetry(retry))
 }
@@ -80,9 +80,10 @@ func (s *cutServer) requests() []string {
 	return append([]string(nil), s.bodies...)
 }
 
-func cutSession(t *testing.T, s *cutServer, maxRetries int, opts ...core.SessionOption) (*core.Session, *testkit.EventRecorder) {
+// cutSession is a Session whose Client sends a cut call again up to twice.
+func cutSession(t *testing.T, s *cutServer, opts ...core.SessionOption) (*core.Session, *testkit.EventRecorder) {
 	t.Helper()
-	client, err := testClient(wire.ChatCompletions{}, s.URL, maxRetries)
+	client, err := testClient(wire.ChatCompletions{}, s.URL, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +100,7 @@ func TestCutAfterTextIsRetriedAndTheRunCompletes(t *testing.T) {
 		cutScript{chunks: chatText("half an answ"), cut: true},
 		cutScript{chunks: chatText("the whole answer") + chatStop},
 	)
-	session, recorder := cutSession(t, server, 2)
+	session, recorder := cutSession(t, server)
 	result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
 	if err != nil || result.Status != core.RunStatusCompleted || models.TextOf(*result.FinalMessage) != "the whole answer" {
 		t.Fatalf("result = %+v, err = %v", result, err)
@@ -165,7 +166,7 @@ func TestCutInsideAToolCallsArgumentsIsRetried(t *testing.T) {
 		cutScript{chunks: chatText("done") + chatStop},
 	)
 	tool := testkit.NewFakeTool("echo", "echoed")
-	session, recorder := cutSession(t, server, 2, core.WithTools(tool))
+	session, recorder := cutSession(t, server, core.WithTools(tool))
 	result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
 	if err != nil || result.Status != core.RunStatusCompleted || models.TextOf(*result.FinalMessage) != "done" {
 		t.Fatalf("result = %+v, err = %v", result, err)
@@ -187,7 +188,7 @@ func TestCutInsideAToolCallsArgumentsIsRetried(t *testing.T) {
 
 func TestCutsBeyondTheLimitFailTheRunWithModelFailure(t *testing.T) {
 	server := newCutServer(t, cutScript{chunks: chatText("partial"), cut: true})
-	session, recorder := cutSession(t, server, 2)
+	session, recorder := cutSession(t, server)
 	result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
 	if err == nil || result.Status != core.RunStatusFailed || result.Error == nil || result.Error.Code != models.CodeModelFailure {
 		t.Fatalf("result = %+v, err = %v", result, err)
@@ -299,7 +300,7 @@ func TestCutAfterReasoningIsRetried(t *testing.T) {
 		cutScript{chunks: reasoning, cut: true},
 		cutScript{chunks: chatText("answer") + chatStop},
 	)
-	session, recorder := cutSession(t, server, 2)
+	session, recorder := cutSession(t, server)
 	result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
 	if err != nil || result.Status != core.RunStatusCompleted || models.TextOf(*result.FinalMessage) != "answer" {
 		t.Fatalf("result = %+v, err = %v", result, err)

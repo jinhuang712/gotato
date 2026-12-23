@@ -160,8 +160,8 @@ func TestAnInvalidToolFromASourceLeavesTheToolsAsTheyWere(t *testing.T) {
 	if after := snapshot(); after != before {
 		t.Fatalf("a Run with an invalid Tool changed the Session:\n%s\n%s", before, after)
 	}
-	if got := descriptionOf(model, 2, models.PickToolName); got != descriptionOf(model, 0, models.PickToolName) {
-		t.Fatalf("the catalog changed:\n%q\n%q", descriptionOf(model, 0, models.PickToolName), got)
+	if got := catalogOf(model, 2); got != catalogOf(model, 0) {
+		t.Fatalf("the catalog changed:\n%q\n%q", catalogOf(model, 0), got)
 	}
 }
 

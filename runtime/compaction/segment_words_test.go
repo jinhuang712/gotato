@@ -96,7 +96,7 @@ func TestALongRunWithNoRecapKeepsItsNewestLines(t *testing.T) {
 	f := newFixture(t)
 	f.user("r1", "check every batch", 1)
 	for i := range 90 {
-		f.calls("r1", "", 2, nil, fmt.Sprintf(`c%d payments.get_batch {"batch_id":"B-%d","note":"%s"}`, i, i, strings.Repeat("n", 150)))
+		f.calls("r1", "", 2, nil, fmt.Sprintf(`c%d payments.get_batch {"batch_id":"B-%d","note":%q}`, i, i, strings.Repeat("n", 150)))
 	}
 	f.reply("r1", "all checked", 3)
 	f.user("r2", "thanks", 4)

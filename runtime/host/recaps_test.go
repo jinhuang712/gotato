@@ -41,10 +41,18 @@ func (m *slowRecap) Stream(ctx context.Context, request models.ModelRequest) (mo
 	}
 }
 
+// recapUnderWay is a Runner whose Session waits for the Recap of a compaction.
+type recapUnderWay struct {
+	runner *host.Runner
+	model  *slowRecap
+	st     *tallyStore
+	id     string
+}
+
 // slowRecapRunner is a Runner whose Session is past its soft ceiling after two
 // Runs of about 4K tokens, with the Recap of the compaction that follows under
 // way. That compaction brings it under the ceiling.
-func slowRecapRunner(t *testing.T) (*host.Runner, *slowRecap, *tallyStore, string) {
+func slowRecapRunner(t *testing.T) recapUnderWay {
 	t.Helper()
 	st := &tallyStore{parts: partsOf(memStore())}
 	model := &slowRecap{window: 200_000, tier: 6000, started: make(chan struct{}), gate: make(chan struct{}), reply: recapModel()}
@@ -59,7 +67,7 @@ func slowRecapRunner(t *testing.T) (*host.Runner, *slowRecap, *tallyStore, strin
 	first := runOn(t, runner, "", strings.Repeat("one ", 2000))
 	runOn(t, runner, first.SessionID, strings.Repeat("two ", 2000))
 	waitChan(t, "the Recap", model.started)
-	return runner, model, st, first.SessionID
+	return recapUnderWay{runner: runner, model: model, st: st, id: first.SessionID}
 }
 
 // A message that cancels the compaction after a Run starts its own Run at once,
@@ -67,7 +75,8 @@ func slowRecapRunner(t *testing.T) (*host.Runner, *slowRecap, *tallyStore, strin
 // model is asked once. A notice before it changes nothing.
 func TestARunGoesOnWithTheRecapItsMessageCut(t *testing.T) {
 	t.Parallel()
-	runner, model, st, id := slowRecapRunner(t)
+	under := slowRecapRunner(t)
+	runner, model, st, id := under.runner, under.model, under.st, under.id
 	if _, err := runner.Notice(context.Background(), host.NoticeRequest{SessionID: id, Kind: "note", Text: "a fact"}); err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +101,8 @@ func TestARunGoesOnWithTheRecapItsMessageCut(t *testing.T) {
 // after it ends with the same Recap.
 func TestAStopDuringTheRecapLeavesItToTheNextCompaction(t *testing.T) {
 	t.Parallel()
-	runner, model, st, id := slowRecapRunner(t)
+	under := slowRecapRunner(t)
+	runner, model, st, id := under.runner, under.model, under.st, under.id
 	done := make(chan host.RunResponse, 1)
 	go func() {
 		// A Run stopped before its first model call returns the cancellation too.
@@ -117,7 +127,8 @@ func TestAStopDuringTheRecapLeavesItToTheNextCompaction(t *testing.T) {
 // tells, and a Runner that closes ends it.
 func TestARecapUnderWayEndsWithItsSession(t *testing.T) {
 	t.Parallel()
-	runner, model, st, id := slowRecapRunner(t)
+	under := slowRecapRunner(t)
+	runner, model, st, id := under.runner, under.model, under.st, under.id
 	var second models.MessageID
 	for _, message := range viewOf(t, asStore(st), id).Messages() {
 		if message.Role == models.RoleUser {
@@ -134,7 +145,7 @@ func TestARecapUnderWayEndsWithItsSession(t *testing.T) {
 		t.Errorf("the model was asked for %d Recaps, want a second one after the Session went back", n)
 	}
 
-	runner, _, _, _ = slowRecapRunner(t)
+	runner = slowRecapRunner(t).runner
 	closed := make(chan struct{})
 	go func() {
 		defer close(closed)

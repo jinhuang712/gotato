@@ -36,7 +36,8 @@ func estimateMessages() []models.Message {
 		{ID: "m4", Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: "c2", Status: models.ToolResultStatusFailed, SafeError: "bad <segment> input"}},
 		newNotice(models.NoticeSourceService, `deploy "x" <y>`, "the build <b>broke</b>"),
 		{ID: "m5", Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "half a repl"}}, StopReason: models.StopReasonCutOff},
-		{ID: "m6", Role: models.RoleNotice, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "cut notice"}}, Notice: &models.NoticeInfo{Kind: "k"}, StopReason: models.StopReasonCutOff},
+		{ID: "m6", Role: models.RoleNotice, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "cut notice"}},
+			Notice: &models.NoticeInfo{Kind: "k"}, StopReason: models.StopReasonCutOff},
 		{ID: "m7", Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "done"}}},
 	}
 }

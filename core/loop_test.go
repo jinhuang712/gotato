@@ -223,7 +223,8 @@ func TestInterruptWithoutARunIsInvalidState(t *testing.T) {
 func TestAbortAfterTheRunBeganToEndStoresNothing(t *testing.T) {
 	t.Parallel()
 	journal := &journalTranscript{}
-	s, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindTextDelta, Text: "hi"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}), WithTranscript(journal))
+	s, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]models.ModelEvent{finalScript("hi")}}),
+		WithTranscript(journal))
 	if err != nil {
 		t.Fatal(err)
 	}

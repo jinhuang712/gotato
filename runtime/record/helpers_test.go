@@ -15,7 +15,8 @@ func toolConversation() []models.Message {
 	call := models.AssistantMessage("")
 	call.ToolCalls = []models.ToolCall{{ID: "c1", ToolID: "t", Arguments: []byte(`{}`)}}
 	call.StopReason = models.StopReasonToolCalls
-	result := models.Message{Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK}, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "r"}}}
+	result := models.Message{Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK},
+		Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "r"}}}
 	messages := []models.Message{
 		models.UserMessage("u1"), call, result, models.AssistantMessage("a1"),
 		models.UserMessage("u2"), models.AssistantMessage("a2"),

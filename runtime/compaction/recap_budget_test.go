@@ -123,7 +123,7 @@ func TestOnlyOneFinalModelLineCanSetTheBudget(t *testing.T) {
 			if writer == nil {
 				writer = compaction.ModelRecap{Model: testkit.NewFakeModel(testkit.Text(tc.text))}
 			}
-			result := mustCompact(t, f.rec, compaction.Compactor{Recap: writer}, compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+			result := f.compact(compaction.Compactor{Recap: writer})
 			if got := f.rec.Segments()[0].Recap; got != tc.want || result.Compaction.SuggestedBudgetTokens != 0 {
 				t.Errorf("Recap %q, accepted %d", got, result.Compaction.SuggestedBudgetTokens)
 			}
@@ -148,7 +148,7 @@ func TestBudgetMentionAtTheStartOfABulletStaysInTheRecap(t *testing.T) {
 	f := newFixture(t)
 	threeRuns(f)
 	model := testkit.NewFakeModel(testkit.Text(recap + "\nhistory_tokens=20000"))
-	result := mustCompact(t, f.rec, compaction.Compactor{Recap: compaction.ModelRecap{Model: model}}, compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	result := f.compact(compaction.Compactor{Recap: compaction.ModelRecap{Model: model}})
 	if got := f.rec.Segments()[0].Recap; got != recap || result.Compaction.SuggestedBudgetTokens != 20000 {
 		t.Fatalf("Recap %q, accepted %d", got, result.Compaction.SuggestedBudgetTokens)
 	}

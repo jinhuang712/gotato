@@ -214,7 +214,7 @@ func TestDefaultTailIsTheLatestRunsTurnsWithinABudget(t *testing.T) {
 		f.reply("r1", "first answer", 2)
 		f.user("r2", "second", 3)
 		for i := range 4 {
-			f.calls("r2", "", 4+i, nil, fmt.Sprintf(`c%d a.x {"pad":"%s"}`, i, strings.Repeat("p", 380)))
+			f.calls("r2", "", 4+i, nil, fmt.Sprintf(`c%d a.x {"pad":%q}`, i, strings.Repeat("p", 380)))
 		}
 		f.reply("r2", "second answer", 9)
 		return f

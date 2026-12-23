@@ -334,8 +334,7 @@ func (j *gatedJournal) Append(m models.Message) error {
 
 func (j *gatedJournal) Write(_ context.Context, events []core.Event) ([]core.Event, error) {
 	for _, event := range events {
-		switch event.(type) {
-		case core.NoticeQueued:
+		if _, ok := event.(core.NoticeQueued); ok {
 			j.once.Do(func() {
 				close(j.entered)
 				<-j.release

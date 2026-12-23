@@ -34,7 +34,8 @@ func (m windowedEcho) Config() models.ModelConfig {
 func TestRunnerCompactTakesTheAgentsCompactionSettings(t *testing.T) {
 	t.Parallel()
 	zone := time.FixedZone("UTC+8", 8*3600)
-	agent := profile.AgentProfile{Name: "echo", Model: windowedEcho{window: 1 << 20}, Compact: compaction.Compactor{CompactPolicy: compaction.CompactPolicy{Location: zone}, Recap: compaction.TruncateRecap{}}}
+	compactor := compaction.Compactor{Location: zone, Recap: compaction.TruncateRecap{}}
+	agent := profile.AgentProfile{Name: "echo", Model: windowedEcho{window: 1 << 20}, Compact: compactor}
 	runner, st := newRunner(t, agent)
 	ctx := context.Background()
 	var id string

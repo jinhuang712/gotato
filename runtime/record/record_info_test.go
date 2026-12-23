@@ -23,7 +23,7 @@ func TestRecordInfoTimesSurviveASaveAndLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	zone := time.FixedZone("UTC+8", 8*3600)
-	created := time.Date(2026, 10, 17, 9, 30, 15, 123_456_789, zone)
+	created := time.Date(2026, 10, 17, 9, 30, 15, 123456789, zone)
 	updated := created.Add(1500 * time.Millisecond)
 	h := record.Header{Epoch: "e1", Info: record.Info{ID: "r", CreatedAt: created, UpdatedAt: updated}}
 	entries := []record.Entry{
@@ -65,10 +65,11 @@ func TestRunTotalsSurviveASaveAndLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.Write(ctx, []core.Event{
+	_, err = w.Write(ctx, []core.Event{
 		core.RunStarted{Header: core.NewHeader("", "run-1", 0)},
 		core.RunEnded{Header: core.NewHeader("", "run-1", 0), Status: core.RunStatusCompleted, Usage: models.Usage{InputTokens: 7}},
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	if err := w.Release(ctx); err != nil {

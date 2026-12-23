@@ -66,11 +66,18 @@ func (a *tenantAdmitter) Admit(ctx context.Context, admission host.Admission, lo
 	}, nil
 }
 
-func (a *tenantAdmitter) snapshot() (held map[string]int, calls []asked, admitted, released int) {
+// admitted is what a tenantAdmitter has counted: the places held now, each
+// call, and how many it let in and got back.
+type admitted struct {
+	held            map[string]int
+	calls           []asked
+	letIn, released int
+}
+
+func (a *tenantAdmitter) snapshot() admitted {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	held = maps.Clone(a.held)
-	return held, append([]asked(nil), a.calls...), a.admitted, a.released
+	return admitted{held: maps.Clone(a.held), calls: append([]asked(nil), a.calls...), letIn: a.admitted, released: a.released}
 }
 
 // countingAdmitter admits every Run and counts the admits and the releases,
@@ -220,10 +227,11 @@ func TestAdmitterHonoursWhoAsksAndTheCountComesBackOnRelease(t *testing.T) {
 		t.Fatalf("a Run with no tenant = %v, want refusal (limit 0)", err)
 	}
 
-	_, calls, _, released := admitter.snapshot()
-	if released != 0 {
-		t.Fatalf("%d releases while every admitted Run is in flight", released)
+	inFlight := admitter.snapshot()
+	if inFlight.released != 0 {
+		t.Fatalf("%d releases while every admitted Run is in flight", inFlight.released)
 	}
+	calls := inFlight.calls
 	// The Admitter is told the Run and the Instance's load, without the Run itself.
 	if first := calls[0]; first.tenant != "a" || first.admission.Agent != "slow" || first.admission.SessionID != "" || first.load != (host.Load{}) {
 		t.Fatalf("first call = %+v, want tenant a, Agent slow, a new Session and an empty Instance", first)
@@ -239,9 +247,9 @@ func TestAdmitterHonoursWhoAsksAndTheCountComesBackOnRelease(t *testing.T) {
 		}
 	}
 	waitFor(t, func() bool { return runner.ActiveRuns() == 0 })
-	held, _, admitted, released := admitter.snapshot()
-	if admitted != 3 || released != 3 || held["a"] != 0 || held["b"] != 0 {
-		t.Fatalf("admitted %d, released %d, held %v: every admitted Run gives its place back once", admitted, released, held)
+	after := admitter.snapshot()
+	if after.letIn != 3 || after.released != 3 || after.held["a"] != 0 || after.held["b"] != 0 {
+		t.Fatalf("admitted %d, released %d, held %v: every admitted Run gives its place back once", after.letIn, after.released, after.held)
 	}
 	// Its place is free again.
 	if _, err := runner.Run(asTenant("a"), host.RunRequest{Prompt: "a3", Agent: "slow"}); err != nil {
@@ -266,6 +274,7 @@ func TestAdmitterReleaseRunsOnceWhenTheRunEnds(t *testing.T) {
 			}
 		}, false},
 		{"a Run that fails", func(t *testing.T, runner *host.Runner, model *testkit.FakeModel, block chan struct{}) {
+			t.Helper()
 			close(block)
 			model.Err = errors.New("the provider is down")
 			if _, err := runner.Run(ctx, host.RunRequest{Prompt: "go"}); err == nil {
@@ -273,6 +282,7 @@ func TestAdmitterReleaseRunsOnceWhenTheRunEnds(t *testing.T) {
 			}
 		}, true},
 		{"a Run whose context ends", func(t *testing.T, runner *host.Runner, model *testkit.FakeModel, _ chan struct{}) {
+			t.Helper()
 			runCtx, cancel := context.WithCancel(ctx)
 			done := make(chan error, 1)
 			go func() { _, err := runner.Run(runCtx, host.RunRequest{Prompt: "go"}); done <- err }()
@@ -283,6 +293,7 @@ func TestAdmitterReleaseRunsOnceWhenTheRunEnds(t *testing.T) {
 			}
 		}, false},
 		{"a Run that is aborted", func(t *testing.T, runner *host.Runner, model *testkit.FakeModel, _ chan struct{}) {
+			t.Helper()
 			s, err := runner.CreateSession(ctx, host.CreateSessionRequest{})
 			if err != nil {
 				t.Fatal(err)

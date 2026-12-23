@@ -5,21 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
-	"slices"
 	"strings"
-	"sync"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	itext "github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/models/wire"
-	"github.com/jinhuang712/gotato/models/wiretest"
 	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
@@ -226,7 +219,8 @@ func TestRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 						}
 					}
 					if len(after) == 0 || !strings.Contains(after[0], `segment n=\"1-`) || kept >= len(before) {
-						t.Errorf("%s: the Segments before did not keep their bytes\nbefore: %d Segments\n after: %d Segments, first %.120s", pair, len(before), len(after), strings.Join(after[:min(1, len(after))], ""))
+						t.Errorf("%s: the Segments before did not keep their bytes\nbefore: %d Segments\n after: %d Segments, first %.120s",
+							pair, len(before), len(after), strings.Join(after[:min(1, len(after))], ""))
 					}
 				}
 			}
@@ -291,429 +285,34 @@ func TestSameRecordSameRequestAcrossCompactions(t *testing.T) {
 	}
 }
 
-// This file checks O3 on the bytes the model bridge sends where the Session
-// compacts and merges (GOALS.md → O3). It plays the long_session task as
-// TestRequestOnlyGrowsAtItsEndAcrossCompactions does, and encodes every request
-// with the model bridge for each wire API, with the facts of a Claude model, an
-// OpenAI model and a DeepSeek model.
-
-// wireEncoder encodes requests with a wire.Client, as it would send them.
-type wireEncoder struct {
-	api  wireName
-	mu   sync.Mutex
-	last map[string]any
-	key  string
-	send func(models.ModelRequest)
-}
-
-// wireName is the name of a wire API as the fake model endpoint spells it.
-type wireName string
-
-const (
-	apiAnthropic wireName = wiretest.APIAnthropic
-	apiResponses wireName = wiretest.APIResponses
-	apiChat      wireName = wiretest.APIChat
-	apiGemini    wireName = wiretest.APIGemini
-)
-
-// wireKind is a wire API with the model that speaks it: the facts are what a
-// provider's rules used to be.
-type wireKind struct {
-	api   wireName
-	wire  wire.API
-	path  string
-	model models.ModelConfig
-}
-
-var wireKinds = []wireKind{
-	{apiAnthropic, wire.AnthropicMessages{}, "/v1/messages", models.ModelConfig{Name: "claude-sonnet-5-5", Facts: models.ModelFacts{
-		Window: models.WindowUnknown(), CacheRetention: time.Hour, RoundReasoning: true, ThinkingBinding: true}}},
-	{apiResponses, wire.Responses{}, "/v1/responses", models.ModelConfig{Name: "gpt-6.1-sol", Facts: models.ModelFacts{
-		Window: models.WindowUnknown(), CacheRetention: 30 * time.Minute, RoundReasoning: true}}},
-	{apiChat, wire.ChatCompletions{CacheKeyField: "prompt_cache_key"}, "/v1/chat/completions", models.ModelConfig{Name: "deepseek-reasoner", Facts: models.ModelFacts{
-		Window: models.WindowUnknown()}}},
-	{apiGemini, wire.Gemini{}, "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse", models.ModelConfig{Name: "gemini-2.5-flash", Facts: models.ModelFacts{
-		Window: models.WindowUnknown()}}},
-}
-
-func newWireEncoder(t *testing.T, kind wireKind) *wireEncoder {
-	t.Helper()
-	e := &wireEncoder{api: kind.api}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var body map[string]any
-		_ = json.NewDecoder(r.Body).Decode(&body)
-		e.mu.Lock()
-		e.last, e.key = body, r.Header.Get("X-Cache-Key")
-		e.mu.Unlock()
-		w.Header().Set("Content-Type", "text/event-stream")
-	}))
-	t.Cleanup(server.Close)
-	client, err := wire.New(kind.wire, wire.Connection{Endpoint: server.URL + kind.path, APIKey: "k", CacheKeyHeader: "X-Cache-Key"}, kind.model)
+// TestToolListHoldsAcrossACompaction checks O3 on the tool_search task with an
+// explicit compaction after Run 5: the compaction is the one pair where the
+// earlier Messages do not come first, and the tool list keeps its bytes there
+// as in every other pair.
+func TestToolListHoldsAcrossACompaction(t *testing.T) {
+	ctx := context.Background()
+	st := memStore()
+	id, sent := playAcross(t, st, reftasks.ToolSearchTask(), playOptions{compactAfter: 5})
+	final, err := store.Open(ctx, st.Records, id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.send = func(request models.ModelRequest) {
-		stream, err := client.Stream(context.Background(), request)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = stream.Close()
+	if len(final.Compactions()) != 1 {
+		t.Fatalf("%d compactions, want 1", len(final.Compactions()))
 	}
-	return e
-}
-
-// wireRequest is one encoded request.
-type wireRequest struct {
-	body        map[string]any
-	cacheKey    string
-	instruction string
-	// instructionMarked says the instruction carries a cache_control mark.
-	instructionMarked bool
-	tools             []string
-	// toolMarks are the indexes of the tools with a cache_control mark.
-	toolMarks []int
-	elements  []string
-	// marks are the indexes of the elements with a cache_control mark.
-	marks []int
-}
-
-func (e *wireEncoder) encode(t *testing.T, request models.ModelRequest) wireRequest {
-	t.Helper()
-	e.send(request)
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	body := e.last
-	w := wireRequest{body: body, cacheKey: e.key}
-	add := func(v any) {
-		isMarked := marked(v)
-		b, err := json.Marshal(stripCacheControl(v))
-		if err != nil {
-			t.Fatal(err)
+	requests := decodeRequests(t, sent)
+	rewritten := 0
+	for n := 1; n < len(requests); n++ {
+		prev, next := requests[n-1], requests[n]
+		pair := fmt.Sprintf("requests %d and %d", n, n+1)
+		if !bytes.Equal(jsonOf(t, prev.Tools), jsonOf(t, next.Tools)) {
+			t.Errorf("%s: Tools changed", pair)
 		}
-		w.elements = append(w.elements, string(b))
-		if isMarked {
-			w.marks = append(w.marks, len(w.elements)-1)
+		if len(next.Messages) < len(prev.Messages) || !bytes.Equal(jsonOf(t, prev.Messages), jsonOf(t, next.Messages[:len(prev.Messages)])) {
+			rewritten++
 		}
 	}
-	switch e.api {
-	case apiResponses:
-		w.instruction, _ = body["instructions"].(string)
-		items, _ := body["input"].([]any)
-		for _, item := range items {
-			add(item)
-		}
-	case apiChat:
-		messages, _ := body["messages"].([]any)
-		for i, m := range messages {
-			if message, _ := m.(map[string]any); i == 0 && message["role"] == "system" {
-				w.instruction, _ = message["content"].(string)
-				continue
-			}
-			add(m)
-		}
-	case apiGemini:
-		if sys, _ := body["systemInstruction"].(map[string]any); sys != nil {
-			var texts []string
-			for _, p := range sliceField(sys["parts"]) {
-				if part, _ := p.(map[string]any); part != nil {
-					if text, _ := part["text"].(string); text != "" {
-						texts = append(texts, text)
-					}
-				}
-			}
-			w.instruction = strings.Join(texts, "\n")
-		}
-		for _, c := range sliceField(body["contents"]) {
-			content, _ := c.(map[string]any)
-			for _, part := range sliceField(content["parts"]) {
-				add(map[string]any{"role": content["role"], "part": part})
-			}
-		}
-	default:
-		system, _ := body["system"].([]any)
-		var texts []string
-		for _, block := range system {
-			b, _ := block.(map[string]any)
-			text, _ := b["text"].(string)
-			texts = append(texts, text)
-			w.instructionMarked = marked(block)
-		}
-		w.instruction = strings.Join(texts, "\n")
-		messages, _ := body["messages"].([]any)
-		for _, m := range messages {
-			message, _ := m.(map[string]any)
-			blocks, _ := message["content"].([]any)
-			for _, block := range blocks {
-				// The mark belongs to the block, the role to the message.
-				var mark any
-				if b, ok := block.(map[string]any); ok {
-					mark = b["cache_control"]
-				}
-				add(map[string]any{"role": message["role"], "block": block, "cache_control": mark})
-			}
-		}
-	}
-	tools := sliceField(body["tools"])
-	if e.api == apiGemini && len(tools) > 0 {
-		if wrapper, _ := tools[0].(map[string]any); wrapper != nil {
-			tools = sliceField(wrapper["functionDeclarations"])
-		}
-	}
-	for i, tool := range tools {
-		isMarked := marked(tool)
-		b, err := json.Marshal(stripCacheControl(tool))
-		if err != nil {
-			t.Fatal(err)
-		}
-		w.tools = append(w.tools, string(b))
-		if isMarked {
-			w.toolMarks = append(w.toolMarks, i)
-		}
-	}
-	return w
-}
-
-func sliceField(v any) []any {
-	out, _ := v.([]any)
-	return out
-}
-
-func marked(v any) bool {
-	m, ok := v.(map[string]any)
-	if !ok {
-		return false
-	}
-	c, ok := m["cache_control"]
-	return ok && c != nil
-}
-
-// blocks counts the elements of the first n Messages of a request on their own.
-// An element is a content block (Anthropic) or an item (the others), so the
-// count does not depend on how the wire API joins neighbouring Messages.
-func (e *wireEncoder) blocks(t *testing.T, request models.ModelRequest, n int) int {
-	t.Helper()
-	if n == 0 {
-		return 0
-	}
-	request.Messages = request.Messages[:n]
-	return len(e.encode(t, request).elements)
-}
-
-// pairKind says how request next follows request prev at the level of the
-// ModelRequest: it extends it, or a compaction closed a Segment between them
-// (the Segments before keep their Messages), or a merge did.
-type pairKind struct {
-	kind string // "extends", "closing" or "merge"
-	// before and after are the Messages the two requests open with that belong
-	// to a Segment; kept is where in before the Segments left after a merge
-	// begin.
-	before, after, kept int
-}
-
-func classifyPair(t *testing.T, prev, next models.ModelRequest, segments map[string]bool) pairKind {
-	t.Helper()
-	extends := len(next.Messages) >= len(prev.Messages)
-	for i := 0; extends && i < len(prev.Messages); i++ {
-		extends = bytes.Equal(jsonOf(t, core.ForModel(prev.Messages[i:i+1])), jsonOf(t, core.ForModel(next.Messages[i:i+1])))
-	}
-	if extends {
-		return pairKind{kind: "extends"}
-	}
-	before, after := leadingSegments(t, prev, segments), leadingSegments(t, next, segments)
-	if startsWith(after, before) {
-		return pairKind{kind: "closing", before: len(before), after: len(after)}
-	}
-	kept := len(before) + 1
-	for j := len(before); j >= 1 && len(after) > 0; j-- {
-		if startsWith(after[1:], before[j:]) {
-			kept = j
-		}
-	}
-	if len(after) == 0 || !strings.Contains(after[0], `segment n=\"1-`) || kept >= len(before) {
-		t.Fatalf("the Segments before did not keep their Messages: %d before, %d after", len(before), len(after))
-	}
-	return pairKind{kind: "merge", before: len(before), after: len(after), kept: kept}
-}
-
-// TestWireRequestOnlyGrowsAtItsEndAcrossCompactions checks GOALS.md O3 on
-// the model bridge's bytes where the Session compacts and merges. The long_session
-// task is played as in TestRequestOnlyGrowsAtItsEndAcrossCompactions, with and
-// without the model's Recap, and the model bridge encodes every request for each wire
-// API (Claude, OpenAI and DeepSeek rules). In each pair of consecutive requests:
-//
-//   - the cache key and every option keep their bytes, and the instruction
-//     keeps its own, apart from the closing sentence about the tags;
-//   - the tool list keeps its bytes, including across the first compaction;
-//   - with no compaction between them, the earlier request's elements come first
-//     in the later one, byte for byte, cache marks aside;
-//   - across a compaction that closed a Segment, the elements of the Segments
-//     before come first, byte for byte;
-//   - across a merge, the merged Segment comes first, and the elements of the
-//     Segments that were left follow it, byte for byte;
-//   - on Anthropic, the cache_control marks on the instruction and the tools stay,
-//     and each breakpoint of the request lands on the end of the Message it
-//     names, and no more than four marks go out.
-//
-// Gotato places no cache mark at the end of the last Segment (specs/compaction.md), so there is none to check.
-func TestWireRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
-	t.Parallel()
-	for _, recap := range []bool{false, true} {
-		t.Run(fmt.Sprintf("recap=%t", recap), func(t *testing.T) {
-			t.Parallel()
-			task := reftasks.LongSession(reftasks.LongSessionConfig{Turns: compactingTurns, PerRun: 10, ResultBytes: 4096, Window: 32_000, Recap: recap})
-			store := memStore()
-			id, sent := playLongAcross(t, store, task, nil)
-			segments := segmentTexts(t, store, id)
-			var requests []models.ModelRequest
-			for _, request := range decodeRequests(t, sent) {
-				last := models.TextOf(request.Messages[len(request.Messages)-1])
-				if !itext.IsRecapAsk(last) {
-					requests = append(requests, request)
-				}
-			}
-			kinds := make([]pairKind, len(requests))
-			closings, merges := 0, 0
-			for n := 1; n < len(requests); n++ {
-				kinds[n] = classifyPair(t, requests[n-1], requests[n], segments)
-				switch kinds[n].kind {
-				case "closing":
-					closings++
-				case "merge":
-					merges++
-				}
-			}
-			if closings < 10 || merges < 1 {
-				t.Fatalf("%d closings and %d merges: the play must compact and merge", closings, merges)
-			}
-			for _, kind := range wireKinds {
-				t.Run(string(kind.api), func(t *testing.T) {
-					t.Parallel()
-					enc := newWireEncoder(t, kind)
-					wires := make([]wireRequest, len(requests))
-					for i, request := range requests {
-						wires[i] = enc.encode(t, request)
-					}
-					for n := 1; n < len(requests); n++ {
-						wirePair{enc: enc, name: fmt.Sprintf("requests %d and %d", n, n+1), prevReq: requests[n-1], nextReq: requests[n], prev: wires[n-1], next: wires[n], kind: kinds[n]}.check(t)
-					}
-					t.Logf("%d request pairs, %d across a compaction and %d across a merge", len(requests)-1, closings, merges)
-				})
-			}
-		})
-	}
-}
-
-// wirePair is two consecutive requests of a Session, as built and as encoded
-// for one wire API, and how the second follows the first.
-type wirePair struct {
-	enc              *wireEncoder
-	name             string
-	prevReq, nextReq models.ModelRequest
-	prev, next       wireRequest
-	kind             pairKind
-}
-
-// check holds the second request to what the first promised.
-func (w wirePair) check(t *testing.T) {
-	t.Helper()
-	w.checkOptions(t)
-	w.checkInstruction(t)
-	w.checkTools(t)
-	w.checkConversation(t)
-	w.checkBreakpoints(t)
-}
-
-// checkOptions checks the options and the cache key.
-func (w wirePair) checkOptions(t *testing.T) {
-	t.Helper()
-	pair, prev, next := w.name, w.prev, w.next
-	if prev.cacheKey == "" || prev.cacheKey != next.cacheKey {
-		t.Errorf("%s: cache key %q, then %q", pair, prev.cacheKey, next.cacheKey)
-	}
-	for key, value := range prev.body {
-		switch key {
-		case "messages", "input", "system", "instructions", "tools", "contents", "systemInstruction":
-			continue
-		}
-		if a, b := jsonOf(t, value), jsonOf(t, next.body[key]); !bytes.Equal(a, b) {
-			t.Errorf("%s: %q changed\nbefore: %.200s\n after: %.200s", pair, key, a, b)
-		}
-	}
-}
-
-// checkInstruction checks the instruction.
-func (w wirePair) checkInstruction(t *testing.T) {
-	t.Helper()
-	pair, prev, next := w.name, w.prev, w.next
-	if prev.instruction != next.instruction {
-		t.Errorf("%s: the instruction changed", pair)
-	}
-	if prev.instructionMarked != next.instructionMarked {
-		t.Errorf("%s: the cache mark on the instruction changed", pair)
-	}
-}
-
-// checkTools checks the tool list.
-func (w wirePair) checkTools(t *testing.T) {
-	t.Helper()
-	pair, prev, next := w.name, w.prev, w.next
-	if !slices.Equal(prev.tools, next.tools) {
-		t.Errorf("%s: the tool list changed\nbefore: %v\n after: %v", pair, prev.tools, next.tools)
-	}
-	if len(next.tools) > 0 && w.enc.api == apiAnthropic && len(next.toolMarks) != 1 {
-		t.Errorf("%s: %d cache marks on the tools", pair, len(next.toolMarks))
-	}
-}
-
-// checkConversation checks the conversation.
-func (w wirePair) checkConversation(t *testing.T) {
-	t.Helper()
-	pair, enc, kind := w.name, w.enc, w.kind
-	p, n := w.prev.elements, w.next.elements
-	switch kind.kind {
-	case "extends":
-		if len(n) < len(p) || !slices.Equal(p, n[:len(p)]) {
-			t.Errorf("%s: the earlier elements do not come first, byte for byte", pair)
-		}
-	case "closing":
-		segment := enc.blocks(t, w.prevReq, kind.before)
-		if (segment == 0 && kind.before > 0) || len(n) < segment || !slices.Equal(p[:segment], n[:segment]) {
-			t.Errorf("%s: the elements of the Segments before do not come first, byte for byte (%d of them)", pair, segment)
-		}
-		if enc.blocks(t, w.nextReq, kind.after) <= segment {
-			t.Errorf("%s: the new Segment adds no element", pair)
-		}
-	case "merge":
-		merged := enc.blocks(t, w.nextReq, 1)
-		from, to := enc.blocks(t, w.prevReq, kind.kept), enc.blocks(t, w.prevReq, kind.before)
-		if to <= from || len(n) < merged+to-from || !slices.Equal(p[from:to], n[merged:merged+to-from]) {
-			t.Errorf("%s: the elements of the Segments left do not follow the merged Segment, byte for byte (%d of them)", pair, to-from)
-		}
-	}
-}
-
-// checkBreakpoints checks the breakpoints on Anthropic: each lands on the end
-// of the Message it names.
-func (w wirePair) checkBreakpoints(t *testing.T) {
-	t.Helper()
-	pair, next := w.name, w.next
-	if w.enc.api != apiAnthropic {
-		return
-	}
-	for _, point := range w.nextReq.CacheBreakpoints {
-		if point.After != models.CacheAnchorAfterMessage {
-			continue
-		}
-		end := w.enc.blocks(t, w.nextReq, point.Index+1) - 1
-		if !slices.Contains(next.marks, end) {
-			t.Errorf("%s: the breakpoint after Message %d (element %d) has no cache mark; marks at %v", pair, point.Index, end, next.marks)
-		}
-	}
-	marks := len(next.marks) + len(next.toolMarks)
-	if next.instructionMarked {
-		marks++
-	}
-	if marks > 4 {
-		t.Errorf("%s: more than four cache marks", pair)
+	if rewritten != 1 {
+		t.Fatalf("%d pairs rewrite earlier Messages, want the one at the compaction", rewritten)
 	}
 }

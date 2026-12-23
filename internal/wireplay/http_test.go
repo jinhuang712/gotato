@@ -84,9 +84,11 @@ func TestEveryAPIReportsRetriesAsEvents(t *testing.T) {
 			writeSSE(t, w, `{"type":"message_stop"}`)
 		}},
 		{"openai responses", wire.Responses{}, func(t *testing.T, w http.ResponseWriter) {
+			t.Helper()
 			writeSSE(t, w, `{"type":"response.completed","response":{"id":"resp_1","status":"completed","usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2}}}`)
 		}},
 		{"google gemini", wire.Gemini{}, func(t *testing.T, w http.ResponseWriter) {
+			t.Helper()
 			writeSSE(t, w, `{"candidates":[{"content":{"role":"model","parts":[{"text":"ok"}]},"finishReason":"STOP"}]}`)
 		}},
 	}

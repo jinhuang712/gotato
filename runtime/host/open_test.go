@@ -60,22 +60,7 @@ func TestActivationLimitRefusesANewSessionBeforeItRuns(t *testing.T) {
 	}
 
 	// A new Session, and the idle stored one, are refused: they did not run.
-	refusals := []struct {
-		name    string
-		request host.RunRequest
-	}{
-		{"new session", host.RunRequest{Prompt: "three"}},
-		{"idle stored Session", host.RunRequest{SessionID: idle.ID, Prompt: "wake"}},
-	}
-	for _, refusal := range refusals {
-		result, err := runner.Run(ctx, refusal.request)
-		if !errors.Is(err, host.ErrOverloaded) || !models.IsCode(err, host.CodeOverloaded) {
-			t.Fatalf("%s: err = %v, want ErrOverloaded", refusal.name, err)
-		}
-		if result.SessionID != "" || result.Result.RunID != "" {
-			t.Fatalf("%s: a refused request returned a result: %+v", refusal.name, result)
-		}
-	}
+	requireRefusedAsOverloaded(t, runner, idle.ID)
 	checkActivationRejections(t, instance, idle.ID)
 
 	// Nothing was activated: the model was not called, no Session was
@@ -117,16 +102,7 @@ func TestActivationLimitRefusesANewSessionBeforeItRuns(t *testing.T) {
 
 	// Once the held Runs end, the instance has room again.
 	close(model.gate)
-	for range 2 {
-		select {
-		case result := <-results:
-			if result.Result.Status != core.RunStatusCompleted {
-				t.Fatalf("held run = %+v", result)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatal("held run did not end")
-		}
-	}
+	requireHeldRunsComplete(t, results)
 	if got := runner.ActiveSessions(); got != 0 {
 		t.Fatalf("ActiveSessions after the Runs ended = %d, want 0", got)
 	}
@@ -154,6 +130,44 @@ func startHeldRuns(t *testing.T, ctx context.Context, runner *host.Runner, model
 		}
 	}
 	return results
+}
+
+// requireRefusedAsOverloaded fails the test unless a Run on a new Session, and
+// one on the stored Session idleID, are both refused without a result.
+func requireRefusedAsOverloaded(t *testing.T, runner *host.Runner, idleID string) {
+	t.Helper()
+	refusals := []struct {
+		name    string
+		request host.RunRequest
+	}{
+		{"new session", host.RunRequest{Prompt: "three"}},
+		{"idle stored Session", host.RunRequest{SessionID: idleID, Prompt: "wake"}},
+	}
+	for _, refusal := range refusals {
+		result, err := runner.Run(context.Background(), refusal.request)
+		if !errors.Is(err, host.ErrOverloaded) || !models.IsCode(err, host.CodeOverloaded) {
+			t.Fatalf("%s: err = %v, want ErrOverloaded", refusal.name, err)
+		}
+		if result.SessionID != "" || result.Result.RunID != "" {
+			t.Fatalf("%s: a refused request returned a result: %+v", refusal.name, result)
+		}
+	}
+}
+
+// requireHeldRunsComplete fails the test unless both Runs of startHeldRuns end,
+// completed.
+func requireHeldRunsComplete(t *testing.T, results <-chan host.RunResponse) {
+	t.Helper()
+	for range 2 {
+		select {
+		case result := <-results:
+			if result.Result.Status != core.RunStatusCompleted {
+				t.Fatalf("held run = %+v", result)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("held run did not end")
+		}
+	}
 }
 
 // checkActivationRejections checks that instance recorded two run_rejected

@@ -107,7 +107,8 @@ func TestRenderBlocks(t *testing.T) {
 // it reads no parts.
 func TestContextBuiltOldRecordReadsNoParts(t *testing.T) {
 	t.Parallel()
-	old := `{"kind":"context_built","messages":3,"source_messages":3,"selected_messages":3,"prefix_hash":"abcd","prefix_messages":2,"system_bytes":10,"tools":1,"estimate_system_tokens":5,"estimate_history_tokens":9}`
+	old := `{"kind":"context_built","messages":3,"source_messages":3,"selected_messages":3,"prefix_hash":"abcd",` +
+		`"prefix_messages":2,"system_bytes":10,"tools":1,"estimate_system_tokens":5,"estimate_history_tokens":9}`
 	event, err := UnmarshalEvent([]byte(old))
 	if err != nil {
 		t.Fatal(err)

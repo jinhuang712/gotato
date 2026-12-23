@@ -45,7 +45,7 @@ func TestFuncToolDerivesInputSchema(t *testing.T) {
 	if err := json.Unmarshal(spec.InputSchema, &schema); err != nil {
 		t.Fatal(err)
 	}
-	if schema["type"] != "object" || schema["additionalProperties"] != false {
+	if additional, ok := schema["additionalProperties"].(bool); schema["type"] != "object" || !ok || additional {
 		t.Fatalf("schema root = %#v", schema)
 	}
 	required, _ := schema["required"].([]any)
@@ -201,7 +201,9 @@ func TestFuncToolMalformedArgumentsNeverExecute(t *testing.T) {
 			failed = m.ToolResult
 		}
 	}
-	if failed == nil || failed.Status != models.ToolResultStatusFailed || failed.Executed || !strings.Contains(failed.SafeError, "city is required") || !strings.Contains(failed.SafeError, string(models.CodeToolArgumentFailure)) {
+	if failed == nil || failed.Status != models.ToolResultStatusFailed || failed.Executed ||
+		!strings.Contains(failed.SafeError, "city is required") ||
+		!strings.Contains(failed.SafeError, string(models.CodeToolArgumentFailure)) {
 		t.Fatalf("tool result = %+v", failed)
 	}
 }
@@ -230,7 +232,8 @@ func TestUnknownToolBecomesFailedToolResult(t *testing.T) {
 			failed = m.ToolResult
 		}
 	}
-	if failed == nil || failed.Status != models.ToolResultStatusFailed || failed.Executed || !strings.Contains(failed.SafeError, `unknown tool "get_wether"`) || !strings.Contains(failed.SafeError, "get_weather") {
+	if failed == nil || failed.Status != models.ToolResultStatusFailed || failed.Executed ||
+		!strings.Contains(failed.SafeError, `unknown tool "get_wether"`) || !strings.Contains(failed.SafeError, "get_weather") {
 		t.Fatalf("tool result = %+v", failed)
 	}
 	if model.calls != 2 {

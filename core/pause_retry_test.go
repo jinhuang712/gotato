@@ -124,7 +124,8 @@ func TestAPauseLeavesTheRetriesOfAModelCallAlone(t *testing.T) {
 					attempts = append(attempts, retried.Attempt)
 				}
 			}
-			if kinds := seen.kinds(); model.calls() != 1 || runs.Load() != 0 || !slices.Equal(attempts, []int{1, 2}) || countKind(kinds, EventKindContextBuilt) != 1 || countKind(kinds, EventKindReplyEnded) != 1 {
+			if kinds := seen.kinds(); model.calls() != 1 || runs.Load() != 0 || !slices.Equal(attempts, []int{1, 2}) ||
+				countKind(kinds, EventKindContextBuilt) != 1 || countKind(kinds, EventKindReplyEnded) != 1 {
 				t.Fatalf("the paused Run made %d calls with the retries %v and %d Tool runs: %v", model.calls(), attempts, runs.Load(), kinds)
 			}
 			mustResume(t, s, state.RunID, "user")

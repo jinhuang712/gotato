@@ -32,7 +32,10 @@ func benchHeap() uint64 {
 func warmedRunner(b *testing.B, sessions, messages int, ttl time.Duration) *host.Runner {
 	b.Helper()
 	ctx := context.Background()
-	runner, err := host.New(host.Config{Store: memStore(), Profiles: registry(b, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo", Warm: host.WarmPolicy{TTL: ttl, NoIdleCompaction: true}})
+	runner, err := host.New(host.Config{
+		Store: memStore(), Profiles: registry(b, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
+		Warm: host.WarmPolicy{TTL: ttl, NoIdleCompaction: true},
+	})
 	if err != nil {
 		b.Fatal(err)
 	}

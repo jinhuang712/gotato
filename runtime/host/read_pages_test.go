@@ -50,9 +50,34 @@ type pageReader struct {
 	reads  int
 }
 
-// newPageReader runs prompt, in which the model makes calls. The read tools are
-// declared, or behind call with pick.
-func newPageReader(t *testing.T, pick bool, body string, calls ...models.ToolCall) *pageReader {
+// readToolReach is a way an Agent offers its read tools.
+type readToolReach struct {
+	// pick puts them behind call instead of declaring them.
+	pick  bool
+	offer func(*profile.AgentProfile)
+	// segment and search are calls of read_segment as the header of a Segment
+	// tells them; TestSegmentsAreReadThroughCall makes them as it writes them.
+	segment, search string
+}
+
+var readToolReaches = []readToolReach{
+	{
+		offer:   func(*profile.AgentProfile) {},
+		segment: `read_segment(segment=1)`, search: `read_segment(find="needle")`,
+	},
+	{
+		pick: true,
+		offer: func(agent *profile.AgentProfile) {
+			agent.PickSources = []core.ToolSource{toolList{testkit.NewFakeTool("lookup", "found")}}
+		},
+		segment: `call {"name":"read_segment","parameters":{"segment":1}}`,
+		search:  `call {"name":"read_segment","parameters":{"find":"needle"}}`,
+	},
+}
+
+// newPageReader runs prompt, in which the model makes calls, on an Agent that
+// offers its read tools by reach.
+func newPageReader(t *testing.T, reach readToolReach, body string, calls ...models.ToolCall) *pageReader {
 	t.Helper()
 	export, err := models.NewFuncTool("export", "returns a part of the orders", func(_ context.Context, in struct {
 		Part int `json:"part"`
@@ -74,9 +99,7 @@ func newPageReader(t *testing.T, pick bool, body string, calls ...models.ToolCal
 	agent := profile.AgentProfile{Name: "a", Tools: []models.Tool{export}, Model: testkit.NewFuncModel(func(_ context.Context, request models.ModelRequest) (testkit.Script, error) {
 		return r.step(request), nil
 	})}
-	if pick {
-		agent.PickSources = []core.ToolSource{toolList{testkit.NewFakeTool("lookup", "found")}}
-	}
+	reach.offer(&agent)
 	r.runner, _ = newRunner(t, agent)
 	first, err := r.runner.Run(context.Background(), host.RunRequest{Prompt: "export the orders"})
 	if err != nil {
@@ -162,10 +185,10 @@ func TestAModelThatFollowsThePagesOfAResultReadsAllOfIt(t *testing.T) {
 		"tags and prefixes":     {nasty.String(), "\n"},
 		"one line of 4 scripts": {strings.Repeat("ab é世界🙂", 8000), ""},
 	} {
-		for _, pick := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%s/pick=%v", name, pick), func(t *testing.T) {
+		for _, reach := range readToolReaches {
+			t.Run(fmt.Sprintf("%s/pick=%v", name, reach.pick), func(t *testing.T) {
 				t.Parallel()
-				r := newPageReader(t, pick, c.body, callWith(t, "big-1", "export", map[string]int{"part": 0}))
+				r := newPageReader(t, reach, c.body, callWith(t, "big-1", "export", map[string]int{"part": 0}))
 				var preview string
 				pages := r.read("the result", func(request models.ModelRequest) string {
 					preview = answered(request, "big-1")
@@ -188,14 +211,14 @@ func TestAModelThatFollowsThePagesOfAResultReadsAllOfIt(t *testing.T) {
 // the place of the Segments.
 func TestAModelThatFollowsThePagesOfASegmentReadsAllOfIt(t *testing.T) {
 	t.Parallel()
-	for _, pick := range []bool{false, true} {
-		t.Run(fmt.Sprintf("pick=%v", pick), func(t *testing.T) {
+	for _, reach := range readToolReaches {
+		t.Run(fmt.Sprintf("pick=%v", reach.pick), func(t *testing.T) {
 			t.Parallel()
 			var calls []models.ToolCall
 			for part := range partCount {
 				calls = append(calls, callWith(t, models.ToolCallID(fmt.Sprintf("part-%02d", part)), "export", map[string]int{"part": part}))
 			}
-			r := newPageReader(t, pick, "", calls...)
+			r := newPageReader(t, reach, "", calls...)
 			checkWhole := func(name string, pages []string) {
 				t.Helper()
 				rest := strings.Join(pages, "\n") + "\n"
@@ -220,23 +243,18 @@ func TestAModelThatFollowsThePagesOfASegmentReadsAllOfIt(t *testing.T) {
 					}
 				}
 			}
-			// The header of a Segment tells of these calls; TestSegmentsAreReadThroughCall makes them as it writes them.
-			segment, search := `read_segment(segment=1)`, `read_segment(find="needle")`
-			if pick {
-				segment, search = `call {"name":"read_segment","parameters":{"segment":1}}`, `call {"name":"read_segment","parameters":{"find":"needle"}}`
-			}
 			starts := func(call string) func(models.ModelRequest) string {
 				return func(models.ModelRequest) string { return call }
 			}
 
 			mustCompactRun(t, r.runner, r.id, compaction.CompactConfig{KeepMessages: 1})
-			checkWhole("the Segment", r.read("the Segment", starts(segment)))
-			checkFound("the search", r.read("the search", starts(search)))
+			checkWhole("the Segment", r.read("the Segment", starts(reach.segment)))
+			checkFound("the search", r.read("the search", starts(reach.search)))
 			if result := mustCompactRun(t, r.runner, r.id, compaction.CompactConfig{SegmentBudgetTokens: 1, KeepMessages: 1}); result.Merge == nil || !result.Merge.Merged {
 				t.Fatalf("compact = %+v, want a merge", result)
 			}
-			checkWhole("the merged Segment", r.read("the merged Segment", starts(segment)))
-			checkFound("the merged search", r.read("the merged search", starts(search)))
+			checkWhole("the merged Segment", r.read("the merged Segment", starts(reach.segment)))
+			checkFound("the merged search", r.read("the merged search", starts(reach.search)))
 		})
 	}
 }

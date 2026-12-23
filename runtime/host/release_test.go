@@ -35,15 +35,15 @@ func (s *loadCountStore) Load(ctx context.Context, id string) (record.Loaded, er
 func TestRepairKeepsTheMarkOfASessionWhoseRunStillHoldsTheLock(t *testing.T) {
 	t.Parallel()
 	store := &loadCountStore{parts: partsOf(memStore())}
-	runner, id, hold, done := holdBeforeReleaseOn(t, asStore(store))
-	runner.MarkUnreleased(id)
-	runner.RepairReleases()
-	close(hold.proceed)
-	<-done
+	held := holdBeforeReleaseOn(t, asStore(store))
+	held.runner.MarkUnreleased(held.id)
+	held.runner.RepairReleases()
+	close(held.hold.proceed)
+	<-held.done
 	// The Run released the Session itself. A kept mark makes this pass open
 	// it from the store; a forgotten one leaves it alone.
 	before := store.loads.Load()
-	runner.RepairReleases()
+	held.runner.RepairReleases()
 	if store.loads.Load() == before {
 		t.Fatal("the mark was forgotten while a Run held the Session")
 	}
@@ -86,14 +86,14 @@ func TestRepairDoesNotEraseAMarkSetDuringTheAttempt(t *testing.T) {
 func TestAReleaseThatLostTheRecordIsNotMarkedForRepair(t *testing.T) {
 	t.Parallel()
 	store := &loadCountStore{parts: partsOf(memStore())}
-	runner, id, hold, done := holdBeforeReleaseOn(t, asStore(store))
-	if err := store.Delete(context.Background(), id); err != nil {
+	held := holdBeforeReleaseOn(t, asStore(store))
+	if err := store.Delete(context.Background(), held.id); err != nil {
 		t.Fatal(err)
 	}
-	close(hold.proceed)
-	<-done
+	close(held.hold.proceed)
+	<-held.done
 	before := store.loads.Load()
-	runner.RepairReleases()
+	held.runner.RepairReleases()
 	if got := store.loads.Load(); got != before {
 		t.Fatalf("the repair pass opened %d Sessions, want none", got-before)
 	}

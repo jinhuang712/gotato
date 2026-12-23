@@ -29,7 +29,10 @@ func TestEveryToolTakesAToolCallRecap(t *testing.T) {
 	t.Parallel()
 	args := `{"path":"a.txt","tool_call_recap":"read the notes"}`
 	model := &recordingModel{scripts: [][]models.ModelEvent{
-		{{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: "c1", ToolID: "strict", Arguments: []byte(args)}}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls}},
+		{
+			{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: "c1", ToolID: "strict", Arguments: []byte(args)}},
+			{Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls},
+		},
 		finalScript("done"),
 	}}
 	var got []byte

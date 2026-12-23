@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -45,15 +44,20 @@ var allowedImports = map[string][]string{
 	// compaction sits on the Record: it decides when and how a Session's
 	// history shrinks, and reads back what it moved out of the Context. The
 	// Record never imports it.
-	"runtime/compaction":      {"core", "core/ref", "internal/hostlink", "internal/recordlink", "internal/text", "models", "runtime/record"},
-	"runtime/store":           {"core", "internal/hostlink", "internal/recordlink", "internal/text", "models", "runtime/record"}, // text.NewID: a removed Record's tomb is named with a random identifier
+	"runtime/compaction": {"core", "core/ref", "internal/hostlink", "internal/recordlink", "internal/text", "models", "runtime/record"},
+	// text.NewID: a removed Record's tomb is named with a random identifier
+	"runtime/store":           {"core", "internal/hostlink", "internal/recordlink", "internal/text", "models", "runtime/record"},
 	"core/ref":                {},
 	"runtime/store/storetest": {"core", "models", "runtime/record", "runtime/store"},
 	// profile is optional: the definitions a host runs, and where they come from
 	// (decision 044). It sits between the host and the layers below it, and
 	// imports no host.
 	"runtime/profile": {"core", "internal/hostlink", "models", "runtime/compaction", "runtime/record", "runtime/store"},
-	"runtime/host":    {"core", "internal/hostlink", "models", "runtime/compaction", "runtime/profile", "runtime/record", "runtime/host/internal/clock", "runtime/host/internal/heartbeat", "runtime/host/internal/runs", "runtime/host/internal/warm", "runtime/store"},
+	"runtime/host": {
+		"core", "internal/hostlink", "models", "runtime/compaction", "runtime/profile", "runtime/record",
+		"runtime/host/internal/clock", "runtime/host/internal/heartbeat", "runtime/host/internal/runs",
+		"runtime/host/internal/warm", "runtime/store",
+	},
 	// runtime/host/internal holds the parts of the Runner (decision 048): each is
 	// standard library only, or the core, and none imports another.
 	"runtime/host/internal/clock":           {},
@@ -106,7 +110,10 @@ func orderProblems(pkg string, imported []string) []string {
 		if slices.Contains(beside, rel) || strings.HasPrefix(rel, "adapters/") {
 			problems = append(problems, fmt.Sprintf("%s (layer %s) imports %s, which sits beside the layers and imports down: no layer imports it", pkg, layerOrder[rank], rel))
 		} else if up := layerOf(rel); up > rank {
-			problems = append(problems, fmt.Sprintf("%s (layer %s) imports %s (layer %s): imports point down runtime/host -> runtime/profile -> runtime/store -> runtime/compaction -> runtime/record -> core -> models -> core/ref, never up", pkg, layerOrder[rank], rel, layerOrder[up]))
+			problems = append(problems, fmt.Sprintf(
+				"%s (layer %s) imports %s (layer %s): imports point down runtime/host -> runtime/profile -> "+
+					"runtime/store -> runtime/compaction -> runtime/record -> core -> models -> core/ref, never up",
+				pkg, layerOrder[rank], rel, layerOrder[up]))
 		}
 	}
 	return problems
@@ -127,8 +134,7 @@ var sharedInternal = []string{"internal/hostlink", "internal/recordlink", "inter
 // root holds no Go package.
 func TestLayering(t *testing.T) {
 	t.Parallel()
-	_, file, _, _ := runtime.Caller(0)
-	root := filepath.Dir(filepath.Dir(file)) // the module root: documents, and directories of packages
+	root := moduleRoot(t) // the module root: documents, and directories of packages
 	if files, _ := filepath.Glob(filepath.Join(root, "*.go")); len(files) > 0 {
 		t.Fatalf("the module root holds Go files %v; every package lives in a directory", files)
 	}
@@ -188,7 +194,9 @@ func layeringProblems(pkg string, imported, allowed []string) []string {
 		used[rel] = true
 		if !slices.Contains(allowed, rel) {
 			problems = append(problems, fmt.Sprintf(
-				"%s imports %s, which allowedImports does not list for it; change the code so that it does not, or, if the dependency is meant, extend the table in core/layering_test.go and say why in the commit (tools under internal/ may never be added)",
+				"%s imports %s, which allowedImports does not list for it; change the code so that it does not, "+
+					"or, if the dependency is meant, extend the table in core/layering_test.go and say why in the commit "+
+					"(tools under internal/ may never be added)",
 				pkg, rel))
 		}
 	}

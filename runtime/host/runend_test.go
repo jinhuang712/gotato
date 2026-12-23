@@ -12,10 +12,10 @@ import (
 
 const foreignSecret = "dsn=postgres://user:hunter2@db"
 
-type publicText struct{}
+type publicTextError struct{}
 
-func (publicText) Error() string  { return "private " + foreignSecret }
-func (publicText) Public() string { return "the store is unavailable" }
+func (publicTextError) Error() string  { return "private " + foreignSecret }
+func (publicTextError) Public() string { return "the store is unavailable" }
 
 // A failure the host did not write keeps its text on the Cause; Message is
 // fixed, or the text of a PublicError.
@@ -26,7 +26,7 @@ func TestForeignErrorKeepsPrivateTextOffMessage(t *testing.T) {
 	if e.Message != "fixed" || e.Cause != raw || !e.Retryable {
 		t.Fatalf("foreignError = %+v", e)
 	}
-	if got := foreignError(models.CodeStoreFailure, "fixed", fmt.Errorf("wrap: %w", publicText{})).Message; got != "the store is unavailable" {
+	if got := foreignError(models.CodeStoreFailure, "fixed", fmt.Errorf("wrap: %w", publicTextError{})).Message; got != "the store is unavailable" {
 		t.Fatalf("PublicError text = %q", got)
 	}
 	out := canceledRunResult("s", "a", fmt.Errorf("%s: %w", foreignSecret, context.Canceled))

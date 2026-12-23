@@ -64,7 +64,10 @@ func TestAClosedSegmentRecordsTheRecapFailure(t *testing.T) {
 		code    string
 		message string
 	}{
-		{"provider refusal", compaction.ModelRecap{Model: errModel{refused}}, core.CompactionWhyOnDemand, func(f *fixture) func(context.Context) (models.ModelRequest, error) { return f.contextOf(nil) }, "model_failure", refused.Message},
+		{
+			"provider refusal", compaction.ModelRecap{Model: errModel{refused}}, core.CompactionWhyOnDemand,
+			func(f *fixture) func(context.Context) (models.ModelRequest, error) { return f.contextOf(nil) }, "model_failure", refused.Message,
+		},
 		{"context failure", compaction.ModelRecap{Model: errModel{refused}}, core.CompactionWhyOnDemand, func(*fixture) func(context.Context) (models.ModelRequest, error) {
 			return func(context.Context) (models.ModelRequest, error) { return models.ModelRequest{}, refused }
 		}, "model_failure", refused.Message},

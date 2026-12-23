@@ -63,7 +63,7 @@ func TestAPausedRunIsEnded(t *testing.T) {
 func TestCloseEndsARunPausedDuringItsModelCall(t *testing.T) {
 	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{toolCallScript()}, started: make(chan int, 1), gate: make(chan struct{}, 1)}
-	tool := &countingTool{}
+	tool := &scriptedTool{}
 	s := newSearchSession(t, model, WithTools(tool))
 	done := goPrompt(context.Background(), s, "go")
 	waitForCall(t, model.started, 0)

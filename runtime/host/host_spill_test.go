@@ -163,7 +163,8 @@ func TestARunnerSpillsALargeResultAndReadsItBack(t *testing.T) {
 	}
 
 	// Another instance loads the Session and builds the request the first would.
-	other, err := host.New(host.Config{Store: store, Profiles: registry(t, profile.AgentProfile{Name: "a", Model: model, Tools: []models.Tool{testkit.NewFakeTool("orders.export", body)}}), DefaultAgent: "a"})
+	again := profile.AgentProfile{Name: "a", Model: model, Tools: []models.Tool{testkit.NewFakeTool("orders.export", body)}}
+	other, err := host.New(host.Config{Store: store, Profiles: registry(t, again), DefaultAgent: "a"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,65 +294,21 @@ func TestReadSegmentIsOfferedAndEveryInstanceOffersTheSameTools(t *testing.T) {
 		pickOf("git.log"), testkit.Text("git is there"), // Run 5, after the merge
 	)
 	runner := segmentRunner(t, st, model)
-
-	first, err := runner.Run(ctx, host.RunRequest{Prompt: "open the files"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	id := first.SessionID
-	_, beforeTools := inspectJSON(t, runner, id)
-	if !slices.Contains(beforeTools, "read_segment") {
-		t.Fatalf("read_segment missing before first compaction: %v", beforeTools)
-	}
-	if _, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "again"}); err != nil {
-		t.Fatal(err)
-	}
-	closed, err := runner.Compact(ctx, id, compaction.CompactConfig{})
-	if err != nil || !closed.Replaced {
-		t.Fatalf("compact = %+v, %v", closed, err)
-	}
-	_, tools := inspectJSON(t, runner, id)
-	if !slices.Equal(beforeTools, tools) {
-		t.Fatalf("tools changed across first compaction: before %v, after %v", beforeTools, tools)
-	}
-	if !slices.Contains(tools, "read_segment") {
-		t.Fatalf("tools after the first Segment = %v, want read_segment", tools)
-	}
-	if entries, err := runner.Tools(ctx, "a", id); err != nil || !slices.ContainsFunc(entries, func(e host.ToolEntry) bool { return e.Spec.ID == "read_segment" && e.Active }) {
-		t.Fatalf("Runner.Tools of the Session = %+v, %v", entries, err)
-	}
-	if entries, _ := runner.Tools(ctx, "a", ""); slices.ContainsFunc(entries, func(e host.ToolEntry) bool { return e.Spec.ID == "read_segment" }) {
-		t.Error("the Agent's own surface lists read_segment")
-	}
+	id, beforeTools := openFilesAndCompact(t, runner)
 
 	// Run 3: the model reads Segment 1 back, and the Tool Result is the original.
-	if _, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "what did I open first?"}); err != nil {
-		t.Fatal(err)
-	}
-	rec, err := store.View(ctx, st.Records, id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var read string
-	for _, message := range rec.Messages() {
-		if message.ToolResult != nil && message.ToolResult.CallID == "read-1" {
-			read = models.TextOf(message)
-		}
-	}
-	for _, want := range []string{"[user] open the files", "[call " + models.PickToolName + "]", "[call files.read]", "[assistant] opened", "End of segment 1."} {
-		if !strings.Contains(read, want) {
-			t.Errorf("read_segment(1) lacks %q:\n%s", want, read)
-		}
-	}
+	requireSegmentReadBack(t, runner, st, id)
 
 	// A merge on demand: the Segments pass a budget of one token.
 	if _, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "once more"}); err != nil {
 		t.Fatal(err)
 	}
-	if closed, err = runner.Compact(ctx, id, compaction.CompactConfig{SegmentBudgetTokens: 1}); err != nil || !closed.Replaced || closed.Merge == nil || !closed.Merge.Merged {
+	closed, err := runner.Compact(ctx, id, compaction.CompactConfig{SegmentBudgetTokens: 1})
+	if err != nil || !closed.Replaced || closed.Merge == nil || !closed.Merge.Merged {
 		t.Fatalf("compact = %+v, %v", closed, err)
 	}
-	if rec, err = store.View(ctx, st.Records, id); err != nil {
+	rec, err := store.View(ctx, st.Records, id)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if segments := rec.Segments(); len(segments) != 1 || len(segments[0].Merged) < 2 {
@@ -395,5 +352,68 @@ func TestInspectConfigOverridesTheInstructionForOneInspection(t *testing.T) {
 	plain, err := runner.Inspect(ctx, s.ID, host.InspectConfig{})
 	if err != nil || instructionOf(plain.Request) != "spec instruction" {
 		t.Fatalf("plain = %q, %v", instructionOf(plain.Request), err)
+	}
+}
+
+// openFilesAndCompact plays two Runs on a new Session and closes them into its
+// first Segment, and checks that the tools are the same before and after. It
+// returns the Session and the tools of before.
+func openFilesAndCompact(t *testing.T, runner *host.Runner) (id string, beforeTools []string) {
+	t.Helper()
+	ctx := context.Background()
+	first, err := runner.Run(ctx, host.RunRequest{Prompt: "open the files"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id = first.SessionID
+	_, beforeTools = inspectJSON(t, runner, id)
+	if !slices.Contains(beforeTools, "read_segment") {
+		t.Fatalf("read_segment missing before first compaction: %v", beforeTools)
+	}
+	if _, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "again"}); err != nil {
+		t.Fatal(err)
+	}
+	closed, err := runner.Compact(ctx, id, compaction.CompactConfig{})
+	if err != nil || !closed.Replaced {
+		t.Fatalf("compact = %+v, %v", closed, err)
+	}
+	_, tools := inspectJSON(t, runner, id)
+	if !slices.Equal(beforeTools, tools) {
+		t.Fatalf("tools changed across first compaction: before %v, after %v", beforeTools, tools)
+	}
+	if !slices.Contains(tools, "read_segment") {
+		t.Fatalf("tools after the first Segment = %v, want read_segment", tools)
+	}
+	if entries, err := runner.Tools(ctx, "a", id); err != nil || !slices.ContainsFunc(entries, func(e host.ToolEntry) bool { return e.Spec.ID == "read_segment" && e.Active }) {
+		t.Fatalf("Runner.Tools of the Session = %+v, %v", entries, err)
+	}
+	if entries, _ := runner.Tools(ctx, "a", ""); slices.ContainsFunc(entries, func(e host.ToolEntry) bool { return e.Spec.ID == "read_segment" }) {
+		t.Error("the Agent's own surface lists read_segment")
+	}
+	return id, beforeTools
+}
+
+// requireSegmentReadBack runs a prompt in which the model reads Segment 1, and
+// checks that the Tool Result holds what was closed.
+func requireSegmentReadBack(t *testing.T, runner *host.Runner, st store.Store, id string) {
+	t.Helper()
+	ctx := context.Background()
+	if _, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "what did I open first?"}); err != nil {
+		t.Fatal(err)
+	}
+	rec, err := store.View(ctx, st.Records, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var read string
+	for _, message := range rec.Messages() {
+		if message.ToolResult != nil && message.ToolResult.CallID == "read-1" {
+			read = models.TextOf(message)
+		}
+	}
+	for _, want := range []string{"[user] open the files", "[call " + models.PickToolName + "]", "[call files.read]", "[assistant] opened", "End of segment 1."} {
+		if !strings.Contains(read, want) {
+			t.Errorf("read_segment(1) lacks %q:\n%s", want, read)
+		}
 	}
 }

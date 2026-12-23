@@ -98,7 +98,8 @@ func TestCutOffReplyIsCommittedWhenTheStreamBreaks(t *testing.T) {
 		}, cancel: true, status: RunStatusCanceled, code: models.CodeCanceled, told: "The reply above was cut off here due to user interrupt."},
 		{name: "deadline", stream: func() *breakingStream {
 			return &breakingStream{events: append([]models.ModelEvent(nil), streamed...), reached: make(chan struct{})}
-		}, limits: &Limits{ModelCallDeadline: 20 * time.Millisecond}, status: RunStatusDeadlineExceeded, code: models.CodeDeadlineExceeded, told: "The reply above was cut off here due to a time limit."},
+		}, limits: &Limits{ModelCallDeadline: 20 * time.Millisecond}, status: RunStatusDeadlineExceeded,
+			code: models.CodeDeadlineExceeded, told: "The reply above was cut off here due to a time limit."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			stream := tc.stream()
@@ -139,7 +140,8 @@ func TestCutOffReplyIsCommittedWhenTheStreamBreaks(t *testing.T) {
 				t.Fatalf("cut-off reply keeps only its text: %+v", reply)
 			}
 			notice := messages[2]
-			if notice.Role != models.RoleNotice || notice.Notice == nil || notice.Notice.Kind != NoticeReplyCutOff || notice.Notice.Source != models.NoticeSourceGotato || models.TextOf(notice) != tc.told {
+			if notice.Role != models.RoleNotice || notice.Notice == nil || notice.Notice.Kind != NoticeReplyCutOff ||
+				notice.Notice.Source != models.NoticeSourceGotato || models.TextOf(notice) != tc.told {
 				t.Fatalf("notice of the cut = %+v, want %q", notice, tc.told)
 			}
 		})

@@ -65,7 +65,9 @@ func TestInlineAndStoredRegistration(t *testing.T) {
 	if err := reg.RegisterAgentProfileInline(inline()); err != nil {
 		t.Fatal(err)
 	}
-	defs := definitionsWith(t, profile.KindAgentProfile, "stored", `{"model":"b","instruction":"from a row","tools":["search"],"toolsets":[{"name":"mail","mode":"active"}],"max_effect":"read","run_timeout":"5m","sampling":{"max_tokens":50},"compact":{"ceiling_tokens":9000,"soft_ceiling_tokens":4000,"location":"UTC"}}`)
+	defs := definitionsWith(t, profile.KindAgentProfile, "stored", `{"model":"b","instruction":"from a row","tools":["search"],`+
+		`"toolsets":[{"name":"mail","mode":"active"}],"max_effect":"read","run_timeout":"5m","sampling":{"max_tokens":50},`+
+		`"compact":{"ceiling_tokens":9000,"soft_ceiling_tokens":4000,"location":"UTC"}}`)
 	if err := reg.RegisterAgentProfileWithStore("stored", defs); err != nil {
 		t.Fatal(err)
 	}

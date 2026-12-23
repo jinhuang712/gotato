@@ -378,15 +378,15 @@ func TestPanicInAHostReadFailsTheRun(t *testing.T) {
 	}
 }
 
-// panicText is a PublicError whose Public panics.
-type panicText struct{}
+// panicTextError is a PublicError whose Public panics.
+type panicTextError struct{}
 
-func (panicText) Error() string  { return "x" }
-func (panicText) Public() string { panic("boom-public") }
+func (panicTextError) Error() string  { return "x" }
+func (panicTextError) Public() string { panic("boom-public") }
 
 func TestPublicTextSurvivesAPanickingPublic(t *testing.T) {
 	t.Parallel()
-	if got := core.PublicText(panicText{}, "fallback"); got != "fallback" {
+	if got := core.PublicText(panicTextError{}, "fallback"); got != "fallback" {
 		t.Fatalf("PublicText = %q", got)
 	}
 }

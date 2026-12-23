@@ -32,7 +32,7 @@ func TestWithARecapTheCallsOfAPlaceAreOneRef(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	threeRuns(f)
-	mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	f.compact(withRecap())
 	text := dump(f.rec.Segments()[0].Messages)
 	for _, want := range []string{"2 calls [calls:1.1]", "1 call [calls:1.2]", "3 of 412 failed.", "Retry O-1"} {
 		if !strings.Contains(text, want) {
@@ -63,14 +63,14 @@ func TestAMergeKeepsTheUsersWordsAndTheRefs(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	threeRuns(f)
-	mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	f.compact(withRecap())
 	// The replies are what a merge leaves out, so they are what makes one due.
 	long := strings.Repeat("an answer ", 300)
 	f.user("r4", "one more question", 60)
 	f.commit(models.Message{Role: models.RoleNotice, RunID: "r4", Notice: &models.NoticeInfo{Kind: "note", Source: models.NoticeSourceService},
 		Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "A-PASSING-FACT"}}}, 60)
 	f.reply("r4", long, 61)
-	mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	f.compact(withRecap())
 	if text := dump(f.rec.Segments()[1].Messages); !strings.Contains(text, "A-PASSING-FACT") {
 		t.Fatalf("a Segment just closed left its notice out:\n%s", text)
 	}
@@ -78,7 +78,7 @@ func TestAMergeKeepsTheUsersWordsAndTheRefs(t *testing.T) {
 		if round == 1 {
 			f.user("r5", "the last question", 70)
 			f.reply("r5", long, 71)
-			mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+			f.compact(withRecap())
 		}
 		if result := mustMerge(t, f.rec, mergeConfig{BudgetTokens: 700}); !result.Merged {
 			t.Fatalf("round %d: %+v", round, result)
@@ -140,7 +140,7 @@ func TestSearchClipsOnlyAfterFoldingSpaces(t *testing.T) {
 	gap := strings.Repeat(" ", 400)
 	f.user("r1", "Order 42"+gap+"Deliver to Beijing."+gap+"Status: OK", 1)
 	f.reply("r1", "ok", 2)
-	mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	f.compact(withRecap())
 	got, err := f.segmentTool(`{"find":"deliver to"}`)
 	if err != nil || !strings.Contains(got, "Order 42 Deliver to Beijing. Status: OK") {
 		t.Fatalf("search returned %q, %v", got, err)
@@ -155,7 +155,7 @@ func TestARecapHasTheModelsOwnOutputLimit(t *testing.T) {
 		f := newFixture(t)
 		threeRuns(f)
 		fake := testkit.NewFakeModel(testkit.Text(goodRecap))
-		mustCompact(t, f.rec, compaction.Compactor{Recap: compaction.ModelRecap{Model: limited{fake, own}}}, compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+		f.compact(compaction.Compactor{Recap: compaction.ModelRecap{Model: limited{fake, own}}})
 		if sent, _ := fake.LastRequest(); sent.Sampling.MaxTokens != want {
 			t.Errorf("a model with the limit %d was sent %d, want %d", own, sent.Sampling.MaxTokens, want)
 		}
@@ -183,7 +183,7 @@ func TestSearchKeepsTheOpeningAndTheMatchTogether(t *testing.T) {
 	f.reply("r1", "ok", 2)
 	f.user("r2", "Order 57. "+fill+"Deliver to Shanghai. "+fill, 3)
 	f.reply("r2", "ok", 4)
-	mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	f.compact(withRecap())
 	got, err := f.segmentTool(`{"find":"deliver to"}`)
 	if err != nil {
 		t.Fatal(err)
@@ -213,7 +213,7 @@ func TestSearchClipsInOriginalBytes(t *testing.T) {
 			f := newFixture(t)
 			f.user("r1", tc.body, 1)
 			f.reply("r1", "ok", 2)
-			mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+			f.compact(withRecap())
 			got, err := f.segmentTool(`{"find":"` + tc.want + `"}`)
 			if err != nil {
 				t.Fatal(err)
@@ -233,7 +233,7 @@ func TestSearchClipsAroundTheOriginalMatch(t *testing.T) {
 	f := newFixture(t)
 	f.user("r1", "a b "+strings.Repeat("x", 320)+" a\tb ERROR-42", 1)
 	f.reply("r1", "ok", 2)
-	mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	f.compact(withRecap())
 	got, err := f.segmentTool(`{"find":"a\tb"}`)
 	if err != nil || !strings.Contains(got, "a b ERROR-42") {
 		t.Fatalf("search returned %q, %v", got, err)

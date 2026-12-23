@@ -184,8 +184,25 @@ func TestALargeToolResultIsSpilledAndReadInPages(t *testing.T) {
 		t.Fatalf("first page (err %v, %d log reads after %d): %.120q", err, f.store.logs.Load(), reads, first)
 	}
 
-	// A load reads facts only: no spilled body, and the Message is small.
-	loaded, err := f.store.Load(context.Background(), "big")
+	requireLoadReadsNoBody(t, f.store, "big")
+	reread := requireSameRequestOnTwoInstances(t, f.store, rec)
+
+	// The reloaded instance reads the body from the store, page by page, and
+	// gets all of it back.
+	reloaded := resultToolOf(reread, f.store, 0)
+	if joined := readEveryPage(t, reloaded, "result:c1", pages); joined != body {
+		t.Fatalf("the pages give %d bytes, want the %d of the body", len(joined), len(body))
+	}
+	if _, err := readResult(t, reloaded, fmt.Sprintf(`{"ref":"result:c1","page":%d}`, pages+1)); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("has %d pages", pages)) {
+		t.Errorf("a page past the end: %v", err)
+	}
+}
+
+// requireLoadReadsNoBody checks that a load reads facts only: no spilled body,
+// and the Message is small.
+func requireLoadReadsNoBody(t *testing.T, st store.Records, id string) {
+	t.Helper()
+	loaded, err := st.Load(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,11 +211,17 @@ func TestALargeToolResultIsSpilledAndReadInPages(t *testing.T) {
 			t.Fatalf("a load read entry %d (%s, %d bytes)", entry.Seq, entry.Kind, len(entry.Data))
 		}
 	}
-	a, err := store.Open(context.Background(), f.store, "big")
+}
+
+// requireSameRequestOnTwoInstances opens the Record twice and checks that both
+// build the request the live Record builds. It returns the first of the two.
+func requireSameRequestOnTwoInstances(t *testing.T, st store.Records, live *record.Record) *record.Record {
+	t.Helper()
+	a, err := store.Open(context.Background(), st, live.ID())
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := store.Open(context.Background(), f.store, "big")
+	b, err := store.Open(context.Background(), st, live.ID())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,16 +232,19 @@ func TestALargeToolResultIsSpilledAndReadInPages(t *testing.T) {
 		}
 		return string(out)
 	}
-	if encode(a) != encode(b) || encode(a) != encode(rec) || len(encode(a)) > 40<<10 {
+	if encode(a) != encode(b) || encode(a) != encode(live) || len(encode(a)) > 40<<10 {
 		t.Fatalf("two instances disagree, or the request is large (%d bytes)", len(encode(a)))
 	}
+	return a
+}
 
-	// The reloaded instance reads the body from the store, page by page, and
-	// gets all of it back.
-	reloaded := resultToolOf(a, f.store, 0)
+// readEveryPage reads all pages of ref in turn, checking what each says of the
+// next, and returns the text they hold.
+func readEveryPage(t *testing.T, tool models.Tool, ref string, pages int) string {
+	t.Helper()
 	var got []string
 	for page := 1; ; page++ {
-		text, err := readResult(t, reloaded, fmt.Sprintf(`{"ref":"result:c1","page":%d}`, page))
+		text, err := readResult(t, tool, fmt.Sprintf(`{"ref":%q,"page":%d}`, ref, page))
 		if err != nil {
 			t.Fatalf("page %d: %v", page, err)
 		}
@@ -226,7 +252,7 @@ func TestALargeToolResultIsSpilledAndReadInPages(t *testing.T) {
 		if want := fmt.Sprintf("Page %d of %d.", page, pages); !strings.HasSuffix(head, want) {
 			t.Fatalf("page %d starts %q, want it to end with %q", page, head, want)
 		}
-		more := fmt.Sprintf("\nMore: read_result(ref=%q, page=%d).", "result:c1", page+1)
+		more := fmt.Sprintf("\nMore: read_result(ref=%q, page=%d).", ref, page+1)
 		if page < pages {
 			if !strings.HasSuffix(rest, more) {
 				t.Fatalf("page %d does not say how to read the next: %.80q", page, rest[max(0, len(rest)-120):])
@@ -234,18 +260,14 @@ func TestALargeToolResultIsSpilledAndReadInPages(t *testing.T) {
 			got = append(got, strings.TrimSuffix(rest, more))
 			continue
 		}
-		if !strings.HasSuffix(rest, "\nEnd of result:c1.") {
+		end := "\nEnd of " + ref + "."
+		if !strings.HasSuffix(rest, end) {
 			t.Fatal("last page does not end the result")
 		}
-		got = append(got, strings.TrimSuffix(rest, "\nEnd of result:c1."))
+		got = append(got, strings.TrimSuffix(rest, end))
 		break
 	}
-	if joined := strings.Join(got, "\n") + "\n"; joined != body {
-		t.Fatalf("the pages give %d bytes, want the %d of the body", len(joined), len(body))
-	}
-	if _, err := readResult(t, reloaded, fmt.Sprintf(`{"ref":"result:c1","page":%d}`, pages+1)); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("has %d pages", pages)) {
-		t.Errorf("a page past the end: %v", err)
-	}
+	return strings.Join(got, "\n") + "\n"
 }
 
 // The line is one page of text: a result of one page is committed whole, one

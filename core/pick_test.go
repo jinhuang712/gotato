@@ -98,7 +98,8 @@ func TestPickAnswersNamesGroupsAndWords(t *testing.T) {
 		{"orders.lookup", `{"name":"orders.lookup","description":"Look up one order by its number","parameters":`},
 		{"orders.lookup, orders.refund", `{"name":"orders.refund"`},
 		{"orders", "orders has 3 tools:\norders.list_open — List the open orders of a customer\n"},
-		{"ledger", "More matches, by name:\nops.t03 — reads the ledger entry\nops.t04 — reads the ledger entry\nops.t05 — reads the ledger entry\nops.t06 — reads the ledger entry\nops.t07 — reads the ledger entry"},
+		{"ledger", "More matches, by name:\nops.t03 — reads the ledger entry\nops.t04 — reads the ledger entry\n" +
+			"ops.t05 — reads the ledger entry\nops.t06 — reads the ledger entry\nops.t07 — reads the ledger entry"},
 		{"bash", "bash is in your list of tools: call it by its name."},
 		{"files", "files is unavailable now; try again in a later Run."},
 		{"files.read", "files.read is in files, which is unavailable now; try again in a later Run."},
@@ -128,7 +129,7 @@ func TestPickDescribesTheToolSetsBehindIt(t *testing.T) {
 	folded := &describedSet{name: "mail", description: "Mail", tools: []models.Tool{&docTool{id: "send"}}}
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}
 	play(t, newSearchSession(t, model, WithToolSet(set), WithFoldedToolSet(folded)), "go")
-	got := descriptionOf(model, 0, models.PickToolName)
+	got := catalogOf(model, 0)
 	for _, want := range []string{pickText, "orders — Order lookup and refunds\n  orders.list_open, orders.lookup, orders.refund", `mail — Mail (1 tools; query "mail" to list them)`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the description lacks %q:\n%s", want, got)
@@ -204,7 +205,7 @@ func TestAToolTheSessionMayNotUseIsNeitherFoundNorRun(t *testing.T) {
 			if resultOf(t, model, 3, "c").Executed || resultOf(t, model, 4, "d").Executed || tools["refund"].runs.Load() != 0 {
 				t.Error("the tool ran")
 			}
-			if strings.Contains(descriptionOf(model, 0, models.PickToolName), "orders.refund") {
+			if strings.Contains(catalogOf(model, 0), "orders.refund") {
 				t.Error("the description of pick names it")
 			}
 		})
@@ -253,7 +254,7 @@ func TestSourceToolsAppendWithoutShiftingBasePrefix(t *testing.T) {
 	if got := model.toolIDs(0); !slices.Equal(got, base) {
 		t.Fatalf("turn 1 tools = %v, want %v", got, base)
 	}
-	if got, want := model.toolIDs(1), append(base, "read_segment"); !slices.Equal(got, want) {
+	if got, want := model.toolIDs(1), slices.Concat(base, []string{"read_segment"}); !slices.Equal(got, want) {
 		t.Fatalf("turn 2 tools = %v, want %v", got, want)
 	}
 }

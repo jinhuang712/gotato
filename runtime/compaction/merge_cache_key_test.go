@@ -53,7 +53,7 @@ func TestAMergesRecapCarriesTheCacheKey(t *testing.T) {
 		f.user("next", "a later question", 502)
 		model := recapModel()
 		c := compaction.Compactor{SegmentBudgetTokens: 1, Cut: compaction.TailBudget{TailTokens: 1}, Recap: compaction.ModelRecap{Model: model}}
-		result := mustCompact(t, f.rec, c, compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+		result := f.compact(c)
 		if !result.Replaced || result.Merge == nil || !result.Merge.Merged {
 			t.Fatalf("result = %+v, merge = %+v", result, result.Merge)
 		}
@@ -88,7 +88,7 @@ func TestMergeModelIsUsedForMergesWhileModelWritesRegularRecaps(t *testing.T) {
 	mainModel, mergeModel := recapModel(), recapModel()
 	writer := compaction.ModelRecap{MergeModel: mergeModel}.WithAgentModel(mainModel)
 	c := compaction.Compactor{SegmentBudgetTokens: 1, Cut: compaction.TailBudget{TailTokens: 1}, Recap: writer}
-	result := mustCompact(t, f.rec, c, compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	result := f.compact(c)
 	if !result.Replaced || result.Merge == nil || !result.Merge.Merged {
 		t.Fatalf("result = %+v, merge = %+v", result, result.Merge)
 	}

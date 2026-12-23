@@ -63,13 +63,13 @@ func (f preparerFunc) PrepareTurn(ctx context.Context, pending PendingTurn) (Tur
 	return f(ctx, pending)
 }
 
-func newPreparedSession(t *testing.T, model models.Model, transcript Transcript, preparer TurnPreparer, extra ...SessionOption) *Session {
+func newPreparedSession(t *testing.T, model models.Model, transcript Transcript, preparer TurnPreparer) *Session {
 	t.Helper()
-	options := []SessionOption{WithModel(model), WithTools(&countingTool{}), WithExtension(preparer)}
+	options := []SessionOption{WithModel(model), WithTools(&scriptedTool{}), WithExtension(preparer)}
 	if transcript != nil {
 		options = append(options, WithTranscript(transcript))
 	}
-	session, err := NewSession(context.Background(), append(options, extra...)...)
+	session, err := NewSession(context.Background(), options...)
 	if err != nil {
 		t.Fatal(err)
 	}

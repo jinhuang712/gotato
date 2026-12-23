@@ -199,7 +199,9 @@ func TestSessionRecordsRunsEventsAndUsage(t *testing.T) {
 	s := record.New()
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: testkit.DemoToolID, Arguments: []byte(`{"value":"v"}`)}),
-		append(testkit.Script{{Kind: models.ModelEventKindUsage, Usage: models.Usage{InputTokens: 10, OutputTokens: 5, TotalTokens: 15, CacheReadTokens: 6, CacheWriteTokens: 2}}}, testkit.Text("done")...),
+		append(testkit.Script{{Kind: models.ModelEventKindUsage, Usage: models.Usage{
+			InputTokens: 10, OutputTokens: 5, TotalTokens: 15, CacheReadTokens: 6, CacheWriteTokens: 2,
+		}}}, testkit.Text("done")...),
 	)
 	result := journaltest.RunSession(t, s, model, "use-tool")
 	if result.Status != core.RunStatusCompleted {

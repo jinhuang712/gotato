@@ -35,7 +35,7 @@ func TestTopicsKeepOriginalNumbersThroughMergesAndReload(t *testing.T) {
 		run := strconv.Itoa(i)
 		f.user(run, fmt.Sprintf("original-%d ", i)+strings.Repeat("x", 2600), i*10)
 		f.reply(run, strings.Repeat("y", 2600), i*10+1)
-		mustCompact(t, f.rec, c, compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+		f.compact(c)
 		if i == 1 {
 			continue
 		}

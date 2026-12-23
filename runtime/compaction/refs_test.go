@@ -130,7 +130,10 @@ func TestASegmentWithoutRefsStillRendersAndDigests(t *testing.T) {
 	t.Parallel()
 	old := core.Segment{Number: 1, Messages: []models.Message{
 		{Role: models.RoleUser, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "hello"}}},
-		{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "<tool_calls>\n10:02 a.b {} → ok\n</tool_calls>", Metadata: map[string]string{core.MetaTag: core.TagToolCalls}}}},
+		{Role: models.RoleAssistant, Parts: []models.ContentPart{{
+			Kind: models.ContentKindText, Text: "<tool_calls>\n10:02 a.b {} → ok\n</tool_calls>",
+			Metadata: map[string]string{core.MetaTag: core.TagToolCalls},
+		}}},
 	}}
 	digest := compaction.MergeDigest([]core.Segment{old}, nil)
 	if !strings.Contains(digest, "Segment 1") || strings.Contains(digest, "Refs:") {

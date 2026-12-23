@@ -25,12 +25,12 @@ const (
 )
 
 // registry registers each AgentProfile inline.
-func registry(t testing.TB, agents ...profile.AgentProfile) *profile.Registry {
-	t.Helper()
+func registry(tb testing.TB, agents ...profile.AgentProfile) *profile.Registry {
+	tb.Helper()
 	reg := profile.NewRegistry(nil)
 	for _, a := range agents {
 		if err := reg.RegisterAgentProfileInline(a); err != nil {
-			t.Fatal(err)
+			tb.Fatal(err)
 		}
 	}
 	return reg
@@ -172,8 +172,16 @@ func (h *holdAtTheEnd) hook() {
 	})
 }
 
+// settledRun is a Run held after it has settled.
+type settledRun struct {
+	runner *host.Runner
+	id     string
+	hold   *holdAtTheEnd
+	done   chan host.RunResponse
+}
+
 // holdBeforeReleaseOn is holdBeforeRelease over the given Store.
-func holdBeforeReleaseOn(t *testing.T, st store.Store) (runner *host.Runner, id string, hold *holdAtTheEnd, done chan host.RunResponse) {
+func holdBeforeReleaseOn(t *testing.T, st store.Store) settledRun {
 	t.Helper()
 	runner, err := host.New(host.Config{
 		Store:    st,
@@ -183,14 +191,14 @@ func holdBeforeReleaseOn(t *testing.T, st store.Store) (runner *host.Runner, id 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = runner.Close(context.Background()) })
-	hold = newHold()
+	hold := newHold()
 	runner.SetBeforeRelease(hold.hook)
 	s, err := runner.CreateSession(context.Background(), host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	id = s.ID
-	done = make(chan host.RunResponse, 1)
+	id := s.ID
+	done := make(chan host.RunResponse, 1)
 	go func() {
 		result, _ := runner.Run(context.Background(), host.RunRequest{SessionID: id, Prompt: "hello"})
 		done <- result
@@ -200,7 +208,7 @@ func holdBeforeReleaseOn(t *testing.T, st store.Store) (runner *host.Runner, id 
 	case <-time.After(5 * time.Second):
 		t.Fatal("the Run never reached the end")
 	}
-	return runner, id, hold, done
+	return settledRun{runner: runner, id: id, hold: hold, done: done}
 }
 
 func texts(messages []models.Message) []string {

@@ -29,7 +29,7 @@ func TestASegmentWithARecapKeepsTheToolCallRecaps(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	recapRun(f)
-	mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	f.compact(withRecap())
 	segment := f.rec.Segments()[0]
 	text := dump(segment.Messages)
 	for _, want := range []string{
@@ -129,10 +129,10 @@ func TestAMergeKeepsTheToolCallRecapsFirst(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	recapRun(f)
-	mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	f.compact(withRecap())
 	f.user("r3", strings.Repeat("a long question ", 20), 60)
 	f.reply("r3", strings.Repeat("an answer ", 300), 61)
-	mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	f.compact(withRecap())
 	if result := mustMerge(t, f.rec, mergeConfig{BudgetTokens: 240}); !result.Merged {
 		t.Fatalf("no merge: %+v", result)
 	}
@@ -159,14 +159,14 @@ func TestAMergeKeepsTheToolCallRecapsOfAFullSegment(t *testing.T) {
 	f.reply("r2", "welcome", 5)
 	full := compaction.Compactor{SegmentBudgetTokens: 800, Cut: compaction.TailBudget{TailTokens: 1},
 		Recap: compaction.ModelRecap{Model: testkit.NewFakeModel(testkit.Text(longRecap))}}
-	mustCompact(t, f.rec, full, compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	f.compact(full)
 	first := dump(f.rec.Segments()[0].Messages)
 	if !strings.Contains(first, "The newest messages are word for word") || !strings.Contains(first, "find where the gateway retries") {
 		t.Fatalf("Segment 1 is not out of room with its call line kept:\n%s", first)
 	}
 	f.user("r3", "one more question", 60)
 	f.reply("r3", strings.Repeat("an answer ", 300), 61)
-	mustCompact(t, f.rec, withRecap(), compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+	f.compact(withRecap())
 	if result := mustMerge(t, f.rec, mergeConfig{BudgetTokens: 700}); !result.Merged {
 		t.Fatalf("no merge: %+v", result)
 	}

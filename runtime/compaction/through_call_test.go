@@ -122,7 +122,7 @@ func TestAMergedSegmentShowsTheCallsOfReadToolsBehindCall(t *testing.T) {
 	closing := func() {
 		compactor := withRecap()
 		compactor.ThroughCall = true
-		mustCompact(t, f.rec, compactor, compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+		f.compact(compactor)
 	}
 	closing()
 	f.user("r4", "one more question", 60)
@@ -134,8 +134,9 @@ func TestAMergedSegmentShowsTheCallsOfReadToolsBehindCall(t *testing.T) {
 	}
 	messages := f.rec.Segments()[0].Messages
 	header := messages[0].Parts[0].Text
-	if want := `Merged segments. call {"name":"read_segment","parameters":{"segment":1}} returns one of them in full, for each segment in 1-2. ` +
-		`call {"name":"read_segment","parameters":{"find":"text"}} searches them. call {"name":"read_result","parameters":{"ref":"calls:1.1"}} opens a reference.`; !strings.Contains(header, want) {
+	want := `Merged segments. call {"name":"read_segment","parameters":{"segment":1}} returns one of them in full, for each segment in 1-2. ` +
+		`call {"name":"read_segment","parameters":{"find":"text"}} searches them. call {"name":"read_result","parameters":{"ref":"calls:1.1"}} opens a reference.`
+	if !strings.Contains(header, want) {
 		t.Fatalf("header =\n%s\nwant in it\n%s", header, want)
 	}
 	shown := shownCalls(t, header)
