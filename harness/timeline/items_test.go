@@ -255,6 +255,7 @@ func TestToolSummaries(t *testing.T) {
 		{contract.ToolMCPSearch, map[string]string{"server": "ops"}, "ops"},
 		{contract.ToolMCPSearch, map[string]string{"query": "incident"}, "incident"},
 		{contract.ToolCallTool, map[string]string{"tool": "ops.status"}, "ops.status"},
+		{models.PickToolName, map[string]string{"query": "refund an order\nby its number"}, "refund an order"},
 		{contract.ToolRemember, contract.RememberArgs{ID: "owner", Body: "Write the owner first.\nAlways."}, "Write the owner first."},
 		{contract.ToolRemember, contract.RememberArgs{ID: "owner", Action: contract.ProposalActionDisable}, "owner"},
 		{"other", map[string]string{"path": "x"}, ""},

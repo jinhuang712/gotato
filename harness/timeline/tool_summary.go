@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // Recap is the tool call recap the model wrote in the call, or "".
@@ -46,7 +47,7 @@ func summary(toolID string, args []byte) string {
 		return a.Path
 	case contract.ToolBash:
 		return firstLine(a.Command)
-	case contract.ToolWebSearch:
+	case contract.ToolWebSearch, models.PickToolName:
 		return firstLine(a.Query)
 	case contract.ToolWebFetch:
 		return firstLine(a.URL)
