@@ -211,25 +211,18 @@ func (h *runHandle) paused() bool {
 	return len(h.nextPause) > 0 || (h.live != nil && len(h.live.PauseState().Keys) > 0)
 }
 
-// resume releases key for a caller that names the Run runID, wherever the key is
-// now: in the live Session, or here while the Run it is to hold has none yet.
-// It fails as core.Session.Resume does, or with ErrNoRun, when that Run had no
-// say.
-func (h *runHandle) resume(runID models.RunID, key string) (core.PauseState, error) {
-	return h.resumeUnder(runID, key, nil, nil)
-}
-
-// resumeUnder is resume with an optional admit/done pair run under mu around the
-// release, so the Runner can serialize it against Close without taking liveMu.
+// resumeUnder releases key for a caller that names the Run runID, wherever the
+// key is now: in the live Session, or here while the Run it is to hold has none
+// yet. It fails as core.Session.Resume does, or with ErrNoRun, when that Run had
+// no say. admit and done run under mu around the release, so the Runner can
+// serialize it against Close without taking liveMu.
 func (h *runHandle) resumeUnder(runID models.RunID, key string, admit func() error, done func()) (core.PauseState, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if admit != nil {
-		if err := admit(); err != nil {
-			return core.PauseState{}, err
-		}
-		defer done()
+	if err := admit(); err != nil {
+		return core.PauseState{}, err
 	}
+	defer done()
 	if h.live != nil {
 		return h.live.Resume(runID, key)
 	}

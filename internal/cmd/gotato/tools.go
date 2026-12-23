@@ -23,7 +23,6 @@ type toolView struct {
 	// marks a ToolSet that did not resolve (its entry has the ToolSet's name as
 	// id).
 	ToolSet     string `json:"toolset,omitempty"`
-	Loaded      bool   `json:"loaded,omitempty"`
 	Unavailable bool   `json:"unavailable,omitempty"`
 }
 
