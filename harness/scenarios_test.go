@@ -61,8 +61,8 @@ func TestAScenarioFillsWhatTheSpawnLeavesOut(t *testing.T) {
 			t.Errorf("%s: %s", tc.name, msg)
 			continue
 		}
-		if model, effort, _, msg := r.h.resolveSpawnRuntime(facts{}, plan); msg != "" || model+"@"+effort != tc.want {
-			t.Errorf("%s: runs on %s@%s %s, want %s", tc.name, model, effort, msg, tc.want)
+		if req := (spawnLaunch{plan: plan}); r.h.placeSpawn(&req) != "" || req.model+"@"+req.effort != tc.want {
+			t.Errorf("%s: runs on %s@%s, want %s", tc.name, req.model, req.effort, tc.want)
 		}
 	}
 

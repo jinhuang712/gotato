@@ -34,18 +34,17 @@ func (h *Harness) runControl(ctx context.Context, use models.ToolUse, _ models.T
 	if err != nil {
 		return failedToolResult(fmt.Sprintf("Cannot control session %s: %v.", child, err)), nil
 	}
-	return models.ToolResult{
-		Status:   models.ToolResultStatusOK,
-		Metadata: map[string]string{contract.MetaTarget: child},
-		Content:  []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
-	}, nil
+	return textToolResult(text, map[string]string{contract.MetaTarget: child}), nil
 }
 
 // control does action to the helper childID of the Session parentID, and says
 // what came of it. A refusal changes nothing.
 func (h *Harness) control(ctx context.Context, parentID, childID, action string) (string, error) {
 	if action == contract.ControlDetach {
-		return fmt.Sprintf("Session %s is independent now. It goes on and does not report back.", childID), h.detachHelper(ctx, parentID, childID)
+		if err := h.detachHelper(ctx, parentID, childID); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("Session %s is independent now. It goes on and does not report back.", childID), nil
 	}
 	// [CONCURRENCY] a detach holds this lock too, so no helper is paused by a parent it has just left.
 	defer h.reports.turns.lock(childID)()
@@ -64,13 +63,14 @@ func (h *Harness) control(ctx context.Context, parentID, childID, action string)
 }
 
 func (h *Harness) pauseHelper(ctx context.Context, parentID, childID string) (string, error) {
-	if h.orch.waits.awaitsSpawn(childID) {
+	if h.waits.awaitsSpawn(childID) {
 		// [LIVENESS] its parent waits inside that call and could never resume it.
 		return "", models.ErrorOf(models.CodeBusy, fmt.Sprintf("harness: the spawn call that started session %s still waits for it", childID))
 	}
-	text := fmt.Sprintf("Pausing session %s: it finishes what is in flight and then waits, until you resume it or your own work ends.", childID)
-	_, err := h.pause(ctx, agentHold(childID), childID, parentID)
-	return text, err
+	if _, err := h.pause(ctx, agentHold(childID), childID, parentID); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("Pausing session %s: it finishes what is in flight and then waits, until you resume it or your own work ends.", childID), nil
 }
 
 func (h *Harness) resumeHelper(ctx context.Context, childID string) (string, error) {
@@ -101,6 +101,6 @@ func (h *Harness) terminateHelper(ctx context.Context, childID string) (string, 
 		return "", err
 	}
 	// [LIVENESS] the Run that would reply ends here, so its askers do not sit out the timeout.
-	h.orch.waits.abandon(childID, "that session was terminated")
+	h.waits.abandon(childID, "that session was terminated")
 	return fmt.Sprintf("Terminated the current work of session %s. It keeps its history, and a send can start it again.", childID), nil
 }

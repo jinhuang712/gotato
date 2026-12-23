@@ -142,7 +142,7 @@ func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter 
 func (h *Harness) cleanUpDeleted(id string) {
 	h.sessions.forget(id)
 	h.reports.forget(id)
-	h.orch.waits.abandon(id, "that session was deleted")
+	h.waits.abandon(id, "that session was deleted")
 	if h.cfg.Forget != nil {
 		h.cfg.Forget(models.SessionID(id))
 	}

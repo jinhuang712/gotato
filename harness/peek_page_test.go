@@ -334,3 +334,18 @@ func TestPeekSkipsNothingWhenEntriesDoNotFitAPage(t *testing.T) {
 		t.Errorf("paging back read %q, want %q", got, all)
 	}
 }
+
+// A text cut at a number of bytes ends between two characters, for a report as for
+// an entry of a page.
+func TestALongReportIsCutBetweenTwoCharacters(t *testing.T) {
+	t.Parallel()
+	long := strings.Repeat("中", maxCallbackBytes)
+	if got := trimCallbackBody(long); !utf8.ValidString(got) || !strings.HasPrefix(got, "中") {
+		t.Errorf("the report ends in %q", got[maxCallbackBytes-3:])
+	}
+	for limit, want := range []string{"", "", "", "中", "中"} {
+		if got := cutBytes("中中", limit); got != want {
+			t.Errorf("cut at %d bytes: %q, want %q", limit, got, want)
+		}
+	}
+}

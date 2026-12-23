@@ -229,8 +229,8 @@ type Harness struct {
 	fileSweeper    coalescer
 	scratchSweeper coalescer
 
-	// work is what the stored Sessions say of the person's work.
-	work workRead
+	// worked is what the stored Sessions say of the person's work.
+	worked workRead
 	// helped is what the stored Sessions of helpers say they used.
 	helped helperRead
 	// found is what searches read of the Sessions.
@@ -239,8 +239,15 @@ type Harness struct {
 	// peers are the other Daemons on the same Sessions.
 	peers peers
 
-	// orch holds multi-agent orchestration state and the local scheduler.
-	orch orchState
+	// slots are those of the Sessions that run for a spawn or a schedule.
+	slots spawnSlots
+	// waits are what Sessions wait for of each other.
+	waits *sendWaits
+	// sched runs the schedules.
+	sched *scheduler
+	// work is what goes on beside the requests, such as the wait for a helper, and
+	// ends with ctx. Close waits for it.
+	work sync.WaitGroup
 	// reports are those of background helpers on their way to their parents.
 	reports reports
 
@@ -272,7 +279,7 @@ func New(cfg Config) (*Harness, error) {
 		return nil, err
 	}
 	h.hub = newHub(cfg.Tasks)
-	h.orch.sched = newScheduler(h)
+	h.sched = newScheduler(h)
 	h.ctx, h.cancel = context.WithCancel(context.Background())
 	h.streamCtx, h.streamCancel = context.WithCancel(h.ctx)
 	if h.forwards() {
@@ -305,7 +312,7 @@ func newHarness(cfg Config) (*Harness, error) {
 		watched:      make(chan struct{}),
 		shutdown:     make(chan struct{}),
 		peers:        peers{streams: map[*openStream]struct{}{}},
-		orch:         newOrchState(),
+		waits:        newSendWaits(),
 		reports:      newReports(),
 		pauses:       newPauses(),
 	}
@@ -338,10 +345,10 @@ func (h *Harness) startBackground() {
 	}
 	// [DATA-LOSS] while another Daemon runs, a schedule that is overdue waits for a slot there and was not missed.
 	if h.cfg.Peers == nil || !h.askPeers(h.ctx, nil).any {
-		h.orch.sched.settleMissed()
+		h.sched.settleMissed()
 	}
-	h.orch.sched.start()
-	h.orch.wg.Go(func() { h.reconcilePendingNotifies("") })
+	h.sched.start()
+	h.work.Go(func() { h.reconcilePendingNotifies("") })
 }
 
 // startRunner starts the Runner on the store, with agent as the profile of a

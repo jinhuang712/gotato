@@ -53,10 +53,7 @@ func (h *Harness) peek(ctx context.Context, use models.ToolUse, wait time.Durati
 	if err != nil {
 		return peekFailure(ctx, args.SessionID, err)
 	}
-	return models.ToolResult{
-		Status:  models.ToolResultStatusOK,
-		Content: []models.ContentPart{{Kind: models.ContentKindText, Text: page}},
-	}
+	return textToolResult(page, nil)
 }
 
 func validatePeek(callerID string, args contract.PeekArgs) (contract.PeekArgs, string) {

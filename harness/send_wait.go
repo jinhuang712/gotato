@@ -164,12 +164,12 @@ func (h *Harness) sendAndWait(ctx context.Context, callerID string, req validate
 		return failedToolResult(fmt.Sprintf("Target session %s cannot reply: subagents are disabled for it.", req.to))
 	}
 	// [CONCURRENCY] The wait is open before the message leaves, so a target that answers at once finds it.
-	wait, ok := h.orch.waits.begin(callerID, req.to)
+	wait, ok := h.waits.begin(callerID, req.to)
 	if !ok {
 		return failedToolResult(fmt.Sprintf("Target session %s is itself waiting for you, directly or through another session, so it cannot reply. Answer the message you have, put what you need in your final reply, or send without mode wait.", req.to))
 	}
 	// [LIVENESS] Every way out closes the wait, so a late reply is refused and not taken for delivered.
-	defer h.orch.waits.end(wait)
+	defer h.waits.end(wait)
 	req.token = wait.token
 	result, started := h.dispatchSend(ctx, callerID, req)
 	if result.Status != models.ToolResultStatusOK {
@@ -193,7 +193,7 @@ func (h *Harness) sendAndWait(ctx context.Context, callerID string, req validate
 // its target or none. Giving up ends the wait alone: the target keeps the
 // message and its Run.
 func (h *Harness) awaitReply(ctx context.Context, wait *sendWait, started *launchHandle) sendOutcome {
-	timer := time.NewTimer(h.orch.waits.timeout)
+	timer := time.NewTimer(h.waits.timeout)
 	defer timer.Stop()
 	var ended <-chan runOutcome
 	if started != nil {
@@ -208,7 +208,7 @@ func (h *Harness) awaitReply(ctx context.Context, wait *sendWait, started *launc
 			ended = nil
 			missing = h.brokenRun(wait.target, outcome)
 		case <-timer.C:
-			missing = fmt.Sprintf("none arrived within %s. The session may still act on the message, so do not resend it", h.orch.waits.timeout)
+			missing = fmt.Sprintf("none arrived within %s. The session may still act on the message, so do not resend it", h.waits.timeout)
 		case <-ctx.Done():
 			missing = "this call was canceled"
 		case <-h.streamCtx.Done():
@@ -217,7 +217,7 @@ func (h *Harness) awaitReply(ctx context.Context, wait *sendWait, started *launc
 		}
 	}
 	// [CONCURRENCY] A reply accepted while the wait gave up counts: its sender was told it arrived.
-	if outcome, settled := h.orch.waits.end(wait); settled {
+	if outcome, settled := h.waits.end(wait); settled {
 		return outcome
 	}
 	return sendOutcome{missing: missing}
@@ -240,12 +240,9 @@ func (h *Harness) brokenRun(target string, outcome runOutcome) string {
 // replyToSend hands req to the waiting send it names, as that call's result.
 func (h *Harness) replyToSend(callerID string, req validatedSend) models.ToolResult {
 	// [CONTRACT] A reply that matches no wait is refused and never sent as an ordinary message: the sender must know nobody read it.
-	if !h.orch.waits.reply(req.token, callerID, req.to, req.message) {
+	if !h.waits.reply(req.token, callerID, req.to, req.message) {
 		return failedToolResult(fmt.Sprintf("Nothing was sent: reply_to %q matches no send waiting for you from session %s. It timed out, was answered already, or was copied wrong. To send this as an ordinary message, omit reply_to.", req.token, req.to))
 	}
-	return models.ToolResult{
-		Status:   models.ToolResultStatusOK,
-		Metadata: map[string]string{contract.MetaTarget: req.to, contract.MetaReplyTo: req.token},
-		Content:  []models.ContentPart{{Kind: models.ContentKindText, Text: fmt.Sprintf("Reply returned to %s, which was waiting for it.", req.to)}},
-	}
+	text := fmt.Sprintf("Reply returned to %s, which was waiting for it.", req.to)
+	return textToolResult(text, map[string]string{contract.MetaTarget: req.to, contract.MetaReplyTo: req.token})
 }

@@ -51,7 +51,7 @@ func newHelpers(t *testing.T, n int, change func(*testConfig)) *helpers {
 	if status, code := s.prompt(s.parent, contract.Prompt{Text: "start-bg"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	s.reaches("helper", n, s.h.orch.activeSpawnSlots)
+	s.reaches("helper", n, s.h.slots.inUse)
 	testkit.Eventually(t, "the spawn calls are answered", func() bool { return len(s.children()) == n })
 	return s
 }
@@ -186,7 +186,7 @@ func TestEveryReportOfABatchReachesItsParent(t *testing.T) {
 		t.Parallel()
 		s := newHelpers(t, maxConcurrentSpawns, nil)
 		close(s.release)
-		s.reaches("ended helper", s.n, func() int { return s.n - s.h.orch.activeSpawnSlots() })
+		s.reaches("ended helper", s.n, func() int { return s.n - s.h.slots.inUse() })
 		if got := s.session(s.parent).Helpers; got == 0 {
 			t.Error("no report is on its way, though the queue has no room for all")
 		}

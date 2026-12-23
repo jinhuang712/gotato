@@ -53,7 +53,7 @@ func (h *Harness) messageLeft(parent string, message models.MessageID, fate mess
 		return
 	}
 	// [LIVENESS] the watch reads every Session, so no store is written and no Run started on it.
-	h.orch.wg.Go(func() {
+	h.work.Go(func() {
 		if fate == messageRead {
 			h.markNotified(one.helper)
 			h.reports.release(one)
@@ -157,5 +157,5 @@ func trimCallbackBody(text string) string {
 	if len(text) <= maxCallbackBytes {
 		return text
 	}
-	return text[:maxCallbackBytes] + "\n...[truncated; inspect child session for full transcript]"
+	return cutBytes(text, maxCallbackBytes) + "\n...[truncated; inspect child session for full transcript]"
 }

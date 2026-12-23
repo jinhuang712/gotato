@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -64,42 +63,39 @@ func (h *Harness) runSpawn(ctx context.Context, use models.ToolUse, progress mod
 	if callerFacts.spawnDepth >= defaultMaxSpawnDepth {
 		return failedToolResult("Maximum spawn depth reached; complete this task directly."), nil
 	}
-	model, effort, workspace, errMsg := h.resolveSpawnRuntime(callerFacts, plan)
-	if errMsg != "" {
+	req := spawnLaunch{callerID: callerID, callID: string(use.CallID), group: group, caller: callerFacts, plan: plan}
+	if errMsg := h.placeSpawn(&req); errMsg != "" {
 		return failedToolResult(errMsg), nil
 	}
-	req := spawnLaunch{
-		callerID: callerID, callID: string(use.CallID), group: group,
-		caller: callerFacts, model: model, effort: effort, workspace: workspace, plan: plan,
-	}
 	if !plan.first.IsZero() {
-		return h.scheduleSpawn(req)
+		return h.scheduleSpawn(req), nil
 	}
-	return h.executeSpawn(ctx, req, progress)
+	return h.executeSpawn(ctx, req, progress), nil
 }
 
-func (h *Harness) resolveSpawnRuntime(caller facts, plan validatedSpawn) (model, effort, workspace, errMsg string) {
+// placeSpawn gives req the model, the effort and the workspace that its plan names
+// or its caller has, or says why the spawn is refused.
+func (h *Harness) placeSpawn(req *spawnLaunch) (refusal string) {
 	setup := h.setup()
 	var err error
-	model, effort, err = h.choose(setup, caller, contract.Prompt{Model: plan.model, Effort: plan.effort})
+	req.model, req.effort, err = h.choose(setup, req.caller, contract.Prompt{Model: req.plan.model, Effort: req.plan.effort})
 	if err != nil {
-		return "", "", "", err.Error() + ". " + offeredModels(cmp.Or(caller.model, setup.DefaultModel), setup.Models)
+		return err.Error() + ". " + offeredModels(cmp.Or(req.caller.model, setup.DefaultModel), setup.Models)
 	}
-	workspace = caller.workspace
-	if plan.workspace != "" {
-		workspace, err = h.resolveWorkspace(plan.workspace)
-		if err != nil {
-			return "", "", "", err.Error()
-		}
+	if req.workspace = req.caller.workspace; req.plan.workspace == "" {
+		return ""
 	}
-	return model, effort, workspace, ""
+	if req.workspace, err = h.resolveWorkspace(req.plan.workspace); err != nil {
+		return err.Error()
+	}
+	return ""
 }
 
 // offeredModels says after a refusal what a spawn can run on: the caller's own
 // model first, since that one is known to answer, then the others offered.
-func offeredModels(own string, models []contract.ModelInfo) string {
-	names := make([]string, len(models))
-	for i, m := range models {
+func offeredModels(own string, offered []contract.ModelInfo) string {
+	names := make([]string, len(offered))
+	for i, m := range offered {
 		names[i] = m.ID
 		if len(m.Efforts) > 0 {
 			names[i] += " (effort " + strings.Join(m.Efforts, ", ") + ")"
@@ -108,6 +104,7 @@ func offeredModels(own string, models []contract.ModelInfo) string {
 	return "Nothing was started. Set model to your own, " + own + ", or to another one offered, not checked to answer: " + strings.Join(names, "; ") + "."
 }
 
+// spawnLaunch is a spawn that nothing refuses so far.
 type spawnLaunch struct {
 	callerID  string
 	callID    string
@@ -119,40 +116,42 @@ type spawnLaunch struct {
 	plan      validatedSpawn
 }
 
-func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress models.ToolProgressFunc) (models.ToolResult, error) {
+// executeSpawn makes the Session of a spawn and starts its Run, and waits for that
+// in the mode that does.
+func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress models.ToolProgressFunc) models.ToolResult {
 	startedAt := time.Now()
 	if refusal := h.admitSpawn(req.callerID, req.plan.mode); refusal != "" {
-		return failedToolResult(refusal), nil
+		return failedToolResult(refusal)
 	}
 	child, err := h.createSpawnedSession(ctx, req)
 	if err != nil {
-		h.orch.releaseSpawnSlot()
-		return failedToolResult("Cannot create spawned session: " + err.Error()), nil
+		h.releaseSlot()
+		return failedToolResult("Cannot create spawned session: " + err.Error())
 	}
-	var stats *spawnStats
-	var onEvent func(core.Event)
 	if req.plan.mode == contract.SpawnModeWait {
-		stats = newSpawnStats(startedAt)
-		onEvent = spawnEventHook(stats, progress)
-		// [LIVENESS] The caller reads no message until this call returns, so from before the child runs no send may wait for it through the child.
-		h.orch.waits.beginSpawn(req.callerID, child.ID)
-		defer h.orch.waits.endSpawn(child.ID)
+		return h.spawnAndWait(ctx, child.ID, req, newSpawnStats(startedAt, progress))
 	}
-	_, handle, err := h.startChild(ctx, child.ID, req, onEvent)
+	_, handle, err := h.startChild(ctx, child.ID, req, nil)
 	if err != nil {
-		h.orch.releaseSpawnSlot()
-		return failedToolResult("Cannot start spawned session: " + err.Error()), nil
+		h.releaseSlot()
+		return notStarted(err)
 	}
-	switch req.plan.mode {
-	case contract.SpawnModeWait:
-		return h.awaitSpawn(ctx, spawnWait{childID: child.ID, model: req.model, hint: req.presetHint(), output: req.plan.output, handle: handle, stats: stats})
-	case contract.SpawnModeNotify:
+	text := fmt.Sprintf("Started independent session %s.", child.ID)
+	if req.plan.mode == contract.SpawnModeNotify {
 		h.watchNotifySpawn(child.ID, req.callerID, req.presetHint(), handle)
-		return spawnAsyncResult(child.ID, req.plan.mode, millisSince(startedAt), fmt.Sprintf("Started background session %s (will notify when done).", child.ID)), nil
-	default:
+		text = fmt.Sprintf("Started background session %s (will notify when done).", child.ID)
+	} else {
 		h.watchDetachSpawn(handle)
-		return spawnAsyncResult(child.ID, req.plan.mode, millisSince(startedAt), fmt.Sprintf("Started independent session %s.", child.ID)), nil
 	}
+	return textToolResult(text, map[string]string{
+		contract.MetaSessionID:      child.ID,
+		contract.MetaSpawnMode:      req.plan.mode,
+		contract.MetaSpawnLatencyMS: formatLatencyMS(millisSince(startedAt)),
+	})
+}
+
+func notStarted(err error) models.ToolResult {
+	return failedToolResult("Cannot start spawned session: " + err.Error())
 }
 
 // startChild starts the Run of a Session that createSpawnedSession made, and
@@ -164,10 +163,6 @@ func (h *Harness) startChild(ctx context.Context, childID string, req spawnLaunc
 		return "", nil, err
 	}
 	return childID, handle, err
-}
-
-func effectiveCacheKey(f facts, id string) string {
-	return cmp.Or(f.cacheKey, host.CacheKey(id))
 }
 
 func (h *Harness) createSpawnedSession(ctx context.Context, req spawnLaunch) (record.Info, error) {
@@ -199,7 +194,7 @@ func (h *Harness) createSpawnedSession(ctx context.Context, req spawnLaunch) (re
 	var cacheKey string
 	if req.callerID != "" {
 		// [CONTRACT] Share caller's prompt cache key so fresh parallel children hit the warmed static prefix on Turn 1.
-		cacheKey = effectiveCacheKey(req.caller, req.callerID)
+		cacheKey = cmp.Or(req.caller.cacheKey, host.CacheKey(req.callerID))
 	}
 	info, err := h.runner.CreateSession(ctx, host.CreateSessionRequest{
 		Agent:    agent,
@@ -238,127 +233,103 @@ func (h *Harness) forkSpawnedSession(ctx context.Context, req spawnLaunch, meta 
 	return info, nil
 }
 
-type spawnWait struct {
-	childID string
-	model   string
-	// hint is what a failure adds, or nothing.
-	hint   string
-	output string
-	handle *launchHandle
-	stats  *spawnStats
-}
-
-func (h *Harness) awaitSpawn(ctx context.Context, w spawnWait) (models.ToolResult, error) {
-	defer h.orch.releaseSpawnSlot()
+// spawnAndWait starts the Run of the helper childID and returns its reply as the
+// result of the call. It holds the slot of the spawn, and gives it back.
+func (h *Harness) spawnAndWait(ctx context.Context, childID string, req spawnLaunch, stats *spawnStats) models.ToolResult {
+	defer h.releaseSlot()
+	// [LIVENESS] the caller reads no message until this call returns, so from before the child runs no send may wait for it through the child.
+	h.waits.beginSpawn(req.callerID, childID)
+	defer h.waits.endSpawn(childID)
+	_, handle, err := h.startChild(ctx, childID, req, stats.observe)
+	if err != nil {
+		return notStarted(err)
+	}
 	meta := map[string]string{
-		contract.MetaSessionID:  w.childID,
+		contract.MetaSessionID:  childID,
 		contract.MetaSpawnMode:  contract.SpawnModeWait,
-		contract.MetaChildModel: w.model,
+		contract.MetaChildModel: req.model,
 	}
 	select {
-	case outcome := <-w.handle.done:
-		w.stats.writeMetadata(meta)
-		result := spawnWaitResult(w.childID, w.output, meta, outcome)
+	case outcome := <-handle.done:
+		stats.writeMetadata(meta)
+		result := spawnWaitResult(childID, req.plan.output, meta, outcome)
 		if result.Status == models.ToolResultStatusFailed {
-			result.SafeError += w.hint
+			result.SafeError += req.presetHint()
 		}
-		return result, nil
+		return result
 	case <-ctx.Done():
-		w.stats.writeMetadata(meta)
-		// [LIVENESS] Return inside core's 500ms cancel grace with session_id intact and abort child on a detached context.
-		runID := w.handle.runID()
-		h.orch.wg.Go(func() {
-			abortCtx, cancel := context.WithTimeout(context.Background(), spawnCancelTimeout)
-			defer cancel()
-			if runID != "" {
-				_ = h.runner.AbortSession(abortCtx, w.childID, host.AbortRun(runID))
-			} else {
-				_ = h.runner.AbortSession(abortCtx, w.childID)
-			}
-		})
+		stats.writeMetadata(meta)
+		// [LIVENESS] the call returns within the grace core gives a canceled one, so the child is stopped beside it.
+		h.work.Go(func() { h.stopChild(childID, handle.runID()) })
 		return models.ToolResult{
 			Status:    models.ToolResultStatusCanceled,
-			SafeError: fmt.Sprintf("Spawned session %s was canceled.", w.childID),
+			SafeError: fmt.Sprintf("Spawned session %s was canceled.", childID),
 			Metadata:  meta,
-		}, nil
+		}
 	}
 }
 
+// stopChild ends the Run of a helper whose caller is gone: run, or whichever goes
+// when run is not known.
+func (h *Harness) stopChild(childID string, run models.RunID) {
+	ctx, cancel := context.WithTimeout(context.Background(), spawnCancelTimeout)
+	defer cancel()
+	var which []host.AbortOption
+	if run != "" {
+		which = append(which, host.AbortRun(run))
+	}
+	_ = h.runner.AbortSession(ctx, childID, which...)
+}
+
+// spawnWaitResult is the result of a spawn call whose helper ended with outcome.
 func spawnWaitResult(childID, output string, meta map[string]string, outcome runOutcome) models.ToolResult {
-	outMeta := maps.Clone(meta)
 	status, text := outcome.reply()
-	outMeta[contract.MetaRunStatus] = string(status)
+	meta[contract.MetaRunStatus] = string(status)
 	if status != core.RunStatusCompleted {
 		return models.ToolResult{
 			Status:    models.ToolResultStatusFailed,
 			SafeError: strings.TrimSpace(fmt.Sprintf("Spawned session %s ended with %s.\n%s", childID, status, text)),
-			Metadata:  outMeta,
+			Metadata:  meta,
 		}
 	}
-	if output == contract.SpawnOutputNone {
+	switch {
+	case output == contract.SpawnOutputNone:
 		text = fmt.Sprintf("Completed (session %s).", childID)
-	} else if text == "" {
+	case text == "":
 		text = fmt.Sprintf("(session %s completed with no text reply)", childID)
-	} else if output == "" {
+	case output == "":
 		// [CONTRACT] The caller reads only this text, so it names the Session a send can follow up on; a reply in a required format stays as written.
 		text = fmt.Sprintf("[spawn session=%s]\n%s", childID, text)
 	}
-	return models.ToolResult{
-		Status:   models.ToolResultStatusOK,
-		Metadata: outMeta,
-		Content:  []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
-	}
-}
-
-func spawnAsyncResult(childID, mode string, latencyMS float64, text string) models.ToolResult {
-	return models.ToolResult{
-		Status: models.ToolResultStatusOK,
-		Metadata: map[string]string{
-			contract.MetaSessionID:      childID,
-			contract.MetaSpawnMode:      mode,
-			contract.MetaSpawnLatencyMS: formatLatencyMS(latencyMS),
-		},
-		Content: []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
-	}
+	return textToolResult(text, meta)
 }
 
 func (h *Harness) watchNotifySpawn(childID, parentID, hint string, handle *launchHandle) {
 	// [CONCURRENCY] counted before the spawn call returns and until the report is admitted, so a Client never sees the parent idle with a report on its way.
 	one := h.reports.expect(childID, parentID)
-	h.orch.wg.Go(func() {
+	h.work.Go(func() {
 		defer h.reports.came(one)
 		select {
 		case outcome := <-handle.done:
 			// [LIVENESS] Release the spawn slot once the child Run exits instead of holding it across parent callback delivery.
-			h.orch.releaseSpawnSlot()
+			h.releaseSlot()
 			status, text := outcome.reply()
 			if status == core.RunStatusFailed {
 				text += hint
 			}
 			h.deliver(one, status, text)
 		case <-h.ctx.Done():
-			h.orch.releaseSpawnSlot()
+			h.releaseSlot()
 		}
 	})
 }
 
 func (h *Harness) watchDetachSpawn(handle *launchHandle) {
-	h.orch.wg.Go(func() {
-		defer h.orch.releaseSpawnSlot()
+	h.work.Go(func() {
+		defer h.releaseSlot()
 		select {
 		case <-handle.done:
 		case <-h.ctx.Done():
 		}
 	})
-}
-
-func forwardSpawnProgress(progress models.ToolProgressFunc) func(core.Event) {
-	return func(e core.Event) {
-		switch ev := e.(type) {
-		case core.TurnStarted:
-			progress(fmt.Sprintf("turn %d\n", ev.Turn))
-		case core.ToolStarted:
-			progress(fmt.Sprintf("running %s\n", ev.ToolID))
-		}
-	}
 }

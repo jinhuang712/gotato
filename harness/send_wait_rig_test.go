@@ -144,9 +144,9 @@ func (g *sendGroup) refused(what, from string, args contract.SendArgs, want stri
 
 // openWaits is how many sends and spawn calls wait.
 func (g *sendGroup) openWaits() int {
-	g.h.orch.waits.mu.Lock()
-	defer g.h.orch.waits.mu.Unlock()
-	return len(g.h.orch.waits.open) + len(g.h.orch.waits.spawns)
+	g.h.waits.mu.Lock()
+	defer g.h.waits.mu.Unlock()
+	return len(g.h.waits.open) + len(g.h.waits.spawns)
 }
 
 // ranNothing fails the test when the Session ever had a Run.

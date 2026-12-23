@@ -95,7 +95,7 @@ func (d *scheduleDesk) runs(prompt string) int {
 // add makes a schedule of a detached Session in the Daemon r.
 func (d *scheduleDesk) add(r *rig, prompt, kind, expr string, in time.Duration) contract.ScheduleInfo {
 	d.t.Helper()
-	info, err := r.h.orch.sched.add(&schedule.Entry{
+	info, err := r.h.sched.add(&schedule.Entry{
 		Kind: kind, Expr: expr, Prompt: prompt, Mode: contract.SpawnModeDetach, NextRunAt: d.clk.now().Add(in)})
 	if err != nil {
 		d.t.Fatal(err)
@@ -109,14 +109,14 @@ func (d *scheduleDesk) pass(by time.Duration) {
 	d.clk.set(d.clk.now().Add(by))
 	for _, r := range d.daemons {
 		r.h.look(d.t.Context())
-		r.h.orch.sched.poke()
+		r.h.sched.poke()
 	}
 }
 
 // scheduled is the schedule as the Daemon r lists it.
 func (r *rig) scheduled(id string) (contract.ScheduleInfo, bool) {
 	r.t.Helper()
-	items, err := r.h.orch.sched.list()
+	items, err := r.h.sched.list()
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -147,14 +147,14 @@ func TestTwoDaemonsShareTheSchedules(t *testing.T) {
 		d.pass(10 * time.Minute)
 		testkit.Eventually(t, "the tick ran", func() bool {
 			info, _ := younger.scheduled(every.ID)
-			return d.runs("every") >= tick && info.LastStatus == string(core.RunStatusCompleted) && younger.h.orch.activeSpawnSlots()+older.h.orch.activeSpawnSlots() == 0
+			return d.runs("every") >= tick && info.LastStatus == string(core.RunStatusCompleted) && younger.h.slots.inUse()+older.h.slots.inUse() == 0
 		})
 	}
 	if d.runs("once") != 1 || d.runs("every") != 3 {
 		t.Errorf("the schedules ran %d and %d times, want 1 and 3", d.runs("once"), d.runs("every"))
 	}
 
-	if err := older.h.orch.sched.cancel(every.ID); err != nil {
+	if err := older.h.sched.cancel(every.ID); err != nil {
 		t.Fatal(err)
 	}
 	kept := d.add(younger, "kept", contract.ScheduleKindOnce, "1h", time.Hour)
@@ -184,7 +184,7 @@ func TestTwoDaemonsClaimATickOnce(t *testing.T) {
 		testkit.Eventually(t, "the schedule ran", func() bool { return d.runs(fmt.Sprint("once-", i)) > 0 })
 	}
 	testkit.Eventually(t, "the Daemons rest", func() bool {
-		return d.daemons[0].h.orch.activeSpawnSlots()+d.daemons[1].h.orch.activeSpawnSlots() == 0
+		return d.daemons[0].h.slots.inUse()+d.daemons[1].h.slots.inUse() == 0
 	})
 	for i := range ticks {
 		if got := d.runs(fmt.Sprint("once-", i)); got != 1 {
@@ -198,7 +198,7 @@ func TestAWaitingScheduleOutlivesTheStartOfADaemon(t *testing.T) {
 	t.Parallel()
 	d := newScheduleDesk(t, 1)
 	for range maxConcurrentSpawns {
-		d.daemons[0].h.orch.acquireSpawnSlot()
+		d.daemons[0].h.slots.take()
 	}
 	once := d.add(d.daemons[0], "once", contract.ScheduleKindOnce, "10m", -2*maxScheduleWait)
 	younger := d.start(d.others)
@@ -220,7 +220,7 @@ func TestTwoDaemonsChangeTheSchedulesAtOnce(t *testing.T) {
 	for _, r := range d.daemons {
 		for range each {
 			wg.Go(func() {
-				_, err := r.h.orch.sched.add(&schedule.Entry{Kind: contract.ScheduleKindOnce, NextRunAt: d.clk.now().Add(time.Hour)})
+				_, err := r.h.sched.add(&schedule.Entry{Kind: contract.ScheduleKindOnce, NextRunAt: d.clk.now().Add(time.Hour)})
 				if err != nil {
 					t.Error(err)
 				}
@@ -228,7 +228,7 @@ func TestTwoDaemonsChangeTheSchedulesAtOnce(t *testing.T) {
 		}
 	}
 	wg.Wait()
-	if items, err := d.daemons[0].h.orch.sched.list(); err != nil || len(items) != each*len(d.daemons) {
+	if items, err := d.daemons[0].h.sched.list(); err != nil || len(items) != each*len(d.daemons) {
 		t.Errorf("%d schedules are left, err=%v, want %d", len(items), err, each*len(d.daemons))
 	}
 }
@@ -248,7 +248,7 @@ func TestTheYoungerDaemonHasTheSchedules(t *testing.T) {
 		t.Errorf("the younger Daemon counts %d schedules, want %d", got, want)
 	}
 	d.clk.set(d.clk.now().Add(10 * time.Minute))
-	if due := older.orch.sched.claimDue(); len(due) != 0 {
+	if due := older.sched.claimDue(); len(due) != 0 {
 		t.Errorf("the older Daemon claims %d schedules", len(due))
 	}
 
@@ -295,17 +295,17 @@ func TestAScheduleWaitsForASlot(t *testing.T) {
 	d := newScheduleDesk(t, 1)
 	r := d.daemons[0]
 	for range maxConcurrentSpawns {
-		r.h.orch.acquireSpawnSlot()
+		r.h.slots.take()
 	}
 	once := d.add(r, "once", contract.ScheduleKindOnce, "10m", 10*time.Minute)
 	d.clk.set(d.clk.now().Add(10 * time.Minute))
-	if due := r.h.orch.sched.claimDue(); len(due) != 0 {
+	if due := r.h.sched.claimDue(); len(due) != 0 {
 		t.Fatalf("%d schedules were claimed with no slot free", len(due))
 	}
 	if info, _ := r.scheduled(once.ID); !info.Enabled || info.RunCount != 0 {
 		t.Errorf("the schedule that waits is %+v", info)
 	}
-	r.h.orch.releaseSpawnSlot()
+	r.h.releaseSlot()
 	testkit.Eventually(t, "the schedule ran", func() bool {
 		info, _ := r.scheduled(once.ID)
 		return d.runs("once") == 1 && info.LastStatus == string(core.RunStatusCompleted)
@@ -322,11 +322,11 @@ func TestADamagedScheduleFileIsKept(t *testing.T) {
 	if err := os.WriteFile(path, []byte(damaged), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := r.h.orch.sched.add(&schedule.Entry{})
+	_, err := r.h.sched.add(&schedule.Entry{})
 	if err == nil || !strings.Contains(err.Error(), "cannot be read") {
 		t.Errorf("add = %v, want a refusal", err)
 	}
-	r.h.orch.sched.cancelForParent("")
+	r.h.sched.cancelForParent("")
 	var answer struct{ Message string }
 	if status := r.do(http.MethodGet, contract.RouteSchedules, nil, &answer); status < http.StatusInternalServerError || !strings.Contains(answer.Message, schedule.File) {
 		t.Errorf("list = %d %q, want an error that names the file", status, answer.Message)
@@ -342,7 +342,7 @@ func TestAScheduleThatCannotStartTellsItsParent(t *testing.T) {
 	d := newScheduleDesk(t, 1)
 	r := d.daemons[0]
 	parent := r.create(t.TempDir()).ID
-	info, err := r.h.orch.sched.add(&schedule.Entry{
+	info, err := r.h.sched.add(&schedule.Entry{
 		Kind: contract.ScheduleKindOnce, Expr: "10m", Prompt: "once", Mode: contract.SpawnModeNotify, ParentSession: parent,
 		Model: "nobody/nothing", NextRunAt: d.clk.now().Add(10 * time.Minute)})
 	if err != nil {
@@ -367,7 +367,7 @@ func TestAScheduleThatCannotStartNamesTheSessionThatIsLeft(t *testing.T) {
 			t.Parallel()
 			d := newScheduleDesk(t, 1)
 			r := d.daemons[0]
-			info, err := r.h.orch.sched.add(&schedule.Entry{
+			info, err := r.h.sched.add(&schedule.Entry{
 				Kind: contract.ScheduleKindOnce, Expr: "10m", Prompt: "once", Mode: mode, Model: "nobody/nothing",
 				ParentSession: r.create(t.TempDir()).ID, NextRunAt: d.clk.now().Add(10 * time.Minute)})
 			if err != nil {
@@ -402,7 +402,7 @@ func TestATickOfADaemonThatEndsIsGivenBack(t *testing.T) {
 		items[once.ID].RunCount++
 		return true
 	}
-	if err := r.h.orch.sched.book.Change(claim); err != nil {
+	if err := r.h.sched.book.Change(claim); err != nil {
 		t.Fatal(err)
 	}
 	r.h.beginDrain()

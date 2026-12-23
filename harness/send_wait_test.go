@@ -173,7 +173,7 @@ func TestSendWaitEndsWithoutAReply(t *testing.T) {
 			defer g.release()
 			caller, peer := g.ids[0], g.ids[1]
 			if tc.timeout != 0 {
-				g.h.orch.waits.timeout = tc.timeout
+				g.h.waits.timeout = tc.timeout
 			}
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()

@@ -63,7 +63,7 @@ func (h *Harness) checkDetach(ctx context.Context, parentID, childID string) err
 	if err := h.pauses.refusesDetach(childID); err != nil {
 		return err
 	}
-	if h.orch.waits.awaitsSpawn(childID) {
+	if h.waits.awaitsSpawn(childID) {
 		// [CONTRACT] stopping the Run of the waiting call stops this one, which a detached Session outlives.
 		return models.ErrorOf(models.CodeBusy, fmt.Sprintf("harness: the spawn call that started session %s still waits for it; detach it once the call returned", childID))
 	}

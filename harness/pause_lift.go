@@ -42,7 +42,7 @@ func (h *Harness) liftClosing(name string) bool {
 		return false
 	}
 	if _, err := h.liftLocked(h.ctx, name); err != nil && h.ctx.Err() == nil && h.pauses.beginRetry(name) {
-		h.orch.wg.Go(func() { h.retryLift(name) })
+		h.work.Go(func() { h.retryLift(name) })
 	}
 	return true
 }
@@ -113,7 +113,7 @@ func (h *Harness) leavePauses(id string, over []string) {
 	for _, name := range over {
 		if name == personHold(id) && h.cfg.Peers != nil {
 			// [LIVENESS] off this goroutine, which ends the Run, since another Daemon may be slow to answer.
-			h.orch.wg.Go(func() { h.leaveDesk(id) })
+			h.work.Go(func() { h.leaveDesk(id) })
 			continue
 		}
 		h.liftClosing(name)

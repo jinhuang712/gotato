@@ -113,10 +113,10 @@ func (h *Harness) look(ctx context.Context) {
 	p.mu.Lock()
 	p.at, p.tasks = at, tasks
 	p.mu.Unlock()
-	h.orch.sched.leftToYounger.Store(found.younger)
+	h.sched.leftToYounger.Store(found.younger)
 	if found.any {
 		// A schedule made in one Daemon runs in the younger one, which learns of it from the file alone.
-		h.orch.sched.poke()
+		h.sched.poke()
 	}
 	for id, run := range before {
 		if at[id].socket != run.socket {

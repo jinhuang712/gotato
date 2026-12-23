@@ -108,7 +108,7 @@ func assertValidLatencyMeta(t *testing.T, meta map[string]string, label string) 
 
 func TestSpawnStatsIncludesCompactionRecapAndCutOffUsage(t *testing.T) {
 	t.Parallel()
-	stats := newSpawnStats(time.Now().Add(-5 * time.Millisecond))
+	stats := newSpawnStats(time.Now().Add(-5*time.Millisecond), nil)
 	stats.observe(core.RunStarted{})
 	stats.observe(core.ReplyCutOff{
 		Message: models.Message{Usage: models.Usage{InputTokens: 900, OutputTokens: 30, CacheReadTokens: 500}},

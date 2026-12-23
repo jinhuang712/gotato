@@ -40,7 +40,7 @@ func (c *fakeClock) set(t time.Time) {
 
 // setClock has the scheduler read the time from now.
 func (h *Harness) setClock(now func() time.Time) {
-	s := h.orch.sched
+	s := h.sched
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.clock = now
@@ -115,12 +115,12 @@ func TestSchedulerAfterEveryCronAndRoutes(t *testing.T) {
 
 	// Advance +6m: only every(5m) fires. Wait for it to finish before advancing so overlap protection does not skip tick 2.
 	clk.set(clk.now().Add(6 * time.Minute))
-	r.h.orch.sched.poke()
+	r.h.sched.poke()
 	testkit.Eventually(t, "first every tick", func() bool {
 		if everyRuns.Load() != 1 {
 			return false
 		}
-		return intervalFiringEnded(r.h.orch.sched)
+		return intervalFiringEnded(r.h.sched)
 	})
 	if onceRuns.Load() != 0 || cronRuns.Load() != 0 {
 		t.Fatalf("unexpected early fire at +6m: once=%d cron=%d", onceRuns.Load(), cronRuns.Load())
@@ -128,7 +128,7 @@ func TestSchedulerAfterEveryCronAndRoutes(t *testing.T) {
 
 	// Advance to 09:01: once(10m -> 09:00), cron(09:00), and second every(09:00) all fire.
 	clk.set(time.Date(2026, 6, 15, 9, 1, 0, 0, time.UTC))
-	r.h.orch.sched.poke()
+	r.h.sched.poke()
 	testkit.Eventually(t, "all due schedules fire", func() bool {
 		return onceRuns.Load() == 1 && everyRuns.Load() == 2 && cronRuns.Load() == 1
 	})
@@ -239,7 +239,7 @@ func TestSpawnScheduleValidationRejectsInvalidArgs(t *testing.T) {
 func TestKeepMCPOffWritesOnlyWhatChanges(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(), nil)
-	s := r.h.orch.sched
+	s := r.h.sched
 	add := func(parent, mode string) string {
 		t.Helper()
 		info, err := s.add(&schedule.Entry{
@@ -277,7 +277,7 @@ func TestKeepMCPOffWritesOnlyWhatChanges(t *testing.T) {
 func TestAFiringCopiedBeforeTheDeleteHasWhatTheDeleteKept(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(), nil)
-	s := r.h.orch.sched
+	s := r.h.sched
 	info, err := s.add(&schedule.Entry{
 		ParentSession: "gone", Mode: contract.SpawnModeDetach, Kind: contract.ScheduleKindOnce, NextRunAt: time.Now().Add(time.Hour), MCPOff: []string{"fix"},
 	})

@@ -13,8 +13,8 @@ import (
 )
 
 // scheduleSpawn keeps the spawn for the time it is to run at.
-func (h *Harness) scheduleSpawn(req spawnLaunch) (models.ToolResult, error) {
-	info, err := h.orch.sched.add(&schedule.Entry{
+func (h *Harness) scheduleSpawn(req spawnLaunch) models.ToolResult {
+	info, err := h.sched.add(&schedule.Entry{
 		Kind:          req.plan.timing.Kind,
 		Expr:          req.plan.timing.Expr,
 		NextRunAt:     req.plan.first,
@@ -31,18 +31,11 @@ func (h *Harness) scheduleSpawn(req spawnLaunch) (models.ToolResult, error) {
 		MCPOff:        slices.Clone(req.caller.mcpOff),
 	})
 	if err != nil {
-		return failedToolResult("Cannot create schedule: " + err.Error()), nil
+		return failedToolResult("Cannot create schedule: " + err.Error())
 	}
 	text := fmt.Sprintf("Scheduled %s (%s %q, mode=%s). Next run at %s.",
 		info.ID, info.Kind, info.Expr, info.Mode, info.NextRunAt.Format(time.RFC3339))
-	return models.ToolResult{
-		Status: models.ToolResultStatusOK,
-		Metadata: map[string]string{
-			contract.MetaScheduleID: info.ID,
-			contract.MetaSpawnMode:  info.Mode,
-		},
-		Content: []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
-	}, nil
+	return textToolResult(text, map[string]string{contract.MetaScheduleID: info.ID, contract.MetaSpawnMode: info.Mode})
 }
 
 // runScheduled runs one tick of a schedule, for which the caller holds a slot.
@@ -53,10 +46,10 @@ func (h *Harness) runScheduled(entry schedule.Entry) {
 		h.awaitScheduledOutcome(entry, childID, handle)
 		return
 	case h.isDraining():
-		h.orch.sched.giveBack(entry)
+		h.sched.giveBack(entry)
 		return
 	}
-	h.orch.sched.recordOutcome(entry.ID, childID, string(core.RunStatusFailed))
+	h.sched.recordOutcome(entry.ID, childID, string(core.RunStatusFailed))
 	// A schedule that comes again says so in the list alone; the parent of one that never comes back waits for its report.
 	if entry.Kind != contract.ScheduleKindOnce || entry.Mode != contract.SpawnModeNotify || entry.ParentSession == "" {
 		return
@@ -96,7 +89,7 @@ func (h *Harness) scheduledLaunch(entry schedule.Entry) (spawnLaunch, error) {
 	case entry.ParentSession == "":
 	case isNotFound(err):
 		// [CONCURRENCY] a delete after entry was copied gave the schedule the parent's last switches before the parent went.
-		if caller.mcpOff, err = h.orch.sched.keptMCPOff(entry); err != nil {
+		if caller.mcpOff, err = h.sched.keptMCPOff(entry); err != nil {
 			return spawnLaunch{}, err
 		}
 	case err != nil:
@@ -126,7 +119,7 @@ func (h *Harness) awaitScheduledOutcome(entry schedule.Entry, childID string, ha
 	select {
 	case outcome := <-handle.done:
 		status, text := outcome.reply()
-		h.orch.sched.recordOutcome(entry.ID, childID, string(status))
+		h.sched.recordOutcome(entry.ID, childID, string(status))
 		if entry.Mode == contract.SpawnModeNotify && entry.ParentSession != "" {
 			h.deliverFound(childID, entry.ParentSession, status, text)
 		}

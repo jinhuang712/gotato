@@ -296,7 +296,7 @@ func TestSpawnGuardrailsCascadeDeleteAndPagination(t *testing.T) {
 	if _, err := r.h.Runner().Record(t.Context(), helperID); !isNotFound(err) {
 		t.Fatalf("helper %s still exists after parent delete: err=%v", helperID, err)
 	}
-	if n := r.h.orch.sched.activeCount(); n != 0 {
+	if n := r.h.sched.activeCount(); n != 0 {
 		t.Fatalf("active schedules after parent delete = %d, want 0", n)
 	}
 	_ = s1
@@ -304,18 +304,18 @@ func TestSpawnGuardrailsCascadeDeleteAndPagination(t *testing.T) {
 	// Wait for the deleted helper's async watcher to release its spawn slot
 	// before asserting the full concurrent cap.
 	testkit.Eventually(t, "deleted helper spawn slot released", func() bool {
-		return r.h.orch.activeSpawnSlots() == 0
+		return r.h.slots.inUse() == 0
 	})
 
 	// Fail-fast concurrent spawn cap rejects excess spawns.
 	for range maxConcurrentSpawns {
-		if !r.h.orch.acquireSpawnSlot() {
+		if !r.h.slots.take() {
 			t.Fatal("failed to acquire initial spawn slot")
 		}
 	}
 	defer func() {
 		for range maxConcurrentSpawns {
-			r.h.orch.releaseSpawnSlot()
+			r.h.releaseSlot()
 		}
 	}()
 	res, err := r.h.runSpawn(t.Context(), models.ToolUse{

@@ -66,7 +66,7 @@ func (s *scheduler) now() time.Time {
 }
 
 func (s *scheduler) start() {
-	s.h.orch.wg.Go(s.loop)
+	s.h.work.Go(s.loop)
 }
 
 func (s *scheduler) poke() {
@@ -203,7 +203,7 @@ func (s *scheduler) keptMCPOff(entry schedule.Entry) ([]string, error) {
 func (s *scheduler) loop() {
 	for {
 		for _, entry := range s.claimDue() {
-			s.h.orch.wg.Go(func() {
+			s.h.work.Go(func() {
 				defer s.end(entry.ID)
 				s.h.runScheduled(entry)
 			})
@@ -314,7 +314,7 @@ func (s *scheduler) begin(id string) tick {
 	if s.running[id] {
 		return tickSkipped
 	}
-	if !s.h.orch.acquireSpawnSlot() {
+	if !s.h.slots.take() {
 		return tickWaits
 	}
 	s.running[id] = true
@@ -326,7 +326,7 @@ func (s *scheduler) end(id string) {
 	s.mu.Lock()
 	delete(s.running, id)
 	s.mu.Unlock()
-	s.h.orch.releaseSpawnSlot()
+	s.h.releaseSlot()
 	s.h.hub.send(contract.NoticeSchedules)
 }
 

@@ -83,8 +83,8 @@ func (h *Harness) histories(ctx context.Context) ([]softceiling.History, error) 
 		return nil, err
 	}
 	// [CONCURRENCY] one request reads the Sessions at a time, so two windows do not both hold them in memory.
-	h.work.mu.Lock()
-	defer h.work.mu.Unlock()
+	h.worked.mu.Lock()
+	defer h.worked.mu.Unlock()
 	read := make(map[string]sessionWork, len(infos))
 	var out []softceiling.History
 	for _, info := range infos {
@@ -102,14 +102,14 @@ func (h *Harness) histories(ctx context.Context) ([]softceiling.History, error) 
 		read[info.ID] = work
 		out = append(out, work.history)
 	}
-	h.work.sessions = read
+	h.worked.sessions = read
 	return out, nil
 }
 
 // workOf is the work of one Session, read again only once it changed. The
-// caller holds h.work.mu.
+// caller holds h.worked.mu.
 func (h *Harness) workOf(ctx context.Context, info record.Info) (sessionWork, error) {
-	if work, ok := h.work.sessions[info.ID]; ok && work.updated.Equal(info.UpdatedAt) {
+	if work, ok := h.worked.sessions[info.ID]; ok && work.updated.Equal(info.UpdatedAt) {
 		return work, nil
 	}
 	events, err := h.runner.Events(ctx, info.ID)

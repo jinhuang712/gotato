@@ -155,7 +155,7 @@ func dependOn(t *testing.T, node *clusterNode, parent string) *dependents {
 		return node.stores(t, map[string]string{contract.SessionParent: parent, contract.SessionSpawnMode: mode})
 	}
 	planned := func(mode string) string {
-		info, err := node.h.orch.sched.add(&schedule.Entry{
+		info, err := node.h.sched.add(&schedule.Entry{
 			Kind: contract.ScheduleKindOnce, Prompt: "later", Mode: mode, ParentSession: parent, NextRunAt: time.Now().Add(time.Hour),
 			MCPOff: []string{"fix"},
 		})
@@ -176,7 +176,7 @@ func dependOn(t *testing.T, node *clusterNode, parent string) *dependents {
 
 func (d *dependents) schedules(t *testing.T) map[string]schedule.Entry {
 	t.Helper()
-	items, err := d.node.h.orch.sched.book.Read()
+	items, err := d.node.h.sched.book.Read()
 	if err != nil {
 		t.Fatal(err)
 	}

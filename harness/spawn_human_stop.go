@@ -19,7 +19,7 @@ func (h *Harness) abortSession(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if h.isAdmitted(id) {
 		// [LIVENESS] The Run that would reply ends here, so its askers do not sit out the timeout.
-		h.orch.waits.abandon(id, "that session was stopped by the user")
+		h.waits.abandon(id, "that session was stopped by the user")
 		// [CONTRACT] Record human stop before aborting so RunEnded reconciliation cannot auto-wake the Session.
 		h.keep(id, map[string]string{contract.SessionHumanStopped: metadataTrue})
 	}

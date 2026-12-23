@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -16,7 +17,7 @@ type validatedSpawn struct {
 	ctxMode string
 	model   string
 	effort  string
-	// presetModel is the scenario's model, which the caller did not name.
+	// presetModel says that model is the scenario's and not one the caller named.
 	presetModel bool
 	workspace   string
 	output      string
@@ -77,10 +78,7 @@ func validateSpawnMode(raw string, timing schedule.Timing) (mode, errMsg string)
 }
 
 func validateSpawnContext(raw string) (ctxMode, errMsg string) {
-	ctxMode = strings.TrimSpace(raw)
-	if ctxMode == "" {
-		return contract.SpawnContextFresh, ""
-	}
+	ctxMode = cmp.Or(strings.TrimSpace(raw), contract.SpawnContextFresh)
 	if ctxMode != contract.SpawnContextFresh && ctxMode != contract.SpawnContextFork {
 		return "", fmt.Sprintf("invalid context %q; use fresh or fork.", ctxMode)
 	}
@@ -106,7 +104,7 @@ func (h *Harness) validateSpawnSchedule(args contract.SpawnArgs) (timing schedul
 	if errMsg != "" {
 		return schedule.Timing{}, time.Time{}, errMsg
 	}
-	first, ok := timing.Next(time.Time{}, h.orch.sched.now())
+	first, ok := timing.Next(time.Time{}, h.sched.now())
 	if !ok {
 		return schedule.Timing{}, time.Time{}, fmt.Sprintf("cron expression %q has no upcoming trigger.", timing.Expr)
 	}

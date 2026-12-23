@@ -68,10 +68,7 @@ func validateSend(callerID string, args contract.SendArgs) (validatedSend, strin
 	if msg == "" {
 		return validatedSend{}, "message is required."
 	}
-	delivery := strings.TrimSpace(args.Delivery)
-	if delivery == "" {
-		delivery = contract.SendDeliverySteer
-	}
+	delivery := cmp.Or(strings.TrimSpace(args.Delivery), contract.SendDeliverySteer)
 	kind, ok := messageKindForDelivery(delivery)
 	if !ok {
 		return validatedSend{}, fmt.Sprintf("invalid delivery %q; use steer, interrupt, or queue.", delivery)
@@ -179,9 +176,5 @@ func (h *Harness) dispatchSend(ctx context.Context, callerID string, req validat
 	if msgID != "" {
 		text = fmt.Sprintf("Delivered to %s (queued as %s, %s, message %s).", req.to, req.delivery, req.expect, msgID)
 	}
-	return models.ToolResult{
-		Status:   models.ToolResultStatusOK,
-		Metadata: meta,
-		Content:  []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
-	}, started
+	return textToolResult(text, meta), started
 }

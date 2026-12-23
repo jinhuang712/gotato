@@ -3,10 +3,7 @@ package harness
 import (
 	"context"
 	"slices"
-	"strings"
 	"sync"
-
-	"github.com/jinhuang712/gotato/models"
 )
 
 // mcpRunPin holds the servers of a Session's Run, and of any follow-on Run
@@ -78,8 +75,4 @@ func listMCP(ctx context.Context, held ToolPin, names []string) []ToolServer {
 	}
 	wg.Wait()
 	return listed
-}
-
-func failedToolResult(msg string) models.ToolResult {
-	return models.ToolResult{Status: models.ToolResultStatusFailed, SafeError: strings.TrimSpace(msg)}
 }

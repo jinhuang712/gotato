@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"fmt"
 	"strconv"
 	"sync"
 	"time"
@@ -11,8 +12,10 @@ import (
 )
 
 // spawnStats observes a synchronous spawned Session's live Events and emits
-// zero-token telemetry into ToolResult.Metadata (dropped before the model).
+// zero-token telemetry into ToolResult.Metadata (dropped before the model). It
+// tells progress of each Turn and tool as they start.
 type spawnStats struct {
+	progress   models.ToolProgressFunc
 	mu         sync.Mutex
 	startedAt  time.Time
 	runStarted bool
@@ -23,11 +26,25 @@ type spawnStats struct {
 	peakInput  uint64
 }
 
-func newSpawnStats(startedAt time.Time) *spawnStats {
-	return &spawnStats{startedAt: startedAt}
+func newSpawnStats(startedAt time.Time, progress models.ToolProgressFunc) *spawnStats {
+	return &spawnStats{startedAt: startedAt, progress: progress}
 }
 
+// observe counts one Event of the Run, and tells of it.
 func (s *spawnStats) observe(e core.Event) {
+	s.count(e)
+	if s.progress == nil {
+		return
+	}
+	switch ev := e.(type) {
+	case core.TurnStarted:
+		s.progress(fmt.Sprintf("turn %d\n", ev.Turn))
+	case core.ToolStarted:
+		s.progress(fmt.Sprintf("running %s\n", ev.ToolID))
+	}
+}
+
+func (s *spawnStats) count(e core.Event) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch ev := e.(type) {
@@ -61,9 +78,6 @@ func (s *spawnStats) addUsage(u models.Usage) {
 }
 
 func (s *spawnStats) writeMetadata(meta map[string]string) {
-	if s == nil {
-		return
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.runStarted {
@@ -85,22 +99,6 @@ func (s *spawnStats) writeMetadata(meta map[string]string) {
 	}
 	if s.peakInput > 0 {
 		meta[contract.MetaChildPeakTokens] = strconv.FormatUint(s.peakInput, 10)
-	}
-}
-
-func spawnEventHook(stats *spawnStats, progress models.ToolProgressFunc) func(core.Event) {
-	var forward func(core.Event)
-	if progress != nil {
-		forward = forwardSpawnProgress(progress)
-	}
-	if stats == nil {
-		return forward
-	}
-	return func(e core.Event) {
-		stats.observe(e)
-		if forward != nil {
-			forward(e)
-		}
 	}
 }
 

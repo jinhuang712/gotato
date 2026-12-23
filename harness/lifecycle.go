@@ -16,7 +16,7 @@ func (h *Harness) Leases() contract.Leases {
 	leases := contract.Leases{
 		Clients:   h.hub.count(),
 		Runs:      max(len(h.sessions.admittedIDs()), h.runner.ActiveRuns()),
-		Schedules: h.orch.sched.activeCount(),
+		Schedules: h.sched.activeCount(),
 	}
 	if h.cfg.Tasks != nil {
 		leases.Tasks = h.cfg.Tasks.Running()
@@ -33,9 +33,7 @@ func (h *Harness) Drain(ctx context.Context) error {
 
 func (h *Harness) beginDrain() {
 	h.sessions.beginDrain()
-	if h.orch.sched != nil {
-		h.orch.sched.poke()
-	}
+	h.sched.poke()
 	h.streamCancel()
 	h.hub.close()
 }
@@ -51,7 +49,7 @@ func (h *Harness) Close(ctx context.Context) error {
 		h.letters.Wait()
 		h.settler.background.Wait()
 		waitErr := h.sessions.wait(ctx)
-		h.orch.wg.Wait()
+		h.work.Wait()
 		if waitErr == nil {
 			select {
 			case <-drainDone:

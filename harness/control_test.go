@@ -231,7 +231,7 @@ func TestATerminatedHelperCanBeWokenAgain(t *testing.T) {
 	}
 	p.shows(near, contract.PausePaused)
 	// Opened here and not by a send, whose message could arrive after the terminate and rightly wake the helper.
-	wait, ok := p.h.orch.waits.begin(main, near)
+	wait, ok := p.h.waits.begin(main, near)
 	if !ok {
 		t.Fatal("no wait for the helper")
 	}

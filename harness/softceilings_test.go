@@ -84,8 +84,8 @@ func TestTheStoredSessionsSayWhatACompactionCosts(t *testing.T) {
 	if answer.Compactions != 0 || answer.NeedsCompactions != softceiling.NeedsCompactions {
 		t.Errorf("answer = %+v", answer)
 	}
-	if _, read := r.h.work.sessions[long.ID]; !read || len(r.h.work.sessions) != 1 {
-		t.Errorf("read %d Sessions, want the long one alone", len(r.h.work.sessions))
+	if _, read := r.h.worked.sessions[long.ID]; !read || len(r.h.worked.sessions) != 1 {
+		t.Errorf("read %d Sessions, want the long one alone", len(r.h.worked.sessions))
 	}
 }
 

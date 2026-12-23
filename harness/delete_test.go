@@ -193,7 +193,7 @@ func deleteCanceledWhileLocked(t *testing.T) {
 	t.Helper()
 	r := newRig(t, testkit.NewFakeModel(), nil)
 	id := r.create(t.TempDir()).ID
-	info, err := r.h.orch.sched.add(&schedule.Entry{
+	info, err := r.h.sched.add(&schedule.Entry{
 		ParentSession: id, Mode: contract.SpawnModeNotify, Kind: contract.ScheduleKindOnce, NextRunAt: time.Now().Add(time.Hour),
 	})
 	if err != nil {

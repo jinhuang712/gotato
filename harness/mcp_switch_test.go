@@ -302,7 +302,7 @@ func (r *scheduleRig) planned(from string, off ...string) string {
 // schedule is the one schedule there is.
 func (r *scheduleRig) schedule() contract.ScheduleInfo {
 	r.t.Helper()
-	list, err := r.h.orch.sched.list()
+	list, err := r.h.sched.list()
 	if err != nil || len(list) != 1 {
 		r.t.Fatalf("the schedules are %+v, err=%v, want one", list, err)
 	}
@@ -312,7 +312,7 @@ func (r *scheduleRig) schedule() contract.ScheduleInfo {
 // keptOff is what the file holds as off for the one schedule there is.
 func (r *scheduleRig) keptOff() []string {
 	r.t.Helper()
-	items, err := r.h.orch.sched.book.Read()
+	items, err := r.h.sched.book.Read()
 	entry := items[r.schedule().ID]
 	if entry == nil {
 		r.t.Fatalf("the schedule is not in the file: %v", err)
@@ -330,10 +330,10 @@ func (r *scheduleRig) firesWithout(when string, off ...string) {
 	}
 	last := r.schedule()
 	r.clk.set(r.clk.now().Add(6 * time.Minute))
-	r.h.orch.sched.poke()
+	r.h.sched.poke()
 	testkit.Eventually(r.t, "the schedule to fire "+when, func() bool {
 		now := r.schedule()
-		return now.RunCount == last.RunCount+1 && now.LastSessionID != last.LastSessionID && intervalFiringEnded(r.h.orch.sched)
+		return now.RunCount == last.RunCount+1 && now.LastSessionID != last.LastSessionID && intervalFiringEnded(r.h.sched)
 	})
 	child := r.schedule().LastSessionID
 	if got := r.session(child).MCPOff; !slices.Equal(got, off) {

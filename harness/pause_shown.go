@@ -36,7 +36,7 @@ func (h *Harness) pauseOf(ctx context.Context, id string) string {
 // Runs that are pausing come to wait, which no Event says.
 func (h *Harness) pausesChanged() {
 	h.hub.send(contract.NoticeSessions)
-	h.pauses.watch.trigger(&h.orch.wg, h.watchPausing)
+	h.pauses.watch.trigger(&h.work, h.watchPausing)
 }
 
 // watchPausing sends a notice as the Sessions that are pausing change, until

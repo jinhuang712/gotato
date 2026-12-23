@@ -142,14 +142,14 @@ func TestADetachedHelperRunsOnAndReportsToNobody(t *testing.T) {
 	if info.SpawnMode != contract.SpawnModeDetach || !info.Running || info.CollabGroup == "" || info.CollabGroup != d.session(parent).CollabGroup {
 		t.Errorf("the detached Session = %+v", info)
 	}
-	if got := d.h.orch.activeSpawnSlots(); got != 2 {
+	if got := d.h.slots.inUse(); got != 2 {
 		t.Errorf("slots while both run = %d, want 2", got)
 	}
 
 	d.release()
 	d.ended(child)
 	testkit.Eventually(t, "the other's report", func() bool { return slices.Contains(d.callbacks(parent), other) })
-	testkit.Eventually(t, "the slots", func() bool { return d.h.orch.activeSpawnSlots() == 0 })
+	testkit.Eventually(t, "the slots", func() bool { return d.h.slots.inUse() == 0 })
 	// Whatever finds the Run ended now has nothing to report.
 	d.h.deliverFound(child, parent, core.RunStatusCompleted, "late")
 	d.h.reconcilePendingNotifies("")
@@ -276,9 +276,9 @@ func TestOnlyItsParentDetachesAHelper(t *testing.T) {
 	}
 	d.refuses(parent, helper, why)
 
-	d.h.orch.waits.beginSpawn(parent, sibling)
+	d.h.waits.beginSpawn(parent, sibling)
 	d.refuses(parent, sibling, "still waits for it")
-	d.h.orch.waits.endSpawn(sibling)
+	d.h.waits.endSpawn(sibling)
 	d.detach(parent, sibling)
 	d.refuses(parent, sibling, why)
 }

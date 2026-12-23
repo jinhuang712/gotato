@@ -65,7 +65,7 @@ func (h *Harness) observe(event core.Event) {
 		h.noteStop(e)
 		h.runEnded(id, e.RunID)
 		if !h.isDraining() {
-			h.orch.wg.Go(func() { h.reconcilePendingNotifies(id) })
+			h.work.Go(func() { h.reconcilePendingNotifies(id) })
 		}
 	case core.MessageCommitted:
 		h.messageLeft(id, e.Message.ID, messageRead)
@@ -99,7 +99,7 @@ func (h *Harness) reconcileSkipped() {
 	// [LIVENESS] a report whose Message left the queue unseen would count as waiting for good; one of a Session that runs is sent again at its Run's end.
 	for _, parent := range h.reports.doubt() {
 		if !h.isRunning(parent) && !h.isDraining() {
-			h.orch.wg.Go(func() { h.reconcilePendingNotifies(parent) })
+			h.work.Go(func() { h.reconcilePendingNotifies(parent) })
 		}
 	}
 	h.hub.send(contract.NoticeSessions)

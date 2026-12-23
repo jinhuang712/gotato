@@ -34,12 +34,10 @@ func (h *Harness) deleteSession(w http.ResponseWriter, r *http.Request) {
 		writeError(w, unknown(r.Context(), "which helpers the session has", err))
 		return
 	}
-	if h.orch.sched != nil {
-		h.orch.sched.cancelForParent(id)
-		// [DATA-LOSS] kept before id is deleted, from the store since another Daemon may have switched a server; a Session that cannot be read leaves its schedules the servers they have.
-		if f, err := h.factsNow(r.Context(), id); err == nil {
-			h.orch.sched.keepMCPOff(id, f.mcpOff)
-		}
+	h.sched.cancelForParent(id)
+	// [DATA-LOSS] kept before id is deleted, from the store since another Daemon may have switched a server; a Session that cannot be read leaves its schedules the servers they have.
+	if f, err := h.factsNow(r.Context(), id); err == nil {
+		h.sched.keepMCPOff(id, f.mcpOff)
 	}
 	h.deleteHelpers(r.Context(), helpers)
 	h.recovering(h.api).ServeHTTP(w, r)
@@ -70,9 +68,7 @@ func unknown(ctx context.Context, what string, err error) error {
 // deleteHelpers deletes the Sessions helpers, each once its work is ended.
 func (h *Harness) deleteHelpers(ctx context.Context, helpers []string) {
 	for _, child := range helpers {
-		if h.orch.sched != nil {
-			h.orch.sched.cancelForParent(child)
-		}
+		h.sched.cancelForParent(child)
 		h.endWork(ctx, child)
 		// [DATA-LOSS] Remove by-reference helpers before parent deletion so no dangling spill/segment refs remain.
 		// [LIMITATION] one that another Instance holds stays, and what it reads of its parent is gone.

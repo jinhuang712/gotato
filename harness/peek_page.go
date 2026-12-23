@@ -324,7 +324,7 @@ func peekPage(entries []peekEntry, cut peekCut, args contract.PeekArgs) contract
 		HasOlder: cut.from > 0, HasNewer: cut.to < len(entries),
 	}
 	for i, entry := range shown {
-		page.Entries[i] = entry.cut(cut)
+		page.Entries[i] = entry.within(cut)
 	}
 	switch {
 	case len(shown) > 0:
@@ -341,14 +341,14 @@ func peekPage(entries []peekEntry, cut peekCut, args contract.PeekArgs) contract
 	return page
 }
 
-// cut is the entry within the bounds of cut. Every string in it that a Session
+// within is the entry within bounds. Every string in it that a Session
 // or a provider wrote is held to them, so its size is too.
-func (e peekEntry) cut(cut peekCut) contract.PeekEntry {
-	short := func(text string) string { return cutPeekText(text, len(text), cut.text) }
+func (e peekEntry) within(bounds peekCut) contract.PeekEntry {
+	short := func(text string) string { return cutPeekText(text, len(text), bounds.text) }
 	out := e.PeekEntry
 	out.From, out.Status, out.Tool = short(e.From), short(e.Status), short(e.Tool)
-	out.Text = cutPeekText(e.Text, e.bytes, cut.text)
-	calls := e.ToolCalls[:min(cut.calls, len(e.ToolCalls))]
+	out.Text = cutPeekText(e.Text, e.bytes, bounds.text)
+	calls := e.ToolCalls[:min(bounds.calls, len(e.ToolCalls))]
 	out.ToolCalls, out.ToolCallsOmitted = make([]contract.PeekToolCall, len(calls)), len(e.ToolCalls)-len(calls)
 	for i, call := range calls {
 		out.ToolCalls[i] = contract.PeekToolCall{Tool: short(call.Tool), Arguments: short(call.Arguments)}
@@ -359,16 +359,22 @@ func (e peekEntry) cut(cut peekCut) contract.PeekEntry {
 // cutPeekText is the first limit bytes of text, less a character cut in half,
 // and how much of the whole size that is when it is not all.
 func cutPeekText(text string, size, limit int) string {
-	if len(text) > limit {
-		for limit > 0 && !utf8.RuneStart(text[limit]) {
-			limit--
-		}
-		text = text[:limit]
-	}
+	text = cutBytes(text, limit)
 	if len(text) >= size {
 		return text
 	}
 	return fmt.Sprintf("%s\n[cut: the first %d of %d bytes]", text, len(text), size)
+}
+
+// cutBytes is the first limit bytes of text, less a character cut in half.
+func cutBytes(text string, limit int) string {
+	if len(text) <= limit {
+		return text
+	}
+	for limit > 0 && !utf8.RuneStart(text[limit]) {
+		limit--
+	}
+	return text[:limit]
 }
 
 func encodePage(page contract.PeekPage) (string, error) {
