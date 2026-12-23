@@ -3,7 +3,10 @@ package testkit
 import (
 	"context"
 	"errors"
+	"slices"
+	"sync"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/recordlink"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
@@ -41,6 +44,54 @@ func AsStore(s interface {
 
 // MemStore is a Store of one new MemoryStore.
 func MemStore() store.Store { return AsStore(store.NewMemoryStore()) }
+
+// FailingStore is a Store whose writes fail when they hold an Entry of one kind.
+type FailingStore struct {
+	StoreParts
+
+	err error
+
+	mu   sync.Mutex
+	kind core.EventKind
+}
+
+// NewFailingStore is a FailingStore over a new MemoryStore whose writes of kind
+// fail with err. With an empty kind every write passes until FailOn names one.
+func NewFailingStore(kind core.EventKind, err error) *FailingStore {
+	return &FailingStore{StoreParts: PartsOf(MemStore()), err: err, kind: kind}
+}
+
+// FailOn has the writes from now on fail when they hold an Entry of kind.
+func (s *FailingStore) FailOn(kind core.EventKind) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.kind = kind
+}
+
+func (s *FailingStore) failure(entries []record.Entry) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if slices.ContainsFunc(entries, func(entry record.Entry) bool { return entry.Kind == s.kind }) {
+		return s.err
+	}
+	return nil
+}
+
+// Create implements store.Records.
+func (s *FailingStore) Create(ctx context.Context, id string, entries []record.Entry, header record.Header) error {
+	if err := s.failure(entries); err != nil {
+		return err
+	}
+	return s.StoreParts.Create(ctx, id, entries, header)
+}
+
+// Append implements store.Records.
+func (s *FailingStore) Append(ctx context.Context, id string, after uint64, entries []record.Entry, header record.Header) error {
+	if err := s.failure(entries); err != nil {
+		return err
+	}
+	return s.StoreParts.Append(ctx, id, after, entries, header)
+}
 
 // fromLoaded rebuilds a Record from one load of it, as a store's Writer does.
 var fromLoaded = recordlink.FromLoaded.(func(record.Loaded) (*record.Record, error))

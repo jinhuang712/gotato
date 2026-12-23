@@ -144,13 +144,11 @@ func TestAWarmCopyLeavesMemoryWithOneReason(t *testing.T) {
 // and that the copy left memory: neither is told twice, or not at all.
 func TestAFailedRunOnAWarmCopyIsToldOnce(t *testing.T) {
 	t.Parallel()
-	st := &failingSaveStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	st := testkit.NewFailingStore("", errDiskFull)
 	runner := warmInstance(t, testkit.AsStore(st), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{NoIdleCompaction: true}})
 	id := runOn(t, runner, "", "one").SessionID
 	instance := instanceRecorder(t, runner)
-	st.mu.Lock()
-	st.failFinal = true
-	st.mu.Unlock()
+	st.FailOn(core.EventKindRunEnded)
 	if _, err := runner.Run(context.Background(), host.RunRequest{SessionID: id, Prompt: "two"}); !errors.Is(err, host.ErrNotPersisted) {
 		t.Fatalf("Run = %v, want ErrNotPersisted", err)
 	}

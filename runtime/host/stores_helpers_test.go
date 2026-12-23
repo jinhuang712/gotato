@@ -346,43 +346,5 @@ func (s *killableStore) Beat(ctx context.Context, row store.InstanceRow, ttl tim
 	return s.StoreParts.Beat(ctx, row, ttl)
 }
 
-// failingSaveStore wraps a Store and fails the write that ends a Run.
-type failingSaveStore struct {
-	testkit.StoreParts
-
-	mu    sync.Mutex
-	saves int
-	// failFinal fails the write that ends a Run: the one holding run_ended.
-	failFinal bool
-	// failRelease fails the write that releases the Session, and only that one.
-	failRelease bool
-}
-
-func (s *failingSaveStore) fail(entries []record.Entry) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.saves++
-	for _, entry := range entries {
-		if s.failFinal && entry.Kind == core.EventKindRunEnded {
-			return true
-		}
-		if s.failRelease && entry.Kind == core.EventKindSessionReleased {
-			return true
-		}
-	}
-	return false
-}
-
-func (s *failingSaveStore) Create(ctx context.Context, id string, entries []record.Entry, summary record.Header) error {
-	if s.fail(entries) {
-		return errors.New("store: disk full")
-	}
-	return s.StoreParts.Create(ctx, id, entries, summary)
-}
-
-func (s *failingSaveStore) Append(ctx context.Context, id string, after uint64, entries []record.Entry, summary record.Header) error {
-	if s.fail(entries) {
-		return errors.New("store: disk full")
-	}
-	return s.StoreParts.Append(ctx, id, after, entries, summary)
-}
+// errDiskFull is what a testkit.FailingStore of these tests fails with.
+var errDiskFull = errors.New("store: disk full")

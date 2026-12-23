@@ -114,7 +114,7 @@ func TestARunThatWasNotKeptAnswersInOneVoice(t *testing.T) {
 		message string
 	}{
 		{"another writer took the Session", testkit.AsStore(overtakenStore{testkit.PartsOf(testkit.MemStore())}), http.StatusConflict, "conflict", "another writer"},
-		{"the store failed", testkit.AsStore(&failingSaveStore{StoreParts: testkit.PartsOf(testkit.MemStore()), failFinal: true}), http.StatusInternalServerError, "store_failure", "Internal Server Error"},
+		{"the store failed", fullDisk(), http.StatusInternalServerError, "store_failure", "Internal Server Error"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			runner, err := host.New(workload.WithAgents(host.Config{Store: tc.store}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))

@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync"
 	"testing"
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
@@ -17,49 +16,18 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
-	"github.com/jinhuang712/gotato/runtime/record"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
-// failingSaveStore fails the write that ends a Run, with a store-internal
-// message.
-type failingSaveStore struct {
-	testkit.StoreParts
-
-	mu    sync.Mutex
-	saves int
-	// failFinal fails the write that ends a Run: the one holding run_ended.
-	failFinal bool
-}
-
-func (s *failingSaveStore) fail(entries []record.Entry) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.saves++
-	for _, entry := range entries {
-		if s.failFinal && entry.Kind == core.EventKindRunEnded {
-			return true
-		}
-	}
-	return false
-}
-
-func (s *failingSaveStore) Create(ctx context.Context, id string, entries []record.Entry, summary record.Header) error {
-	if s.fail(entries) {
-		return errors.New("store: disk full at /var/secret/path")
-	}
-	return s.StoreParts.Create(ctx, id, entries, summary)
-}
-
-func (s *failingSaveStore) Append(ctx context.Context, id string, after uint64, entries []record.Entry, summary record.Header) error {
-	if s.fail(entries) {
-		return errors.New("store: disk full at /var/secret/path")
-	}
-	return s.StoreParts.Append(ctx, id, after, entries, summary)
+// fullDisk is a Store that fails the write that ends a Run, with a message that
+// names a path of the machine.
+func fullDisk() store.Store {
+	return testkit.AsStore(testkit.NewFailingStore(core.EventKindRunEnded, errors.New("store: disk full at /var/secret/path")))
 }
 
 func TestInternalErrorsDoNotLeakStoreDetails(t *testing.T) {
 	runner, err := host.New(workload.WithAgents(host.Config{
-		Store: testkit.AsStore(&failingSaveStore{StoreParts: testkit.PartsOf(testkit.MemStore()), failFinal: true}),
+		Store: fullDisk(),
 	}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
 	if err != nil {
 		t.Fatal(err)

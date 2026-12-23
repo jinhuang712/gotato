@@ -73,7 +73,7 @@ func TestCodeStringsMatchTheirNames(t *testing.T) {
 
 func TestUnpersistedRunIsReported(t *testing.T) {
 	t.Parallel()
-	store := &failingSaveStore{StoreParts: testkit.PartsOf(testkit.MemStore()), failFinal: true}
+	store := testkit.NewFailingStore(core.EventKindRunEnded, errDiskFull)
 	runner, err := host.New(host.Config{
 		Store:    testkit.AsStore(store),
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
@@ -92,7 +92,7 @@ func TestUnpersistedRunIsReported(t *testing.T) {
 
 func TestLostReleaseKeepsTheRunCompletedAndWarns(t *testing.T) {
 	t.Parallel()
-	store := &failingSaveStore{StoreParts: testkit.PartsOf(testkit.MemStore()), failRelease: true}
+	store := testkit.NewFailingStore(core.EventKindSessionReleased, errDiskFull)
 	runner, err := host.New(host.Config{
 		Store:    testkit.AsStore(store),
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
@@ -162,7 +162,7 @@ func TestFailedOneShotCleanupIsReported(t *testing.T) {
 
 func TestUnpersistedFailedRunStillReportsSaveFailure(t *testing.T) {
 	t.Parallel()
-	store := &failingSaveStore{StoreParts: testkit.PartsOf(testkit.MemStore()), failFinal: true}
+	store := testkit.NewFailingStore(core.EventKindRunEnded, errDiskFull)
 	model := testkit.NewFakeModel(testkit.Text("x"))
 	modelErr := errors.New("model exploded")
 	model.Err = modelErr
