@@ -165,7 +165,7 @@ func (h *handing) opens(f handed) ui.Element {
 	if f.Path == "" {
 		return b
 	}
-	h.a.pathMenu(b, f.Path)
+	h.pathMenu(b, f.Path)
 	return b.OnClick(func() { h.openFile(f) })
 }
 
