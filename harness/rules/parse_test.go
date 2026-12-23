@@ -7,6 +7,9 @@ import (
 	"testing"
 )
 
+// utf8BOM is the byte order mark that some editors write first in a file.
+const utf8BOM = "\uFEFF"
+
 func TestParseBareMarkdownUsesDefaults(t *testing.T) {
 	r, err := Parse("Never use emoji in replies.\n")
 	if err != nil {
@@ -182,5 +185,18 @@ func TestParseBareMarkdownDropsTheMark(t *testing.T) {
 		if err != nil || r.Body != want || !r.Enabled || r.IsPathScoped() {
 			t.Errorf("Parse(%q) = %+v, %v, want the body %q, always on", content, r, err, want)
 		}
+	}
+}
+
+// A quote inside a word is a letter, so a comment after it is a comment and a
+// list with it is a list.
+func TestParseTakesAQuoteInAWordForALetter(t *testing.T) {
+	r, err := Parse("---\ndescription: don't push # a note\npaths: [it's.md, \"b c.md\"] # two\n---\nText.\n")
+	if err != nil || r.Description != "don't push" || !slices.Equal(r.Paths, []string{"it's.md", "b c.md"}) {
+		t.Errorf("rule = %+v, %v", r, err)
+	}
+	r, err = Parse("---\npaths:\n  - it's/*.go # a note\n---\nText.\n")
+	if err != nil || !slices.Equal(r.Paths, []string{"it's/*.go"}) {
+		t.Errorf("rule = %+v, %v", r, err)
 	}
 }

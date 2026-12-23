@@ -24,6 +24,16 @@ func ValidateGlob(pattern string) error {
 	return nil
 }
 
+// ValidateGlobs validates every pattern of a rule's paths field.
+func ValidateGlobs(patterns []string) error {
+	for _, pattern := range patterns {
+		if err := ValidateGlob(pattern); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func validateGlobSegment(pattern, seg string) error {
 	if seg == ".." {
 		return fmt.Errorf("glob pattern %q must not contain '..'", pattern)

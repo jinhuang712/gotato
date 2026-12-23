@@ -1,82 +1,83 @@
 package rules
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/jinhuang712/gotato/harness/internal/frontmatter"
 )
 
-// The fields of the frontmatter.
-const (
-	descriptionKey = "description"
-	requiredKey    = "required"
-	priorityKey    = "priority"
-	enabledKey     = "enabled"
-	pathsKey       = "paths"
-)
-
-// lineFields are the fields that stand on one line, in the order Format writes
-// them, each with its value as text. An empty value leaves the line out.
-var lineFields = []struct {
-	key   string
-	value func(r Rule) string
-}{
-	{descriptionKey, func(r Rule) string {
-		if desc := strings.TrimSpace(r.Description); desc != "" {
-			return strconv.Quote(desc)
-		}
-		return ""
-	}},
-	{requiredKey, func(r Rule) string { return strconv.FormatBool(r.Required) }},
-	{priorityKey, func(r Rule) string { return string(r.Priority) }},
-	{enabledKey, func(r Rule) string { return strconv.FormatBool(r.Enabled) }},
-}
-
-// Format renders r as a deterministic Markdown rule file with YAML frontmatter.
+// Format renders r as a deterministic Markdown rule file with frontmatter.
 func Format(r Rule) (string, error) {
-	if err := validateForFormat(&r); err != nil {
+	r.Priority = cmp.Or(r.Priority, PriorityNormal)
+	if err := validate(r); err != nil {
 		return "", err
 	}
-	lines := []string{frontMatterFence}
-	for _, field := range lineFields {
-		if value := field.value(r); value != "" {
-			lines = append(lines, field.key+": "+value)
-		}
+	doc := frontmatter.New()
+	if description := strings.TrimSpace(r.Description); description != "" {
+		doc.Set(descriptionKey, frontmatter.Quote(description))
 	}
-	lines = append(append(lines, pathsLines(r.Paths)...), frontMatterFence)
-	if body := strings.TrimRight(strings.ReplaceAll(r.Body, "\r\n", "\n"), "\n"); body != "" {
-		lines = append(lines, body)
+	doc.Set(requiredKey, strconv.FormatBool(r.Required))
+	doc.Set(priorityKey, string(r.Priority))
+	doc.Set(enabledKey, strconv.FormatBool(r.Enabled))
+	if len(r.Paths) > 0 {
+		doc.SetList(pathsKey, r.Paths)
 	}
-	return strings.Join(lines, "\n") + "\n", nil
+	doc.SetBody(strings.TrimRight(strings.ReplaceAll(r.Body, "\r\n", "\n"), "\n"))
+	return doc.Text(), nil
 }
 
-// pathsLines are the lines of the paths field, or none when paths is empty.
-func pathsLines(paths []string) []string {
-	if len(paths) == 0 {
-		return nil
-	}
-	lines := []string{pathsKey + ":"}
-	for _, pat := range paths {
-		lines = append(lines, "  - "+strconv.Quote(pat))
-	}
-	return lines
-}
-
-func validateForFormat(r *Rule) error {
+func validate(r Rule) error {
 	if r.Slug != "" {
 		if err := ValidSlug(r.Slug); err != nil {
 			return err
 		}
 	}
-	if r.Priority == "" {
-		r.Priority = PriorityNormal
-	}
 	if !ValidatePriority(r.Priority) {
 		return fmt.Errorf("%w: priority %q must be high, normal, or low", ErrInvalid, r.Priority)
 	}
-	if strings.ContainsAny(r.Description, "\r\n") {
-		return fmt.Errorf("%w: description must be a single line", ErrInvalid)
+	if err := ValidateGlobs(r.Paths); err != nil {
+		return fmt.Errorf("%w: paths: %w", ErrInvalid, err)
 	}
-	_, err := validatePathGlobs(r.Paths)
-	return err
+	return nil
+}
+
+// rewrite returns content, the file of the rule was, as the file of the rule
+// now. It changes the fields and the body that differ, and no other byte: the
+// byte order mark, the line endings, the comments and the order stay.
+func rewrite(content string, was, now Rule) (string, error) {
+	doc, err := frontmatter.Parse(content)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+	if was.Body != now.Body {
+		doc.SetBody(now.Body)
+	}
+	switch {
+	case was.Description == now.Description:
+	case now.Description == "":
+		doc.Remove(descriptionKey)
+	default:
+		doc.Set(descriptionKey, frontmatter.Quote(now.Description))
+	}
+	if was.Required != now.Required {
+		doc.Set(requiredKey, strconv.FormatBool(now.Required))
+	}
+	if was.Priority != now.Priority {
+		doc.Set(priorityKey, string(now.Priority))
+	}
+	if was.Enabled != now.Enabled {
+		doc.Set(enabledKey, strconv.FormatBool(now.Enabled))
+	}
+	switch {
+	case slices.Equal(was.Paths, now.Paths):
+	case len(now.Paths) == 0:
+		doc.Remove(pathsKey)
+	default:
+		doc.SetList(pathsKey, now.Paths)
+	}
+	return doc.Text(), nil
 }

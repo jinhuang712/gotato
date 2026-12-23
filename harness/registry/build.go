@@ -1,6 +1,7 @@
 package registry
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -9,9 +10,6 @@ import (
 	"sort"
 	"strings"
 )
-
-// frontMatterFence opens and closes the front matter of a SKILL.md.
-const frontMatterFence = "---"
 
 // ruleText is a rule and the text the instruction carries for it.
 type ruleText struct {
@@ -125,13 +123,13 @@ func (s *Snapshot) addSkills(files []found) {
 			s.Problems = append(s.Problems, fmt.Sprintf("%s: %v", f.path, err))
 			continue
 		}
-		name, description, body := parseSkill(string(data))
-		if name == "" {
-			name = f.name
-		}
-		if description == "" {
+		name, description, body, err := parseSkill(string(data))
+		// [DATA-LOSS] a skill whose file cannot be read as one is named in Problems and left out.
+		if err != nil {
+			s.Problems = append(s.Problems, fmt.Sprintf("%s: %v", f.path, err))
 			continue
 		}
+		name = cmp.Or(name, f.name)
 		if old, ok := byName[name]; ok && old.Layer == f.layer {
 			s.Problems = append(s.Problems, fmt.Sprintf("%s: a skill named %q is already at %s", f.path, name, old.Path))
 			continue
@@ -144,40 +142,4 @@ func (s *Snapshot) addSkills(files []found) {
 		s.SkillVersions[skill.Name] = versionOf(skill.Description + "\n" + s.bodies[skill.Name])
 	}
 	sort.Slice(s.Skills, func(i, j int) bool { return s.Skills[i].Name < s.Skills[j].Name })
-}
-
-// parseSkill reads the name and description from a SKILL.md's front matter
-// and returns the body after it. A file with no closed front matter has no
-// name or description.
-func parseSkill(content string) (name, description, body string) {
-	lines := strings.SplitAfter(content, "\n")
-	if len(lines) == 0 || strings.TrimSpace(lines[0]) != frontMatterFence {
-		return "", "", content
-	}
-	for i := 1; i < len(lines); i++ {
-		line := strings.TrimSpace(lines[i])
-		if line == frontMatterFence {
-			body = strings.TrimLeft(strings.Join(lines[i+1:], ""), "\r\n")
-			return name, description, body
-		}
-		key, value, ok := strings.Cut(line, ":")
-		if !ok {
-			continue
-		}
-		switch strings.TrimSpace(key) {
-		case "name":
-			name = unquote(strings.TrimSpace(value))
-		case "description":
-			description = unquote(strings.TrimSpace(value))
-		}
-	}
-	return "", "", content
-}
-
-// unquote strips one pair of matching quotes around a value.
-func unquote(value string) string {
-	if len(value) >= 2 && (value[0] == '"' || value[0] == '\'') && value[len(value)-1] == value[0] {
-		return value[1 : len(value)-1]
-	}
-	return value
 }
