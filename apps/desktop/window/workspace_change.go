@@ -37,12 +37,9 @@ func (s *spaceState) close() { s.target.Set(wsTarget{}) }
 // change sends a change of a Workspace. The list takes the Workspace the
 // Daemon answers with, and a refusal is said beside part.
 func (s *spaceState) change(id string, change contract.ChangeWorkspace, part string) {
-	if s.a.daemon.Backend == nil {
-		return
-	}
 	s.edit.failed.Set(spaceFail{})
-	ask(s.a.daemon, func(ctx context.Context) (contract.WorkspaceInfo, error) {
-		return s.a.daemon.ChangeWorkspace(ctx, id, change)
+	ask(s.a.daemon, func(daemon Backend, ctx context.Context) (contract.WorkspaceInfo, error) {
+		return daemon.ChangeWorkspace(ctx, id, change)
 	}, func(w contract.WorkspaceInfo, err error) {
 		if err != nil {
 			s.edit.failed.Set(spaceFail{part, reasonOf(err)})

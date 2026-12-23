@@ -86,11 +86,8 @@ func (b *sidebar) sidePane(bar ui.Reader[ui.TitleBar]) {
 // remove deletes a conversation that has no Run in flight, and closes it
 // when it is the open one.
 func (a *App) remove(id string) {
-	if a.daemon.Backend == nil {
-		return
-	}
-	tell(a.daemon, func(ctx context.Context) error {
-		return a.daemon.Delete(ctx, id)
+	tell(a.daemon, func(daemon Backend, ctx context.Context) error {
+		return daemon.Delete(ctx, id)
 	}, func(err error) {
 		if err != nil {
 			a.problem.Set(problemOf("The conversation could not be deleted", err))

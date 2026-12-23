@@ -83,32 +83,42 @@ func (k *keptRules) refreshRules() {
 // suggest more.
 func (k *keptRules) reloadRules() {
 	a := k.a
-	if a.daemon.Backend == nil {
-		return
-	}
 	k.reading++
 	read := k.reading
-	go func() {
-		list, err := a.daemon.RulesEverywhere(a.daemon.ctx)
-		var features contract.ExperimentalState
-		if err == nil {
-			features, err = a.daemon.Experimental(a.daemon.ctx)
+	fetch(a.daemon, everyRule(), func(said rulesSaid, err error) {
+		// [CONCURRENCY] a read begun before a change can miss it, and the answer to the change reads again.
+		if read != k.reading || len(k.busy.Peek()) > 0 {
+			return
 		}
-		a.daemon.post(func() {
-			// [CONCURRENCY] a read begun before a change can miss it, and the answer to the change reads again.
-			if read != k.reading || len(k.busy.Peek()) > 0 {
-				return
-			}
-			if err != nil {
-				k.loadError.Set(problemOf("Could not load the rules", err))
-				return
-			}
-			k.loadError.Set("")
-			k.list.Set(list)
-			k.suggest.Set(features.Flags.Remember)
-			k.flawed.Set(features.Problems)
-		})
-	}()
+		if err != nil {
+			k.loadError.Set(problemOf("Could not load the rules", err))
+			return
+		}
+		k.loadError.Set("")
+		k.list.Set(said.AtomicRuleList)
+		k.suggest.Set(said.features.Flags.Remember)
+		k.flawed.Set(said.features.Problems)
+	})
+}
+
+// rulesSaid is what the Daemon said of the rules: those of every place, and
+// which features are on, one of which lets the Agent suggest more.
+type rulesSaid struct {
+	contract.AtomicRuleList
+
+	features contract.ExperimentalState
+}
+
+// everyRule reads the rules of every place, and which features are on.
+func everyRule() daemonCall[rulesSaid] {
+	return func(daemon Backend, ctx context.Context) (rulesSaid, error) {
+		list, err := daemon.RulesEverywhere(ctx)
+		if err != nil {
+			return rulesSaid{}, err
+		}
+		features, err := daemon.Experimental(ctx)
+		return rulesSaid{list, features}, err
+	}
 }
 
 // turnRule turns the rule r on or off in its file.
@@ -118,8 +128,8 @@ func (k *keptRules) turnRule(r contract.AtomicRuleInfo, on bool) {
 		change.Workspace = r.Source
 	}
 	k.mark(r.Path, on)
-	k.turn(r.Path, func(ctx context.Context) error {
-		_, err := k.a.daemon.SetRuleEnabled(ctx, r.Slug, change)
+	k.turn(r.Path, func(daemon Backend, ctx context.Context) error {
+		_, err := daemon.SetRuleEnabled(ctx, r.Slug, change)
 		return err
 	}, func() { k.mark(r.Path, !on) }, func(cv *conversation) bool {
 		return change.Workspace == "" || k.a.spaces.givenRulesOf(cv, change.Workspace)
@@ -129,8 +139,8 @@ func (k *keptRules) turnRule(r contract.AtomicRuleInfo, on bool) {
 // turnSuggest lets the Agent suggest rules, or not.
 func (k *keptRules) turnSuggest(on bool) {
 	k.suggest.Set(on)
-	k.turn(suggestSwitch, func(ctx context.Context) error {
-		_, err := k.a.daemon.SetExperimental(ctx, contract.SetExperimental{Remember: &on})
+	k.turn(suggestSwitch, func(daemon Backend, ctx context.Context) error {
+		_, err := daemon.SetExperimental(ctx, contract.SetExperimental{Remember: &on})
 		return err
 	}, func() { k.suggest.Set(!on) }, everyConversation)
 }
@@ -138,7 +148,7 @@ func (k *keptRules) turnSuggest(on bool) {
 // turn sends the change of the switch of a key, which shows already, and
 // concerns the conversations for which holds is true. When the Daemon refuses
 // it, undo turns the switch back and the page says why.
-func (k *keptRules) turn(key string, do func(context.Context) error, undo func(), holds func(*conversation) bool) {
+func (k *keptRules) turn(key string, do func(daemon Backend, ctx context.Context) error, undo func(), holds func(*conversation) bool) {
 	a := k.a
 	k.problem.Set("")
 	k.busy.Peek()[key] = true

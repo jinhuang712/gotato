@@ -59,7 +59,7 @@ func newSpaceState(a *App) spaceState {
 // that cannot answer leaves the list as it is.
 func (s *spaceState) reload() {
 	gen := s.gen
-	ask(s.a.daemon, s.a.daemon.Workspaces, func(list contract.WorkspaceList, err error) {
+	fetch(s.a.daemon, Backend.Workspaces, func(list contract.WorkspaceList, err error) {
 		if err == nil && gen == s.gen {
 			s.set(list)
 			s.loadSkills()
@@ -151,11 +151,11 @@ func (s *spaceState) show(target wsTarget, folders []string) {
 func (s *spaceState) loadSkills() {
 	t := s.target.Peek()
 	w, ok := s.byID(t.id)
-	if !ok || s.a.daemon.Backend == nil {
+	if !ok {
 		return
 	}
-	ask(s.a.daemon, func(ctx context.Context) (contract.Catalog, error) {
-		return s.a.daemon.Catalog(ctx, w.Dir)
+	fetch(s.a.daemon, func(daemon Backend, ctx context.Context) (contract.Catalog, error) {
+		return daemon.Catalog(ctx, w.Dir)
 	}, func(catalog contract.Catalog, err error) {
 		if err == nil && s.target.Peek() == t {
 			s.skills.Set(slices.DeleteFunc(slices.Clone(catalog.Skills), func(sk contract.SkillInfo) bool { return sk.Layer == layerGlobal }))

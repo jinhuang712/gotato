@@ -38,9 +38,10 @@ type signInView struct {
 	// asked counts the answers that said the sign-in still waits: each one
 	// sets the next question.
 	asked *ui.Signal[int]
-	// attempt numbers the sign-ins, so that the answer of an older one is
-	// dropped.
-	attempt int
+	// last is the last sign-in, which the next one ends, and attempt the
+	// Daemon for the questions about it.
+	last    asking
+	attempt *daemon
 }
 
 // newSignInView returns a signInView with no sign-in.
@@ -93,25 +94,19 @@ func (m *modelsView) planLabel() {
 // startSignIn starts a sign-in with ChatGPT.
 func (m *modelsView) startSignIn() {
 	a := m.a
-	if a.daemon.Backend == nil {
-		return
-	}
 	v := &m.signIn
-	v.attempt++
-	attempt := v.attempt
 	v.state.Set(signInStarting)
 	window := ui.Current()
-	ask(a.daemon, func(ctx context.Context) (contract.SignIn, error) {
-		return a.daemon.SignIn(ctx, contract.ProviderChatGPT)
+	v.attempt = v.last.next(a.daemon)
+	ask(v.attempt, func(daemon Backend, ctx context.Context) (contract.SignIn, error) {
+		return daemon.SignIn(ctx, contract.ProviderChatGPT)
 	}, func(started contract.SignIn, err error) {
-		switch {
-		case attempt != v.attempt:
-		case err != nil:
+		if err != nil {
 			m.signInFailed(problemOf(signInFailed, err))
-		default:
-			v.state.Set(contract.SignInPending)
-			m.openSignIn(window, started.URL)
+			return
 		}
+		v.state.Set(contract.SignInPending)
+		m.openSignIn(window, started.URL)
 	})
 }
 
@@ -119,7 +114,7 @@ func (m *modelsView) startSignIn() {
 func (m *modelsView) openSignIn(window *ui.Context, url string) {
 	attempt := m.signIn.attempt
 	window.OpenURLThen(url, func(err error) {
-		if err != nil && attempt == m.signIn.attempt {
+		if err != nil && attempt.ctx.Err() == nil {
 			m.signInFailed("Your browser could not be opened.")
 		}
 	})
@@ -158,19 +153,9 @@ func (m *modelsView) followSignIn() {
 
 // askSignIn asks the Daemon once how the sign-in stands.
 func (m *modelsView) askSignIn() {
-	a := m.a
-	// [LIVENESS] a window that closed does not go on asking a Daemon its calls no longer reach.
-	if a.daemon.ctx.Err() != nil {
-		return
-	}
-	attempt := m.signIn.attempt
-	ask(a.daemon, func(ctx context.Context) (contract.SignIn, error) {
-		return a.daemon.SignInState(ctx, contract.ProviderChatGPT)
-	}, func(now contract.SignIn, err error) {
-		if attempt == m.signIn.attempt {
-			m.signInAnswered(now, err)
-		}
-	})
+	fetch(m.signIn.attempt, func(daemon Backend, ctx context.Context) (contract.SignIn, error) {
+		return daemon.SignInState(ctx, contract.ProviderChatGPT)
+	}, m.signInAnswered)
 }
 
 // signInAnswered takes the Daemon's answer about the sign-in.

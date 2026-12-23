@@ -184,14 +184,14 @@ func (d *modelsDaemon) ShowModel(_ context.Context, m contract.ShowModel) error 
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.shown = append(d.shown, m)
-	return nil
+	return d.refused
 }
 
 func (d *modelsDaemon) SetDefault(_ context.Context, model string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.calls = append(d.calls, "default "+model)
-	return nil
+	return d.refused
 }
 
 // locked runs fn under the fake's lock.

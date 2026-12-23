@@ -61,21 +61,18 @@ func (c *compactSizes) follow() {
 // load asks the Daemon for the sizes, and for the ones it suggests unless
 // the person turned that off.
 func (c *compactSizes) load() {
-	if c.daemon.Backend == nil {
-		return
-	}
-	read := c.daemon.SoftCeilings
+	var read daemonCall[contract.SoftCeilings] = Backend.SoftCeilings
 	if c.prefs.Peek().SuggestSize {
-		read = c.daemon.SuggestSoftCeilings
+		read = Backend.SuggestSoftCeilings
 		c.asked = c.now()
 	}
 	c.read(read)
 }
 
-func (c *compactSizes) read(read func(context.Context) (contract.SoftCeilings, error)) {
+func (c *compactSizes) read(read daemonCall[contract.SoftCeilings]) {
 	c.asks++
 	asked := c.asks
-	ask(c.daemon, read, func(sizes contract.SoftCeilings, err error) {
+	fetch(c.daemon, read, func(sizes contract.SoftCeilings, err error) {
 		// [LIMITATION] sizes that could not be read stay as they were, and are asked for again later: nobody waits for them.
 		if err == nil && asked == c.asks {
 			c.ceilings.Set(sizes)
@@ -86,12 +83,9 @@ func (c *compactSizes) read(read func(context.Context) (contract.SoftCeilings, e
 // set states the size of a model, or gives it its default back with 0, and
 // asks for the sizes again.
 func (c *compactSizes) set(model string, tokens int) {
-	if c.daemon.Backend == nil {
-		return
-	}
 	c.problem.Set("")
-	tell(c.daemon, func(ctx context.Context) error {
-		return c.daemon.SetSoftCeiling(ctx, contract.SetSoftCeiling{Model: model, Tokens: tokens})
+	tell(c.daemon, func(daemon Backend, ctx context.Context) error {
+		return daemon.SetSoftCeiling(ctx, contract.SetSoftCeiling{Model: model, Tokens: tokens})
 	}, func(err error) {
 		if err != nil {
 			c.problem.Set(problemOf("The size could not be changed", err))

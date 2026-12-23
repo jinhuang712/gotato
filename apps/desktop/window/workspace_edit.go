@@ -95,12 +95,9 @@ func (s *spaceState) deleteSection(id string) {
 // delete ends the Workspace and closes its view. Its folders and its
 // conversations stay.
 func (s *spaceState) delete(id string) {
-	if s.a.daemon.Backend == nil {
-		return
-	}
 	s.edit.failed.Set(spaceFail{})
-	tell(s.a.daemon, func(ctx context.Context) error {
-		return s.a.daemon.RemoveWorkspace(ctx, id)
+	tell(s.a.daemon, func(daemon Backend, ctx context.Context) error {
+		return daemon.RemoveWorkspace(ctx, id)
 	}, func(err error) {
 		if err != nil {
 			s.edit.failed.Set(spaceFail{partDelete, reasonOf(err)})
@@ -140,14 +137,14 @@ func (s *spaceState) newBody() {
 func (s *spaceState) create() {
 	e := &s.edit
 	name := strings.TrimSpace(e.name.Peek())
-	if name == "" || s.making || s.a.daemon.Backend == nil {
+	if name == "" || s.making {
 		return
 	}
 	s.making = true
 	e.failed.Set(spaceFail{})
 	body, cv := contract.NewWorkspace{Name: name, Folders: slices.Clone(e.folders.Peek())}, s.a.convs.current()
-	ask(s.a.daemon, func(ctx context.Context) (contract.WorkspaceInfo, error) {
-		return s.a.daemon.NewWorkspace(ctx, body)
+	ask(s.a.daemon, func(daemon Backend, ctx context.Context) (contract.WorkspaceInfo, error) {
+		return daemon.NewWorkspace(ctx, body)
 	}, func(w contract.WorkspaceInfo, err error) {
 		s.making = false
 		if err != nil {

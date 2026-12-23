@@ -40,10 +40,7 @@ func (l *taskList) here() []contract.TaskInfo { return tasksOf(l.Get(), l.convs.
 
 // reload asks the Daemon for its tasks.
 func (l *taskList) reload() {
-	if l.daemon.Backend == nil {
-		return
-	}
-	ask(l.daemon, l.daemon.Tasks, func(tasks []contract.TaskInfo, err error) {
+	fetch(l.daemon, Backend.Tasks, func(tasks []contract.TaskInfo, err error) {
 		if err == nil {
 			l.Set(tasks)
 		}
@@ -52,11 +49,8 @@ func (l *taskList) reload() {
 
 // stop stops a task and reads them all again.
 func (l *taskList) stop(id string) {
-	if l.daemon.Backend == nil {
-		return
-	}
-	tell(l.daemon, func(ctx context.Context) error {
-		return l.daemon.StopTask(ctx, id)
+	tell(l.daemon, func(daemon Backend, ctx context.Context) error {
+		return daemon.StopTask(ctx, id)
 	}, func(err error) {
 		if err != nil {
 			l.problem.Set(problemOf("The background task could not be stopped", err))

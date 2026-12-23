@@ -6,6 +6,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
@@ -42,8 +43,8 @@ func (m budgetMoment) covers(at budgetMoment) bool {
 func (p *contextPage) followBudget() ui.Reader[int] {
 	a, cv := p.a, p.cv
 	shown := ui.NewSignal(cv.budget.tokens)
-	cancel := func() {}
-	ui.OnCleanup(func() { cancel() })
+	var reading asking
+	ui.OnCleanup(reading.drop)
 	now := func() budgetMoment {
 		cv.historyRevision()
 		at := budgetMoment{state: cv.state(), active: fmt.Sprint(cv.history.active)}
@@ -53,26 +54,20 @@ func (p *contextPage) followBudget() ui.Reader[int] {
 		return at
 	}
 	ui.Watch(now, func(at, _ budgetMoment) {
-		if len(cv.history.active) == 0 || cv.budget.at.covers(at) || a.daemon.Backend == nil {
+		if len(cv.history.active) == 0 || cv.budget.at.covers(at) {
 			return
 		}
-		cancel()
-		ctx, stop := context.WithCancel(a.daemon.ctx)
-		cancel = stop
-		go p.readBudget(ctx, at, shown)
+		p.readBudget(reading.next(a.daemon), at, shown)
 	})
 	return shown
 }
 
-func (p *contextPage) readBudget(ctx context.Context, at budgetMoment, shown *ui.Signal[int]) {
-	a, cv := p.a, p.cv
-	report, err := a.daemon.Context(ctx, cv.id)
-	if err != nil {
-		return
-	}
-	a.daemon.post(func() {
-		// [DATA-LOSS] a superseded reading cannot replace a newer one.
-		if ctx.Err() != nil || cv.live.Peek() != at.state {
+func (p *contextPage) readBudget(d *daemon, at budgetMoment, shown *ui.Signal[int]) {
+	cv := p.cv
+	fetch(d, func(daemon Backend, ctx context.Context) (record.Report, error) {
+		return daemon.Context(ctx, cv.id)
+	}, func(report record.Report, err error) {
+		if err != nil || cv.live.Peek() != at.state {
 			return
 		}
 		cv.budget = segmentBudget{at: at, tokens: report.SegmentBudgetTokens}

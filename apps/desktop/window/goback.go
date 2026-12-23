@@ -40,9 +40,9 @@ func (a *App) editMessage(it *timeline.Item) {
 // promptBack sends p in place of the earlier message picked. A refused one
 // goes back into the composer with the pick, unless the person went on. It
 // runs off the UI thread.
-func (a *App) promptBack(cv *conversation, p contract.Prompt, back goingBack) {
+func (a *App) promptBack(backend Backend, cv *conversation, p contract.Prompt, back goingBack) {
 	p.Before = string(back.before)
-	err := a.daemon.Prompt(a.daemon.ctx, cv.id, p)
+	err := backend.Prompt(a.daemon.ctx, cv.id, p)
 	a.daemon.post(func() {
 		if err != nil && a.convs.selected.Peek() == cv.id && !ui.Untrack(a.draft.goesBack) && a.draft.Peek() == back.kept && !a.draft.composing() {
 			cv.problem.Set(a.refused(cv, p.Text, err))

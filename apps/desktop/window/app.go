@@ -91,7 +91,9 @@ type App struct {
 	// status is what the Daemon last said about itself, and link how the
 	// connection to it stands.
 	status *ui.Signal[contract.Status]
-	link   *ui.Signal[linkState]
+	// reading is the question for both.
+	reading asking
+	link    *ui.Signal[linkState]
 	// startFailed says the Daemon is gone and the last attempt to start
 	// another failed.
 	startFailed *ui.Signal[bool]
@@ -186,7 +188,7 @@ func New(cfg Config) *App {
 		cfg.Problem = cmp.Or(cfg.Problem, err.Error())
 	}
 	ctx, stop := context.WithCancel(context.Background())
-	d := &daemon{Backend: cfg.Backend, ctx: ctx, post: cfg.Post}
+	d := &daemon{backend: cfg.Backend, ctx: ctx, post: cfg.Post}
 	a := &App{
 		cfg:         cfg,
 		look:        colors,

@@ -35,13 +35,13 @@ func (a *App) forkWhole(id string) {
 // before a message, or all of it with none, and then runs then. Why it could
 // not goes to problem.
 func (a *App) fork(id, before string, problem *ui.Signal[string], then func()) {
-	if a.daemon.Backend == nil || a.forking {
+	if a.forking {
 		// [CONCURRENCY] a double click asks for one conversation, and its second click may come before the Daemon answers the first.
 		return
 	}
 	a.forking = true
-	ask(a.daemon, func(ctx context.Context) (contract.SessionInfo, error) {
-		return a.daemon.Fork(ctx, id, contract.Fork{Before: before})
+	ask(a.daemon, func(daemon Backend, ctx context.Context) (contract.SessionInfo, error) {
+		return daemon.Fork(ctx, id, contract.Fork{Before: before})
 	}, func(info contract.SessionInfo, err error) {
 		a.forking = false
 		if err != nil {

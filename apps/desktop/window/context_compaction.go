@@ -151,12 +151,12 @@ func compactionItems(state *timeline.State) []*timeline.Item {
 // compact compacts the conversation's history now. A refusal shows over the
 // composer, and in the compaction panel while the Context view covers that.
 func (a *App) compact(cv *conversation) {
-	if a.daemon.Backend == nil || cv == nil {
+	if cv == nil {
 		return
 	}
 	cv.clearRefusedCompaction()
-	tell(a.daemon, func(ctx context.Context) error {
-		return a.daemon.Compact(ctx, cv.id)
+	tell(a.daemon, func(daemon Backend, ctx context.Context) error {
+		return daemon.Compact(ctx, cv.id)
 	}, func(err error) {
 		if err != nil {
 			problem := problemOf("The conversation could not be compacted", err)

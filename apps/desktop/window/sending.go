@@ -2,6 +2,7 @@ package window
 
 import (
 	"cmp"
+	"context"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -16,7 +17,8 @@ import (
 // already what is wrong.
 func (a *App) send(kind string) {
 	text := a.draft.Peek()
-	if a.daemon.Backend == nil && strings.TrimSpace(text) != "" {
+	backend, ok := a.daemon.reach()
+	if !ok && strings.TrimSpace(text) != "" {
 		// [DATA-LOSS] nobody would give the message back.
 		if a.problem.Peek() == "" {
 			a.problem.Set(notSent(errNoDaemon))
@@ -25,14 +27,14 @@ func (a *App) send(kind string) {
 	}
 	a.draft.Set("")
 	a.draft.focus()
-	a.submit(kind, text)
+	a.submit(backend, kind, text)
 }
 
 // submit sends one message: the first message of a new conversation creates
 // its Session, a message during a Run is queued as kind, and any other
 // starts a Run, in place of an earlier message when the person picked one.
-func (a *App) submit(kind, text string) {
-	if a.daemon.Backend == nil || strings.TrimSpace(text) == "" {
+func (a *App) submit(backend Backend, kind, text string) {
+	if strings.TrimSpace(text) == "" {
 		return
 	}
 	a.problem.Set("")
@@ -49,27 +51,27 @@ func (a *App) submit(kind, text string) {
 	if back := a.draft.back.Peek(); cv != nil && back.key != "" {
 		a.draft.stayHere()
 		cv.stands.sending = true
-		cv.inOrder(func() { a.promptBack(cv, prompt, back) })
+		cv.inOrder(func() { a.promptBack(backend, cv, prompt, back) })
 		return
 	}
 	if cv != nil && cv.state().Run().Running {
 		cv.scrollToEnd()
-		cv.inOrder(func() { a.queue(cv, contract.Message{Kind: kind, Text: text, Attachments: files}) })
+		cv.inOrder(func() { a.queue(backend, cv, contract.Message{Kind: kind, Text: text, Attachments: files}) })
 		return
 	}
 	if cv == nil {
-		go a.begin(a.workspace.Peek(), prompt, a.started.Peek())
+		go a.begin(backend, a.workspace.Peek(), prompt, a.started.Peek())
 		return
 	}
 	cv.stands.sending = true
 	prompt.After = string(ui.Untrack(cv.shown).Last)
-	cv.inOrder(func() { a.prompt(cv, kind, prompt) })
+	cv.inOrder(func() { a.prompt(backend, cv, kind, prompt) })
 }
 
 // begin creates a Session in workspace and starts its first Run. started is
 // the new conversation the message was sent in. It runs off the UI thread.
-func (a *App) begin(workspace string, p contract.Prompt, started int) {
-	info, err := a.daemon.NewSession(a.daemon.ctx, contract.NewSession{Workspace: workspace})
+func (a *App) begin(backend Backend, workspace string, p contract.Prompt, started int) {
+	info, err := backend.NewSession(a.daemon.ctx, contract.NewSession{Workspace: workspace})
 	if err != nil {
 		a.daemon.post(func() {
 			delete(a.handing.sent, strings.TrimSpace(p.Text))
@@ -87,17 +89,17 @@ func (a *App) begin(workspace string, p contract.Prompt, started int) {
 			a.choose(info.ID)
 		}
 	})
-	err = a.daemon.Prompt(a.daemon.ctx, info.ID, p)
+	err = backend.Prompt(a.daemon.ctx, info.ID, p)
 	a.daemon.post(func() { a.sent(info.ID, p.Text, p.Attachments, err) })
 }
 
 // prompt starts a Run of the conversation. When one goes that the window has
 // not read of yet, the message is queued for it as kind. It runs off the UI
 // thread.
-func (a *App) prompt(cv *conversation, kind string, p contract.Prompt) {
-	err := a.daemon.Prompt(a.daemon.ctx, cv.id, p)
+func (a *App) prompt(backend Backend, cv *conversation, kind string, p contract.Prompt) {
+	err := backend.Prompt(a.daemon.ctx, cv.id, p)
 	if client.IsCode(err, string(models.CodeBusy)) {
-		a.queue(cv, contract.Message{Kind: kind, Text: p.Text, Attachments: p.Attachments})
+		a.queue(backend, cv, contract.Message{Kind: kind, Text: p.Text, Attachments: p.Attachments})
 		return
 	}
 	a.daemon.post(func() { a.sent(cv.id, p.Text, p.Attachments, err) })
@@ -107,20 +109,30 @@ func (a *App) prompt(cv *conversation, kind string, p contract.Prompt) {
 // thread and after the Daemon answered the ones before it, so that it takes
 // them in the order the person sent them.
 func (cv *conversation) inOrder(send func()) {
-	before, done := cv.lastSent, make(chan struct{})
-	cv.lastSent = done
+	turn := cv.takeTurn()
 	go func() {
-		defer close(done)
-		if before != nil {
-			<-before
-		}
+		defer turn()()
 		send()
 	}()
 }
 
+// takeTurn puts a call about the conversation in line behind those the person
+// made before it. The call waits for its turn off the UI thread, and what turn
+// gives lets the next one go.
+func (cv *conversation) takeTurn() (turn func() (done func())) {
+	before, last := cv.lastSent, make(chan struct{})
+	cv.lastSent = last
+	return func() func() {
+		if before != nil {
+			<-before
+		}
+		return func() { close(last) }
+	}
+}
+
 // queue queues a message for the Run in flight. It runs off the UI thread.
-func (a *App) queue(cv *conversation, m contract.Message) {
-	sent, err := a.daemon.Send(a.daemon.ctx, cv.id, m)
+func (a *App) queue(backend Backend, cv *conversation, m contract.Message) {
+	sent, err := backend.Send(a.daemon.ctx, cv.id, m)
 	a.daemon.post(func() {
 		if err == nil && sent.Queued {
 			cv.live.Peek().NoteQueued(models.MessageID(sent.MessageID), cmp.Or(sent.Text, m.Text))
@@ -179,7 +191,7 @@ func (a *App) refused(cv *conversation, text string, err error) string {
 // for nothing, unless the Daemon refused the first.
 func (a *App) abort() {
 	cv := a.convs.current()
-	if cv == nil || a.daemon.Backend == nil {
+	if cv == nil {
 		return
 	}
 	run := cv.live.Peek().Run()
@@ -187,13 +199,13 @@ func (a *App) abort() {
 		return
 	}
 	cv.stopAsked = run.ID
-	go func() {
-		if err := a.daemon.Abort(a.daemon.ctx, cv.id); err != nil {
-			a.daemon.post(func() {
-				cv.problem.Set(problemOf("The task could not be stopped", err))
-				// The stop did not reach the Run, so the next press asks again.
-				cv.stopAsked = ""
-			})
+	tell(a.daemon, func(daemon Backend, ctx context.Context) error {
+		return daemon.Abort(ctx, cv.id)
+	}, func(err error) {
+		if err != nil {
+			cv.problem.Set(problemOf("The task could not be stopped", err))
+			// The stop did not reach the Run, so the next press asks again.
+			cv.stopAsked = ""
 		}
-	}()
+	})
 }

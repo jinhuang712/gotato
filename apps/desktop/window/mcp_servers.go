@@ -3,6 +3,7 @@ package window
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -20,21 +21,22 @@ func (v *mcpView) mcpAction(server contract.MCPServerInfo, target contract.MCPSt
 	v.problem.Set("")
 	v.busy.Peek()[server.Name] = target
 	v.busy.Notify()
-	go func() {
-		info, problem := v.changeConnection(a.daemon.ctx, server, target)
-		a.daemon.post(func() {
-			delete(v.busy.Peek(), server.Name)
-			v.busy.Notify()
-			if problem != "" {
-				v.problem.Set(problem)
-			}
-			if info.Name != "" && info.Disabled != server.Disabled {
-				a.convs.settingsChanged(everyConversation)
-			}
-			v.keep(info)
-			v.reloadMCP()
-		})
-	}()
+	var info contract.MCPServerInfo
+	tell(a.daemon, func(daemon Backend, ctx context.Context) (err error) {
+		info, err = changeConnection(ctx, daemon, server, target)
+		return err
+	}, func(err error) {
+		delete(v.busy.Peek(), server.Name)
+		v.busy.Notify()
+		if err != nil {
+			v.problem.Set(connectionProblem(err))
+		}
+		if info.Name != "" && info.Disabled != server.Disabled {
+			a.convs.settingsChanged(everyConversation)
+		}
+		v.keep(info)
+		v.reloadMCP()
+	})
 }
 
 // keep puts info in the place of the server of its name in the list. The
@@ -47,25 +49,47 @@ func (v *mcpView) keep(info contract.MCPServerInfo) {
 	}
 }
 
-func (v *mcpView) changeConnection(ctx context.Context, server contract.MCPServerInfo, target contract.MCPState) (contract.MCPServerInfo, string) {
+// unconnectedError is why a server could not be connected, which leaves the
+// change of its file made.
+type unconnectedError struct {
+	server string
+	why    error
+}
+
+func (e unconnectedError) Error() string { return "connect " + e.server + ": " + e.why.Error() }
+func (e unconnectedError) Unwrap() error { return e.why }
+
+// connectionProblem says which of the two could not be done: the change of the
+// file, or the connection after it.
+func connectionProblem(err error) string {
+	if unconnected, ok := errors.AsType[unconnectedError](err); ok {
+		return problemOf("Could not connect to "+unconnected.server, unconnected.why)
+	}
+	return problemOf("The server could not be changed", err)
+}
+
+// changeConnection turns a server on or off in the file where target asks for
+// it, and connects one that is to be on. The server it returns is as the last
+// of the two that went left it.
+func changeConnection(ctx context.Context, daemon Backend, server contract.MCPServerInfo, target contract.MCPState) (contract.MCPServerInfo, error) {
 	var saved contract.MCPServerInfo
 	off := target == contract.MCPStateOff
 	if off || server.Disabled {
-		info, err := v.a.daemon.ChangeMCPServer(ctx, server.Name, contract.ChangeMCPServer{Disabled: &off})
+		info, err := daemon.ChangeMCPServer(ctx, server.Name, contract.ChangeMCPServer{Disabled: &off})
 		if err != nil {
-			return saved, problemOf("The server could not be changed", err)
+			return saved, err
 		}
 		if off || info.Disabled {
-			return info, ""
+			return info, nil
 		}
 		saved = info
 	}
-	info, err := v.a.daemon.CheckMCPServer(ctx, server.Name)
+	info, err := daemon.CheckMCPServer(ctx, server.Name)
 	// [FAILURE-CLASS] enabling the server may already have succeeded.
 	if err != nil {
-		return saved, problemOf("Could not connect to "+server.Name, err)
+		return saved, unconnectedError{server.Name, err}
 	}
-	return info, ""
+	return info, nil
 }
 
 // mcpRow keeps the second line for the enabled count or the reason there

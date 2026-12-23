@@ -17,20 +17,18 @@ const retryPause = time.Second
 // Start loads what the Daemon lists and follows its notices until the App
 // closes. Call it once, before the window draws.
 func (a *App) Start() {
-	if a.daemon.Backend == nil {
+	backend, ok := a.daemon.reach()
+	if !ok {
 		return
 	}
 	a.trackSeen()
 	a.reload()
-	go a.listen()
+	go a.listen(backend)
 }
 
 // reload asks the Daemon for its state, its catalog and its Sessions. The
 // calls run off the UI thread and their answers are set on it.
 func (a *App) reload() {
-	if a.daemon.Backend == nil {
-		return
-	}
 	a.reloadState()
 	a.reloadSessions()
 	a.spaces.reload()
@@ -50,20 +48,15 @@ type daemonState struct {
 // reloadState asks the Daemon for its state and for the catalog of the folder
 // that is picked.
 func (a *App) reloadState() {
-	a.daemon.reads++
-	read, workspace := a.daemon.reads, a.workspace.Peek()
-	ask(a.daemon, func(ctx context.Context) (daemonState, error) {
-		status, err := a.daemon.Status(ctx)
+	workspace := a.workspace.Peek()
+	fetch(a.reading.next(a.daemon), func(daemon Backend, ctx context.Context) (daemonState, error) {
+		status, err := daemon.Status(ctx)
 		if err != nil {
 			return daemonState{}, err
 		}
-		catalog, noCatalog := a.daemon.Catalog(ctx, workspace)
+		catalog, noCatalog := daemon.Catalog(ctx, workspace)
 		return daemonState{status, catalog, noCatalog}, nil
 	}, func(state daemonState, err error) {
-		// [CONCURRENCY] an answer that comes after a later question would show the models of another folder.
-		if read != a.daemon.reads {
-			return
-		}
 		if err != nil {
 			a.lost(err)
 			return
@@ -94,7 +87,7 @@ func (a *App) answered(state daemonState) {
 func (a *App) reloadSessions() {
 	a.convs.request++
 	request := a.convs.request
-	ask(a.daemon, a.daemon.Sessions, func(list []contract.SessionInfo, err error) {
+	fetch(a.daemon, Backend.Sessions, func(list []contract.SessionInfo, err error) {
 		// [CONCURRENCY] A late list must not restart the marks of a finished Run.
 		if request != a.convs.request {
 			return
@@ -111,9 +104,9 @@ func (a *App) reloadSessions() {
 
 // listen follows the Daemon's notices. When the connection drops it says
 // so, waits, and loads everything again once the Daemon answers.
-func (a *App) listen() {
+func (a *App) listen(backend Backend) {
 	for a.daemon.ctx.Err() == nil {
-		err := a.daemon.Notices(a.daemon.ctx, func(n contract.Notice) {
+		err := backend.Notices(a.daemon.ctx, func(n contract.Notice) {
 			a.daemon.post(func() { a.noticed(n) })
 		})
 		if a.daemon.ctx.Err() != nil {

@@ -106,13 +106,13 @@ func (d *rulesDraft) cancelPause() {
 func (d *rulesDraft) save() {
 	d.cancelPause()
 	text := d.text.Peek()
-	if d.saving || d.conflict.Peek() || text == d.saved || d.daemon.Backend == nil {
+	if d.saving || d.conflict.Peek() || text == d.saved {
 		return
 	}
 	d.saving, d.sent = true, text
 	change := contract.ChangeWorkspace{Rules: &contract.ChangeRules{From: d.saved, Text: text}}
-	ask(d.daemon, func(ctx context.Context) (contract.WorkspaceInfo, error) {
-		return d.daemon.ChangeWorkspace(ctx, d.id, change)
+	ask(d.daemon, func(daemon Backend, ctx context.Context) (contract.WorkspaceInfo, error) {
+		return daemon.ChangeWorkspace(ctx, d.id, change)
 	}, func(w contract.WorkspaceInfo, err error) { d.answered(text, w, err) })
 }
 
@@ -124,7 +124,8 @@ const closeWait = 2 * time.Second
 // way has not saved yet, and waits for it, as the window closes. What the Daemon
 // does not take, as in a conflict, is kept for the next time the window opens.
 func (s *spaceState) keepRules() {
-	if s.a.daemon.Backend == nil {
+	backend, ok := s.a.daemon.reach()
+	if !ok {
 		return
 	}
 	// [LIVENESS] a Daemon that does not answer cannot keep the window from closing.
@@ -138,7 +139,7 @@ func (s *spaceState) keepRules() {
 		}
 	}
 	for id, d := range s.rules {
-		d.keep(ctx)
+		d.keep(ctx, backend)
 		delete(left, id)
 		if d.dirty() {
 			// [DATA-LOSS] nobody asks the person which text wins once the window is gone.
@@ -152,17 +153,17 @@ func (s *spaceState) keepRules() {
 }
 
 // keep saves at once what the pause or a save under way has not saved yet.
-func (d *rulesDraft) keep(ctx context.Context) {
+func (d *rulesDraft) keep(ctx context.Context, backend Backend) {
 	d.cancelPause()
 	if !d.dirty() || d.conflict.Peek() {
 		return
 	}
 	change := &contract.ChangeRules{From: d.saved, Text: d.text.Peek()}
-	_, err := d.daemon.ChangeWorkspace(ctx, d.id, contract.ChangeWorkspace{Rules: change})
+	_, err := backend.ChangeWorkspace(ctx, d.id, contract.ChangeWorkspace{Rules: change})
 	if d.saving && client.IsCode(err, codeConflict) {
 		// The save under way reached the file first.
 		change.From = d.sent
-		_, err = d.daemon.ChangeWorkspace(ctx, d.id, contract.ChangeWorkspace{Rules: change})
+		_, err = backend.ChangeWorkspace(ctx, d.id, contract.ChangeWorkspace{Rules: change})
 	}
 	if err == nil {
 		d.saved = change.Text
@@ -201,10 +202,7 @@ const (
 // resolve ends a conflict of the rules. The file's text is read again
 // first, since the Agent may have changed it once more.
 func (d *rulesDraft) resolve(answer rulesAnswer) {
-	if d.daemon.Backend == nil {
-		return
-	}
-	ask(d.daemon, d.daemon.Workspaces, func(list contract.WorkspaceList, err error) {
+	ask(d.daemon, Backend.Workspaces, func(list contract.WorkspaceList, err error) {
 		if err != nil {
 			d.failed.Set(sentence("The rules could not be read: " + reasonOf(err)))
 			return

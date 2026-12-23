@@ -165,9 +165,6 @@ func (a *App) followRunning() {
 		ui.Watch(a.anyRunning, func(running, _ bool) { show(running) })
 	}
 	ui.WatchFunc(a.convs.sessions.Get, func(list, _ []contract.SessionInfo) {
-		if a.daemon.Backend == nil {
-			return
-		}
 		for _, s := range list {
 			if s.Running {
 				a.convs.followNow(s.ID)
@@ -183,6 +180,10 @@ func (a *App) followRunning() {
 // when the window has none: as the person opens it, or as the list says it
 // runs while the person never opened it.
 func (c *conversations) followNow(id string) {
+	backend, ok := c.daemon.reach()
+	if !ok {
+		return
+	}
 	cv, ok := c.byID[id]
 	if !ok {
 		cv = newConversation(id, func() {})
@@ -190,7 +191,7 @@ func (c *conversations) followNow(id string) {
 		c.followed.Update(func(n int) int { return n + 1 })
 	}
 	if cv.feed == nil {
-		c.follow(cv)
+		c.follow(cv, backend)
 	}
 }
 

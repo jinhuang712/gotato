@@ -24,7 +24,7 @@ type feed struct {
 // follow starts to read the conversation's Events, until its stop is called.
 // They reach the UI thread in batches, so that a burst of deltas redraws
 // once, and the history in one batch, so that a long conversation opens whole.
-func (c *conversations) follow(cv *conversation) {
+func (c *conversations) follow(cv *conversation, backend Backend) {
 	ctx, stop := context.WithCancel(c.daemon.ctx)
 	f := &feed{reading: true, anew: true}
 	cv.stop, cv.feed = stop, f
@@ -46,7 +46,7 @@ func (c *conversations) follow(cv *conversation) {
 		}
 	}
 	go func() {
-		err := c.daemon.Watch(ctx, cv.id, Watcher{
+		err := backend.Watch(ctx, cv.id, Watcher{
 			Apply:    func(e core.Event) { deliver(func() { f.inbox = append(f.inbox, e) }) },
 			CaughtUp: func() { deliver(func() { f.reading = false }) },
 			Reset:    func() { deliver(func() { f.inbox, f.reading, f.anew = nil, true, true }) },

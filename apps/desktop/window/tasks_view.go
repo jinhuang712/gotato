@@ -111,17 +111,14 @@ func (v *tasksView) dismiss() bool {
 
 // read follows the outputs that show, until the page closes.
 func (v *tasksView) read() {
-	if v.daemon.Backend == nil {
+	backend, ok := v.daemon.reach()
+	if !ok {
 		return
 	}
 	ctx, stop := context.WithCancel(v.daemon.ctx)
-	v.reader = newTaskReader(v.daemon.TaskOutput, func(key logKey, now logShown) {
-		v.daemon.post(func() {
-			// A read that ends after the page closed says nothing any more.
-			if ctx.Err() == nil {
-				v.log(key).Set(now)
-			}
-		})
+	d := v.daemon.within(ctx)
+	v.reader = newTaskReader(backend.TaskOutput, func(key logKey, now logShown) {
+		d.answer(func() { v.log(key).Set(now) })
 	})
 	ui.OnCleanup(stop)
 	ui.Effect(func() { v.reader.follow(v.wants()) })

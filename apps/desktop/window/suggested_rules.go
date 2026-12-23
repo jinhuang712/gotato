@@ -53,7 +53,7 @@ func newSuggestedRules(a *App) suggestedRules {
 func (r *suggestedRules) reloadSuggested() {
 	r.asks++
 	asked := r.asks
-	ask(r.a.daemon, r.waitingRules, func(list []contract.RuleProposal, err error) {
+	fetch(r.a.daemon, waitingRules(), func(list []contract.RuleProposal, err error) {
 		// [LIMITATION] suggestions that could not be read stay as they were, and are asked for again with the next notice: nobody waits for them.
 		if err == nil && asked == r.asks {
 			r.setSuggested(list)
@@ -63,15 +63,16 @@ func (r *suggestedRules) reloadSuggested() {
 
 // waitingRules reads the suggestions that wait, oldest first, and none while
 // the person has the feature turned off.
-func (r *suggestedRules) waitingRules(ctx context.Context) ([]contract.RuleProposal, error) {
-	a := r.a
-	features, err := a.daemon.Experimental(ctx)
-	if err != nil || !features.Flags.Remember {
-		return nil, err
+func waitingRules() daemonCall[[]contract.RuleProposal] {
+	return func(daemon Backend, ctx context.Context) ([]contract.RuleProposal, error) {
+		features, err := daemon.Experimental(ctx)
+		if err != nil || !features.Flags.Remember {
+			return nil, err
+		}
+		waiting, err := daemon.RuleProposals(ctx, contract.ProposalStatusPending)
+		slices.SortStableFunc(waiting.Proposals, func(x, y contract.RuleProposal) int { return x.CreatedAt.Compare(y.CreatedAt) })
+		return waiting.Proposals, err
 	}
-	waiting, err := a.daemon.RuleProposals(ctx, contract.ProposalStatusPending)
-	slices.SortStableFunc(waiting.Proposals, func(x, y contract.RuleProposal) int { return x.CreatedAt.Compare(y.CreatedAt) })
-	return waiting.Proposals, err
 }
 
 // setSuggested takes the suggestions that wait. The card keeps the one it
@@ -143,8 +144,8 @@ func (r *suggestedRules) followSuggestion() {
 // tasks under way go on without.
 func (r *suggestedRules) approveSuggestion() {
 	a := r.a
-	r.answerSuggestion("The rule could not be saved", func(ctx context.Context, id string) error {
-		_, err := a.daemon.ApproveRuleProposal(ctx, id, contract.ApproveProposal{})
+	r.answerSuggestion("The rule could not be saved", func(daemon Backend, ctx context.Context, id string) error {
+		_, err := daemon.ApproveRuleProposal(ctx, id, contract.ApproveProposal{})
 		return err
 	}, func(p suggestion) {
 		a.convs.settingsChanged(func(cv *conversation) bool {
@@ -155,8 +156,8 @@ func (r *suggestedRules) approveSuggestion() {
 
 // dismissSuggestion puts the suggestion shown away.
 func (r *suggestedRules) dismissSuggestion() {
-	r.answerSuggestion("The suggestion could not be dismissed", func(ctx context.Context, id string) error {
-		_, err := r.a.daemon.DismissRuleProposal(ctx, id)
+	r.answerSuggestion("The suggestion could not be dismissed", func(daemon Backend, ctx context.Context, id string) error {
+		_, err := daemon.DismissRuleProposal(ctx, id)
 		return err
 	}, func(suggestion) {})
 }
@@ -164,7 +165,7 @@ func (r *suggestedRules) dismissSuggestion() {
 // answerSuggestion gives the Daemon an answer to the suggestion shown, whose
 // place the next one takes, or says what failed. taken follows an answer the
 // Daemon took.
-func (r *suggestedRules) answerSuggestion(failed string, answer func(ctx context.Context, id string) error, taken func(suggestion)) {
+func (r *suggestedRules) answerSuggestion(failed string, answer func(daemon Backend, ctx context.Context, id string) error, taken func(suggestion)) {
 	a := r.a
 	now := ui.Untrack(r.suggestionNow)
 	// [IMPORTANT] the next suggestion comes under the pointer, so the second click of a double click would answer one nobody has read.
@@ -174,8 +175,8 @@ func (r *suggestedRules) answerSuggestion(failed string, answer func(ctx context
 	r.answering = true
 	r.problem.Set("")
 	a.draft.focus()
-	tell(a.daemon, func(ctx context.Context) error {
-		return answer(ctx, now.ID)
+	tell(a.daemon, func(daemon Backend, ctx context.Context) error {
+		return answer(daemon, ctx, now.ID)
 	}, func(err error) {
 		r.answering = false
 		if err != nil {

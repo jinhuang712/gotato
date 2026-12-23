@@ -26,10 +26,8 @@ type searching struct {
 	by     *ui.Signal[string]
 	found  *ui.Signal[searchFound]
 	filter *ui.Signal[searchFilter]
-	// asked counts the searches sent, so that the answer to one the person
-	// typed past is dropped, and cancel ends the one in flight.
-	asked  int
-	cancel context.CancelFunc
+	// asking is the search in flight, which ends as the person types on.
+	asking asking
 	// clock runs the pause, and stop ends the pause that waits.
 	clock *ui.Context
 	stop  func()
@@ -88,7 +86,7 @@ func (s *searching) keys() {
 func (s *searching) typed() {
 	s.wait()
 	if strings.TrimSpace(s.text.Peek()) == "" {
-		s.drop()
+		s.asking.drop()
 		s.found.Set(searchFound{})
 		return
 	}
@@ -105,42 +103,23 @@ func (s *searching) wait() {
 	}
 }
 
-// drop ends the search in flight, whose answer then changes nothing.
-func (s *searching) drop() {
-	s.asked++
-	if s.cancel != nil {
-		s.cancel()
-		s.cancel = nil
-	}
-}
-
 // run asks the Daemon for the text of the field, said by the one
 // chosen. What was found before stays until the answer comes.
 func (s *searching) run() {
 	s.wait()
 	text, by := strings.TrimSpace(s.text.Peek()), s.by.Peek()
-	if text == "" || s.a.daemon.Backend == nil {
+	if text == "" {
 		return
 	}
-	s.drop()
-	asked := s.asked
-	ctx, cancel := context.WithCancel(s.a.daemon.ctx)
-	s.cancel = cancel
-	go func() {
-		result, err := s.a.daemon.Search(ctx, contract.SearchQuery{Text: text, By: by})
-		s.a.daemon.post(func() {
-			if asked != s.asked {
-				return
-			}
-			s.cancel = nil
-			cancel()
-			found := searchFound{text: text, by: by, sessions: result.Sessions}
-			if err != nil {
-				found = searchFound{text: text, by: by, failed: reasonOf(err)}
-			}
-			s.found.Set(found)
-		})
-	}()
+	fetch(s.asking.next(s.a.daemon), func(daemon Backend, ctx context.Context) (contract.SearchResult, error) {
+		return daemon.Search(ctx, contract.SearchQuery{Text: text, By: by})
+	}, func(result contract.SearchResult, err error) {
+		found := searchFound{text: text, by: by, sessions: result.Sessions}
+		if err != nil {
+			found = searchFound{text: text, by: by, failed: reasonOf(err)}
+		}
+		s.found.Set(found)
+	})
 }
 
 // openFound opens a conversation the search found, at the message or reply

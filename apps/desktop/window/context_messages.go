@@ -2,7 +2,6 @@ package window
 
 import (
 	"context"
-	"errors"
 	"strconv"
 	"strings"
 
@@ -44,18 +43,16 @@ type requestMessages struct {
 func (p *contextPage) followMessages() {
 	cv := p.cv
 	result := ui.NewSignal[*requestMessages](nil)
-	cancel := func() {}
-	ui.OnCleanup(func() { cancel() })
+	var reading asking
+	ui.OnCleanup(reading.drop)
 	load := func(at messagesHead) {
-		cancel()
+		reading.drop()
 		if cached := cv.contextMessages; cached != nil && cached.at == at {
 			result.Set(cached)
 			return
 		}
 		result.Set(nil)
-		ctx, stop := context.WithCancel(p.a.daemon.ctx)
-		cancel = stop
-		go p.loadMessages(ctx, at, result)
+		p.loadMessages(reading.next(p.a.daemon), at, result)
 	}
 	ui.Watch(func() messagesHead { return messagesAt(cv.state()) }, func(at, _ messagesHead) { load(at) })
 	ui.DynamicOn(result.Get, func(r *requestMessages) {
@@ -63,28 +60,25 @@ func (p *contextPage) followMessages() {
 	})
 }
 
-func (p *contextPage) loadMessages(ctx context.Context, at messagesHead, shown *ui.Signal[*requestMessages]) {
-	a, cv := p.a, p.cv
-	result := &requestMessages{at: at}
-	if a.daemon.Backend == nil {
-		result.err = errors.New("the Daemon is unavailable")
-	} else {
-		report, err := a.daemon.Context(ctx, cv.id)
-		result.err = err
-		if err == nil {
-			result.rows = contextMessageRows(report)
-			result.beforeCompaction = report.CompactionPending
+// loadMessages is an ask and no fetch: the pane has room for nothing but the
+// preview, so it says why there is none.
+func (p *contextPage) loadMessages(d *daemon, at messagesHead, shown *ui.Signal[*requestMessages]) {
+	cv := p.cv
+	ask(d, func(daemon Backend, ctx context.Context) (*requestMessages, error) {
+		report, err := daemon.Context(ctx, cv.id)
+		if err != nil {
+			return nil, err
 		}
-	}
-	a.daemon.post(func() {
-		// [DATA-LOSS] a superseded request cannot replace a newer preview.
-		if ctx.Err() != nil || messagesAt(cv.live.Peek()) != at {
-			return
+		return &requestMessages{at: at, rows: contextMessageRows(report), beforeCompaction: report.CompactionPending}, nil
+	}, func(read *requestMessages, err error) {
+		switch {
+		case messagesAt(cv.live.Peek()) != at:
+		case err != nil:
+			shown.Set(&requestMessages{at: at, err: err})
+		default:
+			cv.contextMessages = read
+			shown.Set(read)
 		}
-		if result.err == nil {
-			cv.contextMessages = result
-		}
-		shown.Set(result)
 	})
 }
 

@@ -118,11 +118,11 @@ func (a *App) removeQueued(id models.MessageID) {
 // the conversation and the text to then.
 func (a *App) withdraw(id models.MessageID, then func(session, text string)) {
 	cv := a.convs.current()
-	if cv == nil || a.daemon.Backend == nil {
+	if cv == nil {
 		return
 	}
-	ask(a.daemon, func(ctx context.Context) (contract.Withdrawn, error) {
-		return a.daemon.Withdraw(ctx, cv.id, string(id))
+	ask(a.daemon, func(daemon Backend, ctx context.Context) (contract.Withdrawn, error) {
+		return daemon.Withdraw(ctx, cv.id, string(id))
 	}, func(back contract.Withdrawn, err error) {
 		switch {
 		case err == nil:

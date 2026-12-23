@@ -9,19 +9,16 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// An answer of the Daemon reaches the window through post alone, and a call
-// ends with the window.
+// An answer of the Daemon reaches the window through post alone.
 func TestAnswersComeThroughPost(t *testing.T) {
 	refused := errors.New("refused")
-	ctx, stop := context.WithCancel(t.Context())
-	stop()
 	posts := make(chan func(), 1)
-	d := &daemon{Backend: &fakeDaemon{}, ctx: ctx, post: func(fn func()) { posts <- fn }}
+	d := &daemon{backend: &fakeDaemon{}, ctx: t.Context(), post: func(fn func()) { posts <- fn }}
 
 	var answer string
 	var problem error
 	answered := false
-	ask(d, func(ctx context.Context) (string, error) { return "four", ctx.Err() }, func(got string, err error) {
+	ask(d, func(Backend, context.Context) (string, error) { return "four", nil }, func(got string, err error) {
 		answer, problem, answered = got, err, true
 	})
 	take := <-posts
@@ -29,11 +26,11 @@ func TestAnswersComeThroughPost(t *testing.T) {
 		t.Fatal("the answer was taken before the UI thread ran it")
 	}
 	take()
-	if answer != "four" || !errors.Is(problem, context.Canceled) {
-		t.Fatalf("ask gave %q and %v, want the answer and the window's end", answer, problem)
+	if answer != "four" || problem != nil {
+		t.Fatalf("ask gave %q and %v, want the answer", answer, problem)
 	}
 
-	tell(d, func(context.Context) error { return refused }, func(err error) { problem = err })
+	tell(d, func(Backend, context.Context) error { return refused }, func(err error) { problem = err })
 	take = <-posts
 	if errors.Is(problem, refused) {
 		t.Fatal("the refusal was taken before the UI thread ran it")
@@ -41,6 +38,24 @@ func TestAnswersComeThroughPost(t *testing.T) {
 	take()
 	if !errors.Is(problem, refused) {
 		t.Fatalf("tell gave %v, want the refusal", problem)
+	}
+}
+
+// A call ends with what asked it, as the window or a page of it, and an answer
+// that comes later is dropped.
+func TestAnAnswerAfterTheEndIsDropped(t *testing.T) {
+	ctx, stop := context.WithCancel(t.Context())
+	posts := make(chan func(), 1)
+	d := (&daemon{backend: &fakeDaemon{}, ctx: t.Context(), post: func(fn func()) { posts <- fn }}).within(ctx)
+	ended := false
+	fetch(d, func(_ Backend, ctx context.Context) (string, error) {
+		<-ctx.Done()
+		return "late", nil
+	}, func(string, error) { ended = true })
+	stop()
+	(<-posts)()
+	if ended {
+		t.Error("the answer was taken after what asked was gone")
 	}
 }
 

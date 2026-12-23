@@ -86,12 +86,9 @@ func (m *modelsView) missingModels() missing {
 // loadProvider asks the Daemon for a provider's models.
 func (m *modelsView) loadProvider(id string) {
 	a := m.a
-	if a.daemon.Backend == nil {
-		return
-	}
 	m.loading[id] = true
-	ask(a.daemon, func(ctx context.Context) (contract.ProviderModels, error) {
-		return a.daemon.Provider(ctx, id)
+	fetch(a.daemon, func(daemon Backend, ctx context.Context) (contract.ProviderModels, error) {
+		return daemon.Provider(ctx, id)
 	}, func(models contract.ProviderModels, err error) {
 		again := m.again[id]
 		delete(m.loading, id)
@@ -116,11 +113,8 @@ func (m *modelsView) loadProvider(id string) {
 // provider about, when it is not "", let go so that they are read again,
 // and each of after runs; when it failed, the page says what could not be
 // done, beside about.
-func (m *modelsView) change(failed, about string, do func(ctx context.Context) error, after ...func()) {
+func (m *modelsView) change(failed, about string, do func(daemon Backend, ctx context.Context) error, after ...func()) {
 	a := m.a
-	if a.daemon.Backend == nil {
-		return
-	}
 	m.fail("", "")
 	tell(a.daemon, do, func(err error) {
 		if err != nil {
@@ -140,8 +134,8 @@ func (m *modelsView) change(failed, about string, do func(ctx context.Context) e
 // refreshCatalog fetches the catalog again on the Daemon.
 func (m *modelsView) refreshCatalog() {
 	workspace := m.a.workspace.Peek()
-	m.change("The catalog could not be refreshed", "", func(ctx context.Context) error {
-		_, err := m.a.daemon.RefreshCatalog(ctx, workspace)
+	m.change("The catalog could not be refreshed", "", func(daemon Backend, ctx context.Context) error {
+		_, err := daemon.RefreshCatalog(ctx, workspace)
 		return err
 	})
 }

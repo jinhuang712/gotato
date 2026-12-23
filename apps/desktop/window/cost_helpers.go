@@ -38,32 +38,21 @@ func helperCostOf(helpers []contract.Helper) helperCost {
 // opens, at every request of the conversation and once its Run settled. The last
 // one known stands until the next arrives, and when that fails.
 func followHelpers(d *daemon, cv *conversation, requests func() int) {
-	if d.Backend == nil {
-		return
-	}
-	cancel := func() {}
-	ui.OnCleanup(func() { cancel() })
+	var reading asking
+	ui.OnCleanup(reading.drop)
 	type moment struct {
 		requests int
 		running  bool
 	}
 	now := func() moment { return moment{requests(), cv.state().Run().Running} }
 	ui.Watch(now, func(moment, moment) {
-		cancel()
-		ctx, stop := context.WithCancel(d.ctx)
-		cancel = stop
-		go func() {
-			helpers, err := d.Helpers(ctx, cv.id)
-			if err != nil {
-				return
+		fetch(reading.next(d), func(daemon Backend, ctx context.Context) ([]contract.Helper, error) {
+			return daemon.Helpers(ctx, cv.id)
+		}, func(helpers []contract.Helper, err error) {
+			if err == nil {
+				cv.helpers.Set(helperCostOf(helpers))
 			}
-			d.post(func() {
-				// [DATA-LOSS] a superseded reading cannot replace a newer one.
-				if ctx.Err() == nil {
-					cv.helpers.Set(helperCostOf(helpers))
-				}
-			})
-		}()
+		})
 	})
 }
 
