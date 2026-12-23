@@ -115,7 +115,7 @@ func (a *App) setPin(id string, on bool) {
 		pinned = map[string]time.Time{}
 	}
 	if on {
-		pinned[id] = a.cfg.Now()
+		pinned[id] = a.now()
 	} else {
 		delete(pinned, id)
 	}

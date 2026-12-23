@@ -23,8 +23,8 @@ type progressView struct {
 	a      *App
 	report *ui.Memo[plan]
 	plans  *ui.Memo[[]timeline.Plan]
-	// now is the time that the days of the plans are counted from.
-	now ui.Reader[time.Time]
+	// today is the time that the days of the plans are counted from.
+	today ui.Reader[time.Time]
 	// part is the part shown, and open the Number of the plan that is open in
 	// each, 0 for none.
 	part *ui.Signal[int]
@@ -34,7 +34,7 @@ type progressView struct {
 func (a *App) newProgressView() *progressView {
 	v := &progressView{
 		a: a, report: ui.NewMemoFunc(a.convs.plan, samePlan), plans: ui.NewMemoFunc(a.convs.earlierPlans, samePlans),
-		now: a.followDay(), part: ui.NewSignal(progressCurrent),
+		today: a.now.followDay(), part: ui.NewSignal(progressCurrent),
 	}
 	for i := range v.open {
 		v.open[i] = ui.NewSignal(uint64(0))
@@ -49,23 +49,6 @@ func (a *App) newProgressView() *progressView {
 // reported, after which it does not change.
 func samePlans(x, y []timeline.Plan) bool {
 	return slices.EqualFunc(x, y, func(p, q timeline.Plan) bool { return p.Number == q.Number && p.At.Equal(q.At) })
-}
-
-// followDay is the present time as of the last midnight that passed.
-func (a *App) followDay() ui.Reader[time.Time] {
-	c := ui.Current()
-	now := ui.NewSignal(a.cfg.Now())
-	cancel := func() {}
-	ui.OnCleanup(func() { cancel() })
-	var wait func()
-	wait = func() {
-		cancel = c.After(untilMidnight(a.cfg.Now()), func() {
-			now.Set(a.cfg.Now())
-			wait()
-		})
-	}
-	wait()
-	return now
 }
 
 func (v *progressView) inHistory() bool { return v.part.Get() == progressHistory }

@@ -130,22 +130,6 @@ func (v *taskCard) followTasks() {
 	v.tasksHere = ui.NewMemoFunc(func() []contract.TaskInfo { return tasksOf(v.a.tasks.Get(), v.a.convs.currentID()) }, slices.Equal)
 }
 
-// everySecond is the window's clock, set once a second for as long as the
-// component calling it lasts: a running task's time counts on by it.
-func (a *App) everySecond() ui.Reader[time.Time] {
-	c := ui.Current()
-	now := ui.NewSignal(a.cfg.Now())
-	var cancel func()
-	var tick func()
-	tick = func() {
-		now.Set(a.cfg.Now())
-		cancel = c.After(time.Second, tick)
-	}
-	cancel = c.After(time.Second, tick)
-	ui.OnCleanup(func() { cancel() })
-	return now
-}
-
 // took writes how long a task ran, and "0s" under a second, which seconds
 // writes as nothing.
 func took(d time.Duration) string {
@@ -162,7 +146,7 @@ func (v *taskCard) taskTime(t contract.TaskInfo) func() string {
 		text := took(t.EndedAt.Sub(t.StartedAt))
 		return func() string { return text }
 	}
-	now := v.a.everySecond()
+	now := v.a.now.everySecond()
 	return func() string { return took(now.Get().Sub(t.StartedAt)) }
 }
 

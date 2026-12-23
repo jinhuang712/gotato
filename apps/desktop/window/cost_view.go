@@ -150,7 +150,7 @@ func (v *costView) sum() string {
 func (v *costView) moment() string {
 	const running = "Cumulative"
 	if r, on := v.under(); on {
-		return running + " · " + v.series.Get().clock(r, v.a.zone())
+		return running + " · " + v.series.Get().clock(r, v.a.now.zone())
 	}
 	return running
 }

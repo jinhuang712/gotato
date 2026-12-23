@@ -41,7 +41,7 @@ func newCompactSizes(a *App) compactSizes {
 // since the Daemon reads the stored conversations to answer.
 func (c *compactSizes) follow() {
 	a := c.a
-	opened := a.cfg.Now()
+	opened := a.now()
 	// The end is read by its time: a short Run may start and end before the window looks.
 	ended := func() time.Time {
 		if cv := a.convs.current(); cv != nil {
@@ -50,7 +50,7 @@ func (c *compactSizes) follow() {
 		return time.Time{}
 	}
 	ui.Watch(ended, func(at, _ time.Time) {
-		if at.After(opened) && a.prefs.Peek().SuggestSize && a.cfg.Now().Sub(c.asked) >= sizesEvery {
+		if at.After(opened) && a.prefs.Peek().SuggestSize && a.now().Sub(c.asked) >= sizesEvery {
 			c.load()
 		}
 	})
@@ -66,7 +66,7 @@ func (c *compactSizes) load() {
 	read := a.daemon.SoftCeilings
 	if a.prefs.Peek().SuggestSize {
 		read = a.daemon.SuggestSoftCeilings
-		c.asked = a.cfg.Now()
+		c.asked = a.now()
 	}
 	c.read(read)
 }

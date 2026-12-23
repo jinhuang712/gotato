@@ -213,7 +213,7 @@ func (v *costView) paintSumCursor(p *ui.Painter, r ui.Rect) {
 func (v *costView) paintBars(p *ui.Painter, r, box ui.Rect) {
 	plot := v.plot.Peek()
 	v.a.paintValues(p, r, amountTicks(plot.bars, costBarTicks))
-	v.a.paintAxis(p, r, box, plot.labels(r.W, v.a.zone()))
+	v.a.paintAxis(p, r, box, plot.labels(r.W, v.a.now.zone()))
 	for _, place := range plot.columns(r.W) {
 		v.paintBar(p, r, place)
 	}

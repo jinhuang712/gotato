@@ -133,7 +133,7 @@ func (r *suggestedRules) turnSuggestion(by int) {
 // ends what is said of the one before it.
 func (r *suggestedRules) followSuggestion() {
 	ui.Watch(func() string { return r.suggestionNow().ID }, func(_, _ string) {
-		r.shownAt = r.a.cfg.Now()
+		r.shownAt = r.a.now()
 		r.problem.Set("")
 	})
 }
@@ -167,7 +167,7 @@ func (r *suggestedRules) answerSuggestion(failed string, answer func(ctx context
 	a := r.a
 	now := ui.Untrack(r.suggestionNow)
 	// [IMPORTANT] the next suggestion comes under the pointer, so the second click of a double click would answer one nobody has read.
-	if now.ID == "" || r.answering || a.cfg.Now().Sub(r.shownAt) < suggestionRest {
+	if now.ID == "" || r.answering || a.now().Sub(r.shownAt) < suggestionRest {
 		return
 	}
 	r.answering = true

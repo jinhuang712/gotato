@@ -36,17 +36,17 @@ func planDays(plans []timeline.Plan, zone *time.Location) []planDay {
 func (v *progressView) history(place *ui.ScrollState, width func() float32) {
 	list := v.list(progressHistory, width)
 	v.keepsPlace(place, list, func(at int) float32 {
-		return float32(at)*historyRow + float32(len(planDays(v.plans.Get()[:at+1], v.a.zone())))*(historyHead+historyOver)
+		return float32(at)*historyRow + float32(len(planDays(v.plans.Get()[:at+1], v.a.now.zone())))*(historyHead+historyOver)
 	})
 	v.historyBar()
-	days := func() []planDay { return planDays(v.plans.Get(), v.a.zone()) }
+	days := func() []planDay { return planDays(v.plans.Get(), v.a.now.zone()) }
 	ui.For(days, func(d planDay) string { return d.date }, func(d planDay) {
 		ui.Row().Style(s.Height(historyHead), s.NoShrink(true), s.Margin(historyOver-gapLoose, 0, 0, 0)).Children(func() {
-			ui.Text(func() string { return dayText(d.at, v.now.Get()) }).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.TextColor(v.a.look.text2), s.SingleLine(true))
+			ui.Text(func() string { return dayText(d.at, v.today.Get()) }).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.TextColor(v.a.look.text2), s.SingleLine(true))
 		})
 		ui.Column().Style(s.NoShrink(true), s.Margin(-gapLoose, 0, 0, 0)).Children(func() {
 			v.plansOf(func() []timeline.Plan {
-				return slices.DeleteFunc(slices.Clone(v.plans.Get()), func(p timeline.Plan) bool { return dateOf(p.At, v.a.zone()) != d.date })
+				return slices.DeleteFunc(slices.Clone(v.plans.Get()), func(p timeline.Plan) bool { return dateOf(p.At, v.a.now.zone()) != d.date })
 			}, list)
 		})
 	})

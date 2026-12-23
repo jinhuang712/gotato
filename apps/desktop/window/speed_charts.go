@@ -99,7 +99,7 @@ func (v *speedView) paint(p *ui.Painter, r, box ui.Rect, c speedChart) {
 	plot := v.plot.Peek()
 	v.a.paintValues(p, r, plot.scale[c.metric].Ticks(speedTicks))
 	if c.room.foot == trendAxisFoot {
-		v.a.paintAxis(p, r, box, plot.labels(r.W, v.a.zone()))
+		v.a.paintAxis(p, r, box, plot.labels(r.W, v.a.now.zone()))
 	}
 	v.paintLines(p, r, c)
 	if plot.byTime {

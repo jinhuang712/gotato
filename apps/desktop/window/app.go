@@ -67,6 +67,8 @@ type App struct {
 	// kit builds the parts of the views, in the look every view draws with.
 	kit
 	cfg Config
+	// now is the clock the window tells the time by.
+	now clock
 	// daemon is how the window asks the Daemon, and stop ends every call.
 	daemon daemon
 	stop   context.CancelFunc
@@ -209,6 +211,7 @@ func New(cfg Config) *App {
 		back:        ui.NewSignal(goingBack{}),
 		prefs:       newPreferences(cfg.PrefsPath),
 	}
+	a.now = func() time.Time { return a.cfg.Now() }
 	a.initViews()
 	return a
 }
@@ -230,7 +233,7 @@ func (a *App) initViews() {
 	a.compose = newComposerView(a)
 	a.thumbs = newThumbs(a.daemon.ctx, a.cfg.Preview, a.daemon.post)
 	a.lift = newLifting(a)
-	a.usage = newUsage(func() time.Time { return a.cfg.Now() }, a.convs.current, a.catalog)
+	a.usage = newUsage(a.now, a.convs.current, a.catalog)
 	a.used = newLedgerView(a)
 	a.cards = newCardsView(a)
 	a.files = newFilesView(a)

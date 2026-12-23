@@ -210,7 +210,7 @@ func (s *searching) placeItems(m *letterMenu) {
 	f := s.filter.Peek()
 	used := map[ui.Key]bool{ui.KeyA: true}
 	m.Item("All places", ui.KeyA).Radio(!f.placed).OnClick(func() { s.setFilter(func(f *searchFilter) { f.placed, f.place = false, "" }) })
-	listed := slices.DeleteFunc(s.foundListed(), func(x contract.SessionFound) bool { return !f.timely(x.Session, s.a.cfg.Now()) })
+	listed := slices.DeleteFunc(s.foundListed(), func(x contract.SessionFound) bool { return !f.timely(x.Session, s.a.now()) })
 	places := placesOf(listed)
 	if f.placed && !slices.ContainsFunc(places, func(p foundPlace) bool { return p.dir == f.place }) {
 		places = append(places, foundPlace{dir: f.place})

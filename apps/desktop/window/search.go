@@ -188,7 +188,7 @@ func (s *searching) openFirst() {
 // still holds, each with the list's facts of it, which are newer. A binding
 // that calls it follows both.
 func (s *searching) foundShown() []contract.SessionFound {
-	return s.filter.Get().apply(s.foundListed(), s.a.cfg.Now())
+	return s.filter.Get().apply(s.foundListed(), s.a.now())
 }
 
 // foundListed is what the Daemon found that the list still holds, each with

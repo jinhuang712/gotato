@@ -80,7 +80,7 @@ func (a *App) toolWords(cv *conversation, id string, t *timeline.ToolCall, open 
 		}, func() { a.toolTarget(cv, id, t, soft) })
 		meta := s.Of(s.FontSize(sizeCaption), soft, s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
 		ui.Show(func() bool { return state() == timeline.ToolRunning && !t.Started.IsZero() }, func() {
-			ui.Text(a.ticking(func() time.Time { return t.Started })).Style(meta)
+			ui.Text(a.now.ticking(func() time.Time { return t.Started })).Style(meta)
 		}, func() {
 			fact := func() string {
 				cv.state()

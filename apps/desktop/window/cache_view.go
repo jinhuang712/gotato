@@ -98,7 +98,7 @@ func (v *cacheView) moment() string {
 	if !on {
 		return ""
 	}
-	clock := v.shown.Get().clock(r, v.a.zone())
+	clock := v.shown.Get().clock(r, v.a.now.zone())
 	if r.missed {
 		return clock + " · " + missText(r)
 	}

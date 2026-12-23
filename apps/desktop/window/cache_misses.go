@@ -32,7 +32,7 @@ func (v *cacheView) missList(charts ui.Element) {
 				return
 			}
 			for _, r := range slices.Backward(shown.missed) {
-				v.missRow(r, shown.clock(r, v.a.zone())).OnClick(func() {
+				v.missRow(r, shown.clock(r, v.a.now.zone())).OnClick(func() {
 					v.list.Set(false)
 					v.cursor.pin(r.turn.Number)
 					charts.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.Start})

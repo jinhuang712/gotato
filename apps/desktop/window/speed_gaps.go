@@ -67,7 +67,7 @@ func (v *speedView) gapRows(shown *speedShown, charts ui.Element) {
 func (v *speedView) gapRow(shown *speedShown, g speedGap, share float32) ui.Element {
 	a := v.a
 	inside := timeRange{shown.clamped(g.start), shown.clamped(g.end)}
-	clocks := clocksText(inside, a.zone())
+	clocks := clocksText(inside, a.now.zone())
 	return ui.ButtonBase().Key(g.after).Label("Gap "+clocks).Style(trendRow, s.Gap(gapRowApart)).Children(func() {
 		a.figures(clocks, a.look.text2)
 		ui.Box().Style(s.Grow(1), s.MinWidth(0), s.Height(gapBarTall), s.Radius(gapBarTall/2), s.Background(a.look.fill2)).Children(func() {

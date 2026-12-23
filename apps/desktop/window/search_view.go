@@ -135,7 +135,7 @@ func (s *searching) entry(f contract.SessionFound, text string) {
 				ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
 					ui.Row().Style(style.Gap(gapLoose)).Children(func() {
 						s.marked(titleOf(f.Session), text).Style(style.FontSize(sizeUI), style.FontWeight(weightMedium), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
-						ui.Text(age(s.a.cfg.Now().Sub(f.Session.UpdatedAt))).Style(style.FontSize(sizeCaption), style.TextColor(s.a.look.muted), style.NoShrink(true), style.FontFeatures("tnum"))
+						ui.Text(age(s.a.now().Sub(f.Session.UpdatedAt))).Style(style.FontSize(sizeCaption), style.TextColor(s.a.look.muted), style.NoShrink(true), style.FontFeatures("tnum"))
 					})
 					s.entryPlace(f.Session)
 				})

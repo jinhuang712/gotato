@@ -1,8 +1,6 @@
 package window
 
 import (
-	"time"
-
 	"github.com/egoist/mygo/ui"
 
 	s "github.com/egoist/mygo/style"
@@ -25,9 +23,6 @@ var speedNotes = []string{
 	"By reply gives each reply equal space. By time shows the actual length of the pauses. A compaction gap spans the time between replies when compaction took place.",
 	"Output speed averages the total output over generation time. First token uses the arithmetic mean. Each median gives replies equal weight. The selected window includes replies that started within it.",
 }
-
-// zone is the time zone the window writes clock times in.
-func (a *App) zone() *time.Location { return a.cfg.Now().Location() }
 
 func (v *speedView) page() {
 	trendPage("speed", speedStacked, v.main, func(charts ui.Element) {

@@ -213,7 +213,7 @@ func (a *App) reveal(id string) {
 		return
 	}
 	p := a.prefs.Peek()
-	if open := p.unfolded(s, a.cfg.Now()); !samePlaces(p, open) {
+	if open := p.unfolded(s, a.now()); !samePlaces(p, open) {
 		a.prefs.keep(open)
 	}
 }

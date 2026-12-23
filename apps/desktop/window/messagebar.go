@@ -81,7 +81,7 @@ func (a *App) replyMessage(cv *conversation, it *timeline.Item) {
 func (a *App) barTime(cv *conversation, it *timeline.Item) {
 	ui.Text(func() string {
 		cv.state()
-		return messageTime(it.At, a.cfg.Now())
+		return messageTime(it.At, a.now())
 	}).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.FontFeatures("tnum"), s.SingleLine(true), s.Padding(0, barTimePad))
 }
 

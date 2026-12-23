@@ -34,7 +34,7 @@ const (
 // selects the range the charts show.
 func (v *speedView) track() {
 	whole := ui.NewMemo(func() *speedPlot { return newSpeedPlot(v.series.Get().within(speedWindow{}), axisTime) })
-	box := ui.Box().Key("speed-track").Label("Time range").Value(func() string { return v.shown.Get().timeRange.clocks(v.a.zone()) }).
+	box := ui.Box().Key("speed-track").Label("Time range").Value(func() string { return v.shown.Get().timeRange.clocks(v.a.now.zone()) }).
 		Description("Drag to select a range. The arrow keys move it, Shift and the arrow keys resize it, and Home shows all replies.").
 		Focusable().Style(s.Height(trackTall), s.Margin(trendRowGap, 0, gapTight, 0), s.Radius(radiusPick), s.Cursor(s.CursorCrosshair))
 	box.Draw(func(p *ui.Painter, r ui.Rect) { v.paintTrack(p, trackArea(r), whole.Peek()) })

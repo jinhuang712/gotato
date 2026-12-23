@@ -56,7 +56,7 @@ func (p Prefs) untilOld(list []contract.SessionInfo, now time.Time) (time.Durati
 func (a *App) trackSeen() {
 	p := a.prefs.Peek()
 	if p.SeenSince.IsZero() {
-		p.SeenSince = a.cfg.Now()
+		p.SeenSince = a.now()
 		a.prefs.keep(p)
 	}
 }
@@ -82,7 +82,7 @@ func (a *App) followSeen() {
 			return
 		}
 		p := a.prefs.Peek()
-		seen := p.seenWith(v.list, v.open, a.cfg.Now())
+		seen := p.seenWith(v.list, v.open, a.now())
 		if maps.EqualFunc(seen, p.Seen, time.Time.Equal) {
 			return
 		}

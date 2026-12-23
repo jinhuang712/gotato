@@ -165,10 +165,10 @@ func (v *progressView) earlierLine(row ui.Element, p timeline.Plan, list planLis
 	ui.Show(list.wide.Get, func() { v.earlierBar(p, ink) })
 	a.cell(doneCount(p), earlierCount, a.look.text2).Style(s.FontSize(sizeCaption))
 	ui.Text(func() string {
-		if now := v.now.Get(); daysAgo(p.At, now) > 0 {
+		if now := v.today.Get(); daysAgo(p.At, now) > 0 {
 			return dayText(p.At, now)
 		}
-		return hourText(p.At, v.now.Get())
+		return hourText(p.At, v.today.Get())
 	}).Style(s.Width(earlierTime), s.NoShrink(true), s.TextAlign(s.End), s.FontSize(sizeCaption), s.FontFeatures("tnum"), s.TextColor(a.look.text2), s.SingleLine(true))
 }
 
@@ -176,7 +176,7 @@ func (v *progressView) historyLine(row ui.Element, p timeline.Plan, list planLis
 	a := v.a
 	row.Style(s.Height(historyRow))
 	mark, ink, word := v.earlierLook(p)
-	a.figures(hourText(p.At, v.now.Peek()), a.look.text2).Style(s.Width(historyTime))
+	a.figures(hourText(p.At, v.today.Peek()), a.look.text2).Style(s.Width(historyTime))
 	a.mark(mark, ink, contextMarkSize)
 	planName(p)
 	ui.Show(list.wide.Get, func() {
@@ -226,7 +226,7 @@ func (v *progressView) recordState(p timeline.Plan) {
 	ui.Row().Style(s.Gap(gapLoose)).Children(func() {
 		a.mark(mark, ink, iconSize)
 		ui.Text(word).Style(s.FontSize(sizeCaption), s.FontWeight(weightMedium), s.TextColor(ink), s.SingleLine(true))
-		a.figuresOf(func() string { return dayText(p.At, v.now.Get()) + " · " + hourText(p.At, v.now.Get()) }, a.look.text2)
+		a.figuresOf(func() string { return dayText(p.At, v.today.Get()) + " · " + hourText(p.At, v.today.Get()) }, a.look.text2)
 	})
 }
 

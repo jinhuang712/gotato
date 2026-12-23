@@ -18,7 +18,7 @@ type usage struct {
 	// now is the clock the cache's end is counted from, conv the open
 	// conversation, and catalog the models with their rates. A memo that reads
 	// one of the last two follows it.
-	now     func() time.Time
+	now     clock
 	conv    func() *conversation
 	catalog modelCatalog
 
@@ -43,7 +43,7 @@ type usage struct {
 	tick *ui.Signal[int]
 }
 
-func newUsage(now func() time.Time, conv func() *conversation, catalog modelCatalog) usage {
+func newUsage(now clock, conv func() *conversation, catalog modelCatalog) usage {
 	return usage{now: now, conv: conv, catalog: catalog}
 }
 

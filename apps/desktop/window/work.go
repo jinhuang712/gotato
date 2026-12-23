@@ -131,29 +131,7 @@ func (a *App) working(cv *conversation) {
 			}).Style(style.FontSize(sizeUI), style.TextColor(a.look.text2), style.SingleLine(true))
 		})
 		ui.Show(func() bool { return !run().StartedAt.IsZero() }, func() {
-			ui.Text(a.ticking(func() time.Time { return run().StartedAt })).Style(style.FontSize(sizeCaption), style.TextColor(a.look.muted), style.SingleLine(true), style.FontFeatures("tnum"))
+			ui.Text(a.now.ticking(func() time.Time { return run().StartedAt })).Style(style.FontSize(sizeCaption), style.TextColor(a.look.muted), style.SingleLine(true), style.FontFeatures("tnum"))
 		})
 	})
-}
-
-// ticking returns a text of how long ago since was, as seconds writes it,
-// which is written again as each second passes for as long as what calls it
-// shows.
-func (a *App) ticking(since func() time.Time) func() string {
-	c := ui.Current()
-	now := ui.NewSignal(a.cfg.Now())
-	var cancel func()
-	var tick func()
-	next := func(at time.Time) {
-		took := at.Sub(ui.Untrack(since))
-		cancel = c.After(time.Second-took%time.Second, tick)
-	}
-	tick = func() {
-		at := a.cfg.Now()
-		now.Set(at)
-		next(at)
-	}
-	next(now.Peek())
-	ui.OnCleanup(func() { cancel() })
-	return func() string { return seconds(now.Get().Sub(since())) }
 }

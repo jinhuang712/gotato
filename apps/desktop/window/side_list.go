@@ -121,7 +121,7 @@ func (b *sidebar) sideLines(tick *ui.Signal[int]) []sideItem {
 	a := b.a
 	tick.Get()
 	p := a.prefs.Get()
-	l := listing{group: viewGroup.value(p), sort: viewSort.value(p), show: viewShow.value(p), now: a.cfg.Now(), home: a.cfg.Home, folded: foldedSet(p.Folded), order: b.order.dirs(), seen: p, spaces: a.spaces.list.Get().Workspaces,
+	l := listing{group: viewGroup.value(p), sort: viewSort.value(p), show: viewShow.value(p), now: a.now(), home: a.cfg.Home, folded: foldedSet(p.Folded), order: b.order.dirs(), seen: p, spaces: a.spaces.list.Get().Workspaces,
 		days: p.Days, pinned: p.Pinned, pinnedFolded: p.PinnedFolded, hold: b.hold.held.Get()}
 	if l.show != showAll {
 		l.keep = a.convs.selected.Get()
@@ -140,7 +140,7 @@ func (b *sidebar) followClock(tick *ui.Signal[int]) {
 	ui.OnCleanup(func() { cancel() })
 	ui.Watch(func() time.Time {
 		tick.Get()
-		now := a.cfg.Now()
+		now := a.now()
 		wait, ok := nextChange(a.convs.sessions.Get(), now, a.prefs.Get())
 		for _, at := range starts.Get() {
 			if next, soon := nextMinute(at, now); soon && (!ok || next < wait) {
@@ -157,7 +157,7 @@ func (b *sidebar) followClock(tick *ui.Signal[int]) {
 		if at.IsZero() {
 			return
 		}
-		cancel = c.After(at.Sub(a.cfg.Now()), func() { tick.Set(tick.Peek() + 1) })
+		cancel = c.After(at.Sub(a.now()), func() { tick.Set(tick.Peek() + 1) })
 	})
 }
 

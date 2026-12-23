@@ -72,7 +72,7 @@ func (b *sidebar) cardSourceOf(it sideItem, tick *ui.Signal[int]) cardSource {
 	tick.Get()
 	s, _ := a.convs.session(it.row.ID)
 	s = a.convs.withEvents(s)
-	c := cardSource{session: s, state: stateOf(s, a.prefs.Get(), a.cfg.Now()), place: it.sub, pinned: it.pinned, tasks: a.tasksRunning(s.ID)}
+	c := cardSource{session: s, state: stateOf(s, a.prefs.Get(), a.now()), place: it.sub, pinned: it.pinned, tasks: a.tasksRunning(s.ID)}
 	if s.Running {
 		c.live = a.convs.live(s)
 	}
@@ -194,7 +194,7 @@ func (b *sidebar) sideAge(c sideCard) {
 		if since.IsZero() {
 			return ""
 		}
-		return age(a.cfg.Now().Sub(since))
+		return age(a.now().Sub(since))
 	}).Style(style.FontSize(sizeCaption), style.TextColor(ink), style.SingleLine(true), style.NoShrink(true), style.FontFeatures("tnum"),
 		style.When(told, style.FontWeight(style.Weight(weightMedium))))
 }

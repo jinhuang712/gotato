@@ -129,7 +129,7 @@ func (v *costView) columns(row ui.Element, l trendLayout, c requestCells) {
 	if l.paired {
 		apart = requestTight
 	}
-	if !v.series.Peek().sameDay(v.a.zone()) {
+	if !v.series.Peek().sameDay(v.a.now.zone()) {
 		timed = requestDated
 	}
 	fixed := func(width float32, build func()) {
@@ -211,7 +211,7 @@ func (v *costView) clock(r costRequest) string {
 	if len(series.requests) == 0 {
 		return ""
 	}
-	return series.clock(r, v.a.zone())
+	return series.clock(r, v.a.now.zone())
 }
 
 // priceText writes what a request cost.
