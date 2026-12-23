@@ -18,11 +18,11 @@ const (
 	sizeDefault    = "Default"
 )
 
-// sizeOf is the size past which a model's conversations compact, as the
+// of is the size past which a model's conversations compact, as the
 // Daemon last said, and whether it said one. A binding that calls it
 // follows the sizes.
-func (a *App) sizeOf(id string) (contract.SoftCeiling, bool) {
-	for _, size := range a.sizes.now.Get().Models {
+func (c *compactSizes) of(id string) (contract.SoftCeiling, bool) {
+	for _, size := range c.now.Get().Models {
 		if size.Model == id {
 			return size, true
 		}
@@ -34,24 +34,26 @@ func (a *App) sizeOf(id string) (contract.SoftCeiling, bool) {
 // person stated in the color of text, or the default muted; a box to type
 // one in while lit says the row is under the pointer or typed in, which
 // typing follows; and the size suggested, which a click takes.
-func (a *App) sizeCell(id, name string, lit func() bool, typing *ui.Signal[bool]) {
-	size := func() contract.SoftCeiling { v, _ := a.sizeOf(id); return v }
-	known := func() bool { _, ok := a.sizeOf(id); return ok }
+func (m *modelsView) sizeCell(id, name string, lit func() bool, typing *ui.Signal[bool]) {
+	a := m.a
+	size := func() contract.SoftCeiling { v, _ := a.sizes.of(id); return v }
+	known := func() bool { _, ok := a.sizes.of(id); return ok }
 	ui.Show(known, func() {
-		ui.Show(lit, func() { a.sizeBox(id, name, size, typing) }, func() {
+		ui.Show(lit, func() { m.sizeBox(id, name, size, typing) }, func() {
 			ui.Row().Style(s.Width(sizeBoxWidth), s.Height(sizeBoxHeight), s.Padding(0, sizeBoxPad, 0, sizeBoxPad), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 				ui.Text(func() string { return sizeWords(size()) }).
 					Style(s.FontSize(sizeCaption), s.FontFeatures("tnum"), s.SingleLine(true), s.TextColor(a.look.muted), s.When(func() bool { return size().Stated }, s.TextColor(a.look.text)))
 			})
 		})
-		ui.Show(func() bool { return size().Suggested != nil }, func() { a.suggestButton(id, size) })
+		ui.Show(func() bool { return size().Suggested != nil }, func() { m.suggestButton(id, size) })
 	})
 }
 
 // sizeBox builds the box a model's size is typed in: the stated size, or
 // the default as its placeholder. Enter or leaving the box states what it
 // holds, and an empty box gives the model its default back.
-func (a *App) sizeBox(id, name string, size func() contract.SoftCeiling, typing *ui.Signal[bool]) {
+func (m *modelsView) sizeBox(id, name string, size func() contract.SoftCeiling, typing *ui.Signal[bool]) {
+	a := m.a
 	first := ui.Untrack(size)
 	draft := ui.NewSignal(statedWords(first))
 	sent := draft.Peek()
@@ -66,7 +68,7 @@ func (a *App) sizeBox(id, name string, size func() contract.SoftCeiling, typing 
 			return
 		}
 		sent = text
-		a.setSize(id, tokens)
+		a.sizes.set(id, tokens)
 	}
 	in := ui.TextInputBase(draft).Placeholder(func() string { return defaultWords(size()) })
 	in.OnSubmit(commit)
@@ -84,7 +86,8 @@ func (a *App) sizeBox(id, name string, size func() contract.SoftCeiling, typing 
 
 // suggestButton builds the size suggested for a model, in green, which a
 // click states.
-func (a *App) suggestButton(id string, size func() contract.SoftCeiling) {
+func (m *modelsView) suggestButton(id string, size func() contract.SoftCeiling) {
+	a := m.a
 	tokens := func() int {
 		if c := size().Suggested; c != nil {
 			return c.Tokens
@@ -98,7 +101,7 @@ func (a *App) suggestButton(id string, size func() contract.SoftCeiling) {
 		}
 		return fmt.Sprintf("Use %s: cost %s, time %s, compactions %s", thousands(c.Tokens), changeOf(-c.CostLess), changeOf(c.TimeMore), changeOf(c.CompactionsMore))
 	}
-	ui.ButtonBase().Key("suggested-"+id).Label(tip).Tooltip(tip).OnClick(func() { a.setSize(id, tokens()) }).
+	ui.ButtonBase().Key("suggested-"+id).Label(tip).Tooltip(tip).OnClick(func() { a.sizes.set(id, tokens()) }).
 		Style(s.Height(suggestHeight), s.Padding(0, tagPad), s.Radius(radiusControl-2), s.Background(a.look.okSoft), s.Align(s.Center), s.NoShrink(true)).
 		Children(func() {
 			ui.Text(func() string { return thousands(tokens()) }).Style(s.FontSize(sizeCaption), s.TextColor(a.look.ok), s.FontFeatures("tnum"), s.SingleLine(true))

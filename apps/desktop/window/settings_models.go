@@ -115,7 +115,7 @@ func (m *modelsView) modelsPage() {
 	ui.OnCleanup(m.leave)
 	m.followModels()
 	// The sizes are asked for as the page opens, and again as suggestions are turned on or off.
-	ui.Watch(func() bool { return m.a.prefs.Get().SuggestSize }, func(_, _ bool) { m.a.loadSizes() })
+	ui.Watch(func() bool { return m.a.prefs.Get().SuggestSize }, func(_, _ bool) { m.a.sizes.load() })
 	ui.Column().Key("models").Children(func() {
 		m.followSignIn()
 		m.pageProblem()
@@ -143,7 +143,7 @@ func (m *modelsView) pageProblem() {
 func (m *modelsView) modelsMenu() {
 	a := m.a
 	more := a.buttonMenu(m.menuOpen, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(menu *letterMenu) {
-		menu.Item("Suggest sizes", ui.KeyS).Radio(a.prefs.Peek().SuggestSize).Note(a.suggestShort()).OnClick(func() {
+		menu.Item("Suggest sizes", ui.KeyS).Radio(a.prefs.Peek().SuggestSize).Note(a.sizes.suggestShort()).OnClick(func() {
 			p := a.prefs.Peek()
 			p.SuggestSize = !p.SuggestSize
 			a.setPrefs(p)

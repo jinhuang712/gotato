@@ -230,7 +230,7 @@ func (m *modelsView) modelRow(x contract.ShownModel) {
 		modelCell(colCost, s.Justify(s.Center), func() { m.cost(x.Rates) })
 		modelCell(colSize, s.Justify(s.Start), func() {
 			if x.Shown {
-				a.sizeCell(x.ID, name, lit, typing)
+				m.sizeCell(x.ID, name, lit, typing)
 			}
 		})
 		modelCell(colDefault, s.Justify(s.End), func() { m.defaultCell(x, hovered) })
@@ -293,7 +293,7 @@ func (m *modelsView) showSwitch(x contract.ShownModel, name string) {
 		m.hold(provider, held)
 		m.change("The model could not be changed", "", func(ctx context.Context) error {
 			return a.cfg.Backend.ShowModel(ctx, contract.ShowModel{Model: x.ID, Shown: v})
-		}, a.loadSizes)
+		}, a.sizes.load)
 	})
 	a.onOff("show-"+x.ID, on, "Offer "+name)
 }

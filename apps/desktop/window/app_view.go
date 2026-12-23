@@ -13,7 +13,7 @@ import (
 func (a *App) View() {
 	a.followTheme()
 	a.room.followRoom()
-	a.followSizes()
+	a.sizes.follow()
 	a.followRunning()
 	a.followSeen()
 	bar := ui.Current().TitleBar()

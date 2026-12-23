@@ -32,7 +32,7 @@ const (
 // the runtime's window policy. Card warning colors are independent of both.
 func (p *contextPage) contextLimits() contextLimits {
 	a := p.a
-	soft, known := a.sizeOf(a.picker.model())
+	soft, known := a.sizes.of(a.picker.model())
 	window := a.picker.windowTokens()
 	policy := compaction.CompactPolicy{WindowTokens: window}
 	return contextLimits{window, contextThreshold{soft.Tokens, known}, contextThreshold{policy.EffectiveCeilingTokens(), window > 0}}

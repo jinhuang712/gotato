@@ -241,7 +241,7 @@ func (a *App) initViews() {
 	a.search = newSearching(a)
 	a.models = newModelsView(a)
 	a.mcp = newMCPView(a)
-	a.sizes = newCompactSizes()
+	a.sizes = newCompactSizes(a)
 	a.rules = newKeptRules(a)
 	a.suggested = newSuggestedRules(a)
 	a.handing = newHanding(a)
