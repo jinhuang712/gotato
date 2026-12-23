@@ -39,8 +39,8 @@ const (
 var iconRising = icon(`<path d="M2.5 12.5 6.4 8.4l2.4 2.2 4.7-5.8"/><path d="M10.4 4.5h3.3v3.3"/>`)
 
 // tokenInk is the color of a kind of token, as the card has it.
-func (a *App) tokenInk(kind int) s.Color {
-	return a.look.parts[[tokenKinds]int{costInks[costCached], costInks[costInput], partNotices, costInks[costOutput]}[kind]]
+func (k *kit) tokenInk(kind int) s.Color {
+	return k.look.parts[[tokenKinds]int{costInks[costCached], costInks[costInput], partNotices, costInks[costOutput]}[kind]]
 }
 
 // costPane is how the charts are arranged: by the room and by what the amounts
