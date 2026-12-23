@@ -45,6 +45,10 @@ func savePrefs(path string, p Prefs) error {
 	if path == "" {
 		return nil
 	}
+	path, err := prefsTarget(path)
+	if err != nil {
+		return fmt.Errorf("find the preferences: %w", err)
+	}
 	data, err := json.MarshalIndent(p, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode the preferences: %w", err)
@@ -70,6 +74,16 @@ func savePrefs(path string, p Prefs) error {
 		return fmt.Errorf("write the preferences: %w", err)
 	}
 	return nil
+}
+
+// prefsTarget is the file that path leads to: path itself, or the file at the
+// end of a link. A link with nothing at its end gives its place to the file.
+func prefsTarget(path string) (string, error) {
+	target, err := filepath.EvalSymlinks(path)
+	if os.IsNotExist(err) {
+		return path, nil
+	}
+	return target, err
 }
 
 // prefsDirMode is the mode of a folder made to keep the preferences in.

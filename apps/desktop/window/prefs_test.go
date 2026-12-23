@@ -29,6 +29,34 @@ func TestPrefsRoundTripThroughAFile(t *testing.T) {
 	}
 }
 
+// Preferences that are a link stay one, and the file it leads to holds what
+// was saved, whether the window or the command wrote it.
+func TestPrefsAreWrittenThroughALink(t *testing.T) {
+	real := filepath.Join(t.TempDir(), "kept.json")
+	if err := os.WriteFile(real, []byte("{}"), prefsLockMode); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "window.json")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := savePrefs(link, Prefs{Theme: "dark"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := loadPrefs(real).Theme; got != "dark" {
+		t.Errorf("the file the link leads to holds the theme %q", got)
+	}
+	if err := updatePrefs(link, func(p *Prefs) error { p.Theme = "light"; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if got := loadPrefs(real).Theme; got != "light" {
+		t.Errorf("the file the link leads to holds the theme %q", got)
+	}
+	if target, err := os.Readlink(link); err != nil || target != real {
+		t.Errorf("the link leads to %q: %v", target, err)
+	}
+}
+
 // A file that is missing, broken or holds values the window does not know
 // gives the defaults.
 func TestBrokenPrefsGiveTheDefaults(t *testing.T) {
