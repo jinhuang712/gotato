@@ -13,7 +13,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/filelock"
-	"github.com/jinhuang712/gotato/harness/internal/fsname"
+	"github.com/jinhuang712/gotato/harness/internal/atomicfile"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -127,7 +127,7 @@ func (b *scheduleBook) save(items schedules) error {
 		b.kept = raw
 		return nil
 	}
-	if err := fsname.WriteFileAtomic(b.path, raw, scheduleFilePerm); err != nil {
+	if err := atomicfile.Write(b.path, raw, scheduleFilePerm); err != nil {
 		return fmt.Errorf("harness: write %s: %w", b.path, err)
 	}
 	return nil

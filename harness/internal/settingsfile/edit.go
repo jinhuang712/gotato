@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 
 	"github.com/jinhuang712/gotato/harness/internal/filelock"
-	"github.com/jinhuang712/gotato/harness/internal/fsname"
+	"github.com/jinhuang712/gotato/harness/internal/atomicfile"
 )
 
 const (
@@ -45,7 +45,7 @@ func Edit(path string, change func(text []byte) ([]byte, error)) error {
 		return err
 	}
 	// [DATA-LOSS] a half-written file never stays beside the person's own.
-	if err := fsname.WriteFileAtomic(path, text, fileMode); err != nil {
+	if err := atomicfile.Write(path, text, fileMode); err != nil {
 		return fmt.Errorf("settings: write %s: %w", path, err)
 	}
 	return nil

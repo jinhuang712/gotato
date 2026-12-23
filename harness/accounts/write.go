@@ -12,7 +12,7 @@ import (
 	"unicode"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/internal/fsname"
+	"github.com/jinhuang712/gotato/harness/internal/atomicfile"
 	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 )
 
@@ -323,7 +323,7 @@ func writeWhole(path string, data []byte, mode os.FileMode) error {
 		return fmt.Errorf("provider: make %s: %w", dir, err)
 	}
 	// [DATA-LOSS] a half-written file never stays beside the person's own.
-	if err := fsname.WriteFileAtomic(path, data, mode); err != nil {
+	if err := atomicfile.Write(path, data, mode); err != nil {
 		return fmt.Errorf("provider: write %s: %w", path, err)
 	}
 	return nil

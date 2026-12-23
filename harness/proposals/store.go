@@ -12,7 +12,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/filelock"
-	"github.com/jinhuang712/gotato/harness/internal/fsname"
+	"github.com/jinhuang712/gotato/harness/internal/atomicfile"
 	"github.com/jinhuang712/gotato/harness/rules"
 )
 
@@ -243,7 +243,7 @@ func (s *Store) writeLocked(entries []queueEntry) error {
 		return fmt.Errorf("proposals: marshal queue: %w", err)
 	}
 	encoded = append(encoded, '\n')
-	if err := fsname.WriteFileAtomic(s.queuePath(), encoded, queueFileMode); err != nil {
+	if err := atomicfile.Write(s.queuePath(), encoded, queueFileMode); err != nil {
 		return fmt.Errorf("proposals: %w", err)
 	}
 	return nil

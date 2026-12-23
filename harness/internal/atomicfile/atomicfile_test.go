@@ -1,4 +1,4 @@
-package fsname
+package atomicfile
 
 import (
 	"os"
@@ -27,7 +27,7 @@ func textOf(t *testing.T, path string) string {
 
 // A file that a person keeps elsewhere and links to is written where it is, and
 // the link stays: relative, through another link, or to a file not there yet.
-func TestWriteFileAtomicWritesWhereALinkLeads(t *testing.T) {
+func TestWriteWritesWhereALinkLeads(t *testing.T) {
 	t.Parallel()
 	for name, lay := range map[string]func(t *testing.T, path, kept string){
 		"absolute": func(t *testing.T, path, kept string) {
@@ -64,7 +64,7 @@ func TestWriteFileAtomicWritesWhereALinkLeads(t *testing.T) {
 				t.Fatal(err)
 			}
 			lay(t, path, kept)
-			if err := WriteFileAtomic(path, []byte("new"), 0o600); err != nil {
+			if err := Write(path, []byte("new"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			if info, err := os.Lstat(path); err != nil || info.Mode()&os.ModeSymlink == 0 {
@@ -81,11 +81,11 @@ func TestWriteFileAtomicWritesWhereALinkLeads(t *testing.T) {
 }
 
 // A link that leads to itself is an error, and stays.
-func TestWriteFileAtomicRefusesALoopOfLinks(t *testing.T) {
+func TestWriteRefusesALoopOfLinks(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "file")
 	link(t, path, path)
-	if err := WriteFileAtomic(path, []byte("new"), 0o600); err == nil {
+	if err := Write(path, []byte("new"), 0o600); err == nil {
 		t.Error("a link to itself was written")
 	}
 	if info, err := os.Lstat(path); err != nil || info.Mode()&os.ModeSymlink == 0 {
