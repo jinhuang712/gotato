@@ -1,6 +1,6 @@
 module github.com/jinhuang712/gotato/harness
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.2

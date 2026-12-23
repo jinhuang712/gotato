@@ -1,6 +1,6 @@
 module github.com/jinhuang712/gotato/harness/cmd
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/jinhuang712/gotato v0.3.10

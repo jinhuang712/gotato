@@ -11,7 +11,7 @@ Gotato is a minimal, synchronous Go library. An **Agent** is a definition (model
 
 | You want | Read |
 |---|---|
-| add the module & minimal usage | `docs/runtime/README.md` (requires Go 1.27.4+, pin release tags such as `@v0.4.0`, never `@main`) |
+| add the module & minimal usage | `docs/runtime/README.md` (requires Go 1.27.5+, pin release tags such as `@v0.4.0`, never `@main`) |
 | one in-process agent, a tool, Events | `docs/runtime/specs/session.md`, `docs/runtime/specs/events.md` |
 | many pods, a Store, shutdown | `docs/runtime/specs/host.md`, `bench/refservice/README.md` |
 | an HTTP API you can curl | `docs/runtime/specs/http.md` (`adapters/http`, a module of its own) |
@@ -25,7 +25,7 @@ Gotato is a minimal, synchronous Go library. An **Agent** is a definition (model
 
 ## Rules that save time
 
-- Modules and layers: `models` (`github.com/jinhuang712/gotato/models`) is a standalone module (`models/wire`, `models/catalog`, `models/provider`, `models/wiretest`). Root (`github.com/jinhuang712/gotato`) holds `core`, `core/ref`, and `runtime/...`; `adapters/http` and `adapters/mcp` are separate modules (`Go 1.27.4+`). Layers import down only: `runtime/host` -> `runtime/profile` -> `runtime/store` -> `runtime/compaction` -> `runtime/record` -> `core` -> `models` (with `core/ref` at the bottom).
+- Modules and layers: `models` (`github.com/jinhuang712/gotato/models`) is a standalone module (`models/wire`, `models/catalog`, `models/provider`, `models/wiretest`). Root (`github.com/jinhuang712/gotato`) holds `core`, `core/ref`, and `runtime/...`; `adapters/http` and `adapters/mcp` are separate modules (`Go 1.27.5+`). Layers import down only: `runtime/host` -> `runtime/profile` -> `runtime/store` -> `runtime/compaction` -> `runtime/record` -> `core` -> `models` (with `core/ref` at the bottom).
 - Tests with no network: implement a small in-memory `models.Model` (two methods: `Config()` and `Stream(...)`, see `core/example_test.go`), or point `wire.New` at `models/wiretest.New` (the shipped fake HTTP provider across all four wire APIs). `internal/testkit` is unexported for repository tests only. A real model comes from `wire.New(api, connection, config)` or `provider.New(accounts, id, effort)`.
 - A Tool is `models.NewFuncTool(name, description, func(ctx, In) (Out, error))`. Declare the effect read-only with `models.ToolWithEffect(tool, models.ToolEffectRead)` when it is; an undeclared Tool counts as destructive.
 - Pass `ctx` everywhere; it cancels model, tool, and storage calls.

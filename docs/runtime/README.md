@@ -9,7 +9,7 @@ Between messages, a Session is its Record in your Store: an append-only log that
 <a id="runtime-readme-install"></a>
 ## Install
 
-Pin a release tag (never use `@main` in production). Every module requires **Go 1.27.4** or newer.
+Pin a release tag (never use `@main` in production). Every module requires **Go 1.27.5** or newer.
 
 ```sh
 go get github.com/jinhuang712/gotato/models@v0.1.1        # model contract, wires, catalog, and providers alone
@@ -86,4 +86,4 @@ Start with `pmo summary --in runtime` for current status and open work, [PROPOSA
 | [../../AGENTS.md](../../AGENTS.md) | repository rules and workflow |
 | [../../CONTRIBUTING.md](../../CONTRIBUTING.md) | how to contribute and cut releases |
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.3 -->

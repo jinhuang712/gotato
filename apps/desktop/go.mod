@@ -1,6 +1,6 @@
 module github.com/jinhuang712/gotato/apps/desktop
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/egoist/mygo v1.0.0-beta.14
