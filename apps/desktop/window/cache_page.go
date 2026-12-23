@@ -150,7 +150,7 @@ func (v *cacheView) endsLine(e cacheEnd) {
 	switch {
 	case e.Text == endsCompacted:
 		v.factWords(endsMark(e), "Cache ended by a compaction", "", ink, strong)
-	case e.Next == 0:
+	case e.Until.IsZero():
 		v.factWords(endsMark(e), "Cache expired", "", ink, strong)
 	default:
 		v.factWords(endsMark(e), "Cache expires in", e.Text, ink, strong)

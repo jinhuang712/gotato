@@ -137,23 +137,30 @@ func (u *usage) holds(name string) bool {
 
 // followCountdown sets one timer for the next change of the cache's countdown,
 // and none while the countdown stands still: a request that comes sets it
-// again at once, and the timer goes with the card that follows it.
+// again at once, and the timer goes with the card that follows it. A card that
+// comes back after that change was due reads the time at once.
 func (u *usage) followCountdown() {
 	c := ui.Current()
 	cancel := func() {}
 	ui.OnCleanup(func() { cancel() })
-	ui.Watch(func() time.Time {
-		sum := u.cache.Get()
-		if sum == nil || sum.Ends.Next == 0 {
-			return time.Time{}
+	type due struct {
+		at time.Time
+		// tick changes with every timer, so that one that came before its time
+		// sets the next.
+		tick int
+	}
+	ui.Watch(func() due {
+		d := due{tick: u.tick.Get()}
+		if sum := u.cache.Get(); sum != nil {
+			d.at = sum.Ends.Until
 		}
-		return u.now().Add(sum.Ends.Next)
-	}, func(at, _ time.Time) {
+		return d
+	}, func(d, _ due) {
 		cancel()
 		cancel = func() {}
-		if at.IsZero() {
+		if d.at.IsZero() {
 			return
 		}
-		cancel = c.After(at.Sub(u.now()), func() { u.tick.Set(u.tick.Peek() + 1) })
+		cancel = c.After(d.at.Sub(u.now()), func() { u.tick.Set(u.tick.Peek() + 1) })
 	})
 }

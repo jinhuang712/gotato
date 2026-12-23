@@ -63,6 +63,11 @@ func (c *quietRig) frames(d time.Duration) int {
 // says reports whether the card of the cache shows a text.
 func (c *quietRig) says(text string) bool { return slices.Contains(c.cardTexts("Cache card"), text) }
 
+// changesIn is how long until the card says another time.
+func (c *quietRig) changesIn() time.Duration {
+	return c.app.usage.ends.Peek().Until.Sub(c.app.now())
+}
+
 // The card says how long the cache lasts after its last request, and sets one
 // timer for the next time that text changes: no ticker, and no frame between.
 func TestTheCountdownSetsOneTimerAndNoTicker(t *testing.T) {
@@ -72,7 +77,7 @@ func TestTheCountdownSetsOneTimerAndNoTicker(t *testing.T) {
 	none := c.tt.Timers()
 	c.clock = 18*time.Minute + 20*time.Second
 	c.moved()
-	if next := c.app.usage.ends.Peek().Next; !c.says("42m") || next != 40*time.Second || c.tt.Timers() != none+1 {
+	if next := c.changesIn(); !c.says("42m") || next != 40*time.Second || c.tt.Timers() != none+1 {
 		t.Fatalf("the card says %q and its text changes in %v, with %d timers over %d", c.cardTexts("Cache card"), next, c.tt.Timers(), none)
 	}
 	if n := c.frames(30 * time.Second); n != 0 || !c.says("42m") {
@@ -82,8 +87,24 @@ func TestTheCountdownSetsOneTimerAndNoTicker(t *testing.T) {
 	if n := c.frames(12 * time.Second); n == 0 || !c.says("41m") || c.tt.Timers() != none+1 {
 		t.Errorf("the timer fired: %d frames, the card says %q, %d timers over %d", n, c.cardTexts("Cache card"), c.tt.Timers(), none)
 	}
-	if next := c.app.usage.ends.Peek().Next; next != 59*time.Second {
+	if next := c.changesIn(); next != 59*time.Second {
 		t.Errorf("the next change is in %v, want 59s", next)
+	}
+}
+
+// A timer that comes before its time, as after the Mac set its clock back,
+// waits for the rest of it.
+func TestTheCountdownGoesOnAfterAnEarlyTimer(t *testing.T) {
+	c := newQuiet(t)
+	c.clock += 59 * time.Second
+	c.frames(61 * time.Second)
+	if next := c.changesIn(); !c.says("42m") || next != time.Second {
+		t.Fatalf("a second early the card says %q and changes in %v", c.cardTexts("Cache card"), next)
+	}
+	c.clock += time.Second
+	c.frames(2 * time.Second)
+	if !c.says("41m") {
+		t.Errorf("the countdown stands at %q", c.cardTexts("Cache card"))
 	}
 }
 
@@ -94,7 +115,7 @@ func TestAnIdleWindowDrawsNothing(t *testing.T) {
 	c.clock = 61 * time.Minute
 	c.moved()
 	none := c.tt.Timers()
-	if !c.says("Expired") || c.app.usage.ends.Peek().Next != 0 {
+	if !c.says("Expired") || !c.app.usage.ends.Peek().Until.IsZero() {
 		t.Fatalf("the card says %q", c.cardTexts("Cache card"))
 	}
 	if n := c.frames(3 * time.Hour); n != 0 || c.tt.Timers() != none {
@@ -133,6 +154,24 @@ func TestTheCountdownRunsOnlyWhileTheCardIsInView(t *testing.T) {
 	settle(c.tt)
 	if c.tt.Timers() != hidden+1 {
 		t.Errorf("the card over the composer sets %d timers over %d", c.tt.Timers(), hidden)
+	}
+}
+
+// A person who comes back from Settings reads the time the cache has left now,
+// and not what was left as they went there.
+func TestTheCountdownIsRightAfterSettings(t *testing.T) {
+	c := newQuiet(t)
+	for name, want := range map[time.Duration]string{40 * time.Minute: "20m", 2 * time.Hour: "Expired"} {
+		c.clock = 18 * time.Minute
+		c.moved()
+		c.app.ToggleSettings()
+		settle(c.tt)
+		c.clock = name
+		c.app.ToggleSettings()
+		settle(c.tt)
+		if !c.says(want) {
+			t.Errorf("%v after the last request the card says %q, want %s", name, c.cardTexts("Cache card"), want)
+		}
 	}
 }
 

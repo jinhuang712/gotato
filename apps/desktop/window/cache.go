@@ -64,8 +64,8 @@ type cacheEnd struct {
 	Text string
 	// Near says the cache ends in 10 minutes or less and has not ended.
 	Near bool
-	// Next is how long until Text changes; 0 when it does not change again.
-	Next time.Duration
+	// Until is when Text changes; zero when it does not change again.
+	Until time.Time
 }
 
 // cacheSummary is what the Cache card shows.
@@ -268,9 +268,14 @@ func (u *usage) cacheEnds(f cacheFacts) cacheEnd {
 	if minutes <= 0 || last.StartedAt.IsZero() {
 		return cacheEnd{}
 	}
-	left := last.StartedAt.Add(time.Duration(minutes) * time.Minute).Sub(f.Now)
+	over := last.StartedAt.Add(time.Duration(minutes) * time.Minute)
+	left := over.Sub(f.Now)
 	text, next := countdown(left)
-	return cacheEnd{Known: true, Text: text, Near: left > 0 && left <= nearEnd, Next: next}
+	end := cacheEnd{Known: true, Text: text, Near: left > 0 && left <= nearEnd}
+	if next > 0 {
+		end.Until = over.Add(next - left)
+	}
+	return end
 }
 
 // lastSent is the index of the last request that reached the provider, without
