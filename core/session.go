@@ -112,11 +112,11 @@ func (c *sessionConfig) apply(options []SessionOption) error {
 func (c *sessionConfig) overModelSampling() error {
 	// The Model's own sampling defaults sit under what WithSampling sets, so
 	// every request carries the whole of it.
-	var modelSampling models.Sampling
-	if err := callHost("Model.Config", func() error { modelSampling = c.model.Config().Sampling; return nil }); err != nil {
+	config, err := hostValue("Model.Config", c.model.Config)
+	if err != nil {
 		return runtimeError(models.CodeInvalidArgument, "NewSession", "the Model's Config failed", err)
 	}
-	c.sampling = samplingOver(c.sampling, modelSampling)
+	c.sampling = samplingOver(c.sampling, config.Sampling)
 	return nil
 }
 
@@ -128,8 +128,8 @@ func (c *sessionConfig) transcriptCapabilities() (Capabilities, error) {
 	}
 	// The Transcript declares what it can do; one that stores must declare
 	// every part a store needs, or it is refused here and not weeks later.
-	var caps Capabilities
-	if err := callHost("Transcript.Capabilities", func() error { caps = c.transcript.Capabilities(); return nil }); err != nil {
+	caps, err := hostValue("Transcript.Capabilities", c.transcript.Capabilities)
+	if err != nil {
 		return Capabilities{}, runtimeError(models.CodeInvalidArgument, "NewSession", "the Transcript's Capabilities failed", err)
 	}
 	if err := caps.check(); err != nil {

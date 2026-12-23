@@ -39,7 +39,7 @@ var (
 	// cannot resume (host.CodeCannotResume): the same string, so a transport
 	// answers both alike. The core states it as a string because the code is
 	// the host's.
-	ErrEventsLost = models.ErrorOf(models.ErrorCode("cannot_resume"), "gotato: the Events this subscriber missed are no longer available")
+	ErrEventsLost = models.ErrorOf("cannot_resume", "gotato: the Events this subscriber missed are no longer available")
 
 	// errFinalWriteTimeout is the cause of a finalContext that ran out of time.
 	errFinalWriteTimeout = errors.New("the Run's last write took too long")
@@ -78,12 +78,9 @@ func isContextError(err error) bool {
 // the ModelCallDeadline (limit, when positive) or at an Interrupt. A Model
 // that returns a context error of its own (an HTTP client timeout) while
 // neither ended has failed, and a timeout is retryable.
-func classifyModelError(err error, runCtx, modelCtx context.Context, limit time.Duration) *models.RuntimeError {
-	if err == nil {
-		return runtimeError(models.CodeModelFailure, "Model", "unknown Model failure", nil)
-	}
+func classifyModelError(runCtx, modelCtx context.Context, limit time.Duration, err error) *models.RuntimeError {
 	if isContextError(err) {
-		return classifyModelContextError(err, runCtx, modelCtx, limit)
+		return classifyModelContextError(runCtx, modelCtx, limit, err)
 	}
 	return classifyModelFailure(err)
 }
@@ -91,7 +88,7 @@ func classifyModelError(err error, runCtx, modelCtx context.Context, limit time.
 // classifyModelContextError classifies a context error a Model returned: the
 // caller's cancellation when a context of the call ended, a Model failure
 // otherwise.
-func classifyModelContextError(err error, runCtx, modelCtx context.Context, limit time.Duration) *models.RuntimeError {
+func classifyModelContextError(runCtx, modelCtx context.Context, limit time.Duration, err error) *models.RuntimeError {
 	// Only the text of a context that really ended is used: the Model's
 	// own error may carry what a client must not read, and stays on the
 	// Cause.
@@ -118,25 +115,35 @@ func classifyModelFailure(err error) *models.RuntimeError {
 	// A Model that finds its reply broken (a stream that ends with a finish
 	// reason nobody knows), or a request it cannot send as set, says so with
 	// a code of its own, and the Run keeps it.
-	var coded *models.RuntimeError
-	if errors.As(err, &coded) && coded != nil && (coded.Code == models.CodeModelProtocolFailure || coded.Code == models.CodeNotSupported) {
+	if coded, _ := errors.AsType[*models.RuntimeError](err); coded != nil && (coded.Code == models.CodeModelProtocolFailure || coded.Code == models.CodeNotSupported) {
 		return coded
 	}
-	var overflow interface{ ContextOverflow() bool }
-	if errors.As(err, &overflow) && overflow.ContextOverflow() {
+	if overflow, ok := errors.AsType[overflowing](err); ok && overflow.ContextOverflow() {
 		return runtimeError(models.CodeContextOverflow, "Model", PublicText(err, "the request is longer than the model accepts"), err)
 	}
 	// [SECURITY] a Model's error can carry a host, a query or a secret, and Message reaches clients.
 	failure := runtimeError(models.CodeModelFailure, "Model", PublicText(err, "model call failed"), err)
 	// A Model that knows the failure is transient (a rate limit, an overload,
-	// a broken stream) says so with `Retryable() bool`, as wire.Error's
-	// Error does. The Model was called, so the request is not "not run".
-	var transient interface{ Retryable() bool }
+	// a broken stream) says so with `Retryable() bool`, as wire.Error does. The
+	// Model was called, so the request is not "not run".
 	// [FAILURE-CLASS] a Model failure is Retryable only when the Model says so.
-	if errors.As(err, &transient) && transient.Retryable() {
-		failure.Retryable = true
+	if transient, ok := errors.AsType[retryable](err); ok {
+		failure.Retryable = transient.Retryable()
 	}
 	return failure
+}
+
+// overflowing is an error of a Model that can say the request was longer than
+// the model accepts.
+type overflowing interface {
+	error
+	ContextOverflow() bool
+}
+
+// retryable is an error of a Model that can say another try may succeed.
+type retryable interface {
+	error
+	Retryable() bool
 }
 
 // asError returns failure as an error that is nil when failure is nil. Code
@@ -174,9 +181,7 @@ type panicError struct {
 func (e *panicError) Error() string  { return fmt.Sprintf("%s panic: %v\n%s", e.what, e.value, e.stack) }
 func (e *panicError) Public() string { return e.what + " panic" }
 
-// recoverPanic is deferred by a call into host code: a panic becomes *err, so
-// one faulty Model or store cannot take down the process, as a faulty
-// extension or Tool cannot.
+// recoverPanic is deferred by a call into host code: a panic becomes *err.
 // [LIVENESS] a panic in host code would end the Session goroutine and the process instead of failing one call.
 func recoverPanic(what string, err *error) {
 	if recovered := recover(); recovered != nil {
@@ -189,4 +194,16 @@ func recoverPanic(what string, err *error) {
 func callHost(what string, call func() error) (err error) {
 	defer recoverPanic(what, &err)
 	return call()
+}
+
+// askHost is callHost for a call that also returns a value.
+func askHost[T any](what string, call func() (T, error)) (result T, err error) {
+	defer recoverPanic(what, &err)
+	return call()
+}
+
+// hostValue is callHost for a call that returns a value and cannot fail but by a
+// panic.
+func hostValue[T any](what string, call func() T) (T, error) {
+	return askHost(what, func() (T, error) { return call(), nil })
 }

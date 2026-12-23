@@ -24,6 +24,10 @@ var hostInterfaces = []string{
 // hostFuncFields are the struct fields that hold a function the host supplied.
 var hostFuncFields = []string{"filter", "labeled", "until", "verify", "toolFilter", "onRunStart"}
 
+// hostGuards are the functions that run a function they are given and turn its
+// panic into an error.
+var hostGuards = []string{"callHost", "askHost", "hostValue", "guard", "runStage"}
+
 // hostCallAllowed lists the calls that may stand outside callHost, as
 // "package/file.go:function" with the reason. The list may only shrink: an
 // entry that no longer matches a call fails the test.
@@ -37,8 +41,8 @@ var hostCallPackages = map[string]string{"core": ".", "models": "../models"}
 
 // TestEveryHostCallIsGuarded holds each call into host code to the panic
 // boundary: a call whose receiver is one of hostInterfaces, or of a function
-// field of hostFuncFields, is inside a function literal given to callHost,
-// guard or transcriptCall, or in a function that defers recoverPanic, or is in hostCallAllowed.
+// field of hostFuncFields, is inside a function literal given to one of
+// hostGuards, or in a function that defers recoverPanic, or is in hostCallAllowed.
 func TestEveryHostCallIsGuarded(t *testing.T) {
 	t.Parallel()
 	used := map[string]bool{}
@@ -149,14 +153,14 @@ func isHostCall(call *ast.CallExpr, info *types.Info) bool {
 }
 
 // guardedBy reports whether the innermost call is inside a function literal
-// that is an argument of callHost, guard or transcriptCall, or inside a function that defers
+// that is an argument of one of hostGuards, or inside a function that defers
 // recoverPanic.
 func guardedBy(stack []ast.Node) bool {
 	for i, node := range slices.Backward(stack) {
 		switch n := node.(type) {
 		case *ast.FuncLit:
 			if i > 0 {
-				if parent, ok := stack[i-1].(*ast.CallExpr); ok && callsOneOf(parent, "callHost", "guard", "transcriptCall") {
+				if parent, ok := stack[i-1].(*ast.CallExpr); ok && callsOneOf(parent, hostGuards...) {
 					return true
 				}
 			}

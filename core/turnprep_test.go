@@ -359,3 +359,29 @@ func TestAPreparerStoppedWithTheRunEndsItCanceled(t *testing.T) {
 		}
 	}
 }
+
+// rewriteThenFail is an advisory TurnPreparer that rewrites the Transcript and
+// then fails.
+type rewriteThenFail struct{ transcript *memoryTranscript }
+
+func (rewriteThenFail) Advisory() bool { return true }
+
+func (p rewriteThenFail) PrepareTurn(context.Context, PendingTurn) (TurnPrepared, error) {
+	p.transcript.messages = []models.Message{models.UserMessage("the rewritten history")}
+	return TurnPrepared{Changed: true}, errors.New("failed after the rewrite")
+}
+
+// The request is built again from a Transcript that was rewritten, also when the
+// preparer that did it then failed.
+func TestAFailedPreparerStillChangedTheTranscript(t *testing.T) {
+	t.Parallel()
+	transcript := &memoryTranscript{}
+	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("ok")}}
+	agent := newSearchSession(t, model, WithTranscript(transcript), WithExtension(rewriteThenFail{transcript}))
+	if _, err := agent.Prompt(t.Context(), models.UserMessage("the first history")); err != nil {
+		t.Fatal(err)
+	}
+	if got := models.TextOf(model.transcript(0)[0]); got != "the rewritten history" {
+		t.Fatalf("the Model was sent %q", got)
+	}
+}

@@ -122,27 +122,26 @@ func newToolProgress(send func(text string)) func(text string) {
 }
 
 // executeToolSafely runs a Tool and turns a panic into a failure of the call.
+// The result and the error of a Tool that returned are its own, also when the
+// error wraps the panic of another Session.
 // [LIVENESS] a panicking Tool would end the process instead of failing its call.
 func executeToolSafely(ctx context.Context, tool models.Tool, use models.ToolUse, progress models.ToolProgressFunc) (result models.ToolResult, err error) {
-	err = callHost("tool", func() (failure error) {
-		result, failure = tool.Execute(ctx, use, progress)
-		return failure
-	})
-	if panicked, ok := err.(*panicError); ok {
-		// Match the Extension guard: a fixed, client-safe Message. What the
-		// Tool panicked with, and the stack, stay on the Cause for logs; the
-		// code stays in the text of the failed Result.
-		return models.ToolResult{}, runtimeError(models.CodeToolExecutionFailure, "Tool", panicked.Public(), errors.New(panicked.Error()))
+	panicked := callHost("tool", func() error { result, err = tool.Execute(ctx, use, progress); return nil })
+	if panicked == nil {
+		return result, err
 	}
-	return result, err
+	// As for an Extension, the Message is fixed and a client may read it. What
+	// the Tool panicked with, and the stack, stay on the Cause for logs, as
+	// text: with the panicError itself as the Cause, PublicText would find its
+	// Public text and leave the code out of the Result.
+	return models.ToolResult{}, runtimeError(models.CodeToolExecutionFailure, "Tool", PublicText(panicked, "tool panic"), errors.New(panicked.Error()))
 }
 
 // toolErrorCode is the Code of a failed Tool Result for an error a Tool
 // returned: the Code of a RuntimeError it carries, otherwise
 // CodeToolExecutionFailure, the code its text starts with.
 func toolErrorCode(err error) models.ErrorCode {
-	var re *models.RuntimeError
-	if errors.As(err, &re) && re != nil && re.Code != "" {
+	if re, _ := errors.AsType[*models.RuntimeError](err); re != nil && re.Code != "" {
 		return re.Code
 	}
 	return models.CodeToolExecutionFailure
@@ -156,12 +155,8 @@ func toolErrorCode(err error) models.ErrorCode {
 // "tool failed" with its code.
 // [SECURITY] a Tool error can carry a host, a query or a secret, and this text goes to the Model and every subscriber.
 func toolErrorText(err error) string {
-	if err == nil {
-		return ""
-	}
 	fallback := string(models.CodeToolExecutionFailure) + ": tool failed"
-	var re *models.RuntimeError
-	if errors.As(err, &re) && re != nil {
+	if re, _ := errors.AsType[*models.RuntimeError](err); re != nil {
 		// Its Message is text its maker wrote to be read; a foreign error
 		// it wraps stays on the Cause, which Error does not print.
 		fallback = re.Error()

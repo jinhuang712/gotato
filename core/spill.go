@@ -43,8 +43,8 @@ func (c *sessionConfig) installReadBack() (int, error) {
 	if c.readBack == nil {
 		return 0, nil
 	}
-	var page int
-	if err := callHost("ReadBack.PageBytes", func() error { page = c.readBack.PageBytes(); return nil }); err != nil {
+	page, err := hostValue("ReadBack.PageBytes", c.readBack.PageBytes)
+	if err != nil {
 		return 0, runtimeError(models.CodeInvalidArgument, "WithReadBack", "ReadBack.PageBytes failed", err)
 	}
 	if page < 1 {
@@ -99,7 +99,7 @@ func resultPages(tools *toolView, name, body string, page int) int {
 	if entry, ok := tools.names[ref.ReadResult]; ok {
 		if pager, ok := entry.tool.(interface{ ResultPages(name, body string) int }); ok {
 			// [LIVENESS] a Tool of the host that panics here costs the count, not the result.
-			_ = callHost("ResultPages", func() error { pages = pager.ResultPages(name, body); return nil })
+			pages, _ = hostValue("ResultPages", func() int { return pager.ResultPages(name, body) })
 		}
 	}
 	if pages < 1 {

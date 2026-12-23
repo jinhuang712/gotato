@@ -55,9 +55,8 @@ func (w *forwarder) stopAt(event Event) bool {
 	if w.until == nil {
 		return false
 	}
-	var last bool
 	// [LIVENESS] a panic in done ends this one Subscription, not the process.
-	err := callHost("SubscribeUntil", func() error { last = w.until(event); return nil })
+	last, err := hostValue("SubscribeUntil", func() bool { return w.until(event) })
 	if err != nil || last {
 		w.finish(callbackFailure(err))
 		return true
@@ -228,9 +227,5 @@ func (w *forwarder) check(ctx context.Context) error {
 	if w.verify == nil {
 		return nil
 	}
-	var failure error
-	if err := callHost("SubscribeVerify", func() error { failure = w.verify(ctx); return nil }); err != nil {
-		return callbackFailure(err)
-	}
-	return failure
+	return callbackFailure(callHost("SubscribeVerify", func() error { return w.verify(ctx) }))
 }

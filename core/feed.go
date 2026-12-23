@@ -220,16 +220,9 @@ func (f *Feed) eventsAfter(ctx context.Context, after uint64, limit int) ([]Even
 		return f.ringAfter(after, limit)
 	}
 	f.mu.Unlock()
-	var batch []Event
-	var readErr error
 	// [LIVENESS] a panic in the host's source ends the one Subscription that reads it, not the process.
-	if failure := callHost("EventsAfter", func() error {
-		batch, readErr = source.EventsAfter(ctx, after, limit)
-		return nil
-	}); failure != nil {
-		return nil, callbackFailure(failure)
-	}
-	return batch, readErr
+	batch, err := askHost("EventsAfter", func() ([]Event, error) { return source.EventsAfter(ctx, after, limit) })
+	return batch, callbackFailure(err)
 }
 
 // ringAfter reads up to limit Events after the given number from memory.

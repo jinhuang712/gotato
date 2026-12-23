@@ -156,10 +156,7 @@ func (r *toolRegistry) askSources(ctx context.Context) (hostTools, *models.Runti
 	var wg sync.WaitGroup
 	for i, source := range sources {
 		wg.Go(func() {
-			failures[i] = callHost("ToolSource", func() (failure error) {
-				supplied[i], failure = source.Tools(ctx)
-				return failure
-			})
+			supplied[i], failures[i] = askHost("ToolSource", func() ([]models.Tool, error) { return source.Tools(ctx) })
 		})
 	}
 	wg.Wait()

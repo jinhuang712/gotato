@@ -222,11 +222,7 @@ func (t *pickTool) rank(ctx context.Context, query string) ([]models.ToolSpec, e
 	if len(candidates) == 0 {
 		return nil, nil
 	}
-	var ranked []string
-	err := callHost("ToolSearcher", func() (failure error) {
-		ranked, failure = t.searcher.Search(ctx, query, candidates)
-		return failure
-	})
+	ranked, err := askHost("ToolSearcher", func() ([]string, error) { return t.searcher.Search(ctx, query, candidates) })
 	if err != nil {
 		return nil, runtimeError(models.CodeExtensionFailure, models.PickToolName, PublicText(err, "ToolSearcher failed"), err)
 	}

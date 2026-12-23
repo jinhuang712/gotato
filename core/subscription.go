@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"io"
 	"slices"
 	"sync"
@@ -70,22 +71,22 @@ func (s *subscription) passes(event Event) (keep bool, err error) {
 		return true, nil
 	}
 	// [LIVENESS] a panic in a filter ends this one Subscription; it would end the process, or leave the Feed's lock held.
-	err = callHost("SubscribeFilter", func() error {
+	keep, err = hostValue("SubscribeFilter", func() bool {
 		s.filterMu.Lock()
 		defer s.filterMu.Unlock()
-		keep = s.filter(event)
-		return nil
+		return s.filter(event)
 	})
 	return keep, callbackFailure(err)
 }
 
-// callbackFailure returns err, a panic of host code, as a RuntimeError that
-// Next returns; nil stays nil.
+// callbackFailure returns a panic of host code as a RuntimeError that Next
+// returns. An error the host returned, and nil, stay as they are.
 func callbackFailure(err error) error {
-	if err == nil {
-		return nil
+	panicked, ok := errors.AsType[*panicError](err)
+	if !ok {
+		return err
 	}
-	return runtimeError(models.CodeExtensionFailure, "Subscription", PublicText(err, "subscription callback failed"), err)
+	return runtimeError(models.CodeExtensionFailure, "Subscription", panicked.Public(), err)
 }
 
 // offer puts an Event in the queue without ever blocking. No lock of the Feed
@@ -187,7 +188,7 @@ func (s *subscription) push(event Event, loss loss) bool {
 func (s *subscription) keeps(event Event, label string) (bool, error) {
 	keep, err := s.passes(event)
 	if err == nil && keep && s.labeled != nil {
-		err = callHost("SubscribeLabelFilter", func() error { keep = s.labeled(event, label); return nil })
+		keep, err = hostValue("SubscribeLabelFilter", func() bool { return s.labeled(event, label) })
 		err = callbackFailure(err)
 	}
 	return keep, err

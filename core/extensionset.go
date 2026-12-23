@@ -63,24 +63,17 @@ type extensionSet struct {
 }
 
 // prepareTurn runs every TurnPreparer in installation order before a model
-// call, and reports whether any of them rewrote the Transcript. A failure that
-// is already a RuntimeError keeps its code, so a preparer can end the Run with
-// CodeLimitExceeded or CodeContextOverflow.
-func (s extensionSet) prepareTurn(ctx context.Context, pending PendingTurn) (bool, *models.RuntimeError) {
+// call, and reports whether any of them rewrote the Transcript, also one that
+// failed after it had. A failure that is already a RuntimeError keeps its code,
+// so a preparer can end the Run with CodeLimitExceeded or CodeContextOverflow.
+func (s *extensionSet) prepareTurn(ctx context.Context, pending PendingTurn) (bool, *models.RuntimeError) {
 	changed := false
 	for _, preparer := range s.preparers {
-		current := preparer
-		var prepared TurnPrepared
-		err := guard(ctx, "TurnPreparer", func() error {
-			var failure error
-			prepared, failure = current.PrepareTurn(ctx, pending)
-			return failure
+		prepared, _, failure := runStage(ctx, s, "TurnPreparer", preparer, func() (TurnPrepared, error) {
+			return preparer.PrepareTurn(ctx, pending)
 		})
-		if err != nil {
-			if s.advisory(current, err) {
-				continue
-			}
-			return changed, preparerFailure(ctx, err)
+		if failure != nil {
+			return changed, preparerFailure(ctx, failure)
 		}
 		changed = changed || prepared.Changed
 	}
@@ -104,44 +97,52 @@ func preparerFailure(ctx context.Context, err *models.RuntimeError) *models.Runt
 	return err
 }
 
-// advisory reports whether a failure from this Extension is advisory, and
-// reports it as an ExtensionFailed Event when it is. Blocking is the default.
-func (s extensionSet) advisory(extension any, failure *models.RuntimeError) bool {
+// runStage runs one Extension at stage and returns what it answered. Its
+// failure ends the stage, unless the Extension is advisory: then the Session
+// stores an ExtensionFailed Event, skipped is true, and the Run goes on without
+// it.
+func runStage[R any](ctx context.Context, s *extensionSet, stage string, extension any, call func() (R, error)) (result R, skipped bool, failure *models.RuntimeError) {
+	result, failure = guard(ctx, stage, call)
+	if failure == nil || !isAdvisory(extension) {
+		return result, false, failure
+	}
+	s.report(stage, failure)
+	return result, true, nil
+}
+
+// isAdvisory reports whether an Extension says that its failure does not stop
+// the Run. Blocking is the default.
+func isAdvisory(extension any) bool {
 	typed, ok := extension.(AdvisoryExtension)
 	if !ok {
 		return false
 	}
+	advisory, err := hostValue("extension", typed.Advisory)
 	// [FAILURE-CLASS] an Extension whose Advisory panics is blocking, the default, so its failure is not swallowed.
-	advisory := false
-	if callHost("extension", func() error { advisory = typed.Advisory(); return nil }) != nil || !advisory {
-		return false
-	}
-	if s.report != nil && failure != nil {
-		s.report(failure.Operation, failure)
-	}
-	return true
+	return err == nil && advisory
 }
 
-// guard runs one Extension stage, converting a panic into an ordinary error so
-// a misbehaving Extension cannot take down the Session goroutine.
+// guard runs one stage of host code, converting a panic into an ordinary error
+// so a misbehaving Extension cannot take down the Session goroutine.
 // [LIVENESS] a panicking Extension would end the Session goroutine; its text stays on the Cause, not the Message a client reads.
-func guard(ctx context.Context, stage string, call func() error) *models.RuntimeError {
-	if failure := callHost("extension", call); failure != nil {
-		// A stage that hands on the end of its ctx was stopped with the Run.
-		if stopped := stoppedBy(ctx, stage, failure); stopped != nil {
-			return stopped
-		}
-		// The extension's own text, or what it panicked with, stays on the
-		// Cause: Message reaches HTTP clients, and a foreign error may carry
-		// what they must not read.
-		return runtimeError(models.CodeExtensionFailure, stage, PublicText(failure, "extension failed"), failure)
+func guard[R any](ctx context.Context, stage string, call func() (R, error)) (R, *models.RuntimeError) {
+	result, err := askHost("extension", call)
+	if err == nil {
+		return result, nil
 	}
-	return nil
+	// A stage that hands on the end of its ctx was stopped with the Run.
+	if stopped := stoppedBy(ctx, stage, err); stopped != nil {
+		return result, stopped
+	}
+	// The extension's own text, or what it panicked with, stays on the
+	// Cause: Message reaches HTTP clients, and a foreign error may carry
+	// what they must not read.
+	return result, runtimeError(models.CodeExtensionFailure, stage, PublicText(err, "extension failed"), err)
 }
 
 // transformContext applies the transformers and then the converters. Neither
 // output is committed: this is the value handed to the Model for one Turn.
-func (s extensionSet) transformContext(ctx context.Context, snapshot ContextSnapshot) ([]models.Message, *models.RuntimeError) {
+func (s *extensionSet) transformContext(ctx context.Context, snapshot ContextSnapshot) ([]models.Message, *models.RuntimeError) {
 	messages, err := s.runTransformers(ctx, snapshot)
 	if err != nil {
 		return nil, err
@@ -151,69 +152,55 @@ func (s extensionSet) transformContext(ctx context.Context, snapshot ContextSnap
 
 // runTransformers applies the ContextTransformers in installation order to
 // the Messages of snapshot.
-func (s extensionSet) runTransformers(ctx context.Context, snapshot ContextSnapshot) ([]models.Message, *models.RuntimeError) {
+func (s *extensionSet) runTransformers(ctx context.Context, snapshot ContextSnapshot) ([]models.Message, *models.RuntimeError) {
 	messages := snapshot.Messages
 	for _, transformer := range s.transformers {
-		var produced []models.Message
-		current := transformer
 		view := snapshot
 		view.Messages = cloneMessages(messages)
-		if err := guard(ctx, "ContextTransformer", func() error {
-			result, failure := current.Transform(ctx, view)
-			produced = result
-			return failure
-		}); err != nil {
-			if s.advisory(current, err) {
-				continue
-			}
-			return nil, err
+		produced, skipped, failure := runStage(ctx, s, "ContextTransformer", transformer, func() ([]models.Message, error) {
+			return transformer.Transform(ctx, view)
+		})
+		if failure != nil {
+			return nil, failure
 		}
-		messages = produced
+		if !skipped {
+			messages = produced
+		}
 	}
 	return messages, nil
 }
 
 // runConverters applies the MessageConverters in installation order to
 // messages.
-func (s extensionSet) runConverters(ctx context.Context, messages []models.Message) ([]models.Message, *models.RuntimeError) {
+func (s *extensionSet) runConverters(ctx context.Context, messages []models.Message) ([]models.Message, *models.RuntimeError) {
 	for _, converter := range s.converters {
-		var produced []models.Message
-		current := converter
 		input := cloneMessages(messages)
-		if err := guard(ctx, "MessageConverter", func() error {
-			result, failure := current.Convert(ctx, input)
-			produced = result
-			return failure
-		}); err != nil {
-			if s.advisory(current, err) {
-				continue
-			}
-			return nil, err
+		produced, skipped, failure := runStage(ctx, s, "MessageConverter", converter, func() ([]models.Message, error) {
+			return converter.Convert(ctx, input)
+		})
+		if failure != nil {
+			return nil, failure
 		}
-		messages = produced
+		if !skipped {
+			messages = produced
+		}
 	}
 	return messages, nil
 }
 
 // beforeTool runs the Pre chain in installation order. The first block or
 // blocking failure ends the chain.
-func (s extensionSet) beforeTool(ctx context.Context, use models.ToolUse) (PreToolDecision, *models.RuntimeError) {
+func (s *extensionSet) beforeTool(ctx context.Context, use models.ToolUse) (PreToolDecision, *models.RuntimeError) {
 	for _, component := range s.pre {
-		var decision PreToolDecision
-		current := component
 		view := use
 		view.Arguments = slices.Clone(use.Arguments)
-		if err := guard(ctx, "PreToolUse", func() error {
-			result, failure := current.Before(ctx, view)
-			decision = result
-			return failure
-		}); err != nil {
-			if s.advisory(current, err) {
-				continue
-			}
-			return PreToolDecision{}, err
+		decision, skipped, failure := runStage(ctx, s, "PreToolUse", component, func() (PreToolDecision, error) {
+			return component.Before(ctx, view)
+		})
+		if failure != nil {
+			return PreToolDecision{}, failure
 		}
-		if decision.Block {
+		if decision.Block && !skipped {
 			return decision, nil
 		}
 	}
@@ -237,43 +224,33 @@ func blockedResult(callID models.ToolCallID, decision PreToolDecision) models.To
 
 // afterTool runs the Post chain in reverse installation order over every
 // outcome, then restores the fields Core owns (ownResult).
-func (s extensionSet) afterTool(ctx context.Context, result models.ToolResult) (models.ToolResult, *models.RuntimeError) {
+func (s *extensionSet) afterTool(ctx context.Context, result models.ToolResult) (models.ToolResult, *models.RuntimeError) {
 	owned := result.Clone()
-	for _, current := range slices.Backward(s.post) {
-		var produced models.ToolResult
-
+	for _, component := range slices.Backward(s.post) {
 		input := result.Clone()
-		if err := guard(ctx, "PostToolUse", func() error {
-			out, failure := current.After(ctx, input)
-			produced = out
-			return failure
-		}); err != nil {
-			if s.advisory(current, err) {
-				continue
-			}
-			return result, err
+		produced, skipped, failure := runStage(ctx, s, "PostToolUse", component, func() (models.ToolResult, error) {
+			return component.After(ctx, input)
+		})
+		if failure != nil {
+			return result, failure
 		}
-		result = ownResult(produced, owned)
+		if !skipped {
+			result = ownResult(produced, owned)
+		}
 	}
 	return result, nil
 }
 
 // stopTurn asks every stopper whether the Run ends after this Turn.
-func (s extensionSet) stopTurn(ctx context.Context, snapshot TurnSnapshot) (StopDecision, *models.RuntimeError) {
+func (s *extensionSet) stopTurn(ctx context.Context, snapshot TurnSnapshot) (StopDecision, *models.RuntimeError) {
 	for _, stopper := range s.stoppers {
-		var decision StopDecision
-		current := stopper
-		if err := guard(ctx, "TurnStopper", func() error {
-			result, failure := current.Stop(ctx, snapshot)
-			decision = result
-			return failure
-		}); err != nil {
-			if s.advisory(current, err) {
-				continue
-			}
-			return StopDecision{}, err
+		decision, skipped, failure := runStage(ctx, s, "TurnStopper", stopper, func() (StopDecision, error) {
+			return stopper.Stop(ctx, snapshot)
+		})
+		if failure != nil {
+			return StopDecision{}, failure
 		}
-		if decision.Stop {
+		if decision.Stop && !skipped {
 			return decision, nil
 		}
 	}

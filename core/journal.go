@@ -50,11 +50,12 @@ func (j *memoryJournal) Write(_ context.Context, events []Event) ([]Event, error
 // not_found, an error of a Run that ran, which no retry can cure; anything
 // else is a store failure.
 func journalError(err error) *models.RuntimeError {
-	var runtimeErr *models.RuntimeError
-	if errors.As(err, &runtimeErr) && (runtimeErr.Code == models.CodeConflict || runtimeErr.Code == models.CodeStoreFailure) {
-		return runtimeErr
-	}
-	if errors.As(err, &runtimeErr) && runtimeErr.Code == models.CodeNotFound {
+	own, _ := errors.AsType[*models.RuntimeError](err)
+	switch {
+	case own == nil:
+	case own.Code == models.CodeConflict, own.Code == models.CodeStoreFailure:
+		return own
+	case own.Code == models.CodeNotFound:
 		gone := runtimeError(models.CodeNotFound, "Journal", "the Session was deleted while the Run was going on", err)
 		gone.NotRun, gone.Retryable = false, false
 		return gone

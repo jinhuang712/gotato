@@ -21,14 +21,15 @@ type PublicError interface {
 // error takes its Message from here.
 // [SECURITY] a foreign error can carry a host, a query or a secret that a client must not read.
 func PublicText(err error, fallback string) string {
-	text := fallback
+	public, ok := errors.AsType[PublicError](err)
+	if !ok {
+		return fallback
+	}
 	// [LIVENESS] a Public method that panics gives the fallback; this runs on worker and Session goroutines, and a panic there would end the process.
-	_ = callHost("PublicError", func() error {
-		if public, ok := errors.AsType[PublicError](err); ok {
-			text = public.Public()
-		}
-		return nil
-	})
+	text, panicked := hostValue("PublicError", public.Public)
+	if panicked != nil {
+		return fallback
+	}
 	return text
 }
 

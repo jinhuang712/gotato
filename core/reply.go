@@ -38,7 +38,7 @@ func (r *run) readAssistant(id models.MessageID, request models.ModelRequest) (m
 	ctx = models.WithModelRetryReporter(ctx, reader.retried)
 	stream, err := r.s.openStream(ctx, request)
 	if err != nil {
-		return models.Message{}, classifyModelError(err, r.ctx, ctx, limits.ModelCallDeadline)
+		return models.Message{}, classifyModelError(r.ctx, ctx, limits.ModelCallDeadline, err)
 	}
 	if stream == nil {
 		return models.Message{}, runtimeError(models.CodeModelFailure, "Model.Stream", "Model returned a nil stream", nil)
@@ -115,7 +115,7 @@ func (r *assistantReader) read(modelCtx context.Context, stream models.ModelStre
 			if errors.Is(recvErr, io.EOF) {
 				return r.broken(runtimeError(models.CodeModelProtocolFailure, "ModelStream", "stream ended without completion", recvErr))
 			}
-			return r.broken(classifyModelError(recvErr, r.run.ctx, modelCtx, r.run.s.def.limits.ModelCallDeadline))
+			return r.broken(classifyModelError(r.run.ctx, modelCtx, r.run.s.def.limits.ModelCallDeadline, recvErr))
 		}
 		if err := r.apply(modelEvent); err != nil {
 			return r.broken(err)

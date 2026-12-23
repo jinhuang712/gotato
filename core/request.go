@@ -161,13 +161,11 @@ func prefixHash(request models.ModelRequest) string {
 // Extension and falls back to the snapshot's system instructions when the
 // builder leaves them empty.
 func (a *Session) buildContext(ctx context.Context, snapshot ContextSnapshot) (ModelContext, *models.RuntimeError) {
-	var built ModelContext
-	if err := guard(ctx, "ContextBuilder", func() error {
-		result, failure := a.def.contextBuilder.Build(ctx, snapshot)
-		built = result
-		return failure
-	}); err != nil {
-		return ModelContext{}, err
+	built, failure := guard(ctx, "ContextBuilder", func() (ModelContext, error) {
+		return a.def.contextBuilder.Build(ctx, snapshot)
+	})
+	if failure != nil {
+		return ModelContext{}, failure
 	}
 	if built.SystemInstructions == "" {
 		built.SystemInstructions = snapshot.SystemInstructions

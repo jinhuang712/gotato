@@ -126,34 +126,29 @@ func controlSizeError(limits Limits, message models.Message, operation string) e
 	return nil
 }
 
-// transcriptCall runs one read of the Transcript (or a method it has beside
+// readTranscript runs one read of the Transcript (or a method it has beside
 // Append); a panic in it fails the Run, with a code.
 // [LIVENESS] a panic in the host's Transcript would end the Session goroutine and the process instead of failing the Run.
-func transcriptCall(call func()) *models.RuntimeError {
-	err := callHost("Transcript", func() error { call(); return nil })
-	if err == nil {
-		return nil
+func readTranscript[T any](read func() T) (T, *models.RuntimeError) {
+	value, err := hostValue("Transcript", read)
+	if err != nil {
+		return value, runtimeError(models.CodeInternalInvariant, "Transcript", PublicText(err, "Transcript failed"), err)
 	}
-	return runtimeError(models.CodeInternalInvariant, "Transcript", PublicText(err, "Transcript failed"), err)
+	return value, nil
 }
 
-// len is the Transcript's Len, guarded.
-func (h *sessionHistory) len() (n int, failure *models.RuntimeError) {
-	failure = transcriptCall(func() { n = h.transcript.Len() })
-	return n, failure
+func (h *sessionHistory) len() (int, *models.RuntimeError) {
+	return readTranscript(h.transcript.Len)
 }
 
-// messages is the Transcript's Messages, guarded.
-func (h *sessionHistory) messages() (messages []models.Message, failure *models.RuntimeError) {
-	failure = transcriptCall(func() { messages = h.transcript.Messages() })
-	return messages, failure
+func (h *sessionHistory) messages() ([]models.Message, *models.RuntimeError) {
+	return readTranscript(h.transcript.Messages)
 }
 
 // capabilities is the Transcript's declaration now, guarded. It is asked again
 // where it can change, as Durable does for a Record that gets stored.
-func (h *sessionHistory) capabilities() (caps Capabilities, failure *models.RuntimeError) {
-	failure = transcriptCall(func() { caps = h.transcript.Capabilities() })
-	return caps, failure
+func (h *sessionHistory) capabilities() (Capabilities, *models.RuntimeError) {
+	return readTranscript(h.transcript.Capabilities)
 }
 
 // appendGuarded appends to the Transcript; a panic in it is an error.

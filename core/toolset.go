@@ -47,11 +47,7 @@ func (s *installedSet) resolve(ctx context.Context, description string) setAnswe
 	unavailable := func(failure *models.RuntimeError) setAnswer {
 		return setAnswer{description: description, failure: failure}
 	}
-	var tools []models.Tool
-	err := callHost("ToolSet", func() (failure error) {
-		tools, failure = s.set.Tools(ctx)
-		return failure
-	})
+	tools, err := askHost("ToolSet", func() ([]models.Tool, error) { return s.set.Tools(ctx) })
 	if err != nil {
 		return unavailable(runtimeError(models.CodeToolResolutionFailure, "ToolSet", PublicText(err, "cannot resolve ToolSet "+s.name), err))
 	}
@@ -72,9 +68,9 @@ func (s *installedSet) resolve(ctx context.Context, description string) setAnswe
 
 // toolSetSpec reads a ToolSet's Spec.
 func toolSetSpec(set models.ToolSet) (models.ToolSetSpec, *models.RuntimeError) {
-	var spec models.ToolSetSpec
 	// [LIVENESS] a ToolSet whose Spec panics cannot crash the process.
-	if err := callHost("ToolSet.Spec", func() error { spec = set.Spec(); return nil }); err != nil {
+	spec, err := hostValue("ToolSet.Spec", set.Spec)
+	if err != nil {
 		return models.ToolSetSpec{}, runtimeError(models.CodeExtensionFailure, "ToolSet", PublicText(err, "ToolSet.Spec failed"), err)
 	}
 	return spec, nil
