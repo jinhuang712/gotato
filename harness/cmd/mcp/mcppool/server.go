@@ -2,6 +2,7 @@ package mcppool
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -15,7 +16,6 @@ import (
 
 	"github.com/jinhuang712/gotato/adapters/mcp"
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/models"
 )
 
 // hidden stands in an error text for the value of an env or a header.
@@ -40,11 +40,10 @@ type server struct {
 	// idleSeq tells a timer that fired from the one in force.
 	idleSeq uint64
 
-	// set is the adapter's ToolSet; nil while stopped. tools are its tools by
-	// name as of its last listing, which listedFrom made.
-	set        *mcp.ToolSet
-	listedFrom *mcp.ToolSet
-	tools      map[string]models.Tool
+	// set is the adapter's ToolSet; nil while stopped. last is the close that
+	// was in flight under the server's name as set was made; nil when none was.
+	set  *mcp.ToolSet
+	last <-chan struct{}
 	// description is the server's first nonempty instructions, kept across
 	// stops because it is part of the prompt.
 	description string
@@ -122,7 +121,7 @@ func (s *server) beginLocked() (*mcp.ToolSet, error) {
 			s.state, s.errText = contract.MCPStateFailed, text
 			return nil, errors.New(text)
 		}
-		s.set = set
+		s.set, s.last = set, p.ending[s.def.Name]
 	}
 	s.busy++
 	s.stopIdle()
@@ -132,32 +131,66 @@ func (s *server) beginLocked() (*mcp.ToolSet, error) {
 // end counts the call that begin counted as done.
 func (s *server) end() {
 	s.pool.mu.Lock()
+	defer s.pool.mu.Unlock()
 	s.busy--
-	closing := s.settle()
-	s.pool.mu.Unlock()
-	closeSet(closing)
+	s.settle()
 }
 
 // settle decides what follows a change of what holds the server: nothing
 // while anything does, else a retired server closes and a live one stops
-// after the grace period. It returns the ToolSet to close, outside the lock.
-// The caller holds the Pool's mu.
-func (s *server) settle() *mcp.ToolSet {
-	if s.holders > 0 || s.busy > 0 {
+// after the grace period. The caller holds the Pool's mu.
+func (s *server) settle() {
+	switch {
+	case s.holders > 0 || s.busy > 0:
 		s.stopIdle()
-		return nil
-	}
-	if s.retired {
+	case s.retired:
 		s.stopIdle()
-		set := s.set
-		s.set, s.tools = nil, nil
+		s.stop()
 		delete(s.pool.open, s)
-		return set
-	}
-	if s.set != nil {
+	case s.set != nil:
 		s.armIdle()
 	}
-	return nil
+}
+
+// stop closes the ToolSet, when there is one, and does not wait for it. The
+// caller holds the Pool's mu.
+//
+// [LIVENESS] a server that ignores the end of its input takes seconds to go, which no Run and no request waits for.
+func (s *server) stop() {
+	if s.set == nil {
+		return
+	}
+	p, set, before, gone := s.pool, s.set, s.pool.ending[s.def.Name], make(chan struct{})
+	s.set, p.ending[s.def.Name] = nil, gone
+	p.closing.Go(func() {
+		defer close(gone)
+		err := set.Close()
+		if before != nil {
+			<-before
+		}
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if p.closed {
+			p.closeErr = errors.Join(p.closeErr, err)
+		}
+	})
+}
+
+// waitForLast waits until the server that had this name is gone, as long as ctx
+// and one connect allow: both may want the same port or the same lock.
+func (s *server) waitForLast(ctx context.Context) {
+	s.pool.mu.Lock()
+	last := s.last
+	s.pool.mu.Unlock()
+	if last == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.pool.connectTimeout())
+	defer cancel()
+	select {
+	case <-last:
+	case <-ctx.Done():
+	}
 }
 
 // armIdle stops the server after the grace period. The caller holds mu.
@@ -179,26 +212,17 @@ func (s *server) stopIdle() {
 // idleStop stops the server, if the timer seq is still in force and nothing
 // held it since. The tools it listed stay known for the list.
 func (s *server) idleStop(seq uint64) {
-	var set *mcp.ToolSet
 	s.update(func() {
 		// [CONCURRENCY] a timer that fired while a Run took the server again must not stop it.
 		if seq != s.idleSeq || s.holders > 0 || s.busy > 0 || s.set == nil {
 			return
 		}
-		set = s.set
-		s.set, s.tools, s.idle = nil, nil, nil
+		s.stop()
+		s.idle = nil
 		if s.state == contract.MCPStateConnected {
 			s.state = contract.MCPStateIdle
 		}
 	})
-	closeSet(set)
-}
-
-// closeSet closes a ToolSet, when there is one.
-func closeSet(set *mcp.ToolSet) {
-	if set != nil {
-		_ = set.Close()
-	}
 }
 
 // newToolSet builds the adapter's ToolSet of a definition. It connects to

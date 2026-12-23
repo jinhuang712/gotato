@@ -100,6 +100,12 @@ type Pool struct {
 	live   map[string]*toolSet
 	open   map[*server]struct{}
 	closed bool
+	// ending are the last closes by the server's name, each closed once that
+	// server is gone. closing counts those in flight, and closeErr is what
+	// failed in them since Close.
+	ending   map[string]<-chan struct{}
+	closing  sync.WaitGroup
+	closeErr error
 }
 
 // New returns a Pool over cfg. It reads nothing until it is asked.
@@ -108,7 +114,7 @@ func New(cfg Config) *Pool {
 		store: cfg.Store,
 		grace: cmp.Or(cfg.grace, idleGrace),
 		defs:  map[string]contract.MCPServer{}, live: map[string]*toolSet{},
-		open: map[*server]struct{}{},
+		open: map[*server]struct{}{}, ending: map[string]<-chan struct{}{},
 	}
 	if cfg.Store == nil && cfg.Dir != "" {
 		dir, err := filepath.Abs(cfg.Dir)
@@ -193,45 +199,35 @@ func (p *Pool) Pin() (sets []models.ToolSet, release func()) {
 //
 // [CONCURRENCY] a change, an admission and a check each act on one read of the definitions, under one lock; a second read could answer with another change.
 func (p *Pool) sync(write func() error, read func(loadErr error)) error {
-	closing, err := p.syncLocked(write, read)
-	closeAll(closing)
-	return err
-}
-
-// syncLocked is sync without closing the ToolSets it returns, which nothing
-// holds any more: a close can take seconds and is done outside the locks.
-func (p *Pool) syncLocked(write func() error, read func(loadErr error)) ([]*mcp.ToolSet, error) {
 	p.writing.Lock()
 	defer p.writing.Unlock()
 	if write != nil {
 		if err := write(); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	file := p.load()
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	closing := p.reconcileLocked(file)
+	p.reconcile(file)
 	read(file.err)
-	return closing, nil
+	return nil
 }
 
-// reconcileLocked takes in the file as read, retires what changed, makes what
-// is new, and returns the ToolSets to close outside the lock. The caller holds
-// mu.
-func (p *Pool) reconcileLocked(file parsed) []*mcp.ToolSet {
+// reconcile takes in the file as read, retires what changed and makes what is
+// new. The caller holds mu.
+func (p *Pool) reconcile(file parsed) {
 	if p.read && p.differsLocked(file) {
 		p.untold = true
 	}
 	p.read, p.problems = true, file.problems
 	if file.err != nil {
 		// [FAILURE-CLASS] a failed Store read keeps the last known live pool intact.
-		return nil
+		return
 	}
 	p.defs = file.servers
-	closing := p.retireChanged(file.servers)
+	p.retireChanged(file.servers)
 	p.startNew(file.servers)
-	return closing
 }
 
 // differsLocked reports whether the file as read says another configuration
@@ -276,17 +272,9 @@ func toolSetsOf(live []*toolSet) []models.ToolSet {
 	return sets
 }
 
-// closeAll closes each ToolSet of sets that is there.
-func closeAll(sets []*mcp.ToolSet) {
-	for _, set := range sets {
-		closeSet(set)
-	}
-}
-
 // retireChanged retires each live server whose definition changed, left the
-// file or was turned off, and returns the ToolSets of those nothing holds, to
-// close outside the lock. The caller holds mu.
-func (p *Pool) retireChanged(defs map[string]contract.MCPServer) (closing []*mcp.ToolSet) {
+// file or was turned off. The caller holds mu.
+func (p *Pool) retireChanged(defs map[string]contract.MCPServer) {
 	for name, s := range p.live {
 		if def, ok := defs[name]; ok && same(def, s.def) {
 			// [CONTRACT] a Run keeps the tool selection it pinned, even when it lists tools again.
@@ -297,9 +285,8 @@ func (p *Pool) retireChanged(defs map[string]contract.MCPServer) (closing []*mcp
 		}
 		s.retired = true
 		delete(p.live, name)
-		closing = append(closing, s.settle())
+		s.settle()
 	}
-	return closing
 }
 
 // startNew makes the server of each definition that is on and has none, not
@@ -330,14 +317,12 @@ func (p *Pool) hold(held []*toolSet) (release func()) {
 
 // release ends a hold, and closes the retired servers nothing holds then.
 func (p *Pool) release(held []*toolSet) {
-	var closing []*mcp.ToolSet
 	p.mu.Lock()
+	defer p.mu.Unlock()
 	for _, s := range held {
 		s.holders--
-		closing = append(closing, s.settle())
+		s.settle()
 	}
-	p.mu.Unlock()
-	closeAll(closing)
 }
 
 // List compares the file and lists its servers by name, with how each stands,
@@ -430,25 +415,20 @@ func (p *Pool) Check(ctx context.Context, name string) (contract.MCPServerInfo, 
 	return p.info(def, checked), nil
 }
 
-// Close closes every server, retired ones included. The Pool gives no tools
-// afterwards.
+// Close closes every server, retired ones included, and waits until each is
+// gone. The Pool gives no tools afterwards.
 func (p *Pool) Close() error {
 	p.mu.Lock()
 	p.closed = true
-	var sets []*mcp.ToolSet
 	for s := range p.open {
 		s.stopIdle()
-		if s.set != nil {
-			sets = append(sets, s.set)
-		}
-		s.set, s.tools = nil, nil
+		s.stop()
 	}
 	p.open = map[*server]struct{}{}
 	p.live = map[string]*toolSet{}
 	p.mu.Unlock()
-	var errs []error
-	for _, set := range sets {
-		errs = append(errs, set.Close())
-	}
-	return errors.Join(errs...)
+	p.closing.Wait()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.closeErr
 }

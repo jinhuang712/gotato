@@ -47,8 +47,8 @@ func (v *toolSet) Tools(ctx context.Context) ([]models.Tool, error) {
 	}
 	out := make([]models.Tool, 0, len(tools))
 	for _, t := range tools {
-		if spec := t.Spec(); !slices.Contains(v.disabled, spec.ID) {
-			out = append(out, &tool{server: s, spec: spec, set: set, inner: t})
+		if !slices.Contains(v.disabled, t.Spec().ID) {
+			out = append(out, &tool{server: s, set: set, Tool: t})
 		}
 	}
 	return out, nil
@@ -68,6 +68,7 @@ func (s *server) tokensOf(spec models.ToolSpec) int {
 // that gives up before the server answered or its time ran out leaves the
 // server as it stood.
 func (s *server) list(caller context.Context, set *mcp.ToolSet) ([]models.Tool, error) {
+	s.waitForLast(caller)
 	ctx, cancel := context.WithTimeout(caller, s.pool.connectTimeout())
 	defer cancel()
 	tools, err := set.Tools(ctx)
@@ -96,12 +97,10 @@ func (s *server) keep(set *mcp.ToolSet, tools []models.Tool) {
 		if s.description == "" {
 			s.description = set.Spec().Description
 		}
-		s.state, s.errText, s.listedFrom = contract.MCPStateConnected, "", set
-		s.tools = make(map[string]models.Tool, len(tools))
+		s.state, s.errText = contract.MCPStateConnected, ""
 		s.known = make([]contract.MCPTool, 0, len(tools))
 		for _, t := range tools {
 			spec := t.Spec()
-			s.tools[spec.ID] = t
 			s.known = append(s.known, contract.MCPTool{Name: spec.ID, Description: firstLine(spec.Description), Tokens: s.tokensOf(spec)})
 		}
 	}

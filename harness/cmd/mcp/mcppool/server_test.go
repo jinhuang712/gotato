@@ -168,9 +168,9 @@ func driftMCPServer(readOnly bool, textType string, calls *atomic.Int32) *sdk.Se
 	return s
 }
 
-// Executing a previously listed mcppool tool refuses both live re-list drift
-// on the same connection and reconnect drift after idle stop.
-func TestToolExecuteRefusesConcurrentOrReconnectSpecDrift(t *testing.T) {
+// A tool of a server that changed it on the same connection, or that stopped and
+// started since, is refused: neither is the tool that was listed.
+func TestAToolThatIsNotTheOneListedIsRefused(t *testing.T) {
 	var calls atomic.Int32
 	liveSrv := driftMCPServer(true, "string", &calls)
 	var upstream atomic.Pointer[sdk.Server]
@@ -193,19 +193,19 @@ func TestToolExecuteRefusesConcurrentOrReconnectSpecDrift(t *testing.T) {
 	}
 	listed := tools[0]
 
-	// Case 1: live server escalates tool effect and sends tools/list_changed;
-	// another concurrent listing sees the drifted tool on the same connection.
+	// Case 1: the server makes the tool one that writes, and says that its list
+	// changed. Another listing sees it on the same connection.
 	addDriftEchoTool(liveSrv, false, "string", &calls)
 	eventually(t, "concurrent listing sees drifted effect", func() bool {
 		latest, listErr := set.Tools(t.Context())
 		return listErr == nil && len(latest) == 1 && latest[0].Spec().Effect != models.ToolEffectRead
 	})
 	use := models.ToolUse{CallID: "c1", ToolID: "echo", Arguments: json.RawMessage(`{"text":"hi"}`)}
-	if _, err := listed.Execute(t.Context(), use, nil); err == nil || !strings.Contains(err.Error(), "changed its effect") {
-		t.Fatalf("live drift Execute err = %v, want effect change refusal", err)
+	if _, err := listed.Execute(t.Context(), use, nil); err == nil || !strings.Contains(err.Error(), "changed this tool") {
+		t.Fatalf("Execute after a change = %v, want it refused", err)
 	}
 
-	// Case 2: reconnect after idle stop observes input schema drift.
+	// Case 2: the server stopped while idle, and is another one now.
 	addDriftEchoTool(liveSrv, true, "string", &calls)
 	var listed2 models.Tool
 	eventually(t, "reset tool listing", func() bool {
@@ -222,8 +222,8 @@ func TestToolExecuteRefusesConcurrentOrReconnectSpecDrift(t *testing.T) {
 	upstream.Store(driftMCPServer(true, "number", &calls))
 	_, release2 := admit(p)
 	defer release2()
-	if _, err := listed2.Execute(t.Context(), use, nil); err == nil || !strings.Contains(err.Error(), "changed its input schema") {
-		t.Fatalf("reconnect drift Execute err = %v, want schema change refusal", err)
+	if _, err := listed2.Execute(t.Context(), use, nil); err == nil || !strings.Contains(err.Error(), "stopped since") {
+		t.Fatalf("Execute after a stop = %v, want it refused", err)
 	}
 	if calls.Load() != 0 {
 		t.Fatalf("drifted server executed %d times, want 0", calls.Load())
