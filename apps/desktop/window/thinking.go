@@ -12,7 +12,7 @@ import (
 // place builds the line it is given where the line stands.
 func (a *App) thinking(cv *conversation, it *timeline.Item, place func(line func())) {
 	open := func() bool { return cv.open.Has(it.ID) }
-	a.fold(folding{key: it.ID, open: open, cv: cv}, func(*ui.Animated) {
+	cv.fold(it.ID, open, func(*ui.Animated) {
 		place(func() {
 			line := ui.ButtonBase().Key("fold-"+it.ID).Style(s.AlignSelf(s.Start), s.Height(toolRow), s.FontSize(sizeUI),
 				s.TextColor(a.look.text2), s.When(open, s.TextColor(a.look.text)), s.Hover(s.TextColor(a.look.text)))

@@ -21,58 +21,6 @@ var (
 	fadeMotion = ui.Animation{Duration: fadeTime, Ease: ui.EaseOut, NonMotion: true}
 )
 
-// folding is one fold: key names it among its siblings, open says whether
-// it is open, which the fold follows, and cv is the conversation whose place
-// holds while a fold the person turned moves.
-type folding struct {
-	key  string
-	open func() bool
-	cv   *conversation
-}
-
-// fold builds what opens and closes under a line: head builds the line,
-// given how far the fold is open, from 0 to 1, to turn its chevron; body
-// builds what the fold holds, which grows into view as it opens and
-// shrinks away as it closes. body runs each time the fold starts to open.
-func (*kit) fold(f folding, head func(shown *ui.Animated), body func()) {
-	shown := ui.AnimateTo(func() float32 {
-		if f.open() {
-			return 1
-		}
-		return 0
-	}, foldMotion)
-	ui.Column().Key("unfold-" + f.key).Children(func() {
-		head(shown)
-		ui.Show(func() bool { return shown.Get() > 0 }, func() {
-			var inner ui.Element
-			clip := ui.Column().Style(s.NoShrink(true)).Children(func() {
-				inner = ui.Column().Style(s.NoShrink(true), s.Padding(gapTight, 0, 0, 0)).Children(body)
-			})
-			height := inner.Size()
-			clip.Style(s.Dynamic(func() s.Attr {
-				at := shown.Get()
-				if at >= 1 {
-					return s.Attr{}
-				}
-				return s.Of(s.Overflow(s.ClipY), s.Height(at*height.Get().Height))
-			}))
-		})
-	})
-	// [IMPORTANT] a fold the person turned keeps the line they clicked
-	// under the pointer: without it a list that follows its end slides as
-	// the fold grows.
-	ui.Effect(func() {
-		at, target := shown.Get(), shown.Target()
-		switch {
-		case !f.cv.held[f.key]:
-		case at == target:
-			delete(f.cv.held, f.key)
-		default:
-			f.cv.holdPlace()
-		}
-	})
-}
-
 // foldChevronSize is the size of a fold chevron icon, in points.
 const foldChevronSize = iconSize - 4
 

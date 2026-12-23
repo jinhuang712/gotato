@@ -29,7 +29,7 @@ func (a *App) toolLine(v *streamView, it *timeline.Item) {
 	cv := v.cv
 	// At the verbose level a call shows unfolded, and a click folds it.
 	open := func() bool { return cv.open.Has(it.ID) != (a.detail() == detailVerbose) }
-	a.fold(folding{key: it.ID, open: open, cv: cv}, func(*ui.Animated) {
+	cv.fold(it.ID, open, func(*ui.Animated) {
 		line := ui.ButtonBase().Key("tool-" + it.ID).Group().Style(s.Height(toolRow))
 		line.Children(func() { a.toolWords(v, it.ID, it.Tool, open) })
 		a.toolMenu(line, cv, it, open)

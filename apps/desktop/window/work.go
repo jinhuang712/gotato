@@ -50,7 +50,7 @@ func (a *App) workFold(v *streamView, key string, row func() streamRow) {
 	// newest call, until the person unfolds it.
 	rolls := func() bool { return live() && a.detail() == detailBrief && !cv.open.Has(key) }
 	open := func() bool { return (live() && !rolls()) || cv.open.Has(key) }
-	a.fold(folding{key: key, open: open, cv: cv}, func(shown *ui.Animated) {
+	cv.fold(key, open, func(shown *ui.Animated) {
 		ui.Show(live, func() { a.workingLine(cv, key, shown) }, func() {
 			a.besideRules(row, func() { a.workedLine(cv, key, row, shown) })
 		})

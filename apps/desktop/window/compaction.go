@@ -21,7 +21,7 @@ func (a *App) compaction(v *streamView, it *timeline.Item) {
 		return
 	}
 	open := func() bool { return cv.open.Has(it.ID) }
-	a.fold(folding{key: it.ID, open: open, cv: cv}, func(*ui.Animated) {
+	cv.fold(it.ID, open, func(*ui.Animated) {
 		line := ui.ButtonBase().Key("fold-" + it.ID).Label(text).Group().Children(func() {
 			a.ruleWith(iconCompaction, text).Style(s.When(open, s.TextColor(a.look.text2)), s.GroupHover(s.TextColor(a.look.text2)))
 		}).OnClick(func() { cv.toggle(it.ID) })
