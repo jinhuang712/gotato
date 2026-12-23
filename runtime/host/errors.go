@@ -100,24 +100,24 @@ func notPersistedSentinel() *models.RuntimeError {
 	return e
 }
 
-// notPersisted is ErrNotPersisted joined to the store failure that caused it.
+// notPersistedError is ErrNotPersisted joined to the store failure that caused it.
 // Its message is the sentinel's and the failure's; the failure comes first in
 // the chain, so errors.As reads its code and Retryable, and errors.Is matches
 // both.
-type notPersisted struct{ cause error }
+type notPersistedError struct{ cause error }
 
-func (e notPersisted) Error() string   { return ErrNotPersisted.Error() + ": " + e.cause.Error() }
-func (e notPersisted) Unwrap() []error { return []error{e.cause, ErrNotPersisted} }
+func (e notPersistedError) Error() string   { return ErrNotPersisted.Error() + ": " + e.cause.Error() }
+func (e notPersistedError) Unwrap() []error { return []error{e.cause, ErrNotPersisted} }
 
-// notRun is an error of a request of which nothing ran. It reads as the error it
-// is made of, and errors.As finds the marked copy first.
-type notRun struct {
+// markedError is an error of a request of which nothing ran. It reads as the error
+// it is made of, and errors.As finds the marked copy first.
+type markedError struct {
 	error
 
 	marked *models.RuntimeError
 }
 
-func (e notRun) Unwrap() []error { return []error{e.marked, e.error} }
+func (e markedError) Unwrap() []error { return []error{e.marked, e.error} }
 
 // asNotRun marks err as the refusal of a request of which nothing ran, where the
 // place that returns it knows so and the one that made it could not. An error
@@ -129,7 +129,7 @@ func asNotRun(err error) error {
 	}
 	marked := *typed
 	marked.NotRun = true
-	return notRun{err, &marked}
+	return markedError{err, &marked}
 }
 
 // storeFailureOf classifies an error of a store call that made no Run write:

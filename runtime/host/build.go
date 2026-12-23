@@ -23,11 +23,12 @@ type buildConfig struct {
 
 // buildSession builds the live Session for one Run from its AgentProfile: every
 // SessionOption is the Runner's, built from the profile's typed fields and the
-// Record's tool switches. config.override replaces the instruction for an inspection
-// only; a Run passes none. With a writer, the writer is its Transcript, so every
-// step of a Run is written as it happens; without one the Record is, and keeps
-// the Session's Events in memory. extra options come after the Agent's own, and
-// NewSession refuses one that repeats a single-valued option.
+// Record's tool switches. config.override replaces the instruction for an
+// inspection only; a Run passes none. With a writer, the writer is its
+// Transcript, so every step of a Run is written as it happens; without one the
+// Record is, and keeps the Session's Events in memory. extra options come after
+// the Agent's own, and NewSession refuses one that repeats a single-valued
+// option.
 func (r *Runner) buildSession(ctx context.Context, spec profile.AgentProfile, s *record.Record, config buildConfig, extra ...core.SessionOption) (*core.Session, *compaction.AutoCompactor, error) {
 	instruction := spec.Instruction
 	if config.override.Instruction != "" {

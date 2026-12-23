@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"math/rand/v2"
 	"strconv"
 	"sync"
 	"time"
@@ -13,23 +12,6 @@ import (
 // defaultStreamPoll is how often an idle Session stream looks in the store for
 // Events that another Instance wrote.
 const defaultStreamPoll = time.Second
-
-// reconnectBase and reconnectJitter set how long a caller waits before it
-// reconnects: the jitter keeps the callers of one Instance from all coming
-// back at the same instant.
-const (
-	reconnectBase   = 500 * time.Millisecond
-	reconnectJitter = time.Second
-)
-
-// NewReconnect returns the advice a stream that ends gives its client: to
-// reconnect, through the load balancer to any Instance, after a wait of half a
-// second to one and a half seconds, spread at random. why names the reason,
-// such as "draining".
-func NewReconnect(why string) *Reconnect {
-	wait := reconnectBase + rand.N(reconnectJitter)
-	return &Reconnect{RetryAfterMS: wait.Milliseconds(), Why: why}
-}
 
 // StreamFrom says where a client's Session stream starts.
 type StreamFrom struct {
@@ -137,10 +119,10 @@ func (s *SessionStream) endWith(hint *Reconnect) {
 }
 
 // StreamSession opens a Session's stream for a client that reconnects, on any
-// Instance. It starts after from.After, like a Subscription's SubscribeAfter, and first
-// checks that the position still means what the client thinks: the Session
-// must exist (record.ErrNotFound), and the client's epoch and number must be
-// the Record's (ErrCannotResume). An idle stream looks in the store for Events
+// Instance. It starts after from.After, like a Subscription's SubscribeAfter,
+// and first checks that the position still means what the client thinks: the
+// Session must exist (record.ErrNotFound), and the client's epoch and number must
+// be the Record's (ErrCannotResume). An idle stream looks in the store for Events
 // that another Instance writes, every Config.StreamPoll.
 //
 // The stream follows the Record it opened, and no other. When the Session is
@@ -193,16 +175,6 @@ func cannotResume(why, epoch string, head uint64) error {
 	err.Cause = ErrCannotResume
 	err.Details = map[string]string{"record_epoch": epoch, "head": strconv.FormatUint(head, 10)}
 	return err
-}
-
-// Reconnect tells a caller to send its next request for the Session through
-// the load balancer, to any Instance, after waiting RetryAfterMS. When the
-// Run has a RunID, its prompt is saved, and the caller continues the Session;
-// otherwise nothing ran, and the caller sends the request again.
-type Reconnect struct {
-	RetryAfterMS int64 `json:"retry_after_ms"`
-	// Why names the reason, such as "draining".
-	Why string `json:"why,omitempty"`
 }
 
 // SessionStream implements this interface, which the compiler checks here.

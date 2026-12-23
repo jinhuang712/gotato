@@ -94,7 +94,7 @@ func (r *Runner) claimStored(ctx context.Context, sessionID string, watch watche
 	}
 	wait := openWait{deadline: r.clock.Now().Add(r.heartbeat.Wait), pause: openFirstPause}
 	for {
-		c, err := r.claimOnce(ctx, sessionID, wait.waited, watch)
+		c, err := r.claimOnce(ctx, sessionID, wait, watch)
 		if !errors.Is(err, errHolderBusy) && (!errors.Is(err, store.ErrConflict) || lapsed(err)) {
 			return c, storeFailureOf(ctx, err)
 		}
@@ -106,7 +106,7 @@ func (r *Runner) claimStored(ctx context.Context, sessionID string, watch watche
 
 // claimOnce loads the Session and claims it, unless its holder is alive and
 // using it: then it fails with errHolderBusy.
-func (r *Runner) claimOnce(ctx context.Context, sessionID string, waited bool, watch watcher) (*claimed, error) {
+func (r *Runner) claimOnce(ctx context.Context, sessionID string, wait openWait, watch watcher) (*claimed, error) {
 	writer, err := r.loadToClaim(ctx, sessionID)
 	if err != nil {
 		return nil, err
@@ -119,7 +119,7 @@ func (r *Runner) claimOnce(ctx context.Context, sessionID string, waited bool, w
 		return nil, errHolderBusy
 	}
 	why := claimWhyOf(writer.Record())
-	if waited {
+	if wait.waited {
 		why = core.ClaimWhyWaited
 	}
 	return r.take(ctx, writer, why, watch)
@@ -181,11 +181,11 @@ type openWait struct {
 func (r *Runner) waitToOpen(ctx context.Context, sessionID string, wait *openWait) error {
 	remaining := wait.deadline.Sub(r.clock.Now())
 	if remaining <= 0 {
-		r.notice(RunRejected{Header: sessionHeader(sessionID), Why: RunRejectedWhyBusyElsewhere}, "")
+		r.announce(RunRejected{Header: sessionHeader(sessionID), Why: RunRejectedWhyBusyElsewhere}, "")
 		return busyElsewhere(r.heartbeat.Wait)
 	}
 	if !wait.waited {
-		r.notice(RunWaiting{Header: sessionHeader(sessionID), Why: RunWaitingWhyBusyElsewhere}, "")
+		r.announce(RunWaiting{Header: sessionHeader(sessionID), Why: RunWaitingWhyBusyElsewhere}, "")
 	}
 	wait.waited = true
 	if err := clock.Sleep(ctx, r.clock, min(wait.pause, remaining)); err != nil {

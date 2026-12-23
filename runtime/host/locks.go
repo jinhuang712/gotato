@@ -116,7 +116,8 @@ func (l *sessionLocks) release(id string) {
 func (r *Runner) sessionLock(ctx context.Context, sessionID string, queue QueuePolicy, fn func() error) error {
 	// A drain waits for this caller.
 	defer r.runs.Enter()()
-	// Runs once the lock and the hold are let go, so the compaction finds the Session free.
+	// It runs once the lock and the hold are let go, so the compaction finds the
+	// Session free.
 	defer r.compactPastCeiling(sessionID)
 	defer r.recaps.use(sessionID)()
 	unhold, err := r.holdWarm(ctx, sessionID)
@@ -125,7 +126,7 @@ func (r *Runner) sessionLock(ctx context.Context, sessionID string, queue QueueP
 	}
 	defer unhold()
 	onWait := func() {
-		r.notice(RunWaiting{Header: sessionHeader(sessionID), Why: RunWaitingWhyBusy}, "")
+		r.announce(RunWaiting{Header: sessionHeader(sessionID), Why: RunWaitingWhyBusy}, "")
 	}
 	if queue == QueuePolicyWait {
 		err = r.locks.acquire(ctx, sessionID, onWait)
@@ -134,7 +135,7 @@ func (r *Runner) sessionLock(ctx context.Context, sessionID string, queue QueueP
 	}
 	if err != nil {
 		if errors.Is(err, ErrBusy) {
-			r.notice(RunRejected{Header: sessionHeader(sessionID), Why: RunRejectedWhyBusy}, "")
+			r.announce(RunRejected{Header: sessionHeader(sessionID), Why: RunRejectedWhyBusy}, "")
 		}
 		return err
 	}

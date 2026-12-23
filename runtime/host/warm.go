@@ -163,7 +163,7 @@ func (r *Runner) trimWarm() {
 
 // unloaded tells the Instance's subscribers that a Session left memory.
 func (r *Runner) unloaded(id, agent string, why core.UnloadWhy) {
-	r.notice(core.SessionUnloaded{Header: sessionHeader(id), Why: why}, agent)
+	r.announce(core.SessionUnloaded{Header: sessionHeader(id), Why: why}, agent)
 }
 
 // dropAllWarm lets go of every warm copy, with why, canceling any idle

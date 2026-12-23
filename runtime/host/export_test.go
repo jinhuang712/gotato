@@ -50,4 +50,4 @@ func (r *Runner) WarmLimit() int { return r.bounds.MaxWarmSessions }
 func (r *Runner) MarkUnreleased(id string) { r.releases.mark(id) }
 
 // RepairReleases runs one repair pass.
-func (r *Runner) RepairReleases() { r.repairReleases(context.Background()) }
+func (r *Runner) RepairReleases() { r.retryReleases(context.Background()) }

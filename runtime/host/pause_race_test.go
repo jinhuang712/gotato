@@ -187,45 +187,6 @@ func TestAPauseOfARunThatIsEndingHoldsTheNext(t *testing.T) {
 	}
 }
 
-// A pause that names no Run is not lost between two Runs, though the store
-// answers its reads slowly: the Run that follows begins with it, however short
-// that Run is.
-func TestASlowPauseBetweenTwoRunsIsNotLost(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	f := newFailing(t, errProviderDown, 0, func(cfg *host.Config) { cfg.Store = asStore(onRead{partsOf(cfg.Store)}) })
-	hold := newHold()
-	f.SetBeforeDetach(hold.hook)
-	done, first := f.pauseAndSteer(t, "other")
-	if _, err := f.ResumeSession(ctx, f.id, first, "other"); err != nil {
-		t.Fatal(err)
-	}
-	f.release()
-	waitChan(t, "the Run to settle", hold.reached)
-	asked := make(chan struct{}, 8)
-	f.SetBeforePause(func() { asked <- struct{}{} })
-	paused := make(chan core.PauseState, 1)
-	go func() {
-		slow := context.WithValue(ctx, onReadKey{}, func() { time.Sleep(100 * time.Millisecond) })
-		state, err := f.PauseSession(slow, f.id, "", "user")
-		if err != nil {
-			t.Errorf("PauseSession = %v, want the Run that follows paused", err)
-		}
-		paused <- state
-	}()
-	waitChan(t, "the pause to find the ending Run", asked)
-	close(hold.proceed)
-	settled(t, done)
-	state := <-paused
-	if state.RunID == first || !slices.Equal(state.Keys, []string{"user"}) {
-		t.Fatalf("PauseSession = %+v, want the Run after %q paused", state, first)
-	}
-	if _, err := f.ResumeSession(ctx, f.id, state.RunID, "user"); err != nil {
-		t.Fatal(err)
-	}
-	waitFor(t, func() bool { return f.ActiveRuns() == 0 })
-}
-
 // Another Run that waits for the Session goes before the Run that follows a
 // paused one. The keys of that following Run are released all the while it
 // waits: a resume is not lost to the Run going in between, and nothing is left

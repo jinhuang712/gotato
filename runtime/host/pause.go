@@ -158,7 +158,8 @@ func (r *Runner) ResumeSession(ctx context.Context, sessionID string, runID mode
 	return core.PauseState{}, ErrNoRun
 }
 
-// checkResumeInput validates caller store access and runID before resuming local handles.
+// checkResumeInput refuses a resume that names no Run, or whose caller the store
+// refuses.
 func (r *Runner) checkResumeInput(ctx context.Context, sessionID string, runID models.RunID) error {
 	// [SECURITY] the store answers first, so a caller it refuses cannot resume a Run.
 	if err := r.reachStore(ctx, sessionID); err != nil {
@@ -171,8 +172,9 @@ func (r *Runner) checkResumeInput(ctx context.Context, sessionID string, runID m
 	return nil
 }
 
-// resumeHandles tries each local handle for sessionID, returning handled=true
-// once one matches runID or rejects the call with a non-gone error.
+// resumeHandles releases key on the one of handles that has it from the Run runID.
+// It reports handled once one did, or refused the call for another reason than
+// that it has no such key.
 func (r *Runner) resumeHandles(ctx context.Context, handles []*runHandle, runID models.RunID, key string) (core.PauseState, bool, error) {
 	open := func(change pauseChange) (core.PauseState, error) { return r.changePause(ctx, change) }
 	for _, handle := range handles {

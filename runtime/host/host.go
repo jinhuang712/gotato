@@ -199,7 +199,7 @@ func New(cfg Config) (*Runner, error) {
 		TTL:      r.heartbeat.TTL,
 		OnLapse:  r.lapseNotice,
 		OnRename: func() { r.dropAllWarm(core.UnloadWhyLivenessLapsed) },
-		OnBeat:   r.repairReleases,
+		OnBeat:   r.retryReleases,
 	})
 	return r, nil
 }

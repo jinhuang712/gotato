@@ -74,7 +74,7 @@ func (r *Runner) Notice(ctx context.Context, request NoticeRequest) (NoticeResul
 
 // validate refuses a request no notice can be made of.
 func (request NoticeRequest) validate() error {
-	problem := ""
+	var problem string
 	switch {
 	case strings.TrimSpace(request.SessionID) == "":
 		problem = "session ID is required"

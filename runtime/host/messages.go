@@ -131,7 +131,7 @@ func (r *Runner) Send(ctx context.Context, request MessageRequest) (MessageResul
 		// The Run before it has ended, so a message that waited for that is not refused.
 		queue = QueuePolicyWait
 	}
-	run, err := r.run(ctx, RunRequest{SessionID: request.SessionID, Prompt: request.Text, RequestID: request.RequestID}, nil, queue)
+	run, err := r.execute(ctx, RunRequest{SessionID: request.SessionID, Prompt: request.Text, RequestID: request.RequestID}, nil, queue)
 	// A Run that was refused before it ran (a missing Session, a drain, a full
 	// Instance) has no response to give: Run stays nil.
 	if err == nil || run.SessionID != "" {
@@ -156,7 +156,7 @@ func (r *Runner) Withdraw(ctx context.Context, sessionID, messageID string) (mod
 
 // validate refuses a request no message can be made of.
 func (request MessageRequest) validate() error {
-	problem := ""
+	var problem string
 	switch {
 	case strings.TrimSpace(request.SessionID) == "":
 		problem = "session ID is required"
@@ -209,7 +209,7 @@ func (r *Runner) queueOnce(ctx context.Context, request MessageRequest, message 
 // reports whether it took it. When the live Session has no Run to take it any
 // more, it waits for the live Session to change and reports no error.
 func sendToRun(ctx context.Context, handle *runHandle, request MessageRequest, message models.Message) (bool, error) {
-	// [LIVENESS] the change to wait for is the next one from before the message is offered: one that comes right after the refusal would else be missed, and the wait last until the end of a paused Run.
+	// [LIVENESS] the view is from before the message is offered: a change right after the refusal would else be missed, and the wait last until the end of a paused Run.
 	changed := handle.view().changed
 	err := handle.send(ctx, request.Kind, message)
 	switch {

@@ -96,7 +96,7 @@ func (r *Runner) Close(ctx context.Context) error {
 	// The Instance's stream ends: its subscribers read what is queued, and
 	// then io.EOF.
 	defer r.feeds.instance.Close()
-	// [LIVENESS] a paused Run makes no write that would fail, so it would wait for a resume that never comes; pauseMu drains any pause or resume in flight before closed takes effect and stopPaused scans.
+	// [LIVENESS] a paused Run makes no write that would fail, so it would wait for a resume that never comes; pauseMu lets a pause or a resume in flight end before closed is set and stopPaused looks.
 	r.pauseMu.Lock()
 	r.closed.Store(true)
 	r.pauseMu.Unlock()

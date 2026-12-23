@@ -67,7 +67,7 @@ func (st *runState) persist(runCtx context.Context, result *core.RunResult) {
 	}
 	wroteAll := held.writer.Failed() == nil
 	saveErr := held.release(runCtx)
-	st.r.notice(savedEvent(st.sessionID, result.RunID, st.s.Len(), held.writer.Stats().Since(held.before), saveErr), st.spec.Name)
+	st.r.announce(savedEvent(st.sessionID, result.RunID, st.s.Len(), held.writer.Stats().Since(held.before), saveErr), st.spec.Name)
 	if !wroteAll {
 		st.addSaveFailure(result, saveErr)
 	}
@@ -90,7 +90,7 @@ func (st *runState) addSaveFailure(result *core.RunResult, saveErr error) {
 		result.Status = core.RunStatusFailed
 		result.Error = saveFailure
 	}
-	persistErr := error(notPersisted{saveErr})
+	persistErr := error(notPersistedError{saveErr})
 	if st.runErr == nil {
 		st.runErr = persistErr
 	} else {

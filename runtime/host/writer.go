@@ -85,6 +85,6 @@ func (r *Runner) checkWriter(ctx context.Context, sessionID string) error {
 	if err != nil || writer == nil {
 		return storeFailureOf(ctx, err)
 	}
-	r.notice(RunRejected{Header: sessionHeader(sessionID), Why: RunRejectedWhyNotWriter}, "")
+	r.announce(RunRejected{Header: sessionHeader(sessionID), Why: RunRejectedWhyNotWriter}, "")
 	return notWriter(*writer)
 }

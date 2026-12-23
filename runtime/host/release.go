@@ -13,7 +13,7 @@ import (
 
 // releaseSet holds the Sessions whose release write failed. The Claim still
 // names this Instance, so the Session is marked busy under a live holder until
-// the heartbeat writes the release again (repairReleases).
+// the heartbeat writes the release again (retryReleases).
 type releaseSet struct {
 	mu  sync.Mutex
 	ids map[string]struct{}
@@ -39,12 +39,12 @@ func (s *releaseSet) take() []string {
 	return ids
 }
 
-// repairReleases writes again the release of each Session that this Instance
+// retryReleases writes again the release of each Session that this Instance
 // failed to release. It runs on every heartbeat tick, whose time bounds ctx, so a
 // Session is busy under an idle holder for a third of the Liveness TTL after the
 // store returns, not for good. A Session that is no longer this Instance's, or
 // no longer busy, or gone, is forgotten.
-func (r *Runner) repairReleases(ctx context.Context) {
+func (r *Runner) retryReleases(ctx context.Context) {
 	for _, id := range r.releases.take() {
 		if !r.repairRelease(ctx, id) {
 			r.releases.mark(id)

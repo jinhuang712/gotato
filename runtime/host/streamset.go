@@ -92,7 +92,7 @@ func (r *Runner) startStream(ctx context.Context, stream *SessionStream) error {
 	}
 	r.endOutdated(ctx, stream.sessionID, stream.RecordEpoch)
 	if over {
-		stream.endWith(NewReconnect("draining"))
+		stream.endWith(NewReconnect(reconnectWhyDraining))
 	}
 	return nil
 }
@@ -134,6 +134,6 @@ func (r *Runner) endOutdated(ctx context.Context, sessionID, epoch string) {
 // a Session that no Instance is using.
 func (r *Runner) endStreams() {
 	for _, stream := range r.streams.finish() {
-		stream.endWith(NewReconnect("draining"))
+		stream.endWith(NewReconnect(reconnectWhyDraining))
 	}
 }

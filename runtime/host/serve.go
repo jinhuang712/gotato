@@ -168,7 +168,8 @@ func (st *runState) startRun(ctx, runCtx context.Context) (*core.Session, *compa
 		}
 		handle.abortIfStopped()
 	})
-	live, auto, err := r.buildSession(runCtx, *st.spec, st.s, buildConfig{writer: st.writer()}, onRunStart, withFeed(st.feed.Feed), withQueueHandoff(), withRequestID(st.request.RequestID), withDeferToolSets())
+	live, auto, err := r.buildSession(runCtx, *st.spec, st.s, buildConfig{writer: st.writer()},
+		onRunStart, withFeed(st.feed.Feed), withQueueHandoff(), withRequestID(st.request.RequestID), withDeferToolSets())
 	if err != nil {
 		return nil, nil, err
 	}
@@ -286,6 +287,6 @@ func (st *runState) dropFollow(runCtx context.Context) {
 		}
 	}
 	for _, event := range events {
-		st.r.notice(event, st.request.Agent)
+		st.r.announce(event, st.request.Agent)
 	}
 }

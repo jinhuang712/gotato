@@ -142,7 +142,8 @@ func (c *recaps) use(id string) (done func()) {
 	return func() {
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		if c.users[id]--; c.users[id] == 0 {
+		c.users[id]--
+		if c.users[id] == 0 {
 			delete(c.users, id)
 		}
 	}

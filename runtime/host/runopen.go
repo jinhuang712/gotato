@@ -35,7 +35,7 @@ func (st *runState) makeSession(ctx, runCtx context.Context) error {
 	if writer != nil {
 		stats = writer.Stats()
 	}
-	r.notice(savedEvent(fresh.ID(), "", fresh.Len(), stats, err), spec.Name)
+	r.announce(savedEvent(fresh.ID(), "", fresh.Len(), stats, err), spec.Name)
 	if err != nil {
 		return err
 	}
@@ -76,7 +76,7 @@ func (st *runState) openSession(ctx, runCtx context.Context) error {
 	}
 	took := clock.Since(r.clock, began)
 	if err != nil {
-		r.notice(loadedEvent(st.sessionID, 0, took, err), st.request.Agent)
+		r.announce(loadedEvent(st.sessionID, 0, took, err), st.request.Agent)
 		return err
 	}
 	if st.held != nil {
@@ -86,7 +86,7 @@ func (st *runState) openSession(ctx, runCtx context.Context) error {
 			return nil
 		}
 	}
-	r.notice(loadedEvent(st.sessionID, st.s.Len(), took, nil), agentName(st.s))
+	r.announce(loadedEvent(st.sessionID, st.s.Len(), took, nil), agentName(st.s))
 	return nil
 }
 

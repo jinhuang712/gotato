@@ -72,5 +72,5 @@ func lapsed(err error) bool { return heartbeat.Lapsed(err) }
 
 // lapseNotice tells the Instance's subscribers the row lapsed.
 func (r *Runner) lapseNotice(instance string) {
-	r.notice(LivenessLapsed{Header: core.NewHeader("", "", 0), Instance: instance}, "")
+	r.announce(LivenessLapsed{Header: core.NewHeader("", "", 0), Instance: instance}, "")
 }

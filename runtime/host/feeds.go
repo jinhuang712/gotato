@@ -96,9 +96,9 @@ func (s *feedSet) release(key feedKey, shared *sharedFeed) {
 // publish hands an Event to everyone who follows the Feed.
 func (u *feedUse) publish(event core.Event) { publish(u.Feed, event) }
 
-// notice publishes an Instance Event: one that happens where no Record can take
+// announce publishes an Instance Event: one that happens where no Record can take
 // it. It goes to the Instance's subscribers only.
-func (r *Runner) notice(event core.Event, agent string) {
+func (r *Runner) announce(event core.Event, agent string) {
 	publishLabeled(r.feeds.instance, event, agent)
 }
 

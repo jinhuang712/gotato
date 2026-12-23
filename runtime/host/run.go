@@ -50,9 +50,9 @@ type RunRequest struct {
 	SkipSave bool
 	// Timeout bounds this Run; the Run settles as deadline_exceeded. Zero
 	// keeps the AgentProfile's RunTimeout; a negative value is refused as
-	// invalid_argument (only a profile's RunTimeout may say "no deadline"). It is the caller's bound for this request
-	// only: a Run that follows with the messages this one left keeps the
-	// profile's RunTimeout.
+	// invalid_argument (only a profile's RunTimeout may say "no deadline"). It is
+	// the caller's bound for this request only: a Run that follows with the
+	// messages this one left keeps the profile's RunTimeout.
 	Timeout time.Duration
 	// RequestID is the caller's own identifier of this request, such as one
 	// it keeps for its retries. It is recorded in the Record, in the Run's
@@ -104,7 +104,7 @@ type RunResponse struct {
 // The zero response, with an empty SessionID, therefore means the request did
 // not run; a non-empty SessionID means a Run started and settled.
 func (r *Runner) Run(ctx context.Context, request RunRequest) (RunResponse, error) {
-	return r.run(ctx, request, nil, r.bounds.Queue)
+	return r.execute(ctx, request, nil, r.bounds.Queue)
 }
 
 // StreamRun executes one Run and delivers every Event of its stream to sink as
@@ -139,7 +139,7 @@ func (r *Runner) StreamRunAdmitted(ctx context.Context, request RunRequest, admi
 	stream := &runStream{started: make(chan struct{})}
 	done := make(chan streamOutcome, 1)
 	go func() {
-		result, err := r.run(ctx, request, stream, r.bounds.Queue)
+		result, err := r.execute(ctx, request, stream, r.bounds.Queue)
 		done <- streamOutcome{result, err}
 	}()
 	var out streamOutcome
@@ -170,8 +170,9 @@ type streamOutcome struct {
 	err    error
 }
 
-// run executes a Run, on a busy Session as queue says.
-func (r *Runner) run(ctx context.Context, request RunRequest, stream *runStream, queue QueuePolicy) (RunResponse, error) {
+// execute runs one Run for Run, StreamRun and Send, whose queue says what it does
+// on a busy Session.
+func (r *Runner) execute(ctx context.Context, request RunRequest, stream *runStream, queue QueuePolicy) (RunResponse, error) {
 	out, err := r.admitAndServe(ctx, request, stream, queue)
 	if out.SessionID == "" {
 		// [CONTRACT] the zero response says that nothing ran, and so does its error, whichever layer refused the Run.
@@ -258,10 +259,10 @@ func (r *Runner) admitRun(ctx context.Context, handle *runHandle, admission Admi
 		case errors.Is(err, ErrOverloaded):
 			why = RunRejectedWhyActivationLimit
 		}
-		r.notice(RunRejected{Header: header, Why: why}, admission.Agent)
+		r.announce(RunRejected{Header: header, Why: why}, admission.Agent)
 		return nil, err
 	}
-	r.notice(RunRequested{Header: header, Agent: admission.Agent}, admission.Agent)
+	r.announce(RunRequested{Header: header, Agent: admission.Agent}, admission.Agent)
 	return release, nil
 }
 
@@ -272,7 +273,7 @@ func (r *Runner) reconnectAfterDrain(ctx context.Context, handle *runHandle, out
 		// The drain stopped this Run, and it is saved and released. It
 		// returns once every Run of the drain is, so the caller reconnects to
 		// a Session that no Instance is still using.
-		out.Reconnect = NewReconnect("draining")
+		out.Reconnect = NewReconnect(reconnectWhyDraining)
 		release()
 		select {
 		case <-r.runs.Drained():

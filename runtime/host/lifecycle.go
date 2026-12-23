@@ -129,7 +129,7 @@ func (r *Runner) DeleteSession(ctx context.Context, sessionID string) error {
 		if err := c.delete(ctx); err != nil {
 			return err
 		}
-		r.notice(SessionDeleted{Header: sessionHeader(sessionID)}, "")
+		r.announce(SessionDeleted{Header: sessionHeader(sessionID)}, "")
 		r.endOutdated(ctx, sessionID, "")
 		return nil
 	})
@@ -190,9 +190,9 @@ func (r *Runner) AbortSession(ctx context.Context, sessionID string, opts ...Abo
 	return r.noRunHere(ctx, sessionID)
 }
 
-// stopHere cancels the started Run of the Session on this Instance, or the oldest Run still
-// waiting for its lock when none has started. With runID it cancels that Run
-// only, and nothing when it is not going here.
+// stopHere stops the started Run of the Session on this Instance, or the oldest
+// Run still waiting for its lock when none has started. With runID it stops that
+// Run only, and nothing when it is not going here.
 func (r *Runner) stopHere(sessionID string, runID models.RunID) bool {
 	handles := r.runs.Of(sessionID)
 	if runID != "" {

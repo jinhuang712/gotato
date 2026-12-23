@@ -155,9 +155,9 @@ var (
 	// WithPublisher is func(func(core.Event)) store.WriterOption: the
 	// Writer hands every Event it writes to the publisher.
 	WithPublisher any
-	// LoadWriter is func(context.Context, store.Records, string, string,
-	// ...store.WriterOption) (*store.Writer, error): the Writer of a stored
-	// Record, by its ID, for the Instance named, which holds no Claim yet.
+	// LoadWriter is func(ctx context.Context, records store.Records, id, instance
+	// string, options ...store.WriterOption) (*store.Writer, error): the Writer of
+	// a stored Record for the Instance named, which holds no Claim yet.
 	LoadWriter any
 	// ClaimWhyOf is func(*record.Record) core.ClaimWhy: why an Instance that
 	// waited for nobody claims the Record.

@@ -92,7 +92,7 @@ func (r *Runner) landed(rec *record.Record, err error) error {
 
 // release writes everything queued and gives the Claim back, once: a later call
 // returns what the first did. It reports a write that failed, and remembers a
-// Session that stays busy for the repair (repairReleases). A Session that was
+// Session that stays busy for the repair (retryReleases). A Session that was
 // released stays in memory as a cache the store can always replace.
 func (c *claimed) release(ctx context.Context) error {
 	if c.over {
@@ -186,9 +186,9 @@ func (r *Runner) noteFailure(err error, rec *record.Record) {
 	switch {
 	case lapsed(err):
 	case errors.Is(err, store.ErrConflict):
-		r.notice(SessionFenced{Header: header, Instance: r.id(), Position: rec.Head() + 1}, agentName(rec))
+		r.announce(SessionFenced{Header: header, Instance: r.id(), Position: rec.Head() + 1}, agentName(rec))
 	case models.IsCode(err, models.CodeStoreFailure):
-		r.notice(StoreWriteFailed{Header: header, Code: models.CodeStoreFailure}, agentName(rec))
+		r.announce(StoreWriteFailed{Header: header, Code: models.CodeStoreFailure}, agentName(rec))
 	}
 }
 
