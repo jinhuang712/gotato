@@ -70,7 +70,7 @@ func (h *Harness) infoOf(info record.Info, f facts) contract.SessionInfo {
 		UpdatedAt:   info.UpdatedAt,
 		Messages:    info.Messages,
 		Running:     h.isAdmitted(info.ID) || elsewhere.socket != "",
-		Helpers:     h.orch.pendingReports(info.ID),
+		Helpers:     h.reports.pending(info.ID),
 		Last:        lastOf(info),
 		Metadata:    maps.Clone(f.callers),
 	}

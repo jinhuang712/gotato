@@ -251,6 +251,8 @@ type Harness struct {
 
 	// orch holds multi-agent orchestration state and the local scheduler.
 	orch orchState
+	// reports are those of background helpers on their way to their parents.
+	reports reports
 
 	// pauses holds which Runs are paused, and by whom.
 	pauses pauses
@@ -316,6 +318,7 @@ func newHarness(cfg Config) (*Harness, error) {
 		shutdown:     make(chan struct{}),
 		peers:        peers{streams: map[*openStream]struct{}{}},
 		orch:         newOrchState(),
+		reports:      newReports(),
 		pauses:       newPauses(),
 	}
 	if err := h.admit.validate(); err != nil {

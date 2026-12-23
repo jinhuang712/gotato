@@ -16,7 +16,7 @@ import (
 // nothing.
 func (h *Harness) detachHelper(ctx context.Context, parentID, childID string) error {
 	// [CONCURRENCY] a delivery holds this lock too, and takes the parent's sessionLife after it to wake it, so both take them in this order.
-	defer h.orch.reporting.lock(childID)()
+	defer h.reports.turns.lock(childID)()
 	// [DATA-LOSS] deleting the parent holds this lock from listing its helpers to deleting them, so none leaves in between and is deleted all the same.
 	defer h.sessionLife.lock(parentID)()
 	if err := h.checkDetach(ctx, parentID, childID); err != nil {
@@ -30,7 +30,7 @@ func (h *Harness) detachHelper(ctx context.Context, parentID, childID string) er
 	if err := h.change(childID, map[string]string{contract.SessionSpawnMode: contract.SpawnModeDetach}); err != nil {
 		return err
 	}
-	h.orch.dropReport(parentID, childID)
+	h.reports.drop(childID)
 	h.hub.send(contract.NoticeSessions)
 	return nil
 }
@@ -46,10 +46,9 @@ func (h *Harness) checkHelper(ctx context.Context, parentID, childID string) err
 	if err != nil {
 		return fmt.Errorf("harness: read session %s: %w", childID, err)
 	}
-	meta := child.Metadata
+	helper := readMetadata(child.Metadata)
 	// [SECURITY] the group tells the parent from another Session that took its ID since.
-	if meta[contract.SessionParent] != parentID || !isHelperMode(meta[contract.SessionSpawnMode]) ||
-		!sameCollabGroup(parent.Metadata[contract.SessionCollabGroup], meta[contract.SessionCollabGroup]) {
+	if !helper.isHelperOf(parentID) || !sameCollabGroup(readMetadata(parent.Metadata).collabGroup, helper.collabGroup) {
 		return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("harness: session %s is not a wait or notify helper of session %s", childID, parentID))
 	}
 	return nil
@@ -99,56 +98,4 @@ func readsParent(events []core.Event) bool {
 		}
 	}
 	return false
-}
-
-// delivery is a report that pending goroutines may still deliver.
-type delivery struct {
-	pending    int
-	suppressed bool
-}
-
-// dropReport takes back every expectReport of a helper that will not report, and
-// suppresses the deliveries that are pending.
-func (o *orchState) dropReport(parentID, childID string) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	key := report{parentID, childID}
-	delete(o.reports, key)
-	delete(o.held, key)
-	if d := o.deliveries[key]; d != nil {
-		d.suppressed = true
-	}
-}
-
-// beginDelivery notes a goroutine that may deliver the report of childID, until
-// endDelivery.
-func (o *orchState) beginDelivery(parentID, childID string) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	key := report{parentID, childID}
-	if o.deliveries[key] == nil {
-		o.deliveries[key] = &delivery{}
-	}
-	o.deliveries[key].pending++
-}
-
-func (o *orchState) endDelivery(parentID, childID string) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	key := report{parentID, childID}
-	if d := o.deliveries[key]; d.pending > 1 {
-		d.pending--
-		return
-	}
-	delete(o.deliveries, key)
-}
-
-// detachedFrom reports whether the helper childID, of which child is known, left
-// parentID, also when it did so since the delivery of its report began and was
-// deleted.
-func (o *orchState) detachedFrom(parentID, childID string, child facts) bool {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	d := o.deliveries[report{parentID, childID}]
-	return child.spawnMode == contract.SpawnModeDetach || d != nil && d.suppressed
 }

@@ -29,35 +29,18 @@ type orchState struct {
 	mu           sync.Mutex
 	activeSpawns int
 	autoActivity map[string]int
-	// reports counts what still has a report on its way: the watch of a
-	// background helper's Run, and a delivery.
-	reports map[report]int
-	// deliveries are the reports that may still be delivered. Each says whether
-	// the helper was detached since, which is known here also once the helper is
-	// deleted and its facts with it.
-	deliveries map[report]*delivery
-	// held are the reports sent to a parent that has not read them yet.
-	held map[report]*heldReport
 	// woken says no person wrote to a Session since a report or a peer started
 	// a Run of it.
 	woken map[string]bool
-	// reporting lets one delivery or detach of a helper go at a time.
-	reporting keyedLocker
 	// waits holds the sends whose caller waits for the reply.
 	waits *sendWaits
 	sched *scheduler
 	wg    sync.WaitGroup
 }
 
-// report names a background helper's report by who gets it and who writes it.
-type report struct{ parent, child string }
-
 func newOrchState() orchState {
 	return orchState{
 		autoActivity: map[string]int{},
-		reports:      map[report]int{},
-		deliveries:   map[report]*delivery{},
-		held:         map[report]*heldReport{},
 		woken:        map[string]bool{},
 		waits:        newSendWaits(),
 	}
@@ -152,7 +135,6 @@ func (o *orchState) forget(id string) {
 	o.mu.Lock()
 	delete(o.autoActivity, id)
 	delete(o.woken, id)
-	o.forgetReports(id)
 	o.mu.Unlock()
 	o.waits.abandon(id, "that session was deleted")
 }

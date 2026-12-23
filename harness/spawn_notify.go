@@ -12,92 +12,77 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
-// expectReport counts one more report of childID on its way to the Session
-// parentID.
-func (o *orchState) expectReport(parentID, childID string) {
-	o.mu.Lock()
-	o.reports[report{parentID, childID}]++
-	o.mu.Unlock()
-}
-
-// settleReport takes back one expectReport, unless dropReport took back all.
-func (o *orchState) settleReport(parentID, childID string) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	key := report{parentID, childID}
-	if o.reports[key]--; o.reports[key] <= 0 {
-		delete(o.reports, key)
-	}
-}
-
-// pendingReports is how many reports are on their way to the Session, and
-// neither read nor in its queue.
-func (o *orchState) pendingReports(id string) int {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	n := 0
-	for key, count := range o.reports {
-		if key.parent == id {
-			n += count
-		}
-	}
-	for key, held := range o.held {
-		if key.parent == id && held.message == "" && o.reports[key] == 0 {
-			n++
-		}
-	}
-	return n
-}
-
-// deliverNotify sends a completed notify child's result to its parent. The
-// child is marked notified once a Run began with the report or took it from the
-// queue, so derived recovery sends one again that the parent never read.
-func (h *Harness) deliverNotify(childID, parentID string, status core.RunStatus, replyText string) {
-	if parentID == "" || h.isDraining() {
+// deliver gives the report of a background helper to its parent. The helper is
+// marked notified once a Run began with the report or took it from the queue, so
+// derived recovery sends one again that the parent never read.
+func (h *Harness) deliver(one *report, status core.RunStatus, reply string) {
+	if h.isDraining() {
 		return
 	}
-	h.orch.beginDelivery(parentID, childID)
-	defer h.orch.endDelivery(parentID, childID)
 	// [CONCURRENCY] the watch of the Run and a reconciliation both find it ended, so the second waits and sees what the first stored.
-	defer h.orch.reporting.lock(childID)()
-	key := report{parentID, childID}
-	if h.orch.reportWaits(key) {
+	defer h.reports.turns.lock(one.helper)()
+	if !h.reports.isDue(one) {
 		return
 	}
-	child := h.reporterFacts(childID)
-	if child.notified || h.orch.detachedFrom(parentID, childID, child) || !h.mayReport(parentID, child) {
-		h.orch.releaseReport(key)
+	helper := h.reporterFacts(one.helper)
+	if helper.notified || helper.spawnMode == contract.SpawnModeDetach || !h.mayReport(one.parent, helper) {
+		h.reports.release(one)
 		return
 	}
-	// [CONCURRENCY] held only now, so a detached helper is not counted again while its Run's end is looked at.
-	h.orch.holdReport(key, status, replyText)
-	body := trimCallbackBody(replyText)
-	if status == core.RunStatusCompleted && child.spawnOutput == contract.SpawnOutputNone {
+	h.reports.hand(one, status, reply)
+	body := trimCallbackBody(reply)
+	if status == core.RunStatusCompleted && helper.spawnOutput == contract.SpawnOutputNone {
 		body = "completed"
 	}
-	message, _, err := h.sayFromAgent(h.ctx, parentID, host.MessageKindSteer, contract.FormatSpawnCallback(childID, contract.SpawnStatus(status), body))
-	h.reportSent(key, models.MessageID(message), err)
+	message, _, err := h.sayFromAgent(h.ctx, one.parent, host.MessageKindSteer, contract.FormatSpawnCallback(one.helper, contract.SpawnStatus(status), body))
+	h.reportSent(one, models.MessageID(message), err)
+}
+
+// deliverFound is deliver for a helper whose Run was found to have ended.
+func (h *Harness) deliverFound(helper, parent string, status core.RunStatus, reply string) {
+	if !h.isDraining() {
+		h.deliver(h.reports.take(helper, parent), status, reply)
+	}
+}
+
+// messageLeft acts on a message that left the queue of the Session parent: a
+// report that was read is marked, and one that was dropped is sent again.
+func (h *Harness) messageLeft(parent string, message models.MessageID, fate messageFate) {
+	one := h.reports.left(parent, message, fate)
+	if one == nil {
+		return
+	}
+	// [LIVENESS] the watch reads every Session, so no store is written and no Run started on it.
+	h.orch.wg.Go(func() {
+		if fate == messageRead {
+			h.markNotified(one.helper)
+			h.reports.release(one)
+			return
+		}
+		status, reply := h.reports.reply(one)
+		h.deliver(one, status, reply)
+	})
 }
 
 // mayReport says whether a report may reach the parent now: not after a person
 // stopped it, and the reports of a schedule only as often as the cap on
 // autonomous activity lets them. Those of a spawn were counted as it started.
-func (h *Harness) mayReport(parentID string, child facts) bool {
+func (h *Harness) mayReport(parentID string, helper facts) bool {
 	// [CONTRACT] a parent that cannot be read may have been stopped by a person, and is not woken: the report is not marked, so it is sent again.
 	if stopped, err := h.isHumanStopped(h.ctx, parentID); stopped || err != nil && !isNotFound(err) {
 		return false
 	}
-	scheduled := child.spawnMode == contract.SpawnModeNotify && child.spawnCall == ""
+	scheduled := helper.spawnMode == contract.SpawnModeNotify && helper.spawnCall == ""
 	return !scheduled || h.orch.takeAutoActivity(parentID)
 }
 
 // reportSent settles a report whose delivery answered with the message that
 // carries it, or none when it started a Run, or with an error.
-func (h *Harness) reportSent(key report, message models.MessageID, err error) {
+func (h *Harness) reportSent(one *report, message models.MessageID, err error) {
 	fate := messageDropped
 	switch {
 	case err == nil && message != "":
-		fate = h.orch.reportQueued(key, message)
+		fate = h.reports.queued(one, message)
 	case err == nil || isNotFound(err):
 		fate = messageRead
 	}
@@ -105,12 +90,12 @@ func (h *Harness) reportSent(key report, message models.MessageID, err error) {
 	case fate == messageWaits:
 		return
 	case fate == messageRead:
-		h.markNotified(key.child)
-	case h.isRunning(key.parent):
+		h.markNotified(one.helper)
+	case h.isRunning(one.parent):
 		// A full queue took no more, or dropped it: the end of the parent's Run sends it again.
 		return
 	}
-	h.orch.releaseReport(key)
+	h.reports.release(one)
 }
 
 // reporterFacts are the facts of a helper that is about to report, as stored.
@@ -146,11 +131,11 @@ func (h *Harness) reconcilePendingNotifies(parentID string) {
 }
 
 func (h *Harness) maybeReconcileNotify(info record.Info, filterParent string) {
-	meta := info.Metadata
-	if meta[contract.SessionSpawnMode] != contract.SpawnModeNotify || meta[contract.SessionNotified] == "true" {
+	helper := readMetadata(info.Metadata)
+	if helper.spawnMode != contract.SpawnModeNotify || helper.notified {
 		return
 	}
-	parent := meta[contract.SessionParent]
+	parent := helper.parent
 	if parent == "" || (filterParent != "" && parent != filterParent) {
 		return
 	}
@@ -161,7 +146,7 @@ func (h *Harness) maybeReconcileNotify(info record.Info, filterParent string) {
 	if body == "" && info.LastRun.Error != "" {
 		body = fmt.Sprintf("Run ended with %s: %s", info.LastRun.Status, info.LastRun.Error)
 	}
-	h.deliverNotify(info.ID, parent, info.LastRun.Status, body)
+	h.deliverFound(info.ID, parent, info.LastRun.Status, body)
 }
 
 func trimCallbackBody(text string) string {

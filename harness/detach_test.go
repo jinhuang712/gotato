@@ -151,12 +151,12 @@ func TestADetachedHelperRunsOnAndReportsToNobody(t *testing.T) {
 	testkit.Eventually(t, "the other's report", func() bool { return slices.Contains(d.callbacks(parent), other) })
 	testkit.Eventually(t, "the slots", func() bool { return d.h.orch.activeSpawnSlots() == 0 })
 	// Whatever finds the Run ended now has nothing to report.
-	d.h.deliverNotify(child, parent, core.RunStatusCompleted, "late")
+	d.h.deliverFound(child, parent, core.RunStatusCompleted, "late")
 	d.h.reconcilePendingNotifies("")
 	if got := d.callbacks(parent); !slices.Equal(got, []string{other}) {
 		t.Errorf("reports = %v, want %s alone", got, other)
 	}
-	if got := d.h.orch.pendingReports(parent); got != 0 {
+	if got := d.h.reports.pending(parent); got != 0 {
 		t.Errorf("helpers at the end = %d", got)
 	}
 }
@@ -180,7 +180,7 @@ func TestAStaleCacheDoesNotWakeTheParentOfADetachedSession(t *testing.T) {
 	d.h.resetFacts(child, stale)
 	d.release()
 	d.ended(child)
-	d.h.deliverNotify(child, parent, core.RunStatusCompleted, "late")
+	d.h.deliverFound(child, parent, core.RunStatusCompleted, "late")
 	if got := d.callbacks(parent); len(got) != 0 {
 		t.Errorf("reports = %v, want none", got)
 	}
@@ -231,21 +231,21 @@ func TestADetachAlsoStopsTheReportOfADeletedHelper(t *testing.T) {
 	parent := d.create(t.TempDir()).ID
 	child := d.spawn(parent, contract.SpawnArgs{Prompt: "hold", Mode: contract.SpawnModeNotify})
 	d.detach(parent, child)
-	reporting := &d.h.orch.reporting
-	unlock := reporting.lock(child)
+	turns := &d.h.reports.turns
+	unlock := turns.lock(child)
 	d.release()
 	d.ended(child)
-	testkit.Eventually(t, "the report to wait its turn", func() bool { return reporting.users(child) == 2 })
+	testkit.Eventually(t, "the report to wait its turn", func() bool { return turns.users(child) == 2 })
 	reconciled := make(chan struct{})
-	go func() { defer close(reconciled); d.h.deliverNotify(child, parent, core.RunStatusCompleted, "late") }()
-	testkit.Eventually(t, "the second report to wait too", func() bool { return reporting.users(child) == 3 })
+	go func() { defer close(reconciled); d.h.deliverFound(child, parent, core.RunStatusCompleted, "late") }()
+	testkit.Eventually(t, "the second report to wait too", func() bool { return turns.users(child) == 3 })
 	d.remove(child)
 	unlock()
 	<-reconciled
 	testkit.Eventually(t, "the reports to be over", func() bool {
-		d.h.orch.mu.Lock()
-		defer d.h.orch.mu.Unlock()
-		return len(d.h.orch.deliveries) == 0
+		d.h.reports.mu.Lock()
+		defer d.h.reports.mu.Unlock()
+		return len(d.h.reports.of) == 0 && turns.users(child) == 0
 	})
 	if got := d.callbacks(parent); len(got) != 0 {
 		t.Errorf("reports = %v, want none of a detached helper", got)
@@ -364,7 +364,7 @@ func TestAGivenReportIsCachedAsGiven(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.h.forget(child.ID)
-	d.h.deliverNotify(child.ID, parent, core.RunStatusCompleted, "done")
+	d.h.deliverFound(child.ID, parent, core.RunStatusCompleted, "done")
 	if f, _ := d.h.sessions.get(child.ID); !f.notified {
 		t.Error("the report is not cached as given")
 	}

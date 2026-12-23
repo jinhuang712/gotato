@@ -131,7 +131,7 @@ func (h *Harness) seeTitle(id string, message models.Message) {
 		h.titles[id] = titleCalls{}
 	}
 	if title, ok := h.titles[id].see(message); ok {
-		h.report(id, title)
+		h.titleReported(id, title)
 	}
 }
 
@@ -177,9 +177,9 @@ func titleBehind(doc record.Document) (string, bool) {
 	return last, last != "" && last != doc.Metadata[contract.SessionTitle]
 }
 
-// report shows and schedules a write of the Agent's title, unless the person
+// titleReported shows and schedules a write of the Agent's title, unless the person
 // gave the title.
-func (h *Harness) report(id, title string) {
+func (h *Harness) titleReported(id, title string) {
 	f, held := h.sessions.get(id)
 	if !held || f.byPerson {
 		return

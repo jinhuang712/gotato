@@ -118,7 +118,7 @@ func TestAPauseAndADetachTakeTurns(t *testing.T) {
 			go play(c.first)
 			<-reading
 			go play(c.second)
-			testkit.Eventually(t, "the second to wait its turn", func() bool { return p.h.orch.reporting.users(near) == 2 })
+			testkit.Eventually(t, "the second to wait its turn", func() bool { return p.h.reports.turns.users(near) == 2 })
 			close(goOn)
 			if err := <-answers[c.first]; err != nil {
 				t.Errorf("%s = %v", c.first, err)

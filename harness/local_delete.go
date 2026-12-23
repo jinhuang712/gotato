@@ -151,6 +151,7 @@ func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter 
 func (h *Harness) cleanupDeletedLocal(id string) {
 	h.forget(id)
 	h.orch.forget(id)
+	h.reports.forget(id)
 	if h.cfg.Forget != nil {
 		h.cfg.Forget(models.SessionID(id))
 	}

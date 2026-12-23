@@ -125,10 +125,10 @@ func (h *Harness) scheduledLaunch(entry schedule.Entry) (spawnLaunch, error) {
 func (h *Harness) awaitScheduledOutcome(entry schedule.Entry, childID string, handle *launchHandle) {
 	select {
 	case outcome := <-handle.done:
-		status, text := outcome.report()
+		status, text := outcome.reply()
 		h.orch.sched.recordOutcome(entry.ID, childID, string(status))
 		if entry.Mode == contract.SpawnModeNotify && entry.ParentSession != "" {
-			h.deliverNotify(childID, entry.ParentSession, status, text)
+			h.deliverFound(childID, entry.ParentSession, status, text)
 		}
 	case <-h.ctx.Done():
 	}

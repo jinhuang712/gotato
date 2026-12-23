@@ -75,8 +75,8 @@ func (h *Harness) helpersUnder(ctx context.Context, id string) ([]record.Info, e
 		if err != nil {
 			return nil, err
 		}
-		if parent := info.Metadata[contract.SessionParent]; parent != "" && isHelperMode(info.Metadata[contract.SessionSpawnMode]) {
-			children[parent] = append(children[parent], info)
+		if helper := readMetadata(info.Metadata); helper.isHelper() {
+			children[helper.parent] = append(children[helper.parent], info)
 		}
 	}
 	var found []record.Info

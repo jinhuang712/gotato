@@ -229,7 +229,7 @@ func (h *Harness) awaitReply(ctx context.Context, wait *sendWait, started *launc
 func (h *Harness) brokenRun(target string, outcome runOutcome) string {
 	// [CONTRACT] What the Run wrote is not a reply, so none of it is told.
 	outcome.response.FinalText = ""
-	status, why := outcome.report()
+	status, why := outcome.reply()
 	// [CONCURRENCY] The admission is released before the outcome is out, unless a following Run took it over.
 	if status == core.RunStatusCompleted || h.isAdmitted(target) {
 		return ""

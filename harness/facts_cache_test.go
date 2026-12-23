@@ -279,7 +279,7 @@ func TestFactsCachePruneLosesNoRenameDuringAnAdmission(t *testing.T) {
 			if f := h.remember(id, read, asOf); !f.byPerson {
 				t.Error("the Run's read of the Record took back that the person gave the title")
 			}
-			h.report(id, "Agent")
+			h.titleReported(id, "Agent")
 			if f, _ := h.sessions.get(id); len(f.unstored) != 0 || f.title != "Person" {
 				t.Errorf("the Agent's title %q takes the place of the person's", f.title)
 			}

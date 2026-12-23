@@ -247,7 +247,7 @@ func (h *Harness) lineage(ctx context.Context, id string) ([]string, error) {
 			return line, err
 		}
 		// [LIVENESS] a loop in stored metadata ends.
-		if err != nil || f.parent == "" || !isHelperMode(f.spawnMode) || slices.Contains(line, f.parent) {
+		if err != nil || !f.isHelper() || slices.Contains(line, f.parent) {
 			return line, nil
 		}
 		id = f.parent

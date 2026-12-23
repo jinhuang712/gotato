@@ -102,6 +102,13 @@ func readMetadata(metadata map[string]string) sessionMetadata {
 // filesOf is the folder of the kept files of the Session id.
 func (m sessionMetadata) filesOf(id string) string { return orDefault(m.files, id) }
 
+// isHelper reports whether the Session is a helper: one that another spawned and
+// that depends on it.
+func (m sessionMetadata) isHelper() bool { return m.parent != "" && isHelperMode(m.spawnMode) }
+
+// isHelperOf reports whether the Session is a helper of parent.
+func (m sessionMetadata) isHelperOf(parent string) bool { return m.isHelper() && m.parent == parent }
+
 // titleMetadata is the metadata that stores title: with who gave it, when
 // the person did.
 func (m sessionMetadata) titleMetadata(title string) map[string]string {

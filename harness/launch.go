@@ -19,9 +19,9 @@ type runOutcome struct {
 	err      error
 }
 
-// report is how the Run ended and what its caller is told: its reply, or why it
+// reply is how the Run ended and what its caller is told: its reply, or why it
 // did not complete and what it had written by then.
-func (o runOutcome) report() (core.RunStatus, string) {
+func (o runOutcome) reply() (core.RunStatus, string) {
 	status, text := o.response.Result.Status, strings.TrimSpace(o.response.FinalText)
 	if status == "" && o.err != nil {
 		return core.RunStatusFailed, o.err.Error()

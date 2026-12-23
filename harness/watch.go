@@ -98,7 +98,7 @@ func (h *Harness) reconcileSkipped() {
 	clear(h.titles)
 	h.localDeletes.dropFinished()
 	// [LIVENESS] a report whose Message left the queue unseen would count as waiting for good; one of a Session that runs is sent again at its Run's end.
-	for _, parent := range h.orch.doubtReports() {
+	for _, parent := range h.reports.doubt() {
 		if !h.isRunning(parent) && !h.isDraining() {
 			h.orch.wg.Go(func() { h.reconcilePendingNotifies(parent) })
 		}
@@ -114,6 +114,7 @@ func (h *Harness) onSessionDeleted(id string, deletedAt time.Time) {
 	}
 	h.forget(id)
 	h.orch.forget(id)
+	h.reports.forget(id)
 	// [LIVENESS] run cleanup off the watch goroutine so slow subprocesses or stores never stall event delivery.
 	h.letters.Go(func() { h.stopTasksOf(h.ctx, id) })
 	if h.cfg.Forget != nil {

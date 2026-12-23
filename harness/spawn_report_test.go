@@ -105,7 +105,7 @@ func (s *helpers) heard(r *rig) {
 	s.t.Helper()
 	want := slices.Sorted(slices.Values(s.children()))
 	r.reaches("report", s.n, func() int { return len(r.reported(s.parent)) })
-	testkit.Eventually(s.t, "the parent rests", func() bool { return r.h.orch.pendingReports(s.parent) == 0 && !r.h.isRunning(s.parent) })
+	testkit.Eventually(s.t, "the parent rests", func() bool { return r.h.reports.pending(s.parent) == 0 && !r.h.isRunning(s.parent) })
 	if got := slices.Sorted(slices.Values(r.reported(s.parent))); !slices.Equal(got, want) {
 		s.t.Errorf("the parent read the reports of %q, want one of each of %q", got, want)
 	}
@@ -114,13 +114,22 @@ func (s *helpers) heard(r *rig) {
 	}
 }
 
+// waits reports whether a queue is known to have the helper's report now, or its
+// parent read it a moment ago.
+func (r *reports) waits(helper string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	one := r.of[helper]
+	return one != nil && one.message != "" && !one.unsure
+}
+
 // queued ends the helpers while the parent works, and waits until its queue has
 // their reports.
 func (s *helpers) queued() {
 	s.t.Helper()
 	close(s.release)
 	testkit.Eventually(s.t, "the reports wait", func() bool {
-		return !slices.ContainsFunc(s.children(), func(id string) bool { return !s.h.orch.reportWaits(report{s.parent, id}) })
+		return !slices.ContainsFunc(s.children(), func(id string) bool { return !s.h.reports.waits(id) })
 	})
 }
 
@@ -137,7 +146,7 @@ func TestAStopKeepsTheReportOfABackgroundHelper(t *testing.T) {
 		t.Fatalf("stop = %d", code)
 	}
 	testkit.Eventually(t, "the parent rests", func() bool {
-		return s.runsEnded(s.parent, core.RunStatusCanceled) == 1 && s.h.orch.pendingReports(s.parent) == 0
+		return s.runsEnded(s.parent, core.RunStatusCanceled) == 1 && s.h.reports.pending(s.parent) == 0
 	})
 	if got := s.reported(s.parent); len(got) != 0 {
 		t.Fatalf("the stopped parent read %q", got)
@@ -199,10 +208,10 @@ func TestAReportDroppedUnseenIsSentAgain(t *testing.T) {
 	t.Parallel()
 	s := newHelpers(t, 1, nil)
 	s.queued()
-	held := report{s.parent, s.children()[0]}
-	s.h.orch.mu.Lock()
-	s.h.orch.held[held].message = "left while the watch was behind"
-	s.h.orch.mu.Unlock()
+	helper := s.children()[0]
+	s.h.reports.mu.Lock()
+	s.h.reports.of[helper].message = "left while the watch was behind"
+	s.h.reports.mu.Unlock()
 	if code := s.stop(s.parent); code/100 != 2 {
 		t.Fatalf("stop = %d", code)
 	}
@@ -218,9 +227,9 @@ func TestAReportTakenOutOfTheQueueIsNotSentAgain(t *testing.T) {
 	s := newHelpers(t, 1, nil)
 	s.queued()
 	child := s.children()[0]
-	s.h.orch.mu.Lock()
-	message := s.h.orch.held[report{s.parent, child}].message
-	s.h.orch.mu.Unlock()
+	s.h.reports.mu.Lock()
+	message := s.h.reports.of[child].message
+	s.h.reports.mu.Unlock()
 	if status := s.do(http.MethodDelete, strings.NewReplacer("{id}", s.parent, "{message}", string(message)).Replace(contract.RouteMessage), nil, nil); status/100 != 2 {
 		t.Fatalf("take the message back = %d", status)
 	}
@@ -228,7 +237,7 @@ func TestAReportTakenOutOfTheQueueIsNotSentAgain(t *testing.T) {
 	close(s.answer)
 	testkit.Eventually(t, "the parent rests", func() bool { return !s.session(s.parent).Running })
 	s.h.reconcilePendingNotifies(s.parent)
-	if got := s.reported(s.parent); len(got) != 0 || s.h.orch.pendingReports(s.parent) != 0 {
+	if got := s.reported(s.parent); len(got) != 0 || s.h.reports.pending(s.parent) != 0 {
 		t.Errorf("the parent read %q", got)
 	}
 }
@@ -262,7 +271,7 @@ func TestAWokenSessionStartsOnlySoManyHelpers(t *testing.T) {
 	close(first)
 	r.reaches("report", 1+left, func() int { return len(r.reported(parent)) })
 	testkit.Eventually(t, "a refusal", func() bool { return refused.Load() == 1 })
-	testkit.Eventually(t, "rest", func() bool { return !r.h.isRunning(parent) && r.h.orch.pendingReports(parent) == 0 })
+	testkit.Eventually(t, "rest", func() bool { return !r.h.isRunning(parent) && r.h.reports.pending(parent) == 0 })
 	if got := len(r.reported(parent)); got != 1+left {
 		t.Errorf("the parent read %d reports, want %d", got, 1+left)
 	}

@@ -51,7 +51,7 @@ func (h *Harness) control(ctx context.Context, parentID, childID, action string)
 		return fmt.Sprintf("Session %s is independent now. It goes on and does not report back.", childID), h.detachHelper(ctx, parentID, childID)
 	}
 	// [CONCURRENCY] a detach holds this lock too, so no helper is paused by a parent it has just left.
-	defer h.orch.reporting.lock(childID)()
+	defer h.reports.turns.lock(childID)()
 	if err := h.checkHelper(ctx, parentID, childID); err != nil {
 		return "", err
 	}

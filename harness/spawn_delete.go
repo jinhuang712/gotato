@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -113,7 +112,7 @@ func (h *Harness) helpersOf(ctx context.Context, parentID string) ([]string, err
 		if err != nil {
 			return nil, err
 		}
-		if info.Metadata[contract.SessionParent] == parentID && isHelperMode(info.Metadata[contract.SessionSpawnMode]) {
+		if readMetadata(info.Metadata).isHelperOf(parentID) {
 			helpers = append(helpers, info.ID)
 		}
 	}
