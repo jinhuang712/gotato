@@ -19,7 +19,6 @@ const (
 	headGap    = 7
 	rowIndent  = headIcon + headGap
 	placeRaise = 2
-	lineTall   = 1.4
 	textLines  = 2
 )
 
@@ -222,7 +221,7 @@ func (b *sidebar) sideUnder(c sideCard) {
 func (b *sidebar) sideLine(at int, line cardLine, ink style.Color) {
 	over, look := lineOver(line.kind), b.fit.lineLook(line.kind, ink)
 	ui.Row().Key(at).Style(style.Margin(over, 0, 0, rowIndent), style.Gap(gapTight), style.NoShrink(true)).Children(func() {
-		ui.Text(line.text).Style(look, style.LineHeight(lineTall), style.Grow(1), style.MinWidth(0))
+		ui.Text(line.text).Style(look, style.LineHeight(leading), style.Grow(1), style.MinWidth(0))
 		if line.end != "" {
 			ui.Text(line.end).Style(style.FontSize(sizeCaption), style.TextColor(b.a.look.muted), style.SingleLine(true), style.NoShrink(true), style.FontFeatures("tnum"))
 		}

@@ -156,10 +156,10 @@ func (v *progressView) planNow() {
 	ui.Show(func() bool { return heading() != "" || status() != "" }, func() {
 		ui.Column().Style(s.Margin(progressNowOver, 0, 0, 0), s.Gap(gapLoose)).Children(func() {
 			ui.Show(func() bool { return heading() != "" }, func() {
-				ui.Text(heading).Style(s.FontSize(progressHeading), s.FontWeight(weightBold), s.LineHeight(stepLine))
+				ui.Text(heading).Style(s.FontSize(progressHeading), s.FontWeight(weightBold), s.LineHeight(leading))
 			})
 			ui.Show(func() bool { return status() != "" }, func() {
-				ui.Text(status).Style(s.FontSize(contextHeadingSize), s.LineHeight(stepLine), s.TextColor(v.look.text2))
+				ui.Text(status).Style(s.FontSize(contextHeadingSize), s.LineHeight(leading), s.TextColor(v.look.text2))
 			})
 		})
 	})
@@ -169,8 +169,8 @@ func (v *progressView) planNow() {
 func (v *progressView) planRows(steps func() []numberedStep, mark *ui.SVG, markInk, ink s.Color) {
 	ui.For(steps, func(n numberedStep) numberedStep { return n }, func(n numberedStep) {
 		ui.Row().Style(s.Gap(progressStepGap), s.NoShrink(true), s.Padding(progressStepPad, 0)).Children(func() {
-			ui.Icon(mark).Style(s.Width(contextMarkSize), s.Height(sizeBody*stepLine), s.NoShrink(true), s.AlignSelf(s.Start), s.TextColor(markInk))
-			ui.Text(n.step.Label).Style(s.FontSize(sizeBody), s.LineHeight(stepLine), s.TextColor(ink), s.Grow(1), s.MinWidth(0))
+			ui.Icon(mark).Style(s.Width(contextMarkSize), s.Height(sizeBody*leading), s.NoShrink(true), s.AlignSelf(s.Start), s.TextColor(markInk))
+			ui.Text(n.step.Label).Style(s.FontSize(sizeBody), s.LineHeight(leading), s.TextColor(ink), s.Grow(1), s.MinWidth(0))
 		})
 	})
 }

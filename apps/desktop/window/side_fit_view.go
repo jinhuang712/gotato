@@ -205,7 +205,7 @@ func (f *fitting) lineTall(c *ui.Context, line cardLine) float32 {
 	if len(f.shaped) >= shapedMost {
 		clear(f.shaped)
 	}
-	tall := c.ShapeText(line.text, style.Of(f.lineLook(line.kind, noGround), style.LineHeight(lineTall)), cardTextWidth).Height
+	tall := c.ShapeText(line.text, style.Of(f.lineLook(line.kind, noGround), style.LineHeight(leading)), cardTextWidth).Height
 	f.shaped[line] = tall
 	return tall
 }

@@ -19,8 +19,6 @@ const (
 	stepsOver = 4
 	// stepsShown is the most steps a card shows at once.
 	stepsShown = 6
-	// stepLine is the line height of an expanded step.
-	stepLine = 1.4
 )
 
 // progressCard is the card of the Agent's progress: how many steps are

@@ -86,7 +86,7 @@ func (s *spaceState) brokenRules(dir string) {
 	ui.For(broken, func(problem string) string { return problem }, func(problem string) {
 		full := fileProblem(problem)
 		ui.Text(brokenLine(full, dir)).Tooltip(s.a.rules.shortIn(full)).
-			Style(style.FontSize(sizeCaption), style.LineHeight(ruleLeading), style.TextColor(s.a.look.bad), style.MaxLines(keptRuleLines), style.Padding(gapTight/2, rowEnd, gapTight/2, rowStart))
+			Style(style.FontSize(sizeCaption), style.LineHeight(leading), style.TextColor(s.a.look.bad), style.MaxLines(keptRuleLines), style.Padding(gapTight/2, rowEnd, gapTight/2, rowStart))
 	})
 }
 

@@ -26,9 +26,6 @@ const (
 	holdLines  = 2
 )
 
-// ruleLeading is the height of a line of a rule's text, in sizes of its letters.
-const ruleLeading = 1.4
-
 // thought builds a thought that is all the work of row, with the rules of the
 // reply under it at the other end of its line.
 func (a *App) thought(cv *conversation, it *timeline.Item, row func() streamRow) {
@@ -96,7 +93,7 @@ func (a *App) ruleRow(r timeline.Rule, open *ui.Signal[bool]) {
 	}
 	row.Key("rule-"+r.Path+"#"+r.Slug).Group().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(gapLoose, gapLoose+2), s.Radius(radiusPick), s.Gap(gapLoose+2), s.Align(s.Start)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-			ui.Text(says).Style(s.FontSize(sizeUI), s.LineHeight(ruleLeading), s.MaxLines(most), s.TextColor(ink), s.Strikethrough(gone))
+			ui.Text(says).Style(s.FontSize(sizeUI), s.LineHeight(leading), s.MaxLines(most), s.TextColor(ink), s.Strikethrough(gone))
 			ui.Text(holds).Style(s.FontSize(sizeCaption), s.TextColor(under), s.MaxLines(holdLines))
 		})
 		if word := ruleNews[r.State]; word != "" {

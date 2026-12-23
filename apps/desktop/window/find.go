@@ -50,6 +50,16 @@ func (f *finder) show() {
 	}
 }
 
+// showIn shows the find field with the text a search looked for, and goes to
+// the match in target once its conversation is read.
+func (f *finder) showIn(target findTarget, text string) {
+	f.target.Set(target)
+	f.words.Set(true)
+	f.query.Set(text)
+	f.at.Set(0)
+	f.open.Set(true)
+}
+
 // close hides the find field and gives the composer the focus.
 func (f *finder) close() {
 	f.open.Set(false)

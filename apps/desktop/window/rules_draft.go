@@ -7,13 +7,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/jinhuang712/gotato/models"
+
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
-
-// codeConflict is the code of the Daemon's refusal of a change of the rules
-// that started from a text the file no longer holds.
-const codeConflict = "conflict"
 
 // rulesDraft is the text of the rules of one Workspace as the person edits it.
 // text is what the field holds, and saved the text the file is known to hold:
@@ -83,7 +81,7 @@ func (d *rulesDraft) read(file string) {
 // person stopped typing for rulesPause.
 func (d *rulesDraft) typed() {
 	d.cancelPause()
-	if d.conflict.Peek() || d.clock == nil {
+	if d.conflict.Peek() {
 		return
 	}
 	d.stop = d.clock.After(rulesPause, func() {
@@ -160,7 +158,7 @@ func (d *rulesDraft) keep(ctx context.Context, backend Backend) {
 	}
 	change := &contract.ChangeRules{From: d.saved, Text: d.text.Peek()}
 	_, err := backend.ChangeWorkspace(ctx, d.id, contract.ChangeWorkspace{Rules: change})
-	if d.saving && client.IsCode(err, codeConflict) {
+	if d.saving && client.IsCode(err, string(models.CodeConflict)) {
 		// The save under way reached the file first.
 		change.From = d.sent
 		_, err = backend.ChangeWorkspace(ctx, d.id, contract.ChangeWorkspace{Rules: change})
@@ -182,7 +180,8 @@ func (d *rulesDraft) answered(text string, w contract.WorkspaceInfo, err error) 
 		if d.dirty() && d.stop == nil {
 			d.save()
 		}
-	case client.IsCode(err, codeConflict):
+	case client.IsCode(err, string(models.CodeConflict)):
+		// The save started from a text the file no longer holds.
 		d.conflict.Set(true)
 	default:
 		d.failed.Set(sentence("The rules were not saved: " + reasonOf(err)))

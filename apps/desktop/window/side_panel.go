@@ -34,7 +34,7 @@ var (
 	viewGroup = viewSetting{"Group by", groupings, groupFolder, func(p *Prefs) *string { return &p.SideGroup }}
 	viewSort  = viewSetting{"Sort by", sortings, sortRecent, func(p *Prefs) *string { return &p.SideSort }}
 	viewShow  = viewSetting{"Show", showings, showAll, func(p *Prefs) *string { return &p.SideShow }}
-	viewSize  = viewSetting{"Size", sideSizes, sizeUsual, func(p *Prefs) *string { return &p.SideSize }}
+	viewSize  = viewSetting{"Size", sideSizes, sideUsual, func(p *Prefs) *string { return &p.SideSize }}
 	// viewSettings are the choices in the order the panel shows them.
 	viewSettings = []viewSetting{viewGroup, viewSort, viewShow, viewSize}
 )

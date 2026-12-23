@@ -34,7 +34,7 @@ const markWeight = weightMedium + 100
 // hold the text.
 func (s *searching) view() {
 	s.clock = ui.Current()
-	ui.OnCleanup(s.wait)
+	ui.OnCleanup(s.cancelPause)
 	pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {
 		ui.Column().Style(style.Width(style.Fill), style.MaxWidth(columnWidth), style.Margin(0, style.AutoMargin), style.Padding(gapLoose, contextPad, contextPad, contextPad), style.Gap(searchGap)).Children(func() {
 			ui.Row().Style(style.Gap(gapLoose)).Children(func() {
@@ -122,10 +122,7 @@ var noneSaid = map[string]string{
 // each after the icon of who said it, and each of which opens the
 // conversation there.
 func (s *searching) entry(f contract.SessionFound, text string) {
-	first := ""
-	if len(f.Matches) > 0 {
-		first = f.Matches[0].Item
-	}
+	first := firstItem(f)
 	ui.Column().Key("found-" + f.Session.ID).Style(style.Padding(gapLoose, 0, gapTight, 0)).Children(func() {
 		ui.ButtonBase().Key("found-title").Label(titleOf(f.Session)).
 			Style(style.Align(style.Start), style.Gap(gapLoose), style.Padding(gapTight, padControl), style.Radius(radiusControl), style.Justify(style.Start), ground).

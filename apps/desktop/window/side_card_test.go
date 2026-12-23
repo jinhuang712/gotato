@@ -66,25 +66,25 @@ func TestCardLines(t *testing.T) {
 		want map[string]string
 	}{
 		{"running", cardSource{state: cardRunning, live: live}, map[string]string{
-			sizeFull: "Reading a.go | 3 of 5 · Check | On it.", sizeCompact: "Reading a.go 3/5", sizeMinimal: ""}},
-		{"running, nothing known", cardSource{state: cardRunning}, map[string]string{sizeFull: "", sizeCompact: "", sizeMinimal: ""}},
-		{"running, with no steps", cardSource{state: cardRunning, live: liveFacts{doing: "Working"}}, map[string]string{sizeFull: "Working", sizeCompact: "Working"}},
+			sideFull: "Reading a.go | 3 of 5 · Check | On it.", sideCompact: "Reading a.go 3/5", sideMinimal: ""}},
+		{"running, nothing known", cardSource{state: cardRunning}, map[string]string{sideFull: "", sideCompact: "", sideMinimal: ""}},
+		{"running, with no steps", cardSource{state: cardRunning, live: liveFacts{doing: "Working"}}, map[string]string{sideFull: "Working", sideCompact: "Working"}},
 		{"done", cardSource{session: done, state: cardDone}, map[string]string{
-			sizeFull: "Done | All done: - see a.go", sizeCompact: "All done: - see a.go", sizeMinimal: ""}},
+			sideFull: "Done | All done: - see a.go", sideCompact: "All done: - see a.go", sideMinimal: ""}},
 		{"failed", cardSource{session: failed, state: cardFailed}, map[string]string{
-			sizeFull: "Failed | Interrupted.", sizeCompact: "Interrupted.", sizeMinimal: ""}},
-		{"idle", cardSource{session: done}, map[string]string{sizeFull: "All done: - see a.go", sizeCompact: "", sizeMinimal: ""}},
-		{"idle, no Run", cardSource{}, map[string]string{sizeFull: "", sizeCompact: ""}},
+			sideFull: "Failed | Interrupted.", sideCompact: "Interrupted.", sideMinimal: ""}},
+		{"idle", cardSource{session: done}, map[string]string{sideFull: "All done: - see a.go", sideCompact: "", sideMinimal: ""}},
+		{"idle, no Run", cardSource{}, map[string]string{sideFull: "", sideCompact: ""}},
 		{"with its place", cardSource{session: done, state: cardDone, place: "Home"}, map[string]string{
-			sizeFull: "Home | Done | All done: - see a.go", sizeCompact: "Home | All done: - see a.go", sizeMinimal: ""}},
+			sideFull: "Home | Done | All done: - see a.go", sideCompact: "Home | All done: - see a.go", sideMinimal: ""}},
 		{"running with its place", cardSource{state: cardRunning, live: live, place: "Home"}, map[string]string{
-			sizeFull: "Home | Reading a.go | 3 of 5 · Check | On it."}},
+			sideFull: "Home | Reading a.go | 3 of 5 · Check | On it."}},
 		{"idle, a task runs", cardSource{session: done, tasks: 1}, map[string]string{
-			sizeFull: "1 task running | All done: - see a.go", sizeCompact: "1 task running", sizeMinimal: ""}},
+			sideFull: "1 task running | All done: - see a.go", sideCompact: "1 task running", sideMinimal: ""}},
 		{"done, tasks run", cardSource{session: done, state: cardDone, tasks: 2}, map[string]string{
-			sizeFull: "Done | 2 tasks running | All done: - see a.go", sizeCompact: "All done: - see a.go"}},
+			sideFull: "Done | 2 tasks running | All done: - see a.go", sideCompact: "All done: - see a.go"}},
 		{"running, a task runs", cardSource{state: cardRunning, live: live, place: "Home", tasks: 1}, map[string]string{
-			sizeFull: "Home | Reading a.go | 3 of 5 · Check | 1 task running | On it.", sizeCompact: "Home | Reading a.go 3/5"}},
+			sideFull: "Home | Reading a.go | 3 of 5 · Check | 1 task running | On it.", sideCompact: "Home | Reading a.go 3/5"}},
 	} {
 		for size, want := range c.want {
 			if got := cardSays(c.card.facts(size)); got != want {
@@ -97,11 +97,11 @@ func TestCardLines(t *testing.T) {
 // A card whose conversation has a background task running is not quiet: it
 // keeps the size of the cards that say something.
 func TestACardWithATaskIsNotQuiet(t *testing.T) {
-	fold := cardFold{quiet: sizeMinimal, busy: sizeFull}
-	if got := (cardSource{}).sizeIn(fold); got != sizeMinimal {
+	fold := cardFold{quiet: sideMinimal, busy: sideFull}
+	if got := (cardSource{}).sizeIn(fold); got != sideMinimal {
 		t.Errorf("an idle card is drawn at %s", got)
 	}
-	if got := (cardSource{tasks: 1}).sizeIn(fold); got != sizeFull {
+	if got := (cardSource{tasks: 1}).sizeIn(fold); got != sideFull {
 		t.Errorf("an idle card with a task running is drawn at %s", got)
 	}
 }
@@ -147,16 +147,16 @@ func TestCardTextIsCutWhole(t *testing.T) {
 // The sizes are offered from the most to the least, and a person who chose
 // none has the full one.
 func TestCardSizeChoice(t *testing.T) {
-	if got := viewSize.value(Prefs{}); got != sizeFull {
+	if got := viewSize.value(Prefs{}); got != sideFull {
 		t.Errorf("the size of a person who chose none is %q", got)
 	}
 	r, path := sideRig(t)
 	r.view("Full", "Minimal")
-	if got := loadPrefs(path).SideSize; got != sizeMinimal {
+	if got := loadPrefs(path).SideSize; got != sideMinimal {
 		t.Errorf("the file keeps the size %q", got)
 	}
 	r.view("Compact")
-	if got := loadPrefs(path).SideSize; got != sizeCompact {
+	if got := loadPrefs(path).SideSize; got != sideCompact {
 		t.Errorf("the file keeps the size %q", got)
 	}
 }

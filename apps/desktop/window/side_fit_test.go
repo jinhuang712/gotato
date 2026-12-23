@@ -26,17 +26,17 @@ func TestFoldStepsTakeTheQuietCardsDownFirst(t *testing.T) {
 		largest string
 		want    []string
 	}{
-		{sizeFull, []string{"full", "full/compact", "compact", "compact/minimal", "minimal"}},
-		{sizeCompact, []string{"compact", "compact/minimal", "minimal"}},
-		{sizeMinimal, []string{"minimal"}},
+		{sideFull, []string{"full", "full/compact", "compact", "compact/minimal", "minimal"}},
+		{sideCompact, []string{"compact", "compact/minimal", "minimal"}},
+		{sideMinimal, []string{"minimal"}},
 		{"", []string{"full", "full/compact", "compact", "compact/minimal", "minimal"}},
 	} {
 		if got := foldsAs(foldSteps(c.largest)); !slices.Equal(got, c.want) {
 			t.Errorf("from %q the steps are %q, want %q", c.largest, got, c.want)
 		}
 	}
-	fold := cardFold{quiet: sizeCompact, busy: sizeFull}
-	if fold.size(cardIdle) != sizeCompact || fold.size(cardRunning) != sizeFull || fold.size(cardDone) != sizeFull || fold.size(cardFailed) != sizeFull {
+	fold := cardFold{quiet: sideCompact, busy: sideFull}
+	if fold.size(cardIdle) != sideCompact || fold.size(cardRunning) != sideFull || fold.size(cardDone) != sideFull || fold.size(cardFailed) != sideFull {
 		t.Errorf("only an idle card is quiet: %+v", fold)
 	}
 }
@@ -49,7 +49,7 @@ func heightsOf(tall ...float32) func(int) float32 {
 // The cards step down as far as they must at once, stay down for a while
 // though there is room again, and then step up only with room to spare.
 func TestTheFitStepsDownAtOnceAndUpWithAMargin(t *testing.T) {
-	steps := foldSteps(sizeFull)
+	steps := foldSteps(sideFull)
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	var f foldFit
 	f.settle(steps, heightsOf(300, 280, 260, 240, 220), 400, now)
@@ -84,7 +84,7 @@ func TestTheFitStepsDownAtOnceAndUpWithAMargin(t *testing.T) {
 // A larger room than the one the cards stepped down in lets them grow at
 // once, and with no room to spare: what they stepped down for is gone.
 func TestALargerRoomGrowsTheCardsAtOnce(t *testing.T) {
-	steps := foldSteps(sizeFull)
+	steps := foldSteps(sideFull)
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	var f foldFit
 	tall := heightsOf(998, 900, 800, 700, 600)
@@ -103,13 +103,13 @@ func TestALargerRoomGrowsTheCardsAtOnce(t *testing.T) {
 func TestTheFitEndsAtTheSmallestStep(t *testing.T) {
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	var f foldFit
-	f.settle(foldSteps(sizeFull), heightsOf(900, 800, 700, 600, 500), 400, now)
-	if f.fold != foldOf(sizeMinimal) {
+	f.settle(foldSteps(sideFull), heightsOf(900, 800, 700, 600, 500), 400, now)
+	if f.fold != foldOf(sideMinimal) {
 		t.Errorf("a list too tall at every step is drawn at %+v", f.fold)
 	}
-	f = foldFit{fold: foldOf(sizeFull)}
-	f.settle(foldSteps(sizeCompact), heightsOf(300, 200, 100), 400, now)
-	if f.fold != foldOf(sizeCompact) {
+	f = foldFit{fold: foldOf(sideFull)}
+	f.settle(foldSteps(sideCompact), heightsOf(300, 200, 100), 400, now)
+	if f.fold != foldOf(sideCompact) {
 		t.Errorf("after Compact was chosen the cards are drawn at %+v", f.fold)
 	}
 }
@@ -120,16 +120,16 @@ func TestPinnedCardsFoldLast(t *testing.T) {
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	var fit tieredFit
 	h := fitHeights{pinned: [fitStepsMost]float32{300, 280, 260, 240, 220}, others: [fitStepsMost]float32{500, 300, 250, 200, 80}}
-	if !fit.settle(sizeFull, h, 400, now) {
+	if !fit.settle(sideFull, h, 400, now) {
 		t.Fatal("nothing changed as the list was first fitted")
 	}
-	if fit.pinned.fold != foldOf(sizeFull) || fit.others.fold != foldOf(sizeMinimal) {
+	if fit.pinned.fold != foldOf(sideFull) || fit.others.fold != foldOf(sideMinimal) {
 		t.Errorf("with Pinned of 300 in a room of 400 the folds are %+v and %+v", fit.pinned.fold, fit.others.fold)
 	}
 	fit = tieredFit{}
 	h.pinned = [fitStepsMost]float32{600, 500, 390, 300, 200}
-	fit.settle(sizeFull, h, 400, now)
-	if fit.pinned.fold != foldOf(sizeCompact) || fit.others.fold != foldOf(sizeMinimal) {
+	fit.settle(sideFull, h, 400, now)
+	if fit.pinned.fold != foldOf(sideCompact) || fit.others.fold != foldOf(sideMinimal) {
 		t.Errorf("with Pinned of 600 in a room of 400 the folds are %+v and %+v", fit.pinned.fold, fit.others.fold)
 	}
 	if at, waits := fit.growsAgain(now); !waits || !at.Equal(now.Add(fitSettle)) {

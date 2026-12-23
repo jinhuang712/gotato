@@ -24,8 +24,8 @@ const (
 	settingRowNameLeast = settingRowName / 2
 	// settingsBackGap is the room under the way back to the conversations.
 	settingsBackGap = 10
-	// pageTitle is the size of a page's title.
-	pageTitle = 20
+	// pageTitleSize is the size of a page's title.
+	pageTitleSize = 20
 )
 
 // The pages of the Settings view, in order: the models and when their
@@ -120,7 +120,7 @@ func (a *App) plainPage(page int) ui.Element {
 // its end or not, and the menu's icon stands over the icons that end the rows.
 func (a *App) pageTitle(page int) {
 	ui.Row().Style(s.Align(s.Center), s.Height(controlHeight), s.Margin(0, 0, settingsTitleGap-settingsRowInset, 0)).Children(func() {
-		ui.Text(settingsPages[page]).Style(s.FontSize(pageTitle), s.FontWeight(s.Weight(weightMedium)), s.Grow(1))
+		ui.Text(settingsPages[page]).Style(s.FontSize(pageTitleSize), s.FontWeight(s.Weight(weightMedium)), s.Grow(1))
 		if page == pageModels {
 			ui.Row().Style(s.Margin(0, rowEnd, 0, 0)).Children(a.models.modelsMenu)
 		}

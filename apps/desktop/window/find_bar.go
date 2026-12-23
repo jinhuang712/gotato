@@ -28,8 +28,7 @@ func (f *finder) bar(hits *ui.Memo[[]findHit]) {
 			ui.TextInputBase(f.query).Placeholder("Find in the conversation").OnTextKey(f.key).OnChange(func() {
 				f.target.Set(findTarget{})
 				f.words.Set(false)
-				f.at.Set(0)
-				f.move(0)
+				f.goTo(0)
 			}).Key("find-field").Ref(&f.field).AutoFocus().Style(s.Width(findWidth), s.FontSize(sizeUI))
 			ui.Show(func() bool { return f.query.Get() != "" }, func() {
 				f.labelOf(func() string {

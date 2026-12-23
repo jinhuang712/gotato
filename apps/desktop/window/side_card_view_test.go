@@ -64,15 +64,15 @@ func TestSnapshotCards(t *testing.T) {
 	for _, size := range sideSizes {
 		snapSide(t, "conv-"+size.value+"-pinned", cardApp(t, Prefs{SideSize: size.value, Pinned: pins}), nothing)
 	}
-	snapSide(t, "conv-pinned-folded", cardApp(t, Prefs{SideSize: sizeFull, Pinned: pins, PinnedFolded: true}), nothing)
-	snapSide(t, "conv-fit", cardApp(t, Prefs{SideSize: sizeFull, SideFit: true}), nothing)
-	snapSide(t, "conv-fit-pinned", cardApp(t, Prefs{SideSize: sizeFull, SideFit: true, Pinned: pins}), nothing)
-	snapSide(t, "conv-fit-panel", cardApp(t, Prefs{SideSize: sizeFull, SideFit: true}), func(tt *ui.Tester) {
+	snapSide(t, "conv-pinned-folded", cardApp(t, Prefs{SideSize: sideFull, Pinned: pins, PinnedFolded: true}), nothing)
+	snapSide(t, "conv-fit", cardApp(t, Prefs{SideSize: sideFull, SideFit: true}), nothing)
+	snapSide(t, "conv-fit-pinned", cardApp(t, Prefs{SideSize: sideFull, SideFit: true, Pinned: pins}), nothing)
+	snapSide(t, "conv-fit-panel", cardApp(t, Prefs{SideSize: sideFull, SideFit: true}), func(tt *ui.Tester) {
 		if err := tt.Click("View"); err != nil {
 			t.Fatal(err)
 		}
 	})
-	snapSide(t, "conv-date-unfolded", cardApp(t, Prefs{SideSize: sizeFull, SideGroup: groupDate, Days: map[string]bool{"week": false}}), nothing)
+	snapSide(t, "conv-date-unfolded", cardApp(t, Prefs{SideSize: sideFull, SideGroup: groupDate, Days: map[string]bool{"week": false}}), nothing)
 	snapSide(t, "conv-hover", cardApp(t, Prefs{}), func(tt *ui.Tester) {
 		if err := tt.Hover("修登录页的报错"); err != nil {
 			t.Fatal(err)
@@ -147,7 +147,7 @@ func TestCardTitlesLineUp(t *testing.T) {
 // The mark says the state in a word to a person who does not see it, and the
 // word is part of what a screen reader reads of the card.
 func TestCardStateIsSaid(t *testing.T) {
-	a := cardApp(t, Prefs{SideSize: sizeMinimal})
+	a := cardApp(t, Prefs{SideSize: sideMinimal})
 	tt := ui.NewTester(a.View, sideSnapWidth, sideSnapHeight)
 	settle(tt)
 	for _, name := range []string{"Running 整理发票 2m", "Done 修登录页的报错 12m", "Failed 升级依赖 5h", "做一份报销单模板 3d"} {
@@ -234,7 +234,7 @@ func TestCardGroundFades(t *testing.T) {
 // The age of a Run moves on with the clock through one timer, with the Run
 // the only thing that has an age under an hour.
 func TestARunsAgeFollowsTheClock(t *testing.T) {
-	a := cardApp(t, Prefs{SideSize: sizeMinimal})
+	a := cardApp(t, Prefs{SideSize: sideMinimal})
 	list := a.convs.sessions.Peek()[:1]
 	a.convs.sessions.hear(list)
 	tt := ui.NewTesterWith(onTesterClock(a), sideSnapWidth, sideSnapHeight, ui.TesterOptions{Now: fixedNow})

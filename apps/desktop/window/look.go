@@ -26,6 +26,9 @@ const (
 	sizeUI      = 13
 	sizeCaption = 12
 	sizeCode    = 12.5
+	// leading is the height of a line of a text that may take several, in
+	// sizes of its letters.
+	leading = 1.4
 	// columnWidth is the widest the reading column gets: a narrow measure,
 	// about 80 characters of the conversation's text. bubbleWidth is the
 	// widest the person's message gets.

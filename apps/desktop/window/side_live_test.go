@@ -163,7 +163,7 @@ func TestAFailedFollowSaysNothing(t *testing.T) {
 func TestACardIgnoresAStreamingText(t *testing.T) {
 	r, w := unopened(t)
 	p := r.app.prefs.Peek()
-	p.SideSize = sizeFull
+	p.SideSize = sideFull
 	r.app.prefs.keep(p)
 	events := invoiceEvents(t)
 	last := len(events)

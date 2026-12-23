@@ -84,19 +84,17 @@ func (s *searching) keys() {
 // typed asks for the text once the person stops typing, and forgets
 // what was found for a field that was emptied.
 func (s *searching) typed() {
-	s.wait()
+	s.cancelPause()
 	if strings.TrimSpace(s.text.Peek()) == "" {
 		s.asking.drop()
 		s.found.Set(searchFound{})
 		return
 	}
-	if s.clock != nil {
-		s.stop = s.clock.After(searchPause, s.run)
-	}
+	s.stop = s.clock.After(searchPause, s.run)
 }
 
-// wait ends the pause that waits to ask.
-func (s *searching) wait() {
+// cancelPause drops the pause that was to end in a question.
+func (s *searching) cancelPause() {
 	if s.stop != nil {
 		s.stop()
 		s.stop = nil
@@ -106,7 +104,7 @@ func (s *searching) wait() {
 // run asks the Daemon for the text of the field, said by the one
 // chosen. What was found before stays until the answer comes.
 func (s *searching) run() {
-	s.wait()
+	s.cancelPause()
 	text, by := strings.TrimSpace(s.text.Peek()), s.by.Peek()
 	if text == "" {
 		return
@@ -135,11 +133,7 @@ func (s *searching) openFound(id, item string) {
 		a.find.close()
 		return
 	}
-	a.find.target.Set(findTarget{session: id, item: item})
-	a.find.words.Set(true)
-	a.find.query.Set(text)
-	a.find.at.Set(0)
-	a.find.open.Set(true)
+	a.find.showIn(findTarget{session: id, item: item}, text)
 }
 
 // openFirst opens what the search found first: the first match of the first
@@ -156,16 +150,20 @@ func (s *searching) openFirst() {
 	if len(shown) == 0 {
 		return
 	}
-	item := ""
-	if m := shown[0].Matches; len(m) > 0 {
-		item = m[0].Item
-	}
-	s.openFound(shown[0].Session.ID, item)
+	s.openFound(shown[0].Session.ID, firstItem(shown[0]))
 }
 
-// foundShown is what the view lists: the conversations found that the list
-// still holds, each with the list's facts of it, which are newer. A binding
-// that calls it follows both.
+// firstItem is the message or the reply a conversation found opens at: its
+// first match, or "" when only its title holds the text.
+func firstItem(found contract.SessionFound) string {
+	if len(found.Matches) == 0 {
+		return ""
+	}
+	return found.Matches[0].Item
+}
+
+// foundShown is what the view lists: what foundListed gives, filtered and
+// sorted as the person chose. A binding that calls it follows both.
 func (s *searching) foundShown() []contract.SessionFound {
 	return s.filter.Get().apply(s.foundListed(), s.a.now())
 }

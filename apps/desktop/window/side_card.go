@@ -2,7 +2,6 @@ package window
 
 import (
 	"cmp"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -15,17 +14,17 @@ import (
 )
 
 // The values of how much a card of the sidebar says, in Prefs.SideSize.
-// sizeUsual is the one of a person who chose none.
+// sideUsual is the one of a person who chose none.
 const (
-	sizeFull    = "full"
-	sizeCompact = "compact"
-	sizeMinimal = "minimal"
-	sizeUsual   = sizeFull
+	sideFull    = "full"
+	sideCompact = "compact"
+	sideMinimal = "minimal"
+	sideUsual   = sideFull
 )
 
 // sideSizes are the sizes of the sidebar's cards, in the order the panel offers
 // them.
-var sideSizes = []choice{{sizeFull, "Full"}, {sizeCompact, "Compact"}, {sizeMinimal, "Minimal"}}
+var sideSizes = []choice{{sideFull, "Full"}, {sideCompact, "Compact"}, {sideMinimal, "Minimal"}}
 
 // cardState is what a conversation's card says of it. A later state asks more
 // of the person than one before it, and a folded group says the latest of its
@@ -126,28 +125,26 @@ func (c cardSource) sizeIn(f cardFold) string {
 	return f.size(c.state)
 }
 
-// tasksLine says that background tasks of the conversation run, and "" when
+// tasksLine says that background tasks of the conversation run, and nothing when
 // none does.
 func (c cardSource) tasksLine() cardLine {
-	switch c.tasks {
-	case 0:
+	if c.tasks == 0 {
 		return cardLine{}
-	case 1:
-		return cardLine{kind: lineQuiet, text: "1 task running"}
 	}
-	return cardLine{kind: lineQuiet, text: strconv.Itoa(c.tasks) + " tasks running"}
+	return cardLine{kind: lineQuiet, text: plural(c.tasks, "task") + " running"}
 }
 
 // facts are what the card shows at a size.
 func (c cardSource) facts(size string) cardFacts {
-	f := cardFacts{state: c.state, title: titleOf(c.session), since: c.session.UpdatedAt, minimal: size == sizeMinimal}
+	f := cardFacts{state: c.state, title: titleOf(c.session), since: c.session.UpdatedAt, minimal: size == sideMinimal}
 	if c.state == cardRunning {
 		f.since = c.live.since
 	}
-	lines := f.lines[:0]
+	n := 0
 	for _, line := range c.lines(size) {
 		if line.text != "" {
-			lines = append(lines, line)
+			f.lines[n] = line
+			n++
 		}
 	}
 	return f
@@ -158,7 +155,7 @@ func (c cardSource) facts(size string) cardFacts {
 func (c cardSource) lines(size string) []cardLine {
 	place, tasks := cardLine{kind: linePlace, text: c.place, pin: c.pinned}, c.tasksLine()
 	switch size {
-	case sizeFull:
+	case sideFull:
 		word := cardLine{kind: lineState, text: cardWords[c.state]}
 		switch c.state {
 		case cardRunning:
@@ -168,7 +165,7 @@ func (c cardSource) lines(size string) []cardLine {
 			return []cardLine{place, tasks, {kind: lineQuiet, text: c.result()}}
 		}
 		return []cardLine{place, word, tasks, {kind: lineText, text: c.result()}}
-	case sizeCompact:
+	case sideCompact:
 		switch c.state {
 		case cardRunning:
 			return []cardLine{place, {kind: lineState, text: c.live.doing, end: c.live.count()}}

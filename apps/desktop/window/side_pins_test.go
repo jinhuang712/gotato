@@ -282,7 +282,7 @@ func TestTheReckonedHeightIsTheDrawnOne(t *testing.T) {
 // and the card that runs keeps its own. With shrink to fit off, every card
 // stays at the size chosen.
 func TestCardsShrinkToFitTheSidebar(t *testing.T) {
-	p := Prefs{SideSize: sizeFull, SideFit: true}
+	p := Prefs{SideSize: sideFull, SideFit: true}
 	a := cardApp(t, p)
 	tt := ui.NewTester(a.View, sideSnapWidth, 4000)
 	settle(tt)
@@ -296,7 +296,7 @@ func TestCardsShrinkToFitTheSidebar(t *testing.T) {
 	a = cardApp(t, p)
 	tt = ui.NewTester(a.View, sideSnapWidth, chrome+(full+quiet)/2)
 	settle(tt)
-	if got, want := a.side.fit.folds().others, (cardFold{quiet: sizeCompact, busy: sizeFull}); got != want {
+	if got, want := a.side.fit.folds().others, (cardFold{quiet: sideCompact, busy: sideFull}); got != want {
 		t.Errorf("in a room between the two the cards are drawn at %+v, want %+v", got, want)
 	}
 	if !tt.HasExactText("3 of 5 · 核对金额和日期") {
@@ -312,7 +312,7 @@ func TestCardsShrinkToFitTheSidebar(t *testing.T) {
 	a = cardApp(t, p)
 	tt = ui.NewTester(a.View, sideSnapWidth, chrome+(full+quiet)/2)
 	settle(tt)
-	if got := a.side.fit.folds().others; got != foldOf(sizeFull) || !tt.HasText("写了三个版本") {
+	if got := a.side.fit.folds().others; got != foldOf(sideFull) || !tt.HasText("写了三个版本") {
 		t.Errorf("with shrink to fit off the cards are drawn at %+v: %q", got, tt.Texts())
 	}
 }
@@ -320,7 +320,7 @@ func TestCardsShrinkToFitTheSidebar(t *testing.T) {
 // The cards that shrank stay small for a while though the window grows no
 // taller and the list gets shorter, and then grow back.
 func TestShrunkCardsGrowBackAfterAWhile(t *testing.T) {
-	p := Prefs{SideSize: sizeFull, SideFit: true}
+	p := Prefs{SideSize: sideFull, SideFit: true}
 	a := cardApp(t, p)
 	tt := ui.NewTester(a.View, sideSnapWidth, 4000)
 	settle(tt)
@@ -329,17 +329,17 @@ func TestShrunkCardsGrowBackAfterAWhile(t *testing.T) {
 	a = cardApp(t, p)
 	tt = ui.NewTester(a.View, sideSnapWidth, chrome+(in.heights.others[0]+in.heights.others[1])/2)
 	settle(tt)
-	if a.side.fit.folds().others == foldOf(sizeFull) {
+	if a.side.fit.folds().others == foldOf(sideFull) {
 		t.Fatal("the cards did not shrink")
 	}
 	a.convs.sessions.hear(a.convs.sessions.Peek()[:4])
 	settle(tt)
-	if a.side.fit.folds().others == foldOf(sizeFull) {
+	if a.side.fit.folds().others == foldOf(sideFull) {
 		t.Error("the cards grew back at once")
 	}
 	tt.Advance(fitSettle)
 	settle(tt)
-	if got := a.side.fit.folds().others; got != foldOf(sizeFull) {
+	if got := a.side.fit.folds().others; got != foldOf(sideFull) {
 		t.Errorf("%v after they shrank, with room again, the cards are drawn at %+v", fitSettle, got)
 	}
 }

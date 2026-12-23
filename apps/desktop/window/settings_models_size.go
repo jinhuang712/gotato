@@ -14,8 +14,8 @@ import (
 
 // The words a size is written in, when it is the default with no size.
 const (
-	sizeNearlyFull = "Nearly full"
-	sizeDefault    = "Default"
+	ceilingNearlyFull = "Nearly full"
+	ceilingDefault    = "Default"
 )
 
 // of is the size past which a model's conversations compact, as the
@@ -114,7 +114,7 @@ func sizeWords(size contract.SoftCeiling) string {
 	if size.Tokens > 0 {
 		return thousands(size.Tokens)
 	}
-	return sizeNearlyFull
+	return ceilingNearlyFull
 }
 
 // statedWords is what the box of a size holds as it opens: the size the
@@ -130,7 +130,7 @@ func statedWords(size contract.SoftCeiling) string {
 // the size in force is while the person states none.
 func defaultWords(size contract.SoftCeiling) string {
 	if size.Stated {
-		return sizeDefault
+		return ceilingDefault
 	}
 	return sizeWords(size)
 }
@@ -139,7 +139,7 @@ func defaultWords(size contract.SoftCeiling) string {
 // 250000, and an empty one as 0, the default. It is false for anything else.
 func parseSize(text string) (int, bool) {
 	t := strings.ToLower(strings.TrimSpace(text))
-	if t == "" || t == strings.ToLower(sizeNearlyFull) || t == strings.ToLower(sizeDefault) {
+	if t == "" || t == strings.ToLower(ceilingNearlyFull) || t == strings.ToLower(ceilingDefault) {
 		return 0, true
 	}
 	t = strings.NewReplacer(",", "", "_", "", " ", "").Replace(t)

@@ -163,15 +163,18 @@ func currentHit(hits []findHit, at int) (findHit, bool) {
 // or for a match its item marks in its text.
 func markedRow(ix streamIndex, hits []findHit, at int) string {
 	hit, ok := currentHit(hits, at)
-	if !ok || !hit.whole || hit.row >= len(ix.rows) {
+	if !ok || !hit.whole {
 		return ""
 	}
 	return ix.rows[hit.row].key()
 }
 
 // move moves the current match by step, and brings it into view.
-func (f *finder) move(step int) {
-	f.at.Set(f.at.Peek() + step)
+func (f *finder) move(step int) { f.goTo(f.at.Peek() + step) }
+
+// goTo makes the match at the current one, and brings it into view.
+func (f *finder) goTo(at int) {
+	f.at.Set(at)
 	f.moves.Set(f.moves.Peek() + 1)
 }
 
@@ -185,8 +188,7 @@ func (f *finder) follow(cv *conversation, index *ui.Memo[streamIndex], hits *ui.
 			return
 		}
 		f.target.Set(findTarget{})
-		f.at.Set(at)
-		f.moves.Set(f.moves.Peek() + 1)
+		f.goTo(at)
 	})
 	ui.Watch(f.moves.Get, func(moves, _ int) {
 		if moves == f.shown {

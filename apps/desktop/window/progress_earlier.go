@@ -23,18 +23,18 @@ const (
 	historyRow  = 48
 	historyHead = 36
 	historyOver = 18
-	// earlierBar and earlierBarTall are the size of its bar, and the others the
+	// earlierBarWide and earlierBarTall are the size of its bar, and the others the
 	// width of its columns.
-	earlierBar     = 96
-	earlierBarTall = 4
-	earlierCount   = 48
-	earlierTime    = 66
-	historyTime    = 48
-	historyState   = 72
+	earlierBarWide   = 96
+	earlierBarTall   = 4
+	earlierCountWide = 48
+	earlierTime      = 66
+	historyTime      = 48
+	historyState     = 72
 	// earlierWide is the least width with room for the bar and the state.
 	earlierWide = 480
-	// recordStep is the room over and under a step of an open plan.
-	recordStep = 8
+	// recordStepPad is the room over and under a step of an open plan.
+	recordStepPad = 8
 	// historyWay is the width of a choice between the plan and the history.
 	historyWay = 98
 )
@@ -66,9 +66,9 @@ func dayText(at, now time.Time) string {
 	at = at.In(now.Location())
 	switch ago := daysAgo(at, now); {
 	case ago <= 0:
-		return dayNames[0]
+		return dayNames[dayToday]
 	case ago == 1:
-		return dayNames[1]
+		return dayNames[dayYesterday]
 	case at.Year() != now.Year():
 		return at.Format(dayLayout + " 2006")
 	}
@@ -161,7 +161,7 @@ func (v *progressView) earlierLine(row ui.Element, p timeline.Plan, list planLis
 	v.mark(mark, ink, contextMarkSize)
 	planName(p)
 	ui.Show(list.wide.Get, func() { v.earlierBar(p, ink) })
-	v.cell(countOf(p.Steps).spaced(), earlierCount, v.look.text2).Style(s.FontSize(sizeCaption))
+	v.cell(countOf(p.Steps).spaced(), earlierCountWide, v.look.text2).Style(s.FontSize(sizeCaption))
 	ui.Text(func() string {
 		if now := v.today.Get(); daysAgo(p.At, now) > 0 {
 			return dayText(p.At, now)
@@ -180,7 +180,7 @@ func (v *progressView) historyLine(row ui.Element, p timeline.Plan, list planLis
 		v.figures(word, ink).Style(s.Width(historyState))
 		v.earlierBar(p, ink)
 	})
-	v.cell(countOf(p.Steps).spaced(), earlierCount, v.look.text2).Style(s.FontSize(sizeCaption))
+	v.cell(countOf(p.Steps).spaced(), earlierCountWide, v.look.text2).Style(s.FontSize(sizeCaption))
 }
 
 func planName(p timeline.Plan) {
@@ -188,8 +188,8 @@ func planName(p timeline.Plan) {
 }
 
 func (v *progressView) earlierBar(p timeline.Plan, ink s.Color) {
-	ui.Row().Style(s.Width(earlierBar), s.Height(earlierBarTall), s.NoShrink(true)).Children(func() {
-		v.segments(segmentsOf(p.Steps, ink, earlierBar))
+	ui.Row().Style(s.Width(earlierBarWide), s.Height(earlierBarTall), s.NoShrink(true)).Children(func() {
+		v.segments(segmentsOf(p.Steps, ink, earlierBarWide))
 	})
 }
 
@@ -204,7 +204,7 @@ func (v *progressView) record(p timeline.Plan, list planList) {
 		// A wide row of the history says it already, under the name of the day.
 		ui.Show(func() bool { return !list.history || !list.wide.Get() }, func() { v.recordState(p) })
 		if p.Status != "" {
-			ui.Text(p.Status).Style(s.FontSize(sizeUI), s.LineHeight(stepLine), s.TextColor(v.look.text2))
+			ui.Text(p.Status).Style(s.FontSize(sizeUI), s.LineHeight(leading), s.TextColor(v.look.text2))
 		}
 		ui.Column().Children(func() {
 			for i, st := range p.Steps {
@@ -235,8 +235,8 @@ func (v *progressView) recordStep(at int, st contract.Step) {
 	case contract.StepBlocked:
 		mark, markInk = iconAlert, v.look.warn
 	}
-	ui.Row().Key(at).Style(s.Gap(progressStepGap), s.NoShrink(true), s.Padding(recordStep, 0)).Children(func() {
-		ui.Icon(mark).Style(s.Width(iconSize), s.Height(sizeUI*stepLine), s.NoShrink(true), s.AlignSelf(s.Start), s.TextColor(markInk))
-		ui.Text(st.Label).Style(s.FontSize(sizeUI), s.LineHeight(stepLine), s.TextColor(ink), s.Grow(1), s.MinWidth(0))
+	ui.Row().Key(at).Style(s.Gap(progressStepGap), s.NoShrink(true), s.Padding(recordStepPad, 0)).Children(func() {
+		ui.Icon(mark).Style(s.Width(iconSize), s.Height(sizeUI*leading), s.NoShrink(true), s.AlignSelf(s.Start), s.TextColor(markInk))
+		ui.Text(st.Label).Style(s.FontSize(sizeUI), s.LineHeight(leading), s.TextColor(ink), s.Grow(1), s.MinWidth(0))
 	})
 }

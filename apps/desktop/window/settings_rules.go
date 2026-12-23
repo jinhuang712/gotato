@@ -208,7 +208,7 @@ func (k *keptRules) keptRule(path string) {
 		}
 		text.Key("text").Style(s.Grow(1), s.MinWidth(0), s.Padding(keptRulePad, 0, keptRulePad, rowStart), s.Gap(rowGap), s.Justify(s.Start), s.Align(s.Center), s.TextColor(a.look.text), s.When(off, s.TextColor(a.look.muted))).Children(func() {
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-				ui.Text(says).Style(s.FontSize(sizeUI), s.LineHeight(ruleLeading), s.MaxLines(keptRuleLines))
+				ui.Text(says).Style(s.FontSize(sizeUI), s.LineHeight(leading), s.MaxLines(keptRuleLines))
 				ui.Show(func() bool { return files() != "" }, func() {
 					ui.Text(files).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.When(off, s.TextColor(a.look.muted)), s.SingleLine(true))
 				})
