@@ -123,35 +123,19 @@ func (h *Harness) pauseLocked(ctx context.Context, name, root, owner string) (pa
 	err = h.undoPause(name, paused, err)
 	if made.renewed {
 		// [LIVENESS] the lift it came before is still to have its turn: that lets go of what is left, and tells the other Daemons.
-		h.pauses.recloseRoot(name, root)
+		h.pauses.reclose(name, root, holdOverWithRoot)
 	} else if renewed {
-		h.pauses.reclose(name, root)
+		h.pauses.reclose(name, root, holdOver)
 	}
 	return pauseMade{renewed: made.renewed}, err
 }
 
 // openHold puts a pause in force, which holds root when that is at work here, and
-// reports whether it opened one and whether it took over a root-ended closing
-// hold. One in force stays so, and one that was about to be lifted is in force
+// reports whether it opened one and whether it took over one that was over with
+// its root. One in force stays so, and one that was about to be lifted is in force
 // anew. It fails when owner, the Agent that asks, is at work no more.
-func (h *Harness) openHold(name, root, owner string) (made pauseMade, err error) {
-	h.pauses.mu.Lock()
-	defer h.pauses.mu.Unlock()
-	// [LIVENESS] looked at under mu, so the end of the owner's work comes after and ends the pause, which nobody else would lift.
-	if owner != "" && !h.isAdmitted(owner) {
-		return pauseMade{}, host.ErrNoRun
-	}
-	now := h.pauses.holds[name]
-	if now == nil {
-		now = &hold{root: root, owner: owner, held: map[string]bool{}, closing: true}
-		h.pauses.holds[name] = now
-	}
-	made = pauseMade{isNew: now.closing, renewed: now.closing && now.rootEnded}
-	now.closing, now.rootEnded = false, false
-	if h.isAdmitted(root) {
-		now.held[root] = true
-	}
-	return made, nil
+func (h *Harness) openHold(name, root, owner string) (pauseMade, error) {
+	return h.pauses.open(name, root, owner, h.isAdmitted)
 }
 
 // pauseRuns holds each Run of runs, by Session, under the pause name, and
@@ -196,33 +180,13 @@ func partlyRun(err error) error {
 	return &partly
 }
 
-// noteStarted notes the Run of id that an Event says started once the Run before
-// had ended, so that a pause reaches it before it comes to a model call.
-func (h *Harness) noteStarted(id string, before, run models.RunID) {
-	h.pauses.mu.Lock()
-	defer h.pauses.mu.Unlock()
-	last, known := h.pauses.begun[id]
-	// [CONCURRENCY] Events are read late: that of an older Run does not take the place of the one that came to a model call since, and none is noted once leave forgot the Session, which would keep it.
-	if h.isAdmitted(id) && (!known || last == before) {
-		h.pauses.begun[id] = run
-	}
-}
-
 // addHeld adds those of ids, which are helpers under its root, that are at work to
 // a pause in force. It passes by one that is independent by now or about to be.
 func (h *Harness) addHeld(name string, ids ...string) {
-	h.pauses.mu.Lock()
-	defer h.pauses.mu.Unlock()
-	for _, id := range ids {
-		// [LIVENESS] looked at under mu, so the end of its work comes after and takes it out: an idle Session that stays held would hold its next Run.
-		if h.isAdmitted(id) && !h.pauses.detaching[id] && !h.isDetached(id) {
-			h.pauses.holds[name].held[id] = true
-		}
-	}
+	h.pauses.add(name, ids, func(id string) bool { return h.isAdmitted(id) && !h.isDetached(id) })
 }
 
 // isDetached reports whether the Session is known here as one that was detached.
-// [CONCURRENCY] addHeld asks with pauses.mu held, so that no detach ends between its two looks. The mu of the cache is a leaf and may be taken then, and sessionBook.mu is not held.
 func (h *Harness) isDetached(id string) bool {
 	f, ok := h.sessions.factsOf(id)
 	return ok && f.spawnMode == contract.SpawnModeDetach

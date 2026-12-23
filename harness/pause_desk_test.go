@@ -409,9 +409,7 @@ func TestPauseDeskDoesNotAdvertiseBeforeCommitAndPreservesLaterHolds(t *testing.
 		if _, err := p.h.pause(t.Context(), name, rem, ""); err != nil {
 			t.Fatal(err)
 		}
-		p.h.pauses.mu.Lock()
-		p.h.pauses.leaveLocked(near)
-		p.h.pauses.mu.Unlock()
+		p.h.pauses.leave(near, func() {})
 		if !p.h.pauses.isClosing(name) {
 			t.Fatal("the local hold is not closing once its last helper left")
 		}

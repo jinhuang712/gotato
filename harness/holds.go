@@ -7,9 +7,8 @@ import (
 	"sync"
 
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
 )
-
-// This file keeps which pauses are in force and what each holds.
 
 // personHold and agentHold name the pause of the Session id that a person, or
 // the Agent that spawned it, asked for. The name is the key the Runner holds
@@ -17,7 +16,20 @@ import (
 func personHold(id string) string { return "human/" + id }
 func agentHold(id string) string  { return "agent/" + id }
 
-// hold is one pause in force.
+// holdPhase is how far a pause is towards its end.
+type holdPhase int
+
+const (
+	holdInForce holdPhase = iota
+	// holdOver is a pause that leavePauses or retryLift is to lift. One under the
+	// same name that comes before that takes it over (pauses.open).
+	holdOver
+	// holdOverWithRoot is over because its root went idle here, so the other
+	// Daemons lift it too.
+	holdOverWithRoot
+)
+
+// hold is one pause.
 type hold struct {
 	// root is the Session it was asked of.
 	root string
@@ -25,15 +37,18 @@ type hold struct {
 	owner string
 	// held are the Sessions at work that it holds: root, when it was at work,
 	// and helpers under it.
-	held map[string]bool
-	// closing says that the pause is over and leavePauses is to lift it. A pause
-	// under the same name that comes before that takes it over (openHold).
-	// rootEnded says the closure came from root itself going idle here.
-	closing   bool
-	rootEnded bool
+	held  map[string]bool
+	phase holdPhase
 }
 
-// pauses are the pauses in force here. They are kept in memory alone, as the
+// byPerson reports whether a person asked for the pause.
+func (h *hold) byPerson() bool { return h.owner == "" }
+
+// pauses are the pauses in force here, and which Runs they hold.
+// [CONCURRENCY] mu comes before sessionBook.mu, and no other lock is taken while it is held: what a method asks of the Harness meanwhile, such as atWork, reads the sessionBook alone. An end of work comes after the look then, and takes the Session out of the pause again.
+//
+//	They are kept in memory alone, as the
+//
 // Runs they hold are.
 type pauses struct {
 	mu    sync.Mutex
@@ -83,7 +98,7 @@ func (p *pauses) over(ids []string) []string {
 	defer p.mu.Unlock()
 	var names []string
 	for name, hold := range p.holds {
-		if !hold.closing && slices.ContainsFunc(ids, func(id string) bool { return hold.held[id] }) {
+		if hold.phase == holdInForce && slices.ContainsFunc(ids, func(id string) bool { return hold.held[id] }) {
 			names = append(names, name)
 		}
 	}
@@ -101,7 +116,7 @@ func (p *pauses) holding(id string) (held, byPerson bool) {
 func (p *pauses) holdingLocked(id string) (held, byPerson bool) {
 	for _, hold := range p.holds {
 		if hold.held[id] {
-			held, byPerson = true, byPerson || hold.owner == ""
+			held, byPerson = true, byPerson || hold.byPerson()
 		}
 	}
 	return held, byPerson
@@ -126,18 +141,18 @@ func (p *pauses) isClosing(name string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	hold := p.holds[name]
-	return hold != nil && hold.closing
+	return hold != nil && hold.phase != holdInForce
 }
 
-// reclose says of the pause name of root that it is over after all and still to
-// be lifted.
-func (p *pauses) reclose(name, root string) {
+// reclose says of the pause name of root that it is over after all, in phase, and
+// still to be lifted.
+func (p *pauses) reclose(name, root string, phase holdPhase) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.holds[name] == nil {
 		p.holds[name] = &hold{root: root, held: map[string]bool{}}
 	}
-	p.holds[name].closing = true
+	p.holds[name].phase = max(p.holds[name].phase, phase)
 }
 
 // beginRetry marks the pause name for retryLift, and reports false when it is
@@ -157,23 +172,11 @@ func (p *pauses) beginRetry(name string) bool {
 func (p *pauses) endRetry(name string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if hold := p.holds[name]; hold != nil && hold.closing {
+	if hold := p.holds[name]; hold != nil && hold.phase != holdInForce {
 		return false
 	}
 	delete(p.retrying, name)
 	return true
-}
-
-// recloseRoot says of the pause name of root that root ended and its pause is
-// still to be lifted everywhere.
-func (p *pauses) recloseRoot(name, root string) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.holds[name] == nil {
-		p.holds[name] = &hold{root: root, held: map[string]bool{}}
-	}
-	p.holds[name].closing = true
-	p.holds[name].rootEnded = true
 }
 
 // holdPending hides name from Status.Paused while pauseRuns or pauseDesk is in
@@ -182,7 +185,7 @@ func (p *pauses) recloseRoot(name, root string) {
 func (p *pauses) holdPending(name string) func() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if h := p.holds[name]; h != nil && h.owner == "" && !h.closing && p.pending[name] == 0 && h.held[h.root] {
+	if p.isShownLocked(name) {
 		return func() {}
 	}
 	p.pending[name]++
@@ -207,12 +210,19 @@ func (p *pauses) personPaused() []string {
 	defer p.mu.Unlock()
 	var roots []string
 	for name, hold := range p.holds {
-		if hold.owner == "" && !hold.closing && p.pending[name] == 0 && hold.held[hold.root] {
+		if p.isShownLocked(name) {
 			roots = append(roots, hold.root)
 		}
 	}
 	slices.Sort(roots)
 	return roots
+}
+
+// isShownLocked reports whether personPaused lists the pause name; the caller
+// holds mu.
+func (p *pauses) isShownLocked(name string) bool {
+	h := p.holds[name]
+	return h != nil && h.byPerson() && h.phase == holdInForce && p.pending[name] == 0 && h.held[h.root]
 }
 
 // isDetaching reports whether the Session is being made independent.
@@ -265,22 +275,74 @@ func (p *pauses) remove(name string) {
 	delete(p.holds, name)
 }
 
-// leaveLocked forgets a Session that goes idle, and marks and names the pauses
-// that are over with it, for leavePauses: those asked of it or by it, and one
-// that holds nothing any more. The caller holds mu.
-func (p *pauses) leaveLocked(id string) []string {
+// open puts a pause in force, as Harness.openHold says. atWork reports whether a
+// Session is at work here.
+func (p *pauses) open(name, root, owner string, atWork func(id string) bool) (made pauseMade, err error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	// [LIVENESS] looked at under mu, so the end of the owner's work comes after and ends the pause, which nobody else would lift.
+	if owner != "" && !atWork(owner) {
+		return pauseMade{}, host.ErrNoRun
+	}
+	now := p.holds[name]
+	if now == nil {
+		now = &hold{root: root, owner: owner, held: map[string]bool{}, phase: holdOver}
+		p.holds[name] = now
+	}
+	made = pauseMade{isNew: now.phase != holdInForce, renewed: now.phase == holdOverWithRoot}
+	now.phase = holdInForce
+	if atWork(root) {
+		now.held[root] = true
+	}
+	return made, nil
+}
+
+// add adds those of ids that joins says to, to a pause in force. It passes by one
+// that is being made independent.
+func (p *pauses) add(name string, ids []string, joins func(id string) bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, id := range ids {
+		// [LIVENESS] looked at under mu, so the end of its work comes after and takes it out: an idle Session that stays held would hold its next Run.
+		if !p.detaching[id] && joins(id) {
+			p.holds[name].held[id] = true
+		}
+	}
+}
+
+// noteStarted notes run as the one of the Session that goes, once the Run before
+// it had ended.
+func (p *pauses) noteStarted(id string, before, run models.RunID, atWork func(id string) bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	last, known := p.begun[id]
+	// [CONCURRENCY] Events are read late: that of an older Run does not take the place of the one that came to a model call since, and none is noted once leave forgot the Session, which would keep it.
+	if atWork(id) && (!known || last == before) {
+		p.begun[id] = run
+	}
+}
+
+// leave forgets a Session as end has it go idle, and marks and names the pauses
+// that are over with it: those it owned or was the root of, and any that holds
+// nothing any more.
+// [CONCURRENCY] all in one step, or the pause of a Run admitted in between would end with the Run before it. The pauses go first, so the Session is not seen free before they are over.
+func (p *pauses) leave(id string, end func()) (over []string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	defer end()
 	delete(p.begun, id)
-	var over []string
 	for name, hold := range p.holds {
 		held := hold.held[id]
 		delete(hold.held, id)
-		if held && hold.root == id {
-			hold.rootEnded = true
+		switch {
+		case held && hold.root == id:
+			hold.phase = holdOverWithRoot
+		case hold.owner == id, held && len(hold.held) == 0:
+			hold.phase = max(hold.phase, holdOver)
+		default:
+			continue
 		}
-		if hold.owner == id || held && (hold.root == id || len(hold.held) == 0) {
-			hold.closing = true
-			over = append(over, name)
-		}
+		over = append(over, name)
 	}
 	return over
 }

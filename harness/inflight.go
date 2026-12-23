@@ -117,16 +117,11 @@ func (h *Harness) clearAdmission(id string) {
 	}
 }
 
-// endAdmission ends what is in flight of the Session, and reports whether that
-// was anything. It names the pauses that are over with
-// it, for leavePauses.
-// [CONCURRENCY] all in one step, or the pause of a Run admitted in between would end with the Run before it. pauses.mu comes before mu, as in addHeld.
+// endAdmission ends what is in flight of the Session, and reports whether that was
+// anything. It names the pauses that are over with it, for leavePauses.
 func (h *Harness) endAdmission(id string) (over []string, inFlight bool) {
-	h.pauses.mu.Lock()
-	defer h.pauses.mu.Unlock()
-	// The pauses go first, so the Session is not seen free before they are over.
-	over = h.pauses.leaveLocked(id)
-	return over, h.sessions.endAdmission(id)
+	over = h.pauses.leave(id, func() { inFlight = h.sessions.endAdmission(id) })
+	return over, inFlight
 }
 
 // unreserve gives back a reservation that no launch took over.
@@ -147,7 +142,7 @@ func (h *Harness) runStarted(id string, run models.RunID) {
 	if !marked {
 		return
 	}
-	h.noteStarted(id, before, run)
+	h.pauses.noteStarted(id, before, run, h.isAdmitted)
 	h.moveStreams()
 	h.hub.send(contract.NoticeSessions)
 }

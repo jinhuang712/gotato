@@ -38,7 +38,7 @@ func TestReAdmittedSessionKeepsItsOwnPause(t *testing.T) {
 			if err := h.reserve("s"); err != nil {
 				t.Fatal(err)
 			}
-			h.noteStarted("s", "", "r1")
+			h.pauses.noteStarted("s", "", "r1", h.isAdmitted)
 			h.pauses.mu.Lock()
 			ended := make(chan struct{})
 			go func() { defer close(ended); end(h) }()
@@ -56,7 +56,7 @@ func TestReAdmittedSessionKeepsItsOwnPause(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer h.unreserve("s")
-			h.noteStarted("s", "r1", "r2")
+			h.pauses.noteStarted("s", "r1", "r2", h.isAdmitted)
 			if _, err := h.openHold(personHold("s"), "s", ""); err != nil {
 				t.Fatal(err)
 			}

@@ -177,7 +177,7 @@ func TestLeavePausesTriesAgainOnlyWhileThePauseIsOver(t *testing.T) {
 		t.Errorf("the helper is held by %q, want the new pause", keys)
 	}
 	records.probe(downFor(near))
-	p.h.pauses.reclose(name, main)
+	p.h.pauses.reclose(name, main, holdOver)
 	p.h.liftClosing(name)
 	if !retries() {
 		t.Error("the pause that is over again is not tried again")
