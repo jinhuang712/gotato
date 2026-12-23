@@ -44,8 +44,8 @@ func newSetup(src catalog.Source, st stated, api string, also ...string) *setup 
 			continue
 		}
 		key := st.keys.of(p.Env...)
-		if id == provider.ChatGPT && st.plan != nil {
-			key = st.plan.key()
+		if id == provider.ChatGPT && st.signIn != nil {
+			key = st.signIn.key()
 		}
 		s.providers = append(s.providers, provider.NewAccount(id, p, key))
 	}
@@ -81,14 +81,14 @@ func providersOf(src catalog.Source, st stated, api string, also []string) (map[
 	c, err := src.Lean(func(id string, p catalog.Provider) bool {
 		_, added := st.settings.Providers[id]
 		return added || slices.Contains(also, id) || st.keys.of(p.Env...) != "" ||
-			id == openAIProvider && st.plan != nil && st.plan.signedIn()
+			id == openAIProvider && st.signIn != nil && st.signIn.signedIn()
 	})
 	providers := maps.Clone(c.Providers)
 	if providers == nil {
 		providers = map[string]catalog.Provider{}
 	}
-	if st.plan != nil {
-		providers[provider.ChatGPT] = st.plan.provider(api, providers[openAIProvider].Models)
+	if st.signIn != nil {
+		providers[provider.ChatGPT] = st.signIn.provider(api, providers[openAIProvider].Models)
 	}
 	for id, p := range st.settings.Providers {
 		if p.Key != "" {

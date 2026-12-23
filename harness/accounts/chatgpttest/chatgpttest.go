@@ -5,6 +5,7 @@
 package chatgpttest
 
 import (
+	"cmp"
 	"crypto"
 	"crypto/rand"
 	"crypto/rsa"
@@ -17,6 +18,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -35,6 +37,10 @@ const (
 	FullScope = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"
 	// Model is the model the plan lists.
 	Model = "gpt-test-sol"
+	// registrationClient is the client ID a first registration sends.
+	registrationClient = "dynamic_agent_client"
+	// tokenLife is the life of a token, in seconds.
+	tokenLife = 3600
 	// keyID is the kid of the signing key.
 	keyID = "k1"
 	// keyBits is the size of the signing key.
@@ -45,7 +51,8 @@ const (
 type Settings struct {
 	// Scope is the scope the token endpoint grants. Empty is FullScope.
 	Scope string
-	// ExpiresIn is the life of an access token, in seconds. Zero is 3600.
+	// ExpiresIn is the life of an access token, in seconds. Zero is an
+	// hour.
 	ExpiresIn int
 	// RefreshError, when set, refuses every refresh with this OAuth code.
 	RefreshError string
@@ -57,11 +64,12 @@ type Settings struct {
 type Server struct {
 	*httptest.Server
 
-	t   testing.TB
+	tb  testing.TB
 	key *rsa.PrivateKey
 
 	mu        sync.Mutex
 	settings  Settings
+	approved  int
 	codes     map[string]grant
 	access    map[string]bool
 	refresh   string
@@ -83,20 +91,20 @@ type grant struct {
 }
 
 // New starts a fake, closed when the test ends.
-func New(t testing.TB) *Server {
-	t.Helper()
+func New(tb testing.TB) *Server {
+	tb.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, keyBits)
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
-	s := &Server{t: t, key: key, codes: map[string]grant{}, access: map[string]bool{}}
+	s := &Server{tb: tb, key: key, codes: map[string]grant{}, access: map[string]bool{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /.well-known/jwks.json", s.keys)
 	mux.HandleFunc("POST /api/accounts/oauth/token", s.token)
 	mux.HandleFunc("GET /v1/models", s.models)
 	mux.HandleFunc("POST /v1/responses", s.responses)
 	s.Server = httptest.NewServer(mux)
-	t.Cleanup(s.Close)
+	tb.Cleanup(s.Close)
 	return s
 }
 
@@ -111,33 +119,34 @@ func (s *Server) API() string { return s.URL + "/v1" }
 // callback's query first when it is not nil. It returns the callback's
 // status.
 func (s *Server) Approve(authorize string, edit func(url.Values)) int {
-	s.t.Helper()
+	s.tb.Helper()
 	u, err := url.Parse(authorize)
 	if err != nil {
-		s.t.Fatal(err)
+		s.tb.Fatal(err)
 	}
 	q := u.Query()
 	for _, name := range []string{"client_id", "ext_agent_host_id", "redirect_uri", "state", "nonce", "code_challenge"} {
 		if q.Get(name) == "" {
-			s.t.Errorf("the authorize URL has no %s", name)
+			s.tb.Errorf("the authorize URL has no %s", name)
 		}
 	}
 	if q.Get("response_type") != "code" || q.Get("code_challenge_method") != "S256" || q.Get("scope") != FullScope || q.Get("resource") != s.API() {
-		s.t.Errorf("the authorize URL asks %v", q)
+		s.tb.Errorf("the authorize URL asks %v", q)
 	}
 	if !strings.HasPrefix(q.Get("redirect_uri"), "http://127.0.0.1:") {
-		s.t.Errorf("redirect_uri = %s, want the loopback address", q.Get("redirect_uri"))
+		s.tb.Errorf("redirect_uri = %s, want the loopback address", q.Get("redirect_uri"))
 	}
 	client := q.Get("client_id")
-	if client == "dynamic_agent_client" {
+	if client == registrationClient {
 		client = ClientID
 	}
-	code := fmt.Sprintf("code-%d", time.Now().UnixNano())
 	s.mu.Lock()
+	s.approved++
+	code := fmt.Sprintf("code-%d", s.approved)
 	s.codes[code] = grant{challenge: q.Get("code_challenge"), redirect: q.Get("redirect_uri"), nonce: q.Get("nonce"), client: client}
 	s.mu.Unlock()
 	back := url.Values{"code": {code}, "state": {q.Get("state")}, "scope": {FullScope}}
-	if q.Get("client_id") == "dynamic_agent_client" {
+	if q.Get("client_id") == registrationClient {
 		back.Set("client_id", ClientID)
 	}
 	if edit != nil {
@@ -145,7 +154,7 @@ func (s *Server) Approve(authorize string, edit func(url.Values)) int {
 	}
 	resp, err := http.Get(q.Get("redirect_uri") + "?" + back.Encode())
 	if err != nil {
-		s.t.Fatal(err)
+		s.tb.Fatal(err)
 	}
 	_, _ = io.Copy(io.Discard, resp.Body)
 	_ = resp.Body.Close()
@@ -156,7 +165,7 @@ func (s *Server) Approve(authorize string, edit func(url.Values)) int {
 func (s *Server) Seen() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]string(nil), s.seen...)
+	return slices.Clone(s.seen)
 }
 
 // Refreshes counts the refreshes the token endpoint answered.
@@ -189,7 +198,7 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 		s.exchange(w, r.Form)
 	case "refresh_token":
 		if s.settings.RefreshError != "" || r.Form.Get("refresh_token") != s.refresh || r.Form.Get("client_id") != ClientID {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": orDefault(s.settings.RefreshError, "invalid_grant")})
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": cmp.Or(s.settings.RefreshError, "invalid_grant")})
 			return
 		}
 		s.refreshes++
@@ -220,20 +229,12 @@ func (s *Server) issue(w http.ResponseWriter, client, nonce string) {
 	s.access[access], s.refresh = true, refresh
 	answer := map[string]any{
 		"access_token": access, "refresh_token": refresh, "token_type": "Bearer",
-		"expires_in": orZero(s.settings.ExpiresIn, 3600), "scope": orDefault(s.settings.Scope, FullScope),
+		"expires_in": cmp.Or(s.settings.ExpiresIn, tokenLife), "scope": cmp.Or(s.settings.Scope, FullScope),
 	}
 	if nonce != "" {
-		answer["id_token"] = s.idToken(client, orDefault(s.settings.Nonce, nonce))
+		answer["id_token"] = s.idToken(client, cmp.Or(s.settings.Nonce, nonce))
 	}
 	writeJSON(w, http.StatusOK, answer)
-}
-
-// SetRefreshToken makes the endpoint's current refresh token one a test
-// wrote itself, as if issued by an earlier refresh.
-func (s *Server) SetRefreshToken(token string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.refresh = token
 }
 
 // idToken is an ID token for client, signed with the fake's key.
@@ -242,12 +243,12 @@ func (s *Server) idToken(client, nonce string) string {
 	header := segment(map[string]string{"alg": "RS256", "kid": keyID, "typ": "JWT"})
 	claims := segment(map[string]any{
 		"iss": s.Issuer(), "aud": client, "sub": Subject, "email": Email,
-		"iat": now, "exp": now + 3600, "nonce": nonce,
+		"iat": now, "exp": now + tokenLife, "nonce": nonce,
 	})
 	digest := sha256.Sum256([]byte(header + "." + claims))
 	signature, err := rsa.SignPKCS1v15(rand.Reader, s.key, crypto.SHA256, digest[:])
 	if err != nil {
-		s.t.Error(err)
+		s.tb.Error(err)
 	}
 	return header + "." + claims + "." + base64.RawURLEncoding.EncodeToString(signature)
 }
@@ -303,20 +304,4 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
-}
-
-// orDefault is value, or fallback when value is empty.
-func orDefault(value, fallback string) string {
-	if value == "" {
-		return fallback
-	}
-	return value
-}
-
-// orZero is value, or fallback when value is zero.
-func orZero(value, fallback int) int {
-	if value == 0 {
-		return fallback
-	}
-	return value
 }

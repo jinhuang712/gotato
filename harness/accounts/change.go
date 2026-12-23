@@ -32,7 +32,7 @@ func (a *Accounts) change(model string, edit func(now *setup, doc *settingsfile.
 		if err != nil {
 			return err
 		}
-		return edit(newSetup(a.catalog, a.files.with(s, nil), a.chatGPT.API, providerOf(model)), doc)
+		return edit(newSetup(a.catalog, a.files.with(s, nil), a.signIn.openAI.api, providerOf(model)), doc)
 	})
 }
 

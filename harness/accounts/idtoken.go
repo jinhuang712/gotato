@@ -8,11 +8,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
-	"fmt"
-	"io"
 	"math/big"
-	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -32,14 +28,14 @@ const (
 	minExponent     = 3
 )
 
-// errBadIDToken is the error of an ID token that does not pass its checks.
-// Its text says no more, so no token reaches a log.
-var errBadIDToken = errors.New("accounts: the ChatGPT ID token is not valid")
-
 // identity is what a verified ID token says of the account.
 type identity struct {
-	Subject, Email string
+	subject, email string
 }
+
+// idWants is what an ID token must name to be of an attempt: the client issued
+// to it and its nonce.
+type idWants struct{ client, nonce string }
 
 // idClaims are the claims of an ID token that are checked or kept.
 type idClaims struct {
@@ -64,11 +60,11 @@ func (c idClaims) audiences() []string {
 	return many
 }
 
-// verifyIDToken checks an ID token as Sign in with ChatGPT asks: its RS256
+// verify checks an ID token as Sign in with ChatGPT asks: its RS256
 // signature against the issuer's JWKS, its issuer, its audience against the
 // issued client ID, its expiry and the nonce of the attempt, and returns the
 // account it names.
-func (p *plan) verifyIDToken(ctx context.Context, raw, clientID, nonce string) (identity, error) {
+func (o openAI) verify(ctx context.Context, raw string, want idWants) (identity, error) {
 	parts := strings.Split(raw, ".")
 	if len(parts) != jwtParts {
 		return identity{}, errBadIDToken
@@ -80,9 +76,13 @@ func (p *plan) verifyIDToken(ctx context.Context, raw, clientID, nonce string) (
 	if decodeSegment(parts[0], &header) != nil || header.Alg != "RS256" || strings.TrimSpace(header.Kid) == "" {
 		return identity{}, errBadIDToken
 	}
-	key, err := p.signingKey(ctx, header.Kid)
+	keys, err := o.signingKeys(ctx)
 	if err != nil {
 		return identity{}, err
+	}
+	key, ok := keyOf(keys, header.Kid)
+	if !ok {
+		return identity{}, errBadIDToken
 	}
 	signature, err := base64.RawURLEncoding.DecodeString(parts[2])
 	if err != nil {
@@ -94,27 +94,24 @@ func (p *plan) verifyIDToken(ctx context.Context, raw, clientID, nonce string) (
 		return identity{}, errBadIDToken
 	}
 	var c idClaims
-	if decodeSegment(parts[1], &c) != nil {
+	if decodeSegment(parts[1], &c) != nil || !c.valid(o.issuer, want, time.Now()) {
 		return identity{}, errBadIDToken
 	}
-	if !c.valid(p.cfg.Issuer, clientID, nonce, time.Now()) {
-		return identity{}, errBadIDToken
-	}
-	return identity{Subject: c.Subject, Email: c.Email}, nil
+	return identity{subject: c.Subject, email: c.Email}, nil
 }
 
-// valid reports whether the claims name issuer and clientID, are not
-// expired, were issued, name an account and carry the attempt's nonce.
-func (c idClaims) valid(issuer, clientID, nonce string, now time.Time) bool {
+// valid reports whether the claims name the issuer, are what want asks, are not
+// expired, were issued and name an account.
+func (c idClaims) valid(issuer string, want idWants, now time.Time) bool {
 	switch {
-	case c.Issuer != issuer, !slices.Contains(c.audiences(), clientID), c.Expiry == nil, c.IssuedAt == nil:
+	case c.Issuer != issuer, !slices.Contains(c.audiences(), want.client), c.Expiry == nil, c.IssuedAt == nil:
 		return false
 	case now.Add(-clockLeeway).After(time.Unix(int64(*c.Expiry), 0)):
 		return false
-	case strings.TrimSpace(c.Subject) == "", nonce == "":
+	case strings.TrimSpace(c.Subject) == "", want.nonce == "":
 		return false
 	}
-	return subtle.ConstantTimeCompare([]byte(c.Nonce), []byte(nonce)) == 1
+	return subtle.ConstantTimeCompare([]byte(c.Nonce), []byte(want.nonce)) == 1
 }
 
 // decodeSegment reads one base64url segment of a JWT as JSON into into.
@@ -128,44 +125,23 @@ func decodeSegment(segment string, into any) error {
 
 // jwk is one key of a JWKS.
 type jwk struct {
-	Kid, Kty, Alg, Use, N, E string
+	Kid string `json:"kid"`
+	Kty string `json:"kty"`
+	Alg string `json:"alg"`
+	Use string `json:"use"`
+	N   string `json:"n"`
+	E   string `json:"e"`
 }
 
-// signingKey is the RSA key of kid in the issuer's JWKS. It reads the keys
-// only from the configured issuer, never from a URL a token names.
-func (p *plan) signingKey(ctx context.Context, kid string) (*rsa.PublicKey, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.cfg.Issuer+"/.well-known/jwks.json", nil)
-	if err != nil {
-		return nil, err
+// keyOf is the RSA key of kid among keys.
+//
+// [SECURITY] a kid named twice, or a key that is not a strong RSA signing key, verifies nothing.
+func keyOf(keys []jwk, kid string) (*rsa.PublicKey, bool) {
+	named := slices.DeleteFunc(slices.Clone(keys), func(k jwk) bool { return k.Kid != kid })
+	if len(named) != 1 {
+		return nil, false
 	}
-	resp, err := chatGPTHTTP.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("accounts: fetch the ChatGPT signing keys: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	var keys struct {
-		Keys []jwk `json:"keys"`
-	}
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, answerBytes))
-	if err != nil || resp.StatusCode != http.StatusOK || json.Unmarshal(raw, &keys) != nil {
-		return nil, errors.New("accounts: the ChatGPT signing keys could not be read")
-	}
-	var selected *rsa.PublicKey
-	for _, k := range keys.Keys {
-		if k.Kid != kid {
-			continue
-		}
-		key, ok := k.rsaKey()
-		// [SECURITY] a kid named twice, or a key that is not a strong RSA signing key, verifies nothing.
-		if selected != nil || !ok {
-			return nil, errBadIDToken
-		}
-		selected = key
-	}
-	if selected == nil {
-		return nil, errBadIDToken
-	}
-	return selected, nil
+	return named[0].rsaKey()
 }
 
 // signsRS256 reports whether the key is one for the signatures of RS256: a key

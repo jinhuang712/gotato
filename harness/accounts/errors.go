@@ -31,6 +31,9 @@ var (
 	// errOtherAccount ends a returning sign-in to another account than the
 	// one the client was registered for.
 	errOtherAccount = errors.New("accounts: the ChatGPT sign-in is of another account than this client's")
+	// errBadIDToken is the error of an ID token that does not pass its checks.
+	// Its text says no more, so no token reaches a log.
+	errBadIDToken = errors.New("accounts: the ChatGPT ID token is not valid")
 )
 
 // invalid refuses a change of the person's, in words that name no key.

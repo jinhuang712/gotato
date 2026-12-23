@@ -9,7 +9,6 @@ import (
 	"context"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/models/provider"
@@ -38,26 +37,23 @@ type Config struct {
 // on them, and the changes of the files. It is safe for concurrent use.
 type Accounts struct {
 	files   files
-	chatGPT ChatGPTConfig
 	catalog *catalog.Store
-	plan    *plan
+	signIn  *signIn
 }
 
 // New returns the Accounts of cfg. It reads nothing yet.
 func New(cfg Config) *Accounts {
-	chatGPT := cfg.ChatGPT.withDefaults()
 	return &Accounts{
 		files:   filesIn(cfg.Dir, cfg.Getenv),
-		chatGPT: chatGPT,
 		catalog: catalog.NewStore(catalog.StoreConfig{Dir: cfg.CatalogDir, Source: cfg.CatalogSource}),
-		plan:    &plan{cfg: chatGPT, dir: cfg.Dir},
+		signIn:  newSignIn(cfg.ChatGPT, cfg.Dir),
 	}
 }
 
 // read is the providers and the person's choices as their files stand, with
 // the models of the providers in use and of the providers of also.
 func (a *Accounts) read(also ...string) *setup {
-	return newSetup(a.catalog, a.files.read(), a.chatGPT.API, also...)
+	return newSetup(a.catalog, a.files.read(), a.signIn.openAI.api, also...)
 }
 
 // Catalog is the providers, the models offered, the default and the
@@ -112,7 +108,7 @@ func (a *Accounts) Choose(id, effort string) (model, chosen string, ok bool) {
 // the providers and the person's files on each call, so a key written while
 // the Daemon runs serves the next Run.
 func (a *Accounts) Model(id, effort string) models.Model {
-	return &providerModel{read: func() *setup { return a.read() }, fresh: a.plan.fresh, id: id, effort: effort}
+	return &providerModel{read: func() *setup { return a.read() }, renew: a.signIn.renew, id: id, effort: effort}
 }
 
 // SoftCeiling is the soft ceiling the person states for the model of an ID, in
@@ -138,15 +134,12 @@ func (a *Accounts) Key(variable string) string {
 
 // SignIn starts the sign-in of the provider of an ID, which only the
 // ChatGPT provider has, and returns the URL the person opens. The sign-in
-// goes on in the background, bounded by ctx and by the ChatGPT Timeout, and
+// goes on in the background, bounded by ctx and by the Timeout of its ChatGPTConfig, and
 // finished is called once with its outcome: nil when the provider is
 // connected.
 func (a *Accounts) SignIn(ctx context.Context, id string, finished func(error)) (string, error) {
 	if id != provider.ChatGPT {
 		return "", errNoSignIn
 	}
-	if a.files.dir == "" {
-		return "", settingsfile.ErrNoDir
-	}
-	return a.plan.begin(ctx, finished)
+	return a.signIn.begin(ctx, finished)
 }

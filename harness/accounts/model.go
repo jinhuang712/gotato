@@ -14,9 +14,9 @@ import (
 // request needs another one than the last, and so keeps its connections.
 type providerModel struct {
 	read func() *setup
-	// fresh renews the sign-in with ChatGPT when its token is near its
+	// renew renews the sign-in with ChatGPT when its token is near its
 	// expiry.
-	fresh      func(ctx context.Context) error
+	renew      func(ctx context.Context) error
 	id, effort string
 
 	mu    sync.Mutex
@@ -80,7 +80,7 @@ func (m *providerModel) renewed(ctx context.Context) (*setup, error) {
 	if found, ok := s.find(m.id); !ok || found.Account.ID != provider.ChatGPT {
 		return s, nil
 	}
-	err := m.fresh(ctx)
+	err := m.renew(ctx)
 	switch {
 	case err == nil:
 		return m.read(), nil

@@ -81,13 +81,21 @@ func (r *planRig) signIn() url.Values {
 }
 
 // record reads the file.
-func (r *planRig) record() planRecord {
+func (r *planRig) record() signInRecord {
 	r.t.Helper()
-	rec, err := readPlan(r.dir)
+	rec, err := signInFileIn(r.dir).read()
 	if err != nil {
 		r.t.Fatal(err)
 	}
 	return rec
+}
+
+// keep writes a record as the sign-in of dir.
+func keep(tb testing.TB, dir string, r signInRecord) {
+	tb.Helper()
+	if _, err := signInFileIn(dir).change(func(now *signInRecord) { *now = r }); err != nil {
+		tb.Error(err)
+	}
 }
 
 // say streams one prompt on the model of id and returns its text.
@@ -132,11 +140,11 @@ func TestAFirstSignInRegistersAndConnects(t *testing.T) {
 		t.Errorf("record = models %+v, expiry %v", rec.Models, rec.ExpiresAt)
 	}
 	info, err := os.Stat(filepath.Join(r.dir, chatGPTFile))
-	if err != nil || info.Mode().Perm() != chatGPTFileMode {
+	if err != nil || info.Mode().Perm() != 0o600 {
 		t.Errorf("file mode = %v %v", info.Mode().Perm(), err)
 	}
-	if entries, _ := os.ReadDir(r.dir); len(entries) != 1 {
-		t.Errorf("the directory holds %d files, want the sign-in's alone", len(entries))
+	if entries, _ := os.ReadDir(r.dir); len(entries) != 2 {
+		t.Errorf("the directory holds %d files, want the sign-in's and the lock of the settings alone", len(entries))
 	}
 	c := r.a.Catalog()
 	if !c.KeySet || c.DefaultModel != "chatgpt/"+chatgpttest.Model || len(c.Models) != 1 || c.Models[0].Rates != nil || c.Models[0].WindowTokens != 272000 {
@@ -154,7 +162,7 @@ func TestAFirstSignInRegistersAndConnects(t *testing.T) {
 // The catalog's facts of an OpenAI model are put over the plan's list, its
 // rates included.
 func TestThePlansModelsTakeTheCatalogsFacts(t *testing.T) {
-	rec := planRecord{RefreshToken: "r", AccessToken: "a", Models: []planModel{{ID: "gpt-x", Name: "Listed", Window: 100, Efforts: []string{"low"}}, {ID: "gpt-y", Window: 7}}}
+	rec := signInRecord{RefreshToken: "r", AccessToken: "a", Models: []planModel{{ID: "gpt-x", Name: "Listed", Window: 100, Efforts: []string{"low"}}, {ID: "gpt-y", Window: 7}}}
 	openai := map[string]catalog.Model{"gpt-x": {Name: "GPT X", Window: 400, Output: 128, Efforts: []string{"low", "high"}, Rates: &catalog.Rates{Input: 1}}}
 	p := rec.provider("https://api.test/v1", openai)
 	if x := p.Models["gpt-x"]; x.Name != "GPT X" || x.Window != 400 || len(x.Efforts) != 2 || x.Rates == nil || x.Rates.Input != 1 || x.Output != 128 {
@@ -191,7 +199,7 @@ func TestAWrongStateIsRefused(t *testing.T) {
 	if status := r.fake.Approve(authorize, func(q url.Values) { q.Set("state", "forged") }); status != http.StatusBadRequest {
 		t.Errorf("a forged state answered %d, want 400", status)
 	}
-	if r.record().signedIn() {
+	if rec := r.record(); rec.signedIn() {
 		t.Fatal("a forged state signed in")
 	}
 	if status := r.fake.Approve(authorize, nil); status != http.StatusOK {
@@ -261,8 +269,8 @@ func TestARefusedRefreshSignsOut(t *testing.T) {
 	r.signIn()
 	r.fake.Set(chatgpttest.Settings{RefreshError: "invalid_grant"})
 	_, err := say(t, r.a.Model("chatgpt/"+chatgpttest.Model, ""))
-	var re *models.RuntimeError
-	if !errors.As(err, &re) || string(re.Code) != contract.CodeNoKey || !strings.Contains(err.Error(), "sign in with ChatGPT again") {
+	re, ok := errors.AsType[*models.RuntimeError](err)
+	if !ok || string(re.Code) != contract.CodeNoKey || !strings.Contains(err.Error(), "sign in with ChatGPT again") {
 		t.Fatalf("err = %v, want the no-key error", err)
 	}
 	if strings.Contains(err.Error(), "refresh-1") || strings.Contains(err.Error(), "access-1") {
@@ -285,36 +293,64 @@ func TestARefusedRefreshSignsOut(t *testing.T) {
 // a newer token another process wrote meanwhile.
 func TestARefreshUsesATokenAnotherProcessRenewed(t *testing.T) {
 	dir := t.TempDir()
-	stale := planRecord{ClientID: "c", HostID: "h", AccessToken: "a-1", RefreshToken: "r-1", ExpiresAt: time.Now().Add(time.Minute)}
+	stale := signInRecord{ClientID: "c", HostID: "h", AccessToken: "a-1", RefreshToken: "r-1", ExpiresAt: time.Now().Add(time.Minute)}
 	renewed := stale
 	renewed.AccessToken, renewed.RefreshToken, renewed.ExpiresAt = "a-2", "r-2", time.Now().Add(time.Hour)
 	var asked int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		asked++
 		// The other process renews between this refresh's read and its refusal.
-		if err := writePlan(dir, renewed); err != nil {
-			t.Error(err)
-		}
+		keep(t, dir, renewed)
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = io.WriteString(w, `{"error":"refresh_token_reused"}`)
 	}))
 	defer server.Close()
-	p := &plan{cfg: ChatGPTConfig{Issuer: server.URL, API: "https://api.test/v1"}.withDefaults(), dir: dir}
+	s := newSignIn(ChatGPTConfig{Issuer: server.URL, API: "https://api.test/v1"}, dir)
 
-	if err := writePlan(dir, renewed); err != nil {
-		t.Fatal(err)
-	}
-	if err := p.fresh(context.Background()); err != nil || asked != 0 {
+	keep(t, dir, renewed)
+	if err := s.renew(context.Background()); err != nil || asked != 0 {
 		t.Fatalf("a renewed file: %v, %d refreshes", err, asked)
 	}
-	if err := writePlan(dir, stale); err != nil {
-		t.Fatal(err)
-	}
-	if err := p.fresh(context.Background()); err != nil || asked != 1 {
+	keep(t, dir, stale)
+	if err := s.renew(context.Background()); err != nil || asked != 1 {
 		t.Fatalf("a spent token renewed meanwhile: %v, %d refreshes", err, asked)
 	}
-	if rec, _ := readPlan(dir); rec.RefreshToken != "r-2" || rec.AccessToken != "a-2" {
+	if rec, _ := signInFileIn(dir).read(); rec.RefreshToken != "r-2" || rec.AccessToken != "a-2" {
 		t.Errorf("record = %q %q, want the other process's tokens", rec.AccessToken, rec.RefreshToken)
+	}
+}
+
+// A renewal answered after another process changed the file keeps what that
+// process wrote, but for the tokens it cleared for the one spent here.
+func TestARenewalMeetsAChangeOfAnotherProcess(t *testing.T) {
+	due := signInRecord{ClientID: "c", HostID: "h", AccessToken: "a-1", RefreshToken: "r-1", ExpiresAt: time.Now().Add(time.Minute)}
+	cleared := signInRecord{ClientID: "c", HostID: "h"}
+	other := signInRecord{ClientID: "c-2", HostID: "h", AccessToken: "a-9", RefreshToken: "r-9", ExpiresAt: time.Now().Add(time.Hour)}
+	for _, tc := range []struct {
+		name      string
+		meanwhile signInRecord
+		want      string
+	}{
+		{"nothing", due, "a-2"},
+		{"cleared", cleared, "a-2"},
+		{"signed in", other, "a-9"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				keep(t, dir, tc.meanwhile)
+				_, _ = io.WriteString(w, `{"access_token":"a-2"}`)
+			}))
+			defer server.Close()
+			keep(t, dir, due)
+			if err := newSignIn(ChatGPTConfig{Issuer: server.URL}, dir).renew(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			rec, err := signInFileIn(dir).read()
+			if err != nil || rec.AccessToken != tc.want || !rec.signedIn() || rec.ClientID != tc.meanwhile.ClientID {
+				t.Errorf("record = client %q, access %q, refresh %q, %v; want access %q", rec.ClientID, rec.AccessToken, rec.RefreshToken, err, tc.want)
+			}
+		})
 	}
 }
 
@@ -335,7 +371,7 @@ func TestOnlyChatGPTSignsIn(t *testing.T) {
 // A sign-in the person never finishes ends at its timeout.
 func TestASignInEndsAtItsTimeout(t *testing.T) {
 	r := newPlanRig(t)
-	r.a.plan.cfg.Timeout = 50 * time.Millisecond
+	r.a.signIn.timeout = 50 * time.Millisecond
 	_, done := r.start()
 	if err := r.outcome(done); !errors.Is(err, errSignInTimedOut) {
 		t.Errorf("outcome = %v", err)

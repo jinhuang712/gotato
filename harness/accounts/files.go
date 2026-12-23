@@ -40,8 +40,8 @@ func (f files) models() settingsfile.File { return settingsfile.In(f.dir, contra
 type stated struct {
 	settings settings
 	keys     keys
-	// plan is the sign-in with ChatGPT, nil with no directory to keep one in.
-	plan *planRecord
+	// signIn is the sign-in with ChatGPT, nil with no directory to keep one in.
+	signIn *signInRecord
 	// problems are what could not be read of the files.
 	problems []string
 }
@@ -67,14 +67,14 @@ func (f files) read() stated {
 // could not be read of it.
 func (f files) with(s settings, unread error) stated {
 	out := stated{settings: s, keys: keys{getenv: f.getenv}}
-	var keysErr, planErr error
+	var keysErr, signInErr error
 	out.keys.file, keysErr = f.readKeys()
 	if f.dir != "" {
-		var plan planRecord
-		plan, planErr = readPlan(f.dir)
-		out.plan = &plan
+		var signIn signInRecord
+		signIn, signInErr = signInFileIn(f.dir).read()
+		out.signIn = &signIn
 	}
-	for _, err := range []error{keysErr, unread, planErr} {
+	for _, err := range []error{keysErr, unread, signInErr} {
 		if err != nil {
 			out.problems = append(out.problems, err.Error())
 		}
