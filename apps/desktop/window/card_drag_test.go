@@ -76,7 +76,7 @@ func TestDragACard(t *testing.T) {
 	}
 	want := []CardPref{{cardContext, placeComposer, cardSmall}, {cardProgress, placeSidebar, cardMedium}}
 	r.rests(want...)
-	if got := dragged(loadPrefs(r.app.cfg.PrefsPath).Cards); !reflect.DeepEqual(got, want) {
+	if got := dragged(loadPrefs(r.app.prefs.path).Cards); !reflect.DeepEqual(got, want) {
 		t.Errorf("kept %v, want %v", got, want)
 	}
 }

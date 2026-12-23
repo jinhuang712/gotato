@@ -32,7 +32,7 @@ func usageRig(t *testing.T) *cardRig {
 // a file.
 func rigOf(t *testing.T, a *App) *cardRig {
 	t.Helper()
-	a.cfg.PrefsPath = filepath.Join(t.TempDir(), "window.json")
+	a.prefs.path = filepath.Join(t.TempDir(), "window.json")
 	a.room.overviewShown.Set(true)
 	r := &cardRig{t, a, ui.NewTester(a.View, snapWidth+overviewWidth, snapHeight)}
 	settle(r.tt)
@@ -75,11 +75,11 @@ func TestAnOlderLayoutGetsTheNewCards(t *testing.T) {
 		t.Fatal(err)
 	}
 	a, _ := usageApp(t)
-	a.cfg.PrefsPath = filepath.Join(t.TempDir(), "window.json")
-	if err := os.WriteFile(a.cfg.PrefsPath, raw, 0o600); err != nil {
+	a.prefs.path = filepath.Join(t.TempDir(), "window.json")
+	if err := os.WriteFile(a.prefs.path, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	a.prefs.Set(loadPrefs(a.cfg.PrefsPath))
+	a.prefs.Set(loadPrefs(a.prefs.path))
 	want := slices.Clone(old)
 	for _, name := range usageCards {
 		want = append(want, CardPref{name, placeSidebar, cardSmall})

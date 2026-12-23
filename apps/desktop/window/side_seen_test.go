@@ -17,7 +17,7 @@ func seenRig(t *testing.T) (*rig, string) {
 	t.Helper()
 	r, path := sideRig(t)
 	p := tracking()
-	r.app.setPrefs(p)
+	r.app.prefs.keep(p)
 	r.app.convs.sessions.Set([]contract.SessionInfo{
 		{ID: "s1", Title: "One", UpdatedAt: fixedNow, Last: lastRun("completed", time.Hour)},
 		{ID: "s2", Title: "Two", UpdatedAt: fixedNow, Last: lastRun("failed", 2*time.Hour)},

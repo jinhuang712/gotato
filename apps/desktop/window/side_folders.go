@@ -214,7 +214,7 @@ func (a *App) reveal(id string) {
 	}
 	p := a.prefs.Peek()
 	if open := p.unfolded(s, a.cfg.Now()); !samePlaces(p, open) {
-		a.setPrefs(open)
+		a.prefs.keep(open)
 	}
 }
 
@@ -271,7 +271,7 @@ func (b *sidebar) toggleDay(id string) {
 	}
 	p := b.a.prefs.Peek()
 	p.Days = daysWith(p.Days, id, !dayFolded(p.Days, at))
-	b.a.setPrefs(p)
+	b.a.prefs.keep(p)
 }
 
 // foldHead builds the header of a group that is the window's own, Pinned or

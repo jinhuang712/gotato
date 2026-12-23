@@ -192,7 +192,7 @@ func (a *App) popover(anchor ui.Element, open *ui.Signal[bool], build func(ui.El
 }
 
 func (a *App) panelEscape(panel ui.Element, open *ui.Signal[bool]) {
-	if b := a.keys["escape"]; !b.IsZero() && !b.matches(ui.KeyEscape, 0) {
+	if b := a.prefs.keys["escape"]; !b.IsZero() && !b.matches(ui.KeyEscape, 0) {
 		panel.OverlayShortcut(b.Mods, b.Key, func() { open.Set(false) })
 	}
 }

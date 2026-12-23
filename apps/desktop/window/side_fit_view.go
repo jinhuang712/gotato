@@ -235,5 +235,5 @@ func (f *fitting) setOn(on bool) {
 		return
 	}
 	p.SideFit = on
-	f.a.setPrefs(p)
+	f.a.prefs.keep(p)
 }

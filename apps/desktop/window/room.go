@@ -97,9 +97,9 @@ func (r *roomView) followRoom() {
 			r.a.cfg.SetMinSize(r.minSize())
 		}
 	})
-	r.a.keys["zoom_in"].bind(r.a.ZoomIn)
-	r.a.keys["zoom_out"].bind(r.a.ZoomOut)
-	r.a.keys["actual_size"].bind(r.a.ActualSize)
+	r.a.prefs.keys["zoom_in"].bind(r.a.ZoomIn)
+	r.a.prefs.keys["zoom_out"].bind(r.a.ZoomOut)
+	r.a.prefs.keys["actual_size"].bind(r.a.ActualSize)
 	r.size = c.Size()
 	r.squeezed = ui.NewMemoFunc(r.squeezedCards, slices.Equal[[]string])
 	ui.Watch(r.narrow, func(narrow, _ bool) {
@@ -129,7 +129,7 @@ func (r *roomView) zoomTo(z float32) {
 		return
 	}
 	p.Zoom = z
-	r.a.setPrefs(p)
+	r.a.prefs.keep(p)
 }
 
 // narrow reports whether the window has too little room for the sidebar

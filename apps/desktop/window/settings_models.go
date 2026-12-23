@@ -146,7 +146,7 @@ func (m *modelsView) modelsMenu() {
 		menu.Item("Suggest sizes", ui.KeyS).Radio(a.prefs.Peek().SuggestSize).Note(a.sizes.suggestShort()).OnClick(func() {
 			p := a.prefs.Peek()
 			p.SuggestSize = !p.SuggestSize
-			a.setPrefs(p)
+			a.prefs.keep(p)
 		})
 		menu.Separator()
 		if a.cfg.OpenPath != nil {

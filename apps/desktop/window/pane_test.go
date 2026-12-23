@@ -236,8 +236,8 @@ func TestNewConversationLeavesACoveredResultNew(t *testing.T) {
 			t.Run(cover.name+" by "+name, func(t *testing.T) {
 				r, bar := barRig(t)
 				path := filepath.Join(t.TempDir(), "window.json")
-				r.app.cfg.PrefsPath, r.app.cfg.Now = path, func() time.Time { return fixedNow }
-				r.app.setPrefs(tracking())
+				r.app.prefs.path, r.app.cfg.Now = path, func() time.Time { return fixedNow }
+				r.app.prefs.keep(tracking())
 				ends := func(ago time.Duration) time.Time {
 					last := lastRun("completed", ago)
 					r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "One", UpdatedAt: fixedNow, Last: last}})

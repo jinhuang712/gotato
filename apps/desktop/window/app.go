@@ -137,9 +137,8 @@ type App struct {
 	compose composerView
 	// panes is what shows under the header.
 	panes *panes
-	// prefs are how the person likes the window to look.
-	prefs *ui.Signal[Prefs]
-	keys  map[string]binding
+	// prefs are how the person likes the window to look, and the shortcuts.
+	prefs preferences
 	// spaces is what the window knows of the named Workspaces, and the view
 	// that shows one in the conversation's place.
 	spaces spaceState
@@ -188,7 +187,6 @@ func New(cfg Config) *App {
 	if err := addMarksFont(); err != nil {
 		cfg.Problem = cmp.Or(cfg.Problem, err.Error())
 	}
-	prefs := loadPrefs(cfg.PrefsPath)
 	ctx, stop := context.WithCancel(context.Background())
 	d := daemon{Backend: cfg.Backend, ctx: ctx, post: cfg.Post}
 	a := &App{
@@ -209,8 +207,7 @@ func New(cfg Config) *App {
 		draft:       ui.NewSignal(""),
 		workspace:   ui.NewSignal(cfg.Workspace),
 		back:        ui.NewSignal(goingBack{}),
-		prefs:       ui.NewSignalFunc(prefs, nil),
-		keys:        prefs.activeKeys(),
+		prefs:       newPreferences(cfg.PrefsPath),
 	}
 	a.initViews()
 	return a

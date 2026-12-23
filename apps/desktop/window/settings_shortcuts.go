@@ -25,7 +25,7 @@ func (a *App) shortcutsPage() {
 				for _, s := range group {
 					ui.Row().Key(s.action).Style(style.MinHeight(settingRowHeight), style.Padding(settingRowPad, 0, settingRowPad, 0), style.Gap(gapLoose*2)).Children(func() {
 						ui.Text(s.action).Style(style.FontSize(sizeUI), style.Grow(1), style.MinWidth(0))
-						a.keycaps(a.keys[s.id].caps())
+						a.keycaps(a.prefs.keys[s.id].caps())
 					})
 				}
 			})

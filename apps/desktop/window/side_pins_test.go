@@ -218,7 +218,7 @@ func TestThePinnedOrderHoldsUnderThePointer(t *testing.T) {
 	r, _ := sideRig(t)
 	p := tracking()
 	p.Pinned = map[string]time.Time{"s1": fixedNow, "s3": fixedNow}
-	r.app.setPrefs(p)
+	r.app.prefs.keep(p)
 	settle(r.tt)
 	r.wantOrder("at first", "Fix login", "alpha", "Apple", "alpha", "beta", "Zebra", "Old news")
 	if err := r.tt.Hover("Apple"); err != nil {

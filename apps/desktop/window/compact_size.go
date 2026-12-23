@@ -157,7 +157,7 @@ func (a *App) sizeHint() {
 func (c *compactSizes) putAway(model string) {
 	p := c.a.prefs.Peek()
 	p.SizesPutAway = append(slices.Clone(p.SizesPutAway), model)
-	c.a.setPrefs(p)
+	c.a.prefs.keep(p)
 }
 
 // sizeQuestion asks for the size suggested in place of the one in force.

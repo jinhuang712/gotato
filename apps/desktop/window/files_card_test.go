@@ -75,7 +75,7 @@ func (k *talk) changeCall(tool string, args any, meta map[string]string) {
 func filesRig(t *testing.T, files ...timeline.FileChange) (*cardRig, *talk) {
 	t.Helper()
 	k := newTalk(t)
-	k.app.cfg.PrefsPath = filepath.Join(t.TempDir(), "window.json")
+	k.app.prefs.path = filepath.Join(t.TempDir(), "window.json")
 	k.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Workspace: workFolder}})
 	k.tt.Resize(snapWidth+overviewWidth, snapHeight)
 	for _, name := range []string{cardContext, cardProgress} {

@@ -129,5 +129,5 @@ func (a *App) startNewIn(dir string) {
 func (b *sidebar) toggleFold(dir string) {
 	p := b.a.prefs.Peek()
 	p.Folded = toggled(p.Folded, dir)
-	b.a.setPrefs(p)
+	b.a.prefs.keep(p)
 }

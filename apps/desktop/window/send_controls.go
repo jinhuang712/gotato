@@ -66,7 +66,7 @@ func (c *composerView) sendMenu() {
 		c.a.floating(panel, radiusPanel).Style(s.Margin(panelGap, 0), s.Padding(panelPad), s.Width(sendMenuWidth), panelMotion).
 			FocusGroup(ui.Vertical)
 		for i, way := range sendWays {
-			line := c.a.menuLine("way-"+way.kind, way.label, strings.Join(c.a.keys[way.action].caps(), ""))
+			line := c.a.menuLine("way-"+way.kind, way.label, strings.Join(c.a.prefs.keys[way.action].caps(), ""))
 			if i == 0 {
 				line.AutoFocus()
 			}

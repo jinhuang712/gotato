@@ -91,13 +91,13 @@ func (a *App) body() {
 // so that it reaches what else would take it.
 func (a *App) shortcuts() {
 	ui.Show(func() bool { return a.panes.shown() == paneBody && a.convs.current() != nil }, func() {
-		a.keys["jump_to_end"].bind(func() { a.convs.current().scrollToEnd() })
-		a.keys["find"].bind(a.find.show)
+		a.prefs.keys["jump_to_end"].bind(func() { a.convs.current().scrollToEnd() })
+		a.prefs.keys["find"].bind(a.find.show)
 	})
-	ui.Show(func() bool { return a.goesBack() && a.unpaneled() }, func() { a.keys["escape"].bind(a.stayHere) })
+	ui.Show(func() bool { return a.goesBack() && a.unpaneled() }, func() { a.prefs.keys["escape"].bind(a.stayHere) })
 	ui.Show(a.stoppable, func() {
-		a.keys["escape"].bind(a.abort)
-		a.keys["interrupt"].bind(func() { a.send(contract.MessageInterrupt) })
+		a.prefs.keys["escape"].bind(a.abort)
+		a.prefs.keys["interrupt"].bind(func() { a.send(contract.MessageInterrupt) })
 	})
 }
 

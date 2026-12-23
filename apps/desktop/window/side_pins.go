@@ -120,7 +120,7 @@ func (a *App) setPin(id string, on bool) {
 		delete(pinned, id)
 	}
 	p.Pinned = pinned
-	a.setPrefs(p)
+	a.prefs.keep(p)
 	if a.convs.selected.Peek() == id {
 		a.reveal(id)
 	}
@@ -130,5 +130,5 @@ func (a *App) setPin(id string, on bool) {
 func (a *App) togglePinned() {
 	p := a.prefs.Peek()
 	p.PinnedFolded = !p.PinnedFolded
-	a.setPrefs(p)
+	a.prefs.keep(p)
 }

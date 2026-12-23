@@ -13,7 +13,7 @@ func TestCommandAndOpenWindowPreserveEachOthersChanges(t *testing.T) {
 	p := a.prefs.Peek()
 	p.Folded = []string{"/example"}
 	p.Detail = "brief"
-	a.setPrefs(p)
+	a.prefs.keep(p)
 	if err := Configure(path, map[string]string{"theme": "dark", "keymap.search": "", "cards.mcp": "composer.small", "side_group": "date"}); err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +24,7 @@ func TestCommandAndOpenWindowPreserveEachOthersChanges(t *testing.T) {
 	p.TextSize = "large"
 	p.Cards = p.layout()
 	p.Cards[0].Size = cardSmall
-	a.setPrefs(p)
+	a.prefs.keep(p)
 	got := loadPrefs(path)
 	key, ok := got.Keymap["search"]
 	if !ok || key != "" || got.Theme != "dark" || got.Detail != "brief" || got.TextSize != "large" || got.SideGroup != "date" ||

@@ -36,11 +36,11 @@ func (a *App) reply(cv *conversation, it *timeline.Item) {
 		return it.CutOff
 	}
 	fitted := *cv.theme
-	fitted.FontSize = ui.Untrack(a.bodySize)
+	fitted.FontSize = ui.Untrack(a.prefs.bodySize)
 	widest := a.fitTables(col, it.Text, &fitted)
 	col.Children(func() {
 		ui.DynamicOn(func() replyLook {
-			return replyLook{size: a.bodySize(), wrap: a.prefs.Get().WrapCode, widest: widest()}
+			return replyLook{size: a.prefs.bodySize(), wrap: a.prefs.Get().WrapCode, widest: widest()}
 		}, func(look replyLook) {
 			theme := *cv.theme
 			theme.FontSize, theme.TableMaxColumn = look.size, look.widest

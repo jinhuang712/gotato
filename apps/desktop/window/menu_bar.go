@@ -44,7 +44,7 @@ func (a *App) MenuBar() []*mygo.MenuItem {
 // barItem keeps native enablement and dispatch on the same predicate.
 func (a *App) barItem(label, action string, enabled func() bool, run func()) *mygo.MenuItem {
 	c := ui.Current()
-	key := a.keys[action].name
+	key := a.prefs.keys[action].name
 	// The default Zoom In also accepts + in the native menu.
 	if action == "zoom_in" && key == "CmdOrCtrl+=" {
 		key = "CmdOrCtrl+Plus"

@@ -1,6 +1,10 @@
 package window
 
-import "time"
+import (
+	"time"
+
+	"github.com/egoist/mygo/ui"
+)
 
 // Prefs are how the person likes the window to look and what it suggests. They
 // are kept as JSON in the file Config.PrefsPath names.
@@ -81,15 +85,31 @@ func defaultPrefs() Prefs {
 	return Prefs{Theme: themes[0], TextSize: textSizes[1], Detail: details[detailDefault], Zoom: 1, WrapCode: true, SuggestSize: true}
 }
 
-// setPrefs applies p at once and keeps it.
-func (a *App) setPrefs(p Prefs) {
-	before := a.prefs.Peek()
-	a.prefs.Set(p)
-	if a.cfg.PrefsPath == "" {
+// preferences are the Prefs that apply, with the file they are kept in.
+type preferences struct {
+	*ui.Signal[Prefs]
+	// path is the file. Empty keeps the Prefs in memory only.
+	path string
+	// keys are the shortcuts, by the ID of their action, as the window opened
+	// with them.
+	keys map[string]binding
+}
+
+// newPreferences reads the Prefs of the file at path.
+func newPreferences(path string) preferences {
+	p := loadPrefs(path)
+	return preferences{Signal: ui.NewSignalFunc(p, nil), path: path, keys: p.activeKeys()}
+}
+
+// keep applies p at once and keeps it.
+func (ps *preferences) keep(p Prefs) {
+	before := ps.Peek()
+	ps.Set(p)
+	if ps.path == "" {
 		return
 	}
 	// [LIMITATION] A preference that could not be kept still applies until the window closes.
-	_ = updatePrefs(a.cfg.PrefsPath, func(disk *Prefs) error {
+	_ = updatePrefs(ps.path, func(disk *Prefs) error {
 		// [DATA-LOSS] A running window can predate a command-line edit.
 		p.Keymap = disk.Keymap
 		p.Theme = edited(before.Theme, p.Theme, disk.Theme)
@@ -110,8 +130,8 @@ func (a *App) setPrefs(p Prefs) {
 
 // bodySize is the size of the conversation's text the person chose. A
 // binding that calls it follows the choice.
-func (a *App) bodySize() float32 {
-	switch a.prefs.Get().TextSize {
+func (ps *preferences) bodySize() float32 {
+	switch ps.Get().TextSize {
 	case "small":
 		return bodySmall
 	case "large":

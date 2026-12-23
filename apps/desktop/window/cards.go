@@ -27,7 +27,7 @@ func (v *cardsView) setCard(card CardPref) {
 	p.Cards = p.layout()
 	p.Cards[slices.IndexFunc(p.Cards, named(card.Name))] = card
 	v.a.lift.kept.Set(card.Name)
-	v.a.setPrefs(p)
+	v.a.prefs.keep(p)
 	if card.Place == placeSidebar && before.Place != placeSidebar {
 		v.a.room.openOverview()
 	}

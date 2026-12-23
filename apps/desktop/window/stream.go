@@ -150,7 +150,7 @@ func (a *App) userBubble(cv *conversation, it *timeline.Item) {
 			a.userMenu(message, cv, it)
 			return
 		}
-		bubble := a.handing.bubbleText(cv, it, files).Style(s.FontSize(a.bodySize), s.LineHeight(lineHeight), s.Padding(bubblePadY, bubblePadX), s.Radius(radiusBubble), s.Background(a.look.fill2), s.MaxWidth(bubbleWidth))
+		bubble := a.handing.bubbleText(cv, it, files).Style(s.FontSize(a.prefs.bodySize), s.LineHeight(lineHeight), s.Padding(bubblePadY, bubblePadX), s.Radius(radiusBubble), s.Background(a.look.fill2), s.MaxWidth(bubbleWidth))
 		a.userMenu(bubble, cv, it)
 	})
 }

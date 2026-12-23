@@ -57,7 +57,7 @@ func (a *App) chartView(cv *conversation, target inspectionTarget) chartView {
 // mounted underneath, retaining its draft, selection and scroll position.
 func (a *App) contextView(cv *conversation, target inspectionTarget) {
 	view := a.chartView(cv, target)
-	a.keys["escape"].bind(func() {
+	a.prefs.keys["escape"].bind(func() {
 		if view == nil || !view.dismiss() {
 			a.panes.collapseInspection()
 		}

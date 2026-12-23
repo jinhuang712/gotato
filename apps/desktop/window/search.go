@@ -77,9 +77,9 @@ func (s *searching) close() { s.shown.Set(false) }
 // keys takes the keys of the search: Shift+Command+F opens it, and
 // Escape closes it while it shows.
 func (s *searching) keys() {
-	s.a.keys["search"].bind(s.open)
+	s.a.prefs.keys["search"].bind(s.open)
 	ui.Show(s.shows, func() {
-		s.a.keys["escape"].bind(s.close)
+		s.a.prefs.keys["escape"].bind(s.close)
 	})
 }
 

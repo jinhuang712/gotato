@@ -13,25 +13,25 @@ import (
 func (c *composerView) composerKey(k ui.KeyEvent) bool {
 	// [CONTRACT] Leave candidate selection to the IME and block the window's interrupt shortcut.
 	if c.a.composer.Composing() {
-		return c.a.keys["interrupt"].matches(k.Key, k.Mods)
+		return c.a.prefs.keys["interrupt"].matches(k.Key, k.Mods)
 	}
 	enter := k.Key == ui.KeyEnter && k.Mods&^ui.Shift == 0
 	kind := ""
 	switch {
-	case c.a.keys["send"].matches(k.Key, k.Mods):
+	case c.a.prefs.keys["send"].matches(k.Key, k.Mods):
 		kind = contract.MessageSteer
-	case c.a.keys["follow_up"].matches(k.Key, k.Mods):
+	case c.a.prefs.keys["follow_up"].matches(k.Key, k.Mods):
 		kind = contract.MessageFollowUp
-	case c.a.keys["interrupt"].matches(k.Key, k.Mods) && c.a.stoppable():
+	case c.a.prefs.keys["interrupt"].matches(k.Key, k.Mods) && c.a.stoppable():
 		kind = contract.MessageInterrupt
-	case c.a.keys["newline"].matches(k.Key, k.Mods):
+	case c.a.prefs.keys["newline"].matches(k.Key, k.Mods):
 		if enter {
 			return false // The text area inserts a line break itself.
 		}
 		start, end := c.a.composer.TextSelection()
 		c.a.composer.ReplaceText(start, end, "\n")
 		return true
-	case c.a.keys["jump_to_end"].matches(k.Key, k.Mods):
+	case c.a.prefs.keys["jump_to_end"].matches(k.Key, k.Mods):
 		if cv := c.a.convs.current(); cv != nil {
 			cv.scrollToEnd()
 		}

@@ -61,7 +61,7 @@ func (a *App) wraps(i int) bool { return a.prefs.Get().WrapCode == (i == 1) }
 func (a *App) wrapTo(i int) {
 	if p := a.prefs.Peek(); p.WrapCode != (i == 1) {
 		p.WrapCode = i == 1
-		a.setPrefs(p)
+		a.prefs.keep(p)
 	}
 }
 
@@ -79,7 +79,7 @@ func (a *App) prefTo(values []string, field func(p *Prefs) *string) func(i int) 
 	return func(i int) {
 		if p := a.prefs.Peek(); *field(&p) != values[i] {
 			*field(&p) = values[i]
-			a.setPrefs(p)
+			a.prefs.keep(p)
 		}
 	}
 }

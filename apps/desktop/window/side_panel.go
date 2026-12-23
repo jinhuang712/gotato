@@ -51,7 +51,7 @@ func (b *sidebar) chooseView(v viewSetting, value string) {
 		return
 	}
 	*v.field(&p) = value
-	b.a.setPrefs(p)
+	b.a.prefs.keep(p)
 }
 
 // filtering says the list hides conversations. A binding that calls it

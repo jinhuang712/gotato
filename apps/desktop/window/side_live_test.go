@@ -164,7 +164,7 @@ func TestACardIgnoresAStreamingText(t *testing.T) {
 	r, w := unopened(t)
 	p := r.app.prefs.Peek()
 	p.SideSize = sizeFull
-	r.app.setPrefs(p)
+	r.app.prefs.keep(p)
 	events := invoiceEvents(t)
 	last := len(events)
 	for i, e := range events {

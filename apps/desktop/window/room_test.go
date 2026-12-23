@@ -123,7 +123,7 @@ func TestLargeCardsLeaveRoomForTheComposer(t *testing.T) {
 	for i := range p.Cards {
 		p.Cards[i].Place, p.Cards[i].Size = placeComposer, cardLarge
 	}
-	r.app.setPrefs(p)
+	r.app.prefs.keep(p)
 	inView := func(why string, height float32) {
 		t.Helper()
 		settle(r.tt)

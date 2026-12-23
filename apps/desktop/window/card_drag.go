@@ -187,7 +187,7 @@ func (l *lifting) keepCards(name string) {
 	p := l.a.prefs.Peek()
 	p.Cards = l.tried
 	l.kept.Set(name)
-	l.a.setPrefs(p)
+	l.a.prefs.keep(p)
 	if p.card(name).Place == placeSidebar {
 		l.a.room.openOverview()
 	}

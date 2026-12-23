@@ -57,7 +57,7 @@ func (a *App) trackSeen() {
 	p := a.prefs.Peek()
 	if p.SeenSince.IsZero() {
 		p.SeenSince = a.cfg.Now()
-		a.setPrefs(p)
+		a.prefs.keep(p)
 	}
 }
 
@@ -87,6 +87,6 @@ func (a *App) followSeen() {
 			return
 		}
 		p.Seen = seen
-		a.setPrefs(p)
+		a.prefs.keep(p)
 	}, nil)
 }

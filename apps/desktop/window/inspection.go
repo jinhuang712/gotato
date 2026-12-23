@@ -41,7 +41,7 @@ func (a *App) ToggleContext() {
 }
 
 func (a *App) contextKeys() {
-	a.keys["context"].bind(a.ToggleContext)
+	a.prefs.keys["context"].bind(a.ToggleContext)
 }
 
 // inspectionRows keeps disclosures while the two columns reflow or a

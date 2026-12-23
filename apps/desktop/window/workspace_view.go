@@ -13,7 +13,7 @@ import (
 // keys takes the key of the Workspace view: Escape closes it.
 func (s *spaceState) keys() {
 	ui.Show(s.shows, func() {
-		s.a.keys["escape"].bind(s.close)
+		s.a.prefs.keys["escape"].bind(s.close)
 	})
 }
 

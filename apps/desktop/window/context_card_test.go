@@ -30,7 +30,7 @@ func newCardRig(t *testing.T) *cardRig {
 		}
 		return models
 	})
-	a.cfg.PrefsPath = filepath.Join(t.TempDir(), "window.json")
+	a.prefs.path = filepath.Join(t.TempDir(), "window.json")
 	a.room.overviewShown.Set(true)
 	r := &cardRig{t, a, ui.NewTester(a.View, snapWidth+overviewWidth, snapHeight)}
 	settle(r.tt)
@@ -119,7 +119,7 @@ func TestContextCardMenu(t *testing.T) {
 	r.pick("Move over the composer")
 	want := []CardPref{{cardContext, placeComposer, cardSmall}, {cardProgress, placeComposer, cardLarge}, {cardFiles, placeSidebar, cardLarge}, {cardTasks, placeSidebar, cardLarge},
 		{cardCost, placeSidebar, cardSmall}, {cardCache, placeSidebar, cardSmall}, {cardSpeed, placeSidebar, cardSmall}, {cardExtensions, placeSidebar, cardSmall}, {cardSources, placeSidebar, cardSmall}, {cardMCP, placeSidebar, cardMedium}}
-	if got := loadPrefs(r.app.cfg.PrefsPath).Cards; !reflect.DeepEqual(got, want) {
+	if got := loadPrefs(r.app.prefs.path).Cards; !reflect.DeepEqual(got, want) {
 		t.Fatalf("kept %+v, want %+v", got, want)
 	}
 	if err := r.tt.RightClick("Context card"); err != nil {

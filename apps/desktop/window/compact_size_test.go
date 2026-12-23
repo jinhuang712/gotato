@@ -72,7 +72,7 @@ func TestASuggestedSizeShowsAsARunEnds(t *testing.T) {
 // another model than the one in use does not show.
 func TestASuggestedSizeIsPutAway(t *testing.T) {
 	r := newRig(t)
-	r.app.cfg.PrefsPath = filepath.Join(t.TempDir(), "window.json")
+	r.app.prefs.path = filepath.Join(t.TempDir(), "window.json")
 	r.daemon.sizes = suggestedFor("model-a")
 	r.endRun(r.running())
 	r.until("the suggestion shows", func() bool { return r.shows(askedSize) })
@@ -87,7 +87,7 @@ func TestASuggestedSizeIsPutAway(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.tt.Frame()
-	if r.shows(askedSize) || !slices.Contains(loadPrefs(r.app.cfg.PrefsPath).SizesPutAway, "model-a") {
+	if r.shows(askedSize) || !slices.Contains(loadPrefs(r.app.prefs.path).SizesPutAway, "model-a") {
 		t.Error("the suggestion was not put away")
 	}
 	if len(r.daemon.stated) != 0 {

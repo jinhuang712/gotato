@@ -37,11 +37,11 @@ func sideList() []contract.SessionInfo {
 func sideRig(t *testing.T) (*rig, string) {
 	t.Helper()
 	r := newRigListing(t, nil)
-	r.app.cfg.PrefsPath = filepath.Join(t.TempDir(), "window.json")
+	r.app.prefs.path = filepath.Join(t.TempDir(), "window.json")
 	r.app.cfg.Now = func() time.Time { return fixedNow }
 	r.app.convs.sessions.Set(sideList())
 	r.tt.Frame()
-	return r, r.app.cfg.PrefsPath
+	return r, r.app.prefs.path
 }
 
 // sideWords are the words of the sidebar tests that stand in a list: the

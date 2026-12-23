@@ -81,7 +81,7 @@ func keymapRig(t *testing.T, overrides map[string]string) *rig {
 		t.Fatal(err)
 	}
 	return newRigView(t, nil, nil, func(a *App) {
-		a.keys = keys
+		a.prefs.keys = keys
 		a.View()
 	})
 }
@@ -120,7 +120,7 @@ func TestBrokenKeymapKeepsDefaults(t *testing.T) {
 	}
 	a := New(Config{PrefsPath: path})
 	t.Cleanup(a.Close)
-	if got := a.keys["send"].name; got != "Enter" {
+	if got := a.prefs.keys["send"].name; got != "Enter" {
 		t.Errorf("fallback send key = %q", got)
 	}
 }
