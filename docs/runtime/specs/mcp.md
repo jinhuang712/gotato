@@ -64,7 +64,7 @@ A call passes the Run's context to the SDK, so stopping the Run cancels the call
 | audio, a resource link, another resource | one line that names the content and its size |
 | a result marked as an error | a failed Tool Result whose content the model reads |
 
-`_meta` is copied without the key that marks Gotato's own text, so a server cannot write tagged text as the system. A transport or protocol failure never reaches the model in the SDK's words, which name URLs and hosts. A tool that asks for input in the middle of a call gets no answer, because there is no person to ask, and the call ends with a failed result that says so.
+`_meta` is copied without the key that marks Gotato's own text, so a server cannot write tagged text as the system. A transport or protocol failure never reaches the model in the SDK's words, which name URLs and hosts: it reads whether the call may have run, since that decides whether it may send the call again. A tool that asks for input in the middle of a call gets no answer, because there is no person to ask, and the call ends with a failed result that says so.
 
 <a id="runtime-spec-mcp-authentication"></a>
 ## Authentication
@@ -76,4 +76,4 @@ Authentication is the HTTP client the team passes: a fixed header, a refreshing 
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [Stay inside the boundary](../DESIGNS.md#stay-inside-the-boundary) and [What an Agent may do is read from its definition](../DESIGNS.md#what-an-agent-may-do-is-read-from-its), *MCP adapter*, and decisions *An Agent's bounds are its named tools and its Effect cap, and tool output is data*, *A caller's identity, credential and quota belong to the service around Gotato*, *Gotato ships no machine, no command-running tool, no tool catalog and no client* and *A Tool is the unit of loading, found through a catalog*.
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.2.4 -->

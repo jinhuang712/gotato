@@ -108,6 +108,10 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Added: `ToolSet.PID` of `adapters/mcp` gives the process of a server reached over stdio while it is connected, and 0 for any other, so a program can measure it.
 - Fixed: What the command of `mcp.StdioCommand` started ends with the connection on Unix, where the command now leads a process group of its own; a launcher such as `npx` could leave the server running. A host that sets `SysProcAttr` keeps its own arrangement.
 - Fixed: A call of an MCP tool is refused, and not sent, once the server lists that tool with another effect or other input than the one the model was given, or no longer lists it. The server is asked only after it said that its list changed or after a new connection.
+- Fixed: The model reads that an MCP call which failed after it was sent may have run; it read that the server did not take the call, and could send a write again.
+- Fixed: An MCP tool that a team renamed to the name of another one is checked against its own entry in the server's list.
+- Fixed: A connection to an MCP server that comes up after `ToolSet.Close` no longer holds up the other callers while its process ends.
+- Changed: `ToolSet.Skipped` is empty between a new connection and its first list, since nothing is known of the server then.
 
 <a id="runtime-changelog-monorepo"></a>
 ### Monorepo
@@ -139,6 +143,23 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Changed: An Instance chooses the warm Session it evicts without reading every one it keeps, which it did after each Run, and a Turn checks and lists its Tools at less cost. A small task takes as long a Turn as in 0.2.0, where it took 1.17 times as long.
 - Changed: A Session stream that catches up checks the Record's epoch after each page by the Record's first Entry, and loads the Record only where that Entry does not name the stream's epoch; it loaded the whole Record for each page of 128 Events. A Session of 1,000 Messages in the file store is read to its end in about 0.3 seconds, where it took 2.7.
 - Changed: A `FileStore.Log` past the last write its process saw asks for the next write's file alone; it listed the Record's directory, once a second for each idle stream.
+- Fixed: `CreateWriter` bounds its first write as every other write is, at 10 seconds, and a caller that leaves in the middle of it no longer cuts it; a stalled store held a new Session for good.
+- Fixed: A `FileStore` that cannot read the Liveness row of an Instance refuses the `Beat`; it took the row for a missing one, so an expired one came back to life.
+- Fixed: A file of the `FileStore` that holds no Entries is an error with the file's name; it ended the process.
+- Changed: `FileDefinitions` syncs a definition before its save returns, and removes what a cut-off save left behind.
+- Changed: An error to which a store gave a code keeps it on every write, a store that ran out of its own time is a `store_failure`, and an Event that cannot be encoded is none.
+- Changed: `storetest` fills every field of its samples, so a store that forgets a field on `Append`, does not know the Checkpoint of a rewind or refuses a wrong position with an error of its own now fails. An adapter that passed before may fail.
+
+<a id="runtime-changelog-http-api"></a>
+### HTTP API
+
+- Fixed: A request the HTTP API refuses itself, for its body or for its size, says that it did not run, in the header and in the body; before, a client could not tell whether it might send the request again.
+- Fixed: A Run whose result was not kept because another writer took the Session answers 409 and says so, with `Gotato-Retryable` when its body says it; the message was `Internal Server Error`, and the header was missing.
+- Changed: A message or a notice whose body holds a second JSON value is refused with 400, as a Run's already was; the second value was dropped.
+- Fixed: A request that is forwarded to the writer leaves the headers of the caller's own connection behind.
+- Fixed: The stream of a Run asks a proxy not to hold it back, with `X-Accel-Buffering: no`, and both streams reach the client at once also behind a middleware that wraps the writer.
+- Fixed: `GET …/events` answers 500 when an Event cannot be encoded; it answered 200 with half a body.
+- Added: `host.RetryAfterOf` reads how long a refused caller should wait, as `host.WriterOf` reads the writer's address, and `http.RecordEpochHeader` names the header `Record-Epoch`.
 
 <a id="runtime-changelog-0-3-0-2026-11-29"></a>
 ## 0.3.0 — 2026-11-29

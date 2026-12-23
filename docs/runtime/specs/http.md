@@ -31,7 +31,7 @@ The host's error already says what happened, whether it ran and whether a retry 
             ── body ─────────────▶ {"code", "message", "not_run", "retryable"}
 ```
 
-A Run that settles failed, canceled or past its deadline is not a failed request: it answers 200 with the outcome in the body. Only problems with the request itself use other statuses. A client or a load balancer sends a request to another instance only when both headers are set, and `not_writer` goes to the address in `Gotato-Writer` instead.
+A Run that settles failed, canceled or past its deadline is not a failed request: it answers 200 with the outcome in the body. Only problems with the request itself use other statuses, and one more: a Run whose result could not be kept answers 500, or 409 when another writer took the Session, and is never marked as not run, since it ran. A client or a load balancer sends a request to another instance only when both headers are set, and `not_writer` goes to the address in `Gotato-Writer` instead.
 
 <a id="runtime-spec-http-a-run-lives-as-long-as"></a>
 ## A Run lives as long as its request
@@ -75,11 +75,11 @@ A Steer, Follow up, Interrupt, notice or Stop takes effect in the writer's proce
                                           A forwarded request is never forwarded again
 ```
 
-The address comes from the store, and anyone who can write that row can name it, so a forward goes only to an address the service's rule accepts. The forward carries the caller's headers, so the service's own authentication applies at the writer. The client never follows a redirect. A forward that fails answers 502, since the message may have reached the writer.
+The address comes from the store, and anyone who can write that row can name it, so a forward goes only to an address the service's rule accepts. The forward carries the caller's headers, apart from those of the caller's own connection, so the service's own authentication applies at the writer. The client never follows a redirect. A forward that fails answers 502, since the message may have reached the writer.
 
 <a id="runtime-spec-http-see-also"></a>
 ## See also
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [Stay inside the boundary](../DESIGNS.md#stay-inside-the-boundary), [No instance is special](../DESIGNS.md#no-instance-is-special) and [The contract is versioned, and a break is written down](../DESIGNS.md#the-contract-is-versioned-and-a-break-is), *HTTP API*, and decisions *A caller's identity, credential and quota belong to the service around Gotato*, *Every Entry is an Event, and the Record is the Session's Event log*, *The runtime sets whether an error ran and whether a retry may succeed* and *When the hash missed, the answer names the writer*.
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.2.4 -->
