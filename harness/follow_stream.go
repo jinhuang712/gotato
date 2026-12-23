@@ -59,7 +59,8 @@ func (h *Harness) resolveStreamTarget(ctx context.Context, r *http.Request, move
 	socket := h.elsewhere(r)
 	remote := ""
 	if socket == "" {
-		remote = h.remoteWriterAddress(ctx, id)
+		// [LIVENESS] while the writer is unknown the stream is read here, and watchRemote moves it once it is known.
+		remote, _ = h.remoteWriterAddress(ctx, id)
 	}
 	return streamTarget{id: id, socket: socket, remote: remote, move: move}
 }

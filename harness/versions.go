@@ -11,7 +11,6 @@ import (
 	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/harness/rules"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // Versions are the workspace binding, folder instructions, rule files (by
@@ -60,12 +59,18 @@ func (h *Harness) noteConfigChange(ctx context.Context, id, given string) (strin
 	if h.cfg.Versions == nil {
 		return "", nil
 	}
-	now := h.contextVersions(id)
+	now, err := h.contextVersions(id)
+	if err != nil {
+		return "", err
+	}
 	encoded, err := json.Marshal(now)
 	if err != nil {
-		return "", nil
+		return "", err
 	}
-	tail, pending := h.recordTailAndPending(ctx, id)
+	tail, pending, err := h.recordTailAndPending(ctx, id)
+	if err != nil {
+		return "", err
+	}
 	plan := planConfigLetters(id, given, string(encoded), tail, now)
 	if err := h.sendRequiredLetters(ctx, pending, plan.required); err != nil {
 		return "", err
@@ -76,20 +81,19 @@ func (h *Harness) noteConfigChange(ctx context.Context, id, given string) (strin
 	}
 	finalEncoded, err := json.Marshal(committed)
 	if err != nil || string(finalEncoded) == h.lastVersions(id) {
-		return "", nil
+		return "", err
 	}
 	return string(finalEncoded), nil
 }
 
-func (h *Harness) recordTailAndPending(ctx context.Context, id string) ([]models.Message, []core.PendingNotice) {
-	if rec, err := h.openRecord(ctx, id); err == nil {
-		return rec.Tail(), rec.PendingNotices()
-	}
-	doc, err := h.runner.Record(ctx, id)
+// recordTailAndPending reads what the model of a Session has in view after its
+// Segments, and the notices that wait for its next Run.
+func (h *Harness) recordTailAndPending(ctx context.Context, id string) ([]models.Message, []core.PendingNotice, error) {
+	rec, err := h.openRecord(ctx, id)
 	if err != nil {
-		return nil, nil
+		return nil, nil, err
 	}
-	return docTail(doc), nil
+	return rec.Tail(), rec.PendingNotices(), nil
 }
 
 func (h *Harness) sendRequiredLetters(ctx context.Context, pending []core.PendingNotice, letters []postoffice.Letter) error {
@@ -318,18 +322,6 @@ func skillsBlockOrNone(skillsText string) string {
 		return skillsText
 	}
 	return contract.LineBlock("skills", "None.")
-}
-
-// docTail returns the uncompacted tail Messages of doc after its Segments.
-func docTail(doc record.Document) []models.Message {
-	prefix := 0
-	for _, seg := range doc.Segments {
-		prefix += len(seg.Messages)
-	}
-	if prefix >= len(doc.Messages) {
-		return nil
-	}
-	return doc.Messages[prefix:]
 }
 
 // hasFullWorkspaceBaseline reports whether the active tail holds a complete

@@ -95,7 +95,11 @@ func (h *Harness) checkRemoteScopeBusy(ctx context.Context, id string) error {
 	if !h.multiInstance() {
 		return nil
 	}
-	if _, active := h.activeWriter(ctx, id); active {
+	_, held, err := h.writerElsewhere(ctx, id, nil)
+	if err != nil {
+		return unknown(ctx, "who writes the session", err)
+	}
+	if held {
 		return host.ErrBusy
 	}
 	if !h.usesStoreScopeLease() {
@@ -109,7 +113,12 @@ func (h *Harness) checkRemoteScopeBusy(ctx context.Context, id string) error {
 	if owner == "" || owner == h.runner.Instance() {
 		return nil
 	}
-	if state, err := h.lookupInstanceState(ctx, owner, nil); err == nil && state.Alive {
+	state, err := h.lookupInstanceState(ctx, owner, nil)
+	if err != nil {
+		// [CONCURRENCY] the Workspace would change under a Run that goes on there.
+		return unknown(ctx, "whether the instance that ran the session is alive", err)
+	}
+	if state.Alive {
 		return host.ErrBusy
 	}
 	return nil

@@ -93,6 +93,7 @@ func (s *scheduler) activeCount() int {
 	if s.leftToYounger.Load() {
 		return len(active)
 	}
+	// [LIVENESS] a file that cannot be read runs no schedule, so it keeps no Daemon alive. claimDue logs why.
 	items, _ := s.book.read()
 	for id, item := range items {
 		if item.Enabled {
@@ -181,12 +182,15 @@ func (s *scheduler) keepMCPOff(parentID string, off []string) {
 
 // keptMCPOff is what the schedule that entry is a copy of has as off now, or
 // what entry has when that schedule is gone.
-func (s *scheduler) keptMCPOff(entry scheduleEntry) []string {
-	items, _ := s.book.read()
-	if item := items[entry.ID]; item != nil {
-		return item.MCPOff
+func (s *scheduler) keptMCPOff(entry scheduleEntry) ([]string, error) {
+	items, err := s.book.read()
+	if err != nil {
+		return nil, err
 	}
-	return slices.Clone(entry.MCPOff)
+	if item := items[entry.ID]; item != nil {
+		return item.MCPOff, nil
+	}
+	return slices.Clone(entry.MCPOff), nil
 }
 
 func (s *scheduler) loop() {
@@ -206,6 +210,7 @@ func (s *scheduler) loop() {
 // rest waits until the next schedule comes due, or until something changed, and
 // reports whether the scheduler goes on.
 func (s *scheduler) rest() bool {
+	// A file that cannot be read now is looked at again after maxScheduleWait.
 	items, _ := s.book.read()
 	timer := time.NewTimer(restBefore(items, s.h.now()))
 	defer timer.Stop()
@@ -240,11 +245,16 @@ func (s *scheduler) claimDue() []scheduleEntry {
 	}
 	now := s.h.now()
 	// The file is locked and written only when there is something to claim.
-	if items, err := s.book.read(); err != nil || len(items.due(now)) == 0 {
+	items, err := s.book.read()
+	if err != nil {
+		log.Printf("harness: no schedule runs: %v", err)
+		return nil
+	}
+	if len(items.due(now)) == 0 {
 		return nil
 	}
 	var claimed []scheduleEntry
-	err := s.book.change(func(items schedules) (changed bool) {
+	err = s.book.change(func(items schedules) (changed bool) {
 		claimed, changed = s.claim(items.due(now), now)
 		return changed
 	})

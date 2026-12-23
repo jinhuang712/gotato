@@ -3,7 +3,6 @@ package harness
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"strconv"
@@ -22,23 +21,23 @@ const spawnDescription = "Start another Session to work on a task. With just a `
 	"Calls in one turn run in parallel. You can also run it in the background, schedule it, or let it work independently."
 
 // SubagentsDisabled reports whether subagent tools (spawn, send, peek and
-// control) are disabled for a Session. A Session it cannot read reports false.
-func (h *Harness) SubagentsDisabled(session models.SessionID) bool {
+// control) are disabled for a Session. It fails when the Session cannot be read.
+func (h *Harness) SubagentsDisabled(session models.SessionID) (bool, error) {
 	if session == "" {
-		return false
+		return false, nil
 	}
 	f, err := h.facts(context.Background(), string(session))
-	return err == nil && f.noSubagents
+	return f.noSubagents, err
 }
 
 // subagentTools are spawn, send, peek and control, for a Session that has not
 // disabled subagents. They run behind call as the rest of Gotato's own tools do.
 // [CONTRACT] a Session that disabled subagents gets none of them, so no notice tells of them and neither pick nor call reaches them.
-func (h *Harness) subagentTools(id models.SessionID) []models.Tool {
-	if h.SubagentsDisabled(id) {
-		return nil
+func (h *Harness) subagentTools(id models.SessionID) ([]models.Tool, error) {
+	if off, err := h.SubagentsDisabled(id); off || err != nil {
+		return nil, err
 	}
-	return []models.Tool{h.spawnTool(), h.sendTool(), h.peekTool(), h.controlTool()}
+	return []models.Tool{h.spawnTool(), h.sendTool(), h.peekTool(), h.controlTool()}, nil
 }
 
 // spawnTool builds the Harness's spawn tool.
@@ -47,15 +46,9 @@ func (h *Harness) spawnTool() models.Tool {
 }
 
 func (h *Harness) runSpawn(ctx context.Context, use models.ToolUse, progress models.ToolProgressFunc) (models.ToolResult, error) {
-	if h.isDraining() {
-		return failedToolResult("Cannot spawn: the daemon is shutting down."), nil
-	}
-	if h.SubagentsDisabled(use.SessionID) {
-		return failedToolResult("Subagents are disabled for this session."), nil
-	}
-	var args contract.SpawnArgs
-	if err := json.Unmarshal(use.Arguments, &args); err != nil {
-		return failedToolResult("Invalid spawn arguments: " + err.Error()), nil
+	args, refusal := subagentCall[contract.SpawnArgs](h, use, contract.ToolSpawn, "spawn")
+	if refusal != "" {
+		return failedToolResult(refusal), nil
 	}
 	plan, errMsg := h.validateSpawn(args)
 	if errMsg != "" {

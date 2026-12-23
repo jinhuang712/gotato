@@ -24,7 +24,10 @@ var _ core.ToolSource = offeredSource{}
 
 func (s offeredSource) Tools(ctx context.Context) ([]models.Tool, error) {
 	id := host.SessionIDFromContext(ctx)
-	out := s.h.internalTools(id)
+	out, err := s.h.internalTools(id)
+	if err != nil {
+		return nil, err
+	}
 	if s.h.cfg.SessionTools != nil {
 		out = append(out, s.h.cfg.SessionTools(id)...)
 	}
@@ -36,12 +39,13 @@ func (s offeredSource) Tools(ctx context.Context) ([]models.Tool, error) {
 
 // internalTools are Gotato's own tools behind call for one Session, as they are
 // turned on for its Run. The model is told of the same tools as call finds.
-func (h *Harness) internalTools(id models.SessionID) []models.Tool {
+func (h *Harness) internalTools(id models.SessionID) ([]models.Tool, error) {
 	out := slices.Clone(h.cfg.InternalTools)
 	if h.rememberOffered(string(id)) {
 		out = append(out, protocol.Remember(h.proposeRemember))
 	}
-	return append(out, h.subagentTools(id)...)
+	subagents, err := h.subagentTools(id)
+	return append(out, subagents...), err
 }
 
 // offerPreparer tells the model, before a request, of the tools behind call it
@@ -75,8 +79,12 @@ func (p offerPreparer) PrepareTurn(ctx context.Context, pending core.PendingTurn
 		return prepared, err
 	}
 	prepared.Changed = prepared.Changed || asked && len(servers) > 0
+	internal, err := p.h.internalTools(pending.SessionID)
+	if err != nil {
+		return prepared, err
+	}
 	told := postoffice.ToldOffers(rec.Tail())
-	letters := offerLetters(id, told, internalOffers(p.h.internalTools(pending.SessionID)), externalOffers(servers, told))
+	letters := offerLetters(id, told, internalOffers(internal), externalOffers(servers, told))
 	if len(letters) == 0 {
 		return prepared, nil
 	}

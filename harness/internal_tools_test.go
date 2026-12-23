@@ -154,7 +154,11 @@ func (r *rig) opensAlike(parent string, requests []models.ModelRequest) (ofParen
 		if got := slices.Sorted(maps.Keys(told(request))); !slices.Equal(got, slices.Sorted(slices.Values(subagentTools))) {
 			t.Errorf("%s is told of the tools %q, want %q", what, got, subagentTools)
 		}
-		for _, tool := range r.h.subagentTools(models.SessionID(parent)) {
+		tools, err := r.h.subagentTools(models.SessionID(parent))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, tool := range tools {
 			spec := tool.Spec()
 			if told(request)[spec.ID] != core.ToolDefinition(spec) || definitionsOf(request, spec.ID) != 1 {
 				t.Errorf("%s defines %s %d times, as %q", what, spec.ID, definitionsOf(request, spec.ID), told(request)[spec.ID])
@@ -284,7 +288,11 @@ func TestASessionWithoutSubagentsReachesNeitherTool(t *testing.T) {
 	enabled := r.create(t.TempDir())
 	peer.Store(enabled.ID)
 	var has []string
-	for _, tool := range r.h.subagentTools(models.SessionID(enabled.ID)) {
+	tools, err := r.h.subagentTools(models.SessionID(enabled.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range tools {
 		has = append(has, tool.Spec().ID)
 	}
 	if !slices.Equal(has, subagentTools) {
@@ -296,8 +304,8 @@ func TestASessionWithoutSubagentsReachesNeitherTool(t *testing.T) {
 	const went = "no longer: control, peek, send, spawn"
 	reachesNone := func(name, id, mark string, runs, gone int) {
 		t.Helper()
-		if got := r.h.subagentTools(models.SessionID(id)); got != nil {
-			t.Errorf("%s has %d subagent tools, want none", name, len(got))
+		if got, err := r.h.subagentTools(models.SessionID(id)); got != nil || err != nil {
+			t.Errorf("%s has %d subagent tools, %v, want none", name, len(got), err)
 		}
 		r.completes(id, contract.Prompt{Text: attempt + mark}, runs)
 		last := lastOfAll(model)

@@ -36,19 +36,15 @@ type writerInfo struct {
 	address  string
 }
 
-// activeWriter returns the live Instance that currently holds a Claim on id
-// elsewhere, or false when no other live Instance holds id.
-func (h *Harness) activeWriter(ctx context.Context, id string) (writerInfo, bool) {
-	return h.activeWriterCached(ctx, id, nil)
-}
-
-func (h *Harness) activeWriterCached(ctx context.Context, id string, cache map[string]store.InstanceState) (writerInfo, bool) {
-	writer, ok, _ := h.activeWriterStatus(ctx, id, cache)
-	return writer, ok
-}
-
-func (h *Harness) activeWriterStatus(ctx context.Context, id string, cache map[string]store.InstanceState) (writerInfo, bool, error) {
-	rec, err := store.Open(ctx, h.store.Records, id)
+// writerElsewhere returns the live Instance other than this one that holds the
+// Session id, and whether there is one: a Session that is gone has none. It
+// fails when the store does not tell. cache keeps the Instances asked about for
+// a caller that looks at many Sessions, and nil asks each time.
+func (h *Harness) writerElsewhere(ctx context.Context, id string, cache map[string]store.InstanceState) (writer writerInfo, held bool, err error) {
+	rec, err := h.openRecord(ctx, id)
+	if isNotFound(err) {
+		return writerInfo{}, false, nil
+	}
 	if err != nil {
 		return writerInfo{}, false, err
 	}

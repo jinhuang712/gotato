@@ -121,7 +121,11 @@ func TestTheNoticeNamesTheToolsThatCallFinds(t *testing.T) {
 	r.completes(s.ID, contract.Prompt{Text: "hi"}, 1)
 	request, _ := model.LastRequest()
 	var want []string
-	for _, tool := range r.h.internalTools(models.SessionID(s.ID)) {
+	internal, err := r.h.internalTools(models.SessionID(s.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range internal {
 		want = append(want, tool.Spec().ID)
 	}
 	slices.Sort(want)

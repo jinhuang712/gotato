@@ -71,13 +71,13 @@ func (h *Harness) helpers(w http.ResponseWriter, r *http.Request) {
 // nor what it spawned is among them.
 func (h *Harness) helpersUnder(ctx context.Context, id string) ([]record.Info, error) {
 	children := map[string][]record.Info{}
-	h.forEachSession(ctx, func(info record.Info) {
+	for info, err := range h.allSessions(ctx) {
+		if err != nil {
+			return nil, err
+		}
 		if parent := info.Metadata[contract.SessionParent]; parent != "" && isHelperMode(info.Metadata[contract.SessionSpawnMode]) {
 			children[parent] = append(children[parent], info)
 		}
-	})
-	if err := ctx.Err(); err != nil {
-		return nil, err
 	}
 	var found []record.Info
 	for next := []string{id}; len(next) > 0; next = next[1:] {

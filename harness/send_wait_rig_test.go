@@ -176,7 +176,11 @@ func (g *sendGroup) spawn(ctx context.Context, caller string) (string, <-chan mo
 	}()
 	var child string
 	testkit.Eventually(g.t, "the child runs", func() bool {
-		for _, helper := range g.h.listHelpersOf(g.t.Context(), caller) {
+		helpers, err := g.h.helpersOf(g.t.Context(), caller)
+		if err != nil {
+			g.t.Fatal(err)
+		}
+		for _, helper := range helpers {
 			child = helper
 		}
 		return child != "" && g.h.isRunning(child)

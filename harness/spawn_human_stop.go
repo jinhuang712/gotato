@@ -28,12 +28,14 @@ func (o *orchState) isHumanStoppedMem(id string) bool {
 	return stopped
 }
 
-func (h *Harness) isHumanStopped(ctx context.Context, id string) bool {
+// isHumanStopped reports whether a person stopped the Session and wrote nothing
+// to it since.
+func (h *Harness) isHumanStopped(ctx context.Context, id string) (bool, error) {
 	if h.orch.isHumanStoppedMem(id) {
-		return true
+		return true, nil
 	}
 	f, err := h.facts(ctx, id)
-	return err == nil && f.humanStopped
+	return f.humanStopped, err
 }
 
 // abortSession wraps RuntimeRouteAbort to record explicit human Stop authority.

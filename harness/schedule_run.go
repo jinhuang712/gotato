@@ -61,7 +61,11 @@ func (h *Harness) runScheduled(entry scheduleEntry) {
 	}
 	h.orch.sched.recordOutcome(entry.ID, childID, string(core.RunStatusFailed))
 	// A schedule that comes again says so in the list alone; the parent of one that never comes back waits for its report.
-	if entry.Kind == contract.ScheduleKindOnce && entry.Mode == contract.SpawnModeNotify && entry.ParentSession != "" && !h.isHumanStopped(h.ctx, entry.ParentSession) {
+	if entry.Kind != contract.ScheduleKindOnce || entry.Mode != contract.SpawnModeNotify || entry.ParentSession == "" {
+		return
+	}
+	// [CONTRACT] a parent that a person stopped is not woken, nor one that cannot be read to tell.
+	if stopped, stopErr := h.isHumanStopped(h.ctx, entry.ParentSession); !stopped && stopErr == nil {
 		text := contract.FormatSpawnCallback(entry.ID, contract.SpawnStatus(core.RunStatusFailed), "The scheduled session could not start: "+err.Error())
 		_, _, _ = h.deliverToSession(h.ctx, entry.ParentSession, host.MessageKindSteer, text)
 	}
@@ -69,7 +73,10 @@ func (h *Harness) runScheduled(entry scheduleEntry) {
 
 // launchScheduled creates the Session of a tick and starts its Run.
 func (h *Harness) launchScheduled(entry scheduleEntry) (childID string, handle *launchHandle, err error) {
-	req := h.scheduledLaunch(entry)
+	req, err := h.scheduledLaunch(entry)
+	if err != nil {
+		return "", nil, err
+	}
 	child, err := h.createSpawnedSession(h.ctx, req)
 	if err != nil {
 		return "", nil, err
@@ -85,7 +92,10 @@ func (h *Harness) launchScheduled(entry scheduleEntry) (childID string, handle *
 	return child.ID, handle, err
 }
 
-func (h *Harness) scheduledLaunch(entry scheduleEntry) spawnLaunch {
+// scheduledLaunch is the spawn of a tick, with what its parent has now. It fails
+// when that cannot be read, and takes what the entry kept once the parent is
+// gone.
+func (h *Harness) scheduledLaunch(entry scheduleEntry) (spawnLaunch, error) {
 	ctxMode := contract.SpawnContextFresh
 	caller := facts{
 		workspace: entry.Workspace, model: entry.Model, effort: entry.Effort,
@@ -94,9 +104,13 @@ func (h *Harness) scheduledLaunch(entry scheduleEntry) spawnLaunch {
 	parent, err := h.facts(h.ctx, entry.ParentSession)
 	switch {
 	case entry.ParentSession == "":
-	case err != nil:
+	case isNotFound(err):
 		// [CONCURRENCY] a delete after entry was copied gave the schedule the parent's last switches before the parent went.
-		caller.mcpOff = h.orch.sched.keptMCPOff(entry)
+		if caller.mcpOff, err = h.orch.sched.keptMCPOff(entry); err != nil {
+			return spawnLaunch{}, err
+		}
+	case err != nil:
+		return spawnLaunch{}, err
 	case entry.Context == contract.SpawnContextFork:
 		caller, ctxMode = parent, contract.SpawnContextFork
 	default:
@@ -115,7 +129,7 @@ func (h *Harness) scheduledLaunch(entry scheduleEntry) spawnLaunch {
 			ctxMode: ctxMode,
 			output:  entry.Output,
 		},
-	}
+	}, nil
 }
 
 func (h *Harness) awaitScheduledOutcome(entry scheduleEntry, childID string, handle *launchHandle) {

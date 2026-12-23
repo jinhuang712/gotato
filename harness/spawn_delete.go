@@ -8,7 +8,6 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // deleteSession intercepts DELETE RuntimeRouteSession so dependent wait/notify
@@ -20,14 +19,20 @@ import (
 func (h *Harness) deleteSession(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	// [OWNERSHIP] asked again here, since a forwarded request skips the look of whereItRuns and another Instance may have claimed id while this one waited for its turn.
-	writer, held, err := h.activeWriterStatus(r.Context(), id, nil)
+	writer, held, err := h.writerElsewhere(r.Context(), id, nil)
 	switch {
 	case held:
 		writeNotWriter(w, writer.address)
 		return
-	case err != nil && !isNotFound(err):
+	case err != nil:
 		// [DATA-LOSS] who writes id is unknown, and what goes with it cannot be brought back.
-		writeError(w, writerUnknown(r.Context(), err))
+		writeError(w, unknown(r.Context(), "who writes the session", err))
+		return
+	}
+	helpers, err := h.helpersOf(r.Context(), id)
+	if err != nil {
+		// [DATA-LOSS] a helper that is not listed would stay behind, with references to what is deleted with id.
+		writeError(w, unknown(r.Context(), "which helpers the session has", err))
 		return
 	}
 	if h.orch.sched != nil {
@@ -37,15 +42,15 @@ func (h *Harness) deleteSession(w http.ResponseWriter, r *http.Request) {
 			h.orch.sched.keepMCPOff(id, f.mcpOff)
 		}
 	}
-	h.deleteDependentHelpers(r.Context(), id)
+	h.deleteHelpers(r.Context(), helpers)
 	h.recovering(h.api).ServeHTTP(w, r)
 }
 
-// writerUnknown is the answer to a request that changed nothing, since err kept
-// the store from telling who writes its Session: a store_failure that says it was
-// not run, as the runtime answers it. An err of another code, or of a caller that
-// is gone, is returned as it is.
-func writerUnknown(ctx context.Context, err error) error {
+// unknown is the answer to a request that changed nothing, since err kept the
+// store from telling what it asked: a store_failure that says it was not run, as
+// the runtime answers it. An err of another code, or of a caller that is gone, is
+// returned as it is.
+func unknown(ctx context.Context, what string, err error) error {
 	if ctx.Err() != nil {
 		return err
 	}
@@ -58,18 +63,20 @@ func writerUnknown(ctx context.Context, err error) error {
 		marked.NotRun = true
 		return &marked
 	}
-	failure := models.ErrorOf(models.CodeStoreFailure, "harness: the store does not tell who writes the session")
+	failure := models.ErrorOf(models.CodeStoreFailure, "harness: the store does not tell "+what)
 	failure.Cause, failure.NotRun = err, true
 	return failure
 }
 
-func (h *Harness) deleteDependentHelpers(ctx context.Context, parentID string) {
-	for _, child := range h.listHelpersOf(ctx, parentID) {
+// deleteHelpers deletes the Sessions helpers, each once its work is ended.
+func (h *Harness) deleteHelpers(ctx context.Context, helpers []string) {
+	for _, child := range helpers {
 		if h.orch.sched != nil {
 			h.orch.sched.cancelForParent(child)
 		}
 		h.endWork(ctx, child)
 		// [DATA-LOSS] Remove by-reference helpers before parent deletion so no dangling spill/segment refs remain.
+		// [LIMITATION] one that another Instance holds stays, and what it reads of its parent is gone.
 		_ = h.runner.DeleteSession(ctx, child)
 	}
 }
@@ -101,12 +108,16 @@ func (h *Harness) endWork(ctx context.Context, id string) {
 	}
 }
 
-func (h *Harness) listHelpersOf(ctx context.Context, parentID string) []string {
+// helpersOf lists the helpers that parentID spawned.
+func (h *Harness) helpersOf(ctx context.Context, parentID string) ([]string, error) {
 	var helpers []string
-	h.forEachSession(ctx, func(info record.Info) {
+	for info, err := range h.allSessions(ctx) {
+		if err != nil {
+			return nil, err
+		}
 		if info.Metadata[contract.SessionParent] == parentID && isHelperMode(info.Metadata[contract.SessionSpawnMode]) {
 			helpers = append(helpers, info.ID)
 		}
-	})
-	return helpers
+	}
+	return helpers, nil
 }

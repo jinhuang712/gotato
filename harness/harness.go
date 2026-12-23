@@ -285,7 +285,7 @@ func New(cfg Config) (*Harness, error) {
 	h.ctx, h.cancel = context.WithCancel(context.Background())
 	h.streamCtx, h.streamCancel = context.WithCancel(h.ctx)
 	if h.canForwardAny() {
-		h.remoteWatch = newRemoteWatchers(h.ctx, h.streamPollInterval(), h.remoteWriterAddressStatus)
+		h.remoteWatch = newRemoteWatchers(h.ctx, h.streamPollInterval(), h.remoteWriterAddress)
 	}
 	if cfg.Ready != nil {
 		cfg.Ready(h)

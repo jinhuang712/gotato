@@ -132,7 +132,7 @@ func (l *Local) assemble(cfg Config) error {
 	}
 	l.reg = registry.New(registry.Config{
 		GlobalDir: cfg.GlobalDir, Named: namedWith(named), DefaultWorkspace: defaultWS,
-		Subagents: func(session models.SessionID) bool { return !l.SubagentsDisabled(session) },
+		Subagents: l.hasSubagents,
 	})
 	account := accounts.New(accounts.Config{Dir: cfg.GlobalDir, CatalogDir: cfg.DataDir, ChatGPT: cfg.ChatGPT})
 	outside := web.New(web.Config{Dir: cfg.GlobalDir, Key: account.Key, Keep: l.sandbox.Keep, ReadOn: l.sandbox.ReadOn})
@@ -253,6 +253,14 @@ func rootsOf(dataDir string) (roots, error) {
 		return roots{}, fmt.Errorf("local: make a temporary data directory: %w", err)
 	}
 	return roots{base: temp, temporary: true}, nil
+}
+
+// hasSubagents reports whether the Session has subagents, for the instruction
+// that tells of them.
+func (l *Local) hasSubagents(session models.SessionID) bool {
+	// [LIMITATION] a Session that cannot be read keeps the instruction as nearly all have it: the tools themselves are refused then.
+	off, err := l.SubagentsDisabled(session)
+	return err != nil || !off
 }
 
 // modelTools gives every model the view tool: held to the largest image a

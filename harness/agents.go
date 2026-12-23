@@ -219,7 +219,8 @@ func (h *Harness) resolveMergeModel(model, effort string, known *registeredProfi
 	}
 	built, err := h.buildModel(model, mergeEffort)
 	if err != nil {
-		return mergeEffort, nil
+		// The Agent's own model writes the merges, and with no merge effort noted the next Run tries this one again.
+		return "", nil
 	}
 	return mergeEffort, built
 }

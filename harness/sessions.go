@@ -3,8 +3,10 @@ package harness
 import (
 	"context"
 	"errors"
+	"iter"
 	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -28,7 +30,8 @@ var errIncompleteSweep = errors.New("harness: too many sessions for a consistent
 func (h *Harness) sessionInfo(ctx context.Context, info record.Info, f facts, liveCache map[string]store.InstanceState) contract.SessionInfo {
 	item := h.infoOf(info, f)
 	if !item.Running && h.multiInstance() && info.Runs > 0 && info.LastRun == nil {
-		_, item.Running = h.activeWriterCached(ctx, info.ID, liveCache)
+		// [LIMITATION] while the store does not tell who writes it, a Session is shown at rest: the list only shows, and the next look asks again.
+		_, item.Running, _ = h.writerElsewhere(ctx, info.ID, liveCache)
 	}
 	if item.Running {
 		item.Pause = orDefault(h.pauseOf(ctx, info.ID), h.runElsewhere(info.ID).pause)
@@ -141,20 +144,23 @@ func (h *Harness) collectSessionPage(ctx context.Context, filter sessionPageFilt
 	return list, nil
 }
 
-// forEachSession visits every stored Session across pages.
-func (h *Harness) forEachSession(ctx context.Context, fn func(record.Info)) {
-	for query := (store.ListQuery{Limit: listLimit}); ; {
-		page, err := h.runner.Sessions(ctx, query)
-		if err != nil {
-			return
+// allSessions visits every stored Session, across pages. A page that cannot be
+// read ends the walk with its error, so nobody takes a part for the whole.
+func (h *Harness) allSessions(ctx context.Context) iter.Seq2[record.Info, error] {
+	return func(yield func(record.Info, error) bool) {
+		query := store.ListQuery{Limit: listLimit}
+		for more := true; more; more = query.Cursor != "" {
+			page, err := h.runner.Sessions(ctx, query)
+			if err != nil {
+				yield(record.Info{}, err)
+				return
+			}
+			stopped := slices.ContainsFunc(page.Infos, func(info record.Info) bool { return !yield(info, nil) })
+			if stopped {
+				return
+			}
+			query.Cursor = page.Next
 		}
-		for _, info := range page.Infos {
-			fn(info)
-		}
-		if page.Next == "" {
-			return
-		}
-		query.Cursor = page.Next
 	}
 }
 

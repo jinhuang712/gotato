@@ -2,7 +2,6 @@ package harness
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -26,15 +25,9 @@ func (h *Harness) controlTool() models.Tool {
 }
 
 func (h *Harness) runControl(ctx context.Context, use models.ToolUse, _ models.ToolProgressFunc) (models.ToolResult, error) {
-	if h.isDraining() {
-		return failedToolResult("Cannot control a session: the daemon is shutting down."), nil
-	}
-	if h.SubagentsDisabled(use.SessionID) {
-		return failedToolResult("Subagents are disabled for this session."), nil
-	}
-	var args contract.ControlArgs
-	if err := json.Unmarshal(use.Arguments, &args); err != nil {
-		return failedToolResult("Invalid control arguments: " + err.Error()), nil
+	args, refusal := subagentCall[contract.ControlArgs](h, use, contract.ToolControl, "control a session")
+	if refusal != "" {
+		return failedToolResult(refusal), nil
 	}
 	child := strings.TrimSpace(args.SessionID)
 	if child == "" {

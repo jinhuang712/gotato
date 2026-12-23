@@ -34,38 +34,21 @@ func (h *Harness) canForward(address string) bool {
 	return address != "" && h.canForwardAny() && h.cfg.Forward.Allow(address)
 }
 
-// remoteWriter returns another live Instance currently holding id, or false
-// when this Instance runs id or no remote Instance holds it.
-func (h *Harness) remoteWriter(ctx context.Context, id string) (writerInfo, bool) {
+// remoteWriter is writerElsewhere for a Session of a request. It asks nothing
+// when this Instance runs the Session or shares its store with no other.
+func (h *Harness) remoteWriter(ctx context.Context, id string) (writer writerInfo, held bool, err error) {
 	if id == "" || h.isRunning(id) || !h.multiInstance() {
-		return writerInfo{}, false
+		return writerInfo{}, false, nil
 	}
-	return h.activeWriter(ctx, id)
+	return h.writerElsewhere(ctx, id, nil)
 }
 
-// remoteWriterAddress returns the allowed HTTP address of another live
-// Instance holding id, or "" when none is active or allowed.
-func (h *Harness) remoteWriterAddress(ctx context.Context, id string) string {
-	addr, _ := h.remoteWriterAddressStatus(ctx, id)
-	return addr
-}
-
-// remoteWriterAddressStatus distinguishes a transient store/liveness failure
-// from an absent or local writer so shared stream watchers back off instead of
-// disconnecting viewers on transient errors.
-func (h *Harness) remoteWriterAddressStatus(ctx context.Context, id string) (string, error) {
-	if id == "" || h.isRunning(id) || !h.multiInstance() {
-		return "", nil
-	}
-	writer, ok, err := h.activeWriterStatus(ctx, id, nil)
-	if err != nil {
-		if isNotFound(err) {
-			return "", nil
-		}
+// remoteWriterAddress is the address of the Instance that holds the Session id
+// and may be forwarded to, or "" with none. It fails when that is not known.
+func (h *Harness) remoteWriterAddress(ctx context.Context, id string) (string, error) {
+	writer, held, err := h.remoteWriter(ctx, id)
+	if err != nil || !held || !h.canForward(writer.address) {
 		return "", err
-	}
-	if !ok || !h.canForward(writer.address) {
-		return "", nil
 	}
 	return writer.address, nil
 }
@@ -76,14 +59,18 @@ func (h *Harness) forwardRemote(w http.ResponseWriter, r *http.Request) bool {
 	if isForwarded(r) {
 		return false
 	}
-	writer, ok := h.remoteWriter(r.Context(), r.PathValue("id"))
-	if !ok {
+	writer, held, err := h.remoteWriter(r.Context(), r.PathValue("id"))
+	switch {
+	case err != nil && isRemoteMutation(r):
+		// [OWNERSHIP] another Instance may write the Session, and this one is not to change it beside that.
+		writeError(w, unknown(r.Context(), "who writes the session", err))
+		return true
+	case !held:
+		// A request that only reads is answered from the store, also while the writer is unknown.
 		return false
-	}
-	if h.canForward(writer.address) {
+	case h.canForward(writer.address):
 		return h.forwardRemoteHTTP(w, r, writer.address)
-	}
-	if needsWriterResponse(r) {
+	case needsWriterResponse(r):
 		writeNotWriter(w, writer.address)
 		return true
 	}

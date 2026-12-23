@@ -3,7 +3,6 @@ package harness
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -34,15 +33,9 @@ type validatedSend struct {
 }
 
 func (h *Harness) runSend(ctx context.Context, use models.ToolUse, _ models.ToolProgressFunc) (models.ToolResult, error) {
-	if h.isDraining() {
-		return failedToolResult("Cannot send: the daemon is shutting down."), nil
-	}
-	if h.SubagentsDisabled(use.SessionID) {
-		return failedToolResult("Subagents are disabled for this session."), nil
-	}
-	var args contract.SendArgs
-	if err := json.Unmarshal(use.Arguments, &args); err != nil {
-		return failedToolResult("Invalid send arguments: " + err.Error()), nil
+	args, refusal := subagentCall[contract.SendArgs](h, use, contract.ToolSend, "send")
+	if refusal != "" {
+		return failedToolResult(refusal), nil
 	}
 	callerID := string(use.SessionID)
 	req, errMsg := validateSend(callerID, args)
@@ -158,7 +151,11 @@ func (h *Harness) authorizeSend(ctx context.Context, callerID, targetID string) 
 // how it was delivered and does not wait for the target. The Run is the one the
 // message started, or nil when it joined a Run in flight.
 func (h *Harness) dispatchSend(ctx context.Context, callerID string, req validatedSend) (models.ToolResult, *launchHandle) {
-	if h.isHumanStopped(ctx, req.to) {
+	stopped, err := h.isHumanStopped(ctx, req.to)
+	if err != nil {
+		return failedToolResult("Cannot read target session: " + err.Error()), nil
+	}
+	if stopped {
 		return failedToolResult(fmt.Sprintf("Target session %s was stopped by the user; wait for the user to resume it.", req.to)), nil
 	}
 	if !h.orch.takeAutoActivity(req.to) {

@@ -156,7 +156,11 @@ func (s *sendWaits) end(wait *sendWait) (sendOutcome, bool) {
 
 // sendAndWait delivers req and returns the reply as the result of the call.
 func (h *Harness) sendAndWait(ctx context.Context, callerID string, req validatedSend) models.ToolResult {
-	if h.SubagentsDisabled(models.SessionID(req.to)) {
+	off, err := h.SubagentsDisabled(models.SessionID(req.to))
+	if err != nil {
+		return failedToolResult("Cannot read target session: " + err.Error())
+	}
+	if off {
 		return failedToolResult(fmt.Sprintf("Target session %s cannot reply: subagents are disabled for it.", req.to))
 	}
 	// [CONCURRENCY] The wait is open before the message leaves, so a target that answers at once finds it.

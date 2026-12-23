@@ -330,8 +330,16 @@ func TestAFiringCopiedBeforeTheDeleteHasWhatTheDeleteKept(t *testing.T) {
 	}
 	copied := *items[info.ID]
 	s.keepMCPOff("gone", []string{"late", "more"})
+	fires := func() []string {
+		t.Helper()
+		launch, err := r.h.scheduledLaunch(copied)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return launch.caller.mcpOff
+	}
 	for range 2 {
-		off := r.h.scheduledLaunch(copied).caller.mcpOff
+		off := fires()
 		if !slices.Equal(off, []string{"late", "more"}) {
 			t.Fatalf("the firing has %q off, want late and more", off)
 		}
@@ -341,7 +349,7 @@ func TestAFiringCopiedBeforeTheDeleteHasWhatTheDeleteKept(t *testing.T) {
 	if err := s.cancel(info.ID); err != nil {
 		t.Fatal(err)
 	}
-	if off := r.h.scheduledLaunch(copied).caller.mcpOff; !slices.Equal(off, []string{"fix"}) {
+	if off := fires(); !slices.Equal(off, []string{"fix"}) {
 		t.Errorf("with the schedule gone the firing has %q off, want fix", off)
 	}
 }

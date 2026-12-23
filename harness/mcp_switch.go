@@ -121,7 +121,8 @@ func (h *Harness) mcpServersFor(ctx context.Context, id string, off []string) co
 // toldOfMCP is about how many tokens the definitions of each server's tools take
 // of the Session's context, by server and tool.
 func (h *Harness) toldOfMCP(ctx context.Context, id string) map[string]map[string]int {
-	tail, pending := h.recordTailAndPending(ctx, id)
+	// [LIMITATION] a Record that cannot be read now shows no sizes, which only the person's list of the servers has.
+	tail, pending, _ := h.recordTailAndPending(ctx, id)
 	out := map[string]map[string]int{}
 	for name, bytes := range postoffice.OfferSizes(tail, pending) {
 		server, tool, ok := contract.MCPToolOf(name)

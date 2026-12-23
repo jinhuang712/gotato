@@ -97,13 +97,11 @@ func (h *Harness) resolveQueuedMessageBody(ctx context.Context, id, text string)
 	if err := h.queuedRemember(ctx, id); err != nil {
 		return "", err
 	}
-	ws, ok := h.pinnedRunWorkspace(id)
-	if !ok {
-		if f, err := h.facts(ctx, id); err == nil {
-			ws = f.workspace
-		}
+	workspace, err := h.Workspace(models.SessionID(id))
+	if err != nil {
+		return "", err
 	}
-	return rememberMessage(text, note, ws), nil
+	return rememberMessage(text, note, workspace), nil
 }
 
 // withdraw answers DELETE RouteMessage.

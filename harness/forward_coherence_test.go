@@ -111,7 +111,7 @@ func TestRefusedForwardAndTakeOverNeverInterruptLiveRun(t *testing.T) {
 		t.Fatalf("podA startRun: %v", err)
 	}
 	testkit.Eventually(t, "podA holds live claim", func() bool {
-		_, ok := podB.h.activeWriter(ctx, s.ID)
+		_, ok, _ := podB.h.writerElsewhere(ctx, s.ID, nil)
 		return ok
 	})
 

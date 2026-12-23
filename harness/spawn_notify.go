@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 
 	"github.com/jinhuang712/gotato/core"
@@ -84,7 +85,8 @@ func (h *Harness) deliverNotify(childID, parentID string, status core.RunStatus,
 // stopped it, and the reports of a schedule only as often as the cap on
 // autonomous activity lets them. Those of a spawn were counted as it started.
 func (h *Harness) mayReport(parentID string, child facts) bool {
-	if h.isHumanStopped(h.ctx, parentID) {
+	// [CONTRACT] a parent that cannot be read may have been stopped by a person, and is not woken: the report is not marked, so it is sent again.
+	if stopped, err := h.isHumanStopped(h.ctx, parentID); stopped || err != nil && !isNotFound(err) {
 		return false
 	}
 	scheduled := child.spawnMode == contract.SpawnModeNotify && child.spawnCall == ""
@@ -177,9 +179,14 @@ func (h *Harness) reconcilePendingNotifies(parentID string) {
 	if h.isDraining() {
 		return
 	}
-	h.forEachSession(h.ctx, func(info record.Info) {
+	for info, err := range h.allSessions(h.ctx) {
+		if err != nil {
+			// The next Run of the parent that ends, or the next Daemon, looks again.
+			log.Printf("harness: the reports that are still to deliver are not all known: %v", err)
+			return
+		}
 		h.maybeReconcileNotify(info, parentID)
-	})
+	}
 }
 
 func (h *Harness) maybeReconcileNotify(info record.Info, filterParent string) {

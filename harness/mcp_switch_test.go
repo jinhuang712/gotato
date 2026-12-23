@@ -241,7 +241,11 @@ func TestAScheduledSessionHasTheSwitchOfItsParent(t *testing.T) {
 		for _, from := range []string{contract.SpawnContextFresh, contract.SpawnContextFork} {
 			for _, mode := range []string{contract.SpawnModeNotify, contract.SpawnModeDetach} {
 				entry := scheduleEntry{ID: "s1", ParentSession: parent.ID, Context: from, Mode: mode, Model: model, Effort: effort}
-				child, err := r.h.createSpawnedSession(t.Context(), r.h.scheduledLaunch(entry))
+				launch, err := r.h.scheduledLaunch(entry)
+				if err != nil {
+					t.Fatalf("%s, %s: %v", from, mode, err)
+				}
+				child, err := r.h.createSpawnedSession(t.Context(), launch)
 				if err != nil {
 					t.Fatalf("%s, %s: %v", from, mode, err)
 				}
