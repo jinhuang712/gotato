@@ -8,7 +8,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // The measures of the expanded progress, in points.
@@ -98,10 +98,10 @@ type planSegments struct {
 }
 
 // segmentsOf is the bar of steps in a width.
-func segmentsOf(steps []timeline.Step, ink s.Color, width float32) planSegments {
+func segmentsOf(steps []contract.Step, ink s.Color, width float32) planSegments {
 	var letters strings.Builder
 	for _, st := range steps {
-		if st.State == timeline.StepDone {
+		if st.State == contract.StepDone {
 			letters.WriteByte('1')
 		} else {
 			letters.WriteByte('0')

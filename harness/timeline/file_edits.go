@@ -61,7 +61,7 @@ func (h *fileHistory) record(c *ToolCall, path string) {
 	meta := c.Metadata
 	switch c.ToolID {
 	case contract.ToolWrite, contract.ToolEdit:
-		if meta[contract.MetaPath] == path && meta[contract.MetaScratchpad] != "true" {
+		if workspacePath(meta) == path {
 			var edit FileEdit
 			edit, h.before = c.fileEdit(h.before)
 			h.edits = append(h.edits, edit)
@@ -102,7 +102,7 @@ func (c *ToolCall) fileEdit(before *string) (FileEdit, *string) {
 		return FileEdit{}, nil
 	}
 	switch {
-	case c.Metadata[contract.MetaCreated] == "true":
+	case flagged(c.Metadata, contract.MetaCreated):
 		return FileEdit{Kind: FileEditCreate, After: *args.Content}, args.Content
 	case args.Append:
 		return FileEdit{Kind: FileEditAppend, After: *args.Content}, nil

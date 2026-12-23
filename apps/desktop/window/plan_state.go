@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -31,9 +32,9 @@ type plan struct {
 // plan reads the plan of the open conversation.
 func (c *conversations) plan() plan {
 	sem := c.semantic()
-	p := plan{steps: c.numberedSteps(), status: sem.Status, done: sem.Done(), now: stepAt(sem.Steps, timeline.StepInProgress)}
+	p := plan{steps: c.numberedSteps(), status: sem.Status, done: sem.Done(), now: stepAt(sem.Steps, contract.StepInProgress)}
 	if p.now < 0 {
-		p.now = stepAt(sem.Steps, timeline.StepBlocked)
+		p.now = stepAt(sem.Steps, contract.StepBlocked)
 	}
 	p.state = planStateOf(p, c.runShown())
 	if p.state == planDone {
@@ -43,8 +44,8 @@ func (c *conversations) plan() plan {
 }
 
 // stepAt is the place of the first step in a state, or -1.
-func stepAt(steps []timeline.Step, state timeline.StepState) int {
-	return slices.IndexFunc(steps, func(st timeline.Step) bool { return st.State == state })
+func stepAt(steps []contract.Step, state contract.StepState) int {
+	return slices.IndexFunc(steps, func(st contract.Step) bool { return st.State == state })
 }
 
 // planStateOf is how a plan stands: a finished one stays so, one whose Run the
@@ -58,7 +59,7 @@ func planStateOf(p plan, run timeline.Run) planState {
 		return planStopped
 	case p.now < 0:
 		return planPending
-	case p.steps[p.now].step.State == timeline.StepBlocked:
+	case p.steps[p.now].step.State == contract.StepBlocked:
 		return planBlocked
 	case !run.Running:
 		return planStopped
@@ -100,17 +101,17 @@ func (p plan) where(keep func(numberedStep) bool) []numberedStep {
 
 // blocked is the blocked steps that are not the heading.
 func (p plan) blocked() []numberedStep {
-	return p.where(func(n numberedStep) bool { return n.step.State == timeline.StepBlocked && n.at != p.now })
+	return p.where(func(n numberedStep) bool { return n.step.State == contract.StepBlocked && n.at != p.now })
 }
 
 // next is the steps still to come.
 func (p plan) next() []numberedStep {
 	return p.where(func(n numberedStep) bool {
-		return n.step.State != timeline.StepDone && n.step.State != timeline.StepBlocked && n.at != p.now
+		return n.step.State != contract.StepDone && n.step.State != contract.StepBlocked && n.at != p.now
 	})
 }
 
 // completed is the steps that are done.
 func (p plan) completed() []numberedStep {
-	return p.where(func(n numberedStep) bool { return n.step.State == timeline.StepDone })
+	return p.where(func(n numberedStep) bool { return n.step.State == contract.StepDone })
 }

@@ -51,9 +51,8 @@ func AverageSpeed(turns []TurnUsage) (float64, bool) {
 }
 
 // CacheRate is the share of the prompt tokens of u read from the prompt
-// cache, between 0 and 1. The model bridge counts the cached tokens, read and
-// written, inside InputTokens (model/anthropic_stream.go adds them), so the
-// share is CacheReadTokens over InputTokens.
+// cache, between 0 and 1. InputTokens holds the cached tokens too, read and
+// written, so the share is CacheReadTokens over InputTokens.
 func CacheRate(u models.Usage) float64 {
 	if u.InputTokens == 0 {
 		return 0

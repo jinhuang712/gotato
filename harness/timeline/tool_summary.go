@@ -12,9 +12,9 @@ import (
 )
 
 // Recap is the tool call recap the model wrote in the call, or "".
-func (t *ToolCall) Recap() string {
+func (c *ToolCall) Recap() string {
 	var args contract.ToolCallRecapArgs
-	if json.Unmarshal(t.Args, &args) != nil {
+	if json.Unmarshal(c.Args, &args) != nil {
 		return ""
 	}
 	return args.ToolCallRecap

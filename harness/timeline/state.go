@@ -63,7 +63,7 @@ func (s *State) Apply(e core.Event) bool {
 	}
 	before := s.run.Activity
 	turned := s.turns.apply(e, s.run)
-	changed := s.applyConversation(e) || s.applySession(e)
+	changed := s.applyConversation(e) || s.applyRun(e) || s.applySession(e)
 	s.run.Activity = s.activity()
 	return turned || changed || s.run.Activity != before
 }
@@ -83,9 +83,11 @@ func (s *State) applyConversation(e core.Event) bool {
 	case core.ReplyPartKept:
 		return s.replyPartKept(e)
 	case core.ReplyEnded:
-		return s.finishReply(e.Message, e.Model, false, e.Time)
+		s.finishReply(e.Message, e.Model, false, e.Time)
+		return true
 	case core.ReplyCutOff:
-		return s.finishReply(e.Message, "", true, e.Time)
+		s.finishReply(e.Message, "", true, e.Time)
+		return true
 	case core.ToolStarted:
 		s.run.ToolCalls++
 		return s.tools.started(e)
@@ -101,34 +103,43 @@ func (s *State) applyConversation(e core.Event) bool {
 	return false
 }
 
-// applySession folds the Events of Runs, messages, notices and compactions.
-func (s *State) applySession(e core.Event) bool {
+// applyRun folds the Events of a Run and its Turns, each of which changes the
+// view.
+func (s *State) applyRun(e core.Event) bool {
 	switch e := e.(type) {
 	case core.RunStarted:
-		return s.runStarted(e)
+		s.runStarted(e)
 	case core.RunEnded:
-		return s.runEnded(e)
+		s.runEnded(e)
 	case core.TurnStarted:
 		s.run.Turns++
-		return true
 	case core.TurnEnded:
 		s.replies.closeOpen(e.Time)
 		s.context.Usage = e.Usage
-		return true
 	case core.ContextBuilt:
 		s.turns.requestBuilt(e.Parts)
 		s.context.recordRequest(e)
-		return true
+	default:
+		return false
+	}
+	return true
+}
+
+// applySession folds the Events of messages, notices, compactions and rewinds.
+func (s *State) applySession(e core.Event) bool {
+	switch e := e.(type) {
 	case core.MessageQueued:
 		return s.mail.queued(e)
 	case core.MessageCommitted:
-		return s.messageCommitted(e)
+		s.messageCommitted(e)
+		return true
 	case core.MessageDropped:
 		return s.mail.drop(e.MessageID, e.Source, string(e.Why), e.Time)
 	case core.MessageRejected:
 		return s.mail.drop(e.MessageID, e.Source, string(e.Why), e.Time)
 	case core.NoticeCommitted:
-		return s.noticeCommitted(e)
+		s.noticeCommitted(e)
+		return true
 	case core.SessionCreated:
 		s.context.Compactions += len(e.Compactions)
 		return len(e.Compactions) > 0
@@ -144,9 +155,11 @@ func (s *State) applySession(e core.Event) bool {
 		s.segmentClosed(e.Segment)
 		return false
 	case core.CompactionEnded:
-		return s.compactionEnded(e)
+		s.compactionEnded(e)
+		return true
 	case core.SessionRewound:
-		return s.sessionRewound(e)
+		s.sessionRewound(e)
+		return true
 	}
 	return false
 }
@@ -191,13 +204,12 @@ func (s *State) activity() Activity {
 	return ActivityWaitingModel
 }
 
-func (s *State) runStarted(e core.RunStarted) bool {
+func (s *State) runStarted(e core.RunStarted) {
 	s.run = Run{ID: e.RunID, Running: true, StartedAt: e.Time, Status: core.RunStatusRunning}
 	s.fresh = true
-	return true
 }
 
-func (s *State) runEnded(e core.RunEnded) bool {
+func (s *State) runEnded(e core.RunEnded) {
 	s.replies.closeOpen(e.Time)
 	s.tools.runEnded(e.Status, e.Cause)
 	s.compaction.running = false
@@ -212,15 +224,14 @@ func (s *State) runEnded(e core.RunEnded) bool {
 		s.add(&Item{Kind: ItemRunEnd, At: e.Time, Status: e.Status, Cause: e.Cause, Error: e.Error},
 			"run_end:"+keyOf(string(e.RunID), e.Number))
 	}
-	return true
 }
 
-func (s *State) messageCommitted(e core.MessageCommitted) bool {
+func (s *State) messageCommitted(e core.MessageCommitted) {
 	s.mail.committed(e.Message.ID)
 	starts := s.fresh
 	s.fresh = false
 	if e.Message.Role != models.RoleUser {
-		return true
+		return
 	}
 	text, files := contract.SplitAttachments(models.TextOf(e.Message))
 	if s.run.Running && e.RunID == s.run.ID {
@@ -230,16 +241,15 @@ func (s *State) messageCommitted(e core.MessageCommitted) bool {
 	if env, ok := contract.ParseAgentEnvelope(text); ok {
 		agent = &env
 	}
-	item := &Item{Kind: ItemUser, At: e.Time, Source: string(e.Source), Text: text, Files: files, Agent: agent, Message: e.Message.ID, StartsRun: starts}
+	item := &Item{Kind: ItemUser, At: e.Time, Source: e.Source, Text: text, Files: files, Agent: agent, Message: e.Message.ID, StartsRun: starts}
 	if starts {
 		s.past.starts(item, s.items)
 	}
 	s.add(item, "user:"+keyOf(string(e.Message.ID), e.Number))
 	s.rules.askedAnew(item)
-	return true
 }
 
-func (s *State) noticeCommitted(e core.NoticeCommitted) bool {
+func (s *State) noticeCommitted(e core.NoticeCommitted) {
 	kind, text := "", models.TextOf(e.Message)
 	if e.Message.Notice != nil {
 		kind = e.Message.Notice.Kind
@@ -247,7 +257,6 @@ func (s *State) noticeCommitted(e core.NoticeCommitted) bool {
 	if kind != contract.LetterToolsOffered && !s.ruleNotice(kind, text) {
 		s.add(&Item{Kind: ItemNotice, At: e.Time, Text: text, NoticeKind: kind}, "notice:"+keyOf(string(e.Message.ID), e.Number))
 	}
-	return true
 }
 
 // elapsedMS turns milliseconds into a Duration.

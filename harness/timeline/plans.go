@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"slices"
 	"time"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // Plan is a list of steps the Agent worked through, as it last reported it.
@@ -16,7 +18,7 @@ type Plan struct {
 	Name string
 	// Status is the last status line reported while the plan stood.
 	Status string
-	Steps  []Step
+	Steps  []contract.Step
 	// At is when the plan was last reported.
 	At time.Time
 }
@@ -66,19 +68,20 @@ func (p *plans) take(r report) {
 }
 
 func (p *plans) takeSteps(r report) {
-	if steps := r.semantic.Steps; shareLabel(p.now.Steps, steps) {
+	steps := r.semantic.Steps
+	if shareLabel(p.now.Steps, steps) {
 		p.now.Steps = steps
 		return
 	}
 	if len(p.now.Steps) > 0 {
 		p.earlier = slices.Concat([]Plan{p.now}, p.earlier)
 	}
-	p.now, p.title = Plan{Number: r.number, Steps: r.semantic.Steps}, ""
+	p.now, p.title = Plan{Number: r.number, Steps: steps}, ""
 }
 
 // shareLabel reports whether a label stands in both lists.
-func shareLabel(before, after []Step) bool {
-	return slices.ContainsFunc(after, func(st Step) bool {
-		return slices.ContainsFunc(before, func(old Step) bool { return old.Label == st.Label })
+func shareLabel(before, after []contract.Step) bool {
+	return slices.ContainsFunc(after, func(st contract.Step) bool {
+		return slices.ContainsFunc(before, func(old contract.Step) bool { return old.Label == st.Label })
 	})
 }

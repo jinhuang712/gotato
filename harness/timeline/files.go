@@ -41,8 +41,7 @@ func (s *State) Ledger() Ledger {
 // note adds what a call that ended ok did to the ledger.
 func (b *fileBook) note(c *ToolCall) {
 	meta := c.Metadata
-	path := meta[contract.MetaPath]
-	if path != "" && meta[contract.MetaScratchpad] != "true" && (c.ToolID == contract.ToolRead || c.ToolID == contract.ToolView) {
+	if path := workspacePath(meta); path != "" && (c.ToolID == contract.ToolRead || c.ToolID == contract.ToolView) {
 		b.once(&b.ledger.Read, "read:", path)
 	}
 	b.noteChanges(c.ToolID, meta)
@@ -55,6 +54,18 @@ func (b *fileBook) note(c *ToolCall) {
 	b.noteExtensions(c)
 	b.noteWeb(c)
 }
+
+// workspacePath is the file a call worked on, or empty when there is none or it
+// is in the Scratchpad, whose files are not of the work.
+func workspacePath(meta map[string]string) string {
+	if flagged(meta, contract.MetaScratchpad) {
+		return ""
+	}
+	return meta[contract.MetaPath]
+}
+
+// flagged reports whether the result of a call says that key holds.
+func flagged(meta map[string]string, key string) bool { return meta[key] == "true" }
 
 // noteExtensions adds the skill a call loaded, or the MCP server whose tool it
 // was, to the ledger.
@@ -134,7 +145,7 @@ func (b *fileBook) noteChanges(id string, meta map[string]string) {
 	// [CONTRACT] only the tool that measured a change can report it to the ledger.
 	switch id {
 	case contract.ToolWrite, contract.ToolEdit:
-		if path := meta[contract.MetaPath]; path != "" && meta[contract.MetaScratchpad] != "true" {
+		if path := workspacePath(meta); path != "" {
 			b.noteChange(path, meta)
 		}
 	case contract.ToolBash:
@@ -152,7 +163,7 @@ func (b *fileBook) noteChanges(id string, meta map[string]string) {
 func (b *fileBook) noteChange(path string, meta map[string]string) {
 	added, _ := strconv.Atoi(meta[contract.MetaAdded])
 	removed, _ := strconv.Atoi(meta[contract.MetaRemoved])
-	b.fileChanged(contract.ChangedFile{Path: path, Created: meta[contract.MetaCreated] == "true"}, added, removed)
+	b.fileChanged(contract.ChangedFile{Path: path, Created: flagged(meta, contract.MetaCreated)}, added, removed)
 }
 
 // fileChanged adds one change of a file to the ledger: the lines it added and

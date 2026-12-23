@@ -339,11 +339,11 @@ func TestCompactionMenuCopiesAndRevealsMerge(t *testing.T) {
 }
 
 func TestProgressMarkdownIncludesHiddenSteps(t *testing.T) {
-	steps := make([]timeline.Step, stepsShown+1)
+	steps := make([]contract.Step, stepsShown+1)
 	for i := range steps {
-		steps[i] = timeline.Step{Label: "Read", State: timeline.StepPending}
+		steps[i] = contract.Step{Label: "Read", State: contract.StepPending}
 	}
-	steps[stepsShown] = timeline.Step{Label: "Build\r\nthe app", State: timeline.StepBlocked}
+	steps[stepsShown] = contract.Step{Label: "Build\r\nthe app", State: contract.StepBlocked}
 	if got := progressMarkdown(steps); got != strings.Repeat("- [ ] Read\n", stepsShown)+"- [ ] Build the app (blocked)" {
 		t.Errorf("checklist = %q", got)
 	}

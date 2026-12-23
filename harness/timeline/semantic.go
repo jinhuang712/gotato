@@ -1,44 +1,29 @@
 package timeline
 
 import (
+	"cmp"
 	"encoding/json"
+	"slices"
+	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
-
-// StepState is where one step of the Agent's Progress stands: one of the four
-// states the Agent reports, kept as it reported it.
-type StepState string
-
-// The states of a Step.
-const (
-	StepPending    = StepState(contract.StepPending)
-	StepInProgress = StepState(contract.StepInProgress)
-	StepDone       = StepState(contract.StepDone)
-	StepBlocked    = StepState(contract.StepBlocked)
-)
-
-// Step is one line of the Agent's Progress.
-type Step struct {
-	Label string
-	State StepState
-}
 
 // Semantic is the state the Agent reports through update_session, as the
 // tool accepted it.
 type Semantic struct {
 	Title, Status string
-	Steps         []Step
+	Steps         []contract.Step
 }
 
 // Done returns the number of steps in state done.
 func (m Semantic) Done() int { return stepsDone(m.Steps) }
 
 // stepsDone is the number of steps in state done.
-func stepsDone(steps []Step) int {
+func stepsDone(steps []contract.Step) int {
 	n := 0
 	for _, step := range steps {
-		if step.State == StepDone {
+		if step.State == contract.StepDone {
 			n++
 		}
 	}
@@ -55,19 +40,29 @@ func updateOf(args []byte) contract.SessionUpdate {
 	return u
 }
 
-// update folds in what one update_session call reported: an empty list of
-// steps clears them, and no list keeps them.
-func (m *Semantic) update(u contract.SessionUpdate) {
-	if u.Title != "" {
-		m.Title = u.Title
-	}
-	if u.Status != "" {
-		m.Status = u.Status
-	}
+// with is m with what one update_session call reported: an empty list of steps
+// clears them, and no list keeps them.
+func (m Semantic) with(u contract.SessionUpdate) Semantic {
+	m.Title, m.Status = cmp.Or(u.Title, m.Title), cmp.Or(u.Status, m.Status)
 	if u.Steps != nil {
-		m.Steps = make([]Step, len(u.Steps))
-		for i, step := range u.Steps {
-			m.Steps[i] = Step{Label: step.Label, State: StepState(step.State)}
-		}
+		m.Steps = slices.Clone(u.Steps)
 	}
+	return m
+}
+
+// report is one report of the Agent, at the Event number: what it said, and
+// all the Agent had reported by then.
+type report struct {
+	number   uint64
+	at       time.Time
+	update   contract.SessionUpdate
+	semantic Semantic
+}
+
+// reported folds in one report the tool accepted.
+func (s *State) reported(u contract.SessionUpdate, at time.Time) {
+	s.semantic = s.semantic.with(u)
+	r := report{number: s.head, at: at, update: u, semantic: s.semantic}
+	s.past.reports = append(s.past.reports, r)
+	s.plans.take(r)
 }

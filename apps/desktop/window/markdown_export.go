@@ -41,16 +41,16 @@ func itemMarkdown(it *timeline.Item) string {
 
 // progressMarkdown copies the whole plan, including steps outside the
 // card. A Markdown checkbox conveys completion alone.
-func progressMarkdown(steps []timeline.Step) string {
+func progressMarkdown(steps []contract.Step) string {
 	lines := make([]string, len(steps))
 	for i, step := range steps {
 		mark, suffix := " ", ""
 		switch step.State {
-		case timeline.StepDone:
+		case contract.StepDone:
 			mark = "x"
-		case timeline.StepInProgress:
+		case contract.StepInProgress:
 			suffix = " (in progress)"
-		case timeline.StepBlocked:
+		case contract.StepBlocked:
 			suffix = " (blocked)"
 		}
 		label := strings.Join(strings.Fields(step.Label), " ")

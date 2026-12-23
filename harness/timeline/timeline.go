@@ -40,9 +40,8 @@ type Item struct {
 	// At is the time of the Event that made the Item.
 	At time.Time
 
-	// Source is where a user Item came from: prompt, steer, follow_up or
-	// interrupt.
-	Source string
+	// Source is where a user Item came from.
+	Source core.MessageSource
 	// Message is the message of a user Item, and StartsRun says it started
 	// its Run: a Session goes back to such a message alone.
 	Message   models.MessageID
@@ -113,7 +112,8 @@ const (
 // 16 KiB.
 const MaxOutputBytes = 16 << 10
 
-// MaxSummaryRunes is the longest Summary of a bash call, in characters.
+// MaxSummaryRunes is the longest Summary of a call, and the longest Title of a
+// Source, in characters.
 const MaxSummaryRunes = 120
 
 // ToolCall is one call the model made, as a tool Item shows it.
@@ -122,9 +122,8 @@ type ToolCall struct {
 	ToolID string
 	// Args are the arguments as the model wrote them.
 	Args []byte
-	// Summary is one line from the arguments: the path of read, write and edit,
-	// the first line of a bash command, the name of a skill; empty for any
-	// other tool.
+	// Summary is one line from the arguments that says what the call is about,
+	// or empty when none does.
 	Summary string
 	State   ToolState
 	// Output is the live progress text while the call runs, at most the last
@@ -141,7 +140,8 @@ type ToolCall struct {
 	// endedByRun is set while the State is the end of the call's Run and
 	// not a result of its own.
 	endedByRun bool
-	Started    time.Time
+	// Started is when the call began to run.
+	Started time.Time
 }
 
 // Activity says what a Run does at the moment.
@@ -165,7 +165,7 @@ type Run struct {
 	// StartedAt and EndedAt are the times of run_started and run_ended.
 	StartedAt, EndedAt time.Time
 	Turns, ToolCalls   int
-	// Status is how the last Run that ended ended.
+	// Status is running while the Run goes on, and then how it ended.
 	Status core.RunStatus
 }
 
@@ -240,12 +240,12 @@ type TaskRef struct {
 // Context is what the last request held, from the last context_built, and
 // what the last Turn used.
 type Context struct {
-	SystemTokens, ToolDefsTokens, SegmentsTokens, HistoryTokens, ToolResultsTokens int
-	// NoticeTokens is the estimated size of the notices in the request.
-	NoticeTokens int
+	// These are the estimated sizes of the parts of the request, by their kind.
+	SystemTokens, ToolDefsTokens, SegmentsTokens, HistoryTokens, ToolResultsTokens, NoticeTokens int
 	// TotalTokens is the sum of the estimates.
 	TotalTokens int
-	PrefixHash  string
+	// PrefixHash tells one prefix that a provider can cache from another.
+	PrefixHash string
 	// PrefixStable is set when PrefixHash equals the one before it.
 	PrefixStable bool
 	// Compactions counts the compactions so far.

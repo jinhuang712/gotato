@@ -32,7 +32,7 @@ func TestPlainRun(t *testing.T) {
 	s := fold(plainRun(q))
 	wantKinds(t, s, timeline.ItemUser, timeline.ItemReply)
 	user, reply := s.Items()[0], s.Items()[1]
-	if user.Text != "hello" || user.Source != string(core.MessageSourcePrompt) {
+	if user.Text != "hello" || user.Source != core.MessageSourcePrompt {
 		t.Fatalf("user item = %+v", user)
 	}
 	if reply.Text != "hi there" || reply.Streaming || reply.Model != "m1" {
@@ -195,7 +195,7 @@ func TestCutOffReply(t *testing.T) {
 	if told := s.Items()[1]; told.NoticeKind != core.NoticeReplyCutOff || told.Text != "The reply above was cut off here due to user interrupt." {
 		t.Fatalf("notice of the cut = %+v", told)
 	}
-	if s.Items()[2].Source != string(core.MessageSourceInterrupt) {
+	if s.Items()[2].Source != core.MessageSourceInterrupt {
 		t.Fatalf("interrupt source = %q", s.Items()[2].Source)
 	}
 }

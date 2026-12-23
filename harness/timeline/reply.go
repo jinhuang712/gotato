@@ -29,7 +29,7 @@ func (s *State) textDelta(e core.TextDelta) bool {
 		return false
 	}
 	if e.Text == "" {
-		return r.name(e.Phase)
+		return r.labelLast(e.Phase)
 	}
 	return s.say(r, e.Text, e.Phase, e.Time)
 }
@@ -77,7 +77,7 @@ func (s *State) replyPartKept(e core.ReplyPartKept) bool {
 
 // finishReply sets a reply's final text and reasoning from its Message, and
 // makes an Item for each of its tool calls.
-func (s *State) finishReply(m models.Message, model string, cutOff bool, at time.Time) bool {
+func (s *State) finishReply(m models.Message, model string, cutOff bool, at time.Time) {
 	r := s.replies.of(m.ID)
 	if reasoning := thinkingOf(m); reasoning != "" || r.thinking != nil {
 		item := s.thinkingItem(r, at)
@@ -94,8 +94,9 @@ func (s *State) finishReply(m models.Message, model string, cutOff bool, at time
 		}
 		p.item.Text, p.item.Phase, p.item.Labeled, p.item.CutOff = final.text, final.phase, final.given != "", cutOff
 	}
-	for _, item := range r.items() {
-		if model != "" {
+	// A reply that was cut off names no model.
+	if model != "" {
+		for _, item := range r.items() {
 			item.Model = model
 		}
 	}
@@ -103,7 +104,6 @@ func (s *State) finishReply(m models.Message, model string, cutOff bool, at time
 	for _, c := range m.ToolCalls {
 		s.toolCalled(c, at)
 	}
-	return true
 }
 
 // thinkingItem returns the reply's thinking Item, made before its first piece.

@@ -48,7 +48,7 @@ func TestUpdateSessionKeepsWhatTheAgentReported(t *testing.T) {
 	if m.Title != "Fix tests" || m.Status != "reading" || len(m.Steps) != 3 || m.Done() != 1 {
 		t.Fatalf("semantic = %+v", m)
 	}
-	if got := m.Steps[1].State; got != timeline.StepInProgress {
+	if got := m.Steps[1].State; got != contract.StepInProgress {
 		t.Fatalf("completed Run turned the step in progress into %s", got)
 	}
 
@@ -62,7 +62,7 @@ func TestUpdateSessionKeepsWhatTheAgentReported(t *testing.T) {
 	}
 	applyAll(s, events[1:])
 	m = s.Semantic()
-	if m.Title != "Fix tests" || m.Status != "reading" || len(m.Steps) != 1 || m.Steps[0].State != timeline.StepInProgress {
+	if m.Title != "Fix tests" || m.Status != "reading" || len(m.Steps) != 1 || m.Steps[0].State != contract.StepInProgress {
 		t.Fatalf("after failed Run semantic = %+v", m)
 	}
 	wantKinds(t, s, timeline.ItemRunEnd)
@@ -108,7 +108,7 @@ func TestARefusedReportChangesNothing(t *testing.T) {
 	events = append(events, core.RunEnded{Header: q.stored(), Status: core.RunStatusCanceled})
 	applyAll(s, events)
 	m := s.Semantic()
-	if m.Title != "T" || m.Status != "kept" || len(m.Steps) != 1 || m.Steps[0].State != timeline.StepPending {
+	if m.Title != "T" || m.Status != "kept" || len(m.Steps) != 1 || m.Steps[0].State != contract.StepPending {
 		t.Fatalf("after a refused report semantic = %+v", m)
 	}
 }

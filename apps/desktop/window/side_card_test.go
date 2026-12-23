@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
 // lastRun is a last Run that ended the time given before fixedNow.
@@ -58,7 +57,7 @@ func cardSays(f cardFacts) string {
 // Each size says what it is made to say in each state, and a line with
 // nothing to say is left out.
 func TestCardLines(t *testing.T) {
-	live := liveFacts{doing: "Reading a.go", text: "On it.", progress: progressNow{step: timeline.Step{Label: "Check"}, done: 3, of: 5}}
+	live := liveFacts{doing: "Reading a.go", text: "On it.", progress: progressNow{step: contract.Step{Label: "Check"}, done: 3, of: 5}}
 	done := contract.SessionInfo{Last: lastRun("completed", 0)}
 	failed := contract.SessionInfo{Last: &contract.LastRun{Status: "failed", Error: contract.CauseInterrupted, Reply: "half"}}
 	for _, c := range []struct {

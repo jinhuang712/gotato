@@ -9,6 +9,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -44,11 +45,11 @@ const (
 var iconHalted = icon(`<circle cx="8" cy="8" r="5.6"/><rect x="6" y="6" width="4" height="4" rx=".8"/>`)
 
 // earlierState is how an earlier plan was left.
-func earlierState(steps []timeline.Step) planState {
+func earlierState(steps []contract.Step) planState {
 	switch {
-	case !slices.ContainsFunc(steps, func(st timeline.Step) bool { return st.State != timeline.StepDone }):
+	case !slices.ContainsFunc(steps, func(st contract.Step) bool { return st.State != contract.StepDone }):
 		return planDone
-	case stepAt(steps, timeline.StepBlocked) >= 0:
+	case stepAt(steps, contract.StepBlocked) >= 0:
 		return planBlocked
 	default:
 		return planStopped
@@ -227,14 +228,14 @@ func (v *progressView) recordState(p timeline.Plan) {
 
 // recordStep builds one step of an earlier plan. Nothing works on it any more,
 // so the one that was under way is gray.
-func (v *progressView) recordStep(at int, st timeline.Step) {
+func (v *progressView) recordStep(at int, st contract.Step) {
 	mark, markInk, ink := iconTodo, v.look.muted, v.look.text
 	switch st.State {
-	case timeline.StepDone:
+	case contract.StepDone:
 		mark, ink = iconDone, v.look.text2
-	case timeline.StepInProgress:
+	case contract.StepInProgress:
 		mark, markInk = iconNow, v.look.text2
-	case timeline.StepBlocked:
+	case contract.StepBlocked:
 		mark, markInk = iconAlert, v.look.warn
 	}
 	ui.Row().Key(at).Style(s.Gap(progressStepGap), s.NoShrink(true), s.Padding(recordStep, 0)).Children(func() {

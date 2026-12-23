@@ -229,6 +229,7 @@ func (w *ruleWatch) askedAnew(message *Item) {
 // segmentClosed folds in a Segment, and keeps what it left for a Session that
 // goes back to a point after it.
 func (s *State) segmentClosed(segment core.Segment) {
+	// A Segment that others were merged into closes nothing more, so no notice leaves the Context with it.
 	if len(segment.Merged) > 0 {
 		return
 	}

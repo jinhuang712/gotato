@@ -3,10 +3,8 @@ package timeline
 import (
 	"math"
 	"slices"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -33,23 +31,6 @@ type branches struct {
 
 func newBranches() branches {
 	return branches{made: map[*Item]uint64{}, parent: map[*Item]*Item{}, sent: map[*Item][]*Item{}}
-}
-
-// report is one report of the Agent, at the Event number: what it said, and
-// all the Agent had reported by then.
-type report struct {
-	number   uint64
-	at       time.Time
-	update   contract.SessionUpdate
-	semantic Semantic
-}
-
-// reported folds in one report the tool accepted.
-func (s *State) reported(u contract.SessionUpdate, at time.Time) {
-	s.semantic.update(u)
-	r := report{number: s.head, at: at, update: u, semantic: s.semantic}
-	s.past.reports = append(s.past.reports, r)
-	s.plans.take(r)
 }
 
 // reportsAt are the reports of the conversation as it stood at the Event at.
@@ -108,11 +89,10 @@ func lastStart(items []*Item) int {
 // sessionRewound shows the conversation as it stood where the Session went
 // back to: its Items, and the steps and status the Agent had reported. What
 // the Runs left behind used and changed still counts, since it happened.
-func (s *State) sessionRewound(e core.SessionRewound) bool {
+func (s *State) sessionRewound(e core.SessionRewound) {
 	s.past.rewinds = append(s.past.rewinds, rewind{kept: e.Kept, number: e.Number})
 	s.items, s.semantic, s.plans = s.stoodAt(now)
 	s.rules.wentBack(&s.past, s.items)
-	return true
 }
 
 // stoodAt returns the conversation as it stood at the Event at, and what the

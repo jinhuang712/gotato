@@ -58,7 +58,7 @@ type liveRun struct {
 	Requests  []timeline.TurnUsage `json:"requests"`
 	CacheRate float64              `json:"cache_rate"`
 	Title     string               `json:"title"`
-	Steps     []timeline.Step      `json:"steps"`
+	Steps     []contract.Step      `json:"steps"`
 	Kinds     []string             `json:"kinds"`
 	OnScreen  []string             `json:"on_screen"`
 }

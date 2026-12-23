@@ -38,7 +38,7 @@ func (w *compactionWatch) takeRecap(c *core.Compaction) string {
 	return strings.TrimSpace(closed.Recap)
 }
 
-func (s *State) compactionEnded(e core.CompactionEnded) bool {
+func (s *State) compactionEnded(e core.CompactionEnded) {
 	startedAt := s.compaction.stop()
 	// History lists every compaction so far; a Checkpoint without it adds one.
 	s.context.Compactions = max(s.context.Compactions+1, len(e.History))
@@ -50,7 +50,6 @@ func (s *State) compactionEnded(e core.CompactionEnded) bool {
 		Kind: ItemCompaction, At: e.Time, Compaction: e.Compaction, Text: s.compaction.takeRecap(e.Compaction),
 		Elapsed: compactionElapsed(e.Compaction, startedAt, e.Time),
 	}, "compaction:"+keyOf("", e.Number))
-	return true
 }
 
 func compactionElapsed(c *core.Compaction, startedAt, endedAt time.Time) time.Duration {

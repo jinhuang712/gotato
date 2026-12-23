@@ -7,6 +7,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -35,7 +36,7 @@ func (c *conversations) semantic() timeline.Semantic {
 // which keys its row.
 type numberedStep struct {
 	at   int
-	step timeline.Step
+	step contract.Step
 }
 
 // numberedSteps is the steps of the open conversation, each with its place.
@@ -50,14 +51,14 @@ func (c *conversations) numberedSteps() []numberedStep {
 
 // stepNow is the place of the step under way, or else of the first one that
 // is not done, or of the last.
-func stepNow(steps []timeline.Step) int {
+func stepNow(steps []contract.Step) int {
 	for i, st := range steps {
-		if st.State == timeline.StepInProgress {
+		if st.State == contract.StepInProgress {
 			return i
 		}
 	}
 	for i, st := range steps {
-		if st.State != timeline.StepDone {
+		if st.State != contract.StepDone {
 			return i
 		}
 	}
@@ -67,7 +68,7 @@ func stepNow(steps []timeline.Step) int {
 // progressNow is what a card of the progress says in one line: the step
 // under way, the steps done, and how many there are.
 type progressNow struct {
-	step     timeline.Step
+	step     contract.Step
 	done, of int
 }
 
@@ -185,7 +186,7 @@ func (v *cardsView) progressFace(card CardPref) {
 
 // stepUnderWay shows the step with its status mark unless the card already has a mark on this line.
 func (v *cardsView) stepUnderWay(card CardPref) {
-	ui.DynamicOn(func() timeline.Step { return v.a.convs.progressNow().step }, func(st timeline.Step) {
+	ui.DynamicOn(func() contract.Step { return v.a.convs.progressNow().step }, func(st contract.Step) {
 		look := v.stepLook(st)
 		if card.Size == cardMedium {
 			v.a.mark(look.mark, look.ink, iconSize)
@@ -228,14 +229,14 @@ type stepLook struct {
 
 // stepLook is the look of a step. A done step is struck through, and the
 // step under way is set heavier.
-func (v *cardsView) stepLook(st timeline.Step) stepLook {
+func (v *cardsView) stepLook(st contract.Step) stepLook {
 	a := v.a
 	switch st.State {
-	case timeline.StepDone:
+	case contract.StepDone:
 		return stepLook{iconDone, a.look.muted, s.Strikethrough(true)}
-	case timeline.StepInProgress:
+	case contract.StepInProgress:
 		return stepLook{iconNow, a.look.text, s.FontWeight(s.Weight(weightMedium))}
-	case timeline.StepBlocked:
+	case contract.StepBlocked:
 		return stepLook{mark: iconAlert, ink: a.look.warn}
 	default:
 		return stepLook{mark: iconTodo, ink: a.look.text2}
@@ -243,7 +244,7 @@ func (v *cardsView) stepLook(st timeline.Step) stepLook {
 }
 
 // step builds one step in one line: a mark of its state and its label.
-func (v *cardsView) step(st timeline.Step) {
+func (v *cardsView) step(st contract.Step) {
 	look := v.stepLook(st)
 	ui.Row().Style(s.Height(stepRow), s.Gap(gapLoose)).Children(func() {
 		ui.Icon(look.mark).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(look.ink))

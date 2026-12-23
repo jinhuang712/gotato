@@ -10,7 +10,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
 // planNow is the clock of the tests of the earlier plans.
@@ -114,9 +113,9 @@ func (k *talk) wantOmits(when string, texts ...string) {
 
 func TestEarlierState(t *testing.T) {
 	for marks, want := range map[string]planState{"ddd": planDone, "dbp": planBlocked, "dbi": planBlocked, "dip": planStopped, "ppp": planStopped, "ddp": planStopped} {
-		var steps []timeline.Step
+		var steps []contract.Step
 		for _, mark := range marks {
-			steps = append(steps, timeline.Step{State: timeline.StepState(stepMarks[mark])})
+			steps = append(steps, contract.Step{State: stepMarks[mark]})
 		}
 		if got := earlierState(steps); got != want {
 			t.Errorf("%s was left as %v, want %v", marks, got, want)

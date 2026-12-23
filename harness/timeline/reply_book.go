@@ -108,8 +108,8 @@ type said struct {
 	given, phase models.TextPhase
 }
 
-// name gives the last piece the phase its provider named only after its text.
-func (r *reply) name(phase models.TextPhase) bool {
+// labelLast gives the last piece the phase its provider named only after its text.
+func (r *reply) labelLast(phase models.TextPhase) bool {
 	n := len(r.pieces)
 	if phase == "" || n == 0 || r.pieces[n-1].given != "" {
 		return false

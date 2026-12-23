@@ -192,13 +192,13 @@ func resultText(m models.Message) string {
 	return text
 }
 
-// tail returns the last max bytes of text, cut at a character boundary.
-func tail(text string, max int) string {
-	if len(text) <= max {
+// tail returns the last limit bytes of text, cut at a character boundary.
+func tail(text string, limit int) string {
+	if len(text) <= limit {
 		return text
 	}
-	text = text[len(text)-max:]
-	for len(text) > 0 && !utf8.RuneStart(text[0]) {
+	text = text[len(text)-limit:]
+	for text != "" && !utf8.RuneStart(text[0]) {
 		text = text[1:]
 	}
 	return text
