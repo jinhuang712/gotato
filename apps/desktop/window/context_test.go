@@ -169,8 +169,38 @@ func TestChangedFileMenu(t *testing.T) {
 	}
 }
 
+// compactedSince is what the Daemon sends after the Event of number last as it
+// compacts the priced conversation: the Segment it closes, the Checkpoint that
+// starts from it, and the request that follows, whose parts add up to the size
+// the compaction left.
+func compactedSince(last uint64) []core.Event {
+	at := fixedNow.Add(-40 * time.Minute)
+	header := func() core.Header {
+		last++
+		head := core.NewHeader("s1", "", 0)
+		head.Number, head.Time = last, at
+		return head
+	}
+	return []core.Event{
+		core.SegmentClosed{Header: header(), Segment: core.Segment{Number: 1, From: at.Add(-95 * time.Minute), To: at, Recap: sampleRecap}},
+		core.CompactionEnded{
+			Header: header(), Why: core.CompactionWhyPastCeiling, Segments: []int{1},
+			Messages:   []models.Message{models.UserMessage("Split chat.go so the window only draws.")},
+			Compaction: &core.Compaction{Segment: 1, At: at, TokensBefore: 184_200, TokensAfter: 41_800},
+		},
+		core.ContextBuilt{Header: header(), Parts: []core.ContextPart{
+			{Kind: core.ContextPartKindInstruction, Tokens: 3_400},
+			{Kind: core.ContextPartKindTools, Tokens: 8_200},
+			{Kind: core.ContextPartKindSegment, Name: "1", Tokens: 2_600},
+			{Kind: core.ContextPartKindUser, Tokens: 1_900},
+			{Kind: core.ContextPartKindReply, Tokens: 9_300},
+			{Kind: core.ContextPartKindToolResult, Name: contract.ToolRead, Tokens: 16_400},
+		}},
+	}
+}
+
 // pricedApp is the sample App with the priced conversation open: its model
-// has rates, the Context was compacted once, and one background task runs
+// has rates and limits, the Context was compacted once, and one background task runs
 // beside one that failed.
 func pricedApp(t *testing.T) (*App, *conversation) {
 	t.Helper()
@@ -189,14 +219,13 @@ func pricedApp(t *testing.T) (*App, *conversation) {
 	for _, e := range pricedEvents(t) {
 		state.Apply(e)
 	}
-	head := core.NewHeader("s1", "", 0)
-	head.Number = state.Head() + 1
-	head.Time = fixedNow.Add(-40 * time.Minute)
-	state.Apply(core.CompactionEnded{Header: head, Why: core.CompactionWhyPastCeiling,
-		Compaction: &core.Compaction{At: head.Time, TokensBefore: 184_200, TokensAfter: 41_800}})
+	for _, e := range compactedSince(state.Head()) {
+		state.Apply(e)
+	}
 	cv.live.Notify()
 	a.convs.byID["s1"] = cv
 	a.convs.selected.Set("s1")
+	a.sizes.ceilings.hear(contract.SoftCeilings{Models: []contract.SoftCeiling{{Model: "anthropic/" + pricedModel, Tokens: 150_000, HardTokens: 180_000}}})
 	a.tasks.hear([]contract.TaskInfo{{ID: "t1", Session: "s1", Command: "npm run dev", Log: "/tmp/t1.log", Running: true, StartedAt: fixedNow.Add(-125 * time.Second)}})
 	return a, cv
 }
