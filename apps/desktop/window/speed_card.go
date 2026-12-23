@@ -2,8 +2,10 @@ package window
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -11,16 +13,36 @@ import (
 
 const (
 	speedTitle      = "Speed"
-	speedLatest     = "Latest"
-	speedAverage    = "Average"
-	speedFirst      = "First token"
-	speedPeak       = "Peak"
-	speedAvgFirst   = "Average first token"
-	speedOutput     = "Output"
 	speedMediumRows = 3
 	speedDetailRows = 5
 	speedWideRows   = 3
 )
+
+// speedMeasure is a line of the card of the speed: its name, and what it says of
+// the latest reading and of the figures of the whole conversation, nothing while
+// that is not known.
+type speedMeasure struct {
+	name string
+	text func(now speedReading, whole speedFigures) string
+}
+
+var (
+	speedLatest   = speedMeasure{"Latest", func(now speedReading, _ speedFigures) string { return speedText(now) }}
+	speedFirst    = speedMeasure{"First token", func(now speedReading, _ speedFigures) string { return firstToken(now.FirstToken) }}
+	speedAverage  = speedMeasure{"Average", func(_ speedReading, whole speedFigures) string { return knownSpeed(whole.average[speedRate]) }}
+	speedPeak     = speedMeasure{"Peak", func(_ speedReading, whole speedFigures) string { return knownSpeed(whole.peak) }}
+	speedAvgFirst = speedMeasure{"Average first token", func(_ speedReading, whole speedFigures) string { return delayText(whole.average[speedDelay]) }}
+	speedOutput   = speedMeasure{"Output", func(_ speedReading, whole speedFigures) string { return strconv.FormatUint(whole.output, 10) }}
+)
+
+// delayText writes seconds to the first token, and nothing for a time that is
+// not known.
+func delayText(seconds float64) string {
+	if math.IsNaN(seconds) {
+		return ""
+	}
+	return firstToken(time.Duration(math.Round(seconds * float64(time.Second))))
+}
 
 func (v *cardsView) speedCard(card CardPref) cardFace {
 	return cardFace{
@@ -43,7 +65,7 @@ func (v *cardsView) speedFace(card CardPref) {
 			v.speedClock(endsIcon)
 		})
 	default:
-		ui.DynamicOn(v.speedReadout, func(r speedReading) {
+		ui.DynamicOn(v.a.usage.speedNow.Get, func(r speedReading) {
 			if r.Latest > 0 {
 				v.a.cardFigure(speedTitle, speedNumber(r), "tok/s", v.a.look.text)
 			}
@@ -52,19 +74,12 @@ func (v *cardsView) speedFace(card CardPref) {
 	}
 }
 
-func (v *cardsView) speedReadout() speedReading {
-	if sum := v.a.usage.speed.Get(); sum != nil {
-		return sum.speedReading
-	}
-	return speedReading{}
-}
-
 func (v *cardsView) speedRate() string {
-	return speedText(v.speedReadout())
+	return speedText(v.a.usage.speedNow.Get())
 }
 
 func (v *cardsView) speedClock(size float32) {
-	text := ui.NewMemo(func() string { return firstToken(v.speedReadout().FirstToken) })
+	text := ui.NewMemo(func() string { return firstToken(v.a.usage.speedNow.Get().FirstToken) })
 	ui.Show(func() bool { return text.Get() != "" }, func() {
 		ui.Row().Style(s.Gap(endsGap), s.NoShrink(true)).Children(func() {
 			v.a.mark(clockIcon, v.a.look.text2, size)
@@ -102,53 +117,25 @@ func (v *cardsView) speedWide(g grid) {
 	})
 }
 
-func (v *cardsView) speedTable(g grid, over float32, names ...string) {
+func (v *cardsView) speedTable(g grid, over float32, measures ...speedMeasure) {
 	values := ui.NewMemo(func() [speedDetailRows]string {
-		sum := v.a.usage.speed.Get()
+		now, whole := v.a.usage.speedNow.Get(), v.a.usage.speedWhole.Get().speedFigures
 		var out [speedDetailRows]string
-		for i, name := range names {
-			out[i] = speedValue(sum, name)
+		for i, m := range measures {
+			out[i] = m.text(now, whole)
 		}
 		return out
 	})
 	ui.DynamicOn(values.Get, func(values [speedDetailRows]string) {
 		// A measure that is not known is not a row.
 		var lines []tableRow
-		for i, name := range names {
+		for i, m := range measures {
 			if values[i] != "" {
-				lines = append(lines, tableRow{name: name, value: values[i]})
+				lines = append(lines, tableRow{name: m.name, value: values[i]})
 			}
 		}
 		v.a.table(g.look(lines), over, lines)
 	})
-}
-
-func speedValue(sum *speedSummary, name string) string {
-	if sum == nil {
-		return ""
-	}
-	switch name {
-	case speedLatest:
-		return speedText(sum.speedReading)
-	case speedAverage:
-		return knownSpeed(sum.Average)
-	case speedFirst:
-		return firstToken(sum.FirstToken)
-	case speedPeak:
-		return knownSpeed(sum.Peak)
-	case speedAvgFirst:
-		return firstToken(sum.AvgFirstToken)
-	case speedOutput:
-		return strconv.FormatUint(sum.TotalOutput, 10)
-	}
-	return ""
-}
-
-func knownSpeed(rate float64) string {
-	if rate <= 0 {
-		return ""
-	}
-	return speedText(speedReading{Latest: rate})
 }
 
 func speedBody(c CardPref, wide float32) float32 {
@@ -163,7 +150,7 @@ func speedBody(c CardPref, wide float32) float32 {
 }
 
 func (v *cardsView) speedWidth() float32 {
-	read := v.speedReadout()
+	read := v.a.usage.speedNow.Get()
 	wide := textWidth(speedTitle, sizeCaption) + gapLoose + textWidth(speedText(read), sizeCaption)
 	if first := firstToken(read.FirstToken); first != "" {
 		wide += gapLoose + endsIcon + endsGap + textWidth(first, sizeCaption)

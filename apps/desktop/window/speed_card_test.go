@@ -35,8 +35,9 @@ func TestSpeedCardSettlesWithoutPricingOrCache(t *testing.T) {
 		t.Fatalf("the finished reply did not show 68 tok/s independently: %q", r.tt.Texts())
 	}
 	r.feed(core.TurnEnded{Header: head(5 * time.Second), Usage: message.Usage})
-	if got := r.app.usage.speed.Peek(); got.Live || got.Latest != 68 || got.TotalOutput != 136 || len(got.Curve) != 1 {
-		t.Errorf("the ledger and ReplyEnded produced %+v, want a single settled point", got)
+	now, whole, curve := r.app.usage.speedNow.Peek(), r.app.usage.speedWhole.Peek(), r.app.usage.speedCurve.Peek()
+	if now.Live || now.Latest != 68 || whole.output != 136 || len(curve) != 1 {
+		t.Errorf("the ledger gives %+v, output %d and %+v, want a single settled point", now, whole.output, curve)
 	}
 }
 

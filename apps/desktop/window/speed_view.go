@@ -39,13 +39,12 @@ type speedView struct {
 
 func newSpeedView(k kit, now clock, u *usage) *speedView {
 	v := &speedView{
-		kit: k, now: now, usage: u, axis: ui.NewSignal(axisReply), window: ui.NewSignal(speedWindow{}),
+		kit: k, now: now, usage: u, axis: ui.NewSignal(axisReply), window: ui.NewSignal(speedWindow{}), series: u.speed,
 		period: ui.NewSignal(false), gaps: ui.NewSignal(false), notes: ui.NewSignal(false),
 	}
 	for m := range v.lines {
 		v.lines[m] = speedLines{ui.NewSignal(true), ui.NewSignal(true)}
 	}
-	v.series = ui.NewMemo(func() *speedSeries { return speedSeriesOf(u.requests.Get()) })
 	v.shown = ui.NewMemo(func() *speedShown { return v.series.Get().within(v.window.Get()) })
 	v.plot = ui.NewMemo(func() *speedPlot { return newSpeedPlot(v.shown.Get(), v.axis.Get()) })
 	v.cursor = newTrendPointer(func(at speedPick) bool { return v.plot.Get().holds(at) })

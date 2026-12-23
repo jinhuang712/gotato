@@ -25,7 +25,6 @@ type usage struct {
 	requests *ui.Memo[[]timeline.TurnUsage]
 	cost     *ui.Memo[*costSummary]
 	cache    *ui.Memo[*cacheSummary]
-	speed    *ui.Memo[*speedSummary]
 	// ends, kinds, facts and curve are the parts of the cache that the card
 	// shows apart, so that the countdown, which changes each minute, remakes
 	// only itself.
@@ -34,8 +33,13 @@ type usage struct {
 	facts *ui.Memo[cacheFact]
 	curve *ui.Memo[[]cacheShares]
 	rate  *ui.Memo[float64]
-	// speedCurve follows completed replies independently of the live estimate.
+	// speed is every reply of the conversation, which the Speed view shows a
+	// window of, and speedWhole all of it, which its card shows. speedCurve is
+	// the last points of it, and speedNow the latest one or the live estimate.
+	speed      *ui.Memo[*speedSeries]
+	speedWhole *ui.Memo[*speedShown]
 	speedCurve *ui.Memo[[]speedPoint]
+	speedNow   *ui.Memo[speedReading]
 	// tick moves on as the countdown of the cache changes its text.
 	tick *ui.Signal[int]
 }
@@ -128,7 +132,7 @@ func (u *usage) holds(name string) bool {
 	case cardCache:
 		return u.cache.Get() != nil
 	default:
-		return u.speed.Get() != nil
+		return u.speedNow.Get().Latest > 0
 	}
 }
 

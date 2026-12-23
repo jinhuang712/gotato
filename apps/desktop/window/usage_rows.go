@@ -81,13 +81,6 @@ func failedCompactionName(cause models.ErrorCode) string {
 	return compactionRow + " (failed)"
 }
 
-func usageSpeed(rate float64) string {
-	if rate <= 0 {
-		return ""
-	}
-	return speedNumber(speedReading{Latest: rate})
-}
-
 // rowCells are the cells of a row before its cost: its name, the 4 counts
 // of tokens, the first token and throughput.
 func rowCells(name string, u models.Usage, firstToken, speed string) []string {

@@ -91,6 +91,22 @@ func speedValuesOf(t timeline.TurnUsage) speedValues {
 	return value
 }
 
+// curve is the last replies whose speed is known, oldest first.
+func (s *speedSeries) curve() []speedPoint {
+	var points []speedPoint
+	for _, r := range slices.Backward(s.samples) {
+		if math.IsNaN(r.value[speedRate]) {
+			continue
+		}
+		points = append(points, speedPoint{r.turn.Number, r.value[speedRate], r.turn.FirstToken, r.turn.Usage.OutputTokens})
+		if len(points) == speedCurveCap {
+			break
+		}
+	}
+	slices.Reverse(points)
+	return points
+}
+
 // session is the time from the first request to the end of the last reply.
 func (s *speedSeries) session() timeRange {
 	if len(s.samples) == 0 {
