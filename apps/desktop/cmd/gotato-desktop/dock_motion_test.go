@@ -8,13 +8,14 @@ import (
 
 func TestDockMotionCyclesAndRestores(t *testing.T) {
 	d, clock, images := testDockMotion(t)
-	d.setRunning(true)
-	d.setRunning(true)
+	runs := dockState{running: true}
+	d.follow(runs)
+	d.follow(runs)
 	for range dockFrameCount {
 		clock.step()
 	}
-	d.setRunning(false)
-	d.setRunning(false)
+	d.follow(dockState{})
+	d.follow(dockState{})
 	clock.step()
 	want := []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "a", ""}
 	if !reflect.DeepEqual(*images, want) {
@@ -24,18 +25,19 @@ func TestDockMotionCyclesAndRestores(t *testing.T) {
 
 func TestDockMotionAppearanceAndShutdown(t *testing.T) {
 	d, clock, images := testDockMotion(t)
-	d.setAppearance(false, true)
-	d.setRunning(true)
-	d.setAppearance(false, false)
-	d.setAppearance(true, false)
+	light, dark := dockState{running: true}, dockState{running: true, dark: true}
+	d.follow(dockState{reducedMotion: true})
+	d.follow(dockState{running: true, reducedMotion: true})
+	d.follow(light)
+	d.follow(dark)
 	clock.step() // Previously scheduled light frame.
 	clock.step()
-	d.setAppearance(true, true)
-	d.setAppearance(true, false)
+	d.follow(dockState{running: true, dark: true, reducedMotion: true})
+	d.follow(dark)
 	d.close()
-	d.setRunning(false)
-	d.setRunning(true)
-	d.setAppearance(false, false)
+	d.follow(dockState{dark: true})
+	d.follow(dark)
+	d.follow(light)
 	clock.step()
 	clock.step()
 	want := []string{"a", "A", "B", "", "A", ""}

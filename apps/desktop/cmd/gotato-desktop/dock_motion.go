@@ -14,29 +14,24 @@ type dockMotion struct {
 	after       func(time.Duration, func()) (cancel func())
 	setIcon     func([]byte) error
 
-	tick          *dockTick
-	running       bool
-	darkMode      bool
-	reducedMotion bool
-	customIcon    bool
-	closed        bool
+	tick       *dockTick
+	now        dockState
+	customIcon bool
+	closed     bool
 }
+
+// dockState is what the animation follows: whether a conversation runs, and the
+// appearance and the motion that the person set in the system.
+type dockState struct{ running, dark, reducedMotion bool }
 
 type dockTick struct{ cancel func() }
 
-func (d *dockMotion) setRunning(running bool) {
-	if d.closed || d.running == running {
+// follow shows the icon as another state has it.
+func (d *dockMotion) follow(next dockState) {
+	if d.closed || d.now == next {
 		return
 	}
-	d.running = running
-	d.refresh()
-}
-
-func (d *dockMotion) setAppearance(dark, reduced bool) {
-	if d.closed || (d.darkMode == dark && d.reducedMotion == reduced) {
-		return
-	}
-	d.darkMode, d.reducedMotion = dark, reduced
+	d.now = next
 	d.refresh()
 }
 
@@ -50,7 +45,7 @@ func (d *dockMotion) refresh() {
 		d.tick.cancel()
 		d.tick = nil
 	}
-	if d.closed || !d.running || d.reducedMotion {
+	if d.closed || !d.now.running || d.now.reducedMotion {
 		d.restore()
 		return
 	}
@@ -65,7 +60,7 @@ func (d *dockMotion) restore() {
 
 func (d *dockMotion) showFrame(frame int) {
 	png := d.light[frame]
-	if d.darkMode {
+	if d.now.dark {
 		png = d.dark[frame]
 	}
 	if d.setIcon(png) != nil {

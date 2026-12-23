@@ -32,7 +32,7 @@ func prepareDockMotion() func(bool) {
 	}
 	mygo.App.WhenReady(func() {
 		update := func() {
-			d.setAppearance(mygo.Theme.IsDark(), mygo.Theme.Preferences().ReduceMotion)
+			d.follow(dockState{running: d.now.running, dark: mygo.Theme.IsDark(), reducedMotion: mygo.Theme.Preferences().ReduceMotion})
 		}
 		update()
 		off := mygo.Theme.OnUpdated(update)
@@ -41,7 +41,11 @@ func prepareDockMotion() func(bool) {
 			d.close()
 		})
 	})
-	return d.setRunning
+	return func(running bool) {
+		next := d.now
+		next.running = running
+		d.follow(next)
+	}
 }
 
 func (d *dockMotion) loadFrames() error {

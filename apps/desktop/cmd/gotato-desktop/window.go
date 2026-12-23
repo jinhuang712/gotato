@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -29,6 +30,14 @@ const (
 	keyFileMode = 0o600
 )
 
+// stampFrames stamps the log to the microsecond while the toolkit logs its
+// frames there: a check reads the time between two frames from the lines.
+func stampFrames() {
+	if os.Getenv("MYGO_FRAME_STATS") != "" {
+		log.SetFlags(log.LstdFlags | log.Lmicroseconds)
+	}
+}
+
 // runWindow opens a window or hands the launch to the existing one. Only
 // a window takes the lock. The Daemon and the CLI run independently.
 func runWindow(session string) error {
@@ -36,6 +45,7 @@ func runWindow(session string) error {
 	if err != nil {
 		return fmt.Errorf("find the home directory: %w", err)
 	}
+	stampFrames()
 	var win *mygo.Window
 	var app *window.App
 	// [CONCURRENCY] queue window creation before MyGo can queue a second launch.
