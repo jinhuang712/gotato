@@ -18,12 +18,13 @@ import (
 // the Cache card and page and on the Cost page.
 func TestAKindOfInputLooksTheSameEverywhere(t *testing.T) {
 	a := costApp()
+	cachePage, costPage := &cacheView{a: a}, &costView{a: a}
 	card := cacheKinds(models.Usage{InputTokens: 3, CacheReadTokens: 1, CacheWriteTokens: 1})
 	for cache, cost := range map[int]int{kindRead: tokenHit, kindWrite: tokenWrite, kindFresh: tokenFresh} {
 		if card[cache].Name != kindNames[cache] || kindNames[cache] != tokenNames[cost] {
 			t.Errorf("one kind is %q on the card, %q on the Cache page and %q on the Cost page", card[cache].Name, kindNames[cache], tokenNames[cost])
 		}
-		if a.kindInk(cache) != a.tokenInk(cost) || a.kindInk(cache) != a.look.parts[cacheInks[cache]] {
+		if cachePage.kindInk(cache) != costPage.tokenInk(cost) || cachePage.kindInk(cache) != a.look.parts[cacheInks[cache]] {
 			t.Errorf("%q has more than one color", kindNames[cache])
 		}
 	}
@@ -109,7 +110,7 @@ func TestTheLimitsStandUnderTheirTicks(t *testing.T) {
 // What was stopped has one mark, a plan and a task alike, and what a tool gave
 // back one icon on the Context and the Cost page.
 func TestOneMarkForOneThing(t *testing.T) {
-	if mark, _, _ := costApp().planLook(planStopped); taskIcons[taskStopped] != mark {
+	if mark, _, _ := (&progressView{a: costApp()}).planLook(planStopped); taskIcons[taskStopped] != mark {
 		t.Error("a stopped plan and a stopped task have two marks")
 	}
 	if contentMarks[contentResults] != breakdownMarks[partResults] {

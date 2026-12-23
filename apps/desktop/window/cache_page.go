@@ -117,7 +117,7 @@ func (v *cacheView) figures(f cacheFigures) {
 		for _, kind := range v.series.Peek().kinds() {
 			a.trendFigure(func() {
 				ui.Row().Style(s.Gap(gapTight)).Children(func() {
-					trendDot(a.kindInk(kind))
+					trendDot(v.kindInk(kind))
 					a.figures(kindNames[kind], a.look.text2)
 				})
 			}, count(func(c *cacheShown) int { return int(c.split[kind].Tokens) }), unit).Style(each)

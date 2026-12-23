@@ -95,7 +95,7 @@ func (v *costView) ring(series *costSeries) {
 				p.StrokePath((&ui.Path{}).Circle(x, y, (ringSize-ringBand)/2), ringBand, a.look.fill2)
 			}
 			for i, part := range parts {
-				p.FillPath(chart.Sector(x, y, ringSize/2-ringBand, ringSize/2, part), a.tokenInk(kinds[i]))
+				p.FillPath(chart.Sector(x, y, ringSize/2-ringBand, ringSize/2, part), v.tokenInk(kinds[i]))
 			}
 		}).
 		Children(func() {
@@ -113,7 +113,7 @@ func (v *costView) ring(series *costSeries) {
 func (v *costView) kindRow(series *costSeries, kind int) {
 	a := v.a
 	ui.Row().Key(kind).Style(s.Height(partTall), s.Gap(gapLoose)).Children(func() {
-		trendDot(a.tokenInk(kind))
+		trendDot(v.tokenInk(kind))
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Text(tokenNames[kind]).Style(s.FontSize(sizeUI), s.SingleLine(true))
 			if series.priced {

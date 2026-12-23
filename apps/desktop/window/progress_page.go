@@ -47,18 +47,18 @@ func (v *progressView) planPage(report *ui.Memo[plan]) ui.Element {
 }
 
 // planLook is the mark, the color and the word of a state of the plan.
-func (k *kit) planLook(state planState) (*ui.SVG, s.Color, string) {
+func (v *progressView) planLook(state planState) (*ui.SVG, s.Color, string) {
 	switch state {
 	case planRunning:
-		return iconNow, k.look.running, "In progress"
+		return iconNow, v.a.look.running, "In progress"
 	case planBlocked:
-		return iconAlert, k.look.warn, "Blocked"
+		return iconAlert, v.a.look.warn, "Blocked"
 	case planStopped:
-		return iconHalted, k.look.text2, "Stopped"
+		return iconHalted, v.a.look.text2, "Stopped"
 	case planDone:
-		return iconDone, k.look.ok, "Completed"
+		return iconDone, v.a.look.ok, "Completed"
 	default:
-		return iconTodo, k.look.text2, "Pending"
+		return iconTodo, v.a.look.text2, "Pending"
 	}
 }
 
@@ -68,7 +68,7 @@ func (v *progressView) planHead(report *ui.Memo[plan]) {
 	a := v.a
 	ui.Row().Style(s.Gap(gapLoose)).Children(func() {
 		ui.DynamicOn(func() planState { return report.Get().state }, func(state planState) {
-			mark, ink, word := a.planLook(state)
+			mark, ink, word := v.planLook(state)
 			a.mark(mark, ink, contextMarkSize)
 			ui.Text(word).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.TextColor(ink), s.SingleLine(true))
 		})

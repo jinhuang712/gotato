@@ -56,7 +56,7 @@ func earlierState(steps []timeline.Step) planState {
 
 // earlierLook is the mark, the color and the word of how a plan was left.
 func (v *progressView) earlierLook(p timeline.Plan) (*ui.SVG, s.Color, string) {
-	return v.a.planLook(earlierState(p.Steps))
+	return v.planLook(earlierState(p.Steps))
 }
 
 // dayText names the day of a time as seen from now: Today, Yesterday, or its
