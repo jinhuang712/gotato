@@ -36,7 +36,7 @@ func init() {
 	hostlink.TakePause = func(s *Session) heldKeys { return s.takePause() }
 	hostlink.SeedPause = func(s *Session, keys heldKeys) { s.seedPause(keys) }
 	hostlink.Requeue = func(s *Session, messages []Queued) []Queued { return s.requeue(messages) }
-	hostlink.DropQueued = func(s *Session, messages []Queued, why string) { s.dropQueued(messages, why) }
+	hostlink.DropQueued = func(s *Session, messages []Queued, why DropWhy) { s.dropQueued(messages, why) }
 	hostlink.Withdraw = func(s *Session, id models.MessageID) (models.Message, error) { return s.withdraw(id) }
 	hostlink.PromptQueued = func(ctx context.Context, s *Session, queued Queued) (RunResult, error) {
 		return s.promptQueued(ctx, queued)

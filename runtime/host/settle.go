@@ -164,6 +164,6 @@ func (r *Runner) settleOnce(ctx context.Context, sessionID string) (*store.Write
 func (r *Runner) dropStaleWarm(sessionID string) {
 	if entry := r.warm.Take(sessionID); entry != nil {
 		r.recaps.drop(sessionID)
-		r.unloaded(sessionID, entry.Agent, "taken_over")
+		r.unloaded(sessionID, entry.Agent, core.UnloadWhyTakenOver)
 	}
 }

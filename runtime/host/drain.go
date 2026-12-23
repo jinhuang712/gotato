@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/runtime/host/internal/clock"
 )
 
@@ -73,7 +74,7 @@ func (r *Runner) Drain(ctx context.Context) error {
 	}
 	select {
 	case <-drained:
-		r.dropAllWarm("drain")
+		r.dropAllWarm(core.UnloadWhyDrain)
 		r.endStreams()
 		return markErr
 	case <-waitCtx.Done():
@@ -85,7 +86,7 @@ func (r *Runner) Drain(ctx context.Context) error {
 		// [LIVENESS] a Run that ignores its stop would hold Drain for good.
 		case <-stopped:
 		}
-		r.dropAllWarm("drain")
+		r.dropAllWarm(core.UnloadWhyDrain)
 		r.endStreams()
 		return errors.Join(markErr, waitCtx.Err())
 	}

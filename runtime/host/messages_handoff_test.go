@@ -128,7 +128,7 @@ func (r *handoffRig) events(t *testing.T) (got handedOff) {
 		case core.MessageCommitted:
 			got.committed = append(got.committed, e.Message.ID)
 		case core.MessageDropped:
-			got.dropped[e.MessageID] = e.Why
+			got.dropped[e.MessageID] = string(e.Why)
 		case core.RunStarted:
 			got.runs++
 		}
@@ -457,7 +457,7 @@ func TestAFollowingRunThatCannotCommitItsFirstMessageDropsIt(t *testing.T) {
 				}
 			case core.MessageDropped:
 				open[e.MessageID]--
-				why[e.MessageID] = e.Why
+				why[e.MessageID] = string(e.Why)
 			}
 		}
 		if open[id] == 0 && why[id] == "run_failed" {

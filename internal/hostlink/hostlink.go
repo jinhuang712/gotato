@@ -66,8 +66,8 @@ var (
 	// puts messages taken from another Session into this one's queues and
 	// returns those that did not fit.
 	Requeue any
-	// DropQueued is func(*core.Session, []core.Queued, string): it reports
-	// messages that will not run, with why.
+	// DropQueued is func(*core.Session, []core.Queued, core.DropWhy): it
+	// reports messages that will not run, with why.
 	DropQueued any
 	// Withdraw is func(*core.Session, models.MessageID) (models.Message,
 	// error): it takes back a Steer or a FollowUp that still waits.

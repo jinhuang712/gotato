@@ -207,7 +207,7 @@ func New(cfg Config) (*Runner, error) {
 		Address:  strings.TrimSpace(cfg.Address),
 		TTL:      r.heartbeat.TTL,
 		OnLapse:  r.lapseNotice,
-		OnRename: func() { r.dropAllWarm("liveness_lapsed") },
+		OnRename: func() { r.dropAllWarm(core.UnloadWhyLivenessLapsed) },
 		OnBeat:   r.repairReleases,
 	})
 	if err := r.applyDefaults(); err != nil {

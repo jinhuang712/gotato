@@ -36,7 +36,7 @@ func (st *runState) detach(runCtx context.Context, live *core.Session) {
 	})
 	for _, notice := range notices {
 		if notice.Message.Notice != nil && notice.Message.Notice.Source == models.NoticeSourceGotato {
-			dropQueued(live, []core.Queued{notice}, "run_ended")
+			dropQueued(live, []core.Queued{notice}, core.DropWhyRunEnded)
 		}
 	}
 	_ = live.Close(context.Background())
@@ -49,16 +49,16 @@ func (st *runState) detach(runCtx context.Context, live *core.Session) {
 
 // dropReason says why the messages a settled Run left must not start another
 // Run; empty means they may.
-func (st *runState) dropReason(runCtx context.Context) string {
+func (st *runState) dropReason(runCtx context.Context) core.DropWhy {
 	switch {
 	case st.writer == nil:
-		return "run_ended"
+		return core.DropWhyRunEnded
 	case st.writer.Failed() != nil:
-		return "writer_failed"
+		return core.DropWhyWriterFailed
 	case st.r.Draining():
-		return "draining"
+		return core.DropWhyDraining
 	case st.handle.isStopped() || runCtx.Err() != nil:
-		return "run_ended"
+		return core.DropWhyRunEnded
 	}
 	return ""
 }

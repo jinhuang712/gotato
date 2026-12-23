@@ -64,6 +64,74 @@ const (
 
 // ---- reasons ----------------------------------------------------------------
 
+// DropWhy says why a message that waited was dropped.
+type DropWhy string
+
+// The reasons of a MessageDropped.
+const (
+	// DropWhyRunEnded means the Run ended before it took the message.
+	DropWhyRunEnded DropWhy = "run_ended"
+	// DropWhyCommitFailed means the Run took the message and could not commit it.
+	DropWhyCommitFailed DropWhy = "commit_failed"
+	// DropWhyRunFailed means the Run that was to start with the message failed before its live
+	// Session took it.
+	DropWhyRunFailed DropWhy = "run_failed"
+	// DropWhyQueueFull means the queue of the following Run had no room for the message.
+	DropWhyQueueFull DropWhy = "queue_full"
+	// DropWhySessionClosed means the Session closed while the message waited.
+	DropWhySessionClosed DropWhy = "session_closed"
+	// DropWhyDraining means the Instance was shutting down.
+	DropWhyDraining DropWhy = "draining"
+	// DropWhyWriterFailed means the Writer could no longer write.
+	DropWhyWriterFailed DropWhy = "writer_failed"
+	// DropWhyWriterGone means the Writer that queued the message died, and the Instance that
+	// took the Session over writes the drop.
+	DropWhyWriterGone DropWhy = "writer_gone"
+	// DropWhyRewound means the Session went back to before the message.
+	DropWhyRewound DropWhy = "rewound"
+	// DropWhyForked means a copy of the Session starts without the message.
+	DropWhyForked DropWhy = "forked"
+	// DropWhyWithdrawn means the caller took the message back.
+	DropWhyWithdrawn DropWhy = "withdrawn"
+)
+
+// RejectWhy says why a message was refused where it arrived.
+type RejectWhy string
+
+// The reasons of a MessageRejected.
+const (
+	// RejectWhyQueueFull means the queue of its kind was full.
+	RejectWhyQueueFull RejectWhy = "queue_full"
+	// RejectWhyTooLarge means the message is over Limits.MaxMessageBytes.
+	RejectWhyTooLarge RejectWhy = "too_large"
+)
+
+// UnloadWhy says why a Session left the memory of an Instance.
+type UnloadWhy string
+
+// The reasons of a SessionUnloaded.
+const (
+	// UnloadWhyClose means the live Session, which owned its Feed, was closed.
+	UnloadWhyClose UnloadWhy = "close"
+	// UnloadWhyTTL means the warm copy reached the end of its time in memory.
+	UnloadWhyTTL UnloadWhy = "ttl"
+	// UnloadWhyEvicted means the warm copy made room for another Session.
+	UnloadWhyEvicted UnloadWhy = "evicted"
+	// UnloadWhyTakenOver means another Instance wrote the Record or deleted it, so the copy was out
+	// of date.
+	UnloadWhyTakenOver UnloadWhy = "taken_over"
+	// UnloadWhyDeleted means this Instance deleted the Session.
+	UnloadWhyDeleted UnloadWhy = "deleted"
+	// UnloadWhyDrain means the Instance was shutting down.
+	UnloadWhyDrain UnloadWhy = "drain"
+	// UnloadWhyClosed means the Runner was closed.
+	UnloadWhyClosed UnloadWhy = "closed"
+	// UnloadWhyFailed means a write of the copy failed.
+	UnloadWhyFailed UnloadWhy = "failed"
+	// UnloadWhyLivenessLapsed means this Instance could not show its Liveness row.
+	UnloadWhyLivenessLapsed UnloadWhy = "liveness_lapsed"
+)
+
 // ClaimWhy says why an Instance claimed a Session.
 type ClaimWhy string
 
@@ -469,31 +537,24 @@ type NoticeCommitted struct {
 	Queued  uint64         `json:"queued,omitempty"`
 }
 
-// MessageDropped is published when a waiting message is dropped. Why says why:
-// run_ended (the Run ended before it took the message), commit_failed (the Run
-// took the message and could not commit it), draining, writer_failed,
-// queue_full (the following Run's queue was full), run_failed (the following
-// Run failed before its live Session took it), session_closed, writer_gone (the
-// Writer that queued it died; the Instance that took the Session over writes
-// the drop), rewound (the Session went back to before it), forked (a clone
-// starts without it) or withdrawn (the caller took it back).
+// MessageDropped is published when a waiting message is dropped, with why (see
+// DropWhy). No Run will take it.
 type MessageDropped struct {
 	Header
 
 	MessageID models.MessageID `json:"message_id"`
 	Source    MessageSource    `json:"source"`
-	Why       string           `json:"why"`
+	Why       DropWhy          `json:"why"`
 }
 
-// MessageRejected is published when a message is refused: Why is queue_full
-// when the queue is full, and too_large when the message is over
-// Limits.MaxMessageBytes.
+// MessageRejected is published when a message is refused, with why (see
+// RejectWhy): it never waited.
 type MessageRejected struct {
 	Header
 
 	MessageID models.MessageID `json:"message_id"`
 	Source    MessageSource    `json:"source"`
-	Why       string           `json:"why"`
+	Why       RejectWhy        `json:"why"`
 }
 
 // AbortRequested is published when an Abort arrives. The Run's RunEnded
@@ -684,17 +745,12 @@ type CompactionFailed struct {
 }
 
 // SessionUnloaded is published when the Session leaves this Instance's memory,
-// with why. A live Session that closes says "close". The Runner's warm copy of
-// an idle Session says "ttl" when its time in memory ended, "taken_over" when
-// another Instance wrote the Record (or deleted it) so the copy was out of
-// date, "deleted" when this Instance deleted the Session, "drain" or "closed"
-// when the Runner let every copy go, "failed" when a write of the copy failed
-// and it is dropped, and "liveness_lapsed" when this Instance could not show
-// its Liveness row. An Instance Event.
+// with why (see UnloadWhy): a live Session that closes, or the Runner's warm
+// copy of an idle one. An Instance Event.
 type SessionUnloaded struct {
 	Header
 
-	Why string `json:"why"`
+	Why UnloadWhy `json:"why"`
 }
 
 // ---- The store and extensions -----------------------------------------------

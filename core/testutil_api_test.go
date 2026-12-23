@@ -57,7 +57,7 @@ func (j *holdJournal) Write(_ context.Context, events []core.Event) ([]core.Even
 	j.events = append(j.events, out...)
 	return out, nil
 }
-func (j *holdJournal) dropped(why string) bool {
+func (j *holdJournal) dropped(why core.DropWhy) bool {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	for _, e := range j.events {
@@ -68,7 +68,7 @@ func (j *holdJournal) dropped(why string) bool {
 	return false
 }
 
-func (j *holdJournal) rejected(why string) bool {
+func (j *holdJournal) rejected(why core.RejectWhy) bool {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	for _, e := range j.events {

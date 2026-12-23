@@ -76,7 +76,7 @@ func (s *Record) takeOver(instance string, why core.ClaimWhy, running models.Run
 		// A message the dead writer accepted as queued, and did not commit,
 		// is gone with it: say so before the Run ends.
 		s.mu.Lock()
-		s.dropQueued("writer_gone")
+		s.dropQueued(core.DropWhyWriterGone)
 		s.mu.Unlock()
 		s.interruptRun(running)
 	}

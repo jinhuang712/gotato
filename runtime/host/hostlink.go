@@ -33,7 +33,7 @@ var (
 	takePause    = hostlink.TakePause.(func(*core.Session) heldKeys)
 	seedPause    = hostlink.SeedPause.(func(*core.Session, heldKeys))
 	requeue      = hostlink.Requeue.(func(*core.Session, []core.Queued) []core.Queued)
-	dropQueued   = hostlink.DropQueued.(func(*core.Session, []core.Queued, string))
+	dropQueued   = hostlink.DropQueued.(func(*core.Session, []core.Queued, core.DropWhy))
 	withdraw     = hostlink.Withdraw.(func(*core.Session, models.MessageID) (models.Message, error))
 	promptQueued = hostlink.PromptQueued.(func(context.Context, *core.Session, core.Queued) (core.RunResult, error))
 	writeEvents  = hostlink.WriteEvents.(func(context.Context, *core.Session, []core.Event) ([]core.Event, error))

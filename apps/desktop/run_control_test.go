@@ -207,7 +207,7 @@ func (d *day) checkQueueEvents() {
 		case core.AbortRequested:
 			aborts++
 		case core.MessageDropped:
-			dropped[e.Why]++
+			dropped[string(e.Why)]++
 		case core.RunEnded:
 			end = e.Status
 		}

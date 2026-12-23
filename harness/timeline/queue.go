@@ -79,9 +79,6 @@ func (m *mailbox) committed(id models.MessageID) {
 	delete(m.notes, id)
 }
 
-// whyWithdrawn is the why of a message the person took back.
-const whyWithdrawn = "withdrawn"
-
 // drop moves a waiting message to the dropped ones. A dropped notice is not
 // the Client's message, so it is not listed, and neither is a message the
 // person took back.
@@ -96,7 +93,7 @@ func (m *mailbox) drop(id models.MessageID, source core.MessageSource, why strin
 			return false
 		}
 	}
-	if why != whyWithdrawn {
+	if why != string(core.DropWhyWithdrawn) {
 		q.Why = why
 		m.dropped = append(m.dropped, q)
 	}

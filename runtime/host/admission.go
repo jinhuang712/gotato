@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host/internal/runs"
 )
@@ -96,7 +97,7 @@ func (r *Runner) admit(ctx context.Context, handle *runHandle, request RunReques
 		if victim != nil {
 			// Evicting waits for an idle compaction to unwind, so it happens
 			// without the table's lock; the count is taken again after it.
-			r.dropEntry(victim, "evicted")
+			r.dropEntry(victim, core.UnloadWhyEvicted)
 			continue
 		}
 		if err := admitError(err); err != nil {

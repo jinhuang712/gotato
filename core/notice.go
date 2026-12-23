@@ -163,18 +163,18 @@ func (a *Session) queueNotice(ctx context.Context, message models.Message) (uint
 	if message.ID == "" {
 		message.ID = models.MessageID(nextID("message"))
 	}
-	reject := func(why string, err error) (uint64, error) {
+	reject := func(why RejectWhy, err error) (uint64, error) {
 		// [LIMITATION] the message_rejected is best effort: the caller already gets the error.
 		_ = a.write(context.Background(), MessageRejected{Header: a.nowHeader(), MessageID: message.ID, Source: MessageSourceNotice, Why: why})
 		return 0, err
 	}
 	// [CONTRACT] a Notice that is told "queued" must not be refused later at the boundary for its size.
 	if err := controlSizeError(a.def.limits, message, "Notice"); err != nil {
-		return reject("too_large", err)
+		return reject(RejectWhyTooLarge, err)
 	}
 	// The place is reserved before the Event is written, and held meanwhile.
 	if !a.queue.reserve(kindNotice) {
-		return reject("queue_full", runtimeError(models.CodeLimitExceeded, "Notice", "notice queue is full", nil))
+		return reject(RejectWhyQueueFull, runtimeError(models.CodeLimitExceeded, "Notice", "notice queue is full", nil))
 	}
 	written, werr := a.writeEvents(ctx, []Event{NoticeQueued{
 		Header: a.nowHeader(), MessageID: message.ID, NoticeKind: message.Notice.Kind,
@@ -189,7 +189,7 @@ func (a *Session) queueNotice(ctx context.Context, message models.Message) (uint
 	if !a.queue.fill(control{message: message, source: MessageSourceNotice, kind: kindNotice, number: number}) {
 		// The Session closed while the notice was being written: no pass
 		// is left to drop it.
-		return 0, a.dropAfterQueued(message.ID, MessageSourceNotice, "session_closed", runtimeError(models.CodeSessionClosed, "Notice", "Session is closed", nil))
+		return 0, a.dropAfterQueued(message.ID, MessageSourceNotice, DropWhySessionClosed, runtimeError(models.CodeSessionClosed, "Notice", "Session is closed", nil))
 	}
 	return number, nil
 }

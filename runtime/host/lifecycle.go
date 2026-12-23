@@ -147,7 +147,7 @@ func (r *Runner) DeleteSession(ctx context.Context, sessionID string) error {
 			return storeFailureOf(ctx, err)
 		}
 		if warm != nil {
-			r.unloaded(sessionID, warm.Agent, "deleted")
+			r.unloaded(sessionID, warm.Agent, core.UnloadWhyDeleted)
 		}
 		r.notice(SessionDeleted{Header: core.NewHeader(models.SessionID(sessionID), "", 0)}, "")
 		r.endSessionStreams(sessionID, record.ErrNotFound)

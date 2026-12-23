@@ -149,7 +149,7 @@ func prepareClone(entries []Entry, id string) (*Record, []Entry, error) {
 
 func (s *Record) finishCloneLocked(copied []Entry, drop []string) {
 	s.log.copied, s.log.head = copied, 0
-	s.dropQueued("forked")
+	s.dropQueued(core.DropWhyForked)
 	if s.totals.running != "" {
 		// [DATA-LOSS] a streaming reply cut by a mid-Run fork is stored as a Cut-off reply with its notice so later loads and models read it consistently.
 		for _, message := range s.replay.cutOff {
@@ -162,7 +162,7 @@ func (s *Record) finishCloneLocked(copied []Entry, drop []string) {
 	s.notices = slices.DeleteFunc(s.notices, func(n core.PendingNotice) bool {
 		dropped := slices.Contains(drop, n.Kind)
 		if dropped {
-			s.emit(core.MessageDropped{Header: s.header(), MessageID: n.MessageID, Source: core.MessageSourceNotice, Why: "forked"})
+			s.emit(core.MessageDropped{Header: s.header(), MessageID: n.MessageID, Source: core.MessageSourceNotice, Why: core.DropWhyForked})
 		}
 		return dropped
 	})

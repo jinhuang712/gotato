@@ -235,7 +235,7 @@ func (r *Runner) acquireWarm(ctx context.Context, sessionID string, entry *warm.
 		return nil, nil, nil, storeFailureOf(ctx, notRunIfLapsed(staleErr))
 	case staleErr == nil && !stale:
 		if err := r.live(ctx); err != nil {
-			r.unloaded(sessionID, entry.Agent, "liveness_lapsed")
+			r.unloaded(sessionID, entry.Agent, core.UnloadWhyLivenessLapsed)
 			return nil, nil, nil, err
 		}
 		base := w.Stats()
@@ -252,13 +252,13 @@ func (r *Runner) acquireWarm(ctx context.Context, sessionID string, entry *warm.
 			// The claim may have been written, and the Writer stopped.
 			r.settle(w, err)
 			r.noteFailure(err, sessionID, entry.Agent)
-			r.unloaded(sessionID, entry.Agent, "failed")
+			r.unloaded(sessionID, entry.Agent, core.UnloadWhyFailed)
 			return nil, nil, nil, err
 		}
 	}
 	// Another Instance wrote the Record, or deleted it, or the copy
 	// could not claim: the copy is of no use.
-	r.unloaded(sessionID, entry.Agent, "taken_over")
+	r.unloaded(sessionID, entry.Agent, core.UnloadWhyTakenOver)
 	return nil, nil, nil, nil
 }
 

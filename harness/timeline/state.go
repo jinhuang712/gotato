@@ -124,9 +124,9 @@ func (s *State) applySession(e core.Event) bool {
 	case core.MessageCommitted:
 		return s.messageCommitted(e)
 	case core.MessageDropped:
-		return s.mail.drop(e.MessageID, e.Source, e.Why, e.Time)
+		return s.mail.drop(e.MessageID, e.Source, string(e.Why), e.Time)
 	case core.MessageRejected:
-		return s.mail.drop(e.MessageID, e.Source, e.Why, e.Time)
+		return s.mail.drop(e.MessageID, e.Source, string(e.Why), e.Time)
 	case core.NoticeCommitted:
 		return s.noticeCommitted(e)
 	case core.SessionCreated:

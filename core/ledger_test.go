@@ -38,7 +38,7 @@ func checkLedger(t *testing.T, events []Event) (open []models.MessageID) {
 		case NoticeCommitted:
 			closeOnce(e.Message.ID, "commit")
 		case MessageDropped:
-			closeOnce(e.MessageID, "drop:"+e.Why)
+			closeOnce(e.MessageID, "drop:"+string(e.Why))
 		case MessageRejected:
 			if state[e.MessageID] != "" {
 				t.Errorf("message %s is rejected (%s) after it was queued", e.MessageID, e.Why)
@@ -112,7 +112,7 @@ func dropWhys(events []Event, texts map[models.MessageID]string) map[string]stri
 	out := map[string]string{}
 	for _, event := range events {
 		if dropped, ok := event.(MessageDropped); ok {
-			out[texts[dropped.MessageID]] = dropped.Why
+			out[texts[dropped.MessageID]] = string(dropped.Why)
 		}
 	}
 	return out

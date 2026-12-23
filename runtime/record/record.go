@@ -154,7 +154,7 @@ func (s *Record) PendingNotices() []core.PendingNotice {
 // dropQueued ends the messages that a Writer that stopped left queued: each
 // gets a message_dropped, so the Record never keeps a message that was accepted
 // and is resolved by nothing. The caller holds the lock.
-func (s *Record) dropQueued(why string) {
+func (s *Record) dropQueued(why core.DropWhy) {
 	for _, queued := range s.replay.queued {
 		header := s.header()
 		header.RunID = queued.RunID

@@ -6,6 +6,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -109,7 +110,7 @@ func (c *conversations) dropped() []timeline.Queued {
 func (cv *conversation) dropped() []timeline.Queued {
 	lost := cv.state().Dropped()
 	return slices.DeleteFunc(lost[min(cv.dismissed, len(lost)):], func(q timeline.Queued) bool {
-		return q.Text == "" && len(q.Files) == 0 && (q.Why == "queue_full" || q.Why == "too_large")
+		return q.Text == "" && len(q.Files) == 0 && (q.Why == string(core.RejectWhyQueueFull) || q.Why == string(core.RejectWhyTooLarge))
 	})
 }
 
@@ -124,17 +125,17 @@ func (a *App) clearDropped() {
 // droppedWhys are the words for why a queued message was dropped, by the
 // reason the runtime gives, which the person never sees.
 var droppedWhys = map[string]string{
-	"run_ended":      "the task ended first",
-	"commit_failed":  "saving failed",
-	"draining":       "the app was shutting down",
-	"writer_failed":  "saving failed",
-	"writer_gone":    "the conversation lost its connection",
-	"queue_full":     "too many messages were waiting",
-	"too_large":      "the text was too long",
-	"run_failed":     "the task failed",
-	"session_closed": "the conversation was closed",
-	"rewound":        "you went back to an earlier message",
-	"forked":         "a copy starts with an empty queue",
+	string(core.DropWhyRunEnded):      "the task ended first",
+	string(core.DropWhyCommitFailed):  "saving failed",
+	string(core.DropWhyDraining):      "the app was shutting down",
+	string(core.DropWhyWriterFailed):  "saving failed",
+	string(core.DropWhyWriterGone):    "the conversation lost its connection",
+	string(core.DropWhyQueueFull):     "too many messages were waiting",
+	string(core.RejectWhyTooLarge):    "the text was too long",
+	string(core.DropWhyRunFailed):     "the task failed",
+	string(core.DropWhySessionClosed): "the conversation was closed",
+	string(core.DropWhyRewound):       "you went back to an earlier message",
+	string(core.DropWhyForked):        "a copy starts with an empty queue",
 }
 
 // droppedText says how many queued messages were not sent, and why when all

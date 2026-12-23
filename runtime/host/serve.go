@@ -254,7 +254,7 @@ func (st *runState) queueWaiting(ctx context.Context, spec profile.AgentProfile,
 		// The messages that waited behind the first one wait in this Run's
 		// queues, in order, before anything new can reach them.
 		if rest := requeue(live, follow.rest); len(rest) > 0 {
-			dropQueued(live, rest, "queue_full")
+			dropQueued(live, rest, core.DropWhyQueueFull)
 		}
 	}
 }
@@ -270,7 +270,7 @@ func requeueNotices(live *core.Session, kept []core.PendingNotice) {
 		queued[i] = notice.Queued()
 	}
 	if rest := requeue(live, queued); len(rest) > 0 {
-		dropQueued(live, rest, "queue_full")
+		dropQueued(live, rest, core.DropWhyQueueFull)
 	}
 }
 
@@ -330,7 +330,7 @@ func (st *runState) dropUntakenFollow(live *core.Session, result core.RunResult)
 			return
 		}
 	}
-	dropQueued(live, []core.Queued{first}, "run_failed")
+	dropQueued(live, []core.Queued{first}, core.DropWhyRunFailed)
 }
 
 // dropFollow reports the messages a following Run was to take as dropped, with
@@ -346,7 +346,7 @@ func (st *runState) dropFollow(runCtx context.Context) {
 	}
 	st.followDropped = true
 	r := st.r
-	events := st.follow.dropped(models.SessionID(st.sessionID), "run_failed")
+	events := st.follow.dropped(models.SessionID(st.sessionID), core.DropWhyRunFailed)
 	if st.writer != nil {
 		writeCtx, cancel := persistContext(runCtx)
 		defer cancel()

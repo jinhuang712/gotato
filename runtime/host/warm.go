@@ -158,18 +158,18 @@ func (r *Runner) trimWarm() {
 		if victim == nil {
 			return
 		}
-		r.dropEntry(victim, "evicted")
+		r.dropEntry(victim, core.UnloadWhyEvicted)
 	}
 }
 
 // unloaded tells the Instance's subscribers that a Session left memory.
-func (r *Runner) unloaded(id, agent, why string) {
+func (r *Runner) unloaded(id, agent string, why core.UnloadWhy) {
 	r.notice(core.SessionUnloaded{Header: core.NewHeader(models.SessionID(id), "", 0), Why: why}, agent)
 }
 
 // dropAllWarm lets go of every warm copy, with why, canceling any idle
 // compaction first. An idle copy holds no Claim, so nothing is released.
-func (r *Runner) dropAllWarm(why string) {
+func (r *Runner) dropAllWarm(why core.UnloadWhy) {
 	for _, entry := range r.warm.Entries() {
 		r.dropEntry(entry, why)
 	}
@@ -177,7 +177,7 @@ func (r *Runner) dropAllWarm(why string) {
 
 // dropEntry cancels entry's idle compaction, waits for it to let go of the
 // Writer, and drops the copy, if it is still the cached one.
-func (r *Runner) dropEntry(entry *warm.Entry[*warmCopy], why string) {
+func (r *Runner) dropEntry(entry *warm.Entry[*warmCopy], why core.UnloadWhy) {
 	entry.CancelIdle()
 	r.recaps.drop(entry.ID)
 	if r.warm.Remove(entry) {
@@ -186,7 +186,7 @@ func (r *Runner) dropEntry(entry *warm.Entry[*warmCopy], why string) {
 }
 
 // expire is the TTL timer: the idle Session leaves memory.
-func (r *Runner) expire(entry *warm.Entry[*warmCopy]) { r.dropEntry(entry, "ttl") }
+func (r *Runner) expire(entry *warm.Entry[*warmCopy]) { r.dropEntry(entry, core.UnloadWhyTTL) }
 
 // holdWarm is called before a caller takes the Session lock. It cancels an
 // idle compaction of the Session, waits for it to finish, and keeps a new one
@@ -313,7 +313,7 @@ func (r *Runner) compactIdleLocked(ctx context.Context, entry *warm.Entry[*warmC
 func (r *Runner) dropStaleIdle(ctx context.Context, entry *warm.Entry[*warmCopy], writer *store.Writer) bool {
 	if stale, err := writer.Stale(ctx); err != nil || stale {
 		if ctx.Err() == nil && r.warm.Remove(entry) {
-			r.unloaded(entry.ID, entry.Agent, "taken_over")
+			r.unloaded(entry.ID, entry.Agent, core.UnloadWhyTakenOver)
 		}
 		return true
 	}
@@ -331,9 +331,9 @@ func (r *Runner) resumeIdle(ctx context.Context, entry *warm.Entry[*warmCopy], w
 		r.settle(writer, err)
 	}
 	if r.warm.Remove(entry) {
-		reason := "failed"
+		reason := core.UnloadWhyFailed
 		if lostRace(err) {
-			reason = "taken_over"
+			reason = core.UnloadWhyTakenOver
 		}
 		r.noteFailure(err, entry.ID, entry.Agent)
 		r.unloaded(entry.ID, entry.Agent, reason)
@@ -350,7 +350,7 @@ func (r *Runner) releaseIdle(ctx context.Context, entry *warm.Entry[*warmCopy], 
 	if releaseErr != nil || writer.Failed() != nil {
 		r.noteFailure(releaseErr, entry.ID, entry.Agent)
 		if r.warm.Remove(entry) {
-			r.unloaded(entry.ID, entry.Agent, "failed")
+			r.unloaded(entry.ID, entry.Agent, core.UnloadWhyFailed)
 		}
 	}
 }

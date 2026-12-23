@@ -66,7 +66,7 @@ func unloads(rec *testkit.EventRecorder) []string {
 	var out []string
 	for _, event := range rec.Events() {
 		if unloaded, ok := event.(core.SessionUnloaded); ok {
-			out = append(out, unloaded.Why)
+			out = append(out, string(unloaded.Why))
 		}
 	}
 	return out

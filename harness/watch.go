@@ -14,9 +14,6 @@ import (
 // watchBuffer is how many Events the watch of the Sessions may fall behind by.
 const watchBuffer = 1024
 
-// whyWithdrawn is the why of a queued message that a person took back.
-const whyWithdrawn = "withdrawn"
-
 // watchEvent selects only the Instance events observe consumes so high-volume
 // streaming deltas never fill or overflow the watch buffer.
 func watchEvent(event core.Event) bool {
@@ -75,7 +72,7 @@ func (h *Harness) observe(event core.Event) {
 		h.messageLeft(id, e.Message.ID, messageRead)
 	case core.MessageDropped:
 		fate := messageDropped
-		if e.Why == whyWithdrawn {
+		if e.Why == core.DropWhyWithdrawn {
 			// A person who takes a report out of the queue has settled it.
 			fate = messageRead
 		}

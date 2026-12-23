@@ -80,7 +80,7 @@ func (a *Session) withdraw(id models.MessageID) (models.Message, error) {
 	if !ok {
 		return models.Message{}, runtimeError(models.CodeInvalidState, "Withdraw", "the message does not wait", nil)
 	}
-	_ = a.dropAfterQueued(id, queued.source, "withdrawn", nil)
+	_ = a.dropAfterQueued(id, queued.source, DropWhyWithdrawn, nil)
 	return queued.message, nil
 }
 
@@ -101,18 +101,18 @@ func (a *Session) enqueueControl(ctx context.Context, message models.Message, op
 	if message.ID == "" {
 		message.ID = models.MessageID(nextID("message"))
 	}
-	reject := func(why string, err error) error {
+	reject := func(why RejectWhy, err error) error {
 		// [LIMITATION] the message_rejected is best effort: the caller already gets the error.
 		_ = a.write(ctx, MessageRejected{Header: a.nowHeader(), MessageID: message.ID, Source: source, Why: why})
 		return err
 	}
 	if err := controlSizeError(a.def.limits, message, operation); err != nil {
-		return reject("too_large", err)
+		return reject(RejectWhyTooLarge, err)
 	}
 	// The place is reserved before message_queued is written, so a message
 	// that is reported queued is never refused for want of room.
 	if !a.queue.reserve(kindOf(source)) {
-		return reject("queue_full", runtimeError(models.CodeLimitExceeded, operation, operation+" buffer is full", nil))
+		return reject(RejectWhyQueueFull, runtimeError(models.CodeLimitExceeded, operation, operation+" buffer is full", nil))
 	}
 	// The message is written as queued before it can be committed, so the
 	// Record never shows a commit with no queueing.
@@ -127,9 +127,9 @@ func (a *Session) enqueueControl(ctx context.Context, message models.Message, op
 	case sentControl:
 		return nil
 	case controlRunEnded:
-		return a.dropAfterQueued(message.ID, source, "run_ended", runtimeError(models.CodeInvalidState, operation, "the Run ended before the message was taken", nil))
+		return a.dropAfterQueued(message.ID, source, DropWhyRunEnded, runtimeError(models.CodeInvalidState, operation, "the Run ended before the message was taken", nil))
 	case controlSessionClosed:
-		return a.dropAfterQueued(message.ID, source, "session_closed", runtimeError(models.CodeSessionClosed, operation, "Session is closed", nil))
+		return a.dropAfterQueued(message.ID, source, DropWhySessionClosed, runtimeError(models.CodeSessionClosed, operation, "Session is closed", nil))
 	}
 	return nil
 }
@@ -195,7 +195,7 @@ func (a *Session) fillControl(queued control) controlOutcome {
 
 // dropAfterQueued closes a message_queued that was written and whose message
 // no queue took: it writes the message_dropped, and returns err.
-func (a *Session) dropAfterQueued(id models.MessageID, source MessageSource, why string, err error) error {
+func (a *Session) dropAfterQueued(id models.MessageID, source MessageSource, why DropWhy, err error) error {
 	// [LIMITATION] the message_dropped is best effort: the caller already gets err.
 	_ = a.write(context.Background(), MessageDropped{Header: a.nowHeader(), MessageID: id, Source: source, Why: why})
 	return err
@@ -285,7 +285,7 @@ func (a *Session) requeue(messages []Queued) (rest []Queued) {
 
 // dropQueued reports messages that will not run: a message_dropped Event for
 // each, with why.
-func (a *Session) dropQueued(messages []Queued, why string) {
+func (a *Session) dropQueued(messages []Queued, why DropWhy) {
 	for _, m := range messages {
 		// [LIMITATION] the message_dropped is best effort: nobody waits for it, and one the Journal refuses leaves its message_queued open in the Record.
 		_ = a.write(context.Background(), MessageDropped{Header: a.nowHeader(), MessageID: m.Message.ID, Source: m.Source, Why: why})
@@ -356,7 +356,7 @@ func (r *run) dropUncommitted(id models.MessageID, source MessageSource, taken *
 	if taken == nil {
 		return
 	}
-	r.s.stage(MessageDropped{Header: r.header(), MessageID: id, Source: source, Why: "commit_failed"})
+	r.s.stage(MessageDropped{Header: r.header(), MessageID: id, Source: source, Why: DropWhyCommitFailed})
 	taken.done()
 }
 
@@ -366,6 +366,6 @@ func (r *run) dropUncommitted(id models.MessageID, source MessageSource, taken *
 // inside the next Run.
 func (r *run) discardControl() {
 	for _, queued := range r.s.queue.drain(false) {
-		r.s.stage(MessageDropped{Header: r.header(), MessageID: queued.message.ID, Source: queued.source, Why: "run_ended"})
+		r.s.stage(MessageDropped{Header: r.header(), MessageID: queued.message.ID, Source: queued.source, Why: DropWhyRunEnded})
 	}
 }

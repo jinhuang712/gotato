@@ -179,7 +179,7 @@ func TestAWaitingMessageIsWithdrawn(t *testing.T) {
 	dropped := map[models.MessageID]string{}
 	for _, event := range seen.events() {
 		if e, ok := event.(MessageDropped); ok {
-			dropped[e.MessageID] = e.Why
+			dropped[e.MessageID] = string(e.Why)
 		}
 	}
 	if len(dropped) != 2 || dropped["steer"] != "withdrawn" || dropped["follow"] != "withdrawn" {

@@ -16,9 +16,6 @@ func init() {
 	}
 }
 
-// whyRewound is the why of a notice that a Rewind drops.
-const whyRewound = "rewound"
-
 // rewind takes the Record back to where it stood before the Run that the user
 // Message before started, or after the one that after started, and appends
 // the session_rewound Checkpoint that holds it. entries are the Record's whole
@@ -42,7 +39,7 @@ func (s *Record) rewind(entries []Entry, before, after models.MessageID, drop []
 	defer s.mu.Unlock()
 	for _, notice := range s.notices {
 		if !slices.ContainsFunc(notices, func(n core.PendingNotice) bool { return n.MessageID == notice.MessageID }) {
-			s.emit(core.MessageDropped{Header: s.header(), MessageID: notice.MessageID, Source: core.MessageSourceNotice, Why: whyRewound})
+			s.emit(core.MessageDropped{Header: s.header(), MessageID: notice.MessageID, Source: core.MessageSourceNotice, Why: core.DropWhyRewound})
 		}
 	}
 	s.messages, s.segments.used, s.segments.positions = then.messages, then.segments.used, then.segments.positions
@@ -121,7 +118,7 @@ func endsPart(entry Entry, sessionID string) (bool, error) {
 	}
 	event, err := entry.Event(models.SessionID(sessionID))
 	dropped, ok := event.(core.MessageDropped)
-	return ok && dropped.Why == whyRewound, err
+	return ok && dropped.Why == core.DropWhyRewound, err
 }
 
 // runStartOf returns the number of the last Entry before the Run that the user

@@ -121,7 +121,7 @@ func (a *Session) finishClose() {
 	if a.events.ownFeed {
 		// A Session that owns its Feed says it left, and ends its streams.
 		// A host's Feed outlives the Session, and the host closes it.
-		a.events.feed.publish(SessionUnloaded{Header: NewHeader(a.def.id, "", 0), Why: "close"})
+		a.events.feed.publish(SessionUnloaded{Header: NewHeader(a.def.id, "", 0), Why: UnloadWhyClose})
 		a.events.feed.Close()
 	}
 	a.life.doneOnce.Do(func() { close(a.life.done) })
@@ -134,7 +134,7 @@ func (a *Session) finishClose() {
 func (a *Session) dropLeftoverControl() {
 	for _, queued := range a.queue.seal() {
 		// [LIMITATION] the message_dropped is best effort: the Session is closing, and one the Journal refuses leaves its message_queued open in the Record.
-		_ = a.write(context.Background(), MessageDropped{Header: a.nowHeader(), MessageID: queued.message.ID, Source: queued.source, Why: "session_closed"})
+		_ = a.write(context.Background(), MessageDropped{Header: a.nowHeader(), MessageID: queued.message.ID, Source: queued.source, Why: DropWhySessionClosed})
 	}
 }
 
