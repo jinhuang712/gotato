@@ -41,6 +41,8 @@ func init() {
 	}
 	hostlink.Published = (*Session).published
 	hostlink.StatusOf = statusOf
+	hostlink.MaxNotices = func(limits Limits) int { return int(limits.withDefaults().MaxNotices) }
+	hostlink.SettleGrace = settleGrace
 
 	// The Feeds of a host and the options of its streams.
 	hostlink.NewFeed = newFeed

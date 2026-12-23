@@ -10,8 +10,8 @@
 // a function value the core sets in its init, in the way grpc-go's internal
 // package does. A package that uses one (host, testkit, record, compaction,
 // store) asserts its type once, when it is loaded, so a drift between the two
-// fails the first program that imports both instead of
-// a call in the middle of a Run:
+// fails the first program that imports both instead of a call in the middle of
+// a Run:
 //
 //	var withFeed = hostlink.WithFeed.(func(*core.Feed) core.SessionOption)
 //
@@ -48,7 +48,7 @@ var (
 	// identifier of the request that makes the Session run.
 	WithRequestID any
 	// WithDeferToolSets is func() core.SessionOption: NewSession skips resolving
-	// ToolSets so the first Run resolves them inside executeRun.
+	// ToolSets, and the first Run resolves them.
 	WithDeferToolSets any
 
 	// TakeQueued is func(*core.Session) []core.Queued: it removes and
@@ -84,6 +84,12 @@ var (
 	// StatusOf is func(models.ErrorCode) core.RunStatus: the status of a Run
 	// that a failure with the code ended.
 	StatusOf any
+	// MaxNotices is func(core.Limits) int: how many notices may wait in a
+	// Session of the Limits, whose zero fields are the defaults.
+	MaxNotices any
+	// SettleGrace is time.Duration: how long Prompt waits, after its ctx ends,
+	// for a Run that ignores it to settle.
+	SettleGrace any
 	// Published is func(*core.Session) uint64: how many Events the Session
 	// has published.
 	Published any
@@ -181,9 +187,10 @@ var (
 	DecodeTaskSpec any
 )
 
-// The calls of package record that only the host makes, as it sizes a warm
-// copy's tail and describes a live Session's Context. Each is nil until record
-// is loaded, and set by its init.
+// The calls of package record that are no part of its API: the host's, as it
+// rewinds, forks, clones, settles and inspects a Session, and the estimate of
+// Messages, which compaction takes too. Each is nil until record is loaded, and
+// set by its init.
 var (
 	// EstimateTokens is func([]models.Message) int: the bytes the model
 	// reads of the Messages, over 4. Package compaction sizes its budgets with

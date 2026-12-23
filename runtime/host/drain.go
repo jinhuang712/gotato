@@ -11,8 +11,8 @@ import (
 
 // drainStopWait is how long Drain waits, after its ctx ended and it stopped the
 // Runs, for them to settle: a Run that ignores its ctx returns from Prompt after
-// 5 seconds, and its end is written within the bound of a store write (writeTimeout).
-var drainStopWait = 5*time.Second + writeTimeout
+// settleGrace, and its end is written within the bound of a store write.
+var drainStopWait = settleGrace + writeTimeout
 
 // stopWait returns drainStopWait, or the value a test set.
 func (r *Runner) stopWait() time.Duration {
@@ -32,35 +32,31 @@ func (r *Runner) stopAll() {
 
 // Drain stops this Instance in order, so a deploy loses no work:
 //
-//  1. its Liveness row says draining, so every Instance can see it;
-//  2. Draining reports true, so /readyz answers 503, and the Runner admits
+//  1. Draining reports true, so /readyz answers 503, and the Runner admits
 //     no new Run and takes no Session over from another Instance
 //     (ErrDraining); creating or forking a Session activates nothing, so it
 //     still works;
+//  2. its Liveness row says draining, so every Instance can see it;
 //  3. every Run in flight finishes, is saved, and releases its Session; so
 //     does every Compact, Notice, SetToolActive and DeleteSession in flight.
-//
-// Draining reports true from the first moment of Drain, before the write of
-// the row, so that no Run is admitted while a slow store takes it.
 //
 // Drain waits for the Runs at most Config.DrainTimeout (DefaultDrainTimeout,
 // ten seconds, when it is zero), or until ctx ends, whichever comes first.
 //
-// When that time ends first, the Runs still going are stopped, saved and released,
-// and each returns with a Reconnect once every Run of the drain has settled;
-// Drain then returns that context's error (context.DeadlineExceeded when the
-// timeout ended it). It waits for them at most drainStopWait after
-// ctx ended (the time a Run needs to settle and write its end), so that a tool
-// that ignores its context cannot hold Drain for good; the Run goes on
-// settling in the background, and its Session is fenced by the next Claim if it
-// is not saved. A Run that cannot be saved in time is fenced by the next Claim
-// anyway. The Runner keeps renewing its row while it drains;
-// call Close afterwards to remove it. A signal handler or an endpoint of your
-// own calls Drain.
+// When that time ends first, the Runs still going are stopped, saved and
+// released, and each returns with a Reconnect once every Run of the drain has
+// settled; Drain then returns that context's error (context.DeadlineExceeded
+// when the timeout ended it). It waits for them no longer than a Run needs to
+// settle and write its end, so that a tool that ignores its context cannot hold
+// Drain for good; the Run goes on settling in the background, and its Session is
+// fenced by the next Claim if it is not saved.
+//
+// The Runner keeps renewing its row while it drains; call Close afterwards to
+// remove it. A signal handler or an endpoint of your own calls Drain.
 func (r *Runner) Drain(ctx context.Context) error {
-	// Draining comes first: the write of the row can take as long as the
-	// store does, and a Run admitted meanwhile would start on an Instance
-	// that other Instances already see leaving.
+	// The write of the row can take as long as the store does, and a Run admitted
+	// meanwhile would start on an Instance that other Instances already see
+	// leaving.
 	drained, first := r.runs.Drain()
 	var markErr error
 	if first {
@@ -72,12 +68,11 @@ func (r *Runner) Drain(ctx context.Context) error {
 		waitCtx, cancel = context.WithTimeout(ctx, r.drainTimeout)
 		defer cancel()
 	}
+	var waitErr error
 	select {
 	case <-drained:
-		r.dropAllWarm(core.UnloadWhyDrain)
-		r.endStreams()
-		return markErr
 	case <-waitCtx.Done():
+		waitErr = waitCtx.Err()
 		r.stopAll()
 		stopped, cancelStop := clock.After(r.clock, r.stopWait())
 		defer cancelStop()
@@ -86,8 +81,29 @@ func (r *Runner) Drain(ctx context.Context) error {
 		// [LIVENESS] a Run that ignores its stop would hold Drain for good.
 		case <-stopped:
 		}
-		r.dropAllWarm(core.UnloadWhyDrain)
-		r.endStreams()
-		return errors.Join(markErr, waitCtx.Err())
 	}
+	r.dropAllWarm(core.UnloadWhyDrain)
+	r.endStreams()
+	return errors.Join(markErr, waitErr)
+}
+
+// Close removes this Runner's Liveness row, so other Instances take its
+// Sessions over at once instead of waiting for the row to expire, and the
+// store keeps nothing of this Instance. Call it after Drain. A closed Runner
+// writes nothing more, so its row never comes back. A Run still going fails on
+// its next write, and a paused one is stopped. Closing twice is a no-op.
+func (r *Runner) Close(ctx context.Context) error {
+	// The Instance's stream ends: its subscribers read what is queued, and
+	// then io.EOF.
+	defer r.feeds.instance.Close()
+	// [LIVENESS] a paused Run makes no write that would fail, so it would wait for a resume that never comes; pauseMu drains any pause or resume in flight before closed takes effect and stopPaused scans.
+	r.pauseMu.Lock()
+	r.closed.Store(true)
+	r.pauseMu.Unlock()
+	call(r.hooks.closing)
+	r.stopPaused()
+	// Warm Sessions hold no Claim, so letting them go writes nothing.
+	r.warm.Close()
+	r.dropAllWarm(core.UnloadWhyClosed)
+	return r.instance.Close(ctx)
 }

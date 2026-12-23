@@ -59,8 +59,8 @@ type NoticeResult struct {
 // waits the same way. The Session's queue is bounded by Limits.MaxNotices
 // of its Agent.
 func (r *Runner) Notice(ctx context.Context, request NoticeRequest) (NoticeResult, error) {
-	if problem := request.problem(); problem != "" {
-		return NoticeResult{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: "+problem))
+	if err := request.validate(); err != nil {
+		return NoticeResult{}, err
 	}
 	if r.Draining() {
 		return NoticeResult{}, ErrDraining
@@ -72,21 +72,24 @@ func (r *Runner) Notice(ctx context.Context, request NoticeRequest) (NoticeResul
 	return NoticeResult{SessionID: request.SessionID, Number: number, MessageID: string(id)}, nil
 }
 
-// problem is why no notice can be made of the request, or "".
-func (request NoticeRequest) problem() string {
+// validate refuses a request no notice can be made of.
+func (request NoticeRequest) validate() error {
+	problem := ""
 	switch {
 	case strings.TrimSpace(request.SessionID) == "":
-		return "session ID is required"
+		problem = "session ID is required"
 	case strings.TrimSpace(request.Kind) == "":
-		return "notice kind is required"
+		problem = "notice kind is required"
 	case !text.IsTagName(request.Kind):
-		return "notice kind holds a character other than a letter, a digit, _ or -"
+		problem = "notice kind holds a character other than a letter, a digit, _ or -"
 	case core.ReservedNoticeKind(request.Kind):
-		return "notice kind " + request.Kind + " is reserved"
+		problem = "notice kind " + request.Kind + " is reserved"
 	case strings.TrimSpace(request.Text) == "":
-		return "notice text is required"
+		problem = "notice text is required"
+	default:
+		return nil
 	}
-	return ""
+	return notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: "+problem))
 }
 
 // writeNotice queues the notice with the Run that is going on this Instance,
@@ -145,39 +148,33 @@ func (r *Runner) noticeBetweenRuns(ctx context.Context, request NoticeRequest) (
 // noticeLimit is how many notices may wait in the Session: its Agent's limit,
 // and the default for an Agent that is not known.
 func (c *claimed) noticeLimit(ctx context.Context) (int, error) {
-	limit := int(core.DefaultLimits().MaxNotices)
 	spec, err := c.agentProfile(ctx)
-	switch {
-	case errors.Is(err, ErrUnknownAgent):
-	case err != nil:
+	if err != nil && !errors.Is(err, ErrUnknownAgent) {
 		return 0, err
-	case spec.Limits != nil && spec.Limits.MaxNotices > 0:
-		limit = int(spec.Limits.MaxNotices)
 	}
-	return limit, nil
+	if spec.Limits == nil {
+		return maxNotices(core.Limits{}), nil
+	}
+	return maxNotices(*spec.Limits), nil
 }
 
 // writeNoticeQueued writes the notice_queued Event of a notice, unless the
 // Session already holds limit notices, and returns the Event's number.
 func writeNoticeQueued(ctx context.Context, writer *store.Writer, request NoticeRequest, id models.MessageID, limit int) (uint64, error) {
-	var written []core.Event
-	var err error
-	switch {
-	case len(writer.Record().PendingNotices()) >= limit:
-		err = notRunError(models.ErrorOf(models.CodeLimitExceeded, "host: the notice queue is full"))
-	default:
-		written, err = writer.Write(ctx, []core.Event{core.NoticeQueued{
-			Header:    sessionHeader(request.SessionID),
-			MessageID: id, NoticeKind: request.Kind, Source: models.NoticeSourceService, Text: request.Text,
-		}})
+	if len(writer.Record().PendingNotices()) >= limit {
+		return 0, notRunError(models.ErrorOf(models.CodeLimitExceeded, "host: the notice queue is full"))
 	}
-	var number uint64
+	// The Writer returns the Event with the number it stored it under.
+	written, err := writer.Write(ctx, []core.Event{core.NoticeQueued{
+		Header:    sessionHeader(request.SessionID),
+		MessageID: id, NoticeKind: request.Kind, Source: models.NoticeSourceService, Text: request.Text,
+	}})
 	for _, event := range written {
 		if queued, ok := event.(core.NoticeQueued); ok {
-			number = queued.Number
+			return queued.Number, err
 		}
 	}
-	return number, err
+	return 0, err
 }
 
 // splitNotices separates the notices from the other messages a Run left.
