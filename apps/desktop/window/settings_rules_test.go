@@ -38,6 +38,9 @@ func (d *fakeDaemon) SetExperimental(_ context.Context, c contract.SetExperiment
 
 // turn notes a switch the person turned, and does it unless the fake refuses.
 func (f *fakeRules) turn(what string, do func()) error {
+	if f.gate != nil {
+		<-f.gate
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.turned = append(f.turned, what)

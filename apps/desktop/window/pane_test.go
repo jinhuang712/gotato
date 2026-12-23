@@ -22,7 +22,7 @@ func openPanes(a *App) []pane {
 	if a.panes.inspection.Peek() != (inspectionTarget{}) {
 		open = append(open, paneContext)
 	}
-	if a.spaces.target.Peek() != (wsTarget{}) {
+	if a.spaces.page.Peek() != nil {
 		open = append(open, paneWorkspace)
 	}
 	if a.search.shown.Peek() {
@@ -34,7 +34,7 @@ func openPanes(a *App) []pane {
 // showOnly leaves the pane it keeps as it was, closes each other, and changes
 // nothing else of the window.
 func TestShowOnlyClosesEveryOtherPane(t *testing.T) {
-	context, space := inspectionTarget{card: cardContext, item: "m1"}, wsTarget{id: "taxes"}
+	context := inspectionTarget{card: cardContext, item: "m1"}
 	for keep, want := range map[pane][]pane{
 		paneBody:      nil,
 		paneSettings:  {paneSettings},
@@ -47,8 +47,9 @@ func TestShowOnlyClosesEveryOtherPane(t *testing.T) {
 		a.panes.settingsShown.Set(true)
 		a.panes.settingsPage.Set(pageKeymap)
 		a.panes.inspection.Set(context)
-		a.spaces.target.Set(space)
-		a.spaces.edit.name.Set("Taxes 2026")
+		space := a.spaces.newPage("taxes")
+		space.name.Set("Taxes 2026")
+		a.spaces.page.Set(space)
 		a.search.shown.Set(true)
 		a.search.text.Set("chat.go")
 		a.room.overviewShown.Set(true)
@@ -64,10 +65,10 @@ func TestShowOnlyClosesEveryOtherPane(t *testing.T) {
 		if keep == paneContext && a.panes.inspection.Peek() != context {
 			t.Errorf("the inspection kept is of %+v", a.panes.inspection.Peek())
 		}
-		if keep == paneWorkspace && a.spaces.target.Peek() != space {
-			t.Errorf("the Workspace kept is %+v", a.spaces.target.Peek())
+		if keep == paneWorkspace && a.spaces.page.Peek() != space {
+			t.Errorf("the Workspace kept is %+v", a.spaces.page.Peek())
 		}
-		if a.panes.settingsPage.Peek() != pageKeymap || a.spaces.edit.name.Peek() != "Taxes 2026" || a.search.text.Peek() != "chat.go" {
+		if a.panes.settingsPage.Peek() != pageKeymap || space.name.Peek() != "Taxes 2026" || a.search.text.Peek() != "chat.go" {
 			t.Errorf("keeping %v changed what a pane holds", keep)
 		}
 		if !a.room.overviewShown.Peek() || !a.find.open.Peek() || !a.picker.modelOpen.Peek() || a.convs.selected.Peek() != "s1" || a.draft.Peek() != "a draft" {
@@ -83,7 +84,7 @@ func TestShowOnlyOfClosedPanesWakesNothing(t *testing.T) {
 	woken := 0
 	ui.NewTester(func() {
 		ui.WatchFunc(func() []any {
-			return []any{a.panes.settingsShown.Get(), a.panes.inspection.Get(), a.spaces.target.Get(), a.search.shown.Get()}
+			return []any{a.panes.settingsShown.Get(), a.panes.inspection.Get(), a.spaces.page.Get(), a.search.shown.Get()}
 		}, func(_, _ []any) { woken++ }, nil)
 	}, rigWidth, rigHeight).Frame()
 	woken = 0
@@ -274,12 +275,12 @@ func TestAWorkspaceViewOpensAfresh(t *testing.T) {
 		"another Workspace":  func() { r.app.spaces.open("garden") },
 		"by way of Settings": func() { r.app.ToggleSettings(); r.app.spaces.open("taxes") },
 	} {
-		r.app.spaces.open("taxes")
-		r.app.spaces.edit.naming.Set(true)
-		r.app.spaces.edit.confirm.Set(true)
+		before := r.app.spaces.open("taxes")
+		before.naming.Set(true)
+		before.confirm.Set(true)
 		again()
 		r.wantPane(name, paneWorkspace)
-		if e := &r.app.spaces.edit; e.naming.Peek() || e.confirm.Peek() {
+		if e := r.app.spaces.page.Peek(); e.naming.Peek() || e.confirm.Peek() {
 			t.Errorf("%s: the view opens on an edit of the one before", name)
 		}
 	}

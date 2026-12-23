@@ -34,10 +34,11 @@ const (
 func (k *keptRules) rulesPage() {
 	a := k.a
 	a.pageTitle(pageRules)
-	a.pageProblems([]*ui.Signal[string]{k.loadError, k.problem}, k.rulesProblems)
+	f := a.newForm()
+	a.pageProblems([]*ui.Signal[string]{k.loadError, f.problem}, k.rulesProblems)
 	ui.Column().Style(s.Margin(settingsRowInset, 0, 0, 0), s.Gap(settingsGroupGap)).Children(func() {
 		a.plainBlock("rules-settings", func() {
-			k.suggestRow()
+			k.suggestRow(f)
 			a.askButton("rules-ask", iconCompose, rulesAsk, func() { a.askAgent(rulesDraftText) })
 		})
 		ui.Show(k.none, func() {
@@ -47,7 +48,7 @@ func (k *keptRules) rulesPage() {
 				})
 			})
 		})
-		ui.For(func() []string { return rulePlaces(k.Get().Rules) }, func(dir string) string { return dir }, k.placeRules)
+		ui.For(func() []string { return rulePlaces(k.Get().Rules) }, func(dir string) string { return dir }, func(dir string) { k.placeRules(dir, f) })
 	})
 }
 
@@ -83,7 +84,7 @@ func (k *keptRules) shortIn(text string) string {
 }
 
 // suggestRow builds the switch that lets the Agent suggest rules.
-func (k *keptRules) suggestRow() {
+func (k *keptRules) suggestRow(f *form) {
 	a := k.a
 	ui.Row().Style(s.Padding(gapLoose, rowEnd, gapLoose, rowStart), s.Gap(rowGap), s.Align(s.Center), s.TextColor(a.look.text2)).Children(func() {
 		a.askIcon(iconChat)
@@ -94,7 +95,7 @@ func (k *keptRules) suggestRow() {
 			})
 			ui.Text("/remember turns what you said into rules, and each waits for your approval").Style(s.FontSize(sizeCaption))
 		})
-		k.turnSwitch(suggestSwitch, "Suggest rules", k.suggests, k.turnSuggest)
+		k.turnSwitch(suggestSwitch, "Suggest rules", k.suggests, func(on bool) { k.turnSuggest(f, on) })
 	})
 }
 
@@ -146,7 +147,7 @@ func (k *keptRules) headOf(dir string) placeHead {
 }
 
 // placeRules builds the rules of the place dir under its name.
-func (k *keptRules) placeRules(dir string) {
+func (k *keptRules) placeRules(dir string, f *form) {
 	a := k.a
 	ui.Column().Style(s.Gap(partHeadGap)).Children(func() {
 		ui.DynamicOn(func() placeHead { return k.headOf(dir) }, func(h placeHead) {
@@ -156,13 +157,13 @@ func (k *keptRules) placeRules(dir string) {
 				}
 			})
 		})
-		a.plainBlock("rules-of-"+dir, func() { k.ruleRows(dir) })
+		a.plainBlock("rules-of-"+dir, func() { k.ruleRows(dir, f) })
 	})
 }
 
 // ruleRows builds the rules of the place dir, a row each.
-func (k *keptRules) ruleRows(dir string) {
-	ui.For(func() []string { return ruleFiles(k.Get().Rules, dir) }, func(path string) string { return path }, k.keptRule)
+func (k *keptRules) ruleRows(dir string, f *form) {
+	ui.For(func() []string { return ruleFiles(k.Get().Rules, dir) }, func(path string) string { return path }, func(path string) { k.keptRule(path, f) })
 }
 
 // nearOf is the name of the folder that holds the place dir, when another
@@ -194,7 +195,7 @@ func ruleFiles(list []contract.AtomicRuleInfo, dir string) []string {
 
 // keptRule builds the row of the rule whose file is at path: what it says and
 // for which files, which a click opens, and its switch.
-func (k *keptRules) keptRule(path string) {
+func (k *keptRules) keptRule(path string, f *form) {
 	a := k.a
 	rule := func() contract.AtomicRuleInfo { return k.at(path) }
 	says := func() string { return ruleWords(rule().Body) }
@@ -218,6 +219,6 @@ func (k *keptRules) keptRule(path string) {
 				a.launchMark()
 			}
 		})
-		k.turnSwitch(path, ui.Untrack(says), func() bool { return rule().Enabled }, func(on bool) { k.turnRule(k.at(path), on) })
+		k.turnSwitch(path, ui.Untrack(says), func() bool { return rule().Enabled }, func(on bool) { k.turnRule(f, k.at(path), on) })
 	})
 }

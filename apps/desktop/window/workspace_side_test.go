@@ -146,8 +146,8 @@ func TestTheChevronFoldsAndTheNameOpens(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(r.tt)
-	if got := r.app.spaces.target.Peek(); got != (wsTarget{id: "taxes"}) {
-		t.Errorf("a click on the name opened %+v", got)
+	if !r.showsSpace("taxes") {
+		t.Errorf("a click on the name opened %+v", r.app.spaces.page.Peek())
 	}
 	r.wantSide("with the view open", "Taxes", "Sort the receipts", "Find the forms", "Boat", "Garden", "beta", "Zebra", "Old news", "alpha", "Fix login")
 }

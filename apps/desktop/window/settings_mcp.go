@@ -19,9 +19,8 @@ type mcpView struct {
 	// grouped.
 	usage *ui.Signal[bool]
 	by    *ui.Signal[int]
-	// problem is what the last change could not do, and loadError why the
-	// servers could not be read.
-	problem, loadError *ui.Signal[string]
+	// loadError is why the servers could not be read.
+	loadError *ui.Signal[string]
 	// changed counts the notices of a change of the servers.
 	changed *ui.Signal[uint64]
 }
@@ -33,7 +32,6 @@ func newMCPView(a *App) mcpView {
 		list:      newMirror(a.daemon, always(Backend.MCPServers), saidIn(loadError, "Could not load MCP servers")),
 		usage:     ui.NewSignal(false),
 		by:        ui.NewSignal(0),
-		problem:   ui.NewSignal(""),
 		loadError: loadError,
 		changed:   ui.NewSignal(uint64(0)),
 	}
@@ -53,10 +51,10 @@ const mcpAsk = "Set up with the agent"
 var iconMCPUsage = icon(`<path d="M2.5 2.5v11h11M5.5 7.5v3M9 3.5v7M12.5 6v4.5"/>`)
 
 // mcpPage groups the connections separately from the actions for the list.
-func (v *mcpView) mcpPage() {
+func (v *mcpView) mcpPage(f *form) {
 	a := v.a
 	a.pageTitle(pageMCP)
-	v.mcpProblems()
+	v.mcpProblems(f)
 	ui.Column().Style(s.Margin(settingsRowInset, 0, 0, 0), s.Gap(settingsGroupGap)).Children(func() {
 		ui.Dynamic(func() {
 			list := v.list.Get()
@@ -71,7 +69,7 @@ func (v *mcpView) mcpPage() {
 			}
 			a.settingsBlock("servers", func() {
 				for _, server := range list.Servers {
-					v.mcpRow(server)
+					v.mcpRow(server, f)
 				}
 			})
 			v.mcpActions(list)
@@ -107,6 +105,6 @@ func mcpDraft(file string) string {
 	return "Help me set up or change an MCP server in " + file + ". Ask what I want to connect or change first."
 }
 
-func (v *mcpView) mcpProblems() {
-	v.a.pageProblems([]*ui.Signal[string]{v.loadError, v.problem}, func() []string { return v.list.Get().Problems })
+func (v *mcpView) mcpProblems(f *form) {
+	v.a.pageProblems([]*ui.Signal[string]{v.loadError, f.problem}, func() []string { return v.list.Get().Problems })
 }

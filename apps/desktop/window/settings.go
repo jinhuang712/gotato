@@ -75,12 +75,13 @@ func (a *App) settingsSide() {
 func (a *App) settingsPageView(page int) {
 	if page == pageMCP {
 		ui.OnCleanup(func() { a.mcp.usage.Set(false) })
+		f := a.newForm()
 		ui.DynamicOn(a.mcp.usage.Get, func(usage bool) {
 			a.mcp.list.reload()
 			if usage {
-				a.settingsScroll(a.mcp.mcpContext)
+				a.settingsScroll(func() { a.mcp.mcpContext(f) })
 			} else {
-				a.settingsScroll(a.mcp.mcpPage)
+				a.settingsScroll(func() { a.mcp.mcpPage(f) })
 			}
 		})
 		return

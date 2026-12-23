@@ -153,8 +153,8 @@ func (m *modelsView) providerNote(p contract.ProviderInfo) {
 // what went wrong: the page's last problem with it, how its sign-in stands,
 // how it connects, or why to pick it. A binding that calls it follows them.
 func (m *modelsView) noteOf(p contract.ProviderInfo) (string, bool) {
-	if m.problemAt.Get() == p.ID && m.problem.Get() != "" {
-		return m.problem.Get(), true
+	if m.problemAt.Get() == p.ID && m.form.problem.Get() != "" {
+		return m.form.problem.Get(), true
 	}
 	if p.ID == contract.ProviderChatGPT {
 		switch m.signIn.state.Get() {
@@ -228,7 +228,7 @@ func (m *modelsView) providerMenu(p contract.ProviderInfo) {
 func (m *modelsView) openKey(id string) {
 	m.keyDraft.Set("")
 	m.keyOpen.Set(id)
-	m.fail("", "")
+	m.form.asks()
 }
 
 // keyField builds the masked field a provider's key is typed into, under its

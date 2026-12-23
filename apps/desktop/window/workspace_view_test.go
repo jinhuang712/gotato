@@ -33,6 +33,12 @@ func spaceView(t *testing.T, id string) *rig {
 	return r
 }
 
+// showsSpace reports whether the view of the named Workspace id is open.
+func (r *rig) showsSpace(id string) bool {
+	p := r.app.spaces.page.Peek()
+	return p != nil && p.id == id
+}
+
 // The view holds the name, the button that starts a conversation, the
 // folders with their paths written with a tilde, the rules, the skills of
 // the Workspace and of its folders without the global ones, and the way to

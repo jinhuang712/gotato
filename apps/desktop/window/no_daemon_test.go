@@ -16,11 +16,11 @@ func TestAChangeWithNoDaemonSaysWhy(t *testing.T) {
 	}{
 		"create a Workspace": {
 			func(a *App) {
-				a.spaces.openNew()
-				a.spaces.edit.name.Set("Site")
-				a.spaces.create()
+				p := a.spaces.openNew()
+				p.name.Set("Site")
+				a.spaces.create(p)
 			},
-			func(a *App) string { return sentence(a.spaces.edit.failed.Peek().text) }, "The Daemon did not start.",
+			func(a *App) string { return a.spaces.page.Peek().creating.problem.Peek() }, "The Daemon did not start.",
 		},
 		"stop a task": {
 			func(a *App) { a.tasks.stop("t1") },
@@ -39,7 +39,7 @@ func TestAChangeWithNoDaemonSaysWhy(t *testing.T) {
 		},
 		"refresh the catalog": {
 			func(a *App) { a.models.refreshCatalog() },
-			func(a *App) string { return a.models.problem.Peek() }, "The catalog could not be refreshed: " + why + ".",
+			func(a *App) string { return a.models.form.problem.Peek() }, "The catalog could not be refreshed: " + why + ".",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

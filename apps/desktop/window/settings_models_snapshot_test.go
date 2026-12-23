@@ -20,7 +20,7 @@ func modelsApp(set func(v *modelsView)) *App {
 		return c
 	})
 	a.sizes.ceilings.hear(sampleSizes())
-	set(&a.models)
+	set(a.models)
 	return a
 }
 
@@ -45,7 +45,8 @@ func TestSnapshotModelsPage(t *testing.T) {
 			v.providerSearch.text.Set("m")
 		},
 		"models-problem": func(v *modelsView) {
-			v.fail("openrouter", "The key could not be saved: the key file is read-only")
+			v.problemAt.Set("openrouter")
+			v.form.problem.Set("The key could not be saved: the key file is read-only")
 			v.modelSearch.open.Set(true)
 			v.modelSearch.text.Set("opus")
 		},

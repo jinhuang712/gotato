@@ -33,7 +33,7 @@ func (b *sidebar) spaceHead(it sideItem, top float32) {
 
 // spaceShows reports whether the view of a Workspace shows.
 func (b *sidebar) spaceShows(id string) func() bool {
-	return func() bool { return b.a.spaces.shows() && b.a.spaces.target.Get().id == id }
+	return func() bool { p := b.a.spaces.page.Get(); return p != nil && p.id == id }
 }
 
 // spaceLink builds the button over a Workspace's header, which opens its
@@ -85,16 +85,14 @@ func (b *sidebar) spaceMenu(head ui.Element, it sideItem) {
 		m.Item("New conversation here", ui.KeyN).Icon(iconCompose).OnClick(func() { a.startNewIn(it.path) })
 		m.Item("Open", ui.KeyO).Icon(menuLaunch).OnClick(func() { a.spaces.open(it.space) })
 		m.Item("Rename", ui.KeyR).Icon(iconEdit).OnClick(func() {
-			a.spaces.open(it.space)
 			if w, ok := a.spaces.byID(it.space); ok {
-				a.spaces.startRename(w)
+				a.spaces.open(it.space).startRename(w)
 			}
 		})
 		b.order.resetItem(m)
 		m.Separator()
 		m.Item("Delete", ui.KeyD).Danger(menuTrash).OnClick(func() {
-			a.spaces.open(it.space)
-			a.spaces.edit.confirm.Set(true)
+			a.spaces.open(it.space).confirm.Set(true)
 		})
 	})
 }

@@ -39,13 +39,12 @@ type keptRules struct {
 
 	// a is the App the rules are shown in.
 	a *App
-	// problem is what the last change could not do, and loadError why the rules
-	// could not be read.
-	problem, loadError *ui.Signal[string]
+	// loadError is why the rules could not be read.
+	loadError *ui.Signal[string]
 }
 
 func newKeptRules(a *App) keptRules {
-	k := keptRules{a: a, problem: ui.NewSignal(""), loadError: ui.NewSignal("")}
+	k := keptRules{a: a, loadError: ui.NewSignal("")}
 	k.mirror = newMirror(a.daemon, everyRule, saidIn(k.loadError, "Could not load the rules"))
 	return k
 }
@@ -76,18 +75,19 @@ func (k *keptRules) none() bool {
 func (k *keptRules) refreshRules() {
 	a := k.a
 	page := a.panes.settingsShown.Peek() && a.panes.settingsPage.Peek() == pageRules
-	if page || a.spaces.target.Peek().id != "" {
+	space := a.spaces.page.Peek()
+	if page || space != nil && space.id != "" {
 		k.reload()
 	}
 }
 
-// turnRule turns the rule r on or off in its file.
-func (k *keptRules) turnRule(r contract.AtomicRuleInfo, on bool) {
+// turnRule turns the rule r on or off in its file, as asked in f.
+func (k *keptRules) turnRule(f *form, r contract.AtomicRuleInfo, on bool) {
 	set := contract.SetRuleEnabled{Scope: r.Layer, Enabled: &on}
 	if r.Layer != contract.RuleScopeGlobal {
 		set.Workspace = r.Source
 	}
-	k.turn(change[rulesSaid]{key: r.Path, show: func(said rulesSaid) rulesSaid {
+	k.turn(f, change[rulesSaid]{key: r.Path, show: func(said rulesSaid) rulesSaid {
 		said.Rules = slices.Clone(said.Rules)
 		for i := range said.Rules {
 			if said.Rules[i].Path == r.Path {
@@ -103,9 +103,9 @@ func (k *keptRules) turnRule(r contract.AtomicRuleInfo, on bool) {
 	})
 }
 
-// turnSuggest lets the Agent suggest rules, or not.
-func (k *keptRules) turnSuggest(on bool) {
-	k.turn(change[rulesSaid]{key: suggestSwitch, show: func(said rulesSaid) rulesSaid {
+// turnSuggest lets the Agent suggest rules, or not, as asked in f.
+func (k *keptRules) turnSuggest(f *form, on bool) {
+	k.turn(f, change[rulesSaid]{key: suggestSwitch, show: func(said rulesSaid) rulesSaid {
 		said.features.Flags.Remember = on
 		return said
 	}, send: func(daemon Backend, ctx context.Context) error {
@@ -115,12 +115,12 @@ func (k *keptRules) turnSuggest(on bool) {
 }
 
 // turn makes the change of a switch, which concerns the conversations for which
-// holds is true. When the Daemon refuses it the page says why.
-func (k *keptRules) turn(c change[rulesSaid], holds func(*conversation) bool) {
-	k.problem.Set("")
+// holds is true. When the Daemon refuses it f says why.
+func (k *keptRules) turn(f *form, c change[rulesSaid], holds func(*conversation) bool) {
+	f.asks()
 	k.change(c, func(err error) {
 		if err != nil {
-			k.problem.Set(problemOf("The change could not be saved", err))
+			f.refused("The change could not be saved", err)
 			return
 		}
 		k.a.convs.settingsChanged(holds)

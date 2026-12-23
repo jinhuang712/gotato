@@ -29,34 +29,33 @@ func paths(folders []contract.WorkspaceFolder) []string {
 	return out
 }
 
-// folderSource is the source of the folders of the Workspace id.
-func (s *spaceState) folderSource(id string, info *ui.Memo[contract.WorkspaceInfo]) folderSource {
+// folderSource is the source of the folders of the Workspace of p.
+func (s *spaceState) folderSource(p *spacePage, info *ui.Memo[contract.WorkspaceInfo]) folderSource {
 	return folderSource{
 		list: func() []contract.WorkspaceFolder { return info.Get().Folders },
 		set: func(list []string) {
-			s.change(id, contract.ChangeWorkspace{Folders: &list}, partFolders)
+			s.change(p.id, contract.ChangeWorkspace{Folders: &list}, p.binding, "The folders could not be changed")
 		},
 	}
 }
 
 // draftSource is the source of the folders of a Workspace not yet made.
-func (s *spaceState) draftSource() folderSource {
-	e := &s.edit
+func draftSource(p *spacePage) folderSource {
 	return folderSource{
 		list: func() []contract.WorkspaceFolder {
 			var out []contract.WorkspaceFolder
-			for _, p := range e.folders.Get() {
+			for _, p := range p.folders.Get() {
 				out = append(out, contract.WorkspaceFolder{Path: p})
 			}
 			return out
 		},
-		set: func(list []string) { e.folders.Set(list) },
+		set: p.folders.Set,
 	}
 }
 
 // foldersSection builds the folders a Workspace binds, and under them the
 // button that adds one.
-func (s *spaceState) foldersSection(src folderSource) {
+func (s *spaceState) foldersSection(p *spacePage, src folderSource) {
 	s.a.section("Folders", func() {
 		ui.Column().Style(style.Gap(gapTight)).Children(func() {
 			ui.Dynamic(func() {
@@ -69,7 +68,7 @@ func (s *spaceState) foldersSection(src folderSource) {
 					s.folderRow(f, src)
 				}
 			})
-			s.failLine(partFolders)
+			s.failLine(p.binding)
 			if s.a.cfg.PickFolder != nil {
 				s.addFolderButton(src)
 			}

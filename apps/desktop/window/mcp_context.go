@@ -61,7 +61,7 @@ const (
 )
 
 // mcpContext replaces the list so even long tool names have their own space.
-func (v *mcpView) mcpContext() {
+func (v *mcpView) mcpContext(f *form) {
 	a := v.a
 	ui.Row().Style(s.Height(controlHeight), s.Align(s.Center), s.Gap(gapLoose), s.Margin(0, 0, settingsTitleGap, 0)).Children(func() {
 		a.iconButton("mcp-back", iconLeft, "Back to MCP servers").OnClick(func() { v.usage.Set(false) })
@@ -73,7 +73,7 @@ func (v *mcpView) mcpContext() {
 			}
 		})
 	})
-	v.mcpProblems()
+	v.mcpProblems(f)
 	ui.Dynamic(func() {
 		usage := estimateMCP(v.list.Get())
 		v.mcpTotal(usage, a.picker.windowTokens())

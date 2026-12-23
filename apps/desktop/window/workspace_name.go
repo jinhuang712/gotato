@@ -16,31 +16,29 @@ const spaceNameHeight = 34
 
 // name builds the Workspace's name in the size of a page's title. A
 // click turns it into a field.
-func (s *spaceState) name(info *ui.Memo[contract.WorkspaceInfo]) {
+func (s *spaceState) name(p *spacePage, info *ui.Memo[contract.WorkspaceInfo]) {
 	ui.ButtonBase().Key("name").Tooltip("Rename").
 		Style(style.Height(spaceNameHeight), style.Padding(0, padControl, 0, padControl), style.Margin(0, 0, 0, -padControl),
 			style.Radius(radiusControl), style.Align(style.Center), style.AlignSelf(style.Start), style.MaxWidth(style.Fill), ground).
 		Children(func() {
 			ui.Text(func() string { return info.Get().Name }).Style(style.FontSize(pageTitleSize), style.FontWeight(style.Weight(weightMedium)), style.SingleLine(true), style.MinWidth(0))
 		}).
-		OnClick(func() { s.startRename(info.Peek()) })
+		OnClick(func() { p.startRename(info.Peek()) })
 }
 
 // startRename turns the name into a field that holds it.
-func (s *spaceState) startRename(w contract.WorkspaceInfo) {
-	e := &s.edit
-	e.failed.Set(spaceFail{})
-	e.name.Set(w.Name)
-	e.fresh = true
-	e.naming.Set(true)
+func (p *spacePage) startRename(w contract.WorkspaceInfo) {
+	p.renaming.asks()
+	p.name.Set(w.Name)
+	p.selectName = true
+	p.naming.Set(true)
 }
 
 // nameField builds the field a Workspace's name is typed in, in the size of
 // the name: Enter and Escape are given to enter and escape, and leaving the
 // field to leave. It takes the focus as it shows.
-func (s *spaceState) nameField(enter func(text string), escape func(), leave func(text string)) *ui.TextInputElement {
-	e := &s.edit
-	field := ui.TextInputBase(e.name).Placeholder("Name")
+func (s *spaceState) nameField(p *spacePage, enter func(text string), escape func(), leave func(text string)) *ui.TextInputElement {
+	field := ui.TextInputBase(p.name).Placeholder("Name")
 	field.OnTextKey(func(k ui.TextKey) bool {
 		switch {
 		case k.Key == ui.KeyEnter && k.Mods == 0:
@@ -56,38 +54,37 @@ func (s *spaceState) nameField(enter func(text string), escape func(), leave fun
 		Style(style.FontSize(pageTitleSize), style.FontWeight(style.Weight(weightMedium)), style.Height(spaceNameHeight), style.Padding(0, padControl, 0, padControl),
 			style.Margin(0, 0, 0, -padControl), style.Radius(radiusControl), style.Background(s.a.look.fill), style.PlaceholderColor(s.a.look.muted), style.MinWidth(0)).
 		OnFocus(func(on bool) {
-			if on && e.fresh {
-				e.fresh = false
-				field.SetTextSelection(0, len([]rune(e.name.Peek())))
+			if on && p.selectName {
+				p.selectName = false
+				field.SetTextSelection(0, len([]rune(p.name.Peek())))
 			}
 		}).
-		OnFocusLeave(func() { leave(e.name.Peek()) }).
+		OnFocusLeave(func() { leave(p.name.Peek()) }).
 		AutoFocus()
 	return field
 }
 
 // renameField builds the name of a Workspace as a field: Enter or leaving
 // it keeps the name, Escape takes the edit back.
-func (s *spaceState) renameField(id string) {
-	e := &s.edit
+func (s *spaceState) renameField(p *spacePage) {
 	keep := func(text string) {
-		if e.naming.Peek() {
-			s.keepName(id, text)
+		if p.naming.Peek() {
+			s.keepName(p, text)
 		}
 	}
-	s.nameField(keep, func() { e.naming.Set(false) }, keep)
+	s.nameField(p, keep, func() { p.naming.Set(false) }, keep)
 }
 
 // keepName ends the edit of the name and sends it to the Daemon, unless
 // it is blank or the same.
-func (s *spaceState) keepName(id, text string) {
+func (s *spaceState) keepName(p *spacePage, text string) {
 	name := strings.TrimSpace(text)
-	s.edit.naming.Set(false)
-	w, ok := s.byID(id)
+	p.naming.Set(false)
+	w, ok := s.byID(p.id)
 	if !ok || name == "" || name == w.Name {
 		return
 	}
-	s.change(id, contract.ChangeWorkspace{Name: &name}, partName)
+	s.change(p.id, contract.ChangeWorkspace{Name: &name}, p.renaming, "The Workspace could not be renamed")
 }
 
 // expand writes a path of a Workspace's folder in full: "~/" is the home

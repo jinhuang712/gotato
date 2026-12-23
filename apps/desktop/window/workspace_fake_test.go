@@ -30,10 +30,20 @@ type fakeSpaces struct {
 	removed []string
 	reads   int
 	// refuse is the reason the fake refuses every change and every new
-	// Workspace with, when set; gate holds each change until it is closed or
-	// sent to.
+	// Workspace with, when set; gate holds each change, each new Workspace and
+	// each removal until it is closed or sent to.
 	refuse string
 	gate   chan struct{}
+}
+
+// wait waits at the gate, when there is one.
+func (f *fakeSpaces) wait() {
+	f.mu.Lock()
+	gate := f.gate
+	f.mu.Unlock()
+	if gate != nil {
+		<-gate
+	}
 }
 
 // setTaxRules sets the text of the rules of the Workspace "taxes", as the Agent
@@ -77,6 +87,7 @@ func (d *fakeDaemon) Workspaces(context.Context) (contract.WorkspaceList, error)
 
 func (d *fakeDaemon) NewWorkspace(_ context.Context, w contract.NewWorkspace) (contract.WorkspaceInfo, error) {
 	f := &d.spaces
+	f.wait()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.made = append(f.made, w)
@@ -93,13 +104,8 @@ func (d *fakeDaemon) NewWorkspace(_ context.Context, w contract.NewWorkspace) (c
 
 func (d *fakeDaemon) ChangeWorkspace(_ context.Context, id string, c contract.ChangeWorkspace) (contract.WorkspaceInfo, error) {
 	f := &d.spaces
-	f.mu.Lock()
-	gate := f.gate
-	f.changes = append(f.changes, spaceChange{id, c})
-	f.mu.Unlock()
-	if gate != nil {
-		<-gate
-	}
+	f.set(func(f *fakeSpaces) { f.changes = append(f.changes, spaceChange{id, c}) })
+	f.wait()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for i := range f.list {
@@ -134,6 +140,7 @@ func (d *fakeDaemon) ChangeWorkspace(_ context.Context, id string, c contract.Ch
 
 func (d *fakeDaemon) RemoveWorkspace(_ context.Context, id string) error {
 	f := &d.spaces
+	f.wait()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.removed = append(f.removed, id)

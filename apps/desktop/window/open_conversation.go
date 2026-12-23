@@ -1,5 +1,7 @@
 package window
 
+import "github.com/egoist/mygo/ui"
+
 // NewConversation opens an empty conversation. It is what the menu's New
 // Conversation does.
 func (a *App) NewConversation() { a.startNew() }
@@ -28,4 +30,18 @@ func (a *App) choose(id string) {
 	a.picker.pickedEffort.Set("")
 	a.convs.followNow(id)
 	a.convs.selected.Set(id)
+}
+
+// standpoint is where the person stands in the window: what shows under the
+// header, and the conversation, or which of the new ones.
+type standpoint struct {
+	pane         pane
+	conversation string
+	started      int
+}
+
+// stands is where the person stands now. An answer moves only a person who
+// still stands where they asked.
+func (a *App) stands() standpoint {
+	return standpoint{ui.Untrack(a.panes.shown), a.convs.selected.Peek(), a.started.Peek()}
 }

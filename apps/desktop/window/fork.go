@@ -32,7 +32,8 @@ func (a *App) forkWhole(id string) {
 }
 
 // fork opens a second conversation that holds what stood in the one given
-// before a message, or all of it with none, and then runs then. Why it could
+// before a message, or all of it with none, and then runs then. A person who
+// went elsewhere meanwhile stays there and finds it in the list. Why it could
 // not goes to problem.
 func (a *App) fork(id, before string, problem *ui.Signal[string], then func()) {
 	if a.forking {
@@ -40,6 +41,7 @@ func (a *App) fork(id, before string, problem *ui.Signal[string], then func()) {
 		return
 	}
 	a.forking = true
+	asked := a.stands()
 	ask(a.daemon, func(daemon Backend, ctx context.Context) (contract.SessionInfo, error) {
 		return daemon.Fork(ctx, id, contract.Fork{Before: before})
 	}, func(info contract.SessionInfo, err error) {
@@ -49,6 +51,9 @@ func (a *App) fork(id, before string, problem *ui.Signal[string], then func()) {
 			return
 		}
 		a.convs.add(info)
+		if a.stands() != asked {
+			return
+		}
 		a.draft.stayHere()
 		a.open(info.ID)
 		then()

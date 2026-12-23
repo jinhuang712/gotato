@@ -142,7 +142,7 @@ type App struct {
 	// search is the search of every conversation.
 	search searching
 	// models is the state of the Models page of Settings.
-	models modelsView
+	models *modelsView
 	// mcp is the MCP servers page.
 	mcp mcpView
 	// sizes is past which size conversations are compacted.

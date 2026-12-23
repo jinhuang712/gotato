@@ -2,7 +2,6 @@ package window
 
 import (
 	"cmp"
-	"context"
 	"slices"
 	"strings"
 
@@ -11,31 +10,17 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// wsTarget is what the Workspace view shows: the named Workspace of an ID,
-// or one that is yet to be made. The zero wsTarget is no view.
-type wsTarget struct {
-	id    string
-	draft bool
-}
-
 // spaceState is what the window knows of the named Workspaces: the list the
 // Daemon gave, the view that shows one, and what the person typed into it.
 type spaceState struct {
 	a *App
 	// list is the Daemon's list, by name.
 	list *mirror[contract.WorkspaceList]
-	// target is what the view shows, skills the skills of the shown
-	// Workspace and of its folders, and edit what the person is doing in
-	// the view.
-	target *ui.Signal[wsTarget]
-	skills *ui.Signal[[]contract.SkillInfo]
-	edit   spaceEdit
+	// page is the open Workspace view, and nil while it is closed.
+	page *ui.Signal[*spacePage]
 	// rules holds the text of the rules the person typed, by Workspace ID,
 	// for as long as the window lives, so that no text is lost with a view.
 	rules map[string]*rulesDraft
-	// making says a Workspace is being made, which the Daemon has not
-	// answered.
-	making bool
 	// pickOpen says the panel that picks where the conversation works shows.
 	pickOpen *ui.Signal[bool]
 }
@@ -43,10 +28,8 @@ type spaceState struct {
 // newSpaceState returns the state of a window that knows no Workspace.
 func newSpaceState(a *App) *spaceState {
 	s := &spaceState{
-		a:      a,
-		target: ui.NewSignal(wsTarget{}),
-		skills: ui.NewSignalFunc([]contract.SkillInfo(nil), slices.Equal[[]contract.SkillInfo]),
-		edit:   newSpaceEdit(), rules: map[string]*rulesDraft{}, pickOpen: ui.NewSignal(false),
+		a: a, page: ui.NewSignal[*spacePage](nil),
+		rules: map[string]*rulesDraft{}, pickOpen: ui.NewSignal(false),
 	}
 	s.list = newMirror(a.daemon, always(Backend.Workspaces), s.answered)
 	return s
@@ -59,7 +42,9 @@ func (s *spaceState) answered(err error) {
 		return
 	}
 	s.followList()
-	s.loadSkills()
+	if p := s.page.Peek(); p != nil {
+		s.loadSkills(p)
+	}
 	s.a.rules.refreshRules()
 }
 
@@ -72,9 +57,10 @@ func (s *spaceState) followList() {
 			d.read(w.Rules)
 		}
 	}
-	t := s.target.Peek()
-	if _, ok := s.byID(t.id); t.id != "" && !ok {
-		s.close()
+	if p := s.page.Peek(); p != nil && p.id != "" {
+		if _, ok := s.byID(p.id); !ok {
+			s.close()
+		}
 	}
 }
 
@@ -125,34 +111,6 @@ func (s *spaceState) first(is func(contract.WorkspaceInfo) bool) (contract.Works
 // calls it follows the list.
 func (s *spaceState) byDir(dir string) (contract.WorkspaceInfo, bool) {
 	return s.first(func(w contract.WorkspaceInfo) bool { return dir != "" && w.Dir == dir })
-}
-
-// show opens the Workspace view on target with nothing else showing in
-// the conversation's place, and with what the person did in an earlier view
-// forgotten.
-func (s *spaceState) show(target wsTarget, folders []string) {
-	s.a.panes.showOnly(paneWorkspace)
-	s.edit.reset(folders)
-	s.skills.Set(nil)
-	s.target.Set(target)
-}
-
-// loadSkills asks for the skills of the shown Workspace and of its
-// folders, without the global ones.
-func (s *spaceState) loadSkills() {
-	t := s.target.Peek()
-	w, ok := s.byID(t.id)
-	if !ok {
-		return
-	}
-	fetch(s.a.daemon, func(daemon Backend, ctx context.Context) (contract.Catalog, error) {
-		return daemon.Catalog(ctx, w.Dir)
-	}, func(catalog contract.Catalog, err error) {
-		// [LIMITATION] skills that could not be read stay away: the view is asked for them again as it opens.
-		if err == nil && s.target.Peek() == t {
-			s.skills.Set(slices.DeleteFunc(slices.Clone(catalog.Skills), func(sk contract.SkillInfo) bool { return sk.Layer == layerGlobal }))
-		}
-	})
 }
 
 // The layers of the rules and skills that every folder shares, and that a

@@ -236,7 +236,7 @@ func TestRefreshTheCatalog(t *testing.T) {
 	}
 	refresh(func() bool { return refreshed() == 1 })
 	d.locked(func() { d.refused = errNoSource })
-	refresh(func() bool { return r.app.models.problem.Peek() != "" })
+	refresh(func() bool { return r.app.models.form.problem.Peek() != "" })
 	r.tt.Frame()
 	if !r.shows("The catalog could not be refreshed") {
 		t.Errorf("a failed refresh says nothing: %q", r.tt.Texts())

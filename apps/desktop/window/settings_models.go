@@ -59,9 +59,9 @@ type modelsView struct {
 	menuOpen *ui.Signal[bool]
 	// signIn is the sign-in with ChatGPT.
 	signIn signInView
-	// problem is what the last call of the page could not do, and problemAt
-	// the provider it was about, or "" when it was about the page.
-	problem   *ui.Signal[string]
+	// form is the showing of the page, or the one to come, and problemAt the
+	// provider that its refusal is about, or "" when that is about the page.
+	form      *form
 	problemAt *ui.Signal[string]
 }
 
@@ -92,24 +92,28 @@ func (l listSearch) finds(name, id string) bool {
 }
 
 // newModelsView returns the state of a's Models page, which holds no models.
-func newModelsView(a *App) modelsView {
-	return modelsView{
+func newModelsView(a *App) *modelsView {
+	m := &modelsView{
 		a:    a,
 		held: ui.NewSignalFunc(map[string]*mirror[contract.ProviderModels]{}, nil), unread: ui.NewSignal(""),
 		keyOpen: ui.NewSignal(""), keyDraft: ui.NewSignal(""),
 		providerSearch: newListSearch(), modelSearch: newListSearch(),
-		unfolded: ui.NewSignalFunc(map[string]bool{}, nil),
-		menuOpen: ui.NewSignal(false),
-		signIn:   newSignInView(),
-		problem:  ui.NewSignal(""), problemAt: ui.NewSignal(""),
+		unfolded:  ui.NewSignalFunc(map[string]bool{}, nil),
+		menuOpen:  ui.NewSignal(false),
+		signIn:    newSignInView(),
+		problemAt: ui.NewSignal(""),
 	}
+	m.nextForm()
+	return m
 }
 
-// fail shows what a call could not do, beside the provider it was about, or
-// at the page's top when about is "".
-func (m *modelsView) fail(about, problem string) {
-	m.problemAt.Set(about)
-	m.problem.Set(problem)
+// nextForm starts the form of the next showing of the page, and ends the one
+// before it.
+func (m *modelsView) nextForm() {
+	var f *form
+	f = m.a.formWhile(func() bool { return m.form == f })
+	m.form = f
+	m.problemAt.Set("")
 }
 
 // leave forgets, as the page closes, the models it read and what was typed:
@@ -123,7 +127,7 @@ func (m *modelsView) leave() {
 	m.keyDraft.Set("")
 	m.providerSearch.close()
 	m.modelSearch.close()
-	m.fail("", "")
+	m.nextForm()
 }
 
 // modelsPage builds the Models page: the providers, those connected and
@@ -145,8 +149,8 @@ func (m *modelsView) modelsPage() {
 // was about no provider.
 func (m *modelsView) pageProblem() {
 	problems := func() string {
-		if m.problemAt.Get() == "" && m.problem.Get() != "" {
-			return m.problem.Get()
+		if m.problemAt.Get() == "" && m.form.problem.Get() != "" {
+			return m.form.problem.Get()
 		}
 		return cmp.Or(m.unread.Get(), m.a.sizes.problem.Get())
 	}

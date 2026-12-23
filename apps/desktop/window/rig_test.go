@@ -43,7 +43,9 @@ type fakeDaemon struct {
 	deleted     int
 	renamed     []string
 	forks       []contract.Fork
-	listed      []contract.SessionInfo
+	// forkGate, when a test sets it, holds each fork until it is closed.
+	forkGate chan struct{}
+	listed   []contract.SessionInfo
 	// found answers every search, and searched holds what each looked for.
 	found    []contract.SessionFound
 	searched []contract.SearchQuery
@@ -150,6 +152,9 @@ func (d *fakeDaemon) Rename(_ context.Context, session, title string) error {
 }
 
 func (d *fakeDaemon) Fork(_ context.Context, session string, f contract.Fork) (contract.SessionInfo, error) {
+	if d.forkGate != nil {
+		<-d.forkGate
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.forks = append(d.forks, f)

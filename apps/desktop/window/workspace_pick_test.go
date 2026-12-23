@@ -164,7 +164,7 @@ func TestMakingAWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(r.tt)
-	if got := r.app.spaces.target.Peek(); got != (wsTarget{draft: true}) {
+	if got := r.app.spaces.page.Peek(); got == nil || got.id != "" {
 		t.Fatalf("the view shows %+v", got)
 	}
 	if !r.tt.Focused("Name") {
@@ -200,7 +200,7 @@ func TestMakingAWorkspace(t *testing.T) {
 		t.Fatalf("something was written before Create: %+v", r.daemon.spaces.madeList())
 	}
 	r.tt.Key(0, ui.KeyEnter)
-	r.until("the Workspace shows", func() bool { return r.app.spaces.target.Peek() == wsTarget{id: "passport"} })
+	r.until("the Workspace shows", func() bool { return r.showsSpace("passport") })
 	want := []contract.NewWorkspace{{Name: "   Passport", Folders: []string{"/Users/sam/Receipts"}}}
 	if got := r.daemon.spaces.madeList(); len(got) != 1 || got[0].Name != "Passport" || !slices.Equal(got[0].Folders, want[0].Folders) {
 		t.Errorf("the Daemon was asked for %+v", got)
@@ -239,7 +239,7 @@ func TestTheDraftOfAWorkspace(t *testing.T) {
 	if err := r.tt.Click("Create"); err != nil {
 		t.Fatal(err)
 	}
-	r.until("the Workspace shows", func() bool { return r.app.spaces.target.Peek() == wsTarget{id: "gone"} })
+	r.until("the Workspace shows", func() bool { return r.showsSpace("gone") })
 }
 
 // A refusal of Create is said beside the button, and the draft stays.
@@ -251,7 +251,7 @@ func TestARefusedCreateIsSaid(t *testing.T) {
 	r.tt.Type("Boat")
 	r.tt.Key(0, ui.KeyEnter)
 	r.until("the reason shows", func() bool { return r.shows("A Workspace of that name exists") })
-	if got := r.app.spaces.target.Peek(); got != (wsTarget{draft: true}) {
+	if got := r.app.spaces.page.Peek(); got == nil || got.id != "" {
 		t.Errorf("the view shows %+v", got)
 	}
 }
@@ -273,8 +273,8 @@ func TestTheHeaderLineOfAWorkspace(t *testing.T) {
 	}
 	r.press("Taxes")
 	r.press("Open Workspace")
-	if got := r.app.spaces.target.Peek(); got != (wsTarget{id: "taxes"}) {
-		t.Errorf("a click opened %+v", got)
+	if !r.showsSpace("taxes") {
+		t.Errorf("a click opened %+v", r.app.spaces.page.Peek())
 	}
 }
 

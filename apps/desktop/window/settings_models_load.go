@@ -71,10 +71,14 @@ func (m *modelsView) modelsOf(provider string) *mirror[contract.ProviderModels] 
 // about what could not be done, or then runs. What it said of the change before
 // goes at once.
 func (m *modelsView) told(failed, about string, then func()) func(err error) {
-	m.fail("", "")
+	f := m.form
+	f.asks()
 	return func(err error) {
 		if err != nil {
-			m.fail(about, problemOf(failed, err))
+			if f.shows() {
+				m.problemAt.Set(about)
+			}
+			f.refused(failed, err)
 			return
 		}
 		then()

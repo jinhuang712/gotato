@@ -20,14 +20,14 @@ func (s *spaceState) keys() {
 // view builds the Workspace view in the conversation's place, made
 // anew as it shows another Workspace.
 func (s *spaceState) view() {
-	ui.DynamicOn(s.target.Get, func(t wsTarget) {
+	ui.DynamicOn(s.page.Get, func(p *spacePage) {
 		pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {
 			ui.Column().Style(style.Width(style.Fill), style.MaxWidth(columnWidth), style.Margin(0, style.AutoMargin), style.Padding(gapLoose, contextPad, contextPad, contextPad), style.Gap(contextGap)).Children(func() {
-				if t.draft {
-					s.newBody()
+				if p.id == "" {
+					s.newBody(p)
 					return
 				}
-				s.body(t.id)
+				s.body(p)
 			})
 		})
 	})
@@ -35,26 +35,26 @@ func (s *spaceState) view() {
 
 // body builds the view of a Workspace that exists: its name, its
 // folders, its rules and its skills, and the way to delete it.
-func (s *spaceState) body(id string) {
+func (s *spaceState) body(p *spacePage) {
 	info := ui.NewMemoFunc(func() contract.WorkspaceInfo {
-		w, _ := s.byID(id)
+		w, _ := s.byID(p.id)
 		return w
 	}, func(x, y contract.WorkspaceInfo) bool { return reflect.DeepEqual(x, y) })
-	s.top(id, info)
-	s.foldersSection(s.folderSource(id, info))
-	s.rulesSection(id, info)
-	s.skillsSection(info)
-	s.deleteSection(id)
+	s.top(p, info)
+	s.foldersSection(p, s.folderSource(p, info))
+	s.rulesSection(p.id, info)
+	s.skillsSection(p, info)
+	s.deleteSection(p)
 }
 
 // top builds the head of the view: the name and the close button, what
 // could not be read, and the button that starts a conversation here.
-func (s *spaceState) top(id string, info *ui.Memo[contract.WorkspaceInfo]) {
+func (s *spaceState) top(p *spacePage, info *ui.Memo[contract.WorkspaceInfo]) {
 	ui.Column().Style(style.Gap(gapTight)).Children(func() {
 		ui.Row().Style(style.Gap(gapLoose), style.Align(style.Start)).Children(func() {
 			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(gapTight)).Children(func() {
-				ui.Show(s.edit.naming, func() { s.renameField(id) }, func() { s.name(info) })
-				s.failLine(partName)
+				ui.Show(p.naming, func() { s.renameField(p) }, func() { s.name(p, info) })
+				s.failLine(p.renaming)
 			})
 			s.closeButton().OnClick(s.close)
 		})
@@ -80,10 +80,10 @@ func (s *spaceState) closeButton() ui.Element {
 // skillsSection builds the skills of the Workspace and of its folders, as
 // the Skills page of Settings draws them, without the global ones. Each says
 // where it comes from by a name the person knows, and by no path.
-func (s *spaceState) skillsSection(info *ui.Memo[contract.WorkspaceInfo]) {
+func (s *spaceState) skillsSection(p *spacePage, info *ui.Memo[contract.WorkspaceInfo]) {
 	s.a.section("Skills", func() {
 		ui.Dynamic(func() {
-			skills := s.skills.Get()
+			skills := p.skills.Get()
 			if len(skills) == 0 {
 				s.a.hint("No skills yet. Ask for one in a conversation here.")
 				return

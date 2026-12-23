@@ -30,6 +30,8 @@ type fakeRules struct {
 	kept           []contract.AtomicRuleInfo
 	broken, flawed []string
 	turned         []string
+	// gate, when a test sets it, holds each switch until it is closed.
+	gate chan struct{}
 	// told is what the window follows the notices with.
 	told atomic.Pointer[func(contract.Notice)]
 }

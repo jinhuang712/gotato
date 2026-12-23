@@ -57,15 +57,16 @@ func (s *spaceState) rulesSection(id string, info *ui.Memo[contract.WorkspaceInf
 func (s *spaceState) fileRules(info *ui.Memo[contract.WorkspaceInfo]) {
 	places := func() []string { return s.ruledPlaces(info.Get()) }
 	some := func() bool { return len(places()) > 0 || s.a.rules.loadError.Get() != "" }
+	f := s.a.newForm()
 	ui.Column().Style(style.Margin(0, -rowEnd, 0, -rowStart), style.When(some, style.Margin(gapTight, -rowEnd, 0, -rowStart)), style.Gap(gapLoose)).Children(func() {
-		s.a.pageProblems([]*ui.Signal[string]{s.a.rules.loadError, s.a.rules.problem}, func() []string { return nil })
+		s.a.pageProblems([]*ui.Signal[string]{s.a.rules.loadError, f.problem}, func() []string { return nil })
 		ui.For(places, func(dir string) string { return dir }, func(dir string) {
 			ui.Column().Key("rules-of-" + dir).Children(func() {
 				if dir != info.Peek().Dir {
 					s.ruledFolder(dir)
 				}
 				s.brokenRules(dir)
-				s.a.rules.ruleRows(dir)
+				s.a.rules.ruleRows(dir, f)
 			})
 		})
 	})

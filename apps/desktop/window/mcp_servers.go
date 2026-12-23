@@ -24,15 +24,15 @@ const (
 
 // mcpAction is the only write from Settings. Retry and starting an idle
 // server just check the connection, leaving the file untouched.
-func (v *mcpView) mcpAction(server contract.MCPServerInfo, target contract.MCPState) {
-	v.problem.Set("")
+func (v *mcpView) mcpAction(f *form, server contract.MCPServerInfo, target contract.MCPState) {
+	f.asks()
 	var info contract.MCPServerInfo
 	v.list.change(change[contract.MCPServerList]{key: mcpKey(server, target), send: func(daemon Backend, ctx context.Context) (err error) {
 		info, err = changeConnection(ctx, daemon, server, target)
 		return err
 	}}, func(err error) {
 		if err != nil {
-			v.problem.Set(connectionProblem(err))
+			f.refused(unchanged(err))
 		}
 		if info.Name == "" {
 			return
@@ -81,13 +81,13 @@ type unconnectedError struct {
 func (e unconnectedError) Error() string { return "connect " + e.server + ": " + e.why.Error() }
 func (e unconnectedError) Unwrap() error { return e.why }
 
-// connectionProblem says which of the two could not be done: the change of the
-// file, or the connection after it.
-func connectionProblem(err error) string {
+// unchanged is which of the two could not be done, the change of the file or
+// the connection after it, and why.
+func unchanged(err error) (failed string, why error) {
 	if unconnected, ok := errors.AsType[unconnectedError](err); ok {
-		return problemOf("Could not connect to "+unconnected.server, unconnected.why)
+		return "Could not connect to " + unconnected.server, unconnected.why
 	}
-	return problemOf("The server could not be changed", err)
+	return "The server could not be changed", err
 }
 
 // changeConnection turns a server on or off in the file where target asks for
@@ -116,7 +116,7 @@ func changeConnection(ctx context.Context, daemon Backend, server contract.MCPSe
 
 // mcpRow keeps the second line for the enabled count or the reason there
 // is no live count. The connection control stays in the same place.
-func (v *mcpView) mcpRow(server contract.MCPServerInfo) {
+func (v *mcpView) mcpRow(server contract.MCPServerInfo, f *form) {
 	a := v.a
 	ui.Row().Key(server.Name).Style(s.Height(mcpRowHeight), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(noteGap)).Children(func() {
@@ -130,7 +130,7 @@ func (v *mcpView) mcpRow(server contract.MCPServerInfo) {
 			}
 			a.figures(mcpSubtitle(server), a.look.text2)
 		})
-		v.mcpConnection(server)
+		v.mcpConnection(server, f)
 	})
 }
 
@@ -157,7 +157,7 @@ func mcpSubtitle(server contract.MCPServerInfo) string {
 
 // mcpConnection keeps power in the same place in every state. Connected
 // is just a status. Starting or retrying an enabled server leaves the file alone.
-func (v *mcpView) mcpConnection(server contract.MCPServerInfo) {
+func (v *mcpView) mcpConnection(server contract.MCPServerInfo, f *form) {
 	a := v.a
 	busy := func() bool { return v.pending(server) != "" }
 	switch server.State {
@@ -167,7 +167,7 @@ func (v *mcpView) mcpConnection(server contract.MCPServerInfo) {
 			a.figures("Connected", a.look.text2)
 		})
 	case contract.MCPStateFailed, contract.MCPStateIdle:
-		v.mcpCheckButton(server, busy)
+		v.mcpCheckButton(server, busy, f)
 	}
 
 	action, target := "Turn off", contract.MCPStateOff
@@ -184,10 +184,10 @@ func (v *mcpView) mcpConnection(server contract.MCPServerInfo) {
 		return action
 	}).Label(action+" "+server.Name).Disabled(busy).
 		Style(s.MinWidth(mcpPowerWidth), s.Align(s.Center), s.Justify(s.Center), s.TextColor(a.look.text)).
-		OnClick(func() { v.mcpAction(server, target) })
+		OnClick(func() { v.mcpAction(f, server, target) })
 }
 
-func (v *mcpView) mcpCheckButton(server contract.MCPServerInfo, busy func() bool) {
+func (v *mcpView) mcpCheckButton(server contract.MCPServerInfo, busy func() bool, f *form) {
 	action, hint := "Connect", "Not connected"
 	if server.State == contract.MCPStateFailed {
 		action, hint = "Retry", mcpFailure(server)
@@ -198,7 +198,7 @@ func (v *mcpView) mcpCheckButton(server contract.MCPServerInfo, busy func() bool
 		}
 		return action
 	}, nil, nil).Label(action + " " + server.Name).Tooltip(hint).Disabled(busy).
-		OnClick(func() { v.mcpAction(server, contract.MCPStateConnected) })
+		OnClick(func() { v.mcpAction(f, server, contract.MCPStateConnected) })
 }
 
 // mcpFailure is why a server failed, without its own name before it, and with

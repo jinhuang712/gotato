@@ -100,7 +100,7 @@ func TestSnapshotSidebarWithWorkspaces(t *testing.T) {
 		}
 	})
 	a := spaceSnapApp(folded)
-	a.spaces.target.Set(wsTarget{id: "taxes"})
+	a.spaces.page.Set(a.spaces.newPage("taxes"))
 	snapSide(t, "ws-side-open", a, nothing)
 	snapSide(t, "ws-side-date", spaceSnapApp(Prefs{SideGroup: groupDate}), nothing)
 	snapSide(t, "ws-side-menu", spaceSnapApp(folded), func(tt *ui.Tester) {
@@ -114,10 +114,11 @@ func TestSnapshotSidebarWithWorkspaces(t *testing.T) {
 // skills loaded and the rules read.
 func openedSpace() *App {
 	a := spaceSnapApp(Prefs{Folded: []string{"/Users/sam/.config/gotato/workspaces/passport"}})
-	a.spaces.skills.Set(snapSkills())
 	w, _ := a.spaces.byID("taxes")
 	a.spaces.draftOf(w)
-	a.spaces.target.Set(wsTarget{id: "taxes"})
+	p := a.spaces.newPage("taxes")
+	p.skills.Set(snapSkills())
+	a.spaces.page.Set(p)
 	return a
 }
 
@@ -128,21 +129,20 @@ func TestSnapshotWorkspaceView(t *testing.T) {
 	size := image.Pt(spaceSnapWidth, spaceSnapHeight)
 	snapSpaceView(t, "ws-view", size, openedSpace(), nothing)
 	a := openedSpace()
-	a.spaces.target.Set(wsTarget{id: "garden"})
-	a.spaces.skills.Set(nil)
+	a.spaces.page.Set(a.spaces.newPage("garden"))
 	snapSpaceView(t, "ws-view-empty", size, a, nothing)
 	a = openedSpace()
 	a.spaces.rules["taxes"].text.Set("Answer in plain words, and keep the answers short.\nAlways write the date first.")
 	a.spaces.rules["taxes"].conflict.Set(true)
 	snapSpaceView(t, "ws-view-conflict", size, a, nothing)
 	a = openedSpace()
-	a.spaces.edit.confirm.Set(true)
+	a.spaces.page.Peek().confirm.Set(true)
 	snapSpaceView(t, "ws-view-delete", size, a, nothing)
 	a = openedSpace()
 	w, _ := a.spaces.byID("taxes")
 	w.Problems = []string{"The folder list could not be read: invalid character"}
 	a.spaces.replace(w)
-	a.spaces.edit.failed.Set(spaceFail{partName, "A Workspace of that name exists"})
+	a.spaces.page.Peek().renaming.problem.Set("A Workspace of that name exists.")
 	snapSpaceView(t, "ws-view-problems", size, a, nothing)
 	a = openedSpace()
 	snapSpaceView(t, "ws-view-hover", size, a, func(tt *ui.Tester) {
@@ -181,8 +181,7 @@ func TestSnapshotMakingAWorkspace(t *testing.T) {
 	snapSpaceView(t, "ws-new", size, a, nothing)
 	a = spaceSnapApp(Prefs{})
 	a.workspace.Set("/Users/sam/Receipts")
-	a.spaces.openNew()
-	a.spaces.edit.name.Set("Taxes 2026")
+	a.spaces.openNew().name.Set("Taxes 2026")
 	snapSpaceView(t, "ws-new-typed", size, a, nothing)
 }
 
