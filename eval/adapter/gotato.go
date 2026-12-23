@@ -20,9 +20,6 @@ const (
 	promptsFile = "prompts.json"
 )
 
-// promptsMode is the mode of the prompts file.
-const promptsMode = 0o600
-
 // stopGrace is how long gotato has, once interrupted at its limit, to
 // close its harness and exit before it is killed.
 const stopGrace = 10 * time.Second
@@ -41,7 +38,7 @@ type Gotato struct {
 var _ Adapter = (*Gotato)(nil)
 
 // Name implements Adapter.
-func (g *Gotato) Name() string { return gotatoName }
+func (*Gotato) Name() string { return gotatoName }
 
 // BuildGotato builds gotato from the harness in harnessDir into out and
 // returns the executable's path. It builds in the command's own folder, so go
@@ -115,7 +112,7 @@ func (g *Gotato) command(ctx context.Context, job Job, files trialFiles) (*exec.
 	if err != nil {
 		return nil, nil, fmt.Errorf("adapter: %w", err)
 	}
-	if err := os.WriteFile(files.prompts, prompts, promptsMode); err != nil {
+	if err := os.WriteFile(files.prompts, prompts, privateFileMode); err != nil {
 		return nil, nil, fmt.Errorf("adapter: %w", err)
 	}
 	stdout, err := os.Create(files.events)

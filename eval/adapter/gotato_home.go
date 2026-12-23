@@ -13,19 +13,31 @@ import (
 	"github.com/jinhuang712/gotato/models/provider"
 )
 
-// The harness's configuration folder under a home, and the files of it a
-// trial's home holds: the keys of the providers, and what the person states
-// of their models.
+// homeVariable names a person's home in the environment, and homePattern the
+// folder a trial's own home is made as.
 const (
-	homeVariable   = "HOME"
-	configFolder   = ".config/gotato"
-	keysFile       = "env"
-	modelsFile     = "models.json"
-	mcpFile        = "mcp.json"
-	softCeilings   = "soft_ceiling_tokens"
-	homePattern    = "gotato-eval-home-"
-	homeDirMode    = 0o700
-	modelsFileMode = 0o600
+	homeVariable = "HOME"
+	homePattern  = "gotato-eval-home-"
+)
+
+// The harness's configuration folder under a home, and the files of it a
+// trial's home holds: the keys of the providers, what the person states of
+// their models, and the MCP servers.
+const (
+	configFolder = ".config/gotato"
+	keysFile     = "env"
+	modelsFile   = "models.json"
+	mcpFile      = "mcp.json"
+)
+
+// softCeilings is the field of models.json that states the soft ceiling of each
+// model.
+const softCeilings = "soft_ceiling_tokens"
+
+// The modes of the folders and files a trial is given, which nobody else reads.
+const (
+	privateDirMode  = 0o700
+	privateFileMode = 0o600
 )
 
 // errNoModel refuses a soft ceiling with no model to state it for.
@@ -53,14 +65,14 @@ func trialHome(from string, job Job) (home string, remove func() error, err erro
 
 // fillHome writes the configuration folder to, from the person's in from.
 func fillHome(from, to string, job Job) error {
-	if err := os.MkdirAll(to, homeDirMode); err != nil {
+	if err := os.MkdirAll(to, privateDirMode); err != nil {
 		return err
 	}
 	if err := writeTrialModels(from, to, job); err != nil {
 		return err
 	}
 	if len(job.MCPConfig) > 0 {
-		if err := os.WriteFile(filepath.Join(to, mcpFile), job.MCPConfig, modelsFileMode); err != nil {
+		if err := os.WriteFile(filepath.Join(to, mcpFile), job.MCPConfig, privateFileMode); err != nil {
 			return err
 		}
 	}
@@ -90,28 +102,23 @@ func writeTrialModels(from, to string, job Job) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(to, modelsFile), settings, modelsFileMode)
+	return os.WriteFile(filepath.Join(to, modelsFile), settings, privateFileMode)
 }
 
 // withSoftCeiling is the models file at path, or an empty one when there is
 // none, with tokens stated as the soft ceiling of model.
 func withSoftCeiling(path, model string, tokens int) ([]byte, error) {
-	settings := map[string]json.RawMessage{}
 	raw, err := os.ReadFile(path)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-	case err != nil:
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
-	default:
-		if err := json.Unmarshal(raw, &settings); err != nil {
-			return nil, fmt.Errorf("%s: %w", path, err)
-		}
 	}
-	sizes := map[string]int{}
-	if stated, ok := settings[softCeilings]; ok {
-		if err := json.Unmarshal(stated, &sizes); err != nil {
-			return nil, fmt.Errorf("%s: %s: %w", path, softCeilings, err)
-		}
+	settings, err := objectOf[json.RawMessage](raw)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	sizes, err := objectOf[int](settings[softCeilings])
+	if err != nil {
+		return nil, fmt.Errorf("%s: %s: %w", path, softCeilings, err)
 	}
 	sizes[model] = tokens
 	if settings[softCeilings], err = json.Marshal(sizes); err != nil {
@@ -120,22 +127,25 @@ func withSoftCeiling(path, model string, tokens int) ([]byte, error) {
 	return json.MarshalIndent(settings, "", "  ")
 }
 
+// objectOf is the fields of a JSON object, and none for a null or for no text.
+func objectOf[T any](raw []byte) (map[string]T, error) {
+	var fields map[string]T
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &fields); err != nil {
+			return nil, err
+		}
+	}
+	if fields == nil {
+		fields = map[string]T{}
+	}
+	return fields, nil
+}
+
 // SignsIn reports whether model, a "<provider>/<model>", is reached through
 // a sign-in, whose tokens the harness keeps in the person's home and renews.
 func SignsIn(model string) bool {
 	name, _, _ := strings.Cut(model, "/")
 	return name == provider.ChatGPT
-}
-
-// withHome is env with its home replaced by home.
-func withHome(env []string, home string) []string {
-	out := make([]string, 0, len(env)+1)
-	for _, entry := range env {
-		if !strings.HasPrefix(entry, homeVariable+"=") {
-			out = append(out, entry)
-		}
-	}
-	return append(out, homeVariable+"="+home)
 }
 
 // inTrialHome gives cmd a home of its own, so that no trial reads or writes
@@ -156,6 +166,6 @@ func inTrialHome(cmd *exec.Cmd, job Job) (leave func() error, err error) {
 	if err != nil {
 		return nil, err
 	}
-	cmd.Env = withHome(cmd.Env, home)
+	cmd.Env = append(cmd.Env, homeVariable+"="+home)
 	return remove, nil
 }

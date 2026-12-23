@@ -98,6 +98,22 @@ func TestATrialHomeOfAPersonWithNoFiles(t *testing.T) {
 	}
 }
 
+// A null where the person's file holds settings states none.
+func TestATrialHomeReadsANullAsNothing(t *testing.T) {
+	for _, text := range []string{`null`, `{"soft_ceiling_tokens":null}`} {
+		home, remove, err := trialHome(personHome(t, map[string]string{modelsFile: text}), Job{Model: "p/m", SoftCeilingTokens: 12000})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sizes, _ := statedIn(t, home); len(sizes) != 1 || sizes["p/m"] != 12000 {
+			t.Errorf("from %s the models file states %v", text, sizes)
+		}
+		if err := remove(); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
 // TestATrialHomeRefusesABrokenModelsFile checks invalid JSON and soft ceilings.
 func TestATrialHomeRefusesABrokenModelsFile(t *testing.T) {
 	for name, text := range map[string]string{"not JSON": `{`, "sizes of another form": `{"soft_ceiling_tokens":[1]}`} {
@@ -159,7 +175,7 @@ func TestMCPConfigAloneUsesATrialHome(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = remove() }()
-	home := homeIn(cmd.Env)
+	home := homeIn(cmd.Environ())
 	if home == "" || home == from {
 		t.Fatalf("trial HOME = %q, want a separate home", home)
 	}
