@@ -14,6 +14,14 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
+// The sizes of a server's row in Settings, in points: its height, the dot of
+// one that is connected, and the least width of the button that turns it on.
+const (
+	mcpRowHeight  = 58
+	mcpDot        = 6
+	mcpPowerWidth = 72
+)
+
 // mcpAction is the only write from Settings. Retry and starting an idle
 // server just check the connection, leaving the file untouched.
 func (v *mcpView) mcpAction(server contract.MCPServerInfo, target contract.MCPState) {

@@ -5,8 +5,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
@@ -155,81 +153,8 @@ func (c *conversations) runStarts() []time.Time {
 	return starts
 }
 
-// anyRunning reads the full list, independent of the window's selection and filters.
+// anyRunning reports whether any conversation runs, whatever the window shows.
+// A binding that calls it follows the list.
 func (a *App) anyRunning() bool {
 	return a.link.Get() == linkUp && slices.ContainsFunc(a.convs.sessions.Get(), func(s contract.SessionInfo) bool { return s.Running })
-}
-
-// followRunning follows every conversation the list says is running, also one
-// the person never opened, and lets each go once it neither shows nor runs.
-func (a *App) followRunning() {
-	if show := a.cfg.SetRunning; show != nil {
-		ui.Watch(a.anyRunning, func(running, _ bool) { show(running) })
-	}
-	ui.WatchFunc(a.convs.sessions.Get, func(list, _ []contract.SessionInfo) {
-		for _, s := range list {
-			if s.Running {
-				a.convs.followNow(s.ID)
-			}
-		}
-		for id := range a.convs.byID {
-			a.convs.letGo(id)
-		}
-	}, nil)
-}
-
-// followNow follows a conversation that is not followed yet, and makes it
-// when the window has none: as the person opens it, or as the list says it
-// runs while the person never opened it.
-func (c *conversations) followNow(id string) {
-	backend, ok := c.daemon.reach()
-	if !ok {
-		return
-	}
-	cv, ok := c.byID[id]
-	if !ok {
-		cv = newConversation(id, func() {})
-		c.byID[id] = cv
-		c.followed.Update(func(n int) int { return n + 1 })
-	}
-	if cv.feed == nil {
-		c.follow(cv, backend)
-	}
-}
-
-// letGo ends the follow of a conversation that neither shows nor runs, by its
-// Events and by the list, and drops its history, which the Daemon keeps. What
-// the person did to its view stays, so it comes back as it was left.
-func (c *conversations) letGo(id string) {
-	cv := c.byID[id]
-	if cv == nil || cv.feed == nil || !cv.read.Peek() || c.selected.Peek() == id || cv.live.Peek().Run().Running || ui.Untrack(func() bool { return c.listedRunning(id) }) {
-		return
-	}
-	cv.release()
-}
-
-// listedRunning reports whether the list says a conversation is running.
-func (c *conversations) listedRunning(id string) bool {
-	s, _ := c.session(id)
-	return s.Running
-}
-
-// release ends the follow of a conversation and drops its history.
-func (cv *conversation) release() {
-	cv.stop()
-	cv.feed, cv.list, cv.theme, cv.stands.list = nil, nil, nil, nil
-	cv.live.Set(cv.freshTimeline())
-}
-
-// unfollowed takes the error that ended the follow of a conversation. The open
-// one says it. Any other is let go without a word, and is followed again as it
-// opens, or as the list changes while it runs.
-func (c *conversations) unfollowed(cv *conversation, err error) {
-	if c.selected.Peek() != cv.id {
-		cv.release()
-		cv.down.Set(false)
-		return
-	}
-	cv.down.Set(true)
-	cv.problem.Set(problemOf("The conversation could not be read", err))
 }

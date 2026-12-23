@@ -206,7 +206,8 @@ func (k *keptRules) keptRule(path string) {
 		if opens {
 			text = ui.ButtonBase().Label(says).Tooltip("Open " + filepath.Base(path)).OnClick(func() { a.opener.open(path) })
 		}
-		text.Key("text").Style(s.Grow(1), s.MinWidth(0), s.Padding(keptRulePad, 0, keptRulePad, rowStart), s.Gap(rowGap), s.Justify(s.Start), s.Align(s.Center), s.TextColor(a.look.text), s.When(off, s.TextColor(a.look.muted))).Children(func() {
+		text.Key("text").Style(s.Grow(1), s.MinWidth(0), s.Padding(keptRulePad, 0, keptRulePad, rowStart), s.Gap(rowGap), s.Justify(s.Start), s.Align(s.Center),
+			s.TextColor(a.look.text), s.When(off, s.TextColor(a.look.muted))).Children(func() {
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 				ui.Text(says).Style(s.FontSize(sizeUI), s.LineHeight(leading), s.MaxLines(keptRuleLines))
 				ui.Show(func() bool { return files() != "" }, func() {
@@ -214,7 +215,7 @@ func (k *keptRules) keptRule(path string) {
 				})
 			})
 			if opens {
-				ui.Icon(menuLaunch).Style(s.Width(iconSize-2), s.Height(iconSize-2), s.NoShrink(true), s.TextColor(a.look.text2), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)))
+				a.launchMark()
 			}
 		})
 		k.turnSwitch(path, ui.Untrack(says), func() bool { return rule().Enabled }, func(on bool) { k.turnRule(k.at(path), on) })

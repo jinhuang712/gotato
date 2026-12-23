@@ -136,7 +136,8 @@ func (v *progressView) plansOf(plans func() []timeline.Plan, list planList) {
 func (v *progressView) plan(p timeline.Plan, list planList) {
 	open := ui.NewMemo(func() bool { return list.open.Get() == p.Number })
 	row := ui.ButtonBase().Label(p.Name).Expanded(open).
-		Style(s.Radius(radiusControl), s.Justify(s.Start), s.Gap(progressStepGap), s.NoShrink(true), s.Padding(0, contextInset), s.Margin(0, -contextInset), ground, s.When(open, s.Background(v.look.fill))).
+		Style(s.Radius(radiusControl), s.Justify(s.Start), s.Gap(progressStepGap), s.NoShrink(true),
+			s.Padding(0, contextInset), s.Margin(0, -contextInset), ground, s.When(open, s.Background(v.look.fill))).
 		OnClick(func() {
 			if open.Peek() {
 				list.open.Set(0)

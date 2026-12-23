@@ -3,11 +3,9 @@ package window
 import (
 	"context"
 	"fmt"
-	"math"
 	"slices"
 	"time"
 
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -102,6 +100,18 @@ func (c *compactSizes) set(model string, tokens int) {
 	})
 }
 
+// of is the size past which a model's conversations compact, as the
+// Daemon last said, and whether it said one. A binding that calls it
+// follows the sizes.
+func (c *compactSizes) of(id string) (contract.SoftCeiling, bool) {
+	for _, size := range c.ceilings.Get().Models {
+		if size.Model == id {
+			return size, true
+		}
+	}
+	return contract.SoftCeiling{}, false
+}
+
 // hinted is the size to suggest over the composer: the one suggested for
 // the model in use, in an open conversation at rest, unless the person turned
 // suggestions off or put this model's away. A binding that calls it follows
@@ -111,41 +121,8 @@ func (c *compactSizes) hinted() (contract.SoftCeiling, bool) {
 	if c.convs.current() == nil || c.convs.running() || !prefs.SuggestSize || slices.Contains(prefs.SizesPutAway, c.picker.model()) {
 		return contract.SoftCeiling{}, false
 	}
-	for _, size := range c.ceilings.Get().Models {
-		if size.Model == c.picker.model() && size.Suggested != nil {
-			return size, true
-		}
-	}
-	return contract.SoftCeiling{}, false
-}
-
-// sizeHint builds the block over the composer that suggests a size: what it
-// would change, what that would have saved and cost, and the two answers.
-func (a *App) sizeHint() {
-	hint := ui.NewMemoFunc(func() contract.SoftCeiling { size, _ := a.sizes.hinted(); return size }, func(x, y contract.SoftCeiling) bool {
-		return x.Model == y.Model && x.Tokens == y.Tokens && (x.Suggested == y.Suggested || x.Suggested != nil && y.Suggested != nil && *x.Suggested == *y.Suggested)
-	})
-	ui.DynamicOn(hint.Get, func(size contract.SoftCeiling) {
-		if size.Suggested == nil {
-			return
-		}
-		a.block().Key("size-hint").Style(s.Padding(gapLoose, gapTight, gapLoose, blockPad)).Children(func() {
-			ui.Row().Style(s.Gap(gapLoose)).Children(func() {
-				ui.Icon(iconCompaction).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Start), s.TextColor(a.look.text2))
-				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-					ui.Text(sizeQuestion(a.catalog.name(size.Model), size)).Style(s.FontSize(sizeUI), s.TextColor(a.look.text), s.MaxLines(2))
-					ui.Row().Style(s.Gap(figureGap)).Children(func() { a.sizeFigures(*size.Suggested) })
-					ui.Show(func() bool { return a.sizes.problem.Get() != "" }, func() {
-						ui.Text(a.sizes.problem).Style(s.FontSize(sizeCaption), s.TextColor(a.look.bad), s.MaxLines(2))
-					})
-				})
-				a.textButton("use-size", "Use "+thousands(size.Suggested.Tokens), nil, nil).
-					Style(s.NoShrink(true), s.TextColor(a.look.text), s.Background(a.look.fill2)).
-					OnClick(func() { a.sizes.set(size.Model, size.Suggested.Tokens) })
-				a.iconButton("leave-size", iconClose, "Dismiss").Style(s.NoShrink(true)).OnClick(func() { a.sizes.putAway(size.Model) })
-			})
-		})
-	})
+	size, _ := c.of(c.picker.model())
+	return size, size.Suggested != nil
 }
 
 // putAway keeps the model's suggestion from showing over the composer
@@ -154,43 +131,6 @@ func (c *compactSizes) putAway(model string) {
 	p := c.prefs.Peek()
 	p.SizesPutAway = append(slices.Clone(p.SizesPutAway), model)
 	c.prefs.keep(p)
-}
-
-// sizeQuestion asks for the size suggested in place of the one in force.
-func sizeQuestion(name string, size contract.SoftCeiling) string {
-	question := fmt.Sprintf("Compact %s at %s", name, thousands(size.Suggested.Tokens))
-	if size.Tokens > 0 {
-		question += " instead of " + thousands(size.Tokens)
-	}
-	return question + "?"
-}
-
-// figureGap is the room between two figures of a suggested size.
-const figureGap = 14
-
-// sizeFigures builds what the size would have changed in the person's past
-// conversations, each a label and its figure. The saving is green.
-func (a *App) sizeFigures(c contract.SuggestedCeiling) {
-	figure := func(label string, share float64, ink s.Color) {
-		ui.Row().Style(s.Gap(gapTight), s.NoShrink(true)).Children(func() {
-			ui.Text(label).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.SingleLine(true))
-			ui.Text(changeOf(share)).Style(s.FontSize(sizeCaption), s.FontFeatures("tnum"), s.TextColor(ink), s.SingleLine(true))
-		})
-	}
-	figure("Cost", -c.CostLess, a.look.ok)
-	figure("Time", c.TimeMore, a.look.text)
-	figure("Compactions", c.CompactionsMore, a.look.text)
-}
-
-// changeOf writes a change by a share in whole percent, such as "+3%".
-func changeOf(share float64) string {
-	switch p := math.Round(share * percent); {
-	case p < 0:
-		return fmt.Sprintf("\u2212%.0f%%", -p)
-	case p > 0:
-		return fmt.Sprintf("+%.0f%%", p)
-	}
-	return "0%"
 }
 
 // suggestShort is the note of Suggest sizes in the Models page's menu: how

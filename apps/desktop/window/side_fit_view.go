@@ -231,13 +231,3 @@ func (f *fitting) lineLook(kind lineKind, ink style.Color) style.Attr {
 	}
 	return style.Of(style.FontSize(sizeCaption), style.TextColor(f.look.muted), style.SingleLine(true))
 }
-
-// setOn turns shrink to fit on or off.
-func (f *fitting) setOn(on bool) {
-	p := f.prefs.Peek()
-	if p.SideFit == on {
-		return
-	}
-	p.SideFit = on
-	f.prefs.keep(p)
-}

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+
 	"github.com/jinhuang712/gotato/models"
 
 	"github.com/jinhuang712/gotato/harness/client"
@@ -17,8 +18,13 @@ import (
 // already what is wrong.
 func (a *App) send(kind string) {
 	text := a.draft.Peek()
+	if strings.TrimSpace(text) == "" {
+		a.draft.Set("")
+		a.draft.focus()
+		return
+	}
 	backend, ok := a.daemon.reach()
-	if !ok && strings.TrimSpace(text) != "" {
+	if !ok {
 		// [DATA-LOSS] nobody would give the message back.
 		if a.problem.Peek() == "" {
 			a.problem.Set(notSent(errNoDaemon))
@@ -34,9 +40,6 @@ func (a *App) send(kind string) {
 // its Session, a message during a Run is queued as kind, and any other
 // starts a Run, in place of an earlier message when the person picked one.
 func (a *App) submit(backend Backend, kind, text string) {
-	if strings.TrimSpace(text) == "" {
-		return
-	}
 	a.problem.Set("")
 	cv := a.convs.current()
 	if cv != nil {

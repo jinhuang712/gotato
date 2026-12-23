@@ -27,7 +27,7 @@ func noticeIcon(kind string) *ui.SVG {
 func (a *App) notice(it *timeline.Item) {
 	ui.Row().Style(s.Justify(s.Center)).Children(func() {
 		ui.Row().Style(s.Gap(gapTight), s.Padding(noticePillPadY, bubblePadX), s.Radius(radiusBlock), s.Background(a.look.fill), s.TextColor(a.look.text2)).Children(func() {
-			a.mark(noticeIcon(it.NoticeKind), a.look.muted, noticePillIcon)
+			a.mark(noticeIcon(it.NoticeKind), a.look.muted, iconSmall)
 			ui.Text(it.Text).Style(s.FontSize(sizeCaption), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 		})
 	})

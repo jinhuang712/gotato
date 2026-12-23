@@ -23,12 +23,12 @@ func (k *kit) figures(text string, ink s.Color) ui.Element {
 }
 
 // figuresOf builds a word or number of the card that follows what text reads.
-func (k *kit) figuresOf(text func() string, ink s.Color) ui.Element {
+func (*kit) figuresOf(text func() string, ink s.Color) ui.Element {
 	return ui.Text(text).Style(s.FontSize(sizeCaption), s.TextColor(ink), s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
 }
 
 // cell builds one right-aligned number of a fixed width.
-func (k *kit) cell(text string, width float32, color s.Color) ui.Element {
+func (*kit) cell(text string, width float32, color s.Color) ui.Element {
 	return ui.Text(text).Style(s.Width(width), s.NoShrink(true), s.TextAlign(s.End), s.FontSize(sizeUI), s.FontFeatures("tnum"), s.TextColor(color), s.SingleLine(true))
 }
 
@@ -53,11 +53,8 @@ func (k *kit) factWords(mark *ui.SVG, words, value string, ink, strong s.Color) 
 	})
 }
 
-// rule builds a line across the column with a caption in its middle, which
-// it returns.
-func (k *kit) rule(text string) ui.Element {
-	return k.ruleWith(nil, text)
-}
+// rule builds a line across the column with a caption in its middle.
+func (k *kit) rule(text string) { k.ruleWith(nil, text) }
 
 // ruleWith builds a line across the column with an optional icon before its
 // caption, returning the caption element so callers can restyle it.
@@ -68,7 +65,7 @@ func (k *kit) ruleWith(glyph *ui.SVG, text string) (caption ui.Element) {
 			caption = k.label(text)
 		} else {
 			caption = ui.Row().Style(s.Gap(gapTight-1), s.TextColor(k.look.muted), s.NoShrink(true)).Children(func() {
-				ui.Icon(glyph).Style(s.Width(noticePillIcon), s.Height(noticePillIcon), s.NoShrink(true))
+				ui.Icon(glyph).Style(s.Width(iconSmall), s.Height(iconSmall), s.NoShrink(true))
 				ui.Text(text).Style(s.FontSize(sizeCaption), s.SingleLine(true))
 			})
 		}
@@ -163,9 +160,20 @@ func figureFits(figure, of string, style s.Attr) bool {
 	return wide <= cardHalf-2*cardPadX
 }
 
+// launchSize is the size of the icon of launchMark, in points.
+const launchSize = iconSize - 2
+
+// launchMark builds the icon at the end of a row that opens a file, which shows
+// while the row is under the pointer or has the focus.
+func (k *kit) launchMark() {
+	ui.Icon(menuLaunch).Style(s.Width(launchSize), s.Height(launchSize), s.NoShrink(true), s.TextColor(k.look.text2),
+		s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)))
+}
+
 // tag builds a short word on a ground of its own, as Default.
-func (k *kit) tag(text string, ground, ink s.Color) ui.Element {
-	return ui.Box().Style(s.Height(tagHeight), s.Padding(0, tagPad, 0, tagPad), s.Radius(radiusControl-2), s.Background(ground), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).Children(func() {
+func (*kit) tag(text string, ground, ink s.Color) ui.Element {
+	look := s.Of(s.Height(tagHeight), s.Padding(0, tagPad, 0, tagPad), s.Radius(radiusControl-2), s.Background(ground), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true))
+	return ui.Box().Style(look).Children(func() {
 		ui.Text(text).Style(s.FontSize(sizeCaption), s.TextColor(ink), s.FontFeatures("tnum"), s.SingleLine(true))
 	})
 }
@@ -183,9 +191,10 @@ const (
 
 // keycaps builds the keys of a shortcut as small filled caps.
 func (k *kit) keycaps(keys []string) {
+	look := s.Of(s.Height(capHeight), s.MinWidth(capHeight), s.Padding(0, capPad, 0, capPad), s.Align(s.Center), s.Justify(s.Center), s.Radius(capRadius), s.Background(k.look.fill2))
 	ui.Row().Style(s.NoShrink(true), s.Gap(capGap)).Children(func() {
 		for _, name := range keys {
-			ui.Box().Style(s.Height(capHeight), s.MinWidth(capHeight), s.Padding(0, capPad, 0, capPad), s.Align(s.Center), s.Justify(s.Center), s.Radius(capRadius), s.Background(k.look.fill2)).Children(func() {
+			ui.Box().Style(look).Children(func() {
 				ui.Text(name).Style(s.FontSize(sizeCaption), s.TextColor(k.look.text2), s.SingleLine(true))
 			})
 		}

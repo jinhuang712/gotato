@@ -100,9 +100,9 @@ func (a *App) ruleRow(r timeline.Rule, open *ui.Signal[bool]) {
 			ui.Text(word).Style(s.FontSize(sizeCaption), s.FontWeight(s.Weight(weightMedium)), s.TextColor(a.look.text), s.NoShrink(true), s.Margin(1, 0, 0, 0))
 		}
 		// The room of the icon stays, so that the words beside it line up.
-		ui.Box().Style(s.Width(iconSize-2), s.Height(iconSize-2), s.NoShrink(true), s.Margin(2, 0, 0, 0)).Children(func() {
+		ui.Box().Style(s.Width(launchSize), s.Height(launchSize), s.NoShrink(true), s.Margin(2, 0, 0, 0)).Children(func() {
 			if opens {
-				ui.Icon(menuLaunch).Style(s.Width(iconSize-2), s.Height(iconSize-2), s.TextColor(a.look.text2), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)))
+				a.launchMark()
 			}
 		})
 	})

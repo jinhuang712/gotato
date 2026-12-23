@@ -211,7 +211,9 @@ func New(cfg Config) *App {
 }
 
 // initViews gives a new App the state of its views: every menu and every pane
-// in the conversation's place closed, and nothing typed, dragged or read.
+// in the conversation's place closed, and nothing typed, dragged or read. A view
+// that is given as a pointer may be made after the one that takes it, which
+// must not read it before the window draws, and any other must be made before.
 func (a *App) initViews() {
 	a.moreOpen = ui.NewSignal(false)
 	a.spaces = newSpaceState(a)

@@ -38,7 +38,11 @@ type findTarget struct {
 
 // newFinder returns a find field that is closed.
 func newFinder(k kit, prefs *preferences, leave func()) finder {
-	return finder{kit: k, prefs: prefs, leave: leave, open: ui.NewSignal(false), query: ui.NewSignal(""), words: ui.NewSignal(false), at: ui.NewSignal(0), moves: ui.NewSignal(0), target: ui.NewSignal(findTarget{})}
+	return finder{
+		kit: k, prefs: prefs, leave: leave,
+		open: ui.NewSignal(false), query: ui.NewSignal(""), words: ui.NewSignal(false),
+		at: ui.NewSignal(0), moves: ui.NewSignal(0), target: ui.NewSignal(findTarget{}),
+	}
 }
 
 // show shows the find field and gives it the focus.

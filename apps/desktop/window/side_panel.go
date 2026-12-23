@@ -117,5 +117,9 @@ func (f *fitting) field() {
 		ui.Text("Shrink to fit").Style(style.FontSize(sizeCaption), style.TextColor(f.look.text2), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
 		f.onOff("fit", on, "Shrink to fit")
 	})
-	ui.Watch(on.Get, func(v, _ bool) { f.setOn(v) })
+	ui.Watch(on.Get, func(v, _ bool) {
+		p := f.prefs.Peek()
+		p.SideFit = v
+		f.prefs.keep(p)
+	})
 }

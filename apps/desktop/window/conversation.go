@@ -84,8 +84,12 @@ type conversation struct {
 // newConversation returns the conversation of a Session with no Event yet.
 func newConversation(id string, stop context.CancelFunc) *conversation {
 	return &conversation{
-		id: id, stop: stop, live: ui.NewSignal(timeline.New()), read: ui.NewSignal(true), open: ui.NewSet[string](), place: ui.NewScrollState(), atEnd: true, stands: newStanding(), version: ui.NewSignal(models.MessageID("")), found: ui.NewSignal(foundRow{}),
-		held: map[string]bool{}, down: ui.NewSignal(false), problem: ui.NewSignal(""), refusedCompaction: ui.NewSignal(""), oldSettings: ui.NewSignal(models.RunID("")), helpers: ui.NewSignal(helperCost{}),
+		id: id, stop: stop,
+		live: ui.NewSignal(timeline.New()), read: ui.NewSignal(true), down: ui.NewSignal(false),
+		open: ui.NewSet[string](), held: map[string]bool{},
+		place: ui.NewScrollState(), atEnd: true, stands: newStanding(), found: ui.NewSignal(foundRow{}),
+		version: ui.NewSignal(models.MessageID("")), oldSettings: ui.NewSignal(models.RunID("")), helpers: ui.NewSignal(helperCost{}),
+		problem: ui.NewSignal(""), refusedCompaction: ui.NewSignal(""),
 	}
 }
 

@@ -2,6 +2,7 @@ package window
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 )
 
@@ -53,4 +54,15 @@ func thousands(n int) string {
 	default:
 		return fmt.Sprintf("%.1fM", float64(n)/million)
 	}
+}
+
+// changeOf writes a change by a share in whole percent, such as "+3%".
+func changeOf(share float64) string {
+	switch p := math.Round(share * percent); {
+	case p < 0:
+		return fmt.Sprintf("\u2212%.0f%%", -p)
+	case p > 0:
+		return fmt.Sprintf("+%.0f%%", p)
+	}
+	return "0%"
 }

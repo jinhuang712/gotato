@@ -36,7 +36,8 @@ func (s *searching) view() {
 	s.clock = ui.Current()
 	ui.OnCleanup(s.cancelPause)
 	pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {
-		ui.Column().Style(style.Width(style.Fill), style.MaxWidth(columnWidth), style.Margin(0, style.AutoMargin), style.Padding(gapLoose, contextPad, contextPad, contextPad), style.Gap(searchGap)).Children(func() {
+		column := style.Of(style.Width(style.Fill), style.MaxWidth(columnWidth), style.Margin(0, style.AutoMargin))
+		ui.Column().Style(column, style.Padding(gapLoose, contextPad, contextPad, contextPad), style.Gap(searchGap)).Children(func() {
 			ui.Row().Style(style.Gap(gapLoose)).Children(func() {
 				s.textField()
 				s.a.iconButton("close-search", iconClose, "Close").OnClick(s.close)
@@ -56,7 +57,8 @@ func (s *searching) view() {
 // textField builds the field the person types the text in. Enter opens
 // what was found first.
 func (s *searching) textField() {
-	ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Height(searchFieldHeight), style.Padding(0, padControl), style.Gap(gapLoose), style.Radius(radiusControl), style.Background(s.a.look.fill), style.TextColor(s.a.look.text2)).Children(func() {
+	box := style.Of(style.Grow(1), style.MinWidth(0), style.Height(searchFieldHeight), style.Padding(0, padControl), style.Gap(gapLoose))
+	ui.Row().Style(box, style.Radius(radiusControl), style.Background(s.a.look.fill), style.TextColor(s.a.look.text2)).Children(func() {
 		ui.Icon(iconSearch).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true))
 		ui.TextInputBase(s.text).Placeholder("Search the conversations").
 			OnTextKey(func(k ui.TextKey) bool {
@@ -158,7 +160,7 @@ func (s *searching) entry(f contract.SessionFound, text string) {
 // entryIcon builds the icon at the start of a row of what was found, in ink,
 // lined up with the first line of the row's text, or with svg nil the room of
 // one, so that the text of every row starts at one place.
-func (s *searching) entryIcon(svg *ui.SVG, ink style.Color) {
+func (*searching) entryIcon(svg *ui.SVG, ink style.Color) {
 	slot := style.Of(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true), style.AlignSelf(style.Start), style.Margin(1, 0, 0, 0))
 	if svg == nil {
 		ui.Box().Style(slot)

@@ -166,7 +166,7 @@ func (v *progressView) planNow() {
 }
 
 // planRows builds steps one under the other, each with a mark.
-func (v *progressView) planRows(steps func() []numberedStep, mark *ui.SVG, markInk, ink s.Color) {
+func (*progressView) planRows(steps func() []numberedStep, mark *ui.SVG, markInk, ink s.Color) {
 	ui.For(steps, func(n numberedStep) numberedStep { return n }, func(n numberedStep) {
 		ui.Row().Style(s.Gap(progressStepGap), s.NoShrink(true), s.Padding(progressStepPad, 0)).Children(func() {
 			ui.Icon(mark).Style(s.Width(contextMarkSize), s.Height(sizeBody*leading), s.NoShrink(true), s.AlignSelf(s.Start), s.TextColor(markInk))

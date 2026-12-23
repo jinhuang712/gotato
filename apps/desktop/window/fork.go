@@ -11,7 +11,8 @@ import (
 )
 
 // iconFork is two lines that part from one.
-var iconFork = icon(`<circle cx="4.5" cy="3.5" r="1.5"/><circle cx="11.5" cy="3.5" r="1.5"/><circle cx="8" cy="12.5" r="1.5"/><path d="M4.5 5v1.2c0 1.2.8 1.8 1.8 1.8h3.4c1 0 1.8-.6 1.8-1.8V5M8 8v3"/>`)
+var iconFork = icon(`<circle cx="4.5" cy="3.5" r="1.5"/><circle cx="11.5" cy="3.5" r="1.5"/><circle cx="8" cy="12.5" r="1.5"/>` +
+	`<path d="M4.5 5v1.2c0 1.2.8 1.8 1.8 1.8h3.4c1 0 1.8-.6 1.8-1.8V5M8 8v3"/>`)
 
 // forkFrom opens a second conversation that holds what stood before an earlier
 // message, and puts that message in the composer unless the person is typing.

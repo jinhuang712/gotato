@@ -18,18 +18,6 @@ const (
 	ceilingDefault    = "Default"
 )
 
-// of is the size past which a model's conversations compact, as the
-// Daemon last said, and whether it said one. A binding that calls it
-// follows the sizes.
-func (c *compactSizes) of(id string) (contract.SoftCeiling, bool) {
-	for _, size := range c.ceilings.Get().Models {
-		if size.Model == id {
-			return size, true
-		}
-	}
-	return contract.SoftCeiling{}, false
-}
-
 // sizeCell builds where a model's conversations compact: the size the
 // person stated in the color of text, or the default muted; a box to type
 // one in while lit says the row is under the pointer or typed in, which
@@ -138,11 +126,11 @@ func defaultWords(size contract.SoftCeiling) string {
 // parseSize reads a size as a person types it, such as 250k, 1.5M or
 // 250000, and an empty one as 0, the default. It is false for anything else.
 func parseSize(text string) (int, bool) {
-	t := strings.ToLower(strings.TrimSpace(text))
-	if t == "" || t == strings.ToLower(ceilingNearlyFull) || t == strings.ToLower(ceilingDefault) {
+	t := strings.TrimSpace(text)
+	if t == "" || strings.EqualFold(t, ceilingNearlyFull) || strings.EqualFold(t, ceilingDefault) {
 		return 0, true
 	}
-	t = strings.NewReplacer(",", "", "_", "", " ", "").Replace(t)
+	t = strings.NewReplacer(",", "", "_", "", " ", "").Replace(strings.ToLower(t))
 	unit := 1.0
 	switch {
 	case strings.HasSuffix(t, "k"):

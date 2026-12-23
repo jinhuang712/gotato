@@ -13,10 +13,14 @@ import (
 // mcpView shares the Daemon's last listing between Overview and Settings.
 type mcpView struct {
 	// a is the App the view belongs to.
-	a                  *App
-	list               *mirror[contract.MCPServerList]
-	usage              *ui.Signal[bool]
-	by                 *ui.Signal[int]
+	a    *App
+	list *mirror[contract.MCPServerList]
+	// usage says that the context the servers take shows, and by how it is
+	// grouped.
+	usage *ui.Signal[bool]
+	by    *ui.Signal[int]
+	// problem is what the last change could not do, and loadError why the
+	// servers could not be read.
 	problem, loadError *ui.Signal[string]
 	// changed counts the notices of a change of the servers.
 	changed *ui.Signal[uint64]
@@ -43,12 +47,8 @@ func (v *mcpView) mcpVisible() bool {
 	return a.room.overviewShown.Peek() || a.prefs.Peek().card(cardMCP).Place == placeComposer
 }
 
-const (
-	mcpAsk        = "Set up with the agent"
-	mcpRowHeight  = 58
-	mcpDot        = 6
-	mcpPowerWidth = 72
-)
+// mcpAsk is the word of the button that has the Agent set a server up.
+const mcpAsk = "Set up with the agent"
 
 var iconMCPUsage = icon(`<path d="M2.5 2.5v11h11M5.5 7.5v3M9 3.5v7M12.5 6v4.5"/>`)
 

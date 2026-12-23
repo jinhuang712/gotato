@@ -109,10 +109,14 @@ func (s *spaceState) drop(id string) {
 // byID finds a named Workspace by its ID. A binding that calls it
 // follows the list.
 func (s *spaceState) byID(id string) (contract.WorkspaceInfo, bool) {
-	for _, w := range s.list.Get().Workspaces {
-		if w.ID == id {
-			return w, true
-		}
+	return s.first(func(w contract.WorkspaceInfo) bool { return w.ID == id })
+}
+
+// first finds the first named Workspace that is asked for.
+func (s *spaceState) first(is func(contract.WorkspaceInfo) bool) (contract.WorkspaceInfo, bool) {
+	all := s.list.Get().Workspaces
+	if i := slices.IndexFunc(all, is); i >= 0 {
+		return all[i], true
 	}
 	return contract.WorkspaceInfo{}, false
 }
@@ -120,15 +124,7 @@ func (s *spaceState) byID(id string) (contract.WorkspaceInfo, bool) {
 // byDir finds the named Workspace whose directory is dir. A binding that
 // calls it follows the list.
 func (s *spaceState) byDir(dir string) (contract.WorkspaceInfo, bool) {
-	if dir == "" {
-		return contract.WorkspaceInfo{}, false
-	}
-	for _, w := range s.list.Get().Workspaces {
-		if w.Dir == dir {
-			return w, true
-		}
-	}
-	return contract.WorkspaceInfo{}, false
+	return s.first(func(w contract.WorkspaceInfo) bool { return dir != "" && w.Dir == dir })
 }
 
 // show opens the Workspace view on target with nothing else showing in
@@ -152,6 +148,7 @@ func (s *spaceState) loadSkills() {
 	fetch(s.a.daemon, func(daemon Backend, ctx context.Context) (contract.Catalog, error) {
 		return daemon.Catalog(ctx, w.Dir)
 	}, func(catalog contract.Catalog, err error) {
+		// [LIMITATION] skills that could not be read stay away: the view is asked for them again as it opens.
 		if err == nil && s.target.Peek() == t {
 			s.skills.Set(slices.DeleteFunc(slices.Clone(catalog.Skills), func(sk contract.SkillInfo) bool { return sk.Layer == layerGlobal }))
 		}

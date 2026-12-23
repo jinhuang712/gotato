@@ -18,7 +18,8 @@ const spaceNameHeight = 34
 // click turns it into a field.
 func (s *spaceState) name(info *ui.Memo[contract.WorkspaceInfo]) {
 	ui.ButtonBase().Key("name").Tooltip("Rename").
-		Style(style.Height(spaceNameHeight), style.Padding(0, padControl, 0, padControl), style.Margin(0, 0, 0, -padControl), style.Radius(radiusControl), style.Align(style.Center), style.AlignSelf(style.Start), style.MaxWidth(style.Fill), ground).
+		Style(style.Height(spaceNameHeight), style.Padding(0, padControl, 0, padControl), style.Margin(0, 0, 0, -padControl),
+			style.Radius(radiusControl), style.Align(style.Center), style.AlignSelf(style.Start), style.MaxWidth(style.Fill), ground).
 		Children(func() {
 			ui.Text(func() string { return info.Get().Name }).Style(style.FontSize(pageTitleSize), style.FontWeight(style.Weight(weightMedium)), style.SingleLine(true), style.MinWidth(0))
 		}).
@@ -52,8 +53,8 @@ func (s *spaceState) nameField(enter func(text string), escape func(), leave fun
 		return true
 	})
 	field.Key("name-field").Label("Name").
-		Style(style.FontSize(pageTitleSize), style.FontWeight(style.Weight(weightMedium)), style.Height(spaceNameHeight), style.Padding(0, padControl, 0, padControl), style.Margin(0, 0, 0, -padControl),
-			style.Radius(radiusControl), style.Background(s.a.look.fill), style.PlaceholderColor(s.a.look.muted), style.MinWidth(0)).
+		Style(style.FontSize(pageTitleSize), style.FontWeight(style.Weight(weightMedium)), style.Height(spaceNameHeight), style.Padding(0, padControl, 0, padControl),
+			style.Margin(0, 0, 0, -padControl), style.Radius(radiusControl), style.Background(s.a.look.fill), style.PlaceholderColor(s.a.look.muted), style.MinWidth(0)).
 		OnFocus(func(on bool) {
 			if on && e.fresh {
 				e.fresh = false
