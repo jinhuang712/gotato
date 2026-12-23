@@ -10,10 +10,10 @@ func TestCommandAndOpenWindowPreserveEachOthersChanges(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "window.json")
 	a := New(Config{PrefsPath: path})
 	defer a.Close()
-	p := a.prefs.Peek()
-	p.Folded = []string{"/example"}
-	p.Detail = "brief"
-	a.prefs.keep(p)
+	a.prefs.change(func(p *Prefs) {
+		p.Folded = []string{"/example"}
+		p.Detail = "brief"
+	})
 	if err := Configure(path, map[string]string{"theme": "dark", "keymap.search": "", "cards.mcp": "composer.small", "side_group": "date"}); err != nil {
 		t.Fatal(err)
 	}
@@ -21,10 +21,12 @@ func TestCommandAndOpenWindowPreserveEachOthersChanges(t *testing.T) {
 	if err != nil || values["detail"] != "brief" {
 		t.Fatalf("read window's settings: %v, %v", values, err)
 	}
-	p.TextSize = "large"
-	p.Cards = p.layout()
-	p.Cards[0].Size = cardSmall
-	a.prefs.keep(p)
+	a.prefs.change(func(p *Prefs) {
+		p.TextSize = "large"
+		card := p.card(cardContext)
+		card.Size = cardSmall
+		p.putCard(card)
+	})
 	got := loadPrefs(path)
 	key, ok := got.Keymap["search"]
 	if !ok || key != "" || got.Theme != "dark" || got.Detail != "brief" || got.TextSize != "large" || got.SideGroup != "date" ||

@@ -1,7 +1,6 @@
 package window
 
 import (
-	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -99,7 +98,8 @@ func (a *App) isPinned(id string) bool {
 // pin pins a conversation to the group at the top.
 func (a *App) pin(id string) {
 	if !a.isPinned(id) {
-		a.pinnedWith(id, func(pinned map[string]time.Time) { pinned[id] = a.now() })
+		now := a.now()
+		a.movePin(id, func(p *Prefs) { put(&p.Pinned, id, now) })
 	}
 }
 
@@ -108,22 +108,15 @@ func (a *App) pin(id string) {
 // the newest ones alone.
 func (a *App) unpin(id string) {
 	if a.isPinned(id) {
-		a.pinnedWith(id, func(pinned map[string]time.Time) { delete(pinned, id) })
+		a.movePin(id, func(p *Prefs) { delete(p.Pinned, id) })
 	}
 }
 
-// pinnedWith changes the pins by edit, which moves the conversation id and
-// nothing else about it. The open conversation is never out of sight, so the
-// group it lands in unfolds.
-func (a *App) pinnedWith(id string, edit func(pinned map[string]time.Time)) {
-	p := a.prefs.Peek()
-	pinned := maps.Clone(p.Pinned)
-	if pinned == nil {
-		pinned = map[string]time.Time{}
-	}
-	edit(pinned)
-	p.Pinned = pinned
-	a.prefs.keep(p)
+// movePin makes an edit of the pins that moves the conversation id and nothing
+// else about it. The open conversation is never out of sight, so the group it
+// lands in unfolds.
+func (a *App) movePin(id string, edit func(p *Prefs)) {
+	a.prefs.change(edit)
 	if a.convs.selected.Peek() == id {
 		a.reveal(id)
 	}
@@ -131,9 +124,8 @@ func (a *App) pinnedWith(id string, edit func(pinned map[string]time.Time)) {
 
 // togglePinned folds the group of the pinned conversations, or unfolds it.
 func (a *App) togglePinned() {
-	p := a.prefs.Peek()
-	p.PinnedFolded = !p.PinnedFolded
-	a.prefs.keep(p)
+	folded := !a.prefs.Peek().PinnedFolded
+	a.prefs.change(func(p *Prefs) { p.PinnedFolded = folded })
 }
 
 // stateSince is when a Session's card last changed what it says: when its

@@ -70,3 +70,35 @@ func TestConfigRejectsBadEditsTogether(t *testing.T) {
 		t.Fatalf("invalid edit saved: %v", err)
 	}
 }
+
+// wantPreferenceHelp is the help a person reads of the window's settings.
+const wantPreferenceHelp = `Window preferences (applied on next launch)
+  theme        system | light | dark
+  text_size    small | default | large
+  zoom         0.8 | 0.9 | 1 | 1.1 | 1.25 | 1.5 | 1.75 | 2
+  detail       brief | default | verbose
+  wrap_code, suggest_size, side_fit    true | false
+  side_group   folder | date | none
+  side_sort    recent | created | name
+  side_show    all | running | 7days | 30days
+  side_size    full | compact | minimal
+  cards.NAME   sidebar.small, sidebar.medium, sidebar.large,
+               composer.small or composer.large
+  cards.order  all card names, comma-separated in display order
+  keymap.ACTION  chord, or an empty string to unbind
+
+Examples:
+  gotato config set theme dark zoom 1.25
+  gotato config get keymap
+  gotato config set keymap.new_conversation CmdOrCtrl+Shift+N
+  gotato config set keymap.send CmdOrCtrl+Enter keymap.follow_up Enter
+  gotato config reset keymap
+`
+
+// The help is written from the settings the window has, one line for each and those
+// of the same values together.
+func TestPreferenceHelpListsEverySetting(t *testing.T) {
+	if got := preferenceHelp(); got != wantPreferenceHelp {
+		t.Errorf("the help reads\n%s\nwant\n%s", got, wantPreferenceHelp)
+	}
+}

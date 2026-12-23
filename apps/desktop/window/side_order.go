@@ -279,9 +279,7 @@ func (o *ordering) keep() {
 	if o.last == nil {
 		return
 	}
-	p := o.prefs.Peek()
-	p.SideOrder = reordered(p.SideOrder, o.last)
-	o.prefs.keep(p)
+	o.prefs.change(func(p *Prefs) { p.SideOrder = reordered(p.SideOrder, o.last) })
 }
 
 // reordered is the order before with the folders of shown in the order of
@@ -305,8 +303,6 @@ func (o *ordering) resetItem(m *letterMenu) {
 		return
 	}
 	m.Item("Reset order", ui.KeyE).OnClick(func() {
-		p := o.prefs.Peek()
-		p.SideOrder = nil
-		o.prefs.keep(p)
+		o.prefs.change(func(p *Prefs) { p.SideOrder = nil })
 	})
 }

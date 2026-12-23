@@ -1,6 +1,8 @@
 package window
 
 import (
+	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -14,16 +16,16 @@ import (
 type Prefs struct {
 	// Keymap holds shortcut overrides by action. An empty chord unbinds the action.
 	Keymap map[string]string `json:"keymap,omitempty"`
-	// Theme is "system", "light" or "dark".
+	// Theme is a value of lookTheme.
 	Theme string `json:"theme"`
-	// TextSize is "small", "default" or "large": the size of the
-	// conversation's text and code, not of the controls.
+	// TextSize is a value of lookText: the size of the conversation's text and
+	// code, not of the controls.
 	TextSize string `json:"text_size"`
 	// Zoom is how much larger than its size the whole window is drawn, one
 	// of zooms: 1 is its size.
 	Zoom float32 `json:"zoom"`
-	// Detail is "brief", "default" or "verbose": how much of each tool call
-	// a conversation shows.
+	// Detail is a value of lookDetail: how much of each tool call a conversation
+	// shows.
 	Detail string `json:"detail"`
 	// WrapCode wraps the long lines of a code block rather than scrolling
 	// them sideways. It is on until the person turns it off.
@@ -36,26 +38,25 @@ type Prefs struct {
 	// Cards are the cards the person moved or gave another size.
 	Cards []CardPref `json:"cards,omitempty"`
 	// SideGroup, SideSort and SideShow are how the sidebar groups, orders
-	// and filters the conversations, and SideSize how much a card says: a value
-	// of groupings, sortings, showings and sideSizes. One that is empty or
-	// unknown is the usual one of its viewSetting.
+	// and filters the conversations, and SideSize how much a card says: each a
+	// value of its setting, viewGroup and those after it. One that is empty is
+	// the usual one.
 	SideGroup string `json:"side_group"`
 	SideSort  string `json:"side_sort"`
 	SideShow  string `json:"side_show"`
 	SideSize  string `json:"side_size"`
 	// SideOrder are the folders in the order the person dragged their groups
-	// to. The group of any other comes after these. The slice is replaced and
-	// never changed.
+	// to. The group of any other comes after these.
 	SideOrder []string `json:"side_order,omitempty"`
 	// Folded are the folders whose group the sidebar shows folded.
 	Folded []string `json:"folded,omitempty"`
 	// Days are the date groups the person folded or unfolded, by their ID
 	// (dayIDs): any other is open for today and yesterday and folded when
-	// older. The map is replaced and never changed.
+	// older.
 	Days map[string]bool `json:"days,omitempty"`
 	// Pinned is when the person pinned each conversation of the group at the
 	// top of the sidebar, by Session, and PinnedFolded whether that group is
-	// folded. The map is replaced and never changed.
+	// folded.
 	Pinned       map[string]time.Time `json:"pinned,omitempty"`
 	PinnedFolded bool                 `json:"pinned_folded,omitempty"`
 	// SideFit lets the sidebar's cards shrink below SideSize while the
@@ -63,55 +64,75 @@ type Prefs struct {
 	// turns it on.
 	SideFit bool `json:"side_fit"`
 	// SeenSince is when the window first kept track of the results the person
-	// looked at, and Seen when each of them ended, by Session. The map is
-	// replaced and never changed.
+	// looked at, and Seen when each of them ended, by Session.
 	SeenSince time.Time            `json:"seen_since,omitzero"`
 	Seen      map[string]time.Time `json:"seen,omitempty"`
 	// RulesLeft are the changes of the rules that the Daemon had not taken as
-	// the window closed, by Workspace. The map is replaced and never changed.
+	// the window closed, by Workspace.
 	RulesLeft map[string]contract.ChangeRules `json:"rules_left,omitempty"`
 }
 
-// The values of Prefs.Theme, Prefs.TextSize and Prefs.Detail, in the order
-// the Appearance page offers them. A value of details is a detailLevel.
-var (
-	themes    = []string{"system", "light", "dark"}
-	textSizes = []string{"small", "default", "large"}
-	details   = []string{"brief", "default", "verbose"}
-)
-
-// The sizes of the conversation's text for each of textSizes, in points.
+// The values of Prefs.Detail: how much of each tool call a conversation shows. A
+// brief call shows its tool call recap alone, and by default the recap and the
+// target. A verbose one shows the recap with the call unfolded, as a code editor
+// shows a file.
 const (
-	bodySmall = 14
-	bodyLarge = 17
+	detailBrief   = "brief"
+	detailDefault = "default"
+	detailVerbose = "verbose"
 )
 
-// detailLevel is how much of each tool call a conversation shows: at the
-// brief level its tool call recap alone, at the default one the recap and
-// the target, at the verbose one the recap with the call unfolded as a code
-// editor shows a file. It is the index of its value in details.
-type detailLevel int
-
-// The detail levels.
+// The sizes of the conversation's text beside sizeBody, in points.
 const (
-	detailBrief detailLevel = iota
-	detailDefault
-	detailVerbose
+	sizeBodySmall = 14
+	sizeBodyLarge = 17
 )
+
+// bodySizes are the sizes of the conversation's text by the values of lookText.
+var bodySizes = map[string]float32{"small": sizeBodySmall, "default": sizeBody, "large": sizeBodyLarge}
 
 // defaultPrefs are the Prefs of a person who chose nothing.
 func defaultPrefs() Prefs {
-	return Prefs{Theme: themes[0], TextSize: textSizes[1], Detail: details[detailDefault], Zoom: 1, WrapCode: true, SuggestSize: true}
+	return Prefs{Theme: lookTheme.usual, TextSize: lookText.usual, Detail: lookDetail.usual, Zoom: 1, WrapCode: true, SuggestSize: true}
 }
 
-// preferences are the Prefs that apply, with the file they are kept in.
+// known is p with the default of each value that the window does not know.
+func (p Prefs) known() Prefs {
+	usual := defaultPrefs()
+	for _, s := range windowSettings {
+		if !s.set(&p, fmt.Sprint(s.slot.read(p))) {
+			s.slot.write(&p, fmt.Sprint(s.slot.read(usual)))
+		}
+	}
+	p.Cards = knownCards(p.Cards)
+	return p
+}
+
+// clone is a copy that shares nothing with p.
+func (p Prefs) clone() Prefs {
+	p.SizesPutAway, p.Cards = slices.Clone(p.SizesPutAway), slices.Clone(p.Cards)
+	p.SideOrder, p.Folded = slices.Clone(p.SideOrder), slices.Clone(p.Folded)
+	p.Keymap, p.Days = maps.Clone(p.Keymap), maps.Clone(p.Days)
+	p.Pinned, p.Seen, p.RulesLeft = maps.Clone(p.Pinned), maps.Clone(p.Seen), maps.Clone(p.RulesLeft)
+	return p
+}
+
+// put sets a key of a map of Prefs, which is nil while it holds none.
+func put[K comparable, V any](m *map[K]V, key K, value V) {
+	if *m == nil {
+		*m = map[K]V{}
+	}
+	(*m)[key] = value
+}
+
+// preferences are the Prefs that apply, with the file they are kept in. change
+// alone writes them.
 type preferences struct {
 	*ui.Signal[Prefs]
 
 	// path is the file. Empty keeps the Prefs in memory only.
 	path string
-	// keys are the shortcuts, by the ID of their action, as the window opened
-	// with them.
+	// keys are the shortcuts, by their action, as the window opened with them.
 	keys map[string]binding
 }
 
@@ -121,36 +142,28 @@ func newPreferences(path string) *preferences {
 	return &preferences{Signal: ui.NewSignalFunc(p, nil), path: path, keys: p.activeKeys()}
 }
 
-// keep applies p at once and keeps it.
-func (ps *preferences) keep(p Prefs) {
-	before := ps.Peek()
+// change makes an edit of the Prefs, in the window at once and in the file. The
+// two may differ, since the command line and another window write the file too,
+// so edit runs on each: it says what is to be, as "this folder is folded", and
+// never what to turn over. What it does not name stays as each of them has it.
+func (ps *preferences) change(edit func(p *Prefs)) {
+	p := ps.Peek().clone()
+	edit(&p)
 	ps.Set(p)
 	if ps.path == "" {
 		return
 	}
 	// [LIMITATION] A preference that could not be kept still applies until the window closes.
-	_ = updatePrefs(ps.path, func(disk *Prefs) error {
-		*disk = merged(before, p, *disk)
+	_ = updatePrefs(ps.path, func(kept *Prefs) error {
+		edit(kept)
 		return nil
 	})
 }
 
 // bodySize is the size of the conversation's text the person chose. A
 // binding that calls it follows the choice.
-func (ps *preferences) bodySize() float32 {
-	switch ps.Get().TextSize {
-	case "small":
-		return bodySmall
-	case "large":
-		return bodyLarge
-	}
-	return sizeBody
-}
+func (ps *preferences) bodySize() float32 { return bodySizes[lookText.value(ps.Get())] }
 
-// detail is the detail level the person chose on the Appearance page.
-func (a *App) detail() detailLevel {
-	if i := slices.Index(details, a.prefs.Get().Detail); i >= 0 {
-		return detailLevel(i)
-	}
-	return detailDefault
-}
+// detail is how much of a tool call the person chose to see. A binding that
+// calls it follows the choice.
+func (a *App) detail() string { return lookDetail.value(a.prefs.Get()) }

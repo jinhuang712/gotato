@@ -214,9 +214,9 @@ func TestMenuBarToolFolds(t *testing.T) {
 	r, bar := barRig(t)
 	cv := r.sampled()
 	cv.open.Add("other")
-	for _, level := range []detailLevel{detailBrief, detailDefault, detailVerbose} {
+	for _, level := range []string{detailBrief, detailDefault, detailVerbose} {
 		p := r.app.prefs.Peek()
-		p.Detail = details[level]
+		p.Detail = level
 		r.app.prefs.Set(p)
 		settle(r.tt)
 		for _, name := range []string{"Expand All Tool Calls", "Collapse All Tool Calls"} {

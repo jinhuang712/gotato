@@ -31,7 +31,7 @@ func TestAToolCallBeingWrittenShowsAsWork(t *testing.T) {
 // ends the same line says how long it worked, and the work folds under it at
 // every detail level, verbose too.
 func TestTheWorkSitsUnderWorkingAndFoldsToWorked(t *testing.T) {
-	for _, detail := range []detailLevel{detailBrief, detailDefault, detailVerbose} {
+	for _, detail := range []string{detailBrief, detailDefault, detailVerbose} {
 		a, _ := conversationOf(sampleEventsOf(t, recapScripts(t), longReadTools()), lastToolResult)
 		setDetail(a, detail)
 		// The sidebar says Working too, of the conversation that runs.
@@ -48,14 +48,14 @@ func TestTheWorkSitsUnderWorkingAndFoldsToWorked(t *testing.T) {
 			}
 		}
 		if !live || !shown || working.Y >= call.Y {
-			t.Errorf("level %d: Working at %v (%v) is not over the call at %v (%v)", detail, working, live, call, shown)
+			t.Errorf("level %s: Working at %v (%v) is not over the call at %v (%v)", detail, working, live, call, shown)
 		}
 		a, _ = conversationOf(sampleEventsOf(t, recapScripts(t), longReadTools()), nil)
 		setDetail(a, detail)
 		tt = ui.NewTester(a.View, snapWidth, sheetHeight)
 		settle(tt)
 		if _, shown := tt.Find(sampleRecaps["c2"]); shown || !slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.HasPrefix(s, "Worked") }) {
-			t.Errorf("level %d: the ended work did not fold to Worked: %q", detail, tt.Texts())
+			t.Errorf("level %s: the ended work did not fold to Worked: %q", detail, tt.Texts())
 		}
 	}
 }

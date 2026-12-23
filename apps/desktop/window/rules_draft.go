@@ -132,25 +132,33 @@ func (s *spaceState) keepRules() {
 	// [LIVENESS] a Daemon that does not answer cannot keep the window from closing.
 	ctx, cancel := context.WithTimeout(s.a.daemon.ctx, closeWait)
 	defer cancel()
-	p := s.a.prefs.Peek()
-	left := map[string]contract.ChangeRules{}
-	for id, change := range p.RulesLeft {
-		if _, ok := s.byID(id); ok || !s.list.heard() {
-			left[id] = change
-		}
-	}
+	before := s.a.prefs.Peek().RulesLeft
+	left := maps.Clone(before)
+	maps.DeleteFunc(left, func(id string, _ contract.ChangeRules) bool {
+		_, ok := s.byID(id)
+		return !ok && s.list.heard()
+	})
 	for id, d := range s.rules {
 		d.keep(ctx, backend)
 		delete(left, id)
 		if d.dirty() {
 			// [DATA-LOSS] nobody asks the person which text wins once the window is gone.
-			left[id] = contract.ChangeRules{From: d.saved, Text: d.text.Peek()}
+			put(&left, id, contract.ChangeRules{From: d.saved, Text: d.text.Peek()})
 		}
 	}
-	if !maps.Equal(left, p.RulesLeft) {
-		p.RulesLeft = left
-		s.a.prefs.keep(p)
+	if maps.Equal(left, before) {
+		return
 	}
+	s.a.prefs.change(func(p *Prefs) {
+		// What this window found unsaved is settled or still in left.
+		maps.DeleteFunc(p.RulesLeft, func(id string, _ contract.ChangeRules) bool {
+			_, found := before[id]
+			return found
+		})
+		for id, change := range left {
+			put(&p.RulesLeft, id, change)
+		}
+	})
 }
 
 // keep saves at once what the pause or a save under way has not saved yet.

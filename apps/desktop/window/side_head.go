@@ -1,6 +1,8 @@
 package window
 
 import (
+	"slices"
+
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -124,7 +126,9 @@ func (a *App) startNewIn(dir string) {
 
 // toggleFold folds the group of a folder, or unfolds it.
 func (b *sidebar) toggleFold(dir string) {
-	p := b.a.prefs.Peek()
-	p.Folded = toggled(p.Folded, dir)
-	b.a.prefs.keep(p)
+	edit := (*Prefs).fold
+	if slices.Contains(b.a.prefs.Peek().Folded, dir) {
+		edit = (*Prefs).unfold
+	}
+	b.a.prefs.change(func(p *Prefs) { edit(p, dir) })
 }

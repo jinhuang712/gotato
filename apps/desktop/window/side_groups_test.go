@@ -108,11 +108,11 @@ func TestSideFoldedGroupsShowTheirCount(t *testing.T) {
 	running := at("b", "/h/x", day, 2*time.Hour)
 	running.Running = true
 	list := []contract.SessionInfo{at("a", "/h/y", day, time.Hour), running, at("c", "/h/x", day, 3*time.Hour)}
-	l := listing{group: groupFolder, sort: sortRecent, now: fixedNow, home: "/h", folded: map[string]bool{"/h/x": true, "/h/y": true}}
+	l := listing{group: groupFolder, sort: sortRecent, now: fixedNow, home: "/h", folded: []string{"/h/x", "/h/y"}}
 	if got, want := linesAs(arrange(list, l)), "[y +1] [x +2*]"; got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
-	l.folded = map[string]bool{"/h/x": true}
+	l.folded = []string{"/h/x"}
 	if got, want := linesAs(arrange(list, l)), "[y] a [x +2*]"; got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
@@ -280,7 +280,7 @@ func TestAFoldedGroupSaysWhatIsNew(t *testing.T) {
 		{"[x +2!*]", []contract.SessionInfo{runs, done}},
 		{"[x +3!!!*]", []contract.SessionInfo{failed, done, runs}},
 	} {
-		got := linesAs(arrange(c.list, listing{group: groupFolder, now: fixedNow, home: "/h", folded: map[string]bool{"/h/x": true}, seen: p}))
+		got := linesAs(arrange(c.list, listing{group: groupFolder, now: fixedNow, home: "/h", folded: []string{"/h/x"}, seen: p}))
 		if got != c.want {
 			t.Errorf("the group is %s, want %s", got, c.want)
 		}
@@ -315,24 +315,24 @@ func TestSideNextChange(t *testing.T) {
 	}
 }
 
-// The values of the view the window does not know are the first of their
-// list, and the folds toggle without changing the list they were given.
+// A value of the view the window does not know is the usual one, and a folder is
+// folded once however often it is said to be.
 func TestSideValuesAndFolds(t *testing.T) {
-	if got := known(groupings, "date", "folder"); got != "date" {
+	if got := viewGroup.value(Prefs{SideGroup: "date"}); got != "date" {
 		t.Errorf("a known value became %q", got)
 	}
-	if got := known(groupings, "rows", "folder"); got != "folder" {
+	if got := viewGroup.value(Prefs{SideGroup: "rows"}); got != "folder" {
 		t.Errorf("an unknown value became %q", got)
 	}
-	folded := []string{"/a", "/b"}
-	if got := toggled(folded, "/a"); strings.Join(got, " ") != "/b" {
-		t.Errorf("unfolding gave %q", got)
+	p := Prefs{Folded: []string{"/a", "/b"}}
+	p.unfold("/a")
+	if strings.Join(p.Folded, " ") != "/b" {
+		t.Errorf("unfolding gave %q", p.Folded)
 	}
-	if got := toggled(folded, "/c"); strings.Join(got, " ") != "/a /b /c" {
-		t.Errorf("folding gave %q", got)
-	}
-	if strings.Join(folded, " ") != "/a /b" {
-		t.Errorf("the list given changed to %q", folded)
+	p.fold("/c")
+	p.fold("/c")
+	if strings.Join(p.Folded, " ") != "/b /c" {
+		t.Errorf("folding gave %q", p.Folded)
 	}
 }
 

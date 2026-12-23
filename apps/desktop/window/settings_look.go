@@ -1,8 +1,6 @@
 package window
 
 import (
-	"slices"
-
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -11,33 +9,47 @@ import (
 // row of the page whose ways are marks with their names, applied and kept
 // at once.
 func (a *App) appearancePage() {
-	theme := func(p *Prefs) *string { return &p.Theme }
-	size := func(p *Prefs) *string { return &p.TextSize }
-	detail := func(p *Prefs) *string { return &p.Detail }
 	a.settingsBlock("appearance", func() {
-		a.lookChoice("theme", "Theme", lookWays{[]string{"System", "Light", "Dark"}, a.prefIs(themes, theme), a.prefTo(themes, theme),
-			iconMark(iconTheme, iconSun, iconMoon)})
-		a.lookChoice("size", "Text size", lookWays{[]string{"Small", "Default", "Large"}, a.prefIs(textSizes, size), a.prefTo(textSizes, size), sizeMark})
-		a.lookChoice("wrap", "Long code lines", lookWays{[]string{"Scroll", "Wrap"}, a.wraps, a.wrapTo, iconMark(iconScroll, iconWrap)})
-		a.lookChoice("detail", "Tool calls", lookWays{[]string{"Brief", "Default", "Verbose"}, a.prefIs(details, detail), a.prefTo(details, detail),
-			iconMark(iconDetailBrief, iconDetailDefault, iconDetailVerbose)})
+		for _, s := range lookSettings {
+			a.lookChoice(s)
+		}
 	})
 }
 
-// iconMark builds a way's mark from an icon.
-func iconMark(icons ...*ui.SVG) func(i int) {
-	return func(i int) {
-		ui.Icon(icons[i]).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true))
+// lookChoice builds one setting of how the window looks as a row of its
+// page: its name on the left, and on the right its values as a segmented
+// control whose thumb slides to the one chosen. They share its width evenly.
+func (a *App) lookChoice(s setting) {
+	a.controlRow(s.name, s.title, func() {
+		chosen := a.prefs.chosen(s)
+		seg := a.segmentFrame(chosen)
+		seg.Group.Key(s.name + "-ways").Style(style.Width(markControlWidth)).Children(func() {
+			for i, c := range s.choices {
+				a.markSegment(seg.Segment(), s.name, c.label, func() bool { return chosen.Get() == i }, c.mark)
+			}
+		})
+	})
+}
+
+// iconMark is a mark that is an icon.
+func iconMark(svg *ui.SVG) func() {
+	return func() {
+		ui.Icon(svg).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true))
 	}
 }
 
-// letterSizes are the sizes of the letter that marks each text size, in
-// points.
-var letterSizes = [...]float32{10, 13, 16.5}
+// The sizes of the letter that marks each text size, in points.
+const (
+	letterSmall = 10
+	letterUsual = 13
+	letterLarge = 16.5
+)
 
-// sizeMark builds the mark of a text size: a letter at that size.
-func sizeMark(i int) {
-	ui.Text("A").Style(style.FontSize(letterSizes[i]), style.FontWeight(style.Weight(weightMedium)), style.SingleLine(true))
+// letterOf is a mark that is a letter of a size.
+func letterOf(size float32) func() {
+	return func() {
+		ui.Text("A").Style(style.FontSize(size), style.FontWeight(weightMedium), style.SingleLine(true))
+	}
 }
 
 // The marks of the themes, of the ways of long code lines, and of the detail
@@ -52,34 +64,3 @@ var (
 	iconScroll        = icon(`<path d="M2 5h6.5M2 8h8M2 11h5"/><path d="M11.5 8h2.5M12.6 6.4 14.2 8l-1.6 1.6"/>`)
 	iconWrap          = icon(`<path d="M2.5 4.5h11M2.5 8h8.6a2.1 2.1 0 0 1 0 4.2H8.4"/><path d="m9.9 10.7-1.5 1.5 1.5 1.5"/><path d="M2.5 12.2h3"/>`)
 )
-
-// wraps reports whether the way at index i of the long code lines, to
-// scroll or to wrap, is the one chosen.
-func (a *App) wraps(i int) bool { return a.prefs.Get().WrapCode == (i == 1) }
-
-// wrapTo chooses the way at index i of the long code lines.
-func (a *App) wrapTo(i int) {
-	if p := a.prefs.Peek(); p.WrapCode != (i == 1) {
-		p.WrapCode = i == 1
-		a.prefs.keep(p)
-	}
-}
-
-// prefIs reports whether the preference field gives holds the value at an
-// index of values; the first value stands for one it does not know.
-func (a *App) prefIs(values []string, field func(p *Prefs) *string) func(i int) bool {
-	return func(i int) bool {
-		p := a.prefs.Get()
-		return max(slices.Index(values, *field(&p)), 0) == i
-	}
-}
-
-// prefTo sets the preference field gives to the value at an index of values.
-func (a *App) prefTo(values []string, field func(p *Prefs) *string) func(i int) {
-	return func(i int) {
-		if p := a.prefs.Peek(); *field(&p) != values[i] {
-			*field(&p) = values[i]
-			a.prefs.keep(p)
-		}
-	}
-}

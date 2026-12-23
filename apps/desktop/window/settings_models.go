@@ -165,9 +165,8 @@ func (m *modelsView) modelsMenu() {
 	a := m.a
 	more := a.popups.buttonMenu(m.menuOpen, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(menu *letterMenu) {
 		menu.Item("Suggest sizes", ui.KeyS).Radio(a.prefs.Peek().SuggestSize).Note(a.sizes.suggestShort()).OnClick(func() {
-			p := a.prefs.Peek()
-			p.SuggestSize = !p.SuggestSize
-			a.prefs.keep(p)
+			suggest := !a.prefs.Peek().SuggestSize
+			a.prefs.change(func(p *Prefs) { p.SuggestSize = suggest })
 		})
 		menu.Separator()
 		if a.opener.open != nil {

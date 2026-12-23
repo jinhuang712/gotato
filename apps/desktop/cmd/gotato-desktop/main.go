@@ -29,7 +29,7 @@ func main() {
 
 func desktopCommand() cli.Command {
 	return cli.Command{
-		Preferences: preferences, PreferenceHelp: preferenceHelp, OpenDesktop: openDesktop,
+		Preferences: preferences, PreferenceHelp: preferenceHelp(), OpenDesktop: openDesktop,
 		NewToolProvider: mcp.NewToolProvider,
 	}
 }

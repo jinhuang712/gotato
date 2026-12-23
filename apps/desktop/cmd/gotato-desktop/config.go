@@ -11,21 +11,10 @@ import (
 	"github.com/jinhuang712/gotato/harness/local"
 )
 
-const preferenceHelp = `Window preferences (applied on next launch)
-  theme        system | light | dark
-  text_size    small | default | large
-  zoom         0.8 | 0.9 | 1 | 1.1 | 1.25 | 1.5 | 1.75 | 2
-  detail       brief | default | verbose
-  wrap_code, suggest_size, side_fit    true | false
-  side_group   folder | date | none
-  side_sort    recent | created | name
-  side_show    all | running | 7days | 30days
-  side_size    full | compact | minimal
-  cards.NAME   sidebar.small, sidebar.medium, sidebar.large,
-               composer.small or composer.large
-  cards.order  all card names, comma-separated in display order
-  keymap.ACTION  chord, or an empty string to unbind
-
+// preferenceHelp is what the help of gotato config says of the window's settings.
+func preferenceHelp() string {
+	return `Window preferences (applied on next launch)
+` + window.SettingsHelp() + `
 Examples:
   gotato config set theme dark zoom 1.25
   gotato config get keymap
@@ -33,6 +22,7 @@ Examples:
   gotato config set keymap.send CmdOrCtrl+Enter keymap.follow_up Enter
   gotato config reset keymap
 `
+}
 
 func preferences(home string, args []string) (any, error) {
 	path := filepath.Join(local.DirsOf(home).Data, prefsFile)

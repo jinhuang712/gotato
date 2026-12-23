@@ -91,7 +91,7 @@ func recapScripts(t *testing.T) []testkit.Script {
 func TestADetailLevelSaysHowMuchOfACallShows(t *testing.T) {
 	for _, level := range []struct {
 		name           string
-		detail         detailLevel
+		detail         string
 		target, editor bool
 	}{{"brief", detailBrief, false, false}, {"default", detailDefault, true, false}, {"verbose", detailVerbose, false, true}} {
 		a, _ := conversationOf(sampleEventsOf(t, recapScripts(t), longReadTools()), nil)
@@ -114,9 +114,9 @@ func TestADetailLevelSaysHowMuchOfACallShows(t *testing.T) {
 }
 
 // setDetail chooses the detail level, as the Appearance page does.
-func setDetail(a *App, level detailLevel) {
+func setDetail(a *App, level string) {
 	p := a.prefs.Peek()
-	p.Detail = details[level]
+	p.Detail = level
 	a.prefs.Set(p)
 }
 

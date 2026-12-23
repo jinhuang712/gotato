@@ -124,12 +124,9 @@ func (a *App) ActualSize() { a.room.zoomTo(1) }
 
 // zoomTo zooms the window to z and keeps it.
 func (r *roomView) zoomTo(z float32) {
-	p := r.a.prefs.Peek()
-	if p.Zoom == z {
-		return
+	if r.a.prefs.Peek().Zoom != z {
+		r.a.prefs.change(func(p *Prefs) { p.Zoom = z })
 	}
-	p.Zoom = z
-	r.a.prefs.keep(p)
 }
 
 // narrow reports whether the window has too little room for the sidebar

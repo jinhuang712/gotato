@@ -162,9 +162,7 @@ func TestAFailedFollowSaysNothing(t *testing.T) {
 // shows only what is written to its end.
 func TestACardIgnoresAStreamingText(t *testing.T) {
 	r, w := unopened(t)
-	p := r.app.prefs.Peek()
-	p.SideSize = sideFull
-	r.app.prefs.keep(p)
+	r.app.prefs.change(func(p *Prefs) { p.SideSize = sideFull })
 	events := invoiceEvents(t)
 	last := len(events)
 	for i, e := range events {

@@ -24,7 +24,7 @@ const (
 
 // sideSizes are the sizes of the sidebar's cards, in the order the panel offers
 // them.
-var sideSizes = []choice{{sideFull, "Full"}, {sideCompact, "Compact"}, {sideMinimal, "Minimal"}}
+var sideSizes = []choice{{value: sideFull, label: "Full"}, {value: sideCompact, label: "Compact"}, {value: sideMinimal, label: "Minimal"}}
 
 // cardState is what a conversation's card says of it. A later state asks more
 // of the person than one before it, and a folded group says the latest of its

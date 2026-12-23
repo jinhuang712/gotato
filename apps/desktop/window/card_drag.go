@@ -192,11 +192,9 @@ func (l *lifting) endDrag(name string) {
 // keepCards keeps the arrangement a card was dropped in. The sidebar stays
 // open for a card dropped there, which with less motion is down by now.
 func (l *lifting) keepCards(name string) {
-	p := l.prefs.Peek()
-	p.Cards = l.tried
 	l.kept.Set(name)
-	l.prefs.keep(p)
-	if p.card(name).Place == placeSidebar {
+	l.prefs.change(func(p *Prefs) { p.Cards = slices.Clone(l.tried) })
+	if l.prefs.Peek().card(name).Place == placeSidebar {
 		l.room.openOverview()
 	}
 }

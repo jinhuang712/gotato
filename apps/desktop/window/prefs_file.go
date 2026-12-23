@@ -31,11 +31,11 @@ func readPrefs(path string) (Prefs, error) {
 	if err != nil {
 		return p, err
 	}
-	var read keptPrefs
-	if err := json.Unmarshal(data, &read); err != nil {
+	// What the file does not name keeps its default.
+	if err := json.Unmarshal(data, &p); err != nil {
 		return p, fmt.Errorf("read %s: %w", path, err)
 	}
-	return read.known(p), nil
+	return p.known(), nil
 }
 
 // savePrefs keeps p at path: it writes a temporary file beside it and

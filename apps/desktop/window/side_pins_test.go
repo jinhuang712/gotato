@@ -216,9 +216,10 @@ func TestADeletedConversationLosesItsPin(t *testing.T) {
 // order holds while it moves over the list, and until it has rested.
 func TestThePinnedOrderHoldsUnderThePointer(t *testing.T) {
 	r, _ := sideRig(t)
-	p := tracking()
-	p.Pinned = map[string]time.Time{"s1": fixedNow, "s3": fixedNow}
-	r.app.prefs.keep(p)
+	r.app.prefs.change(func(p *Prefs) {
+		*p = tracking()
+		p.Pinned = map[string]time.Time{"s1": fixedNow, "s3": fixedNow}
+	})
 	settle(r.tt)
 	r.wantOrder("at first", "Fix login", "alpha", "Apple", "alpha", "beta", "Zebra", "Old news")
 	if err := r.tt.Hover("Apple"); err != nil {

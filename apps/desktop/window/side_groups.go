@@ -17,7 +17,7 @@ type listing struct {
 	now  time.Time
 	home string
 	// folded holds the folders whose group is folded.
-	folded map[string]bool
+	folded []string
 	// order are the folders the person put in an order of their own.
 	order []string
 	// seen says which results the person looked at.

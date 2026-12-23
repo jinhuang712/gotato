@@ -134,9 +134,11 @@ func (c *compactSizes) hinted() (contract.SoftCeiling, bool) {
 // putAway keeps the model's suggestion from showing over the composer
 // again. Settings still shows it.
 func (c *compactSizes) putAway(model string) {
-	p := c.prefs.Peek()
-	p.SizesPutAway = append(slices.Clone(p.SizesPutAway), model)
-	c.prefs.keep(p)
+	c.prefs.change(func(p *Prefs) {
+		if !slices.Contains(p.SizesPutAway, model) {
+			p.SizesPutAway = append(p.SizesPutAway, model)
+		}
+	})
 }
 
 // suggestShort is the note of Suggest sizes in the Models page's menu: how

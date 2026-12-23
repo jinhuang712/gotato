@@ -19,6 +19,12 @@ func (p Prefs) layout() []CardPref {
 	return out
 }
 
+// putCard puts a card where card says, in its place in the order.
+func (p *Prefs) putCard(card CardPref) {
+	p.Cards = p.layout()
+	p.Cards[slices.IndexFunc(p.Cards, named(card.Name))] = card
+}
+
 // named finds a card by its name.
 func named(name string) func(CardPref) bool {
 	return func(c CardPref) bool { return c.Name == name }

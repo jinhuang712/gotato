@@ -22,12 +22,9 @@ func newCardsView(a *App) cardsView { return cardsView{a: a, onRow: ui.NewSignal
 // setCard keeps where the person put a card and the size they gave it. A
 // card that goes to the sidebar opens it, so that the card stays in view.
 func (v *cardsView) setCard(card CardPref) {
-	p := v.a.prefs.Peek()
-	before := p.card(card.Name)
-	p.Cards = p.layout()
-	p.Cards[slices.IndexFunc(p.Cards, named(card.Name))] = card
+	before := v.a.prefs.Peek().card(card.Name)
 	v.a.lift.kept.Set(card.Name)
-	v.a.prefs.keep(p)
+	v.a.prefs.change(func(p *Prefs) { p.putCard(card) })
 	if card.Place == placeSidebar && before.Place != placeSidebar {
 		v.a.room.openOverview()
 	}

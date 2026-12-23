@@ -122,7 +122,7 @@ func (b *sidebar) sideLines(tick *ui.Signal[int]) []sideItem {
 	tick.Get()
 	p := a.prefs.Get()
 	l := listing{group: viewGroup.value(p), sort: viewSort.value(p), show: viewShow.value(p), now: a.now(),
-		home: a.cfg.Home, folded: foldedSet(p.Folded), order: b.order.dirs(), seen: p, spaces: a.spaces.list.Get().Workspaces,
+		home: a.cfg.Home, folded: p.Folded, order: b.order.dirs(), seen: p, spaces: a.spaces.list.Get().Workspaces,
 		days: p.Days, pinned: p.Pinned, pinnedFolded: p.PinnedFolded, hold: b.hold.held.Get()}
 	if l.show != showAll {
 		l.keep = a.convs.selected.Get()

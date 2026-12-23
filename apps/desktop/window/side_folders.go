@@ -1,7 +1,6 @@
 package window
 
 import (
-	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -138,7 +137,7 @@ func (l listing) groupLines(g *folderGroup, kind itemKind, n folderName) []sideI
 	if w, ok := l.spaceAt(g.dir); ok && kind == itemWorkspace {
 		head.key, head.space = "workspace:"+g.dir, w.ID
 	}
-	if l.folded[g.dir] {
+	if slices.Contains(l.folded, g.dir) {
 		head.folded, head.tally = true, l.tallyOf(g.rows)
 		return []sideItem{head}
 	}
@@ -187,22 +186,16 @@ func folderBase(dir, home string) string {
 	return filepath.Base(dir)
 }
 
-// toggled is folded with dir in it when it was not, and without it when it
-// was. It leaves folded as it is.
-func toggled(folded []string, dir string) []string {
-	if i := slices.Index(folded, dir); i >= 0 {
-		return slices.Delete(slices.Clone(folded), i, i+1)
+// fold folds the group of a folder.
+func (p *Prefs) fold(dir string) {
+	if !slices.Contains(p.Folded, dir) {
+		p.Folded = append(p.Folded, dir)
 	}
-	return append(slices.Clone(folded), dir)
 }
 
-// foldedSet is the folders of folded as a set.
-func foldedSet(folded []string) map[string]bool {
-	set := make(map[string]bool, len(folded))
-	for _, dir := range folded {
-		set[dir] = true
-	}
-	return set
+// unfold opens the group of a folder.
+func (p *Prefs) unfold(dir string) {
+	p.Folded = slices.DeleteFunc(p.Folded, func(folded string) bool { return folded == dir })
 }
 
 // reveal unfolds what hides a conversation in the list as it is grouped:
@@ -212,30 +205,31 @@ func (a *App) reveal(id string) {
 	if !ok {
 		return
 	}
-	p := a.prefs.Peek()
-	if open := p.unfolded(s, a.now()); !samePlaces(p, open) {
-		a.prefs.keep(open)
+	if open := a.prefs.Peek().opens(s, a.now()); open != nil {
+		a.prefs.change(open)
 	}
 }
 
-// unfolded is the Prefs with the group open that holds a Session, as the
-// list is grouped.
-func (p Prefs) unfolded(s contract.SessionInfo, now time.Time) Prefs {
+// opens is the edit that opens the folded group that hides a Session, as the list
+// is grouped, or nil when none hides it.
+func (p Prefs) opens(s contract.SessionInfo, now time.Time) func(p *Prefs) {
 	if _, pinned := p.Pinned[s.ID]; pinned {
-		p.PinnedFolded = false
-		return p
+		if p.PinnedFolded {
+			return func(edited *Prefs) { edited.PinnedFolded = false }
+		}
+		return nil
 	}
 	switch viewGroup.value(p) {
 	case groupFolder:
 		if slices.Contains(p.Folded, s.Workspace) {
-			p.Folded = toggled(p.Folded, s.Workspace)
+			return func(edited *Prefs) { edited.unfold(s.Workspace) }
 		}
 	case groupDate:
 		if at := dayBucket(p.listedAt(s), now); dayFolded(p.Days, at) {
-			p.Days = daysWith(p.Days, dayIDs[at], false)
+			return func(edited *Prefs) { put(&edited.Days, dayIDs[at], false) }
 		}
 	}
-	return p
+	return nil
 }
 
 // listedAt is the time the list places a Session by, among the days: when it
@@ -247,31 +241,14 @@ func (p Prefs) listedAt(s contract.SessionInfo) time.Time {
 	return s.UpdatedAt
 }
 
-// daysWith is days with the date group id folded or not. It leaves days as
-// it is.
-func daysWith(days map[string]bool, id string, folded bool) map[string]bool {
-	out := maps.Clone(days)
-	if out == nil {
-		out = map[string]bool{}
-	}
-	out[id] = folded
-	return out
-}
-
-// samePlaces reports whether two Prefs fold the same groups.
-func samePlaces(a, b Prefs) bool {
-	return a.PinnedFolded == b.PinnedFolded && slices.Equal(a.Folded, b.Folded) && maps.Equal(a.Days, b.Days)
-}
-
 // toggleDay folds a date group, or unfolds it.
 func (b *sidebar) toggleDay(id string) {
 	at := slices.Index(dayIDs[:], id)
 	if at < 0 {
 		return
 	}
-	p := b.a.prefs.Peek()
-	p.Days = daysWith(p.Days, id, !dayFolded(p.Days, at))
-	b.a.prefs.keep(p)
+	folded := !dayFolded(b.a.prefs.Peek().Days, at)
+	b.a.prefs.change(func(p *Prefs) { put(&p.Days, id, folded) })
 }
 
 // foldHead builds the header of a group that is the window's own, Pinned or

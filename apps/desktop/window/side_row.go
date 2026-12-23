@@ -61,5 +61,5 @@ func (b *sidebar) moreRow(it sideItem) {
 		Children(func() {
 			ui.Row().Style(style.Width(style.Fill)).Children(func() { ui.Text(fmt.Sprintf("%d not shown", it.count)).Style(style.SingleLine(true)) })
 		}).
-		OnClick(func() { b.chooseView(viewShow, showAll) })
+		OnClick(func() { b.a.prefs.choose(viewShow, showAll) })
 }

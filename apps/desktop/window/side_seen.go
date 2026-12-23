@@ -20,20 +20,42 @@ func (p Prefs) looked(id string, ended, now time.Time) bool {
 	return p.SeenSince.IsZero() || !ended.After(p.SeenSince) || now.Sub(ended) >= newFor || p.Seen[id].Equal(ended)
 }
 
-// seenWith is the results looked at once the person looks at the conversation
-// open, or at none: those kept that are of a Session of the list and still
-// count, and the one of open when its card says something new.
-func (p Prefs) seenWith(list []contract.SessionInfo, open string, now time.Time) map[string]time.Time {
-	seen := map[string]time.Time{}
+// hasNews says that a card's state is a result the person did not look at.
+func hasNews(state cardState) bool { return state == cardDone || state == cardFailed }
+
+// seenChange is what changes of the results looked at: those to forget and those
+// to keep, by their Session.
+type seenChange struct{ stale, fresh map[string]time.Time }
+
+// lookedAt is the change once the person looks at the conversation open, or at
+// none. The result of open is kept when its card says something new. One kept that
+// is of no Session of the list, or no longer counts by its age, is forgotten.
+func (p Prefs) lookedAt(list []contract.SessionInfo, open string, now time.Time) seenChange {
+	c := seenChange{stale: maps.Clone(p.Seen), fresh: map[string]time.Time{}}
 	for _, s := range list {
-		if at, ok := p.Seen[s.ID]; ok && now.Sub(at) < newFor {
-			seen[s.ID] = at
+		if now.Sub(p.Seen[s.ID]) < newFor {
+			delete(c.stale, s.ID)
 		}
-		if state := stateOf(s, p, now); s.ID == open && (state == cardDone || state == cardFailed) {
-			seen[s.ID] = s.Last.EndedAt
+		if s.ID == open && hasNews(stateOf(s, p, now)) {
+			c.fresh[s.ID] = s.Last.EndedAt
 		}
 	}
-	return seen
+	return c
+}
+
+// none says that nothing changes.
+func (c seenChange) none() bool { return len(c.stale)+len(c.fresh) == 0 }
+
+// apply makes the change in p. A result that another window has looked at since
+// is not stale.
+func (c seenChange) apply(p *Prefs) {
+	maps.DeleteFunc(p.Seen, func(id string, at time.Time) bool {
+		stale, ok := c.stale[id]
+		return ok && at.Equal(stale)
+	})
+	for id, at := range c.fresh {
+		put(&p.Seen, id, at)
+	}
 }
 
 // untilOld is how long until the next result that is new stops being so by its
@@ -41,7 +63,7 @@ func (p Prefs) seenWith(list []contract.SessionInfo, open string, now time.Time)
 func (p Prefs) untilOld(list []contract.SessionInfo, now time.Time) (time.Duration, bool) {
 	wait, ok := time.Duration(0), false
 	for _, s := range list {
-		if state := stateOf(s, p, now); state != cardDone && state != cardFailed {
+		if !hasNews(stateOf(s, p, now)) {
 			continue
 		}
 		if left := s.Last.EndedAt.Add(newFor).Sub(now); !ok || left < wait {
@@ -54,10 +76,9 @@ func (p Prefs) untilOld(list []contract.SessionInfo, now time.Time) (time.Durati
 // trackSeen starts to keep track of the results the person looks at, the first
 // time the window runs.
 func (a *App) trackSeen() {
-	p := a.prefs.Peek()
-	if p.SeenSince.IsZero() {
-		p.SeenSince = a.now()
-		a.prefs.keep(p)
+	if a.prefs.Peek().SeenSince.IsZero() {
+		now := a.now()
+		a.prefs.change(func(p *Prefs) { p.SeenSince = now })
 	}
 }
 
@@ -81,12 +102,8 @@ func (a *App) followSeen() {
 		if v.list == nil {
 			return
 		}
-		p := a.prefs.Peek()
-		seen := p.seenWith(v.list, v.open, a.now())
-		if maps.EqualFunc(seen, p.Seen, time.Time.Equal) {
-			return
+		if seen := a.prefs.Peek().lookedAt(v.list, v.open, a.now()); !seen.none() {
+			a.prefs.change(seen.apply)
 		}
-		p.Seen = seen
-		a.prefs.keep(p)
 	}, nil)
 }
